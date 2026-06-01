@@ -127,6 +127,35 @@ const SCHEMA = {
     required: false,
     default: 'gemini-2.5-flash',
   },
+  // --- Çoklu motor atıf (multi-engine citation) ---
+  // Anahtarı olmayan motor SESSİZCE atlanır (sahte skor yok). Gemini varsayılan.
+  OPENAI_API_KEY: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  OPENAI_MODEL: {
+    type: 'string',
+    required: false,
+    default: 'gpt-4o-search-preview',
+  },
+  PERPLEXITY_API_KEY: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  PERPLEXITY_MODEL: {
+    type: 'string',
+    required: false,
+    default: 'sonar',
+  },
+  // Hangi motorlar etkin: 'auto' (anahtarı olan tüm motorlar) veya virgüllü liste
+  // (örn. 'gemini,perplexity'). Varsayılan 'auto'.
+  CITATION_ENGINES: {
+    type: 'string',
+    required: false,
+    default: 'auto',
+  },
   SEMANTIC_SERVICE_URL: {
     type: 'string',
     required: false,

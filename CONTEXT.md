@@ -27,7 +27,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 ## CAPABILITIES (built)
 - **Onboarding** — `services/onboarding.js` + `services/boost/semanticExtractor.js` (cheerio + Gemini → Turkish `llms.txt`).
 - **Boost gen** — `services/boostEngine.js` (Turkish JSON-LD via `SCHEMA_TYPE_RULES`; `generateLlmTxt`; Gemini A/B keywords) + `services/boost/inject.js`.
-- **AI citation tracking (moat)** — `services/citation/{gemini.js,detect.js}` (Gemini grounding + Turkish-aware mention/citation detection).
+- **AI citation tracking (moat) — MULTI-ENGINE** — `services/citation/{gemini.js,detect.js}` + `services/citation/engines/` (pluggable adapters: Gemini reused + OpenAI/Perplexity). `engines/index.js` `runBrandScan()` queries every enabled engine (those with an API key; filtered by `CITATION_ENGINES`), returns a per-engine breakdown + pooled score; an engine that errors is skipped (graceful). Stored in `CitationMetric.selfMentions.byEngine`; weekly report shows per-engine visibility. Engines without a key are **silently skipped (no fake scores)**. ✅ orchestration + Gemini live-verified; OpenAI/Perplexity activate when keys are set.
 - **Competitor discovery + benchmark** — `services/analytics/{discoveryEngine.js,competitorEngine.js,trendEngine.js}`.
 - **Autonomous agent** — `services/scheduler/agentHeartbeat.js` (weekly cron Sun 03:00 TR: scan tenants+competitors → refresh content-gap → trend detect → auto re-boost → Turkish weekly report). Code-complete; full weekly run not exercised end-to-end.
 - **Semantic NLP (Python)** — `geo-semantic-service/` (`nlp.py`): **REAL** scores — multilingual cosine (`paraphrase-multilingual-MiniLM-L12-v2`) + Türkçe sentiment (`savasy/bert-base-turkish-sentiment-cased`) + spaCy NER (`xx_ent_wiki_sm`). Lazy-loaded, per-feature graceful degrade. NER is the weak link (tiny model mislabels TR entities). Bridge: `services/analytics/pythonBridge.js` (`refreshTenantSemantics()` scrapes rivals' real page text for a meaningful cosine; Python-down → null fallback, no crash). Wired into onboarding + weekly report + agent re-boost (content-gap trigger, threshold `CONTENT_GAP_THRESHOLD`=0.45).
@@ -65,7 +65,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Frontend / dashboard — NONE.** Biggest gap.
 - **Self-serve auth frontend + real email delivery** (backend register/verify/reset API exists; generated links are logger-stubbed until SMTP/provider is added).
 - **Payment frontend + live Iyzico merchant setup** (backend Iyzico checkout/webhook path exists and is sandbox-capable; needs real merchant keys, webhook signature feature enabled, HTTPS callback/webhook URLs, and buyer/company billing profile collection).
-- **Multi-engine citation** (only Gemini; ChatGPT/Perplexity/AI Overviews missing).
+- ~~**Multi-engine citation**~~ ✅ DONE (pluggable engines: Gemini live + OpenAI/Perplexity adapters, key-gated, per-engine breakdown in metric + report). Follow-up: AI Overviews/Bing engines; real API keys for OpenAI/Perplexity to activate them.
 **🟠 Production-readiness:** tests + CI (zero) · `prisma migrate` (vs db push) · SSRF protection · gemini.js 503 retry (only 429 now) · DLQ re-drive · observability (Sentry/metrics) · email delivery · hosting/deploy · KVKK/ToS.
 **🟡 NLP follow-ups (from real-NLP work):** add a weekly **cooldown** so the content-gap re-boost doesn't fire every week if overlap never improves · stronger TR NER model (`xx_ent_wiki_sm` mislabels entities).
 

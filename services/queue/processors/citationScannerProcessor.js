@@ -8,8 +8,7 @@
 
 import axios from 'axios';
 import prisma from '../../db/prisma.js';
-import { runQuery } from '../../citation/gemini.js';
-import { detectBrand } from '../../citation/detect.js';
+import { runBrandScan } from '../../citation/engines/index.js';
 import { deductCredits, CREDIT_COSTS } from '../../billing/creditService.js';
 import logger from '../../logger.js';
 
@@ -80,15 +79,12 @@ async function scanCompetitor(competitorId) {
     competitors: [],
   };
   const queries = buildCompetitorQueries(competitor);
-  let mentioned = 0;
-  let total = 0;
-  for (const query of queries) {
-    total += 1;
-    const { answer, sources } = await runQuery(query, { locale: 'tr' });
-    const r = detectBrand({ answer, sources, brand });
-    if (r.mentioned || r.cited) mentioned += 1;
-  }
+  // Çoklu motor: etkin tüm motorlarda tek tur. (Gemini-only ise eski davranış.)
+  const { runs, enabledEngineIds } = await runBrandScan({ brand, queries, runsPerQuery: 1 });
+  const total = runs.length;
+  const mentioned = runs.filter((r) => r.mentioned || r.cited).length;
   const score = total ? Math.round((mentioned / total) * 100) : 0;
+  logger.info('[citation] rakip taraması motorları', { competitorId, engines: enabledEngineIds });
 
   await prisma.competitor.update({
     where: { id: competitorId },
@@ -120,26 +116,38 @@ export async function processCitationScan(job) {
   const queries = job.data.queries || buildQueries(tenant);
   const runsPerQuery = job.data.runsPerQuery || 3;
 
-  const runs = [];
+  // Çoklu motor taraması (Gemini + varsa OpenAI/Perplexity). Motor-kırılımlı.
+  const { runs: engineRuns, byEngine, enabledEngineIds } = await runBrandScan({
+    brand,
+    queries,
+    runsPerQuery,
+  });
+  if (!enabledEngineIds.length) {
+    logger.warn('[citation] etkin atıf motoru yok (API anahtarı?) -> skor 0', { tenantId });
+  }
+
   const competitorTally = {};
   let cited = 0;
   let mentioned = 0;
-  let total = 0;
-
-  for (const query of queries) {
-    for (let i = 0; i < runsPerQuery; i += 1) {
-      total += 1;
-      const { answer, sources } = await runQuery(query, { locale: 'tr' });
-      const r = detectBrand({ answer, sources, brand });
-      if (r.cited) cited += 1;
-      if (r.mentioned) mentioned += 1;
-      r.competitorsFound.forEach((c) => {
-        competitorTally[c] = (competitorTally[c] || 0) + 1;
-      });
-      runs.push({ query, cited: r.cited, mentioned: r.mentioned, competitors: r.competitorsFound });
-    }
+  const total = engineRuns.length;
+  for (const r of engineRuns) {
+    if (r.cited) cited += 1;
+    if (r.mentioned) mentioned += 1;
+    r.competitorsFound.forEach((c) => {
+      competitorTally[c] = (competitorTally[c] || 0) + 1;
+    });
   }
+  // Çalıştırma kayıtları motor bilgisiyle (geriye uyumlu alan adları korunur).
+  const runs = engineRuns.map((r) => ({
+    engine: r.engineId,
+    query: r.query,
+    cited: r.cited,
+    mentioned: r.mentioned,
+    competitors: r.competitorsFound,
+  }));
 
+  // Genel skor = tüm motorların çalıştırmalarında havuzlanmış anılma oranı
+  // (tek motor -> eski davranışla birebir).
   const score = total ? Math.round((mentioned / total) * 100) : 0;
 
   await prisma.citationMetric.create({
@@ -151,6 +159,8 @@ export async function processCitationScan(job) {
         citationRate: total ? cited / total : 0,
         mentionRate: total ? mentioned / total : 0,
         totalRuns: total,
+        engines: enabledEngineIds, // hangi motorlar koştu
+        byEngine, // motor-kırılımı: { gemini:{score,citationRate,...}, ... }
       },
       score,
     },
@@ -161,8 +171,13 @@ export async function processCitationScan(job) {
     await deductCredits(tenant.workspaceId, CREDIT_COSTS.SCAN, 'citation-scan');
   }
 
-  logger.info(`[citation] tarama bitti — skor %${score}`, { tenantId, score });
-  return { tenantId, score };
+  logger.info(`[citation] tarama bitti — skor %${score}`, {
+    tenantId,
+    score,
+    engines: enabledEngineIds,
+    byEngine: Object.fromEntries(Object.entries(byEngine).map(([k, v]) => [k, v.score])),
+  });
+  return { tenantId, score, byEngine };
 }
 
 export default { processCitationScan };

@@ -1,0 +1,82 @@
+/**
+ * Citation Engine Registry + çoklu motor orkestrasyonu.
+ *
+ * Etkin motorlar = anahtarı olan (isAvailable) VE CITATION_ENGINES izin listesine
+ * uyan motorlar. Anahtarı olmayan motor sessizce atlanır (sahte skor üretilmez).
+ *
+ * runBrandScan(): bir markayı tüm etkin motorlarda sorgular, her çalıştırmayı
+ * detectBrand ile değerlendirir, motor-kırılımlı sonuç döndürür. Bir motor hata
+ * verirse o motor 'error' ile işaretlenir; diğerleri etkilenmez (graceful degrade).
+ */
+
+import env from '../../../config/env.js';
+import logger from '../../logger.js';
+import { detectBrand } from '../detect.js';
+import gemini from './gemini.js';
+import openai from './openai.js';
+import perplexity from './perplexity.js';
+
+// Kayıtlı tüm motorlar (öncelik sırası: gemini birincil).
+const ALL_ENGINES = [gemini, openai, perplexity];
+
+/** CITATION_ENGINES + anahtar durumuna göre etkin motorları döndürür. */
+export function getEnabledEngines() {
+  const setting = String(env.CITATION_ENGINES || 'auto').trim().toLowerCase();
+  const allow =
+    setting && setting !== 'auto'
+      ? new Set(setting.split(',').map((s) => s.trim()).filter(Boolean))
+      : null;
+  return ALL_ENGINES.filter((e) => e.isAvailable() && (!allow || allow.has(e.id)));
+}
+
+/**
+ * Bir markayı etkin motorlarda tarar.
+ * @param {object} args
+ * @param {object} args.brand           detectBrand marka nesnesi
+ * @param {string[]} args.queries       Türkçe sorgular
+ * @param {number} [args.runsPerQuery]  her sorgunun motor başına tekrarı (vars. 1)
+ * @param {object[]} [args.engines]     override (vars. getEnabledEngines())
+ * @returns {Promise<{enabledEngineIds:string[], runs:object[], byEngine:object}>}
+ */
+export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines } = {}) {
+  const active = engines || getEnabledEngines();
+  const runs = [];
+  const byEngine = {};
+
+  for (const engine of active) {
+    const stat = { label: engine.label, totalRuns: 0, cited: 0, mentioned: 0 };
+    try {
+      for (const query of queries) {
+        for (let i = 0; i < runsPerQuery; i += 1) {
+          const { answer, sources } = await engine.runQuery(query, { locale: 'tr' });
+          const r = detectBrand({ answer, sources, brand });
+          stat.totalRuns += 1;
+          if (r.cited) stat.cited += 1;
+          if (r.mentioned) stat.mentioned += 1;
+          runs.push({
+            engineId: engine.id,
+            engineLabel: engine.label,
+            query,
+            cited: r.cited,
+            mentioned: r.mentioned,
+            competitorsFound: r.competitorsFound,
+          });
+        }
+      }
+    } catch (err) {
+      stat.error = err.message;
+      logger.warn('[citation] motor hatası -> atlandı (diğerleri devam)', {
+        engine: engine.id,
+        error: err.message,
+      });
+    }
+    stat.citationRate = stat.totalRuns ? stat.cited / stat.totalRuns : 0;
+    stat.mentionRate = stat.totalRuns ? stat.mentioned / stat.totalRuns : 0;
+    stat.score = Math.round(stat.mentionRate * 100);
+    byEngine[engine.id] = stat;
+  }
+
+  return { enabledEngineIds: active.map((e) => e.id), runs, byEngine };
+}
+
+export default { getEnabledEngines, runBrandScan, ALL_ENGINES };
