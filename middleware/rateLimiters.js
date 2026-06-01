@@ -4,6 +4,7 @@
  *  - edgeLimiter       : 5000/dk (x-edge-secret zaten doğruluyor; yüksek trafik)
  *  - dashboardLimiter  : 100/dk  (JWT başına)
  *  - onboardingLimiter : 5/dk    (scraping/maliyet sıçramasına karşı sıkı)
+ *  - authLimiter       : 10/dk   (public signup/reset uçları)
  *
  * Sayaçlar Redis'te tutulur; çok-instanslı dağıtımda paylaşılır.
  */
@@ -42,4 +43,10 @@ export const onboardingLimiter = rateLimit({
   store: makeStore('rl:onb:'),
 });
 
-export default { edgeLimiter, dashboardLimiter, onboardingLimiter };
+export const authLimiter = rateLimit({
+  ...base,
+  max: 10,
+  store: makeStore('rl:auth:'),
+});
+
+export default { edgeLimiter, dashboardLimiter, onboardingLimiter, authLimiter };

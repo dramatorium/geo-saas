@@ -5,10 +5,22 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate, checkRole } from '../middleware/auth.js';
-import { login, createUser } from '../controllers/authController.js';
+import { authLimiter } from '../middleware/rateLimiters.js';
+import {
+  login,
+  register,
+  verifyEmail,
+  forgotPassword,
+  resetPassword,
+  createUser,
+} from '../controllers/authController.js';
 
 const router = Router();
 
+router.post('/register', authLimiter, asyncHandler(register));
+router.post('/verify-email', authLimiter, asyncHandler(verifyEmail));
+router.post('/forgot-password', authLimiter, asyncHandler(forgotPassword));
+router.post('/reset-password', authLimiter, asyncHandler(resetPassword));
 router.post('/login', asyncHandler(login));
 // Yeni kullanıcı oluşturma yalnız ADMIN.
 router.post('/users', authenticate, checkRole(['ADMIN']), asyncHandler(createUser));

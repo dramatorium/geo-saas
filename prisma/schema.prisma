@@ -169,8 +169,10 @@ model User {
   role        Role       @default(CLIENT)
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  emailVerifiedAt DateTime?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
+  authTokens  AuthToken[]
 
   @@index([workspaceId])
 }
@@ -268,4 +270,24 @@ model EdgeApiKey {
 
   @@index([tenantId])
   @@index([revokedAt])
+}
+
+enum AuthTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+/// Email doğrulama ve şifre sıfırlama tokenları. Ham token asla saklanmaz.
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      AuthTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([userId, type])
+  @@index([expiresAt])
 }

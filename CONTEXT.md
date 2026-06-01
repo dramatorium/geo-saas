@@ -21,8 +21,8 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Worker** (`npm run worker` → `services/queue/worker.js`) — BullMQ consumers + weekly cron (node-cron).
 - **Postgres** (data) · **Redis** (BullMQ + cache/rate-limit) · **Python FastAPI** (:8000, heavy NLP) · **Cloudflare Worker** (edge injection) · **WP plugin** (alt deploy channel).
 
-## DATA MODEL (`prisma/schema.prisma` — 13 models, 8 enums)
-`Workspace`(credits, plan FREE/PRO/AGENCY) → `Tenant`(GEO target: businessType, industryKeywords, llmsTxtContent, semanticSimilarityScore, sentimentScore, extractedEntities) + `User`(RBAC ADMIN/CLIENT, workspace-scoped). Plus `AssetCache`, `CitationMetric`, `Competitor`, `BenchmarkingResult`, `ComparisonMetric`, `WeeklyReport`, `AnomalyLog`, `JobQueueTracker`, `CreditLog`, `EdgeApiKey` (tenant-scoped hashed edge credentials).
+## DATA MODEL (`prisma/schema.prisma` — 14 models, 9 enums)
+`Workspace`(credits, plan FREE/PRO/AGENCY) → `Tenant`(GEO target: businessType, industryKeywords, llmsTxtContent, semanticSimilarityScore, sentimentScore, extractedEntities) + `User`(RBAC ADMIN/CLIENT, workspace-scoped, emailVerifiedAt). Plus `AssetCache`, `CitationMetric`, `Competitor`, `BenchmarkingResult`, `ComparisonMetric`, `WeeklyReport`, `AnomalyLog`, `JobQueueTracker`, `CreditLog`, `EdgeApiKey` (tenant-scoped hashed edge credentials), `AuthToken` (hashed, expiring, single-use email verify/reset tokens).
 
 ## CAPABILITIES (built)
 - **Onboarding** — `services/onboarding.js` + `services/boost/semanticExtractor.js` (cheerio + Gemini → Turkish `llms.txt`).
@@ -33,6 +33,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Semantic NLP (Python)** — `geo-semantic-service/` (`nlp.py`): **REAL** scores — multilingual cosine (`paraphrase-multilingual-MiniLM-L12-v2`) + Türkçe sentiment (`savasy/bert-base-turkish-sentiment-cased`) + spaCy NER (`xx_ent_wiki_sm`). Lazy-loaded, per-feature graceful degrade. NER is the weak link (tiny model mislabels TR entities). Bridge: `services/analytics/pythonBridge.js` (`refreshTenantSemantics()` scrapes rivals' real page text for a meaningful cosine; Python-down → null fallback, no crash). Wired into onboarding + weekly report + agent re-boost (content-gap trigger, threshold `CONTENT_GAP_THRESHOLD`=0.45).
 - **Workspace + credit metering** — `services/billing/creditService.js` (atomic) + cost-aware `middleware/creditGuard.js` (402 if workspace lacks the operation cost: onboarding 5, scan 1, comparison 2).
 - **RBAC** — `middleware/auth.js` (JWT carries workspaceId; `requireTenantAccess`; ADMIN global).
+- **Self-serve auth API** — `POST /api/auth/register` creates a FREE workspace + first ADMIN user with starter credits, and hashed single-use expiring tokens power email verification/password reset. Email delivery is intentionally a logger stub (`services/mailer.js`) until SMTP/provider integration is added.
 - **Rate limiting** — `middleware/rateLimiters.js` (express-rate-limit + redis, fail-open).
 - **Circuit breaker + DLQ** — `services/queue/circuitBreaker.js` (3× ETIMEDOUT/5xx per tenant → open 1h → DLQ). Not tripped live.
 - **Deep health** — `GET /api/v1/health/deep` (db/redis/queueLag/gemini).
@@ -41,7 +42,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **WP plugin** — `wp-plugin/geo-saas-injector/` (PHP; settings, wp_head JSON-LD, /llms.txt, transient cache). `php -l` clean; not run in real WP.
 
 ## API SURFACE
-- Auth: `POST /api/auth/login`, `POST /api/auth/users` (ADMIN)
+- Auth: `POST /api/auth/register`, `POST /api/auth/verify-email`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/login`, `POST /api/auth/users` (ADMIN)
 - Tenants (authed + workspace-scoped + creditGuard): `POST /api/tenants` (onboard), `GET /`, `GET /:id`, `POST /:id/scan`, `POST /:id/compare`
 - Dashboard: `GET /api/dashboard/overview` (ADMIN), `GET /api/dashboard/tenants/:id`
 - Insights: `GET /api/v1/insights/:tenantId` · Billing: `GET /api/v1/billing/status`, `POST /api/v1/billing/add-test-credits`
@@ -61,7 +62,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 ## HONEST GAPS / BACKLOG (priority)
 **🔴 Make it a real product:**
 - **Frontend / dashboard — NONE.** Biggest gap.
-- **Self-serve signup** (currently admin-only; no email verify/reset).
+- **Self-serve auth frontend + real email delivery** (backend register/verify/reset API exists; generated links are logger-stubbed until SMTP/provider is added).
 - **Real payment** (Iyzico/Stripe — only test-credits).
 - **Multi-engine citation** (only Gemini; ChatGPT/Perplexity/AI Overviews missing).
 **🟠 Production-readiness:** tests + CI (zero) · `prisma migrate` (vs db push) · SSRF protection · gemini.js 503 retry (only 429 now) · DLQ re-drive · observability (Sentry/metrics) · email delivery · hosting/deploy · KVKK/ToS.

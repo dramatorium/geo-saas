@@ -62,6 +62,32 @@ const SCHEMA = {
     required: false,
     default: '12h',
   },
+  AUTH_PUBLIC_BASE_URL: {
+    type: 'string',
+    required: false,
+    default: 'http://localhost:3000',
+  },
+  AUTH_VERIFY_TOKEN_TTL_MINUTES: {
+    type: 'number',
+    required: false,
+    default: 60 * 24,
+    min: 5,
+    max: 60 * 24 * 7,
+  },
+  AUTH_RESET_TOKEN_TTL_MINUTES: {
+    type: 'number',
+    required: false,
+    default: 60,
+    min: 5,
+    max: 60 * 24,
+  },
+  SIGNUP_STARTER_CREDITS: {
+    type: 'number',
+    required: false,
+    default: 20,
+    min: 0,
+    max: 1000,
+  },
   EDGE_SECRET: {
     type: 'string',
     required: false,
