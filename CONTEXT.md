@@ -1,0 +1,77 @@
+# CONTEXT — "GEO SAAS"
+
+**ROLE:** Principal Backend & AI Architect on an ongoing project. Local filesystem access. Root: `/Users/dragonlord/Desktop/geo-saas`.
+
+**CRITICAL RULES**
+1. **Don't rewrite working logic** — build on top of it (~5,000 lines verified).
+2. **Build OUTWARD, not deeper.** Backend/engine ~80% done; what's missing is the *product* (frontend, payment, hosting), not more backend depth.
+3. **Be honest** about live-verified vs. skeleton. Never overclaim.
+4. **Turkish market** — generated content (llms.txt, reports, schema) must be Turkish.
+
+---
+
+## WHAT THIS IS
+Multi-tenant, credit-metered, **autonomous** GEO (Generative Engine Optimization) SaaS backend for the **Turkish market**. Makes a business more citable in AI engines (ChatGPT/Gemini/Perplexity) by generating JSON-LD + `llms.txt`, deploying them server-side, measuring AI citation rate, and autonomously re-optimizing.
+
+## STACK
+Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Worker (HTMLRewriter) · Python/FastAPI microservice · WordPress plugin (PHP).
+
+## ARCHITECTURE — 2 Node processes + sidecars
+- **API** (`npm start` → `server.js`, :3000) — HTTP, auth, credit guard, enqueues jobs.
+- **Worker** (`npm run worker` → `services/queue/worker.js`) — BullMQ consumers + weekly cron (node-cron).
+- **Postgres** (data) · **Redis** (BullMQ + cache/rate-limit) · **Python FastAPI** (:8000, heavy NLP) · **Cloudflare Worker** (edge injection) · **WP plugin** (alt deploy channel).
+
+## DATA MODEL (`prisma/schema.prisma` — 12 models, 8 enums)
+`Workspace`(credits, plan FREE/PRO/AGENCY) → `Tenant`(GEO target: businessType, industryKeywords, llmsTxtContent, semanticSimilarityScore, sentimentScore, extractedEntities) + `User`(RBAC ADMIN/CLIENT, workspace-scoped). Plus `AssetCache`, `CitationMetric`, `Competitor`, `BenchmarkingResult`, `ComparisonMetric`, `WeeklyReport`, `AnomalyLog`, `JobQueueTracker`, `CreditLog`.
+
+## CAPABILITIES (built)
+- **Onboarding** — `services/onboarding.js` + `services/boost/semanticExtractor.js` (cheerio + Gemini → Turkish `llms.txt`).
+- **Boost gen** — `services/boostEngine.js` (Turkish JSON-LD via `SCHEMA_TYPE_RULES`; `generateLlmTxt`; Gemini A/B keywords) + `services/boost/inject.js`.
+- **AI citation tracking (moat)** — `services/citation/{gemini.js,detect.js}` (Gemini grounding + Turkish-aware mention/citation detection).
+- **Competitor discovery + benchmark** — `services/analytics/{discoveryEngine.js,competitorEngine.js,trendEngine.js}`.
+- **Autonomous agent** — `services/scheduler/agentHeartbeat.js` (weekly cron Sun 03:00 TR: scan tenants+competitors → refresh content-gap → trend detect → auto re-boost → Turkish weekly report). Code-complete; full weekly run not exercised end-to-end.
+- **Semantic NLP (Python)** — `geo-semantic-service/` (`nlp.py`): **REAL** scores — multilingual cosine (`paraphrase-multilingual-MiniLM-L12-v2`) + Türkçe sentiment (`savasy/bert-base-turkish-sentiment-cased`) + spaCy NER (`xx_ent_wiki_sm`). Lazy-loaded, per-feature graceful degrade. NER is the weak link (tiny model mislabels TR entities). Bridge: `services/analytics/pythonBridge.js` (`refreshTenantSemantics()` scrapes rivals' real page text for a meaningful cosine; Python-down → null fallback, no crash). Wired into onboarding + weekly report + agent re-boost (content-gap trigger, threshold `CONTENT_GAP_THRESHOLD`=0.45).
+- **Workspace + credit metering** — `services/billing/creditService.js` (atomic) + `middleware/creditGuard.js` (402 if credits≤0).
+- **RBAC** — `middleware/auth.js` (JWT carries workspaceId; `requireTenantAccess`; ADMIN global).
+- **Rate limiting** — `middleware/rateLimiters.js` (express-rate-limit + redis, fail-open).
+- **Circuit breaker + DLQ** — `services/queue/circuitBreaker.js` (3× ETIMEDOUT/5xx per tenant → open 1h → DLQ). Not tripped live.
+- **Deep health** — `GET /api/v1/health/deep` (db/redis/queueLag/gemini).
+- **Edge delivery** — `workers/geo-inject-worker.js` (Cloudflare: HTMLRewriter JSON-LD inject [Path B, DO NOT BREAK] + Path A serves `/llms.txt`). CF runtime not runnable locally.
+- **Edge API** — `controllers/edgeController.js`: `GET /api/(v1/)edge/{assets,llms-txt}/:tenantId` (x-edge-secret + Redis cache).
+- **WP plugin** — `wp-plugin/geo-saas-injector/` (PHP; settings, wp_head JSON-LD, /llms.txt, transient cache). `php -l` clean; not run in real WP.
+
+## API SURFACE
+- Auth: `POST /api/auth/login`, `POST /api/auth/users` (ADMIN)
+- Tenants (authed + workspace-scoped + creditGuard): `POST /api/tenants` (onboard), `GET /`, `GET /:id`, `POST /:id/scan`, `POST /:id/compare`
+- Dashboard: `GET /api/dashboard/overview` (ADMIN), `GET /api/dashboard/tenants/:id`
+- Insights: `GET /api/v1/insights/:tenantId` · Billing: `GET /api/v1/billing/status`, `POST /api/v1/billing/add-test-credits`
+- Edge: `GET /api/v1/edge/assets/:tenantId`, `GET /api/v1/edge/llms-txt/:tenantId`
+- Health: `GET /api/health`, `GET /api/v1/health/deep`
+- Legacy (first demo): `POST /api/audit`, `POST /api/boost`, `GET /api/deployments`
+
+## LOCAL DEV (set up via brew)
+- **node** (not on PATH): `/Users/dragonlord/.nvm/versions/node/v24.16.0/bin/{node,npm}`
+- **Postgres 16**: start with `LC_ALL=en_US.UTF-8 pg_ctl -D /opt/homebrew/var/postgresql@16 -l /tmp/geo-pg.log -w start`. Role `postgres`, DB `geosaas`.
+- **Redis**: `/opt/homebrew/opt/redis/bin/redis-server --daemonize yes`
+- **Python 3.14** venv at `geo-semantic-service/.venv` (REAL NLP installed: sentence-transformers/transformers/torch/spacy + `xx_ent_wiki_sm`, all cp314 wheels). Run: `cd geo-semantic-service && .venv/bin/uvicorn main:app --port 8000`. **WARM UP FIRST**: `POST /warm-up` — cold first request lazy-loads ~900MB into RAM and blows the bridge's 5s timeout (→ false null scores). Models cached on disk.
+- **.env**: `DATABASE_URL`, `REDIS_URL`, `EDGE_SECRET`, `JWT_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`, `SEMANTIC_SERVICE_URL`, `ENABLE_TEST_CREDITS=true`, `AGENT_CRON`, `CONTENT_GAP_THRESHOLD`(opt).
+- **Schema changes**: `npx prisma db push` (no migration history yet).
+- **Smoke test**: `node scripts/smoke.js` (seeds workspace+CLIENT, logs in, onboards a URL, polls DB). Note: onboarding `upsert`s tenant by URL, so re-running with the same `SMOKE_URL` keeps the old workspace and the scoped query won't find it — use a fresh URL for a clean run.
+
+## HONEST GAPS / BACKLOG (priority)
+**🔴 Make it a real product:**
+- **Frontend / dashboard — NONE.** Biggest gap.
+- **Self-serve signup** (currently admin-only; no email verify/reset).
+- **Real payment** (Iyzico/Stripe — only test-credits).
+- **Per-tenant API keys** (shared `EDGE_SECRET` → multi-tenant leak risk; fix before launch).
+- **Multi-engine citation** (only Gemini; ChatGPT/Perplexity/AI Overviews missing).
+**🟠 Production-readiness:** tests + CI (zero) · `prisma migrate` (vs db push) · SSRF protection · gemini.js 503 retry (only 429 now) · DLQ re-drive · observability (Sentry/metrics) · email delivery · hosting/deploy · KVKK/ToS.
+**🟡 NLP follow-ups (from real-NLP work):** add a weekly **cooldown** so the content-gap re-boost doesn't fire every week if overlap never improves · stronger TR NER model (`xx_ent_wiki_sm` mislabels entities).
+
+## BUSINESS REALITY (be honest)
+No customers, no paid validation, no live-site deployment. Boost mechanism is **plausible but UNPROVEN** — never measured before/after on a real deployment. Schema/llms.txt are modest levers; AI citation depends heavily on off-site authority (Wikipedia, reviews, backlinks) this tool doesn't address. **Real bottleneck: get ONE real site/customer into the loop, not more code.** Competitors funded (Visby AI, Maxeo, Listaim 500+ users).
+
+## DOCS
+`PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), this file.
+
+> Note: Git repo now exists on `main`; initial commit `cb4b2e8` captured the current backend. Two agents (Claude + Codex) edit this folder — use `git status` before work, keep changes scoped, and commit safe checkpoints to avoid clobbering. This file is the shared brief; keep it current.
