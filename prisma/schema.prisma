@@ -243,6 +243,7 @@ model Workspace {
   tenants    Tenant[]
   users      User[]
   creditLogs CreditLog[]
+  payments   Payment[]
 }
 
 /// Kredi işlem kaydı (denetim/audit). amount: +ekleme, -harcama.
@@ -290,4 +291,31 @@ model AuthToken {
 
   @@index([userId, type])
   @@index([expiresAt])
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+/// Iyzico ödeme denetim kaydı. Tutar/kredi/plan server-side katalogdan gelir.
+model Payment {
+  id             String        @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider       String
+  providerRef    String        @unique
+  packageId      String
+  amount         Decimal       @db.Decimal(10, 2)
+  currency       String        @default("TRY")
+  status         PaymentStatus @default(PENDING)
+  creditsGranted Int           @default(0)
+  planGranted    Plan?
+  rawPayload     Json?
+  createdAt      DateTime      @default(now())
+  paidAt         DateTime?
+
+  @@index([workspaceId, createdAt])
+  @@index([status])
 }

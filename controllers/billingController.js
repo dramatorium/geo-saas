@@ -2,13 +2,17 @@
  * Billing Controller — kredi/kullanım panosu.
  *
  *  GET  /api/v1/billing/status            -> kredi, plan, son 5 CreditLog
+ *  POST /api/v1/billing/checkout          -> Iyzico checkout başlat
+ *  POST /api/v1/billing/webhook           -> Iyzico imzalı ödeme bildirimi
  *  POST /api/v1/billing/add-test-credits  -> (geliştirici) Iyzico olmadan kredi ekle
  */
 
 import prisma from '../services/db/prisma.js';
 import env from '../config/env.js';
+import { listBillingPackages } from '../config/plans.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { addCredits } from '../services/billing/creditService.js';
+import { createCheckout, processIyzicoWebhook } from '../services/payments/paymentService.js';
 import logger from '../services/logger.js';
 
 export async function getStatus(req, res) {
@@ -27,7 +31,53 @@ export async function getStatus(req, res) {
     take: 5,
   });
 
-  res.status(200).json({ error: false, workspace, recentTransactions });
+  res.status(200).json({
+    error: false,
+    workspace,
+    recentTransactions,
+    packages: listBillingPackages(),
+  });
+}
+
+/** POST /api/v1/billing/checkout { packageId } */
+export async function checkout(req, res) {
+  const workspaceId = req.user?.workspaceId;
+  if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
+
+  const result = await createCheckout({
+    workspaceId,
+    userId: req.user.sub,
+    packageId: req.body?.packageId,
+    ip: req.ip,
+  });
+
+  res.status(201).json({
+    error: false,
+    message: 'Ödeme başlatıldı.',
+    payment: result.payment,
+    package: result.package,
+    checkoutToken: result.checkoutToken,
+    checkoutUrl: result.checkoutUrl,
+    checkoutFormContent: result.checkoutFormContent,
+  });
+}
+
+/** POST /api/v1/billing/webhook — public, iyzico X-IYZ-SIGNATURE-V3 zorunlu. */
+export async function webhook(req, res) {
+  const result = await processIyzicoWebhook({
+    payload: req.body || {},
+    signature: req.get('x-iyz-signature-v3'),
+  });
+
+  res.status(200).json({
+    error: false,
+    message: result.provisioned
+      ? 'Ödeme onaylandı ve haklar tanımlandı.'
+      : 'Ödeme bildirimi alındı.',
+    provisioned: Boolean(result.provisioned),
+    idempotentReplay: Boolean(result.idempotentReplay),
+    payment: result.payment,
+  });
 }
 
 /**
@@ -48,4 +98,4 @@ export async function addTestCredits(req, res) {
   res.status(200).json({ error: false, added: amount, credits: ws?.credits });
 }
 
-export default { getStatus, addTestCredits };
+export default { getStatus, checkout, webhook, addTestCredits };

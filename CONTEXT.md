@@ -21,8 +21,8 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Worker** (`npm run worker` → `services/queue/worker.js`) — BullMQ consumers + weekly cron (node-cron).
 - **Postgres** (data) · **Redis** (BullMQ + cache/rate-limit) · **Python FastAPI** (:8000, heavy NLP) · **Cloudflare Worker** (edge injection) · **WP plugin** (alt deploy channel).
 
-## DATA MODEL (`prisma/schema.prisma` — 14 models, 9 enums)
-`Workspace`(credits, plan FREE/PRO/AGENCY) → `Tenant`(GEO target: businessType, industryKeywords, llmsTxtContent, semanticSimilarityScore, sentimentScore, extractedEntities) + `User`(RBAC ADMIN/CLIENT, workspace-scoped, emailVerifiedAt). Plus `AssetCache`, `CitationMetric`, `Competitor`, `BenchmarkingResult`, `ComparisonMetric`, `WeeklyReport`, `AnomalyLog`, `JobQueueTracker`, `CreditLog`, `EdgeApiKey` (tenant-scoped hashed edge credentials), `AuthToken` (hashed, expiring, single-use email verify/reset tokens).
+## DATA MODEL (`prisma/schema.prisma` — 15 models, 10 enums)
+`Workspace`(credits, plan FREE/PRO/AGENCY) → `Tenant`(GEO target: businessType, industryKeywords, llmsTxtContent, semanticSimilarityScore, sentimentScore, extractedEntities) + `User`(RBAC ADMIN/CLIENT, workspace-scoped, emailVerifiedAt). Plus `AssetCache`, `CitationMetric`, `Competitor`, `BenchmarkingResult`, `ComparisonMetric`, `WeeklyReport`, `AnomalyLog`, `JobQueueTracker`, `CreditLog`, `EdgeApiKey` (tenant-scoped hashed edge credentials), `AuthToken` (hashed, expiring, single-use email verify/reset tokens), `Payment` (Iyzico provider ref, package, amount, PENDING/PAID/FAILED, idempotent provisioning audit).
 
 ## CAPABILITIES (built)
 - **Onboarding** — `services/onboarding.js` + `services/boost/semanticExtractor.js` (cheerio + Gemini → Turkish `llms.txt`).
@@ -32,6 +32,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Autonomous agent** — `services/scheduler/agentHeartbeat.js` (weekly cron Sun 03:00 TR: scan tenants+competitors → refresh content-gap → trend detect → auto re-boost → Turkish weekly report). Code-complete; full weekly run not exercised end-to-end.
 - **Semantic NLP (Python)** — `geo-semantic-service/` (`nlp.py`): **REAL** scores — multilingual cosine (`paraphrase-multilingual-MiniLM-L12-v2`) + Türkçe sentiment (`savasy/bert-base-turkish-sentiment-cased`) + spaCy NER (`xx_ent_wiki_sm`). Lazy-loaded, per-feature graceful degrade. NER is the weak link (tiny model mislabels TR entities). Bridge: `services/analytics/pythonBridge.js` (`refreshTenantSemantics()` scrapes rivals' real page text for a meaningful cosine; Python-down → null fallback, no crash). Wired into onboarding + weekly report + agent re-boost (content-gap trigger, threshold `CONTENT_GAP_THRESHOLD`=0.45).
 - **Workspace + credit metering** — `services/billing/creditService.js` (atomic) + cost-aware `middleware/creditGuard.js` (402 if workspace lacks the operation cost: onboarding 5, scan 1, comparison 2).
+- **Real billing path** — `config/plans.js` server-side credit/plan catalog + `POST /api/v1/billing/checkout` Iyzico Checkout Form init + signed `POST /api/v1/billing/webhook` (`X-IYZ-SIGNATURE-V3`). Webhook provisioning is idempotent via guarded `Payment.status` transition; duplicate SUCCESS notifications do not double-credit. Sandbox default is `https://sandbox-api.iyzipay.com`; real keys required only in production.
 - **RBAC** — `middleware/auth.js` (JWT carries workspaceId; `requireTenantAccess`; ADMIN global).
 - **Self-serve auth API** — `POST /api/auth/register` creates a FREE workspace + first ADMIN user with starter credits, and hashed single-use expiring tokens power email verification/password reset. Email delivery is intentionally a logger stub (`services/mailer.js`) until SMTP/provider integration is added.
 - **Rate limiting** — `middleware/rateLimiters.js` (express-rate-limit + redis, fail-open).
@@ -45,7 +46,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - Auth: `POST /api/auth/register`, `POST /api/auth/verify-email`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/login`, `POST /api/auth/users` (ADMIN)
 - Tenants (authed + workspace-scoped + creditGuard): `POST /api/tenants` (onboard), `GET /`, `GET /:id`, `POST /:id/scan`, `POST /:id/compare`
 - Dashboard: `GET /api/dashboard/overview` (ADMIN), `GET /api/dashboard/tenants/:id`
-- Insights: `GET /api/v1/insights/:tenantId` · Billing: `GET /api/v1/billing/status`, `POST /api/v1/billing/add-test-credits`
+- Insights: `GET /api/v1/insights/:tenantId` · Billing: `GET /api/v1/billing/status`, `POST /api/v1/billing/checkout`, `POST /api/v1/billing/webhook`, `POST /api/v1/billing/add-test-credits`
 - Edge: `GET /api/v1/edge/assets/:tenantId`, `GET /api/v1/edge/llms-txt/:tenantId`, `POST/GET /api/v1/edge/tenants/:tenantId/keys`, `DELETE /api/v1/edge/tenants/:tenantId/keys/:keyId`
 - Health: `GET /api/health`, `GET /api/v1/health/deep`
 - Legacy (first demo): `POST /api/audit`, `POST /api/boost`, `GET /api/deployments`
@@ -55,7 +56,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Postgres 16**: start with `LC_ALL=en_US.UTF-8 pg_ctl -D /opt/homebrew/var/postgresql@16 -l /tmp/geo-pg.log -w start`. Role `postgres`, DB `geosaas`.
 - **Redis**: `/opt/homebrew/opt/redis/bin/redis-server --daemonize yes`
 - **Python 3.14** venv at `geo-semantic-service/.venv` (REAL NLP installed: sentence-transformers/transformers/torch/spacy + `xx_ent_wiki_sm`, all cp314 wheels). Run: `cd geo-semantic-service && .venv/bin/uvicorn main:app --port 8000`. **WARM UP FIRST**: `POST /warm-up` — cold first request lazy-loads ~900MB into RAM and blows the bridge's 5s timeout (→ false null scores). Models cached on disk.
-- **.env**: copy `.env.example`. `config/env.js` validates runtime config and masks secrets in boot logs. Production requires `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `EDGE_SECRET`, `GEMINI_API_KEY`.
+- **.env**: copy `.env.example`. `config/env.js` validates runtime config and masks secrets in boot logs. Production requires `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `EDGE_SECRET`, `GEMINI_API_KEY`, `IYZICO_API_KEY`, `IYZICO_SECRET`.
 - **Schema changes**: `npx prisma db push` (no migration history yet).
 - **Smoke test**: `node scripts/smoke.js` (seeds workspace+CLIENT, logs in, onboards a URL, polls DB). Note: onboarding `upsert`s tenant by URL, so re-running with the same `SMOKE_URL` keeps the old workspace and the scoped query won't find it — use a fresh URL for a clean run.
 
@@ -63,7 +64,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 **🔴 Make it a real product:**
 - **Frontend / dashboard — NONE.** Biggest gap.
 - **Self-serve auth frontend + real email delivery** (backend register/verify/reset API exists; generated links are logger-stubbed until SMTP/provider is added).
-- **Real payment** (Iyzico/Stripe — only test-credits).
+- **Payment frontend + live Iyzico merchant setup** (backend Iyzico checkout/webhook path exists and is sandbox-capable; needs real merchant keys, webhook signature feature enabled, HTTPS callback/webhook URLs, and buyer/company billing profile collection).
 - **Multi-engine citation** (only Gemini; ChatGPT/Perplexity/AI Overviews missing).
 **🟠 Production-readiness:** tests + CI (zero) · `prisma migrate` (vs db push) · SSRF protection · gemini.js 503 retry (only 429 now) · DLQ re-drive · observability (Sentry/metrics) · email delivery · hosting/deploy · KVKK/ToS.
 **🟡 NLP follow-ups (from real-NLP work):** add a weekly **cooldown** so the content-gap re-boost doesn't fire every week if overlap never improves · stronger TR NER model (`xx_ent_wiki_sm` mislabels entities).

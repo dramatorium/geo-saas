@@ -88,6 +88,27 @@ const SCHEMA = {
     min: 0,
     max: 1000,
   },
+  IYZICO_API_KEY: {
+    type: 'string',
+    required: false,
+    requiredInProduction: true,
+    sensitive: true,
+  },
+  IYZICO_SECRET: {
+    type: 'string',
+    required: false,
+    requiredInProduction: true,
+    sensitive: true,
+  },
+  IYZICO_BASE_URL: {
+    type: 'string',
+    required: false,
+    default: 'https://sandbox-api.iyzipay.com',
+  },
+  BILLING_CALLBACK_URL: {
+    type: 'string',
+    required: false,
+  },
   EDGE_SECRET: {
     type: 'string',
     required: false,
