@@ -98,6 +98,7 @@ model Tenant {
   weeklyReports     WeeklyReport[]
   anomalies         AnomalyLog[]
   jobs              JobQueueTracker[]
+  edgeApiKeys       EdgeApiKey[]
 
   @@index([isActive])
   @@index([workspaceId])
@@ -252,4 +253,19 @@ model CreditLog {
   createdAt   DateTime  @default(now())
 
   @@index([workspaceId, createdAt])
+}
+
+/// Tenant bazlı edge/WordPress erişim anahtarı. Ham anahtar saklanmaz; yalnız hash tutulur.
+model EdgeApiKey {
+  id         String    @id @default(cuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  keyHash    String    @unique
+  label      String
+  createdAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+
+  @@index([tenantId])
+  @@index([revokedAt])
 }

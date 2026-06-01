@@ -21,8 +21,8 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Worker** (`npm run worker` → `services/queue/worker.js`) — BullMQ consumers + weekly cron (node-cron).
 - **Postgres** (data) · **Redis** (BullMQ + cache/rate-limit) · **Python FastAPI** (:8000, heavy NLP) · **Cloudflare Worker** (edge injection) · **WP plugin** (alt deploy channel).
 
-## DATA MODEL (`prisma/schema.prisma` — 12 models, 8 enums)
-`Workspace`(credits, plan FREE/PRO/AGENCY) → `Tenant`(GEO target: businessType, industryKeywords, llmsTxtContent, semanticSimilarityScore, sentimentScore, extractedEntities) + `User`(RBAC ADMIN/CLIENT, workspace-scoped). Plus `AssetCache`, `CitationMetric`, `Competitor`, `BenchmarkingResult`, `ComparisonMetric`, `WeeklyReport`, `AnomalyLog`, `JobQueueTracker`, `CreditLog`.
+## DATA MODEL (`prisma/schema.prisma` — 13 models, 8 enums)
+`Workspace`(credits, plan FREE/PRO/AGENCY) → `Tenant`(GEO target: businessType, industryKeywords, llmsTxtContent, semanticSimilarityScore, sentimentScore, extractedEntities) + `User`(RBAC ADMIN/CLIENT, workspace-scoped). Plus `AssetCache`, `CitationMetric`, `Competitor`, `BenchmarkingResult`, `ComparisonMetric`, `WeeklyReport`, `AnomalyLog`, `JobQueueTracker`, `CreditLog`, `EdgeApiKey` (tenant-scoped hashed edge credentials).
 
 ## CAPABILITIES (built)
 - **Onboarding** — `services/onboarding.js` + `services/boost/semanticExtractor.js` (cheerio + Gemini → Turkish `llms.txt`).
@@ -37,7 +37,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Circuit breaker + DLQ** — `services/queue/circuitBreaker.js` (3× ETIMEDOUT/5xx per tenant → open 1h → DLQ). Not tripped live.
 - **Deep health** — `GET /api/v1/health/deep` (db/redis/queueLag/gemini).
 - **Edge delivery** — `workers/geo-inject-worker.js` (Cloudflare: HTMLRewriter JSON-LD inject [Path B, DO NOT BREAK] + Path A serves `/llms.txt`). CF runtime not runnable locally.
-- **Edge API** — `controllers/edgeController.js`: `GET /api/(v1/)edge/{assets,llms-txt}/:tenantId` (x-edge-secret + Redis cache).
+- **Edge API** — `controllers/edgeController.js`: `GET /api/(v1/)edge/{assets,llms-txt}/:tenantId` (`x-edge-key` tenant-scoped auth + legacy `x-edge-secret` fallback + Redis cache). Edge key management: `POST/GET /api/v1/edge/tenants/:tenantId/keys`, `DELETE /api/v1/edge/tenants/:tenantId/keys/:keyId`.
 - **WP plugin** — `wp-plugin/geo-saas-injector/` (PHP; settings, wp_head JSON-LD, /llms.txt, transient cache). `php -l` clean; not run in real WP.
 
 ## API SURFACE
@@ -45,7 +45,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - Tenants (authed + workspace-scoped + creditGuard): `POST /api/tenants` (onboard), `GET /`, `GET /:id`, `POST /:id/scan`, `POST /:id/compare`
 - Dashboard: `GET /api/dashboard/overview` (ADMIN), `GET /api/dashboard/tenants/:id`
 - Insights: `GET /api/v1/insights/:tenantId` · Billing: `GET /api/v1/billing/status`, `POST /api/v1/billing/add-test-credits`
-- Edge: `GET /api/v1/edge/assets/:tenantId`, `GET /api/v1/edge/llms-txt/:tenantId`
+- Edge: `GET /api/v1/edge/assets/:tenantId`, `GET /api/v1/edge/llms-txt/:tenantId`, `POST/GET /api/v1/edge/tenants/:tenantId/keys`, `DELETE /api/v1/edge/tenants/:tenantId/keys/:keyId`
 - Health: `GET /api/health`, `GET /api/v1/health/deep`
 - Legacy (first demo): `POST /api/audit`, `POST /api/boost`, `GET /api/deployments`
 
@@ -63,7 +63,6 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Frontend / dashboard — NONE.** Biggest gap.
 - **Self-serve signup** (currently admin-only; no email verify/reset).
 - **Real payment** (Iyzico/Stripe — only test-credits).
-- **Per-tenant API keys** (shared `EDGE_SECRET` → multi-tenant leak risk; fix before launch).
 - **Multi-engine citation** (only Gemini; ChatGPT/Perplexity/AI Overviews missing).
 **🟠 Production-readiness:** tests + CI (zero) · `prisma migrate` (vs db push) · SSRF protection · gemini.js 503 retry (only 429 now) · DLQ re-drive · observability (Sentry/metrics) · email delivery · hosting/deploy · KVKK/ToS.
 **🟡 NLP follow-ups (from real-NLP work):** add a weekly **cooldown** so the content-gap re-boost doesn't fire every week if overlap never improves · stronger TR NER model (`xx_ent_wiki_sm` mislabels entities).

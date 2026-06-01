@@ -1,0 +1,50 @@
+/**
+ * Edge API key management.
+ *
+ * Routes are authenticated and tenant-access checked in routes/edge.js.
+ */
+
+import { AppError } from '../middleware/errorHandler.js';
+import prisma from '../services/db/prisma.js';
+import {
+  createEdgeApiKey,
+  listEdgeApiKeys,
+  revokeEdgeApiKey,
+} from '../services/edgeApiKeys.js';
+
+async function assertTenantExists(tenantId) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true },
+  });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+}
+
+export async function createTenantEdgeKey(req, res) {
+  const tenantId = req.params.tenantId;
+  await assertTenantExists(tenantId);
+  const label = typeof req.body?.label === 'string' ? req.body.label : undefined;
+  const { rawKey, key } = await createEdgeApiKey(tenantId, label);
+
+  res.status(201).json({
+    error: false,
+    key,
+    rawKey,
+    note: 'Bu anahtar yalnızca bir kez gösterilir; sadece hash saklanır.',
+  });
+}
+
+export async function listTenantEdgeKeys(req, res) {
+  await assertTenantExists(req.params.tenantId);
+  const keys = await listEdgeApiKeys(req.params.tenantId);
+  res.status(200).json({ error: false, count: keys.length, keys });
+}
+
+export async function revokeTenantEdgeKey(req, res) {
+  await assertTenantExists(req.params.tenantId);
+  const key = await revokeEdgeApiKey(req.params.tenantId, req.params.keyId);
+  if (!key) throw new AppError('Edge API anahtarı bulunamadı.', 404);
+  res.status(200).json({ error: false, key });
+}
+
+export default { createTenantEdgeKey, listTenantEdgeKeys, revokeTenantEdgeKey };

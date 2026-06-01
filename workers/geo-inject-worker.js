@@ -4,16 +4,23 @@
  * Müşterinin Cloudflare edge'inde çalışır. Her isteği yakalar, origin'den
  * gerçek HTML'i alır ve GEO şemasını <head>'e HTMLRewriter ile AKIŞ HALİNDE
  * enjekte eder. Asset'leri çekirdek API'mizden (Prisma AssetCache + Redis)
- * güvenli şekilde çeker: x-edge-secret başlığıyla.
+ * güvenli şekilde çeker: tenant-scoped x-edge-key ile. Eski x-edge-secret
+ * fallback'i geriye uyumluluk için korunur.
  *
  * Kurulum (wrangler.toml + secret):
  *   ASSETS_API  = https://api.geosaas.io     (vars)
  *   TENANT_ID   = <tenant cuid>              (vars)
- *   EDGE_SECRET = ...                        (secret: wrangler secret put EDGE_SECRET)
+ *   EDGE_KEY    = ...                        (secret: wrangler secret put EDGE_KEY)
+ *   EDGE_SECRET = ...                        (legacy fallback)
  * Deploy: `wrangler deploy` -> route'u müşterinin alan adına bağla.
  */
 
 const ASSET_TTL_SECONDS = 300;
+
+function edgeAuthHeaders(env) {
+  if (env.EDGE_KEY) return { 'x-edge-key': env.EDGE_KEY };
+  return { 'x-edge-secret': env.EDGE_SECRET };
+}
 
 /** Asset'leri güvenli çekirdek API'den çeker; edge cache'inde tutar. */
 async function getAssets(env) {
@@ -27,7 +34,7 @@ async function getAssets(env) {
   }
 
   const res = await fetch(assetUrl, {
-    headers: { 'x-edge-secret': env.EDGE_SECRET },
+    headers: edgeAuthHeaders(env),
   });
   if (!res.ok) return null;
 
@@ -51,7 +58,7 @@ async function getLlmsTxt(env) {
   const cached = await cache.match(cacheKey);
   if (cached) return cached.text();
 
-  const res = await fetch(llmsUrl, { headers: { 'x-edge-secret': env.EDGE_SECRET } });
+  const res = await fetch(llmsUrl, { headers: edgeAuthHeaders(env) });
   if (!res.ok) return null;
 
   const body = await res.text();

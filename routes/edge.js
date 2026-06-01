@@ -1,13 +1,38 @@
 /**
- * Routes — /api/edge (Cloudflare Worker köprüsü, yüksek limit + x-edge-secret)
+ * Routes — /api/edge (Cloudflare Worker köprüsü + tenant-scoped edge keys)
  */
 
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { edgeLimiter } from '../middleware/rateLimiters.js';
+import { authenticate, requireTenantAccess } from '../middleware/auth.js';
 import { edgeAssetsHandler, edgeLlmsTxtHandler } from '../controllers/edgeController.js';
+import {
+  createTenantEdgeKey,
+  listTenantEdgeKeys,
+  revokeTenantEdgeKey,
+} from '../controllers/edgeKeyController.js';
 
 const router = Router();
+
+router.post(
+  '/tenants/:tenantId/keys',
+  authenticate,
+  requireTenantAccess((req) => req.params.tenantId),
+  asyncHandler(createTenantEdgeKey)
+);
+router.get(
+  '/tenants/:tenantId/keys',
+  authenticate,
+  requireTenantAccess((req) => req.params.tenantId),
+  asyncHandler(listTenantEdgeKeys)
+);
+router.delete(
+  '/tenants/:tenantId/keys/:keyId',
+  authenticate,
+  requireTenantAccess((req) => req.params.tenantId),
+  asyncHandler(revokeTenantEdgeKey)
+);
 
 router.get('/assets/:tenantId', edgeLimiter, asyncHandler(edgeAssetsHandler));
 router.get('/llms-txt/:tenantId', edgeLimiter, asyncHandler(edgeLlmsTxtHandler));

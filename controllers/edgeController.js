@@ -2,7 +2,7 @@
  * Edge Controller — Cloudflare Worker köprüsü.
  *
  * GET /api/edge/assets/:tenantId
- *   - Güvenlik: x-edge-secret başlığı ZORUNLU (yetkisiz erişimi engeller).
+ *   - Güvenlik: tenant-scoped x-edge-key; legacy x-edge-secret fallback korunur.
  *   - Hız: önce Redis (TTL 5dk), yoksa Prisma AssetCache.
  *   - Çıktı: Worker'ın HTMLRewriter'ı için scriptBlock (JSON-LD) + llms.txt.
  */
@@ -11,19 +11,33 @@ import prisma from '../services/db/prisma.js';
 import { cacheGet, cacheSet } from '../services/cache/redisCache.js';
 import { AppError } from '../middleware/errorHandler.js';
 import env from '../config/env.js';
+import { verifyEdgeApiKey } from '../services/edgeApiKeys.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
 
-/** x-edge-secret başlığını doğrular (yetkisiz/yapılandırılmamışsa fırlatır). */
-function assertEdgeSecret(req) {
+function headerValue(req, name) {
+  const value = req.headers[name];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** Tenant bazlı x-edge-key'i doğrular; yoksa legacy x-edge-secret fallback kullanır. */
+async function assertEdgeAccess(req, tenantId) {
+  const edgeKey = headerValue(req, 'x-edge-key');
+  if (typeof edgeKey === 'string' && edgeKey.trim()) {
+    const auth = await verifyEdgeApiKey(tenantId, edgeKey);
+    if (!auth.ok) throw new AppError(auth.message, auth.statusCode);
+    return auth;
+  }
+
   const expected = env.EDGE_SECRET;
   if (!expected) throw new AppError('EDGE_SECRET yapılandırılmamış.', 500);
-  if (req.headers['x-edge-secret'] !== expected) throw new AppError('Yetkisiz edge isteği.', 401);
+  if (headerValue(req, 'x-edge-secret') !== expected) throw new AppError('Yetkisiz edge isteği.', 401);
+  return { ok: true, mode: 'legacy-secret', tenantId };
 }
 
 export async function edgeAssetsHandler(req, res) {
-  assertEdgeSecret(req);
   const { tenantId } = req.params;
+  await assertEdgeAccess(req, tenantId);
   const cacheKey = `edge:assets:${tenantId}`;
 
   const cached = await cacheGet(cacheKey);
@@ -61,8 +75,8 @@ export async function edgeAssetsHandler(req, res) {
  * Önce Tenant.aiKnowledgeBase, yoksa AssetCache LLMS_TXT'e düşer.
  */
 export async function edgeLlmsTxtHandler(req, res) {
-  assertEdgeSecret(req);
   const { tenantId } = req.params;
+  await assertEdgeAccess(req, tenantId);
   const cacheKey = `edge:llmstxt:${tenantId}`;
 
   const cached = await cacheGet(cacheKey);
