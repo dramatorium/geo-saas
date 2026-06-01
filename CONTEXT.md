@@ -31,7 +31,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Competitor discovery + benchmark** — `services/analytics/{discoveryEngine.js,competitorEngine.js,trendEngine.js}`.
 - **Autonomous agent** — `services/scheduler/agentHeartbeat.js` (weekly cron Sun 03:00 TR: scan tenants+competitors → refresh content-gap → trend detect → auto re-boost → Turkish weekly report). Code-complete; full weekly run not exercised end-to-end.
 - **Semantic NLP (Python)** — `geo-semantic-service/` (`nlp.py`): **REAL** scores — multilingual cosine (`paraphrase-multilingual-MiniLM-L12-v2`) + Türkçe sentiment (`savasy/bert-base-turkish-sentiment-cased`) + spaCy NER (`xx_ent_wiki_sm`). Lazy-loaded, per-feature graceful degrade. NER is the weak link (tiny model mislabels TR entities). Bridge: `services/analytics/pythonBridge.js` (`refreshTenantSemantics()` scrapes rivals' real page text for a meaningful cosine; Python-down → null fallback, no crash). Wired into onboarding + weekly report + agent re-boost (content-gap trigger, threshold `CONTENT_GAP_THRESHOLD`=0.45).
-- **Workspace + credit metering** — `services/billing/creditService.js` (atomic) + `middleware/creditGuard.js` (402 if credits≤0).
+- **Workspace + credit metering** — `services/billing/creditService.js` (atomic) + cost-aware `middleware/creditGuard.js` (402 if workspace lacks the operation cost: onboarding 5, scan 1, comparison 2).
 - **RBAC** — `middleware/auth.js` (JWT carries workspaceId; `requireTenantAccess`; ADMIN global).
 - **Rate limiting** — `middleware/rateLimiters.js` (express-rate-limit + redis, fail-open).
 - **Circuit breaker + DLQ** — `services/queue/circuitBreaker.js` (3× ETIMEDOUT/5xx per tenant → open 1h → DLQ). Not tripped live.
@@ -54,7 +54,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Postgres 16**: start with `LC_ALL=en_US.UTF-8 pg_ctl -D /opt/homebrew/var/postgresql@16 -l /tmp/geo-pg.log -w start`. Role `postgres`, DB `geosaas`.
 - **Redis**: `/opt/homebrew/opt/redis/bin/redis-server --daemonize yes`
 - **Python 3.14** venv at `geo-semantic-service/.venv` (REAL NLP installed: sentence-transformers/transformers/torch/spacy + `xx_ent_wiki_sm`, all cp314 wheels). Run: `cd geo-semantic-service && .venv/bin/uvicorn main:app --port 8000`. **WARM UP FIRST**: `POST /warm-up` — cold first request lazy-loads ~900MB into RAM and blows the bridge's 5s timeout (→ false null scores). Models cached on disk.
-- **.env**: `DATABASE_URL`, `REDIS_URL`, `EDGE_SECRET`, `JWT_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`, `SEMANTIC_SERVICE_URL`, `ENABLE_TEST_CREDITS=true`, `AGENT_CRON`, `CONTENT_GAP_THRESHOLD`(opt).
+- **.env**: copy `.env.example`. `config/env.js` validates runtime config and masks secrets in boot logs. Production requires `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `EDGE_SECRET`, `GEMINI_API_KEY`.
 - **Schema changes**: `npx prisma db push` (no migration history yet).
 - **Smoke test**: `node scripts/smoke.js` (seeds workspace+CLIENT, logs in, onboards a URL, polls DB). Note: onboarding `upsert`s tenant by URL, so re-running with the same `SMOKE_URL` keeps the old workspace and the scoped query won't find it — use a fresh URL for a clean run.
 

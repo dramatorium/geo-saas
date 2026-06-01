@@ -31,7 +31,7 @@ Asenkron, ölçeklenebilir Node/Express backend. POC mantığı (citation/gemini
 # 1) Bağımlılıklar
 npm install
 
-# 2) .env doldur (DATABASE_URL, REDIS_URL, EDGE_SECRET, GEMINI_API_KEY)
+# 2) .env doldur (`cp .env.example .env`; DATABASE_URL, REDIS_URL, JWT_SECRET, EDGE_SECRET, GEMINI_API_KEY)
 
 # 3) Postgres + Redis (yerelde docker önerilir)
 docker run -d --name geo-pg  -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
@@ -136,8 +136,8 @@ Hiyerarşi: **Workspace** (ajans/hesap; `credits`, `plan` FREE/PRO/AGENCY) → *
 
 | Özellik | Konum / Davranış |
 |---|---|
-| **Credit guard** | [creditGuard.js](middleware/creditGuard.js) — pahalı uçlarda (onboarding, scan, compare) workspace kredisi `<=0` ise **402 Payment Required** |
-| **Atomic deduction** | [creditService.js](services/billing/creditService.js) — onboarding `-5`, tarama `-1`; koşullu `updateMany` + `CreditLog` tek **transaction**'da → çift-harcama/negatif bakiye imkânsız |
+| **Credit guard** | [creditGuard.js](middleware/creditGuard.js) — pahalı uçlarda workspace kredisi işlem maliyetinden düşükse **402 Payment Required** |
+| **Atomic deduction** | [creditService.js](services/billing/creditService.js) — onboarding `-5`, tarama `-1`, karşılaştırma `-2`; koşullu `updateMany` + `CreditLog` tek **transaction**'da → çift-harcama/negatif bakiye imkânsız |
 | **Workspace RBAC** | [auth.js](middleware/auth.js) — JWT `workspaceId` taşır; `requireTenantAccess` tenant'ın workspace'ini kontrol eder; `Role.ADMIN` global (tüm workspace'ler) |
 | **Billing API** | `GET /api/v1/billing/status` (kredi, plan, son 5 işlem) · `POST /api/v1/billing/add-test-credits` (yalnız `ENABLE_TEST_CREDITS=true`, Iyzico'suz test) |
 | **Workspace-scoped erişim** | `/api/tenants` artık authed; CLIENT yalnız kendi workspace tenant'larını listeler/erişir |

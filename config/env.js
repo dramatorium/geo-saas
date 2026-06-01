@@ -18,6 +18,10 @@ dotenv.config();
  *  - default:  fallback value applied when the variable is undefined
  *  - values:   allowed members for 'enum' types
  *  - min/max:  inclusive numeric bounds for 'number' types
+ *  - minLength: minimum string length
+ *  - sensitive: mask when reporting
+ *  - requiredInProduction: throw in production when absent
+ *  - disallowInProduction: forbidden literal values in production
  */
 const SCHEMA = {
   PORT: {
@@ -32,6 +36,90 @@ const SCHEMA = {
     required: false,
     default: 'development',
     values: ['development', 'production', 'test'],
+  },
+  DATABASE_URL: {
+    type: 'string',
+    required: false,
+    requiredInProduction: true,
+    sensitive: true,
+  },
+  REDIS_URL: {
+    type: 'string',
+    required: false,
+    default: 'redis://127.0.0.1:6379',
+  },
+  JWT_SECRET: {
+    type: 'string',
+    required: false,
+    requiredInProduction: true,
+    default: 'dev-insecure-secret-change-me',
+    minLength: 24,
+    sensitive: true,
+    disallowInProduction: ['dev-insecure-secret-change-me'],
+  },
+  JWT_TTL: {
+    type: 'string',
+    required: false,
+    default: '12h',
+  },
+  EDGE_SECRET: {
+    type: 'string',
+    required: false,
+    requiredInProduction: true,
+    minLength: 16,
+    sensitive: true,
+  },
+  GEMINI_API_KEY: {
+    type: 'string',
+    required: false,
+    requiredInProduction: true,
+    sensitive: true,
+  },
+  GEMINI_MODEL: {
+    type: 'string',
+    required: false,
+    default: 'gemini-2.5-flash',
+  },
+  SEMANTIC_SERVICE_URL: {
+    type: 'string',
+    required: false,
+    default: 'http://localhost:8000',
+  },
+  SEMANTIC_TIMEOUT_MS: {
+    type: 'number',
+    required: false,
+    default: 5000,
+    min: 500,
+    max: 120000,
+  },
+  ENABLE_TEST_CREDITS: {
+    type: 'enum',
+    required: false,
+    default: 'false',
+    values: ['true', 'false'],
+  },
+  AGENT_CRON: {
+    type: 'string',
+    required: false,
+    default: '0 3 * * 0',
+  },
+  AGENT_TZ: {
+    type: 'string',
+    required: false,
+    default: 'Europe/Istanbul',
+  },
+  CONTENT_GAP_THRESHOLD: {
+    type: 'number',
+    required: false,
+    default: 0.45,
+    min: 0,
+    max: 1,
+  },
+  LOG_LEVEL: {
+    type: 'enum',
+    required: false,
+    default: 'info',
+    values: ['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly'],
   },
 };
 
@@ -51,14 +139,15 @@ function assert(condition, message) {
  * @param {string} key
  * @param {string|undefined} rawValue
  * @param {object} rule
+ * @param {boolean} isProduction
  * @returns {number|string}
  */
-function validateValue(key, rawValue, rule) {
+function validateValue(key, rawValue, rule, isProduction) {
   const isMissing = rawValue === undefined || rawValue === null || rawValue === '';
 
   if (isMissing) {
     assert(
-      !rule.required,
+      !rule.required && !(isProduction && rule.requiredInProduction),
       `Environment variable "${key}" is required but was not provided.`
     );
     // Apply default when not required.
@@ -99,6 +188,18 @@ function validateValue(key, rawValue, rule) {
     typeof rawValue === 'string',
     `Environment variable "${key}" must be a string.`
   );
+  if (typeof rule.minLength === 'number') {
+    assert(
+      rawValue.length >= rule.minLength,
+      `Environment variable "${key}" must be at least ${rule.minLength} characters long.`
+    );
+  }
+  if (isProduction && Array.isArray(rule.disallowInProduction)) {
+    assert(
+      !rule.disallowInProduction.includes(rawValue),
+      `Environment variable "${key}" uses an insecure production value.`
+    );
+  }
   return rawValue;
 }
 
@@ -109,17 +210,27 @@ function validateValue(key, rawValue, rule) {
 function loadConfig() {
   const config = {};
   const keys = Object.keys(SCHEMA);
+  const nodeEnv = process.env.NODE_ENV || SCHEMA.NODE_ENV.default;
+  const isProduction = nodeEnv === 'production';
 
   for (let i = 0; i < keys.length; i += 1) {
     const key = keys[i];
     const rule = SCHEMA[key];
-    config[key] = validateValue(key, process.env[key], rule);
+    config[key] = validateValue(key, process.env[key], rule, isProduction);
   }
 
   return Object.freeze(config);
 }
 
 const env = loadConfig();
+
+function reportValue(key) {
+  const value = env[key];
+  if (SCHEMA[key]?.sensitive) {
+    return value ? '[set]' : '[not set]';
+  }
+  return value;
+}
 
 /**
  * Emit a human-readable summary of the validated configuration. Called during
@@ -131,7 +242,7 @@ export function reportConfig() {
   console.log(' GEO SaaS — Configuration Validation PASSED');
   console.log('────────────────────────────────────────────');
   Object.keys(env).forEach((key) => {
-    console.log(`   ${key.padEnd(10)} = ${env[key]}`);
+    console.log(`   ${key.padEnd(22)} = ${reportValue(key)}`);
   });
   console.log('────────────────────────────────────────────');
   /* eslint-enable no-console */

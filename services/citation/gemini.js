@@ -18,9 +18,10 @@
  */
 
 import axios from 'axios';
+import env from '../../config/env.js';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODEL = env.GEMINI_MODEL;
 const MAX_RETRIES = 3;
 
 /** Belirtilen ms kadar bekler. */
@@ -36,7 +37,7 @@ function sleep(ms) {
  * @returns {Promise<{ answer:string, sources:Array<{uri:string,title:string}>, raw:object }>}
  */
 export async function runQuery(query, opts = {}) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY .env içinde tanımlı değil. aistudio.google.com → Get API key.');
   }

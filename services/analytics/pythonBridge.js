@@ -6,6 +6,7 @@
  */
 
 import axios from 'axios';
+import env from '../../config/env.js';
 import prisma from '../db/prisma.js';
 import { extractCleanText } from '../boost/semanticExtractor.js';
 import logger from '../logger.js';
@@ -13,8 +14,8 @@ import logger from '../logger.js';
 /** Cosine için kullanılacak en fazla rakip sayısı (her biri ayrıca scrape edilir). */
 const MAX_COMPETITORS_FOR_SEMANTICS = 3;
 
-const PY_URL = process.env.SEMANTIC_SERVICE_URL || 'http://localhost:8000';
-const TIMEOUT_MS = Number(process.env.SEMANTIC_TIMEOUT_MS) || 5000;
+const PY_URL = env.SEMANTIC_SERVICE_URL;
+const TIMEOUT_MS = env.SEMANTIC_TIMEOUT_MS;
 
 /** Python erişilemezse kullanılan güvenli varsayılanlar. */
 const FALLBACK_SCORES = {

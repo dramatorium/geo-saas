@@ -6,6 +6,7 @@
  */
 
 import winston from 'winston';
+import env from '../config/env.js';
 
 const { combine, timestamp, errors, json, colorize, printf } = winston.format;
 
@@ -14,10 +15,10 @@ const devLine = printf(({ level, message, timestamp: ts, stack, ...meta }) => {
   return `${ts} ${level}: ${stack || message}${extra}`;
 });
 
-const isProd = process.env.NODE_ENV === 'production';
+const isProd = env.NODE_ENV === 'production';
 
 const logger = winston.createLogger({
-  level: process.env.LOG_LEVEL || 'info',
+  level: env.LOG_LEVEL,
   format: combine(timestamp(), errors({ stack: true }), json()),
   defaultMeta: { service: 'geo-saas' },
   transports: [

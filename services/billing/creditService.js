@@ -12,6 +12,7 @@ import logger from '../logger.js';
 export const CREDIT_COSTS = {
   ONBOARDING: 5, // yeni GEO hedefi
   SCAN: 1, // atıf taraması (otonom/manuel)
+  COMPARISON: 2, // rakip karşılaştırma
 };
 
 /**

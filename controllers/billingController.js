@@ -6,6 +6,7 @@
  */
 
 import prisma from '../services/db/prisma.js';
+import env from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { addCredits } from '../services/billing/creditService.js';
 import logger from '../services/logger.js';
@@ -34,7 +35,7 @@ export async function getStatus(req, res) {
  * üretimde kapalı tutulur (gerçek ödeme Iyzico ile yapılır).
  */
 export async function addTestCredits(req, res) {
-  if (process.env.ENABLE_TEST_CREDITS !== 'true') {
+  if (env.ENABLE_TEST_CREDITS !== 'true') {
     throw new AppError('Bu uç nokta devre dışı.', 403);
   }
   const workspaceId = req.user?.workspaceId;

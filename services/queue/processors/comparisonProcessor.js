@@ -5,6 +5,7 @@
 
 import prisma from '../../db/prisma.js';
 import { runComparison } from '../../analytics/competitorEngine.js';
+import { deductCredits, CREDIT_COSTS } from '../../billing/creditService.js';
 import logger from '../../logger.js';
 
 export async function processComparison(job) {
@@ -30,6 +31,10 @@ export async function processComparison(job) {
       competitors: result.competitors,
     },
   });
+
+  if (tenant.workspaceId) {
+    await deductCredits(tenant.workspaceId, CREDIT_COSTS.COMPARISON, 'comparison');
+  }
 
   logger.info(
     `[comparison] gap=${result.visibilityGap} (client ${result.clientScore} vs rakip ort. ${result.competitorAverage})`,

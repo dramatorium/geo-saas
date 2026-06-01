@@ -7,11 +7,12 @@
  */
 
 import jwt from 'jsonwebtoken';
+import env from '../config/env.js';
 import { AppError } from './errorHandler.js';
 import prisma from '../services/db/prisma.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-insecure-secret-change-me';
-const JWT_TTL = process.env.JWT_TTL || '12h';
+const JWT_SECRET = env.JWT_SECRET;
+const JWT_TTL = env.JWT_TTL;
 
 /** Bir kullanıcı için imzalı token üretir. */
 export function signToken(user) {

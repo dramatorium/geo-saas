@@ -10,11 +10,12 @@
 import prisma from '../db/prisma.js';
 import { enqueueAssetGeneration } from '../queue/index.js';
 import logger from '../logger.js';
+import env from '../../config/env.js';
 
 const GAP_WORSEN_THRESHOLD = 10; // puan
 const SCORE_DROP_THRESHOLD = 10; // puan
 // İçerik örtüşmesi (cosine 0..1) bu eşiğin altındaysa içerik boşluğu sayılır.
-const CONTENT_GAP_THRESHOLD = Number(process.env.CONTENT_GAP_THRESHOLD) || 0.45;
+const CONTENT_GAP_THRESHOLD = env.CONTENT_GAP_THRESHOLD;
 
 export async function detectAndAct(tenantId) {
   try {

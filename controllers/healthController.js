@@ -9,6 +9,7 @@
  */
 
 import axios from 'axios';
+import env from '../config/env.js';
 import prisma from '../services/db/prisma.js';
 import connection from '../services/queue/connection.js';
 import {
@@ -55,7 +56,7 @@ async function checkQueueLag() {
 }
 
 async function checkGemini() {
-  const key = process.env.GEMINI_API_KEY;
+  const key = env.GEMINI_API_KEY;
   if (!key) return { status: 'not_configured' };
 
   const cached = await cacheGet('health:gemini');

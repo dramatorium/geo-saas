@@ -20,9 +20,10 @@ import { detectAndAct } from '../analytics/trendEngine.js';
 import { refreshTenantSemantics } from '../analytics/pythonBridge.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import logger from '../logger.js';
+import env from '../../config/env.js';
 
-const WEEKLY_CRON = process.env.AGENT_CRON || '0 3 * * 0';
-const TZ = process.env.AGENT_TZ || 'Europe/Istanbul';
+const WEEKLY_CRON = env.AGENT_CRON;
+const TZ = env.AGENT_TZ;
 const WAIT_TTL_MS = 15 * 60 * 1000; // taramaların bitmesini en fazla 15 dk bekle
 
 export async function runWeeklyHeartbeat() {

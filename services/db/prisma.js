@@ -6,6 +6,7 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import env from '../../config/env.js';
 
 const globalForPrisma = globalThis;
 
@@ -13,7 +14,7 @@ export const prisma =
   globalForPrisma.__geoPrisma__ ||
   new PrismaClient({ log: ['warn', 'error'] });
 
-if (process.env.NODE_ENV !== 'production') {
+if (env.NODE_ENV !== 'production') {
   globalForPrisma.__geoPrisma__ = prisma;
 }
 

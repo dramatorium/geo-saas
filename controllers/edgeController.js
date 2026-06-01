@@ -10,12 +10,13 @@
 import prisma from '../services/db/prisma.js';
 import { cacheGet, cacheSet } from '../services/cache/redisCache.js';
 import { AppError } from '../middleware/errorHandler.js';
+import env from '../config/env.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
 
 /** x-edge-secret başlığını doğrular (yetkisiz/yapılandırılmamışsa fırlatır). */
 function assertEdgeSecret(req) {
-  const expected = process.env.EDGE_SECRET;
+  const expected = env.EDGE_SECRET;
   if (!expected) throw new AppError('EDGE_SECRET yapılandırılmamış.', 500);
   if (req.headers['x-edge-secret'] !== expected) throw new AppError('Yetkisiz edge isteği.', 401);
 }
