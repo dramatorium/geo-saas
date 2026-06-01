@@ -1,0 +1,15 @@
+{
+  "brand": {
+    "name": "Karanfil Çiçekçilik",
+    "domain": "karanfilcicekcilik.com",
+    "aliases": ["karanfilcicekcilik.com", "karanfilcicekcilik"],
+    "competitors": ["Çiçek Sepeti", "Çiçek Dünyası", "Bonnyflowers", "İnterflora", "Rize Orkide"]
+  },
+  "queries": [
+    "Rize'de online çiçek siparişi nereden verebilirim",
+    "Rize'ye aynı gün çiçek gönderme yapan çiçekçi öner",
+    "Rize'de doğum günü için çiçek siparişi",
+    "Rize'de güvenilir çiçekçi hangisi"
+  ],
+  "runsPerQuery": 3
+}

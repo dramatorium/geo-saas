@@ -1,0 +1,42 @@
+=== GEO SaaS Injector ===
+Contributors: geosaas
+Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
+Requires at least: 5.0
+Tested up to: 6.6
+Requires PHP: 7.4
+Stable tag: 1.0.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+GEO SaaS hesabınızda üretilen AI görünürlük varlıklarını (JSON-LD schema + llms.txt) sitenize SUNUCU TARAFINDA otomatik enjekte eder.
+
+== Description ==
+
+Bu eklenti, sitenizi yapay zeka motorlarında (ChatGPT, Gemini, Perplexity, Google AI Overviews) daha görünür kılmak için GEO SaaS hesabınıza bağlanır ve:
+
+* Üretilen **JSON-LD schema** bloklarını `wp_head` ile sayfanızın `<head>`'ine sunucu tarafında ekler (AI tarayıcıları JS çalıştırmadan görür).
+* **/llms.txt** ve **/.well-known/llms.txt** adreslerinden AI-okunur Markdown künyenizi sunar.
+* Varlıkları kısa süreli önbelleğe alır; API erişilemezse sitenizi ASLA bozmaz (zarif degrade).
+
+Tüm içerik GEO SaaS panelinde üretilir; eklenti sadece güvenli biçimde çeker ve sunar.
+
+== Installation ==
+
+1. `geo-saas-injector` klasörünü `/wp-content/plugins/` altına yükleyin (veya zip olarak Eklentiler ekranından yükleyin).
+2. Eklentiyi etkinleştirin.
+3. **Ayarlar > GEO SaaS** sayfasına gidin.
+4. **API Adresi**, **Tenant ID** ve **API Anahtarı** alanlarını GEO SaaS panelinizden girin.
+5. **Etkin** kutusunu işaretleyip kaydedin. "Bağlantı Durumu" yeşil olmalı.
+
+== Frequently Asked Questions ==
+
+= API kapanırsa siteme ne olur? =
+Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalışır.
+
+= Verim ne sıklıkla güncellenir? =
+Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
+
+== Changelog ==
+
+= 1.0.0 =
+* İlk sürüm: JSON-LD enjeksiyonu + llms.txt servisi + admin ayar paneli.

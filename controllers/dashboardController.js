@@ -1,0 +1,75 @@
+/**
+ * Dashboard Controller — frontend için toplanmış metrikler.
+ * CitationMetric + AssetCache + JobQueueTracker üzerinden özetler üretir.
+ */
+
+import prisma from '../services/db/prisma.js';
+import { AppError } from '../middleware/errorHandler.js';
+
+/** GET /api/dashboard/overview — genel bakış. */
+export async function overview(req, res) {
+  const [tenantTotal, tenantActive, assetTotal, jobsByStatus, latestMetrics] = await Promise.all([
+    prisma.tenant.count(),
+    prisma.tenant.count({ where: { isActive: true } }),
+    prisma.assetCache.count(),
+    prisma.jobQueueTracker.groupBy({ by: ['status'], _count: { _all: true } }),
+    prisma.citationMetric.findMany({
+      orderBy: { scannedAt: 'desc' },
+      take: 10,
+      include: { tenant: { select: { name: true, url: true } } },
+    }),
+  ]);
+
+  res.status(200).json({
+    error: false,
+    tenants: { total: tenantTotal, active: tenantActive },
+    assets: { total: assetTotal },
+    jobs: jobsByStatus,
+    latestMetrics,
+  });
+}
+
+/** GET /api/dashboard/tenants/:id — tek tenant detayı. */
+export async function tenantDashboard(req, res) {
+  const { id } = req.params;
+  const tenant = await prisma.tenant.findUnique({ where: { id } });
+  if (!tenant) {
+    throw new AppError('Tenant bulunamadı.', 404);
+  }
+
+  const [metrics, assets, latestReport, openAnomalies] = await Promise.all([
+    prisma.citationMetric.findMany({
+      where: { tenantId: id },
+      orderBy: { scannedAt: 'desc' },
+      take: 30,
+    }),
+    prisma.assetCache.findMany({
+      where: { tenantId: id },
+      select: { assetType: true, version: true, updatedAt: true },
+    }),
+    prisma.weeklyReport.findFirst({ where: { tenantId: id }, orderBy: { createdAt: 'desc' } }),
+    prisma.anomalyLog.findMany({
+      where: { tenantId: id, resolved: false },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    }),
+  ]);
+
+  const latest = metrics[0] || null;
+  const scoreTrend = metrics
+    .map((m) => ({ score: m.score, scannedAt: m.scannedAt }))
+    .reverse();
+
+  res.status(200).json({
+    error: false,
+    tenant,
+    currentScore: latest?.score ?? null,
+    scoreTrend,
+    competitorMentions: latest?.competitorMentions ?? {},
+    assets,
+    latestReport,
+    openAnomalies,
+  });
+}
+
+export default { overview, tenantDashboard };

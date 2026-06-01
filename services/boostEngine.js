@@ -1,0 +1,399 @@
+/**
+ * Services Layer — Boost Engine (central automation logic)
+ *
+ * Responsible for generating GEO assets, simulating deployment to integrated
+ * platforms, and enforcing subscription gating. Reads/writes the JSON-backed
+ * mock store at /config/mockStore.json so deployment state survives across
+ * requests within a process lifetime.
+ *
+ *  - generateSemanticAssets(businessData) -> JSON-LD script block string
+ *  - generateLlmTxt(businessData)         -> llms.txt markdown string
+ *  - simulateWebhookDeploy(assets)        -> records an active deployment
+ *  - subscriptionSyncValidator(clientId)  -> gates access; tears down if lapsed
+ *  - assetTeardown(clientId)              -> wipes deployments for a client
+ */
+
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { AppError } from '../middleware/errorHandler.js';
+import { runQuery } from './citation/gemini.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const STORE_PATH = path.join(__dirname, '..', 'config', 'mockStore.json');
+
+/**
+ * Read the mock store from disk, returning a parsed object.
+ * @returns {object}
+ */
+function readStore() {
+  const raw = fs.readFileSync(STORE_PATH, 'utf-8');
+  return JSON.parse(raw);
+}
+
+/**
+ * Persist the mock store to disk with stable formatting.
+ * @param {object} store
+ */
+function writeStore(store) {
+  fs.writeFileSync(STORE_PATH, `${JSON.stringify(store, null, 2)}\n`, 'utf-8');
+}
+
+/** Escape a string for safe embedding inside JSON-LD values. */
+function safe(value) {
+  return String(value === undefined || value === null ? '' : value).trim();
+}
+
+/**
+ * İş tipini schema.org @type'a eşleyen kurallar (Türkçe + İngilizce terimler).
+ * Sıra ÖNEMLİ: özel tipler genel olanlardan önce gelir (ilk eşleşen kazanır).
+ * Örn. "online çiçek" → Florist olmalı, OnlineStore değil; bu yüzden Florist üstte.
+ */
+const SCHEMA_TYPE_RULES = [
+  { type: 'SoftwareApplication',     re: /saas|yazılım|yazilim|uygulama|software|app|platform|api|cloud|bulut/ },
+  { type: 'Florist',                 re: /çiçek|cicek|florist/ },
+  { type: 'Restaurant',              re: /restoran|lokanta|kafe|cafe|kahve|kebap|pizza|restaurant|yemek/ },
+  { type: 'LegalService',            re: /avukat|hukuk|legal|law/ },
+  { type: 'RealEstateAgent',         re: /emlak|gayrimenkul|real ?estate/ },
+  { type: 'Dentist',                 re: /diş hekim|dişçi|disci|dentist/ },
+  { type: 'MedicalBusiness',         re: /doktor|klinik|sağlık|saglik|hastane|medical|health/ },
+  { type: 'BeautySalon',             re: /kuaför|kuafor|güzellik|guzellik|berber|beauty/ },
+  { type: 'LodgingBusiness',         re: /otel|pansiyon|konaklama|hotel|hostel/ },
+  { type: 'EducationalOrganization', re: /eğitim|egitim|kurs|okul|dershane|akademi|education|school/ },
+  { type: 'AutomotiveBusiness',      re: /otomotiv|oto servis|oto tamir|lastik|automotive/ },
+  { type: 'OnlineStore',             re: /e-?ticaret|e-?commerce|ecommerce|online (mağaza|magaza|satış|satis|store)/ },
+  { type: 'Store',                   re: /mağaza|magaza|dükkan|dukkan|market|butik|store|shop|retail|perakende/ },
+  { type: 'ProfessionalService',     re: /danışman|danisman|ajans|pazarlama|muhasebe|consult|agency|marketing|hizmet/ },
+];
+
+/** İş dikeyini en uygun schema.org @type'a eşler (Türkçe + İngilizce). */
+export function resolveSchemaType(industryKeywords) {
+  const text = (Array.isArray(industryKeywords)
+    ? industryKeywords.join(' ')
+    : safe(industryKeywords)
+  ).toLowerCase();
+
+  for (let i = 0; i < SCHEMA_TYPE_RULES.length; i += 1) {
+    if (SCHEMA_TYPE_RULES[i].re.test(text)) {
+      return SCHEMA_TYPE_RULES[i].type;
+    }
+  }
+  return 'Organization';
+}
+
+/** Normalize free-form business input into a predictable shape. */
+function normalizeBusinessData(businessData) {
+  const data = businessData && typeof businessData === 'object' ? businessData : {};
+  const companyName = safe(data.companyName) || 'Unnamed Company';
+  const websiteUrl = safe(data.websiteUrl) || 'https://example.com';
+
+  let keywords = data.industryKeywords;
+  if (typeof keywords === 'string') {
+    keywords = keywords.split(',').map((k) => k.trim()).filter(Boolean);
+  }
+  if (!Array.isArray(keywords)) {
+    keywords = [];
+  }
+
+  const lang = data.lang === 'en' ? 'en' : 'tr'; // varsayılan: Türkçe
+  return { companyName, websiteUrl, industryKeywords: keywords, lang };
+}
+
+/** Sektöre özel varlık için dil-farkında açıklama üretir. */
+function buildDescription(lang, name, keywords) {
+  const focus = keywords.length
+    ? keywords.join(', ')
+    : (lang === 'en' ? 'its industry' : 'kendi sektörü');
+  return lang === 'en'
+    ? `${name} specializes in ${focus}.`
+    : `${name}, ${focus} alanında uzmanlaşmıştır.`;
+}
+
+/** llms.txt için dil-farkında etiketler ve sayfa şablonları. */
+const LLM_LABELS = {
+  tr: {
+    tagline: (name, focus) => `${name}, ${focus} odaklı çözümler sunar.`,
+    about: 'Hakkında',
+    website: 'Web sitesi',
+    focusAreas: 'Odak alanları',
+    keyPages: 'Önemli Sayfalar',
+    optional: 'Ek Sayfalar',
+    focusFallback: 'ürün ve hizmetlerimiz',
+    pages: [
+      { path: '/', label: 'Ana Sayfa', desc: (n) => `${n} hakkında genel bakış.` },
+      { path: '/urunler', label: 'Ürünler', desc: () => 'Ürün ve hizmet kataloğu.' },
+      { path: '/hakkimizda', label: 'Hakkımızda', desc: (n) => `${n} hakkında bilgi.` },
+      { path: '/iletisim', label: 'İletişim', desc: (n) => `${n} ile iletişim.` },
+    ],
+    optionalPages: [
+      { path: '/blog', label: 'Blog', desc: () => 'Makaleler ve güncellemeler.' },
+    ],
+  },
+  en: {
+    tagline: (name, focus) => `${name} provides solutions focused on ${focus}.`,
+    about: 'About',
+    website: 'Website',
+    focusAreas: 'Focus areas',
+    keyPages: 'Key Pages',
+    optional: 'Optional',
+    focusFallback: 'our products and services',
+    pages: [
+      { path: '/', label: 'Home', desc: (n) => `Overview of ${n}.` },
+      { path: '/products', label: 'Products', desc: () => 'Product catalog and capabilities.' },
+      { path: '/pricing', label: 'Pricing', desc: () => 'Plans and pricing details.' },
+      { path: '/docs', label: 'Documentation', desc: () => 'Technical and product documentation.' },
+      { path: '/contact', label: 'Contact', desc: (n) => `How to reach ${n}.` },
+    ],
+    optionalPages: [
+      { path: '/blog', label: 'Blog', desc: () => 'Articles and updates.' },
+      { path: '/changelog', label: 'Changelog', desc: () => 'Recent changes and releases.' },
+    ],
+  },
+};
+
+export class BoostEngine {
+  /**
+   * Generate semantic JSON-LD asset blocks tailored to the business vertical.
+   * Returns a single, syntactically valid <script> string ready to inject.
+   * @param {object} businessData
+   * @returns {{ schemaType:string, jsonLd:object[], scriptBlock:string }}
+   */
+  generateSemanticAssets(businessData) {
+    const { companyName, websiteUrl, industryKeywords, lang } = normalizeBusinessData(businessData);
+    const schemaType = resolveSchemaType(industryKeywords);
+
+    const organization = {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: companyName,
+      url: websiteUrl,
+      knowsAbout: industryKeywords,
+      sameAs: [],
+    };
+
+    const website = {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: companyName,
+      url: websiteUrl,
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${websiteUrl.replace(/\/$/, '')}/search?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    };
+
+    const verticalEntity = {
+      '@context': 'https://schema.org',
+      '@type': schemaType,
+      name: companyName,
+      url: websiteUrl,
+      description: buildDescription(lang, companyName, industryKeywords),
+    };
+
+    if (schemaType === 'SoftwareApplication') {
+      verticalEntity.applicationCategory = 'BusinessApplication';
+      verticalEntity.operatingSystem = 'Web';
+      verticalEntity.offers = {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+      };
+    }
+
+    const jsonLd = [organization, website, verticalEntity];
+
+    const scriptBlock = jsonLd
+      .map(
+        (entity) =>
+          `<script type="application/ld+json">\n${JSON.stringify(entity, null, 2)}\n</script>`
+      )
+      .join('\n');
+
+    return { schemaType, jsonLd, scriptBlock };
+  }
+
+  /**
+   * Generate a complete llms.txt markdown asset for the business.
+   * @param {object} businessData
+   * @returns {string}
+   */
+  generateLlmTxt(businessData) {
+    const { companyName, websiteUrl, industryKeywords, lang } = normalizeBusinessData(businessData);
+    const base = websiteUrl.replace(/\/$/, '');
+    const L = LLM_LABELS[lang] || LLM_LABELS.tr;
+    const focus = industryKeywords.length ? industryKeywords.join(', ') : L.focusFallback;
+
+    const pageLine = (p) => `- [${p.label}](${base}${p.path}): ${p.desc(companyName)}`;
+
+    const lines = [
+      `# ${companyName}`,
+      '',
+      `> ${L.tagline(companyName, focus)}`,
+      '',
+      `## ${L.about}`,
+      '',
+      `- ${L.website}: ${websiteUrl}`,
+      `- ${L.focusAreas}: ${focus}`,
+      '',
+      `## ${L.keyPages}`,
+      '',
+      ...L.pages.map(pageLine),
+      '',
+      `## ${L.optional}`,
+      '',
+      ...L.optionalPages.map(pageLine),
+      '',
+    ];
+
+    return lines.join('\n');
+  }
+
+  /**
+   * Trend motoru tetiklerse (sıralama düşüşü) çeşitlenmiş anahtar kelimeler
+   * önerir — ilkel A/B döngüsü. Gemini hata verirse boş döner (deterministik fallback).
+   * @param {object} businessData
+   * @param {{ competitorName?:string, reason?:string }} [context]
+   * @returns {Promise<string[]>}
+   */
+  async suggestVariantKeywords(businessData, context = {}) {
+    const { companyName, industryKeywords } = normalizeBusinessData(businessData);
+    try {
+      const prompt = [
+        `"${companyName}" markasının yapay zeka görünürlüğü düştü.`,
+        context.competitorName ? `Rakip "${context.competitorName}" öne geçti.` : '',
+        `Mevcut anahtar kelimeler: ${industryKeywords.join(', ') || 'yok'}.`,
+        'Farklı bir açıdan, AI yanıtlarında alıntılanmayı artıracak 4-6 ALTERNATIF Türkçe anahtar kelime/öbek öner.',
+        'Yalnızca virgülle ayrılmış liste döndür, başka hiçbir metin yazma.',
+      ].filter(Boolean).join(' ');
+      const { answer } = await runQuery(prompt, { locale: 'tr', grounding: false });
+      return String(answer || '')
+        .split(/[,\n;]/)
+        .map((s) => s.replace(/^[-*\d.\s]+/, '').trim())
+        .filter((s) => s.length >= 2 && s.length <= 40)
+        .slice(0, 6);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Simulate pushing generated assets to integrated platforms via webhook.
+   * Records the deployment in the mock store and flips integration webhook
+   * states to "delivered".
+   * @param {object} assets
+   * @param {object} assets.businessData
+   * @param {object} assets.semanticAssets  Output of generateSemanticAssets.
+   * @param {string} assets.llmTxt          Output of generateLlmTxt.
+   * @param {string} [clientId]
+   * @returns {object} The recorded deployment record.
+   */
+  simulateWebhookDeploy(assets) {
+    if (!assets || typeof assets !== 'object') {
+      throw new AppError('simulateWebhookDeploy requires an assets object.', 400);
+    }
+
+    const store = readStore();
+    const business = normalizeBusinessData(assets.businessData);
+    const clientId = safe(assets.clientId) || 'anonymous';
+
+    const deployment = {
+      id: `dep_${Date.now()}_${store.activeDeployments.length + 1}`,
+      clientId,
+      companyName: business.companyName,
+      websiteUrl: business.websiteUrl,
+      schemaType: assets.semanticAssets?.schemaType || 'Organization',
+      files: [
+        {
+          name: 'schema.jsonld',
+          bytes: Buffer.byteLength(assets.semanticAssets?.scriptBlock || '', 'utf-8'),
+        },
+        {
+          name: 'llms.txt',
+          bytes: Buffer.byteLength(assets.llmTxt || '', 'utf-8'),
+        },
+      ],
+      deployedAt: new Date().toISOString(),
+      status: 'active',
+    };
+
+    store.activeDeployments.push(deployment);
+
+    const nowIso = deployment.deployedAt;
+    if (store.integrations.wordpress) {
+      store.integrations.wordpress.lastWebhookState = 'delivered';
+      store.integrations.wordpress.lastSyncAt = nowIso;
+    }
+    if (store.integrations.shopify) {
+      store.integrations.shopify.lastWebhookState = 'delivered';
+      store.integrations.shopify.lastSyncAt = nowIso;
+    }
+
+    writeStore(store);
+    return deployment;
+  }
+
+  /**
+   * Wipe every active deployment belonging to a client, rendering their
+   * deployment array empty/dead. Called when a subscription lapses.
+   * @param {string} clientId
+   * @returns {{ removed:number, remaining:number }}
+   */
+  assetTeardown(clientId) {
+    const store = readStore();
+    const id = safe(clientId);
+    const before = store.activeDeployments.length;
+
+    store.activeDeployments = store.activeDeployments.filter(
+      (d) => d.clientId !== id
+    );
+
+    const removed = before - store.activeDeployments.length;
+    writeStore(store);
+
+    return { removed, remaining: store.activeDeployments.length };
+  }
+
+  /**
+   * Validate a client's subscription flag. If inactive, immediately tears down
+   * their assets and reports the lapsed state.
+   * @param {string} clientId
+   * @returns {{ clientId:string, active:boolean, teardown?:object, client?:object }}
+   */
+  subscriptionSyncValidator(clientId) {
+    const store = readStore();
+    const id = safe(clientId);
+    const client = store.clients[id];
+
+    if (!client) {
+      throw new AppError(`Unknown clientId "${id}".`, 404);
+    }
+
+    if (client.subscriptionActive !== true) {
+      const teardown = this.assetTeardown(id);
+      return {
+        clientId: id,
+        active: false,
+        client,
+        teardown,
+        message: `Subscription inactive for ${client.companyName}. Assets torn down.`,
+      };
+    }
+
+    return {
+      clientId: id,
+      active: true,
+      client,
+      message: `Subscription active for ${client.companyName}.`,
+    };
+  }
+
+  /** Return the current list of active deployments from the store. */
+  listDeployments() {
+    return readStore().activeDeployments;
+  }
+}
+
+const boostEngine = new BoostEngine();
+export default boostEngine;

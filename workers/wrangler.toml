@@ -1,0 +1,17 @@
+# Cloudflare Worker yapılandırması — GEO Edge Injection Worker
+name = "geo-inject-worker"
+main = "geo-inject-worker.js"
+compatibility_date = "2026-05-01"
+
+[vars]
+ASSETS_API = "https://api.geosaas.io"
+TENANT_ID = "REPLACE_WITH_TENANT_CUID"
+
+# EDGE_SECRET bir SECRET'tır, buraya yazma:
+#   wrangler secret put EDGE_SECRET
+# (Backend'deki EDGE_SECRET ile aynı değer olmalı.)
+
+# Worker'ı müşterinin alan adına bağla (DNS Cloudflare'de olmalı):
+# [[routes]]
+# pattern = "musteri-alanadi.com/*"
+# zone_name = "musteri-alanadi.com"

@@ -1,0 +1,17 @@
+# GEO Semantic Service — Python bağımlılıkları
+fastapi
+uvicorn[standard]
+pydantic
+httpx
+beautifulsoup4
+
+# --- Gerçek NLP yığını (compare-gap artık GERÇEK skorlar döndürür) ---
+# Cosine similarity (içerik boşluğu): çok dilli cümle gömme modeli
+sentence-transformers>=5.5,<6
+# Türkçe sentiment: savasy/bert-base-turkish-sentiment-cased (transformers pipeline)
+transformers>=5.9,<6
+torch>=2.12,<3
+# NER: hafif çok dilli model (xx_ent_wiki_sm) — ORG/PER/LOC/MISC
+spacy>=3.8,<4
+# xx_ent_wiki_sm model paketi ayrıca indirilir:
+#   .venv/bin/python -m spacy download xx_ent_wiki_sm

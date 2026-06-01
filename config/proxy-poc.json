@@ -1,0 +1,8 @@
+{
+  "_comment": "Proxy prototipinin önüne geçeceği hedef site + işletme verisi. websiteUrl çekilir, JSON-LD bu verilerden üretilip <head>'e enjekte edilir.",
+  "business": {
+    "companyName": "Karanfil Çiçekçilik",
+    "websiteUrl": "https://karanfilcicekcilik.com",
+    "industryKeywords": ["çiçekçi", "online çiçek siparişi", "Rize", "aynı gün çiçek teslimatı"]
+  }
+}

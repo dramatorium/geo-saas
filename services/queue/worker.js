@@ -1,0 +1,120 @@
+/**
+ * BullMQ Worker Süreci (ayrı process: `npm run worker`).
+ *
+ * Dört kuyruğu tüketir. CIRCUIT BREAKER + DLQ ile sertleştirilmiş:
+ *   - tenant başına 3 ardışık ETIMEDOUT/5xx -> devre açılır (1s), iş DLQ'ya
+ *     park edilir, JobQueueTracker PAUSED olur ve tekrar denenmez.
+ *   - Diğer hatalar normal exponential backoff ile yeniden denenir.
+ * DİREKTİF: her circuit-break olayı winston'a loglanır; başarısız işler hata
+ * izi + tenantId ile loglanır.
+ */
+
+import 'dotenv/config';
+import { Worker, UnrecoverableError } from 'bullmq';
+import connection from './connection.js';
+import { QUEUE_NAMES, enqueueDLQ } from './index.js';
+import { setTrackerStatus } from './jobTracker.js';
+import * as circuit from './circuitBreaker.js';
+import { processOnboarding } from './processors/onboardingProcessor.js';
+import { processCitationScan } from './processors/citationScannerProcessor.js';
+import { processAssetGeneration } from './processors/assetGenerationProcessor.js';
+import { processComparison } from './processors/comparisonProcessor.js';
+import logger from '../logger.js';
+import prisma from '../db/prisma.js';
+import { startScheduler } from '../scheduler/agentHeartbeat.js';
+
+function startWorker({ name, jobType, processor, concurrency }) {
+  const worker = new Worker(
+    name,
+    async (job) => {
+      const tenantId = job.data.tenantId || null;
+
+      // 1) Devre açıksa: işleme, DLQ'ya park et, tekrar deneme.
+      if (tenantId && (await circuit.isOpen(tenantId))) {
+        await enqueueDLQ(name, job.data, 'circuit-open');
+        await setTrackerStatus(job.data.trackerId, 'PAUSED', {
+          errorLog: 'Devre açık; DLQ kuyruğuna park edildi (1 saat).',
+        });
+        logger.warn(`[${name}] DEVRE AÇIK -> DLQ`, { tenantId, jobId: job.id });
+        throw new UnrecoverableError(`Circuit open for tenant ${tenantId}; parked in DLQ.`);
+      }
+
+      await setTrackerStatus(job.data.trackerId, 'ACTIVE');
+      logger.info(`[${name}] iş ${job.id} başladı`, { jobId: job.id, tenantId });
+
+      try {
+        const result = await processor(job);
+        if (tenantId) await circuit.recordSuccess(tenantId);
+        return result;
+      } catch (err) {
+        // 2) Altyapı hatası -> ardışık say; eşik aşılırsa devreyi aç + DLQ.
+        if (tenantId && circuit.isInfraError(err)) {
+          const tripped = await circuit.recordFailure(tenantId);
+          if (tripped) {
+            await enqueueDLQ(name, job.data, `circuit-tripped: ${err.message}`);
+            await setTrackerStatus(job.data.trackerId, 'PAUSED', {
+              errorLog: `Devre kesildi (${circuit.THRESHOLD} ardışık altyapı hatası): ${err.message}`,
+            });
+            logger.error(`[${name}] ⚡ CIRCUIT BREAK -> DLQ (1 saat tekrar yok)`, {
+              tenantId,
+              jobId: job.id,
+              error: err.message,
+              code: err.code,
+              status: err.response?.status,
+            });
+            throw new UnrecoverableError(`Circuit tripped for tenant ${tenantId}; parked in DLQ.`);
+          }
+        }
+        throw err; // normal BullMQ retry yolu
+      }
+    },
+    { connection, concurrency }
+  );
+
+  worker.on('completed', (job, result) => {
+    const tenantId = result?.tenantId || job.data.tenantId || null;
+    setTrackerStatus(job.data.trackerId, 'COMPLETED', tenantId ? { tenantId } : {});
+    logger.info(`[${name}] iş ${job.id} tamamlandı`, { jobId: job.id, tenantId });
+  });
+
+  worker.on('failed', async (job, err) => {
+    // Circuit breaker zaten PAUSED + logladı; tekrar FAILED yazma.
+    if (err instanceof UnrecoverableError && /[Cc]ircuit/.test(err.message || '')) return;
+    const tenantId = job?.data?.tenantId || null;
+    logger.error(`[${name}] iş ${job?.id} BAŞARISIZ`, {
+      jobId: job?.id,
+      jobType,
+      tenantId,
+      attemptsMade: job?.attemptsMade,
+      error: err?.message,
+      stack: err?.stack,
+    });
+    await setTrackerStatus(job?.data?.trackerId, 'FAILED', {
+      errorLog: `${err?.message}\n${err?.stack || ''}`.slice(0, 8000),
+    });
+  });
+
+  worker.on('error', (err) => logger.error(`[${name}] worker hata`, { error: err.message }));
+  logger.info(`✅ Worker hazır: ${name} (concurrency=${concurrency})`);
+  return worker;
+}
+
+const workers = [
+  startWorker({ name: QUEUE_NAMES.ONBOARDING, jobType: 'ONBOARDING', processor: processOnboarding, concurrency: 3 }),
+  startWorker({ name: QUEUE_NAMES.CITATION, jobType: 'CITATION_SCAN', processor: processCitationScan, concurrency: 2 }),
+  startWorker({ name: QUEUE_NAMES.ASSET_GEN, jobType: 'ASSET_GEN', processor: processAssetGeneration, concurrency: 5 }),
+  startWorker({ name: QUEUE_NAMES.COMPARISON, jobType: 'COMPARISON', processor: processComparison, concurrency: 2 }),
+];
+
+logger.info('🚀 GEO SaaS BullMQ worker süreci (circuit-breaker + DLQ aktif).');
+
+// Otonom ajan: haftalık cron'u worker sürecinde başlat (tek instans varsayımı).
+startScheduler();
+
+async function shutdown(signal) {
+  logger.info(`[${signal}] worker'lar kapatılıyor...`);
+  await Promise.allSettled(workers.map((w) => w.close()));
+  await prisma.$disconnect();
+  process.exit(0);
+}
+['SIGINT', 'SIGTERM'].forEach((s) => process.on(s, () => shutdown(s)));

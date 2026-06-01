@@ -1,0 +1,225 @@
+{
+  "integrations": {
+    "wordpress": {
+      "connected": true,
+      "webhookUrl": "https://hooks.geosaas.io/wp/ingest",
+      "lastWebhookState": "delivered",
+      "lastSyncAt": "2026-05-30T19:49:42.801Z"
+    },
+    "shopify": {
+      "connected": true,
+      "webhookUrl": "https://hooks.geosaas.io/shopify/ingest",
+      "lastWebhookState": "delivered",
+      "lastSyncAt": "2026-05-30T19:49:42.801Z"
+    }
+  },
+  "clients": {
+    "client-001": {
+      "companyName": "Northwind Analytics",
+      "subscriptionActive": true,
+      "plan": "enterprise"
+    },
+    "client-002": {
+      "companyName": "Acme Robotics",
+      "subscriptionActive": true,
+      "plan": "growth"
+    },
+    "client-003": {
+      "companyName": "Lapsed Ventures",
+      "subscriptionActive": false,
+      "plan": "expired"
+    }
+  },
+  "activeDeployments": [
+    {
+      "id": "dep_1780169600946_1",
+      "clientId": "anonymous",
+      "companyName": "Karanfil Çiçekcilik",
+      "websiteUrl": "https://karanfilcicekcilik.com",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 860
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 813
+        }
+      ],
+      "deployedAt": "2026-05-30T19:33:20.946Z",
+      "status": "active"
+    },
+    {
+      "id": "dep_1780169651330_2",
+      "clientId": "anonymous",
+      "companyName": "Karanfil Çiçekcilik",
+      "websiteUrl": "https://karanfilcicekcilik.com",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 860
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 813
+        }
+      ],
+      "deployedAt": "2026-05-30T19:34:11.330Z",
+      "status": "active"
+    },
+    {
+      "id": "dep_1780169653173_3",
+      "clientId": "anonymous",
+      "companyName": "Karanfil Çiçekcilik",
+      "websiteUrl": "https://karanfilcicekcilik.com",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 860
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 813
+        }
+      ],
+      "deployedAt": "2026-05-30T19:34:13.173Z",
+      "status": "active"
+    },
+    {
+      "id": "dep_1780169654220_4",
+      "clientId": "anonymous",
+      "companyName": "Karanfil Çiçekcilik",
+      "websiteUrl": "https://karanfilcicekcilik.com",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 860
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 813
+        }
+      ],
+      "deployedAt": "2026-05-30T19:34:14.220Z",
+      "status": "active"
+    },
+    {
+      "id": "dep_1780169654638_5",
+      "clientId": "anonymous",
+      "companyName": "Karanfil Çiçekcilik",
+      "websiteUrl": "https://karanfilcicekcilik.com",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 860
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 813
+        }
+      ],
+      "deployedAt": "2026-05-30T19:34:14.638Z",
+      "status": "active"
+    },
+    {
+      "id": "dep_1780170036255_6",
+      "clientId": "anonymous",
+      "companyName": "Rize Orkide Çiçekçilik",
+      "websiteUrl": "https://rizeorkidecicekcilik.com/",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 887
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 846
+        }
+      ],
+      "deployedAt": "2026-05-30T19:40:36.255Z",
+      "status": "active"
+    },
+    {
+      "id": "dep_1780170554736_7",
+      "clientId": "anonymous",
+      "companyName": "Rockstar Games",
+      "websiteUrl": "https://www.rockstargames.com",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 898
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 787
+        }
+      ],
+      "deployedAt": "2026-05-30T19:49:14.736Z",
+      "status": "active"
+    },
+    {
+      "id": "dep_1780170558995_8",
+      "clientId": "anonymous",
+      "companyName": "Rockstar Games",
+      "websiteUrl": "https://www.rockstargames.com",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 898
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 787
+        }
+      ],
+      "deployedAt": "2026-05-30T19:49:18.995Z",
+      "status": "active"
+    },
+    {
+      "id": "dep_1780170579124_9",
+      "clientId": "anonymous",
+      "companyName": "Rockstar Games",
+      "websiteUrl": "https://www.rockstargames.com",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 828
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 777
+        }
+      ],
+      "deployedAt": "2026-05-30T19:49:39.125Z",
+      "status": "active"
+    },
+    {
+      "id": "dep_1780170582801_10",
+      "clientId": "anonymous",
+      "companyName": "Rockstar Games",
+      "websiteUrl": "https://www.rockstargames.com",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 828
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 777
+        }
+      ],
+      "deployedAt": "2026-05-30T19:49:42.801Z",
+      "status": "active"
+    }
+  ]
+}

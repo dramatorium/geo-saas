@@ -1,0 +1,95 @@
+/**
+ * Agent Heartbeat — otonom zamanlanmış görevler (node-cron).
+ *
+ * Her Pazar 03:00 (Europe/Istanbul):
+ *   1. Tüm aktif tenant'lar + rakipleri için citation taraması kuyruğa alınır.
+ *   2. Taramaların bitmesi beklenir (sınırlı süre).
+ *   3. Her tenant için trend tespiti (anomali + olası re-boost).
+ *   4. Her tenant için Türkçe haftalık rapor üretilir.
+ *
+ * Tek instans varsayımı: scheduler yalnız worker sürecinde başlatılır. Çoklu
+ * worker'da dağıtık kilit gerekir.
+ */
+
+import cron from 'node-cron';
+import { QueueEvents } from 'bullmq';
+import prisma from '../db/prisma.js';
+import connection from '../queue/connection.js';
+import { QUEUE_NAMES, enqueueCitationScan } from '../queue/index.js';
+import { detectAndAct } from '../analytics/trendEngine.js';
+import { refreshTenantSemantics } from '../analytics/pythonBridge.js';
+import { generateWeeklyReport } from '../notifications/reportGenerator.js';
+import logger from '../logger.js';
+
+const WEEKLY_CRON = process.env.AGENT_CRON || '0 3 * * 0';
+const TZ = process.env.AGENT_TZ || 'Europe/Istanbul';
+const WAIT_TTL_MS = 15 * 60 * 1000; // taramaların bitmesini en fazla 15 dk bekle
+
+export async function runWeeklyHeartbeat() {
+  logger.info('[agent] haftalık heartbeat başladı');
+
+  const tenants = await prisma.tenant.findMany({
+    where: { isActive: true },
+    include: { competitorRecords: true },
+  });
+  if (!tenants.length) {
+    logger.info('[agent] aktif tenant yok, heartbeat atlandı');
+    return;
+  }
+
+  const queueEvents = new QueueEvents(QUEUE_NAMES.CITATION, { connection });
+  try {
+    await queueEvents.waitUntilReady();
+
+    // 1) Taramaları kuyruğa al (tenant + rakipler).
+    const jobs = [];
+    for (const tenant of tenants) {
+      try {
+        jobs.push(await enqueueCitationScan({ tenantId: tenant.id }));
+        for (const c of tenant.competitorRecords) {
+          jobs.push(await enqueueCitationScan({ tenantId: tenant.id, competitorId: c.id }));
+        }
+      } catch (err) {
+        logger.error('[agent] tarama kuyruğa alınamadı', { tenantId: tenant.id, error: err.message });
+      }
+    }
+    logger.info(`[agent] ${jobs.length} tarama kuyruğa alındı, tamamlanması bekleniyor`);
+
+    // 2) Taramaların bitmesini bekle (sınırlı süre; hata/timeout tolere edilir).
+    await Promise.allSettled(jobs.map((j) => j.waitUntilFinished(queueEvents, WAIT_TTL_MS)));
+    logger.info('[agent] taramalar tamamlandı -> trend + rapor aşaması');
+
+    // 3 + 4) Her tenant için içerik-boşluğu skorunu tazele -> trend tespiti -> Türkçe rapor.
+    //    refreshTenantSemantics asla fırlatmaz (Python/scrape kapalıysa fallback).
+    for (const tenant of tenants) {
+      await refreshTenantSemantics(tenant.id);
+      await detectAndAct(tenant.id);
+      await generateWeeklyReport(tenant.id);
+    }
+
+    logger.info('[agent] haftalık heartbeat tamamlandı', { tenants: tenants.length });
+  } catch (err) {
+    logger.error('[agent] heartbeat hata', { error: err.message, stack: err.stack });
+  } finally {
+    await queueEvents.close().catch(() => {});
+  }
+}
+
+/** Cron'u kaydeder (worker sürecinde çağrılır). */
+export function startScheduler() {
+  if (!cron.validate(WEEKLY_CRON)) {
+    logger.error('[agent] geçersiz cron ifadesi, zamanlayıcı başlatılmadı', { WEEKLY_CRON });
+    return null;
+  }
+  const task = cron.schedule(
+    WEEKLY_CRON,
+    () => {
+      runWeeklyHeartbeat().catch((err) => logger.error('[agent] cron çalıştırma hata', { error: err.message }));
+    },
+    { timezone: TZ }
+  );
+  logger.info(`[agent] zamanlayıcı kuruldu (cron="${WEEKLY_CRON}" tz=${TZ})`);
+  return task;
+}
+
+export default { startScheduler, runWeeklyHeartbeat };

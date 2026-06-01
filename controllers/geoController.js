@@ -1,0 +1,183 @@
+/**
+ * Controllers Layer — GEO route handlers
+ *
+ * Extracts and validates request parameters, orchestrates the services, and
+ * returns strictly formatted JSON. All handlers are wrapped with asyncHandler
+ * upstream (in the routes layer) so thrown errors reach the global handler.
+ */
+
+import axios from 'axios';
+import { AppError } from '../middleware/errorHandler.js';
+import { calculateGeoScore } from '../services/geoScoringEngine.js';
+import boostEngine from '../services/boostEngine.js';
+
+/**
+ * Validate and normalize the shared request body parameters.
+ * @param {object} body
+ * @param {object} [opts]
+ * @param {boolean} [opts.requireUrl=true]
+ * @returns {{ companyName:string, industryKeywords:string[], websiteUrl:string }}
+ */
+function validateBody(body, opts = {}) {
+  const requireUrl = opts.requireUrl !== false;
+  const data = body && typeof body === 'object' ? body : {};
+
+  const companyName = typeof data.companyName === 'string' ? data.companyName.trim() : '';
+  const websiteUrl = typeof data.websiteUrl === 'string' ? data.websiteUrl.trim() : '';
+
+  let industryKeywords = data.industryKeywords;
+  if (typeof industryKeywords === 'string') {
+    industryKeywords = industryKeywords
+      .split(',')
+      .map((k) => k.trim())
+      .filter(Boolean);
+  }
+  if (!Array.isArray(industryKeywords)) {
+    industryKeywords = [];
+  }
+
+  if (!companyName) {
+    throw new AppError('Field "companyName" is required and must be a non-empty string.', 400);
+  }
+
+  if (requireUrl) {
+    if (!websiteUrl) {
+      throw new AppError('Field "websiteUrl" is required and must be a non-empty string.', 400);
+    }
+    let parsed;
+    try {
+      parsed = new URL(websiteUrl);
+    } catch {
+      throw new AppError(`Field "websiteUrl" is not a valid URL: "${websiteUrl}".`, 400);
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new AppError('Field "websiteUrl" must use http or https.', 400);
+    }
+  }
+
+  return { companyName, industryKeywords, websiteUrl };
+}
+
+/**
+ * Fetch the raw HTML for a URL. On any network failure, synthesize a small
+ * deterministic placeholder document so the audit still returns a score while
+ * flagging that the live page could not be retrieved.
+ * @param {string} websiteUrl
+ * @returns {Promise<{ html:string, fetched:boolean, note?:string }>}
+ */
+async function fetchHtml(websiteUrl) {
+  try {
+    const response = await axios.get(websiteUrl, {
+      timeout: 8000,
+      maxRedirects: 5,
+      responseType: 'text',
+      // Accept any 2xx/3xx; treat 4xx/5xx as a soft failure below.
+      validateStatus: (status) => status >= 200 && status < 400,
+      headers: {
+        'User-Agent': 'GEO-SaaS-Auditor/1.0 (+https://geosaas.io)',
+        Accept: 'text/html,application/xhtml+xml',
+      },
+    });
+    const html = typeof response.data === 'string'
+      ? response.data
+      : String(response.data ?? '');
+    return { html, fetched: true };
+  } catch (err) {
+    const placeholder = [
+      '<!doctype html><html><head>',
+      `<title>${websiteUrl}</title>`,
+      '</head><body><h1>Unreachable Page</h1>',
+      '<p>The live page could not be retrieved for analysis.</p>',
+      '</body></html>',
+    ].join('');
+    return {
+      html: placeholder,
+      fetched: false,
+      note: `Live fetch failed (${err.code || err.message}); scored placeholder document.`,
+    };
+  }
+}
+
+/**
+ * POST /api/audit
+ * Runs the deterministic GEO scoring engine against the target website.
+ */
+export async function auditHandler(req, res) {
+  const { companyName, industryKeywords, websiteUrl } = validateBody(req.body);
+
+  const { html, fetched, note } = await fetchHtml(websiteUrl);
+  const report = calculateGeoScore(websiteUrl, html);
+
+  res.status(200).json({
+    error: false,
+    type: 'audit',
+    company: companyName,
+    industryKeywords,
+    fetched,
+    note: note || null,
+    report,
+  });
+}
+
+/**
+ * POST /api/boost
+ * Validates subscription gating, generates semantic assets + llms.txt, and
+ * simulates a webhook deployment.
+ */
+export async function boostHandler(req, res) {
+  const { companyName, industryKeywords, websiteUrl } = validateBody(req.body);
+  const clientId = typeof req.body?.clientId === 'string' && req.body.clientId.trim()
+    ? req.body.clientId.trim()
+    : 'anonymous';
+
+  // Subscription gate. Unknown clients are treated as anonymous trials (allowed),
+  // but a known-and-inactive client is rejected after teardown.
+  let subscription = { clientId, active: true, message: 'Anonymous trial deployment.' };
+  if (clientId !== 'anonymous') {
+    subscription = boostEngine.subscriptionSyncValidator(clientId);
+    if (!subscription.active) {
+      throw new AppError(subscription.message, 402, {
+        clientId,
+        teardown: subscription.teardown,
+      });
+    }
+  }
+
+  const businessData = { companyName, industryKeywords, websiteUrl };
+  const semanticAssets = boostEngine.generateSemanticAssets(businessData);
+  const llmTxt = boostEngine.generateLlmTxt(businessData);
+
+  const deployment = boostEngine.simulateWebhookDeploy({
+    businessData,
+    semanticAssets,
+    llmTxt,
+    clientId,
+  });
+
+  res.status(200).json({
+    error: false,
+    type: 'boost',
+    company: companyName,
+    subscription,
+    assets: {
+      schemaType: semanticAssets.schemaType,
+      jsonLd: semanticAssets.jsonLd,
+      scriptBlock: semanticAssets.scriptBlock,
+      llmTxt,
+    },
+    deployment,
+    activeDeployments: boostEngine.listDeployments(),
+  });
+}
+
+/**
+ * GET /api/deployments
+ * Convenience read endpoint surfacing the current active deployment array.
+ */
+export async function deploymentsHandler(req, res) {
+  res.status(200).json({
+    error: false,
+    type: 'deployments',
+    activeDeployments: boostEngine.listDeployments(),
+  });
+}

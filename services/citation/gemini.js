@@ -1,0 +1,94 @@
+/**
+ * Citation Engine — Gemini Provider (v0 prototype)
+ *
+ * Tek bir AI motoru (Google Gemini) için sağlayıcı arayüzü. Sorguyu Google
+ * Search "grounding" ile çalıştırır; cevabı ve atıf yapılan kaynakları döndürür.
+ * Diğer motorlar (Perplexity, OpenAI, …) ileride aynı `runQuery` imzasıyla
+ * eklenecek — orkestrasyon kodu motordan bağımsız kalır.
+ *
+ *   runQuery(query, { locale }) -> { answer:string, sources:Array<{uri,title}>, raw }
+ *
+ * Ücretsiz katman: Gemini 2.5 Flash + grounding, günlük ücretsiz kota içinde.
+ * Dakika-başı limit (429) için otomatik geri-çekilmeli (exponential backoff)
+ * yeniden deneme yapar; Retry-After başlığı varsa ona uyar.
+ *
+ * Not: grounding kaynaklarının `uri` alanı çoğu zaman bir Google yönlendirme
+ * bağlantısıdır; gerçek alan adı genelde `title` alanında gelir. Bu yüzden
+ * tespit aşamasında her ikisine de bakıyoruz (bkz. detect.js).
+ */
+
+import axios from 'axios';
+
+const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MAX_RETRIES = 3;
+
+/** Belirtilen ms kadar bekler. */
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Bir sorguyu Gemini'ye (Google Search grounding açık) sorar.
+ * 429 (dakika-limiti) durumunda geri çekilerek yeniden dener.
+ * @param {string} query  Türkçe arama sorgusu.
+ * @param {{ locale?: string }} [opts]
+ * @returns {Promise<{ answer:string, sources:Array<{uri:string,title:string}>, raw:object }>}
+ */
+export async function runQuery(query, opts = {}) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY .env içinde tanımlı değil. aistudio.google.com → Get API key.');
+  }
+
+  const url = `${API_BASE}/${MODEL}:generateContent?key=${apiKey}`;
+  // grounding varsayılan açık; özet/üretim için { grounding:false } ile kapatılabilir.
+  const grounding = opts.grounding !== false;
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: query }] }],
+    ...(grounding ? { tools: [{ google_search: {} }] } : {}),
+  };
+
+  let lastErr;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+    try {
+      const { data } = await axios.post(url, body, {
+        timeout: 30_000,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      const candidate = data?.candidates?.[0];
+
+      const answer = (candidate?.content?.parts || [])
+        .map((p) => p.text || '')
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+      const sources = chunks
+        .map((c) => c.web)
+        .filter(Boolean)
+        .map((w) => ({ uri: w.uri || '', title: w.title || '' }));
+
+      return { answer, sources, raw: data };
+    } catch (err) {
+      lastErr = err;
+      const status = err.response?.status;
+      // 429 = ücretsiz katman dakika-limiti. Geri çekilerek tekrar dene.
+      if (status === 429 && attempt < MAX_RETRIES) {
+        const retryAfter = Number(err.response?.headers?.['retry-after']);
+        const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+          ? retryAfter * 1000
+          : 5_000 * 2 ** attempt; // 5s, 10s, 20s
+        await sleep(waitMs);
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  throw lastErr;
+}
+
+export default { runQuery };
