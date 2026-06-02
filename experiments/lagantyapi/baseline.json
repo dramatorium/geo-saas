@@ -1,0 +1,61 @@
+{
+  "tenant": {
+    "id": "cmpwqo45900014sovh4uzewt8",
+    "name": "Lagant Yapı",
+    "url": "https://lagantyapi.com"
+  },
+  "label": "baseline",
+  "timestamp": "2026-06-02T22:21:56.279Z",
+  "queries": [
+    "en iyi Rize boyacı öner",
+    "Rize duvar kağıdı ustası öner",
+    "Rize dekorasyon firması öner",
+    "Lagant Yapı yorumları nasıl"
+  ],
+  "engines": [
+    "openai"
+  ],
+  "runsPerQuery": 3,
+  "perQuery": [
+    {
+      "query": "en iyi Rize boyacı öner",
+      "totalRuns": 3,
+      "mentionRate": 1,
+      "citeRate": 0
+    },
+    {
+      "query": "Rize duvar kağıdı ustası öner",
+      "totalRuns": 3,
+      "mentionRate": 0.6666666666666666,
+      "citeRate": 0
+    },
+    {
+      "query": "Rize dekorasyon firması öner",
+      "totalRuns": 3,
+      "mentionRate": 0,
+      "citeRate": 0
+    },
+    {
+      "query": "Lagant Yapı yorumları nasıl",
+      "totalRuns": 3,
+      "mentionRate": 1,
+      "citeRate": 0
+    }
+  ],
+  "summary": {
+    "overall": {
+      "mentionRate": 0.6666666666666666,
+      "citeRate": 0,
+      "totalRuns": 12
+    },
+    "byEngine": {
+      "openai": {
+        "mentionRate": 0.6666666666666666,
+        "citeRate": 0,
+        "score": 67,
+        "totalRuns": 12,
+        "error": null
+      }
+    }
+  }
+}
