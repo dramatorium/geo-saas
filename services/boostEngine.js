@@ -152,6 +152,38 @@ const LLM_LABELS = {
   },
 };
 
+/**
+ * Google yorum verisinden Schema.org aggregateRating + review nesneleri üretir.
+ * Geçerli puan/sayı yoksa null döner (JSON-LD'ye hiçbir şey eklenmez).
+ * @param {{rating?:number, reviewCount?:number, reviews?:Array}} reviews
+ * @returns {{ aggregateRating:object, review?:object[] }|null}
+ */
+function buildReviewSchema(reviews) {
+  if (!reviews || typeof reviews.rating !== 'number' || !(reviews.reviewCount > 0)) {
+    return null;
+  }
+  const out = {
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: Math.round(reviews.rating * 10) / 10,
+      reviewCount: reviews.reviewCount,
+      bestRating: 5,
+      worstRating: 1,
+    },
+  };
+  const items = (reviews.reviews || [])
+    .filter((r) => r && r.text && typeof r.rating === 'number')
+    .slice(0, 5)
+    .map((r) => ({
+      '@type': 'Review',
+      reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+      author: { '@type': 'Person', name: r.author || 'Müşteri' },
+      reviewBody: r.text,
+    }));
+  if (items.length) out.review = items;
+  return out;
+}
+
 export class BoostEngine {
   /**
    * Generate semantic JSON-LD asset blocks tailored to the business vertical.
@@ -202,6 +234,12 @@ export class BoostEngine {
       };
     }
 
+    // Google yorum sinyali varsa aggregateRating + review ekle (citable otorite).
+    const reviewSchema = buildReviewSchema(businessData.reviews);
+    if (reviewSchema) {
+      Object.assign(verticalEntity, reviewSchema);
+    }
+
     const jsonLd = [organization, website, verticalEntity];
 
     const scriptBlock = jsonLd
@@ -227,6 +265,25 @@ export class BoostEngine {
 
     const pageLine = (p) => `- [${p.label}](${base}${p.path}): ${p.desc(companyName)}`;
 
+    // Google yorum sinyali varsa "Müşteri Değerlendirmeleri" bölümü ekle.
+    const reviews = businessData.reviews;
+    const reviewLines =
+      reviews && typeof reviews.rating === 'number' && reviews.reviewCount > 0
+        ? [
+            '## Müşteri Değerlendirmeleri',
+            '',
+            `- Google puanı: ${Math.round(reviews.rating * 10) / 10}/5 (${reviews.reviewCount} değerlendirme)`,
+            ...(reviews.reviews || [])
+              .filter((r) => r.text)
+              .slice(0, 3)
+              .map(
+                (r) =>
+                  `- "${String(r.text).replace(/\s+/g, ' ').trim().slice(0, 160)}"${r.rating ? ` (${r.rating}/5)` : ''}`
+              ),
+            '',
+          ]
+        : [];
+
     const lines = [
       `# ${companyName}`,
       '',
@@ -237,6 +294,7 @@ export class BoostEngine {
       `- ${L.website}: ${websiteUrl}`,
       `- ${L.focusAreas}: ${focus}`,
       '',
+      ...reviewLines,
       `## ${L.keyPages}`,
       '',
       ...L.pages.map(pageLine),

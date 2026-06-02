@@ -84,6 +84,10 @@ model Tenant {
   semanticSimilarityScore Float?
   sentimentScore          Float?
   extractedEntities       Json?
+  googleRating            Float?
+  googleReviewCount       Int?
+  reviewData              Json?
+  reviewsFetchedAt        DateTime?
   isActive                Boolean      @default(true)
   workspaceId             String?
   createdAt               DateTime     @default(now())

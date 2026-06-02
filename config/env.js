@@ -200,6 +200,12 @@ const SCHEMA = {
     required: false,
     default: 'auto',
   },
+  // Google Places (yorum/puan sinyali). Anahtar yoksa özellik sessizce atlanır.
+  GOOGLE_PLACES_API_KEY: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
   SEMANTIC_SERVICE_URL: {
     type: 'string',
     required: false,

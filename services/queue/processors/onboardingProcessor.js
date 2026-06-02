@@ -11,6 +11,7 @@ import { enqueueAssetGeneration, enqueueCitationScan } from '../index.js';
 import { discoverCompetitors, detectLocation } from '../../analytics/discoveryEngine.js';
 import { deductCredits, CREDIT_COSTS } from '../../billing/creditService.js';
 import { refreshTenantSemantics } from '../../analytics/pythonBridge.js';
+import { refreshTenantReviews } from '../../reviews/googlePlaces.js';
 import { setTrackerStatus } from '../jobTracker.js';
 import logger from '../../logger.js';
 
@@ -57,6 +58,10 @@ export async function processOnboarding(job) {
 
   // İzleyiciyi yeni tenant'a bağla.
   await setTrackerStatus(job.data.trackerId, 'ACTIVE', { tenantId: tenant.id });
+
+  // 2.5) Google yorum sinyalini çek (asset üretiminden ÖNCE -> JSON-LD aggregateRating içersin).
+  //      Anahtar yoksa/hata olursa null döner, akış bozulmaz.
+  await refreshTenantReviews(tenant.id);
 
   // 3) Asset üretimini hemen tetikle.
   await enqueueAssetGeneration({ tenantId: tenant.id });

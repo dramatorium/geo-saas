@@ -30,6 +30,8 @@ export async function processAssetGeneration(job) {
     websiteUrl: tenant.url,
     industryKeywords: tenant.industryKeywords,
     lang: 'tr',
+    // Google yorum sinyali (varsa) -> JSON-LD aggregateRating + llms.txt bölümü.
+    reviews: tenant.reviewData || null,
   };
 
   // A/B self-correction: trend motoru tetiklediyse anahtar kelimeleri çeşitlendir.
