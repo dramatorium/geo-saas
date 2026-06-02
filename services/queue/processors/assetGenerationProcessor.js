@@ -34,6 +34,8 @@ export async function processAssetGeneration(job) {
     reviews: tenant.reviewData || null,
     // Doğrulanmış sosyal/varlık profilleri -> JSON-LD sameAs (entity linking).
     sameAs: tenant.sameAsLinks || [],
+    // Grounded SSS -> JSON-LD FAQPage (AI'ın alıntıladığı soru-cevap).
+    faqs: tenant.faqItems || [],
   };
 
   // A/B self-correction: trend motoru tetiklediyse anahtar kelimeleri çeşitlendir.

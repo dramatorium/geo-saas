@@ -89,6 +89,7 @@ model Tenant {
   reviewData              Json?
   reviewsFetchedAt        DateTime?
   sameAsLinks             String[]     @default([])
+  faqItems                Json?
   isActive                Boolean      @default(true)
   workspaceId             String?
   createdAt               DateTime     @default(now())

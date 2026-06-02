@@ -1,0 +1,119 @@
+/**
+ * FAQ üretimi — işletmeye özel Türkçe Soru-Cevap üretip FAQPage schema'sına besler.
+ *
+ * AI motorları "soru -> cevap" eşlemesiyle çalışır; FAQPage tam bu formatta
+ * doğrudan-alıntılanabilir yapısal veri verir (site-içi en yüksek ROI sinyali).
+ *
+ * HALÜSİNASYON KORUMASI: cevaplar SADECE sağlanan site içeriğine + genel-doğru
+ * bilgiye dayanır; somut iddialar (fiyat/saat/garanti) uydurulmaz. Gemini hata
+ * verir veya geçersiz JSON dönerse BOŞ döner — "boş > yanlış" (asla uydurma basma).
+ */
+
+import { runQuery } from '../citation/gemini.js';
+import { extractCleanText } from './semanticExtractor.js';
+import prisma from '../db/prisma.js';
+import logger from '../logger.js';
+
+const MAX_FAQS = 8;
+const MAX_SITE_CHARS = 2000;
+
+/** Gemini çıktısını katı şekilde {question, answer}[] dizisine çevirir; hata -> []. */
+export function parseFaqJson(raw) {
+  let s = String(raw || '').trim();
+  // ```json ... ``` çitlerini ve dizi dışı metni temizle
+  s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  const start = s.indexOf('[');
+  const end = s.lastIndexOf(']');
+  if (start !== -1 && end !== -1 && end > start) s = s.slice(start, end + 1);
+
+  let arr;
+  try {
+    arr = JSON.parse(s);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(arr)) return [];
+
+  return arr
+    .filter((x) => x && typeof x.question === 'string' && typeof x.answer === 'string')
+    .map((x) => ({
+      question: x.question.replace(/\s+/g, ' ').trim().slice(0, 200),
+      answer: x.answer.replace(/\s+/g, ' ').trim().slice(0, 600),
+    }))
+    .filter((x) => x.question.length >= 5 && x.answer.length >= 5)
+    .slice(0, MAX_FAQS);
+}
+
+/**
+ * İşletme için grounded Türkçe SSS üretir. Hata/geçersiz çıktı -> [] (asla fırlatmaz).
+ * @returns {Promise<Array<{question:string, answer:string}>>}
+ */
+export async function generateFaqs({ companyName, businessType, industryKeywords = [], siteText = '' }) {
+  try {
+    const content = String(siteText || '').replace(/\s+/g, ' ').trim().slice(0, MAX_SITE_CHARS);
+    const prompt = [
+      'Sen bir GEO (AI görünürlük) asistanısın. Aşağıdaki işletme için, müşterilerin yapay zeka asistanlarına soracağı türden 5-7 SIK SORULAN SORU ve KISA cevap üret.',
+      'KATI KURALLAR:',
+      '- Cevaplar yalnızca SAĞLANAN İÇERİĞE ve genel-doğru bilgilere dayansın. İçerikte bulunmayan somut iddiaları (fiyat, çalışma saati, garanti, kesin teslimat süresi) UYDURMA.',
+      '- Emin olmadığın detayda cevabı genel ve temkinli tut.',
+      '- Tümü Türkçe olsun, cevaplar 1-2 cümle.',
+      '- SADECE şu JSON dizisini döndür, başka HİÇBİR metin/markdown yazma:',
+      '[{"question":"...","answer":"..."}]',
+      '',
+      `İşletme: ${companyName} (${businessType})`,
+      `Anahtar kelimeler: ${(industryKeywords || []).join(', ') || 'yok'}`,
+      content
+        ? `Site içeriği (özet): ${content}`
+        : 'Site içeriği yok; cevapları işletme tipine göre genel ve temkinli tut.',
+    ].join('\n');
+
+    const { answer } = await runQuery(prompt, { locale: 'tr', grounding: false });
+    return parseFaqJson(answer);
+  } catch (err) {
+    logger.warn('[faq] üretim başarısız -> boş', { error: err.message });
+    return [];
+  }
+}
+
+/**
+ * Tenant için SSS üretip Postgres'e yazar. Site metnine dayandırır (grounding).
+ * Üretilemezse hiçbir şey yazmaz (boş > yanlış). ASLA fırlatmaz.
+ * @returns {Promise<Array|null>}
+ */
+export async function refreshTenantFaqs(tenantId) {
+  try {
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { name: true, url: true, businessType: true, industryKeywords: true },
+    });
+    if (!tenant) return null;
+
+    let siteText = '';
+    try {
+      const res = await extractCleanText(tenant.url);
+      siteText = res?.text || '';
+    } catch (err) {
+      logger.warn('[faq] site metni çekilemedi, genel üretim', { tenantId, error: err.message });
+    }
+
+    const faqs = await generateFaqs({
+      companyName: tenant.name,
+      businessType: tenant.businessType,
+      industryKeywords: tenant.industryKeywords,
+      siteText,
+    });
+    if (!faqs.length) {
+      logger.info('[faq] üretilmedi (boş > yanlış)', { tenantId });
+      return [];
+    }
+
+    await prisma.tenant.update({ where: { id: tenantId }, data: { faqItems: faqs } });
+    logger.info('[faq] SSS kaydedildi', { tenantId, count: faqs.length });
+    return faqs;
+  } catch (err) {
+    logger.warn('[faq] refreshTenantFaqs atlandı (degrade)', { tenantId, error: err.message });
+    return null;
+  }
+}
+
+export default { parseFaqJson, generateFaqs, refreshTenantFaqs };

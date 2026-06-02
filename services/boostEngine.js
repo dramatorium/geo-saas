@@ -184,6 +184,25 @@ function buildReviewSchema(reviews) {
   return out;
 }
 
+/**
+ * SSS dizisinden Schema.org FAQPage nesnesi üretir. Boşsa null (JSON-LD'ye eklenmez).
+ * @param {Array<{question:string, answer:string}>} faqs
+ * @returns {object|null}
+ */
+function buildFaqSchema(faqs) {
+  if (!Array.isArray(faqs) || !faqs.length) return null;
+  const mainEntity = faqs
+    .filter((f) => f && typeof f.question === 'string' && typeof f.answer === 'string' && f.question && f.answer)
+    .slice(0, 8)
+    .map((f) => ({
+      '@type': 'Question',
+      name: f.question,
+      acceptedAnswer: { '@type': 'Answer', text: f.answer },
+    }));
+  if (!mainEntity.length) return null;
+  return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity };
+}
+
 export class BoostEngine {
   /**
    * Generate semantic JSON-LD asset blocks tailored to the business vertical.
@@ -247,6 +266,10 @@ export class BoostEngine {
     }
 
     const jsonLd = [organization, website, verticalEntity];
+
+    // SSS varsa FAQPage ekle (AI'ın doğrudan alıntıladığı soru-cevap yapısı).
+    const faqSchema = buildFaqSchema(businessData.faqs);
+    if (faqSchema) jsonLd.push(faqSchema);
 
     const scriptBlock = jsonLd
       .map(
