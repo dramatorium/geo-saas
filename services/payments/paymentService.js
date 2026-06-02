@@ -13,6 +13,7 @@ import { getBillingPackage, highestPlan, formatTRY } from '../../config/plans.js
 import { AppError } from '../../middleware/errorHandler.js';
 import {
   initializeIyzicoCheckout,
+  retrieveIyzicoCheckoutForm,
   verifyHppWebhookSignature,
 } from './iyzicoClient.js';
 
@@ -108,7 +109,7 @@ async function markFailed(providerRef, payload) {
   return { payment, changed: updated.count === 1 };
 }
 
-async function provisionPaidPayment(providerRef, payload) {
+export async function provisionPaidPayment(providerRef, payload) {
   return prisma.$transaction(async (tx) => {
     const payment = await tx.payment.findUnique({ where: { providerRef } });
     if (!payment) throw new AppError('Ödeme kaydı bulunamadı.', 404);
@@ -173,6 +174,56 @@ async function provisionPaidPayment(providerRef, payload) {
   });
 }
 
+export async function processIyzicoCallback({ token }) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) throw new AppError('Ödeme tokenı eksik.', 400);
+
+  const result = await retrieveIyzicoCheckoutForm({ token: cleanToken });
+  const providerRef = String(result.token || cleanToken).trim();
+  const payload = {
+    ...result,
+    token: providerRef,
+    status: result.paymentStatus,
+    paymentConversationId: result.conversationId || null,
+    iyziPaymentId: result.paymentId || null,
+    source: 'checkout-retrieve',
+  };
+
+  if (result.paymentStatus === SUCCESS_STATUS) {
+    const provisioned = await provisionPaidPayment(providerRef, payload);
+    logger.info('[billing] iyzico callback sonucu işlendi', {
+      paymentId: provisioned.payment?.id,
+      providerRef,
+      provisioned: provisioned.provisioned,
+      idempotentReplay: provisioned.idempotentReplay,
+    });
+    return {
+      ...provisioned,
+      payment: provisioned.payment ? publicPayment(provisioned.payment) : null,
+      paymentStatus: result.paymentStatus,
+      verifiedByRetrieve: true,
+    };
+  }
+
+  if (FAILURE_STATUSES.has(String(result.paymentStatus || ''))) {
+    const failed = await markFailed(providerRef, payload);
+    return {
+      payment: failed.payment ? publicPayment(failed.payment) : null,
+      paymentStatus: result.paymentStatus,
+      provisioned: false,
+      failed: true,
+      verifiedByRetrieve: true,
+    };
+  }
+
+  return {
+    payment: null,
+    paymentStatus: result.paymentStatus || 'UNKNOWN',
+    provisioned: false,
+    verifiedByRetrieve: true,
+  };
+}
+
 export async function processIyzicoWebhook({ payload, signature }) {
   if (!verifyHppWebhookSignature(payload, signature)) {
     throw new AppError('Geçersiz ödeme bildirimi imzası.', 401);
@@ -214,4 +265,4 @@ export async function processIyzicoWebhook({ payload, signature }) {
   return { payment: null, provisioned: false, ignored: true };
 }
 
-export default { createCheckout, processIyzicoWebhook };
+export default { createCheckout, processIyzicoWebhook, processIyzicoCallback, provisionPaidPayment };

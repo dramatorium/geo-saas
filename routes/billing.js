@@ -6,11 +6,18 @@ import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate } from '../middleware/auth.js';
 import { dashboardLimiter } from '../middleware/rateLimiters.js';
-import { getStatus, checkout, webhook, addTestCredits } from '../controllers/billingController.js';
+import {
+  getStatus,
+  checkout,
+  iyzicoCallback,
+  webhook,
+  addTestCredits,
+} from '../controllers/billingController.js';
 
 const router = Router();
 
 // Iyzico webhook public kalır; imza doğrulaması controller/service içinde zorunlu.
+router.post('/iyzico/callback', asyncHandler(iyzicoCallback));
 router.post('/webhook', asyncHandler(webhook));
 
 router.use(authenticate);

@@ -109,6 +109,10 @@ const SCHEMA = {
     type: 'string',
     required: false,
   },
+  BILLING_RESULT_URL: {
+    type: 'string',
+    required: false,
+  },
   MAIL_HOST: {
     type: 'string',
     required: false,

@@ -11,6 +11,7 @@ import { formatTRY } from '../../config/plans.js';
 import { AppError } from '../../middleware/errorHandler.js';
 
 const CHECKOUT_INITIALIZE_PATH = '/payment/iyzipos/checkoutform/initialize/auth/ecom';
+const CHECKOUT_RETRIEVE_PATH = '/payment/iyzipos/checkoutform/auth/ecom/detail';
 const DEFAULT_CITY = 'Istanbul';
 const DEFAULT_COUNTRY = 'Turkey';
 const DEFAULT_ZIP = '34000';
@@ -32,7 +33,7 @@ function baseUrl() {
 
 function callbackUrl() {
   if (env.BILLING_CALLBACK_URL) return env.BILLING_CALLBACK_URL;
-  return `${env.AUTH_PUBLIC_BASE_URL.replace(/\/$/, '')}/billing/iyzico/callback`;
+  return `${env.AUTH_PUBLIC_BASE_URL.replace(/\/$/, '')}/api/v1/billing/iyzico/callback`;
 }
 
 function randomKey() {
@@ -153,6 +154,46 @@ export async function initializeIyzicoCheckout({ paymentId, workspace, user, pkg
   };
 }
 
+export async function retrieveIyzicoCheckoutForm({ token, conversationId }) {
+  requireIyzicoConfig();
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) throw new AppError('Ödeme tokenı eksik.', 400);
+
+  const body = {
+    locale: 'tr',
+    token: cleanToken,
+  };
+  if (conversationId) body.conversationId = conversationId;
+
+  const bodyString = JSON.stringify(body);
+  const auth = createIyzicoAuthorization(CHECKOUT_RETRIEVE_PATH, bodyString);
+  let response;
+  try {
+    response = await fetch(`${baseUrl()}${CHECKOUT_RETRIEVE_PATH}`, {
+      method: 'POST',
+      headers: {
+        Authorization: auth.authorization,
+        'x-iyzi-rnd': auth.randomKey,
+        'Content-Type': 'application/json',
+      },
+      body: bodyString,
+    });
+  } catch (err) {
+    throw new AppError('Ödeme sonucu şu anda doğrulanamıyor.', 502, { provider: 'iyzico' });
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.status !== 'success') {
+    throw new AppError('Ödeme sonucu doğrulanamadı.', 502, {
+      provider: 'iyzico',
+      status: response.status,
+      providerMessage: data?.errorMessage || data?.errorCode || null,
+    });
+  }
+
+  return data;
+}
+
 export function createHppWebhookSignature(payload, secret = env.IYZICO_SECRET) {
   const message = [
     secret,
@@ -187,6 +228,7 @@ export default {
   isIyzicoConfigured,
   createIyzicoAuthorization,
   initializeIyzicoCheckout,
+  retrieveIyzicoCheckoutForm,
   createHppWebhookSignature,
   verifyHppWebhookSignature,
 };
