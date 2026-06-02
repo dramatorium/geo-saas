@@ -3,7 +3,7 @@
  * Plugin Name: GEO SaaS Injector
  * Plugin URI:  https://geosaas.io
  * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.0.0
+ * Version:     1.1.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -47,9 +47,11 @@ function geo_saas_fetch($path, $cache_key) {
     $s   = geo_saas_get_settings();
     $url = trailingslashit($s['api_base']) . ltrim($path, '/');
 
+    // Tenant'a özel edge anahtarı (x-edge-key). Çekirdek API legacy x-edge-secret
+    // fallback'ini hâlâ kabul eder ama per-tenant anahtar izolasyon için doğru yoldur.
     $res = wp_remote_get($url, array(
         'timeout' => 5,
-        'headers' => array('x-edge-secret' => $s['api_key']),
+        'headers' => array('x-edge-key' => $s['api_key']),
     ));
 
     if (is_wp_error($res) || (int) wp_remote_retrieve_response_code($res) !== 200) {
@@ -180,8 +182,11 @@ function geo_saas_settings_page() {
                     <td><input type="text" name="tenant_id" id="tenant_id" class="regular-text" value="<?php echo esc_attr($s['tenant_id']); ?>"></td>
                 </tr>
                 <tr>
-                    <th scope="row"><label for="api_key">API Anahtarı</label></th>
-                    <td><input type="password" name="api_key" id="api_key" class="regular-text" value="<?php echo esc_attr($s['api_key']); ?>"></td>
+                    <th scope="row"><label for="api_key">Edge Anahtarı</label></th>
+                    <td>
+                        <input type="password" name="api_key" id="api_key" class="regular-text" value="<?php echo esc_attr($s['api_key']); ?>">
+                        <p class="description">GEO SaaS panelinden bu tenant için oluşturduğunuz <code>edge</code> anahtarı (<code>x-edge-key</code> olarak gönderilir).</p>
+                    </td>
                 </tr>
                 <tr>
                     <th scope="row">Bağlantı Durumu</th>

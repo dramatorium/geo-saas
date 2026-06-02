@@ -41,7 +41,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Deep health** — `GET /api/v1/health/deep` (db/redis/queueLag/gemini).
 - **Edge delivery** — `workers/geo-inject-worker.js` (Cloudflare: HTMLRewriter JSON-LD inject [Path B, DO NOT BREAK] + Path A serves `/llms.txt`). CF runtime not runnable locally.
 - **Edge API** — `controllers/edgeController.js`: `GET /api/(v1/)edge/{assets,llms-txt}/:tenantId` (`x-edge-key` tenant-scoped auth + legacy `x-edge-secret` fallback + Redis cache). Edge key management: `POST/GET /api/v1/edge/tenants/:tenantId/keys`, `DELETE /api/v1/edge/tenants/:tenantId/keys/:keyId`.
-- **WP plugin** — `wp-plugin/geo-saas-injector/` (PHP; settings, wp_head JSON-LD, /llms.txt, transient cache). `php -l` clean; not run in real WP.
+- **WP plugin** — `wp-plugin/geo-saas-injector/` (PHP; settings, wp_head JSON-LD, /llms.txt, transient cache). Uses per-tenant `x-edge-key` (v1.1.0; consistent with the Cloudflare worker). `php -l` clean + edge API contract live-verified (x-edge-key → 200 + scriptBlock; bad key → 401); not run in real WP.
 
 ## API SURFACE
 - Auth: `POST /api/auth/register`, `POST /api/auth/verify-email`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/login`, `POST /api/auth/users` (ADMIN)

@@ -25,7 +25,7 @@ Tüm içerik GEO SaaS panelinde üretilir; eklenti sadece güvenli biçimde çek
 1. `geo-saas-injector` klasörünü `/wp-content/plugins/` altına yükleyin (veya zip olarak Eklentiler ekranından yükleyin).
 2. Eklentiyi etkinleştirin.
 3. **Ayarlar > GEO SaaS** sayfasına gidin.
-4. **API Adresi**, **Tenant ID** ve **API Anahtarı** alanlarını GEO SaaS panelinizden girin.
+4. **API Adresi**, **Tenant ID** ve **Edge Anahtarı** (panelden bu tenant için oluşturduğunuz `x-edge-key`) alanlarını girin.
 5. **Etkin** kutusunu işaretleyip kaydedin. "Bağlantı Durumu" yeşil olmalı.
 
 == Frequently Asked Questions ==
