@@ -17,7 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { AppError } from '../middleware/errorHandler.js';
-import { runQuery } from './citation/gemini.js';
+import { generate } from './llm/generate.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -354,7 +354,7 @@ export class BoostEngine {
         'Farklı bir açıdan, AI yanıtlarında alıntılanmayı artıracak 4-6 ALTERNATIF Türkçe anahtar kelime/öbek öner.',
         'Yalnızca virgülle ayrılmış liste döndür, başka hiçbir metin yazma.',
       ].filter(Boolean).join(' ');
-      const { answer } = await runQuery(prompt, { locale: 'tr', grounding: false });
+      const { answer } = await generate(prompt, { locale: 'tr', grounding: false });
       return String(answer || '')
         .split(/[,\n;]/)
         .map((s) => s.replace(/^[-*\d.\s]+/, '').trim())

@@ -50,8 +50,12 @@ export async function runQuery(query, opts = {}) {
     ...(grounding ? { tools: [{ google_search: {} }] } : {}),
   };
 
+  // Çağrı başına yeniden deneme sayısı (generate() fallback'i için opts.maxRetries=0
+  // -> ilk 429'da hemen fırlat, OpenAI'a düş; 35sn backoff bekleme).
+  const maxRetries = Number.isInteger(opts.maxRetries) ? opts.maxRetries : MAX_RETRIES;
+
   let lastErr;
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
       const { data } = await axios.post(url, body, {
         timeout: 30_000,
@@ -77,7 +81,7 @@ export async function runQuery(query, opts = {}) {
       lastErr = err;
       const status = err.response?.status;
       // 429 = ücretsiz katman dakika-limiti. Geri çekilerek tekrar dene.
-      if (status === 429 && attempt < MAX_RETRIES) {
+      if (status === 429 && attempt < maxRetries) {
         const retryAfter = Number(err.response?.headers?.['retry-after']);
         const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
           ? retryAfter * 1000

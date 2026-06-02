@@ -9,7 +9,7 @@
  * verir veya geçersiz JSON dönerse BOŞ döner — "boş > yanlış" (asla uydurma basma).
  */
 
-import { runQuery } from '../citation/gemini.js';
+import { generate } from '../llm/generate.js';
 import { extractCleanText } from './semanticExtractor.js';
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
@@ -67,7 +67,7 @@ export async function generateFaqs({ companyName, businessType, industryKeywords
         : 'Site içeriği yok; cevapları işletme tipine göre genel ve temkinli tut.',
     ].join('\n');
 
-    const { answer } = await runQuery(prompt, { locale: 'tr', grounding: false });
+    const { answer } = await generate(prompt, { locale: 'tr', grounding: false });
     return parseFaqJson(answer);
   } catch (err) {
     logger.warn('[faq] üretim başarısız -> boş', { error: err.message });

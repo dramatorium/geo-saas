@@ -183,6 +183,13 @@ const SCHEMA = {
     required: false,
     default: 'gpt-4o-search-preview',
   },
+  // Üretken (generative) fallback modeli — Gemini doluyken FAQ/rapor/llms.txt vb.
+  // için ucuz, arama-gerektirmeyen model.
+  OPENAI_GEN_MODEL: {
+    type: 'string',
+    required: false,
+    default: 'gpt-4o-mini',
+  },
   PERPLEXITY_API_KEY: {
     type: 'string',
     required: false,

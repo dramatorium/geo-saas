@@ -6,7 +6,7 @@
  * temiz bir URL listesi döndürür. Onboarding sırasında tetiklenir.
  */
 
-import { runQuery } from '../citation/gemini.js';
+import { generate } from '../llm/generate.js';
 import logger from '../logger.js';
 
 /** Türkiye'nin büyük şehirleri — anahtar kelimelerden lokasyon tespiti için. */
@@ -65,7 +65,7 @@ export async function discoverCompetitors({ keywords = [], location, clientUrl }
   let answer = '';
   let sources = [];
   try {
-    ({ answer, sources } = await runQuery(prompt, { locale: 'tr', grounding: true }));
+    ({ answer, sources } = await generate(prompt, { locale: 'tr', grounding: true }));
   } catch (err) {
     logger.warn('[discovery] Gemini sorgusu başarısız', { error: err.message });
     return [];

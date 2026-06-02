@@ -9,7 +9,7 @@
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';
-import { runQuery } from '../citation/gemini.js';
+import { generate } from '../llm/generate.js';
 import logger from '../logger.js';
 
 const SYSTEM_PROMPT = `You are an AI data compiler. Read this website text and generate a strict llms.txt file in Markdown format. Use the Inverted Pyramid structure. Focus only on facts, services, entities, and contact info. No marketing fluff. Çıktıyı işletmenin diliyle (Türkçe) yaz.`;
@@ -70,7 +70,7 @@ export async function generateLlmsTxt(tenant) {
     text.slice(0, MAX_TEXT),
   ].filter(Boolean).join('\n');
 
-  const { answer } = await runQuery(prompt, { locale: 'tr', grounding: false });
+  const { answer } = await generate(prompt, { locale: 'tr', grounding: false });
   const markdown = (answer || '').trim();
   if (!markdown) throw new Error('semanticExtractor: Gemini boş yanıt döndürdü.');
 

@@ -1,0 +1,75 @@
+/**
+ * Üretken LLM çağrısı — çok sağlayıcılı dayanıklılık.
+ *
+ * Önce Gemini (`runQuery`). Gemini kota/429/5xx ile başarısız olursa ve
+ * OPENAI_API_KEY varsa OpenAI'a düşer. Böylece üretken görevler (FAQ,
+ * sınıflandırma, llms.txt, rapor, rakip keşfi) Gemini dolduğunda da çalışır.
+ *
+ * NOT: Bu, atıf ÖLÇÜMÜ (citation engines) için DEĞİLDİR — orada her motor saf
+ * kalmalı (byEngine kırılımı doğru olsun). Burası yalnız üretken çağrılar içindir.
+ *
+ * Dönüş: { answer, sources, raw, provider }  (runQuery ile uyumlu + provider).
+ */
+
+import axios from 'axios';
+import env from '../../config/env.js';
+import logger from '../logger.js';
+import { runQuery as geminiRunQuery } from '../citation/gemini.js';
+import openaiEngine from '../citation/engines/openai.js';
+
+const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions';
+
+/** Gemini hatası OpenAI'a düşmeyi hak ediyor mu? (kota/429/5xx/timeout) */
+function shouldFallback(err) {
+  const status = err?.response?.status;
+  return status === 429 || (typeof status === 'number' && status >= 500) || err?.code === 'ETIMEDOUT';
+}
+
+/** Arama gerektirmeyen, ucuz OpenAI metin üretimi (grounding:false fallback). */
+async function openaiPlain(prompt, locale = 'tr') {
+  const { data } = await axios.post(
+    OPENAI_CHAT_URL,
+    {
+      model: env.OPENAI_GEN_MODEL,
+      messages: [
+        { role: 'system', content: locale === 'tr' ? 'Türkçe ve öz yanıtla.' : 'Answer concisely.' },
+        { role: 'user', content: prompt },
+      ],
+    },
+    {
+      timeout: 30_000,
+      headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+    }
+  );
+  const answer = String(data?.choices?.[0]?.message?.content || '').replace(/\s+/g, ' ').trim();
+  return { answer, sources: [], raw: data, provider: 'openai' };
+}
+
+/**
+ * Üretken LLM çağrısı (Gemini -> OpenAI fallback).
+ * @param {string} prompt
+ * @param {{ locale?: string, grounding?: boolean }} [opts]
+ * @returns {Promise<{ answer:string, sources:Array, raw:object, provider:string }>}
+ */
+export async function generate(prompt, opts = {}) {
+  // OpenAI fallback varsa Gemini'yi fail-fast yap (35sn backoff bekleme).
+  const geminiOpts = env.OPENAI_API_KEY ? { ...opts, maxRetries: 0 } : opts;
+  try {
+    const r = await geminiRunQuery(prompt, geminiOpts);
+    return { ...r, provider: 'gemini' };
+  } catch (err) {
+    if (!shouldFallback(err) || !env.OPENAI_API_KEY) throw err;
+    logger.warn('[llm] Gemini başarısız -> OpenAI fallback', {
+      status: err?.response?.status,
+      grounding: !!opts.grounding,
+    });
+    // grounding gerekiyorsa (kaynaklı) arama-motoru adaptörünü kullan; değilse ucuz plain.
+    if (opts.grounding) {
+      const r = await openaiEngine.runQuery(prompt, opts);
+      return { ...r, provider: 'openai' };
+    }
+    return openaiPlain(prompt, opts.locale || 'tr');
+  }
+}
+
+export default { generate };

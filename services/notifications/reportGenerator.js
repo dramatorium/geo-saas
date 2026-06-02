@@ -7,7 +7,7 @@
  */
 
 import prisma from '../db/prisma.js';
-import { runQuery } from '../citation/gemini.js';
+import { generate } from '../llm/generate.js';
 import logger from '../logger.js';
 
 const SYSTEM_PROMPT =
@@ -75,7 +75,7 @@ export async function generateWeeklyReport(tenantId) {
     let summaryText = '';
     try {
       const prompt = `${SYSTEM_PROMPT}\n\nVERİ (JSON):\n${JSON.stringify(snapshot)}`;
-      const { answer } = await runQuery(prompt, { locale: 'tr', grounding: false });
+      const { answer } = await generate(prompt, { locale: 'tr', grounding: false });
       summaryText = (answer || '').trim().slice(0, 800);
     } catch (err) {
       logger.warn('[report] Gemini özeti başarısız, şablon kullanılıyor', { tenantId, error: err.message });
