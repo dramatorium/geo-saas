@@ -22,6 +22,19 @@ import { processComparison } from './processors/comparisonProcessor.js';
 import logger from '../logger.js';
 import prisma from '../db/prisma.js';
 import { startScheduler } from '../scheduler/agentHeartbeat.js';
+import { releaseCreditReservation } from '../billing/creditService.js';
+
+function isFinalFailure(job, err) {
+  if (err instanceof UnrecoverableError) return true;
+  const attempts = Number(job?.opts?.attempts || 1);
+  return Number(job?.attemptsMade || 0) >= attempts;
+}
+
+async function releaseJobReservation(job, reason) {
+  const reservationId = job?.data?.creditReservationId;
+  if (!reservationId) return;
+  await releaseCreditReservation(reservationId, reason);
+}
 
 function startWorker({ name, jobType, processor, concurrency }) {
   const worker = new Worker(
@@ -32,6 +45,7 @@ function startWorker({ name, jobType, processor, concurrency }) {
       // 1) Devre açıksa: işleme, DLQ'ya park et, tekrar deneme.
       if (tenantId && (await circuit.isOpen(tenantId))) {
         await enqueueDLQ(name, job.data, 'circuit-open');
+        await releaseJobReservation(job, 'circuit-open');
         await setTrackerStatus(job.data.trackerId, 'PAUSED', {
           errorLog: 'Devre açık; DLQ kuyruğuna park edildi (1 saat).',
         });
@@ -52,6 +66,7 @@ function startWorker({ name, jobType, processor, concurrency }) {
           const tripped = await circuit.recordFailure(tenantId);
           if (tripped) {
             await enqueueDLQ(name, job.data, `circuit-tripped: ${err.message}`);
+            await releaseJobReservation(job, `circuit-tripped:${err.message}`);
             await setTrackerStatus(job.data.trackerId, 'PAUSED', {
               errorLog: `Devre kesildi (${circuit.THRESHOLD} ardışık altyapı hatası): ${err.message}`,
             });
@@ -79,7 +94,10 @@ function startWorker({ name, jobType, processor, concurrency }) {
 
   worker.on('failed', async (job, err) => {
     // Circuit breaker zaten PAUSED + logladı; tekrar FAILED yazma.
-    if (err instanceof UnrecoverableError && /[Cc]ircuit/.test(err.message || '')) return;
+    if (err instanceof UnrecoverableError && /[Cc]ircuit/.test(err.message || '')) {
+      await releaseJobReservation(job, `unrecoverable:${err.message}`);
+      return;
+    }
     const tenantId = job?.data?.tenantId || null;
     logger.error(`[${name}] iş ${job?.id} BAŞARISIZ`, {
       jobId: job?.id,
@@ -89,9 +107,12 @@ function startWorker({ name, jobType, processor, concurrency }) {
       error: err?.message,
       stack: err?.stack,
     });
-    await setTrackerStatus(job?.data?.trackerId, 'FAILED', {
-      errorLog: `${err?.message}\n${err?.stack || ''}`.slice(0, 8000),
-    });
+    if (isFinalFailure(job, err)) {
+      await releaseJobReservation(job, `job-failed:${err?.message || 'unknown'}`);
+      await setTrackerStatus(job?.data?.trackerId, 'FAILED', {
+        errorLog: `${err?.message}\n${err?.stack || ''}`.slice(0, 8000),
+      });
+    }
   });
 
   worker.on('error', (err) => logger.error(`[${name}] worker hata`, { error: err.message }));

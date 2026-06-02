@@ -9,7 +9,12 @@ import prisma from '../../db/prisma.js';
 import { onboardFromUrl } from '../../onboarding.js';
 import { enqueueAssetGeneration, enqueueCitationScan } from '../index.js';
 import { discoverCompetitors, detectLocation } from '../../analytics/discoveryEngine.js';
-import { deductCredits, CREDIT_COSTS } from '../../billing/creditService.js';
+import {
+  attachCreditReservation,
+  consumeCreditReservation,
+  deductCredits,
+  CREDIT_COSTS,
+} from '../../billing/creditService.js';
 import { refreshTenantSemantics } from '../../analytics/pythonBridge.js';
 import { refreshTenantReviews } from '../../reviews/googlePlaces.js';
 import { refreshTenantSameAs } from '../../boost/sameAs.js';
@@ -25,6 +30,39 @@ const BUSINESS_TYPES = new Set([
   'ProfessionalService', 'SoftwareApplication', 'Organization',
 ]);
 
+async function createOrUpdateWorkspaceTenant({ workspaceId, profile, businessType }) {
+  const where = {
+    workspaceId: workspaceId || null,
+    url: profile.websiteUrl,
+  };
+  const data = {
+    name: profile.companyName,
+    businessType,
+    industryKeywords: profile.industryKeywords,
+    isActive: true,
+  };
+
+  const existingTenant = await prisma.tenant.findFirst({ where });
+  if (existingTenant) {
+    return prisma.tenant.update({ where: { id: existingTenant.id }, data });
+  }
+
+  try {
+    return await prisma.tenant.create({
+      data: {
+        ...data,
+        url: profile.websiteUrl,
+        workspaceId: workspaceId || null,
+      },
+    });
+  } catch (err) {
+    if (err.code !== 'P2002') throw err;
+    const concurrentTenant = await prisma.tenant.findFirst({ where });
+    if (!concurrentTenant) throw err;
+    return prisma.tenant.update({ where: { id: concurrentTenant.id }, data });
+  }
+}
+
 export async function processOnboarding(job) {
   const { url, workspaceId } = job.data;
   if (!url) throw new Error('onboarding: "url" gerekli.');
@@ -35,27 +73,12 @@ export async function processOnboarding(job) {
     ? profile.schemaType
     : 'Organization';
 
-  // 2) Tenant oluştur/güncelle (url benzersiz anahtar).
-  const tenant = await prisma.tenant.upsert({
-    where: { url: profile.websiteUrl },
-    update: {
-      name: profile.companyName,
-      businessType,
-      industryKeywords: profile.industryKeywords,
-      isActive: true,
-    },
-    create: {
-      name: profile.companyName,
-      url: profile.websiteUrl,
-      businessType,
-      industryKeywords: profile.industryKeywords,
-      workspaceId: workspaceId || null,
-    },
-  });
+  // 2) Tenant oluştur/güncelle. URL sahipliği workspace bazlıdır; aynı siteyi
+  // farklı workspace'ler ayrı tenant olarak onboard edebilir.
+  const tenant = await createOrUpdateWorkspaceTenant({ workspaceId, profile, businessType });
 
-  // Başarılı onboarding -> kredi düş (atomic transaction; çift-harcama önlenir).
-  if (workspaceId) {
-    await deductCredits(workspaceId, CREDIT_COSTS.ONBOARDING, `onboarding:${profile.websiteUrl}`);
+  if (job.data.creditReservationId) {
+    await attachCreditReservation(job.data.creditReservationId, { tenantId: tenant.id });
   }
 
   // İzleyiciyi yeni tenant'a bağla.
@@ -97,6 +120,15 @@ export async function processOnboarding(job) {
   // 5) Semantik içerik-boşluğu skorları (Python mikroservis). Rakipleri gerçek
   //    sayfa metniyle karşılaştırır. Servis/scrape kapalıysa fallback ile devam — onboarding bozulmaz.
   await refreshTenantSemantics(tenant.id);
+
+  if (job.data.creditReservationId) {
+    const consumed = await consumeCreditReservation(job.data.creditReservationId, { tenantId: tenant.id });
+    if (!consumed.ok) {
+      throw new Error(`onboarding kredi rezervasyonu tüketilemedi (${job.data.creditReservationId})`);
+    }
+  } else if (workspaceId) {
+    await deductCredits(workspaceId, CREDIT_COSTS.ONBOARDING, `onboarding:${profile.websiteUrl}`);
+  }
 
   logger.info(`[onboarding] tenant hazır: ${tenant.name} (${businessType})`, { tenantId: tenant.id });
   return { tenantId: tenant.id, businessType, companyName: tenant.name };

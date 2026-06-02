@@ -5,7 +5,11 @@
 
 import prisma from '../../db/prisma.js';
 import { runComparison } from '../../analytics/competitorEngine.js';
-import { deductCredits, CREDIT_COSTS } from '../../billing/creditService.js';
+import {
+  consumeCreditReservation,
+  deductCredits,
+  CREDIT_COSTS,
+} from '../../billing/creditService.js';
 import logger from '../../logger.js';
 
 export async function processComparison(job) {
@@ -32,7 +36,12 @@ export async function processComparison(job) {
     },
   });
 
-  if (tenant.workspaceId) {
+  if (job.data.creditReservationId) {
+    const consumed = await consumeCreditReservation(job.data.creditReservationId, { tenantId });
+    if (!consumed.ok) {
+      throw new Error(`comparison kredi rezervasyonu tüketilemedi (${job.data.creditReservationId})`);
+    }
+  } else if (tenant.workspaceId) {
     await deductCredits(tenant.workspaceId, CREDIT_COSTS.COMPARISON, 'comparison');
   }
 

@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,6 +37,12 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.1.2 =
+* Eklenti site linki kaldırıldı; kurulum sonrası kullanım yolu Ayarlar > GEO SaaS.
+
+= 1.1.1 =
+* JSON-LD enjeksiyonu daha geç wp_head priority ile güçlendirildi; cache purge desteği eklendi.
 
 = 1.0.0 =
 * İlk sürüm: JSON-LD enjeksiyonu + llms.txt servisi + admin ayar paneli.

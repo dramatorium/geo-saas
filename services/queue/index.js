@@ -12,6 +12,7 @@
 import { Queue } from 'bullmq';
 import connection from './connection.js';
 import { createTracker } from './jobTracker.js';
+import { attachCreditReservation } from '../billing/creditService.js';
 
 export const QUEUE_NAMES = {
   ONBOARDING: 'onboarding-queue',
@@ -53,12 +54,24 @@ export const dlqQueue = new Queue(QUEUE_NAMES.DLQ, {
 
 export async function enqueueOnboarding(data) {
   const trackerId = await createTracker('ONBOARDING', data.tenantId || null);
-  return onboardingQueue.add('onboard', { ...data, trackerId });
+  const job = await onboardingQueue.add('onboard', { ...data, trackerId });
+  if (data.creditReservationId) {
+    await attachCreditReservation(data.creditReservationId, { jobTrackerId: trackerId, queueJobId: job.id });
+  }
+  return job;
 }
 
 export async function enqueueCitationScan(data) {
   const trackerId = await createTracker('CITATION_SCAN', data.tenantId || null);
-  return citationQueue.add('scan', { ...data, trackerId });
+  const job = await citationQueue.add('scan', { ...data, trackerId });
+  if (data.creditReservationId) {
+    await attachCreditReservation(data.creditReservationId, {
+      jobTrackerId: trackerId,
+      queueJobId: job.id,
+      tenantId: data.tenantId,
+    });
+  }
+  return job;
 }
 
 export async function enqueueAssetGeneration(data) {
@@ -68,7 +81,15 @@ export async function enqueueAssetGeneration(data) {
 
 export async function enqueueComparison(data) {
   const trackerId = await createTracker('COMPARISON', data.tenantId || null);
-  return comparisonQueue.add('compare', { ...data, trackerId });
+  const job = await comparisonQueue.add('compare', { ...data, trackerId });
+  if (data.creditReservationId) {
+    await attachCreditReservation(data.creditReservationId, {
+      jobTrackerId: trackerId,
+      queueJobId: job.id,
+      tenantId: data.tenantId,
+    });
+  }
+  return job;
 }
 
 /** Circuit breaker'ın park ettiği işleri DLQ'ya taşır (tekrar denenmez). */

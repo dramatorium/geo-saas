@@ -4,13 +4,13 @@
       "connected": true,
       "webhookUrl": "https://hooks.geosaas.io/wp/ingest",
       "lastWebhookState": "delivered",
-      "lastSyncAt": "2026-05-30T19:49:42.801Z"
+      "lastSyncAt": "2026-06-02T19:53:32.986Z"
     },
     "shopify": {
       "connected": true,
       "webhookUrl": "https://hooks.geosaas.io/shopify/ingest",
       "lastWebhookState": "delivered",
-      "lastSyncAt": "2026-05-30T19:49:42.801Z"
+      "lastSyncAt": "2026-06-02T19:53:32.986Z"
     }
   },
   "clients": {
@@ -219,6 +219,25 @@
         }
       ],
       "deployedAt": "2026-05-30T19:49:42.801Z",
+      "status": "active"
+    },
+    {
+      "id": "dep_1780430012986_11",
+      "clientId": "anonymous",
+      "companyName": "Lagant Yapı",
+      "websiteUrl": "https://lagantyapi.com",
+      "schemaType": "Organization",
+      "files": [
+        {
+          "name": "schema.jsonld",
+          "bytes": 810
+        },
+        {
+          "name": "llms.txt",
+          "bytes": 597
+        }
+      ],
+      "deployedAt": "2026-06-02T19:53:32.986Z",
       "status": "active"
     }
   ]

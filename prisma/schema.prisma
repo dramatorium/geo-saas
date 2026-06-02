@@ -76,7 +76,7 @@ enum Plan {
 model Tenant {
   id                      String       @id @default(cuid())
   name                    String
-  url                     String       @unique
+  url                     String
   businessType            BusinessType @default(Organization)
   industryKeywords        String[]
   competitors             String[]     @default([])
@@ -108,6 +108,7 @@ model Tenant {
 
   @@index([isActive])
   @@index([workspaceId])
+  @@unique([workspaceId, url])
 }
 
 /// Üretilen GEO varlıkları (JSON-LD / llms.txt). Edge API buradan okur.
@@ -250,6 +251,7 @@ model Workspace {
   users      User[]
   creditLogs CreditLog[]
   payments   Payment[]
+  creditReservations CreditReservation[]
 }
 
 /// Kredi işlem kaydı (denetim/audit). amount: +ekleme, -harcama.
@@ -324,4 +326,34 @@ model Payment {
 
   @@index([workspaceId, createdAt])
   @@index([status])
+}
+
+enum CreditReservationStatus {
+  RESERVED
+  CONSUMED
+  RELEASED
+}
+
+/// Kuyruk işleri için kredi rezervasyonu. Kredi enqueue anında düşer; iş başarısızsa iade edilir.
+model CreditReservation {
+  id            String                  @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tenantId      String?
+  jobTrackerId  String?                 @unique
+  queueJobId    String?
+  operation     String
+  amount        Int
+  reason        String
+  status        CreditReservationStatus @default(RESERVED)
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  consumedAt    DateTime?
+  releasedAt    DateTime?
+  releaseReason String?
+
+  @@index([workspaceId, createdAt])
+  @@index([status, createdAt])
+  @@index([tenantId])
+  @@index([queueJobId])
 }

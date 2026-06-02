@@ -1,9 +1,8 @@
 <?php
-/**
- * Plugin Name: GEO SaaS Injector
- * Plugin URI:  https://geosaas.io
- * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.1.0
+ /**
+  * Plugin Name: GEO SaaS Injector
+  * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
+ * Version:     1.1.2
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -13,6 +12,19 @@ defined('ABSPATH') || exit;
 
 define('GEO_SAAS_OPTION', 'geo_saas_settings');
 define('GEO_SAAS_CACHE_TTL', 5 * MINUTE_IN_SECONDS);
+
+/** Sayfa cache eklentileri varsa yeni enjeksiyonun public HTML'e düşmesini hızlandırır. */
+function geo_saas_purge_page_cache() {
+    if (has_action('litespeed_purge_all')) {
+        do_action('litespeed_purge_all');
+    }
+    if (function_exists('rocket_clean_domain')) {
+        rocket_clean_domain();
+    }
+    if (function_exists('w3tc_flush_all')) {
+        w3tc_flush_all();
+    }
+}
 
 /** Ayarları (varsayılanlarla) getirir. */
 function geo_saas_get_settings() {
@@ -94,8 +106,9 @@ add_action('wp_head', function () {
     if ($block) {
         // Güvenilir API içeriği (JSON-LD <script>). Bilerek escape edilmiyor.
         echo "\n<!-- GEO SaaS: AI gorunurluk varliklari -->\n" . $block . "\n<!-- /GEO SaaS -->\n";
+        echo '<link rel="alternate" type="text/markdown" href="' . esc_url(home_url('/llms.txt')) . '" title="llms.txt">' . "\n";
     }
-}, 20);
+}, 99);
 
 /* ── 2) /llms.txt ve /.well-known/llms.txt servisi ───────────────────────── */
 add_action('init', function () {
@@ -145,6 +158,7 @@ function geo_saas_settings_page() {
         ));
         delete_transient('geo_saas_jsonld');
         delete_transient('geo_saas_llmstxt');
+        geo_saas_purge_page_cache();
         echo '<div class="notice notice-success"><p>Ayarlar kaydedildi, önbellek temizlendi.</p></div>';
     }
 
@@ -205,4 +219,5 @@ function geo_saas_settings_page() {
 register_deactivation_hook(__FILE__, function () {
     delete_transient('geo_saas_jsonld');
     delete_transient('geo_saas_llmstxt');
+    geo_saas_purge_page_cache();
 });

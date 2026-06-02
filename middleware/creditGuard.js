@@ -7,9 +7,11 @@
 
 import prisma from '../services/db/prisma.js';
 import { AppError } from './errorHandler.js';
+import { reserveCredits } from '../services/billing/creditService.js';
 
-export function creditGuard(requiredCredits = 1) {
+export function creditGuard(requiredCredits = 1, options = {}) {
   const cost = Number.isInteger(requiredCredits) && requiredCredits > 0 ? requiredCredits : 1;
+  const operation = typeof options.operation === 'string' ? options.operation : 'UNKNOWN';
 
   return async function enforceCredits(req, res, next) {
     try {
@@ -32,7 +34,26 @@ export function creditGuard(requiredCredits = 1) {
           })
         );
       }
+      const reason = typeof options.reason === 'function'
+        ? options.reason(req)
+        : (options.reason || `${operation}:${req.method}:${req.originalUrl}`);
+      const reservation = await reserveCredits({
+        workspaceId,
+        amount: cost,
+        operation,
+        reason,
+        tenantId: typeof options.tenantId === 'function' ? options.tenantId(req) : null,
+      });
+      if (!reservation) {
+        return next(
+          new AppError('Yetersiz kredi. Lütfen planınızı yükseltin veya kredi ekleyin.', 402, {
+            requiredCredits: cost,
+            availableCredits: 0,
+          })
+        );
+      }
       req.creditCost = cost;
+      req.creditReservation = reservation;
       return next();
     } catch (err) {
       return next(err);

@@ -44,6 +44,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // Static dashboard.
+app.get('/', (_req, res) => res.redirect(302, '/app.html'));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // API routes (specific mounts first, generic /api last).
@@ -68,7 +69,7 @@ const server = app.listen(env.PORT, () => {
   console.log(` GEO SaaS server booted successfully`);
   console.log(`   Environment : ${env.NODE_ENV}`);
   console.log(`   Listening   : http://localhost:${env.PORT}`);
-  console.log(`   Dashboard   : http://localhost:${env.PORT}/`);
+  console.log(`   Dashboard   : http://localhost:${env.PORT}/app.html`);
   console.log(`   API base    : http://localhost:${env.PORT}/api`);
   console.log('────────────────────────────────────────────');
   /* eslint-enable no-console */

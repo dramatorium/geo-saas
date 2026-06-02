@@ -68,16 +68,36 @@ export async function getStatus(req, res) {
   });
   if (!workspace) throw new AppError('Workspace bulunamadı.', 404);
 
-  const recentTransactions = await prisma.creditLog.findMany({
-    where: { workspaceId },
-    orderBy: { createdAt: 'desc' },
-    take: 5,
-  });
+  const [recentTransactions, recentReservations] = await Promise.all([
+    prisma.creditLog.findMany({
+      where: { workspaceId },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    }),
+    prisma.creditReservation.findMany({
+      where: { workspaceId },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+      select: {
+        id: true,
+        tenantId: true,
+        operation: true,
+        amount: true,
+        reason: true,
+        status: true,
+        createdAt: true,
+        consumedAt: true,
+        releasedAt: true,
+        releaseReason: true,
+      },
+    }),
+  ]);
 
   res.status(200).json({
     error: false,
     workspace,
     recentTransactions,
+    recentReservations,
     packages: listBillingPackages(),
   });
 }

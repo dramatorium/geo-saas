@@ -10,7 +10,11 @@ import axios from 'axios';
 import prisma from '../../db/prisma.js';
 import { runBrandScan } from '../../citation/engines/index.js';
 import { detectLocation } from '../../analytics/discoveryEngine.js';
-import { deductCredits, CREDIT_COSTS } from '../../billing/creditService.js';
+import {
+  consumeCreditReservation,
+  deductCredits,
+  CREDIT_COSTS,
+} from '../../billing/creditService.js';
 import logger from '../../logger.js';
 
 function domainOf(url) {
@@ -177,8 +181,12 @@ export async function processCitationScan(job) {
     },
   });
 
-  // Tarama başına kredi düş (workspace bağlıysa; atomic).
-  if (tenant.workspaceId) {
+  if (job.data.creditReservationId) {
+    const consumed = await consumeCreditReservation(job.data.creditReservationId, { tenantId });
+    if (!consumed.ok) {
+      throw new Error(`citation kredi rezervasyonu tüketilemedi (${job.data.creditReservationId})`);
+    }
+  } else if (tenant.workspaceId) {
     await deductCredits(tenant.workspaceId, CREDIT_COSTS.SCAN, 'citation-scan');
   }
 
