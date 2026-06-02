@@ -19,6 +19,7 @@
 
 import axios from 'axios';
 import env from '../../config/env.js';
+import { normalizeInline, normalizeMultiline } from '../llm/text.js';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const MODEL = env.GEMINI_MODEL;
@@ -64,11 +65,11 @@ export async function runQuery(query, opts = {}) {
 
       const candidate = data?.candidates?.[0];
 
-      const answer = (candidate?.content?.parts || [])
+      // opts.multiline=true (örn. llms.txt) -> newline'ları koru; değilse tek satır.
+      const joined = (candidate?.content?.parts || [])
         .map((p) => p.text || '')
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+        .join(opts.multiline ? '\n' : ' ');
+      const answer = opts.multiline ? normalizeMultiline(joined) : normalizeInline(joined);
 
       const chunks = candidate?.groundingMetadata?.groundingChunks || [];
       const sources = chunks

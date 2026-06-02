@@ -16,6 +16,7 @@ import env from '../../config/env.js';
 import logger from '../logger.js';
 import { runQuery as geminiRunQuery } from '../citation/gemini.js';
 import openaiEngine from '../citation/engines/openai.js';
+import { normalizeInline, normalizeMultiline } from './text.js';
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions';
 
@@ -26,7 +27,8 @@ function shouldFallback(err) {
 }
 
 /** Arama gerektirmeyen, ucuz OpenAI metin üretimi (grounding:false fallback). */
-async function openaiPlain(prompt, locale = 'tr') {
+async function openaiPlain(prompt, opts = {}) {
+  const locale = opts.locale || 'tr';
   const { data } = await axios.post(
     OPENAI_CHAT_URL,
     {
@@ -41,7 +43,9 @@ async function openaiPlain(prompt, locale = 'tr') {
       headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
     }
   );
-  const answer = String(data?.choices?.[0]?.message?.content || '').replace(/\s+/g, ' ').trim();
+  // multiline (örn. llms.txt) -> newline koru; değilse tek satır.
+  const content = data?.choices?.[0]?.message?.content || '';
+  const answer = opts.multiline ? normalizeMultiline(content) : normalizeInline(content);
   return { answer, sources: [], raw: data, provider: 'openai' };
 }
 
@@ -68,7 +72,7 @@ export async function generate(prompt, opts = {}) {
       const r = await openaiEngine.runQuery(prompt, opts);
       return { ...r, provider: 'openai' };
     }
-    return openaiPlain(prompt, opts.locale || 'tr');
+    return openaiPlain(prompt, opts);
   }
 }
 

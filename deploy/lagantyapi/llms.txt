@@ -1,24 +1,39 @@
-# Lagant Yapı
-- Rize Boyacı & Profesyonel Dekorasyon Ustası
+# lagant_yapi.txt
+
+## Şirket Bilgileri
+- **İşletme Adı:** Lagant Yapı
+- **Sektör:** Dekorasyon ve Yapı
+- **Hizmet Sahası:** Rize
 
 ## İletişim Bilgileri
-- Telefon: 0551 087 70 79
-- Email: iletisim@lagantyapi.com
-- Adres: Rize/Merkez
-- Sosyal Medya: [Instagram](#), [Facebook](#), [WhatsApp](#)
+- **Telefon:** 0551 087 70 79
+- **E-posta:** iletisim@lagantyapi.com
+- **Adres:** Rize/Merkez
+- **Sosyal Medya:** [Instagram](https://instagram.com), [Facebook](https://facebook.com), [Whatsapp](https://wa.me)
 
-## Hizmetler
-- **İç Cephe Boyama**: Evlerinizi modern ve estetik bir şekilde yenileyen boyama hizmeti.
-- **Duvar Kağıdı Hizmetleri**: Modern duvar kağıdı uygulamaları ile şık ve hatasız işçilik.
-- **Tuğla ve Briket Dizme**: Dayanıklı malzemelerle, profesyonel işçilikle temel yapım hizmetleri.
-- **Peyzaj ve Çevre Düzenlemesi**: Çiçek, çimen, fidan dikimi ve beton döküm işlemleri.
-- **Atık Su ve Tesisat Çözümleri**: Altyapı sorunlarına yönelik tamirat ve yenileme hizmetleri.
-- **Tamirat & Tadilat İşlemleri**: Titiz işçilik ile dökülen sıva ve kabaran boyaların tamiri.
+## Sunulan Hizmetler
+1. **İç Cephe Boyama**
+ - Modern ve estetik dokunuşlar.
+
+2. **Duvar Kağıdı Hizmetleri**
+ - Şık ve modern duvar kağıdı uygulamaları.
+
+3. **Tuğla ve Briket Dizme**
+ - Dayanıklı malzeme ile temel atma hizmetleri.
+
+4. **Peyzaj ve Çevre Düzenlemesi**
+ - Çiçek, çimen, fidan dikimi ve beton döküm işlemleri.
+
+5. **Atık Su ve Tesisat Çözümleri**
+ - Altyapı sorunları için tamirat ve yenileme hizmetleri.
+
+6. **Tamirat & Tadilat İşlemleri**
+ - Dökülen sıva ve kabaran boyaların tamiri.
 
 ## Neden Lagant Yapı?
-- **Zamanında Teslim**: Belirttiğiniz vakitte işlerinizi tamamlayarak zaman garantisi sunar.
-- **Kusursuz İşçilik**: Profesyonel ekiple her detayda temiz ve kusursuz işçilik.
-- **Uygun Fiyat Garantisi**: Kaliteli işçilik ve birinci sınıf malzeme ile uygun fiyat.
+- **Zamanında Teslim:** İşlerinizi belirlediğiniz zamanda tamamlarız.
+- **Kusursuz İşçilik:** Detaylara önem veren profesyonel ustalar.
+- **Uygun Fiyat Garantisi:** Kaliteli işçilik ile uygun fiyat.
 
-## Mutlu Müşteriler
-- Lagant Yapı, Rize'nin güvenilir boya ve dekorasyon firması olarak +20 mutlu müşteri portföyüne sahiptir.
+## Müşteri Memnuniyeti
+- **Referans:** +20 mutlu müşteri.
