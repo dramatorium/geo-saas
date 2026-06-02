@@ -12,6 +12,7 @@ import { discoverCompetitors, detectLocation } from '../../analytics/discoveryEn
 import { deductCredits, CREDIT_COSTS } from '../../billing/creditService.js';
 import { refreshTenantSemantics } from '../../analytics/pythonBridge.js';
 import { refreshTenantReviews } from '../../reviews/googlePlaces.js';
+import { refreshTenantSameAs } from '../../boost/sameAs.js';
 import { setTrackerStatus } from '../jobTracker.js';
 import logger from '../../logger.js';
 
@@ -59,9 +60,11 @@ export async function processOnboarding(job) {
   // İzleyiciyi yeni tenant'a bağla.
   await setTrackerStatus(job.data.trackerId, 'ACTIVE', { tenantId: tenant.id });
 
-  // 2.5) Google yorum sinyalini çek (asset üretiminden ÖNCE -> JSON-LD aggregateRating içersin).
-  //      Anahtar yoksa/hata olursa null döner, akış bozulmaz.
+  // 2.5) Otorite sinyalleri (asset üretiminden ÖNCE -> JSON-LD'ye işlensin).
+  //      Yorum (Google Places) + sameAs (site footer'ından sosyal/varlık profilleri).
+  //      İkisi de graceful: hata/erişimsizlik akışı bozmaz.
   await refreshTenantReviews(tenant.id);
+  await refreshTenantSameAs(tenant.id);
 
   // 3) Asset üretimini hemen tetikle.
   await enqueueAssetGeneration({ tenantId: tenant.id });

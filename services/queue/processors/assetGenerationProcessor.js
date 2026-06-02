@@ -32,6 +32,8 @@ export async function processAssetGeneration(job) {
     lang: 'tr',
     // Google yorum sinyali (varsa) -> JSON-LD aggregateRating + llms.txt bölümü.
     reviews: tenant.reviewData || null,
+    // Doğrulanmış sosyal/varlık profilleri -> JSON-LD sameAs (entity linking).
+    sameAs: tenant.sameAsLinks || [],
   };
 
   // A/B self-correction: trend motoru tetiklediyse anahtar kelimeleri çeşitlendir.

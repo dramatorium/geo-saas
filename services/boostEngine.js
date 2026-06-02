@@ -195,13 +195,16 @@ export class BoostEngine {
     const { companyName, websiteUrl, industryKeywords, lang } = normalizeBusinessData(businessData);
     const schemaType = resolveSchemaType(industryKeywords);
 
+    // sameAs: işletmenin doğrulanmış sosyal/varlık profilleri (entity linking).
+    const sameAs = Array.isArray(businessData.sameAs) ? businessData.sameAs.filter(Boolean) : [];
+
     const organization = {
       '@context': 'https://schema.org',
       '@type': 'Organization',
       name: companyName,
       url: websiteUrl,
       knowsAbout: industryKeywords,
-      sameAs: [],
+      sameAs,
     };
 
     const website = {
@@ -233,6 +236,9 @@ export class BoostEngine {
         priceCurrency: 'USD',
       };
     }
+
+    // Varlık profillerini dikey-varlığa da bağla (entity disambiguation).
+    if (sameAs.length) verticalEntity.sameAs = sameAs;
 
     // Google yorum sinyali varsa aggregateRating + review ekle (citable otorite).
     const reviewSchema = buildReviewSchema(businessData.reviews);

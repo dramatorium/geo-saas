@@ -88,6 +88,7 @@ model Tenant {
   googleReviewCount       Int?
   reviewData              Json?
   reviewsFetchedAt        DateTime?
+  sameAsLinks             String[]     @default([])
   isActive                Boolean      @default(true)
   workspaceId             String?
   createdAt               DateTime     @default(now())
