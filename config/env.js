@@ -88,16 +88,15 @@ const SCHEMA = {
     min: 0,
     max: 1000,
   },
+  // Opsiyonel: kod yoksa zarif degrade eder (checkout 503). Prod boot'u bloklamaz.
   IYZICO_API_KEY: {
     type: 'string',
     required: false,
-    requiredInProduction: true,
     sensitive: true,
   },
   IYZICO_SECRET: {
     type: 'string',
     required: false,
-    requiredInProduction: true,
     sensitive: true,
   },
   IYZICO_BASE_URL: {
@@ -113,10 +112,10 @@ const SCHEMA = {
     type: 'string',
     required: false,
   },
+  // Opsiyonel: SMTP yoksa link log'a düşer (zarif). Prod boot'u bloklamaz.
   MAIL_HOST: {
     type: 'string',
     required: false,
-    requiredInProduction: true,
   },
   MAIL_PORT: {
     type: 'number',
@@ -134,19 +133,16 @@ const SCHEMA = {
   MAIL_USER: {
     type: 'string',
     required: false,
-    requiredInProduction: true,
     sensitive: true,
   },
   MAIL_PASS: {
     type: 'string',
     required: false,
-    requiredInProduction: true,
     sensitive: true,
   },
   MAIL_FROM: {
     type: 'string',
     required: false,
-    requiredInProduction: true,
   },
   MAIL_FROM_NAME: {
     type: 'string',

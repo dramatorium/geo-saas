@@ -1,0 +1,74 @@
+# GEO SaaS — Production Deploy (tek VPS + Docker Compose)
+
+Yazılımı her zaman açık bir sunucuya kurar, kendi domain'inle HTTPS'te yayınlar.
+Stack: API + worker + Python NLP + Postgres + Redis + Caddy (otomatik HTTPS).
+
+## 0) Gereksinimler
+- **VPS:** Ubuntu 22.04+, **en az 4 GB RAM** (Python NLP modelleri ~2 GB). Öneri:
+  Hetzner CX22 (~€4/ay) veya DigitalOcean 4 GB. 8 GB daha rahat.
+- **Domain:** elinde olan domain (Cloudflare veya registrar DNS'i).
+
+## 1) DNS — alt-alan adını sunucuya yönlendir
+DNS panelinde bir **A kaydı** ekle:
+```
+api.DOMAIN.com   ->   <VPS_IP_ADRESI>
+```
+(Cloudflare kullanıyorsan proxy'yi turuncu bulut yerine **DNS only/gri** yap ki
+Caddy Let's Encrypt sertifikasını alabilsin.)
+
+## 2) Sunucuya Docker kur
+SSH ile bağlan, sonra:
+```bash
+curl -fsSL https://get.docker.com | sh
+```
+
+## 3) Kodu çek
+```bash
+git clone <repo-url> geo-saas && cd geo-saas
+```
+(Repo private ise: deploy key / token ile.)
+
+## 4) Yapılandır
+```bash
+cp .env.production.example .env
+nano .env           # tüm __...__ alanlarını doldur (DB parolası, JWT, EDGE, API anahtarları)
+nano Caddyfile      # api.DOMAIN.com'u kendi alt-alanınla değiştir
+```
+> `POSTGRES_PASSWORD` ile `DATABASE_URL` içindeki parola AYNI olmalı.
+> Güçlü secret: `openssl rand -base64 32`
+
+## 5) Başlat (build + up)
+```bash
+docker compose up -d --build
+```
+- İlk build **uzun sürer (~10-20 dk)** — Python NLP modelleri (~900 MB) image'a
+  gömülüyor. Build sırasında ~2 GB RAM gerekir.
+- API açılışta şemayı DB'ye uygular (`prisma db push`).
+
+## 6) Doğrula
+```bash
+curl -s https://api.DOMAIN.com/api/health          # {"status":"ok",...}
+curl -s https://api.DOMAIN.com/api/v1/health/deep  # db/redis/gemini
+```
+Tarayıcı: **https://api.DOMAIN.com/app.html** → panel açılmalı.
+
+## 7) Pilotları yeni adrese bağla
+- WP eklentisi ayarlarında **API Adresi** = `https://api.DOMAIN.com`
+- Her tenant için panelden **Edge Anahtarı** oluştur → eklentiye yapıştır.
+- Artık geçici `trycloudflare` URL'ine bağımlı değilsin (kalıcı).
+
+## Yönetim
+```bash
+docker compose logs -f api worker semantic   # loglar
+docker compose ps                            # durum
+docker compose restart api                   # tek servis restart
+git pull && docker compose up -d --build     # güncelleme
+docker compose down                          # durdur (veri kalır: volume'ler)
+```
+
+## Notlar
+- **Veri** Docker volume'lerinde (`pgdata`, `redisdata`) — `down` veri silmez.
+- **Iyzico/SMTP** boşken kapalı (zarif degrade); gerçek değer gelince `.env`'e
+  ekle + `docker compose up -d`.
+- **Yedek:** `docker compose exec postgres pg_dump -U geosaas geosaas > backup.sql`
+- Daha çok RAM gerekirse swap ekle: `fallocate -l 2G /swapfile && ...`

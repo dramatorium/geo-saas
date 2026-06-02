@@ -1,0 +1,9 @@
+# api.DOMAIN.com'u kendi alt-alan adınla değiştir (örn. api.geosaas.com.tr).
+# Caddy Let's Encrypt ile HTTPS'i OTOMATİK alır — DNS bu sunucuyu göstermeli.
+# Bu tek host hem paneli (/app.html) hem JSON API'yi hem edge endpoint'leri sunar;
+# WP eklentilerinin "API Adresi" alanı = https://api.DOMAIN.com
+
+api.DOMAIN.com {
+	encode gzip
+	reverse_proxy api:3000
+}

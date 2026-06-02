@@ -1,0 +1,16 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+.env
+.env.*
+!.env.production.example
+geo-semantic-service/.venv
+geo-semantic-service/__pycache__
+**/__pycache__
+deploy
+experiments
+wp-plugin/*.zip
+*.md
+.DS_Store
+/tmp
