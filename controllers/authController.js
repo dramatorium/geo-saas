@@ -77,7 +77,11 @@ export async function register(req, res) {
         data: {
           email,
           password: hash,
-          role: 'ADMIN',
+          // Self-serve kullanıcı workspace-SCOPED olmalı. 'ADMIN' rolü global
+          // süper-yöneticidir (tüm workspace'leri görür) ve yalnız platform
+          // operatörüne (seed) aittir; aksi halde kayıt olan herkes diğer
+          // workspace'lerin sitelerini görür (multi-tenant sızıntı).
+          role: 'CLIENT',
           workspaceId: workspace.id,
         },
       });
