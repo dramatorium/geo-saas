@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GEO SaaS — Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: { ink: '#0a0a0f', panel: '#13131c' },
+            fontFamily: { mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'] },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        background:
+          radial-gradient(1200px 600px at 80% -10%, rgba(56, 189, 248, 0.12), transparent),
+          radial-gradient(900px 500px at -10% 110%, rgba(168, 85, 247, 0.12), transparent),
+          #07070c;
+        color: #e5e7eb;
+      }
+      .glass { background: rgba(19, 19, 28, 0.72); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.06); }
+      .btn { transition: all 0.15s ease; }
+      .btn:hover { transform: translateY(-1px); }
+      .spin { animation: spin 0.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body class="min-h-screen font-sans antialiased">
+    <!-- Üst bar -->
+    <header id="topbar" class="hidden border-b border-white/5">
+      <div class="max-w-6xl mx-auto px-5 h-14 flex items-center justify-between">
+        <a href="#/dashboard" class="font-bold tracking-tight text-white">GEO<span class="text-cyan-400">SaaS</span> <span class="text-xs text-gray-500 font-normal">panel</span></a>
+        <div class="flex items-center gap-4 text-sm">
+          <span id="creditBadge" class="glass rounded-full px-3 py-1 text-gray-300"></span>
+          <button id="logoutBtn" class="btn text-gray-400 hover:text-white">Çıkış</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Bildirim -->
+    <div id="toast" class="hidden fixed top-4 right-4 z-50 glass rounded-lg px-4 py-3 text-sm max-w-sm"></div>
+
+    <!-- Görünüm -->
+    <main id="view" class="max-w-6xl mx-auto px-5 py-8"></main>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

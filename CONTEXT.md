@@ -63,7 +63,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 
 ## HONEST GAPS / BACKLOG (priority)
 **🔴 Make it a real product:**
-- **Frontend / dashboard — NONE.** Biggest gap.
+- **Frontend / dashboard — MVP** (`public/app.html` + `public/app.js`, no-build Tailwind CDN, Turkish, served at `/app.html`): login/register, dashboard (credit + tenant list + onboard URL), tenant detail (AI-visibility score + competitors + content-gap + signals + assets, trigger scan). Talks to the JSON API with JWT in localStorage. Still minimal (no billing UI, no polish).
 - **Self-serve auth frontend** (backend register/verify/reset API + SMTP email delivery exists; needs UI screens and production SMTP credentials).
 - **Payment frontend + live Iyzico merchant setup** (backend Iyzico checkout + retrieve callback + webhook path exists and is sandbox-capable; needs real merchant keys, webhook signature feature enabled, HTTPS callback/webhook/result URLs, and buyer/company billing profile collection).
 - ~~**Multi-engine citation**~~ ✅ DONE (pluggable engines: Gemini live + OpenAI/Perplexity adapters, key-gated, per-engine breakdown in metric + report). Follow-up: AI Overviews/Bing engines; real API keys for OpenAI/Perplexity to activate them.
