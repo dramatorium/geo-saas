@@ -9,6 +9,7 @@
 import axios from 'axios';
 import prisma from '../../db/prisma.js';
 import { runBrandScan } from '../../citation/engines/index.js';
+import { detectLocation } from '../../analytics/discoveryEngine.js';
 import { deductCredits, CREDIT_COSTS } from '../../billing/creditService.js';
 import logger from '../../logger.js';
 
@@ -20,22 +21,26 @@ function domainOf(url) {
   }
 }
 
-/** Tenant'tan otomatik Türkçe sorgu üretir. */
-function buildQueries(tenant) {
-  const kws = (tenant.industryKeywords || []).filter(Boolean).slice(0, 3);
-  const seeds = kws.length ? kws : [tenant.businessType];
-  const queries = seeds.map((k) => `en iyi ${k} öner`);
-  queries.push(`${tenant.name} güvenilir mi`);
-  return queries;
-}
-
-/** Rakip için ad-temelli Türkçe sorgular. */
-function buildCompetitorQueries(competitor) {
-  return [
-    `${competitor.name} hakkında bilgi`,
-    `${competitor.name} yorumları ve değerlendirmeleri`,
-    `${competitor.name} güvenilir mi`,
-  ];
+/**
+ * Marka-NÖTR kategori sorguları (ADİL benchmark). Tenant VE rakipler AYNI
+ * jenerik sorgularla ölçülür: "en iyi {kategori} öner" cevabında kim anılıyor?
+ *
+ * Eski yöntem rakipleri ADIYLA soruyordu ("X hakkında bilgi") -> rakip her
+ * zaman %100 anılıyordu, tenant jenerik sorulduğu için düşük kalıyordu ->
+ * clientGap hep ~-100, kıyas anlamsızdı. Artık ikisi de aynı soru setiyle.
+ */
+export function buildCategoryQueries(tenant) {
+  const kws = (tenant?.industryKeywords || []).filter(Boolean);
+  const detected = detectLocation(kws); // şehir veya 'Türkiye'
+  const location = detected && detected !== 'Türkiye' ? detected : '';
+  // Kategori = konum olmayan anahtar kelimeler (en fazla 2).
+  const cats = kws.filter((k) => k.toLocaleLowerCase('tr') !== location.toLocaleLowerCase('tr')).slice(0, 2);
+  const seeds = cats.length ? cats : [tenant?.businessType || 'işletme'];
+  const queries = seeds.map((c) => (location ? `en iyi ${location} ${c} öner` : `en iyi ${c} öner`));
+  if (seeds[0]) {
+    queries.push(location ? `${location} ${seeds[0]} tavsiye eder misin` : `${seeds[0]} tavsiye eder misin`);
+  }
+  return [...new Set(queries)].slice(0, 5);
 }
 
 /**
@@ -72,13 +77,19 @@ async function scanCompetitor(competitorId) {
     return { competitorId, skipped: true };
   }
 
+  // Rakibi, MÜŞTERİNİN aynı kategori sorgularıyla ölç (adil kıyas — aynı soruya
+  // verilen cevapta rakip anılıyor mu?). Tenant'ın kategorisini competitor.tenantId'den al.
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: competitor.tenantId },
+    select: { industryKeywords: true, businessType: true },
+  });
   const brand = {
     name: competitor.name,
     domain: domainOf(competitor.url),
     aliases: [competitor.name],
     competitors: [],
   };
-  const queries = buildCompetitorQueries(competitor);
+  const queries = buildCategoryQueries(tenant);
   // Çoklu motor: etkin tüm motorlarda tek tur. (Gemini-only ise eski davranış.)
   const { runs, enabledEngineIds } = await runBrandScan({ brand, queries, runsPerQuery: 1 });
   const total = runs.length;
@@ -113,7 +124,7 @@ export async function processCitationScan(job) {
     aliases: [tenant.name],
     competitors: job.data.competitors || [],
   };
-  const queries = job.data.queries || buildQueries(tenant);
+  const queries = job.data.queries || buildCategoryQueries(tenant);
   const runsPerQuery = job.data.runsPerQuery || 3;
 
   // Çoklu motor taraması (Gemini + varsa OpenAI/Perplexity). Motor-kırılımlı.
