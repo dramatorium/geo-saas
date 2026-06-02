@@ -109,6 +109,46 @@ const SCHEMA = {
     type: 'string',
     required: false,
   },
+  MAIL_HOST: {
+    type: 'string',
+    required: false,
+    requiredInProduction: true,
+  },
+  MAIL_PORT: {
+    type: 'number',
+    required: false,
+    default: 587,
+    min: 1,
+    max: 65535,
+  },
+  MAIL_SECURE: {
+    type: 'enum',
+    required: false,
+    default: 'false',
+    values: ['true', 'false'],
+  },
+  MAIL_USER: {
+    type: 'string',
+    required: false,
+    requiredInProduction: true,
+    sensitive: true,
+  },
+  MAIL_PASS: {
+    type: 'string',
+    required: false,
+    requiredInProduction: true,
+    sensitive: true,
+  },
+  MAIL_FROM: {
+    type: 'string',
+    required: false,
+    requiredInProduction: true,
+  },
+  MAIL_FROM_NAME: {
+    type: 'string',
+    required: false,
+    default: 'GEO SaaS',
+  },
   EDGE_SECRET: {
     type: 'string',
     required: false,

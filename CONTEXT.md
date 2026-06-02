@@ -34,7 +34,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Workspace + credit metering** — `services/billing/creditService.js` (atomic) + cost-aware `middleware/creditGuard.js` (402 if workspace lacks the operation cost: onboarding 5, scan 1, comparison 2).
 - **Real billing path** — `config/plans.js` server-side credit/plan catalog + `POST /api/v1/billing/checkout` Iyzico Checkout Form init + signed `POST /api/v1/billing/webhook` (`X-IYZ-SIGNATURE-V3`). Webhook provisioning is idempotent via guarded `Payment.status` transition; duplicate SUCCESS notifications do not double-credit. Sandbox default is `https://sandbox-api.iyzipay.com`; real keys required only in production.
 - **RBAC** — `middleware/auth.js` (JWT carries workspaceId; `requireTenantAccess`; ADMIN global).
-- **Self-serve auth API** — `POST /api/auth/register` creates a FREE workspace + first ADMIN user with starter credits, and hashed single-use expiring tokens power email verification/password reset. Email delivery is intentionally a logger stub (`services/mailer.js`) until SMTP/provider integration is added.
+- **Self-serve auth API + real email delivery** — `POST /api/auth/register` creates a FREE workspace + first ADMIN user with starter credits, and hashed single-use expiring tokens power email verification/password reset. `services/mailer.js` sends Turkish HTML/plain-text emails through SMTP (`nodemailer`) when `MAIL_*` env is configured; dev without SMTP keeps a clear log fallback and never breaks signup/reset.
 - **Rate limiting** — `middleware/rateLimiters.js` (express-rate-limit + redis, fail-open).
 - **Circuit breaker + DLQ** — `services/queue/circuitBreaker.js` (3× ETIMEDOUT/5xx per tenant → open 1h → DLQ). Not tripped live.
 - **Deep health** — `GET /api/v1/health/deep` (db/redis/queueLag/gemini).
@@ -56,17 +56,17 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Postgres 16**: start with `LC_ALL=en_US.UTF-8 pg_ctl -D /opt/homebrew/var/postgresql@16 -l /tmp/geo-pg.log -w start`. Role `postgres`, DB `geosaas`.
 - **Redis**: `/opt/homebrew/opt/redis/bin/redis-server --daemonize yes`
 - **Python 3.14** venv at `geo-semantic-service/.venv` (REAL NLP installed: sentence-transformers/transformers/torch/spacy + `xx_ent_wiki_sm`, all cp314 wheels). Run: `cd geo-semantic-service && .venv/bin/uvicorn main:app --port 8000`. **WARM UP FIRST**: `POST /warm-up` — cold first request lazy-loads ~900MB into RAM and blows the bridge's 5s timeout (→ false null scores). Models cached on disk.
-- **.env**: copy `.env.example`. `config/env.js` validates runtime config and masks secrets in boot logs. Production requires `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `EDGE_SECRET`, `GEMINI_API_KEY`, `IYZICO_API_KEY`, `IYZICO_SECRET`.
+- **.env**: copy `.env.example`. `config/env.js` validates runtime config and masks secrets in boot logs. Production requires `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `EDGE_SECRET`, `GEMINI_API_KEY`, `IYZICO_API_KEY`, `IYZICO_SECRET`, SMTP mail config (`MAIL_HOST`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM`).
 - **Schema changes**: `npx prisma db push` (no migration history yet).
 - **Smoke test**: `node scripts/smoke.js` (seeds workspace+CLIENT, logs in, onboards a URL, polls DB). Note: onboarding `upsert`s tenant by URL, so re-running with the same `SMOKE_URL` keeps the old workspace and the scoped query won't find it — use a fresh URL for a clean run.
 
 ## HONEST GAPS / BACKLOG (priority)
 **🔴 Make it a real product:**
 - **Frontend / dashboard — NONE.** Biggest gap.
-- **Self-serve auth frontend + real email delivery** (backend register/verify/reset API exists; generated links are logger-stubbed until SMTP/provider is added).
+- **Self-serve auth frontend** (backend register/verify/reset API + SMTP email delivery exists; needs UI screens and production SMTP credentials).
 - **Payment frontend + live Iyzico merchant setup** (backend Iyzico checkout/webhook path exists and is sandbox-capable; needs real merchant keys, webhook signature feature enabled, HTTPS callback/webhook URLs, and buyer/company billing profile collection).
 - ~~**Multi-engine citation**~~ ✅ DONE (pluggable engines: Gemini live + OpenAI/Perplexity adapters, key-gated, per-engine breakdown in metric + report). Follow-up: AI Overviews/Bing engines; real API keys for OpenAI/Perplexity to activate them.
-**🟠 Production-readiness:** tests + CI (zero) · `prisma migrate` (vs db push) · SSRF protection · gemini.js 503 retry (only 429 now) · DLQ re-drive · observability (Sentry/metrics) · email delivery · hosting/deploy · KVKK/ToS.
+**🟠 Production-readiness:** tests + CI (zero) · `prisma migrate` (vs db push) · SSRF protection · gemini.js 503 retry (only 429 now) · DLQ re-drive · observability (Sentry/metrics) · hosting/deploy · KVKK/ToS.
 **🟡 NLP follow-ups (from real-NLP work):** add a weekly **cooldown** so the content-gap re-boost doesn't fire every week if overlap never improves · stronger TR NER model (`xx_ent_wiki_sm` mislabels entities).
 
 ## BUSINESS REALITY (be honest)

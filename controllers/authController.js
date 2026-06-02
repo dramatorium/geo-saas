@@ -95,7 +95,7 @@ export async function register(req, res) {
   }
 
   const verificationLink = authLink('/verify-email', created.verificationToken);
-  await sendEmail({
+  const verificationEmail = await sendEmail({
     to: email,
     subject: 'GEO SaaS email doğrulama',
     purpose: 'verify-email',
@@ -118,8 +118,13 @@ export async function register(req, res) {
       workspaceId: created.user.workspaceId,
       emailVerifiedAt: created.user.emailVerifiedAt,
     },
-    verificationEmailSent: false,
-    mailer: 'stub',
+    verificationEmailSent: verificationEmail.delivered,
+    emailDelivery: {
+      sent: verificationEmail.delivered,
+      configured: verificationEmail.configured,
+      provider: verificationEmail.provider,
+      fallback: verificationEmail.fallback || null,
+    },
     ...devTokenPayload({ verificationLink }),
   });
 }
@@ -142,6 +147,7 @@ export async function forgotPassword(req, res) {
 
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true } });
   let resetLink = null;
+  let resetEmail = null;
   if (user) {
     const issued = await issueAuthToken(
       user.id,
@@ -149,7 +155,7 @@ export async function forgotPassword(req, res) {
       env.AUTH_RESET_TOKEN_TTL_MINUTES
     );
     resetLink = authLink('/reset-password', issued.rawToken);
-    await sendEmail({
+    resetEmail = await sendEmail({
       to: user.email,
       subject: 'GEO SaaS şifre sıfırlama',
       purpose: 'reset-password',
@@ -161,8 +167,17 @@ export async function forgotPassword(req, res) {
   res.status(200).json({
     error: false,
     message: 'Bu email kayıtlıysa şifre sıfırlama bağlantısı oluşturuldu.',
-    mailer: 'stub',
-    ...devTokenPayload(resetLink ? { resetLink } : {}),
+    ...devTokenPayload({
+      ...(resetLink ? { resetLink } : {}),
+      emailDelivery: resetEmail
+        ? {
+          sent: resetEmail.delivered,
+          configured: resetEmail.configured,
+          provider: resetEmail.provider,
+          fallback: resetEmail.fallback || null,
+        }
+        : null,
+    }),
   });
 }
 
