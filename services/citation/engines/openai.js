@@ -68,7 +68,10 @@ export default {
       } catch (err) {
         lastErr = err;
         const status = err.response?.status;
-        if ((status === 429 || status >= 500) && attempt < MAX_RETRIES) {
+        const code = err.response?.data?.error?.code;
+        // insufficient_quota kalıcıdır (bakiye yok) -> tekrar deneme, hemen fırlat.
+        const retriable = (status === 429 || status >= 500) && code !== 'insufficient_quota';
+        if (retriable && attempt < MAX_RETRIES) {
           await sleep(3_000 * 2 ** attempt); // 3s, 6s
           continue;
         }
