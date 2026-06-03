@@ -11,11 +11,15 @@ import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { runQuery } from '../services/citation/gemini.js';
 import logger from '../services/logger.js';
+import { buildCitationCoaching } from '../services/insights/coaching.js';
 
 export async function getInsights(req, res) {
   const { tenantId } = req.params;
 
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    include: { assets: true },
+  });
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
 
   const [latestMetric, competitors] = await Promise.all([
@@ -62,6 +66,15 @@ export async function getInsights(req, res) {
       : 'AI görünürlüğünüz rakip ortalamasının üzerinde. Mevcut schema/llms.txt avantajınızı koruyun ve içerik tazeliğini sürdürün.';
   }
 
+  const coaching = buildCitationCoaching({
+    tenant,
+    metric: latestMetric,
+    competitors: scanned,
+    clientScore,
+    avgCompetitorScore,
+    clientGap,
+  });
+
   res.status(200).json({
     error: false,
     tenant: { id: tenant.id, name: tenant.name, businessType: tenant.businessType },
@@ -71,6 +84,8 @@ export async function getInsights(req, res) {
     competitors: scanned.map((c) => ({ name: c.name, url: c.url, score: c.baselineScore })),
     headline,
     recommendation,
+    confidence: latestMetric?.selfMentions?.confidence || null,
+    coaching,
   });
 }
 

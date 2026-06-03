@@ -348,6 +348,8 @@ async function renderTenant(id) {
 
     ${insights?.headline ? `<div class="glass rounded-2xl p-5 mb-6"><div class="text-sm font-semibold text-white mb-1">${esc(insights.headline)}</div><div class="text-sm text-gray-400">${esc(insights.recommendation || '')}</div></div>` : ''}
 
+    ${coachingPanel(insights?.coaching)}
+
     <div class="grid sm:grid-cols-2 gap-4">
       <div class="glass rounded-2xl p-5">
         <div class="text-sm font-semibold text-white mb-3">Rakipler</div>
@@ -383,6 +385,96 @@ function metric(label, value, hint) {
     <div class="text-2xl font-bold text-white mt-1">${value}</div>
     <div class="text-[11px] text-gray-600 mt-1">${esc(hint)}</div>
   </div>`;
+}
+
+function severityMeta(severity) {
+  if (severity === 'critical') return { label: 'Kritik', cls: 'text-red-300 bg-red-500/10 border-red-400/20' };
+  if (severity === 'warning') return { label: 'Uyarı', cls: 'text-amber-300 bg-amber-500/10 border-amber-400/20' };
+  return { label: 'Bilgi', cls: 'text-cyan-300 bg-cyan-500/10 border-cyan-400/20' };
+}
+
+function priorityMeta(priority) {
+  if (priority === 'high') return { label: 'Yüksek', cls: 'text-red-300 bg-red-500/10 border-red-400/20' };
+  if (priority === 'medium') return { label: 'Orta', cls: 'text-amber-300 bg-amber-500/10 border-amber-400/20' };
+  return { label: 'Düşük', cls: 'text-emerald-300 bg-emerald-500/10 border-emerald-400/20' };
+}
+
+function effortLabel(effort) {
+  return effort === 'high' ? 'yüksek efor' : effort === 'low' ? 'düşük efor' : 'orta efor';
+}
+
+function coachingPanel(coaching) {
+  if (!coaching) return '';
+
+  const reasons = coaching.diagnosis?.reasons || [];
+  const actions = coaching.actions || [];
+  const failing = coaching.failingQueries || [];
+  const confidence = coaching.diagnosis?.confidence;
+  const confidenceText = confidence && typeof confidence.scoreLow === 'number' && typeof confidence.scoreHigh === 'number'
+    ? `Güven aralığı: %${Math.round(confidence.scoreLow)}-%${Math.round(confidence.scoreHigh)} · n=${confidence.n}`
+    : 'Güven aralığı henüz yok';
+
+  const reasonCards = reasons.map((reason) => {
+    const meta = severityMeta(reason.severity);
+    return `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
+      <div class="flex items-start justify-between gap-2">
+        <div class="text-sm font-semibold text-white">${esc(reason.title)}</div>
+        <span class="shrink-0 text-[10px] rounded border px-2 py-0.5 ${meta.cls}">${meta.label}</span>
+      </div>
+      <div class="text-xs text-gray-400 mt-1">${esc(reason.evidence || '')}</div>
+      <div class="text-xs text-gray-500 mt-2">${esc(reason.explanation || '')}</div>
+    </div>`;
+  }).join('') || '<div class="text-sm text-gray-500">Belirgin teşhis yok. Düzenli tarama ile izleyin.</div>';
+
+  const failingRows = failing.length
+    ? `<div class="mt-4">
+        <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">En zayıf sorgular</div>
+        <div class="space-y-1.5">
+          ${failing.slice(0, 4).map((item) => `<div class="flex items-center justify-between gap-3 text-xs">
+            <span class="text-gray-300 truncate">${esc(item.query)}</span>
+            <span class="text-red-300 shrink-0">%${Math.round(item.score || 0)}</span>
+          </div>`).join('')}
+        </div>
+      </div>`
+    : '';
+
+  const actionCards = actions.map((action, index) => {
+    const meta = priorityMeta(action.priority);
+    const queries = (action.targetQueries || []).slice(0, 3);
+    const sections = (action.suggestedSections || []).slice(0, 4);
+    return `<div class="rounded-xl border border-white/5 bg-white/5 p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="text-[11px] text-gray-500">Aksiyon ${index + 1} · ${esc(effortLabel(action.effort))}</div>
+          <div class="text-sm font-semibold text-white mt-0.5">${esc(action.title)}</div>
+        </div>
+        <span class="shrink-0 text-[10px] rounded border px-2 py-0.5 ${meta.cls}">${meta.label}</span>
+      </div>
+      <div class="text-xs text-gray-400 mt-2">${esc(action.why || '')}</div>
+      <div class="text-xs text-gray-300 mt-2">${esc(action.how || '')}</div>
+      ${queries.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${queries.map((q) => `<span class="text-[11px] rounded bg-cyan-500/10 text-cyan-300 px-2 py-0.5">${esc(q)}</span>`).join('')}</div>` : ''}
+      ${sections.length ? `<div class="mt-3 grid sm:grid-cols-2 gap-1.5">${sections.map((s) => `<div class="text-[11px] rounded bg-black/25 border border-white/5 px-2 py-1 text-gray-400">${esc(s)}</div>`).join('')}</div>` : ''}
+      <div class="text-[11px] text-emerald-300 mt-3">${esc(action.expectedImpact || '')}</div>
+    </div>`;
+  }).join('') || '<div class="text-sm text-gray-500">Şimdilik aksiyon önerisi yok.</div>';
+
+  return `<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
+    <div class="glass rounded-2xl p-5">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <div class="text-sm font-semibold text-white">${esc(coaching.diagnosis?.title || 'Neden alıntılanmadınız?')}</div>
+          <div class="text-xs text-gray-500 mt-1">${esc(coaching.diagnosis?.summary || '')}</div>
+        </div>
+        <span class="text-[11px] rounded bg-white/5 px-2 py-1 text-gray-400 whitespace-nowrap">${esc(confidenceText)}</span>
+      </div>
+      <div class="space-y-2">${reasonCards}</div>
+      ${failingRows}
+    </div>
+    <div class="glass rounded-2xl p-5">
+      <div class="text-sm font-semibold text-white mb-3">Somut içerik aksiyonları</div>
+      <div class="space-y-3">${actionCards}</div>
+    </div>
+  </section>`;
 }
 
 function assetBadge(assets) {

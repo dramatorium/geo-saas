@@ -1,0 +1,412 @@
+import env from '../../config/env.js';
+
+const LOW_VISIBILITY_THRESHOLD = 25;
+const QUERY_FAIL_THRESHOLD = 0.34;
+const QUERY_WIN_THRESHOLD = 0.67;
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function pct(value) {
+  if (typeof value !== 'number' || Number.isNaN(value)) return null;
+  return Math.round(value);
+}
+
+function scoreTone(score) {
+  if (score >= 67) return 'good';
+  if (score >= 34) return 'warning';
+  return 'critical';
+}
+
+function normalizeQueryStats(metric) {
+  const runs = asArray(metric?.selfMentions?.runs);
+  const byQuery = new Map();
+
+  for (const run of runs) {
+    const query = String(run?.query || '').replace(/\s+/g, ' ').trim();
+    if (!query) continue;
+
+    const current = byQuery.get(query) || {
+      query,
+      totalRuns: 0,
+      mentioned: 0,
+      cited: 0,
+      competitors: {},
+      engines: {},
+    };
+
+    current.totalRuns += 1;
+    if (run?.mentioned) current.mentioned += 1;
+    if (run?.cited) current.cited += 1;
+    if (run?.engine) current.engines[run.engine] = (current.engines[run.engine] || 0) + 1;
+
+    for (const competitor of asArray(run?.competitors)) {
+      const name = String(competitor || '').trim();
+      if (name) current.competitors[name] = (current.competitors[name] || 0) + 1;
+    }
+
+    byQuery.set(query, current);
+  }
+
+  return [...byQuery.values()]
+    .map((item) => {
+      const mentionRate = item.totalRuns ? item.mentioned / item.totalRuns : 0;
+      const citationRate = item.totalRuns ? item.cited / item.totalRuns : 0;
+      return {
+        ...item,
+        mentionRate,
+        citationRate,
+        score: pct(mentionRate * 100) ?? 0,
+        topCompetitors: Object.entries(item.competitors)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([name, count]) => ({ name, count })),
+      };
+    })
+    .sort((a, b) => a.score - b.score || b.totalRuns - a.totalRuns);
+}
+
+function topCompetitorsFromMetric(metric, scannedCompetitors) {
+  const fromRuns = Object.entries(metric?.competitorMentions || {})
+    .sort((a, b) => Number(b[1] || 0) - Number(a[1] || 0))
+    .slice(0, 5)
+    .map(([name, count]) => ({ name, count: Number(count || 0) }));
+
+  if (fromRuns.length) return fromRuns;
+
+  return asArray(scannedCompetitors)
+    .filter((competitor) => typeof competitor.baselineScore === 'number')
+    .sort((a, b) => b.baselineScore - a.baselineScore)
+    .slice(0, 5)
+    .map((competitor) => ({ name: competitor.name, count: competitor.baselineScore }));
+}
+
+function addReason(reasons, code, severity, title, evidence, explanation) {
+  reasons.push({ code, severity, title, evidence, explanation });
+}
+
+function addAction(actions, priority, title, why, how, options = {}) {
+  actions.push({
+    priority,
+    title,
+    why,
+    how,
+    targetQueries: asArray(options.targetQueries).slice(0, 5),
+    suggestedSections: asArray(options.suggestedSections).slice(0, 6),
+    expectedImpact: options.expectedImpact || 'Bir sonraki taramada anılma ihtimalini artırır; garanti edilmez.',
+    effort: options.effort || 'medium',
+  });
+}
+
+function suggestedSectionsForQueries(tenant, failingQueries) {
+  const businessType = tenant.businessType || 'işletme';
+  const queries = failingQueries.map((item) => item.query).slice(0, 3);
+  if (!queries.length) {
+    return [
+      `${businessType} hizmet kapsamı ve hizmet verilen bölgeler`,
+      'Sık sorulan sorular ve net cevaplar',
+      'Müşteri kanıtları, yorumlar ve güven sinyalleri',
+    ];
+  }
+
+  return queries.flatMap((query) => [
+    `"${query}" aramasını doğrudan cevaplayan H2 bölümü`,
+    `${businessType} için karar kriterleri: fiyat, hız, güven, teslimat`,
+  ]).slice(0, 6);
+}
+
+export function buildCitationCoaching({
+  tenant,
+  metric,
+  competitors = [],
+  clientScore = 0,
+  avgCompetitorScore = 0,
+  clientGap = 0,
+} = {}) {
+  const queryStats = normalizeQueryStats(metric);
+  const failingQueries = queryStats.filter((item) => item.mentionRate < QUERY_FAIL_THRESHOLD);
+  const winningQueries = queryStats.filter((item) => item.mentionRate >= QUERY_WIN_THRESHOLD)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+  const topCompetitors = topCompetitorsFromMetric(metric, competitors);
+  const reasons = [];
+  const actions = [];
+
+  const faqCount = asArray(tenant?.faqItems).length;
+  const sameAsCount = asArray(tenant?.sameAsLinks).length;
+  const assets = asArray(tenant?.assets);
+  const assetTypes = new Set(assets.map((asset) => asset.assetType));
+  const hasJsonLd = assetTypes.has('JSON_LD');
+  const hasLlmsTxt = assetTypes.has('LLMS_TXT');
+  const contentScore = typeof tenant?.semanticSimilarityScore === 'number'
+    ? tenant.semanticSimilarityScore
+    : null;
+  const contentScorePct = contentScore === null ? null : Math.round(contentScore * 100);
+  const confidence = metric?.selfMentions?.confidence || null;
+  const confidenceBand = confidence
+    && typeof confidence.scoreLow === 'number'
+    && typeof confidence.scoreHigh === 'number'
+    ? Math.max(0, Math.round(confidence.scoreHigh - confidence.scoreLow))
+    : null;
+
+  if (!metric) {
+    addReason(
+      reasons,
+      'no_scan',
+      'critical',
+      'Henüz ölçüm yok',
+      'Bu site için tamamlanmış atıf taraması bulunamadı.',
+      'Neden alıntılanmadığınızı söylemek için önce aynı marka-nötr sorgularla bir AI görünürlük taraması gerekir.'
+    );
+    addAction(
+      actions,
+      'high',
+      'İlk atıf taramasını çalıştır',
+      'Koçluk katmanı gerçek tarama verisi olmadan güvenilir öneri üretemez.',
+      'Tenant ekranındaki "Atıf taraması başlat" butonunu çalıştırın; sonuç gelince bu liste sorgu bazında dolacaktır.',
+      { effort: 'low', expectedImpact: 'Önce ölçüm zemini oluşur; sonrasında doğru içerik boşlukları görünür.' }
+    );
+  }
+
+  if (metric && clientScore < LOW_VISIBILITY_THRESHOLD) {
+    addReason(
+      reasons,
+      'low_visibility',
+      'critical',
+      'AI yanıtlarında marka görünürlüğü düşük',
+      `Mevcut görünürlük %${pct(clientScore) ?? 0}; rakip ortalaması %${pct(avgCompetitorScore) ?? 0}.`,
+      'AI motorları cevap üretirken markayı yeterince güçlü bir kaynak/varlık olarak seçmiyor.'
+    );
+  }
+
+  if (metric && clientGap < 0 && topCompetitors.length) {
+    addReason(
+      reasons,
+      'competitor_pressure',
+      'warning',
+      'Rakipler aynı niyette daha baskın',
+      `Öne çıkan rakipler: ${topCompetitors.map((item) => item.name).join(', ')}.`,
+      'Rakip adları aynı sorgu kümelerinde daha sık geçtiği için cevaplarda sizin yerinizi alıyor.'
+    );
+  }
+
+  if (failingQueries.length) {
+    addReason(
+      reasons,
+      'failed_queries',
+      'critical',
+      'Bazı satın alma niyetlerinde hiç görünmüyorsunuz',
+      failingQueries.slice(0, 3).map((item) => `%${item.score}: ${item.query}`).join(' | '),
+      'Bu sorgular doğrudan hizmet talebine yakın; sayfa içeriği ve llms.txt bu soruları net cevaplamalı.'
+    );
+  }
+
+  if (contentScore !== null && contentScore < env.CONTENT_GAP_THRESHOLD) {
+    addReason(
+      reasons,
+      'content_gap',
+      'warning',
+      'Rakiplerle anlamsal içerik örtüşmesi düşük',
+      `İçerik örtüşmesi %${contentScorePct}; eşik %${Math.round(env.CONTENT_GAP_THRESHOLD * 100)}.`,
+      'Rakiplerin AI tarafından kullanılan konu/kavram alanında daha fazla kanıtı var.'
+    );
+  }
+
+  if (faqCount < 4) {
+    addReason(
+      reasons,
+      'thin_faq',
+      'warning',
+      'SSS kapsamı zayıf',
+      `Mevcut FAQ sayısı: ${faqCount}.`,
+      'AI cevapları kısa, net ve soru-cevap formatındaki bilgileri kolayca kullanır.'
+    );
+  }
+
+  if (sameAsCount < 2) {
+    addReason(
+      reasons,
+      'weak_entity',
+      'warning',
+      'Entity bağlantıları eksik',
+      `Bağlı profil sayısı: ${sameAsCount}.`,
+      'sameAs profilleri markanın gerçek işletme kimliğini farklı kaynaklarda bağlar.'
+    );
+  }
+
+  if (typeof tenant?.googleRating !== 'number') {
+    addReason(
+      reasons,
+      'missing_reviews',
+      'info',
+      'Google yorum sinyali bağlı değil',
+      'Google puanı veya yorum sayısı yok.',
+      'Yerel işletmelerde yorum/puan sinyali güven ve tercih gerekçesi sağlar.'
+    );
+  }
+
+  if (!hasJsonLd || !hasLlmsTxt) {
+    addReason(
+      reasons,
+      'missing_assets',
+      'critical',
+      'Üretilen varlıklar eksik',
+      `JSON-LD: ${hasJsonLd ? 'var' : 'yok'}, llms.txt: ${hasLlmsTxt ? 'var' : 'yok'}.`,
+      'Injector çalışsa bile eksik varlıklar AI motorlarına yeterli yapılandırılmış sinyal vermez.'
+    );
+  }
+
+  if (confidenceBand !== null && (confidence?.n < 12 || confidenceBand >= 35)) {
+    addReason(
+      reasons,
+      'measurement_uncertain',
+      'info',
+      'Ölçüm güven aralığı geniş',
+      `Wilson 95% aralığı: %${Math.round(confidence.scoreLow)}-%${Math.round(confidence.scoreHigh)} (n=${confidence.n}).`,
+      'AI cevapları değişken olduğu için birkaç tarama sonrası kararlar daha güvenilir hale gelir.'
+    );
+  }
+
+  if (failingQueries.length) {
+    addAction(
+      actions,
+      'high',
+      'Görünmediğiniz sorgular için niyet odaklı içerik bloğu ekle',
+      'En büyük kayıp, marka-nötr satın alma sorgularında oluşuyor.',
+      'Ana hizmet sayfasına veya ilgili kategori sayfasına bu sorguları doğrudan cevaplayan Türkçe bölümler ekleyin. Her bölümde hizmet alanı, teslimat/uygulama süreci, güven kanıtı ve net iletişim çağrısı olsun.',
+      {
+        targetQueries: failingQueries.map((item) => item.query),
+        suggestedSections: suggestedSectionsForQueries(tenant, failingQueries),
+        expectedImpact: 'Bir sonraki taramada özellikle düşük skorlu sorgularda anılma ihtimalini artırır.',
+        effort: 'medium',
+      }
+    );
+  }
+
+  if (topCompetitors.length && clientGap < 0) {
+    addAction(
+      actions,
+      'high',
+      'Rakiplerin geçtiği cevaplara karşı kanıt ekle',
+      'AI cevapları rakipleri tercih ediyorsa sizin sayfanızda karşılaştırılabilir kanıt azdır.',
+      'Sayfaya gerçek müşteri yorumları, hizmet verilen mahalle/ilçe bilgileri, portfolyo örnekleri, garanti/süreç açıklaması ve işletme profillerine bağlantılar ekleyin.',
+      {
+        suggestedSections: [
+          'Neden bizi tercih ediyorlar?',
+          'Hizmet verilen bölgeler',
+          'Gerçek müşteri yorumları',
+          'İş örnekleri ve süreç',
+        ],
+        expectedImpact: 'AI motorlarının cevap gerekçesi olarak kullanabileceği kanıt sayısını artırır.',
+        effort: 'medium',
+      }
+    );
+  }
+
+  if (faqCount < 6) {
+    addAction(
+      actions,
+      'medium',
+      'SSS bölümünü AI cevap formatına göre genişlet',
+      'FAQPage ve kısa cevaplar AI özetlerine kolay girer.',
+      'En az 6-8 soru-cevap ekleyin. Sorular fiyat, hizmet bölgesi, teslimat/uygulama süresi, acil talep, güvence ve iletişim niyetlerini kapsasın. Cevaplar uydurma fiyat/saat içermesin.',
+      {
+        targetQueries: failingQueries.map((item) => item.query),
+        suggestedSections: ['Fiyat nasıl belirlenir?', 'Hangi bölgelere hizmet veriyorsunuz?', 'Acil taleplerde süreç nasıl işler?'],
+        effort: 'low',
+      }
+    );
+  }
+
+  if (sameAsCount < 3) {
+    addAction(
+      actions,
+      'medium',
+      'Marka/entity bağlarını güçlendir',
+      'AI motorları işletmenin aynı varlık olduğunu farklı profillerden doğrular.',
+      'Instagram, Facebook, LinkedIn, Google Business Profile ve varsa sektör dizin profil linklerini sitede görünür yapın; sistem bunları sameAs içine taşısın.',
+      { effort: 'low', expectedImpact: 'Marka kimliği ve güven sinyali güçlenir.' }
+    );
+  }
+
+  if (contentScore !== null && contentScore < env.CONTENT_GAP_THRESHOLD) {
+    addAction(
+      actions,
+      'medium',
+      'Rakiplerle düşük örtüşen konu alanlarını tamamla',
+      'Semantik skor, rakiplerin kapsadığı bazı kavramların sizin içerikte zayıf kaldığını gösteriyor.',
+      'Rakiplerin sık geçtiği hizmet, bölge, malzeme/ürün, teslimat ve güven başlıklarını kendi gerçek teklifinizle açıklayan paragraflar ekleyin.',
+      {
+        suggestedSections: ['Hizmet kapsamı', 'Bölgesel uygunluk', 'Kullanılan ürün/malzeme', 'Garanti ve süreç'],
+        effort: 'medium',
+      }
+    );
+  }
+
+  if (!hasJsonLd || !hasLlmsTxt) {
+    addAction(
+      actions,
+      'high',
+      'Injector ve varlık yayınını doğrula',
+      'AI motorlarının göreceği JSON-LD ve llms.txt yayında değilse içerik gücü tam taşınmaz.',
+      'Paneldeki WordPress/Cloudflare kurulum değerleriyle siteyi bağlayın; ardından kaynak kodda "GEO SaaS" JSON-LD ve /llms.txt çıktısını kontrol edin.',
+      { effort: 'low', expectedImpact: 'Teknik sinyalin canlı sitede görünmesini sağlar.' }
+    );
+  }
+
+  if (confidenceBand !== null && (confidence?.n < 12 || confidenceBand >= 35)) {
+    addAction(
+      actions,
+      'low',
+      'Karar vermeden önce ikinci ölçümü al',
+      'AI cevapları oynaktır; tek ölçüm bazen yanıltıcı olabilir.',
+      'İçerik değişikliğinden önce veya hemen sonra aynı sorgu setiyle bir tarama daha başlatın; güven aralığı daraldıkça aksiyonları daha sert önceliklendirin.',
+      { effort: 'low', expectedImpact: 'Yanlış pozitif/negatif karar riskini düşürür.' }
+    );
+  }
+
+  if (!actions.length) {
+    addAction(
+      actions,
+      'low',
+      'Mevcut avantajı koru ve tazelik sinyali ekle',
+      'Mevcut ölçümde belirgin teknik veya içerik açığı görünmüyor.',
+      'Ayda bir hizmet sayfalarını, FAQ cevaplarını ve llms.txt içeriğini gerçek yeni kanıtlarla güncelleyin.',
+      { effort: 'low', expectedImpact: 'Görünürlük korunur ve eskiyen içerik riski azalır.' }
+    );
+  }
+
+  const summary = reasons.length
+    ? reasons.slice(0, 2).map((reason) => reason.title).join(' + ')
+    : 'Belirgin bir alıntılanmama nedeni bulunmadı; düzenli ölçümle takip edin.';
+
+  return {
+    diagnosis: {
+      title: 'Neden alıntılanmadınız?',
+      summary,
+      scoreTone: scoreTone(clientScore),
+      reasons: reasons.slice(0, 6),
+      confidence,
+    },
+    actions: actions
+      .sort((a, b) => {
+        const rank = { high: 0, medium: 1, low: 2 };
+        return rank[a.priority] - rank[b.priority];
+      })
+      .slice(0, 6),
+    failingQueries: failingQueries.slice(0, 6).map((item) => ({
+      query: item.query,
+      score: item.score,
+      totalRuns: item.totalRuns,
+      topCompetitors: item.topCompetitors,
+    })),
+    winningQueries: winningQueries.map((item) => ({
+      query: item.query,
+      score: item.score,
+      totalRuns: item.totalRuns,
+    })),
+  };
+}
+
+export default { buildCitationCoaching };
