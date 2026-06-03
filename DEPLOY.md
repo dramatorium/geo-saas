@@ -36,6 +36,8 @@ nano Caddyfile      # api.DOMAIN.com'u kendi alt-alanınla değiştir
 ```
 > `POSTGRES_PASSWORD` ile `DATABASE_URL` içindeki parola AYNI olmalı.
 > Güçlü secret: `openssl rand -base64 32`
+> Canlı sunucuda `.env` ve `Caddyfile` deploy sırasında korunmalıdır; ikisi de
+> makineye özel ayardır.
 
 ## 5) Başlat (build + up)
 ```bash
@@ -59,16 +61,43 @@ Tarayıcı: **https://api.DOMAIN.com/app.html** → panel açılmalı.
 
 ## Yönetim
 ```bash
+./geo.sh                                     # operatör menüsü
 docker compose logs -f api worker semantic   # loglar
 docker compose ps                            # durum
 docker compose restart api                   # tek servis restart
-git pull && docker compose up -d --build     # güncelleme
 docker compose down                          # durdur (veri kalır: volume'ler)
 ```
+
+## Güvenli Güncelleme
+Mac tarafında commit aldıktan sonra:
+```bash
+./deploy.sh
+```
+Bu script:
+- sadece commit'li `HEAD` arşivini gönderir,
+- VPS'te `.env` ve `Caddyfile` dosyalarını korur,
+- deploy öncesi Postgres yedeği alır,
+- `api + worker` servislerini yeniden build eder,
+- `/api/health` sağlıksızsa eski koda otomatik rollback yapar.
+
+Manuel tar açacaksan **asla** `.env` ve `Caddyfile` ezme.
+
+## Yedek ve Sağlık Kontrolü
+VPS üzerinde:
+```bash
+cd /opt/geo-saas
+scripts/ops/backup-db.sh        # manuel DB yedeği
+scripts/ops/healthcheck.sh      # container + API + deep health
+scripts/ops/install-cron.sh     # günlük backup + 5 dk healthcheck cron'u
+```
+
+Yedekler varsayılan olarak `/opt/geo-saas/backups/` altında 14 gün tutulur.
+Harici uptime servisi kullanırsan cron ortamına `HEALTHCHECK_PING_URL` ve
+`HEALTHCHECK_FAIL_URL` eklenebilir.
 
 ## Notlar
 - **Veri** Docker volume'lerinde (`pgdata`, `redisdata`) — `down` veri silmez.
 - **Iyzico/SMTP** boşken kapalı (zarif degrade); gerçek değer gelince `.env`'e
   ekle + `docker compose up -d`.
-- **Yedek:** `docker compose exec postgres pg_dump -U geosaas geosaas > backup.sql`
+- **Yedek:** `scripts/ops/backup-db.sh`
 - Daha çok RAM gerekirse swap ekle: `fallocate -l 2G /swapfile && ...`

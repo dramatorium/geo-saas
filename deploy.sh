@@ -37,8 +37,21 @@ echo "  · mevcut sürüm yedekleniyor (rollback için)..."
 rm -rf "$DIR/../geo-saas-prev"; mkdir -p "$DIR/../geo-saas-prev"
 rsync -a --exclude='.env' --exclude='Caddyfile' --exclude='incoming.tar.gz' --exclude='.git' ./ "$DIR/../geo-saas-prev/"
 
+echo "  · pre-deploy veritabanı yedeği alınıyor..."
+mkdir -p backups
+backup="backups/geosaas-db-predeploy-$(date -u '+%Y%m%dT%H%M%SZ').sql.gz"
+if docker compose exec -T postgres pg_dump -U geosaas -d geosaas | gzip -9 > "$backup"; then
+  chmod 600 "$backup"
+  find backups -type f -name 'geosaas-db-*.sql.gz' -mtime +14 -delete
+  echo "    yedek: $backup"
+else
+  rm -f "$backup"
+  echo "  ❌ DB yedeği alınamadı; deploy iptal."
+  exit 1
+fi
+
 echo "  · yeni kod açılıyor (.env + Caddyfile korunuyor)..."
-tar xzf incoming.tar.gz --exclude='Caddyfile' && rm -f incoming.tar.gz
+tar --exclude='.env' --exclude='Caddyfile' -xzf incoming.tar.gz && rm -f incoming.tar.gz
 
 echo "  · build + restart (api + worker)..."
 docker compose up -d --build api worker || true
@@ -70,12 +83,11 @@ REMOTE
 
 code=$?
 
-# Deploy geçmişine kaydet (geo.sh paneli son güncellemeyi buradan gösterir).
+# Sen elle tetiklediğin için deploy MANUEL sayılır -> panelin "manuel" satırını günceller.
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo '?')"
-SUBJ="$(git log -1 --pretty=%s 2>/dev/null | cut -c1-48)"
 [ "$code" = "0" ] && RES="✅ başarılı" || RES="🔴 başarısız (geri alındı)"
-printf '%s|%s|%s|%s\n' "$(date '+%Y-%m-%d %H:%M')" "$COMMIT" "$SUBJ" "$RES" \
-  >> "$(cd "$(dirname "$0")" && pwd)/.deploy-history"
+printf '%s|🚀 deploy %s %s\n' "$(date '+%Y-%m-%d %H:%M')" "$COMMIT" "$RES" \
+  >> "$(cd "$(dirname "$0")" && pwd)/.manual-history"
 
 echo ""
 if [ "$code" = "0" ]; then

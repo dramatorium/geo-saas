@@ -21,13 +21,13 @@ health_dot() {
   fi
 }
 
-# Son deploy bilgisi (.deploy-history'nin son satırı: tarih · commit · sonuç).
-last_deploy() {
-  local f="$HERE/.deploy-history"
+# Otomatik (CI) deploy bilgisi — push'la otomatik deploy kurulunca dolar.
+last_auto() {
+  local f="$HERE/.auto-history"
   if [ -s "$f" ]; then
-    tail -1 "$f" | awk -F'|' '{printf "%s · %s · %s", $1, $2, $4}'
+    tail -1 "$f" | awk -F'|' '{printf "%s · %s", $1, $2}'
   else
-    printf "henüz deploy yapılmadı"
+    printf "kurulu değil (otomatik/CI deploy yok)"
   fi
 }
 
@@ -86,13 +86,24 @@ do_semantic() {
   pause
 }
 
+do_backup() {
+  printf "${C_CY}» Veritabanı yedeği${C_OF}\n\n"
+  if ssh "$VPS" "cd '$DIR' && scripts/ops/backup-db.sh"; then
+    log_manual "veritabanı yedeği alındı"
+    printf "${C_GR}✓ yedek alındı${C_OF}\n"
+  else
+    printf "${C_RE}✗ yedek alınamadı${C_OF}\n"
+  fi
+  pause
+}
+
 while true; do
   clear
   printf "${C_CY}┌──────────────────────────────────────────────┐${C_OF}\n"
   printf "${C_CY}│${C_OF}  GEO SaaS — Kontrol Paneli            $(health_dot)  ${C_CY}│${C_OF}\n"
   printf "${C_CY}│${C_OF}  ${C_DI}%s${C_OF}              ${C_CY}│${C_OF}\n" "$API"
   printf "${C_CY}└──────────────────────────────────────────────┘${C_OF}\n"
-  printf "  ${C_DI}Son otomatik güncelleme:${C_OF} %s\n" "$(last_deploy)"
+  printf "  ${C_DI}Son otomatik güncelleme:${C_OF} %s\n" "$(last_auto)"
   printf "  ${C_DI}Son manuel müdahale:${C_OF}     %s\n\n" "$(last_manual)"
   echo "  1) 🚀 Deploy (sunucuyu güncelle)"
   echo "  2) ❤️  Sunucu sağlığı"
@@ -100,6 +111,7 @@ while true; do
   echo "  4) 📦 Container durumu"
   echo "  5) 🔄 api+worker yeniden başlat"
   echo "  6) 🐍 Python/NLP yeniden build"
+  echo "  7) 💾 Veritabanı yedeği al"
   echo "  0) çıkış"
   echo ""
   read -rp "$(printf "${C_CY}Seçim: ${C_OF}")" c
@@ -110,6 +122,7 @@ while true; do
     4) do_ps ;;
     5) do_restart ;;
     6) do_semantic ;;
+    7) do_backup ;;
     0|q) clear; exit 0 ;;
     *) ;;
   esac

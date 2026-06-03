@@ -41,6 +41,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Rate limiting** — `middleware/rateLimiters.js` (express-rate-limit + redis, fail-open).
 - **Circuit breaker + DLQ** — `services/queue/circuitBreaker.js` (3× ETIMEDOUT/5xx per tenant → open 1h → DLQ). Not tripped live.
 - **Deep health** — `GET /api/v1/health/deep` (db/redis/queueLag/gemini).
+- **Production deploy/ops baseline** — single-VPS Docker Compose deploy is live-capable with Caddy HTTPS, `./deploy.sh` safe archive deploy (preserves `.env` + `Caddyfile`, pre-deploy Postgres dump, health-gated rollback for api+worker), `./geo.sh` operator menu, and `scripts/ops/{backup-db,healthcheck,install-cron}.sh` for daily DB backups + basic health monitoring. This is still a VPS/manual-ops baseline, not full CI/CD/observability.
 - **Edge delivery** — `workers/geo-inject-worker.js` (Cloudflare: HTMLRewriter JSON-LD inject [Path B, DO NOT BREAK] + Path A serves `/llms.txt`). CF runtime not runnable locally.
 - **Edge API** — `controllers/edgeController.js`: `GET /api/(v1/)edge/{assets,llms-txt}/:tenantId` (`x-edge-key` tenant-scoped auth + legacy `x-edge-secret` fallback + Redis cache). Edge key management: `POST/GET /api/v1/edge/tenants/:tenantId/keys`, `DELETE /api/v1/edge/tenants/:tenantId/keys/:keyId`.
 - **WP plugin** — `wp-plugin/geo-saas-injector/` (PHP; settings, wp_head JSON-LD, /llms.txt, transient cache). Uses per-tenant `x-edge-key` (v1.1.0; consistent with the Cloudflare worker). `php -l` clean + edge API contract live-verified (x-edge-key → 200 + scriptBlock; bad key → 401); not run in real WP.
@@ -69,7 +70,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Self-serve auth frontend** (backend register/verify/reset API + SMTP email delivery exists; needs UI screens and production SMTP credentials).
 - **Payment frontend + live Iyzico merchant setup** (backend Iyzico checkout + retrieve callback + webhook path exists and is sandbox-capable; needs real merchant keys, webhook signature feature enabled, HTTPS callback/webhook/result URLs, and buyer/company billing profile collection).
 - ~~**Multi-engine citation**~~ ✅ DONE (pluggable engines: Gemini live + OpenAI/Perplexity adapters, key-gated, per-engine breakdown in metric + report). Follow-up: AI Overviews/Bing engines; real API keys for OpenAI/Perplexity to activate them.
-**🟠 Production-readiness:** tests + CI (zero) · `prisma migrate` (vs db push) · SSRF protection · gemini.js 503 retry (only 429 now) · DLQ re-drive · observability (Sentry/metrics) · hosting/deploy · KVKK/ToS.
+**🟠 Production-readiness:** tests + CI (zero) · `prisma migrate` (vs db push) · SSRF protection · gemini.js 503 retry (only 429 now) · DLQ re-drive · observability (Sentry/metrics) · hosted deploy baseline exists but still manual VPS ops (needs GitHub remote + CI/CD, off-server backups, alerting) · KVKK/ToS.
 **🟡 NLP follow-ups (from real-NLP work):** add a weekly **cooldown** so the content-gap re-boost doesn't fire every week if overlap never improves · stronger TR NER model (`xx_ent_wiki_sm` mislabels entities).
 
 ## BUSINESS REALITY (be honest)

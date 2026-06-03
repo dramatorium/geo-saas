@@ -30,6 +30,8 @@ Thumbs.db
 .claude/
 .deploy-history
 .manual-history
+.auto-history
+backups/
 
 # Python
 __pycache__/
