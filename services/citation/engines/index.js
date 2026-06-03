@@ -12,6 +12,7 @@
 import env from '../../../config/env.js';
 import logger from '../../logger.js';
 import { detectBrand } from '../detect.js';
+import { confidenceFromRuns } from '../confidence.js';
 import gemini from './gemini.js';
 import openai from './openai.js';
 import perplexity from './perplexity.js';
@@ -73,6 +74,8 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
     stat.citationRate = stat.totalRuns ? stat.cited / stat.totalRuns : 0;
     stat.mentionRate = stat.totalRuns ? stat.mentioned / stat.totalRuns : 0;
     stat.score = Math.round(stat.mentionRate * 100);
+    // Motor başına Wilson %95 güven aralığı (skor bandı) — non-determinizm görünür.
+    stat.confidence = confidenceFromRuns(stat.mentioned, stat.totalRuns);
     byEngine[engine.id] = stat;
   }
 

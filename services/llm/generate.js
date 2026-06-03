@@ -76,4 +76,38 @@ export async function generate(prompt, opts = {}) {
   }
 }
 
-export default { generate };
+/**
+ * Üretken çağrı — fallback DEĞİL: mevcut TÜM sağlayıcıları (Gemini + OpenAI)
+ * PARALEL çalıştırır ve başarılı sonuçların HEPSİNİ döndürür. Çağıran taraf
+ * sonuçları birleştirir (örn. sorgu üretiminde çeşitlilik için iki modelin
+ * çıktısı havuzlanır). Bir sağlayıcı hata verir/anahtarı yoksa sessizce atlanır.
+ *
+ * NOT: generate() gibi bu da atıf ÖLÇÜMÜ için DEĞİL — yalnız üretken çağrılar.
+ * @returns {Promise<Array<{ answer:string, sources:Array, raw:object, provider:string }>>}
+ */
+export async function generateAll(prompt, opts = {}) {
+  const tasks = [];
+  if (env.GEMINI_API_KEY) {
+    tasks.push(
+      geminiRunQuery(prompt, { ...opts, maxRetries: 0 }).then((r) => ({ ...r, provider: 'gemini' }))
+    );
+  }
+  if (env.OPENAI_API_KEY) {
+    tasks.push(
+      opts.grounding
+        ? openaiEngine.runQuery(prompt, opts).then((r) => ({ ...r, provider: 'openai' }))
+        : openaiPlain(prompt, opts)
+    );
+  }
+  const settled = await Promise.allSettled(tasks);
+  const results = [];
+  for (const s of settled) {
+    if (s.status === 'fulfilled' && s.value?.answer) results.push(s.value);
+    else if (s.status === 'rejected') {
+      logger.warn('[llm] generateAll: bir sağlayıcı atlandı', { error: s.reason?.message });
+    }
+  }
+  return results;
+}
+
+export default { generate, generateAll };

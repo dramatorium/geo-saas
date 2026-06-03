@@ -9,6 +9,8 @@
 import axios from 'axios';
 import prisma from '../../db/prisma.js';
 import { runBrandScan } from '../../citation/engines/index.js';
+import { confidenceFromRuns } from '../../citation/confidence.js';
+import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { detectLocation } from '../../analytics/discoveryEngine.js';
 import {
   consumeCreditReservation,
@@ -45,6 +47,21 @@ export function buildCategoryQueries(tenant) {
     queries.push(location ? `${location} ${seeds[0]} tavsiye eder misin` : `${seeds[0]} tavsiye eder misin`);
   }
   return [...new Set(queries)].slice(0, 5);
+}
+
+/**
+ * Tarama sorgularını çöz: kalıcı trackedQueries varsa onu kullan (stabil zaman
+ * serisi). Yoksa ve izin verildiyse LLM ile üret + Tenant'a yaz; o da olmazsa
+ * heuristik buildCategoryQueries'e düş. Rakip yolunda allowGenerate=false ->
+ * bekleyen sorgu yoksa heuristik; toplu LLM üretimi yapılmaz.
+ */
+async function resolveQueries(tenant, { allowGenerate = false } = {}) {
+  if (tenant?.trackedQueries?.length) return tenant.trackedQueries;
+  if (allowGenerate && tenant?.id) {
+    const generated = await refreshTenantTrackedQueries(tenant.id);
+    if (generated.length) return generated;
+  }
+  return buildCategoryQueries(tenant);
 }
 
 /**
@@ -85,7 +102,7 @@ async function scanCompetitor(competitorId) {
   // verilen cevapta rakip anılıyor mu?). Tenant'ın kategorisini competitor.tenantId'den al.
   const tenant = await prisma.tenant.findUnique({
     where: { id: competitor.tenantId },
-    select: { industryKeywords: true, businessType: true },
+    select: { industryKeywords: true, businessType: true, trackedQueries: true },
   });
   const brand = {
     name: competitor.name,
@@ -93,7 +110,7 @@ async function scanCompetitor(competitorId) {
     aliases: [competitor.name],
     competitors: [],
   };
-  const queries = buildCategoryQueries(tenant);
+  const queries = await resolveQueries(tenant, { allowGenerate: false });
   // Çoklu motor: etkin tüm motorlarda tek tur. (Gemini-only ise eski davranış.)
   const { runs, enabledEngineIds } = await runBrandScan({ brand, queries, runsPerQuery: 1 });
   const total = runs.length;
@@ -128,7 +145,7 @@ export async function processCitationScan(job) {
     aliases: [tenant.name],
     competitors: job.data.competitors || [],
   };
-  const queries = job.data.queries || buildCategoryQueries(tenant);
+  const queries = job.data.queries || (await resolveQueries(tenant, { allowGenerate: true }));
   const runsPerQuery = job.data.runsPerQuery || 3;
 
   // Çoklu motor taraması (Gemini + varsa OpenAI/Perplexity). Motor-kırılımlı.
@@ -164,6 +181,9 @@ export async function processCitationScan(job) {
   // Genel skor = tüm motorların çalıştırmalarında havuzlanmış anılma oranı
   // (tek motor -> eski davranışla birebir).
   const score = total ? Math.round((mentioned / total) * 100) : 0;
+  // Skorun belirsizliği: AI cevapları non-deterministik; havuzlanmış anılma
+  // oranına Wilson %95 güven aralığı (scoreLow..scoreHigh) ekle (#4 metodoloji).
+  const confidence = confidenceFromRuns(mentioned, total);
 
   await prisma.citationMetric.create({
     data: {
@@ -174,8 +194,9 @@ export async function processCitationScan(job) {
         citationRate: total ? cited / total : 0,
         mentionRate: total ? mentioned / total : 0,
         totalRuns: total,
+        confidence, // { scoreLow, scoreHigh, rate, n, method } — havuzlanmış güven aralığı
         engines: enabledEngineIds, // hangi motorlar koştu
-        byEngine, // motor-kırılımı: { gemini:{score,citationRate,...}, ... }
+        byEngine, // motor-kırılımı: { gemini:{score,citationRate,confidence,...}, ... }
       },
       score,
     },

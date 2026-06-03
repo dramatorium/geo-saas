@@ -80,6 +80,7 @@ model Tenant {
   businessType            BusinessType @default(Organization)
   industryKeywords        String[]
   competitors             String[]     @default([])
+  trackedQueries          String[]     @default([]) // marka-nötr Türkçe atıf sorguları (LLM üretir, stabil)
   llmsTxtContent          String?      @db.Text
   semanticSimilarityScore Float?
   sentimentScore          Float?

@@ -19,6 +19,7 @@ import { refreshTenantSemantics } from '../../analytics/pythonBridge.js';
 import { refreshTenantReviews } from '../../reviews/googlePlaces.js';
 import { refreshTenantSameAs } from '../../boost/sameAs.js';
 import { refreshTenantFaqs } from '../../boost/faqGenerator.js';
+import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { setTrackerStatus } from '../jobTracker.js';
 import logger from '../../logger.js';
 
@@ -90,6 +91,11 @@ export async function processOnboarding(job) {
   await refreshTenantReviews(tenant.id);
   await refreshTenantSameAs(tenant.id);
   await refreshTenantFaqs(tenant.id);
+
+  // 2.6) Marka-nötr Türkçe atıf sorgularını üret + Tenant'a yaz. Rakip baseline
+  //      taramasından ÖNCE (adım 4) çalışır -> tenant ve rakipler AYNI sorgularla
+  //      ölçülür (adil kıyas). Graceful: üretilemezse heuristik sorgulara düşülür.
+  await refreshTenantTrackedQueries(tenant.id);
 
   // 3) Asset üretimini hemen tetikle.
   await enqueueAssetGeneration({ tenantId: tenant.id });
