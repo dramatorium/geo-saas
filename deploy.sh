@@ -40,7 +40,7 @@ rsync -a --exclude='.env' --exclude='Caddyfile' --exclude='incoming.tar.gz' --ex
 echo "  · pre-deploy veritabanı yedeği alınıyor..."
 mkdir -p backups
 backup="backups/geosaas-db-predeploy-$(date -u '+%Y%m%dT%H%M%SZ').sql.gz"
-if docker compose exec -T postgres pg_dump -U geosaas -d geosaas | gzip -9 > "$backup"; then
+if docker compose exec -T postgres pg_dump -U geosaas -d geosaas </dev/null | gzip -9 > "$backup"; then
   chmod 600 "$backup"
   find backups -type f -name 'geosaas-db-*.sql.gz' -mtime +14 -delete
   echo "    yedek: $backup"

@@ -18,7 +18,7 @@ tmp="$target.tmp"
 
 echo "Postgres yedegi aliniyor: $target"
 
-docker compose exec -T postgres pg_dump -U geosaas -d geosaas | gzip -9 > "$tmp"
+docker compose exec -T postgres pg_dump -U geosaas -d geosaas </dev/null | gzip -9 > "$tmp"
 mv "$tmp" "$target"
 chmod 600 "$target"
 
