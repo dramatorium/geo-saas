@@ -38,15 +38,27 @@ export async function processAssetGeneration(job) {
     faqs: tenant.faqItems || [],
   };
 
-  // A/B self-correction: trend motoru tetiklediyse anahtar kelimeleri çeşitlendir.
+  // A/B self-correction (trend motoru tetikledi):
+  //  - AI stratejisti HEDEFLİ anahtar kelime verdiyse onları kullan (akıllı ajan),
+  //  - yoksa Gemini varyasyon önerisine düş (kurallı fallback).
   if (job.data.variation) {
-    const extra = await boostEngine.suggestVariantKeywords(business, job.data.context || {});
+    const ctx = job.data.context || {};
+    let extra = Array.isArray(ctx.strategistKeywords) ? ctx.strategistKeywords : [];
+    if (extra.length) {
+      logger.info('[asset-gen] AI-stratejik anahtar kelimeler kullanıldı', {
+        tenantId,
+        extra,
+        diagnosis: ctx.diagnosis,
+      });
+    } else {
+      extra = await boostEngine.suggestVariantKeywords(business, ctx);
+      if (extra.length) logger.info('[asset-gen] A/B varyasyonu (kurallı)', { tenantId, extra });
+    }
     if (extra.length) {
       business = {
         ...business,
         industryKeywords: [...new Set([...(business.industryKeywords || []), ...extra])],
       };
-      logger.info('[asset-gen] A/B varyasyonu: çeşitlenmiş anahtar kelimeler eklendi', { tenantId, extra });
     }
   }
 

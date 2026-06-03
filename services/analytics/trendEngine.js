@@ -9,6 +9,7 @@
 
 import prisma from '../db/prisma.js';
 import { enqueueAssetGeneration } from '../queue/index.js';
+import { decideStrategy } from './aiStrategist.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
 
@@ -16,6 +17,39 @@ const GAP_WORSEN_THRESHOLD = 10; // puan
 const SCORE_DROP_THRESHOLD = 10; // puan
 // İçerik örtüşmesi (cosine 0..1) bu eşiğin altındaysa içerik boşluğu sayılır.
 const CONTENT_GAP_THRESHOLD = env.CONTENT_GAP_THRESHOLD;
+
+/**
+ * AI-destekli re-boost: önce stratejist (teşhis + HEDEFLİ keyword) çalışır;
+ * varsa onun anahtar kelimeleriyle re-boost eder ve teşhisi açıklanabilirlik
+ * için AnomalyLog'a (INFO) yazar. Stratejist yoksa/başarısızsa eski kurallı
+ * (rastgele varyasyonlu) re-boost'a düşer.
+ */
+async function strategicReboost(tenantId, reason, extra = {}) {
+  let strategy = null;
+  try {
+    strategy = await decideStrategy(tenantId);
+  } catch {
+    strategy = null;
+  }
+  const context = { reason, ...extra };
+  if (strategy) {
+    context.strategistKeywords = strategy.suggestedKeywords;
+    context.focusTopics = strategy.focusTopics;
+    context.diagnosis = strategy.diagnosis;
+    await prisma.anomalyLog
+      .create({
+        data: {
+          tenantId,
+          severity: 'INFO',
+          description:
+            `🤖 AI stratejist: ${strategy.diagnosis} Aksiyon: ${strategy.suggestedKeywords.join(', ')}. ${strategy.rationale}`.slice(0, 480),
+        },
+      })
+      .catch(() => {});
+  }
+  await enqueueAssetGeneration({ tenantId, variation: true, context });
+  return strategy;
+}
 
 export async function detectAndAct(tenantId) {
   try {
@@ -74,12 +108,8 @@ export async function detectAndAct(tenantId) {
         `Görünürlük açığı ${Math.round(gapPrev - gapNow)} puan kötüleşti` +
         `${topRival ? ` (rakip öne geçti: ${topRival.name})` : ''}. Otonom yeniden-boost tetiklendi.`;
       await prisma.anomalyLog.create({ data: { tenantId, severity: 'CRITICAL', description } });
-      await enqueueAssetGeneration({
-        tenantId,
-        variation: true,
-        context: { competitorName: topRival?.name, reason: 'visibility-gap-widening' },
-      });
-      logger.warn('[trend] CRITICAL — açık genişledi, varyasyonlu re-boost', { tenantId, gapPrev, gapNow });
+      await strategicReboost(tenantId, 'visibility-gap-widening', { competitorName: topRival?.name });
+      logger.warn('[trend] CRITICAL — açık genişledi, AI-stratejik re-boost', { tenantId, gapPrev, gapNow });
       anomalies.push('CRITICAL');
     }
 
@@ -102,12 +132,8 @@ export async function detectAndAct(tenantId) {
         `İçerik örtüşmesi düşük (%${pct}) — rakiplerle ortak konularda içerik boşluğu var.${reboostNote}`;
       await prisma.anomalyLog.create({ data: { tenantId, severity: 'WARNING', description } });
       if (!anomalies.includes('CRITICAL')) {
-        await enqueueAssetGeneration({
-          tenantId,
-          variation: true,
-          context: { reason: 'content-gap', semanticSimilarityScore: contentSimilarity },
-        });
-        logger.warn('[trend] CONTENT_GAP — içerik örtüşmesi düşük, içerik re-boost', {
+        await strategicReboost(tenantId, 'content-gap', { semanticSimilarityScore: contentSimilarity });
+        logger.warn('[trend] CONTENT_GAP — içerik örtüşmesi düşük, AI-stratejik re-boost', {
           tenantId,
           contentSimilarity,
         });
