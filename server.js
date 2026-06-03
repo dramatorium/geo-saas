@@ -45,6 +45,14 @@ app.use(express.urlencoded({ extended: true }));
 
 // Static dashboard.
 app.get('/', (_req, res) => res.redirect(302, '/app.html'));
+app.get('/verify-email', (req, res) => {
+  const token = typeof req.query?.token === 'string' ? req.query.token : '';
+  res.redirect(302, `/app.html#/verify-email${token ? `?token=${encodeURIComponent(token)}` : ''}`);
+});
+app.get('/reset-password', (req, res) => {
+  const token = typeof req.query?.token === 'string' ? req.query.token : '';
+  res.redirect(302, `/app.html#/reset-password${token ? `?token=${encodeURIComponent(token)}` : ''}`);
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 // API routes (specific mounts first, generic /api last).

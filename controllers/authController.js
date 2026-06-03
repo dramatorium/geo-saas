@@ -21,7 +21,8 @@ function validatePassword(password) {
 
 function authLink(path, rawToken) {
   const base = env.AUTH_PUBLIC_BASE_URL.replace(/\/$/, '');
-  return `${base}${path}?token=${encodeURIComponent(rawToken)}`;
+  const route = path === '/reset-password' ? 'reset-password' : 'verify-email';
+  return `${base}/app.html#/${route}?token=${encodeURIComponent(rawToken)}`;
 }
 
 function devTokenPayload(payload) {

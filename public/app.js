@@ -118,6 +118,30 @@ function chrome(show) {
   $('#topbar').classList.toggle('hidden', !show);
 }
 
+function hashParams() {
+  const hash = location.hash || '';
+  const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+  return new URLSearchParams(query);
+}
+
+function authShell(content) {
+  chrome(false);
+  view().innerHTML = `
+    <div class="max-w-md mx-auto mt-16">
+      <div class="flex justify-end mb-4">
+        <button type="button" class="theme-toggle btn glass rounded-full text-gray-300 hover:text-white" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir">
+          <span data-theme-icon>☀</span>
+        </button>
+      </div>
+      <div class="text-center mb-8">
+        <div class="text-2xl font-bold text-white">GEO<span class="text-cyan-400">SaaS</span></div>
+        <p class="text-gray-500 text-sm mt-1">AI motorlarında görünürlük paneli</p>
+      </div>
+      ${content}
+    </div>`;
+  bindThemeControls(view());
+}
+
 // ───────────────────────── Onboarding Wizard ─────────────────────────
 const INSTALL_METHODS = {
   wordpress: 'WordPress',
@@ -533,19 +557,8 @@ async function refreshCredits() {
 
 // ───────────────────────── Görünüm: Giriş / Kayıt ─────────────────────────
 function renderAuth(mode = 'login') {
-  chrome(false);
   const isLogin = mode === 'login';
-  view().innerHTML = `
-    <div class="max-w-md mx-auto mt-16">
-      <div class="flex justify-end mb-4">
-        <button type="button" class="theme-toggle btn glass rounded-full text-gray-300 hover:text-white" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir">
-          <span data-theme-icon>☀</span>
-        </button>
-      </div>
-      <div class="text-center mb-8">
-        <div class="text-2xl font-bold text-white">GEO<span class="text-cyan-400">SaaS</span></div>
-        <p class="text-gray-500 text-sm mt-1">AI motorlarında görünürlük paneli</p>
-      </div>
+  authShell(`
       <div class="glass rounded-2xl p-6">
         <div class="flex gap-2 mb-6 text-sm">
           <button data-mode="login" class="authtab flex-1 py-2 rounded-lg ${isLogin ? 'bg-cyan-500/20 text-cyan-300' : 'text-gray-400'}">Giriş</button>
@@ -557,8 +570,9 @@ function renderAuth(mode = 'login') {
           <div><label class="block text-xs text-gray-400 mb-1">Parola ${isLogin ? '' : '<span class="text-gray-600">(en az 8 karakter)</span>'}</label><input name="password" type="password" required minlength="${isLogin ? 1 : 8}" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
           <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
         </form>
+        ${isLogin ? '<div class="mt-4 text-center"><a href="#/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Kayıt sonrası doğrulama e-postası gönderilir.</div>'}
       </div>
-    </div>`;
+  `);
 
   view().querySelectorAll('.authtab').forEach((b) => b.onclick = () => renderAuth(b.dataset.mode));
   $('#authForm').onsubmit = async (e) => {
@@ -571,10 +585,15 @@ function renderAuth(mode = 'login') {
         const { token, role } = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: f.email, password: f.password } });
         store.token = token; store.role = role;
       } else {
-        await api('/api/auth/register', { method: 'POST', auth: false, body: { email: f.email, password: f.password, workspaceName: f.workspaceName } });
-        const { token, role } = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: f.email, password: f.password } });
-        store.token = token; store.role = role;
-        toast('Hesap oluşturuldu. E-posta doğrulama bağlantısı gönderildi.', 'ok');
+        const result = await api('/api/auth/register', { method: 'POST', auth: false, body: { email: f.email, password: f.password, workspaceName: f.workspaceName } });
+        renderEmailSent({
+          title: 'E-posta gönderildi',
+          message: 'Hesabınızı kullanmaya başlamadan önce doğrulama bağlantısını açın.',
+          email: f.email,
+          devLink: result.verificationLink,
+          devLinkLabel: 'Doğrulama bağlantısını aç',
+        });
+        return;
       }
       location.hash = '#/dashboard';
     } catch (err) {
@@ -582,7 +601,141 @@ function renderAuth(mode = 'login') {
       btn.disabled = false; btn.textContent = isLogin ? 'Giriş yap' : 'Hesap oluştur';
     }
   };
-  bindThemeControls(view());
+}
+
+function renderEmailSent({ title, message, email, devLink = '', devLinkLabel = 'Bağlantıyı aç' } = {}) {
+  authShell(`
+    <div class="glass rounded-2xl p-6">
+      <div class="text-lg font-bold text-white">${esc(title || 'E-posta gönderildi')}</div>
+      <p class="text-sm text-gray-400 mt-2">${esc(message || 'İşlem bağlantısı e-posta adresinize gönderildi.')}</p>
+      ${email ? `<div class="text-sm text-cyan-300 bg-cyan-500/10 border border-cyan-400/20 rounded-lg px-3 py-2 mt-4 truncate">${esc(email)}</div>` : ''}
+      ${devLink ? `<a href="${esc(devLink)}" class="btn block text-center mt-4 bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">${esc(devLinkLabel)}</a>` : ''}
+      <div class="flex flex-wrap gap-2 mt-5">
+        <a href="#/login" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
+        <a href="#/forgot-password" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Şifre sıfırla</a>
+      </div>
+    </div>`);
+}
+
+function renderForgotPassword() {
+  authShell(`
+    <div class="glass rounded-2xl p-6">
+      <div class="text-lg font-bold text-white">Şifremi unuttum</div>
+      <p class="text-sm text-gray-400 mt-2">Hesabınız kayıtlıysa sıfırlama bağlantısı e-posta adresinize gönderilir.</p>
+      <form id="forgotForm" class="space-y-4 mt-5">
+        <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
+        <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Sıfırlama e-postası gönder</button>
+      </form>
+      <div class="mt-4 text-center"><a href="#/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a></div>
+    </div>`);
+
+  $('#forgotForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const email = new FormData(form).get('email');
+    const btn = form.querySelector('button[type=submit]');
+    btn.disabled = true;
+    btn.textContent = 'Gönderiliyor…';
+    try {
+      const result = await api('/api/auth/forgot-password', {
+        method: 'POST',
+        auth: false,
+        body: { email },
+      });
+      renderEmailSent({
+        title: 'E-posta gönderildi',
+        message: result.message || 'Hesap kayıtlıysa sıfırlama bağlantısı gönderildi.',
+        email,
+        devLink: result.resetLink,
+        devLinkLabel: 'Sıfırlama bağlantısını aç',
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false;
+      btn.textContent = 'Sıfırlama e-postası gönder';
+    }
+  };
+}
+
+function renderResetPassword() {
+  const token = hashParams().get('token') || '';
+  authShell(`
+    <div class="glass rounded-2xl p-6">
+      <div class="text-lg font-bold text-white">Şifre sıfırla</div>
+      <p class="text-sm text-gray-400 mt-2">${token ? 'Yeni parolanızı belirleyin.' : 'Sıfırlama bağlantısı eksik veya hatalı.'}</p>
+      ${token ? `<form id="resetForm" class="space-y-4 mt-5">
+        <div><label class="block text-xs text-gray-400 mb-1">Yeni parola</label><input name="password" type="password" required minlength="8" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
+        <div><label class="block text-xs text-gray-400 mb-1">Yeni parola tekrar</label><input name="confirmPassword" type="password" required minlength="8" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
+        <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Şifreyi güncelle</button>
+      </form>` : ''}
+      <div class="mt-4 text-center"><a href="#/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Yeni bağlantı iste</a></div>
+    </div>`);
+
+  const form = $('#resetForm');
+  if (!form) return;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    if (data.password !== data.confirmPassword) {
+      toast('Parolalar eşleşmiyor.', 'error');
+      return;
+    }
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true;
+    btn.textContent = 'Güncelleniyor…';
+    try {
+      await api('/api/auth/reset-password', {
+        method: 'POST',
+        auth: false,
+        body: { token, password: data.password },
+      });
+      authShell(`
+        <div class="glass rounded-2xl p-6">
+          <div class="text-lg font-bold text-white">Şifre sıfırlandı</div>
+          <p class="text-sm text-gray-400 mt-2">Yeni parolanızla giriş yapabilirsiniz.</p>
+          <a href="#/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>
+        </div>`);
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false;
+      btn.textContent = 'Şifreyi güncelle';
+    }
+  };
+}
+
+async function renderVerifyEmail() {
+  const token = hashParams().get('token') || '';
+  if (!token) {
+    authShell(`
+      <div class="glass rounded-2xl p-6">
+        <div class="text-lg font-bold text-white">E-posta doğrulama</div>
+        <p class="text-sm text-red-300 mt-2">Doğrulama bağlantısı eksik veya hatalı.</p>
+        <a href="#/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
+      </div>`);
+    return;
+  }
+
+  authShell(`<div class="glass rounded-2xl p-6">${spinner('E-posta doğrulanıyor…')}</div>`);
+  try {
+    await api('/api/auth/verify-email', {
+      method: 'POST',
+      auth: false,
+      body: { token },
+    });
+    authShell(`
+      <div class="glass rounded-2xl p-6">
+        <div class="text-lg font-bold text-white">E-posta doğrulandı</div>
+        <p class="text-sm text-gray-400 mt-2">Hesabınız doğrulandı. Panelde oturum açabilirsiniz.</p>
+        <a href="#/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>
+      </div>`);
+  } catch (err) {
+    authShell(`
+      <div class="glass rounded-2xl p-6">
+        <div class="text-lg font-bold text-white">Doğrulama başarısız</div>
+        <p class="text-sm text-red-300 mt-2">${esc(err.message)}</p>
+        <a href="#/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
+      </div>`);
+  }
 }
 
 // ───────────────────────── Görünüm: Dashboard ─────────────────────────
@@ -1341,13 +1494,19 @@ function wireInjectorSetup(tenant) {
 // ───────────────────────── Router ─────────────────────────
 function route() {
   const h = location.hash || '';
+  if (h.startsWith('#/verify-email')) return renderVerifyEmail();
+  if (h.startsWith('#/reset-password')) return renderResetPassword();
+  if (h.startsWith('#/forgot-password')) return renderForgotPassword();
   const billingResult = h.match(/^#\/billing\/result\/([^/?#]+)/);
   if (billingResult) return renderBillingResult(decodeURIComponent(billingResult[1]));
+  if (!store.token && h.startsWith('#/register')) return renderAuth('register');
+  if (!store.token && h.startsWith('#/login')) return renderAuth('login');
   if (!store.token) { renderAuth('login'); return; }
   if (h.startsWith('#/billing')) return renderBilling();
   const m = h.match(/^#\/tenant\/(.+)$/);
   if (m) return renderTenant(m[1]);
   if (h.startsWith('#/login')) { location.hash = '#/dashboard'; return; }
+  if (h.startsWith('#/register')) { location.hash = '#/dashboard'; return; }
   return renderDashboard();
 }
 
