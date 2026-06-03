@@ -29,6 +29,7 @@ Thumbs.db
 # Local assistant/tooling state
 .claude/
 .deploy-history
+.manual-history
 
 # Python
 __pycache__/

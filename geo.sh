@@ -31,6 +31,17 @@ last_deploy() {
   fi
 }
 
+# Manuel müdahale kaydı (menüden restart / Python rebuild gibi elle işlemler).
+log_manual() { printf '%s|%s\n' "$(date '+%Y-%m-%d %H:%M')" "$1" >> "$HERE/.manual-history"; }
+last_manual() {
+  local f="$HERE/.manual-history"
+  if [ -s "$f" ]; then
+    tail -1 "$f" | awk -F'|' '{printf "%s · %s", $1, $2}'
+  else
+    printf "henüz manuel müdahale yok"
+  fi
+}
+
 do_deploy() {
   printf "${C_CY}» Deploy — sunucuyu güncelle${C_OF}\n\n"
   ( cd "$HERE" && ./deploy.sh )
@@ -59,14 +70,19 @@ do_ps() {
 do_restart() {
   printf "${C_YE}» api + worker yeniden başlatılsın mı? (e/h): ${C_OF}"; read -r a
   [ "$a" = "e" ] || { echo "iptal"; pause; return; }
-  ssh "$VPS" "cd '$DIR' && docker compose restart api worker" && printf "${C_GR}✓ yeniden başlatıldı${C_OF}\n"
+  if ssh "$VPS" "cd '$DIR' && docker compose restart api worker"; then
+    log_manual "yeniden başlat (api+worker)"
+    printf "${C_GR}✓ yeniden başlatıldı${C_OF}\n"
+  fi
   pause
 }
 
 do_semantic() {
   printf "${C_YE}» Python/NLP image'ı yeniden build edilsin mi? (~15-20 dk) (e/h): ${C_OF}"; read -r a
   [ "$a" = "e" ] || { echo "iptal"; pause; return; }
-  ssh "$VPS" "cd '$DIR' && docker compose up -d --build semantic"
+  if ssh "$VPS" "cd '$DIR' && docker compose up -d --build semantic"; then
+    log_manual "Python/NLP yeniden build"
+  fi
   pause
 }
 
@@ -76,7 +92,8 @@ while true; do
   printf "${C_CY}│${C_OF}  GEO SaaS — Kontrol Paneli            $(health_dot)  ${C_CY}│${C_OF}\n"
   printf "${C_CY}│${C_OF}  ${C_DI}%s${C_OF}              ${C_CY}│${C_OF}\n" "$API"
   printf "${C_CY}└──────────────────────────────────────────────┘${C_OF}\n"
-  printf "  ${C_DI}Son otomatik güncelleme:${C_OF} %s\n\n" "$(last_deploy)"
+  printf "  ${C_DI}Son otomatik güncelleme:${C_OF} %s\n" "$(last_deploy)"
+  printf "  ${C_DI}Son manuel müdahale:${C_OF}     %s\n\n" "$(last_manual)"
   echo "  1) 🚀 Deploy (sunucuyu güncelle)"
   echo "  2) ❤️  Sunucu sağlığı"
   echo "  3) 📜 Loglar"
