@@ -3,12 +3,28 @@
 // ───────────────────────── Durum & depolama ─────────────────────────
 const TOKEN_KEY = 'geo_token';
 const ROLE_KEY = 'geo_role';
+const THEME_KEY = 'geo_theme';
 const store = {
   get token() { return localStorage.getItem(TOKEN_KEY); },
   set token(v) { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); },
   get role() { return localStorage.getItem(ROLE_KEY); },
   set role(v) { v ? localStorage.setItem(ROLE_KEY, v) : localStorage.removeItem(ROLE_KEY); },
   clear() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); },
+};
+
+const themeStore = {
+  get value() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'light' || saved === 'dark') return saved;
+      return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  },
+  set value(v) {
+    try { localStorage.setItem(THEME_KEY, v); } catch { /* tema tercihi kaydedilemeyebilir */ }
+  },
 };
 
 // ───────────────────────── API istemcisi ─────────────────────────
@@ -67,6 +83,34 @@ function toast(msg, kind = 'info') {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.add('hidden'), 4000);
 }
+function syncThemeControls(root = document) {
+  const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  root.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    const nextLabel = theme === 'dark' ? 'Aydınlık tema' : 'Koyu tema';
+    btn.setAttribute('title', nextLabel);
+    btn.setAttribute('aria-label', nextLabel);
+    const icon = btn.querySelector('[data-theme-icon]');
+    if (icon) icon.textContent = theme === 'dark' ? '☀' : '☾';
+  });
+}
+function applyTheme(theme) {
+  const normalized = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = normalized;
+  document.documentElement.classList.toggle('dark', normalized === 'dark');
+  themeStore.value = normalized;
+  syncThemeControls();
+}
+function toggleTheme() {
+  applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+}
+function bindThemeControls(root = document) {
+  root.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    if (btn.dataset.themeBound) return;
+    btn.dataset.themeBound = '1';
+    btn.addEventListener('click', toggleTheme);
+  });
+  syncThemeControls(root);
+}
 function spinner(label = 'Yükleniyor…') {
   return `<div class="flex items-center gap-3 text-gray-400 py-10 justify-center"><span class="spin inline-block w-5 h-5 border-2 border-gray-600 border-t-cyan-400 rounded-full"></span> ${esc(label)}</div>`;
 }
@@ -88,6 +132,11 @@ function renderAuth(mode = 'login') {
   const isLogin = mode === 'login';
   view().innerHTML = `
     <div class="max-w-md mx-auto mt-16">
+      <div class="flex justify-end mb-4">
+        <button type="button" class="theme-toggle btn glass rounded-full text-gray-300 hover:text-white" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir">
+          <span data-theme-icon>☀</span>
+        </button>
+      </div>
       <div class="text-center mb-8">
         <div class="text-2xl font-bold text-white">GEO<span class="text-cyan-400">SaaS</span></div>
         <p class="text-gray-500 text-sm mt-1">AI motorlarında görünürlük paneli</p>
@@ -128,6 +177,7 @@ function renderAuth(mode = 'login') {
       btn.disabled = false; btn.textContent = isLogin ? 'Giriş yap' : 'Hesap oluştur';
     }
   };
+  bindThemeControls(view());
 }
 
 // ───────────────────────── Görünüm: Dashboard ─────────────────────────
@@ -563,5 +613,7 @@ function route() {
 }
 
 $('#logoutBtn').onclick = () => { store.clear(); location.hash = '#/login'; renderAuth('login'); };
+applyTheme(themeStore.value);
+bindThemeControls();
 window.addEventListener('hashchange', route);
 route();
