@@ -1102,6 +1102,144 @@ function tenantCard(t) {
     </a>`;
 }
 
+function dateShortTR(v) {
+  if (!v) return '—';
+  try {
+    return new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: 'short' }).format(new Date(v));
+  } catch {
+    return '—';
+  }
+}
+
+function signedPoints(value) {
+  if (typeof value !== 'number') return '—';
+  const rounded = Math.round(value);
+  if (rounded > 0) return `+${rounded}`;
+  return String(rounded);
+}
+
+function trendBadge(item) {
+  const delta = typeof item?.delta === 'number' ? Math.round(item.delta) : 0;
+  if (item?.direction === 'new') return { label: `Yeni +${delta}`, cls: 'text-cyan-300 bg-cyan-500/10 border-cyan-400/20' };
+  if (item?.direction === 'up') return { label: `${signedPoints(delta)} puan`, cls: 'text-emerald-300 bg-emerald-500/10 border-emerald-400/20' };
+  if (item?.direction === 'down') return { label: `${signedPoints(delta)} puan`, cls: 'text-red-300 bg-red-500/10 border-red-400/20' };
+  return { label: '0 puan', cls: 'text-gray-400 bg-white/5 border-white/10' };
+}
+
+function visibilityTimelineChart(weeks) {
+  const points = Array.isArray(weeks) ? weeks : [];
+  if (!points.length) {
+    return `<div class="h-[260px] rounded-xl border border-white/5 bg-white/[0.03] flex items-center justify-center text-sm text-gray-500">İlk tarama tamamlandığında haftalık grafik burada görünecek.</div>`;
+  }
+
+  const width = 720;
+  const height = 240;
+  const pad = { left: 44, right: 24, top: 18, bottom: 42 };
+  const innerWidth = width - pad.left - pad.right;
+  const innerHeight = height - pad.top - pad.bottom;
+  const xFor = (index) => pad.left + (points.length === 1 ? innerWidth / 2 : (innerWidth * index) / (points.length - 1));
+  const yFor = (value) => pad.top + innerHeight - (Math.max(0, Math.min(100, Number(value) || 0)) / 100) * innerHeight;
+  const pathFor = (key) => points.map((point, index) => `${xFor(index).toFixed(1)},${yFor(point[key]).toFixed(1)}`).join(' ');
+  const grid = [0, 25, 50, 75, 100].map((tick) => {
+    const y = yFor(tick);
+    return `<g>
+      <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${width - pad.right}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.07)" />
+      <text x="12" y="${(y + 4).toFixed(1)}" fill="rgba(156,163,175,.85)" font-size="11">%${tick}</text>
+    </g>`;
+  }).join('');
+  const labels = points.map((point, index) => {
+    const x = xFor(index);
+    const show = points.length <= 6 || index === 0 || index === points.length - 1 || index % 2 === 0;
+    if (!show) return '';
+    return `<text x="${x.toFixed(1)}" y="${height - 12}" text-anchor="middle" fill="rgba(156,163,175,.85)" font-size="11">${esc(point.label || dateShortTR(point.weekStart))}</text>`;
+  }).join('');
+  const clientDots = points.map((point, index) =>
+    `<circle cx="${xFor(index).toFixed(1)}" cy="${yFor(point.clientScore).toFixed(1)}" r="4" fill="#22d3ee" stroke="#071014" stroke-width="2"><title>${esc(point.label || '')}: ${pct(point.clientScore)}</title></circle>`).join('');
+  const competitorDots = points.map((point, index) =>
+    `<circle cx="${xFor(index).toFixed(1)}" cy="${yFor(point.avgCompetitorScore).toFixed(1)}" r="3.5" fill="#f59e0b" stroke="#071014" stroke-width="2"><title>${esc(point.label || '')}: ${pct(point.avgCompetitorScore)}</title></circle>`).join('');
+
+  return `<div class="rounded-xl border border-white/5 bg-white/[0.03] p-3 overflow-x-auto">
+    <svg class="min-w-[620px] w-full h-[260px]" viewBox="0 0 ${width} ${height}" role="img" aria-label="Haftalık AI görünürlük grafiği">
+      ${grid}
+      <polyline points="${pathFor('avgCompetitorScore')}" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".9" />
+      <polyline points="${pathFor('clientScore')}" fill="none" stroke="#22d3ee" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      ${competitorDots}
+      ${clientDots}
+      ${labels}
+    </svg>
+  </div>`;
+}
+
+function weeklySummaryPanel(summary) {
+  const bullets = Array.isArray(summary?.bullets) ? summary.bullets : [];
+  return `<div>
+    <div class="text-sm font-semibold text-white">${esc(summary?.title || 'Bu hafta ne değişti?')}</div>
+    <div class="space-y-2 mt-3">
+      ${bullets.map((item) => `<div class="text-xs text-gray-300 bg-white/5 border border-white/5 rounded-lg px-3 py-2">${esc(item)}</div>`).join('') || '<div class="text-xs text-gray-500">Özet için yeterli veri yok.</div>'}
+    </div>
+  </div>`;
+}
+
+function queryChangeRows(items) {
+  const rows = Array.isArray(items) ? items : [];
+  if (!rows.length) return '<div class="text-sm text-gray-500">Sorgu değişimi için en az iki tarama gerekiyor.</div>';
+
+  return `<div class="space-y-2">
+    ${rows.slice(0, 6).map((item) => {
+      const badge = trendBadge(item);
+      const previous = typeof item.previousScore === 'number' ? pct(item.previousScore) : '—';
+      return `<div class="rounded-xl border border-white/5 bg-white/5 px-3 py-2">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs text-gray-200 truncate">${esc(item.query)}</div>
+            <div class="text-[11px] text-gray-500 mt-0.5">${previous} -> ${pct(item.currentScore)} · ${esc(item.currentRuns || 0)} koşu</div>
+          </div>
+          <span class="shrink-0 text-[10px] rounded border px-2 py-0.5 ${badge.cls}">${esc(badge.label)}</span>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function visibilityTimelinePanel(timeline) {
+  const weeks = Array.isArray(timeline?.weeks) ? timeline.weeks : [];
+  const latest = weeks[weeks.length - 1] || null;
+  const previous = weeks.length > 1 ? weeks[weeks.length - 2] : null;
+  const scoreDelta = latest && previous ? latest.clientScore - previous.clientScore : null;
+  const gap = latest ? latest.clientGap : null;
+
+  return `<section class="glass rounded-2xl p-5 mb-6">
+    <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 mb-4">
+      <div>
+        <div class="text-sm font-semibold text-white">AI Visibility Timeline</div>
+        <div class="text-xs text-gray-500 mt-1">Haftalık marka görünürlüğü ve rakip ortalaması</div>
+      </div>
+      <div class="flex flex-wrap gap-2 text-[11px]">
+        <span class="rounded bg-cyan-500/10 text-cyan-300 px-2 py-1">Marka ${latest ? pct(latest.clientScore) : '—'}</span>
+        <span class="rounded bg-amber-500/10 text-amber-300 px-2 py-1">Rakip ${latest ? pct(latest.avgCompetitorScore) : '—'}</span>
+        <span class="rounded bg-white/5 text-gray-300 px-2 py-1">Fark ${typeof gap === 'number' ? signedPoints(gap) : '—'} puan</span>
+        <span class="rounded bg-white/5 text-gray-300 px-2 py-1">Hafta ${typeof scoreDelta === 'number' ? signedPoints(scoreDelta) : '—'} puan</span>
+      </div>
+    </div>
+    <div class="grid xl:grid-cols-[1.35fr_.65fr] gap-5">
+      <div>
+        ${visibilityTimelineChart(weeks)}
+        <div class="flex flex-wrap gap-4 text-[11px] text-gray-400 mt-3">
+          <span class="inline-flex items-center gap-2"><span class="w-3 h-1 rounded bg-cyan-400"></span> Marka görünürlüğü</span>
+          <span class="inline-flex items-center gap-2"><span class="w-3 h-1 rounded bg-amber-500"></span> Rakip ortalaması</span>
+        </div>
+      </div>
+      <div class="space-y-5">
+        ${weeklySummaryPanel(timeline?.weeklySummary)}
+        <div>
+          <div class="text-sm font-semibold text-white mb-3">Yükselen / düşen sorgular</div>
+          ${queryChangeRows(timeline?.queryChanges)}
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
 // ───────────────────────── Görünüm: Site detayı ─────────────────────────
 async function renderTenant(id) {
   chrome(true); refreshCredits();
@@ -1137,6 +1275,8 @@ async function renderTenant(id) {
       ${metric('Rakip ortalaması', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin ortalama görünürlüğü')}
       ${metric('İçerik örtüşmesi', sim !== null ? `%${sim}` : '—', 'Rakiplerle anlamsal örtüşme (düşük = boşluk)')}
     </div>
+
+    ${visibilityTimelinePanel(insights?.timeline)}
 
     ${insights?.headline ? `<div class="glass rounded-2xl p-5 mb-6"><div class="text-sm font-semibold text-white mb-1">${esc(insights.headline)}</div><div class="text-sm text-gray-400">${esc(insights.recommendation || '')}</div></div>` : ''}
 
