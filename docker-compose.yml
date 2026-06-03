@@ -16,13 +16,18 @@ services:
     depends_on:
       - api
 
-  # HTTP API + panel (server.js, :3000). İlk açılışta şemayı DB'ye uygular.
+  # HTTP API + panel (server.js, :3000). Açılışta şemayı DB'ye uygular.
+  # Şu an `db push` (migration geçmişi tutmaz). Migrate'e GEÇİŞ için: önce prod DB'yi
+  # baseline'la (bkz. MIGRATIONS.md), SONRA aşağıdaki `command`'i bir alttaki yorumlu
+  # `migrate deploy`'lu satırla değiştir. Baseline'sız geçiş, ilk açılışta
+  # "relation already exists" ile container'ı çökertir → deploy.sh rollback yapar.
   api:
     build: .
     image: geosaas-app:latest
     restart: unless-stopped
     env_file: .env
     command: sh -c "npx prisma db push --skip-generate && node server.js"
+    # command: sh -c "npx prisma migrate deploy && node server.js"   # ← prod baseline SONRASI bunu kullan
     depends_on:
       - postgres
       - redis

@@ -11,7 +11,10 @@
     "poc:onboard": "node scripts/onboard-poc.js",
     "worker": "node services/queue/worker.js",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev --name init",
+    "prisma:migrate": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "migrate:status": "prisma migrate status",
+    "migrate:baseline": "prisma migrate resolve --applied 0_init",
     "db:push": "prisma db push",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
