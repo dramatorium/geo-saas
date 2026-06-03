@@ -7,6 +7,7 @@
  *   - Gemini ile Türkçe özet/öneri üretir (hata -> şablon fallback).
  */
 
+import { createHash } from 'node:crypto';
 import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { runQuery } from '../services/citation/gemini.js';
@@ -15,6 +16,8 @@ import { buildCitationCoaching } from '../services/insights/coaching.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
 const TIMELINE_POINT_LIMIT = 12;
+const ACTION_PROGRESS_LIMIT = 80;
+const ACTION_KEY_RE = /^[a-f0-9]{16}$/;
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];
@@ -23,6 +26,63 @@ function asArray(value) {
 function roundScore(value) {
   if (typeof value !== 'number' || Number.isNaN(value)) return 0;
   return Math.round(value * 100) / 100;
+}
+
+function nullableScore(value) {
+  if (typeof value !== 'number' || Number.isNaN(value)) return null;
+  return roundScore(value);
+}
+
+function cleanText(value, max = 500) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function cleanList(value, max = 8) {
+  return asArray(value)
+    .map((item) => cleanText(item, 120))
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+function normalizePriority(value) {
+  return ['high', 'medium', 'low'].includes(value) ? value : 'medium';
+}
+
+function normalizeEffort(value) {
+  return ['high', 'medium', 'low'].includes(value) ? value : 'medium';
+}
+
+function createActionKey(action) {
+  const source = [
+    cleanText(action?.title, 180).toLowerCase(),
+    cleanText(action?.how, 600).toLowerCase(),
+    cleanList(action?.targetQueries, 6).join('|').toLowerCase(),
+  ].join('::');
+  return createHash('sha256').update(source).digest('hex').slice(0, 16);
+}
+
+function normalizeActionKey(value) {
+  const key = String(value || '').trim().toLowerCase();
+  if (!ACTION_KEY_RE.test(key)) throw new AppError('Geçersiz aksiyon anahtarı.', 400);
+  return key;
+}
+
+function sanitizeActionPayload(action, fallback = null) {
+  const source = action && typeof action === 'object' ? action : fallback || {};
+  const title = cleanText(source.title, 180);
+  if (!title) return null;
+
+  return {
+    title,
+    priority: normalizePriority(source.priority),
+    effort: normalizeEffort(source.effort),
+    expectedImpact: cleanText(source.expectedImpact, 500) || null,
+    why: cleanText(source.why, 700) || null,
+    how: cleanText(source.how, 1200) || null,
+    targetQueries: cleanList(source.targetQueries, 8),
+    suggestedSections: cleanList(source.suggestedSections, 8),
+  };
 }
 
 function toDate(value) {
@@ -186,6 +246,117 @@ function buildWeeklySummary(weeks, queryChanges) {
   };
 }
 
+function firstMetricAfter(metrics, completedAt) {
+  const completed = toDate(completedAt);
+  if (!completed) return null;
+  return metrics
+    .filter((metric) => {
+      const scannedAt = toDate(metric.scannedAt);
+      return scannedAt && scannedAt > completed;
+    })
+    .sort((a, b) => toDate(a.scannedAt) - toDate(b.scannedAt))[0] || null;
+}
+
+function buildActionEffect(record, metrics) {
+  if (!record?.completedAt) {
+    return {
+      status: 'open',
+      label: 'Yapıldı işaretlenince baz skor kaydedilir.',
+      beforeScore: null,
+      afterScore: null,
+      delta: null,
+      scannedAt: null,
+    };
+  }
+
+  const beforeScore = nullableScore(record.completedScore ?? record.createdScore);
+  const afterMetric = firstMetricAfter(metrics, record.completedAt);
+  if (!afterMetric || beforeScore === null) {
+    return {
+      status: 'pending_next_scan',
+      label: 'Sonraki tarama bekleniyor.',
+      beforeScore,
+      afterScore: null,
+      delta: null,
+      scannedAt: null,
+    };
+  }
+
+  const afterScore = nullableScore(afterMetric.score);
+  const delta = afterScore === null ? null : roundScore(afterScore - beforeScore);
+  return {
+    status: 'measured',
+    label: delta === null ? 'Etki ölçülemedi.' : `Bu aksiyon sonrası skor ${delta >= 0 ? '+' : ''}${Math.round(delta)} puan değişti.`,
+    beforeScore,
+    afterScore,
+    delta,
+    scannedAt: afterMetric.scannedAt,
+  };
+}
+
+function actionFromRecord(record, metrics) {
+  return {
+    actionKey: record.actionKey,
+    progressId: record.id,
+    title: record.title,
+    priority: record.priority,
+    effort: record.effort,
+    expectedImpact: record.expectedImpact || '',
+    why: record.why || '',
+    how: record.how || '',
+    targetQueries: asArray(record.targetQueries),
+    suggestedSections: asArray(record.suggestedSections),
+    done: Boolean(record.completedAt),
+    completedAt: record.completedAt,
+    completedScore: nullableScore(record.completedScore),
+    effect: buildActionEffect(record, metrics),
+    source: 'progress',
+  };
+}
+
+function attachActionProgress(coaching, records, metrics) {
+  const recordsByKey = new Map(records.map((record) => [record.actionKey, record]));
+  const currentKeys = new Set();
+
+  const actions = asArray(coaching?.actions).map((action) => {
+    const actionKey = createActionKey(action);
+    const record = recordsByKey.get(actionKey) || null;
+    currentKeys.add(actionKey);
+    return {
+      ...action,
+      actionKey,
+      progressId: record?.id || null,
+      done: Boolean(record?.completedAt),
+      completedAt: record?.completedAt || null,
+      completedScore: nullableScore(record?.completedScore),
+      effect: buildActionEffect(record, metrics),
+      source: 'current',
+    };
+  });
+
+  const completedActions = records
+    .filter((record) => record.completedAt && !currentKeys.has(record.actionKey))
+    .map((record) => actionFromRecord(record, metrics))
+    .slice(0, 8);
+
+  const allTracked = [...actions, ...completedActions];
+  const completed = allTracked.filter((action) => action.done).length;
+  const measured = allTracked.filter((action) => action.effect?.status === 'measured').length;
+
+  return {
+    ...coaching,
+    actions,
+    completedActions,
+    actionSummary: {
+      total: allTracked.length,
+      open: allTracked.length - completed,
+      completed,
+      measured,
+      pendingNextScan: allTracked.filter((action) => action.effect?.status === 'pending_next_scan').length,
+    },
+  };
+}
+
 function buildVisibilityTimeline(metrics, benchmarks, comparisons, fallbackCompetitorScore) {
   const sortedMetrics = metrics
     .filter((metric) => toDate(metric.scannedAt))
@@ -238,7 +409,7 @@ export async function getInsights(req, res) {
   });
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
 
-  const [metrics, competitors, benchmarkHistory, comparisonHistory] = await Promise.all([
+  const [metrics, competitors, benchmarkHistory, comparisonHistory, actionRecords] = await Promise.all([
     prisma.citationMetric.findMany({
       where: { tenantId },
       orderBy: { scannedAt: 'desc' },
@@ -254,6 +425,11 @@ export async function getInsights(req, res) {
       where: { tenantId },
       orderBy: { scannedAt: 'desc' },
       take: TIMELINE_SCAN_LIMIT,
+    }),
+    prisma.actionProgress.findMany({
+      where: { tenantId },
+      orderBy: { updatedAt: 'desc' },
+      take: ACTION_PROGRESS_LIMIT,
     }),
   ]);
 
@@ -304,14 +480,14 @@ export async function getInsights(req, res) {
       : 'AI görünürlüğünüz rakip ortalamasının üzerinde. Mevcut schema/llms.txt avantajınızı koruyun ve içerik tazeliğini sürdürün.';
   }
 
-  const coaching = buildCitationCoaching({
+  const coaching = attachActionProgress(buildCitationCoaching({
     tenant,
     metric: latestMetric,
     competitors: scanned,
     clientScore,
     avgCompetitorScore,
     clientGap,
-  });
+  }), actionRecords, metrics);
 
   res.status(200).json({
     error: false,
@@ -328,4 +504,68 @@ export async function getInsights(req, res) {
   });
 }
 
-export default { getInsights };
+export async function updateActionProgress(req, res) {
+  const tenantId = req.params.tenantId;
+  const actionKey = normalizeActionKey(req.params.actionKey);
+  const done = Boolean(req.body?.done);
+
+  const [tenant, existing, latestMetric, metrics] = await Promise.all([
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } }),
+    prisma.actionProgress.findUnique({
+      where: { tenantId_actionKey: { tenantId, actionKey } },
+    }),
+    prisma.citationMetric.findFirst({ where: { tenantId }, orderBy: { scannedAt: 'desc' } }),
+    prisma.citationMetric.findMany({
+      where: { tenantId },
+      orderBy: { scannedAt: 'desc' },
+      take: TIMELINE_SCAN_LIMIT,
+    }),
+  ]);
+
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+
+  const action = sanitizeActionPayload(req.body?.action, existing);
+  if (!action) throw new AppError('Aksiyon bilgisi gerekli.', 400);
+  const expectedKey = createActionKey(action);
+  if (expectedKey !== actionKey && !existing) {
+    throw new AppError('Aksiyon anahtarı ile içerik eşleşmiyor.', 400);
+  }
+
+  const now = new Date();
+  const currentScore = nullableScore(latestMetric?.score);
+  const completionPatch = done
+    ? {
+        completedAt: existing?.completedAt || now,
+        completedScore: typeof existing?.completedScore === 'number'
+          ? existing.completedScore
+          : currentScore,
+      }
+    : {
+        completedAt: null,
+        completedScore: null,
+      };
+
+  const record = await prisma.actionProgress.upsert({
+    where: { tenantId_actionKey: { tenantId, actionKey } },
+    create: {
+      tenantId,
+      actionKey,
+      ...action,
+      createdScore: currentScore,
+      lastSeenAt: now,
+      ...completionPatch,
+    },
+    update: {
+      ...action,
+      lastSeenAt: now,
+      ...completionPatch,
+    },
+  });
+
+  res.status(200).json({
+    error: false,
+    action: actionFromRecord(record, metrics),
+  });
+}
+
+export default { getInsights, updateActionProgress };

@@ -109,6 +109,7 @@ model Tenant {
   anomalies         AnomalyLog[]
   jobs              JobQueueTracker[]
   edgeApiKeys       EdgeApiKey[]
+  actionProgress    ActionProgress[]
 
   @@index([isActive])
   @@index([workspaceId])
@@ -245,6 +246,32 @@ model AnomalyLog {
 
   @@index([tenantId, createdAt])
   @@index([severity, resolved])
+}
+
+/// Kullanıcının önerilen GEO aksiyonlarındaki ilerlemesi ve sonraki tarama etkisi.
+model ActionProgress {
+  id                String    @id @default(cuid())
+  tenantId          String
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actionKey         String
+  title             String
+  priority          String    @default("medium")
+  effort            String    @default("medium")
+  expectedImpact    String?   @db.Text
+  why               String?   @db.Text
+  how               String?   @db.Text
+  targetQueries     Json?
+  suggestedSections Json?
+  createdScore      Float?
+  completedAt       DateTime?
+  completedScore    Float?
+  lastSeenAt        DateTime  @default(now())
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([tenantId, actionKey])
+  @@index([tenantId, completedAt])
+  @@index([tenantId, updatedAt])
 }
 
 /// Üst seviye hesap/ajans birimi — krediler ve plan burada tutulur.

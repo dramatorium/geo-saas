@@ -11,6 +11,7 @@ const store = {
   set role(v) { v ? localStorage.setItem(ROLE_KEY, v) : localStorage.removeItem(ROLE_KEY); },
   clear() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); },
 };
+const actionPayloads = new Map();
 
 const themeStore = {
   get value() {
@@ -1312,6 +1313,7 @@ async function renderTenant(id) {
     e.target.disabled = false; e.target.textContent = 'Atıf taraması başlat'; refreshCredits();
   };
   wireInjectorSetup(tenant);
+  wireActionProgress(id);
 }
 
 function metric(label, value, hint) {
@@ -1338,11 +1340,76 @@ function effortLabel(effort) {
   return effort === 'high' ? 'yüksek efor' : effort === 'low' ? 'düşük efor' : 'orta efor';
 }
 
+function actionPayload(action) {
+  return {
+    title: action.title,
+    priority: action.priority,
+    effort: action.effort,
+    expectedImpact: action.expectedImpact || '',
+    why: action.why || '',
+    how: action.how || '',
+    targetQueries: action.targetQueries || [],
+    suggestedSections: action.suggestedSections || [],
+  };
+}
+
+function effectMeta(effect, done) {
+  if (!done) {
+    return {
+      cls: 'text-gray-400 bg-white/5 border-white/10',
+      text: 'Tamamlandığında mevcut skor baz alınır.',
+    };
+  }
+  if (effect?.status === 'measured') {
+    const delta = typeof effect.delta === 'number' ? Math.round(effect.delta) : 0;
+    return {
+      cls: delta >= 0 ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/20' : 'text-red-300 bg-red-500/10 border-red-400/20',
+      text: `${effect.label || 'Etki ölçüldü.'} (${pct(effect.beforeScore)} -> ${pct(effect.afterScore)}${effect.scannedAt ? `, ${dateShortTR(effect.scannedAt)}` : ''})`,
+    };
+  }
+  return {
+    cls: 'text-amber-300 bg-amber-500/10 border-amber-400/20',
+    text: `${effect?.label || 'Sonraki tarama bekleniyor.'}${typeof effect?.beforeScore === 'number' ? ` Baz skor: ${pct(effect.beforeScore)}.` : ''}`,
+  };
+}
+
+async function wireActionProgress(tenantId) {
+  document.querySelectorAll('[data-action-toggle]').forEach((btn) => {
+    btn.onclick = async () => {
+      const key = btn.dataset.actionKey;
+      const action = actionPayloads.get(key);
+      if (!key || !action) {
+        toast('Aksiyon bilgisi bulunamadı.', 'error');
+        return;
+      }
+
+      const nextDone = btn.dataset.actionDone !== 'true';
+      const original = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = nextDone ? 'Kaydediliyor…' : 'Geri alınıyor…';
+      try {
+        await api(`/api/v1/insights/${tenantId}/actions/${encodeURIComponent(key)}`, {
+          method: 'PATCH',
+          body: { done: nextDone, action },
+        });
+        toast(nextDone ? 'Aksiyon yapıldı olarak işaretlendi.' : 'Aksiyon tekrar açık duruma alındı.', 'ok');
+        await renderTenant(tenantId);
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+        btn.innerHTML = original;
+      }
+    };
+  });
+}
+
 function coachingPanel(coaching) {
+  actionPayloads.clear();
   if (!coaching) return '';
 
   const reasons = coaching.diagnosis?.reasons || [];
   const actions = coaching.actions || [];
+  const completedActions = coaching.completedActions || [];
   const failing = coaching.failingQueries || [];
   const confidence = coaching.diagnosis?.confidence;
   const confidenceText = confidence && typeof confidence.scoreLow === 'number' && typeof confidence.scoreHigh === 'number'
@@ -1373,25 +1440,45 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  const actionCards = actions.map((action, index) => {
+  const renderActionCard = (action, index) => {
     const meta = priorityMeta(action.priority);
     const queries = (action.targetQueries || []).slice(0, 3);
     const sections = (action.suggestedSections || []).slice(0, 4);
-    return `<div class="rounded-xl border border-white/5 bg-white/5 p-4">
+    const done = Boolean(action.done);
+    const key = action.actionKey || `action-${index}`;
+    const effect = effectMeta(action.effect, done);
+    actionPayloads.set(key, actionPayload(action));
+
+    return `<div class="rounded-xl border ${done ? 'border-emerald-400/20 bg-emerald-500/[0.06]' : 'border-white/5 bg-white/5'} p-4">
       <div class="flex items-start justify-between gap-3">
-        <div>
-          <div class="text-[11px] text-gray-500">Aksiyon ${index + 1} · ${esc(effortLabel(action.effort))}</div>
+        <div class="min-w-0">
+          <div class="text-[11px] text-gray-500">Aksiyon ${index + 1}</div>
           <div class="text-sm font-semibold text-white mt-0.5">${esc(action.title)}</div>
         </div>
-        <span class="shrink-0 text-[10px] rounded border px-2 py-0.5 ${meta.cls}">${meta.label}</span>
+        <button type="button" class="btn shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] ${done ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15' : 'border-white/10 bg-black/20 text-gray-300 hover:bg-white/10'}" data-action-toggle data-action-key="${esc(key)}" data-action-done="${done ? 'true' : 'false'}">
+          <span class="inline-flex items-center gap-1.5"><span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded border ${done ? 'border-emerald-300 bg-emerald-400 text-black' : 'border-gray-500'}">${done ? '✓' : ''}</span>${done ? 'Yapıldı' : 'Yapıldı işaretle'}</span>
+        </button>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-1.5 text-[10px]">
+        <span class="rounded border px-2 py-0.5 ${meta.cls}">Öncelik: ${meta.label}</span>
+        <span class="rounded border border-white/10 bg-white/5 px-2 py-0.5 text-gray-300">Efor: ${esc(effortLabel(action.effort))}</span>
       </div>
       <div class="text-xs text-gray-400 mt-2">${esc(action.why || '')}</div>
       <div class="text-xs text-gray-300 mt-2">${esc(action.how || '')}</div>
       ${queries.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${queries.map((q) => `<span class="text-[11px] rounded bg-cyan-500/10 text-cyan-300 px-2 py-0.5">${esc(q)}</span>`).join('')}</div>` : ''}
       ${sections.length ? `<div class="mt-3 grid sm:grid-cols-2 gap-1.5">${sections.map((s) => `<div class="text-[11px] rounded bg-black/25 border border-white/5 px-2 py-1 text-gray-400">${esc(s)}</div>`).join('')}</div>` : ''}
-      <div class="text-[11px] text-emerald-300 mt-3">${esc(action.expectedImpact || '')}</div>
+      <div class="text-[11px] text-emerald-300 mt-3"><span class="text-gray-500">Beklenen etki:</span> ${esc(action.expectedImpact || 'Bir sonraki taramada görünürlük sinyalini iyileştirmesi beklenir.')}</div>
+      <div class="mt-3 rounded-lg border px-3 py-2 text-[11px] ${effect.cls}">${esc(effect.text)}</div>
     </div>`;
-  }).join('') || '<div class="text-sm text-gray-500">Şimdilik aksiyon önerisi yok.</div>';
+  };
+
+  const actionCards = actions.map((action, index) => renderActionCard(action, index)).join('') || '<div class="text-sm text-gray-500">Şimdilik aksiyon önerisi yok.</div>';
+  const completedCards = completedActions.length
+    ? `<div class="mt-5 pt-4 border-t border-white/5">
+        <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-3">Tamamlanan aksiyonlar ve etki</div>
+        <div class="space-y-3">${completedActions.map((action, index) => renderActionCard(action, actions.length + index)).join('')}</div>
+      </div>`
+    : '';
 
   return `<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
     <div class="glass rounded-2xl p-5">
@@ -1406,8 +1493,14 @@ function coachingPanel(coaching) {
       ${failingRows}
     </div>
     <div class="glass rounded-2xl p-5">
-      <div class="text-sm font-semibold text-white mb-3">Somut içerik aksiyonları</div>
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <div class="text-sm font-semibold text-white">Somut içerik aksiyonları</div>
+          <div class="text-xs text-gray-500 mt-1">${esc(coaching.actionSummary ? `${coaching.actionSummary.completed} tamamlandı · ${coaching.actionSummary.pendingNextScan} sonraki taramayı bekliyor` : 'Aksiyon ilerlemesi')}</div>
+        </div>
+      </div>
       <div class="space-y-3">${actionCards}</div>
+      ${completedCards}
     </div>
   </section>`;
 }
