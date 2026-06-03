@@ -117,6 +117,7 @@ function spinner(label = 'Yükleniyor…') {
 }
 function chrome(show) {
   $('#topbar').classList.toggle('hidden', !show);
+  $('#adminNav')?.classList.toggle('hidden', store.role !== 'ADMIN');
 }
 
 function hashParams() {
@@ -550,6 +551,11 @@ function wireOnboardingWizard() {
 
 // ───────────────────────── Kredi rozeti ─────────────────────────
 async function refreshCredits() {
+  if (store.role === 'ADMIN') {
+    const badge = $('#creditBadge');
+    if (badge) badge.innerHTML = '<span class="text-amber-300 font-semibold">ADMIN</span>';
+    return;
+  }
   try {
     const { workspace } = await api('/api/v1/billing/status');
     $('#creditBadge').innerHTML = `<span class="text-cyan-300 font-semibold">${workspace.credits}</span> kredi · ${esc(workspace.plan)}`;
@@ -1006,6 +1012,281 @@ function renderBillingResult(statusRaw) {
         ${authed ? '<a href="#/dashboard" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Panele dön</a>' : ''}
       </div>
     </div>`;
+}
+
+function adminStatusBadge(status) {
+  const s = String(status || '').toUpperCase();
+  if (['COMPLETED', 'PAID', 'CONSUMED', 'ACTIVE'].includes(s)) return { text: s, cls: 'text-emerald-300 bg-emerald-500/10' };
+  if (['FAILED'].includes(s)) return { text: s, cls: 'text-red-300 bg-red-500/10' };
+  if (['PAUSED', 'PENDING', 'RESERVED'].includes(s)) return { text: s, cls: 'text-amber-300 bg-amber-500/10' };
+  return { text: s || '—', cls: 'text-gray-300 bg-white/5' };
+}
+
+function adminStat(label, value, hint = '') {
+  return `<div class="glass rounded-2xl p-4">
+    <div class="text-xs text-gray-500">${esc(label)}</div>
+    <div class="text-2xl font-bold text-white mt-1">${esc(value)}</div>
+    ${hint ? `<div class="text-[11px] text-gray-600 mt-1">${esc(hint)}</div>` : ''}
+  </div>`;
+}
+
+function adminSection(title, subtitle, content) {
+  return `<section class="glass rounded-2xl p-5">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
+      <div>
+        <div class="text-sm font-semibold text-white">${esc(title)}</div>
+        ${subtitle ? `<div class="text-xs text-gray-500 mt-1">${esc(subtitle)}</div>` : ''}
+      </div>
+    </div>
+    ${content}
+  </section>`;
+}
+
+function adminWorkspaces(workspaces = []) {
+  if (!workspaces.length) return '<div class="text-sm text-gray-500 py-6">Workspace yok.</div>';
+  return `<div class="grid xl:grid-cols-2 gap-4">
+    ${workspaces.map((ws) => `<div class="rounded-xl border border-white/5 bg-white/5 p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-sm font-semibold text-white truncate">${esc(ws.name)}</div>
+          <div class="text-[11px] text-gray-500 font-mono truncate">${esc(ws.id)}</div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-lg font-bold text-white">${esc(ws.credits)} kredi</div>
+          <div class="text-[11px] text-cyan-300">${esc(ws.plan)}</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mt-3 text-[11px] text-gray-400">
+        <div class="rounded bg-black/20 px-2 py-1">${esc(ws._count?.users || 0)} kullanıcı</div>
+        <div class="rounded bg-black/20 px-2 py-1">${esc(ws._count?.tenants || 0)} tenant</div>
+        <div class="rounded bg-black/20 px-2 py-1">${esc(ws._count?.payments || 0)} ödeme</div>
+      </div>
+      <form class="mt-4 grid sm:grid-cols-[110px_1fr_auto] gap-2" data-admin-credit-form data-workspace-id="${esc(ws.id)}">
+        <input name="amount" type="number" required placeholder="+/- kredi" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-xs outline-none focus:border-cyan-400">
+        <input name="reason" placeholder="Sebep" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-xs outline-none focus:border-cyan-400">
+        <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-3 py-2 rounded-lg text-xs">Kredi uygula</button>
+      </form>
+      <form class="mt-2 flex gap-2" data-admin-plan-form data-workspace-id="${esc(ws.id)}">
+        <select name="plan" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-xs outline-none focus:border-cyan-400">
+          ${['FREE', 'PRO', 'AGENCY'].map((plan) => `<option value="${plan}" ${ws.plan === plan ? 'selected' : ''}>${plan}</option>`).join('')}
+        </select>
+        <button class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-xs px-3 py-2 rounded-lg">Planı güncelle</button>
+      </form>
+    </div>`).join('')}
+  </div>`;
+}
+
+function adminUsers(users = []) {
+  if (!users.length) return '<div class="text-sm text-gray-500 py-6">Kullanıcı yok.</div>';
+  return `<div class="overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead class="text-xs text-gray-500"><tr><th class="text-left py-2">Kullanıcı</th><th class="text-left py-2">Rol</th><th class="text-left py-2">Workspace</th><th class="text-left py-2">Doğrulama</th><th class="text-left py-2">Kayıt</th></tr></thead>
+      <tbody>
+        ${users.map((u) => `<tr class="border-t border-white/5">
+          <td class="py-2 pr-4"><div class="text-gray-200 whitespace-nowrap">${esc(u.email)}</div><div class="text-[11px] text-gray-500 font-mono">${esc(u.id)}</div></td>
+          <td class="py-2 pr-4"><span class="text-[11px] rounded px-2 py-0.5 ${u.role === 'ADMIN' ? 'text-amber-300 bg-amber-500/10' : 'text-cyan-300 bg-cyan-500/10'}">${esc(u.role)}</span></td>
+          <td class="py-2 pr-4 text-gray-300 whitespace-nowrap">${esc(u.workspace?.name || '—')}</td>
+          <td class="py-2 pr-4 text-gray-400 whitespace-nowrap">${u.emailVerifiedAt ? dateTR(u.emailVerifiedAt) : 'Bekliyor'}</td>
+          <td class="py-2 text-gray-500 whitespace-nowrap">${dateTR(u.createdAt)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function adminTenants(tenants = []) {
+  if (!tenants.length) return '<div class="text-sm text-gray-500 py-6">Tenant yok.</div>';
+  return `<div class="overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead class="text-xs text-gray-500"><tr><th class="text-left py-2">Tenant</th><th class="text-left py-2">Workspace</th><th class="text-left py-2">Sektör</th><th class="text-left py-2">Skor</th><th class="text-left py-2">Durum</th></tr></thead>
+      <tbody>
+        ${tenants.map((t) => `<tr class="border-t border-white/5">
+          <td class="py-2 pr-4 min-w-[240px]"><a href="#/tenant/${esc(t.id)}" class="text-cyan-300 hover:text-cyan-200">${esc(t.name)}</a><div class="text-[11px] text-gray-500 truncate max-w-[320px]">${esc(t.url)}</div></td>
+          <td class="py-2 pr-4 text-gray-300 whitespace-nowrap">${esc(t.workspace?.name || '—')}</td>
+          <td class="py-2 pr-4 text-gray-400 whitespace-nowrap">${esc(t.sector || t.businessType || '—')}${t.city ? ` · ${esc(t.city)}` : ''}</td>
+          <td class="py-2 pr-4 text-gray-200 whitespace-nowrap">${t.latestMetric ? `${pct(t.latestMetric.score)} · ${dateShortTR(t.latestMetric.scannedAt)}` : '—'}</td>
+          <td class="py-2 whitespace-nowrap"><span class="text-[11px] rounded px-2 py-0.5 ${t.isActive ? 'text-emerald-300 bg-emerald-500/10' : 'text-gray-400 bg-white/5'}">${t.isActive ? 'Aktif' : 'Pasif'}</span></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function adminJobs(jobs = []) {
+  if (!jobs.length) return '<div class="text-sm text-gray-500 py-6">Hatalı veya duraklatılmış job yok.</div>';
+  return `<div class="space-y-2">
+    ${jobs.map((job) => {
+      const s = adminStatusBadge(job.status);
+      return `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-sm text-white">${esc(operationLabel(job.jobType))}</div>
+            <div class="text-xs text-gray-500 truncate">${esc(job.tenant?.name || job.context || job.tenantId || '—')} · ${esc(job.workspace?.name || '—')}</div>
+          </div>
+          <span class="shrink-0 text-[11px] rounded px-2 py-0.5 ${s.cls}">${esc(s.text)}</span>
+        </div>
+        ${job.errorLog ? `<div class="mt-2 text-xs text-red-300 bg-red-500/10 rounded-lg px-3 py-2 break-words">${esc(job.errorLog).slice(0, 500)}</div>` : ''}
+        <div class="mt-2 text-[11px] text-gray-500">${dateTR(job.updatedAt)}</div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function adminPayments(payments = []) {
+  if (!payments.length) return '<div class="text-sm text-gray-500 py-6">İzlenecek başarısız/bekleyen ödeme yok.</div>';
+  return `<div class="space-y-2">
+    ${payments.map((p) => {
+      const s = paymentStatus(p.status);
+      return `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-sm text-white">${esc(p.workspace?.name || p.workspaceId)}</div>
+            <div class="text-xs text-gray-500 truncate">${esc(p.packageId)} · ${esc(p.providerRef || p.id)}</div>
+          </div>
+          <span class="shrink-0 text-[11px] rounded px-2 py-0.5 ${s.cls}">${esc(s.text)}</span>
+        </div>
+        <div class="mt-2 flex flex-wrap gap-2 text-[11px] text-gray-400">
+          <span>${tryPrice(p.amount, p.currency || 'TRY')}</span>
+          <span>${esc(p.creditsGranted || 0)} kredi</span>
+          ${p.planGranted ? `<span>${esc(p.planGranted)} plan</span>` : ''}
+          <span>${dateTR(p.paidAt || p.createdAt)}</span>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function adminScans(scans = []) {
+  if (!scans.length) return '<div class="text-sm text-gray-500 py-6">Tarama kaydı yok.</div>';
+  return `<div class="space-y-2">
+    ${scans.slice(0, 12).map((scan) => `<div class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/5 px-3 py-2">
+      <div class="min-w-0">
+        <div class="text-sm text-gray-200 truncate">${esc(scan.tenant?.name || scan.tenantId)}</div>
+        <div class="text-[11px] text-gray-500 truncate">${esc(scan.tenant?.workspace?.name || '—')} · ${dateTR(scan.scannedAt)}</div>
+      </div>
+      <div class="text-sm font-semibold text-white">${pct(scan.score)}</div>
+    </div>`).join('')}
+  </div>`;
+}
+
+function adminCreditLogs(logs = []) {
+  if (!logs.length) return '<div class="text-sm text-gray-500 py-6">Kredi hareketi yok.</div>';
+  return `<div class="space-y-2">
+    ${logs.slice(0, 12).map((log) => {
+      const positive = Number(log.amount) > 0;
+      return `<div class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/5 px-3 py-2">
+        <div class="min-w-0">
+          <div class="text-sm text-gray-200 truncate">${esc(log.workspace?.name || log.workspaceId)}</div>
+          <div class="text-[11px] text-gray-500 truncate">${esc(log.reason || '')} · ${dateTR(log.createdAt)}</div>
+        </div>
+        <div class="text-sm font-semibold ${positive ? 'text-emerald-300' : 'text-red-300'}">${positive ? '+' : ''}${esc(log.amount)}</div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+async function renderAdmin() {
+  chrome(true); refreshCredits();
+  if (store.role !== 'ADMIN') {
+    view().innerHTML = '<div class="glass rounded-2xl p-6 text-red-300">Bu ekran yalnız ADMIN kullanıcılar içindir.</div>';
+    return;
+  }
+
+  const q = hashParams().get('q') || '';
+  view().innerHTML = `${spinner('Yönetim paneli yükleniyor…')}`;
+  let data;
+  try {
+    data = await api(`/api/admin/overview${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  } catch (err) {
+    view().innerHTML = `<div class="text-red-300">${esc(err.message)}</div>`;
+    return;
+  }
+
+  view().innerHTML = `
+    <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-xl font-bold text-white">Production Admin</h1>
+        <div class="text-sm text-gray-500 mt-1">Workspace, kullanıcı, tenant, kredi, plan ve operasyon izleme</div>
+      </div>
+      <form id="adminSearchForm" class="flex gap-2 w-full lg:w-auto">
+        <input name="q" value="${esc(q)}" placeholder="Workspace, kullanıcı, tenant ara" class="w-full lg:w-80 bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
+        <button class="btn bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 rounded-lg text-sm">Ara</button>
+      </form>
+    </div>
+
+    <div class="grid sm:grid-cols-2 xl:grid-cols-6 gap-4 mb-6">
+      ${adminStat('Workspace', data.stats?.workspaces ?? 0)}
+      ${adminStat('Kullanıcı', data.stats?.users ?? 0)}
+      ${adminStat('Tenant', data.stats?.tenants ?? 0)}
+      ${adminStat('Hatalı job', data.stats?.failedJobs ?? 0)}
+      ${adminStat('Ödeme takibi', data.stats?.attentionPayments ?? 0)}
+      ${adminStat('Listelenen kredi', data.stats?.listedCredits ?? 0)}
+    </div>
+
+    <div class="space-y-6">
+      ${adminSection('Tüm workspace’ler', 'Kredi ekleme/düşme ve plan değişikliği', adminWorkspaces(data.workspaces || []))}
+      <div class="grid xl:grid-cols-2 gap-6">
+        ${adminSection('Kullanıcılar', 'Son kayıtlar ve roller', adminUsers(data.users || []))}
+        ${adminSection('Tenant listesi', 'Son eklenen siteler ve son skor', adminTenants(data.tenants || []))}
+      </div>
+      <div class="grid xl:grid-cols-3 gap-6">
+        ${adminSection('Hatalı job / tarama işleri', 'FAILED ve PAUSED job kayıtları', adminJobs(data.jobs || []))}
+        ${adminSection('Ödeme izleme', 'FAILED ve PENDING ödemeler', adminPayments(data.payments || []))}
+        ${adminSection('Son taramalar', 'En güncel citation metrikleri', adminScans(data.recentScans || []))}
+      </div>
+      ${adminSection('Kredi hareketleri', 'Son audit kayıtları', adminCreditLogs(data.recentCreditLogs || []))}
+    </div>`;
+
+  $('#adminSearchForm').onsubmit = (e) => {
+    e.preventDefault();
+    const nextQ = new FormData(e.target).get('q');
+    location.hash = `#/admin${nextQ ? `?q=${encodeURIComponent(nextQ)}` : ''}`;
+  };
+
+  view().querySelectorAll('[data-admin-credit-form]').forEach((form) => {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const payload = Object.fromEntries(new FormData(form));
+      const amount = Number(payload.amount);
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      btn.textContent = 'Uygulanıyor…';
+      try {
+        await api(`/api/admin/workspaces/${form.dataset.workspaceId}/credits`, {
+          method: 'POST',
+          body: { amount, reason: payload.reason },
+        });
+        toast('Kredi güncellendi.', 'ok');
+        await renderAdmin();
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Kredi uygula';
+      }
+    };
+  });
+
+  view().querySelectorAll('[data-admin-plan-form]').forEach((form) => {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const plan = new FormData(form).get('plan');
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      btn.textContent = 'Güncelleniyor…';
+      try {
+        await api(`/api/admin/workspaces/${form.dataset.workspaceId}/plan`, {
+          method: 'PATCH',
+          body: { plan },
+        });
+        toast('Plan güncellendi.', 'ok');
+        await renderAdmin();
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Planı güncelle';
+      }
+    };
+  });
 }
 
 async function loadTenants() {
@@ -1735,6 +2016,7 @@ function route() {
   if (!store.token && h.startsWith('#/register')) return renderAuth('register');
   if (!store.token && h.startsWith('#/login')) return renderAuth('login');
   if (!store.token) { renderAuth('login'); return; }
+  if (h.startsWith('#/admin')) return renderAdmin();
   if (h.startsWith('#/billing')) return renderBilling();
   const m = h.match(/^#\/tenant\/(.+)$/);
   if (m) return renderTenant(m[1]);
