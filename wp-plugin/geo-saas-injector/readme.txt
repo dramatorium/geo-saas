@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,6 +16,7 @@ Bu eklenti, sitenizi yapay zeka motorlarında (ChatGPT, Gemini, Perplexity, Goog
 
 * Üretilen **JSON-LD schema** bloklarını `wp_head` ile sayfanızın `<head>`'ine sunucu tarafında ekler (AI tarayıcıları JS çalıştırmadan görür).
 * **/llms.txt** ve **/.well-known/llms.txt** adreslerinden AI-okunur Markdown künyenizi sunar.
+* **AI Site Copilot** panelinde GEO SaaS ölçümünü "neden alıntılanmadınız?" teşhisine ve somut içerik aksiyonlarına çevirir.
 * Varlıkları kısa süreli önbelleğe alır; API erişilemezse sitenizi ASLA bozmaz (zarif degrade).
 
 Tüm içerik GEO SaaS panelinde üretilir; eklenti sadece güvenli biçimde çeker ve sunar.
@@ -37,6 +38,10 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.2.0 =
+* AI Site Copilot paneli eklendi: tenant edge anahtarıyla teşhis, zayıf sorgular ve içerik aksiyonları gösterilir.
+* Copilot cache temizliği eklendi.
 
 = 1.1.2 =
 * Eklenti site linki kaldırıldı; kurulum sonrası kullanım yolu Ayarlar > GEO SaaS.

@@ -5,6 +5,10 @@
  *   - Güvenlik: tenant-scoped x-edge-key; legacy x-edge-secret fallback korunur.
  *   - Hız: önce Redis (TTL 5dk), yoksa Prisma AssetCache.
  *   - Çıktı: Worker'ın HTMLRewriter'ı için scriptBlock (JSON-LD) + llms.txt.
+ *
+ * GET /api/edge/coaching/:tenantId
+ *   - WordPress eklentisinin AI Site Copilot paneli için güvenli, tenant-scoped
+ *     teşhis + içerik aksiyonları.
  */
 
 import prisma from '../services/db/prisma.js';
@@ -12,6 +16,7 @@ import { cacheGet, cacheSet } from '../services/cache/redisCache.js';
 import { AppError } from '../middleware/errorHandler.js';
 import env from '../config/env.js';
 import { verifyEdgeApiKey } from '../services/edgeApiKeys.js';
+import { buildCitationCoaching } from '../services/insights/coaching.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
 
@@ -100,4 +105,70 @@ export async function edgeLlmsTxtHandler(req, res) {
   return res.type('text/markdown; charset=utf-8').send(markdown);
 }
 
-export default { edgeAssetsHandler, edgeLlmsTxtHandler };
+/**
+ * GET /api/edge/coaching/:tenantId
+ * WordPress adminindeki AI Site Copilot için ölçümü aksiyona çeviren JSON.
+ */
+export async function edgeCoachingHandler(req, res) {
+  const { tenantId } = req.params;
+  await assertEdgeAccess(req, tenantId);
+  const cacheKey = `edge:coaching:${tenantId}`;
+
+  const cached = await cacheGet(cacheKey);
+  if (cached) {
+    res.setHeader('X-Cache', 'HIT');
+    return res.status(200).json(cached);
+  }
+
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    include: {
+      assets: { select: { assetType: true, version: true, updatedAt: true } },
+    },
+  });
+  if (!tenant) {
+    throw new AppError(`Tenant bulunamadı: ${tenantId}`, 404);
+  }
+
+  const [latestMetric, competitors] = await Promise.all([
+    prisma.citationMetric.findFirst({ where: { tenantId }, orderBy: { scannedAt: 'desc' } }),
+    prisma.competitor.findMany({ where: { tenantId } }),
+  ]);
+
+  const scanned = competitors.filter(
+    (competitor) => competitor.status === 'SCANNED' && typeof competitor.baselineScore === 'number'
+  );
+  const clientScore = latestMetric?.score ?? 0;
+  const avgCompetitorScore = scanned.length
+    ? Math.round((scanned.reduce((sum, competitor) => sum + competitor.baselineScore, 0) / scanned.length) * 100) / 100
+    : 0;
+  const clientGap = Math.round((clientScore - avgCompetitorScore) * 100) / 100;
+
+  const payload = {
+    error: false,
+    tenant: {
+      id: tenant.id,
+      name: tenant.name,
+      url: tenant.url,
+      businessType: tenant.businessType,
+    },
+    scannedAt: latestMetric?.scannedAt || null,
+    clientScore,
+    avgCompetitorScore,
+    clientGap,
+    coaching: buildCitationCoaching({
+      tenant,
+      metric: latestMetric,
+      competitors: scanned,
+      clientScore,
+      avgCompetitorScore,
+      clientGap,
+    }),
+  };
+
+  await cacheSet(cacheKey, payload, EDGE_CACHE_TTL);
+  res.setHeader('X-Cache', 'MISS');
+  return res.status(200).json(payload);
+}
+
+export default { edgeAssetsHandler, edgeLlmsTxtHandler, edgeCoachingHandler };

@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.1.2
+ * Version:     1.2.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -100,6 +100,20 @@ function geo_saas_get_llmstxt() {
     return geo_saas_fetch('/api/v1/edge/llms-txt/' . rawurlencode($s['tenant_id']), 'geo_saas_llmstxt');
 }
 
+/** AI Site Copilot verisini (teşhis + içerik aksiyonları) getirir. */
+function geo_saas_get_coaching() {
+    if (!geo_saas_is_active()) {
+        return null;
+    }
+    $s    = geo_saas_get_settings();
+    $body = geo_saas_fetch('/api/v1/edge/coaching/' . rawurlencode($s['tenant_id']), 'geo_saas_coaching');
+    if (!$body) {
+        return null;
+    }
+    $data = json_decode($body, true);
+    return is_array($data) ? $data : null;
+}
+
 /* ── 1) JSON-LD'yi <head>'e enjekte et (sunucu tarafı; AI botları görür) ──── */
 add_action('wp_head', function () {
     $block = geo_saas_get_jsonld();
@@ -158,6 +172,7 @@ function geo_saas_settings_page() {
         ));
         delete_transient('geo_saas_jsonld');
         delete_transient('geo_saas_llmstxt');
+        delete_transient('geo_saas_coaching');
         geo_saas_purge_page_cache();
         echo '<div class="notice notice-success"><p>Ayarlar kaydedildi, önbellek temizlendi.</p></div>';
     }
@@ -207,11 +222,135 @@ function geo_saas_settings_page() {
                     <td><?php echo wp_kses_post($status); ?></td>
                 </tr>
             </table>
-            <p class="submit"><button type="submit" name="geo_saas_save" class="button button-primary">Kaydet</button></p>
+        <p class="submit"><button type="submit" name="geo_saas_save" class="button button-primary">Kaydet</button></p>
         </form>
+        <hr>
+        <?php geo_saas_render_copilot_panel(); ?>
         <hr>
         <p><strong>llms.txt:</strong> kaydettikten sonra <code><?php echo esc_html(home_url('/llms.txt')); ?></code> adresinden sunulur.</p>
     </div>
+    <?php
+}
+
+function geo_saas_badge($label, $tone = 'info') {
+    $colors = array(
+        'critical' => array('#b91c1c', '#fee2e2', '#fecaca'),
+        'warning'  => array('#92400e', '#fef3c7', '#fde68a'),
+        'success'  => array('#047857', '#d1fae5', '#a7f3d0'),
+        'info'     => array('#0369a1', '#e0f2fe', '#bae6fd'),
+    );
+    $c = $colors[$tone] ?? $colors['info'];
+    return '<span style="display:inline-block;border:1px solid ' . esc_attr($c[2]) . ';background:' . esc_attr($c[1]) . ';color:' . esc_attr($c[0]) . ';border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;">' . esc_html($label) . '</span>';
+}
+
+function geo_saas_priority_tone($priority) {
+    if ($priority === 'high') {
+        return array('Yüksek', 'critical');
+    }
+    if ($priority === 'medium') {
+        return array('Orta', 'warning');
+    }
+    return array('Düşük', 'success');
+}
+
+function geo_saas_severity_tone($severity) {
+    if ($severity === 'critical') {
+        return array('Kritik', 'critical');
+    }
+    if ($severity === 'warning') {
+        return array('Uyarı', 'warning');
+    }
+    return array('Bilgi', 'info');
+}
+
+function geo_saas_render_copilot_panel() {
+    ?>
+    <style>
+        .geo-saas-copilot { max-width: 1120px; }
+        .geo-saas-copilot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 12px; }
+        .geo-saas-copilot-card { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 14px; }
+        .geo-saas-copilot-card h3 { margin: 0 0 8px; font-size: 14px; }
+        .geo-saas-copilot-muted { color: #646970; font-size: 13px; }
+        .geo-saas-copilot-list { margin: 10px 0 0; }
+        .geo-saas-copilot-list li { margin-bottom: 8px; }
+        .geo-saas-copilot-query { display:inline-block; margin: 4px 4px 0 0; padding: 2px 7px; border-radius: 999px; background:#e0f2fe; color:#0369a1; font-size: 11px; }
+        .geo-saas-copilot-section { display:block; margin-top: 5px; padding: 5px 7px; border-radius: 4px; background:#f6f7f7; color:#3c434a; font-size: 12px; }
+    </style>
+    <section class="geo-saas-copilot">
+        <h2>AI Site Copilot</h2>
+        <p class="geo-saas-copilot-muted">Bu panel canlı siteyi otomatik değiştirmez. GEO SaaS ölçümünüzü WordPress içinde teşhis ve içerik aksiyonlarına çevirir.</p>
+    <?php
+
+    if (!geo_saas_is_active()) {
+        echo '<div class="notice notice-warning inline"><p>Copilot için önce API adresi, Tenant ID, Edge Anahtarı ve Etkin ayarı tamamlanmalıdır.</p></div></section>';
+        return;
+    }
+
+    $coaching_payload = geo_saas_get_coaching();
+    if (!$coaching_payload || empty($coaching_payload['coaching']) || !is_array($coaching_payload['coaching'])) {
+        echo '<div class="notice notice-warning inline"><p>Copilot verisi alınamadı. API adresi, tenant ve edge anahtarını kontrol edin; ilk atıf taraması henüz bitmemiş olabilir.</p></div></section>';
+        return;
+    }
+
+    $coaching   = $coaching_payload['coaching'];
+    $diagnosis  = isset($coaching['diagnosis']) && is_array($coaching['diagnosis']) ? $coaching['diagnosis'] : array();
+    $reasons    = isset($diagnosis['reasons']) && is_array($diagnosis['reasons']) ? $diagnosis['reasons'] : array();
+    $actions    = isset($coaching['actions']) && is_array($coaching['actions']) ? $coaching['actions'] : array();
+    $failing    = isset($coaching['failingQueries']) && is_array($coaching['failingQueries']) ? $coaching['failingQueries'] : array();
+    $scan_ts    = !empty($coaching_payload['scannedAt']) ? strtotime((string) $coaching_payload['scannedAt']) : false;
+    $scanned_at = $scan_ts ? date_i18n('d.m.Y H:i', $scan_ts) : 'henüz tarama yok';
+    $score      = isset($coaching_payload['clientScore']) ? round((float) $coaching_payload['clientScore']) : 0;
+    ?>
+        <div class="geo-saas-copilot-grid">
+            <div class="geo-saas-copilot-card">
+                <h3><?php echo esc_html($diagnosis['title'] ?? 'Neden alıntılanmadınız?'); ?></h3>
+                <p><strong>AI görünürlük:</strong> %<?php echo esc_html((string) $score); ?> · <span class="geo-saas-copilot-muted">Son tarama: <?php echo esc_html($scanned_at); ?></span></p>
+                <p class="geo-saas-copilot-muted"><?php echo esc_html($diagnosis['summary'] ?? 'Ölçüm sonrası teşhis burada görünür.'); ?></p>
+                <?php if (!empty($reasons)) : ?>
+                    <ul class="geo-saas-copilot-list">
+                        <?php foreach (array_slice($reasons, 0, 5) as $reason) : ?>
+                            <?php list($label, $tone) = geo_saas_severity_tone($reason['severity'] ?? 'info'); ?>
+                            <li>
+                                <?php echo geo_saas_badge($label, $tone); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                                <strong><?php echo esc_html($reason['title'] ?? 'Teşhis'); ?></strong><br>
+                                <span class="geo-saas-copilot-muted"><?php echo esc_html($reason['evidence'] ?? ''); ?></span><br>
+                                <span class="geo-saas-copilot-muted"><?php echo esc_html($reason['explanation'] ?? ''); ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+                <?php if (!empty($failing)) : ?>
+                    <p><strong>En zayıf sorgular</strong></p>
+                    <?php foreach (array_slice($failing, 0, 5) as $item) : ?>
+                        <span class="geo-saas-copilot-query"><?php echo esc_html(($item['query'] ?? '') . ' · %' . round((float) ($item['score'] ?? 0))); ?></span>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+
+            <div class="geo-saas-copilot-card">
+                <h3>Somut içerik aksiyonları</h3>
+                <?php if (empty($actions)) : ?>
+                    <p class="geo-saas-copilot-muted">Şimdilik aksiyon yok. Bir atıf taraması sonrası bu alan dolacaktır.</p>
+                <?php else : ?>
+                    <ol class="geo-saas-copilot-list">
+                        <?php foreach (array_slice($actions, 0, 5) as $action) : ?>
+                            <?php list($label, $tone) = geo_saas_priority_tone($action['priority'] ?? 'low'); ?>
+                            <li>
+                                <?php echo geo_saas_badge($label, $tone); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                                <strong><?php echo esc_html($action['title'] ?? 'Aksiyon'); ?></strong>
+                                <div class="geo-saas-copilot-muted"><?php echo esc_html($action['why'] ?? ''); ?></div>
+                                <div><?php echo esc_html($action['how'] ?? ''); ?></div>
+                                <?php foreach (array_slice((array) ($action['suggestedSections'] ?? array()), 0, 3) as $section) : ?>
+                                    <span class="geo-saas-copilot-section"><?php echo esc_html($section); ?></span>
+                                <?php endforeach; ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ol>
+                <?php endif; ?>
+                <p class="geo-saas-copilot-muted">Sonraki güvenli adım: bu önerilerden WordPress taslak içerik blokları üretmek ve yayınlamadan önce yönetici onayına sunmak.</p>
+            </div>
+        </div>
+    </section>
     <?php
 }
 
@@ -219,5 +358,6 @@ function geo_saas_settings_page() {
 register_deactivation_hook(__FILE__, function () {
     delete_transient('geo_saas_jsonld');
     delete_transient('geo_saas_llmstxt');
+    delete_transient('geo_saas_coaching');
     geo_saas_purge_page_cache();
 });
