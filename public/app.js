@@ -118,6 +118,411 @@ function chrome(show) {
   $('#topbar').classList.toggle('hidden', !show);
 }
 
+// ───────────────────────── Onboarding Wizard ─────────────────────────
+const INSTALL_METHODS = {
+  wordpress: 'WordPress',
+  cloudflare: 'Cloudflare',
+  manual: 'Manuel',
+};
+
+const WIZARD_STEPS = ['Site', 'İşletme', 'Rakipler', 'Kurulum', 'Tarama'];
+
+let onboardingPollTimer = null;
+const onboardingWizard = {
+  step: 1,
+  url: '',
+  normalizedUrl: '',
+  reachable: null,
+  businessName: '',
+  sector: '',
+  city: '',
+  competitors: [],
+  selectedCompetitorUrls: [],
+  installMethod: 'wordpress',
+  loading: false,
+  loadingCompetitors: false,
+  trackerId: '',
+  status: null,
+};
+
+function installMethodLabel(method) {
+  return INSTALL_METHODS[method] || INSTALL_METHODS.wordpress;
+}
+
+function normalizeWizardUrl(value) {
+  let url = String(value || '').trim();
+  if (!url) return '';
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  try {
+    const parsed = new URL(url);
+    parsed.hash = '';
+    return parsed.toString().replace(/\/$/, '');
+  } catch {
+    return url;
+  }
+}
+
+function domainLabel(url) {
+  try {
+    return new URL(normalizeWizardUrl(url)).hostname.replace(/^www\./, '');
+  } catch {
+    return String(url || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+  }
+}
+
+function wizardField({ label, name, value = '', type = 'text', placeholder = '', required = false }) {
+  return `<label class="block">
+    <span class="block text-xs text-gray-400 mb-1">${esc(label)}</span>
+    <input name="${esc(name)}" type="${esc(type)}" ${required ? 'required' : ''} value="${esc(value)}" placeholder="${esc(placeholder)}" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+  </label>`;
+}
+
+function wizardProgress() {
+  return `<div class="grid grid-cols-5 gap-2 mb-5">
+    ${WIZARD_STEPS.map((label, idx) => {
+      const n = idx + 1;
+      const active = onboardingWizard.step === n;
+      const done = onboardingWizard.step > n;
+      return `<div class="min-w-0 rounded-lg border px-2 py-2 ${active ? 'border-cyan-400/40 bg-cyan-500/10' : done ? 'border-emerald-400/20 bg-emerald-500/10' : 'border-white/10 bg-white/5'}">
+        <div class="text-[10px] uppercase text-gray-500">Adım ${n}</div>
+        <div class="text-xs font-semibold truncate ${active ? 'text-cyan-300' : done ? 'text-emerald-300' : 'text-gray-300'}">${esc(label)}</div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function onboardingWizardShell() {
+  return `
+    <section class="glass rounded-2xl p-5 mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-sm font-semibold text-white">Onboarding Wizard</h2>
+          <p class="text-xs text-gray-500 mt-1">Yeni siteyi doğrulayın, işletme profilini netleştirin ve ilk taramayı başlatın.</p>
+        </div>
+        <span class="text-[11px] rounded px-2 py-1 w-fit text-cyan-300 bg-cyan-500/10">5 kredi</span>
+      </div>
+      <div id="onboardingWizard"></div>
+    </section>`;
+}
+
+function validationNote() {
+  if (onboardingWizard.reachable === null) return '';
+  if (onboardingWizard.reachable) {
+    return `<div class="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/20 rounded-lg px-3 py-2">URL doğrulandı: ${esc(onboardingWizard.normalizedUrl)}</div>`;
+  }
+  return `<div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-400/20 rounded-lg px-3 py-2">URL biçimi geçerli, fakat site içeriği şu an okunamadı. Yine de devam edebilirsiniz.</div>`;
+}
+
+function selectedCompetitors() {
+  const selected = new Set(onboardingWizard.selectedCompetitorUrls);
+  return onboardingWizard.competitors.filter((c) => selected.has(c.url));
+}
+
+function competitorRows() {
+  if (onboardingWizard.loadingCompetitors) return spinner('Rakipler bulunuyor…');
+  if (!onboardingWizard.competitors.length) {
+    return `<div class="text-sm text-gray-500 bg-black/25 border border-white/5 rounded-xl p-4">Otomatik rakip bulunamadı. Manuel URL ekleyebilirsiniz.</div>`;
+  }
+  const selected = new Set(onboardingWizard.selectedCompetitorUrls);
+  return `<div class="space-y-2">
+    ${onboardingWizard.competitors.map((c) => `<label class="flex items-start gap-3 bg-black/25 border border-white/5 rounded-xl p-3">
+      <input type="checkbox" data-competitor-url="${esc(c.url)}" ${selected.has(c.url) ? 'checked' : ''} class="mt-1 accent-cyan-400">
+      <span class="min-w-0">
+        <span class="block text-sm text-gray-200 truncate">${esc(c.name || domainLabel(c.url))}</span>
+        <span class="block text-xs text-gray-500 truncate">${esc(c.url)}</span>
+      </span>
+    </label>`).join('')}
+  </div>`;
+}
+
+function statusBadge(state) {
+  const map = {
+    pending: 'text-cyan-300 bg-cyan-500/10',
+    running: 'text-amber-300 bg-amber-500/10',
+    completed: 'text-emerald-300 bg-emerald-500/10',
+    failed: 'text-red-300 bg-red-500/10',
+  };
+  return `<span class="text-xs rounded px-2 py-1 ${map[state?.state] || map.pending}">${esc(state?.label || 'Bekliyor')}</span>`;
+}
+
+function wizardStepContent() {
+  if (onboardingWizard.step === 1) {
+    return `<form id="wizardUrlForm" class="space-y-4">
+      ${wizardField({ label: 'Site URL', name: 'url', type: 'url', value: onboardingWizard.url || onboardingWizard.normalizedUrl, placeholder: 'https://ornek-isletme.com', required: true })}
+      ${validationNote()}
+      <div class="flex justify-end">
+        <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-5 py-2 rounded-lg text-sm" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Doğrulanıyor…' : 'Doğrula ve devam et'}</button>
+      </div>
+    </form>`;
+  }
+
+  if (onboardingWizard.step === 2) {
+    return `<form id="wizardBusinessForm" class="space-y-4">
+      <div class="grid sm:grid-cols-3 gap-3">
+        ${wizardField({ label: 'İşletme adı', name: 'businessName', value: onboardingWizard.businessName, placeholder: 'Acme Diş Kliniği', required: true })}
+        ${wizardField({ label: 'Sektör', name: 'sector', value: onboardingWizard.sector, placeholder: 'diş kliniği', required: true })}
+        ${wizardField({ label: 'Şehir', name: 'city', value: onboardingWizard.city, placeholder: 'İstanbul', required: true })}
+      </div>
+      <div class="flex items-center justify-between gap-3">
+        <button type="button" data-wizard-back class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Geri</button>
+        <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-5 py-2 rounded-lg text-sm">Rakipleri bul</button>
+      </div>
+    </form>`;
+  }
+
+  if (onboardingWizard.step === 3) {
+    return `<div class="space-y-4">
+      ${competitorRows()}
+      <form id="manualCompetitorForm" class="flex gap-2">
+        <input name="url" type="url" placeholder="https://rakip-site.com" class="flex-1 min-w-0 bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+        <button class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 rounded-lg">Ekle</button>
+      </form>
+      <div class="flex items-center justify-between gap-3">
+        <button type="button" data-wizard-back class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Geri</button>
+        <button type="button" id="wizardCompetitorNext" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-5 py-2 rounded-lg text-sm">Kurulum seç</button>
+      </div>
+    </div>`;
+  }
+
+  if (onboardingWizard.step === 4) {
+    return `<div class="space-y-4">
+      <div class="grid sm:grid-cols-3 gap-2" id="installMethodChoices">
+        ${Object.entries(INSTALL_METHODS).map(([key, label]) => {
+          const active = onboardingWizard.installMethod === key;
+          return `<button type="button" data-install-method="${key}" class="btn text-left rounded-lg border px-4 py-3 ${active ? 'bg-cyan-500/15 text-cyan-300 border-cyan-400/20' : 'bg-white/5 text-gray-300 border-white/10'}">
+            <span class="block text-sm font-semibold">${esc(label)}</span>
+            <span class="block text-xs text-gray-500 mt-1">${key === 'wordpress' ? 'Eklenti ile bağlanır' : key === 'cloudflare' ? 'Worker üzerinden bağlanır' : 'API çıktıları manuel alınır'}</span>
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="bg-black/25 border border-white/5 rounded-xl p-4 text-sm">
+        <div class="text-gray-400 mb-2">Özet</div>
+        <div class="grid sm:grid-cols-2 gap-2 text-xs">
+          <div class="text-gray-300 truncate">Site: ${esc(onboardingWizard.normalizedUrl || onboardingWizard.url)}</div>
+          <div class="text-gray-300 truncate">İşletme: ${esc(onboardingWizard.businessName)}</div>
+          <div class="text-gray-300 truncate">Sektör/şehir: ${esc([onboardingWizard.sector, onboardingWizard.city].filter(Boolean).join(' · '))}</div>
+          <div class="text-gray-300 truncate">Rakip: ${selectedCompetitors().length || 0} seçili</div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-3">
+        <button type="button" data-wizard-back class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Geri</button>
+        <button type="button" id="wizardSubmit" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-5 py-2 rounded-lg text-sm" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Başlatılıyor…' : 'Onboarding başlat'}</button>
+      </div>
+    </div>`;
+  }
+
+  const status = onboardingWizard.status;
+  return `<div class="space-y-4">
+    <div class="bg-black/25 border border-white/5 rounded-xl p-4">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <div class="text-sm font-semibold text-white">İlk tarama durumu</div>
+          <div class="text-xs text-gray-500 mt-1">${esc(onboardingWizard.normalizedUrl || onboardingWizard.url)}</div>
+        </div>
+        ${statusBadge(status?.scan)}
+      </div>
+      <div class="grid sm:grid-cols-3 gap-3 text-xs">
+        <div class="rounded-lg bg-white/5 border border-white/5 p-3"><div class="text-gray-500">Onboarding</div><div class="text-gray-200 mt-1">${esc(status?.onboarding?.label || 'Bekliyor')}</div></div>
+        <div class="rounded-lg bg-white/5 border border-white/5 p-3"><div class="text-gray-500">İlk tarama</div><div class="text-gray-200 mt-1">${esc(status?.scan?.label || 'Bekliyor')}</div></div>
+        <div class="rounded-lg bg-white/5 border border-white/5 p-3"><div class="text-gray-500">Skor</div><div class="text-gray-200 mt-1">${status?.latestMetric ? pct(status.latestMetric.score) : '—'}</div></div>
+      </div>
+      ${status?.tenant ? `<a href="#/tenant/${status.tenant.id}" class="btn inline-block mt-4 bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Site detayına git</a>` : ''}
+      ${status?.onboarding?.errorLog ? `<div class="mt-3 text-xs text-red-300 bg-red-500/10 border border-red-400/20 rounded-lg p-3 whitespace-pre-wrap">${esc(status.onboarding.errorLog)}</div>` : ''}
+    </div>
+    <button type="button" id="wizardReset" class="btn text-sm text-cyan-300 hover:text-cyan-200">Yeni site ekle</button>
+  </div>`;
+}
+
+function renderOnboardingWizard() {
+  const el = $('#onboardingWizard');
+  if (!el) return;
+  el.innerHTML = `${wizardProgress()}${wizardStepContent()}`;
+  wireOnboardingWizard();
+}
+
+async function validateWizardUrl() {
+  onboardingWizard.loading = true;
+  onboardingWizard.reachable = null;
+  renderOnboardingWizard();
+  try {
+    const result = await api('/api/tenants/validate-url', {
+      method: 'POST',
+      body: { url: onboardingWizard.url },
+    });
+    onboardingWizard.normalizedUrl = result.url;
+    onboardingWizard.reachable = result.reachable;
+    onboardingWizard.businessName ||= result.profile?.businessName || '';
+    onboardingWizard.sector ||= result.profile?.sector || '';
+    onboardingWizard.city ||= result.profile?.city || '';
+    onboardingWizard.step = 2;
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  onboardingWizard.loading = false;
+  renderOnboardingWizard();
+}
+
+async function discoverWizardCompetitors() {
+  onboardingWizard.loadingCompetitors = true;
+  renderOnboardingWizard();
+  try {
+    const result = await api('/api/tenants/discover-competitors', {
+      method: 'POST',
+      body: {
+        url: onboardingWizard.normalizedUrl || onboardingWizard.url,
+        businessName: onboardingWizard.businessName,
+        sector: onboardingWizard.sector,
+        city: onboardingWizard.city,
+      },
+    });
+    onboardingWizard.competitors = (result.competitors || []).map((c) => ({
+      name: c.name || domainLabel(c.url),
+      url: normalizeWizardUrl(c.url),
+    })).filter((c) => c.url);
+    onboardingWizard.selectedCompetitorUrls = onboardingWizard.competitors.map((c) => c.url);
+  } catch (err) {
+    onboardingWizard.competitors = [];
+    onboardingWizard.selectedCompetitorUrls = [];
+    toast(err.message, 'error');
+  }
+  onboardingWizard.loadingCompetitors = false;
+  renderOnboardingWizard();
+}
+
+async function submitOnboardingWizard() {
+  onboardingWizard.loading = true;
+  renderOnboardingWizard();
+  try {
+    const result = await api('/api/tenants', {
+      method: 'POST',
+      body: {
+        url: onboardingWizard.normalizedUrl || onboardingWizard.url,
+        businessName: onboardingWizard.businessName,
+        sector: onboardingWizard.sector,
+        city: onboardingWizard.city,
+        competitors: selectedCompetitors(),
+        competitorsReviewed: true,
+        installMethod: onboardingWizard.installMethod,
+      },
+    });
+    onboardingWizard.trackerId = result.trackerId || '';
+    onboardingWizard.step = 5;
+    onboardingWizard.status = null;
+    toast('Onboarding başlatıldı.', 'ok');
+    loadOperations();
+    pollTenants();
+    pollOnboardingStatus();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  onboardingWizard.loading = false;
+  refreshCredits();
+  renderOnboardingWizard();
+}
+
+async function pollOnboardingStatus() {
+  clearTimeout(onboardingPollTimer);
+  if (!onboardingWizard.trackerId) return;
+  try {
+    onboardingWizard.status = await api(`/api/tenants/onboarding/${onboardingWizard.trackerId}`);
+    renderOnboardingWizard();
+    if (onboardingWizard.status?.scan?.state === 'completed') {
+      await loadTenants();
+      await loadOperations();
+      return;
+    }
+    if (onboardingWizard.status?.scan?.state !== 'failed') {
+      onboardingPollTimer = setTimeout(pollOnboardingStatus, 4000);
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+function resetOnboardingWizard() {
+  clearTimeout(onboardingPollTimer);
+  Object.assign(onboardingWizard, {
+    step: 1,
+    url: '',
+    normalizedUrl: '',
+    reachable: null,
+    businessName: '',
+    sector: '',
+    city: '',
+    competitors: [],
+    selectedCompetitorUrls: [],
+    installMethod: 'wordpress',
+    loading: false,
+    loadingCompetitors: false,
+    trackerId: '',
+    status: null,
+  });
+  renderOnboardingWizard();
+}
+
+function wireOnboardingWizard() {
+  $('#wizardUrlForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    onboardingWizard.url = new FormData(e.target).get('url');
+    validateWizardUrl();
+  });
+
+  $('#wizardBusinessForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    onboardingWizard.businessName = data.businessName;
+    onboardingWizard.sector = data.sector;
+    onboardingWizard.city = data.city;
+    onboardingWizard.step = 3;
+    renderOnboardingWizard();
+    discoverWizardCompetitors();
+  });
+
+  $('#manualCompetitorForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const url = normalizeWizardUrl(new FormData(e.target).get('url'));
+    if (!url) return;
+    if (!onboardingWizard.competitors.some((c) => c.url === url)) {
+      onboardingWizard.competitors.push({ name: domainLabel(url), url });
+    }
+    if (!onboardingWizard.selectedCompetitorUrls.includes(url)) {
+      onboardingWizard.selectedCompetitorUrls.push(url);
+    }
+    renderOnboardingWizard();
+  });
+
+  document.querySelectorAll('[data-competitor-url]').forEach((input) => {
+    input.addEventListener('change', () => {
+      const url = input.dataset.competitorUrl;
+      const selected = new Set(onboardingWizard.selectedCompetitorUrls);
+      if (input.checked) selected.add(url);
+      else selected.delete(url);
+      onboardingWizard.selectedCompetitorUrls = [...selected];
+    });
+  });
+
+  document.querySelectorAll('[data-install-method]').forEach((btn) => {
+    btn.onclick = () => {
+      onboardingWizard.installMethod = btn.dataset.installMethod;
+      renderOnboardingWizard();
+    };
+  });
+
+  document.querySelectorAll('[data-wizard-back]').forEach((btn) => {
+    btn.onclick = () => {
+      onboardingWizard.step = Math.max(1, onboardingWizard.step - 1);
+      renderOnboardingWizard();
+    };
+  });
+
+  $('#wizardCompetitorNext')?.addEventListener('click', () => {
+    onboardingWizard.step = 4;
+    renderOnboardingWizard();
+  });
+  $('#wizardSubmit')?.addEventListener('click', submitOnboardingWizard);
+  $('#wizardReset')?.addEventListener('click', resetOnboardingWizard);
+}
+
 // ───────────────────────── Kredi rozeti ─────────────────────────
 async function refreshCredits() {
   try {
@@ -187,34 +592,266 @@ async function renderDashboard() {
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-xl font-bold text-white">Siteleriniz</h1>
     </div>
-    <div class="glass rounded-2xl p-5 mb-6">
-      <label class="block text-sm text-gray-300 mb-2">Yeni site ekle (GEO optimizasyonu başlat)</label>
-      <form id="onboardForm" class="flex gap-2">
-        <input name="url" type="url" required placeholder="https://ornek-isletme.com" class="flex-1 bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
-        <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-5 rounded-lg text-sm">Ekle</button>
-      </form>
-      <p class="text-xs text-gray-500 mt-2">Onboarding asenkrondur — site tipi belirlenir, JSON-LD + llms.txt üretilir, rakipler keşfedilir. Birkaç dakika sürebilir (5 kredi).</p>
-    </div>
+    ${onboardingWizardShell()}
     <div id="operationList" class="mb-6">${spinner('Son işlemler yükleniyor…')}</div>
     <div id="tenantList">${spinner()}</div>`;
 
-  $('#onboardForm').onsubmit = async (e) => {
-    e.preventDefault();
-    const url = new FormData(e.target).get('url');
-    const btn = e.target.querySelector('button');
-    btn.disabled = true;
-    try {
-      await api('/api/tenants', { method: 'POST', body: { url } });
-      toast('Onboarding kuyruğa alındı. Liste birkaç dakika içinde güncellenecek.', 'ok');
-      e.target.reset();
-      loadOperations();
-      pollTenants();
-    } catch (err) { toast(err.message, 'error'); }
-    btn.disabled = false; refreshCredits();
-  };
-
+  renderOnboardingWizard();
   loadOperations();
   loadTenants();
+}
+
+// ───────────────────────── Görünüm: Billing ─────────────────────────
+const PLAN_ORDER = { FREE: 0, PRO: 1, AGENCY: 2 };
+
+function tryPrice(value, currency = 'TRY') {
+  const amount = Number(value || 0);
+  try {
+    return new Intl.NumberFormat('tr-TR', { style: 'currency', currency }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`;
+  }
+}
+
+function planTone(plan, currentPlan) {
+  if (plan === currentPlan) return 'text-emerald-300 bg-emerald-500/10 border-emerald-400/20';
+  if ((PLAN_ORDER[plan] || 0) < (PLAN_ORDER[currentPlan] || 0)) return 'text-gray-400 bg-white/5 border-white/10';
+  return 'text-cyan-300 bg-cyan-500/10 border-cyan-400/20';
+}
+
+function paymentStatus(status) {
+  if (status === 'PAID') return { text: 'Ödendi', cls: 'text-emerald-300 bg-emerald-500/10' };
+  if (status === 'FAILED') return { text: 'Başarısız', cls: 'text-red-300 bg-red-500/10' };
+  return { text: 'Bekliyor', cls: 'text-cyan-300 bg-cyan-500/10' };
+}
+
+function billingPackageCard(pkg, { currentPlan, mode }) {
+  const targetPlan = pkg.plan || null;
+  const alreadyCovered = targetPlan && (PLAN_ORDER[currentPlan] || 0) >= (PLAN_ORDER[targetPlan] || 0);
+  const buttonText = targetPlan
+    ? (alreadyCovered ? (currentPlan === targetPlan ? 'Mevcut plan' : 'Planınız daha yüksek') : `${targetPlan} plana geç`)
+    : 'Kredi satın al';
+  return `
+    <div class="glass rounded-2xl p-5 flex flex-col min-h-[190px]">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <div class="text-sm font-semibold text-white">${esc(pkg.name)}</div>
+          <div class="text-xs text-gray-500 mt-1">${targetPlan ? `${esc(targetPlan)} plan + ${pkg.credits} kredi` : `${pkg.credits} kullanım kredisi`}</div>
+        </div>
+        ${targetPlan ? `<span class="text-[11px] rounded px-2 py-1 border ${planTone(targetPlan, currentPlan)}">${esc(targetPlan)}</span>` : '<span class="text-[11px] rounded px-2 py-1 text-cyan-300 bg-cyan-500/10 border border-cyan-400/20">Kredi</span>'}
+      </div>
+      <div class="text-2xl font-bold text-white mt-1">${tryPrice(pkg.priceTRY)}</div>
+      <div class="text-xs text-gray-500 mt-1">${mode === 'plan' ? 'Plan yükseltmesi ödeme onayı sonrası aktif olur.' : 'Krediler ödeme onayı sonrası bakiyeye eklenir.'}</div>
+      <button type="button" data-checkout-package="${esc(pkg.id)}" class="btn mt-auto bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed" ${alreadyCovered ? 'disabled' : ''}>${esc(buttonText)}</button>
+    </div>`;
+}
+
+function planCard(plan, currentPlan, packages) {
+  if (plan === 'FREE') {
+    return `
+      <div class="glass rounded-2xl p-5 min-h-[190px]">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div>
+            <div class="text-sm font-semibold text-white">FREE</div>
+            <div class="text-xs text-gray-500 mt-1">Başlangıç planı</div>
+          </div>
+          <span class="text-[11px] rounded px-2 py-1 border ${planTone('FREE', currentPlan)}">${currentPlan === 'FREE' ? 'Mevcut' : 'Alt plan'}</span>
+        </div>
+        <div class="text-2xl font-bold text-white">₺0</div>
+        <div class="text-xs text-gray-500 mt-1">Temel kullanım ve deneme kredileri.</div>
+      </div>`;
+  }
+  const pkg = packages.find((item) => item.plan === plan);
+  return pkg ? billingPackageCard(pkg, { currentPlan, mode: 'plan' }) : '';
+}
+
+function creditHistoryRows(rows = []) {
+  if (!rows.length) return '<div class="text-sm text-gray-500 py-6">Henüz kredi hareketi yok.</div>';
+  return rows.map((row) => {
+    const positive = Number(row.amount) > 0;
+    return `<div class="flex items-center justify-between gap-3 py-3 border-b border-white/5 last:border-0">
+      <div class="min-w-0">
+        <div class="text-sm text-gray-200 truncate">${esc(row.reason || 'Kredi hareketi')}</div>
+        <div class="text-[11px] text-gray-500">${dateTR(row.createdAt)}</div>
+      </div>
+      <div class="text-sm font-semibold ${positive ? 'text-emerald-300' : 'text-red-300'}">${positive ? '+' : ''}${esc(row.amount)} kredi</div>
+    </div>`;
+  }).join('');
+}
+
+function reservationRows(rows = []) {
+  if (!rows.length) return '<div class="text-sm text-gray-500 py-6">Henüz rezervasyon yok.</div>';
+  return rows.map((row) => {
+    const s = reservationStatus(row.status);
+    return `<div class="flex items-center justify-between gap-3 py-3 border-b border-white/5 last:border-0">
+      <div class="min-w-0">
+        <div class="text-sm text-gray-200 truncate">${esc(operationLabel(row.operation))}</div>
+        <div class="text-[11px] text-gray-500 truncate">${esc(row.reason || '')} · ${dateTR(row.createdAt)}</div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs text-gray-400">${row.amount} kredi</span>
+        <span class="text-[11px] rounded px-2 py-0.5 ${s.cls}">${s.text}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function paymentRows(rows = [], packages = []) {
+  if (!rows.length) return '<div class="text-sm text-gray-500 py-6">Henüz ödeme kaydı yok.</div>';
+  const packageNames = Object.fromEntries(packages.map((pkg) => [pkg.id, pkg.name]));
+  return rows.map((row) => {
+    const s = paymentStatus(row.status);
+    return `<div class="flex items-center justify-between gap-3 py-3 border-b border-white/5 last:border-0">
+      <div class="min-w-0">
+        <div class="text-sm text-gray-200 truncate">${esc(packageNames[row.packageId] || row.packageId)}</div>
+        <div class="text-[11px] text-gray-500">${dateTR(row.paidAt || row.createdAt)}</div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs text-gray-400">${tryPrice(row.amount, row.currency || 'TRY')}</span>
+        <span class="text-[11px] rounded px-2 py-0.5 ${s.cls}">${s.text}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function mountCheckoutForm(html) {
+  document.getElementById('iyzicoCheckoutHost')?.remove();
+  const host = document.createElement('div');
+  host.id = 'iyzicoCheckoutHost';
+  host.innerHTML = html;
+  document.body.appendChild(host);
+  host.querySelectorAll('script').forEach((oldScript) => {
+    const script = document.createElement('script');
+    [...oldScript.attributes].forEach((attr) => script.setAttribute(attr.name, attr.value));
+    script.text = oldScript.textContent || '';
+    oldScript.replaceWith(script);
+  });
+}
+
+async function startCheckout(packageId, btn) {
+  btn.disabled = true;
+  const original = btn.textContent;
+  btn.textContent = 'Checkout açılıyor…';
+  try {
+    const result = await api('/api/v1/billing/checkout', {
+      method: 'POST',
+      body: { packageId },
+    });
+    if (result.checkoutUrl) {
+      window.location.href = result.checkoutUrl;
+      return;
+    }
+    if (result.checkoutFormContent) {
+      mountCheckoutForm(result.checkoutFormContent);
+      toast('Checkout formu açıldı.', 'ok');
+      return;
+    }
+    toast('Ödeme sağlayıcısı checkout adresi döndürmedi.', 'error');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  btn.disabled = false;
+  btn.textContent = original;
+}
+
+async function renderBilling() {
+  chrome(true); refreshCredits();
+  view().innerHTML = `${spinner('Billing yükleniyor…')}`;
+  let data;
+  try {
+    data = await api('/api/v1/billing/status');
+  } catch (err) {
+    view().innerHTML = `<div class="text-red-300">${esc(err.message)}</div>`;
+    return;
+  }
+
+  const packages = data.packages || [];
+  const creditPackages = packages.filter((pkg) => !pkg.plan);
+  const planPackages = packages.filter((pkg) => pkg.plan);
+  const currentPlan = data.workspace?.plan || 'FREE';
+
+  view().innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-xl font-bold text-white">Billing</h1>
+        <div class="text-sm text-gray-500 mt-1">${esc(data.workspace?.name || 'Workspace')}</div>
+      </div>
+      <div class="glass rounded-2xl px-5 py-4 min-w-[220px]">
+        <div class="text-xs text-gray-500">Mevcut bakiye</div>
+        <div class="text-2xl font-bold text-white mt-1">${esc(data.workspace?.credits ?? 0)} kredi</div>
+        <div class="text-xs text-cyan-300 mt-1">${esc(currentPlan)} plan</div>
+      </div>
+    </div>
+
+    <section class="mb-7">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <h2 class="text-sm font-semibold text-white">Kredi paketleri</h2>
+      </div>
+      <div class="grid md:grid-cols-2 gap-4">
+        ${creditPackages.map((pkg) => billingPackageCard(pkg, { currentPlan, mode: 'credits' })).join('') || '<div class="text-sm text-gray-500">Kredi paketi yok.</div>'}
+      </div>
+    </section>
+
+    <section class="mb-7">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <h2 class="text-sm font-semibold text-white">Plan yükseltme</h2>
+      </div>
+      <div class="grid md:grid-cols-3 gap-4">
+        ${['FREE', 'PRO', 'AGENCY'].map((plan) => planCard(plan, currentPlan, planPackages)).join('')}
+      </div>
+    </section>
+
+    <section class="grid lg:grid-cols-3 gap-4">
+      <div class="glass rounded-2xl p-5">
+        <div class="text-sm font-semibold text-white mb-3">Kredi geçmişi</div>
+        ${creditHistoryRows(data.recentTransactions || [])}
+      </div>
+      <div class="glass rounded-2xl p-5">
+        <div class="text-sm font-semibold text-white mb-3">Kredi rezervasyonları</div>
+        ${reservationRows(data.recentReservations || [])}
+      </div>
+      <div class="glass rounded-2xl p-5">
+        <div class="text-sm font-semibold text-white mb-3">Ödeme geçmişi</div>
+        ${paymentRows(data.recentPayments || [], packages)}
+      </div>
+    </section>`;
+
+  view().querySelectorAll('[data-checkout-package]').forEach((btn) => {
+    btn.onclick = () => startCheckout(btn.dataset.checkoutPackage, btn);
+  });
+}
+
+function renderBillingResult(statusRaw) {
+  const authed = Boolean(store.token);
+  chrome(authed);
+  if (authed) refreshCredits();
+  const status = String(statusRaw || '').toLowerCase();
+  const result = status === 'success'
+    ? {
+        title: 'Ödeme başarılı',
+        text: 'Ödeme doğrulandı. Kredi ve plan hakları hesabınıza tanımlandı.',
+        cls: 'text-emerald-300 bg-emerald-500/10 border-emerald-400/20',
+      }
+    : status === 'failure'
+      ? {
+          title: 'Ödeme başarısız',
+          text: 'Ödeme tamamlanamadı. Kartınızdan ücret alındığını düşünüyorsanız ödeme geçmişini kontrol edin.',
+          cls: 'text-red-300 bg-red-500/10 border-red-400/20',
+        }
+      : {
+          title: 'Ödeme doğrulanıyor',
+          text: 'Ödeme sonucu şu anda kesinleşmedi. Başarılı bildirim ulaştığında haklar otomatik tanımlanır.',
+          cls: 'text-amber-300 bg-amber-500/10 border-amber-400/20',
+        };
+  view().innerHTML = `
+    <div class="max-w-xl mx-auto mt-12 glass rounded-2xl p-6 border ${result.cls}">
+      <div class="text-xl font-bold text-white">${esc(result.title)}</div>
+      <p class="text-sm text-gray-400 mt-2">${esc(result.text)}</p>
+      <div class="flex flex-wrap gap-2 mt-5">
+        ${authed ? '<a href="#/billing" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Billing ekranına dön</a>' : '<a href="#/login" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>'}
+        ${authed ? '<a href="#/dashboard" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Panele dön</a>' : ''}
+      </div>
+    </div>`;
 }
 
 async function loadTenants() {
@@ -298,6 +935,7 @@ function pollTenants() {
 function tenantCard(t) {
   const kws = (t.industryKeywords || []).slice(0, 3).join(', ');
   const rating = typeof t.googleRating === 'number' ? `⭐ ${t.googleRating} (${t.googleReviewCount || 0})` : '';
+  const meta = [t.sector, t.city, t.installMethod ? installMethodLabel(t.installMethod) : ''].filter(Boolean).join(' · ');
   return `
     <a href="#/tenant/${t.id}" class="btn glass rounded-2xl p-5 block hover:border-cyan-400/40">
       <div class="flex items-start justify-between gap-2">
@@ -305,6 +943,7 @@ function tenantCard(t) {
         <span class="text-[10px] uppercase tracking-wide text-cyan-300 bg-cyan-500/10 rounded px-2 py-0.5 whitespace-nowrap">${esc(t.businessType)}</span>
       </div>
       <div class="text-xs text-gray-500 mt-1 truncate">${esc(t.url)}</div>
+      ${meta ? `<div class="text-xs text-gray-400 mt-3 truncate">${esc(meta)}</div>` : ''}
       <div class="text-xs text-gray-400 mt-3">${esc(kws)}</div>
       <div class="text-xs text-amber-300/80 mt-1">${rating}</div>
     </a>`;
@@ -358,6 +997,9 @@ async function renderTenant(id) {
       <div class="glass rounded-2xl p-5">
         <div class="text-sm font-semibold text-white mb-3">Sinyaller</div>
         <div class="space-y-2 text-sm">
+          <div class="flex justify-between gap-3"><span class="text-gray-400">Sektör</span><span class="text-gray-200 text-right">${esc(tenant.sector || '—')}</span></div>
+          <div class="flex justify-between gap-3"><span class="text-gray-400">Şehir</span><span class="text-gray-200 text-right">${esc(tenant.city || '—')}</span></div>
+          <div class="flex justify-between gap-3"><span class="text-gray-400">Kurulum</span><span class="text-gray-200 text-right">${esc(tenant.installMethod ? installMethodLabel(tenant.installMethod) : '—')}</span></div>
           <div class="flex justify-between"><span class="text-gray-400">Google puanı</span><span class="text-amber-300">${typeof tenant.googleRating === 'number' ? `${tenant.googleRating} ⭐ (${tenant.googleReviewCount || 0})` : '—'}</span></div>
           <div class="flex justify-between"><span class="text-gray-400">Duygu skoru</span><span class="text-gray-200">${senti}</span></div>
           <div class="flex justify-between"><span class="text-gray-400">SSS (FAQ) sayısı</span><span class="text-gray-200">${faqCount}</span></div>
@@ -634,7 +1276,9 @@ function setInstallTab(activeTab, tenant, latestRawKey) {
 }
 
 function wireInjectorSetup(tenant) {
-  let activeTab = 'wordpress';
+  let activeTab = ['wordpress', 'cloudflare', 'manual'].includes(tenant.installMethod)
+    ? tenant.installMethod
+    : 'wordpress';
   let latestRawKey = '';
   const keyPanel = $('#edgeKeyPanel');
 
@@ -697,7 +1341,10 @@ function wireInjectorSetup(tenant) {
 // ───────────────────────── Router ─────────────────────────
 function route() {
   const h = location.hash || '';
+  const billingResult = h.match(/^#\/billing\/result\/([^/?#]+)/);
+  if (billingResult) return renderBillingResult(decodeURIComponent(billingResult[1]));
   if (!store.token) { renderAuth('login'); return; }
+  if (h.startsWith('#/billing')) return renderBilling();
   const m = h.match(/^#\/tenant\/(.+)$/);
   if (m) return renderTenant(m[1]);
   if (h.startsWith('#/login')) { location.hash = '#/dashboard'; return; }

@@ -78,6 +78,9 @@ model Tenant {
   name                    String
   url                     String
   businessType            BusinessType @default(Organization)
+  sector                  String?
+  city                    String?
+  installMethod           String?
   industryKeywords        String[]
   competitors             String[]     @default([])
   trackedQueries          String[]     @default([]) // marka-nötr Türkçe atıf sorguları (LLM üretir, stabil)
@@ -145,13 +148,18 @@ model JobQueueTracker {
   id        String    @id @default(cuid())
   tenantId  String?
   tenant    Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
   jobType   JobType
   status    JobStatus @default(PENDING)
+  context   String?
   errorLog  String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
   @@index([tenantId])
+  @@index([workspaceId])
+  @@index([context])
   @@index([status])
 }
 
@@ -253,6 +261,7 @@ model Workspace {
   creditLogs CreditLog[]
   payments   Payment[]
   creditReservations CreditReservation[]
+  jobs        JobQueueTracker[]
 }
 
 /// Kredi işlem kaydı (denetim/audit). amount: +ekleme, -harcama.

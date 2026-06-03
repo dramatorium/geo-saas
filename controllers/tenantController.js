@@ -8,8 +8,12 @@
 import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../services/queue/index.js';
+import { onboardFromUrl } from '../services/onboarding.js';
+import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import logger from '../services/logger.js';
 import { releaseCreditReservation } from '../services/billing/creditService.js';
+
+const INSTALL_METHODS = new Set(['wordpress', 'cloudflare', 'manual']);
 
 async function releaseRequestReservation(req, reason) {
   const reservationId = req.creditReservation?.id;
@@ -17,21 +21,196 @@ async function releaseRequestReservation(req, reason) {
   await releaseCreditReservation(reservationId, reason);
 }
 
-/** POST /api/tenants  { url }  -> onboarding işini kuyruğa alır (202). */
+function cleanText(value, max = 160) {
+  return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
+}
+
+function normalizeSiteUrl(input) {
+  let value = cleanText(input, 2048);
+  if (!value) {
+    throw new AppError('Field "url" is required and must be a non-empty string.', 400);
+  }
+  if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new AppError(`Field "url" is not a valid URL: "${value}".`, 400);
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new AppError('Field "url" must use http or https.', 400);
+  }
+  parsed.hash = '';
+  return parsed.toString().replace(/\/$/, '');
+}
+
+function hostnameName(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return cleanText(url, 120);
+  }
+}
+
+function normalizeCompetitors(value) {
+  const raw = Array.isArray(value) ? value : [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    const candidateUrl = typeof item === 'string' ? item : item?.url;
+    let url;
+    try {
+      url = normalizeSiteUrl(candidateUrl);
+    } catch {
+      continue;
+    }
+    const domain = hostnameName(url);
+    if (!domain || seen.has(domain)) continue;
+    seen.add(domain);
+    out.push({
+      name: cleanText(typeof item === 'string' ? '' : item?.name, 120) || domain,
+      url,
+    });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+function normalizeOnboardingBody(body = {}) {
+  const url = normalizeSiteUrl(body.url);
+  const businessName = cleanText(body.businessName || body.name, 160);
+  const sector = cleanText(body.sector || body.industry || body.businessSector, 100);
+  const city = cleanText(body.city, 80);
+  const requestedMethod = cleanText(body.installMethod || body.setupMethod, 40).toLowerCase();
+  const installMethod = INSTALL_METHODS.has(requestedMethod) ? requestedMethod : 'wordpress';
+  const ownDomain = hostnameName(url);
+  const competitors = normalizeCompetitors(body.competitors)
+    .filter((competitor) => hostnameName(competitor.url) !== ownDomain);
+  const competitorsReviewed = body.competitorsReviewed === true;
+
+  return { url, businessName, sector, city, installMethod, competitors, competitorsReviewed };
+}
+
+function statusLabel(status) {
+  if (status === 'COMPLETED') return 'Tamamlandı';
+  if (status === 'ACTIVE') return 'Çalışıyor';
+  if (status === 'FAILED') return 'Başarısız';
+  if (status === 'PAUSED') return 'Duraklatıldı';
+  return 'Bekliyor';
+}
+
+function scanState({ onboarding, firstScan, latestMetric }) {
+  if (latestMetric) return { state: 'completed', label: 'Tamamlandı' };
+  const status = firstScan?.status || onboarding?.status;
+  if (status === 'FAILED' || status === 'PAUSED') return { state: 'failed', label: statusLabel(status) };
+  if (status === 'ACTIVE' || status === 'COMPLETED') return { state: 'running', label: 'Çalışıyor' };
+  return { state: 'pending', label: 'Bekliyor' };
+}
+
+/** POST /api/tenants/validate-url { url } -> URL biçimi + erişilebilirlik kontrolü. */
+export async function validateTenantUrl(req, res) {
+  const url = normalizeSiteUrl(req.body?.url);
+  const profile = await onboardFromUrl(url);
+  const detectedCity = detectLocation(profile.industryKeywords || []);
+  res.status(200).json({
+    error: false,
+    url: profile.websiteUrl || url,
+    reachable: Boolean(profile.fetched),
+    profile: {
+      businessName: profile.companyName || '',
+      sector: (profile.industryKeywords || []).find((kw) => kw !== detectedCity) || '',
+      city: detectedCity !== 'Türkiye' ? detectedCity : '',
+      industryKeywords: profile.industryKeywords || [],
+      businessType: profile.schemaType || 'Organization',
+    },
+  });
+}
+
+/** POST /api/tenants/discover-competitors -> otomatik rakip adayları. */
+export async function discoverTenantCompetitors(req, res) {
+  const input = normalizeOnboardingBody(req.body || {});
+  const keywords = [input.sector, input.city, input.businessName].filter(Boolean);
+  const competitors = await discoverCompetitors({
+    keywords: keywords.length ? keywords : ['genel iş'],
+    location: input.city || detectLocation(keywords),
+    clientUrl: input.url,
+  });
+  res.status(200).json({ error: false, competitors });
+}
+
+/** GET /api/tenants/onboarding/:trackerId -> onboarding + ilk tarama durumu. */
+export async function getOnboardingStatus(req, res) {
+  const tracker = await prisma.jobQueueTracker.findUnique({
+    where: { id: req.params.trackerId },
+    include: {
+      tenant: { select: { id: true, name: true, url: true, workspaceId: true, createdAt: true } },
+    },
+  });
+  if (!tracker) {
+    throw new AppError('Onboarding işi bulunamadı.', 404);
+  }
+  if (req.user?.role !== 'ADMIN') {
+    const workspaceId = req.user?.workspaceId;
+    const ownsTracker = tracker.workspaceId && workspaceId && tracker.workspaceId === workspaceId;
+    const ownsTenant = tracker.tenant?.workspaceId && workspaceId && tracker.tenant.workspaceId === workspaceId;
+    if (!ownsTracker && !ownsTenant) {
+      throw new AppError('Bu onboarding durumuna erişiminiz yok.', 403);
+    }
+  }
+
+  let firstScan = null;
+  let latestMetric = null;
+  if (tracker.tenantId) {
+    [firstScan, latestMetric] = await Promise.all([
+      prisma.jobQueueTracker.findFirst({
+        where: { tenantId: tracker.tenantId, jobType: 'CITATION_SCAN', context: 'FIRST_SCAN' },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.citationMetric.findFirst({
+        where: { tenantId: tracker.tenantId, scannedAt: { gte: tracker.createdAt } },
+        orderBy: { scannedAt: 'desc' },
+      }),
+    ]);
+  }
+
+  res.status(200).json({
+    error: false,
+    onboarding: {
+      id: tracker.id,
+      status: tracker.status,
+      label: statusLabel(tracker.status),
+      errorLog: tracker.errorLog,
+      createdAt: tracker.createdAt,
+      updatedAt: tracker.updatedAt,
+    },
+    firstScan: firstScan ? {
+      id: firstScan.id,
+      status: firstScan.status,
+      label: statusLabel(firstScan.status),
+      updatedAt: firstScan.updatedAt,
+    } : null,
+    scan: scanState({ onboarding: tracker, firstScan, latestMetric }),
+    latestMetric: latestMetric ? { score: latestMetric.score, scannedAt: latestMetric.scannedAt } : null,
+    tenant: tracker.tenant ? {
+      id: tracker.tenant.id,
+      name: tracker.tenant.name,
+      url: tracker.tenant.url,
+    } : null,
+  });
+}
+
+/** POST /api/tenants  { url, businessName, sector, city, competitors, installMethod }  -> onboarding işini kuyruğa alır (202). */
 export async function createTenant(req, res) {
   try {
-    const url = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
-    if (!url) {
-      throw new AppError('Field "url" is required and must be a non-empty string.', 400);
-    }
+    const input = normalizeOnboardingBody(req.body || {});
 
     const job = await enqueueOnboarding({
-      url,
+      ...input,
       workspaceId: req.user?.workspaceId || null,
       creditReservationId: req.creditReservation?.id || null,
     });
     logger.info('[api] onboarding kuyruğa alındı', {
-      url,
+      url: input.url,
       jobId: job.id,
       workspaceId: req.user?.workspaceId,
       creditReservationId: req.creditReservation?.id || null,
@@ -41,8 +220,9 @@ export async function createTenant(req, res) {
       error: false,
       message: 'Onboarding kuyruğa alındı. Tenant ve varlıklar asenkron oluşturulacak.',
       jobId: job.id,
+      trackerId: job.data?.trackerId || null,
       creditReservationId: req.creditReservation?.id || null,
-      url,
+      url: input.url,
     });
   } catch (err) {
     await releaseRequestReservation(req, `enqueue-failed:onboarding:${err.message}`);
@@ -89,6 +269,7 @@ export async function triggerScan(req, res) {
     const job = await enqueueCitationScan({
       tenantId: tenant.id,
       competitors: Array.isArray(req.body?.competitors) ? req.body.competitors : [],
+      workspaceId: req.user?.workspaceId || tenant.workspaceId || null,
       creditReservationId: req.creditReservation?.id || null,
     });
     res.status(202).json({
@@ -125,6 +306,7 @@ export async function triggerComparison(req, res) {
     const job = await enqueueComparison({
       tenantId: tenant.id,
       competitors,
+      workspaceId: req.user?.workspaceId || tenant.workspaceId || null,
       creditReservationId: req.creditReservation?.id || null,
     });
     res.status(202).json({
@@ -140,4 +322,13 @@ export async function triggerComparison(req, res) {
   }
 }
 
-export default { createTenant, listTenants, getTenant, triggerScan, triggerComparison };
+export default {
+  validateTenantUrl,
+  discoverTenantCompetitors,
+  getOnboardingStatus,
+  createTenant,
+  listTenants,
+  getTenant,
+  triggerScan,
+  triggerComparison,
+};

@@ -21,7 +21,9 @@ import {
 import logger from '../services/logger.js';
 
 function billingResultRedirect(status) {
-  if (!env.BILLING_RESULT_URL) return null;
+  if (!env.BILLING_RESULT_URL) {
+    return `${env.AUTH_PUBLIC_BASE_URL.replace(/\/$/, '')}/app.html#/billing/result/${encodeURIComponent(status)}`;
+  }
   try {
     const url = new URL(env.BILLING_RESULT_URL);
     url.searchParams.set('status', status);
@@ -68,16 +70,16 @@ export async function getStatus(req, res) {
   });
   if (!workspace) throw new AppError('Workspace bulunamadı.', 404);
 
-  const [recentTransactions, recentReservations] = await Promise.all([
+  const [recentTransactions, recentReservations, recentPayments] = await Promise.all([
     prisma.creditLog.findMany({
       where: { workspaceId },
       orderBy: { createdAt: 'desc' },
-      take: 5,
+      take: 25,
     }),
     prisma.creditReservation.findMany({
       where: { workspaceId },
       orderBy: { createdAt: 'desc' },
-      take: 10,
+      take: 25,
       select: {
         id: true,
         tenantId: true,
@@ -91,6 +93,22 @@ export async function getStatus(req, res) {
         releaseReason: true,
       },
     }),
+    prisma.payment.findMany({
+      where: { workspaceId },
+      orderBy: { createdAt: 'desc' },
+      take: 25,
+      select: {
+        id: true,
+        packageId: true,
+        amount: true,
+        currency: true,
+        status: true,
+        creditsGranted: true,
+        planGranted: true,
+        createdAt: true,
+        paidAt: true,
+      },
+    }),
   ]);
 
   res.status(200).json({
@@ -98,6 +116,7 @@ export async function getStatus(req, res) {
     workspace,
     recentTransactions,
     recentReservations,
+    recentPayments,
     packages: listBillingPackages(),
   });
 }

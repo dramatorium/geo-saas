@@ -7,6 +7,7 @@
 
 import prisma from '../../db/prisma.js';
 import { onboardFromUrl } from '../../onboarding.js';
+import { resolveSchemaType } from '../../boostEngine.js';
 import { enqueueAssetGeneration, enqueueCitationScan } from '../index.js';
 import { discoverCompetitors, detectLocation } from '../../analytics/discoveryEngine.js';
 import {
@@ -31,7 +32,95 @@ const BUSINESS_TYPES = new Set([
   'ProfessionalService', 'SoftwareApplication', 'Organization',
 ]);
 
-async function createOrUpdateWorkspaceTenant({ workspaceId, profile, businessType }) {
+function cleanText(value, max = 160) {
+  return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
+}
+
+function normalizeUrl(input) {
+  let value = cleanText(input, 2048);
+  if (!value) return '';
+  if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
+  try {
+    const parsed = new URL(value);
+    parsed.hash = '';
+    return parsed.toString().replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+}
+
+function normalizeCompetitors(value) {
+  const raw = Array.isArray(value) ? value : [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    const url = normalizeUrl(typeof item === 'string' ? item : item?.url);
+    if (!url) continue;
+    let domain = '';
+    try {
+      domain = new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      domain = url;
+    }
+    if (seen.has(domain)) continue;
+    seen.add(domain);
+    out.push({
+      name: cleanText(typeof item === 'string' ? '' : item?.name, 120) || domain,
+      url,
+    });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+function domainOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+function uniqueKeywords(values) {
+  const seen = new Set();
+  const out = [];
+  for (const value of values) {
+    const text = cleanText(value, 80);
+    if (!text) continue;
+    const key = text.toLocaleLowerCase('tr');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+  }
+  return out.slice(0, 10);
+}
+
+function applyWizardOverrides(profile, data) {
+  const sector = cleanText(data.sector, 100);
+  const city = cleanText(data.city, 80);
+  const businessName = cleanText(data.businessName || data.name, 160);
+  const installMethod = cleanText(data.installMethod, 40).toLowerCase();
+  const industryKeywords = uniqueKeywords([
+    sector,
+    city,
+    ...(profile.industryKeywords || []),
+  ]);
+  const schemaType = sector
+    ? resolveSchemaType([sector, ...industryKeywords, profile.description || '', businessName || profile.companyName].join(' '))
+    : profile.schemaType;
+
+  return {
+    ...profile,
+    companyName: businessName || profile.companyName,
+    industryKeywords: industryKeywords.length ? industryKeywords : profile.industryKeywords,
+    schemaType,
+    sector: sector || null,
+    city: city || null,
+    installMethod: ['wordpress', 'cloudflare', 'manual'].includes(installMethod) ? installMethod : null,
+  };
+}
+
+async function createOrUpdateWorkspaceTenant({ workspaceId, profile, businessType, competitorUrls = [] }) {
   const where = {
     workspaceId: workspaceId || null,
     url: profile.websiteUrl,
@@ -39,9 +128,15 @@ async function createOrUpdateWorkspaceTenant({ workspaceId, profile, businessTyp
   const data = {
     name: profile.companyName,
     businessType,
+    sector: profile.sector,
+    city: profile.city,
+    installMethod: profile.installMethod,
     industryKeywords: profile.industryKeywords,
     isActive: true,
   };
+  if (Array.isArray(competitorUrls)) {
+    data.competitors = competitorUrls;
+  }
 
   const existingTenant = await prisma.tenant.findFirst({ where });
   if (existingTenant) {
@@ -69,14 +164,21 @@ export async function processOnboarding(job) {
   if (!url) throw new Error('onboarding: "url" gerekli.');
 
   // 1) POC mantığını birebir kullan.
-  const profile = await onboardFromUrl(url);
+  const profile = applyWizardOverrides(await onboardFromUrl(url), job.data);
   const businessType = BUSINESS_TYPES.has(profile.schemaType)
     ? profile.schemaType
     : 'Organization';
+  const selectedRivals = normalizeCompetitors(job.data.competitors)
+    .filter((rival) => domainOf(rival.url) !== domainOf(profile.websiteUrl));
 
   // 2) Tenant oluştur/güncelle. URL sahipliği workspace bazlıdır; aynı siteyi
   // farklı workspace'ler ayrı tenant olarak onboard edebilir.
-  const tenant = await createOrUpdateWorkspaceTenant({ workspaceId, profile, businessType });
+  const tenant = await createOrUpdateWorkspaceTenant({
+    workspaceId,
+    profile,
+    businessType,
+    competitorUrls: selectedRivals.map((rival) => rival.url),
+  });
 
   if (job.data.creditReservationId) {
     await attachCreditReservation(job.data.creditReservationId, { tenantId: tenant.id });
@@ -98,14 +200,20 @@ export async function processOnboarding(job) {
   await refreshTenantTrackedQueries(tenant.id);
 
   // 3) Asset üretimini hemen tetikle.
-  await enqueueAssetGeneration({ tenantId: tenant.id });
+  await enqueueAssetGeneration({ tenantId: tenant.id, workspaceId });
 
-  // 4) Rakip keşfi — hata onboarding'i ASLA bozmaz (graceful degrade).
+  // 4) Rakipler — wizard seçimi varsa onu kullan; yoksa otomatik keşfe düş.
   try {
-    const rivals = await discoverCompetitors({
-      keywords: tenant.industryKeywords,
-      location: detectLocation(tenant.industryKeywords),
-      clientUrl: tenant.url,
+    const rivals = selectedRivals.length || job.data.competitorsReviewed
+      ? selectedRivals
+      : await discoverCompetitors({
+          keywords: tenant.industryKeywords,
+          location: profile.city || detectLocation(tenant.industryKeywords),
+          clientUrl: tenant.url,
+        });
+    await prisma.tenant.update({
+      where: { id: tenant.id },
+      data: { competitors: rivals.map((rival) => rival.url) },
     });
     for (const rival of rivals) {
       const competitor = await prisma.competitor.upsert({
@@ -114,7 +222,7 @@ export async function processOnboarding(job) {
         create: { tenantId: tenant.id, url: rival.url, name: rival.name, status: 'PENDING' },
       });
       // Her rakip için baseline atıf taramasını kuyruğa al.
-      await enqueueCitationScan({ tenantId: tenant.id, competitorId: competitor.id });
+      await enqueueCitationScan({ tenantId: tenant.id, competitorId: competitor.id, workspaceId });
     }
     logger.info(`[onboarding] ${rivals.length} rakip keşfedildi + baseline tarama kuyruğa alındı`, {
       tenantId: tenant.id,
@@ -123,7 +231,15 @@ export async function processOnboarding(job) {
     logger.warn('[onboarding] rakip keşfi atlandı (degrade)', { tenantId: tenant.id, error: err.message });
   }
 
-  // 5) Semantik içerik-boşluğu skorları (Python mikroservis). Rakipleri gerçek
+  // 5) İlk müşteri atıf taraması onboarding kredisinin içinde başlatılır.
+  await enqueueCitationScan({
+    tenantId: tenant.id,
+    workspaceId,
+    firstScan: true,
+    includedInOnboarding: true,
+  });
+
+  // 6) Semantik içerik-boşluğu skorları (Python mikroservis). Rakipleri gerçek
   //    sayfa metniyle karşılaştırır. Servis/scrape kapalıysa fallback ile devam — onboarding bozulmaz.
   await refreshTenantSemantics(tenant.id);
 

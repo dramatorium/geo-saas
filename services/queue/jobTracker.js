@@ -8,14 +8,21 @@ import logger from '../logger.js';
 
 /**
  * Yeni bir izleyici kaydı (PENDING) oluşturur, id döndürür.
- * @param {'ONBOARDING'|'CITATION_SCAN'|'ASSET_GEN'} jobType
+ * @param {'ONBOARDING'|'CITATION_SCAN'|'ASSET_GEN'|'COMPARISON'} jobType
  * @param {string|null} tenantId
+ * @param {{workspaceId?:string|null, context?:string|null}} [options]
  * @returns {Promise<string|null>}
  */
-export async function createTracker(jobType, tenantId = null) {
+export async function createTracker(jobType, tenantId = null, options = {}) {
   try {
     const tracker = await prisma.jobQueueTracker.create({
-      data: { jobType, tenantId, status: 'PENDING' },
+      data: {
+        jobType,
+        tenantId,
+        workspaceId: options.workspaceId || null,
+        context: options.context || null,
+        status: 'PENDING',
+      },
     });
     return tracker.id;
   } catch (err) {

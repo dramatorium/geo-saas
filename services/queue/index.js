@@ -53,7 +53,10 @@ export const dlqQueue = new Queue(QUEUE_NAMES.DLQ, {
 });
 
 export async function enqueueOnboarding(data) {
-  const trackerId = await createTracker('ONBOARDING', data.tenantId || null);
+  const trackerId = await createTracker('ONBOARDING', data.tenantId || null, {
+    workspaceId: data.workspaceId || null,
+    context: 'ONBOARDING',
+  });
   const job = await onboardingQueue.add('onboard', { ...data, trackerId });
   if (data.creditReservationId) {
     await attachCreditReservation(data.creditReservationId, { jobTrackerId: trackerId, queueJobId: job.id });
@@ -62,7 +65,10 @@ export async function enqueueOnboarding(data) {
 }
 
 export async function enqueueCitationScan(data) {
-  const trackerId = await createTracker('CITATION_SCAN', data.tenantId || null);
+  const trackerId = await createTracker('CITATION_SCAN', data.tenantId || null, {
+    workspaceId: data.workspaceId || null,
+    context: data.firstScan ? 'FIRST_SCAN' : (data.competitorId ? 'COMPETITOR_BASELINE' : 'MANUAL_SCAN'),
+  });
   const job = await citationQueue.add('scan', { ...data, trackerId });
   if (data.creditReservationId) {
     await attachCreditReservation(data.creditReservationId, {
@@ -75,12 +81,18 @@ export async function enqueueCitationScan(data) {
 }
 
 export async function enqueueAssetGeneration(data) {
-  const trackerId = await createTracker('ASSET_GEN', data.tenantId || null);
+  const trackerId = await createTracker('ASSET_GEN', data.tenantId || null, {
+    workspaceId: data.workspaceId || null,
+    context: data.context || null,
+  });
   return assetQueue.add('generate', { ...data, trackerId });
 }
 
 export async function enqueueComparison(data) {
-  const trackerId = await createTracker('COMPARISON', data.tenantId || null);
+  const trackerId = await createTracker('COMPARISON', data.tenantId || null, {
+    workspaceId: data.workspaceId || null,
+    context: data.context || null,
+  });
   const job = await comparisonQueue.add('compare', { ...data, trackerId });
   if (data.creditReservationId) {
     await attachCreditReservation(data.creditReservationId, {

@@ -10,6 +10,9 @@ import { authenticate, requireTenantAccess } from '../middleware/auth.js';
 import { creditGuard } from '../middleware/creditGuard.js';
 import { CREDIT_COSTS } from '../services/billing/creditService.js';
 import {
+  validateTenantUrl,
+  discoverTenantCompetitors,
+  getOnboardingStatus,
   createTenant,
   listTenants,
   getTenant,
@@ -21,6 +24,10 @@ const router = Router();
 const writeLimiter = createRateLimiter({ windowMs: 60_000, max: 30 });
 
 router.use(authenticate);
+
+router.post('/validate-url', writeLimiter, asyncHandler(validateTenantUrl));
+router.post('/discover-competitors', writeLimiter, asyncHandler(discoverTenantCompetitors));
+router.get('/onboarding/:trackerId', asyncHandler(getOnboardingStatus));
 
 // Pahalı işlemler kredi-korumalı (creditGuard -> 402). Erişim workspace-scoped.
 router.post(

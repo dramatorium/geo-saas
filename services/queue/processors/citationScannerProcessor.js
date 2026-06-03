@@ -207,7 +207,7 @@ export async function processCitationScan(job) {
     if (!consumed.ok) {
       throw new Error(`citation kredi rezervasyonu tüketilemedi (${job.data.creditReservationId})`);
     }
-  } else if (tenant.workspaceId) {
+  } else if (!job.data.includedInOnboarding && tenant.workspaceId) {
     await deductCredits(tenant.workspaceId, CREDIT_COSTS.SCAN, 'citation-scan');
   }
 
