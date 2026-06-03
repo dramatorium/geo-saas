@@ -23,6 +23,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 - **Deploy:** use local `./deploy.sh` or `./geo.sh -> 1`. It archives committed `HEAD`, sends it to the VPS, preserves `.env` + `Caddyfile`, takes a pre-deploy Postgres dump, rebuilds `api + worker`, then health-checks and rolls back on failure. Important fix: `dd40fa6` closed `pg_dump` stdin (`</dev/null`) so the SSH heredoc continues to `tar/build`.
 - **Ops console:** local `./geo.sh` shows health/logs/containers/restart/NLP rebuild/DB backup. "Otomatik güncelleme kurulu değil" is expected: GitHub remote + CI/CD is **not installed yet**.
 - **Production DB:** fresh VPS Postgres; local users/tenants/edge keys are not migrated. Production users must register/login and create new tenants + new Edge keys. Old local/tunnel keys do not work in production.
+- **Migration state:** Prisma migration baseline exists (`prisma/migrations/0_init`) plus follow-up migrations, but production Compose still runs `prisma db push` until the live DB is explicitly baselined. Do **not** switch Docker to `migrate deploy` before running the `MIGRATIONS.md` baseline runbook.
 - **Current public frontend:** no-build `public/app.html`/`public/app.js`, Turkish, dark/light theme toggle live-deployed (`f23df89`), theme saved in `localStorage`.
 
 ## ARCHITECTURE — 2 Node processes + sidecars
@@ -88,4 +89,4 @@ Live production infrastructure exists and the WordPress injector has been manual
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 
-> Note: Git repo now exists on `main`; initial commit `cb4b2e8` captured the current backend. Two agents (Claude + Codex) edit this folder — use `git status` before work, keep changes scoped, and commit safe checkpoints to avoid clobbering. This file is the shared brief; keep it current. Latest known important commits: `dd62ec2` AI strategist, `dd40fa6` deploy stdin fix, `f23df89` light theme, `77c13b4` production ops baseline, `617b45a` Redis rate-limit startup race fix.
+> Note: Git repo now exists on `main`; initial commit `cb4b2e8` captured the current backend. Two agents (Claude + Codex) edit this folder — use `git status` before work, keep changes scoped, and commit safe checkpoints to avoid clobbering. This file is the shared brief; keep it current. Latest known important commits: `ccbb5a7` dual-provider tracked-query generation + Wilson confidence, `38b019b` Prisma migration baseline/workflow, `dd62ec2` AI strategist, `dd40fa6` deploy stdin fix, `f23df89` light theme, `77c13b4` production ops baseline, `617b45a` Redis rate-limit startup race fix.
