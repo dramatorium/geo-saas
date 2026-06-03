@@ -69,6 +69,14 @@ exit 1
 REMOTE
 
 code=$?
+
+# Deploy geçmişine kaydet (geo.sh paneli son güncellemeyi buradan gösterir).
+COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo '?')"
+SUBJ="$(git log -1 --pretty=%s 2>/dev/null | cut -c1-48)"
+[ "$code" = "0" ] && RES="✅ başarılı" || RES="🔴 başarısız (geri alındı)"
+printf '%s|%s|%s|%s\n' "$(date '+%Y-%m-%d %H:%M')" "$COMMIT" "$SUBJ" "$RES" \
+  >> "$(cd "$(dirname "$0")" && pwd)/.deploy-history"
+
 echo ""
 if [ "$code" = "0" ]; then
   echo "✅ Deploy başarılı → $API"

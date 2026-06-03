@@ -21,6 +21,16 @@ health_dot() {
   fi
 }
 
+# Son deploy bilgisi (.deploy-history'nin son satırı: tarih · commit · sonuç).
+last_deploy() {
+  local f="$HERE/.deploy-history"
+  if [ -s "$f" ]; then
+    tail -1 "$f" | awk -F'|' '{printf "%s · %s · %s", $1, $2, $4}'
+  else
+    printf "henüz deploy yapılmadı"
+  fi
+}
+
 do_deploy() {
   printf "${C_CY}» Deploy — sunucuyu güncelle${C_OF}\n\n"
   ( cd "$HERE" && ./deploy.sh )
@@ -65,7 +75,8 @@ while true; do
   printf "${C_CY}┌──────────────────────────────────────────────┐${C_OF}\n"
   printf "${C_CY}│${C_OF}  GEO SaaS — Kontrol Paneli            $(health_dot)  ${C_CY}│${C_OF}\n"
   printf "${C_CY}│${C_OF}  ${C_DI}%s${C_OF}              ${C_CY}│${C_OF}\n" "$API"
-  printf "${C_CY}└──────────────────────────────────────────────┘${C_OF}\n\n"
+  printf "${C_CY}└──────────────────────────────────────────────┘${C_OF}\n"
+  printf "  ${C_DI}Son otomatik güncelleme:${C_OF} %s\n\n" "$(last_deploy)"
   echo "  1) 🚀 Deploy (sunucuyu güncelle)"
   echo "  2) ❤️  Sunucu sağlığı"
   echo "  3) 📜 Loglar"
