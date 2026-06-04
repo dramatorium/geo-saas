@@ -35,6 +35,15 @@ function domainOf(url) {
  * zaman %100 anılıyordu, tenant jenerik sorulduğu için düşük kalıyordu ->
  * clientGap hep ~-100, kıyas anlamsızdı. Artık ikisi de aynı soru setiyle.
  */
+/**
+ * Etkin motor vardı ama HİÇ başarılı çalıştırma olmadıysa (hepsi 429/5xx ile
+ * patladı) bu "ölçüm başarısız"dır — gerçek %0 görünürlük DEĞİL. Yanıltıcı 0
+ * skoru kaydetmemek için kullanılır ("empty > wrong").
+ */
+export function isMeasurementFailure(enabledEngineIds, totalRuns) {
+  return Array.isArray(enabledEngineIds) && enabledEngineIds.length > 0 && totalRuns === 0;
+}
+
 export function buildCategoryQueries(tenant) {
   const kws = (tenant?.industryKeywords || []).filter(Boolean);
   const detected = detectLocation(kws); // şehir veya 'Türkiye'
@@ -158,10 +167,24 @@ export async function processCitationScan(job) {
     logger.warn('[citation] etkin atıf motoru yok (API anahtarı?) -> skor 0', { tenantId });
   }
 
+  const total = engineRuns.length;
+
+  // Tüm motorlar başarısız (kota/limit/outage) -> ölçüm yapılamadı. Yanıltıcı bir
+  // "%0 görünürlük" metriği YAZMA ve krediyi tüketme; hata fırlat ki BullMQ
+  // backoff ile tekrar denesin. Önceki gerçek skor ekranda korunur.
+  if (isMeasurementFailure(enabledEngineIds, total)) {
+    const engineErrors = Object.values(byEngine).map((e) => e.error).filter(Boolean);
+    logger.error('[citation] tüm motorlar ölçüm yapamadı -> metrik KAYDEDİLMEDİ (yeniden denenecek)', {
+      tenantId,
+      engines: enabledEngineIds,
+      errors: engineErrors,
+    });
+    throw new Error(`citation: tüm motorlar ölçüm yapamadı (${engineErrors.join('; ') || 'bilinmeyen hata'})`);
+  }
+
   const competitorTally = {};
   let cited = 0;
   let mentioned = 0;
-  const total = engineRuns.length;
   for (const r of engineRuns) {
     if (r.cited) cited += 1;
     if (r.mentioned) mentioned += 1;

@@ -10,6 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runBrandScan, getEnabledEngines } from '../services/citation/engines/index.js';
+import { isMeasurementFailure } from '../services/queue/processors/citationScannerProcessor.js';
 
 const brand = { name: 'Acme', domain: 'acme.com', competitors: ['Beta'] };
 
@@ -79,4 +80,13 @@ test('multiple healthy engines each get an independent breakdown', async () => {
 test('getEnabledEngines invents nothing when no provider API key is set', () => {
   // No GEMINI/OPENAI/PERPLEXITY keys in the test env -> no fake scores.
   assert.deepEqual(getEnabledEngines(), []);
+});
+
+test('isMeasurementFailure: engines enabled but zero runs = failure, not real 0%', () => {
+  // All engines errored (e.g. 429) -> 0 runs despite being enabled -> failure.
+  assert.equal(isMeasurementFailure(['gemini', 'openai'], 0), true);
+  // Some runs succeeded -> a real (possibly low) measurement, not a failure.
+  assert.equal(isMeasurementFailure(['gemini', 'openai'], 6), false);
+  // No engines enabled at all (no keys) -> handled elsewhere, not a "failure" here.
+  assert.equal(isMeasurementFailure([], 0), false);
 });
