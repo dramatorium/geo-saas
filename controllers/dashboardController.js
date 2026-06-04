@@ -72,4 +72,36 @@ export async function tenantDashboard(req, res) {
   });
 }
 
-export default { overview, tenantDashboard };
+/**
+ * GET /api/dashboard/operations — son işlemler (onboarding/tarama/karşılaştırma).
+ * ADMIN tüm işleri görür; CLIENT yalnız kendi workspace'inin işlerini. Canlı
+ * ilerleme için frontend bunu yoklar.
+ */
+export async function operations(req, res) {
+  const isAdmin = req.user?.role === 'ADMIN';
+  const where = isAdmin ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
+
+  const jobs = await prisma.jobQueueTracker.findMany({
+    where,
+    orderBy: { updatedAt: 'desc' },
+    take: 20,
+    include: { tenant: { select: { name: true, url: true } } },
+  });
+
+  res.status(200).json({
+    error: false,
+    operations: jobs.map((j) => ({
+      id: j.id,
+      jobType: j.jobType,
+      status: j.status,
+      context: j.context || null,
+      tenantId: j.tenantId,
+      tenantName: j.tenant?.name || null,
+      hasError: Boolean(j.errorLog),
+      createdAt: j.createdAt,
+      updatedAt: j.updatedAt,
+    })),
+  });
+}
+
+export default { overview, tenantDashboard, operations };

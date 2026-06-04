@@ -195,6 +195,7 @@ const TABLES = {
   competitor: { unique: ['id'] },
   assetCache: { unique: ['id'] },
   actionProgress: { unique: ['id'] },
+  jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null } },
 };
 
 export function createFakePrisma() {

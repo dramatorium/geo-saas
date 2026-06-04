@@ -1321,37 +1321,66 @@ function reservationStatus(status) {
   return { text: 'Kuyrukta', cls: 'text-cyan-300 bg-cyan-500/10' };
 }
 
+const JOB_TYPE_LABEL = {
+  ONBOARDING: 'Site ekleme',
+  CITATION_SCAN: 'Atıf taraması',
+  ASSET_GEN: 'Varlık üretimi',
+  COMPARISON: 'Rakip karşılaştırma',
+};
+function jobTypeLabel(t) { return JOB_TYPE_LABEL[t] || t; }
+function jobStatusBadge(s) {
+  const m = {
+    PENDING: { t: 'Kuyrukta', cls: 'text-gray-300 bg-white/10' },
+    ACTIVE: { t: 'İşleniyor', cls: 'text-cyan-300 bg-cyan-500/10' },
+    COMPLETED: { t: 'Tamamlandı', cls: 'text-emerald-300 bg-emerald-500/10' },
+    FAILED: { t: 'Başarısız', cls: 'text-rose-300 bg-rose-500/10' },
+    PAUSED: { t: 'Duraklatıldı', cls: 'text-amber-300 bg-amber-500/10' },
+  };
+  return m[s] || { t: s, cls: 'text-gray-300 bg-white/10' };
+}
+function timeAgo(d) {
+  const s = Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 1000));
+  if (s < 60) return `${s} sn önce`;
+  const mn = Math.floor(s / 60); if (mn < 60) return `${mn} dk önce`;
+  const h = Math.floor(mn / 60); if (h < 24) return `${h} sa önce`;
+  return `${Math.floor(h / 24)} gün önce`;
+}
+
+let operationsTimer = null;
+// Tüm işlemler (site ekleme / atıf taraması / karşılaştırma) — iş takibinden.
+// Aktif iş varken birkaç saniyede bir kendini tazeler (canlı ilerleme).
 async function loadOperations() {
   const el = $('#operationList');
   if (!el) return;
   try {
-    const { recentReservations = [] } = await api('/api/v1/billing/status');
-    if (!recentReservations.length) {
-      el.innerHTML = '';
-      return;
-    }
+    const { operations = [] } = await api('/api/dashboard/operations');
+    if (!operations.length) { el.innerHTML = ''; return; }
+    const live = operations.some((o) => o.status === 'PENDING' || o.status === 'ACTIVE');
     el.innerHTML = `
       <div class="glass rounded-2xl p-5">
         <div class="flex items-center justify-between mb-3">
-          <div class="text-sm font-semibold text-white">Son işlemler</div>
-          <div class="text-xs text-gray-500">Kredi rezervasyonları</div>
+          <div class="text-sm font-semibold text-white">İşlemler</div>
+          <div class="text-xs ${live ? 'text-cyan-300' : 'text-gray-500'}">${live ? '● canlı — güncelleniyor' : 'Son işlemler'}</div>
         </div>
         <div class="space-y-2">
-          ${recentReservations.slice(0, 5).map((r) => {
-            const s = reservationStatus(r.status);
-            return `<div class="flex items-center justify-between gap-3 text-sm border-b border-white/5 last:border-0 py-2">
+          ${operations.slice(0, 12).map((o) => {
+            const b = jobStatusBadge(o.status);
+            const link = o.tenantId ? `#/tenant/${o.tenantId}` : '#/dashboard';
+            return `<a href="${link}" class="flex items-center justify-between gap-3 text-sm border-b border-white/5 last:border-0 py-2 hover:bg-white/[0.02] rounded-lg px-1">
               <div class="min-w-0">
-                <div class="text-gray-200 truncate">${esc(operationLabel(r.operation))}</div>
-                <div class="text-xs text-gray-500 truncate">${esc(r.reason || '')}</div>
+                <div class="text-gray-200 truncate">${esc(jobTypeLabel(o.jobType))}${o.tenantName ? ` · ${esc(o.tenantName)}` : ''}</div>
+                <div class="text-xs text-gray-500 truncate">${esc(timeAgo(o.updatedAt))}${o.hasError ? ' · hata' : ''}</div>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="text-xs text-gray-400">${r.amount} kredi</span>
-                <span class="text-[11px] rounded px-2 py-0.5 ${s.cls}">${s.text}</span>
-              </div>
-            </div>`;
+              <span class="text-[11px] rounded px-2 py-0.5 shrink-0 ${b.cls}">${b.t}</span>
+            </a>`;
           }).join('')}
         </div>
       </div>`;
+    // Canlı tazeleme: aktif iş varsa ve hâlâ panoda isek tekrar yokla.
+    if (operationsTimer) { clearTimeout(operationsTimer); operationsTimer = null; }
+    if (live && location.hash.startsWith('#/dashboard')) {
+      operationsTimer = setTimeout(loadOperations, 4000);
+    }
   } catch {
     el.innerHTML = '';
   }

@@ -9,7 +9,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate, checkRole, requireTenantAccess } from '../middleware/auth.js';
 import { dashboardLimiter } from '../middleware/rateLimiters.js';
-import { overview, tenantDashboard } from '../controllers/dashboardController.js';
+import { overview, tenantDashboard, operations } from '../controllers/dashboardController.js';
 
 const router = Router();
 
@@ -18,6 +18,9 @@ router.use(dashboardLimiter);
 
 // Genel bakış: tüm tenant'lar -> yalnız ADMIN.
 router.get('/overview', checkRole(['ADMIN']), asyncHandler(overview));
+
+// Son işlemler (iş takibi) — ADMIN tümü, CLIENT kendi workspace'i.
+router.get('/operations', checkRole(['ADMIN', 'CLIENT']), asyncHandler(operations));
 
 // Tek tenant: ADMIN ya da sahibi CLIENT.
 router.get(
