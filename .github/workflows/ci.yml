@@ -45,7 +45,9 @@ jobs:
     # Sadece main'e push'ta çalışır; verify yeşil değilse hiç başlamaz.
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    # VPS'in KENDİSİNDEKİ self-hosted runner. Runner->VPS SSH'a gerek yok
+    # (Hostinger'ın GitHub IP bloğundan etkilenmez); deploy lokal çalışır.
+    runs-on: [self-hosted, vps]
     # GitHub "production" environment'ı: dilersen Settings > Environments altından
     # "required reviewers" ekleyerek bunu onaylı (kontrollü) release'e çevirebilirsin.
     environment: production
@@ -57,55 +59,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configure SSH access to the VPS
+      - name: Deploy on the VPS (local rsync + build + health + rollback)
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-        run: |
-          if [ -z "$SSH_PRIVATE_KEY" ] || [ -z "$VPS_HOST" ]; then
-            echo "::error::SSH_PRIVATE_KEY ve VPS_HOST secret'ları tanımlı değil. Repo Settings > Secrets > Actions altından ekleyin."
-            exit 1
-          fi
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          cat >> ~/.ssh/config <<EOF
-          Host $VPS_HOST
-            HostName $VPS_HOST
-            User root
-            IdentityFile ~/.ssh/deploy_key
-            IdentitiesOnly yes
-            StrictHostKeyChecking accept-new
-            ConnectTimeout 20
-            ConnectionAttempts 4
-            ServerAliveInterval 15
-            ServerAliveCountMax 4
-            TCPKeepAlive yes
-          EOF
-          chmod 600 ~/.ssh/config
-
-      - name: Deploy to production (safe deploy + auto-rollback)
-        env:
-          GEO_VPS: root@${{ secrets.VPS_HOST }}
           GEO_API: ${{ vars.DEPLOY_API || 'https://api.ogrehub.com' }}
         run: |
-          chmod +x ./deploy.sh
-          # deploy.sh commit'siz değişiklik olursa interaktif sorar; CI checkout
-          # temizdir, yine de stdin'i kapatarak takılmayı garanti engelleriz.
-          #
-          # Hostinger ağı runner->VPS SSH'ı ARA SIRA paket düşürüyor (port 22
-          # timeout). Bu hata scp transferinden ÖNCE oluştuğundan sunucu
-          # değişmez; deploy'u 3 kez deneyip geçici ağ aksaklığına dayanıklı ol.
-          n=0
-          until [ "$n" -ge 3 ]; do
-            if ./deploy.sh < /dev/null; then
-              exit 0
-            fi
-            n=$((n + 1))
-            if [ "$n" -lt 3 ]; then
-              echo "::warning::Deploy denemesi $n başarısız (muhtemelen geçici SSH zaman aşımı); 25s sonra tekrar denenecek."
-              sleep 25
-            fi
-          done
-          echo "::error::Deploy 3 denemede de başarısız oldu."
-          exit 1
+          chmod +x scripts/ops/deploy-local.sh
+          scripts/ops/deploy-local.sh "$GITHUB_WORKSPACE"
