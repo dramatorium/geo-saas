@@ -63,6 +63,22 @@ function renderBillingResult(res, { status, title, message }) {
 
 export async function getStatus(req, res) {
   const workspaceId = req.user?.workspaceId;
+
+  // Global ADMIN sınırsızdır ve genelde workspace'e bağlı değildir. Billing
+  // panosunu 403 ile kırmak yerine "sınırsız" durumu döndür.
+  if (req.user?.role === 'ADMIN' && !workspaceId) {
+    return res.status(200).json({
+      error: false,
+      admin: true,
+      unlimited: true,
+      workspace: { id: null, name: 'Platform Admin', plan: 'ADMIN', credits: null },
+      recentTransactions: [],
+      recentReservations: [],
+      recentPayments: [],
+      packages: listBillingPackages(),
+    });
+  }
+
   if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
 
   const workspace = await prisma.workspace.findUnique({

@@ -15,6 +15,13 @@ export function creditGuard(requiredCredits = 1, options = {}) {
 
   return async function enforceCredits(req, res, next) {
     try {
+      // Global ADMIN sınırsızdır: kredi rezervasyonu/harcaması yapılmaz, workspace
+      // zorunlu değildir. (Worker tarafında reservation yoksa deductCredits(null)
+      // zaten no-op olduğu için hiç kredi düşmez.)
+      if (req.user?.role === 'ADMIN') {
+        req.creditCost = 0;
+        return next();
+      }
       const workspaceId = req.user?.workspaceId;
       if (!workspaceId) {
         return next(new AppError('Workspace bulunamadı; bu işlem için bir çalışma alanı gerekir.', 403));
