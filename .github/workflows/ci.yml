@@ -76,6 +76,11 @@ jobs:
             IdentityFile ~/.ssh/deploy_key
             IdentitiesOnly yes
             StrictHostKeyChecking accept-new
+            ConnectTimeout 20
+            ConnectionAttempts 4
+            ServerAliveInterval 15
+            ServerAliveCountMax 4
+            TCPKeepAlive yes
           EOF
           chmod 600 ~/.ssh/config
 
@@ -87,4 +92,20 @@ jobs:
           chmod +x ./deploy.sh
           # deploy.sh commit'siz değişiklik olursa interaktif sorar; CI checkout
           # temizdir, yine de stdin'i kapatarak takılmayı garanti engelleriz.
-          ./deploy.sh < /dev/null
+          #
+          # Hostinger ağı runner->VPS SSH'ı ARA SIRA paket düşürüyor (port 22
+          # timeout). Bu hata scp transferinden ÖNCE oluştuğundan sunucu
+          # değişmez; deploy'u 3 kez deneyip geçici ağ aksaklığına dayanıklı ol.
+          n=0
+          until [ "$n" -ge 3 ]; do
+            if ./deploy.sh < /dev/null; then
+              exit 0
+            fi
+            n=$((n + 1))
+            if [ "$n" -lt 3 ]; then
+              echo "::warning::Deploy denemesi $n başarısız (muhtemelen geçici SSH zaman aşımı); 25s sonra tekrar denenecek."
+              sleep 25
+            fi
+          done
+          echo "::error::Deploy 3 denemede de başarısız oldu."
+          exit 1
