@@ -118,6 +118,8 @@ function spinner(label = 'Yükleniyor…') {
 function chrome(show) {
   $('#topbar').classList.toggle('hidden', !show);
   $('#adminNav')?.classList.toggle('hidden', store.role !== 'ADMIN');
+  // Admin sınırsızdır; billing menüsü gösterilmez.
+  $('#billingNav')?.classList.toggle('hidden', store.role === 'ADMIN');
 }
 
 function hashParams() {
@@ -2017,7 +2019,11 @@ function route() {
   if (!store.token && h.startsWith('#/login')) return renderAuth('login');
   if (!store.token) { renderAuth('login'); return; }
   if (h.startsWith('#/admin')) return renderAdmin();
-  if (h.startsWith('#/billing')) return renderBilling();
+  if (h.startsWith('#/billing')) {
+    // Admin sınırsız; billing ekranı yok -> panele yönlendir.
+    if (store.role === 'ADMIN') { location.hash = '#/dashboard'; return; }
+    return renderBilling();
+  }
   const m = h.match(/^#\/tenant\/(.+)$/);
   if (m) return renderTenant(m[1]);
   if (h.startsWith('#/login')) { location.hash = '#/dashboard'; return; }
