@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.2.0
+ * Version:     1.3.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -225,6 +225,8 @@ function geo_saas_settings_page() {
         <p class="submit"><button type="submit" name="geo_saas_save" class="button button-primary">Kaydet</button></p>
         </form>
         <hr>
+        <?php geo_saas_render_verification_panel(); ?>
+        <hr>
         <?php geo_saas_render_copilot_panel(); ?>
         <hr>
         <p><strong>llms.txt:</strong> kaydettikten sonra <code><?php echo esc_html(home_url('/llms.txt')); ?></code> adresinden sunulur.</p>
@@ -261,6 +263,185 @@ function geo_saas_severity_tone($severity) {
         return array('Uyarı', 'warning');
     }
     return array('Bilgi', 'info');
+}
+
+/* ── Kurulum Doğrulama (canlı sağlık paneli: kırmızı/sarı/yeşil) ──────────── */
+
+/** Renkli durum noktası. */
+function geo_saas_status_dot($tone) {
+    $map = array('success' => '#22c55e', 'warning' => '#f59e0b', 'critical' => '#ef4444', 'info' => '#3b82f6');
+    $c = isset($map[$tone]) ? $map[$tone] : $map['info'];
+    return '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' . esc_attr($c) . ';vertical-align:middle;"></span>';
+}
+
+/** Tek bir HTTP kontrolü (hata yutar). */
+function geo_saas_check_remote($url, $args = array()) {
+    $args = wp_parse_args($args, array('timeout' => 5, 'redirection' => 3));
+    $res  = wp_remote_get($url, $args);
+    if (is_wp_error($res)) {
+        return array('code' => 0, 'body' => '', 'error' => $res->get_error_message());
+    }
+    return array(
+        'code'  => (int) wp_remote_retrieve_response_code($res),
+        'body'  => (string) wp_remote_retrieve_body($res),
+        'error' => '',
+    );
+}
+
+/** Aktif sayfa-cache eklentilerini tespit eder. */
+function geo_saas_detect_caches() {
+    $caches = array();
+    if (function_exists('rocket_clean_domain')) {
+        $caches[] = 'WP Rocket';
+    }
+    if (has_action('litespeed_purge_all') || defined('LSCWP_V')) {
+        $caches[] = 'LiteSpeed Cache';
+    }
+    if (function_exists('w3tc_flush_all')) {
+        $caches[] = 'W3 Total Cache';
+    }
+    if (defined('WPCACHEHOME')) {
+        $caches[] = 'WP Super Cache';
+    }
+    if (empty($caches) && defined('WP_CACHE') && WP_CACHE) {
+        $caches[] = 'WP_CACHE etkin';
+    }
+    return $caches;
+}
+
+/**
+ * Kurulumu CANLI test eder; kontrol dizisi döndürür.
+ * Her öğe: array('label' => ..., 'tone' => success|warning|critical, 'detail' => ...)
+ */
+function geo_saas_run_diagnostics() {
+    $s      = geo_saas_get_settings();
+    $checks = array();
+
+    // 1) API bağlantısı
+    $health = geo_saas_check_remote(trailingslashit($s['api_base']) . 'api/health', array('timeout' => 5));
+    if ($health['error']) {
+        $checks[] = array('label' => 'API bağlantısı', 'tone' => 'critical', 'detail' => 'API adresine ulaşılamadı: ' . $health['error']);
+    } elseif ($health['code'] === 200) {
+        $checks[] = array('label' => 'API bağlantısı', 'tone' => 'success', 'detail' => 'API erişilebilir (' . esc_html($s['api_base']) . ').');
+    } else {
+        $checks[] = array('label' => 'API bağlantısı', 'tone' => 'warning', 'detail' => 'Beklenmeyen yanıt (HTTP ' . $health['code'] . '). API adresini kontrol edin.');
+    }
+
+    // 2) Edge anahtarı
+    $assets = geo_saas_check_remote(
+        trailingslashit($s['api_base']) . 'api/v1/edge/assets/' . rawurlencode($s['tenant_id']),
+        array('timeout' => 5, 'headers' => array('x-edge-key' => $s['api_key']))
+    );
+    if ($assets['error']) {
+        $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'critical', 'detail' => 'Doğrulanamadı: ' . $assets['error']);
+    } elseif ($assets['code'] === 200) {
+        $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'success', 'detail' => 'Anahtar geçerli ve bu tenant için yetkili.');
+    } elseif ($assets['code'] === 401) {
+        $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'critical', 'detail' => 'Anahtar reddedildi (401) — Edge Anahtarı yanlış veya eksik.');
+    } elseif ($assets['code'] === 403) {
+        $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'critical', 'detail' => 'Anahtar bu tenant için geçersiz/iptal edilmiş (403).');
+    } elseif ($assets['code'] === 404) {
+        $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'warning', 'detail' => 'Tenant/varlık bulunamadı (404) — Tenant ID hatalı olabilir ya da ilk varlık üretimi henüz bitmedi.');
+    } else {
+        $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'warning', 'detail' => 'Beklenmeyen yanıt (HTTP ' . $assets['code'] . ').');
+    }
+
+    // 3) /llms.txt gerçekten açılıyor mu (sitenin kendi adresinden)
+    $llms_url = add_query_arg('geo_saas_cb', time(), home_url('/llms.txt'));
+    $llms     = geo_saas_check_remote($llms_url, array('timeout' => 6));
+    if ($llms['error']) {
+        $checks[] = array('label' => '/llms.txt erişimi', 'tone' => 'critical', 'detail' => 'Açılamadı: ' . $llms['error']);
+    } elseif ($llms['code'] === 200 && trim($llms['body']) !== '') {
+        $checks[] = array('label' => '/llms.txt erişimi', 'tone' => 'success', 'detail' => home_url('/llms.txt') . ' yayında ve içerik dönüyor.');
+    } elseif ($llms['code'] === 404) {
+        $checks[] = array('label' => '/llms.txt erişimi', 'tone' => 'critical', 'detail' => '404 — eklenti etkin değil ya da kalıcı bağlantılar yeniden kaydedilmeli (Ayarlar > Kalıcı Bağlantılar > Kaydet).');
+    } elseif ($llms['code'] === 502) {
+        $checks[] = array('label' => '/llms.txt erişimi', 'tone' => 'critical', 'detail' => '502 — içerik API\'den gelmedi (tenant/anahtar veya henüz üretilmemiş içerik).');
+    } else {
+        $checks[] = array('label' => '/llms.txt erişimi', 'tone' => 'warning', 'detail' => 'Beklenmeyen yanıt (HTTP ' . $llms['code'] . ').');
+    }
+
+    // 4) Kaynak kodda GEO SaaS JSON-LD var mı (public HTML)
+    $home = geo_saas_check_remote(add_query_arg('geo_saas_cb', time(), home_url('/')), array('timeout' => 8));
+    $api_has_jsonld = geo_saas_get_jsonld() !== '';
+    if ($home['error']) {
+        $checks[] = array('label' => 'Kaynak kodda JSON-LD', 'tone' => 'warning', 'detail' => 'Ana sayfa okunamadı: ' . $home['error']);
+    } elseif (stripos($home['body'], 'GEO SaaS') !== false) {
+        $checks[] = array('label' => 'Kaynak kodda JSON-LD', 'tone' => 'success', 'detail' => 'Ana sayfa kaynağında GEO SaaS JSON-LD bulundu.');
+    } elseif ($api_has_jsonld) {
+        $checks[] = array('label' => 'Kaynak kodda JSON-LD', 'tone' => 'critical', 'detail' => 'API\'de JSON-LD var ama sayfa kaynağında YOK — büyük olasılıkla sayfa cache eski veya tema wp_head() çağırmıyor. Cache temizleyin.');
+    } else {
+        $checks[] = array('label' => 'Kaynak kodda JSON-LD', 'tone' => 'warning', 'detail' => 'JSON-LD bulunamadı — "Etkin" işaretli mi ve içerik üretildi mi kontrol edin.');
+    }
+
+    // 5) Rank Math / Yoast çakışması
+    $yoast    = defined('WPSEO_VERSION') || class_exists('WPSEO_Options');
+    $rankmath = defined('RANK_MATH_VERSION') || class_exists('RankMath');
+    $seo      = array();
+    if ($yoast) {
+        $seo[] = 'Yoast SEO';
+    }
+    if ($rankmath) {
+        $seo[] = 'Rank Math';
+    }
+    if (empty($seo)) {
+        $checks[] = array('label' => 'SEO eklentisi çakışması', 'tone' => 'success', 'detail' => 'Schema üreten başka SEO eklentisi yok.');
+    } else {
+        $checks[] = array('label' => 'SEO eklentisi çakışması', 'tone' => 'warning', 'detail' => implode(' + ', $seo) . ' aktif: ikisi de Organization/LocalBusiness JSON-LD üretebilir. AI motorlarına çift/çelişkili schema gitmemesi için onların schema modülünü kapatmayı değerlendirin.');
+    }
+
+    // 6) Cache yüzünden eski veri
+    $caches = geo_saas_detect_caches();
+    if (empty($caches)) {
+        $checks[] = array('label' => 'Cache durumu', 'tone' => 'success', 'detail' => 'Bilinen bir sayfa-cache eklentisi tespit edilmedi.');
+    } else {
+        $checks[] = array('label' => 'Cache durumu', 'tone' => 'warning', 'detail' => 'Aktif cache: ' . implode(', ', $caches) . '. Yeni varlıklar public HTML\'e gecikmeli yansıyabilir; kaydettikten sonra cache temizleyin (eklenti otomatik denemiştir).');
+    }
+
+    return $checks;
+}
+
+/** Doğrulama panelini (durum tablosu) render eder. */
+function geo_saas_render_verification_panel() {
+    echo '<section class="geo-saas-verify" style="max-width:1120px;">';
+    echo '<h2>Kurulum Doğrulama</h2>';
+    echo '<p class="geo-saas-copilot-muted" style="color:#646970;font-size:13px;">Eklenti sadece "bağlandı" demez — aşağıdaki kontroller her açılışta canlı yapılır.</p>';
+
+    if (!geo_saas_is_active()) {
+        echo '<div class="notice notice-warning inline"><p>Doğrulama için önce API adresi, Tenant ID, Edge Anahtarı girilip "Etkin" işaretlenmeli ve kaydedilmelidir.</p></div></section>';
+        return;
+    }
+
+    $checks   = geo_saas_run_diagnostics();
+    $critical = 0;
+    $warning  = 0;
+    foreach ($checks as $c) {
+        if ($c['tone'] === 'critical') {
+            $critical++;
+        } elseif ($c['tone'] === 'warning') {
+            $warning++;
+        }
+    }
+
+    if ($critical > 0) {
+        echo '<div class="notice notice-error inline"><p><strong>' . (int) $critical . ' kritik sorun</strong> kurulumu engelliyor. Aşağıdaki kırmızı satırları giderin.</p></div>';
+    } elseif ($warning > 0) {
+        echo '<div class="notice notice-warning inline"><p>Kurulum çalışıyor ama <strong>' . (int) $warning . ' uyarı</strong> var (sarı satırlar).</p></div>';
+    } else {
+        echo '<div class="notice notice-success inline"><p>Tüm kontroller başarılı — kurulum sağlıklı. &#9989;</p></div>';
+    }
+
+    echo '<table class="widefat striped" style="margin-top:10px;"><tbody>';
+    foreach ($checks as $c) {
+        echo '<tr>'
+            . '<td style="width:22px;text-align:center;">' . wp_kses_post(geo_saas_status_dot($c['tone'])) . '</td>'
+            . '<td style="width:240px;font-weight:600;">' . esc_html($c['label']) . '</td>'
+            . '<td>' . esc_html($c['detail']) . '</td>'
+            . '</tr>';
+    }
+    echo '</tbody></table>';
+    echo '<p class="submit"><a href="' . esc_url(admin_url('options-general.php?page=geo-saas-injector')) . '" class="button">Yeniden Doğrula</a></p>';
+    echo '</section>';
 }
 
 function geo_saas_render_copilot_panel() {
