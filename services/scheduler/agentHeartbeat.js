@@ -19,6 +19,7 @@ import { QUEUE_NAMES, enqueueCitationScan } from '../queue/index.js';
 import { detectAndAct } from '../analytics/trendEngine.js';
 import { refreshTenantSemantics } from '../analytics/pythonBridge.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
+import { sendPilotWeeklyEmail } from '../growth/pilotEmail.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
 
@@ -66,6 +67,9 @@ export async function runWeeklyHeartbeat() {
       await refreshTenantSemantics(tenant.id);
       await detectAndAct(tenant.id);
       await generateWeeklyReport(tenant.id);
+      // Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
+      // Asla fırlatmaz (mailer fallback + iç try/catch).
+      await sendPilotWeeklyEmail(tenant.id);
     }
 
     logger.info('[agent] haftalık heartbeat tamamlandı', { tenants: tenants.length });

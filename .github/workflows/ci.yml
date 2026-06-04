@@ -1,0 +1,90 @@
+name: CI / Deploy
+
+# verify  : her push & PR'da kalite kapısı (prisma validate + node --check + testler).
+# deploy  : SADECE main'e push'ta ve SADECE verify geçtiyse -> VPS'e otomatik deploy.
+#           Mevcut ./deploy.sh kullanılır (yedek + health-check + otomatik rollback).
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: ['**']
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      # prisma generate/validate datasource için env("DATABASE_URL") okur; canlı
+      # bağlantı kurmaz. Testler de DB'ye bağlanmaz (in-memory fake — test/setup.js).
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Validate Prisma schema
+        run: npm run prisma:validate
+
+      - name: Syntax check (node --check)
+        run: npm run check
+
+      - name: Run tests
+        run: npm test
+
+  deploy:
+    # Sadece main'e push'ta çalışır; verify yeşil değilse hiç başlamaz.
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # GitHub "production" environment'ı: dilersen Settings > Environments altından
+    # "required reviewers" ekleyerek bunu onaylı (kontrollü) release'e çevirebilirsin.
+    environment: production
+    # Aynı anda iki deploy çakışmasın; süren deploy iptal EDİLMEZ (yarıda kesme yok).
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure SSH access to the VPS
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          if [ -z "$SSH_PRIVATE_KEY" ] || [ -z "$VPS_HOST" ]; then
+            echo "::error::SSH_PRIVATE_KEY ve VPS_HOST secret'ları tanımlı değil. Repo Settings > Secrets > Actions altından ekleyin."
+            exit 1
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          cat >> ~/.ssh/config <<EOF
+          Host $VPS_HOST
+            HostName $VPS_HOST
+            User root
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking accept-new
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Deploy to production (safe deploy + auto-rollback)
+        env:
+          GEO_VPS: root@${{ secrets.VPS_HOST }}
+          GEO_API: ${{ vars.DEPLOY_API || 'https://api.ogrehub.com' }}
+        run: |
+          chmod +x ./deploy.sh
+          # deploy.sh commit'siz değişiklik olursa interaktif sorar; CI checkout
+          # temizdir, yine de stdin'i kapatarak takılmayı garanti engelleriz.
+          ./deploy.sh < /dev/null

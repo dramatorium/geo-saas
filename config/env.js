@@ -250,6 +250,91 @@ const SCHEMA = {
     default: 'info',
     values: ['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly'],
   },
+  // --- Observability (#9) — hepsi opsiyonel; yoksa zarif degrade (sadece log) ---
+  // Sentry hata izleme. DSN yoksa SDK init edilmez (no-op).
+  SENTRY_DSN: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  SENTRY_TRACES_SAMPLE_RATE: {
+    type: 'number',
+    required: false,
+    default: 0,
+    min: 0,
+    max: 1,
+  },
+  // Uyarı kanalı: Slack/Discord/genel webhook. Yoksa uyarılar yalnızca loglanır.
+  ALERT_WEBHOOK_URL: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  // Bu seviyenin altındaki uyarılar dışarı gönderilmez (yine loglanır).
+  ALERT_MIN_LEVEL: {
+    type: 'enum',
+    required: false,
+    default: 'warn',
+    values: ['info', 'warn', 'error', 'critical'],
+  },
+  // Aynı uyarı anahtarı için tekrar-gönderim susturma süresi (alarm fırtınası önler).
+  ALERT_COOLDOWN_SECONDS: {
+    type: 'number',
+    required: false,
+    default: 900,
+    min: 0,
+    max: 86400,
+  },
+  // Kuyruk birikmesi: toplam bekleyen iş bu eşiği aşarsa uyarı.
+  QUEUE_LAG_ALERT_THRESHOLD: {
+    type: 'number',
+    required: false,
+    default: 50,
+    min: 1,
+    max: 100000,
+  },
+  QUEUE_LAG_CHECK_MS: {
+    type: 'number',
+    required: false,
+    default: 60000,
+    min: 10000,
+    max: 3600000,
+  },
+  // Finansal anomali taraması (kredi/ödeme) cron + eşikleri.
+  FINANCIAL_ANOMALY_CRON: {
+    type: 'string',
+    required: false,
+    default: '0 * * * *', // saatlik
+  },
+  FINANCIAL_ANOMALY_WINDOW_HOURS: {
+    type: 'number',
+    required: false,
+    default: 24,
+    min: 1,
+    max: 168,
+  },
+  FAILED_PAYMENT_ALERT_THRESHOLD: {
+    type: 'number',
+    required: false,
+    default: 5,
+    min: 1,
+    max: 10000,
+  },
+  STUCK_RESERVATION_HOURS: {
+    type: 'number',
+    required: false,
+    default: 6,
+    min: 1,
+    max: 720,
+  },
+  // --- Pilot / Growth (#10) ---
+  // Haftalık pilot rapor e-postası (SMTP varsa gönderir, yoksa log'a düşer).
+  PILOT_EMAILS_ENABLED: {
+    type: 'enum',
+    required: false,
+    default: 'true',
+    values: ['true', 'false'],
+  },
 };
 
 /**

@@ -1,0 +1,59 @@
+/**
+ * Frontend smoke test (public/app.html + public/app.js).
+ *
+ * The dashboard is a no-build vanilla ES module served statically, so there is
+ * no bundler to catch breakage. This is a fast guard that the shell loads the
+ * script as a module, that app.js parses cleanly (syntax check), and that the
+ * API contract it calls still matches the routes the server mounts.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const htmlPath = path.join(ROOT, 'public', 'app.html');
+const jsPath = path.join(ROOT, 'public', 'app.js');
+
+test('dashboard files exist', () => {
+  assert.ok(existsSync(htmlPath), 'public/app.html missing');
+  assert.ok(existsSync(jsPath), 'public/app.js missing');
+});
+
+test('app.html is a Turkish document loading app.js as an ES module', () => {
+  const html = readFileSync(htmlPath, 'utf8');
+  assert.match(html, /<html[^>]*lang="tr"/, 'should declare Turkish locale');
+  assert.match(html, /<script[^>]*src="\/app\.js"[^>]*type="module"/, 'app.js must load as a module');
+});
+
+test('app.js parses without syntax errors (node --check)', () => {
+  // node --check parses without executing, so browser globals are irrelevant.
+  assert.doesNotThrow(() => execFileSync(process.execPath, ['--check', jsPath], { stdio: 'pipe' }));
+});
+
+test('app.js calls the auth + core API endpoints the server exposes', () => {
+  const js = readFileSync(jsPath, 'utf8');
+  for (const endpoint of [
+    '/api/auth/login',
+    '/api/auth/register',
+    '/api/auth/verify-email',
+    '/api/auth/forgot-password',
+    '/api/auth/reset-password',
+    '/api/tenants',
+    '/api/v1/billing/status',
+    '/api/v1/billing/checkout',
+    '/api/v1/edge/tenants/',
+    '/api/v1/insights/',
+  ]) {
+    assert.ok(js.includes(endpoint), `app.js no longer references ${endpoint}`);
+  }
+});
+
+test('app.js stores the JWT and sends it as a Bearer header', () => {
+  const js = readFileSync(jsPath, 'utf8');
+  assert.match(js, /Bearer \$\{[^}]*token[^}]*\}/, 'should send Authorization: Bearer <token>');
+  assert.match(js, /localStorage/, 'should persist the session token');
+});

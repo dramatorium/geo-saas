@@ -13,6 +13,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { runQuery } from '../services/citation/gemini.js';
 import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
+import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
 const TIMELINE_POINT_LIMIT = 12;
@@ -568,4 +569,28 @@ export async function updateActionProgress(req, res) {
   });
 }
 
-export default { getInsights, updateActionProgress };
+/** GET /api/v1/insights/:tenantId/pilot — pilot önce/sonra + hedefler + koçluk. */
+export async function getPilot(req, res) {
+  const { tenantId } = req.params;
+  const assembled = await assemblePilotReport(tenantId);
+  if (!assembled) throw new AppError('Tenant bulunamadı.', 404);
+  res.status(200).json({
+    error: false,
+    tenant: { id: assembled.tenant.id, name: assembled.tenant.name, businessType: assembled.tenant.businessType },
+    pilot: assembled.report,
+  });
+}
+
+/** POST /api/v1/insights/:tenantId/pilot/email — pilot raporunu şimdi e-postala (ADMIN). */
+export async function sendPilot(req, res) {
+  const { tenantId } = req.params;
+  const result = await sendPilotWeeklyEmail(tenantId);
+  res.status(200).json({
+    error: false,
+    sent: result.sent || 0,
+    recipients: result.recipients ?? null,
+    skipped: result.skipped || null,
+  });
+}
+
+export default { getInsights, updateActionProgress, getPilot, sendPilot };

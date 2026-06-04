@@ -1,0 +1,193 @@
+/**
+ * Pilot / Growth raporu (#10) — ticari katman.
+ *
+ * `buildPilotReport()` SAF bir fonksiyondur (DB/ağ yok → kolay test): bir
+ * tenant'ın pilot ömrü boyunca "önce/sonra" tablosunu, ilk-7-gün hedeflerini,
+ * başarı metriklerini (AI görünürlük artışı, rakip farkı, sorgu kazanımı) ve
+ * "şu 3 içeriği ekle, sonra tekrar tara" koçluk direktifini üretir.
+ *
+ * Pilot başlangıcı = tenant.createdAt (yeni model/migration gerekmez). Mevcut
+ * coaching (services/insights/coaching.js) ve CitationMetric zaman serisi
+ * üstüne kurulur; var olan mantık yeniden yazılmaz.
+ */
+
+const WIN_RATE = 0.5; // bir sorguda "kazanım": cevapların yarısında anılmak
+const PILOT_WINDOW_DAYS = 7;
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function toDate(value) {
+  const d = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function round(value) {
+  if (typeof value !== 'number' || Number.isNaN(value)) return 0;
+  return Math.round(value * 100) / 100;
+}
+
+/** Bir metrikten sorgu→anılma oranı haritası (selfMentions.runs üzerinden). */
+function mentionRateByQuery(metric) {
+  const byQuery = new Map();
+  for (const run of asArray(metric?.selfMentions?.runs)) {
+    const query = String(run?.query || '').replace(/\s+/g, ' ').trim();
+    if (!query) continue;
+    const cur = byQuery.get(query) || { total: 0, mentioned: 0 };
+    cur.total += 1;
+    if (run?.mentioned) cur.mentioned += 1;
+    byQuery.set(query, cur);
+  }
+  const out = new Map();
+  for (const [query, { total, mentioned }] of byQuery) {
+    out.set(query, total ? mentioned / total : 0);
+  }
+  return out;
+}
+
+/** Taban → güncel: yeni "kazanılan" sorgular (eskiden azınlık, şimdi çoğunluk). */
+function computeQueryWins(baselineMetric, currentMetric) {
+  const before = mentionRateByQuery(baselineMetric);
+  const after = mentionRateByQuery(currentMetric);
+  const wins = [];
+  for (const [query, currentRate] of after) {
+    const baseRate = before.get(query) ?? 0;
+    if (currentRate >= WIN_RATE && baseRate < WIN_RATE) {
+      wins.push({ query, baselineRate: round(baseRate), currentRate: round(currentRate) });
+    }
+  }
+  return wins.sort((a, b) => (b.currentRate - b.baselineRate) - (a.currentRate - a.baselineRate));
+}
+
+function dayNumber(startedAt, now) {
+  const start = toDate(startedAt);
+  if (!start) return 1;
+  const diffDays = Math.floor((now.getTime() - start.getTime()) / (24 * 3600 * 1000));
+  return Math.max(1, diffDays + 1);
+}
+
+function goal(key, title, status, detail) {
+  return { key, title, status, detail };
+}
+
+/**
+ * @param {object} input
+ * @param {object} input.tenant            { name, businessType, createdAt, assets?[] }
+ * @param {Array}  input.metricsAsc        CitationMetric[] eskiden yeniye (score, scannedAt, selfMentions)
+ * @param {object} input.coaching          buildCitationCoaching() çıktısı
+ * @param {number} [input.avgCompetitorScore]
+ * @param {number} [input.clientGap]
+ * @param {number} [input.completedActionCount]  tamamlanan içerik aksiyonu sayısı (ActionProgress)
+ * @param {Date}   [input.now]
+ */
+export function buildPilotReport({
+  tenant,
+  metricsAsc = [],
+  coaching = {},
+  avgCompetitorScore = 0,
+  clientGap = 0,
+  completedActionCount = 0,
+  now = new Date(),
+} = {}) {
+  const metrics = asArray(metricsAsc).filter((m) => toDate(m.scannedAt));
+  const baseline = metrics[0] || null;
+  const current = metrics[metrics.length - 1] || null;
+  const scanCount = metrics.length;
+
+  const baselineScore = baseline ? round(baseline.score) : null;
+  const currentScore = current ? round(current.score) : null;
+  const lift = baselineScore !== null && currentScore !== null ? round(currentScore - baselineScore) : null;
+
+  const queryWins = baseline && current && baseline !== current
+    ? computeQueryWins(baseline, current)
+    : [];
+
+  const assetTypes = new Set(asArray(tenant?.assets).map((a) => a.assetType));
+  const assetsLive = assetTypes.has('JSON_LD') && assetTypes.has('LLMS_TXT');
+
+  // İlk 7 gün hedefleri — mevcut sinyallerden türetilir (hepsi ölçülebilir).
+  const firstWeekGoals = [
+    goal(
+      'first_scan',
+      'İlk AI görünürlük taraması tamamlandı',
+      scanCount >= 1 ? 'done' : 'todo',
+      scanCount >= 1 ? `Taban skor %${baselineScore}.` : 'Tenant ekranından ilk taramayı başlatın.'
+    ),
+    goal(
+      'injector_live',
+      'Injector kuruldu (JSON-LD + llms.txt yayında)',
+      assetsLive ? 'done' : 'todo',
+      assetsLive ? 'Yapılandırılmış sinyaller canlı sitede.' : 'WordPress/Cloudflare kurulum değerleriyle injector’ı bağlayın.'
+    ),
+    goal(
+      'content_actions',
+      'Önerilen 3 içerik aksiyonu tamamlandı',
+      completedActionCount >= 3 ? 'done' : completedActionCount > 0 ? 'in_progress' : 'todo',
+      `${completedActionCount}/3 aksiyon tamamlandı.`
+    ),
+    goal(
+      'second_scan',
+      'İkinci tarama ile ölçüm doğrulandı',
+      scanCount >= 2 ? 'done' : 'todo',
+      scanCount >= 2 ? 'Değişim önce/sonra olarak karşılaştırılabiliyor.' : 'İçerik eklendikten sonra ikinci taramayı çalıştırın.'
+    ),
+    goal(
+      'visibility_up',
+      'AI görünürlük taban skorunun üstüne çıkıldı',
+      lift !== null && lift > 0 ? 'done' : scanCount >= 2 ? 'in_progress' : 'todo',
+      lift === null ? 'İkinci tarama bekleniyor.' : lift > 0 ? `Görünürlük +${lift} puan.` : `Değişim ${lift} puan; içerik aksiyonlarına devam.`
+    ),
+  ];
+
+  const goalsDone = firstWeekGoals.filter((g) => g.status === 'done').length;
+
+  // "Şu 3 içeriği ekle, sonra tekrar tara" — koçluktan en öncelikli 3 aksiyon.
+  const topActions = asArray(coaching?.actions)
+    .filter((a) => !a.done) // tamamlanmamışlara odaklan (varsa done bilgisi)
+    .slice(0, 3);
+  const directive = {
+    title: 'Şu 3 içeriği ekle, sonra tekrar tara',
+    intro: topActions.length
+      ? 'AI görünürlüğünü en hızlı artıracak 3 somut adım. Tamamlayıp tek bir tarama başlatın; etkiyi önce/sonra olarak ölçeceğiz.'
+      : 'Şu an belirgin bir içerik açığı yok. Mevcut avantajı koruyun ve düzenli tarama ile takip edin.',
+    actions: topActions.map((a) => ({
+      title: a.title,
+      how: a.how,
+      why: a.why,
+      targetQueries: asArray(a.targetQueries).slice(0, 5),
+      effort: a.effort || 'medium',
+    })),
+    reScan: {
+      cta: 'Atıf taramasını tekrar başlat',
+      note: 'İçerikleri ekledikten sonra aynı sorgu setiyle yeniden tarayın; skor değişimi bu raporda görünür.',
+    },
+  };
+
+  return {
+    pilot: {
+      tenantName: tenant?.name || '',
+      businessType: tenant?.businessType || null,
+      startedAt: tenant?.createdAt || null,
+      dayNumber: dayNumber(tenant?.createdAt, now),
+      windowDays: PILOT_WINDOW_DAYS,
+    },
+    successMetrics: {
+      visibility: { baseline: baselineScore, current: currentScore, lift },
+      competitorGap: { current: round(clientGap), avgCompetitor: round(avgCompetitorScore) },
+      queryWins: { count: queryWins.length, queries: queryWins.slice(0, 8) },
+      scans: scanCount,
+    },
+    beforeAfter: {
+      baseline: baseline ? { score: baselineScore, at: baseline.scannedAt } : null,
+      current: current ? { score: currentScore, at: current.scannedAt } : null,
+      deltaScore: lift,
+      hasComparison: Boolean(baseline && current && baseline !== current),
+    },
+    firstWeekGoals,
+    goalProgress: { done: goalsDone, total: firstWeekGoals.length },
+    directive,
+  };
+}
+
+export default { buildPilotReport };

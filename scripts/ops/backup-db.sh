@@ -19,6 +19,14 @@ tmp="$target.tmp"
 echo "Postgres yedegi aliniyor: $target"
 
 docker compose exec -T postgres pg_dump -U geosaas -d geosaas </dev/null | gzip -9 > "$tmp"
+
+# Yazarken butunluk dogrulamasi: bozuk/yarim gzip'i ASLA gecerli yedek sayma.
+if ! gzip -t "$tmp" 2>/dev/null; then
+  rm -f "$tmp"
+  echo "HATA: yedek gzip butunluk testinden gecemedi; yazilmadi." >&2
+  exit 1
+fi
+
 mv "$tmp" "$target"
 chmod 600 "$target"
 

@@ -1,0 +1,82 @@
+/**
+ * Multi-engine citation scan orchestration (services/citation/engines/index.js).
+ *
+ * runBrandScan() is exercised with injected fake engines (no live LLM calls):
+ * it must aggregate per-engine mention/citation rates, attach a Wilson
+ * confidence band, skip an engine that errors, and report enabled engine ids.
+ * getEnabledEngines() must never invent an engine without an API key.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runBrandScan, getEnabledEngines } from '../services/citation/engines/index.js';
+
+const brand = { name: 'Acme', domain: 'acme.com', competitors: ['Beta'] };
+
+/** Build a fake engine; `responder(query)` returns { answer, sources }. */
+function fakeEngine(id, label, responder) {
+  return { id, label, providesSources: true, isAvailable: () => true, runQuery: async (q) => responder(q) };
+}
+
+test('aggregates mention/citation rate and a confidence band per engine', async () => {
+  // q1 mentions + cites Acme; q2 mentions a competitor only.
+  const engine = fakeEngine('eng', 'Eng', (q) =>
+    q === 'q1'
+      ? { answer: 'Acme harika.', sources: [{ uri: 'https://acme.com', title: 'Acme' }] }
+      : { answer: 'Beta fena değil.', sources: [{ uri: 'https://beta.com', title: 'Beta' }] });
+
+  const result = await runBrandScan({ brand, queries: ['q1', 'q2'], engines: [engine] });
+
+  assert.deepEqual(result.enabledEngineIds, ['eng']);
+  const stat = result.byEngine.eng;
+  assert.equal(stat.totalRuns, 2);
+  assert.equal(stat.mentioned, 1);
+  assert.equal(stat.cited, 1);
+  assert.equal(stat.score, 50); // round(mentionRate * 100)
+  assert.equal(stat.mentionRate, 0.5);
+  assert.equal(stat.citationRate, 0.5);
+  assert.equal(stat.confidence.n, 2);
+  assert.equal(stat.confidence.method, 'wilson95');
+  assert.ok(stat.confidence.scoreLow <= stat.score && stat.score <= stat.confidence.scoreHigh);
+
+  // Competitor pressure is captured in the per-run breakdown.
+  const q2run = result.runs.find((r) => r.query === 'q2');
+  assert.deepEqual(q2run.competitorsFound, ['Beta']);
+});
+
+test('runsPerQuery repeats each query and totals correctly', async () => {
+  const engine = fakeEngine('eng', 'Eng', () => ({ answer: 'Acme harika bir seçim.', sources: [] }));
+  const result = await runBrandScan({ brand, queries: ['q1', 'q2'], runsPerQuery: 3, engines: [engine] });
+  assert.equal(result.byEngine.eng.totalRuns, 6);
+  assert.equal(result.byEngine.eng.mentioned, 6);
+  assert.equal(result.byEngine.eng.score, 100);
+});
+
+test('an engine that throws is skipped; other engines still produce scores', async () => {
+  const good = fakeEngine('good', 'Good', () => ({ answer: 'Acme harika bir seçim.', sources: [] }));
+  const bad = { id: 'bad', label: 'Bad', isAvailable: () => true, runQuery: async () => { throw new Error('429 quota'); } };
+
+  const result = await runBrandScan({ brand, queries: ['q1'], engines: [good, bad] });
+
+  assert.equal(result.byEngine.good.score, 100);
+  assert.equal(result.byEngine.bad.totalRuns, 0);
+  assert.equal(result.byEngine.bad.score, 0);
+  assert.match(result.byEngine.bad.error, /429/);
+  // Enabled list still includes both (they were active); only the run failed.
+  assert.deepEqual(result.enabledEngineIds.sort(), ['bad', 'good']);
+});
+
+test('multiple healthy engines each get an independent breakdown', async () => {
+  const a = fakeEngine('a', 'A', () => ({ answer: 'Acme harika.', sources: [{ uri: 'https://acme.com' }] }));
+  const b = fakeEngine('b', 'B', () => ({ answer: 'Beta fena değil.', sources: [] }));
+  const result = await runBrandScan({ brand, queries: ['q1'], engines: [a, b] });
+  assert.equal(result.byEngine.a.mentioned, 1);
+  assert.equal(result.byEngine.a.cited, 1);
+  assert.equal(result.byEngine.b.mentioned, 0);
+  assert.deepEqual(result.runs.find((r) => r.engineId === 'b').competitorsFound, ['Beta']);
+});
+
+test('getEnabledEngines invents nothing when no provider API key is set', () => {
+  // No GEMINI/OPENAI/PERPLEXITY keys in the test env -> no fake scores.
+  assert.deepEqual(getEnabledEngines(), []);
+});

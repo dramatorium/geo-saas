@@ -1,0 +1,217 @@
+/**
+ * Pilot haftalık e-posta — Türkçe HTML rapor + gönderim.
+ *
+ * `renderPilotReportEmail()` SAF (test edilebilir): buildPilotReport() çıktısını
+ * tablo-tabanlı (email-uyumlu) Türkçe HTML + düz metne çevirir.
+ * `sendPilotWeeklyEmail()` Prisma'dan veriyi çeker, coaching + pilot raporu kurar
+ * ve workspace kullanıcılarına gönderir. SMTP yoksa mailer log'a düşer (atlanır).
+ */
+
+import prisma from '../db/prisma.js';
+import env from '../../config/env.js';
+import logger from '../logger.js';
+import { sendRawEmail } from '../mailer.js';
+import { buildCitationCoaching } from '../insights/coaching.js';
+import { buildPilotReport } from './pilotReport.js';
+
+const BRAND = 'GEO SaaS';
+
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function fmtScore(value) {
+  return typeof value === 'number' ? `%${Math.round(value)}` : '—';
+}
+
+function goalIcon(status) {
+  return { done: '✅', in_progress: '🟡', todo: '⬜️' }[status] || '⬜️';
+}
+
+const STATUS_TEXT = { done: 'tamam', in_progress: 'devam ediyor', todo: 'bekliyor' };
+
+/**
+ * @param {object} report  buildPilotReport() çıktısı
+ * @param {object} opts     { appUrl, tenantId }
+ * @returns {{ subject:string, html:string, text:string }}
+ */
+export function renderPilotReportEmail(report, { appUrl = '', tenantId = '' } = {}) {
+  const { pilot, successMetrics, beforeAfter, firstWeekGoals, goalProgress, directive } = report;
+  const vis = successMetrics.visibility;
+  const tenantLink = `${String(appUrl).replace(/\/$/, '')}/app.html#/tenant/${encodeURIComponent(tenantId)}`;
+
+  const liftLabel = vis.lift === null
+    ? 'İkinci tarama bekleniyor'
+    : vis.lift > 0
+      ? `+${Math.round(vis.lift)} puan ↑`
+      : vis.lift < 0
+        ? `${Math.round(vis.lift)} puan ↓`
+        : 'değişim yok';
+
+  // ---- düz metin ----
+  const textLines = [
+    `${BRAND} — Pilot Haftalık Rapor`,
+    `${pilot.tenantName} · ${pilot.dayNumber}. gün`,
+    '',
+    'BAŞARI METRİKLERİ',
+    `- AI görünürlük: ${fmtScore(vis.baseline)} (taban) -> ${fmtScore(vis.current)} (güncel) [${liftLabel}]`,
+    `- Rakip farkı: ${fmtScore(successMetrics.competitorGap.current)} (rakip ort. ${fmtScore(successMetrics.competitorGap.avgCompetitor)})`,
+    `- Sorgu kazanımı: ${successMetrics.queryWins.count} sorgu`,
+    successMetrics.queryWins.queries.length
+      ? `  ${successMetrics.queryWins.queries.map((q) => `"${q.query}"`).join(', ')}`
+      : '',
+    '',
+    `İLK 7 GÜN HEDEFLERİ (${goalProgress.done}/${goalProgress.total})`,
+    ...firstWeekGoals.map((g) => `${goalIcon(g.status)} ${g.title} — ${STATUS_TEXT[g.status]} (${g.detail})`),
+    '',
+    directive.title.toUpperCase(),
+    directive.intro,
+    ...directive.actions.map((a, i) => `${i + 1}. ${a.title}\n   ${a.how}`),
+    '',
+    `${directive.reScan.cta}: ${tenantLink}`,
+    directive.reScan.note,
+    '',
+    `${BRAND} ekibi`,
+  ].filter((l) => l !== '');
+  const text = textLines.join('\n');
+
+  // ---- HTML ----
+  const metricRow = (label, value, sub) => `
+    <tr>
+      <td style="padding:10px 14px;border-bottom:1px solid #eef2f7;font-size:14px;color:#334155;">${esc(label)}</td>
+      <td style="padding:10px 14px;border-bottom:1px solid #eef2f7;font-size:14px;font-weight:700;color:#0f172a;text-align:right;">${esc(value)}${sub ? `<br><span style="font-weight:400;color:#64748b;font-size:12px;">${esc(sub)}</span>` : ''}</td>
+    </tr>`;
+
+  const goalsHtml = firstWeekGoals.map((g) => `
+    <li style="margin:0 0 8px;font-size:14px;color:#334155;list-style:none;">
+      ${goalIcon(g.status)} <strong>${esc(g.title)}</strong>
+      <span style="color:#64748b;"> — ${esc(g.detail)}</span>
+    </li>`).join('');
+
+  const actionsHtml = directive.actions.length
+    ? directive.actions.map((a, i) => `
+      <div style="margin:0 0 14px;padding:12px 14px;background:#f8fafc;border:1px solid #e5e9f0;border-radius:6px;">
+        <div style="font-size:14px;font-weight:700;color:#0f172a;">${i + 1}. ${esc(a.title)}</div>
+        <div style="margin-top:4px;font-size:13px;line-height:1.55;color:#475569;">${esc(a.how)}</div>
+        ${a.targetQueries.length ? `<div style="margin-top:6px;font-size:12px;color:#64748b;">Hedef sorgular: ${esc(a.targetQueries.join(', '))}</div>` : ''}
+      </div>`).join('')
+    : `<p style="font-size:14px;color:#475569;">${esc(directive.intro)}</p>`;
+
+  const queryWinsHtml = successMetrics.queryWins.queries.length
+    ? `<p style="margin:8px 0 0;font-size:13px;color:#475569;">Kazanılan sorgular: ${esc(successMetrics.queryWins.queries.map((q) => q.query).join(', '))}</p>`
+    : '';
+
+  const html = `<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(BRAND)} Pilot Rapor</title></head>
+<body style="margin:0;background:#f6f8fb;color:#18212f;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f8fb;padding:32px 12px;"><tr><td align="center">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;border:1px solid #e5e9f0;border-radius:8px;">
+      <tr><td style="padding:24px 28px 4px;font-size:13px;font-weight:700;color:#0f766e;">${esc(BRAND)} · Pilot Haftalık Rapor</td></tr>
+      <tr><td style="padding:0 28px 4px;"><h1 style="margin:0;font-size:21px;color:#0f172a;">${esc(pilot.tenantName)}</h1></td></tr>
+      <tr><td style="padding:0 28px 18px;font-size:13px;color:#64748b;">Pilot ${pilot.dayNumber}. gün · ${successMetrics.scans} tarama</td></tr>
+
+      <tr><td style="padding:0 28px 6px;font-size:15px;font-weight:700;color:#0f172a;">Başarı metrikleri</td></tr>
+      <tr><td style="padding:0 28px 18px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eef2f7;border-radius:6px;">
+          ${metricRow('AI görünürlük', `${fmtScore(vis.baseline)} → ${fmtScore(vis.current)}`, liftLabel)}
+          ${metricRow('Rakip farkı', fmtScore(successMetrics.competitorGap.current), `rakip ort. ${fmtScore(successMetrics.competitorGap.avgCompetitor)}`)}
+          ${metricRow('Sorgu kazanımı', `${successMetrics.queryWins.count} sorgu`, '')}
+        </table>
+        ${queryWinsHtml}
+      </td></tr>
+
+      <tr><td style="padding:0 28px 6px;font-size:15px;font-weight:700;color:#0f172a;">İlk 7 gün hedefleri (${goalProgress.done}/${goalProgress.total})</td></tr>
+      <tr><td style="padding:0 28px 18px;"><ul style="margin:0;padding:0;">${goalsHtml}</ul></td></tr>
+
+      <tr><td style="padding:0 28px 6px;font-size:15px;font-weight:700;color:#0f172a;">${esc(directive.title)}</td></tr>
+      <tr><td style="padding:0 28px 6px;font-size:13px;line-height:1.55;color:#475569;">${esc(directive.intro)}</td></tr>
+      <tr><td style="padding:6px 28px 10px;">${actionsHtml}</td></tr>
+      <tr><td style="padding:0 28px 26px;">
+        <a href="${esc(tenantLink)}" style="display:inline-block;background:#0f766e;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 18px;border-radius:6px;">${esc(directive.reScan.cta)}</a>
+        <div style="margin-top:10px;font-size:12px;color:#64748b;">${esc(directive.reScan.note)}</div>
+      </td></tr>
+
+      <tr><td style="padding:16px 28px 26px;border-top:1px solid #e5e9f0;font-size:12px;color:#94a3b8;">${esc(BRAND)} otonom GEO · Bu rapor pilot süreciniz boyunca haftalık gönderilir.</td></tr>
+    </table>
+  </td></tr></table>
+</body></html>`;
+
+  return {
+    subject: `${BRAND} Pilot Rapor — ${pilot.tenantName} (${pilot.dayNumber}. gün)`,
+    html,
+    text,
+  };
+}
+
+/**
+ * Prisma'dan veriyi çekip pilot raporunu kurar (e-posta göndermez).
+ * Hem API endpoint'i hem haftalık gönderici bunu kullanır (tek kaynak).
+ * @returns {Promise<{tenant:object, report:object}|null>}
+ */
+export async function assemblePilotReport(tenantId) {
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, include: { assets: true } });
+  if (!tenant) return null;
+
+  const [metricsDesc, competitors, actionRecords] = await Promise.all([
+    prisma.citationMetric.findMany({ where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 90 }),
+    prisma.competitor.findMany({ where: { tenantId } }),
+    prisma.actionProgress.findMany({ where: { tenantId } }),
+  ]);
+
+  const metricsAsc = [...metricsDesc].reverse();
+  const latestMetric = metricsDesc[0] || null;
+  const clientScore = latestMetric?.score ?? 0;
+  const scanned = competitors.filter((c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number');
+  const avgCompetitorScore = scanned.length
+    ? Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100
+    : 0;
+  const clientGap = Math.round((clientScore - avgCompetitorScore) * 100) / 100;
+
+  const coaching = buildCitationCoaching({
+    tenant, metric: latestMetric, competitors: scanned, clientScore, avgCompetitorScore, clientGap,
+  });
+  const completedActionCount = actionRecords.filter((r) => r.completedAt).length;
+
+  const report = buildPilotReport({
+    tenant, metricsAsc, coaching, avgCompetitorScore, clientGap, completedActionCount,
+  });
+  return { tenant, report };
+}
+
+/** Bir tenant için pilot raporunu kurup workspace kullanıcılarına e-postalar. */
+export async function sendPilotWeeklyEmail(tenantId) {
+  if (env.PILOT_EMAILS_ENABLED !== 'true') {
+    return { sent: 0, skipped: 'disabled' };
+  }
+  try {
+    const assembled = await assemblePilotReport(tenantId);
+    if (!assembled) return { sent: 0, skipped: 'tenant-not-found' };
+    const { tenant, report } = assembled;
+    if (!tenant.workspaceId) return { sent: 0, skipped: 'no-workspace', report };
+
+    const users = await prisma.user.findMany({
+      where: { workspaceId: tenant.workspaceId },
+      select: { email: true },
+    });
+    if (!users.length) return { sent: 0, skipped: 'no-recipients', report };
+
+    const email = renderPilotReportEmail(report, { appUrl: env.AUTH_PUBLIC_BASE_URL, tenantId });
+    let sent = 0;
+    for (const u of users) {
+      const r = await sendRawEmail({ to: u.email, subject: email.subject, html: email.html, text: email.text, purpose: 'pilot-report' });
+      if (r.delivered) sent += 1;
+    }
+    logger.info('[pilot] haftalık rapor e-postası', { tenantId, recipients: users.length, delivered: sent });
+    return { sent, recipients: users.length, report };
+  } catch (err) {
+    logger.error('[pilot] haftalık e-posta hatası', { tenantId, error: err.message });
+    return { sent: 0, error: err.message };
+  }
+}
+
+export default { renderPilotReportEmail, sendPilotWeeklyEmail };

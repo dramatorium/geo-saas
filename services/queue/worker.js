@@ -10,6 +10,7 @@
  */
 
 import 'dotenv/config';
+import cron from 'node-cron';
 import { Worker, UnrecoverableError } from 'bullmq';
 import connection from './connection.js';
 import { QUEUE_NAMES, enqueueDLQ } from './index.js';
@@ -20,9 +21,16 @@ import { processCitationScan } from './processors/citationScannerProcessor.js';
 import { processAssetGeneration } from './processors/assetGenerationProcessor.js';
 import { processComparison } from './processors/comparisonProcessor.js';
 import logger from '../logger.js';
+import env from '../../config/env.js';
 import prisma from '../db/prisma.js';
 import { startScheduler } from '../scheduler/agentHeartbeat.js';
 import { releaseCreditReservation } from '../billing/creditService.js';
+import { initSentry, captureException } from '../observability/sentry.js';
+import { startQueueLagMonitor } from '../observability/queueLagMonitor.js';
+import { runFinancialAnomalyScan } from '../observability/anomalyMonitor.js';
+
+// Hata izleme (Sentry) — DSN yoksa no-op.
+initSentry('worker');
 
 function isFinalFailure(job, err) {
   if (err instanceof UnrecoverableError) return true;
@@ -112,6 +120,7 @@ function startWorker({ name, jobType, processor, concurrency }) {
       await setTrackerStatus(job?.data?.trackerId, 'FAILED', {
         errorLog: `${err?.message}\n${err?.stack || ''}`.slice(0, 8000),
       });
+      captureException(err, { queue: name, jobType, jobId: job?.id, tenantId, attemptsMade: job?.attemptsMade });
     }
   });
 
@@ -131,6 +140,19 @@ logger.info('🚀 GEO SaaS BullMQ worker süreci (circuit-breaker + DLQ aktif).'
 
 // Otonom ajan: haftalık cron'u worker sürecinde başlat (tek instans varsayımı).
 startScheduler();
+
+// Gözlemlenebilirlik: kuyruk birikmesi izleme + finansal anomali taraması.
+startQueueLagMonitor();
+if (cron.validate(env.FINANCIAL_ANOMALY_CRON)) {
+  cron.schedule(env.FINANCIAL_ANOMALY_CRON, () => {
+    runFinancialAnomalyScan().catch((err) =>
+      logger.error('[anomaly] cron çalışması hatası', { error: err.message })
+    );
+  });
+  logger.info('[anomaly] finansal anomali cron kuruldu', { cron: env.FINANCIAL_ANOMALY_CRON });
+} else {
+  logger.warn('[anomaly] geçersiz FINANCIAL_ANOMALY_CRON; tarama devre dışı', { cron: env.FINANCIAL_ANOMALY_CRON });
+}
 
 async function shutdown(signal) {
   logger.info(`[${signal}] worker'lar kapatılıyor...`);

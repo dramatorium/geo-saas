@@ -113,4 +113,28 @@ export async function sendEmail({ to, subject, text, link, purpose }) {
   }
 }
 
-export default { sendEmail, isMailConfigured, missingMailConfig, buildMailOptions };
+/**
+ * Send a pre-rendered email (subject/html/text already built). Used by
+ * non-auth flows (e.g. pilot weekly report). Same configured/fallback/never-throw
+ * contract as sendEmail.
+ */
+export async function sendRawEmail({ to, subject, html, text, purpose = 'notification' }) {
+  const missing = missingMailConfig();
+  if (missing.length) {
+    logger.info('[mail:fallback] SMTP yapılandırılmamış; email gönderilmedi (loglandı)', {
+      to, subject, purpose, missing,
+    });
+    return { delivered: false, configured: false, provider: 'smtp', fallback: 'log', missing };
+  }
+
+  try {
+    const result = await transporter().sendMail({ from: mailFrom(), to, subject, text, html });
+    logger.info('[mail] email gönderildi', { to, purpose, messageId: result.messageId });
+    return { delivered: true, configured: true, provider: 'smtp', messageId: result.messageId };
+  } catch (err) {
+    logger.error('[mail] email gönderilemedi', { to, purpose, error: err.message });
+    return { delivered: false, configured: true, provider: 'smtp', error: err.message };
+  }
+}
+
+export default { sendEmail, sendRawEmail, isMailConfigured, missingMailConfig, buildMailOptions };

@@ -28,12 +28,16 @@ import {
   notFoundHandler,
   registerProcessGuards,
 } from './middleware/errorHandler.js';
+import { initSentry } from './services/observability/sentry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // 1. Configuration validation already ran on import; report the result.
 reportConfig();
+
+// 1b. Hata izleme (Sentry) — DSN yoksa no-op.
+initSentry('api');
 
 // 2. Catch errors that escape Express entirely.
 registerProcessGuards();

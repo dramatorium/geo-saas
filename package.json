@@ -16,7 +16,10 @@
     "migrate:status": "prisma migrate status",
     "migrate:baseline": "prisma migrate resolve --applied 0_init",
     "db:push": "prisma db push",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "prisma:validate": "prisma validate",
+    "check": "git ls-files '*.js' '*.mjs' | xargs -P4 -n1 node --check",
+    "test": "node --test --import ./test/setup.js 'test/**/*.test.js'",
+    "test:watch": "node --test --watch --import ./test/setup.js 'test/**/*.test.js'"
   },
   "keywords": [
     "geo",
@@ -28,6 +31,7 @@
   "license": "ISC",
   "dependencies": {
     "@prisma/client": "^6.2.0",
+    "@sentry/node": "^8.55.2",
     "axios": "^1.16.1",
     "bcryptjs": "^2.4.3",
     "bullmq": "^5.34.0",

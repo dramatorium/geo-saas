@@ -11,6 +11,7 @@
  */
 
 import env from '../config/env.js';
+import { captureException } from '../services/observability/sentry.js';
 
 /**
  * Application-aware error with an attached HTTP status code.
@@ -93,6 +94,12 @@ export function errorHandler(err, req, res, next) {
   console.error(`[ERROR] ${req.method} ${req.originalUrl} -> ${statusCode}: ${message}`);
   /* eslint-enable no-console */
 
+  // Beklenmeyen (operasyonel olmayan) hataları + sunucu hatalarını Sentry'ye gönder.
+  // Operasyonel 4xx (AppError) gürültüsünü dışarıda bırak.
+  if (!err.isOperational || statusCode >= 500) {
+    captureException(err, { method: req.method, url: req.originalUrl, statusCode });
+  }
+
   const payload = {
     error: true,
     message,
@@ -115,6 +122,7 @@ export function registerProcessGuards() {
   process.on('uncaughtException', (err) => {
     /* eslint-disable-next-line no-console */
     console.error('[FATAL] Uncaught Exception:', err);
+    captureException(err, { kind: 'uncaughtException' });
     if (env.NODE_ENV === 'production') {
       process.exit(1);
     }
@@ -123,6 +131,7 @@ export function registerProcessGuards() {
   process.on('unhandledRejection', (reason) => {
     /* eslint-disable-next-line no-console */
     console.error('[FATAL] Unhandled Promise Rejection:', reason);
+    captureException(reason instanceof Error ? reason : new Error(String(reason)), { kind: 'unhandledRejection' });
     if (env.NODE_ENV === 'production') {
       process.exit(1);
     }

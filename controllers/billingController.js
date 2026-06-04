@@ -19,6 +19,7 @@ import {
   processIyzicoWebhook,
 } from '../services/payments/paymentService.js';
 import logger from '../services/logger.js';
+import { sendAlert } from '../services/observability/alerts.js';
 
 function billingResultRedirect(status) {
   if (!env.BILLING_RESULT_URL) {
@@ -177,10 +178,35 @@ export async function iyzicoCallback(req, res) {
 
 /** POST /api/v1/billing/webhook — public, iyzico X-IYZ-SIGNATURE-V3 zorunlu. */
 export async function webhook(req, res) {
-  const result = await processIyzicoWebhook({
-    payload: req.body || {},
-    signature: req.get('x-iyz-signature-v3'),
-  });
+  let result;
+  try {
+    result = await processIyzicoWebhook({
+      payload: req.body || {},
+      signature: req.get('x-iyz-signature-v3'),
+    });
+  } catch (err) {
+    // 401 = imza doğrulanamadı (sahte bildirim şüphesi) -> kritik; diğerleri error.
+    const invalidSignature = err.statusCode === 401;
+    await sendAlert({
+      level: invalidSignature ? 'critical' : 'error',
+      key: invalidSignature ? 'iyzico-webhook-bad-signature' : 'iyzico-webhook-error',
+      title: invalidSignature ? 'Iyzico webhook imzası geçersiz' : 'Iyzico webhook işlenemedi',
+      message: err.message,
+      context: { statusCode: err.statusCode, eventType: req.body?.iyziEventType, token: req.body?.token },
+    });
+    throw err; // HTTP yanıtı değişmez (errorHandler'a düşer).
+  }
+
+  // Başarısız (kart reddi vb.) bildirimde de operatöre bilgi ver.
+  if (result.failed) {
+    await sendAlert({
+      level: 'warn',
+      key: 'iyzico-payment-failed',
+      title: 'Iyzico ödeme başarısız bildirimi',
+      message: `Ödeme ${result.payment?.id || '?'} FAILED olarak işaretlendi.`,
+      context: { paymentId: result.payment?.id },
+    });
+  }
 
   res.status(200).json({
     error: false,
