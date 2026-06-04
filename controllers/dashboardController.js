@@ -77,6 +77,13 @@ export async function tenantDashboard(req, res) {
  * ADMIN tüm işleri görür; CLIENT yalnız kendi workspace'inin işlerini. Canlı
  * ilerleme için frontend bunu yoklar.
  */
+/** errorLog'un ilk anlamlı satırını kısaltıp döndürür (stack dökme). */
+function shortError(errorLog) {
+  if (!errorLog) return null;
+  const firstLine = String(errorLog).split('\n').map((s) => s.trim()).find(Boolean) || '';
+  return firstLine.slice(0, 240) || null;
+}
+
 export async function operations(req, res) {
   const isAdmin = req.user?.role === 'ADMIN';
   const where = isAdmin ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
@@ -98,6 +105,7 @@ export async function operations(req, res) {
       tenantId: j.tenantId,
       tenantName: j.tenant?.name || null,
       hasError: Boolean(j.errorLog),
+      error: shortError(j.errorLog),
       createdAt: j.createdAt,
       updatedAt: j.updatedAt,
     })),

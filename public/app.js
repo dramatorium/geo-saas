@@ -1338,6 +1338,17 @@ function jobStatusBadge(s) {
   };
   return m[s] || { t: s, cls: 'text-gray-300 bg-white/10' };
 }
+// Ham hata sebebini kullanıcıya anlaşılır Türkçe açıklamaya çevirir.
+function friendlyError(raw) {
+  const r = String(raw || '');
+  if (/429|quota|rate.?limit/i.test(r)) return 'AI motoru kota/limit sınırına takıldı (429). Sistem birazdan otomatik tekrar dener.';
+  if (/tüm motorlar/i.test(r)) return 'Hiçbir AI motoru ölçüm yapamadı (kota/limit). Otomatik tekrar denenecek.';
+  if (/circuit|devre/i.test(r)) return 'Çok sayıda ardışık hata sonrası geçici olarak duraklatıldı (~1 saat). Otomatik yeniden denenecek.';
+  if (/ETIMEDOUT|timeout|zaman aşımı/i.test(r)) return 'Zaman aşımı — hedef sistem zamanında yanıt vermedi.';
+  if (/ENOTFOUND|ECONNREFUSED|getaddrinfo|EAI_AGAIN/i.test(r)) return 'Hedef siteye/servise ulaşılamadı.';
+  if (/insufficient|yetersiz kredi/i.test(r)) return 'Yetersiz kredi.';
+  return r.slice(0, 180); // bilinmeyen: ham sebebi kısaltıp göster
+}
 function timeAgo(d) {
   const s = Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 1000));
   if (s < 60) return `${s} sn önce`;
@@ -1366,10 +1377,13 @@ async function loadOperations() {
           ${operations.slice(0, 12).map((o) => {
             const b = jobStatusBadge(o.status);
             const link = o.tenantId ? `#/tenant/${o.tenantId}` : '#/dashboard';
-            return `<a href="${link}" class="flex items-center justify-between gap-3 text-sm border-b border-white/5 last:border-0 py-2 hover:bg-white/[0.02] rounded-lg px-1">
+            const failed = o.status === 'FAILED' || o.status === 'PAUSED';
+            const reason = failed && o.error ? friendlyError(o.error) : '';
+            return `<a href="${link}" class="flex items-start justify-between gap-3 text-sm border-b border-white/5 last:border-0 py-2 hover:bg-white/[0.02] rounded-lg px-1">
               <div class="min-w-0">
                 <div class="text-gray-200 truncate">${esc(jobTypeLabel(o.jobType))}${o.tenantName ? ` · ${esc(o.tenantName)}` : ''}</div>
-                <div class="text-xs text-gray-500 truncate">${esc(timeAgo(o.updatedAt))}${o.hasError ? ' · hata' : ''}</div>
+                <div class="text-xs text-gray-500 truncate">${esc(timeAgo(o.updatedAt))}</div>
+                ${reason ? `<div class="text-xs text-rose-300/90 mt-1 break-words" title="${esc(o.error)}">⚠ ${esc(reason)}</div>` : ''}
               </div>
               <span class="text-[11px] rounded px-2 py-0.5 shrink-0 ${b.cls}">${b.t}</span>
             </a>`;
