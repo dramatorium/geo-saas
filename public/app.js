@@ -1919,12 +1919,19 @@ function installPanel(tab, tenant, latestRawKey) {
         valueRow('Edge Anahtarı', latestRawKey || 'Yeni anahtar oluşturun', latestRawKey ? 'text-emerald-200' : 'text-amber-300', Boolean(latestRawKey)),
       ].join('');
 
+  // WordPress sekmesinde eklenti zip'ini doğrudan indir.
+  const downloadBlock = tab === 'wordpress'
+    ? `<a href="/downloads/geo-saas-injector.zip" download class="btn inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-lg px-3 py-2 text-xs mb-3">⬇ WordPress eklentisini indir (.zip)</a>
+       <div class="text-[11px] text-gray-500 mb-3">Eklentiler &gt; Yeni Ekle &gt; Eklenti Yükle ile kurun; sonra Ayarlar &gt; GEO SaaS alanlarını aşağıdaki değerlerle doldurup "Kurulum Doğrulama" panelini kontrol edin.</div>`
+    : '';
+
   return `
     <div class="bg-black/25 border border-white/5 rounded-xl p-4">
       <div class="flex items-center justify-between gap-3 mb-3">
         <div class="text-sm font-semibold text-white">${esc(tabTitles[tab])}</div>
         <button type="button" class="btn text-[11px] text-cyan-300 hover:text-cyan-200" data-copy-value="${esc(snippet)}">Tümünü kopyala</button>
       </div>
+      ${downloadBlock}
       <div class="mb-3">${rows}</div>
       <pre class="text-xs leading-5 whitespace-pre-wrap break-words bg-black/30 rounded-lg p-3 text-gray-300 border border-white/5">${esc(snippet)}</pre>
     </div>`;
