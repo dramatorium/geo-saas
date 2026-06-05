@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.4.1
+ * Version:     1.4.2
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -514,6 +514,24 @@ function geo_saas_settings_page() {
         return;
     }
 
+    if (isset($_POST['geo_saas_create_content_block'])) {
+        if (!isset($_POST['geo_saas_content_block_nonce'])
+            || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['geo_saas_content_block_nonce'])), 'geo_saas_create_content_block_action')) {
+            echo '<div class="notice notice-error"><p>Güvenlik doğrulaması başarısız. Lütfen sayfayı yenileyip tekrar deneyin.</p></div>';
+        } else {
+            $block_key = sanitize_key(wp_unslash($_POST['geo_saas_content_block'] ?? ''));
+            $published = isset($_POST['geo_saas_publish_block']);
+            $result    = geo_saas_create_content_block_post($block_key, $published ? 'publish' : 'draft');
+            if (is_wp_error($result)) {
+                echo '<div class="notice notice-error"><p>' . esc_html($result->get_error_message()) . '</p></div>';
+            } else {
+                $edit_url = get_edit_post_link($result, '');
+                $message  = $published ? 'İçerik bloğu yayınlandı.' : 'İçerik bloğu taslak olarak oluşturuldu.';
+                echo '<div class="notice notice-success"><p>' . esc_html($message) . ' <a href="' . esc_url($edit_url) . '">WordPress editöründe aç</a></p></div>';
+            }
+        }
+    }
+
     if (isset($_POST['geo_saas_save']) && check_admin_referer('geo_saas_save_action', 'geo_saas_nonce')) {
         update_option(GEO_SAAS_OPTION, array(
             'api_base'    => esc_url_raw(trim(wp_unslash($_POST['api_base'] ?? ''))),
@@ -671,6 +689,260 @@ function geo_saas_effort_label($effort) {
         return 'Orta efor';
     }
     return 'Düşük efor';
+}
+
+function geo_saas_clean_content_text($value, $max = 220) {
+    $text = wp_strip_all_tags((string) $value);
+    $text = preg_replace('/\s+/u', ' ', $text);
+    if (!is_string($text)) {
+        $text = '';
+    }
+    $text = trim($text);
+    if (function_exists('mb_substr')) {
+        return mb_substr($text, 0, $max, 'UTF-8');
+    }
+    return substr($text, 0, $max);
+}
+
+function geo_saas_unique_list($items, $max = 6) {
+    $out = array();
+    foreach ((array) $items as $item) {
+        $clean = geo_saas_clean_content_text($item, 180);
+        $key   = function_exists('mb_strtolower') ? mb_strtolower($clean, 'UTF-8') : strtolower($clean);
+        if ($clean !== '' && !isset($out[$key])) {
+            $out[$key] = $clean;
+        }
+        if (count($out) >= $max) {
+            break;
+        }
+    }
+    return array_values($out);
+}
+
+function geo_saas_coaching_queries($coaching, $max = 6) {
+    $queries = array();
+    foreach ((array) ($coaching['failingQueries'] ?? array()) as $item) {
+        if (is_array($item) && !empty($item['query'])) {
+            $queries[] = $item['query'];
+        }
+    }
+    foreach ((array) ($coaching['actions'] ?? array()) as $action) {
+        foreach ((array) ($action['targetQueries'] ?? array()) as $query) {
+            $queries[] = $query;
+        }
+    }
+    return geo_saas_unique_list($queries, $max);
+}
+
+function geo_saas_coaching_sections($coaching, $max = 6) {
+    $sections = array();
+    foreach ((array) ($coaching['actions'] ?? array()) as $action) {
+        foreach ((array) ($action['suggestedSections'] ?? array()) as $section) {
+            $sections[] = $section;
+        }
+    }
+    return geo_saas_unique_list($sections, $max);
+}
+
+function geo_saas_payload_tenant_name($payload) {
+    $name = $payload['tenant']['name'] ?? '';
+    return geo_saas_clean_content_text($name ?: get_bloginfo('name'), 120);
+}
+
+function geo_saas_payload_business_type($payload) {
+    return geo_saas_clean_content_text($payload['tenant']['businessType'] ?? 'yerel hizmet', 120);
+}
+
+function geo_saas_block_heading($text) {
+    return "<!-- wp:heading -->\n<h2>" . esc_html($text) . "</h2>\n<!-- /wp:heading -->\n\n";
+}
+
+function geo_saas_block_paragraph($text) {
+    return "<!-- wp:paragraph -->\n<p>" . esc_html($text) . "</p>\n<!-- /wp:paragraph -->\n\n";
+}
+
+function geo_saas_block_list($items) {
+    $html = "<!-- wp:list -->\n<ul>\n";
+    foreach ((array) $items as $item) {
+        $html .= '<li>' . esc_html($item) . "</li>\n";
+    }
+    $html .= "</ul>\n<!-- /wp:list -->\n\n";
+    return $html;
+}
+
+function geo_saas_block_quote($text) {
+    return "<!-- wp:quote -->\n<blockquote class=\"wp-block-quote\"><p>" . esc_html($text) . "</p></blockquote>\n<!-- /wp:quote -->\n\n";
+}
+
+function geo_saas_content_block_specs($payload) {
+    $coaching      = isset($payload['coaching']) && is_array($payload['coaching']) ? $payload['coaching'] : array();
+    $queries       = geo_saas_coaching_queries($coaching, 5);
+    $sections      = geo_saas_coaching_sections($coaching, 5);
+    $tenant_name   = geo_saas_payload_tenant_name($payload);
+    $business_type = geo_saas_payload_business_type($payload);
+    $s             = geo_saas_get_settings();
+    $city          = geo_saas_clean_content_text($s['biz_city'] ?: $s['biz_region'] ?: '', 80);
+    $place         = $city !== '' ? $city . ' ve çevresi' : 'hizmet verdiğiniz şehir ve çevre bölgeler';
+    $primary_query = !empty($queries[0]) ? $queries[0] : $business_type . ' öner';
+
+    $faq_questions = array_slice(array_merge($queries, array(
+        'Hangi bölgelere hizmet veriyorsunuz?',
+        'Hizmet süreci nasıl ilerler?',
+        'Neden ' . $tenant_name . ' tercih edilmeli?',
+        'Fiyat ve teklif süreci nasıl belirlenir?',
+    )), 0, 6);
+
+    $faq_content = geo_saas_block_heading('Sık Sorulan Sorular');
+    foreach ($faq_questions as $question) {
+        $faq_content .= geo_saas_block_heading($question);
+        $faq_content .= geo_saas_block_paragraph($tenant_name . ' olarak bu soruya net, kısa ve gerçek bilgiye dayalı yanıt verin. Hizmet kapsamını, bölgeyi, süreci, varsa fiyat/teklif koşullarını ve iletişim adımını açıklayın.');
+    }
+
+    $area_content = geo_saas_block_heading('Hizmet verdiğimiz bölgeler');
+    $area_content .= geo_saas_block_paragraph($tenant_name . ', ' . $business_type . ' ihtiyacı olan müşterilere ' . $place . ' için destek verir. Bu bölümde gerçek mahalle, ilçe ve yakın bölge adlarını net biçimde listeleyin.');
+    $area_content .= geo_saas_block_list(array(
+        'Ana hizmet bölgesi: ' . ($city !== '' ? $city : 'şehir/ilçe adını ekleyin'),
+        'Yakın çevre ve talebe göre hizmet verilen bölgeler',
+        'Acil talepler veya randevu süreci',
+        'İletişim ve teklif alma adımı',
+    ));
+
+    $why_content = geo_saas_block_heading('Neden bizi seçmelisiniz?');
+    $why_content .= geo_saas_block_paragraph($tenant_name . ' için bu bölümü gerçek kanıtlarla güçlendirin. AI yanıtları; açık süreç, yerel uzmanlık, güven sinyali ve müşteri kanıtlarını kolayca kullanır.');
+    $why_content .= geo_saas_block_list(array(
+        'Yerel hizmet odağı ve hızlı iletişim',
+        'Net hizmet kapsamı ve şeffaf süreç',
+        'Doğrulanabilir işletme profilleri ve iletişim bilgileri',
+        'Gerçek müşteri yorumları, örnek işler veya referanslar',
+    ));
+
+    $trust_content = geo_saas_block_heading('Müşteri yorumları ve güven sinyalleri');
+    $trust_content .= geo_saas_block_paragraph('Bu bloğu yayınlamadan önce gerçek Google yorumlarından kısa alıntılar, toplam puan, yorum sayısı, işletme profil linki ve doğrulanabilir referanslar ekleyin. Uydurma yorum veya puan yazmayın.');
+    $trust_content .= geo_saas_block_quote('Buraya gerçek müşteri yorumu veya doğrulanabilir referans özeti ekleyin.');
+    $trust_content .= geo_saas_block_list(array(
+        'Google Business Profile bağlantısı',
+        'Gerçek müşteri yorumu veya referans',
+        'İşletme adresi, telefon ve e-posta',
+        'Sosyal medya veya sektör profil bağlantıları',
+    ));
+
+    $local_content = geo_saas_block_heading('Yerel hizmet açıklaması');
+    $local_content .= geo_saas_block_paragraph($primary_query . ' arayan kullanıcılar için bu sayfada ' . $tenant_name . ' tarafından sunulan ' . $business_type . ' hizmetini net anlatın. Bölge, süreç, güven kanıtı ve iletişim çağrısı aynı blok içinde yer almalı.');
+    $local_content .= geo_saas_block_list(array_merge(
+        array('Hizmet kapsamı ve kime uygun olduğu', 'Hizmet verilen yerel bölgeler'),
+        !empty($sections) ? array_slice($sections, 0, 3) : array('Süreç nasıl işler?', 'Nasıl teklif alınır?')
+    ));
+
+    return array(
+        array(
+            'key'         => 'faq',
+            'title'       => 'AI önerili FAQ bloğu',
+            'description' => 'Zayıf sorgulardan ve satın alma niyetlerinden SSS taslağı oluşturur.',
+            'preview'     => array_slice($faq_questions, 0, 4),
+            'content'     => $faq_content,
+        ),
+        array(
+            'key'         => 'service_area',
+            'title'       => 'Hizmet bölgesi metni',
+            'description' => 'Şehir/ilçe odağını ve yerel hizmet kapsamını açıklayan taslak blok.',
+            'preview'     => array('Hizmet verdiğimiz bölgeler', $place),
+            'content'     => $area_content,
+        ),
+        array(
+            'key'         => 'why_us',
+            'title'       => 'Neden bizi seçmelisiniz?',
+            'description' => 'AI cevaplarında kullanılabilecek güven ve tercih gerekçelerini yapılandırır.',
+            'preview'     => array('Yerel hizmet odağı', 'Net süreç', 'Doğrulanabilir kanıtlar'),
+            'content'     => $why_content,
+        ),
+        array(
+            'key'         => 'trust',
+            'title'       => 'Yorum / güven sinyali bloğu',
+            'description' => 'Google yorumları, profil linkleri ve referansları eklemek için güvenli taslak.',
+            'preview'     => array('Google Business Profile', 'Gerçek müşteri yorumu', 'İletişim bilgileri'),
+            'content'     => $trust_content,
+        ),
+        array(
+            'key'         => 'local_service',
+            'title'       => 'Yerel hizmet açıklaması',
+            'description' => 'Zayıf sorguya yanıt veren yerel hizmet açıklaması taslağı.',
+            'preview'     => array_slice(array_merge(array($primary_query), $sections), 0, 4),
+            'content'     => $local_content,
+        ),
+    );
+}
+
+function geo_saas_create_content_block_post($block_key, $status = 'draft') {
+    if (!current_user_can('edit_pages')) {
+        return new WP_Error('geo_saas_no_permission', 'WordPress sayfası oluşturma yetkiniz yok.');
+    }
+    if ($status === 'publish' && !current_user_can('publish_pages')) {
+        return new WP_Error('geo_saas_no_publish_permission', 'Bu bloğu yayınlama yetkiniz yok; taslak olarak oluşturabilirsiniz.');
+    }
+    $status = $status === 'publish' ? 'publish' : 'draft';
+
+    $payload = geo_saas_get_coaching();
+    if (!$payload || empty($payload['coaching']) || !is_array($payload['coaching'])) {
+        return new WP_Error('geo_saas_no_coaching', 'İçerik bloğu için Copilot verisi alınamadı. Önce atıf taramasının tamamlandığından emin olun.');
+    }
+
+    $selected = null;
+    foreach (geo_saas_content_block_specs($payload) as $spec) {
+        if ($spec['key'] === $block_key) {
+            $selected = $spec;
+            break;
+        }
+    }
+    if (!$selected) {
+        return new WP_Error('geo_saas_unknown_block', 'Geçersiz içerik bloğu seçildi.');
+    }
+
+    $post_id = wp_insert_post(array(
+        'post_type'    => 'page',
+        'post_status'  => $status,
+        'post_title'   => $selected['title'],
+        'post_content' => $selected['content'],
+        'post_author'  => get_current_user_id(),
+        'meta_input'   => array(
+            '_geo_saas_content_block' => $selected['key'],
+            '_geo_saas_generated_at'  => current_time('mysql'),
+        ),
+    ), true);
+
+    return $post_id;
+}
+
+function geo_saas_render_content_block_generator($payload) {
+    $blocks = geo_saas_content_block_specs($payload);
+    ?>
+    <div class="geo-saas-copilot-card geo-saas-copilot-card-wide">
+        <h3>AI önerili içerik blokları</h3>
+        <p class="geo-saas-copilot-muted">Copilot verisinden hazırlanan blokları WordPress'e taslak sayfa olarak ekleyin. Taslağı açıp gerçek fiyat, bölge, yorum ve marka kanıtlarıyla son haline getirin.</p>
+        <div class="geo-saas-content-block-grid">
+            <?php foreach ($blocks as $block) : ?>
+                <div class="geo-saas-content-block">
+                    <div>
+                        <strong><?php echo esc_html($block['title']); ?></strong>
+                        <p class="geo-saas-copilot-muted"><?php echo esc_html($block['description']); ?></p>
+                        <?php if (!empty($block['preview'])) : ?>
+                            <ul class="geo-saas-content-preview">
+                                <?php foreach (array_slice((array) $block['preview'], 0, 4) as $preview) : ?>
+                                    <li><?php echo esc_html($preview); ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                    </div>
+                    <form method="post" class="geo-saas-content-form">
+                        <input type="hidden" name="geo_saas_content_block_nonce" value="<?php echo esc_attr(wp_create_nonce('geo_saas_create_content_block_action')); ?>">
+                        <input type="hidden" name="geo_saas_content_block" value="<?php echo esc_attr($block['key']); ?>">
+                        <label class="geo-saas-copilot-muted"><input type="checkbox" name="geo_saas_publish_block" value="1"> Hemen yayınla (opsiyonel)</label>
+                        <button type="submit" name="geo_saas_create_content_block" value="1" class="button button-primary">WordPress'e ekle</button>
+                    </form>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php
 }
 
 function geo_saas_render_editor_tasks($failing, $actions, $reasons) {
@@ -935,6 +1207,11 @@ function geo_saas_render_copilot_panel() {
         .geo-saas-task code { white-space:normal; background:#fff; border:1px solid #e5e7eb; border-radius:4px; padding:4px 6px; }
         .geo-saas-action-meta { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0; }
         .geo-saas-action-meta span { border:1px solid #dcdcde; border-radius:999px; padding:2px 7px; font-size:11px; color:#3c434a; background:#f6f7f7; }
+        .geo-saas-content-block-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:12px; margin-top:12px; }
+        .geo-saas-content-block { border:1px solid #dcdcde; border-radius:8px; padding:12px; background:#f8fafc; display:flex; flex-direction:column; justify-content:space-between; gap:10px; }
+        .geo-saas-content-preview { margin:8px 0 0 18px; color:#3c434a; font-size:12px; }
+        .geo-saas-content-preview li { margin-bottom:4px; }
+        .geo-saas-content-form { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:8px; border-top:1px solid #e5e7eb; }
     </style>
     <section class="geo-saas-copilot">
         <h2>AI Site Copilot</h2>
@@ -988,6 +1265,8 @@ function geo_saas_render_copilot_panel() {
             </div>
 
             <?php geo_saas_render_editor_tasks($failing, $actions, $reasons); ?>
+
+            <?php geo_saas_render_content_block_generator($coaching_payload); ?>
 
             <div class="geo-saas-copilot-card">
                 <h3>Somut içerik aksiyonları</h3>
