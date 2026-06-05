@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,6 +38,10 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.4.3 =
+* Rank Math/Yoast SEO uyum modu güçlendirildi: Organization, WebSite, Article ve FAQPage SEO eklentisine bırakılır; GEO SaaS yalnız eksik GEO-özel düğümleri güçlendirir.
+* Kurulum Doğrulama paneline canlı duplicate schema, Organization name/url/logo/@id çakışması ve SEO uyum modu kontrolleri eklendi.
 
 = 1.4.2 =
 * AI önerili içerik blokları eklendi: FAQ, hizmet bölgesi, "Neden bizi seçmelisiniz?", yorum/güven sinyali ve yerel hizmet açıklaması.

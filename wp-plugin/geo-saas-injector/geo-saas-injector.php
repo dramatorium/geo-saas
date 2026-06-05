@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.4.2
+ * Version:     1.4.3
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -163,17 +163,28 @@ function geo_saas_parse_blocks($script_block) {
 /** Aktif SEO eklentisi / WooCommerce'in sahiplendiği (atlanacak) tipler. */
 function geo_saas_seo_owned_types() {
     $owned = array();
-    $seo   = defined('WPSEO_VERSION') || class_exists('WPSEO_Options')
-        || defined('RANK_MATH_VERSION') || class_exists('RankMath');
+    $seo   = geo_saas_detect_seo_plugins();
     if ($seo) {
         $owned['organization'] = true;
         $owned['website']      = true;
         $owned['article']      = true;
+        $owned['faqpage']      = true;
     }
     if (class_exists('WooCommerce')) {
         $owned['product'] = true;
     }
     return $owned;
+}
+
+function geo_saas_detect_seo_plugins() {
+    $plugins = array();
+    if (defined('WPSEO_VERSION') || class_exists('WPSEO_Options')) {
+        $plugins[] = 'Yoast SEO';
+    }
+    if (defined('RANK_MATH_VERSION') || class_exists('RankMath')) {
+        $plugins[] = 'Rank Math';
+    }
+    return $plugins;
 }
 
 /** Sayfa türü: manuel override → WP koşulları → slug/başlık sezgisi. */
@@ -403,7 +414,9 @@ function geo_saas_collect_nodes($type, $parsed, $ids, $owned, $s) {
                 $nodes[] = geo_saas_build_website($parsed, $ids, $org_ref);
             }
             $nodes[] = geo_saas_build_entity($parsed, $ids, $s);
-            $nodes[] = geo_saas_build_faq($parsed);
+            if (empty($owned['faqpage'])) {
+                $nodes[] = geo_saas_build_faq($parsed);
+            }
             break;
         case 'article':
             if ($org) {
@@ -417,7 +430,9 @@ function geo_saas_collect_nodes($type, $parsed, $ids, $owned, $s) {
             if ($org) {
                 $nodes[] = $org;
             }
-            $nodes[] = geo_saas_build_faq($parsed);
+            if (empty($owned['faqpage'])) {
+                $nodes[] = geo_saas_build_faq($parsed);
+            }
             break;
         case 'service':
             if ($org) {
@@ -1053,6 +1068,128 @@ function geo_saas_detect_caches() {
     return $caches;
 }
 
+function geo_saas_schema_type_keys($type) {
+    $types = is_array($type) ? $type : array($type);
+    $keys  = array();
+    foreach ($types as $item) {
+        $key = strtolower((string) $item);
+        if ($key !== '') {
+            $keys[] = $key;
+        }
+    }
+    return $keys;
+}
+
+function geo_saas_collect_schema_nodes($node, &$nodes) {
+    if (!is_array($node)) {
+        return;
+    }
+    if (isset($node['@graph']) && is_array($node['@graph'])) {
+        foreach ($node['@graph'] as $graph_node) {
+            geo_saas_collect_schema_nodes($graph_node, $nodes);
+        }
+    }
+    if (isset($node['@type'])) {
+        $nodes[] = $node;
+    }
+}
+
+function geo_saas_analyze_schema_html($html) {
+    $out = array(
+        'counts'         => array(),
+        'ids'            => array(),
+        'org_signatures' => array(),
+        'script_count'   => 0,
+    );
+    if (!is_string($html) || $html === '') {
+        return $out;
+    }
+    if (!preg_match_all('#<script[^>]*application/ld\+json[^>]*>(.*?)</script>#is', $html, $matches)) {
+        return $out;
+    }
+    $out['script_count'] = count($matches[1]);
+    foreach ($matches[1] as $json) {
+        $decoded = json_decode(trim(html_entity_decode($json, ENT_QUOTES, get_bloginfo('charset'))), true);
+        $nodes   = array();
+        geo_saas_collect_schema_nodes($decoded, $nodes);
+        foreach ($nodes as $node) {
+            foreach (geo_saas_schema_type_keys($node['@type'] ?? '') as $type) {
+                $out['counts'][$type] = ($out['counts'][$type] ?? 0) + 1;
+            }
+            if (!empty($node['@id'])) {
+                $id               = (string) $node['@id'];
+                $out['ids'][$id]  = ($out['ids'][$id] ?? 0) + 1;
+            }
+            if (in_array('organization', geo_saas_schema_type_keys($node['@type'] ?? ''), true)) {
+                $out['org_signatures'][] = array(
+                    'id'   => (string) ($node['@id'] ?? ''),
+                    'name' => (string) ($node['name'] ?? ''),
+                    'url'  => (string) ($node['url'] ?? ''),
+                    'logo' => is_array($node['logo'] ?? null) ? (string) ($node['logo']['url'] ?? $node['logo']['@id'] ?? '') : (string) ($node['logo'] ?? ''),
+                );
+            }
+        }
+    }
+    return $out;
+}
+
+function geo_saas_schema_duplicate_summary($analysis) {
+    $watched = array(
+        'organization' => 'Organization',
+        'website'      => 'WebSite',
+        'article'      => 'Article',
+        'faqpage'      => 'FAQPage',
+        'product'      => 'Product',
+    );
+    $dupes = array();
+    foreach ($watched as $key => $label) {
+        $count = (int) ($analysis['counts'][$key] ?? 0);
+        if ($count > 1) {
+            $dupes[] = $label . ' x' . $count;
+        }
+    }
+    return $dupes;
+}
+
+function geo_saas_org_conflict_summary($analysis) {
+    $orgs = $analysis['org_signatures'] ?? array();
+    if (count($orgs) < 2) {
+        return '';
+    }
+    $names = array();
+    $urls  = array();
+    $logos = array();
+    $ids   = array();
+    foreach ($orgs as $org) {
+        if (!empty($org['name'])) {
+            $names[strtolower($org['name'])] = true;
+        }
+        if (!empty($org['url'])) {
+            $urls[strtolower($org['url'])] = true;
+        }
+        if (!empty($org['logo'])) {
+            $logos[strtolower($org['logo'])] = true;
+        }
+        if (!empty($org['id'])) {
+            $ids[strtolower($org['id'])] = true;
+        }
+    }
+    $parts = array();
+    if (count($ids) > 1) {
+        $parts[] = '@id farklı';
+    }
+    if (count($names) > 1) {
+        $parts[] = 'name farklı';
+    }
+    if (count($urls) > 1) {
+        $parts[] = 'url farklı';
+    }
+    if (count($logos) > 1) {
+        $parts[] = 'logo farklı';
+    }
+    return implode(', ', $parts);
+}
+
 /**
  * Kurulumu CANLI test eder; kontrol dizisi döndürür.
  * Her öğe: array('label' => ..., 'tone' => success|warning|critical, 'detail' => ...)
@@ -1118,20 +1255,28 @@ function geo_saas_run_diagnostics() {
         $checks[] = array('label' => 'Kaynak kodda JSON-LD', 'tone' => 'warning', 'detail' => 'JSON-LD bulunamadı — "Etkin" işaretli mi ve içerik üretildi mi kontrol edin.');
     }
 
+    $schema_analysis = geo_saas_analyze_schema_html($home['body'] ?? '');
+    $dupes           = geo_saas_schema_duplicate_summary($schema_analysis);
+    $org_conflicts   = geo_saas_org_conflict_summary($schema_analysis);
+
     // 5) Rank Math / Yoast çakışması
-    $yoast    = defined('WPSEO_VERSION') || class_exists('WPSEO_Options');
-    $rankmath = defined('RANK_MATH_VERSION') || class_exists('RankMath');
-    $seo      = array();
-    if ($yoast) {
-        $seo[] = 'Yoast SEO';
-    }
-    if ($rankmath) {
-        $seo[] = 'Rank Math';
-    }
+    $seo = geo_saas_detect_seo_plugins();
     if (empty($seo)) {
         $checks[] = array('label' => 'SEO eklentisi çakışması', 'tone' => 'success', 'detail' => 'Schema üreten başka SEO eklentisi yok.');
     } else {
-        $checks[] = array('label' => 'SEO eklentisi çakışması', 'tone' => 'warning', 'detail' => implode(' + ', $seo) . ' aktif: GEO SaaS Organization/WebSite/Article tiplerini bastırır ve yalnız eksik GEO tiplerini ekler; yine de canlı kaynak kodda çift schema olup olmadığını kontrol edin.');
+        $checks[] = array('label' => 'SEO uyum modu', 'tone' => 'success', 'detail' => implode(' + ', $seo) . ' aktif: GEO SaaS Organization/WebSite/Article/FAQPage tiplerini bastırır; yalnız eksik GEO-özel alanları ve LocalBusiness/Service gibi güçlendirici düğümleri ekler.');
+    }
+
+    if (!empty($dupes)) {
+        $checks[] = array('label' => 'Duplicate schema kontrolü', 'tone' => 'warning', 'detail' => 'Canlı kaynakta tekrar eden schema tipleri görüldü: ' . implode(', ', $dupes) . '. SEO uyum modu aktifse GEO SaaS sahiplenilen tipleri atlar; kalan tekrarlar tema/SEO eklentisi kaynaklı olabilir.');
+    } else {
+        $checks[] = array('label' => 'Duplicate schema kontrolü', 'tone' => 'success', 'detail' => 'Organization/WebSite/Article/FAQ/Product için belirgin tekrar tespit edilmedi.');
+    }
+
+    if ($org_conflicts !== '') {
+        $checks[] = array('label' => 'Organization tutarlılığı', 'tone' => 'warning', 'detail' => 'Birden fazla Organization düğümünde çelişki olabilir: ' . $org_conflicts . '. Rank Math/Yoast aktifse GEO SaaS Organization basmaz; SEO eklentisindeki marka adı/logo/url ayarlarını tek kaynak olarak düzeltin.');
+    } else {
+        $checks[] = array('label' => 'Organization tutarlılığı', 'tone' => 'success', 'detail' => 'Çelişkili Organization name/url/logo/@id sinyali tespit edilmedi.');
     }
 
     // 6) Cache yüzünden eski veri
