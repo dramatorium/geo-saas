@@ -595,9 +595,14 @@ function renderAuth(mode = 'login') {
         store.token = token; store.role = role;
       } else {
         const result = await api('/api/auth/register', { method: 'POST', auth: false, body: { email: f.email, password: f.password, workspaceName: f.workspaceName } });
+        const sent = Boolean(result.verificationEmailSent || result.emailDelivery?.sent);
         renderEmailSent({
-          title: 'E-posta gönderildi',
-          message: 'Hesabınızı kullanmaya başlamadan önce doğrulama bağlantısını açın.',
+          title: sent ? 'Doğrulama e-postası gönderildi' : 'Hesabınız oluşturuldu',
+          message: sent
+            ? 'E-postanızdaki doğrulama bağlantısını açarak hesabınızı doğrulayın.'
+            : (result.verificationLink
+              ? 'E-posta gönderilemedi (SMTP yapılandırılmamış). Aşağıdaki doğrulama bağlantısını kullanın.'
+              : 'Giriş yapabilirsiniz. Doğrulama e-postası şu an gönderilemiyor; doğrulamayı sonra tamamlayabilirsiniz.'),
           email: f.email,
           devLink: result.verificationLink,
           devLinkLabel: 'Doğrulama bağlantısını aç',
@@ -652,8 +657,9 @@ function renderForgotPassword() {
         body: { email },
       });
       renderEmailSent({
-        title: 'E-posta gönderildi',
-        message: result.message || 'Hesap kayıtlıysa sıfırlama bağlantısı gönderildi.',
+        // Hesabın varlığını sızdırmamak için NÖTR kalır (gönderildi/gönderilmedi demez).
+        title: 'İstek alındı',
+        message: result.message || 'Bu e-posta kayıtlıysa şifre sıfırlama bağlantısı gönderilir.',
         email,
         devLink: result.resetLink,
         devLinkLabel: 'Sıfırlama bağlantısını aç',
