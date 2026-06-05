@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.4.0
+ * Version:     1.4.1
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -654,6 +654,89 @@ function geo_saas_severity_tone($severity) {
     return array('Bilgi', 'info');
 }
 
+function geo_saas_find_reason($reasons, $code) {
+    foreach ((array) $reasons as $reason) {
+        if (is_array($reason) && isset($reason['code']) && $reason['code'] === $code) {
+            return $reason;
+        }
+    }
+    return null;
+}
+
+function geo_saas_effort_label($effort) {
+    if ($effort === 'high') {
+        return 'Yüksek efor';
+    }
+    if ($effort === 'medium') {
+        return 'Orta efor';
+    }
+    return 'Düşük efor';
+}
+
+function geo_saas_render_editor_tasks($failing, $actions, $reasons) {
+    $first_action = !empty($actions[0]) && is_array($actions[0]) ? $actions[0] : array();
+    $sections     = isset($first_action['suggestedSections']) && is_array($first_action['suggestedSections'])
+        ? array_slice($first_action['suggestedSections'], 0, 4)
+        : array();
+    ?>
+    <div class="geo-saas-copilot-card geo-saas-copilot-card-wide">
+        <h3>WordPress editör yapılacakları</h3>
+        <p class="geo-saas-copilot-muted">Bu maddeler canlı sayfayı otomatik değiştirmez; ilgili sayfayı WordPress editöründe açıp içerik bloğu olarak ekleyin.</p>
+        <div class="geo-saas-task-grid">
+            <?php if (!empty($failing)) : ?>
+                <?php foreach (array_slice($failing, 0, 3) as $item) : ?>
+                    <div class="geo-saas-task">
+                        <span class="geo-saas-task-kicker">Zayıf sorgu</span>
+                        <strong>Bu sorguda görünmüyorsun: <?php echo esc_html($item['query'] ?? ''); ?></strong>
+                        <span class="geo-saas-copilot-muted">Görünürlük: %<?php echo esc_html((string) round((float) ($item['score'] ?? 0))); ?></span>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+
+            <?php foreach ($sections as $section) : ?>
+                <div class="geo-saas-task">
+                    <span class="geo-saas-task-kicker">H2 önerisi</span>
+                    <strong>Bu sayfaya şu H2'yi ekle</strong>
+                    <code><?php echo esc_html($section); ?></code>
+                </div>
+            <?php endforeach; ?>
+
+            <?php if (geo_saas_find_reason($reasons, 'thin_faq')) : ?>
+                <div class="geo-saas-task">
+                    <span class="geo-saas-task-kicker">FAQ</span>
+                    <strong>FAQ eksik</strong>
+                    <span class="geo-saas-copilot-muted">Fiyat, hizmet bölgesi, süre, acil talep ve güvence niyetlerini kapsayan 6-8 SSS ekleyin.</span>
+                </div>
+            <?php endif; ?>
+
+            <?php if (geo_saas_find_reason($reasons, 'weak_entity')) : ?>
+                <div class="geo-saas-task">
+                    <span class="geo-saas-task-kicker">sameAs</span>
+                    <strong>sameAs profil eksik</strong>
+                    <span class="geo-saas-copilot-muted">Google Business Profile, Instagram, Facebook, LinkedIn veya sektör dizin profil linklerini sitede görünür yapın.</span>
+                </div>
+            <?php endif; ?>
+
+            <?php if (geo_saas_find_reason($reasons, 'missing_reviews')) : ?>
+                <div class="geo-saas-task">
+                    <span class="geo-saas-task-kicker">Yorum sinyali</span>
+                    <strong>Google yorum sinyali yok</strong>
+                    <span class="geo-saas-copilot-muted">Google puanı/yorum sayısı bağlanınca LocalBusiness güven sinyali güçlenir.</span>
+                </div>
+            <?php endif; ?>
+
+            <?php if (empty($failing) && empty($sections) && !geo_saas_find_reason($reasons, 'thin_faq') && !geo_saas_find_reason($reasons, 'weak_entity') && !geo_saas_find_reason($reasons, 'missing_reviews')) : ?>
+                <div class="geo-saas-task">
+                    <span class="geo-saas-task-kicker">Takip</span>
+                    <strong>Belirgin açık yok</strong>
+                    <span class="geo-saas-copilot-muted">Mevcut içerikleri taze tutun ve yeni tarama sonrası bu listeyi tekrar kontrol edin.</span>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php
+}
+
 /* ── Kurulum Doğrulama (canlı sağlık paneli: kırmızı/sarı/yeşil) ──────────── */
 
 /** Renkli durum noktası. */
@@ -839,12 +922,19 @@ function geo_saas_render_copilot_panel() {
         .geo-saas-copilot { max-width: 1120px; }
         .geo-saas-copilot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 12px; }
         .geo-saas-copilot-card { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 14px; }
+        .geo-saas-copilot-card-wide { grid-column: 1 / -1; }
         .geo-saas-copilot-card h3 { margin: 0 0 8px; font-size: 14px; }
         .geo-saas-copilot-muted { color: #646970; font-size: 13px; }
         .geo-saas-copilot-list { margin: 10px 0 0; }
         .geo-saas-copilot-list li { margin-bottom: 8px; }
         .geo-saas-copilot-query { display:inline-block; margin: 4px 4px 0 0; padding: 2px 7px; border-radius: 999px; background:#e0f2fe; color:#0369a1; font-size: 11px; }
         .geo-saas-copilot-section { display:block; margin-top: 5px; padding: 5px 7px; border-radius: 4px; background:#f6f7f7; color:#3c434a; font-size: 12px; }
+        .geo-saas-task-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:10px; margin-top:12px; }
+        .geo-saas-task { border:1px solid #e5e7eb; border-left:4px solid #0ea5e9; border-radius:6px; padding:10px; background:#f8fafc; display:flex; flex-direction:column; gap:5px; }
+        .geo-saas-task-kicker { color:#0369a1; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.02em; }
+        .geo-saas-task code { white-space:normal; background:#fff; border:1px solid #e5e7eb; border-radius:4px; padding:4px 6px; }
+        .geo-saas-action-meta { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0; }
+        .geo-saas-action-meta span { border:1px solid #dcdcde; border-radius:999px; padding:2px 7px; font-size:11px; color:#3c434a; background:#f6f7f7; }
     </style>
     <section class="geo-saas-copilot">
         <h2>AI Site Copilot</h2>
@@ -897,6 +987,8 @@ function geo_saas_render_copilot_panel() {
                 <?php endif; ?>
             </div>
 
+            <?php geo_saas_render_editor_tasks($failing, $actions, $reasons); ?>
+
             <div class="geo-saas-copilot-card">
                 <h3>Somut içerik aksiyonları</h3>
                 <?php if (empty($actions)) : ?>
@@ -908,10 +1000,19 @@ function geo_saas_render_copilot_panel() {
                             <li>
                                 <?php echo geo_saas_badge($label, $tone); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                                 <strong><?php echo esc_html($action['title'] ?? 'Aksiyon'); ?></strong>
+                                <div class="geo-saas-action-meta">
+                                    <span><?php echo esc_html(geo_saas_effort_label($action['effort'] ?? 'low')); ?></span>
+                                    <?php if (!empty($action['expectedImpact'])) : ?>
+                                        <span><?php echo esc_html($action['expectedImpact']); ?></span>
+                                    <?php endif; ?>
+                                </div>
                                 <div class="geo-saas-copilot-muted"><?php echo esc_html($action['why'] ?? ''); ?></div>
                                 <div><?php echo esc_html($action['how'] ?? ''); ?></div>
+                                <?php foreach (array_slice((array) ($action['targetQueries'] ?? array()), 0, 3) as $query) : ?>
+                                    <span class="geo-saas-copilot-query">Hedef sorgu: <?php echo esc_html($query); ?></span>
+                                <?php endforeach; ?>
                                 <?php foreach (array_slice((array) ($action['suggestedSections'] ?? array()), 0, 3) as $section) : ?>
-                                    <span class="geo-saas-copilot-section"><?php echo esc_html($section); ?></span>
+                                    <span class="geo-saas-copilot-section">H2: <?php echo esc_html($section); ?></span>
                                 <?php endforeach; ?>
                             </li>
                         <?php endforeach; ?>

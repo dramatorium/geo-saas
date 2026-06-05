@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,6 +38,10 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.4.1 =
+* AI Site Copilot paneli WordPress editör yapılacaklarıyla güçlendirildi: zayıf sorgular, önerilen H2 başlıkları, FAQ eksikleri, sameAs profil eksikleri ve Google yorum sinyali doğrudan WordPress admin içinde görünür.
+* Somut içerik aksiyonları hedef sorgu, efor, beklenen etki ve H2 önerileriyle daha uygulanabilir hale getirildi.
 
 = 1.4.0 =
 * Sayfa-türüne göre JSON-LD: anasayfa Organization/LocalBusiness, blog Article, SSS FAQPage, hizmet Service, iletişim ContactPoint.
