@@ -61,6 +61,20 @@ test('query wins: a query that crossed from minority to majority is counted', ()
   assert.equal(r.successMetrics.queryWins.queries[0].query, 'q1');
 });
 
+test('query losses: a query still below the win threshold is reported', () => {
+  const currentWithLoss = {
+    score: 30,
+    scannedAt: new Date('2026-06-04T00:00:00Z'),
+    selfMentions: { runs: [...runs('q1', true), ...runs('q2', false)] }, // q2 hâlâ kayıp
+  };
+  const r = buildPilotReport({ tenant, metricsAsc: [baselineMetric, currentWithLoss], coaching });
+  assert.equal(r.successMetrics.queryLosses.count, 1);
+  assert.equal(r.successMetrics.queryLosses.queries[0].query, 'q2');
+  assert.equal(r.successMetrics.queryLosses.queries[0].currentRate, 0);
+  // q1 eşiği geçti → kayıp listesinde olmamalı
+  assert.ok(!r.successMetrics.queryLosses.queries.some((q) => q.query === 'q1'));
+});
+
 test('first-7-day goals reflect scans, assets, and completed actions', () => {
   const r = buildPilotReport({
     tenant, metricsAsc: [baselineMetric, currentMetric], coaching, completedActionCount: 3,

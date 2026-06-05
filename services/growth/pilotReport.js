@@ -60,6 +60,23 @@ function computeQueryWins(baselineMetric, currentMetric) {
   return wins.sort((a, b) => (b.currentRate - b.baselineRate) - (a.currentRate - a.baselineRate));
 }
 
+/**
+ * Güncelde HÂLÂ "kaybedilen" sorgular: görünürlük oranı eşiğin (WIN_RATE) altında
+ * kalanlar. Şimdiki durumdan (current) türetilir; taban oranı varsa bağlam için
+ * eklenir (ilerledi ama hâlâ eşik altı mı, hiç kıpırdamadı mı görünür).
+ */
+function computeQueryLosses(currentMetric, baselineMetric) {
+  const after = visibilityRateByQuery(currentMetric);
+  const before = visibilityRateByQuery(baselineMetric);
+  const losses = [];
+  for (const [query, currentRate] of after) {
+    if (currentRate < WIN_RATE) {
+      losses.push({ query, baselineRate: round(before.get(query) ?? 0), currentRate: round(currentRate) });
+    }
+  }
+  return losses.sort((a, b) => a.currentRate - b.currentRate); // en kötü (en düşük oran) önce
+}
+
 function dayNumber(startedAt, now) {
   const start = toDate(startedAt);
   if (!start) return 1;
@@ -102,6 +119,9 @@ export function buildPilotReport({
   const queryWins = baseline && current && baseline !== current
     ? computeQueryWins(baseline, current)
     : [];
+
+  // Hâlâ kaybedilen sorgular: tek tarama olsa bile anlamlı (şu anki durum).
+  const queryLosses = current ? computeQueryLosses(current, baseline) : [];
 
   const assetTypes = new Set(asArray(tenant?.assets).map((a) => a.assetType));
   const assetsLive = assetTypes.has('JSON_LD') && assetTypes.has('LLMS_TXT');
@@ -176,6 +196,7 @@ export function buildPilotReport({
       visibility: { baseline: baselineScore, current: currentScore, lift },
       competitorGap: { current: round(clientGap), avgCompetitor: round(avgCompetitorScore) },
       queryWins: { count: queryWins.length, queries: queryWins.slice(0, 8) },
+      queryLosses: { count: queryLosses.length, queries: queryLosses.slice(0, 8) },
       scans: scanCount,
     },
     beforeAfter: {
