@@ -67,6 +67,58 @@ function tokenize(value) {
   return normalizeTr(value).split(' ').filter(Boolean);
 }
 
+const LEGAL_TAIL_PATTERNS = [
+  /\banonim\s+şirketi$/u,
+  /\blimited\s+şirketi$/u,
+  /\bltd\s+şti$/u,
+  /\bltd$/u,
+  /\bşti$/u,
+  /\ba\s*ş$/u,
+  /\bas$/u,
+];
+
+const GENERIC_FIRST_TOKENS = new Set([
+  'ajans', 'akademi', 'anaokulu', 'avukat', 'banka', 'bilisim', 'bilişim',
+  'cicek', 'çiçek', 'cicekcilik', 'çiçekçilik', 'danismanlik', 'danışmanlık',
+  'dental', 'dis', 'diş', 'doktor', 'emlak', 'hastane', 'hotel', 'insaat',
+  'inşaat', 'klinik', 'kolej', 'kuafor', 'kuaför', 'market', 'medikal',
+  'mimarlik', 'mimarlık', 'mobilya', 'muhasebe', 'nakliyat', 'otel',
+  'restoran', 'saglik', 'sağlık', 'sanayi', 'servis', 'sigorta', 'teknik',
+  'ticaret', 'turizm', 'veteriner', 'yapi', 'yapı', 'yazilim', 'yazılım',
+]);
+
+function legalSuffixStrippedName(name) {
+  let out = normalizeTr(name).replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const pattern of LEGAL_TAIL_PATTERNS) {
+      const next = out.replace(pattern, '').replace(/\s+/g, ' ').trim();
+      if (next !== out) {
+        out = next;
+        changed = true;
+      }
+    }
+  }
+  return out;
+}
+
+function brandNameVariants(names) {
+  const variants = new Set();
+  for (const name of names) {
+    const clean = legalSuffixStrippedName(name);
+    if (!clean) continue;
+    variants.add(name);
+    variants.add(clean);
+
+    const tokens = clean.split(' ').filter(Boolean);
+    if (tokens.length > 1 && tokens[0].length >= 4 && !GENERIC_FIRST_TOKENS.has(tokens[0])) {
+      variants.add(tokens[0]);
+    }
+  }
+  return [...variants].filter(Boolean);
+}
+
 /**
  * Bir cevap-token'ı bir ad-token'ıyla eşleşiyor mu?
  * Tam eşleşme VEYA ad + geçerli Türkçe ek (curated liste). Kısa adlarda (<3)
@@ -129,7 +181,7 @@ function sourceMatchesDomain(source, domain) {
  */
 export function detectBrand({ answer, sources = [], brand }) {
   const domain = (brand.domain || '').toLowerCase().replace(/^www\./, '');
-  const names = [brand.name, ...(brand.aliases || [])].filter(Boolean);
+  const names = brandNameVariants([brand.name, ...(brand.aliases || [])].filter(Boolean));
   const answerTokens = tokenize(answer);
 
   // cited? — domain herhangi bir kaynağın host'unda/title'ında geçiyor mu (host bazlı).

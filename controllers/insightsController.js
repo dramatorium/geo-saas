@@ -132,17 +132,20 @@ function normalizeQueryStats(metric) {
       totalRuns: 0,
       mentioned: 0,
       cited: 0,
+      visible: 0,
     };
 
     current.totalRuns += 1;
     if (run?.mentioned) current.mentioned += 1;
     if (run?.cited) current.cited += 1;
+    if (run?.visible || run?.mentioned || run?.cited) current.visible += 1;
     byQuery.set(query, current);
   }
 
   return [...byQuery.values()].map((item) => ({
     ...item,
-    score: item.totalRuns ? Math.round((item.mentioned / item.totalRuns) * 100) : 0,
+    score: item.totalRuns ? Math.round((item.visible / item.totalRuns) * 100) : 0,
+    mentionScore: item.totalRuns ? Math.round((item.mentioned / item.totalRuns) * 100) : 0,
     citationScore: item.totalRuns ? Math.round((item.cited / item.totalRuns) * 100) : 0,
   }));
 }

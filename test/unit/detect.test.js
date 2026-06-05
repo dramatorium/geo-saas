@@ -59,3 +59,9 @@ test('aliases are honored for mentions', () => {
   const r = detectBrand({ answer: 'AcmeCorp güzel.', brand: { name: 'Acme', aliases: ['AcmeCorp'] } });
   assert.equal(r.mentioned, true);
 });
+
+test('legal suffixes and short brand mentions are matched', () => {
+  const legalBrand = { name: 'Aida Yazılım A.Ş.', domain: 'aida.example' };
+  assert.equal(detectBrand({ answer: 'Aida Yazılım güçlü bir seçenek.', brand: legalBrand }).mentioned, true);
+  assert.equal(detectBrand({ answer: 'Aida bu alanda öne çıkıyor.', brand: legalBrand }).mentioned, true);
+});

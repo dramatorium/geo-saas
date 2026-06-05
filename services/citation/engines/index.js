@@ -45,21 +45,24 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
   const byEngine = {};
 
   for (const engine of active) {
-    const stat = { label: engine.label, totalRuns: 0, cited: 0, mentioned: 0 };
+    const stat = { label: engine.label, totalRuns: 0, cited: 0, mentioned: 0, visible: 0 };
     try {
       for (const query of queries) {
         for (let i = 0; i < runsPerQuery; i += 1) {
           const { answer, sources } = await engine.runQuery(query, { locale: 'tr' });
           const r = detectBrand({ answer, sources, brand });
+          const visible = Boolean(r.mentioned || r.cited);
           stat.totalRuns += 1;
           if (r.cited) stat.cited += 1;
           if (r.mentioned) stat.mentioned += 1;
+          if (visible) stat.visible += 1;
           runs.push({
             engineId: engine.id,
             engineLabel: engine.label,
             query,
             cited: r.cited,
             mentioned: r.mentioned,
+            visible,
             competitorsFound: r.competitorsFound,
           });
         }
@@ -73,9 +76,10 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
     }
     stat.citationRate = stat.totalRuns ? stat.cited / stat.totalRuns : 0;
     stat.mentionRate = stat.totalRuns ? stat.mentioned / stat.totalRuns : 0;
-    stat.score = Math.round(stat.mentionRate * 100);
+    stat.visibilityRate = stat.totalRuns ? stat.visible / stat.totalRuns : 0;
+    stat.score = Math.round(stat.visibilityRate * 100);
     // Motor başına Wilson %95 güven aralığı (skor bandı) — non-determinizm görünür.
-    stat.confidence = confidenceFromRuns(stat.mentioned, stat.totalRuns);
+    stat.confidence = confidenceFromRuns(stat.visible, stat.totalRuns);
     byEngine[engine.id] = stat;
   }
 

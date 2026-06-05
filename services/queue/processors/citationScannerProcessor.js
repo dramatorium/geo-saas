@@ -185,9 +185,11 @@ export async function processCitationScan(job) {
   const competitorTally = {};
   let cited = 0;
   let mentioned = 0;
+  let visible = 0;
   for (const r of engineRuns) {
     if (r.cited) cited += 1;
     if (r.mentioned) mentioned += 1;
+    if (r.visible || r.mentioned || r.cited) visible += 1;
     r.competitorsFound.forEach((c) => {
       competitorTally[c] = (competitorTally[c] || 0) + 1;
     });
@@ -198,15 +200,16 @@ export async function processCitationScan(job) {
     query: r.query,
     cited: r.cited,
     mentioned: r.mentioned,
+    visible: Boolean(r.visible || r.mentioned || r.cited),
     competitors: r.competitorsFound,
   }));
 
-  // Genel skor = tüm motorların çalıştırmalarında havuzlanmış anılma oranı
-  // (tek motor -> eski davranışla birebir).
-  const score = total ? Math.round((mentioned / total) * 100) : 0;
-  // Skorun belirsizliği: AI cevapları non-deterministik; havuzlanmış anılma
+  // Genel skor = tüm motorların çalıştırmalarında havuzlanmış görünürlük oranı:
+  // marka adı cevapta geçtiyse VEYA kaynaklarda domain cite edildiyse görünür.
+  const score = total ? Math.round((visible / total) * 100) : 0;
+  // Skorun belirsizliği: AI cevapları non-deterministik; havuzlanmış görünürlük
   // oranına Wilson %95 güven aralığı (scoreLow..scoreHigh) ekle (#4 metodoloji).
-  const confidence = confidenceFromRuns(mentioned, total);
+  const confidence = confidenceFromRuns(visible, total);
 
   await prisma.citationMetric.create({
     data: {
@@ -216,6 +219,7 @@ export async function processCitationScan(job) {
         runs,
         citationRate: total ? cited / total : 0,
         mentionRate: total ? mentioned / total : 0,
+        visibilityRate: total ? visible / total : 0,
         totalRuns: total,
         confidence, // { scoreLow, scoreHigh, rate, n, method } — havuzlanmış güven aralığı
         engines: enabledEngineIds, // hangi motorlar koştu

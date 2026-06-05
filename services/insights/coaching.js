@@ -32,6 +32,7 @@ function normalizeQueryStats(metric) {
       totalRuns: 0,
       mentioned: 0,
       cited: 0,
+      visible: 0,
       competitors: {},
       engines: {},
     };
@@ -39,6 +40,7 @@ function normalizeQueryStats(metric) {
     current.totalRuns += 1;
     if (run?.mentioned) current.mentioned += 1;
     if (run?.cited) current.cited += 1;
+    if (run?.visible || run?.mentioned || run?.cited) current.visible += 1;
     if (run?.engine) current.engines[run.engine] = (current.engines[run.engine] || 0) + 1;
 
     for (const competitor of asArray(run?.competitors)) {
@@ -51,13 +53,15 @@ function normalizeQueryStats(metric) {
 
   return [...byQuery.values()]
     .map((item) => {
+      const visibilityRate = item.totalRuns ? item.visible / item.totalRuns : 0;
       const mentionRate = item.totalRuns ? item.mentioned / item.totalRuns : 0;
       const citationRate = item.totalRuns ? item.cited / item.totalRuns : 0;
       return {
         ...item,
+        visibilityRate,
         mentionRate,
         citationRate,
-        score: pct(mentionRate * 100) ?? 0,
+        score: pct(visibilityRate * 100) ?? 0,
         topCompetitors: Object.entries(item.competitors)
           .sort((a, b) => b[1] - a[1])
           .slice(0, 3)
@@ -125,8 +129,8 @@ export function buildCitationCoaching({
   clientGap = 0,
 } = {}) {
   const queryStats = normalizeQueryStats(metric);
-  const failingQueries = queryStats.filter((item) => item.mentionRate < QUERY_FAIL_THRESHOLD);
-  const winningQueries = queryStats.filter((item) => item.mentionRate >= QUERY_WIN_THRESHOLD)
+  const failingQueries = queryStats.filter((item) => item.visibilityRate < QUERY_FAIL_THRESHOLD);
+  const winningQueries = queryStats.filter((item) => item.visibilityRate >= QUERY_WIN_THRESHOLD)
     .sort((a, b) => b.score - a.score)
     .slice(0, 5);
   const topCompetitors = topCompetitorsFromMetric(metric, competitors);

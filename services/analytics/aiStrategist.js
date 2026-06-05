@@ -41,20 +41,20 @@ function parseStrategyJson(raw) {
   return { diagnosis, suggestedKeywords, focusTopics, rationale };
 }
 
-/** En güncel atıf taramasından sorgu-bazlı anılma + rakip sinyallerini çıkarır. */
+/** En güncel atıf taramasından sorgu-bazlı görünürlük + rakip sinyallerini çıkarır. */
 function extractCitationSignals(metric) {
   const runs = Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : [];
   const byQuery = {};
   for (const r of runs) {
     const q = r.query || '?';
-    byQuery[q] = byQuery[q] || { total: 0, mentioned: 0 };
+    byQuery[q] = byQuery[q] || { total: 0, visible: 0 };
     byQuery[q].total += 1;
-    if (r.mentioned) byQuery[q].mentioned += 1;
+    if (r.visible || r.mentioned || r.cited) byQuery[q].visible += 1;
   }
   const failing = [];
   const winning = [];
   for (const [q, s] of Object.entries(byQuery)) {
-    const rate = s.total ? s.mentioned / s.total : 0;
+    const rate = s.total ? s.visible / s.total : 0;
     if (rate < 0.34) failing.push(q);
     else if (rate >= 0.67) winning.push(q);
   }
@@ -96,7 +96,7 @@ export async function decideStrategy(tenantId) {
       'Sen bir GEO (AI görünürlük) stratejistisin. Aşağıdaki işletmenin AI motorlarındaki görünürlük verisine bakıp TEŞHİS koy ve SOMUT optimizasyon aksiyonları öner.',
       'KATI KURALLAR:',
       '- Yalnızca SAĞLANAN VERİYE dayan; veri yoksa varsayma/uydurma.',
-      '- "Anılmadığı sorgular" ve "öne geçen rakipler" en önemli ipuçlarıdır.',
+      '- "Görünmediği/atıf almadığı sorgular" ve "öne geçen rakipler" en önemli ipuçlarıdır.',
       '- Öneriler işletme tipine ve GERÇEK boşluklara özgü olsun, jenerik olmasın.',
       '- SADECE şu JSON\'u döndür, başka metin/markdown yok:',
       '{"diagnosis":"<2-3 cümle Türkçe teşhis>","suggestedKeywords":["<içeriğe eklenecek 4-6 hedefli Türkçe anahtar kelime/öbek>"],"focusTopics":["<vurgulanacak konular>"],"rationale":"<1-2 cümle gerekçe>"}',
@@ -106,8 +106,8 @@ export async function decideStrategy(tenantId) {
       `Mevcut anahtar kelimeler: ${(tenant.industryKeywords || []).join(', ') || 'yok'}`,
       `AI görünürlük skoru: %${metric?.score ?? '?'}${competitorAvg !== null ? ` | Rakip ortalaması: %${competitorAvg}` : ''}`,
       sim !== null ? `Rakiplerle içerik örtüşmesi: %${sim} (düşük = içerik boşluğu)` : '',
-      failing.length ? `Anılmadığı sorgular (FIRSAT): ${failing.join(' | ')}` : '',
-      winning.length ? `Anıldığı sorgular: ${winning.join(' | ')}` : '',
+      failing.length ? `Görünmediği/atıf almadığı sorgular (FIRSAT): ${failing.join(' | ')}` : '',
+      winning.length ? `Göründüğü/atıf aldığı sorgular: ${winning.join(' | ')}` : '',
       topCompetitors.length ? `AI cevaplarında öne çıkan rakipler: ${topCompetitors.join(', ')}` : '',
       `Mevcut varlıklar: FAQ=${Array.isArray(tenant.faqItems) ? tenant.faqItems.length : 0}, Google puanı=${tenant.googleRating ?? 'yok'}, bağlı profil=${(tenant.sameAsLinks || []).length}`,
     ].filter(Boolean).join('\n');

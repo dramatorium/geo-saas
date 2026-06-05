@@ -28,28 +28,28 @@ function round(value) {
   return Math.round(value * 100) / 100;
 }
 
-/** Bir metrikten sorgu→anılma oranı haritası (selfMentions.runs üzerinden). */
-function mentionRateByQuery(metric) {
+/** Bir metrikten sorgu→görünürlük oranı haritası (mention veya citation). */
+function visibilityRateByQuery(metric) {
   const byQuery = new Map();
   for (const run of asArray(metric?.selfMentions?.runs)) {
     const query = String(run?.query || '').replace(/\s+/g, ' ').trim();
     if (!query) continue;
-    const cur = byQuery.get(query) || { total: 0, mentioned: 0 };
+    const cur = byQuery.get(query) || { total: 0, visible: 0 };
     cur.total += 1;
-    if (run?.mentioned) cur.mentioned += 1;
+    if (run?.visible || run?.mentioned || run?.cited) cur.visible += 1;
     byQuery.set(query, cur);
   }
   const out = new Map();
-  for (const [query, { total, mentioned }] of byQuery) {
-    out.set(query, total ? mentioned / total : 0);
+  for (const [query, { total, visible }] of byQuery) {
+    out.set(query, total ? visible / total : 0);
   }
   return out;
 }
 
 /** Taban → güncel: yeni "kazanılan" sorgular (eskiden azınlık, şimdi çoğunluk). */
 function computeQueryWins(baselineMetric, currentMetric) {
-  const before = mentionRateByQuery(baselineMetric);
-  const after = mentionRateByQuery(currentMetric);
+  const before = visibilityRateByQuery(baselineMetric);
+  const after = visibilityRateByQuery(currentMetric);
   const wins = [];
   for (const [query, currentRate] of after) {
     const baseRate = before.get(query) ?? 0;

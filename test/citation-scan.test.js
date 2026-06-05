@@ -33,7 +33,9 @@ test('aggregates mention/citation rate and a confidence band per engine', async 
   assert.equal(stat.totalRuns, 2);
   assert.equal(stat.mentioned, 1);
   assert.equal(stat.cited, 1);
-  assert.equal(stat.score, 50); // round(mentionRate * 100)
+  assert.equal(stat.visible, 1);
+  assert.equal(stat.score, 50); // round(visibilityRate * 100)
+  assert.equal(stat.visibilityRate, 0.5);
   assert.equal(stat.mentionRate, 0.5);
   assert.equal(stat.citationRate, 0.5);
   assert.equal(stat.confidence.n, 2);
@@ -43,6 +45,25 @@ test('aggregates mention/citation rate and a confidence band per engine', async 
   // Competitor pressure is captured in the per-run breakdown.
   const q2run = result.runs.find((r) => r.query === 'q2');
   assert.deepEqual(q2run.competitorsFound, ['Beta']);
+});
+
+test('domain citation without a text mention still counts as visibility', async () => {
+  const engine = fakeEngine('eng', 'Eng', () => ({
+    answer: 'Bu konuda kaynak olarak resmi siteye bakabilirsiniz.',
+    sources: [{ uri: 'https://www.acme.com/hizmetler', title: 'Acme resmi site' }],
+  }));
+
+  const result = await runBrandScan({ brand, queries: ['q1'], engines: [engine] });
+  const stat = result.byEngine.eng;
+
+  assert.equal(stat.mentioned, 0);
+  assert.equal(stat.cited, 1);
+  assert.equal(stat.visible, 1);
+  assert.equal(stat.score, 100);
+  assert.equal(stat.mentionRate, 0);
+  assert.equal(stat.citationRate, 1);
+  assert.equal(stat.visibilityRate, 1);
+  assert.equal(result.runs[0].visible, true);
 });
 
 test('runsPerQuery repeats each query and totals correctly', async () => {
