@@ -946,6 +946,66 @@ async function startCheckout(packageId, btn) {
   btn.textContent = original;
 }
 
+// Kullanım Rehberi — kavramlar, kurulum ve haftalık döngü (giriş gerektirmez).
+function renderGuide() {
+  chrome(Boolean(store.token));
+  const back = store.token
+    ? '<a href="#/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>'
+    : '<a href="#/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a>';
+
+  const card = (title, body) =>
+    `<div class="glass rounded-2xl p-5 mb-5"><div class="text-base font-semibold text-white mb-3">${title}</div><div class="text-sm text-gray-300 space-y-2 leading-relaxed">${body}</div></div>`;
+  const step = (n, t, d) =>
+    `<div class="flex gap-3 mb-3"><div class="shrink-0 w-7 h-7 rounded-full bg-cyan-500/20 text-cyan-300 text-sm font-bold flex items-center justify-center">${n}</div><div><div class="text-sm font-semibold text-white">${t}</div><div class="text-sm text-gray-400">${d}</div></div></div>`;
+
+  const sections = [
+    card('🤖 GEO nedir, neden önemli?',
+      `<p>Müşterileriniz artık her şeyi Google'da aramıyor; giderek daha çok <b>ChatGPT, Gemini, Perplexity</b> gibi yapay zekâlara soruyor: “Rize'de en iyi çiçekçi hangisi?” gibi.</p>
+       <p><b>GEO (Generative Engine Optimization)</b>, işletmenizin bu yapay zekâ cevaplarında <b>önerilen / anılan</b> isim olmasıdır. GEO SaaS, işletmenizin AI cevaplarında ne kadar göründüğünü ölçer ve görünürlüğü artıracak somut adımları verir.</p>`),
+
+    card('🚀 3 adımda başlangıç',
+      step(1, 'Site ekleyin', 'Panelden “Yeni site ekle” ile işletmenizin web sitesini girin; sistem işletmenizi ve rakiplerinizi otomatik analiz eder.')
+      + step(2, "Injector'ı kurun", 'WordPress eklentisini (veya Cloudflare) kurup edge anahtarınızı girin — sitenize AI motorlarının okuduğu yapılandırılmış sinyaller (JSON-LD + llms.txt) eklenir.')
+      + step(3, 'İlk taramayı başlatın', '“Atıf taraması başlat” ile işletmenizin AI cevaplarındaki güncel görünürlüğünü ölçün; bu sizin <b>taban (baseline)</b> skorunuzdur.')),
+
+    card('📊 Panodaki rakamlar ne demek?',
+      `<p><b>AI görünürlük %</b> — Markanızın, test edilen müşteri sorularına verilen AI cevaplarında anılma/atıf oranı. Yüksek = iyi.</p>
+       <p><b>Rakip farkı</b> — Sizin görünürlüğünüz ile rakip ortalaması arasındaki fark. Pozitif (+) = öndesiniz.</p>
+       <p><b>İçerik örtüşmesi</b> — Rakiplerle anlamsal benzerlik; düşük olması içerik <i>boşluğu</i> (fırsat) demektir.</p>
+       <p><b>📈 Önce / Sonra paneli</b> — Kurulumdan önceki taban skorunuzla sonraki skorunuzu, kazanılan ve hâlâ kaybedilen sorgularla birlikte gösterir — <b>ticari değerin kanıtı budur.</b></p>
+       <p><b>Güven aralığı</b> — AI cevapları her seferinde birebir aynı olmaz; skor bir aralıkla verilir ki tek bir yanıltıcı yüzdeye aldanmayın.</p>`),
+
+    card('🔄 Haftalık döngü — asıl değer burada',
+      `<p>GEO “kur-unut” işi değil, küçük bir döngüdür:</p>`
+      + step(1, 'Tarayın', 'Güncel görünürlüğü ölçün.')
+      + step(2, 'Teşhisi okuyun', '“Neden alıntılanmadınız?” paneli zayıf sorgularınızı ve nedenlerini gösterir.')
+      + step(3, 'Önerilen 3 içeriği ekleyin', 'Sistem en yüksek etkili 3 somut içerik adımını verir (FAQ, hizmet sayfası vb.).')
+      + step(4, 'Tekrar tarayın', 'Aynı sorgu setiyle yeniden ölçün; artışı Önce/Sonra panelinde görün.')
+      + `<p class="text-gray-400">Bu döngüyü tekrarladıkça görünürlüğünüz birikerek artar.</p>`),
+
+    card('🔌 Injector kurulumu',
+      `<p>Injector, AI botlarının (JavaScript çalıştırmadan bile) gördüğü sinyalleri sitenize <b>sunucu tarafında</b> ekler:</p>
+       <p>• <b>WordPress:</b> Site detayındaki <b>Kurulum</b> sekmesinden eklenti .zip'ini indirin, kurun, panelin verdiği API adresi / Tenant ID / Edge anahtarını girin. Ardından eklentideki <b>“Kurulum Doğrulama”</b> paneli API, anahtar, /llms.txt ve JSON-LD'nin canlı çalıştığını yeşil/sarı/kırmızı gösterir.</p>
+       <p>• <b>Cloudflare:</b> Hazır Worker dosyası ve ayarlarla aynı sinyaller sunulur.</p>
+       <p>Kurulum değerlerinizi her zaman site detayındaki <b>Kurulum</b> sekmesinde bulursunuz.</p>`),
+
+    card('❓ Sık sorulanlar',
+      `<p><b>Ne kadar sürede sonuç görürüm?</b> İçerik adımlarını uyguladıktan sonra genelde birkaç tarama içinde (1–2 hafta) görünürlükte hareket başlar; AI motorları içeriği zamanla işler.</p>
+       <p><b>AI botları sitemi görüyor mu?</b> Bazı siteler farkında olmadan AI tarayıcılarını (GPTBot, ClaudeBot, Google-Extended) <code>robots.txt</code> ile engeller. <code>siteniz.com/robots.txt</code> dosyanızda bu botlar için engel olmadığından emin olun.</p>
+       <p><b>llms.txt nedir?</b> Sitenizin AI'a yönelik sade bir “künye” dosyasıdır (<code>siteniz.com/llms.txt</code>); işletmenizi yapay zekânın kolay anlayacağı biçimde özetler.</p>
+       <p><b>Verilerim güvende mi?</b> Injector sitenizi asla bozmaz (API erişilemezse zarifçe devre dışı kalır) ve yalnızca sizin yapılandırdığınız sinyalleri yayınlar.</p>`),
+  ].join('');
+
+  view().innerHTML = `
+    ${back}
+    <div class="max-w-3xl mx-auto mt-4">
+      <h1 class="text-2xl font-bold text-white">Kullanım Rehberi</h1>
+      <p class="text-sm text-gray-400 mt-1 mb-6">GEO SaaS'ı en verimli kullanmanız için kısa kılavuz — kavramlar, kurulum ve haftalık döngü.</p>
+      ${sections}
+      <div class="text-center text-xs text-gray-600 mt-6 mb-10">Takıldığınız yerde panelden bize ulaşın. Başarılar! 🚀</div>
+    </div>`;
+}
+
 async function renderBilling() {
   chrome(true); refreshCredits();
   view().innerHTML = `${spinner('Billing yükleniyor…')}`;
@@ -1598,6 +1658,83 @@ function visibilityTimelinePanel(timeline) {
 }
 
 // ───────────────────────── Görünüm: Site detayı ─────────────────────────
+// Önce/Sonra ticari paneli — pilot raporundan (before/after, kazanılan/kaybedilen sorgu, rakip farkı).
+function pilotPanel(report) {
+  if (!report || !report.beforeAfter || !report.successMetrics) return '';
+  const ba = report.beforeAfter;
+  const sm = report.successMetrics;
+  const vis = sm.visibility || {};
+  if (vis.baseline == null && vis.current == null) return ''; // hiç tarama yok
+
+  const wins = (sm.queryWins && sm.queryWins.queries) || [];
+  const losses = (sm.queryLosses && sm.queryLosses.queries) || [];
+  const gap = sm.competitorGap || {};
+  const goals = report.goalProgress || {};
+  const meta = report.pilot || {};
+
+  const lift = ba.hasComparison && typeof ba.deltaScore === 'number' ? ba.deltaScore : null;
+  const liftBadge = lift === null ? ''
+    : lift > 0 ? `<span class="text-sm font-semibold text-emerald-300">▲ +${lift} puan</span>`
+    : lift < 0 ? `<span class="text-sm font-semibold text-red-300">▼ ${lift} puan</span>`
+    : '<span class="text-sm font-semibold text-gray-400">değişim yok</span>';
+
+  const compDelta = (typeof vis.current === 'number' && typeof gap.avgCompetitor === 'number')
+    ? Math.round(vis.current - gap.avgCompetitor) : null;
+
+  const chips = (list, rateCls) => list.length
+    ? list.slice(0, 6).map((q) =>
+        `<div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-white/5">
+          <span class="text-gray-300 truncate">${esc(q.query)}</span>
+          <span class="${rateCls} whitespace-nowrap">${pct((q.baselineRate || 0) * 100)} → ${pct((q.currentRate || 0) * 100)}</span>
+        </div>`).join('')
+    : '<div class="text-xs text-gray-500 py-1">—</div>';
+
+  const hero = ba.hasComparison
+    ? `<div class="text-center">
+         <div class="text-[11px] text-gray-500 uppercase tracking-wide">Kurulumdan önce</div>
+         <div class="text-2xl font-bold text-gray-300">${pct(vis.baseline)}</div>
+       </div>
+       <div class="text-gray-600 text-xl">→</div>
+       <div class="text-center">
+         <div class="text-[11px] text-gray-500 uppercase tracking-wide">${meta.windowDays || 7} gün sonra</div>
+         <div class="text-2xl font-bold text-cyan-300">${pct(vis.current)}</div>
+       </div>
+       <div class="ml-1">${liftBadge}</div>`
+    : `<div class="text-center">
+         <div class="text-[11px] text-gray-500 uppercase tracking-wide">Taban görünürlük (kurulum)</div>
+         <div class="text-2xl font-bold text-cyan-300">${pct(vis.baseline ?? vis.current)}</div>
+       </div>
+       <div class="text-xs text-gray-500 max-w-xs">İçerikleri ekleyip ikinci taramayı çalıştırınca önce/sonra karşılaştırması burada görünür.</div>`;
+
+  return `
+    <div class="glass rounded-2xl p-5 mb-6 border border-cyan-400/20">
+      <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div class="text-sm font-semibold text-white">📈 Önce / Sonra — kurulumun etkisi</div>
+        <div class="text-xs text-gray-500">Pilot ${meta.dayNumber || 1}. gün · ${sm.scans || 0} tarama · hedef ${goals.done || 0}/${goals.total || 5}</div>
+      </div>
+
+      <div class="flex items-center gap-4 flex-wrap mb-5">
+        ${hero}
+        <div class="ml-auto text-center">
+          <div class="text-[11px] text-gray-500 uppercase tracking-wide">Rakip farkı</div>
+          <div class="text-lg font-semibold ${compDelta === null ? 'text-gray-400' : compDelta >= 0 ? 'text-emerald-300' : 'text-red-300'}">${compDelta === null ? '—' : `${compDelta >= 0 ? '+' : ''}${compDelta}`}</div>
+          <div class="text-[10px] text-gray-600">rakip ort. ${pct(gap.avgCompetitor)}</div>
+        </div>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <div class="text-xs font-semibold text-emerald-300 mb-1">🟢 Kazanılan sorgular (${(sm.queryWins && sm.queryWins.count) || 0})</div>
+          ${chips(wins, 'text-emerald-300')}
+        </div>
+        <div>
+          <div class="text-xs font-semibold text-red-300 mb-1">🔴 Hâlâ kaybedilen sorgular (${(sm.queryLosses && sm.queryLosses.count) || 0})</div>
+          ${chips(losses, 'text-gray-400')}
+        </div>
+      </div>
+    </div>`;
+}
+
 async function renderTenant(id) {
   chrome(true); refreshCredits();
   view().innerHTML = `<a href="#/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a><div class="mt-4">${spinner()}</div>`;
@@ -1607,6 +1744,8 @@ async function renderTenant(id) {
     ({ tenant } = await api(`/api/tenants/${id}`));
   } catch (err) { view().innerHTML = `<div class="text-red-300">${esc(err.message)}</div>`; return; }
   try { insights = await api(`/api/v1/insights/${id}`); } catch { /* tarama yoksa olabilir */ }
+  let pilotReport = null;
+  try { pilotReport = (await api(`/api/v1/insights/${id}/pilot`))?.pilot; } catch { /* pilot raporu yoksa */ }
 
   const sim = typeof tenant.semanticSimilarityScore === 'number' ? Math.round(tenant.semanticSimilarityScore * 100) : null;
   const senti = typeof tenant.sentimentScore === 'number' ? tenant.sentimentScore.toFixed(2) : '—';
@@ -1632,6 +1771,8 @@ async function renderTenant(id) {
       ${metric('Rakip ortalaması', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin ortalama görünürlüğü')}
       ${metric('İçerik örtüşmesi', sim !== null ? `%${sim}` : '—', 'Rakiplerle anlamsal örtüşme (düşük = boşluk)')}
     </div>
+
+    ${pilotPanel(pilotReport)}
 
     ${visibilityTimelinePanel(insights?.timeline)}
 
@@ -2314,6 +2455,7 @@ function route() {
   if (h.startsWith('#/verify-email')) return renderVerifyEmail();
   if (h.startsWith('#/reset-password')) return renderResetPassword();
   if (h.startsWith('#/forgot-password')) return renderForgotPassword();
+  if (h.startsWith('#/rehber')) return renderGuide();
   const billingResult = h.match(/^#\/billing\/result\/([^/?#]+)/);
   if (billingResult) return renderBillingResult(decodeURIComponent(billingResult[1]));
   if (!store.token && h.startsWith('#/register')) return renderAuth('register');
