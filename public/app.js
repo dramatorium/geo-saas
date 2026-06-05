@@ -12,6 +12,7 @@ const store = {
   clear() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); },
 };
 const actionPayloads = new Map();
+const installDownloadPayloads = new Map();
 
 const themeStore = {
   get value() {
@@ -71,9 +72,32 @@ async function copyText(value) {
   }
   toast('Kopyalandı.', 'ok');
 }
+function downloadTextFile(filename, content, mime = 'text/plain;charset=utf-8') {
+  const blob = new Blob([String(content || '')], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 function bindCopyButtons(root = document) {
   root.querySelectorAll('[data-copy-value]').forEach((btn) => {
     btn.onclick = () => copyText(btn.dataset.copyValue);
+  });
+}
+function bindInstallDownloadButtons(root = document) {
+  root.querySelectorAll('[data-install-download]').forEach((btn) => {
+    btn.onclick = () => {
+      const payload = installDownloadPayloads.get(btn.dataset.installDownload);
+      if (!payload) {
+        toast('İndirilecek dosya hazırlanamadı.', 'error');
+        return;
+      }
+      downloadTextFile(payload.filename, payload.content, payload.mime);
+    };
   });
 }
 function toast(msg, kind = 'info') {
@@ -1881,6 +1905,217 @@ function valueRow(label, value, tone = 'text-gray-200', copyable = true) {
   </div>`;
 }
 
+function fileSlug(value) {
+  return String(value || 'tenant')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || 'tenant';
+}
+
+function cloudflareWorkerTemplate() {
+  return `/**
+ * GEO SaaS Cloudflare Worker
+ *
+ * Kurulum:
+ * 1. Bu dosyayi geo-saas-cloudflare-worker.js olarak kaydedin.
+ * 2. wrangler.toml dosyasini ayni klasore koyun.
+ * 3. wrangler secret put EDGE_KEY
+ * 4. wrangler deploy
+ */
+
+const ASSET_TTL_SECONDS = 300;
+
+function edgeAuthHeaders(env) {
+  return env.EDGE_KEY ? { 'x-edge-key': env.EDGE_KEY } : {};
+}
+
+async function getAssets(env) {
+  const assetUrl = \`\${env.ASSETS_API}/api/v1/edge/assets/\${env.TENANT_ID}\`;
+  const cacheKey = new Request(assetUrl);
+  const cache = caches.default;
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached.json();
+
+  const res = await fetch(assetUrl, { headers: edgeAuthHeaders(env) });
+  if (!res.ok) return null;
+
+  const body = await res.text();
+  await cache.put(cacheKey, new Response(body, {
+    headers: {
+      'content-type': 'application/json',
+      'Cache-Control': \`max-age=\${ASSET_TTL_SECONDS}\`,
+    },
+  }));
+  return JSON.parse(body);
+}
+
+async function getLlmsTxt(env) {
+  const llmsUrl = \`\${env.ASSETS_API}/api/v1/edge/llms-txt/\${env.TENANT_ID}\`;
+  const cacheKey = new Request(llmsUrl);
+  const cache = caches.default;
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached.text();
+
+  const res = await fetch(llmsUrl, { headers: edgeAuthHeaders(env) });
+  if (!res.ok) return null;
+
+  const body = await res.text();
+  await cache.put(cacheKey, new Response(body, {
+    headers: {
+      'content-type': 'text/markdown; charset=utf-8',
+      'Cache-Control': \`max-age=\${ASSET_TTL_SECONDS}\`,
+    },
+  }));
+  return body;
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/llms.txt' || url.pathname === '/.well-known/llms.txt') {
+      const markdown = await getLlmsTxt(env);
+      if (markdown == null) return new Response('llms.txt not configured', { status: 502 });
+      return new Response(markdown, {
+        headers: { 'content-type': 'text/markdown; charset=utf-8' },
+      });
+    }
+
+    const originResponse = await fetch(request);
+    const contentType = originResponse.headers.get('content-type') || '';
+    if (!contentType.includes('text/html')) return originResponse;
+
+    const assets = await getAssets(env);
+    if (!assets || !assets.scriptBlock) return originResponse;
+
+    return new HTMLRewriter()
+      .on('head', {
+        element(head) {
+          head.append(assets.scriptBlock, { html: true });
+          head.append('<link rel="alternate" type="text/markdown" href="/llms.txt" title="llms.txt">', { html: true });
+        },
+      })
+      .transform(originResponse);
+  },
+};
+`;
+}
+
+function wranglerTomlTemplate(tenant, apiBase) {
+  const name = `geo-saas-${fileSlug(tenant.name || tenant.id)}`;
+  return `name = "${name}"
+main = "geo-saas-cloudflare-worker.js"
+compatibility_date = "2026-06-05"
+
+[vars]
+ASSETS_API = "${apiBase}"
+TENANT_ID = "${tenant.id}"
+
+# Edge anahtarini secret olarak girin:
+# wrangler secret put EDGE_KEY
+`;
+}
+
+function manualPhpTemplate(tenant, apiBase) {
+  return `<?php
+/**
+ * GEO SaaS manuel server-side enjeksiyon ornegi.
+ *
+ * Bu dosya bir tema include'u veya kendi backend katmaniniz icindir.
+ * EDGE_KEY degerini client-side HTML'e acik etmeyin.
+ */
+
+$api_base  = '${apiBase}';
+$tenant_id = '${tenant.id}';
+$edge_key  = getenv('GEO_SAAS_EDGE_KEY') ?: '<panelden-olusturulan-edge-anahtari>';
+
+function geo_saas_edge_get($url, $edge_key) {
+    $ch = curl_init($url);
+    curl_setopt_array($ch, array(
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 5,
+        CURLOPT_HTTPHEADER => array('x-edge-key: ' . $edge_key),
+    ));
+    $body = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return $code === 200 ? $body : null;
+}
+
+$assets_json = geo_saas_edge_get($api_base . '/api/v1/edge/assets/' . rawurlencode($tenant_id), $edge_key);
+$assets = $assets_json ? json_decode($assets_json, true) : null;
+
+if (is_array($assets) && !empty($assets['scriptBlock'])) {
+    echo "\\n<!-- GEO SaaS -->\\n";
+    echo $assets['scriptBlock'];
+    echo "\\n<link rel=\\"alternate\\" type=\\"text/markdown\\" href=\\"/llms.txt\\" title=\\"llms.txt\\">\\n";
+    echo "<!-- /GEO SaaS -->\\n";
+}
+`;
+}
+
+function manualEndpointsTemplate(tenant, apiBase, latestRawKey) {
+  const edgeKey = latestRawKey || '<panelden-olusturulan-edge-anahtari>';
+  return [
+    'GEO SaaS manuel kurulum notlari',
+    '',
+    `Tenant ID: ${tenant.id}`,
+    `API Adresi: ${apiBase}`,
+    '',
+    'Assets JSON-LD:',
+    `curl -H "x-edge-key: ${edgeKey}" ${apiBase}/api/v1/edge/assets/${tenant.id}`,
+    '',
+    'llms.txt:',
+    `curl -H "x-edge-key: ${edgeKey}" ${apiBase}/api/v1/edge/llms-txt/${tenant.id}`,
+    '',
+    'Not: Edge anahtarini client-side kaynak kodunda yayinlamayin; manuel entegrasyonu server-side yapin.',
+  ].join('\n');
+}
+
+function registerInstallDownloads(tab, tenant, latestRawKey) {
+  const apiBase = location.origin;
+  const slug = fileSlug(tenant.name || tenant.id);
+  const items = [];
+
+  if (tab === 'cloudflare') {
+    items.push({
+      key: `cloudflare-worker-${tenant.id}`,
+      label: 'Worker indir (.js)',
+      filename: `geo-saas-cloudflare-worker-${slug}.js`,
+      mime: 'text/javascript;charset=utf-8',
+      content: cloudflareWorkerTemplate(),
+    });
+    items.push({
+      key: `cloudflare-wrangler-${tenant.id}`,
+      label: 'wrangler.toml indir',
+      filename: `wrangler-${slug}.toml`,
+      mime: 'text/plain;charset=utf-8',
+      content: wranglerTomlTemplate(tenant, apiBase),
+    });
+  }
+
+  if (tab === 'manual') {
+    items.push({
+      key: `manual-php-${tenant.id}`,
+      label: 'PHP örneği indir',
+      filename: `geo-saas-manual-injection-${slug}.php`,
+      mime: 'text/x-php;charset=utf-8',
+      content: manualPhpTemplate(tenant, apiBase),
+    });
+    items.push({
+      key: `manual-endpoints-${tenant.id}`,
+      label: 'Endpoint notları indir',
+      filename: `geo-saas-endpoints-${slug}.txt`,
+      mime: 'text/plain;charset=utf-8',
+      content: manualEndpointsTemplate(tenant, apiBase, latestRawKey),
+    });
+  }
+
+  items.forEach((item) => installDownloadPayloads.set(item.key, item));
+  return items;
+}
+
 function installSnippet(tab, tenant, latestRawKey) {
   const apiBase = location.origin;
   const edgeKey = latestRawKey || '<panelden-olusturulan-edge-anahtari>';
@@ -1909,6 +2144,7 @@ function installSnippet(tab, tenant, latestRawKey) {
 function installPanel(tab, tenant, latestRawKey) {
   const apiBase = location.origin;
   const snippet = installSnippet(tab, tenant, latestRawKey);
+  const downloadItems = registerInstallDownloads(tab, tenant, latestRawKey);
   const tabTitles = {
     wordpress: 'WordPress eklentisi',
     cloudflare: 'Cloudflare Worker',
@@ -1925,11 +2161,19 @@ function installPanel(tab, tenant, latestRawKey) {
         valueRow('Edge Anahtarı', latestRawKey || 'Yeni anahtar oluşturun', latestRawKey ? 'text-emerald-200' : 'text-amber-300', Boolean(latestRawKey)),
       ].join('');
 
-  // WordPress sekmesinde eklenti zip'ini doğrudan indir.
   const downloadBlock = tab === 'wordpress'
-    ? `<a href="/downloads/geo-saas-injector.zip" download class="btn inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-lg px-3 py-2 text-xs mb-3">⬇ WordPress eklentisini indir (.zip)</a>
-       <div class="text-[11px] text-gray-500 mb-3">Eklentiler &gt; Yeni Ekle &gt; Eklenti Yükle ile kurun; sonra Ayarlar &gt; GEO SaaS alanlarını aşağıdaki değerlerle doldurup "Kurulum Doğrulama" panelini kontrol edin.</div>`
-    : '';
+    ? `<div class="mb-3">
+        <a href="/downloads/geo-saas-injector.zip" download class="btn inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-lg px-3 py-2 text-xs">⬇ WordPress eklentisini indir (.zip)</a>
+        <div class="text-[11px] text-gray-500 mt-2">Eklentiler &gt; Yeni Ekle &gt; Eklenti Yükle ile kurun; sonra Ayarlar &gt; GEO SaaS alanlarını aşağıdaki değerlerle doldurup "Kurulum Doğrulama" panelini kontrol edin.</div>
+      </div>`
+    : downloadItems.length
+      ? `<div class="mb-3">
+          <div class="flex flex-wrap gap-2">
+            ${downloadItems.map((item) => `<button type="button" class="btn inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-lg px-3 py-2 text-xs" data-install-download="${esc(item.key)}">⬇ ${esc(item.label)}</button>`).join('')}
+          </div>
+          <div class="text-[11px] text-gray-500 mt-2">${tab === 'cloudflare' ? 'Worker dosyasını ve wrangler.toml dosyasını aynı klasöre koyun; EDGE_KEY değerini Cloudflare secret olarak girin.' : 'Manuel örnek server-side kullanım içindir; edge anahtarını public HTML içinde yayınlamayın.'}</div>
+        </div>`
+      : '';
 
   return `
     <div class="bg-black/25 border border-white/5 rounded-xl p-4">
@@ -1998,6 +2242,7 @@ function setInstallTab(activeTab, tenant, latestRawKey) {
     btn.className = `btn install-tab rounded-lg px-3 py-2 text-xs border ${active ? 'bg-cyan-500/15 text-cyan-300 border-cyan-400/20' : 'bg-white/5 text-gray-300 border-white/10'}`;
   });
   bindCopyButtons($('#injectorInstallPanel'));
+  bindInstallDownloadButtons($('#injectorInstallPanel'));
 }
 
 function wireInjectorSetup(tenant) {
