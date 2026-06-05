@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.3.0
+ * Version:     1.4.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -29,10 +29,17 @@ function geo_saas_purge_page_cache() {
 /** Ayarları (varsayılanlarla) getirir. */
 function geo_saas_get_settings() {
     return wp_parse_args(get_option(GEO_SAAS_OPTION, array()), array(
-        'api_base'  => 'https://api.geosaas.io',
-        'tenant_id' => '',
-        'api_key'   => '',
-        'enabled'   => '0',
+        'api_base'    => 'https://api.geosaas.io',
+        'tenant_id'   => '',
+        'api_key'     => '',
+        'enabled'     => '0',
+        'biz_phone'   => '',
+        'biz_email'   => '',
+        'biz_street'  => '',
+        'biz_city'    => '',
+        'biz_region'  => '',
+        'biz_postal'  => '',
+        'biz_country' => '',
     ));
 }
 
@@ -114,14 +121,358 @@ function geo_saas_get_coaching() {
     return is_array($data) ? $data : null;
 }
 
-/* ── 1) JSON-LD'yi <head>'e enjekte et (sunucu tarafı; AI botları görür) ──── */
-add_action('wp_head', function () {
-    $block = geo_saas_get_jsonld();
-    if ($block) {
-        // Güvenilir API içeriği (JSON-LD <script>). Bilerek escape edilmiyor.
-        echo "\n<!-- GEO SaaS: AI gorunurluk varliklari -->\n" . $block . "\n<!-- /GEO SaaS -->\n";
-        echo '<link rel="alternate" type="text/markdown" href="' . esc_url(home_url('/llms.txt')) . '" title="llms.txt">' . "\n";
+/** Stabil @id referansları (entity graph). */
+function geo_saas_schema_ids() {
+    $base = trailingslashit(home_url('/'));
+    return array(
+        'org'      => $base . '#organization',
+        'website'  => $base . '#website',
+        'business' => $base . '#business',
+    );
+}
+
+/** API scriptBlock'unu @type'a göre ayrıştırır. */
+function geo_saas_parse_blocks($script_block) {
+    $out = array('organization' => null, 'website' => null, 'entity' => null, 'faqpage' => null);
+    if (!is_string($script_block) || $script_block === '') {
+        return $out;
     }
+    if (!preg_match_all('#<script[^>]*application/ld\+json[^>]*>(.*?)</script>#is', $script_block, $m)) {
+        return $out;
+    }
+    foreach ($m[1] as $json) {
+        $node = json_decode(trim($json), true);
+        if (!is_array($node) || !isset($node['@type'])) {
+            continue;
+        }
+        $type = is_array($node['@type']) ? reset($node['@type']) : $node['@type'];
+        $t    = strtolower((string) $type);
+        if ($t === 'organization') {
+            $out['organization'] = $node;
+        } elseif ($t === 'website') {
+            $out['website'] = $node;
+        } elseif ($t === 'faqpage') {
+            $out['faqpage'] = $node;
+        } elseif ($out['entity'] === null) {
+            $out['entity'] = $node;
+        }
+    }
+    return $out;
+}
+
+/** Aktif SEO eklentisi / WooCommerce'in sahiplendiği (atlanacak) tipler. */
+function geo_saas_seo_owned_types() {
+    $owned = array();
+    $seo   = defined('WPSEO_VERSION') || class_exists('WPSEO_Options')
+        || defined('RANK_MATH_VERSION') || class_exists('RankMath');
+    if ($seo) {
+        $owned['organization'] = true;
+        $owned['website']      = true;
+        $owned['article']      = true;
+    }
+    if (class_exists('WooCommerce')) {
+        $owned['product'] = true;
+    }
+    return $owned;
+}
+
+/** Sayfa türü: manuel override → WP koşulları → slug/başlık sezgisi. */
+function geo_saas_resolve_page_type() {
+    if (is_singular()) {
+        $override = get_post_meta(get_queried_object_id(), '_geo_saas_schema_type', true);
+        $allowed  = array('home', 'article', 'faq', 'service', 'contact', 'product', 'none');
+        if ($override && in_array($override, $allowed, true)) {
+            return $override;
+        }
+    }
+    if (is_front_page()) {
+        return 'home';
+    }
+    if (function_exists('is_product') && is_product()) {
+        return 'product';
+    }
+    if (is_singular('product')) {
+        return 'product';
+    }
+    if (is_singular('post')) {
+        return 'article';
+    }
+    if (is_page()) {
+        $obj = get_queried_object();
+        $raw = ($obj && isset($obj->post_name) ? $obj->post_name : '') . ' '
+             . ($obj && isset($obj->post_title) ? $obj->post_title : '');
+        $hay = function_exists('mb_strtolower') ? mb_strtolower($raw, 'UTF-8') : strtolower($raw);
+        if (preg_match('/(iletisim|iletişim|contact|ulasim|ulaşım)/u', $hay)) {
+            return 'contact';
+        }
+        if (preg_match('/(sss|faq|sikca|sıkça)/u', $hay)) {
+            return 'faq';
+        }
+        if (preg_match('/(hizmet|servis|service|cozum|çözüm)/u', $hay)) {
+            return 'service';
+        }
+        return 'page';
+    }
+    return 'other';
+}
+
+/** Org'u biz basmıyorsak referans için satır-içi minimal stub. */
+function geo_saas_org_stub($parsed) {
+    $name = (is_array($parsed['organization']) && !empty($parsed['organization']['name']))
+        ? $parsed['organization']['name']
+        : get_bloginfo('name');
+    return array('@type' => 'Organization', 'name' => $name, 'url' => home_url('/'));
+}
+
+/** Ayardan ContactPoint — yoksa null. */
+function geo_saas_build_contactpoint($s) {
+    $phone = trim($s['biz_phone'] ?? '');
+    $email = trim($s['biz_email'] ?? '');
+    if ($phone === '' && $email === '') {
+        return null;
+    }
+    $cp = array('@type' => 'ContactPoint', 'contactType' => 'customer service');
+    if ($phone !== '') {
+        $cp['telephone'] = $phone;
+    }
+    if ($email !== '') {
+        $cp['email'] = $email;
+    }
+    return $cp;
+}
+
+/** Ayardan PostalAddress — yoksa null. */
+function geo_saas_build_address($s) {
+    $map = array(
+        'streetAddress'   => trim($s['biz_street'] ?? ''),
+        'addressLocality' => trim($s['biz_city'] ?? ''),
+        'addressRegion'   => trim($s['biz_region'] ?? ''),
+        'postalCode'      => trim($s['biz_postal'] ?? ''),
+        'addressCountry'  => trim($s['biz_country'] ?? ''),
+    );
+    $addr = array('@type' => 'PostalAddress');
+    $has  = false;
+    foreach ($map as $k => $v) {
+        if ($v !== '') {
+            $addr[$k] = $v;
+            $has      = true;
+        }
+    }
+    return $has ? $addr : null;
+}
+
+/** Organization (API + ayar). @id + contactPoint/address. Hiç veri yoksa null. */
+function geo_saas_build_org($parsed, $ids, $s) {
+    $org = is_array($parsed['organization']) ? $parsed['organization'] : null;
+    if ($org === null) {
+        if (!geo_saas_build_contactpoint($s) && !geo_saas_build_address($s)) {
+            return null;
+        }
+        $org = array('name' => get_bloginfo('name'), 'url' => home_url('/'));
+    }
+    $org['@context'] = 'https://schema.org';
+    $org['@type']    = 'Organization';
+    $org['@id']      = $ids['org'];
+    $cp              = geo_saas_build_contactpoint($s);
+    if ($cp && empty($org['contactPoint'])) {
+        $org['contactPoint'] = $cp;
+    }
+    $addr = geo_saas_build_address($s);
+    if ($addr && empty($org['address'])) {
+        $org['address'] = $addr;
+    }
+    return $org;
+}
+
+/** Vertical entity (LocalBusiness/Service/...) — anasayfa hub. Veri yoksa null. */
+function geo_saas_build_entity($parsed, $ids, $s) {
+    if (!is_array($parsed['entity'])) {
+        return null;
+    }
+    $e             = $parsed['entity'];
+    $e['@context'] = 'https://schema.org';
+    $e['@id']      = $ids['business'];
+    $addr          = geo_saas_build_address($s);
+    if ($addr && empty($e['address'])) {
+        $e['address'] = $addr;
+    }
+    $phone = trim($s['biz_phone'] ?? '');
+    if ($phone !== '' && empty($e['telephone'])) {
+        $e['telephone'] = $phone;
+    }
+    return $e;
+}
+
+/** WebSite (API) — @id + publisher ref. Yoksa null. */
+function geo_saas_build_website($parsed, $ids, $org_ref) {
+    if (!is_array($parsed['website'])) {
+        return null;
+    }
+    $w              = $parsed['website'];
+    $w['@context']  = 'https://schema.org';
+    $w['@id']       = $ids['website'];
+    $w['publisher'] = $org_ref;
+    return $w;
+}
+
+/** FAQPage (API'nin SSS düğümü). Yoksa null. */
+function geo_saas_build_faq($parsed) {
+    if (!is_array($parsed['faqpage'])) {
+        return null;
+    }
+    $faq             = $parsed['faqpage'];
+    $faq['@context'] = 'https://schema.org';
+    return $faq;
+}
+
+/** Article — WordPress'in kendi yazı verisinden. */
+function geo_saas_build_article($org_ref) {
+    $post = get_queried_object();
+    if (!$post || empty($post->ID)) {
+        return null;
+    }
+    $node = array(
+        '@context'         => 'https://schema.org',
+        '@type'            => 'Article',
+        'headline'         => wp_strip_all_tags(get_the_title($post)),
+        'mainEntityOfPage' => get_permalink($post),
+        'datePublished'    => get_post_time('c', true, $post),
+        'dateModified'     => get_post_modified_time('c', true, $post),
+        'author'           => array('@type' => 'Person', 'name' => get_the_author_meta('display_name', $post->post_author)),
+        'publisher'        => $org_ref,
+    );
+    $excerpt = wp_strip_all_tags(get_the_excerpt($post));
+    if ($excerpt !== '') {
+        $node['description'] = $excerpt;
+    }
+    $img = get_the_post_thumbnail_url($post, 'full');
+    if ($img) {
+        $node['image'] = $img;
+    }
+    return $node;
+}
+
+/** Service — sağlayıcı = Organization. */
+function geo_saas_build_service($org_ref) {
+    $post = get_queried_object();
+    $has  = ($post && !empty($post->ID));
+    $node = array(
+        '@context' => 'https://schema.org',
+        '@type'    => 'Service',
+        'name'     => $has ? wp_strip_all_tags(get_the_title($post)) : get_bloginfo('name'),
+        'provider' => $org_ref,
+        'url'      => $has ? get_permalink($post) : home_url('/'),
+    );
+    if ($has) {
+        $desc = wp_strip_all_tags(get_the_excerpt($post));
+        if ($desc !== '') {
+            $node['description'] = $desc;
+        }
+    }
+    return $node;
+}
+
+/** Düğüm dizisini <script type="application/ld+json"> bloklarına çevirir. */
+function geo_saas_emit_nodes($nodes) {
+    $html = '';
+    foreach ($nodes as $node) {
+        if (!is_array($node) || !$node) {
+            continue;
+        }
+        $json = wp_json_encode($node, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        if ($json === false) {
+            continue;
+        }
+        $html .= '<script type="application/ld+json">' . "\n" . $json . "\n" . '</script>' . "\n";
+    }
+    return $html;
+}
+
+/** Sayfa türüne göre düğümleri seçer. */
+function geo_saas_collect_nodes($type, $parsed, $ids, $owned, $s) {
+    $org     = empty($owned['organization']) ? geo_saas_build_org($parsed, $ids, $s) : null;
+    $org_ref = $org ? array('@id' => $ids['org']) : geo_saas_org_stub($parsed);
+    $nodes   = array();
+
+    switch ($type) {
+        case 'home':
+            if ($org) {
+                $nodes[] = $org;
+            }
+            if (empty($owned['website'])) {
+                $nodes[] = geo_saas_build_website($parsed, $ids, $org_ref);
+            }
+            $nodes[] = geo_saas_build_entity($parsed, $ids, $s);
+            $nodes[] = geo_saas_build_faq($parsed);
+            break;
+        case 'article':
+            if ($org) {
+                $nodes[] = $org;
+            }
+            if (empty($owned['article'])) {
+                $nodes[] = geo_saas_build_article($org_ref);
+            }
+            break;
+        case 'faq':
+            if ($org) {
+                $nodes[] = $org;
+            }
+            $nodes[] = geo_saas_build_faq($parsed);
+            break;
+        case 'service':
+            if ($org) {
+                $nodes[] = $org;
+            }
+            $nodes[] = geo_saas_build_service($org_ref);
+            break;
+        case 'contact':
+            if ($org) {
+                $nodes[] = $org;
+            }
+            break;
+        case 'product':
+            if ($org) {
+                $nodes[] = $org;
+            }
+            break;
+        case 'none':
+            return array();
+        case 'page':
+        case 'other':
+        default:
+            if ($org) {
+                $nodes[] = $org;
+            }
+            break;
+    }
+    return array_filter($nodes);
+}
+
+/* ── 1) Sayfa-türüne göre JSON-LD enjeksiyonu (sunucu tarafı; AI botları görür) ── */
+add_action('wp_head', function () {
+    if (!geo_saas_is_active()) {
+        return;
+    }
+    $type = geo_saas_resolve_page_type();
+    if ($type === 'none') {
+        return;
+    }
+
+    $parsed = geo_saas_parse_blocks(geo_saas_get_jsonld());
+    $ids    = geo_saas_schema_ids();
+    $owned  = geo_saas_seo_owned_types();
+    $s      = geo_saas_get_settings();
+
+    $html = geo_saas_emit_nodes(geo_saas_collect_nodes($type, $parsed, $ids, $owned, $s));
+    if ($html === '') {
+        return;
+    }
+
+    // Güvenilir, koddan üretilen JSON-LD. Bilerek escape edilmiyor.
+    echo "\n<!-- GEO SaaS: AI gorunurluk varliklari (sayfa: " . esc_html($type) . ") -->\n";
+    echo $html; // phpcs:ignore
+    echo '<link rel="alternate" type="text/markdown" href="' . esc_url(home_url('/llms.txt')) . '" title="llms.txt">' . "\n";
+    echo "<!-- /GEO SaaS -->\n";
 }, 99);
 
 /* ── 2) /llms.txt ve /.well-known/llms.txt servisi ───────────────────────── */
@@ -165,10 +516,17 @@ function geo_saas_settings_page() {
 
     if (isset($_POST['geo_saas_save']) && check_admin_referer('geo_saas_save_action', 'geo_saas_nonce')) {
         update_option(GEO_SAAS_OPTION, array(
-            'api_base'  => esc_url_raw(trim(wp_unslash($_POST['api_base'] ?? ''))),
-            'tenant_id' => sanitize_text_field(wp_unslash($_POST['tenant_id'] ?? '')),
-            'api_key'   => sanitize_text_field(wp_unslash($_POST['api_key'] ?? '')),
-            'enabled'   => isset($_POST['enabled']) ? '1' : '0',
+            'api_base'    => esc_url_raw(trim(wp_unslash($_POST['api_base'] ?? ''))),
+            'tenant_id'   => sanitize_text_field(wp_unslash($_POST['tenant_id'] ?? '')),
+            'api_key'     => sanitize_text_field(wp_unslash($_POST['api_key'] ?? '')),
+            'enabled'     => isset($_POST['enabled']) ? '1' : '0',
+            'biz_phone'   => sanitize_text_field(wp_unslash($_POST['biz_phone'] ?? '')),
+            'biz_email'   => sanitize_email(wp_unslash($_POST['biz_email'] ?? '')),
+            'biz_street'  => sanitize_text_field(wp_unslash($_POST['biz_street'] ?? '')),
+            'biz_city'    => sanitize_text_field(wp_unslash($_POST['biz_city'] ?? '')),
+            'biz_region'  => sanitize_text_field(wp_unslash($_POST['biz_region'] ?? '')),
+            'biz_postal'  => sanitize_text_field(wp_unslash($_POST['biz_postal'] ?? '')),
+            'biz_country' => sanitize_text_field(wp_unslash($_POST['biz_country'] ?? '')),
         ));
         delete_transient('geo_saas_jsonld');
         delete_transient('geo_saas_llmstxt');
@@ -216,6 +574,37 @@ function geo_saas_settings_page() {
                         <input type="password" name="api_key" id="api_key" class="regular-text" value="<?php echo esc_attr($s['api_key']); ?>">
                         <p class="description">GEO SaaS panelinden bu tenant için oluşturduğunuz <code>edge</code> anahtarı (<code>x-edge-key</code> olarak gönderilir).</p>
                     </td>
+                </tr>
+                <tr>
+                    <th scope="row" colspan="2"><h2 style="margin:10px 0 0;">İşletme Bilgileri</h2><p class="description" style="font-weight:400;">Opsiyonel — ContactPoint / LocalBusiness için kullanılır. API Organization verisinde aynı alanlar varsa API verisi önceliklidir.</p></th>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="biz_phone">Telefon</label></th>
+                    <td><input type="text" name="biz_phone" id="biz_phone" class="regular-text" value="<?php echo esc_attr($s['biz_phone']); ?>"></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="biz_email">E-posta</label></th>
+                    <td><input type="email" name="biz_email" id="biz_email" class="regular-text" value="<?php echo esc_attr($s['biz_email']); ?>"></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="biz_street">Sokak / adres</label></th>
+                    <td><input type="text" name="biz_street" id="biz_street" class="regular-text" value="<?php echo esc_attr($s['biz_street']); ?>"></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="biz_city">Şehir</label></th>
+                    <td><input type="text" name="biz_city" id="biz_city" class="regular-text" value="<?php echo esc_attr($s['biz_city']); ?>"></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="biz_region">İl / bölge</label></th>
+                    <td><input type="text" name="biz_region" id="biz_region" class="regular-text" value="<?php echo esc_attr($s['biz_region']); ?>"></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="biz_postal">Posta kodu</label></th>
+                    <td><input type="text" name="biz_postal" id="biz_postal" class="regular-text" value="<?php echo esc_attr($s['biz_postal']); ?>"></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="biz_country">Ülke</label></th>
+                    <td><input type="text" name="biz_country" id="biz_country" class="regular-text" value="<?php echo esc_attr($s['biz_country']); ?>" placeholder="TR"></td>
                 </tr>
                 <tr>
                     <th scope="row">Bağlantı Durumu</th>
@@ -387,7 +776,7 @@ function geo_saas_run_diagnostics() {
     if (empty($seo)) {
         $checks[] = array('label' => 'SEO eklentisi çakışması', 'tone' => 'success', 'detail' => 'Schema üreten başka SEO eklentisi yok.');
     } else {
-        $checks[] = array('label' => 'SEO eklentisi çakışması', 'tone' => 'warning', 'detail' => implode(' + ', $seo) . ' aktif: ikisi de Organization/LocalBusiness JSON-LD üretebilir. AI motorlarına çift/çelişkili schema gitmemesi için onların schema modülünü kapatmayı değerlendirin.');
+        $checks[] = array('label' => 'SEO eklentisi çakışması', 'tone' => 'warning', 'detail' => implode(' + ', $seo) . ' aktif: GEO SaaS Organization/WebSite/Article tiplerini bastırır ve yalnız eksik GEO tiplerini ekler; yine de canlı kaynak kodda çift schema olup olmadığını kontrol edin.');
     }
 
     // 6) Cache yüzünden eski veri
@@ -534,6 +923,56 @@ function geo_saas_render_copilot_panel() {
     </section>
     <?php
 }
+
+/* ── Sayfa-bazlı şema tipi override'ı (meta-box) ───────────────────────────── */
+add_action('add_meta_boxes', function () {
+    foreach (array('post', 'page') as $pt) {
+        add_meta_box('geo_saas_schema_box', 'GEO SaaS Şema Tipi', 'geo_saas_schema_metabox', $pt, 'side', 'default');
+    }
+});
+
+function geo_saas_schema_metabox($post) {
+    wp_nonce_field('geo_saas_meta_save', 'geo_saas_meta_nonce');
+    $val = get_post_meta($post->ID, '_geo_saas_schema_type', true);
+    if ($val === '') {
+        $val = 'auto';
+    }
+    $opts = array(
+        'auto'    => 'Otomatik (önerilen)',
+        'home'    => 'Organization / LocalBusiness',
+        'article' => 'Article (blog)',
+        'faq'     => 'FAQPage',
+        'service' => 'Service',
+        'contact' => 'ContactPoint',
+        'product' => 'Product',
+        'none'    => 'Hiçbiri (bu sayfada enjekte etme)',
+    );
+    echo '<select name="geo_saas_schema_type" style="width:100%;">';
+    foreach ($opts as $k => $label) {
+        echo '<option value="' . esc_attr($k) . '" ' . selected($val, $k, false) . '>' . esc_html($label) . '</option>';
+    }
+    echo '</select>';
+    echo '<p class="description">Bu içerik için JSON-LD tipini elle seçebilirsiniz. "Otomatik" sayfa türünü kendi tahmin eder.</p>';
+}
+
+add_action('save_post', function ($post_id) {
+    if (!isset($_POST['geo_saas_meta_nonce'])
+        || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['geo_saas_meta_nonce'])), 'geo_saas_meta_save')) {
+        return;
+    }
+    if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
+        return;
+    }
+    if (!current_user_can('edit_post', $post_id)) {
+        return;
+    }
+    $val     = isset($_POST['geo_saas_schema_type']) ? sanitize_text_field(wp_unslash($_POST['geo_saas_schema_type'])) : 'auto';
+    $allowed = array('auto', 'home', 'article', 'faq', 'service', 'contact', 'product', 'none');
+    if (!in_array($val, $allowed, true)) {
+        $val = 'auto';
+    }
+    update_post_meta($post_id, '_geo_saas_schema_type', $val);
+});
 
 /* ── Temizlik ────────────────────────────────────────────────────────────── */
 register_deactivation_hook(__FILE__, function () {

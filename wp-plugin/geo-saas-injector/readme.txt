@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,6 +38,12 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.4.0 =
+* Sayfa-türüne göre JSON-LD: anasayfa Organization/LocalBusiness, blog Article, SSS FAQPage, hizmet Service, iletişim ContactPoint.
+* Düğümler @id ile birbirine bağlanır (entity graph); aktif SEO eklentisi (Yoast/Rank Math) veya WooCommerce'in ürettiği tipler çift schema olmaması için atlanır.
+* Ayarlara opsiyonel işletme bilgileri (telefon/e-posta/adres) → ContactPoint/LocalBusiness.
+* Her yazı/sayfaya şema tipi override meta-box'u.
 
 = 1.3.0 =
 * Kurulum Doğrulama paneli: API bağlantısı, Edge anahtarı, /llms.txt erişimi, kaynak kodda JSON-LD, Rank Math/Yoast çakışması ve sayfa-cache durumu canlı test edilir; her biri kırmızı/sarı/yeşil gösterilir.
