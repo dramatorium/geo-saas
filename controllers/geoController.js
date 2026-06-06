@@ -10,6 +10,7 @@ import axios from 'axios';
 import { AppError } from '../middleware/errorHandler.js';
 import { calculateGeoScore } from '../services/geoScoringEngine.js';
 import boostEngine from '../services/boostEngine.js';
+import { assertPublicHttpUrl } from '../services/ssrfGuard.js';
 
 /**
  * Validate and normalize the shared request body parameters.
@@ -69,7 +70,7 @@ async function fetchHtml(websiteUrl) {
   try {
     const response = await axios.get(websiteUrl, {
       timeout: 8000,
-      maxRedirects: 5,
+      maxRedirects: 2,
       responseType: 'text',
       // Accept any 2xx/3xx; treat 4xx/5xx as a soft failure below.
       validateStatus: (status) => status >= 200 && status < 400,
@@ -104,6 +105,13 @@ async function fetchHtml(websiteUrl) {
  */
 export async function auditHandler(req, res) {
   const { companyName, industryKeywords, websiteUrl } = validateBody(req.body);
+
+  // SSRF koruması: oturumsuz/public uç; iç ağ adresleri çekilemez.
+  try {
+    await assertPublicHttpUrl(websiteUrl);
+  } catch (err) {
+    throw new AppError(err.message || 'Bu URL taranamaz.', 400);
+  }
 
   const { html, fetched, note } = await fetchHtml(websiteUrl);
   const report = calculateGeoScore(websiteUrl, html);

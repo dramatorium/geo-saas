@@ -1,22 +1,20 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="tr" class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GEO SaaS — Generative Engine Optimization</title>
+    <title>GEO SaaS — İşletmen yapay zekâ cevaplarında çıkıyor mu?</title>
+    <meta
+      name="description"
+      content="Sitenin ChatGPT, Gemini ve Perplexity gibi yapay zekâ motorlarına ne kadar hazır olduğunu ücretsiz öğren. Hesap gerekmez."
+    />
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {
         theme: {
           extend: {
-            colors: {
-              ink: '#0a0a0f',
-              panel: '#13131c',
-              edge: '#23233200',
-            },
-            fontFamily: {
-              mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
-            },
+            colors: { ink: '#0a0a0f', panel: '#13131c' },
+            fontFamily: { mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'] },
           },
         },
       };
@@ -37,16 +35,7 @@
         filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.55));
         transition: stroke-dashoffset 1.1s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.6s ease;
       }
-      .tab-active {
-        background: linear-gradient(180deg, rgba(56, 189, 248, 0.18), rgba(56, 189, 248, 0.06));
-        border-color: rgba(56, 189, 248, 0.5) !important;
-        color: #e0f2fe;
-      }
-      .log-line {
-        border-left: 2px solid rgba(56, 189, 248, 0.4);
-      }
-      input::placeholder,
-      textarea::placeholder {
+      input::placeholder {
         color: #4b5563;
       }
       .spin {
@@ -60,9 +49,9 @@
     </style>
   </head>
   <body class="min-h-screen text-slate-200 font-sans antialiased">
-    <div class="max-w-6xl mx-auto px-5 py-8">
+    <div class="max-w-5xl mx-auto px-5 py-8">
       <!-- Header -->
-      <header class="flex items-center justify-between mb-8">
+      <header class="flex items-center justify-between mb-10">
         <div class="flex items-center gap-3">
           <div
             class="h-11 w-11 rounded-xl bg-gradient-to-br from-sky-400 to-fuchsia-500 grid place-items-center shadow-lg shadow-sky-500/20"
@@ -71,437 +60,281 @@
           </div>
           <div>
             <h1 class="text-xl font-semibold tracking-tight text-white">GEO SaaS</h1>
-            <p class="text-xs text-slate-400">Generative Engine Optimization Console</p>
+            <p class="text-xs text-slate-400">Yapay zekâ görünürlük platformu</p>
           </div>
         </div>
-        <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400">
-          <span id="health-dot" class="h-2 w-2 rounded-full bg-slate-600"></span>
-          <span id="health-text">checking API…</span>
+        <div class="flex items-center gap-3 text-sm">
+          <a href="/app.html#/rehber" class="hidden sm:inline text-slate-400 hover:text-white">Rehber</a>
+          <a href="/app.html#/login" class="text-slate-300 hover:text-white">Giriş</a>
+          <a href="/app.html#/register" class="rounded-lg bg-sky-500 hover:bg-sky-400 text-ink font-semibold px-3 py-1.5">Hesap aç</a>
         </div>
       </header>
 
-      <!-- Tabs -->
-      <div class="flex gap-2 mb-6">
-        <button
-          data-tab="audit"
-          class="tab-btn tab-active px-4 py-2 rounded-lg text-sm border border-white/10 transition"
-        >
-          Audit View
-        </button>
-        <button
-          data-tab="boost"
-          class="tab-btn px-4 py-2 rounded-lg text-sm border border-white/10 text-slate-400 transition"
-        >
-          Autonomous Boost Logs
-        </button>
-      </div>
+      <!-- Hero -->
+      <section class="text-center max-w-2xl mx-auto mb-8">
+        <h2 class="text-3xl sm:text-4xl font-bold text-white leading-tight">
+          İşletmen <span class="text-sky-400">ChatGPT</span> ve
+          <span class="text-fuchsia-400">Gemini</span>'nin cevaplarında çıkıyor mu?
+        </h2>
+        <p class="text-slate-400 mt-4">
+          Müşteriler artık Google yerine yapay zekâya soruyor. Sitenin AI motorlarına ne kadar hazır
+          olduğunu <b class="text-slate-200">ücretsiz</b> öğren —
+          <b class="text-slate-200">hesap gerekmez</b>, 10 saniye.
+        </p>
+      </section>
 
-      <div class="grid lg:grid-cols-5 gap-6">
-        <!-- Left: input form -->
-        <section class="glass rounded-2xl p-6 lg:col-span-2">
-          <h2 class="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-4">
-            Target Profile
-          </h2>
-          <form id="geo-form" class="space-y-4">
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Company Name</label>
-              <input
-                id="companyName"
-                type="text"
-                required
-                placeholder="Northwind Analytics"
-                class="w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2.5 text-sm focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
-              />
-            </div>
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Website URL</label>
-              <input
-                id="websiteUrl"
-                type="url"
-                required
-                placeholder="https://example.com"
-                class="w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2.5 text-sm focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
-              />
-            </div>
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Industry Keywords</label>
-              <input
-                id="industryKeywords"
-                type="text"
-                placeholder="saas, analytics, b2b"
-                class="w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2.5 text-sm focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
-              />
-              <p class="text-[11px] text-slate-500 mt-1">Comma-separated.</p>
-            </div>
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Client ID (optional)</label>
-              <input
-                id="clientId"
-                type="text"
-                placeholder="client-001"
-                class="w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2.5 text-sm focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
-              />
-              <p class="text-[11px] text-slate-500 mt-1">
-                Used for boost subscription gating (e.g. client-003 is lapsed).
-              </p>
-            </div>
+      <!-- Scan form -->
+      <section class="glass rounded-2xl p-6 max-w-2xl mx-auto">
+        <form id="scan-form" class="flex flex-col sm:flex-row gap-3">
+          <input
+            id="websiteUrl"
+            type="text"
+            required
+            inputmode="url"
+            autocomplete="url"
+            placeholder="site-adresin.com"
+            class="flex-1 rounded-lg bg-black/40 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-500/20"
+          />
+          <button
+            id="scan-btn"
+            type="submit"
+            class="rounded-lg bg-sky-500 hover:bg-sky-400 text-ink font-semibold text-sm px-6 py-3 transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Ücretsiz Tara
+          </button>
+        </form>
+        <div id="status" class="hidden mt-3 text-xs rounded-lg px-3 py-2 border"></div>
+        <p class="text-[11px] text-slate-500 mt-3">
+          Sadece herkese açık web sayfanı analiz ederiz; hiçbir şey kaydedilmez.
+        </p>
+      </section>
 
-            <div class="flex gap-3 pt-1">
-              <button
-                type="submit"
-                id="audit-btn"
-                class="flex-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-ink font-semibold text-sm py-2.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Run Audit
-              </button>
-              <button
-                type="button"
-                id="boost-btn"
-                class="flex-1 rounded-lg bg-gradient-to-r from-fuchsia-500 to-purple-500 hover:opacity-90 text-white font-semibold text-sm py-2.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Autonomous Boost
-              </button>
-            </div>
-          </form>
-
-          <div
-            id="status"
-            class="hidden mt-4 text-xs rounded-lg px-3 py-2 border"
-          ></div>
-        </section>
-
-        <!-- Right: views -->
-        <section class="lg:col-span-3 space-y-6">
-          <!-- AUDIT VIEW -->
-          <div id="view-audit" class="space-y-6">
-            <div class="glass rounded-2xl p-6">
-              <div class="flex flex-col sm:flex-row items-center gap-6">
-                <!-- SVG glowing wheel -->
-                <div class="relative shrink-0">
-                  <svg width="180" height="180" viewBox="0 0 180 180">
-                    <defs>
-                      <linearGradient id="scoreGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#38bdf8" />
-                        <stop offset="100%" stop-color="#a855f7" />
-                      </linearGradient>
-                    </defs>
-                    <circle
-                      cx="90"
-                      cy="90"
-                      r="78"
-                      fill="none"
-                      stroke="rgba(255,255,255,0.07)"
-                      stroke-width="12"
-                    />
-                    <circle
-                      id="score-ring"
-                      class="glow-ring"
-                      cx="90"
-                      cy="90"
-                      r="78"
-                      fill="none"
-                      stroke="url(#scoreGrad)"
-                      stroke-width="12"
-                      stroke-linecap="round"
-                      stroke-dasharray="490.09"
-                      stroke-dashoffset="490.09"
-                      transform="rotate(-90 90 90)"
-                    />
-                  </svg>
-                  <div
-                    class="absolute inset-0 grid place-items-center flex-col text-center"
-                  >
-                    <div>
-                      <div id="score-value" class="text-4xl font-bold text-white">--</div>
-                      <div id="score-grade" class="text-xs text-slate-400 mt-0.5">
-                        Global GEO
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- KPI breakdown -->
-                <div class="flex-1 w-full space-y-3">
-                  <div class="kpi" data-kpi="schema">
-                    <div class="flex justify-between text-xs mb-1">
-                      <span class="text-slate-300">JSON-LD Schema Depth</span>
-                      <span class="kpi-val font-mono text-sky-300">--</span>
-                    </div>
-                    <div class="h-2 rounded-full bg-white/5 overflow-hidden">
-                      <div class="kpi-bar h-full bg-sky-400 rounded-full transition-all duration-700" style="width:0%"></div>
-                    </div>
-                  </div>
-                  <div class="kpi" data-kpi="scan">
-                    <div class="flex justify-between text-xs mb-1">
-                      <span class="text-slate-300">LLM Scannability Index</span>
-                      <span class="kpi-val font-mono text-emerald-300">--</span>
-                    </div>
-                    <div class="h-2 rounded-full bg-white/5 overflow-hidden">
-                      <div class="kpi-bar h-full bg-emerald-400 rounded-full transition-all duration-700" style="width:0%"></div>
-                    </div>
-                  </div>
-                  <div class="kpi" data-kpi="fluff">
-                    <div class="flex justify-between text-xs mb-1">
-                      <span class="text-slate-300">Semantic Cleanliness</span>
-                      <span class="kpi-val font-mono text-fuchsia-300">--</span>
-                    </div>
-                    <div class="h-2 rounded-full bg-white/5 overflow-hidden">
-                      <div class="kpi-bar h-full bg-fuchsia-400 rounded-full transition-all duration-700" style="width:0%"></div>
-                    </div>
-                  </div>
+      <!-- Result (taramadan sonra görünür) -->
+      <section id="result" class="hidden max-w-2xl mx-auto mt-6 space-y-6">
+        <div class="glass rounded-2xl p-6">
+          <div class="flex flex-col sm:flex-row items-center gap-6">
+            <div class="relative shrink-0">
+              <svg width="180" height="180" viewBox="0 0 180 180">
+                <defs>
+                  <linearGradient id="scoreGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#38bdf8" />
+                    <stop offset="100%" stop-color="#a855f7" />
+                  </linearGradient>
+                </defs>
+                <circle cx="90" cy="90" r="78" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="12" />
+                <circle
+                  id="score-ring"
+                  class="glow-ring"
+                  cx="90"
+                  cy="90"
+                  r="78"
+                  fill="none"
+                  stroke="url(#scoreGrad)"
+                  stroke-width="12"
+                  stroke-linecap="round"
+                  stroke-dasharray="490.09"
+                  stroke-dashoffset="490.09"
+                  transform="rotate(-90 90 90)"
+                />
+              </svg>
+              <div class="absolute inset-0 grid place-items-center text-center">
+                <div>
+                  <div id="score-value" class="text-4xl font-bold text-white">--</div>
+                  <div id="score-grade" class="text-xs text-slate-400 mt-0.5">Hazırlık</div>
                 </div>
               </div>
-              <p id="audit-meta" class="text-[11px] text-slate-500 mt-5"></p>
             </div>
-          </div>
 
-          <!-- BOOST VIEW -->
-          <div id="view-boost" class="hidden space-y-4">
-            <div class="glass rounded-2xl p-6">
-              <h2 class="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-4">
-                Autonomous Deployment Logs
-              </h2>
-              <div id="boost-logs" class="space-y-2 font-mono text-xs text-slate-300">
-                <p class="text-slate-500">No deployments yet. Run an Autonomous Boost.</p>
+            <div class="flex-1 w-full space-y-3">
+              <div class="text-sm font-semibold text-white mb-1">AI Görünürlük Hazırlık Skoru</div>
+              <div class="kpi" data-kpi="schema">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">Yapılandırılmış veri (Schema)</span>
+                  <span class="kpi-val font-mono text-sky-300">--</span>
+                </div>
+                <div class="h-2 rounded-full bg-white/5 overflow-hidden">
+                  <div class="kpi-bar h-full bg-sky-400 rounded-full transition-all duration-700" style="width:0%"></div>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">AI'ın işletmeni tanıması için gereken JSON-LD verisi.</p>
+              </div>
+              <div class="kpi" data-kpi="scan">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">AI-okunabilirlik</span>
+                  <span class="kpi-val font-mono text-emerald-300">--</span>
+                </div>
+                <div class="h-2 rounded-full bg-white/5 overflow-hidden">
+                  <div class="kpi-bar h-full bg-emerald-400 rounded-full transition-all duration-700" style="width:0%"></div>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">İçeriğinin başlık/paragraf yapısı AI için ne kadar net.</p>
+              </div>
+              <div class="kpi" data-kpi="fluff">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">İçerik netliği</span>
+                  <span class="kpi-val font-mono text-fuchsia-300">--</span>
+                </div>
+                <div class="h-2 rounded-full bg-white/5 overflow-hidden">
+                  <div class="kpi-bar h-full bg-fuchsia-400 rounded-full transition-all duration-700" style="width:0%"></div>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">Abartı/dolgu dilin azlığı (yüksek = daha temiz, AI-dostu).</p>
               </div>
             </div>
-            <div class="glass rounded-2xl p-6">
-              <h3 class="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-3">
-                Generated Assets
-              </h3>
-              <pre
-                id="asset-output"
-                class="text-[11px] whitespace-pre-wrap break-words text-emerald-200/90 bg-black/40 rounded-lg p-4 max-h-80 overflow-auto"
-              >Assets will appear here after a boost.</pre>
-            </div>
           </div>
-        </section>
-      </div>
+          <p id="audit-meta" class="text-[11px] text-slate-500 mt-5"></p>
+          <p class="text-[11px] text-amber-300/80 mt-2">
+            ⓘ Bu teknik bir <b>hazırlık</b> skorudur — sitenin AI'a ne kadar hazır olduğunu ölçer,
+            gerçek AI görünürlük yüzdesi değildir.
+          </p>
+        </div>
+
+        <!-- CTA -->
+        <div class="glass rounded-2xl p-6 border border-sky-400/30 text-center">
+          <div class="text-lg font-bold text-white">Peki ChatGPT ve Gemini'de gerçekten görünüyor musun?</div>
+          <p class="text-sm text-slate-400 mt-2">
+            Ücretsiz hesap aç → gerçek AI motorlarında atıf taraması, rakip karşılaştırması ve
+            haftalık önce/sonra takibi.
+          </p>
+          <div class="flex flex-wrap gap-3 justify-center mt-5">
+            <a href="/app.html#/register" class="rounded-lg bg-sky-500 hover:bg-sky-400 text-ink font-semibold text-sm px-5 py-2.5">Ücretsiz hesap aç</a>
+            <a href="/app.html#/rehber" class="rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-5 py-2.5">Nasıl çalışır?</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Nasıl çalışır -->
+      <section class="max-w-2xl mx-auto mt-12 grid sm:grid-cols-3 gap-4 text-center">
+        <div class="glass rounded-xl p-4">
+          <div class="text-sky-400 font-bold text-lg">1</div>
+          <div class="text-sm text-slate-300 mt-1">Siteni tara</div>
+          <div class="text-[11px] text-slate-500">Hazırlık skorunu gör</div>
+        </div>
+        <div class="glass rounded-xl p-4">
+          <div class="text-sky-400 font-bold text-lg">2</div>
+          <div class="text-sm text-slate-300 mt-1">Hesap aç</div>
+          <div class="text-[11px] text-slate-500">Gerçek AI taraması + rakipler</div>
+        </div>
+        <div class="glass rounded-xl p-4">
+          <div class="text-sky-400 font-bold text-lg">3</div>
+          <div class="text-sm text-slate-300 mt-1">İçerik ekle, tekrar tara</div>
+          <div class="text-[11px] text-slate-500">Önce/sonra artışını ölç</div>
+        </div>
+      </section>
+
+      <footer class="text-center text-xs text-slate-600 mt-12">
+        © GEO SaaS · <a href="/app.html#/rehber" class="hover:text-slate-400">Rehber</a>
+      </footer>
     </div>
 
     <script>
-      // ── State + element refs ────────────────────────────────────────────
       const els = {
-        form: document.getElementById('geo-form'),
-        companyName: document.getElementById('companyName'),
-        websiteUrl: document.getElementById('websiteUrl'),
-        industryKeywords: document.getElementById('industryKeywords'),
-        clientId: document.getElementById('clientId'),
-        auditBtn: document.getElementById('audit-btn'),
-        boostBtn: document.getElementById('boost-btn'),
+        form: document.getElementById('scan-form'),
+        url: document.getElementById('websiteUrl'),
+        btn: document.getElementById('scan-btn'),
         status: document.getElementById('status'),
+        result: document.getElementById('result'),
         ring: document.getElementById('score-ring'),
         scoreValue: document.getElementById('score-value'),
         scoreGrade: document.getElementById('score-grade'),
         auditMeta: document.getElementById('audit-meta'),
-        boostLogs: document.getElementById('boost-logs'),
-        assetOutput: document.getElementById('asset-output'),
-        viewAudit: document.getElementById('view-audit'),
-        viewBoost: document.getElementById('view-boost'),
-        healthDot: document.getElementById('health-dot'),
-        healthText: document.getElementById('health-text'),
       };
+      const RING = 2 * Math.PI * 78; // r = 78
 
-      const RING_CIRCUMFERENCE = 2 * Math.PI * 78; // r = 78
-
-      // ── Tabs ────────────────────────────────────────────────────────────
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-      });
-
-      function switchTab(tab) {
-        document.querySelectorAll('.tab-btn').forEach((b) => {
-          const active = b.dataset.tab === tab;
-          b.classList.toggle('tab-active', active);
-          b.classList.toggle('text-slate-400', !active);
-        });
-        els.viewAudit.classList.toggle('hidden', tab !== 'audit');
-        els.viewBoost.classList.toggle('hidden', tab !== 'boost');
-      }
-
-      // ── UI helpers ──────────────────────────────────────────────────────
-      function setStatus(message, kind) {
+      function setStatus(msg, kind) {
         const palette = {
           info: 'border-sky-500/40 bg-sky-500/10 text-sky-200',
           success: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200',
           error: 'border-red-500/40 bg-red-500/10 text-red-200',
         };
-        els.status.className =
-          'mt-4 text-xs rounded-lg px-3 py-2 border ' + (palette[kind] || palette.info);
-        els.status.textContent = message;
+        els.status.className = 'mt-3 text-xs rounded-lg px-3 py-2 border ' + (palette[kind] || palette.info);
+        els.status.textContent = msg;
         els.status.classList.remove('hidden');
       }
 
-      function setLoading(button, loading, label) {
-        els.auditBtn.disabled = loading;
-        els.boostBtn.disabled = loading;
-        if (loading) {
-          button.dataset.label = button.textContent;
-          button.innerHTML =
-            '<span class="inline-block spin">◠</span> ' + (label || 'Working…');
-        } else if (button.dataset.label) {
-          button.textContent = button.dataset.label;
+      function normalizeUrl(value) {
+        const s = (value || '').trim();
+        if (!s) return '';
+        return /^https?:\/\//i.test(s) ? s : 'https://' + s;
+      }
+
+      function deriveName(url) {
+        try {
+          const host = new URL(url).hostname.replace(/^www\./, '');
+          const base = host.split('.')[0] || host;
+          return base ? base.charAt(0).toUpperCase() + base.slice(1) : 'Site';
+        } catch {
+          return 'Site';
         }
       }
 
-      function ringColorFor(score) {
-        if (score >= 75) return '#34d399';
-        if (score >= 50) return '#38bdf8';
-        if (score >= 30) return '#f59e0b';
-        return '#f43f5e';
+      function ringColor(s) {
+        return s >= 75 ? '#34d399' : s >= 50 ? '#38bdf8' : s >= 30 ? '#f59e0b' : '#f43f5e';
+      }
+
+      function setKpi(key, value) {
+        const node = document.querySelector('.kpi[data-kpi="' + key + '"]');
+        if (!node) return;
+        const v = Number(value) || 0;
+        node.querySelector('.kpi-val').textContent = v.toFixed(1);
+        node.querySelector('.kpi-bar').style.width = Math.max(0, Math.min(100, v)) + '%';
       }
 
       function renderScore(report) {
+        els.result.classList.remove('hidden');
         const score = Number(report.globalScore) || 0;
-        const offset = RING_CIRCUMFERENCE * (1 - score / 100);
-        els.ring.style.strokeDashoffset = String(offset);
-        els.ring.style.stroke = ringColorFor(score);
+        els.ring.style.strokeDashoffset = String(RING * (1 - score / 100));
+        els.ring.style.stroke = ringColor(score);
 
-        // Animated count-up.
         const target = Math.round(score);
-        let current = 0;
+        let cur = 0;
         const step = Math.max(1, Math.round(target / 30));
         const timer = setInterval(() => {
-          current = Math.min(target, current + step);
-          els.scoreValue.textContent = current;
-          if (current >= target) clearInterval(timer);
+          cur = Math.min(target, cur + step);
+          els.scoreValue.textContent = cur;
+          if (cur >= target) clearInterval(timer);
         }, 22);
 
-        els.scoreGrade.textContent = 'Grade ' + report.grade;
-
+        els.scoreGrade.textContent = 'Not ' + report.grade;
         setKpi('schema', report.kpis.jsonLdSchemaDepth);
         setKpi('scan', report.kpis.llmScannabilityIndex);
         setKpi('fluff', report.kpis.semanticFluffDensity);
       }
 
-      function setKpi(key, value) {
-        const node = document.querySelector(`.kpi[data-kpi="${key}"]`);
-        if (!node) return;
-        node.querySelector('.kpi-val').textContent = value.toFixed(1);
-        node.querySelector('.kpi-bar').style.width = Math.max(0, Math.min(100, value)) + '%';
-      }
-
-      function buildPayload(requireUrl) {
-        const payload = {
-          companyName: els.companyName.value.trim(),
-          websiteUrl: els.websiteUrl.value.trim(),
-          industryKeywords: els.industryKeywords.value.trim(),
-        };
-        const cid = els.clientId.value.trim();
-        if (cid) payload.clientId = cid;
-        return payload;
-      }
-
-      async function postJson(path, payload) {
-        const res = await fetch(path, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok || data.error) {
-          throw new Error(data.message || `Request failed (${res.status})`);
+      async function runScan() {
+        const url = normalizeUrl(els.url.value);
+        if (!url) {
+          setStatus('Lütfen site adresini gir.', 'error');
+          return;
         }
-        return data;
-      }
-
-      // ── Audit ───────────────────────────────────────────────────────────
-      async function runAudit() {
-        if (!els.form.reportValidity()) return;
-        switchTab('audit');
-        setLoading(els.auditBtn, true, 'Auditing…');
-        setStatus('Fetching and scoring target page…', 'info');
+        els.btn.disabled = true;
+        const label = els.btn.textContent;
+        els.btn.innerHTML = '<span class="inline-block spin">◠</span> Taranıyor…';
+        setStatus('Sayfan çekiliyor ve puanlanıyor…', 'info');
         try {
-          const data = await postJson('/api/audit', buildPayload(true));
+          const res = await fetch('/api/audit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ websiteUrl: url, companyName: deriveName(url), industryKeywords: [] }),
+          });
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            throw new Error(data.message || 'İstek başarısız (' + res.status + ')');
+          }
           renderScore(data.report);
-          const fetchNote = data.fetched
-            ? 'Live page analyzed.'
-            : data.note || 'Used placeholder document.';
           els.auditMeta.textContent =
-            `${data.report.url} • ${fetchNote} • weights ` +
-            `schema ${data.report.weights.jsonLdSchemaDepth}, ` +
-            `scan ${data.report.weights.llmScannabilityIndex}, ` +
-            `clean ${data.report.weights.semanticFluffDensity}`;
-          setStatus(`Audit complete — global GEO score ${data.report.globalScore}/100.`, 'success');
+            data.report.url + ' • ' + (data.fetched ? 'Canlı sayfa analiz edildi.' : (data.note || 'Sayfa çekilemedi.'));
+          setStatus('Tarama tamam — hazırlık skoru ' + data.report.globalScore + '/100.', 'success');
+          els.result.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (err) {
           setStatus(err.message, 'error');
         } finally {
-          setLoading(els.auditBtn, false);
+          els.btn.disabled = false;
+          els.btn.textContent = label;
         }
       }
 
-      // ── Boost ───────────────────────────────────────────────────────────
-      async function runBoost() {
-        if (!els.form.reportValidity()) return;
-        setLoading(els.boostBtn, true, 'Boosting…');
-        setStatus('Generating semantic assets and deploying…', 'info');
-        try {
-          const data = await postJson('/api/boost', buildPayload(true));
-          switchTab('boost');
-          renderBoost(data);
-          setStatus(
-            `Boost deployed for ${data.company}. ${data.subscription.message}`,
-            'success'
-          );
-        } catch (err) {
-          switchTab('boost');
-          setStatus(err.message, 'error');
-        } finally {
-          setLoading(els.boostBtn, false);
-        }
-      }
-
-      function renderBoost(data) {
-        const deployments = data.activeDeployments || [];
-        if (deployments.length === 0) {
-          els.boostLogs.innerHTML =
-            '<p class="text-slate-500">No active deployments (subscription may be inactive).</p>';
-        } else {
-          els.boostLogs.innerHTML = deployments
-            .map((d) => {
-              const files = d.files.map((f) => `${f.name} (${f.bytes}b)`).join(', ');
-              return (
-                '<div class="log-line pl-3 py-1">' +
-                `<span class="text-emerald-400">▸ ${d.id}</span> ` +
-                `<span class="text-slate-400">${d.companyName}</span> · ` +
-                `<span class="text-sky-300">${d.schemaType}</span> · ` +
-                `${files} · <span class="text-slate-500">${d.deployedAt}</span>` +
-                '</div>'
-              );
-            })
-            .join('');
-        }
-
-        const assets = data.assets || {};
-        els.assetOutput.textContent =
-          '/* schema.jsonld */\n' +
-          (assets.scriptBlock || '') +
-          '\n\n/* llms.txt */\n' +
-          (assets.llmTxt || '');
-      }
-
-      // ── Wire events ─────────────────────────────────────────────────────
       els.form.addEventListener('submit', (e) => {
         e.preventDefault();
-        runAudit();
+        runScan();
       });
-      els.boostBtn.addEventListener('click', runBoost);
-
-      // ── Health check ────────────────────────────────────────────────────
-      (async function checkHealth() {
-        try {
-          const res = await fetch('/api/health');
-          if (res.ok) {
-            els.healthDot.className = 'h-2 w-2 rounded-full bg-emerald-400';
-            els.healthText.textContent = 'API online';
-            return;
-          }
-          throw new Error();
-        } catch {
-          els.healthDot.className = 'h-2 w-2 rounded-full bg-red-500';
-          els.healthText.textContent = 'API offline';
-        }
-      })();
     </script>
   </body>
 </html>
