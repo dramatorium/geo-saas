@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.4.4
+Stable tag: 1.4.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,6 +38,11 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.4.5 =
+* Kurulum Doğrulama paneline "Crawl & Index" sinyalleri: robots.txt'in AI tarayıcılarını (GPTBot, ClaudeBot, Google-Extended, PerplexityBot, CCBot vb.) engelleyip engellemediği canlı kontrol edilir; tüm-site veya AI-bot engeli kırmızı gösterilir.
+* Sitemap tespiti (WP core / Yoast / Rank Math): sitemap bulunur, girdi sayısı raporlanır; yoksa uyarı.
+* Ayarlar sayfasında /llms.txt artık tıklanabilir link + "aç" butonu.
 
 = 1.4.4 =
 * Ayar kaydında LiteSpeed Cache API, LiteSpeed action, WP Rocket, W3 Total Cache ve WP Super Cache purge denenir; başarı/başarısızlık açıkça gösterilir.

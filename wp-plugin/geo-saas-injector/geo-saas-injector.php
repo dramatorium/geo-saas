@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.4.4
+ * Version:     1.4.5
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -762,7 +762,7 @@ function geo_saas_settings_page() {
         <hr>
         <?php geo_saas_render_copilot_panel(); ?>
         <hr>
-        <p><strong>llms.txt:</strong> kaydettikten sonra <code><?php echo esc_html(home_url('/llms.txt')); ?></code> adresinden sunulur.</p>
+        <p><strong>llms.txt:</strong> kaydettikten sonra <a href="<?php echo esc_url(home_url('/llms.txt')); ?>" target="_blank" rel="noopener"><code><?php echo esc_html(home_url('/llms.txt')); ?></code></a> adresinden sunulur. <a href="<?php echo esc_url(home_url('/llms.txt')); ?>" target="_blank" rel="noopener" class="button button-secondary" style="margin-left:6px;">llms.txt'i aç ↗</a></p>
     </div>
     <?php
 }
@@ -1409,7 +1409,115 @@ function geo_saas_run_diagnostics() {
         $checks[] = array('label' => 'Cache durumu', 'tone' => 'warning', 'detail' => 'Aktif cache: ' . implode(', ', $caches) . '. Henüz başarılı purge kaydı yok; kaynak kod eski olabilir. Ayarları kaydedip tekrar doğrulayın.');
     }
 
+    // 7) robots.txt — AI tarayıcı erişimi (GEO için kritik)
+    $robots = geo_saas_check_remote(add_query_arg('geo_saas_cb', time(), home_url('/robots.txt')), array('timeout' => 6));
+    if ($robots['error'] || $robots['code'] === 0) {
+        $checks[] = array('label' => 'robots.txt (AI tarayıcılar)', 'tone' => 'warning', 'detail' => 'robots.txt kontrol edilemedi: ' . ($robots['error'] ?: ('HTTP ' . $robots['code'])) . '.');
+    } elseif ($robots['code'] === 404 || trim($robots['body']) === '') {
+        $checks[] = array('label' => 'robots.txt (AI tarayıcılar)', 'tone' => 'success', 'detail' => 'robots.txt yok/boş — varsayılan olarak tüm AI tarayıcılarına açık.');
+    } else {
+        $blocked    = geo_saas_robots_blocked_agents($robots['body']);
+        $blocked_ai = array();
+        foreach (geo_saas_ai_bots() as $bot) {
+            if (!empty($blocked[strtolower($bot)])) {
+                $blocked_ai[] = $bot;
+            }
+        }
+        $has_sitemap_line = stripos($robots['body'], 'sitemap:') !== false;
+        if (!empty($blocked['*'])) {
+            $checks[] = array('label' => 'robots.txt (AI tarayıcılar)', 'tone' => 'critical', 'detail' => 'robots.txt TÜM botları engelliyor (User-agent: * -> Disallow: /). AI motorları sitenizi tarayamaz; bu kuralı kaldırın.');
+        } elseif (!empty($blocked_ai)) {
+            $checks[] = array('label' => 'robots.txt (AI tarayıcılar)', 'tone' => 'critical', 'detail' => 'Şu AI tarayıcıları robots.txt ile engellenmiş: ' . implode(', ', $blocked_ai) . '. Bu, AI görünürlüğünü doğrudan engeller — engeli kaldırın.');
+        } else {
+            $checks[] = array('label' => 'robots.txt (AI tarayıcılar)', 'tone' => 'success', 'detail' => 'AI tarayıcıları için engel görülmedi.' . ($has_sitemap_line ? ' Sitemap robots.txt\'te bildirilmiş.' : ' (Sitemap robots.txt\'te bildirilmemiş — opsiyonel.)'));
+        }
+    }
+
+    // 8) Sitemap — keşfedilebilirlik
+    $sitemap = geo_saas_check_sitemap();
+    if ($sitemap['found']) {
+        $checks[] = array('label' => 'Sitemap', 'tone' => 'success', 'detail' => 'Sitemap bulundu: ' . $sitemap['url'] . ' (' . (int) $sitemap['count'] . ($sitemap['index'] ? ' alt-sitemap' : ' URL') . '). AI ve arama motorları sayfaları bu sayede daha hızlı keşfeder.');
+    } else {
+        $checks[] = array('label' => 'Sitemap', 'tone' => 'warning', 'detail' => 'Sitemap bulunamadı (wp-sitemap.xml / sitemap_index.xml). WP core sitemap\'ini veya bir SEO eklentisini etkinleştirin; AI/arama motorları önemli sayfaları daha hızlı keşfeder.');
+    }
+
     return $checks;
+}
+
+/** robots.txt'te tam engel (Disallow: /) kontrolü yapılacak AI tarayıcı user-agent'ları. */
+function geo_saas_ai_bots() {
+    return array(
+        'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-Web',
+        'anthropic-ai', 'PerplexityBot', 'Google-Extended', 'CCBot',
+        'Bytespider', 'Amazonbot', 'meta-externalagent', 'cohere-ai',
+    );
+}
+
+/**
+ * robots.txt gövdesini ayrıştırır; "Disallow: /" ile tamamen engellenen
+ * user-agent'ların (küçük harf) haritasını döndürür. Ardışık User-agent
+ * satırları tek grup sayılır (standart robots.txt davranışı).
+ */
+function geo_saas_robots_blocked_agents($body) {
+    $blocked     = array();
+    $current     = array();
+    $after_agent = false;
+    foreach (preg_split('/\r\n|\r|\n/', (string) $body) as $raw) {
+        $line = trim(preg_replace('/\s*#.*$/', '', (string) $raw));
+        if ($line === '') {
+            continue;
+        }
+        if (stripos($line, 'user-agent:') === 0) {
+            if (!$after_agent) {
+                $current = array(); // yeni grup başlıyor
+            }
+            $current[]   = strtolower(trim(substr($line, 11)));
+            $after_agent = true;
+            continue;
+        }
+        $after_agent = false;
+        if (stripos($line, 'disallow:') === 0 && trim(substr($line, 9)) === '/') {
+            foreach ($current as $agent) {
+                $blocked[$agent] = true;
+            }
+        }
+    }
+    return $blocked;
+}
+
+/** Sitenin sitemap'ini bulur (WP core / Yoast / Rank Math) ve girdi sayısını döndürür. */
+function geo_saas_check_sitemap() {
+    $candidates = array();
+    if (function_exists('get_sitemap_url')) {
+        $core = get_sitemap_url('index');
+        if ($core) {
+            $candidates[] = $core;
+        }
+    }
+    $candidates[] = home_url('/sitemap_index.xml'); // Yoast / Rank Math
+    $candidates[] = home_url('/sitemap.xml');
+    $candidates[] = home_url('/wp-sitemap.xml');    // WP core
+
+    $seen = array();
+    foreach ($candidates as $url) {
+        if (isset($seen[$url])) {
+            continue;
+        }
+        $seen[$url] = true;
+        $res = geo_saas_check_remote($url, array('timeout' => 6));
+        if (!$res['error'] && $res['code'] === 200
+            && (stripos($res['body'], '<sitemapindex') !== false
+                || stripos($res['body'], '<urlset') !== false
+                || stripos($res['body'], '<loc>') !== false)) {
+            return array(
+                'found' => true,
+                'url'   => $url,
+                'count' => max(substr_count($res['body'], '<loc>'), substr_count($res['body'], '<sitemap>')),
+                'index' => stripos($res['body'], '<sitemapindex') !== false,
+            );
+        }
+    }
+    return array('found' => false, 'url' => '', 'count' => 0, 'index' => false);
 }
 
 /** Doğrulama panelini (durum tablosu) render eder. */
