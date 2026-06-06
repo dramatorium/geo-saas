@@ -48,8 +48,8 @@ const app = express();
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Static dashboard.
-app.get('/', (_req, res) => res.redirect(302, '/app.html'));
+// Public landing / free-scan lead magnet at root; dashboard lives at /app.html.
+app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/verify-email', (req, res) => {
   const token = typeof req.query?.token === 'string' ? req.query.token : '';
   res.redirect(302, `/app.html#/verify-email${token ? `?token=${encodeURIComponent(token)}` : ''}`);
