@@ -9,8 +9,8 @@
  *   runQuery(query, { locale }) -> { answer:string, sources:Array<{uri,title}>, raw }
  *
  * Ücretsiz katman: Gemini 2.5 Flash + grounding, günlük ücretsiz kota içinde.
- * Dakika-başı limit (429) için otomatik geri-çekilmeli (exponential backoff)
- * yeniden deneme yapar; Retry-After başlığı varsa ona uyar.
+ * Dakika-başı limit (429) ve geçici 5xx hataları için otomatik geri-çekilmeli
+ * (exponential backoff) yeniden deneme yapar; Retry-After başlığı varsa ona uyar.
  *
  * Not: grounding kaynaklarının `uri` alanı çoğu zaman bir Google yönlendirme
  * bağlantısıdır; gerçek alan adı genelde `title` alanında gelir. Bu yüzden
@@ -81,8 +81,8 @@ export async function runQuery(query, opts = {}) {
     } catch (err) {
       lastErr = err;
       const status = err.response?.status;
-      // 429 = ücretsiz katman dakika-limiti. Geri çekilerek tekrar dene.
-      if (status === 429 && attempt < maxRetries) {
+      // 429 = dakika limiti; 5xx = geçici sağlayıcı hatası. Geri çekilerek tekrar dene.
+      if ((status === 429 || status >= 500) && attempt < maxRetries) {
         const retryAfter = Number(err.response?.headers?.['retry-after']);
         const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
           ? retryAfter * 1000

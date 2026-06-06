@@ -65,4 +65,5 @@ test('technical readiness and real AI visibility are presented as separate metri
   assert.match(landing, /Teknik AI Hazırlık Skoru/, 'landing audit must be labelled as technical readiness');
   assert.match(app, /Gerçek AI görünürlüğü/, 'dashboard must label citation score as real visibility');
   assert.match(app, /Teknik AI hazırlığı/, 'dashboard must show technical readiness separately');
+  assert.match(app, /Eksik ölçüm — genel yüzde yayınlanmadı/, 'dashboard must flag incomplete engine coverage');
 });

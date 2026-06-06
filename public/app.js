@@ -1774,6 +1774,8 @@ async function renderTenant(id) {
     </div>
     <div class="text-[11px] text-gray-500 mb-6">Teknik hazırlık sitenin AI tarafından okunabilirliğini; gerçek AI görünürlüğü ise markanın AI cevaplarında kaç kez anıldığını ölçer. Bu iki skorun aynı olması beklenmez.</div>
 
+    ${measurementCoveragePanel(insights?.measurement)}
+
     ${pilotPanel(pilotReport)}
 
     ${visibilityTimelinePanel(insights?.timeline)}
@@ -1821,6 +1823,28 @@ function metric(label, value, hint) {
     <div class="text-xs text-gray-500">${esc(label)}</div>
     <div class="text-2xl font-bold text-white mt-1">${value}</div>
     <div class="text-[11px] text-gray-600 mt-1">${esc(hint)}</div>
+  </div>`;
+}
+
+function measurementCoveragePanel(measurement) {
+  if (!measurement || !Array.isArray(measurement.engines) || !measurement.engines.length) return '';
+  const engines = measurement.engines.map((engine) => {
+    const value = engine.complete && typeof engine.score === 'number' ? pct(engine.score) : 'Ölçülemedi';
+    const cls = engine.complete ? 'text-cyan-300' : 'text-amber-300';
+    return `<div class="flex items-center justify-between gap-3 py-1.5 border-b border-white/5 last:border-0">
+      <span class="text-gray-300">${esc(engine.label || engine.id)}</span>
+      <span class="${cls}">${esc(value)}</span>
+    </div>`;
+  }).join('');
+  const status = measurement.complete
+    ? '<span class="text-emerald-300">Tam kapsamlı ölçüm</span>'
+    : '<span class="text-amber-300">Eksik ölçüm — genel yüzde yayınlanmadı</span>';
+  return `<div class="glass rounded-2xl p-4 mb-6 border border-white/5">
+    <div class="flex items-center justify-between gap-3 mb-2">
+      <div class="text-xs font-semibold text-white">AI motoru ölçüm kapsamı</div>
+      <div class="text-[11px]">${status}</div>
+    </div>
+    <div class="text-xs">${engines}</div>
   </div>`;
 }
 

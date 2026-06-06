@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runBrandScan, getEnabledEngines } from '../services/citation/engines/index.js';
 import { isMeasurementFailure } from '../services/queue/processors/citationScannerProcessor.js';
+import { incompleteMeasurementEngines, summarizeMetricCoverage } from '../services/citation/measurement.js';
 
 const brand = { name: 'Acme', domain: 'acme.com', competitors: ['Beta'] };
 
@@ -88,6 +89,21 @@ test('an engine that throws is skipped; other engines still produce scores', asy
   assert.deepEqual(result.enabledEngineIds.sort(), ['bad', 'good']);
 });
 
+test('partial engine runs are discarded when that engine later errors', async () => {
+  let calls = 0;
+  const partial = fakeEngine('partial', 'Partial', () => {
+    calls += 1;
+    if (calls > 1) throw new Error('503 unavailable');
+    return { answer: 'Acme harika.', sources: [] };
+  });
+
+  const result = await runBrandScan({ brand, queries: ['q1', 'q2'], engines: [partial] });
+  assert.equal(result.runs.length, 0);
+  assert.equal(result.byEngine.partial.totalRuns, 0);
+  assert.equal(result.byEngine.partial.score, 0);
+  assert.match(result.byEngine.partial.error, /503/);
+});
+
 test('multiple healthy engines each get an independent breakdown', async () => {
   const a = fakeEngine('a', 'A', () => ({ answer: 'Acme harika.', sources: [{ uri: 'https://acme.com' }] }));
   const b = fakeEngine('b', 'B', () => ({ answer: 'Beta fena değil.', sources: [] }));
@@ -110,4 +126,37 @@ test('isMeasurementFailure: engines enabled but zero runs = failure, not real 0%
   assert.equal(isMeasurementFailure(['gemini', 'openai'], 6), false);
   // No engines enabled at all (no keys) -> handled elsewhere, not a "failure" here.
   assert.equal(isMeasurementFailure([], 0), false);
+});
+
+test('incompleteMeasurementEngines requires full coverage from every active engine', () => {
+  const byEngine = {
+    gemini: { totalRuns: 15 },
+    openai: { totalRuns: 15 },
+    perplexity: { totalRuns: 0, error: '503' },
+  };
+  assert.deepEqual(
+    incompleteMeasurementEngines(['gemini', 'openai', 'perplexity'], byEngine, 15),
+    ['perplexity']
+  );
+  assert.deepEqual(
+    incompleteMeasurementEngines(['gemini', 'openai'], byEngine, 15),
+    []
+  );
+});
+
+test('summarizeMetricCoverage marks historical partial scans as incomplete', () => {
+  const coverage = summarizeMetricCoverage({
+    selfMentions: {
+      totalRuns: 30,
+      engines: ['gemini', 'openai', 'perplexity'],
+      byEngine: {
+        gemini: { label: 'Gemini', totalRuns: 0, score: 0, error: '503' },
+        openai: { label: 'ChatGPT', totalRuns: 15, score: 27 },
+        perplexity: { label: 'Perplexity', totalRuns: 15, score: 0 },
+      },
+    },
+  });
+  assert.equal(coverage.complete, false);
+  assert.deepEqual(coverage.completedEngines, ['openai', 'perplexity']);
+  assert.deepEqual(coverage.failedEngines, ['gemini']);
 });

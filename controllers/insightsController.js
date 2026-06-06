@@ -14,6 +14,7 @@ import { runQuery } from '../services/citation/gemini.js';
 import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
+import { isCompleteMetric, summarizeMetricCoverage } from '../services/citation/measurement.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
 const TIMELINE_POINT_LIMIT = 12;
@@ -437,49 +438,63 @@ export async function getInsights(req, res) {
     }),
   ]);
 
-  const latestMetric = metrics[0] || null;
-  const clientScore = latestMetric?.score ?? 0;
+  const latestAttempt = metrics[0] || null;
+  const measurement = summarizeMetricCoverage(latestAttempt);
+  const completeMetrics = metrics.filter(isCompleteMetric);
+  const latestMetric = completeMetrics[0] || null;
+  const clientScore = latestMetric?.score ?? null;
   const scanned = competitors.filter(
     (c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number'
   );
   const avgCompetitorScore = scanned.length
     ? Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100
     : 0;
-  const clientGap = Math.round((clientScore - avgCompetitorScore) * 100) / 100;
+  const clientGap = clientScore === null
+    ? null
+    : Math.round((clientScore - avgCompetitorScore) * 100) / 100;
 
   // Benchmark sonucunu kalıcı kaydet.
-  const currentBenchmark = await prisma.benchmarkingResult.create({
-    data: { tenantId, avgCompetitorScore, clientGap },
-  });
+  const currentBenchmark = clientGap === null
+    ? null
+    : await prisma.benchmarkingResult.create({
+        data: { tenantId, avgCompetitorScore, clientGap },
+      });
 
   const timeline = buildVisibilityTimeline(
-    metrics,
-    [currentBenchmark, ...benchmarkHistory],
+    completeMetrics,
+    [currentBenchmark, ...benchmarkHistory].filter(Boolean),
     comparisonHistory,
     avgCompetitorScore
   );
 
   const topRival = scanned.slice().sort((a, b) => b.baselineScore - a.baselineScore)[0];
-  const headline = topRival
-    ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor; ${topRival.name} ise %${topRival.baselineScore}'inde.`
-    : `Markanız AI yanıtlarının %${clientScore}'inde anılıyor. Henüz taranmış rakip yok.`;
+  const headline = !measurement.complete && latestAttempt
+    ? `Son tarama eksik kapsamlıydı; ${measurement.failedEngines.join(', ')} ölçülemedi. Genel görünürlük skoru yayınlanmadı.`
+    : topRival && clientScore !== null
+      ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor; ${topRival.name} ise %${topRival.baselineScore}'inde.`
+      : clientScore !== null
+        ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor. Henüz taranmış rakip yok.`
+        : 'Henüz tam kapsamlı bir AI görünürlük taraması tamamlanmadı.';
 
   // Gemini Türkçe öneri (grounding kapalı; hata -> şablon).
-  let recommendation;
-  try {
-    const prompt = [
-      'Bir GEO (yapay zeka görünürlüğü) danışmanısın. Aşağıdaki durumu 2-3 cümlede Türkçe özetle ve SOMUT bir öneri ver.',
-      `Müşteri AI yanıtlarında %${clientScore} anılıyor; rakip ortalaması %${avgCompetitorScore}.`,
-      `Sektör: ${tenant.businessType}. Öneri schema.org verisi, llms.txt ve içerik güçlendirmeye odaklansın.`,
-    ].join(' ');
-    const { answer } = await runQuery(prompt, { locale: 'tr', grounding: false });
-    recommendation = (answer || '').trim().slice(0, 600);
-  } catch (err) {
-    logger.warn('[insights] Gemini özeti başarısız, şablon kullanılıyor', { error: err.message });
-    recommendation = '';
+  let recommendation = '';
+  if (clientScore !== null) {
+    try {
+      const prompt = [
+        'Bir GEO (yapay zeka görünürlüğü) danışmanısın. Aşağıdaki durumu 2-3 cümlede Türkçe özetle ve SOMUT bir öneri ver.',
+        `Müşteri AI yanıtlarında %${clientScore} anılıyor; rakip ortalaması %${avgCompetitorScore}.`,
+        `Sektör: ${tenant.businessType}. Öneri schema.org verisi, llms.txt ve içerik güçlendirmeye odaklansın.`,
+      ].join(' ');
+      const { answer } = await runQuery(prompt, { locale: 'tr', grounding: false });
+      recommendation = (answer || '').trim().slice(0, 600);
+    } catch (err) {
+      logger.warn('[insights] Gemini özeti başarısız, şablon kullanılıyor', { error: err.message });
+    }
   }
   if (!recommendation) {
-    recommendation = clientGap < 0
+    recommendation = clientScore === null
+      ? 'Aktif AI motorlarının tamamı ölçülemedi. Sistem eksik sonucu yüzde olarak yayınlamadı; taramayı yeniden çalıştırın.'
+      : clientGap < 0
       ? `Rakipleriniz AI motorlarında daha baskın. ${tenant.businessType} için schema.org verilerinizi ve llms.txt içeriğinizi güçlendirmeniz alıntılanma oranınızı artıracaktır.`
       : 'AI görünürlüğünüz rakip ortalamasının üzerinde. Mevcut schema/llms.txt avantajınızı koruyun ve içerik tazeliğini sürdürün.';
   }
@@ -488,10 +503,10 @@ export async function getInsights(req, res) {
     tenant,
     metric: latestMetric,
     competitors: scanned,
-    clientScore,
+    clientScore: clientScore ?? 0,
     avgCompetitorScore,
     clientGap,
-  }), actionRecords, metrics);
+  }), actionRecords, completeMetrics);
 
   res.status(200).json({
     error: false,
@@ -499,6 +514,7 @@ export async function getInsights(req, res) {
     clientScore,
     avgCompetitorScore,
     clientGap,
+    measurement,
     competitors: scanned.map((c) => ({ name: c.name, url: c.url, score: c.baselineScore })),
     headline,
     recommendation,
@@ -536,7 +552,10 @@ export async function updateActionProgress(req, res) {
   }
 
   const now = new Date();
-  const currentScore = nullableScore(latestMetric?.score);
+  const completeLatestMetric = isCompleteMetric(latestMetric)
+    ? latestMetric
+    : metrics.find(isCompleteMetric) || null;
+  const currentScore = nullableScore(completeLatestMetric?.score);
   const completionPatch = done
     ? {
         completedAt: existing?.completedAt || now,

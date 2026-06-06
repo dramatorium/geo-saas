@@ -12,6 +12,7 @@ import env from '../../config/env.js';
 import logger from '../logger.js';
 import { sendRawEmail } from '../mailer.js';
 import { buildCitationCoaching } from '../insights/coaching.js';
+import { isCompleteMetric } from '../citation/measurement.js';
 import { buildPilotReport } from './pilotReport.js';
 
 const BRAND = 'GEO SaaS';
@@ -163,8 +164,9 @@ export async function assemblePilotReport(tenantId) {
     prisma.actionProgress.findMany({ where: { tenantId } }),
   ]);
 
-  const metricsAsc = [...metricsDesc].reverse();
-  const latestMetric = metricsDesc[0] || null;
+  const completeMetricsDesc = metricsDesc.filter(isCompleteMetric);
+  const metricsAsc = [...completeMetricsDesc].reverse();
+  const latestMetric = completeMetricsDesc[0] || null;
   const clientScore = latestMetric?.score ?? 0;
   const scanned = competitors.filter((c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number');
   const avgCompetitorScore = scanned.length

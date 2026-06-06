@@ -10,6 +10,7 @@ import axios from 'axios';
 import prisma from '../../db/prisma.js';
 import { runBrandScan } from '../../citation/engines/index.js';
 import { confidenceFromRuns } from '../../citation/confidence.js';
+import { incompleteMeasurementEngines } from '../../citation/measurement.js';
 import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { detectLocation } from '../../analytics/discoveryEngine.js';
 import {
@@ -121,7 +122,11 @@ async function scanCompetitor(competitorId) {
   };
   const queries = await resolveQueries(tenant, { allowGenerate: false });
   // Çoklu motor: etkin tüm motorlarda tek tur. (Gemini-only ise eski davranış.)
-  const { runs, enabledEngineIds } = await runBrandScan({ brand, queries, runsPerQuery: 1 });
+  const { runs, byEngine, enabledEngineIds } = await runBrandScan({ brand, queries, runsPerQuery: 1 });
+  const incompleteEngines = incompleteMeasurementEngines(enabledEngineIds, byEngine, queries.length);
+  if (incompleteEngines.length) {
+    throw new Error(`citation: rakip taramasında eksik motor kapsamı (${incompleteEngines.join(', ')})`);
+  }
   const total = runs.length;
   const mentioned = runs.filter((r) => r.mentioned || r.cited).length;
   const score = total ? Math.round((mentioned / total) * 100) : 0;
@@ -163,23 +168,27 @@ export async function processCitationScan(job) {
     queries,
     runsPerQuery,
   });
-  if (!enabledEngineIds.length) {
-    logger.warn('[citation] etkin atıf motoru yok (API anahtarı?) -> skor 0', { tenantId });
-  }
-
   const total = engineRuns.length;
+  const expectedRunsPerEngine = queries.length * runsPerQuery;
+  const incompleteEngines = incompleteMeasurementEngines(
+    enabledEngineIds,
+    byEngine,
+    expectedRunsPerEngine
+  );
 
-  // Tüm motorlar başarısız (kota/limit/outage) -> ölçüm yapılamadı. Yanıltıcı bir
-  // "%0 görünürlük" metriği YAZMA ve krediyi tüketme; hata fırlat ki BullMQ
-  // backoff ile tekrar denesin. Önceki gerçek skor ekranda korunur.
-  if (isMeasurementFailure(enabledEngineIds, total)) {
-    const engineErrors = Object.values(byEngine).map((e) => e.error).filter(Boolean);
-    logger.error('[citation] tüm motorlar ölçüm yapamadı -> metrik KAYDEDİLMEDİ (yeniden denenecek)', {
+  // Eksik motor kapsamı gerçek bir genel görünürlük yüzdesi değildir. Metriği
+  // yazma/krediyi tüketme; BullMQ backoff ile tüm motorları yeniden denesin.
+  if (incompleteEngines.length || isMeasurementFailure(enabledEngineIds, total)) {
+    const engineErrors = Object.entries(byEngine)
+      .filter(([id]) => incompleteEngines.includes(id))
+      .map(([id, stat]) => `${id}: ${stat.error || `${stat.totalRuns}/${expectedRunsPerEngine} çalışma`}`);
+    logger.error('[citation] eksik motor kapsamı -> metrik KAYDEDİLMEDİ (yeniden denenecek)', {
       tenantId,
       engines: enabledEngineIds,
+      incompleteEngines,
       errors: engineErrors,
     });
-    throw new Error(`citation: tüm motorlar ölçüm yapamadı (${engineErrors.join('; ') || 'bilinmeyen hata'})`);
+    throw new Error(`citation: eksik motor kapsamı (${engineErrors.join('; ') || incompleteEngines.join(', ')})`);
   }
 
   const competitorTally = {};
@@ -224,6 +233,12 @@ export async function processCitationScan(job) {
         confidence, // { scoreLow, scoreHigh, rate, n, method } — havuzlanmış güven aralığı
         engines: enabledEngineIds, // hangi motorlar koştu
         byEngine, // motor-kırılımı: { gemini:{score,citationRate,confidence,...}, ... }
+        coverage: {
+          complete: true,
+          expectedRunsPerEngine,
+          completedEngines: enabledEngineIds,
+          totalEngines: enabledEngineIds.length,
+        },
       },
       score,
     },

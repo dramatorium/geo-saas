@@ -46,6 +46,7 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
 
   for (const engine of active) {
     const stat = { label: engine.label, totalRuns: 0, cited: 0, mentioned: 0, visible: 0 };
+    const engineRuns = [];
     try {
       for (const query of queries) {
         for (let i = 0; i < runsPerQuery; i += 1) {
@@ -56,7 +57,7 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
           if (r.cited) stat.cited += 1;
           if (r.mentioned) stat.mentioned += 1;
           if (visible) stat.visible += 1;
-          runs.push({
+          engineRuns.push({
             engineId: engine.id,
             engineLabel: engine.label,
             query,
@@ -67,7 +68,14 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
           });
         }
       }
+      runs.push(...engineRuns);
     } catch (err) {
+      // Bir motor yarıda kesildiyse kısmi cevaplarını genel skora katma.
+      // Aksi halde ilk başarılı cevap %100, kalan 429/503 ise yanıltıcı skor üretir.
+      stat.totalRuns = 0;
+      stat.cited = 0;
+      stat.mentioned = 0;
+      stat.visible = 0;
       stat.error = err.message;
       logger.warn('[citation] motor hatası -> atlandı (diğerleri devam)', {
         engine: engine.id,
