@@ -37,7 +37,8 @@ restart_app() {
   docker compose build api || return 1
   docker compose stop worker api || true
   docker compose rm -f worker api || true
-  docker compose up -d api worker
+  docker compose up -d --no-deps api || return 1
+  docker compose up -d --no-deps worker
 }
 
 echo "  · mevcut sürüm yedekleniyor (rollback için)..."
