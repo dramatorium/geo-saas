@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.4.3
+ * Version:     1.4.4
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -13,17 +13,101 @@ defined('ABSPATH') || exit;
 define('GEO_SAAS_OPTION', 'geo_saas_settings');
 define('GEO_SAAS_CACHE_TTL', 5 * MINUTE_IN_SECONDS);
 
-/** Sayfa cache eklentileri varsa yeni enjeksiyonun public HTML'e düşmesini hızlandırır. */
+/** Sayfa/CDN cache'lerini temizlemeyi dener ve sonucu tanı paneli için saklar. */
 function geo_saas_purge_page_cache() {
-    if (has_action('litespeed_purge_all')) {
-        do_action('litespeed_purge_all');
+    $result = array(
+        'attempted' => array(),
+        'succeeded' => array(),
+        'failed'    => array(),
+        'at'        => current_time('mysql'),
+    );
+
+    try {
+        if (class_exists('LiteSpeed_Cache_API') && method_exists('LiteSpeed_Cache_API', 'purge_all')) {
+            $result['attempted'][] = 'LiteSpeed Cache API';
+            LiteSpeed_Cache_API::purge_all();
+            $result['succeeded'][] = 'LiteSpeed Cache API';
+        } elseif (has_action('litespeed_purge_all')) {
+            $result['attempted'][] = 'LiteSpeed Cache';
+            do_action('litespeed_purge_all');
+            $result['succeeded'][] = 'LiteSpeed Cache';
+        }
+    } catch (Throwable $e) {
+        $result['failed'][] = 'LiteSpeed: ' . $e->getMessage();
     }
-    if (function_exists('rocket_clean_domain')) {
-        rocket_clean_domain();
+
+    try {
+        if (function_exists('rocket_clean_domain')) {
+            $result['attempted'][] = 'WP Rocket';
+            rocket_clean_domain();
+            $result['succeeded'][] = 'WP Rocket';
+        }
+    } catch (Throwable $e) {
+        $result['failed'][] = 'WP Rocket: ' . $e->getMessage();
     }
-    if (function_exists('w3tc_flush_all')) {
-        w3tc_flush_all();
+
+    try {
+        if (function_exists('w3tc_flush_all')) {
+            $result['attempted'][] = 'W3 Total Cache';
+            w3tc_flush_all();
+            $result['succeeded'][] = 'W3 Total Cache';
+        }
+    } catch (Throwable $e) {
+        $result['failed'][] = 'W3 Total Cache: ' . $e->getMessage();
     }
+
+    try {
+        if (function_exists('wp_cache_clear_cache')) {
+            $result['attempted'][] = 'WP Super Cache';
+            wp_cache_clear_cache();
+            $result['succeeded'][] = 'WP Super Cache';
+        }
+    } catch (Throwable $e) {
+        $result['failed'][] = 'WP Super Cache: ' . $e->getMessage();
+    }
+
+    $s = geo_saas_get_settings();
+    if ($s['cloudflare_purge'] === '1' && ($s['cloudflare_zone_id'] === '' || $s['cloudflare_api_token'] === '')) {
+        $result['failed'][] = 'Cloudflare: Zone ID veya API Token eksik.';
+    } elseif ($s['cloudflare_purge'] === '1') {
+        $result['attempted'][] = 'Cloudflare';
+        try {
+            $response = wp_remote_post(
+                'https://api.cloudflare.com/client/v4/zones/' . rawurlencode($s['cloudflare_zone_id']) . '/purge_cache',
+                array(
+                    'timeout' => 10,
+                    'headers' => array(
+                        'Authorization' => 'Bearer ' . $s['cloudflare_api_token'],
+                        'Content-Type'  => 'application/json',
+                    ),
+                    'body' => wp_json_encode(array('purge_everything' => true)),
+                )
+            );
+            if (is_wp_error($response)) {
+                $result['failed'][] = 'Cloudflare: ' . $response->get_error_message();
+            } else {
+                $code = (int) wp_remote_retrieve_response_code($response);
+                $body = json_decode((string) wp_remote_retrieve_body($response), true);
+                if ($code >= 200 && $code < 300 && !empty($body['success'])) {
+                    $result['succeeded'][] = 'Cloudflare';
+                } else {
+                    $errors = isset($body['errors']) && is_array($body['errors'])
+                        ? wp_json_encode($body['errors'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                        : 'HTTP ' . $code;
+                    $result['failed'][] = 'Cloudflare: ' . $errors;
+                }
+            }
+        } catch (Throwable $e) {
+            $result['failed'][] = 'Cloudflare: ' . $e->getMessage();
+        }
+    }
+
+    if (empty($result['succeeded']) && empty($result['failed']) && !empty(geo_saas_detect_caches())) {
+        $result['failed'][] = 'Etkin cache sistemi için desteklenen purge API bulunamadı.';
+    }
+
+    set_transient('geo_saas_last_cache_purge', $result, DAY_IN_SECONDS);
+    return $result;
 }
 
 /** Ayarları (varsayılanlarla) getirir. */
@@ -40,6 +124,9 @@ function geo_saas_get_settings() {
         'biz_region'  => '',
         'biz_postal'  => '',
         'biz_country' => '',
+        'cloudflare_purge'     => '0',
+        'cloudflare_zone_id'   => '',
+        'cloudflare_api_token' => '',
     ));
 }
 
@@ -560,12 +647,21 @@ function geo_saas_settings_page() {
             'biz_region'  => sanitize_text_field(wp_unslash($_POST['biz_region'] ?? '')),
             'biz_postal'  => sanitize_text_field(wp_unslash($_POST['biz_postal'] ?? '')),
             'biz_country' => sanitize_text_field(wp_unslash($_POST['biz_country'] ?? '')),
+            'cloudflare_purge'     => isset($_POST['cloudflare_purge']) ? '1' : '0',
+            'cloudflare_zone_id'   => sanitize_text_field(wp_unslash($_POST['cloudflare_zone_id'] ?? '')),
+            'cloudflare_api_token' => sanitize_text_field(wp_unslash($_POST['cloudflare_api_token'] ?? '')),
         ));
         delete_transient('geo_saas_jsonld');
         delete_transient('geo_saas_llmstxt');
         delete_transient('geo_saas_coaching');
-        geo_saas_purge_page_cache();
-        echo '<div class="notice notice-success"><p>Ayarlar kaydedildi, önbellek temizlendi.</p></div>';
+        $purge = geo_saas_purge_page_cache();
+        if (!empty($purge['failed'])) {
+            echo '<div class="notice notice-warning"><p><strong>Ayarlar kaydedildi ancak cache temizlenemedi; kaynak kod eski olabilir.</strong> ' . esc_html(implode(' | ', $purge['failed'])) . '</p></div>';
+        } elseif (!empty($purge['succeeded'])) {
+            echo '<div class="notice notice-success"><p>Ayarlar kaydedildi; cache temizlendi: ' . esc_html(implode(', ', $purge['succeeded'])) . '.</p></div>';
+        } else {
+            echo '<div class="notice notice-success"><p>Ayarlar kaydedildi; temizlenecek desteklenen cache sistemi tespit edilmedi.</p></div>';
+        }
     }
 
     $s = geo_saas_get_settings();
@@ -638,6 +734,21 @@ function geo_saas_settings_page() {
                 <tr>
                     <th scope="row"><label for="biz_country">Ülke</label></th>
                     <td><input type="text" name="biz_country" id="biz_country" class="regular-text" value="<?php echo esc_attr($s['biz_country']); ?>" placeholder="TR"></td>
+                </tr>
+                <tr>
+                    <th scope="row" colspan="2"><h2 style="margin:10px 0 0;">Cloudflare Cache Purge</h2><p class="description" style="font-weight:400;">Opsiyonel. Ayarlar kaydedildiğinde Cloudflare cache temizleme API'sini çağırır. Token yalnız ilgili zone için <code>Cache Purge</code> yetkisine sahip olmalıdır.</p></th>
+                </tr>
+                <tr>
+                    <th scope="row">Cloudflare purge</th>
+                    <td><label><input type="checkbox" name="cloudflare_purge" value="1" <?php checked($s['cloudflare_purge'], '1'); ?>> Ayar kaydında Cloudflare cache'ini temizle</label></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="cloudflare_zone_id">Cloudflare Zone ID</label></th>
+                    <td><input type="text" name="cloudflare_zone_id" id="cloudflare_zone_id" class="regular-text" value="<?php echo esc_attr($s['cloudflare_zone_id']); ?>" autocomplete="off"></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="cloudflare_api_token">Cloudflare API Token</label></th>
+                    <td><input type="password" name="cloudflare_api_token" id="cloudflare_api_token" class="regular-text" value="<?php echo esc_attr($s['cloudflare_api_token']); ?>" autocomplete="new-password"></td>
                 </tr>
                 <tr>
                     <th scope="row">Bağlantı Durumu</th>
@@ -1050,11 +1161,13 @@ function geo_saas_check_remote($url, $args = array()) {
 /** Aktif sayfa-cache eklentilerini tespit eder. */
 function geo_saas_detect_caches() {
     $caches = array();
+    if ((class_exists('LiteSpeed_Cache_API') && method_exists('LiteSpeed_Cache_API', 'purge_all'))
+        || has_action('litespeed_purge_all')
+        || defined('LSCWP_V')) {
+        $caches[] = 'LiteSpeed Cache';
+    }
     if (function_exists('rocket_clean_domain')) {
         $caches[] = 'WP Rocket';
-    }
-    if (has_action('litespeed_purge_all') || defined('LSCWP_V')) {
-        $caches[] = 'LiteSpeed Cache';
     }
     if (function_exists('w3tc_flush_all')) {
         $caches[] = 'W3 Total Cache';
@@ -1064,6 +1177,10 @@ function geo_saas_detect_caches() {
     }
     if (empty($caches) && defined('WP_CACHE') && WP_CACHE) {
         $caches[] = 'WP_CACHE etkin';
+    }
+    $s = geo_saas_get_settings();
+    if ($s['cloudflare_purge'] === '1') {
+        $caches[] = 'Cloudflare API';
     }
     return $caches;
 }
@@ -1280,11 +1397,16 @@ function geo_saas_run_diagnostics() {
     }
 
     // 6) Cache yüzünden eski veri
-    $caches = geo_saas_detect_caches();
+    $caches     = geo_saas_detect_caches();
+    $last_purge = get_transient('geo_saas_last_cache_purge');
     if (empty($caches)) {
         $checks[] = array('label' => 'Cache durumu', 'tone' => 'success', 'detail' => 'Bilinen bir sayfa-cache eklentisi tespit edilmedi.');
+    } elseif (is_array($last_purge) && !empty($last_purge['failed'])) {
+        $checks[] = array('label' => 'Cache durumu', 'tone' => 'warning', 'detail' => 'Cache temizlenmedi, kaynak kod eski olabilir. Son hata: ' . implode(' | ', $last_purge['failed']));
+    } elseif (is_array($last_purge) && !empty($last_purge['succeeded'])) {
+        $checks[] = array('label' => 'Cache durumu', 'tone' => 'success', 'detail' => 'Aktif cache: ' . implode(', ', $caches) . '. Son purge başarılı: ' . implode(', ', $last_purge['succeeded']) . ' (' . ($last_purge['at'] ?? 'zaman bilinmiyor') . ').');
     } else {
-        $checks[] = array('label' => 'Cache durumu', 'tone' => 'warning', 'detail' => 'Aktif cache: ' . implode(', ', $caches) . '. Yeni varlıklar public HTML\'e gecikmeli yansıyabilir; kaydettikten sonra cache temizleyin (eklenti otomatik denemiştir).');
+        $checks[] = array('label' => 'Cache durumu', 'tone' => 'warning', 'detail' => 'Aktif cache: ' . implode(', ', $caches) . '. Henüz başarılı purge kaydı yok; kaynak kod eski olabilir. Ayarları kaydedip tekrar doğrulayın.');
     }
 
     return $checks;

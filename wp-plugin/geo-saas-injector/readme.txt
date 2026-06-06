@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.4.3
+Stable tag: 1.4.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,6 +38,11 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.4.4 =
+* Ayar kaydında LiteSpeed Cache API, LiteSpeed action, WP Rocket, W3 Total Cache ve WP Super Cache purge denenir; başarı/başarısızlık açıkça gösterilir.
+* Opsiyonel Cloudflare Zone ID + API Token ile Cloudflare purge API desteği eklendi.
+* Purge başarısızsa "Cache temizlenmedi, kaynak kod eski olabilir" uyarısı ve Kurulum Doğrulama panelinde son purge sonucu gösterilir.
 
 = 1.4.3 =
 * Rank Math/Yoast SEO uyum modu güçlendirildi: Organization, WebSite, Article ve FAQPage SEO eklentisine bırakılır; GEO SaaS yalnız eksik GEO-özel düğümleri güçlendirir.
