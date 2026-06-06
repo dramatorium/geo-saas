@@ -1766,11 +1766,13 @@ async function renderTenant(id) {
       <button id="scanBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Atıf taraması başlat</button>
     </div>
 
-    <div class="grid sm:grid-cols-3 gap-4 mb-6">
-      ${metric('AI görünürlük', insights ? pct(insights.clientScore) : '—', 'Bu markanın AI cevaplarında anılma oranı')}
-      ${metric('Rakip ortalaması', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin ortalama görünürlüğü')}
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-3">
+      ${metric('Gerçek AI görünürlüğü', insights ? pct(insights.clientScore) : '—', 'AI cevaplarında test edilen sorgularda anılma/atıf oranı')}
+      ${metric('Teknik AI hazırlığı', '<span id="readinessScore">Ölçülüyor…</span>', 'Schema, okunabilirlik ve içerik netliği; görünürlük oranı değildir')}
+      ${metric('Rakip görünürlüğü', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin AI cevaplarındaki ortalama görünürlüğü')}
       ${metric('İçerik örtüşmesi', sim !== null ? `%${sim}` : '—', 'Rakiplerle anlamsal örtüşme (düşük = boşluk)')}
     </div>
+    <div class="text-[11px] text-gray-500 mb-6">Teknik hazırlık sitenin AI tarafından okunabilirliğini; gerçek AI görünürlüğü ise markanın AI cevaplarında kaç kez anıldığını ölçer. Bu iki skorun aynı olması beklenmez.</div>
 
     ${pilotPanel(pilotReport)}
 
@@ -1811,6 +1813,7 @@ async function renderTenant(id) {
   };
   wireInjectorSetup(tenant);
   wireActionProgress(id);
+  loadReadinessScore(tenant);
 }
 
 function metric(label, value, hint) {
@@ -1819,6 +1822,27 @@ function metric(label, value, hint) {
     <div class="text-2xl font-bold text-white mt-1">${value}</div>
     <div class="text-[11px] text-gray-600 mt-1">${esc(hint)}</div>
   </div>`;
+}
+
+async function loadReadinessScore(tenant) {
+  const node = $('#readinessScore');
+  if (!node) return;
+  try {
+    const result = await api('/api/audit', {
+      method: 'POST',
+      auth: false,
+      body: {
+        websiteUrl: tenant.url,
+        companyName: tenant.name,
+        industryKeywords: Array.isArray(tenant.industryKeywords) ? tenant.industryKeywords : [],
+      },
+    });
+    node.textContent = typeof result?.report?.globalScore === 'number'
+      ? `%${Math.round(result.report.globalScore)}`
+      : '—';
+  } catch {
+    node.textContent = '—';
+  }
 }
 
 function severityMeta(severity) {

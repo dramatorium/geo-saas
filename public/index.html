@@ -100,7 +100,7 @@
             type="submit"
             class="rounded-lg bg-sky-500 hover:bg-sky-400 text-ink font-semibold text-sm px-6 py-3 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Ücretsiz Tara
+            Teknik Hazırlığı Tara
           </button>
         </form>
         <div id="status" class="hidden mt-3 text-xs rounded-lg px-3 py-2 border"></div>
@@ -146,7 +146,7 @@
             </div>
 
             <div class="flex-1 w-full space-y-3">
-              <div class="text-sm font-semibold text-white mb-1">AI Görünürlük Hazırlık Skoru</div>
+              <div class="text-sm font-semibold text-white mb-1">Teknik AI Hazırlık Skoru</div>
               <div class="kpi" data-kpi="schema">
                 <div class="flex justify-between text-xs mb-1">
                   <span class="text-slate-300">Yapılandırılmış veri (Schema)</span>
@@ -188,7 +188,7 @@
 
         <!-- CTA -->
         <div class="glass rounded-2xl p-6 border border-sky-400/30 text-center">
-          <div class="text-lg font-bold text-white">Peki ChatGPT ve Gemini'de gerçekten görünüyor musun?</div>
+          <div class="text-lg font-bold text-white">Teknik olarak hazırsın; peki AI cevaplarında gerçekten görünüyor musun?</div>
           <p class="text-sm text-slate-400 mt-2">
             Ücretsiz hesap aç → gerçek AI motorlarında atıf taraması, rakip karşılaştırması ve
             haftalık önce/sonra takibi.
@@ -321,7 +321,7 @@
           renderScore(data.report);
           els.auditMeta.textContent =
             data.report.url + ' • ' + (data.fetched ? 'Canlı sayfa analiz edildi.' : (data.note || 'Sayfa çekilemedi.'));
-          setStatus('Tarama tamam — hazırlık skoru ' + data.report.globalScore + '/100.', 'success');
+          setStatus('Teknik hazırlık taraması tamam — skor ' + data.report.globalScore + '/100.', 'success');
           els.result.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (err) {
           setStatus(err.message, 'error');

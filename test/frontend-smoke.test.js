@@ -17,6 +17,7 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const htmlPath = path.join(ROOT, 'public', 'app.html');
 const jsPath = path.join(ROOT, 'public', 'app.js');
+const landingPath = path.join(ROOT, 'public', 'index.html');
 
 test('dashboard files exist', () => {
   assert.ok(existsSync(htmlPath), 'public/app.html missing');
@@ -56,4 +57,12 @@ test('app.js stores the JWT and sends it as a Bearer header', () => {
   const js = readFileSync(jsPath, 'utf8');
   assert.match(js, /Bearer \$\{[^}]*token[^}]*\}/, 'should send Authorization: Bearer <token>');
   assert.match(js, /localStorage/, 'should persist the session token');
+});
+
+test('technical readiness and real AI visibility are presented as separate metrics', () => {
+  const landing = readFileSync(landingPath, 'utf8');
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(landing, /Teknik AI Hazırlık Skoru/, 'landing audit must be labelled as technical readiness');
+  assert.match(app, /Gerçek AI görünürlüğü/, 'dashboard must label citation score as real visibility');
+  assert.match(app, /Teknik AI hazırlığı/, 'dashboard must show technical readiness separately');
 });
