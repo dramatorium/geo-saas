@@ -33,6 +33,13 @@ ssh "$VPS" "API='$API' DIR='$DIR' bash -s" <<'REMOTE'
 set -uo pipefail
 cd "$DIR"
 
+restart_app() {
+  docker compose build api || return 1
+  docker compose stop worker api || true
+  docker compose rm -f worker api || true
+  docker compose up -d api worker
+}
+
 echo "  · mevcut sürüm yedekleniyor (rollback için)..."
 rm -rf "$DIR/../geo-saas-prev"; mkdir -p "$DIR/../geo-saas-prev"
 rsync -a --exclude='.env' --exclude='Caddyfile' --exclude='incoming.tar.gz' --exclude='.git' ./ "$DIR/../geo-saas-prev/"
@@ -54,13 +61,14 @@ echo "  · yeni kod açılıyor (.env + Caddyfile korunuyor)..."
 tar --exclude='.env' --exclude='Caddyfile' -xzf incoming.tar.gz && rm -f incoming.tar.gz
 
 echo "  · build + restart (api + worker)..."
-docker compose up -d --build api worker || true
+restart_ok=0
+if restart_app; then restart_ok=1; fi
 
 echo "  · sağlık kontrolü (en fazla ~90sn)..."
 ok=0
 for i in $(seq 1 18); do
   sleep 5
-  if curl -sf -m 8 "$API/api/health" >/dev/null 2>&1; then ok=1; break; fi
+  if [ "$restart_ok" = "1" ] && curl -sf -m 8 "$API/api/health" >/dev/null 2>&1; then ok=1; break; fi
 done
 
 if [ "$ok" = "1" ]; then
@@ -70,7 +78,7 @@ fi
 
 echo "  ❌ SAĞLIK BAŞARISIZ — OTOMATİK GERİ ALINIYOR (rollback)..."
 rsync -a --delete --exclude='.env' --exclude='Caddyfile' "$DIR/../geo-saas-prev/" ./
-docker compose up -d --build api worker || true
+restart_app || true
 rok=0
 for i in $(seq 1 12); do sleep 5; if curl -sf -m 8 "$API/api/health" >/dev/null 2>&1; then rok=1; break; fi; done
 if [ "$rok" = "1" ]; then
