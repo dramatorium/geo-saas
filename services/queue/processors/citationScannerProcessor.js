@@ -7,6 +7,7 @@
  */
 
 import axios from 'axios';
+import { assertPublicHttpUrl } from '../../ssrfGuard.js';
 import prisma from '../../db/prisma.js';
 import { runBrandScan } from '../../citation/engines/index.js';
 import { confidenceFromRuns } from '../../citation/confidence.js';
@@ -84,6 +85,7 @@ async function scanCompetitor(competitorId) {
   if (!competitor) throw new Error(`citation: rakip bulunamadı (${competitorId})`);
 
   try {
+    await assertPublicHttpUrl(competitor.url); // SSRF: iç/özel ağ adreslerini engelle
     const res = await axios.get(competitor.url, {
       timeout: 8000,
       maxRedirects: 5,

@@ -8,6 +8,7 @@
  */
 
 import axios from 'axios';
+import { assertPublicHttpUrl } from '../ssrfGuard.js';
 import * as cheerio from 'cheerio';
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
@@ -79,6 +80,7 @@ export async function refreshTenantSameAs(tenantId) {
     });
     if (!tenant?.url) return null;
 
+    await assertPublicHttpUrl(tenant.url); // SSRF: iç/özel ağ adreslerini engelle
     const { data: html } = await axios.get(tenant.url, {
       timeout: 8000,
       maxRedirects: 5,

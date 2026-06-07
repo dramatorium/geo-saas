@@ -11,6 +11,7 @@
  */
 
 import axios from 'axios';
+import { assertPublicHttpUrl } from './ssrfGuard.js';
 import { resolveSchemaType } from './boostEngine.js';
 
 const TR_STOPWORDS = new Set([
@@ -152,6 +153,7 @@ export async function onboardFromUrl(url) {
   let fetched = true;
 
   try {
+    await assertPublicHttpUrl(websiteUrl); // SSRF: iç/özel ağ adreslerini engelle
     const res = await axios.get(websiteUrl, {
       timeout: 10_000,
       maxRedirects: 5,
