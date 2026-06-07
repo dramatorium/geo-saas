@@ -1934,7 +1934,6 @@ async function renderTenant(id) {
         <div class="flex items-center justify-between gap-5 flex-wrap">
           <div>
             <div class="text-xs font-semibold text-cyan-300">AI Performans Skoru</div>
-            <div class="text-[11px] text-gray-500 mt-1">Gerçek %70 + teknik %20 + güven %10</div>
           </div>
           <div class="flex items-center gap-4">
             <div class="text-right">
