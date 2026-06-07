@@ -177,6 +177,89 @@ const INSTALL_METHODS = {
   manual: 'Manuel',
 };
 
+const BUSINESS_SECTORS = [
+  'Yönetim danışmanlığı',
+  'İş danışmanlığı',
+  'Strateji danışmanlığı',
+  'İnsan kaynakları danışmanlığı',
+  'Kariyer danışmanlığı',
+  'Eğitim danışmanlığı',
+  'Yurt dışı eğitim danışmanlığı',
+  'Göçmenlik danışmanlığı',
+  'Gayrimenkul danışmanlığı',
+  'Finans danışmanlığı',
+  'Yatırım danışmanlığı',
+  'Vergi danışmanlığı',
+  'Sürdürülebilirlik danışmanlığı',
+  'Bilgi teknolojileri danışmanlığı',
+  'Siber güvenlik danışmanlığı',
+  'Dijital dönüşüm danışmanlığı',
+  'Pazarlama ajansı',
+  'Reklam ajansı',
+  'Dijital pazarlama',
+  'SEO ajansı',
+  'Sosyal medya ajansı',
+  'Web tasarım ajansı',
+  'Yazılım şirketi',
+  'SaaS',
+  'Mobil uygulama',
+  'E-ticaret',
+  'Muhasebe',
+  'Mali müşavirlik',
+  'Sigorta acentesi',
+  'Banka ve finans',
+  'Avukatlık bürosu',
+  'Arabuluculuk',
+  'Diş kliniği',
+  'Özel klinik',
+  'Doktor muayenehanesi',
+  'Psikolog',
+  'Diyetisyen',
+  'Fizyoterapi',
+  'Veteriner kliniği',
+  'Eczane',
+  'Güzellik salonu',
+  'Kuaför ve berber',
+  'Spor salonu',
+  'Yoga ve pilates',
+  'Restoran',
+  'Kafe',
+  'Pastane ve fırın',
+  'Catering',
+  'Otel ve konaklama',
+  'Seyahat acentesi',
+  'Turizm',
+  'Emlak ofisi',
+  'İnşaat şirketi',
+  'Mimarlık',
+  'İç mimarlık',
+  'Dekorasyon',
+  'Tadilat ve boya',
+  'Elektrikçi',
+  'Tesisatçı',
+  'Temizlik şirketi',
+  'Peyzaj',
+  'Nakliyat ve lojistik',
+  'Oto servis',
+  'Oto kiralama',
+  'Oto galeri',
+  'Çiçekçi',
+  'Market',
+  'Mağaza ve perakende',
+  'Mobilya',
+  'Tekstil ve moda',
+  'Kuyumcu',
+  'Üretim ve sanayi',
+  'Makine ve ekipman',
+  'Gıda üretimi',
+  'Tarım ve hayvancılık',
+  'Özel okul',
+  'Kurs ve eğitim merkezi',
+  'Dil kursu',
+  'Fotoğraf ve video',
+  'Organizasyon ve etkinlik',
+];
+
 const WIZARD_STEPS = ['Site', 'İşletme', 'Rakipler', 'Kurulum', 'Tarama'];
 
 let onboardingPollTimer = null;
@@ -226,6 +309,17 @@ function wizardField({ label, name, value = '', type = 'text', placeholder = '',
   return `<label class="block">
     <span class="block text-xs text-gray-400 mb-1">${esc(label)}</span>
     <input name="${esc(name)}" type="${esc(type)}" ${required ? 'required' : ''} value="${esc(value)}" placeholder="${esc(placeholder)}" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+  </label>`;
+}
+
+function wizardSectorField() {
+  return `<label class="block">
+    <span class="block text-xs text-gray-400 mb-1">Sektör</span>
+    <input name="sector" type="text" list="businessSectorOptions" required value="${esc(onboardingWizard.sector)}" placeholder="Seçin veya sektörünüzü yazın" autocomplete="off" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+    <datalist id="businessSectorOptions">
+      ${BUSINESS_SECTORS.map((sector) => `<option value="${esc(sector)}"></option>`).join('')}
+    </datalist>
+    <span class="block text-[11px] text-gray-500 mt-1">Listede yoksa kendi sektörünüzü yazabilirsiniz.</span>
   </label>`;
 }
 
@@ -312,7 +406,7 @@ function wizardStepContent() {
     return `<form id="wizardBusinessForm" class="space-y-4">
       <div class="grid sm:grid-cols-3 gap-3">
         ${wizardField({ label: 'İşletme adı', name: 'businessName', value: onboardingWizard.businessName, placeholder: 'Acme Diş Kliniği', required: true })}
-        ${wizardField({ label: 'Sektör', name: 'sector', value: onboardingWizard.sector, placeholder: 'diş kliniği', required: true })}
+        ${wizardSectorField()}
         ${wizardField({ label: 'Şehir', name: 'city', value: onboardingWizard.city, placeholder: 'İstanbul', required: true })}
       </div>
       <div class="flex items-center justify-between gap-3">

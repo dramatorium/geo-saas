@@ -67,3 +67,11 @@ test('technical readiness and real AI visibility are presented as separate metri
   assert.match(app, /Teknik AI hazırlığı/, 'dashboard must show technical readiness separately');
   assert.match(app, /Eksik ölçüm — genel yüzde yayınlanmadı/, 'dashboard must flag incomplete engine coverage');
 });
+
+test('onboarding offers a broad sector catalog while allowing custom sectors', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /const BUSINESS_SECTORS = \[/, 'sector catalog must exist');
+  assert.match(app, /Yönetim danışmanlığı/, 'consulting must be offered');
+  assert.match(app, /list="businessSectorOptions"/, 'sector input must expose suggestions');
+  assert.match(app, /Listede yoksa kendi sektörünüzü yazabilirsiniz/, 'custom sectors must remain supported');
+});

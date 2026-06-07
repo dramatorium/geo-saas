@@ -51,20 +51,20 @@ function safe(value) {
  * Örn. "online çiçek" → Florist olmalı, OnlineStore değil; bu yüzden Florist üstte.
  */
 const SCHEMA_TYPE_RULES = [
-  { type: 'SoftwareApplication',     re: /saas|yazılım|yazilim|uygulama|software|app|platform|api|cloud|bulut/ },
+  { type: 'SoftwareApplication',     re: /saas|yazılım|yazilim|uygulama|software|app|platform|api|cloud|bulut|siber güvenlik|siber guvenlik|dijital dönüşüm|dijital donusum|bilgi teknolojileri|bilişim|bilisim/ },
   { type: 'Florist',                 re: /çiçek|cicek|florist/ },
-  { type: 'Restaurant',              re: /restoran|lokanta|kafe|cafe|kahve|kebap|pizza|restaurant|yemek/ },
-  { type: 'LegalService',            re: /avukat|hukuk|legal|law/ },
-  { type: 'RealEstateAgent',         re: /emlak|gayrimenkul|real ?estate/ },
-  { type: 'Dentist',                 re: /diş hekim|dişçi|disci|dentist/ },
-  { type: 'MedicalBusiness',         re: /doktor|klinik|sağlık|saglik|hastane|medical|health/ },
-  { type: 'BeautySalon',             re: /kuaför|kuafor|güzellik|guzellik|berber|beauty/ },
-  { type: 'LodgingBusiness',         re: /otel|pansiyon|konaklama|hotel|hostel/ },
-  { type: 'EducationalOrganization', re: /eğitim|egitim|kurs|okul|dershane|akademi|education|school/ },
-  { type: 'AutomotiveBusiness',      re: /otomotiv|oto servis|oto tamir|lastik|automotive/ },
+  { type: 'Restaurant',              re: /restoran|lokanta|kafe|cafe|kahve|kebap|pizza|restaurant|yemek|pastane|fırın|firin|catering/ },
+  { type: 'LegalService',            re: /avukat|hukuk|legal|law|arabulucu/ },
+  { type: 'RealEstateAgent',         re: /emlak|gayrimenkul|real ?estate|property/ },
+  { type: 'Dentist',                 re: /diş|dis klin|dişçi|disci|dentist/ },
+  { type: 'MedicalBusiness',         re: /doktor|klinik|sağlık|saglik|hastane|medical|health|psikolog|diyetisyen|fizyoterapi|veteriner|eczane/ },
+  { type: 'BeautySalon',             re: /kuaför|kuafor|güzellik|guzellik|berber|beauty|spa|bakım|bakim/ },
+  { type: 'LodgingBusiness',         re: /otel|pansiyon|konaklama|hotel|hostel|tatil köyü|tatil koyu/ },
+  { type: 'EducationalOrganization', re: /eğitim|egitim|kurs|okul|dershane|akademi|education|school|üniversite|universite|kolej/ },
+  { type: 'AutomotiveBusiness',      re: /otomotiv|oto servis|oto tamir|lastik|automotive|oto kiralama|rent a car|oto galeri/ },
   { type: 'OnlineStore',             re: /e-?ticaret|e-?commerce|ecommerce|online (mağaza|magaza|satış|satis|store)/ },
-  { type: 'Store',                   re: /mağaza|magaza|dükkan|dukkan|market|butik|store|shop|retail|perakende/ },
-  { type: 'ProfessionalService',     re: /danışman|danisman|ajans|pazarlama|muhasebe|consult|agency|marketing|hizmet/ },
+  { type: 'Store',                   re: /mağaza|magaza|dükkan|dukkan|market|butik|store|shop|retail|perakende|mobilya|tekstil|moda|kuyumcu/ },
+  { type: 'ProfessionalService',     re: /danışman|danisman|müşavir|musavir|ajans|pazarlama|muhasebe|consult|agency|marketing|hizmet|sigorta|finans|yatırım|yatirim|vergi|insan kaynakları|insan kaynaklari|kariyer|mimar|inşaat|insaat|dekorasyon|tadilat|boya|elektrikçi|elektrikci|tesisat|temizlik|peyzaj|nakliyat|lojistik|fotoğraf|fotograf|video|organizasyon|etkinlik|üretim|uretim|sanayi|makine|tarım|tarim|hayvancılık|hayvancilik|spor salonu|pilates|yoga|seyahat|turizm/ },
 ];
 
 /** İş dikeyini en uygun schema.org @type'a eşler (Türkçe + İngilizce). */
