@@ -1,0 +1,138 @@
+import { after, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import prisma from '../services/db/prisma.js';
+import { overview, tenantDashboard } from '../controllers/dashboardController.js';
+import { getOnboardingStatus } from '../controllers/tenantController.js';
+import { edgeCoachingHandler } from '../controllers/edgeController.js';
+import { getAdminOverview } from '../controllers/adminController.js';
+import { cacheConnection, connection } from '../services/queue/connection.js';
+import { mockReq, mockRes } from './helpers/http.js';
+
+const COMPLETE_SELF = {
+  runs: [{ query: 'q', visible: true }],
+  totalRuns: 1,
+  engines: ['test'],
+  byEngine: { test: { label: 'Test', totalRuns: 1, score: 40 } },
+  coverage: { expectedRunsPerEngine: 1 },
+};
+const INCOMPLETE_SELF = {
+  runs: [],
+  totalRuns: 0,
+  engines: ['test'],
+  byEngine: { test: { label: 'Test', totalRuns: 0, score: 0, error: '429' } },
+  coverage: { expectedRunsPerEngine: 1 },
+};
+
+beforeEach(() => {
+  prisma.__reset();
+  prisma.__seed('tenant', [{
+    id: 't1',
+    name: 'Test İşletme',
+    url: 'https://example.com',
+    businessType: 'Organization',
+    workspaceId: 'ws1',
+    sameAsLinks: [],
+    faqItems: [],
+  }]);
+  prisma.__seed('citationMetric', [
+    {
+      id: 'valid',
+      tenantId: 't1',
+      score: 40,
+      scannedAt: new Date('2026-06-07T00:00:00Z'),
+      selfMentions: COMPLETE_SELF,
+      competitorMentions: { Rakip: 1 },
+    },
+    {
+      id: 'partial',
+      tenantId: 't1',
+      score: 0,
+      scannedAt: new Date('2026-06-08T00:00:00Z'),
+      selfMentions: INCOMPLETE_SELF,
+      competitorMentions: {},
+    },
+  ]);
+});
+
+after(() => {
+  connection.disconnect();
+  cacheConnection.disconnect();
+});
+
+test('tenant dashboard publishes only the latest complete metric', async () => {
+  const res = mockRes();
+  await tenantDashboard(mockReq({ params: { id: 't1' }, method: 'GET' }), res);
+
+  assert.equal(res.body.currentScore, 40);
+  assert.deepEqual(res.body.scoreTrend.map((item) => item.score), [40]);
+  assert.deepEqual(res.body.competitorMentions, { Rakip: 1 });
+});
+
+test('dashboard overview excludes incomplete metrics from recent scans', async () => {
+  const res = mockRes();
+  await overview(mockReq({ method: 'GET' }), res);
+
+  assert.deepEqual(res.body.latestMetrics.map((metric) => metric.id), ['valid']);
+});
+
+test('onboarding status ignores incomplete metrics when deciding completion', async () => {
+  prisma.__seed('jobQueueTracker', [{
+    id: 'onboarding',
+    tenantId: 't1',
+    workspaceId: 'ws1',
+    jobType: 'ONBOARDING',
+    status: 'COMPLETED',
+    createdAt: new Date('2026-06-06T00:00:00Z'),
+  }]);
+
+  const res = mockRes();
+  await getOnboardingStatus(mockReq({
+    params: { trackerId: 'onboarding' },
+    user: { role: 'CLIENT', workspaceId: 'ws1' },
+    method: 'GET',
+  }), res);
+
+  assert.equal(res.body.scan.state, 'completed');
+  assert.equal(res.body.latestMetric.score, 40);
+});
+
+test('admin overview excludes incomplete metrics from tenant and recent scan views', async () => {
+  await prisma.tenant.update({
+    where: { id: 't1' },
+    data: {
+      metrics: [
+        {
+          id: 'partial',
+          score: 0,
+          scannedAt: new Date('2026-06-08T00:00:00Z'),
+          selfMentions: INCOMPLETE_SELF,
+        },
+        {
+          id: 'valid',
+          score: 40,
+          scannedAt: new Date('2026-06-07T00:00:00Z'),
+          selfMentions: COMPLETE_SELF,
+        },
+      ],
+    },
+  });
+
+  const res = mockRes();
+  await getAdminOverview(mockReq({ query: { limit: '20' }, method: 'GET' }), res);
+
+  assert.equal(res.body.tenants[0].latestMetric.score, 40);
+  assert.deepEqual(res.body.recentScans.map((scan) => scan.id), ['valid']);
+});
+
+test('WordPress Copilot coaching ignores a newer incomplete metric', async () => {
+  const res = mockRes();
+  await edgeCoachingHandler(mockReq({
+    params: { tenantId: 't1' },
+    headers: { 'x-edge-secret': 'test-edge-secret-1234567890' },
+    method: 'GET',
+  }), res);
+
+  assert.equal(res.body.clientScore, 40);
+  assert.equal(new Date(res.body.scannedAt).toISOString(), '2026-06-07T00:00:00.000Z');
+  assert.equal(res.body.coaching.diagnosis.scoreTone, 'warning');
+});

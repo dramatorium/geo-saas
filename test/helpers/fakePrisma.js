@@ -180,6 +180,20 @@ class Table {
   async count({ where = {} } = {}) {
     return this.rows.filter((r) => matchWhere(r, where)).length;
   }
+
+  async groupBy({ by = [], where = {}, _count } = {}) {
+    const groups = new Map();
+    for (const row of this.rows.filter((candidate) => matchWhere(candidate, where))) {
+      const key = JSON.stringify(by.map((field) => row[field]));
+      const group = groups.get(key) || { rows: [], values: Object.fromEntries(by.map((field) => [field, row[field]])) };
+      group.rows.push(row);
+      groups.set(key, group);
+    }
+    return [...groups.values()].map((group) => ({
+      ...group.values,
+      ...(_count ? { _count: { _all: group.rows.length } } : {}),
+    }));
+  }
 }
 
 const TABLES = {
@@ -197,6 +211,8 @@ const TABLES = {
   competitor: { unique: ['id'] },
   assetCache: { unique: ['id'] },
   actionProgress: { unique: ['id'] },
+  weeklyReport: { unique: ['id'] },
+  anomalyLog: { unique: ['id'] },
   jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null } },
 };
 

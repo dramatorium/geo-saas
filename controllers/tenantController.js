@@ -12,6 +12,7 @@ import { onboardFromUrl } from '../services/onboarding.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import logger from '../services/logger.js';
 import { releaseCreditReservation } from '../services/billing/creditService.js';
+import { latestCompleteMetric } from '../services/citation/measurement.js';
 
 const INSTALL_METHODS = new Set(['wordpress', 'cloudflare', 'manual']);
 
@@ -161,16 +162,19 @@ export async function getOnboardingStatus(req, res) {
   let firstScan = null;
   let latestMetric = null;
   if (tracker.tenantId) {
-    [firstScan, latestMetric] = await Promise.all([
+    const [firstScanResult, metricCandidates] = await Promise.all([
       prisma.jobQueueTracker.findFirst({
         where: { tenantId: tracker.tenantId, jobType: 'CITATION_SCAN', context: 'FIRST_SCAN' },
         orderBy: { createdAt: 'desc' },
       }),
-      prisma.citationMetric.findFirst({
+      prisma.citationMetric.findMany({
         where: { tenantId: tracker.tenantId, scannedAt: { gte: tracker.createdAt } },
         orderBy: { scannedAt: 'desc' },
+        take: 100,
       }),
     ]);
+    firstScan = firstScanResult;
+    latestMetric = latestCompleteMetric(metricCandidates);
   }
 
   res.status(200).json({

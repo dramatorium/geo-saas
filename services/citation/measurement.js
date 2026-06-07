@@ -54,4 +54,20 @@ export function isCompleteMetric(metric) {
   return summarizeMetricCoverage(metric).complete;
 }
 
-export default { incompleteMeasurementEngines, summarizeMetricCoverage, isCompleteMetric };
+/** Sıralamayı koruyarak yalnız yayınlanabilir, tam kapsamlı metrikleri döndürür. */
+export function completeMetrics(metrics) {
+  return Array.isArray(metrics) ? metrics.filter(isCompleteMetric) : [];
+}
+
+/** Yeni -> eski sıralı bir listeden en güncel yayınlanabilir metriği seçer. */
+export function latestCompleteMetric(metrics) {
+  return completeMetrics(metrics)[0] || null;
+}
+
+export default {
+  incompleteMeasurementEngines,
+  summarizeMetricCoverage,
+  isCompleteMetric,
+  completeMetrics,
+  latestCompleteMetric,
+};

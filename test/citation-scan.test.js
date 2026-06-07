@@ -11,7 +11,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runBrandScan, getEnabledEngines } from '../services/citation/engines/index.js';
 import { isMeasurementFailure } from '../services/queue/processors/citationScannerProcessor.js';
-import { incompleteMeasurementEngines, summarizeMetricCoverage } from '../services/citation/measurement.js';
+import {
+  completeMetrics,
+  incompleteMeasurementEngines,
+  latestCompleteMetric,
+  summarizeMetricCoverage,
+} from '../services/citation/measurement.js';
 
 const brand = { name: 'Acme', domain: 'acme.com', competitors: ['Beta'] };
 
@@ -159,4 +164,30 @@ test('summarizeMetricCoverage marks historical partial scans as incomplete', () 
   assert.equal(coverage.complete, false);
   assert.deepEqual(coverage.completedEngines, ['openai', 'perplexity']);
   assert.deepEqual(coverage.failedEngines, ['gemini']);
+});
+
+test('complete metric helpers skip a newer incomplete scan and keep the latest valid score', () => {
+  const complete = {
+    id: 'complete',
+    score: 40,
+    selfMentions: {
+      totalRuns: 1,
+      engines: ['gemini'],
+      byEngine: { gemini: { totalRuns: 1, score: 40 } },
+      coverage: { expectedRunsPerEngine: 1 },
+    },
+  };
+  const incomplete = {
+    id: 'incomplete',
+    score: 0,
+    selfMentions: {
+      totalRuns: 0,
+      engines: ['gemini'],
+      byEngine: { gemini: { totalRuns: 0, score: 0, error: '429' } },
+      coverage: { expectedRunsPerEngine: 1 },
+    },
+  };
+
+  assert.deepEqual(completeMetrics([incomplete, complete]), [complete]);
+  assert.equal(latestCompleteMetric([incomplete, complete])?.id, 'complete');
 });

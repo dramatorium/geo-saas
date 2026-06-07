@@ -8,6 +8,7 @@
 import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import logger from '../services/logger.js';
+import { completeMetrics, latestCompleteMetric } from '../services/citation/measurement.js';
 
 const PLANS = new Set(['FREE', 'PRO', 'AGENCY']);
 const MAX_CREDIT_ADJUSTMENT = 1_000_000;
@@ -115,7 +116,11 @@ export async function getAdminOverview(req, res) {
         workspaceId: true,
         createdAt: true,
         workspace: { select: { name: true, plan: true, credits: true } },
-        metrics: { orderBy: { scannedAt: 'desc' }, take: 1, select: { score: true, scannedAt: true } },
+        metrics: {
+          orderBy: { scannedAt: 'desc' },
+          take: 20,
+          select: { score: true, scannedAt: true, selfMentions: true },
+        },
       },
     }),
     prisma.jobQueueTracker.findMany({
@@ -149,12 +154,13 @@ export async function getAdminOverview(req, res) {
     }),
     prisma.citationMetric.findMany({
       orderBy: { scannedAt: 'desc' },
-      take: limit,
+      take: Math.max(limit * 5, 100),
       select: {
         id: true,
         tenantId: true,
         score: true,
         scannedAt: true,
+        selfMentions: true,
         tenant: {
           select: {
             id: true,
@@ -188,12 +194,14 @@ export async function getAdminOverview(req, res) {
     users,
     tenants: tenants.map((tenant) => ({
       ...tenant,
-      latestMetric: tenant.metrics[0] || null,
+      latestMetric: latestCompleteMetric(tenant.metrics),
       metrics: undefined,
     })),
     jobs,
     payments: payments.map(paymentView),
-    recentScans,
+    recentScans: completeMetrics(recentScans)
+      .slice(0, limit)
+      .map(({ selfMentions, ...scan }) => scan),
     recentCreditLogs,
   });
 }

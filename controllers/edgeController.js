@@ -17,6 +17,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import env from '../config/env.js';
 import { verifyEdgeApiKey } from '../services/edgeApiKeys.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
+import { latestCompleteMetric } from '../services/citation/measurement.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
 
@@ -130,10 +131,11 @@ export async function edgeCoachingHandler(req, res) {
     throw new AppError(`Tenant bulunamadı: ${tenantId}`, 404);
   }
 
-  const [latestMetric, competitors] = await Promise.all([
-    prisma.citationMetric.findFirst({ where: { tenantId }, orderBy: { scannedAt: 'desc' } }),
+  const [metricCandidates, competitors] = await Promise.all([
+    prisma.citationMetric.findMany({ where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 100 }),
     prisma.competitor.findMany({ where: { tenantId } }),
   ]);
+  const latestMetric = latestCompleteMetric(metricCandidates);
 
   const scanned = competitors.filter(
     (competitor) => competitor.status === 'SCANNED' && typeof competitor.baselineScore === 'number'

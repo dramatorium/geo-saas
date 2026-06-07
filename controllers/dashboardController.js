@@ -5,20 +5,22 @@
 
 import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { completeMetrics, latestCompleteMetric } from '../services/citation/measurement.js';
 
 /** GET /api/dashboard/overview — genel bakış. */
 export async function overview(req, res) {
-  const [tenantTotal, tenantActive, assetTotal, jobsByStatus, latestMetrics] = await Promise.all([
+  const [tenantTotal, tenantActive, assetTotal, jobsByStatus, metricCandidates] = await Promise.all([
     prisma.tenant.count(),
     prisma.tenant.count({ where: { isActive: true } }),
     prisma.assetCache.count(),
     prisma.jobQueueTracker.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.citationMetric.findMany({
       orderBy: { scannedAt: 'desc' },
-      take: 10,
+      take: 100,
       include: { tenant: { select: { name: true, url: true } } },
     }),
   ]);
+  const latestMetrics = completeMetrics(metricCandidates).slice(0, 10);
 
   res.status(200).json({
     error: false,
@@ -55,8 +57,9 @@ export async function tenantDashboard(req, res) {
     }),
   ]);
 
-  const latest = metrics[0] || null;
-  const scoreTrend = metrics
+  const validMetrics = completeMetrics(metrics);
+  const latest = latestCompleteMetric(validMetrics);
+  const scoreTrend = validMetrics
     .map((m) => ({ score: m.score, scannedAt: m.scannedAt }))
     .reverse();
 
