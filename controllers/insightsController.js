@@ -15,6 +15,10 @@ import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 import { isCompleteMetric, summarizeMetricCoverage } from '../services/citation/measurement.js';
+import {
+  AI_PERFORMANCE_WEIGHTS,
+  calculateTrustSignalScore,
+} from '../services/insights/performanceScore.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
 const TIMELINE_POINT_LIMIT = 12;
@@ -443,6 +447,7 @@ export async function getInsights(req, res) {
   const completeMetrics = metrics.filter(isCompleteMetric);
   const latestMetric = completeMetrics[0] || null;
   const clientScore = latestMetric?.score ?? null;
+  const trustSignalScore = calculateTrustSignalScore(tenant);
   const scanned = competitors.filter(
     (c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number'
   );
@@ -512,6 +517,12 @@ export async function getInsights(req, res) {
     error: false,
     tenant: { id: tenant.id, name: tenant.name, businessType: tenant.businessType },
     clientScore,
+    trustSignalScore,
+    performanceScoreConfig: {
+      weights: AI_PERFORMANCE_WEIGHTS,
+      requiresCompleteVisibilityScan: true,
+      requiresLiveReadinessAudit: true,
+    },
     avgCompetitorScore,
     clientGap,
     measurement,

@@ -46,6 +46,18 @@ const $ = (sel) => document.querySelector(sel);
 const view = () => $('#view');
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function pct(v) { return typeof v === 'number' ? `%${Math.round(v)}` : '—'; }
+function aiPerformanceScore(visibility, readiness, trust, weights = {}) {
+  if (typeof visibility !== 'number' || typeof readiness !== 'number') return null;
+  const clamp = (value) => Math.min(100, Math.max(0, Number(value) || 0));
+  const visibilityWeight = typeof weights.visibility === 'number' ? weights.visibility : 0.7;
+  const readinessWeight = typeof weights.readiness === 'number' ? weights.readiness : 0.2;
+  const trustWeight = typeof weights.trust === 'number' ? weights.trust : 0.1;
+  return Math.round((
+    clamp(visibility) * visibilityWeight
+      + clamp(readiness) * readinessWeight
+      + clamp(trust) * trustWeight
+  ) * 100) / 100;
+}
 function dateTR(v) {
   if (!v) return '—';
   try {
@@ -1900,6 +1912,9 @@ async function renderTenant(id) {
   const faqCount = Array.isArray(tenant.faqItems) ? tenant.faqItems.length : 0;
   const sameAs = Array.isArray(tenant.sameAsLinks) ? tenant.sameAsLinks : [];
   const assets = tenant.assets || [];
+  const visibilityScore = typeof insights?.clientScore === 'number' ? insights.clientScore : null;
+  const trustSignalScore = typeof insights?.trustSignalScore === 'number' ? insights.trustSignalScore : null;
+  const performanceInitial = visibilityScore === null ? 'İlk AI taraması bekleniyor' : 'Teknik tarama bekleniyor';
 
   const compRows = (insights?.competitors || []).map((c) =>
     `<div class="flex justify-between text-sm py-1.5 border-b border-white/5"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="text-gray-400">${pct(c.score)}</span></div>`).join('') || '<div class="text-gray-500 text-sm">Rakip verisi yok</div>';
@@ -1914,13 +1929,28 @@ async function renderTenant(id) {
       <button id="scanBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Atıf taraması başlat</button>
     </div>
 
-    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-3">
-      ${metric('Gerçek AI görünürlüğü', insights ? pct(insights.clientScore) : '—', 'AI cevaplarında test edilen sorgularda anılma/atıf oranı')}
+    <div class="glass rounded-2xl p-5 mb-4 border border-cyan-400/20">
+      <div class="flex items-center justify-between gap-5 flex-wrap">
+        <div>
+          <div class="text-xs font-semibold text-cyan-300">AI Performans Skoru</div>
+          <div class="text-[11px] text-gray-500 mt-1">Gerçek %70 + teknik %20 + güven %10</div>
+        </div>
+        <div class="text-right">
+          <div id="performanceScore" class="text-3xl font-bold text-white">—</div>
+          <div id="performanceStatus" class="text-[11px] text-gray-500 mt-1">${esc(performanceInitial)}</div>
+        </div>
+      </div>
+      <div class="text-[11px] text-gray-600 mt-3">Bu genel performans göstergesidir. Gerçek AI görünürlüğü ayrıca gösterilir ve ilk tam AI taraması olmadan birleşik skor yayınlanmaz.</div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-3">
+      ${metric('Gerçek AI görünürlüğü', pct(visibilityScore), 'AI cevaplarında test edilen sorgularda anılma/atıf oranı')}
       ${metric('Teknik AI hazırlığı', '<span id="readinessScore">Ölçülüyor…</span>', 'Schema, okunabilirlik ve içerik netliği; görünürlük oranı değildir')}
+      ${metric('Güven sinyalleri', pct(trustSignalScore), 'Google yorum kanıtı ve bağlı marka profilleri')}
       ${metric('Rakip görünürlüğü', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin AI cevaplarındaki ortalama görünürlüğü')}
       ${metric('İçerik örtüşmesi', sim !== null ? `%${sim}` : '—', 'Rakiplerle anlamsal örtüşme (düşük = boşluk)')}
     </div>
-    <div class="text-[11px] text-gray-500 mb-6">Teknik hazırlık sitenin AI tarafından okunabilirliğini; gerçek AI görünürlüğü ise markanın AI cevaplarında kaç kez anıldığını ölçer. Bu iki skorun aynı olması beklenmez.</div>
+    <div class="text-[11px] text-gray-500 mb-6">AI Performans Skoru genel yönü gösterir. Karar verirken gerçek görünürlük, teknik hazırlık ve güven sinyallerini ayrı ayrı inceleyin.</div>
 
     ${measurementCoveragePanel(insights?.measurement)}
 
@@ -1963,7 +1993,12 @@ async function renderTenant(id) {
   };
   wireInjectorSetup(tenant);
   wireActionProgress(id);
-  loadReadinessScore(tenant);
+  loadReadinessScore(
+    tenant,
+    visibilityScore,
+    trustSignalScore,
+    insights?.performanceScoreConfig?.weights
+  );
 }
 
 function metric(label, value, hint) {
@@ -1996,8 +2031,10 @@ function measurementCoveragePanel(measurement) {
   </div>`;
 }
 
-async function loadReadinessScore(tenant) {
+async function loadReadinessScore(tenant, visibilityScore, trustSignalScore, weights) {
   const node = $('#readinessScore');
+  const performanceNode = $('#performanceScore');
+  const performanceStatus = $('#performanceStatus');
   if (!node) return;
   try {
     const result = await api('/api/audit', {
@@ -2009,11 +2046,27 @@ async function loadReadinessScore(tenant) {
         industryKeywords: Array.isArray(tenant.industryKeywords) ? tenant.industryKeywords : [],
       },
     });
-    node.textContent = typeof result?.report?.globalScore === 'number'
-      ? `%${Math.round(result.report.globalScore)}`
-      : '—';
+    const readinessScore = result?.fetched && typeof result?.report?.globalScore === 'number'
+      ? result.report.globalScore
+      : null;
+    node.textContent = readinessScore === null ? 'Erişilemedi' : pct(readinessScore);
+    const performance = aiPerformanceScore(visibilityScore, readinessScore, trustSignalScore, weights);
+    if (performanceNode) performanceNode.textContent = performance === null ? '—' : pct(performance);
+    if (performanceStatus) {
+      performanceStatus.textContent = visibilityScore === null
+        ? 'İlk tam AI taraması bekleniyor'
+        : readinessScore === null
+          ? 'Canlı teknik tarama tamamlanamadı'
+          : `Görünürlük ${pct(visibilityScore)} · hazırlık ${pct(readinessScore)} · güven ${pct(trustSignalScore)}`;
+    }
   } catch {
     node.textContent = '—';
+    if (performanceNode) performanceNode.textContent = '—';
+    if (performanceStatus) {
+      performanceStatus.textContent = visibilityScore === null
+        ? 'İlk tam AI taraması bekleniyor'
+        : 'Canlı teknik tarama tamamlanamadı';
+    }
   }
 }
 

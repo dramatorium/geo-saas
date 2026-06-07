@@ -109,6 +109,31 @@
         </p>
       </section>
 
+      <!-- Kayıt öncesi skor modeli -->
+      <section class="max-w-2xl mx-auto mt-6">
+        <div class="grid sm:grid-cols-3 gap-3">
+          <div class="glass rounded-xl p-4 border border-sky-400/20">
+            <div class="text-[11px] font-semibold text-sky-300">AI Performans Skoru</div>
+            <div class="text-2xl font-bold text-white mt-1">—</div>
+            <div class="text-[11px] text-slate-500 mt-1">Kayıt sonrası gerçek AI taramasıyla hesaplanır.</div>
+          </div>
+          <div class="glass rounded-xl p-4">
+            <div class="text-[11px] font-semibold text-slate-300">Gerçek AI Görünürlüğü</div>
+            <div class="text-2xl font-bold text-white mt-1">—</div>
+            <div class="text-[11px] text-slate-500 mt-1">ChatGPT, Gemini ve diğer AI cevaplarında ölçülür.</div>
+          </div>
+          <div class="glass rounded-xl p-4">
+            <div class="text-[11px] font-semibold text-slate-300">Teknik AI Hazırlığı</div>
+            <div id="readiness-summary-value" class="text-2xl font-bold text-white mt-1">Siteyi tara</div>
+            <div class="text-[11px] text-slate-500 mt-1">Canlı sayfanın schema ve okunabilirlik skoru.</div>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-3">
+          AI Performans Skoru = gerçek görünürlük %70 + teknik hazırlık %20 + güven sinyalleri %10.
+          Gerçek görünürlük ölçülmeden birleşik skor yayınlanmaz.
+        </p>
+      </section>
+
       <!-- Result (taramadan sonra görünür) -->
       <section id="result" class="hidden max-w-2xl mx-auto mt-6 space-y-6">
         <div class="glass rounded-2xl p-6">
@@ -277,9 +302,22 @@
         node.querySelector('.kpi-bar').style.width = Math.max(0, Math.min(100, v)) + '%';
       }
 
-      function renderScore(report) {
+      function renderScore(report, fetched) {
         els.result.classList.remove('hidden');
+        const readinessSummary = document.getElementById('readiness-summary-value');
+        if (!fetched) {
+          els.ring.style.strokeDashoffset = String(RING);
+          els.scoreValue.textContent = '—';
+          els.scoreGrade.textContent = 'Erişilemedi';
+          readinessSummary.textContent = 'Erişilemedi';
+          setKpi('schema', 0);
+          setKpi('scan', 0);
+          setKpi('fluff', 0);
+          return;
+        }
+
         const score = Number(report.globalScore) || 0;
+        readinessSummary.textContent = '%' + Math.round(score);
         els.ring.style.strokeDashoffset = String(RING * (1 - score / 100));
         els.ring.style.stroke = ringColor(score);
 
@@ -318,10 +356,15 @@
           if (!res.ok || data.error) {
             throw new Error(data.message || 'İstek başarısız (' + res.status + ')');
           }
-          renderScore(data.report);
+          renderScore(data.report, data.fetched);
           els.auditMeta.textContent =
             data.report.url + ' • ' + (data.fetched ? 'Canlı sayfa analiz edildi.' : (data.note || 'Sayfa çekilemedi.'));
-          setStatus('Teknik hazırlık taraması tamam — skor ' + data.report.globalScore + '/100.', 'success');
+          setStatus(
+            data.fetched
+              ? 'Teknik hazırlık taraması tamam — skor ' + data.report.globalScore + '/100.'
+              : 'Canlı sayfaya erişilemedi; teknik hazırlık skoru yayınlanmadı.',
+            data.fetched ? 'success' : 'error'
+          );
           els.result.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (err) {
           setStatus(err.message, 'error');
