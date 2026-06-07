@@ -28,9 +28,15 @@ import { releaseCreditReservation } from '../billing/creditService.js';
 import { initSentry, captureException } from '../observability/sentry.js';
 import { startQueueLagMonitor } from '../observability/queueLagMonitor.js';
 import { runFinancialAnomalyScan } from '../observability/anomalyMonitor.js';
+import { registerProcessGuards } from '../../middleware/errorHandler.js';
 
 // Hata izleme (Sentry) — DSN yoksa no-op.
 initSentry('worker');
+
+// Yakalanmamış hata/rejection'lar: logla + Sentry'ye düşür + prod'da temiz çık
+// (Docker yeniden başlatır). API (server.js) bunu zaten yapıyordu; uzun ömürlü
+// worker süreci de aynı korumayı almalı — yoksa stray rejection sessizce çökertir.
+registerProcessGuards();
 
 function isFinalFailure(job, err) {
   if (err instanceof UnrecoverableError) return true;

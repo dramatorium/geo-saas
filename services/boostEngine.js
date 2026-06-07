@@ -18,6 +18,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { AppError } from '../middleware/errorHandler.js';
 import { generate } from './llm/generate.js';
+import logger from './logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,8 +29,14 @@ const STORE_PATH = path.join(__dirname, '..', 'config', 'mockStore.json');
  * @returns {object}
  */
 function readStore() {
-  const raw = fs.readFileSync(STORE_PATH, 'utf-8');
-  return JSON.parse(raw);
+  try {
+    return JSON.parse(fs.readFileSync(STORE_PATH, 'utf-8'));
+  } catch (err) {
+    // Dosya yok/bozuk/okunamıyor: legacy /api/boost'u 500'lemek yerine boş
+    // varsayılan store ile zarifçe devam et (şekil callerlarla uyumlu).
+    logger.warn('[boostEngine] mockStore okunamadı; varsayılan kullanılıyor', { error: err.message });
+    return { integrations: {}, clients: {}, activeDeployments: [] };
+  }
 }
 
 /**
@@ -37,7 +44,12 @@ function readStore() {
  * @param {object} store
  */
 function writeStore(store) {
-  fs.writeFileSync(STORE_PATH, `${JSON.stringify(store, null, 2)}\n`, 'utf-8');
+  try {
+    fs.writeFileSync(STORE_PATH, `${JSON.stringify(store, null, 2)}\n`, 'utf-8');
+  } catch (err) {
+    // En iyi-çaba kalıcılık: yazılamazsa (read-only fs vb.) isteği bozmadan geç.
+    logger.warn('[boostEngine] mockStore yazılamadı; bu istekte kalıcılık atlandı', { error: err.message });
+  }
 }
 
 /** Escape a string for safe embedding inside JSON-LD values. */
