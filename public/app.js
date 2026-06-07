@@ -1117,7 +1117,7 @@ function legalShell(title, updated, body) {
     <div class="max-w-3xl mx-auto mt-4">
       <h1 class="text-2xl font-bold text-white">${title}</h1>
       <p class="text-xs text-gray-500 mt-1 mb-4">Son güncelleme: ${updated}</p>
-      <div class="glass rounded-2xl p-3 mb-5 text-xs text-amber-300/90 border border-amber-400/20">⚠️ Bu bir taslaktır. Yayına almadan önce bir avukata/KVKK uzmanına inceletin ve <code>[DOLDUR]</code> alanlarını gerçek tüzel kişi bilgilerinizle (ünvan, adres, VKN, varsa KEP) doldurun.</div>
+      <div class="glass rounded-2xl p-3 mb-5 text-xs text-amber-300/90 border border-amber-400/20">⚠️ Bu metin taslaktır; yayına almadan önce bir avukata/KVKK uzmanına inceletin. Eksik kalan tek bilgi: <b>OgreWeb kayıtlı adresi</b> ve <b>VKN (vergi kimlik no)</b>.</div>
       <div class="space-y-5 text-sm text-gray-300 leading-relaxed">${body}</div>
       <div class="text-center text-xs text-gray-600 mt-8 mb-10"><a href="#/kvkk" class="hover:text-gray-400">KVKK</a> · <a href="#/sozlesme" class="hover:text-gray-400">Kullanım Şartları</a> · <a href="#/rehber" class="hover:text-gray-400">Rehber</a></div>
     </div>`;
@@ -1129,11 +1129,11 @@ function legalSec(title, html) {
 
 function renderKvkk() {
   legalShell('KVKK Aydınlatma Metni', 'Haziran 2026', [
-    legalSec('1. Veri Sorumlusu', `<p>6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca veri sorumlusu: <b>[DOLDUR: şirket ünvanı]</b>, adres: <b>[DOLDUR: adres]</b>, VKN: <b>[DOLDUR]</b>. İletişim: <b>info@ogreweb.com</b>.</p>`),
+    legalSec('1. Veri Sorumlusu', `<p>6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca veri sorumlusu: <b>OgreWeb</b>, adres: <b>[OgreWeb kayıtlı adresi — eklenecek]</b>, VKN: <b>[vergi kimlik no — eklenecek]</b>. İletişim: <b>info@ogreweb.com</b>.</p>`),
     legalSec('2. İşlenen Kişisel Veriler', `<p>Kimlik/işletme bilgisi (ad, işletme adı), iletişim verisi (e-posta), hesap güvenliği (parola yalnızca geri döndürülemez özet/hash olarak), hedef site verileri (URL, sektör, şehir, kamuya açık site içeriği), kullanım ve işlem kayıtları, manuel ödeme/tahsilat kayıtları.</p>`),
     legalSec('3. İşleme Amaçları', `<p>Hesabın oluşturulması ve yönetimi; hizmetin sunulması (AI görünürlük analizi, içerik önerileri); bilgilendirme ve iletişim; faturalama ve tahsilat takibi; güvenlik ve kötüye kullanımın önlenmesi; yasal yükümlülüklerin yerine getirilmesi.</p>`),
     legalSec('4. Hukuki Sebepler (KVKK md. 5)', `<p>Sözleşmenin kurulması/ifası; veri sorumlusunun meşru menfaati; bir hakkın tesisi ve korunması; hukuki yükümlülük; gereken hâllerde açık rızanız.</p>`),
-    legalSec('5. Aktarım ve Yurt Dışına Aktarım (md. 8–9)', `<p>Hizmetin sunulması için sınırlı veriler tedarikçilere aktarılabilir: yapay zekâ motorları (Google/Gemini, OpenAI — <b>yurt dışı</b>), Google Places, e-posta altyapısı ve sunucu barındırma. Yurt dışı aktarımlar KVKK md. 9 kapsamında gerekli güvenceler/rıza ile yapılır. <b>[DOLDUR: kullandığınız sağlayıcıları ve ülkelerini netleştirin]</b>.</p>`),
+    legalSec('5. Aktarım ve Yurt Dışına Aktarım (md. 8–9)', `<p>Hizmetin sunulması için sınırlı veriler tedarikçilere aktarılabilir: yapay zekâ motorları (Google/Gemini, OpenAI — <b>yurt dışı</b>), Google Places, e-posta altyapısı ve sunucu barındırma. Yurt dışı aktarımlar KVKK md. 9 kapsamında gerekli güvenceler/rıza ile yapılır. Başlıca tedarikçiler: <b>Google</b> (Gemini, Places), <b>OpenAI</b> ve <b>Hostinger</b> (e-posta + sunucu barındırma).</p>`),
     legalSec('6. Saklama Süresi', `<p>Kişisel veriler işleme amacı sürdükçe ve ilgili mevzuatın öngördüğü süreler boyunca saklanır; sürenin sonunda silinir, yok edilir veya anonim hâle getirilir.</p>`),
     legalSec('7. Haklarınız (KVKK md. 11)', `<p>İşlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini veya silinmesini isteme, işlemeye itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz. Başvurularınızı <b>info@ogreweb.com</b> adresine iletebilirsiniz.</p>`),
     legalSec('8. Değişiklikler', `<p>Bu metin güncellenebilir; güncel sürüm her zaman bu sayfada yayımlanır.</p>`),
@@ -1142,15 +1142,15 @@ function renderKvkk() {
 
 function renderTerms() {
   legalShell('Kullanım Şartları', 'Haziran 2026', [
-    legalSec('1. Taraflar ve Kabul', `<p>Bu şartlar, <b>[DOLDUR: şirket ünvanı]</b> ("Hizmet Sağlayıcı") ile hizmeti kullanan siz ("Kullanıcı") arasındadır. Hesap oluşturarak bu şartları kabul etmiş olursunuz.</p>`),
+    legalSec('1. Taraflar ve Kabul', `<p>Bu şartlar, <b>OgreWeb</b> ("Hizmet Sağlayıcı") ile hizmeti kullanan siz ("Kullanıcı") arasındadır. Hesap oluşturarak bu şartları kabul etmiş olursunuz.</p>`),
     legalSec('2. Hizmet Tanımı', `<p>GEO SaaS, işletmenizin yapay zekâ motorlarındaki görünürlüğünü ölçen, JSON-LD/llms.txt gibi varlıklar üreten ve içerik önerileri sunan bir yazılım hizmetidir.</p>`),
     legalSec('3. Hesap ve Güvenlik', `<p>Doğru ve güncel bilgi vermekle ve hesap/parola güvenliğinizden yükümlüsünüz. Hesabınız altındaki etkinliklerden siz sorumlusunuz.</p>`),
     legalSec('4. Kabul Edilebilir Kullanım', `<p>Yalnızca sahibi olduğunuz veya analiz için yetkili olduğunuz siteleri tarayın. Hizmeti yasa dışı amaçlarla, başkalarının haklarını ihlal edecek veya sistemi kötüye kullanacak şekilde kullanmak yasaktır.</p>`),
-    legalSec('5. Ücretlendirme ve Ödeme', `<p>Hizmet kredi/plan esaslıdır. Tahsilat hâlihazırda elden/havale-EFT ile yapılmakta olup ödeme onayının ardından kredi/plan hesabınıza tanımlanır. İade koşulları: <b>[DOLDUR: iade politikanız]</b>.</p>`),
+    legalSec('5. Ücretlendirme ve Ödeme', `<p>Hizmet kredi/plan esaslıdır. Tahsilat hâlihazırda elden/havale-EFT ile yapılmakta olup ödeme onayının ardından kredi/plan hesabınıza tanımlanır. İade koşulları: kullanılmış (tarama vb. ile harcanmış) krediler iade edilmez; kullanılmamış krediler veya yeni başlamış bir plan için satın alma tarihinden itibaren <b>14 gün</b> içinde yazılı talep üzerine iade değerlendirilir ve onaylanırsa aynı yöntemle yapılır.</p>`),
     legalSec('6. Sorumluluk Reddi', `<p>Yapay zekâ motorlarındaki görünürlük; site otoritesi, harici bağlantılar, yorumlar gibi bu hizmetin tek başına kontrol edemediği birçok etkene bağlıdır. Bu nedenle belirli bir sıralama, atıf veya sonuç <b>garanti edilmez</b>. Hizmet "olduğu gibi" sunulur; dolaylı zararlardan Hizmet Sağlayıcı sorumlu tutulamaz.</p>`),
     legalSec('7. Fikri Mülkiyet', `<p>Yazılım ve markalar Hizmet Sağlayıcıya aittir. Sizin sağladığınız içerik ve siteniz size aittir; hizmeti sunmak için gereken sınırlı işleme hakkını bize vermiş olursunuz.</p>`),
     legalSec('8. Askıya Alma ve Fesih', `<p>Şartların ihlali hâlinde hesabınız askıya alınabilir veya kapatılabilir. Dilediğiniz zaman hesabınızı kapatma talebinde bulunabilirsiniz.</p>`),
-    legalSec('9. Uygulanacak Hukuk ve Yetki', `<p>Bu şartlar Türkiye Cumhuriyeti hukukuna tabidir. Uyuşmazlıklarda <b>[DOLDUR: il]</b> mahkemeleri ve icra daireleri yetkilidir.</p>`),
+    legalSec('9. Uygulanacak Hukuk ve Yetki', `<p>Bu şartlar Türkiye Cumhuriyeti hukukuna tabidir. Uyuşmazlıklarda <b>OgreWeb'in kayıtlı merkezinin bulunduğu yer</b> mahkemeleri ve icra daireleri yetkilidir.</p>`),
     legalSec('10. İletişim', `<p>Sorularınız için: <b>info@ogreweb.com</b>.</p>`),
   ].join(''));
 }
