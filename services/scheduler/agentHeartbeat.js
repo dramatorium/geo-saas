@@ -20,6 +20,7 @@ import { detectAndAct } from '../analytics/trendEngine.js';
 import { refreshTenantSemantics } from '../analytics/pythonBridge.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import { sendPilotWeeklyEmail } from '../growth/pilotEmail.js';
+import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
 
@@ -43,16 +44,26 @@ export async function runWeeklyHeartbeat() {
   try {
     await queueEvents.waitUntilReady();
 
-    // 1) Taramaları kuyruğa al (tenant + rakipler).
+    // 1) Taramaları kredi rezervasyonuyla kuyruğa al (tenant + rakipler).
     const jobs = [];
     for (const tenant of tenants) {
-      try {
-        jobs.push(await enqueueCitationScan({ tenantId: tenant.id }));
-        for (const c of tenant.competitorRecords) {
-          jobs.push(await enqueueCitationScan({ tenantId: tenant.id, competitorId: c.id }));
+      const targets = [null, ...tenant.competitorRecords.map((competitor) => competitor.id)];
+      for (const competitorId of targets) {
+        try {
+          const job = await enqueueScheduledCitationScan({
+            tenantId: tenant.id,
+            workspaceId: tenant.workspaceId,
+            competitorId,
+            enqueueScan: enqueueCitationScan,
+          });
+          if (job) jobs.push(job);
+        } catch (err) {
+          logger.error('[agent] tarama kuyruğa alınamadı', {
+            tenantId: tenant.id,
+            competitorId,
+            error: err.message,
+          });
         }
-      } catch (err) {
-        logger.error('[agent] tarama kuyruğa alınamadı', { tenantId: tenant.id, error: err.message });
       }
     }
     logger.info(`[agent] ${jobs.length} tarama kuyruğa alındı, tamamlanması bekleniyor`);

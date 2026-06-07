@@ -67,7 +67,11 @@ export async function enqueueOnboarding(data) {
 export async function enqueueCitationScan(data) {
   const trackerId = await createTracker('CITATION_SCAN', data.tenantId || null, {
     workspaceId: data.workspaceId || null,
-    context: data.firstScan ? 'FIRST_SCAN' : (data.competitorId ? 'COMPETITOR_BASELINE' : 'MANUAL_SCAN'),
+    context: data.firstScan
+      ? 'FIRST_SCAN'
+      : (data.scheduled
+          ? (data.competitorId ? 'SCHEDULED_COMPETITOR_SCAN' : 'SCHEDULED_SCAN')
+          : (data.competitorId ? 'COMPETITOR_BASELINE' : 'MANUAL_SCAN')),
   });
   const job = await citationQueue.add('scan', { ...data, trackerId });
   if (data.creditReservationId) {

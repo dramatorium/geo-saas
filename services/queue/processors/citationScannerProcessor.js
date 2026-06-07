@@ -61,6 +61,25 @@ export function buildCategoryQueries(tenant) {
   return [...new Set(queries)].slice(0, 5);
 }
 
+/** Zamanlanmış işler sağlayıcı çağrısından önce geçerli bir rezervasyona sahip olmalı. */
+async function assertScheduledReservation(job) {
+  if (!job.data.scheduled) return;
+  const reservationId = job.data.creditReservationId;
+  if (!reservationId) {
+    throw new Error('citation: zamanlanmış tarama kredi rezervasyonu olmadan çalıştırılamaz');
+  }
+  const reservation = await prisma.creditReservation.findUnique({ where: { id: reservationId } });
+  if (!reservation
+    || reservation.status !== 'RESERVED'
+    || reservation.operation !== 'SCHEDULED_CITATION_SCAN'
+    || reservation.amount !== CREDIT_COSTS.SCAN) {
+    throw new Error(`citation: zamanlanmış tarama rezervasyonu geçersiz (${reservationId})`);
+  }
+  if (reservation.tenantId && reservation.tenantId !== job.data.tenantId) {
+    throw new Error(`citation: zamanlanmış tarama rezervasyonu farklı tenant'a ait (${reservationId})`);
+  }
+}
+
 /**
  * Tarama sorgularını çöz: kalıcı trackedQueries varsa onu kullan (stabil zaman
  * serisi). Yoksa ve izin verildiyse LLM ile üret + Tenant'a yaz; o da olmazsa
@@ -145,10 +164,18 @@ async function scanCompetitor(competitorId) {
 
 export async function processCitationScan(job) {
   const { tenantId, competitorId } = job.data;
+  await assertScheduledReservation(job);
 
-  // Rakip baseline modu (onboarding keşfi tarafından tetiklenir).
+  // Rakip baseline modu (onboarding keşfi veya zamanlanmış tarama).
   if (competitorId) {
-    return scanCompetitor(competitorId);
+    const result = await scanCompetitor(competitorId);
+    if (job.data.creditReservationId) {
+      const consumed = await consumeCreditReservation(job.data.creditReservationId, { tenantId });
+      if (!consumed.ok) {
+        throw new Error(`citation kredi rezervasyonu tüketilemedi (${job.data.creditReservationId})`);
+      }
+    }
+    return result;
   }
 
   if (!tenantId) throw new Error('citation: "tenantId" gerekli.');
