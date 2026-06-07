@@ -1929,28 +1929,34 @@ async function renderTenant(id) {
       <button id="scanBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Atıf taraması başlat</button>
     </div>
 
-    <div class="glass rounded-2xl p-5 mb-4 border border-cyan-400/20">
-      <div class="flex items-center justify-between gap-5 flex-wrap">
-        <div>
-          <div class="text-xs font-semibold text-cyan-300">AI Performans Skoru</div>
-          <div class="text-[11px] text-gray-500 mt-1">Gerçek %70 + teknik %20 + güven %10</div>
+    <details class="performance-details glass rounded-2xl mb-6 border border-cyan-400/20 overflow-hidden">
+      <summary class="cursor-pointer p-5 select-none" style="list-style:none">
+        <div class="flex items-center justify-between gap-5 flex-wrap">
+          <div>
+            <div class="text-xs font-semibold text-cyan-300">AI Performans Skoru</div>
+            <div class="text-[11px] text-gray-500 mt-1">Gerçek %70 + teknik %20 + güven %10</div>
+          </div>
+          <div class="flex items-center gap-4">
+            <div class="text-right">
+              <div id="performanceScore" class="text-3xl font-bold text-white">—</div>
+              <div id="performanceStatus" class="text-[11px] text-gray-500 mt-1">${esc(performanceInitial)}</div>
+            </div>
+            <span class="performance-chevron text-xl text-cyan-300" aria-hidden="true">⌄</span>
+          </div>
         </div>
-        <div class="text-right">
-          <div id="performanceScore" class="text-3xl font-bold text-white">—</div>
-          <div id="performanceStatus" class="text-[11px] text-gray-500 mt-1">${esc(performanceInitial)}</div>
+        <div class="text-[11px] text-gray-600 mt-3">Skoru oluşturan ölçümleri görmek için tıklayın.</div>
+      </summary>
+      <div class="border-t border-white/5">
+        <div class="grid sm:grid-cols-2 xl:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-white/5">
+          ${performanceMetric('Gerçek AI görünürlüğü', pct(visibilityScore), 'AI cevaplarında test edilen sorgularda anılma/atıf oranı')}
+          ${performanceMetric('Teknik AI hazırlığı', '<span id="readinessScore">Ölçülüyor…</span>', 'Schema, okunabilirlik ve içerik netliği; görünürlük oranı değildir')}
+          ${performanceMetric('Güven sinyalleri', pct(trustSignalScore), 'Google yorum kanıtı ve bağlı marka profilleri')}
+          ${performanceMetric('Rakip görünürlüğü', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin AI cevaplarındaki ortalama görünürlüğü')}
+          ${performanceMetric('İçerik örtüşmesi', sim !== null ? `%${sim}` : '—', 'Rakiplerle anlamsal örtüşme (düşük = boşluk)')}
         </div>
+        <div class="border-t border-white/5 px-5 py-3 text-[11px] text-gray-500">AI Performans Skoru genel yönü gösterir. Karar verirken gerçek görünürlük, teknik hazırlık ve güven sinyallerini ayrı ayrı inceleyin.</div>
       </div>
-      <div class="text-[11px] text-gray-600 mt-3">Bu genel performans göstergesidir. Gerçek AI görünürlüğü ayrıca gösterilir ve ilk tam AI taraması olmadan birleşik skor yayınlanmaz.</div>
-    </div>
-
-    <div class="grid sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-3">
-      ${metric('Gerçek AI görünürlüğü', pct(visibilityScore), 'AI cevaplarında test edilen sorgularda anılma/atıf oranı')}
-      ${metric('Teknik AI hazırlığı', '<span id="readinessScore">Ölçülüyor…</span>', 'Schema, okunabilirlik ve içerik netliği; görünürlük oranı değildir')}
-      ${metric('Güven sinyalleri', pct(trustSignalScore), 'Google yorum kanıtı ve bağlı marka profilleri')}
-      ${metric('Rakip görünürlüğü', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin AI cevaplarındaki ortalama görünürlüğü')}
-      ${metric('İçerik örtüşmesi', sim !== null ? `%${sim}` : '—', 'Rakiplerle anlamsal örtüşme (düşük = boşluk)')}
-    </div>
-    <div class="text-[11px] text-gray-500 mb-6">AI Performans Skoru genel yönü gösterir. Karar verirken gerçek görünürlük, teknik hazırlık ve güven sinyallerini ayrı ayrı inceleyin.</div>
+    </details>
 
     ${measurementCoveragePanel(insights?.measurement)}
 
@@ -2001,8 +2007,8 @@ async function renderTenant(id) {
   );
 }
 
-function metric(label, value, hint) {
-  return `<div class="glass rounded-2xl p-5">
+function performanceMetric(label, value, hint) {
+  return `<div class="p-5 min-w-0">
     <div class="text-xs text-gray-500">${esc(label)}</div>
     <div class="text-2xl font-bold text-white mt-1">${value}</div>
     <div class="text-[11px] text-gray-600 mt-1">${esc(hint)}</div>

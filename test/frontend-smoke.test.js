@@ -70,6 +70,8 @@ test('technical readiness and real AI visibility are presented as separate metri
   assert.match(app, /Teknik AI hazırlığı/, 'dashboard must show technical readiness separately');
   assert.match(app, /AI Performans Skoru/, 'dashboard must show the combined performance score');
   assert.match(app, /Gerçek %70 \+ teknik %20 \+ güven %10/, 'dashboard must explain the combined score formula');
+  assert.match(app, /<details class="performance-details/, 'performance score must expand to reveal its components');
+  assert.match(app, /Skoru oluşturan ölçümleri görmek için tıklayın/, 'expand interaction must be discoverable');
   assert.match(app, /Eksik ölçüm — genel yüzde yayınlanmadı/, 'dashboard must flag incomplete engine coverage');
 });
 
