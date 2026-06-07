@@ -14,6 +14,7 @@ import { confidenceFromRuns } from '../../citation/confidence.js';
 import { incompleteMeasurementEngines } from '../../citation/measurement.js';
 import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { detectLocation } from '../../analytics/discoveryEngine.js';
+import { persistCitationMeasurement } from '../../analytics/benchmarking.js';
 import {
   consumeCreditReservation,
   deductCredits,
@@ -222,28 +223,26 @@ export async function processCitationScan(job) {
   // oranına Wilson %95 güven aralığı (scoreLow..scoreHigh) ekle (#4 metodoloji).
   const confidence = confidenceFromRuns(visible, total);
 
-  await prisma.citationMetric.create({
-    data: {
-      tenantId,
-      competitorMentions: competitorTally,
-      selfMentions: {
-        runs,
-        citationRate: total ? cited / total : 0,
-        mentionRate: total ? mentioned / total : 0,
-        visibilityRate: total ? visible / total : 0,
-        totalRuns: total,
-        confidence, // { scoreLow, scoreHigh, rate, n, method } — havuzlanmış güven aralığı
-        engines: enabledEngineIds, // hangi motorlar koştu
-        byEngine, // motor-kırılımı: { gemini:{score,citationRate,confidence,...}, ... }
-        coverage: {
-          complete: true,
-          expectedRunsPerEngine,
-          completedEngines: enabledEngineIds,
-          totalEngines: enabledEngineIds.length,
-        },
+  await persistCitationMeasurement({
+    tenantId,
+    competitorMentions: competitorTally,
+    selfMentions: {
+      runs,
+      citationRate: total ? cited / total : 0,
+      mentionRate: total ? mentioned / total : 0,
+      visibilityRate: total ? visible / total : 0,
+      totalRuns: total,
+      confidence, // { scoreLow, scoreHigh, rate, n, method } — havuzlanmış güven aralığı
+      engines: enabledEngineIds, // hangi motorlar koştu
+      byEngine, // motor-kırılımı: { gemini:{score,citationRate,confidence,...}, ... }
+      coverage: {
+        complete: true,
+        expectedRunsPerEngine,
+        completedEngines: enabledEngineIds,
+        totalEngines: enabledEngineIds.length,
       },
-      score,
     },
+    score,
   });
 
   if (job.data.creditReservationId) {

@@ -192,6 +192,8 @@ const TABLES = {
   edgeApiKey: { unique: ['id', 'keyHash'], defaults: { label: null, revokedAt: null, lastUsedAt: null } },
   authToken: { unique: ['id', 'tokenHash'], defaults: { usedAt: null } },
   citationMetric: { unique: ['id'] },
+  benchmarkingResult: { unique: ['id'] },
+  comparisonMetric: { unique: ['id'] },
   competitor: { unique: ['id'] },
   assetCache: { unique: ['id'] },
   actionProgress: { unique: ['id'] },

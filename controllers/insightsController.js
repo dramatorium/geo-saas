@@ -3,7 +3,7 @@
  *
  * GET /api/v1/insights/:tenantId
  *   - Müşteri (CitationMetric) vs rakip (Competitor.baselineScore) skorlarını toplar.
- *   - BenchmarkingResult kaydı oluşturur.
+ *   - Önceden kaydedilmiş ölçüm/benchmark geçmişini salt-okunur biçimde sunar.
  *   - Gemini ile Türkçe özet/öneri üretir (hata -> şablon fallback).
  */
 
@@ -458,16 +458,9 @@ export async function getInsights(req, res) {
     ? null
     : Math.round((clientScore - avgCompetitorScore) * 100) / 100;
 
-  // Benchmark sonucunu kalıcı kaydet.
-  const currentBenchmark = clientGap === null
-    ? null
-    : await prisma.benchmarkingResult.create({
-        data: { tenantId, avgCompetitorScore, clientGap },
-      });
-
   const timeline = buildVisibilityTimeline(
     completeMetrics,
-    [currentBenchmark, ...benchmarkHistory].filter(Boolean),
+    benchmarkHistory,
     comparisonHistory,
     avgCompetitorScore
   );
