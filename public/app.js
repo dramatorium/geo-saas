@@ -1117,7 +1117,6 @@ function legalShell(title, updated, body) {
     <div class="max-w-3xl mx-auto mt-4">
       <h1 class="text-2xl font-bold text-white">${title}</h1>
       <p class="text-xs text-gray-500 mt-1 mb-4">Son güncelleme: ${updated}</p>
-      <div class="glass rounded-2xl p-3 mb-5 text-xs text-amber-300/90 border border-amber-400/20">⚠️ Bu metin taslaktır; yayına almadan önce bir avukata/KVKK uzmanına inceletin. Eksik kalan tek bilgi: <b>OgreWeb kayıtlı adresi</b> ve <b>VKN (vergi kimlik no)</b>.</div>
       <div class="space-y-5 text-sm text-gray-300 leading-relaxed">${body}</div>
       <div class="text-center text-xs text-gray-600 mt-8 mb-10"><a href="#/sozlesme" class="hover:text-gray-400">Kullanım Şartları</a> · <a href="#/rehber" class="hover:text-gray-400">Rehber</a></div>
     </div>`;
