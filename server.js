@@ -59,7 +59,6 @@ app.get('/reset-password', (req, res) => {
   res.redirect(302, `/app.html#/reset-password${token ? `?token=${encodeURIComponent(token)}` : ''}`);
 });
 // Temiz/paylaşılabilir URL'ler -> SPA hash route'larına yönlendir (yasal + rehber).
-app.get('/kvkk', (_req, res) => res.redirect(302, '/app.html#/kvkk'));
 app.get('/sozlesme', (_req, res) => res.redirect(302, '/app.html#/sozlesme'));
 app.get('/rehber', (_req, res) => res.redirect(302, '/app.html#/rehber'));
 app.use(express.static(path.join(__dirname, 'public')));

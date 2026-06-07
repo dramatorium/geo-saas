@@ -695,7 +695,7 @@ function renderAuth(mode = 'login') {
           ${isLogin ? '' : `<div><label class="block text-xs text-gray-400 mb-1">Çalışma alanı adı (opsiyonel)</label><input name="workspaceName" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="Acme Ajans"></div>`}
           <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
           <div><label class="block text-xs text-gray-400 mb-1">Parola ${isLogin ? '' : '<span class="text-gray-600">(en az 8 karakter)</span>'}</label><input name="password" type="password" required minlength="${isLogin ? 1 : 8}" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
-          ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs text-gray-400 leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="#/kvkk" target="_blank" class="text-cyan-300 hover:text-cyan-200">KVKK Aydınlatma Metni</a>'ni okudum ve <a href="#/sozlesme" target="_blank" class="text-cyan-300 hover:text-cyan-200">Kullanım Şartları</a>'nı kabul ediyorum.</span></label>`}
+          ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs text-gray-400 leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="#/sozlesme" target="_blank" class="text-cyan-300 hover:text-cyan-200">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>`}
           <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
         </form>
         ${isLogin ? '<div class="mt-4 text-center"><a href="#/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Kayıt sonrası doğrulama e-postası gönderilir.</div>'}
@@ -1119,7 +1119,7 @@ function legalShell(title, updated, body) {
       <p class="text-xs text-gray-500 mt-1 mb-4">Son güncelleme: ${updated}</p>
       <div class="glass rounded-2xl p-3 mb-5 text-xs text-amber-300/90 border border-amber-400/20">⚠️ Bu metin taslaktır; yayına almadan önce bir avukata/KVKK uzmanına inceletin. Eksik kalan tek bilgi: <b>OgreWeb kayıtlı adresi</b> ve <b>VKN (vergi kimlik no)</b>.</div>
       <div class="space-y-5 text-sm text-gray-300 leading-relaxed">${body}</div>
-      <div class="text-center text-xs text-gray-600 mt-8 mb-10"><a href="#/kvkk" class="hover:text-gray-400">KVKK</a> · <a href="#/sozlesme" class="hover:text-gray-400">Kullanım Şartları</a> · <a href="#/rehber" class="hover:text-gray-400">Rehber</a></div>
+      <div class="text-center text-xs text-gray-600 mt-8 mb-10"><a href="#/sozlesme" class="hover:text-gray-400">Kullanım Şartları</a> · <a href="#/rehber" class="hover:text-gray-400">Rehber</a></div>
     </div>`;
 }
 
@@ -2653,7 +2653,6 @@ function route() {
   if (h.startsWith('#/reset-password')) return renderResetPassword();
   if (h.startsWith('#/forgot-password')) return renderForgotPassword();
   if (h.startsWith('#/rehber')) return renderGuide();
-  if (h.startsWith('#/kvkk')) return renderKvkk();
   if (h.startsWith('#/sozlesme')) return renderTerms();
   const billingResult = h.match(/^#\/billing\/result\/([^/?#]+)/);
   if (billingResult) return renderBillingResult(decodeURIComponent(billingResult[1]));
