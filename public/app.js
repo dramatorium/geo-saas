@@ -695,6 +695,7 @@ function renderAuth(mode = 'login') {
           ${isLogin ? '' : `<div><label class="block text-xs text-gray-400 mb-1">Çalışma alanı adı (opsiyonel)</label><input name="workspaceName" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="Acme Ajans"></div>`}
           <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
           <div><label class="block text-xs text-gray-400 mb-1">Parola ${isLogin ? '' : '<span class="text-gray-600">(en az 8 karakter)</span>'}</label><input name="password" type="password" required minlength="${isLogin ? 1 : 8}" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
+          ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs text-gray-400 leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="#/kvkk" target="_blank" class="text-cyan-300 hover:text-cyan-200">KVKK Aydınlatma Metni</a>'ni okudum ve <a href="#/sozlesme" target="_blank" class="text-cyan-300 hover:text-cyan-200">Kullanım Şartları</a>'nı kabul ediyorum.</span></label>`}
           <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
         </form>
         ${isLogin ? '<div class="mt-4 text-center"><a href="#/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Kayıt sonrası doğrulama e-postası gönderilir.</div>'}
@@ -712,6 +713,11 @@ function renderAuth(mode = 'login') {
         const { token, role } = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: f.email, password: f.password } });
         store.token = token; store.role = role;
       } else {
+        if (!f.consent) {
+          toast('Devam etmek için KVKK Aydınlatma Metni ve Kullanım Şartları onayı gerekli.', 'error');
+          btn.disabled = false; btn.textContent = 'Hesap oluştur';
+          return;
+        }
         const result = await api('/api/auth/register', { method: 'POST', auth: false, body: { email: f.email, password: f.password, workspaceName: f.workspaceName } });
         const sent = Boolean(result.verificationEmailSent || result.emailDelivery?.sent);
         renderEmailSent({
@@ -1098,6 +1104,55 @@ function renderGuide() {
       ${sections}
       <div class="text-center text-xs text-gray-600 mt-6 mb-10">Takıldığınız yerde panelden bize ulaşın. Başarılar! 🚀</div>
     </div>`;
+}
+
+// ── Yasal sayfalar (KVKK + Kullanım Şartları) — taslak, avukat onayı gerekir ──
+function legalShell(title, updated, body) {
+  chrome(Boolean(store.token));
+  const back = store.token
+    ? '<a href="#/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>'
+    : '<a href="/" class="text-sm text-cyan-300 hover:text-cyan-200">← Ana sayfa</a>';
+  view().innerHTML = `
+    ${back}
+    <div class="max-w-3xl mx-auto mt-4">
+      <h1 class="text-2xl font-bold text-white">${title}</h1>
+      <p class="text-xs text-gray-500 mt-1 mb-4">Son güncelleme: ${updated}</p>
+      <div class="glass rounded-2xl p-3 mb-5 text-xs text-amber-300/90 border border-amber-400/20">⚠️ Bu bir taslaktır. Yayına almadan önce bir avukata/KVKK uzmanına inceletin ve <code>[DOLDUR]</code> alanlarını gerçek tüzel kişi bilgilerinizle (ünvan, adres, VKN, varsa KEP) doldurun.</div>
+      <div class="space-y-5 text-sm text-gray-300 leading-relaxed">${body}</div>
+      <div class="text-center text-xs text-gray-600 mt-8 mb-10"><a href="#/kvkk" class="hover:text-gray-400">KVKK</a> · <a href="#/sozlesme" class="hover:text-gray-400">Kullanım Şartları</a> · <a href="#/rehber" class="hover:text-gray-400">Rehber</a></div>
+    </div>`;
+}
+
+function legalSec(title, html) {
+  return `<div><div class="text-base font-semibold text-white mb-2">${title}</div><div class="space-y-2">${html}</div></div>`;
+}
+
+function renderKvkk() {
+  legalShell('KVKK Aydınlatma Metni', 'Haziran 2026', [
+    legalSec('1. Veri Sorumlusu', `<p>6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca veri sorumlusu: <b>[DOLDUR: şirket ünvanı]</b>, adres: <b>[DOLDUR: adres]</b>, VKN: <b>[DOLDUR]</b>. İletişim: <b>info@ogreweb.com</b>.</p>`),
+    legalSec('2. İşlenen Kişisel Veriler', `<p>Kimlik/işletme bilgisi (ad, işletme adı), iletişim verisi (e-posta), hesap güvenliği (parola yalnızca geri döndürülemez özet/hash olarak), hedef site verileri (URL, sektör, şehir, kamuya açık site içeriği), kullanım ve işlem kayıtları, manuel ödeme/tahsilat kayıtları.</p>`),
+    legalSec('3. İşleme Amaçları', `<p>Hesabın oluşturulması ve yönetimi; hizmetin sunulması (AI görünürlük analizi, içerik önerileri); bilgilendirme ve iletişim; faturalama ve tahsilat takibi; güvenlik ve kötüye kullanımın önlenmesi; yasal yükümlülüklerin yerine getirilmesi.</p>`),
+    legalSec('4. Hukuki Sebepler (KVKK md. 5)', `<p>Sözleşmenin kurulması/ifası; veri sorumlusunun meşru menfaati; bir hakkın tesisi ve korunması; hukuki yükümlülük; gereken hâllerde açık rızanız.</p>`),
+    legalSec('5. Aktarım ve Yurt Dışına Aktarım (md. 8–9)', `<p>Hizmetin sunulması için sınırlı veriler tedarikçilere aktarılabilir: yapay zekâ motorları (Google/Gemini, OpenAI — <b>yurt dışı</b>), Google Places, e-posta altyapısı ve sunucu barındırma. Yurt dışı aktarımlar KVKK md. 9 kapsamında gerekli güvenceler/rıza ile yapılır. <b>[DOLDUR: kullandığınız sağlayıcıları ve ülkelerini netleştirin]</b>.</p>`),
+    legalSec('6. Saklama Süresi', `<p>Kişisel veriler işleme amacı sürdükçe ve ilgili mevzuatın öngördüğü süreler boyunca saklanır; sürenin sonunda silinir, yok edilir veya anonim hâle getirilir.</p>`),
+    legalSec('7. Haklarınız (KVKK md. 11)', `<p>İşlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini veya silinmesini isteme, işlemeye itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz. Başvurularınızı <b>info@ogreweb.com</b> adresine iletebilirsiniz.</p>`),
+    legalSec('8. Değişiklikler', `<p>Bu metin güncellenebilir; güncel sürüm her zaman bu sayfada yayımlanır.</p>`),
+  ].join(''));
+}
+
+function renderTerms() {
+  legalShell('Kullanım Şartları', 'Haziran 2026', [
+    legalSec('1. Taraflar ve Kabul', `<p>Bu şartlar, <b>[DOLDUR: şirket ünvanı]</b> ("Hizmet Sağlayıcı") ile hizmeti kullanan siz ("Kullanıcı") arasındadır. Hesap oluşturarak bu şartları kabul etmiş olursunuz.</p>`),
+    legalSec('2. Hizmet Tanımı', `<p>GEO SaaS, işletmenizin yapay zekâ motorlarındaki görünürlüğünü ölçen, JSON-LD/llms.txt gibi varlıklar üreten ve içerik önerileri sunan bir yazılım hizmetidir.</p>`),
+    legalSec('3. Hesap ve Güvenlik', `<p>Doğru ve güncel bilgi vermekle ve hesap/parola güvenliğinizden yükümlüsünüz. Hesabınız altındaki etkinliklerden siz sorumlusunuz.</p>`),
+    legalSec('4. Kabul Edilebilir Kullanım', `<p>Yalnızca sahibi olduğunuz veya analiz için yetkili olduğunuz siteleri tarayın. Hizmeti yasa dışı amaçlarla, başkalarının haklarını ihlal edecek veya sistemi kötüye kullanacak şekilde kullanmak yasaktır.</p>`),
+    legalSec('5. Ücretlendirme ve Ödeme', `<p>Hizmet kredi/plan esaslıdır. Tahsilat hâlihazırda elden/havale-EFT ile yapılmakta olup ödeme onayının ardından kredi/plan hesabınıza tanımlanır. İade koşulları: <b>[DOLDUR: iade politikanız]</b>.</p>`),
+    legalSec('6. Sorumluluk Reddi', `<p>Yapay zekâ motorlarındaki görünürlük; site otoritesi, harici bağlantılar, yorumlar gibi bu hizmetin tek başına kontrol edemediği birçok etkene bağlıdır. Bu nedenle belirli bir sıralama, atıf veya sonuç <b>garanti edilmez</b>. Hizmet "olduğu gibi" sunulur; dolaylı zararlardan Hizmet Sağlayıcı sorumlu tutulamaz.</p>`),
+    legalSec('7. Fikri Mülkiyet', `<p>Yazılım ve markalar Hizmet Sağlayıcıya aittir. Sizin sağladığınız içerik ve siteniz size aittir; hizmeti sunmak için gereken sınırlı işleme hakkını bize vermiş olursunuz.</p>`),
+    legalSec('8. Askıya Alma ve Fesih', `<p>Şartların ihlali hâlinde hesabınız askıya alınabilir veya kapatılabilir. Dilediğiniz zaman hesabınızı kapatma talebinde bulunabilirsiniz.</p>`),
+    legalSec('9. Uygulanacak Hukuk ve Yetki', `<p>Bu şartlar Türkiye Cumhuriyeti hukukuna tabidir. Uyuşmazlıklarda <b>[DOLDUR: il]</b> mahkemeleri ve icra daireleri yetkilidir.</p>`),
+    legalSec('10. İletişim', `<p>Sorularınız için: <b>info@ogreweb.com</b>.</p>`),
+  ].join(''));
 }
 
 async function renderBilling() {
@@ -2598,6 +2653,8 @@ function route() {
   if (h.startsWith('#/reset-password')) return renderResetPassword();
   if (h.startsWith('#/forgot-password')) return renderForgotPassword();
   if (h.startsWith('#/rehber')) return renderGuide();
+  if (h.startsWith('#/kvkk')) return renderKvkk();
+  if (h.startsWith('#/sozlesme')) return renderTerms();
   const billingResult = h.match(/^#\/billing\/result\/([^/?#]+)/);
   if (billingResult) return renderBillingResult(decodeURIComponent(billingResult[1]));
   if (!store.token && h.startsWith('#/register')) return renderAuth('register');
