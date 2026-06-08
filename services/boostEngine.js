@@ -238,16 +238,13 @@ export class BoostEngine {
       sameAs,
     };
 
+    // WebSite: yalnız DOĞRULANMIŞ ad + URL. SearchAction (/search?q=...) ÜRETİLMEZ —
+    // sitede arama sayfası olduğunu doğrulayamayız; var olmayan URL uydurmak yanlış.
     const website = {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: companyName,
       url: websiteUrl,
-      potentialAction: {
-        '@type': 'SearchAction',
-        target: `${websiteUrl.replace(/\/$/, '')}/search?q={search_term_string}`,
-        'query-input': 'required name=search_term_string',
-      },
     };
 
     const verticalEntity = {
@@ -261,11 +258,8 @@ export class BoostEngine {
     if (schemaType === 'SoftwareApplication') {
       verticalEntity.applicationCategory = 'BusinessApplication';
       verticalEntity.operatingSystem = 'Web';
-      verticalEntity.offers = {
-        '@type': 'Offer',
-        price: '0',
-        priceCurrency: 'USD',
-      };
+      // offers (price:0 / USD) ÜRETİLMEZ — gerçek fiyat verisi olmadan "ücretsiz teklif"
+      // veya sabit döviz uydurmak yanlış (yalnız doğrulanmış bilgi).
     }
 
     // Varlık profillerini dikey-varlığa da bağla (entity disambiguation).
@@ -300,11 +294,8 @@ export class BoostEngine {
    */
   generateLlmTxt(businessData) {
     const { companyName, websiteUrl, industryKeywords, lang } = normalizeBusinessData(businessData);
-    const base = websiteUrl.replace(/\/$/, '');
     const L = LLM_LABELS[lang] || LLM_LABELS.tr;
     const focus = industryKeywords.length ? industryKeywords.join(', ') : L.focusFallback;
-
-    const pageLine = (p) => `- [${p.label}](${base}${p.path}): ${p.desc(companyName)}`;
 
     // Google yorum sinyali varsa "Müşteri Değerlendirmeleri" bölümü ekle.
     const reviews = businessData.reviews;
@@ -336,15 +327,10 @@ export class BoostEngine {
       `- ${L.focusAreas}: ${focus}`,
       '',
       ...reviewLines,
-      `## ${L.keyPages}`,
-      '',
-      ...L.pages.map(pageLine),
-      '',
-      `## ${L.optional}`,
-      '',
-      ...L.optionalPages.map(pageLine),
-      '',
     ];
+    // ÖNEMLİ: Sabit/uydurma sayfa URL'leri (/urunler, /iletisim, /blog, /pricing...)
+    // llms.txt'e BASILMAZ — bu sayfaların sitede var olduğunu doğrulayamayız.
+    // Yalnız doğrulanmış içerik kalır: ad, gerçek site URL'i, odak alanları, (varsa) yorumlar.
 
     return lines.join('\n');
   }
