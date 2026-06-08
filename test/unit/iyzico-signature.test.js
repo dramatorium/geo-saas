@@ -8,7 +8,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createHppWebhookSignature,
+  createSubscriptionWebhookSignature,
   verifyHppWebhookSignature,
+  verifySubscriptionWebhookSignature,
 } from '../../services/payments/iyzicoClient.js';
 
 function validPayload() {
@@ -57,4 +59,16 @@ test('non-hex / wrong-length signature is rejected without throwing', () => {
   assert.equal(verifyHppWebhookSignature(payload, 'not-a-real-signature'), false);
   assert.equal(verifyHppWebhookSignature(payload, ''), false);
   assert.equal(verifyHppWebhookSignature(payload, undefined), false);
+});
+
+test('subscription webhook signature follows the iyzico subscription formula', () => {
+  const payload = {
+    iyziEventType: 'subscription.order.success',
+    subscriptionReferenceCode: 'sub-1',
+    orderReferenceCode: 'order-1',
+    customerReferenceCode: 'customer-1',
+  };
+  const signature = createSubscriptionWebhookSignature(payload);
+  assert.equal(verifySubscriptionWebhookSignature(payload, signature), true);
+  assert.equal(verifySubscriptionWebhookSignature({ ...payload, orderReferenceCode: 'evil' }, signature), false);
 });

@@ -203,6 +203,7 @@ const TABLES = {
   creditReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null } },
   creditLog: { unique: ['id'] },
   payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', creditsGranted: null, planGranted: null, paidAt: null } },
+  billingSubscription: { unique: ['id', 'workspaceId', 'subscriptionReferenceCode'] },
   edgeApiKey: { unique: ['id', 'keyHash'], defaults: { label: null, revokedAt: null, lastUsedAt: null } },
   authToken: { unique: ['id', 'tokenHash'], defaults: { usedAt: null } },
   citationMetric: { unique: ['id'] },

@@ -10,11 +10,16 @@ import crypto from 'crypto';
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
 import { getBillingPackage, highestPlan, formatTRY } from '../../config/plans.js';
+import env from '../../config/env.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import {
   initializeIyzicoCheckout,
+  initializeIyzicoSubscriptionCheckout,
   retrieveIyzicoCheckoutForm,
+  retrieveIyzicoSubscriptionCheckout,
+  retrieveIyzicoSubscriptionDetail,
   verifyHppWebhookSignature,
+  verifySubscriptionWebhookSignature,
 } from './iyzicoClient.js';
 
 const PROVIDER = 'iyzico';
@@ -32,6 +37,7 @@ function publicPayment(payment) {
     provider: payment.provider,
     providerRef: payment.providerRef,
     packageId: payment.packageId,
+    billingType: payment.billingType || 'ONE_TIME',
     amount: Number(payment.amount),
     currency: payment.currency,
     status: payment.status,
@@ -42,13 +48,24 @@ function publicPayment(payment) {
   };
 }
 
+function pricingPlanReference(pkg) {
+  if (pkg?.plan === 'PRO') return env.IYZICO_PRO_PLAN_REFERENCE || null;
+  if (pkg?.plan === 'AGENCY') return env.IYZICO_AGENCY_PLAN_REFERENCE || null;
+  return null;
+}
+
+function dateFromEpoch(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? new Date(number) : null;
+}
+
 function assertCheckoutEvent(payload) {
   if (!CHECKOUT_EVENTS.has(String(payload?.iyziEventType || ''))) {
     throw new AppError('Desteklenmeyen ödeme bildirimi.', 400);
   }
 }
 
-export async function createCheckout({ workspaceId, userId, packageId, ip }) {
+export async function createCheckout({ workspaceId, userId, packageId, ip, billingProfile }) {
   const pkg = getBillingPackage(packageId);
   if (!pkg) throw new AppError('Geçersiz ödeme paketi.', 400);
   if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
@@ -68,7 +85,25 @@ export async function createCheckout({ workspaceId, userId, packageId, ip }) {
   if (!user || user.workspaceId !== workspaceId) throw new AppError('Kullanıcı workspace ile eşleşmiyor.', 403);
 
   const paymentId = newPaymentId();
-  const checkout = await initializeIyzicoCheckout({ paymentId, workspace, user, pkg, ip });
+  let checkout;
+  if (pkg.billingType === 'SUBSCRIPTION') {
+    const existing = await prisma.billingSubscription.findUnique({ where: { workspaceId } });
+    if (existing && ['ACTIVE', 'PENDING', 'UNPAID'].includes(existing.status)) {
+      throw new AppError('Bu workspace için mevcut bir abonelik var. Plan değişikliği için destekle iletişime geçin.', 409);
+    }
+    const reference = pricingPlanReference(pkg);
+    if (!reference) {
+      throw new AppError(`${pkg.plan} abonelik fiyat planı Iyzico üzerinde yapılandırılmamış.`, 503);
+    }
+    checkout = await initializeIyzicoSubscriptionCheckout({
+      paymentId,
+      user,
+      billingProfile,
+      pricingPlanReferenceCode: reference,
+    });
+  } else {
+    checkout = await initializeIyzicoCheckout({ paymentId, user, pkg, ip, billingProfile });
+  }
   const payment = await prisma.payment.create({
     data: {
       id: paymentId,
@@ -76,6 +111,7 @@ export async function createCheckout({ workspaceId, userId, packageId, ip }) {
       provider: PROVIDER,
       providerRef: checkout.providerRef,
       packageId: pkg.id,
+      billingType: pkg.billingType,
       amount: formatTRY(pkg.priceTRY),
       currency: 'TRY',
       status: 'PENDING',
@@ -127,6 +163,9 @@ export async function provisionPaidPayment(providerRef, payload) {
 
     const pkg = getBillingPackage(payment.packageId);
     if (!pkg) throw new AppError('Ödeme paketi artık katalogda yok.', 409);
+    if (pkg.billingType === 'SUBSCRIPTION') {
+      throw new AppError('Abonelik ödemesi tek-seferlik ödeme akışıyla işlenemez.', 409);
+    }
 
     const transition = await tx.payment.updateMany({
       where: { id: payment.id, status: 'PENDING' },
@@ -174,9 +213,98 @@ export async function provisionPaidPayment(providerRef, payload) {
   });
 }
 
+async function provisionSubscriptionCheckout(providerRef, result) {
+  return prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.findUnique({ where: { providerRef } });
+    if (!payment) throw new AppError('Ödeme kaydı bulunamadı.', 404);
+    if (payment.status === 'PAID') {
+      return { payment, provisioned: false, idempotentReplay: true };
+    }
+    if (payment.status === 'FAILED') throw new AppError('Başarısız abonelik sonradan işlenemez.', 409);
+
+    const pkg = getBillingPackage(payment.packageId);
+    const data = result?.data;
+    if (!pkg || pkg.billingType !== 'SUBSCRIPTION' || !data?.referenceCode) {
+      throw new AppError('Abonelik sonucu ödeme paketiyle eşleşmiyor.', 409);
+    }
+    if (result.conversationId && result.conversationId !== payment.id) {
+      throw new AppError('Abonelik sonucu ödeme kaydıyla eşleşmiyor.', 400);
+    }
+    if (data.subscriptionStatus !== 'ACTIVE') {
+      throw new AppError(`Abonelik aktif değil (${data.subscriptionStatus || 'UNKNOWN'}).`, 409);
+    }
+
+    const transition = await tx.payment.updateMany({
+      where: { id: payment.id, status: 'PENDING' },
+      data: {
+        status: 'PAID',
+        creditsGranted: pkg.credits,
+        planGranted: pkg.plan,
+        rawPayload: result,
+        paidAt: new Date(),
+      },
+    });
+    if (transition.count !== 1) {
+      const current = await tx.payment.findUnique({ where: { id: payment.id } });
+      return { payment: current, provisioned: false, idempotentReplay: current?.status === 'PAID' };
+    }
+
+    const subscriptionData = {
+      provider: PROVIDER,
+      packageId: pkg.id,
+      plan: pkg.plan,
+      status: data.subscriptionStatus,
+      subscriptionReferenceCode: data.referenceCode,
+      customerReferenceCode: data.customerReferenceCode || null,
+      pricingPlanReferenceCode: data.pricingPlanReferenceCode || pricingPlanReference(pkg),
+      rawPayload: result,
+      startedAt: dateFromEpoch(data.startDate),
+      endAt: dateFromEpoch(data.endDate),
+      canceledAt: null,
+    };
+    const existing = await tx.billingSubscription.findUnique({ where: { workspaceId: payment.workspaceId } });
+    if (existing) {
+      await tx.billingSubscription.update({ where: { workspaceId: payment.workspaceId }, data: subscriptionData });
+    } else {
+      await tx.billingSubscription.create({ data: { workspaceId: payment.workspaceId, ...subscriptionData } });
+    }
+    const workspace = await tx.workspace.update({
+      where: { id: payment.workspaceId },
+      data: { plan: pkg.plan, credits: { increment: pkg.credits } },
+    });
+    if (pkg.credits > 0) {
+      await tx.creditLog.create({
+        data: {
+          workspaceId: payment.workspaceId,
+          amount: pkg.credits,
+          reason: `iyzico-subscription:${pkg.id}:${payment.id}`,
+        },
+      });
+    }
+    const paidPayment = await tx.payment.findUnique({ where: { id: payment.id } });
+    return { payment: paidPayment, workspace, provisioned: true, idempotentReplay: false };
+  });
+}
+
 export async function processIyzicoCallback({ token }) {
   const cleanToken = String(token || '').trim();
   if (!cleanToken) throw new AppError('Ödeme tokenı eksik.', 400);
+
+  const pendingPayment = await prisma.payment.findUnique({ where: { providerRef: cleanToken } });
+  if (!pendingPayment) throw new AppError('Ödeme kaydı bulunamadı.', 404);
+  const pkg = getBillingPackage(pendingPayment.packageId);
+  if (!pkg) throw new AppError('Ödeme paketi artık katalogda yok.', 409);
+
+  if (pkg.billingType === 'SUBSCRIPTION') {
+    const result = await retrieveIyzicoSubscriptionCheckout({ token: cleanToken });
+    const provisioned = await provisionSubscriptionCheckout(cleanToken, result);
+    return {
+      ...provisioned,
+      payment: provisioned.payment ? publicPayment(provisioned.payment) : null,
+      paymentStatus: result.data?.subscriptionStatus || 'UNKNOWN',
+      verifiedByRetrieve: true,
+    };
+  }
 
   const result = await retrieveIyzicoCheckoutForm({ token: cleanToken });
   const providerRef = String(result.token || cleanToken).trim();
@@ -224,6 +352,81 @@ export async function processIyzicoCallback({ token }) {
   };
 }
 
+export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
+  if (!verifySubscriptionWebhookSignature(payload, signature)) {
+    throw new AppError('Geçersiz abonelik bildirimi imzası.', 401);
+  }
+  const eventType = String(payload.iyziEventType || '');
+  if (!['subscription.order.success', 'subscription.order.failure'].includes(eventType)) {
+    throw new AppError('Desteklenmeyen abonelik bildirimi.', 400);
+  }
+
+  const subscription = await prisma.billingSubscription.findUnique({
+    where: { subscriptionReferenceCode: payload.subscriptionReferenceCode },
+  });
+  if (!subscription) throw new AppError('Abonelik kaydı bulunamadı.', 404);
+
+  const detailResult = await retrieveIyzicoSubscriptionDetail({
+    subscriptionReferenceCode: payload.subscriptionReferenceCode,
+  });
+  const detail = detailResult?.data || {};
+  const success = eventType === 'subscription.order.success' && detail.subscriptionStatus === 'ACTIVE';
+
+  return prisma.$transaction(async (tx) => {
+    const existingPayment = await tx.payment.findUnique({ where: { providerRef: payload.orderReferenceCode } });
+    if (existingPayment) {
+      return { payment: existingPayment, provisioned: false, idempotentReplay: true };
+    }
+    const pkg = getBillingPackage(subscription.packageId);
+    if (!pkg || pkg.billingType !== 'SUBSCRIPTION') {
+      throw new AppError('Abonelik paketi katalogda bulunamadı.', 409);
+    }
+
+    const payment = await tx.payment.create({
+      data: {
+        id: newPaymentId(),
+        workspaceId: subscription.workspaceId,
+        provider: PROVIDER,
+        providerRef: payload.orderReferenceCode,
+        packageId: pkg.id,
+        billingType: 'SUBSCRIPTION',
+        amount: formatTRY(pkg.priceTRY),
+        currency: 'TRY',
+        status: success ? 'PAID' : 'FAILED',
+        creditsGranted: success ? pkg.credits : 0,
+        planGranted: success ? pkg.plan : null,
+        rawPayload: { webhook: payload, detail: detailResult },
+        paidAt: success ? new Date() : null,
+      },
+    });
+    await tx.billingSubscription.update({
+      where: { subscriptionReferenceCode: payload.subscriptionReferenceCode },
+      data: {
+        status: detail.subscriptionStatus || (success ? 'ACTIVE' : 'UNPAID'),
+        rawPayload: detailResult,
+        endAt: dateFromEpoch(detail.endDate),
+        canceledAt: detail.subscriptionStatus === 'CANCELED' ? new Date() : null,
+      },
+    });
+    const workspace = await tx.workspace.update({
+      where: { id: subscription.workspaceId },
+      data: success
+        ? { plan: pkg.plan, credits: { increment: pkg.credits } }
+        : { plan: 'FREE' },
+    });
+    if (success && pkg.credits > 0) {
+      await tx.creditLog.create({
+        data: {
+          workspaceId: subscription.workspaceId,
+          amount: pkg.credits,
+          reason: `iyzico-subscription-renewal:${pkg.id}:${payload.orderReferenceCode}`,
+        },
+      });
+    }
+    return { payment, workspace, provisioned: success, failed: !success, idempotentReplay: false };
+  });
+}
+
 export async function processIyzicoWebhook({ payload, signature }) {
   if (!verifyHppWebhookSignature(payload, signature)) {
     throw new AppError('Geçersiz ödeme bildirimi imzası.', 401);
@@ -265,4 +468,10 @@ export async function processIyzicoWebhook({ payload, signature }) {
   return { payment: null, provisioned: false, ignored: true };
 }
 
-export default { createCheckout, processIyzicoWebhook, processIyzicoCallback, provisionPaidPayment };
+export default {
+  createCheckout,
+  processIyzicoWebhook,
+  processIyzicoCallback,
+  processIyzicoSubscriptionWebhook,
+  provisionPaidPayment,
+};

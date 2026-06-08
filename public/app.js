@@ -929,11 +929,17 @@ function paymentStatus(status) {
   return { text: 'Bekliyor', cls: 'text-cyan-300 bg-cyan-500/10' };
 }
 
-function billingPackageCard(pkg, { currentPlan, mode }) {
+function billingPackageCard(pkg, { currentPlan, mode, subscription = null }) {
   const targetPlan = pkg.plan || null;
-  const alreadyCovered = targetPlan && (PLAN_ORDER[currentPlan] || 0) >= (PLAN_ORDER[targetPlan] || 0);
+  const unavailable = pkg.available === false;
+  const subscriptionLocked = targetPlan && ['ACTIVE', 'PENDING', 'UNPAID'].includes(subscription?.status);
+  const alreadyCovered = unavailable || (targetPlan && (subscriptionLocked || (PLAN_ORDER[currentPlan] || 0) >= (PLAN_ORDER[targetPlan] || 0)));
   const buttonText = targetPlan
-    ? (alreadyCovered ? (currentPlan === targetPlan ? 'Mevcut plan' : 'Planınız daha yüksek') : `${targetPlan} plana geç`)
+    ? (unavailable
+        ? 'Abonelik yapılandırılıyor'
+        : subscriptionLocked
+        ? 'Abonelik aktif'
+        : (alreadyCovered ? (currentPlan === targetPlan ? 'Mevcut plan' : 'Planınız daha yüksek') : `${targetPlan} aboneliğini başlat`))
     : 'Kredi satın al';
   return `
     <div class="glass rounded-2xl p-5 flex flex-col min-h-[190px]">
@@ -944,13 +950,13 @@ function billingPackageCard(pkg, { currentPlan, mode }) {
         </div>
         ${targetPlan ? `<span class="text-[11px] rounded px-2 py-1 border ${planTone(targetPlan, currentPlan)}">${esc(targetPlan)}</span>` : '<span class="text-[11px] rounded px-2 py-1 text-cyan-300 bg-cyan-500/10 border border-cyan-400/20">Kredi</span>'}
       </div>
-      <div class="text-2xl font-bold text-white mt-1">${tryPrice(pkg.priceTRY)}</div>
-      <div class="text-xs text-gray-500 mt-1">${mode === 'plan' ? 'Plan yükseltmesi ödeme onayı sonrası aktif olur.' : 'Krediler ödeme onayı sonrası bakiyeye eklenir.'}</div>
+      <div class="text-2xl font-bold text-white mt-1">${tryPrice(pkg.priceTRY)}${pkg.billingType === 'SUBSCRIPTION' ? '<span class="text-xs font-normal text-gray-500"> / ay</span>' : ''}</div>
+      <div class="text-xs text-gray-500 mt-1">${mode === 'plan' ? 'Iyzico aboneliği her başarılı aylık tahsilatta plan kredilerini yeniler.' : 'Krediler ödeme onayı sonrası bakiyeye eklenir.'}</div>
       <button type="button" data-checkout-package="${esc(pkg.id)}" class="btn mt-auto bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed" ${alreadyCovered ? 'disabled' : ''}>${esc(buttonText)}</button>
     </div>`;
 }
 
-function planCard(plan, currentPlan, packages) {
+function planCard(plan, currentPlan, packages, subscription) {
   if (plan === 'FREE') {
     return `
       <div class="glass rounded-2xl p-5 min-h-[190px]">
@@ -966,7 +972,7 @@ function planCard(plan, currentPlan, packages) {
       </div>`;
   }
   const pkg = packages.find((item) => item.plan === plan);
-  return pkg ? billingPackageCard(pkg, { currentPlan, mode: 'plan' }) : '';
+  return pkg ? billingPackageCard(pkg, { currentPlan, mode: 'plan', subscription }) : '';
 }
 
 function creditHistoryRows(rows = []) {
@@ -1033,13 +1039,20 @@ function mountCheckoutForm(html) {
 }
 
 async function startCheckout(packageId, btn) {
+  const form = document.getElementById('billingProfileForm');
+  if (!form?.reportValidity()) return;
+  const fields = new FormData(form);
+  const billingProfile = Object.fromEntries(
+    ['contactName', 'identityNumber', 'gsmNumber', 'address', 'city', 'country', 'zipCode']
+      .map((key) => [key, String(fields.get(key) || '').trim()])
+  );
   btn.disabled = true;
   const original = btn.textContent;
   btn.textContent = 'Checkout açılıyor…';
   try {
     const result = await api('/api/v1/billing/checkout', {
       method: 'POST',
-      body: { packageId },
+      body: { packageId, billingProfile },
     });
     if (result.checkoutUrl) {
       window.location.href = result.checkoutUrl;
@@ -1157,7 +1170,7 @@ function renderTerms() {
     legalSec('2. Hizmet Tanımı', `<p>GEO SaaS, işletmenizin yapay zekâ motorlarındaki görünürlüğünü ölçen, JSON-LD/llms.txt gibi varlıklar üreten ve içerik önerileri sunan bir yazılım hizmetidir.</p>`),
     legalSec('3. Hesap ve Güvenlik', `<p>Doğru ve güncel bilgi vermekle ve hesap/parola güvenliğinizden yükümlüsünüz. Hesabınız altındaki etkinliklerden siz sorumlusunuz.</p>`),
     legalSec('4. Kabul Edilebilir Kullanım', `<p>Yalnızca sahibi olduğunuz veya analiz için yetkili olduğunuz siteleri tarayın. Hizmeti yasa dışı amaçlarla, başkalarının haklarını ihlal edecek veya sistemi kötüye kullanacak şekilde kullanmak yasaktır.</p>`),
-    legalSec('5. Ücretlendirme ve Ödeme', `<p>Hizmet kredi/plan esaslıdır. Tahsilat hâlihazırda elden/havale-EFT ile yapılmakta olup ödeme onayının ardından kredi/plan hesabınıza tanımlanır. İade koşulları: kullanılmış (tarama vb. ile harcanmış) krediler iade edilmez; kullanılmamış krediler veya yeni başlamış bir plan için satın alma tarihinden itibaren <b>14 gün</b> içinde yazılı talep üzerine iade değerlendirilir ve onaylanırsa aynı yöntemle yapılır.</p>`),
+    legalSec('5. Ücretlendirme ve Ödeme', `<p>Kredi paketleri Iyzico üzerinden tek seferlik tahsil edilir. PRO ve AGENCY planları aylık tekrarlayan aboneliklerdir; her başarılı dönem tahsilatında plan ve dönem kredileri yenilenir. Abonelik tahsilatı başarısız olduğunda ücretli plan erişimi durdurulabilir. Kullanılmış krediler iade edilmez; diğer iade talepleri yürürlükteki mevzuat ve hizmetin kullanım durumuna göre değerlendirilir.</p>`),
     legalSec('6. Sorumluluk Reddi', `<p>Yapay zekâ motorlarındaki görünürlük; site otoritesi, harici bağlantılar, yorumlar gibi bu hizmetin tek başına kontrol edemediği birçok etkene bağlıdır. Bu nedenle belirli bir sıralama, atıf veya sonuç <b>garanti edilmez</b>. Hizmet "olduğu gibi" sunulur; dolaylı zararlardan Hizmet Sağlayıcı sorumlu tutulamaz.</p>`),
     legalSec('7. Fikri Mülkiyet', `<p>Yazılım ve markalar Hizmet Sağlayıcıya aittir. Sizin sağladığınız içerik ve siteniz size aittir; hizmeti sunmak için gereken sınırlı işleme hakkını bize vermiş olursunuz.</p>`),
     legalSec('8. Askıya Alma ve Fesih', `<p>Şartların ihlali hâlinde hesabınız askıya alınabilir veya kapatılabilir. Dilediğiniz zaman hesabınızı kapatma talebinde bulunabilirsiniz.</p>`),
@@ -1181,6 +1194,7 @@ async function renderBilling() {
   const creditPackages = packages.filter((pkg) => !pkg.plan);
   const planPackages = packages.filter((pkg) => pkg.plan);
   const currentPlan = data.workspace?.plan || 'FREE';
+  const subscription = data.workspace?.billingSubscription || null;
 
   view().innerHTML = `
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
@@ -1192,24 +1206,55 @@ async function renderBilling() {
         <div class="text-xs text-gray-500">Mevcut bakiye</div>
         <div class="text-2xl font-bold text-white mt-1">${esc(data.workspace?.credits ?? 0)} kredi</div>
         <div class="text-xs text-cyan-300 mt-1">${esc(currentPlan)} plan</div>
+        ${subscription ? `<div class="text-[11px] text-gray-500 mt-1">Abonelik: ${esc(subscription.status)}</div>` : ''}
       </div>
     </div>
+
+    <section class="mb-7">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <h2 class="text-sm font-semibold text-white">Fatura bilgileri</h2>
+        <span class="text-[11px] text-gray-500">Yalnız ödeme sırasında Iyzico'ya iletilir</span>
+      </div>
+      <form id="billingProfileForm" class="glass rounded-2xl p-5 grid md:grid-cols-2 gap-4">
+        <label class="text-xs text-gray-400">Ad soyad
+          <input name="contactName" required autocomplete="name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400">TCKN / VKN
+          <input name="identityNumber" required inputmode="numeric" pattern="[0-9]{10,11}" autocomplete="off" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400">Telefon
+          <input name="gsmNumber" required type="tel" placeholder="+905551112233" autocomplete="tel" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400">Posta kodu
+          <input name="zipCode" required autocomplete="postal-code" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400 md:col-span-2">Fatura adresi
+          <input name="address" required autocomplete="street-address" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400">Şehir
+          <input name="city" required autocomplete="address-level2" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400">Ülke
+          <input name="country" required value="Turkey" autocomplete="country-name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+      </form>
+    </section>
 
     <section class="mb-7">
       <div class="flex items-center justify-between gap-3 mb-3">
         <h2 class="text-sm font-semibold text-white">Kredi paketleri</h2>
       </div>
       <div class="grid md:grid-cols-2 gap-4">
-        ${creditPackages.map((pkg) => billingPackageCard(pkg, { currentPlan, mode: 'credits' })).join('') || '<div class="text-sm text-gray-500">Kredi paketi yok.</div>'}
+        ${creditPackages.map((pkg) => billingPackageCard(pkg, { currentPlan, mode: 'credits', subscription })).join('') || '<div class="text-sm text-gray-500">Kredi paketi yok.</div>'}
       </div>
     </section>
 
     <section class="mb-7">
       <div class="flex items-center justify-between gap-3 mb-3">
-        <h2 class="text-sm font-semibold text-white">Plan yükseltme</h2>
+        <h2 class="text-sm font-semibold text-white">Aylık plan abonelikleri</h2>
       </div>
       <div class="grid md:grid-cols-3 gap-4">
-        ${['FREE', 'PRO', 'AGENCY'].map((plan) => planCard(plan, currentPlan, planPackages)).join('')}
+        ${['FREE', 'PRO', 'AGENCY'].map((plan) => planCard(plan, currentPlan, planPackages, subscription)).join('')}
       </div>
     </section>
 

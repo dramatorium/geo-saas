@@ -287,6 +287,7 @@ model Workspace {
   users      User[]
   creditLogs CreditLog[]
   payments   Payment[]
+  billingSubscription BillingSubscription?
   creditReservations CreditReservation[]
   jobs        JobQueueTracker[]
 }
@@ -352,6 +353,7 @@ model Payment {
   provider       String
   providerRef    String        @unique
   packageId      String
+  billingType    String        @default("ONE_TIME")
   amount         Decimal       @db.Decimal(10, 2)
   currency       String        @default("TRY")
   status         PaymentStatus @default(PENDING)
@@ -363,6 +365,29 @@ model Payment {
 
   @@index([workspaceId, createdAt])
   @@index([status])
+}
+
+/// Iyzico tekrarlayan plan aboneliği. Workspace başına tek aktif yaşam döngüsü tutulur.
+model BillingSubscription {
+  id                        String    @id @default(cuid())
+  workspaceId               String    @unique
+  workspace                 Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider                  String
+  packageId                 String
+  plan                      Plan
+  status                    String
+  subscriptionReferenceCode String    @unique
+  customerReferenceCode     String?
+  pricingPlanReferenceCode  String
+  rawPayload                Json?
+  startedAt                 DateTime?
+  endAt                     DateTime?
+  canceledAt                DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  @@index([status])
+  @@index([customerReferenceCode])
 }
 
 enum CreditReservationStatus {

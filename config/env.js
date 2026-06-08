@@ -99,6 +99,11 @@ const SCHEMA = {
     required: false,
     sensitive: true,
   },
+  IYZICO_MERCHANT_ID: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
   IYZICO_BASE_URL: {
     type: 'string',
     required: false,
@@ -111,6 +116,16 @@ const SCHEMA = {
   BILLING_RESULT_URL: {
     type: 'string',
     required: false,
+  },
+  IYZICO_PRO_PLAN_REFERENCE: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  IYZICO_AGENCY_PLAN_REFERENCE: {
+    type: 'string',
+    required: false,
+    sensitive: true,
   },
   // Opsiyonel: SMTP yoksa link log'a düşer (zarif). Prod boot'u bloklamaz.
   MAIL_HOST: {

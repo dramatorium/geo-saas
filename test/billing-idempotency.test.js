@@ -60,12 +60,11 @@ test('duplicate SUCCESS is an idempotent replay — no double credit', async () 
   assert.equal((await prisma.creditLog.findMany({ where: { workspaceId: WS } })).length, 1);
 });
 
-test('plan packages upgrade the workspace plan (highest wins)', async () => {
+test('subscription plan packages cannot be provisioned through one-time checkout', async () => {
   seedPayment({ providerRef: 'tok_pro', packageId: 'plan-pro' });
-  await provisionPaidPayment('tok_pro', {});
-  const after = await ws();
-  assert.equal(after.plan, 'PRO');
-  assert.equal(after.credits, 250);
+  await assert.rejects(() => provisionPaidPayment('tok_pro', {}), (e) => e.statusCode === 409);
+  assert.equal((await ws()).plan, 'FREE');
+  assert.equal((await ws()).credits, 0);
 });
 
 test('a FAILED payment cannot be provisioned', async () => {

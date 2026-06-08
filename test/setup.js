@@ -22,6 +22,9 @@ process.env.AUTH_PUBLIC_BASE_URL = 'http://localhost:3000';
 process.env.EDGE_SECRET = 'test-edge-secret-1234567890';
 process.env.IYZICO_API_KEY = 'test-iyzico-api-key';
 process.env.IYZICO_SECRET = 'test-iyzico-secret';
+process.env.IYZICO_MERCHANT_ID = 'test-merchant-id';
+process.env.IYZICO_PRO_PLAN_REFERENCE = 'test-pro-plan-reference';
+process.env.IYZICO_AGENCY_PLAN_REFERENCE = 'test-agency-plan-reference';
 process.env.SIGNUP_STARTER_CREDITS = '20';
 
 // Blank out any secrets a local .env carries. We assign '' (not delete) because

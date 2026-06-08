@@ -9,13 +9,13 @@ import crypto from 'crypto';
 import env from '../../config/env.js';
 import { formatTRY } from '../../config/plans.js';
 import { AppError } from '../../middleware/errorHandler.js';
+import { normalizeBillingProfile } from './billingProfile.js';
 
 const CHECKOUT_INITIALIZE_PATH = '/payment/iyzipos/checkoutform/initialize/auth/ecom';
 const CHECKOUT_RETRIEVE_PATH = '/payment/iyzipos/checkoutform/auth/ecom/detail';
-const DEFAULT_CITY = 'Istanbul';
-const DEFAULT_COUNTRY = 'Turkey';
-const DEFAULT_ZIP = '34000';
-const DEFAULT_IDENTITY = '11111111111';
+const SUBSCRIPTION_INITIALIZE_PATH = '/v2/subscription/checkoutform/initialize';
+const SUBSCRIPTION_CHECKOUT_PATH = '/v2/subscription/checkoutform';
+const SUBSCRIPTION_DETAIL_PATH = '/v2/subscription/subscriptions';
 
 export function isIyzicoConfigured() {
   return Boolean(env.IYZICO_API_KEY && env.IYZICO_SECRET && env.IYZICO_BASE_URL);
@@ -54,20 +54,19 @@ export function createIyzicoAuthorization(path, bodyString, rnd = randomKey()) {
   return { authorization: `IYZWSv2 ${encoded}`, randomKey: rnd };
 }
 
-function splitName(email) {
-  const local = String(email || 'musteri@example.com').split('@')[0] || 'musteri';
-  const clean = local.replace(/[^a-zA-ZğüşöçıİĞÜŞÖÇ\s.-]/g, ' ').trim();
-  const parts = clean.split(/\s+/).filter(Boolean);
+function billingAddress(profile) {
   return {
-    name: parts[0] || 'GEO',
-    surname: parts.slice(1).join(' ') || 'SaaS',
+    contactName: profile.contactName,
+    city: profile.city,
+    country: profile.country,
+    address: profile.address,
+    zipCode: profile.zipCode,
   };
 }
 
-function checkoutRequestBody({ paymentId, workspace, user, pkg, ip }) {
+export function checkoutRequestBody({ paymentId, user, pkg, ip, billingProfile }) {
   const amount = formatTRY(pkg.priceTRY);
-  const buyerName = splitName(user.email);
-  const address = `${workspace.name || 'GEO SaaS'} - online hizmet`;
+  const profile = normalizeBillingProfile(billingProfile);
   return {
     locale: 'tr',
     conversationId: paymentId,
@@ -80,30 +79,18 @@ function checkoutRequestBody({ paymentId, workspace, user, pkg, ip }) {
     enabledInstallments: [1],
     buyer: {
       id: user.id,
-      name: buyerName.name,
-      surname: buyerName.surname,
-      identityNumber: DEFAULT_IDENTITY,
+      name: profile.name,
+      surname: profile.surname,
+      identityNumber: profile.identityNumber,
+      gsmNumber: profile.gsmNumber,
       email: user.email,
-      registrationAddress: address,
+      registrationAddress: profile.address,
       ip: ip || '127.0.0.1',
-      city: DEFAULT_CITY,
-      country: DEFAULT_COUNTRY,
-      zipCode: DEFAULT_ZIP,
+      city: profile.city,
+      country: profile.country,
+      zipCode: profile.zipCode,
     },
-    shippingAddress: {
-      contactName: `${buyerName.name} ${buyerName.surname}`.trim(),
-      city: DEFAULT_CITY,
-      country: DEFAULT_COUNTRY,
-      address,
-      zipCode: DEFAULT_ZIP,
-    },
-    billingAddress: {
-      contactName: `${buyerName.name} ${buyerName.surname}`.trim(),
-      city: DEFAULT_CITY,
-      country: DEFAULT_COUNTRY,
-      address,
-      zipCode: DEFAULT_ZIP,
-    },
+    billingAddress: billingAddress(profile),
     basketItems: [
       {
         id: pkg.id,
@@ -116,39 +103,89 @@ function checkoutRequestBody({ paymentId, workspace, user, pkg, ip }) {
   };
 }
 
-export async function initializeIyzicoCheckout({ paymentId, workspace, user, pkg, ip }) {
+export function subscriptionCheckoutRequestBody({
+  paymentId,
+  user,
+  billingProfile,
+  pricingPlanReferenceCode,
+}) {
+  const profile = normalizeBillingProfile(billingProfile);
+  const address = billingAddress(profile);
+  return {
+    locale: 'tr',
+    callbackUrl: callbackUrl(),
+    pricingPlanReferenceCode,
+    subscriptionInitialStatus: 'ACTIVE',
+    conversationId: paymentId,
+    customer: {
+      name: profile.name,
+      surname: profile.surname,
+      email: user.email,
+      gsmNumber: profile.gsmNumber,
+      identityNumber: profile.identityNumber,
+      billingAddress: address,
+      shippingAddress: address,
+    },
+  };
+}
+
+async function iyzicoJsonRequest(path, { method = 'POST', body = null } = {}) {
   requireIyzicoConfig();
-  const body = checkoutRequestBody({ paymentId, workspace, user, pkg, ip });
-  const bodyString = JSON.stringify(body);
-  const auth = createIyzicoAuthorization(CHECKOUT_INITIALIZE_PATH, bodyString);
+  const bodyString = body === null ? '' : JSON.stringify(body);
+  const auth = createIyzicoAuthorization(path, bodyString);
   let response;
   try {
-    response = await fetch(`${baseUrl()}${CHECKOUT_INITIALIZE_PATH}`, {
-      method: 'POST',
+    response = await fetch(`${baseUrl()}${path}`, {
+      method,
       headers: {
         Authorization: auth.authorization,
         'x-iyzi-rnd': auth.randomKey,
         'Content-Type': 'application/json',
       },
-      body: bodyString,
+      ...(body === null ? {} : { body: bodyString }),
     });
-  } catch (err) {
+  } catch {
     throw new AppError('Ödeme sağlayıcısına ulaşılamadı.', 502, { provider: 'iyzico' });
   }
 
   const data = await response.json().catch(() => null);
-  if (!response.ok || data?.status !== 'success' || !data?.token) {
-    throw new AppError('Ödeme başlatılamadı.', 502, {
+  if (!response.ok || data?.status !== 'success') {
+    throw new AppError('Ödeme sağlayıcısı isteği başarısız.', 502, {
       provider: 'iyzico',
       status: response.status,
       providerMessage: data?.errorMessage || data?.errorCode || null,
     });
   }
+  return data;
+}
+
+export async function initializeIyzicoCheckout({ paymentId, user, pkg, ip, billingProfile }) {
+  const body = checkoutRequestBody({ paymentId, user, pkg, ip, billingProfile });
+  const data = await iyzicoJsonRequest(CHECKOUT_INITIALIZE_PATH, { body });
+  if (!data.token) throw new AppError('Ödeme başlatılamadı.', 502, { provider: 'iyzico' });
 
   return {
     providerRef: data.token,
     checkoutToken: data.token,
     checkoutUrl: data.paymentPageUrl || null,
+    checkoutFormContent: data.checkoutFormContent || null,
+    raw: data,
+  };
+}
+
+export async function initializeIyzicoSubscriptionCheckout({
+  paymentId,
+  user,
+  billingProfile,
+  pricingPlanReferenceCode,
+}) {
+  const body = subscriptionCheckoutRequestBody({ paymentId, user, billingProfile, pricingPlanReferenceCode });
+  const data = await iyzicoJsonRequest(SUBSCRIPTION_INITIALIZE_PATH, { body });
+  if (!data.token) throw new AppError('Abonelik başlatılamadı.', 502, { provider: 'iyzico' });
+  return {
+    providerRef: data.token,
+    checkoutToken: data.token,
+    checkoutUrl: null,
     checkoutFormContent: data.checkoutFormContent || null,
     raw: data,
   };
@@ -194,6 +231,18 @@ export async function retrieveIyzicoCheckoutForm({ token, conversationId }) {
   return data;
 }
 
+export async function retrieveIyzicoSubscriptionCheckout({ token }) {
+  const cleanToken = encodeURIComponent(String(token || '').trim());
+  if (!cleanToken) throw new AppError('Abonelik tokenı eksik.', 400);
+  return iyzicoJsonRequest(`${SUBSCRIPTION_CHECKOUT_PATH}/${cleanToken}`, { method: 'GET' });
+}
+
+export async function retrieveIyzicoSubscriptionDetail({ subscriptionReferenceCode }) {
+  const cleanReference = encodeURIComponent(String(subscriptionReferenceCode || '').trim());
+  if (!cleanReference) throw new AppError('Abonelik referansı eksik.', 400);
+  return iyzicoJsonRequest(`${SUBSCRIPTION_DETAIL_PATH}/${cleanReference}`, { method: 'GET' });
+}
+
 export function createHppWebhookSignature(payload, secret = env.IYZICO_SECRET) {
   const message = [
     secret,
@@ -224,11 +273,49 @@ export function verifyHppWebhookSignature(payload, signature) {
     && crypto.timingSafeEqual(expectedBuffer, providedBuffer);
 }
 
+export function createSubscriptionWebhookSignature(
+  payload,
+  merchantId = env.IYZICO_MERCHANT_ID,
+  secret = env.IYZICO_SECRET
+) {
+  const message = [
+    merchantId,
+    secret,
+    payload?.iyziEventType,
+    payload?.subscriptionReferenceCode,
+    payload?.orderReferenceCode,
+    payload?.customerReferenceCode,
+  ].map((value) => String(value ?? '')).join('');
+  return crypto.createHmac('sha256', secret).update(message).digest('hex');
+}
+
+export function verifySubscriptionWebhookSignature(payload, signature) {
+  if (!env.IYZICO_MERCHANT_ID || !env.IYZICO_SECRET || typeof signature !== 'string') return false;
+  const required = [
+    'iyziEventType',
+    'subscriptionReferenceCode',
+    'orderReferenceCode',
+    'customerReferenceCode',
+  ];
+  if (!required.every((key) => payload?.[key])) return false;
+  const expected = createSubscriptionWebhookSignature(payload);
+  const provided = signature.trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(provided)) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(provided, 'hex'));
+}
+
 export default {
   isIyzicoConfigured,
   createIyzicoAuthorization,
+  checkoutRequestBody,
+  subscriptionCheckoutRequestBody,
   initializeIyzicoCheckout,
+  initializeIyzicoSubscriptionCheckout,
   retrieveIyzicoCheckoutForm,
+  retrieveIyzicoSubscriptionCheckout,
+  retrieveIyzicoSubscriptionDetail,
   createHppWebhookSignature,
   verifyHppWebhookSignature,
+  createSubscriptionWebhookSignature,
+  verifySubscriptionWebhookSignature,
 };

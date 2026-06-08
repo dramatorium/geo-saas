@@ -16,10 +16,19 @@ import { addCredits } from '../services/billing/creditService.js';
 import {
   createCheckout,
   processIyzicoCallback,
+  processIyzicoSubscriptionWebhook,
   processIyzicoWebhook,
 } from '../services/payments/paymentService.js';
 import logger from '../services/logger.js';
 import { sendAlert } from '../services/observability/alerts.js';
+
+function billingPackages() {
+  return listBillingPackages().map((pkg) => ({
+    ...pkg,
+    available: pkg.billingType !== 'SUBSCRIPTION'
+      || Boolean(pkg.plan === 'PRO' ? env.IYZICO_PRO_PLAN_REFERENCE : env.IYZICO_AGENCY_PLAN_REFERENCE),
+  }));
+}
 
 function billingResultRedirect(status) {
   if (!env.BILLING_RESULT_URL) {
@@ -75,7 +84,7 @@ export async function getStatus(req, res) {
       recentTransactions: [],
       recentReservations: [],
       recentPayments: [],
-      packages: listBillingPackages(),
+      packages: billingPackages(),
     });
   }
 
@@ -83,7 +92,22 @@ export async function getStatus(req, res) {
 
   const workspace = await prisma.workspace.findUnique({
     where: { id: workspaceId },
-    select: { id: true, name: true, credits: true, plan: true },
+    select: {
+      id: true,
+      name: true,
+      credits: true,
+      plan: true,
+      billingSubscription: {
+        select: {
+          packageId: true,
+          plan: true,
+          status: true,
+          startedAt: true,
+          endAt: true,
+          canceledAt: true,
+        },
+      },
+    },
   });
   if (!workspace) throw new AppError('Workspace bulunamadı.', 404);
 
@@ -134,7 +158,7 @@ export async function getStatus(req, res) {
     recentTransactions,
     recentReservations,
     recentPayments,
-    packages: listBillingPackages(),
+    packages: billingPackages(),
   });
 }
 
@@ -148,6 +172,7 @@ export async function checkout(req, res) {
     userId: req.user.sub,
     packageId: req.body?.packageId,
     ip: req.ip,
+    billingProfile: req.body?.billingProfile,
   });
 
   res.status(201).json({
@@ -165,7 +190,7 @@ export async function checkout(req, res) {
 export async function iyzicoCallback(req, res) {
   try {
     const result = await processIyzicoCallback({ token: req.body?.token || req.query?.token });
-    if (result.paymentStatus === 'SUCCESS') {
+    if (result.paymentStatus === 'SUCCESS' || result.paymentStatus === 'ACTIVE') {
       return renderBillingResult(res, {
         status: 'success',
         title: 'Ödeme başarılı',
@@ -190,6 +215,22 @@ export async function iyzicoCallback(req, res) {
       message: 'Ödeme sonucunuz şu anda güvenli şekilde doğrulanamıyor. Başarılı ödeme bildirimi ulaştığında haklarınız otomatik tanımlanır; ücret alındıysa destek ekibiyle iletişime geçebilirsiniz.',
     });
   }
+}
+
+/** POST /api/v1/billing/subscription/webhook — public, Iyzico abonelik bildirimi. */
+export async function subscriptionWebhook(req, res) {
+  const result = await processIyzicoSubscriptionWebhook({
+    payload: req.body || {},
+    signature: req.get('x-iyz-signature-v3'),
+  });
+  res.status(200).json({
+    error: false,
+    message: result.provisioned ? 'Abonelik yenilemesi işlendi.' : 'Abonelik bildirimi işlendi.',
+    provisioned: Boolean(result.provisioned),
+    failed: Boolean(result.failed),
+    idempotentReplay: Boolean(result.idempotentReplay),
+    payment: result.payment,
+  });
 }
 
 /** POST /api/v1/billing/webhook — public, iyzico X-IYZ-SIGNATURE-V3 zorunlu. */
@@ -253,4 +294,4 @@ export async function addTestCredits(req, res) {
   res.status(200).json({ error: false, added: amount, credits: ws?.credits });
 }
 
-export default { getStatus, checkout, iyzicoCallback, webhook, addTestCredits };
+export default { getStatus, checkout, iyzicoCallback, webhook, subscriptionWebhook, addTestCredits };

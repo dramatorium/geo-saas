@@ -10,6 +10,7 @@ import {
   getStatus,
   checkout,
   iyzicoCallback,
+  subscriptionWebhook,
   webhook,
   addTestCredits,
 } from '../controllers/billingController.js';
@@ -19,6 +20,7 @@ const router = Router();
 // Iyzico webhook public kalır; imza doğrulaması controller/service içinde zorunlu.
 router.post('/iyzico/callback', asyncHandler(iyzicoCallback));
 router.post('/webhook', asyncHandler(webhook));
+router.post('/subscription/webhook', asyncHandler(subscriptionWebhook));
 
 router.use(authenticate);
 

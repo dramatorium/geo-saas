@@ -17,6 +17,8 @@ import {
 test('getBillingPackage resolves a known id and trims input', () => {
   assert.equal(getBillingPackage('credits-100').credits, 100);
   assert.equal(getBillingPackage('  plan-pro  ').plan, 'PRO');
+  assert.equal(getBillingPackage('plan-pro').billingType, 'SUBSCRIPTION');
+  assert.equal(getBillingPackage('credits-100').billingType, 'ONE_TIME');
 });
 
 test('getBillingPackage returns null for unknown/empty id', () => {
