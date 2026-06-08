@@ -1980,6 +1980,111 @@ function pilotPanel(report) {
     </div>`;
 }
 
+// Takip edilen sorguları yönet (#10): düzenle/sil/ağırlıklandır + versiyon geri yükle.
+async function renderQueryManager(id) {
+  chrome(true);
+  view().innerHTML = `<a href="#/tenant/${esc(id)}" class="text-sm text-gray-400 hover:text-white">← Tenant'a dön</a><div class="mt-4">${spinner('Sorgular yükleniyor…')}</div>`;
+  let data;
+  try { data = await api(`/api/tenants/${id}/queries`); }
+  catch (err) { view().innerHTML = `<div class="text-red-300">${esc(err.message)}</div>`; return; }
+
+  const maxQ = data.maxQueries || 8;
+  let rows = (data.queries || []).map((q) => ({ text: q.text, weight: Number(q.weight) || 1 }));
+  let versions = data.versions || [];
+
+  const rowHtml = (r, i) => `
+    <div class="flex items-center gap-2" data-qrow="${i}">
+      <input data-qtext class="flex-1 bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" value="${esc(r.text)}" placeholder="marka-nötr sorgu (örn. en iyi rize çiçekçi öner)">
+      <input data-qweight type="number" min="0.1" max="10" step="0.5" class="w-20 bg-black/30 border border-white/10 rounded-lg px-2 py-2 text-sm focus:border-cyan-400 outline-none text-center" value="${Number(r.weight) || 1}" title="ağırlık (skordaki önem; 1 = normal)">
+      <button data-qdel type="button" class="btn text-red-300 hover:text-red-200 px-2 py-2 text-sm" title="sil">✕</button>
+    </div>`;
+
+  function collectRows() {
+    return [...view().querySelectorAll('[data-qrow]')].map((el) => ({
+      text: el.querySelector('[data-qtext]').value.trim(),
+      weight: Number(el.querySelector('[data-qweight]').value) || 1,
+    })).filter((r) => r.text);
+  }
+
+  function qstatus(msg, kind) {
+    const s = $('#qstatus'); if (!s) return;
+    const p = { info: 'border-sky-500/40 bg-sky-500/10 text-sky-200', success: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200', error: 'border-red-500/40 bg-red-500/10 text-red-200' };
+    s.className = 'mt-3 text-xs rounded-lg px-3 py-2 border ' + (p[kind] || p.info);
+    s.textContent = msg; s.classList.remove('hidden');
+  }
+
+  function paint() {
+    const versionOptions = versions.map((v) => `<option value="${v.version}">v${v.version} · ${v.count} sorgu · ${dateShortTR(v.savedAt)}${v.note ? ' · ' + esc(v.note) : ''}</option>`).join('');
+    view().innerHTML = `
+      <a href="#/tenant/${esc(id)}" class="text-sm text-gray-400 hover:text-white">← Tenant'a dön</a>
+      <h1 class="text-xl font-bold text-white mt-3 mb-1">Takip edilen sorguları yönet</h1>
+      <p class="text-sm text-gray-400 mb-5">Bunlar AI motorlarında görünürlüğünü ölçtüğümüz <b>marka-nötr</b> sorgular. Düzenle, sil veya ekle; <b>ağırlık</b> ile bir sorgunun skordaki önemini artır (1 = normal). En fazla ${maxQ} sorgu.</p>
+
+      <div class="glass rounded-2xl p-5 mb-4">
+        <div class="flex items-center gap-2 text-[11px] text-gray-500 mb-2 px-1"><span class="flex-1">Sorgu</span><span class="w-20 text-center">Ağırlık</span><span class="w-8"></span></div>
+        <div id="qrows" class="space-y-2">${rows.map(rowHtml).join('')}</div>
+        <button id="qadd" type="button" class="btn text-cyan-300 hover:text-cyan-200 text-sm mt-3">+ Sorgu ekle</button>
+        <div id="qstatus" class="hidden mt-3 text-xs rounded-lg px-3 py-2 border"></div>
+        <div class="flex flex-wrap gap-2 mt-4">
+          <button id="qsave" type="button" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Kaydet</button>
+          <button id="qregen" type="button" class="btn bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 rounded-lg text-sm">🤖 AI ile yeniden üret</button>
+        </div>
+        <p class="text-[11px] text-gray-500 mt-3">Sorgu setini değiştirmek skor zaman serisini etkiler; karşılaştırma için tutarlı kalması iyidir. Her kayıt bir versiyon oluşturur. Marka/firma adı içeren sorgular adil ölçüm için elenir.</p>
+      </div>
+
+      <div class="glass rounded-2xl p-5">
+        <div class="text-sm font-semibold text-white mb-2">Versiyon geçmişi</div>
+        ${versions.length ? `<div class="flex flex-wrap gap-2 items-center">
+          <select id="qversion" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm">${versionOptions}</select>
+          <button id="qrestore" type="button" class="btn bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded-lg text-sm">Bu versiyonu geri yükle</button>
+        </div>` : '<div class="text-sm text-gray-500">Henüz kaydedilmiş versiyon yok.</div>'}
+      </div>`;
+    bind();
+  }
+
+  function bind() {
+    $('#qadd').onclick = () => {
+      rows = collectRows();
+      if (rows.length >= maxQ) { qstatus(`En fazla ${maxQ} sorgu ekleyebilirsiniz.`, 'error'); return; }
+      rows.push({ text: '', weight: 1 }); paint();
+    };
+    view().querySelectorAll('[data-qdel]').forEach((b) => b.onclick = () => {
+      rows = collectRows(); rows.splice(Number(b.closest('[data-qrow]').dataset.qrow), 1); paint();
+    });
+    $('#qsave').onclick = async () => {
+      const queries = collectRows();
+      if (!queries.length) { qstatus('En az bir sorgu gerekli.', 'error'); return; }
+      $('#qsave').disabled = true; qstatus('Kaydediliyor…', 'info');
+      try {
+        const r = await api(`/api/tenants/${id}/queries`, { method: 'PUT', body: { queries } });
+        rows = (r.queries || []).map((q) => ({ text: q.text, weight: Number(q.weight) || 1 })); versions = r.versions || versions; paint();
+        qstatus('Kaydedildi. Sonraki taramada bu set + ağırlıklar kullanılır.', 'success');
+      } catch (err) { $('#qsave').disabled = false; qstatus(err.message, 'error'); }
+    };
+    $('#qregen').onclick = async () => {
+      if (!window.confirm('Sorgular AI ile yeniden üretilecek; mevcut set bir versiyona kaydedilecek. Devam edilsin mi?')) return;
+      $('#qregen').disabled = true; qstatus('AI sorguları üretiyor…', 'info');
+      try {
+        const r = await api(`/api/tenants/${id}/queries/regenerate`, { method: 'POST', body: {} });
+        rows = (r.queries || []).map((q) => ({ text: q.text, weight: Number(q.weight) || 1 })); versions = r.versions || versions; paint();
+        qstatus(r.regenerated ? 'Yeni sorgular üretildi.' : (r.message || 'Üretilemedi; mevcut set korundu.'), r.regenerated ? 'success' : 'error');
+      } catch (err) { $('#qregen').disabled = false; qstatus(err.message, 'error'); }
+    };
+    const restoreBtn = $('#qrestore');
+    if (restoreBtn) restoreBtn.onclick = async () => {
+      const version = Number($('#qversion').value);
+      restoreBtn.disabled = true; qstatus('Geri yükleniyor…', 'info');
+      try {
+        const r = await api(`/api/tenants/${id}/queries/restore`, { method: 'POST', body: { version } });
+        rows = (r.queries || []).map((q) => ({ text: q.text, weight: Number(q.weight) || 1 })); versions = r.versions || versions; paint();
+        qstatus(`v${version} geri yüklendi.`, 'success');
+      } catch (err) { restoreBtn.disabled = false; qstatus(err.message, 'error'); }
+    };
+  }
+
+  paint();
+}
+
 async function renderTenant(id) {
   chrome(true); refreshCredits();
   view().innerHTML = `<a href="#/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a><div class="mt-4">${spinner()}</div>`;
@@ -2011,7 +2116,10 @@ async function renderTenant(id) {
         <h1 class="text-xl font-bold text-white">${esc(tenant.name)}</h1>
         <a href="${esc(tenant.url)}" target="_blank" class="text-xs text-cyan-400 hover:underline">${esc(tenant.url)} ↗</a>
       </div>
-      <button id="scanBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Atıf taraması başlat</button>
+      <div class="flex items-center gap-2">
+        <a href="#/tenant/${esc(id)}/queries" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Sorguları yönet</a>
+        <button id="scanBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Atıf taraması başlat</button>
+      </div>
     </div>
 
     <details class="performance-details glass rounded-2xl mb-6 border border-cyan-400/20 overflow-hidden">
@@ -2032,7 +2140,7 @@ async function renderTenant(id) {
       </summary>
       <div class="border-t border-white/5">
         <div class="grid sm:grid-cols-2 xl:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-white/5">
-          ${performanceMetric('Gerçek AI görünürlüğü', pct(visibilityScore), 'AI cevaplarında test edilen sorgularda anılma/atıf oranı')}
+          ${performanceMetric('Gerçek AI görünürlüğü', pct(visibilityScore), insights?.weightsCustomized && typeof insights?.weightedScore === 'number' ? `Eşit-ağırlıklı oran. Sorgu ağırlıklarınıza göre: %${insights.weightedScore}` : 'AI cevaplarında test edilen sorgularda anılma/atıf oranı')}
           ${performanceMetric('Teknik AI hazırlığı', '<span id="readinessScore">Ölçülüyor…</span>', 'Schema, okunabilirlik ve içerik netliği; görünürlük oranı değildir')}
           ${performanceMetric('Güven sinyalleri', pct(trustSignalScore), 'Google yorum kanıtı ve bağlı marka profilleri')}
           ${performanceMetric('Rakip görünürlüğü', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin AI cevaplarındaki ortalama görünürlüğü')}
@@ -2811,6 +2919,8 @@ function route() {
     if (store.role === 'ADMIN') { location.hash = '#/dashboard'; return; }
     return renderBilling();
   }
+  const mq = h.match(/^#\/tenant\/([^/]+)\/queries$/);
+  if (mq) return renderQueryManager(mq[1]);
   const m = h.match(/^#\/tenant\/(.+)$/);
   if (m) return renderTenant(m[1]);
   if (h.startsWith('#/login')) { location.hash = '#/dashboard'; return; }

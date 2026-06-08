@@ -84,6 +84,8 @@ model Tenant {
   industryKeywords        String[]
   competitors             String[]     @default([])
   trackedQueries          String[]     @default([]) // marka-nötr Türkçe atıf sorguları (LLM üretir, stabil)
+  queryWeights            Json?        // {sorgu: ağırlık} — skorda görece önem; yoksa/eksikse 1.0
+  queryVersions           Json?        // sorgu seti snapshot geçmişi: [{version, queries, weights, savedAt, note}]
   llmsTxtContent          String?      @db.Text
   semanticSimilarityScore Float?
   sentimentScore          Float?

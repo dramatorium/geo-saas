@@ -15,6 +15,7 @@ import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 import { isCompleteMetric, summarizeMetricCoverage } from '../services/citation/measurement.js';
+import { weightedVisibility, hasCustomWeights } from '../services/citation/weighting.js';
 import {
   AI_PERFORMANCE_WEIGHTS,
   calculateTrustSignalScore,
@@ -516,10 +517,17 @@ export async function getInsights(req, res) {
     clientGap,
   }), actionRecords, completeMetrics);
 
+  // Ağırlıklı görünürlük: kullanıcı sorgu ağırlığı verdiyse okuma-anında türetilir.
+  // Stored skor (clientScore) HAM/eşit-ağırlıklı kalır; ağırlık yoksa ikisi eşittir.
+  const weightedScore = weightedVisibility(latestMetric, tenant.queryWeights);
+  const weightsCustomized = hasCustomWeights(tenant.queryWeights);
+
   res.status(200).json({
     error: false,
     tenant: { id: tenant.id, name: tenant.name, businessType: tenant.businessType },
     clientScore,
+    weightedScore,
+    weightsCustomized,
     trustSignalScore,
     performanceScoreConfig: {
       weights: AI_PERFORMANCE_WEIGHTS,

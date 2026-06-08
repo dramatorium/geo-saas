@@ -66,7 +66,7 @@ export function parseQueries(answer) {
 }
 
 /** Marka-nötrlük + uzunluk + tekillik filtreleri. */
-export function sanitizeQueries(queries, { brandName, domain } = {}) {
+export function sanitizeQueries(queries, { brandName, domain, max = MAX_QUERIES } = {}) {
   const brand = String(brandName || '').toLocaleLowerCase('tr').trim();
   const hostBase = String(domain || '').toLocaleLowerCase('tr').split('.')[0];
   const seen = new Set();
@@ -80,7 +80,7 @@ export function sanitizeQueries(queries, { brandName, domain } = {}) {
     if (seen.has(lower)) continue;
     seen.add(lower);
     out.push(q);
-    if (out.length >= MAX_QUERIES) break;
+    if (out.length >= max) break;
   }
   return out;
 }

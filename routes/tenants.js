@@ -19,6 +19,12 @@ import {
   triggerScan,
   triggerComparison,
 } from '../controllers/tenantController.js';
+import {
+  getQueries,
+  saveQueries,
+  regenerateQueries,
+  restoreQueries,
+} from '../controllers/queryController.js';
 
 const router = Router();
 const writeLimiter = createRateLimiter({ windowMs: 60_000, max: 30 });
@@ -60,5 +66,11 @@ router.post(
   }),
   asyncHandler(triggerComparison)
 );
+
+// Sorgu yönetimi (#10): düzenle/sil/ağırlıklandır + versiyon. Kredi-bağımsız, workspace-scoped.
+router.get('/:id/queries', requireTenantAccess((req) => req.params.id), asyncHandler(getQueries));
+router.put('/:id/queries', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(saveQueries));
+router.post('/:id/queries/regenerate', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(regenerateQueries));
+router.post('/:id/queries/restore', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(restoreQueries));
 
 export default router;
