@@ -225,3 +225,4 @@ _Ürünün ilk gerçek on-site dağıtımı budur; F1'de manuel kanal sunulmadı
 ---
 
 *Bu doküman canlıdır; fazlar onaylandıkça her faz için ayrıntılı teknik tasarım ve görev kırılımı eklenecektir.*
+
