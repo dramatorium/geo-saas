@@ -249,7 +249,7 @@ model AnomalyLog {
   @@index([severity, resolved])
 }
 
-/// Kullanıcının önerilen GEO aksiyonlarındaki ilerlemesi ve sonraki tarama etkisi.
+/// Kullanıcının önerilen GEO aksiyonlarındaki ilerlemesi ve tamamlanma sonrası ilk tarama farkı.
 model ActionProgress {
   id                String    @id @default(cuid())
   tenantId          String

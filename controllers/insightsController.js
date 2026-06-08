@@ -266,11 +266,17 @@ function firstMetricAfter(metrics, completedAt) {
     .sort((a, b) => toDate(a.scannedAt) - toDate(b.scannedAt))[0] || null;
 }
 
-function buildActionEffect(record, metrics) {
+export function buildActionScoreObservation(record, metrics) {
+  const measurement = {
+    method: 'first_complete_scan_after_completion',
+    causal: false,
+    disclaimer: 'Bu fark, aksiyonun skor değişimine neden olduğunu kanıtlamaz.',
+  };
   if (!record?.completedAt) {
     return {
+      ...measurement,
       status: 'open',
-      label: 'Yapıldı işaretlenince baz skor kaydedilir.',
+      label: 'Yapıldı işaretlendiğinde mevcut skor karşılaştırma için kaydedilir.',
       beforeScore: null,
       afterScore: null,
       delta: null,
@@ -282,8 +288,9 @@ function buildActionEffect(record, metrics) {
   const afterMetric = firstMetricAfter(metrics, record.completedAt);
   if (!afterMetric || beforeScore === null) {
     return {
+      ...measurement,
       status: 'pending_next_scan',
-      label: 'Sonraki tarama bekleniyor.',
+      label: 'Tamamlanma sonrası ilk tam tarama bekleniyor.',
       beforeScore,
       afterScore: null,
       delta: null,
@@ -294,8 +301,11 @@ function buildActionEffect(record, metrics) {
   const afterScore = nullableScore(afterMetric.score);
   const delta = afterScore === null ? null : roundScore(afterScore - beforeScore);
   return {
+    ...measurement,
     status: 'measured',
-    label: delta === null ? 'Etki ölçülemedi.' : `Bu aksiyon sonrası skor ${delta >= 0 ? '+' : ''}${Math.round(delta)} puan değişti.`,
+    label: delta === null
+      ? 'İlk tam tarama farkı hesaplanamadı.'
+      : `Tamamlanma sonrası ilk tam taramada skor farkı ${delta >= 0 ? '+' : ''}${Math.round(delta)} puan.`,
     beforeScore,
     afterScore,
     delta,
@@ -318,7 +328,7 @@ function actionFromRecord(record, metrics) {
     done: Boolean(record.completedAt),
     completedAt: record.completedAt,
     completedScore: nullableScore(record.completedScore),
-    effect: buildActionEffect(record, metrics),
+    scoreObservation: buildActionScoreObservation(record, metrics),
     source: 'progress',
   };
 }
@@ -338,7 +348,7 @@ function attachActionProgress(coaching, records, metrics) {
       done: Boolean(record?.completedAt),
       completedAt: record?.completedAt || null,
       completedScore: nullableScore(record?.completedScore),
-      effect: buildActionEffect(record, metrics),
+      scoreObservation: buildActionScoreObservation(record, metrics),
       source: 'current',
     };
   });
@@ -350,7 +360,7 @@ function attachActionProgress(coaching, records, metrics) {
 
   const allTracked = [...actions, ...completedActions];
   const completed = allTracked.filter((action) => action.done).length;
-  const measured = allTracked.filter((action) => action.effect?.status === 'measured').length;
+  const observed = allTracked.filter((action) => action.scoreObservation?.status === 'measured').length;
 
   return {
     ...coaching,
@@ -360,8 +370,8 @@ function attachActionProgress(coaching, records, metrics) {
       total: allTracked.length,
       open: allTracked.length - completed,
       completed,
-      measured,
-      pendingNextScan: allTracked.filter((action) => action.effect?.status === 'pending_next_scan').length,
+      observed,
+      pendingNextScan: allTracked.filter((action) => action.scoreObservation?.status === 'pending_next_scan').length,
     },
   };
 }

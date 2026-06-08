@@ -82,3 +82,10 @@ test('onboarding offers a broad sector catalog while allowing custom sectors', (
   assert.match(app, /list="businessSectorOptions"/, 'sector input must expose suggestions');
   assert.match(app, /Listede yoksa kendi sektörünüzü yazabilirsiniz/, 'custom sectors must remain supported');
 });
+
+test('action score comparison is presented as observational, not causal', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /sonraki ilk tarama farkı/i);
+  assert.match(app, /nedensellik kanıtı değildir/i);
+  assert.doesNotMatch(app, /Bu aksiyon sonrası skor/);
+});

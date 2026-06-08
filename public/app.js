@@ -2189,23 +2189,23 @@ function actionPayload(action) {
   };
 }
 
-function effectMeta(effect, done) {
+function observationMeta(observation, done) {
   if (!done) {
     return {
       cls: 'text-gray-400 bg-white/5 border-white/10',
-      text: 'Tamamlandığında mevcut skor baz alınır.',
+      text: 'Yapıldı işaretlendiğinde mevcut skor karşılaştırma için kaydedilir.',
     };
   }
-  if (effect?.status === 'measured') {
-    const delta = typeof effect.delta === 'number' ? Math.round(effect.delta) : 0;
+  if (observation?.status === 'measured') {
+    const delta = typeof observation.delta === 'number' ? Math.round(observation.delta) : 0;
     return {
       cls: delta >= 0 ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/20' : 'text-red-300 bg-red-500/10 border-red-400/20',
-      text: `${effect.label || 'Etki ölçüldü.'} (${pct(effect.beforeScore)} -> ${pct(effect.afterScore)}${effect.scannedAt ? `, ${dateShortTR(effect.scannedAt)}` : ''})`,
+      text: `${observation.label || 'İlk tam tarama farkı hesaplandı.'} (${pct(observation.beforeScore)} -> ${pct(observation.afterScore)}${observation.scannedAt ? `, ${dateShortTR(observation.scannedAt)}` : ''}) ${observation.disclaimer || 'Bu fark nedensellik kanıtı değildir.'}`,
     };
   }
   return {
     cls: 'text-amber-300 bg-amber-500/10 border-amber-400/20',
-    text: `${effect?.label || 'Sonraki tarama bekleniyor.'}${typeof effect?.beforeScore === 'number' ? ` Baz skor: ${pct(effect.beforeScore)}.` : ''}`,
+    text: `${observation?.label || 'Tamamlanma sonrası ilk tam tarama bekleniyor.'}${typeof observation?.beforeScore === 'number' ? ` Karşılaştırma skoru: ${pct(observation.beforeScore)}.` : ''}`,
   };
 }
 
@@ -2282,7 +2282,7 @@ function coachingPanel(coaching) {
     const sections = (action.suggestedSections || []).slice(0, 4);
     const done = Boolean(action.done);
     const key = action.actionKey || `action-${index}`;
-    const effect = effectMeta(action.effect, done);
+    const observation = observationMeta(action.scoreObservation, done);
     actionPayloads.set(key, actionPayload(action));
 
     return `<div class="rounded-xl border ${done ? 'border-emerald-400/20 bg-emerald-500/[0.06]' : 'border-white/5 bg-white/5'} p-4">
@@ -2304,14 +2304,15 @@ function coachingPanel(coaching) {
       ${queries.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${queries.map((q) => `<span class="text-[11px] rounded bg-cyan-500/10 text-cyan-300 px-2 py-0.5">${esc(q)}</span>`).join('')}</div>` : ''}
       ${sections.length ? `<div class="mt-3 grid sm:grid-cols-2 gap-1.5">${sections.map((s) => `<div class="text-[11px] rounded bg-black/25 border border-white/5 px-2 py-1 text-gray-400">${esc(s)}</div>`).join('')}</div>` : ''}
       <div class="text-[11px] text-emerald-300 mt-3"><span class="text-gray-500">Beklenen etki:</span> ${esc(action.expectedImpact || 'Bir sonraki taramada görünürlük sinyalini iyileştirmesi beklenir.')}</div>
-      <div class="mt-3 rounded-lg border px-3 py-2 text-[11px] ${effect.cls}">${esc(effect.text)}</div>
+      <div class="mt-3 rounded-lg border px-3 py-2 text-[11px] ${observation.cls}">${esc(observation.text)}</div>
     </div>`;
   };
 
   const actionCards = actions.map((action, index) => renderActionCard(action, index)).join('') || '<div class="text-sm text-gray-500">Şimdilik aksiyon önerisi yok.</div>';
   const completedCards = completedActions.length
     ? `<div class="mt-5 pt-4 border-t border-white/5">
-        <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-3">Tamamlanan aksiyonlar ve etki</div>
+        <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-1">Tamamlanan aksiyonlar ve sonraki ilk tarama farkı</div>
+        <div class="text-[11px] text-gray-600 mb-3">Skor farkı, aksiyonun değişime neden olduğunu kanıtlamaz.</div>
         <div class="space-y-3">${completedActions.map((action, index) => renderActionCard(action, actions.length + index)).join('')}</div>
       </div>`
     : '';
