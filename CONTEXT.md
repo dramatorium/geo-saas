@@ -28,7 +28,7 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 
 ## ARCHITECTURE — 2 Node processes + sidecars
 - **API** (`npm start` → `server.js`, :3000) — HTTP, auth, credit guard, enqueues jobs.
-- **Worker** (`npm run worker` → `services/queue/worker.js`) — BullMQ consumers + weekly cron (node-cron).
+- **Worker** (`npm run worker` → `services/queue/worker.js`) — BullMQ consumers + weekly cron + financial-anomaly cron (node-cron). **Çoklu worker güvenli:** cron'lar her worker'da kurulur ama işin kendisi Redis dağıtık kilidiyle (`services/queue/distributedLock.js`, `SET NX PX` + Lua compare-and-delete, otomatik yenileme) tekilleştirilir — kilidi yalnız tek worker alır, diğerleri o tetiklemeyi atlar (çift kredi rezervasyonu/çift rapor/çift e-posta yok).
 - **Postgres** (data) · **Redis** (BullMQ + cache/rate-limit) · **Python FastAPI** (:8000, heavy NLP) · **Cloudflare Worker** (edge injection) · **WP plugin** (alt deploy channel).
 
 ## DATA MODEL (`prisma/schema.prisma` — 16 models, 11 enums)

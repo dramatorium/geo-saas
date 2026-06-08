@@ -7,8 +7,10 @@
  *   3. Her tenant için trend tespiti (anomali + olası re-boost).
  *   4. Her tenant için Türkçe haftalık rapor üretilir.
  *
- * Tek instans varsayımı: scheduler yalnız worker sürecinde başlatılır. Çoklu
- * worker'da dağıtık kilit gerekir.
+ * Çoklu worker güvenli: scheduler her worker sürecinde kurulur ama heartbeat
+ * Redis dağıtık kilidiyle korunur — kilidi yalnız tek worker alır, diğerleri
+ * o tetiklemeyi atlar. Böylece çift kredi rezervasyonu / çift rapor / çift
+ * e-posta olmaz.
  */
 
 import cron from 'node-cron';
@@ -21,12 +23,17 @@ import { refreshTenantSemantics } from '../analytics/pythonBridge.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import { sendPilotWeeklyEmail } from '../growth/pilotEmail.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
+import { withLock } from '../queue/distributedLock.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
 
 const WEEKLY_CRON = env.AGENT_CRON;
 const TZ = env.AGENT_TZ;
 const WAIT_TTL_MS = 15 * 60 * 1000; // taramaların bitmesini en fazla 15 dk bekle
+// Çoklu worker tekilleştirme kilidi. Heartbeat WAIT_TTL_MS kadar sürebildiği
+// için TTL bolca üstünde tutulur; kilit ayrıca iş boyunca otomatik yenilenir.
+const HEARTBEAT_LOCK_KEY = 'geo:lock:weekly-heartbeat';
+const HEARTBEAT_LOCK_TTL_MS = WAIT_TTL_MS + 5 * 60 * 1000;
 
 export async function runWeeklyHeartbeat() {
   logger.info('[agent] haftalık heartbeat başladı');
@@ -100,7 +107,14 @@ export function startScheduler() {
   const task = cron.schedule(
     WEEKLY_CRON,
     () => {
-      runWeeklyHeartbeat().catch((err) => logger.error('[agent] cron çalıştırma hata', { error: err.message }));
+      // Dağıtık kilit: aynı anda tetiklenen tüm worker'lardan yalnız biri çalışır.
+      withLock(HEARTBEAT_LOCK_KEY, { ttlMs: HEARTBEAT_LOCK_TTL_MS }, runWeeklyHeartbeat)
+        .then(({ acquired }) => {
+          if (!acquired) {
+            logger.info('[agent] haftalık heartbeat başka bir worker tarafından yürütülüyor; bu instans atladı');
+          }
+        })
+        .catch((err) => logger.error('[agent] cron çalıştırma hata', { error: err.message }));
     },
     { timezone: TZ }
   );

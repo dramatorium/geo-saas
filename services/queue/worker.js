@@ -28,6 +28,7 @@ import { releaseCreditReservation } from '../billing/creditService.js';
 import { initSentry, captureException } from '../observability/sentry.js';
 import { startQueueLagMonitor } from '../observability/queueLagMonitor.js';
 import { runFinancialAnomalyScan } from '../observability/anomalyMonitor.js';
+import { withLock } from './distributedLock.js';
 import { registerProcessGuards } from '../../middleware/errorHandler.js';
 
 // Hata izleme (Sentry) — DSN yoksa no-op.
@@ -144,16 +145,20 @@ const workers = [
 
 logger.info('🚀 GEO SaaS BullMQ worker süreci (circuit-breaker + DLQ aktif).');
 
-// Otonom ajan: haftalık cron'u worker sürecinde başlat (tek instans varsayımı).
+// Otonom ajan: haftalık cron'u her worker'da başlat; heartbeat'in kendisi
+// Redis dağıtık kilidiyle tekilleştirilir (çoklu worker güvenli).
 startScheduler();
 
 // Gözlemlenebilirlik: kuyruk birikmesi izleme + finansal anomali taraması.
 startQueueLagMonitor();
 if (cron.validate(env.FINANCIAL_ANOMALY_CRON)) {
   cron.schedule(env.FINANCIAL_ANOMALY_CRON, () => {
-    runFinancialAnomalyScan().catch((err) =>
-      logger.error('[anomaly] cron çalışması hatası', { error: err.message })
-    );
+    // Dağıtık kilit: çoklu worker'da tarama yalnız bir instansta çalışsın.
+    withLock('geo:lock:financial-anomaly', { ttlMs: 5 * 60 * 1000 }, runFinancialAnomalyScan)
+      .then(({ acquired }) => {
+        if (!acquired) logger.info('[anomaly] tarama başka bir worker tarafından yürütülüyor; atlandı');
+      })
+      .catch((err) => logger.error('[anomaly] cron çalışması hatası', { error: err.message }));
   });
   logger.info('[anomaly] finansal anomali cron kuruldu', { cron: env.FINANCIAL_ANOMALY_CRON });
 } else {
