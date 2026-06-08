@@ -91,6 +91,30 @@ test('LocalBusiness profile recognizes a more specific local business subtype', 
   const assessment = assessJsonLdSchema(schemaHtml([organization, website, restaurant]), 'LocalBusiness');
 
   assert.equal(assessment.matchedType, 'Restaurant');
-  assert.equal(assessment.matchQuality, 0.8);
+  assert.equal(assessment.matchQuality, 0.9);
   assert.ok(assessment.score >= 70);
+});
+
+test('schema.org family subtypes are recognized as their sector profile', () => {
+  const housePainter = {
+    '@type': 'HousePainter',
+    name: 'Lagant Yapı',
+    url: 'https://example.com',
+    address: { '@type': 'PostalAddress', addressLocality: 'Rize' },
+    telephone: '+90 464 000 00 00',
+    areaServed: 'Rize',
+  };
+  const html = schemaHtml([organization, website, housePainter]);
+  const provided = assessJsonLdSchema(html, 'ProfessionalService');
+  const detected = assessJsonLdSchema(html);
+
+  assert.equal(provided.matchedType, 'HousePainter');
+  assert.equal(provided.matchQuality, 0.9);
+  assert.equal(detected.expectedType, 'ProfessionalService');
+  assert.equal(detected.expectedSource, 'detected');
+  assert.equal(detected.matchedType, 'HousePainter');
+
+  const localBusiness = assessJsonLdSchema(html, 'LocalBusiness');
+  assert.equal(localBusiness.matchedType, 'HousePainter');
+  assert.equal(localBusiness.matchQuality, 0.9);
 });

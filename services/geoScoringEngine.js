@@ -97,16 +97,71 @@ export const SECTOR_SCHEMA_PROFILES = Object.freeze({
     properties: ['name', 'url', 'address', 'telephone', 'openingHoursSpecification'],
   },
   SoftwareApplication: {
-    acceptedTypes: ['SoftwareApplication', 'WebApplication', 'Product'],
+    acceptedTypes: ['SoftwareApplication', 'WebApplication'],
     properties: ['name', 'url', 'applicationCategory', 'operatingSystem', 'offers', 'aggregateRating'],
   },
 });
 
 const SECTOR_TYPE_ALIASES = Object.freeze({
   FoodEstablishment: 'Restaurant',
+  Bakery: 'Restaurant',
+  BarOrPub: 'Restaurant',
+  CafeOrCoffeeShop: 'Restaurant',
+  FastFoodRestaurant: 'Restaurant',
+  IceCreamShop: 'Restaurant',
+  AccountingService: 'ProfessionalService',
+  EmploymentAgency: 'ProfessionalService',
+  FinancialService: 'ProfessionalService',
+  GeneralContractor: 'ProfessionalService',
+  HomeAndConstructionBusiness: 'ProfessionalService',
+  HousePainter: 'ProfessionalService',
+  HVACBusiness: 'ProfessionalService',
+  InsuranceAgency: 'ProfessionalService',
+  Electrician: 'ProfessionalService',
+  Locksmith: 'ProfessionalService',
+  MovingCompany: 'ProfessionalService',
+  Plumber: 'ProfessionalService',
+  RoofingContractor: 'ProfessionalService',
+  TravelAgency: 'ProfessionalService',
+  AutoDealer: 'AutomotiveBusiness',
+  AutoPartsStore: 'AutomotiveBusiness',
+  AutoRental: 'AutomotiveBusiness',
+  AutoRepair: 'AutomotiveBusiness',
+  GasStation: 'AutomotiveBusiness',
+  DiagnosticLab: 'MedicalBusiness',
+  Hospital: 'MedicalBusiness',
+  Optician: 'MedicalBusiness',
+  Pharmacy: 'MedicalBusiness',
+  Physician: 'MedicalBusiness',
+  VeterinaryCare: 'MedicalBusiness',
+  DaySpa: 'BeautySalon',
+  HairSalon: 'BeautySalon',
+  HealthAndBeautyBusiness: 'BeautySalon',
+  NailSalon: 'BeautySalon',
+  Hostel: 'LodgingBusiness',
+  Hotel: 'LodgingBusiness',
+  Motel: 'LodgingBusiness',
+  CollegeOrUniversity: 'EducationalOrganization',
+  School: 'EducationalOrganization',
+  ClothingStore: 'Store',
+  ConvenienceStore: 'Store',
+  FurnitureStore: 'Store',
+  GroceryStore: 'Store',
+  HardwareStore: 'Store',
+  JewelryStore: 'Store',
+  ShoeStore: 'Store',
   WebApplication: 'SoftwareApplication',
-  Product: 'SoftwareApplication',
 });
+
+const LOCAL_BUSINESS_PROFILE_TYPES = new Set([
+  'Restaurant',
+  'ProfessionalService',
+  'AutomotiveBusiness',
+  'MedicalBusiness',
+  'BeautySalon',
+  'LodgingBusiness',
+  'Store',
+]);
 
 /** Generic marketing hype tokens that signal low factual density. */
 const FLUFF_KEYWORDS = [
@@ -262,13 +317,47 @@ function resolveSectorProfile(nodes, expectedSchemaType) {
 }
 
 function bestSectorNode(nodes, expectedType, profile) {
+  const exact = bestExactNode(nodes, expectedType, profile.properties);
+  if (exact) {
+    return {
+      node: exact,
+      matchedType: expectedType,
+      matchQuality: 1,
+    };
+  }
+  for (const node of nodes) {
+    const aliasedType = readTypes(node).find((type) => SECTOR_TYPE_ALIASES[type] === expectedType);
+    if (aliasedType) {
+      return {
+        node,
+        matchedType: aliasedType,
+        matchQuality: 0.9,
+      };
+    }
+  }
+  if (expectedType === 'LocalBusiness') {
+    for (const node of nodes) {
+      const subtype = readTypes(node).find((type) => (
+        LOCAL_BUSINESS_PROFILE_TYPES.has(type)
+        || LOCAL_BUSINESS_PROFILE_TYPES.has(SECTOR_TYPE_ALIASES[type])
+      ));
+      if (subtype) {
+        return {
+          node,
+          matchedType: subtype,
+          matchQuality: 0.9,
+        };
+      }
+    }
+  }
   for (const acceptedType of profile.acceptedTypes) {
+    if (acceptedType === expectedType) continue;
     const node = bestExactNode(nodes, acceptedType, profile.properties);
     if (node) {
       return {
         node,
         matchedType: acceptedType,
-        matchQuality: acceptedType === expectedType ? 1 : 0.8,
+        matchQuality: 0.8,
       };
     }
   }
