@@ -4,22 +4,19 @@
  * Müşterinin Cloudflare edge'inde çalışır. Her isteği yakalar, origin'den
  * gerçek HTML'i alır ve GEO şemasını <head>'e HTMLRewriter ile AKIŞ HALİNDE
  * enjekte eder. Asset'leri çekirdek API'mizden (Prisma AssetCache + Redis)
- * güvenli şekilde çeker: tenant-scoped x-edge-key ile. Eski x-edge-secret
- * fallback'i geriye uyumluluk için korunur.
+ * güvenli şekilde çeker: yalnız tenant-scoped x-edge-key ile.
  *
  * Kurulum (wrangler.toml + secret):
  *   ASSETS_API  = https://api.geosaas.io     (vars)
  *   TENANT_ID   = <tenant cuid>              (vars)
  *   EDGE_KEY    = ...                        (secret: wrangler secret put EDGE_KEY)
- *   EDGE_SECRET = ...                        (legacy fallback)
  * Deploy: `wrangler deploy` -> route'u müşterinin alan adına bağla.
  */
 
 const ASSET_TTL_SECONDS = 300;
 
 function edgeAuthHeaders(env) {
-  if (env.EDGE_KEY) return { 'x-edge-key': env.EDGE_KEY };
-  return { 'x-edge-secret': env.EDGE_SECRET };
+  return { 'x-edge-key': env.EDGE_KEY || '' };
 }
 
 /** Asset'leri güvenli çekirdek API'den çeker; edge cache'inde tutar. */

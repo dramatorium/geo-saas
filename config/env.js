@@ -164,13 +164,6 @@ const SCHEMA = {
     required: false,
     default: 'GEO SaaS',
   },
-  EDGE_SECRET: {
-    type: 'string',
-    required: false,
-    requiredInProduction: true,
-    minLength: 16,
-    sensitive: true,
-  },
   GEMINI_API_KEY: {
     type: 'string',
     required: false,

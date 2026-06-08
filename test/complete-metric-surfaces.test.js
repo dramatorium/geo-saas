@@ -4,6 +4,7 @@ import prisma from '../services/db/prisma.js';
 import { overview, tenantDashboard } from '../controllers/dashboardController.js';
 import { getOnboardingStatus } from '../controllers/tenantController.js';
 import { edgeCoachingHandler } from '../controllers/edgeController.js';
+import { createEdgeApiKey } from '../services/edgeApiKeys.js';
 import { getAdminOverview } from '../controllers/adminController.js';
 import { cacheConnection, connection } from '../services/queue/connection.js';
 import { mockReq, mockRes } from './helpers/http.js';
@@ -125,10 +126,11 @@ test('admin overview excludes incomplete metrics from tenant and recent scan vie
 });
 
 test('WordPress Copilot coaching ignores a newer incomplete metric', async () => {
+  const { rawKey } = await createEdgeApiKey('t1', 'test-copilot');
   const res = mockRes();
   await edgeCoachingHandler(mockReq({
     params: { tenantId: 't1' },
-    headers: { 'x-edge-secret': 'test-edge-secret-1234567890' },
+    headers: { 'x-edge-key': rawKey },
     method: 'GET',
   }), res);
 

@@ -19,7 +19,6 @@ process.env.LOG_LEVEL = 'error'; // keep winston quiet during tests
 process.env.JWT_SECRET = 'test-jwt-secret-please-change-32chars';
 process.env.JWT_TTL = '1h';
 process.env.AUTH_PUBLIC_BASE_URL = 'http://localhost:3000';
-process.env.EDGE_SECRET = 'test-edge-secret-1234567890';
 process.env.IYZICO_API_KEY = 'test-iyzico-api-key';
 process.env.IYZICO_SECRET = 'test-iyzico-secret';
 process.env.IYZICO_MERCHANT_ID = 'test-merchant-id';

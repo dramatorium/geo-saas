@@ -7,9 +7,8 @@ compatibility_date = "2026-05-01"
 ASSETS_API = "https://api.geosaas.io"
 TENANT_ID = "REPLACE_WITH_TENANT_CUID"
 
-# EDGE_SECRET bir SECRET'tır, buraya yazma:
-#   wrangler secret put EDGE_SECRET
-# (Backend'deki EDGE_SECRET ile aynı değer olmalı.)
+# Tenant'a özel edge anahtarını secret olarak ekle:
+#   wrangler secret put EDGE_KEY
 
 # Worker'ı müşterinin alan adına bağla (DNS Cloudflare'de olmalı):
 # [[routes]]

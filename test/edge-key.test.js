@@ -6,7 +6,7 @@
  * revocation. These are the rules the edge controller relies on.
  */
 
-import { test, beforeEach } from 'node:test';
+import { after, test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
 import {
@@ -16,11 +16,19 @@ import {
   verifyEdgeApiKey,
   hashEdgeApiKey,
 } from '../services/edgeApiKeys.js';
+import { assertEdgeAccess } from '../controllers/edgeController.js';
+import { cacheConnection, connection } from '../services/queue/connection.js';
+import { mockReq } from './helpers/http.js';
 
 const TENANT = 'tenant_1';
 const OTHER = 'tenant_2';
 
 beforeEach(() => prisma.__reset());
+
+after(() => {
+  connection.disconnect();
+  cacheConnection.disconnect();
+});
 
 test('create returns a raw key once and stores only the hash', async () => {
   const { rawKey, key } = await createEdgeApiKey(TENANT, 'WP site');
@@ -43,6 +51,26 @@ test('verify accepts the correct key for its tenant and stamps lastUsedAt', asyn
 test('verify rejects a missing/empty key with 401', async () => {
   assert.equal((await verifyEdgeApiKey(TENANT, '')).statusCode, 401);
   assert.equal((await verifyEdgeApiKey(TENANT, '   ')).statusCode, 401);
+});
+
+test('edge controller rejects the removed global secret fallback', async () => {
+  await assert.rejects(
+    () => assertEdgeAccess(
+      mockReq({ headers: { 'x-edge-secret': 'previous-global-secret' } }),
+      TENANT,
+    ),
+    (err) => err.statusCode === 401 && /anahtarı gerekli/.test(err.message),
+  );
+});
+
+test('edge controller accepts only a valid tenant-scoped key', async () => {
+  const { rawKey } = await createEdgeApiKey(TENANT, 'controller');
+  const auth = await assertEdgeAccess(
+    mockReq({ headers: { 'x-edge-key': rawKey } }),
+    TENANT,
+  );
+  assert.equal(auth.ok, true);
+  assert.equal(auth.tenantId, TENANT);
 });
 
 test('verify rejects an unknown key with 401', async () => {

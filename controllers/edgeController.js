@@ -2,7 +2,7 @@
  * Edge Controller — Cloudflare Worker köprüsü.
  *
  * GET /api/edge/assets/:tenantId
- *   - Güvenlik: tenant-scoped x-edge-key; legacy x-edge-secret fallback korunur.
+ *   - Güvenlik: yalnız tenant-scoped, döndürülebilir x-edge-key.
  *   - Hız: önce Redis (TTL 5dk), yoksa Prisma AssetCache.
  *   - Çıktı: Worker'ın HTMLRewriter'ı için scriptBlock (JSON-LD) + llms.txt.
  *
@@ -14,7 +14,6 @@
 import prisma from '../services/db/prisma.js';
 import { cacheGet, cacheSet } from '../services/cache/redisCache.js';
 import { AppError } from '../middleware/errorHandler.js';
-import env from '../config/env.js';
 import { verifyEdgeApiKey } from '../services/edgeApiKeys.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { latestCompleteMetric } from '../services/citation/measurement.js';
@@ -26,19 +25,12 @@ function headerValue(req, name) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** Tenant bazlı x-edge-key'i doğrular; yoksa legacy x-edge-secret fallback kullanır. */
-async function assertEdgeAccess(req, tenantId) {
+/** Tenant bazlı x-edge-key'i doğrular. Global/legacy secret kabul edilmez. */
+export async function assertEdgeAccess(req, tenantId) {
   const edgeKey = headerValue(req, 'x-edge-key');
-  if (typeof edgeKey === 'string' && edgeKey.trim()) {
-    const auth = await verifyEdgeApiKey(tenantId, edgeKey);
-    if (!auth.ok) throw new AppError(auth.message, auth.statusCode);
-    return auth;
-  }
-
-  const expected = env.EDGE_SECRET;
-  if (!expected) throw new AppError('EDGE_SECRET yapılandırılmamış.', 500);
-  if (headerValue(req, 'x-edge-secret') !== expected) throw new AppError('Yetkisiz edge isteği.', 401);
-  return { ok: true, mode: 'legacy-secret', tenantId };
+  const auth = await verifyEdgeApiKey(tenantId, edgeKey);
+  if (!auth.ok) throw new AppError(auth.message, auth.statusCode);
+  return auth;
 }
 
 export async function edgeAssetsHandler(req, res) {
@@ -77,7 +69,7 @@ export async function edgeAssetsHandler(req, res) {
 
 /**
  * GET /api/edge/llms-txt/:tenantId
- * AI botları için semantik llms.txt (Markdown). x-edge-secret + Redis (5dk).
+ * AI botları için semantik llms.txt (Markdown). x-edge-key + Redis (5dk).
  * Önce Tenant.aiKnowledgeBase, yoksa AssetCache LLMS_TXT'e düşer.
  */
 export async function edgeLlmsTxtHandler(req, res) {

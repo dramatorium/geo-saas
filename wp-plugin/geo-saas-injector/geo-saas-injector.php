@@ -153,8 +153,7 @@ function geo_saas_fetch($path, $cache_key) {
     $s   = geo_saas_get_settings();
     $url = trailingslashit($s['api_base']) . ltrim($path, '/');
 
-    // Tenant'a özel edge anahtarı (x-edge-key). Çekirdek API legacy x-edge-secret
-    // fallback'ini hâlâ kabul eder ama per-tenant anahtar izolasyon için doğru yoldur.
+    // Tenant'a özel, döndürülebilir edge anahtarı (x-edge-key).
     $res = wp_remote_get($url, array(
         'timeout' => 5,
         'headers' => array('x-edge-key' => $s['api_key']),

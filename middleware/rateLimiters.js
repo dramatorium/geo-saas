@@ -1,7 +1,7 @@
 /**
  * API Gateway — Redis destekli hız sınırlama (express-rate-limit + rate-limit-redis).
  *
- *  - edgeLimiter       : 5000/dk (x-edge-secret zaten doğruluyor; yüksek trafik)
+ *  - edgeLimiter       : 5000/dk (tenant-scoped x-edge-key ayrıca doğrulanır; yüksek trafik)
  *  - dashboardLimiter  : 100/dk  (JWT başına)
  *  - onboardingLimiter : 5/dk    (scraping/maliyet sıçramasına karşı sıkı)
  *  - authLimiter       : 10/dk   (public signup/reset uçları)

@@ -31,7 +31,7 @@ Asenkron, ölçeklenebilir Node/Express backend. POC mantığı (citation/gemini
 # 1) Bağımlılıklar
 npm install
 
-# 2) .env doldur (`cp .env.example .env`; DATABASE_URL, REDIS_URL, JWT_SECRET, EDGE_SECRET, GEMINI_API_KEY)
+# 2) .env doldur (`cp .env.example .env`; DATABASE_URL, REDIS_URL, JWT_SECRET, GEMINI_API_KEY)
 
 # 3) Postgres + Redis (yerelde docker önerilir)
 docker run -d --name geo-pg  -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
@@ -65,7 +65,7 @@ npm run worker     # BullMQ worker süreci
 | POST | `/api/tenants/:id/scan` `{competitors?}` | Atıf taramasını kuyruğa alır (202) |
 | GET | `/api/dashboard/overview` | Toplu metrikler (tenant/asset/iş sayıları + son taramalar) |
 | GET | `/api/dashboard/tenants/:id` | Tek tenant: skor trendi, rakipler, varlıklar |
-| GET | `/api/edge/assets/:tenantId` | **Cloudflare Worker köprüsü.** `x-edge-secret` zorunlu. Redis(5dk)→AssetCache. |
+| GET | `/api/edge/assets/:tenantId` | **Cloudflare Worker köprüsü.** Tenant'a özel `x-edge-key` zorunlu. Redis(5dk)→AssetCache. |
 | GET | `/api/health` | Sağlık kontrolü |
 
 ## İş akışı (uçtan uca)
@@ -74,7 +74,7 @@ npm run worker     # BullMQ worker süreci
 POST /api/tenants {url}
   → onboarding-queue → onboardFromUrl() → Tenant (upsert) → asset-generation-queue
   → boostEngine (Türkçe JSON-LD + llms.txt) → AssetCache
-CF Worker → GET /api/edge/assets/:tenantId (x-edge-secret) → Redis/AssetCache → HTMLRewriter enjeksiyon
+CF Worker → GET /api/edge/assets/:tenantId (tenant-scoped x-edge-key) → Redis/AssetCache → HTMLRewriter enjeksiyon
 POST /api/tenants/:id/scan → citation-scanner-queue → gemini+detect → CitationMetric
 ```
 
@@ -82,7 +82,7 @@ POST /api/tenants/:id/scan → citation-scanner-queue → gemini+detect → Cita
 - **429 / ağ:** gemini.js kendi exponential backoff'u + BullMQ iş-seviyesi backoff (5 deneme).
 - **Loglama:** winston; başarısız her iş → hata izi + tenantId + JobQueueTracker.FAILED.
 - **Edge cache:** Redis TTL 5dk, yüksek trafikli müşteri sitelerinde DB'yi korur.
-- **Güvenlik:** edge ucu `x-edge-secret` ister; doğrulanmayan istek 401.
+- **Güvenlik:** edge ucu yalnız tenant'a özel, döndürülebilir `x-edge-key` kabul eder; doğrulanmayan istek 401.
 
 ## Doğrulama durumu
 - ✅ Tüm dosyalar `node --check` ile sözdizimsel geçerli
