@@ -1531,6 +1531,86 @@ function adminCreditLogs(logs = []) {
   </div>`;
 }
 
+const DLQ_ORIGIN_LABEL = {
+  'onboarding-queue': 'Site ekleme',
+  'citation-scanner-queue': 'Atıf taraması',
+  'asset-generation-queue': 'Varlık üretimi',
+  'comparison-queue': 'Rakip karşılaştırma',
+};
+function dlqOriginLabel(q) { return DLQ_ORIGIN_LABEL[q] || q || 'Bilinmeyen'; }
+
+function adminDLQRows(jobs = []) {
+  if (!jobs.length) return '<div class="text-sm text-gray-500 py-6">Park edilmiş (dead-letter) iş yok. 🎉</div>';
+  return `<div class="space-y-2">
+    ${jobs.map((job) => {
+      const who = job.tenantId || job.url || job.workspaceId || '—';
+      return `<div class="rounded-xl border border-white/5 bg-white/5 p-3" data-dlq-row="${esc(job.id)}">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-sm text-white">${esc(dlqOriginLabel(job.originQueue))}${job.scheduled ? ' <span class="text-[10px] align-middle rounded px-1.5 py-0.5 bg-cyan-500/10 text-cyan-300">zamanlanmış</span>' : ''}</div>
+            <div class="text-xs text-gray-500 truncate">${esc(who)}${job.competitorId ? ` · rakip: ${esc(job.competitorId)}` : ''}</div>
+          </div>
+          <span class="shrink-0 text-[11px] text-gray-500">${dateTR(job.parkedAt || job.failedAt)}</span>
+        </div>
+        ${job.reason ? `<div class="mt-2 text-xs text-amber-300 bg-amber-500/10 rounded-lg px-3 py-2 break-words">${esc(String(job.reason).slice(0, 400))}</div>` : ''}
+        <div class="mt-3 flex gap-2">
+          <button data-dlq-replay="${esc(job.id)}" class="btn text-xs bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-200 px-3 py-1.5 rounded-lg">Yeniden çalıştır</button>
+          <button data-dlq-discard="${esc(job.id)}" class="btn text-xs bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 text-gray-300 hover:text-red-200 px-3 py-1.5 rounded-lg">Sil</button>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function wireDLQButtons(host) {
+  host.querySelectorAll('[data-dlq-replay]').forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.getAttribute('data-dlq-replay');
+      const old = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Çalıştırılıyor…';
+      try {
+        const r = await api(`/api/admin/dlq/${encodeURIComponent(id)}/replay`, { method: 'POST' });
+        toast(`İş yeniden kuyruğa alındı${r.newJobId ? ` (#${esc(r.newJobId)})` : ''}.`, 'ok');
+        await loadAdminDLQ();
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false; btn.textContent = old;
+      }
+    };
+  });
+  host.querySelectorAll('[data-dlq-discard]').forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.getAttribute('data-dlq-discard');
+      if (!window.confirm('Bu park edilmiş iş kalıcı olarak silinsin mi? (replay yapılmaz)')) return;
+      const old = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Siliniyor…';
+      try {
+        await api(`/api/admin/dlq/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        toast('İş silindi.', 'ok');
+        await loadAdminDLQ();
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false; btn.textContent = old;
+      }
+    };
+  });
+}
+
+// DLQ Redis'e bağlı; ana DB overview'ını bloklamasın diye ayrı/tembel yüklenir.
+async function loadAdminDLQ() {
+  const host = $('#adminDLQ');
+  if (!host) return;
+  try {
+    const data = await api('/api/admin/dlq');
+    const jobs = data.jobs || [];
+    const count = data.count ?? jobs.length;
+    host.innerHTML = `<div class="text-[11px] text-gray-500 mb-2">${esc(String(count))} park edilmiş iş</div>${adminDLQRows(jobs)}`;
+    wireDLQButtons(host);
+  } catch (err) {
+    host.innerHTML = `<div class="text-sm text-red-300 py-4">DLQ yüklenemedi: ${esc(err.message)}</div>`;
+  }
+}
+
 async function renderAdmin() {
   chrome(true); refreshCredits();
   if (store.role !== 'ADMIN') {
@@ -1580,6 +1660,11 @@ async function renderAdmin() {
         ${adminSection('Ödeme izleme', 'FAILED ve PENDING ödemeler', adminPayments(data.payments || []))}
         ${adminSection('Son taramalar', 'En güncel citation metrikleri', adminScans(data.recentScans || []))}
       </div>
+      ${adminSection(
+        'Dead-letter kuyruğu (DLQ)',
+        'Circuit breaker’ın park ettiği işler — yeniden çalıştır (replay) veya sil',
+        `<div id="adminDLQ">${spinner('DLQ yükleniyor…')}</div>`
+      )}
       ${adminSection('Kredi hareketleri', 'Son audit kayıtları', adminCreditLogs(data.recentCreditLogs || []))}
     </div>`;
 
@@ -1633,6 +1718,9 @@ async function renderAdmin() {
       }
     };
   });
+
+  // DLQ Redis'e bağlı; ana panel render edildikten sonra tembel yükle.
+  loadAdminDLQ();
 }
 
 async function loadTenants() {

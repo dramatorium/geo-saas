@@ -1,0 +1,137 @@
+/**
+ * Dead-letter kuyruğu (DLQ) yönetimi — admin panel görüntüleme + replay.
+ *
+ * Circuit breaker, altyapı hatasında işi `dead-letter-queue`'ya park eder
+ * (tekrar denenmez) ve o işin kredi rezervasyonunu SERBEST bırakır, tracker'ı
+ * PAUSED yapar. Sorun (örn. sağlayıcı kesintisi) düzelince admin işi buradan
+ * yeniden çalıştırabilir.
+ *
+ * Replay semantiği: park edilmiş ham yük (`{ originQueue, data, reason }`)
+ * origin kuyruğuna yeniden eklenir. Execution-scoped alanlar temizlenir:
+ *   - trackerId           → yeni bir JobQueueTracker üretilsin (eski PAUSED kalır)
+ *   - creditReservationId → eski rezervasyon RELEASED; processor'lar sonradan
+ *                            deductCredits ile ücretlendirir (park'ta iade edildi)
+ * Zamanlanmış tarama istisnadır: sağlayıcı çağrısından önce TAZE rezervasyon
+ * şarttır, bu yüzden replay enqueueScheduledCitationScan'den geçer (yetersiz
+ * kredide null → DLQ işi SİLİNMEZ, admin krediyi düzeltip tekrar dener).
+ */
+
+import {
+  QUEUE_NAMES,
+  dlqQueue,
+  enqueueOnboarding,
+  enqueueCitationScan,
+  enqueueAssetGeneration,
+  enqueueComparison,
+} from './index.js';
+import { enqueueScheduledCitationScan } from '../scheduler/scheduledCitationScan.js';
+import logger from '../logger.js';
+
+// Worker tüketmediği için park edilen işler 'waiting'te bekler; diğer durumlar
+// güvenlik için dahil edildi.
+const DLQ_STATES = ['waiting', 'paused', 'delayed', 'prioritized', 'active', 'failed'];
+
+const DEFAULT_DEPS = {
+  queue: dlqQueue,
+  enqueuers: {
+    [QUEUE_NAMES.ONBOARDING]: enqueueOnboarding,
+    [QUEUE_NAMES.CITATION]: enqueueCitationScan,
+    [QUEUE_NAMES.ASSET_GEN]: enqueueAssetGeneration,
+    [QUEUE_NAMES.COMPARISON]: enqueueComparison,
+  },
+  enqueueScheduledScan: enqueueScheduledCitationScan,
+};
+
+function dlqError(message, code, statusCode) {
+  const err = new Error(message);
+  err.code = code;
+  err.statusCode = statusCode;
+  return err;
+}
+
+/** Park edilmiş BullMQ işini panele uygun, serileştirilebilir görünüme çevirir. */
+export function dlqJobView(job) {
+  const parked = job?.data || {};
+  const origin = parked.data || {};
+  return {
+    id: String(job?.id ?? ''),
+    originQueue: parked.originQueue || null,
+    reason: parked.reason || null,
+    failedAt: parked.failedAt || null,
+    parkedAt: job?.timestamp ? new Date(job.timestamp).toISOString() : null,
+    tenantId: origin.tenantId || null,
+    competitorId: origin.competitorId || null,
+    workspaceId: origin.workspaceId || null,
+    scheduled: Boolean(origin.scheduled),
+    url: origin.url || null,
+    payload: origin,
+  };
+}
+
+/** Stale/execution-scoped alanları çıkarır (yeni tracker + taze rezervasyon üretilecek). */
+export function cleanReplayPayload(origin) {
+  const { trackerId, creditReservationId, ...rest } = origin || {};
+  return rest;
+}
+
+/** Park edilmiş işleri (en yeni üstte) listeler. */
+export async function listDLQJobs({ limit = 100, queue = DEFAULT_DEPS.queue } = {}) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 500);
+  const jobs = await queue.getJobs(DLQ_STATES, 0, safeLimit - 1, false);
+  return jobs
+    .filter(Boolean)
+    .map(dlqJobView)
+    .sort((a, b) => String(b.parkedAt || '').localeCompare(String(a.parkedAt || '')));
+}
+
+/**
+ * Park edilmiş işi origin kuyruğuna yeniden ekler ve başarılıysa DLQ'dan siler.
+ * @returns {Promise<{originQueue:string, dlqJobId:string, newJobId:string|null, scheduled:boolean}>}
+ */
+export async function replayDLQJob(jobId, deps = {}) {
+  const { queue, enqueuers, enqueueScheduledScan } = { ...DEFAULT_DEPS, ...deps };
+
+  const job = await queue.getJob(jobId);
+  if (!job) throw dlqError(`DLQ işi bulunamadı (${jobId})`, 'DLQ_JOB_NOT_FOUND', 404);
+
+  const originQueue = job.data?.originQueue;
+  const payload = cleanReplayPayload(job.data?.data);
+
+  let result;
+  if (originQueue === QUEUE_NAMES.CITATION && payload.scheduled) {
+    // Zamanlanmış tarama: TAZE rezervasyon zorunlu — reserve+enqueue+iade yolu.
+    result = await enqueueScheduledScan({
+      tenantId: payload.tenantId,
+      workspaceId: payload.workspaceId,
+      competitorId: payload.competitorId ?? null,
+      enqueueScan: enqueuers[QUEUE_NAMES.CITATION],
+    });
+  } else {
+    const enqueuer = enqueuers[originQueue];
+    if (!enqueuer) {
+      throw dlqError(`Bilinmeyen origin kuyruğu, replay yapılamadı (${originQueue || '—'})`, 'DLQ_UNKNOWN_ORIGIN', 422);
+    }
+    result = await enqueuer(payload);
+  }
+
+  // Scheduled replay kredi yetersizse null döner → DLQ işini KORU (admin tekrar dener).
+  if (result == null) {
+    throw dlqError('Replay atlandı: yetersiz kredi veya enqueue koşulu sağlanmadı.', 'DLQ_REPLAY_SKIPPED', 409);
+  }
+
+  await job.remove();
+  const out = { originQueue, dlqJobId: String(jobId), newJobId: result?.id != null ? String(result.id) : null, scheduled: Boolean(payload.scheduled) };
+  logger.info('[dlq] iş yeniden kuyruğa alındı', { ...out, tenantId: payload?.tenantId || null });
+  return out;
+}
+
+/** Park edilmiş işi replay yapmadan atar (kalıcı silme). */
+export async function discardDLQJob(jobId, { queue = DEFAULT_DEPS.queue } = {}) {
+  const job = await queue.getJob(jobId);
+  if (!job) throw dlqError(`DLQ işi bulunamadı (${jobId})`, 'DLQ_JOB_NOT_FOUND', 404);
+  await job.remove();
+  logger.info('[dlq] iş atıldı (discard)', { dlqJobId: String(jobId), originQueue: job.data?.originQueue || null });
+  return { dlqJobId: String(jobId) };
+}
+
+export default { listDLQJobs, replayDLQJob, discardDLQJob, dlqJobView, cleanReplayPayload };

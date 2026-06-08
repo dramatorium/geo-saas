@@ -9,6 +9,7 @@ import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import logger from '../services/logger.js';
 import { completeMetrics, latestCompleteMetric } from '../services/citation/measurement.js';
+import { listDLQJobs, replayDLQJob, discardDLQJob } from '../services/queue/dlq.js';
 
 const PLANS = new Set(['FREE', 'PRO', 'AGENCY']);
 const MAX_CREDIT_ADJUSTMENT = 1_000_000;
@@ -266,4 +267,46 @@ export async function updateWorkspacePlan(req, res) {
   res.status(200).json({ error: false, workspace });
 }
 
-export default { getAdminOverview, adjustWorkspaceCredits, updateWorkspacePlan };
+/** GET /api/admin/dlq — park edilmiş (dead-letter) işleri listeler. */
+export async function getDLQJobs(req, res) {
+  const limit = pageLimit(req.query?.limit, 100, 500);
+  const jobs = await listDLQJobs({ limit });
+  res.status(200).json({ error: false, jobs, count: jobs.length });
+}
+
+/** POST /api/admin/dlq/:jobId/replay — işi origin kuyruğuna yeniden ekler. */
+export async function replayDLQ(req, res) {
+  const jobId = String(req.params.jobId || '').trim();
+  if (!jobId) throw new AppError('jobId gerekli.', 400);
+  try {
+    const result = await replayDLQJob(jobId);
+    logger.info('[admin] DLQ replay', { adminId: req.user?.sub, ...result });
+    res.status(200).json({ error: false, ...result });
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    throw new AppError(err.message, Number.isInteger(err.statusCode) ? err.statusCode : 400);
+  }
+}
+
+/** DELETE /api/admin/dlq/:jobId — işi replay yapmadan atar. */
+export async function discardDLQ(req, res) {
+  const jobId = String(req.params.jobId || '').trim();
+  if (!jobId) throw new AppError('jobId gerekli.', 400);
+  try {
+    const result = await discardDLQJob(jobId);
+    logger.info('[admin] DLQ discard', { adminId: req.user?.sub, ...result });
+    res.status(200).json({ error: false, ...result });
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    throw new AppError(err.message, Number.isInteger(err.statusCode) ? err.statusCode : 400);
+  }
+}
+
+export default {
+  getAdminOverview,
+  adjustWorkspaceCredits,
+  updateWorkspacePlan,
+  getDLQJobs,
+  replayDLQ,
+  discardDLQ,
+};
