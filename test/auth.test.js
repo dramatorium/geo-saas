@@ -13,7 +13,14 @@ import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
 import { authenticate, checkRole, requireTenantAccess, signToken } from '../middleware/auth.js';
 import { AUTH_TOKEN_TYPES, issueAuthToken, consumeAuthToken } from '../services/authTokens.js';
-import { register, login, verifyEmail, forgotPassword, resetPassword } from '../controllers/authController.js';
+import {
+  register,
+  login,
+  verifyEmail,
+  resendVerification,
+  forgotPassword,
+  resetPassword,
+} from '../controllers/authController.js';
 import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
 
 beforeEach(() => prisma.__reset());
@@ -23,10 +30,26 @@ function tokenFromLink(link) {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+async function registerAndVerify(email, password = 'password123') {
+  const reg = mockRes();
+  await register(mockReq({ body: { email, password } }), reg);
+  await verifyEmail(mockReq({ body: { token: tokenFromLink(reg.body.verificationLink) } }), mockRes());
+  return reg;
+}
+
 // ───────────── middleware ─────────────
 
 test('authenticate accepts a valid Bearer token and sets req.user', async () => {
-  const token = signToken({ id: 'u1', role: 'CLIENT', workspaceId: 'ws1', email: 'a@b.co' });
+  const user = {
+    id: 'u1',
+    role: 'CLIENT',
+    workspaceId: 'ws1',
+    email: 'a@b.co',
+    emailVerifiedAt: new Date(),
+    sessionVersion: 0,
+  };
+  prisma.__seed('user', [user]);
+  const token = signToken(user);
   const req = mockReq({ headers: { authorization: `Bearer ${token}` } });
   const err = await runMiddleware(authenticate, req, mockRes());
   assert.equal(err, undefined);
@@ -38,6 +61,26 @@ test('authenticate rejects missing and malformed tokens with 401', async () => {
   assert.equal(noHeader.statusCode, 401);
   const bad = await runMiddleware(authenticate, mockReq({ headers: { authorization: 'Bearer garbage' } }), mockRes());
   assert.equal(bad.statusCode, 401);
+});
+
+test('authenticate rejects a token belonging to an unverified user', async () => {
+  const user = {
+    id: 'unverified',
+    role: 'CLIENT',
+    workspaceId: 'ws1',
+    email: 'unverified@b.co',
+    emailVerifiedAt: null,
+    sessionVersion: 0,
+  };
+  prisma.__seed('user', [user]);
+  const token = signToken(user);
+  const err = await runMiddleware(
+    authenticate,
+    mockReq({ headers: { authorization: `Bearer ${token}` } }),
+    mockRes(),
+  );
+  assert.equal(err.statusCode, 403);
+  assert.equal(err.details?.code, 'EMAIL_NOT_VERIFIED');
 });
 
 test('checkRole enforces allowed roles', async () => {
@@ -107,8 +150,19 @@ test('register rejects weak password and duplicate email', async () => {
   );
 });
 
-test('login succeeds with correct creds and fails with wrong ones', async () => {
-  await register(mockReq({ body: { email: 'login@y.co', password: 'password123' } }), mockRes());
+test('login requires email verification and rejects wrong credentials', async () => {
+  const reg = mockRes();
+  await register(mockReq({ body: { email: 'login@y.co', password: 'password123' } }), reg);
+
+  await assert.rejects(
+    () => login(mockReq({ body: { email: 'login@y.co', password: 'password123' } }), mockRes()),
+    (e) => e.statusCode === 403 && e.details?.code === 'EMAIL_NOT_VERIFIED',
+  );
+
+  await verifyEmail(
+    mockReq({ body: { token: tokenFromLink(reg.body.verificationLink) } }),
+    mockRes(),
+  );
 
   const ok = mockRes();
   await login(mockReq({ body: { email: 'login@y.co', password: 'password123' } }), ok);
@@ -138,8 +192,30 @@ test('email verification flow: register -> verify marks emailVerifiedAt', async 
   assert.ok(user.emailVerifiedAt);
 });
 
-test('password reset flow: forgot -> reset lets the new password log in', async () => {
-  await register(mockReq({ body: { email: 'reset@y.co', password: 'password123' } }), mockRes());
+test('resend verification is neutral and creates a usable token only for an unverified user', async () => {
+  await register(mockReq({ body: { email: 'resend@y.co', password: 'password123' } }), mockRes());
+
+  const existing = mockRes();
+  await resendVerification(mockReq({ body: { email: 'resend@y.co' } }), existing);
+  const token = tokenFromLink(existing.body.verificationLink);
+  assert.ok(token);
+
+  const unknown = mockRes();
+  await resendVerification(mockReq({ body: { email: 'unknown@y.co' } }), unknown);
+  assert.equal(unknown.body.message, existing.body.message);
+  assert.equal(unknown.body.verificationLink, undefined);
+
+  await verifyEmail(mockReq({ body: { token } }), mockRes());
+  const user = await prisma.user.findUnique({ where: { email: 'resend@y.co' } });
+  assert.ok(user.emailVerifiedAt);
+});
+
+test('password reset lets the new password log in and invalidates existing JWTs', async () => {
+  await registerAndVerify('reset@y.co');
+
+  const initialLogin = mockRes();
+  await login(mockReq({ body: { email: 'reset@y.co', password: 'password123' } }), initialLogin);
+  const oldToken = initialLogin.body.token;
 
   const forgot = mockRes();
   await forgotPassword(mockReq({ body: { email: 'reset@y.co' } }), forgot);
@@ -147,6 +223,13 @@ test('password reset flow: forgot -> reset lets the new password log in', async 
   assert.ok(token);
 
   await resetPassword(mockReq({ body: { token, password: 'brandnew123' } }), mockRes());
+
+  const authError = await runMiddleware(
+    authenticate,
+    mockReq({ headers: { authorization: `Bearer ${oldToken}` } }),
+    mockRes(),
+  );
+  assert.equal(authError.statusCode, 401);
 
   const ok = mockRes();
   await login(mockReq({ body: { email: 'reset@y.co', password: 'brandnew123' } }), ok);

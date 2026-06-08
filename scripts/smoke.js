@@ -20,7 +20,9 @@ async function main() {
   const password = 'test1234';
   const ws = await prisma.workspace.create({ data: { name: 'Test Ajans', credits: 100, plan: 'AGENCY' } });
   const hash = await bcrypt.hash(password, 10);
-  await prisma.user.create({ data: { email, password: hash, role: 'CLIENT', workspaceId: ws.id } });
+  await prisma.user.create({
+    data: { email, password: hash, role: 'CLIENT', workspaceId: ws.id, emailVerifiedAt: new Date() },
+  });
   console.log(`\n[seed] workspace=${ws.id} credits=${ws.credits} plan=${ws.plan} user=${email}`);
 
   // 2) Login -> JWT.

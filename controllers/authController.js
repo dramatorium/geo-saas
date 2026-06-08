@@ -41,6 +41,13 @@ export async function login(req, res) {
   if (!user || !(await bcrypt.compare(password, user.password))) {
     throw new AppError('Geçersiz kimlik bilgileri.', 401);
   }
+  if (!user.emailVerifiedAt) {
+    throw new AppError(
+      'E-posta adresinizi doğrulamanız gerekiyor. Yeni doğrulama bağlantısı isteyebilirsiniz.',
+      403,
+      { code: 'EMAIL_NOT_VERIFIED' }
+    );
+  }
 
   const token = signToken(user);
   logger.info('[auth] login', { userId: user.id, role: user.role });
@@ -145,6 +152,50 @@ export async function verifyEmail(req, res) {
   res.status(200).json({ error: false, verified: true, user });
 }
 
+/** POST /api/auth/resend-verification { email } */
+export async function resendVerification(req, res) {
+  const email = normalizeEmail(req.body?.email);
+  if (!email) throw new AppError('email gerekli.', 400);
+
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, email: true, emailVerifiedAt: true },
+  });
+  let verificationLink = null;
+  let verificationEmail = null;
+  if (user && !user.emailVerifiedAt) {
+    const issued = await issueAuthToken(
+      user.id,
+      AUTH_TOKEN_TYPES.VERIFY_EMAIL,
+      env.AUTH_VERIFY_TOKEN_TTL_MINUTES
+    );
+    verificationLink = authLink('/verify-email', issued.rawToken);
+    verificationEmail = await sendEmail({
+      to: user.email,
+      subject: 'GEO SaaS email doğrulama',
+      purpose: 'verify-email',
+      link: verificationLink,
+      text: 'GEO SaaS hesabınızı doğrulamak için bağlantıyı kullanın.',
+    });
+  }
+
+  res.status(200).json({
+    error: false,
+    message: 'Bu e-posta doğrulanmamış bir hesaba aitse doğrulama bağlantısı gönderildi.',
+    ...devTokenPayload({
+      ...(verificationLink ? { verificationLink } : {}),
+      emailDelivery: verificationEmail
+        ? {
+          sent: verificationEmail.delivered,
+          configured: verificationEmail.configured,
+          provider: verificationEmail.provider,
+          fallback: verificationEmail.fallback || null,
+        }
+        : null,
+    }),
+  });
+}
+
 /** POST /api/auth/forgot-password { email } */
 export async function forgotPassword(req, res) {
   const email = normalizeEmail(req.body?.email);
@@ -197,7 +248,7 @@ export async function resetPassword(req, res) {
   const hash = await bcrypt.hash(password, 10);
   await prisma.user.update({
     where: { id: token.userId },
-    data: { password: hash },
+    data: { password: hash, sessionVersion: { increment: 1 } },
   });
 
   res.status(200).json({ error: false, reset: true });
@@ -219,6 +270,7 @@ export async function createUser(req, res) {
         password: hash,
         role: validRole,
         workspaceId: workspaceId || null,
+        emailVerifiedAt: new Date(),
       },
     });
     res.status(201).json({
@@ -233,4 +285,12 @@ export async function createUser(req, res) {
   }
 }
 
-export default { login, register, verifyEmail, forgotPassword, resetPassword, createUser };
+export default {
+  login,
+  register,
+  verifyEmail,
+  resendVerification,
+  forgotPassword,
+  resetPassword,
+  createUser,
+};

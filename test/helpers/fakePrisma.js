@@ -198,7 +198,7 @@ class Table {
 
 const TABLES = {
   workspace: { unique: ['id'] },
-  user: { unique: ['id', 'email'] },
+  user: { unique: ['id', 'email'], defaults: { emailVerifiedAt: null, sessionVersion: 0 } },
   tenant: { unique: ['id'] },
   creditReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null } },
   creditLog: { unique: ['id'] },

@@ -710,7 +710,7 @@ function renderAuth(mode = 'login') {
           ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs text-gray-400 leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="#/sozlesme" target="_blank" class="text-cyan-300 hover:text-cyan-200">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>`}
           <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
         </form>
-        ${isLogin ? '<div class="mt-4 text-center"><a href="#/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Kayıt sonrası doğrulama e-postası gönderilir.</div>'}
+        ${isLogin ? '<div class="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2"><a href="#/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a><a href="#/resend-verification" class="text-sm text-cyan-300 hover:text-cyan-200">Doğrulama e-postasını yeniden gönder</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekir.</div>'}
       </div>
   `);
 
@@ -738,7 +738,7 @@ function renderAuth(mode = 'login') {
             ? 'E-postanızdaki doğrulama bağlantısını açarak hesabınızı doğrulayın.'
             : (result.verificationLink
               ? 'E-posta gönderilemedi (SMTP yapılandırılmamış). Aşağıdaki doğrulama bağlantısını kullanın.'
-              : 'Giriş yapabilirsiniz. Doğrulama e-postası şu an gönderilemiyor; doğrulamayı sonra tamamlayabilirsiniz.'),
+              : 'Doğrulama e-postası gönderilemedi. Giriş yapabilmek için doğrulama bağlantısını yeniden isteyin.'),
           email: f.email,
           devLink: result.verificationLink,
           devLinkLabel: 'Doğrulama bağlantısını aç',
@@ -765,6 +765,46 @@ function renderEmailSent({ title, message, email, devLink = '', devLinkLabel = '
         <a href="#/forgot-password" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Şifre sıfırla</a>
       </div>
     </div>`);
+}
+
+function renderResendVerification() {
+  authShell(`
+    <div class="glass rounded-2xl p-6">
+      <div class="text-lg font-bold text-white">Doğrulama e-postasını yeniden gönder</div>
+      <p class="text-sm text-gray-400 mt-2">Hesabınız doğrulanmamışsa yeni doğrulama bağlantısı e-posta adresinize gönderilir.</p>
+      <form id="resendVerificationForm" class="space-y-4 mt-5">
+        <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
+        <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Doğrulama e-postası gönder</button>
+      </form>
+      <div class="mt-4 text-center"><a href="#/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a></div>
+    </div>`);
+
+  $('#resendVerificationForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const email = new FormData(form).get('email');
+    const btn = form.querySelector('button[type=submit]');
+    btn.disabled = true;
+    btn.textContent = 'Gönderiliyor…';
+    try {
+      const result = await api('/api/auth/resend-verification', {
+        method: 'POST',
+        auth: false,
+        body: { email },
+      });
+      renderEmailSent({
+        title: 'İstek alındı',
+        message: result.message,
+        email,
+        devLink: result.verificationLink,
+        devLinkLabel: 'Doğrulama bağlantısını aç',
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false;
+      btn.textContent = 'Doğrulama e-postası gönder';
+    }
+  };
 }
 
 function renderForgotPassword() {
@@ -2752,6 +2792,7 @@ function wireInjectorSetup(tenant) {
 function route() {
   const h = location.hash || '';
   if (h.startsWith('#/verify-email')) return renderVerifyEmail();
+  if (h.startsWith('#/resend-verification')) return renderResendVerification();
   if (h.startsWith('#/reset-password')) return renderResetPassword();
   if (h.startsWith('#/forgot-password')) return renderForgotPassword();
   if (h.startsWith('#/rehber')) return renderGuide();

@@ -29,12 +29,19 @@ test('hashAuthToken handles empty/nullish without throwing', () => {
 });
 
 test('signToken embeds sub/role/workspaceId/email and verifies', () => {
-  const token = signToken({ id: 'u1', role: 'CLIENT', workspaceId: 'ws1', email: 'a@b.co' });
+  const token = signToken({
+    id: 'u1',
+    role: 'CLIENT',
+    workspaceId: 'ws1',
+    email: 'a@b.co',
+    sessionVersion: 4,
+  });
   const decoded = jwt.verify(token, process.env.JWT_SECRET);
   assert.equal(decoded.sub, 'u1');
   assert.equal(decoded.role, 'CLIENT');
   assert.equal(decoded.workspaceId, 'ws1');
   assert.equal(decoded.email, 'a@b.co');
+  assert.equal(decoded.sessionVersion, 4);
 });
 
 test('signToken null workspaceId for global ADMIN', () => {

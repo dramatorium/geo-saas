@@ -187,6 +187,7 @@ model User {
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
   emailVerifiedAt DateTime?
+  sessionVersion Int      @default(0)
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   authTokens  AuthToken[]

@@ -10,6 +10,7 @@ import {
   login,
   register,
   verifyEmail,
+  resendVerification,
   forgotPassword,
   resetPassword,
   createUser,
@@ -19,6 +20,7 @@ const router = Router();
 
 router.post('/register', authLimiter, asyncHandler(register));
 router.post('/verify-email', authLimiter, asyncHandler(verifyEmail));
+router.post('/resend-verification', authLimiter, asyncHandler(resendVerification));
 router.post('/forgot-password', authLimiter, asyncHandler(forgotPassword));
 router.post('/reset-password', authLimiter, asyncHandler(resetPassword));
 router.post('/login', asyncHandler(login));

@@ -1,7 +1,7 @@
 /**
  * Middleware — Kimlik doğrulama & RBAC (JWT).
  *
- *  - authenticate         : Bearer JWT doğrular, req.user = { sub, role, tenantId, email }
+ *  - authenticate         : Bearer JWT + güncel kullanıcı oturum sürümünü doğrular
  *  - checkRole(roles)     : rol yetkilendirme (ADMIN / CLIENT)
  *  - requireTenantAccess  : CLIENT yalnız kendi tenant'ına; ADMIN hepsine
  */
@@ -17,23 +17,62 @@ const JWT_TTL = env.JWT_TTL;
 /** Bir kullanıcı için imzalı token üretir. */
 export function signToken(user) {
   return jwt.sign(
-    { sub: user.id, role: user.role, workspaceId: user.workspaceId || null, email: user.email },
+    {
+      sub: user.id,
+      role: user.role,
+      workspaceId: user.workspaceId || null,
+      email: user.email,
+      sessionVersion: Number.isInteger(user.sessionVersion) ? user.sessionVersion : 0,
+    },
     JWT_SECRET,
     { expiresIn: JWT_TTL }
   );
 }
 
-export function authenticate(req, res, next) {
+export async function authenticate(req, res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
   if (!token) {
     return next(new AppError('Kimlik doğrulama gerekli (Bearer token).', 401));
   }
+  let payload;
   try {
-    req.user = jwt.verify(token, JWT_SECRET);
-    return next();
+    payload = jwt.verify(token, JWT_SECRET);
   } catch {
     return next(new AppError('Geçersiz veya süresi dolmuş token.', 401));
+  }
+  if (!payload?.sub || !Number.isInteger(payload.sessionVersion)) {
+    return next(new AppError('Oturum artık geçerli değil. Tekrar giriş yapın.', 401));
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        workspaceId: true,
+        emailVerifiedAt: true,
+        sessionVersion: true,
+      },
+    });
+    if (!user || user.sessionVersion !== payload.sessionVersion) {
+      return next(new AppError('Oturum artık geçerli değil. Tekrar giriş yapın.', 401));
+    }
+    if (!user.emailVerifiedAt) {
+      return next(new AppError('E-posta adresinizi doğrulamanız gerekiyor.', 403, { code: 'EMAIL_NOT_VERIFIED' }));
+    }
+
+    req.user = {
+      ...payload,
+      role: user.role,
+      workspaceId: user.workspaceId || null,
+      email: user.email,
+    };
+    return next();
+  } catch (err) {
+    return next(err);
   }
 }
 

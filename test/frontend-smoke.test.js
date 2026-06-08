@@ -41,6 +41,7 @@ test('app.js calls the auth + core API endpoints the server exposes', () => {
     '/api/auth/login',
     '/api/auth/register',
     '/api/auth/verify-email',
+    '/api/auth/resend-verification',
     '/api/auth/forgot-password',
     '/api/auth/reset-password',
     '/api/tenants',
