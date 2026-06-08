@@ -270,7 +270,6 @@ export async function createUser(req, res) {
         password: hash,
         role: validRole,
         workspaceId: workspaceId || null,
-        emailVerifiedAt: new Date(),
       },
     });
     res.status(201).json({
