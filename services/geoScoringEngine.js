@@ -11,12 +11,102 @@
  *  KPI 3 — semanticFluffDensity  : marketing-hype density penalty (0-100, higher = cleaner)
  */
 
-/** Schema types we reward when present, with relative structural weight. */
-const TARGET_SCHEMAS = [
-  { type: 'Organization', weight: 34 },
-  { type: 'WebSite', weight: 33 },
-  { type: 'SoftwareApplication', weight: 33 },
+const UNIVERSAL_SCHEMA_SLOTS = [
+  { type: 'Organization', weight: 25, properties: ['name', 'url', 'logo', 'sameAs'] },
+  { type: 'WebSite', weight: 25, properties: ['name', 'url', 'publisher'] },
 ];
+
+/** Sektöre göre beklenen ana varlık ve anlamlı schema.org alternatifleri. */
+export const SECTOR_SCHEMA_PROFILES = Object.freeze({
+  Organization: {
+    acceptedTypes: ['Organization', 'LocalBusiness'],
+    properties: ['name', 'url', 'logo', 'sameAs', 'contactPoint'],
+  },
+  LocalBusiness: {
+    acceptedTypes: [
+      'LocalBusiness',
+      'Restaurant',
+      'Florist',
+      'Store',
+      'LegalService',
+      'RealEstateAgent',
+      'Dentist',
+      'MedicalBusiness',
+      'BeautySalon',
+      'LodgingBusiness',
+      'AutomotiveBusiness',
+      'ProfessionalService',
+      'Organization',
+    ],
+    properties: ['name', 'url', 'address', 'telephone', 'openingHoursSpecification', 'sameAs'],
+  },
+  Service: {
+    acceptedTypes: ['Service', 'ProfessionalService', 'LocalBusiness'],
+    properties: ['name', 'url', 'provider', 'areaServed', 'serviceType'],
+  },
+  ProfessionalService: {
+    acceptedTypes: ['ProfessionalService', 'Service', 'LocalBusiness'],
+    properties: ['name', 'url', 'address', 'telephone', 'areaServed', 'provider'],
+  },
+  Restaurant: {
+    acceptedTypes: ['Restaurant', 'FoodEstablishment', 'LocalBusiness'],
+    properties: ['name', 'url', 'address', 'telephone', 'servesCuisine', 'openingHoursSpecification', 'aggregateRating'],
+  },
+  Florist: {
+    acceptedTypes: ['Florist', 'Store', 'LocalBusiness'],
+    properties: ['name', 'url', 'address', 'telephone', 'openingHoursSpecification', 'areaServed'],
+  },
+  Store: {
+    acceptedTypes: ['Store', 'LocalBusiness', 'Organization'],
+    properties: ['name', 'url', 'address', 'telephone', 'openingHoursSpecification', 'aggregateRating'],
+  },
+  OnlineStore: {
+    acceptedTypes: ['OnlineStore', 'Store', 'Organization'],
+    properties: ['name', 'url', 'logo', 'sameAs', 'hasOfferCatalog'],
+  },
+  LegalService: {
+    acceptedTypes: ['LegalService', 'ProfessionalService', 'LocalBusiness'],
+    properties: ['name', 'url', 'address', 'telephone', 'areaServed'],
+  },
+  RealEstateAgent: {
+    acceptedTypes: ['RealEstateAgent', 'ProfessionalService', 'LocalBusiness'],
+    properties: ['name', 'url', 'address', 'telephone', 'areaServed'],
+  },
+  Dentist: {
+    acceptedTypes: ['Dentist', 'MedicalBusiness', 'LocalBusiness'],
+    properties: ['name', 'url', 'address', 'telephone', 'openingHoursSpecification'],
+  },
+  MedicalBusiness: {
+    acceptedTypes: ['MedicalBusiness', 'LocalBusiness', 'Organization'],
+    properties: ['name', 'url', 'address', 'telephone', 'openingHoursSpecification'],
+  },
+  BeautySalon: {
+    acceptedTypes: ['BeautySalon', 'LocalBusiness'],
+    properties: ['name', 'url', 'address', 'telephone', 'openingHoursSpecification'],
+  },
+  LodgingBusiness: {
+    acceptedTypes: ['LodgingBusiness', 'LocalBusiness'],
+    properties: ['name', 'url', 'address', 'telephone', 'amenityFeature', 'aggregateRating'],
+  },
+  EducationalOrganization: {
+    acceptedTypes: ['EducationalOrganization', 'Organization'],
+    properties: ['name', 'url', 'address', 'telephone', 'sameAs'],
+  },
+  AutomotiveBusiness: {
+    acceptedTypes: ['AutomotiveBusiness', 'LocalBusiness'],
+    properties: ['name', 'url', 'address', 'telephone', 'openingHoursSpecification'],
+  },
+  SoftwareApplication: {
+    acceptedTypes: ['SoftwareApplication', 'WebApplication', 'Product'],
+    properties: ['name', 'url', 'applicationCategory', 'operatingSystem', 'offers', 'aggregateRating'],
+  },
+});
+
+const SECTOR_TYPE_ALIASES = Object.freeze({
+  FoodEstablishment: 'Restaurant',
+  WebApplication: 'SoftwareApplication',
+  Product: 'SoftwareApplication',
+});
 
 /** Generic marketing hype tokens that signal low factual density. */
 const FLUFF_KEYWORDS = [
@@ -79,6 +169,16 @@ function extractJsonLdBlocks(html) {
   return blocks;
 }
 
+/** @graph ve gömülü varlıklar dahil tüm @type taşıyan düğümleri düzleştirir. */
+function flattenTypedNodes(value, out = [], seen = new Set()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return out;
+  seen.add(value);
+  if (readTypes(value).length) out.push(value);
+  const children = Array.isArray(value) ? value : Object.values(value);
+  children.forEach((child) => flattenTypedNodes(child, out, seen));
+  return out;
+}
+
 /**
  * Recursively measure the nesting depth of a parsed object/array.
  * @param {*} node
@@ -111,36 +211,118 @@ function readTypes(node) {
   return [];
 }
 
-/**
- * KPI 1 — jsonLdSchemaDepth.
- * Iterates the target schema array, locating each in the document and scoring
- * presence + nesting depth. Returns a 0-100 score.
- * @param {string} html
- * @returns {number}
- */
-export function jsonLdSchemaDepth(html) {
-  const blocks = extractJsonLdBlocks(html);
-  let accumulated = 0;
+function propertyCompleteness(node, properties) {
+  if (!node || !properties.length) return 0;
+  const present = properties.filter((key) => {
+    const value = node[key];
+    return value !== undefined && value !== null && value !== ''
+      && (!Array.isArray(value) || value.length > 0);
+  }).length;
+  return present / properties.length;
+}
 
-  for (let i = 0; i < TARGET_SCHEMAS.length; i += 1) {
-    const target = TARGET_SCHEMAS[i];
-    let presenceScore = 0;
+function scoreNode(node, properties, matchQuality = 1) {
+  if (!node) return 0;
+  const depthRatio = clamp((measureDepth(node) - 1) / 4, 0, 1);
+  const completeness = propertyCompleteness(node, properties);
+  return (0.55 + 0.2 * depthRatio + 0.25 * completeness) * matchQuality;
+}
 
-    for (let b = 0; b < blocks.length; b += 1) {
-      const types = readTypes(blocks[b]);
-      if (types.includes(target.type)) {
-        // Presence earns 60% of the slot; depth earns up to the remaining 40%.
-        const depth = measureDepth(blocks[b]); // 1 = flat, grows with nesting
-        const depthRatio = clamp((depth - 1) / 4, 0, 1); // depth 5+ saturates
-        presenceScore = 0.6 + 0.4 * depthRatio;
-        break;
-      }
-    }
+function bestExactNode(nodes, type, properties = []) {
+  const candidates = nodes.filter((node) => readTypes(node).includes(type));
+  if (!candidates.length) return null;
+  return candidates.reduce((best, candidate) => (
+    scoreNode(candidate, properties) > scoreNode(best, properties) ? candidate : best
+  ));
+}
 
-    accumulated += presenceScore * target.weight;
+function resolveSectorProfile(nodes, expectedSchemaType) {
+  const requested = typeof expectedSchemaType === 'string' ? expectedSchemaType.trim() : '';
+  if (requested && SECTOR_SCHEMA_PROFILES[requested]) {
+    return { expectedType: requested, expectedSource: 'provided', profile: SECTOR_SCHEMA_PROFILES[requested] };
   }
 
-  return round2(clamp(accumulated));
+  const detectedTypes = nodes.flatMap(readTypes);
+  const detected = detectedTypes.find((type) => (
+    type !== 'Organization' && type !== 'WebSite' && SECTOR_SCHEMA_PROFILES[type]
+  ));
+  if (detected) {
+    return { expectedType: detected, expectedSource: 'detected', profile: SECTOR_SCHEMA_PROFILES[detected] };
+  }
+  const aliased = detectedTypes.find((type) => SECTOR_TYPE_ALIASES[type]);
+  if (aliased) {
+    const expectedType = SECTOR_TYPE_ALIASES[aliased];
+    return { expectedType, expectedSource: 'detected', profile: SECTOR_SCHEMA_PROFILES[expectedType] };
+  }
+  return {
+    expectedType: 'Organization',
+    expectedSource: 'fallback',
+    profile: SECTOR_SCHEMA_PROFILES.Organization,
+  };
+}
+
+function bestSectorNode(nodes, expectedType, profile) {
+  for (const acceptedType of profile.acceptedTypes) {
+    const node = bestExactNode(nodes, acceptedType, profile.properties);
+    if (node) {
+      return {
+        node,
+        matchedType: acceptedType,
+        matchQuality: acceptedType === expectedType ? 1 : 0.8,
+      };
+    }
+  }
+  return { node: null, matchedType: null, matchQuality: 0 };
+}
+
+/**
+ * KPI 1 — jsonLdSchemaDepth.
+ * Organization + WebSite evrensel sinyallerini ve sektöre uygun ana varlığı
+ * ayrı puanlar.
+ * @param {string} html
+ * @param {string} [expectedSchemaType]
+ * @returns {{
+ *   score:number,
+ *   expectedType:string,
+ *   expectedSource:string,
+ *   acceptedTypes:string[],
+ *   detectedTypes:string[],
+ *   matchedType:string|null,
+ *   matchQuality:number,
+ *   missingRecommendedProperties:string[]
+ * }}
+ */
+export function assessJsonLdSchema(html, expectedSchemaType) {
+  const blocks = extractJsonLdBlocks(html);
+  const nodes = flattenTypedNodes(blocks);
+  let accumulated = 0;
+
+  for (const slot of UNIVERSAL_SCHEMA_SLOTS) {
+    accumulated += scoreNode(bestExactNode(nodes, slot.type, slot.properties), slot.properties) * slot.weight;
+  }
+
+  const sector = resolveSectorProfile(nodes, expectedSchemaType);
+  const match = bestSectorNode(nodes, sector.expectedType, sector.profile);
+  accumulated += scoreNode(match.node, sector.profile.properties, match.matchQuality) * 50;
+
+  const missingRecommendedProperties = match.node
+    ? sector.profile.properties.filter((key) => propertyCompleteness(match.node, [key]) === 0)
+    : [...sector.profile.properties];
+
+  return {
+    score: round2(clamp(accumulated)),
+    expectedType: sector.expectedType,
+    expectedSource: sector.expectedSource,
+    acceptedTypes: [...sector.profile.acceptedTypes],
+    detectedTypes: [...new Set(nodes.flatMap(readTypes))],
+    matchedType: match.matchedType,
+    matchQuality: match.matchQuality,
+    missingRecommendedProperties,
+  };
+}
+
+export function jsonLdSchemaDepth(html, expectedSchemaType) {
+  return assessJsonLdSchema(html, expectedSchemaType).score;
 }
 
 /**
@@ -262,19 +444,22 @@ export function semanticFluffDensity(html) {
  * Compute the full deterministic GEO report for a page.
  * @param {string} url
  * @param {string} rawHtml
+ * @param {{ expectedSchemaType?:string }} [options]
  * @returns {{
  *   url: string,
  *   kpis: { jsonLdSchemaDepth:number, llmScannabilityIndex:number, semanticFluffDensity:number },
  *   weights: { jsonLdSchemaDepth:number, llmScannabilityIndex:number, semanticFluffDensity:number },
+ *   schemaAssessment: object,
  *   globalScore: number,
  *   grade: string
  * }}
  */
-export function calculateGeoScore(url, rawHtml) {
+export function calculateGeoScore(url, rawHtml, options = {}) {
   const html = typeof rawHtml === 'string' ? rawHtml : '';
+  const schemaAssessment = assessJsonLdSchema(html, options.expectedSchemaType);
 
   const kpis = {
-    jsonLdSchemaDepth: jsonLdSchemaDepth(html),
+    jsonLdSchemaDepth: schemaAssessment.score,
     llmScannabilityIndex: llmScannabilityIndex(html),
     semanticFluffDensity: semanticFluffDensity(html),
   };
@@ -298,6 +483,7 @@ export function calculateGeoScore(url, rawHtml) {
     url: typeof url === 'string' ? url : '',
     kpis,
     weights,
+    schemaAssessment,
     globalScore,
     grade: gradeFromScore(globalScore),
   };

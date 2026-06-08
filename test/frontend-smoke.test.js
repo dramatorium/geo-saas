@@ -73,6 +73,8 @@ test('technical readiness and real AI visibility are presented as separate metri
   assert.match(app, /<details class="performance-details/, 'performance score must expand to reveal its components');
   assert.match(app, /Skoru oluşturan ölçümleri görmek için tıklayın/, 'expand interaction must be discoverable');
   assert.match(app, /Eksik ölçüm — genel yüzde yayınlanmadı/, 'dashboard must flag incomplete engine coverage');
+  assert.match(app, /businessType: tenant\.businessType/, 'tenant readiness audit must include the expected sector schema');
+  assert.match(landing, /Sektöre uygun schema/, 'public readiness audit must explain sector-aware schema scoring');
 });
 
 test('onboarding offers a broad sector catalog while allowing custom sectors', () => {

@@ -9,7 +9,7 @@
 import axios from 'axios';
 import { AppError } from '../middleware/errorHandler.js';
 import { calculateGeoScore } from '../services/geoScoringEngine.js';
-import boostEngine from '../services/boostEngine.js';
+import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
 import { assertPublicHttpUrl } from '../services/ssrfGuard.js';
 
 /**
@@ -17,7 +17,13 @@ import { assertPublicHttpUrl } from '../services/ssrfGuard.js';
  * @param {object} body
  * @param {object} [opts]
  * @param {boolean} [opts.requireUrl=true]
- * @returns {{ companyName:string, industryKeywords:string[], websiteUrl:string }}
+ * @returns {{
+ *   companyName:string,
+ *   industryKeywords:string[],
+ *   websiteUrl:string,
+ *   businessType:string,
+ *   sector:string
+ * }}
  */
 function validateBody(body, opts = {}) {
   const requireUrl = opts.requireUrl !== false;
@@ -25,6 +31,8 @@ function validateBody(body, opts = {}) {
 
   const companyName = typeof data.companyName === 'string' ? data.companyName.trim() : '';
   const websiteUrl = typeof data.websiteUrl === 'string' ? data.websiteUrl.trim() : '';
+  const businessType = typeof data.businessType === 'string' ? data.businessType.trim() : '';
+  const sector = typeof data.sector === 'string' ? data.sector.trim() : '';
 
   let industryKeywords = data.industryKeywords;
   if (typeof industryKeywords === 'string') {
@@ -56,7 +64,7 @@ function validateBody(body, opts = {}) {
     }
   }
 
-  return { companyName, industryKeywords, websiteUrl };
+  return { companyName, industryKeywords, websiteUrl, businessType, sector };
 }
 
 /**
@@ -104,7 +112,13 @@ async function fetchHtml(websiteUrl) {
  * Runs the deterministic GEO scoring engine against the target website.
  */
 export async function auditHandler(req, res) {
-  const { companyName, industryKeywords, websiteUrl } = validateBody(req.body);
+  const {
+    companyName,
+    industryKeywords,
+    websiteUrl,
+    businessType,
+    sector,
+  } = validateBody(req.body);
 
   // SSRF koruması: oturumsuz/public uç; iç ağ adresleri çekilemez.
   try {
@@ -114,7 +128,14 @@ export async function auditHandler(req, res) {
   }
 
   const { html, fetched, note } = await fetchHtml(websiteUrl);
-  const report = calculateGeoScore(websiteUrl, html);
+  const sectorSignals = [sector, ...industryKeywords].filter(Boolean);
+  const inferredSchemaType = sectorSignals.length ? resolveSchemaType(sectorSignals) : '';
+  const expectedSchemaType = businessType && businessType !== 'Organization'
+    ? businessType
+    : inferredSchemaType && inferredSchemaType !== 'Organization'
+      ? inferredSchemaType
+      : businessType || undefined;
+  const report = calculateGeoScore(websiteUrl, html, { expectedSchemaType });
 
   res.status(200).json({
     error: false,

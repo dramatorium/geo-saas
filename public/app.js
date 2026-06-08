@@ -2133,6 +2133,8 @@ async function loadReadinessScore(tenant, visibilityScore, trustSignalScore, wei
       body: {
         websiteUrl: tenant.url,
         companyName: tenant.name,
+        businessType: tenant.businessType || '',
+        sector: tenant.sector || '',
         industryKeywords: Array.isArray(tenant.industryKeywords) ? tenant.industryKeywords : [],
       },
     });

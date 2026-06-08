@@ -174,13 +174,13 @@
               <div class="text-sm font-semibold text-white mb-1">Teknik AI Hazırlık Skoru</div>
               <div class="kpi" data-kpi="schema">
                 <div class="flex justify-between text-xs mb-1">
-                  <span class="text-slate-300">Yapılandırılmış veri (Schema)</span>
+                  <span class="text-slate-300">Sektöre uygun schema</span>
                   <span class="kpi-val font-mono text-sky-300">--</span>
                 </div>
                 <div class="h-2 rounded-full bg-white/5 overflow-hidden">
                   <div class="kpi-bar h-full bg-sky-400 rounded-full transition-all duration-700" style="width:0%"></div>
                 </div>
-                <p class="text-[11px] text-slate-500 mt-1">AI'ın işletmeni tanıması için gereken JSON-LD verisi.</p>
+                <p class="text-[11px] text-slate-500 mt-1">Organization/WebSite ve işletme türüne uygun JSON-LD varlığı.</p>
               </div>
               <div class="kpi" data-kpi="scan">
                 <div class="flex justify-between text-xs mb-1">
@@ -357,8 +357,12 @@
             throw new Error(data.message || 'İstek başarısız (' + res.status + ')');
           }
           renderScore(data.report, data.fetched);
+          const schema = data.report.schemaAssessment;
+          const schemaNote = schema?.expectedType
+            ? ' Beklenen sektör şeması: ' + schema.expectedType + (schema.matchedType ? ' · bulunan: ' + schema.matchedType : ' · bulunamadı')
+            : '';
           els.auditMeta.textContent =
-            data.report.url + ' • ' + (data.fetched ? 'Canlı sayfa analiz edildi.' : (data.note || 'Sayfa çekilemedi.'));
+            data.report.url + ' • ' + (data.fetched ? 'Canlı sayfa analiz edildi.' : (data.note || 'Sayfa çekilemedi.')) + schemaNote;
           setStatus(
             data.fetched
               ? 'Teknik hazırlık taraması tamam — skor ' + data.report.globalScore + '/100.'
