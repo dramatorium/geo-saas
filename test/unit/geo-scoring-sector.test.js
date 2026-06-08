@@ -104,7 +104,12 @@ test('schema.org family subtypes are recognized as their sector profile', () => 
     telephone: '+90 464 000 00 00',
     areaServed: 'Rize',
   };
-  const html = schemaHtml([organization, website, housePainter]);
+  const html = schemaHtml([
+    organization,
+    website,
+    housePainter,
+    { '@type': 'Service', name: 'Boya ve dekorasyon hizmeti' },
+  ]);
   const provided = assessJsonLdSchema(html, 'ProfessionalService');
   const detected = assessJsonLdSchema(html);
 

@@ -298,8 +298,9 @@ function resolveSectorProfile(nodes, expectedSchemaType) {
   }
 
   const detectedTypes = nodes.flatMap(readTypes);
+  const genericTypes = new Set(['Organization', 'WebSite', 'Service', 'LocalBusiness']);
   const detected = detectedTypes.find((type) => (
-    type !== 'Organization' && type !== 'WebSite' && SECTOR_SCHEMA_PROFILES[type]
+    !genericTypes.has(type) && SECTOR_SCHEMA_PROFILES[type]
   ));
   if (detected) {
     return { expectedType: detected, expectedSource: 'detected', profile: SECTOR_SCHEMA_PROFILES[detected] };
@@ -308,6 +309,12 @@ function resolveSectorProfile(nodes, expectedSchemaType) {
   if (aliased) {
     const expectedType = SECTOR_TYPE_ALIASES[aliased];
     return { expectedType, expectedSource: 'detected', profile: SECTOR_SCHEMA_PROFILES[expectedType] };
+  }
+  const generic = detectedTypes.find((type) => (
+    (type === 'Service' || type === 'LocalBusiness') && SECTOR_SCHEMA_PROFILES[type]
+  ));
+  if (generic) {
+    return { expectedType: generic, expectedSource: 'detected', profile: SECTOR_SCHEMA_PROFILES[generic] };
   }
   return {
     expectedType: 'Organization',
