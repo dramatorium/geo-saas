@@ -37,7 +37,12 @@ async function api(path, { method = 'GET', body, auth = true } = {}) {
   let data = null;
   try { data = await res.json(); } catch { /* boş gövde olabilir */ }
   if (res.status === 401 && auth) { store.clear(); location.hash = '#/login'; throw new Error('Oturum süresi doldu, tekrar giriş yapın.'); }
-  if (!res.ok) throw new Error(data?.message || `İstek başarısız (HTTP ${res.status})`);
+  if (!res.ok) {
+    const error = new Error(data?.message || `İstek başarısız (HTTP ${res.status})`);
+    error.status = res.status;
+    error.code = data?.code || null;
+    throw error;
+  }
   return data;
 }
 
@@ -710,7 +715,7 @@ function renderAuth(mode = 'login') {
           ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs text-gray-400 leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="#/sozlesme" target="_blank" class="text-cyan-300 hover:text-cyan-200">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>`}
           <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
         </form>
-        ${isLogin ? '<div class="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2"><a href="#/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a><a href="#/resend-verification" class="text-sm text-cyan-300 hover:text-cyan-200">Doğrulama e-postasını yeniden gönder</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekir.</div>'}
+        ${isLogin ? '<div class="mt-4 text-center"><a href="#/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a></div><div id="loginVerifyHint" class="hidden mt-3 text-center text-sm"><span class="text-amber-300">E-postanız henüz doğrulanmamış.</span> <a href="#/resend-verification" class="text-cyan-300 hover:text-cyan-200 underline">Doğrulama e-postasını yeniden gönder</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekir.</div>'}
       </div>
   `);
 
@@ -748,6 +753,10 @@ function renderAuth(mode = 'login') {
       location.hash = '#/dashboard';
     } catch (err) {
       toast(err.message, 'error');
+      // Doğrulanmamış e-postayla giriş denemesi (403) -> "yeniden gönder" ipucunu göster.
+      if (isLogin && (err.status === 403 || err.code === 'EMAIL_NOT_VERIFIED')) {
+        $('#loginVerifyHint')?.classList.remove('hidden');
+      }
       btn.disabled = false; btn.textContent = isLogin ? 'Giriş yap' : 'Hesap oluştur';
     }
   };
