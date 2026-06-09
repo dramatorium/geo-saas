@@ -29,6 +29,7 @@ import {
   notFoundHandler,
   registerProcessGuards,
 } from './middleware/errorHandler.js';
+import securityHeaders from './middleware/securityHeaders.js';
 import { initSentry } from './services/observability/sentry.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -44,6 +45,14 @@ initSentry('api');
 registerProcessGuards();
 
 const app = express();
+
+// Caddy reverse-proxy'sinin (1 hop) arkasındayız: gerçek istemci IP'sini
+// X-Forwarded-For'dan al. Yoksa req.ip = Caddy IP olur → IP-tabanlı rate limit
+// (login/audit brute-force) tüm istekleri tek anahtara toplar (bozuk/bypass).
+app.set('trust proxy', 1);
+
+// Güvenlik başlıkları (helmet) — clickjacking/nosniff/HSTS vb. EN ÖNCE uygula.
+app.use(securityHeaders);
 
 // 3. Core middleware.
 app.use(express.json({ limit: '1mb' }));
