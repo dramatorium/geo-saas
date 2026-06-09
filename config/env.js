@@ -81,6 +81,15 @@ const SCHEMA = {
     min: 5,
     max: 60 * 24,
   },
+  // Operasyonel /deep health endpoint'i için paylaşılan gizli token. Boşsa token
+  // erişimi kapalıdır ve /deep yalnız ADMIN JWT ile görülebilir (asla public
+  // değil). Ops monitör/script'leri X-Health-Token başlığıyla bunu gönderir.
+  HEALTH_CHECK_TOKEN: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+    minLength: 16,
+  },
   SIGNUP_STARTER_CREDITS: {
     type: 'number',
     required: false,

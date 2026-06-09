@@ -51,7 +51,7 @@ do_deploy() {
 do_health() {
   printf "${C_CY}» Sunucu sağlığı${C_OF}\n\n"
   echo "health:"; curl -s -m 10 "$API/api/health"; echo ""
-  echo ""; echo "deep health:"; curl -s -m 10 "$API/api/v1/health/deep" | sed 's/,/,\n  /g'
+  echo ""; echo "deep health:"; curl -s -m 10 ${GEO_HEALTH_TOKEN:+-H "X-Health-Token: $GEO_HEALTH_TOKEN"} "$API/api/v1/health/deep" | sed 's/,/,\n  /g'
   echo ""; pause
 }
 

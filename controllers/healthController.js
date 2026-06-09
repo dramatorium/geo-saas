@@ -1,7 +1,9 @@
 /**
- * Health Controller — derin sistem telemetrisi.
+ * Health Controller.
  *
- * GET /api/v1/health/deep
+ * GET /api/v1/health/live  (PUBLIC) — süreç ayakta mı? Bağımlılıklara dokunmaz,
+ *   iç bilgi sızdırmaz. Load balancer / uptime monitörü içindir.
+ * GET /api/v1/health/deep  (KORUMALI — bkz. middleware/healthAuth.js)
  *   database   : Prisma $queryRaw ile DB bağlantısı
  *   redis      : Redis PING (kuyruk erişilebilirliği)
  *   queueLag   : BullMQ bekleyen iş sayıları
@@ -84,6 +86,11 @@ function withTimeout(promise) {
   ]);
 }
 
+/** Public liveness — yalnızca sürecin ayakta olduğunu bildirir (iç bilgi yok). */
+export function liveness(req, res) {
+  res.status(200).json({ status: 'ok', service: 'geo-saas', timestamp: new Date().toISOString() });
+}
+
 export async function deepHealth(req, res) {
   const [database, redis, queueLag, geminiStatus] = await Promise.all([
     withTimeout(checkDatabase()),
@@ -100,4 +107,4 @@ export async function deepHealth(req, res) {
   });
 }
 
-export default { deepHealth };
+export default { deepHealth, liveness };

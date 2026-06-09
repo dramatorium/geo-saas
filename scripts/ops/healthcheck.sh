@@ -43,7 +43,16 @@ for service in $required_services; do
 done
 
 curl -fsS -m 10 "$API_URL/api/health" >/dev/null || fail "public health endpoint cevap vermiyor"
-curl -fsS -m 15 "$API_URL/api/v1/health/deep" >/dev/null || fail "deep health endpoint sagliksiz"
+
+# /deep artik korumali: X-Health-Token gerekli. Token ayarliysa kontrol et,
+# degilse atla (yanlis alarm uretme; public liveness zaten dogrulandi).
+HEALTH_TOKEN="${GEO_HEALTH_TOKEN:-}"
+if [ -n "$HEALTH_TOKEN" ]; then
+  curl -fsS -m 15 -H "X-Health-Token: $HEALTH_TOKEN" "$API_URL/api/v1/health/deep" >/dev/null \
+    || fail "deep health endpoint sagliksiz"
+else
+  log "deep health atlandi (GEO_HEALTH_TOKEN ayarli degil)"
+fi
 
 if [ -n "${HEALTHCHECK_PING_URL:-}" ]; then
   curl -fsS -m 5 "$HEALTHCHECK_PING_URL" >/dev/null 2>&1 || true

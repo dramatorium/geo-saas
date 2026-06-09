@@ -98,7 +98,7 @@ POST /api/tenants/:id/scan → citation-scanner-queue → gemini+detect → Cita
 | **Competitor engine** | `POST /api/tenants/:id/compare {competitors:[…]}` → rakip light-audit + Visibility Gap → `ComparisonMetric` |
 | **Rate limiting (Redis)** | edge 5000/dk · dashboard 100/dk (JWT başına) · onboarding 5/dk |
 | **RBAC** | `POST /api/auth/login` → JWT · `POST /api/auth/users` (ADMIN) · `/api/dashboard` JWT korumalı, CLIENT yalnız kendi tenant'ı (ADMIN hepsi) |
-| **Deep health** | `GET /api/v1/health/deep` → database · redis · queueLag · geminiStatus (her biri zaman-aşımı korumalı, asla asılmaz) |
+| **Health** | public liveness `GET /api/v1/health/live` (+ legacy `/api/health`) · **korumalı** `GET /api/v1/health/deep` → database · redis · queueLag · geminiStatus (X-Health-Token veya ADMIN JWT; her kontrol zaman-aşımı korumalı, asla asılmaz) |
 
 **Auth akışı:** `POST /api/auth/login {email,password}` → `{token}` → `Authorization: Bearer <token>` ile `/api/dashboard`. İlk ADMIN kullanıcıyı bir seed script veya `prisma studio` ile oluşturun.
 
