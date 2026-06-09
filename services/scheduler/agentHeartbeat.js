@@ -23,6 +23,7 @@ import { refreshTenantSemantics } from '../analytics/pythonBridge.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import { sendPilotWeeklyEmail } from '../growth/pilotEmail.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
+import { syncTenantGscIndex } from '../gsc/sync.js';
 import { withLock } from '../queue/distributedLock.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
@@ -82,6 +83,8 @@ export async function runWeeklyHeartbeat() {
     // 3 + 4) Her tenant için içerik-boşluğu skorunu tazele -> trend tespiti -> Türkçe rapor.
     //    refreshTenantSemantics asla fırlatmaz (Python/scrape kapalıysa fallback).
     for (const tenant of tenants) {
+      // GSC index durumunu tazele (bağlı + yapılandırılmışsa; asla fırlatmaz).
+      await syncTenantGscIndex(tenant.id);
       await refreshTenantSemantics(tenant.id);
       await detectAndAct(tenant.id);
       await generateWeeklyReport(tenant.id);

@@ -15,10 +15,11 @@ import prisma from '../services/db/prisma.js';
 import env from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 import logger from '../services/logger.js';
-import { isEncryptionConfigured, encryptSecret, decryptSecret } from '../services/crypto/secretBox.js';
+import { isEncryptionConfigured, encryptSecret } from '../services/crypto/secretBox.js';
 import * as oauth from '../services/gsc/oauth.js';
 import * as gsc from '../services/gsc/client.js';
 import { gscSignal } from '../services/gsc/signal.js';
+import { syncTenantGscIndex } from '../services/gsc/sync.js';
 
 const STATE_TTL = '10m';
 
@@ -125,33 +126,19 @@ export async function gscStatus(req, res) {
 }
 
 export async function gscSync(req, res) {
-  if (!gscReady()) throw new AppError('Search Console yapılandırılmamış.', 503);
   const { tenantId } = req.params;
-  const conn = await prisma.gscConnection.findUnique({ where: { tenantId } });
-  if (!conn) throw new AppError('Önce Search Console bağlanmalı.', 404);
-  if (!conn.propertyUrl) throw new AppError('Bağlı bir property yok; yeniden bağlanın.', 409);
-
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
-  const urls = gsc.tenantInspectionUrls(tenant);
-
-  let summary = null;
-  let status = 'CONNECTED';
-  let lastError = null;
-  try {
-    const refreshToken = decryptSecret(conn.refreshTokenEnc);
-    summary = await gsc.fetchIndexSummary({ refreshToken, siteUrl: conn.propertyUrl, urls });
-  } catch (err) {
-    status = 'ERROR';
-    lastError = (err.message || 'bilinmeyen hata').slice(0, 240);
+  const result = await syncTenantGscIndex(tenantId);
+  if (!result.ok) {
+    const map = {
+      not_configured: [503, 'Search Console yapılandırılmamış.'],
+      not_connected: [404, 'Önce Search Console bağlanmalı.'],
+      no_property: [409, 'Bağlı bir property yok; yeniden bağlanın.'],
+      error: [502, `Search Console senkron hatası: ${result.error || ''}`.trim()],
+    };
+    const [status, message] = map[result.reason] || [500, 'Senkron başarısız.'];
+    throw new AppError(message, status);
   }
-
-  await prisma.gscConnection.update({
-    where: { tenantId },
-    data: { lastResult: summary || conn.lastResult, lastSyncedAt: new Date(), status, lastError },
-  });
-
-  if (lastError) throw new AppError(`Search Console senkron hatası: ${lastError}`, 502);
-  res.status(200).json({ error: false, summary, signal: gscSignal(summary, { connected: true }) });
+  res.status(200).json({ error: false, summary: result.summary, signal: gscSignal(result.summary, { connected: true }) });
 }
 
 export async function gscDisconnect(req, res) {

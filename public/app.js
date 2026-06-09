@@ -2183,6 +2183,8 @@ async function renderQueryManager(id) {
 }
 
 async function renderTenant(id) {
+  id = String(id).split(/[?#]/)[0]; // #/tenant/:id?gsc=... → temiz id
+  const gscReturn = hashParams().get('gsc');
   chrome(true); refreshCredits();
   view().innerHTML = `<a href="#/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a><div class="mt-4">${spinner()}</div>`;
 
@@ -2255,6 +2257,8 @@ async function renderTenant(id) {
 
     ${insights?.headline ? `<div class="glass rounded-2xl p-5 mb-6"><div class="text-sm font-semibold text-white mb-1">${esc(insights.headline)}</div><div class="text-sm text-gray-400">${esc(insights.recommendation || '')}</div></div>` : ''}
 
+    <div id="gscPanel"></div>
+
     ${coachingPanel(insights?.coaching)}
 
     <div class="grid sm:grid-cols-2 gap-4">
@@ -2294,6 +2298,97 @@ async function renderTenant(id) {
     trustSignalScore,
     insights?.performanceScoreConfig?.weights
   );
+
+  // GSC: callback dönüşünde bilgilendir + URL'den parametreyi temizle (tekrar toast olmasın).
+  if (gscReturn) {
+    const msgs = {
+      connected: ['Search Console bağlandı.', 'ok'],
+      noproperty: ['Bağlandı ama bu sitenin Search Console property’si bulunamadı. Doğru Google hesabıyla mı girdiniz?', 'error'],
+      norefresh: ['Google izni tamamlanamadı (yenileme jetonu gelmedi). Lütfen tekrar deneyin.', 'error'],
+      error: ['Search Console bağlanamadı.', 'error'],
+    };
+    const [m, k] = msgs[gscReturn] || [];
+    if (m) toast(m, k);
+    history.replaceState(null, '', `#/tenant/${id}`);
+  }
+  // GSC paneli Redis/dış API'ye bağlı + opsiyonel → tembel yükle (ana render'ı bloklamaz).
+  loadGscPanel(id);
+}
+
+const GSC_SEV = {
+  critical: 'text-red-300 bg-red-500/10 border-red-500/30',
+  warning: 'text-amber-300 bg-amber-500/10 border-amber-500/30',
+  good: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30',
+  info: 'text-gray-300 bg-white/5 border-white/10',
+};
+
+function gscPanelHtml(s) {
+  const signal = s?.signal || {};
+  const sev = GSC_SEV[signal.severity] || GSC_SEV.info;
+  const summary = s?.summary;
+  const head = `<div class="flex items-center justify-between gap-3 mb-3">
+      <div class="text-sm font-semibold text-white">Google Search Console <span class="text-[11px] text-gray-500">· index durumu</span></div>
+      ${s?.connected ? `<span class="shrink-0 text-[11px] rounded px-2 py-0.5 ${sev}">${esc(signal.title || '')}</span>` : ''}
+    </div>`;
+
+  if (!s?.connected) {
+    return `<div class="glass rounded-2xl p-5 mb-6">
+      ${head}
+      <div class="text-sm text-gray-400 mb-3">${esc(signal.detail || 'Search Console’u bağlayarak sayfalarının Google’da indexlenip indexlenmediğini gör — index dışı sayfa AI tarafından da alıntılanamaz.')}</div>
+      ${s?.lastError ? `<div class="text-xs text-amber-300 bg-amber-500/10 rounded-lg px-3 py-2 mb-3">${esc(s.lastError)}</div>` : ''}
+      <button data-gsc-connect class="btn text-sm bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-200 px-4 py-2 rounded-lg">Search Console bağla</button>
+    </div>`;
+  }
+
+  const indexed = summary ? `${summary.indexed}/${summary.checked} sayfa indexli` : 'Henüz senkronlanmadı';
+  const problems = Array.isArray(summary?.problems) ? summary.problems : [];
+  return `<div class="glass rounded-2xl p-5 mb-6">
+    ${head}
+    ${signal.detail ? `<div class="rounded-xl border px-3 py-2 mb-3 ${sev}"><div class="text-sm">${esc(signal.detail)}</div></div>` : ''}
+    <div class="flex flex-wrap items-center gap-2 text-xs text-gray-400 mb-3">
+      <span class="truncate max-w-[260px]">${esc(s.propertyUrl || '—')}</span><span>·</span><span>${esc(indexed)}</span>
+      ${s.lastSyncedAt ? `<span>· son: ${dateTR(s.lastSyncedAt)}</span>` : ''}
+    </div>
+    ${problems.length ? `<div class="space-y-1 mb-3">${problems.slice(0, 5).map((p) => `<div class="text-xs flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.url)}</span><span class="text-amber-300 shrink-0">${esc(p.coverageState || p.verdict || '')}</span></div>`).join('')}</div>` : ''}
+    <div class="flex gap-2">
+      <button data-gsc-sync class="btn text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg">Şimdi senkronla</button>
+      <button data-gsc-disconnect class="btn text-xs bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 text-gray-300 hover:text-red-200 px-3 py-1.5 rounded-lg">Bağlantıyı kaldır</button>
+    </div>
+  </div>`;
+}
+
+function wireGscPanel(host, id) {
+  host.querySelector('[data-gsc-connect]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Yönlendiriliyor…';
+    try {
+      const { consentUrl } = await api(`/api/v1/gsc/${encodeURIComponent(id)}/connect`);
+      window.location.href = consentUrl; // tarayıcıyı Google onayına gönder
+    } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Search Console bağla'; }
+  });
+  host.querySelector('[data-gsc-sync]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget; const old = btn.textContent; btn.disabled = true; btn.textContent = 'Senkronlanıyor…';
+    try { await api(`/api/v1/gsc/${encodeURIComponent(id)}/sync`, { method: 'POST' }); toast('Index durumu güncellendi.', 'ok'); await loadGscPanel(id); }
+    catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = old; }
+  });
+  host.querySelector('[data-gsc-disconnect]')?.addEventListener('click', async (e) => {
+    if (!window.confirm('Search Console bağlantısı kaldırılsın mı?')) return;
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Kaldırılıyor…';
+    try { await api(`/api/v1/gsc/${encodeURIComponent(id)}`, { method: 'DELETE' }); toast('Bağlantı kaldırıldı.', 'ok'); await loadGscPanel(id); }
+    catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Bağlantıyı kaldır'; }
+  });
+}
+
+// GSC opsiyonel + dış API'ye bağlı: ana render'ı bloklamasın diye tembel yüklenir.
+// Yapılandırılmamışsa (operatör OAuth kurmadı) panel sessizce gizlenir.
+async function loadGscPanel(id) {
+  const host = $('#gscPanel');
+  if (!host) return;
+  let s;
+  try { s = await api(`/api/v1/gsc/${encodeURIComponent(id)}/status`); }
+  catch { host.innerHTML = ''; return; }
+  if (!s || !s.configured) { host.innerHTML = ''; return; }
+  host.innerHTML = gscPanelHtml(s);
+  wireGscPanel(host, id);
 }
 
 function performanceMetric(label, value, hint) {
