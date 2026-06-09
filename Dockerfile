@@ -8,7 +8,8 @@ RUN apt-get update \
 
 WORKDIR /app
 
-# Bağımlılıklar (prisma CLI dahil -> generate + db push için tam kurulum)
+# Bağımlılıklar (prisma CLI devDependency'de → generate + migrate deploy için
+# tam kurulum gerekir; bu yüzden npm ci NODE_ENV=production'dan ÖNCE çalışır).
 COPY package*.json ./
 RUN npm ci
 
@@ -16,7 +17,13 @@ RUN npm ci
 COPY . .
 RUN npx prisma generate
 
+# Non-root çalıştırma: node:22-slim'de hazır 'node' (uid 1000) kullanıcısı var.
+# /app sahipliğini ona devret — runtime'da config/mockStore.json yazımı ve
+# açılışta `npx prisma migrate deploy` (node_modules/.bin) için gerekli.
+RUN chown -R node:node /app
+
 ENV NODE_ENV=production
+USER node
 EXPOSE 3000
 
 # Varsayılan: API. Worker docker-compose'da komutu override eder.

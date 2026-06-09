@@ -15,10 +15,25 @@ RUN pip install --no-cache-dir \
 
 COPY . .
 
-# Modelleri build sırasında indir + cache'le (ilk istekte ~900MB indirme/bekleme yok).
+# Non-root çalıştırma: appuser (uid 1000). HOME=/app → HF/torch/sentence-
+# transformers model cache'i /app/.cache altına yazılır (root'un ev dizinine
+# değil), böylece build'de inen modeller runtime'da non-root kullanıcıyla
+# OKUNABİLİR. pip kurulumu yukarıda root olarak yapıldı (site-packages).
+ENV HOME=/app \
+    HF_HOME=/app/.cache/huggingface \
+    SENTENCE_TRANSFORMERS_HOME=/app/.cache/sentence-transformers \
+    XDG_CACHE_HOME=/app/.cache \
+    TOKENIZERS_PARALLELISM=false \
+    HF_HUB_DISABLE_TELEMETRY=1
+RUN useradd -u 1000 -M -s /usr/sbin/nologin appuser \
+    && mkdir -p /app/.cache \
+    && chown -R 1000:1000 /app
+USER 1000
+
+# Modelleri build sırasında (appuser olarak) indir → /app/.cache'e yazılır,
+# runtime'da aynı kullanıcı/HOME ile cache HIT (ilk istekte ~900MB indirme yok).
 # Build host'unda ~2GB RAM gerekir.
 RUN python -c "import nlp; print('models:', nlp.warm_up())"
 
-ENV TOKENIZERS_PARALLELISM=false HF_HUB_DISABLE_TELEMETRY=1
 EXPOSE 8000
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

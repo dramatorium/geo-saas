@@ -34,3 +34,30 @@ find "$BACKUP_DIR" -type f -name 'geosaas-db-*.sql.gz' -mtime +"$KEEP_DAYS" -del
 
 size="$(du -h "$target" | awk '{print $1}')"
 echo "OK: $target ($size)"
+
+# --- Sunucu DIŞI (off-site) kopya — DR için. env ile yapilandirilir; ikisi de
+#     bossa atlanir (yerel yedek yine de alindi). rclone tercih edilir (S3/B2/
+#     GDrive vb.), alternatif rsync hedefi. Hata: uyari + (varsa) alert ping;
+#     yerel yedek BASARILI sayilir, exit 0.
+offsite="atlandi (yapilandirilmamis)"
+if [ -n "${GEO_BACKUP_RCLONE_REMOTE:-}" ]; then
+  if command -v rclone >/dev/null 2>&1 && rclone copy --no-traverse "$target" "$GEO_BACKUP_RCLONE_REMOTE"; then
+    offsite="OK (rclone -> $GEO_BACKUP_RCLONE_REMOTE)"
+  else
+    offsite="BASARISIZ (rclone)"
+  fi
+elif [ -n "${GEO_BACKUP_RSYNC_DEST:-}" ]; then
+  if rsync -aq -e "ssh -o StrictHostKeyChecking=accept-new" "$target" "$GEO_BACKUP_RSYNC_DEST"; then
+    offsite="OK (rsync -> $GEO_BACKUP_RSYNC_DEST)"
+  else
+    offsite="BASARISIZ (rsync)"
+  fi
+fi
+
+case "$offsite" in
+  BASARISIZ*)
+    echo "UYARI: off-site yedek $offsite" >&2
+    [ -n "${HEALTHCHECK_FAIL_URL:-}" ] && curl -fsS -m 5 "$HEALTHCHECK_FAIL_URL" >/dev/null 2>&1 || true
+    ;;
+  *) echo "off-site: $offsite" ;;
+esac

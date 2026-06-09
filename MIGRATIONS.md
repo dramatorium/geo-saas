@@ -9,16 +9,17 @@ alınamaz; kırıcı değişiklikte (örn. `User.tenantId → workspaceId`) veri
 Migrate her değişikliği versiyonlu SQL olarak kaydeder; `migrate deploy` ileri-yönlü ve
 tekrarlanabilir uygular.
 
-## Mevcut durum
+## Mevcut durum — ✅ AKTİF (prod `migrate deploy` kullanıyor)
 - Baseline migration: `prisma/migrations/0_init/migration.sql` — mevcut şemanın birebir
   karşılığı (16 tablo, 11 enum, 32 index, 15 FK; `migrate diff --from-empty` ile offline üretildi).
 - **Yerel dev DB baseline'landı** (`0_init` "applied" işaretli; `migrate status` → "up to date").
-- **Prod HENÜZ aktive değil:** `docker-compose.yml`'de api hâlâ `db push` ile açılıyor
-  (davranış değişmedi). Aktivasyon, aşağıdaki 2 adımlı rollout ile yapılır.
-- ⚠️ **db-push ara dönemi:** prod migrate'e geçene kadar yeni şema değişiklikleri
-  (örn. `add_tracked_queries`) prod'a **`db push` ile** gider. Yani prod, `prisma/migrations/`
-  altındaki **TÜM** migration'ları zaten içerir → aktivasyonda 0_init değil, **hepsini**
-  baseline'la (aşağıdaki Adım 1b loop'u bunu yapar).
+- **Prod AKTİVE EDİLDİ:** `docker-compose.yml`'de api açılışta `npx prisma migrate deploy`
+  çalıştırır (artık `db push` YOK). Prod DB baseline'landı; her deploy'da bekleyen
+  migration'lar uygulanır, `0_init` "applied" olduğu için no-op'tur.
+- **Kural:** Prod'da `db push` KULLANILMAZ. Şema değişikliği = yeni migration (aşağıdaki akış).
+  `npm run db:push` yalnız acil yerel kaçış kapısıdır (prod'da drift yaratır).
+- Aşağıdaki "PROD AKTİVASYON RUNBOOK" **tarihsel referanstır** (tek-seferlik rollout tamamlandı);
+  tamamen yeni/boş bir ortam kurarken baseline gerekmez (`migrate deploy` her şeyi `0_init`'ten kurar).
 
 ## Komutlar (package.json)
 | Script | Ne yapar |
@@ -37,7 +38,10 @@ tekrarlanabilir uygular.
 
 ---
 
-## PROD AKTİVASYON RUNBOOK (tek seferlik, 2 adım)
+## PROD AKTİVASYON RUNBOOK (✅ TAMAMLANDI — tarihsel referans)
+
+> Bu 2 adımlı rollout tek seferlik yapıldı ve prod artık `migrate deploy` kullanıyor.
+> Aşağıdakiler yeni bir ortamı baseline'lamak gerekirse referans olsun diye duruyor.
 
 > ⚠️ **Sıra önemli.** Önce baseline, SONRA `migrate deploy`'a geçiş. Baseline'sız geçiş, ilk
 > açılışta `migrate deploy`'un `0_init`'i sıfırdan uygulamaya çalışıp **"relation already exists"**

@@ -21,6 +21,10 @@ services:
     build: .
     image: geosaas-app:latest
     restart: unless-stopped
+    # Image non-root 'node' (uid 1000) olarak çalışır; ayrıca ayrıcalık
+    # yükseltmeyi kapat (least-privilege).
+    security_opt:
+      - no-new-privileges:true
     env_file: .env
     command: sh -c "npx prisma migrate deploy && node server.js"
     depends_on:
@@ -31,6 +35,8 @@ services:
   worker:
     image: geosaas-app:latest
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     env_file: .env
     command: node services/queue/worker.js
     depends_on:
@@ -44,6 +50,9 @@ services:
     build: ./geo-semantic-service
     image: geosaas-semantic:latest
     restart: unless-stopped
+    # Image non-root 'appuser' (uid 1000) olarak çalışır.
+    security_opt:
+      - no-new-privileges:true
     env_file: .env
 
   postgres:

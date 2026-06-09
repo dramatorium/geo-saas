@@ -45,12 +45,19 @@ docker compose up -d --build
 ```
 - İlk build **uzun sürer (~10-20 dk)** — Python NLP modelleri (~900 MB) image'a
   gömülüyor. Build sırasında ~2 GB RAM gerekir.
-- API açılışta şemayı DB'ye uygular (`prisma db push`).
+- API açılışta bekleyen Prisma migration'larını uygular (`prisma migrate deploy`;
+  `db push` DEĞİL — bkz. `MIGRATIONS.md`). Tamamen boş bir DB'de `0_init`'ten kurar.
+- Container'lar **non-root** çalışır (Node `node`/uid 1000, semantic `appuser`/uid 1000;
+  compose'da `no-new-privileges`).
 
 ## 6) Doğrula
 ```bash
-curl -s https://api.DOMAIN.com/api/health          # {"status":"ok",...}
-curl -s https://api.DOMAIN.com/api/v1/health/deep  # db/redis/gemini
+curl -s https://api.DOMAIN.com/api/health             # {"status":"ok",...} (public)
+curl -s https://api.DOMAIN.com/api/v1/health/live     # {"status":"ok",...} (public liveness)
+# /deep KORUMALI (#19): token veya ADMIN JWT gerekir
+curl -s -H "X-Health-Token: $HEALTH_CHECK_TOKEN" https://api.DOMAIN.com/api/v1/health/deep
+# Container'ların non-root olduğunu doğrula (uid 1000 görünmeli, root değil):
+docker compose exec api id && docker compose exec worker id && docker compose exec semantic id
 ```
 Tarayıcı: **https://api.DOMAIN.com/app.html** → panel açılmalı.
 
@@ -94,6 +101,24 @@ scripts/ops/install-cron.sh     # günlük backup + 5 dk healthcheck cron'u
 Yedekler varsayılan olarak `/opt/geo-saas/backups/` altında 14 gün tutulur.
 Harici uptime servisi kullanırsan cron ortamına `HEALTHCHECK_PING_URL` ve
 `HEALTHCHECK_FAIL_URL` eklenebilir.
+
+### Sunucu dışı (off-site) yedek — #20 (DR için önerilir)
+Yalnız yerel disk yedeği, sunucu/disk kaybında veri kaybına açıktır. `backup-db.sh`
+yerel yedeği aldıktan sonra, env ayarlıysa kopyayı **sunucu dışına** yükler:
+```bash
+# rclone (önerilen — önce `rclone config` ile remote tanımla: S3/Backblaze/GDrive…):
+export GEO_BACKUP_RCLONE_REMOTE="b2:geosaas-backups/db"
+# ya da başka sunucuya rsync:
+export GEO_BACKUP_RSYNC_DEST="backup@host:/srv/geosaas-backups/"
+# /deep monitörü (#19) ve off-site hata pingi için:
+export GEO_HEALTH_TOKEN="$HEALTH_CHECK_TOKEN"   # .env'deki HEALTH_CHECK_TOKEN ile aynı
+export HEALTHCHECK_FAIL_URL="https://..."        # opsiyonel
+
+# Bu değişkenler ortamdayken cron'u yeniden kur (cron satırlarına gömülür):
+scripts/ops/install-cron.sh
+```
+Off-site başarısızsa yerel yedek yine geçerli sayılır; uyarı log'lanır ve
+`HEALTHCHECK_FAIL_URL` varsa ping atılır.
 
 ## Notlar
 - **Veri** Docker volume'lerinde (`pgdata`, `redisdata`) — `down` veri silmez.
