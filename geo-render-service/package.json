@@ -1,0 +1,14 @@
+{
+  "name": "geo-render-service",
+  "private": true,
+  "version": "1.0.0",
+  "description": "GEO SaaS — izole headless render mikroservisi (Playwright/Chromium)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "playwright": "1.49.1"
+  }
+}

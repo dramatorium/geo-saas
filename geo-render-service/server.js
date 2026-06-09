@@ -1,0 +1,128 @@
+/**
+ * GEO SaaS — izole headless render servisi (Playwright/Chromium).
+ *
+ * POST /render { "url": "https://site.com" } -> { html, status, finalUrl }
+ *   - URL SSRF-guard'lı (özel IP/host reddedilir; alt-kaynaklar da denetlenir).
+ *   - Tek paylaşımlı Chromium + concurrency=1 kuyruğu -> RAM tavanı net.
+ *   - image/media/font alt-kaynakları abort edilir (RAM + SSRF yüzeyi düşer).
+ * GET /health -> { status: "ok" }
+ *
+ * GÜVENLİK: container postgres/redis ağından izoledir (compose) — page iç IP
+ * istese bile veri katmanına ulaşamaz; bu, URL/alt-kaynak guard'ına ek savunma.
+ */
+
+import http from 'node:http';
+import { chromium } from 'playwright';
+import { assertPublicHttpUrl, isHostAllowed } from './ssrf.js';
+
+const PORT = Number(process.env.PORT) || 3000;
+const NAV_TIMEOUT_MS = Number(process.env.RENDER_NAV_TIMEOUT_MS) || 15_000;
+const IDLE_TIMEOUT_MS = Number(process.env.RENDER_IDLE_TIMEOUT_MS) || 5_000;
+const MAX_BODY = 64 * 1024;
+const MAX_QUEUE = 8;
+const BLOCKED_TYPES = new Set(['image', 'media', 'font']);
+
+let browserPromise = null;
+function getBrowser() {
+  if (!browserPromise) {
+    browserPromise = chromium.launch({
+      // Container'da Chromium iç sandbox'ı çalışmaz (non-root + no-new-privileges);
+      // izolasyonu container/ağ düzeyinde sağlıyoruz.
+      args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+    });
+  }
+  return browserPromise;
+}
+
+// concurrency=1: render'ları seri çalıştır (bellek tavanı). queueDepth ile cap.
+let chain = Promise.resolve();
+let queueDepth = 0;
+function enqueue(task) {
+  queueDepth += 1;
+  const run = chain.then(task, task);
+  chain = run.then(() => {}, () => {}).finally(() => { queueDepth -= 1; });
+  return run;
+}
+
+async function renderOnce(url) {
+  const browser = await getBrowser();
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (compatible; GEO-SaaS-Render/1.0)',
+    javaScriptEnabled: true,
+  });
+  const page = await context.newPage();
+  try {
+    await page.route('**', async (route) => {
+      const req = route.request();
+      let host;
+      let protocol;
+      try {
+        const u = new URL(req.url());
+        host = u.hostname;
+        protocol = u.protocol;
+      } catch {
+        return route.abort();
+      }
+      if (protocol !== 'http:' && protocol !== 'https:') return route.abort();
+      if (BLOCKED_TYPES.has(req.resourceType())) return route.abort(); // ağır kaynak
+      if (!(await isHostAllowed(host))) return route.abort();           // alt-kaynak SSRF
+      return route.continue();
+    });
+
+    const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT_MS });
+    // JS'in oturması için kısa networkidle beklemesi (zaman aşımı tolere edilir).
+    await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => {});
+    const html = await page.content();
+    return { html, status: resp ? resp.status() : 0, finalUrl: page.url() };
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
+function sendJson(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
+  res.end(body);
+}
+
+const server = http.createServer((req, res) => {
+  if (req.method === 'GET' && req.url === '/health') return sendJson(res, 200, { status: 'ok' });
+
+  if (req.method === 'POST' && req.url === '/render') {
+    if (queueDepth >= MAX_QUEUE) return sendJson(res, 503, { error: 'render kuyruğu dolu' });
+    let body = '';
+    let aborted = false;
+    req.on('data', (c) => {
+      body += c;
+      if (body.length > MAX_BODY) { aborted = true; req.destroy(); }
+    });
+    req.on('end', async () => {
+      if (aborted) return;
+      let url;
+      try { url = String(JSON.parse(body).url || ''); } catch { return sendJson(res, 400, { error: 'geçersiz JSON' }); }
+      let safe;
+      try { safe = await assertPublicHttpUrl(url); } catch (e) { return sendJson(res, 400, { error: e.message }); }
+      try {
+        const out = await enqueue(() => renderOnce(safe));
+        sendJson(res, 200, out);
+      } catch (e) {
+        sendJson(res, 502, { error: e.message || 'render hatası' });
+      }
+    });
+    return;
+  }
+
+  sendJson(res, 404, { error: 'not found' });
+});
+
+server.listen(PORT, () => {
+  /* eslint-disable-next-line no-console */
+  console.log(`[render] dinleniyor :${PORT}`);
+});
+
+async function shutdown() {
+  try { const b = await browserPromise; await b?.close(); } catch { /* yoksay */ }
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 3000).unref();
+}
+['SIGINT', 'SIGTERM'].forEach((s) => process.on(s, shutdown));

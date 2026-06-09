@@ -295,6 +295,20 @@ const SCHEMA = {
     min: 500,
     max: 120000,
   },
+  // İzole headless render servisi (geo-render-service). BOŞSA render kapalı:
+  // tüm site çekimleri bugünkü gibi yalnız statik kalır (Faz 2 fallback devre dışı).
+  // Compose'da iç URL: http://render:3000
+  RENDER_SERVICE_URL: {
+    type: 'string',
+    required: false,
+  },
+  RENDER_TIMEOUT_MS: {
+    type: 'number',
+    required: false,
+    default: 20000,
+    min: 1000,
+    max: 60000,
+  },
   ENABLE_TEST_CREDITS: {
     type: 'enum',
     required: false,

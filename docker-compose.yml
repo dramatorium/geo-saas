@@ -30,6 +30,9 @@ services:
     depends_on:
       - postgres
       - redis
+    networks:
+      - default
+      - rendernet
 
   # BullMQ worker + haftalık cron (services/queue/worker.js).
   worker:
@@ -44,6 +47,9 @@ services:
       - postgres
       - redis
       - semantic
+    networks:
+      - default
+      - rendernet
 
   # Python NLP mikroservisi (:8000, modeller image'da gömülü).
   semantic:
@@ -54,6 +60,20 @@ services:
     security_opt:
       - no-new-privileges:true
     env_file: .env
+
+  # İzole headless render servisi (Playwright/Chromium). SADECE 'rendernet'te →
+  # postgres/redis'e ULAŞAMAZ (SSRF blast-radius sınırlı). api/worker JS-shell
+  # sayfaları için çağırır (Faz 2). RAM tavanı + non-root + no-new-privileges.
+  render:
+    build: ./geo-render-service
+    image: geosaas-render:latest
+    restart: unless-stopped
+    init: true
+    mem_limit: 1536m
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - rendernet
 
   postgres:
     image: postgres:16
@@ -76,3 +96,10 @@ volumes:
   redisdata:
   caddy_data:
   caddy_config:
+
+networks:
+  # render servisini api/worker ile paylaşır; postgres/redis (default ağ) dışında
+  # tutar — izolasyon. (Bridge ağ internet egress'i NAT ile sağlar: render dış
+  # siteleri çeker ama veri katmanına erişemez.)
+  rendernet:
+
