@@ -213,6 +213,35 @@ const SCHEMA = {
     required: false,
     default: 'sonar',
   },
+  // Google AI Overviews (SGE) takibi — SerpApi üzerinden bir citation motoru.
+  // Anahtar yoksa motor sessizce atlanır (sahte skor yok). ÜCRETLİ (her sorgu
+  // bir SerpApi araması harcar) — bilinçli aç.
+  SERPAPI_KEY: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  SERPAPI_BASE_URL: {
+    type: 'string',
+    required: false,
+    default: 'https://serpapi.com/search.json',
+  },
+  // Türkçe/Türkiye coğrafi hedefleme (AI Overviews ülke/dile göre değişir).
+  SERPAPI_GOOGLE_DOMAIN: {
+    type: 'string',
+    required: false,
+    default: 'google.com.tr',
+  },
+  SERPAPI_GL: {
+    type: 'string',
+    required: false,
+    default: 'tr',
+  },
+  SERPAPI_HL: {
+    type: 'string',
+    required: false,
+    default: 'tr',
+  },
   // Hangi motorlar etkin: 'auto' (anahtarı olan tüm motorlar) veya virgüllü liste
   // (örn. 'gemini,perplexity'). Varsayılan 'auto'.
   CITATION_ENGINES: {

@@ -16,9 +16,11 @@ import { confidenceFromRuns } from '../confidence.js';
 import gemini from './gemini.js';
 import openai from './openai.js';
 import perplexity from './perplexity.js';
+import aiOverview from './aiOverview.js';
 
-// Kayıtlı tüm motorlar (öncelik sırası: gemini birincil).
-const ALL_ENGINES = [gemini, openai, perplexity];
+// Kayıtlı tüm motorlar (öncelik sırası: gemini birincil). ai_overview =
+// Google AI Overviews (SerpApi; anahtar yoksa otomatik atlanır).
+const ALL_ENGINES = [gemini, openai, perplexity, aiOverview];
 
 /** CITATION_ENGINES + anahtar durumuna göre etkin motorları döndürür. */
 export function getEnabledEngines() {
