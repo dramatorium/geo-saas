@@ -17,9 +17,12 @@ import cron from 'node-cron';
 import { QueueEvents } from 'bullmq';
 import prisma from '../db/prisma.js';
 import connection from '../queue/connection.js';
-import { QUEUE_NAMES, enqueueCitationScan } from '../queue/index.js';
+import { QUEUE_NAMES, enqueueAssetGeneration, enqueueCitationScan } from '../queue/index.js';
 import { detectAndAct } from '../analytics/trendEngine.js';
 import { refreshTenantSemantics } from '../analytics/pythonBridge.js';
+import { monitorTenantContent } from '../boost/contentMonitor.js';
+import { refreshTenantFaqs } from '../boost/faqGenerator.js';
+import { refreshTenantSameAs } from '../boost/sameAs.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import { sendPilotWeeklyEmail } from '../growth/pilotEmail.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
@@ -35,6 +38,19 @@ const WAIT_TTL_MS = 15 * 60 * 1000; // taramaların bitmesini en fazla 15 dk bek
 // için TTL bolca üstünde tutulur; kilit ayrıca iş boyunca otomatik yenilenir.
 const HEARTBEAT_LOCK_KEY = 'geo:lock:weekly-heartbeat';
 const HEARTBEAT_LOCK_TTL_MS = WAIT_TTL_MS + 5 * 60 * 1000;
+
+async function refreshChangedSiteSignals({ tenantId, content }) {
+  const [sameAsLinks, faqs] = await Promise.all([
+    refreshTenantSameAs(tenantId),
+    refreshTenantFaqs(tenantId, { siteText: content.text }),
+  ]);
+  return {
+    sameAsRefreshed: Array.isArray(sameAsLinks),
+    sameAsCount: Array.isArray(sameAsLinks) ? sameAsLinks.length : null,
+    faqRefreshed: Array.isArray(faqs),
+    faqCount: Array.isArray(faqs) ? faqs.length : null,
+  };
+}
 
 export async function runWeeklyHeartbeat() {
   logger.info('[agent] haftalık heartbeat başladı');
@@ -85,8 +101,16 @@ export async function runWeeklyHeartbeat() {
     for (const tenant of tenants) {
       // GSC index durumunu tazele (bağlı + yapılandırılmışsa; asla fırlatmaz).
       await syncTenantGscIndex(tenant.id);
+      // Sitemap destekli içerik hash'i değiştiyse asset Boost kuyruğa alınır.
+      // İlk tarama yalnız baz çizgi oluşturur; değişiklik yoksa LLM/Boost çağrısı yoktur.
+      const contentChange = await monitorTenantContent(tenant.id, {
+        refreshSignals: refreshChangedSiteSignals,
+        enqueueBoost: enqueueAssetGeneration,
+      });
       await refreshTenantSemantics(tenant.id);
-      await detectAndAct(tenant.id);
+      // İçerik değişikliği zaten Boost kuyruğa aldıysa aynı heartbeat'te trend
+      // motorundan ikinci bir asset işi açma; anomali/rapor hesapları devam eder.
+      await detectAndAct(tenant.id, { suppressReboost: contentChange.changed });
       await generateWeeklyReport(tenant.id);
       // Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
       // Asla fırlatmaz (mailer fallback + iç try/catch).

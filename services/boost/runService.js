@@ -1,0 +1,187 @@
+/**
+ * Boost çalışması geçmişi: varlık değişikliklerini atomik önce/sonra snapshot'ları
+ * ile kaydeder ve seçilen çalışmanın önceki haline geri dönüş sağlar.
+ */
+
+import prisma from '../db/prisma.js';
+import { cacheDel } from '../cache/redisCache.js';
+import { latestCompleteMetric } from '../citation/measurement.js';
+import { AppError } from '../../middleware/errorHandler.js';
+
+const ASSET_TYPES = ['JSON_LD', 'LLMS_TXT'];
+
+function cleanList(value, max = 12) {
+  return (Array.isArray(value) ? value : [])
+    .filter((item) => typeof item === 'string')
+    .map((item) => item.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+function jsonSafe(value) {
+  return JSON.parse(JSON.stringify(value || {}));
+}
+
+export function snapshotAssets(assets) {
+  return (Array.isArray(assets) ? assets : [])
+    .filter((asset) => ASSET_TYPES.includes(asset?.assetType) && typeof asset?.content === 'string')
+    .map((asset) => ({
+      assetType: asset.assetType,
+      content: asset.content,
+      version: Number(asset.version) || 0,
+      bytes: Buffer.byteLength(asset.content),
+    }))
+    .sort((a, b) => a.assetType.localeCompare(b.assetType));
+}
+
+function snapshotSummary(snapshot) {
+  return snapshotAssets(snapshot).map(({ assetType, version, bytes }) => ({ assetType, version, bytes }));
+}
+
+async function writeAssetSnapshot(tx, tenantId, snapshot) {
+  const normalized = snapshotAssets(snapshot);
+  const byType = new Map(normalized.map((asset) => [asset.assetType, asset]));
+  const written = [];
+
+  for (const assetType of ASSET_TYPES) {
+    const asset = byType.get(assetType);
+    if (!asset) {
+      await tx.assetCache.deleteMany({ where: { tenantId, assetType } });
+      continue;
+    }
+    written.push(await tx.assetCache.upsert({
+      where: { tenantId_assetType: { tenantId, assetType } },
+      update: { content: asset.content, version: { increment: 1 } },
+      create: { tenantId, assetType, content: asset.content, version: 1 },
+    }));
+  }
+  return snapshotAssets(written);
+}
+
+export async function invalidateBoostCaches(tenantId) {
+  await Promise.all([
+    cacheDel(`edge:assets:${tenantId}`),
+    cacheDel(`edge:llmstxt:${tenantId}`),
+    cacheDel(`edge:coaching:${tenantId}`),
+  ]);
+}
+
+export async function recordGeneratedBoost({
+  tenantId,
+  assets,
+  source = 'ASSET_GENERATION',
+  reason = null,
+  context = {},
+  targetQueries = [],
+  focusTopics = [],
+  semanticLlmsTxt,
+}, { invalidate = invalidateBoostCaches } = {}) {
+  const desiredSnapshot = snapshotAssets(
+    Object.entries(assets || {}).map(([assetType, content]) => ({ assetType, content, version: 0 }))
+  );
+  if (!tenantId || !desiredSnapshot.length) throw new Error('boost run: tenantId ve en az bir varlık gerekli');
+
+  const run = await prisma.$transaction(async (tx) => {
+    const [currentAssets, recentMetrics] = await Promise.all([
+      tx.assetCache.findMany({ where: { tenantId } }),
+      tx.citationMetric.findMany({ where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 90 }),
+    ]);
+    const latestMetric = latestCompleteMetric(recentMetrics);
+    const beforeAssets = snapshotAssets(currentAssets);
+    const afterAssets = await writeAssetSnapshot(tx, tenantId, desiredSnapshot);
+
+    if (semanticLlmsTxt !== undefined) {
+      await tx.tenant.update({
+        where: { id: tenantId },
+        data: { llmsTxtContent: semanticLlmsTxt || null },
+      });
+    }
+
+    return tx.boostRun.create({
+      data: {
+        tenantId,
+        status: 'GENERATED',
+        source: String(source || 'ASSET_GENERATION').slice(0, 80),
+        reason: reason ? String(reason).slice(0, 240) : null,
+        targetQueries: cleanList(targetQueries),
+        focusTopics: cleanList(focusTopics),
+        context: jsonSafe(context),
+        beforeAssets,
+        afterAssets,
+        baselineScore: typeof latestMetric?.score === 'number' ? latestMetric.score : null,
+      },
+    });
+  }, { isolationLevel: 'Serializable' });
+
+  await invalidate(tenantId);
+  return run;
+}
+
+export async function rollbackBoostRun(tenantId, boostRunId, {
+  reason = null,
+  invalidate = invalidateBoostCaches,
+} = {}) {
+  const target = await prisma.boostRun.findFirst({ where: { id: boostRunId, tenantId } });
+  if (!target) throw new AppError('Boost çalışması bulunamadı.', 404);
+  if (!Array.isArray(target.beforeAssets)) throw new AppError('Boost snapshot geri alınamaz.', 409);
+
+  const rollbackRun = await prisma.$transaction(async (tx) => {
+    const [currentAssets, recentMetrics] = await Promise.all([
+      tx.assetCache.findMany({ where: { tenantId } }),
+      tx.citationMetric.findMany({ where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 90 }),
+    ]);
+    const latestMetric = latestCompleteMetric(recentMetrics);
+    const beforeAssets = snapshotAssets(currentAssets);
+    const afterAssets = await writeAssetSnapshot(tx, tenantId, target.beforeAssets);
+    const llms = afterAssets.find((asset) => asset.assetType === 'LLMS_TXT');
+    await tx.tenant.update({
+      where: { id: tenantId },
+      data: { llmsTxtContent: llms?.content || null },
+    });
+
+    return tx.boostRun.create({
+      data: {
+        tenantId,
+        status: 'ROLLED_BACK',
+        source: 'ROLLBACK',
+        reason: reason ? String(reason).slice(0, 240) : `Boost ${target.id} geri alındı`,
+        targetQueries: cleanList(target.targetQueries),
+        focusTopics: cleanList(target.focusTopics),
+        context: { rollbackTargetId: target.id, rollbackTargetSource: target.source },
+        beforeAssets,
+        afterAssets,
+        baselineScore: typeof latestMetric?.score === 'number' ? latestMetric.score : null,
+        rolledBackFromId: target.id,
+      },
+    });
+  }, { isolationLevel: 'Serializable' });
+
+  await invalidate(tenantId);
+  return rollbackRun;
+}
+
+export function summarizeBoostRun(run) {
+  return {
+    id: run.id,
+    tenantId: run.tenantId,
+    status: run.status,
+    source: run.source,
+    reason: run.reason,
+    targetQueries: cleanList(run.targetQueries),
+    focusTopics: cleanList(run.focusTopics),
+    baselineScore: run.baselineScore,
+    rolledBackFromId: run.rolledBackFromId,
+    beforeAssets: snapshotSummary(run.beforeAssets),
+    afterAssets: snapshotSummary(run.afterAssets),
+    createdAt: run.createdAt,
+    updatedAt: run.updatedAt,
+  };
+}
+
+export default {
+  snapshotAssets,
+  invalidateBoostCaches,
+  recordGeneratedBoost,
+  rollbackBoostRun,
+  summarizeBoostRun,
+};

@@ -25,6 +25,11 @@ import {
   regenerateQueries,
   restoreQueries,
 } from '../controllers/queryController.js';
+import {
+  getBoostRun,
+  listBoostRuns,
+  rollbackBoostRunHandler,
+} from '../controllers/boostController.js';
 
 const router = Router();
 const writeLimiter = createRateLimiter({ windowMs: 60_000, max: 30 });
@@ -43,6 +48,14 @@ router.post(
   asyncHandler(createTenant)
 );
 router.get('/', asyncHandler(listTenants));
+router.get('/:id/boost-runs', requireTenantAccess((req) => req.params.id), asyncHandler(listBoostRuns));
+router.get('/:id/boost-runs/:runId', requireTenantAccess((req) => req.params.id), asyncHandler(getBoostRun));
+router.post(
+  '/:id/boost-runs/:runId/rollback',
+  writeLimiter,
+  requireTenantAccess((req) => req.params.id),
+  asyncHandler(rollbackBoostRunHandler)
+);
 router.get('/:id', requireTenantAccess((req) => req.params.id), asyncHandler(getTenant));
 router.post(
   '/:id/scan',

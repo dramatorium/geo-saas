@@ -34,6 +34,14 @@ enum AssetType {
   LLMS_TXT
 }
 
+enum BoostRunStatus {
+  GENERATED
+  DEPLOYED
+  VERIFIED
+  FAILED
+  ROLLED_BACK
+}
+
 enum JobType {
   ONBOARDING
   CITATION_SCAN
@@ -96,6 +104,10 @@ model Tenant {
   reviewsFetchedAt        DateTime?
   sameAsLinks             String[]     @default([])
   faqItems                Json?
+  siteContentHash         String?
+  siteContentState        Json?        // ham içerik değil: sayfa URL/hash/boyut özeti
+  siteContentScannedAt    DateTime?
+  siteContentChangedAt    DateTime?
   isActive                Boolean      @default(true)
   workspaceId             String?
   createdAt               DateTime     @default(now())
@@ -112,6 +124,7 @@ model Tenant {
   jobs              JobQueueTracker[]
   edgeApiKeys       EdgeApiKey[]
   actionProgress    ActionProgress[]
+  boostRuns         BoostRun[]
   gscConnection     GscConnection?
 
   @@index([isActive])
@@ -149,6 +162,29 @@ model AssetCache {
 
   @@unique([tenantId, assetType])
   @@index([tenantId])
+}
+
+/// Her boost/re-boost/rollback çalışmasının değişmez önce-sonra varlık snapshot'ı.
+model BoostRun {
+  id               String         @id @default(cuid())
+  tenantId         String
+  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  status           BoostRunStatus @default(GENERATED)
+  source           String         @default("ASSET_GENERATION")
+  reason           String?
+  targetQueries    String[]       @default([])
+  focusTopics      String[]       @default([])
+  context          Json?
+  beforeAssets     Json
+  afterAssets      Json
+  baselineScore    Float?
+  rolledBackFromId String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, status])
+  @@index([rolledBackFromId])
 }
 
 /// Atıf takibi sonucu (zaman serisi).

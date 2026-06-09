@@ -30,8 +30,8 @@ function gscReady() {
 
 function appReturn(tenantId, status) {
   const base = String(env.AUTH_PUBLIC_BASE_URL || '').replace(/\/+$/, '');
-  const frag = tenantId ? `#/tenant/${encodeURIComponent(tenantId)}` : '#/';
-  return `${base}/app.html${frag}?gsc=${status}`;
+  const path = tenantId ? `/tenant/${encodeURIComponent(tenantId)}` : '/dashboard';
+  return `${base}${path}?gsc=${encodeURIComponent(status)}`;
 }
 
 export async function gscConnect(req, res) {

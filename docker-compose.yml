@@ -72,6 +72,8 @@ services:
     mem_limit: 1536m
     security_opt:
       - no-new-privileges:true
+    environment:
+      RENDER_MAX_HTML_BYTES: ${RENDER_MAX_HTML_BYTES:-4194304}
     networks:
       - rendernet
 
@@ -102,4 +104,3 @@ networks:
   # tutar — izolasyon. (Bridge ağ internet egress'i NAT ile sağlar: render dış
   # siteleri çeker ama veri katmanına erişemez.)
   rendernet:
-

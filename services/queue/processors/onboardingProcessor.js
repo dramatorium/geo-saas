@@ -200,7 +200,7 @@ export async function processOnboarding(job) {
   await refreshTenantTrackedQueries(tenant.id);
 
   // 3) Asset üretimini hemen tetikle.
-  await enqueueAssetGeneration({ tenantId: tenant.id, workspaceId });
+  await enqueueAssetGeneration({ tenantId: tenant.id, workspaceId, source: 'ONBOARDING' });
 
   // 4) Rakipler — wizard seçimi varsa onu kullan; yoksa otomatik keşfe düş.
   try {

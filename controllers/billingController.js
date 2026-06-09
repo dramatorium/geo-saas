@@ -32,7 +32,7 @@ function billingPackages() {
 
 function billingResultRedirect(status) {
   if (!env.BILLING_RESULT_URL) {
-    return `${env.AUTH_PUBLIC_BASE_URL.replace(/\/$/, '')}/app.html#/billing/result/${encodeURIComponent(status)}`;
+    return `${env.AUTH_PUBLIC_BASE_URL.replace(/\/$/, '')}/billing/result/${encodeURIComponent(status)}`;
   }
   try {
     const url = new URL(env.BILLING_RESULT_URL);

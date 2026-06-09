@@ -13,6 +13,33 @@ const store = {
 };
 const actionPayloads = new Map();
 const installDownloadPayloads = new Map();
+const APP_ROUTE_PATTERN = /^\/(?:login|register|forgot-password|resend-verification|verify-email|reset-password|dashboard|admin|billing|tenant|sozlesme|rehber)(?:\/|$)/;
+
+function isAppRoutePath(pathname) {
+  return APP_ROUTE_PATTERN.test(pathname);
+}
+
+function navigate(path, { replace = false } = {}) {
+  const target = String(path || '/dashboard');
+  history[replace ? 'replaceState' : 'pushState'](null, '', target);
+  route();
+}
+
+function normalizeLegacyRoute() {
+  if (location.hash.startsWith('#/')) {
+    const legacy = location.hash.slice(1);
+    const target = legacy === '/'
+      ? '/dashboard'
+      : legacy.startsWith('/?')
+        ? `/dashboard${legacy.slice(1)}`
+        : legacy;
+    history.replaceState(null, '', target);
+    return;
+  }
+  if (location.pathname.endsWith('/app.html')) {
+    history.replaceState(null, '', store.token ? '/dashboard' : '/login');
+  }
+}
 
 const themeStore = {
   get value() {
@@ -36,7 +63,7 @@ async function api(path, { method = 'GET', body, auth = true } = {}) {
   const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   let data = null;
   try { data = await res.json(); } catch { /* boş gövde olabilir */ }
-  if (res.status === 401 && auth) { store.clear(); location.hash = '#/login'; throw new Error('Oturum süresi doldu, tekrar giriş yapın.'); }
+  if (res.status === 401 && auth) { store.clear(); navigate('/login', { replace: true }); throw new Error('Oturum süresi doldu, tekrar giriş yapın.'); }
   if (!res.ok) {
     const error = new Error(data?.message || `İstek başarısız (HTTP ${res.status})`);
     error.status = res.status;
@@ -163,10 +190,8 @@ function chrome(show) {
   $('#billingNav')?.classList.toggle('hidden', store.role === 'ADMIN');
 }
 
-function hashParams() {
-  const hash = location.hash || '';
-  const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
-  return new URLSearchParams(query);
+function routeParams() {
+  return new URLSearchParams(location.search);
 }
 
 function authShell(content) {
@@ -489,7 +514,7 @@ function wizardStepContent() {
         <div class="rounded-lg bg-white/5 border border-white/5 p-3"><div class="text-gray-500">İlk tarama</div><div class="text-gray-200 mt-1">${esc(status?.scan?.label || 'Bekliyor')}</div></div>
         <div class="rounded-lg bg-white/5 border border-white/5 p-3"><div class="text-gray-500">Skor</div><div class="text-gray-200 mt-1">${status?.latestMetric ? pct(status.latestMetric.score) : '—'}</div></div>
       </div>
-      ${status?.tenant ? `<a href="#/tenant/${status.tenant.id}" class="btn inline-block mt-4 bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Site detayına git</a>` : ''}
+      ${status?.tenant ? `<a href="/tenant/${status.tenant.id}" class="btn inline-block mt-4 bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Site detayına git</a>` : ''}
       ${status?.onboarding?.errorLog ? `<div class="mt-3 text-xs text-red-300 bg-red-500/10 border border-red-400/20 rounded-lg p-3 whitespace-pre-wrap">${esc(status.onboarding.errorLog)}</div>` : ''}
     </div>
     <button type="button" id="wizardReset" class="btn text-sm text-cyan-300 hover:text-cyan-200">Yeni site ekle</button>
@@ -712,10 +737,10 @@ function renderAuth(mode = 'login') {
           ${isLogin ? '' : `<div><label class="block text-xs text-gray-400 mb-1">Çalışma alanı adı (opsiyonel)</label><input name="workspaceName" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="Acme Ajans"></div>`}
           <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
           <div><label class="block text-xs text-gray-400 mb-1">Parola ${isLogin ? '' : '<span class="text-gray-600">(en az 8 karakter)</span>'}</label><input name="password" type="password" required minlength="${isLogin ? 1 : 8}" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
-          ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs text-gray-400 leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="#/sozlesme" target="_blank" class="text-cyan-300 hover:text-cyan-200">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>`}
+          ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs text-gray-400 leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="/sozlesme" target="_blank" class="text-cyan-300 hover:text-cyan-200">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>`}
           <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
         </form>
-        ${isLogin ? '<div class="mt-4 text-center"><a href="#/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a></div><div id="loginVerifyHint" class="hidden mt-3 text-center text-sm"><span class="text-amber-300">E-postanız henüz doğrulanmamış.</span> <a href="#/resend-verification" class="text-cyan-300 hover:text-cyan-200 underline">Doğrulama e-postasını yeniden gönder</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekir.</div>'}
+        ${isLogin ? '<div class="mt-4 text-center"><a href="/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a></div><div id="loginVerifyHint" class="hidden mt-3 text-center text-sm"><span class="text-amber-300">E-postanız henüz doğrulanmamış.</span> <a href="/resend-verification" class="text-cyan-300 hover:text-cyan-200 underline">Doğrulama e-postasını yeniden gönder</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekir.</div>'}
       </div>
   `);
 
@@ -750,7 +775,7 @@ function renderAuth(mode = 'login') {
         });
         return;
       }
-      location.hash = '#/dashboard';
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       toast(err.message, 'error');
       // Doğrulanmamış e-postayla giriş denemesi (403) -> "yeniden gönder" ipucunu göster.
@@ -770,8 +795,8 @@ function renderEmailSent({ title, message, email, devLink = '', devLinkLabel = '
       ${email ? `<div class="text-sm text-cyan-300 bg-cyan-500/10 border border-cyan-400/20 rounded-lg px-3 py-2 mt-4 truncate">${esc(email)}</div>` : ''}
       ${devLink ? `<a href="${esc(devLink)}" class="btn block text-center mt-4 bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">${esc(devLinkLabel)}</a>` : ''}
       <div class="flex flex-wrap gap-2 mt-5">
-        <a href="#/login" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
-        <a href="#/forgot-password" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Şifre sıfırla</a>
+        <a href="/login" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
+        <a href="/forgot-password" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Şifre sıfırla</a>
       </div>
     </div>`);
 }
@@ -785,7 +810,7 @@ function renderResendVerification() {
         <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
         <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Doğrulama e-postası gönder</button>
       </form>
-      <div class="mt-4 text-center"><a href="#/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a></div>
+      <div class="mt-4 text-center"><a href="/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a></div>
     </div>`);
 
   $('#resendVerificationForm').onsubmit = async (e) => {
@@ -825,7 +850,7 @@ function renderForgotPassword() {
         <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
         <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Sıfırlama e-postası gönder</button>
       </form>
-      <div class="mt-4 text-center"><a href="#/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a></div>
+      <div class="mt-4 text-center"><a href="/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a></div>
     </div>`);
 
   $('#forgotForm').onsubmit = async (e) => {
@@ -858,7 +883,7 @@ function renderForgotPassword() {
 }
 
 function renderResetPassword() {
-  const token = hashParams().get('token') || '';
+  const token = routeParams().get('token') || '';
   authShell(`
     <div class="glass rounded-2xl p-6">
       <div class="text-lg font-bold text-white">Şifre sıfırla</div>
@@ -868,7 +893,7 @@ function renderResetPassword() {
         <div><label class="block text-xs text-gray-400 mb-1">Yeni parola tekrar</label><input name="confirmPassword" type="password" required minlength="8" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
         <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Şifreyi güncelle</button>
       </form>` : ''}
-      <div class="mt-4 text-center"><a href="#/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Yeni bağlantı iste</a></div>
+      <div class="mt-4 text-center"><a href="/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Yeni bağlantı iste</a></div>
     </div>`);
 
   const form = $('#resetForm');
@@ -893,7 +918,7 @@ function renderResetPassword() {
         <div class="glass rounded-2xl p-6">
           <div class="text-lg font-bold text-white">Şifre sıfırlandı</div>
           <p class="text-sm text-gray-400 mt-2">Yeni parolanızla giriş yapabilirsiniz.</p>
-          <a href="#/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>
+          <a href="/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>
         </div>`);
     } catch (err) {
       toast(err.message, 'error');
@@ -904,13 +929,13 @@ function renderResetPassword() {
 }
 
 async function renderVerifyEmail() {
-  const token = hashParams().get('token') || '';
+  const token = routeParams().get('token') || '';
   if (!token) {
     authShell(`
       <div class="glass rounded-2xl p-6">
         <div class="text-lg font-bold text-white">E-posta doğrulama</div>
         <p class="text-sm text-red-300 mt-2">Doğrulama bağlantısı eksik veya hatalı.</p>
-        <a href="#/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
+        <a href="/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
       </div>`);
     return;
   }
@@ -926,14 +951,14 @@ async function renderVerifyEmail() {
       <div class="glass rounded-2xl p-6">
         <div class="text-lg font-bold text-white">E-posta doğrulandı</div>
         <p class="text-sm text-gray-400 mt-2">Hesabınız doğrulandı. Panelde oturum açabilirsiniz.</p>
-        <a href="#/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>
+        <a href="/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>
       </div>`);
   } catch (err) {
     authShell(`
       <div class="glass rounded-2xl p-6">
         <div class="text-lg font-bold text-white">Doğrulama başarısız</div>
         <p class="text-sm text-red-300 mt-2">${esc(err.message)}</p>
-        <a href="#/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
+        <a href="/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
       </div>`);
   }
 }
@@ -1124,8 +1149,8 @@ async function startCheckout(packageId, btn) {
 function renderGuide() {
   chrome(Boolean(store.token));
   const back = store.token
-    ? '<a href="#/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>'
-    : '<a href="#/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a>';
+    ? '<a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>'
+    : '<a href="/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a>';
 
   const card = (title, body) =>
     `<div class="glass rounded-2xl p-5 mb-5"><div class="text-base font-semibold text-white mb-3">${title}</div><div class="text-sm text-gray-300 space-y-2 leading-relaxed">${body}</div></div>`;
@@ -1184,7 +1209,7 @@ function renderGuide() {
 function legalShell(title, updated, body) {
   chrome(Boolean(store.token));
   const back = store.token
-    ? '<a href="#/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>'
+    ? '<a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>'
     : '<a href="/" class="text-sm text-cyan-300 hover:text-cyan-200">← Ana sayfa</a>';
   view().innerHTML = `
     ${back}
@@ -1192,7 +1217,7 @@ function legalShell(title, updated, body) {
       <h1 class="text-2xl font-bold text-white">${title}</h1>
       <p class="text-xs text-gray-500 mt-1 mb-4">Son güncelleme: ${updated}</p>
       <div class="space-y-5 text-sm text-gray-300 leading-relaxed">${body}</div>
-      <div class="text-center text-xs text-gray-600 mt-8 mb-10"><a href="#/sozlesme" class="hover:text-gray-400">Kullanım Şartları</a> · <a href="#/rehber" class="hover:text-gray-400">Rehber</a></div>
+      <div class="text-center text-xs text-gray-600 mt-8 mb-10"><a href="/sozlesme" class="hover:text-gray-400">Kullanım Şartları</a> · <a href="/rehber" class="hover:text-gray-400">Rehber</a></div>
     </div>`;
 }
 
@@ -1354,8 +1379,8 @@ function renderBillingResult(statusRaw) {
       <div class="text-xl font-bold text-white">${esc(result.title)}</div>
       <p class="text-sm text-gray-400 mt-2">${esc(result.text)}</p>
       <div class="flex flex-wrap gap-2 mt-5">
-        ${authed ? '<a href="#/billing" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Billing ekranına dön</a>' : '<a href="#/login" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>'}
-        ${authed ? '<a href="#/dashboard" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Panele dön</a>' : ''}
+        ${authed ? '<a href="/billing" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Billing ekranına dön</a>' : '<a href="/login" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>'}
+        ${authed ? '<a href="/dashboard" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Panele dön</a>' : ''}
       </div>
     </div>`;
 }
@@ -1447,7 +1472,7 @@ function adminTenants(tenants = []) {
       <thead class="text-xs text-gray-500"><tr><th class="text-left py-2">Tenant</th><th class="text-left py-2">Workspace</th><th class="text-left py-2">Sektör</th><th class="text-left py-2">Skor</th><th class="text-left py-2">Durum</th></tr></thead>
       <tbody>
         ${tenants.map((t) => `<tr class="border-t border-white/5">
-          <td class="py-2 pr-4 min-w-[240px]"><a href="#/tenant/${esc(t.id)}" class="text-cyan-300 hover:text-cyan-200">${esc(t.name)}</a><div class="text-[11px] text-gray-500 truncate max-w-[320px]">${esc(t.url)}</div></td>
+          <td class="py-2 pr-4 min-w-[240px]"><a href="/tenant/${esc(t.id)}" class="text-cyan-300 hover:text-cyan-200">${esc(t.name)}</a><div class="text-[11px] text-gray-500 truncate max-w-[320px]">${esc(t.url)}</div></td>
           <td class="py-2 pr-4 text-gray-300 whitespace-nowrap">${esc(t.workspace?.name || '—')}</td>
           <td class="py-2 pr-4 text-gray-400 whitespace-nowrap">${esc(t.sector || t.businessType || '—')}${t.city ? ` · ${esc(t.city)}` : ''}</td>
           <td class="py-2 pr-4 text-gray-200 whitespace-nowrap">${t.latestMetric ? `${pct(t.latestMetric.score)} · ${dateShortTR(t.latestMetric.scannedAt)}` : '—'}</td>
@@ -1618,7 +1643,7 @@ async function renderAdmin() {
     return;
   }
 
-  const q = hashParams().get('q') || '';
+  const q = routeParams().get('q') || '';
   view().innerHTML = `${spinner('Yönetim paneli yükleniyor…')}`;
   let data;
   try {
@@ -1671,7 +1696,7 @@ async function renderAdmin() {
   $('#adminSearchForm').onsubmit = (e) => {
     e.preventDefault();
     const nextQ = new FormData(e.target).get('q');
-    location.hash = `#/admin${nextQ ? `?q=${encodeURIComponent(nextQ)}` : ''}`;
+    navigate(`/admin${nextQ ? `?q=${encodeURIComponent(nextQ)}` : ''}`);
   };
 
   view().querySelectorAll('[data-admin-credit-form]').forEach((form) => {
@@ -1808,7 +1833,7 @@ async function loadOperations() {
         <div class="space-y-2">
           ${operations.slice(0, 12).map((o) => {
             const b = jobStatusBadge(o.status);
-            const link = o.tenantId ? `#/tenant/${o.tenantId}` : '#/dashboard';
+            const link = o.tenantId ? `/tenant/${o.tenantId}` : '/dashboard';
             const failed = o.status === 'FAILED' || o.status === 'PAUSED';
             const reason = failed && o.error ? friendlyError(o.error) : '';
             return `<a href="${link}" class="flex items-start justify-between gap-3 text-sm border-b border-white/5 last:border-0 py-2 hover:bg-white/[0.02] rounded-lg px-1">
@@ -1824,7 +1849,7 @@ async function loadOperations() {
       </div>`;
     // Canlı tazeleme: aktif iş varsa ve hâlâ panoda isek tekrar yokla.
     if (operationsTimer) { clearTimeout(operationsTimer); operationsTimer = null; }
-    if (live && location.hash.startsWith('#/dashboard')) {
+    if (live && location.pathname === '/dashboard') {
       operationsTimer = setTimeout(loadOperations, 4000);
     }
   } catch {
@@ -1849,7 +1874,7 @@ function tenantCard(t) {
   const rating = typeof t.googleRating === 'number' ? `⭐ ${t.googleRating} (${t.googleReviewCount || 0})` : '';
   const meta = [t.sector, t.city, t.installMethod ? installMethodLabel(t.installMethod) : ''].filter(Boolean).join(' · ');
   return `
-    <a href="#/tenant/${t.id}" class="btn glass rounded-2xl p-5 block hover:border-cyan-400/40">
+    <a href="/tenant/${t.id}" class="btn glass rounded-2xl p-5 block hover:border-cyan-400/40">
       <div class="flex items-start justify-between gap-2">
         <div class="font-semibold text-white truncate">${esc(t.name)}</div>
         <span class="text-[10px] uppercase tracking-wide text-cyan-300 bg-cyan-500/10 rounded px-2 py-0.5 whitespace-nowrap">${esc(t.businessType)}</span>
@@ -2080,7 +2105,7 @@ function pilotPanel(report) {
 // Takip edilen sorguları yönet (#10): düzenle/sil/ağırlıklandır + versiyon geri yükle.
 async function renderQueryManager(id) {
   chrome(true);
-  view().innerHTML = `<a href="#/tenant/${esc(id)}" class="text-sm text-gray-400 hover:text-white">← Tenant'a dön</a><div class="mt-4">${spinner('Sorgular yükleniyor…')}</div>`;
+  view().innerHTML = `<a href="/tenant/${esc(id)}" class="text-sm text-gray-400 hover:text-white">← Tenant'a dön</a><div class="mt-4">${spinner('Sorgular yükleniyor…')}</div>`;
   let data;
   try { data = await api(`/api/tenants/${id}/queries`); }
   catch (err) { view().innerHTML = `<div class="text-red-300">${esc(err.message)}</div>`; return; }
@@ -2113,7 +2138,7 @@ async function renderQueryManager(id) {
   function paint() {
     const versionOptions = versions.map((v) => `<option value="${v.version}">v${v.version} · ${v.count} sorgu · ${dateShortTR(v.savedAt)}${v.note ? ' · ' + esc(v.note) : ''}</option>`).join('');
     view().innerHTML = `
-      <a href="#/tenant/${esc(id)}" class="text-sm text-gray-400 hover:text-white">← Tenant'a dön</a>
+      <a href="/tenant/${esc(id)}" class="text-sm text-gray-400 hover:text-white">← Tenant'a dön</a>
       <h1 class="text-xl font-bold text-white mt-3 mb-1">Takip edilen sorguları yönet</h1>
       <p class="text-sm text-gray-400 mb-5">Bunlar AI motorlarında görünürlüğünü ölçtüğümüz <b>marka-nötr</b> sorgular. Düzenle, sil veya ekle; <b>ağırlık</b> ile bir sorgunun skordaki önemini artır (1 = normal). En fazla ${maxQ} sorgu.</p>
 
@@ -2183,10 +2208,10 @@ async function renderQueryManager(id) {
 }
 
 async function renderTenant(id) {
-  id = String(id).split(/[?#]/)[0]; // #/tenant/:id?gsc=... → temiz id
-  const gscReturn = hashParams().get('gsc');
+  id = String(id).split(/[?#]/)[0];
+  const gscReturn = routeParams().get('gsc');
   chrome(true); refreshCredits();
-  view().innerHTML = `<a href="#/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a><div class="mt-4">${spinner()}</div>`;
+  view().innerHTML = `<a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a><div class="mt-4">${spinner()}</div>`;
 
   let tenant; let insights = null;
   try {
@@ -2209,14 +2234,14 @@ async function renderTenant(id) {
     `<div class="flex justify-between text-sm py-1.5 border-b border-white/5"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="text-gray-400">${pct(c.score)}</span></div>`).join('') || '<div class="text-gray-500 text-sm">Rakip verisi yok</div>';
 
   view().innerHTML = `
-    <a href="#/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>
+    <a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>
     <div class="flex items-center justify-between mt-3 mb-6">
       <div>
         <h1 class="text-xl font-bold text-white">${esc(tenant.name)}</h1>
         <a href="${esc(tenant.url)}" target="_blank" class="text-xs text-cyan-400 hover:underline">${esc(tenant.url)} ↗</a>
       </div>
       <div class="flex items-center gap-2">
-        <a href="#/tenant/${esc(id)}/queries" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Sorguları yönet</a>
+        <a href="/tenant/${esc(id)}/queries" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Sorguları yönet</a>
         <button id="scanBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Atıf taraması başlat</button>
       </div>
     </div>
@@ -2258,6 +2283,8 @@ async function renderTenant(id) {
     ${insights?.headline ? `<div class="glass rounded-2xl p-5 mb-6"><div class="text-sm font-semibold text-white mb-1">${esc(insights.headline)}</div><div class="text-sm text-gray-400">${esc(insights.recommendation || '')}</div></div>` : ''}
 
     <div id="gscPanel"></div>
+
+    <div id="boostHistoryPanel"></div>
 
     ${coachingPanel(insights?.coaching)}
 
@@ -2309,10 +2336,90 @@ async function renderTenant(id) {
     };
     const [m, k] = msgs[gscReturn] || [];
     if (m) toast(m, k);
-    history.replaceState(null, '', `#/tenant/${id}`);
+    history.replaceState(null, '', `/tenant/${id}`);
   }
   // GSC paneli Redis/dış API'ye bağlı + opsiyonel → tembel yükle (ana render'ı bloklamaz).
   loadGscPanel(id);
+  loadBoostHistory(id);
+}
+
+function boostSourceLabel(source) {
+  if (source === 'ONBOARDING') return 'İlk üretim';
+  if (source === 'AUTO_REBOOST') return 'Otomatik re-boost';
+  if (source === 'CONTENT_CHANGE') return 'Website içerik değişikliği';
+  if (source === 'ROLLBACK') return 'Geri alma';
+  return 'Varlık üretimi';
+}
+
+function boostHistoryHtml(runs) {
+  if (!runs.length) {
+    return `<div class="glass rounded-2xl p-5 mb-6">
+      <div class="text-sm font-semibold text-white">Boost geçmişi</div>
+      <div class="text-xs text-gray-500 mt-2">Henüz kaydedilmiş bir Boost çalışması yok.</div>
+    </div>`;
+  }
+  const rows = runs.slice(0, 12).map((run) => {
+    const before = (run.beforeAssets || []).map((asset) => `${asset.assetType} v${asset.version}`).join(', ') || 'varlık yok';
+    const after = (run.afterAssets || []).map((asset) => `${asset.assetType} v${asset.version}`).join(', ') || 'varlık yok';
+    const targets = (run.targetQueries || []).slice(0, 3);
+    return `<div class="rounded-xl border border-white/10 bg-black/10 p-3">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-sm font-semibold text-white">${esc(boostSourceLabel(run.source))}</div>
+          <div class="text-[11px] text-gray-500 mt-0.5">${dateTR(run.createdAt)} · başlangıç skoru ${pct(run.baselineScore)}</div>
+        </div>
+        <button type="button" data-boost-rollback="${esc(run.id)}" class="btn shrink-0 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-gray-300 hover:border-amber-400/30 hover:text-amber-200">Öncesine dön</button>
+      </div>
+      ${run.reason ? `<div class="text-xs text-gray-400 mt-2">${esc(run.reason)}</div>` : ''}
+      <div class="text-[11px] text-gray-500 mt-2">${esc(before)} → <span class="text-cyan-300">${esc(after)}</span></div>
+      ${targets.length ? `<div class="mt-2 flex flex-wrap gap-1">${targets.map((q) => `<span class="rounded bg-white/5 px-2 py-0.5 text-[10px] text-gray-400">${esc(q)}</span>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="glass rounded-2xl p-5 mb-6">
+    <div class="flex items-center justify-between gap-3 mb-3">
+      <div>
+        <div class="text-sm font-semibold text-white">Boost geçmişi</div>
+        <div class="text-xs text-gray-500 mt-1">Her üretimin önce/sonra sürümü kaydedilir; gerektiğinde önceki varlıklara dönebilirsiniz.</div>
+      </div>
+      <span class="text-[11px] text-gray-500">${runs.length} kayıt</span>
+    </div>
+    <div class="space-y-2">${rows}</div>
+  </div>`;
+}
+
+function wireBoostHistory(host, id) {
+  host.querySelectorAll('[data-boost-rollback]').forEach((button) => {
+    button.onclick = async () => {
+      if (!window.confirm('Bu Boost çalışmasının ÖNCESİNDEKİ varlıklar geri yüklenecek. İlk üretim geri alınırsa varlıklar kaldırılabilir. Devam edilsin mi?')) return;
+      const old = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Geri alınıyor…';
+      try {
+        await api(`/api/tenants/${encodeURIComponent(id)}/boost-runs/${encodeURIComponent(button.dataset.boostRollback)}/rollback`, {
+          method: 'POST',
+          body: { reason: 'Dashboard üzerinden manuel geri alma' },
+        });
+        toast('Boost varlıkları önceki snapshot’a geri döndürüldü.', 'ok');
+        await renderTenant(id);
+      } catch (err) {
+        toast(err.message, 'error');
+        button.disabled = false;
+        button.textContent = old;
+      }
+    };
+  });
+}
+
+async function loadBoostHistory(id) {
+  const host = $('#boostHistoryPanel');
+  if (!host) return;
+  try {
+    const result = await api(`/api/tenants/${encodeURIComponent(id)}/boost-runs?limit=30`);
+    host.innerHTML = boostHistoryHtml(result?.boostRuns || []);
+    wireBoostHistory(host, id);
+  } catch {
+    host.innerHTML = '';
+  }
 }
 
 const GSC_SEV = {
@@ -3093,35 +3200,44 @@ function wireInjectorSetup(tenant) {
 
 // ───────────────────────── Router ─────────────────────────
 function route() {
-  const h = location.hash || '';
-  if (h.startsWith('#/verify-email')) return renderVerifyEmail();
-  if (h.startsWith('#/resend-verification')) return renderResendVerification();
-  if (h.startsWith('#/reset-password')) return renderResetPassword();
-  if (h.startsWith('#/forgot-password')) return renderForgotPassword();
-  if (h.startsWith('#/rehber')) return renderGuide();
-  if (h.startsWith('#/sozlesme')) return renderTerms();
-  const billingResult = h.match(/^#\/billing\/result\/([^/?#]+)/);
+  const path = location.pathname;
+  if (path === '/verify-email') return renderVerifyEmail();
+  if (path === '/resend-verification') return renderResendVerification();
+  if (path === '/reset-password') return renderResetPassword();
+  if (path === '/forgot-password') return renderForgotPassword();
+  if (path === '/rehber') return renderGuide();
+  if (path === '/sozlesme') return renderTerms();
+  const billingResult = path.match(/^\/billing\/result\/([^/?#]+)/);
   if (billingResult) return renderBillingResult(decodeURIComponent(billingResult[1]));
-  if (!store.token && h.startsWith('#/register')) return renderAuth('register');
-  if (!store.token && h.startsWith('#/login')) return renderAuth('login');
-  if (!store.token) { renderAuth('login'); return; }
-  if (h.startsWith('#/admin')) return renderAdmin();
-  if (h.startsWith('#/billing')) {
+  if (!store.token && path === '/register') return renderAuth('register');
+  if (!store.token && path === '/login') return renderAuth('login');
+  if (!store.token) { navigate('/login', { replace: true }); return; }
+  if (path === '/admin') return renderAdmin();
+  if (path === '/billing') {
     // Admin sınırsız; billing ekranı yok -> panele yönlendir.
-    if (store.role === 'ADMIN') { location.hash = '#/dashboard'; return; }
+    if (store.role === 'ADMIN') { navigate('/dashboard', { replace: true }); return; }
     return renderBilling();
   }
-  const mq = h.match(/^#\/tenant\/([^/]+)\/queries$/);
-  if (mq) return renderQueryManager(mq[1]);
-  const m = h.match(/^#\/tenant\/(.+)$/);
-  if (m) return renderTenant(m[1]);
-  if (h.startsWith('#/login')) { location.hash = '#/dashboard'; return; }
-  if (h.startsWith('#/register')) { location.hash = '#/dashboard'; return; }
+  const mq = path.match(/^\/tenant\/([^/]+)\/queries$/);
+  if (mq) return renderQueryManager(decodeURIComponent(mq[1]));
+  const m = path.match(/^\/tenant\/([^/]+)$/);
+  if (m) return renderTenant(decodeURIComponent(m[1]));
+  if (path === '/login' || path === '/register') { navigate('/dashboard', { replace: true }); return; }
   return renderDashboard();
 }
 
-$('#logoutBtn').onclick = () => { store.clear(); location.hash = '#/login'; renderAuth('login'); };
+$('#logoutBtn').onclick = () => { store.clear(); navigate('/login', { replace: true }); };
 applyTheme(themeStore.value);
 bindThemeControls();
-window.addEventListener('hashchange', route);
+normalizeLegacyRoute();
+document.addEventListener('click', (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const anchor = event.target.closest?.('a[href]');
+  if (!anchor || anchor.target || anchor.hasAttribute('download')) return;
+  const url = new URL(anchor.href, location.origin);
+  if (url.origin !== location.origin || !isAppRoutePath(url.pathname)) return;
+  event.preventDefault();
+  navigate(`${url.pathname}${url.search}`);
+});
+window.addEventListener('popstate', route);
 route();

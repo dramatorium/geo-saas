@@ -50,3 +50,49 @@ test('motor kimliği + testte kullanılabilir değil (SERPAPI_KEY yok)', () => {
   assert.equal(aiOverview.label, 'Google AI Overviews');
   assert.equal(aiOverview.isAvailable(), false);
 });
+
+test('runsPerQuery için aynı sorguyu memoize etmez; her çağrı bağımsız istek yapar', async () => {
+  let calls = 0;
+  const requestFn = async () => {
+    calls += 1;
+    return { organic_results: [] };
+  };
+  await aiOverview.runQuery('rize çiçekçi', { requestFn });
+  await aiOverview.runQuery('rize çiçekçi', { requestFn });
+  assert.equal(calls, 2);
+});
+
+test('page_token genişletmesi başarılıysa genişletilmiş sonucu döndürür', async () => {
+  const engines = [];
+  const requestFn = async (params) => {
+    engines.push(params.engine);
+    if (params.engine === 'google') return { ai_overview: { page_token: 'T1' } };
+    return { ai_overview: {
+      text_blocks: [{ snippet: 'Acme görünür.' }],
+      references: [{ link: 'https://acme.example' }],
+    } };
+  };
+  const out = await aiOverview.runQuery('acme', { requestFn });
+  assert.deepEqual(engines, ['google', 'google_ai_overview']);
+  assert.equal(out.answer, 'Acme görünür.');
+  assert.equal(out.sources.length, 1);
+});
+
+test('page_token genişletme hatasını görünmezlik sonucu olarak yutmaz', async () => {
+  const requestFn = async (params) => {
+    if (params.engine === 'google') return { ai_overview: { page_token: 'T1' } };
+    const err = new Error('bad expansion');
+    err.response = { status: 400 };
+    throw err;
+  };
+  await assert.rejects(() => aiOverview.runQuery('acme', { requestFn }), /bad expansion/);
+});
+
+test('boş genişletme yanıtını eksik ölçüm sayar', async () => {
+  const requestFn = async (params) => (
+    params.engine === 'google'
+      ? { ai_overview: { page_token: 'T1' } }
+      : { organic_results: [] }
+  );
+  await assert.rejects(() => aiOverview.runQuery('acme', { requestFn }), /yanıtı eksik/);
+});

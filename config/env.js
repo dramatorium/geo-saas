@@ -309,6 +309,15 @@ const SCHEMA = {
     min: 1000,
     max: 60000,
   },
+  // Render servisinin JSON yanıtı için API/worker bellek tavanı. Render servisi
+  // HTML'i daha düşük bir sınırda keser; JSON escaping payı için bu daha yüksektir.
+  RENDER_MAX_RESPONSE_BYTES: {
+    type: 'number',
+    required: false,
+    default: 32 * 1024 * 1024,
+    min: 1024 * 1024,
+    max: 64 * 1024 * 1024,
+  },
   ENABLE_TEST_CREDITS: {
     type: 'enum',
     required: false,

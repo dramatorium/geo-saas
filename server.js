@@ -58,19 +58,26 @@ app.use(securityHeaders);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Public landing / free-scan lead magnet at root; dashboard lives at /app.html.
+const appShell = (_req, res) => res.sendFile(path.join(__dirname, 'public', 'app.html'));
+
+// Public landing / free-scan lead magnet at root; dashboard uses clean SPA URLs.
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
-app.get('/verify-email', (req, res) => {
-  const token = typeof req.query?.token === 'string' ? req.query.token : '';
-  res.redirect(302, `/app.html#/verify-email${token ? `?token=${encodeURIComponent(token)}` : ''}`);
-});
-app.get('/reset-password', (req, res) => {
-  const token = typeof req.query?.token === 'string' ? req.query.token : '';
-  res.redirect(302, `/app.html#/reset-password${token ? `?token=${encodeURIComponent(token)}` : ''}`);
-});
-// Temiz/paylaşılabilir URL'ler -> SPA hash route'larına yönlendir (yasal + rehber).
-app.get('/sozlesme', (_req, res) => res.redirect(302, '/app.html#/sozlesme'));
-app.get('/rehber', (_req, res) => res.redirect(302, '/app.html#/rehber'));
+app.get([
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/resend-verification',
+  '/verify-email',
+  '/reset-password',
+  '/dashboard',
+  '/admin',
+  '/billing',
+  '/billing/result/:status',
+  '/tenant/:tenantId',
+  '/tenant/:tenantId/queries',
+  '/sozlesme',
+  '/rehber',
+], appShell);
 app.use(express.static(path.join(__dirname, 'public')));
 
 // API routes (specific mounts first, generic /api last).
@@ -97,7 +104,7 @@ const server = app.listen(env.PORT, () => {
   console.log(` GEO SaaS server booted successfully`);
   console.log(`   Environment : ${env.NODE_ENV}`);
   console.log(`   Listening   : http://localhost:${env.PORT}`);
-  console.log(`   Dashboard   : http://localhost:${env.PORT}/app.html`);
+  console.log(`   Dashboard   : http://localhost:${env.PORT}/dashboard`);
   console.log(`   API base    : http://localhost:${env.PORT}/api`);
   console.log('────────────────────────────────────────────');
   /* eslint-enable no-console */

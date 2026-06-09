@@ -23,10 +23,39 @@ import http from 'node:http';
 import https from 'node:https';
 import axios from 'axios';
 
+function normalizeHostname(hostname) {
+  const h = String(hostname || '').trim().toLowerCase();
+  return h.startsWith('[') && h.endsWith(']') ? h.slice(1, -1) : h;
+}
+
+function ipv6ToBigInt(ip) {
+  if (net.isIP(ip) !== 6) return null;
+  let value = String(ip).toLowerCase().split('%')[0];
+  const ipv4Match = value.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (ipv4Match) {
+    const octets = ipv4Match[1].split('.').map(Number);
+    const tail = `${((octets[0] << 8) | octets[1]).toString(16)}:${((octets[2] << 8) | octets[3]).toString(16)}`;
+    value = value.slice(0, -ipv4Match[1].length) + tail;
+  }
+  const halves = value.split('::');
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves[1] ? halves[1].split(':') : [];
+  const groups = halves.length === 2
+    ? [...left, ...Array(8 - left.length - right.length).fill('0'), ...right]
+    : left;
+  if (groups.length !== 8) return null;
+  return groups.reduce((out, group) => (out << 16n) | BigInt(`0x${group || '0'}`), 0n);
+}
+
+function ipv6Prefix(value, prefix, bits) {
+  return value >> BigInt(128 - bits) === prefix >> BigInt(128 - bits);
+}
+
 /** Bir IPv4/IPv6 adresinin özel/yerel/ayrılmış aralıkta olup olmadığı. */
 export function isPrivateIp(ip) {
-  if (net.isIP(ip) === 4) {
-    const p = ip.split('.').map(Number);
+  const normalized = normalizeHostname(ip);
+  if (net.isIP(normalized) === 4) {
+    const p = normalized.split('.').map(Number);
     if (p.some((n) => Number.isNaN(n))) return true; // güvenli taraf
     if (p[0] === 0) return true;                       // 0.0.0.0/8
     if (p[0] === 10) return true;                      // 10/8
@@ -34,15 +63,31 @@ export function isPrivateIp(ip) {
     if (p[0] === 169 && p[1] === 254) return true;     // link-local + metadata
     if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true; // 172.16/12
     if (p[0] === 192 && p[1] === 168) return true;     // 192.168/16
+    if (p[0] === 192 && p[1] === 0 && (p[2] === 0 || p[2] === 2)) return true;
+    if (p[0] === 192 && p[1] === 88 && p[2] === 99) return true;
     if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return true; // CGNAT 100.64/10
+    if (p[0] === 198 && (p[1] === 18 || p[1] === 19)) return true;
+    if (p[0] === 198 && p[1] === 51 && p[2] === 100) return true;
+    if (p[0] === 203 && p[1] === 0 && p[2] === 113) return true;
     if (p[0] >= 224) return true;                      // multicast/reserved
     return false;
   }
-  const v = String(ip).toLowerCase();
-  if (v === '::1' || v === '::') return true;          // loopback / unspecified
-  if (v.startsWith('::ffff:')) return isPrivateIp(v.slice(7)); // IPv4-mapped
-  if (v.startsWith('fe80')) return true;               // link-local
-  if (v.startsWith('fc') || v.startsWith('fd')) return true;  // unique-local fc00::/7
+  const value = ipv6ToBigInt(normalized);
+  if (value === null) return true;
+  if (value === 0n || value === 1n) return true;
+  if (value >> 32n === 0xffffn) {
+    const v4 = Number(value & 0xffffffffn);
+    return isPrivateIp(`${v4 >>> 24}.${(v4 >>> 16) & 255}.${(v4 >>> 8) & 255}.${v4 & 255}`);
+  }
+  if (ipv6Prefix(value, 0n, 96)) return true;
+  if (ipv6Prefix(value, (0x64n << 112n) | (0xff9bn << 96n), 96)) return true;
+  if (ipv6Prefix(value, (0x64n << 112n) | (0xff9bn << 96n) | (1n << 80n), 48)) return true;
+  if (ipv6Prefix(value, 0x2001n << 112n, 32)) return true;
+  if (ipv6Prefix(value, 0x2002n << 112n, 16)) return true;
+  if (ipv6Prefix(value, 0xfc00n << 112n, 7)) return true;
+  if (ipv6Prefix(value, 0xfe80n << 112n, 10)) return true;
+  if (ipv6Prefix(value, 0xfec0n << 112n, 10)) return true;
+  if (ipv6Prefix(value, 0xff00n << 112n, 8)) return true;
   return false;
 }
 
@@ -54,7 +99,7 @@ export function assertUrlShapeAllowed(u) {
   if (u.username || u.password) {
     throw new Error('URL kimlik bilgisi içeremez.');
   }
-  const host = u.hostname.toLowerCase();
+  const host = normalizeHostname(u.hostname);
   if (
     host === 'localhost' ||
     host.endsWith('.localhost') ||
@@ -157,7 +202,7 @@ export function assertRedirectAllowed(options) {
   if (protocol !== 'http:' && protocol !== 'https:') {
     throw new Error('SSRF koruması: yönlendirme yalnızca http/https olabilir.');
   }
-  const host = String(options?.hostname || options?.host || '').toLowerCase().replace(/:\d+$/, '');
+  const host = normalizeHostname(String(options?.hostname || options?.host || '').replace(/:\d+$/, ''));
   if (
     !host ||
     host === 'localhost' ||
@@ -174,23 +219,28 @@ export function assertRedirectAllowed(options) {
  * `axios.get` yerine BUNU kullan. Redirect + DNS rebinding'e karşı korur.
  *
  * @param {string} rawUrl
- * @param {{timeout?:number, maxRedirects?:number, responseType?:string,
+ * @param {{timeout?:number, maxRedirects?:number, responseType?:string, maxContentLength?:number,
  *          headers?:object, validateStatus?:(s:number)=>boolean}} [opts]
  */
 export async function safeGet(rawUrl, {
   timeout = 8000,
   maxRedirects = 3,
   responseType = 'text',
+  maxContentLength,
   headers = {},
   validateStatus = () => true,
 } = {}) {
   const url = await assertPublicHttpUrl(rawUrl); // şekil + ilk DNS doğrulaması
   const { httpAgent, httpsAgent } = safeHttpAgents();
   const cappedRedirects = Math.max(0, Math.min(Number(maxRedirects) || 0, 5));
+  const responseLimit = Number.isFinite(Number(maxContentLength))
+    ? Math.max(64 * 1024, Math.min(Number(maxContentLength), 8 * 1024 * 1024))
+    : undefined;
 
   return axios.get(url, {
     timeout,
     responseType,
+    ...(responseLimit ? { maxContentLength: responseLimit } : {}),
     maxRedirects: cappedRedirects,
     httpAgent,
     httpsAgent,

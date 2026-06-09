@@ -63,7 +63,18 @@ function matchField(rowValue, condition) {
 }
 
 function matchWhere(row, where = {}) {
-  return Object.entries(where).every(([field, condition]) => matchField(row[field], condition));
+  return Object.entries(where).every(([field, condition]) => {
+    if (
+      row[field] === undefined
+      && condition
+      && typeof condition === 'object'
+      && !(condition instanceof Date)
+      && Object.keys(condition).every((key) => key in row)
+    ) {
+      return Object.entries(condition).every(([key, value]) => matchField(row[key], value));
+    }
+    return matchField(row[field], condition);
+  });
 }
 
 /** Apply a Prisma `data` object to a stored row in place. */
@@ -166,6 +177,12 @@ class Table {
     return { count: matched.length };
   }
 
+  async upsert({ where, create, update }) {
+    const row = this.rows.find((candidate) => matchWhere(candidate, where));
+    if (row) return this.update({ where: { id: row.id }, data: update });
+    return this.create({ data: create });
+  }
+
   async delete({ where }) {
     const idx = this.rows.findIndex((r) => matchWhere(r, where));
     if (idx === -1) {
@@ -175,6 +192,12 @@ class Table {
     }
     const [removed] = this.rows.splice(idx, 1);
     return clone(removed);
+  }
+
+  async deleteMany({ where = {} } = {}) {
+    const before = this.rows.length;
+    this.rows = this.rows.filter((row) => !matchWhere(row, where));
+    return { count: before - this.rows.length };
   }
 
   async count({ where = {} } = {}) {
@@ -199,7 +222,7 @@ class Table {
 const TABLES = {
   workspace: { unique: ['id'] },
   user: { unique: ['id', 'email'], defaults: { emailVerifiedAt: null, sessionVersion: 0 } },
-  tenant: { unique: ['id'] },
+  tenant: { unique: ['id'], defaults: { siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null } },
   creditReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null } },
   creditLog: { unique: ['id'] },
   payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', creditsGranted: null, planGranted: null, paidAt: null } },
@@ -211,6 +234,7 @@ const TABLES = {
   comparisonMetric: { unique: ['id'] },
   competitor: { unique: ['id'] },
   assetCache: { unique: ['id'] },
+  boostRun: { unique: ['id'], defaults: { status: 'GENERATED', source: 'ASSET_GENERATION', targetQueries: [], focusTopics: [], reason: null, context: null, baselineScore: null, rolledBackFromId: null } },
   actionProgress: { unique: ['id'] },
   weeklyReport: { unique: ['id'] },
   anomalyLog: { unique: ['id'] },

@@ -12,11 +12,16 @@ import { safeGet } from '../ssrfGuard.js';
 import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { generate } from '../llm/generate.js';
 import { stripCodeFences } from '../llm/text.js';
+import { discoverSitemap } from './sitemap.js';
 import logger from '../logger.js';
 
 const SYSTEM_PROMPT = `You are an AI data compiler. Read this website text and generate a strict llms.txt file in Markdown format. Use the Inverted Pyramid structure. Focus only on facts, services, entities, and contact info. No marketing fluff. Çıktıyı işletmenin diliyle (Türkçe) yaz.`;
 
 const MAX_TEXT = 12_000; // Gemini'ye gönderilecek ham metin üst sınırı (token bütçesi)
+const MAX_SITEMAP_PAGES = 6;
+const MAX_PAGE_TEXT = 5000;
+const PAGE_FETCH_CONCURRENCY = 2;
+const MAX_HTML_BYTES = 4 * 1024 * 1024;
 
 /**
  * URL'i çeker ve cheerio ile temizler.
@@ -30,6 +35,7 @@ export async function extractCleanText(url) {
     timeout: 10_000,
     maxRedirects: 5,
     responseType: 'text',
+    maxContentLength: MAX_HTML_BYTES,
     validateStatus: (s) => s >= 200 && s < 400,
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GEO-SaaS-Semantic/1.0)', Accept: 'text/html' },
   });
@@ -51,15 +57,90 @@ export async function extractCleanText(url) {
 }
 
 /**
- * Tenant için semantik llms.txt Markdown üretir.
+ * Ana sayfa + sitemap'ten önceliklendirilmiş sayfaları sınırlı eşzamanlılıkla
+ * çeker. Sitemap yoksa eski ana-sayfa davranışına düşer.
+ */
+export async function extractSiteContent(url, {
+  maxPages = MAX_SITEMAP_PAGES,
+  discoverFn = discoverSitemap,
+  extractFn = extractCleanText,
+} = {}) {
+  const limit = Number.isInteger(Number(maxPages))
+    ? Math.max(1, Math.min(Number(maxPages), MAX_SITEMAP_PAGES))
+    : MAX_SITEMAP_PAGES;
+  let discovered = { sitemapUrls: [], pageUrls: [] };
+  let discoveryError = null;
+  try {
+    discovered = await discoverFn(url, { maxUrls: 20 });
+  } catch (err) {
+    discoveryError = err.message;
+    logger.warn('[sitemap] keşif başarısız, ana sayfaya düşüldü', { url, error: err.message });
+  }
+
+  const pages = [];
+  const seen = new Set();
+  for (const candidate of [url, ...(discovered.pageUrls || [])]) {
+    try {
+      const normalized = new URL(candidate, url).toString();
+      if (seen.has(normalized)) continue;
+      seen.add(normalized);
+      pages.push(normalized);
+      if (pages.length >= limit) break;
+    } catch {
+      // Geçersiz keşif sonucu atlanır.
+    }
+  }
+
+  const extracted = [];
+  const failedPages = [];
+  for (let i = 0; i < pages.length; i += PAGE_FETCH_CONCURRENCY) {
+    const batch = pages.slice(i, i + PAGE_FETCH_CONCURRENCY);
+    const results = await Promise.allSettled(batch.map(async (pageUrl) => ({
+      url: pageUrl,
+      ...(await extractFn(pageUrl)),
+    })));
+    for (const result of results) {
+      if (result.status === 'fulfilled' && result.value.text?.trim()) extracted.push(result.value);
+    }
+    results.forEach((result, index) => {
+      if (result.status === 'rejected' || !result.value?.text?.trim()) failedPages.push(batch[index]);
+    });
+  }
+  if (!extracted.length) throw new Error('semanticExtractor: sitemap/website içeriği çıkarılamadı.');
+
+  const primary = extracted.find((page) => page.url === pages[0]) || extracted[0];
+  const text = extracted
+    .map((page) => [
+      `SAYFA: ${page.url}`,
+      page.title ? `BAŞLIK: ${page.title}` : '',
+      page.description ? `AÇIKLAMA: ${page.description}` : '',
+      String(page.text || '').slice(0, MAX_PAGE_TEXT),
+    ].filter(Boolean).join('\n'))
+    .join('\n\n');
+
+  return {
+    title: primary.title || '',
+    description: primary.description || '',
+    text,
+    pages: extracted.map((page) => page.url),
+    sitemapUrls: discovered.sitemapUrls || [],
+    documents: extracted,
+    failedPages,
+    discoveryError,
+  };
+}
+
+/**
+ * Tenant için semantik llms.txt Markdown ve tarama metadata'sı üretir.
  * @param {{ url:string, name?:string }} tenant
- * @returns {Promise<string>} Markdown
+ * @returns {Promise<{markdown:string,content:object}>}
  * @throws Scraping veya Gemini başarısızsa (çağıran tarafta fallback önerilir).
  */
-export async function generateLlmsTxt(tenant) {
+export async function generateLlmsTxtWithMetadata(tenant) {
   if (!tenant?.url) throw new Error('semanticExtractor: tenant.url gerekli.');
 
-  const { title, description, text } = await extractCleanText(tenant.url);
+  const content = await extractSiteContent(tenant.url);
+  const { title, description, text, pages, sitemapUrls } = content;
   if (!text || text.length < 40) {
     throw new Error('semanticExtractor: yeterli içerik çıkarılamadı.');
   }
@@ -71,6 +152,7 @@ export async function generateLlmsTxt(tenant) {
     `URL: ${tenant.url}`,
     `BAŞLIK: ${title}`,
     description ? `AÇIKLAMA: ${description}` : '',
+    `TARANAN SAYFALAR: ${pages.join(', ')}`,
     '',
     'HAM METİN:',
     text.slice(0, MAX_TEXT),
@@ -81,8 +163,17 @@ export async function generateLlmsTxt(tenant) {
   const markdown = stripCodeFences(answer || '');
   if (!markdown) throw new Error('semanticExtractor: LLM boş yanıt döndürdü.');
 
-  logger.info('[semantic] llms.txt üretildi', { url: tenant.url, bytes: markdown.length });
-  return markdown;
+  logger.info('[semantic] llms.txt üretildi', {
+    url: tenant.url,
+    bytes: markdown.length,
+    pages: pages.length,
+    sitemaps: sitemapUrls.length,
+  });
+  return { markdown, content };
 }
 
-export default { extractCleanText, generateLlmsTxt };
+export async function generateLlmsTxt(tenant) {
+  return (await generateLlmsTxtWithMetadata(tenant)).markdown;
+}
+
+export default { extractCleanText, extractSiteContent, generateLlmsTxtWithMetadata, generateLlmsTxt };

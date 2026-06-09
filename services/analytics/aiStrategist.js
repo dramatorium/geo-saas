@@ -123,7 +123,7 @@ export async function decideStrategy(tenantId) {
     } else {
       logger.warn('[aiStrategist] geçersiz/boş strateji -> kurallı fallback', { tenantId });
     }
-    return strategy;
+    return strategy ? { ...strategy, targetQueries: failing.slice(0, 8) } : null;
   } catch (err) {
     logger.warn('[aiStrategist] strateji üretilemedi -> kurallı fallback', { tenantId, error: err.message });
     return null;

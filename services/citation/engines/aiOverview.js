@@ -8,8 +8,8 @@
  * linklerinde domaini geçmesi -> cited (detectBrand bunu değerlendirir).
  *
  * ANAHTAR YOKSA isAvailable() false -> sessizce atlanır (sahte skor yok).
- * ÜCRETLİ: her sorgu bir SerpApi araması harcar. Tekrar eden aynı sorgular kısa
- * süreli memo ile tek çağrıya indirilir (runsPerQuery / tenant+rakip tasarrufu).
+ * ÜCRETLİ: her sorgu bir SerpApi araması harcar. runsPerQuery tekrarları gerçek,
+ * bağımsız gözlemler olmalıdır; sonuçlar motor içinde memoize edilmez.
  *
  * Çıktı: { answer, sources:[{uri,title}] }
  */
@@ -18,21 +18,9 @@ import axios from 'axios';
 import env from '../../../config/env.js';
 
 const MAX_RETRIES = 2;
-// AI Overview bir sorgu için saniyeler/dakikalar boyunca stabildir; bu pencere
-// haftalık taramanın ÇOK altında (bayatlamaz) ama tek tarama koşusundaki tekrar
-// eden sorguları (runsPerQuery, tenant+rakip aynı kategori) dedupe eder.
-const MEMO_TTL_MS = 10 * 60 * 1000;
-const MEMO = new Map();
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function readMemo(key) {
-  const entry = MEMO.get(key);
-  if (entry && Date.now() - entry.at < MEMO_TTL_MS) return entry.value;
-  if (entry) MEMO.delete(key);
-  return null;
 }
 
 /** text_blocks'tan tüm snippet'leri (iç içe list/text_blocks dahil) toplar. */
@@ -69,6 +57,25 @@ async function serpApiGet(params) {
   return data;
 }
 
+export async function requestWithRetry(requestFn, params, sleepFn = sleep) {
+  let lastErr;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+    try {
+      return await requestFn(params);
+    } catch (err) {
+      lastErr = err;
+      const status = err.response?.status;
+      const retryable = !status || status === 429 || status >= 500;
+      if (retryable && attempt < MAX_RETRIES) {
+        await sleepFn(3_000 * 2 ** attempt);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr;
+}
+
 export default {
   id: 'ai_overview',
   label: 'Google AI Overviews',
@@ -76,10 +83,9 @@ export default {
   isAvailable() {
     return Boolean(env.SERPAPI_KEY);
   },
-  async runQuery(query, _opts = {}) {
-    const cached = readMemo(query);
-    if (cached) return cached;
-
+  async runQuery(query, opts = {}) {
+    const requestFn = opts.requestFn || serpApiGet;
+    const sleepFn = opts.sleepFn || sleep;
     const common = {
       api_key: env.SERPAPI_KEY,
       google_domain: env.SERPAPI_GOOGLE_DOMAIN,
@@ -88,37 +94,26 @@ export default {
     };
 
     // 1) Normal arama — ai_overview inline veya yalnız page_token gelebilir.
-    let parsed;
-    let lastErr;
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
-      try {
-        const data = await serpApiGet({ engine: 'google', q: query, ...common });
-        parsed = parseAiOverview(data);
-        break;
-      } catch (err) {
-        lastErr = err;
-        const status = err.response?.status;
-        if ((status === 429 || status >= 500) && attempt < MAX_RETRIES) {
-          await sleep(3_000 * 2 ** attempt);
-          continue;
-        }
-        throw err;
-      }
-    }
-    if (!parsed) throw lastErr;
+    const initial = await requestWithRetry(
+      requestFn,
+      { engine: 'google', q: query, ...common },
+      sleepFn
+    );
+    let parsed = parseAiOverview(initial);
 
     // 2) Sadece page_token döndüyse (metin yok) genişletilmiş overview'i çek.
     if (!parsed.answer && parsed.pageToken) {
-      try {
-        const data = await serpApiGet({ engine: 'google_ai_overview', page_token: parsed.pageToken, ...common });
-        parsed = parseAiOverview(data);
-      } catch {
-        // Genişletme başarısız: eldeki (boş) ile devam — bu sorguda görünmez sayılır.
+      const expanded = await requestWithRetry(
+        requestFn,
+        { engine: 'google_ai_overview', page_token: parsed.pageToken, ...common },
+        sleepFn
+      );
+      parsed = parseAiOverview(expanded);
+      if (!parsed.hasOverview || (!parsed.answer && !parsed.sources.length)) {
+        throw new Error('SerpApi AI Overview genişletme yanıtı eksik');
       }
     }
 
-    const result = { answer: parsed.answer, sources: parsed.sources };
-    MEMO.set(query, { at: Date.now(), value: result });
-    return result;
+    return { answer: parsed.answer, sources: parsed.sources };
   },
 };

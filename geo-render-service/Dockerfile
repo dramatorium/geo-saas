@@ -1,11 +1,11 @@
 # GEO Render Service — Playwright/Chromium (browser + sistem bağımlılıkları hazır).
 # Sürüm package.json'daki playwright ile BİREBİR aynı olmalı.
-FROM mcr.microsoft.com/playwright:v1.49.1-jammy
+FROM mcr.microsoft.com/playwright:v1.60.0-jammy
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install --omit=dev --no-audit --no-fund
+RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY . .
 

@@ -122,7 +122,7 @@ test('email renders Turkish subject + HTML with the directive and goals', () => 
   assert.match(email.html, /Şu 3 içeriği ekle/);
   assert.match(email.html, /İlk 7 gün hedefleri/);
   assert.match(email.html, /Aksiyon 1/);
-  assert.match(email.html, /api\.ogrehub\.com\/app\.html#\/tenant\/tp1/);
+  assert.match(email.html, /api\.ogrehub\.com\/tenant\/tp1/);
   assert.ok(email.text.includes('BAŞARI METRİKLERİ'));
 });
 

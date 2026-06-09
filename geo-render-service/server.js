@@ -14,13 +14,17 @@
 import http from 'node:http';
 import { chromium } from 'playwright';
 import { assertPublicHttpUrl, isHostAllowed } from './ssrf.js';
+import { startSafeProxy } from './safeProxy.js';
+import { assertHtmlWithinLimit, resolveMaxHtmlBytes } from './limits.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const NAV_TIMEOUT_MS = Number(process.env.RENDER_NAV_TIMEOUT_MS) || 15_000;
 const IDLE_TIMEOUT_MS = Number(process.env.RENDER_IDLE_TIMEOUT_MS) || 5_000;
 const MAX_BODY = 64 * 1024;
+const MAX_HTML_BYTES = resolveMaxHtmlBytes(process.env.RENDER_MAX_HTML_BYTES);
 const MAX_QUEUE = 8;
 const BLOCKED_TYPES = new Set(['image', 'media', 'font']);
+const { proxy: safeProxy, url: safeProxyUrl } = await startSafeProxy();
 
 let browserPromise = null;
 function getBrowser() {
@@ -28,7 +32,15 @@ function getBrowser() {
     browserPromise = chromium.launch({
       // Container'da Chromium iç sandbox'ı çalışmaz (non-root + no-new-privileges);
       // izolasyonu container/ağ düzeyinde sağlıyoruz.
-      args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+      args: [
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--disable-quic',
+        '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+        '--proxy-bypass-list=<-loopback>',
+      ],
+      proxy: { server: safeProxyUrl, bypass: '<-loopback>' },
     });
   }
   return browserPromise;
@@ -49,6 +61,7 @@ async function renderOnce(url) {
   const context = await browser.newContext({
     userAgent: 'Mozilla/5.0 (compatible; GEO-SaaS-Render/1.0)',
     javaScriptEnabled: true,
+    serviceWorkers: 'block',
   });
   const page = await context.newPage();
   try {
@@ -73,6 +86,7 @@ async function renderOnce(url) {
     // JS'in oturması için kısa networkidle beklemesi (zaman aşımı tolere edilir).
     await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => {});
     const html = await page.content();
+    assertHtmlWithinLimit(html, MAX_HTML_BYTES);
     return { html, status: resp ? resp.status() : 0, finalUrl: page.url() };
   } finally {
     await context.close().catch(() => {});
@@ -122,6 +136,7 @@ server.listen(PORT, () => {
 
 async function shutdown() {
   try { const b = await browserPromise; await b?.close(); } catch { /* yoksay */ }
+  safeProxy.close();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 3000).unref();
 }

@@ -18,6 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const htmlPath = path.join(ROOT, 'public', 'app.html');
 const jsPath = path.join(ROOT, 'public', 'app.js');
 const landingPath = path.join(ROOT, 'public', 'index.html');
+const serverPath = path.join(ROOT, 'server.js');
 
 test('dashboard files exist', () => {
   assert.ok(existsSync(htmlPath), 'public/app.html missing');
@@ -45,6 +46,7 @@ test('app.js calls the auth + core API endpoints the server exposes', () => {
     '/api/auth/forgot-password',
     '/api/auth/reset-password',
     '/api/tenants',
+    '/boost-runs',
     '/api/v1/billing/status',
     '/api/v1/billing/checkout',
     '/api/v1/edge/tenants/',
@@ -58,6 +60,21 @@ test('app.js stores the JWT and sends it as a Bearer header', () => {
   const js = readFileSync(jsPath, 'utf8');
   assert.match(js, /Bearer \$\{[^}]*token[^}]*\}/, 'should send Authorization: Bearer <token>');
   assert.match(js, /localStorage/, 'should persist the session token');
+});
+
+test('dashboard uses clean URLs and keeps legacy hash links compatible', () => {
+  const html = readFileSync(htmlPath, 'utf8');
+  const js = readFileSync(jsPath, 'utf8');
+  const landing = readFileSync(landingPath, 'utf8');
+  const server = readFileSync(serverPath, 'utf8');
+
+  assert.doesNotMatch(html, /href="#\//, 'dashboard shell must not publish hash routes');
+  assert.doesNotMatch(landing, /app\.html#\//, 'landing must not publish legacy panel URLs');
+  assert.doesNotMatch(js, /href=["']#\//, 'rendered dashboard links must use clean URLs');
+  assert.match(js, /normalizeLegacyRoute/, 'legacy app.html hash links must be upgraded in-browser');
+  assert.match(js, /window\.addEventListener\('popstate', route\)/, 'browser back/forward must route clean URLs');
+  assert.match(server, /'\/tenant\/:tenantId'/, 'direct tenant URLs must serve the app shell');
+  assert.match(server, /'\/dashboard'/, 'direct dashboard URLs must serve the app shell');
 });
 
 test('technical readiness and real AI visibility are presented as separate metrics', () => {
@@ -90,4 +107,12 @@ test('action score comparison is presented as observational, not causal', () => 
   assert.match(app, /sonraki ilk tarama farkı/i);
   assert.match(app, /nedensellik kanıtı değildir/i);
   assert.doesNotMatch(app, /Bu aksiyon sonrası skor/);
+});
+
+test('tenant dashboard exposes Boost history and rollback controls', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /Boost geçmişi/);
+  assert.match(app, /data-boost-rollback/);
+  assert.match(app, /Website içerik değişikliği/);
+  assert.match(app, /boost-runs\/\$\{encodeURIComponent\(button\.dataset\.boostRollback\)\}\/rollback/);
 });

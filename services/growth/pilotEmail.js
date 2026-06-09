@@ -44,7 +44,7 @@ const STATUS_TEXT = { done: 'tamam', in_progress: 'devam ediyor', todo: 'bekliyo
 export function renderPilotReportEmail(report, { appUrl = '', tenantId = '' } = {}) {
   const { pilot, successMetrics, beforeAfter, firstWeekGoals, goalProgress, directive } = report;
   const vis = successMetrics.visibility;
-  const tenantLink = `${String(appUrl).replace(/\/$/, '')}/app.html#/tenant/${encodeURIComponent(tenantId)}`;
+  const tenantLink = `${String(appUrl).replace(/\/$/, '')}/tenant/${encodeURIComponent(tenantId)}`;
 
   const liftLabel = vis.lift === null
     ? 'İkinci tarama bekleniyor'

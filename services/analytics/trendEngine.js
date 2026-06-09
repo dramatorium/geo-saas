@@ -35,6 +35,7 @@ async function strategicReboost(tenantId, reason, extra = {}) {
   if (strategy) {
     context.strategistKeywords = strategy.suggestedKeywords;
     context.focusTopics = strategy.focusTopics;
+    context.targetQueries = strategy.targetQueries;
     context.diagnosis = strategy.diagnosis;
     await prisma.anomalyLog
       .create({
@@ -47,11 +48,11 @@ async function strategicReboost(tenantId, reason, extra = {}) {
       })
       .catch(() => {});
   }
-  await enqueueAssetGeneration({ tenantId, variation: true, context });
+  await enqueueAssetGeneration({ tenantId, variation: true, source: 'AUTO_REBOOST', context });
   return strategy;
 }
 
-export async function detectAndAct(tenantId) {
+export async function detectAndAct(tenantId, { suppressReboost = false } = {}) {
   try {
     const metrics = await prisma.citationMetric.findMany({
       where: { tenantId },
@@ -106,10 +107,15 @@ export async function detectAndAct(tenantId) {
       const topRival = competitors.slice().sort((a, b) => b.baselineScore - a.baselineScore)[0];
       const description =
         `Görünürlük açığı ${Math.round(gapPrev - gapNow)} puan kötüleşti` +
-        `${topRival ? ` (rakip öne geçti: ${topRival.name})` : ''}. Otonom yeniden-boost tetiklendi.`;
+        `${topRival ? ` (rakip öne geçti: ${topRival.name})` : ''}.` +
+        (suppressReboost
+          ? ' Website içerik değişikliği Boost’u zaten kuyruğa alındı.'
+          : ' Otonom yeniden-boost tetiklendi.');
       await prisma.anomalyLog.create({ data: { tenantId, severity: 'CRITICAL', description } });
-      await strategicReboost(tenantId, 'visibility-gap-widening', { competitorName: topRival?.name });
-      logger.warn('[trend] CRITICAL — açık genişledi, AI-stratejik re-boost', { tenantId, gapPrev, gapNow });
+      if (!suppressReboost) {
+        await strategicReboost(tenantId, 'visibility-gap-widening', { competitorName: topRival?.name });
+        logger.warn('[trend] CRITICAL — açık genişledi, AI-stratejik re-boost', { tenantId, gapPrev, gapNow });
+      }
       anomalies.push('CRITICAL');
     }
 
@@ -127,11 +133,13 @@ export async function detectAndAct(tenantId) {
       const pct = Math.round(contentSimilarity * 100);
       const reboostNote = anomalies.includes('CRITICAL')
         ? ''
-        : ' Otonom içerik-boşluğu re-boost’u tetiklendi.';
+        : (suppressReboost
+            ? ' Website içerik değişikliği Boost’u zaten kuyruğa alındı.'
+            : ' Otonom içerik-boşluğu re-boost’u tetiklendi.');
       const description =
         `İçerik örtüşmesi düşük (%${pct}) — rakiplerle ortak konularda içerik boşluğu var.${reboostNote}`;
       await prisma.anomalyLog.create({ data: { tenantId, severity: 'WARNING', description } });
-      if (!anomalies.includes('CRITICAL')) {
+      if (!anomalies.includes('CRITICAL') && !suppressReboost) {
         await strategicReboost(tenantId, 'content-gap', { semanticSimilarityScore: contentSimilarity });
         logger.warn('[trend] CONTENT_GAP — içerik örtüşmesi düşük, AI-stratejik re-boost', {
           tenantId,

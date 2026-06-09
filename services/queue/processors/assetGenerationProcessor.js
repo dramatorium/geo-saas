@@ -7,16 +7,10 @@
 
 import prisma from '../../db/prisma.js';
 import boostEngine from '../../boostEngine.js';
-import { generateLlmsTxt } from '../../boost/semanticExtractor.js';
+import { generateLlmsTxtWithMetadata } from '../../boost/semanticExtractor.js';
+import { recordGeneratedBoost } from '../../boost/runService.js';
+import { saveTenantContentState } from '../../boost/contentMonitor.js';
 import logger from '../../logger.js';
-
-async function upsertAsset(tenantId, assetType, content) {
-  return prisma.assetCache.upsert({
-    where: { tenantId_assetType: { tenantId, assetType } },
-    update: { content, version: { increment: 1 } },
-    create: { tenantId, assetType, content, version: 1 },
-  });
-}
 
 export async function processAssetGeneration(job) {
   const { tenantId } = job.data;
@@ -64,26 +58,44 @@ export async function processAssetGeneration(job) {
 
   // JSON-LD (deterministik POC mantığı).
   const { scriptBlock } = boostEngine.generateSemanticAssets(business);
-  await upsertAsset(tenantId, 'JSON_LD', scriptBlock);
 
   // llms.txt: önce SEMANTİK çıkarım (scrape + Gemini); başarısızsa şablona düş.
   let llmsTxt;
   let semanticMd = null;
+  let siteContent = null;
   try {
-    llmsTxt = await generateLlmsTxt(tenant);
+    const generated = await generateLlmsTxtWithMetadata(tenant);
+    llmsTxt = generated.markdown;
     semanticMd = llmsTxt;
+    siteContent = generated.content;
     logger.info('[asset-gen] semantik llms.txt üretildi', { tenantId, bytes: llmsTxt.length });
   } catch (err) {
     llmsTxt = boostEngine.generateLlmTxt(business);
     logger.warn('[asset-gen] semantik llms.txt başarısız, şablona düşüldü', { tenantId, error: err.message });
   }
-  await upsertAsset(tenantId, 'LLMS_TXT', llmsTxt);
-  if (semanticMd) {
-    await prisma.tenant.update({ where: { id: tenantId }, data: { llmsTxtContent: semanticMd } });
-  }
+  const ctx = job.data.context || {};
+  const boostRun = await recordGeneratedBoost({
+    tenantId,
+    assets: { JSON_LD: scriptBlock, LLMS_TXT: llmsTxt },
+    source: job.data.source || (job.data.variation ? 'AUTO_REBOOST' : 'ASSET_GENERATION'),
+    reason: ctx.reason || null,
+    context: ctx,
+    targetQueries: ctx.targetQueries || [],
+    focusTopics: ctx.focusTopics || [],
+    semanticLlmsTxt: llmsTxt,
+  });
 
-  logger.info('[asset-gen] varlıklar yazıldı (JSON_LD + LLMS_TXT)', { tenantId, semantic: !!semanticMd });
-  return { tenantId, assets: ['JSON_LD', 'LLMS_TXT'], semantic: !!semanticMd };
+  logger.info('[asset-gen] varlıklar + BoostRun yazıldı (JSON_LD + LLMS_TXT)', {
+    tenantId,
+    boostRunId: boostRun.id,
+    semantic: !!semanticMd,
+  });
+  if (siteContent) {
+    await saveTenantContentState(tenantId, siteContent).catch((err) => {
+      logger.warn('[asset-gen] site içerik baz çizgisi kaydedilemedi', { tenantId, error: err.message });
+    });
+  }
+  return { tenantId, boostRunId: boostRun.id, assets: ['JSON_LD', 'LLMS_TXT'], semantic: !!semanticMd };
 }
 
 export default { processAssetGeneration };

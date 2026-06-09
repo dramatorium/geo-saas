@@ -10,7 +10,7 @@
  */
 
 import { generate } from '../llm/generate.js';
-import { extractCleanText } from './semanticExtractor.js';
+import { extractSiteContent } from './semanticExtractor.js';
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
 
@@ -80,7 +80,11 @@ export async function generateFaqs({ companyName, businessType, industryKeywords
  * Üretilemezse hiçbir şey yazmaz (boş > yanlış). ASLA fırlatmaz.
  * @returns {Promise<Array|null>}
  */
-export async function refreshTenantFaqs(tenantId) {
+export async function refreshTenantFaqs(tenantId, {
+  siteText,
+  extractFn = extractSiteContent,
+  generateFn = generateFaqs,
+} = {}) {
   try {
     const tenant = await prisma.tenant.findUnique({
       where: { id: tenantId },
@@ -88,19 +92,21 @@ export async function refreshTenantFaqs(tenantId) {
     });
     if (!tenant) return null;
 
-    let siteText = '';
-    try {
-      const res = await extractCleanText(tenant.url);
-      siteText = res?.text || '';
-    } catch (err) {
-      logger.warn('[faq] site metni çekilemedi, genel üretim', { tenantId, error: err.message });
+    let groundedText = typeof siteText === 'string' ? siteText : '';
+    if (!groundedText) {
+      try {
+        const res = await extractFn(tenant.url);
+        groundedText = res?.text || '';
+      } catch (err) {
+        logger.warn('[faq] site metni çekilemedi, genel üretim', { tenantId, error: err.message });
+      }
     }
 
-    const faqs = await generateFaqs({
+    const faqs = await generateFn({
       companyName: tenant.name,
       businessType: tenant.businessType,
       industryKeywords: tenant.industryKeywords,
-      siteText,
+      siteText: groundedText,
     });
     if (!faqs.length) {
       logger.info('[faq] üretilmedi (boş > yanlış)', { tenantId });

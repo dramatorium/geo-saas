@@ -59,7 +59,7 @@ curl -s -H "X-Health-Token: $HEALTH_CHECK_TOKEN" https://api.DOMAIN.com/api/v1/h
 # Container'ların non-root olduğunu doğrula (uid 1000 görünmeli, root değil):
 docker compose exec api id && docker compose exec worker id && docker compose exec semantic id
 ```
-Tarayıcı: **https://api.DOMAIN.com/app.html** → panel açılmalı.
+Tarayıcı: **https://api.DOMAIN.com/dashboard** → panel açılmalı.
 
 ## 7) Pilotları yeni adrese bağla
 - WP eklentisi ayarlarında **API Adresi** = `https://api.DOMAIN.com`

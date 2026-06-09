@@ -36,6 +36,7 @@ process.env.SIGNUP_STARTER_CREDITS = '20';
 for (const key of [
   'MAIL_HOST', 'MAIL_USER', 'MAIL_PASS', 'MAIL_FROM',
   'GEMINI_API_KEY', 'OPENAI_API_KEY', 'PERPLEXITY_API_KEY', 'GOOGLE_PLACES_API_KEY',
+  'SERPAPI_KEY', 'RENDER_SERVICE_URL',
 ]) {
   process.env[key] = '';
 }

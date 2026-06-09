@@ -23,7 +23,12 @@ export async function renderUrl(url) {
     const { data } = await axios.post(
       `${base}/render`,
       { url },
-      { timeout: env.RENDER_TIMEOUT_MS, headers: { 'Content-Type': 'application/json' } },
+      {
+        timeout: env.RENDER_TIMEOUT_MS,
+        maxBodyLength: 64 * 1024,
+        maxContentLength: env.RENDER_MAX_RESPONSE_BYTES,
+        headers: { 'Content-Type': 'application/json' },
+      },
     );
     const html = typeof data?.html === 'string' ? data.html : null;
     return html && html.length ? html : null;
