@@ -6,8 +6,7 @@
  *   backoff'unu yapar; BullMQ ayrıca iş-seviyesi backoff sağlar (çift koruma).
  */
 
-import axios from 'axios';
-import { assertPublicHttpUrl } from '../../ssrfGuard.js';
+import { safeGet } from '../../ssrfGuard.js';
 import prisma from '../../db/prisma.js';
 import { runBrandScan } from '../../citation/engines/index.js';
 import { confidenceFromRuns } from '../../citation/confidence.js';
@@ -105,8 +104,8 @@ async function scanCompetitor(competitorId) {
   if (!competitor) throw new Error(`citation: rakip bulunamadı (${competitorId})`);
 
   try {
-    await assertPublicHttpUrl(competitor.url); // SSRF: iç/özel ağ adreslerini engelle
-    const res = await axios.get(competitor.url, {
+    // SSRF: redirect & DNS-rebinding korumalı fetch (depolanmış rakip URL'i fetch anında doğrulanır)
+    const res = await safeGet(competitor.url, {
       timeout: 8000,
       maxRedirects: 5,
       responseType: 'text',

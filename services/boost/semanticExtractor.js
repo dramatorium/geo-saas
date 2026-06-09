@@ -7,8 +7,8 @@
  * hizmet ve net "Entity" tanımlarına odaklanır.
  */
 
-import axios from 'axios';
 import * as cheerio from 'cheerio';
+import { safeGet } from '../ssrfGuard.js';
 import { generate } from '../llm/generate.js';
 import { stripCodeFences } from '../llm/text.js';
 import logger from '../logger.js';
@@ -23,7 +23,9 @@ const MAX_TEXT = 12_000; // Gemini'ye gönderilecek ham metin üst sınırı (to
  * @returns {Promise<{ title:string, description:string, text:string }>}
  */
 export async function extractCleanText(url) {
-  const res = await axios.get(url, {
+  // SSRF korumalı fetch: tenant.url depolanmış olsa da fetch anında IP doğrulanır
+  // (redirect + DNS rebinding'e karşı). Önceden bu sink guard'sızdı.
+  const res = await safeGet(url, {
     timeout: 10_000,
     maxRedirects: 5,
     responseType: 'text',

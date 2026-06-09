@@ -10,8 +10,7 @@
  * ⚠️ Arbitrary URL çeker (SSRF) — üretimde özel IP/DNS engeli gerekir.
  */
 
-import axios from 'axios';
-import { assertPublicHttpUrl } from './ssrfGuard.js';
+import { safeGet } from './ssrfGuard.js';
 import { resolveSchemaType } from './boostEngine.js';
 
 const TR_STOPWORDS = new Set([
@@ -153,8 +152,8 @@ export async function onboardFromUrl(url) {
   let fetched = true;
 
   try {
-    await assertPublicHttpUrl(websiteUrl); // SSRF: iç/özel ağ adreslerini engelle
-    const res = await axios.get(websiteUrl, {
+    // SSRF: şekil + ilk DNS + bağlantı-anı IP doğrulaması (redirect & rebinding korumalı)
+    const res = await safeGet(websiteUrl, {
       timeout: 10_000,
       maxRedirects: 5,
       responseType: 'text',

@@ -4,12 +4,24 @@
  * kritik: saldırgan iç ağ adreslerini (127.x, 10.x, 192.168.x, link-local
  * 169.254.x cloud metadata, IPv6 loopback/ULA) taratamasın.
  *
- * Yaklaşım: protokolü http/https'e kısıtla, kimlik bilgisini reddet, host'u
- * çözümle ve çözülen TÜM IP'leri özel/yerel aralıklara karşı kontrol et.
+ * Katmanlar:
+ *   1. assertPublicHttpUrl — protokol/kimlik/host şekil kontrolü + ilk DNS
+ *      çözümünde tüm IP'leri özel aralığa karşı doğrular (hızlı ret).
+ *   2. ssrfSafeLookup'lı http/https agent — bağlantı anında host'u çözer,
+ *      doğrular ve YALNIZ doğrulanan IP'ye bağlanır. Bu, hem DNS rebinding'i
+ *      (TOCTOU: kontrol public, istek private) hem de REDIRECT hop'larını
+ *      kapatır (her hop aynı agent'tan, dolayısıyla aynı lookup'tan geçer).
+ *   3. beforeRedirect — her yönlendirme hedefinin protokol/host şeklini de
+ *      senkron doğrular (derinlemesine savunma).
+ * safeGet bu üçünü tek çağrıda birleştirir.
  */
 
 import dns from 'node:dns/promises';
+import dnsCb from 'node:dns';
 import net from 'node:net';
+import http from 'node:http';
+import https from 'node:https';
+import axios from 'axios';
 
 /** Bir IPv4/IPv6 adresinin özel/yerel/ayrılmış aralıkta olup olmadığı. */
 export function isPrivateIp(ip) {
@@ -34,6 +46,26 @@ export function isPrivateIp(ip) {
   return false;
 }
 
+/** Şekil kontrolü: protokol http/https, kimlik bilgisi yok, host yerel değil. */
+export function assertUrlShapeAllowed(u) {
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+    throw new Error('Yalnızca http/https adresleri taranabilir.');
+  }
+  if (u.username || u.password) {
+    throw new Error('URL kimlik bilgisi içeremez.');
+  }
+  const host = u.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    throw new Error('Yerel/iç ağ adresleri taranamaz.');
+  }
+  return host;
+}
+
 /**
  * URL'i public-http güvenli mi diye doğrular. Geçersiz/yerel ise hata fırlatır,
  * geçerliyse normalize URL string'ini döndürür.
@@ -47,22 +79,7 @@ export async function assertPublicHttpUrl(rawUrl) {
   } catch {
     throw new Error('Geçersiz URL.');
   }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') {
-    throw new Error('Yalnızca http/https adresleri taranabilir.');
-  }
-  if (u.username || u.password) {
-    throw new Error('URL kimlik bilgisi içeremez.');
-  }
-
-  const host = u.hostname.toLowerCase();
-  if (
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal')
-  ) {
-    throw new Error('Yerel/iç ağ adresleri taranamaz.');
-  }
+  const host = assertUrlShapeAllowed(u);
 
   let ips;
   if (net.isIP(host)) {
@@ -88,4 +105,107 @@ export async function assertPublicHttpUrl(rawUrl) {
   return u.toString();
 }
 
-export default { assertPublicHttpUrl, isPrivateIp };
+/**
+ * Node http/https agent'larına verilen guarded `lookup`. Host'u çözer, çözülen
+ * TÜM IP'leri doğrular ve yalnız doğrulanan adresi döndürür. Soket bu adrese
+ * bağlanır (yeniden çözüm yok) → DNS rebinding kapanır; her redirect hop'u da
+ * yeni bir bağlantı olduğundan aynı kontrolden geçer.
+ *
+ * Node lookup sözleşmesi: (hostname, options, callback). all:false ise
+ * callback(err, address, family); all:true ise callback(err, [{address,family}]).
+ */
+export function ssrfSafeLookup(hostname, options, callback) {
+  const cb = typeof options === 'function' ? options : callback;
+  const opts = typeof options === 'function'
+    ? {}
+    : (typeof options === 'number' ? { family: options } : (options || {}));
+
+  dnsCb.lookup(hostname, { ...opts, all: true }, (err, addresses) => {
+    if (err) return cb(err);
+    const list = Array.isArray(addresses) ? addresses : [{ address: addresses, family: opts.family || 0 }];
+    if (!list.length) {
+      return cb(Object.assign(new Error('SSRF koruması: alan adı çözümlenemedi.'), { code: 'ENOTFOUND' }));
+    }
+    for (const a of list) {
+      if (isPrivateIp(a.address)) {
+        return cb(Object.assign(
+          new Error('SSRF koruması: özel/yerel IP adresine bağlantı engellendi.'),
+          { code: 'ESSRFBLOCKED' }
+        ));
+      }
+    }
+    if (opts.all) return cb(null, list);
+    return cb(null, list[0].address, list[0].family);
+  });
+}
+
+// Guarded lookup'lı tekil agent'lar (lookup saf; yeniden kullanım güvenli).
+let _agents = null;
+export function safeHttpAgents() {
+  if (!_agents) {
+    _agents = {
+      httpAgent: new http.Agent({ lookup: ssrfSafeLookup }),
+      httpsAgent: new https.Agent({ lookup: ssrfSafeLookup }),
+    };
+  }
+  return _agents;
+}
+
+/** Her redirect hop'unun protokol/host şeklini senkron doğrular (derinlemesine savunma). */
+export function assertRedirectAllowed(options) {
+  const protocol = String(options?.protocol || '').toLowerCase();
+  if (protocol !== 'http:' && protocol !== 'https:') {
+    throw new Error('SSRF koruması: yönlendirme yalnızca http/https olabilir.');
+  }
+  const host = String(options?.hostname || options?.host || '').toLowerCase().replace(/:\d+$/, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    throw new Error('SSRF koruması: yönlendirme yerel/iç ağ adresine yapılamaz.');
+  }
+}
+
+/**
+ * SSRF'e karşı sertleştirilmiş axios.get. Kullanıcı kontrollü URL'ler için
+ * `axios.get` yerine BUNU kullan. Redirect + DNS rebinding'e karşı korur.
+ *
+ * @param {string} rawUrl
+ * @param {{timeout?:number, maxRedirects?:number, responseType?:string,
+ *          headers?:object, validateStatus?:(s:number)=>boolean}} [opts]
+ */
+export async function safeGet(rawUrl, {
+  timeout = 8000,
+  maxRedirects = 3,
+  responseType = 'text',
+  headers = {},
+  validateStatus = () => true,
+} = {}) {
+  const url = await assertPublicHttpUrl(rawUrl); // şekil + ilk DNS doğrulaması
+  const { httpAgent, httpsAgent } = safeHttpAgents();
+  const cappedRedirects = Math.max(0, Math.min(Number(maxRedirects) || 0, 5));
+
+  return axios.get(url, {
+    timeout,
+    responseType,
+    maxRedirects: cappedRedirects,
+    httpAgent,
+    httpsAgent,
+    beforeRedirect: (redirectOptions) => assertRedirectAllowed(redirectOptions),
+    validateStatus,
+    headers: { 'User-Agent': 'GEO-SaaS-Bot/1.0', ...headers },
+  });
+}
+
+export default {
+  assertPublicHttpUrl,
+  assertUrlShapeAllowed,
+  isPrivateIp,
+  ssrfSafeLookup,
+  safeHttpAgents,
+  assertRedirectAllowed,
+  safeGet,
+};

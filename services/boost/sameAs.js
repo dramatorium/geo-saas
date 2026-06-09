@@ -7,8 +7,7 @@
  * DİREKTİF: hata/erişimsizlik ASLA fırlatmaz — boş dizi/null döner.
  */
 
-import axios from 'axios';
-import { assertPublicHttpUrl } from '../ssrfGuard.js';
+import { safeGet } from '../ssrfGuard.js';
 import * as cheerio from 'cheerio';
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
@@ -80,8 +79,8 @@ export async function refreshTenantSameAs(tenantId) {
     });
     if (!tenant?.url) return null;
 
-    await assertPublicHttpUrl(tenant.url); // SSRF: iç/özel ağ adreslerini engelle
-    const { data: html } = await axios.get(tenant.url, {
+    // SSRF: redirect & DNS-rebinding korumalı fetch (depolanmış URL de fetch anında doğrulanır)
+    const { data: html } = await safeGet(tenant.url, {
       timeout: 8000,
       maxRedirects: 5,
       responseType: 'text',

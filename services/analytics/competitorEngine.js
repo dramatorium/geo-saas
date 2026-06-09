@@ -6,16 +6,15 @@
  * skorlama motorunu (geoScoringEngine) yeniden kullanır.
  */
 
-import axios from 'axios';
-import { assertPublicHttpUrl } from '../ssrfGuard.js';
+import { safeGet } from '../ssrfGuard.js';
 import { calculateGeoScore } from '../geoScoringEngine.js';
 import logger from '../logger.js';
 
 /** Tek bir URL için "Light Audit": HTML çek + GEO skorla. Hata -> skor 0. */
 async function lightAudit(url) {
   try {
-    await assertPublicHttpUrl(url); // SSRF: iç/özel ağ adreslerini engelle
-    const res = await axios.get(url, {
+    // SSRF: redirect & DNS-rebinding korumalı fetch
+    const res = await safeGet(url, {
       timeout: 8000,
       maxRedirects: 5,
       responseType: 'text',

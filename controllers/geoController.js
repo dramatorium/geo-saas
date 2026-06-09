@@ -6,11 +6,10 @@
  * upstream (in the routes layer) so thrown errors reach the global handler.
  */
 
-import axios from 'axios';
 import { AppError } from '../middleware/errorHandler.js';
 import { calculateGeoScore } from '../services/geoScoringEngine.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
-import { assertPublicHttpUrl } from '../services/ssrfGuard.js';
+import { assertPublicHttpUrl, safeGet } from '../services/ssrfGuard.js';
 
 /**
  * Validate and normalize the shared request body parameters.
@@ -76,7 +75,8 @@ function validateBody(body, opts = {}) {
  */
 async function fetchHtml(websiteUrl) {
   try {
-    const response = await axios.get(websiteUrl, {
+    // SSRF: redirect & DNS-rebinding korumalı fetch (auditHandler ayrıca ön-doğrular).
+    const response = await safeGet(websiteUrl, {
       timeout: 8000,
       maxRedirects: 2,
       responseType: 'text',
