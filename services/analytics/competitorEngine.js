@@ -7,6 +7,7 @@
  */
 
 import { safeGet } from '../ssrfGuard.js';
+import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { calculateGeoScore } from '../geoScoringEngine.js';
 import logger from '../logger.js';
 
@@ -21,7 +22,8 @@ async function lightAudit(url) {
       validateStatus: (s) => s >= 200 && s < 400,
       headers: { 'User-Agent': 'GEO-SaaS-CompetitorAudit/1.0', Accept: 'text/html' },
     });
-    const html = typeof res.data === 'string' ? res.data : String(res.data ?? '');
+    const rawHtml = typeof res.data === 'string' ? res.data : String(res.data ?? '');
+    const html = await htmlWithRenderFallback(url, rawHtml);
     const report = calculateGeoScore(url, html);
     return { url, score: report.globalScore, grade: report.grade, fetched: true };
   } catch (err) {

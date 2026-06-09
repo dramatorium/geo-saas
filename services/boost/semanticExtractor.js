@@ -9,6 +9,7 @@
 
 import * as cheerio from 'cheerio';
 import { safeGet } from '../ssrfGuard.js';
+import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { generate } from '../llm/generate.js';
 import { stripCodeFences } from '../llm/text.js';
 import logger from '../logger.js';
@@ -32,7 +33,9 @@ export async function extractCleanText(url) {
     validateStatus: (s) => s >= 200 && s < 400,
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GEO-SaaS-Semantic/1.0)', Accept: 'text/html' },
   });
-  const html = typeof res.data === 'string' ? res.data : String(res.data ?? '');
+  const rawHtml = typeof res.data === 'string' ? res.data : String(res.data ?? '');
+  // JS-render edilen site ise (statik HTML boş shell) render servisine düş.
+  const html = await htmlWithRenderFallback(url, rawHtml);
 
   const $ = cheerio.load(html);
   const title = $('title').first().text().trim();

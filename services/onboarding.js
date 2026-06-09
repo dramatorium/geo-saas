@@ -11,6 +11,7 @@
  */
 
 import { safeGet } from './ssrfGuard.js';
+import { htmlWithRenderFallback } from './render/renderClient.js';
 import { resolveSchemaType } from './boostEngine.js';
 
 const TR_STOPWORDS = new Set([
@@ -163,7 +164,7 @@ export async function onboardFromUrl(url) {
         Accept: 'text/html,application/xhtml+xml',
       },
     });
-    html = typeof res.data === 'string' ? res.data : String(res.data ?? '');
+    html = await htmlWithRenderFallback(websiteUrl, typeof res.data === 'string' ? res.data : String(res.data ?? ''));
   } catch {
     fetched = false;
   }
