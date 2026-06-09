@@ -226,6 +226,34 @@ const SCHEMA = {
     required: false,
     sensitive: true,
   },
+  // --- Google Search Console entegrasyonu (crawl/index sinyali #7) ---
+  // Hepsi opsiyonel: biri bile eksikse GSC "yapılandırılmamış" sayılır ve
+  // bağlanma akışı 503 ile zarifçe reddedilir (boot'u bloklamaz).
+  GOOGLE_OAUTH_CLIENT_ID: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  GOOGLE_OAUTH_CLIENT_SECRET: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  // OAuth redirect URI — Google Cloud konsolundakiyle BİREBİR aynı olmalı.
+  // Boşsa kod AUTH_PUBLIC_BASE_URL'den türetir (/api/v1/gsc/oauth/callback).
+  GOOGLE_OAUTH_REDIRECT_URI: {
+    type: 'string',
+    required: false,
+  },
+  // GSC refresh token'larını DB'de şifrelemek için anahtar (AES-256-GCM;
+  // sha256 ile 32 bayta türetilir). Boşsa GSC bağlanma kapalıdır (token'ı
+  // güvenle saklayamayız). Üretimde uzun rastgele bir değer ata.
+  GSC_TOKEN_ENC_KEY: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+    minLength: 16,
+  },
   SEMANTIC_SERVICE_URL: {
     type: 'string',
     required: false,

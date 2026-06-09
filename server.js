@@ -23,6 +23,7 @@ import healthRouter from './routes/health.js';
 import insightsRouter from './routes/insights.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
+import gscRouter from './routes/gsc.js';
 import {
   errorHandler,
   notFoundHandler,
@@ -67,6 +68,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/insights', insightsRouter);
 app.use('/api/v1/billing', billingRouter);
+app.use('/api/v1/gsc', gscRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/edge', edgeRouter);

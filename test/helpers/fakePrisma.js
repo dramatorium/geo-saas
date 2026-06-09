@@ -215,6 +215,7 @@ const TABLES = {
   weeklyReport: { unique: ['id'] },
   anomalyLog: { unique: ['id'] },
   jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null } },
+  gscConnection: { unique: ['id', 'tenantId'], defaults: { status: 'CONNECTED', scope: null, propertyUrl: '', lastSyncedAt: null, lastResult: null, lastError: null } },
 };
 
 export function createFakePrisma() {

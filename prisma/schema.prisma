@@ -112,10 +112,28 @@ model Tenant {
   jobs              JobQueueTracker[]
   edgeApiKeys       EdgeApiKey[]
   actionProgress    ActionProgress[]
+  gscConnection     GscConnection?
 
   @@index([isActive])
   @@index([workspaceId])
   @@unique([workspaceId, url])
+}
+
+/// Google Search Console bağlantısı (crawl/index sinyali #7). Tenant başına bir
+/// property; refresh token AES-256-GCM ile ŞİFRELİ saklanır (services/crypto/secretBox.js).
+model GscConnection {
+  id              String    @id @default(cuid())
+  tenantId        String    @unique
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  propertyUrl     String // GSC property: "sc-domain:example.com" veya "https://example.com/"
+  refreshTokenEnc String    @db.Text // secretBox paketi (v1:iv:tag:ct)
+  scope           String?
+  status          String    @default("CONNECTED") // CONNECTED | ERROR | REVOKED
+  lastSyncedAt    DateTime?
+  lastResult      Json? // son URL-inspection özeti (indexlenen/sorunlu sayıları + örnekler)
+  lastError       String?
+  connectedAt     DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }
 
 /// Üretilen GEO varlıkları (JSON-LD / llms.txt). Edge API buradan okur.
