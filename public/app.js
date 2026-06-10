@@ -2351,6 +2351,42 @@ function boostSourceLabel(source) {
   return 'Varlık üretimi';
 }
 
+const BOOST_STATUS = {
+  GENERATED: { t: 'Üretildi', c: 'text-gray-300 bg-white/5 border-white/10' },
+  DEPLOYED: { t: 'Canlıda', c: 'text-cyan-300 bg-cyan-500/10 border-cyan-500/30' },
+  VERIFIED: { t: 'Kanıtlandı ✓', c: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30' },
+  FAILED: { t: 'Dağıtılamadı', c: 'text-red-300 bg-red-500/10 border-red-500/30' },
+  ROLLED_BACK: { t: 'Geri alındı', c: 'text-amber-300 bg-amber-500/10 border-amber-500/30' },
+};
+function boostStatusBadge(status) {
+  const s = BOOST_STATUS[status] || BOOST_STATUS.GENERATED;
+  return `<span class="shrink-0 text-[10px] rounded px-2 py-0.5 border ${s.c}">${s.t}</span>`;
+}
+function boostDeploymentChips(d) {
+  if (!d || (!d.jsonLd && !d.llmsTxt)) return '';
+  const chip = (ok, label) => `<span class="${ok ? 'text-emerald-300' : 'text-red-300'}">${ok ? '✓' : '✗'} ${label}</span>`;
+  return `<div class="mt-2 flex flex-wrap gap-3 text-[11px]">${chip(d.jsonLd && d.jsonLd.found, 'JSON-LD canlı')}${chip(d.llmsTxt && d.llmsTxt.found, '/llms.txt canlı')}</div>`;
+}
+const BOOST_VERDICT = {
+  improved: { t: 'Görünürlük arttı', c: 'text-emerald-300' },
+  worse: { t: 'Görünürlük düştü', c: 'text-red-300' },
+  flat: { t: 'Anlamlı değişiklik yok', c: 'text-gray-400' },
+  pending: { t: 'Ölçüm bekleniyor', c: 'text-gray-500' },
+};
+function boostImpactBlock(impact) {
+  if (!impact) return '';
+  const v = BOOST_VERDICT[impact.verdict] || BOOST_VERDICT.pending;
+  const measured = (impact.queries || []).filter((q) => q.measured);
+  const rows = measured.slice(0, 5).map((q) => {
+    const b = Math.round((q.before || 0) * 100);
+    const a = Math.round((q.after || 0) * 100);
+    const cls = (q.delta || 0) > 0 ? 'text-emerald-300' : ((q.delta || 0) < 0 ? 'text-red-300' : 'text-gray-300');
+    return `<div class="flex items-center justify-between gap-2 text-[11px]"><span class="text-gray-400 truncate">${esc(q.query)}</span><span class="shrink-0 text-gray-500">%${b} → <span class="${cls}">%${a}</span></span></div>`;
+  }).join('');
+  const avg = typeof impact.avgDelta === 'number' ? ` (ort. ${impact.avgDelta > 0 ? '+' : ''}${Math.round(impact.avgDelta * 100)} puan)` : '';
+  return `<div class="mt-2 rounded-lg border border-white/5 bg-black/20 p-2"><div class="text-[11px] font-semibold ${v.c} mb-1">Etki: ${v.t}${avg}</div>${rows || '<div class="text-[10px] text-gray-600">Hedef sorgular sonraki taramada ölçülemedi.</div>'}</div>`;
+}
+
 function boostHistoryHtml(runs) {
   if (!runs.length) {
     return `<div class="glass rounded-2xl p-5 mb-6">
@@ -2362,17 +2398,24 @@ function boostHistoryHtml(runs) {
     const before = (run.beforeAssets || []).map((asset) => `${asset.assetType} v${asset.version}`).join(', ') || 'varlık yok';
     const after = (run.afterAssets || []).map((asset) => `${asset.assetType} v${asset.version}`).join(', ') || 'varlık yok';
     const targets = (run.targetQueries || []).slice(0, 3);
+    const canVerify = ['GENERATED', 'DEPLOYED', 'FAILED'].includes(run.status);
     return `<div class="rounded-xl border border-white/10 bg-black/10 p-3">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <div class="text-sm font-semibold text-white">${esc(boostSourceLabel(run.source))}</div>
+          <div class="flex items-center gap-2"><span class="text-sm font-semibold text-white">${esc(boostSourceLabel(run.source))}</span>${boostStatusBadge(run.status)}</div>
           <div class="text-[11px] text-gray-500 mt-0.5">${dateTR(run.createdAt)} · başlangıç skoru ${pct(run.baselineScore)}</div>
         </div>
-        <button type="button" data-boost-rollback="${esc(run.id)}" class="btn shrink-0 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-gray-300 hover:border-amber-400/30 hover:text-amber-200">Öncesine dön</button>
+        <div class="flex shrink-0 gap-1.5">
+          ${canVerify ? `<button type="button" data-boost-verify="${esc(run.id)}" class="btn rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-gray-300 hover:border-cyan-400/30 hover:text-cyan-200">Şimdi doğrula</button>` : ''}
+          <button type="button" data-boost-rollback="${esc(run.id)}" class="btn rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-gray-300 hover:border-amber-400/30 hover:text-amber-200">Öncesine dön</button>
+        </div>
       </div>
       ${run.reason ? `<div class="text-xs text-gray-400 mt-2">${esc(run.reason)}</div>` : ''}
       <div class="text-[11px] text-gray-500 mt-2">${esc(before)} → <span class="text-cyan-300">${esc(after)}</span></div>
       ${targets.length ? `<div class="mt-2 flex flex-wrap gap-1">${targets.map((q) => `<span class="rounded bg-white/5 px-2 py-0.5 text-[10px] text-gray-400">${esc(q)}</span>`).join('')}</div>` : ''}
+      ${boostDeploymentChips(run.deployment)}
+      ${boostImpactBlock(run.impact)}
+      ${run.verifyNote ? `<div class="mt-2 text-[11px] text-amber-300 bg-amber-500/10 rounded px-2 py-1">${esc(run.verifyNote)}</div>` : ''}
     </div>`;
   }).join('');
   return `<div class="glass rounded-2xl p-5 mb-6">
@@ -2388,6 +2431,27 @@ function boostHistoryHtml(runs) {
 }
 
 function wireBoostHistory(host, id) {
+  host.querySelectorAll('[data-boost-verify]').forEach((button) => {
+    button.onclick = async () => {
+      const old = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Doğrulanıyor…'; // canlı site çekilir, birkaç sn sürebilir
+      try {
+        const r = await api(`/api/tenants/${encodeURIComponent(id)}/boost-runs/${encodeURIComponent(button.dataset.boostVerify)}/verify`, { method: 'POST' });
+        const st = r && r.boostRun && r.boostRun.status;
+        const msg = st === 'VERIFIED' ? 'Etki kanıtlandı ✓'
+          : st === 'DEPLOYED' ? 'Canlı dağıtım doğrulandı.'
+            : st === 'FAILED' ? 'Canlıda bulunamadı — injector (WP/Cloudflare) kurulu/güncel mi?'
+              : 'Doğrulandı.';
+        toast(msg, st === 'FAILED' ? 'error' : 'ok');
+        await loadBoostHistory(id);
+      } catch (err) {
+        toast(err.message, 'error');
+        button.disabled = false;
+        button.textContent = old;
+      }
+    };
+  });
   host.querySelectorAll('[data-boost-rollback]').forEach((button) => {
     button.onclick = async () => {
       if (!window.confirm('Bu Boost çalışmasının ÖNCESİNDEKİ varlıklar geri yüklenecek. İlk üretim geri alınırsa varlıklar kaldırılabilir. Devam edilsin mi?')) return;

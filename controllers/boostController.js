@@ -5,6 +5,7 @@
 import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { rollbackBoostRun, summarizeBoostRun } from '../services/boost/runService.js';
+import { verifyBoostDeployment, measureBoostImpact } from '../services/boost/boostVerifier.js';
 
 function boundedLimit(value) {
   const parsed = Number(value);
@@ -44,4 +45,39 @@ export async function rollbackBoostRunHandler(req, res) {
   });
 }
 
-export default { listBoostRuns, getBoostRun, rollbackBoostRunHandler };
+/**
+ * Manuel doğrulama: canlı dağıtımı (JSON-LD + /llms.txt) şimdi kontrol et
+ * (GENERATED/FAILED→DEPLOYED), DEPLOYED + 7g geçtiyse etkiyi ölç (→VERIFIED).
+ * Haftalık ajanı beklemeden panelden tetiklenir. Canlı site çekildiği için
+ * birkaç saniye sürebilir.
+ */
+export async function verifyBoostRunHandler(req, res) {
+  const tenantId = req.params.id;
+  const runId = req.params.runId;
+  const existing = await prisma.boostRun.findFirst({ where: { id: runId, tenantId } });
+  if (!existing) throw new AppError('Boost çalışması bulunamadı.', 404);
+  if (existing.status === 'VERIFIED' || existing.status === 'ROLLED_BACK') {
+    throw new AppError('Bu boost zaten sonuçlandı (kanıtlandı/geri alındı).', 409);
+  }
+
+  let deploy = null;
+  let impact = null;
+  try {
+    deploy = await verifyBoostDeployment(runId);
+  } catch (err) {
+    deploy = { error: err.message };
+  }
+  const afterDeploy = await prisma.boostRun.findFirst({ where: { id: runId, tenantId } });
+  if (afterDeploy?.status === 'DEPLOYED') {
+    try {
+      impact = await measureBoostImpact(runId);
+    } catch (err) {
+      impact = { error: err.message };
+    }
+  }
+
+  const final = await prisma.boostRun.findFirst({ where: { id: runId, tenantId } });
+  res.status(200).json({ error: false, boostRun: summarizeBoostRun(final), deploy, impact });
+}
+
+export default { listBoostRuns, getBoostRun, rollbackBoostRunHandler, verifyBoostRunHandler };

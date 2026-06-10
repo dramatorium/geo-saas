@@ -29,6 +29,7 @@ import {
   getBoostRun,
   listBoostRuns,
   rollbackBoostRunHandler,
+  verifyBoostRunHandler,
 } from '../controllers/boostController.js';
 
 const router = Router();
@@ -55,6 +56,12 @@ router.post(
   writeLimiter,
   requireTenantAccess((req) => req.params.id),
   asyncHandler(rollbackBoostRunHandler)
+);
+router.post(
+  '/:id/boost-runs/:runId/verify',
+  writeLimiter,
+  requireTenantAccess((req) => req.params.id),
+  asyncHandler(verifyBoostRunHandler)
 );
 router.get('/:id', requireTenantAccess((req) => req.params.id), asyncHandler(getTenant));
 router.post(
