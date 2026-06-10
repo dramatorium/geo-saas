@@ -9,9 +9,10 @@
  * verisine ekler; worker yaşam döngüsünü (ACTIVE/COMPLETED/FAILED) günceller.
  */
 
+import crypto from 'node:crypto';
 import { Queue } from 'bullmq';
 import connection from './connection.js';
-import { createTracker } from './jobTracker.js';
+import { createTracker, setTrackerStatus } from './jobTracker.js';
 import { attachCreditReservation } from '../billing/creditService.js';
 
 export const QUEUE_NAMES = {
@@ -29,6 +30,29 @@ export const DEFAULT_JOB_OPTIONS = {
   removeOnComplete: { count: 1000 },
   removeOnFail: { count: 5000 },
 };
+
+function stableValue(value) {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value instanceof Date) return value.toISOString();
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value).sort().map((key) => [key, stableValue(value[key])])
+    );
+  }
+  return value;
+}
+
+export function assetDeduplicationId(data) {
+  if (!data?.tenantId) throw new Error('asset queue dedupe: tenantId gerekli.');
+  const intent = stableValue({
+    tenantId: data.tenantId,
+    source: data.source || null,
+    variation: Boolean(data.variation),
+    context: data.context || null,
+  });
+  const digest = crypto.createHash('sha256').update(JSON.stringify(intent)).digest('hex').slice(0, 24);
+  return `asset-${data.tenantId}-${digest}`;
+}
 
 export const onboardingQueue = new Queue(QUEUE_NAMES.ONBOARDING, {
   connection,
@@ -84,12 +108,34 @@ export async function enqueueCitationScan(data) {
   return job;
 }
 
-export async function enqueueAssetGeneration(data) {
-  const trackerId = await createTracker('ASSET_GEN', data.tenantId || null, {
+export async function enqueueAssetGeneration(data, {
+  queue = assetQueue,
+  createTrackerFn = createTracker,
+  setTrackerStatusFn = setTrackerStatus,
+} = {}) {
+  const deduplicationId = assetDeduplicationId(data);
+  const existingJobId = await queue.getDeduplicationJobId(deduplicationId);
+  if (existingJobId) {
+    const existingJob = await queue.getJob(existingJobId);
+    if (existingJob) return existingJob;
+  }
+
+  const trackerId = await createTrackerFn('ASSET_GEN', data.tenantId || null, {
     workspaceId: data.workspaceId || null,
     context: data.context || null,
   });
-  return assetQueue.add('generate', { ...data, trackerId });
+  const addedJob = await queue.add(
+    'generate',
+    { ...data, trackerId },
+    { deduplication: { id: deduplicationId } }
+  );
+  const persistedJob = await queue.getJob(addedJob.id);
+  if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
+    await setTrackerStatusFn(trackerId, 'COMPLETED', {
+      errorLog: `Aynı Boost işi zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
+    });
+  }
+  return persistedJob || addedJob;
 }
 
 export async function enqueueComparison(data) {

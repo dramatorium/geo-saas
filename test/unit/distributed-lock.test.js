@@ -1,6 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { acquireLock, releaseLock, withLock } from '../../services/queue/distributedLock.js';
+import { tenantBoostLockKey, withTenantBoostLock } from '../../services/boost/tenantBoostLock.js';
 import { cacheConnection, connection } from '../../services/queue/connection.js';
 
 // distributedLock modülü üst seviyede paylaşılan ioredis bağlantısını içe aktarır;
@@ -134,4 +135,35 @@ test('withLock fn fırlatırsa kilit yine serbest bırakılır', async () => {
   assert.equal(client.store.has('k'), false, 'hata durumunda da kilit serbest kalmalı');
   const reacquire = await acquireLock('k', 1000, client);
   assert.ok(reacquire);
+});
+
+test('tenant Boost kilidi aynı tenant işlerini sıraya alır', async () => {
+  const client = createFakeRedis();
+  let releaseFirst;
+  const firstMayFinish = new Promise((resolve) => { releaseFirst = resolve; });
+  const order = [];
+  const lockFn = (key, options, fn) => withLock(key, { ...options, client }, fn);
+  const options = {
+    lockFn,
+    waitMs: 1000,
+    pollMs: 1,
+    sleep: () => new Promise((resolve) => setImmediate(resolve)),
+  };
+
+  const first = withTenantBoostLock('tenant-a', async () => {
+    order.push('first-start');
+    await firstMayFinish;
+    order.push('first-end');
+  }, options);
+  await new Promise((resolve) => setImmediate(resolve));
+  const second = withTenantBoostLock('tenant-a', async () => {
+    order.push('second-start');
+  }, options);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(order, ['first-start']);
+  releaseFirst();
+  await Promise.all([first, second]);
+  assert.deepEqual(order, ['first-start', 'first-end', 'second-start']);
+  assert.equal(client.store.has(tenantBoostLockKey('tenant-a')), false);
 });

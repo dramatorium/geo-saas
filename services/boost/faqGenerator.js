@@ -6,7 +6,7 @@
  *
  * HALÜSİNASYON KORUMASI: cevaplar SADECE sağlanan site içeriğine + genel-doğru
  * bilgiye dayanır; somut iddialar (fiyat/saat/garanti) uydurulmaz. Gemini hata
- * verir veya geçersiz JSON dönerse BOŞ döner — "boş > yanlış" (asla uydurma basma).
+ * verir veya geçersiz JSON dönerse mevcut doğrulanmış SSS korunur.
  */
 
 import { generate } from '../llm/generate.js';
@@ -19,6 +19,10 @@ const MAX_SITE_CHARS = 2000;
 
 /** Gemini çıktısını katı şekilde {question, answer}[] dizisine çevirir; hata -> []. */
 export function parseFaqJson(raw) {
+  return parseFaqJsonResult(raw).faqs;
+}
+
+function parseFaqJsonResult(raw) {
   let s = String(raw || '').trim();
   // ```json ... ``` çitlerini ve dizi dışı metni temizle
   s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
@@ -30,11 +34,11 @@ export function parseFaqJson(raw) {
   try {
     arr = JSON.parse(s);
   } catch {
-    return [];
+    return { valid: false, faqs: [] };
   }
-  if (!Array.isArray(arr)) return [];
+  if (!Array.isArray(arr)) return { valid: false, faqs: [] };
 
-  return arr
+  const faqs = arr
     .filter((x) => x && typeof x.question === 'string' && typeof x.answer === 'string')
     .map((x) => ({
       question: x.question.replace(/\s+/g, ' ').trim().slice(0, 200),
@@ -42,10 +46,12 @@ export function parseFaqJson(raw) {
     }))
     .filter((x) => x.question.length >= 5 && x.answer.length >= 5)
     .slice(0, MAX_FAQS);
+  return { valid: arr.length === 0 || faqs.length > 0, faqs };
 }
 
 /**
- * İşletme için grounded Türkçe SSS üretir. Hata/geçersiz çıktı -> [] (asla fırlatmaz).
+ * İşletme için grounded Türkçe SSS üretir. Geçerli boş JSON dizisi [] döner;
+ * sağlayıcı veya çıktı biçimi hatası fırlatır ve refresh katmanı mevcut SSS'yi korur.
  * @returns {Promise<Array<{question:string, answer:string}>>}
  */
 export async function generateFaqs({ companyName, businessType, industryKeywords = [], siteText = '' }) {
@@ -68,10 +74,12 @@ export async function generateFaqs({ companyName, businessType, industryKeywords
     ].join('\n');
 
     const { answer } = await generate(prompt, { locale: 'tr', grounding: false });
-    return parseFaqJson(answer);
+    const parsed = parseFaqJsonResult(answer);
+    if (!parsed.valid) throw new Error('FAQ sağlayıcısı geçersiz JSON döndürdü.');
+    return parsed.faqs;
   } catch (err) {
-    logger.warn('[faq] üretim başarısız -> boş', { error: err.message });
-    return [];
+    logger.warn('[faq] üretim başarısız; mevcut SSS korunuyor', { error: err.message });
+    throw err;
   }
 }
 
@@ -108,13 +116,11 @@ export async function refreshTenantFaqs(tenantId, {
       industryKeywords: tenant.industryKeywords,
       siteText: groundedText,
     });
-    if (!faqs.length) {
-      logger.info('[faq] üretilmedi (boş > yanlış)', { tenantId });
-      return [];
-    }
-
     await prisma.tenant.update({ where: { id: tenantId }, data: { faqItems: faqs } });
-    logger.info('[faq] SSS kaydedildi', { tenantId, count: faqs.length });
+    logger.info(faqs.length ? '[faq] SSS kaydedildi' : '[faq] geçerli boş sonuç; eski SSS temizlendi', {
+      tenantId,
+      count: faqs.length,
+    });
     return faqs;
   } catch (err) {
     logger.warn('[faq] refreshTenantFaqs atlandı (degrade)', { tenantId, error: err.message });

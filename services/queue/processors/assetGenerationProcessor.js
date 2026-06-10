@@ -10,12 +10,17 @@ import boostEngine from '../../boostEngine.js';
 import { generateLlmsTxtWithMetadata } from '../../boost/semanticExtractor.js';
 import { recordGeneratedBoost } from '../../boost/runService.js';
 import { saveTenantContentState } from '../../boost/contentMonitor.js';
+import { withTenantBoostLock } from '../../boost/tenantBoostLock.js';
 import logger from '../../logger.js';
 
-export async function processAssetGeneration(job) {
+export async function processAssetGeneration(job, { tenantLock = withTenantBoostLock } = {}) {
   const { tenantId } = job.data;
   if (!tenantId) throw new Error('asset-gen: "tenantId" gerekli.');
+  return tenantLock(tenantId, () => generateTenantAssets(job));
+}
 
+async function generateTenantAssets(job) {
+  const { tenantId } = job.data;
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
   if (!tenant) throw new Error(`asset-gen: tenant bulunamadı (${tenantId})`);
 

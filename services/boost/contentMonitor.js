@@ -12,12 +12,21 @@ import prisma from '../db/prisma.js';
 import { extractSiteContent } from './semanticExtractor.js';
 import logger from '../logger.js';
 
-const STATE_VERSION = 1;
+const STATE_VERSION = 2;
+const DATE_TOKEN = String.raw`(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{1,2}\s+(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december)(?:\s+\d{2,4})?)`;
+const TIME_TOKEN = String.raw`\d{1,2}:\d{2}(?::\d{2})?`;
+const VOLATILE_TIME_PATTERNS = [
+  new RegExp(String.raw`(?:bugün|today)\s+${DATE_TOKEN}`, 'giu'),
+  new RegExp(String.raw`(?:son güncelleme(?: tarihi)?|güncellendi|last updated)\s*[:=-]?\s*${DATE_TOKEN}(?:\s+${TIME_TOKEN})?`, 'giu'),
+  new RegExp(String.raw`(?:şu an|current time)\s*[:=-]?\s*${TIME_TOKEN}`, 'giu'),
+];
 
 function normalizeContent(value) {
-  return String(value || '')
-    .normalize('NFKC')
-    .toLocaleLowerCase('tr')
+  let normalized = String(value || '').normalize('NFKC').toLocaleLowerCase('tr');
+  for (const pattern of VOLATILE_TIME_PATTERNS) {
+    normalized = normalized.replace(pattern, '[dinamik-zaman]');
+  }
+  return normalized
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -58,18 +67,54 @@ function normalizedDocuments(content) {
   return [...byUrl.values()].sort((a, b) => a.url.localeCompare(b.url));
 }
 
+function aggregateHash(pages) {
+  return sha256(pages.map((page) => `${page.url}:${page.hash}`).join('\n'));
+}
+
+function normalizedUrls(values) {
+  const urls = [];
+  for (const value of Array.isArray(values) ? values : []) {
+    try {
+      urls.push(new URL(value).toString());
+    } catch {
+      // Geçersiz tarama metadata'sı karşılaştırmaya alınmaz.
+    }
+  }
+  return [...new Set(urls)].sort();
+}
+
 export function buildSiteContentState(content, scannedAt = new Date()) {
   const pages = normalizedDocuments(content);
   if (!pages.length) throw new Error('content monitor: hash üretilecek website içeriği yok.');
   return {
     version: STATE_VERSION,
-    aggregateHash: sha256(pages.map((page) => `${page.url}:${page.hash}`).join('\n')),
+    aggregateHash: aggregateHash(pages),
     pages,
     sitemapUrls: (Array.isArray(content?.sitemapUrls) ? content.sitemapUrls : [])
       .filter((url) => typeof url === 'string')
       .slice(0, 12),
+    failedPages: normalizedUrls(content?.failedPages),
     scannedAt: scannedAt.toISOString(),
   };
+}
+
+function buildComparableState(content, previousState, scannedAt) {
+  const state = buildSiteContentState(content, scannedAt);
+  if (
+    !state.failedPages.length
+    || previousState?.version !== STATE_VERSION
+    || !Array.isArray(previousState?.pages)
+  ) return state;
+
+  const failed = new Set(state.failedPages);
+  const pagesByUrl = new Map(state.pages.map((page) => [page.url, page]));
+  for (const page of previousState.pages) {
+    if (failed.has(page?.url) && page?.hash && !pagesByUrl.has(page.url)) {
+      pagesByUrl.set(page.url, page);
+    }
+  }
+  const pages = [...pagesByUrl.values()].sort((a, b) => a.url.localeCompare(b.url));
+  return { ...state, pages, aggregateHash: aggregateHash(pages) };
 }
 
 function previousPages(state) {
@@ -109,10 +154,14 @@ export async function saveTenantContentState(tenantId, content, {
   if (content?.discoveryError) {
     throw new Error(`content monitor: sitemap keşfi eksik (${content.discoveryError})`);
   }
-  if (Array.isArray(content?.failedPages) && content.failedPages.length) {
-    throw new Error(`content monitor: ${content.failedPages.length} sayfa taranamadı`);
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { siteContentState: true },
+  });
+  const state = buildComparableState(content, tenant?.siteContentState, scannedAt);
+  if (tenant?.siteContentState?.version !== STATE_VERSION && state.failedPages.length) {
+    throw new Error('content monitor: hash sürümü yükseltmesi için tam tarama gerekli');
   }
-  const state = buildSiteContentState(content, scannedAt);
   await prisma.tenant.update({
     where: { id: tenantId },
     data: {
@@ -152,11 +201,11 @@ export async function monitorTenantContent(tenantId, {
     if (content?.discoveryError) {
       throw new Error(`content monitor: sitemap keşfi eksik (${content.discoveryError})`);
     }
-    if (Array.isArray(content?.failedPages) && content.failedPages.length) {
-      throw new Error(`content monitor: ${content.failedPages.length} sayfa taranamadı`);
-    }
-    const state = buildSiteContentState(content, scannedAt);
+    const state = buildComparableState(content, tenant.siteContentState, scannedAt);
     const previousHash = tenant.siteContentHash || tenant.siteContentState?.aggregateHash || null;
+    if (previousHash && tenant.siteContentState?.version !== STATE_VERSION && state.failedPages.length) {
+      throw new Error('content monitor: hash sürümü yükseltmesi için tam tarama gerekli');
+    }
     if (
       previousHash
       && Array.isArray(tenant.siteContentState?.sitemapUrls)
@@ -167,7 +216,7 @@ export async function monitorTenantContent(tenantId, {
     }
     const diff = diffSiteContent(tenant.siteContentState, state);
 
-    if (!previousHash) {
+    if (!previousHash || tenant.siteContentState?.version !== STATE_VERSION) {
       await prisma.tenant.update({
         where: { id: tenant.id },
         data: {
@@ -176,7 +225,11 @@ export async function monitorTenantContent(tenantId, {
           siteContentScannedAt: scannedAt,
         },
       });
-      logger.info('[content-monitor] ilk baz çizgi kaydedildi', { tenantId, pages: state.pages.length });
+      logger.info('[content-monitor] baz çizgi kaydedildi', {
+        tenantId,
+        pages: state.pages.length,
+        upgraded: Boolean(previousHash),
+      });
       return { status: 'baseline', changed: false, hash: state.aggregateHash, diff };
     }
 

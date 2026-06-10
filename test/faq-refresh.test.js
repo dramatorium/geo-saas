@@ -65,3 +65,35 @@ test('hazır site metni yoksa FAQ yenileme sitemap destekli çıkarıcıya düş
   assert.match(suppliedText, /birleşik içerik/);
   assert.equal(result.length, 1);
 });
+
+test('geçerli boş FAQ sonucu eski SSS verisini temizler', async () => {
+  await prisma.tenant.update({
+    where: { id: TENANT_ID },
+    data: {
+      faqItems: [{ question: 'Eski soru?', answer: 'Artık geçersiz eski cevap.' }],
+    },
+  });
+
+  const result = await refreshTenantFaqs(TENANT_ID, {
+    siteText: 'Güncel site içeriği.',
+    generateFn: async () => [],
+  });
+
+  const tenant = await prisma.tenant.findUnique({ where: { id: TENANT_ID } });
+  assert.deepEqual(result, []);
+  assert.deepEqual(tenant.faqItems, []);
+});
+
+test('FAQ üretim hatası eski doğrulanmış SSS verisini korur', async () => {
+  const existing = [{ question: 'Geçerli soru?', answer: 'Geçerli mevcut cevap.' }];
+  await prisma.tenant.update({ where: { id: TENANT_ID }, data: { faqItems: existing } });
+
+  const result = await refreshTenantFaqs(TENANT_ID, {
+    siteText: 'Güncel site içeriği.',
+    generateFn: async () => { throw new Error('provider unavailable'); },
+  });
+
+  const tenant = await prisma.tenant.findUnique({ where: { id: TENANT_ID } });
+  assert.equal(result, null);
+  assert.deepEqual(tenant.faqItems, existing);
+});

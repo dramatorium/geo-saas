@@ -7,6 +7,7 @@ import prisma from '../db/prisma.js';
 import { cacheDel } from '../cache/redisCache.js';
 import { latestCompleteMetric } from '../citation/measurement.js';
 import { AppError } from '../../middleware/errorHandler.js';
+import { withTenantBoostLock } from './tenantBoostLock.js';
 
 const ASSET_TYPES = ['JSON_LD', 'LLMS_TXT'];
 
@@ -117,7 +118,7 @@ export async function recordGeneratedBoost({
   return run;
 }
 
-export async function rollbackBoostRun(tenantId, boostRunId, {
+async function rollbackBoostRunUnlocked(tenantId, boostRunId, {
   reason = null,
   invalidate = invalidateBoostCaches,
 } = {}) {
@@ -158,6 +159,11 @@ export async function rollbackBoostRun(tenantId, boostRunId, {
 
   await invalidate(tenantId);
   return rollbackRun;
+}
+
+export async function rollbackBoostRun(tenantId, boostRunId, options = {}) {
+  const { lock = withTenantBoostLock, ...rollbackOptions } = options;
+  return lock(tenantId, () => rollbackBoostRunUnlocked(tenantId, boostRunId, rollbackOptions));
 }
 
 export function summarizeBoostRun(run) {

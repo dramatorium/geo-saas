@@ -7,7 +7,7 @@ import {
   replayDLQJob,
   discardDLQJob,
 } from '../../services/queue/dlq.js';
-import { QUEUE_NAMES } from '../../services/queue/index.js';
+import { assetDeduplicationId, enqueueAssetGeneration, QUEUE_NAMES } from '../../services/queue/index.js';
 import { cacheConnection, connection } from '../../services/queue/connection.js';
 
 // dlq/index modülleri üst seviyede paylaşılan ioredis bağlantısını açar; süreç
@@ -47,6 +47,66 @@ function makeEnqueuers() {
 }
 
 const parked = (originQueue, data, reason = 'circuit-tripped') => ({ originQueue, data, reason, failedAt: '2026-06-08T00:00:00.000Z' });
+
+test('asset kuyruğu yalnız aynı tenant ve aynı Boost niyetini tekilleştirir', () => {
+  const first = assetDeduplicationId({
+    tenantId: 'tenant-a',
+    source: 'CONTENT_CHANGE',
+    context: { siteContentHash: 'hash-1', changedPages: ['/a'] },
+  });
+  const reordered = assetDeduplicationId({
+    tenantId: 'tenant-a',
+    source: 'CONTENT_CHANGE',
+    context: { changedPages: ['/a'], siteContentHash: 'hash-1' },
+  });
+  const changed = assetDeduplicationId({
+    tenantId: 'tenant-a',
+    source: 'CONTENT_CHANGE',
+    context: { siteContentHash: 'hash-2', changedPages: ['/a'] },
+  });
+
+  assert.equal(first, reordered);
+  assert.notEqual(first, changed);
+});
+
+test('asset kuyruğu mevcut tekilleştirilmiş iş için yeni tracker açmaz', async () => {
+  let trackerCalls = 0;
+  const existing = { id: 'existing-job', data: { trackerId: 'existing-tracker' } };
+  const queue = {
+    getDeduplicationJobId: async () => existing.id,
+    getJob: async () => existing,
+    add: async () => { throw new Error('çağrılmamalı'); },
+  };
+
+  const job = await enqueueAssetGeneration({ tenantId: 'tenant-a', source: 'ONBOARDING' }, {
+    queue,
+    createTrackerFn: async () => { trackerCalls += 1; },
+  });
+
+  assert.equal(job, existing);
+  assert.equal(trackerCalls, 0);
+});
+
+test('asset kuyruğu eşzamanlı dedupe yarışında fazla trackerı tamamlar', async () => {
+  const statusUpdates = [];
+  const existing = { id: 'existing-job', data: { trackerId: 'existing-tracker' } };
+  const queue = {
+    getDeduplicationJobId: async () => null,
+    add: async (_name, data) => ({ id: existing.id, data }),
+    getJob: async () => existing,
+  };
+
+  const job = await enqueueAssetGeneration({ tenantId: 'tenant-a', source: 'ONBOARDING' }, {
+    queue,
+    createTrackerFn: async () => 'candidate-tracker',
+    setTrackerStatusFn: async (...args) => { statusUpdates.push(args); },
+  });
+
+  assert.equal(job, existing);
+  assert.equal(statusUpdates.length, 1);
+  assert.equal(statusUpdates[0][0], 'candidate-tracker');
+  assert.equal(statusUpdates[0][1], 'COMPLETED');
+});
 
 test('dlqJobView park edilmiş işi panele uygun görünüme çevirir', () => {
   const view = dlqJobView(fakeJob('j1', parked(QUEUE_NAMES.CITATION, {

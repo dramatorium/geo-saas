@@ -54,6 +54,18 @@ test('site content state sıralamadan bağımsız, ham içerik taşımayan deter
   assert.equal(a.scannedAt, FIRST_SCAN.toISOString());
 });
 
+test('dar kapsamlı dinamik tarih ve saat metinleri içerik değişikliği sayılmaz', () => {
+  const before = buildSiteContentState(content([
+    { url: 'https://example.com/', title: 'Ana Sayfa', description: '', text: 'Hizmetlerimiz aynıdır. Bugün 9 Haziran 2026. Şu an: 10:15' },
+  ]), FIRST_SCAN);
+  const after = buildSiteContentState(content([
+    { url: 'https://example.com/', title: 'Ana Sayfa', description: '', text: 'Hizmetlerimiz aynıdır. Bugün 10 Haziran 2026. Şu an: 11:45' },
+  ]), SECOND_SCAN);
+
+  assert.equal(before.aggregateHash, after.aggregateHash);
+  assert.equal(diffSiteContent(before, after).changed, false);
+});
+
 test('diff eklenen, değişen ve kaldırılan sayfaları ayrı raporlar', () => {
   const before = buildSiteContentState(initialContent, FIRST_SCAN);
   const after = buildSiteContentState(content([
@@ -86,6 +98,26 @@ test('ilk tarama baz çizgi oluşturur ve Boost kuyruğa almaz', async () => {
   assert.equal(enqueueCalls, 0);
   assert.equal(tenant.siteContentHash, result.hash);
   assert.equal(tenant.siteContentChangedAt, null);
+});
+
+test('hash algoritması sürüm yükseltmesi tam taramayı yeni baz çizgi yapar, Boost oluşturmaz', async () => {
+  const legacy = { ...buildSiteContentState(initialContent, FIRST_SCAN), version: 1 };
+  await prisma.tenant.update({
+    where: { id: TENANT_ID },
+    data: { siteContentHash: legacy.aggregateHash, siteContentState: legacy },
+  });
+  let enqueueCalls = 0;
+
+  const result = await monitorTenantContent(TENANT_ID, {
+    extractFn: async () => initialContent,
+    enqueueBoost: async () => { enqueueCalls += 1; },
+    now: () => SECOND_SCAN,
+  });
+
+  const tenant = await prisma.tenant.findUnique({ where: { id: TENANT_ID } });
+  assert.equal(result.status, 'baseline');
+  assert.equal(enqueueCalls, 0);
+  assert.equal(tenant.siteContentState.version, 2);
 });
 
 test('içerik değişmediyse yalnız tarama zamanı güncellenir ve Boost oluşmaz', async () => {
@@ -206,7 +238,7 @@ test('sinyal yenileme başarısız olsa da değişiklik Boostu hata bağlamıyla
   assert.deepEqual(jobs[0].context.signalRefresh, { error: 'provider unavailable' });
 });
 
-test('eksik sayfa taraması veya kaybolan sitemap yanlış değişiklik Boostu oluşturmaz', async () => {
+test('eksik sayfa taraması önceki güvenilir hash ile korunur; kaybolan sitemap yine reddedilir', async () => {
   const baseline = buildSiteContentState(initialContent, FIRST_SCAN);
   await prisma.tenant.update({
     where: { id: TENANT_ID },
@@ -215,7 +247,10 @@ test('eksik sayfa taraması veya kaybolan sitemap yanlış değişiklik Boostu o
   let enqueueCalls = 0;
 
   const partial = await monitorTenantContent(TENANT_ID, {
-    extractFn: async () => ({ ...initialContent, failedPages: ['https://example.com/hizmetler'] }),
+    extractFn: async () => ({
+      ...content([initialContent.documents[0]]),
+      failedPages: ['https://example.com/hizmetler'],
+    }),
     enqueueBoost: async () => { enqueueCalls += 1; },
     now: () => SECOND_SCAN,
   });
@@ -226,20 +261,49 @@ test('eksik sayfa taraması veya kaybolan sitemap yanlış değişiklik Boostu o
   });
 
   const tenant = await prisma.tenant.findUnique({ where: { id: TENANT_ID } });
-  assert.equal(partial.status, 'failed');
+  assert.equal(partial.status, 'unchanged');
+  assert.equal(partial.diff.removedPages.length, 0);
   assert.equal(missingSitemap.status, 'failed');
   assert.equal(enqueueCalls, 0);
   assert.equal(tenant.siteContentHash, baseline.aggregateHash);
 });
 
-test('asset üretimi için baz çizgi yalnız tam tarama sonucundan kaydedilebilir', async () => {
+test('kısmi taramada erişilebilen sayfadaki gerçek değişiklik Boost oluşturur', async () => {
+  const baseline = buildSiteContentState(initialContent, FIRST_SCAN);
+  await prisma.tenant.update({
+    where: { id: TENANT_ID },
+    data: { siteContentHash: baseline.aggregateHash, siteContentState: baseline },
+  });
+  const jobs = [];
+
+  const result = await monitorTenantContent(TENANT_ID, {
+    extractFn: async () => ({
+      ...content([{
+        ...initialContent.documents[0],
+        text: 'Yeni ve anlamlı danışmanlık hizmetleri sunuyoruz.',
+      }]),
+      failedPages: ['https://example.com/hizmetler'],
+    }),
+    enqueueBoost: async (job) => { jobs.push(job); },
+    now: () => SECOND_SCAN,
+  });
+
+  assert.equal(result.status, 'boost-enqueued');
+  assert.deepEqual(result.diff.changedPages, ['https://example.com/']);
+  assert.deepEqual(result.diff.removedPages, []);
+  assert.equal(jobs.length, 1);
+});
+
+test('asset üretimi kısmi tarama sonucunu önceki başarısız sayfa hashlerini koruyarak kaydeder', async () => {
   const state = await saveTenantContentState(TENANT_ID, initialContent, { scannedAt: FIRST_SCAN });
   assert.match(state.aggregateHash, /^[a-f0-9]{64}$/);
 
-  await assert.rejects(
-    saveTenantContentState(TENANT_ID, { ...initialContent, failedPages: ['https://example.com/hizmetler'] }),
-    /sayfa taranamadı/
-  );
+  const partial = await saveTenantContentState(TENANT_ID, {
+    ...content([initialContent.documents[0]]),
+    failedPages: ['https://example.com/hizmetler'],
+  }, { scannedAt: SECOND_SCAN });
   const tenant = await prisma.tenant.findUnique({ where: { id: TENANT_ID } });
-  assert.equal(tenant.siteContentHash, state.aggregateHash);
+  assert.equal(partial.aggregateHash, state.aggregateHash);
+  assert.deepEqual(partial.failedPages, ['https://example.com/hizmetler']);
+  assert.equal(tenant.siteContentState.pages.length, 2);
 });

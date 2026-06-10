@@ -5,12 +5,14 @@ import {
   recordGeneratedBoost,
   rollbackBoostRun,
 } from '../services/boost/runService.js';
+import { processAssetGeneration } from '../services/queue/processors/assetGenerationProcessor.js';
 import { getBoostRun, listBoostRuns } from '../controllers/boostController.js';
 import { mockReq, mockRes } from './helpers/http.js';
 import { cacheConnection, connection } from '../services/queue/connection.js';
 
 const TENANT_ID = 'tenant-boost';
 const noCache = async () => {};
+const noLock = async (_tenantId, fn) => fn();
 
 beforeEach(() => {
   prisma.__reset();
@@ -74,6 +76,20 @@ test('asset değişikliği önce/sonra snapshot ve son tam başlangıç skoru il
   assert.equal((await prisma.tenant.findUnique({ where: { id: TENANT_ID } })).llmsTxtContent, 'yeni llms');
 });
 
+test('asset üretimi tenant bazlı Boost kilidinden geçer', async () => {
+  let lockedTenantId = null;
+  const result = await processAssetGeneration({ data: { tenantId: TENANT_ID } }, {
+    tenantLock: async (tenantId, fn) => {
+      lockedTenantId = tenantId;
+      assert.equal(typeof fn, 'function');
+      return { locked: true };
+    },
+  });
+
+  assert.equal(lockedTenantId, TENANT_ID);
+  assert.deepEqual(result, { locked: true });
+});
+
 test('rollback seçilen BoostRun öncesi snapshotı geri yükler ve ayrı geçmiş kaydı oluşturur', async () => {
   const generated = await recordGeneratedBoost({
     tenantId: TENANT_ID,
@@ -83,7 +99,7 @@ test('rollback seçilen BoostRun öncesi snapshotı geri yükler ve ayrı geçmi
     semanticLlmsTxt: 'yeni llms',
   }, { invalidate: noCache });
 
-  const rollback = await rollbackBoostRun(TENANT_ID, generated.id, { invalidate: noCache });
+  const rollback = await rollbackBoostRun(TENANT_ID, generated.id, { invalidate: noCache, lock: noLock });
   assert.equal(rollback.status, 'ROLLED_BACK');
   assert.equal(rollback.source, 'ROLLBACK');
   assert.equal(rollback.rolledBackFromId, generated.id);
@@ -125,7 +141,7 @@ test('başka tenantın BoostRun kaydı okunamaz veya geri alınamaz', async () =
     (err) => err.statusCode === 404,
   );
   await assert.rejects(
-    () => rollbackBoostRun('other', run.id, { invalidate: noCache }),
+    () => rollbackBoostRun('other', run.id, { invalidate: noCache, lock: noLock }),
     (err) => err.statusCode === 404,
   );
 });
