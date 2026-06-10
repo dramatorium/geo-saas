@@ -3,10 +3,18 @@
  * çektiği için boostVerifier akış testleriyle + canlıda kapsanır.
  */
 
-import { beforeEach, test } from 'node:test';
+import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
 import { verifyBoostRunHandler } from '../controllers/boostController.js';
+import { cacheConnection, connection } from '../services/queue/connection.js';
+
+// boostController → runService → redisCache paylaşılan ioredis bağlantısını açar;
+// süreç temiz kapansın diye kapat (yoksa node --test asılı kalır — bkz. edge-key testi).
+after(() => {
+  connection.disconnect();
+  cacheConnection.disconnect();
+});
 
 function makeRes() {
   return { code: null, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
