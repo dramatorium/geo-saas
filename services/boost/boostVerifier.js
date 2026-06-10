@@ -1,0 +1,309 @@
+/**
+ * Boost Doğrulama & Etki Ölçüm Motoru.
+ *
+ * Boost'un GERÇEKTEN işe yarayıp yaramadığını kanıtlar:
+ *   GENERATED → (canlı dağıtım doğrulanır) → DEPLOYED → (7g sonra etki) → VERIFIED
+ *
+ * 1) verifyBoostDeployment: tenant'ın CANLI sitesini (render fallback'li) çeker,
+ *    JSON-LD gerçekten kaynak kodda mı + /llms.txt erişilebilir mi kontrol eder.
+ *    Başarılıysa DEPLOYED + deploy anındaki per-sorgu görünürlüğü "önce" olarak
+ *    saklar; değilse FAILED + sebep.
+ * 2) measureBoostImpact: 7 gün geçen DEPLOYED boost için, deploy SONRASI haftalık
+ *    taramadan hedef sorguların per-sorgu görünürlüğünü alır, "önce/sonra" farkını
+ *    hesaplar. İyileşme → VERIFIED; kötüleşme → uyarı + rollback önerisi.
+ *
+ * Saf fonksiyonlar (extract/check/compute) ağsız test edilir; orkestrasyon
+ * prisma + fetch bağımlılıklarını enjekte alır.
+ */
+
+import prisma from '../db/prisma.js';
+import { safeGet } from '../ssrfGuard.js';
+import { htmlWithRenderFallback } from '../render/renderClient.js';
+import { latestCompleteMetric, completeMetrics } from '../citation/measurement.js';
+import logger from '../logger.js';
+
+const VERIFY_AFTER_DAYS = 7;
+const IMPACT_THRESHOLD = 0.05; // ±5 puan görünürlük: gürültüden ayır
+
+function normalizeQuery(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr');
+}
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+function domainOf(url) {
+  try {
+    return new URL(/^https?:\/\//.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+/** HTML'den tüm <script type="application/ld+json"> bloklarını çıkarır (lazy regex — ReDoS güvenli). */
+export function extractJsonLdBlocks(html) {
+  const blocks = [];
+  const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(String(html || ''))) !== null) {
+    const raw = m[1].trim();
+    let parsed = null;
+    try { parsed = JSON.parse(raw); } catch { /* geçersiz JSON */ }
+    blocks.push({ raw, parsed });
+  }
+  return blocks;
+}
+
+function collectStrings(value, out = []) {
+  if (value == null) return out;
+  if (typeof value === 'string') { out.push(value); return out; }
+  if (Array.isArray(value)) { for (const v of value) collectStrings(v, out); return out; }
+  if (typeof value === 'object') { for (const v of Object.values(value)) collectStrings(v, out); return out; }
+  return out;
+}
+
+/** Parse edilmiş JSON-LD, tenant'ın domainini veya adını içeriyor mu (GEO şeması tenant'a ait mi). */
+export function jsonLdReferencesTenant(parsed, { url, name } = {}) {
+  const strings = collectStrings(parsed).map((s) => s.toLowerCase());
+  const domain = domainOf(url);
+  const nm = String(name || '').trim().toLowerCase();
+  return strings.some((s) => (domain && s.includes(domain)) || (nm.length >= 3 && s.includes(nm)));
+}
+
+/** Bizim JSON_LD asset içeriğinden (scriptBlock veya düz JSON) JSON nesnesini çıkarır. */
+export function parseExpectedJsonLd(assetContent) {
+  const text = String(assetContent || '').trim();
+  if (!text) return null;
+  if (/<script/i.test(text)) {
+    const block = extractJsonLdBlocks(text)[0];
+    return block?.parsed ?? null;
+  }
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+/** Canlı HTML'de bizim JSON-LD'miz var mı (found) ve güncel sürüm mü (contentMatch). */
+export function checkJsonLdDeployed(liveHtml, expectedAssetContent, tenant) {
+  const blocks = extractJsonLdBlocks(liveHtml);
+  const found = blocks.some((b) => b.parsed && jsonLdReferencesTenant(b.parsed, tenant));
+  const expected = parseExpectedJsonLd(expectedAssetContent);
+  const expectedStr = expected ? JSON.stringify(expected) : null;
+  const contentMatch = Boolean(expectedStr) && blocks.some((b) => b.parsed && JSON.stringify(b.parsed) === expectedStr);
+  return { found, contentMatch, blockCount: blocks.length };
+}
+
+/** /llms.txt canlı erişilebilir mi (found) ve güncel içerik mi (contentMatch). */
+export function checkLlmsTxtDeployed(body, status, expectedContent) {
+  const ok = Number(status) >= 200 && Number(status) < 300;
+  const text = typeof body === 'string' ? body : '';
+  const found = ok && text.trim().length > 0;
+  const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const contentMatch = found && Boolean(expectedContent) && norm(text) === norm(expectedContent);
+  return { found, contentMatch };
+}
+
+/** Bir CitationMetric'ten verilen sorgular için per-sorgu görünürlük oranı. */
+export function perQueryVisibility(metric, queries = []) {
+  const runs = Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : [];
+  const want = new Set(queries.map(normalizeQuery).filter(Boolean));
+  const byQuery = new Map();
+  for (const run of runs) {
+    const key = normalizeQuery(run?.query);
+    if (!key || (want.size && !want.has(key))) continue;
+    const cur = byQuery.get(key) || { query: run.query, visible: 0, total: 0 };
+    cur.total += 1;
+    if (run?.visible || run?.mentioned || run?.cited) cur.visible += 1;
+    byQuery.set(key, cur);
+  }
+  const out = {};
+  for (const [key, v] of byQuery) {
+    out[key] = { query: v.query, visible: v.visible, total: v.total, rate: v.total ? v.visible / v.total : 0 };
+  }
+  return out;
+}
+
+/** Hedef sorgular için önce/sonra per-sorgu etki + genel verdict. */
+export function computeQueryImpact(baselineQueries, afterQueries, targetQueries = []) {
+  const queries = [];
+  let sumDelta = 0;
+  let measured = 0;
+  for (const q of targetQueries) {
+    const key = normalizeQuery(q);
+    const before = baselineQueries?.[key];
+    const after = afterQueries?.[key];
+    if (!after) {
+      queries.push({ query: q, before: before ? round2(before.rate) : null, after: null, delta: null, measured: false });
+      continue;
+    }
+    const beforeRate = before ? before.rate : 0;
+    const delta = after.rate - beforeRate;
+    queries.push({ query: q, before: round2(beforeRate), after: round2(after.rate), delta: round2(delta), measured: true });
+    sumDelta += delta;
+    measured += 1;
+  }
+  const avgDelta = measured ? sumDelta / measured : 0;
+  const verdict = !measured
+    ? 'pending'
+    : avgDelta > IMPACT_THRESHOLD ? 'improved'
+      : avgDelta < -IMPACT_THRESHOLD ? 'worse'
+        : 'flat';
+  return { queries, measured, avgDelta: round2(avgDelta), improved: verdict === 'improved', verdict };
+}
+
+// ───────────────────────── Orkestrasyon ─────────────────────────
+
+/** Canlı site HTML'i (render fallback'li) + /llms.txt gövdesini çeker. */
+async function defaultFetchSite(url) {
+  const origin = (() => { try { return new URL(url).origin; } catch { return null; } })();
+  const out = { html: '', llmsBody: '', llmsStatus: 0 };
+  try {
+    const res = await safeGet(url, { timeout: 12_000, maxRedirects: 5, responseType: 'text', validateStatus: () => true });
+    const raw = typeof res.data === 'string' ? res.data : String(res.data ?? '');
+    out.html = await htmlWithRenderFallback(url, raw); // JS-enjekte JSON-LD'yi görmek için render
+  } catch (err) {
+    out.htmlError = err.message;
+  }
+  if (origin) {
+    try {
+      const res = await safeGet(`${origin}/llms.txt`, { timeout: 8000, maxRedirects: 3, responseType: 'text', validateStatus: () => true });
+      out.llmsStatus = res.status;
+      out.llmsBody = typeof res.data === 'string' ? res.data : String(res.data ?? '');
+    } catch (err) {
+      out.llmsError = err.message;
+    }
+  }
+  return out;
+}
+
+function assetContent(afterAssets, type) {
+  return (Array.isArray(afterAssets) ? afterAssets : []).find((a) => a?.assetType === type)?.content || '';
+}
+
+/**
+ * GENERATED boost'un canlı dağıtımını doğrular → DEPLOYED veya FAILED.
+ * @returns {Promise<{status:string, deployment:object}>}
+ */
+export async function verifyBoostDeployment(boostRunId, {
+  prismaClient = prisma,
+  fetchSite = defaultFetchSite,
+} = {}) {
+  const run = await prismaClient.boostRun.findUnique({ where: { id: boostRunId } });
+  if (!run) throw new Error(`boostVerifier: boost bulunamadı (${boostRunId})`);
+  const tenant = await prismaClient.tenant.findUnique({ where: { id: run.tenantId } });
+  if (!tenant?.url) throw new Error('boostVerifier: tenant URL yok');
+
+  const site = await fetchSite(tenant.url);
+  const jsonLd = checkJsonLdDeployed(site.html, assetContent(run.afterAssets, 'JSON_LD'), tenant);
+  const llmsTxt = checkLlmsTxtDeployed(site.llmsBody, site.llmsStatus, assetContent(run.afterAssets, 'LLMS_TXT'));
+  const deployment = { jsonLd, llmsTxt, liveUrl: tenant.url, checkedAt: new Date().toISOString() };
+
+  const deployed = jsonLd.found && llmsTxt.found;
+  // Deploy anı "önce" görünürlüğü: en güncel tam metrikten hedef sorgular.
+  const metrics = await prismaClient.citationMetric.findMany({
+    where: { tenantId: run.tenantId }, orderBy: { scannedAt: 'desc' }, take: 60,
+  });
+  const baseMetric = latestCompleteMetric(metrics);
+  const baselineQueries = baseMetric ? perQueryVisibility(baseMetric, run.targetQueries) : null;
+
+  const data = deployed
+    ? { status: 'DEPLOYED', deployment, deployedAt: new Date(), baselineQueries, verifyNote: null }
+    : {
+        status: 'FAILED',
+        deployment,
+        verifyNote: !jsonLd.found
+          ? 'Canlı sitede JSON-LD bulunamadı — injector (WP/Cloudflare) kurulu/güncel mi?'
+          : '/llms.txt canlıda erişilemedi — injector llms.txt sunmuyor.',
+      };
+  await prismaClient.boostRun.update({ where: { id: run.id }, data });
+  logger.info('[boost-verify] dağıtım kontrolü', { boostRunId, status: data.status, jsonLd: jsonLd.found, llmsTxt: llmsTxt.found });
+  return { status: data.status, deployment };
+}
+
+/**
+ * 7 gün geçen DEPLOYED boost'un etkisini ölçer → VERIFIED veya kötüleşme uyarısı.
+ * "Sonra" verisi: deploy'dan ≥7g SONRA alınan haftalık tam metrikten hedef sorgular.
+ * @returns {Promise<{status:string, impact?:object, reason?:string}>}
+ */
+export async function measureBoostImpact(boostRunId, {
+  prismaClient = prisma,
+  now = () => new Date(),
+} = {}) {
+  const run = await prismaClient.boostRun.findUnique({ where: { id: boostRunId } });
+  if (!run) throw new Error(`boostVerifier: boost bulunamadı (${boostRunId})`);
+  if (run.status !== 'DEPLOYED' || !run.deployedAt) return { status: run.status, reason: 'not_deployed' };
+
+  const ageDays = (now().getTime() - new Date(run.deployedAt).getTime()) / 86_400_000;
+  if (ageDays < VERIFY_AFTER_DAYS) return { status: run.status, reason: 'too_early' };
+  if (!Array.isArray(run.targetQueries) || !run.targetQueries.length) return { status: run.status, reason: 'no_target_queries' };
+
+  const metrics = await prismaClient.citationMetric.findMany({
+    where: { tenantId: run.tenantId }, orderBy: { scannedAt: 'desc' }, take: 90,
+  });
+  const deployedTime = new Date(run.deployedAt).getTime();
+  const afterMetric = completeMetrics(metrics).find((m) => new Date(m.scannedAt).getTime() >= deployedTime + VERIFY_AFTER_DAYS * 86_400_000);
+  if (!afterMetric) return { status: run.status, reason: 'no_post_scan_yet' };
+
+  const afterQueries = perQueryVisibility(afterMetric, run.targetQueries);
+  const impact = computeQueryImpact(run.baselineQueries, afterQueries, run.targetQueries);
+
+  let data;
+  if (impact.verdict === 'improved') {
+    data = { status: 'VERIFIED', impact, verifiedAt: new Date(), verifyNote: null };
+  } else if (impact.verdict === 'worse') {
+    data = { status: 'DEPLOYED', impact, verifyNote: `Görünürlük düştü (ort. ${impact.avgDelta}). Bu boost'u geri almayı (rollback) değerlendir.` };
+  } else {
+    data = { status: 'DEPLOYED', impact, verifyNote: impact.verdict === 'pending' ? 'Hedef sorgular sonraki taramada ölçülemedi.' : 'Anlamlı değişiklik yok (flat).' };
+  }
+  await prismaClient.boostRun.update({ where: { id: run.id }, data });
+  logger.info('[boost-verify] etki ölçümü', { boostRunId, verdict: impact.verdict, avgDelta: impact.avgDelta, status: data.status });
+  return { status: data.status, impact };
+}
+
+/**
+ * Bir tenant'ın bekleyen boost'larını doğrular: GENERATED'leri dağıtım için,
+ * DEPLOYED'leri (7g+ kendi içinde kontrol eder) etki için. ASLA fırlatmaz
+ * (haftalık ajan + manuel tetik ortak kullanır).
+ */
+export async function runTenantBoostVerification(tenantId, { prismaClient = prisma } = {}) {
+  const summary = { deployed: 0, failed: 0, verified: 0, results: [] };
+  try {
+    const pending = await prismaClient.boostRun.findMany({
+      where: { tenantId, status: 'GENERATED' }, orderBy: { createdAt: 'desc' }, take: 3,
+    });
+    for (const run of pending) {
+      try {
+        const r = await verifyBoostDeployment(run.id, { prismaClient });
+        if (r.status === 'DEPLOYED') summary.deployed += 1; else summary.failed += 1;
+        summary.results.push({ id: run.id, status: r.status });
+      } catch (err) {
+        logger.warn('[boost-verify] dağıtım kontrolü hata', { boostRunId: run.id, error: err.message });
+      }
+    }
+    const deployed = await prismaClient.boostRun.findMany({
+      where: { tenantId, status: 'DEPLOYED' }, orderBy: { deployedAt: 'asc' }, take: 10,
+    });
+    for (const run of deployed) {
+      try {
+        const r = await measureBoostImpact(run.id, { prismaClient });
+        if (r.status === 'VERIFIED') summary.verified += 1;
+        if (r.impact) summary.results.push({ id: run.id, verdict: r.impact.verdict });
+      } catch (err) {
+        logger.warn('[boost-verify] etki ölçümü hata', { boostRunId: run.id, error: err.message });
+      }
+    }
+  } catch (err) {
+    logger.warn('[boost-verify] tenant doğrulama atlandı', { tenantId, error: err.message });
+  }
+  return summary;
+}
+
+export default {
+  runTenantBoostVerification,
+  extractJsonLdBlocks,
+  jsonLdReferencesTenant,
+  parseExpectedJsonLd,
+  checkJsonLdDeployed,
+  checkLlmsTxtDeployed,
+  perQueryVisibility,
+  computeQueryImpact,
+  verifyBoostDeployment,
+  measureBoostImpact,
+};

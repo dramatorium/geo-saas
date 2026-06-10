@@ -178,12 +178,19 @@ model BoostRun {
   beforeAssets     Json
   afterAssets      Json
   baselineScore    Float?
+  baselineQueries  Json?          // deploy anındaki per-sorgu görünürlük (impact "önce")
+  deployment       Json?          // canlı doğrulama: { jsonLd:{found,match}, llmsTxt:{found,match}, liveUrl, checkedAt }
+  impact           Json?          // 7g sonrası per-sorgu önce/sonra + verdict
+  verifyNote       String?        // uyarı / rollback önerisi
+  deployedAt       DateTime?
+  verifiedAt       DateTime?
   rolledBackFromId String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
   @@index([tenantId, createdAt])
   @@index([tenantId, status])
+  @@index([status, deployedAt])
   @@index([rolledBackFromId])
 }
 

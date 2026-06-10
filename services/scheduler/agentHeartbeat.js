@@ -27,6 +27,7 @@ import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import { sendPilotWeeklyEmail } from '../growth/pilotEmail.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
 import { syncTenantGscIndex } from '../gsc/sync.js';
+import { runTenantBoostVerification } from '../boost/boostVerifier.js';
 import { withLock } from '../queue/distributedLock.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
@@ -111,6 +112,9 @@ export async function runWeeklyHeartbeat() {
       // İçerik değişikliği zaten Boost kuyruğa aldıysa aynı heartbeat'te trend
       // motorundan ikinci bir asset işi açma; anomali/rapor hesapları devam eder.
       await detectAndAct(tenant.id, { suppressReboost: contentChange.changed });
+      // Boost kanıtı: önceki boost'ların canlı dağıtımını doğrula (GENERATED→
+      // DEPLOYED) ve 7g+ olanların etkisini ölç (DEPLOYED→VERIFIED). Asla fırlatmaz.
+      await runTenantBoostVerification(tenant.id);
       await generateWeeklyReport(tenant.id);
       // Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
       // Asla fırlatmaz (mailer fallback + iç try/catch).
