@@ -1,0 +1,80 @@
+/**
+ * Boost Cooldown & Stop-Loss politikası (saf).
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { evaluateBoostPolicy, expansionCandidates } from '../../services/boost/boostPolicy.js';
+
+const NOW = new Date('2026-06-10T00:00:00.000Z');
+const daysAgo = (n) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
+const run = (over) => ({ id: 'b', targetQueries: ['q1'], createdAt: daysAgo(5), ...over });
+
+test('hedef sorgu yok → izin', () => {
+  assert.equal(evaluateBoostPolicy({ targetQueries: [], recentRuns: [], now: NOW }).allow, true);
+});
+
+test('örtüşen yakın boost yok → izin', () => {
+  const r = evaluateBoostPolicy({ targetQueries: ['q1'], recentRuns: [run({ targetQueries: ['q9'], createdAt: daysAgo(1) })], now: NOW });
+  assert.equal(r.allow, true);
+  assert.equal(r.reason, 'no_recent_overlap');
+});
+
+test('stop-loss: önceki boost KÖTÜLEŞTİRDİ → engelle + rollback öner', () => {
+  const r = evaluateBoostPolicy({ targetQueries: ['q1'], recentRuns: [run({ id: 'b1', createdAt: daysAgo(10), impact: { verdict: 'worse' } })], now: NOW });
+  assert.equal(r.allow, false);
+  assert.equal(r.reason, 'previous_worse');
+  assert.equal(r.suggestRollback, 'b1');
+  assert.ok(r.cooldownUntil);
+});
+
+test('etkisiz (flat) yakın strateji → engelle', () => {
+  const r = evaluateBoostPolicy({ targetQueries: ['q1'], recentRuns: [run({ createdAt: daysAgo(5), impact: { verdict: 'flat' } })], now: NOW });
+  assert.equal(r.allow, false);
+  assert.equal(r.reason, 'previous_ineffective');
+});
+
+test('henüz değerlendirilmedi + cooldown içinde → bekle', () => {
+  const r = evaluateBoostPolicy({ targetQueries: ['q1'], recentRuns: [run({ createdAt: daysAgo(3), status: 'DEPLOYED' })], now: NOW });
+  assert.equal(r.allow, false);
+  assert.equal(r.reason, 'awaiting_verification');
+});
+
+test('önceki boost İYİLEŞTİRDİ → izin', () => {
+  const r = evaluateBoostPolicy({ targetQueries: ['q1'], recentRuns: [run({ createdAt: daysAgo(8), impact: { verdict: 'improved' } })], now: NOW });
+  assert.equal(r.allow, true);
+  assert.equal(r.reason, 'previous_improved');
+});
+
+test('eski değerlendirilmemiş boost (cooldown geçti) → izin', () => {
+  const r = evaluateBoostPolicy({ targetQueries: ['q1'], recentRuns: [run({ createdAt: daysAgo(20) })], now: NOW });
+  assert.equal(r.allow, true);
+  assert.equal(r.reason, 'cooldown_elapsed');
+});
+
+test('expansion: başarılı stratejiyi benzer sorguya genişletir', () => {
+  const out = expansionCandidates({
+    verifiedRuns: [{ id: 'r1', impact: { verdict: 'improved' }, targetQueries: ['en iyi rize çiçekçi'] }],
+    trackedQueries: ['rize çiçek siparişi', 'istanbul oto kiralama'],
+  });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].query, 'rize çiçek siparişi');
+  assert.equal(out[0].fromRunId, 'r1');
+});
+
+test('expansion: zaten boost edilmiş sorgu hariç', () => {
+  const out = expansionCandidates({
+    verifiedRuns: [{ id: 'r1', impact: { verdict: 'improved' }, targetQueries: ['en iyi rize çiçekçi'] }],
+    trackedQueries: ['rize çiçek siparişi'],
+    alreadyBoosted: ['rize çiçek siparişi'],
+  });
+  assert.equal(out.length, 0);
+});
+
+test('expansion: iyileşmeyen run aday üretmez', () => {
+  const out = expansionCandidates({
+    verifiedRuns: [{ id: 'r1', impact: { verdict: 'flat' }, targetQueries: ['en iyi rize çiçekçi'] }],
+    trackedQueries: ['rize çiçek siparişi'],
+  });
+  assert.equal(out.length, 0);
+});

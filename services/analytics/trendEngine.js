@@ -10,6 +10,7 @@
 import prisma from '../db/prisma.js';
 import { enqueueAssetGeneration } from '../queue/index.js';
 import { decideStrategy } from './aiStrategist.js';
+import { evaluateBoostPolicy, expansionCandidates } from '../boost/boostPolicy.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
 
@@ -49,6 +50,56 @@ async function strategicReboost(tenantId, reason, extra = {}) {
       })
       .catch(() => {});
   }
+  // --- Cooldown & Stop-Loss + başarılı stratejiyi genişletme ---
+  // Aynı içerik boşluğunu (hedef sorgular) sürekli yeniden boost etmeyi önler;
+  // kararı önceki boost'ların DOĞRULANMIŞ etkisine (boostVerifier verdict'i) dayar.
+  let recentRuns = [];
+  let trackedQueries = [];
+  try {
+    [recentRuns, trackedQueries] = await Promise.all([
+      prisma.boostRun.findMany({
+        where: { tenantId },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: { id: true, targetQueries: true, source: true, status: true, impact: true, createdAt: true },
+      }),
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { trackedQueries: true } }).then((t) => t?.trackedQueries || []),
+    ]);
+  } catch (err) {
+    logger.warn('[trend] boost geçmişi okunamadı (cooldown atlandı)', { tenantId, error: err.message });
+  }
+
+  const policyTargets = Array.isArray(context.targetQueries) && context.targetQueries.length
+    ? context.targetQueries
+    : trackedQueries;
+  const policy = evaluateBoostPolicy({ targetQueries: policyTargets, recentRuns });
+  if (!policy.allow) {
+    logger.info('[trend] re-boost atlandı (cooldown/stop-loss)', { tenantId, policyReason: policy.reason, cooldownUntil: policy.cooldownUntil });
+    if (policy.suggestRollback) {
+      await prisma.anomalyLog
+        .create({
+          data: {
+            tenantId,
+            severity: 'WARNING',
+            description: `⚠️ Önceki boost görünürlüğü düşürdü — geri almayı (rollback) değerlendir (boost ${policy.suggestRollback}). Yeni boost cooldown'a alındı.`.slice(0, 480),
+          },
+        })
+        .catch(() => {});
+    }
+    return { skipped: true, reason: policy.reason };
+  }
+
+  // Başarılı (VERIFIED) stratejileri BENZER, henüz boost edilmemiş sorgulara yay.
+  if (Array.isArray(context.targetQueries) && context.targetQueries.length) {
+    const verifiedRuns = recentRuns.filter((r) => r.status === 'VERIFIED');
+    const expand = expansionCandidates({ verifiedRuns, trackedQueries, alreadyBoosted: context.targetQueries });
+    if (expand.length) {
+      context.expandedQueries = expand.map((e) => e.query);
+      context.targetQueries = [...new Set([...context.targetQueries, ...context.expandedQueries])].slice(0, 8);
+      logger.info('[trend] başarılı strateji benzer sorgulara genişletildi', { tenantId, added: context.expandedQueries });
+    }
+  }
+
   await enqueueAssetGeneration({ tenantId, variation: true, source: 'AUTO_REBOOST', context });
   return strategy;
 }

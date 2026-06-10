@@ -1,0 +1,103 @@
+/**
+ * Boost Cooldown & Stop-Loss politikası (saf — ağsız, test edilebilir).
+ *
+ * Aynı içerik boşluğunu (hedef sorgular) sonsuza dek yeniden boost etmeyi önler.
+ * Karar, önceki boost'ların boostVerifier'dan gelen DOĞRULANMIŞ etkisine dayanır:
+ *   - worse    → ENGELLE + rollback öner (strateji görünürlüğü düşürdü)
+ *   - flat     → aynı stratejiyi UZUN cooldown'da tekrar etme (etkisiz)
+ *   - (henüz)  → değerlendirme penceresinde BEKLE (önce sonucu gör)
+ *   - improved → İZİN + başarılı stratejiyi BENZER sorgulara genişlet
+ */
+
+const COOLDOWN_DAYS = 14;             // bir boost'u değerlendirip etkisini görmek için min bekleme
+const INEFFECTIVE_COOLDOWN_DAYS = 30; // etkisiz/kötüleşen strateji daha uzun beklesin
+const DAY_MS = 86_400_000;
+
+function normalizeQuery(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr');
+}
+function toQuerySet(queries) {
+  return new Set((Array.isArray(queries) ? queries : []).map(normalizeQuery).filter(Boolean));
+}
+function overlapCount(queries, targetSet) {
+  let n = 0;
+  for (const q of toQuerySet(queries)) if (targetSet.has(q)) n += 1;
+  return n;
+}
+function addDays(date, days) {
+  return new Date(new Date(date).getTime() + days * DAY_MS).toISOString();
+}
+/** Anlamlı (uzun) ortak token sayısı — benzerlik için. */
+function sharedTokens(a, b) {
+  const tok = (s) => new Set(normalizeQuery(s).split(' ').filter((t) => t.length >= 4));
+  const sa = tok(a);
+  let n = 0;
+  for (const t of tok(b)) if (sa.has(t)) n += 1;
+  return n;
+}
+
+/**
+ * Bu hedef sorgular için ŞİMDİ yeni bir boost üretilmeli mi?
+ * @param {{targetQueries:string[], recentRuns:object[], now?:Date}} args
+ *   recentRuns: son ~30g BoostRun'lar (createdAt, targetQueries, status, impact{verdict}).
+ * @returns {{allow:boolean, reason:string, cooldownUntil?:string, suggestRollback?:string}}
+ */
+export function evaluateBoostPolicy({ targetQueries, recentRuns = [], now = new Date() } = {}) {
+  const target = toQuerySet(targetQueries);
+  if (!target.size) return { allow: true, reason: 'no_target_queries' };
+
+  const overlapping = (Array.isArray(recentRuns) ? recentRuns : [])
+    .filter((r) => r && r.source !== 'ROLLBACK' && overlapCount(r.targetQueries, target) > 0)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+  if (!overlapping.length) return { allow: true, reason: 'no_recent_overlap' };
+
+  const last = overlapping[0];
+  const ageDays = (new Date(now).getTime() - new Date(last.createdAt).getTime()) / DAY_MS;
+  const verdict = last.impact && last.impact.verdict;
+
+  // 1) Stop-loss: önceki boost görünürlüğü DÜŞÜRDÜ → engelle + rollback öner.
+  if (verdict === 'worse') {
+    return { allow: false, reason: 'previous_worse', suggestRollback: last.id, cooldownUntil: addDays(last.createdAt, INEFFECTIVE_COOLDOWN_DAYS) };
+  }
+  // 2) Etkisiz strateji: anlamlı değişiklik yoktu → aynısını uzun süre tekrar etme.
+  if (verdict === 'flat' && ageDays < INEFFECTIVE_COOLDOWN_DAYS) {
+    return { allow: false, reason: 'previous_ineffective', cooldownUntil: addDays(last.createdAt, INEFFECTIVE_COOLDOWN_DAYS) };
+  }
+  // 3) Henüz değerlendirilmedi (impact yok) ve cooldown içinde → önce sonucu gör.
+  if (!verdict && ageDays < COOLDOWN_DAYS) {
+    return { allow: false, reason: 'awaiting_verification', cooldownUntil: addDays(last.createdAt, COOLDOWN_DAYS) };
+  }
+  // 4) İyileşti ya da cooldown doldu → izin.
+  return { allow: true, reason: verdict === 'improved' ? 'previous_improved' : 'cooldown_elapsed' };
+}
+
+/**
+ * Başarılı (VERIFIED/improved) stratejiyi BENZER, henüz boost edilmemiş tracked
+ * sorgulara genişlet. Saf: benzerlik token-örtüşmesiyle ölçülür.
+ * @returns {Array<{query:string, basedOnQuery:string, fromRunId:string}>}
+ */
+export function expansionCandidates({ verifiedRuns = [], trackedQueries = [], alreadyBoosted = [], maxCandidates = 5 } = {}) {
+  const boosted = toQuerySet(alreadyBoosted);
+  const tracked = (Array.isArray(trackedQueries) ? trackedQueries : []).filter(Boolean);
+  const out = [];
+  const seen = new Set();
+
+  for (const run of Array.isArray(verifiedRuns) ? verifiedRuns : []) {
+    if (!run || (run.impact && run.impact.verdict !== 'improved')) continue;
+    for (const winQuery of Array.isArray(run.targetQueries) ? run.targetQueries : []) {
+      for (const candidate of tracked) {
+        const key = normalizeQuery(candidate);
+        if (!key || seen.has(key) || boosted.has(key) || toQuerySet(run.targetQueries).has(key)) continue;
+        if (sharedTokens(winQuery, candidate) >= 1) {
+          seen.add(key);
+          out.push({ query: candidate, basedOnQuery: winQuery, fromRunId: run.id });
+          if (out.length >= maxCandidates) return out;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+export default { evaluateBoostPolicy, expansionCandidates };
