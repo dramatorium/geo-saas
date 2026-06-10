@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.4.5
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,6 +17,7 @@ Bu eklenti, sitenizi yapay zeka motorlarında (ChatGPT, Gemini, Perplexity, Goog
 * Üretilen **JSON-LD schema** bloklarını `wp_head` ile sayfanızın `<head>`'ine sunucu tarafında ekler (AI tarayıcıları JS çalıştırmadan görür).
 * **/llms.txt** ve **/.well-known/llms.txt** adreslerinden AI-okunur Markdown künyenizi sunar.
 * **AI Site Copilot** panelinde GEO SaaS ölçümünü "neden alıntılanmadınız?" teşhisine ve somut içerik aksiyonlarına çevirir.
+* GEO SaaS panelinde onaylanan grounded H2, kısa cevap, FAQ ve hizmet kapsamı taslaklarını WordPress'te tek tıkla yayınlar.
 * Varlıkları kısa süreli önbelleğe alır; API erişilemezse sitenizi ASLA bozmaz (zarif degrade).
 
 Tüm içerik GEO SaaS panelinde üretilir; eklenti sadece güvenli biçimde çeker ve sunar.
@@ -38,6 +39,11 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.5.0 =
+* Başarısız sorgular için gerçek website metnine dayalı H2, kısa cevap, FAQ ve hizmet kapsamı taslakları eklendi.
+* Yalnız GEO SaaS panelinde onaylanan taslaklar WordPress'e açılır ve tek tıkla yeni sayfa olarak yayınlanabilir.
+* Aynı taslağın iki kez yayınlanması önlendi; yayınlanan WordPress post ID/URL bilgisi GEO SaaS'a bildirilir.
 
 = 1.4.5 =
 * Kurulum Doğrulama paneline "Crawl & Index" sinyalleri: robots.txt'in AI tarayıcılarını (GPTBot, ClaudeBot, Google-Extended, PerplexityBot, CCBot vb.) engelleyip engellemediği canlı kontrol edilir; tüm-site veya AI-bot engeli kırmızı gösterilir.

@@ -100,7 +100,7 @@ export async function runWeeklyHeartbeat() {
     // 3 + 4) Her tenant için içerik-boşluğu skorunu tazele -> trend tespiti -> Türkçe rapor.
     //    refreshTenantSemantics asla fırlatmaz (Python/scrape kapalıysa fallback).
     for (const tenant of tenants) {
-      // GSC index durumunu tazele (bağlı + yapılandırılmışsa; asla fırlatmaz).
+      // GSC index + sorgu/sayfa performansını tazele (bağlı + yapılandırılmışsa; asla fırlatmaz).
       await syncTenantGscIndex(tenant.id);
       // Sitemap destekli içerik hash'i değiştiyse asset Boost kuyruğa alınır.
       // İlk tarama yalnız baz çizgi oluşturur; değişiklik yoksa LLM/Boost çağrısı yoktur.

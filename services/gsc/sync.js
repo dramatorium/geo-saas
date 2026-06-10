@@ -8,6 +8,7 @@ import prisma from '../db/prisma.js';
 import { isEncryptionConfigured, decryptSecret } from '../crypto/secretBox.js';
 import { isOAuthConfigured } from './oauth.js';
 import * as gsc from './client.js';
+import { discoverSitemap } from '../boost/sitemap.js';
 import logger from '../logger.js';
 
 /** OAuth + şifreleme birlikte yapılandırıldı mı? */
@@ -16,30 +17,64 @@ export function gscConfigured() {
 }
 
 /**
- * Bir tenant'ın index durumunu GSC'den çek + GscConnection'a yaz.
+ * Bir tenant'ın index + Search Analytics durumunu GSC'den çek + GscConnection'a yaz.
  * @returns {Promise<{ok:boolean, reason?:string, error?:string, summary?:object}>}
  */
-export async function syncTenantGscIndex(tenantId) {
-  if (!gscConfigured()) return { ok: false, reason: 'not_configured' };
+export async function syncTenantGscIndex(tenantId, {
+  prismaClient = prisma,
+  configured = gscConfigured,
+  decrypt = decryptSecret,
+  discoverFn = discoverSitemap,
+  fetchSummary = gsc.fetchGscSummary,
+} = {}) {
+  if (!configured()) return { ok: false, reason: 'not_configured' };
 
-  const conn = await prisma.gscConnection.findUnique({ where: { tenantId } });
+  const conn = await prismaClient.gscConnection.findUnique({ where: { tenantId } });
   if (!conn) return { ok: false, reason: 'not_connected' };
   if (!conn.propertyUrl) return { ok: false, reason: 'no_property' };
 
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
-  const urls = gsc.tenantInspectionUrls(tenant);
+  const tenant = await prismaClient.tenant.findUnique({ where: { id: tenantId } });
+  if (!tenant?.url) return { ok: false, reason: 'no_tenant_url' };
+
+  let discovered = { sitemapUrls: [], pageUrls: [] };
+  let discoveryError = null;
+  try {
+    discovered = await discoverFn(tenant.url, { maxUrls: 20 });
+  } catch (err) {
+    discoveryError = String(err?.message || err).slice(0, 240);
+    logger.warn('[gsc] sitemap keşfi başarısız, ana sayfa denetlenecek', { tenantId, error: discoveryError });
+  }
+  const urls = gsc.tenantInspectionUrls(tenant, discovered.pageUrls, 10);
 
   try {
-    const refreshToken = decryptSecret(conn.refreshTokenEnc);
-    const summary = await gsc.fetchIndexSummary({ refreshToken, siteUrl: conn.propertyUrl, urls });
-    await prisma.gscConnection.update({
+    const refreshToken = decrypt(conn.refreshTokenEnc);
+    const summary = await fetchSummary({
+      refreshToken,
+      siteUrl: conn.propertyUrl,
+      urls,
+      targetQueries: tenant.trackedQueries || [],
+    });
+    summary.sitemap = {
+      discovered: Array.isArray(discovered.pageUrls) ? discovered.pageUrls.length : 0,
+      inspected: urls.length,
+      inspectedUrls: urls,
+      sitemapUrls: Array.isArray(discovered.sitemapUrls) ? discovered.sitemapUrls.slice(0, 8) : [],
+      ...(discoveryError ? { discoveryError } : {}),
+    };
+    if (summary.searchPerformance?.error && conn.lastResult?.searchPerformance && !conn.lastResult.searchPerformance.error) {
+      summary.searchPerformance = {
+        ...conn.lastResult.searchPerformance,
+        syncError: summary.searchPerformance.error,
+      };
+    }
+    await prismaClient.gscConnection.update({
       where: { tenantId },
       data: { lastResult: summary, lastSyncedAt: new Date(), status: 'CONNECTED', lastError: null },
     });
     return { ok: true, summary };
   } catch (err) {
     const error = (err.message || 'bilinmeyen hata').slice(0, 240);
-    await prisma.gscConnection
+    await prismaClient.gscConnection
       .update({ where: { tenantId }, data: { lastSyncedAt: new Date(), status: 'ERROR', lastError: error } })
       .catch(() => {});
     logger.warn('[gsc] tenant senkron hatası', { tenantId, error });

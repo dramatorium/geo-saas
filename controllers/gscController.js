@@ -2,9 +2,9 @@
  * Google Search Console controller (crawl/index sinyali #7).
  *
  *  GET    /api/v1/gsc/oauth/callback     (public — Google redirect; state JWT ile yetki)
- *  GET    /api/v1/gsc/:tenantId/status   (authed) — bağlantı + son index özeti + sinyal
+ *  GET    /api/v1/gsc/:tenantId/status   (authed) — index + arama performansı + sinyal
  *  GET    /api/v1/gsc/:tenantId/connect  (authed) — Google onay URL'i döndürür
- *  POST   /api/v1/gsc/:tenantId/sync     (authed) — index durumunu şimdi çek
+ *  POST   /api/v1/gsc/:tenantId/sync     (authed) — index + arama performansını şimdi çek
  *  DELETE /api/v1/gsc/:tenantId          (authed) — bağlantıyı kaldır
  *
  * OAuth/şifreleme env eksikse connect/sync 503 ile zarifçe reddedilir.
@@ -133,6 +133,7 @@ export async function gscSync(req, res) {
       not_configured: [503, 'Search Console yapılandırılmamış.'],
       not_connected: [404, 'Önce Search Console bağlanmalı.'],
       no_property: [409, 'Bağlı bir property yok; yeniden bağlanın.'],
+      no_tenant_url: [409, 'Tenant website URL’i eksik.'],
       error: [502, `Search Console senkron hatası: ${result.error || ''}`.trim()],
     };
     const [status, message] = map[result.reason] || [500, 'Senkron başarısız.'];

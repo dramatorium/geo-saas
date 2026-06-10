@@ -74,7 +74,7 @@ export async function decideStrategy(tenantId) {
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) return null;
 
-    const [metric, competitors] = await Promise.all([
+    const [metric, competitors, gscConnection] = await Promise.all([
       prisma.citationMetric.findFirst({ where: { tenantId }, orderBy: { scannedAt: 'desc' } }),
       prisma.competitor.findMany({
         where: { tenantId, status: 'SCANNED', baselineScore: { not: null } },
@@ -82,9 +82,18 @@ export async function decideStrategy(tenantId) {
         orderBy: { baselineScore: 'desc' },
         take: 5,
       }),
+      prisma.gscConnection.findUnique({ where: { tenantId } }),
     ]);
 
     const { failing, winning, topCompetitors } = extractCitationSignals(metric);
+    const searchPerformance = gscConnection?.lastResult?.searchPerformance || {};
+    const gscTopQueries = Array.isArray(searchPerformance.queries) ? searchPerformance.queries.slice(0, 8) : [];
+    const gscLowCtr = Array.isArray(searchPerformance.lowCtr) ? searchPerformance.lowCtr.slice(0, 6) : [];
+    const gscRoutes = Array.isArray(searchPerformance.targetRoutes) ? searchPerformance.targetRoutes : [];
+    const failingSet = new Set(failing.map((query) => query.toLocaleLowerCase('tr')));
+    const targetPages = gscRoutes
+      .filter((route) => failingSet.has(String(route?.query || '').toLocaleLowerCase('tr')))
+      .slice(0, 8);
     const competitorAvg = competitors.length
       ? Math.round((competitors.reduce((a, c) => a + c.baselineScore, 0) / competitors.length))
       : null;
@@ -108,6 +117,15 @@ export async function decideStrategy(tenantId) {
       sim !== null ? `Rakiplerle içerik örtüşmesi: %${sim} (düşük = içerik boşluğu)` : '',
       failing.length ? `Görünmediği/atıf almadığı sorgular (FIRSAT): ${failing.join(' | ')}` : '',
       winning.length ? `Göründüğü/atıf aldığı sorgular: ${winning.join(' | ')}` : '',
+      gscTopQueries.length
+        ? `Google'da gösterim alan sorgular: ${gscTopQueries.map((item) => `${item.query} (${item.impressions} gösterim, CTR %${Math.round(item.ctr * 100)})`).join(' | ')}`
+        : '',
+      gscLowCtr.length
+        ? `Google'da gösterimi olup CTR'ı düşük fırsatlar: ${gscLowCtr.map((item) => `${item.query} -> ${item.page}`).join(' | ')}`
+        : '',
+      targetPages.length
+        ? `Boost hedef sorgu-sayfa rotaları: ${targetPages.map((item) => `${item.query} -> ${item.targetPage}`).join(' | ')}`
+        : '',
       topCompetitors.length ? `AI cevaplarında öne çıkan rakipler: ${topCompetitors.join(', ')}` : '',
       `Mevcut varlıklar: FAQ=${Array.isArray(tenant.faqItems) ? tenant.faqItems.length : 0}, Google puanı=${tenant.googleRating ?? 'yok'}, bağlı profil=${(tenant.sameAsLinks || []).length}`,
     ].filter(Boolean).join('\n');
@@ -123,7 +141,7 @@ export async function decideStrategy(tenantId) {
     } else {
       logger.warn('[aiStrategist] geçersiz/boş strateji -> kurallı fallback', { tenantId });
     }
-    return strategy ? { ...strategy, targetQueries: failing.slice(0, 8) } : null;
+    return strategy ? { ...strategy, targetQueries: failing.slice(0, 8), targetPages } : null;
   } catch (err) {
     logger.warn('[aiStrategist] strateji üretilemedi -> kurallı fallback', { tenantId, error: err.message });
     return null;

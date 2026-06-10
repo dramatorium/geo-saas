@@ -64,6 +64,7 @@ export async function extractSiteContent(url, {
   maxPages = MAX_SITEMAP_PAGES,
   discoverFn = discoverSitemap,
   extractFn = extractCleanText,
+  priorityPages = [],
 } = {}) {
   const limit = Number.isInteger(Number(maxPages))
     ? Math.max(1, Math.min(Number(maxPages), MAX_SITEMAP_PAGES))
@@ -79,9 +80,14 @@ export async function extractSiteContent(url, {
 
   const pages = [];
   const seen = new Set();
-  for (const candidate of [url, ...(discovered.pageUrls || [])]) {
+  const rootHost = (() => {
+    try { return new URL(url).hostname.replace(/^www\./, '').toLowerCase(); } catch { return ''; }
+  })();
+  for (const candidate of [url, ...(Array.isArray(priorityPages) ? priorityPages : []), ...(discovered.pageUrls || [])]) {
     try {
       const normalized = new URL(candidate, url).toString();
+      const candidateHost = new URL(normalized).hostname.replace(/^www\./, '').toLowerCase();
+      if (!rootHost || candidateHost !== rootHost) continue;
       if (seen.has(normalized)) continue;
       seen.add(normalized);
       pages.push(normalized);
@@ -136,10 +142,15 @@ export async function extractSiteContent(url, {
  * @returns {Promise<{markdown:string,content:object}>}
  * @throws Scraping veya Gemini başarısızsa (çağıran tarafta fallback önerilir).
  */
-export async function generateLlmsTxtWithMetadata(tenant) {
+export async function generateLlmsTxtWithMetadata(tenant, { targetRoutes = [] } = {}) {
   if (!tenant?.url) throw new Error('semanticExtractor: tenant.url gerekli.');
 
-  const content = await extractSiteContent(tenant.url);
+  const routes = (Array.isArray(targetRoutes) ? targetRoutes : [])
+    .filter((route) => route?.query && route?.targetPage)
+    .slice(0, 8);
+  const content = await extractSiteContent(tenant.url, {
+    priorityPages: routes.map((route) => route.targetPage),
+  });
   const { title, description, text, pages, sitemapUrls } = content;
   if (!text || text.length < 40) {
     throw new Error('semanticExtractor: yeterli içerik çıkarılamadı.');
@@ -153,6 +164,12 @@ export async function generateLlmsTxtWithMetadata(tenant) {
     `BAŞLIK: ${title}`,
     description ? `AÇIKLAMA: ${description}` : '',
     `TARANAN SAYFALAR: ${pages.join(', ')}`,
+    routes.length
+      ? `GSC HEDEF SORGU-SAYFA EŞLEMELERİ: ${routes.map((route) => `${route.query} -> ${route.targetPage}`).join(' | ')}`
+      : '',
+    routes.length
+      ? 'Bu eşlemelerdeki gerçek sayfa URL’lerini ilgili hizmet/konu anlatımında koru; yeni URL veya doğrulanmamış bilgi uydurma.'
+      : '',
     '',
     'HAM METİN:',
     text.slice(0, MAX_TEXT),

@@ -2286,6 +2286,8 @@ async function renderTenant(id) {
 
     <div id="boostHistoryPanel"></div>
 
+    ${contentDraftPanel(insights?.contentDrafts)}
+
     ${coachingPanel(insights?.coaching)}
 
     <div class="grid sm:grid-cols-2 gap-4">
@@ -2319,6 +2321,7 @@ async function renderTenant(id) {
   };
   wireInjectorSetup(tenant);
   wireActionProgress(id);
+  wireContentDrafts(id);
   loadReadinessScore(
     tenant,
     visibilityScore,
@@ -2365,7 +2368,7 @@ function boostStatusBadge(status) {
 function boostDeploymentChips(d) {
   if (!d || (!d.jsonLd && !d.llmsTxt)) return '';
   const chip = (ok, label) => `<span class="${ok ? 'text-emerald-300' : 'text-red-300'}">${ok ? '✓' : '✗'} ${label}</span>`;
-  return `<div class="mt-2 flex flex-wrap gap-3 text-[11px]">${chip(d.jsonLd && d.jsonLd.found, 'JSON-LD canlı')}${chip(d.llmsTxt && d.llmsTxt.found, '/llms.txt canlı')}</div>`;
+  return `<div class="mt-2 flex flex-wrap gap-3 text-[11px]">${chip(d.jsonLd && d.jsonLd.contentMatch, 'JSON-LD güncel')}${chip(d.llmsTxt && d.llmsTxt.contentMatch, '/llms.txt güncel')}</div>`;
 }
 const BOOST_VERDICT = {
   improved: { t: 'Görünürlük arttı', c: 'text-emerald-300' },
@@ -2398,6 +2401,7 @@ function boostHistoryHtml(runs) {
     const before = (run.beforeAssets || []).map((asset) => `${asset.assetType} v${asset.version}`).join(', ') || 'varlık yok';
     const after = (run.afterAssets || []).map((asset) => `${asset.assetType} v${asset.version}`).join(', ') || 'varlık yok';
     const targets = (run.targetQueries || []).slice(0, 3);
+    const targetPages = (run.targetPages || []).slice(0, 3);
     const canVerify = ['GENERATED', 'DEPLOYED', 'FAILED'].includes(run.status);
     return `<div class="rounded-xl border border-white/10 bg-black/10 p-3">
       <div class="flex items-start justify-between gap-3">
@@ -2413,6 +2417,7 @@ function boostHistoryHtml(runs) {
       ${run.reason ? `<div class="text-xs text-gray-400 mt-2">${esc(run.reason)}</div>` : ''}
       <div class="text-[11px] text-gray-500 mt-2">${esc(before)} → <span class="text-cyan-300">${esc(after)}</span></div>
       ${targets.length ? `<div class="mt-2 flex flex-wrap gap-1">${targets.map((q) => `<span class="rounded bg-white/5 px-2 py-0.5 text-[10px] text-gray-400">${esc(q)}</span>`).join('')}</div>` : ''}
+      ${targetPages.length ? `<div class="mt-2 space-y-1">${targetPages.map((item) => `<div class="text-[10px] text-gray-500"><span class="text-cyan-300">${esc(item.query)}</span> → <span class="break-all">${esc(item.targetPage)}</span></div>`).join('')}</div>` : ''}
       ${boostDeploymentChips(run.deployment)}
       ${boostImpactBlock(run.impact)}
       ${run.verifyNote ? `<div class="mt-2 text-[11px] text-amber-300 bg-amber-500/10 rounded px-2 py-1">${esc(run.verifyNote)}</div>` : ''}
@@ -2497,8 +2502,16 @@ function gscPanelHtml(s) {
   const signal = s?.signal || {};
   const sev = GSC_SEV[signal.severity] || GSC_SEV.info;
   const summary = s?.summary;
+  const perf = summary?.searchPerformance;
+  const totals = perf?.totals;
+  const queries = Array.isArray(perf?.queries) ? perf.queries.slice(0, 5) : [];
+  const pages = Array.isArray(perf?.pages) ? perf.pages.slice(0, 5) : [];
+  const lowCtr = Array.isArray(perf?.lowCtr) ? perf.lowCtr.slice(0, 5) : [];
+  const targetRoutes = Array.isArray(perf?.targetRoutes) ? perf.targetRoutes.slice(0, 5) : [];
+  const count = (value) => Math.round(Number(value) || 0).toLocaleString('tr-TR');
+  const ctr = (value) => `%${Math.round((Number(value) || 0) * 1000) / 10}`;
   const head = `<div class="flex items-center justify-between gap-3 mb-3">
-      <div class="text-sm font-semibold text-white">Google Search Console <span class="text-[11px] text-gray-500">· index durumu</span></div>
+      <div class="text-sm font-semibold text-white">Google Search Console <span class="text-[11px] text-gray-500">· index + sorgu/sayfa performansı</span></div>
       ${s?.connected ? `<span class="shrink-0 text-[11px] rounded px-2 py-0.5 ${sev}">${esc(signal.title || '')}</span>` : ''}
     </div>`;
 
@@ -2521,6 +2534,17 @@ function gscPanelHtml(s) {
       ${s.lastSyncedAt ? `<span>· son: ${dateTR(s.lastSyncedAt)}</span>` : ''}
     </div>
     ${problems.length ? `<div class="space-y-1 mb-3">${problems.slice(0, 5).map((p) => `<div class="text-xs flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.url)}</span><span class="text-amber-300 shrink-0">${esc(p.coverageState || p.verdict || '')}</span></div>`).join('')}</div>` : ''}
+    ${totals ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+      <div class="rounded-lg bg-white/5 px-2 py-1.5"><div class="text-[10px] text-gray-500">Gösterim</div><div class="text-sm text-white">${count(totals.impressions)}</div></div>
+      <div class="rounded-lg bg-white/5 px-2 py-1.5"><div class="text-[10px] text-gray-500">Tıklama</div><div class="text-sm text-white">${count(totals.clicks)}</div></div>
+      <div class="rounded-lg bg-white/5 px-2 py-1.5"><div class="text-[10px] text-gray-500">CTR</div><div class="text-sm text-white">${ctr(totals.ctr)}</div></div>
+      <div class="rounded-lg bg-white/5 px-2 py-1.5"><div class="text-[10px] text-gray-500">Ort. pozisyon</div><div class="text-sm text-white">${Number(totals.position || 0).toFixed(1)}</div></div>
+    </div>` : ''}
+    ${queries.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-gray-300 mb-1">Gösterim alan sorgular</div><div class="space-y-1">${queries.map((q) => `<div class="text-[11px] flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(q.query)}</span><span class="text-gray-500 shrink-0">${count(q.impressions)} gösterim · ${ctr(q.ctr)} CTR</span></div>`).join('')}</div></div>` : ''}
+    ${pages.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-gray-300 mb-1">Sayfa performansı</div><div class="space-y-1">${pages.map((p) => `<div class="text-[11px] flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.page)}</span><span class="text-gray-500 shrink-0">${count(p.impressions)} gösterim · ${ctr(p.ctr)} CTR</span></div>`).join('')}</div></div>` : ''}
+    ${lowCtr.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-amber-300 mb-1">Gösterim var, tıklama düşük</div><div class="space-y-1">${lowCtr.map((q) => `<div class="text-[11px] bg-amber-500/5 rounded px-2 py-1"><div class="flex justify-between gap-3"><span class="text-gray-300 truncate">${esc(q.query)}</span><span class="text-amber-300 shrink-0">${count(q.impressions)} · ${ctr(q.ctr)}</span></div><div class="text-[10px] text-gray-600 truncate">${esc(q.page)}</div></div>`).join('')}</div></div>` : ''}
+    ${targetRoutes.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-cyan-300 mb-1">Boost hedef sorgu → sayfa</div><div class="space-y-1">${targetRoutes.map((route) => `<div class="text-[11px] bg-cyan-500/5 rounded px-2 py-1"><span class="text-cyan-200">${esc(route.query)}</span><span class="text-gray-600"> → </span><span class="text-gray-400 break-all">${esc(route.targetPage)}</span></div>`).join('')}</div></div>` : ''}
+    ${perf?.syncError ? `<div class="text-[11px] text-amber-300 mb-3">Search Analytics bu senkron sırasında yenilenemedi; önceki veri gösteriliyor.</div>` : ''}
     <div class="flex gap-2">
       <button data-gsc-sync class="btn text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg">Şimdi senkronla</button>
       <button data-gsc-disconnect class="btn text-xs bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 text-gray-300 hover:text-red-200 px-3 py-1.5 rounded-lg">Bağlantıyı kaldır</button>
@@ -2538,7 +2562,7 @@ function wireGscPanel(host, id) {
   });
   host.querySelector('[data-gsc-sync]')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget; const old = btn.textContent; btn.disabled = true; btn.textContent = 'Senkronlanıyor…';
-    try { await api(`/api/v1/gsc/${encodeURIComponent(id)}/sync`, { method: 'POST' }); toast('Index durumu güncellendi.', 'ok'); await loadGscPanel(id); }
+    try { await api(`/api/v1/gsc/${encodeURIComponent(id)}/sync`, { method: 'POST' }); toast('Index ve arama performansı güncellendi.', 'ok'); await loadGscPanel(id); }
     catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = old; }
   });
   host.querySelector('[data-gsc-disconnect]')?.addEventListener('click', async (e) => {
@@ -2712,6 +2736,132 @@ async function wireActionProgress(tenantId) {
   });
 }
 
+function sourceGapPanel(sourceGap) {
+  const gaps = Array.isArray(sourceGap?.gaps) ? sourceGap.gaps.slice(0, 6) : [];
+  const opportunities = Array.isArray(sourceGap?.opportunities) ? sourceGap.opportunities.slice(0, 6) : [];
+  if (!gaps.length && !opportunities.length) return '';
+
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-violet-400/15">
+    <div class="flex items-start justify-between gap-3 mb-4">
+      <div>
+        <div class="text-sm font-semibold text-white">AI kaynak boşluğu</div>
+        <div class="text-xs text-gray-500 mt-1">AI motorlarının sizi göstermediği sorgularda kullandığı rakip, dizin ve otorite kaynakları</div>
+      </div>
+      <span class="text-[11px] rounded bg-violet-500/10 text-violet-300 px-2 py-1 whitespace-nowrap">${sourceGap?.summary?.externalDomains || 0} dış domain</span>
+    </div>
+    <div class="grid lg:grid-cols-2 gap-4">
+      <div>
+        <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Sorgu bazlı boşluklar</div>
+        <div class="space-y-2">${gaps.map((gap) => `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
+          <div class="text-xs text-gray-200">${esc(gap.message)}</div>
+          <div class="mt-2 flex flex-wrap gap-1.5">${(gap.sources || []).slice(0, 5).map((source) => `<a href="${esc(source.uri)}" target="_blank" rel="noopener noreferrer" class="text-[10px] rounded bg-black/25 border border-white/5 px-2 py-1 ${source.type === 'competitor' ? 'text-amber-300' : 'text-violet-300'}">${esc(source.competitorName || source.domain)}</a>`).join('')}</div>
+        </div>`).join('') || '<div class="text-xs text-gray-500">Kaynak boşluğu bulunmadı.</div>'}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Dizin / otorite fırsatları</div>
+        <div class="space-y-2">${opportunities.map((item) => `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
+          <div class="flex items-start justify-between gap-3"><a href="${esc(item.sampleUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-violet-300 break-all">${esc(item.domain)}</a><span class="text-[10px] text-gray-500 shrink-0">${item.count} kaynak seçimi</span></div>
+          <div class="text-[11px] text-gray-500 mt-1">${esc((item.queries || []).slice(0, 3).join(' · '))}</div>
+        </div>`).join('') || '<div class="text-xs text-gray-500">Bağımsız kaynak fırsatı henüz oluşmadı.</div>'}</div>
+      </div>
+    </div>
+  </section>`;
+}
+
+function contentDraftPanel(contentDrafts) {
+  const drafts = Array.isArray(contentDrafts)
+    ? contentDrafts.filter((draft) => draft.status !== 'ARCHIVED').slice(0, 8)
+    : [];
+  const statusMeta = {
+    DRAFT: ['Onay bekliyor', 'text-amber-300 bg-amber-500/10 border-amber-400/20'],
+    APPROVED: ['WordPress yayınına hazır', 'text-cyan-300 bg-cyan-500/10 border-cyan-400/20'],
+    PUBLISHED: ['Yayınlandı', 'text-emerald-300 bg-emerald-500/10 border-emerald-400/20'],
+    FAILED: ['Başarısız', 'text-red-300 bg-red-500/10 border-red-400/20'],
+  };
+  const cards = drafts.map((draft) => {
+    const [status, statusClass] = statusMeta[draft.status] || [draft.status, 'text-gray-300 bg-white/5 border-white/10'];
+    const faqs = Array.isArray(draft.faqItems) ? draft.faqItems.slice(0, 5) : [];
+    const evidence = Array.isArray(draft.evidence?.pages) ? draft.evidence.pages.slice(0, 5) : [];
+    return `<article class="rounded-xl border border-white/5 bg-white/5 p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-[10px] uppercase tracking-wide text-gray-500">Hedef sorgu</div>
+          <div class="text-xs text-cyan-300 mt-1">${esc(draft.targetQuery)}</div>
+        </div>
+        <span class="shrink-0 rounded border px-2 py-1 text-[10px] ${statusClass}">${esc(status)}</span>
+      </div>
+      <div class="mt-4">
+        <div class="text-[10px] uppercase tracking-wide text-gray-500">Önerilen H2</div>
+        <div class="text-sm font-semibold text-white mt-1">${esc(draft.h2)}</div>
+      </div>
+      <div class="mt-3">
+        <div class="text-[10px] uppercase tracking-wide text-gray-500">Kısa cevap</div>
+        <div class="text-xs text-gray-300 mt-1">${esc(draft.shortAnswer)}</div>
+      </div>
+      ${draft.serviceScope ? `<div class="mt-3"><div class="text-[10px] uppercase tracking-wide text-gray-500">Hizmet kapsamı</div><div class="text-xs text-gray-400 mt-1">${esc(draft.serviceScope)}</div></div>` : ''}
+      ${faqs.length ? `<details class="mt-3 rounded-lg border border-white/5 bg-black/20 p-3"><summary class="cursor-pointer text-xs text-gray-300">${faqs.length} grounded FAQ</summary><div class="mt-2 space-y-2">${faqs.map((faq) => `<div><div class="text-xs text-white">${esc(faq.question)}</div><div class="text-[11px] text-gray-500 mt-0.5">${esc(faq.answer)}</div></div>`).join('')}</div></details>` : ''}
+      ${evidence.length ? `<div class="mt-3"><div class="text-[10px] uppercase tracking-wide text-gray-500">Dayanak sayfalar</div><div class="mt-1 flex flex-wrap gap-1.5">${evidence.map((page) => `<a href="${esc(page.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-violet-300 bg-violet-500/10 rounded px-2 py-1">${esc(page.title || page.url)}</a>`).join('')}</div></div>` : ''}
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        ${draft.status === 'DRAFT' ? `<button type="button" data-content-draft-approve="${esc(draft.id)}" class="btn rounded-lg border border-cyan-400/20 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-300 hover:bg-cyan-500/15">WordPress yayını için onayla</button>` : ''}
+        ${draft.status === 'APPROVED' ? '<span class="text-[11px] text-cyan-300">WordPress eklentisinde tek tıkla yayınlanabilir.</span>' : ''}
+        ${draft.status === 'PUBLISHED' && draft.wpUrl ? `<a href="${esc(draft.wpUrl)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-emerald-300 hover:underline">Yayınlanan sayfayı aç ↗</a>` : ''}
+      </div>
+    </article>`;
+  }).join('');
+
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-cyan-400/15">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
+      <div>
+        <div class="text-sm font-semibold text-white">Gerçek website içerik taslakları</div>
+        <div class="text-xs text-gray-500 mt-1">Başarısız sorgular, GSC hedef sayfası ve taranmış website metninden grounded H2, kısa cevap, FAQ ve hizmet kapsamı üretir.</div>
+      </div>
+      <button type="button" id="generateContentDrafts" class="btn rounded-lg border border-cyan-400/20 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-300 hover:bg-cyan-500/15">Grounded taslak üret</button>
+    </div>
+    <div class="text-[11px] text-amber-300 mb-4">Taslaklar websiteyi otomatik değiştirmez. Panel onayı olmadan WordPress eklentisine gönderilmez.</div>
+    <div class="grid lg:grid-cols-2 gap-3">${cards || '<div class="text-sm text-gray-500 lg:col-span-2">Henüz içerik taslağı yok. Tamamlanmış taramadaki başarısız sorgulardan üretmek için butonu kullanın.</div>'}</div>
+  </section>`;
+}
+
+function wireContentDrafts(tenantId) {
+  const generateButton = $('#generateContentDrafts');
+  if (generateButton) {
+    generateButton.onclick = async () => {
+      generateButton.disabled = true;
+      generateButton.textContent = 'Website taranıyor ve taslak üretiliyor…';
+      try {
+        await api(`/api/v1/insights/${tenantId}/content-drafts/generate`, { method: 'POST', body: {} });
+        toast('Grounded website içerik taslakları üretildi.', 'ok');
+        await renderTenant(tenantId);
+      } catch (err) {
+        toast(err.message, 'error');
+        generateButton.disabled = false;
+        generateButton.textContent = 'Grounded taslak üret';
+      }
+    };
+  }
+
+  document.querySelectorAll('[data-content-draft-approve]').forEach((button) => {
+    button.onclick = async () => {
+      if (!window.confirm('Bu taslak WordPress eklentisinde tek tıkla yayınlanabilir hale gelecek. Onaylıyor musunuz?')) return;
+      const original = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Onaylanıyor…';
+      try {
+        await api(`/api/v1/insights/${tenantId}/content-drafts/${encodeURIComponent(button.dataset.contentDraftApprove)}/approve`, {
+          method: 'PATCH',
+          body: {},
+        });
+        toast('İçerik taslağı WordPress yayını için onaylandı.', 'ok');
+        await renderTenant(tenantId);
+      } catch (err) {
+        toast(err.message, 'error');
+        button.disabled = false;
+        button.textContent = original;
+      }
+    };
+  });
+}
+
 function coachingPanel(coaching) {
   actionPayloads.clear();
   if (!coaching) return '';
@@ -2790,7 +2940,7 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  return `<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
+  return `${sourceGapPanel(coaching.sourceGap)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>

@@ -6,7 +6,13 @@ import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { edgeLimiter } from '../middleware/rateLimiters.js';
 import { authenticate, requireTenantAccess } from '../middleware/auth.js';
-import { edgeAssetsHandler, edgeCoachingHandler, edgeLlmsTxtHandler } from '../controllers/edgeController.js';
+import {
+  edgeAssetsHandler,
+  edgeCoachingHandler,
+  edgeContentDraftPublishedHandler,
+  edgeContentDraftsHandler,
+  edgeLlmsTxtHandler,
+} from '../controllers/edgeController.js';
 import {
   createTenantEdgeKey,
   listTenantEdgeKeys,
@@ -37,5 +43,7 @@ router.delete(
 router.get('/assets/:tenantId', edgeLimiter, asyncHandler(edgeAssetsHandler));
 router.get('/llms-txt/:tenantId', edgeLimiter, asyncHandler(edgeLlmsTxtHandler));
 router.get('/coaching/:tenantId', edgeLimiter, asyncHandler(edgeCoachingHandler));
+router.get('/content-drafts/:tenantId', edgeLimiter, asyncHandler(edgeContentDraftsHandler));
+router.post('/content-drafts/:tenantId/:draftId/published', edgeLimiter, asyncHandler(edgeContentDraftPublishedHandler));
 
 export default router;

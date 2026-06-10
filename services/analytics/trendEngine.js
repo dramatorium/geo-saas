@@ -36,6 +36,7 @@ async function strategicReboost(tenantId, reason, extra = {}) {
     context.strategistKeywords = strategy.suggestedKeywords;
     context.focusTopics = strategy.focusTopics;
     context.targetQueries = strategy.targetQueries;
+    context.targetPages = strategy.targetPages;
     context.diagnosis = strategy.diagnosis;
     await prisma.anomalyLog
       .create({

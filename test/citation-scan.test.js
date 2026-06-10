@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runBrandScan, getEnabledEngines } from '../services/citation/engines/index.js';
-import { isMeasurementFailure } from '../services/queue/processors/citationScannerProcessor.js';
+import { compactCitationRuns, isMeasurementFailure } from '../services/queue/processors/citationScannerProcessor.js';
 import {
   completeMetrics,
   incompleteMeasurementEngines,
@@ -51,6 +51,7 @@ test('aggregates mention/citation rate and a confidence band per engine', async 
   // Competitor pressure is captured in the per-run breakdown.
   const q2run = result.runs.find((r) => r.query === 'q2');
   assert.deepEqual(q2run.competitorsFound, ['Beta']);
+  assert.deepEqual(q2run.sources, [{ uri: 'https://beta.com/', title: 'Beta', domain: 'beta.com' }]);
 });
 
 test('domain citation without a text mention still counts as visibility', async () => {
@@ -117,6 +118,25 @@ test('multiple healthy engines each get an independent breakdown', async () => {
   assert.equal(result.byEngine.a.cited, 1);
   assert.equal(result.byEngine.b.mentioned, 0);
   assert.deepEqual(result.runs.find((r) => r.engineId === 'b').competitorsFound, ['Beta']);
+});
+
+test('kaynaklar sanitize edilip CitationMetric koşu biçiminde korunur', async () => {
+  const engine = fakeEngine('ai_overview', 'Google AI Overviews', () => ({
+    answer: 'Sektör dizinini inceleyin.',
+    sources: [
+      { uri: 'https://sektordizini.com/liste?utm_source=ai#sonuc', title: 'Sektör Dizini' },
+      { uri: 'javascript:alert(1)', title: 'geçersiz' },
+    ],
+  }));
+  const result = await runBrandScan({ brand, queries: ['q1'], engines: [engine] });
+  const compact = compactCitationRuns(result.runs);
+
+  assert.equal(compact[0].engineLabel, 'Google AI Overviews');
+  assert.deepEqual(compact[0].sources, [{
+    uri: 'https://sektordizini.com/liste',
+    title: 'Sektör Dizini',
+    domain: 'sektordizini.com',
+  }]);
 });
 
 test('getEnabledEngines invents nothing when no provider API key is set', () => {

@@ -42,6 +42,14 @@ enum BoostRunStatus {
   ROLLED_BACK
 }
 
+enum ContentDraftStatus {
+  DRAFT
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+  FAILED
+}
+
 enum JobType {
   ONBOARDING
   CITATION_SCAN
@@ -125,6 +133,7 @@ model Tenant {
   edgeApiKeys       EdgeApiKey[]
   actionProgress    ActionProgress[]
   boostRuns         BoostRun[]
+  contentDrafts     ContentDraft[]
   gscConnection     GscConnection?
 
   @@index([isActive])
@@ -143,7 +152,7 @@ model GscConnection {
   scope           String?
   status          String    @default("CONNECTED") // CONNECTED | ERROR | REVOKED
   lastSyncedAt    DateTime?
-  lastResult      Json? // son URL-inspection özeti (indexlenen/sorunlu sayıları + örnekler)
+  lastResult      Json? // URL inspection + Search Analytics sorgu/sayfa performansı + Boost rotaları
   lastError       String?
   connectedAt     DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -200,7 +209,7 @@ model CitationMetric {
   tenantId           String
   tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   competitorMentions Json
-  selfMentions       Json
+  selfMentions       Json // koşular + motor kapsamı + normalize edilmiş kaynak URL/domainleri
   score              Float    @default(0)
   scannedAt          DateTime @default(now())
 
@@ -336,6 +345,33 @@ model ActionProgress {
   @@unique([tenantId, actionKey])
   @@index([tenantId, completedAt])
   @@index([tenantId, updatedAt])
+}
+
+/// Gerçek site metninden grounded olarak üretilen, yönetici onaylı WordPress içerik taslağı.
+model ContentDraft {
+  id             String             @id @default(cuid())
+  tenantId       String
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  status         ContentDraftStatus @default(DRAFT)
+  targetQuery    String
+  targetPage     String?
+  title          String
+  h2             String
+  shortAnswer    String             @db.Text
+  serviceScope   String?            @db.Text
+  faqItems       Json
+  contentHtml    String             @db.Text
+  evidence       Json?
+  approvedAt     DateTime?
+  approvedById   String?
+  publishedAt    DateTime?
+  wpPostId       Int?
+  wpUrl          String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
 }
 
 /// Üst seviye hesap/ajans birimi — krediler ve plan burada tutulur.

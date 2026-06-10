@@ -1,4 +1,5 @@
 import env from '../../config/env.js';
+import { buildSourceGapAnalysis } from '../citation/sourceGap.js';
 
 const LOW_VISIBILITY_THRESHOLD = 25;
 const QUERY_FAIL_THRESHOLD = 0.34;
@@ -134,6 +135,7 @@ export function buildCitationCoaching({
     .sort((a, b) => b.score - a.score)
     .slice(0, 5);
   const topCompetitors = topCompetitorsFromMetric(metric, competitors);
+  const sourceGap = buildSourceGapAnalysis({ metric, tenant, competitors });
   const reasons = [];
   const actions = [];
 
@@ -203,6 +205,17 @@ export function buildCitationCoaching({
       'Bazı satın alma niyetlerinde hiç görünmüyorsunuz',
       failingQueries.slice(0, 3).map((item) => `%${item.score}: ${item.query}`).join(' | '),
       'Bu sorgular doğrudan hizmet talebine yakın; sayfa içeriği ve llms.txt bu soruları net cevaplamalı.'
+    );
+  }
+
+  if (sourceGap.gaps.length) {
+    addReason(
+      reasons,
+      'source_gap',
+      'critical',
+      'AI motorları başka kaynakları seçiyor',
+      sourceGap.gaps.slice(0, 3).map((gap) => gap.message).join(' | '),
+      'Bu sorgularda marka görünmezken rakip veya üçüncü taraf kaynaklar referans alınıyor; otorite ve kaynak erişimi boşluğu var.'
     );
   }
 
@@ -303,6 +316,23 @@ export function buildCitationCoaching({
           'İş örnekleri ve süreç',
         ],
         expectedImpact: 'AI motorlarının cevap gerekçesi olarak kullanabileceği kanıt sayısını artırır.',
+        effort: 'medium',
+      }
+    );
+  }
+
+  if (sourceGap.opportunities.length) {
+    const domains = sourceGap.opportunities.slice(0, 5).map((item) => item.domain);
+    addAction(
+      actions,
+      'high',
+      'AI’ın kullandığı otorite ve dizin kaynaklarında yer alın',
+      `AI cevaplarında sizi göstermeyen sorgularda şu bağımsız kaynaklar seçiliyor: ${domains.join(', ')}.`,
+      'Bu kaynakların işletme profili, sektör dizini, editoryal liste veya kaynak gösterme koşullarını inceleyin. Uygunsa doğrulanabilir işletme bilgileriyle profil/mention kazanın; alakasız veya ücretli spam backlink satın almayın.',
+      {
+        targetQueries: sourceGap.gaps.map((gap) => gap.query),
+        suggestedSections: domains.map((domain) => `${domain} için doğrulanabilir işletme profili / editoryal kaynak`),
+        expectedImpact: 'AI motorlarının zaten kullandığı üçüncü taraf kaynaklarda marka otoritesi ve kaynak gösterilme ihtimali artar.',
         effort: 'medium',
       }
     );
@@ -410,6 +440,7 @@ export function buildCitationCoaching({
       score: item.score,
       totalRuns: item.totalRuns,
     })),
+    sourceGap,
   };
 }
 

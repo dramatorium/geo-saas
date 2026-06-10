@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.4.5
+ * Version:     1.5.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -170,6 +170,32 @@ function geo_saas_fetch($path, $cache_key) {
     return $body;
 }
 
+/** Edge API'ye tenant-scoped JSON POST gönderir. */
+function geo_saas_post($path, $payload) {
+    if (!geo_saas_is_active()) {
+        return new WP_Error('geo_saas_not_active', 'GEO SaaS bağlantısı etkin değil.');
+    }
+    $s   = geo_saas_get_settings();
+    $url = trailingslashit($s['api_base']) . ltrim($path, '/');
+    $res = wp_remote_post($url, array(
+        'timeout' => 10,
+        'headers' => array(
+            'x-edge-key'   => $s['api_key'],
+            'Content-Type' => 'application/json',
+        ),
+        'body' => wp_json_encode($payload),
+    ));
+    if (is_wp_error($res)) {
+        return $res;
+    }
+    $code = (int) wp_remote_retrieve_response_code($res);
+    $body = json_decode((string) wp_remote_retrieve_body($res), true);
+    if ($code < 200 || $code >= 300) {
+        return new WP_Error('geo_saas_api_error', isset($body['message']) ? (string) $body['message'] : 'GEO SaaS API isteği başarısız oldu.');
+    }
+    return is_array($body) ? $body : array();
+}
+
 /** JSON-LD <script> bloğunu (assets endpoint) getirir. */
 function geo_saas_get_jsonld() {
     if (!geo_saas_is_active()) {
@@ -205,6 +231,20 @@ function geo_saas_get_coaching() {
     }
     $data = json_decode($body, true);
     return is_array($data) ? $data : null;
+}
+
+/** Panelde onaylanmış ve WordPress yayını bekleyen grounded içerik taslakları. */
+function geo_saas_get_content_drafts() {
+    if (!geo_saas_is_active()) {
+        return array();
+    }
+    $s    = geo_saas_get_settings();
+    $body = geo_saas_fetch('/api/v1/edge/content-drafts/' . rawurlencode($s['tenant_id']), 'geo_saas_content_drafts');
+    if (!$body) {
+        return array();
+    }
+    $data = json_decode($body, true);
+    return isset($data['drafts']) && is_array($data['drafts']) ? $data['drafts'] : array();
 }
 
 /** Stabil @id referansları (entity graph). */
@@ -615,6 +655,27 @@ function geo_saas_settings_page() {
         return;
     }
 
+    if (isset($_POST['geo_saas_publish_approved_draft'])) {
+        if (!isset($_POST['geo_saas_approved_draft_nonce'])
+            || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['geo_saas_approved_draft_nonce'])), 'geo_saas_publish_approved_draft_action')) {
+            echo '<div class="notice notice-error"><p>Güvenlik doğrulaması başarısız. Lütfen sayfayı yenileyip tekrar deneyin.</p></div>';
+        } else {
+            $draft_id = sanitize_text_field(wp_unslash($_POST['geo_saas_content_draft_id'] ?? ''));
+            $result   = geo_saas_publish_approved_content_draft($draft_id);
+            if (is_wp_error($result)) {
+                echo '<div class="notice notice-error"><p>' . esc_html($result->get_error_message()) . '</p></div>';
+            } else {
+                $edit_url = get_edit_post_link($result, '');
+                echo '<div class="notice notice-success"><p>Onaylı grounded içerik taslağı yayınlandı. <a href="' . esc_url($edit_url) . '">WordPress editöründe aç</a></p></div>';
+                $callback_warning = get_transient('geo_saas_publish_callback_warning');
+                if ($callback_warning) {
+                    delete_transient('geo_saas_publish_callback_warning');
+                    echo '<div class="notice notice-warning"><p>Sayfa yayınlandı ancak GEO SaaS yayın durumunu güncelleyemedi: ' . esc_html($callback_warning) . '</p></div>';
+                }
+            }
+        }
+    }
+
     if (isset($_POST['geo_saas_create_content_block'])) {
         if (!isset($_POST['geo_saas_content_block_nonce'])
             || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['geo_saas_content_block_nonce'])), 'geo_saas_create_content_block_action')) {
@@ -653,6 +714,7 @@ function geo_saas_settings_page() {
         delete_transient('geo_saas_jsonld');
         delete_transient('geo_saas_llmstxt');
         delete_transient('geo_saas_coaching');
+        delete_transient('geo_saas_content_drafts');
         $purge = geo_saas_purge_page_cache();
         if (!empty($purge['failed'])) {
             echo '<div class="notice notice-warning"><p><strong>Ayarlar kaydedildi ancak cache temizlenemedi; kaynak kod eski olabilir.</strong> ' . esc_html(implode(' | ', $purge['failed'])) . '</p></div>';
@@ -1035,6 +1097,105 @@ function geo_saas_create_content_block_post($block_key, $status = 'draft') {
     ), true);
 
     return $post_id;
+}
+
+function geo_saas_publish_approved_content_draft($draft_id) {
+    if (!current_user_can('publish_pages')) {
+        return new WP_Error('geo_saas_no_publish_permission', 'Bu içeriği yayınlama yetkiniz yok.');
+    }
+    if ($draft_id === '') {
+        return new WP_Error('geo_saas_missing_draft', 'İçerik taslağı seçilmedi.');
+    }
+
+    $selected = null;
+    foreach (geo_saas_get_content_drafts() as $draft) {
+        if (($draft['id'] ?? '') === $draft_id && ($draft['status'] ?? '') === 'APPROVED') {
+            $selected = $draft;
+            break;
+        }
+    }
+    if (!$selected) {
+        return new WP_Error('geo_saas_unapproved_draft', 'Bu taslak onaylı değil veya artık yayın beklemiyor.');
+    }
+
+    $existing = get_posts(array(
+        'post_type'      => 'page',
+        'post_status'    => 'any',
+        'posts_per_page' => 1,
+        'fields'         => 'ids',
+        'meta_key'       => '_geo_saas_content_draft_id',
+        'meta_value'     => $draft_id,
+    ));
+    $post_id = !empty($existing) ? (int) $existing[0] : 0;
+    if (!$post_id) {
+        $post_id = wp_insert_post(array(
+            'post_type'    => 'page',
+            'post_status'  => 'publish',
+            'post_title'   => sanitize_text_field($selected['title'] ?? $selected['h2'] ?? 'GEO SaaS içerik taslağı'),
+            'post_content' => wp_kses_post($selected['contentHtml'] ?? ''),
+            'post_author'  => get_current_user_id(),
+            'meta_input'   => array(
+                '_geo_saas_content_draft_id' => $draft_id,
+                '_geo_saas_target_query'     => sanitize_text_field($selected['targetQuery'] ?? ''),
+                '_geo_saas_target_page'      => esc_url_raw($selected['targetPage'] ?? ''),
+                '_geo_saas_generated_at'     => current_time('mysql'),
+            ),
+        ), true);
+        if (is_wp_error($post_id)) {
+            return $post_id;
+        }
+    }
+
+    $s = geo_saas_get_settings();
+    $callback = geo_saas_post(
+        '/api/v1/edge/content-drafts/' . rawurlencode($s['tenant_id']) . '/' . rawurlencode($draft_id) . '/published',
+        array('wpPostId' => (int) $post_id, 'wpUrl' => get_permalink($post_id))
+    );
+    if (is_wp_error($callback)) {
+        set_transient('geo_saas_publish_callback_warning', $callback->get_error_message(), HOUR_IN_SECONDS);
+    }
+    delete_transient('geo_saas_content_drafts');
+    geo_saas_purge_page_cache();
+    return $post_id;
+}
+
+function geo_saas_render_approved_content_drafts($drafts) {
+    ?>
+    <div class="geo-saas-copilot-card geo-saas-copilot-card-wide">
+        <h3>Onaylı gerçek website içerik taslakları</h3>
+        <p class="geo-saas-copilot-muted">Bu içerikler GEO SaaS panelinde onaylandı ve gerçek website metnine dayandırıldı. Buton yeni bir WordPress sayfasını doğrudan yayınlar.</p>
+        <?php if (empty($drafts)) : ?>
+            <p class="geo-saas-copilot-muted">Yayın bekleyen onaylı taslak yok. GEO SaaS panelinde grounded taslak üretip onaylayın.</p>
+        <?php else : ?>
+            <div class="geo-saas-content-block-grid">
+                <?php foreach (array_slice($drafts, 0, 8) as $draft) : ?>
+                    <div class="geo-saas-content-block">
+                        <div>
+                            <span class="geo-saas-copilot-query">Hedef sorgu: <?php echo esc_html($draft['targetQuery'] ?? ''); ?></span>
+                            <h4><?php echo esc_html($draft['h2'] ?? $draft['title'] ?? 'İçerik taslağı'); ?></h4>
+                            <p class="geo-saas-copilot-muted"><?php echo esc_html($draft['shortAnswer'] ?? ''); ?></p>
+                            <?php if (!empty($draft['serviceScope'])) : ?>
+                                <p><strong>Hizmet kapsamı:</strong> <?php echo esc_html($draft['serviceScope']); ?></p>
+                            <?php endif; ?>
+                            <?php if (!empty($draft['faqItems']) && is_array($draft['faqItems'])) : ?>
+                                <ul class="geo-saas-content-preview">
+                                    <?php foreach (array_slice($draft['faqItems'], 0, 4) as $faq) : ?>
+                                        <li><?php echo esc_html($faq['question'] ?? ''); ?></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
+                        </div>
+                        <form method="post" class="geo-saas-content-form">
+                            <input type="hidden" name="geo_saas_approved_draft_nonce" value="<?php echo esc_attr(wp_create_nonce('geo_saas_publish_approved_draft_action')); ?>">
+                            <input type="hidden" name="geo_saas_content_draft_id" value="<?php echo esc_attr($draft['id'] ?? ''); ?>">
+                            <button type="submit" name="geo_saas_publish_approved_draft" value="1" class="button button-primary" onclick="return confirm('Bu onaylı içerik yeni bir WordPress sayfası olarak hemen yayınlanacak. Devam edilsin mi?');">Tek tıkla yayınla</button>
+                        </form>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+    <?php
 }
 
 function geo_saas_render_content_block_generator($payload) {
@@ -1597,9 +1758,12 @@ function geo_saas_render_copilot_panel() {
         return;
     }
 
+    $approved_drafts  = geo_saas_get_content_drafts();
     $coaching_payload = geo_saas_get_coaching();
     if (!$coaching_payload || empty($coaching_payload['coaching']) || !is_array($coaching_payload['coaching'])) {
-        echo '<div class="notice notice-warning inline"><p>Copilot verisi alınamadı. API adresi, tenant ve edge anahtarını kontrol edin; ilk atıf taraması henüz bitmemiş olabilir.</p></div></section>';
+        echo '<div class="geo-saas-copilot-grid">';
+        geo_saas_render_approved_content_drafts($approved_drafts);
+        echo '</div><div class="notice notice-warning inline"><p>Copilot verisi alınamadı. API adresi, tenant ve edge anahtarını kontrol edin; ilk atıf taraması henüz bitmemiş olabilir.</p></div></section>';
         return;
     }
 
@@ -1639,6 +1803,8 @@ function geo_saas_render_copilot_panel() {
             </div>
 
             <?php geo_saas_render_editor_tasks($failing, $actions, $reasons); ?>
+
+            <?php geo_saas_render_approved_content_drafts($approved_drafts); ?>
 
             <?php geo_saas_render_content_block_generator($coaching_payload); ?>
 
@@ -1733,5 +1899,6 @@ register_deactivation_hook(__FILE__, function () {
     delete_transient('geo_saas_jsonld');
     delete_transient('geo_saas_llmstxt');
     delete_transient('geo_saas_coaching');
+    delete_transient('geo_saas_content_drafts');
     geo_saas_purge_page_cache();
 });

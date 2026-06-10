@@ -13,6 +13,7 @@ import env from '../../../config/env.js';
 import logger from '../../logger.js';
 import { detectBrand } from '../detect.js';
 import { confidenceFromRuns } from '../confidence.js';
+import { sanitizeSources } from '../sourceGap.js';
 import gemini from './gemini.js';
 import openai from './openai.js';
 import perplexity from './perplexity.js';
@@ -53,7 +54,8 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
       for (const query of queries) {
         for (let i = 0; i < runsPerQuery; i += 1) {
           const { answer, sources } = await engine.runQuery(query, { locale: 'tr' });
-          const r = detectBrand({ answer, sources, brand });
+          const storedSources = sanitizeSources(sources);
+          const r = detectBrand({ answer, sources: storedSources, brand });
           const visible = Boolean(r.mentioned || r.cited);
           stat.totalRuns += 1;
           if (r.cited) stat.cited += 1;
@@ -67,6 +69,7 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
             mentioned: r.mentioned,
             visible,
             competitorsFound: r.competitorsFound,
+            sources: storedSources,
           });
         }
       }

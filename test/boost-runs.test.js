@@ -116,6 +116,9 @@ test('BoostRun liste yanıtı içeriği gizler; detay yanıtı snapshot içeriğ
     tenantId: TENANT_ID,
     assets: { JSON_LD: 'yeni json', LLMS_TXT: 'yeni llms' },
     source: 'ONBOARDING',
+    context: {
+      targetPages: [{ query: 'rize çiçekçi', targetPage: 'https://example.com/hizmetler', matchType: 'exact', impressions: 80 }],
+    },
     semanticLlmsTxt: 'yeni llms',
   }, { invalidate: noCache });
 
@@ -124,6 +127,11 @@ test('BoostRun liste yanıtı içeriği gizler; detay yanıtı snapshot içeriğ
   assert.equal(listRes.body.count, 1);
   assert.equal(listRes.body.boostRuns[0].afterAssets[0].content, undefined);
   assert.equal(typeof listRes.body.boostRuns[0].afterAssets[0].bytes, 'number');
+  assert.deepEqual(listRes.body.boostRuns[0].targetPages, [{
+    query: 'rize çiçekçi',
+    targetPage: 'https://example.com/hizmetler',
+    matchType: 'exact',
+  }]);
 
   const detailRes = mockRes();
   await getBoostRun(mockReq({ params: { id: TENANT_ID, runId: run.id } }), detailRes);

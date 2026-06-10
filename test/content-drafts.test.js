@@ -1,0 +1,188 @@
+import { after, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import prisma from '../services/db/prisma.js';
+import {
+  approveContentDraft,
+  generateTenantContentDrafts,
+} from '../services/content/contentDrafts.js';
+import {
+  edgeContentDraftPublishedHandler,
+  edgeContentDraftsHandler,
+} from '../controllers/edgeController.js';
+import { createEdgeApiKey } from '../services/edgeApiKeys.js';
+import { cacheConnection, connection } from '../services/queue/connection.js';
+import { mockReq, mockRes } from './helpers/http.js';
+
+const TENANT_ID = 'content_tenant';
+const completeMetric = {
+  id: 'metric_complete',
+  tenantId: TENANT_ID,
+  score: 25,
+  scannedAt: new Date('2026-06-10T08:00:00Z'),
+  competitorMentions: {},
+  selfMentions: {
+    runs: [
+      { query: 'rize kurumsal çiçek', visible: false, mentioned: false, cited: false },
+      { query: 'rize kurumsal çiçek', visible: false, mentioned: false, cited: false },
+      { query: 'rize günlük çiçek', visible: true, mentioned: true, cited: false },
+      { query: 'rize günlük çiçek', visible: true, mentioned: true, cited: false },
+    ],
+    totalRuns: 4,
+    engines: ['test'],
+    byEngine: { test: { label: 'Test', totalRuns: 4, score: 25 } },
+    coverage: { expectedRunsPerEngine: 4 },
+  },
+};
+
+beforeEach(() => {
+  prisma.__reset();
+  prisma.__seed('tenant', [{
+    id: TENANT_ID,
+    name: 'Rize Çiçek',
+    url: 'https://example.com/',
+    businessType: 'Florist',
+  }]);
+  prisma.__seed('citationMetric', [completeMetric]);
+  prisma.__seed('gscConnection', [{
+    id: 'gsc_1',
+    tenantId: TENANT_ID,
+    lastResult: {
+      searchPerformance: {
+        targetRoutes: [{
+          query: 'rize kurumsal çiçek',
+          targetPage: 'https://example.com/kurumsal',
+        }],
+      },
+    },
+  }]);
+});
+
+after(() => {
+  connection.disconnect();
+  cacheConnection.disconnect();
+});
+
+test('grounded taslak yalnız başarısız sorgudan üretilir, GSC rotasını korur ve eski taslağı arşivler', async () => {
+  prisma.__seed('contentDraft', [{
+    id: 'old_draft',
+    tenantId: TENANT_ID,
+    status: 'APPROVED',
+    targetQuery: 'eski',
+    title: 'Eski',
+    h2: 'Eski',
+    shortAnswer: 'Eski',
+    faqItems: [],
+    contentHtml: '<p>Eski</p>',
+    createdAt: new Date('2026-06-09T00:00:00Z'),
+  }]);
+  let prompt = '';
+  const drafts = await generateTenantContentDrafts(TENANT_ID, {
+    extractFn: async (url, options) => {
+      assert.equal(url, 'https://example.com/');
+      assert.deepEqual(options.priorityPages, ['https://example.com/kurumsal']);
+      return {
+        text: 'SAYFA: https://example.com/kurumsal\nKurumsal çiçek teslimatı sunulur.',
+        documents: [{ url: 'https://example.com/kurumsal', title: 'Kurumsal Çiçekler' }],
+      };
+    },
+    generateFn: async (value) => {
+      prompt = value;
+      return {
+        provider: 'test-provider',
+        answer: JSON.stringify({
+          drafts: [{
+            targetQuery: 'rize kurumsal çiçek',
+            targetPage: 'https://evil.example.net/uydurma',
+            title: 'Rize Kurumsal Çiçek',
+            h2: 'Rize’de kurumsal çiçek hizmeti',
+            shortAnswer: '<script>uydurma()</script> Kurumsal çiçek teslimatı sunulur.',
+            serviceScope: 'Kurumsal çiçek teslimatı.',
+            faqs: [{ question: 'Kurumsal teslimat var mı?', answer: 'Evet, kurumsal çiçek teslimatı sunulur.' }],
+          }],
+        }),
+      };
+    },
+  });
+
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].targetQuery, 'rize kurumsal çiçek');
+  assert.equal(drafts[0].targetPage, 'https://example.com/kurumsal');
+  assert.match(drafts[0].contentHtml, /&lt;script&gt;uydurma\(\)&lt;\/script&gt;/);
+  assert.doesNotMatch(drafts[0].contentHtml, /<script>/);
+  assert.match(prompt, /Kurumsal çiçek teslimatı sunulur/);
+  assert.doesNotMatch(prompt, /rize günlük çiçek/);
+  assert.equal((await prisma.contentDraft.findUnique({ where: { id: 'old_draft' } })).status, 'ARCHIVED');
+  assert.equal(drafts[0].evidence.provider, 'test-provider');
+});
+
+test('edge API yalnız onaylı taslağı WordPress’e açar ve yayın durumunu kaydeder', async () => {
+  const base = {
+    tenantId: TENANT_ID,
+    targetQuery: 'rize kurumsal çiçek',
+    targetPage: 'https://example.com/kurumsal',
+    title: 'Kurumsal Çiçek',
+    h2: 'Kurumsal çiçek',
+    shortAnswer: 'Gerçek cevap',
+    serviceScope: 'Gerçek kapsam',
+    faqItems: [],
+    contentHtml: '<h2>Kurumsal çiçek</h2>',
+    evidence: { pages: [{ url: 'https://example.com/kurumsal' }] },
+  };
+  prisma.__seed('contentDraft', [
+    { id: 'draft_open', status: 'DRAFT', ...base },
+    { id: 'draft_approved', status: 'APPROVED', approvedAt: new Date(), ...base },
+  ]);
+  const { rawKey } = await createEdgeApiKey(TENANT_ID, 'WordPress');
+
+  const listRes = mockRes();
+  await edgeContentDraftsHandler(mockReq({
+    params: { tenantId: TENANT_ID },
+    headers: { 'x-edge-key': rawKey },
+    method: 'GET',
+  }), listRes);
+  assert.deepEqual(listRes.body.drafts.map((draft) => draft.id), ['draft_approved']);
+  assert.equal(listRes.body.drafts[0].contentHtml, '<h2>Kurumsal çiçek</h2>');
+
+  const publishRes = mockRes();
+  await edgeContentDraftPublishedHandler(mockReq({
+    params: { tenantId: TENANT_ID, draftId: 'draft_approved' },
+    headers: { 'x-edge-key': rawKey },
+    body: { wpPostId: 42, wpUrl: 'https://example.com/kurumsal-cicek' },
+  }), publishRes);
+  assert.equal(publishRes.body.draft.status, 'PUBLISHED');
+  assert.equal(publishRes.body.draft.wpPostId, 42);
+
+  const afterPublish = mockRes();
+  await edgeContentDraftsHandler(mockReq({
+    params: { tenantId: TENANT_ID },
+    headers: { 'x-edge-key': rawKey },
+    method: 'GET',
+  }), afterPublish);
+  assert.deepEqual(afterPublish.body.drafts, []);
+});
+
+test('onaysız taslak yayınlandı olarak işaretlenemez', async () => {
+  prisma.__seed('contentDraft', [{
+    id: 'draft_open',
+    tenantId: TENANT_ID,
+    status: 'DRAFT',
+    targetQuery: 'q',
+    title: 't',
+    h2: 'h',
+    shortAnswer: 'a',
+    faqItems: [],
+    contentHtml: '<p>a</p>',
+  }]);
+  const { rawKey } = await createEdgeApiKey(TENANT_ID, 'WordPress');
+  await assert.rejects(
+    () => edgeContentDraftPublishedHandler(mockReq({
+      params: { tenantId: TENANT_ID, draftId: 'draft_open' },
+      headers: { 'x-edge-key': rawKey },
+      body: { wpPostId: 7 },
+    }), mockRes()),
+    (err) => err.statusCode === 409 && /Yalnız onaylı/.test(err.message),
+  );
+
+  const approved = await approveContentDraft(TENANT_ID, 'draft_open', 'user_1');
+  assert.equal(approved.status, 'APPROVED');
+});

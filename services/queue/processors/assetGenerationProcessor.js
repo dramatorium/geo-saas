@@ -23,6 +23,7 @@ async function generateTenantAssets(job) {
   const { tenantId } = job.data;
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
   if (!tenant) throw new Error(`asset-gen: tenant bulunamadı (${tenantId})`);
+  const ctx = job.data.context || {};
 
   let business = {
     companyName: tenant.name,
@@ -69,7 +70,9 @@ async function generateTenantAssets(job) {
   let semanticMd = null;
   let siteContent = null;
   try {
-    const generated = await generateLlmsTxtWithMetadata(tenant);
+    const generated = await generateLlmsTxtWithMetadata(tenant, {
+      targetRoutes: ctx.targetPages || [],
+    });
     llmsTxt = generated.markdown;
     semanticMd = llmsTxt;
     siteContent = generated.content;
@@ -78,7 +81,6 @@ async function generateTenantAssets(job) {
     llmsTxt = boostEngine.generateLlmTxt(business);
     logger.warn('[asset-gen] semantik llms.txt başarısız, şablona düşüldü', { tenantId, error: err.message });
   }
-  const ctx = job.data.context || {};
   const boostRun = await recordGeneratedBoost({
     tenantId,
     assets: { JSON_LD: scriptBlock, LLMS_TXT: llmsTxt },

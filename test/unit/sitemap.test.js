@@ -129,6 +129,28 @@ test('semantik içerik ana sayfa ile sitemap sayfalarını birleştirir ve başa
   assert.equal(result.sitemapUrls.length, 1);
 });
 
+test('semantik içerik GSC hedef sayfasını sitemap sırasından önce tarar', async () => {
+  const fetched = [];
+  const result = await extractSiteContent('https://example.com/', {
+    maxPages: 3,
+    priorityPages: ['https://example.com/hedef', 'https://evil.test/dis'],
+    discoverFn: async () => ({
+      sitemapUrls: ['https://example.com/sitemap.xml'],
+      pageUrls: ['https://example.com/diger'],
+    }),
+    extractFn: async (url) => {
+      fetched.push(url);
+      return { title: url, description: '', text: `Yeterli gerçek içerik: ${url}` };
+    },
+  });
+  assert.deepEqual(fetched, [
+    'https://example.com/',
+    'https://example.com/hedef',
+    'https://example.com/diger',
+  ]);
+  assert.equal(result.pages.includes('https://evil.test/dis'), false);
+});
+
 test('sitemap bulunamazsa semantik içerik ana sayfaya güvenli biçimde düşer', async () => {
   const result = await extractSiteContent('https://example.com', {
     discoverFn: async () => {

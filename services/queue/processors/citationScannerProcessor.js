@@ -46,6 +46,20 @@ export function isMeasurementFailure(enabledEngineIds, totalRuns) {
   return Array.isArray(enabledEngineIds) && enabledEngineIds.length > 0 && totalRuns === 0;
 }
 
+/** Motor sonuçlarını CitationMetric JSON alanı için küçük ve geriye uyumlu biçime çevirir. */
+export function compactCitationRuns(engineRuns) {
+  return (Array.isArray(engineRuns) ? engineRuns : []).map((r) => ({
+    engine: r.engineId,
+    engineLabel: r.engineLabel,
+    query: r.query,
+    cited: r.cited,
+    mentioned: r.mentioned,
+    visible: Boolean(r.visible || r.mentioned || r.cited),
+    competitors: r.competitorsFound,
+    sources: Array.isArray(r.sources) ? r.sources : [],
+  }));
+}
+
 export function buildCategoryQueries(tenant) {
   const kws = (tenant?.industryKeywords || []).filter(Boolean);
   const detected = detectLocation(kws); // şehir veya 'Türkiye'
@@ -233,14 +247,7 @@ export async function processCitationScan(job) {
     });
   }
   // Çalıştırma kayıtları motor bilgisiyle (geriye uyumlu alan adları korunur).
-  const runs = engineRuns.map((r) => ({
-    engine: r.engineId,
-    query: r.query,
-    cited: r.cited,
-    mentioned: r.mentioned,
-    visible: Boolean(r.visible || r.mentioned || r.cited),
-    competitors: r.competitorsFound,
-  }));
+  const runs = compactCitationRuns(engineRuns);
 
   // Genel skor = tüm motorların çalıştırmalarında havuzlanmış görünürlük oranı:
   // marka adı cevapta geçtiyse VEYA kaynaklarda domain cite edildiyse görünür.

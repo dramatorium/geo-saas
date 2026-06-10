@@ -69,25 +69,50 @@ export function jsonLdReferencesTenant(parsed, { url, name } = {}) {
   return strings.some((s) => (domain && s.includes(domain)) || (nm.length >= 3 && s.includes(nm)));
 }
 
-/** Bizim JSON_LD asset içeriğinden (scriptBlock veya düz JSON) JSON nesnesini çıkarır. */
-export function parseExpectedJsonLd(assetContent) {
-  const text = String(assetContent || '').trim();
-  if (!text) return null;
-  if (/<script/i.test(text)) {
-    const block = extractJsonLdBlocks(text)[0];
-    return block?.parsed ?? null;
+function canonicalJson(value) {
+  if (Array.isArray(value)) return value.map(canonicalJson);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value).sort().map((key) => [key, canonicalJson(value[key])])
+    );
   }
-  try { return JSON.parse(text); } catch { return null; }
+  return value;
+}
+
+function jsonFingerprint(value) {
+  return JSON.stringify(canonicalJson(value));
+}
+
+/** Bizim JSON_LD asset içeriğinden (scriptBlock veya düz JSON) tüm JSON belgelerini çıkarır. */
+export function parseExpectedJsonLdBlocks(assetContent) {
+  const text = String(assetContent || '').trim();
+  if (!text) return [];
+  if (/<script/i.test(text)) {
+    return extractJsonLdBlocks(text).map((block) => block.parsed).filter(Boolean);
+  }
+  try { return [JSON.parse(text)]; } catch { return []; }
+}
+
+/** Geriye uyumluluk: beklenen ilk JSON-LD belgesini döndürür. */
+export function parseExpectedJsonLd(assetContent) {
+  return parseExpectedJsonLdBlocks(assetContent)[0] ?? null;
 }
 
 /** Canlı HTML'de bizim JSON-LD'miz var mı (found) ve güncel sürüm mü (contentMatch). */
 export function checkJsonLdDeployed(liveHtml, expectedAssetContent, tenant) {
   const blocks = extractJsonLdBlocks(liveHtml);
   const found = blocks.some((b) => b.parsed && jsonLdReferencesTenant(b.parsed, tenant));
-  const expected = parseExpectedJsonLd(expectedAssetContent);
-  const expectedStr = expected ? JSON.stringify(expected) : null;
-  const contentMatch = Boolean(expectedStr) && blocks.some((b) => b.parsed && JSON.stringify(b.parsed) === expectedStr);
-  return { found, contentMatch, blockCount: blocks.length };
+  const expected = parseExpectedJsonLdBlocks(expectedAssetContent);
+  const liveFingerprints = new Set(blocks.filter((b) => b.parsed).map((b) => jsonFingerprint(b.parsed)));
+  const matchedBlockCount = expected.filter((item) => liveFingerprints.has(jsonFingerprint(item))).length;
+  const contentMatch = expected.length > 0 && matchedBlockCount === expected.length;
+  return {
+    found,
+    contentMatch,
+    blockCount: blocks.length,
+    expectedBlockCount: expected.length,
+    matchedBlockCount,
+  };
 }
 
 /** /llms.txt canlı erişilebilir mi (found) ve güncel içerik mi (contentMatch). */
@@ -195,7 +220,7 @@ export async function verifyBoostDeployment(boostRunId, {
   const llmsTxt = checkLlmsTxtDeployed(site.llmsBody, site.llmsStatus, assetContent(run.afterAssets, 'LLMS_TXT'));
   const deployment = { jsonLd, llmsTxt, liveUrl: tenant.url, checkedAt: new Date().toISOString() };
 
-  const deployed = jsonLd.found && llmsTxt.found;
+  const deployed = jsonLd.contentMatch && llmsTxt.contentMatch;
   // Deploy anı "önce" görünürlüğü: en güncel tam metrikten hedef sorgular.
   const metrics = await prismaClient.citationMetric.findMany({
     where: { tenantId: run.tenantId }, orderBy: { scannedAt: 'desc' }, take: 60,
@@ -210,10 +235,19 @@ export async function verifyBoostDeployment(boostRunId, {
         deployment,
         verifyNote: !jsonLd.found
           ? 'Canlı sitede JSON-LD bulunamadı — injector (WP/Cloudflare) kurulu/güncel mi?'
-          : '/llms.txt canlıda erişilemedi — injector llms.txt sunmuyor.',
+          : !jsonLd.contentMatch
+            ? 'Canlı JSON-LD, bu Boost tarafından üretilen güncel içerikle eşleşmiyor.'
+            : !llmsTxt.found
+              ? '/llms.txt canlıda erişilemedi — injector llms.txt sunmuyor.'
+              : '/llms.txt, bu Boost tarafından üretilen güncel içerikle eşleşmiyor.',
       };
   await prismaClient.boostRun.update({ where: { id: run.id }, data });
-  logger.info('[boost-verify] dağıtım kontrolü', { boostRunId, status: data.status, jsonLd: jsonLd.found, llmsTxt: llmsTxt.found });
+  logger.info('[boost-verify] dağıtım kontrolü', {
+    boostRunId,
+    status: data.status,
+    jsonLd: jsonLd.contentMatch,
+    llmsTxt: llmsTxt.contentMatch,
+  });
   return { status: data.status, deployment };
 }
 
@@ -299,6 +333,7 @@ export default {
   runTenantBoostVerification,
   extractJsonLdBlocks,
   jsonLdReferencesTenant,
+  parseExpectedJsonLdBlocks,
   parseExpectedJsonLd,
   checkJsonLdDeployed,
   checkLlmsTxtDeployed,

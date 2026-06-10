@@ -17,6 +17,10 @@ import { AppError } from '../middleware/errorHandler.js';
 import { verifyEdgeApiKey } from '../services/edgeApiKeys.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { latestCompleteMetric } from '../services/citation/measurement.js';
+import {
+  listTenantContentDrafts,
+  markContentDraftPublished,
+} from '../services/content/contentDrafts.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
 
@@ -165,4 +169,36 @@ export async function edgeCoachingHandler(req, res) {
   return res.status(200).json(payload);
 }
 
-export default { edgeAssetsHandler, edgeLlmsTxtHandler, edgeCoachingHandler };
+/** Yalnız panelde onaylanmış ve henüz yayınlanmamış gerçek içerik taslakları. */
+export async function edgeContentDraftsHandler(req, res) {
+  const { tenantId } = req.params;
+  await assertEdgeAccess(req, tenantId);
+  const cacheKey = `edge:content-drafts:${tenantId}`;
+  const cached = await cacheGet(cacheKey);
+  if (cached) {
+    res.setHeader('X-Cache', 'HIT');
+    return res.status(200).json(cached);
+  }
+
+  const drafts = await listTenantContentDrafts(tenantId, { approvedOnly: true });
+  const payload = { error: false, drafts };
+  await cacheSet(cacheKey, payload, EDGE_CACHE_TTL);
+  res.setHeader('X-Cache', 'MISS');
+  return res.status(200).json(payload);
+}
+
+/** WordPress başarılı yayından sonra taslağın yaşam döngüsünü kapatır. */
+export async function edgeContentDraftPublishedHandler(req, res) {
+  const { tenantId, draftId } = req.params;
+  await assertEdgeAccess(req, tenantId);
+  const draft = await markContentDraftPublished(tenantId, draftId, req.body);
+  return res.status(200).json({ error: false, draft });
+}
+
+export default {
+  edgeAssetsHandler,
+  edgeLlmsTxtHandler,
+  edgeCoachingHandler,
+  edgeContentDraftsHandler,
+  edgeContentDraftPublishedHandler,
+};

@@ -20,6 +20,11 @@ import {
   AI_PERFORMANCE_WEIGHTS,
   calculateTrustSignalScore,
 } from '../services/insights/performanceScore.js';
+import {
+  approveContentDraft,
+  generateTenantContentDrafts,
+  listTenantContentDrafts,
+} from '../services/content/contentDrafts.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
 const TIMELINE_POINT_LIMIT = 12;
@@ -429,7 +434,7 @@ export async function getInsights(req, res) {
   });
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
 
-  const [metrics, competitors, benchmarkHistory, comparisonHistory, actionRecords] = await Promise.all([
+  const [metrics, competitors, benchmarkHistory, comparisonHistory, actionRecords, contentDrafts] = await Promise.all([
     prisma.citationMetric.findMany({
       where: { tenantId },
       orderBy: { scannedAt: 'desc' },
@@ -451,6 +456,7 @@ export async function getInsights(req, res) {
       orderBy: { updatedAt: 'desc' },
       take: ACTION_PROGRESS_LIMIT,
     }),
+    listTenantContentDrafts(tenantId),
   ]);
 
   const latestAttempt = metrics[0] || null;
@@ -542,8 +548,28 @@ export async function getInsights(req, res) {
     recommendation,
     confidence: latestMetric?.selfMentions?.confidence || null,
     coaching,
+    contentDrafts,
     timeline,
   });
+}
+
+export async function getContentDrafts(req, res) {
+  const drafts = await listTenantContentDrafts(req.params.tenantId);
+  res.status(200).json({ error: false, drafts });
+}
+
+export async function generateContentDrafts(req, res) {
+  const drafts = await generateTenantContentDrafts(req.params.tenantId);
+  res.status(201).json({ error: false, drafts });
+}
+
+export async function approveContentDraftHandler(req, res) {
+  const draft = await approveContentDraft(
+    req.params.tenantId,
+    req.params.draftId,
+    req.user?.id || null,
+  );
+  res.status(200).json({ error: false, draft });
 }
 
 export async function updateActionProgress(req, res) {
@@ -637,4 +663,12 @@ export async function sendPilot(req, res) {
   });
 }
 
-export default { getInsights, updateActionProgress, getPilot, sendPilot };
+export default {
+  getInsights,
+  getContentDrafts,
+  generateContentDrafts,
+  approveContentDraftHandler,
+  updateActionProgress,
+  getPilot,
+  sendPilot,
+};

@@ -40,6 +40,19 @@ test('checkJsonLdDeployed: bizim şema yoksa found=false', () => {
   assert.equal(r.found, false);
 });
 
+test('checkJsonLdDeployed: beklenen tüm bloklar canlıda olmalı', () => {
+  const website = '<script type="application/ld+json">{"url":"https://rizecicek.com","@type":"WebSite"}</script>';
+  const expected = `${ORG_JSONLD}\n${website}`;
+  const partial = checkJsonLdDeployed(`<html>${ORG_JSONLD}</html>`, expected, { url: 'https://rizecicek.com' });
+  const complete = checkJsonLdDeployed(`<html>${website}${ORG_JSONLD}</html>`, expected, { url: 'https://rizecicek.com' });
+
+  assert.equal(partial.found, true);
+  assert.equal(partial.contentMatch, false);
+  assert.equal(partial.matchedBlockCount, 1);
+  assert.equal(partial.expectedBlockCount, 2);
+  assert.equal(complete.contentMatch, true);
+});
+
 test('checkLlmsTxtDeployed: 200+gövde → found; eşleşme → contentMatch', () => {
   assert.deepEqual(checkLlmsTxtDeployed('# Rize Çiçek\nTaze çiçek.', 200, '# Rize Çiçek\nTaze çiçek.'), { found: true, contentMatch: true });
   assert.equal(checkLlmsTxtDeployed('', 404, 'x').found, false);

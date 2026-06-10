@@ -57,6 +57,26 @@ test('verifyBoostDeployment: canlıda JSON-LD yok → FAILED + sebep', async () 
   assert.match(run.verifyNote, /JSON-LD bulunamadı/);
 });
 
+test('verifyBoostDeployment: eski JSON-LD ve llms.txt yeni Boostu DEPLOYED yapmaz', async () => {
+  prisma.__seed('boostRun', [{
+    id: 'b-stale', tenantId: 't1', status: 'GENERATED', source: 'ASSET_GENERATION',
+    targetQueries: [Q], focusTopics: [], beforeAssets: [],
+    afterAssets: [{ assetType: 'JSON_LD', content: ORG_JSONLD }, { assetType: 'LLMS_TXT', content: '# Yeni Rize Çiçek' }],
+  }]);
+  const staleJsonLd = '<script type="application/ld+json">{"@type":"Organization","name":"Rize Çiçek","url":"https://rizecicek.com","description":"eski"}</script>';
+  const out = await verifyBoostDeployment('b-stale', {
+    fetchSite: async () => ({ html: `<html>${staleJsonLd}</html>`, llmsBody: '# Eski Rize Çiçek', llmsStatus: 200 }),
+  });
+
+  assert.equal(out.status, 'FAILED');
+  assert.equal(out.deployment.jsonLd.found, true);
+  assert.equal(out.deployment.jsonLd.contentMatch, false);
+  assert.equal(out.deployment.llmsTxt.found, true);
+  assert.equal(out.deployment.llmsTxt.contentMatch, false);
+  const run = await prisma.boostRun.findUnique({ where: { id: 'b-stale' } });
+  assert.match(run.verifyNote, /güncel içerikle eşleşmiyor/);
+});
+
 test('measureBoostImpact: 7g sonrası görünürlük arttı → VERIFIED', async () => {
   const deployedAt = new Date(Date.now() - 8 * 86_400_000); // 8 gün önce
   prisma.__seed('boostRun', [{

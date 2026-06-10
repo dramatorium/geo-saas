@@ -39,6 +39,17 @@ function snapshotSummary(snapshot) {
   return snapshotAssets(snapshot).map(({ assetType, version, bytes }) => ({ assetType, version, bytes }));
 }
 
+function targetPageSummary(context) {
+  return (Array.isArray(context?.targetPages) ? context.targetPages : [])
+    .filter((item) => item?.query && item?.targetPage)
+    .slice(0, 8)
+    .map((item) => ({
+      query: String(item.query).slice(0, 120),
+      targetPage: String(item.targetPage).slice(0, 500),
+      matchType: item.matchType === 'exact' ? 'exact' : 'related',
+    }));
+}
+
 async function writeAssetSnapshot(tx, tenantId, snapshot) {
   const normalized = snapshotAssets(snapshot);
   const byType = new Map(normalized.map((asset) => [asset.assetType, asset]));
@@ -174,6 +185,7 @@ export function summarizeBoostRun(run) {
     source: run.source,
     reason: run.reason,
     targetQueries: cleanList(run.targetQueries),
+    targetPages: targetPageSummary(run.context),
     focusTopics: cleanList(run.focusTopics),
     baselineScore: run.baselineScore,
     rolledBackFromId: run.rolledBackFromId,

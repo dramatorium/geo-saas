@@ -6,7 +6,15 @@ import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate, checkRole, requireTenantAccess } from '../middleware/auth.js';
 import { dashboardLimiter } from '../middleware/rateLimiters.js';
-import { getInsights, updateActionProgress, getPilot, sendPilot } from '../controllers/insightsController.js';
+import {
+  approveContentDraftHandler,
+  generateContentDrafts,
+  getContentDrafts,
+  getInsights,
+  getPilot,
+  sendPilot,
+  updateActionProgress,
+} from '../controllers/insightsController.js';
 
 const router = Router();
 
@@ -37,6 +45,33 @@ router.post(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(sendPilot)
+);
+
+router.get(
+  '/:tenantId/content-drafts',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getContentDrafts)
+);
+
+router.post(
+  '/:tenantId/content-drafts/generate',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(generateContentDrafts)
+);
+
+router.patch(
+  '/:tenantId/content-drafts/:draftId/approve',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(approveContentDraftHandler)
 );
 
 router.patch(
