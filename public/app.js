@@ -2867,6 +2867,10 @@ function contentDraftPanel(contentDrafts) {
     const [status, statusClass] = statusMeta[draft.status] || [draft.status, 'text-gray-300 bg-white/5 border-white/10'];
     const faqs = Array.isArray(draft.faqItems) ? draft.faqItems.slice(0, 5) : [];
     const evidence = Array.isArray(draft.evidence?.pages) ? draft.evidence.pages.slice(0, 5) : [];
+    const gap = draft.evidence?.gap || null;
+    const gapBlock = gap && ((gap.competitors && gap.competitors.length) || (gap.sourceDomains && gap.sourceDomains.length))
+      ? `<div class="mt-2 rounded-lg border border-amber-400/20 bg-amber-500/10 px-2.5 py-1.5"><div class="text-[10px] uppercase tracking-wide text-amber-300/80">${gap.hasCompetitor ? '🎯 Rakip boşluğu' : 'Kaynak boşluğu'}</div><div class="text-[11px] text-amber-200 mt-0.5">${esc(gap.reason || '')}</div></div>`
+      : '';
     return `<article class="rounded-xl border border-white/5 bg-white/5 p-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
@@ -2875,6 +2879,7 @@ function contentDraftPanel(contentDrafts) {
         </div>
         <span class="shrink-0 rounded border px-2 py-1 text-[10px] ${statusClass}">${esc(status)}</span>
       </div>
+      ${gapBlock}
       <div class="mt-4">
         <div class="text-[10px] uppercase tracking-wide text-gray-500">Önerilen H2</div>
         <div class="text-sm font-semibold text-white mt-1">${esc(draft.h2)}</div>
@@ -2899,7 +2904,7 @@ function contentDraftPanel(contentDrafts) {
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
       <div>
         <div class="text-sm font-semibold text-white">Gerçek website içerik taslakları</div>
-        <div class="text-xs text-gray-500 mt-1">Başarısız sorgular, GSC hedef sayfası ve taranmış website metninden grounded H2, kısa cevap, FAQ ve hizmet kapsamı üretir.</div>
+        <div class="text-xs text-gray-500 mt-1">Rakibin alıntılandığı ama sizin görünmediğiniz sorgular önceliklidir; taranmış website metninden grounded H2, kısa cevap, FAQ ve hizmet kapsamı üretir.</div>
       </div>
       <button type="button" id="generateContentDrafts" class="btn rounded-lg border border-cyan-400/20 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-300 hover:bg-cyan-500/15">Grounded taslak üret</button>
     </div>

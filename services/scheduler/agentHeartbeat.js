@@ -29,6 +29,7 @@ import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
 import { syncTenantGscIndex } from '../gsc/sync.js';
 import { runTenantBoostVerification } from '../boost/boostVerifier.js';
 import { autoGenerateContentDrafts } from '../content/contentDrafts.js';
+import { autoPublishApprovedDrafts } from '../content/wordpressPublisher.js';
 import { withLock } from '../queue/distributedLock.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
@@ -120,6 +121,10 @@ export async function runWeeklyHeartbeat() {
       // sorgular için yeni grounded taslaklar üret — yayın her zaman insan
       // onayından geçer (panel/WP'de tek tık onayla-yayınla). Asla fırlatmaz.
       await autoGenerateContentDrafts(tenant.id);
+      // Autopilot yayın: panelde onaylanmış taslakları tenant'ın WP'sine DRAFT
+      // olarak bas (WP bağlantısı varsa). İnsan son onayı WP draft'ında verir;
+      // bağlantı yoksa sessizce atlanır. Asla fırlatmaz.
+      await autoPublishApprovedDrafts(tenant.id);
       await generateWeeklyReport(tenant.id);
       // Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
       // Asla fırlatmaz (mailer fallback + iç try/catch).

@@ -10,6 +10,7 @@
 
 import prisma from '../db/prisma.js';
 import { classifyAiReferrer, engineLabel } from './aiReferrers.js';
+import { classifyAiCrawler, crawlerMeta } from './aiCrawlers.js';
 
 const PATH_MAX = 300;
 const SUMMARY_DEFAULT_DAYS = 30;
@@ -111,4 +112,78 @@ export async function getAiTrafficSummary(tenantId, { days } = {}) {
   };
 }
 
-export default { recordAiReferralHit, getAiTrafficSummary, normalizePath };
+/**
+ * Bir tarama raporunu sınıflar; bilinen AI tarayıcısıysa kaydeder.
+ * @returns {Promise<{recorded:boolean, bot?:string}>}
+ */
+export async function recordAiCrawlHit({ tenantId, userAgent, path } = {}) {
+  if (!tenantId) return { recorded: false };
+  const match = classifyAiCrawler(userAgent);
+  if (!match) return { recorded: false }; // AI tarayıcısı değil → sessizce yok say
+  await prisma.aiCrawlHit.create({
+    data: { tenantId, bot: match.bot, path: normalizePath(path) },
+  });
+  return { recorded: true, bot: match.bot };
+}
+
+/**
+ * Panel için AI tarayıcı özeti: toplam, bot kırılımı (operatör/kategori), anlık
+ * (kullanıcı tetikli) çekim sayısı, en çok taranan sayfalar, günlük seri.
+ */
+export async function getAiCrawlSummary(tenantId, { days } = {}) {
+  const windowDays = clampDays(days);
+  const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000);
+
+  const hits = await prisma.aiCrawlHit.findMany({
+    where: { tenantId, createdAt: { gte: since } },
+    orderBy: { createdAt: 'desc' },
+    take: SAMPLE_CAP,
+  });
+
+  const byBotMap = new Map();
+  const byPathMap = new Map();
+  const byDayMap = new Map();
+  let onDemandHits = 0; // category 'user' = kullanıcının AI'a sorması üzerine anlık çekim
+  for (const hit of hits) {
+    byBotMap.set(hit.bot, (byBotMap.get(hit.bot) || 0) + 1);
+    byPathMap.set(hit.path, (byPathMap.get(hit.path) || 0) + 1);
+    const day = dayKey(hit.createdAt);
+    byDayMap.set(day, (byDayMap.get(day) || 0) + 1);
+    if (crawlerMeta(hit.bot).category === 'user') onDemandHits += 1;
+  }
+
+  const byBot = [...byBotMap.entries()]
+    .map(([bot, count]) => {
+      const meta = crawlerMeta(bot);
+      return { bot, label: meta.label, operator: meta.operator, category: meta.category, count };
+    })
+    .sort((a, b) => b.count - a.count);
+  const topPages = [...byPathMap.entries()]
+    .map(([path, count]) => ({ path, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, TOP_PAGES);
+  const daily = [...byDayMap.entries()]
+    .map(([date, count]) => ({ date, count }))
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
+
+  return {
+    windowDays,
+    since: since.toISOString(),
+    totalHits: hits.length,
+    sampleCapped: hits.length >= SAMPLE_CAP,
+    onDemandHits,
+    uniqueBots: byBot.length,
+    byBot,
+    topPages,
+    daily,
+    lastHitAt: hits.length ? hits[0].createdAt : null,
+  };
+}
+
+export default {
+  recordAiReferralHit,
+  getAiTrafficSummary,
+  recordAiCrawlHit,
+  getAiCrawlSummary,
+  normalizePath,
+};

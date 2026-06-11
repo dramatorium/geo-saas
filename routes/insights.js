@@ -8,11 +8,16 @@ import { authenticate, checkRole, requireTenantAccess } from '../middleware/auth
 import { dashboardLimiter } from '../middleware/rateLimiters.js';
 import {
   approveContentDraftHandler,
+  connectWordpressHandler,
+  disconnectWordpressHandler,
   generateContentDrafts,
   getAiTraffic,
+  getAiCrawlers,
   getContentDrafts,
   getInsights,
   getPilot,
+  getWordpress,
+  publishContentDraftHandler,
   sendPilot,
   updateActionProgress,
 } from '../controllers/insightsController.js';
@@ -46,6 +51,16 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getAiTraffic)
+);
+
+// AI tarayıcı izleme (GPTBot/ClaudeBot/PerplexityBot… site taraması) — öncü gösterge.
+router.get(
+  '/:tenantId/ai-crawlers',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getAiCrawlers)
 );
 
 // Pilot raporunu hemen e-postala (ADMIN).
@@ -83,6 +98,44 @@ router.patch(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(approveContentDraftHandler)
+);
+
+// Onaylı taslağı tenant'ın WordPress'ine DRAFT post olarak bas (aktüatör).
+router.post(
+  '/:tenantId/content-drafts/:draftId/publish',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(publishContentDraftHandler)
+);
+
+// WordPress REST yayın bağlantısı (application password — şifreli saklanır).
+router.get(
+  '/:tenantId/wordpress',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getWordpress)
+);
+
+router.post(
+  '/:tenantId/wordpress/connect',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(connectWordpressHandler)
+);
+
+router.delete(
+  '/:tenantId/wordpress',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(disconnectWordpressHandler)
 );
 
 router.patch(

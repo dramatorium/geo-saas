@@ -237,11 +237,13 @@ const TABLES = {
   boostRun: { unique: ['id'], defaults: { status: 'GENERATED', source: 'ASSET_GENERATION', targetQueries: [], focusTopics: [], reason: null, context: null, baselineScore: null, rolledBackFromId: null } },
   contentDraft: { unique: ['id'], defaults: { status: 'DRAFT', targetPage: null, serviceScope: null, evidence: null, approvedAt: null, approvedById: null, publishedAt: null, wpPostId: null, wpUrl: null } },
   aiReferralHit: { unique: ['id'], defaults: { referrerHost: null } },
+  aiCrawlHit: { unique: ['id'] },
   actionProgress: { unique: ['id'] },
   weeklyReport: { unique: ['id'] },
   anomalyLog: { unique: ['id'] },
   jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null } },
   gscConnection: { unique: ['id', 'tenantId'], defaults: { status: 'CONNECTED', scope: null, propertyUrl: '', lastSyncedAt: null, lastResult: null, lastError: null } },
+  wpConnection: { unique: ['id', 'tenantId'], defaults: { status: 'CONNECTED', lastPublishedAt: null, lastError: null } },
 };
 
 export function createFakePrisma() {

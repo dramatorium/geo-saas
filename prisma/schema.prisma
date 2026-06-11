@@ -135,7 +135,9 @@ model Tenant {
   boostRuns         BoostRun[]
   contentDrafts     ContentDraft[]
   aiReferralHits    AiReferralHit[]
+  aiCrawlHits       AiCrawlHit[]
   gscConnection     GscConnection?
+  wpConnection      WpConnection?
 
   @@index([isActive])
   @@index([workspaceId])
@@ -154,6 +156,24 @@ model GscConnection {
   status          String    @default("CONNECTED") // CONNECTED | ERROR | REVOKED
   lastSyncedAt    DateTime?
   lastResult      Json? // URL inspection + Search Analytics sorgu/sayfa performansı + Boost rotaları
+  lastError       String?
+  connectedAt     DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+/// WordPress REST yayın bağlantısı — onaylı içerik taslaklarını tenant'ın kendi
+/// sitesine DRAFT olarak basar ("bul → DOLDUR → BAS" döngüsünü kapatan aktüatör).
+/// Application Password AES-256-GCM ile ŞİFRELİ saklanır (services/crypto/secretBox.js,
+/// GscConnection ile aynı kalıp). siteUrl host'u tenant.url host'uyla aynı olmalıdır.
+model WpConnection {
+  id              String    @id @default(cuid())
+  tenantId        String    @unique
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  siteUrl         String // WP REST tabanı (origin), tenant.url ile aynı host
+  username        String // application password sahibi WP kullanıcı adı
+  appPasswordEnc  String    @db.Text // secretBox paketi (v1:iv:tag:ct)
+  status          String    @default("CONNECTED") // CONNECTED | ERROR
+  lastPublishedAt DateTime?
   lastError       String?
   connectedAt     DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -391,6 +411,22 @@ model AiReferralHit {
 
   @@index([tenantId, createdAt])
   @@index([tenantId, engine])
+}
+
+/// AI tarayıcılarının (GPTBot/ClaudeBot/PerplexityBot…) siteyi gerçekten taradığı
+/// kayıt — "AI motorları seni tarıyor" ÖNCÜ göstergesi (tarama → indeks → atıf).
+/// WP eklentisi/edge gelen isteğin User-Agent'ını sınıflar. DİKKAT: User-Agent
+/// taklit edilebilir → "beyan", kesin kanıt değil (IP doğrulaması ileride).
+model AiCrawlHit {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  bot       String // gptbot | claudebot | perplexitybot | chatgpt-user | ccbot | bytespider | ...
+  path      String // taranan sayfanın yolu (yalnız pathname, querysiz)
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, bot])
 }
 
 /// Üst seviye hesap/ajans birimi — krediler ve plan burada tutulur.

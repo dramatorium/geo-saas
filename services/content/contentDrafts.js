@@ -2,6 +2,7 @@ import prisma from '../db/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { extractSiteContent } from '../boost/semanticExtractor.js';
 import { latestCompleteMetric } from '../citation/measurement.js';
+import { buildSourceGapAnalysis } from '../citation/sourceGap.js';
 import { generate } from '../llm/generate.js';
 import logger from '../logger.js';
 
@@ -106,6 +107,54 @@ function queryStats(metric) {
     .sort((a, b) => a.visibilityRate - b.visibilityRate || b.total - a.total);
 }
 
+/**
+ * sourceGap analizini sorgu bazında özetler (motorlar arası birleştirir).
+ * "Rakibin/dış otoritenin alıntılandığı ama markanın görünmediği" sorgular.
+ * @returns {Map<string, {query,competitors:Set,domains:Set,engines:Set,evidenceRuns:number,hasCompetitor:boolean}>}
+ */
+function buildGapIndex(analysis) {
+  const index = new Map();
+  for (const gap of asArray(analysis?.gaps)) {
+    const key = normalizeQuery(gap?.query);
+    if (!key) continue;
+    const current = index.get(key) || {
+      query: gap.query,
+      competitors: new Set(),
+      domains: new Set(),
+      engines: new Set(),
+      evidenceRuns: 0,
+      hasCompetitor: false,
+    };
+    current.evidenceRuns += Number(gap?.evidenceRuns) || 0;
+    if (gap?.engineLabel) current.engines.add(gap.engineLabel);
+    for (const source of asArray(gap?.sources)) {
+      if (source?.competitorName) {
+        current.competitors.add(source.competitorName);
+        current.hasCompetitor = true;
+      } else if (source?.type === 'competitor') {
+        current.hasCompetitor = true;
+      }
+      if (source?.domain) current.domains.add(source.domain);
+    }
+    index.set(key, current);
+  }
+  return index;
+}
+
+/** Taslak kanıtına eklenecek kompakt rakip-boşluk bağlamı (yoksa null). */
+function gapEvidence(gap) {
+  if (!gap) return null;
+  const competitors = [...gap.competitors].slice(0, 5);
+  const sourceDomains = [...gap.domains].slice(0, 5);
+  const engines = [...gap.engines].slice(0, 5);
+  const reason = competitors.length
+    ? `Bu sorguda ${competitors.slice(0, 3).join(', ')} alıntılanıyor, siz görünmüyorsunuz.`
+    : sourceDomains.length
+      ? `Bu sorguda ${sourceDomains.slice(0, 3).join(', ')} gibi dış kaynaklar alıntılanıyor, siz görünmüyorsunuz.`
+      : 'Bu sorguda dış kaynaklar alıntılanıyor, siz görünmüyorsunuz.';
+  return { hasCompetitor: gap.hasCompetitor, competitors, sourceDomains, engines, evidenceRuns: gap.evidenceRuns, reason };
+}
+
 function targetRoutes(connection) {
   return asArray(connection?.lastResult?.searchPerformance?.targetRoutes)
     .filter((route) => route?.boostEligible !== false && route?.recommendedAction !== 'fix_index')
@@ -208,11 +257,12 @@ export async function generateTenantContentDrafts(tenantId, {
   generateFn = generate,
   maxDrafts = MAX_DRAFTS,
 } = {}) {
-  const [tenant, metrics, connection, existing] = await Promise.all([
+  const [tenant, metrics, connection, existing, competitors] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId } }),
     prisma.citationMetric.findMany({ where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 100 }),
     prisma.gscConnection.findUnique({ where: { tenantId } }),
     prisma.contentDraft.findMany({ where: { tenantId } }),
+    prisma.competitor.findMany({ where: { tenantId } }),
   ]);
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
 
@@ -224,12 +274,30 @@ export async function generateTenantContentDrafts(tenantId, {
   const approvedQueries = new Set(existing
     .filter((draft) => draft.status === 'APPROVED')
     .map((draft) => normalizeQuery(draft.targetQuery)));
+
+  // Konu seçimi: rakibin (veya dış otoritenin) alıntılandığı ama markanın görünmediği
+  // sorguları ÖNCELİKLE hedefle ("bul → DOLDUR" döngüsü). sourceGap bu sinyali zaten
+  // üretir; aday yoksa mevcut fail-rate sıralamasına düşer (geriye dönük uyumlu).
+  const gapByQuery = buildGapIndex(buildSourceGapAnalysis({ metric, tenant, competitors }));
+  const limit = Math.max(1, Math.min(Number(maxDrafts) || MAX_DRAFTS, MAX_DRAFTS));
   const requested = queryStats(metric)
     .filter((item) => !approvedQueries.has(normalizeQuery(item.query)))
-    .slice(0, Math.max(1, Math.min(Number(maxDrafts) || MAX_DRAFTS, MAX_DRAFTS)))
+    .map((item) => {
+      const gap = gapByQuery.get(normalizeQuery(item.query)) || null;
+      const tier = gap ? (gap.hasCompetitor ? 2 : 1) : 0; // 2: rakip alıntılı, 1: dış otorite, 0: düz fail-rate
+      return { ...item, gap, tier };
+    })
+    .sort((a, b) => (
+      b.tier - a.tier
+      || (b.gap?.evidenceRuns || 0) - (a.gap?.evidenceRuns || 0)
+      || a.visibilityRate - b.visibilityRate
+      || b.total - a.total
+    ))
+    .slice(0, limit)
     .map((item) => ({
       query: item.query,
       targetPage: sameSiteUrl(routeByQuery.get(normalizeQuery(item.query)), tenant.url, tenant.url),
+      gap: item.gap,
     }));
   if (!requested.length) {
     const message = approvedQueries.size
@@ -261,7 +329,7 @@ export async function generateTenantContentDrafts(tenantId, {
     return sanitizeGeneratedDraft(raw, item, tenant.url);
   });
 
-  const evidence = {
+  const baseEvidence = {
     metricId: metric.id,
     provider: result?.provider || 'unknown',
     generatedAt: new Date().toISOString(),
@@ -272,9 +340,11 @@ export async function generateTenantContentDrafts(tenantId, {
   };
   const created = await prisma.$transaction(async (tx) => {
     const rows = [];
-    for (const draft of drafts) {
+    for (let index = 0; index < drafts.length; index += 1) {
+      // Her taslağa hangi rakip/sorguda kaybedildiğinin bağlamını ekle (drafts[i] ↔ requested[i]).
+      const evidence = { ...baseEvidence, gap: gapEvidence(requested[index]?.gap) };
       rows.push(await tx.contentDraft.create({
-        data: { tenantId, status: 'DRAFT', ...draft, evidence },
+        data: { tenantId, status: 'DRAFT', ...drafts[index], evidence },
       }));
     }
     for (const draft of existing.filter((item) => item.status === 'DRAFT')) {

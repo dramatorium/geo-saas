@@ -13,6 +13,7 @@ import {
   edgeContentDraftsHandler,
   edgeLlmsTxtHandler,
   edgeVisitHandler,
+  edgeCrawlHandler,
 } from '../controllers/edgeController.js';
 import {
   createTenantEdgeKey,
@@ -49,5 +50,8 @@ router.post('/content-drafts/:tenantId/:draftId/published', edgeLimiter, asyncHa
 
 // AI-kaynaklı ziyaret atfı (beacon): AI motorundan gelen ziyareti raporlar.
 router.post('/visit/:tenantId', edgeLimiter, asyncHandler(edgeVisitHandler));
+
+// AI tarayıcı izleme (beacon): GPTBot/ClaudeBot/PerplexityBot… sayfa çekimini raporlar.
+router.post('/crawl/:tenantId', edgeLimiter, asyncHandler(edgeCrawlHandler));
 
 export default router;

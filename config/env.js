@@ -274,9 +274,10 @@ const SCHEMA = {
     type: 'string',
     required: false,
   },
-  // GSC refresh token'larını DB'de şifrelemek için anahtar (AES-256-GCM;
-  // sha256 ile 32 bayta türetilir). Boşsa GSC bağlanma kapalıdır (token'ı
-  // güvenle saklayamayız). Üretimde uzun rastgele bir değer ata.
+  // secretBox şifreleme anahtarı (AES-256-GCM; sha256 ile 32 bayta türetilir).
+  // DB'de saklanan sırları şifreler: GSC refresh token VE WordPress Application
+  // Password (WpConnection). Boşsa hem GSC bağlanma hem WP yayını kapalıdır
+  // (sırrı güvenle saklayamayız). Üretimde uzun rastgele bir değer ata.
   GSC_TOKEN_ENC_KEY: {
     type: 'string',
     required: false,

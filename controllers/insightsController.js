@@ -25,7 +25,13 @@ import {
   generateTenantContentDrafts,
   listTenantContentDrafts,
 } from '../services/content/contentDrafts.js';
-import { getAiTrafficSummary } from '../services/attribution/aiTraffic.js';
+import {
+  getWordpressConnection,
+  connectWordpress,
+  disconnectWordpress,
+  publishContentDraftToWordpress,
+} from '../services/content/wordpressPublisher.js';
+import { getAiTrafficSummary, getAiCrawlSummary } from '../services/attribution/aiTraffic.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
 const TIMELINE_POINT_LIMIT = 12;
@@ -573,6 +579,34 @@ export async function approveContentDraftHandler(req, res) {
   res.status(200).json({ error: false, draft });
 }
 
+/** GET /api/v1/insights/:tenantId/wordpress — WP bağlantı durumu (sır SIZMAZ). */
+export async function getWordpress(req, res) {
+  const connection = await getWordpressConnection(req.params.tenantId);
+  res.status(200).json({ error: false, connection });
+}
+
+/** POST /api/v1/insights/:tenantId/wordpress/connect — kimlik doğrula + şifreli sakla. */
+export async function connectWordpressHandler(req, res) {
+  const connection = await connectWordpress(req.params.tenantId, {
+    username: req.body?.username,
+    applicationPassword: req.body?.applicationPassword,
+    siteUrl: req.body?.siteUrl,
+  });
+  res.status(200).json({ error: false, connection });
+}
+
+/** DELETE /api/v1/insights/:tenantId/wordpress — bağlantıyı (ve şifreli sırrı) sil. */
+export async function disconnectWordpressHandler(req, res) {
+  const result = await disconnectWordpress(req.params.tenantId);
+  res.status(200).json({ error: false, ...result });
+}
+
+/** POST /api/v1/insights/:tenantId/content-drafts/:draftId/publish — onaylı taslağı WP'ye DRAFT bas. */
+export async function publishContentDraftHandler(req, res) {
+  const draft = await publishContentDraftToWordpress(req.params.tenantId, req.params.draftId);
+  res.status(200).json({ error: false, draft });
+}
+
 export async function updateActionProgress(req, res) {
   const tenantId = req.params.tenantId;
   const actionKey = normalizeActionKey(req.params.actionKey);
@@ -665,6 +699,19 @@ export async function getAiTraffic(req, res) {
   res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, ...summary });
 }
 
+/** GET /api/v1/insights/:tenantId/ai-crawlers — AI tarayıcılarının (GPTBot/ClaudeBot…) site taraması. */
+export async function getAiCrawlers(req, res) {
+  const { tenantId } = req.params;
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, name: true },
+  });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+  const days = Number(req.query?.days) || undefined;
+  const summary = await getAiCrawlSummary(tenantId, { days });
+  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, ...summary });
+}
+
 /** POST /api/v1/insights/:tenantId/pilot/email — pilot raporunu şimdi e-postala (ADMIN). */
 export async function sendPilot(req, res) {
   const { tenantId } = req.params;
@@ -682,8 +729,13 @@ export default {
   getContentDrafts,
   generateContentDrafts,
   approveContentDraftHandler,
+  getWordpress,
+  connectWordpressHandler,
+  disconnectWordpressHandler,
+  publishContentDraftHandler,
   updateActionProgress,
   getPilot,
   getAiTraffic,
+  getAiCrawlers,
   sendPilot,
 };

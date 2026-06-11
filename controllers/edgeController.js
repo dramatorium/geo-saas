@@ -21,7 +21,7 @@ import {
   listTenantContentDrafts,
   markContentDraftPublished,
 } from '../services/content/contentDrafts.js';
-import { recordAiReferralHit } from '../services/attribution/aiTraffic.js';
+import { recordAiReferralHit, recordAiCrawlHit } from '../services/attribution/aiTraffic.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
 
@@ -213,6 +213,23 @@ export async function edgeVisitHandler(req, res) {
   return res.status(202).json({ error: false, recorded: result.recorded, engine: result.engine || null });
 }
 
+/**
+ * POST /api/edge/crawl/:tenantId
+ * WP eklentisi/edge, bir AI tarayıcısının (GPTBot/ClaudeBot…) sayfa çekimini raporlar.
+ * Gövde: { userAgent, path }. Botu SUNUCU User-Agent'tan kendisi belirler.
+ * AI tarayıcısı değilse sessizce yok sayılır → 202. (User-Agent taklit edilebilir:
+ * "beyan", kesin kanıt değil.)
+ */
+export async function edgeCrawlHandler(req, res) {
+  const { tenantId } = req.params;
+  await assertEdgeAccess(req, tenantId);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const userAgent = typeof body.userAgent === 'string' ? body.userAgent : '';
+  const path = typeof body.path === 'string' ? body.path : '/';
+  const result = await recordAiCrawlHit({ tenantId, userAgent, path });
+  return res.status(202).json({ error: false, recorded: result.recorded, bot: result.bot || null });
+}
+
 export default {
   edgeAssetsHandler,
   edgeLlmsTxtHandler,
@@ -220,4 +237,5 @@ export default {
   edgeContentDraftsHandler,
   edgeContentDraftPublishedHandler,
   edgeVisitHandler,
+  edgeCrawlHandler,
 };

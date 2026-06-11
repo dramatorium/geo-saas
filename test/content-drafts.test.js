@@ -397,3 +397,66 @@ test('aynı sorgu için iki taslak aynı anda WordPress yayınına onaylanamaz',
     (err) => err.statusCode === 409 && /başka bir taslak/.test(err.message),
   );
 });
+
+// Konu seçimi: rakibin alıntılandığı boşluğu öncelikle hedefler (#2 "bul → DOLDUR").
+// Üç başarısız sorgu (hepsi görünürlük 0, eşit toplam): B (kaynaksız) ve C (otorite)
+// runs'a önce eklenir, rakip-alıntılı A en sona → saf fail-rate A'yı seçmezdi.
+function seedCompetitorGapScenario() {
+  prisma.__reset();
+  prisma.__seed('tenant', [{ id: TENANT_ID, name: 'Rize Çiçek', url: 'https://example.com/', businessType: 'Florist' }]);
+  prisma.__seed('competitor', [{ id: 'c1', tenantId: TENANT_ID, url: 'https://rakip.com/', name: 'Rakip Çiçek', status: 'SCANNED', baselineScore: 40 }]);
+  prisma.__seed('citationMetric', [{
+    id: 'metric_gap',
+    tenantId: TENANT_ID,
+    score: 20,
+    scannedAt: new Date('2026-06-10T09:00:00Z'),
+    competitorMentions: {},
+    selfMentions: {
+      runs: [
+        { query: 'rize ucuz çiçek', engine: 'test', engineLabel: 'Test', visible: false, mentioned: false, cited: false },
+        { query: 'rize ucuz çiçek', engine: 'test', engineLabel: 'Test', visible: false, mentioned: false, cited: false },
+        { query: 'rize nikah çiçeği', engine: 'test', engineLabel: 'Test', visible: false, mentioned: false, cited: false, sources: [{ uri: 'https://tr.wikipedia.org/wiki/cicek', title: 'Çiçek' }] },
+        { query: 'rize nikah çiçeği', engine: 'test', engineLabel: 'Test', visible: false, mentioned: false, cited: false, sources: [{ uri: 'https://tr.wikipedia.org/wiki/cicek', title: 'Çiçek' }] },
+        { query: 'rize kurumsal çiçek', engine: 'test', engineLabel: 'Test', visible: false, mentioned: false, cited: false, sources: [{ uri: 'https://rakip.com/kurumsal', title: 'Rakip Kurumsal Çiçek' }] },
+        { query: 'rize kurumsal çiçek', engine: 'test', engineLabel: 'Test', visible: false, mentioned: false, cited: false, sources: [{ uri: 'https://rakip.com/kurumsal', title: 'Rakip Kurumsal Çiçek' }] },
+      ],
+      totalRuns: 6,
+      engines: ['test'],
+      byEngine: { test: { label: 'Test', totalRuns: 6, score: 20 } },
+      coverage: { expectedRunsPerEngine: 6 },
+    },
+  }]);
+}
+
+const gapGenerateFn = async () => ({
+  provider: 'test',
+  answer: JSON.stringify({
+    drafts: [
+      { targetQuery: 'rize kurumsal çiçek', h2: 'Kurumsal çiçek', shortAnswer: 'Kurumsal çiçek hizmeti.', serviceScope: 'Kurumsal', faqs: [] },
+      { targetQuery: 'rize nikah çiçeği', h2: 'Nikah çiçeği', shortAnswer: 'Nikah çiçeği hizmeti.', serviceScope: 'Nikah', faqs: [] },
+      { targetQuery: 'rize ucuz çiçek', h2: 'Ucuz çiçek', shortAnswer: 'Uygun fiyatlı çiçek.', serviceScope: 'Ucuz', faqs: [] },
+    ],
+  }),
+});
+const gapExtractFn = async () => ({ text: 'Gerçek website metni: kurumsal, nikah ve uygun fiyatlı çiçek hizmetleri.', documents: [] });
+
+test('konu seçimi rakip-alıntılı boşluğu fail-rate sırasının önüne alır + kanıtı işler', async () => {
+  seedCompetitorGapScenario();
+  // maxDrafts=1: saf fail-rate "rize ucuz çiçek"i seçerdi; rakip-tier "kurumsal"ı öne almalı.
+  const top = await generateTenantContentDrafts(TENANT_ID, { extractFn: gapExtractFn, generateFn: gapGenerateFn, maxDrafts: 1 });
+  assert.equal(top.length, 1);
+  assert.equal(top[0].targetQuery, 'rize kurumsal çiçek');
+  assert.equal(top[0].evidence.gap.hasCompetitor, true);
+  assert.ok(top[0].evidence.gap.competitors.includes('Rakip Çiçek'));
+  assert.match(top[0].evidence.gap.reason, /Rakip Çiçek/);
+});
+
+test('üç taslak rakip > dış otorite > düz fail-rate sırasıyla üretilir; bağlam doğru işlenir', async () => {
+  seedCompetitorGapScenario();
+  const drafts = await generateTenantContentDrafts(TENANT_ID, { extractFn: gapExtractFn, generateFn: gapGenerateFn, maxDrafts: 3 });
+  assert.deepEqual(drafts.map((draft) => draft.targetQuery), ['rize kurumsal çiçek', 'rize nikah çiçeği', 'rize ucuz çiçek']);
+  assert.equal(drafts[0].evidence.gap.hasCompetitor, true);
+  assert.equal(drafts[1].evidence.gap.hasCompetitor, false);
+  assert.ok(drafts[1].evidence.gap.sourceDomains.includes('tr.wikipedia.org'));
+  assert.equal(drafts[2].evidence.gap, null); // kaynaksız sorgu → rakip-boşluk bağlamı yok
+});
