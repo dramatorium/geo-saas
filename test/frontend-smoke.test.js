@@ -139,6 +139,26 @@ test('tenant dashboard exposes AI source gap and authority opportunities', () =>
   assert.match(app, /koşu kaynaklı/);
 });
 
+test('injector setup offers a paste-ready AI assistant prompt per method without leaking the edge key', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  // Kutu + her sekmeye eklenmiş (installPanel render'ında).
+  assert.match(app, /🤖 AI asistanına kurdur/, 'AI setup prompt box must exist');
+  assert.match(app, /\$\{aiSetupPromptBox\(tab, tenant\)\}/, 'install panel must render the AI prompt box for every tab');
+  // Prompt yönteme özel olmalı (WP/Cloudflare/Manuel dallanması).
+  assert.match(app, /Yapılacaklar \(WordPress\)/);
+  assert.match(app, /Yapılacaklar \(Cloudflare Worker\)/);
+  assert.match(app, /Yapılacaklar \(Manuel \/ server-side\)/);
+  // Edge API sözleşmesi prompta gömülü olmalı.
+  assert.match(app, /api\/v1\/edge\/assets\/\$\{tenant\.id\}/);
+  assert.match(app, /api\/v1\/edge\/llms-txt\/\$\{tenant\.id\}/);
+  assert.match(app, /x-edge-key/);
+  // GÜVENLİK: prompt gerçek anahtarı GÖMMEZ — yalnız yer tutucu; ve prompt
+  // üreticisi latestRawKey ALMAZ (imza tab+tenant), böylece sır sızamaz.
+  assert.match(app, /<panelden-aldığın-edge-anahtarı>/, 'prompt must use a placeholder, not a real key');
+  assert.match(app, /function aiSetupPrompt\(tab, tenant\) \{/, 'prompt builder must not receive the raw edge key');
+  assert.doesNotMatch(app, /aiSetupPrompt(?:Box)?\([^)]*latestRawKey/, 'edge key must never be passed into the AI prompt');
+});
+
 test('tenant dashboard exposes grounded website content drafts and explicit approval', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /Gerçek website içerik taslakları/);

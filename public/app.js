@@ -3468,6 +3468,106 @@ function installSnippet(tab, tenant, latestRawKey) {
   ].join('\n');
 }
 
+// GÜVENLİK: AI promptuna gerçek edge anahtarını GÖMME — üçüncü taraf bir AI'a
+// (Claude/Cursor/ChatGPT) sır sızdırmamak için yer tutucu bırakılır.
+const AI_PROMPT_EDGE_KEY_PLACEHOLDER = '<panelden-aldığın-edge-anahtarı>';
+
+// "AI asistanına kurdur" (RoiGeo fikri): kullanıcının Claude/Cursor/ChatGPT'ye
+// yapıştırıp injector kurulumunu yaptırabileceği, yönteme özel hazır Türkçe prompt.
+function aiSetupPrompt(tab, tenant) {
+  const apiBase = location.origin;
+  const methodLabel = { wordpress: 'WordPress', cloudflare: 'Cloudflare Worker', manual: 'manuel (server-side)' }[tab] || 'manuel';
+  const lines = [
+    `Bir GEO SaaS "injector" kurulumunu ${methodLabel} yöntemiyle yapmana ihtiyacım var. Aşağıdaki bilgilerle adım adım rehberlik et ve gerektiğinde kod/komut yaz.`,
+    '',
+    '## Bağlantı bilgileri',
+    `- API adresi: ${apiBase}`,
+    `- Tenant ID: ${tenant.id}`,
+    `- Edge anahtarı: ${AI_PROMPT_EDGE_KEY_PLACEHOLDER}`,
+    '  (Bu bir yer tutucudur. Gerçek değeri GEO SaaS panelindeki "Edge anahtarları" bölümünden ben gireceğim. Anahtarı ASLA herkese açık HTML/JS içine yazma — yalnızca sunucu tarafında kullan.)',
+    '',
+    '## Edge API sözleşmesi',
+    'İki endpoint var; ikisi de "x-edge-key" HTTP header\'ı ile kimlik doğrular (anahtar yoksa/yanlışsa 401 döner):',
+    `- GET ${apiBase}/api/v1/edge/assets/${tenant.id}`,
+    '  → JSON döner; "scriptBlock" alanı sayfanın <head>\'ine eklenecek hazır JSON-LD bloğudur.',
+    `- GET ${apiBase}/api/v1/edge/llms-txt/${tenant.id}`,
+    '  → text/markdown döner; /llms.txt ve /.well-known/llms.txt adreslerinden sunulmalı.',
+    'Hızlı doğrulama:',
+    `  curl -H "x-edge-key: ${AI_PROMPT_EDGE_KEY_PLACEHOLDER}" ${apiBase}/api/v1/edge/assets/${tenant.id}`,
+    '  (geçerli anahtar → 200 + scriptBlock; eksik/yanlış anahtar → 401)',
+    '',
+  ];
+
+  if (tab === 'wordpress') {
+    lines.push(
+      '## Yapılacaklar (WordPress)',
+      '1. GEO SaaS panelindeki "WordPress eklentisini indir (.zip)" ile geo-saas-injector.zip dosyasını indir.',
+      '2. WordPress yönetimi > Eklentiler > Yeni Ekle > Eklenti Yükle ile zip\'i kur ve etkinleştir.',
+      '3. Ayarlar > GEO SaaS sayfasını aç ve şu alanları doldur:',
+      `   - API Adresi: ${apiBase}`,
+      `   - Tenant ID: ${tenant.id}`,
+      `   - Edge Anahtarı: ${AI_PROMPT_EDGE_KEY_PLACEHOLDER}`,
+      '   - "Etkin" kutusunu işaretleyip kaydet.',
+      '4. "Bağlantı Durumu" yeşile dönmeli. Eklenti <head>\'e JSON-LD ekler ve /llms.txt adresini sunar.',
+      '5. Doğrula: sitenin /llms.txt adresini aç (markdown künye görünmeli) ve bir sayfanın kaynak kodunda (Sayfa Kaynağını Görüntüle) "GEO SaaS" içeren JSON-LD bloğunu ara.',
+      'Not: Eklenti edge anahtarını sunucu tarafında tutar, HTML\'e sızdırmaz.',
+    );
+  } else if (tab === 'cloudflare') {
+    lines.push(
+      '## Yapılacaklar (Cloudflare Worker)',
+      '1. GEO SaaS panelinden "Worker indir (.js)" ve "wrangler.toml indir" dosyalarını al; ikisini aynı klasöre koy.',
+      `2. wrangler.toml içinde ASSETS_API=${apiBase} ve TENANT_ID=${tenant.id} dolu olmalı (panelden gelen dosyada hazırdır).`,
+      '3. Edge anahtarını secret olarak gir (HTML\'e DEĞİL, secret\'a):',
+      '   wrangler secret put EDGE_KEY',
+      `   (değer olarak ${AI_PROMPT_EDGE_KEY_PLACEHOLDER} gir)`,
+      '4. wrangler deploy',
+      '5. Worker\'ı sitenin alan adına route et (Cloudflare panosu > Workers Routes / Triggers).',
+      '6. Doğrula: /llms.txt açılmalı; bir HTML sayfanın kaynağında scriptBlock (JSON-LD) ve llms.txt link etiketi görünmeli.',
+      'Worker mantığı: origin HTML yanıtına HTMLRewriter ile <head> içine scriptBlock + llms.txt link\'i eklenir; /llms.txt ve /.well-known/llms.txt için edge\'den markdown sunulur; yanıtlar ~300 sn cache\'lenir.',
+    );
+  } else {
+    lines.push(
+      '## Yapılacaklar (Manuel / server-side)',
+      '1. Backend\'inde (tema include\'u veya kendi katmanın) server-side olarak edge API\'yi çağır:',
+      '   - Edge anahtarını ortam değişkeninde tut (ör. GEO_SAAS_EDGE_KEY); kaynak koda veya client-side HTML\'e GÖMME.',
+      `   - GET ${apiBase}/api/v1/edge/assets/${tenant.id} (x-edge-key header ile) çağır; dönen JSON\'daki scriptBlock\'u sayfanın <head>\'ine bas.`,
+      `   - /llms.txt ve /.well-known/llms.txt istekleri için GET ${apiBase}/api/v1/edge/llms-txt/${tenant.id} çıktısını text/markdown olarak döndür.`,
+      '2. Sayfanın <head>\'ine llms.txt link etiketi ekle:',
+      '   <link rel="alternate" type="text/markdown" href="/llms.txt" title="llms.txt">',
+      '3. Edge yanıtlarını kısa süreli (ör. 300 sn) cache\'le; edge erişilemezse sayfayı BOZMA (scriptBlock yoksa hiçbir şey ekleme — graceful).',
+      '4. Doğrula:',
+      `   curl -H "x-edge-key: ${AI_PROMPT_EDGE_KEY_PLACEHOLDER}" ${apiBase}/api/v1/edge/assets/${tenant.id}`,
+      '   200 + scriptBlock dönmeli; site /llms.txt açılmalı; sayfa kaynağında JSON-LD görünmeli.',
+      'GÜVENLİK: Edge anahtarı yalnızca server-side kullanılır; tarayıcıya/HTML\'e asla yazma.',
+    );
+  }
+
+  lines.push(
+    '',
+    'Adımları sırayla uygula. Bir adımda hata/karşılık alırsam tam çıktıyı sana ileteceğim; birlikte çözelim.',
+  );
+  return lines.join('\n');
+}
+
+function aiSetupPromptBox(tab, tenant) {
+  const prompt = aiSetupPrompt(tab, tenant);
+  return `
+    <div class="mt-3 rounded-xl border border-violet-400/20 bg-violet-500/[0.06] p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-sm font-semibold text-violet-200">🤖 AI asistanına kurdur</div>
+          <div class="text-[11px] text-gray-400 mt-1">Bu hazır Türkçe promptu Claude, Cursor veya ChatGPT'ye yapıştırın; kurulumu adım adım sizin için yapsın.</div>
+        </div>
+        <button type="button" class="btn shrink-0 rounded-lg border border-violet-400/30 bg-violet-500/15 px-3 py-2 text-[11px] text-violet-200 hover:bg-violet-500/25" data-copy-value="${esc(prompt)}">Promptu kopyala</button>
+      </div>
+      <div class="text-[11px] text-amber-300/90 mt-2">Güvenlik: prompt edge anahtarınızı İÇERMEZ — yer tutucu (<code>${esc(AI_PROMPT_EDGE_KEY_PLACEHOLDER)}</code>) bırakılır. Gerçek anahtarı üçüncü taraf bir AI'a yapıştırmaktan kaçının; tercihen kurulum sırasında siz girin.</div>
+      <details class="mt-3">
+        <summary class="cursor-pointer text-[11px] text-violet-300 hover:text-violet-200">Promptu önizle</summary>
+        <pre class="mt-2 text-[11px] leading-5 whitespace-pre-wrap break-words bg-black/30 rounded-lg p-3 text-gray-300 border border-white/5 max-h-72 overflow-auto">${esc(prompt)}</pre>
+      </details>
+    </div>`;
+}
+
 function installPanel(tab, tenant, latestRawKey) {
   const apiBase = location.origin;
   const snippet = installSnippet(tab, tenant, latestRawKey);
@@ -3511,6 +3611,7 @@ function installPanel(tab, tenant, latestRawKey) {
       ${downloadBlock}
       <div class="mb-3">${rows}</div>
       <pre class="text-xs leading-5 whitespace-pre-wrap break-words bg-black/30 rounded-lg p-3 text-gray-300 border border-white/5">${esc(snippet)}</pre>
+      ${aiSetupPromptBox(tab, tenant)}
     </div>`;
 }
 
