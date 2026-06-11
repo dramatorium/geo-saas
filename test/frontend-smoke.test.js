@@ -129,6 +129,21 @@ test('tenant dashboard exposes GSC query, page, CTR and Boost routing signals', 
   assert.match(app, /Önce index sorununu çöz; Boost bu sayfaya yönlendirilmez/);
 });
 
+test('tenant dashboard shows a Share-of-Voice table from the existing fair benchmark (no new scan)', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /Ses Payı \(SoV\)/, 'SoV table must exist');
+  assert.match(app, /🏆 Öndesiniz/, 'leading tenant gets a green "Öndesiniz" badge');
+  assert.match(app, /sıradasınız/, 'non-leading tenant shows its rank');
+  assert.match(app, /ses payı %\$\{share\}/, 'each row shows its share of voice');
+  // Fair benchmark verisi: clientScore + competitors[].score (aynı marka-nötr sorgular).
+  assert.match(app, /function sovPanel\(insights\)/);
+  assert.match(app, /insights\??\.competitors/, 'SoV must reuse the benchmark competitor scores');
+  assert.match(app, /AYNI marka-nötr sorgularda/, 'SoV must state the fair-benchmark basis');
+  assert.match(app, /bu tablo yeni tarama yapmaz/, 'SoV must not trigger a new scan');
+  // SoV paneli kendi başına tarama tetiklemez (yalnız scanBtn /scan çağırır).
+  assert.doesNotMatch(app, /sovPanel[\s\S]{0,400}\/scan/, 'SoV panel must not call the scan endpoint');
+});
+
 test('tenant dashboard showcases citation sources (AI shows these, not you) + query gaps', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /Alıntı kaynakları/);

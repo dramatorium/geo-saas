@@ -2207,6 +2207,51 @@ async function renderQueryManager(id) {
   paint();
 }
 
+// Ses Payı (SoV) tablosu (Visby fikri): tenant + rakipler AYNI marka-nötr
+// sorgularda skorlanır (fair benchmark). YALNIZ mevcut son benchmark'ı kullanır —
+// YENİ tarama tetiklemez. Veri eksikse (tenant skoru yok / skorlu rakip yok) gizli.
+function sovPanel(insights) {
+  const you = typeof insights?.clientScore === 'number' ? insights.clientScore : null;
+  const rivals = (insights?.competitors || [])
+    .filter((c) => typeof c.score === 'number')
+    .map((c) => ({ name: c.name, score: c.score, isYou: false }));
+  if (you === null || !rivals.length) return '';
+
+  const yourName = insights?.tenant?.name || '';
+  const participants = [{ name: yourName, score: you, isYou: true }, ...rivals]
+    .sort((a, b) => b.score - a.score);
+  const total = participants.reduce((sum, p) => sum + Math.max(0, p.score), 0);
+  const topRivalScore = Math.max(...rivals.map((r) => r.score));
+  const leading = you > 0 && you >= topRivalScore; // öndeyken (veya zirvede berabere) yeşil rozet
+  const yourRank = participants.findIndex((p) => p.isYou) + 1;
+  const avgRival = typeof insights?.avgCompetitorScore === 'number' ? insights.avgCompetitorScore : null;
+
+  const rows = participants.map((p) => {
+    const share = total > 0 ? Math.round((Math.max(0, p.score) / total) * 100) : 0;
+    return `<div class="py-2">
+      <div class="flex items-center justify-between gap-3 text-sm">
+        <span class="${p.isYou ? 'text-cyan-200 font-semibold' : 'text-gray-300'} truncate">${p.isYou ? 'Siz' : esc(p.name)}${p.isYou && yourName ? ` <span class="text-[11px] text-gray-500 font-normal">· ${esc(yourName)}</span>` : ''}</span>
+        <span class="shrink-0 ${p.isYou ? 'text-cyan-200' : 'text-gray-400'}">${pct(p.score)} <span class="text-[11px] text-gray-500">· ses payı %${share}</span></span>
+      </div>
+      <div class="h-1.5 rounded bg-white/5 overflow-hidden mt-1"><div class="h-full ${p.isYou ? 'bg-cyan-400/80' : 'bg-gray-500/50'}" style="width:${Math.max(2, share)}%"></div></div>
+    </div>`;
+  }).join('');
+
+  return `<section class="glass rounded-2xl p-5 mb-6 border ${leading ? 'border-emerald-400/25' : 'border-white/10'}">
+    <div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
+      <div>
+        <div class="text-sm font-semibold text-white">Ses Payı (SoV)</div>
+        <div class="text-xs text-gray-500 mt-1">Siz ve rakipleriniz AYNI marka-nötr sorgularda ölçülür. Siz %${Math.round(you)}${avgRival !== null ? ` · Rakip ort. %${Math.round(avgRival)}` : ''}.</div>
+      </div>
+      ${leading
+        ? '<span class="text-[11px] rounded border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 px-2 py-1 whitespace-nowrap">🏆 Öndesiniz</span>'
+        : `<span class="text-[11px] rounded border border-white/10 bg-white/5 text-gray-300 px-2 py-1 whitespace-nowrap">${yourRank}. sıradasınız</span>`}
+    </div>
+    <div class="divide-y divide-white/5">${rows}</div>
+    <div class="text-[10px] text-gray-600 mt-3">Ses payı = bu sorgulardaki toplam görünürlük içindeki göreli payınız. Görünürlük oranları son tamamlanmış taramadan gelir; bu tablo yeni tarama yapmaz.</div>
+  </section>`;
+}
+
 async function renderTenant(id) {
   id = String(id).split(/[?#]/)[0];
   const gscReturn = routeParams().get('gsc');
@@ -2277,6 +2322,8 @@ async function renderTenant(id) {
     ${measurementCoveragePanel(insights?.measurement)}
 
     ${pilotPanel(pilotReport)}
+
+    ${sovPanel(insights)}
 
     <div id="aiTrafficPanel"></div>
     <div id="aiCrawlersPanel"></div>
