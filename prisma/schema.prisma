@@ -102,6 +102,7 @@ model Tenant {
   trackedQueries          String[]     @default([]) // marka-nötr Türkçe atıf sorguları (LLM üretir, stabil)
   queryWeights            Json?        // {sorgu: ağırlık} — skorda görece önem; yoksa/eksikse 1.0
   queryVersions           Json?        // sorgu seti snapshot geçmişi: [{version, queries, weights, savedAt, note}]
+  queryFunnelMap          Json?        // {sorgu: "problem"|"comparison"|"brand"} — satın alma hunisi etiketi (#4; LLM üretimde, heuristik backfill)
   llmsTxtContent          String?      @db.Text
   semanticSimilarityScore Float?
   sentimentScore          Float?

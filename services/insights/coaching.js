@@ -1,5 +1,6 @@
 import env from '../../config/env.js';
 import { buildSourceGapAnalysis } from '../citation/sourceGap.js';
+import { buildFunnelBreakdown } from '../citation/queryFunnel.js';
 
 const LOW_VISIBILITY_THRESHOLD = 25;
 const QUERY_FAIL_THRESHOLD = 0.34;
@@ -136,6 +137,17 @@ export function buildCitationCoaching({
     .slice(0, 5);
   const topCompetitors = topCompetitorsFromMetric(metric, competitors);
   const sourceGap = buildSourceGapAnalysis({ metric, tenant, competitors });
+  // Sorgu hunisi (#4): hangi satın alma aşamasında görünmüyorsun? Kalıcı LLM
+  // etiketi (Tenant.queryFunnelMap) varsa onu, yoksa heuristiği kullanır (saf).
+  let funnelDomain = '';
+  try { funnelDomain = new URL(tenant?.url).hostname.replace(/^www\./, ''); } catch { /* url yok/bozuk */ }
+  const funnel = buildFunnelBreakdown({
+    trackedQueries: asArray(tenant?.trackedQueries),
+    queryStats,
+    funnelMap: tenant?.queryFunnelMap,
+    brandName: tenant?.name,
+    domain: funnelDomain,
+  });
   const reasons = [];
   const actions = [];
 
@@ -436,6 +448,7 @@ export function buildCitationCoaching({
       score: item.score,
       totalRuns: item.totalRuns,
       topCompetitors: item.topCompetitors,
+      funnelStage: funnel.stageByQuery[item.query] || null,
     })),
     winningQueries: winningQueries.map((item) => ({
       query: item.query,
@@ -443,6 +456,7 @@ export function buildCitationCoaching({
       totalRuns: item.totalRuns,
     })),
     sourceGap,
+    funnel,
   };
 }
 

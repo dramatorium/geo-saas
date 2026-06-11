@@ -3034,6 +3034,54 @@ function wireContentDrafts(tenantId) {
   });
 }
 
+// Sorgu hunisi (#4): problem → karşılaştırma → marka. Hangi satın alma
+// aşamasında görünmediğini gösterir; aşamaya uygun içerik aksiyonu önerir.
+const FUNNEL_TONE = {
+  good: 'text-emerald-300',
+  warning: 'text-amber-300',
+  critical: 'text-red-300',
+  info: 'text-gray-500',
+};
+const FUNNEL_STAGE_CHIP = {
+  problem: { label: 'problem', cls: 'bg-sky-500/10 text-sky-300 border-sky-500/30' },
+  comparison: { label: 'karşılaştırma', cls: 'bg-violet-500/10 text-violet-300 border-violet-500/30' },
+  brand: { label: 'marka', cls: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' },
+};
+
+function funnelStageChip(stage) {
+  const meta = FUNNEL_STAGE_CHIP[stage];
+  if (!meta) return '';
+  return ` <span class="text-[10px] rounded border px-1.5 py-px align-middle ${meta.cls}">${meta.label}</span>`;
+}
+
+function funnelPanelHtml(funnel) {
+  const stages = Array.isArray(funnel?.stages) ? funnel.stages : [];
+  if (!stages.length) return '';
+  const rows = stages.map((s) => {
+    const chip = FUNNEL_STAGE_CHIP[s.stage] || FUNNEL_STAGE_CHIP.comparison;
+    const tone = FUNNEL_TONE[s.tone] || FUNNEL_TONE.info;
+    const score = s.avgVisibility === null || s.avgVisibility === undefined
+      ? '<span class="text-gray-600">—</span>'
+      : `<span class="${tone} font-semibold">%${Math.round(s.avgVisibility)}</span>`;
+    const counts = s.queryCount
+      ? `${s.queryCount} sorgu${s.failingCount ? ` · <span class="text-red-300">${s.failingCount} zayıf</span>` : ''}`
+      : 'sorgu yok';
+    return `<div class="rounded-lg border border-white/5 bg-black/20 px-3 py-2">
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span><span class="text-[10px] rounded border px-1.5 py-px ${chip.cls}">${chip.label}</span> <span class="text-gray-500 text-[11px]">${esc(s.description || '')}</span></span>
+        <span class="shrink-0">${score}</span>
+      </div>
+      <div class="text-[11px] text-gray-500 mt-1">${counts}</div>
+      ${s.advice ? `<div class="text-[11px] text-cyan-200/90 mt-1.5">→ ${esc(s.advice)}</div>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="mt-4">
+    <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Sorgu hunisi · görünürlük aşaması</div>
+    <div class="space-y-1.5">${rows}</div>
+    ${funnel.note ? `<div class="text-[10px] text-gray-600 mt-2">${esc(funnel.note)}</div>` : ''}
+  </div>`;
+}
+
 function coachingPanel(coaching) {
   actionPayloads.clear();
   if (!coaching) return '';
@@ -3064,12 +3112,14 @@ function coachingPanel(coaching) {
         <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">En zayıf sorgular</div>
         <div class="space-y-1.5">
           ${failing.slice(0, 4).map((item) => `<div class="flex items-center justify-between gap-3 text-xs">
-            <span class="text-gray-300 truncate">${esc(item.query)}</span>
+            <span class="text-gray-300 truncate">${esc(item.query)}${funnelStageChip(item.funnelStage)}</span>
             <span class="text-red-300 shrink-0">%${Math.round(item.score || 0)}</span>
           </div>`).join('')}
         </div>
       </div>`
     : '';
+
+  const funnelSection = funnelPanelHtml(coaching.funnel);
 
   const renderActionCard = (action, index) => {
     const meta = priorityMeta(action.priority);
@@ -3123,6 +3173,7 @@ function coachingPanel(coaching) {
       </div>
       <div class="space-y-2">${reasonCards}</div>
       ${failingRows}
+      ${funnelSection}
     </div>
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">

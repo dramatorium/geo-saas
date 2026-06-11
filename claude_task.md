@@ -49,7 +49,7 @@ Boost ekosistemi (kanıt katmanı — KRİTİK farklılaştırıcı):
 
 Codex'in (paralel) işi — incelendi + deploy edildi: content-monitor (site değişince oto-boost), sitemap-tabanlı çok-sayfa çıkarma, **içerik üretimi** (`services/content/contentDrafts.js`), kaynak-boşluk analizi (`services/citation/sourceGap.js`), GSC Search Analytics.
 
-**Test: 171 → 401, hepsi yeşil.** (Son: AI-kaynaklı trafik atfı +33, içerik rakip-boşluk hedefleme +2, WP sunucu-taraflı yayıncı +7 [Codex], AI tarayıcı izleme +10.)
+**Test: 171 → 412, hepsi yeşil.** (Son: AI-kaynaklı trafik atfı +33, içerik rakip-boşluk hedefleme +2, WP sunucu-taraflı yayıncı +7 [Codex], AI tarayıcı izleme +10, sorgu hunisi +11.)
 
 ---
 
@@ -69,8 +69,8 @@ Eklenecekler (öncelik sırası):
 1. **✅ AI-kaynaklı trafik atfı — CANLI** (commit `15e696a`, CI yeşil, `/api/v1/edge/visit` 401 doğrulandı; migration startup'ta uygulandı). `services/attribution/{aiReferrers,aiTraffic}.js` + `POST /api/v1/edge/visit/:tenantId` (x-edge-key) + `GET /api/v1/insights/:id/ai-traffic` + `AiReferralHit` modeli/migration (`20260611160000_add_ai_referral_hits`) + tenant detayında tembel `aiTrafficPanel` + WP eklentisi **v1.6.0** (`template_redirect` non-blocking beacon; 3 zip `public/downloads/` dahil yeniden derlendi). Motoru SUNUCU Referer host'undan belirler (istemci etiketine güvenmez); GİZLİLİK: IP/UA/tam referrer yok, yalnız motor+path+host. AI Overviews (google.com)/Bing Copilot (bing.com) host-ayrıştırılamaz → yanlış-pozitif olmasın diye bilinçli SAYILMAZ.
 2. **✅ İçerik üretimi (boşluk → DOLDUR) — CANLI** (commit `e0aff64`) — konu seçimi rakip-boşluğa göre (tier 2>1>0, fail-rate fallback), `evidence.gap` + "🎯 Rakip boşluğu" rozeti. Ayrıca Codex'in WP sunucu-taraflı yayıncısı (`WpConnection` + `wordpressPublisher.js` + haftalık autopilot) aynı commit'te canlıya çıktı.
 3. **✅ AI crawler izleme — KODLANDI** (backend Codex `e0aff64` + WP eklentisi v1.7.0 & panel & 10 test bu oturumda): `services/attribution/aiCrawlers.js` UA sınıflandırıcı (genel Googlebot SAYILMAZ), `AiCrawlHit`, `POST /api/v1/edge/crawl/:tenantId`, `GET /insights/:tenantId/ai-crawlers`, tenant detayında `aiCrawlersPanel` (anlık çekim = en güçlü öncü sinyal). Eklenti beacon'ı `template_redirect` öncelik 0 → /llms.txt + robots.txt çekimleri de yakalanır. UA beyandır (taklit edilebilir) — panelde böyle etiketli. Müşteri sitesinde **v1.7.0 zip güncellemesi gerekir**.
-4. **🟢 Sorgu hunisi sınıflaması** (problem→karşılaştırma→marka) — yok.
-(Odak dışı: Shopify/Merchant Center/Ahrefs/ChatGPT Ads — TR KOBİ B2B'den uzak.)
+4. **✅ Sorgu hunisi sınıflaması** (problem→karşılaştırma→marka) — `services/citation/queryFunnel.js`, `Tenant.queryFunnelMap`, coaching `funnel` bloğu + panel.
+(Shopify/Merchant Center/Ahrefs/ChatGPT Ads/e-ticaret: ileride değerlendirilecek — TR KOBİ B2B odağı önce.)
 
 ---
 
@@ -131,4 +131,4 @@ console.log("ok"); await prisma.$disconnect();'
 ## 10) Hemen sıradaki iş
 **#1 + #2 + WP yayıncı + crawler backend CANLI** (commit'ler `15e696a`, `e0aff64`). **#3 (AI crawler izleme — eklenti v1.7.0 + panel + testler) bu oturumda tamamlandı.** **Hatırlatma:** AI-trafik beacon'ı v1.6.0+, crawler beacon'ı **v1.7.0+** eklenti ister (paneldeki indirme = `public/downloads/geo-saas-injector.zip` — derli). Sayfa cache'i (LiteSpeed vb.) PHP'yi atlarsa beacon o istekte çalışmaz — sayım alt-sınırdır, üst değil (dürüst sunum).
 
-**Sonra (feature backlog):** #4 sorgu hunisi sınıflaması (problem→karşılaştırma→marka) — yok. **Ama asıl darboğaz TİCARİ (bkz. §7):** gerçek bir TR pilotunu uçtan uca kanıtla — site ekle → boost → injector kur → "Şimdi doğrula" → DEPLOYED → 1 hafta sonra VERIFIED; AI-trafik + AI-tarayıcı panelleri de gerçek veri gösterebilir (kanıt zinciri: tarama → atıf → ziyaret).
+**Sonra (feature backlog):** #4 sorgu hunisi sınıflaması — **✅ TAMAM** (`queryFunnel.js` saf heuristik + üretimde LLM etiketi `Tenant.queryFunnelMap`'e kalıcı + eski tenant'a ücretsiz heuristik backfill + coaching `funnel` bloğu + panelde huni bölümü/aşama çipleri; brand aşaması marka-nötr invaryant gereği tracked'da boş — panelde dürüst not). Shopify / Merchant Center / Ahrefs / ChatGPT Ads / e-ticaret: **ileride değerlendirilecek** (kullanıcı 2026-06-11: "bunlar içinde bir şeyler yaparız") — şimdilik TR KOBİ B2B odağı bozulmasın. **Ama asıl darboğaz TİCARİ (bkz. §7):** gerçek bir TR pilotunu uçtan uca kanıtla — site ekle → boost → injector kur → "Şimdi doğrula" → DEPLOYED → 1 hafta sonra VERIFIED; AI-trafik + AI-tarayıcı panelleri de gerçek veri gösterebilir (kanıt zinciri: tarama → atıf → ziyaret).

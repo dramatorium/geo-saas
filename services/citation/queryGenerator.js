@@ -21,6 +21,7 @@
 import prisma from '../db/prisma.js';
 import { generateAll } from '../llm/generate.js';
 import { detectLocation } from '../analytics/discoveryEngine.js';
+import { classifyQueriesFunnel, heuristicFunnelMap } from './queryFunnel.js';
 import logger from '../logger.js';
 
 const MAX_QUERIES = 5;
@@ -146,16 +147,33 @@ export async function generateTrackedQueries(tenant) {
  * Üretip Tenant.trackedQueries'e yazar (onboarding refresh deseni; graceful).
  * Zaten doluysa dokunmaz (stabil zaman serisi) — `force` ile yeniden üretilir.
  * Boş üretimde YAZMAZ (bir sonraki sefer tekrar dener; o ana kadar heuristik).
+ * Huni etiketi (#4): yeni üretimde LLM ile sınıflanır (classifyQueriesFunnel,
+ * heuristik fallback'li); mevcut sorgu setinde etiket eksikse ücretsiz heuristik
+ * backfill yazılır. Etiketler Tenant.queryFunnelMap'te kalıcıdır.
  * @returns {Promise<string[]>} kullanılacak sorgular (yeni üretilen ya da mevcut)
  */
 export async function refreshTenantTrackedQueries(tenantId, { force = false } = {}) {
   try {
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) return [];
-    if (!force && tenant.trackedQueries?.length) return tenant.trackedQueries;
+    const funnelOpts = { brandName: tenant.name, domain: domainOf(tenant.url) };
+    if (!force && tenant.trackedQueries?.length) {
+      if (!tenant.queryFunnelMap || !Object.keys(tenant.queryFunnelMap).length) {
+        // Eski tenant: huni etiketi yok → heuristik backfill (LLM maliyeti yok).
+        await prisma.tenant.update({
+          where: { id: tenantId },
+          data: { queryFunnelMap: heuristicFunnelMap(tenant.trackedQueries, funnelOpts) },
+        });
+      }
+      return tenant.trackedQueries;
+    }
     const queries = await generateTrackedQueries(tenant);
     if (queries.length) {
-      await prisma.tenant.update({ where: { id: tenantId }, data: { trackedQueries: queries } });
+      const { map: queryFunnelMap } = await classifyQueriesFunnel(queries, funnelOpts);
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { trackedQueries: queries, queryFunnelMap },
+      });
     }
     return queries;
   } catch (err) {
