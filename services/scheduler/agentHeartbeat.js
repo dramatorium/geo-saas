@@ -28,6 +28,7 @@ import { sendPilotWeeklyEmail } from '../growth/pilotEmail.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
 import { syncTenantGscIndex } from '../gsc/sync.js';
 import { runTenantBoostVerification } from '../boost/boostVerifier.js';
+import { autoGenerateContentDrafts } from '../content/contentDrafts.js';
 import { withLock } from '../queue/distributedLock.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
@@ -115,6 +116,10 @@ export async function runWeeklyHeartbeat() {
       // Boost kanıtı: önceki boost'ların canlı dağıtımını doğrula (GENERATED→
       // DEPLOYED) ve 7g+ olanların etkisini ölç (DEPLOYED→VERIFIED). Asla fırlatmaz.
       await runTenantBoostVerification(tenant.id);
+      // "Autopilot" içerik hattı: onay kuyruğu boşsa taze taramadaki en zayıf
+      // sorgular için yeni grounded taslaklar üret — yayın her zaman insan
+      // onayından geçer (panel/WP'de tek tık onayla-yayınla). Asla fırlatmaz.
+      await autoGenerateContentDrafts(tenant.id);
       await generateWeeklyReport(tenant.id);
       // Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
       // Asla fırlatmaz (mailer fallback + iç try/catch).

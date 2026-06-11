@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
 import {
   approveContentDraft,
+  autoGenerateContentDrafts,
   generateTenantContentDrafts,
 } from '../services/content/contentDrafts.js';
+import { AppError } from '../middleware/errorHandler.js';
 import {
   edgeContentDraftPublishedHandler,
   edgeContentDraftsHandler,
@@ -159,6 +161,71 @@ test('edge API yalnız onaylı taslağı WordPress’e açar ve yayın durumunu 
     method: 'GET',
   }), afterPublish);
   assert.deepEqual(afterPublish.body.drafts, []);
+});
+
+test('autopilot üretim onay bekleyen kuyruğu ezmez', async () => {
+  prisma.__seed('contentDraft', [{
+    id: 'pending_draft',
+    tenantId: TENANT_ID,
+    status: 'APPROVED',
+    targetQuery: 'q',
+    title: 't',
+    h2: 'h',
+    shortAnswer: 'a',
+    faqItems: [],
+    contentHtml: '<p>a</p>',
+  }]);
+  let called = false;
+  const result = await autoGenerateContentDrafts(TENANT_ID, {
+    generateFn: async () => {
+      called = true;
+      return [];
+    },
+  });
+  assert.equal(called, false);
+  assert.equal(result.generated, 0);
+  assert.match(result.skipped, /onay bekliyor/);
+  assert.equal((await prisma.contentDraft.findUnique({ where: { id: 'pending_draft' } })).status, 'APPROVED');
+});
+
+test('autopilot kuyruk boşken üretir; yayınlanmış/arşivli taslaklar engellemez', async () => {
+  prisma.__seed('contentDraft', [{
+    id: 'published_draft',
+    tenantId: TENANT_ID,
+    status: 'PUBLISHED',
+    targetQuery: 'q',
+    title: 't',
+    h2: 'h',
+    shortAnswer: 'a',
+    faqItems: [],
+    contentHtml: '<p>a</p>',
+  }]);
+  const result = await autoGenerateContentDrafts(TENANT_ID, {
+    generateFn: async (tenantId) => {
+      assert.equal(tenantId, TENANT_ID);
+      return [{ id: 'new_1' }, { id: 'new_2' }];
+    },
+  });
+  assert.equal(result.generated, 2);
+  assert.equal(result.skipped, null);
+});
+
+test('autopilot beklenen 409 dahil hiçbir hatada fırlatmaz (heartbeat güvenli)', async () => {
+  const expected = await autoGenerateContentDrafts(TENANT_ID, {
+    generateFn: async () => {
+      throw new AppError('Taslak üretilecek başarısız sorgu bulunamadı.', 409);
+    },
+  });
+  assert.equal(expected.generated, 0);
+  assert.match(expected.skipped, /başarısız sorgu/);
+
+  const unexpected = await autoGenerateContentDrafts(TENANT_ID, {
+    generateFn: async () => {
+      throw new Error('LLM sağlayıcısı kapalı');
+    },
+  });
+  assert.equal(unexpected.generated, 0);
+  assert.match(unexpected.skipped, /LLM sağlayıcısı kapalı/);
 });
 
 test('onaysız taslak yayınlandı olarak işaretlenemez', async () => {

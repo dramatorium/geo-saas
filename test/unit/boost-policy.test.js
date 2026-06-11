@@ -28,6 +28,30 @@ test('stop-loss: önceki boost KÖTÜLEŞTİRDİ → engelle + rollback öner', 
   assert.ok(r.cooldownUntil);
 });
 
+test('stop-loss cooldown süresi dolunca kalıcı engel oluşturmaz', () => {
+  const r = evaluateBoostPolicy({
+    targetQueries: ['q1'],
+    recentRuns: [run({ id: 'b1', createdAt: daysAgo(31), impact: { verdict: 'worse' } })],
+    now: NOW,
+  });
+  assert.equal(r.allow, true);
+  assert.equal(r.reason, 'cooldown_elapsed');
+});
+
+test('kötüleşen boost zaten rollback edildiyse tekrar rollback önermez', () => {
+  const r = evaluateBoostPolicy({
+    targetQueries: ['q1'],
+    recentRuns: [
+      run({ id: 'b1', createdAt: daysAgo(10), impact: { verdict: 'worse' } }),
+      run({ id: 'rb1', source: 'ROLLBACK', rolledBackFromId: 'b1', createdAt: daysAgo(9) }),
+    ],
+    now: NOW,
+  });
+  assert.equal(r.allow, false);
+  assert.equal(r.reason, 'previous_worse');
+  assert.equal(r.suggestRollback, undefined);
+});
+
 test('etkisiz (flat) yakın strateji → engelle', () => {
   const r = evaluateBoostPolicy({ targetQueries: ['q1'], recentRuns: [run({ createdAt: daysAgo(5), impact: { verdict: 'flat' } })], now: NOW });
   assert.equal(r.allow, false);
@@ -54,12 +78,19 @@ test('eski değerlendirilmemiş boost (cooldown geçti) → izin', () => {
 
 test('expansion: başarılı stratejiyi benzer sorguya genişletir', () => {
   const out = expansionCandidates({
-    verifiedRuns: [{ id: 'r1', impact: { verdict: 'improved' }, targetQueries: ['en iyi rize çiçekçi'] }],
+    verifiedRuns: [{
+      id: 'r1',
+      impact: { verdict: 'improved' },
+      targetQueries: ['en iyi rize çiçekçi'],
+      context: { strategistKeywords: ['aynı gün çiçek'], focusTopics: ['kurumsal teslimat'] },
+    }],
     trackedQueries: ['rize çiçek siparişi', 'istanbul oto kiralama'],
   });
   assert.equal(out.length, 1);
   assert.equal(out[0].query, 'rize çiçek siparişi');
   assert.equal(out[0].fromRunId, 'r1');
+  assert.deepEqual(out[0].strategistKeywords, ['aynı gün çiçek']);
+  assert.deepEqual(out[0].focusTopics, ['kurumsal teslimat']);
 });
 
 test('expansion: zaten boost edilmiş sorgu hariç', () => {

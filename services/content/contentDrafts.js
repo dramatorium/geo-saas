@@ -3,6 +3,7 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { extractSiteContent } from '../boost/semanticExtractor.js';
 import { latestCompleteMetric } from '../citation/measurement.js';
 import { generate } from '../llm/generate.js';
+import logger from '../logger.js';
 
 const MAX_DRAFTS = 3;
 const MAX_SOURCE_TEXT = 16_000;
@@ -259,6 +260,35 @@ export async function generateTenantContentDrafts(tenantId, {
   return created.map((draft) => publicDraft(draft));
 }
 
+/**
+ * Haftalık ajan için "autopilot" taslak üretimi — onay kapısı korunarak.
+ *
+ * Yalnız aktif (DRAFT/APPROVED) taslak KALMAMIŞSA üretir: onay bekleyen kuyruğu
+ * asla ezmez (generateTenantContentDrafts yeni üretimde eski aktifleri arşivler).
+ * Tamamlanmış tarama / başarısız sorgu yokluğu (409) sessiz beklenen durumdur;
+ * hiçbir hata fırlatılmaz — heartbeat'i durduramaz.
+ */
+export async function autoGenerateContentDrafts(tenantId, {
+  generateFn = generateTenantContentDrafts,
+} = {}) {
+  try {
+    const existing = await prisma.contentDraft.findMany({ where: { tenantId } });
+    const activeCount = existing.filter((draft) => ACTIVE_STATUSES.has(draft.status)).length;
+    if (activeCount > 0) {
+      return { generated: 0, skipped: 'aktif taslaklar onay bekliyor' };
+    }
+    const drafts = await generateFn(tenantId);
+    logger.info('[drafts] haftalık autopilot taslakları üretildi', { tenantId, count: drafts.length });
+    return { generated: drafts.length, skipped: null };
+  } catch (err) {
+    const expectedSkip = err instanceof AppError && err.statusCode === 409;
+    if (!expectedSkip) {
+      logger.warn('[drafts] haftalık autopilot taslak üretimi atlandı', { tenantId, error: err.message });
+    }
+    return { generated: 0, skipped: err.message };
+  }
+}
+
 export async function approveContentDraft(tenantId, draftId, approvedById = null) {
   const draft = await prisma.contentDraft.findUnique({ where: { id: draftId } });
   if (!draft || draft.tenantId !== tenantId) throw new AppError('İçerik taslağı bulunamadı.', 404);
@@ -299,6 +329,7 @@ export async function markContentDraftPublished(tenantId, draftId, { wpPostId, w
 
 export default {
   generateTenantContentDrafts,
+  autoGenerateContentDrafts,
   listTenantContentDrafts,
   approveContentDraft,
   markContentDraftPublished,

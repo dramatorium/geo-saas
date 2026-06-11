@@ -25,10 +25,19 @@ const CONTENT_GAP_THRESHOLD = env.CONTENT_GAP_THRESHOLD;
  * için AnomalyLog'a (INFO) yazar. Stratejist yoksa/başarısızsa eski kurallı
  * (rastgele varyasyonlu) re-boost'a düşer.
  */
-async function strategicReboost(tenantId, reason, extra = {}) {
+function mergeUnique(...lists) {
+  return [...new Set(lists.flat().filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim()))].slice(0, 8);
+}
+
+export async function strategicReboost(tenantId, reason, extra = {}, {
+  prismaClient = prisma,
+  strategist = decideStrategy,
+  enqueueBoost = enqueueAssetGeneration,
+  now = () => new Date(),
+} = {}) {
   let strategy = null;
   try {
-    strategy = await decideStrategy(tenantId);
+    strategy = await strategist(tenantId);
   } catch {
     strategy = null;
   }
@@ -39,7 +48,7 @@ async function strategicReboost(tenantId, reason, extra = {}) {
     context.targetQueries = strategy.targetQueries;
     context.targetPages = strategy.targetPages;
     context.diagnosis = strategy.diagnosis;
-    await prisma.anomalyLog
+    await prismaClient.anomalyLog
       .create({
         data: {
           tenantId,
@@ -57,13 +66,22 @@ async function strategicReboost(tenantId, reason, extra = {}) {
   let trackedQueries = [];
   try {
     [recentRuns, trackedQueries] = await Promise.all([
-      prisma.boostRun.findMany({
+      prismaClient.boostRun.findMany({
         where: { tenantId },
         orderBy: { createdAt: 'desc' },
         take: 20,
-        select: { id: true, targetQueries: true, source: true, status: true, impact: true, createdAt: true },
+        select: {
+          id: true,
+          targetQueries: true,
+          source: true,
+          status: true,
+          impact: true,
+          context: true,
+          rolledBackFromId: true,
+          createdAt: true,
+        },
       }),
-      prisma.tenant.findUnique({ where: { id: tenantId }, select: { trackedQueries: true } }).then((t) => t?.trackedQueries || []),
+      prismaClient.tenant.findUnique({ where: { id: tenantId }, select: { trackedQueries: true } }).then((t) => t?.trackedQueries || []),
     ]);
   } catch (err) {
     logger.warn('[trend] boost geçmişi okunamadı (cooldown atlandı)', { tenantId, error: err.message });
@@ -72,11 +90,12 @@ async function strategicReboost(tenantId, reason, extra = {}) {
   const policyTargets = Array.isArray(context.targetQueries) && context.targetQueries.length
     ? context.targetQueries
     : trackedQueries;
-  const policy = evaluateBoostPolicy({ targetQueries: policyTargets, recentRuns });
+  const evaluatedAt = now();
+  const policy = evaluateBoostPolicy({ targetQueries: policyTargets, recentRuns, now: evaluatedAt });
   if (!policy.allow) {
     logger.info('[trend] re-boost atlandı (cooldown/stop-loss)', { tenantId, policyReason: policy.reason, cooldownUntil: policy.cooldownUntil });
     if (policy.suggestRollback) {
-      await prisma.anomalyLog
+      await prismaClient.anomalyLog
         .create({
           data: {
             tenantId,
@@ -96,11 +115,28 @@ async function strategicReboost(tenantId, reason, extra = {}) {
     if (expand.length) {
       context.expandedQueries = expand.map((e) => e.query);
       context.targetQueries = [...new Set([...context.targetQueries, ...context.expandedQueries])].slice(0, 8);
+      context.strategistKeywords = mergeUnique(
+        context.strategistKeywords || [],
+        expand.flatMap((item) => item.strategistKeywords)
+      );
+      context.focusTopics = mergeUnique(
+        context.focusTopics || [],
+        expand.flatMap((item) => item.focusTopics)
+      );
+      context.expansionSources = expand.map((item) => ({
+        query: item.query,
+        basedOnQuery: item.basedOnQuery,
+        fromRunId: item.fromRunId,
+      }));
       logger.info('[trend] başarılı strateji benzer sorgulara genişletildi', { tenantId, added: context.expandedQueries });
     }
   }
 
-  await enqueueAssetGeneration({ tenantId, variation: true, source: 'AUTO_REBOOST', context });
+  context.boostPolicy = {
+    reason: policy.reason,
+    evaluatedAt: evaluatedAt.toISOString(),
+  };
+  await enqueueBoost({ tenantId, variation: true, source: 'AUTO_REBOOST', context });
   return strategy;
 }
 

@@ -9,8 +9,8 @@
  *   - improved → İZİN + başarılı stratejiyi BENZER sorgulara genişlet
  */
 
-const COOLDOWN_DAYS = 14;             // bir boost'u değerlendirip etkisini görmek için min bekleme
-const INEFFECTIVE_COOLDOWN_DAYS = 30; // etkisiz/kötüleşen strateji daha uzun beklesin
+export const COOLDOWN_DAYS = 14;             // bir boost'u değerlendirip etkisini görmek için min bekleme
+export const INEFFECTIVE_COOLDOWN_DAYS = 30; // etkisiz/kötüleşen strateji daha uzun beklesin
 const DAY_MS = 86_400_000;
 
 function normalizeQuery(value) {
@@ -26,6 +26,12 @@ function overlapCount(queries, targetSet) {
 }
 function addDays(date, days) {
   return new Date(new Date(date).getTime() + days * DAY_MS).toISOString();
+}
+function cleanList(value, max = 8) {
+  return [...new Set((Array.isArray(value) ? value : [])
+    .map((item) => String(item || '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean))]
+    .slice(0, max);
 }
 /** Anlamlı (uzun) ortak token sayısı — benzerlik için. */
 function sharedTokens(a, b) {
@@ -45,8 +51,14 @@ function sharedTokens(a, b) {
 export function evaluateBoostPolicy({ targetQueries, recentRuns = [], now = new Date() } = {}) {
   const target = toQuerySet(targetQueries);
   if (!target.size) return { allow: true, reason: 'no_target_queries' };
+  const runs = Array.isArray(recentRuns) ? recentRuns : [];
+  const rolledBackIds = new Set(
+    runs
+      .filter((run) => run?.source === 'ROLLBACK' && run?.rolledBackFromId)
+      .map((run) => run.rolledBackFromId)
+  );
 
-  const overlapping = (Array.isArray(recentRuns) ? recentRuns : [])
+  const overlapping = runs
     .filter((r) => r && r.source !== 'ROLLBACK' && overlapCount(r.targetQueries, target) > 0)
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
@@ -57,8 +69,13 @@ export function evaluateBoostPolicy({ targetQueries, recentRuns = [], now = new 
   const verdict = last.impact && last.impact.verdict;
 
   // 1) Stop-loss: önceki boost görünürlüğü DÜŞÜRDÜ → engelle + rollback öner.
-  if (verdict === 'worse') {
-    return { allow: false, reason: 'previous_worse', suggestRollback: last.id, cooldownUntil: addDays(last.createdAt, INEFFECTIVE_COOLDOWN_DAYS) };
+  if (verdict === 'worse' && ageDays < INEFFECTIVE_COOLDOWN_DAYS) {
+    return {
+      allow: false,
+      reason: 'previous_worse',
+      ...(rolledBackIds.has(last.id) ? {} : { suggestRollback: last.id }),
+      cooldownUntil: addDays(last.createdAt, INEFFECTIVE_COOLDOWN_DAYS),
+    };
   }
   // 2) Etkisiz strateji: anlamlı değişiklik yoktu → aynısını uzun süre tekrar etme.
   if (verdict === 'flat' && ageDays < INEFFECTIVE_COOLDOWN_DAYS) {
@@ -85,13 +102,21 @@ export function expansionCandidates({ verifiedRuns = [], trackedQueries = [], al
 
   for (const run of Array.isArray(verifiedRuns) ? verifiedRuns : []) {
     if (!run || (run.impact && run.impact.verdict !== 'improved')) continue;
+    const strategistKeywords = cleanList(run.context?.strategistKeywords);
+    const focusTopics = cleanList(run.context?.focusTopics);
     for (const winQuery of Array.isArray(run.targetQueries) ? run.targetQueries : []) {
       for (const candidate of tracked) {
         const key = normalizeQuery(candidate);
         if (!key || seen.has(key) || boosted.has(key) || toQuerySet(run.targetQueries).has(key)) continue;
         if (sharedTokens(winQuery, candidate) >= 1) {
           seen.add(key);
-          out.push({ query: candidate, basedOnQuery: winQuery, fromRunId: run.id });
+          out.push({
+            query: candidate,
+            basedOnQuery: winQuery,
+            fromRunId: run.id,
+            strategistKeywords,
+            focusTopics,
+          });
           if (out.length >= maxCandidates) return out;
         }
       }
