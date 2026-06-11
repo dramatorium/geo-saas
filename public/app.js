@@ -2894,8 +2894,12 @@ async function wireActionProgress(tenantId) {
 
 function sourceGapPanel(sourceGap) {
   const gaps = Array.isArray(sourceGap?.gaps) ? sourceGap.gaps.slice(0, 6) : [];
-  const opportunities = Array.isArray(sourceGap?.opportunities) ? sourceGap.opportunities.slice(0, 6) : [];
-  if (!gaps.length && !opportunities.length) return '';
+  // Vitrin (Visby fikri): AI'ın sizi göstermediği sorgularda alıntıladığı
+  // domainlerin birleşik sıralaması — RAKİPLER DAHİL (yalnız fırsat değil).
+  const showcase = (Array.isArray(sourceGap?.sourceDomains) ? sourceGap.sourceDomains : [])
+    .filter((item) => (item.gapCount || 0) > 0)
+    .slice(0, 6);
+  if (!gaps.length && !showcase.length) return '';
   const sourceTypeLabel = {
     competitor: 'Rakip',
     directory: 'Dizin',
@@ -2908,12 +2912,23 @@ function sourceGapPanel(sourceGap) {
   return `<section class="glass rounded-2xl p-5 mb-6 border border-violet-400/15">
     <div class="flex items-start justify-between gap-3 mb-4">
       <div>
-        <div class="text-sm font-semibold text-white">AI kaynak boşluğu</div>
-        <div class="text-xs text-gray-500 mt-1">AI motorlarının sizi göstermediği sorgularda kullandığı rakip, dizin ve otorite kaynakları</div>
+        <div class="text-sm font-semibold text-white">Alıntı kaynakları</div>
+        <div class="text-xs text-gray-500 mt-1">AI seni değil bunları gösteriyor — sizi göstermediği sorgularda alıntıladığı rakip, dizin ve otorite kaynakları.</div>
       </div>
       <span class="text-[11px] rounded bg-violet-500/10 text-violet-300 px-2 py-1 whitespace-nowrap">${sourceGap?.summary?.externalDomains || 0} boşluk domaini · %${Math.round((Number(sourceGap?.summary?.sourceCoverage?.sourceRate) || 0) * 100)} koşu kaynaklı</span>
     </div>
     <div class="grid lg:grid-cols-2 gap-4">
+      <div>
+        <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">AI bunları gösteriyor · alıntı sıralaması</div>
+        <div class="space-y-2">${showcase.map((item) => `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
+          <div class="flex items-start justify-between gap-3">
+            <a href="${esc(item.sampleUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold ${item.type === 'competitor' ? 'text-amber-300' : 'text-violet-300'} break-all">${esc(item.competitorName || item.domain)}</a>
+            <span class="text-[10px] rounded bg-black/30 border border-white/5 px-2 py-0.5 text-gray-300 shrink-0">${item.gapCount}× alıntı</span>
+          </div>
+          <div class="text-[10px] ${item.type === 'competitor' ? 'text-amber-300/90' : 'text-violet-300'} mt-1">${esc(sourceTypeLabel[item.type] || 'Editoryal otorite')}${item.competitorName ? ` · ${esc(item.domain)}` : ''}</div>
+          <div class="text-[11px] text-gray-500 mt-1">${esc((item.gapQueries || item.queries || []).slice(0, 3).join(' · '))}</div>
+        </div>`).join('') || '<div class="text-xs text-gray-500">Alıntı kaynağı henüz tespit edilmedi.</div>'}</div>
+      </div>
       <div>
         <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Sorgu bazlı boşluklar</div>
         <div class="space-y-2">${gaps.map((gap) => `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
@@ -2921,14 +2936,6 @@ function sourceGapPanel(sourceGap) {
           <div class="text-[10px] text-gray-500 mt-1">${gap.evidenceRuns || 1} kaynaklı başarısız koşuda gözlendi</div>
           <div class="mt-2 flex flex-wrap gap-1.5">${(gap.sources || []).slice(0, 5).map((source) => `<a href="${esc(source.uri)}" target="_blank" rel="noopener noreferrer" title="${esc(sourceTypeLabel[source.type] || 'Kaynak')}" class="text-[10px] rounded bg-black/25 border border-white/5 px-2 py-1 ${source.type === 'competitor' ? 'text-amber-300' : 'text-violet-300'}">${esc(source.competitorName || source.domain)} · ${source.count || 1}x</a>`).join('')}</div>
         </div>`).join('') || '<div class="text-xs text-gray-500">Kaynak boşluğu bulunmadı.</div>'}</div>
-      </div>
-      <div>
-        <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Dizin / otorite fırsatları</div>
-        <div class="space-y-2">${opportunities.map((item) => `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
-          <div class="flex items-start justify-between gap-3"><a href="${esc(item.sampleUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-violet-300 break-all">${esc(item.domain)}</a><span class="text-[10px] text-gray-500 shrink-0">${item.gapCount} boşluk seçimi</span></div>
-          <div class="text-[10px] text-violet-300 mt-1">${esc(sourceTypeLabel[item.type] || 'Editoryal otorite')}</div>
-          <div class="text-[11px] text-gray-500 mt-1">${esc((item.gapQueries || item.queries || []).slice(0, 3).join(' · '))}</div>
-        </div>`).join('') || '<div class="text-xs text-gray-500">Bağımsız kaynak fırsatı henüz oluşmadı.</div>'}</div>
       </div>
     </div>
   </section>`;

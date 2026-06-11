@@ -129,13 +129,16 @@ test('tenant dashboard exposes GSC query, page, CTR and Boost routing signals', 
   assert.match(app, /Önce index sorununu çöz; Boost bu sayfaya yönlendirilmez/);
 });
 
-test('tenant dashboard exposes AI source gap and authority opportunities', () => {
+test('tenant dashboard showcases citation sources (AI shows these, not you) + query gaps', () => {
   const app = readFileSync(jsPath, 'utf8');
-  assert.match(app, /AI kaynak boşluğu/);
+  assert.match(app, /Alıntı kaynakları/);
+  assert.match(app, /AI seni değil bunları gösteriyor/, 'showcase must carry the Visby framing');
+  assert.match(app, /AI bunları gösteriyor · alıntı sıralaması/, 'showcase column lists the cited-domain leaderboard');
+  assert.match(app, /\$\{item\.gapCount\}× alıntı/, 'showcase must show per-domain citation count');
+  // Vitrin rakipleri DAHİL eder (sourceDomains, sadece opportunities değil).
+  assert.match(app, /sourceGap\.sourceDomains/, 'showcase must rank from sourceDomains incl. competitors');
   assert.match(app, /Sorgu bazlı boşluklar/);
-  assert.match(app, /Dizin \/ otorite fırsatları/);
   assert.match(app, /kaynaklı başarısız koşuda gözlendi/);
-  assert.match(app, /boşluk seçimi/);
   assert.match(app, /koşu kaynaklı/);
 });
 
