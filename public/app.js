@@ -127,6 +127,22 @@ function downloadTextFile(filename, content, mime = 'text/plain;charset=utf-8') 
   a.remove();
   URL.revokeObjectURL(url);
 }
+async function downloadProtectedFile(path, filename) {
+  const res = await fetch(path, { headers: store.token ? { Authorization: `Bearer ${store.token}` } : {} });
+  if (!res.ok) {
+    let data = null;
+    try { data = await res.json(); } catch { /* binary/error body olabilir */ }
+    throw new Error(data?.message || `İndirme başarısız (HTTP ${res.status})`);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 function bindCopyButtons(root = document) {
   root.querySelectorAll('[data-copy-value]').forEach((btn) => {
     btn.onclick = () => copyText(btn.dataset.copyValue);
@@ -141,6 +157,17 @@ function bindInstallDownloadButtons(root = document) {
         return;
       }
       downloadTextFile(payload.filename, payload.content, payload.mime);
+    };
+  });
+  root.querySelectorAll('[data-protected-download]').forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await downloadProtectedFile(btn.dataset.protectedDownload, btn.dataset.filename || 'download');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+      btn.disabled = false;
     };
   });
 }
@@ -387,7 +414,7 @@ function onboardingWizardShell() {
           <h2 class="text-sm font-semibold text-white">Onboarding Wizard</h2>
           <p class="text-xs text-gray-500 mt-1">Yeni siteyi doğrulayın, işletme profilini netleştirin ve ilk taramayı başlatın.</p>
         </div>
-        <span class="text-[11px] rounded px-2 py-1 w-fit text-cyan-300 bg-cyan-500/10">5 kredi</span>
+        <span class="text-[11px] rounded px-2 py-1 w-fit text-cyan-300 bg-cyan-500/10">Plan kotasına dahil</span>
       </div>
       <div id="onboardingWizard"></div>
     </section>`;
@@ -604,7 +631,7 @@ async function submitOnboardingWizard() {
     toast(err.message, 'error');
   }
   onboardingWizard.loading = false;
-  refreshCredits();
+  refreshPlan();
   renderOnboardingWizard();
 }
 
@@ -711,16 +738,17 @@ function wireOnboardingWizard() {
   $('#wizardReset')?.addEventListener('click', resetOnboardingWizard);
 }
 
-// ───────────────────────── Kredi rozeti ─────────────────────────
-async function refreshCredits() {
+// ───────────────────────── Plan rozeti ─────────────────────────
+async function refreshPlan() {
   if (store.role === 'ADMIN') {
-    const badge = $('#creditBadge');
+    const badge = $('#planBadge');
     if (badge) badge.innerHTML = '<span class="text-amber-300 font-semibold">ADMIN</span>';
     return;
   }
   try {
-    const { workspace } = await api('/api/v1/billing/status');
-    $('#creditBadge').innerHTML = `<span class="text-cyan-300 font-semibold">${workspace.credits}</span> kredi · ${esc(workspace.plan)}`;
+    const { workspace, usage } = await api('/api/v1/billing/status');
+    const remaining = usage?.manualScans?.remaining;
+    $('#planBadge').innerHTML = `<span class="text-cyan-300 font-semibold">${esc(workspace.plan)}</span>${Number.isInteger(remaining) ? ` · ${remaining} tarama kaldı` : ''}`;
   } catch { /* sessiz */ }
 }
 
@@ -965,7 +993,7 @@ async function renderVerifyEmail() {
 
 // ───────────────────────── Görünüm: Dashboard ─────────────────────────
 async function renderDashboard() {
-  chrome(true); refreshCredits();
+  chrome(true); refreshPlan();
   view().innerHTML = `
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-xl font-bold text-white">Siteleriniz</h1>
@@ -1003,7 +1031,18 @@ function paymentStatus(status) {
   return { text: 'Bekliyor', cls: 'text-cyan-300 bg-cyan-500/10' };
 }
 
-function billingPackageCard(pkg, { currentPlan, mode, subscription = null }) {
+function planLimitSummary(limits = {}) {
+  const scanPeriod = limits.manualScanPeriod === 'LIFETIME' ? 'toplam' : 'aylık';
+  return [
+    `${limits.sites ?? 0} site`,
+    `${limits.manualScans ?? 0} ${scanPeriod} manuel tarama`,
+    limits.scheduledScans ? 'haftalık otomatik tarama' : 'otomatik tarama yok',
+    `${limits.competitorsPerSite ?? 0} rakip/site`,
+    limits.injector ? 'injector dahil' : 'injector yok',
+  ].join(' · ');
+}
+
+function billingPackageCard(pkg, { currentPlan, subscription = null }) {
   const targetPlan = pkg.plan || null;
   const unavailable = pkg.available === false;
   const subscriptionLocked = targetPlan && ['ACTIVE', 'PENDING', 'UNPAID'].includes(subscription?.status);
@@ -1014,18 +1053,18 @@ function billingPackageCard(pkg, { currentPlan, mode, subscription = null }) {
         : subscriptionLocked
         ? 'Abonelik aktif'
         : (alreadyCovered ? (currentPlan === targetPlan ? 'Mevcut plan' : 'Planınız daha yüksek') : `${targetPlan} aboneliğini başlat`))
-    : 'Kredi satın al';
+    : 'Aboneliği başlat';
   return `
     <div class="glass rounded-2xl p-5 flex flex-col min-h-[190px]">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
           <div class="text-sm font-semibold text-white">${esc(pkg.name)}</div>
-          <div class="text-xs text-gray-500 mt-1">${targetPlan ? `${esc(targetPlan)} plan + ${pkg.credits} kredi` : `${pkg.credits} kullanım kredisi`}</div>
+          <div class="text-xs text-gray-500 mt-1">${esc(planLimitSummary(pkg.limits))}</div>
         </div>
-        ${targetPlan ? `<span class="text-[11px] rounded px-2 py-1 border ${planTone(targetPlan, currentPlan)}">${esc(targetPlan)}</span>` : '<span class="text-[11px] rounded px-2 py-1 text-cyan-300 bg-cyan-500/10 border border-cyan-400/20">Kredi</span>'}
+        ${targetPlan ? `<span class="text-[11px] rounded px-2 py-1 border ${planTone(targetPlan, currentPlan)}">${esc(targetPlan)}</span>` : ''}
       </div>
       <div class="text-2xl font-bold text-white mt-1">${tryPrice(pkg.priceTRY)}${pkg.billingType === 'SUBSCRIPTION' ? '<span class="text-xs font-normal text-gray-500"> / ay</span>' : ''}</div>
-      <div class="text-xs text-gray-500 mt-1">${mode === 'plan' ? 'Iyzico aboneliği her başarılı aylık tahsilatta plan kredilerini yeniler.' : 'Krediler ödeme onayı sonrası bakiyeye eklenir.'}</div>
+      <div class="text-xs text-gray-500 mt-1">Iyzico aboneliği aktif kaldığı sürece plan hakları kullanılabilir.</div>
       <button type="button" data-checkout-package="${esc(pkg.id)}" class="btn mt-auto bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed" ${alreadyCovered ? 'disabled' : ''}>${esc(buttonText)}</button>
     </div>`;
 }
@@ -1042,23 +1081,23 @@ function planCard(plan, currentPlan, packages, subscription) {
           <span class="text-[11px] rounded px-2 py-1 border ${planTone('FREE', currentPlan)}">${currentPlan === 'FREE' ? 'Mevcut' : 'Alt plan'}</span>
         </div>
         <div class="text-2xl font-bold text-white">₺0</div>
-        <div class="text-xs text-gray-500 mt-1">Temel kullanım ve deneme kredileri.</div>
+        <div class="text-xs text-gray-500 mt-1">1 site · toplam 1 manuel tarama · rakip ve injector yok.</div>
       </div>`;
   }
   const pkg = packages.find((item) => item.plan === plan);
-  return pkg ? billingPackageCard(pkg, { currentPlan, mode: 'plan', subscription }) : '';
+  return pkg ? billingPackageCard(pkg, { currentPlan, subscription }) : '';
 }
 
-function creditHistoryRows(rows = []) {
-  if (!rows.length) return '<div class="text-sm text-gray-500 py-6">Henüz kredi hareketi yok.</div>';
+function usageHistoryRows(rows = []) {
+  if (!rows.length) return '<div class="text-sm text-gray-500 py-6">Henüz kullanım kaydı yok.</div>';
   return rows.map((row) => {
-    const positive = Number(row.amount) > 0;
     return `<div class="flex items-center justify-between gap-3 py-3 border-b border-white/5 last:border-0">
       <div class="min-w-0">
-        <div class="text-sm text-gray-200 truncate">${esc(row.reason || 'Kredi hareketi')}</div>
+        <div class="text-sm text-gray-200 truncate">${esc(operationLabel(row.operation))}</div>
+        <div class="text-[11px] text-gray-500 truncate">${esc(row.reason || '')}</div>
         <div class="text-[11px] text-gray-500">${dateTR(row.createdAt)}</div>
       </div>
-      <div class="text-sm font-semibold ${positive ? 'text-emerald-300' : 'text-red-300'}">${positive ? '+' : ''}${esc(row.amount)} kredi</div>
+      <div class="text-sm font-semibold text-emerald-300">${esc(row.amount)} kullanım</div>
     </div>`;
   }).join('');
 }
@@ -1073,7 +1112,7 @@ function reservationRows(rows = []) {
         <div class="text-[11px] text-gray-500 truncate">${esc(row.reason || '')} · ${dateTR(row.createdAt)}</div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <span class="text-xs text-gray-400">${row.amount} kredi</span>
+        <span class="text-xs text-gray-400">${row.amount} kullanım</span>
         <span class="text-[11px] rounded px-2 py-0.5 ${s.cls}">${s.text}</span>
       </div>
     </div>`;
@@ -1163,7 +1202,7 @@ function renderGuide() {
        <p><b>GEO (Generative Engine Optimization)</b>, işletmenizin bu yapay zekâ cevaplarında <b>önerilen / anılan</b> isim olmasıdır. GEO SaaS, işletmenizin AI cevaplarında ne kadar göründüğünü ölçer ve görünürlüğü artıracak somut adımları verir.</p>`),
 
     card('🚀 3 adımda başlangıç',
-      step(1, 'Site ekleyin', 'Panelden “Yeni site ekle” ile işletmenizin web sitesini girin; sistem işletmenizi ve rakiplerinizi otomatik analiz eder.')
+      step(1, 'Site ekleyin', 'Panelden “Yeni site ekle” ile işletmenizin web sitesini girin; ücretli planlarda rakipler de otomatik analiz edilir.')
       + step(2, "Injector'ı kurun", 'WordPress eklentisini (veya Cloudflare) kurup edge anahtarınızı girin — sitenize AI motorlarının okuduğu yapılandırılmış sinyaller (JSON-LD + llms.txt) eklenir.')
       + step(3, 'İlk taramayı başlatın', '“Atıf taraması başlat” ile işletmenizin AI cevaplarındaki güncel görünürlüğünü ölçün; bu sizin <b>taban (baseline)</b> skorunuzdur.')),
 
@@ -1244,7 +1283,7 @@ function renderTerms() {
     legalSec('2. Hizmet Tanımı', `<p>GEO SaaS, işletmenizin yapay zekâ motorlarındaki görünürlüğünü ölçen, JSON-LD/llms.txt gibi varlıklar üreten ve içerik önerileri sunan bir yazılım hizmetidir.</p>`),
     legalSec('3. Hesap ve Güvenlik', `<p>Doğru ve güncel bilgi vermekle ve hesap/parola güvenliğinizden yükümlüsünüz. Hesabınız altındaki etkinliklerden siz sorumlusunuz.</p>`),
     legalSec('4. Kabul Edilebilir Kullanım', `<p>Yalnızca sahibi olduğunuz veya analiz için yetkili olduğunuz siteleri tarayın. Hizmeti yasa dışı amaçlarla, başkalarının haklarını ihlal edecek veya sistemi kötüye kullanacak şekilde kullanmak yasaktır.</p>`),
-    legalSec('5. Ücretlendirme ve Ödeme', `<p>Kredi paketleri Iyzico üzerinden tek seferlik tahsil edilir. PRO ve AGENCY planları aylık tekrarlayan aboneliklerdir; her başarılı dönem tahsilatında plan ve dönem kredileri yenilenir. Abonelik tahsilatı başarısız olduğunda ücretli plan erişimi durdurulabilir. Kullanılmış krediler iade edilmez; diğer iade talepleri yürürlükteki mevzuat ve hizmetin kullanım durumuna göre değerlendirilir.</p>`),
+    legalSec('5. Ücretlendirme ve Ödeme', `<p>PRO ve AGENCY planları Iyzico üzerinden aylık tekrarlayan abonelik olarak tahsil edilir. Her planın site, manuel tarama, rakip ve injector kullanım sınırları vardır. Abonelik tahsilatı başarısız olduğunda ücretli plan erişimi durdurulabilir. İade talepleri yürürlükteki mevzuat ve hizmetin kullanım durumuna göre değerlendirilir.</p>`),
     legalSec('6. Sorumluluk Reddi', `<p>Yapay zekâ motorlarındaki görünürlük; site otoritesi, harici bağlantılar, yorumlar gibi bu hizmetin tek başına kontrol edemediği birçok etkene bağlıdır. Bu nedenle belirli bir sıralama, atıf veya sonuç <b>garanti edilmez</b>. Hizmet "olduğu gibi" sunulur; dolaylı zararlardan Hizmet Sağlayıcı sorumlu tutulamaz.</p>`),
     legalSec('7. Fikri Mülkiyet', `<p>Yazılım ve markalar Hizmet Sağlayıcıya aittir. Sizin sağladığınız içerik ve siteniz size aittir; hizmeti sunmak için gereken sınırlı işleme hakkını bize vermiş olursunuz.</p>`),
     legalSec('8. Askıya Alma ve Fesih', `<p>Şartların ihlali hâlinde hesabınız askıya alınabilir veya kapatılabilir. Dilediğiniz zaman hesabınızı kapatma talebinde bulunabilirsiniz.</p>`),
@@ -1254,7 +1293,7 @@ function renderTerms() {
 }
 
 async function renderBilling() {
-  chrome(true); refreshCredits();
+  chrome(true); refreshPlan();
   view().innerHTML = `${spinner('Billing yükleniyor…')}`;
   let data;
   try {
@@ -1265,7 +1304,6 @@ async function renderBilling() {
   }
 
   const packages = data.packages || [];
-  const creditPackages = packages.filter((pkg) => !pkg.plan);
   const planPackages = packages.filter((pkg) => pkg.plan);
   const currentPlan = data.workspace?.plan || 'FREE';
   const subscription = data.workspace?.billingSubscription || null;
@@ -1277,9 +1315,10 @@ async function renderBilling() {
         <div class="text-sm text-gray-500 mt-1">${esc(data.workspace?.name || 'Workspace')}</div>
       </div>
       <div class="glass rounded-2xl px-5 py-4 min-w-[220px]">
-        <div class="text-xs text-gray-500">Mevcut bakiye</div>
-        <div class="text-2xl font-bold text-white mt-1">${esc(data.workspace?.credits ?? 0)} kredi</div>
-        <div class="text-xs text-cyan-300 mt-1">${esc(currentPlan)} plan</div>
+        <div class="text-xs text-gray-500">Mevcut plan</div>
+        <div class="text-2xl font-bold text-white mt-1">${esc(currentPlan)}</div>
+        <div class="text-xs text-cyan-300 mt-1">${esc(data.usage?.manualScans?.remaining ?? 0)} manuel tarama kaldı</div>
+        <div class="text-[11px] text-gray-500 mt-1">${esc(data.usage?.sites?.used ?? 0)} / ${esc(data.usage?.sites?.limit ?? 0)} site kullanılıyor</div>
         ${subscription ? `<div class="text-[11px] text-gray-500 mt-1">Abonelik: ${esc(subscription.status)}</div>` : ''}
       </div>
     </div>
@@ -1316,15 +1355,6 @@ async function renderBilling() {
 
     <section class="mb-7">
       <div class="flex items-center justify-between gap-3 mb-3">
-        <h2 class="text-sm font-semibold text-white">Kredi paketleri</h2>
-      </div>
-      <div class="grid md:grid-cols-2 gap-4">
-        ${creditPackages.map((pkg) => billingPackageCard(pkg, { currentPlan, mode: 'credits', subscription })).join('') || '<div class="text-sm text-gray-500">Kredi paketi yok.</div>'}
-      </div>
-    </section>
-
-    <section class="mb-7">
-      <div class="flex items-center justify-between gap-3 mb-3">
         <h2 class="text-sm font-semibold text-white">Aylık plan abonelikleri</h2>
       </div>
       <div class="grid md:grid-cols-3 gap-4">
@@ -1334,11 +1364,11 @@ async function renderBilling() {
 
     <section class="grid lg:grid-cols-3 gap-4">
       <div class="glass rounded-2xl p-5">
-        <div class="text-sm font-semibold text-white mb-3">Kredi geçmişi</div>
-        ${creditHistoryRows(data.recentTransactions || [])}
+        <div class="text-sm font-semibold text-white mb-3">Kullanım geçmişi</div>
+        ${usageHistoryRows(data.recentUsage || [])}
       </div>
       <div class="glass rounded-2xl p-5">
-        <div class="text-sm font-semibold text-white mb-3">Kredi rezervasyonları</div>
+        <div class="text-sm font-semibold text-white mb-3">Kullanım rezervasyonları</div>
         ${reservationRows(data.recentReservations || [])}
       </div>
       <div class="glass rounded-2xl p-5">
@@ -1355,12 +1385,12 @@ async function renderBilling() {
 function renderBillingResult(statusRaw) {
   const authed = Boolean(store.token);
   chrome(authed);
-  if (authed) refreshCredits();
+  if (authed) refreshPlan();
   const status = String(statusRaw || '').toLowerCase();
   const result = status === 'success'
     ? {
         title: 'Ödeme başarılı',
-        text: 'Ödeme doğrulandı. Kredi ve plan hakları hesabınıza tanımlandı.',
+        text: 'Ödeme doğrulandı. Abonelik planınız hesabınıza tanımlandı.',
         cls: 'text-emerald-300 bg-emerald-500/10 border-emerald-400/20',
       }
     : status === 'failure'
@@ -1423,8 +1453,8 @@ function adminWorkspaces(workspaces = []) {
           <div class="text-[11px] text-gray-500 font-mono truncate">${esc(ws.id)}</div>
         </div>
         <div class="text-right shrink-0">
-          <div class="text-lg font-bold text-white">${esc(ws.credits)} kredi</div>
-          <div class="text-[11px] text-cyan-300">${esc(ws.plan)}</div>
+          <div class="text-lg font-bold text-white">${esc(ws.plan)}</div>
+          <div class="text-[11px] text-cyan-300">${esc(ws._count?.usageEvents || 0)} kullanım</div>
         </div>
       </div>
       <div class="grid grid-cols-3 gap-2 mt-3 text-[11px] text-gray-400">
@@ -1432,12 +1462,7 @@ function adminWorkspaces(workspaces = []) {
         <div class="rounded bg-black/20 px-2 py-1">${esc(ws._count?.tenants || 0)} tenant</div>
         <div class="rounded bg-black/20 px-2 py-1">${esc(ws._count?.payments || 0)} ödeme</div>
       </div>
-      <form class="mt-4 grid sm:grid-cols-[110px_1fr_auto] gap-2" data-admin-credit-form data-workspace-id="${esc(ws.id)}">
-        <input name="amount" type="number" required placeholder="+/- kredi" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-xs outline-none focus:border-cyan-400">
-        <input name="reason" placeholder="Sebep" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-xs outline-none focus:border-cyan-400">
-        <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-3 py-2 rounded-lg text-xs">Kredi uygula</button>
-      </form>
-      <form class="mt-2 flex gap-2" data-admin-plan-form data-workspace-id="${esc(ws.id)}">
+      <form class="mt-4 flex gap-2" data-admin-plan-form data-workspace-id="${esc(ws.id)}">
         <select name="plan" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-xs outline-none focus:border-cyan-400">
           ${['FREE', 'PRO', 'AGENCY'].map((plan) => `<option value="${plan}" ${ws.plan === plan ? 'selected' : ''}>${plan}</option>`).join('')}
         </select>
@@ -1518,7 +1543,6 @@ function adminPayments(payments = []) {
         </div>
         <div class="mt-2 flex flex-wrap gap-2 text-[11px] text-gray-400">
           <span>${tryPrice(p.amount, p.currency || 'TRY')}</span>
-          <span>${esc(p.creditsGranted || 0)} kredi</span>
           ${p.planGranted ? `<span>${esc(p.planGranted)} plan</span>` : ''}
           <span>${dateTR(p.paidAt || p.createdAt)}</span>
         </div>
@@ -1540,17 +1564,16 @@ function adminScans(scans = []) {
   </div>`;
 }
 
-function adminCreditLogs(logs = []) {
-  if (!logs.length) return '<div class="text-sm text-gray-500 py-6">Kredi hareketi yok.</div>';
+function adminUsageRows(logs = []) {
+  if (!logs.length) return '<div class="text-sm text-gray-500 py-6">Kullanım hareketi yok.</div>';
   return `<div class="space-y-2">
     ${logs.slice(0, 12).map((log) => {
-      const positive = Number(log.amount) > 0;
       return `<div class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/5 px-3 py-2">
         <div class="min-w-0">
           <div class="text-sm text-gray-200 truncate">${esc(log.workspace?.name || log.workspaceId)}</div>
-          <div class="text-[11px] text-gray-500 truncate">${esc(log.reason || '')} · ${dateTR(log.createdAt)}</div>
+          <div class="text-[11px] text-gray-500 truncate">${esc(operationLabel(log.operation))} · ${esc(log.reason || '')} · ${dateTR(log.createdAt)}</div>
         </div>
-        <div class="text-sm font-semibold ${positive ? 'text-emerald-300' : 'text-red-300'}">${positive ? '+' : ''}${esc(log.amount)}</div>
+        <div class="text-sm font-semibold text-emerald-300">${esc(log.amount)} kullanım</div>
       </div>`;
     }).join('')}
   </div>`;
@@ -1637,7 +1660,7 @@ async function loadAdminDLQ() {
 }
 
 async function renderAdmin() {
-  chrome(true); refreshCredits();
+  chrome(true); refreshPlan();
   if (store.role !== 'ADMIN') {
     view().innerHTML = '<div class="glass rounded-2xl p-6 text-red-300">Bu ekran yalnız ADMIN kullanıcılar içindir.</div>';
     return;
@@ -1657,7 +1680,7 @@ async function renderAdmin() {
     <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-6">
       <div>
         <h1 class="text-xl font-bold text-white">Production Admin</h1>
-        <div class="text-sm text-gray-500 mt-1">Workspace, kullanıcı, tenant, kredi, plan ve operasyon izleme</div>
+        <div class="text-sm text-gray-500 mt-1">Workspace, kullanıcı, tenant, plan ve operasyon izleme</div>
       </div>
       <form id="adminSearchForm" class="flex gap-2 w-full lg:w-auto">
         <input name="q" value="${esc(q)}" placeholder="Workspace, kullanıcı, tenant ara" class="w-full lg:w-80 bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
@@ -1671,11 +1694,11 @@ async function renderAdmin() {
       ${adminStat('Tenant', data.stats?.tenants ?? 0)}
       ${adminStat('Hatalı job', data.stats?.failedJobs ?? 0)}
       ${adminStat('Ödeme takibi', data.stats?.attentionPayments ?? 0)}
-      ${adminStat('Listelenen kredi', data.stats?.listedCredits ?? 0)}
+      ${adminStat('Son kullanımlar', data.stats?.listedUsageEvents ?? 0)}
     </div>
 
     <div class="space-y-6">
-      ${adminSection('Tüm workspace’ler', 'Kredi ekleme/düşme ve plan değişikliği', adminWorkspaces(data.workspaces || []))}
+      ${adminSection('Tüm workspace’ler', 'Plan değişikliği ve kullanım görünümü', adminWorkspaces(data.workspaces || []))}
       <div class="grid xl:grid-cols-2 gap-6">
         ${adminSection('Kullanıcılar', 'Son kayıtlar ve roller', adminUsers(data.users || []))}
         ${adminSection('Tenant listesi', 'Son eklenen siteler ve son skor', adminTenants(data.tenants || []))}
@@ -1690,7 +1713,7 @@ async function renderAdmin() {
         'Circuit breaker’ın park ettiği işler — yeniden çalıştır (replay) veya sil',
         `<div id="adminDLQ">${spinner('DLQ yükleniyor…')}</div>`
       )}
-      ${adminSection('Kredi hareketleri', 'Son audit kayıtları', adminCreditLogs(data.recentCreditLogs || []))}
+      ${adminSection('Kullanım hareketleri', 'Son tamamlanan plan kullanımları', adminUsageRows(data.recentUsage || []))}
     </div>`;
 
   $('#adminSearchForm').onsubmit = (e) => {
@@ -1698,29 +1721,6 @@ async function renderAdmin() {
     const nextQ = new FormData(e.target).get('q');
     navigate(`/admin${nextQ ? `?q=${encodeURIComponent(nextQ)}` : ''}`);
   };
-
-  view().querySelectorAll('[data-admin-credit-form]').forEach((form) => {
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const payload = Object.fromEntries(new FormData(form));
-      const amount = Number(payload.amount);
-      const btn = form.querySelector('button');
-      btn.disabled = true;
-      btn.textContent = 'Uygulanıyor…';
-      try {
-        await api(`/api/admin/workspaces/${form.dataset.workspaceId}/credits`, {
-          method: 'POST',
-          body: { amount, reason: payload.reason },
-        });
-        toast('Kredi güncellendi.', 'ok');
-        await renderAdmin();
-      } catch (err) {
-        toast(err.message, 'error');
-        btn.disabled = false;
-        btn.textContent = 'Kredi uygula';
-      }
-    };
-  });
 
   view().querySelectorAll('[data-admin-plan-form]').forEach((form) => {
     form.onsubmit = async (e) => {
@@ -1766,6 +1766,8 @@ async function loadTenants() {
 function operationLabel(operation) {
   const labels = {
     ONBOARDING: 'Site ekleme',
+    MANUAL_SCAN: 'Manuel atıf taraması',
+    SCHEDULED_SCAN: 'Zamanlanmış atıf taraması',
     CITATION_SCAN: 'Atıf taraması',
     COMPARISON: 'Rakip karşılaştırma',
   };
@@ -1803,7 +1805,7 @@ function friendlyError(raw) {
   if (/circuit|devre/i.test(r)) return 'Çok sayıda ardışık hata sonrası geçici olarak duraklatıldı (~1 saat). Otomatik yeniden denenecek.';
   if (/ETIMEDOUT|timeout|zaman aşımı/i.test(r)) return 'Zaman aşımı — hedef sistem zamanında yanıt vermedi.';
   if (/ENOTFOUND|ECONNREFUSED|getaddrinfo|EAI_AGAIN/i.test(r)) return 'Hedef siteye/servise ulaşılamadı.';
-  if (/insufficient|yetersiz kredi/i.test(r)) return 'Yetersiz kredi.';
+  if (/plan kullanım limiti|plan limiti/i.test(r)) return 'Plan kullanım limitiniz doldu.';
   return r.slice(0, 180); // bilinmeyen: ham sebebi kısaltıp göster
 }
 function timeAgo(d) {
@@ -2255,7 +2257,7 @@ function sovPanel(insights) {
 async function renderTenant(id) {
   id = String(id).split(/[?#]/)[0];
   const gscReturn = routeParams().get('gsc');
-  chrome(true); refreshCredits();
+  chrome(true); refreshPlan();
   view().innerHTML = `<a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a><div class="mt-4">${spinner()}</div>`;
 
   let tenant; let insights = null;
@@ -2367,9 +2369,9 @@ async function renderTenant(id) {
     e.target.disabled = true; e.target.textContent = 'Kuyruğa alınıyor…';
     try { await api(`/api/tenants/${id}/scan`, { method: 'POST' }); toast('Atıf taraması kuyruğa alındı. Sonuçlar birkaç dakikada güncellenir.', 'ok'); }
     catch (err) { toast(err.message, 'error'); }
-    e.target.disabled = false; e.target.textContent = 'Atıf taraması başlat'; refreshCredits();
+    e.target.disabled = false; e.target.textContent = 'Atıf taraması başlat'; refreshPlan();
   };
-  wireInjectorSetup(tenant);
+  if (tenant.planAccess?.injectorAllowed) wireInjectorSetup(tenant);
   wireActionProgress(id);
   wireContentDrafts(id);
   loadReadinessScore(
@@ -2866,10 +2868,17 @@ function severityMeta(severity) {
   return { label: 'Bilgi', cls: 'text-cyan-300 bg-cyan-500/10 border-cyan-400/20' };
 }
 
-function priorityMeta(priority) {
-  if (priority === 'high') return { label: 'Yüksek', cls: 'text-red-300 bg-red-500/10 border-red-400/20' };
-  if (priority === 'medium') return { label: 'Orta', cls: 'text-amber-300 bg-amber-500/10 border-amber-400/20' };
-  return { label: 'Düşük', cls: 'text-emerald-300 bg-emerald-500/10 border-emerald-400/20' };
+// Görev önceliği (Visby fikri): payload'daki MEVCUT etki (action.priority) + efor
+// (action.effort) sinyallerinden türetilir — yeni alan UYDURULMAZ.
+//  Acil   = yüksek etki + düşük/orta efor (hızlı yüksek-değer kazanım).
+//  Yüksek = yüksek etki (yüksek efor) VEYA orta etki + düşük efor.
+//  Orta   = kalanlar. rank = liste sıralaması (küçük = önce).
+function taskPriorityMeta(action) {
+  const impact = action?.priority === 'high' ? 2 : action?.priority === 'medium' ? 1 : 0;
+  const effort = action?.effort === 'high' ? 2 : action?.effort === 'low' ? 0 : 1;
+  if (impact === 2 && effort <= 1) return { tier: 'urgent', rank: 0, label: 'Acil', cls: 'text-red-300 bg-red-500/10 border-red-400/30' };
+  if (impact === 2 || (impact === 1 && effort === 0)) return { tier: 'high', rank: 1, label: 'Yüksek', cls: 'text-amber-300 bg-amber-500/10 border-amber-400/20' };
+  return { tier: 'medium', rank: 2, label: 'Orta', cls: 'text-cyan-300 bg-cyan-500/10 border-cyan-400/20' };
 }
 
 function effortLabel(effort) {
@@ -3176,7 +3185,7 @@ function coachingPanel(coaching) {
   const funnelSection = funnelPanelHtml(coaching.funnel);
 
   const renderActionCard = (action, index) => {
-    const meta = priorityMeta(action.priority);
+    const meta = taskPriorityMeta(action);
     const queries = (action.targetQueries || []).slice(0, 3);
     const sections = (action.suggestedSections || []).slice(0, 4);
     const done = Boolean(action.done);
@@ -3187,15 +3196,15 @@ function coachingPanel(coaching) {
     return `<div class="rounded-xl border ${done ? 'border-emerald-400/20 bg-emerald-500/[0.06]' : 'border-white/5 bg-white/5'} p-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <div class="text-[11px] text-gray-500">Aksiyon ${index + 1}</div>
-          <div class="text-sm font-semibold text-white mt-0.5">${esc(action.title)}</div>
+          <div class="text-[11px] text-gray-500">Görev ${index + 1}</div>
+          <div class="text-sm font-semibold ${done ? 'text-gray-400 line-through' : 'text-white'} mt-0.5">${esc(action.title)}</div>
         </div>
         <button type="button" class="btn shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] ${done ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15' : 'border-white/10 bg-black/20 text-gray-300 hover:bg-white/10'}" data-action-toggle data-action-key="${esc(key)}" data-action-done="${done ? 'true' : 'false'}">
           <span class="inline-flex items-center gap-1.5"><span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded border ${done ? 'border-emerald-300 bg-emerald-400 text-black' : 'border-gray-500'}">${done ? '✓' : ''}</span>${done ? 'Yapıldı' : 'Yapıldı işaretle'}</span>
         </button>
       </div>
       <div class="mt-3 flex flex-wrap gap-1.5 text-[10px]">
-        <span class="rounded border px-2 py-0.5 ${meta.cls}">Öncelik: ${meta.label}</span>
+        <span class="rounded border px-2 py-0.5 ${meta.cls}">${meta.tier === 'urgent' ? '⚡ ' : ''}${meta.label}</span>
         <span class="rounded border border-white/10 bg-white/5 px-2 py-0.5 text-gray-300">Efor: ${esc(effortLabel(action.effort))}</span>
       </div>
       <div class="text-xs text-gray-400 mt-2">${esc(action.why || '')}</div>
@@ -3207,7 +3216,15 @@ function coachingPanel(coaching) {
     </div>`;
   };
 
-  const actionCards = actions.map((action, index) => renderActionCard(action, index)).join('') || '<div class="text-sm text-gray-500">Şimdilik aksiyon önerisi yok.</div>';
+  // Görev listesi sırası: yapılmamış görevler önce, sonra aciliyet (rank) sırası.
+  const orderedActions = actions.slice().sort((a, b) => {
+    const doneDiff = (a.done ? 1 : 0) - (b.done ? 1 : 0);
+    if (doneDiff) return doneDiff;
+    return taskPriorityMeta(a).rank - taskPriorityMeta(b).rank;
+  });
+  const doneInList = actions.filter((a) => a.done).length;
+  const urgentOpen = actions.filter((a) => !a.done && taskPriorityMeta(a).tier === 'urgent').length;
+  const actionCards = orderedActions.map((action, index) => renderActionCard(action, index)).join('') || '<div class="text-sm text-gray-500">Şimdilik görev yok.</div>';
   const completedCards = completedActions.length
     ? `<div class="mt-5 pt-4 border-t border-white/5">
         <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-1">Tamamlanan aksiyonlar ve sonraki ilk tarama farkı</div>
@@ -3232,8 +3249,8 @@ function coachingPanel(coaching) {
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
-          <div class="text-sm font-semibold text-white">Somut içerik aksiyonları</div>
-          <div class="text-xs text-gray-500 mt-1">${esc(coaching.actionSummary ? `${coaching.actionSummary.completed} tamamlandı · ${coaching.actionSummary.pendingNextScan} sonraki taramayı bekliyor` : 'Aksiyon ilerlemesi')}</div>
+          <div class="text-sm font-semibold text-white">Görev listesi</div>
+          <div class="text-xs text-gray-500 mt-1">${actions.length} görev · ${urgentOpen} acil · ${doneInList} tamamlandı${coaching.actionSummary?.pendingNextScan ? ` · ${coaching.actionSummary.pendingNextScan} sonraki taramayı bekliyor` : ''}</div>
         </div>
       </div>
       <div class="space-y-3">${actionCards}</div>
@@ -3250,6 +3267,14 @@ function assetBadge(assets) {
 }
 
 function injectorSetupPanel(tenant, assets) {
+  if (!tenant.planAccess?.injectorAllowed) {
+    return `
+      <section class="glass rounded-2xl p-5 mt-6 border border-amber-400/20" id="injectorSetup">
+        <div class="text-sm font-semibold text-white">Injector kurulumu</div>
+        <div class="text-sm text-gray-400 mt-2">Injector dosyaları ve edge anahtarları FREE planda kullanılamaz. Kurulum için PRO veya AGENCY aboneliğine geçin.</div>
+        <a href="/billing" class="btn inline-flex mt-4 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-lg px-4 py-2 text-sm">Planları görüntüle</a>
+      </section>`;
+  }
   const badge = assetBadge(assets);
   return `
     <section class="glass rounded-2xl p-5 mt-6" id="injectorSetup">
@@ -3644,7 +3669,7 @@ function installPanel(tab, tenant, latestRawKey) {
 
   const downloadBlock = tab === 'wordpress'
     ? `<div class="mb-3">
-        <a href="/downloads/geo-saas-injector.zip" download class="btn inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-lg px-3 py-2 text-xs">⬇ WordPress eklentisini indir (.zip)</a>
+        <button type="button" data-protected-download="/api/v1/edge/injector/wordpress" data-filename="geo-saas-injector.zip" class="btn inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-lg px-3 py-2 text-xs">⬇ WordPress eklentisini indir (.zip)</button>
         <div class="text-[11px] text-gray-500 mt-2">Eklentiler &gt; Yeni Ekle &gt; Eklenti Yükle ile kurun; sonra Ayarlar &gt; GEO SaaS alanlarını aşağıdaki değerlerle doldurup "Kurulum Doğrulama" panelini kontrol edin.</div>
       </div>`
     : downloadItems.length

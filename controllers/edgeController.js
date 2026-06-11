@@ -22,6 +22,7 @@ import {
   markContentDraftPublished,
 } from '../services/content/contentDrafts.js';
 import { recordAiReferralHit, recordAiCrawlHit } from '../services/attribution/aiTraffic.js';
+import { assertTenantInjectorAccess } from '../middleware/planAccess.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
 
@@ -35,6 +36,7 @@ export async function assertEdgeAccess(req, tenantId) {
   const edgeKey = headerValue(req, 'x-edge-key');
   const auth = await verifyEdgeApiKey(tenantId, edgeKey);
   if (!auth.ok) throw new AppError(auth.message, auth.statusCode);
+  await assertTenantInjectorAccess(tenantId);
   return auth;
 }
 

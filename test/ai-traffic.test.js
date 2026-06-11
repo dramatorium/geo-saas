@@ -21,7 +21,11 @@ import { mockReq, mockRes } from './helpers/http.js';
 
 const TENANT = 'tenant_ai_1';
 
-beforeEach(() => prisma.__reset());
+beforeEach(() => {
+  prisma.__reset();
+  prisma.__seed('workspace', [{ id: 'ws-traffic', name: 'Traffic', plan: 'PRO' }]);
+  prisma.__seed('tenant', [{ id: TENANT, name: 'Traffic Tenant', url: 'https://example.com', workspaceId: 'ws-traffic' }]);
+});
 
 after(() => {
   connection.disconnect();

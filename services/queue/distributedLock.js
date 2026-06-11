@@ -2,7 +2,7 @@
  * Redis tabanlı dağıtık kilit (multi-worker cron tekilleştirme).
  *
  * Sorun: her worker süreci kendi node-cron'unu kurar; N worker varsa
- * zamanlanmış iş aynı anda N kez tetiklenir (çift kredi rezervasyonu, çift
+ * zamanlanmış iş aynı anda N kez tetiklenir (çift kullanım rezervasyonu, çift
  * rapor, çift e-posta). Çözüm: işi yalnız kilidi alan TEK worker çalıştırır.
  *
  * Yaklaşım: `SET key token NX PX ttl` ile atomik kilit. Kilit, sahibinin

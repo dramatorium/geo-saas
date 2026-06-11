@@ -1,5 +1,6 @@
-import { after, test } from 'node:test';
+import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import prisma from '../../services/db/prisma.js';
 import {
   dlqJobView,
   cleanReplayPayload,
@@ -15,6 +16,11 @@ import { cacheConnection, connection } from '../../services/queue/connection.js'
 after(() => {
   connection.disconnect();
   cacheConnection.disconnect();
+});
+
+beforeEach(() => {
+  prisma.__reset();
+  prisma.__seed('workspace', [{ id: 'w1', name: 'Workspace', plan: 'PRO' }]);
 });
 
 function fakeJob(id, parked, timestamp = Date.now()) {
@@ -123,10 +129,10 @@ test('dlqJobView park edilmiş işi panele uygun görünüme çevirir', () => {
   assert.equal(view.parkedAt, new Date(1_700_000_000_000).toISOString());
 });
 
-test('cleanReplayPayload stale alanları (trackerId, creditReservationId) çıkarır', () => {
+test('cleanReplayPayload eski ve yeni execution alanlarını çıkarır', () => {
   const clean = cleanReplayPayload({
     tenantId: 't1', workspaceId: 'w1', scheduled: true,
-    trackerId: 'tr1', creditReservationId: 'res1', queries: ['x'],
+    trackerId: 'tr1', creditReservationId: 'legacy', usageReservationId: 'res1', queries: ['x'],
   });
   assert.deepEqual(clean, { tenantId: 't1', workspaceId: 'w1', scheduled: true, queries: ['x'] });
 });
@@ -144,7 +150,7 @@ test('listDLQJobs en yeni park edileni üstte döndürür', async () => {
 
 test('replay: manuel atıf taraması temizlenmiş yükle origin kuyruğuna eklenir ve DLQ’dan silinir', async () => {
   const job = fakeJob('j1', parked(QUEUE_NAMES.CITATION, {
-    tenantId: 't1', workspaceId: 'w1', trackerId: 'tr-old', creditReservationId: 'res-old', runsPerQuery: 3,
+    tenantId: 't1', workspaceId: 'w1', trackerId: 'tr-old', usageReservationId: 'res-old', runsPerQuery: 3,
   }));
   const { queue, map } = makeFakeQueue([job]);
   const { calls, enqueuers, enqueueScheduledScan } = makeEnqueuers();
@@ -152,7 +158,10 @@ test('replay: manuel atıf taraması temizlenmiş yükle origin kuyruğuna eklen
   const result = await replayDLQJob('j1', { queue, enqueuers, enqueueScheduledScan });
 
   assert.equal(calls.citation.length, 1);
-  assert.deepEqual(calls.citation[0], { tenantId: 't1', workspaceId: 'w1', runsPerQuery: 3 });
+  assert.equal(calls.citation[0].tenantId, 't1');
+  assert.equal(calls.citation[0].workspaceId, 'w1');
+  assert.equal(calls.citation[0].runsPerQuery, 3);
+  assert.ok(calls.citation[0].usageReservationId);
   assert.equal(calls.scheduled.length, 0);
   assert.equal(result.newJobId, 'new-cit');
   assert.equal(map.has('j1'), false, 'başarılı replay sonrası DLQ’dan silinmeli');
@@ -160,7 +169,7 @@ test('replay: manuel atıf taraması temizlenmiş yükle origin kuyruğuna eklen
 
 test('replay: zamanlanmış tarama taze rezervasyon için enqueueScheduledScan’den geçer', async () => {
   const job = fakeJob('j2', parked(QUEUE_NAMES.CITATION, {
-    tenantId: 't1', workspaceId: 'w1', competitorId: 'c1', scheduled: true, creditReservationId: 'res-old',
+    tenantId: 't1', workspaceId: 'w1', competitorId: 'c1', scheduled: true, usageReservationId: 'res-old',
   }));
   const { queue, map } = makeFakeQueue([job]);
   const { calls, enqueuers, enqueueScheduledScan } = makeEnqueuers();
@@ -184,14 +193,15 @@ test('replay: onboarding işi onboarding enqueuer’ına gider', async () => {
 
   await replayDLQJob('j3', { queue, enqueuers, enqueueScheduledScan });
   assert.equal(calls.onboarding.length, 1);
-  assert.deepEqual(calls.onboarding[0], { url: 'https://x.com', workspaceId: 'w1' });
+  assert.equal(calls.onboarding[0].url, 'https://x.com');
+  assert.ok(calls.onboarding[0].usageReservationId);
 });
 
-test('replay: zamanlanmış tarama kredi yetersizse (null) DLQ işi KORUNUR ve 409 atar', async () => {
+test('replay: zamanlanmış tarama plan koşulu sağlanmıyorsa DLQ işi KORUNUR ve 409 atar', async () => {
   const job = fakeJob('j4', parked(QUEUE_NAMES.CITATION, { tenantId: 't1', workspaceId: 'w1', scheduled: true }));
   const { queue, map } = makeFakeQueue([job]);
   const { enqueuers } = makeEnqueuers();
-  const enqueueScheduledScan = async () => null; // yetersiz kredi
+  const enqueueScheduledScan = async () => null;
 
   await assert.rejects(
     replayDLQJob('j4', { queue, enqueuers, enqueueScheduledScan }),

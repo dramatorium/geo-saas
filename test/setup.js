@@ -25,7 +25,6 @@ process.env.IYZICO_SECRET = 'test-iyzico-secret';
 process.env.IYZICO_MERCHANT_ID = 'test-merchant-id';
 process.env.IYZICO_PRO_PLAN_REFERENCE = 'test-pro-plan-reference';
 process.env.IYZICO_AGENCY_PLAN_REFERENCE = 'test-agency-plan-reference';
-process.env.SIGNUP_STARTER_CREDITS = '20';
 
 // Blank out any secrets a local .env carries. We assign '' (not delete) because
 // config/env.js calls dotenv.config(), which would repopulate a deleted key

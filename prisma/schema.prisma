@@ -430,34 +430,21 @@ model AiCrawlHit {
   @@index([tenantId, bot])
 }
 
-/// Üst seviye hesap/ajans birimi — krediler ve plan burada tutulur.
+/// Üst seviye hesap/ajans birimi — abonelik planı ve kullanım burada tutulur.
 model Workspace {
   id        String   @id @default(cuid())
   name      String
-  credits   Int      @default(0)
   plan      Plan     @default(FREE)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   tenants    Tenant[]
   users      User[]
-  creditLogs CreditLog[]
   payments   Payment[]
   billingSubscription BillingSubscription?
-  creditReservations CreditReservation[]
+  usageReservations UsageReservation[]
+  usageEvents UsageEvent[]
   jobs        JobQueueTracker[]
-}
-
-/// Kredi işlem kaydı (denetim/audit). amount: +ekleme, -harcama.
-model CreditLog {
-  id          String    @id @default(cuid())
-  workspaceId String
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  amount      Int
-  reason      String
-  createdAt   DateTime  @default(now())
-
-  @@index([workspaceId, createdAt])
 }
 
 /// Tenant bazlı edge/WordPress erişim anahtarı. Ham anahtar saklanmaz; yalnız hash tutulur.
@@ -501,7 +488,7 @@ enum PaymentStatus {
   FAILED
 }
 
-/// Iyzico ödeme denetim kaydı. Tutar/kredi/plan server-side katalogdan gelir.
+/// Iyzico abonelik ödeme denetim kaydı. Tutar/plan server-side katalogdan gelir.
 model Payment {
   id             String        @id @default(cuid())
   workspaceId    String
@@ -509,11 +496,10 @@ model Payment {
   provider       String
   providerRef    String        @unique
   packageId      String
-  billingType    String        @default("ONE_TIME")
+  billingType    String        @default("SUBSCRIPTION")
   amount         Decimal       @db.Decimal(10, 2)
   currency       String        @default("TRY")
   status         PaymentStatus @default(PENDING)
-  creditsGranted Int           @default(0)
   planGranted    Plan?
   rawPayload     Json?
   createdAt      DateTime      @default(now())
@@ -546,24 +532,25 @@ model BillingSubscription {
   @@index([customerReferenceCode])
 }
 
-enum CreditReservationStatus {
+enum UsageReservationStatus {
   RESERVED
   CONSUMED
   RELEASED
 }
 
-/// Kuyruk işleri için kredi rezervasyonu. Kredi enqueue anında düşer; iş başarısızsa iade edilir.
-model CreditReservation {
-  id            String                  @id @default(cuid())
+/// Kuyruk işleri için plan kullanım rezervasyonu. İş başarısızsa kota yeniden açılır.
+model UsageReservation {
+  id            String                 @id @default(cuid())
   workspaceId   String
   workspace     Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   tenantId      String?
   jobTrackerId  String?                 @unique
   queueJobId    String?
   operation     String
+  periodKey     String
   amount        Int
   reason        String
-  status        CreditReservationStatus @default(RESERVED)
+  status        UsageReservationStatus @default(RESERVED)
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
   consumedAt    DateTime?
@@ -571,7 +558,25 @@ model CreditReservation {
   releaseReason String?
 
   @@index([workspaceId, createdAt])
+  @@index([workspaceId, operation, periodKey, status])
   @@index([status, createdAt])
   @@index([tenantId])
   @@index([queueJobId])
+}
+
+/// Başarıyla tüketilmiş plan kullanımı. Aylık/toplam kota denetiminin audit kaydı.
+model UsageEvent {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tenantId      String?
+  reservationId String    @unique
+  operation     String
+  periodKey     String
+  amount        Int       @default(1)
+  reason        String
+  createdAt     DateTime  @default(now())
+
+  @@index([workspaceId, operation, periodKey, createdAt])
+  @@index([tenantId, createdAt])
 }

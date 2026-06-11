@@ -6,10 +6,8 @@
 import prisma from '../../db/prisma.js';
 import { runComparison } from '../../analytics/competitorEngine.js';
 import {
-  consumeCreditReservation,
-  deductCredits,
-  CREDIT_COSTS,
-} from '../../billing/creditService.js';
+  consumeUsageReservation,
+} from '../../billing/usageService.js';
 import logger from '../../logger.js';
 
 export async function processComparison(job) {
@@ -36,13 +34,11 @@ export async function processComparison(job) {
     },
   });
 
-  if (job.data.creditReservationId) {
-    const consumed = await consumeCreditReservation(job.data.creditReservationId, { tenantId });
+  if (job.data.usageReservationId) {
+    const consumed = await consumeUsageReservation(job.data.usageReservationId, { tenantId });
     if (!consumed.ok) {
-      throw new Error(`comparison kredi rezervasyonu tüketilemedi (${job.data.creditReservationId})`);
+      throw new Error(`comparison kullanım rezervasyonu tüketilemedi (${job.data.usageReservationId})`);
     }
-  } else if (tenant.workspaceId) {
-    await deductCredits(tenant.workspaceId, CREDIT_COSTS.COMPARISON, 'comparison');
   }
 
   logger.info(

@@ -1,5 +1,5 @@
 /**
- * Routes — /api/tenants (JWT korumalı + workspace-scoped + kredi-korumalı)
+ * Routes — /api/tenants (JWT korumalı + workspace-scoped + plan-kotalı)
  */
 
 import { Router } from 'express';
@@ -7,8 +7,9 @@ import { asyncHandler } from '../middleware/errorHandler.js';
 import { createRateLimiter } from '../middleware/rateLimiter.js';
 import { onboardingLimiter } from '../middleware/rateLimiters.js';
 import { authenticate, requireTenantAccess } from '../middleware/auth.js';
-import { creditGuard } from '../middleware/creditGuard.js';
-import { CREDIT_COSTS } from '../services/billing/creditService.js';
+import { usageGuard } from '../middleware/usageGuard.js';
+import { requirePlanFeature } from '../middleware/planAccess.js';
+import { USAGE_OPERATIONS } from '../services/billing/usageService.js';
 import {
   validateTenantUrl,
   discoverTenantCompetitors,
@@ -38,14 +39,14 @@ const writeLimiter = createRateLimiter({ windowMs: 60_000, max: 30 });
 router.use(authenticate);
 
 router.post('/validate-url', writeLimiter, asyncHandler(validateTenantUrl));
-router.post('/discover-competitors', writeLimiter, asyncHandler(discoverTenantCompetitors));
+router.post('/discover-competitors', writeLimiter, requirePlanFeature('competitorsPerSite'), asyncHandler(discoverTenantCompetitors));
 router.get('/onboarding/:trackerId', asyncHandler(getOnboardingStatus));
 
-// Pahalı işlemler kredi-korumalı (creditGuard -> 402). Erişim workspace-scoped.
+// Pahalı işlemler abonelik kullanım limitleriyle korunur. Erişim workspace-scoped.
 router.post(
   '/',
   onboardingLimiter,
-  creditGuard(CREDIT_COSTS.ONBOARDING, { operation: 'ONBOARDING', reason: 'api:onboarding' }),
+  usageGuard(USAGE_OPERATIONS.ONBOARDING, { reason: 'api:onboarding' }),
   asyncHandler(createTenant)
 );
 router.get('/', asyncHandler(listTenants));
@@ -68,8 +69,7 @@ router.post(
   '/:id/scan',
   writeLimiter,
   requireTenantAccess((req) => req.params.id),
-  creditGuard(CREDIT_COSTS.SCAN, {
-    operation: 'CITATION_SCAN',
+  usageGuard(USAGE_OPERATIONS.MANUAL_SCAN, {
     tenantId: (req) => req.params.id,
     reason: (req) => `api:citation-scan:${req.params.id}`,
   }),
@@ -79,15 +79,15 @@ router.post(
   '/:id/compare',
   writeLimiter,
   requireTenantAccess((req) => req.params.id),
-  creditGuard(CREDIT_COSTS.COMPARISON, {
-    operation: 'COMPARISON',
+  requirePlanFeature('competitorsPerSite'),
+  usageGuard(USAGE_OPERATIONS.COMPARISON, {
     tenantId: (req) => req.params.id,
     reason: (req) => `api:comparison:${req.params.id}`,
   }),
   asyncHandler(triggerComparison)
 );
 
-// Sorgu yönetimi (#10): düzenle/sil/ağırlıklandır + versiyon. Kredi-bağımsız, workspace-scoped.
+// Sorgu yönetimi (#10): düzenle/sil/ağırlıklandır + versiyon. Kota-bağımsız, workspace-scoped.
 router.get('/:id/queries', requireTenantAccess((req) => req.params.id), asyncHandler(getQueries));
 router.put('/:id/queries', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(saveQueries));
 router.post('/:id/queries/regenerate', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(regenerateQueries));

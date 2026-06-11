@@ -11,7 +11,7 @@ const WS = 'ws-sub';
 
 beforeEach(() => {
   prisma.__reset();
-  prisma.__seed('workspace', [{ id: WS, name: 'Sub W', plan: 'FREE', credits: 0 }]);
+  prisma.__seed('workspace', [{ id: WS, name: 'Sub W', plan: 'FREE' }]);
 });
 
 afterEach(() => mock.restoreAll());
@@ -28,7 +28,7 @@ async function workspace() {
   return prisma.workspace.findUnique({ where: { id: WS } });
 }
 
-test('subscription checkout callback activates the plan and grants first-period credits once', async () => {
+test('subscription checkout callback activates the plan once', async () => {
   prisma.__seed('payment', [{
     id: 'pay-sub',
     workspaceId: WS,
@@ -59,14 +59,13 @@ test('subscription checkout callback activates the plan and grants first-period 
   assert.equal(first.provisioned, true);
   assert.equal(replay.idempotentReplay, true);
   assert.equal((await workspace()).plan, 'PRO');
-  assert.equal((await workspace()).credits, 250);
   const subscription = await prisma.billingSubscription.findUnique({ where: { workspaceId: WS } });
   assert.equal(subscription.status, 'ACTIVE');
   assert.equal(subscription.subscriptionReferenceCode, 'subscription-1');
 });
 
-test('successful recurring subscription webhook grants credits idempotently', async () => {
-  prisma.__seed('workspace', [{ id: 'unused', name: 'Unused', plan: 'FREE', credits: 0 }]);
+test('successful recurring subscription webhook preserves plan idempotently', async () => {
+  prisma.__seed('workspace', [{ id: 'unused', name: 'Unused', plan: 'FREE' }]);
   prisma.__seed('billingSubscription', [{
     id: 'sub-row',
     workspaceId: WS,
@@ -93,7 +92,6 @@ test('successful recurring subscription webhook grants credits idempotently', as
   assert.equal(first.provisioned, true);
   assert.equal(replay.idempotentReplay, true);
   assert.equal((await workspace()).plan, 'PRO');
-  assert.equal((await workspace()).credits, 250);
 });
 
 test('failed recurring subscription webhook removes paid plan access', async () => {
@@ -124,5 +122,4 @@ test('failed recurring subscription webhook removes paid plan access', async () 
 
   assert.equal(result.failed, true);
   assert.equal((await workspace()).plan, 'FREE');
-  assert.equal((await workspace()).credits, 0);
 });

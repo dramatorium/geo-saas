@@ -16,10 +16,9 @@ import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { detectLocation } from '../../analytics/discoveryEngine.js';
 import { persistCitationMeasurement } from '../../analytics/benchmarking.js';
 import {
-  consumeCreditReservation,
-  deductCredits,
-  CREDIT_COSTS,
-} from '../../billing/creditService.js';
+  consumeUsageReservation,
+  USAGE_OPERATIONS,
+} from '../../billing/usageService.js';
 import logger from '../../logger.js';
 
 function domainOf(url) {
@@ -78,15 +77,15 @@ export function buildCategoryQueries(tenant) {
 /** Zamanlanmış işler sağlayıcı çağrısından önce geçerli bir rezervasyona sahip olmalı. */
 async function assertScheduledReservation(job) {
   if (!job.data.scheduled) return;
-  const reservationId = job.data.creditReservationId;
+  const reservationId = job.data.usageReservationId;
   if (!reservationId) {
-    throw new Error('citation: zamanlanmış tarama kredi rezervasyonu olmadan çalıştırılamaz');
+    throw new Error('citation: zamanlanmış tarama kullanım rezervasyonu olmadan çalıştırılamaz');
   }
-  const reservation = await prisma.creditReservation.findUnique({ where: { id: reservationId } });
+  const reservation = await prisma.usageReservation.findUnique({ where: { id: reservationId } });
   if (!reservation
     || reservation.status !== 'RESERVED'
-    || reservation.operation !== 'SCHEDULED_CITATION_SCAN'
-    || reservation.amount !== CREDIT_COSTS.SCAN) {
+    || reservation.operation !== USAGE_OPERATIONS.SCHEDULED_SCAN
+    || reservation.amount !== 1) {
     throw new Error(`citation: zamanlanmış tarama rezervasyonu geçersiz (${reservationId})`);
   }
   if (reservation.tenantId && reservation.tenantId !== job.data.tenantId) {
@@ -183,10 +182,10 @@ export async function processCitationScan(job) {
   // Rakip baseline modu (onboarding keşfi veya zamanlanmış tarama).
   if (competitorId) {
     const result = await scanCompetitor(competitorId);
-    if (job.data.creditReservationId) {
-      const consumed = await consumeCreditReservation(job.data.creditReservationId, { tenantId });
+    if (job.data.usageReservationId) {
+      const consumed = await consumeUsageReservation(job.data.usageReservationId, { tenantId });
       if (!consumed.ok) {
-        throw new Error(`citation kredi rezervasyonu tüketilemedi (${job.data.creditReservationId})`);
+        throw new Error(`citation kullanım rezervasyonu tüketilemedi (${job.data.usageReservationId})`);
       }
     }
     return result;
@@ -221,7 +220,7 @@ export async function processCitationScan(job) {
   );
 
   // Eksik motor kapsamı gerçek bir genel görünürlük yüzdesi değildir. Metriği
-  // yazma/krediyi tüketme; BullMQ backoff ile tüm motorları yeniden denesin.
+  // yazma/kullanım kotasını tüketme; BullMQ backoff ile tüm motorları yeniden denesin.
   if (incompleteEngines.length || isMeasurementFailure(enabledEngineIds, total)) {
     const engineErrors = Object.entries(byEngine)
       .filter(([id]) => incompleteEngines.includes(id))
@@ -281,13 +280,11 @@ export async function processCitationScan(job) {
     score,
   });
 
-  if (job.data.creditReservationId) {
-    const consumed = await consumeCreditReservation(job.data.creditReservationId, { tenantId });
+  if (job.data.usageReservationId) {
+    const consumed = await consumeUsageReservation(job.data.usageReservationId, { tenantId });
     if (!consumed.ok) {
-      throw new Error(`citation kredi rezervasyonu tüketilemedi (${job.data.creditReservationId})`);
+      throw new Error(`citation kullanım rezervasyonu tüketilemedi (${job.data.usageReservationId})`);
     }
-  } else if (!job.data.includedInOnboarding && tenant.workspaceId) {
-    await deductCredits(tenant.workspaceId, CREDIT_COSTS.SCAN, 'citation-scan');
   }
 
   logger.info(`[citation] tarama bitti — skor %${score}`, {

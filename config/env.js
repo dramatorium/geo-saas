@@ -90,13 +90,6 @@ const SCHEMA = {
     sensitive: true,
     minLength: 16,
   },
-  SIGNUP_STARTER_CREDITS: {
-    type: 'number',
-    required: false,
-    default: 20,
-    min: 0,
-    max: 1000,
-  },
   // Opsiyonel: kod yoksa zarif degrade eder (checkout 503). Prod boot'u bloklamaz.
   IYZICO_API_KEY: {
     type: 'string',
@@ -319,12 +312,6 @@ const SCHEMA = {
     min: 1024 * 1024,
     max: 64 * 1024 * 1024,
   },
-  ENABLE_TEST_CREDITS: {
-    type: 'enum',
-    required: false,
-    default: 'false',
-    values: ['true', 'false'],
-  },
   AGENT_CRON: {
     type: 'string',
     required: false,
@@ -398,7 +385,7 @@ const SCHEMA = {
     min: 10000,
     max: 3600000,
   },
-  // Finansal anomali taraması (kredi/ödeme) cron + eşikleri.
+  // Abonelik/ödeme anomali taraması cron + eşikleri.
   FINANCIAL_ANOMALY_CRON: {
     type: 'string',
     required: false,

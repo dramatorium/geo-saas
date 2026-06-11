@@ -1,8 +1,8 @@
 /**
  * Production admin controller.
  *
- * Global ADMIN-only operational view: workspaces, users, tenants, credits,
- * plans, failed jobs/scans, and payment monitoring.
+ * Global ADMIN-only operational view: workspaces, users, tenants, plan usage,
+ * failed jobs/scans, and payment monitoring.
  */
 
 import prisma from '../services/db/prisma.js';
@@ -12,16 +12,9 @@ import { completeMetrics, latestCompleteMetric } from '../services/citation/meas
 import { listDLQJobs, replayDLQJob, discardDLQJob } from '../services/queue/dlq.js';
 
 const PLANS = new Set(['FREE', 'PRO', 'AGENCY']);
-const MAX_CREDIT_ADJUSTMENT = 1_000_000;
-
 function toInt(value) {
   const n = Number(value);
   return Number.isInteger(n) ? n : null;
-}
-
-function cleanReason(value) {
-  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
-  return text.slice(0, 240) || 'admin-adjustment';
 }
 
 function cleanSearch(value) {
@@ -73,7 +66,7 @@ export async function getAdminOverview(req, res) {
     jobs,
     payments,
     recentScans,
-    recentCreditLogs,
+    recentUsage,
   ] = await Promise.all([
     prisma.workspace.count(),
     prisma.user.count(),
@@ -85,7 +78,7 @@ export async function getAdminOverview(req, res) {
       orderBy: { createdAt: 'desc' },
       take: limit,
       include: {
-        _count: { select: { users: true, tenants: true, payments: true, creditReservations: true } },
+        _count: { select: { users: true, tenants: true, payments: true, usageReservations: true, usageEvents: true } },
       },
     }),
     prisma.user.findMany({
@@ -99,7 +92,7 @@ export async function getAdminOverview(req, res) {
         workspaceId: true,
         emailVerifiedAt: true,
         createdAt: true,
-        workspace: { select: { name: true, plan: true, credits: true } },
+        workspace: { select: { name: true, plan: true } },
       },
     }),
     prisma.tenant.findMany({
@@ -116,7 +109,7 @@ export async function getAdminOverview(req, res) {
         isActive: true,
         workspaceId: true,
         createdAt: true,
-        workspace: { select: { name: true, plan: true, credits: true } },
+        workspace: { select: { name: true, plan: true } },
         metrics: {
           orderBy: { scannedAt: 'desc' },
           take: 20,
@@ -130,7 +123,7 @@ export async function getAdminOverview(req, res) {
       take: limit,
       include: {
         tenant: { select: { name: true, url: true } },
-        workspace: { select: { name: true, plan: true, credits: true } },
+        workspace: { select: { name: true, plan: true } },
       },
     }),
     prisma.payment.findMany({
@@ -146,11 +139,10 @@ export async function getAdminOverview(req, res) {
         amount: true,
         currency: true,
         status: true,
-        creditsGranted: true,
         planGranted: true,
         createdAt: true,
         paidAt: true,
-        workspace: { select: { name: true, plan: true, credits: true } },
+        workspace: { select: { name: true, plan: true } },
       },
     }),
     prisma.citationMetric.findMany({
@@ -167,19 +159,17 @@ export async function getAdminOverview(req, res) {
             id: true,
             name: true,
             url: true,
-            workspace: { select: { name: true, plan: true, credits: true } },
+            workspace: { select: { name: true, plan: true } },
           },
         },
       },
     }),
-    prisma.creditLog.findMany({
+    prisma.usageEvent.findMany({
       orderBy: { createdAt: 'desc' },
       take: limit,
-      include: { workspace: { select: { name: true, plan: true, credits: true } } },
+      include: { workspace: { select: { name: true, plan: true } } },
     }),
   ]);
-
-  const totalCredits = workspaces.reduce((sum, workspace) => sum + workspace.credits, 0);
 
   res.status(200).json({
     error: false,
@@ -189,7 +179,7 @@ export async function getAdminOverview(req, res) {
       tenants: tenantCount,
       failedJobs: failedJobCount,
       attentionPayments: failedPaymentCount,
-      listedCredits: totalCredits,
+      listedUsageEvents: recentUsage.length,
     },
     workspaces,
     users,
@@ -203,48 +193,8 @@ export async function getAdminOverview(req, res) {
     recentScans: completeMetrics(recentScans)
       .slice(0, limit)
       .map(({ selfMentions, ...scan }) => scan),
-    recentCreditLogs,
+    recentUsage,
   });
-}
-
-export async function adjustWorkspaceCredits(req, res) {
-  const { workspaceId } = req.params;
-  const amount = toInt(req.body?.amount);
-  if (!amount || amount === 0 || Math.abs(amount) > MAX_CREDIT_ADJUSTMENT) {
-    throw new AppError('Geçerli bir kredi miktarı gerekli.', 400);
-  }
-
-  const reason = `admin:${cleanReason(req.body?.reason)}`;
-  const workspace = await prisma.$transaction(async (tx) => {
-    const where = amount < 0
-      ? { id: workspaceId, credits: { gte: Math.abs(amount) } }
-      : { id: workspaceId };
-    const updated = await tx.workspace.updateMany({
-      where,
-      data: { credits: { increment: amount } },
-    });
-    if (updated.count !== 1) {
-      throw new AppError(
-        amount < 0 ? 'Workspace bulunamadı veya kredi bakiyesi yetersiz.' : 'Workspace bulunamadı.',
-        amount < 0 ? 400 : 404
-      );
-    }
-
-    await tx.creditLog.create({ data: { workspaceId, amount, reason } });
-    return tx.workspace.findUnique({
-      where: { id: workspaceId },
-      select: { id: true, name: true, credits: true, plan: true },
-    });
-  });
-
-  logger.info('[admin] kredi ayarlandı', {
-    adminId: req.user?.sub,
-    workspaceId,
-    amount,
-    reason,
-  });
-
-  res.status(200).json({ error: false, workspace });
 }
 
 export async function updateWorkspacePlan(req, res) {
@@ -255,7 +205,7 @@ export async function updateWorkspacePlan(req, res) {
   const workspace = await prisma.workspace.update({
     where: { id: workspaceId },
     data: { plan },
-    select: { id: true, name: true, credits: true, plan: true },
+    select: { id: true, name: true, plan: true },
   });
 
   logger.info('[admin] plan değiştirildi', {
@@ -304,7 +254,6 @@ export async function discardDLQ(req, res) {
 
 export default {
   getAdminOverview,
-  adjustWorkspaceCredits,
   updateWorkspacePlan,
   getDLQJobs,
   replayDLQ,

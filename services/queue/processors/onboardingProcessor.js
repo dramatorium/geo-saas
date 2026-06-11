@@ -11,11 +11,9 @@ import { resolveSchemaType } from '../../boostEngine.js';
 import { enqueueAssetGeneration, enqueueCitationScan } from '../index.js';
 import { discoverCompetitors, detectLocation } from '../../analytics/discoveryEngine.js';
 import {
-  attachCreditReservation,
-  consumeCreditReservation,
-  deductCredits,
-  CREDIT_COSTS,
-} from '../../billing/creditService.js';
+  attachUsageReservation,
+  consumeUsageReservation,
+} from '../../billing/usageService.js';
 import { refreshTenantSemantics } from '../../analytics/pythonBridge.js';
 import { refreshTenantReviews } from '../../reviews/googlePlaces.js';
 import { refreshTenantSameAs } from '../../boost/sameAs.js';
@@ -23,6 +21,7 @@ import { refreshTenantFaqs } from '../../boost/faqGenerator.js';
 import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { setTrackerStatus } from '../jobTracker.js';
 import logger from '../../logger.js';
+import { getPlanLimits } from '../../../config/plans.js';
 
 /** Prisma BusinessType enum üyeleri (resolveSchemaType çıktısını doğrular). */
 const BUSINESS_TYPES = new Set([
@@ -180,8 +179,8 @@ export async function processOnboarding(job) {
     competitorUrls: selectedRivals.map((rival) => rival.url),
   });
 
-  if (job.data.creditReservationId) {
-    await attachCreditReservation(job.data.creditReservationId, { tenantId: tenant.id });
+  if (job.data.usageReservationId) {
+    await attachUsageReservation(job.data.usageReservationId, { tenantId: tenant.id });
   }
 
   // İzleyiciyi yeni tenant'a bağla.
@@ -204,13 +203,17 @@ export async function processOnboarding(job) {
 
   // 4) Rakipler — wizard seçimi varsa onu kullan; yoksa otomatik keşfe düş.
   try {
-    const rivals = selectedRivals.length || job.data.competitorsReviewed
+    const workspace = workspaceId
+      ? await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { plan: true } })
+      : null;
+    const competitorLimit = getPlanLimits(workspace?.plan || 'FREE').competitorsPerSite;
+    const rivals = (selectedRivals.length || job.data.competitorsReviewed
       ? selectedRivals
       : await discoverCompetitors({
           keywords: tenant.industryKeywords,
           location: profile.city || detectLocation(tenant.industryKeywords),
           clientUrl: tenant.url,
-        });
+        })).slice(0, competitorLimit);
     await prisma.tenant.update({
       where: { id: tenant.id },
       data: { competitors: rivals.map((rival) => rival.url) },
@@ -231,7 +234,7 @@ export async function processOnboarding(job) {
     logger.warn('[onboarding] rakip keşfi atlandı (degrade)', { tenantId: tenant.id, error: err.message });
   }
 
-  // 5) İlk müşteri atıf taraması onboarding kredisinin içinde başlatılır.
+  // 5) İlk müşteri atıf taraması onboarding işleminin içinde başlatılır.
   await enqueueCitationScan({
     tenantId: tenant.id,
     workspaceId,
@@ -243,13 +246,11 @@ export async function processOnboarding(job) {
   //    sayfa metniyle karşılaştırır. Servis/scrape kapalıysa fallback ile devam — onboarding bozulmaz.
   await refreshTenantSemantics(tenant.id);
 
-  if (job.data.creditReservationId) {
-    const consumed = await consumeCreditReservation(job.data.creditReservationId, { tenantId: tenant.id });
+  if (job.data.usageReservationId) {
+    const consumed = await consumeUsageReservation(job.data.usageReservationId, { tenantId: tenant.id });
     if (!consumed.ok) {
-      throw new Error(`onboarding kredi rezervasyonu tüketilemedi (${job.data.creditReservationId})`);
+      throw new Error(`onboarding kullanım rezervasyonu tüketilemedi (${job.data.usageReservationId})`);
     }
-  } else if (workspaceId) {
-    await deductCredits(workspaceId, CREDIT_COSTS.ONBOARDING, `onboarding:${profile.websiteUrl}`);
   }
 
   logger.info(`[onboarding] tenant hazır: ${tenant.name} (${businessType})`, { tenantId: tenant.id });

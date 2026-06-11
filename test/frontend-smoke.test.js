@@ -129,6 +129,23 @@ test('tenant dashboard exposes GSC query, page, CTR and Boost routing signals', 
   assert.match(app, /Önce index sorununu çöz; Boost bu sayfaya yönlendirilmez/);
 });
 
+test('coaching renders a priority-badged task list derived from existing impact/effort signals', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /function taskPriorityMeta\(action\)/);
+  // Acil/Yüksek/Orta etiketleri MEVCUT priority + effort'tan türetilir (yeni alan yok).
+  assert.match(app, /label: 'Acil'/);
+  assert.match(app, /label: 'Yüksek'/);
+  assert.match(app, /label: 'Orta'/);
+  assert.match(app, /action\??\.priority === 'high'/, 'impact derives from existing action.priority');
+  assert.match(app, /action\??\.effort === 'high'/, 'effort derives from existing action.effort');
+  // Yapıldı durumu ActionProgress'ten (PATCH .../actions/:key zaten çalışıyor).
+  assert.match(app, /data-action-toggle/);
+  assert.match(app, /actions\/\$\{encodeURIComponent\(key\)\}/);
+  // Görev listesi çerçevesi: acil sayacı + aciliyet sıralaması.
+  assert.match(app, /görev · \$\{urgentOpen\} acil/);
+  assert.match(app, /taskPriorityMeta\(a\)\.rank - taskPriorityMeta\(b\)\.rank/, 'open tasks sort by derived urgency');
+});
+
 test('tenant dashboard shows a Share-of-Voice table from the existing fair benchmark (no new scan)', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /Ses Payı \(SoV\)/, 'SoV table must exist');
@@ -175,6 +192,14 @@ test('injector setup offers a paste-ready AI assistant prompt per method without
   assert.match(app, /<panelden-aldığın-edge-anahtarı>/, 'prompt must use a placeholder, not a real key');
   assert.match(app, /function aiSetupPrompt\(tab, tenant\) \{/, 'prompt builder must not receive the raw edge key');
   assert.doesNotMatch(app, /aiSetupPrompt(?:Box)?\([^)]*latestRawKey/, 'edge key must never be passed into the AI prompt');
+});
+
+test('FREE plan cannot download or configure the injector from the dashboard', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /tenant\.planAccess\?\.injectorAllowed/, 'injector UI must use server-provided plan access');
+  assert.match(app, /Injector dosyaları ve edge anahtarları FREE planda kullanılamaz/);
+  assert.match(app, /data-protected-download="\/api\/v1\/edge\/injector\/wordpress"/);
+  assert.doesNotMatch(app, /href="\/downloads\/geo-saas-injector\.zip"/, 'injector zip must not be a public static link');
 });
 
 test('tenant dashboard exposes grounded website content drafts and explicit approval', () => {

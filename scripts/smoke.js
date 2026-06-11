@@ -2,8 +2,8 @@
  * Uçtan uca smoke testi (canlı Postgres + Redis + worker + API gerektirir).
  *
  * Akış: seed (workspace + CLIENT) -> login -> billing -> POST /api/tenants
- *   -> worker onboarding'i işler (onboard + kredi düş + rakip keşfi + asset gen)
- *   -> DB doğrulanır (Tenant, AssetCache, Competitor, CreditLog, krediler).
+ *   -> worker onboarding'i işler (onboard + kota tüket + rakip keşfi + asset gen)
+ *   -> DB doğrulanır (Tenant, AssetCache, Competitor, UsageEvent).
  */
 
 import 'dotenv/config';
@@ -15,15 +15,15 @@ const TARGET = process.env.SMOKE_URL || 'https://karanfilcicekcilik.com';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  // 1) Seed: workspace (100 kredi) + CLIENT kullanıcı.
+  // 1) Seed: AGENCY workspace + CLIENT kullanıcı.
   const email = `client+${Date.now()}@geosaas.test`;
   const password = 'test1234';
-  const ws = await prisma.workspace.create({ data: { name: 'Test Ajans', credits: 100, plan: 'AGENCY' } });
+  const ws = await prisma.workspace.create({ data: { name: 'Test Ajans', plan: 'AGENCY' } });
   const hash = await bcrypt.hash(password, 10);
   await prisma.user.create({
     data: { email, password: hash, role: 'CLIENT', workspaceId: ws.id, emailVerifiedAt: new Date() },
   });
-  console.log(`\n[seed] workspace=${ws.id} credits=${ws.credits} plan=${ws.plan} user=${email}`);
+  console.log(`\n[seed] workspace=${ws.id} plan=${ws.plan} user=${email}`);
 
   // 2) Login -> JWT.
   const loginRes = await fetch(`${API}/api/auth/login`, {
@@ -38,9 +38,9 @@ async function main() {
 
   // 3) Billing (önce).
   const b1 = await (await fetch(`${API}/api/v1/billing/status`, { headers: auth })).json();
-  console.log(`[billing] önce: credits=${b1.workspace?.credits} plan=${b1.workspace?.plan}`);
+  console.log(`[billing] önce: plan=${b1.workspace?.plan} sites=${b1.usage?.sites?.used}/${b1.usage?.sites?.limit}`);
 
-  // 4) Onboarding (kredi-korumalı).
+  // 4) Onboarding (plan kotasıyla korumalı).
   const ct = await fetch(`${API}/api/tenants`, {
     method: 'POST',
     headers: auth,
@@ -77,10 +77,10 @@ async function main() {
     );
   }
 
-  const logs = await prisma.creditLog.findMany({ where: { workspaceId: ws.id }, orderBy: { createdAt: 'desc' } });
-  console.log(`[credit log]  ${logs.map((l) => `${l.amount} (${l.reason})`).join(', ') || 'yok'}`);
-  const wsAfter = await prisma.workspace.findUnique({ where: { id: ws.id } });
-  console.log(`[billing]     sonra: credits=${wsAfter.credits}  (onboarding -5 beklenir)`);
+  const usage = await prisma.usageEvent.findMany({ where: { workspaceId: ws.id }, orderBy: { createdAt: 'desc' } });
+  console.log(`[usage]       ${usage.map((event) => `${event.operation} (${event.reason})`).join(', ') || 'yok'}`);
+  const b2 = await (await fetch(`${API}/api/v1/billing/status`, { headers: auth })).json();
+  console.log(`[billing]     sonra: sites=${b2.usage?.sites?.used}/${b2.usage?.sites?.limit}`);
 
   console.log('\n[SONUÇ] ✅ uçtan uca akış çalıştı.');
   await prisma.$disconnect();

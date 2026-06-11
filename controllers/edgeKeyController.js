@@ -6,11 +6,16 @@
 
 import { AppError } from '../middleware/errorHandler.js';
 import prisma from '../services/db/prisma.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   createEdgeApiKey,
   listEdgeApiKeys,
   revokeEdgeApiKey,
 } from '../services/edgeApiKeys.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const WORDPRESS_INJECTOR_ZIP = path.join(__dirname, '..', 'wp-plugin', 'geo-saas-injector.zip');
 
 async function assertTenantExists(tenantId) {
   const tenant = await prisma.tenant.findUnique({
@@ -47,4 +52,8 @@ export async function revokeTenantEdgeKey(req, res) {
   res.status(200).json({ error: false, key });
 }
 
-export default { createTenantEdgeKey, listTenantEdgeKeys, revokeTenantEdgeKey };
+export function downloadWordpressInjector(req, res) {
+  return res.download(WORDPRESS_INJECTOR_ZIP, 'geo-saas-injector.zip');
+}
+
+export default { createTenantEdgeKey, listTenantEdgeKeys, revokeTenantEdgeKey, downloadWordpressInjector };

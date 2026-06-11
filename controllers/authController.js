@@ -78,7 +78,6 @@ export async function register(req, res) {
         data: {
           name: workspaceName,
           plan: 'FREE',
-          credits: env.SIGNUP_STARTER_CREDITS,
         },
       });
       const user = await tx.user.create({
@@ -121,7 +120,6 @@ export async function register(req, res) {
       id: created.workspace.id,
       name: created.workspace.name,
       plan: created.workspace.plan,
-      credits: created.workspace.credits,
     },
     user: {
       id: created.user.id,

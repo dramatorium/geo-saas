@@ -38,11 +38,13 @@ const completeMetric = {
 
 beforeEach(() => {
   prisma.__reset();
+  prisma.__seed('workspace', [{ id: 'content_ws', name: 'Content', plan: 'PRO' }]);
   prisma.__seed('tenant', [{
     id: TENANT_ID,
     name: 'Rize Çiçek',
     url: 'https://example.com/',
     businessType: 'Florist',
+    workspaceId: 'content_ws',
   }]);
   prisma.__seed('citationMetric', [completeMetric]);
   prisma.__seed('gscConnection', [{

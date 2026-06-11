@@ -24,7 +24,7 @@ import logger from '../logger.js';
 import env from '../../config/env.js';
 import prisma from '../db/prisma.js';
 import { startScheduler } from '../scheduler/agentHeartbeat.js';
-import { releaseCreditReservation } from '../billing/creditService.js';
+import { releaseUsageReservation } from '../billing/usageService.js';
 import { initSentry, captureException } from '../observability/sentry.js';
 import { startQueueLagMonitor } from '../observability/queueLagMonitor.js';
 import { runFinancialAnomalyScan } from '../observability/anomalyMonitor.js';
@@ -46,9 +46,9 @@ function isFinalFailure(job, err) {
 }
 
 async function releaseJobReservation(job, reason) {
-  const reservationId = job?.data?.creditReservationId;
+  const reservationId = job?.data?.usageReservationId;
   if (!reservationId) return;
-  await releaseCreditReservation(reservationId, reason);
+  await releaseUsageReservation(reservationId, reason);
 }
 
 function startWorker({ name, jobType, processor, concurrency }) {

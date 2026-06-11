@@ -130,16 +130,18 @@ Otonom döngü: `cron → tarama → trend tespiti → (gerekirse) varyasyonlu r
 Yeni modeller: `WeeklyReport`, `AnomalyLog` + `Severity` enum. Yeni env: `AGENT_CRON`, `AGENT_TZ`.
 **Not:** cron tek instans varsayar (worker sürecinde); çoklu worker'da dağıtık kilit gerekir.
 
-## Workspace & Credit Metering (Phase 4 — market-ready)
+## Workspace & Subscription Usage Limits
 
-Hiyerarşi: **Workspace** (ajans/hesap; `credits`, `plan` FREE/PRO/AGENCY) → **Tenant** (GEO hedefi) + **User**. Sahiplik artık tenant değil **workspace** bazlı.
+Hiyerarşi: **Workspace** (ajans/hesap; `plan` FREE/PRO/AGENCY) → **Tenant** (GEO hedefi) + **User**. Sahiplik ve kullanım kotası workspace bazlıdır.
 
 | Özellik | Konum / Davranış |
 |---|---|
-| **Credit guard** | [creditGuard.js](middleware/creditGuard.js) — pahalı uçlarda workspace kredisi işlem maliyetinden düşükse **402 Payment Required** |
-| **Atomic deduction** | [creditService.js](services/billing/creditService.js) — onboarding `-5`, tarama `-1`, karşılaştırma `-2`; koşullu `updateMany` + `CreditLog` tek **transaction**'da → çift-harcama/negatif bakiye imkânsız |
+| **Plan kullanım koruması** | [usageGuard.js](middleware/usageGuard.js) — site, manuel tarama ve zamanlanmış tarama haklarını plan limitlerine göre rezerve eder; limit dolunca **402 Payment Required** |
+| **Atomik kullanım kaydı** | [usageService.js](services/billing/usageService.js) — enqueue öncesi `UsageReservation`, başarıda `UsageEvent`, son hatada idempotent release |
+| **Plan limitleri** | FREE: 1 site / toplam 1 manuel tarama / injector yok. PRO: 3 site / aylık 30 tarama / 5 rakip / injector. AGENCY: 25 site / aylık 300 tarama / 10 rakip / injector. |
 | **Workspace RBAC** | [auth.js](middleware/auth.js) — JWT `workspaceId` taşır; `requireTenantAccess` tenant'ın workspace'ini kontrol eder; `Role.ADMIN` global (tüm workspace'ler) |
-| **Billing API** | `GET /api/v1/billing/status` (kredi, plan, son 5 işlem) · `POST /api/v1/billing/add-test-credits` (yalnız `ENABLE_TEST_CREDITS=true`, Iyzico'suz test) |
+| **Billing API** | `GET /api/v1/billing/status` (plan, kullanım durumu, rezervasyonlar, ödemeler) · `POST /api/v1/billing/checkout` (yalnız PRO/AGENCY aboneliği) |
+| **Injector erişimi** | FREE için ZIP indirme, edge anahtarı yönetimi ve edge çalışma zamanı kapalıdır; PRO/AGENCY plan kontrolünden geçer. |
 | **Workspace-scoped erişim** | `/api/tenants` artık authed; CLIENT yalnız kendi workspace tenant'larını listeler/erişir |
 
-Yeni modeller: `Workspace`, `CreditLog` + `Plan` enum. **Göç notu:** `User.tenantId → workspaceId` kırıcı şema değişikliğidir; canlı DB'de `prisma migrate` ile veri göçü gerekir.
+Kullanım modelleri: `UsageReservation`, `UsageEvent` + `Plan` enum. **Göç notu:** kredi tablolarını kaldıran migration öncesinde eski kuyruk işleri bitirilmeli veya kuyruklar boşaltılmalıdır.

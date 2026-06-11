@@ -275,7 +275,7 @@ export async function detectAndAct(tenantId, { suppressReboost = false } = {}) {
     }
 
     // İÇERİK BOŞLUĞU: müşteri içeriği rakiplerle düşük örtüşüyorsa otonom içerik re-boost'u.
-    // Aynı koşuda zaten CRITICAL re-boost tetiklendiyse tekrar boost ETME (kredi israfı).
+    // Aynı koşuda zaten CRITICAL re-boost tetiklendiyse tekrar boost ETME (gereksiz iş).
     if (contentSimilarity !== null && contentSimilarity < CONTENT_GAP_THRESHOLD) {
       const pct = Math.round(contentSimilarity * 100);
       const reboostNote = anomalies.includes('CRITICAL')

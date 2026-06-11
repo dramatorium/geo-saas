@@ -2,18 +2,17 @@
  * Dead-letter kuyruğu (DLQ) yönetimi — admin panel görüntüleme + replay.
  *
  * Circuit breaker, altyapı hatasında işi `dead-letter-queue`'ya park eder
- * (tekrar denenmez) ve o işin kredi rezervasyonunu SERBEST bırakır, tracker'ı
+ * (tekrar denenmez) ve o işin kullanım rezervasyonunu SERBEST bırakır, tracker'ı
  * PAUSED yapar. Sorun (örn. sağlayıcı kesintisi) düzelince admin işi buradan
  * yeniden çalıştırabilir.
  *
  * Replay semantiği: park edilmiş ham yük (`{ originQueue, data, reason }`)
  * origin kuyruğuna yeniden eklenir. Execution-scoped alanlar temizlenir:
  *   - trackerId           → yeni bir JobQueueTracker üretilsin (eski PAUSED kalır)
- *   - creditReservationId → eski rezervasyon RELEASED; processor'lar sonradan
- *                            deductCredits ile ücretlendirir (park'ta iade edildi)
+ *   - usageReservationId → eski rezervasyon RELEASED; replay yeni rezervasyon alır
  * Zamanlanmış tarama istisnadır: sağlayıcı çağrısından önce TAZE rezervasyon
  * şarttır, bu yüzden replay enqueueScheduledCitationScan'den geçer (yetersiz
- * kredide null → DLQ işi SİLİNMEZ, admin krediyi düzeltip tekrar dener).
+ * planda izin yoksa null → DLQ işi SİLİNMEZ, admin planı düzeltip tekrar dener).
  */
 
 import {
@@ -25,6 +24,11 @@ import {
   enqueueComparison,
 } from './index.js';
 import { enqueueScheduledCitationScan } from '../scheduler/scheduledCitationScan.js';
+import {
+  reserveUsage,
+  releaseUsageReservation,
+  USAGE_OPERATIONS,
+} from '../billing/usageService.js';
 import logger from '../logger.js';
 
 // Worker tüketmediği için park edilen işler 'waiting'te bekler; diğer durumlar
@@ -40,6 +44,8 @@ const DEFAULT_DEPS = {
     [QUEUE_NAMES.COMPARISON]: enqueueComparison,
   },
   enqueueScheduledScan: enqueueScheduledCitationScan,
+  reserveUsage,
+  releaseUsageReservation,
 };
 
 function dlqError(message, code, statusCode) {
@@ -70,7 +76,7 @@ export function dlqJobView(job) {
 
 /** Stale/execution-scoped alanları çıkarır (yeni tracker + taze rezervasyon üretilecek). */
 export function cleanReplayPayload(origin) {
-  const { trackerId, creditReservationId, ...rest } = origin || {};
+  const { trackerId, usageReservationId, creditReservationId, ...rest } = origin || {};
   return rest;
 }
 
@@ -89,7 +95,13 @@ export async function listDLQJobs({ limit = 100, queue = DEFAULT_DEPS.queue } = 
  * @returns {Promise<{originQueue:string, dlqJobId:string, newJobId:string|null, scheduled:boolean}>}
  */
 export async function replayDLQJob(jobId, deps = {}) {
-  const { queue, enqueuers, enqueueScheduledScan } = { ...DEFAULT_DEPS, ...deps };
+  const {
+    queue,
+    enqueuers,
+    enqueueScheduledScan,
+    reserveUsage: reserveUsageFn,
+    releaseUsageReservation: releaseUsageReservationFn,
+  } = { ...DEFAULT_DEPS, ...deps };
 
   const job = await queue.getJob(jobId);
   if (!job) throw dlqError(`DLQ işi bulunamadı (${jobId})`, 'DLQ_JOB_NOT_FOUND', 404);
@@ -111,12 +123,42 @@ export async function replayDLQJob(jobId, deps = {}) {
     if (!enqueuer) {
       throw dlqError(`Bilinmeyen origin kuyruğu, replay yapılamadı (${originQueue || '—'})`, 'DLQ_UNKNOWN_ORIGIN', 422);
     }
-    result = await enqueuer(payload);
+    const operation = originQueue === QUEUE_NAMES.ONBOARDING
+      ? USAGE_OPERATIONS.ONBOARDING
+      : originQueue === QUEUE_NAMES.COMPARISON
+        ? USAGE_OPERATIONS.COMPARISON
+        : originQueue === QUEUE_NAMES.CITATION
+          && !payload.firstScan
+          && !payload.includedInOnboarding
+          && !payload.competitorId
+          ? USAGE_OPERATIONS.MANUAL_SCAN
+          : null;
+    let reservation = null;
+    if (operation) {
+      reservation = await reserveUsageFn({
+        workspaceId: payload.workspaceId,
+        tenantId: payload.tenantId || null,
+        operation,
+        reason: `dlq-replay:${originQueue}`,
+      });
+      if (!reservation) {
+        throw dlqError('Replay atlandı: plan kullanım limiti dolu.', 'DLQ_REPLAY_SKIPPED', 409);
+      }
+    }
+    try {
+      result = await enqueuer({
+        ...payload,
+        ...(reservation ? { usageReservationId: reservation.id } : {}),
+      });
+    } catch (err) {
+      if (reservation) await releaseUsageReservationFn(reservation.id, 'dlq-replay-enqueue-failed');
+      throw err;
+    }
   }
 
-  // Scheduled replay kredi yetersizse null döner → DLQ işini KORU (admin tekrar dener).
+  // Scheduled replay plan izin vermiyorsa null döner → DLQ işini KORU.
   if (result == null) {
-    throw dlqError('Replay atlandı: yetersiz kredi veya enqueue koşulu sağlanmadı.', 'DLQ_REPLAY_SKIPPED', 409);
+    throw dlqError('Replay atlandı: plan limiti veya enqueue koşulu sağlanmadı.', 'DLQ_REPLAY_SKIPPED', 409);
   }
 
   await job.remove();

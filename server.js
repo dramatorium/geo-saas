@@ -78,6 +78,8 @@ app.get([
   '/sozlesme',
   '/rehber',
 ], appShell);
+// Injector ZIP yalnız ücretli planlarda authenticated API üzerinden indirilir.
+app.get('/downloads/geo-saas-injector.zip', (_req, res) => res.status(404).end());
 app.use(express.static(path.join(__dirname, 'public')));
 
 // API routes (specific mounts first, generic /api last).

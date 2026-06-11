@@ -1,0 +1,264 @@
+/**
+ * Subscription plan usage accounting.
+ *
+ * Expensive jobs reserve one unit before enqueue, consume it on success, and
+ * release it on failure. FREE has one lifetime manual scan; paid plans reset
+ * their manual scan allowance monthly.
+ */
+
+import prisma from '../db/prisma.js';
+import logger from '../logger.js';
+import { getPlanLimits } from '../../config/plans.js';
+
+export const USAGE_OPERATIONS = Object.freeze({
+  ONBOARDING: 'ONBOARDING',
+  MANUAL_SCAN: 'MANUAL_SCAN',
+  COMPARISON: 'COMPARISON',
+  SCHEDULED_SCAN: 'SCHEDULED_SCAN',
+});
+
+const MANUAL_OPERATIONS = [USAGE_OPERATIONS.MANUAL_SCAN, USAGE_OPERATIONS.COMPARISON];
+
+function monthKey(date = new Date()) {
+  return date.toISOString().slice(0, 7);
+}
+
+export function usagePeriodKey(plan, operation, date = new Date()) {
+  if (operation === USAGE_OPERATIONS.ONBOARDING) return 'sites';
+  if (MANUAL_OPERATIONS.includes(operation) && getPlanLimits(plan).manualScanPeriod === 'LIFETIME') {
+    return 'lifetime';
+  }
+  return monthKey(date);
+}
+
+function cleanReason(reason) {
+  const value = typeof reason === 'string' ? reason.trim() : '';
+  return value.slice(0, 300) || 'usage-reservation';
+}
+
+function publicReservation(reservation) {
+  if (!reservation) return null;
+  return {
+    id: reservation.id,
+    workspaceId: reservation.workspaceId,
+    tenantId: reservation.tenantId,
+    jobTrackerId: reservation.jobTrackerId,
+    queueJobId: reservation.queueJobId,
+    operation: reservation.operation,
+    periodKey: reservation.periodKey,
+    amount: reservation.amount,
+    reason: reservation.reason,
+    status: reservation.status,
+    createdAt: reservation.createdAt,
+    consumedAt: reservation.consumedAt,
+    releasedAt: reservation.releasedAt,
+    releaseReason: reservation.releaseReason,
+  };
+}
+
+function operationQuota(limits, operation) {
+  if (operation === USAGE_OPERATIONS.ONBOARDING) return limits.sites;
+  if (MANUAL_OPERATIONS.includes(operation)) return limits.manualScans;
+  if (operation === USAGE_OPERATIONS.SCHEDULED_SCAN) {
+    return limits.scheduledScans ? Number.MAX_SAFE_INTEGER : 0;
+  }
+  return 0;
+}
+
+async function usageCount(tx, { workspaceId, operation, periodKey }) {
+  if (operation === USAGE_OPERATIONS.ONBOARDING) {
+    const [sites, reserved] = await Promise.all([
+      tx.tenant.count({ where: { workspaceId, isActive: true } }),
+      tx.usageReservation.count({
+        where: { workspaceId, operation, periodKey, status: 'RESERVED' },
+      }),
+    ]);
+    return sites + reserved;
+  }
+
+  const operations = MANUAL_OPERATIONS.includes(operation) ? MANUAL_OPERATIONS : [operation];
+  const [consumed, reserved] = await Promise.all([
+    tx.usageEvent.count({ where: { workspaceId, operation: { in: operations }, periodKey } }),
+    tx.usageReservation.count({
+      where: { workspaceId, operation: { in: operations }, periodKey, status: 'RESERVED' },
+    }),
+  ]);
+  return consumed + reserved;
+}
+
+async function serializable(fn) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await prisma.$transaction(fn, { isolationLevel: 'Serializable' });
+    } catch (err) {
+      if (err?.code !== 'P2034' || attempt === 2) throw err;
+    }
+  }
+  return null;
+}
+
+export async function reserveUsage({
+  workspaceId,
+  operation,
+  reason,
+  tenantId = null,
+  amount = 1,
+} = {}) {
+  if (!workspaceId || !Object.values(USAGE_OPERATIONS).includes(operation) || amount !== 1) return null;
+
+  return serializable(async (tx) => {
+    const workspace = await tx.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { id: true, plan: true },
+    });
+    if (!workspace) return null;
+
+    const limits = getPlanLimits(workspace.plan);
+    const quota = operationQuota(limits, operation);
+    const periodKey = usagePeriodKey(workspace.plan, operation);
+    const used = await usageCount(tx, { workspaceId, operation, periodKey });
+    if (used + amount > quota) {
+      logger.warn('[usage] plan limiti dolu', { workspaceId, plan: workspace.plan, operation, used, quota });
+      return null;
+    }
+
+    const reservation = await tx.usageReservation.create({
+      data: {
+        workspaceId,
+        tenantId,
+        operation,
+        periodKey,
+        amount,
+        reason: cleanReason(reason),
+      },
+    });
+    return publicReservation(reservation);
+  });
+}
+
+export async function attachUsageReservation(reservationId, data = {}) {
+  if (!reservationId) return null;
+  const update = {};
+  if (typeof data.jobTrackerId === 'string' && data.jobTrackerId) update.jobTrackerId = data.jobTrackerId;
+  if (data.queueJobId !== undefined && data.queueJobId !== null) update.queueJobId = String(data.queueJobId);
+  if (typeof data.tenantId === 'string' && data.tenantId) update.tenantId = data.tenantId;
+  if (!Object.keys(update).length) return null;
+  try {
+    return publicReservation(await prisma.usageReservation.update({ where: { id: reservationId }, data: update }));
+  } catch (err) {
+    logger.warn('[usage] rezervasyon job ile ilişkilendirilemedi', { reservationId, error: err.message });
+    return null;
+  }
+}
+
+export async function consumeUsageReservation(reservationId, details = {}) {
+  if (!reservationId) return { ok: true, skipped: true };
+  return serializable(async (tx) => {
+    const reservation = await tx.usageReservation.findUnique({ where: { id: reservationId } });
+    if (!reservation) return { ok: false, missing: true };
+    if (reservation.status === 'CONSUMED') {
+      return { ok: true, reservation: publicReservation(reservation), idempotentReplay: true };
+    }
+    if (reservation.status === 'RELEASED') {
+      return { ok: false, reservation: publicReservation(reservation), released: true };
+    }
+
+    const tenantId = typeof details.tenantId === 'string' && details.tenantId
+      ? details.tenantId
+      : reservation.tenantId;
+    const changed = await tx.usageReservation.updateMany({
+      where: { id: reservationId, status: 'RESERVED' },
+      data: { status: 'CONSUMED', consumedAt: new Date(), ...(tenantId ? { tenantId } : {}) },
+    });
+    if (changed.count !== 1) return { ok: false };
+    await tx.usageEvent.create({
+      data: {
+        workspaceId: reservation.workspaceId,
+        tenantId: tenantId || null,
+        reservationId,
+        operation: reservation.operation,
+        periodKey: reservation.periodKey,
+        amount: reservation.amount,
+        reason: reservation.reason,
+      },
+    });
+    return {
+      ok: true,
+      reservation: publicReservation(await tx.usageReservation.findUnique({ where: { id: reservationId } })),
+      idempotentReplay: false,
+    };
+  });
+}
+
+export async function releaseUsageReservation(reservationId, releaseReason = 'job-failed') {
+  if (!reservationId) return { ok: true, skipped: true };
+  return serializable(async (tx) => {
+    const reservation = await tx.usageReservation.findUnique({ where: { id: reservationId } });
+    if (!reservation) return { ok: false, missing: true };
+    if (reservation.status === 'RELEASED') {
+      return { ok: true, reservation: publicReservation(reservation), idempotentReplay: true };
+    }
+    if (reservation.status === 'CONSUMED') {
+      return { ok: true, reservation: publicReservation(reservation), alreadyConsumed: true };
+    }
+    const updated = await tx.usageReservation.update({
+      where: { id: reservationId },
+      data: {
+        status: 'RELEASED',
+        releasedAt: new Date(),
+        releaseReason: cleanReason(releaseReason),
+      },
+    });
+    return { ok: true, reservation: publicReservation(updated), idempotentReplay: false };
+  });
+}
+
+export async function getWorkspaceUsage(workspaceId) {
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    select: { id: true, plan: true },
+  });
+  if (!workspace) return null;
+  const limits = getPlanLimits(workspace.plan);
+  const manualPeriodKey = usagePeriodKey(workspace.plan, USAGE_OPERATIONS.MANUAL_SCAN);
+  const [sitesUsed, sitesReserved, manualUsed, manualReserved] = await Promise.all([
+    prisma.tenant.count({ where: { workspaceId, isActive: true } }),
+    prisma.usageReservation.count({
+      where: { workspaceId, operation: USAGE_OPERATIONS.ONBOARDING, periodKey: 'sites', status: 'RESERVED' },
+    }),
+    prisma.usageEvent.count({
+      where: { workspaceId, operation: { in: MANUAL_OPERATIONS }, periodKey: manualPeriodKey },
+    }),
+    prisma.usageReservation.count({
+      where: { workspaceId, operation: { in: MANUAL_OPERATIONS }, periodKey: manualPeriodKey, status: 'RESERVED' },
+    }),
+  ]);
+  return {
+    plan: workspace.plan,
+    limits,
+    sites: {
+      used: sitesUsed,
+      reserved: sitesReserved,
+      limit: limits.sites,
+      remaining: Math.max(0, limits.sites - sitesUsed - sitesReserved),
+    },
+    manualScans: {
+      used: manualUsed,
+      reserved: manualReserved,
+      limit: limits.manualScans,
+      remaining: Math.max(0, limits.manualScans - manualUsed - manualReserved),
+      periodKey: manualPeriodKey,
+      period: limits.manualScanPeriod,
+    },
+  };
+}
+
+export default {
+  USAGE_OPERATIONS,
+  usagePeriodKey,
+  reserveUsage,
+  attachUsageReservation,
+  consumeUsageReservation,
+  releaseUsageReservation,
+  getWorkspaceUsage,
+};

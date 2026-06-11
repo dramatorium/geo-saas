@@ -26,6 +26,7 @@ const INCOMPLETE_SELF = {
 
 beforeEach(() => {
   prisma.__reset();
+  prisma.__seed('workspace', [{ id: 'ws1', name: 'Workspace', plan: 'PRO' }]);
   prisma.__seed('tenant', [{
     id: 't1',
     name: 'Test İşletme',

@@ -22,7 +22,11 @@ const GPTBOT_UA = 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatibl
 const CLAUDEBOT_UA = 'Mozilla/5.0 AppleWebKit/537.36 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)';
 const CHATGPT_USER_UA = 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot';
 
-beforeEach(() => prisma.__reset());
+beforeEach(() => {
+  prisma.__reset();
+  prisma.__seed('workspace', [{ id: 'ws-crawl', name: 'Crawl', plan: 'PRO' }]);
+  prisma.__seed('tenant', [{ id: TENANT, name: 'Crawl Tenant', url: 'https://example.com', workspaceId: 'ws-crawl' }]);
+});
 
 after(() => {
   connection.disconnect();

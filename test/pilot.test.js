@@ -133,7 +133,7 @@ test('assemblePilotReport returns null for a missing tenant', async () => {
 });
 
 test('sendPilotWeeklyEmail builds the report and targets workspace users', async () => {
-  prisma.__seed('workspace', [{ id: 'wsp', name: 'W', plan: 'FREE', credits: 0 }]);
+  prisma.__seed('workspace', [{ id: 'wsp', name: 'W', plan: 'FREE' }]);
   prisma.__seed('tenant', [{ id: 'tp', name: 'Karanfil', workspaceId: 'wsp', businessType: 'Florist', createdAt: new Date('2026-06-01T00:00:00Z') }]);
   prisma.__seed('citationMetric', [
     { id: 'm1', tenantId: 'tp', score: 10, scannedAt: new Date('2026-06-01T00:00:00Z'), selfMentions: { runs: runs('q1', false) }, competitorMentions: {} },

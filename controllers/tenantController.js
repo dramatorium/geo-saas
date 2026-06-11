@@ -11,15 +11,16 @@ import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../se
 import { onboardFromUrl } from '../services/onboarding.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import logger from '../services/logger.js';
-import { releaseCreditReservation } from '../services/billing/creditService.js';
+import { releaseUsageReservation } from '../services/billing/usageService.js';
 import { latestCompleteMetric } from '../services/citation/measurement.js';
+import { getPlanLimits, planAllowsInjector } from '../config/plans.js';
 
 const INSTALL_METHODS = new Set(['wordpress', 'cloudflare', 'manual']);
 
 async function releaseRequestReservation(req, reason) {
-  const reservationId = req.creditReservation?.id;
+  const reservationId = req.usageReservation?.id;
   if (!reservationId) return;
-  await releaseCreditReservation(reservationId, reason);
+  await releaseUsageReservation(reservationId, reason);
 }
 
 function cleanText(value, max = 160) {
@@ -72,7 +73,7 @@ function normalizeCompetitors(value) {
       name: cleanText(typeof item === 'string' ? '' : item?.name, 120) || domain,
       url,
     });
-    if (out.length >= 5) break;
+    if (out.length >= 10) break;
   }
   return out;
 }
@@ -136,7 +137,8 @@ export async function discoverTenantCompetitors(req, res) {
     location: input.city || detectLocation(keywords),
     clientUrl: input.url,
   });
-  res.status(200).json({ error: false, competitors });
+  const limit = req.planLimits?.competitorsPerSite || 0;
+  res.status(200).json({ error: false, competitors: competitors.slice(0, limit), limit });
 }
 
 /** GET /api/tenants/onboarding/:trackerId -> onboarding + ilk tarama durumu. */
@@ -207,17 +209,25 @@ export async function getOnboardingStatus(req, res) {
 export async function createTenant(req, res) {
   try {
     const input = normalizeOnboardingBody(req.body || {});
+    const workspace = req.user?.workspaceId
+      ? await prisma.workspace.findUnique({ where: { id: req.user.workspaceId }, select: { plan: true } })
+      : null;
+    const competitorLimit = req.user?.role === 'ADMIN'
+      ? 10
+      : getPlanLimits(workspace?.plan || 'FREE').competitorsPerSite;
+    input.competitors = input.competitors.slice(0, competitorLimit);
+    input.competitorsReviewed = competitorLimit === 0 ? true : input.competitorsReviewed;
 
     const job = await enqueueOnboarding({
       ...input,
       workspaceId: req.user?.workspaceId || null,
-      creditReservationId: req.creditReservation?.id || null,
+      usageReservationId: req.usageReservation?.id || null,
     });
     logger.info('[api] onboarding kuyruğa alındı', {
       url: input.url,
       jobId: job.id,
       workspaceId: req.user?.workspaceId,
-      creditReservationId: req.creditReservation?.id || null,
+      usageReservationId: req.usageReservation?.id || null,
     });
 
     res.status(202).json({
@@ -225,7 +235,7 @@ export async function createTenant(req, res) {
       message: 'Onboarding kuyruğa alındı. Tenant ve varlıklar asenkron oluşturulacak.',
       jobId: job.id,
       trackerId: job.data?.trackerId || null,
-      creditReservationId: req.creditReservation?.id || null,
+      usageReservationId: req.usageReservation?.id || null,
       url: input.url,
     });
   } catch (err) {
@@ -259,7 +269,21 @@ export async function getTenant(req, res) {
   if (!tenant) {
     throw new AppError('Tenant bulunamadı.', 404);
   }
-  res.status(200).json({ error: false, tenant });
+  const workspace = tenant.workspaceId
+    ? await prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
+    : null;
+  const plan = workspace?.plan || 'FREE';
+  res.status(200).json({
+    error: false,
+    tenant: {
+      ...tenant,
+      planAccess: {
+        plan,
+        limits: getPlanLimits(plan),
+        injectorAllowed: req.user?.role === 'ADMIN' || planAllowsInjector(plan),
+      },
+    },
+  });
 }
 
 /** POST /api/tenants/:id/scan -> atıf taramasını kuyruğa alır (202). */
@@ -274,13 +298,13 @@ export async function triggerScan(req, res) {
       tenantId: tenant.id,
       competitors: Array.isArray(req.body?.competitors) ? req.body.competitors : [],
       workspaceId: req.user?.workspaceId || tenant.workspaceId || null,
-      creditReservationId: req.creditReservation?.id || null,
+      usageReservationId: req.usageReservation?.id || null,
     });
     res.status(202).json({
       error: false,
       message: 'Atıf taraması kuyruğa alındı.',
       jobId: job.id,
-      creditReservationId: req.creditReservation?.id || null,
+      usageReservationId: req.usageReservation?.id || null,
     });
   } catch (err) {
     await releaseRequestReservation(req, `enqueue-failed:citation-scan:${err.message}`);
@@ -300,24 +324,33 @@ export async function triggerComparison(req, res) {
       ? req.body.competitors.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim())
       : [];
 
+    const workspace = tenant.workspaceId
+      ? await prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
+      : null;
+    const competitorLimit = req.user?.role === 'ADMIN'
+      ? 10
+      : getPlanLimits(workspace?.plan || 'FREE').competitorsPerSite;
+    competitors = competitors.slice(0, competitorLimit);
+
     if (competitors.length) {
       // Verilen rakipleri tenant'a kalıcı yaz.
       await prisma.tenant.update({ where: { id: tenant.id }, data: { competitors } });
     } else {
       competitors = tenant.competitors;
     }
+    competitors = competitors.slice(0, competitorLimit);
 
     const job = await enqueueComparison({
       tenantId: tenant.id,
       competitors,
       workspaceId: req.user?.workspaceId || tenant.workspaceId || null,
-      creditReservationId: req.creditReservation?.id || null,
+      usageReservationId: req.usageReservation?.id || null,
     });
     res.status(202).json({
       error: false,
       message: 'Rakip karşılaştırma kuyruğa alındı.',
       jobId: job.id,
-      creditReservationId: req.creditReservation?.id || null,
+      usageReservationId: req.usageReservation?.id || null,
       competitors,
     });
   } catch (err) {

@@ -1,13 +1,13 @@
 /**
- * Zamanlanmış citation taramalarını kredi rezervasyonuyla güvenli biçimde
- * kuyruğa alır. Kredi yoksa sağlayıcı çağrısı oluşturacak iş hiç enqueue edilmez.
+ * Zamanlanmış citation taramalarını plan kullanım rezervasyonuyla güvenli biçimde
+ * kuyruğa alır. Plan izin vermiyorsa sağlayıcı çağrısı oluşturacak iş enqueue edilmez.
  */
 
 import {
-  CREDIT_COSTS,
-  releaseCreditReservation,
-  reserveCredits,
-} from '../billing/creditService.js';
+  USAGE_OPERATIONS,
+  releaseUsageReservation,
+  reserveUsage,
+} from '../billing/usageService.js';
 import logger from '../logger.js';
 
 export async function enqueueScheduledCitationScan({
@@ -25,19 +25,17 @@ export async function enqueueScheduledCitationScan({
   }
 
   const target = competitorId ? `competitor:${competitorId}` : 'tenant';
-  const reservation = await reserveCredits({
+  const reservation = await reserveUsage({
     workspaceId,
     tenantId,
-    amount: CREDIT_COSTS.SCAN,
-    operation: 'SCHEDULED_CITATION_SCAN',
+    operation: USAGE_OPERATIONS.SCHEDULED_SCAN,
     reason: `weekly-citation-scan:${tenantId}:${target}`,
   });
   if (!reservation) {
-    logger.warn('[agent] zamanlanmış tarama atlandı: yetersiz kredi', {
+    logger.warn('[agent] zamanlanmış tarama atlandı: plan izin vermiyor', {
       tenantId,
       workspaceId,
       competitorId,
-      requiredCredits: CREDIT_COSTS.SCAN,
     });
     return null;
   }
@@ -48,10 +46,10 @@ export async function enqueueScheduledCitationScan({
       workspaceId,
       competitorId,
       scheduled: true,
-      creditReservationId: reservation.id,
+      usageReservationId: reservation.id,
     });
   } catch (err) {
-    await releaseCreditReservation(reservation.id, `enqueue-failed:scheduled-citation:${err.message}`);
+    await releaseUsageReservation(reservation.id, `enqueue-failed:scheduled-citation:${err.message}`);
     throw err;
   }
 }

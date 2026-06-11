@@ -6,6 +6,7 @@
 import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { completeMetrics, latestCompleteMetric } from '../services/citation/measurement.js';
+import { getPlanLimits, planAllowsInjector } from '../config/plans.js';
 
 /** GET /api/dashboard/overview — genel bakış. */
 export async function overview(req, res) {
@@ -39,7 +40,7 @@ export async function tenantDashboard(req, res) {
     throw new AppError('Tenant bulunamadı.', 404);
   }
 
-  const [metrics, assets, latestReport, openAnomalies] = await Promise.all([
+  const [metrics, assets, latestReport, openAnomalies, workspace] = await Promise.all([
     prisma.citationMetric.findMany({
       where: { tenantId: id },
       orderBy: { scannedAt: 'desc' },
@@ -55,7 +56,11 @@ export async function tenantDashboard(req, res) {
       orderBy: { createdAt: 'desc' },
       take: 10,
     }),
+    tenant.workspaceId
+      ? prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
+      : null,
   ]);
+  const plan = workspace?.plan || 'FREE';
 
   const validMetrics = completeMetrics(metrics);
   const latest = latestCompleteMetric(validMetrics);
@@ -72,6 +77,11 @@ export async function tenantDashboard(req, res) {
     assets,
     latestReport,
     openAnomalies,
+    planAccess: {
+      plan,
+      limits: getPlanLimits(plan),
+      injectorAllowed: req.user?.role === 'ADMIN' || planAllowsInjector(plan),
+    },
   });
 }
 

@@ -1,18 +1,15 @@
 /**
- * Minimal iyzico Checkout Form client.
+ * Minimal iyzico Subscription Checkout Form client.
  *
  * Uses IYZWSv2 request signing for outbound API calls and validates hosted
- * payment page webhooks with X-IYZ-SIGNATURE-V3 before any provisioning.
+ * recurring subscription webhooks with X-IYZ-SIGNATURE-V3 before provisioning.
  */
 
 import crypto from 'crypto';
 import env from '../../config/env.js';
-import { formatTRY } from '../../config/plans.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { normalizeBillingProfile } from './billingProfile.js';
 
-const CHECKOUT_INITIALIZE_PATH = '/payment/iyzipos/checkoutform/initialize/auth/ecom';
-const CHECKOUT_RETRIEVE_PATH = '/payment/iyzipos/checkoutform/auth/ecom/detail';
 const SUBSCRIPTION_INITIALIZE_PATH = '/v2/subscription/checkoutform/initialize';
 const SUBSCRIPTION_CHECKOUT_PATH = '/v2/subscription/checkoutform';
 const SUBSCRIPTION_DETAIL_PATH = '/v2/subscription/subscriptions';
@@ -61,45 +58,6 @@ function billingAddress(profile) {
     country: profile.country,
     address: profile.address,
     zipCode: profile.zipCode,
-  };
-}
-
-export function checkoutRequestBody({ paymentId, user, pkg, ip, billingProfile }) {
-  const amount = formatTRY(pkg.priceTRY);
-  const profile = normalizeBillingProfile(billingProfile);
-  return {
-    locale: 'tr',
-    conversationId: paymentId,
-    price: amount,
-    paidPrice: amount,
-    currency: 'TRY',
-    basketId: paymentId,
-    paymentGroup: 'PRODUCT',
-    callbackUrl: callbackUrl(),
-    enabledInstallments: [1],
-    buyer: {
-      id: user.id,
-      name: profile.name,
-      surname: profile.surname,
-      identityNumber: profile.identityNumber,
-      gsmNumber: profile.gsmNumber,
-      email: user.email,
-      registrationAddress: profile.address,
-      ip: ip || '127.0.0.1',
-      city: profile.city,
-      country: profile.country,
-      zipCode: profile.zipCode,
-    },
-    billingAddress: billingAddress(profile),
-    basketItems: [
-      {
-        id: pkg.id,
-        name: pkg.name,
-        category1: 'GEO SaaS',
-        itemType: 'VIRTUAL',
-        price: amount,
-      },
-    ],
   };
 }
 
@@ -159,20 +117,6 @@ async function iyzicoJsonRequest(path, { method = 'POST', body = null } = {}) {
   return data;
 }
 
-export async function initializeIyzicoCheckout({ paymentId, user, pkg, ip, billingProfile }) {
-  const body = checkoutRequestBody({ paymentId, user, pkg, ip, billingProfile });
-  const data = await iyzicoJsonRequest(CHECKOUT_INITIALIZE_PATH, { body });
-  if (!data.token) throw new AppError('Ödeme başlatılamadı.', 502, { provider: 'iyzico' });
-
-  return {
-    providerRef: data.token,
-    checkoutToken: data.token,
-    checkoutUrl: data.paymentPageUrl || null,
-    checkoutFormContent: data.checkoutFormContent || null,
-    raw: data,
-  };
-}
-
 export async function initializeIyzicoSubscriptionCheckout({
   paymentId,
   user,
@@ -191,46 +135,6 @@ export async function initializeIyzicoSubscriptionCheckout({
   };
 }
 
-export async function retrieveIyzicoCheckoutForm({ token, conversationId }) {
-  requireIyzicoConfig();
-  const cleanToken = String(token || '').trim();
-  if (!cleanToken) throw new AppError('Ödeme tokenı eksik.', 400);
-
-  const body = {
-    locale: 'tr',
-    token: cleanToken,
-  };
-  if (conversationId) body.conversationId = conversationId;
-
-  const bodyString = JSON.stringify(body);
-  const auth = createIyzicoAuthorization(CHECKOUT_RETRIEVE_PATH, bodyString);
-  let response;
-  try {
-    response = await fetch(`${baseUrl()}${CHECKOUT_RETRIEVE_PATH}`, {
-      method: 'POST',
-      headers: {
-        Authorization: auth.authorization,
-        'x-iyzi-rnd': auth.randomKey,
-        'Content-Type': 'application/json',
-      },
-      body: bodyString,
-    });
-  } catch (err) {
-    throw new AppError('Ödeme sonucu şu anda doğrulanamıyor.', 502, { provider: 'iyzico' });
-  }
-
-  const data = await response.json().catch(() => null);
-  if (!response.ok || data?.status !== 'success') {
-    throw new AppError('Ödeme sonucu doğrulanamadı.', 502, {
-      provider: 'iyzico',
-      status: response.status,
-      providerMessage: data?.errorMessage || data?.errorCode || null,
-    });
-  }
-
-  return data;
-}
-
 export async function retrieveIyzicoSubscriptionCheckout({ token }) {
   const cleanToken = encodeURIComponent(String(token || '').trim());
   if (!cleanToken) throw new AppError('Abonelik tokenı eksik.', 400);
@@ -241,36 +145,6 @@ export async function retrieveIyzicoSubscriptionDetail({ subscriptionReferenceCo
   const cleanReference = encodeURIComponent(String(subscriptionReferenceCode || '').trim());
   if (!cleanReference) throw new AppError('Abonelik referansı eksik.', 400);
   return iyzicoJsonRequest(`${SUBSCRIPTION_DETAIL_PATH}/${cleanReference}`, { method: 'GET' });
-}
-
-export function createHppWebhookSignature(payload, secret = env.IYZICO_SECRET) {
-  const message = [
-    secret,
-    payload?.iyziEventType,
-    payload?.iyziPaymentId,
-    payload?.token,
-    payload?.paymentConversationId,
-    payload?.status,
-  ].map((value) => String(value ?? '')).join('');
-
-  return crypto.createHmac('sha256', secret).update(message).digest('hex');
-}
-
-export function verifyHppWebhookSignature(payload, signature) {
-  if (!env.IYZICO_SECRET || typeof signature !== 'string' || !signature.trim()) return false;
-  const required = ['iyziEventType', 'iyziPaymentId', 'token', 'paymentConversationId', 'status'];
-  if (!required.every((key) => payload?.[key] !== undefined && payload?.[key] !== null)) {
-    return false;
-  }
-
-  const expected = createHppWebhookSignature(payload);
-  const provided = signature.trim().toLowerCase();
-  if (!/^[a-f0-9]{64}$/i.test(provided)) return false;
-
-  const expectedBuffer = Buffer.from(expected, 'hex');
-  const providedBuffer = Buffer.from(provided, 'hex');
-  return expectedBuffer.length === providedBuffer.length
-    && crypto.timingSafeEqual(expectedBuffer, providedBuffer);
 }
 
 export function createSubscriptionWebhookSignature(
@@ -307,15 +181,10 @@ export function verifySubscriptionWebhookSignature(payload, signature) {
 export default {
   isIyzicoConfigured,
   createIyzicoAuthorization,
-  checkoutRequestBody,
   subscriptionCheckoutRequestBody,
-  initializeIyzicoCheckout,
   initializeIyzicoSubscriptionCheckout,
-  retrieveIyzicoCheckoutForm,
   retrieveIyzicoSubscriptionCheckout,
   retrieveIyzicoSubscriptionDetail,
-  createHppWebhookSignature,
-  verifyHppWebhookSignature,
   createSubscriptionWebhookSignature,
   verifySubscriptionWebhookSignature,
 };

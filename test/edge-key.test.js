@@ -23,7 +23,14 @@ import { mockReq } from './helpers/http.js';
 const TENANT = 'tenant_1';
 const OTHER = 'tenant_2';
 
-beforeEach(() => prisma.__reset());
+beforeEach(() => {
+  prisma.__reset();
+  prisma.__seed('workspace', [{ id: 'ws-pro', name: 'PRO', plan: 'PRO' }]);
+  prisma.__seed('tenant', [
+    { id: TENANT, name: 'Tenant', url: 'https://example.com', workspaceId: 'ws-pro' },
+    { id: OTHER, name: 'Other', url: 'https://other.example.com', workspaceId: 'ws-pro' },
+  ]);
+});
 
 after(() => {
   connection.disconnect();
@@ -71,6 +78,15 @@ test('edge controller accepts only a valid tenant-scoped key', async () => {
   );
   assert.equal(auth.ok, true);
   assert.equal(auth.tenantId, TENANT);
+});
+
+test('edge controller blocks an existing key after the workspace is downgraded to FREE', async () => {
+  const { rawKey } = await createEdgeApiKey(TENANT, 'controller');
+  await prisma.workspace.update({ where: { id: 'ws-pro' }, data: { plan: 'FREE' } });
+  await assert.rejects(
+    () => assertEdgeAccess(mockReq({ headers: { 'x-edge-key': rawKey } }), TENANT),
+    (err) => err.statusCode === 403 && err.details?.feature === 'injector'
+  );
 });
 
 test('verify rejects an unknown key with 401', async () => {

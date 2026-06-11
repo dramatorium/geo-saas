@@ -13,8 +13,6 @@ import prisma from '../services/db/prisma.js';
 import { sendAlert, meetsMinLevel, cooldownPassed, _resetCooldowns } from '../services/observability/alerts.js';
 import { detectFinancialAnomalies, runFinancialAnomalyScan } from '../services/observability/anomalyMonitor.js';
 
-const catalog = { 'credits-100': { credits: 100 }, 'plan-pro': { credits: 250 } };
-
 beforeEach(() => {
   prisma.__reset();
   _resetCooldowns();
@@ -57,53 +55,40 @@ test('cooldownPassed clears after the window elapses', async () => {
 
 // ───────────── financial anomaly detection (pure) ─────────────
 
-test('detects negative workspace credits as critical', () => {
-  const a = detectFinancialAnomalies({ negativeWorkspaces: [{ id: 'ws1', credits: -5 }], thresholds: { failedPayment: 5 }, catalog });
-  assert.equal(a.length, 1);
-  assert.equal(a[0].code, 'NEGATIVE_CREDITS');
-  assert.equal(a[0].level, 'critical');
-});
-
-test('detects credit grant that does not match the catalog (tamper/bug)', () => {
-  const a = detectFinancialAnomalies({
-    recentPayments: [
-      { id: 'p1', status: 'PAID', packageId: 'credits-100', creditsGranted: 999 }, // mismatch
-      { id: 'p2', status: 'PAID', packageId: 'plan-pro', creditsGranted: 250 }, // correct
-    ],
-    thresholds: { failedPayment: 5 },
-    catalog,
-  });
-  const mismatch = a.filter((x) => x.code === 'CREDIT_GRANT_MISMATCH');
-  assert.equal(mismatch.length, 1);
-  assert.equal(mismatch[0].context.paymentId, 'p1');
-});
-
 test('detects a failed-payment spike at/above the threshold', () => {
-  const recentPayments = Array.from({ length: 4 }, (_, i) => ({ id: `f${i}`, status: 'FAILED', packageId: 'credits-100' }));
-  const a = detectFinancialAnomalies({ recentPayments, thresholds: { failedPayment: 3 }, catalog });
+  const recentPayments = Array.from({ length: 4 }, (_, i) => ({ id: `f${i}`, status: 'FAILED', packageId: 'plan-pro' }));
+  const a = detectFinancialAnomalies({ recentPayments, thresholds: { failedPayment: 3 } });
   assert.ok(a.some((x) => x.code === 'FAILED_PAYMENT_SPIKE' && x.context.failedCount === 4));
 });
 
 test('detects stuck RESERVED reservations', () => {
-  const a = detectFinancialAnomalies({ stuckReservations: [{ id: 'r1' }, { id: 'r2' }], thresholds: { failedPayment: 5 }, catalog });
+  const a = detectFinancialAnomalies({ stuckReservations: [{ id: 'r1' }, { id: 'r2' }], thresholds: { failedPayment: 5 } });
   assert.ok(a.some((x) => x.code === 'STUCK_RESERVATIONS' && x.context.count === 2));
 });
 
 test('clean financials produce no anomalies', () => {
   const a = detectFinancialAnomalies({
-    negativeWorkspaces: [],
-    recentPayments: [{ id: 'p', status: 'PAID', packageId: 'credits-100', creditsGranted: 100 }],
+    recentPayments: [{ id: 'p', status: 'PAID', packageId: 'plan-pro' }],
     stuckReservations: [],
     thresholds: { failedPayment: 5 },
-    catalog,
   });
   assert.deepEqual(a, []);
 });
 
 // ───────────── scan wrapper against fake Prisma ─────────────
 
-test('runFinancialAnomalyScan surfaces a seeded negative-credit workspace', async () => {
-  prisma.__seed('workspace', [{ id: 'wsneg', name: 'Bad', plan: 'FREE', credits: -3 }]);
+test('runFinancialAnomalyScan surfaces a stuck usage reservation', async () => {
+  prisma.__seed('workspace', [{ id: 'ws1', name: 'W', plan: 'PRO' }]);
+  prisma.__seed('usageReservation', [{
+    id: 'stuck',
+    workspaceId: 'ws1',
+    operation: 'MANUAL_SCAN',
+    periodKey: '2026-06',
+    amount: 1,
+    reason: 'test',
+    status: 'RESERVED',
+    createdAt: new Date(0),
+  }]);
   const anomalies = await runFinancialAnomalyScan();
-  assert.ok(anomalies.some((a) => a.code === 'NEGATIVE_CREDITS' && a.context.workspaceId === 'wsneg'));
+  assert.ok(anomalies.some((a) => a.code === 'STUCK_RESERVATIONS' && a.context.ids.includes('stuck')));
 });

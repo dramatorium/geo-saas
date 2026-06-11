@@ -8,8 +8,8 @@
  * Postgres, no flags, no module mocking.
  *
  * It implements the subset of Prisma semantics the code actually relies on:
- *   - conditional `updateMany` returning `{ count }` (atomic credit/transition
- *     guards depend on count === 1),
+ *   - conditional `updateMany` returning `{ count }` (atomic transition guards
+ *     depend on count === 1),
  *   - `{ increment } / { decrement }` numeric writes,
  *   - nested where operators (`gte`, `gt`, `lt`, `lte`, `not`, `in`, `equals`),
  *   - unique-constraint violations as `{ code: 'P2002' }`,
@@ -222,10 +222,10 @@ class Table {
 const TABLES = {
   workspace: { unique: ['id'] },
   user: { unique: ['id', 'email'], defaults: { emailVerifiedAt: null, sessionVersion: 0 } },
-  tenant: { unique: ['id'], defaults: { siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null } },
-  creditReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null } },
-  creditLog: { unique: ['id'] },
-  payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', creditsGranted: null, planGranted: null, paidAt: null } },
+  tenant: { unique: ['id'], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null } },
+  usageReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null } },
+  usageEvent: { unique: ['id', 'reservationId'] },
+  payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', planGranted: null, paidAt: null } },
   billingSubscription: { unique: ['id', 'workspaceId', 'subscriptionReferenceCode'] },
   edgeApiKey: { unique: ['id', 'keyHash'], defaults: { label: null, revokedAt: null, lastUsedAt: null } },
   authToken: { unique: ['id', 'tokenHash'], defaults: { usedAt: null } },
@@ -272,6 +272,9 @@ export function createFakePrisma() {
   fake.__seed = (table, rows) => {
     for (const data of rows) {
       const row = { ...data };
+      for (const [field, value] of Object.entries(fake[table].defaults || {})) {
+        if (row[field] === undefined) row[field] = value;
+      }
       if (row.createdAt === undefined) row.createdAt = new Date();
       Object.defineProperty(row, '__seq', { value: nextSeq(), enumerable: false });
       fake[table].rows.push(row);

@@ -9,7 +9,7 @@
  *
  * Çoklu worker güvenli: scheduler her worker sürecinde kurulur ama heartbeat
  * Redis dağıtık kilidiyle korunur — kilidi yalnız tek worker alır, diğerleri
- * o tetiklemeyi atlar. Böylece çift kredi rezervasyonu / çift rapor / çift
+ * o tetiklemeyi atlar. Böylece çift kullanım rezervasyonu / çift rapor / çift
  * e-posta olmaz.
  */
 
@@ -71,7 +71,7 @@ export async function runWeeklyHeartbeat() {
   try {
     await queueEvents.waitUntilReady();
 
-    // 1) Taramaları kredi rezervasyonuyla kuyruğa al (tenant + rakipler).
+    // 1) Taramaları kullanım rezervasyonuyla kuyruğa al (tenant + rakipler).
     const jobs = [];
     for (const tenant of tenants) {
       const targets = [null, ...tenant.competitorRecords.map((competitor) => competitor.id)];

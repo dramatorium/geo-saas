@@ -128,12 +128,12 @@ test('wrong token type is rejected', async () => {
 
 // ───────────── register / login flow ─────────────
 
-test('register creates a FREE workspace + CLIENT admin with starter credits', async () => {
+test('register creates a FREE workspace + CLIENT admin without customer credits', async () => {
   const res = mockRes();
   await register(mockReq({ body: { email: 'New@Geo.co', password: 'password123' } }), res);
   assert.equal(res.statusCode, 201);
   assert.equal(res.body.workspace.plan, 'FREE');
-  assert.equal(res.body.workspace.credits, 20);
+  assert.equal('credits' in res.body.workspace, false);
   assert.equal(res.body.user.role, 'CLIENT'); // not global ADMIN (no tenant leak)
   assert.equal(res.body.user.email, 'new@geo.co'); // normalized
 });

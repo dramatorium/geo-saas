@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 import { Queue } from 'bullmq';
 import connection from './connection.js';
 import { createTracker, setTrackerStatus } from './jobTracker.js';
-import { attachCreditReservation } from '../billing/creditService.js';
+import { attachUsageReservation } from '../billing/usageService.js';
 
 export const QUEUE_NAMES = {
   ONBOARDING: 'onboarding-queue',
@@ -82,8 +82,8 @@ export async function enqueueOnboarding(data) {
     context: 'ONBOARDING',
   });
   const job = await onboardingQueue.add('onboard', { ...data, trackerId });
-  if (data.creditReservationId) {
-    await attachCreditReservation(data.creditReservationId, { jobTrackerId: trackerId, queueJobId: job.id });
+  if (data.usageReservationId) {
+    await attachUsageReservation(data.usageReservationId, { jobTrackerId: trackerId, queueJobId: job.id });
   }
   return job;
 }
@@ -98,8 +98,8 @@ export async function enqueueCitationScan(data) {
           : (data.competitorId ? 'COMPETITOR_BASELINE' : 'MANUAL_SCAN')),
   });
   const job = await citationQueue.add('scan', { ...data, trackerId });
-  if (data.creditReservationId) {
-    await attachCreditReservation(data.creditReservationId, {
+  if (data.usageReservationId) {
+    await attachUsageReservation(data.usageReservationId, {
       jobTrackerId: trackerId,
       queueJobId: job.id,
       tenantId: data.tenantId,
@@ -144,8 +144,8 @@ export async function enqueueComparison(data) {
     context: data.context || null,
   });
   const job = await comparisonQueue.add('compare', { ...data, trackerId });
-  if (data.creditReservationId) {
-    await attachCreditReservation(data.creditReservationId, {
+  if (data.usageReservationId) {
+    await attachUsageReservation(data.usageReservationId, {
       jobTrackerId: trackerId,
       queueJobId: job.id,
       tenantId: data.tenantId,

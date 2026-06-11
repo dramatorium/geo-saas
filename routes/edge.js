@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { edgeLimiter } from '../middleware/rateLimiters.js';
 import { authenticate, requireTenantAccess } from '../middleware/auth.js';
+import { requirePlanFeature } from '../middleware/planAccess.js';
 import {
   edgeAssetsHandler,
   edgeCoachingHandler,
@@ -19,25 +20,31 @@ import {
   createTenantEdgeKey,
   listTenantEdgeKeys,
   revokeTenantEdgeKey,
+  downloadWordpressInjector,
 } from '../controllers/edgeKeyController.js';
 
 const router = Router();
 
+router.get('/injector/wordpress', authenticate, requirePlanFeature('injector'), downloadWordpressInjector);
+
 router.post(
   '/tenants/:tenantId/keys',
   authenticate,
+  requirePlanFeature('injector'),
   requireTenantAccess((req) => req.params.tenantId),
   asyncHandler(createTenantEdgeKey)
 );
 router.get(
   '/tenants/:tenantId/keys',
   authenticate,
+  requirePlanFeature('injector'),
   requireTenantAccess((req) => req.params.tenantId),
   asyncHandler(listTenantEdgeKeys)
 );
 router.delete(
   '/tenants/:tenantId/keys/:keyId',
   authenticate,
+  requirePlanFeature('injector'),
   requireTenantAccess((req) => req.params.tenantId),
   asyncHandler(revokeTenantEdgeKey)
 );
