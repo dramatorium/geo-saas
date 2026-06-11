@@ -2279,6 +2279,7 @@ async function renderTenant(id) {
     ${pilotPanel(pilotReport)}
 
     <div id="aiTrafficPanel"></div>
+    <div id="aiCrawlersPanel"></div>
 
     ${visibilityTimelinePanel(insights?.timeline)}
 
@@ -2348,6 +2349,7 @@ async function renderTenant(id) {
   loadBoostHistory(id);
   // AI-kaynaklı trafik atfı: yerel/hızlı ama panel render'ını bloklamasın diye tembel yükle.
   loadAiTrafficPanel(id);
+  loadAiCrawlersPanel(id);
 }
 
 function boostSourceLabel(source) {
@@ -2569,6 +2571,85 @@ async function loadAiTrafficPanel(id) {
   try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/ai-traffic`); }
   catch { host.innerHTML = ''; return; }
   host.innerHTML = aiTrafficPanelHtml(s);
+}
+
+// "AI tarayıcıları" paneli (GPTBot/ClaudeBot/PerplexityBot… → "AI seni tarıyor" öncü göstergesi).
+const CRAWLER_CATEGORY_TR = {
+  user: { label: 'anlık çekim', cls: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30' },
+  search: { label: 'arama indeksi', cls: 'text-sky-300 bg-sky-500/10 border-sky-500/30' },
+  training: { label: 'eğitim taraması', cls: 'text-gray-400 bg-white/5 border-white/10' },
+};
+
+function aiCrawlersPanelHtml(s) {
+  const total = Number(s?.totalHits) || 0;
+  const windowDays = s?.windowDays || 30;
+  const num = (v) => Math.round(Number(v) || 0).toLocaleString('tr-TR');
+  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+      <div class="text-sm font-semibold text-white">🕷️ AI tarayıcıları <span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
+      ${total && s?.lastHitAt ? `<span class="text-[11px] text-gray-500">son tarama: ${dateTR(s.lastHitAt)}</span>` : ''}
+    </div>`;
+
+  if (!total) {
+    return `<div class="glass rounded-2xl p-5 mb-6 border border-cyan-400/20">
+      ${head}
+      <div class="text-sm text-gray-400">Henüz ölçülen AI tarayıcı (GPTBot, ClaudeBot, PerplexityBot…) çekimi yok.</div>
+      <div class="text-[11px] text-gray-600 mt-1">WordPress eklentisi v1.7.0+ kuruluysa, bir AI botu sitenizi taradığında burada görünür. Tarama, atıf ve trafiğin ÖNCÜ göstergesidir: tarama → indeksleme → atıf/ziyaret.</div>
+    </div>`;
+  }
+
+  const byBot = Array.isArray(s.byBot) ? s.byBot : [];
+  const topPages = Array.isArray(s.topPages) ? s.topPages : [];
+  const max = byBot.reduce((m, b) => Math.max(m, Number(b.count) || 0), 0) || 1;
+  const botRows = byBot.map((b) => {
+    const w = Math.max(4, Math.round(((Number(b.count) || 0) / max) * 100));
+    const cat = CRAWLER_CATEGORY_TR[b.category] || CRAWLER_CATEGORY_TR.training;
+    return `<div class="mb-2">
+      <div class="flex justify-between items-center gap-2 text-xs mb-0.5">
+        <span class="text-gray-300 truncate">${esc(b.label || b.bot)} <span class="text-gray-600">· ${esc(b.operator || '')}</span></span>
+        <span class="flex items-center gap-1.5 shrink-0"><span class="text-[10px] px-1.5 py-px rounded border ${cat.cls}">${cat.label}</span><span class="text-cyan-300 font-semibold">${num(b.count)}</span></span>
+      </div>
+      <div class="h-1.5 rounded bg-white/5 overflow-hidden"><div class="h-full bg-cyan-400/70" style="width:${w}%"></div></div>
+    </div>`;
+  }).join('');
+  const pageRows = topPages.length
+    ? topPages.map((p) => `<div class="text-[11px] flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.path)}</span><span class="text-gray-500 shrink-0">${num(p.count)}</span></div>`).join('')
+    : '<div class="text-[11px] text-gray-600">—</div>';
+  const onDemand = Number(s.onDemandHits) || 0;
+
+  return `<div class="glass rounded-2xl p-5 mb-6 border border-cyan-400/20">
+    ${head}
+    <div class="flex items-end gap-4 flex-wrap mb-4">
+      <div>
+        <div class="text-[11px] text-gray-500 uppercase tracking-wide">AI bot çekimi</div>
+        <div class="text-3xl font-bold text-cyan-200">${num(total)}</div>
+      </div>
+      ${onDemand ? `<div>
+        <div class="text-[11px] text-gray-500 uppercase tracking-wide">anlık çekim</div>
+        <div class="text-3xl font-bold text-emerald-300">${num(onDemand)}</div>
+      </div>` : ''}
+      <div class="text-[11px] text-gray-600 mb-1 max-w-xs">Öncü gösterge: AI motorları içeriğinizi topluyor. ${onDemand ? '"Anlık çekim" = bir kullanıcı AI\'a sorduğu anda sayfanız çekildi (en güçlü sinyal).' : 'Tarama → indeksleme → atıf/ziyaret bu sırayla gelir.'}</div>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <div class="text-xs font-semibold text-gray-300 mb-2">Bot kırılımı</div>
+        ${botRows}
+      </div>
+      <div>
+        <div class="text-xs font-semibold text-gray-300 mb-2">En çok taranan sayfalar</div>
+        <div class="space-y-1">${pageRows}</div>
+      </div>
+    </div>
+    <div class="text-[10px] text-gray-600 mt-3">Not: bot kimliği User-Agent beyanıdır (taklit edilebilir) — kesin kanıt değil, gösterge.${s.sampleCapped ? ` Yüksek hacim: son ${num(total)} çekim üzerinden özetlendi.` : ''}</div>
+  </div>`;
+}
+
+async function loadAiCrawlersPanel(id) {
+  const host = $('#aiCrawlersPanel');
+  if (!host) return;
+  let s;
+  try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/ai-crawlers`); }
+  catch { host.innerHTML = ''; return; }
+  host.innerHTML = aiCrawlersPanelHtml(s);
 }
 
 function gscPanelHtml(s) {

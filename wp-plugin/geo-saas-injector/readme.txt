@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,6 +18,7 @@ Bu eklenti, sitenizi yapay zeka motorlarında (ChatGPT, Gemini, Perplexity, Goog
 * **/llms.txt** ve **/.well-known/llms.txt** adreslerinden AI-okunur Markdown künyenizi sunar.
 * **AI Site Copilot** panelinde GEO SaaS ölçümünü "neden alıntılanmadınız?" teşhisine ve somut içerik aksiyonlarına çevirir.
 * **AI-kaynaklı trafik atfı**: ChatGPT, Perplexity, Gemini, Copilot gibi AI motorlarından sitenize gelen ziyaretleri sunucu tarafında (gelen isteğin Referer'ı) saptayıp GEO SaaS panelinize raporlar — "GEO bana ziyaretçi getiriyor mu?" sorusunun cevabı. Gizlilik: yalnız motor + landing sayfası + yönlendiren host gönderilir; IP, tarayıcı bilgisi veya tam referrer (sorgu metni) ASLA gönderilmez. Beacon non-blocking'dir, sayfa hızını etkilemez.
+* **AI tarayıcı izleme**: GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot gibi AI tarayıcılarının sitenizi gerçekten taradığını User-Agent'tan saptayıp GEO SaaS paneline raporlar — "AI motorları beni tarıyor mu?" sorusunun öncü göstergesi (tarama → indeksleme → atıf/trafik). Gizlilik: yalnız bot User-Agent'ı + çekilen sayfa path'i gönderilir; IP veya başka başlık gönderilmez. Botu sunucu yetkili olarak belirler; User-Agent beyandır (taklit edilebilir), kesin kanıt olarak sunulmaz.
 * GEO SaaS panelinde onaylanan grounded H2, kısa cevap, FAQ ve hizmet kapsamı taslaklarını WordPress'te tek tıkla yayınlar.
 * Varlıkları kısa süreli önbelleğe alır; API erişilemezse sitenizi ASLA bozmaz (zarif degrade).
 
@@ -40,6 +41,12 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.7.0 =
+* AI tarayıcı izleme eklendi: GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Perplexity-User, Meta-ExternalAgent, Bytespider, CCBot, Amazonbot, YouBot, cohere-ai, Diffbot (+ UA'da görünürse Google-Extended/Applebot-Extended) çekimleri saptanır ve GEO SaaS panelindeki "AI tarayıcıları" paneline raporlanır.
+* /llms.txt ve robots.txt çekimleri dahil tüm ön-yüz GET istekleri izlenir (path kayıtta görünür); botu sunucu User-Agent'tan yetkili olarak belirler, genel Googlebot AI tarayıcısı sayılmaz.
+* Gizlilik öncelikli: yalnız bot User-Agent'ı (300 karaktere kısaltılır) + çekilen path gönderilir; IP veya başka başlık gönderilmez. Beacon non-blocking'dir, yanıt hızı etkilenmez.
+* Dürüstlük notu: User-Agent taklit edilebilir — panelde bu veri "beyan" olarak etiketlenir, kesin kanıt olarak sunulmaz.
 
 = 1.6.0 =
 * AI-kaynaklı trafik atfı eklendi: ChatGPT, Perplexity, Gemini, Claude, Copilot, DeepSeek, Le Chat, Grok, You.com ve Poe yönlendirmeleri sunucu tarafında (Referer host) saptanır ve GEO SaaS panelindeki "AI'dan gelen trafik" paneline raporlanır.

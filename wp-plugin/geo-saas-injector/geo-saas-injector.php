@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.6.0
+ * Version:     1.7.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -728,6 +728,85 @@ add_action('template_redirect', function () {
         : '/';
     geo_saas_report_visit($host, $path !== '' ? $path : '/');
 }, 20);
+
+/* ── 4b) AI tarayıcı izleme (GPTBot/ClaudeBot/PerplexityBot… → tarama kanıtı) ── */
+/**
+ * User-Agent bilinen bir AI tarayıcısına benziyor mu? Yalnız API'yi gereksiz
+ * çağırmamak için ön-kapı; botu SUNUCU yetkili olarak belirler.
+ * (services/attribution/aiCrawlers.js listesiyle senkron tutun.)
+ * DÜRÜSTLÜK: User-Agent taklit edilebilir — bu bir "beyan", kesin kanıt değil.
+ * Genel Googlebot/Applebot AI tarayıcısı SAYILMAZ (yanlış pozitif olmasın).
+ *
+ * @param string $ua Ham User-Agent başlığı
+ * @return bool
+ */
+function geo_saas_is_ai_crawler_ua($ua) {
+    if (!is_string($ua) || $ua === '') {
+        return false;
+    }
+    $ua     = strtolower($ua);
+    $tokens = array(
+        'gptbot', 'oai-searchbot', 'chatgpt-user',                 // OpenAI
+        'claudebot', 'claude-user', 'claude-web', 'anthropic-ai',  // Anthropic
+        'perplexitybot', 'perplexity-user',                        // Perplexity
+        'google-extended', 'applebot-extended',                    // robots token'ları (UA'da görünürse)
+        'meta-externalagent', 'facebookbot',                       // Meta
+        'bytespider', 'ccbot', 'amazonbot', 'youbot',
+        'cohere-ai', 'cohere-training-data-crawler', 'diffbot',
+    );
+    foreach ($tokens as $token) {
+        if (strpos($ua, $token) !== false) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** AI tarayıcı çekimini edge API'ye NON-BLOCKING raporlar (yanıtı yavaşlatmaz). */
+function geo_saas_report_crawl($user_agent, $path) {
+    $s   = geo_saas_get_settings();
+    $url = trailingslashit($s['api_base']) . 'api/v1/edge/crawl/' . rawurlencode($s['tenant_id']);
+    wp_remote_post($url, array(
+        'blocking' => false, // fire-and-forget: yanıtı bekleme, isteği bloklama
+        'timeout'  => 0.5,
+        'headers'  => array(
+            'x-edge-key'   => $s['api_key'],
+            'Content-Type' => 'application/json',
+        ),
+        // GİZLİLİK: yalnız User-Agent (bot beyanı) + çekilen path; IP/çerez/diğer başlıklar gönderilmez.
+        'body' => wp_json_encode(array(
+            'userAgent' => substr((string) $user_agent, 0, 300),
+            'path'      => $path,
+        )),
+    ));
+}
+
+// Öncelik 0: /llms.txt servisi (öncelik 1'de exit eder) dahil TÜM ön-yüz GET
+// çekimlerini görür. robots.txt/feed bilinçli HARİÇ TUTULMAZ — bir AI botunun
+// robots.txt veya llms.txt çekmesi de "seni tarıyor" sinyalidir (path kayıtta).
+add_action('template_redirect', function () {
+    if (!geo_saas_is_active()) {
+        return;
+    }
+    if (is_admin() || wp_doing_ajax() || (defined('DOING_CRON') && DOING_CRON)) {
+        return;
+    }
+    if (function_exists('wp_is_json_request') && wp_is_json_request()) {
+        return;
+    }
+    $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
+    if ($method !== 'GET') {
+        return;
+    }
+    $ua = isset($_SERVER['HTTP_USER_AGENT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])) : '';
+    if (!geo_saas_is_ai_crawler_ua($ua)) {
+        return; // normal ziyaretçi/tarayıcı → hiçbir şey raporlama
+    }
+    $path = isset($_SERVER['REQUEST_URI'])
+        ? (string) wp_parse_url(esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH)
+        : '/';
+    geo_saas_report_crawl($ua, $path !== '' ? $path : '/');
+}, 0);
 
 /* ── 5) Admin ayar sayfası (Ayarlar > GEO SaaS) ──────────────────────────── */
 add_action('admin_menu', function () {
