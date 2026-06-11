@@ -12,6 +12,7 @@ import {
   edgeContentDraftPublishedHandler,
   edgeContentDraftsHandler,
   edgeLlmsTxtHandler,
+  edgeVisitHandler,
 } from '../controllers/edgeController.js';
 import {
   createTenantEdgeKey,
@@ -45,5 +46,8 @@ router.get('/llms-txt/:tenantId', edgeLimiter, asyncHandler(edgeLlmsTxtHandler))
 router.get('/coaching/:tenantId', edgeLimiter, asyncHandler(edgeCoachingHandler));
 router.get('/content-drafts/:tenantId', edgeLimiter, asyncHandler(edgeContentDraftsHandler));
 router.post('/content-drafts/:tenantId/:draftId/published', edgeLimiter, asyncHandler(edgeContentDraftPublishedHandler));
+
+// AI-kaynaklı ziyaret atfı (beacon): AI motorundan gelen ziyareti raporlar.
+router.post('/visit/:tenantId', edgeLimiter, asyncHandler(edgeVisitHandler));
 
 export default router;

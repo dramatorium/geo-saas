@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.5.1
+ * Version:     1.6.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -645,7 +645,91 @@ add_action('init', function () {
     exit;
 }, 1);
 
-/* ── 3) Admin ayar sayfası (Ayarlar > GEO SaaS) ──────────────────────────── */
+/* ── 4) AI-kaynaklı ziyaret atfı (ChatGPT/Perplexity/Gemini… → ziyaret) ───── */
+/**
+ * Gelen Referer host'unu tanınan bir AI motoruna eşler. Yalnız API'yi gereksiz
+ * çağırmamak için ön-kapı; motoru SUNUCU yetkili olarak belirler.
+ * (services/attribution/aiReferrers.js listesiyle senkron tutun.)
+ *
+ * @param string $referrer Ham Referer başlığı
+ * @return string|null Eşleşen host (gönderilecek), AI değilse null
+ */
+function geo_saas_ai_referrer_host($referrer) {
+    if (!is_string($referrer) || $referrer === '') {
+        return null;
+    }
+    $host = wp_parse_url($referrer, PHP_URL_HOST);
+    if (!$host) {
+        return null;
+    }
+    $host = strtolower($host);
+    $rules = array(
+        'chatgpt.com', 'chat.openai.com',
+        'perplexity.ai',
+        'gemini.google.com',
+        'claude.ai',
+        'copilot.microsoft.com',
+        'chat.deepseek.com',
+        'chat.mistral.ai',
+        'grok.com',
+        'you.com',
+        'poe.com',
+    );
+    foreach ($rules as $rule) {
+        $suffix = '.' . $rule;
+        if ($host === $rule || substr($host, -strlen($suffix)) === $suffix) {
+            return $host;
+        }
+    }
+    return null;
+}
+
+/** AI-kaynaklı ziyareti edge API'ye NON-BLOCKING raporlar (siteyi yavaşlatmaz). */
+function geo_saas_report_visit($referrer_host, $path) {
+    $s   = geo_saas_get_settings();
+    $url = trailingslashit($s['api_base']) . 'api/v1/edge/visit/' . rawurlencode($s['tenant_id']);
+    wp_remote_post($url, array(
+        'blocking' => false, // fire-and-forget: yanıtı bekleme, sayfayı bloklama
+        'timeout'  => 0.5,
+        'headers'  => array(
+            'x-edge-key'   => $s['api_key'],
+            'Content-Type' => 'application/json',
+        ),
+        // GİZLİLİK: yalnız yönlendiren host (tam referrer/sorgu metni değil) + path.
+        'body' => wp_json_encode(array(
+            'referrer' => $referrer_host,
+            'path'     => $path,
+        )),
+    ));
+}
+
+add_action('template_redirect', function () {
+    if (!geo_saas_is_active()) {
+        return;
+    }
+    // Yalnız gerçek ön-yüz GET sayfa görüntülemeleri: admin/ajax/cron/REST/feed/robots hariç.
+    if (is_admin() || wp_doing_ajax() || (defined('DOING_CRON') && DOING_CRON) || is_feed() || is_robots()) {
+        return;
+    }
+    if (function_exists('wp_is_json_request') && wp_is_json_request()) {
+        return;
+    }
+    $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
+    if ($method !== 'GET') {
+        return;
+    }
+    $referrer = isset($_SERVER['HTTP_REFERER']) ? esc_url_raw(wp_unslash($_SERVER['HTTP_REFERER'])) : '';
+    $host = geo_saas_ai_referrer_host($referrer);
+    if (!$host) {
+        return; // AI motoru değil → hiçbir şey raporlama
+    }
+    $path = isset($_SERVER['REQUEST_URI'])
+        ? (string) wp_parse_url(esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH)
+        : '/';
+    geo_saas_report_visit($host, $path !== '' ? $path : '/');
+}, 20);
+
+/* ── 5) Admin ayar sayfası (Ayarlar > GEO SaaS) ──────────────────────────── */
 add_action('admin_menu', function () {
     add_options_page('GEO SaaS', 'GEO SaaS', 'manage_options', 'geo-saas-injector', 'geo_saas_settings_page');
 });

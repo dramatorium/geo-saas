@@ -21,6 +21,7 @@ import {
   listTenantContentDrafts,
   markContentDraftPublished,
 } from '../services/content/contentDrafts.js';
+import { recordAiReferralHit } from '../services/attribution/aiTraffic.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
 
@@ -195,10 +196,28 @@ export async function edgeContentDraftPublishedHandler(req, res) {
   return res.status(200).json({ error: false, draft });
 }
 
+/**
+ * POST /api/edge/visit/:tenantId
+ * WP eklentisi/edge, AI motorundan gelen bir ziyareti raporlar (beacon).
+ * Gövde: { referrer, path }. Motoru SUNUCU, Referer host'undan kendisi belirler
+ * (istemci etiketine güvenmez). AI motoru değilse sessizce yok sayılır → 202.
+ * Gizlilik: IP/UA/tam referrer URL saklanmaz (yalnız motor + path + host).
+ */
+export async function edgeVisitHandler(req, res) {
+  const { tenantId } = req.params;
+  await assertEdgeAccess(req, tenantId);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const referrer = typeof body.referrer === 'string' ? body.referrer : '';
+  const path = typeof body.path === 'string' ? body.path : '/';
+  const result = await recordAiReferralHit({ tenantId, referrer, path });
+  return res.status(202).json({ error: false, recorded: result.recorded, engine: result.engine || null });
+}
+
 export default {
   edgeAssetsHandler,
   edgeLlmsTxtHandler,
   edgeCoachingHandler,
   edgeContentDraftsHandler,
   edgeContentDraftPublishedHandler,
+  edgeVisitHandler,
 };

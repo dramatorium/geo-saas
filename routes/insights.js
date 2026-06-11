@@ -9,6 +9,7 @@ import { dashboardLimiter } from '../middleware/rateLimiters.js';
 import {
   approveContentDraftHandler,
   generateContentDrafts,
+  getAiTraffic,
   getContentDrafts,
   getInsights,
   getPilot,
@@ -35,6 +36,16 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getPilot)
+);
+
+// AI-kaynaklı trafik atfı (ChatGPT/Perplexity/Gemini… → ziyaret).
+router.get(
+  '/:tenantId/ai-traffic',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getAiTraffic)
 );
 
 // Pilot raporunu hemen e-postala (ADMIN).

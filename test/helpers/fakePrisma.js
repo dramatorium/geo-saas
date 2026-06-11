@@ -236,6 +236,7 @@ const TABLES = {
   assetCache: { unique: ['id'] },
   boostRun: { unique: ['id'], defaults: { status: 'GENERATED', source: 'ASSET_GENERATION', targetQueries: [], focusTopics: [], reason: null, context: null, baselineScore: null, rolledBackFromId: null } },
   contentDraft: { unique: ['id'], defaults: { status: 'DRAFT', targetPage: null, serviceScope: null, evidence: null, approvedAt: null, approvedById: null, publishedAt: null, wpPostId: null, wpUrl: null } },
+  aiReferralHit: { unique: ['id'], defaults: { referrerHost: null } },
   actionProgress: { unique: ['id'] },
   weeklyReport: { unique: ['id'] },
   anomalyLog: { unique: ['id'] },

@@ -25,6 +25,7 @@ import {
   generateTenantContentDrafts,
   listTenantContentDrafts,
 } from '../services/content/contentDrafts.js';
+import { getAiTrafficSummary } from '../services/attribution/aiTraffic.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
 const TIMELINE_POINT_LIMIT = 12;
@@ -651,6 +652,19 @@ export async function getPilot(req, res) {
   });
 }
 
+/** GET /api/v1/insights/:tenantId/ai-traffic — AI motorlarından gelen ziyaret atfı. */
+export async function getAiTraffic(req, res) {
+  const { tenantId } = req.params;
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, name: true },
+  });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+  const days = Number(req.query?.days) || undefined;
+  const summary = await getAiTrafficSummary(tenantId, { days });
+  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, ...summary });
+}
+
 /** POST /api/v1/insights/:tenantId/pilot/email — pilot raporunu şimdi e-postala (ADMIN). */
 export async function sendPilot(req, res) {
   const { tenantId } = req.params;
@@ -670,5 +684,6 @@ export default {
   approveContentDraftHandler,
   updateActionProgress,
   getPilot,
+  getAiTraffic,
   sendPilot,
 };

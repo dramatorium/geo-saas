@@ -2278,6 +2278,8 @@ async function renderTenant(id) {
 
     ${pilotPanel(pilotReport)}
 
+    <div id="aiTrafficPanel"></div>
+
     ${visibilityTimelinePanel(insights?.timeline)}
 
     ${insights?.headline ? `<div class="glass rounded-2xl p-5 mb-6"><div class="text-sm font-semibold text-white mb-1">${esc(insights.headline)}</div><div class="text-sm text-gray-400">${esc(insights.recommendation || '')}</div></div>` : ''}
@@ -2344,6 +2346,8 @@ async function renderTenant(id) {
   // GSC paneli Redis/dış API'ye bağlı + opsiyonel → tembel yükle (ana render'ı bloklamaz).
   loadGscPanel(id);
   loadBoostHistory(id);
+  // AI-kaynaklı trafik atfı: yerel/hızlı ama panel render'ını bloklamasın diye tembel yükle.
+  loadAiTrafficPanel(id);
 }
 
 function boostSourceLabel(source) {
@@ -2501,6 +2505,71 @@ const GSC_SEV = {
   good: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30',
   info: 'text-gray-300 bg-white/5 border-white/10',
 };
+
+// "AI'dan gelen trafik" paneli (ChatGPT/Perplexity/Gemini… → ziyaret = gelir kanıtı).
+function aiTrafficPanelHtml(s) {
+  const total = Number(s?.totalHits) || 0;
+  const windowDays = s?.windowDays || 30;
+  const num = (v) => Math.round(Number(v) || 0).toLocaleString('tr-TR');
+  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+      <div class="text-sm font-semibold text-white">🤖 AI'dan gelen trafik <span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
+      ${total && s?.lastHitAt ? `<span class="text-[11px] text-gray-500">son ziyaret: ${dateTR(s.lastHitAt)}</span>` : ''}
+    </div>`;
+
+  if (!total) {
+    return `<div class="glass rounded-2xl p-5 mb-6 border border-violet-400/20">
+      ${head}
+      <div class="text-sm text-gray-400">Henüz AI motorlarından (ChatGPT, Perplexity, Gemini…) ölçülen ziyaret yok.</div>
+      <div class="text-[11px] text-gray-600 mt-1">Injector (WordPress eklentisi / Cloudflare Worker) kuruluysa, biri sizi bir AI motorunda bulup sitenize tıkladığında ziyaret burada görünür. Bu, "GEO bana ziyaretçi getiriyor mu?" sorusunun doğrudan kanıtıdır.</div>
+    </div>`;
+  }
+
+  const byEngine = Array.isArray(s.byEngine) ? s.byEngine : [];
+  const topPages = Array.isArray(s.topPages) ? s.topPages : [];
+  const max = byEngine.reduce((m, e) => Math.max(m, Number(e.count) || 0), 0) || 1;
+  const engineRows = byEngine.map((e) => {
+    const w = Math.max(4, Math.round(((Number(e.count) || 0) / max) * 100));
+    return `<div class="mb-2">
+      <div class="flex justify-between text-xs mb-0.5"><span class="text-gray-300 truncate">${esc(e.label || e.engine)}</span><span class="text-violet-300 font-semibold shrink-0">${num(e.count)}</span></div>
+      <div class="h-1.5 rounded bg-white/5 overflow-hidden"><div class="h-full bg-violet-400/70" style="width:${w}%"></div></div>
+    </div>`;
+  }).join('');
+  const pageRows = topPages.length
+    ? topPages.map((p) => `<div class="text-[11px] flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.path)}</span><span class="text-gray-500 shrink-0">${num(p.count)}</span></div>`).join('')
+    : '<div class="text-[11px] text-gray-600">—</div>';
+
+  return `<div class="glass rounded-2xl p-5 mb-6 border border-violet-400/20">
+    ${head}
+    <div class="flex items-end gap-4 flex-wrap mb-4">
+      <div>
+        <div class="text-[11px] text-gray-500 uppercase tracking-wide">AI motorlarından ziyaret</div>
+        <div class="text-3xl font-bold text-violet-200">${num(total)}</div>
+      </div>
+      <div class="text-[11px] text-gray-600 mb-1 max-w-xs">Gelir kanıtı: bu ziyaretler bir AI motorunun (ChatGPT/Perplexity/Gemini…) sizi önermesi ve kullanıcının tıklamasıyla geldi.</div>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <div class="text-xs font-semibold text-gray-300 mb-2">Motor kırılımı</div>
+        ${engineRows}
+      </div>
+      <div>
+        <div class="text-xs font-semibold text-gray-300 mb-2">En çok inilen sayfalar</div>
+        <div class="space-y-1">${pageRows}</div>
+      </div>
+    </div>
+    ${s.sampleCapped ? `<div class="text-[10px] text-amber-300 mt-3">Not: yüksek hacim — son ${num(total)} ziyaret üzerinden özetlendi.</div>` : ''}
+  </div>`;
+}
+
+// Yerel/hızlı ama ana render'ı bloklamasın diye tembel yüklenir.
+async function loadAiTrafficPanel(id) {
+  const host = $('#aiTrafficPanel');
+  if (!host) return;
+  let s;
+  try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/ai-traffic`); }
+  catch { host.innerHTML = ''; return; }
+  host.innerHTML = aiTrafficPanelHtml(s);
+}
 
 function gscPanelHtml(s) {
   const signal = s?.signal || {};

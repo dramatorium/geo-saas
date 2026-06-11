@@ -134,6 +134,7 @@ model Tenant {
   actionProgress    ActionProgress[]
   boostRuns         BoostRun[]
   contentDrafts     ContentDraft[]
+  aiReferralHits    AiReferralHit[]
   gscConnection     GscConnection?
 
   @@index([isActive])
@@ -372,6 +373,24 @@ model ContentDraft {
 
   @@index([tenantId, status])
   @@index([tenantId, createdAt])
+}
+
+/// AI motorlarından (ChatGPT/Perplexity/Gemini…) gelen ziyaret atfı — "GEO gelir
+/// getiriyor mu?" kanıtı. WP eklentisi/edge gelen isteğin Referer'ını sınıflar ve
+/// edge API'ye raporlar. GİZLİLİK: yalnız motor + kendi sitenizin landing path'i +
+/// yönlendiren host saklanır; IP, user-agent veya tam referrer URL (sorgu metni
+/// içerebilir) ASLA saklanmaz. KVKK dostu, ham veri minimal.
+model AiReferralHit {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  engine       String // chatgpt | perplexity | gemini | copilot | claude | you | grok | deepseek | mistral | poe
+  path         String // ziyaret edilen sayfanın yolu (yalnız pathname, querysiz)
+  referrerHost String? // sınıflandırmaya esas host (şeffaflık; tam URL saklanmaz)
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, engine])
 }
 
 /// Üst seviye hesap/ajans birimi — krediler ve plan burada tutulur.
