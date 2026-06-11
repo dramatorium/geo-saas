@@ -64,6 +64,33 @@ test('henüz değerlendirilmedi + cooldown içinde → bekle', () => {
   assert.equal(r.reason, 'awaiting_verification');
 });
 
+test('doğrulama cooldown’u üretimden değil canlıya alınma tarihinden başlar', () => {
+  const r = evaluateBoostPolicy({
+    targetQueries: ['q1'],
+    recentRuns: [run({ createdAt: daysAgo(40), deployedAt: daysAgo(3), status: 'DEPLOYED' })],
+    now: NOW,
+  });
+  assert.equal(r.allow, false);
+  assert.equal(r.reason, 'awaiting_verification');
+  assert.equal(r.cooldownUntil, new Date(NOW.getTime() + 11 * 86_400_000).toISOString());
+});
+
+test('etkisiz sonuç cooldown’u etki ölçüm tarihinden başlar ve eski stratejiyi dışlar', () => {
+  const r = evaluateBoostPolicy({
+    targetQueries: ['q1'],
+    recentRuns: [run({
+      createdAt: daysAgo(90),
+      impact: { verdict: 'flat', measuredAt: daysAgo(31) },
+      context: { strategistKeywords: ['eski kelime'], focusTopics: ['eski konu'] },
+    })],
+    now: NOW,
+  });
+  assert.equal(r.allow, true);
+  assert.equal(r.reason, 'cooldown_elapsed');
+  assert.deepEqual(r.avoidKeywords, ['eski kelime']);
+  assert.deepEqual(r.avoidFocusTopics, ['eski konu']);
+});
+
 test('önceki boost İYİLEŞTİRDİ → izin', () => {
   const r = evaluateBoostPolicy({ targetQueries: ['q1'], recentRuns: [run({ createdAt: daysAgo(8), impact: { verdict: 'improved' } })], now: NOW });
   assert.equal(r.allow, true);

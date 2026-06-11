@@ -27,6 +27,18 @@ function overlapCount(queries, targetSet) {
 function addDays(date, days) {
   return new Date(new Date(date).getTime() + days * DAY_MS).toISOString();
 }
+function validDate(value, fallback) {
+  const date = new Date(value || fallback);
+  return Number.isNaN(date.getTime()) ? new Date(fallback) : date;
+}
+function policyAnchor(run, verdict) {
+  return validDate(
+    verdict
+      ? run?.impact?.measuredAt || run?.verifiedAt || run?.updatedAt || run?.deployedAt
+      : run?.deployedAt,
+    run?.createdAt
+  );
+}
 function cleanList(value, max = 8) {
   return [...new Set((Array.isArray(value) ? value : [])
     .map((item) => String(item || '').replace(/\s+/g, ' ').trim())
@@ -60,33 +72,57 @@ export function evaluateBoostPolicy({ targetQueries, recentRuns = [], now = new 
 
   const overlapping = runs
     .filter((r) => r && r.source !== 'ROLLBACK' && overlapCount(r.targetQueries, target) > 0)
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    .map((run) => {
+      const verdict = run?.impact?.verdict;
+      return { run, verdict, anchor: policyAnchor(run, verdict) };
+    })
+    .sort((a, b) => b.anchor - a.anchor);
 
   if (!overlapping.length) return { allow: true, reason: 'no_recent_overlap' };
 
-  const last = overlapping[0];
-  const ageDays = (new Date(now).getTime() - new Date(last.createdAt).getTime()) / DAY_MS;
-  const verdict = last.impact && last.impact.verdict;
+  const { run: last, verdict, anchor } = overlapping[0];
+  const ageDays = (new Date(now).getTime() - anchor.getTime()) / DAY_MS;
+  const matchedRunId = last.id;
+  const avoidStrategy = {
+    avoidKeywords: cleanList(last.context?.strategistKeywords),
+    avoidFocusTopics: cleanList(last.context?.focusTopics),
+  };
 
   // 1) Stop-loss: önceki boost görünürlüğü DÜŞÜRDÜ → engelle + rollback öner.
   if (verdict === 'worse' && ageDays < INEFFECTIVE_COOLDOWN_DAYS) {
     return {
       allow: false,
       reason: 'previous_worse',
+      matchedRunId,
       ...(rolledBackIds.has(last.id) ? {} : { suggestRollback: last.id }),
-      cooldownUntil: addDays(last.createdAt, INEFFECTIVE_COOLDOWN_DAYS),
+      cooldownUntil: addDays(anchor, INEFFECTIVE_COOLDOWN_DAYS),
     };
   }
   // 2) Etkisiz strateji: anlamlı değişiklik yoktu → aynısını uzun süre tekrar etme.
   if (verdict === 'flat' && ageDays < INEFFECTIVE_COOLDOWN_DAYS) {
-    return { allow: false, reason: 'previous_ineffective', cooldownUntil: addDays(last.createdAt, INEFFECTIVE_COOLDOWN_DAYS) };
+    return {
+      allow: false,
+      reason: 'previous_ineffective',
+      matchedRunId,
+      cooldownUntil: addDays(anchor, INEFFECTIVE_COOLDOWN_DAYS),
+    };
   }
   // 3) Henüz değerlendirilmedi (impact yok) ve cooldown içinde → önce sonucu gör.
   if (!verdict && ageDays < COOLDOWN_DAYS) {
-    return { allow: false, reason: 'awaiting_verification', cooldownUntil: addDays(last.createdAt, COOLDOWN_DAYS) };
+    return {
+      allow: false,
+      reason: 'awaiting_verification',
+      matchedRunId,
+      cooldownUntil: addDays(anchor, COOLDOWN_DAYS),
+    };
   }
   // 4) İyileşti ya da cooldown doldu → izin.
-  return { allow: true, reason: verdict === 'improved' ? 'previous_improved' : 'cooldown_elapsed' };
+  return {
+    allow: true,
+    reason: verdict === 'improved' ? 'previous_improved' : 'cooldown_elapsed',
+    matchedRunId,
+    ...(verdict === 'flat' || verdict === 'worse' ? avoidStrategy : {}),
+  };
 }
 
 /**

@@ -50,6 +50,24 @@ function targetPageSummary(context) {
     }));
 }
 
+function boostPolicySummary(context) {
+  const policy = context?.boostPolicy;
+  if (!policy || typeof policy !== 'object') return null;
+  const evaluatedAt = (() => {
+    if (!policy.evaluatedAt) return null;
+    const parsed = new Date(policy.evaluatedAt);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  })();
+  return {
+    reason: String(policy.reason || '').slice(0, 80),
+    evaluatedAt,
+    matchedRunId: policy.matchedRunId || null,
+    avoidedKeywords: cleanList(policy.avoidedKeywords, 8),
+    avoidedFocusTopics: cleanList(policy.avoidedFocusTopics, 8),
+    expandedQueries: cleanList(context?.expandedQueries, 8),
+  };
+}
+
 async function writeAssetSnapshot(tx, tenantId, snapshot) {
   const normalized = snapshotAssets(snapshot);
   const byType = new Map(normalized.map((asset) => [asset.assetType, asset]));
@@ -135,7 +153,10 @@ async function rollbackBoostRunUnlocked(tenantId, boostRunId, {
 } = {}) {
   const target = await prisma.boostRun.findFirst({ where: { id: boostRunId, tenantId } });
   if (!target) throw new AppError('Boost çalışması bulunamadı.', 404);
+  if (target.status === 'ROLLED_BACK') throw new AppError('Bu Boost zaten geri alındı.', 409);
   if (!Array.isArray(target.beforeAssets)) throw new AppError('Boost snapshot geri alınamaz.', 409);
+  const previousRollback = await prisma.boostRun.findFirst({ where: { tenantId, rolledBackFromId: target.id } });
+  if (previousRollback) throw new AppError('Bu Boost zaten geri alındı.', 409);
 
   const rollbackRun = await prisma.$transaction(async (tx) => {
     const [currentAssets, recentMetrics] = await Promise.all([
@@ -149,6 +170,13 @@ async function rollbackBoostRunUnlocked(tenantId, boostRunId, {
     await tx.tenant.update({
       where: { id: tenantId },
       data: { llmsTxtContent: llms?.content || null },
+    });
+    await tx.boostRun.update({
+      where: { id: target.id },
+      data: {
+        status: 'ROLLED_BACK',
+        verifyNote: 'Bu Boost geri alındı; stop-loss sonrası yeniden ölçülmez.',
+      },
     });
 
     return tx.boostRun.create({
@@ -187,6 +215,7 @@ export function summarizeBoostRun(run) {
     targetQueries: cleanList(run.targetQueries),
     targetPages: targetPageSummary(run.context),
     focusTopics: cleanList(run.focusTopics),
+    boostPolicy: boostPolicySummary(run.context),
     baselineScore: run.baselineScore,
     rolledBackFromId: run.rolledBackFromId,
     deployment: run.deployment ?? null,

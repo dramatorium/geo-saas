@@ -65,6 +65,17 @@ function extractCitationSignals(metric) {
   return { failing, winning, topCompetitors };
 }
 
+export function boostReadyTargetPages(routes, failingQueries, max = 8) {
+  const failingSet = new Set((Array.isArray(failingQueries) ? failingQueries : [])
+    .map((query) => String(query || '').toLocaleLowerCase('tr')));
+  return (Array.isArray(routes) ? routes : [])
+    .filter((route) =>
+      route?.boostEligible !== false &&
+      route?.recommendedAction !== 'fix_index' &&
+      failingSet.has(String(route?.query || '').toLocaleLowerCase('tr')))
+    .slice(0, Math.max(1, Math.min(Number(max) || 8, 20)));
+}
+
 /**
  * Tenant için AI-destekli optimizasyon stratejisi üretir.
  * @returns {Promise<{diagnosis,suggestedKeywords,focusTopics,rationale}|null>}
@@ -90,10 +101,7 @@ export async function decideStrategy(tenantId) {
     const gscTopQueries = Array.isArray(searchPerformance.queries) ? searchPerformance.queries.slice(0, 8) : [];
     const gscLowCtr = Array.isArray(searchPerformance.lowCtr) ? searchPerformance.lowCtr.slice(0, 6) : [];
     const gscRoutes = Array.isArray(searchPerformance.targetRoutes) ? searchPerformance.targetRoutes : [];
-    const failingSet = new Set(failing.map((query) => query.toLocaleLowerCase('tr')));
-    const targetPages = gscRoutes
-      .filter((route) => failingSet.has(String(route?.query || '').toLocaleLowerCase('tr')))
-      .slice(0, 8);
+    const targetPages = boostReadyTargetPages(gscRoutes, failing);
     const competitorAvg = competitors.length
       ? Math.round((competitors.reduce((a, c) => a + c.baselineScore, 0) / competitors.length))
       : null;

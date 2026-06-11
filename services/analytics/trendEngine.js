@@ -9,7 +9,7 @@
 
 import prisma from '../db/prisma.js';
 import { enqueueAssetGeneration } from '../queue/index.js';
-import { decideStrategy } from './aiStrategist.js';
+import { boostReadyTargetPages, decideStrategy } from './aiStrategist.js';
 import { evaluateBoostPolicy, expansionCandidates } from '../boost/boostPolicy.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
@@ -27,6 +27,37 @@ const CONTENT_GAP_THRESHOLD = env.CONTENT_GAP_THRESHOLD;
  */
 function mergeUnique(...lists) {
   return [...new Set(lists.flat().filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim()))].slice(0, 8);
+}
+
+function withoutTerms(values, blocked) {
+  const blockedSet = new Set((Array.isArray(blocked) ? blocked : [])
+    .map((item) => String(item || '').trim().toLocaleLowerCase('tr'))
+    .filter(Boolean));
+  return mergeUnique(values).filter((item) => !blockedSet.has(item.toLocaleLowerCase('tr')));
+}
+
+function policySkipDescription(policy) {
+  const until = policy.cooldownUntil ? new Date(policy.cooldownUntil).toLocaleDateString('tr-TR') : null;
+  if (policy.reason === 'previous_worse') {
+    return `Boost stop-loss: ${policy.matchedRunId || 'önceki Boost'} görünürlüğü düşürdü. Yeni Boost${until ? ` ${until} tarihine kadar` : ''} durduruldu${policy.suggestRollback ? '; rollback öneriliyor' : '; rollback zaten uygulandı'}.`;
+  }
+  if (policy.reason === 'previous_ineffective') {
+    return `Boost cooldown: ${policy.matchedRunId || 'önceki Boost'} etkisiz kaldı. Aynı içerik boşluğu${until ? ` ${until} tarihine kadar` : ''} yeniden Boost edilmeyecek.`;
+  }
+  return `Boost cooldown: ${policy.matchedRunId || 'önceki Boost'} henüz doğrulanmadı. Sonuç ölçülene${until ? ` veya ${until} tarihine` : ''} kadar yeni Boost bekletiliyor.`;
+}
+
+async function recordPolicySkip(prismaClient, tenantId, policy) {
+  const description = policySkipDescription(policy).slice(0, 480);
+  const existing = await prismaClient.anomalyLog.findFirst({ where: { tenantId, description } }).catch(() => null);
+  if (existing) return;
+  await prismaClient.anomalyLog.create({
+    data: {
+      tenantId,
+      severity: policy.reason === 'previous_worse' ? 'WARNING' : 'INFO',
+      description,
+    },
+  }).catch(() => {});
 }
 
 export async function strategicReboost(tenantId, reason, extra = {}, {
@@ -48,28 +79,19 @@ export async function strategicReboost(tenantId, reason, extra = {}, {
     context.targetQueries = strategy.targetQueries;
     context.targetPages = strategy.targetPages;
     context.diagnosis = strategy.diagnosis;
-    await prismaClient.anomalyLog
-      .create({
-        data: {
-          tenantId,
-          severity: 'INFO',
-          description:
-            `🤖 AI stratejist: ${strategy.diagnosis} Aksiyon: ${strategy.suggestedKeywords.join(', ')}. ${strategy.rationale}`.slice(0, 480),
-        },
-      })
-      .catch(() => {});
   }
   // --- Cooldown & Stop-Loss + başarılı stratejiyi genişletme ---
   // Aynı içerik boşluğunu (hedef sorgular) sürekli yeniden boost etmeyi önler;
   // kararı önceki boost'ların DOĞRULANMIŞ etkisine (boostVerifier verdict'i) dayar.
   let recentRuns = [];
   let trackedQueries = [];
+  let gscRoutes = [];
   try {
-    [recentRuns, trackedQueries] = await Promise.all([
+    [recentRuns, trackedQueries, gscRoutes] = await Promise.all([
       prismaClient.boostRun.findMany({
         where: { tenantId },
         orderBy: { createdAt: 'desc' },
-        take: 20,
+        take: 100,
         select: {
           id: true,
           targetQueries: true,
@@ -78,10 +100,15 @@ export async function strategicReboost(tenantId, reason, extra = {}, {
           impact: true,
           context: true,
           rolledBackFromId: true,
+          deployedAt: true,
+          verifiedAt: true,
           createdAt: true,
+          updatedAt: true,
         },
       }),
       prismaClient.tenant.findUnique({ where: { id: tenantId }, select: { trackedQueries: true } }).then((t) => t?.trackedQueries || []),
+      prismaClient.gscConnection.findUnique({ where: { tenantId } })
+        .then((connection) => connection?.lastResult?.searchPerformance?.targetRoutes || []),
     ]);
   } catch (err) {
     logger.warn('[trend] boost geçmişi okunamadı (cooldown atlandı)', { tenantId, error: err.message });
@@ -90,28 +117,41 @@ export async function strategicReboost(tenantId, reason, extra = {}, {
   const policyTargets = Array.isArray(context.targetQueries) && context.targetQueries.length
     ? context.targetQueries
     : trackedQueries;
+  const routeSeen = new Set();
+  context.targetPages = boostReadyTargetPages([
+    ...(Array.isArray(context.targetPages) ? context.targetPages : []),
+    ...(Array.isArray(gscRoutes) ? gscRoutes : []),
+  ], policyTargets)
+    .filter((route) => {
+      const key = `${String(route.query || '').toLocaleLowerCase('tr')}|${route.targetPage}`;
+      if (routeSeen.has(key)) return false;
+      routeSeen.add(key);
+      return true;
+    });
   const evaluatedAt = now();
   const policy = evaluateBoostPolicy({ targetQueries: policyTargets, recentRuns, now: evaluatedAt });
   if (!policy.allow) {
     logger.info('[trend] re-boost atlandı (cooldown/stop-loss)', { tenantId, policyReason: policy.reason, cooldownUntil: policy.cooldownUntil });
-    if (policy.suggestRollback) {
-      await prismaClient.anomalyLog
-        .create({
-          data: {
-            tenantId,
-            severity: 'WARNING',
-            description: `⚠️ Önceki boost görünürlüğü düşürdü — geri almayı (rollback) değerlendir (boost ${policy.suggestRollback}). Yeni boost cooldown'a alındı.`.slice(0, 480),
-          },
-        })
-        .catch(() => {});
-    }
-    return { skipped: true, reason: policy.reason };
+    await recordPolicySkip(prismaClient, tenantId, policy);
+    return {
+      skipped: true,
+      reason: policy.reason,
+      cooldownUntil: policy.cooldownUntil,
+      suggestRollback: policy.suggestRollback || null,
+    };
   }
 
   // Başarılı (VERIFIED) stratejileri BENZER, henüz boost edilmemiş sorgulara yay.
   if (Array.isArray(context.targetQueries) && context.targetQueries.length) {
     const verifiedRuns = recentRuns.filter((r) => r.status === 'VERIFIED');
-    const expand = expansionCandidates({ verifiedRuns, trackedQueries, alreadyBoosted: context.targetQueries });
+    const historicalTargets = recentRuns
+      .filter((run) => run.source !== 'ROLLBACK')
+      .flatMap((run) => Array.isArray(run.targetQueries) ? run.targetQueries : []);
+    const expand = expansionCandidates({
+      verifiedRuns,
+      trackedQueries,
+      alreadyBoosted: [...context.targetQueries, ...historicalTargets],
+    });
     if (expand.length) {
       context.expandedQueries = expand.map((e) => e.query);
       context.targetQueries = [...new Set([...context.targetQueries, ...context.expandedQueries])].slice(0, 8);
@@ -132,10 +172,29 @@ export async function strategicReboost(tenantId, reason, extra = {}, {
     }
   }
 
+  const originalKeywords = mergeUnique(context.strategistKeywords || []);
+  const originalTopics = mergeUnique(context.focusTopics || []);
+  context.strategistKeywords = withoutTerms(originalKeywords, policy.avoidKeywords);
+  context.focusTopics = withoutTerms(originalTopics, policy.avoidFocusTopics);
   context.boostPolicy = {
     reason: policy.reason,
     evaluatedAt: evaluatedAt.toISOString(),
+    matchedRunId: policy.matchedRunId || null,
+    avoidedKeywords: originalKeywords.filter((item) => !context.strategistKeywords.includes(item)),
+    avoidedFocusTopics: originalTopics.filter((item) => !context.focusTopics.includes(item)),
   };
+  if (strategy) {
+    await prismaClient.anomalyLog
+      .create({
+        data: {
+          tenantId,
+          severity: 'INFO',
+          description:
+            `AI stratejist: ${strategy.diagnosis} Aksiyon: ${context.strategistKeywords.join(', ') || 'etkisiz stratejiden farklı varyasyon'}. ${strategy.rationale}`.slice(0, 480),
+        },
+      })
+      .catch(() => {});
+  }
   await enqueueBoost({ tenantId, variation: true, source: 'AUTO_REBOOST', context });
   return strategy;
 }

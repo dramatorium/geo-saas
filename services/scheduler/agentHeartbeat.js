@@ -110,12 +110,12 @@ export async function runWeeklyHeartbeat() {
         enqueueBoost: enqueueAssetGeneration,
       });
       await refreshTenantSemantics(tenant.id);
+      // Önce önceki Boost'un etkisini taze taramayla ölç. Böylece stop-loss ve
+      // başarılı strateji genişletmesi aynı heartbeat'te trend kararına girer.
+      await runTenantBoostVerification(tenant.id);
       // İçerik değişikliği zaten Boost kuyruğa aldıysa aynı heartbeat'te trend
       // motorundan ikinci bir asset işi açma; anomali/rapor hesapları devam eder.
       await detectAndAct(tenant.id, { suppressReboost: contentChange.changed });
-      // Boost kanıtı: önceki boost'ların canlı dağıtımını doğrula (GENERATED→
-      // DEPLOYED) ve 7g+ olanların etkisini ölç (DEPLOYED→VERIFIED). Asla fırlatmaz.
-      await runTenantBoostVerification(tenant.id);
       // "Autopilot" içerik hattı: onay kuyruğu boşsa taze taramadaki en zayıf
       // sorgular için yeni grounded taslaklar üret — yayın her zaman insan
       // onayından geçer (panel/WP'de tek tık onayla-yayınla). Asla fırlatmaz.

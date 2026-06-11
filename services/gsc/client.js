@@ -36,6 +36,18 @@ function normalizeQuery(value) {
   return String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr');
 }
 
+function pageUrlKey(value) {
+  try {
+    const url = new URL(value);
+    url.hash = '';
+    url.hostname = url.hostname.toLowerCase();
+    if (url.pathname !== '/') url.pathname = url.pathname.replace(/\/+$/, '');
+    return url.toString();
+  } catch {
+    return String(value || '').trim();
+  }
+}
+
 function querySimilarity(target, candidate) {
   const a = normalizeQuery(target);
   const b = normalizeQuery(candidate);
@@ -97,6 +109,7 @@ export function buildIndexSummary(inspections = [], now = new Date()) {
     indexed,
     problems,
     sample: list.slice(0, 5),
+    inspections: list.slice(0, 25),
     inspectedAt: (now instanceof Date ? now : new Date()).toISOString(),
   };
 }
@@ -231,6 +244,74 @@ export function buildSearchPerformance(rows, {
   };
 }
 
+/**
+ * Sitemap önceliklerine ek olarak gerçek gösterim alan ve Boost rotası olan
+ * sayfaları URL Inspection planının önüne alır.
+ */
+export function mergeInspectionUrls(baseUrls = [], searchPerformance = {}, maxUrls = 15) {
+  const base = Array.isArray(baseUrls) ? baseUrls : [];
+  const root = base[0];
+  const rootDomain = domainOf(root);
+  const limit = Math.max(1, Math.min(Number(maxUrls) || 15, 25));
+  const candidates = [
+    root,
+    ...(Array.isArray(searchPerformance?.targetRoutes) ? searchPerformance.targetRoutes.map((item) => item?.targetPage) : []),
+    ...(Array.isArray(searchPerformance?.pages) ? searchPerformance.pages.map((item) => item?.page) : []),
+    ...(Array.isArray(searchPerformance?.lowCtr) ? searchPerformance.lowCtr.map((item) => item?.page) : []),
+    ...base.slice(1),
+  ];
+  const seen = new Set();
+  const urls = [];
+  for (const candidate of candidates) {
+    if (!candidate || (rootDomain && domainOf(candidate) !== rootDomain)) continue;
+    const key = pageUrlKey(candidate);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    urls.push(candidate);
+    if (urls.length >= limit) break;
+  }
+  return urls;
+}
+
+/** Search Analytics sayfa/rota verisini gerçek URL Inspection sonucu ile birleştirir. */
+export function enrichSearchPerformanceWithIndex(searchPerformance = {}, indexSummary = {}) {
+  const inspections = Array.isArray(indexSummary?.inspections)
+    ? indexSummary.inspections
+    : (Array.isArray(indexSummary?.sample) ? indexSummary.sample : []);
+  const byUrl = new Map(inspections.map((item) => [pageUrlKey(item?.url), item]));
+  const annotate = (item, field) => {
+    const inspection = byUrl.get(pageUrlKey(item?.[field]));
+    const verdict = inspection?.verdict;
+    const indexState = verdict === 'PASS'
+      ? 'indexed'
+      : (['FAIL', 'NEUTRAL', 'PARTIAL'].includes(verdict)
+          ? 'not_indexed'
+          : (Number(item?.impressions) > 0 ? 'search_visible' : 'unknown'));
+    return {
+      ...item,
+      indexState,
+      boostEligible: indexState !== 'not_indexed',
+      recommendedAction: indexState === 'not_indexed' ? 'fix_index' : 'boost',
+      ...(inspection ? {
+        indexVerdict: inspection.verdict,
+        coverageState: inspection.coverageState || null,
+        robotsTxtState: inspection.robotsTxtState || null,
+      } : {}),
+    };
+  };
+  const pages = (Array.isArray(searchPerformance?.pages) ? searchPerformance.pages : []).map((item) => annotate(item, 'page'));
+  const lowCtr = (Array.isArray(searchPerformance?.lowCtr) ? searchPerformance.lowCtr : []).map((item) => annotate(item, 'page'));
+  const targetRoutes = (Array.isArray(searchPerformance?.targetRoutes) ? searchPerformance.targetRoutes : [])
+    .map((item) => annotate(item, 'targetPage'));
+  return {
+    ...searchPerformance,
+    pages,
+    lowCtr,
+    targetRoutes,
+    routeIssues: targetRoutes.filter((item) => !item.boostEligible),
+  };
+}
+
 /** refresh token → access token. */
 export async function getAccessToken(refreshToken, {
   clientId = env.GOOGLE_OAUTH_CLIENT_ID,
@@ -319,17 +400,29 @@ export async function fetchSearchPerformance(accessToken, {
   return buildSearchPerformance(parseSearchAnalyticsRows(data), { targetQueries, startDate, endDate, now });
 }
 
-/** Tek refresh ile index + Search Analytics özetini birlikte çeker. */
-export async function fetchGscSummary({ refreshToken, siteUrl, urls = [], targetQueries = [], now = new Date() }) {
-  const accessToken = await getAccessToken(refreshToken);
-  const [index, searchPerformance] = await Promise.all([
-    fetchIndexSummary({ accessToken, siteUrl, urls }),
-    fetchSearchPerformance(accessToken, { siteUrl, targetQueries, now }).catch((err) => ({
+/** Tek refresh ile Search Analytics'i çekip inspection planını zenginleştirir ve index özetini üretir. */
+export async function fetchGscSummary({
+  refreshToken,
+  siteUrl,
+  urls = [],
+  targetQueries = [],
+  now = new Date(),
+}, {
+  accessTokenFn = getAccessToken,
+  searchPerformanceFn = fetchSearchPerformance,
+  indexSummaryFn = fetchIndexSummary,
+} = {}) {
+  const accessToken = await accessTokenFn(refreshToken);
+  const searchPerformance = await searchPerformanceFn(accessToken, { siteUrl, targetQueries, now }).catch((err) => ({
       ...buildSearchPerformance([], { targetQueries, ...searchAnalyticsDateRange(now), now }),
       error: String(err?.message || err).slice(0, 240),
-    })),
-  ]);
-  return { ...index, searchPerformance };
+    }));
+  const inspectionUrls = mergeInspectionUrls(urls, searchPerformance);
+  const index = await indexSummaryFn({ accessToken, siteUrl, urls: inspectionUrls });
+  return {
+    ...index,
+    searchPerformance: enrichSearchPerformanceWithIndex(searchPerformance, index),
+  };
 }
 
 export default {
@@ -342,6 +435,8 @@ export default {
   parseSearchAnalyticsRows,
   buildQueryPageRoutes,
   buildSearchPerformance,
+  mergeInspectionUrls,
+  enrichSearchPerformanceWithIndex,
   getAccessToken,
   exchangeCode,
   listProperties,

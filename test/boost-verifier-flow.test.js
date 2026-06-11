@@ -96,6 +96,7 @@ test('measureBoostImpact: 7g sonrası görünürlük arttı → VERIFIED', async
   assert.equal(run.status, 'VERIFIED');
   assert.ok(run.verifiedAt);
   assert.equal(run.impact.verdict, 'improved');
+  assert.ok(run.impact.measuredAt);
   assert.equal(run.impact.queries[0].before, 0.33);
   assert.equal(run.impact.queries[0].after, 1);
 });

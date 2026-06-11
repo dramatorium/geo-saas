@@ -322,7 +322,8 @@ export function buildCitationCoaching({
   }
 
   if (sourceGap.opportunities.length) {
-    const domains = sourceGap.opportunities.slice(0, 5).map((item) => item.domain);
+    const domains = sourceGap.opportunities.slice(0, 5).map((item) =>
+      `${item.domain} (${item.gapCount} kaynak seçimi)`);
     addAction(
       actions,
       'high',
@@ -331,7 +332,8 @@ export function buildCitationCoaching({
       'Bu kaynakların işletme profili, sektör dizini, editoryal liste veya kaynak gösterme koşullarını inceleyin. Uygunsa doğrulanabilir işletme bilgileriyle profil/mention kazanın; alakasız veya ücretli spam backlink satın almayın.',
       {
         targetQueries: sourceGap.gaps.map((gap) => gap.query),
-        suggestedSections: domains.map((domain) => `${domain} için doğrulanabilir işletme profili / editoryal kaynak`),
+        suggestedSections: sourceGap.opportunities.slice(0, 5)
+          .map((item) => `${item.domain} için doğrulanabilir işletme profili / editoryal kaynak`),
         expectedImpact: 'AI motorlarının zaten kullandığı üçüncü taraf kaynaklarda marka otoritesi ve kaynak gösterilme ihtimali artar.',
         effort: 'medium',
       }

@@ -2403,6 +2403,8 @@ function boostHistoryHtml(runs) {
     const targets = (run.targetQueries || []).slice(0, 3);
     const targetPages = (run.targetPages || []).slice(0, 3);
     const canVerify = ['GENERATED', 'DEPLOYED', 'FAILED'].includes(run.status);
+    const canRollback = run.status !== 'ROLLED_BACK' && run.source !== 'ROLLBACK';
+    const policy = run.boostPolicy || null;
     return `<div class="rounded-xl border border-white/10 bg-black/10 p-3">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
@@ -2411,7 +2413,7 @@ function boostHistoryHtml(runs) {
         </div>
         <div class="flex shrink-0 gap-1.5">
           ${canVerify ? `<button type="button" data-boost-verify="${esc(run.id)}" class="btn rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-gray-300 hover:border-cyan-400/30 hover:text-cyan-200">Şimdi doğrula</button>` : ''}
-          <button type="button" data-boost-rollback="${esc(run.id)}" class="btn rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-gray-300 hover:border-amber-400/30 hover:text-amber-200">Öncesine dön</button>
+          ${canRollback ? `<button type="button" data-boost-rollback="${esc(run.id)}" class="btn rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-gray-300 hover:border-amber-400/30 hover:text-amber-200">Öncesine dön</button>` : ''}
         </div>
       </div>
       ${run.reason ? `<div class="text-xs text-gray-400 mt-2">${esc(run.reason)}</div>` : ''}
@@ -2420,6 +2422,8 @@ function boostHistoryHtml(runs) {
       ${targetPages.length ? `<div class="mt-2 space-y-1">${targetPages.map((item) => `<div class="text-[10px] text-gray-500"><span class="text-cyan-300">${esc(item.query)}</span> → <span class="break-all">${esc(item.targetPage)}</span></div>`).join('')}</div>` : ''}
       ${boostDeploymentChips(run.deployment)}
       ${boostImpactBlock(run.impact)}
+      ${policy?.expandedQueries?.length ? `<div class="mt-2 text-[11px] text-emerald-300 bg-emerald-500/10 rounded px-2 py-1">Başarılı strateji genişletildi: ${esc(policy.expandedQueries.join(', '))}</div>` : ''}
+      ${policy?.avoidedKeywords?.length ? `<div class="mt-2 text-[11px] text-amber-300 bg-amber-500/10 rounded px-2 py-1">Önceki etkisiz strateji tekrar kullanılmadı: ${esc(policy.avoidedKeywords.join(', '))}</div>` : ''}
       ${run.verifyNote ? `<div class="mt-2 text-[11px] text-amber-300 bg-amber-500/10 rounded px-2 py-1">${esc(run.verifyNote)}</div>` : ''}
     </div>`;
   }).join('');
@@ -2508,6 +2512,7 @@ function gscPanelHtml(s) {
   const pages = Array.isArray(perf?.pages) ? perf.pages.slice(0, 5) : [];
   const lowCtr = Array.isArray(perf?.lowCtr) ? perf.lowCtr.slice(0, 5) : [];
   const targetRoutes = Array.isArray(perf?.targetRoutes) ? perf.targetRoutes.slice(0, 5) : [];
+  const routeIssues = Array.isArray(perf?.routeIssues) ? perf.routeIssues : [];
   const count = (value) => Math.round(Number(value) || 0).toLocaleString('tr-TR');
   const ctr = (value) => `%${Math.round((Number(value) || 0) * 1000) / 10}`;
   const head = `<div class="flex items-center justify-between gap-3 mb-3">
@@ -2533,7 +2538,7 @@ function gscPanelHtml(s) {
       <span class="truncate max-w-[260px]">${esc(s.propertyUrl || '—')}</span><span>·</span><span>${esc(indexed)}</span>
       ${s.lastSyncedAt ? `<span>· son: ${dateTR(s.lastSyncedAt)}</span>` : ''}
     </div>
-    ${problems.length ? `<div class="space-y-1 mb-3">${problems.slice(0, 5).map((p) => `<div class="text-xs flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.url)}</span><span class="text-amber-300 shrink-0">${esc(p.coverageState || p.verdict || '')}</span></div>`).join('')}</div>` : ''}
+    ${problems.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-amber-300 mb-1">Index dışı / sorunlu sayfalar</div><div class="space-y-1">${problems.slice(0, 5).map((p) => `<div class="text-xs flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.url)}</span><span class="text-amber-300 shrink-0">${esc(p.coverageState || p.verdict || '')}</span></div>`).join('')}</div></div>` : ''}
     ${totals ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
       <div class="rounded-lg bg-white/5 px-2 py-1.5"><div class="text-[10px] text-gray-500">Gösterim</div><div class="text-sm text-white">${count(totals.impressions)}</div></div>
       <div class="rounded-lg bg-white/5 px-2 py-1.5"><div class="text-[10px] text-gray-500">Tıklama</div><div class="text-sm text-white">${count(totals.clicks)}</div></div>
@@ -2541,9 +2546,10 @@ function gscPanelHtml(s) {
       <div class="rounded-lg bg-white/5 px-2 py-1.5"><div class="text-[10px] text-gray-500">Ort. pozisyon</div><div class="text-sm text-white">${Number(totals.position || 0).toFixed(1)}</div></div>
     </div>` : ''}
     ${queries.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-gray-300 mb-1">Gösterim alan sorgular</div><div class="space-y-1">${queries.map((q) => `<div class="text-[11px] flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(q.query)}</span><span class="text-gray-500 shrink-0">${count(q.impressions)} gösterim · ${ctr(q.ctr)} CTR</span></div>`).join('')}</div></div>` : ''}
-    ${pages.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-gray-300 mb-1">Sayfa performansı</div><div class="space-y-1">${pages.map((p) => `<div class="text-[11px] flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.page)}</span><span class="text-gray-500 shrink-0">${count(p.impressions)} gösterim · ${ctr(p.ctr)} CTR</span></div>`).join('')}</div></div>` : ''}
+    ${pages.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-gray-300 mb-1">Sayfa performansı</div><div class="space-y-1">${pages.map((p) => `<div class="text-[11px] flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.page)}</span><span class="${p.indexState === 'not_indexed' ? 'text-amber-300' : 'text-gray-500'} shrink-0">${count(p.impressions)} gösterim · ${ctr(p.ctr)} CTR${p.indexState === 'not_indexed' ? ' · index dışı' : ''}</span></div>`).join('')}</div></div>` : ''}
     ${lowCtr.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-amber-300 mb-1">Gösterim var, tıklama düşük</div><div class="space-y-1">${lowCtr.map((q) => `<div class="text-[11px] bg-amber-500/5 rounded px-2 py-1"><div class="flex justify-between gap-3"><span class="text-gray-300 truncate">${esc(q.query)}</span><span class="text-amber-300 shrink-0">${count(q.impressions)} · ${ctr(q.ctr)}</span></div><div class="text-[10px] text-gray-600 truncate">${esc(q.page)}</div></div>`).join('')}</div></div>` : ''}
-    ${targetRoutes.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-cyan-300 mb-1">Boost hedef sorgu → sayfa</div><div class="space-y-1">${targetRoutes.map((route) => `<div class="text-[11px] bg-cyan-500/5 rounded px-2 py-1"><span class="text-cyan-200">${esc(route.query)}</span><span class="text-gray-600"> → </span><span class="text-gray-400 break-all">${esc(route.targetPage)}</span></div>`).join('')}</div></div>` : ''}
+    ${targetRoutes.length ? `<div class="mb-3"><div class="text-[11px] font-semibold text-cyan-300 mb-1">Boost hedef sorgu → sayfa</div><div class="space-y-1">${targetRoutes.map((route) => `<div class="text-[11px] ${route.boostEligible === false ? 'bg-amber-500/5' : 'bg-cyan-500/5'} rounded px-2 py-1"><div><span class="${route.boostEligible === false ? 'text-amber-200' : 'text-cyan-200'}">${esc(route.query)}</span><span class="text-gray-600"> → </span><span class="text-gray-400 break-all">${esc(route.targetPage)}</span></div><div class="text-[10px] ${route.boostEligible === false ? 'text-amber-300' : 'text-emerald-300'}">${route.boostEligible === false ? 'Önce index sorununu çöz; Boost bu sayfaya yönlendirilmez.' : 'Boost için uygun hedef sayfa'}</div></div>`).join('')}</div></div>` : ''}
+    ${routeIssues.length ? `<div class="text-[11px] text-amber-300 mb-3">${routeIssues.length} Boost rotası index sorunu çözülene kadar durduruldu.</div>` : ''}
     ${perf?.syncError ? `<div class="text-[11px] text-amber-300 mb-3">Search Analytics bu senkron sırasında yenilenemedi; önceki veri gösteriliyor.</div>` : ''}
     <div class="flex gap-2">
       <button data-gsc-sync class="btn text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg">Şimdi senkronla</button>
@@ -2740,6 +2746,14 @@ function sourceGapPanel(sourceGap) {
   const gaps = Array.isArray(sourceGap?.gaps) ? sourceGap.gaps.slice(0, 6) : [];
   const opportunities = Array.isArray(sourceGap?.opportunities) ? sourceGap.opportunities.slice(0, 6) : [];
   if (!gaps.length && !opportunities.length) return '';
+  const sourceTypeLabel = {
+    competitor: 'Rakip',
+    directory: 'Dizin',
+    review: 'Yorum platformu',
+    social: 'Sosyal profil',
+    authority: 'Editoryal otorite',
+    opaque: 'Yönlendirmeli kaynak',
+  };
 
   return `<section class="glass rounded-2xl p-5 mb-6 border border-violet-400/15">
     <div class="flex items-start justify-between gap-3 mb-4">
@@ -2747,21 +2761,23 @@ function sourceGapPanel(sourceGap) {
         <div class="text-sm font-semibold text-white">AI kaynak boşluğu</div>
         <div class="text-xs text-gray-500 mt-1">AI motorlarının sizi göstermediği sorgularda kullandığı rakip, dizin ve otorite kaynakları</div>
       </div>
-      <span class="text-[11px] rounded bg-violet-500/10 text-violet-300 px-2 py-1 whitespace-nowrap">${sourceGap?.summary?.externalDomains || 0} dış domain</span>
+      <span class="text-[11px] rounded bg-violet-500/10 text-violet-300 px-2 py-1 whitespace-nowrap">${sourceGap?.summary?.externalDomains || 0} boşluk domaini · %${Math.round((Number(sourceGap?.summary?.sourceCoverage?.sourceRate) || 0) * 100)} koşu kaynaklı</span>
     </div>
     <div class="grid lg:grid-cols-2 gap-4">
       <div>
         <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Sorgu bazlı boşluklar</div>
         <div class="space-y-2">${gaps.map((gap) => `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
           <div class="text-xs text-gray-200">${esc(gap.message)}</div>
-          <div class="mt-2 flex flex-wrap gap-1.5">${(gap.sources || []).slice(0, 5).map((source) => `<a href="${esc(source.uri)}" target="_blank" rel="noopener noreferrer" class="text-[10px] rounded bg-black/25 border border-white/5 px-2 py-1 ${source.type === 'competitor' ? 'text-amber-300' : 'text-violet-300'}">${esc(source.competitorName || source.domain)}</a>`).join('')}</div>
+          <div class="text-[10px] text-gray-500 mt-1">${gap.evidenceRuns || 1} kaynaklı başarısız koşuda gözlendi</div>
+          <div class="mt-2 flex flex-wrap gap-1.5">${(gap.sources || []).slice(0, 5).map((source) => `<a href="${esc(source.uri)}" target="_blank" rel="noopener noreferrer" title="${esc(sourceTypeLabel[source.type] || 'Kaynak')}" class="text-[10px] rounded bg-black/25 border border-white/5 px-2 py-1 ${source.type === 'competitor' ? 'text-amber-300' : 'text-violet-300'}">${esc(source.competitorName || source.domain)} · ${source.count || 1}x</a>`).join('')}</div>
         </div>`).join('') || '<div class="text-xs text-gray-500">Kaynak boşluğu bulunmadı.</div>'}</div>
       </div>
       <div>
         <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Dizin / otorite fırsatları</div>
         <div class="space-y-2">${opportunities.map((item) => `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
-          <div class="flex items-start justify-between gap-3"><a href="${esc(item.sampleUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-violet-300 break-all">${esc(item.domain)}</a><span class="text-[10px] text-gray-500 shrink-0">${item.count} kaynak seçimi</span></div>
-          <div class="text-[11px] text-gray-500 mt-1">${esc((item.queries || []).slice(0, 3).join(' · '))}</div>
+          <div class="flex items-start justify-between gap-3"><a href="${esc(item.sampleUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-violet-300 break-all">${esc(item.domain)}</a><span class="text-[10px] text-gray-500 shrink-0">${item.gapCount} boşluk seçimi</span></div>
+          <div class="text-[10px] text-violet-300 mt-1">${esc(sourceTypeLabel[item.type] || 'Editoryal otorite')}</div>
+          <div class="text-[11px] text-gray-500 mt-1">${esc((item.gapQueries || item.queries || []).slice(0, 3).join(' · '))}</div>
         </div>`).join('') || '<div class="text-xs text-gray-500">Bağımsız kaynak fırsatı henüz oluşmadı.</div>'}</div>
       </div>
     </div>
@@ -2798,6 +2814,7 @@ function contentDraftPanel(contentDrafts) {
         <div class="text-[10px] uppercase tracking-wide text-gray-500">Kısa cevap</div>
         <div class="text-xs text-gray-300 mt-1">${esc(draft.shortAnswer)}</div>
       </div>
+      ${draft.targetPage ? `<div class="mt-3"><div class="text-[10px] uppercase tracking-wide text-gray-500">Önerilen hedef sayfa</div><a href="${esc(draft.targetPage)}" target="_blank" rel="noopener noreferrer" class="block text-[11px] text-cyan-300 mt-1 break-all hover:underline">${esc(draft.targetPage)}</a></div>` : ''}
       ${draft.serviceScope ? `<div class="mt-3"><div class="text-[10px] uppercase tracking-wide text-gray-500">Hizmet kapsamı</div><div class="text-xs text-gray-400 mt-1">${esc(draft.serviceScope)}</div></div>` : ''}
       ${faqs.length ? `<details class="mt-3 rounded-lg border border-white/5 bg-black/20 p-3"><summary class="cursor-pointer text-xs text-gray-300">${faqs.length} grounded FAQ</summary><div class="mt-2 space-y-2">${faqs.map((faq) => `<div><div class="text-xs text-white">${esc(faq.question)}</div><div class="text-[11px] text-gray-500 mt-0.5">${esc(faq.answer)}</div></div>`).join('')}</div></details>` : ''}
       ${evidence.length ? `<div class="mt-3"><div class="text-[10px] uppercase tracking-wide text-gray-500">Dayanak sayfalar</div><div class="mt-1 flex flex-wrap gap-1.5">${evidence.map((page) => `<a href="${esc(page.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-violet-300 bg-violet-500/10 rounded px-2 py-1">${esc(page.title || page.url)}</a>`).join('')}</div></div>` : ''}

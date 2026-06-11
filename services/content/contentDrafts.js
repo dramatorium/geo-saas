@@ -108,6 +108,7 @@ function queryStats(metric) {
 
 function targetRoutes(connection) {
   return asArray(connection?.lastResult?.searchPerformance?.targetRoutes)
+    .filter((route) => route?.boostEligible !== false && route?.recommendedAction !== 'fix_index')
     .map((route) => ({
       query: cleanText(route?.query, 240),
       targetPage: cleanText(route?.targetPage, 1000),
@@ -120,9 +121,23 @@ function sameSiteUrl(candidate, tenantUrl, fallback) {
     const base = new URL(tenantUrl);
     const parsed = new URL(candidate || fallback || tenantUrl, base);
     const host = (url) => url.hostname.replace(/^www\./, '').toLowerCase();
-    return host(parsed) === host(base) ? parsed.toString() : fallback || base.toString();
+    const allowedProtocol = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    return allowedProtocol && host(parsed) === host(base) ? parsed.toString() : fallback || base.toString();
   } catch {
     return fallback || tenantUrl;
+  }
+}
+
+function strictSameSiteUrl(candidate, tenantUrl) {
+  const value = cleanText(candidate, 1000);
+  if (!value) return null;
+  const normalized = sameSiteUrl(value, tenantUrl, null);
+  try {
+    const parsedCandidate = new URL(value, tenantUrl);
+    const parsedNormalized = new URL(normalized);
+    return parsedCandidate.toString() === parsedNormalized.toString() ? normalized : null;
+  } catch {
+    return null;
   }
 }
 
@@ -137,7 +152,7 @@ function sanitizeFaqs(value) {
 }
 
 function sanitizeGeneratedDraft(raw, requested, tenantUrl) {
-  const targetPage = sameSiteUrl(raw?.targetPage, tenantUrl, requested.targetPage);
+  const targetPage = sameSiteUrl(requested.targetPage, tenantUrl, tenantUrl);
   const draft = {
     targetQuery: requested.query,
     targetPage,
@@ -193,10 +208,11 @@ export async function generateTenantContentDrafts(tenantId, {
   generateFn = generate,
   maxDrafts = MAX_DRAFTS,
 } = {}) {
-  const [tenant, metrics, connection] = await Promise.all([
+  const [tenant, metrics, connection, existing] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId } }),
     prisma.citationMetric.findMany({ where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 100 }),
     prisma.gscConnection.findUnique({ where: { tenantId } }),
+    prisma.contentDraft.findMany({ where: { tenantId } }),
   ]);
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
 
@@ -205,13 +221,21 @@ export async function generateTenantContentDrafts(tenantId, {
 
   const routes = targetRoutes(connection);
   const routeByQuery = new Map(routes.map((route) => [normalizeQuery(route.query), route.targetPage]));
-  const requested = queryStats(metric).slice(0, Math.max(1, Math.min(Number(maxDrafts) || MAX_DRAFTS, MAX_DRAFTS)))
+  const approvedQueries = new Set(existing
+    .filter((draft) => draft.status === 'APPROVED')
+    .map((draft) => normalizeQuery(draft.targetQuery)));
+  const requested = queryStats(metric)
+    .filter((item) => !approvedQueries.has(normalizeQuery(item.query)))
+    .slice(0, Math.max(1, Math.min(Number(maxDrafts) || MAX_DRAFTS, MAX_DRAFTS)))
     .map((item) => ({
       query: item.query,
       targetPage: sameSiteUrl(routeByQuery.get(normalizeQuery(item.query)), tenant.url, tenant.url),
     }));
   if (!requested.length) {
-    throw new AppError('Taslak üretilecek başarısız sorgu bulunamadı.', 409);
+    const message = approvedQueries.size
+      ? 'Başarısız sorgular için onaylı taslaklar zaten WordPress yayını bekliyor.'
+      : 'Taslak üretilecek başarısız sorgu bulunamadı.';
+    throw new AppError(message, 409);
   }
 
   const site = await extractFn(tenant.url, { priorityPages: requested.map((item) => item.targetPage) });
@@ -246,16 +270,18 @@ export async function generateTenantContentDrafts(tenantId, {
       title: cleanText(document.title, 180),
     })),
   };
-  const existing = await prisma.contentDraft.findMany({ where: { tenantId } });
-  const created = [];
-  for (const draft of drafts) {
-    created.push(await prisma.contentDraft.create({
-      data: { tenantId, status: 'DRAFT', ...draft, evidence },
-    }));
-  }
-  for (const draft of existing.filter((item) => ACTIVE_STATUSES.has(item.status))) {
-    await prisma.contentDraft.update({ where: { id: draft.id }, data: { status: 'ARCHIVED' } });
-  }
+  const created = await prisma.$transaction(async (tx) => {
+    const rows = [];
+    for (const draft of drafts) {
+      rows.push(await tx.contentDraft.create({
+        data: { tenantId, status: 'DRAFT', ...draft, evidence },
+      }));
+    }
+    for (const draft of existing.filter((item) => item.status === 'DRAFT')) {
+      await tx.contentDraft.update({ where: { id: draft.id }, data: { status: 'ARCHIVED' } });
+    }
+    return rows;
+  });
   await invalidateEdgeContentDrafts(tenantId);
   return created.map((draft) => publicDraft(draft));
 }
@@ -264,7 +290,7 @@ export async function generateTenantContentDrafts(tenantId, {
  * Haftalık ajan için "autopilot" taslak üretimi — onay kapısı korunarak.
  *
  * Yalnız aktif (DRAFT/APPROVED) taslak KALMAMIŞSA üretir: onay bekleyen kuyruğu
- * asla ezmez (generateTenantContentDrafts yeni üretimde eski aktifleri arşivler).
+ * asla ezmez.
  * Tamamlanmış tarama / başarısız sorgu yokluğu (409) sessiz beklenen durumdur;
  * hiçbir hata fırlatılmaz — heartbeat'i durduramaz.
  */
@@ -295,6 +321,15 @@ export async function approveContentDraft(tenantId, draftId, approvedById = null
   if (draft.status !== 'DRAFT' && draft.status !== 'APPROVED') {
     throw new AppError('Yalnız açık taslaklar onaylanabilir.', 409);
   }
+  const existing = await prisma.contentDraft.findMany({ where: { tenantId } });
+  const approvedDuplicate = existing.find((item) => (
+    item.id !== draftId
+    && item.status === 'APPROVED'
+    && normalizeQuery(item.targetQuery) === normalizeQuery(draft.targetQuery)
+  ));
+  if (approvedDuplicate) {
+    throw new AppError('Bu sorgu için başka bir taslak zaten WordPress yayını bekliyor.', 409);
+  }
   const approved = draft.status === 'APPROVED'
     ? draft
     : await prisma.contentDraft.update({
@@ -306,13 +341,25 @@ export async function approveContentDraft(tenantId, draftId, approvedById = null
 }
 
 export async function markContentDraftPublished(tenantId, draftId, { wpPostId, wpUrl } = {}) {
-  const draft = await prisma.contentDraft.findUnique({ where: { id: draftId } });
+  const [draft, tenant] = await Promise.all([
+    prisma.contentDraft.findUnique({ where: { id: draftId } }),
+    prisma.tenant.findUnique({ where: { id: tenantId } }),
+  ]);
   if (!draft || draft.tenantId !== tenantId) throw new AppError('İçerik taslağı bulunamadı.', 404);
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
   if (draft.status !== 'APPROVED' && draft.status !== 'PUBLISHED') {
     throw new AppError('Yalnız onaylı taslaklar yayınlandı olarak işaretlenebilir.', 409);
   }
   const postId = Number(wpPostId);
   if (!Number.isInteger(postId) || postId <= 0) throw new AppError('Geçerli WordPress post ID gerekli.', 400);
+  const requestedUrl = cleanText(wpUrl, 1000);
+  const publishedUrl = strictSameSiteUrl(requestedUrl, tenant.url);
+  if (requestedUrl && !publishedUrl) {
+    throw new AppError('WordPress yayın URL’si tenant websitesiyle eşleşmiyor.', 400);
+  }
+  if (draft.status === 'PUBLISHED' && draft.wpPostId !== postId) {
+    throw new AppError('Bu taslak farklı bir WordPress postu olarak zaten yayınlandı.', 409);
+  }
 
   const published = await prisma.contentDraft.update({
     where: { id: draftId },
@@ -320,7 +367,7 @@ export async function markContentDraftPublished(tenantId, draftId, { wpPostId, w
       status: 'PUBLISHED',
       publishedAt: draft.publishedAt || new Date(),
       wpPostId: postId,
-      wpUrl: cleanText(wpUrl, 1000) || null,
+      wpUrl: publishedUrl || draft.wpUrl || null,
     },
   });
   await invalidateEdgeContentDrafts(tenantId);

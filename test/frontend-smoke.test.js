@@ -114,6 +114,8 @@ test('tenant dashboard exposes Boost history and rollback controls', () => {
   assert.match(app, /Boost geçmişi/);
   assert.match(app, /data-boost-rollback/);
   assert.match(app, /Website içerik değişikliği/);
+  assert.match(app, /Başarılı strateji genişletildi/);
+  assert.match(app, /Önceki etkisiz strateji tekrar kullanılmadı/);
   assert.match(app, /boost-runs\/\$\{encodeURIComponent\(button\.dataset\.boostRollback\)\}\/rollback/);
 });
 
@@ -121,8 +123,10 @@ test('tenant dashboard exposes GSC query, page, CTR and Boost routing signals', 
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /Gösterim alan sorgular/);
   assert.match(app, /Sayfa performansı/);
+  assert.match(app, /Index dışı \/ sorunlu sayfalar/);
   assert.match(app, /Gösterim var, tıklama düşük/);
   assert.match(app, /Boost hedef sorgu → sayfa/);
+  assert.match(app, /Önce index sorununu çöz; Boost bu sayfaya yönlendirilmez/);
 });
 
 test('tenant dashboard exposes AI source gap and authority opportunities', () => {
@@ -130,6 +134,9 @@ test('tenant dashboard exposes AI source gap and authority opportunities', () =>
   assert.match(app, /AI kaynak boşluğu/);
   assert.match(app, /Sorgu bazlı boşluklar/);
   assert.match(app, /Dizin \/ otorite fırsatları/);
+  assert.match(app, /kaynaklı başarısız koşuda gözlendi/);
+  assert.match(app, /boşluk seçimi/);
+  assert.match(app, /koşu kaynaklı/);
 });
 
 test('tenant dashboard exposes grounded website content drafts and explicit approval', () => {
@@ -137,6 +144,7 @@ test('tenant dashboard exposes grounded website content drafts and explicit appr
   assert.match(app, /Gerçek website içerik taslakları/);
   assert.match(app, /Grounded taslak üret/);
   assert.match(app, /WordPress yayını için onayla/);
+  assert.match(app, /Önerilen hedef sayfa/);
   assert.match(app, /content-drafts\/generate/);
   assert.match(app, /content-drafts\/\$\{encodeURIComponent\(button\.dataset\.contentDraftApprove\)\}\/approve/);
 });

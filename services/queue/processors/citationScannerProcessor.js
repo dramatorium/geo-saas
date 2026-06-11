@@ -11,6 +11,7 @@ import prisma from '../../db/prisma.js';
 import { runBrandScan } from '../../citation/engines/index.js';
 import { confidenceFromRuns } from '../../citation/confidence.js';
 import { incompleteMeasurementEngines } from '../../citation/measurement.js';
+import { buildSourceCoverage, sanitizeSources } from '../../citation/sourceGap.js';
 import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { detectLocation } from '../../analytics/discoveryEngine.js';
 import { persistCitationMeasurement } from '../../analytics/benchmarking.js';
@@ -56,7 +57,7 @@ export function compactCitationRuns(engineRuns) {
     mentioned: r.mentioned,
     visible: Boolean(r.visible || r.mentioned || r.cited),
     competitors: r.competitorsFound,
-    sources: Array.isArray(r.sources) ? r.sources : [],
+    sources: sanitizeSources(r.sources),
   }));
 }
 
@@ -248,6 +249,7 @@ export async function processCitationScan(job) {
   }
   // Çalıştırma kayıtları motor bilgisiyle (geriye uyumlu alan adları korunur).
   const runs = compactCitationRuns(engineRuns);
+  const sourceCoverage = buildSourceCoverage(runs);
 
   // Genel skor = tüm motorların çalıştırmalarında havuzlanmış görünürlük oranı:
   // marka adı cevapta geçtiyse VEYA kaynaklarda domain cite edildiyse görünür.
@@ -268,6 +270,7 @@ export async function processCitationScan(job) {
       confidence, // { scoreLow, scoreHigh, rate, n, method } — havuzlanmış güven aralığı
       engines: enabledEngineIds, // hangi motorlar koştu
       byEngine, // motor-kırılımı: { gemini:{score,citationRate,confidence,...}, ... }
+      sourceCoverage, // kaynak dönen koşu oranı + benzersiz kaynak domain sayısı
       coverage: {
         complete: true,
         expectedRunsPerEngine,

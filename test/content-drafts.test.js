@@ -64,11 +64,11 @@ after(() => {
   cacheConnection.disconnect();
 });
 
-test('grounded taslak yalnız başarısız sorgudan üretilir, GSC rotasını korur ve eski taslağı arşivler', async () => {
+test('grounded taslak yalnız başarısız sorgudan üretilir, GSC rotasını korur ve eski açık taslağı arşivler', async () => {
   prisma.__seed('contentDraft', [{
     id: 'old_draft',
     tenantId: TENANT_ID,
-    status: 'APPROVED',
+    status: 'DRAFT',
     targetQuery: 'eski',
     title: 'Eski',
     h2: 'Eski',
@@ -117,6 +117,76 @@ test('grounded taslak yalnız başarısız sorgudan üretilir, GSC rotasını ko
   assert.equal(drafts[0].evidence.provider, 'test-provider');
 });
 
+test('manuel üretim onaylı WordPress yayın kuyruğunu korur ve aynı sorguyu tekrar üretmez', async () => {
+  prisma.__seed('contentDraft', [{
+    id: 'approved_draft',
+    tenantId: TENANT_ID,
+    status: 'APPROVED',
+    targetQuery: 'rize kurumsal çiçek',
+    title: 'Onaylı',
+    h2: 'Onaylı',
+    shortAnswer: 'Onaylı',
+    faqItems: [],
+    contentHtml: '<p>Onaylı</p>',
+  }]);
+  let generated = false;
+
+  await assert.rejects(
+    () => generateTenantContentDrafts(TENANT_ID, {
+      extractFn: async () => {
+        throw new Error('website taranmamalı');
+      },
+      generateFn: async () => {
+        generated = true;
+        return { answer: '{}' };
+      },
+    }),
+    (err) => err.statusCode === 409 && /onaylı taslaklar/.test(err.message),
+  );
+
+  assert.equal(generated, false);
+  assert.equal((await prisma.contentDraft.findUnique({ where: { id: 'approved_draft' } })).status, 'APPROVED');
+});
+
+test('grounded taslak index dışı GSC rotasını kullanmaz', async () => {
+  await prisma.gscConnection.update({
+    where: { tenantId: TENANT_ID },
+    data: { lastResult: {
+      searchPerformance: {
+        targetRoutes: [{
+          query: 'rize kurumsal çiçek',
+          targetPage: 'https://example.com/index-disi',
+          boostEligible: false,
+          recommendedAction: 'fix_index',
+        }],
+      },
+    } },
+  });
+  let priorityPages;
+  const drafts = await generateTenantContentDrafts(TENANT_ID, {
+    extractFn: async (_url, options) => {
+      priorityPages = options.priorityPages;
+      return { text: 'Ana sayfadaki gerçek kurumsal çiçek hizmeti bilgisi.' };
+    },
+    generateFn: async () => ({
+      provider: 'test',
+      answer: JSON.stringify({
+        drafts: [{
+          targetQuery: 'rize kurumsal çiçek',
+          targetPage: 'https://example.com/index-disi',
+          h2: 'Kurumsal çiçek',
+          shortAnswer: 'Gerçek hizmet bilgisi.',
+          serviceScope: 'Kurumsal çiçek.',
+          faqs: [],
+        }],
+      }),
+    }),
+  });
+
+  assert.deepEqual(priorityPages, ['https://example.com/']);
+  assert.equal(drafts[0].targetPage, 'https://example.com/');
+});
+
 test('edge API yalnız onaylı taslağı WordPress’e açar ve yayın durumunu kaydeder', async () => {
   const base = {
     tenantId: TENANT_ID,
@@ -154,6 +224,23 @@ test('edge API yalnız onaylı taslağı WordPress’e açar ve yayın durumunu 
   assert.equal(publishRes.body.draft.status, 'PUBLISHED');
   assert.equal(publishRes.body.draft.wpPostId, 42);
 
+  const repeatedPublish = mockRes();
+  await edgeContentDraftPublishedHandler(mockReq({
+    params: { tenantId: TENANT_ID, draftId: 'draft_approved' },
+    headers: { 'x-edge-key': rawKey },
+    body: { wpPostId: 42, wpUrl: 'https://example.com/kurumsal-cicek-yeni-url' },
+  }), repeatedPublish);
+  assert.equal(repeatedPublish.body.draft.wpUrl, 'https://example.com/kurumsal-cicek-yeni-url');
+
+  await assert.rejects(
+    () => edgeContentDraftPublishedHandler(mockReq({
+      params: { tenantId: TENANT_ID, draftId: 'draft_approved' },
+      headers: { 'x-edge-key': rawKey },
+      body: { wpPostId: 99, wpUrl: 'https://example.com/baska-post' },
+    }), mockRes()),
+    (err) => err.statusCode === 409 && /farklı bir WordPress postu/.test(err.message),
+  );
+
   const afterPublish = mockRes();
   await edgeContentDraftsHandler(mockReq({
     params: { tenantId: TENANT_ID },
@@ -161,6 +248,31 @@ test('edge API yalnız onaylı taslağı WordPress’e açar ve yayın durumunu 
     method: 'GET',
   }), afterPublish);
   assert.deepEqual(afterPublish.body.drafts, []);
+});
+
+test('yayın callback’i tenant dışı WordPress URL’sini reddeder', async () => {
+  prisma.__seed('contentDraft', [{
+    id: 'draft_approved',
+    tenantId: TENANT_ID,
+    status: 'APPROVED',
+    targetQuery: 'q',
+    title: 't',
+    h2: 'h',
+    shortAnswer: 'a',
+    faqItems: [],
+    contentHtml: '<p>a</p>',
+  }]);
+  const { rawKey } = await createEdgeApiKey(TENANT_ID, 'WordPress');
+
+  await assert.rejects(
+    () => edgeContentDraftPublishedHandler(mockReq({
+      params: { tenantId: TENANT_ID, draftId: 'draft_approved' },
+      headers: { 'x-edge-key': rawKey },
+      body: { wpPostId: 42, wpUrl: 'https://evil.example.net/post' },
+    }), mockRes()),
+    (err) => err.statusCode === 400 && /tenant websitesiyle eşleşmiyor/.test(err.message),
+  );
+  assert.equal((await prisma.contentDraft.findUnique({ where: { id: 'draft_approved' } })).status, 'APPROVED');
 });
 
 test('autopilot üretim onay bekleyen kuyruğu ezmez', async () => {
@@ -252,4 +364,36 @@ test('onaysız taslak yayınlandı olarak işaretlenemez', async () => {
 
   const approved = await approveContentDraft(TENANT_ID, 'draft_open', 'user_1');
   assert.equal(approved.status, 'APPROVED');
+});
+
+test('aynı sorgu için iki taslak aynı anda WordPress yayınına onaylanamaz', async () => {
+  prisma.__seed('contentDraft', [
+    {
+      id: 'draft_approved',
+      tenantId: TENANT_ID,
+      status: 'APPROVED',
+      targetQuery: 'Rize Kurumsal Çiçek',
+      title: 't',
+      h2: 'h',
+      shortAnswer: 'a',
+      faqItems: [],
+      contentHtml: '<p>a</p>',
+    },
+    {
+      id: 'draft_open',
+      tenantId: TENANT_ID,
+      status: 'DRAFT',
+      targetQuery: 'rize kurumsal çiçek',
+      title: 't',
+      h2: 'h',
+      shortAnswer: 'a',
+      faqItems: [],
+      contentHtml: '<p>a</p>',
+    },
+  ]);
+
+  await assert.rejects(
+    () => approveContentDraft(TENANT_ID, 'draft_open', 'user_1'),
+    (err) => err.statusCode === 409 && /başka bir taslak/.test(err.message),
+  );
 });

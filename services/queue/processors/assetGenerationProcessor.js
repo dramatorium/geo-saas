@@ -13,6 +13,17 @@ import { saveTenantContentState } from '../../boost/contentMonitor.js';
 import { withTenantBoostLock } from '../../boost/tenantBoostLock.js';
 import logger from '../../logger.js';
 
+export function filterAvoidedStrategyKeywords(values, context = {}) {
+  const blocked = new Set((Array.isArray(context?.boostPolicy?.avoidedKeywords)
+    ? context.boostPolicy.avoidedKeywords
+    : [])
+    .map((item) => String(item || '').trim().toLocaleLowerCase('tr'))
+    .filter(Boolean));
+  return [...new Set((Array.isArray(values) ? values : [])
+    .map((item) => String(item || '').trim())
+    .filter((item) => item && !blocked.has(item.toLocaleLowerCase('tr'))))];
+}
+
 export async function processAssetGeneration(job, { tenantLock = withTenantBoostLock } = {}) {
   const { tenantId } = job.data;
   if (!tenantId) throw new Error('asset-gen: "tenantId" gerekli.');
@@ -43,7 +54,7 @@ async function generateTenantAssets(job) {
   //  - yoksa Gemini varyasyon önerisine düş (kurallı fallback).
   if (job.data.variation) {
     const ctx = job.data.context || {};
-    let extra = Array.isArray(ctx.strategistKeywords) ? ctx.strategistKeywords : [];
+    let extra = filterAvoidedStrategyKeywords(ctx.strategistKeywords, ctx);
     if (extra.length) {
       logger.info('[asset-gen] AI-stratejik anahtar kelimeler kullanıldı', {
         tenantId,
@@ -51,7 +62,7 @@ async function generateTenantAssets(job) {
         diagnosis: ctx.diagnosis,
       });
     } else {
-      extra = await boostEngine.suggestVariantKeywords(business, ctx);
+      extra = filterAvoidedStrategyKeywords(await boostEngine.suggestVariantKeywords(business, ctx), ctx);
       if (extra.length) logger.info('[asset-gen] A/B varyasyonu (kurallı)', { tenantId, extra });
     }
     if (extra.length) {

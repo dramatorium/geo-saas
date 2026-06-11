@@ -15,6 +15,9 @@ import {
   parseSearchAnalyticsRows,
   buildQueryPageRoutes,
   buildSearchPerformance,
+  mergeInspectionUrls,
+  enrichSearchPerformanceWithIndex,
+  fetchGscSummary,
 } from '../../services/gsc/client.js';
 
 test('domainOf www. atar ve şemasız URL’i tolere eder', () => {
@@ -64,6 +67,7 @@ test('buildIndexSummary indexli sayısını ve sorunluları çıkarır', () => {
   assert.equal(summary.indexed, 1);
   assert.equal(summary.problems.length, 2);
   assert.equal(summary.problems[0].url, 'b');
+  assert.equal(summary.inspections.length, 3);
   assert.equal(summary.inspectedAt, '2026-06-09T00:00:00.000Z');
 });
 
@@ -112,4 +116,83 @@ test('buildQueryPageRoutes ilgisiz sorguya rastgele sayfa önermez', () => {
     { query: 'çiçek siparişi', page: 'https://example.com/cicek', clicks: 2, impressions: 50, ctr: 0.04, position: 4 },
   ], ['hukuk danışmanlığı']);
   assert.deepEqual(routes, []);
+});
+
+test('inspection planı Boost rotası ve yüksek gösterimli GSC sayfalarını sitemap sayfalarının önüne alır', () => {
+  const urls = mergeInspectionUrls([
+    'https://example.com/',
+    'https://example.com/hizmetler',
+    'https://example.com/iletisim',
+  ], {
+    targetRoutes: [{ targetPage: 'https://example.com/kurumsal' }],
+    pages: [
+      { page: 'https://example.com/yuksek-gosterim', impressions: 500 },
+      { page: 'https://evil.test/dis-site', impressions: 900 },
+    ],
+  }, 4);
+  assert.deepEqual(urls, [
+    'https://example.com/',
+    'https://example.com/kurumsal',
+    'https://example.com/yuksek-gosterim',
+    'https://example.com/hizmetler',
+  ]);
+});
+
+test('Search Analytics rotaları index durumuyla Boost kararı üretir', () => {
+  const performance = enrichSearchPerformanceWithIndex({
+    pages: [
+      { page: 'https://example.com/indexli', impressions: 100 },
+      { page: 'https://example.com/index-disi', impressions: 80 },
+    ],
+    lowCtr: [{ page: 'https://example.com/index-disi', query: 'q', impressions: 80 }],
+    targetRoutes: [
+      { query: 'indexli hedef', targetPage: 'https://example.com/indexli', impressions: 100 },
+      { query: 'sorunlu hedef', targetPage: 'https://example.com/index-disi', impressions: 80 },
+      { query: 'inspection hata hedef', targetPage: 'https://example.com/inspection-hata', impressions: 40 },
+    ],
+  }, buildIndexSummary([
+    { url: 'https://example.com/indexli', verdict: 'PASS' },
+    { url: 'https://example.com/index-disi', verdict: 'FAIL', coverageState: 'Crawled - currently not indexed' },
+    { url: 'https://example.com/inspection-hata', verdict: 'ERROR', coverageState: 'temporary API error' },
+  ]));
+
+  assert.equal(performance.targetRoutes[0].boostEligible, true);
+  assert.equal(performance.targetRoutes[0].recommendedAction, 'boost');
+  assert.equal(performance.targetRoutes[1].boostEligible, false);
+  assert.equal(performance.targetRoutes[1].recommendedAction, 'fix_index');
+  assert.equal(performance.targetRoutes[2].boostEligible, true);
+  assert.equal(performance.targetRoutes[2].indexState, 'search_visible');
+  assert.equal(performance.lowCtr[0].indexState, 'not_indexed');
+  assert.equal(performance.routeIssues.length, 1);
+});
+
+test('fetchGscSummary önce Search Analytics ile inspection planını genişletir', async () => {
+  let inspectedUrls = null;
+  const summary = await fetchGscSummary({
+    refreshToken: 'refresh',
+    siteUrl: 'sc-domain:example.com',
+    urls: ['https://example.com/', 'https://example.com/hizmetler'],
+    targetQueries: ['rize çiçekçi'],
+  }, {
+    accessTokenFn: async () => 'access',
+    searchPerformanceFn: async () => ({
+      pages: [{ page: 'https://example.com/cicek', impressions: 200 }],
+      lowCtr: [],
+      targetRoutes: [{ query: 'rize çiçekçi', targetPage: 'https://example.com/cicek', impressions: 200 }],
+    }),
+    indexSummaryFn: async ({ urls }) => {
+      inspectedUrls = urls;
+      return buildIndexSummary(urls.map((url) => ({
+        url,
+        verdict: url.endsWith('/cicek') ? 'FAIL' : 'PASS',
+      })));
+    },
+  });
+
+  assert.deepEqual(inspectedUrls, [
+    'https://example.com/',
+    'https://example.com/cicek',
+    'https://example.com/hizmetler',
+  ]);
+  assert.equal(summary.searchPerformance.targetRoutes[0].boostEligible, false);
 });

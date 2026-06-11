@@ -39,3 +39,23 @@ test('verify: zaten sonuçlanmış (VERIFIED) boost → 409', async () => {
     (err) => err.statusCode === 409,
   );
 });
+
+test('verify: DEPLOYED boost dağıtım tarihini sıfırlamadan doğrudan etki ölçümüne geçer', async () => {
+  const deployedAt = new Date('2026-06-01T00:00:00.000Z');
+  prisma.__seed('boostRun', [{
+    id: 'b-deployed',
+    tenantId: 't1',
+    status: 'DEPLOYED',
+    targetQueries: ['q1'],
+    beforeAssets: [],
+    afterAssets: [],
+    deployedAt,
+  }]);
+  const res = makeRes();
+
+  await verifyBoostRunHandler({ params: { id: 't1', runId: 'b-deployed' } }, res);
+
+  assert.equal(res.code, 200);
+  assert.deepEqual(res.body.deploy, { status: 'DEPLOYED', reason: 'already_deployed' });
+  assert.equal((await prisma.boostRun.findUnique({ where: { id: 'b-deployed' } })).deployedAt.toISOString(), deployedAt.toISOString());
+});

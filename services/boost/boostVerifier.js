@@ -264,7 +264,8 @@ export async function measureBoostImpact(boostRunId, {
   if (!run) throw new Error(`boostVerifier: boost bulunamadı (${boostRunId})`);
   if (run.status !== 'DEPLOYED' || !run.deployedAt) return { status: run.status, reason: 'not_deployed' };
 
-  const ageDays = (now().getTime() - new Date(run.deployedAt).getTime()) / 86_400_000;
+  const measuredAt = now();
+  const ageDays = (measuredAt.getTime() - new Date(run.deployedAt).getTime()) / 86_400_000;
   if (ageDays < VERIFY_AFTER_DAYS) return { status: run.status, reason: 'too_early' };
   if (!Array.isArray(run.targetQueries) || !run.targetQueries.length) return { status: run.status, reason: 'no_target_queries' };
 
@@ -276,11 +277,14 @@ export async function measureBoostImpact(boostRunId, {
   if (!afterMetric) return { status: run.status, reason: 'no_post_scan_yet' };
 
   const afterQueries = perQueryVisibility(afterMetric, run.targetQueries);
-  const impact = computeQueryImpact(run.baselineQueries, afterQueries, run.targetQueries);
+  const impact = {
+    ...computeQueryImpact(run.baselineQueries, afterQueries, run.targetQueries),
+    measuredAt: measuredAt.toISOString(),
+  };
 
   let data;
   if (impact.verdict === 'improved') {
-    data = { status: 'VERIFIED', impact, verifiedAt: new Date(), verifyNote: null };
+    data = { status: 'VERIFIED', impact, verifiedAt: measuredAt, verifyNote: null };
   } else if (impact.verdict === 'worse') {
     data = { status: 'DEPLOYED', impact, verifyNote: `Görünürlük düştü (ort. ${impact.avgDelta}). Bu boost'u geri almayı (rollback) değerlendir.` };
   } else {

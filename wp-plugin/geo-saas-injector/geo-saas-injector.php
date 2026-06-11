@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.5.0
+ * Version:     1.5.1
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -1174,6 +1174,9 @@ function geo_saas_render_approved_content_drafts($drafts) {
                             <span class="geo-saas-copilot-query">Hedef sorgu: <?php echo esc_html($draft['targetQuery'] ?? ''); ?></span>
                             <h4><?php echo esc_html($draft['h2'] ?? $draft['title'] ?? 'İçerik taslağı'); ?></h4>
                             <p class="geo-saas-copilot-muted"><?php echo esc_html($draft['shortAnswer'] ?? ''); ?></p>
+                            <?php if (!empty($draft['targetPage'])) : ?>
+                                <p><strong>Önerilen hedef sayfa:</strong> <a href="<?php echo esc_url($draft['targetPage']); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($draft['targetPage']); ?></a></p>
+                            <?php endif; ?>
                             <?php if (!empty($draft['serviceScope'])) : ?>
                                 <p><strong>Hizmet kapsamı:</strong> <?php echo esc_html($draft['serviceScope']); ?></p>
                             <?php endif; ?>

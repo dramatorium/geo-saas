@@ -62,10 +62,14 @@ export async function verifyBoostRunHandler(req, res) {
 
   let deploy = null;
   let impact = null;
-  try {
-    deploy = await verifyBoostDeployment(runId);
-  } catch (err) {
-    deploy = { error: err.message };
+  if (existing.status === 'DEPLOYED') {
+    deploy = { status: 'DEPLOYED', reason: 'already_deployed' };
+  } else {
+    try {
+      deploy = await verifyBoostDeployment(runId);
+    } catch (err) {
+      deploy = { error: err.message };
+    }
   }
   const afterDeploy = await prisma.boostRun.findFirst({ where: { id: runId, tenantId } });
   if (afterDeploy?.status === 'DEPLOYED') {

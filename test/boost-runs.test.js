@@ -103,12 +103,19 @@ test('rollback seçilen BoostRun öncesi snapshotı geri yükler ve ayrı geçmi
   assert.equal(rollback.status, 'ROLLED_BACK');
   assert.equal(rollback.source, 'ROLLBACK');
   assert.equal(rollback.rolledBackFromId, generated.id);
+  const original = await prisma.boostRun.findUnique({ where: { id: generated.id } });
+  assert.equal(original.status, 'ROLLED_BACK');
+  assert.match(original.verifyNote, /yeniden ölçülmez/);
 
   const assets = await prisma.assetCache.findMany({ where: { tenantId: TENANT_ID } });
   assert.equal(assets.find((asset) => asset.assetType === 'JSON_LD').content, 'eski json');
   assert.equal(assets.find((asset) => asset.assetType === 'LLMS_TXT').content, 'eski llms');
   assert.equal((await prisma.tenant.findUnique({ where: { id: TENANT_ID } })).llmsTxtContent, 'eski llms');
   assert.equal(await prisma.boostRun.count({ where: { tenantId: TENANT_ID } }), 2);
+  await assert.rejects(
+    () => rollbackBoostRun(TENANT_ID, generated.id, { invalidate: noCache, lock: noLock }),
+    (err) => err.statusCode === 409 && /zaten geri alındı/.test(err.message),
+  );
 });
 
 test('BoostRun liste yanıtı içeriği gizler; detay yanıtı snapshot içeriğini döndürür', async () => {
@@ -118,6 +125,13 @@ test('BoostRun liste yanıtı içeriği gizler; detay yanıtı snapshot içeriğ
     source: 'ONBOARDING',
     context: {
       targetPages: [{ query: 'rize çiçekçi', targetPage: 'https://example.com/hizmetler', matchType: 'exact', impressions: 80 }],
+      expandedQueries: ['rize kurumsal çiçek'],
+      boostPolicy: {
+        reason: 'cooldown_elapsed',
+        evaluatedAt: '2026-06-11T00:00:00.000Z',
+        matchedRunId: 'old-flat',
+        avoidedKeywords: ['etkisiz kelime'],
+      },
     },
     semanticLlmsTxt: 'yeni llms',
   }, { invalidate: noCache });
@@ -132,6 +146,14 @@ test('BoostRun liste yanıtı içeriği gizler; detay yanıtı snapshot içeriğ
     targetPage: 'https://example.com/hizmetler',
     matchType: 'exact',
   }]);
+  assert.deepEqual(listRes.body.boostRuns[0].boostPolicy, {
+    reason: 'cooldown_elapsed',
+    evaluatedAt: '2026-06-11T00:00:00.000Z',
+    matchedRunId: 'old-flat',
+    avoidedKeywords: ['etkisiz kelime'],
+    avoidedFocusTopics: [],
+    expandedQueries: ['rize kurumsal çiçek'],
+  });
 
   const detailRes = mockRes();
   await getBoostRun(mockReq({ params: { id: TENANT_ID, runId: run.id } }), detailRes);

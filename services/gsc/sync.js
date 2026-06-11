@@ -54,10 +54,13 @@ export async function syncTenantGscIndex(tenantId, {
       urls,
       targetQueries: tenant.trackedQueries || [],
     });
+    const inspectedUrls = Array.isArray(summary.inspections)
+      ? summary.inspections.map((item) => item?.url).filter(Boolean)
+      : urls;
     summary.sitemap = {
       discovered: Array.isArray(discovered.pageUrls) ? discovered.pageUrls.length : 0,
-      inspected: urls.length,
-      inspectedUrls: urls,
+      inspected: inspectedUrls.length,
+      inspectedUrls,
       sitemapUrls: Array.isArray(discovered.sitemapUrls) ? discovered.sitemapUrls.slice(0, 8) : [],
       ...(discoveryError ? { discoveryError } : {}),
     };

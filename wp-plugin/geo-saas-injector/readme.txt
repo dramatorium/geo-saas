@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,6 +39,11 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.5.1 =
+* Onaylı taslaklar yeni üretim sırasında korunur ve aynı sorgu için ikinci yayın onayı engellenir.
+* Önerilen hedef sayfa GEO SaaS ve WordPress onay ekranlarında görünür hale getirildi.
+* Yayın callback'i tenant websitesi ve ilk WordPress post ID kaydıyla sınırlandırıldı.
 
 = 1.5.0 =
 * Başarısız sorgular için gerçek website metnine dayalı H2, kısa cevap, FAQ ve hizmet kapsamı taslakları eklendi.

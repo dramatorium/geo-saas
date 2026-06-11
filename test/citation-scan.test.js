@@ -10,6 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runBrandScan, getEnabledEngines } from '../services/citation/engines/index.js';
+import { buildSourceCoverage } from '../services/citation/sourceGap.js';
 import { compactCitationRuns, isMeasurementFailure } from '../services/queue/processors/citationScannerProcessor.js';
 import {
   completeMetrics,
@@ -137,6 +138,12 @@ test('kaynaklar sanitize edilip CitationMetric koşu biçiminde korunur', async 
     title: 'Sektör Dizini',
     domain: 'sektordizini.com',
   }]);
+  assert.deepEqual(buildSourceCoverage(compact), {
+    totalRuns: 1,
+    runsWithSources: 1,
+    sourceRate: 1,
+    uniqueDomains: 1,
+  });
 });
 
 test('getEnabledEngines invents nothing when no provider API key is set', () => {
