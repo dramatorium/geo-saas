@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.7.0
+ * Version:     1.8.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -127,6 +127,7 @@ function geo_saas_get_settings() {
         'cloudflare_purge'     => '0',
         'cloudflare_zone_id'   => '',
         'cloudflare_api_token' => '',
+        'apply_meta'           => '0',
     ));
 }
 
@@ -208,6 +209,23 @@ function geo_saas_get_jsonld() {
     }
     $data = json_decode($body, true);
     return isset($data['scriptBlock']) ? $data['scriptBlock'] : '';
+}
+
+/**
+ * SEO meta etiketleri (Faz 2): edge assets payload'ından meta nesnesini getirir.
+ * { title, description, og:{title,description,image} } veya null.
+ */
+function geo_saas_get_meta() {
+    if (!geo_saas_is_active()) {
+        return null;
+    }
+    $s    = geo_saas_get_settings();
+    $body = geo_saas_fetch('/api/v1/edge/assets/' . rawurlencode($s['tenant_id']), 'geo_saas_jsonld');
+    if (!$body) {
+        return null;
+    }
+    $data = json_decode($body, true);
+    return (isset($data['meta']) && is_array($data['meta'])) ? $data['meta'] : null;
 }
 
 /** llms.txt markdown içeriğini getirir. */
@@ -616,6 +634,51 @@ add_action('wp_head', function () {
     echo "<!-- /GEO SaaS -->\n";
 }, 99);
 
+/* ── 1b) SEO meta etiketleri (Faz 2) — YALNIZ ana sayfa, opt-in ──────────────
+ * Üretilen meta site-düzeyinde TEK olduğu için iç sayfalara basmak yinelenen
+ * başlık/açıklama (kötü SEO) yaratır → yalnız is_front_page(). SEO eklentin
+ * (Yoast/RankMath) varsa apply_meta'yı KAPALI bırak (yinelenme olmasın). */
+add_filter('pre_get_document_title', function ($title) {
+    if (!geo_saas_is_active() || !is_front_page()) {
+        return $title;
+    }
+    $s = geo_saas_get_settings();
+    if ($s['apply_meta'] !== '1') {
+        return $title;
+    }
+    $meta = geo_saas_get_meta();
+    return ($meta && !empty($meta['title'])) ? $meta['title'] : $title;
+}, 99);
+
+add_action('wp_head', function () {
+    if (!geo_saas_is_active() || !is_front_page()) {
+        return;
+    }
+    $s = geo_saas_get_settings();
+    if ($s['apply_meta'] !== '1') {
+        return;
+    }
+    $meta = geo_saas_get_meta();
+    if (!$meta) {
+        return;
+    }
+    echo "\n<!-- GEO SaaS: SEO meta (ana sayfa) -->\n";
+    if (!empty($meta['description'])) {
+        echo '<meta name="description" content="' . esc_attr($meta['description']) . '">' . "\n";
+    }
+    $og = (isset($meta['og']) && is_array($meta['og'])) ? $meta['og'] : array();
+    if (!empty($og['title'])) {
+        echo '<meta property="og:title" content="' . esc_attr($og['title']) . '">' . "\n";
+    }
+    if (!empty($og['description'])) {
+        echo '<meta property="og:description" content="' . esc_attr($og['description']) . '">' . "\n";
+    }
+    if (!empty($og['image'])) {
+        echo '<meta property="og:image" content="' . esc_url($og['image']) . '">' . "\n";
+    }
+    echo "<!-- /GEO SaaS SEO meta -->\n";
+}, 1);
+
 /* ── 2) /llms.txt ve /.well-known/llms.txt servisi ───────────────────────── */
 add_action('init', function () {
     $path = isset($_SERVER['REQUEST_URI'])
@@ -873,6 +936,7 @@ function geo_saas_settings_page() {
             'cloudflare_purge'     => isset($_POST['cloudflare_purge']) ? '1' : '0',
             'cloudflare_zone_id'   => sanitize_text_field(wp_unslash($_POST['cloudflare_zone_id'] ?? '')),
             'cloudflare_api_token' => sanitize_text_field(wp_unslash($_POST['cloudflare_api_token'] ?? '')),
+            'apply_meta'           => isset($_POST['apply_meta']) ? '1' : '0',
         ));
         delete_transient('geo_saas_jsonld');
         delete_transient('geo_saas_llmstxt');
@@ -912,6 +976,13 @@ function geo_saas_settings_page() {
                 <tr>
                     <th scope="row">Etkin</th>
                     <td><label><input type="checkbox" name="enabled" value="1" <?php checked($s['enabled'], '1'); ?>> Enjeksiyonu aç</label></td>
+                </tr>
+                <tr>
+                    <th scope="row">SEO meta etiketleri</th>
+                    <td>
+                        <label><input type="checkbox" name="apply_meta" value="1" <?php checked($s['apply_meta'], '1'); ?>> Ana sayfada optimize başlık + meta açıklama + Open Graph uygula</label>
+                        <p class="description">Yalnız <b>ana sayfada</b> uygulanır (üretilen meta site geneli içindir). <b>Yoast/Rank Math gibi bir SEO eklentin varsa KAPALI bırak</b> — yinelenen etiket oluşmasın.</p>
+                    </td>
                 </tr>
                 <tr>
                     <th scope="row"><label for="api_base">API Adresi</label></th>

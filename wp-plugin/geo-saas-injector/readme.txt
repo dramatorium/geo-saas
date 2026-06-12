@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.7.0
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,12 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.8.0 =
+* SEO meta etiketleri (opt-in): "Ayarlar > GEO SaaS"ta açılınca, ana sayfada GEO SaaS'ın ürettiği optimize başlık (title) + meta açıklama + Open Graph (og:title/description/image) uygulanır. Edge API'den (assets payload'ındaki meta) çekilir.
+* Yalnız ANA SAYFADA uygulanır — üretilen meta site geneli içindir; iç sayfalara basmak yinelenen başlık/açıklama (kötü SEO) yaratır.
+* Varsayılan KAPALI. Yoast/Rank Math gibi bir SEO eklentin varsa kapalı bırak (yinelenen etiket oluşmasın); SEO eklentin yoksa açarak ücretsiz optimize meta kazan.
+* Meta yalnız doğrulanmış işletme verisinden üretilir (ad, hizmet alanları, şehir, gerçek Google yorumu); uydurma fiyat/iddia/görsel yoktur.
 
 = 1.7.0 =
 * AI tarayıcı izleme eklendi: GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Perplexity-User, Meta-ExternalAgent, Bytespider, CCBot, Amazonbot, YouBot, cohere-ai, Diffbot (+ UA'da görünürse Google-Extended/Applebot-Extended) çekimleri saptanır ve GEO SaaS panelindeki "AI tarayıcıları" paneline raporlanır.

@@ -3422,14 +3422,39 @@ export default {
     const assets = await getAssets(env);
     if (!assets || !assets.scriptBlock) return originResponse;
 
-    return new HTMLRewriter()
+    // SEO meta (title/description/OG) YALNIZ ana sayfada uygulanir: uretilen meta
+    // site-duzeyinde TEK oldugundan ic sayfalara basmak yinelenen baslik/aciklama
+    // (kotu SEO) yaratir. Ic sayfalar yalniz JSON-LD + llms.txt alir.
+    const isHome = url.pathname === '/' || url.pathname === '';
+    const meta = isHome && assets.meta ? assets.meta : null;
+    const ogBlock = isHome ? (assets.metaBlock || '') : '';
+    const escAttr = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let descFound = false;
+
+    const rewriter = new HTMLRewriter()
       .on('head', {
         element(head) {
           head.append(assets.scriptBlock, { html: true });
           head.append('<link rel="alternate" type="text/markdown" href="/llms.txt" title="llms.txt">', { html: true });
+          if (ogBlock) head.append(ogBlock, { html: true });
+          head.onEndTag((end) => {
+            if (meta && meta.description && !descFound) {
+              end.before('<meta name="description" content="' + escAttr(meta.description) + '">', { html: true });
+            }
+          });
         },
-      })
-      .transform(originResponse);
+      });
+
+    if (meta && meta.title) {
+      rewriter.on('title', { element(el) { el.setInnerContent(meta.title); } });
+    }
+    if (meta && meta.description) {
+      rewriter.on('meta[name="description"]', {
+        element(el) { el.setAttribute('content', meta.description); descFound = true; },
+      });
+    }
+
+    return rewriter.transform(originResponse);
   },
 };
 `;

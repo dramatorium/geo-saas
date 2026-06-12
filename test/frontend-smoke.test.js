@@ -112,6 +112,16 @@ test('public audit renders an on-page SEO checklist from the /api/audit seo bloc
   assert.match(landing, /renderSeo\(data\.seo\)/, 'audit response seo block must be rendered');
 });
 
+test('cloudflare worker template injects SEO meta only on the homepage (no duplicate titles)', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  // Meta yalnız ana sayfada uygulanır (site-düzeyi tek meta → iç sayfada yinelenme yok).
+  assert.match(app, /const isHome = url\.pathname === '\/' \|\| url\.pathname === ''/);
+  assert.match(app, /isHome && assets\.meta/, 'meta gated to homepage');
+  assert.match(app, /el\.setInnerContent\(meta\.title\)/, 'title replaced when present');
+  assert.match(app, /setAttribute\('content', meta\.description\)/, 'existing description rewritten');
+  assert.match(app, /og:|metaBlock|ogBlock/, 'Open Graph block appended');
+});
+
 test('action score comparison is presented as observational, not causal', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /sonraki ilk tarama farkı/i);
