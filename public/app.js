@@ -2254,6 +2254,94 @@ function sovPanel(insights) {
   </section>`;
 }
 
+// Tenant detay temalı sekmeleri: AI Görünürlük / SEO / İçerik / Kurulum.
+function tenantTabClass(active) {
+  return `btn tenant-tab-btn rounded-lg px-4 py-2 text-sm border ${active ? 'bg-cyan-500/15 text-cyan-300 border-cyan-400/20' : 'bg-white/5 text-gray-300 border-white/10'}`;
+}
+function tenantTabBtn(key, label, active) {
+  return `<button type="button" data-tenant-tab="${key}" class="${tenantTabClass(active)}">${esc(label)}</button>`;
+}
+function wireTenantTabs() {
+  const bar = $('#tenantTabs');
+  if (!bar) return;
+  bar.querySelectorAll('[data-tenant-tab]').forEach((btn) => {
+    btn.onclick = () => {
+      const key = btn.dataset.tenantTab;
+      bar.querySelectorAll('[data-tenant-tab]').forEach((b) => {
+        b.className = tenantTabClass(b.dataset.tenantTab === key);
+      });
+      document.querySelectorAll('[data-tab-panel]').forEach((p) => {
+        p.classList.toggle('hidden', p.dataset.tabPanel !== key);
+      });
+    };
+  });
+}
+
+// Teknik SEO crawl paneli (#Faz 4b): kırık link + redirect zinciri + duplicate.
+function technicalCrawlPanelHtml(s) {
+  const latest = s?.latest || null;
+  const isAdmin = store.role === 'ADMIN';
+  if (!latest && !isAdmin) return ''; // veri yok + admin değil → gizli
+  const runBtn = isAdmin
+    ? '<button type="button" data-tech-run class="btn shrink-0 rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-1.5 text-[11px] text-sky-200 hover:bg-sky-500/20">Şimdi tara</button>'
+    : '';
+  const head = `<div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
+      <div>
+        <div class="text-sm font-semibold text-white">🔧 Teknik SEO taraması</div>
+        <div class="text-xs text-gray-500 mt-1">Kırık link, redirect zinciri ve duplicate içerik. Sitenizi sınırlı + güvenli tarar (ücretsiz).</div>
+      </div>
+      ${runBtn}
+    </div>`;
+  if (!latest) {
+    return `<section class="glass rounded-2xl p-5 mb-6 border border-sky-400/15">${head}
+      <div class="text-sm text-gray-400">Henüz tarama yok. "Şimdi tara" ile başlatın.</div>
+    </section>`;
+  }
+  const r = latest.results || {};
+  const broken = Array.isArray(r.brokenLinks) ? r.brokenLinks : [];
+  const redirects = Array.isArray(r.redirectChains) ? r.redirectChains : [];
+  const dups = Array.isArray(r.duplicates) ? r.duplicates : [];
+  const stat = (n, label, cls) => `<div class="text-center"><div class="text-2xl font-bold ${n ? cls : 'text-emerald-300'}">${n}</div><div class="text-[11px] text-gray-500">${label}</div></div>`;
+  const list = (items, render) => items.length
+    ? `<div class="space-y-1 mt-2">${items.slice(0, 6).map(render).join('')}</div>`
+    : '<div class="text-[11px] text-gray-600 mt-1">Yok 👍</div>';
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-sky-400/15">${head}
+    <div class="flex gap-6 mb-3">
+      ${stat(broken.length, 'kırık link', 'text-red-300')}
+      ${stat(redirects.length, 'redirect', 'text-amber-300')}
+      ${stat(dups.length, 'duplicate grup', 'text-amber-300')}
+      <div class="text-center"><div class="text-2xl font-bold text-gray-300">${r.pagesCrawled || 0}</div><div class="text-[11px] text-gray-500">sayfa tarandı</div></div>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-4 text-xs">
+      <div><div class="text-[11px] uppercase tracking-wide text-gray-500">Kırık linkler</div>
+        ${list(broken, (b) => `<div class="flex justify-between gap-2"><span class="text-gray-300 truncate">${esc(b.url)}</span><span class="text-red-300 shrink-0">${b.status || 'erişilemedi'}</span></div>`)}</div>
+      <div><div class="text-[11px] uppercase tracking-wide text-gray-500">Redirect zincirleri</div>
+        ${list(redirects, (rc) => `<div class="flex justify-between gap-2"><span class="text-gray-300 truncate">${esc(rc.url)}${rc.loop ? ' 🔁' : ''}</span><span class="text-amber-300 shrink-0">${rc.hops} hop → ${rc.finalStatus || '?'}</span></div>`)}</div>
+    </div>
+    ${dups.length ? `<div class="mt-3 text-xs"><div class="text-[11px] uppercase tracking-wide text-gray-500">Duplicate içerik grupları</div>${dups.slice(0, 4).map((d) => `<div class="text-gray-400 mt-1 truncate">${d.urls.map((u) => esc(u)).join(' = ')}</div>`).join('')}</div>` : ''}
+    <div class="text-[10px] text-gray-600 mt-3">Son tarama: ${dateTR(latest.checkedAt)} · ${r.linksChecked || 0} link kontrol edildi.</div>
+  </section>`;
+}
+
+async function loadTechnicalCrawlPanel(id) {
+  const host = $('#technicalCrawlPanel');
+  if (!host) return;
+  let s;
+  try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/technical-crawl`); }
+  catch { host.innerHTML = ''; return; }
+  host.innerHTML = technicalCrawlPanelHtml(s);
+  host.querySelector('[data-tech-run]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget; const old = btn.textContent;
+    if (!window.confirm('Siteniz taranacak (sınırlı sayıda sayfa/link). Devam edilsin mi?')) return;
+    btn.disabled = true; btn.textContent = 'Taranıyor…';
+    try {
+      const res = await api(`/api/v1/insights/${encodeURIComponent(id)}/technical-crawl/run`, { method: 'POST', body: {} });
+      toast(res.skipped ? `Atlandı: ${res.reason}` : `Tarama bitti: ${res.brokenLinks?.length || 0} kırık, ${res.redirectChains?.length || 0} redirect, ${res.duplicates?.length || 0} duplicate.`, res.skipped ? 'info' : 'ok');
+      await loadTechnicalCrawlPanel(id);
+    } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = old; }
+  });
+}
+
 async function renderTenant(id) {
   id = String(id).split(/[?#]/)[0];
   const gscReturn = routeParams().get('gsc');
@@ -2323,49 +2411,58 @@ async function renderTenant(id) {
 
     ${measurementCoveragePanel(insights?.measurement)}
 
-    ${pilotPanel(pilotReport)}
+    <div class="flex flex-wrap gap-2 mb-5" id="tenantTabs">
+      ${tenantTabBtn('visibility', 'AI Görünürlük', true)}
+      ${tenantTabBtn('seo', 'SEO', false)}
+      ${tenantTabBtn('content', 'İçerik', false)}
+      ${tenantTabBtn('setup', 'Kurulum', false)}
+    </div>
 
-    ${sovPanel(insights)}
-
-    <div id="aiTrafficPanel"></div>
-    <div id="aiCrawlersPanel"></div>
-
-    ${visibilityTimelinePanel(insights?.timeline)}
-
-    ${insights?.headline ? `<div class="glass rounded-2xl p-5 mb-6"><div class="text-sm font-semibold text-white mb-1">${esc(insights.headline)}</div><div class="text-sm text-gray-400">${esc(insights.recommendation || '')}</div></div>` : ''}
-
-    <div id="gscPanel"></div>
-
-    <div id="serpRankPanel"></div>
-
-    <div id="boostHistoryPanel"></div>
-
-    ${contentDraftPanel(insights?.contentDrafts)}
-
-    ${coachingPanel(insights?.coaching)}
-
-    <div class="grid sm:grid-cols-2 gap-4">
-      <div class="glass rounded-2xl p-5">
-        <div class="text-sm font-semibold text-white mb-3">Rakipler</div>
-        ${compRows}
-      </div>
-      <div class="glass rounded-2xl p-5">
-        <div class="text-sm font-semibold text-white mb-3">Sinyaller</div>
-        <div class="space-y-2 text-sm">
-          <div class="flex justify-between gap-3"><span class="text-gray-400">Sektör</span><span class="text-gray-200 text-right">${esc(tenant.sector || '—')}</span></div>
-          <div class="flex justify-between gap-3"><span class="text-gray-400">Şehir</span><span class="text-gray-200 text-right">${esc(tenant.city || '—')}</span></div>
-          <div class="flex justify-between gap-3"><span class="text-gray-400">Kurulum</span><span class="text-gray-200 text-right">${esc(tenant.installMethod ? installMethodLabel(tenant.installMethod) : '—')}</span></div>
-          <div class="flex justify-between"><span class="text-gray-400">Google puanı</span><span class="text-amber-300">${typeof tenant.googleRating === 'number' ? `${tenant.googleRating} ⭐ (${tenant.googleReviewCount || 0})` : '—'}</span></div>
-          <div class="flex justify-between"><span class="text-gray-400">Duygu skoru</span><span class="text-gray-200">${senti}</span></div>
-          <div class="flex justify-between"><span class="text-gray-400">SSS (FAQ) sayısı</span><span class="text-gray-200">${faqCount}</span></div>
-          <div class="flex justify-between"><span class="text-gray-400">Bağlı profiller (sameAs)</span><span class="text-gray-200">${sameAs.length}</span></div>
-          <div class="flex justify-between"><span class="text-gray-400">Üretilen varlıklar</span><span class="text-gray-200">${assets.map((a) => `${esc(a.assetType)} v${a.version}`).join(', ') || '—'}</span></div>
+    <div class="tenant-tab" data-tab-panel="visibility">
+      ${pilotPanel(pilotReport)}
+      ${sovPanel(insights)}
+      <div id="aiTrafficPanel"></div>
+      <div id="aiCrawlersPanel"></div>
+      ${visibilityTimelinePanel(insights?.timeline)}
+      ${insights?.headline ? `<div class="glass rounded-2xl p-5 mb-6"><div class="text-sm font-semibold text-white mb-1">${esc(insights.headline)}</div><div class="text-sm text-gray-400">${esc(insights.recommendation || '')}</div></div>` : ''}
+      ${coachingPanel(insights?.coaching)}
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-5">
+          <div class="text-sm font-semibold text-white mb-3">Rakipler</div>
+          ${compRows}
         </div>
-        ${sameAs.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${sameAs.map((u) => `<a href="${esc(u)}" target="_blank" class="text-[11px] bg-white/5 rounded px-2 py-0.5 text-cyan-300 hover:bg-white/10 truncate max-w-[140px]">${esc(u.replace(/^https?:\/\//, ''))}</a>`).join('')}</div>` : ''}
+        <div class="glass rounded-2xl p-5">
+          <div class="text-sm font-semibold text-white mb-3">Sinyaller</div>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between gap-3"><span class="text-gray-400">Sektör</span><span class="text-gray-200 text-right">${esc(tenant.sector || '—')}</span></div>
+            <div class="flex justify-between gap-3"><span class="text-gray-400">Şehir</span><span class="text-gray-200 text-right">${esc(tenant.city || '—')}</span></div>
+            <div class="flex justify-between gap-3"><span class="text-gray-400">Kurulum</span><span class="text-gray-200 text-right">${esc(tenant.installMethod ? installMethodLabel(tenant.installMethod) : '—')}</span></div>
+            <div class="flex justify-between"><span class="text-gray-400">Google puanı</span><span class="text-amber-300">${typeof tenant.googleRating === 'number' ? `${tenant.googleRating} ⭐ (${tenant.googleReviewCount || 0})` : '—'}</span></div>
+            <div class="flex justify-between"><span class="text-gray-400">Duygu skoru</span><span class="text-gray-200">${senti}</span></div>
+            <div class="flex justify-between"><span class="text-gray-400">SSS (FAQ) sayısı</span><span class="text-gray-200">${faqCount}</span></div>
+            <div class="flex justify-between"><span class="text-gray-400">Bağlı profiller (sameAs)</span><span class="text-gray-200">${sameAs.length}</span></div>
+            <div class="flex justify-between"><span class="text-gray-400">Üretilen varlıklar</span><span class="text-gray-200">${assets.map((a) => `${esc(a.assetType)} v${a.version}`).join(', ') || '—'}</span></div>
+          </div>
+          ${sameAs.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${sameAs.map((u) => `<a href="${esc(u)}" target="_blank" class="text-[11px] bg-white/5 rounded px-2 py-0.5 text-cyan-300 hover:bg-white/10 truncate max-w-[140px]">${esc(u.replace(/^https?:\/\//, ''))}</a>`).join('')}</div>` : ''}
+        </div>
       </div>
     </div>
 
-    ${injectorSetupPanel(tenant, assets)}`;
+    <div class="tenant-tab hidden" data-tab-panel="seo">
+      ${googleOpportunityPanel(insights?.coaching?.googleOpportunity)}
+      <div id="gscPanel"></div>
+      <div id="serpRankPanel"></div>
+      <div id="technicalCrawlPanel"></div>
+    </div>
+
+    <div class="tenant-tab hidden" data-tab-panel="content">
+      ${contentDraftPanel(insights?.contentDrafts)}
+      <div id="boostHistoryPanel"></div>
+    </div>
+
+    <div class="tenant-tab hidden" data-tab-panel="setup">
+      ${injectorSetupPanel(tenant, assets)}
+    </div>`;
 
   $('#scanBtn').onclick = async (e) => {
     e.target.disabled = true; e.target.textContent = 'Kuyruğa alınıyor…';
@@ -2373,6 +2470,7 @@ async function renderTenant(id) {
     catch (err) { toast(err.message, 'error'); }
     e.target.disabled = false; e.target.textContent = 'Atıf taraması başlat'; refreshPlan();
   };
+  wireTenantTabs();
   if (tenant.planAccess?.injectorAllowed) wireInjectorSetup(tenant);
   wireActionProgress(id);
   wireContentDrafts(id);
@@ -2398,6 +2496,7 @@ async function renderTenant(id) {
   // GSC paneli Redis/dış API'ye bağlı + opsiyonel → tembel yükle (ana render'ı bloklamaz).
   loadGscPanel(id);
   loadSerpRankPanel(id);
+  loadTechnicalCrawlPanel(id);
   loadBoostHistory(id);
   // AI-kaynaklı trafik atfı: yerel/hızlı ama panel render'ını bloklamasın diye tembel yükle.
   loadAiTrafficPanel(id);
@@ -3358,7 +3457,7 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  return `${googleOpportunityPanel(coaching.googleOpportunity)}${sourceGapPanel(coaching.sourceGap)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
+  return `${sourceGapPanel(coaching.sourceGap)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>

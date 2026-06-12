@@ -132,6 +132,27 @@ test('tenant dashboard shows a SERP rank panel with trend + admin track button (
   assert.match(app, /function serpRankTrendChip/, 'per-query trend vs previous check');
 });
 
+test('tenant detail is organised into themed tabs (AI Görünürlük / SEO / İçerik / Kurulum)', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /id="tenantTabs"/);
+  assert.match(app, /function wireTenantTabs\(\)/);
+  for (const label of ['AI Görünürlük', 'SEO', 'İçerik', 'Kurulum']) {
+    assert.match(app, new RegExp(`tenantTabBtn\\('[a-z]+', '${label}'`), `tab "${label}" must exist`);
+  }
+  assert.match(app, /data-tab-panel="seo"/);
+  // SEO sekmesi arama-ilişkili panelleri bir arada tutar.
+  assert.match(app, /data-tab-panel="seo"[\s\S]*?id="gscPanel"[\s\S]*?id="serpRankPanel"[\s\S]*?id="technicalCrawlPanel"/);
+});
+
+test('technical SEO crawl panel (broken links / redirects / duplicates) with admin run button', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /function technicalCrawlPanelHtml\(s\)/);
+  assert.match(app, /🔧 Teknik SEO taraması/);
+  assert.match(app, /technical-crawl\/run/, 'admin can trigger a crawl');
+  assert.match(app, /technical-crawl`\)/, 'reads the technical-crawl endpoint');
+  assert.match(app, /kırık link/);
+});
+
 test('cloudflare worker template injects SEO meta only on the homepage (no duplicate titles)', () => {
   const app = readFileSync(jsPath, 'utf8');
   // Meta yalnız ana sayfada uygulanır (site-düzeyi tek meta → iç sayfada yinelenme yok).
@@ -190,7 +211,7 @@ test('tenant dashboard shows the GSC CTR opportunity radar, silent when GSC abse
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /function googleOpportunityPanel\(opp\)/);
   assert.match(app, /CTR fırsat radarı/);
-  assert.match(app, /coaching\.googleOpportunity/, 'panel reads the coaching payload field');
+  assert.match(app, /coaching\??\.googleOpportunity/, 'panel reads the coaching payload field');
   // GSC bağlı değilse blok sessiz: fırsat yoksa boş string döner.
   assert.match(app, /if \(!items\.length\) return '';/);
   // Tahmin olduğu dürüstçe etiketli (garanti değil).
