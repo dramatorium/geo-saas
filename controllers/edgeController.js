@@ -12,6 +12,7 @@
  */
 
 import prisma from '../services/db/prisma.js';
+import { metaTagsHtmlBlock } from '../services/seo/metaTags.js';
 import { cacheGet, cacheSet } from '../services/cache/redisCache.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { verifyEdgeApiKey } from '../services/edgeApiKeys.js';
@@ -61,11 +62,25 @@ export async function edgeAssetsHandler(req, res) {
 
   const jsonLd = assets.find((a) => a.assetType === 'JSON_LD');
   const llms = assets.find((a) => a.assetType === 'LLMS_TXT');
+  const metaAsset = assets.find((a) => a.assetType === 'META_TAGS');
+
+  // SEO meta etiketleri (Faz 2): title/description injector tarafından DEĞİŞTİRİLİR;
+  // metaBlock yalnız Open Graph içerir (additive, güvenle eklenir).
+  let meta = null;
+  let metaBlock = '';
+  if (metaAsset?.content) {
+    try {
+      meta = JSON.parse(metaAsset.content);
+      metaBlock = metaTagsHtmlBlock(meta);
+    } catch { /* bozuk META_TAGS JSON → sessizce atla */ }
+  }
 
   const payload = {
     tenantId,
     scriptBlock: jsonLd?.content || '',
     llmsTxt: llms?.content || '',
+    meta, // { title, description, og } — injector title/description'ı değiştirir
+    metaBlock, // OG <meta> HTML (additive)
     version: jsonLd?.version || 0,
   };
 

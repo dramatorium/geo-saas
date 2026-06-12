@@ -7,6 +7,7 @@
 
 import prisma from '../../db/prisma.js';
 import boostEngine from '../../boostEngine.js';
+import { generateMetaTags } from '../../seo/metaTags.js';
 import { generateLlmsTxtWithMetadata } from '../../boost/semanticExtractor.js';
 import { recordGeneratedBoost } from '../../boost/runService.js';
 import { saveTenantContentState } from '../../boost/contentMonitor.js';
@@ -92,9 +93,15 @@ async function generateTenantAssets(job) {
     llmsTxt = boostEngine.generateLlmTxt(business);
     logger.warn('[asset-gen] semantik llms.txt başarısız, şablona düşüldü', { tenantId, error: err.message });
   }
+  // SEO meta etiketleri (Faz 2): optimize title/meta/OG, doğrulanmış tenant
+  // verisinden (uydurma yok). Anlamlı veri yoksa null → asset yazılmaz.
+  const metaTags = generateMetaTags(business);
+  const assets = { JSON_LD: scriptBlock, LLMS_TXT: llmsTxt };
+  if (metaTags) assets.META_TAGS = JSON.stringify(metaTags);
+
   const boostRun = await recordGeneratedBoost({
     tenantId,
-    assets: { JSON_LD: scriptBlock, LLMS_TXT: llmsTxt },
+    assets,
     source: job.data.source || (job.data.variation ? 'AUTO_REBOOST' : 'ASSET_GENERATION'),
     reason: ctx.reason || null,
     context: ctx,

@@ -9,7 +9,7 @@ import { latestCompleteMetric } from '../citation/measurement.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { withTenantBoostLock } from './tenantBoostLock.js';
 
-const ASSET_TYPES = ['JSON_LD', 'LLMS_TXT'];
+const ASSET_TYPES = ['JSON_LD', 'LLMS_TXT', 'META_TAGS'];
 
 function cleanList(value, max = 12) {
   return (Array.isArray(value) ? value : [])

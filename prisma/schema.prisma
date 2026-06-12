@@ -32,6 +32,7 @@ enum BusinessType {
 enum AssetType {
   JSON_LD
   LLMS_TXT
+  META_TAGS
 }
 
 enum BoostRunStatus {
