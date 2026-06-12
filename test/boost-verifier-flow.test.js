@@ -54,7 +54,29 @@ test('verifyBoostDeployment: canlıda JSON-LD yok → FAILED + sebep', async () 
   });
   assert.equal(out.status, 'FAILED');
   const run = await prisma.boostRun.findUnique({ where: { id: 'b2' } });
-  assert.match(run.verifyNote, /JSON-LD bulunamadı/);
+  assert.match(run.verifyNote, /Injector canlıda görünmüyor/); // JSON-LD + llms ikisi de yok
+});
+
+test('verifyBoostDeployment: SEO eklentisi JSON-LD\'yi bastırsa da /llms.txt güncelse DEPLOYED (compat)', async () => {
+  prisma.__seed('boostRun', [{
+    id: 'b-compat', tenantId: 't1', status: 'GENERATED', source: 'ASSET_GENERATION',
+    targetQueries: [Q], focusTopics: [], beforeAssets: [],
+    afterAssets: [{ assetType: 'JSON_LD', content: ORG_JSONLD }, { assetType: 'LLMS_TXT', content: '# Rize Çiçek' }],
+  }]);
+  // Rank Math senaryosu: canlıda tenant'a referans veren JSON-LD VAR ama bizim ham
+  // bloğumuzla birebir eşleşmiyor (eklenti bastırıp birleştirmiş). /llms.txt güncel.
+  const compatJsonLd = '<script type="application/ld+json">{"@type":"LocalBusiness","name":"Rize Çiçek","url":"https://rizecicek.com","address":"Rize"}</script>';
+  const out = await verifyBoostDeployment('b-compat', {
+    fetchSite: async () => ({ html: `<html>${compatJsonLd}</html>`, llmsBody: '# Rize Çiçek', llmsStatus: 200 }),
+  });
+  assert.equal(out.status, 'DEPLOYED');
+  assert.equal(out.deployment.jsonLd.found, true);
+  assert.equal(out.deployment.jsonLd.contentMatch, false); // tam eşleşme yok
+  assert.equal(out.deployment.llmsTxt.contentMatch, true);
+  const run = await prisma.boostRun.findUnique({ where: { id: 'b-compat' } });
+  assert.equal(run.status, 'DEPLOYED');
+  assert.ok(run.deployedAt);
+  assert.match(run.verifyNote, /birleşik/); // compat notu
 });
 
 test('verifyBoostDeployment: eski JSON-LD ve llms.txt yeni Boostu DEPLOYED yapmaz', async () => {

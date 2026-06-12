@@ -2525,7 +2525,14 @@ function boostStatusBadge(status) {
 function boostDeploymentChips(d) {
   if (!d || (!d.jsonLd && !d.llmsTxt)) return '';
   const chip = (ok, label) => `<span class="${ok ? 'text-emerald-300' : 'text-red-300'}">${ok ? '✓' : '✗'} ${label}</span>`;
-  return `<div class="mt-2 flex flex-wrap gap-3 text-[11px]">${chip(d.jsonLd && d.jsonLd.contentMatch, 'JSON-LD güncel')}${chip(d.llmsTxt && d.llmsTxt.contentMatch, '/llms.txt güncel')}</div>`;
+  // JSON-LD: tam eşleşme → güncel; SEO eklentisi varken birleşik/bastırılmış olabilir
+  // (found ama contentMatch değil) → kırmızı ✗ değil, nötr "compat" göster.
+  const jsonLdChip = d.jsonLd && d.jsonLd.contentMatch
+    ? chip(true, 'JSON-LD güncel')
+    : (d.jsonLd && d.jsonLd.found
+      ? '<span class="text-gray-400">◐ JSON-LD (SEO eklentisiyle birleşik)</span>'
+      : chip(false, 'JSON-LD'));
+  return `<div class="mt-2 flex flex-wrap gap-3 text-[11px]">${jsonLdChip}${chip(d.llmsTxt && d.llmsTxt.contentMatch, '/llms.txt güncel')}</div>`;
 }
 const BOOST_VERDICT = {
   improved: { t: 'Görünürlük arttı', c: 'text-emerald-300' },

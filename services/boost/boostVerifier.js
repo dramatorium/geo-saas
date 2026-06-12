@@ -220,7 +220,12 @@ export async function verifyBoostDeployment(boostRunId, {
   const llmsTxt = checkLlmsTxtDeployed(site.llmsBody, site.llmsStatus, assetContent(run.afterAssets, 'LLMS_TXT'));
   const deployment = { jsonLd, llmsTxt, liveUrl: tenant.url, checkedAt: new Date().toISOString() };
 
-  const deployed = jsonLd.contentMatch && llmsTxt.contentMatch;
+  // /llms.txt güncel = bizim BENZERSİZ (bastırılamayan) varlığımız canlı → enjektör
+  // çalışıyor. JSON-LD'de TAM eşleşme şart değil: SEO eklentisi (Rank Math/Yoast)
+  // uyum modunda Organization/WebSite/FAQPage'i bastırır → bizim JSON-LD birleşik/
+  // alt-küme gelir. Bu yüzden JSON-LD için "tenant'a referans veren JSON-LD mevcut"
+  // (found) yeterli; tam eşleşme yoksa compat notuyla yine DEPLOYED.
+  const deployed = llmsTxt.contentMatch && (jsonLd.contentMatch || jsonLd.found);
   // Deploy anı "önce" görünürlüğü: en güncel tam metrikten hedef sorgular.
   const metrics = await prismaClient.citationMetric.findMany({
     where: { tenantId: run.tenantId }, orderBy: { scannedAt: 'desc' }, take: 60,
@@ -229,17 +234,25 @@ export async function verifyBoostDeployment(boostRunId, {
   const baselineQueries = baseMetric ? perQueryVisibility(baseMetric, run.targetQueries) : null;
 
   const data = deployed
-    ? { status: 'DEPLOYED', deployment, deployedAt: new Date(), baselineQueries, verifyNote: null }
+    ? {
+        status: 'DEPLOYED',
+        deployment,
+        deployedAt: new Date(),
+        baselineQueries,
+        verifyNote: jsonLd.contentMatch
+          ? null
+          : 'JSON-LD bir SEO eklentisiyle (Rank Math/Yoast) birleşik sunuluyor; /llms.txt güncel — dağıtım doğrulandı.',
+      }
     : {
         status: 'FAILED',
         deployment,
-        verifyNote: !jsonLd.found
-          ? 'Canlı sitede JSON-LD bulunamadı — injector (WP/Cloudflare) kurulu/güncel mi?'
-          : !jsonLd.contentMatch
-            ? 'Canlı JSON-LD, bu Boost tarafından üretilen güncel içerikle eşleşmiyor.'
-            : !llmsTxt.found
-              ? '/llms.txt canlıda erişilemedi — injector llms.txt sunmuyor.'
-              : '/llms.txt, bu Boost tarafından üretilen güncel içerikle eşleşmiyor.',
+        verifyNote: (!jsonLd.found && !llmsTxt.found)
+          ? 'Injector canlıda görünmüyor (JSON-LD ve /llms.txt yok) — eklenti kurulu/etkin mi, cache temiz mi?'
+          : !llmsTxt.found
+            ? '/llms.txt canlıda erişilemedi — injector llms.txt sunmuyor.'
+            : !llmsTxt.contentMatch
+              ? '/llms.txt, bu Boost tarafından üretilen güncel içerikle eşleşmiyor (cache temizleyin).'
+              : 'Canlı sitede JSON-LD bulunamadı — injector JSON-LD basıyor mu?',
       };
   await prismaClient.boostRun.update({ where: { id: run.id }, data });
   logger.info('[boost-verify] dağıtım kontrolü', {
