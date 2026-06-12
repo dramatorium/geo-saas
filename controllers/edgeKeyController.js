@@ -15,7 +15,10 @@ import {
 } from '../services/edgeApiKeys.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const WORDPRESS_INJECTOR_ZIP = path.join(__dirname, '..', 'wp-plugin', 'geo-saas-injector.zip');
+// Takip edilen + deploy edilen zip'i serve et (public/downloads). Eski
+// `wp-plugin/geo-saas-injector.zip` `.gitignore`'da → deploy GÜNCELLEMEZ ve
+// stale (v1.6.0) kalırdı; o yüzden panelin indirdiği güncel zip'e işaret et.
+const WORDPRESS_INJECTOR_ZIP = path.join(__dirname, '..', 'public', 'downloads', 'geo-saas-injector.zip');
 
 async function assertTenantExists(tenantId) {
   const tenant = await prisma.tenant.findUnique({
