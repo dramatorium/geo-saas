@@ -210,6 +210,16 @@
             ⓘ Bu teknik bir <b>hazırlık</b> skorudur — sitenin AI'a ne kadar hazır olduğunu ölçer,
             gerçek AI görünürlük yüzdesi değildir.
           </p>
+
+          <!-- On-page SEO audit (Faz 1) -->
+          <div id="seo-block" class="hidden mt-6 pt-5 border-t border-white/10">
+            <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+              <div class="text-sm font-semibold text-white">On-page SEO denetimi</div>
+              <span id="seo-score" class="text-xs font-mono rounded px-2 py-1"></span>
+            </div>
+            <div id="seo-checks" class="space-y-1.5"></div>
+            <p class="text-[11px] text-slate-500 mt-3">Klasik on-page SEO (title, meta, H1, canonical, Open Graph, alt, mobil, iç linkleme). AI görünürlüğüyle birlikte Google sıralama temelini de ölçer.</p>
+          </div>
         </div>
 
         <!-- CTA -->
@@ -359,6 +369,38 @@
         setKpi('fluff', report.kpis.semanticFluffDensity);
       }
 
+      function renderSeo(seo) {
+        const block = document.getElementById('seo-block');
+        if (!block) return;
+        if (!seo || !Array.isArray(seo.checks) || !seo.checks.length) { block.classList.add('hidden'); return; }
+        const icon = { good: '✓', warning: '!', critical: '✕', info: 'ⓘ' };
+        const color = {
+          good: 'text-emerald-300', warning: 'text-amber-300', critical: 'text-red-300', info: 'text-slate-400',
+        };
+        const score = Math.round(Number(seo.score) || 0);
+        const badge = document.getElementById('seo-score');
+        badge.textContent = 'SEO ' + score + '/100';
+        badge.className = 'text-xs font-mono rounded px-2 py-1 ' +
+          (seo.grade === 'good' ? 'bg-emerald-500/10 text-emerald-300'
+            : seo.grade === 'warning' ? 'bg-amber-500/10 text-amber-300'
+            : 'bg-red-500/10 text-red-300');
+        document.getElementById('seo-checks').innerHTML = seo.checks.map((c) => {
+          const cls = color[c.status] || color.info;
+          const fix = (c.status === 'warning' || c.status === 'critical') && c.fix
+            ? '<div class="text-[11px] text-slate-400 mt-0.5 pl-5">→ ' + esc(c.fix) + '</div>' : '';
+          return '<div class="text-xs"><div class="flex items-start gap-2">'
+            + '<span class="' + cls + ' font-bold w-3 shrink-0">' + (icon[c.status] || 'ⓘ') + '</span>'
+            + '<span class="text-slate-200">' + esc(c.label) + '</span>'
+            + '<span class="text-slate-500 ml-auto text-[11px] text-right">' + esc(c.detail || '') + '</span></div>'
+            + fix + '</div>';
+        }).join('');
+        block.classList.remove('hidden');
+      }
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
       async function runScan() {
         const url = normalizeUrl(els.url.value);
         if (!url) {
@@ -380,6 +422,7 @@
             throw new Error(data.message || 'İstek başarısız (' + res.status + ')');
           }
           renderScore(data.report, data.fetched);
+          renderSeo(data.seo);
           const schema = data.report.schemaAssessment;
           const schemaNote = schema?.expectedType
             ? ' Beklenen sektör şeması: ' + schema.expectedType + (schema.matchedType ? ' · bulunan: ' + schema.matchedType : ' · bulunamadı')

@@ -102,6 +102,16 @@ test('onboarding offers a broad sector catalog while allowing custom sectors', (
   assert.match(app, /Listede yoksa kendi sektörünüzü yazabilirsiniz/, 'custom sectors must remain supported');
 });
 
+test('public audit renders an on-page SEO checklist from the /api/audit seo block', () => {
+  const landing = readFileSync(landingPath, 'utf8');
+  const server = readFileSync(serverPath, 'utf8'); // unused-safe noop ref kept consistent
+  void server;
+  assert.match(landing, /On-page SEO denetimi/, 'landing must render the SEO audit block');
+  assert.match(landing, /id="seo-block"/);
+  assert.match(landing, /function renderSeo\(seo\)/);
+  assert.match(landing, /renderSeo\(data\.seo\)/, 'audit response seo block must be rendered');
+});
+
 test('action score comparison is presented as observational, not causal', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /sonraki ilk tarama farkı/i);

@@ -8,6 +8,7 @@
 
 import { AppError } from '../middleware/errorHandler.js';
 import { calculateGeoScore } from '../services/geoScoringEngine.js';
+import { analyzeOnPageSeo } from '../services/seo/onPageAudit.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
 import { assertPublicHttpUrl, safeGet } from '../services/ssrfGuard.js';
 
@@ -136,6 +137,8 @@ export async function auditHandler(req, res) {
       ? inferredSchemaType
       : businessType || undefined;
   const report = calculateGeoScore(websiteUrl, html, { expectedSchemaType });
+  // On-page SEO audit (Faz 1) — aynı HTML üzerinde, ek ağ maliyeti yok.
+  const seo = analyzeOnPageSeo(html, { url: websiteUrl });
 
   res.status(200).json({
     error: false,
@@ -145,6 +148,7 @@ export async function auditHandler(req, res) {
     fetched,
     note: note || null,
     report,
+    seo,
   });
 }
 
