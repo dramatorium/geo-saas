@@ -34,7 +34,7 @@ process.env.IYZICO_AGENCY_PLAN_REFERENCE = 'test-agency-plan-reference';
 // calls, no "fake score" surprises). This keeps the suite hermetic.
 for (const key of [
   'MAIL_HOST', 'MAIL_USER', 'MAIL_PASS', 'MAIL_FROM',
-  'GEMINI_API_KEY', 'OPENAI_API_KEY', 'PERPLEXITY_API_KEY', 'GOOGLE_PLACES_API_KEY',
+  'GEMINI_API_KEY', 'OPENAI_API_KEY', 'PERPLEXITY_API_KEY', 'ANTHROPIC_API_KEY', 'GOOGLE_PLACES_API_KEY',
   'SERPAPI_KEY', 'RENDER_SERVICE_URL',
 ]) {
   process.env[key] = '';

@@ -206,6 +206,18 @@ const SCHEMA = {
     required: false,
     default: 'sonar',
   },
+  // Anthropic (Claude) atıf motoru — web_search server tool ile. Anahtar yoksa
+  // motor SESSİZCE atlanır (sahte skor yok). Ölçüm ucuz olsun diye Haiku varsayılan.
+  ANTHROPIC_API_KEY: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  ANTHROPIC_MODEL: {
+    type: 'string',
+    required: false,
+    default: 'claude-haiku-4-5-20251001',
+  },
   // Google AI Overviews (SGE) takibi — SerpApi üzerinden bir citation motoru.
   // Anahtar yoksa motor sessizce atlanır (sahte skor yok). ÜCRETLİ (her sorgu
   // bir SerpApi araması harcar) — bilinçli aç.
