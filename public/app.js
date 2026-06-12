@@ -11,6 +11,16 @@ const store = {
   set role(v) { v ? localStorage.setItem(ROLE_KEY, v) : localStorage.removeItem(ROLE_KEY); },
   clear() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); },
 };
+function currentUserId() {
+  const t = store.token;
+  if (!t) return null;
+  try {
+    const part = t.split('.')[1];
+    if (!part) return null;
+    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+    return json.sub || null;
+  } catch { return null; }
+}
 const actionPayloads = new Map();
 const installDownloadPayloads = new Map();
 const APP_ROUTE_PATTERN = /^\/(?:login|register|forgot-password|resend-verification|verify-email|reset-password|dashboard|admin|billing|tenant|sozlesme|rehber)(?:\/|$)/;
@@ -1472,18 +1482,21 @@ function adminWorkspaces(workspaces = []) {
   </div>`;
 }
 
-function adminUsers(users = []) {
+function adminUsers(users = [], selfId = null) {
   if (!users.length) return '<div class="text-sm text-gray-500 py-6">Kullanıcı yok.</div>';
   return `<div class="overflow-x-auto">
     <table class="w-full text-sm">
-      <thead class="text-xs text-gray-500"><tr><th class="text-left py-2">Kullanıcı</th><th class="text-left py-2">Rol</th><th class="text-left py-2">Workspace</th><th class="text-left py-2">Doğrulama</th><th class="text-left py-2">Kayıt</th></tr></thead>
+      <thead class="text-xs text-gray-500"><tr><th class="text-left py-2">Kullanıcı</th><th class="text-left py-2">Rol</th><th class="text-left py-2">Workspace</th><th class="text-left py-2">Doğrulama</th><th class="text-left py-2">Kayıt</th><th class="text-right py-2">İşlem</th></tr></thead>
       <tbody>
         ${users.map((u) => `<tr class="border-t border-white/5">
           <td class="py-2 pr-4"><div class="text-gray-200 whitespace-nowrap">${esc(u.email)}</div><div class="text-[11px] text-gray-500 font-mono">${esc(u.id)}</div></td>
           <td class="py-2 pr-4"><span class="text-[11px] rounded px-2 py-0.5 ${u.role === 'ADMIN' ? 'text-amber-300 bg-amber-500/10' : 'text-cyan-300 bg-cyan-500/10'}">${esc(u.role)}</span></td>
           <td class="py-2 pr-4 text-gray-300 whitespace-nowrap">${esc(u.workspace?.name || '—')}</td>
           <td class="py-2 pr-4 text-gray-400 whitespace-nowrap">${u.emailVerifiedAt ? dateTR(u.emailVerifiedAt) : 'Bekliyor'}</td>
-          <td class="py-2 text-gray-500 whitespace-nowrap">${dateTR(u.createdAt)}</td>
+          <td class="py-2 pr-4 text-gray-500 whitespace-nowrap">${dateTR(u.createdAt)}</td>
+          <td class="py-2 text-right whitespace-nowrap">${u.id === selfId
+            ? '<span class="text-[11px] text-gray-600">siz</span>'
+            : `<button data-user-delete="${esc(u.id)}" data-user-email="${esc(u.email)}" class="text-[11px] rounded px-2 py-1 text-red-300 bg-red-500/10 hover:bg-red-500/20 transition">Sil</button>`}</td>
         </tr>`).join('')}
       </tbody>
     </table>
@@ -1700,7 +1713,7 @@ async function renderAdmin() {
     <div class="space-y-6">
       ${adminSection('Tüm workspace’ler', 'Plan değişikliği ve kullanım görünümü', adminWorkspaces(data.workspaces || []))}
       <div class="grid xl:grid-cols-2 gap-6">
-        ${adminSection('Kullanıcılar', 'Son kayıtlar ve roller', adminUsers(data.users || []))}
+        ${adminSection('Kullanıcılar', 'Son kayıtlar ve roller', adminUsers(data.users || [], currentUserId()))}
         ${adminSection('Tenant listesi', 'Son eklenen siteler ve son skor', adminTenants(data.tenants || []))}
       </div>
       <div class="grid xl:grid-cols-3 gap-6">
@@ -1740,6 +1753,25 @@ async function renderAdmin() {
         toast(err.message, 'error');
         btn.disabled = false;
         btn.textContent = 'Planı güncelle';
+      }
+    };
+  });
+
+  view().querySelectorAll('[data-user-delete]').forEach((btn) => {
+    btn.onclick = async () => {
+      const userId = btn.dataset.userDelete;
+      const email = btn.dataset.userEmail || userId;
+      if (!confirm(`"${email}" hesabı kalıcı olarak silinecek. Bu işlem geri alınamaz.\n\nDevam edilsin mi?`)) return;
+      btn.disabled = true;
+      btn.textContent = 'Siliniyor…';
+      try {
+        await api(`/api/admin/users/${userId}`, { method: 'DELETE' });
+        toast('Kullanıcı silindi.', 'ok');
+        await renderAdmin();
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Sil';
       }
     };
   });

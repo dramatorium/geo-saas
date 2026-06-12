@@ -252,10 +252,36 @@ export async function discardDLQ(req, res) {
   }
 }
 
+/**
+ * DELETE /api/admin/:userId — kullanıcı hesabını siler (ADMIN).
+ * Guardrail: kendini silemez; son ADMIN silinemez (panel kilitlenmesini önler).
+ * AuthToken kayıtları onDelete: Cascade ile birlikte temizlenir.
+ */
+export async function deleteUser(req, res) {
+  const userId = String(req.params.userId || '').trim();
+  if (!userId) throw new AppError('userId gerekli.', 400);
+
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, role: true },
+  });
+  if (!target) throw new AppError('Kullanıcı bulunamadı.', 404);
+  if (target.id === req.user?.sub) throw new AppError('Kendi hesabınızı silemezsiniz.', 400);
+  if (target.role === 'ADMIN') {
+    const adminCount = await prisma.user.count({ where: { role: 'ADMIN' } });
+    if (adminCount <= 1) throw new AppError('Son ADMIN hesabı silinemez.', 400);
+  }
+
+  await prisma.user.delete({ where: { id: userId } });
+  logger.warn('[admin] kullanıcı silindi', { adminId: req.user?.sub, deletedId: target.id, deletedEmail: target.email, deletedRole: target.role });
+  res.status(200).json({ error: false, deleted: { id: target.id, email: target.email, role: target.role } });
+}
+
 export default {
   getAdminOverview,
   updateWorkspacePlan,
   getDLQJobs,
   replayDLQ,
   discardDLQ,
+  deleteUser,
 };

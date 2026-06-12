@@ -12,6 +12,7 @@ import {
   getDLQJobs,
   replayDLQ,
   discardDLQ,
+  deleteUser,
 } from '../controllers/adminController.js';
 
 const router = Router();
@@ -22,6 +23,7 @@ router.use(dashboardLimiter);
 
 router.get('/overview', asyncHandler(getAdminOverview));
 router.patch('/workspaces/:workspaceId/plan', asyncHandler(updateWorkspacePlan));
+router.delete('/users/:userId', asyncHandler(deleteUser));
 
 // Dead-letter kuyruğu: görüntüleme + replay + atma (ADMIN).
 router.get('/dlq', asyncHandler(getDLQJobs));
