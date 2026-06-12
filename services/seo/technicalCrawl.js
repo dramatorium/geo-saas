@@ -1,0 +1,241 @@
+/**
+ * Teknik SEO crawl (tam SEO paketi — Faz 4) — kırık link, redirect zinciri,
+ * duplicate içerik. Müşterinin KENDİ sitesine HTTP (ücretli API yok), ama:
+ *  - SSRF-korumalı: tüm fetch'ler safeGet üzerinden (kullanıcı URL'leri).
+ *  - SINIRLI (bounded): ≤maxPages sayfa, ≤maxLinks link; hop tavanı.
+ *  - graceful: tek fetch hatası taramayı bozmaz.
+ *
+ * Saf yardımcılar (extractLinks/findDuplicates/followRedirectChain) ağsız + test
+ * edilebilir; orkestrasyon enjekte-edilebilir getFn/headFn ile (canlı çağrı yok).
+ */
+
+import crypto from 'node:crypto';
+import * as cheerio from 'cheerio';
+import prisma from '../db/prisma.js';
+import { safeGet } from '../ssrfGuard.js';
+import { discoverSitemap } from '../boost/sitemap.js';
+import logger from '../logger.js';
+
+const MAX_PAGES = 12;
+const MAX_LINKS = 40;
+const MAX_HOPS = 5;
+const SKIP_SCHEME = /^(?:mailto:|tel:|javascript:|data:|#)/i;
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+/** href'i base'e göre mutlak http(s) URL'ye çözer; çözülemez/atlanır → null. */
+export function resolveUrl(href, base) {
+  const raw = String(href || '').trim();
+  if (!raw || SKIP_SCHEME.test(raw)) return null;
+  try {
+    const url = new URL(raw, base);
+    if (!['http:', 'https:'].includes(url.protocol)) return null;
+    url.hash = '';
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Sayfa HTML'inden iç/dış bağlantıları çıkarır (tekilleştirilmiş). */
+export function extractLinks(html, baseUrl) {
+  const $ = cheerio.load(String(html || ''));
+  const base = hostOf(baseUrl);
+  const internal = new Set();
+  const external = new Set();
+  for (const el of $('a[href]').toArray()) {
+    const abs = resolveUrl($(el).attr('href'), baseUrl);
+    if (!abs) continue;
+    const h = hostOf(abs);
+    if (base && h === base) internal.add(abs);
+    else if (h) external.add(abs);
+  }
+  return { internal: [...internal], external: [...external] };
+}
+
+/** Duplicate tespiti için sayfa metnini normalize eder (script/style atılır). */
+export function normalizeContentText(html) {
+  const $ = cheerio.load(String(html || ''));
+  $('script, style, noscript, svg').remove();
+  return $('body').text().replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr');
+}
+
+export function contentHash(text) {
+  const t = String(text || '');
+  if (!t) return '';
+  return crypto.createHash('sha256').update(t).digest('hex');
+}
+
+/** Aynı içerik hash'ini paylaşan sayfa gruplarını (≥2) bulur. */
+export function findDuplicates(pages) {
+  const byHash = new Map();
+  for (const p of Array.isArray(pages) ? pages : []) {
+    if (!p?.hash) continue;
+    if (!byHash.has(p.hash)) byHash.set(p.hash, []);
+    byHash.get(p.hash).push(p.finalUrl || p.url);
+  }
+  return [...byHash.values()]
+    .filter((urls) => urls.length >= 2)
+    .map((urls) => ({ urls }));
+}
+
+/**
+ * Bir URL'nin redirect zincirini takip eder (manuel; SSRF-güvenli headFn).
+ * @returns {{chain:string[], finalStatus:number, finalUrl:string, hops:number, loop:boolean}}
+ */
+export async function followRedirectChain(startUrl, headFn, { maxHops = MAX_HOPS } = {}) {
+  const chain = [startUrl];
+  let current = startUrl;
+  let finalStatus = 0;
+  let loop = false;
+  for (let i = 0; i < maxHops; i += 1) {
+    let res;
+    try {
+      res = await headFn(current);
+    } catch {
+      finalStatus = 0; // ulaşılamadı
+      break;
+    }
+    finalStatus = Number(res?.status) || 0;
+    if (finalStatus >= 300 && finalStatus < 400 && res?.location) {
+      const next = resolveUrl(res.location, current);
+      if (!next) break;
+      if (chain.includes(next)) { loop = true; chain.push(next); break; }
+      chain.push(next);
+      current = next;
+      continue;
+    }
+    break; // 2xx / 4xx / 5xx → son
+  }
+  return { chain, finalStatus, finalUrl: current, hops: chain.length - 1, loop };
+}
+
+async function defaultGet(url) {
+  const res = await safeGet(url, { maxRedirects: 5, validateStatus: () => true, maxContentLength: 2 * 1024 * 1024 });
+  return {
+    status: res.status,
+    finalUrl: res.request?.res?.responseUrl || url,
+    body: typeof res.data === 'string' ? res.data : '',
+  };
+}
+
+async function defaultHead(url) {
+  const res = await safeGet(url, { maxRedirects: 0, validateStatus: () => true, maxContentLength: 256 * 1024 });
+  return { status: res.status, location: res.headers?.location || null };
+}
+
+function pageTitle(html) {
+  const $ = cheerio.load(String(html || ''));
+  return $('title').first().text().replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+/**
+ * Tenant sitesini tarar: kırık link + redirect zinciri + duplicate içerik.
+ * SSRF-güvenli + sınırlı + graceful. ASLA fırlatmaz. Enjekte-edilebilir
+ * getFn/headFn/pageUrls (test/özel).
+ */
+export async function crawlTenantSite(tenantId, {
+  getFn = defaultGet,
+  headFn = defaultHead,
+  pageUrls,
+  maxPages = MAX_PAGES,
+  maxLinks = MAX_LINKS,
+} = {}) {
+  try {
+    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!tenant?.url) return { skipped: true, reason: 'no_tenant' };
+
+    // Sayfa listesi: verildiyse onu, yoksa sitemap keşfi, hep ana sayfa dahil.
+    let pages = Array.isArray(pageUrls) ? pageUrls.slice() : null;
+    if (!pages) {
+      try {
+        const discovered = await discoverSitemap(tenant.url, { maxUrls: maxPages });
+        pages = Array.isArray(discovered?.pageUrls) ? discovered.pageUrls : [];
+      } catch {
+        pages = [];
+      }
+    }
+    if (!pages.includes(tenant.url)) pages.unshift(tenant.url);
+    pages = [...new Set(pages)].slice(0, maxPages);
+
+    const crawledPages = [];
+    const internalLinks = new Set();
+    for (const url of pages) {
+      try {
+        const r = await getFn(url);
+        const body = r.body || '';
+        crawledPages.push({
+          url,
+          finalUrl: r.finalUrl || url,
+          status: Number(r.status) || 0,
+          title: pageTitle(body),
+          hash: contentHash(normalizeContentText(body)),
+        });
+        for (const link of extractLinks(body, url).internal) internalLinks.add(link);
+      } catch (err) {
+        logger.warn('[tech-crawl] sayfa fetch hatası → atlandı', { url, error: err.message });
+      }
+    }
+
+    const linksToCheck = [...internalLinks].slice(0, maxLinks);
+    const brokenLinks = [];
+    const redirectChains = [];
+    for (const link of linksToCheck) {
+      const chain = await followRedirectChain(link, headFn);
+      if (chain.finalStatus === 0 || chain.finalStatus >= 400) {
+        brokenLinks.push({ url: link, status: chain.finalStatus });
+      }
+      if (chain.hops >= 1) {
+        redirectChains.push({ url: link, finalUrl: chain.finalUrl, hops: chain.hops, loop: chain.loop, finalStatus: chain.finalStatus });
+      }
+    }
+
+    const duplicates = findDuplicates(crawledPages);
+    const results = {
+      brokenLinks,
+      redirectChains,
+      duplicates,
+      pagesCrawled: crawledPages.length,
+      linksChecked: linksToCheck.length,
+    };
+
+    const check = await prisma.technicalCrawl.create({
+      data: {
+        tenantId,
+        results,
+        brokenCount: brokenLinks.length,
+        redirectCount: redirectChains.length,
+        duplicateCount: duplicates.length,
+      },
+    });
+    return { skipped: false, checkId: check.id, ...results };
+  } catch (err) {
+    logger.warn('[tech-crawl] tarama atlandı (degrade)', { tenantId, error: err.message });
+    return { skipped: true, reason: 'error', error: err.message };
+  }
+}
+
+export async function getTechnicalCrawlHistory(tenantId, { limit = 5 } = {}) {
+  return prisma.technicalCrawl.findMany({
+    where: { tenantId },
+    orderBy: { checkedAt: 'desc' },
+    take: limit,
+  });
+}
+
+export default {
+  resolveUrl,
+  extractLinks,
+  normalizeContentText,
+  contentHash,
+  findDuplicates,
+  followRedirectChain,
+  crawlTenantSite,
+  getTechnicalCrawlHistory,
+};

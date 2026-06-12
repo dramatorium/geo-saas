@@ -239,6 +239,7 @@ const TABLES = {
   aiReferralHit: { unique: ['id'], defaults: { referrerHost: null } },
   aiCrawlHit: { unique: ['id'] },
   serpRankCheck: { unique: ['id'], defaults: { avgPosition: null, rankedCount: 0, totalQueries: 0 } },
+  technicalCrawl: { unique: ['id'], defaults: { brokenCount: 0, redirectCount: 0, duplicateCount: 0 } },
   actionProgress: { unique: ['id'] },
   weeklyReport: { unique: ['id'] },
   anomalyLog: { unique: ['id'] },

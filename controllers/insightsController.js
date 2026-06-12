@@ -33,6 +33,7 @@ import {
 } from '../services/content/wordpressPublisher.js';
 import { getAiTrafficSummary, getAiCrawlSummary } from '../services/attribution/aiTraffic.js';
 import { trackTenantSerpRank, getSerpRankHistory } from '../services/seo/serpRank.js';
+import { crawlTenantSite, getTechnicalCrawlHistory } from '../services/seo/technicalCrawl.js';
 import env from '../config/env.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
@@ -737,6 +738,22 @@ export async function getSerpRank(req, res) {
 export async function trackSerpRank(req, res) {
   const { tenantId } = req.params;
   const result = await trackTenantSerpRank(tenantId);
+  res.status(result.skipped ? 200 : 201).json({ error: false, ...result });
+}
+
+/** GET /api/v1/insights/:tenantId/technical-crawl — teknik SEO crawl geçmişi (#Faz 4). */
+export async function getTechnicalCrawl(req, res) {
+  const { tenantId } = req.params;
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true } });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+  const history = await getTechnicalCrawlHistory(tenantId, { limit: 5 });
+  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, latest: history[0] || null, history });
+}
+
+/** POST /api/v1/insights/:tenantId/technical-crawl/run — taramayı şimdi çalıştır (ADMIN). */
+export async function runTechnicalCrawl(req, res) {
+  const { tenantId } = req.params;
+  const result = await crawlTenantSite(tenantId);
   res.status(result.skipped ? 200 : 201).json({ error: false, ...result });
 }
 

@@ -139,6 +139,7 @@ model Tenant {
   aiReferralHits    AiReferralHit[]
   aiCrawlHits       AiCrawlHit[]
   serpRankChecks    SerpRankCheck[]
+  technicalCrawls   TechnicalCrawl[]
   gscConnection     GscConnection?
   wpConnection      WpConnection?
 
@@ -193,6 +194,22 @@ model SerpRankCheck {
   rankedCount  Int      @default(0)
   totalQueries Int      @default(0)
   checkedAt    DateTime @default(now())
+
+  @@index([tenantId, checkedAt])
+}
+
+/// Teknik SEO crawl (tam SEO paketi — Faz 4): kırık link + redirect zinciri +
+/// duplicate içerik. Bir satır = bir tarama koşusu (bulgular JSON). Müşterinin
+/// kendi sitesine SSRF-korumalı, sınırlı HTTP ile (ücretli API yok).
+model TechnicalCrawl {
+  id             String   @id @default(cuid())
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  results        Json // { brokenLinks, redirectChains, duplicates, pagesCrawled, linksChecked }
+  brokenCount    Int      @default(0)
+  redirectCount  Int      @default(0)
+  duplicateCount Int      @default(0)
+  checkedAt      DateTime @default(now())
 
   @@index([tenantId, checkedAt])
 }

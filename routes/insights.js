@@ -17,8 +17,10 @@ import {
   getInsights,
   getPilot,
   getSerpRank,
+  getTechnicalCrawl,
   getWordpress,
   publishContentDraftHandler,
+  runTechnicalCrawl,
   sendPilot,
   trackSerpRank,
   updateActionProgress,
@@ -83,6 +85,26 @@ router.post(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(trackSerpRank)
+);
+
+// Teknik SEO crawl (#Faz 4): kırık link + redirect zinciri + duplicate.
+router.get(
+  '/:tenantId/technical-crawl',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getTechnicalCrawl)
+);
+
+// Taramayı şimdi çalıştır (ADMIN — siteyi tarar; ücretsiz ama sınırlı).
+router.post(
+  '/:tenantId/technical-crawl/run',
+  authenticate,
+  checkRole(['ADMIN']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(runTechnicalCrawl)
 );
 
 // Pilot raporunu hemen e-postala (ADMIN).
