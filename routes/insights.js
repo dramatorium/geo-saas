@@ -16,9 +16,11 @@ import {
   getContentDrafts,
   getInsights,
   getPilot,
+  getSerpRank,
   getWordpress,
   publishContentDraftHandler,
   sendPilot,
+  trackSerpRank,
   updateActionProgress,
 } from '../controllers/insightsController.js';
 
@@ -61,6 +63,26 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getAiCrawlers)
+);
+
+// SERP rank takibi (#Faz 3): tracked sorgular için Google sıralaması (SerpApi, ücretli).
+router.get(
+  '/:tenantId/serp-rank',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getSerpRank)
+);
+
+// Rank'i şimdi ölç (ADMIN — her sorgu bir SerpApi araması harcar).
+router.post(
+  '/:tenantId/serp-rank/track',
+  authenticate,
+  checkRole(['ADMIN']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(trackSerpRank)
 );
 
 // Pilot raporunu hemen e-postala (ADMIN).

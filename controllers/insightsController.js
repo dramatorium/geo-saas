@@ -32,6 +32,8 @@ import {
   publishContentDraftToWordpress,
 } from '../services/content/wordpressPublisher.js';
 import { getAiTrafficSummary, getAiCrawlSummary } from '../services/attribution/aiTraffic.js';
+import { trackTenantSerpRank, getSerpRankHistory } from '../services/seo/serpRank.js';
+import env from '../config/env.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
 const TIMELINE_POINT_LIMIT = 12;
@@ -713,6 +715,29 @@ export async function getAiCrawlers(req, res) {
   const days = Number(req.query?.days) || undefined;
   const summary = await getAiCrawlSummary(tenantId, { days });
   res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, ...summary });
+}
+
+/** GET /api/v1/insights/:tenantId/serp-rank — tracked sorgular için Google SERP rank geçmişi (#Faz 3). */
+export async function getSerpRank(req, res) {
+  const { tenantId } = req.params;
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true } });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+  const history = await getSerpRankHistory(tenantId, { limit: 8 });
+  const latest = history[0] || null;
+  res.status(200).json({
+    error: false,
+    tenant: { id: tenant.id, name: tenant.name },
+    configured: Boolean(env.SERPAPI_KEY),
+    latest,
+    history,
+  });
+}
+
+/** POST /api/v1/insights/:tenantId/serp-rank/track — rank'i şimdi ölç (ADMIN; SerpApi ücretli). */
+export async function trackSerpRank(req, res) {
+  const { tenantId } = req.params;
+  const result = await trackTenantSerpRank(tenantId);
+  res.status(result.skipped ? 200 : 201).json({ error: false, ...result });
 }
 
 /** POST /api/v1/insights/:tenantId/pilot/email — pilot raporunu şimdi e-postala (ADMIN). */

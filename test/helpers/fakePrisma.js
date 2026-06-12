@@ -238,6 +238,7 @@ const TABLES = {
   contentDraft: { unique: ['id'], defaults: { status: 'DRAFT', targetPage: null, serviceScope: null, evidence: null, approvedAt: null, approvedById: null, publishedAt: null, wpPostId: null, wpUrl: null } },
   aiReferralHit: { unique: ['id'], defaults: { referrerHost: null } },
   aiCrawlHit: { unique: ['id'] },
+  serpRankCheck: { unique: ['id'], defaults: { avgPosition: null, rankedCount: 0, totalQueries: 0 } },
   actionProgress: { unique: ['id'] },
   weeklyReport: { unique: ['id'] },
   anomalyLog: { unique: ['id'] },

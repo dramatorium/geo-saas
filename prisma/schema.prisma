@@ -138,6 +138,7 @@ model Tenant {
   contentDrafts     ContentDraft[]
   aiReferralHits    AiReferralHit[]
   aiCrawlHits       AiCrawlHit[]
+  serpRankChecks    SerpRankCheck[]
   gscConnection     GscConnection?
   wpConnection      WpConnection?
 
@@ -179,6 +180,21 @@ model WpConnection {
   lastError       String?
   connectedAt     DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+}
+
+/// SERP rank takibi (tam SEO paketi — Faz 3): SerpApi organic_results'tan tracked
+/// sorgular için Google sıralaması. Bir satır = bir takip koşusu (tüm sorgular JSON).
+model SerpRankCheck {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  results      Json // [{ query, position:int|null, url }]
+  avgPosition  Float? // sıralanan sorguların ortalama pozisyonu (null = hiç sıralanmıyor)
+  rankedCount  Int      @default(0)
+  totalQueries Int      @default(0)
+  checkedAt    DateTime @default(now())
+
+  @@index([tenantId, checkedAt])
 }
 
 /// Üretilen GEO varlıkları (JSON-LD / llms.txt). Edge API buradan okur.
