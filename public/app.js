@@ -3145,6 +3145,33 @@ function funnelPanelHtml(funnel) {
   </div>`;
 }
 
+// CTR fırsat radarı (#6, RoiGeo fikri): GSC'de zaten ilk sayfada sıradayken
+// beklenenin altında tıklanan "hızlı kazanım" sorguları. GSC bağlı değilse boş → gizli.
+function googleOpportunityPanel(opp) {
+  const items = Array.isArray(opp?.opportunities) ? opp.opportunities.slice(0, 5) : [];
+  if (!items.length) return '';
+  const totalPot = Math.round(Number(opp?.summary?.totalPotentialClicks) || 0);
+  const rows = items.map((o) => `<div class="flex items-center justify-between gap-3 text-xs py-1.5 border-b border-white/5 last:border-0">
+    <span class="text-gray-300 truncate">${esc(o.query)}</span>
+    <span class="shrink-0 flex items-center gap-2 text-[11px]">
+      <span class="text-gray-500">poz. ${Math.round(o.position)}</span>
+      <span class="text-amber-300">%${(Number(o.ctr) * 100).toFixed(1)} CTR</span>
+      <span class="text-emerald-300">+${Math.round(o.potentialClicks)} tık?</span>
+    </span>
+  </div>`).join('');
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-amber-400/20">
+    <div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
+      <div>
+        <div class="text-sm font-semibold text-white">🎯 CTR fırsat radarı <span class="text-[11px] text-gray-500">· Google Search Console</span></div>
+        <div class="text-xs text-gray-500 mt-1">Zaten ilk sayfada sıradasınız ama beklenenin altında tıklanıyorsunuz — başlık/snippet/schema ile hızlı kazanım.</div>
+      </div>
+      <span class="text-[11px] rounded bg-amber-500/10 text-amber-300 px-2 py-1 whitespace-nowrap">~${totalPot} potansiyel ek tıklama</span>
+    </div>
+    <div>${rows}</div>
+    <div class="text-[10px] text-gray-600 mt-3">Potansiyel tıklama = gösterim × (pozisyona göre beklenen CTR − gerçek CTR); tahmindir, garanti değildir.</div>
+  </section>`;
+}
+
 function coachingPanel(coaching) {
   actionPayloads.clear();
   if (!coaching) return '';
@@ -3233,7 +3260,7 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  return `${sourceGapPanel(coaching.sourceGap)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
+  return `${googleOpportunityPanel(coaching.googleOpportunity)}${sourceGapPanel(coaching.sourceGap)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>

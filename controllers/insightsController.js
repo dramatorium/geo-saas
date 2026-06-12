@@ -441,7 +441,7 @@ export async function getInsights(req, res) {
   });
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
 
-  const [metrics, competitors, benchmarkHistory, comparisonHistory, actionRecords, contentDrafts] = await Promise.all([
+  const [metrics, competitors, benchmarkHistory, comparisonHistory, actionRecords, contentDrafts, gscConnection] = await Promise.all([
     prisma.citationMetric.findMany({
       where: { tenantId },
       orderBy: { scannedAt: 'desc' },
@@ -464,6 +464,8 @@ export async function getInsights(req, res) {
       take: ACTION_PROGRESS_LIMIT,
     }),
     listTenantContentDrafts(tenantId),
+    // GSC bağlı değilse/yapılandırılmamışsa null → CTR fırsat radarı sessiz kalır.
+    prisma.gscConnection.findUnique({ where: { tenantId } }).catch(() => null),
   ]);
 
   const latestAttempt = metrics[0] || null;
@@ -528,6 +530,7 @@ export async function getInsights(req, res) {
     clientScore: clientScore ?? 0,
     avgCompetitorScore,
     clientGap,
+    gscSearchPerformance: gscConnection?.lastResult?.searchPerformance || null,
   }), actionRecords, completeMetrics);
 
   // Ağırlıklı görünürlük: kullanıcı sorgu ağırlığı verdiyse okuma-anında türetilir.

@@ -146,6 +146,17 @@ test('coaching renders a priority-badged task list derived from existing impact/
   assert.match(app, /taskPriorityMeta\(a\)\.rank - taskPriorityMeta\(b\)\.rank/, 'open tasks sort by derived urgency');
 });
 
+test('tenant dashboard shows the GSC CTR opportunity radar, silent when GSC absent', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /function googleOpportunityPanel\(opp\)/);
+  assert.match(app, /CTR fırsat radarı/);
+  assert.match(app, /coaching\.googleOpportunity/, 'panel reads the coaching payload field');
+  // GSC bağlı değilse blok sessiz: fırsat yoksa boş string döner.
+  assert.match(app, /if \(!items\.length\) return '';/);
+  // Tahmin olduğu dürüstçe etiketli (garanti değil).
+  assert.match(app, /tahmindir, garanti değildir/);
+});
+
 test('tenant dashboard shows a Share-of-Voice table from the existing fair benchmark (no new scan)', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /Ses Payı \(SoV\)/, 'SoV table must exist');

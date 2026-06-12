@@ -1,6 +1,7 @@
 import env from '../../config/env.js';
 import { buildSourceGapAnalysis } from '../citation/sourceGap.js';
 import { buildFunnelBreakdown } from '../citation/queryFunnel.js';
+import { buildCtrOpportunities } from '../gsc/opportunity.js';
 
 const LOW_VISIBILITY_THRESHOLD = 25;
 const QUERY_FAIL_THRESHOLD = 0.34;
@@ -129,6 +130,7 @@ export function buildCitationCoaching({
   clientScore = 0,
   avgCompetitorScore = 0,
   clientGap = 0,
+  gscSearchPerformance = null,
 } = {}) {
   const queryStats = normalizeQueryStats(metric);
   const failingQueries = queryStats.filter((item) => item.visibilityRate < QUERY_FAIL_THRESHOLD);
@@ -148,6 +150,10 @@ export function buildCitationCoaching({
     brandName: tenant?.name,
     domain: funnelDomain,
   });
+  // CTR-açığı fırsat radarı (#6): GSC searchPerformance varsa "hızlı kazanım"
+  // sorgularını skorlar (pozisyon ~5-15 + yüksek gösterim + beklenenin altında CTR).
+  // GSC bağlı değilse boş → aksiyon/blok üretilmez (tamamen sessiz).
+  const googleOpportunity = buildCtrOpportunities(gscSearchPerformance);
   const reasons = [];
   const actions = [];
 
@@ -352,6 +358,22 @@ export function buildCitationCoaching({
     );
   }
 
+  if (googleOpportunity.opportunities.length) {
+    const top = googleOpportunity.opportunities.slice(0, 5);
+    addAction(
+      actions,
+      'high',
+      'Google fırsatı: hazır sıralamada tıklama kazan',
+      `Şu sorgularda zaten ilk sayfada sıradasınız ama beklenenin altında tıklanıyorsunuz (toplam ~${Math.round(googleOpportunity.summary.totalPotentialClicks)} potansiyel ek tıklama): ${top.map((o) => `"${o.query}" (poz. ${Math.round(o.position)}, %${(o.ctr * 100).toFixed(1)} CTR)`).join(', ')}.`,
+      'Bu sorguların hedef sayfalarında başlık (title) ve meta açıklamayı arama niyetine göre yeniden yazın; net fayda + çağrı ekleyin, FAQ/HowTo schema ile zengin sonuç kazanın. Sıralama zaten var — CTR’yi yükseltmek hızlı ve düşük risklidir.',
+      {
+        targetQueries: top.map((o) => o.query),
+        expectedImpact: 'Mevcut sıralamada CTR’yi beklenen seviyeye çekmek kısa vadede ek organik tıklama getirebilir (tahmin, garanti değil).',
+        effort: 'low',
+      }
+    );
+  }
+
   if (faqCount < 6) {
     addAction(
       actions,
@@ -457,6 +479,7 @@ export function buildCitationCoaching({
     })),
     sourceGap,
     funnel,
+    googleOpportunity,
   };
 }
 
