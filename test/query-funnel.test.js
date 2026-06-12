@@ -27,47 +27,57 @@ after(() => {
   cacheConnection.disconnect();
 });
 
-test('classifyQueryFunnel: problem aşaması (bilgi/çözüm arayışı)', () => {
-  assert.equal(classifyQueryFunnel('orkide bakımı nasıl yapılır'), 'problem');
-  assert.equal(classifyQueryFunnel('kombi neden su kaçırır'), 'problem');
-  assert.equal(classifyQueryFunnel('llms.txt nedir'), 'problem');
+test('classifyQueryFunnel: Keşif aşaması (bilgi/çözüm arayışı)', () => {
+  assert.equal(classifyQueryFunnel('orkide bakımı nasıl yapılır'), 'discovery');
+  assert.equal(classifyQueryFunnel('kombi neden su kaçırır'), 'discovery');
+  assert.equal(classifyQueryFunnel('llms.txt nedir'), 'discovery');
 });
 
-test('classifyQueryFunnel: comparison aşaması (sağlayıcı arama/alıcı niyeti)', () => {
-  assert.equal(classifyQueryFunnel("Rize'de en iyi çiçekçi hangisi"), 'comparison');
-  assert.equal(classifyQueryFunnel('düğün organizasyonu için çiçekçi öner'), 'comparison');
-  assert.equal(classifyQueryFunnel('istanbul boya badana fiyatları'), 'comparison');
+test('classifyQueryFunnel: Değerlendirme aşaması (sağlayıcı arama/alıcı niyeti)', () => {
+  assert.equal(classifyQueryFunnel("Rize'de en iyi çiçekçi hangisi"), 'evaluation');
+  assert.equal(classifyQueryFunnel('düğün organizasyonu için çiçekçi öner'), 'evaluation');
+  assert.equal(classifyQueryFunnel('istanbul boya badana fiyatları'), 'evaluation');
   // Çıplak kategori araması = sağlayıcı arayışı (varsayılan)
-  assert.equal(classifyQueryFunnel('rize çiçek siparişi'), 'comparison');
+  assert.equal(classifyQueryFunnel('rize çiçek siparişi'), 'evaluation');
 });
 
 test('classifyQueryFunnel: sağlayıcı-niyetli kalıp bilgi kalıbını yener ("hangi firma ... sorun")', () => {
-  assert.equal(classifyQueryFunnel('tesisat sorunu için hangi firma güvenilir'), 'comparison');
+  assert.equal(classifyQueryFunnel('tesisat sorunu için hangi firma güvenilir'), 'evaluation');
 });
 
-test('classifyQueryFunnel: marka adı/domain geçen sorgu brand aşamasıdır', () => {
+test('classifyQueryFunnel: marka adı/domain geçen sorgu Karar aşamasıdır', () => {
   const opts = { brandName: 'Karanfil Çiçekçilik', domain: 'karanfilcicek.com' };
-  assert.equal(classifyQueryFunnel('karanfil çiçekçilik yorumları', opts), 'brand');
-  assert.equal(classifyQueryFunnel('karanfilcicek iletişim', opts), 'brand');
-  assert.equal(classifyQueryFunnel('en iyi çiçekçi öner', opts), 'comparison'); // marka geçmiyor
+  assert.equal(classifyQueryFunnel('karanfil çiçekçilik yorumları', opts), 'decision');
+  assert.equal(classifyQueryFunnel('karanfilcicek iletişim', opts), 'decision');
+  assert.equal(classifyQueryFunnel('en iyi çiçekçi öner', opts), 'evaluation'); // marka geçmiyor
 });
 
 test('heuristicFunnelMap boş/geçersizleri atlar ve normalize eder', () => {
   const map = heuristicFunnelMap(['  orkide   nasıl  sulanır ', '', null, 'en iyi çiçekçi']);
   assert.deepEqual(map, {
-    'orkide nasıl sulanır': 'problem',
-    'en iyi çiçekçi': 'comparison',
+    'orkide nasıl sulanır': 'discovery',
+    'en iyi çiçekçi': 'evaluation',
   });
 });
 
 test('parseFunnelLabels yalnız bilinen sorgu + geçerli aşama kabul eder (LLM uydurması elenir)', () => {
   const queries = ['en iyi çiçekçi', 'orkide bakımı nasıl'];
   const answer = `İşte sınıflandırma:
-  {"en iyi çiçekçi": "comparison", "orkide bakımı nasıl": "PROBLEM", "uydurma sorgu": "brand", "en iyi çiçekçi 2": "yanlış-aşama"}`;
+  {"en iyi çiçekçi": "evaluation", "orkide bakımı nasıl": "DISCOVERY", "uydurma sorgu": "decision", "en iyi çiçekçi 2": "yanlış-aşama"}`;
   const labels = parseFunnelLabels(answer, queries);
   assert.deepEqual(labels, {
-    'en iyi çiçekçi': 'comparison',
-    'orkide bakımı nasıl': 'problem', // büyük harf normalize edildi
+    'en iyi çiçekçi': 'evaluation',
+    'orkide bakımı nasıl': 'discovery', // büyük harf normalize edildi
+  });
+});
+
+test('parseFunnelLabels eski taksonomiyi (problem/comparison/brand) alias ile kabul eder (geriye-dönük)', () => {
+  const queries = ['en iyi çiçekçi', 'orkide bakımı nasıl', 'karanfil yorumları'];
+  const answer = '{"en iyi çiçekçi": "comparison", "orkide bakımı nasıl": "problem", "karanfil yorumları": "brand"}';
+  assert.deepEqual(parseFunnelLabels(answer, queries), {
+    'en iyi çiçekçi': 'evaluation',
+    'orkide bakımı nasıl': 'discovery',
+    'karanfil yorumları': 'decision',
   });
 });
 
@@ -81,34 +91,44 @@ test('buildFunnelBreakdown: ağırlıklı aşama görünürlüğü + zayıf say�
   const breakdown = buildFunnelBreakdown({
     trackedQueries: ['en iyi çiçekçi', 'çiçek bakımı nasıl', 'taranmamış sorgu öner'],
     queryStats: [
-      // comparison: 3 koşu %100 + 3 koşu %0 → ağırlıklı %50, 1 zayıf
+      // evaluation: 3 koşu %100 + 3 koşu %0 → ağırlıklı %50, 1 zayıf
       { query: 'en iyi çiçekçi', visibilityRate: 1, totalRuns: 3 },
       { query: 'çiçek bakımı nasıl', visibilityRate: 0, totalRuns: 3 },
     ],
-    // Kalıcı etiket heuristiği EZER: "çiçek bakımı nasıl" normalde problem,
-    // LLM comparison demiş → comparison sayılır.
-    funnelMap: { 'çiçek bakımı nasıl': 'comparison' },
+    // Kalıcı etiket heuristiği EZER: "çiçek bakımı nasıl" normalde discovery,
+    // LLM evaluation demiş → evaluation sayılır.
+    funnelMap: { 'çiçek bakımı nasıl': 'evaluation' },
   });
 
   assert.deepEqual(breakdown.stages.map((s) => s.stage), FUNNEL_STAGE_ORDER);
   const byStage = Object.fromEntries(breakdown.stages.map((s) => [s.stage, s]));
 
-  assert.equal(byStage.comparison.queryCount, 3); // 2 ölçülen + 1 taranmamış (öner)
-  assert.equal(byStage.comparison.measuredCount, 2);
-  assert.equal(byStage.comparison.avgVisibility, 50); // (100*3 + 0*3) / 6
-  assert.equal(byStage.comparison.failingCount, 1);
-  assert.equal(byStage.comparison.tone, 'warning');
+  assert.equal(byStage.evaluation.queryCount, 3); // 2 ölçülen + 1 taranmamış (öner)
+  assert.equal(byStage.evaluation.measuredCount, 2);
+  assert.equal(byStage.evaluation.avgVisibility, 50); // (100*3 + 0*3) / 6
+  assert.equal(byStage.evaluation.failingCount, 1);
+  assert.equal(byStage.evaluation.tone, 'warning');
 
-  assert.equal(byStage.problem.queryCount, 0); // kalıcı etiket problem'i comparison'a taşıdı
-  assert.equal(byStage.problem.avgVisibility, null);
-  assert.equal(typeof byStage.problem.advice, 'string'); // boş aşama → öneri var
+  assert.equal(byStage.discovery.queryCount, 0); // kalıcı etiket discovery'yi evaluation'a taşıdı
+  assert.equal(byStage.discovery.avgVisibility, null);
+  assert.equal(typeof byStage.discovery.advice, 'string'); // boş aşama → öneri var
 
-  // Marka-nötr invaryant: brand boş + dürüst not
-  assert.equal(byStage.brand.queryCount, 0);
+  // Marka-nötr invaryant: karar (decision) boş + dürüst not
+  assert.equal(byStage.decision.queryCount, 0);
   assert.match(breakdown.note, /marka-nötr/i);
 
-  assert.equal(breakdown.stageByQuery['çiçek bakımı nasıl'], 'comparison');
-  assert.equal(breakdown.stageByQuery['taranmamış sorgu öner'], 'comparison');
+  assert.equal(breakdown.stageByQuery['çiçek bakımı nasıl'], 'evaluation');
+  assert.equal(breakdown.stageByQuery['taranmamış sorgu öner'], 'evaluation');
+});
+
+test('buildFunnelBreakdown: eski taksonomili kalıcı etiketi alias ile okur (geriye-dönük)', () => {
+  const breakdown = buildFunnelBreakdown({
+    trackedQueries: ['orkide bakımı nasıl'],
+    queryStats: [{ query: 'orkide bakımı nasıl', visibilityRate: 1, totalRuns: 2 }],
+    // Eski #4 taksonomisi: 'problem' → yeni 'discovery' olarak okunmalı (heuristiğe düşmeden).
+    funnelMap: { 'orkide bakımı nasıl': 'problem' },
+  });
+  assert.equal(breakdown.stageByQuery['orkide bakımı nasıl'], 'discovery');
 });
 
 test('buildFunnelBreakdown: taranmamış sorgu score=null ile listelenir, ölçüme karışmaz', () => {
@@ -116,12 +136,12 @@ test('buildFunnelBreakdown: taranmamış sorgu score=null ile listelenir, ölç�
     trackedQueries: ['kombi arızası nasıl anlaşılır'],
     queryStats: [],
   });
-  const problem = breakdown.stages.find((s) => s.stage === 'problem');
-  assert.equal(problem.queryCount, 1);
-  assert.equal(problem.measuredCount, 0);
-  assert.equal(problem.avgVisibility, null);
-  assert.equal(problem.tone, 'info');
-  assert.equal(problem.queries[0].score, null);
+  const discovery = breakdown.stages.find((s) => s.stage === 'discovery');
+  assert.equal(discovery.queryCount, 1);
+  assert.equal(discovery.measuredCount, 0);
+  assert.equal(discovery.avgVisibility, null);
+  assert.equal(discovery.tone, 'info');
+  assert.equal(discovery.queries[0].score, null);
 });
 
 test('refreshTenantTrackedQueries: mevcut sorgulu eski tenant\'a heuristik huni backfill\'i yazar', async () => {
@@ -141,8 +161,8 @@ test('refreshTenantTrackedQueries: mevcut sorgulu eski tenant\'a heuristik huni 
 
   const updated = await prisma.tenant.findUnique({ where: { id: tenant.id } });
   assert.deepEqual(updated.queryFunnelMap, {
-    'en iyi rize çiçekçi': 'comparison',
-    'orkide bakımı nasıl yapılır': 'problem',
+    'en iyi rize çiçekçi': 'evaluation',
+    'orkide bakımı nasıl yapılır': 'discovery',
   });
 });
 

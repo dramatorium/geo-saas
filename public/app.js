@@ -3097,7 +3097,7 @@ function wireContentDrafts(tenantId) {
   });
 }
 
-// Sorgu hunisi (#4): problem → karşılaştırma → marka. Hangi satın alma
+// Sorgu hunisi (#4/#7): Keşif → Değerlendirme → Karar. Hangi satın alma
 // aşamasında görünmediğini gösterir; aşamaya uygun içerik aksiyonu önerir.
 const FUNNEL_TONE = {
   good: 'text-emerald-300',
@@ -3106,9 +3106,9 @@ const FUNNEL_TONE = {
   info: 'text-gray-500',
 };
 const FUNNEL_STAGE_CHIP = {
-  problem: { label: 'problem', cls: 'bg-sky-500/10 text-sky-300 border-sky-500/30' },
-  comparison: { label: 'karşılaştırma', cls: 'bg-violet-500/10 text-violet-300 border-violet-500/30' },
-  brand: { label: 'marka', cls: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' },
+  discovery: { label: 'keşif', cls: 'bg-sky-500/10 text-sky-300 border-sky-500/30' },
+  evaluation: { label: 'değerlendirme', cls: 'bg-violet-500/10 text-violet-300 border-violet-500/30' },
+  decision: { label: 'karar', cls: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' },
 };
 
 function funnelStageChip(stage) {
@@ -3121,7 +3121,7 @@ function funnelPanelHtml(funnel) {
   const stages = Array.isArray(funnel?.stages) ? funnel.stages : [];
   if (!stages.length) return '';
   const rows = stages.map((s) => {
-    const chip = FUNNEL_STAGE_CHIP[s.stage] || FUNNEL_STAGE_CHIP.comparison;
+    const chip = FUNNEL_STAGE_CHIP[s.stage] || FUNNEL_STAGE_CHIP.evaluation;
     const tone = FUNNEL_TONE[s.tone] || FUNNEL_TONE.info;
     const score = s.avgVisibility === null || s.avgVisibility === undefined
       ? '<span class="text-gray-600">—</span>'

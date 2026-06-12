@@ -18,27 +18,39 @@
 import { generate } from '../llm/generate.js';
 import logger from '../logger.js';
 
-export const FUNNEL_STAGE_ORDER = ['problem', 'comparison', 'brand'];
+// Satın alma hunisi aşamaları (Keşif → Değerlendirme → Karar). İç anahtarlar
+// İngilizce (discovery/evaluation/decision), UI etiketleri Türkçe.
+export const FUNNEL_STAGE_ORDER = ['discovery', 'evaluation', 'decision'];
 
 export const FUNNEL_STAGES = {
-  problem: {
-    label: 'Problem',
+  discovery: {
+    label: 'Keşif',
     description: 'Bilgi/çözüm arayışı ("nasıl", "nedir") — huni tepesi.',
-    advice: 'Rehber + SSS içeriği ekleyin: AI, bilgi sorularında sizi kaynak göstersin; alıcı sizi karşılaştırma aşamasından ÖNCE tanısın.',
+    advice: 'Rehber + SSS içeriği ekleyin: AI, bilgi sorularında sizi kaynak göstersin; alıcı sizi değerlendirme aşamasından ÖNCE tanısın.',
   },
-  comparison: {
-    label: 'Karşılaştırma',
+  evaluation: {
+    label: 'Değerlendirme',
     description: 'Sağlayıcı arama/karşılaştırma ("en iyi", "öner", "fiyat") — alıcı niyeti.',
     advice: 'Müşteri kanıtı (yorum/aggregateRating), hizmet kapsamı ve karar kriterleri (fiyat/hız/güven) sayfalarını güçlendirin: "en iyi X" cevaplarında anılmanın ham maddesi bunlar.',
   },
-  brand: {
-    label: 'Marka',
+  decision: {
+    label: 'Karar',
     description: 'Marka-spesifik arama — huni dibi.',
     advice: 'Marka sayfanız, Google yorumlarınız ve sameAs profilleriniz tutarlı olsun: markanızı soran kullanıcıya AI doğru ve güvenilir cevap versin.',
   },
 };
 
-// Sıra önemli: brand > comparison > problem. Sağlayıcı-niyetli kalıplar
+// Geriye-dönük uyum: #4'ün eski taksonomisiyle (problem/comparison/brand) kayıtlı
+// queryFunnelMap değerlerini yeni aşamalara eşler (veri kaybı/yeniden üretim YOK).
+const STAGE_ALIASES = { problem: 'discovery', comparison: 'evaluation', brand: 'decision' };
+function canonicalStage(stage) {
+  // Aşama anahtarları İngilizce ASCII → plain toLowerCase (tr-locale "I"→"ı" bozar).
+  const s = String(stage || '').toLowerCase().trim();
+  const mapped = STAGE_ALIASES[s] || s;
+  return FUNNEL_STAGE_ORDER.includes(mapped) ? mapped : null;
+}
+
+// Sıra önemli: decision > evaluation > discovery. Sağlayıcı-niyetli kalıplar
 // ("hangi firma", "en iyi ... nasıl seçilir") bilgi kalıbıyla çakışınca
 // alıcı niyeti kazanır (ölçüm sorguları öneri-niyetli üretilir).
 const COMPARISON_PATTERNS = [
@@ -69,19 +81,19 @@ function brandTokens({ brandName, domain } = {}) {
 
 /**
  * Tek sorguyu huni aşamasına eşler (SAF heuristik; ağsız, deterministik).
- * Eşleşme yoksa 'comparison' varsayılır: çıplak kategori araması
+ * Eşleşme yoksa 'evaluation' (Değerlendirme) varsayılır: çıplak kategori araması
  * ("rize çiçekçi") sağlayıcı arayışıdır.
- * @returns {'problem'|'comparison'|'brand'}
+ * @returns {'discovery'|'evaluation'|'decision'}
  */
 export function classifyQueryFunnel(query, { brandName, domain } = {}) {
   const q = normalizeQuery(query).toLocaleLowerCase('tr');
-  if (!q) return 'comparison';
+  if (!q) return 'evaluation';
   for (const token of brandTokens({ brandName, domain })) {
-    if (q.includes(token)) return 'brand';
+    if (q.includes(token)) return 'decision';
   }
-  if (COMPARISON_PATTERNS.some((re) => re.test(q))) return 'comparison';
-  if (PROBLEM_PATTERNS.some((re) => re.test(q))) return 'problem';
-  return 'comparison';
+  if (COMPARISON_PATTERNS.some((re) => re.test(q))) return 'evaluation';
+  if (PROBLEM_PATTERNS.some((re) => re.test(q))) return 'discovery';
+  return 'evaluation';
 }
 
 /** Sorgu listesini heuristikle eşler → {sorgu: aşama}. */
@@ -116,8 +128,8 @@ export function parseFunnelLabels(answer, queries) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return out;
   for (const [key, value] of Object.entries(parsed)) {
     const original = valid.get(normalizeQuery(key).toLocaleLowerCase('tr'));
-    const stage = String(value || '').toLocaleLowerCase('tr').trim();
-    if (original && FUNNEL_STAGE_ORDER.includes(stage)) out[original] = stage;
+    const stage = canonicalStage(value); // alias + geçerlilik (eski/İngilizce karışık girdiye dayanıklı)
+    if (original && stage) out[original] = stage;
   }
   return out;
 }
@@ -126,10 +138,10 @@ function buildClassifyPrompt(queries) {
   return [
     'Aşağıdaki Türkçe arama sorgularını satın alma hunisi aşamasına göre sınıflandır.',
     'Aşamalar:',
-    '- "problem": bilgi/çözüm arayışı (nasıl, nedir, neden, rehber).',
-    '- "comparison": hizmet sağlayıcı arama/karşılaştırma (en iyi, öner, fiyat, hangisi).',
-    '- "brand": belirli bir marka/firma adıyla arama.',
-    'Yalnızca bir JSON nesnesi döndür, başka açıklama yok. Örnek: {"sorgu": "comparison"}',
+    '- "discovery": bilgi/çözüm arayışı (nasıl, nedir, neden, rehber) — Keşif.',
+    '- "evaluation": hizmet sağlayıcı arama/karşılaştırma (en iyi, öner, fiyat, hangisi) — Değerlendirme.',
+    '- "decision": belirli bir marka/firma adıyla arama — Karar.',
+    'Yalnızca bir JSON nesnesi döndür, başka açıklama yok. Örnek: {"sorgu": "evaluation"}',
     '',
     'Sorgular:',
     JSON.stringify(queries),
@@ -194,9 +206,8 @@ export function buildFunnelBreakdown({
   const stageByQuery = {};
   const buckets = Object.fromEntries(FUNNEL_STAGE_ORDER.map((s) => [s, []]));
   for (const query of universe) {
-    const stage = FUNNEL_STAGE_ORDER.includes(persisted[query])
-      ? persisted[query]
-      : classifyQueryFunnel(query, { brandName, domain });
+    // Kalıcı etiket (yeni veya eski taksonomi) → canonical; yoksa heuristik.
+    const stage = canonicalStage(persisted[query]) || classifyQueryFunnel(query, { brandName, domain });
     stageByQuery[query] = stage;
     const stats = statsByQuery.get(query);
     buckets[stage].push({
