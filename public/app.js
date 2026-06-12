@@ -2336,6 +2336,8 @@ async function renderTenant(id) {
 
     <div id="gscPanel"></div>
 
+    <div id="serpRankPanel"></div>
+
     <div id="boostHistoryPanel"></div>
 
     ${contentDraftPanel(insights?.contentDrafts)}
@@ -2395,6 +2397,7 @@ async function renderTenant(id) {
   }
   // GSC paneli Redis/dış API'ye bağlı + opsiyonel → tembel yükle (ana render'ı bloklamaz).
   loadGscPanel(id);
+  loadSerpRankPanel(id);
   loadBoostHistory(id);
   // AI-kaynaklı trafik atfı: yerel/hızlı ama panel render'ını bloklamasın diye tembel yükle.
   loadAiTrafficPanel(id);
@@ -2789,6 +2792,101 @@ async function loadGscPanel(id) {
   if (!s || !s.configured) { host.innerHTML = ''; return; }
   host.innerHTML = gscPanelHtml(s);
   wireGscPanel(host, id);
+}
+
+// SERP rank paneli (#Faz 3b): tracked sorgular için Google sıralaması + trend +
+// "Şimdi ölç" (ADMIN). SerpApi yapılandırılmamış + veri yoksa gizli.
+function serpRankPosClass(pos) {
+  if (typeof pos !== 'number' || pos <= 0) return 'text-gray-500';
+  if (pos <= 10) return 'text-emerald-300';
+  if (pos <= 20) return 'text-amber-300';
+  return 'text-red-300';
+}
+
+function serpRankTrendChip(prev, cur) {
+  const has = (v) => typeof v === 'number' && v > 0;
+  if (!has(prev) && has(cur)) return '<span class="text-[10px] text-emerald-300">🟢 yeni</span>';
+  if (has(prev) && !has(cur)) return '<span class="text-[10px] text-red-300">🔴 düştü</span>';
+  if (has(prev) && has(cur)) {
+    const delta = prev - cur; // pozitif = yükseldi (sıra küçüldü)
+    if (delta > 0) return `<span class="text-[10px] text-emerald-300">▲ ${delta}</span>`;
+    if (delta < 0) return `<span class="text-[10px] text-red-300">▼ ${Math.abs(delta)}</span>`;
+    return '<span class="text-[10px] text-gray-500">=</span>';
+  }
+  return '';
+}
+
+function serpRankPanelHtml(s) {
+  const configured = Boolean(s?.configured);
+  const history = Array.isArray(s?.history) ? s.history : [];
+  const latest = s?.latest || null;
+  if (!configured && !history.length) return ''; // SerpApi yok + veri yok → gizli
+  const isAdmin = store.role === 'ADMIN';
+  const trackBtn = (isAdmin && configured)
+    ? '<button type="button" data-serp-track class="btn shrink-0 rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-1.5 text-[11px] text-sky-200 hover:bg-sky-500/20">Şimdi ölç</button>'
+    : '';
+  const head = `<div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
+      <div>
+        <div class="text-sm font-semibold text-white">📈 SERP rank <span class="text-[11px] text-gray-500">· Google sıralaması</span></div>
+        <div class="text-xs text-gray-500 mt-1">Hedef (marka-nötr) sorgularda Google'da kaçıncı sıradasınız. GSC göründüğünüz sorgulara, bu rank almak istediğiniz sorgulara bakar.</div>
+      </div>
+      ${trackBtn}
+    </div>`;
+
+  if (!latest) {
+    return `<section class="glass rounded-2xl p-5 mb-6 border border-sky-400/15">
+      ${head}
+      <div class="text-sm text-gray-400">${configured ? 'Henüz ölçüm yok. "Şimdi ölç" ile başlatın (her sorgu bir SerpApi araması harcar).' : 'SerpApi yapılandırılmamış.'}</div>
+    </section>`;
+  }
+
+  const prevMap = new Map((history[1]?.results || []).map((r) => [r.query, r.position]));
+  const rows = (Array.isArray(latest.results) ? latest.results : [])
+    .slice()
+    .sort((a, b) => (a.position ?? 999) - (b.position ?? 999))
+    .map((r) => {
+      const posTxt = (typeof r.position === 'number' && r.position > 0) ? `${r.position}.` : 'yok';
+      return `<div class="flex items-center justify-between gap-3 text-xs py-1.5 border-b border-white/5 last:border-0">
+        <span class="text-gray-300 truncate">${esc(r.query)}</span>
+        <span class="shrink-0 flex items-center gap-2">
+          ${serpRankTrendChip(prevMap.get(r.query), r.position)}
+          <span class="${serpRankPosClass(r.position)} font-semibold">${posTxt}</span>
+        </span>
+      </div>`;
+    }).join('');
+  const avg = (typeof latest.avgPosition === 'number') ? latest.avgPosition : null;
+
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-sky-400/15">
+    ${head}
+    <div class="flex items-end gap-4 flex-wrap mb-3">
+      <div>
+        <div class="text-[11px] text-gray-500 uppercase tracking-wide">Ortalama pozisyon</div>
+        <div class="text-3xl font-bold ${serpRankPosClass(avg)}">${avg !== null ? avg : '—'}</div>
+      </div>
+      <div class="text-[11px] text-gray-500 mb-1">${latest.rankedCount}/${latest.totalQueries} sorgu ilk sayfada/sıralamada · son ölçüm: ${dateTR(latest.checkedAt)}</div>
+    </div>
+    <div>${rows || '<div class="text-xs text-gray-500">Sorgu yok.</div>'}</div>
+    <div class="text-[10px] text-gray-600 mt-3">Pozisyon küçük = daha iyi. ▲/▼ önceki ölçüme göre değişim. Veri SerpApi'den gelir (ücretli).</div>
+  </section>`;
+}
+
+async function loadSerpRankPanel(id) {
+  const host = $('#serpRankPanel');
+  if (!host) return;
+  let s;
+  try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/serp-rank`); }
+  catch { host.innerHTML = ''; return; }
+  host.innerHTML = serpRankPanelHtml(s);
+  host.querySelector('[data-serp-track]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget; const old = btn.textContent;
+    if (!window.confirm('Her tracked sorgu bir SerpApi araması harcar. Şimdi ölçülsün mü?')) return;
+    btn.disabled = true; btn.textContent = 'Ölçülüyor…';
+    try {
+      const res = await api(`/api/v1/insights/${encodeURIComponent(id)}/serp-rank/track`, { method: 'POST', body: {} });
+      toast(res.skipped ? `Atlandı: ${res.reason}` : `Rank ölçüldü (${res.rankedCount}/${res.totalQueries} sıralamada).`, res.skipped ? 'info' : 'ok');
+      await loadSerpRankPanel(id);
+    } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = old; }
+  });
 }
 
 function performanceMetric(label, value, hint) {

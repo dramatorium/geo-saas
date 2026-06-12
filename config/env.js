@@ -432,6 +432,15 @@ const SCHEMA = {
     default: 'true',
     values: ['true', 'false'],
   },
+  // Haftalık ajanda otomatik SERP rank takibi (#Faz 3). SerpApi ÜCRETLİ + AI
+  // Overviews ile aynı kotayı paylaşır → VARSAYILAN KAPALI (kota sessiz yanmasın).
+  // Açmak için 'true'; ayrıca SERPAPI_KEY gerekir.
+  SERP_RANK_WEEKLY: {
+    type: 'enum',
+    required: false,
+    default: 'false',
+    values: ['true', 'false'],
+  },
 };
 
 /**

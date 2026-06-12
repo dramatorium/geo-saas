@@ -121,6 +121,17 @@ test('paid WordPress injector download serves the tracked, deployed zip (not the
   assert.ok(existsSync(path.join(ROOT, 'public', 'downloads', 'geo-saas-injector.zip')), 'served zip must exist in repo');
 });
 
+test('tenant dashboard shows a SERP rank panel with trend + admin track button (cost-gated)', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /function serpRankPanelHtml\(s\)/);
+  assert.match(app, /📈 SERP rank/);
+  assert.match(app, /insights\/\$\{encodeURIComponent\(id\)\}\/serp-rank/, 'reads the serp-rank endpoint');
+  assert.match(app, /serp-rank\/track/, 'admin can trigger a measurement');
+  assert.match(app, /store\.role === 'ADMIN'/, 'track button gated to ADMIN');
+  assert.match(app, /SerpApi araması harcar/, 'cost is disclosed before triggering');
+  assert.match(app, /function serpRankTrendChip/, 'per-query trend vs previous check');
+});
+
 test('cloudflare worker template injects SEO meta only on the homepage (no duplicate titles)', () => {
   const app = readFileSync(jsPath, 'utf8');
   // Meta yalnız ana sayfada uygulanır (site-düzeyi tek meta → iç sayfada yinelenme yok).

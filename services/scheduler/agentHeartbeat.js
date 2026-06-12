@@ -30,6 +30,7 @@ import { syncTenantGscIndex } from '../gsc/sync.js';
 import { runTenantBoostVerification } from '../boost/boostVerifier.js';
 import { autoGenerateContentDrafts } from '../content/contentDrafts.js';
 import { autoPublishApprovedDrafts } from '../content/wordpressPublisher.js';
+import { trackTenantSerpRank } from '../seo/serpRank.js';
 import { withLock } from '../queue/distributedLock.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
@@ -125,6 +126,12 @@ export async function runWeeklyHeartbeat() {
       // olarak bas (WP bağlantısı varsa). İnsan son onayı WP draft'ında verir;
       // bağlantı yoksa sessizce atlanır. Asla fırlatmaz.
       await autoPublishApprovedDrafts(tenant.id);
+      // SERP rank takibi (#Faz 3) — VARSAYILAN KAPALI (SerpApi ücretli + AI
+      // Overviews kotasını paylaşır). Yalnız SERP_RANK_WEEKLY='true' iken ölçer;
+      // trackTenantSerpRank zaten env-gated + asla fırlatmaz.
+      if (env.SERP_RANK_WEEKLY === 'true') {
+        await trackTenantSerpRank(tenant.id);
+      }
       await generateWeeklyReport(tenant.id);
       // Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
       // Asla fırlatmaz (mailer fallback + iç try/catch).
