@@ -3,10 +3,13 @@
  * silinemez, bulunamayan 404. controllers/adminController.deleteUser.
  */
 
-import { beforeEach, test } from 'node:test';
+import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
 import { deleteUser } from '../controllers/adminController.js';
+// adminController → dlq → queue → connection.js (ioredis) modül-yükünde açılır.
+// CI'da (Redis yok) süreç asılmasın diye paylaşılan bağlantıları kapat (suite kalıbı).
+import { connection, cacheConnection } from '../services/queue/connection.js';
 
 function makeRes() {
   return {
@@ -27,6 +30,11 @@ function seedUsers(rows) {
 
 beforeEach(() => {
   prisma.__reset();
+});
+
+after(() => {
+  connection.disconnect();
+  cacheConnection.disconnect();
 });
 
 test('deleteUser: CLIENT hesabı silinir → 200 + DB\'den kaldırılır', async () => {
