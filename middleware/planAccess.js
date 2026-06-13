@@ -31,6 +31,26 @@ export function requirePlanFeature(feature) {
   };
 }
 
+/**
+ * Injector erişimini TENANT'ın workspace planına göre kapılayan middleware.
+ * Edge runtime'ı (x-edge-key) kullanıcı rolünü göremediğinden injector HER
+ * katmanda (UI flag, key-creation, edge-serving) tenant'ın workspace planıyla
+ * kapılanır — ADMIN rol bypass'ı injector'a UYGULANMAZ (operatör erişimi workspace
+ * planını PRO/AGENCY yaparak açar). Böylece dashboard "izinli" derken edge 403
+ * vermez. assertTenantInjectorAccess ile AYNI kuralı paylaşır.
+ */
+export function requireTenantInjectorAccess(getTenantId) {
+  return async (req, res, next) => {
+    try {
+      const tenantId = typeof getTenantId === 'function' ? getTenantId(req) : req.params?.tenantId;
+      await assertTenantInjectorAccess(tenantId);
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
 export async function assertTenantInjectorAccess(tenantId) {
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
@@ -51,4 +71,4 @@ export async function assertTenantInjectorAccess(tenantId) {
   return plan;
 }
 
-export default { requirePlanFeature, assertTenantInjectorAccess };
+export default { requirePlanFeature, requireTenantInjectorAccess, assertTenantInjectorAccess };

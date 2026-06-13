@@ -1,14 +1,16 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
-import { requirePlanFeature } from '../middleware/planAccess.js';
+import { requirePlanFeature, requireTenantInjectorAccess } from '../middleware/planAccess.js';
 import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
 
 const WS = 'ws-plan-access';
+const TENANT = 'tnt-plan-access';
 
 beforeEach(() => {
   prisma.__reset();
   prisma.__seed('workspace', [{ id: WS, name: 'Plan Access', plan: 'FREE' }]);
+  prisma.__seed('tenant', [{ id: TENANT, name: 'T', url: 'https://t.com', workspaceId: WS }]);
 });
 
 test('FREE workspace cannot access injector feature', async () => {
@@ -33,4 +35,36 @@ test('global ADMIN bypasses plan feature checks', async () => {
   assert.equal(err, undefined);
   assert.equal(req.plan, 'ADMIN');
   assert.equal(req.planLimits.competitorsPerSite, 10);
+});
+
+// requireTenantInjectorAccess: injector TENANT'ın workspace planıyla kapılanır;
+// edge-serving ile tutarlı + ADMIN rol bypass'ı UYGULANMAZ (tutarsızlık düzeltmesi).
+const injectorGate = () => requireTenantInjectorAccess((req) => req.params.tenantId);
+
+test('requireTenantInjectorAccess: FREE tenant → 403 PLAN_UPGRADE_REQUIRED', async () => {
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS }, params: { tenantId: TENANT } });
+  const err = await runMiddleware(injectorGate(), req, mockRes());
+  assert.equal(err.statusCode, 403);
+  assert.equal(err.details.code, 'PLAN_UPGRADE_REQUIRED');
+  assert.equal(err.details.feature, 'injector');
+});
+
+test('requireTenantInjectorAccess: PRO tenant → geçer', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS }, params: { tenantId: TENANT } });
+  const err = await runMiddleware(injectorGate(), req, mockRes());
+  assert.equal(err, undefined);
+});
+
+test('requireTenantInjectorAccess: ADMIN caller FREE tenant\'ta YİNE 403 (rol bypass YOK — tutarlılık)', async () => {
+  const req = mockReq({ user: { role: 'ADMIN' }, params: { tenantId: TENANT } });
+  const err = await runMiddleware(injectorGate(), req, mockRes());
+  assert.equal(err.statusCode, 403); // edge 403 verecekken dashboard "izinli" dememeli
+  assert.equal(err.details.code, 'PLAN_UPGRADE_REQUIRED');
+});
+
+test('requireTenantInjectorAccess: olmayan tenant → 404', async () => {
+  const req = mockReq({ user: { role: 'ADMIN' }, params: { tenantId: 'yok' } });
+  const err = await runMiddleware(injectorGate(), req, mockRes());
+  assert.equal(err.statusCode, 404);
 });

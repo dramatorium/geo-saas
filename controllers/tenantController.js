@@ -280,7 +280,9 @@ export async function getTenant(req, res) {
       planAccess: {
         plan,
         limits: getPlanLimits(plan),
-        injectorAllowed: req.user?.role === 'ADMIN' || planAllowsInjector(plan),
+        // Injector tenant'ın workspace planıyla kapılanır (edge runtime rol göremez).
+        // ADMIN rol-OR'u KALDIRILDI: dashboard ile edge tutarlı olsun.
+        injectorAllowed: planAllowsInjector(plan),
       },
     },
   });
