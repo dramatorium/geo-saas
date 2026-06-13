@@ -6,10 +6,12 @@ import {
   getWorkspaceUsage,
   releaseUsageReservation,
   reserveUsage,
+  sweepStaleReservations,
   USAGE_OPERATIONS,
 } from '../services/billing/usageService.js';
 
 const WS = 'ws-usage';
+const HOUR = 60 * 60 * 1000;
 
 beforeEach(() => {
   prisma.__reset();
@@ -64,4 +66,50 @@ test('FREE cannot reserve scheduled scans while PRO can', async () => {
   assert.equal(await reserveUsage({ workspaceId: WS, operation: USAGE_OPERATIONS.SCHEDULED_SCAN }), null);
   await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
   assert.ok(await reserveUsage({ workspaceId: WS, operation: USAGE_OPERATIONS.SCHEDULED_SCAN }));
+});
+
+// ───────────── sızan RESERVED süpürme (#9) ─────────────
+
+test('sweepStaleReservations: yalnız eşikten eski RESERVED\'leri bırakır; yeni + terminal dokunulmaz', async () => {
+  const now = Date.UTC(2026, 5, 14, 12);
+  prisma.__seed('usageReservation', [
+    { id: 'old', workspaceId: WS, operation: 'MANUAL_SCAN', periodKey: 'lifetime', amount: 1, reason: 'x', status: 'RESERVED', createdAt: new Date(now - 7 * HOUR) },
+    { id: 'fresh', workspaceId: WS, operation: 'MANUAL_SCAN', periodKey: 'lifetime', amount: 1, reason: 'x', status: 'RESERVED', createdAt: new Date(now - 1 * HOUR) },
+    { id: 'consumed', workspaceId: WS, operation: 'MANUAL_SCAN', periodKey: 'lifetime', amount: 1, reason: 'x', status: 'CONSUMED', createdAt: new Date(now - 9 * HOUR) },
+    { id: 'released', workspaceId: WS, operation: 'MANUAL_SCAN', periodKey: 'lifetime', amount: 1, reason: 'x', status: 'RELEASED', createdAt: new Date(now - 9 * HOUR) },
+  ]);
+
+  const released = await sweepStaleReservations({ olderThanHours: 6, now });
+  assert.equal(released, 1); // yalnız 'old'
+
+  const byId = (id) => prisma.usageReservation.rows.find((r) => r.id === id);
+  assert.equal(byId('old').status, 'RELEASED');
+  assert.equal(byId('old').releaseReason, 'stale-sweep');
+  assert.equal(byId('fresh').status, 'RESERVED'); // 6sa'dan yeni → dokunulmaz
+  assert.equal(byId('consumed').status, 'CONSUMED');
+  assert.equal(byId('released').status, 'RELEASED');
+});
+
+test('sweepStaleReservations: workspaceId verilince yalnız o workspace', async () => {
+  const now = Date.UTC(2026, 5, 14, 12);
+  prisma.__seed('usageReservation', [
+    { id: 'a', workspaceId: WS, operation: 'MANUAL_SCAN', periodKey: 'lifetime', amount: 1, reason: 'x', status: 'RESERVED', createdAt: new Date(now - 7 * HOUR) },
+    { id: 'b', workspaceId: 'ws-other', operation: 'MANUAL_SCAN', periodKey: 'lifetime', amount: 1, reason: 'x', status: 'RESERVED', createdAt: new Date(now - 7 * HOUR) },
+  ]);
+  const released = await sweepStaleReservations({ olderThanHours: 6, now, workspaceId: WS });
+  assert.equal(released, 1);
+  assert.equal(prisma.usageReservation.rows.find((r) => r.id === 'a').status, 'RELEASED');
+  assert.equal(prisma.usageReservation.rows.find((r) => r.id === 'b').status, 'RESERVED'); // diğer workspace
+});
+
+test('reserveUsage: sızan RESERVED kotayı kilitlemişse lazy self-heal ile yeni rezervasyon başarılı', async () => {
+  // FREE = 1 lifetime manuel; sızmış (7sa) bir RESERVED kotayı doldurmuş.
+  prisma.__seed('usageReservation', [{
+    id: 'stale', workspaceId: WS, operation: 'MANUAL_SCAN', periodKey: 'lifetime', amount: 1,
+    reason: 'orphan', status: 'RESERVED', createdAt: new Date(Date.now() - 7 * HOUR),
+  }]);
+  // Lazy sweep stale'i bırakmazsa kota dolu → null dönerdi.
+  const reservation = await reserveUsage({ workspaceId: WS, operation: USAGE_OPERATIONS.MANUAL_SCAN });
+  assert.ok(reservation, 'lazy self-heal sonrası rezervasyon başarılı olmalı');
+  assert.equal(prisma.usageReservation.rows.find((r) => r.id === 'stale').status, 'RELEASED');
 });

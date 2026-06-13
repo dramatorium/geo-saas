@@ -76,6 +76,9 @@ export function dlqJobView(job) {
 
 /** Stale/execution-scoped alanları çıkarır (yeni tracker + taze rezervasyon üretilecek). */
 export function cleanReplayPayload(origin) {
+  // creditReservationId: kredi→abonelik geçişi (2026-06) ÖNCESİ park edilmiş eski
+  // job'larda kalmış olabilir → savunma amaçlı soyulur (replay payload'ına sızmasın).
+  // Ölü kod değil; eski parked job kalmadığından emin olununca kaldırılabilir.
   const { trackerId, usageReservationId, creditReservationId, ...rest } = origin || {};
   return rest;
 }

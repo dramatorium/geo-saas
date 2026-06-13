@@ -46,11 +46,30 @@ async function pruneCitationMetricsKeepLatest(keepN, prismaClient) {
   return res.count;
 }
 
+// Kalıcı kota markeri olan periodKey'ler — usageEvent retention'ı bunları ASLA silmez
+// ('lifetime' = FREE ömürlük tarama; 'sites' = onboarding). Silinirse kota sıfırlanır.
+const PERMANENT_PERIOD_KEYS = new Set(['lifetime', 'sites']);
+
+/**
+ * Aylık (YYYY-MM) usageEvent'lerden `cutoff`'tan eskileri siler; kalıcı markerleri
+ * (lifetime/sites) korur. fakePrisma `notIn` desteklemediğinden JS-filter + id ile sil.
+ */
+async function pruneOldUsageEvents(cutoff, prismaClient) {
+  const rows = await prismaClient.usageEvent.findMany({
+    where: { createdAt: { lt: cutoff } },
+    select: { id: true, periodKey: true },
+  });
+  const deletable = rows.filter((r) => !PERMANENT_PERIOD_KEYS.has(r.periodKey)).map((r) => r.id);
+  if (!deletable.length) return 0;
+  const res = await prismaClient.usageEvent.deleteMany({ where: { id: { in: deletable } } });
+  return res.count;
+}
+
 /**
  * Tüm saklama temizliğini çalıştırır. Pencereler/keepN enjekte edilebilir
  * (env testte donuk). Tek hata diğer tabloları engellemez (her biri ayrı yakalanır);
  * özet sayaçları döner.
- * @returns {Promise<{referralDeleted,aiCrawlDeleted,serpRankDeleted,technicalCrawlDeleted,citationMetricDeleted,errors:string[]}>}
+ * @returns {Promise<{referralDeleted,aiCrawlDeleted,serpRankDeleted,technicalCrawlDeleted,citationMetricDeleted,usageEventDeleted,usageReservationDeleted,errors:string[]}>}
  */
 export async function runRetention({
   now = Date.now(),
@@ -58,6 +77,7 @@ export async function runRetention({
   serpDays = env.SERP_RETENTION_DAYS,
   crawlDays = env.CRAWL_RETENTION_DAYS,
   metricKeep = env.METRIC_RETENTION_KEEP,
+  usageDays = env.USAGE_RETENTION_DAYS,
   prismaClient = prisma,
 } = {}) {
   const out = {
@@ -66,6 +86,8 @@ export async function runRetention({
     serpRankDeleted: 0,
     technicalCrawlDeleted: 0,
     citationMetricDeleted: 0,
+    usageEventDeleted: 0,
+    usageReservationDeleted: 0,
     errors: [],
   };
 
@@ -85,6 +107,17 @@ export async function runRetention({
     }],
     ['citationMetric', async () => {
       out.citationMetricDeleted = await pruneCitationMetricsKeepLatest(metricKeep, prismaClient);
+    }],
+    ['usageEvent', async () => {
+      // Aylık eventler (lifetime/sites kalıcı markerler hariç).
+      out.usageEventDeleted = await pruneOldUsageEvents(ageCutoff(now, usageDays), prismaClient);
+    }],
+    ['usageReservation', async () => {
+      // Yalnız terminal (CONSUMED/RELEASED) eski kayıtlar; RESERVED canlı/sweep'e ait → dokunma.
+      const r = await prismaClient.usageReservation.deleteMany({
+        where: { status: { in: ['CONSUMED', 'RELEASED'] }, createdAt: { lt: ageCutoff(now, usageDays) } },
+      });
+      out.usageReservationDeleted = r.count;
     }],
   ];
 

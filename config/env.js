@@ -513,6 +513,15 @@ const SCHEMA = {
     min: 100,
     max: 100000,
   },
+  // Usage muhasebesi geçmişi (gün): aylık usageEvent + terminal usageReservation
+  // bundan eskileyse silinir. 'lifetime'/'sites' kalıcı kota markerleri ASLA silinmez.
+  USAGE_RETENTION_DAYS: {
+    type: 'number',
+    required: false,
+    default: 365,
+    min: 60,
+    max: 3650,
+  },
 };
 
 /**

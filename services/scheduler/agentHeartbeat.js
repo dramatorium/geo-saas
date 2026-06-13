@@ -32,6 +32,7 @@ import { autoGenerateContentDrafts } from '../content/contentDrafts.js';
 import { autoPublishApprovedDrafts } from '../content/wordpressPublisher.js';
 import { trackTenantSerpRank } from '../seo/serpRank.js';
 import { runRetention } from '../maintenance/retention.js';
+import { sweepStaleReservations } from '../billing/usageService.js';
 import { withLock } from '../queue/distributedLock.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
@@ -147,6 +148,15 @@ export async function runWeeklyHeartbeat() {
       logger.info('[agent] retention temizliği', pruned);
     } catch (err) {
       logger.error('[agent] retention temizliği hata', { error: err.message });
+    }
+
+    // Sızan (orphan) RESERVED rezervasyonları bırak — global backstop (lazy
+    // self-heal reserveUsage'da zaten var; bu, hiç tekrar denemeyen workspace'leri kapsar).
+    try {
+      const released = await sweepStaleReservations();
+      if (released) logger.info('[agent] sızan RESERVED rezervasyon süpürüldü', { released });
+    } catch (err) {
+      logger.error('[agent] rezervasyon süpürme hata', { error: err.message });
     }
 
     logger.info('[agent] haftalık heartbeat tamamlandı', { tenants: tenants.length });

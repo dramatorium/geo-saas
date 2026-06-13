@@ -74,6 +74,8 @@ test('runRetention: bir tablo hatası diğerlerini engellemez (izolasyon + error
     serpRankCheck: { deleteMany: async () => { throw new Error('boom'); } },
     technicalCrawl: prisma.technicalCrawl,
     citationMetric: prisma.citationMetric,
+    usageEvent: prisma.usageEvent,
+    usageReservation: prisma.usageReservation,
   };
 
   const out = await runRetention({ now, beaconDays: 180, crawlDays: 365, metricKeep: 200, prismaClient: throwingClient });
@@ -84,4 +86,32 @@ test('runRetention: bir tablo hatası diğerlerini engellemez (izolasyon + error
   assert.equal(out.referralDeleted, 1); // beacon eski silindi
   assert.equal(out.technicalCrawlDeleted, 1);
   assert.equal(out.citationMetricDeleted, 0); // keepN=200 > 1
+});
+
+test('runRetention: usage muhasebesi — aylık event + terminal rezervasyon silinir; lifetime/sites + RESERVED korunur', async () => {
+  const ue = (id, periodKey, d) => ({ id, workspaceId: 'w1', reservationId: `r-${id}`, operation: 'MANUAL_SCAN', periodKey, amount: 1, reason: 'x', createdAt: ago(d) });
+  prisma.__seed('usageEvent', [
+    ue('m-old', '2025-01', 400),      // aylık + eski → SİL
+    ue('m-new', '2026-06', 10),       // aylık + yeni → KAL
+    ue('life', 'lifetime', 400),      // kalıcı marker → KAL (yoksa FREE bedava tarama)
+    ue('site', 'sites', 400),         // kalıcı marker → KAL
+  ]);
+  const ur = (id, status, d) => ({ id, workspaceId: 'w1', operation: 'MANUAL_SCAN', periodKey: '2025-01', amount: 1, reason: 'x', status, createdAt: ago(d) });
+  prisma.__seed('usageReservation', [
+    ur('consumed-old', 'CONSUMED', 400), // terminal + eski → SİL
+    ur('released-old', 'RELEASED', 400), // terminal + eski → SİL
+    ur('reserved-old', 'RESERVED', 400), // RESERVED → KAL (sweep'in işi, retention değil)
+    ur('consumed-new', 'CONSUMED', 10),  // terminal + yeni → KAL
+  ]);
+
+  const out = await runRetention({ now, usageDays: 365 });
+
+  assert.deepEqual(out.errors, []);
+  assert.equal(out.usageEventDeleted, 1); // yalnız m-old
+  assert.equal(out.usageReservationDeleted, 2); // consumed-old + released-old
+
+  const ueIds = prisma.usageEvent.rows.map((r) => r.id).sort();
+  assert.deepEqual(ueIds, ['life', 'm-new', 'site']); // lifetime/sites + yeni korundu
+  const urIds = prisma.usageReservation.rows.map((r) => r.id).sort();
+  assert.deepEqual(urIds, ['consumed-new', 'reserved-old']); // RESERVED + yeni korundu
 });

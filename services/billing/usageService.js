@@ -19,6 +19,12 @@ export const USAGE_OPERATIONS = Object.freeze({
 
 const MANUAL_OPERATIONS = [USAGE_OPERATIONS.MANUAL_SCAN, USAGE_OPERATIONS.COMPARISON];
 
+// Bir rezervasyon bu kadar saatten uzun RESERVED kaldıysa orphan (sızmış) kabul
+// edilir: işler dakikalar sürer, BullMQ retry+DLQ normal hataları kapatır. Süre
+// dolan RESERVED, worker job'u consume/release'siz kaybettiğinde kotayı kalıcı
+// yememesi için RELEASED'e çekilir.
+const STALE_RESERVATION_HOURS = 6;
+
 function monthKey(date = new Date()) {
   return date.toISOString().slice(0, 7);
 }
@@ -105,6 +111,11 @@ export async function reserveUsage({
   amount = 1,
 } = {}) {
   if (!workspaceId || !Object.values(USAGE_OPERATIONS).includes(operation) || amount !== 1) return null;
+
+  // Lazy self-heal: bu workspace'in sızmış (orphan) RESERVED rezervasyonlarını önce
+  // bırak → kota yanlış "dolu" görünmesin. Best-effort; rezervasyonu bloklamaz.
+  await sweepStaleReservations({ workspaceId }).catch((err) =>
+    logger.warn('[usage] stale rezervasyon süpürme atlandı', { workspaceId, error: err.message }));
 
   return serializable(async (tx) => {
     const workspace = await tx.workspace.findUnique({
@@ -213,6 +224,25 @@ export async function releaseUsageReservation(reservationId, releaseReason = 'jo
   });
 }
 
+/**
+ * Sızan (orphan) RESERVED rezervasyonları RELEASED'e çeker. `workspaceId` verilirse
+ * yalnız o workspace (lazy self-heal); verilmezse GLOBAL (haftalık backstop).
+ * Yalnız `olderThanHours`'tan eski RESERVED'leri etkiler (canlı job'a dokunmaz).
+ * `olderThanHours`/`now` test için enjekte edilebilir. @returns {Promise<number>} released
+ */
+export async function sweepStaleReservations({ olderThanHours = STALE_RESERVATION_HOURS, now = Date.now(), workspaceId = null, db = prisma } = {}) {
+  const parsed = Number(olderThanHours);
+  const hours = Number.isFinite(parsed) && parsed > 0 ? parsed : STALE_RESERVATION_HOURS;
+  const cutoff = new Date(now - hours * 60 * 60 * 1000);
+  const where = { status: 'RESERVED', createdAt: { lt: cutoff } };
+  if (workspaceId) where.workspaceId = workspaceId;
+  const res = await db.usageReservation.updateMany({
+    where,
+    data: { status: 'RELEASED', releasedAt: new Date(now), releaseReason: 'stale-sweep' },
+  });
+  return res.count;
+}
+
 export async function getWorkspaceUsage(workspaceId) {
   const workspace = await prisma.workspace.findUnique({
     where: { id: workspaceId },
@@ -260,5 +290,6 @@ export default {
   attachUsageReservation,
   consumeUsageReservation,
   releaseUsageReservation,
+  sweepStaleReservations,
   getWorkspaceUsage,
 };
