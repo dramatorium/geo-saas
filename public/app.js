@@ -2785,7 +2785,7 @@ function aiTrafficPanelHtml(s) {
         <div class="space-y-1">${pageRows}</div>
       </div>
     </div>
-    ${s.sampleCapped ? `<div class="text-[10px] text-amber-300 mt-3">Not: yüksek hacim — son ${num(total)} ziyaret üzerinden özetlendi.</div>` : ''}
+    <div class="text-[10px] text-gray-600 mt-3">Not: bu sayı bir <strong class="text-gray-500">alt sınırdır</strong> — LiteSpeed/CDN önbelleği sayfayı PHP'siz sunduğunda o ziyaretin beacon'ı çalışmaz; gerçek AI trafiği daha yüksek olabilir.${s.sampleCapped ? ` Yüksek hacim: son ${num(total)} ziyaret üzerinden özetlendi.` : ''}</div>
   </div>`;
 }
 
@@ -2865,7 +2865,7 @@ function aiCrawlersPanelHtml(s) {
         <div class="space-y-1">${pageRows}</div>
       </div>
     </div>
-    <div class="text-[10px] text-gray-600 mt-3">Not: bot kimliği User-Agent beyanıdır (taklit edilebilir) — kesin kanıt değil, gösterge.${s.sampleCapped ? ` Yüksek hacim: son ${num(total)} çekim üzerinden özetlendi.` : ''}</div>
+    <div class="text-[10px] text-gray-600 mt-3">Not: bot kimliği User-Agent beyanıdır (taklit edilebilir) — kesin kanıt değil, gösterge. Ayrıca bu sayı bir <strong class="text-gray-500">alt sınırdır</strong>: önbellek/CDN PHP'yi atladığında o çekimin beacon'ı çalışmaz, gerçek tarama daha yüksek olabilir.${s.sampleCapped ? ` Yüksek hacim: son ${num(total)} çekim üzerinden özetlendi.` : ''}</div>
   </div>`;
 }
 

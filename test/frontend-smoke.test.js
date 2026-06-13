@@ -295,3 +295,11 @@ test('tenant dashboard exposes grounded website content drafts and explicit appr
   assert.match(app, /content-drafts\/generate/);
   assert.match(app, /content-drafts\/\$\{encodeURIComponent\(button\.dataset\.contentDraftApprove\)\}\/approve/);
 });
+
+test('AI traffic + crawler panels label counts as a lower bound (cache-suppressed beacons honesty)', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  // Her iki panel de "alt sınır" + önbellek/CDN beacon'ı atlaması uyarısını taşımalı.
+  const lowerBoundNotes = app.match(/alt sınırdır/g) || [];
+  assert.ok(lowerBoundNotes.length >= 2, 'both AI traffic + crawler panels should carry the lower-bound note');
+  assert.match(app, /önbelle/i, 'should explain cache/CDN suppresses the beacon');
+});
