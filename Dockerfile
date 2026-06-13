@@ -1,5 +1,6 @@
 # GEO SaaS — Node (API + worker aynı image, farklı komut çalıştırır)
-FROM node:22-slim
+# Node 24: CI verify (setup-node 24) + local dev (24.x) + prod runtime hizalı.
+FROM node:24-slim
 
 # Prisma openssl gerektirir
 RUN apt-get update \
@@ -17,7 +18,7 @@ RUN npm ci
 COPY . .
 RUN npx prisma generate
 
-# Non-root çalıştırma: node:22-slim'de hazır 'node' (uid 1000) kullanıcısı var.
+# Non-root çalıştırma: node:24-slim'de hazır 'node' (uid 1000) kullanıcısı var.
 # /app sahipliğini ona devret — runtime'da config/mockStore.json yazımı ve
 # açılışta `npx prisma migrate deploy` (node_modules/.bin) için gerekli.
 RUN chown -R node:node /app

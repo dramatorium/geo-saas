@@ -4,6 +4,9 @@
   "description": "B2B Generative Engine Optimization (GEO) SaaS API",
   "main": "server.js",
   "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "start": "node server.js",
     "poc:citation": "node scripts/citation-poc.js",
