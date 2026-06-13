@@ -57,9 +57,13 @@ export async function assertTenantInjectorAccess(tenantId) {
     select: { id: true, workspaceId: true },
   });
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
-  const workspace = tenant.workspaceId
-    ? await prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
-    : null;
+  // Workspace'siz tenant = operatör/pilot (ADMIN-onboard). CLIENT'lar register'da
+  // her zaman bir FREE workspace alır → tenant'ları asla workspace'siz olamaz; yalnız
+  // ADMIN workspaceId=null tenant oluşturabilir. Bu yüzden workspace'siz = admin-sahipli
+  // → injector açık (manuel PRO friction'ı yok; billing dürüst, sahte plan yok). Edge
+  // runtime'ı bu sinyali request rolü olmadan görebilir (tenant verisi).
+  if (!tenant.workspaceId) return 'ADMIN';
+  const workspace = await prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } });
   const plan = workspace?.plan || 'FREE';
   if (!planAllowsInjector(plan)) {
     throw new AppError('Injector yalnız PRO ve AGENCY aboneliklerinde kullanılabilir.', 403, {

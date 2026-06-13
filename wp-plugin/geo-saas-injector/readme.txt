@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,9 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.8.1 =
+* Doğrulama paneli: Edge anahtarı 403 yanıtı artık plan reddi ile anahtar reddini AYIRIR. Plan injector'a izin vermiyorsa (PRO/AGENCY gerekir) "Plan" uyarısı gösterilir ve "anahtarı değiştirme, planı yükselt" denir — eskiden yanıltıcı şekilde "anahtar geçersiz" deniyordu.
 
 = 1.8.0 =
 * SEO meta etiketleri (opt-in): "Ayarlar > GEO SaaS"ta açılınca, ana sayfada GEO SaaS'ın ürettiği optimize başlık (title) + meta açıklama + Open Graph (og:title/description/image) uygulanır. Edge API'den (assets payload'ındaki meta) çekilir.

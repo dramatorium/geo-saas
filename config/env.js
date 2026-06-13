@@ -78,6 +78,24 @@ const SCHEMA = {
     required: false,
     default: 'http://localhost:3000',
   },
+  // CORS allowlist (virgülle ayrılmış tam origin'ler). BOŞ (varsayılan) = cross-origin
+  // YOK (same-origin servis; mevcut davranış). Ayrı frontend eklenince doldur, örn:
+  // "https://app.ogrehub.com,https://panel.ogrehub.com".
+  CORS_ALLOWED_ORIGINS: {
+    type: 'string',
+    required: false,
+    default: '',
+  },
+  // bcrypt parola hash maliyeti (cost factor). 12 = makul-güçlü 2026 dengesi
+  // (eski 10'dan sertleştirme). Mevcut düşük-cost hash'ler login'de şeffaf
+  // yeniden hash'lenir. Testler hız için bunu düşürür (test/setup.js).
+  BCRYPT_COST: {
+    type: 'number',
+    required: false,
+    default: 12,
+    min: 4,
+    max: 15,
+  },
   AUTH_VERIFY_TOKEN_TTL_MINUTES: {
     type: 'number',
     required: false,

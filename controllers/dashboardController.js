@@ -81,8 +81,9 @@ export async function tenantDashboard(req, res) {
       plan,
       limits: getPlanLimits(plan),
       // Injector tenant'ın workspace planıyla kapılanır (edge runtime rol göremez).
-      // ADMIN rol-OR'u KALDIRILDI: dashboard "izinli" derken edge 403 vermemeli.
-      injectorAllowed: planAllowsInjector(plan),
+      // Workspace'siz tenant = admin/pilot → izinli (assertTenantInjectorAccess ile
+      // AYNI kural); aksi halde plan kapısı. Dashboard ile edge tutarlı.
+      injectorAllowed: !tenant.workspaceId || planAllowsInjector(plan),
     },
   });
 }

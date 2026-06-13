@@ -19,7 +19,7 @@ async function main() {
   const email = `client+${Date.now()}@geosaas.test`;
   const password = 'test1234';
   const ws = await prisma.workspace.create({ data: { name: 'Test Ajans', plan: 'AGENCY' } });
-  const hash = await bcrypt.hash(password, 10);
+  const hash = await bcrypt.hash(password, 12);
   await prisma.user.create({
     data: { email, password: hash, role: 'CLIENT', workspaceId: ws.id, emailVerifiedAt: new Date() },
   });

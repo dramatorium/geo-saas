@@ -30,6 +30,7 @@ import {
   registerProcessGuards,
 } from './middleware/errorHandler.js';
 import securityHeaders from './middleware/securityHeaders.js';
+import { createCorsMiddleware } from './middleware/cors.js';
 import { initSentry } from './services/observability/sentry.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -53,6 +54,10 @@ app.set('trust proxy', 1);
 
 // Güvenlik başlıkları (helmet) — clickjacking/nosniff/HSTS vb. EN ÖNCE uygula.
 app.use(securityHeaders);
+
+// CORS allowlist (bilinçli). Varsayılan boş → cross-origin yok (same-origin servis).
+// securityHeaders'tan sonra, gövde parse'tan ÖNCE: preflight'ı body okumadan keser.
+app.use(createCorsMiddleware(env.CORS_ALLOWED_ORIGINS));
 
 // 3. Core middleware.
 app.use(express.json({ limit: '1mb' }));

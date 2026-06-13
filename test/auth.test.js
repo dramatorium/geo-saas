@@ -22,6 +22,8 @@ import {
   resetPassword,
 } from '../controllers/authController.js';
 import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
+import bcrypt from 'bcryptjs';
+import env from '../config/env.js';
 
 beforeEach(() => prisma.__reset());
 
@@ -242,4 +244,33 @@ test('forgot-password does not reveal whether an email exists', async () => {
   assert.equal(res.statusCode, 200);
   assert.match(res.body.message, /kayıtlıysa/); // neutral message
   assert.equal(res.body.resetLink, undefined); // no token for a non-user
+});
+
+// ───────────── bcrypt cost (#5 sertleştirme) ─────────────
+
+test('yeni parola hash\'i yapılandırılmış BCRYPT_COST ile üretilir', async () => {
+  await registerAndVerify('cost@geo.co', 'password123');
+  const user = await prisma.user.findUnique({ where: { email: 'cost@geo.co' } });
+  assert.equal(bcrypt.getRounds(user.password), env.BCRYPT_COST); // testte 10
+});
+
+test('login: düşük-cost hash girişte BCRYPT_COST\'a yeniden hash\'lenir (şeffaf yükseltme)', async () => {
+  // Eski cost-8 hash (test cost 10'dan düşük) ile doğrulanmış kullanıcı.
+  const legacyHash = bcrypt.hashSync('password123', 8);
+  prisma.__seed('user', [{
+    id: 'u-legacy', email: 'legacy@geo.co', password: legacyHash,
+    role: 'CLIENT', workspaceId: 'ws1', emailVerifiedAt: new Date(), sessionVersion: 0,
+  }]);
+  assert.equal(bcrypt.getRounds(legacyHash), 8);
+
+  const res = mockRes();
+  await login(mockReq({ body: { email: 'legacy@geo.co', password: 'password123' } }), res);
+  assert.equal(res.statusCode, 200);
+  assert.ok(res.body.token); // giriş başarılı
+
+  // Stored hash artık BCRYPT_COST'a (testte 10) yükseltilmiş.
+  const user = await prisma.user.findUnique({ where: { id: 'u-legacy' } });
+  assert.equal(bcrypt.getRounds(user.password), env.BCRYPT_COST);
+  // Yine de aynı parola doğrular.
+  assert.ok(bcrypt.compareSync('password123', user.password));
 });

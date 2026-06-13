@@ -56,6 +56,15 @@ export async function login(req, res) {
     );
   }
 
+  // Şeffaf maliyet yükseltme: eski düşük-cost hash'i doğru parolayla girişte
+  // yeniden hash'le (mevcut kullanıcılar BCRYPT_COST'a taşınsın). Hata girişi bozmaz.
+  try {
+    if (bcrypt.getRounds(user.password) < env.BCRYPT_COST) {
+      const rehashed = await bcrypt.hash(password, env.BCRYPT_COST);
+      await prisma.user.update({ where: { id: user.id }, data: { password: rehashed } });
+    }
+  } catch { /* rehash başarısızsa giriş yine de devam eder */ }
+
   const token = signToken(user);
   const { rawToken: refreshToken } = await issueRefreshToken(user.id);
   logger.info('[auth] login', { userId: user.id, role: user.role });
@@ -114,7 +123,7 @@ export async function register(req, res) {
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (existing) throw new AppError('Bu email zaten kayıtlı.', 409);
 
-  const hash = await bcrypt.hash(password, 10);
+  const hash = await bcrypt.hash(password, env.BCRYPT_COST);
   let created;
   try {
     created = await prisma.$transaction(async (tx) => {
@@ -287,7 +296,7 @@ export async function resetPassword(req, res) {
   }
 
   const token = await consumeAuthToken(req.body?.token, AUTH_TOKEN_TYPES.RESET_PASSWORD);
-  const hash = await bcrypt.hash(password, 10);
+  const hash = await bcrypt.hash(password, env.BCRYPT_COST);
   await prisma.user.update({
     where: { id: token.userId },
     data: { password: hash, sessionVersion: { increment: 1 } },
@@ -305,7 +314,7 @@ export async function createUser(req, res) {
     throw new AppError('email ve en az 8 karakter password gerekli.', 400);
   }
   const validRole = role === 'ADMIN' || role === 'CLIENT' ? role : 'CLIENT';
-  const hash = await bcrypt.hash(password, 10);
+  const hash = await bcrypt.hash(password, env.BCRYPT_COST);
 
   try {
     const user = await prisma.user.create({

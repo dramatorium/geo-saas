@@ -68,3 +68,12 @@ test('requireTenantInjectorAccess: olmayan tenant → 404', async () => {
   const err = await runMiddleware(injectorGate(), req, mockRes());
   assert.equal(err.statusCode, 404);
 });
+
+test('requireTenantInjectorAccess: workspace\'siz tenant (admin/pilot) → geçer (plan friction yok)', async () => {
+  // ADMIN-onboard edilen tenant workspaceId=null alır; CLIENT'ler hep workspace'li
+  // olduğundan workspace'siz = admin-sahipli → injector açık (pilot için manuel PRO gerekmez).
+  prisma.__seed('tenant', [{ id: 'tnt-pilot', name: 'Pilot', url: 'https://pilot.example', workspaceId: null }]);
+  const req = mockReq({ user: { role: 'ADMIN' }, params: { tenantId: 'tnt-pilot' } });
+  const err = await runMiddleware(injectorGate(), req, mockRes());
+  assert.equal(err, undefined); // FREE-gated DEĞİL — workspace'siz olduğu için geçer
+});

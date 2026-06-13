@@ -18,6 +18,8 @@ process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 process.env.LOG_LEVEL = 'error'; // keep winston quiet during tests
 process.env.JWT_SECRET = 'test-jwt-secret-please-change-32chars';
 process.env.JWT_TTL = '1h';
+// Testlerde bcrypt maliyetini düşük tut (prod 12; cost 12 her hash'i ~4x yavaşlatır).
+process.env.BCRYPT_COST = '10';
 process.env.HEALTH_CHECK_TOKEN = 'test-health-check-token-please-change';
 process.env.AUTH_PUBLIC_BASE_URL = 'http://localhost:3000';
 process.env.IYZICO_API_KEY = 'test-iyzico-api-key';

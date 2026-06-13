@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.8.0
+ * Version:     1.8.1
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -1734,7 +1734,16 @@ function geo_saas_run_diagnostics() {
     } elseif ($assets['code'] === 401) {
         $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'critical', 'detail' => 'Anahtar reddedildi (401) — Edge Anahtarı yanlış veya eksik.');
     } elseif ($assets['code'] === 403) {
-        $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'critical', 'detail' => 'Anahtar bu tenant için geçersiz/iptal edilmiş (403).');
+        // 403 iki sebepten gelebilir: (1) anahtar yanlış tenant'a ait / iptal, VEYA
+        // (2) plan injector'a izin vermiyor (PLAN_UPGRADE_REQUIRED). Plan ≠ anahtar:
+        // yanıt gövdesindeki code'a bakıp doğru mesajı göster (yanıltıcı "anahtar geçersiz" yok).
+        $body = json_decode($assets['body'], true);
+        $err_code = is_array($body) ? (isset($body['code']) ? $body['code'] : '') : '';
+        if ($err_code === 'PLAN_UPGRADE_REQUIRED') {
+            $checks[] = array('label' => 'Plan', 'tone' => 'warning', 'detail' => 'Anahtar GEÇERLİ — ama bu workspace planı injector\'a izin vermiyor (PRO/AGENCY gerekir). Anahtarı DEĞİŞTİRMEYİN; planı yükseltin.');
+        } else {
+            $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'critical', 'detail' => 'Anahtar bu tenant için geçersiz/iptal edilmiş (403).');
+        }
     } elseif ($assets['code'] === 404) {
         $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'warning', 'detail' => 'Tenant/varlık bulunamadı (404) — Tenant ID hatalı olabilir ya da ilk varlık üretimi henüz bitmedi.');
     } else {
