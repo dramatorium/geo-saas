@@ -8,6 +8,13 @@ import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { signToken } from '../middleware/auth.js';
 import { AUTH_TOKEN_TYPES, consumeAuthToken, issueAuthToken } from '../services/authTokens.js';
+import {
+  issueRefreshToken,
+  rotateRefreshToken,
+  revokeUserRefreshTokens,
+  revokeRefreshFamily,
+  hashRefreshToken,
+} from '../services/auth/refreshTokens.js';
 import { sendEmail } from '../services/mailer.js';
 import logger from '../services/logger.js';
 
@@ -50,8 +57,45 @@ export async function login(req, res) {
   }
 
   const token = signToken(user);
+  const { rawToken: refreshToken } = await issueRefreshToken(user.id);
   logger.info('[auth] login', { userId: user.id, role: user.role });
-  res.status(200).json({ error: false, token, role: user.role, workspaceId: user.workspaceId });
+  res.status(200).json({ error: false, token, refreshToken, role: user.role, workspaceId: user.workspaceId });
+}
+
+/** POST /api/auth/refresh { refreshToken } — access token'ı yeniler (rotasyonlu). */
+export async function refresh(req, res) {
+  const { rawToken, userId } = await rotateRefreshToken(req.body?.refreshToken);
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, workspaceId: true, email: true, sessionVersion: true, emailVerifiedAt: true },
+  });
+  if (!user) throw new AppError('Oturum geçersiz.', 401, { code: 'REFRESH_INVALID' });
+  if (!user.emailVerifiedAt) throw new AppError('E-posta doğrulanmamış.', 403, { code: 'EMAIL_NOT_VERIFIED' });
+  const token = signToken(user);
+  res.status(200).json({ error: false, token, refreshToken: rawToken, role: user.role, workspaceId: user.workspaceId });
+}
+
+/** POST /api/auth/logout { refreshToken? } — bu cihazın oturumunu kapatır (aile iptali). */
+export async function logout(req, res) {
+  const raw = typeof req.body?.refreshToken === 'string' ? req.body.refreshToken.trim() : '';
+  if (raw) {
+    const rec = await prisma.refreshToken.findUnique({
+      where: { tokenHash: hashRefreshToken(raw) },
+      select: { userId: true, family: true },
+    });
+    // Yalnız sahibinin ailesini iptal et (başka kullanıcının token'ı sızdırılamasın).
+    if (rec && rec.userId === req.user?.sub) await revokeRefreshFamily(rec.family);
+  }
+  res.status(200).json({ error: false, loggedOut: true });
+}
+
+/** POST /api/auth/logout-all — TÜM oturumları kapatır (sessionVersion bump → access da düşer + tüm refresh iptal). */
+export async function logoutAll(req, res) {
+  const userId = req.user?.sub;
+  await prisma.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } });
+  const revoked = await revokeUserRefreshTokens(userId);
+  logger.info('[auth] logout-all', { userId, revoked });
+  res.status(200).json({ error: false, loggedOutAll: true });
 }
 
 /** POST /api/auth/register { email, password, workspaceName? } */
@@ -248,6 +292,8 @@ export async function resetPassword(req, res) {
     where: { id: token.userId },
     data: { password: hash, sessionVersion: { increment: 1 } },
   });
+  // sessionVersion bump access JWT'leri düşürür; refresh token'ları da iptal et.
+  await revokeUserRefreshTokens(token.userId);
 
   res.status(200).json({ error: false, reset: true });
 }

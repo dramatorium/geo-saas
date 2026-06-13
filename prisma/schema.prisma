@@ -319,8 +319,29 @@ model User {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   authTokens  AuthToken[]
+  refreshTokens RefreshToken[]
 
   @@index([workspaceId])
+}
+
+/// Refresh token (rotasyonlu, hash'li). Kısa ömürlü access JWT'yi yeniler;
+/// her yenilemede tek-kullanımlık olarak döner (rotatedAt) ve aynı `family`'de
+/// yeni satır açılır. Rotated bir token tekrar gelirse = hırsızlık → tüm aile
+/// iptal + kullanıcının sessionVersion'ı artırılır (access token'lar da düşer).
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  family    String
+  expiresAt DateTime
+  rotatedAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([family])
+  @@index([expiresAt])
 }
 
 /// Keşfedilen rakip (discoveryEngine + baseline atıf taraması).

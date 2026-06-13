@@ -4,7 +4,7 @@
 
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { edgeLimiter } from '../middleware/rateLimiters.js';
+import { edgeLimiter, beaconLimiter } from '../middleware/rateLimiters.js';
 import { authenticate, requireTenantAccess } from '../middleware/auth.js';
 import { requirePlanFeature } from '../middleware/planAccess.js';
 import {
@@ -56,9 +56,10 @@ router.get('/content-drafts/:tenantId', edgeLimiter, asyncHandler(edgeContentDra
 router.post('/content-drafts/:tenantId/:draftId/published', edgeLimiter, asyncHandler(edgeContentDraftPublishedHandler));
 
 // AI-kaynaklı ziyaret atfı (beacon): AI motorundan gelen ziyareti raporlar.
-router.post('/visit/:tenantId', edgeLimiter, asyncHandler(edgeVisitHandler));
+// beaconLimiter: tenant-scoped + düşük tavan (DB şişme/DoS koruması).
+router.post('/visit/:tenantId', beaconLimiter, asyncHandler(edgeVisitHandler));
 
 // AI tarayıcı izleme (beacon): GPTBot/ClaudeBot/PerplexityBot… sayfa çekimini raporlar.
-router.post('/crawl/:tenantId', edgeLimiter, asyncHandler(edgeCrawlHandler));
+router.post('/crawl/:tenantId', beaconLimiter, asyncHandler(edgeCrawlHandler));
 
 export default router;

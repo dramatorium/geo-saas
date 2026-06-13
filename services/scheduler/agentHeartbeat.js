@@ -31,6 +31,7 @@ import { runTenantBoostVerification } from '../boost/boostVerifier.js';
 import { autoGenerateContentDrafts } from '../content/contentDrafts.js';
 import { autoPublishApprovedDrafts } from '../content/wordpressPublisher.js';
 import { trackTenantSerpRank } from '../seo/serpRank.js';
+import { runRetention } from '../maintenance/retention.js';
 import { withLock } from '../queue/distributedLock.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
@@ -136,6 +137,16 @@ export async function runWeeklyHeartbeat() {
       // Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
       // Asla fırlatmaz (mailer fallback + iç try/catch).
       await sendPilotWeeklyEmail(tenant.id);
+    }
+
+    // Retention: zamanla sınırsız büyüyen tabloları kırp (global iş, tenant
+    // döngüsü dışı). Beacon + SERP + teknik crawl (yaş) + CitationMetric (en yeni
+    // N koru). runRetention her tabloyu ayrı yakalar; asla heartbeat'i bozmaz.
+    try {
+      const pruned = await runRetention();
+      logger.info('[agent] retention temizliği', pruned);
+    } catch (err) {
+      logger.error('[agent] retention temizliği hata', { error: err.message });
     }
 
     logger.info('[agent] haftalık heartbeat tamamlandı', { tenants: tenants.length });

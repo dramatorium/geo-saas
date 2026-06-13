@@ -57,10 +57,21 @@ const SCHEMA = {
     sensitive: true,
     disallowInProduction: ['dev-insecure-secret-change-me'],
   },
+  // Access token (kısa ömürlü). Refresh token sessiz yenilediği için kısa tutulur
+  // → sızan access token'ın geçerlilik penceresi 12h yerine ~1h.
   JWT_TTL: {
     type: 'string',
     required: false,
-    default: '12h',
+    default: '1h',
+  },
+  // Refresh token ömrü (gün). Rotasyonlu + reuse-tespitli; logout/parola sıfırlama
+  // / "tüm oturumları kapat" ile iptal edilir.
+  REFRESH_TTL_DAYS: {
+    type: 'number',
+    required: false,
+    default: 30,
+    min: 1,
+    max: 365,
   },
   AUTH_PUBLIC_BASE_URL: {
     type: 'string',
@@ -440,6 +451,49 @@ const SCHEMA = {
     required: false,
     default: 'false',
     values: ['true', 'false'],
+  },
+  // Beacon (AI-trafik/tarayıcı atfı) kötüye-kullanım + tablo şişme koruması.
+  // Meşru beacon hacmi tenant başına tek hanelidir; tavan bolca üstünde tutulur.
+  BEACON_RATE_MAX: {
+    type: 'number',
+    required: false,
+    default: 60, // tenant başına /dk (visit + crawl ayrı kovalar)
+    min: 1,
+    max: 5000,
+  },
+  // Haftalık heartbeat bu günden eski AiReferralHit/AiCrawlHit satırlarını siler.
+  BEACON_RETENTION_DAYS: {
+    type: 'number',
+    required: false,
+    default: 180,
+    min: 7,
+    max: 3650,
+  },
+  // SerpRankCheck saklama penceresi (gün). Düşük hacim (manuel/opt-in haftalık).
+  SERP_RETENTION_DAYS: {
+    type: 'number',
+    required: false,
+    default: 365,
+    min: 30,
+    max: 3650,
+  },
+  // TechnicalCrawl saklama penceresi (gün). Düşük hacim (ADMIN tetikli).
+  CRAWL_RETENTION_DAYS: {
+    type: 'number',
+    required: false,
+    default: 365,
+    min: 30,
+    max: 3650,
+  },
+  // CitationMetric YAŞ değil SAYI ile sınırlanır: tenant başına en yeni N tarama
+  // korunur (tüm okuyucular take≤100/7g-pencere kullanır → 200 hepsini kapsar +
+  // pilot baseline'ı korur). Yaş-bazlı silme baseline'ı kaydırabilirdi.
+  METRIC_RETENTION_KEEP: {
+    type: 'number',
+    required: false,
+    default: 200,
+    min: 100,
+    max: 100000,
   },
 };
 

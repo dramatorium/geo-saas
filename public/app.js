@@ -3,13 +3,16 @@
 // ───────────────────────── Durum & depolama ─────────────────────────
 const TOKEN_KEY = 'geo_token';
 const ROLE_KEY = 'geo_role';
+const REFRESH_KEY = 'geo_refresh';
 const THEME_KEY = 'geo_theme';
 const store = {
   get token() { return localStorage.getItem(TOKEN_KEY); },
   set token(v) { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); },
   get role() { return localStorage.getItem(ROLE_KEY); },
   set role(v) { v ? localStorage.setItem(ROLE_KEY, v) : localStorage.removeItem(ROLE_KEY); },
-  clear() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); },
+  get refreshToken() { return localStorage.getItem(REFRESH_KEY); },
+  set refreshToken(v) { v ? localStorage.setItem(REFRESH_KEY, v) : localStorage.removeItem(REFRESH_KEY); },
+  clear() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); localStorage.removeItem(REFRESH_KEY); },
 };
 function currentUserId() {
   const t = store.token;
@@ -67,13 +70,46 @@ const themeStore = {
 };
 
 // ───────────────────────── API istemcisi ─────────────────────────
-async function api(path, { method = 'GET', body, auth = true } = {}) {
+// Access token kısa ömürlü; 401'de refresh token ile BİR KEZ sessizce yenilenir.
+// Paralel 401'ler tek yenileme paylaşır (refreshInFlight). /refresh ham fetch
+// kullanır → api() özyinelemesi yok.
+let refreshInFlight = null;
+function tryRefreshToken() {
+  if (!store.refreshToken) return Promise.resolve(false);
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      try {
+        const res = await fetch('/api/auth/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: store.refreshToken }),
+        });
+        if (!res.ok) return false;
+        const data = await res.json().catch(() => null);
+        if (!data?.token) return false;
+        store.token = data.token;
+        if (data.refreshToken) store.refreshToken = data.refreshToken;
+        if (data.role) store.role = data.role;
+        return true;
+      } catch { return false; }
+    })().finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
+}
+
+async function api(path, { method = 'GET', body, auth = true, _retry = false } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (auth && store.token) headers.Authorization = `Bearer ${store.token}`;
   const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   let data = null;
   try { data = await res.json(); } catch { /* boş gövde olabilir */ }
-  if (res.status === 401 && auth) { store.clear(); navigate('/login', { replace: true }); throw new Error('Oturum süresi doldu, tekrar giriş yapın.'); }
+  if (res.status === 401 && auth) {
+    // Süresi dolan access token'ı bir kez sessizce yenile + isteği tekrar dene.
+    if (!_retry && store.refreshToken && await tryRefreshToken()) {
+      return api(path, { method, body, auth, _retry: true });
+    }
+    store.clear(); navigate('/login', { replace: true }); throw new Error('Oturum süresi doldu, tekrar giriş yapın.');
+  }
   if (!res.ok) {
     const error = new Error(data?.message || `İstek başarısız (HTTP ${res.status})`);
     error.status = res.status;
@@ -790,8 +826,8 @@ function renderAuth(mode = 'login') {
     btn.disabled = true; btn.textContent = '…';
     try {
       if (isLogin) {
-        const { token, role } = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: f.email, password: f.password } });
-        store.token = token; store.role = role;
+        const { token, refreshToken, role } = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: f.email, password: f.password } });
+        store.token = token; store.refreshToken = refreshToken; store.role = role;
       } else {
         if (!f.consent) {
           toast('Devam etmek için KVKK Aydınlatma Metni ve Kullanım Şartları onayı gerekli.', 'error');
@@ -4131,7 +4167,11 @@ function route() {
   return renderDashboard();
 }
 
-$('#logoutBtn').onclick = () => { store.clear(); navigate('/login', { replace: true }); };
+$('#logoutBtn').onclick = async () => {
+  // Sunucuda refresh token ailesini iptal et (en iyi çaba; ağ hatası akışı bozmaz).
+  try { await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(store.token ? { Authorization: `Bearer ${store.token}` } : {}) }, body: JSON.stringify({ refreshToken: store.refreshToken }) }); } catch { /* yok say */ }
+  store.clear(); navigate('/login', { replace: true });
+};
 applyTheme(themeStore.value);
 bindThemeControls();
 normalizeLegacyRoute();

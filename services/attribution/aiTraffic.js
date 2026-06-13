@@ -15,6 +15,7 @@ import { classifyAiCrawler, crawlerMeta } from './aiCrawlers.js';
 const PATH_MAX = 300;
 const SUMMARY_DEFAULT_DAYS = 30;
 const SUMMARY_MAX_DAYS = 180;
+const RETENTION_DEFAULT_DAYS = 180;
 const SAMPLE_CAP = 10000; // tek pencerede toplanacak azami satır (hacim güvenliği)
 const TOP_PAGES = 10;
 
@@ -180,10 +181,34 @@ export async function getAiCrawlSummary(tenantId, { days } = {}) {
   };
 }
 
+/**
+ * Retention temizliği: `retentionDays`'ten eski AI-atıf satırlarını siler
+ * (AiReferralHit + AiCrawlHit). Haftalık heartbeat'ten ÇAĞRILIR — tablolar
+ * sınırsız büyümesin (beacon yazımları + olası kötüye-kullanım birikir).
+ * `retentionDays`/`now` test için enjekte edilebilir; geçersizse varsayılana düşer.
+ * @returns {Promise<{cutoff:string,retentionDays:number,referralDeleted:number,crawlDeleted:number}>}
+ */
+export async function pruneOldAttributionHits({ retentionDays, now = Date.now() } = {}) {
+  const parsed = Number(retentionDays);
+  const days = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : RETENTION_DEFAULT_DAYS;
+  const cutoff = new Date(now - days * 24 * 60 * 60 * 1000);
+  const [referral, crawl] = await Promise.all([
+    prisma.aiReferralHit.deleteMany({ where: { createdAt: { lt: cutoff } } }),
+    prisma.aiCrawlHit.deleteMany({ where: { createdAt: { lt: cutoff } } }),
+  ]);
+  return {
+    cutoff: cutoff.toISOString(),
+    retentionDays: days,
+    referralDeleted: referral.count,
+    crawlDeleted: crawl.count,
+  };
+}
+
 export default {
   recordAiReferralHit,
   getAiTrafficSummary,
   recordAiCrawlHit,
   getAiCrawlSummary,
+  pruneOldAttributionHits,
   normalizePath,
 };

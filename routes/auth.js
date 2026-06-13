@@ -14,6 +14,9 @@ import {
   forgotPassword,
   resetPassword,
   createUser,
+  refresh,
+  logout,
+  logoutAll,
 } from '../controllers/authController.js';
 
 const router = Router();
@@ -24,6 +27,11 @@ router.post('/resend-verification', authLimiter, asyncHandler(resendVerification
 router.post('/forgot-password', authLimiter, asyncHandler(forgotPassword));
 router.post('/reset-password', authLimiter, asyncHandler(resetPassword));
 router.post('/login', asyncHandler(login));
+// Access token yenileme (refresh token ile; public — JWT istemez, authLimiter'lı).
+router.post('/refresh', authLimiter, asyncHandler(refresh));
+// Oturum kapatma: bu cihaz (logout) / tüm cihazlar (logout-all). JWT gerekli.
+router.post('/logout', authenticate, asyncHandler(logout));
+router.post('/logout-all', authenticate, asyncHandler(logoutAll));
 // Yeni kullanıcı oluşturma yalnız ADMIN.
 router.post('/users', authenticate, checkRole(['ADMIN']), asyncHandler(createUser));
 

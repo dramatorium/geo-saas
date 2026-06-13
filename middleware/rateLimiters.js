@@ -1,7 +1,8 @@
 /**
  * API Gateway — Redis destekli hız sınırlama (express-rate-limit + rate-limit-redis).
  *
- *  - edgeLimiter       : 5000/dk (tenant-scoped x-edge-key ayrıca doğrulanır; yüksek trafik)
+ *  - edgeLimiter       : 5000/dk (IP başına; asset/llms-txt okuma uçları, yüksek trafik)
+ *  - beaconLimiter     : BEACON_RATE_MAX/dk (TENANT başına; visit/crawl atıf yazımı)
  *  - dashboardLimiter  : 100/dk  (JWT başına)
  *  - onboardingLimiter : 5/dk    (scraping/maliyet sıçramasına karşı sıkı)
  *  - authLimiter       : 10/dk   (public signup/reset uçları)
@@ -13,6 +14,7 @@ import rateLimit from 'express-rate-limit';
 import { RedisStore } from 'rate-limit-redis';
 import { cacheConnection as connection } from '../services/queue/connection.js';
 import logger from '../services/logger.js';
+import env from '../config/env.js';
 
 const SCRIPT_RETRY_SHA = '0'.repeat(40);
 
@@ -88,6 +90,18 @@ export const edgeLimiter = rateLimit({
   store: makeStore('rl:edge:'),
 });
 
+// Beacon (POST /edge/visit + /edge/crawl): her geçerli istek bir atıf satırı açar.
+// Ele geçen edge-key veya yüksek trafik tek tenant'ın AiReferralHit/AiCrawlHit
+// tablosunu şişirmesin diye AYRI + daha düşük + TENANT-SCOPED sınır. Anahtar IP
+// değil tenantId: IP rotasyonu per-tenant tavanı aşamaz (asıl şişme koruması).
+// Geri kalanı retention temizliği bağlar (pruneOldAttributionHits).
+export const beaconLimiter = rateLimit({
+  ...base,
+  max: env.BEACON_RATE_MAX,
+  store: makeStore('rl:beacon:'),
+  keyGenerator: (req) => req.params?.tenantId || 'beacon-no-tenant',
+});
+
 export const dashboardLimiter = rateLimit({
   ...base,
   max: 100,
@@ -108,4 +122,4 @@ export const authLimiter = rateLimit({
   store: makeStore('rl:auth:'),
 });
 
-export default { edgeLimiter, dashboardLimiter, onboardingLimiter, authLimiter };
+export default { edgeLimiter, beaconLimiter, dashboardLimiter, onboardingLimiter, authLimiter };
