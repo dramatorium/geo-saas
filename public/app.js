@@ -4172,6 +4172,18 @@ $('#logoutBtn').onclick = async () => {
   try { await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(store.token ? { Authorization: `Bearer ${store.token}` } : {}) }, body: JSON.stringify({ refreshToken: store.refreshToken }) }); } catch { /* yok say */ }
   store.clear(); navigate('/login', { replace: true });
 };
+// Tüm cihazlardaki oturumları kapat: sessionVersion bump (tüm access JWT'ler düşer)
+// + tüm refresh token'lar iptal. Token sızıntısında kill-switch.
+$('#logoutAllBtn').onclick = async () => {
+  if (!confirm('Bu hesabın TÜM cihazlardaki oturumları kapatılacak (bu cihaz dâhil). Token sızdığını düşünüyorsan kullan.\n\nDevam edilsin mi?')) return;
+  try {
+    await api('/api/auth/logout-all', { method: 'POST' });
+    toast('Tüm oturumlar kapatıldı. Tekrar giriş yapın.', 'ok');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  store.clear(); navigate('/login', { replace: true });
+};
 applyTheme(themeStore.value);
 bindThemeControls();
 normalizeLegacyRoute();

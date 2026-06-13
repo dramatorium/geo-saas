@@ -62,6 +62,18 @@ test('app.js stores the JWT and sends it as a Bearer header', () => {
   assert.match(js, /localStorage/, 'should persist the session token');
 });
 
+test('session security: silent refresh on 401 + logout-all kill-switch wired', () => {
+  const js = readFileSync(jsPath, 'utf8');
+  const html = readFileSync(htmlPath, 'utf8');
+  // Kısa access token → 401'de refresh token ile sessiz yenileme.
+  assert.match(js, /tryRefreshToken/, 'should define silent-refresh helper');
+  assert.match(js, /\/api\/auth\/refresh/, 'should call the refresh endpoint');
+  assert.match(js, /refreshToken/, 'login should store the refresh token');
+  // "Tüm oturumları kapat" kill-switch butonu + endpoint.
+  assert.match(html, /id="logoutAllBtn"/, 'topbar should expose logout-all button');
+  assert.match(js, /\/api\/auth\/logout-all/, 'should call the logout-all endpoint');
+});
+
 test('dashboard uses clean URLs and keeps legacy hash links compatible', () => {
   const html = readFileSync(htmlPath, 'utf8');
   const js = readFileSync(jsPath, 'utf8');
