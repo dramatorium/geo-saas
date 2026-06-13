@@ -15,6 +15,7 @@ import {
   heuristicFunnelMap,
   parseFunnelLabels,
   buildFunnelBreakdown,
+  buildGscFunnelDemand,
   FUNNEL_STAGE_ORDER,
 } from '../services/citation/queryFunnel.js';
 import { refreshTenantTrackedQueries } from '../services/citation/queryGenerator.js';
@@ -182,4 +183,51 @@ test('refreshTenantTrackedQueries: huni etiketi zaten varsa tenant\'a yazmaz (st
   await refreshTenantTrackedQueries(tenant.id);
   const updated = await prisma.tenant.findUnique({ where: { id: tenant.id } });
   assert.deepEqual(updated.queryFunnelMap, existingMap);
+});
+
+// ───────────── GSC gerçek arama talebi → marka talebi (#10) ─────────────
+
+test('buildGscFunnelDemand: marka aramaları Karar (decision)\'a düşer + gerçek tık/gösterim toplanır', () => {
+  // Marka adı kategoriyle çakışmamalı: classifyQueryFunnel substring eşler
+  // ("rize çiçek" ⊂ "rize çiçekçi" → kategori yanlışlıkla markaya düşerdi).
+  const searchPerformance = { queries: [
+    { query: 'rize çiçekçi nasıl seçilir', clicks: 2, impressions: 100, position: 8 }, // discovery
+    { query: 'en iyi rize çiçekçi', clicks: 5, impressions: 200, position: 4 },        // evaluation
+    { query: 'Karanfil Çiçek sipariş', clicks: 30, impressions: 300, position: 1 },    // decision (marka)
+    { query: 'karanfilcicek telefon', clicks: 10, impressions: 80, position: 1 },      // decision (domain)
+  ] };
+  const out = buildGscFunnelDemand(searchPerformance, { brandName: 'Karanfil Çiçek', domain: 'karanfilcicek.com' });
+
+  assert.equal(out.totalQueries, 4);
+  assert.equal(out.totalClicks, 47);
+  assert.equal(out.totalImpressions, 680);
+  const decision = out.stages.find((s) => s.stage === 'decision');
+  assert.equal(decision.queryCount, 2); // iki marka/domain araması
+  assert.equal(decision.clicks, 40);
+  assert.equal(decision.impressions, 380);
+  // brandDemand = Karar aşaması (tracked'da boş kalan sinyal, gerçek veriyle dolu)
+  assert.ok(out.brandDemand);
+  assert.equal(out.brandDemand.queryCount, 2);
+  assert.equal(out.brandDemand.clicks, 40);
+});
+
+test('buildGscFunnelDemand: veri yoksa null', () => {
+  assert.equal(buildGscFunnelDemand(null, {}), null);
+  assert.equal(buildGscFunnelDemand({ queries: [] }, {}), null);
+});
+
+test('buildFunnelBreakdown: GSC verisiyle gscDemand dolu + not "Search Console"a işaret eder; veri yoksa "boştur"', () => {
+  const base = { trackedQueries: ['en iyi rize çiçekçi'], brandName: 'Rize Çiçek', domain: 'rizecicek.com' };
+
+  const withGsc = buildFunnelBreakdown({
+    ...base,
+    gscSearchPerformance: { queries: [{ query: 'Rize Çiçek sipariş', clicks: 30, impressions: 300, position: 1 }] },
+  });
+  assert.ok(withGsc.gscDemand);
+  assert.ok(withGsc.gscDemand.brandDemand); // marka talebi gerçek veriyle dolu
+  assert.match(withGsc.note, /Search Console gerçek aramalar/);
+
+  const withoutGsc = buildFunnelBreakdown(base);
+  assert.equal(withoutGsc.gscDemand, null);
+  assert.match(withoutGsc.note, /normalde boştur/);
 });

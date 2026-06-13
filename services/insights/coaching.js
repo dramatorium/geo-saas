@@ -149,6 +149,8 @@ export function buildCitationCoaching({
     funnelMap: tenant?.queryFunnelMap,
     brandName: tenant?.name,
     domain: funnelDomain,
+    // GSC gerçek aramaları → marka talebi (Karar) aşamasını gerçek veriyle doldurur (#10).
+    gscSearchPerformance,
   });
   // CTR-açığı fırsat radarı (#6): GSC searchPerformance varsa "hızlı kazanım"
   // sorgularını skorlar (pozisyon ~5-15 + yüksek gösterim + beklenenin altında CTR).

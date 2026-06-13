@@ -3410,10 +3410,30 @@ function funnelPanelHtml(funnel) {
       ${s.advice ? `<div class="text-[11px] text-cyan-200/90 mt-1.5">→ ${esc(s.advice)}</div>` : ''}
     </div>`;
   }).join('');
+  // Marka talebi (#10): GSC gerçek aramaları huniye göre kırılır → Karar aşaması
+  // (marka talebi) tracked'da boş kalırken gerçek gösterim/tık ile dolar.
+  const gsc = funnel.gscDemand;
+  const fmt = (v) => (Number(v) || 0).toLocaleString('tr-TR');
+  const gscBlock = gsc && Array.isArray(gsc.stages) && gsc.totalImpressions ? `<div class="mt-3 pt-3 border-t border-white/5">
+      <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Gerçek arama talebi · Search Console <span class="text-gray-600 normal-case">(${fmt(gsc.totalImpressions)} gösterim)</span></div>
+      <div class="space-y-1.5">${gsc.stages.map((s) => {
+        const chip = FUNNEL_STAGE_CHIP[s.stage] || FUNNEL_STAGE_CHIP.evaluation;
+        const isBrand = s.stage === 'decision';
+        return `<div class="rounded-lg border ${isBrand ? 'border-emerald-400/30 bg-emerald-500/5' : 'border-white/5 bg-black/20'} px-3 py-2">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span><span class="text-[10px] rounded border px-1.5 py-px ${chip.cls}">${chip.label}</span>${isBrand ? ' <span class="text-[10px] text-emerald-300">marka talebi</span>' : ''} <span class="text-gray-500 text-[11px]">${s.queryCount} sorgu</span></span>
+            <span class="shrink-0 text-[11px]"><span class="text-gray-400">${fmt(s.impressions)} gösterim</span> · <span class="text-cyan-300">${fmt(s.clicks)} tık</span></span>
+          </div>
+          <div class="h-1.5 rounded bg-white/5 overflow-hidden mt-1.5"><div class="h-full ${isBrand ? 'bg-emerald-400/70' : 'bg-violet-400/60'}" style="width:${Math.max(2, Number(s.impressionShare) || 0)}%"></div></div>
+        </div>`;
+      }).join('')}</div>
+    </div>` : '';
+
   return `<div class="mt-4">
     <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Sorgu hunisi · görünürlük aşaması</div>
     <div class="space-y-1.5">${rows}</div>
-    ${funnel.note ? `<div class="text-[10px] text-gray-600 mt-2">${esc(funnel.note)}</div>` : ''}
+    ${funnel.note ? `<div class="text-[10px] text-gray-600 mt-2">${esc(funnel.note.replace(/\*\*/g, ''))}</div>` : ''}
+    ${gscBlock}
   </div>`;
 }
 

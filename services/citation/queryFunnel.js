@@ -179,6 +179,56 @@ function stageTone(avgVisibility, measuredQueries) {
 }
 
 /**
+ * GSC gerçek arama sorgularını huni aşamasına göre kırar — GERÇEK talep sinyali
+ * (clicks/impressions). Marka aramaları brandTokens ile 'decision'a düşer →
+ * tracked'da boş kalan **Karar/marka talebi** aşamasını gerçek veriyle doldurur.
+ * SAF. Veri yoksa null. @returns {{totalQueries,totalClicks,totalImpressions,stages:object[],brandDemand:object|null}|null}
+ */
+export function buildGscFunnelDemand(searchPerformance, { brandName, domain } = {}) {
+  const rows = Array.isArray(searchPerformance?.queries) ? searchPerformance.queries : [];
+  if (!rows.length) return null;
+  const buckets = Object.fromEntries(FUNNEL_STAGE_ORDER.map((s) => [s, { queries: [], clicks: 0, impressions: 0 }]));
+  let totalClicks = 0;
+  let totalImpressions = 0;
+  for (const row of rows) {
+    const query = normalizeQuery(row?.query);
+    if (!query) continue;
+    const clicks = Number(row?.clicks) || 0;
+    const impressions = Number(row?.impressions) || 0;
+    const stage = classifyQueryFunnel(query, { brandName, domain });
+    const bucket = buckets[stage];
+    bucket.queries.push({ query, clicks, impressions, position: Number.isFinite(Number(row?.position)) ? Number(row.position) : null });
+    bucket.clicks += clicks;
+    bucket.impressions += impressions;
+    totalClicks += clicks;
+    totalImpressions += impressions;
+  }
+  const stages = FUNNEL_STAGE_ORDER.map((stage) => {
+    const bucket = buckets[stage];
+    const meta = FUNNEL_STAGES[stage];
+    return {
+      stage,
+      label: meta.label,
+      queryCount: bucket.queries.length,
+      clicks: bucket.clicks,
+      impressions: bucket.impressions,
+      impressionShare: totalImpressions ? Math.round((bucket.impressions / totalImpressions) * 100) : 0,
+      topQueries: bucket.queries.sort((a, b) => b.impressions - a.impressions).slice(0, 6),
+    };
+  });
+  const decision = stages.find((s) => s.stage === 'decision');
+  return {
+    totalQueries: rows.length,
+    totalClicks,
+    totalImpressions,
+    stages,
+    brandDemand: decision && decision.queryCount
+      ? { queryCount: decision.queryCount, clicks: decision.clicks, impressions: decision.impressions, topQueries: decision.topQueries }
+      : null,
+  };
+}
+
+/**
  * Tracked sorgular + per-sorgu tarama istatistiklerinden aşama kırılımı üretir.
  * SAF — kalıcı etiket (funnelMap) varsa onu, yoksa heuristiği kullanır.
  * @param {{trackedQueries?:string[], queryStats?:Array<{query:string,visibilityRate:number,totalRuns:number}>, funnelMap?:object, brandName?:string, domain?:string}} input
@@ -190,6 +240,7 @@ export function buildFunnelBreakdown({
   funnelMap = {},
   brandName,
   domain,
+  gscSearchPerformance = null,
 } = {}) {
   const persisted = funnelMap && typeof funnelMap === 'object' && !Array.isArray(funnelMap) ? funnelMap : {};
   const statsByQuery = new Map();
@@ -243,10 +294,17 @@ export function buildFunnelBreakdown({
     };
   });
 
+  // Marka talebini (Karar) GSC gerçek aramalarından doldur — tracked marka-nötr
+  // olduğu için bu aşama ölçümde boş kalır; gerçek arama verisi dürüstlük notunu kapatır.
+  const gscDemand = buildGscFunnelDemand(gscSearchPerformance, { brandName, domain });
+
   return {
     stages,
     stageByQuery,
-    note: 'Ölçüm sorguları adil benchmark için marka-nötr üretilir; bu yüzden marka aşaması burada normalde boştur. Marka talebini Search Console gerçek aramalarında izleyin.',
+    gscDemand,
+    note: gscDemand
+      ? 'Ölçüm sorguları adil benchmark için marka-nötr; **marka talebi (Karar) aşağıda Search Console gerçek aramalarından** gösteriliyor.'
+      : 'Ölçüm sorguları adil benchmark için marka-nötr üretilir; bu yüzden marka aşaması burada normalde boştur. Marka talebini Search Console gerçek aramalarında izleyin.',
   };
 }
 
@@ -257,5 +315,6 @@ export default {
   heuristicFunnelMap,
   parseFunnelLabels,
   classifyQueriesFunnel,
+  buildGscFunnelDemand,
   buildFunnelBreakdown,
 };

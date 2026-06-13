@@ -303,3 +303,10 @@ test('AI traffic + crawler panels label counts as a lower bound (cache-suppresse
   assert.ok(lowerBoundNotes.length >= 2, 'both AI traffic + crawler panels should carry the lower-bound note');
   assert.match(app, /önbelle/i, 'should explain cache/CDN suppresses the beacon');
 });
+
+test('funnel panel surfaces GSC real-search brand demand (closes empty decision-stage gap, #10)', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /funnel\.gscDemand/, 'funnel panel should read gscDemand');
+  assert.match(app, /Gerçek arama talebi · Search Console/, 'should render the GSC demand section');
+  assert.match(app, /marka talebi/, 'decision stage should be labelled as brand demand');
+});
