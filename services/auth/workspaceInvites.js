@@ -40,9 +40,16 @@ export async function findValidInvite(rawToken, { now = Date.now() } = {}) {
   return { id: invite.id, workspaceId: invite.workspaceId, role: safeRole(invite.role), email: invite.email || null };
 }
 
-/** Daveti kabul edildi olarak işaretler (tek-kullanım). */
-export async function markInviteAccepted(id, { now = Date.now() } = {}) {
-  await prisma.workspaceInvite.update({ where: { id }, data: { acceptedAt: new Date(now) } });
+/**
+ * Daveti ATOMİK olarak sahiplenir (tek-kullanım garantisi). `acceptedAt: null`
+ * koşullu updateMany → yalnız ilk istek count===1 alır; eşzamanlı ikinci istek
+ * 0 alır (TOCTOU kapalı). @returns {Promise<boolean>} sahiplenildi mi.
+ */
+export async function claimInvite(id, { now = Date.now() } = {}) {
+  const res = await prisma.workspaceInvite.updateMany({
+    where: { id, acceptedAt: null }, data: { acceptedAt: new Date(now) },
+  });
+  return res.count === 1;
 }
 
-export default { issueWorkspaceInvite, findValidInvite, markInviteAccepted };
+export default { issueWorkspaceInvite, findValidInvite, claimInvite };

@@ -246,9 +246,12 @@ export async function processCitationScan(job) {
       errors: engineErrors,
     });
     // Observability: operatör/kullanıcı-görünür anomali (panel + portföy + haftalık e-posta).
+    // YALNIZ SON denemede yaz → geçici hatada (retry başarılı olur) yanlış alarm olmaz.
     // Best-effort + deduped (son 6sa'te çözülmemiş anomali varsa tekrar yazma → spam yok).
+    const maxAttempts = (job?.opts && job.opts.attempts) || 1;
+    const isLastAttempt = (job?.attemptsMade ?? 0) >= maxAttempts - 1;
     const anomaly = buildScanFailureAnomaly(enabledEngineIds, incompleteEngines, byEngine);
-    if (anomaly) {
+    if (anomaly && isLastAttempt) {
       try {
         const recent = await prisma.anomalyLog.findFirst({
           where: { tenantId, resolved: false, createdAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) } },

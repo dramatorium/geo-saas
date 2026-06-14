@@ -16,7 +16,7 @@ import {
   hashRefreshToken,
 } from '../services/auth/refreshTokens.js';
 import { sendEmail } from '../services/mailer.js';
-import { issueWorkspaceInvite, findValidInvite, markInviteAccepted } from '../services/auth/workspaceInvites.js';
+import { issueWorkspaceInvite, findValidInvite, claimInvite } from '../services/auth/workspaceInvites.js';
 import logger from '../services/logger.js';
 
 function normalizeEmail(value) {
@@ -224,11 +224,14 @@ export async function acceptWorkspaceInvite(req, res) {
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (existing) throw new AppError('Bu email zaten kayıtlı.', 409);
 
+  // Daveti ATOMİK sahiplen (tek-kullanım); kullanıcı OLUŞTURMADAN önce → race kapalı.
+  const claimed = await claimInvite(invite.id);
+  if (!claimed) throw new AppError('Davet az önce kullanıldı.', 409, { code: 'INVITE_USED' });
+
   const hash = await bcrypt.hash(password, env.BCRYPT_COST);
   const user = await prisma.user.create({
     data: { email, password: hash, role: 'CLIENT', workspaceId: invite.workspaceId, emailVerifiedAt: new Date() },
   });
-  await markInviteAccepted(invite.id);
 
   const tokenJwt = signToken(user);
   const { rawToken: refreshToken } = await issueRefreshToken(user.id);
