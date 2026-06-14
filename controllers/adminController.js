@@ -179,6 +179,21 @@ export async function getAdminOverview(req, res) {
   });
   const duplicateUrlGroups = findCrossWorkspaceDuplicates(allTenantHosts);
 
+  // Veri sağlığı (data health): retention/sweep'in birikim bırakıp bırakmadığını +
+  // tutarlılık sinyallerini gösterir. Hepsi >0 ise bakım gerekebilir.
+  const healthNow = Date.now();
+  const [staleReservations, expiredInvites, expiredReports] = await Promise.all([
+    prisma.usageReservation.count({ where: { status: 'RESERVED', createdAt: { lt: new Date(healthNow - 6 * 60 * 60 * 1000) } } }),
+    prisma.workspaceInvite.count({ where: { acceptedAt: null, expiresAt: { lt: new Date(healthNow) } } }),
+    prisma.sharedReport.count({ where: { expiresAt: { lt: new Date(healthNow) } } }),
+  ]);
+  const dataHealth = {
+    staleReservations,      // >6sa RESERVED (sweep sızıntısı şüphesi)
+    expiredInvites,         // süresi dolmuş kullanılmamış davet (retention birikimi)
+    expiredReports,         // süresi dolmuş paylaşılan rapor (retention birikimi)
+    duplicateGroups: duplicateUrlGroups.length,
+  };
+
   res.status(200).json({
     error: false,
     stats: {
@@ -203,6 +218,7 @@ export async function getAdminOverview(req, res) {
       .map(({ selfMentions, ...scan }) => scan),
     recentUsage,
     duplicateUrlGroups,
+    dataHealth,
   });
 }
 

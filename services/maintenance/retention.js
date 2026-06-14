@@ -69,7 +69,7 @@ async function pruneOldUsageEvents(cutoff, prismaClient) {
  * Tüm saklama temizliğini çalıştırır. Pencereler/keepN enjekte edilebilir
  * (env testte donuk). Tek hata diğer tabloları engellemez (her biri ayrı yakalanır);
  * özet sayaçları döner.
- * @returns {Promise<{referralDeleted,aiCrawlDeleted,serpRankDeleted,technicalCrawlDeleted,citationMetricDeleted,usageEventDeleted,usageReservationDeleted,errors:string[]}>}
+ * @returns {Promise<{referralDeleted,aiCrawlDeleted,serpRankDeleted,technicalCrawlDeleted,citationMetricDeleted,usageEventDeleted,usageReservationDeleted,workspaceInviteDeleted,sharedReportDeleted,errors:string[]}>}
  */
 export async function runRetention({
   now = Date.now(),
@@ -88,6 +88,8 @@ export async function runRetention({
     citationMetricDeleted: 0,
     usageEventDeleted: 0,
     usageReservationDeleted: 0,
+    workspaceInviteDeleted: 0,
+    sharedReportDeleted: 0,
     errors: [],
   };
 
@@ -118,6 +120,16 @@ export async function runRetention({
         where: { status: { in: ['CONSUMED', 'RELEASED'] }, createdAt: { lt: ageCutoff(now, usageDays) } },
       });
       out.usageReservationDeleted = r.count;
+    }],
+    ['workspaceInvite', async () => {
+      // Süresi dolmuş davetler (kullanılmış veya kullanılmamış) → birikmesin.
+      const r = await prismaClient.workspaceInvite.deleteMany({ where: { expiresAt: { lt: new Date(now) } } });
+      out.workspaceInviteDeleted = r.count;
+    }],
+    ['sharedReport', async () => {
+      // Süresi dolmuş paylaşılan raporlar (anonim lead-magnet dahil; expiresAt'lı olanlar).
+      const r = await prismaClient.sharedReport.deleteMany({ where: { expiresAt: { lt: new Date(now) } } });
+      out.sharedReportDeleted = r.count;
     }],
   ];
 

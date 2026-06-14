@@ -1708,6 +1708,21 @@ function adminWorkspaces(workspaces = []) {
   </div>`;
 }
 
+function adminDataHealth(h = {}) {
+  const items = [
+    ['Stale rezervasyon (>6sa)', h.staleReservations],
+    ['Süresi dolmuş davet', h.expiredInvites],
+    ['Süresi dolmuş rapor', h.expiredReports],
+    ['Cross-WS duplicate', h.duplicateGroups],
+  ];
+  return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    ${items.map(([label, n]) => `<div class="rounded-lg px-3 py-2 ${(n || 0) > 0 ? 'bg-amber-500/10 text-amber-200' : 'bg-black/20 text-gray-400'}">
+      <div class="text-lg font-bold">${esc(n ?? 0)}</div><div class="text-[11px]">${esc(label)}</div>
+    </div>`).join('')}
+  </div>
+  <div class="text-[11px] text-gray-500 mt-2">Hepsi 0 = sağlıklı. Haftalık retention/sweep çalışınca düşer; sürekli yüksekse bakım gerekir.</div>`;
+}
+
 function adminDuplicates(groups = []) {
   if (!groups.length) return '<div class="text-sm text-gray-500 py-6">Duplicate yok.</div>';
   return `<div class="space-y-3">
@@ -1955,6 +1970,7 @@ async function renderAdmin() {
     </div>
 
     <div class="space-y-6">
+      ${adminSection('Veri sağlığı', 'Retention/sweep birikimi + tutarlılık sinyalleri', adminDataHealth(data.dataHealth || {}))}
       ${adminSection('Tüm workspace’ler', 'Plan değişikliği ve kullanım görünümü', adminWorkspaces(data.workspaces || []))}
       ${(data.duplicateUrlGroups || []).length ? adminSection('⚠️ Cross-workspace duplicate site', 'Aynı site birden fazla workspace’te onboard edilmiş — metrik/proof parçalanır', adminDuplicates(data.duplicateUrlGroups)) : ''}
       <div class="grid xl:grid-cols-2 gap-6">

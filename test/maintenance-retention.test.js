@@ -57,6 +57,24 @@ test('runRetention: beacon/SERP/teknik crawl yaşa göre, CitationMetric en yeni
   assert.equal(prisma.citationMetric.rows.filter((r) => r.tenantId === T2).length, 2);
 });
 
+test('runRetention: süresi dolmuş davet + paylaşılan rapor silinir, taze olanlar korunur', async () => {
+  const past = new Date(now - DAY);
+  const future = new Date(now + DAY);
+  prisma.__seed('workspaceInvite', [
+    { id: 'inv-old', workspaceId: 'w', tokenHash: 'h1', role: 'CLIENT', expiresAt: past },
+    { id: 'inv-new', workspaceId: 'w', tokenHash: 'h2', role: 'CLIENT', expiresAt: future },
+  ]);
+  prisma.__seed('sharedReport', [
+    { id: 'sr-old', token: 'tk1', tenantId: null, data: {}, expiresAt: past },
+    { id: 'sr-new', token: 'tk2', tenantId: null, data: {}, expiresAt: future },
+  ]);
+  const out = await runRetention({ now, metricKeep: 200 });
+  assert.equal(out.workspaceInviteDeleted, 1);
+  assert.equal(out.sharedReportDeleted, 1);
+  assert.ok(prisma.workspaceInvite.rows.find((r) => r.id === 'inv-new'));
+  assert.ok(prisma.sharedReport.rows.find((r) => r.id === 'sr-new'));
+});
+
 test('runRetention: CitationMetric keepN altındaki tenant dokunulmaz', async () => {
   for (let d = 1; d <= 3; d += 1) await prisma.citationMetric.create({ data: { tenantId: T, score: d, scannedAt: ago(d) } });
   const out = await runRetention({ now, metricKeep: 200 });
@@ -76,6 +94,8 @@ test('runRetention: bir tablo hatası diğerlerini engellemez (izolasyon + error
     citationMetric: prisma.citationMetric,
     usageEvent: prisma.usageEvent,
     usageReservation: prisma.usageReservation,
+    workspaceInvite: prisma.workspaceInvite,
+    sharedReport: prisma.sharedReport,
   };
 
   const out = await runRetention({ now, beaconDays: 180, crawlDays: 365, metricKeep: 200, prismaClient: throwingClient });
