@@ -3,6 +3,7 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { extractSiteContent } from '../boost/semanticExtractor.js';
 import { latestCompleteMetric } from '../citation/measurement.js';
 import { buildSourceGapAnalysis } from '../citation/sourceGap.js';
+import { classifyQueryFunnel } from '../citation/queryFunnel.js';
 import { generate } from '../llm/generate.js';
 import logger from '../logger.js';
 
@@ -46,6 +47,48 @@ function headingBlock(text, level = 2) {
   return `<!-- wp:heading {"level":${level}} -->\n<h${level}>${escapeHtml(text)}</h${level}>\n<!-- /wp:heading -->`;
 }
 
+// B2 — karşılaştırma tablosu: AI motorları tabloyu düz metinden daha güvenilir çıkarır.
+function tableBlock(headers, rows) {
+  const head = `<tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
+  const body = rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('');
+  return `<!-- wp:table -->\n<figure class="wp-block-table"><table><thead>${head}</thead><tbody>${body}</tbody></table></figure>\n<!-- /wp:table -->`;
+}
+
+// İçeriğe gömülü JSON-LD (yayınlanınca sayfa gövdesinde; AI/Google okur).
+function jsonLdBlock(obj) {
+  return `<!-- wp:html -->\n<script type="application/ld+json">${JSON.stringify(obj)}</script>\n<!-- /wp:html -->`;
+}
+
+const COMPARISON_STAGES = new Set(['evaluation', 'decision']);
+
+/**
+ * GERÇEK `tenant.services` (≥2, adlı) → karşılaştırma tablosu + ItemList şema.
+ * UYDURMA YOK: yalnız kullanıcının girdiği hizmet ad/açıklamaları; yetersizse null.
+ * @returns {{title,columns,rows,itemList}|null}
+ */
+export function buildServiceComparison(tenant) {
+  const services = asArray(tenant?.services)
+    .map((s) => ({ name: cleanText(s?.name, 120), description: cleanText(s?.description, 300) }))
+    .filter((s) => s.name)
+    .slice(0, 8);
+  if (services.length < 2) return null;
+  return {
+    title: 'Hizmet karşılaştırması',
+    columns: ['Hizmet', 'Kapsam'],
+    rows: services.map((s) => [s.name, s.description || '—']),
+    itemList: {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      itemListElement: services.map((s, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: s.name,
+        ...(s.description ? { description: s.description } : {}),
+      })),
+    },
+  };
+}
+
 export function renderContentDraftHtml(draft) {
   const blocks = [
     headingBlock(draft.h2),
@@ -54,6 +97,14 @@ export function renderContentDraftHtml(draft) {
 
   if (draft.serviceScope) {
     blocks.push(headingBlock('Hizmet kapsamı'), paragraphBlock(draft.serviceScope));
+  }
+
+  if (draft.comparison) {
+    blocks.push(
+      headingBlock(draft.comparison.title),
+      tableBlock(draft.comparison.columns, draft.comparison.rows),
+      jsonLdBlock(draft.comparison.itemList),
+    );
   }
 
   if (draft.faqItems.length) {
@@ -200,11 +251,11 @@ function sanitizeFaqs(value) {
     .slice(0, 5);
 }
 
-function sanitizeGeneratedDraft(raw, requested, tenantUrl) {
-  const targetPage = sameSiteUrl(requested.targetPage, tenantUrl, tenantUrl);
+function sanitizeGeneratedDraft(raw, requested, tenant) {
+  const tenantUrl = tenant?.url || tenant; // geriye uyumlu: url string da kabul
   const draft = {
     targetQuery: requested.query,
-    targetPage,
+    targetPage: sameSiteUrl(requested.targetPage, tenantUrl, tenantUrl),
     title: cleanText(raw?.title, 180) || cleanText(raw?.h2, 180) || requested.query,
     h2: cleanText(raw?.h2, 180),
     shortAnswer: cleanText(raw?.shortAnswer, 1200),
@@ -213,6 +264,15 @@ function sanitizeGeneratedDraft(raw, requested, tenantUrl) {
   };
   if (!draft.h2 || !draft.shortAnswer) {
     throw new AppError(`"${requested.query}" için H2 veya kısa cevap üretilemedi.`, 502);
+  }
+  // B2 — karar/değerlendirme aşamasındaki sorgularda GERÇEK hizmetlerden karşılaştırma
+  // tablosu + ItemList şema ekle (uydurma yok; tenant objesi + ≥2 hizmet gerekir).
+  if (tenant && typeof tenant === 'object') {
+    const stage = classifyQueryFunnel(requested.query, { brandName: tenant.name });
+    if (COMPARISON_STAGES.has(stage)) {
+      const comparison = buildServiceComparison(tenant);
+      if (comparison) draft.comparison = comparison;
+    }
   }
   draft.contentHtml = renderContentDraftHtml(draft);
   return draft;
@@ -230,6 +290,7 @@ function publicDraft(draft, { includeContent = true } = {}) {
     shortAnswer: draft.shortAnswer,
     serviceScope: draft.serviceScope,
     faqItems: asArray(draft.faqItems),
+    comparison: draft.comparison || null,
     ...(includeContent ? { contentHtml: draft.contentHtml } : {}),
     evidence: draft.evidence || null,
     approvedAt: draft.approvedAt || null,
@@ -327,7 +388,7 @@ export async function generateTenantContentDrafts(tenantId, {
   const drafts = requested.map((item, index) => {
     const raw = generatedByQuery.get(normalizeQuery(item.query)) || generated[index];
     if (!raw) throw new AppError(`"${item.query}" için içerik taslağı üretilemedi.`, 502);
-    return sanitizeGeneratedDraft(raw, item, tenant.url);
+    return sanitizeGeneratedDraft(raw, item, tenant);
   });
 
   const baseEvidence = {

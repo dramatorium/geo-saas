@@ -12,6 +12,7 @@ import { safeGet } from '../ssrfGuard.js';
 import { analyzeOnPageSeo } from '../seo/onPageAudit.js';
 import { analyzeGeoTechniques } from '../seo/geoTechniques.js';
 import { getTechnicalCrawlHistory } from '../seo/technicalCrawl.js';
+import { buildFreshnessAlerts } from './freshness.js';
 
 const MAX_ITEMS = 20;
 
@@ -26,7 +27,7 @@ function esc(value) {
  * `crawl` = TechnicalCrawl satırı (results) veya results nesnesi. `audit` = analyzeOnPageSeo çıktısı.
  * @returns {Array<{type,severity,title,detail,items:string[]}>}
  */
-export function buildTechnicalFixSuggestions({ crawl = null, audit = null, geo = null } = {}) {
+export function buildTechnicalFixSuggestions({ crawl = null, audit = null, geo = null, freshness = null } = {}) {
   const r = (crawl && crawl.results) ? crawl.results : (crawl && crawl.brokenLinks ? crawl : {});
   const broken = Array.isArray(r.brokenLinks) ? r.brokenLinks : [];
   const redirects = Array.isArray(r.redirectChains) ? r.redirectChains : [];
@@ -52,6 +53,16 @@ export function buildTechnicalFixSuggestions({ crawl = null, audit = null, geo =
     if (c.status === 'critical' || c.status === 'warning') {
       out.push({ type: `onpage_${c.key}`, severity: c.status, title: c.label, detail: c.fix || c.detail || '', items: [] });
     }
+  }
+  // İçerik tazeliği (B3): çeyrekten eski yayınlar AI alıntısını ~3× hızlı kaybeder → yenile görevi.
+  if (freshness && freshness.staleCount) {
+    out.push({
+      type: 'freshness', severity: 'warning',
+      title: `${freshness.staleCount} sayfa tazelik güncellemesi bekliyor`,
+      detail: `${freshness.staleDays}+ gündür güncellenmemiş yayınlar AI alıntısını hızlı kaybeder. İçeriği güncel bilgiyle yenileyip tarihi tazeleyin (yeni veri/istatistik ekleyin, uydurmayın).`,
+      items: (Array.isArray(freshness.items) ? freshness.items : []).slice(0, MAX_ITEMS)
+        .map((it) => `${it.title}${it.wpUrl ? ` (${it.wpUrl})` : ''} — ${it.ageDays} gündür güncellenmedi`),
+    });
   }
   // GEO içerik teknikleri (Princeton, T1.2): eksik kaynak/istatistik/alıntı/SSS → düzeltme görevi.
   if (geo && Array.isArray(geo.recommendations) && geo.recommendations.length) {
@@ -85,6 +96,13 @@ export async function assembleTechnicalFix(tenantId, { getFn } = {}) {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true, url: true } });
   if (!tenant) return { skipped: true, reason: 'no_tenant' };
   const [crawl] = await getTechnicalCrawlHistory(tenantId, { limit: 1 });
+  // İçerik tazeliği (B3): yayınlanmış taslaklardan bayatlayanları "yenile" görevine çevir.
+  const publishedDrafts = await prisma.contentDraft.findMany({
+    where: { tenantId, status: 'PUBLISHED' },
+    select: { id: true, title: true, targetQuery: true, wpUrl: true, publishedAt: true, status: true },
+    take: 100,
+  });
+  const freshness = buildFreshnessAlerts({ contentDrafts: publishedDrafts });
   let audit = null;
   let geo = null;
   try {
@@ -93,8 +111,8 @@ export async function assembleTechnicalFix(tenantId, { getFn } = {}) {
     else if (tenant.url) { const res = await safeGet(tenant.url, { timeout: 8000, maxContentLength: 2 * 1024 * 1024 }); html = typeof res?.data === 'string' ? res.data : ''; }
     if (html) { audit = analyzeOnPageSeo(html, { url: tenant.url }); geo = analyzeGeoTechniques(html); }
   } catch { /* audit best-effort — yoksa yalnız crawl bulguları */ }
-  const suggestions = buildTechnicalFixSuggestions({ crawl, audit, geo });
-  return { skipped: false, tenant, suggestions, hasCrawl: Boolean(crawl) };
+  const suggestions = buildTechnicalFixSuggestions({ crawl, audit, geo, freshness });
+  return { skipped: false, tenant, suggestions, hasCrawl: Boolean(crawl), freshness };
 }
 
 export default { buildTechnicalFixSuggestions, buildTechnicalFixHtml, assembleTechnicalFix };

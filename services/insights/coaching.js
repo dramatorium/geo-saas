@@ -1,6 +1,7 @@
 import env from '../../config/env.js';
 import { buildSourceGapAnalysis, sourceDomain } from '../citation/sourceGap.js';
 import { buildOffSiteStrategy } from '../citation/offSiteSources.js';
+import { buildVolumeIndex, estimateVolume, rankQueriesByRoi } from './queryVolume.js';
 import { buildFunnelBreakdown } from '../citation/queryFunnel.js';
 import { buildCtrOpportunities } from '../gsc/opportunity.js';
 
@@ -164,6 +165,13 @@ export function buildCitationCoaching({
   // sorgularını skorlar (pozisyon ~5-15 + yüksek gösterim + beklenenin altında CTR).
   // GSC bağlı değilse boş → aksiyon/blok üretilmez (tamamen sessiz).
   const googleOpportunity = buildCtrOpportunities(gscSearchPerformance);
+  // B1 — sorgu hacmi proxy'si (GSC gösterimi): aksiyonları ROI = hacim × boşluk ile
+  // önceliklendir. GSC bağlı değilse index boş → estVolume null, roiPriority boş (sessiz).
+  const volumeIndex = buildVolumeIndex(gscSearchPerformance);
+  const roiPriority = rankQueriesByRoi(
+    failingQueries.map((item) => ({ query: item.query, visibilityRate: item.visibilityRate })),
+    volumeIndex,
+  ).filter((item) => item.estVolume != null).slice(0, 6);
   const reasons = [];
   const actions = [];
 
@@ -481,7 +489,9 @@ export function buildCitationCoaching({
       totalRuns: item.totalRuns,
       topCompetitors: item.topCompetitors,
       funnelStage: funnel.stageByQuery[item.query] || null,
+      estVolume: estimateVolume(item.query, volumeIndex), // tahmini hacim (GSC proxy); yoksa null
     })),
+    roiPriority,
     winningQueries: winningQueries.map((item) => ({
       query: item.query,
       score: item.score,

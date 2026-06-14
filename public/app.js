@@ -2957,6 +2957,7 @@ async function renderTenant(id) {
     </div>
 
     <div class="tenant-tab hidden" data-tab-panel="content">
+      ${freshnessPanel(insights?.freshnessAlerts)}
       ${contentDraftPanel(insights?.contentDrafts)}
       <div id="boostHistoryPanel"></div>
     </div>
@@ -3880,6 +3881,28 @@ function offSitePanel(strategy) {
   </section>`;
 }
 
+// B3 — içerik tazelik çürümesi: bayatlamış yayınları "yenile" uyarısı olarak göster.
+function freshnessPanel(fresh) {
+  const items = Array.isArray(fresh?.items) ? fresh.items : [];
+  if (!items.length) return '';
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-amber-400/20">
+    <div class="flex items-start justify-between gap-3 mb-2">
+      <div>
+        <div class="text-sm font-semibold text-amber-200">🕒 İçerik tazeliği</div>
+        <div class="text-xs text-gray-500 mt-1">${num(fresh.staleDays)}+ gündür güncellenmemiş yayınlar. Çeyrekte güncellenmeyen sayfalar AI alıntısını ~3× hızlı kaybeder — güncel bilgiyle yenileyin (tarih + yeni veri, uydurmadan).</div>
+      </div>
+      <span class="text-[11px] rounded bg-amber-500/10 text-amber-300 px-2 py-1 whitespace-nowrap">${num(fresh.staleCount)} sayfa</span>
+    </div>
+    <div class="space-y-1.5">
+      ${items.map((it) => `<div class="flex items-center justify-between gap-3 text-xs bg-white/5 rounded px-3 py-2">
+        <span class="text-gray-300 truncate">${it.wpUrl ? `<a href="${esc(it.wpUrl)}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-cyan-200">${esc(it.title)}</a>` : esc(it.title)}</span>
+        <span class="text-amber-300/80 shrink-0">${num(it.ageDays)} gün</span>
+      </div>`).join('')}
+    </div>
+    <div class="text-[10px] text-gray-600 mt-2">ADMIN "WP'ye düzeltme taslağı gönder" akışı bu sayfaları "yenile" görevine ekler.</div>
+  </section>`;
+}
+
 function contentDraftPanel(contentDrafts) {
   const drafts = Array.isArray(contentDrafts)
     ? contentDrafts.filter((draft) => draft.status !== 'ARCHIVED').slice(0, 8)
@@ -4105,8 +4128,22 @@ function coachingPanel(coaching) {
         <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">En zayıf sorgular</div>
         <div class="space-y-1.5">
           ${failing.slice(0, 4).map((item) => `<div class="flex items-center justify-between gap-3 text-xs">
-            <span class="text-gray-300 truncate">${esc(item.query)}${funnelStageChip(item.funnelStage)}</span>
+            <span class="text-gray-300 truncate">${esc(item.query)}${funnelStageChip(item.funnelStage)}${item.estVolume != null ? ` <span class="text-[10px] text-cyan-300/80" title="GSC arama gösterimi — hacim proxy'si">~${num(item.estVolume)} gösterim</span>` : ''}</span>
             <span class="text-red-300 shrink-0">%${Math.round(item.score || 0)}</span>
+          </div>`).join('')}
+        </div>
+      </div>`
+    : '';
+
+  // B1 — ROI önceliği: tahmini hacim (GSC proxy) × görünürlük boşluğu ile sıralı sorgular.
+  const roi = Array.isArray(coaching.roiPriority) ? coaching.roiPriority : [];
+  const roiBlock = roi.length
+    ? `<div class="mt-4">
+        <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">ROI önceliği <span class="text-gray-600 normal-case">· tahmini hacim (GSC proxy) × boşluk</span></div>
+        <div class="space-y-1">
+          ${roi.map((r) => `<div class="flex items-center justify-between gap-3 text-[11px] bg-white/5 rounded px-2 py-1">
+            <span class="text-gray-300 truncate">${esc(r.query)}</span>
+            <span class="text-cyan-300 shrink-0">~${num(r.estVolume)} gösterim · ROI ${num(r.roiScore)}</span>
           </div>`).join('')}
         </div>
       </div>`
@@ -4174,6 +4211,7 @@ function coachingPanel(coaching) {
       </div>
       <div class="space-y-2">${reasonCards}</div>
       ${failingRows}
+      ${roiBlock}
       ${funnelSection}
     </div>
     <div class="glass rounded-2xl p-5">

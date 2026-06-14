@@ -15,18 +15,18 @@
   (oran/gelir/tür/motor) + WP v1.10.0 (çerez-atıflı; WooCommerce + CF7/WPForms/Gravity +
   tel/mailto; edge anahtarı admin-ajax ile istemciden gizli). Panelde "💰 dönüşümler".
 
-## ⏳ Tier B — sıradaki (güçlü, farklılaştırıcı)
-- **B1 — Sorgu hacmi tahmini (dürüst proxy) + ROI-sıralı aksiyon.** Profound'un amiral
-  özelliği "Prompt Volumes" tescilli veri; biz UYDURAMAYIZ ama **GSC arama hacmi (zaten
-  entegre) + keyword** ile tahmini hacim ver, boost/içeriği (hacim × alıntı-boşluğu) ile
-  sırala. "tahmini (GSC proxy)" diye açık etiketle. Veri temeli: GSC entegrasyonu hazır.
-- **B2 — Karşılaştırma tablosu içeriği + Table/ItemList şeması.** AI tabloları düz metinden
-  daha güvenilir çıkarır; karar/comparison sorguları paranın olduğu yer. İçerik taslağı
-  üreticisini gerçek hizmet/özelliklerden tablo + yapısal veri üretecek şekilde genişlet
-  (query-funnel'da decision aşaması zaten var). Uydurma yok (yalnız gerçek nitelik).
-- **B3 — İçerik tazelik çürümesi alarmı.** Çeyrekte güncellenmeyen sayfa alıntıyı 3× hızlı
-  kaybeder. `dateModified` + içerik-monitör var; proaktif çürüme ALARMI yok → N aydır
-  güncellenmemiş sayfaları işaretle, WP düzeltme köprüsüyle "yenile" görevi.
+## ✅ Tier B — yapıldı (2026-06-15)
+- **B1 — Sorgu hacmi proxy (GSC) + ROI-sıralı aksiyon.** `services/insights/queryVolume.js`
+  (`buildVolumeIndex`/`estimateVolume`/`rankQueriesByRoi`): GSC arama gösterimini (impressions)
+  hacim vekili alır, ROI = hacim × görünürlük-boşluğu ile sıralar. coaching → failingQueries'e
+  `estVolume` + `roiPriority`; panelde "tahmini hacim (GSC proxy)" + ROI. Uydurma yok (yoksa
+  null/`volumeSource:'none'`). `query-volume.test.js`.
+- **B2 — Karşılaştırma tablosu + ItemList şema.** contentDrafts: decision/evaluation sorgularında
+  GERÇEK `tenant.services` (≥2) → `wp:table` + gömülü `ItemList` JSON-LD (`buildServiceComparison`,
+  `classifyQueryFunnel` gating). Yetersizse basmaz (uydurma yok). `content-comparison.test.js`.
+- **B3 — İçerik tazelik çürümesi alarmı.** `services/content/freshness.js` `buildFreshnessAlerts`:
+  yayınlanmış ama `staleDays`(90)+ güncellenmemiş sayfaları işaretler → getInsights `freshnessAlerts`
+  + panel; technicalFix'e `freshness` görev tipi (WP "yenile" köprüsü). `content-freshness.test.js`.
 
 ## 🔭 Tier C — değerli, düşük öncelik
 - **C1 — Motor genişletme:** Google AI Mode (AI Overviews'tan ayrı konuşma yüzeyi) + Grok/

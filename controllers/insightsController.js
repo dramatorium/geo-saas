@@ -28,6 +28,7 @@ import {
   generateTenantContentDrafts,
   listTenantContentDrafts,
 } from '../services/content/contentDrafts.js';
+import { buildFreshnessAlerts } from '../services/content/freshness.js';
 import {
   getWordpressConnection,
   connectWordpress,
@@ -566,6 +567,8 @@ export async function getInsights(req, res) {
     confidence: latestMetric?.selfMentions?.confidence || null,
     coaching,
     contentDrafts,
+    // B3 — içerik tazelik çürümesi: yayınlanmış ama bayatlamış sayfalar (yenile uyarısı).
+    freshnessAlerts: buildFreshnessAlerts({ contentDrafts }),
     timeline,
   });
 }
