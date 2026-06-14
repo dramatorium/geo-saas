@@ -138,6 +138,8 @@ console.log("ok"); process.exit(0);' </dev/null
 ## 10) Hemen sıradaki iş
 Güvenlik/altyapı backlog'u **tamamen kapandı** (#1–#16 + ekstralar, hepsi canlı). Teknik derinlik yeterli.
 
+> 📋 **Önceliklendirilmiş geliştirme listesi: `GELISTIRILECEKLER.md`** (2026-06-14, kaldıraca göre; Tier 1 = ticari kama: white-label rapor, ajans portföy panosu, lead-magnet, kanıt kartı). Önerilen başlangıç: white-label rapor (#13'e marka+logo).
+
 **ASIL ODAK: TİCARİ DARBOĞAZ (bkz. §7).** Sıra:
 1. **Self-pilot verdict'ine bak (~21 Haz+)** — "test" tenant boost `cmqb89c90` (bkz. §7): VERIFIED/flat/worse? Önce/sonra (baseline ≈ %32). Proof döngüsünün İLK KEZ kapanması. **Pozitifse** → #13 paylaşılabilir rapor → ajans outreach; **düzse/negatifse** → merkezi hipotez (GEO ölçülebilir uplift) konuşuyordur — şimdi öğrenmek bir satır backend'den kıymetli. Önce/sonra okumayı VPS'te `runTenantBoostVerification(cmqb88huy...)` ya da read-only boostRun sorgusuyla yap.
 2. Sonuç varsa → **#13 paylaşılabilir rapor** ile somut kanıt belgesi üret → **ajans kanalı outreach** (Türkçe e-posta/DM şablonu + one-pager). Çoğu sizin işiniz; kod sadece kolaylaştırır.
