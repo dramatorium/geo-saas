@@ -207,6 +207,7 @@
           </div>
           <p id="audit-meta" class="text-[11px] text-slate-500 mt-5"></p>
           <p id="share-link" class="text-[12px] mt-3 hidden"></p>
+          <div id="geo-tech-block" class="hidden mt-4 rounded-lg border border-white/10 bg-white/[0.02] p-3"></div>
           <p class="text-[11px] text-amber-300/80 mt-2">
             ⓘ Bu teknik bir <b>hazırlık</b> skorudur — sitenin AI'a ne kadar hazır olduğunu ölçer,
             gerçek AI görünürlük yüzdesi değildir.
@@ -371,6 +372,22 @@
         setKpi('fluff', report.kpis.semanticFluffDensity);
       }
 
+      function renderGeoTech(gt) {
+        const block = document.getElementById('geo-tech-block');
+        if (!block) return;
+        if (!gt || !gt.signals) { block.classList.add('hidden'); return; }
+        const s = gt.signals;
+        const row = (ok, label) => '<span class="text-xs ' + (ok ? 'text-emerald-300' : 'text-red-300') + '">' + (ok ? '✓' : '✕') + ' ' + label + '</span>';
+        const recs = (gt.recommendations || []).map((r) => '<li class="text-[11px] text-slate-400">→ ' + esc(r) + '</li>').join('');
+        const badgeCls = gt.grade === 'good' ? 'bg-emerald-500/10 text-emerald-300' : gt.grade === 'warning' ? 'bg-amber-500/10 text-amber-300' : 'bg-red-500/10 text-red-300';
+        block.innerHTML = '<div class="flex items-center justify-between mb-2"><span class="text-sm font-semibold text-slate-200">GEO içerik teknikleri</span>'
+          + '<span class="text-xs font-mono rounded px-2 py-1 ' + badgeCls + '">' + (Math.round(Number(gt.score) || 0)) + '/100</span></div>'
+          + '<div class="flex flex-wrap gap-3 mb-2">' + row(s.citations, 'Kaynak') + row(s.statistics, 'İstatistik') + row(s.quotations, 'Alıntı') + row(s.faq, 'SSS') + '</div>'
+          + (recs ? '<ul class="space-y-1">' + recs + '</ul>' : '')
+          + '<p class="text-[10px] text-slate-600 mt-2">AI görünürlüğünü en çok artıran içerik teknikleri (Princeton GEO çalışması).</p>';
+        block.classList.remove('hidden');
+      }
+
       function renderSeo(seo) {
         const block = document.getElementById('seo-block');
         if (!block) return;
@@ -425,6 +442,7 @@
           }
           renderScore(data.report, data.fetched);
           renderSeo(data.seo);
+          renderGeoTech(data.geoTechniques);
           const schema = data.report.schemaAssessment;
           const schemaNote = schema?.expectedType
             ? ' Beklenen sektör şeması: ' + schema.expectedType + (schema.matchedType ? ' · bulunan: ' + schema.matchedType : ' · bulunamadı')

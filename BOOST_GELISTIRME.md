@@ -1,0 +1,61 @@
+# BOOST GELİŞTİRME LİSTESİ — AI alıntısını artıracak eklentiler
+
+> 2026-06-14. İnternet taraması + Princeton GEO çalışması (2023) + 2026 sektör pratiğine
+> dayalı. **Mevcut boost:** page-type-aware JSON-LD + semantik llms.txt + içerik taslakları
+> (FAQ/hizmet) + sameAs + Google yorumları + tek-tık deploy + 7g önce/sonra doğrulama.
+> Kaynaklar en altta.
+
+## 🔬 Araştırmanın söylediği (kanıtlı, en yüksek ROI)
+Princeton "GEO" çalışması 10.000 sorguda test etti — AI görünürlüğünü en çok artıran teknikler:
+- **Kaynak gösterme (cite sources):** düşük-sıralı sayfalarda **+%115**, genel +%30-40
+- **İstatistik ekleme:** **+%41**
+- **Alıntı ekleme:** **+%28**
+- **Akıcılık (fluency) + istatistik** kombinasyonu tek tekniği geçer
+- Tipik kazanım **4-8 haftada** ölçülebilir hale geliyor
+
+llms.txt gerçeği (2026): ~%10 adopsiyon; **büyük motorlar (OpenAI/Google/Anthropic/Perplexity)
+henüz prodüksiyonda OKUMUYOR** → ama IDE ajanları (Cursor/Claude/Copilot) + MCP okuyor.
+**Sonuç: per-page schema.org, llms.txt'ten daha etkili** — ikisi birlikte en iyi temel.
+
+## ✅ Bu turda eklendi
+- **GEO içerik-tekniği analizörü** (`services/seo/geoTechniques.js`): sayfada kaynak/istatistik/
+  alıntı/SSS sinyallerini tespit eder + eksikleri Princeton-etkisiyle önerir. Public `/api/audit`
+  yanıtına + landing free-scan'e bağlı. (Boost'un kanıt-temelli yönlendirme katmanı.)
+
+## Tier 1 — Princeton tekniklerini boost'a göm (en yüksek kanıtlı ROI)
+1. **Taslaklara otomatik istatistik/kaynak/alıntı enjeksiyonu** — boost'un ürettiği FAQ/hizmet
+   taslakları düz; üretim prompt'una "doğrulanmış sayı + adlı kaynak + alıntı ekle" kuralı koy
+   (UYDURMADAN: tenant'ın gerçek verisi + güvenilir dış kaynak). En yüksek ROI eklenti.
+2. **geoTechniques → düzeltme köprüsü** — deploy sonrası tenant sayfasını analiz et; teknik
+   eksikse mevcut "teknik düzeltme → WP draft" köprüsüne (#14) ekle (tek-tık aksiyon).
+3. **GEO-teknik skoru panel + paylaşılabilir raporda** — şu an public audit'te; tenant paneline
+   + #13 rapora da koy (ajans satış kozunu kanıt-temelli güçlendirir).
+
+## Tier 2 — Motor-özel optimizasyon (2026 pratiği)
+4. **ChatGPT:** taslaklarda net H2/H3 hiyerarşisi + paragraf başına yüksek bilgi yoğunluğu.
+5. **Perplexity (tazelik):** JSON-LD `dateModified` + llms.txt "son güncelleme" + içerik-tazeleme
+   hatırlatması (Perplexity güncel içeriği belirgin tercih ediyor).
+6. **Gemini/AI Overviews:** organik temel şart — düşük SERP rank'te "önce klasik SEO" uyarısı
+   (SERP rank zaten ölçülüyor).
+
+## Tier 3 — Yapısal derinlik (per-page schema > llms.txt)
+7. **Daha zengin schema tipleri:** HowTo, Article(author/datePublished), BreadcrumbList,
+   Product(offer/aggregateRating); @id-graph entity-linking'i derinleştir.
+8. **E-E-A-T / author sinyalleri:** JSON-LD Person(author)+credentials+sameAs (AI otorite arıyor).
+9. **llms.txt'i ajan-odaklı konumla:** "AI asistanına kurdur" akışıyla (mevcut) örtüşür;
+   büyük motorlar okuyana kadar değeri ajan/MCP tarafında.
+
+## Tier 4 — Ölçüm/kanıt
+10. **Teknik-bazlı A/B önce/sonra:** hangi teknik (kaynak/istatistik/alıntı) hangi motorda
+    görünürlüğü artırdı? Mevcut boost varyasyon + impact motoruyla birleştir → "kanıtlı GEO"yu
+    teknik düzeyinde kanıtla.
+
+## ❌ Dikkat
+- İçeriğe **UYDURMA** istatistik/kaynak ekleme — dürüstlük kaması bozulur + AI cezalandırır.
+  Yalnız doğrulanabilir tenant verisi + gerçek dış kaynak.
+
+---
+**Kaynaklar (2026 taraması):**
+- Princeton GEO çalışması özetleri: maximuslabs.ai/generative-engine-optimization/geo-experimental-techniques · seo.ai/blog/generative-engine-optimization-geo
+- GEO 2026 pratiği: frase.io/blog/what-is-generative-engine-optimization-geo · enrichlabs.ai/blog/generative-engine-optimization-geo-complete-guide-2026
+- llms.txt durumu 2026: presenc.ai/research/state-of-llms-txt-2026 · aeo.press/ai/the-state-of-llms-txt-in-2026
