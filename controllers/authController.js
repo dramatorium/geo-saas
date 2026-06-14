@@ -148,6 +148,52 @@ export async function logoutAll(req, res) {
   res.status(200).json({ error: false, loggedOutAll: true });
 }
 
+/** GET /api/auth/me — oturum açan kullanıcının profili (profil sekmesi). */
+export async function getMe(req, res) {
+  const userId = req.user?.sub;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true, email: true, role: true, emailVerifiedAt: true, createdAt: true, workspaceId: true,
+      workspace: { select: { name: true, plan: true } },
+    },
+  });
+  if (!user) throw new AppError('Oturum geçersiz.', 401);
+  res.status(200).json({ error: false, user });
+}
+
+/**
+ * POST /api/auth/change-password { currentPassword, newPassword }
+ * Mevcut parolayla re-auth → yeni parolayı BCRYPT_COST ile hashler, sessionVersion
+ * bump + tüm refresh iptal (DİĞER oturumlar düşer); bu oturuma taze access+refresh döner.
+ */
+export async function changePassword(req, res) {
+  const userId = req.user?.sub;
+  const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+  if (!validatePassword(newPassword)) throw new AppError('Yeni parola en az 8 karakter olmalı.', 400);
+
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, password: true } });
+  if (!user) throw new AppError('Oturum geçersiz.', 401);
+  if (!currentPassword || !(await bcrypt.compare(currentPassword, user.password))) {
+    throw new AppError('Mevcut parola hatalı.', 401, { code: 'PASSWORD_REQUIRED' });
+  }
+  if (await bcrypt.compare(newPassword, user.password)) {
+    throw new AppError('Yeni parola mevcut paroladan farklı olmalı.', 400);
+  }
+
+  const hashed = await bcrypt.hash(newPassword, env.BCRYPT_COST);
+  await prisma.user.update({ where: { id: userId }, data: { password: hashed, sessionVersion: { increment: 1 } } });
+  await revokeUserRefreshTokens(userId); // diğer tüm oturumlar düşer
+
+  // Bu oturumu canlı tut: bumped sessionVersion ile taze access + yeni refresh.
+  const updated = await prisma.user.findUnique({ where: { id: userId } });
+  const token = signToken(updated);
+  const { rawToken: refreshToken } = await issueRefreshToken(userId);
+  logger.info('[auth] parola değişti', { userId });
+  res.status(200).json({ error: false, changed: true, token, refreshToken });
+}
+
 /** POST /api/auth/register { email, password, workspaceName? } */
 export async function register(req, res) {
   const email = normalizeEmail(req.body?.email);

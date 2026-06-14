@@ -1047,7 +1047,61 @@ async function renderDashboard() {
     ${onboardingWizardShell()}
     <div id="operationList" class="mb-6">${spinner('Son işlemler yükleniyor…')}</div>
     <div id="tenantList">${spinner()}</div>
-    <div class="mt-12 pt-6 border-t border-white/5">
+    <div class="mt-10 pt-5 border-t border-white/5 text-xs text-gray-600">Hesap ayarları, parola ve hesap silme için <a href="/profil" class="text-cyan-400 hover:underline">Profil</a> sayfasına gidin.</div>`;
+
+  renderOnboardingWizard();
+  loadOperations();
+  loadTenants();
+}
+
+// ───────────────────────── Görünüm: Profil ─────────────────────────
+function profileRow(label, valueHtml) {
+  return `<div class="flex justify-between gap-4 py-2 border-b border-white/5"><dt class="text-gray-500">${label}</dt><dd class="text-gray-200 text-right">${valueHtml}</dd></div>`;
+}
+
+async function renderProfile() {
+  chrome(true); refreshPlan();
+  view().innerHTML = `<a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a><div class="mt-4">${spinner('Profil yükleniyor…')}</div>`;
+  let me;
+  try { ({ user: me } = await api('/api/auth/me')); }
+  catch (err) { view().innerHTML = `<div class="text-red-300">${esc(err.message)}</div>`; return; }
+
+  view().innerHTML = `
+    <a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>
+    <h1 class="text-xl font-bold text-white mt-3 mb-6">Profil</h1>
+
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div class="glass rounded-2xl p-5">
+        <div class="text-sm font-semibold text-white mb-3">Hesap bilgileri</div>
+        <dl class="text-sm">
+          ${profileRow('E-posta', esc(me.email || '—'))}
+          ${profileRow('Rol', esc(me.role || '—'))}
+          ${profileRow('Workspace', esc(me.workspace?.name || '—'))}
+          ${profileRow('Plan', esc(me.workspace?.plan || '—'))}
+          ${profileRow('E-posta doğrulama', me.emailVerifiedAt ? '<span class="text-emerald-300">Doğrulandı</span>' : '<span class="text-amber-300">Beklemede</span>')}
+          ${profileRow('Üyelik', me.createdAt ? dateTR(me.createdAt) : '—')}
+        </dl>
+      </div>
+
+      <div class="glass rounded-2xl p-5">
+        <div class="text-sm font-semibold text-white mb-3">Parola değiştir</div>
+        <form id="changePwForm" class="space-y-3">
+          <input name="currentPassword" type="password" autocomplete="current-password" placeholder="Mevcut parola" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+          <input name="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Yeni parola (en az 8 karakter)" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+          <input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Yeni parola tekrar" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+          <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Parolayı güncelle</button>
+          <div class="text-[11px] text-gray-500">Parola değişince diğer tüm cihazlardaki oturumlar kapanır.</div>
+        </form>
+      </div>
+    </div>
+
+    <div class="glass rounded-2xl p-5 mt-6">
+      <div class="text-sm font-semibold text-white mb-2">Oturum güvenliği</div>
+      <div class="text-xs text-gray-400 mb-3">Token sızdığından şüpheleniyorsanız tüm cihazlardaki oturumları kapatın (bu cihaz dâhil).</div>
+      <button id="profileLogoutAll" class="btn text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-amber-200 px-4 py-2 rounded-lg">Tüm oturumları kapat</button>
+    </div>
+
+    <div class="mt-6">
       <details class="text-sm">
         <summary class="cursor-pointer text-gray-500 hover:text-red-300 select-none">Hesabı sil</summary>
         <div class="mt-3 glass rounded-xl p-4 border border-red-500/20 max-w-md">
@@ -1059,9 +1113,35 @@ async function renderDashboard() {
       </details>
     </div>`;
 
-  renderOnboardingWizard();
-  loadOperations();
-  loadTenants();
+  $('#changePwForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const currentPassword = fd.get('currentPassword');
+    const newPassword = fd.get('newPassword');
+    if (newPassword !== fd.get('confirmPassword')) { toast('Yeni parolalar eşleşmiyor.', 'error'); return; }
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Güncelleniyor…';
+    try {
+      const r = await api('/api/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } });
+      if (r.token) store.token = r.token;            // bu oturumun taze access token'ı
+      if (r.refreshToken) store.refreshToken = r.refreshToken;
+      e.target.reset();
+      toast('Parola güncellendi. Diğer cihazlardaki oturumlar kapatıldı.', 'ok');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Parolayı güncelle';
+    }
+  };
+
+  $('#profileLogoutAll').onclick = async () => {
+    if (!confirm('TÜM cihazlardaki oturumlar kapatılacak (bu cihaz dâhil).\n\nDevam edilsin mi?')) return;
+    try {
+      await api('/api/auth/logout-all', { method: 'POST' });
+      store.clear();
+      toast('Tüm oturumlar kapatıldı.', 'ok');
+      navigate('/login', { replace: true });
+    } catch (err) { toast(err.message, 'error'); }
+  };
 
   $('#deleteAccountBtn').onclick = async () => {
     const pw = $('#deleteAccountPw').value;
@@ -4474,6 +4554,7 @@ function route() {
   if (!store.token && path === '/register') return renderAuth('register');
   if (!store.token && path === '/login') return renderAuth('login');
   if (!store.token) { navigate('/login', { replace: true }); return; }
+  if (path === '/profil') return renderProfile();
   if (path === '/admin') return renderAdmin();
   if (path === '/billing') {
     // Admin sınırsız; billing ekranı yok -> panele yönlendir.
