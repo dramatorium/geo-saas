@@ -97,6 +97,17 @@ test('renderHealthReportHtml: branded, login\'siz, print-dostu; veri yoksa böl�
   assert.equal(/SEO sağlığı<\/h2>/.test(bare), false);
 });
 
+test('renderHealthReportHtml: snapshot.proof → kanıt bloğu basar (#7)', () => {
+  const html = renderHealthReportHtml({
+    tenant: { name: 'X', url: 'https://x.com' },
+    proof: { beforePct: 20, afterPct: 55, deltaPct: 35, measuredQueries: 4, days: 7 },
+    visibility: {}, goals: [],
+  }, {});
+  assert.match(html, /Kanıtlanmış sonuç/);
+  assert.match(html, /%20 → %55/);
+  assert.match(html, /\+35 puan/);
+});
+
 test('renderHealthReportHtml: snapshot.brand → özel marka + logo basar (white-label)', () => {
   const html = renderHealthReportHtml({
     tenant: { name: 'Müşteri', url: 'https://m.com' },

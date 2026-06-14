@@ -346,8 +346,35 @@ export async function runTenantBoostVerification(tenantId, { prismaClient = pris
   return summary;
 }
 
+/**
+ * VERIFIED boost'un impact'inden satış-dostu KANIT ÖZETİ (#7). VERIFIED yalnız
+ * verdict 'improved' iken set edilir → kanıt daima pozitif. null = kanıt yok.
+ * Oranlar 0-1 → yüzdeye çevrilir; gün = deploy→verify aralığı.
+ */
+export function summarizeBoostProof(run) {
+  if (!run || run.status !== 'VERIFIED' || !run.impact) return null;
+  const measured = (Array.isArray(run.impact.queries) ? run.impact.queries : [])
+    .filter((q) => q && q.measured && typeof q.before === 'number' && typeof q.after === 'number');
+  if (!measured.length) return null;
+  const beforeAvg = measured.reduce((a, q) => a + q.before, 0) / measured.length;
+  const afterAvg = measured.reduce((a, q) => a + q.after, 0) / measured.length;
+  const days = (run.deployedAt && run.verifiedAt)
+    ? Math.round((new Date(run.verifiedAt).getTime() - new Date(run.deployedAt).getTime()) / 86_400_000)
+    : null;
+  return {
+    verdict: run.impact.verdict,
+    beforePct: Math.round(beforeAvg * 100),
+    afterPct: Math.round(afterAvg * 100),
+    deltaPct: Math.round((afterAvg - beforeAvg) * 100),
+    measuredQueries: measured.length,
+    days,
+    verifiedAt: run.verifiedAt || null,
+  };
+}
+
 export default {
   runTenantBoostVerification,
+  summarizeBoostProof,
   extractJsonLdBlocks,
   jsonLdReferencesTenant,
   parseExpectedJsonLdBlocks,

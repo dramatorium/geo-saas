@@ -12,6 +12,7 @@ import { onboardFromUrl } from '../services/onboarding.js';
 import { sameSite } from '../services/tenantDedup.js';
 import { detectQuerySetDrift, comparableScoreSeries } from '../services/citation/measurement.js';
 import { computeDeployNudge } from '../services/boost/deployStatus.js';
+import { summarizeBoostProof } from '../services/boost/boostVerifier.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import logger from '../services/logger.js';
 import { releaseUsageReservation } from '../services/billing/usageService.js';
@@ -305,6 +306,11 @@ export async function getTenant(req, res) {
     select: { status: true, createdAt: true, verifyNote: true },
   });
   const deployNudge = computeDeployNudge(boostRuns);
+  // Kanıt kartı (#7): en güncel VERIFIED boost'un önce/sonra özeti.
+  const verifiedBoost = await prisma.boostRun.findFirst({
+    where: { tenantId: tenant.id, status: 'VERIFIED' }, orderBy: { verifiedAt: 'desc' },
+  });
+  const proof = summarizeBoostProof(verifiedBoost);
   res.status(200).json({
     error: false,
     tenant: {
@@ -312,6 +318,7 @@ export async function getTenant(req, res) {
       querySetDrift,
       comparableScore,
       deployNudge,
+      proof,
       planAccess: {
         plan,
         limits: getPlanLimits(plan),

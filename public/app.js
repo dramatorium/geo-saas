@@ -2550,6 +2550,11 @@ async function renderTenant(id) {
       </div>
     </div>
     <div id="sharedReportResult" class="hidden mb-4"></div>
+    ${tenant.proof ? `<div class="mb-4 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-5 py-4">
+      <div class="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">✓ Kanıtlanmış sonuç</div>
+      <div class="text-2xl font-bold text-white mt-1">AI görünürlüğü %${esc(tenant.proof.beforePct)} → %${esc(tenant.proof.afterPct)}${tenant.proof.deltaPct > 0 ? ` <span class="text-emerald-300">(+${esc(tenant.proof.deltaPct)} puan)</span>` : ''}</div>
+      <div class="text-xs text-emerald-200/80 mt-1">${esc(tenant.proof.measuredQueries)} hedef sorguda${tenant.proof.days ? `, ${esc(tenant.proof.days)} günde` : ''} ölçülen önce/sonra artışı. Paylaşılabilir rapora da yansır.</div>
+    </div>` : ''}
     ${tenant.querySetDrift?.drifted ? `<div class="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-200">
       ⚠️ <b>Sorgu seti değişti.</b> Takip sorgularınız ölçülen taramalardan farklı (${esc(tenant.querySetDrift.addedCount)} eklendi, ${esc(tenant.querySetDrift.removedCount)} çıkarıldı${tenant.querySetDrift.seriesChanged ? ', seri içinde de değişmiş' : ''}). Bu nedenle <b>genel skor zaman serisi (önce→sonra) bu noktada doğrudan kıyaslanamaz.</b> Boost önce/sonra kanıtı sabit hedef sorgular kullandığı için bundan etkilenmez.
     </div>` : ''}

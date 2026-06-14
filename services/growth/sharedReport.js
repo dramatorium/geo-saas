@@ -11,6 +11,7 @@ import crypto from 'crypto';
 import prisma from '../db/prisma.js';
 import { assemblePilotReport } from './pilotEmail.js';
 import { auditSiteOnPage } from '../seo/competitorAudit.js';
+import { summarizeBoostProof } from '../boost/boostVerifier.js';
 
 const TOKEN_BYTES = 18;
 const DEFAULT_TTL_DAYS = 90;
@@ -34,9 +35,15 @@ export async function assembleHealthSnapshot(tenantId, { now = Date.now(), getFn
   const brand = ws && (ws.brandName || ws.brandLogoUrl)
     ? { name: ws.brandName || null, logoUrl: ws.brandLogoUrl || null }
     : null;
+  // Kanıt kartı (#7): en güncel VERIFIED boost'un önce/sonra özeti (satış kozu).
+  const verifiedBoost = await prisma.boostRun
+    .findFirst({ where: { tenantId, status: 'VERIFIED' }, orderBy: { verifiedAt: 'desc' } })
+    .catch(() => null);
+  const proof = summarizeBoostProof(verifiedBoost);
   return {
     tenant: { name: tenant.name || '', url: tenant.url || '', businessType: tenant.businessType || null },
     brand,
+    proof,
     visibility: report.successMetrics?.visibility || null,
     competitorGap: report.successMetrics?.competitorGap || null,
     queryWins: report.successMetrics?.queryWins || null,
@@ -126,6 +133,14 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
        <ul style="margin:0;padding:0;list-style:none;">${goals.map((g) => `<li style="font-size:14px;color:#334155;margin:0 0 6px;">${goalIcon(g.status)} ${esc(g.title)}<span style="color:#64748b;"> — ${esc(g.detail)}</span></li>`).join('')}</ul>`
     : '';
 
+  const proof = s.proof;
+  const proofHtml = proof ? `
+    <div style="margin-top:18px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:16px 18px;">
+      <div style="font-size:12px;font-weight:700;color:#047857;text-transform:uppercase;letter-spacing:.04em;">✓ Kanıtlanmış sonuç</div>
+      <div style="font-size:20px;font-weight:800;color:#065f46;margin-top:4px;">AI görünürlüğü %${proof.beforePct} → %${proof.afterPct}${proof.deltaPct > 0 ? ` (+${proof.deltaPct} puan)` : ''}</div>
+      <div style="font-size:12px;color:#047857;margin-top:2px;">${proof.measuredQueries} hedef sorguda${proof.days ? `, ${proof.days} günde` : ''} ölçülen önce/sonra artışı.</div>
+    </div>` : '';
+
   return `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(brand)} — ${esc(s.tenant?.name || 'Sağlık Raporu')}</title>
@@ -136,6 +151,8 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
     <div style="font-size:13px;font-weight:700;color:#0f766e;">${esc(brand)} · GEO + SEO Sağlık Raporu</div>
     <h1 style="margin:6px 0 2px;font-size:24px;color:#0f172a;">${esc(s.tenant?.name || '')}</h1>
     <div style="font-size:13px;color:#64748b;">${esc(s.tenant?.url || '')}${date ? ` · ${esc(date)}` : ''}</div>
+
+    ${proofHtml}
 
     <h2 style="font-size:16px;color:#0f172a;margin:24px 0 8px;">AI görünürlüğü (GEO)</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:8px 0;"><tr>
