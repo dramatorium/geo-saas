@@ -13,6 +13,7 @@ import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
 import { assertPublicHttpUrl, safeGet } from '../services/ssrfGuard.js';
 import env from '../config/env.js';
 import { createAuditLeadReport } from '../services/growth/sharedReport.js';
+import { cacheGet, cacheSet } from '../services/cache/redisCache.js';
 
 /**
  * Validate and normalize the shared request body parameters.
@@ -123,24 +124,32 @@ export async function auditHandler(req, res) {
     sector,
   } = validateBody(req.body);
 
-  // SSRF koruması: oturumsuz/public uç; iç ağ adresleri çekilemez.
-  try {
-    await assertPublicHttpUrl(websiteUrl);
-  } catch (err) {
-    throw new AppError(err.message || 'Bu URL taranamaz.', 400);
-  }
+  // Cache (D): aynı URL kısa sürede tekrar taranırsa canlı fetch + skorlama tekrarlanmaz.
+  // Yalnız başarılı taramayı 10dk cache'le; Redis yoksa cacheGet null → normal akış.
+  const cacheKey = `audit:v1:${websiteUrl}:${businessType || ''}:${sector || ''}`;
+  let computed = await cacheGet(cacheKey);
+  if (!computed) {
+    // SSRF koruması: oturumsuz/public uç; iç ağ adresleri çekilemez.
+    try {
+      await assertPublicHttpUrl(websiteUrl);
+    } catch (err) {
+      throw new AppError(err.message || 'Bu URL taranamaz.', 400);
+    }
 
-  const { html, fetched, note } = await fetchHtml(websiteUrl);
-  const sectorSignals = [sector, ...industryKeywords].filter(Boolean);
-  const inferredSchemaType = sectorSignals.length ? resolveSchemaType(sectorSignals) : '';
-  const expectedSchemaType = businessType && businessType !== 'Organization'
-    ? businessType
-    : inferredSchemaType && inferredSchemaType !== 'Organization'
-      ? inferredSchemaType
-      : businessType || undefined;
-  const report = calculateGeoScore(websiteUrl, html, { expectedSchemaType });
-  // On-page SEO audit (Faz 1) — aynı HTML üzerinde, ek ağ maliyeti yok.
-  const seo = analyzeOnPageSeo(html, { url: websiteUrl });
+    const { html, fetched: live, note: fetchNote } = await fetchHtml(websiteUrl);
+    const sectorSignals = [sector, ...industryKeywords].filter(Boolean);
+    const inferredSchemaType = sectorSignals.length ? resolveSchemaType(sectorSignals) : '';
+    const expectedSchemaType = businessType && businessType !== 'Organization'
+      ? businessType
+      : inferredSchemaType && inferredSchemaType !== 'Organization'
+        ? inferredSchemaType
+        : businessType || undefined;
+    const reportComputed = calculateGeoScore(websiteUrl, html, { expectedSchemaType });
+    const seoComputed = analyzeOnPageSeo(html, { url: websiteUrl });
+    computed = { report: reportComputed, seo: seoComputed, fetched: live, note: fetchNote || null };
+    if (live) await cacheSet(cacheKey, computed, 600);
+  }
+  const { report, seo, fetched, note } = computed;
 
   // Lead-magnet (#8): istenirse public taramadan login'siz paylaşılabilir rapor üret.
   let shared = null;

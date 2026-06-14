@@ -46,6 +46,20 @@ export function isMeasurementFailure(enabledEngineIds, totalRuns) {
   return Array.isArray(enabledEngineIds) && enabledEngineIds.length > 0 && totalRuns === 0;
 }
 
+/**
+ * Tarama hatasından (eksik motor kapsamı) operatör-görünür anomali üretir (observability).
+ * Kota/oran-sınırı örüntüsü VEYA tüm motorlar düştü → CRITICAL; aksi WARNING. null = anomali yok.
+ */
+export function buildScanFailureAnomaly(enabledEngineIds, incompleteEngines, byEngine = {}) {
+  const total = Array.isArray(enabledEngineIds) ? enabledEngineIds.length : 0;
+  const failed = Array.isArray(incompleteEngines) ? incompleteEngines.length : 0;
+  if (!total || !failed) return null;
+  const quota = incompleteEngines.some((id) => /quota|rate.?limit|too many|\b429\b/i.test(byEngine?.[id]?.error || ''));
+  const severity = (failed >= total || quota) ? 'CRITICAL' : 'WARNING';
+  const reason = quota ? ' (kota/oran sınırı olabilir — API kotanızı kontrol edin)' : '';
+  return { severity, description: `AI tarama: ${failed}/${total} motor ölçüm yapamadı${reason}.` };
+}
+
 /** Motor sonuçlarını CitationMetric JSON alanı için küçük ve geriye uyumlu biçime çevirir. */
 export function compactCitationRuns(engineRuns) {
   return (Array.isArray(engineRuns) ? engineRuns : []).map((r) => ({
@@ -231,6 +245,19 @@ export async function processCitationScan(job) {
       incompleteEngines,
       errors: engineErrors,
     });
+    // Observability: operatör/kullanıcı-görünür anomali (panel + portföy + haftalık e-posta).
+    // Best-effort + deduped (son 6sa'te çözülmemiş anomali varsa tekrar yazma → spam yok).
+    const anomaly = buildScanFailureAnomaly(enabledEngineIds, incompleteEngines, byEngine);
+    if (anomaly) {
+      try {
+        const recent = await prisma.anomalyLog.findFirst({
+          where: { tenantId, resolved: false, createdAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) } },
+        });
+        if (!recent) {
+          await prisma.anomalyLog.create({ data: { tenantId, severity: anomaly.severity, description: anomaly.description } });
+        }
+      } catch { /* anomali kaydı best-effort; taramayı bozma */ }
+    }
     throw new Error(`citation: eksik motor kapsamı (${engineErrors.join('; ') || incompleteEngines.join(', ')})`);
   }
 

@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runBrandScan, getEnabledEngines } from '../services/citation/engines/index.js';
 import { buildSourceCoverage } from '../services/citation/sourceGap.js';
-import { compactCitationRuns, isMeasurementFailure } from '../services/queue/processors/citationScannerProcessor.js';
+import { compactCitationRuns, isMeasurementFailure, buildScanFailureAnomaly } from '../services/queue/processors/citationScannerProcessor.js';
 import {
   completeMetrics,
   incompleteMeasurementEngines,
@@ -158,6 +158,17 @@ test('isMeasurementFailure: engines enabled but zero runs = failure, not real 0%
   assert.equal(isMeasurementFailure(['gemini', 'openai'], 6), false);
   // No engines enabled at all (no keys) -> handled elsewhere, not a "failure" here.
   assert.equal(isMeasurementFailure([], 0), false);
+});
+
+test('buildScanFailureAnomaly: kota→CRITICAL, tüm-motor→CRITICAL, kısmi→WARNING, hatasız→null', () => {
+  assert.equal(buildScanFailureAnomaly([], [], {}), null);
+  const all = buildScanFailureAnomaly(['gemini', 'openai'], ['gemini', 'openai'], { gemini: { error: 'x' }, openai: { error: 'y' } });
+  assert.equal(all.severity, 'CRITICAL'); // tüm motorlar düştü
+  const partial = buildScanFailureAnomaly(['gemini', 'openai'], ['gemini'], { gemini: { error: 'timeout' } });
+  assert.equal(partial.severity, 'WARNING'); // 1/2, kota değil
+  const quota = buildScanFailureAnomaly(['gemini', 'openai', 'perplexity'], ['perplexity'], { perplexity: { error: 'quota exceeded (429)' } });
+  assert.equal(quota.severity, 'CRITICAL'); // kota örüntüsü
+  assert.match(quota.description, /kota/);
 });
 
 test('incompleteMeasurementEngines requires full coverage from every active engine', () => {

@@ -418,6 +418,7 @@ model AnomalyLog {
 
   @@index([tenantId, createdAt])
   @@index([severity, resolved])
+  @@index([tenantId, resolved])
 }
 
 /// Kullanıcının önerilen GEO aksiyonlarındaki ilerlemesi ve tamamlanma sonrası ilk tarama farkı.

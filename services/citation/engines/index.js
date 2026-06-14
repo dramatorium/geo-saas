@@ -14,6 +14,7 @@ import logger from '../../logger.js';
 import { detectBrand } from '../detect.js';
 import { confidenceFromRuns } from '../confidence.js';
 import { sanitizeSources } from '../sourceGap.js';
+import { withRetry } from '../../withRetry.js';
 import gemini from './gemini.js';
 import openai from './openai.js';
 import perplexity from './perplexity.js';
@@ -55,7 +56,12 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
     try {
       for (const query of queries) {
         for (let i = 0; i < runsPerQuery; i += 1) {
-          const { answer, sources } = await engine.runQuery(query, { locale: 'tr' });
+          // Dayanıklılık: geçici hatada (429/5xx/timeout) üstel backoff'la 2 kez daha dene
+          // → daha az "incomplete" metrik. Kalıcı hatada (kötü anahtar) hemen düşer.
+          const { answer, sources } = await withRetry(
+            () => engine.runQuery(query, { locale: 'tr' }),
+            { retries: 2, baseDelayMs: 400 },
+          );
           const storedSources = sanitizeSources(sources);
           const r = detectBrand({ answer, sources: storedSources, brand });
           const visible = Boolean(r.mentioned || r.cited);
