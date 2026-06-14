@@ -287,42 +287,36 @@ export async function getTenant(req, res) {
   if (!tenant) {
     throw new AppError('Tenant bulunamadı.', 404);
   }
-  const workspace = tenant.workspaceId
-    ? await prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
-    : null;
+  // Tenant-detay zenginleştirmeleri: hepsi tenant.id'ye bağlı, birbirinden bağımsız →
+  // tek Promise.all ile paralel (6 ardışık tur yerine 2). Sıralı await DEĞİL.
+  const [workspace, recentMetrics, boostRuns, verifiedBoost, anomalies] = await Promise.all([
+    tenant.workspaceId
+      ? prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
+      : Promise.resolve(null),
+    prisma.citationMetric.findMany({ where: { tenantId: tenant.id }, orderBy: { scannedAt: 'desc' }, take: 8 }),
+    prisma.boostRun.findMany({
+      where: { tenantId: tenant.id }, orderBy: { createdAt: 'desc' }, take: 10,
+      select: { status: true, createdAt: true, verifyNote: true },
+    }),
+    prisma.boostRun.findFirst({ where: { tenantId: tenant.id, status: 'VERIFIED' }, orderBy: { verifiedAt: 'desc' } }),
+    prisma.anomalyLog.findMany({
+      where: { tenantId: tenant.id, resolved: false, severity: { in: ['WARNING', 'CRITICAL'] } },
+      orderBy: { createdAt: 'desc' }, take: 3,
+      select: { description: true, severity: true, createdAt: true },
+    }),
+  ]);
   const plan = workspace?.plan || 'FREE';
-  // Sorgu seti drift uyarısı (#3): tracked sorgular ölçülen metriklerden saparsa
-  // GENEL skor trendi apples-to-oranges olur (honest measurement). Boost impact'i
-  // sabit targetQueries kullandığı için etkilenmez.
-  const recentMetrics = await prisma.citationMetric.findMany({
-    where: { tenantId: tenant.id }, orderBy: { scannedAt: 'desc' }, take: 8,
-  });
+  // #3 sorgu-seti drift · #5 karşılaştırılabilir skor · A2 motor trendi (saf, recentMetrics'ten).
   const querySetDrift = detectQuerySetDrift(recentMetrics, tenant.trackedQueries);
-  // Karşılaştırılabilir skor (#5): ortak motorlar üzerinden taban→güncel (artefakt'a karşı).
   const comparableScore = comparableScoreSeries(recentMetrics);
-  // Motor-bazlı trend (A2): her motorun zaman içindeki skoru (genel skordan bağımsız).
   const engineTrends = buildEngineTrends(recentMetrics);
-  // Deploy nudge (#4): injektör canlıda değilse kullanıcıyı dürt (proof loop girişi).
-  const boostRuns = await prisma.boostRun.findMany({
-    where: { tenantId: tenant.id }, orderBy: { createdAt: 'desc' }, take: 10,
-    select: { status: true, createdAt: true, verifyNote: true },
-  });
+  // #4 deploy nudge · #7 kanıt · B1 proof-loop ilerleme (saf, yukarıdaki sonuçlardan).
   const deployNudge = computeDeployNudge(boostRuns);
-  // Kanıt kartı (#7): en güncel VERIFIED boost'un önce/sonra özeti.
-  const verifiedBoost = await prisma.boostRun.findFirst({
-    where: { tenantId: tenant.id, status: 'VERIFIED' }, orderBy: { verifiedAt: 'desc' },
-  });
   const proof = summarizeBoostProof(verifiedBoost);
-  // Proof-loop ilerleme (B1) + anlık anomali uyarıları (B2: çözülmemiş WARNING/CRITICAL).
   const proofLoopProgress = buildProofLoopProgress({
     hasScan: !!latestCompleteMetric(recentMetrics),
     deployStatus: deployNudge.status,
     hasProof: !!proof,
-  });
-  const anomalies = await prisma.anomalyLog.findMany({
-    where: { tenantId: tenant.id, resolved: false, severity: { in: ['WARNING', 'CRITICAL'] } },
-    orderBy: { createdAt: 'desc' }, take: 3,
-    select: { description: true, severity: true, createdAt: true },
   });
   res.status(200).json({
     error: false,
