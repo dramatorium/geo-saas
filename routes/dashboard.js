@@ -9,7 +9,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate, checkRole, requireTenantAccess } from '../middleware/auth.js';
 import { dashboardLimiter } from '../middleware/rateLimiters.js';
-import { overview, tenantDashboard, operations } from '../controllers/dashboardController.js';
+import { overview, tenantDashboard, operations, getPortfolio } from '../controllers/dashboardController.js';
 
 const router = Router();
 
@@ -21,6 +21,9 @@ router.get('/overview', checkRole(['ADMIN']), asyncHandler(overview));
 
 // Son işlemler (iş takibi) — ADMIN tümü, CLIENT kendi workspace'i.
 router.get('/operations', checkRole(['ADMIN', 'CLIENT']), asyncHandler(operations));
+
+// Ajans portföy panosu (#6) — workspace'in tüm tenant'ları skor/trend/uyarı ile.
+router.get('/portfolio', checkRole(['ADMIN', 'CLIENT']), asyncHandler(getPortfolio));
 
 // Tek tenant: ADMIN ya da sahibi CLIENT.
 router.get(

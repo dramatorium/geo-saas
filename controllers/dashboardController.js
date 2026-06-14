@@ -5,7 +5,8 @@
 
 import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { completeMetrics, latestCompleteMetric } from '../services/citation/measurement.js';
+import { completeMetrics, latestCompleteMetric, comparableScoreSeries, detectQuerySetDrift } from '../services/citation/measurement.js';
+import { computeDeployNudge } from '../services/boost/deployStatus.js';
 import { getPlanLimits, planAllowsInjector } from '../config/plans.js';
 
 /** GET /api/dashboard/overview — genel bakış. */
@@ -128,4 +129,59 @@ export async function operations(req, res) {
   });
 }
 
-export default { overview, tenantDashboard, operations };
+function groupByTenant(rows) {
+  const m = new Map();
+  for (const r of rows) {
+    if (!m.has(r.tenantId)) m.set(r.tenantId, []);
+    m.get(r.tenantId).push(r);
+  }
+  return m;
+}
+
+/**
+ * GET /api/dashboard/portfolio — ajans portföy panosu (#6): workspace'in TÜM
+ * tenant'ları tek ekranda (skor, karşılaştırılabilir trend, son tarama, deploy/drift
+ * uyarısı). Toplu sorgu → N+1 yok. ADMIN → tümü, CLIENT → kendi workspace'i.
+ */
+export async function getPortfolio(req, res) {
+  const where = req.user?.role === 'ADMIN' ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
+  const tenants = await prisma.tenant.findMany({
+    where, orderBy: { createdAt: 'desc' }, take: 200,
+    select: { id: true, name: true, url: true, businessType: true, trackedQueries: true },
+  });
+  if (!tenants.length) return res.status(200).json({ error: false, tenants: [], count: 0 });
+
+  const ids = tenants.map((t) => t.id);
+  const [metrics, boostRuns] = await Promise.all([
+    prisma.citationMetric.findMany({
+      where: { tenantId: { in: ids } }, orderBy: [{ tenantId: 'asc' }, { scannedAt: 'desc' }], take: 1500,
+    }),
+    prisma.boostRun.findMany({
+      where: { tenantId: { in: ids } }, orderBy: { createdAt: 'desc' }, take: 1000,
+      select: { tenantId: true, status: true, createdAt: true, verifyNote: true },
+    }),
+  ]);
+  const metricsBy = groupByTenant(metrics);
+  const boostsBy = groupByTenant(boostRuns);
+
+  const rows = tenants.map((t) => {
+    const tm = (metricsBy.get(t.id) || []).slice(0, 8);
+    const latest = latestCompleteMetric(tm);
+    const comparable = comparableScoreSeries(tm);
+    const drift = detectQuerySetDrift(tm, t.trackedQueries);
+    const nudge = computeDeployNudge(boostsBy.get(t.id) || []);
+    return {
+      id: t.id, name: t.name, url: t.url, businessType: t.businessType,
+      score: latest?.score ?? null,
+      lastScanAt: latest?.scannedAt ?? null,
+      comparableDelta: comparable.available ? comparable.delta : null,
+      deployNeeded: nudge.needed,
+      deployStatus: nudge.status,
+      driftWarning: drift.drifted,
+    };
+  });
+
+  res.status(200).json({ error: false, tenants: rows, count: rows.length });
+}
+
+export default { overview, tenantDashboard, operations, getPortfolio };

@@ -1892,14 +1892,15 @@ async function renderAdmin() {
 
 async function loadTenants() {
   try {
-    const { tenants } = await api('/api/tenants');
+    // Portföy panosu (#6): skor + karşılaştırılabilir trend + deploy/drift uyarısı.
+    const { tenants } = await api('/api/dashboard/portfolio');
     const el = $('#tenantList');
     if (!el) return;
     if (!tenants.length) {
       el.innerHTML = `<div class="text-center text-gray-500 py-12 glass rounded-2xl">Henüz site yok. Yukarıdan ilk sitenizi ekleyin.</div>`;
       return;
     }
-    el.innerHTML = `<div class="grid sm:grid-cols-2 gap-4">${tenants.map(tenantCard).join('')}</div>`;
+    el.innerHTML = `<div class="grid sm:grid-cols-2 gap-4">${tenants.map(portfolioCard).join('')}</div>`;
   } catch (err) {
     const el = $('#tenantList'); if (el) el.innerHTML = `<div class="text-red-300 text-sm">${esc(err.message)}</div>`;
   }
@@ -2013,20 +2014,30 @@ function pollTenants() {
   setTimeout(tick, 4000);
 }
 
-function tenantCard(t) {
-  const kws = (t.industryKeywords || []).slice(0, 3).join(', ');
-  const rating = typeof t.googleRating === 'number' ? `⭐ ${t.googleRating} (${t.googleReviewCount || 0})` : '';
-  const meta = [t.sector, t.city, t.installMethod ? installMethodLabel(t.installMethod) : ''].filter(Boolean).join(' · ');
+// Ajans portföy kartı (#6): skor + karşılaştırılabilir trend + son tarama + alarm rozetleri.
+function portfolioCard(t) {
+  const score = typeof t.score === 'number' ? `%${Math.round(t.score)}` : '—';
+  const delta = typeof t.comparableDelta === 'number'
+    ? `<span class="${t.comparableDelta > 0 ? 'text-emerald-300' : t.comparableDelta < 0 ? 'text-rose-300' : 'text-gray-400'}">${t.comparableDelta > 0 ? '+' : ''}${Math.round(t.comparableDelta)} puan</span><div class="text-[10px] text-gray-500">ortak motor</div>`
+    : '';
+  const badges = [];
+  if (t.deployNeeded) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-rose-300 bg-rose-500/10">🚀 injector kurulmadı</span>');
+  if (t.driftWarning) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-amber-300 bg-amber-500/10">⚠️ sorgu seti değişti</span>');
   return `
     <a href="/tenant/${t.id}" class="btn glass rounded-2xl p-5 block hover:border-cyan-400/40">
       <div class="flex items-start justify-between gap-2">
         <div class="font-semibold text-white truncate">${esc(t.name)}</div>
-        <span class="text-[10px] uppercase tracking-wide text-cyan-300 bg-cyan-500/10 rounded px-2 py-0.5 whitespace-nowrap">${esc(t.businessType)}</span>
+        <span class="text-[10px] uppercase tracking-wide text-cyan-300 bg-cyan-500/10 rounded px-2 py-0.5 whitespace-nowrap">${esc(t.businessType || '')}</span>
       </div>
       <div class="text-xs text-gray-500 mt-1 truncate">${esc(t.url)}</div>
-      ${meta ? `<div class="text-xs text-gray-400 mt-3 truncate">${esc(meta)}</div>` : ''}
-      <div class="text-xs text-gray-400 mt-3">${esc(kws)}</div>
-      <div class="text-xs text-amber-300/80 mt-1">${rating}</div>
+      <div class="flex items-end justify-between mt-3">
+        <div>
+          <div class="text-2xl font-bold text-white">${score}</div>
+          <div class="text-[11px] text-gray-500">AI görünürlük${t.lastScanAt ? ` · ${dateShortTR(t.lastScanAt)}` : ' · taranmadı'}</div>
+        </div>
+        <div class="text-xs text-right">${delta}</div>
+      </div>
+      ${badges.length ? `<div class="flex flex-wrap gap-1.5 mt-3">${badges.join('')}</div>` : ''}
     </a>`;
 }
 
