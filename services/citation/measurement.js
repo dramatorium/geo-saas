@@ -64,10 +64,55 @@ export function latestCompleteMetric(metrics) {
   return completeMetrics(metrics)[0] || null;
 }
 
+function normQuery(s) {
+  return String(s || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr');
+}
+
+/** Bir metriğin ölçtüğü (normalize) sorgu kümesi. */
+export function metricQuerySet(metric) {
+  const runs = Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : [];
+  return new Set(runs.map((r) => normQuery(r?.query)).filter(Boolean));
+}
+
+function setsEqual(a, b) {
+  if (a.size !== b.size) return false;
+  for (const v of a) if (!b.has(v)) return false;
+  return true;
+}
+
+/**
+ * Sorgu seti drift tespiti: tracked sorgu seti, ölçülen metriklerin sorgu setinden
+ * saparsa GENEL skor zaman serisi apples-to-oranges olur. Boost impact'i sabit
+ * targetQueries kullandığı için bundan ETKİLENMEZ; bu uyarı genel skor trendi içindir.
+ * @returns {{drifted:boolean, addedCount:number, removedCount:number, seriesChanged:boolean, currentCount:number, lastMeasuredCount:number}}
+ */
+export function detectQuerySetDrift(metrics, currentQueries = []) {
+  const complete = completeMetrics(metrics); // yeni→eski sıra korunur
+  const current = new Set((Array.isArray(currentQueries) ? currentQueries : []).map(normQuery).filter(Boolean));
+  if (!complete.length || !current.size) {
+    return { drifted: false, addedCount: 0, removedCount: 0, seriesChanged: false, currentCount: current.size, lastMeasuredCount: 0 };
+  }
+  const last = metricQuerySet(complete[0]);
+  const added = [...current].filter((q) => !last.has(q));
+  const removed = [...last].filter((q) => !current.has(q));
+  const oldest = metricQuerySet(complete[complete.length - 1]);
+  const seriesChanged = complete.length > 1 && !setsEqual(oldest, last);
+  return {
+    drifted: added.length > 0 || removed.length > 0 || seriesChanged,
+    addedCount: added.length,
+    removedCount: removed.length,
+    seriesChanged,
+    currentCount: current.size,
+    lastMeasuredCount: last.size,
+  };
+}
+
 export default {
   incompleteMeasurementEngines,
   summarizeMetricCoverage,
   isCompleteMetric,
   completeMetrics,
   latestCompleteMetric,
+  metricQuerySet,
+  detectQuerySetDrift,
 };

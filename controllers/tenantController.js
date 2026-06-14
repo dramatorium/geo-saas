@@ -10,6 +10,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../services/queue/index.js';
 import { onboardFromUrl } from '../services/onboarding.js';
 import { sameSite } from '../services/tenantDedup.js';
+import { detectQuerySetDrift } from '../services/citation/measurement.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import logger from '../services/logger.js';
 import { releaseUsageReservation } from '../services/billing/usageService.js';
@@ -288,10 +289,18 @@ export async function getTenant(req, res) {
     ? await prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
     : null;
   const plan = workspace?.plan || 'FREE';
+  // Sorgu seti drift uyarısı (#3): tracked sorgular ölçülen metriklerden saparsa
+  // GENEL skor trendi apples-to-oranges olur (honest measurement). Boost impact'i
+  // sabit targetQueries kullandığı için etkilenmez.
+  const recentMetrics = await prisma.citationMetric.findMany({
+    where: { tenantId: tenant.id }, orderBy: { scannedAt: 'desc' }, take: 8,
+  });
+  const querySetDrift = detectQuerySetDrift(recentMetrics, tenant.trackedQueries);
   res.status(200).json({
     error: false,
     tenant: {
       ...tenant,
+      querySetDrift,
       planAccess: {
         plan,
         limits: getPlanLimits(plan),
