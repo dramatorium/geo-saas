@@ -14,6 +14,7 @@ import { sendRawEmail } from '../mailer.js';
 import { buildCitationCoaching } from '../insights/coaching.js';
 import { isCompleteMetric } from '../citation/measurement.js';
 import { buildPilotReport } from './pilotReport.js';
+import { computeDeployNudge } from '../boost/deployStatus.js';
 
 const BRAND = 'GEO SaaS';
 
@@ -133,6 +134,15 @@ export function renderPilotReportEmail(report, { appUrl = '', tenantId = '' } = 
         </table>
       </td></tr>` : '';
 
+  // Deploy nudge (#4): injektör canlı değilse en üstte kırmızı CTA.
+  const nudgeHtml = report.deployNudge?.needed ? `
+      <tr><td style="padding:0 28px 18px;">
+        <div style="background:#fff1f2;border:1px solid #fecdd3;border-radius:6px;padding:14px 16px;">
+          <div style="font-size:14px;font-weight:700;color:#9f1239;">🚀 Injector henüz canlı değil</div>
+          <div style="font-size:13px;color:#475569;margin-top:4px;">${esc(report.deployNudge.reason || '')} AI motorlarının sitenizi görüp atıf ölçümünün başlaması için yapısal sinyalleri (JSON-LD + llms.txt) sitenize kurun.</div>
+        </div>
+      </td></tr>` : '';
+
   const html = `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(BRAND)} Pilot Rapor</title></head>
 <body style="margin:0;background:#f6f8fb;color:#18212f;font-family:Arial,Helvetica,sans-serif;">
@@ -141,6 +151,7 @@ export function renderPilotReportEmail(report, { appUrl = '', tenantId = '' } = 
       <tr><td style="padding:24px 28px 4px;font-size:13px;font-weight:700;color:#0f766e;">${esc(BRAND)} · Pilot Haftalık Rapor</td></tr>
       <tr><td style="padding:0 28px 4px;"><h1 style="margin:0;font-size:21px;color:#0f172a;">${esc(pilot.tenantName)}</h1></td></tr>
       <tr><td style="padding:0 28px 18px;font-size:13px;color:#64748b;">Pilot ${pilot.dayNumber}. gün · ${successMetrics.scans} tarama</td></tr>
+      ${nudgeHtml}
 
       <tr><td style="padding:0 28px 6px;font-size:15px;font-weight:700;color:#0f172a;">Başarı metrikleri</td></tr>
       <tr><td style="padding:0 28px 18px;">
@@ -186,13 +197,15 @@ export async function assemblePilotReport(tenantId) {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, include: { assets: true } });
   if (!tenant) return null;
 
-  const [metricsDesc, competitors, actionRecords, serpRankChecks, technicalCrawls] = await Promise.all([
+  const [metricsDesc, competitors, actionRecords, serpRankChecks, technicalCrawls, boostRuns] = await Promise.all([
     prisma.citationMetric.findMany({ where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 90 }),
     prisma.competitor.findMany({ where: { tenantId } }),
     prisma.actionProgress.findMany({ where: { tenantId } }),
     // SEO paketi (#11): SERP rank (son 2 = trend) + en güncel teknik crawl.
     prisma.serpRankCheck.findMany({ where: { tenantId }, orderBy: { checkedAt: 'desc' }, take: 2 }),
     prisma.technicalCrawl.findMany({ where: { tenantId }, orderBy: { checkedAt: 'desc' }, take: 1 }),
+    // Deploy nudge (#4): injektör canlı mı? (e-postada da hatırlat)
+    prisma.boostRun.findMany({ where: { tenantId }, orderBy: { createdAt: 'desc' }, take: 10, select: { status: true, createdAt: true, verifyNote: true } }),
   ]);
 
   const completeMetricsDesc = metricsDesc.filter(isCompleteMetric);
@@ -215,6 +228,7 @@ export async function assemblePilotReport(tenantId) {
     serpRankHistory: serpRankChecks,
     technicalCrawl: technicalCrawls[0] || null,
   });
+  report.deployNudge = computeDeployNudge(boostRuns);
   return { tenant, report };
 }
 

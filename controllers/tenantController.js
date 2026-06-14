@@ -11,6 +11,7 @@ import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../se
 import { onboardFromUrl } from '../services/onboarding.js';
 import { sameSite } from '../services/tenantDedup.js';
 import { detectQuerySetDrift } from '../services/citation/measurement.js';
+import { computeDeployNudge } from '../services/boost/deployStatus.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import logger from '../services/logger.js';
 import { releaseUsageReservation } from '../services/billing/usageService.js';
@@ -296,11 +297,18 @@ export async function getTenant(req, res) {
     where: { tenantId: tenant.id }, orderBy: { scannedAt: 'desc' }, take: 8,
   });
   const querySetDrift = detectQuerySetDrift(recentMetrics, tenant.trackedQueries);
+  // Deploy nudge (#4): injektör canlıda değilse kullanıcıyı dürt (proof loop girişi).
+  const boostRuns = await prisma.boostRun.findMany({
+    where: { tenantId: tenant.id }, orderBy: { createdAt: 'desc' }, take: 10,
+    select: { status: true, createdAt: true, verifyNote: true },
+  });
+  const deployNudge = computeDeployNudge(boostRuns);
   res.status(200).json({
     error: false,
     tenant: {
       ...tenant,
       querySetDrift,
+      deployNudge,
       planAccess: {
         plan,
         limits: getPlanLimits(plan),
