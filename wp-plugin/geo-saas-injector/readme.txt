@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.9.0
+Stable tag: 1.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,12 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.10.0 =
+* AI dönüşüm izleme (ROI kanıtı): AI motorundan (ChatGPT/Perplexity/Gemini…) gelen ziyaretçi sonradan form gönderdiğinde, telefon/e-posta bağlantısına tıkladığında veya WooCommerce'te satın alma yaptığında bu dönüşüm AI'a atfedilir. "AI'dan gelen trafik gelir getiriyor mu?" sorusunu kanıtlar.
+* İlişkilendirme oturum içi first-touch çerezle (geo_ai_ref, 30 gün) yapılır; dönüşüm motoru SUNUCU tarafından belirlenir.
+* GÜVENLİK: edge API anahtarı istemciye (tarayıcıya) ASLA sızmaz — JS dönüşüm olayları admin-ajax üzerinden geçer, beacon'ı sunucu atar. GİZLİLİK: yalnız motor + dönüşüm türü + (varsa sipariş) değeri + sayfa yolu gönderilir; IP/kişisel veri yok.
+* Dönüşüm dinleyici JS yalnız AI-atıflı ziyaretçilere yüklenir (diğer ziyaretçiye sıfır ek yük). Contact Form 7, WPForms, Gravity Forms başarı olayları + tel:/mailto: tıkları + data-geo-conversion ile opt-in formlar desteklenir.
 
 = 1.9.0 =
 * BreadcrumbList şeması: ana sayfa hariç tüm tekil sayfalara, sayfanın GERÇEK hiyerarşisinden (ana sayfa → üst sayfalar → mevcut sayfa) otomatik eklenir. AI motorlarına sayfa konumu/bağlamı sinyali verir.

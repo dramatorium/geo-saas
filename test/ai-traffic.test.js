@@ -15,7 +15,12 @@ import {
   recordAiReferralHit,
   getAiTrafficSummary,
   normalizePath,
+  recordAiConversion,
+  normalizeConversionType,
+  normalizeConversionValue,
+  normalizeCurrency,
 } from '../services/attribution/aiTraffic.js';
+import { edgeConversionHandler } from '../controllers/edgeController.js';
 import { connection, cacheConnection } from '../services/queue/connection.js';
 import { mockReq, mockRes } from './helpers/http.js';
 
@@ -156,4 +161,98 @@ test('getAiTrafficSummary aggregates by engine + top pages and respects the time
   const pages = Object.fromEntries(summary.topPages.map((p) => [p.path, p.count]));
   assert.equal(pages['/hizmetler'], 2);
   assert.equal(pages['/'], 1);
+});
+
+// ───────────────────────── A2 — AI dönüşüm atfı ─────────────────────────
+
+test('conversion normalize helpers (pure)', () => {
+  assert.equal(normalizeConversionType('FORM'), 'form');
+  assert.equal(normalizeConversionType('nope'), 'custom');
+  assert.equal(normalizeConversionValue('12.345'), 12.35); // 2 ondalık yuvarlama
+  assert.equal(normalizeConversionValue(0), null);
+  assert.equal(normalizeConversionValue('x'), null);
+  assert.equal(normalizeCurrency('usd'), 'USD');
+  assert.equal(normalizeCurrency('TL'), null);
+});
+
+test('recordAiConversion stores an AI-attributed conversion with server-derived engine', async () => {
+  const r = await recordAiConversion({
+    tenantId: TENANT, referrer: 'https://chatgpt.com/', type: 'purchase',
+    value: '1250.5', currency: 'try', path: '/tesekkurler?order=9',
+  });
+  assert.equal(r.recorded, true);
+  assert.equal(r.engine, 'chatgpt');
+  const rows = prisma.aiConversion.rows;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].engine, 'chatgpt');
+  assert.equal(rows[0].type, 'purchase');
+  assert.equal(Number(rows[0].value), 1250.5);
+  assert.equal(rows[0].currency, 'TRY');
+  assert.equal(rows[0].path, '/tesekkurler'); // query atıldı
+});
+
+test('recordAiConversion ignores non-AI referrers and normalizes bad input', async () => {
+  const skipped = await recordAiConversion({ tenantId: TENANT, referrer: 'https://google.com/', type: 'form' });
+  assert.equal(skipped.recorded, false);
+  assert.equal(prisma.aiConversion.rows.length, 0);
+  // AI ama geçersiz tür/değer → custom + value null + currency null (değer yoksa para birimi de yok)
+  await recordAiConversion({ tenantId: TENANT, referrer: 'https://claude.ai/', type: 'weird', value: -5, currency: 'TRY' });
+  const row = prisma.aiConversion.rows[0];
+  assert.equal(row.type, 'custom');
+  assert.equal(row.value, null);
+  assert.equal(row.currency, null);
+});
+
+test('getAiTrafficSummary includes conversions block (rate, value, breakdowns, window)', async () => {
+  const now = Date.now();
+  const minAgo = (m) => new Date(now - m * 60 * 1000);
+  for (const p of ['/a', '/b', '/c', '/d']) {
+    await prisma.aiReferralHit.create({ data: { tenantId: TENANT, engine: 'chatgpt', path: p, referrerHost: 'chatgpt.com', createdAt: minAgo(10) } });
+  }
+  await prisma.aiConversion.create({ data: { tenantId: TENANT, engine: 'chatgpt', type: 'purchase', value: 1000, currency: 'TRY', path: '/x', createdAt: minAgo(5) } });
+  await prisma.aiConversion.create({ data: { tenantId: TENANT, engine: 'perplexity', type: 'form', value: null, currency: null, path: '/y', createdAt: minAgo(6) } });
+  // pencere dışı + diğer tenant → sızmamalı
+  await prisma.aiConversion.create({ data: { tenantId: TENANT, engine: 'chatgpt', type: 'call', value: 50, currency: 'TRY', path: '/z', createdAt: new Date(now - 40 * 24 * 60 * 60 * 1000) } });
+  await prisma.aiConversion.create({ data: { tenantId: 'tenant_other', engine: 'gemini', type: 'form', value: null, currency: null, path: '/', createdAt: minAgo(5) } });
+
+  const s = await getAiTrafficSummary(TENANT, { days: 30 });
+  assert.equal(s.conversions.total, 2);
+  assert.equal(s.conversions.totalValue, 1000);
+  assert.equal(s.conversions.conversionRate, 0.5); // 2 dönüşüm / 4 ziyaret
+  const byType = Object.fromEntries(s.conversions.byType.map((t) => [t.type, t.count]));
+  assert.equal(byType.purchase, 1);
+  assert.equal(byType.form, 1);
+  assert.equal(byType.call, undefined); // pencere dışı sayılmadı
+  assert.equal(s.conversions.byCurrency[0].currency, 'TRY');
+  assert.equal(s.conversions.byCurrency[0].value, 1000);
+});
+
+test('edge conversion endpoint records with a valid key + derives engine server-side', async () => {
+  const { rawKey } = await createEdgeApiKey(TENANT, 'wp');
+  const req = mockReq({
+    headers: { 'x-edge-key': rawKey },
+    params: { tenantId: TENANT },
+    // İstemci yanlış motor etiketi gönderse bile sunucu Referer host'undan belirler.
+    body: { referrer: 'https://chatgpt.com/', type: 'form', path: '/iletisim', engine: 'perplexity' },
+  });
+  const res = mockRes();
+  await edgeConversionHandler(req, res);
+  assert.equal(res.statusCode, 202);
+  assert.equal(res.body.recorded, true);
+  assert.equal(res.body.engine, 'chatgpt');
+  assert.equal(prisma.aiConversion.rows.length, 1);
+  assert.equal(prisma.aiConversion.rows[0].type, 'form');
+});
+
+test('edge conversion endpoint rejects a key scoped to another tenant (403)', async () => {
+  const { rawKey } = await createEdgeApiKey('tenant_other', 'wp');
+  const req = mockReq({
+    headers: { 'x-edge-key': rawKey },
+    params: { tenantId: TENANT },
+    body: { referrer: 'https://chatgpt.com/', type: 'form', path: '/' },
+  });
+  await assert.rejects(
+    () => edgeConversionHandler(req, mockRes()),
+    (err) => err.statusCode === 403,
+  );
 });

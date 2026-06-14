@@ -3238,6 +3238,25 @@ function aiTrafficPanelHtml(s) {
     ? topPages.map((p) => `<div class="text-[11px] flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.path)}</span><span class="text-gray-500 shrink-0">${num(p.count)}</span></div>`).join('')
     : '<div class="text-[11px] text-gray-600">—</div>';
 
+  // A2 — dönüşüm/gelir bloğu: AI ziyaretinin form/arama/satın almaya dönüşmesi (ROI kanıtı).
+  const conv = s.conversions || {};
+  const convTotal = Number(conv.total) || 0;
+  const typeLabel = { form: 'Form', call: 'Telefon', email: 'E-posta', purchase: 'Satın alma', signup: 'Kayıt', custom: 'Diğer' };
+  const valueStr = (Array.isArray(conv.byCurrency) && conv.byCurrency.length)
+    ? conv.byCurrency.map((c) => `${num(c.value)} ${esc(c.currency)}`).join(' · ')
+    : (conv.totalValue ? num(conv.totalValue) : '—');
+  const convRatePct = ((Number(conv.conversionRate) || 0) * 100).toFixed(1);
+  const convBlock = convTotal ? `<div class="mt-4 pt-4 border-t border-white/5">
+      <div class="text-xs font-semibold text-emerald-300 mb-2">💰 AI'dan gelen dönüşümler ${conv.lastAt ? `<span class="text-[11px] text-gray-500 font-normal">· son: ${dateTR(conv.lastAt)}</span>` : ''}</div>
+      <div class="flex flex-wrap gap-5 mb-3">
+        <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Dönüşüm</div><div class="text-2xl font-bold text-emerald-200">${num(convTotal)}</div></div>
+        <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Gelir</div><div class="text-2xl font-bold text-emerald-200">${valueStr}</div></div>
+        <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Dönüşüm oranı</div><div class="text-2xl font-bold text-emerald-200">%${convRatePct}</div></div>
+      </div>
+      ${(Array.isArray(conv.byType) && conv.byType.length) ? `<div class="flex flex-wrap gap-1.5">${conv.byType.map((t) => `<span class="text-[10px] rounded bg-emerald-500/10 text-emerald-300 px-2 py-1">${esc(typeLabel[t.type] || t.type)} · ${num(t.count)}</span>`).join('')}</div>` : ''}
+      <div class="text-[10px] text-gray-600 mt-2">AI motorundan gelen ziyaretçinin form/arama/e-posta/satın alma yapması — oturum içi atıfla AI'a bağlandı. AI trafiği klasik aramadan belirgin yüksek dönüşür.</div>
+    </div>` : '';
+
   return `<div class="glass rounded-2xl p-5 mb-6 border border-violet-400/20">
     ${head}
     <div class="flex items-end gap-4 flex-wrap mb-4">
@@ -3257,6 +3276,7 @@ function aiTrafficPanelHtml(s) {
         <div class="space-y-1">${pageRows}</div>
       </div>
     </div>
+    ${convBlock}
     <div class="text-[10px] text-gray-600 mt-3">Not: bu sayı bir <strong class="text-gray-500">alt sınırdır</strong> — LiteSpeed/CDN önbelleği sayfayı PHP'siz sunduğunda o ziyaretin beacon'ı çalışmaz; gerçek AI trafiği daha yüksek olabilir.${s.sampleCapped ? ` Yüksek hacim: son ${num(total)} ziyaret üzerinden özetlendi.` : ''}</div>
   </div>`;
 }
@@ -3821,6 +3841,45 @@ function sourceGapPanel(sourceGap) {
   </section>`;
 }
 
+// A1 — Off-site GEO oyun kitabı: alıntı kaynaklarını türlere ayırıp (Reddit/Wikipedia/
+// haber…) markanın görünmediği yüksek-değerli kaynaklar için önceliklendirilmiş plan.
+function offSitePanel(strategy) {
+  const recs = Array.isArray(strategy?.recommendations) ? strategy.recommendations : [];
+  const byType = Array.isArray(strategy?.byType) ? strategy.byType : [];
+  if (!recs.length && !byType.length) return '';
+  const s = strategy?.summary || {};
+  const prioMeta = (p) => (p >= 5 ? ['text-rose-300 bg-rose-500/10', 'Yüksek']
+    : p >= 4 ? ['text-amber-300 bg-amber-500/10', 'Orta-yüksek']
+      : p >= 3 ? ['text-cyan-300 bg-cyan-500/10', 'Orta'] : ['text-gray-300 bg-white/5', 'Düşük']);
+  const emoji = { reddit: '👽', wikipedia: '📚', news: '📰', qa: '❓', youtube: '▶️', review: '⭐', directory: '🗂️', social: '🔗', competitor: '🏁', other: '•' };
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-emerald-400/15">
+    <div class="flex items-start justify-between gap-3 mb-1">
+      <div>
+        <div class="text-sm font-semibold text-white">Off-site GEO oyun kitabı</div>
+        <div class="text-xs text-gray-500 mt-1">AI motorları en çok bağımsız 3. taraf kaynakları (Reddit, Wikipedia, haber…) alıntılar. Bu kaynaklarda görünmek için somut plan.</div>
+      </div>
+      <span class="text-[11px] rounded px-2 py-1 whitespace-nowrap ${s.ownCited ? 'bg-emerald-500/10 text-emerald-300' : 'bg-white/5 text-gray-400'}">${s.ownCited ? '✓ Kendi siteniz alıntılanıyor' : 'Kendi siteniz henüz alıntılanmadı'}</span>
+    </div>
+    ${byType.length ? `<div class="flex flex-wrap gap-1.5 my-3">${byType.slice(0, 8).map((t) => `<span class="text-[10px] rounded bg-black/25 border border-white/5 px-2 py-1 text-gray-300">${emoji[t.type] || '•'} ${esc(t.label)} · ${num(t.citations)}${t.gapCitations ? ` <span class="text-rose-300">(${num(t.gapCitations)} boşluk)</span>` : ''}</span>`).join('')}</div>` : ''}
+    ${recs.length ? `<div class="space-y-2">${recs.map((r) => {
+      const [cls, plabel] = prioMeta(r.priority);
+      return `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
+        <div class="flex items-start justify-between gap-3">
+          <div class="text-xs font-semibold text-white">${emoji[r.type] || '•'} ${esc(r.label)}</div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-[10px] rounded px-2 py-0.5 ${cls}">${plabel} öncelik</span>
+            <span class="text-[10px] rounded bg-black/30 border border-white/5 px-2 py-0.5 text-gray-300">${num(r.gapCitations)}× boşluk</span>
+          </div>
+        </div>
+        <div class="text-[11px] text-gray-400 mt-1.5">${esc(r.why)}</div>
+        <div class="text-[11px] text-emerald-300/90 mt-1">➜ ${esc(r.action)}</div>
+        ${(r.exampleQueries && r.exampleQueries.length) ? `<div class="text-[10px] text-gray-500 mt-1.5">Örnek sorgular: ${esc(r.exampleQueries.join(' · '))}</div>` : ''}
+        ${r.competitorPresent ? '<div class="text-[10px] text-amber-300/80 mt-1">Bu kaynak türünde rakip alıntılanıyor.</div>' : ''}
+      </div>`;
+    }).join('')}</div>` : '<div class="text-xs text-gray-500">Aksiyon gerektiren off-site boşluk tespit edilmedi.</div>'}
+  </section>`;
+}
+
 function contentDraftPanel(contentDrafts) {
   const drafts = Array.isArray(contentDrafts)
     ? contentDrafts.filter((draft) => draft.status !== 'ARCHIVED').slice(0, 8)
@@ -4104,7 +4163,7 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  return `${sourceGapPanel(coaching.sourceGap)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
+  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>

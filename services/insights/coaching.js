@@ -1,5 +1,6 @@
 import env from '../../config/env.js';
-import { buildSourceGapAnalysis } from '../citation/sourceGap.js';
+import { buildSourceGapAnalysis, sourceDomain } from '../citation/sourceGap.js';
+import { buildOffSiteStrategy } from '../citation/offSiteSources.js';
 import { buildFunnelBreakdown } from '../citation/queryFunnel.js';
 import { buildCtrOpportunities } from '../gsc/opportunity.js';
 
@@ -139,6 +140,13 @@ export function buildCitationCoaching({
     .slice(0, 5);
   const topCompetitors = topCompetitorsFromMetric(metric, competitors);
   const sourceGap = buildSourceGapAnalysis({ metric, tenant, competitors });
+  // A1 — off-site GEO oyun kitabı: alıntı kaynaklarını Reddit/Wikipedia/YouTube/haber
+  // gibi türlere sınıfla → markanın görünmediği yüksek-değerli kaynaklar için aksiyon planı.
+  const offSiteStrategy = buildOffSiteStrategy({
+    sourceDomains: sourceGap.sourceDomains,
+    runs: Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : [],
+    tenantDomain: sourceDomain(tenant?.url),
+  });
   // Sorgu hunisi (#4): hangi satın alma aşamasında görünmüyorsun? Kalıcı LLM
   // etiketi (Tenant.queryFunnelMap) varsa onu, yoksa heuristiği kullanır (saf).
   let funnelDomain = '';
@@ -480,6 +488,7 @@ export function buildCitationCoaching({
       totalRuns: item.totalRuns,
     })),
     sourceGap,
+    offSiteStrategy,
     funnel,
     googleOpportunity,
   };

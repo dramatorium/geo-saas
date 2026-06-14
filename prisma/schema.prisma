@@ -144,6 +144,7 @@ model Tenant {
   contentDrafts     ContentDraft[]
   aiReferralHits    AiReferralHit[]
   aiCrawlHits       AiCrawlHit[]
+  aiConversions     AiConversion[]
   serpRankChecks    SerpRankCheck[]
   technicalCrawls   TechnicalCrawl[]
   sharedReports     SharedReport[]
@@ -512,6 +513,25 @@ model AiCrawlHit {
 
   @@index([tenantId, createdAt])
   @@index([tenantId, bot])
+}
+
+/// AI-kaynaklı ziyaretin DÖNÜŞÜME dönüşmesi (A2) — "GEO gelir getiriyor mu?" kanıtı.
+/// AI motorundan gelen ziyaretçi sonradan form/arama/satın alma yaptığında WP eklentisi
+/// (oturum içi first-touch çerez ilişkisiyle) raporlar; motoru SUNUCU referrer'dan belirler.
+/// GİZLİLİK: yalnız motor + dönüşüm türü + (varsa) değer + landing path; IP/UA/kişisel veri YOK.
+model AiConversion {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  engine    String // chatgpt | perplexity | gemini | copilot | claude | you | grok | deepseek | mistral | poe
+  type      String // form | call | email | purchase | signup | custom
+  value     Decimal? @db.Decimal(12, 2) // dönüşüm değeri/geliri (örn. sipariş tutarı); opsiyonel
+  currency  String? // TRY | USD | EUR | ... (value para birimi)
+  path      String // dönüşümün gerçekleştiği sayfa yolu (yalnız pathname)
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, engine])
 }
 
 /// Üst seviye hesap/ajans birimi — abonelik planı ve kullanım burada tutulur.

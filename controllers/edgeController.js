@@ -22,7 +22,7 @@ import {
   listTenantContentDrafts,
   markContentDraftPublished,
 } from '../services/content/contentDrafts.js';
-import { recordAiReferralHit, recordAiCrawlHit } from '../services/attribution/aiTraffic.js';
+import { recordAiReferralHit, recordAiCrawlHit, recordAiConversion } from '../services/attribution/aiTraffic.js';
 import { assertTenantInjectorAccess } from '../middleware/planAccess.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
@@ -247,6 +247,24 @@ export async function edgeCrawlHandler(req, res) {
   return res.status(202).json({ error: false, recorded: result.recorded, bot: result.bot || null });
 }
 
+/**
+ * POST /api/edge/conversion/:tenantId
+ * WP eklentisi/edge, AI-atıflı bir DÖNÜŞÜMÜ raporlar (form/arama/e-posta/satın alma…).
+ * Gövde: { referrer, type, value, currency, path }. Motoru SUNUCU referrer'dan
+ * belirler (istemci etiketine güvenmez); referrer AI motoru değilse kaydetmez → 202.
+ */
+export async function edgeConversionHandler(req, res) {
+  const { tenantId } = req.params;
+  await assertEdgeAccess(req, tenantId);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const referrer = typeof body.referrer === 'string' ? body.referrer : '';
+  const type = typeof body.type === 'string' ? body.type : '';
+  const currency = typeof body.currency === 'string' ? body.currency : '';
+  const path = typeof body.path === 'string' ? body.path : '/';
+  const result = await recordAiConversion({ tenantId, referrer, type, value: body.value, currency, path });
+  return res.status(202).json({ error: false, recorded: result.recorded, engine: result.engine || null });
+}
+
 export default {
   edgeAssetsHandler,
   edgeLlmsTxtHandler,
@@ -255,4 +273,5 @@ export default {
   edgeContentDraftPublishedHandler,
   edgeVisitHandler,
   edgeCrawlHandler,
+  edgeConversionHandler,
 };

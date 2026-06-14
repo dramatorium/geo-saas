@@ -241,6 +241,7 @@ const TABLES = {
   contentDraft: { unique: ['id'], defaults: { status: 'DRAFT', targetPage: null, serviceScope: null, evidence: null, approvedAt: null, approvedById: null, publishedAt: null, wpPostId: null, wpUrl: null } },
   aiReferralHit: { unique: ['id'], defaults: { referrerHost: null } },
   aiCrawlHit: { unique: ['id'] },
+  aiConversion: { unique: ['id'], defaults: { value: null, currency: null } },
   serpRankCheck: { unique: ['id'], defaults: { avgPosition: null, rankedCount: 0, totalQueries: 0 } },
   technicalCrawl: { unique: ['id'], defaults: { competitorId: null, brokenCount: 0, redirectCount: 0, duplicateCount: 0 } },
   actionProgress: { unique: ['id'] },

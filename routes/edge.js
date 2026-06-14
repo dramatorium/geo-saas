@@ -15,6 +15,7 @@ import {
   edgeLlmsTxtHandler,
   edgeVisitHandler,
   edgeCrawlHandler,
+  edgeConversionHandler,
 } from '../controllers/edgeController.js';
 import {
   createTenantEdgeKey,
@@ -63,5 +64,8 @@ router.post('/visit/:tenantId', beaconLimiter, asyncHandler(edgeVisitHandler));
 
 // AI tarayıcı izleme (beacon): GPTBot/ClaudeBot/PerplexityBot… sayfa çekimini raporlar.
 router.post('/crawl/:tenantId', beaconLimiter, asyncHandler(edgeCrawlHandler));
+
+// AI-atıflı dönüşüm (beacon, A2): AI ziyaretinin form/arama/satın almaya dönüşmesi.
+router.post('/conversion/:tenantId', beaconLimiter, asyncHandler(edgeConversionHandler));
 
 export default router;

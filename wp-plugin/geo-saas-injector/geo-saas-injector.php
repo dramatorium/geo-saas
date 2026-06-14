@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.9.0
+ * Version:     1.10.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -852,6 +852,19 @@ add_action('template_redirect', function () {
     $path = isset($_SERVER['REQUEST_URI'])
         ? (string) wp_parse_url(esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH)
         : '/';
+    // A2 — AI-atıf çerezi (first-touch): sonraki dönüşümü (form/arama/satın alma) bu
+    // motora bağlamak için. GİZLİLİK: yalnız motor host'u; kişisel veri yok. httponly:
+    // yalnız sunucu (admin-ajax/WooCommerce) okur, JS'e açılmaz.
+    if (!isset($_COOKIE['geo_ai_ref']) && !headers_sent()) {
+        @setcookie('geo_ai_ref', $host, array(
+            'expires'  => time() + 30 * DAY_IN_SECONDS,
+            'path'     => '/',
+            'secure'   => is_ssl(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ));
+        $_COOKIE['geo_ai_ref'] = $host; // aynı istekte enqueue/thankyou da görebilsin
+    }
     geo_saas_report_visit($host, $path !== '' ? $path : '/');
 }, 20);
 
@@ -933,6 +946,126 @@ add_action('template_redirect', function () {
         : '/';
     geo_saas_report_crawl($ua, $path !== '' ? $path : '/');
 }, 0);
+
+/* ── 4c) AI dönüşüm izleme (A2: "GEO gelir getiriyor mu?" kanıtı) ─────────── */
+/**
+ * AI-atıflı bir dönüşümü edge API'ye NON-BLOCKING raporlar. Motoru SUNUCU
+ * (geo_ai_ref çerezindeki host'tan) belirler. GİZLİLİK: motor + tür + (varsa)
+ * değer + path; IP/kişisel veri gönderilmez. Edge anahtarı yalnız sunucuda kalır.
+ */
+function geo_saas_report_conversion($engine_host, $type, $value, $currency, $path) {
+    $s   = geo_saas_get_settings();
+    $url = trailingslashit($s['api_base']) . 'api/v1/edge/conversion/' . rawurlencode($s['tenant_id']);
+    $body = array('referrer' => $engine_host, 'type' => $type, 'path' => $path);
+    if ($value !== null && $value !== '') {
+        $body['value'] = $value;
+    }
+    if ($currency) {
+        $body['currency'] = $currency;
+    }
+    wp_remote_post($url, array(
+        'blocking' => false,
+        'timeout'  => 0.5,
+        'headers'  => array(
+            'x-edge-key'   => $s['api_key'],
+            'Content-Type' => 'application/json',
+        ),
+        'body' => wp_json_encode($body),
+    ));
+}
+
+// WooCommerce satın alma: teşekkür sayfasında, AI-atıf çerezi varsa siparişi raporla.
+add_action('woocommerce_thankyou', function ($order_id) {
+    if (!geo_saas_is_active() || empty($_COOKIE['geo_ai_ref']) || !$order_id || !function_exists('wc_get_order')) {
+        return;
+    }
+    $order = wc_get_order($order_id);
+    if (!$order || $order->get_meta('_geo_saas_conv_sent')) {
+        return; // tek seferlik: aynı sipariş tekrar raporlanmaz
+    }
+    geo_saas_report_conversion(
+        sanitize_text_field(wp_unslash($_COOKIE['geo_ai_ref'])),
+        'purchase',
+        $order->get_total(),
+        $order->get_currency(),
+        '/checkout/order-received'
+    );
+    $order->update_meta_data('_geo_saas_conv_sent', '1');
+    $order->save();
+}, 20, 1);
+
+// admin-ajax proxy: JS dönüşüm olayları (form/arama/e-posta) buraya gelir; çerezi
+// SUNUCU okur ve beacon'ı sunucu-taraflı atar → edge anahtarı istemciye SIZMAZ.
+function geo_saas_ajax_conversion() {
+    check_ajax_referer('geo_saas_conv', 'nonce');
+    if (!geo_saas_is_active() || empty($_COOKIE['geo_ai_ref'])) {
+        wp_send_json_success(array('recorded' => false));
+    }
+    $type    = isset($_POST['type']) ? sanitize_key(wp_unslash($_POST['type'])) : 'custom';
+    $allowed = array('form', 'call', 'email', 'signup', 'custom');
+    if (!in_array($type, $allowed, true)) {
+        $type = 'custom';
+    }
+    $path = isset($_POST['path'])
+        ? (string) wp_parse_url(esc_url_raw(wp_unslash($_POST['path'])), PHP_URL_PATH)
+        : '/';
+    geo_saas_report_conversion(
+        sanitize_text_field(wp_unslash($_COOKIE['geo_ai_ref'])),
+        $type,
+        null,
+        null,
+        $path !== '' ? $path : '/'
+    );
+    wp_send_json_success(array('recorded' => true));
+}
+add_action('wp_ajax_nopriv_geo_saas_conv', 'geo_saas_ajax_conversion');
+add_action('wp_ajax_geo_saas_conv', 'geo_saas_ajax_conversion');
+
+/** Dönüşüm dinleyici JS — yaygın form eklentileri + tel/mailto + opt-in form. */
+function geo_saas_conversion_js() {
+    return <<<'JS'
+(function(){
+  var c = window.GEO_SAAS_CONV || {}; if(!c.ajax) return;
+  var sent = {};
+  function send(type){
+    if(type !== 'form' && sent[type]) return; // tel/mailto tek; form tekrarlı olabilir
+    sent[type] = true;
+    try {
+      var fd = new FormData();
+      fd.append('action','geo_saas_conv'); fd.append('nonce', c.nonce);
+      fd.append('type', type); fd.append('path', location.pathname);
+      if (navigator.sendBeacon) { navigator.sendBeacon(c.ajax, fd); }
+      else { fetch(c.ajax, { method:'POST', body:fd, keepalive:true, credentials:'same-origin' }); }
+    } catch(e){}
+  }
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if(!a) return; var href = a.getAttribute('href') || '';
+    if(href.indexOf('tel:') === 0) send('call');
+    else if(href.indexOf('mailto:') === 0) send('email');
+  }, true);
+  document.addEventListener('wpcf7mailsent', function(){ send('form'); }, false);      // Contact Form 7
+  document.addEventListener('gform_confirmation_loaded', function(){ send('form'); }, false); // Gravity Forms
+  if(window.jQuery){ jQuery(document).on('wpformsAjaxSubmitSuccess', function(){ send('form'); }); } // WPForms
+  document.addEventListener('submit', function(e){                                      // opt-in jenerik form
+    var f = e.target;
+    if(f && f.getAttribute && f.getAttribute('data-geo-conversion')) send(f.getAttribute('data-geo-conversion') || 'form');
+  }, true);
+})();
+JS;
+}
+
+// Dönüşüm dinleyicisini YALNIZ AI-atıflı ziyaretçilere (çerez varsa) yükle → AI
+// olmayan ziyaretçiye sıfır yük. Sadece ön-yüz.
+add_action('wp_enqueue_scripts', function () {
+    if (is_admin() || !geo_saas_is_active() || empty($_COOKIE['geo_ai_ref'])) {
+        return;
+    }
+    wp_register_script('geo-saas-conv', false, array(), '1.10.0', true);
+    wp_enqueue_script('geo-saas-conv');
+    $data = array('ajax' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('geo_saas_conv'));
+    wp_add_inline_script('geo-saas-conv', 'window.GEO_SAAS_CONV=' . wp_json_encode($data) . ';' . geo_saas_conversion_js());
+});
 
 /* ── 5) Admin ayar sayfası (Ayarlar > GEO SaaS) ──────────────────────────── */
 add_action('admin_menu', function () {
