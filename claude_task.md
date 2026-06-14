@@ -1,134 +1,145 @@
-# CLAUDE_TASK — GEO SaaS Devir Notu (2026-06-11)
+# CLAUDE_TASK — GEO SaaS Devir Notu (2026-06-14)
 
-> Bu dosya, context sıfırlanınca soğuk-başlangıç için yazıldı. Kodda/CONTEXT.md'de
-> olmayan, oturum boyunca biriken **operasyonel + stratejik** bilgiyi taşır.
-> Kod yapısı için `CONTEXT.md`, deploy için `DEPLOY.md`, migration için `MIGRATIONS.md`.
-> **Sırlar burada YOK** — VPS `/opt/geo-saas/.env`'de (tek doğru kaynak).
+> Context sıfırlanınca soğuk-başlangıç için. Kodda/CONTEXT.md'de olmayan
+> **operasyonel + stratejik + oturum-log** bilgiyi taşır. Kod yapısı detayı için
+> **`CONTEXT.md`** (her özellikte güncel), deploy için `DEPLOY.md`, migration için
+> `MIGRATIONS.md`. **Sırlar burada YOK** — VPS `/opt/geo-saas/.env` tek doğru kaynak.
 
 ---
 
 ## 1) Proje nedir
 **geo-saas** — Türkiye pazarı için B2B **GEO (Generative Engine Optimization)** SaaS.
-İşletmeyi AI motorlarında (ChatGPT/Gemini/Perplexity/**Google AI Overviews**) daha
+İşletmeyi AI motorlarında (ChatGPT/Gemini/Perplexity/**Google AI Overviews**/**Copilot**)
 "alıntılanabilir" yapar: JSON-LD + llms.txt üretir → sunucu tarafında basar (WP
 eklentisi / Cloudflare Worker / edge API) → AI atıf oranını ölçer → otonom yeniden
 optimize eder. **Canlı:** https://api.ogrehub.com/app.html
 
-**Kullanıcı:** 2 kişilik ekip (kullanıcı + arkadaşı). E-posta kadirhanaydin15@gmail.com.
-**Tez:** Türkiye first-mover; Türkçe kaması + ajans kanalı. Yanıtlar **Türkçe**.
+**Kullanıcı:** kadirhanaydin15@gmail.com. **Ekip BÜYÜYOR — artık 2 kişi değil**
+(2026-06-13 kullanıcı belirtti; önerileri "küçük ekip" diye kısıtlama). **Tez:**
+Türkiye first-mover; Türkçe kaması + ajans kanalı. Yanıtlar **Türkçe**, kısa + stratejik.
 
 ---
 
 ## 2) Altyapı & erişim
-- **VPS:** `ssh root@187.124.176.114` (anahtar dev Mac'te kurulu, şifresiz girer). Dizin `/opt/geo-saas`. **8GB RAM.**
-- **Stack (tek VPS, Docker Compose, Caddy HTTPS):** api (Express 5) · worker (BullMQ) · semantic (Python FastAPI :8000, ~2GB NLP) · **render (Playwright/Chromium :3000, yeni)** · postgres · redis. Cloudflare Worker + WP eklentisi yan kanallar.
-- **Deploy akışı:** `main`'e push → GitHub Actions CI (`verify`: prisma validate + `node --check` + `npm test`; geçerse `deploy`: VPS'te `deploy.sh`, health-gate + otomatik rollback). Kullanıcı doğrudan main'e commit'liyor.
+- **VPS:** `ssh root@187.124.176.114` (anahtar dev Mac'te, şifresiz). Dizin `/opt/geo-saas`. **8GB RAM.**
+- **Stack (tek VPS, Docker Compose, Caddy HTTPS):** api (Express 5) · worker (BullMQ) · semantic (Python FastAPI :8000, ~2GB NLP) · render (Playwright/Chromium :3000) · postgres · redis. Cloudflare Worker + WP eklentisi yan kanallar.
+- **Node 24** standardize (bu oturum): CI (`setup-node 24`) + Dockerfile (`node:24-slim`) + `.nvmrc` + `package.json engines >=24`.
+- **Deploy akışı (YERLEŞİK):** `main`'e push → GitHub Actions CI (`verify`: prisma validate + `node --check` + `npm test`; geçerse self-hosted runner'da `deploy`: VPS'te `deploy.sh`, health-gate + otomatik rollback). **Bu oturumda push akışı aktifleşti** (öncesinde commit'ler yalnız lokaldi + `./deploy.sh` manuel; artık push = CI + auto-deploy, 12+ deploy yeşil geçti).
+- **Migration:** startup'ta `migrate deploy` otomatik uygular (yeni tablolar deploy'da gelir).
 - **⚠️ render servisi deploy.sh ile OTOMATİK build edilmez** — manuel: `docker compose up -d --build render`.
-- **CI takılması tuzağı:** redis bağlantısı açan testler `after()`'da `connection.disconnect()`+`cacheConnection.disconnect()` yapmalı; yoksa `node --test` per-dosya alt-süreçte asılı kalır (yaşandı, düzeltildi).
-- **VPS komut çalıştırma (ben):** Bash tool'dan `ssh root@187.124.176.114 'bash -s' <<'REMOTE' ... REMOTE`. `docker compose exec` heredoc stdin'i yutar → exec komutlarına `</dev/null` ekle.
+- **CI takılma tuzağı:** Redis bağlantısı açan testler `after()`'da `connection.disconnect()`+`cacheConnection.disconnect()` yapmalı; yoksa `node --test` per-dosya alt-süreçte asılı kalır (`--test-isolation=process`). **Bu oturumda `admin-delete-user.test.js` bu yüzden TÜM yerel suite'i blokluyordu → `after()` cleanup eklendi (commit 1cf8d29).**
+- **VPS komut (ben):** `ssh root@187.124.176.114 "cd /opt/geo-saas && docker compose exec -T api node --input-type=module -e '...' </dev/null"` — `exec` heredoc stdin'i yutar → `</dev/null` ekle.
 
 ---
 
-## 3) Bu oturumda yapılanlar (hepsi canlı, CI-yeşil)
-Güvenlik/sağlamlaştırma turu:
-- **#16** Çoklu-worker cron tekilleştirme — `services/queue/distributedLock.js` (Redis SET NX + Lua).
-- **#17** DLQ admin (görüntü/replay/discard) — `services/queue/dlq.js`.
-- **#18** SSRF sertleştirme (redirect + DNS rebinding) — `services/ssrfGuard.js` `safeGet()` (guarded-lookup agent).
-- **#19** Public `/live` ↔ korumalı `/deep` (X-Health-Token veya ADMIN JWT) — `middleware/healthAuth.js`.
-- **#20** Non-root container'lar + off-site backup (rclone/rsync env-gated) + migrate-deploy docs.
-- Güvenlik turu: **helmet** başlıkları + **trust proxy** + npm audit 0 açık — `middleware/securityHeaders.js` (CSP KAPALI — Tailwind Play CDN unsafe-eval ister; frontend build/nonce refactor gerekir).
+## 3) BU OTURUM (2026-06-14) — yapılanlar (hepsi commit + CI-yeşil + canlı + push'lu)
+> Numaralar bu oturumun kendi backlog'u (eski güvenlik-incelemesi #16-20 ile karıştırma).
+> Detay CONTEXT.md'de. **Test: 455 → 532, hepsi yeşil.**
 
-Moat (rakip analizi → 3 özellik, hepsi **canlı + AKTİF**):
-- **GSC** (Faz 1-3) — `services/gsc/`, refresh token AES-256-GCM şifreli (`services/crypto/secretBox.js`).
-- **Google AI Overviews** citation motoru (SerpApi) — `services/citation/engines/aiOverview.js`.
-- **Headless render** — `geo-render-service/` (Playwright + **safeProxy.js** ağ-katmanı SSRF) + `services/render/` (statik-önce/JS-shell fallback).
+**Admin & hesap yönetimi:**
+- **Admin kullanıcı silme** (`11956de`): `DELETE /api/admin/users/:userId` + panelde "Sil" butonu. Guardrail: kendini silemez, son ADMIN silinemez. → Prod'da ikinci admin (`admin@ogrehub.com`) SİLİNDİ; **tek admin `admin@ogreweb.com`** kaldı.
+- **Self-servis hesap silme (#16, KVKK, `66cc58e`):** `DELETE /api/auth/me` — parola re-auth + son-ADMIN guard; tek kullanıcıysa workspace + tüm tenant verisi silinir (Tenant.workspace SetNull → tenant'lar açıkça silinir; sonra workspace cascade), paylaşılan workspace'te yalnız kullanıcı. Dashboard'da "Hesabı sil" tehlikeli-bölgesi.
 
-Boost ekosistemi (kanıt katmanı — KRİTİK farklılaştırıcı):
-- **Boost Doğrulama & Etki Motoru** — `services/boost/boostVerifier.js`: `GENERATED→DEPLOYED→VERIFIED`. Canlı site render'la çekilir, JSON-LD + /llms.txt gerçekten basılmış mı kontrol (DEPLOYED); 7g sonra hedef sorgu per-sorgu önce/sonra görünürlük (VERIFIED/worse). Haftalık ajana bağlı + manuel "Şimdi doğrula" endpoint + panel UI.
-- **Boost Cooldown & Stop-Loss (#5)** — `services/boost/boostPolicy.js` + `trendEngine.strategicReboost` gate: etkisiz(flat)→cooldown+kaçınma-kelimeleri, kötüleşen(worse)→engelle+rollback öner, değerlendirilmemiş→bekle, başarılı(improved)→benzer sorgulara genişlet. (Codex `fb78521`/`7f46490` ile geliştirdi: cooldown deployedAt'ten başlar, GSC route entegrasyonu, rollback-dedup.)
+**Güvenlik sertleştirme turu (#1–#5 + CORS + Node24, `7dd8b28`/`2d5d831`/`dc1970a`/`02f23fa`/`f0416e9`):**
+- **#1 Beacon DoS:** `beaconLimiter` — `/edge/visit`+`/edge/crawl` tenant-scoped (IP değil → IP rotasyonu tavanı aşamaz), `BEACON_RATE_MAX`/dk (vars. 60).
+- **#2 Retention:** `services/maintenance/retention.js` `runRetention()` haftalık heartbeat'te — YAŞ: AiReferralHit/AiCrawlHit (180g), SerpRankCheck/TechnicalCrawl (365g); SAYI: CitationMetric tenant başına en yeni `METRIC_RETENTION_KEEP` (200, baseline-güvenli). + #9'da usageEvent/usageReservation eklendi.
+- **#3 JWT iptal:** kısa access (`JWT_TTL` 12h→**1h**) + rotasyonlu refresh token (`RefreshToken` modeli, reuse=hırsızlık→aile iptal+sessionVersion bump) `services/auth/refreshTokens.js`. `POST /auth/refresh`+`/logout`+`/logout-all`. Frontend `api()` 401'de sessiz yeniler. Topbar "Tüm oturumları kapat".
+- **#4 Plan-gating tutarlılığı:** injector erişimi her katmanda **tenant workspace planı** (edge runtime rol göremez). `requireTenantInjectorAccess` + UI flag rol-OR'u kaldırıldı.
+- **#5 bcrypt cost 10→12** (`BCRYPT_COST`) + login'de şeffaf rehash (eski kullanıcılar girişte yükselir).
+- **CORS allowlist** (`middleware/cors.js`): `CORS_ALLOWED_ORIGINS` env, VARSAYILAN BOŞ = same-origin (mevcut davranış; `*` asla açılmaz).
+- **#6 Plan-gating friction + WP 1.8.1:** ADMIN-onboard tenant `workspaceId=null` → **workspace'siz tenant = pilot → injector AÇIK** (manuel PRO gerekmez); WP eklentisi doğrulama panelinde 403'ü plan-reddi ("planı yükselt") vs anahtar-reddi olarak AYIRIR (zip yeniden derlendi, `public/downloads/`).
 
-Codex'in (paralel) işi — incelendi + deploy edildi: content-monitor (site değişince oto-boost), sitemap-tabanlı çok-sayfa çıkarma, **içerik üretimi** (`services/content/contentDrafts.js`), kaynak-boşluk analizi (`services/citation/sourceGap.js`), GSC Search Analytics.
+**#7 CI (`1cf8d29`):** `actions/checkout@v5` + `setup-node@v5` (16 Haz deprecation) + admin-delete-user CI-hang fix.
 
-**Test: 171 → 412, hepsi yeşil.** (Son: AI-kaynaklı trafik atfı +33, içerik rakip-boşluk hedefleme +2, WP sunucu-taraflı yayıncı +7 [Codex], AI tarayıcı izleme +10, sorgu hunisi +11.)
+**#9 Kredi→abonelik denetimi (`6fb46e5`):** Codex'in kredi→abonelik geçişi denetlendi (SAĞLAM: serializable + UsageEvent.reservationId @unique üç-katmanlı çift-tüketim koruması). 1 boşluk düzeltildi: **sızan RESERVED rezervasyon sweep'i** (`sweepStaleReservations` — reserveUsage'da lazy self-heal + haftalık global; >6sa RESERVED→RELEASED). + usage tabloları retention'a. + **stale-doc temizliği** (CONTEXT hâlâ kaldırılmış `creditService.js`/`creditGuard.js`/`CreditLog`'a atıf yapıyordu → usageService/usageGuard gerçeğiyle güncellendi).
+
+**Yeni özellikler #10–#15:**
+- **#10 GSC → marka talebi** (`64a3b82`): GSC gerçek aramaları huni sınıflamasından geçer → tracked'da boş kalan **Karar/marka talebi** aşaması gerçek tık/gösterimle dolar (`buildGscFunnelDemand`). Panelde "Gerçek arama talebi · Search Console".
+- **#11 Pilot rapora SEO** (`24dc1e1`): haftalık pilot e-postasına SERP rank trendi + teknik crawl özeti (`buildSeoSummary`).
+- **#12 Rakip karşılaştırması** (`516c104`+`d33d313`, Visby'nin yapamadığı): rakip on-page audit (ucuz) + SERP rank (rakip domainleri AYNI SerpApi çağrısından, ekstra maliyet yok) + rakip teknik crawl (ADMIN, `TechnicalCrawl.competitorId` migration). Panelde "🆚 Rakip karşılaştırması". `GET /insights/:id/competitor-seo`.
+- **#13 Paylaşılabilir sağlık raporu** (`1714b52`, AJANS SATIŞ KOZU): tek tık → dondurulmuş GEO+SEO snapshot, public login'siz token link `GET /r/:token`, print→PDF. `SharedReport` modeli/migration. Dashboard'da "📄 Paylaşılabilir rapor".
+- **#14 Teknik düzeltme → WP köprüsü** (`c03b928`): crawl+audit bulguları → düzeltme listesi → tek tık WP DRAFT görev-sayfası (`createWpDraftPost` ortak aktüatör, içerik autopilot WP yolunu paylaşır). Panelde ADMIN "WP'ye düzeltme taslağı gönder".
+- **#15 Copilot/Bing citation motoru** (`d7cfc2c`): `engines/copilot.js` SerpApi `engine=bing` AI cevap yüzeyi (organik SAYILMAZ; env-gated SERPAPI_KEY). TR'de Copilot artıyor.
 
 ---
 
 ## 4) Aktive edilen gated özellikler — VPS .env durumu
-Hepsi **SET edildi ve doğrulandı** (değerler VPS `.env`'de):
-- `RENDER_SERVICE_URL=http://render:3000` — render container build+çalışıyor (react.dev SPA 272KB render kanıtlandı). RAM'i `docker stats` ile izle (mem_limit 1.5GB).
-- `SERPAPI_KEY` — AI Overviews aktif ("diyabet nedir" → 2571 char + 9 kaynak kanıtlandı). **Free plan 100 arama/ay** → çabuk biter; kullanımı SerpApi panelinden izle; ölçeklenince Starter (~$75/ay).
-- `GOOGLE_OAUTH_CLIENT_ID/SECRET/REDIRECT_URI` + `GSC_TOKEN_ENC_KEY` — GSC configured. Redirect: `https://api.ogrehub.com/api/v1/gsc/oauth/callback`. **⚠️ Google OAuth app "Testing" modunda → refresh token ~7 günde geçersiz → bağlantı haftalık kopar.** Kalıcı için app'i publish + Google doğrulamasından geçir (`webmasters.readonly` sensitive scope). Bağlanma tenant-bazlı panelde ("Search Console bağla"); tenant'ın sitesi GSC'de doğrulanmış olmalı.
+> Yeni env'lerin hepsi `required:false` + default → prod `.env`'e EKLENMESE de kod
+> default'u geçerli. (Prod `.env` `JWT_TTL`'i hiç pinlememiş → kod default 1h otomatik geçerli.)
+- `RENDER_SERVICE_URL=http://render:3000` — render build+çalışıyor (mem_limit 1.5GB; `docker stats` izle).
+- `SERPAPI_KEY` — AI Overviews + **Copilot (#15)** + SERP rank bununla aktif. **Free 100 arama/ay** → çabuk biter; SerpApi panelinden izle.
+- `GOOGLE_OAUTH_*` + `GSC_TOKEN_ENC_KEY` — GSC configured. **⚠️ OAuth app "Testing" modunda → refresh token ~7g'de geçersiz** (kalıcı için app publish + Google doğrulaması, `webmasters.readonly` sensitive scope).
+- Yeni env default'ları (kod): `JWT_TTL=1h`, `REFRESH_TTL_DAYS=30`, `BCRYPT_COST=12`, `BEACON_RATE_MAX=60`, `BEACON/SERP/CRAWL_RETENTION_DAYS=180/365/365`, `METRIC_RETENTION_KEEP=200`, `USAGE_RETENTION_DAYS=365`, `CORS_ALLOWED_ORIGINS=` (boş).
 
 ---
 
-## 5) Rakip analizi & SIRADAKI yol haritası
-Rakip: **Visby AI** (ölçüyor ama deploy ETMİYOR) · AutoSEO (içerik+backlink fabrikası, ölçüm yok) · Roible/RoiGeo (TR). Detay: memory `visby-ai-teardown`, `autoseo-teardown`, `roible-roigeo`.
-**Bizim kamamız:** *Diagnose → Fix → Deploy → **PROVE*** (doğrulama motoru). Pazarlama mesajı: **"kanıtlı GEO."**
-
-Eklenecekler (öncelik sırası):
-1. **✅ AI-kaynaklı trafik atfı — CANLI** (commit `15e696a`, CI yeşil, `/api/v1/edge/visit` 401 doğrulandı; migration startup'ta uygulandı). `services/attribution/{aiReferrers,aiTraffic}.js` + `POST /api/v1/edge/visit/:tenantId` (x-edge-key) + `GET /api/v1/insights/:id/ai-traffic` + `AiReferralHit` modeli/migration (`20260611160000_add_ai_referral_hits`) + tenant detayında tembel `aiTrafficPanel` + WP eklentisi **v1.6.0** (`template_redirect` non-blocking beacon; 3 zip `public/downloads/` dahil yeniden derlendi). Motoru SUNUCU Referer host'undan belirler (istemci etiketine güvenmez); GİZLİLİK: IP/UA/tam referrer yok, yalnız motor+path+host. AI Overviews (google.com)/Bing Copilot (bing.com) host-ayrıştırılamaz → yanlış-pozitif olmasın diye bilinçli SAYILMAZ.
-2. **✅ İçerik üretimi (boşluk → DOLDUR) — CANLI** (commit `e0aff64`) — konu seçimi rakip-boşluğa göre (tier 2>1>0, fail-rate fallback), `evidence.gap` + "🎯 Rakip boşluğu" rozeti. Ayrıca Codex'in WP sunucu-taraflı yayıncısı (`WpConnection` + `wordpressPublisher.js` + haftalık autopilot) aynı commit'te canlıya çıktı.
-3. **✅ AI crawler izleme — KODLANDI** (backend Codex `e0aff64` + WP eklentisi v1.7.0 & panel & 10 test bu oturumda): `services/attribution/aiCrawlers.js` UA sınıflandırıcı (genel Googlebot SAYILMAZ), `AiCrawlHit`, `POST /api/v1/edge/crawl/:tenantId`, `GET /insights/:tenantId/ai-crawlers`, tenant detayında `aiCrawlersPanel` (anlık çekim = en güçlü öncü sinyal). Eklenti beacon'ı `template_redirect` öncelik 0 → /llms.txt + robots.txt çekimleri de yakalanır. UA beyandır (taklit edilebilir) — panelde böyle etiketli. Müşteri sitesinde **v1.7.0 zip güncellemesi gerekir**.
-4. **✅ Sorgu hunisi sınıflaması** (problem→karşılaştırma→marka) — `services/citation/queryFunnel.js`, `Tenant.queryFunnelMap`, coaching `funnel` bloğu + panel.
-(Shopify/Merchant Center/Ahrefs/ChatGPT Ads/e-ticaret: ileride değerlendirilecek — TR KOBİ B2B odağı önce.)
+## 5) Rakip analizi & moat
+Rakip: **Visby AI** (ölçer, deploy ETMEZ) · AutoSEO (içerik+backlink, ölçüm yok) · Roible/RoiGeo (TR). Memory: `visby-ai-teardown`, `autoseo-teardown`, `roible-roigeo`.
+**Kama:** *Diagnose → Fix → Deploy → **PROVE*** → mesaj **"kanıtlı GEO."**
+Bu oturumla genişledi: **rakip teknik+GEO karşılaştırması (#12)** + **paylaşılabilir sağlık raporu (#13, ajans kozu)** + **çok-motor citation** (Gemini/OpenAI/Perplexity/Claude/AI Overviews/**Copilot**).
 
 ---
 
-## 6) ⚠️ Codex EŞZAMANLILIK uyarısı (önemli)
-Kullanıcı **Codex'i aynı repo'da paralel** çalıştırıyor. Yaşananlar: "file modified since read" hataları, bir CI takılması, aynı dosyalara çift dokunma. **KURAL: bir seferde tek araç.** Yeni geliştirmeden önce `git status` kontrol et; commit'siz Codex değişikliği varsa **üstüne yazma** — kullanıcıya sor (Codex bitirsin + commit etsin, ya da "commit'leyip deploy etmediyse sen et" dediyse: testleri çalıştır → 309/347 gibi geçiyorsa "Codex (...)" diye commit + push + deploy et).
+## 6) ⚠️ Codex eşzamanlılık uyarısı
+Kullanıcı geçmişte **Codex'i aynı repo'da paralel** çalıştırdı (bu oturumda OLMADI). Yine de: yeni işe başlamadan `git status`; commit'siz başka değişiklik varsa üstüne yazma. **Bir seferde tek araç.**
 
 ---
 
-## 7) Dürüst değerlendirme (kanıt boşlukları)
-- **Teknik:** çalışıyor, kanıtlı (canlı /api/audit gerçek site skorluyor; render react.dev; AI Overviews diyabet sorgusu).
-- **Ticari KANIT YOK:** Iyzico **sandbox** (gerçek tahsilat yok), ödeyen müşteri yok.
-- **Merkezi hipotez KANITLANMADI:** "GEO optimizasyonu AI atıflarını ÖLÇÜLEBİLİR artırır" — ürün ölçüyor ama gerçek bir tenant'ta önce/sonra uplift izlenip kanıtlanmadı. **Asıl kanıt anı:** gerçek bir Türk sitesi ekle → boost üret → injector kur → "Şimdi doğrula" → DEPLOYED → 1 hafta sonra VERIFIED.
+## 7) Dürüst değerlendirme — ASIL DARBOĞAZ TİCARİ
+- **Teknik:** derin + çalışıyor + kanıtlı (canlı /api/audit, render, AI Overviews, 532 test yeşil).
+- **Ticari KANIT YOK:** Iyzico sandbox, **ödeyen müşteri yok**, merkezi hipotez (GEO ölçülebilir uplift sağlar) gerçek pilotta kanıtlanmadı.
+- **Pilot:** lagantyapi.com DEPLOYED'a ulaştı (kullanıcı kontrolünde site), 7 günlük VERIFIED beklemesinde — RAHATSIZ ETME, sonucuna bak.
+- **Kullanıcı commercial bottleneck'i bilinçli erteledi** ("sonra halledelim"). İlk adım: pilotun ölçülebilir önce/sonra sonucuna bakmak → varsa #13 ile case-study/paylaşılabilir rapor üret → ajans kanalı outreach.
 
 ---
 
 ## 8) Çalışma kuralları / kullanıcı tercihleri
-- **CONTEXT.md'yi her özellik ekleme/kaldırmada güncelle** (kullanıcının açık kuralı).
-- Yanıtlar **Türkçe**, kısa + stratejik (parite yarışı değil, odak).
-- Commit sadece istenince; main'e push = otomatik deploy. Commit mesajı sonu `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
-- Öneri/iş bölümünü **2 kişilik kapasiteye** kalibre et.
-- Park: geo-saas bitince Claude'la C++ 3B oyun motoru.
+- **CONTEXT.md'yi her özellik ekleme/kaldırmada güncelle** (açık kural — bu oturumda hep yapıldı).
+- Yanıtlar **Türkçe**, kısa + stratejik.
+- **Ekip büyüyor → "2 kişi yapamaz" gerekçesi KULLANMA**; paralel/iddialı iş makul.
+- **Commit footer (repo geleneği):** `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>` (tüm bu oturum commit'leri böyle).
+- **Akış (kullanıcının açığa çıkan tercihi):** "ekle" deyince **otomatik commit + push** (push = CI + auto-deploy); ayrıca sorma — bir sorun olursa CI/health + rollback yakalar. (Oturum ortasında bu moda geçildi.)
+- Migration ekleyince: startup'ta otomatik uygulanır; prod `.env`'e elle bir şey eklemek GEREKMEZ (yeni env'ler default'lu).
+- Park: geo-saas olgunlaşınca Claude'la C++ 3B oyun motoru (memory `game-engine-side-project`).
 
 ---
 
 ## 9) Hızlı komut referansı
 ```bash
-# yerel test + doğrulama
-npm test           # node --test, fake-prisma, ağsız
-npm run check      # node --check tüm js
+# yerel
+npm test            # node --test, fake-prisma, ağsız (~4s, 532 test)
+npm run check       # node --check tüm js
 npx prisma validate
 
 # VPS
 ssh root@187.124.176.114
-cd /opt/geo-saas
-docker compose ps
+cd /opt/geo-saas && docker compose ps
 docker compose logs -f api worker
-docker stats                       # render RAM izle
-docker compose up -d api worker    # .env değişince yeniden yükle
-docker compose up -d --build render # render servisini güncelle (otomatik DEĞİL)
+docker stats                        # render RAM
+docker compose up -d api worker     # .env değişince reload
+docker compose up -d --build render # render güncelle (otomatik DEĞİL)
 
-# deploy (yerelden)
-git push origin main               # CI + auto-deploy (health-gate + rollback)
-
-# CI izle
-gh run list --branch main --limit 3
+# deploy + CI (yerelden)
+git push origin main                # CI verify + auto-deploy (health-gate + rollback)
+gh run list --limit 3
 gh run watch <RID> --exit-status
 
-# admin parola sıfırlama (VPS, bcrypt one-way)
+# admin parola sıfırlama (VPS)
 docker compose exec -T api node --input-type=module -e '
 import bcrypt from "bcryptjs"; import prisma from "./services/db/prisma.js";
-const h = await bcrypt.hash("YENI_PAROLA", 10);
-await prisma.user.update({ where:{ email:"admin@..." }, data:{ password:h, sessionVersion:{ increment:1 } } });
-console.log("ok"); await prisma.$disconnect();'
+const h = await bcrypt.hash("YENI_PAROLA", 12);
+await prisma.user.update({ where:{ email:"admin@ogreweb.com" }, data:{ password:h, sessionVersion:{ increment:1 } } });
+console.log("ok"); process.exit(0);' </dev/null
 ```
 
 ---
 
 ## 10) Hemen sıradaki iş
-**#1 + #2 + WP yayıncı + crawler backend CANLI** (commit'ler `15e696a`, `e0aff64`). **#3 (AI crawler izleme — eklenti v1.7.0 + panel + testler) bu oturumda tamamlandı.** **Hatırlatma:** AI-trafik beacon'ı v1.6.0+, crawler beacon'ı **v1.7.0+** eklenti ister (paneldeki indirme = `public/downloads/geo-saas-injector.zip` — derli). Sayfa cache'i (LiteSpeed vb.) PHP'yi atlarsa beacon o istekte çalışmaz — sayım alt-sınırdır, üst değil (dürüst sunum).
+Güvenlik/altyapı backlog'u **tamamen kapandı** (#1–#16 + ekstralar, hepsi canlı). Teknik derinlik yeterli.
 
-**Sonra (feature backlog):** #4 sorgu hunisi sınıflaması — **✅ TAMAM** (`queryFunnel.js` saf heuristik + üretimde LLM etiketi `Tenant.queryFunnelMap`'e kalıcı + eski tenant'a ücretsiz heuristik backfill + coaching `funnel` bloğu + panelde huni bölümü/aşama çipleri; brand aşaması marka-nötr invaryant gereği tracked'da boş — panelde dürüst not). Shopify / Merchant Center / Ahrefs / ChatGPT Ads / e-ticaret: **ileride değerlendirilecek** (kullanıcı 2026-06-11: "bunlar içinde bir şeyler yaparız") — şimdilik TR KOBİ B2B odağı bozulmasın. **Ama asıl darboğaz TİCARİ (bkz. §7):** gerçek bir TR pilotunu uçtan uca kanıtla — site ekle → boost → injector kur → "Şimdi doğrula" → DEPLOYED → 1 hafta sonra VERIFIED; AI-trafik + AI-tarayıcı panelleri de gerçek veri gösterebilir (kanıt zinciri: tarama → atıf → ziyaret).
+**ASIL ODAK: TİCARİ DARBOĞAZ (bkz. §7).** Sıra:
+1. **Pilotun (lagantyapi.com) ölçülebilir sonucuna bak** — VERIFIED penceresi dolduysa önce/sonra uplift var mı? (Tek gerçek satış kozu budur.)
+2. Sonuç varsa → **#13 paylaşılabilir rapor** ile somut kanıt belgesi üret → **ajans kanalı outreach** (Türkçe e-posta/DM şablonu + one-pager). Çoğu sizin işiniz; kod sadece kolaylaştırır.
+3. Kalan opsiyonel teknik backlog (düşük öncelik): GSC OAuth app publish (testing-mode 7g token sorunu), observability (SENTRY_DSN/ALERT_WEBHOOK_URL prod'a), Iyzico production kimlikleri, KVKK sayfası finalize + lawyer review.
+
+**Not:** Kullanıcı "context dolacak, sohbeti sileceğim" dedi → bu dosya o yüzden güncellendi. Yeni oturum: önce bu dosyayı + `CONTEXT.md`'yi + `git log --oneline -20`'yi oku.
