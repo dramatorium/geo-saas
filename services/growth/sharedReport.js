@@ -165,6 +165,11 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
       <div style="font-size:12px;font-weight:700;color:#047857;text-transform:uppercase;letter-spacing:.04em;">✓ Kanıtlanmış sonuç</div>
       <div style="font-size:20px;font-weight:800;color:#065f46;margin-top:4px;">AI görünürlüğü %${proof.beforePct} → %${proof.afterPct}${proof.deltaPct > 0 ? ` (+${proof.deltaPct} puan)` : ''}</div>
       <div style="font-size:12px;color:#047857;margin-top:2px;">${proof.measuredQueries} hedef sorguda${proof.days ? `, ${proof.days} günde` : ''} ölçülen önce/sonra artışı.</div>
+      ${proof.significant === true
+        ? `<div style="font-size:12px;color:#047857;margin-top:6px;font-weight:700;">✓ İstatistiksel olarak anlamlı (%95 Wilson${proof.sampleRuns ? `, ${proof.sampleRuns} koşu` : ''})</div>`
+        : proof.significant === false
+          ? `<div style="font-size:12px;color:#92400e;margin-top:6px;">Eğilim olumlu; örneklem küçük olduğundan istatistiksel kesinlik henüz oluşmadı.</div>`
+          : ''}
     </div>` : '';
 
   // Lead-magnet (#8): GEO hazırlık skoru + kayıt CTA'sı (citation görünürlüğü yerine).

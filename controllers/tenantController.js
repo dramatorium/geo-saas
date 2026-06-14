@@ -10,7 +10,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../services/queue/index.js';
 import { onboardFromUrl } from '../services/onboarding.js';
 import { sameSite } from '../services/tenantDedup.js';
-import { detectQuerySetDrift, comparableScoreSeries } from '../services/citation/measurement.js';
+import { detectQuerySetDrift, comparableScoreSeries, buildEngineTrends } from '../services/citation/measurement.js';
 import { computeDeployNudge } from '../services/boost/deployStatus.js';
 import { summarizeBoostProof } from '../services/boost/boostVerifier.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
@@ -300,6 +300,8 @@ export async function getTenant(req, res) {
   const querySetDrift = detectQuerySetDrift(recentMetrics, tenant.trackedQueries);
   // Karşılaştırılabilir skor (#5): ortak motorlar üzerinden taban→güncel (artefakt'a karşı).
   const comparableScore = comparableScoreSeries(recentMetrics);
+  // Motor-bazlı trend (A2): her motorun zaman içindeki skoru (genel skordan bağımsız).
+  const engineTrends = buildEngineTrends(recentMetrics);
   // Deploy nudge (#4): injektör canlıda değilse kullanıcıyı dürt (proof loop girişi).
   const boostRuns = await prisma.boostRun.findMany({
     where: { tenantId: tenant.id }, orderBy: { createdAt: 'desc' }, take: 10,
@@ -317,6 +319,7 @@ export async function getTenant(req, res) {
       ...tenant,
       querySetDrift,
       comparableScore,
+      engineTrends,
       deployNudge,
       proof,
       planAccess: {

@@ -149,6 +149,31 @@ export function comparableScoreSeries(metrics) {
   return { available: true, engines, current, baseline, delta };
 }
 
+/**
+ * Motor-bazlı görünürlük trendi (A2): her motor için zaman içindeki skor serisi.
+ * Genel skordan BAĞIMSIZ → motor seti değişse de motor-bazlı trend güvenilir.
+ * @returns {{engine, label, points:(number|null)[], latest, delta}[]} (oldest→newest)
+ */
+export function buildEngineTrends(metrics, { limit = 8 } = {}) {
+  const complete = completeMetrics(metrics).slice(0, limit); // yeni→eski
+  if (complete.length < 2) return [];
+  const chrono = [...complete].reverse(); // eski→yeni
+  const engineIds = new Set();
+  for (const m of chrono) for (const id of Object.keys(m?.selfMentions?.byEngine || {})) engineIds.add(id);
+  const trends = [];
+  for (const id of engineIds) {
+    const points = chrono.map((m) => {
+      const st = m?.selfMentions?.byEngine?.[id];
+      return st && !st.error && typeof st.score === 'number' ? st.score : null;
+    });
+    const present = points.filter((p) => p !== null);
+    if (present.length < 2) continue; // tek nokta = trend değil
+    const label = chrono.map((m) => m?.selfMentions?.byEngine?.[id]?.label).find(Boolean) || id;
+    trends.push({ engine: id, label, points, latest: present[present.length - 1], delta: present[present.length - 1] - present[0] });
+  }
+  return trends.sort((a, b) => b.latest - a.latest);
+}
+
 export default {
   incompleteMeasurementEngines,
   summarizeMetricCoverage,
@@ -160,4 +185,5 @@ export default {
   metricScoreForEngines,
   commonEngines,
   comparableScoreSeries,
+  buildEngineTrends,
 };

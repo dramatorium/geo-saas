@@ -20,6 +20,7 @@ import prisma from '../db/prisma.js';
 import { safeGet } from '../ssrfGuard.js';
 import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { latestCompleteMetric, completeMetrics } from '../citation/measurement.js';
+import { wilsonInterval } from '../citation/confidence.js';
 import logger from '../logger.js';
 
 const VERIFY_AFTER_DAYS = 7;
@@ -150,6 +151,7 @@ export function computeQueryImpact(baselineQueries, afterQueries, targetQueries 
   const queries = [];
   let sumDelta = 0;
   let measured = 0;
+  let bV = 0; let bT = 0; let aV = 0; let aT = 0; // agregat görünür/toplam (Wilson için)
   for (const q of targetQueries) {
     const key = normalizeQuery(q);
     const before = baselineQueries?.[key];
@@ -163,6 +165,8 @@ export function computeQueryImpact(baselineQueries, afterQueries, targetQueries 
     queries.push({ query: q, before: round2(beforeRate), after: round2(after.rate), delta: round2(delta), measured: true });
     sumDelta += delta;
     measured += 1;
+    if (before && before.total) { bV += before.visible || 0; bT += before.total; }
+    aV += after.visible || 0; aT += after.total || 0;
   }
   const avgDelta = measured ? sumDelta / measured : 0;
   const verdict = !measured
@@ -170,7 +174,16 @@ export function computeQueryImpact(baselineQueries, afterQueries, targetQueries 
     : avgDelta > IMPACT_THRESHOLD ? 'improved'
       : avgDelta < -IMPACT_THRESHOLD ? 'worse'
         : 'flat';
-  return { queries, measured, avgDelta: round2(avgDelta), improved: verdict === 'improved', verdict };
+  // İstatistiksel anlamlılık (A1): önce/sonra agregat oranların Wilson %95 CI'ları
+  // çakışmıyor VE sonra > önce ise "anlamlı" → gürültüden ayrışır (dürüst kanıt).
+  const beforeCi = wilsonInterval(bV, bT);
+  const afterCi = wilsonInterval(aV, aT);
+  const aggregate = {
+    before: { visible: bV, total: bT, rate: round2(beforeCi.rate), low: Math.round(beforeCi.low * 100), high: Math.round(beforeCi.high * 100) },
+    after: { visible: aV, total: aT, rate: round2(afterCi.rate), low: Math.round(afterCi.low * 100), high: Math.round(afterCi.high * 100) },
+    significant: bT > 0 && aT > 0 && afterCi.low > beforeCi.high,
+  };
+  return { queries, measured, avgDelta: round2(avgDelta), improved: verdict === 'improved', verdict, aggregate };
 }
 
 // ───────────────────────── Orkestrasyon ─────────────────────────
@@ -361,6 +374,7 @@ export function summarizeBoostProof(run) {
   const days = (run.deployedAt && run.verifiedAt)
     ? Math.round((new Date(run.verifiedAt).getTime() - new Date(run.deployedAt).getTime()) / 86_400_000)
     : null;
+  const agg = run.impact.aggregate || null;
   return {
     verdict: run.impact.verdict,
     beforePct: Math.round(beforeAvg * 100),
@@ -369,6 +383,9 @@ export function summarizeBoostProof(run) {
     measuredQueries: measured.length,
     days,
     verifiedAt: run.verifiedAt || null,
+    // İstatistiksel anlamlılık (A1): Wilson CI'lar çakışmıyorsa true; örneklem = sonra koşu sayısı.
+    significant: agg ? Boolean(agg.significant) : null,
+    sampleRuns: agg ? (agg.after?.total ?? null) : null,
   };
 }
 

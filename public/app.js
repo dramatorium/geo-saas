@@ -2590,6 +2590,32 @@ async function loadTechnicalCrawlPanel(id) {
   });
 }
 
+// Basit inline SVG sparkline (motor-bazlı trend, A2). null noktalar atlanır.
+function sparkline(points, { w = 88, h = 22 } = {}) {
+  const arr = Array.isArray(points) ? points : [];
+  const vals = arr.map((p, i) => ({ p, i })).filter((d) => typeof d.p === 'number');
+  if (vals.length < 2) return '';
+  const n = arr.length;
+  const x = (i) => (n > 1 ? (i / (n - 1)) * w : 0);
+  const y = (p) => h - (Math.max(0, Math.min(100, p)) / 100) * h;
+  const d = vals.map((v, k) => `${k === 0 ? 'M' : 'L'}${x(v.i).toFixed(1)},${y(v.p).toFixed(1)}`).join(' ');
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="overflow:visible"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+
+function engineTrendsPanel(trends) {
+  if (!Array.isArray(trends) || !trends.length) return '';
+  return `<div class="glass rounded-2xl p-5 mb-6">
+    <div class="text-sm font-semibold text-white mb-3">Motor-bazlı görünürlük trendi</div>
+    <div class="grid sm:grid-cols-2 gap-x-6 gap-y-2">
+      ${trends.map((t) => `<div class="flex items-center justify-between gap-3 text-sm py-1">
+        <span class="text-gray-300 truncate">${esc(t.label)}</span>
+        <span class="flex items-center gap-2 ${t.delta > 0 ? 'text-emerald-300' : t.delta < 0 ? 'text-rose-300' : 'text-gray-400'}">${sparkline(t.points)}<span class="text-xs w-20 text-right">%${esc(t.latest)} (${t.delta > 0 ? '+' : ''}${esc(t.delta)})</span></span>
+      </div>`).join('')}
+    </div>
+    <div class="text-[11px] text-gray-500 mt-3">Her motorun zaman içindeki görünürlük skoru. Genel skordan bağımsızdır — motor seti değişse de motor-bazlı trend güvenilir kalır.</div>
+  </div>`;
+}
+
 async function renderTenant(id) {
   id = String(id).split(/[?#]/)[0];
   const gscReturn = routeParams().get('gsc');
@@ -2634,6 +2660,11 @@ async function renderTenant(id) {
       <div class="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">✓ Kanıtlanmış sonuç</div>
       <div class="text-2xl font-bold text-white mt-1">AI görünürlüğü %${esc(tenant.proof.beforePct)} → %${esc(tenant.proof.afterPct)}${tenant.proof.deltaPct > 0 ? ` <span class="text-emerald-300">(+${esc(tenant.proof.deltaPct)} puan)</span>` : ''}</div>
       <div class="text-xs text-emerald-200/80 mt-1">${esc(tenant.proof.measuredQueries)} hedef sorguda${tenant.proof.days ? `, ${esc(tenant.proof.days)} günde` : ''} ölçülen önce/sonra artışı. Paylaşılabilir rapora da yansır.</div>
+      ${tenant.proof.significant === true
+        ? `<div class="text-xs text-emerald-300 mt-2 font-semibold">✓ İstatistiksel olarak anlamlı (%95 Wilson${tenant.proof.sampleRuns ? `, ${esc(tenant.proof.sampleRuns)} koşu` : ''})</div>`
+        : tenant.proof.significant === false
+          ? `<div class="text-xs text-amber-300/90 mt-2">Eğilim olumlu; örneklem küçük olduğundan istatistiksel kesinlik henüz oluşmadı.</div>`
+          : ''}
     </div>` : ''}
     ${tenant.querySetDrift?.drifted ? `<div class="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-200">
       ⚠️ <b>Sorgu seti değişti.</b> Takip sorgularınız ölçülen taramalardan farklı (${esc(tenant.querySetDrift.addedCount)} eklendi, ${esc(tenant.querySetDrift.removedCount)} çıkarıldı${tenant.querySetDrift.seriesChanged ? ', seri içinde de değişmiş' : ''}). Bu nedenle <b>genel skor zaman serisi (önce→sonra) bu noktada doğrudan kıyaslanamaz.</b> Boost önce/sonra kanıtı sabit hedef sorgular kullandığı için bundan etkilenmez.
@@ -2672,6 +2703,7 @@ async function renderTenant(id) {
     </details>
 
     ${measurementCoveragePanel(insights?.measurement)}
+    ${engineTrendsPanel(tenant.engineTrends)}
 
     <div class="flex flex-wrap gap-2 mb-5" id="tenantTabs">
       ${tenantTabBtn('visibility', 'AI Görünürlük', true)}

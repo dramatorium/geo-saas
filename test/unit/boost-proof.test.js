@@ -13,16 +13,19 @@ const verifiedRun = {
       { query: 'b', before: 0.0, after: 0.4, delta: 0.4, measured: true },
       { query: 'c', before: null, after: null, delta: null, measured: false }, // ölçülmedi → hariç
     ],
+    aggregate: { before: { visible: 2, total: 24 }, after: { visible: 18, total: 24 }, significant: true },
   },
 };
 
-test('summarizeBoostProof: VERIFIED impact → önce/sonra yüzde + gün', () => {
+test('summarizeBoostProof: VERIFIED impact → önce/sonra yüzde + gün + anlamlılık', () => {
   const p = summarizeBoostProof(verifiedRun);
   assert.equal(p.beforePct, 10); // (0.2+0)/2
   assert.equal(p.afterPct, 50);  // (0.6+0.4)/2
   assert.equal(p.deltaPct, 40);
   assert.equal(p.measuredQueries, 2);
   assert.equal(p.days, 7);
+  assert.equal(p.significant, true);  // aggregate.significant yansır
+  assert.equal(p.sampleRuns, 24);     // after.total
 });
 
 test('summarizeBoostProof: VERIFIED değil / impact yok / ölçülen yok → null', () => {
