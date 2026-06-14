@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.10.0
+ * Version:     1.11.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -798,6 +798,7 @@ function geo_saas_ai_referrer_host($referrer) {
         'chat.deepseek.com',
         'chat.mistral.ai',
         'grok.com',
+        'meta.ai',
         'you.com',
         'poe.com',
     );

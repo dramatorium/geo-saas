@@ -2954,6 +2954,7 @@ async function renderTenant(id) {
       <div id="serpRankPanel"></div>
       <div id="technicalCrawlPanel"></div>
       <div id="competitorSeoPanel"></div>
+      <div id="entityAuditPanel"></div>
     </div>
 
     <div class="tenant-tab hidden" data-tab-panel="content">
@@ -3038,6 +3039,7 @@ async function renderTenant(id) {
   loadSerpRankPanel(id);
   loadTechnicalCrawlPanel(id);
   loadCompetitorSeoPanel(id);
+  loadEntityAuditPanel(id);
   loadBoostHistory(id);
   // AI-kaynaklı trafik atfı: yerel/hızlı ama panel render'ını bloklamasın diye tembel yükle.
   loadAiTrafficPanel(id);
@@ -3636,6 +3638,38 @@ async function loadSerpRankPanel(id) {
   });
 }
 
+// C3 — entity/otorite hazırlığı (lazy): sameAs boşlukları + konum + Wikidata.
+function entityAuditPanelHtml(s) {
+  if (!s || s.skipped || typeof s.score !== 'number') return '';
+  const sa = s.sameAs || {};
+  const gradeColor = s.grade === 'good' ? 'text-emerald-300' : s.grade === 'warning' ? 'text-amber-300' : 'text-rose-300';
+  const recs = Array.isArray(s.recommendations) ? s.recommendations : [];
+  const wd = s.wikidata;
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-fuchsia-400/15">
+    <div class="flex items-start justify-between gap-3 mb-2">
+      <div>
+        <div class="text-sm font-semibold text-white">Entity / otorite hazırlığı</div>
+        <div class="text-xs text-gray-500 mt-1">AI seni bir "varlık" olarak tanıdıkça daha güvenilir alıntılar: sameAs kapsamı + konum + Wikidata.</div>
+      </div>
+      <span class="text-2xl font-bold ${gradeColor} shrink-0">${num(s.score)}<span class="text-xs text-gray-500">/100</span></span>
+    </div>
+    ${wd ? `<div class="text-[11px] mb-2 ${wd.exists ? 'text-emerald-300' : 'text-gray-400'}">${wd.checked ? (wd.exists ? `✓ Wikidata kaydı bulundu${wd.id ? ` (${esc(wd.id)})` : ''}` : 'Wikidata kaydı yok — otorite çıpası fırsatı') : 'Wikidata kontrol edilemedi'}</div>` : ''}
+    <div class="flex flex-wrap gap-1.5 mb-3">
+      ${(sa.present || []).map((p) => `<span class="text-[10px] rounded bg-emerald-500/10 text-emerald-300 px-2 py-1">✓ ${esc(p.label)}</span>`).join('')}
+      ${(sa.missing || []).map((p) => `<span class="text-[10px] rounded bg-white/5 text-gray-500 px-2 py-1">○ ${esc(p.label)}</span>`).join('')}
+    </div>
+    ${recs.length ? `<div class="space-y-1">${recs.slice(0, 5).map((r) => `<div class="text-[11px] text-gray-300 bg-white/5 rounded px-2 py-1">➜ ${esc(r.text)}</div>`).join('')}</div>` : ''}
+  </section>`;
+}
+async function loadEntityAuditPanel(id) {
+  const host = $('#entityAuditPanel');
+  if (!host) return;
+  let s;
+  try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/entity-audit`); }
+  catch { host.innerHTML = ''; return; }
+  host.innerHTML = entityAuditPanelHtml(s);
+}
+
 function performanceMetric(label, value, hint) {
   return `<div class="p-5 min-w-0">
     <div class="text-xs text-gray-500">${esc(label)}</div>
@@ -3878,6 +3912,31 @@ function offSitePanel(strategy) {
         ${r.competitorPresent ? '<div class="text-[10px] text-amber-300/80 mt-1">Bu kaynak türünde rakip alıntılanıyor.</div>' : ''}
       </div>`;
     }).join('')}</div>` : '<div class="text-xs text-gray-500">Aksiyon gerektiren off-site boşluk tespit edilmedi.</div>'}
+  </section>`;
+}
+
+// C2 — yanıt kalitesi: kaçıncı sırada anılıyorsun + çevresindeki duygu (heuristik).
+function answerQualityPanel(aq) {
+  if (!aq || !aq.measured) return '';
+  const s = aq.sentiment || {};
+  const total = (s.positive || 0) + (s.neutral || 0) + (s.negative || 0);
+  if (aq.avgPosition == null && !total) return '';
+  const sentLabel = { positive: 'Olumlu', neutral: 'Nötr', negative: 'Olumsuz' };
+  const sentColor = { positive: 'text-emerald-300', neutral: 'text-gray-400', negative: 'text-rose-300' };
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-cyan-400/15">
+    <div class="text-sm font-semibold text-white mb-1">Yanıt kalitesi <span class="text-[11px] text-gray-500 font-normal">· nasıl anlatılıyorsun (tahmini)</span></div>
+    <div class="text-xs text-gray-500 mb-3">AI yanıtlarında "var/yok"un ötesi: kaçıncı sırada anılıyorsun + çevrendeki dil olumlu mu.</div>
+    <div class="flex flex-wrap gap-6">
+      ${aq.avgPosition != null ? `<div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Ort. sıra</div><div class="text-2xl font-bold text-cyan-200">${aq.avgPosition}.</div><div class="text-[10px] text-gray-600">en iyi: ${aq.bestPosition}.</div></div>` : ''}
+      ${total ? `<div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Duygu (tahmini)</div>
+        <div class="flex gap-3 mt-1.5 text-xs">
+          <span class="text-emerald-300">▲ ${num(s.positive || 0)}</span>
+          <span class="text-gray-400">● ${num(s.neutral || 0)}</span>
+          <span class="text-rose-300">▼ ${num(s.negative || 0)}</span>
+        </div></div>` : ''}
+    </div>
+    ${aq.sample ? `<div class="mt-3 text-[11px] ${sentColor[aq.sample.sentiment] || 'text-gray-400'}">${aq.negativeAlarm ? '⚠️ ' : ''}AI seni şöyle anlatıyor: "${esc(aq.sample.query)}"${aq.sample.engine ? ` (${esc(aq.sample.engine)})` : ''} → ${esc(sentLabel[aq.sample.sentiment] || aq.sample.sentiment)}</div>` : ''}
+    <div class="text-[10px] text-gray-600 mt-2">Duygu sözlük-tabanlı tahmindir (negasyonu tam çözmez); yön gösterir, kesin değildir.</div>
   </section>`;
 }
 
@@ -4200,7 +4259,7 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
+  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${answerQualityPanel(coaching.answerQuality)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>

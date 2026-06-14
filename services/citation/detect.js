@@ -161,6 +161,74 @@ function mentionsName(answerTokens, name) {
   return needle.length > 0 && phrasePresent(answerTokens, needle);
 }
 
+/** Ad'ın cevap token'larındaki İLK geçiş indeksi (yoksa -1). phrasePresent ile aynı eşleşme. */
+function firstNameTokenIndex(hayTokens, name) {
+  const needle = tokenize(name);
+  const n = needle.length;
+  if (!n) return -1;
+  const last = n - 1;
+  for (let i = 0; i + n <= hayTokens.length; i += 1) {
+    let ok = true;
+    for (let j = 0; j < n; j += 1) {
+      const match = j === last ? tokenMatches(hayTokens[i + j], needle[j]) : hayTokens[i + j] === needle[j];
+      if (!match) { ok = false; break; }
+    }
+    if (ok) return i;
+  }
+  return -1;
+}
+
+/** Markanın yanıttaki SIRASI: kaç rakip ondan önce anılmış + 1. Anılmıyorsa null. */
+function computePosition(answerTokens, brandNames, competitors) {
+  let brandIdx = -1;
+  for (const name of brandNames) {
+    const idx = firstNameTokenIndex(answerTokens, name);
+    if (idx >= 0 && (brandIdx === -1 || idx < brandIdx)) brandIdx = idx;
+  }
+  if (brandIdx === -1) return null;
+  let ahead = 0;
+  for (const c of competitors || []) {
+    const idx = firstNameTokenIndex(answerTokens, c);
+    if (idx >= 0 && idx < brandIdx) ahead += 1;
+  }
+  return ahead + 1;
+}
+
+// Sözlük-tabanlı duygu (TR+EN). HEURISTIK: kesin değil; yön gösterir. Negasyon
+// (örn. "iyi değil") tam çözülmez — panelde "tahmini" diye gösterilir.
+const POSITIVE_TERMS = [
+  'en iyi', 'çok iyi', 'kaliteli', 'güçlü', 'lider', 'önde gelen', 'güvenilir',
+  'başarılı', 'popüler', 'tavsiye', 'öneril', 'tercih edil', 'uygun fiyat',
+  'hızlı', 'mükemmel', 'olumlu', 'avantaj', 'best', 'leading', 'top rated',
+  'recommended', 'reliable', 'trusted', 'popular', 'high quality', 'excellent',
+];
+const NEGATIVE_TERMS = [
+  'kötü', 'zayıf', 'sorunlu', 'şikayet', 'pahalı', 'yavaş', 'olumsuz',
+  'güvenilmez', 'dezavantaj', 'başarısız', 'yetersiz', 'poor', 'bad', 'weak',
+  'expensive', 'slow', 'negative', 'unreliable', 'complaint', 'drawback', 'worst',
+];
+
+/** Marka anılan yanıtın çevresindeki duygu: positive|neutral|negative (anılmıyorsa null). */
+function mentionSentiment(answer, brandNames) {
+  const norm = normalizeTr(answer);
+  if (!norm) return null;
+  let at = -1;
+  for (const name of brandNames) {
+    const term = normalizeTr(name);
+    if (!term) continue;
+    const idx = norm.indexOf(term);
+    if (idx >= 0 && (at === -1 || idx < at)) at = idx;
+  }
+  if (at === -1) return null;
+  const window = norm.slice(Math.max(0, at - 140), at + 140);
+  let pos = 0; let neg = 0;
+  for (const t of POSITIVE_TERMS) if (window.includes(t)) pos += 1;
+  for (const t of NEGATIVE_TERMS) if (window.includes(t)) neg += 1;
+  if (pos > neg) return 'positive';
+  if (neg > pos) return 'negative';
+  return 'neutral';
+}
+
 /** Bir kaynak (uri/title) markanın domain'iyle host bazlı eşleşiyor mu? */
 function sourceMatchesDomain(source, domain) {
   if (!domain) return false;
@@ -193,7 +261,11 @@ export function detectBrand({ answer, sources = [], brand }) {
   // hangi rakipler geçmiş? (aynı kelime-sınırı mantığı)
   const competitorsFound = (brand.competitors || []).filter((c) => mentionsName(answerTokens, c));
 
-  return { cited, mentioned, competitorsFound };
+  // C2 — yanıt-içi konum (rakiplere göre sıra) + marka çevresi duygusu (heuristik).
+  const position = computePosition(answerTokens, names, brand.competitors || []);
+  const sentiment = mentioned ? mentionSentiment(answer, names) : null;
+
+  return { cited, mentioned, competitorsFound, position, sentiment };
 }
 
 export default { detectBrand };

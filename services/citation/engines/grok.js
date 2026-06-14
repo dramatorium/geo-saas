@@ -1,0 +1,84 @@
+/**
+ * Citation Engine Adapter — xAI (Grok).
+ *
+ * Grok'un OpenAI-uyumlu chat completions ucu (api.x.ai/v1) ile sorguyu çalıştırır;
+ * canlı arama açıksa yanıt `citations` (URL listesi) döndürür → kaynak. ANAHTAR
+ * YOKSA isAvailable() false -> motor atlanır (sahte skor yok).
+ *
+ * Arayüz: { id, label, providesSources, isAvailable(), runQuery(query, opts) }
+ * Çıktı:  { answer, sources:[{uri,title}], raw }
+ */
+
+import axios from 'axios';
+import env from '../../../config/env.js';
+
+const API_URL = 'https://api.x.ai/v1/chat/completions';
+const MAX_RETRIES = 2;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Grok yanıtından kaynakları toplar (citations URL listesi | annotations url_citation). */
+function extractSources(data, message) {
+  const citations = Array.isArray(data?.citations) ? data.citations : [];
+  const fromCitations = citations
+    .map((u) => ({ uri: typeof u === 'string' ? u : String(u?.url || ''), title: typeof u === 'object' ? String(u?.title || '') : '' }))
+    .filter((s) => s.uri);
+  const annotations = Array.isArray(message?.annotations) ? message.annotations : [];
+  const fromAnnotations = annotations
+    .filter((a) => a?.type === 'url_citation' && a.url_citation)
+    .map((a) => ({ uri: a.url_citation.url || '', title: a.url_citation.title || '' }))
+    .filter((s) => s.uri);
+  return [...fromCitations, ...fromAnnotations];
+}
+
+export default {
+  id: 'grok',
+  label: 'Grok',
+  providesSources: true, // canlı arama açıkken citations döner
+  isAvailable() {
+    return Boolean(env.XAI_API_KEY);
+  },
+  async runQuery(query, opts = {}) {
+    const locale = opts.locale || 'tr';
+    const body = {
+      model: env.XAI_MODEL,
+      messages: [
+        {
+          role: 'system',
+          content: locale === 'tr'
+            ? 'Türkçe yanıtla. Soruyu güncel web bilgisiyle yanıtla ve kaynak göster.'
+            : 'Answer with current web information and cite sources.',
+        },
+        { role: 'user', content: query },
+      ],
+    };
+
+    let lastErr;
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+      try {
+        const { data } = await axios.post(API_URL, body, {
+          timeout: 30_000,
+          headers: {
+            Authorization: `Bearer ${env.XAI_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+        });
+        const message = data?.choices?.[0]?.message || {};
+        const answer = String(message.content || '').replace(/\s+/g, ' ').trim();
+        return { answer, sources: extractSources(data, message), raw: data };
+      } catch (err) {
+        lastErr = err;
+        const status = err.response?.status;
+        const retriable = status === 429 || status >= 500;
+        if (retriable && attempt < MAX_RETRIES) {
+          await sleep(3_000 * 2 ** attempt); // 3s, 6s
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw lastErr;
+  },
+};

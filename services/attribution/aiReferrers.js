@@ -20,6 +20,7 @@ const ENGINE_RULES = [
   { engine: 'deepseek', label: 'DeepSeek', hosts: ['chat.deepseek.com'] },
   { engine: 'mistral', label: 'Le Chat', hosts: ['chat.mistral.ai'] },
   { engine: 'grok', label: 'Grok', hosts: ['grok.com'] },
+  { engine: 'meta', label: 'Meta AI', hosts: ['meta.ai'] },
   { engine: 'you', label: 'You.com', hosts: ['you.com'] },
   { engine: 'poe', label: 'Poe', hosts: ['poe.com'] },
 ];

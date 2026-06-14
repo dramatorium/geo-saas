@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.10.0
+Stable tag: 1.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,9 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.11.0 =
+* Meta AI trafik/dönüşüm atfı: meta.ai'dan gelen ziyaret ve dönüşümler artık AI-kaynaklı olarak tanınır (referrer listesi genişletildi). Grok (grok.com) zaten destekleniyordu.
 
 = 1.10.0 =
 * AI dönüşüm izleme (ROI kanıtı): AI motorundan (ChatGPT/Perplexity/Gemini…) gelen ziyaretçi sonradan form gönderdiğinde, telefon/e-posta bağlantısına tıkladığında veya WooCommerce'te satın alma yaptığında bu dönüşüm AI'a atfedilir. "AI'dan gelen trafik gelir getiriyor mu?" sorusunu kanıtlar.

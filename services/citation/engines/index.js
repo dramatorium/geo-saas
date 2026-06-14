@@ -20,11 +20,14 @@ import openai from './openai.js';
 import perplexity from './perplexity.js';
 import claude from './claude.js';
 import aiOverview from './aiOverview.js';
+import aiMode from './aiMode.js';
 import copilot from './copilot.js';
+import grok from './grok.js';
 
 // Kayıtlı tüm motorlar (öncelik sırası: gemini birincil). claude = Anthropic
 // (web_search; anahtar yoksa atlanır). ai_overview = Google AI Overviews (SerpApi).
-export const ALL_ENGINES = [gemini, openai, perplexity, claude, aiOverview, copilot];
+// ai_mode = Google AI Mode (SerpApi, ayrı konuşma yüzeyi). grok = xAI (canlı arama).
+export const ALL_ENGINES = [gemini, openai, perplexity, claude, aiOverview, aiMode, copilot, grok];
 
 /** CITATION_ENGINES + anahtar durumuna göre etkin motorları döndürür. */
 export function getEnabledEngines() {
@@ -77,6 +80,8 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
             mentioned: r.mentioned,
             visible,
             competitorsFound: r.competitorsFound,
+            position: r.position ?? null,   // C2 — yanıttaki sıra (rakiplere göre)
+            sentiment: r.sentiment ?? null, // C2 — marka çevresi duygusu (heuristik)
             sources: storedSources,
           });
         }

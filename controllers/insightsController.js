@@ -38,6 +38,7 @@ import {
 import { getAiTrafficSummary, getAiCrawlSummary } from '../services/attribution/aiTraffic.js';
 import { trackTenantSerpRank, getSerpRankHistory, summarizeCompetitorRanks } from '../services/seo/serpRank.js';
 import { crawlTenantSite, crawlCompetitorSite, getTechnicalCrawlHistory, getCompetitorCrawls } from '../services/seo/technicalCrawl.js';
+import { assembleEntityAudit } from '../services/seo/entityAudit.js';
 import { buildCompetitorSeoComparison } from '../services/seo/competitorAudit.js';
 import env from '../config/env.js';
 
@@ -817,6 +818,14 @@ export async function getTechnicalCrawl(req, res) {
   // on-page "eksik alt" düzeltmeleri WP'ye gönderirken eklenir).
   const fixSuggestions = buildTechnicalFixSuggestions({ crawl: history[0] || null });
   res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, latest: history[0] || null, history, fixSuggestions });
+}
+
+/** GET /api/v1/insights/:tenantId/entity-audit — entity/otorite hazırlığı (C3; Wikidata canlı). */
+export async function getEntityAudit(req, res) {
+  const { tenantId } = req.params;
+  const audit = await assembleEntityAudit(tenantId);
+  if (audit.skipped) throw new AppError('Tenant bulunamadı.', 404);
+  res.status(200).json({ error: false, ...audit });
 }
 
 /**

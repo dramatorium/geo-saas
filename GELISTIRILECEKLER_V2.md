@@ -28,13 +28,20 @@
   yayınlanmış ama `staleDays`(90)+ güncellenmemiş sayfaları işaretler → getInsights `freshnessAlerts`
   + panel; technicalFix'e `freshness` görev tipi (WP "yenile" köprüsü). `content-freshness.test.js`.
 
-## 🔭 Tier C — değerli, düşük öncelik
-- **C1 — Motor genişletme:** Google AI Mode (AI Overviews'tan ayrı konuşma yüzeyi) + Grok/
-  Meta AI. Engine-pluggable mimari hazır.
-- **C2 — Yanıt-içi konum + sentiment derinleştirme:** sadece var/yok değil kaçıncı sırada +
-  yanıt-bazlı sentiment + "AI seni şöyle anlatıyor" alarmı + rakip sentiment.
-- **C3 — Entity/knowledge panel denetimi:** Wikidata kaydı, NAP tutarlılığı, sameAs eksikleri
-  (off-site A1 ile birleşir).
+## ✅ Tier C — yapıldı (2026-06-15)
+- **C1 — Motor genişletme.** `engines/grok.js` (xAI, api.x.ai/v1, OpenAI-uyumlu, citations;
+  `XAI_API_KEY`) + `engines/aiMode.js` (SerpApi `engine=google_ai_mode`, text_blocks+references)
+  → `ALL_ENGINES`. **Meta AI**: citation API'si yok → dürüstçe yalnız **referral** tespiti
+  (meta.ai host; aiReferrers + WP v1.11.0). Anahtar yoksa motor sessiz. `engine-expansion.test.js`.
+- **C2 — Yanıt-içi konum + sentiment.** detect.js: konum (marka+rakip ilk-geçiş sırası) +
+  sözlük-tabanlı sentiment (heuristik) → `detectBrand.position/sentiment`; runs'a yazılır.
+  `answerQuality.js` `summarizeAnswerQuality` (ort. sıra, dağılım, duygu kırılımı, "AI seni
+  şöyle anlatıyor" + negatif alarm) → coaching → panel. `answer-quality.test.js`.
+- **C3 — Entity/otorite hazırlığı.** `services/seo/entityAudit.js` `buildEntityAudit` (sameAs
+  platform boşlukları + konum + otorite profili → hazırlık skoru/öneriler) + `checkWikidataPresence`
+  (GERÇEK Wikidata API, injectable, graceful). Lazy `GET /insights/:id/entity-audit` + SEO sekmesi
+  paneli (A1 off-site ile birleşir). NAP-telefon alanı yok → "entity hazırlığı" olarak konumlandı.
+  `entity-audit.test.js`.
 
 ## ❌ Dikkat (kama)
 - Profound tarzı "prompt volume" gibi TESCİLLİ veriyi UYDURMA — dürüst proxy (GSC) + açık

@@ -2,6 +2,7 @@ import env from '../../config/env.js';
 import { buildSourceGapAnalysis, sourceDomain } from '../citation/sourceGap.js';
 import { buildOffSiteStrategy } from '../citation/offSiteSources.js';
 import { buildVolumeIndex, estimateVolume, rankQueriesByRoi } from './queryVolume.js';
+import { summarizeAnswerQuality } from '../citation/answerQuality.js';
 import { buildFunnelBreakdown } from '../citation/queryFunnel.js';
 import { buildCtrOpportunities } from '../gsc/opportunity.js';
 
@@ -499,6 +500,8 @@ export function buildCitationCoaching({
     })),
     sourceGap,
     offSiteStrategy,
+    // C2 — yanıt-içi sıra + duygu (heuristik): "var/yok"un ötesinde nasıl anlatıldığın.
+    answerQuality: summarizeAnswerQuality(Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : []),
     funnel,
     googleOpportunity,
   };

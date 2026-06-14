@@ -21,6 +21,7 @@ import {
   runCompetitorCrawl,
   createSharedReportHandler,
   getTechnicalCrawl,
+  getEntityAudit,
   publishTechnicalFix,
   getWordpress,
   publishContentDraftHandler,
@@ -129,6 +130,16 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getTechnicalCrawl)
+);
+
+// Entity/otorite hazırlığı (C3): sameAs boşlukları + konum + Wikidata kaydı (canlı).
+router.get(
+  '/:tenantId/entity-audit',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getEntityAudit)
 );
 
 // Taramayı şimdi çalıştır (ADMIN — siteyi tarar; ücretsiz ama sınırlı).
