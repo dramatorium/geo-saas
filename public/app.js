@@ -3913,9 +3913,45 @@ async function getLlmsTxt(env) {
   return body;
 }
 
+// AI trafigi beacon'lari (WP eklentisiyle parite): crawl izleme + ziyaret atfi.
+// UA/Referer on-filtresi gereksiz volume'u onler; sunucu KESIN siniflandirir.
+// Tumu non-blocking (ctx.waitUntil) -> yanit yolunu geciktirmez, hata yutulur.
+const AI_BOT_TOKENS = ['gptbot','oai-searchbot','chatgpt-user','claudebot','claude-user','claude-web','anthropic-ai','perplexitybot','perplexity-user','google-extended','applebot-extended','meta-externalagent','facebookbot','bytespider','ccbot','amazonbot','youbot','cohere-ai','diffbot'];
+const AI_REFERRER_HOSTS = ['chatgpt.com','chat.openai.com','perplexity.ai','gemini.google.com','claude.ai','copilot.microsoft.com','chat.deepseek.com','chat.mistral.ai','grok.com','you.com','poe.com'];
+
+function refHost(ref) {
+  try { const h = new URL(ref).hostname.toLowerCase(); return h.indexOf('www.') === 0 ? h.slice(4) : h; } catch (e) { return ''; }
+}
+
+function sendBeacon(env, kind, path, extra) {
+  return fetch(env.ASSETS_API + '/api/v1/edge/' + kind + '/' + env.TENANT_ID, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-edge-key': env.EDGE_KEY || '' },
+    body: JSON.stringify(Object.assign({ path: path }, extra)),
+  }).catch(function () {});
+}
+
+function reportAiTraffic(request, env, ctx, url) {
+  if (!ctx) return;
+  const ua = request.headers.get('user-agent') || '';
+  const uaL = ua.toLowerCase();
+  if (ua && AI_BOT_TOKENS.some(function (t) { return uaL.indexOf(t) !== -1; })) {
+    ctx.waitUntil(sendBeacon(env, 'crawl', url.pathname, { userAgent: ua }));
+  }
+  const ref = request.headers.get('referer') || '';
+  if (ref && request.method === 'GET' && (request.headers.get('accept') || '').indexOf('text/html') !== -1) {
+    const rh = refHost(ref);
+    if (rh && AI_REFERRER_HOSTS.some(function (h) { return rh === h || rh.endsWith('.' + h); })) {
+      ctx.waitUntil(sendBeacon(env, 'visit', url.pathname, { referrer: ref }));
+    }
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    reportAiTraffic(request, env, ctx, url);
 
     if (url.pathname === '/llms.txt' || url.pathname === '/.well-known/llms.txt') {
       const markdown = await getLlmsTxt(env);
@@ -4011,6 +4047,47 @@ function geo_saas_edge_get($url, $edge_key) {
     return $code === 200 ? $body : null;
 }
 
+// AI tarayici izleme + AI-kaynakli ziyaret atfi (WP eklentisiyle parite).
+// En iyi caba: yalniz AI bot/referrer ile tetiklenir (cogu istek atlar), kisa timeout.
+function geo_saas_beacon($url, $edge_key, $payload) {
+    $ch = curl_init($url);
+    curl_setopt_array($ch, array(
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 2,
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => json_encode($payload),
+        CURLOPT_HTTPHEADER => array('content-type: application/json', 'x-edge-key: ' . $edge_key),
+    ));
+    curl_exec($ch);
+    curl_close($ch);
+}
+
+$geo_ua   = isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '';
+$geo_ref  = isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '';
+$geo_path = isset($_SERVER['REQUEST_URI']) ? strtok($_SERVER['REQUEST_URI'], '?') : '/';
+$geo_bot_tokens = array('gptbot','oai-searchbot','chatgpt-user','claudebot','claude-user','claude-web','anthropic-ai','perplexitybot','perplexity-user','google-extended','applebot-extended','meta-externalagent','facebookbot','bytespider','ccbot','amazonbot','youbot','cohere-ai','diffbot');
+$geo_ref_hosts  = array('chatgpt.com','chat.openai.com','perplexity.ai','gemini.google.com','claude.ai','copilot.microsoft.com','chat.deepseek.com','chat.mistral.ai','grok.com','you.com','poe.com');
+
+$geo_ua_l = strtolower($geo_ua);
+if ($geo_ua_l !== '') {
+    foreach ($geo_bot_tokens as $geo_t) {
+        if (strpos($geo_ua_l, $geo_t) !== false) {
+            geo_saas_beacon($api_base . '/api/v1/edge/crawl/' . rawurlencode($tenant_id), $edge_key, array('userAgent' => $geo_ua, 'path' => $geo_path));
+            break;
+        }
+    }
+}
+if ($geo_ref !== '') {
+    $geo_rh = strtolower((string) parse_url($geo_ref, PHP_URL_HOST));
+    if (strpos($geo_rh, 'www.') === 0) { $geo_rh = substr($geo_rh, 4); }
+    foreach ($geo_ref_hosts as $geo_h) {
+        if ($geo_rh === $geo_h || substr($geo_rh, -(strlen($geo_h) + 1)) === '.' . $geo_h) {
+            geo_saas_beacon($api_base . '/api/v1/edge/visit/' . rawurlencode($tenant_id), $edge_key, array('referrer' => $geo_ref, 'path' => $geo_path));
+            break;
+        }
+    }
+}
+
 $assets_json = geo_saas_edge_get($api_base . '/api/v1/edge/assets/' . rawurlencode($tenant_id), $edge_key);
 $assets = $assets_json ? json_decode($assets_json, true) : null;
 
@@ -4037,7 +4114,13 @@ function manualEndpointsTemplate(tenant, apiBase, latestRawKey) {
     'llms.txt:',
     `curl -H "x-edge-key: ${edgeKey}" ${apiBase}/api/v1/edge/llms-txt/${tenant.id}`,
     '',
-    'Not: Edge anahtarini client-side kaynak kodunda yayinlamayin; manuel entegrasyonu server-side yapin.',
+    'AI tarayici beacon (server-side; istek UA bir AI botu icerince gonderin):',
+    `curl -X POST -H "x-edge-key: ${edgeKey}" -H "content-type: application/json" -d '{"userAgent":"GPTBot","path":"/"}' ${apiBase}/api/v1/edge/crawl/${tenant.id}`,
+    '',
+    'AI ziyaret atfi beacon (server-side; ziyaretci Referer bir AI motoru olunca):',
+    `curl -X POST -H "x-edge-key: ${edgeKey}" -H "content-type: application/json" -d '{"referrer":"https://chatgpt.com/","path":"/"}' ${apiBase}/api/v1/edge/visit/${tenant.id}`,
+    '',
+    'Not: Edge anahtarini client-side kaynak kodunda yayinlamayin; manuel entegrasyonu (asset enjeksiyonu + beacon) server-side yapin. PHP ornegi bunlari hazir icerir.',
   ].join('\n');
 }
 
