@@ -310,3 +310,10 @@ test('funnel panel surfaces GSC real-search brand demand (closes empty decision-
   assert.match(app, /Gerçek arama talebi · Search Console/, 'should render the GSC demand section');
   assert.match(app, /marka talebi/, 'decision stage should be labelled as brand demand');
 });
+
+test('competitor SEO comparison panel (tenant vs rivals: on-page + SERP rank, #12)', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /competitor-seo/, 'should call the competitor-seo endpoint');
+  assert.match(app, /Rakip karşılaştırması/, 'should render the competitor comparison panel');
+  assert.match(app, /loadCompetitorSeoPanel/, 'should lazy-load the panel');
+});

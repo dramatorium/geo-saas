@@ -2521,6 +2521,7 @@ async function renderTenant(id) {
       <div id="gscPanel"></div>
       <div id="serpRankPanel"></div>
       <div id="technicalCrawlPanel"></div>
+      <div id="competitorSeoPanel"></div>
     </div>
 
     <div class="tenant-tab hidden" data-tab-panel="content">
@@ -2565,6 +2566,7 @@ async function renderTenant(id) {
   loadGscPanel(id);
   loadSerpRankPanel(id);
   loadTechnicalCrawlPanel(id);
+  loadCompetitorSeoPanel(id);
   loadBoostHistory(id);
   // AI-kaynaklı trafik atfı: yerel/hızlı ama panel render'ını bloklamasın diye tembel yükle.
   loadAiTrafficPanel(id);
@@ -3042,6 +3044,56 @@ function serpRankPanelHtml(s) {
     <div>${rows || '<div class="text-xs text-gray-500">Sorgu yok.</div>'}</div>
     <div class="text-[10px] text-gray-600 mt-3">Pozisyon küçük = daha iyi. ▲/▼ önceki ölçüme göre değişim. Veri SerpApi'den gelir (ücretli).</div>
   </section>`;
+}
+
+// Rakip karşılaştırması (#12): tenant + rakip on-page SEO + SERP rank yan yana.
+function competitorSeoPanelHtml(data) {
+  const onPage = data?.onPage;
+  const serp = data?.serpRank;
+  const comps = Array.isArray(onPage?.competitors) ? onPage.competitors : [];
+  if ((!onPage || onPage.skipped || !comps.length) && !(serp && serp.competitors?.length)) return '';
+
+  const gradeColor = (g) => (g === 'good' ? 'bg-emerald-400/70' : g === 'warning' ? 'bg-amber-400/70' : 'bg-red-400/70');
+  const scoreRow = (site, isTenant) => {
+    if (!site) return '';
+    const name = isTenant ? `${esc(site.name || 'Siz')} (siz)` : esc(site.name);
+    const nameCls = isTenant ? 'text-cyan-200 font-semibold' : 'text-gray-300';
+    if (!site.ok) {
+      return `<div class="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-white/5 last:border-0"><span class="${nameCls} truncate">${name}</span><span class="text-gray-600 text-[11px] shrink-0">çekilemedi</span></div>`;
+    }
+    const w = Math.max(3, Math.round(Number(site.score) || 0));
+    return `<div class="py-1.5 border-b border-white/5 last:border-0">
+      <div class="flex items-center justify-between gap-2 text-xs mb-1"><span class="${nameCls} truncate">${name}</span><span class="shrink-0 font-semibold ${nameCls}">${Math.round(Number(site.score) || 0)}</span></div>
+      <div class="h-1.5 rounded bg-white/5 overflow-hidden"><div class="h-full ${gradeColor(site.grade)}" style="width:${w}%"></div></div>
+    </div>`;
+  };
+  const onPageRows = onPage && !onPage.skipped
+    ? [scoreRow(onPage.tenant, true), ...comps.map((c) => scoreRow(c, false))].join('')
+    : '';
+
+  let serpRows = '';
+  if (serp && Array.isArray(serp.competitors) && serp.competitors.length) {
+    const t = serp.tenant || {};
+    const tenantRow = `<div class="flex justify-between text-xs py-1 border-b border-white/5"><span class="text-cyan-200 font-semibold truncate">${esc(data.tenant?.name || 'Siz')} (siz)</span><span class="text-cyan-200 shrink-0">${t.avgPosition === null || t.avgPosition === undefined ? 'sıralanmıyor' : `ort. poz. ${t.avgPosition}`}</span></div>`;
+    const compRows = serp.competitors.map((c) => `<div class="flex justify-between text-xs py-1 border-b border-white/5 last:border-0"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="text-gray-400 shrink-0">${c.avgPosition === null || c.avgPosition === undefined ? '—' : `ort. poz. ${c.avgPosition}`}</span></div>`).join('');
+    serpRows = `<div class="mt-4"><div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">SERP sıralaması (Google) · ort. pozisyon (düşük = iyi)</div>${tenantRow}${compRows}</div>`;
+  }
+
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-fuchsia-400/20">
+    <div class="text-sm font-semibold text-white mb-1">🆚 Rakip karşılaştırması <span class="text-[11px] text-gray-500">· teknik + sıralama</span></div>
+    <div class="text-xs text-gray-500 mb-3">Rakip sitelerinin on-page SEO skoru ve Google sıralaması yan yana. (AI görünürlük karşılaştırması "AI Görünürlük" sekmesindeki rakip farkında.)</div>
+    ${onPageRows ? `<div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">On-page SEO skoru (0-100)</div><div>${onPageRows}</div>` : ''}
+    ${serpRows}
+  </section>`;
+}
+
+async function loadCompetitorSeoPanel(id) {
+  const host = $('#competitorSeoPanel');
+  if (!host) return;
+  let data;
+  try { data = await api(`/api/v1/insights/${encodeURIComponent(id)}/competitor-seo`); }
+  catch { host.innerHTML = ''; return; }
+  host.innerHTML = competitorSeoPanelHtml(data);
 }
 
 async function loadSerpRankPanel(id) {

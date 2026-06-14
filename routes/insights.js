@@ -17,6 +17,7 @@ import {
   getInsights,
   getPilot,
   getSerpRank,
+  getCompetitorSeo,
   getTechnicalCrawl,
   getWordpress,
   publishContentDraftHandler,
@@ -85,6 +86,16 @@ router.post(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(trackSerpRank)
+);
+
+// Rakip SEO karşılaştırması (#12): tenant + rakip on-page audit + SERP rank yan yana.
+router.get(
+  '/:tenantId/competitor-seo',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getCompetitorSeo)
 );
 
 // Teknik SEO crawl (#Faz 4): kırık link + redirect zinciri + duplicate.

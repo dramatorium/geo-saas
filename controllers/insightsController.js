@@ -32,8 +32,9 @@ import {
   publishContentDraftToWordpress,
 } from '../services/content/wordpressPublisher.js';
 import { getAiTrafficSummary, getAiCrawlSummary } from '../services/attribution/aiTraffic.js';
-import { trackTenantSerpRank, getSerpRankHistory } from '../services/seo/serpRank.js';
+import { trackTenantSerpRank, getSerpRankHistory, summarizeCompetitorRanks } from '../services/seo/serpRank.js';
 import { crawlTenantSite, getTechnicalCrawlHistory } from '../services/seo/technicalCrawl.js';
+import { buildCompetitorSeoComparison } from '../services/seo/competitorAudit.js';
 import env from '../config/env.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
@@ -739,6 +740,30 @@ export async function trackSerpRank(req, res) {
   const { tenantId } = req.params;
   const result = await trackTenantSerpRank(tenantId);
   res.status(result.skipped ? 200 : 201).json({ error: false, ...result });
+}
+
+/**
+ * GET /api/v1/insights/:tenantId/competitor-seo — rakip TEKNİK + GEO karşılaştırması (#12).
+ * onPage: tenant + rakip ana sayfa on-page SEO audit'i CANLI (ucuz, SSRF-safe).
+ * serpRank: en güncel SerpRankCheck'ten rakip pozisyon özeti (ekstra maliyet yok).
+ */
+export async function getCompetitorSeo(req, res) {
+  const { tenantId } = req.params;
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true } });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+
+  const onPage = await buildCompetitorSeoComparison(tenantId);
+
+  const rankHistory = await getSerpRankHistory(tenantId, { limit: 1 });
+  const latestRank = rankHistory[0] || null;
+  const competitorRanks = latestRank ? summarizeCompetitorRanks(latestRank.results) : [];
+  const serpRank = latestRank ? {
+    checkedAt: latestRank.checkedAt,
+    tenant: { avgPosition: latestRank.avgPosition, rankedCount: latestRank.rankedCount, totalQueries: latestRank.totalQueries },
+    competitors: competitorRanks,
+  } : null;
+
+  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, onPage, serpRank });
 }
 
 /** GET /api/v1/insights/:tenantId/technical-crawl — teknik SEO crawl geçmişi (#Faz 4). */

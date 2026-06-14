@@ -62,6 +62,7 @@ async function serpApiGet(params) {
 export async function buildRankSnapshot(queries, domain, {
   apiKey,
   requestFn = serpApiGet,
+  competitors = [],
 } = {}) {
   const common = {
     api_key: apiKey,
@@ -69,12 +70,24 @@ export async function buildRankSnapshot(queries, domain, {
     gl: env.SERPAPI_GL,
     hl: env.SERPAPI_HL,
   };
+  // Rakipler AYNI organic_results'tan ayıklanır → EKSTRA SerpApi çağrısı YOK (#12).
+  const comps = (Array.isArray(competitors) ? competitors : [])
+    .map((c) => ({ id: c?.id || null, name: c?.name || '', domain: String(c?.domain || '').toLowerCase() }))
+    .filter((c) => c.domain);
   const results = [];
   for (const query of queries) {
     try {
       const data = await requestFn({ engine: 'google', q: query, ...common });
       const hit = parseOrganicRank(data?.organic_results, domain);
-      results.push({ query, position: hit?.position ?? null, url: hit?.url || null });
+      const row = { query, position: hit?.position ?? null, url: hit?.url || null };
+      if (comps.length) {
+        row.competitors = comps.map((c) => ({
+          id: c.id,
+          name: c.name,
+          position: parseOrganicRank(data?.organic_results, c.domain)?.position ?? null,
+        }));
+      }
+      results.push(row);
     } catch (err) {
       logger.warn('[serp-rank] sorgu hatası → atlandı', { query, error: err.message });
       results.push({ query, position: null, url: null, error: true });
@@ -84,7 +97,40 @@ export async function buildRankSnapshot(queries, domain, {
   const avgPosition = ranked.length
     ? Math.round((ranked.reduce((sum, r) => sum + r.position, 0) / ranked.length) * 10) / 10
     : null;
-  return { results, avgPosition, rankedCount: ranked.length, totalQueries: results.length };
+  return {
+    results,
+    avgPosition,
+    rankedCount: ranked.length,
+    totalQueries: results.length,
+    competitorRanks: comps.length ? summarizeCompetitorRanks(results) : [],
+  };
+}
+
+/**
+ * Saklanan rank sonuçlarından (results[].competitors) rakip-başına özet üretir
+ * (ort. pozisyon + sıralı sorgu sayısı). SAF — hem taze hem geçmiş okumada çalışır.
+ * @returns {Array<{id,name,avgPosition:number|null,rankedCount:number,totalQueries:number}>}
+ */
+export function summarizeCompetitorRanks(results) {
+  const rows = Array.isArray(results) ? results : [];
+  const byId = new Map();
+  for (const r of rows) {
+    for (const c of Array.isArray(r?.competitors) ? r.competitors : []) {
+      const key = c?.id || c?.name;
+      if (!key) continue;
+      if (!byId.has(key)) byId.set(key, { id: c.id || null, name: c.name || '', positions: [], total: 0 });
+      const agg = byId.get(key);
+      agg.total += 1;
+      if (typeof c.position === 'number' && c.position > 0) agg.positions.push(c.position);
+    }
+  }
+  return [...byId.values()].map((a) => ({
+    id: a.id,
+    name: a.name,
+    avgPosition: a.positions.length ? Math.round((a.positions.reduce((s, p) => s + p, 0) / a.positions.length) * 10) / 10 : null,
+    rankedCount: a.positions.length,
+    totalQueries: a.total,
+  })).sort((x, y) => (x.avgPosition ?? 999) - (y.avgPosition ?? 999));
 }
 
 /**
@@ -106,7 +152,13 @@ export async function trackTenantSerpRank(tenantId, {
     const queries = (Array.isArray(tenant.trackedQueries) ? tenant.trackedQueries : []).slice(0, limit);
     if (!domain || !queries.length) return { skipped: true, reason: 'no_queries' };
 
-    const snapshot = await buildRankSnapshot(queries, domain, { apiKey, requestFn });
+    // Rakipler aynı organic sonuçlardan ayıklanır (#12) — ekstra SerpApi maliyeti yok.
+    const competitors = (await prisma.competitor.findMany({ where: { tenantId }, select: { id: true, name: true, url: true } }))
+      .map((c) => ({ id: c.id, name: c.name, domain: rankDomain(c.url) }))
+      .filter((c) => c.domain)
+      .slice(0, 8);
+
+    const snapshot = await buildRankSnapshot(queries, domain, { apiKey, requestFn, competitors });
     const check = await prisma.serpRankCheck.create({
       data: {
         tenantId,
