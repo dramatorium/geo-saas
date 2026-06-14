@@ -11,7 +11,7 @@ import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../se
 import { onboardFromUrl } from '../services/onboarding.js';
 import { sameSite } from '../services/tenantDedup.js';
 import { detectQuerySetDrift, comparableScoreSeries, buildEngineTrends } from '../services/citation/measurement.js';
-import { computeDeployNudge } from '../services/boost/deployStatus.js';
+import { computeDeployNudge, buildProofLoopProgress } from '../services/boost/deployStatus.js';
 import { summarizeBoostProof } from '../services/boost/boostVerifier.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import logger from '../services/logger.js';
@@ -313,6 +313,17 @@ export async function getTenant(req, res) {
     where: { tenantId: tenant.id, status: 'VERIFIED' }, orderBy: { verifiedAt: 'desc' },
   });
   const proof = summarizeBoostProof(verifiedBoost);
+  // Proof-loop ilerleme (B1) + anlık anomali uyarıları (B2: çözülmemiş WARNING/CRITICAL).
+  const proofLoopProgress = buildProofLoopProgress({
+    hasScan: !!latestCompleteMetric(recentMetrics),
+    deployStatus: deployNudge.status,
+    hasProof: !!proof,
+  });
+  const anomalies = await prisma.anomalyLog.findMany({
+    where: { tenantId: tenant.id, resolved: false, severity: { in: ['WARNING', 'CRITICAL'] } },
+    orderBy: { createdAt: 'desc' }, take: 3,
+    select: { description: true, severity: true, createdAt: true },
+  });
   res.status(200).json({
     error: false,
     tenant: {
@@ -320,6 +331,8 @@ export async function getTenant(req, res) {
       querySetDrift,
       comparableScore,
       engineTrends,
+      proofLoopProgress,
+      anomalies,
       deployNudge,
       proof,
       planAccess: {

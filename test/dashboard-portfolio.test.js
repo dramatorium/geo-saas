@@ -22,6 +22,10 @@ beforeEach(() => {
   prisma.__seed('boostRun', [
     { id: 'b1', tenantId: 't2', status: 'GENERATED', createdAt: new Date('2026-06-02') }, // eski + deploy yok → nudge
   ]);
+  prisma.__seed('anomalyLog', [
+    { id: 'an1', tenantId: 't1', description: 'Görünürlük düştü', severity: 'CRITICAL', resolved: false, createdAt: new Date('2026-06-11') },
+    { id: 'an2', tenantId: 't2', description: 'çözülmüş', severity: 'WARNING', resolved: true, createdAt: new Date('2026-06-09') }, // resolved → rozet YOK
+  ]);
 });
 
 test('CLIENT wsA: yalnız kendi workspace tenant\'larını skor + uyarı ile görür', async () => {
@@ -32,9 +36,11 @@ test('CLIENT wsA: yalnız kendi workspace tenant\'larını skor + uyarı ile gö
   const t1 = rows.find((r) => r.id === 't1');
   assert.equal(t1.score, 42);
   assert.equal(t1.deployNeeded, false); // boost yok → no_assets
+  assert.equal(t1.hasAlert, true);       // çözülmemiş CRITICAL anomali
   const t2 = rows.find((r) => r.id === 't2');
   assert.equal(t2.score, null);          // tarama yok
   assert.equal(t2.deployNeeded, true);   // GENERATED eski, deploy yok
+  assert.equal(t2.hasAlert, false);      // anomalisi resolved → rozet yok
 });
 
 test('ADMIN: tüm workspace tenant\'larını görür', async () => {

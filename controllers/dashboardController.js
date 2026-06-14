@@ -152,7 +152,7 @@ export async function getPortfolio(req, res) {
   if (!tenants.length) return res.status(200).json({ error: false, tenants: [], count: 0 });
 
   const ids = tenants.map((t) => t.id);
-  const [metrics, boostRuns] = await Promise.all([
+  const [metrics, boostRuns, anomalies] = await Promise.all([
     prisma.citationMetric.findMany({
       where: { tenantId: { in: ids } }, orderBy: [{ tenantId: 'asc' }, { scannedAt: 'desc' }], take: 1500,
     }),
@@ -160,9 +160,15 @@ export async function getPortfolio(req, res) {
       where: { tenantId: { in: ids } }, orderBy: { createdAt: 'desc' }, take: 1000,
       select: { tenantId: true, status: true, createdAt: true, verifyNote: true },
     }),
+    // B2: çözülmemiş WARNING/CRITICAL anomalisi olan tenant'lar → portföyde rozet.
+    prisma.anomalyLog.findMany({
+      where: { tenantId: { in: ids }, resolved: false, severity: { in: ['WARNING', 'CRITICAL'] } },
+      select: { tenantId: true }, take: 1000,
+    }),
   ]);
   const metricsBy = groupByTenant(metrics);
   const boostsBy = groupByTenant(boostRuns);
+  const alertSet = new Set(anomalies.map((a) => a.tenantId));
 
   const rows = tenants.map((t) => {
     const tm = (metricsBy.get(t.id) || []).slice(0, 8);
@@ -178,6 +184,7 @@ export async function getPortfolio(req, res) {
       deployNeeded: nudge.needed,
       deployStatus: nudge.status,
       driftWarning: drift.drifted,
+      hasAlert: alertSet.has(t.id),
     };
   });
 

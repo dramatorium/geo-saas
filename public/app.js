@@ -2103,6 +2103,7 @@ function portfolioCard(t) {
   const badges = [];
   if (t.deployNeeded) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-rose-300 bg-rose-500/10">🚀 injector kurulmadı</span>');
   if (t.driftWarning) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-amber-300 bg-amber-500/10">⚠️ sorgu seti değişti</span>');
+  if (t.hasAlert) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-amber-300 bg-amber-500/10">🔔 uyarı</span>');
   return `
     <a href="/tenant/${t.id}" class="btn glass rounded-2xl p-5 block hover:border-cyan-400/40">
       <div class="flex items-start justify-between gap-2">
@@ -2602,6 +2603,33 @@ function sparkline(points, { w = 88, h = 22 } = {}) {
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="overflow:visible"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
+// Proof-loop ilerleme checklist'i (B1).
+function proofLoopWidget(p) {
+  if (!p || !Array.isArray(p.steps)) return '';
+  const dot = (done) => done ? '<span class="text-emerald-400">●</span>' : '<span class="text-gray-600">○</span>';
+  return `<div class="glass rounded-2xl p-5 mb-4">
+    <div class="flex items-center justify-between mb-3">
+      <div class="text-sm font-semibold text-white">Kanıta giden yol</div>
+      <div class="text-xs text-gray-400">${esc(p.done)}/${esc(p.total)} adım${p.percent === 100 ? ' · tamamlandı 🎉' : ''}</div>
+    </div>
+    <div class="h-1.5 bg-white/10 rounded-full overflow-hidden mb-3"><div class="h-full bg-emerald-400" style="width:${esc(p.percent)}%"></div></div>
+    <div class="grid sm:grid-cols-2 gap-1.5 text-sm">
+      ${p.steps.map((s) => `<div class="flex items-center gap-2 ${s.done ? 'text-gray-300' : 'text-gray-500'}">${dot(s.done)} ${esc(s.label)}</div>`).join('')}
+    </div>
+  </div>`;
+}
+
+// Anlık anomali/uyarı banner'ı (B2): çözülmemiş WARNING/CRITICAL.
+function anomalyBanner(anomalies) {
+  if (!Array.isArray(anomalies) || !anomalies.length) return '';
+  return `<div class="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3">
+    <div class="text-[13px] font-semibold text-amber-200 mb-1">⚠️ Dikkat gerektiren ${esc(anomalies.length)} uyarı</div>
+    <ul class="text-xs text-amber-100/90 space-y-1">
+      ${anomalies.map((a) => `<li>${a.severity === 'CRITICAL' ? '🔴' : '🟠'} ${esc(a.description)} <span class="text-amber-300/60">· ${dateShortTR(a.createdAt)}</span></li>`).join('')}
+    </ul>
+  </div>`;
+}
+
 function engineTrendsPanel(trends) {
   if (!Array.isArray(trends) || !trends.length) return '';
   return `<div class="glass rounded-2xl p-5 mb-6">
@@ -2656,6 +2684,8 @@ async function renderTenant(id) {
       </div>
     </div>
     <div id="sharedReportResult" class="hidden mb-4"></div>
+    ${anomalyBanner(tenant.anomalies)}
+    ${proofLoopWidget(tenant.proofLoopProgress)}
     ${tenant.proof ? `<div class="mb-4 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-5 py-4">
       <div class="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">✓ Kanıtlanmış sonuç</div>
       <div class="text-2xl font-bold text-white mt-1">AI görünürlüğü %${esc(tenant.proof.beforePct)} → %${esc(tenant.proof.afterPct)}${tenant.proof.deltaPct > 0 ? ` <span class="text-emerald-300">(+${esc(tenant.proof.deltaPct)} puan)</span>` : ''}</div>

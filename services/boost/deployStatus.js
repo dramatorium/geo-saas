@@ -42,4 +42,19 @@ export function computeDeployNudge(boostRuns = [], { now = Date.now(), nudgeAfte
   return { needed: false, status: 'unknown', reason: null };
 }
 
-export default { computeDeployNudge };
+/**
+ * Proof-loop ilerleme checklist'i (B1): kullanıcıyı kanıta götüren 4 adım.
+ * site eklendi → ilk tarama → injector canlı → kanıt (önce/sonra) doğrulandı.
+ */
+export function buildProofLoopProgress({ hasScan, deployStatus, hasProof } = {}) {
+  const steps = [
+    { key: 'added', label: 'Site eklendi', done: true },
+    { key: 'scanned', label: 'İlk AI taraması', done: Boolean(hasScan) },
+    { key: 'deployed', label: 'Injector canlı', done: deployStatus === 'live' },
+    { key: 'verified', label: 'Kanıt doğrulandı (önce/sonra)', done: Boolean(hasProof) },
+  ];
+  const done = steps.filter((s) => s.done).length;
+  return { steps, done, total: steps.length, percent: Math.round((done / steps.length) * 100) };
+}
+
+export default { computeDeployNudge, buildProofLoopProgress };
