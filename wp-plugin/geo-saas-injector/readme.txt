@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.8.1
+Stable tag: 1.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,11 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.9.0 =
+* BreadcrumbList şeması: ana sayfa hariç tüm tekil sayfalara, sayfanın GERÇEK hiyerarşisinden (ana sayfa → üst sayfalar → mevcut sayfa) otomatik eklenir. AI motorlarına sayfa konumu/bağlamı sinyali verir.
+* HowTo şeması (yeni sayfa türü): bir sayfayı "HowTo (adım adım rehber)" olarak işaretleyince, içerikteki GERÇEK sıralı listeden (<ol>) HowToStep adımları üretilir. En az 2 gerçek adım yoksa basılmaz — uydurma adım YOKTUR.
+* Şema türü meta-kutusuna "HowTo" seçeneği eklendi.
 
 = 1.8.1 =
 * Doğrulama paneli: Edge anahtarı 403 yanıtı artık plan reddi ile anahtar reddini AYIRIR. Plan injector'a izin vermiyorsa (PRO/AGENCY gerekir) "Plan" uyarısı gösterilir ve "anahtarı değiştirme, planı yükselt" denir — eskiden yanıltıcı şekilde "anahtar geçersiz" deniyordu.

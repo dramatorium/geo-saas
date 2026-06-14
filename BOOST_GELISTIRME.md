@@ -36,13 +36,19 @@ henüz prodüksiyonda OKUMUYOR** → ama IDE ajanları (Cursor/Claude/Copilot) +
   YALNIZ kullanıcı verdiyse (uydurma yok). **T3.1 (güvenli):** `buildOfferCatalog` → gerçek
   hizmetlerden `OfferCatalog/Service`; `Organization.foundingDate`; `dateModified`. Boost bir
   sonraki üretimde bunları gerçek veriyle basar.
-- Kalan T3.1 (HowTo/Product/BreadcrumbList): sayfa-yapısı/adım/teklif verisi gerektirir →
-  WP eklentisi page-type-aware schema'sında daha doğru yer; ileride.
+- **T3.1 tamam (WP page-type-aware):** `BreadcrumbList` (eklenti v1.9.0) ana sayfa hariç tüm
+  tekil sayfalara GERÇEK hiyerarşiden (ana sayfa→atalar→mevcut) basılır. `HowTo` yeni sayfa
+  türü: içerikteki GERÇEK `<ol>` adımlarından `HowToStep` üretir; ≥2 gerçek adım yoksa BASMAZ
+  (uydurma yasağı). Meta-kutusu + override izni 'howto' eklendi. Product → WooCommerce'a bırakıldı
+  (yeni uydurma yok). Author/datePublished zaten gerçek WP yazarından (`geo_saas_build_article`).
 - T3.3 (llms.txt ajan-konumlama): mevcut "AI asistanına kurdur" akışıyla zaten karşılanıyor.
 
-## ⏳ T4.1 tam A/B analitiği
-- Veri temeli hazır (geoTechniques her dağıtımda `boostRun.deployment`'a yazılıyor); hangi teknik
-  → hangi motorda lift korelasyonu ayrı analiz katmanı (sonraki tur).
+## ✅ T4.1 tam A/B analitiği tamam (2026-06-14)
+- `services/boost/techniqueImpact.js` → `analyzeTechniqueImpact(runs)`: her dağıtımda saklanan
+  `deployment.geoTechniques.signals` (teknik VAR/YOK) ile `impact.avgDelta` (gerçek önce/sonra)
+  korelasyonu. Teknik VAR vs YOK gruplarının ort. lift farkı = "marjinal lift". DÜRÜST:
+  yalnız ölçülmüş boost'lar (sadece VERIFIED değil → survivorship yok); kontrol grubu yoksa
+  "yetersiz"; küçük örneklemde güven düşük. Admin overview → `techniqueImpact` + panel.
 
 ## Tier 1 — Princeton tekniklerini boost'a göm (en yüksek kanıtlı ROI)
 1. **Taslaklara otomatik istatistik/kaynak/alıntı enjeksiyonu** — boost'un ürettiği FAQ/hizmet

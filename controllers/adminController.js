@@ -11,6 +11,7 @@ import logger from '../services/logger.js';
 import { completeMetrics, latestCompleteMetric } from '../services/citation/measurement.js';
 import { findCrossWorkspaceDuplicates } from '../services/tenantDedup.js';
 import { listDLQJobs, replayDLQJob, discardDLQJob } from '../services/queue/dlq.js';
+import { analyzeTechniqueImpact } from '../services/boost/techniqueImpact.js';
 
 const PLANS = new Set(['FREE', 'PRO', 'AGENCY']);
 function toInt(value) {
@@ -182,10 +183,17 @@ export async function getAdminOverview(req, res) {
   // Veri sağlığı (data health): retention/sweep'in birikim bırakıp bırakmadığını +
   // tutarlılık sinyallerini gösterir. Hepsi >0 ise bakım gerekebilir.
   const healthNow = Date.now();
-  const [staleReservations, expiredInvites, expiredReports] = await Promise.all([
+  const [staleReservations, expiredInvites, expiredReports, boostRunsWithImpact] = await Promise.all([
     prisma.usageReservation.count({ where: { status: 'RESERVED', createdAt: { lt: new Date(healthNow - 6 * 60 * 60 * 1000) } } }),
     prisma.workspaceInvite.count({ where: { acceptedAt: null, expiresAt: { lt: new Date(healthNow) } } }),
     prisma.sharedReport.count({ where: { expiresAt: { lt: new Date(healthNow) } } }),
+    // Tier 4 — teknik-bazlı A/B: dağıtılmış boost'lar (analizör null impact/deployment'ı kendi eler).
+    prisma.boostRun.findMany({
+      where: { status: { in: ['DEPLOYED', 'VERIFIED'] } },
+      orderBy: { deployedAt: 'desc' },
+      take: 500,
+      select: { impact: true, deployment: true },
+    }),
   ]);
   const dataHealth = {
     staleReservations,      // >6sa RESERVED (sweep sızıntısı şüphesi)
@@ -193,6 +201,10 @@ export async function getAdminOverview(req, res) {
     expiredReports,         // süresi dolmuş paylaşılan rapor (retention birikimi)
     duplicateGroups: duplicateUrlGroups.length,
   };
+
+  // Tier 4 — hangi GEO tekniği (kaynak/istatistik/alıntı/SSS) ölçülen görünürlüğü
+  // en çok artırdı? Portföy genelindeki gerçek önce/sonra boost'larından korelasyon.
+  const techniqueImpact = analyzeTechniqueImpact(boostRunsWithImpact);
 
   res.status(200).json({
     error: false,
@@ -219,6 +231,7 @@ export async function getAdminOverview(req, res) {
     recentUsage,
     duplicateUrlGroups,
     dataHealth,
+    techniqueImpact,
   });
 }
 

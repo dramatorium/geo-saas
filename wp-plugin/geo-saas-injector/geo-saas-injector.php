@@ -2,7 +2,7 @@
  /**
   * Plugin Name: GEO SaaS Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.8.1
+ * Version:     1.9.0
  * Author:      GEO SaaS
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -335,7 +335,7 @@ function geo_saas_detect_seo_plugins() {
 function geo_saas_resolve_page_type() {
     if (is_singular()) {
         $override = get_post_meta(get_queried_object_id(), '_geo_saas_schema_type', true);
-        $allowed  = array('home', 'article', 'faq', 'service', 'contact', 'product', 'none');
+        $allowed  = array('home', 'article', 'faq', 'service', 'howto', 'contact', 'product', 'none');
         if ($override && in_array($override, $allowed, true)) {
             return $override;
         }
@@ -527,6 +527,59 @@ function geo_saas_build_service($org_ref) {
     return $node;
 }
 
+/** BreadcrumbList — sayfanın GERÇEK hiyerarşisinden (ana sayfa → atalar → mevcut). Uydurma yok. */
+function geo_saas_build_breadcrumb() {
+    if (!is_singular()) {
+        return null;
+    }
+    $post = get_queried_object();
+    if (!$post || empty($post->ID)) {
+        return null;
+    }
+    $items = array(array('name' => (get_bloginfo('name') ? get_bloginfo('name') : 'Ana sayfa'), 'url' => home_url('/')));
+    foreach (array_reverse(get_post_ancestors($post->ID)) as $aid) {
+        $items[] = array('name' => wp_strip_all_tags(get_the_title($aid)), 'url' => get_permalink($aid));
+    }
+    $items[] = array('name' => wp_strip_all_tags(get_the_title($post)), 'url' => get_permalink($post));
+    if (count($items) < 2) {
+        return null;
+    }
+    $list = array();
+    $pos  = 1;
+    foreach ($items as $it) {
+        $list[] = array('@type' => 'ListItem', 'position' => $pos, 'name' => $it['name'], 'item' => $it['url']);
+        $pos++;
+    }
+    return array('@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $list);
+}
+
+/** HowTo — YALNIZ override 'howto' iken; adımlar içerikteki GERÇEK ilk <ol>'dan (uydurma yok). */
+function geo_saas_build_howto() {
+    $post = get_queried_object();
+    if (!$post || empty($post->ID)) {
+        return null;
+    }
+    $steps = array();
+    if (preg_match('/<ol[^>]*>(.*?)<\/ol>/is', (string) $post->post_content, $m)
+        && preg_match_all('/<li[^>]*>(.*?)<\/li>/is', $m[1], $lis)) {
+        foreach ($lis[1] as $li) {
+            $text = trim(wp_strip_all_tags($li));
+            if ($text !== '') {
+                $steps[] = array('@type' => 'HowToStep', 'text' => $text);
+            }
+        }
+    }
+    if (count($steps) < 2) {
+        return null; // gerçek adım yoksa HowTo BASMA (uydurma yasağı)
+    }
+    return array(
+        '@context' => 'https://schema.org',
+        '@type'    => 'HowTo',
+        'name'     => wp_strip_all_tags(get_the_title($post)),
+        'step'     => $steps,
+    );
+}
+
 /** Düğüm dizisini <script type="application/ld+json"> bloklarına çevirir. */
 function geo_saas_emit_nodes($nodes) {
     $html = '';
@@ -584,6 +637,12 @@ function geo_saas_collect_nodes($type, $parsed, $ids, $owned, $s) {
             }
             $nodes[] = geo_saas_build_service($org_ref);
             break;
+        case 'howto':
+            if ($org) {
+                $nodes[] = $org;
+            }
+            $nodes[] = geo_saas_build_howto();
+            break;
         case 'contact':
             if ($org) {
                 $nodes[] = $org;
@@ -603,6 +662,10 @@ function geo_saas_collect_nodes($type, $parsed, $ids, $owned, $s) {
                 $nodes[] = $org;
             }
             break;
+    }
+    // BreadcrumbList — ana sayfa hariç tekil sayfalarda (gerçek hiyerarşi; uymazsa null→elenir).
+    if ($type !== 'home') {
+        $nodes[] = geo_saas_build_breadcrumb();
     }
     return array_filter($nodes);
 }
@@ -2109,6 +2172,7 @@ function geo_saas_schema_metabox($post) {
         'article' => 'Article (blog)',
         'faq'     => 'FAQPage',
         'service' => 'Service',
+        'howto'   => 'HowTo (adım adım rehber)',
         'contact' => 'ContactPoint',
         'product' => 'Product',
         'none'    => 'Hiçbiri (bu sayfada enjekte etme)',

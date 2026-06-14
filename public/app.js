@@ -1741,6 +1741,52 @@ function adminDuplicates(groups = []) {
   </div>`;
 }
 
+function adminTechniqueImpact(ti = {}) {
+  const techniques = Array.isArray(ti.techniques) ? ti.techniques : [];
+  if (!ti.analyzedRuns) {
+    return '<div class="text-sm text-gray-500 py-6">Henüz ölçülmüş boost yok (deploy + 7g sonra etki gerekir). Yeterli önce/sonra verisi birikince hangi tekniğin görünürlüğü ne kadar artırdığı burada çıkacak.</div>';
+  }
+  const verdictBadge = {
+    helps: ['Artırıyor', 'text-emerald-300 bg-emerald-500/10'],
+    hurts: ['Düşürüyor', 'text-red-300 bg-red-500/10'],
+    neutral: ['Nötr', 'text-gray-300 bg-white/5'],
+    insufficient: ['Yetersiz veri', 'text-gray-500 bg-white/5'],
+  };
+  const confBadge = { high: 'text-emerald-300', medium: 'text-amber-300', low: 'text-gray-400' };
+  const top = ti.topTechnique;
+  const sign = (n) => (n > 0 ? `+${n}` : `${n}`);
+  return `<div class="space-y-3">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+      <span class="text-gray-400">${esc(ti.analyzedRuns)} ölçülmüş boost</span>
+      <span class="${confBadge[ti.confidence] || 'text-gray-400'}">Güven: ${esc(ti.confidence || '—')}</span>
+      ${top ? `<span class="text-emerald-300">En etkili: ${esc(top.label)} (${esc(sign(top.marginalLift))} puan)</span>` : ''}
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-xs text-gray-500"><tr>
+          <th class="text-left py-2">Teknik</th><th class="text-left py-2">Etki</th>
+          <th class="text-right py-2">Marjinal lift</th><th class="text-right py-2">Var / Yok</th>
+          <th class="text-right py-2">Princeton ref</th>
+        </tr></thead>
+        <tbody>
+          ${techniques.map((t) => {
+            const [label, cls] = verdictBadge[t.verdict] || verdictBadge.insufficient;
+            return `<tr class="border-t border-white/5">
+              <td class="py-2 pr-4 text-gray-200">${esc(t.label)}</td>
+              <td class="py-2 pr-4"><span class="text-[11px] rounded px-2 py-0.5 ${cls}">${esc(label)}</span></td>
+              <td class="py-2 pr-4 text-right ${t.marginalLift > 0 ? 'text-emerald-300' : t.marginalLift < 0 ? 'text-red-300' : 'text-gray-400'}">${t.marginalLift == null ? '—' : esc(sign(t.marginalLift)) + ' p'}</td>
+              <td class="py-2 pr-4 text-right text-gray-400">${esc(t.withCount)} / ${esc(t.withoutCount)}</td>
+              <td class="py-2 text-right text-gray-500">${t.princetonRefPct == null ? '—' : '+' + esc(t.princetonRefPct) + '%'}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+    ${ti.note ? `<div class="text-[11px] text-amber-300/80">${esc(ti.note)}</div>` : ''}
+    <div class="text-[11px] text-gray-500">Marjinal lift = teknik VAR olan boost'ların ort. görünürlük artışı − YOK olanların. "Princeton ref" bağlam içindir, bizim ölçümümüz değildir. Kıyas için her grupta ≥2 boost gerekir.</div>
+  </div>`;
+}
+
 function adminUsers(users = [], selfId = null) {
   if (!users.length) return '<div class="text-sm text-gray-500 py-6">Kullanıcı yok.</div>';
   return `<div class="overflow-x-auto">
@@ -1971,6 +2017,7 @@ async function renderAdmin() {
 
     <div class="space-y-6">
       ${adminSection('Veri sağlığı', 'Retention/sweep birikimi + tutarlılık sinyalleri', adminDataHealth(data.dataHealth || {}))}
+      ${adminSection('🔬 Teknik-bazlı A/B etki (GEO)', 'Hangi içerik tekniği ölçülen AI görünürlüğünü en çok artırdı — portföy geneli kanıt', adminTechniqueImpact(data.techniqueImpact || {}))}
       ${adminSection('Tüm workspace’ler', 'Plan değişikliği ve kullanım görünümü', adminWorkspaces(data.workspaces || []))}
       ${(data.duplicateUrlGroups || []).length ? adminSection('⚠️ Cross-workspace duplicate site', 'Aynı site birden fazla workspace’te onboard edilmiş — metrik/proof parçalanır', adminDuplicates(data.duplicateUrlGroups)) : ''}
       <div class="grid xl:grid-cols-2 gap-6">
