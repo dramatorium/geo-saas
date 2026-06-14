@@ -3079,11 +3079,29 @@ function competitorSeoPanelHtml(data) {
     serpRows = `<div class="mt-4"><div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">SERP sıralaması (Google) · ort. pozisyon (düşük = iyi)</div>${tenantRow}${compRows}</div>`;
   }
 
+  // Teknik crawl (#12-B): tenant + rakip kırık/redirect/duplicate; ADMIN per-rakip "tara".
+  const crawl = data?.crawl;
+  const isAdmin = store.role === 'ADMIN';
+  const crawlCounts = (c) => c ? `<span class="text-gray-400">${c.brokenCount} kırık · ${c.redirectCount} yönl. · ${c.duplicateCount} dup.</span>` : '<span class="text-gray-600">tarama yok</span>';
+  const crawlByComp = new Map((crawl?.competitors || []).map((c) => [c.competitorId, c]));
+  const crawlCompRows = comps.map((c) => {
+    const cc = crawlByComp.get(c.id);
+    const btn = isAdmin ? `<button data-crawl-competitor="${esc(c.id)}" class="text-[10px] rounded px-1.5 py-0.5 text-fuchsia-300 bg-fuchsia-500/10 hover:bg-fuchsia-500/20 ml-2">tara</button>` : '';
+    return `<div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-white/5 last:border-0"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="shrink-0 text-[11px] flex items-center">${crawlCounts(cc)}${btn}</span></div>`;
+  }).join('');
+  const crawlBlock = (crawl && (crawl.tenant || (crawl.competitors || []).length || isAdmin)) ? `<div class="mt-4">
+      <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Teknik tarama · kırık link / yönlendirme / duplicate</div>
+      <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-white/5"><span class="text-cyan-200 font-semibold truncate">${esc(data.tenant?.name || 'Siz')} (siz)</span><span class="shrink-0 text-[11px] text-cyan-200">${crawl.tenant ? `${crawl.tenant.brokenCount} kırık · ${crawl.tenant.redirectCount} yönl. · ${crawl.tenant.duplicateCount} dup.` : 'tarama yok'}</span></div>
+      ${crawlCompRows}
+      ${isAdmin ? '<div class="text-[10px] text-gray-600 mt-1.5">Rakip taraması ağırdır (≤12 sayfa); tek tek tetiklenir.</div>' : ''}
+    </div>` : '';
+
   return `<section class="glass rounded-2xl p-5 mb-6 border border-fuchsia-400/20">
     <div class="text-sm font-semibold text-white mb-1">🆚 Rakip karşılaştırması <span class="text-[11px] text-gray-500">· teknik + sıralama</span></div>
-    <div class="text-xs text-gray-500 mb-3">Rakip sitelerinin on-page SEO skoru ve Google sıralaması yan yana. (AI görünürlük karşılaştırması "AI Görünürlük" sekmesindeki rakip farkında.)</div>
+    <div class="text-xs text-gray-500 mb-3">Rakip sitelerinin on-page SEO skoru, Google sıralaması ve teknik sağlığı yan yana. (AI görünürlük karşılaştırması "AI Görünürlük" sekmesindeki rakip farkında.)</div>
     ${onPageRows ? `<div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">On-page SEO skoru (0-100)</div><div>${onPageRows}</div>` : ''}
     ${serpRows}
+    ${crawlBlock}
   </section>`;
 }
 
@@ -3094,6 +3112,18 @@ async function loadCompetitorSeoPanel(id) {
   try { data = await api(`/api/v1/insights/${encodeURIComponent(id)}/competitor-seo`); }
   catch { host.innerHTML = ''; return; }
   host.innerHTML = competitorSeoPanelHtml(data);
+  // ADMIN: rakip teknik crawl tetikle (ağır, tek rakip).
+  host.querySelectorAll('[data-crawl-competitor]').forEach((btn) => {
+    btn.onclick = async () => {
+      const cid = btn.dataset.crawlCompetitor;
+      btn.disabled = true; btn.textContent = '…';
+      try {
+        const res = await api(`/api/v1/insights/${encodeURIComponent(id)}/competitors/${encodeURIComponent(cid)}/crawl`, { method: 'POST', body: {} });
+        toast(res.skipped ? `Atlandı: ${res.reason}` : `Rakip tarandı (${res.pagesCrawled} sayfa, ${res.brokenLinks?.length ?? 0} kırık).`, res.skipped ? 'info' : 'ok');
+        await loadCompetitorSeoPanel(id);
+      } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'tara'; }
+    };
+  });
 }
 
 async function loadSerpRankPanel(id) {

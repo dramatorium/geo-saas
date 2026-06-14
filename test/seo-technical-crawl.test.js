@@ -14,7 +14,9 @@ import {
   findDuplicates,
   followRedirectChain,
   crawlTenantSite,
+  crawlCompetitorSite,
   getTechnicalCrawlHistory,
+  getCompetitorCrawls,
 } from '../services/seo/technicalCrawl.js';
 import { connection, cacheConnection } from '../services/queue/connection.js';
 
@@ -134,4 +136,49 @@ test('crawlTenantSite: tek fetch hatası taramayı bozmaz (graceful)', async () 
   assert.equal(res.skipped, false);
   // /patlar atlandı; ana sayfa + /iyi tarandı (≥1)
   assert.ok(res.pagesCrawled >= 1);
+});
+
+// ───────────── rakip crawl (#12-B) ─────────────
+
+test('crawlCompetitorSite: rakip sitesini tarar; TechnicalCrawl competitorId + sahip tenantId ile saklanır', async () => {
+  prisma.__seed('tenant', [{ id: TENANT, url: SITE }]);
+  prisma.__seed('competitor', [{ id: 'comp1', tenantId: TENANT, name: 'Rakip', url: 'https://rakip.com' }]);
+  const body = '<html><head><title>R</title></head><body><a href="/kirik"></a></body></html>';
+  const getFn = async (url) => ({ status: 200, finalUrl: url, body });
+  const headFn = async (url) => (url.endsWith('/kirik') ? { status: 404, location: null } : { status: 200, location: null });
+
+  const res = await crawlCompetitorSite('comp1', { getFn, headFn, pageUrls: ['https://rakip.com/'] });
+  assert.equal(res.skipped, false);
+  assert.equal(res.competitorId, 'comp1');
+  assert.ok(res.brokenLinks.some((b) => b.url.endsWith('/kirik')));
+
+  const row = prisma.technicalCrawl.rows.find((r) => r.competitorId === 'comp1');
+  assert.ok(row);
+  assert.equal(row.tenantId, TENANT); // sahip tenant
+});
+
+test('crawlCompetitorSite: rakip yoksa skipped', async () => {
+  const res = await crawlCompetitorSite('yok', { pageUrls: ['https://x.com'] });
+  assert.equal(res.skipped, true);
+  assert.equal(res.reason, 'no_competitor');
+});
+
+test('getTechnicalCrawlHistory rakip crawl\'larını HARİÇ tutar; getCompetitorCrawls rakip-başına en güncel verir', async () => {
+  prisma.__seed('tenant', [{ id: TENANT, url: SITE }]);
+  prisma.__seed('competitor', [{ id: 'comp1', tenantId: TENANT, name: 'R', url: 'https://r.com' }]);
+  // tenant kendi crawl'ı (competitorId null) + rakip crawl (competitorId set)
+  prisma.__seed('technicalCrawl', [
+    { id: 'tc-tenant', tenantId: TENANT, competitorId: null, results: { pagesCrawled: 5 }, brokenCount: 1, checkedAt: new Date(2) },
+    { id: 'tc-comp-old', tenantId: TENANT, competitorId: 'comp1', results: { pagesCrawled: 3 }, brokenCount: 9, checkedAt: new Date(1) },
+    { id: 'tc-comp-new', tenantId: TENANT, competitorId: 'comp1', results: { pagesCrawled: 4 }, brokenCount: 2, checkedAt: new Date(5) },
+  ]);
+
+  const tenantHistory = await getTechnicalCrawlHistory(TENANT);
+  assert.equal(tenantHistory.length, 1); // yalnız competitorId null
+  assert.equal(tenantHistory[0].id, 'tc-tenant');
+
+  const compCrawls = await getCompetitorCrawls(TENANT);
+  assert.equal(compCrawls.length, 1); // rakip başına EN GÜNCEL
+  assert.equal(compCrawls[0].id, 'tc-comp-new');
+  assert.equal(compCrawls[0].brokenCount, 2);
 });

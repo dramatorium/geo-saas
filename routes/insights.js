@@ -18,6 +18,7 @@ import {
   getPilot,
   getSerpRank,
   getCompetitorSeo,
+  runCompetitorCrawl,
   getTechnicalCrawl,
   getWordpress,
   publishContentDraftHandler,
@@ -96,6 +97,16 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getCompetitorSeo)
+);
+
+// Rakip teknik crawl (#12-B): AĞIR (≤12 sayfa) → ADMIN-tetikli, tek rakip.
+router.post(
+  '/:tenantId/competitors/:competitorId/crawl',
+  authenticate,
+  checkRole(['ADMIN']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(runCompetitorCrawl)
 );
 
 // Teknik SEO crawl (#Faz 4): kırık link + redirect zinciri + duplicate.

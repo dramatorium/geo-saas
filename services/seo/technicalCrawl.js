@@ -140,80 +140,93 @@ function pageTitle(html) {
  * SSRF-güvenli + sınırlı + graceful. ASLA fırlatmaz. Enjekte-edilebilir
  * getFn/headFn/pageUrls (test/özel).
  */
-export async function crawlTenantSite(tenantId, {
+/**
+ * Bir siteyi tarar (DB'siz ÇEKİRDEK): kırık link + redirect zinciri + duplicate.
+ * SSRF-güvenli + sınırlı + graceful. tenant & competitor wrapper'ları bunu paylaşır.
+ * @returns {Promise<{brokenLinks,redirectChains,duplicates,pagesCrawled,linksChecked}>}
+ */
+async function runSiteCrawl(baseUrl, {
   getFn = defaultGet,
   headFn = defaultHead,
   pageUrls,
   maxPages = MAX_PAGES,
   maxLinks = MAX_LINKS,
 } = {}) {
+  // Sayfa listesi: verildiyse onu, yoksa sitemap keşfi, hep ana sayfa dahil.
+  let pages = Array.isArray(pageUrls) ? pageUrls.slice() : null;
+  if (!pages) {
+    try {
+      const discovered = await discoverSitemap(baseUrl, { maxUrls: maxPages });
+      pages = Array.isArray(discovered?.pageUrls) ? discovered.pageUrls : [];
+    } catch {
+      pages = [];
+    }
+  }
+  if (!pages.includes(baseUrl)) pages.unshift(baseUrl);
+  pages = [...new Set(pages)].slice(0, maxPages);
+
+  const crawledPages = [];
+  const internalLinks = new Set();
+  for (const url of pages) {
+    try {
+      const r = await getFn(url);
+      const body = r.body || '';
+      crawledPages.push({
+        url,
+        finalUrl: r.finalUrl || url,
+        status: Number(r.status) || 0,
+        title: pageTitle(body),
+        hash: contentHash(normalizeContentText(body)),
+      });
+      for (const link of extractLinks(body, url).internal) internalLinks.add(link);
+    } catch (err) {
+      logger.warn('[tech-crawl] sayfa fetch hatası → atlandı', { url, error: err.message });
+    }
+  }
+
+  const linksToCheck = [...internalLinks].slice(0, maxLinks);
+  const brokenLinks = [];
+  const redirectChains = [];
+  for (const link of linksToCheck) {
+    const chain = await followRedirectChain(link, headFn);
+    if (chain.finalStatus === 0 || chain.finalStatus >= 400) {
+      brokenLinks.push({ url: link, status: chain.finalStatus });
+    }
+    if (chain.hops >= 1) {
+      redirectChains.push({ url: link, finalUrl: chain.finalUrl, hops: chain.hops, loop: chain.loop, finalStatus: chain.finalStatus });
+    }
+  }
+
+  const duplicates = findDuplicates(crawledPages);
+  return {
+    brokenLinks,
+    redirectChains,
+    duplicates,
+    pagesCrawled: crawledPages.length,
+    linksChecked: linksToCheck.length,
+  };
+}
+
+async function persistCrawl({ tenantId, competitorId = null, results }) {
+  return prisma.technicalCrawl.create({
+    data: {
+      tenantId,
+      competitorId,
+      results,
+      brokenCount: results.brokenLinks.length,
+      redirectCount: results.redirectChains.length,
+      duplicateCount: results.duplicates.length,
+    },
+  });
+}
+
+/** Tenant sitesini tarar. ASLA fırlatmaz. */
+export async function crawlTenantSite(tenantId, opts = {}) {
   try {
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant?.url) return { skipped: true, reason: 'no_tenant' };
-
-    // Sayfa listesi: verildiyse onu, yoksa sitemap keşfi, hep ana sayfa dahil.
-    let pages = Array.isArray(pageUrls) ? pageUrls.slice() : null;
-    if (!pages) {
-      try {
-        const discovered = await discoverSitemap(tenant.url, { maxUrls: maxPages });
-        pages = Array.isArray(discovered?.pageUrls) ? discovered.pageUrls : [];
-      } catch {
-        pages = [];
-      }
-    }
-    if (!pages.includes(tenant.url)) pages.unshift(tenant.url);
-    pages = [...new Set(pages)].slice(0, maxPages);
-
-    const crawledPages = [];
-    const internalLinks = new Set();
-    for (const url of pages) {
-      try {
-        const r = await getFn(url);
-        const body = r.body || '';
-        crawledPages.push({
-          url,
-          finalUrl: r.finalUrl || url,
-          status: Number(r.status) || 0,
-          title: pageTitle(body),
-          hash: contentHash(normalizeContentText(body)),
-        });
-        for (const link of extractLinks(body, url).internal) internalLinks.add(link);
-      } catch (err) {
-        logger.warn('[tech-crawl] sayfa fetch hatası → atlandı', { url, error: err.message });
-      }
-    }
-
-    const linksToCheck = [...internalLinks].slice(0, maxLinks);
-    const brokenLinks = [];
-    const redirectChains = [];
-    for (const link of linksToCheck) {
-      const chain = await followRedirectChain(link, headFn);
-      if (chain.finalStatus === 0 || chain.finalStatus >= 400) {
-        brokenLinks.push({ url: link, status: chain.finalStatus });
-      }
-      if (chain.hops >= 1) {
-        redirectChains.push({ url: link, finalUrl: chain.finalUrl, hops: chain.hops, loop: chain.loop, finalStatus: chain.finalStatus });
-      }
-    }
-
-    const duplicates = findDuplicates(crawledPages);
-    const results = {
-      brokenLinks,
-      redirectChains,
-      duplicates,
-      pagesCrawled: crawledPages.length,
-      linksChecked: linksToCheck.length,
-    };
-
-    const check = await prisma.technicalCrawl.create({
-      data: {
-        tenantId,
-        results,
-        brokenCount: brokenLinks.length,
-        redirectCount: redirectChains.length,
-        duplicateCount: duplicates.length,
-      },
-    });
+    const results = await runSiteCrawl(tenant.url, opts);
+    const check = await persistCrawl({ tenantId, competitorId: null, results });
     return { skipped: false, checkId: check.id, ...results };
   } catch (err) {
     logger.warn('[tech-crawl] tarama atlandı (degrade)', { tenantId, error: err.message });
@@ -221,12 +234,41 @@ export async function crawlTenantSite(tenantId, {
   }
 }
 
+/** Rakip sitesini tarar (#12-B). Sonuç sahibinin tenantId'si + competitorId ile saklanır. */
+export async function crawlCompetitorSite(competitorId, opts = {}) {
+  try {
+    const competitor = await prisma.competitor.findUnique({ where: { id: competitorId } });
+    if (!competitor?.url) return { skipped: true, reason: 'no_competitor' };
+    const results = await runSiteCrawl(competitor.url, opts);
+    const check = await persistCrawl({ tenantId: competitor.tenantId, competitorId, results });
+    return { skipped: false, checkId: check.id, competitorId, ...results };
+  } catch (err) {
+    logger.warn('[tech-crawl] rakip tarama atlandı (degrade)', { competitorId, error: err.message });
+    return { skipped: true, reason: 'error', error: err.message };
+  }
+}
+
+/** Tenant'ın KENDİ crawl geçmişi (rakip crawl'ları hariç — competitorId null). */
 export async function getTechnicalCrawlHistory(tenantId, { limit = 5 } = {}) {
   return prisma.technicalCrawl.findMany({
+    where: { tenantId, competitorId: null },
+    orderBy: { checkedAt: 'desc' },
+    take: limit,
+  });
+}
+
+/** Rakip-başına EN GÜNCEL crawl (#12-B). JS-filter (fakePrisma `not:null` belirsizliğinden kaçınır). */
+export async function getCompetitorCrawls(tenantId, { limit = 50 } = {}) {
+  const rows = await prisma.technicalCrawl.findMany({
     where: { tenantId },
     orderBy: { checkedAt: 'desc' },
     take: limit,
   });
+  const latestByCompetitor = new Map();
+  for (const r of rows) {
+    if (r.competitorId && !latestByCompetitor.has(r.competitorId)) latestByCompetitor.set(r.competitorId, r);
+  }
+  return [...latestByCompetitor.values()];
 }
 
 export default {
@@ -237,5 +279,7 @@ export default {
   findDuplicates,
   followRedirectChain,
   crawlTenantSite,
+  crawlCompetitorSite,
   getTechnicalCrawlHistory,
+  getCompetitorCrawls,
 };

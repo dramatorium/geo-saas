@@ -33,7 +33,7 @@ import {
 } from '../services/content/wordpressPublisher.js';
 import { getAiTrafficSummary, getAiCrawlSummary } from '../services/attribution/aiTraffic.js';
 import { trackTenantSerpRank, getSerpRankHistory, summarizeCompetitorRanks } from '../services/seo/serpRank.js';
-import { crawlTenantSite, getTechnicalCrawlHistory } from '../services/seo/technicalCrawl.js';
+import { crawlTenantSite, crawlCompetitorSite, getTechnicalCrawlHistory, getCompetitorCrawls } from '../services/seo/technicalCrawl.js';
 import { buildCompetitorSeoComparison } from '../services/seo/competitorAudit.js';
 import env from '../config/env.js';
 
@@ -763,7 +763,30 @@ export async function getCompetitorSeo(req, res) {
     competitors: competitorRanks,
   } : null;
 
-  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, onPage, serpRank });
+  // Teknik crawl (#12-B): tenant'ın en güncel kendi crawl'ı + rakip-başına en güncel.
+  const [tenantCrawlHistory, competitorCrawls] = await Promise.all([
+    getTechnicalCrawlHistory(tenantId, { limit: 1 }),
+    getCompetitorCrawls(tenantId),
+  ]);
+  const crawlRow = (c) => c && ({ brokenCount: c.brokenCount, redirectCount: c.redirectCount, duplicateCount: c.duplicateCount, pagesCrawled: c.results?.pagesCrawled ?? null, checkedAt: c.checkedAt });
+  const crawl = {
+    tenant: crawlRow(tenantCrawlHistory[0]),
+    competitors: competitorCrawls.map((c) => ({ competitorId: c.competitorId, ...crawlRow(c) })),
+  };
+
+  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, onPage, serpRank, crawl });
+}
+
+/**
+ * POST /api/v1/insights/:tenantId/competitors/:competitorId/crawl — rakip teknik crawl (#12-B, ADMIN).
+ * AĞIR (≤12 sayfa/rakip) → tek rakip, tetikli. Sonuç SerpRankCheck değil TechnicalCrawl(competitorId).
+ */
+export async function runCompetitorCrawl(req, res) {
+  const { tenantId, competitorId } = req.params;
+  const competitor = await prisma.competitor.findUnique({ where: { id: competitorId }, select: { id: true, tenantId: true } });
+  if (!competitor || competitor.tenantId !== tenantId) throw new AppError('Rakip bulunamadı.', 404);
+  const result = await crawlCompetitorSite(competitorId);
+  res.status(result.skipped ? 200 : 201).json({ error: false, ...result });
 }
 
 /** GET /api/v1/insights/:tenantId/technical-crawl — teknik SEO crawl geçmişi (#Faz 4). */
