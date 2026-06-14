@@ -1046,11 +1046,38 @@ async function renderDashboard() {
     </div>
     ${onboardingWizardShell()}
     <div id="operationList" class="mb-6">${spinner('Son işlemler yükleniyor…')}</div>
-    <div id="tenantList">${spinner()}</div>`;
+    <div id="tenantList">${spinner()}</div>
+    <div class="mt-12 pt-6 border-t border-white/5">
+      <details class="text-sm">
+        <summary class="cursor-pointer text-gray-500 hover:text-red-300 select-none">Hesabı sil</summary>
+        <div class="mt-3 glass rounded-xl p-4 border border-red-500/20 max-w-md">
+          <div class="text-sm text-red-300 font-semibold mb-1">Hesabı kalıcı olarak sil</div>
+          <div class="text-xs text-gray-400 mb-3">Bu hesabın <strong>tek kullanıcısıysanız</strong> tüm siteleriniz, taramalarınız ve verileriniz de silinir. Bu işlem <strong>GERİ ALINAMAZ</strong>.</div>
+          <input id="deleteAccountPw" type="password" placeholder="Mevcut parolanız" autocomplete="current-password" class="w-full bg-black/30 border border-white/10 rounded px-2 py-1.5 text-sm text-gray-200 mb-2" />
+          <button id="deleteAccountBtn" class="btn text-sm bg-red-500/15 hover:bg-red-500/25 text-red-200 border border-red-500/30 px-4 py-1.5 rounded-lg">Hesabımı kalıcı olarak sil</button>
+        </div>
+      </details>
+    </div>`;
 
   renderOnboardingWizard();
   loadOperations();
   loadTenants();
+
+  $('#deleteAccountBtn').onclick = async () => {
+    const pw = $('#deleteAccountPw').value;
+    if (!pw) { toast('Mevcut parolanızı girin.', 'error'); return; }
+    if (!confirm('Hesabınız ve (tek kullanıcıysanız) tüm verileriniz KALICI olarak silinecek. Bu işlem geri alınamaz.\n\nDevam edilsin mi?')) return;
+    const btn = $('#deleteAccountBtn'); btn.disabled = true; btn.textContent = 'Siliniyor…';
+    try {
+      await api('/api/auth/me', { method: 'DELETE', body: { password: pw } });
+      store.clear();
+      toast('Hesabınız silindi.', 'ok');
+      navigate('/', { replace: true });
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false; btn.textContent = 'Hesabımı kalıcı olarak sil';
+    }
+  };
 }
 
 // ───────────────────────── Görünüm: Billing ─────────────────────────

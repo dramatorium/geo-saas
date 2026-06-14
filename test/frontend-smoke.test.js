@@ -330,3 +330,10 @@ test('technical crawl → WP fix-draft bridge (auto-fix suggestion to WP draft, 
   assert.match(app, /technical-fix\/publish/, 'should POST to the technical-fix publish endpoint');
   assert.match(app, /data-tech-fix-wp/, 'should expose the WP fix-draft button');
 });
+
+test('self-service account deletion (KVKK, #16): password-gated DELETE /api/auth/me', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /deleteAccountBtn/, 'should expose a delete-account button');
+  assert.match(app, /\/api\/auth\/me/, 'should DELETE the self account endpoint');
+  assert.match(app, /Hesabı sil|Hesabımı kalıcı/, 'should label the danger zone');
+});

@@ -17,6 +17,7 @@ import {
   refresh,
   logout,
   logoutAll,
+  deleteOwnAccount,
 } from '../controllers/authController.js';
 
 const router = Router();
@@ -32,6 +33,8 @@ router.post('/refresh', authLimiter, asyncHandler(refresh));
 // Oturum kapatma: bu cihaz (logout) / tüm cihazlar (logout-all). JWT gerekli.
 router.post('/logout', authenticate, asyncHandler(logout));
 router.post('/logout-all', authenticate, asyncHandler(logoutAll));
+// Kendi hesabını sil (self-servis, KVKK). Parola re-auth gövdede.
+router.delete('/me', authenticate, asyncHandler(deleteOwnAccount));
 // Yeni kullanıcı oluşturma yalnız ADMIN.
 router.post('/users', authenticate, checkRole(['ADMIN']), asyncHandler(createUser));
 

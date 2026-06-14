@@ -98,6 +98,47 @@ export async function logout(req, res) {
   res.status(200).json({ error: false, loggedOut: true });
 }
 
+/**
+ * DELETE /api/auth/me — kullanıcı KENDİ hesabını siler (self-servis, KVKK "beni unut").
+ * Parola re-auth zorunlu (ele geçen oturum nuke etmesin). Son ADMIN silinemez (kilitlenme).
+ * Tek kullanıcıysa workspace'i + TÜM tenant verisini siler (KVKK); paylaşılan workspace'te
+ * yalnız kullanıcı silinir (diğerlerinin verisi korunur). AuthToken/RefreshToken cascade.
+ */
+export async function deleteOwnAccount(req, res) {
+  const userId = req.user?.sub;
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, password: true, role: true, workspaceId: true },
+  });
+  if (!user) throw new AppError('Oturum geçersiz.', 401);
+  if (!password || !(await bcrypt.compare(password, user.password))) {
+    throw new AppError('Hesabı silmek için mevcut parolanız gerekli.', 401, { code: 'PASSWORD_REQUIRED' });
+  }
+  if (user.role === 'ADMIN') {
+    const adminCount = await prisma.user.count({ where: { role: 'ADMIN' } });
+    if (adminCount <= 1) throw new AppError('Son ADMIN hesabı silinemez.', 400);
+  }
+
+  let workspaceDeleted = false;
+  await prisma.$transaction(async (tx) => {
+    const otherUsers = user.workspaceId
+      ? await tx.user.count({ where: { workspaceId: user.workspaceId, id: { not: userId } } })
+      : 0;
+    await tx.user.delete({ where: { id: userId } }); // AuthToken + RefreshToken cascade
+    if (user.workspaceId && otherUsers === 0) {
+      // Tek kullanıcı → tüm workspace verisini sil. Tenant.workspace SetNull olduğu için
+      // tenant'lar AÇIKÇA silinir (→ metrik/rakip/crawl/edge-key cascade); sonra workspace
+      // (→ Payment/Usage/Job cascade). Paylaşılan workspace'te bu blok atlanır.
+      await tx.tenant.deleteMany({ where: { workspaceId: user.workspaceId } });
+      await tx.workspace.delete({ where: { id: user.workspaceId } });
+      workspaceDeleted = true;
+    }
+  });
+  logger.warn('[auth] kullanıcı kendi hesabını sildi', { userId, email: user.email, workspaceDeleted });
+  res.status(200).json({ error: false, deleted: true, workspaceDeleted });
+}
+
 /** POST /api/auth/logout-all — TÜM oturumları kapatır (sessionVersion bump → access da düşer + tüm refresh iptal). */
 export async function logoutAll(req, res) {
   const userId = req.user?.sub;

@@ -20,6 +20,7 @@ import {
   resendVerification,
   forgotPassword,
   resetPassword,
+  deleteOwnAccount,
 } from '../controllers/authController.js';
 import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
 import bcrypt from 'bcryptjs';
@@ -273,4 +274,64 @@ test('login: düşük-cost hash girişte BCRYPT_COST\'a yeniden hash\'lenir (şe
   assert.equal(bcrypt.getRounds(user.password), env.BCRYPT_COST);
   // Yine de aynı parola doğrular.
   assert.ok(bcrypt.compareSync('password123', user.password));
+});
+
+// ───────────── kendi hesabını silme (#16, KVKK self-servis) ─────────────
+
+function seedUserWithPw(over = {}) {
+  prisma.__seed('user', [{
+    id: 'self1', email: 'self@x.co', password: bcrypt.hashSync('password123', 10),
+    role: 'CLIENT', workspaceId: 'ws-self', emailVerifiedAt: new Date(), sessionVersion: 0, ...over,
+  }]);
+}
+
+test('deleteOwnAccount: yanlış/eksik parola → 401', async () => {
+  seedUserWithPw();
+  await assert.rejects(
+    () => deleteOwnAccount(mockReq({ user: { sub: 'self1' }, body: { password: 'yanlış' } }), mockRes()),
+    (e) => e.statusCode === 401,
+  );
+  await assert.rejects(
+    () => deleteOwnAccount(mockReq({ user: { sub: 'self1' }, body: {} }), mockRes()),
+    (e) => e.statusCode === 401,
+  );
+  assert.ok(await prisma.user.findUnique({ where: { id: 'self1' } })); // silinmedi
+});
+
+test('deleteOwnAccount: tek kullanıcı → user + workspace + tenant verisi silinir (KVKK)', async () => {
+  seedUserWithPw();
+  prisma.__seed('workspace', [{ id: 'ws-self', name: 'W', plan: 'FREE' }]);
+  prisma.__seed('tenant', [{ id: 'tn-self', workspaceId: 'ws-self', name: 'Site', url: 'https://s.com' }]);
+
+  const res = mockRes();
+  await deleteOwnAccount(mockReq({ user: { sub: 'self1' }, body: { password: 'password123' } }), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.workspaceDeleted, true);
+  assert.equal(await prisma.user.findUnique({ where: { id: 'self1' } }), null);
+  assert.equal(await prisma.workspace.findUnique({ where: { id: 'ws-self' } }), null);
+  assert.equal(prisma.tenant.rows.length, 0); // tenant'lar açıkça silindi
+});
+
+test('deleteOwnAccount: paylaşılan workspace → yalnız kullanıcı silinir, workspace+veri kalır', async () => {
+  seedUserWithPw();
+  prisma.__seed('user', [{ id: 'other', email: 'o@x.co', password: 'x', role: 'CLIENT', workspaceId: 'ws-self', sessionVersion: 0 }]);
+  prisma.__seed('workspace', [{ id: 'ws-self', name: 'W', plan: 'PRO' }]);
+  prisma.__seed('tenant', [{ id: 'tn-self', workspaceId: 'ws-self', name: 'Site', url: 'https://s.com' }]);
+
+  const res = mockRes();
+  await deleteOwnAccount(mockReq({ user: { sub: 'self1' }, body: { password: 'password123' } }), res);
+  assert.equal(res.body.workspaceDeleted, false);
+  assert.equal(await prisma.user.findUnique({ where: { id: 'self1' } }), null); // sadece self gitti
+  assert.ok(await prisma.workspace.findUnique({ where: { id: 'ws-self' } })); // workspace kaldı
+  assert.ok(await prisma.user.findUnique({ where: { id: 'other' } })); // diğer kullanıcı kaldı
+  assert.equal(prisma.tenant.rows.length, 1); // paylaşılan veri korundu
+});
+
+test('deleteOwnAccount: son ADMIN kendini silemez → 400', async () => {
+  seedUserWithPw({ id: 'admin1', role: 'ADMIN', workspaceId: null });
+  await assert.rejects(
+    () => deleteOwnAccount(mockReq({ user: { sub: 'admin1' }, body: { password: 'password123' } }), mockRes()),
+    (e) => e.statusCode === 400 && /son admin/i.test(e.message),
+  );
+  assert.ok(await prisma.user.findUnique({ where: { id: 'admin1' } }));
 });
