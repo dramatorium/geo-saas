@@ -29,14 +29,20 @@ henüz prodüksiyonda OKUMUYOR** → ama IDE ajanları (Cursor/Claude/Copilot) +
 - **T4 temel** — geoTechniques her dağıtımda `boostRun.deployment`'a yazılıyor → teknik-bazlı
   korelasyonun veri temeli hazır.
 
-## ⚠️ Bilinçli yapılmadı (dürüstlük: uydurma = Google cezası + kama bozulur)
-- **T3.1 zengin schema (HowTo/Product/BreadcrumbList) · T3.2 author/E-E-A-T:** gerçek tenant
-  verisi (adım/fiyat/yazar/kimlik) olmadan üretmek UYDURMA olur. Güvenli kısmı (`dateModified`,
-  mevcut review-author Person) yapıldı. **Önkoşul:** kullanıcıdan bu verileri toplayan bir adım
-  (panel formu) → sonra schema'ya gerçek veriyle eklenir. T3.3 (llms.txt ajan-konumlama) mevcut
-  "AI asistanına kurdur" akışıyla zaten karşılanıyor.
-- **T4.1 tam A/B analitiği:** veri temeli hazır (yukarıda); hangi teknik → hangi motorda lift
-  korelasyonu ayrı bir analiz katmanı (sonraki tur).
+## ✅ Tier 3 — gerçek-veri zengin schema (2026-06-14, veri-toplamayla AÇILDI)
+- **Marka/otorite profili formu** (tenant paneli → `PUT /api/tenants/:id/profile`): authorName,
+  authorTitle, authorUrl, hizmetler (ad|açıklama), kuruluş yılı — `Tenant` migration.
+- **T3.2 author/E-E-A-T:** `buildAuthorSchema` → JSON-LD `author: Person` (jobTitle + sameAs),
+  YALNIZ kullanıcı verdiyse (uydurma yok). **T3.1 (güvenli):** `buildOfferCatalog` → gerçek
+  hizmetlerden `OfferCatalog/Service`; `Organization.foundingDate`; `dateModified`. Boost bir
+  sonraki üretimde bunları gerçek veriyle basar.
+- Kalan T3.1 (HowTo/Product/BreadcrumbList): sayfa-yapısı/adım/teklif verisi gerektirir →
+  WP eklentisi page-type-aware schema'sında daha doğru yer; ileride.
+- T3.3 (llms.txt ajan-konumlama): mevcut "AI asistanına kurdur" akışıyla zaten karşılanıyor.
+
+## ⏳ T4.1 tam A/B analitiği
+- Veri temeli hazır (geoTechniques her dağıtımda `boostRun.deployment`'a yazılıyor); hangi teknik
+  → hangi motorda lift korelasyonu ayrı analiz katmanı (sonraki tur).
 
 ## Tier 1 — Princeton tekniklerini boost'a göm (en yüksek kanıtlı ROI)
 1. **Taslaklara otomatik istatistik/kaynak/alıntı enjeksiyonu** — boost'un ürettiği FAQ/hizmet

@@ -17,6 +17,7 @@ import {
   createTenant,
   listTenants,
   getTenant,
+  updateTenantProfile,
   triggerScan,
   triggerComparison,
 } from '../controllers/tenantController.js';
@@ -65,6 +66,8 @@ router.post(
   asyncHandler(verifyBoostRunHandler)
 );
 router.get('/:id', requireTenantAccess((req) => req.params.id), asyncHandler(getTenant));
+// Zengin schema için marka/otorite profili (author/hizmet/kuruluş). Kota-bağımsız, workspace-scoped.
+router.put('/:id/profile', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(updateTenantProfile));
 router.post(
   '/:id/scan',
   writeLimiter,

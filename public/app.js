@@ -2851,6 +2851,19 @@ async function renderTenant(id) {
     ${geoTechPanel(tenant.geoTechniques)}
     ${engineTrendsPanel(tenant.engineTrends)}
 
+    <details class="glass rounded-2xl p-5 mb-6">
+      <summary class="cursor-pointer text-sm font-semibold text-white">Marka & otorite bilgileri (zengin schema için)</summary>
+      <div class="mt-3 grid sm:grid-cols-2 gap-3">
+        <input id="profAuthorName" value="${esc(tenant.authorName || '')}" maxlength="120" placeholder="Yazar/sorumlu adı" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
+        <input id="profAuthorTitle" value="${esc(tenant.authorTitle || '')}" maxlength="160" placeholder="Ünvan/kimlik (örn. Kurucu · 15 yıl)" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
+        <input id="profAuthorUrl" value="${esc(tenant.authorUrl || '')}" maxlength="300" placeholder="Yazar profili URL (LinkedIn vb.)" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
+        <input id="profFoundingYear" value="${esc(tenant.foundingYear || '')}" type="number" placeholder="Kuruluş yılı" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
+      </div>
+      <textarea id="profServices" rows="4" placeholder="Her satır bir hizmet: Ad | Açıklama" class="w-full mt-3 bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">${esc((tenant.services || []).map((s) => s.name + (s.description ? ' | ' + s.description : '')).join('\n'))}</textarea>
+      <div class="text-[11px] text-gray-500 mt-1">Bu GERÇEK bilgiler sonraki boost'ta JSON-LD'ye author (Person), hizmetler (OfferCatalog) ve kuruluş yılı olarak basılır — AI otorite/E-E-A-T sinyali. Uydurmayın.</div>
+      <button id="profSaveBtn" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm mt-2">Kaydet</button>
+    </details>
+
     <div class="flex flex-wrap gap-2 mb-5" id="tenantTabs">
       ${tenantTabBtn('visibility', 'AI Görünürlük', true)}
       ${tenantTabBtn('seo', 'SEO', false)}
@@ -2904,6 +2917,22 @@ async function renderTenant(id) {
     <div class="tenant-tab hidden" data-tab-panel="setup">
       ${injectorSetupPanel(tenant, assets)}
     </div>`;
+
+  const profBtn = $('#profSaveBtn');
+  if (profBtn) profBtn.onclick = async () => {
+    const services = ($('#profServices').value || '').split('\n').map((l) => l.trim()).filter(Boolean)
+      .map((l) => { const i = l.indexOf('|'); return i === -1 ? { name: l.trim() } : { name: l.slice(0, i).trim(), description: l.slice(i + 1).trim() || undefined }; })
+      .filter((s) => s.name);
+    profBtn.disabled = true; profBtn.textContent = 'Kaydediliyor…';
+    try {
+      await api(`/api/tenants/${id}/profile`, { method: 'PUT', body: {
+        authorName: $('#profAuthorName').value, authorTitle: $('#profAuthorTitle').value,
+        authorUrl: $('#profAuthorUrl').value, foundingYear: $('#profFoundingYear').value, services,
+      } });
+      toast('Marka bilgileri kaydedildi. Sonraki boost zengin schema basacak.', 'ok');
+    } catch (err) { toast(err.message, 'error'); }
+    finally { profBtn.disabled = false; profBtn.textContent = 'Kaydet'; }
+  };
 
   $('#scanBtn').onclick = async (e) => {
     e.target.disabled = true; e.target.textContent = 'Kuyruğa alınıyor…';

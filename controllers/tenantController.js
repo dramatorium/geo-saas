@@ -262,6 +262,53 @@ export async function createTenant(req, res) {
   }
 }
 
+/**
+ * PUT /api/tenants/:id/profile — zengin schema için kullanıcı-sağlamalı GERÇEK veri
+ * (author/E-E-A-T + hizmetler + kuruluş yılı). Boost bunları JSON-LD'ye gerçek veriyle basar.
+ */
+export async function updateTenantProfile(req, res) {
+  const { id } = req.params;
+  const b = req.body || {};
+  const str = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+
+  let authorUrl = str(b.authorUrl, 300);
+  if (authorUrl) {
+    let ok = false;
+    try { const u = new URL(authorUrl); ok = u.protocol === 'http:' || u.protocol === 'https:'; } catch { ok = false; }
+    if (!ok) throw new AppError('authorUrl geçerli bir http(s) URL olmalı.', 400);
+  }
+
+  let foundingYear = null;
+  if (b.foundingYear !== null && b.foundingYear !== undefined && b.foundingYear !== '') {
+    const y = parseInt(b.foundingYear, 10);
+    const nowY = new Date().getFullYear();
+    if (!Number.isInteger(y) || y < 1800 || y > nowY) throw new AppError(`Kuruluş yılı 1800-${nowY} arası olmalı.`, 400);
+    foundingYear = y;
+  }
+
+  let services = null;
+  if (Array.isArray(b.services)) {
+    services = b.services
+      .map((s) => ({ name: str(s?.name, 120), description: str(s?.description, 400) }))
+      .filter((s) => s.name)
+      .slice(0, 20)
+      .map((s) => (s.description ? s : { name: s.name }));
+  }
+
+  const tenant = await prisma.tenant.update({
+    where: { id },
+    data: {
+      authorName: str(b.authorName, 120),
+      authorTitle: str(b.authorTitle, 160),
+      authorUrl,
+      services,
+      foundingYear,
+    },
+    select: { id: true, authorName: true, authorTitle: true, authorUrl: true, services: true, foundingYear: true },
+  });
+  res.status(200).json({ error: false, tenant });
+}
+
 /** GET /api/tenants */
 export async function listTenants(req, res) {
   // ADMIN tüm workspace'leri; CLIENT yalnız kendi workspace'ini görür.

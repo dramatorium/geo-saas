@@ -215,6 +215,40 @@ function buildFaqSchema(faqs) {
   return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity };
 }
 
+/**
+ * Kullanıcı-sağlamalı GERÇEK author verisinden Person (E-E-A-T). Yoksa null (uydurma yok).
+ */
+export function buildAuthorSchema(businessData = {}) {
+  const name = typeof businessData.authorName === 'string' ? businessData.authorName.trim() : '';
+  if (!name) return null;
+  const author = { '@type': 'Person', name };
+  if (businessData.authorTitle) author.jobTitle = String(businessData.authorTitle).trim();
+  if (businessData.authorUrl) {
+    const url = String(businessData.authorUrl).trim();
+    author.url = url;
+    author.sameAs = [url];
+  }
+  return author;
+}
+
+/** Kullanıcı-sağlamalı GERÇEK hizmetlerden OfferCatalog/Service. Yoksa null (uydurma yok). */
+export function buildOfferCatalog(services) {
+  const list = Array.isArray(services) ? services.filter((s) => s && s.name) : [];
+  if (!list.length) return null;
+  return {
+    '@type': 'OfferCatalog',
+    name: 'Hizmetler',
+    itemListElement: list.slice(0, 20).map((s) => ({
+      '@type': 'Offer',
+      itemOffered: {
+        '@type': 'Service',
+        name: String(s.name).trim(),
+        ...(s.description ? { description: String(s.description).trim() } : {}),
+      },
+    })),
+  };
+}
+
 export class BoostEngine {
   /**
    * Generate semantic JSON-LD asset blocks tailored to the business vertical.
@@ -273,6 +307,13 @@ export class BoostEngine {
     if (reviewSchema) {
       Object.assign(verticalEntity, reviewSchema);
     }
+
+    // Kullanıcı-sağlamalı GERÇEK veriden zengin schema (Tier 3; YALNIZ varsa, uydurma yok).
+    if (businessData.foundingYear) organization.foundingDate = String(businessData.foundingYear);
+    const author = buildAuthorSchema(businessData);
+    if (author) verticalEntity.author = author;
+    const offerCatalog = buildOfferCatalog(businessData.services);
+    if (offerCatalog) verticalEntity.hasOfferCatalog = offerCatalog;
 
     const jsonLd = [organization, website, verticalEntity];
 

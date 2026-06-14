@@ -114,6 +114,12 @@ model Tenant {
   reviewsFetchedAt        DateTime?
   sameAsLinks             String[]     @default([])
   faqItems                Json?
+  // Zengin schema için kullanıcı-sağlamalı GERÇEK veri (uydurma YOK): author/E-E-A-T + hizmetler.
+  authorName              String?
+  authorTitle             String?      // ünvan/kimlik (örn. "Kurucu · 15 yıl deneyim") → Person.jobTitle
+  authorUrl               String?      // yazar profili (LinkedIn vb.) → Person.url/sameAs
+  services                Json?        // [{ name, description }] gerçek hizmetler → OfferCatalog/Service
+  foundingYear            Int?         // kuruluş yılı → Organization.foundingDate
   siteContentHash         String?
   siteContentState        Json?        // ham içerik değil: sayfa URL/hash/boyut özeti
   siteContentScannedAt    DateTime?

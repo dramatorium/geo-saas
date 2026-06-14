@@ -60,6 +60,13 @@ async function generateTenantAssets(job) {
     sameAs: tenant.sameAsLinks || [],
     // Grounded SSS -> JSON-LD FAQPage (AI'ın alıntıladığı soru-cevap).
     faqs: tenant.faqItems || [],
+    // Kullanıcı-sağlamalı GERÇEK veri (Tier 3): author/E-E-A-T + hizmetler + kuruluş + tazelik.
+    authorName: tenant.authorName || null,
+    authorTitle: tenant.authorTitle || null,
+    authorUrl: tenant.authorUrl || null,
+    services: Array.isArray(tenant.services) ? tenant.services : null,
+    foundingYear: tenant.foundingYear || null,
+    dateModified: tenant.siteContentChangedAt ? new Date(tenant.siteContentChangedAt).toISOString().slice(0, 10) : undefined,
   };
 
   // A/B self-correction (trend motoru tetikledi):
