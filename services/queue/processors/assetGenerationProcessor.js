@@ -25,6 +25,18 @@ export function filterAvoidedStrategyKeywords(values, context = {}) {
     .filter((item) => item && !blocked.has(item.toLocaleLowerCase('tr'))))];
 }
 
+/**
+ * Bir boost'un ölçüleceği hedef sorguları çözer.
+ * Açıkça verilmişse (AUTO_REBOOST / strateji yolları kendi alt-kümesini geçer)
+ * onları korur; verilmemişse (onboarding / düz asset-gen) tenant'ın takip
+ * sorgularına düşer. Boş targetQueries ile measureBoostImpact "no_target_queries"
+ * ile çıkıp boost ASLA VERIFIED olamıyordu → fallback bunu kapatır.
+ */
+export function resolveTargetQueries(ctxTargetQueries, tenantTrackedQueries) {
+  if (Array.isArray(ctxTargetQueries) && ctxTargetQueries.length) return ctxTargetQueries;
+  return Array.isArray(tenantTrackedQueries) ? tenantTrackedQueries : [];
+}
+
 export async function processAssetGeneration(job, { tenantLock = withTenantBoostLock } = {}) {
   const { tenantId } = job.data;
   if (!tenantId) throw new Error('asset-gen: "tenantId" gerekli.');
@@ -105,7 +117,8 @@ async function generateTenantAssets(job) {
     source: job.data.source || (job.data.variation ? 'AUTO_REBOOST' : 'ASSET_GENERATION'),
     reason: ctx.reason || null,
     context: ctx,
-    targetQueries: ctx.targetQueries || [],
+    // Hedef sorgu yoksa tenant'ın takip sorgularına düş (bkz. resolveTargetQueries).
+    targetQueries: resolveTargetQueries(ctx.targetQueries, tenant.trackedQueries),
     focusTopics: ctx.focusTopics || [],
     semanticLlmsTxt: llmsTxt,
   });
