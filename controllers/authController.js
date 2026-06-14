@@ -16,6 +16,7 @@ import {
   hashRefreshToken,
 } from '../services/auth/refreshTokens.js';
 import { sendEmail } from '../services/mailer.js';
+import { issueWorkspaceInvite, findValidInvite, markInviteAccepted } from '../services/auth/workspaceInvites.js';
 import logger from '../services/logger.js';
 
 function normalizeEmail(value) {
@@ -192,6 +193,47 @@ export async function changePassword(req, res) {
   const { rawToken: refreshToken } = await issueRefreshToken(userId);
   logger.info('[auth] parola değişti', { userId });
   res.status(200).json({ error: false, changed: true, token, refreshToken });
+}
+
+/** POST /api/auth/invite — kendi workspace'ine ekip üyesi/müşteri daveti üretir (JWT). */
+export async function createWorkspaceInvite(req, res) {
+  const workspaceId = req.user?.workspaceId;
+  if (!workspaceId) throw new AppError('Davet için bir workspace gerekli (global ADMIN davet edemez).', 400);
+  const email = normalizeEmail(req.body?.email) || null;
+  const { rawToken, expiresAt } = await issueWorkspaceInvite({ workspaceId, invitedById: req.user?.sub, email });
+  const base = env.AUTH_PUBLIC_BASE_URL.replace(/\/$/, '');
+  const link = `${base}/davet?token=${encodeURIComponent(rawToken)}`;
+  logger.info('[auth] workspace daveti oluşturuldu', { workspaceId, invitedBy: req.user?.sub });
+  res.status(201).json({ error: false, token: rawToken, link, expiresAt });
+}
+
+/**
+ * POST /api/auth/accept-invite { token, email, password } — daveti kabul eder,
+ * mevcut workspace'e CLIENT olarak katılır (yeni workspace açılmaz). Public + authLimiter.
+ */
+export async function acceptWorkspaceInvite(req, res) {
+  const token = typeof req.body?.token === 'string' ? req.body.token : '';
+  const email = normalizeEmail(req.body?.email);
+  const { password } = req.body || {};
+  if (!email || !validatePassword(password)) throw new AppError('email ve en az 8 karakter password gerekli.', 400);
+
+  const invite = await findValidInvite(token);
+  if (!invite) throw new AppError('Davet geçersiz veya süresi dolmuş.', 400, { code: 'INVITE_INVALID' });
+  if (invite.email && invite.email !== email) throw new AppError('Bu davet farklı bir e-posta adresi için oluşturulmuş.', 400);
+
+  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (existing) throw new AppError('Bu email zaten kayıtlı.', 409);
+
+  const hash = await bcrypt.hash(password, env.BCRYPT_COST);
+  const user = await prisma.user.create({
+    data: { email, password: hash, role: 'CLIENT', workspaceId: invite.workspaceId, emailVerifiedAt: new Date() },
+  });
+  await markInviteAccepted(invite.id);
+
+  const tokenJwt = signToken(user);
+  const { rawToken: refreshToken } = await issueRefreshToken(user.id);
+  logger.info('[auth] davet kabul edildi', { userId: user.id, workspaceId: invite.workspaceId });
+  res.status(201).json({ error: false, token: tokenJwt, refreshToken, role: user.role, workspaceId: user.workspaceId });
 }
 
 /** POST /api/auth/register { email, password, workspaceName? } */

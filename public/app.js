@@ -1045,6 +1045,17 @@ async function renderDashboard() {
       <h1 class="text-xl font-bold text-white">Siteleriniz</h1>
     </div>
     ${onboardingWizardShell()}
+    <details class="glass rounded-2xl p-4 mb-6">
+      <summary class="cursor-pointer text-sm text-gray-300">Toplu ekle (çok site) — ajanslar için</summary>
+      <div class="mt-3">
+        <div class="text-xs text-gray-500 mb-2">Her satıra bir site adresi (veya CSV) yazın. Her biri ayrı onboarding olarak kuyruğa alınır; plan limitiniz kadar eklenir.</div>
+        <textarea id="bulkUrls" rows="5" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="ornek1.com&#10;ornek2.com&#10;https://ornek3.com"></textarea>
+        <div class="flex items-center gap-3 mt-2">
+          <button id="bulkAddBtn" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Toplu ekle</button>
+          <span id="bulkAddStatus" class="text-xs text-gray-400"></span>
+        </div>
+      </div>
+    </details>
     <div id="operationList" class="mb-6">${spinner('Son işlemler yükleniyor…')}</div>
     <div id="tenantList">${spinner()}</div>
     <div class="mt-10 pt-5 border-t border-white/5 text-xs text-gray-600">Hesap ayarları, parola ve hesap silme için <a href="/profil" class="text-cyan-400 hover:underline">Profil</a> sayfasına gidin.</div>`;
@@ -1052,6 +1063,26 @@ async function renderDashboard() {
   renderOnboardingWizard();
   loadOperations();
   loadTenants();
+
+  $('#bulkAddBtn').onclick = async () => {
+    const lines = ($('#bulkUrls').value || '').split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
+    if (!lines.length) { toast('En az bir site adresi girin.', 'error'); return; }
+    const btn = $('#bulkAddBtn'); const status = $('#bulkAddStatus');
+    btn.disabled = true;
+    let ok = 0; let fail = 0;
+    for (let i = 0; i < lines.length; i += 1) {
+      status.textContent = `${i + 1}/${lines.length} ekleniyor…`;
+      try {
+        await api('/api/tenants', { method: 'POST', body: { url: lines[i], competitorsReviewed: true } });
+        ok += 1;
+      } catch { fail += 1; }
+    }
+    status.textContent = `${ok} eklendi${fail ? `, ${fail} başarısız (plan limiti olabilir)` : ''}.`;
+    btn.disabled = false;
+    $('#bulkUrls').value = '';
+    loadOperations();
+    loadTenants();
+  };
 }
 
 // ───────────────────────── Görünüm: Profil ─────────────────────────
@@ -1101,6 +1132,13 @@ async function renderProfile() {
       <button id="profileLogoutAll" class="btn text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-amber-200 px-4 py-2 rounded-lg">Tüm oturumları kapat</button>
     </div>
 
+    ${me.workspaceId ? `<div class="glass rounded-2xl p-5 mt-6">
+      <div class="text-sm font-semibold text-white mb-2">Ekip / müşteri daveti</div>
+      <div class="text-xs text-gray-400 mb-3">Workspace'inize ekip üyesi veya müşteri davet edin. Davet edilen kişi kendi parolasıyla bu workspace'e katılır (CLIENT rolü). Link 7 gün geçerlidir.</div>
+      <button id="inviteCreateBtn" class="btn text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-cyan-200 px-4 py-2 rounded-lg">Davet linki oluştur</button>
+      <div id="inviteResult" class="hidden mt-3 text-xs"></div>
+    </div>` : ''}
+
     <div class="mt-6">
       <details class="text-sm">
         <summary class="cursor-pointer text-gray-500 hover:text-red-300 select-none">Hesabı sil</summary>
@@ -1133,6 +1171,18 @@ async function renderProfile() {
     }
   };
 
+  const inviteBtn = $('#inviteCreateBtn');
+  if (inviteBtn) inviteBtn.onclick = async () => {
+    inviteBtn.disabled = true; inviteBtn.textContent = 'Oluşturuluyor…';
+    try {
+      const r = await api('/api/auth/invite', { method: 'POST', body: {} });
+      const box = $('#inviteResult');
+      box.classList.remove('hidden');
+      box.innerHTML = `<div class="text-gray-400 mb-1">Davet linki (paylaşın):</div><input readonly value="${esc(r.link)}" onclick="this.select()" class="w-full bg-black/30 border border-white/10 rounded px-2 py-1.5 text-gray-200">`;
+    } catch (err) { toast(err.message, 'error'); }
+    finally { inviteBtn.disabled = false; inviteBtn.textContent = 'Davet linki oluştur'; }
+  };
+
   $('#profileLogoutAll').onclick = async () => {
     if (!confirm('TÜM cihazlardaki oturumlar kapatılacak (bu cihaz dâhil).\n\nDevam edilsin mi?')) return;
     try {
@@ -1157,6 +1207,33 @@ async function renderProfile() {
       toast(err.message, 'error');
       btn.disabled = false; btn.textContent = 'Hesabımı kalıcı olarak sil';
     }
+  };
+}
+
+// ───────────────────────── Görünüm: Davet kabul ─────────────────────────
+async function renderAcceptInvite() {
+  chrome(false);
+  const token = routeParams().get('token') || '';
+  view().innerHTML = `<div class="max-w-md mx-auto mt-16 glass rounded-2xl p-6">
+    <h1 class="text-xl font-bold text-white">Workspace davetini kabul et</h1>
+    <p class="text-sm text-gray-400 mt-2">${token ? 'Hesabınızı oluşturun; bu workspace ekibine katılacaksınız.' : 'Davet bağlantısı eksik veya hatalı.'}</p>
+    ${token ? `<form id="acceptInviteForm" class="space-y-3 mt-4">
+      <input name="email" type="email" required placeholder="E-posta" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+      <input name="password" type="password" required minlength="8" placeholder="Parola (en az 8 karakter)" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+      <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm w-full">Katıl</button>
+    </form>` : '<a href="/login" class="text-cyan-400 hover:underline text-sm">Girişe dön</a>'}
+  </div>`;
+  const form = $('#acceptInviteForm');
+  if (form) form.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const btn = form.querySelector('button'); btn.disabled = true; btn.textContent = 'Katılınıyor…';
+    try {
+      const r = await api('/api/auth/accept-invite', { method: 'POST', auth: false, body: { token, email: fd.get('email'), password: fd.get('password') } });
+      store.token = r.token; store.refreshToken = r.refreshToken; store.role = r.role;
+      toast('Workspace\'e katıldınız.', 'ok');
+      navigate('/dashboard', { replace: true });
+    } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Katıl'; }
   };
 }
 
@@ -4610,6 +4687,7 @@ function route() {
   if (path === '/reset-password') return renderResetPassword();
   if (path === '/forgot-password') return renderForgotPassword();
   if (path === '/rehber') return renderGuide();
+  if (path === '/davet') return renderAcceptInvite();
   if (path === '/sozlesme') return renderTerms();
   const billingResult = path.match(/^\/billing\/result\/([^/?#]+)/);
   if (billingResult) return renderBillingResult(decodeURIComponent(billingResult[1]));

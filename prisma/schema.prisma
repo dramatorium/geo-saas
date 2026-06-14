@@ -526,6 +526,24 @@ model Workspace {
   usageReservations UsageReservation[]
   usageEvents UsageEvent[]
   jobs        JobQueueTracker[]
+  invites     WorkspaceInvite[]
+}
+
+/// Workspace'e ekip üyesi/müşteri daveti (C1). Ham token saklanmaz; yalnız hash tutulur.
+model WorkspaceInvite {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email       String?
+  role        Role      @default(CLIENT)
+  tokenHash   String    @unique
+  invitedById String?
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId])
+  @@index([expiresAt])
 }
 
 /// Tenant bazlı edge/WordPress erişim anahtarı. Ham anahtar saklanmaz; yalnız hash tutulur.

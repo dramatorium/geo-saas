@@ -55,7 +55,7 @@ const STATUS_TEXT = { done: 'tamam', in_progress: 'devam ediyor', todo: 'bekliyo
  * @param {object} opts     { appUrl, tenantId }
  * @returns {{ subject:string, html:string, text:string }}
  */
-export function renderPilotReportEmail(report, { appUrl = '', tenantId = '' } = {}) {
+export function renderPilotReportEmail(report, { appUrl = '', tenantId = '', sharedUrl = '' } = {}) {
   const { pilot, successMetrics, beforeAfter, firstWeekGoals, goalProgress, directive, seo } = report;
   const vis = successMetrics.visibility;
   const tenantLink = `${String(appUrl).replace(/\/$/, '')}/tenant/${encodeURIComponent(tenantId)}`;
@@ -176,6 +176,7 @@ export function renderPilotReportEmail(report, { appUrl = '', tenantId = '' } = 
         <div style="margin-top:10px;font-size:12px;color:#64748b;">${esc(directive.reScan.note)}</div>
       </td></tr>
 
+      ${sharedUrl ? `<tr><td style="padding:0 28px 22px;"><a href="${esc(sharedUrl)}" style="display:inline-block;background:#7c3aed;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:11px 18px;border-radius:6px;">📄 Müşteriyle paylaşılabilir rapor</a> <span style="font-size:12px;color:#64748b;">(login gerektirmez)</span></td></tr>` : ''}
       <tr><td style="padding:16px 28px 26px;border-top:1px solid #e5e9f0;font-size:12px;color:#94a3b8;">${esc(BRAND)} otonom GEO · Bu rapor pilot süreciniz boyunca haftalık gönderilir.</td></tr>
     </table>
   </td></tr></table>
@@ -249,7 +250,16 @@ export async function sendPilotWeeklyEmail(tenantId) {
     });
     if (!users.length) return { sent: 0, skipped: 'no-recipients', report };
 
-    const email = renderPilotReportEmail(report, { appUrl: env.AUTH_PUBLIC_BASE_URL, tenantId });
+    // C3: haftalık taze paylaşılabilir rapor linki (login'siz; müşteriyle paylaşılır).
+    // Dinamik import: sharedReport.js → pilotEmail.js döngüsel bağımlılığını önler.
+    let sharedUrl = null;
+    try {
+      const { createSharedReport } = await import('./sharedReport.js');
+      const shared = await createSharedReport(tenantId);
+      if (shared?.token) sharedUrl = `${env.AUTH_PUBLIC_BASE_URL}/r/${shared.token}`;
+    } catch { /* paylaşılabilir link opsiyonel; e-postayı bozma */ }
+
+    const email = renderPilotReportEmail(report, { appUrl: env.AUTH_PUBLIC_BASE_URL, tenantId, sharedUrl });
     let sent = 0;
     for (const u of users) {
       const r = await sendRawEmail({ to: u.email, subject: email.subject, html: email.html, text: email.text, purpose: 'pilot-report' });

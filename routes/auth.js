@@ -20,6 +20,8 @@ import {
   deleteOwnAccount,
   getMe,
   changePassword,
+  createWorkspaceInvite,
+  acceptWorkspaceInvite,
 } from '../controllers/authController.js';
 
 const router = Router();
@@ -38,6 +40,9 @@ router.post('/logout-all', authenticate, asyncHandler(logoutAll));
 // Profil: kendi bilgisini getir + parola değiştir (re-auth gövdede). JWT gerekli.
 router.get('/me', authenticate, asyncHandler(getMe));
 router.post('/change-password', authenticate, asyncHandler(changePassword));
+// Workspace daveti: oluştur (JWT, kendi workspace'i) + kabul et (public, kayıt akışı).
+router.post('/invite', authenticate, asyncHandler(createWorkspaceInvite));
+router.post('/accept-invite', authLimiter, asyncHandler(acceptWorkspaceInvite));
 // Kendi hesabını sil (self-servis, KVKK). Parola re-auth gövdede.
 router.delete('/me', authenticate, asyncHandler(deleteOwnAccount));
 // Yeni kullanıcı oluşturma yalnız ADMIN.

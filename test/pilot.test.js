@@ -126,6 +126,15 @@ test('email renders Turkish subject + HTML with the directive and goals', () => 
   assert.ok(email.text.includes('BAŞARI METRİKLERİ'));
 });
 
+test('email (C3): sharedUrl verilince müşteriyle paylaşılabilir link basar; yoksa basmaz', () => {
+  const report = buildPilotReport({ tenant, metricsAsc: [baselineMetric, currentMetric], coaching });
+  const withLink = renderPilotReportEmail(report, { appUrl: 'https://x', tenantId: 't', sharedUrl: 'https://api.ogrehub.com/r/abc123' });
+  assert.match(withLink.html, /Müşteriyle paylaşılabilir rapor/);
+  assert.match(withLink.html, /r\/abc123/);
+  const noLink = renderPilotReportEmail(report, { appUrl: 'https://x', tenantId: 't' });
+  assert.equal(/Müşteriyle paylaşılabilir rapor/.test(noLink.html), false);
+});
+
 // ───────────── SEO paketi raporda (#11) ─────────────
 
 test('buildSeoSummary: SERP trendi (pozisyon düşünce ▲ iyileşti) + crawl sayıları', () => {

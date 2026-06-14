@@ -84,6 +84,7 @@ app.get([
   '/sozlesme',
   '/rehber',
   '/profil',
+  '/davet',
 ], appShell);
 // Paylaşılabilir GEO+SEO sağlık raporu (#13) — PUBLIC, login'siz, token'lı (ajans kozu).
 app.get('/r/:token', async (req, res) => {
