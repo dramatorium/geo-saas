@@ -88,7 +88,8 @@ Kullanıcı geçmişte **Codex'i aynı repo'da paralel** çalıştırdı (bu otu
 ## 7) Dürüst değerlendirme — ASIL DARBOĞAZ TİCARİ
 - **Teknik:** derin + çalışıyor + kanıtlı (canlı /api/audit, render, AI Overviews, 532 test yeşil).
 - **Ticari KANIT YOK:** Iyzico sandbox, **ödeyen müşteri yok**, merkezi hipotez (GEO ölçülebilir uplift sağlar) gerçek pilotta kanıtlanmadı.
-- **Pilot:** lagantyapi.com DEPLOYED'a ulaştı (kullanıcı kontrolünde site), 7 günlük VERIFIED beklemesinde — RAHATSIZ ETME, sonucuna bak.
+- **Pilot GERÇEĞİ (2026-06-14 prod incelendi):** "lagantyapi.com pilotu" = kullanıcının kendi TEST/demo kayıtları — **gerçek ödeyen müşteri YOK** (6 dublike tenant / 6 workspace; bazıları çöp: asdasdsadas@, workspace-null, "test"). Mekanizma kanıtlı: injektör "test" workspace tenant'ında (cmqb88huy) 12 Haz CANLIDA doğrulandı (/llms.txt birebir eşleşti; gerçek AI crawl gelen TEK tenant — 6 hit). AMA 11 tenant'ta **0 VERIFIED** — proof döngüsü hiç kapanmamıştı, çünkü ONBOARDING boost'u **boş targetQueries** ile doğuyor → measureBoostImpact "no_target_queries" ile çıkıyordu.
+- **İLK GERÇEK SELF-PİLOT KURULDU (2026-06-14):** (a) kod düzeltmesi `resolveTargetQueries` (commit `e93d7aa`, CI-yeşil+canlı): boost targetQueries boşsa tenant.trackedQueries'e düşer → her boost ölçülebilir. (b) "test" tenant DEPLOYED boost'una (`cmqb89c90`) 5 targetQueries backfill edildi. **deployedAt 12 Haz 18:28 → 7g eşiği 19 Haz 18:28 → ~21 Haz haftalık tarama İLK verdict'i üretecek.** Baseline ≈ %32 görünürlük (14 Haz erken okuma 38 — gürültü olabilir). **lagantyapi.com'u 21 Haz'a kadar ELLEME** (injektör canlı kalsın ki "sonra" metriği oluşsun).
 - **Kullanıcı commercial bottleneck'i bilinçli erteledi** ("sonra halledelim"). İlk adım: pilotun ölçülebilir önce/sonra sonucuna bakmak → varsa #13 ile case-study/paylaşılabilir rapor üret → ajans kanalı outreach.
 
 ---
@@ -138,7 +139,7 @@ console.log("ok"); process.exit(0);' </dev/null
 Güvenlik/altyapı backlog'u **tamamen kapandı** (#1–#16 + ekstralar, hepsi canlı). Teknik derinlik yeterli.
 
 **ASIL ODAK: TİCARİ DARBOĞAZ (bkz. §7).** Sıra:
-1. **Pilotun (lagantyapi.com) ölçülebilir sonucuna bak** — VERIFIED penceresi dolduysa önce/sonra uplift var mı? (Tek gerçek satış kozu budur.)
+1. **Self-pilot verdict'ine bak (~21 Haz+)** — "test" tenant boost `cmqb89c90` (bkz. §7): VERIFIED/flat/worse? Önce/sonra (baseline ≈ %32). Proof döngüsünün İLK KEZ kapanması. **Pozitifse** → #13 paylaşılabilir rapor → ajans outreach; **düzse/negatifse** → merkezi hipotez (GEO ölçülebilir uplift) konuşuyordur — şimdi öğrenmek bir satır backend'den kıymetli. Önce/sonra okumayı VPS'te `runTenantBoostVerification(cmqb88huy...)` ya da read-only boostRun sorgusuyla yap.
 2. Sonuç varsa → **#13 paylaşılabilir rapor** ile somut kanıt belgesi üret → **ajans kanalı outreach** (Türkçe e-posta/DM şablonu + one-pager). Çoğu sizin işiniz; kod sadece kolaylaştırır.
 3. Kalan opsiyonel teknik backlog (düşük öncelik): GSC OAuth app publish (testing-mode 7g token sorunu), observability (SENTRY_DSN/ALERT_WEBHOOK_URL prod'a), Iyzico production kimlikleri, KVKK sayfası finalize + lawyer review.
 
