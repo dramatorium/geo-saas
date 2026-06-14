@@ -19,10 +19,11 @@ import openai from './openai.js';
 import perplexity from './perplexity.js';
 import claude from './claude.js';
 import aiOverview from './aiOverview.js';
+import copilot from './copilot.js';
 
 // Kayıtlı tüm motorlar (öncelik sırası: gemini birincil). claude = Anthropic
 // (web_search; anahtar yoksa atlanır). ai_overview = Google AI Overviews (SerpApi).
-const ALL_ENGINES = [gemini, openai, perplexity, claude, aiOverview];
+export const ALL_ENGINES = [gemini, openai, perplexity, claude, aiOverview, copilot];
 
 /** CITATION_ENGINES + anahtar durumuna göre etkin motorları döndürür. */
 export function getEnabledEngines() {
