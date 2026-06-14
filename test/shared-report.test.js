@@ -6,7 +6,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
-import { createSharedReport, getSharedReport, renderHealthReportHtml } from '../services/growth/sharedReport.js';
+import { createSharedReport, getSharedReport, renderHealthReportHtml, buildAuditLeadSnapshot, createAuditLeadReport } from '../services/growth/sharedReport.js';
 
 const T = 'tenant_shared_1';
 const HTML = '<!doctype html><html lang="tr"><head><title>Site — taze çiçek aranjman sipariş</title>'
@@ -70,6 +70,33 @@ test('getSharedReport: süresi dolmuş → null; bilinmeyen token → null', asy
 
 test('createSharedReport: tenant yoksa null', async () => {
   assert.equal(await createSharedReport('yok', { getFn: async () => ({ status: 200, html: HTML }) }), null);
+});
+
+test('buildAuditLeadSnapshot (#8): GEO hazırlık + on-page eşler, leadMagnet işaretler', () => {
+  const snap = buildAuditLeadSnapshot({ url: 'https://x.com', company: 'X', geo: { globalScore: 72.4, grade: 'B' }, seo: { score: 65, grade: 'warning', summary: {} } });
+  assert.equal(snap.leadMagnet, true);
+  assert.deepEqual(snap.geoReadiness, { score: 72, grade: 'B' });
+  assert.equal(snap.onPage.score, 65);
+  assert.equal(snap.tenant.name, 'X');
+});
+
+test('createAuditLeadReport (#8): anonim (tenantId=null) saklar + getSharedReport getirir', async () => {
+  const out = await createAuditLeadReport({ url: 'https://y.com', company: 'Y', geo: { globalScore: 50, grade: 'D' }, seo: { score: 40, grade: 'critical', summary: {} } });
+  const row = prisma.sharedReport.rows.find((r) => r.token === out.token);
+  assert.equal(row.tenantId, null);
+  assert.equal(row.data.leadMagnet, true);
+  const fetched = await getSharedReport(out.token);
+  assert.equal(fetched.geoReadiness.score, 50);
+});
+
+test('renderHealthReportHtml (#8): leadMagnet → GEO hazırlık + kayıt CTA, citation bölümü yok', () => {
+  const html = renderHealthReportHtml(
+    buildAuditLeadSnapshot({ url: 'https://z.com', company: 'Z', geo: { globalScore: 80, grade: 'B' }, seo: { score: 70, grade: 'good', summary: {} } }),
+    { appUrl: 'https://api.ogrehub.com' },
+  );
+  assert.match(html, /GEO hazırlık skoru/);
+  assert.match(html, /Ücretsiz GEO ölçümü başlat/);
+  assert.equal(/AI görünürlüğü \(GEO\)/.test(html), false);
 });
 
 test('renderHealthReportHtml: branded, login\'siz, print-dostu; veri yoksa bölüm gizli', () => {

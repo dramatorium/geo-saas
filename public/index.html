@@ -206,6 +206,7 @@
             </div>
           </div>
           <p id="audit-meta" class="text-[11px] text-slate-500 mt-5"></p>
+          <p id="share-link" class="text-[12px] mt-3 hidden"></p>
           <p class="text-[11px] text-amber-300/80 mt-2">
             ⓘ Bu teknik bir <b>hazırlık</b> skorudur — sitenin AI'a ne kadar hazır olduğunu ölçer,
             gerçek AI görünürlük yüzdesi değildir.
@@ -293,6 +294,7 @@
         scoreValue: document.getElementById('score-value'),
         scoreGrade: document.getElementById('score-grade'),
         auditMeta: document.getElementById('audit-meta'),
+        shareLink: document.getElementById('share-link'),
       };
       const RING = 2 * Math.PI * 78; // r = 78
 
@@ -415,7 +417,7 @@
           const res = await fetch('/api/audit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ websiteUrl: url, companyName: deriveName(url), industryKeywords: [] }),
+            body: JSON.stringify({ websiteUrl: url, companyName: deriveName(url), industryKeywords: [], share: true }),
           });
           const data = await res.json();
           if (!res.ok || data.error) {
@@ -429,6 +431,18 @@
             : '';
           els.auditMeta.textContent =
             data.report.url + ' • ' + (data.fetched ? 'Canlı sayfa analiz edildi.' : (data.note || 'Sayfa çekilemedi.')) + schemaNote;
+          // Lead-magnet (#8): login'siz paylaşılabilir rapor linki (varsa).
+          els.shareLink.innerHTML = '';
+          if (data.shared && data.shared.url) {
+            const a = document.createElement('a');
+            a.href = data.shared.url; a.target = '_blank'; a.rel = 'noopener';
+            a.className = 'text-cyan-600 underline font-medium';
+            a.textContent = '📄 Paylaşılabilir rapor linki — login gerektirmez (kopyala & gönder)';
+            els.shareLink.appendChild(a);
+            els.shareLink.classList.remove('hidden');
+          } else {
+            els.shareLink.classList.add('hidden');
+          }
           setStatus(
             data.fetched
               ? 'Teknik hazırlık taraması tamam — skor ' + data.report.globalScore + '/100.'

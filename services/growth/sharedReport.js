@@ -65,6 +65,32 @@ export async function createSharedReport(tenantId, { now = Date.now(), ttlDays =
   return { token, expiresAt };
 }
 
+/** Lead-magnet (#8): public hızlı taramadan (GEO hazırlık + on-page) anonim snapshot. SAF. */
+export function buildAuditLeadSnapshot({ url, company, geo, seo, now = Date.now() } = {}) {
+  let host = url;
+  try { host = new URL(/^https?:\/\//.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ''); } catch { /* url bozuk */ }
+  return {
+    tenant: { name: company || host || '', url: url || '' },
+    leadMagnet: true,
+    geoReadiness: geo && typeof geo.globalScore === 'number'
+      ? { score: Math.round(geo.globalScore), grade: geo.grade || null }
+      : null,
+    onPage: seo && typeof seo.score === 'number'
+      ? { score: seo.score, grade: seo.grade, summary: seo.summary }
+      : null,
+    generatedAt: new Date(now).toISOString(),
+  };
+}
+
+/** Anonim (tenantId=null) lead-magnet raporunu saklar → token. */
+export async function createAuditLeadReport(args, { now = Date.now(), ttlDays = DEFAULT_TTL_DAYS } = {}) {
+  const snapshot = buildAuditLeadSnapshot({ ...args, now });
+  const token = crypto.randomBytes(TOKEN_BYTES).toString('base64url');
+  const expiresAt = ttlDays ? new Date(now + ttlDays * 24 * 60 * 60 * 1000) : null;
+  await prisma.sharedReport.create({ data: { token, tenantId: null, data: snapshot, expiresAt } });
+  return { token, expiresAt };
+}
+
 /** Token ile snapshot'ı getirir; süresi dolmuşsa/yoksa null. */
 export async function getSharedReport(token, { now = Date.now() } = {}) {
   const t = typeof token === 'string' ? token.trim() : '';
@@ -141,6 +167,24 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
       <div style="font-size:12px;color:#047857;margin-top:2px;">${proof.measuredQueries} hedef sorguda${proof.days ? `, ${proof.days} günde` : ''} ölçülen önce/sonra artışı.</div>
     </div>` : '';
 
+  // Lead-magnet (#8): GEO hazırlık skoru + kayıt CTA'sı (citation görünürlüğü yerine).
+  const gr = s.geoReadiness;
+  const geoReadinessHtml = gr ? `<h2 style="font-size:16px;color:#0f172a;margin:24px 0 8px;">GEO hazırlık skoru</h2>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:8px 0;"><tr>
+      ${card('GEO hazırlık', `${gr.score}/100`, gr.grade ? `not ${esc(gr.grade)}` : '')}
+    </tr></table>
+    <p style="font-size:12px;color:#64748b;margin:6px 2px 0;">Bu, sitenizin AI motorlarına <b>yapısal hazırlığıdır</b> (schema / llms.txt / içerik netliği). Gerçek AI alıntı görünürlüğü ölçümü için ücretsiz kaydolun.</p>` : '';
+  const geoSectionHtml = s.leadMagnet
+    ? geoReadinessHtml
+    : `<h2 style="font-size:16px;color:#0f172a;margin:24px 0 8px;">AI görünürlüğü (GEO)</h2>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:8px 0;"><tr>
+      ${card('AI görünürlük', `${fmtScore(vis.baseline)} → ${fmtScore(vis.current)}`, esc(liftLabel))}
+      ${card('Rakip farkı', fmtScore(s.competitorGap?.current), `rakip ort. ${fmtScore(s.competitorGap?.avgCompetitor)}`)}
+      ${card('Kazanılan sorgu', String(s.queryWins?.count ?? 0), 'AI sizi öneriyor')}
+    </tr></table>`;
+  const leadCtaHtml = s.leadMagnet
+    ? `<div style="margin-top:20px;text-align:center;"><a href="${esc(appUrl || '/')}" style="display:inline-block;background:#0f766e;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 20px;border-radius:6px;">Ücretsiz GEO ölçümü başlat →</a></div>` : '';
+
   return `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(brand)} — ${esc(s.tenant?.name || 'Sağlık Raporu')}</title>
@@ -154,15 +198,11 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
 
     ${proofHtml}
 
-    <h2 style="font-size:16px;color:#0f172a;margin:24px 0 8px;">AI görünürlüğü (GEO)</h2>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:8px 0;"><tr>
-      ${card('AI görünürlük', `${fmtScore(vis.baseline)} → ${fmtScore(vis.current)}`, esc(liftLabel))}
-      ${card('Rakip farkı', fmtScore(s.competitorGap?.current), `rakip ort. ${fmtScore(s.competitorGap?.avgCompetitor)}`)}
-      ${card('Kazanılan sorgu', String(s.queryWins?.count ?? 0), 'AI sizi öneriyor')}
-    </tr></table>
+    ${geoSectionHtml}
 
     ${seoTable}
     ${goalsHtml}
+    ${leadCtaHtml}
 
     <div style="margin-top:28px;padding-top:16px;border-top:1px solid #e5e9f0;font-size:12px;color:#94a3b8;">
       Bu rapor ${esc(brand)} tarafından üretildi${date ? ` (${esc(date)})` : ''}. AI motorlarında (ChatGPT/Gemini/Perplexity) görünürlük + klasik SEO sağlığı tek bakışta.

@@ -11,6 +11,8 @@ import { calculateGeoScore } from '../services/geoScoringEngine.js';
 import { analyzeOnPageSeo } from '../services/seo/onPageAudit.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
 import { assertPublicHttpUrl, safeGet } from '../services/ssrfGuard.js';
+import env from '../config/env.js';
+import { createAuditLeadReport } from '../services/growth/sharedReport.js';
 
 /**
  * Validate and normalize the shared request body parameters.
@@ -140,6 +142,15 @@ export async function auditHandler(req, res) {
   // On-page SEO audit (Faz 1) — aynı HTML üzerinde, ek ağ maliyeti yok.
   const seo = analyzeOnPageSeo(html, { url: websiteUrl });
 
+  // Lead-magnet (#8): istenirse public taramadan login'siz paylaşılabilir rapor üret.
+  let shared = null;
+  if (req.body?.share && fetched) {
+    try {
+      const { token } = await createAuditLeadReport({ url: websiteUrl, company: companyName, geo: report, seo }, { ttlDays: 30 });
+      shared = { token, url: `${env.AUTH_PUBLIC_BASE_URL || ''}/r/${token}` };
+    } catch { /* paylaşım opsiyonel; audit'i bozma */ }
+  }
+
   res.status(200).json({
     error: false,
     type: 'audit',
@@ -149,6 +160,7 @@ export async function auditHandler(req, res) {
     note: note || null,
     report,
     seo,
+    shared,
   });
 }
 
