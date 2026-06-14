@@ -9,6 +9,7 @@ import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../services/queue/index.js';
 import { onboardFromUrl } from '../services/onboarding.js';
+import { sameSite } from '../services/tenantDedup.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import logger from '../services/logger.js';
 import { releaseUsageReservation } from '../services/billing/usageService.js';
@@ -218,6 +219,17 @@ export async function createTenant(req, res) {
     input.competitors = input.competitors.slice(0, competitorLimit);
     input.competitorsReviewed = competitorLimit === 0 ? true : input.competitorsReviewed;
 
+    // Bilgilendirme (#2): site zaten bu workspace'te mi? Aynı workspace+url onboarding
+    // YENİ KOPYA yaratmaz (processor upsert eder); kullanıcıyı şaşırtmamak için bildir.
+    let alreadyInWorkspace = null;
+    if (req.user?.workspaceId) {
+      const existing = await prisma.tenant.findMany({
+        where: { workspaceId: req.user.workspaceId }, select: { id: true, url: true, name: true },
+      });
+      const dup = existing.find((t) => sameSite(t.url, input.url));
+      if (dup) alreadyInWorkspace = { id: dup.id, name: dup.name };
+    }
+
     const job = await enqueueOnboarding({
       ...input,
       workspaceId: req.user?.workspaceId || null,
@@ -232,7 +244,10 @@ export async function createTenant(req, res) {
 
     res.status(202).json({
       error: false,
-      message: 'Onboarding kuyruğa alındı. Tenant ve varlıklar asenkron oluşturulacak.',
+      message: alreadyInWorkspace
+        ? 'Bu site zaten workspace’inizde — bilgileri yenilenecek, yeni kopya oluşmaz.'
+        : 'Onboarding kuyruğa alındı. Tenant ve varlıklar asenkron oluşturulacak.',
+      alreadyInWorkspace,
       jobId: job.id,
       trackerId: job.data?.trackerId || null,
       usageReservationId: req.usageReservation?.id || null,

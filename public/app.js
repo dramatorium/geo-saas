@@ -1551,6 +1551,24 @@ function adminWorkspaces(workspaces = []) {
   </div>`;
 }
 
+function adminDuplicates(groups = []) {
+  if (!groups.length) return '<div class="text-sm text-gray-500 py-6">Duplicate yok.</div>';
+  return `<div class="space-y-3">
+    ${groups.map((g) => `<div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="text-sm font-semibold text-amber-200">${esc(g.host)}</div>
+        <div class="text-[11px] text-amber-300/80 shrink-0">${esc(g.count)} tenant · ${esc(g.workspaceCount)} workspace</div>
+      </div>
+      <div class="mt-2 space-y-1">
+        ${g.tenants.map((t) => `<div class="text-[11px] text-gray-400 flex items-center gap-2">
+          <a href="/tenant/${esc(t.id)}" class="text-cyan-300 hover:text-cyan-200 truncate">${esc(t.name || t.id)}</a>
+          <span class="font-mono text-gray-600 shrink-0">ws: ${esc(t.workspaceId || '∅')}</span>
+        </div>`).join('')}
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+
 function adminUsers(users = [], selfId = null) {
   if (!users.length) return '<div class="text-sm text-gray-500 py-6">Kullanıcı yok.</div>';
   return `<div class="overflow-x-auto">
@@ -1781,6 +1799,7 @@ async function renderAdmin() {
 
     <div class="space-y-6">
       ${adminSection('Tüm workspace’ler', 'Plan değişikliği ve kullanım görünümü', adminWorkspaces(data.workspaces || []))}
+      ${(data.duplicateUrlGroups || []).length ? adminSection('⚠️ Cross-workspace duplicate site', 'Aynı site birden fazla workspace’te onboard edilmiş — metrik/proof parçalanır', adminDuplicates(data.duplicateUrlGroups)) : ''}
       <div class="grid xl:grid-cols-2 gap-6">
         ${adminSection('Kullanıcılar', 'Son kayıtlar ve roller', adminUsers(data.users || [], currentUserId()))}
         ${adminSection('Tenant listesi', 'Son eklenen siteler ve son skor', adminTenants(data.tenants || []))}

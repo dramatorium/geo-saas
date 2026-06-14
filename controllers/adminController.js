@@ -9,6 +9,7 @@ import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import logger from '../services/logger.js';
 import { completeMetrics, latestCompleteMetric } from '../services/citation/measurement.js';
+import { findCrossWorkspaceDuplicates } from '../services/tenantDedup.js';
 import { listDLQJobs, replayDLQJob, discardDLQJob } from '../services/queue/dlq.js';
 
 const PLANS = new Set(['FREE', 'PRO', 'AGENCY']);
@@ -171,6 +172,13 @@ export async function getAdminOverview(req, res) {
     }),
   ]);
 
+  // Cross-workspace duplicate tespiti (#2): aynı site farklı workspace'lerde tekrar
+  // onboard edilince metrik/proof parçalanır (gözlemlendi: lagantyapi.com 6 workspace).
+  const allTenantHosts = await prisma.tenant.findMany({
+    select: { id: true, name: true, url: true, workspaceId: true }, take: 2000,
+  });
+  const duplicateUrlGroups = findCrossWorkspaceDuplicates(allTenantHosts);
+
   res.status(200).json({
     error: false,
     stats: {
@@ -194,6 +202,7 @@ export async function getAdminOverview(req, res) {
       .slice(0, limit)
       .map(({ selfMentions, ...scan }) => scan),
     recentUsage,
+    duplicateUrlGroups,
   });
 }
 
