@@ -14,6 +14,7 @@ import { runQuery } from '../services/citation/gemini.js';
 import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
+import { createSharedReport } from '../services/growth/sharedReport.js';
 import { isCompleteMetric, summarizeMetricCoverage } from '../services/citation/measurement.js';
 import { weightedVisibility, hasCustomWeights } from '../services/citation/weighting.js';
 import {
@@ -775,6 +776,18 @@ export async function getCompetitorSeo(req, res) {
   };
 
   res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, onPage, serpRank, crawl });
+}
+
+/**
+ * POST /api/v1/insights/:tenantId/shared-report — tek-tık paylaşılabilir GEO+SEO
+ * sağlık raporu (#13, ajans satış kozu). Snapshot'ı dondurur, public token URL döner.
+ */
+export async function createSharedReportHandler(req, res) {
+  const { tenantId } = req.params;
+  const result = await createSharedReport(tenantId);
+  if (!result) throw new AppError('Rapor üretilemedi (tenant bulunamadı).', 404);
+  const base = String(env.AUTH_PUBLIC_BASE_URL || '').replace(/\/$/, '');
+  res.status(201).json({ error: false, token: result.token, url: `${base}/r/${result.token}`, expiresAt: result.expiresAt });
 }
 
 /**

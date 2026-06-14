@@ -1,0 +1,147 @@
+/**
+ * Paylaşılabilir GEO+SEO sağlık raporu (#13) — ajans satış kozu (TR ajans tezi).
+ *
+ * Tek-tık: üretim anındaki GEO (görünürlük/rakip farkı) + SEO (on-page skoru, SERP
+ * rank trendi, teknik crawl) verisini DONDURUP `SharedReport`'a yazar; public token'lı
+ * /r/:token ile login'siz görüntülenir (print-dostu → tarayıcıdan PDF). Snapshot
+ * dondurulduğu için sonradan değişmez (satış materyali tutarlı kalır).
+ */
+
+import crypto from 'crypto';
+import prisma from '../db/prisma.js';
+import { assemblePilotReport } from './pilotEmail.js';
+import { auditSiteOnPage } from '../seo/competitorAudit.js';
+
+const TOKEN_BYTES = 18;
+const DEFAULT_TTL_DAYS = 90;
+
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/** assemblePilotReport + tenant on-page audit → dondurulabilir düz snapshot. `getFn` test için enjekte. */
+export async function assembleHealthSnapshot(tenantId, { now = Date.now(), getFn } = {}) {
+  const assembled = await assemblePilotReport(tenantId);
+  if (!assembled) return null;
+  const { tenant, report } = assembled;
+  const onPage = await auditSiteOnPage(tenant.url, getFn ? { getFn } : {}).catch(() => null);
+  return {
+    tenant: { name: tenant.name || '', url: tenant.url || '', businessType: tenant.businessType || null },
+    visibility: report.successMetrics?.visibility || null,
+    competitorGap: report.successMetrics?.competitorGap || null,
+    queryWins: report.successMetrics?.queryWins || null,
+    goals: report.firstWeekGoals || [],
+    goalProgress: report.goalProgress || null,
+    seo: report.seo || null,
+    onPage: onPage && onPage.ok ? { score: onPage.score, grade: onPage.grade, summary: onPage.summary } : null,
+    generatedAt: new Date(now).toISOString(),
+  };
+}
+
+/** Snapshot'ı dondurup token'lı SharedReport olarak saklar. @returns {{token,expiresAt}|null} */
+export async function createSharedReport(tenantId, { now = Date.now(), ttlDays = DEFAULT_TTL_DAYS, getFn } = {}) {
+  const snapshot = await assembleHealthSnapshot(tenantId, { now, getFn });
+  if (!snapshot) return null;
+  const token = crypto.randomBytes(TOKEN_BYTES).toString('base64url');
+  const expiresAt = ttlDays ? new Date(now + ttlDays * 24 * 60 * 60 * 1000) : null;
+  await prisma.sharedReport.create({ data: { token, tenantId, data: snapshot, expiresAt } });
+  return { token, expiresAt };
+}
+
+/** Token ile snapshot'ı getirir; süresi dolmuşsa/yoksa null. */
+export async function getSharedReport(token, { now = Date.now() } = {}) {
+  const t = typeof token === 'string' ? token.trim() : '';
+  if (!t) return null;
+  const row = await prisma.sharedReport.findUnique({ where: { token: t } });
+  if (!row) return null;
+  if (row.expiresAt && new Date(row.expiresAt).getTime() < now) return null;
+  return row.data;
+}
+
+function fmtScore(v) {
+  return typeof v === 'number' ? `%${Math.round(v)}` : '—';
+}
+function gradeBadge(grade) {
+  const map = { good: ['#0f766e', 'İyi'], warning: ['#b45309', 'Orta'], critical: ['#b91c1c', 'Zayıf'] };
+  const [color, label] = map[grade] || ['#64748b', '—'];
+  return `<span style="display:inline-block;background:${color}1a;color:${color};font-weight:700;font-size:12px;padding:2px 8px;border-radius:999px;">${label}</span>`;
+}
+function serpTrendLabel(s) {
+  if (!s) return '';
+  if (s.trend === 'up') return `▲ ${s.delta} sıra iyileşti`;
+  if (s.trend === 'down') return `▼ ${Math.abs(s.delta)} sıra geriledi`;
+  if (s.trend === 'new') return 'ilk ölçüm';
+  return 'değişim yok';
+}
+
+/**
+ * Dondurulmuş snapshot → branded, print-dostu, login gerektirmeyen tek-sayfa HTML.
+ * SAF. Veri yoksa bölüm gizlenir ("boş > yanlış").
+ */
+export function renderHealthReportHtml(snapshot, { brand = 'GEO SaaS', appUrl = '' } = {}) {
+  const s = snapshot || {};
+  const vis = s.visibility || {};
+  const liftLabel = vis.lift === null || vis.lift === undefined
+    ? 'İkinci tarama bekleniyor'
+    : vis.lift > 0 ? `+${Math.round(vis.lift)} puan ↑` : vis.lift < 0 ? `${Math.round(vis.lift)} puan ↓` : 'değişim yok';
+  const date = s.generatedAt ? new Date(s.generatedAt).toLocaleDateString('tr-TR') : '';
+
+  const card = (label, value, sub) => `<td style="padding:14px 16px;border:1px solid #e5e9f0;border-radius:8px;background:#fff;vertical-align:top;">
+    <div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;">${esc(label)}</div>
+    <div style="font-size:24px;font-weight:800;color:#0f172a;margin-top:4px;">${value}</div>
+    ${sub ? `<div style="font-size:12px;color:#64748b;margin-top:2px;">${sub}</div>` : ''}</td>`;
+
+  const seo = s.seo || {};
+  const onPageRow = s.onPage
+    ? `<tr><td style="padding:10px 14px;border-bottom:1px solid #eef2f7;font-size:14px;color:#334155;">On-page SEO skoru</td><td style="padding:10px 14px;border-bottom:1px solid #eef2f7;text-align:right;font-size:14px;font-weight:700;color:#0f172a;">${s.onPage.score}/100 &nbsp;${gradeBadge(s.onPage.grade)}</td></tr>`
+    : '';
+  const serpRow = seo.serpRank
+    ? `<tr><td style="padding:10px 14px;border-bottom:1px solid #eef2f7;font-size:14px;color:#334155;">Google sıralaması</td><td style="padding:10px 14px;border-bottom:1px solid #eef2f7;text-align:right;font-size:14px;font-weight:700;color:#0f172a;">${seo.serpRank.avgPosition === null ? 'sıralanmıyor' : `ort. poz. ${seo.serpRank.avgPosition}`}<br><span style="font-weight:400;color:#64748b;font-size:12px;">${esc(serpTrendLabel(seo.serpRank))} · ${seo.serpRank.rankedCount}/${seo.serpRank.totalQueries} sorgu</span></td></tr>`
+    : '';
+  const crawlRow = seo.technicalCrawl
+    ? `<tr><td style="padding:10px 14px;border-bottom:1px solid #eef2f7;font-size:14px;color:#334155;">Teknik tarama</td><td style="padding:10px 14px;border-bottom:1px solid #eef2f7;text-align:right;font-size:14px;font-weight:700;color:#0f172a;">${seo.technicalCrawl.brokenCount} kırık link<br><span style="font-weight:400;color:#64748b;font-size:12px;">${seo.technicalCrawl.redirectCount} yönlendirme · ${seo.technicalCrawl.duplicateCount} duplicate</span></td></tr>`
+    : '';
+  const seoTable = (onPageRow || serpRow || crawlRow)
+    ? `<h2 style="font-size:16px;color:#0f172a;margin:24px 0 8px;">SEO sağlığı</h2>
+       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eef2f7;border-radius:8px;border-collapse:separate;">${onPageRow}${serpRow}${crawlRow}</table>`
+    : '';
+
+  const goals = Array.isArray(s.goals) ? s.goals : [];
+  const goalIcon = (st) => ({ done: '✅', in_progress: '🟡', todo: '⬜️' }[st] || '⬜️');
+  const goalsHtml = goals.length
+    ? `<h2 style="font-size:16px;color:#0f172a;margin:24px 0 8px;">İlk 7 gün hedefleri${s.goalProgress ? ` (${s.goalProgress.done}/${s.goalProgress.total})` : ''}</h2>
+       <ul style="margin:0;padding:0;list-style:none;">${goals.map((g) => `<li style="font-size:14px;color:#334155;margin:0 0 6px;">${goalIcon(g.status)} ${esc(g.title)}<span style="color:#64748b;"> — ${esc(g.detail)}</span></li>`).join('')}</ul>`
+    : '';
+
+  return `<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(brand)} — ${esc(s.tenant?.name || 'Sağlık Raporu')}</title>
+<style>@media print{.no-print{display:none!important}body{background:#fff!important}}</style></head>
+<body style="margin:0;background:#f6f8fb;color:#18212f;font-family:Arial,Helvetica,sans-serif;">
+  <div style="max-width:680px;margin:0 auto;padding:28px 16px;">
+    <div style="font-size:13px;font-weight:700;color:#0f766e;">${esc(brand)} · GEO + SEO Sağlık Raporu</div>
+    <h1 style="margin:6px 0 2px;font-size:24px;color:#0f172a;">${esc(s.tenant?.name || '')}</h1>
+    <div style="font-size:13px;color:#64748b;">${esc(s.tenant?.url || '')}${date ? ` · ${esc(date)}` : ''}</div>
+
+    <h2 style="font-size:16px;color:#0f172a;margin:24px 0 8px;">AI görünürlüğü (GEO)</h2>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:8px 0;"><tr>
+      ${card('AI görünürlük', `${fmtScore(vis.baseline)} → ${fmtScore(vis.current)}`, esc(liftLabel))}
+      ${card('Rakip farkı', fmtScore(s.competitorGap?.current), `rakip ort. ${fmtScore(s.competitorGap?.avgCompetitor)}`)}
+      ${card('Kazanılan sorgu', String(s.queryWins?.count ?? 0), 'AI sizi öneriyor')}
+    </tr></table>
+
+    ${seoTable}
+    ${goalsHtml}
+
+    <div style="margin-top:28px;padding-top:16px;border-top:1px solid #e5e9f0;font-size:12px;color:#94a3b8;">
+      Bu rapor ${esc(brand)} tarafından üretildi${date ? ` (${esc(date)})` : ''}. AI motorlarında (ChatGPT/Gemini/Perplexity) görünürlük + klasik SEO sağlığı tek bakışta.
+      ${appUrl ? `<br><a href="${esc(appUrl)}" style="color:#0f766e;">${esc(appUrl)}</a>` : ''}
+    </div>
+    <div class="no-print" style="margin-top:14px;font-size:12px;color:#64748b;">İpucu: Bu sayfayı PDF olarak kaydetmek için tarayıcıdan Yazdır → PDF olarak kaydet.</div>
+  </div>
+</body></html>`;
+}
+
+export default { assembleHealthSnapshot, createSharedReport, getSharedReport, renderHealthReportHtml };

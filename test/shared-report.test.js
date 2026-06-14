@@ -1,0 +1,79 @@
+/**
+ * Paylaşılabilir GEO+SEO sağlık raporu (#13): snapshot dondurma + token getter
+ * (expiry) + branded HTML render. Ajans satış kozu. getFn enjekte → ağsız.
+ */
+
+import { beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import prisma from '../services/db/prisma.js';
+import { createSharedReport, getSharedReport, renderHealthReportHtml } from '../services/growth/sharedReport.js';
+
+const T = 'tenant_shared_1';
+const HTML = '<!doctype html><html lang="tr"><head><title>Site — taze çiçek aranjman sipariş</title>'
+  + '<meta name="description" content="Rize çiçek siparişi, aynı gün teslimat, taze aranjman ve özel gün hizmetleri burada.">'
+  + '<meta name="viewport" content="width=device-width"><link rel="canonical" href="https://x.com/"></head><body><h1>X</h1></body></html>';
+
+beforeEach(() => {
+  prisma.__reset();
+  prisma.__seed('tenant', [{ id: T, name: 'Benim Çiçek', url: 'https://benim.com', businessType: 'Florist', createdAt: new Date('2026-06-01') }]);
+  prisma.__seed('citationMetric', [{
+    id: 'm1', tenantId: T, score: 40, scannedAt: new Date('2026-06-05'),
+    competitorMentions: {}, selfMentions: { runs: [{ query: 'q1', mentioned: true }, { query: 'q2', mentioned: false }] },
+  }]);
+});
+
+test('createSharedReport: snapshot dondurur + token URL döner; getSharedReport getirir', async () => {
+  const getFn = async () => ({ status: 200, html: HTML });
+  const out = await createSharedReport(T, { getFn });
+  assert.ok(out.token);
+  assert.ok(out.expiresAt instanceof Date);
+
+  const row = prisma.sharedReport.rows.find((r) => r.token === out.token);
+  assert.ok(row);
+  assert.equal(row.tenantId, T);
+  assert.equal(row.data.tenant.name, 'Benim Çiçek');
+  assert.ok(row.data.visibility); // GEO görünürlük dondu
+  assert.ok(row.data.onPage && typeof row.data.onPage.score === 'number'); // on-page audit dondu
+
+  const fetched = await getSharedReport(out.token);
+  assert.equal(fetched.tenant.name, 'Benim Çiçek');
+});
+
+test('getSharedReport: süresi dolmuş → null; bilinmeyen token → null', async () => {
+  const now = Date.UTC(2026, 5, 14);
+  const out = await createSharedReport(T, { getFn: async () => ({ status: 200, html: HTML }), now, ttlDays: 1 });
+  // 2 gün sonra → süresi dolmuş
+  assert.equal(await getSharedReport(out.token, { now: now + 2 * 24 * 60 * 60 * 1000 }), null);
+  // hâlâ geçerli
+  assert.ok(await getSharedReport(out.token, { now: now + 1000 }));
+  assert.equal(await getSharedReport('bilinmeyen'), null);
+});
+
+test('createSharedReport: tenant yoksa null', async () => {
+  assert.equal(await createSharedReport('yok', { getFn: async () => ({ status: 200, html: HTML }) }), null);
+});
+
+test('renderHealthReportHtml: branded, login\'siz, print-dostu; veri yoksa bölüm gizli', () => {
+  const html = renderHealthReportHtml({
+    tenant: { name: 'Test Firma', url: 'https://test.com' },
+    visibility: { baseline: 10, current: 40, lift: 30 },
+    competitorGap: { current: 5, avgCompetitor: 35 },
+    queryWins: { count: 3 },
+    onPage: { score: 72, grade: 'warning', summary: {} },
+    seo: { serpRank: { avgPosition: 4, rankedCount: 5, totalQueries: 8, trend: 'up', delta: 2 }, technicalCrawl: { brokenCount: 2, redirectCount: 1, duplicateCount: 0 } },
+    goals: [{ title: 'İlk tarama', status: 'done', detail: 'tamam' }],
+    goalProgress: { done: 1, total: 5 },
+    generatedAt: '2026-06-14T00:00:00Z',
+  }, { brand: 'GEO SaaS', appUrl: 'https://api.ogrehub.com' });
+
+  assert.match(html, /Test Firma/);
+  assert.match(html, /GEO \+ SEO Sağlık Raporu/);
+  assert.match(html, /SEO sağlığı<\/h2>/); // SEO bölüm başlığı
+  assert.match(html, /sıralam/i);
+  assert.match(html, /Yazdır/); // print → PDF ipucu
+  assert.match(html, /İlk 7 gün hedefleri/);
+
+  // SEO verisi olmayan snapshot → SEO BÖLÜMÜ (h2) çıkmaz (footer'daki "SEO sağlığı" hariç).
+  const bare = renderHealthReportHtml({ tenant: { name: 'X', url: 'https://x.com' }, visibility: { baseline: null, current: null, lift: null }, goals: [] }, {});
+  assert.equal(/SEO sağlığı<\/h2>/.test(bare), false);
+});

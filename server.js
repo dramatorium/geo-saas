@@ -31,6 +31,7 @@ import {
 } from './middleware/errorHandler.js';
 import securityHeaders from './middleware/securityHeaders.js';
 import { createCorsMiddleware } from './middleware/cors.js';
+import { getSharedReport, renderHealthReportHtml } from './services/growth/sharedReport.js';
 import { initSentry } from './services/observability/sentry.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -83,6 +84,19 @@ app.get([
   '/sozlesme',
   '/rehber',
 ], appShell);
+// Paylaşılabilir GEO+SEO sağlık raporu (#13) — PUBLIC, login'siz, token'lı (ajans kozu).
+app.get('/r/:token', async (req, res) => {
+  try {
+    const snapshot = await getSharedReport(req.params.token);
+    if (!snapshot) {
+      return res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><body style="font-family:Arial,sans-serif;padding:48px;color:#334155;">Rapor bulunamadı veya süresi dolmuş.</body>');
+    }
+    return res.type('html').send(renderHealthReportHtml(snapshot, { brand: 'GEO SaaS', appUrl: env.AUTH_PUBLIC_BASE_URL }));
+  } catch {
+    return res.status(500).type('html').send('Rapor yüklenemedi.');
+  }
+});
+
 // Injector ZIP yalnız ücretli planlarda authenticated API üzerinden indirilir.
 app.get('/downloads/geo-saas-injector.zip', (_req, res) => res.status(404).end());
 app.use(express.static(path.join(__dirname, 'public')));

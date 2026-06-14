@@ -2443,11 +2443,13 @@ async function renderTenant(id) {
         <h1 class="text-xl font-bold text-white">${esc(tenant.name)}</h1>
         <a href="${esc(tenant.url)}" target="_blank" class="text-xs text-cyan-400 hover:underline">${esc(tenant.url)} ↗</a>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
         <a href="/tenant/${esc(id)}/queries" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Sorguları yönet</a>
+        <button id="sharedReportBtn" class="btn bg-fuchsia-500/10 hover:bg-fuchsia-500/20 border border-fuchsia-400/20 text-fuchsia-200 text-sm px-4 py-2 rounded-lg" title="Tek tık: paylaşılabilir GEO+SEO sağlık raporu (login'siz link)">📄 Paylaşılabilir rapor</button>
         <button id="scanBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Atıf taraması başlat</button>
       </div>
     </div>
+    <div id="sharedReportResult" class="hidden mb-4"></div>
 
     <details class="performance-details glass rounded-2xl mb-6 border border-cyan-400/20 overflow-hidden">
       <summary class="cursor-pointer p-5 select-none" style="list-style:none">
@@ -2538,6 +2540,28 @@ async function renderTenant(id) {
     try { await api(`/api/tenants/${id}/scan`, { method: 'POST' }); toast('Atıf taraması kuyruğa alındı. Sonuçlar birkaç dakikada güncellenir.', 'ok'); }
     catch (err) { toast(err.message, 'error'); }
     e.target.disabled = false; e.target.textContent = 'Atıf taraması başlat'; refreshPlan();
+  };
+  // Paylaşılabilir GEO+SEO sağlık raporu (#13): tek tık → public token link (ajans kozu).
+  $('#sharedReportBtn').onclick = async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; const old = btn.textContent; btn.textContent = 'Üretiliyor…';
+    try {
+      const res = await api(`/api/v1/insights/${id}/shared-report`, { method: 'POST', body: {} });
+      const box = $('#sharedReportResult');
+      box.className = 'mb-4 glass rounded-xl p-4 border border-fuchsia-400/20';
+      box.innerHTML = `<div class="text-sm text-fuchsia-200 font-semibold mb-1">Paylaşılabilir rapor hazır</div>
+        <div class="text-xs text-gray-400 mb-2">Login gerektirmez; müşteriye/aday'a gönderebilirsin (90 gün geçerli). Sayfada "Yazdır → PDF" ile PDF alınır.</div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <input readonly value="${esc(res.url)}" class="flex-1 min-w-0 bg-black/30 border border-white/10 rounded px-2 py-1 text-xs text-gray-200" />
+          <button data-copy-value="${esc(res.url)}" class="btn text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1 rounded">Kopyala</button>
+          <a href="${esc(res.url)}" target="_blank" rel="noopener" class="btn text-xs bg-fuchsia-500/10 hover:bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/20 px-3 py-1 rounded">Aç</a>
+        </div>`;
+      box.querySelector('[data-copy-value]')?.addEventListener('click', (ev) => {
+        navigator.clipboard?.writeText(ev.currentTarget.dataset.copyValue);
+        toast('Bağlantı kopyalandı.', 'ok');
+      });
+      toast('Paylaşılabilir rapor oluşturuldu.', 'ok');
+    } catch (err) { toast(err.message, 'error'); }
+    btn.disabled = false; btn.textContent = old;
   };
   wireTenantTabs();
   if (tenant.planAccess?.injectorAllowed) wireInjectorSetup(tenant);

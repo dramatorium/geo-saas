@@ -140,12 +140,29 @@ model Tenant {
   aiCrawlHits       AiCrawlHit[]
   serpRankChecks    SerpRankCheck[]
   technicalCrawls   TechnicalCrawl[]
+  sharedReports     SharedReport[]
   gscConnection     GscConnection?
   wpConnection      WpConnection?
 
   @@index([isActive])
   @@index([workspaceId])
   @@unique([workspaceId, url])
+}
+
+/// Paylaşılabilir GEO+SEO sağlık raporu (#13) — ajans satış kozu. Tek-tık üretilir,
+/// üretim anındaki veriyi `data`'ya DONDURUR (sonradan değişmez), public token'lı
+/// /r/:token ile login'siz görüntülenir (print → PDF). expiresAt ile süreli.
+model SharedReport {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  data      Json
+  createdAt DateTime @default(now())
+  expiresAt DateTime?
+
+  @@index([tenantId, createdAt])
+  @@index([expiresAt])
 }
 
 /// Google Search Console bağlantısı (crawl/index sinyali #7). Tenant başına bir

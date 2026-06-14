@@ -317,3 +317,10 @@ test('competitor SEO comparison panel (tenant vs rivals: on-page + SERP rank, #1
   assert.match(app, /Rakip karşılaştırması/, 'should render the competitor comparison panel');
   assert.match(app, /loadCompetitorSeoPanel/, 'should lazy-load the panel');
 });
+
+test('one-click shareable GEO+SEO health report (agency sales asset, #13)', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /sharedReportBtn/, 'should expose the shareable-report button');
+  assert.match(app, /shared-report/, 'should POST to the shared-report endpoint');
+  assert.match(app, /Paylaşılabilir rapor/, 'should label the button');
+});

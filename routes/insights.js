@@ -19,6 +19,7 @@ import {
   getSerpRank,
   getCompetitorSeo,
   runCompetitorCrawl,
+  createSharedReportHandler,
   getTechnicalCrawl,
   getWordpress,
   publishContentDraftHandler,
@@ -97,6 +98,16 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getCompetitorSeo)
+);
+
+// Paylaşılabilir GEO+SEO sağlık raporu (#13): snapshot dondur → public token URL.
+router.post(
+  '/:tenantId/shared-report',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(createSharedReportHandler)
 );
 
 // Rakip teknik crawl (#12-B): AĞIR (≤12 sayfa) → ADMIN-tetikli, tek rakip.
