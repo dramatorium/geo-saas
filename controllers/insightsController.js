@@ -15,6 +15,8 @@ import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 import { createSharedReport } from '../services/growth/sharedReport.js';
+import { buildTechnicalFixSuggestions, buildTechnicalFixHtml, assembleTechnicalFix } from '../services/content/technicalFix.js';
+import { createWpDraftPost } from '../services/content/wordpressPublisher.js';
 import { isCompleteMetric, summarizeMetricCoverage } from '../services/citation/measurement.js';
 import { weightedVisibility, hasCustomWeights } from '../services/citation/weighting.js';
 import {
@@ -808,7 +810,28 @@ export async function getTechnicalCrawl(req, res) {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true } });
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
   const history = await getTechnicalCrawlHistory(tenantId, { limit: 5 });
-  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, latest: history[0] || null, history });
+  // Düzeltme önerileri (#14): en güncel crawl'dan (ucuz — GET'te ek fetch yok;
+  // on-page "eksik alt" düzeltmeleri WP'ye gönderirken eklenir).
+  const fixSuggestions = buildTechnicalFixSuggestions({ crawl: history[0] || null });
+  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, latest: history[0] || null, history, fixSuggestions });
+}
+
+/**
+ * POST /api/v1/insights/:tenantId/technical-fix/publish — düzeltme listesini (#14)
+ * tenant'ın WP'sine DRAFT görev-sayfası olarak basar (içerik autopilot'unun WP yolu).
+ * Crawl + on-page audit birleştirilir. WP bağlı değilse createWpDraftPost 409/503 atar.
+ */
+export async function publishTechnicalFix(req, res) {
+  const { tenantId } = req.params;
+  const assembled = await assembleTechnicalFix(tenantId);
+  if (assembled.skipped) throw new AppError('Tenant bulunamadı.', 404);
+  if (!assembled.suggestions.length) {
+    return res.status(200).json({ error: false, skipped: true, reason: 'no_findings' });
+  }
+  const html = buildTechnicalFixHtml(assembled.suggestions, assembled.tenant);
+  const title = `Teknik SEO düzeltmeleri — ${assembled.tenant.name || ''}`.trim();
+  const { wpPostId, wpUrl } = await createWpDraftPost(tenantId, { title, contentHtml: html });
+  res.status(201).json({ error: false, wpPostId, wpUrl, count: assembled.suggestions.length });
 }
 
 /** POST /api/v1/insights/:tenantId/technical-crawl/run — taramayı şimdi çalıştır (ADMIN). */

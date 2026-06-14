@@ -324,3 +324,9 @@ test('one-click shareable GEO+SEO health report (agency sales asset, #13)', () =
   assert.match(app, /shared-report/, 'should POST to the shared-report endpoint');
   assert.match(app, /Paylaşılabilir rapor/, 'should label the button');
 });
+
+test('technical crawl → WP fix-draft bridge (auto-fix suggestion to WP draft, #14)', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /technical-fix\/publish/, 'should POST to the technical-fix publish endpoint');
+  assert.match(app, /data-tech-fix-wp/, 'should expose the WP fix-draft button');
+});

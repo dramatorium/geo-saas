@@ -21,6 +21,7 @@ import {
   runCompetitorCrawl,
   createSharedReportHandler,
   getTechnicalCrawl,
+  publishTechnicalFix,
   getWordpress,
   publishContentDraftHandler,
   runTechnicalCrawl,
@@ -138,6 +139,16 @@ router.post(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(runTechnicalCrawl)
+);
+
+// Düzeltme listesini WP'ye DRAFT görev-sayfası olarak bas (#14, ADMIN — WP'ye yazar).
+router.post(
+  '/:tenantId/technical-fix/publish',
+  authenticate,
+  checkRole(['ADMIN']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(publishTechnicalFix)
 );
 
 // Pilot raporunu hemen e-postala (ADMIN).

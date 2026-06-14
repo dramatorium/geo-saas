@@ -199,21 +199,17 @@ export async function disconnectWordpress(tenantId) {
  * markContentDraftPublished. Aynı taslak ikinci kez basılırsa markContentDraft-
  * Published idempotent koruması (farklı post id'de 409) devreye girer.
  */
-export async function publishContentDraftToWordpress(tenantId, draftId, {
-  requestFn = safeRequest,
-} = {}) {
+/**
+ * Tenant'ın WP'sine DRAFT post oluşturan ORTAK aktüatör (içerik taslağı + teknik-fix
+ * köprüsü #14 paylaşır). status:'draft' → insan WP panelinde son onayı verir.
+ * @returns {Promise<{wpPostId:number, wpUrl:string|null}>}
+ */
+export async function createWpDraftPost(tenantId, { title, contentHtml } = {}, { requestFn = safeRequest } = {}) {
   if (!isWpPublishingConfigured()) {
     throw new AppError('WordPress yayını yapılandırılmamış (şifreleme anahtarı yok).', 503);
   }
-  const [draft, connection] = await Promise.all([
-    prisma.contentDraft.findUnique({ where: { id: draftId } }),
-    prisma.wpConnection.findUnique({ where: { tenantId } }),
-  ]);
-  if (!draft || draft.tenantId !== tenantId) throw new AppError('İçerik taslağı bulunamadı.', 404);
+  const connection = await prisma.wpConnection.findUnique({ where: { tenantId } });
   if (!connection) throw new AppError('Önce WordPress bağlantısı kurun.', 409);
-  if (draft.status !== 'APPROVED' && draft.status !== 'PUBLISHED') {
-    throw new AppError('Yalnız onaylı taslaklar yayınlanabilir.', 409);
-  }
 
   let applicationPassword;
   try {
@@ -224,9 +220,9 @@ export async function publishContentDraftToWordpress(tenantId, draftId, {
   }
 
   const payload = {
-    title: cleanText(draft.title, 200) || draft.h2,
-    content: draft.contentHtml,
-    status: 'draft', // İNSAN WP panelinde son onayı verip yayınlar (onay kapısı korunur).
+    title: cleanText(title, 200) || 'Taslak',
+    content: contentHtml,
+    status: 'draft',
   };
 
   let response;
@@ -236,27 +232,18 @@ export async function publishContentDraftToWordpress(tenantId, draftId, {
       headers: { Authorization: authHeader(connection.username, applicationPassword) },
     });
   } catch (err) {
-    await prisma.wpConnection.update({
-      where: { tenantId },
-      data: { status: 'ERROR', lastError: cleanText(err.message, 300) },
-    });
-    logger.warn('[wp] taslak basımı erişilemedi', { tenantId, draftId, error: err.message });
+    await prisma.wpConnection.update({ where: { tenantId }, data: { status: 'ERROR', lastError: cleanText(err.message, 300) } });
+    logger.warn('[wp] taslak basımı erişilemedi', { tenantId, error: err.message });
     throw new AppError('WordPress REST adresine ulaşılamadı.', 502);
   }
 
   if (response.status === 401 || response.status === 403) {
-    await prisma.wpConnection.update({
-      where: { tenantId },
-      data: { status: 'ERROR', lastError: 'Kimlik bilgileri reddedildi.' },
-    });
+    await prisma.wpConnection.update({ where: { tenantId }, data: { status: 'ERROR', lastError: 'Kimlik bilgileri reddedildi.' } });
     throw new AppError('WordPress kimlik bilgileri reddedildi; bağlantıyı yenileyin.', 400);
   }
   if (response.status < 200 || response.status >= 300) {
     const message = wpErrorMessage(response, `WordPress yayını başarısız: ${response.status}.`);
-    await prisma.wpConnection.update({
-      where: { tenantId },
-      data: { status: 'ERROR', lastError: message },
-    });
+    await prisma.wpConnection.update({ where: { tenantId }, data: { status: 'ERROR', lastError: message } });
     throw new AppError(message, 502);
   }
 
@@ -265,12 +252,25 @@ export async function publishContentDraftToWordpress(tenantId, draftId, {
     throw new AppError('WordPress geçerli bir post ID döndürmedi.', 502);
   }
   const wpUrl = cleanText(response.data?.link, 1000) || null;
+  await prisma.wpConnection.update({ where: { tenantId }, data: { status: 'CONNECTED', lastError: null, lastPublishedAt: new Date() } });
+  return { wpPostId, wpUrl };
+}
+
+export async function publishContentDraftToWordpress(tenantId, draftId, {
+  requestFn = safeRequest,
+} = {}) {
+  const draft = await prisma.contentDraft.findUnique({ where: { id: draftId } });
+  if (!draft || draft.tenantId !== tenantId) throw new AppError('İçerik taslağı bulunamadı.', 404);
+  if (draft.status !== 'APPROVED' && draft.status !== 'PUBLISHED') {
+    throw new AppError('Yalnız onaylı taslaklar yayınlanabilir.', 409);
+  }
+
+  const { wpPostId, wpUrl } = await createWpDraftPost(tenantId, {
+    title: cleanText(draft.title, 200) || draft.h2,
+    contentHtml: draft.contentHtml,
+  }, { requestFn });
 
   const published = await markContentDraftPublished(tenantId, draftId, { wpPostId, wpUrl });
-  await prisma.wpConnection.update({
-    where: { tenantId },
-    data: { status: 'CONNECTED', lastError: null, lastPublishedAt: new Date() },
-  });
   logger.info('[wp] taslak DRAFT olarak basıldı', { tenantId, draftId, wpPostId });
   return published;
 }

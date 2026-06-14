@@ -2387,6 +2387,10 @@ function technicalCrawlPanelHtml(s) {
         ${list(redirects, (rc) => `<div class="flex justify-between gap-2"><span class="text-gray-300 truncate">${esc(rc.url)}${rc.loop ? ' 🔁' : ''}</span><span class="text-amber-300 shrink-0">${rc.hops} hop → ${rc.finalStatus || '?'}</span></div>`)}</div>
     </div>
     ${dups.length ? `<div class="mt-3 text-xs"><div class="text-[11px] uppercase tracking-wide text-gray-500">Duplicate içerik grupları</div>${dups.slice(0, 4).map((d) => `<div class="text-gray-400 mt-1 truncate">${d.urls.map((u) => esc(u)).join(' = ')}</div>`).join('')}</div>` : ''}
+    ${(broken.length || redirects.length || dups.length) && isAdmin ? `<div class="mt-3 pt-3 border-t border-white/5">
+      <button type="button" data-tech-fix-wp class="btn rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] text-emerald-200 hover:bg-emerald-500/20">📝 WP'ye düzeltme taslağı gönder</button>
+      <span class="text-[10px] text-gray-600 ml-2">Bulgular + on-page düzeltmeler tenant WP'sine DRAFT görev-listesi olarak basılır (yayınlanmaz).</span>
+    </div>` : ''}
     <div class="text-[10px] text-gray-600 mt-3">Son tarama: ${dateTR(latest.checkedAt)} · ${r.linksChecked || 0} link kontrol edildi.</div>
   </section>`;
 }
@@ -2407,6 +2411,17 @@ async function loadTechnicalCrawlPanel(id) {
       toast(res.skipped ? `Atlandı: ${res.reason}` : `Tarama bitti: ${res.brokenLinks?.length || 0} kırık, ${res.redirectChains?.length || 0} redirect, ${res.duplicates?.length || 0} duplicate.`, res.skipped ? 'info' : 'ok');
       await loadTechnicalCrawlPanel(id);
     } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = old; }
+  });
+  // #14: düzeltme listesini WP'ye DRAFT görev-sayfası olarak gönder (içerik autopilot'unun WP yolu).
+  host.querySelector('[data-tech-fix-wp]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget; const old = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Gönderiliyor…';
+    try {
+      const res = await api(`/api/v1/insights/${encodeURIComponent(id)}/technical-fix/publish`, { method: 'POST', body: {} });
+      if (res.skipped) toast('Düzeltilecek bulgu yok 👍', 'info');
+      else toast(`WP'de düzeltme taslağı oluşturuldu (${res.count} madde).${res.wpUrl ? ' WP panelinden açabilirsiniz.' : ''}`, 'ok');
+    } catch (err) { toast(err.message, 'error'); }
+    btn.disabled = false; btn.textContent = old;
   });
 }
 
