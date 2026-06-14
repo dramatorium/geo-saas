@@ -30,6 +30,19 @@ function fmtScore(value) {
   return typeof value === 'number' ? `%${Math.round(value)}` : '—';
 }
 
+// SEO paketi (#11): SERP rank trend etiketi (pozisyon DÜŞÜK = iyi).
+function seoSerpTrend(s) {
+  if (!s) return '';
+  if (s.trend === 'up') return `▲ ${s.delta} sıra iyileşti`;
+  if (s.trend === 'down') return `▼ ${Math.abs(s.delta)} sıra geriledi`;
+  if (s.trend === 'new') return 'ilk ölçüm';
+  return 'değişim yok';
+}
+function seoSerpValue(s) {
+  if (!s || s.avgPosition === null) return 'henüz sıralanmıyor';
+  return `ort. pozisyon ${s.avgPosition} · ${s.rankedCount}/${s.totalQueries} sorgu`;
+}
+
 function goalIcon(status) {
   return { done: '✅', in_progress: '🟡', todo: '⬜️' }[status] || '⬜️';
 }
@@ -42,7 +55,7 @@ const STATUS_TEXT = { done: 'tamam', in_progress: 'devam ediyor', todo: 'bekliyo
  * @returns {{ subject:string, html:string, text:string }}
  */
 export function renderPilotReportEmail(report, { appUrl = '', tenantId = '' } = {}) {
-  const { pilot, successMetrics, beforeAfter, firstWeekGoals, goalProgress, directive } = report;
+  const { pilot, successMetrics, beforeAfter, firstWeekGoals, goalProgress, directive, seo } = report;
   const vis = successMetrics.visibility;
   const tenantLink = `${String(appUrl).replace(/\/$/, '')}/tenant/${encodeURIComponent(tenantId)}`;
 
@@ -66,6 +79,9 @@ export function renderPilotReportEmail(report, { appUrl = '', tenantId = '' } = 
     successMetrics.queryWins.queries.length
       ? `  ${successMetrics.queryWins.queries.map((q) => `"${q.query}"`).join(', ')}`
       : '',
+    seo?.available ? 'SEO SAĞLIĞI' : '',
+    seo?.serpRank ? `- SERP sıralaması: ${seoSerpValue(seo.serpRank)} [${seoSerpTrend(seo.serpRank)}]` : '',
+    seo?.technicalCrawl ? `- Teknik tarama: ${seo.technicalCrawl.brokenCount} kırık link, ${seo.technicalCrawl.redirectCount} yönlendirme, ${seo.technicalCrawl.duplicateCount} duplicate${seo.technicalCrawl.pagesCrawled ? ` (${seo.technicalCrawl.pagesCrawled} sayfa tarandı)` : ''}` : '',
     '',
     `İLK 7 GÜN HEDEFLERİ (${goalProgress.done}/${goalProgress.total})`,
     ...firstWeekGoals.map((g) => `${goalIcon(g.status)} ${g.title} — ${STATUS_TEXT[g.status]} (${g.detail})`),
@@ -107,6 +123,16 @@ export function renderPilotReportEmail(report, { appUrl = '', tenantId = '' } = 
     ? `<p style="margin:8px 0 0;font-size:13px;color:#475569;">Kazanılan sorgular: ${esc(successMetrics.queryWins.queries.map((q) => q.query).join(', '))}</p>`
     : '';
 
+  // SEO paketi (#11): SERP rank trendi + teknik crawl — yalnız veri varsa bölüm çıkar.
+  const seoHtml = seo?.available ? `
+      <tr><td style="padding:0 28px 6px;font-size:15px;font-weight:700;color:#0f172a;">SEO sağlığı</td></tr>
+      <tr><td style="padding:0 28px 18px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eef2f7;border-radius:6px;">
+          ${seo.serpRank ? metricRow('SERP sıralaması', seoSerpValue(seo.serpRank), seoSerpTrend(seo.serpRank)) : ''}
+          ${seo.technicalCrawl ? metricRow('Teknik tarama', `${seo.technicalCrawl.brokenCount} kırık link`, `${seo.technicalCrawl.redirectCount} yönlendirme · ${seo.technicalCrawl.duplicateCount} duplicate${seo.technicalCrawl.pagesCrawled ? ` · ${seo.technicalCrawl.pagesCrawled} sayfa` : ''}`) : ''}
+        </table>
+      </td></tr>` : '';
+
   const html = `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(BRAND)} Pilot Rapor</title></head>
 <body style="margin:0;background:#f6f8fb;color:#18212f;font-family:Arial,Helvetica,sans-serif;">
@@ -125,6 +151,8 @@ export function renderPilotReportEmail(report, { appUrl = '', tenantId = '' } = 
         </table>
         ${queryWinsHtml}
       </td></tr>
+
+      ${seoHtml}
 
       <tr><td style="padding:0 28px 6px;font-size:15px;font-weight:700;color:#0f172a;">İlk 7 gün hedefleri (${goalProgress.done}/${goalProgress.total})</td></tr>
       <tr><td style="padding:0 28px 18px;"><ul style="margin:0;padding:0;">${goalsHtml}</ul></td></tr>
@@ -158,10 +186,13 @@ export async function assemblePilotReport(tenantId) {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, include: { assets: true } });
   if (!tenant) return null;
 
-  const [metricsDesc, competitors, actionRecords] = await Promise.all([
+  const [metricsDesc, competitors, actionRecords, serpRankChecks, technicalCrawls] = await Promise.all([
     prisma.citationMetric.findMany({ where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 90 }),
     prisma.competitor.findMany({ where: { tenantId } }),
     prisma.actionProgress.findMany({ where: { tenantId } }),
+    // SEO paketi (#11): SERP rank (son 2 = trend) + en güncel teknik crawl.
+    prisma.serpRankCheck.findMany({ where: { tenantId }, orderBy: { checkedAt: 'desc' }, take: 2 }),
+    prisma.technicalCrawl.findMany({ where: { tenantId }, orderBy: { checkedAt: 'desc' }, take: 1 }),
   ]);
 
   const completeMetricsDesc = metricsDesc.filter(isCompleteMetric);
@@ -181,6 +212,8 @@ export async function assemblePilotReport(tenantId) {
 
   const report = buildPilotReport({
     tenant, metricsAsc, coaching, avgCompetitorScore, clientGap, completedActionCount,
+    serpRankHistory: serpRankChecks,
+    technicalCrawl: technicalCrawls[0] || null,
   });
   return { tenant, report };
 }

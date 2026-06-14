@@ -98,6 +98,48 @@ function goal(key, title, status, detail) {
  * @param {number} [input.completedActionCount]  tamamlanan içerik aksiyonu sayısı (ActionProgress)
  * @param {Date}   [input.now]
  */
+/**
+ * SEO paketi özeti (#11): SERP rank trendi + teknik crawl. SAF. Geçmiş EN YENİ
+ * önce (desc) beklenir; latest=[0], previous=[1] (trend için). Hiç veri yoksa null.
+ * SERP pozisyonu DÜŞÜK = iyi → delta = previous − latest (pozitif = iyileşme/yukarı).
+ */
+export function buildSeoSummary({ serpRankHistory = [], technicalCrawl = null } = {}) {
+  const checks = asArray(serpRankHistory).filter((c) => c && toDate(c.checkedAt));
+  const latest = checks[0] || null;
+  const previous = checks[1] || null;
+
+  let serpRank = null;
+  if (latest) {
+    const cur = typeof latest.avgPosition === 'number' ? Math.round(latest.avgPosition * 10) / 10 : null;
+    const prev = previous && typeof previous.avgPosition === 'number' ? previous.avgPosition : null;
+    const delta = cur !== null && prev !== null ? Math.round((prev - cur) * 10) / 10 : null;
+    let trend = 'flat';
+    if (!previous) trend = 'new';
+    else if (delta === null) trend = 'flat';
+    else if (delta > 0.5) trend = 'up';
+    else if (delta < -0.5) trend = 'down';
+    serpRank = {
+      avgPosition: cur,
+      rankedCount: Number(latest.rankedCount) || 0,
+      totalQueries: Number(latest.totalQueries) || 0,
+      trend,
+      delta,
+      checkedAt: latest.checkedAt,
+    };
+  }
+
+  const crawl = technicalCrawl && toDate(technicalCrawl.checkedAt) ? {
+    brokenCount: Number(technicalCrawl.brokenCount) || 0,
+    redirectCount: Number(technicalCrawl.redirectCount) || 0,
+    duplicateCount: Number(technicalCrawl.duplicateCount) || 0,
+    pagesCrawled: Number(technicalCrawl.results?.pagesCrawled) || null,
+    checkedAt: technicalCrawl.checkedAt,
+  } : null;
+
+  if (!serpRank && !crawl) return null;
+  return { available: true, serpRank, technicalCrawl: crawl };
+}
+
 export function buildPilotReport({
   tenant,
   metricsAsc = [],
@@ -105,6 +147,8 @@ export function buildPilotReport({
   avgCompetitorScore = 0,
   clientGap = 0,
   completedActionCount = 0,
+  serpRankHistory = [],
+  technicalCrawl = null,
   now = new Date(),
 } = {}) {
   const metrics = asArray(metricsAsc).filter((m) => toDate(m.scannedAt));
@@ -208,7 +252,9 @@ export function buildPilotReport({
     firstWeekGoals,
     goalProgress: { done: goalsDone, total: firstWeekGoals.length },
     directive,
+    // SEO paketi (#11): SERP rank trendi + teknik crawl özeti (veri yoksa null).
+    seo: buildSeoSummary({ serpRankHistory, technicalCrawl }),
   };
 }
 
-export default { buildPilotReport };
+export default { buildPilotReport, buildSeoSummary };

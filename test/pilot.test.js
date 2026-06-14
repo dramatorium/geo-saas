@@ -8,7 +8,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
-import { buildPilotReport } from '../services/growth/pilotReport.js';
+import { buildPilotReport, buildSeoSummary } from '../services/growth/pilotReport.js';
 import { renderPilotReportEmail, assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 
 function runs(query, mentioned, n = 2) {
@@ -124,6 +124,52 @@ test('email renders Turkish subject + HTML with the directive and goals', () => 
   assert.match(email.html, /Aksiyon 1/);
   assert.match(email.html, /api\.ogrehub\.com\/tenant\/tp1/);
   assert.ok(email.text.includes('BAŞARI METRİKLERİ'));
+});
+
+// ───────────── SEO paketi raporda (#11) ─────────────
+
+test('buildSeoSummary: SERP trendi (pozisyon düşünce ▲ iyileşti) + crawl sayıları', () => {
+  const seo = buildSeoSummary({
+    // history desc: latest=[0] (poz 5), previous=[1] (poz 8) → 3 sıra iyileşme
+    serpRankHistory: [
+      { avgPosition: 5, rankedCount: 4, totalQueries: 8, checkedAt: new Date('2026-06-08') },
+      { avgPosition: 8, rankedCount: 3, totalQueries: 8, checkedAt: new Date('2026-06-01') },
+    ],
+    technicalCrawl: { brokenCount: 2, redirectCount: 1, duplicateCount: 0, results: { pagesCrawled: 12 }, checkedAt: new Date('2026-06-08') },
+  });
+  assert.equal(seo.available, true);
+  assert.equal(seo.serpRank.avgPosition, 5);
+  assert.equal(seo.serpRank.trend, 'up');
+  assert.equal(seo.serpRank.delta, 3);
+  assert.equal(seo.technicalCrawl.brokenCount, 2);
+  assert.equal(seo.technicalCrawl.pagesCrawled, 12);
+});
+
+test('buildSeoSummary: tek ölçüm → trend "new"; hiç veri → null', () => {
+  const one = buildSeoSummary({ serpRankHistory: [{ avgPosition: 6, rankedCount: 2, totalQueries: 5, checkedAt: new Date() }] });
+  assert.equal(one.serpRank.trend, 'new');
+  assert.equal(one.technicalCrawl, null);
+  assert.equal(buildSeoSummary({}), null);
+  assert.equal(buildSeoSummary({ serpRankHistory: [], technicalCrawl: null }), null);
+});
+
+test('buildPilotReport + e-posta: SEO verisi varsa rapora ve e-postaya girer; yoksa bölüm çıkmaz', () => {
+  const withSeo = buildPilotReport({
+    tenant, metricsAsc: [baselineMetric, currentMetric], coaching,
+    serpRankHistory: [{ avgPosition: 4, rankedCount: 5, totalQueries: 8, checkedAt: new Date() }],
+    technicalCrawl: { brokenCount: 3, redirectCount: 0, duplicateCount: 1, results: { pagesCrawled: 10 }, checkedAt: new Date() },
+  });
+  assert.ok(withSeo.seo?.available);
+  const emailWith = renderPilotReportEmail(withSeo, { appUrl: 'https://x', tenantId: 't' });
+  assert.match(emailWith.html, /SEO sağlığı/);
+  assert.match(emailWith.html, /SERP sıralaması/);
+  assert.match(emailWith.html, /kırık link/);
+  assert.ok(emailWith.text.includes('SEO SAĞLIĞI'));
+
+  const withoutSeo = buildPilotReport({ tenant, metricsAsc: [baselineMetric, currentMetric], coaching });
+  assert.equal(withoutSeo.seo, null);
+  const emailWithout = renderPilotReportEmail(withoutSeo, { appUrl: 'https://x', tenantId: 't' });
+  assert.equal(/SEO sağlığı/.test(emailWithout.html), false); // bölüm çıkmaz
 });
 
 // ───────────── wrapper against fake Prisma ─────────────
