@@ -17,10 +17,26 @@ llms.txt gerçeği (2026): ~%10 adopsiyon; **büyük motorlar (OpenAI/Google/Ant
 henüz prodüksiyonda OKUMUYOR** → ama IDE ajanları (Cursor/Claude/Copilot) + MCP okuyor.
 **Sonuç: per-page schema.org, llms.txt'ten daha etkili** — ikisi birlikte en iyi temel.
 
-## ✅ Bu turda eklendi
-- **GEO içerik-tekniği analizörü** (`services/seo/geoTechniques.js`): sayfada kaynak/istatistik/
-  alıntı/SSS sinyallerini tespit eder + eksikleri Princeton-etkisiyle önerir. Public `/api/audit`
-  yanıtına + landing free-scan'e bağlı. (Boost'un kanıt-temelli yönlendirme katmanı.)
+## ✅ Yapıldı (2026-06-14)
+- **GEO içerik-tekniği analizörü** (`services/seo/geoTechniques.js`): kaynak/istatistik/alıntı/SSS
+  sinyalleri + Princeton-etkili öneri. Public `/api/audit` + landing free-scan.
+- **T1.1/T2.1** — içerik taslağı prompt'una "doğrulanmış stat/kaynak/alıntı + H2/H3 yoğunluk"
+  (grounded; uydurma yasağı korunur).
+- **T1.2** — geoTechniques → WP düzeltme köprüsü (#14): eksik teknikler `geo_content` görevi olur.
+- **T1.3** — geoTechniques boost-verify'da canlı sayfadan ölçülür → tenant paneli + #13 rapor.
+- **T2.2** — JSON-LD `dateModified` + llms.txt "Son güncelleme" (Perplexity tazelik).
+- **T2.3** — düşük SERP'te "önce klasik SEO" uyarısı (Gemini/AI Overviews organik ister).
+- **T4 temel** — geoTechniques her dağıtımda `boostRun.deployment`'a yazılıyor → teknik-bazlı
+  korelasyonun veri temeli hazır.
+
+## ⚠️ Bilinçli yapılmadı (dürüstlük: uydurma = Google cezası + kama bozulur)
+- **T3.1 zengin schema (HowTo/Product/BreadcrumbList) · T3.2 author/E-E-A-T:** gerçek tenant
+  verisi (adım/fiyat/yazar/kimlik) olmadan üretmek UYDURMA olur. Güvenli kısmı (`dateModified`,
+  mevcut review-author Person) yapıldı. **Önkoşul:** kullanıcıdan bu verileri toplayan bir adım
+  (panel formu) → sonra schema'ya gerçek veriyle eklenir. T3.3 (llms.txt ajan-konumlama) mevcut
+  "AI asistanına kurdur" akışıyla zaten karşılanıyor.
+- **T4.1 tam A/B analitiği:** veri temeli hazır (yukarıda); hangi teknik → hangi motorda lift
+  korelasyonu ayrı bir analiz katmanı (sonraki tur).
 
 ## Tier 1 — Princeton tekniklerini boost'a göm (en yüksek kanıtlı ROI)
 1. **Taslaklara otomatik istatistik/kaynak/alıntı enjeksiyonu** — boost'un ürettiği FAQ/hizmet

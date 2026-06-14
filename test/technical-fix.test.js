@@ -37,6 +37,15 @@ test('buildTechnicalFixSuggestions: crawl bulguları (kırık/redirect/dup) + au
   assert.ok(broken.items[0].includes('/eski'));
 });
 
+test('buildTechnicalFixSuggestions: GEO eksikleri → geo_content düzeltme görevi (T1.2)', () => {
+  const geo = { signals: { citations: false, statistics: false, quotations: true, faq: true }, recommendations: ['Kaynak gösterin: ...', 'İstatistik ekleyin: ...'] };
+  const item = buildTechnicalFixSuggestions({ geo }).find((s) => s.type === 'geo_content');
+  assert.ok(item);
+  assert.equal(item.severity, 'warning');
+  assert.equal(item.items.length, 2);
+  assert.deepEqual(buildTechnicalFixSuggestions({ geo: { recommendations: [] } }), []);
+});
+
 test('buildTechnicalFixSuggestions: bulgu yoksa boş', () => {
   assert.deepEqual(buildTechnicalFixSuggestions({}), []);
   assert.deepEqual(buildTechnicalFixSuggestions({ crawl: { results: { brokenLinks: [], redirectChains: [], duplicates: [] } } }), []);

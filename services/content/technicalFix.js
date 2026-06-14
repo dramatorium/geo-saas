@@ -10,6 +10,7 @@
 import prisma from '../db/prisma.js';
 import { safeGet } from '../ssrfGuard.js';
 import { analyzeOnPageSeo } from '../seo/onPageAudit.js';
+import { analyzeGeoTechniques } from '../seo/geoTechniques.js';
 import { getTechnicalCrawlHistory } from '../seo/technicalCrawl.js';
 
 const MAX_ITEMS = 20;
@@ -25,7 +26,7 @@ function esc(value) {
  * `crawl` = TechnicalCrawl satırı (results) veya results nesnesi. `audit` = analyzeOnPageSeo çıktısı.
  * @returns {Array<{type,severity,title,detail,items:string[]}>}
  */
-export function buildTechnicalFixSuggestions({ crawl = null, audit = null } = {}) {
+export function buildTechnicalFixSuggestions({ crawl = null, audit = null, geo = null } = {}) {
   const r = (crawl && crawl.results) ? crawl.results : (crawl && crawl.brokenLinks ? crawl : {});
   const broken = Array.isArray(r.brokenLinks) ? r.brokenLinks : [];
   const redirects = Array.isArray(r.redirectChains) ? r.redirectChains : [];
@@ -52,6 +53,15 @@ export function buildTechnicalFixSuggestions({ crawl = null, audit = null } = {}
       out.push({ type: `onpage_${c.key}`, severity: c.status, title: c.label, detail: c.fix || c.detail || '', items: [] });
     }
   }
+  // GEO içerik teknikleri (Princeton, T1.2): eksik kaynak/istatistik/alıntı/SSS → düzeltme görevi.
+  if (geo && Array.isArray(geo.recommendations) && geo.recommendations.length) {
+    out.push({
+      type: 'geo_content', severity: 'warning',
+      title: 'GEO içerik teknikleri eksik',
+      detail: 'AI alıntısını en çok artıran içerik teknikleri (Princeton GEO). YALNIZ doğrulanabilir veriyle ekleyin, uydurmayın.',
+      items: geo.recommendations.slice(0, MAX_ITEMS),
+    });
+  }
   return out;
 }
 
@@ -76,13 +86,14 @@ export async function assembleTechnicalFix(tenantId, { getFn } = {}) {
   if (!tenant) return { skipped: true, reason: 'no_tenant' };
   const [crawl] = await getTechnicalCrawlHistory(tenantId, { limit: 1 });
   let audit = null;
+  let geo = null;
   try {
     let html = '';
     if (getFn) { const res = await getFn(tenant.url); html = res?.html || ''; }
     else if (tenant.url) { const res = await safeGet(tenant.url, { timeout: 8000, maxContentLength: 2 * 1024 * 1024 }); html = typeof res?.data === 'string' ? res.data : ''; }
-    if (html) audit = analyzeOnPageSeo(html, { url: tenant.url });
+    if (html) { audit = analyzeOnPageSeo(html, { url: tenant.url }); geo = analyzeGeoTechniques(html); }
   } catch { /* audit best-effort — yoksa yalnız crawl bulguları */ }
-  const suggestions = buildTechnicalFixSuggestions({ crawl, audit });
+  const suggestions = buildTechnicalFixSuggestions({ crawl, audit, geo });
   return { skipped: false, tenant, suggestions, hasCrawl: Boolean(crawl) };
 }
 
