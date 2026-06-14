@@ -89,6 +89,13 @@ test('createAuditLeadReport (#8): anonim (tenantId=null) saklar + getSharedRepor
   assert.equal(fetched.geoReadiness.score, 50);
 });
 
+test('createAuditLeadReport (D1): saatlik anonim cap aşılınca null (abuse koruması)', async () => {
+  const many = Array.from({ length: 200 }, (_, i) => ({ id: `anon${i}`, token: `tk${i}`, tenantId: null, data: {}, createdAt: new Date() }));
+  prisma.__seed('sharedReport', many);
+  const out = await createAuditLeadReport({ url: 'https://z.com', company: 'Z', geo: { globalScore: 80, grade: 'B' }, seo: { score: 70, grade: 'good', summary: {} } });
+  assert.equal(out, null);
+});
+
 test('renderHealthReportHtml (#8): leadMagnet → GEO hazırlık + kayıt CTA, citation bölümü yok', () => {
   const html = renderHealthReportHtml(
     buildAuditLeadSnapshot({ url: 'https://z.com', company: 'Z', geo: { globalScore: 80, grade: 'B' }, seo: { score: 70, grade: 'good', summary: {} } }),

@@ -146,8 +146,8 @@ export async function auditHandler(req, res) {
   let shared = null;
   if (req.body?.share && fetched) {
     try {
-      const { token } = await createAuditLeadReport({ url: websiteUrl, company: companyName, geo: report, seo }, { ttlDays: 30 });
-      shared = { token, url: `${env.AUTH_PUBLIC_BASE_URL || ''}/r/${token}` };
+      const lead = await createAuditLeadReport({ url: websiteUrl, company: companyName, geo: report, seo }, { ttlDays: 30 });
+      if (lead?.token) shared = { token: lead.token, url: `${env.AUTH_PUBLIC_BASE_URL || ''}/r/${lead.token}` };
     } catch { /* paylaşım opsiyonel; audit'i bozma */ }
   }
 

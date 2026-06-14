@@ -15,6 +15,9 @@ import { summarizeBoostProof } from '../boost/boostVerifier.js';
 
 const TOKEN_BYTES = 18;
 const DEFAULT_TTL_DAYS = 90;
+// Lead-magnet abuse koruması (D1): saatlik anonim (tenantId=null) rapor üst sınırı.
+// writeLimiter IP-başına sınırlar; bu, DB şişmesine karşı GLOBAL emniyet supabıdır.
+const ANON_LEAD_CAP_PER_HOUR = Number(process.env.LEAD_REPORT_HOURLY_CAP || 200);
 
 function esc(value) {
   return String(value ?? '')
@@ -84,6 +87,11 @@ export function buildAuditLeadSnapshot({ url, company, geo, seo, now = Date.now(
 
 /** Anonim (tenantId=null) lead-magnet raporunu saklar → token. */
 export async function createAuditLeadReport(args, { now = Date.now(), ttlDays = DEFAULT_TTL_DAYS } = {}) {
+  // Abuse koruması: son 1 saatte üretilen anonim rapor sayısı sınırı aşarsa atla.
+  const recentAnon = await prisma.sharedReport.count({
+    where: { tenantId: null, createdAt: { gte: new Date(now - 60 * 60 * 1000) } },
+  });
+  if (recentAnon >= ANON_LEAD_CAP_PER_HOUR) return null;
   const snapshot = buildAuditLeadSnapshot({ ...args, now });
   const token = crypto.randomBytes(TOKEN_BYTES).toString('base64url');
   const expiresAt = ttlDays ? new Date(now + ttlDays * 24 * 60 * 60 * 1000) : null;
