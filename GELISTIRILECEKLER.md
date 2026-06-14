@@ -4,6 +4,13 @@
 > İlke (claude_task.md §7 + CONTEXT "BUSINESS REALITY"): **ham backend derinliği
 > darboğaz DEĞİL — darboğaz ticari KANIT + ajans kanalı.** Liste ona göre dizildi.
 > Etiket: 🔴 kodda doğrulanmış boşluk · 🟡 fikir/değerlendir · ⏳ bekliyor.
+>
+> ✅ **2026-06-14 TAMAMLANDI — Tier 1 (#1–4) + Tier 2 (#5–6) + Tier 3 (#7–8)**: hepsi
+> commit + test-yeşil (565) + deploy (commit'ler: a95141c→c8f2c1c). Detay CONTEXT.md
+> "2026-06-14 — TİCARİ KAMA" bölümü. **Tier 4/5 + ❌ açık** (aşağıdaki sıra geçerli).
+> Tier 4 #10 observability: kod hazır (`services/observability/sentry.js`+alerts), yalnız
+> prod `SENTRY_DSN`/`ALERT_WEBHOOK_URL` gerek (dış). Tier 5 #13 NER: ağır ML (python
+> `geo-semantic-service`), bilinçli ertelendi.
 
 ---
 
