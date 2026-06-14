@@ -1541,6 +1541,12 @@ function adminWorkspaces(workspaces = []) {
         </select>
         <button class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-xs px-3 py-2 rounded-lg">Planı güncelle</button>
       </form>
+      <form class="mt-2 grid grid-cols-1 gap-2" data-admin-brand-form data-workspace-id="${esc(ws.id)}">
+        <div class="text-[11px] text-gray-500">White-label rapor markası (#13) — paylaşılabilir raporda görünür</div>
+        <input name="brandName" value="${esc(ws.brandName || '')}" maxlength="80" placeholder="Marka adı (boş = GEO SaaS)" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-xs outline-none focus:border-cyan-400">
+        <input name="brandLogoUrl" value="${esc(ws.brandLogoUrl || '')}" maxlength="500" placeholder="Logo URL (https://...)" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-xs outline-none focus:border-cyan-400">
+        <button class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-xs px-3 py-2 rounded-lg">Markayı kaydet</button>
+      </form>
     </div>`).join('')}
   </div>`;
 }
@@ -1816,6 +1822,28 @@ async function renderAdmin() {
         toast(err.message, 'error');
         btn.disabled = false;
         btn.textContent = 'Planı güncelle';
+      }
+    };
+  });
+
+  view().querySelectorAll('[data-admin-brand-form]').forEach((form) => {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      btn.textContent = 'Kaydediliyor…';
+      try {
+        await api(`/api/admin/workspaces/${form.dataset.workspaceId}/brand`, {
+          method: 'PATCH',
+          body: { brandName: fd.get('brandName'), brandLogoUrl: fd.get('brandLogoUrl') },
+        });
+        toast('Marka kaydedildi.', 'ok');
+        await renderAdmin();
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Markayı kaydet';
       }
     };
   });

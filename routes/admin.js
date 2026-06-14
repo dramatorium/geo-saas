@@ -9,6 +9,7 @@ import { dashboardLimiter } from '../middleware/rateLimiters.js';
 import {
   getAdminOverview,
   updateWorkspacePlan,
+  updateWorkspaceBranding,
   getDLQJobs,
   replayDLQ,
   discardDLQ,
@@ -23,6 +24,7 @@ router.use(dashboardLimiter);
 
 router.get('/overview', asyncHandler(getAdminOverview));
 router.patch('/workspaces/:workspaceId/plan', asyncHandler(updateWorkspacePlan));
+router.patch('/workspaces/:workspaceId/brand', asyncHandler(updateWorkspaceBranding));
 router.delete('/users/:userId', asyncHandler(deleteUser));
 
 // Dead-letter kuyruğu: görüntüleme + replay + atma (ADMIN).

@@ -39,6 +39,25 @@ test('createSharedReport: snapshot dondurur + token URL döner; getSharedReport 
   assert.equal(fetched.tenant.name, 'Benim Çiçek');
 });
 
+test('createSharedReport: workspace markası snapshot\'a DONAR (white-label)', async () => {
+  prisma.__seed('workspace', [{ id: 'ws1', name: 'Ajans', plan: 'AGENCY', brandName: 'Acme Ajans', brandLogoUrl: 'https://acme.example/logo.png' }]);
+  prisma.__seed('tenant', [{ id: 'tw', name: 'Müşteri A.Ş.', url: 'https://musteri.com', businessType: 'Organization', workspaceId: 'ws1', createdAt: new Date('2026-06-01') }]);
+  prisma.__seed('citationMetric', [{
+    id: 'mw', tenantId: 'tw', score: 30, scannedAt: new Date('2026-06-05'),
+    competitorMentions: {}, selfMentions: { runs: [{ query: 'q', mentioned: true }] },
+  }]);
+  const out = await createSharedReport('tw', { getFn: async () => ({ status: 200, html: HTML }) });
+  const row = prisma.sharedReport.rows.find((r) => r.token === out.token);
+  assert.deepEqual(row.data.brand, { name: 'Acme Ajans', logoUrl: 'https://acme.example/logo.png' });
+});
+
+test('createSharedReport: workspace\'siz/markasız tenant → brand null (varsayılana düşer)', async () => {
+  // beforeEach'teki T tenant'ı workspaceId taşımıyor.
+  const out = await createSharedReport(T, { getFn: async () => ({ status: 200, html: HTML }) });
+  const row = prisma.sharedReport.rows.find((r) => r.token === out.token);
+  assert.equal(row.data.brand, null);
+});
+
 test('getSharedReport: süresi dolmuş → null; bilinmeyen token → null', async () => {
   const now = Date.UTC(2026, 5, 14);
   const out = await createSharedReport(T, { getFn: async () => ({ status: 200, html: HTML }), now, ttlDays: 1 });
@@ -76,4 +95,15 @@ test('renderHealthReportHtml: branded, login\'siz, print-dostu; veri yoksa böl�
   // SEO verisi olmayan snapshot → SEO BÖLÜMÜ (h2) çıkmaz (footer'daki "SEO sağlığı" hariç).
   const bare = renderHealthReportHtml({ tenant: { name: 'X', url: 'https://x.com' }, visibility: { baseline: null, current: null, lift: null }, goals: [] }, {});
   assert.equal(/SEO sağlığı<\/h2>/.test(bare), false);
+});
+
+test('renderHealthReportHtml: snapshot.brand → özel marka + logo basar (white-label)', () => {
+  const html = renderHealthReportHtml({
+    tenant: { name: 'Müşteri', url: 'https://m.com' },
+    brand: { name: 'Acme Ajans', logoUrl: 'https://acme.example/logo.png' },
+    visibility: { baseline: 10, current: 20, lift: 10 }, goals: [],
+  }, { brand: 'GEO SaaS' }); // opsiyon 'GEO SaaS' olsa bile snapshot markası kazanır
+  assert.match(html, /Acme Ajans/);
+  assert.match(html, /<img[^>]+src="https:\/\/acme\.example\/logo\.png"/);
+  assert.equal(/GEO SaaS · GEO \+ SEO/.test(html), false); // varsayılan marka görünmez
 });

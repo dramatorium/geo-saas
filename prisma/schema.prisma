@@ -511,6 +511,10 @@ model Workspace {
   id        String   @id @default(cuid())
   name      String
   plan      Plan     @default(FREE)
+  // White-label paylaşılabilir rapor (#13): ajans raporu kendi markasıyla paylaşır.
+  // Boş → varsayılan 'GEO SaaS'. brandLogoUrl rapor başlığında logo olarak basılır.
+  brandName    String?
+  brandLogoUrl String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

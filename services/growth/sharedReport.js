@@ -27,8 +27,16 @@ export async function assembleHealthSnapshot(tenantId, { now = Date.now(), getFn
   if (!assembled) return null;
   const { tenant, report } = assembled;
   const onPage = await auditSiteOnPage(tenant.url, getFn ? { getFn } : {}).catch(() => null);
+  // White-label: workspace markasını snapshot'a DONDUR (rapor sonradan tutarlı kalsın).
+  const ws = tenant.workspaceId
+    ? await prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { brandName: true, brandLogoUrl: true } }).catch(() => null)
+    : null;
+  const brand = ws && (ws.brandName || ws.brandLogoUrl)
+    ? { name: ws.brandName || null, logoUrl: ws.brandLogoUrl || null }
+    : null;
   return {
     tenant: { name: tenant.name || '', url: tenant.url || '', businessType: tenant.businessType || null },
+    brand,
     visibility: report.successMetrics?.visibility || null,
     competitorGap: report.successMetrics?.competitorGap || null,
     queryWins: report.successMetrics?.queryWins || null,
@@ -80,8 +88,11 @@ function serpTrendLabel(s) {
  * Dondurulmuş snapshot → branded, print-dostu, login gerektirmeyen tek-sayfa HTML.
  * SAF. Veri yoksa bölüm gizlenir ("boş > yanlış").
  */
-export function renderHealthReportHtml(snapshot, { brand = 'GEO SaaS', appUrl = '' } = {}) {
+export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' } = {}) {
   const s = snapshot || {};
+  // Marka önceliği: snapshot'a DONMUŞ workspace markası > çağrı opsiyonu > varsayılan.
+  const brand = s.brand?.name || brandOpt || 'GEO SaaS';
+  const logoUrl = s.brand?.logoUrl || '';
   const vis = s.visibility || {};
   const liftLabel = vis.lift === null || vis.lift === undefined
     ? 'İkinci tarama bekleniyor'
@@ -121,6 +132,7 @@ export function renderHealthReportHtml(snapshot, { brand = 'GEO SaaS', appUrl = 
 <style>@media print{.no-print{display:none!important}body{background:#fff!important}}</style></head>
 <body style="margin:0;background:#f6f8fb;color:#18212f;font-family:Arial,Helvetica,sans-serif;">
   <div style="max-width:680px;margin:0 auto;padding:28px 16px;">
+    ${logoUrl ? `<img src="${esc(logoUrl)}" alt="${esc(brand)}" style="max-height:44px;max-width:220px;margin-bottom:8px;display:block;border:0;">` : ''}
     <div style="font-size:13px;font-weight:700;color:#0f766e;">${esc(brand)} · GEO + SEO Sağlık Raporu</div>
     <h1 style="margin:6px 0 2px;font-size:24px;color:#0f172a;">${esc(s.tenant?.name || '')}</h1>
     <div style="font-size:13px;color:#64748b;">${esc(s.tenant?.url || '')}${date ? ` · ${esc(date)}` : ''}</div>

@@ -91,7 +91,8 @@ app.get('/r/:token', async (req, res) => {
     if (!snapshot) {
       return res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><body style="font-family:Arial,sans-serif;padding:48px;color:#334155;">Rapor bulunamadı veya süresi dolmuş.</body>');
     }
-    return res.type('html').send(renderHealthReportHtml(snapshot, { brand: 'GEO SaaS', appUrl: env.AUTH_PUBLIC_BASE_URL }));
+    // Marka snapshot'a donmuş (white-label); render onu kullanır, yoksa varsayılana düşer.
+    return res.type('html').send(renderHealthReportHtml(snapshot, { appUrl: env.AUTH_PUBLIC_BASE_URL }));
   } catch {
     return res.status(500).type('html').send('Rapor yüklenemedi.');
   }

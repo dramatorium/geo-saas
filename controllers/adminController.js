@@ -217,6 +217,35 @@ export async function updateWorkspacePlan(req, res) {
   res.status(200).json({ error: false, workspace });
 }
 
+/**
+ * PATCH /api/admin/workspaces/:workspaceId/brand — white-label rapor markası (#13).
+ * brandName/brandLogoUrl set eder; boş gönderim ilgili alanı temizler (null).
+ */
+export async function updateWorkspaceBranding(req, res) {
+  const { workspaceId } = req.params;
+  const rawName = req.body?.brandName;
+  const rawLogo = req.body?.brandLogoUrl;
+  const brandName = rawName == null || String(rawName).trim() === '' ? null : String(rawName).trim().slice(0, 80);
+  let brandLogoUrl = rawLogo == null || String(rawLogo).trim() === '' ? null : String(rawLogo).trim();
+  if (brandLogoUrl) {
+    let ok = false;
+    try { const u = new URL(brandLogoUrl); ok = u.protocol === 'http:' || u.protocol === 'https:'; } catch { ok = false; }
+    if (!ok) throw new AppError('brandLogoUrl geçerli bir http(s) URL olmalı.', 400);
+    brandLogoUrl = brandLogoUrl.slice(0, 500);
+  }
+
+  const workspace = await prisma.workspace.update({
+    where: { id: workspaceId },
+    data: { brandName, brandLogoUrl },
+    select: { id: true, name: true, brandName: true, brandLogoUrl: true },
+  });
+
+  logger.info('[admin] workspace markası güncellendi', {
+    adminId: req.user?.sub, workspaceId, brandName: !!brandName, brandLogoUrl: !!brandLogoUrl,
+  });
+  res.status(200).json({ error: false, workspace });
+}
+
 /** GET /api/admin/dlq — park edilmiş (dead-letter) işleri listeler. */
 export async function getDLQJobs(req, res) {
   const limit = pageLimit(req.query?.limit, 100, 500);
