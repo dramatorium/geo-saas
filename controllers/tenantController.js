@@ -289,14 +289,14 @@ export async function getTenant(req, res) {
   }
   // Tenant-detay zenginleştirmeleri: hepsi tenant.id'ye bağlı, birbirinden bağımsız →
   // tek Promise.all ile paralel (6 ardışık tur yerine 2). Sıralı await DEĞİL.
-  const [workspace, recentMetrics, boostRuns, verifiedBoost, anomalies] = await Promise.all([
+  const [workspace, recentMetrics, boostRuns, verifiedBoost, anomalies, latestSerp] = await Promise.all([
     tenant.workspaceId
       ? prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
       : Promise.resolve(null),
     prisma.citationMetric.findMany({ where: { tenantId: tenant.id }, orderBy: { scannedAt: 'desc' }, take: 8 }),
     prisma.boostRun.findMany({
       where: { tenantId: tenant.id }, orderBy: { createdAt: 'desc' }, take: 10,
-      select: { status: true, createdAt: true, verifyNote: true },
+      select: { status: true, createdAt: true, verifyNote: true, deployment: true },
     }),
     prisma.boostRun.findFirst({ where: { tenantId: tenant.id, status: 'VERIFIED' }, orderBy: { verifiedAt: 'desc' } }),
     prisma.anomalyLog.findMany({
@@ -304,7 +304,12 @@ export async function getTenant(req, res) {
       orderBy: { createdAt: 'desc' }, take: 3,
       select: { description: true, severity: true, createdAt: true },
     }),
+    prisma.serpRankCheck.findFirst({ where: { tenantId: tenant.id }, orderBy: { checkedAt: 'desc' } }),
   ]);
+  // T2.3: Gemini/AI Overviews güçlü organik sıralama ister → düşük SERP'te "önce SEO" uyarısı.
+  const seoFirstWarning = latestSerp
+    ? (latestSerp.avgPosition == null || latestSerp.avgPosition > 20)
+    : false;
   const plan = workspace?.plan || 'FREE';
   // #3 sorgu-seti drift · #5 karşılaştırılabilir skor · A2 motor trendi (saf, recentMetrics'ten).
   const querySetDrift = detectQuerySetDrift(recentMetrics, tenant.trackedQueries);
@@ -313,6 +318,8 @@ export async function getTenant(req, res) {
   // #4 deploy nudge · #7 kanıt · B1 proof-loop ilerleme (saf, yukarıdaki sonuçlardan).
   const deployNudge = computeDeployNudge(boostRuns);
   const proof = summarizeBoostProof(verifiedBoost);
+  // GEO içerik teknikleri (T1.3): en güncel dağıtımda ölçülen kaynak/istatistik/alıntı/SSS.
+  const geoTechniques = boostRuns.find((b) => b.deployment?.geoTechniques)?.deployment.geoTechniques || null;
   const proofLoopProgress = buildProofLoopProgress({
     hasScan: !!latestCompleteMetric(recentMetrics),
     deployStatus: deployNudge.status,
@@ -329,6 +336,8 @@ export async function getTenant(req, res) {
       anomalies,
       deployNudge,
       proof,
+      geoTechniques,
+      seoFirstWarning,
       planAccess: {
         plan,
         limits: getPlanLimits(plan),

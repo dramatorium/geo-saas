@@ -253,6 +253,9 @@ export class BoostEngine {
       name: companyName,
       url: websiteUrl,
       description: buildDescription(lang, companyName, industryKeywords),
+      // Tazelik sinyali (Perplexity güncel içeriği tercih eder). Deploy/scan anında
+      // içerik gerçekten güncellendiği için uydurma değil; override edilebilir.
+      dateModified: businessData.dateModified || new Date().toISOString().slice(0, 10),
     };
 
     if (schemaType === 'SoftwareApplication') {
@@ -325,6 +328,7 @@ export class BoostEngine {
       '',
       `- ${L.website}: ${websiteUrl}`,
       `- ${L.focusAreas}: ${focus}`,
+      `- Son güncelleme: ${businessData.dateModified || new Date().toISOString().slice(0, 10)}`,
       '',
       ...reviewLines,
     ];

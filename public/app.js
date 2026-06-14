@@ -2723,6 +2723,24 @@ function anomalyBanner(anomalies) {
   </div>`;
 }
 
+// GEO içerik teknikleri kartı (Princeton; canlı sayfadan ölçülür, T1.3).
+function geoTechPanel(gt) {
+  if (!gt || !gt.signals) return '';
+  const s = gt.signals;
+  const chip = (ok, label) => `<span class="text-xs ${ok ? 'text-emerald-300' : 'text-rose-300'}">${ok ? '✓' : '✕'} ${esc(label)}</span>`;
+  const recs = (gt.recommendations || []).map((r) => `<li class="text-[11px] text-gray-400">→ ${esc(r)}</li>`).join('');
+  const badge = gt.grade === 'good' ? 'bg-emerald-500/10 text-emerald-300' : gt.grade === 'warning' ? 'bg-amber-500/10 text-amber-300' : 'bg-rose-500/10 text-rose-300';
+  return `<div class="glass rounded-2xl p-5 mb-6">
+    <div class="flex items-center justify-between mb-3">
+      <div class="text-sm font-semibold text-white">GEO içerik teknikleri</div>
+      <span class="text-xs font-mono rounded px-2 py-1 ${badge}">${esc(gt.score)}/100</span>
+    </div>
+    <div class="flex flex-wrap gap-3 mb-2">${chip(s.citations, 'Kaynak')}${chip(s.statistics, 'İstatistik')}${chip(s.quotations, 'Alıntı')}${chip(s.faq, 'SSS')}</div>
+    ${recs ? `<ul class="space-y-1">${recs}</ul>` : ''}
+    <div class="text-[11px] text-gray-500 mt-2">Canlı sayfanızda ölçüldü. AI görünürlüğünü en çok artıran içerik teknikleri (Princeton GEO).</div>
+  </div>`;
+}
+
 function engineTrendsPanel(trends) {
   if (!Array.isArray(trends) || !trends.length) return '';
   return `<div class="glass rounded-2xl p-5 mb-6">
@@ -2796,6 +2814,10 @@ async function renderTenant(id) {
       🚀 <b>Injector henüz canlı değil.</b> ${esc(tenant.deployNudge.reason || '')} AI motorlarının sitenizi görüp atıf ölçümünün başlaması için yapısal sinyalleri (JSON-LD + llms.txt) <b>Kurulum</b> sekmesinden sitenize kurun.
     </div>` : ''}
 
+    ${tenant.seoFirstWarning ? `<div class="mb-4 rounded-xl border border-orange-500/25 bg-orange-500/10 px-4 py-3 text-[13px] text-orange-200">
+      📉 <b>Klasik SEO sıralamanız düşük.</b> Gemini ve Google AI Overviews güçlü organik sıralama ister; AI görünürlüğü için önce klasik SEO'yu (içerik + teknik) güçlendirin.
+    </div>` : ''}
+
     <details class="performance-details glass rounded-2xl mb-6 border border-cyan-400/20 overflow-hidden">
       <summary class="cursor-pointer p-5 select-none" style="list-style:none">
         <div class="flex items-center justify-between gap-5 flex-wrap">
@@ -2826,6 +2848,7 @@ async function renderTenant(id) {
     </details>
 
     ${measurementCoveragePanel(insights?.measurement)}
+    ${geoTechPanel(tenant.geoTechniques)}
     ${engineTrendsPanel(tenant.engineTrends)}
 
     <div class="flex flex-wrap gap-2 mb-5" id="tenantTabs">

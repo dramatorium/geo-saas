@@ -43,10 +43,16 @@ export async function assembleHealthSnapshot(tenantId, { now = Date.now(), getFn
     .findFirst({ where: { tenantId, status: 'VERIFIED' }, orderBy: { verifiedAt: 'desc' } })
     .catch(() => null);
   const proof = summarizeBoostProof(verifiedBoost);
+  // GEO içerik teknikleri (T1.3): en güncel dağıtımda canlı sayfadan ölçülen sinyaller.
+  const deployedBoost = await prisma.boostRun
+    .findFirst({ where: { tenantId, status: { in: ['DEPLOYED', 'VERIFIED'] } }, orderBy: { deployedAt: 'desc' } })
+    .catch(() => null);
+  const geoTechniques = deployedBoost?.deployment?.geoTechniques || null;
   return {
     tenant: { name: tenant.name || '', url: tenant.url || '', businessType: tenant.businessType || null },
     brand,
     proof,
+    geoTechniques,
     visibility: report.successMetrics?.visibility || null,
     competitorGap: report.successMetrics?.competitorGap || null,
     queryWins: report.successMetrics?.queryWins || null,
@@ -198,6 +204,14 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
   const leadCtaHtml = s.leadMagnet
     ? `<div style="margin-top:20px;text-align:center;"><a href="${esc(appUrl || '/')}" style="display:inline-block;background:#0f766e;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 20px;border-radius:6px;">Ücretsiz GEO ölçümü başlat →</a></div>` : '';
 
+  // GEO içerik teknikleri (Princeton) — canlı sayfada ölçülen kaynak/istatistik/alıntı/SSS.
+  const gt = s.geoTechniques;
+  const geoTechHtml = gt && gt.signals
+    ? `<h2 style="font-size:16px;color:#0f172a;margin:24px 0 8px;">GEO içerik teknikleri</h2>
+       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eef2f7;border-radius:8px;border-collapse:separate;">${[['citations', 'Kaynak'], ['statistics', 'İstatistik'], ['quotations', 'Alıntı'], ['faq', 'SSS']].map(([k, label]) => { const ok = gt.signals[k]; return `<tr><td style="padding:8px 14px;border-bottom:1px solid #eef2f7;font-size:13px;color:#334155;">${label}</td><td style="padding:8px 14px;border-bottom:1px solid #eef2f7;text-align:right;font-size:13px;font-weight:700;color:${ok ? '#0f766e' : '#b91c1c'};">${ok ? 'var' : 'eksik'}</td></tr>`; }).join('')}</table>
+       ${(gt.recommendations || []).length ? `<ul style="margin:8px 0 0;padding-left:18px;font-size:12px;color:#64748b;">${gt.recommendations.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}`
+    : '';
+
   return `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(brand)} — ${esc(s.tenant?.name || 'Sağlık Raporu')}</title>
@@ -214,6 +228,7 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
     ${geoSectionHtml}
 
     ${seoTable}
+    ${geoTechHtml}
     ${goalsHtml}
     ${leadCtaHtml}
 

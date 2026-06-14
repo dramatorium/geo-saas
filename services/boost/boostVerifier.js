@@ -21,6 +21,7 @@ import { safeGet } from '../ssrfGuard.js';
 import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { latestCompleteMetric, completeMetrics } from '../citation/measurement.js';
 import { wilsonInterval } from '../citation/confidence.js';
+import { analyzeGeoTechniques } from '../seo/geoTechniques.js';
 import logger from '../logger.js';
 
 const VERIFY_AFTER_DAYS = 7;
@@ -231,7 +232,10 @@ export async function verifyBoostDeployment(boostRunId, {
   const site = await fetchSite(tenant.url);
   const jsonLd = checkJsonLdDeployed(site.html, assetContent(run.afterAssets, 'JSON_LD'), tenant);
   const llmsTxt = checkLlmsTxtDeployed(site.llmsBody, site.llmsStatus, assetContent(run.afterAssets, 'LLMS_TXT'));
-  const deployment = { jsonLd, llmsTxt, liveUrl: tenant.url, checkedAt: new Date().toISOString() };
+  // GEO içerik teknikleri (T1.3): canlı HTML zaten elimizde → kaynak/istatistik/alıntı/SSS
+  // sinyallerini ölç + dağıtım kaydına yaz (panel + rapor + düzeltme köprüsü bunu okur).
+  const geoTechniques = analyzeGeoTechniques(site.html);
+  const deployment = { jsonLd, llmsTxt, geoTechniques, liveUrl: tenant.url, checkedAt: new Date().toISOString() };
 
   // /llms.txt güncel = bizim BENZERSİZ (bastırılamayan) varlığımız canlı → enjektör
   // çalışıyor. JSON-LD'de TAM eşleşme şart değil: SEO eklentisi (Rank Math/Yoast)
