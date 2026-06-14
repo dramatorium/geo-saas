@@ -10,7 +10,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../services/queue/index.js';
 import { onboardFromUrl } from '../services/onboarding.js';
 import { sameSite } from '../services/tenantDedup.js';
-import { detectQuerySetDrift } from '../services/citation/measurement.js';
+import { detectQuerySetDrift, comparableScoreSeries } from '../services/citation/measurement.js';
 import { computeDeployNudge } from '../services/boost/deployStatus.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import logger from '../services/logger.js';
@@ -297,6 +297,8 @@ export async function getTenant(req, res) {
     where: { tenantId: tenant.id }, orderBy: { scannedAt: 'desc' }, take: 8,
   });
   const querySetDrift = detectQuerySetDrift(recentMetrics, tenant.trackedQueries);
+  // Karşılaştırılabilir skor (#5): ortak motorlar üzerinden taban→güncel (artefakt'a karşı).
+  const comparableScore = comparableScoreSeries(recentMetrics);
   // Deploy nudge (#4): injektör canlıda değilse kullanıcıyı dürt (proof loop girişi).
   const boostRuns = await prisma.boostRun.findMany({
     where: { tenantId: tenant.id }, orderBy: { createdAt: 'desc' }, take: 10,
@@ -308,6 +310,7 @@ export async function getTenant(req, res) {
     tenant: {
       ...tenant,
       querySetDrift,
+      comparableScore,
       deployNudge,
       planAccess: {
         plan,

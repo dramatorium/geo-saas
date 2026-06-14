@@ -2571,6 +2571,7 @@ async function renderTenant(id) {
           ${performanceMetric('İçerik örtüşmesi', sim !== null ? `%${sim}` : '—', 'Rakiplerle anlamsal örtüşme (düşük = boşluk)')}
         </div>
         <div class="border-t border-white/5 px-5 py-3 text-[11px] text-gray-500">AI Performans Skoru genel yönü gösterir. Karar verirken gerçek görünürlük, teknik hazırlık ve güven sinyallerini ayrı ayrı inceleyin.</div>
+        ${tenant.comparableScore?.available ? `<div class="border-t border-white/5 px-5 py-2.5 text-[11px] text-cyan-300/80">📐 <b>Karşılaştırılabilir skor</b> (ortak ${esc(tenant.comparableScore.engines.length)} motor): taban %${esc(tenant.comparableScore.baseline)} → güncel %${esc(tenant.comparableScore.current)}${typeof tenant.comparableScore.delta === 'number' ? ` (${tenant.comparableScore.delta > 0 ? '+' : ''}${esc(tenant.comparableScore.delta)} puan)` : ''}. Genel skor, ölçülen motor seti zamanla değişince yanıltabilir; bu satır <b>sabit motorlar</b> üzerinden gerçek değişimi gösterir.</div>` : ''}
       </div>
     </details>
 

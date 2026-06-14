@@ -107,6 +107,48 @@ export function detectQuerySetDrift(metrics, currentQueries = []) {
   };
 }
 
+function engineScore(stat) {
+  if (!stat || stat.error) return null;
+  if (typeof stat.score === 'number') return stat.score;
+  if (typeof stat.visibilityRate === 'number') return Math.round(stat.visibilityRate * 100);
+  return null;
+}
+
+/** Bir metriğin YALNIZ verilen motorlar üzerinden ortalama skoru (karşılaştırılabilir). */
+export function metricScoreForEngines(metric, engineIds = []) {
+  const byEngine = metric?.selfMentions?.byEngine || {};
+  const vals = (Array.isArray(engineIds) ? engineIds : []).map((id) => engineScore(byEngine[id])).filter((v) => typeof v === 'number');
+  if (!vals.length) return null;
+  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+}
+
+/** Tüm metriklerde ortak (hatasız, çalışmış) motor kümesi. */
+export function commonEngines(metrics = []) {
+  const sets = (Array.isArray(metrics) ? metrics : []).map((m) => {
+    const be = m?.selfMentions?.byEngine || {};
+    return new Set(Object.keys(be).filter((id) => !be[id]?.error && Number(be[id]?.totalRuns) > 0));
+  });
+  if (!sets.length) return [];
+  return [...sets[0]].filter((id) => sets.every((s) => s.has(id)));
+}
+
+/**
+ * Karşılaştırılabilir skor serisi: etkin-motor seti zamanla büyüyünce (2→3→4) genel
+ * skor DÜŞÜYORMUŞ gibi görünür (artefakt — bu oturumda 56→47→40 yanılttı). Bu helper
+ * yalnız TÜM metriklerde ORTAK motorlar üzerinden taban→güncel skoru hesaplar →
+ * apples-to-apples. @returns {{available, engines, current, baseline, delta}}
+ */
+export function comparableScoreSeries(metrics) {
+  const complete = completeMetrics(metrics); // yeni→eski
+  if (complete.length < 2) return { available: false, engines: [], current: null, baseline: null, delta: null };
+  const engines = commonEngines(complete);
+  if (!engines.length) return { available: false, engines: [], current: null, baseline: null, delta: null };
+  const current = metricScoreForEngines(complete[0], engines);
+  const baseline = metricScoreForEngines(complete[complete.length - 1], engines);
+  const delta = (typeof current === 'number' && typeof baseline === 'number') ? current - baseline : null;
+  return { available: true, engines, current, baseline, delta };
+}
+
 export default {
   incompleteMeasurementEngines,
   summarizeMetricCoverage,
@@ -115,4 +157,7 @@ export default {
   latestCompleteMetric,
   metricQuerySet,
   detectQuerySetDrift,
+  metricScoreForEngines,
+  commonEngines,
+  comparableScoreSeries,
 };
