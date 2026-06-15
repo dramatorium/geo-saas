@@ -30,6 +30,7 @@ test('isDisposableEmail: 121k offline liste + curated ek + alt-domain + ek liste
   assert.equal(isDisposableEmail('x@foo.mailinator.com'), true);   // alt-domain
   assert.equal(isDisposableEmail('x@yopmail.com'), true);
   assert.equal(isDisposableEmail('x@hotkev.com'), true);           // curated ek (pakette YOK)
+  assert.equal(isDisposableEmail('x@preparmy.com'), true);         // curated ek (pakette YOK)
   assert.equal(isDisposableEmail('x@gmail.com'), false);           // meşru
   assert.equal(isDisposableEmail('x@sirket.com.tr'), false);
   assert.equal(isDisposableEmail('x@kotu.test', ['kotu.test']), true); // ek liste
@@ -44,6 +45,17 @@ test('checkDisposableViaApi: enjekte fetch — disposable/değil/fail-open', asy
   assert.equal(await checkDisposableViaApi('x@new.com', { fetchFn: async () => { throw new Error('net'); } }), null);
   // alan yoksa → null
   assert.equal(await checkDisposableViaApi('x@new.com', { fetchFn: fakeFetch({ foo: 1 }) }), null);
+});
+
+test('checkDisposableViaApi: cache hit → fetch tekrar çağrılmaz (rate-limit koruması)', async () => {
+  const store = new Map();
+  const cache = { get: async (k) => (store.has(k) ? store.get(k) : null), set: async (k, v) => { store.set(k, v); } };
+  let calls = 0;
+  const ff = () => { calls += 1; return Promise.resolve({ ok: true, json: async () => ({ disposable: true }) }); };
+  assert.equal(await checkDisposableViaApi('a@new1.com', { fetchFn: ff, cache }), true);  // API + cache'ler
+  assert.equal(calls, 1);
+  assert.equal(await checkDisposableViaApi('b@new1.com', { fetchFn: ff, cache }), true);  // aynı domain → cache
+  assert.equal(calls, 1); // fetch ARTMADI
 });
 
 test('validateRegistrationEmail: API katmanı offline kaçırınca yeni domaini yakalar', async () => {

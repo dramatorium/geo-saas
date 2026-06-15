@@ -253,14 +253,24 @@ export async function register(req, res) {
     throw new AppError('email ve en az 8 karakter password gerekli.', 400);
   }
 
-  // Sahte/geçici e-posta savunması: format + disposable domain + (ops.) MX.
+  // Sahte/geçici e-posta savunması: format + disposable domain + (ops.) API + MX.
   // E-posta DOĞRULAMA akışının üstüne ek katman (junk hesap + free-kredi suistimali).
+  const useApi = env.EMAIL_DISPOSABLE_API === 'true';
+  // Cache (Redis) yalnız API açıkken: aynı domaini tekrar sorma → ücretsiz API rate-limit'ini
+  // her kayıtta yeme. DİNAMİK import (statik import paylaşılan ioredis'i modül-yüklemede açar →
+  // testlerde alt-süreç asılır; burada yalnız prod/API-açık yolunda yüklenir).
+  let emailCache;
+  if (useApi) {
+    const { cacheGet, cacheSet } = await import('../services/cache/redisCache.js');
+    emailCache = { get: (k) => cacheGet(k), set: (k, v) => cacheSet(k, v, 7 * 24 * 3600) };
+  }
   const emailCheck = await validateRegistrationEmail(email, {
     blockDisposable: env.BLOCK_DISPOSABLE_EMAILS === 'true',
     extraBlocked: env.EXTRA_BLOCKED_EMAIL_DOMAINS ? env.EXTRA_BLOCKED_EMAIL_DOMAINS.split(',') : [],
     requireMx: env.REQUIRE_EMAIL_MX === 'true',
-    useApi: env.EMAIL_DISPOSABLE_API === 'true',
+    useApi,
     apiUrl: env.EMAIL_DISPOSABLE_API_URL || undefined,
+    cache: emailCache,
   });
   if (!emailCheck.ok) throw new AppError(emailCheck.message, 400, { code: emailCheck.code });
 

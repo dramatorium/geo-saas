@@ -37,7 +37,7 @@ export function emailDomain(email) {
 // Listede OLMAYAN ama gözle yakalanan YENİ geçici domainler (API kapalıyken de yakalansın).
 // Yeni gördüklerini buraya VEYA EXTRA_BLOCKED_EMAIL_DOMAINS env'ine ekle.
 const CURATED_EXTRA = [
-  'hotkev.com', 'temp-mail.io', 'tempmailo.com', 'mailpoof.com', 'inboxkitten.com',
+  'hotkev.com', 'preparmy.com', 'temp-mail.io', 'tempmailo.com', 'mailpoof.com', 'inboxkitten.com',
   'tmpmail.org', 'tmpmail.net', 'tmpeml.com', 'minuteinbox.com', 'moakt.com',
 ];
 
@@ -70,18 +70,28 @@ const DEFAULT_API_URL = 'https://www.validator.pizza/email';
  * kaçırdığı YENİ domainleri yakalar. fetchFn enjekte edilebilir (test).
  * @returns {Promise<boolean|null>} true=disposable, false=değil, null=bilinmiyor (FAIL-OPEN)
  */
-export async function checkDisposableViaApi(email, { fetchFn, apiUrl = DEFAULT_API_URL, timeoutMs = 4000 } = {}) {
+export async function checkDisposableViaApi(email, { fetchFn, apiUrl = DEFAULT_API_URL, timeoutMs = 4000, cache } = {}) {
   const e = String(email || '').trim().toLowerCase();
   if (!e) return null;
+  const domain = emailDomain(e);
+  const cacheKey = domain ? `disp:${domain}` : '';
+  // Cache: aynı domaini tekrar sormayız → ücretsiz API rate-limit'i her kayıtta YEME.
+  // (Yaygın meşru sağlayıcılar gmail/outlook bir kez sorulur, sonra cache'ten gelir.)
+  if (cache?.get && cacheKey) {
+    try { const hit = await cache.get(cacheKey); if (hit === true || hit === false) return hit; } catch { /* cache opsiyonel */ }
+  }
   const doFetch = fetchFn || globalThis.fetch;
   if (typeof doFetch !== 'function') return null;
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     const res = await doFetch(`${apiUrl}/${encodeURIComponent(e)}`, controller ? { signal: controller.signal } : {});
-    if (!res || !res.ok) return null; // 429/5xx/ağ → bilinmiyor → fail-open
+    if (!res || !res.ok) return null; // 429/5xx/ağ → bilinmiyor → fail-open (cache'lenMEZ → tekrar denenir)
     const data = await res.json().catch(() => null);
-    if (data && typeof data.disposable === 'boolean') return data.disposable;
+    if (data && typeof data.disposable === 'boolean') {
+      if (cache?.set && cacheKey) { try { await cache.set(cacheKey, data.disposable); } catch { /* best-effort */ } }
+      return data.disposable;
+    }
     return null;
   } catch {
     return null; // timeout/ağ hatası → fail-open
@@ -97,7 +107,7 @@ export async function checkDisposableViaApi(email, { fetchFn, apiUrl = DEFAULT_A
 export async function validateRegistrationEmail(email, opts = {}) {
   const {
     blockDisposable = true, extraBlocked = [], requireMx = false,
-    useApi = false, apiUrl, fetchFn, resolveMx,
+    useApi = false, apiUrl, fetchFn, resolveMx, cache,
   } = opts;
 
   if (!isValidEmailFormat(email)) {
@@ -108,7 +118,7 @@ export async function validateRegistrationEmail(email, opts = {}) {
   }
   // Offline liste kaçırdıysa gerçek-zamanlı API (yeni domainler). Yalnız offline temizken çağrılır.
   if (blockDisposable && useApi) {
-    const apiDisposable = await checkDisposableViaApi(email, { fetchFn, apiUrl });
+    const apiDisposable = await checkDisposableViaApi(email, { fetchFn, apiUrl, cache });
     if (apiDisposable === true) {
       return { ok: false, code: 'EMAIL_DISPOSABLE', message: 'Geçici/tek-kullanımlık e-posta adresleri kabul edilmiyor. Lütfen kalıcı bir e-posta kullanın.' };
     }

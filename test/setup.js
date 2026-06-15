@@ -22,6 +22,9 @@ process.env.JWT_TTL = '1h';
 process.env.BCRYPT_COST = '10';
 process.env.HEALTH_CHECK_TOKEN = 'test-health-check-token-please-change';
 process.env.AUTH_PUBLIC_BASE_URL = 'http://localhost:3000';
+// Sahte-e-posta API katmanını testte KAPAT → register testleri ağsız kalsın
+// (API katmanı email-guard biriminde enjekte fetchFn ile ayrıca test edilir).
+process.env.EMAIL_DISPOSABLE_API = 'false';
 process.env.IYZICO_API_KEY = 'test-iyzico-api-key';
 process.env.IYZICO_SECRET = 'test-iyzico-secret';
 process.env.IYZICO_MERCHANT_ID = 'test-merchant-id';
