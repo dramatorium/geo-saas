@@ -796,6 +796,7 @@ export async function createSharedReportHandler(req, res) {
   const base = String(env.AUTH_PUBLIC_BASE_URL || '').replace(/\/$/, '');
   res.status(201).json({ error: false, token: result.token, url: `${base}/r/${result.token}`, expiresAt: result.expiresAt });
 }
+// (createCaseStudyHandler aşağıda; vaka + rozet URL'i birlikte döner)
 
 /**
  * POST /api/v1/insights/:tenantId/case-study — doğrulanmış boost'tan paylaşılır vaka (C, ADMIN).
@@ -813,7 +814,13 @@ export async function createCaseStudyHandler(req, res) {
     throw new AppError(msg, 409);
   }
   const base = String(env.AUTH_PUBLIC_BASE_URL || '').replace(/\/$/, '');
-  res.status(201).json({ error: false, token: result.token, url: `${base}/r/${result.token}`, expiresAt: result.expiresAt });
+  res.status(201).json({
+    error: false,
+    token: result.token,
+    url: `${base}/r/${result.token}`,
+    badgeUrl: `${base}/badge/${result.token}.svg`,
+    expiresAt: result.expiresAt,
+  });
 }
 
 /**

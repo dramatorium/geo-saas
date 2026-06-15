@@ -115,4 +115,20 @@ export function renderCaseStudyHtml(snapshot, { appUrl = '' } = {}) {
 </div></body></html>`;
 }
 
-export default { buildCaseStudyData, createCaseStudyShare, renderCaseStudyHtml };
+/** Gömülebilir doğrulanmış-lift SVG rozeti (SAF). Site sahibi kendi sitesine koyar. */
+export function renderLiftBadgeSvg(snapshot) {
+  const s = snapshot || {};
+  const before = Number(s.beforePct) || 0;
+  const after = Number(s.afterPct) || 0;
+  const brand = String(s.brand || 'Marka').slice(0, 26);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="70" role="img" aria-label="AI görünürlüğü doğrulandı: %${before} → %${after}">
+  <rect width="360" height="70" rx="10" fill="#0f172a"/>
+  <rect x="1" y="1" width="358" height="68" rx="9" fill="none" stroke="#10b981" stroke-opacity="0.35"/>
+  <text x="16" y="25" font-family="Arial,Segoe UI,sans-serif" font-size="10" fill="#94a3b8" letter-spacing="0.5">✓ AI GÖRÜNÜRLÜĞÜ DOĞRULANDI</text>
+  <text x="16" y="50" font-family="Arial,Segoe UI,sans-serif" font-size="20" font-weight="700" fill="#ffffff">%${before} <tspan fill="#10b981">→ %${after}</tspan></text>
+  <text x="344" y="24" text-anchor="end" font-family="Arial,Segoe UI,sans-serif" font-size="10" fill="#cbd5e1">${esc(brand)}</text>
+  <text x="344" y="60" text-anchor="end" font-family="Arial,Segoe UI,sans-serif" font-size="9" fill="#64748b">geo-saas · kanıtlı GEO</text>
+</svg>`;
+}
+
+export default { buildCaseStudyData, createCaseStudyShare, renderCaseStudyHtml, renderLiftBadgeSvg };

@@ -32,7 +32,7 @@ import {
 import securityHeaders from './middleware/securityHeaders.js';
 import { createCorsMiddleware } from './middleware/cors.js';
 import { getSharedReport, renderHealthReportHtml } from './services/growth/sharedReport.js';
-import { renderCaseStudyHtml } from './services/growth/caseStudy.js';
+import { renderCaseStudyHtml, renderLiftBadgeSvg } from './services/growth/caseStudy.js';
 import { initSentry } from './services/observability/sentry.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -102,6 +102,21 @@ app.get('/r/:token', async (req, res) => {
     return res.type('html').send(renderHealthReportHtml(snapshot, { appUrl: env.AUTH_PUBLIC_BASE_URL }));
   } catch {
     return res.status(500).type('html').send('Rapor yüklenemedi.');
+  }
+});
+
+// Gömülebilir doğrulanmış-lift rozeti (C) — PUBLIC SVG; site sahibi kendi sitesine koyar.
+// /badge/:token.svg (token'da '.' yok → :file'tan .svg soyulur; Express sürüm-güvenli).
+app.get('/badge/:file', async (req, res) => {
+  try {
+    const token = String(req.params.file || '').replace(/\.svg$/i, '');
+    const snapshot = await getSharedReport(token);
+    if (!snapshot || typeof snapshot.beforePct !== 'number') {
+      return res.status(404).type('image/svg+xml').send('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>');
+    }
+    return res.type('image/svg+xml').set('Cache-Control', 'public, max-age=3600').send(renderLiftBadgeSvg(snapshot));
+  } catch {
+    return res.status(500).end();
   }
 });
 

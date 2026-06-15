@@ -3021,6 +3021,7 @@ async function renderTenant(id) {
     try {
       const res = await api(`/api/v1/insights/${id}/case-study`, { method: 'POST', body: {} });
       const box = $('#caseStudyResult');
+      const embed = res.badgeUrl ? `<a href="${esc(res.url)}" target="_blank" rel="noopener"><img src="${esc(res.badgeUrl)}" alt="AI görünürlüğü doğrulandı" width="360" height="70"></a>` : '';
       box.className = 'mt-2 rounded-xl p-4 border border-emerald-400/20 bg-emerald-500/5';
       box.innerHTML = `<div class="text-sm text-emerald-200 font-semibold mb-1">🏅 Vaka çalışması hazır</div>
         <div class="text-xs text-gray-400 mb-2">Login'siz, paylaşılır kanıt sayfası (120 gün). Satış/aday görüşmelerinde gönder; "Yazdır → PDF" ile PDF al.</div>
@@ -3028,12 +3029,20 @@ async function renderTenant(id) {
           <input readonly value="${esc(res.url)}" class="flex-1 min-w-0 bg-black/30 border border-white/10 rounded px-2 py-1 text-xs text-gray-200" />
           <button data-copy-value="${esc(res.url)}" class="btn text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1 rounded">Kopyala</button>
           <a href="${esc(res.url)}" target="_blank" rel="noopener" class="btn text-xs bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 border border-emerald-400/20 px-3 py-1 rounded">Aç</a>
-        </div>`;
+        </div>
+        ${embed ? `<div class="mt-3 pt-3 border-t border-white/5">
+          <div class="text-xs text-gray-300 mb-2">Siteye gömülebilir rozet (kanıt + tanıtım):</div>
+          <div class="mb-2">${embed}</div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <input readonly value='${esc(embed)}' class="flex-1 min-w-0 bg-black/30 border border-white/10 rounded px-2 py-1 text-[11px] text-gray-200 font-mono" />
+            <button data-copy-value='${esc(embed)}' class="btn text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1 rounded">Kodu kopyala</button>
+          </div>
+        </div>` : ''}`;
       box.classList.remove('hidden');
-      box.querySelector('[data-copy-value]')?.addEventListener('click', (ev) => {
+      box.querySelectorAll('[data-copy-value]').forEach((el) => el.addEventListener('click', (ev) => {
         navigator.clipboard?.writeText(ev.currentTarget.dataset.copyValue);
-        toast('Bağlantı kopyalandı.', 'ok');
-      });
+        toast('Kopyalandı.', 'ok');
+      }));
       toast('Vaka çalışması oluşturuldu.', 'ok');
     } catch (err) { toast(err.message, 'error'); }
     btn.disabled = false; btn.textContent = old;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCaseStudyData, renderCaseStudyHtml, createCaseStudyShare } from '../../services/growth/caseStudy.js';
+import { buildCaseStudyData, renderCaseStudyHtml, createCaseStudyShare, renderLiftBadgeSvg } from '../../services/growth/caseStudy.js';
 
 const tenant = { id: 't1', name: 'Acme Çiçek', businessType: 'çiçekçi', city: 'İstanbul' };
 const verifiedRun = {
@@ -44,6 +44,15 @@ test('renderCaseStudyHtml: marka + önce/sonra + anlamlılık içerir', () => {
   assert.match(html, /%50/);
   assert.match(html, /anlamlı/);            // significant=true
   assert.match(html, /vaka çalışması/i);
+});
+
+test('renderLiftBadgeSvg: geçerli SVG + önce/sonra + marka içerir', () => {
+  const svg = renderLiftBadgeSvg(buildCaseStudyData(tenant, verifiedRun));
+  assert.match(svg, /^<svg[\s\S]+<\/svg>$/);
+  assert.match(svg, /%10/);
+  assert.match(svg, /%50/);
+  assert.match(svg, /DOĞRULANDI/);
+  assert.match(svg, /image\/svg|xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
 });
 
 test('createCaseStudyShare: VERIFIED boost → token; yoksa error (enjekte prisma)', async () => {
