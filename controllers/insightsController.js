@@ -18,7 +18,8 @@ import { createSharedReport } from '../services/growth/sharedReport.js';
 import { createCaseStudyShare } from '../services/growth/caseStudy.js';
 import { buildTechnicalFixSuggestions, buildTechnicalFixHtml, assembleTechnicalFix } from '../services/content/technicalFix.js';
 import { createWpDraftPost } from '../services/content/wordpressPublisher.js';
-import { isCompleteMetric, summarizeMetricCoverage } from '../services/citation/measurement.js';
+import { isCompleteMetric, summarizeMetricCoverage, latestCompleteMetric } from '../services/citation/measurement.js';
+import { correlateCrawlToCitation } from '../services/attribution/agentAnalytics.js';
 import { weightedVisibility, hasCustomWeights } from '../services/citation/weighting.js';
 import {
   AI_PERFORMANCE_WEIGHTS,
@@ -725,7 +726,16 @@ export async function getAiCrawlers(req, res) {
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
   const days = Number(req.query?.days) || undefined;
   const summary = await getAiCrawlSummary(tenantId, { days });
-  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, ...summary });
+  // Agent Analytics (#3): crawl × atıf korelasyonu — en güncel TAM metrikten byEngine.
+  const metrics = await prisma.citationMetric.findMany({
+    where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 10,
+    select: { score: true, selfMentions: true, scannedAt: true },
+  });
+  const latest = latestCompleteMetric(metrics);
+  const correlation = latest?.selfMentions?.byEngine
+    ? correlateCrawlToCitation(summary.byBot, latest.selfMentions.byEngine)
+    : null;
+  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, ...summary, correlation });
 }
 
 /** GET /api/v1/insights/:tenantId/serp-rank — tracked sorgular için Google SERP rank geçmişi (#Faz 3). */

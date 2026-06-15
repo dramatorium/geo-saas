@@ -3442,6 +3442,23 @@ function aiCrawlersPanelHtml(s) {
     ? topPages.map((p) => `<div class="text-[11px] flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.path)}</span><span class="text-gray-500 shrink-0">${num(p.count)}</span></div>`).join('')
     : '<div class="text-[11px] text-gray-600">—</div>';
   const onDemand = Number(s.onDemandHits) || 0;
+  // Agent Analytics (#3): tarama × atıf korelasyon matrisi.
+  const corr = s.correlation;
+  const corrMeta = {
+    cited: ['✓ tarıyor + alıntılıyor', 'text-emerald-300'],
+    crawled_not_cited: ['⚠ tarıyor, seçmiyor (fırsat)', 'text-amber-300'],
+    cited_not_crawled: ['alıntılıyor, tarama yok', 'text-gray-400'],
+    absent: ['ne tarıyor ne alıntılıyor', 'text-rose-300'],
+  };
+  const corrBlock = (corr && Array.isArray(corr.rows) && corr.rows.length) ? `<div class="mt-4 pt-4 border-t border-white/5">
+      <div class="text-xs font-semibold text-gray-300 mb-1">Tarama → Atıf korelasyonu</div>
+      <div class="text-[10px] text-gray-600 mb-2">AI seni TARIYOR mu × o motorda ALINTILANIYOR musun. "Tarıyor ama seçmiyor" = içerik/otorite fırsatı.</div>
+      <div class="space-y-1">${corr.rows.map((r) => {
+        const m = corrMeta[r.status] || ['', 'text-gray-400'];
+        return `<div class="flex items-center justify-between gap-3 text-[11px]"><span class="text-gray-300">${esc(r.label)}</span><span class="${m[1]} shrink-0">${m[0]}${r.cited ? ` · %${num(r.visibilityPct)}` : ''}</span></div>`;
+      }).join('')}</div>
+      ${corr.topOpportunity ? `<div class="text-[11px] text-amber-300 mt-2">➜ ${esc(corr.topOpportunity.label)} seni tarıyor ama alıntılamıyor — içeriği/otoriteyi güçlendir (şema + kaynak + off-site).</div>` : ''}
+    </div>` : '';
 
   return `<div class="glass rounded-2xl p-5 mb-6 border border-cyan-400/20">
     ${head}
@@ -3466,6 +3483,7 @@ function aiCrawlersPanelHtml(s) {
         <div class="space-y-1">${pageRows}</div>
       </div>
     </div>
+    ${corrBlock}
     <div class="text-[10px] text-gray-600 mt-3">Not: bot kimliği User-Agent beyanıdır (taklit edilebilir) — kesin kanıt değil, gösterge. Ayrıca bu sayı bir <strong class="text-gray-500">alt sınırdır</strong>: önbellek/CDN PHP'yi atladığında o çekimin beacon'ı çalışmaz, gerçek tarama daha yüksek olabilir.${s.sampleCapped ? ` Yüksek hacim: son ${num(total)} çekim üzerinden özetlendi.` : ''}</div>
   </div>`;
 }
