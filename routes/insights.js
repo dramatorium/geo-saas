@@ -24,6 +24,7 @@ import {
   getEntityAudit,
   getSectorBenchmark,
   getHoldout,
+  getRobotsAudit,
   getMetricsCsv,
   createCaseStudyHandler,
   publishTechnicalFix,
@@ -174,6 +175,16 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getHoldout)
+);
+
+// robots.txt AI-bot erişim denetimi (F2): cevap-motoru botları engelli mi.
+router.get(
+  '/:tenantId/robots-audit',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getRobotsAudit)
 );
 
 // CSV export (F1): metrik geçmişini ajans raporlaması için dışa aktar.

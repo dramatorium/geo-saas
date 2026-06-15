@@ -45,6 +45,7 @@ import { assembleEntityAudit } from '../services/seo/entityAudit.js';
 import { buildSectorBenchmark } from '../services/insights/sectorBenchmark.js';
 import { buildHoldoutAnalysis } from '../services/boost/holdout.js';
 import { buildMetricsCsv } from '../services/insights/csvExport.js';
+import { auditTenantRobots } from '../services/seo/robotsAudit.js';
 import { buildCompetitorSeoComparison } from '../services/seo/competitorAudit.js';
 import env from '../config/env.js';
 
@@ -883,6 +884,13 @@ export async function getSectorBenchmark(req, res) {
 export async function getHoldout(req, res) {
   const { tenantId } = req.params;
   const result = await buildHoldoutAnalysis(tenantId);
+  res.status(200).json({ error: false, ...result });
+}
+
+/** GET /api/v1/insights/:tenantId/robots-audit — robots.txt AI-bot erişim denetimi (F2). */
+export async function getRobotsAudit(req, res) {
+  const { tenantId } = req.params;
+  const result = await auditTenantRobots(tenantId);
   res.status(200).json({ error: false, ...result });
 }
 

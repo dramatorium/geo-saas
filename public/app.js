@@ -2965,6 +2965,7 @@ async function renderTenant(id) {
       <div id="technicalCrawlPanel"></div>
       <div id="competitorSeoPanel"></div>
       <div id="entityAuditPanel"></div>
+      <div id="robotsAuditPanel"></div>
     </div>
 
     <div class="tenant-tab hidden" data-tab-panel="content">
@@ -3105,6 +3106,7 @@ async function renderTenant(id) {
   loadTechnicalCrawlPanel(id);
   loadCompetitorSeoPanel(id);
   loadEntityAuditPanel(id);
+  loadRobotsAuditPanel(id);
   loadBoostHistory(id);
   // AI-kaynaklı trafik atfı: yerel/hızlı ama panel render'ını bloklamasın diye tembel yükle.
   loadAiTrafficPanel(id);
@@ -3866,6 +3868,37 @@ async function loadEntityAuditPanel(id) {
   try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/entity-audit`); }
   catch { host.innerHTML = ''; return; }
   host.innerHTML = entityAuditPanelHtml(s);
+}
+
+// F2 — robots.txt AI-bot erişim denetimi: cevap-motoru botları engelliysen görünmezsin.
+function robotsAuditPanelHtml(s) {
+  if (!s || s.skipped || s.robotsFound === undefined) return '';
+  const issue = s.hasIssue;
+  if (!s.robotsFound) {
+    return `<section class="glass rounded-2xl p-4 mb-6 border border-emerald-400/15">
+      <div class="text-sm font-semibold text-white">robots.txt — AI erişimi <span class="text-emerald-300 text-[11px]">✓ açık</span></div>
+      <div class="text-xs text-gray-500 mt-1">robots.txt yok/boş → tüm AI botlarına açık (sorun yok).</div>
+    </section>`;
+  }
+  return `<section class="glass rounded-2xl p-5 mb-6 border ${issue ? 'border-rose-400/25' : 'border-emerald-400/15'}">
+    <div class="flex items-start justify-between gap-3 mb-1">
+      <div>
+        <div class="text-sm font-semibold ${issue ? 'text-rose-200' : 'text-white'}">robots.txt — AI erişimi ${issue ? '⚠️ engel var' : '✓ açık'}</div>
+        <div class="text-xs text-gray-500 mt-1">AI tarayıcıları (GPTBot/PerplexityBot/Google-Extended…) sayfanı çekemezse AI'da görünemezsin.</div>
+      </div>
+    </div>
+    ${issue ? `<div class="text-xs text-rose-200/90 mt-1">Engellenen cevap-motoru botları: <b>${s.blocked.filter((b) => b.critical).map((b) => esc(b.label)).join(', ')}</b></div>
+      <div class="text-[11px] text-gray-400 mt-1">${esc((s.recommendations || [])[0] || '')}</div>`
+    : `<div class="text-[11px] text-gray-500 mt-1">Cevap-motoru AI botlarına tam-blok yok. ${(s.blocked || []).length ? `(Yalnız eğitim botları engelli: ${s.blocked.map((b) => esc(b.label)).join(', ')} — bu senin tercihin olabilir.)` : ''}</div>`}
+  </section>`;
+}
+async function loadRobotsAuditPanel(id) {
+  const host = $('#robotsAuditPanel');
+  if (!host) return;
+  let s;
+  try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/robots-audit`); }
+  catch { host.innerHTML = ''; return; }
+  host.innerHTML = robotsAuditPanelHtml(s);
 }
 
 function performanceMetric(label, value, hint) {
