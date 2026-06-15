@@ -110,6 +110,28 @@ const SCHEMA = {
     min: 5,
     max: 60 * 24,
   },
+  // --- Sahte/geçici e-posta savunması (kayıt guard'ı) ---
+  // Bilinen tek-kullanımlık e-posta domainlerini kayıtta reddet (mailinator/yopmail…).
+  BLOCK_DISPOSABLE_EMAILS: {
+    type: 'enum',
+    required: false,
+    default: 'true',
+    values: ['true', 'false'],
+  },
+  // Ek yasaklı domainler (virgülle ayrılmış) — kendi kara listeni ekle.
+  EXTRA_BLOCKED_EMAIL_DOMAINS: {
+    type: 'string',
+    required: false,
+    default: '',
+  },
+  // Kayıtta domain MX kaydını doğrula (mail alabiliyor mu). DNS gerektirir → VARSAYILAN
+  // KAPALI (geçici DNS hatasında fail-open; açmak istersen 'true').
+  REQUIRE_EMAIL_MX: {
+    type: 'enum',
+    required: false,
+    default: 'false',
+    values: ['true', 'false'],
+  },
   // Operasyonel /deep health endpoint'i için paylaşılan gizli token. Boşsa token
   // erişimi kapalıdır ve /deep yalnız ADMIN JWT ile görülebilir (asla public
   // değil). Ops monitör/script'leri X-Health-Token başlığıyla bunu gönderir.

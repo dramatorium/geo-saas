@@ -1,0 +1,55 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  isValidEmailFormat, isDisposableEmail, hasMxRecord, validateRegistrationEmail, emailDomain,
+} from '../../services/auth/emailGuard.js';
+
+test('isValidEmailFormat: şekil kontrolü', () => {
+  assert.equal(isValidEmailFormat('user@example.com'), true);
+  assert.equal(isValidEmailFormat('a.b+tag@sub.example.co.uk'), true);
+  assert.equal(isValidEmailFormat('notanemail'), false);   // @ yok
+  assert.equal(isValidEmailFormat('a@b'), false);          // TLD/nokta yok
+  assert.equal(isValidEmailFormat('a b@c.com'), false);    // boşluk
+  assert.equal(isValidEmailFormat(''), false);
+  assert.equal(isValidEmailFormat(`${'x'.repeat(250)}@example.com`), false); // >254
+});
+
+test('emailDomain: domaini ayıklar (lowercase)', () => {
+  assert.equal(emailDomain('User@Example.COM'), 'example.com');
+  assert.equal(emailDomain('bad'), '');
+});
+
+test('isDisposableEmail: bilinen geçici + alt-domain + ek liste; meşru reddetmez', () => {
+  assert.equal(isDisposableEmail('x@mailinator.com'), true);
+  assert.equal(isDisposableEmail('x@foo.mailinator.com'), true);   // alt-domain suffix
+  assert.equal(isDisposableEmail('x@yopmail.com'), true);
+  assert.equal(isDisposableEmail('x@10minutemail.com'), true);
+  assert.equal(isDisposableEmail('x@gmail.com'), false);           // meşru
+  assert.equal(isDisposableEmail('x@sirket.com.tr'), false);
+  assert.equal(isDisposableEmail('x@kotu.test', ['kotu.test']), true); // ek liste
+});
+
+test('validateRegistrationEmail: format → disposable → ok', async () => {
+  assert.equal((await validateRegistrationEmail('notanemail')).code, 'EMAIL_INVALID');
+  assert.equal((await validateRegistrationEmail('x@mailinator.com')).code, 'EMAIL_DISPOSABLE');
+  assert.equal((await validateRegistrationEmail('real@gmail.com')).ok, true);
+  // blockDisposable kapalıyken disposable geçer
+  assert.equal((await validateRegistrationEmail('x@mailinator.com', { blockDisposable: false })).ok, true);
+});
+
+test('hasMxRecord: enjekte resolveMx — kayıt var/yok/geçici hata (fail-open)', async () => {
+  assert.equal(await hasMxRecord('example.com', { resolveMx: async () => [{ exchange: 'mx.example.com', priority: 10 }] }), true);
+  const nx = async () => { const e = new Error('not found'); e.code = 'ENOTFOUND'; throw e; };
+  assert.equal(await hasMxRecord('yokdomain.test', { resolveMx: nx }), false);
+  const transient = async () => { const e = new Error('timeout'); e.code = 'ETIMEOUT'; throw e; };
+  assert.equal(await hasMxRecord('example.com', { resolveMx: transient }), true); // fail-open
+});
+
+test('validateRegistrationEmail: requireMx → MX yoksa EMAIL_NO_MX', async () => {
+  const nx = async () => { const e = new Error('nx'); e.code = 'ENOTFOUND'; throw e; };
+  const r = await validateRegistrationEmail('user@yokdomain.test', { requireMx: true, resolveMx: nx });
+  assert.equal(r.code, 'EMAIL_NO_MX');
+  const okMx = async () => [{ exchange: 'mx', priority: 1 }];
+  const r2 = await validateRegistrationEmail('user@realdomain.com', { requireMx: true, resolveMx: okMx });
+  assert.equal(r2.ok, true);
+});

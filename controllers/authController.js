@@ -17,6 +17,7 @@ import {
 } from '../services/auth/refreshTokens.js';
 import { sendEmail } from '../services/mailer.js';
 import { issueWorkspaceInvite, findValidInvite, claimInvite } from '../services/auth/workspaceInvites.js';
+import { validateRegistrationEmail } from '../services/auth/emailGuard.js';
 import logger from '../services/logger.js';
 
 function normalizeEmail(value) {
@@ -251,6 +252,15 @@ export async function register(req, res) {
   if (!email || !validatePassword(password)) {
     throw new AppError('email ve en az 8 karakter password gerekli.', 400);
   }
+
+  // Sahte/geçici e-posta savunması: format + disposable domain + (ops.) MX.
+  // E-posta DOĞRULAMA akışının üstüne ek katman (junk hesap + free-kredi suistimali).
+  const emailCheck = await validateRegistrationEmail(email, {
+    blockDisposable: env.BLOCK_DISPOSABLE_EMAILS === 'true',
+    extraBlocked: env.EXTRA_BLOCKED_EMAIL_DOMAINS ? env.EXTRA_BLOCKED_EMAIL_DOMAINS.split(',') : [],
+    requireMx: env.REQUIRE_EMAIL_MX === 'true',
+  });
+  if (!emailCheck.ok) throw new AppError(emailCheck.message, 400, { code: emailCheck.code });
 
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (existing) throw new AppError('Bu email zaten kayıtlı.', 409);
