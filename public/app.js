@@ -124,6 +124,7 @@ const $ = (sel) => document.querySelector(sel);
 const view = () => $('#view');
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function pct(v) { return typeof v === 'number' ? `%${Math.round(v)}` : '—'; }
+function num(v) { return Math.round(Number(v) || 0).toLocaleString('tr-TR'); }
 function aiPerformanceScore(visibility, readiness, trust, weights = {}) {
   if (typeof visibility !== 'number' || typeof readiness !== 'number') return null;
   const clamp = (value) => Math.min(100, Math.max(0, Number(value) || 0));
@@ -3281,9 +3282,7 @@ const GSC_SEV = {
 // "AI'dan gelen trafik" paneli (ChatGPT/Perplexity/Gemini… → ziyaret = gelir kanıtı).
 function aiTrafficPanelHtml(s) {
   const total = Number(s?.totalHits) || 0;
-  const windowDays = s?.windowDays || 30;
-  const num = (v) => Math.round(Number(v) || 0).toLocaleString('tr-TR');
-  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+  const windowDays = s?.windowDays || 30;  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
       <div class="text-sm font-semibold text-white">🤖 AI'dan gelen trafik <span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
       ${total && s?.lastHitAt ? `<span class="text-[11px] text-gray-500">son ziyaret: ${dateTR(s.lastHitAt)}</span>` : ''}
     </div>`;
@@ -3477,9 +3476,7 @@ const CRAWLER_CATEGORY_TR = {
 
 function aiCrawlersPanelHtml(s) {
   const total = Number(s?.totalHits) || 0;
-  const windowDays = s?.windowDays || 30;
-  const num = (v) => Math.round(Number(v) || 0).toLocaleString('tr-TR');
-  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+  const windowDays = s?.windowDays || 30;  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
       <div class="text-sm font-semibold text-white">🕷️ AI tarayıcıları <span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
       ${total && s?.lastHitAt ? `<span class="text-[11px] text-gray-500">son tarama: ${dateTR(s.lastHitAt)}</span>` : ''}
     </div>`;
