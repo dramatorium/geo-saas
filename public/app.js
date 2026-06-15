@@ -2838,6 +2838,7 @@ async function renderTenant(id) {
       <div class="flex items-center gap-2 flex-wrap">
         <a href="/tenant/${esc(id)}/queries" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Sorguları yönet</a>
         <button id="sharedReportBtn" class="btn bg-fuchsia-500/10 hover:bg-fuchsia-500/20 border border-fuchsia-400/20 text-fuchsia-200 text-sm px-4 py-2 rounded-lg" title="Tek tık: paylaşılabilir GEO+SEO sağlık raporu (login'siz link)">📄 Paylaşılabilir rapor</button>
+        <button id="csvExportBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 text-sm px-4 py-2 rounded-lg" title="Metrik geçmişini CSV indir (ajans raporlaması)">⬇ CSV indir</button>
         <button id="scanBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Atıf taraması başlat</button>
       </div>
     </div>
@@ -3012,6 +3013,26 @@ async function renderTenant(id) {
         toast('Bağlantı kopyalandı.', 'ok');
       });
       toast('Paylaşılabilir rapor oluşturuldu.', 'ok');
+    } catch (err) { toast(err.message, 'error'); }
+    btn.disabled = false; btn.textContent = old;
+  };
+
+  // CSV export (F1): authed fetch → blob indirme (api() JSON döner; burada ham text gerekir).
+  const csvBtn = $('#csvExportBtn');
+  if (csvBtn) csvBtn.onclick = async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; const old = btn.textContent; btn.textContent = 'Hazırlanıyor…';
+    try {
+      const r = await fetch(`/api/v1/insights/${encodeURIComponent(id)}/export`, {
+        headers: store.token ? { Authorization: `Bearer ${store.token}` } : {},
+      });
+      if (!r.ok) throw new Error(`İndirme başarısız (${r.status})`);
+      const blob = await r.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `geo-export-${id}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(a.href);
+      toast('CSV indirildi.', 'ok');
     } catch (err) { toast(err.message, 'error'); }
     btn.disabled = false; btn.textContent = old;
   };

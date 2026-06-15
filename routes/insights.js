@@ -24,6 +24,7 @@ import {
   getEntityAudit,
   getSectorBenchmark,
   getHoldout,
+  getMetricsCsv,
   createCaseStudyHandler,
   publishTechnicalFix,
   getWordpress,
@@ -173,6 +174,16 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getHoldout)
+);
+
+// CSV export (F1): metrik geçmişini ajans raporlaması için dışa aktar.
+router.get(
+  '/:tenantId/export',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getMetricsCsv)
 );
 
 // Taramayı şimdi çalıştır (ADMIN — siteyi tarar; ücretsiz ama sınırlı).

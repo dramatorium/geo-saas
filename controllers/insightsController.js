@@ -44,6 +44,7 @@ import { crawlTenantSite, crawlCompetitorSite, getTechnicalCrawlHistory, getComp
 import { assembleEntityAudit } from '../services/seo/entityAudit.js';
 import { buildSectorBenchmark } from '../services/insights/sectorBenchmark.js';
 import { buildHoldoutAnalysis } from '../services/boost/holdout.js';
+import { buildMetricsCsv } from '../services/insights/csvExport.js';
 import { buildCompetitorSeoComparison } from '../services/seo/competitorAudit.js';
 import env from '../config/env.js';
 
@@ -883,6 +884,20 @@ export async function getHoldout(req, res) {
   const { tenantId } = req.params;
   const result = await buildHoldoutAnalysis(tenantId);
   res.status(200).json({ error: false, ...result });
+}
+
+/** GET /api/v1/insights/:tenantId/export — metrik geçmişi CSV (ajans raporlaması). */
+export async function getMetricsCsv(req, res) {
+  const { tenantId } = req.params;
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true } });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+  const metrics = await prisma.citationMetric.findMany({
+    where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 200,
+    select: { score: true, selfMentions: true, scannedAt: true },
+  });
+  const csv = buildMetricsCsv(metrics);
+  const safeName = String(tenant.name || tenantId).replace(/[^a-z0-9]+/gi, '-').slice(0, 40) || 'tenant';
+  res.type('text/csv; charset=utf-8').set('Content-Disposition', `attachment; filename="geo-${safeName}.csv"`).send(csv);
 }
 
 /**
