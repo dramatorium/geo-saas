@@ -3459,6 +3459,13 @@ function aiCrawlersPanelHtml(s) {
       }).join('')}</div>
       ${corr.topOpportunity ? `<div class="text-[11px] text-amber-300 mt-2">➜ ${esc(corr.topOpportunity.label)} seni tarıyor ama alıntılamıyor — içeriği/otoriteyi güçlendir (şema + kaynak + off-site).</div>` : ''}
     </div>` : '';
+  // G5 — eğitim-botu & Pay-Per-Crawl advisory.
+  const adv = s.crawlerAdvisory;
+  const advBlock = (adv && adv.hasTraining) ? `<div class="mt-4 pt-4 border-t border-white/5">
+      <div class="text-xs font-semibold text-gray-300 mb-1">Eğitim botları & Pay-Per-Crawl</div>
+      <div class="text-[11px] text-gray-400 mb-2">${adv.trainingBots.slice(0, 6).map((b) => `${esc(b.label)} (${num(b.count)})`).join(', ')} içeriğini eğitim için tarıyor. Seçenekler:</div>
+      <div class="space-y-1">${adv.options.map((o) => `<div class="text-[11px]"><span class="text-cyan-300">${esc(o.label)}:</span> <span class="text-gray-500">${esc(o.text)}</span></div>`).join('')}</div>
+    </div>` : '';
 
   return `<div class="glass rounded-2xl p-5 mb-6 border border-cyan-400/20">
     ${head}
@@ -3484,6 +3491,7 @@ function aiCrawlersPanelHtml(s) {
       </div>
     </div>
     ${corrBlock}
+    ${advBlock}
     <div class="text-[10px] text-gray-600 mt-3">Not: bot kimliği User-Agent beyanıdır (taklit edilebilir) — kesin kanıt değil, gösterge. Ayrıca bu sayı bir <strong class="text-gray-500">alt sınırdır</strong>: önbellek/CDN PHP'yi atladığında o çekimin beacon'ı çalışmaz, gerçek tarama daha yüksek olabilir.${s.sampleCapped ? ` Yüksek hacim: son ${num(total)} çekim üzerinden özetlendi.` : ''}</div>
   </div>`;
 }

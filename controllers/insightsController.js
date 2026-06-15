@@ -20,6 +20,7 @@ import { buildTechnicalFixSuggestions, buildTechnicalFixHtml, assembleTechnicalF
 import { createWpDraftPost } from '../services/content/wordpressPublisher.js';
 import { isCompleteMetric, summarizeMetricCoverage, latestCompleteMetric } from '../services/citation/measurement.js';
 import { correlateCrawlToCitation } from '../services/attribution/agentAnalytics.js';
+import { buildCrawlerAdvisory } from '../services/attribution/crawlerAdvisory.js';
 import { weightedVisibility, hasCustomWeights } from '../services/citation/weighting.js';
 import {
   AI_PERFORMANCE_WEIGHTS,
@@ -735,7 +736,9 @@ export async function getAiCrawlers(req, res) {
   const correlation = latest?.selfMentions?.byEngine
     ? correlateCrawlToCitation(summary.byBot, latest.selfMentions.byEngine)
     : null;
-  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, ...summary, correlation });
+  // G5 — eğitim-botu & Pay-Per-Crawl advisory (crawl verisinden).
+  const crawlerAdvisory = buildCrawlerAdvisory(summary.byBot);
+  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, ...summary, correlation, crawlerAdvisory });
 }
 
 /** GET /api/v1/insights/:tenantId/serp-rank — tracked sorgular için Google SERP rank geçmişi (#Faz 3). */
