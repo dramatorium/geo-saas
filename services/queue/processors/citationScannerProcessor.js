@@ -10,9 +10,10 @@ import { safeGet } from '../../ssrfGuard.js';
 import prisma from '../../db/prisma.js';
 import { runBrandScan } from '../../citation/engines/index.js';
 import { confidenceFromRuns } from '../../citation/confidence.js';
-import { incompleteMeasurementEngines } from '../../citation/measurement.js';
+import { incompleteMeasurementEngines, latestCompleteMetric } from '../../citation/measurement.js';
 import { buildSourceCoverage, sanitizeSources } from '../../citation/sourceGap.js';
-import { buildFactSet } from '../../citation/factCheck.js';
+import { buildFactSet, summarizeFactuality } from '../../citation/factCheck.js';
+import { buildVisibilityAlerts } from '../../citation/visibilityAlerts.js';
 import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { detectLocation } from '../../analytics/discoveryEngine.js';
 import { persistCitationMeasurement } from '../../analytics/benchmarking.js';
@@ -294,6 +295,14 @@ export async function processCitationScan(job) {
   // oranına Wilson %95 güven aralığı (scoreLow..scoreHigh) ekle (#4 metodoloji).
   const confidence = confidenceFromRuns(visible, total);
 
+  // D4 — alarm için ÖNCEKİ tam metrik (bu tarama "latest" olmadan önce).
+  const priorComplete = latestCompleteMetric(
+    await prisma.citationMetric.findMany({
+      where: { tenantId }, orderBy: { scannedAt: 'desc' }, take: 10,
+      select: { score: true, scannedAt: true, selfMentions: true },
+    }),
+  );
+
   await persistCitationMeasurement({
     tenantId,
     competitorMentions: competitorTally,
@@ -322,6 +331,24 @@ export async function processCitationScan(job) {
     if (!consumed.ok) {
       throw new Error(`citation kullanım rezervasyonu tüketilemedi (${job.data.usageReservationId})`);
     }
+  }
+
+  // D4 — düşüş / rakip-geçiş / halüsinasyon alarmı → AnomalyLog (panel + portföy + e-posta).
+  // Best-effort + 24sa dedupe (aynı açıklama spam'lenmez); taramayı ASLA bozmaz.
+  try {
+    const alerts = buildVisibilityAlerts({
+      latest: { score, visibilityRate: total ? visible / total : 0, totalRuns: total, competitorMentions: competitorTally },
+      previous: priorComplete,
+      factuality: summarizeFactuality(runs),
+    });
+    for (const a of alerts) {
+      const recent = await prisma.anomalyLog.findFirst({
+        where: { tenantId, resolved: false, description: a.description, createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+      });
+      if (!recent) await prisma.anomalyLog.create({ data: { tenantId, severity: a.severity, description: a.description } });
+    }
+  } catch (err) {
+    logger.warn('[citation] görünürlük alarmı yazılamadı (atlandı)', { tenantId, error: err.message });
   }
 
   logger.info(`[citation] tarama bitti — skor %${score}`, {
