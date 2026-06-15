@@ -264,8 +264,10 @@ export function detectBrand({ answer, sources = [], brand }) {
   // C2 — yanıt-içi konum (rakiplere göre sıra) + marka çevresi duygusu (heuristik).
   const position = computePosition(answerTokens, names, brand.competitors || []);
   const sentiment = mentioned ? mentionSentiment(answer, names) : null;
+  // G1 — rakip-başına duygu: AI rakipleri nasıl anlatıyor (senden daha olumlu mu?).
+  const competitorSentiment = competitorsFound.map((c) => ({ name: c, sentiment: mentionSentiment(answer, [c]) }));
 
-  return { cited, mentioned, competitorsFound, position, sentiment };
+  return { cited, mentioned, competitorsFound, position, sentiment, competitorSentiment };
 }
 
 export default { detectBrand };

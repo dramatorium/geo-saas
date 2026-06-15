@@ -26,6 +26,7 @@ export function summarizeAnswerQuality(runs = []) {
   let sentimentMeasured = 0;
   let measured = 0;
   let sample = null; // negatif/olumlu bir anlatım örneği (sorgu + motor + duygu)
+  const compTally = new Map(); // G1 — rakip-başına duygu
 
   for (const run of list) {
     if (!isVisible(run)) continue;
@@ -43,7 +44,25 @@ export function summarizeAnswerQuality(runs = []) {
         sample = { query: run.query, engine: run.engineLabel || run.engineId || null, sentiment: run.sentiment };
       }
     }
+    // G1 — rakiplerin duygusu (AI rakibi nasıl anlatıyor).
+    for (const cs of Array.isArray(run.competitorSentiment) ? run.competitorSentiment : []) {
+      const name = cs && cs.name;
+      if (!name) continue;
+      const cur = compTally.get(name) || { name, positive: 0, neutral: 0, negative: 0, total: 0 };
+      if (cs.sentiment === 'positive' || cs.sentiment === 'neutral' || cs.sentiment === 'negative') {
+        cur[cs.sentiment] += 1;
+        cur.total += 1;
+      }
+      compTally.set(name, cur);
+    }
   }
+
+  // Rakip duygu özeti + "rakip senden daha olumlu" açığı (markanın olumlusundan fazla olumlu).
+  const competitorSentiment = [...compTally.values()]
+    .filter((c) => c.total > 0)
+    .sort((a, b) => b.positive - a.positive || b.total - a.total)
+    .slice(0, 5);
+  const competitorEdge = competitorSentiment.find((c) => c.positive > sentiment.positive) || null;
 
   const avgPosition = positions.length
     ? Math.round((positions.reduce((a, b) => a + b, 0) / positions.length) * 10) / 10
@@ -61,6 +80,8 @@ export function summarizeAnswerQuality(runs = []) {
     sentiment: { ...sentiment, measured: sentimentMeasured, dominant },
     negativeAlarm: sentiment.negative > 0,
     sample,
+    competitorSentiment,        // G1 — rakip-başına duygu kırılımı
+    competitorEdge,             // G1 — AI'ın senden daha olumlu anlattığı rakip (varsa)
     source: 'heuristic',
   };
 }

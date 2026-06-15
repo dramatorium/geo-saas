@@ -85,6 +85,7 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines, 
             competitorsFound: r.competitorsFound,
             position: r.position ?? null,   // C2 — yanıttaki sıra (rakiplere göre)
             sentiment: r.sentiment ?? null, // C2 — marka çevresi duygusu (heuristik)
+            competitorSentiment: Array.isArray(r.competitorSentiment) ? r.competitorSentiment : [], // G1
             factFlags,                      // D1 — olgusal tutarsızlık bayrakları
             sources: storedSources,
           });

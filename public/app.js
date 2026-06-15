@@ -3979,6 +3979,10 @@ function answerQualityPanel(aq) {
         </div></div>` : ''}
     </div>
     ${aq.sample ? `<div class="mt-3 text-[11px] ${sentColor[aq.sample.sentiment] || 'text-gray-400'}">${aq.negativeAlarm ? '⚠️ ' : ''}AI seni şöyle anlatıyor: "${esc(aq.sample.query)}"${aq.sample.engine ? ` (${esc(aq.sample.engine)})` : ''} → ${esc(sentLabel[aq.sample.sentiment] || aq.sample.sentiment)}</div>` : ''}
+    ${(Array.isArray(aq.competitorSentiment) && aq.competitorSentiment.length) ? `<div class="mt-3 pt-3 border-t border-white/5">
+      ${aq.competitorEdge ? `<div class="text-[11px] text-amber-300 mb-2">⚠️ AI rakibini senden daha olumlu anlatıyor: <strong>${esc(aq.competitorEdge.name)}</strong> (▲${num(aq.competitorEdge.positive)} vs sen ▲${num(s.positive || 0)})</div>` : '<div class="text-[10px] uppercase tracking-wide text-gray-500 mb-1">AI rakipleri nasıl anlatıyor</div>'}
+      <div class="space-y-1">${aq.competitorSentiment.map((c) => `<div class="flex items-center justify-between gap-3 text-[11px]"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="shrink-0"><span class="text-emerald-300">▲${num(c.positive)}</span> <span class="text-gray-500">●${num(c.neutral)}</span> <span class="text-rose-300">▼${num(c.negative)}</span></span></div>`).join('')}</div>
+    </div>` : ''}
     <div class="text-[10px] text-gray-600 mt-2">Duygu sözlük-tabanlı tahmindir (negasyonu tam çözmez); yön gösterir, kesin değildir.</div>
   </section>`;
 }

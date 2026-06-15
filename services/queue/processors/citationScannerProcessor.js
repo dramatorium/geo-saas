@@ -73,6 +73,7 @@ export function compactCitationRuns(engineRuns) {
     competitors: r.competitorsFound,
     position: r.position ?? null,                                 // C2 — yanıttaki sıra
     sentiment: r.sentiment ?? null,                               // C2 — marka çevresi duygusu
+    competitorSentiment: Array.isArray(r.competitorSentiment) ? r.competitorSentiment : [], // G1
     factFlags: Array.isArray(r.factFlags) ? r.factFlags : [],     // D1 — olgusal tutarsızlık
     sources: sanitizeSources(r.sources),
   }));
