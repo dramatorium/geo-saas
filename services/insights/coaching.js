@@ -4,6 +4,7 @@ import { buildOffSiteStrategy } from '../citation/offSiteSources.js';
 import { buildVolumeIndex, estimateVolume, rankQueriesByRoi } from './queryVolume.js';
 import { summarizeAnswerQuality } from '../citation/answerQuality.js';
 import { summarizeFactuality } from '../citation/factCheck.js';
+import { analyzeFanOutCoverage } from '../citation/queryFanOut.js';
 import { buildFunnelBreakdown } from '../citation/queryFunnel.js';
 import { buildCtrOpportunities } from '../gsc/opportunity.js';
 
@@ -174,6 +175,20 @@ export function buildCitationCoaching({
     failingQueries.map((item) => ({ query: item.query, visibilityRate: item.visibilityRate })),
     volumeIndex,
   ).filter((item) => item.estVolume != null).slice(0, 6);
+  // D2 — query fan-out: en zayıf sorgunun alt-sorularını çıkar + markanın bilinen
+  // içeriği (FAQ + hizmetler + tracked) bunları kapsıyor mu (alt-soru içerik boşluğu).
+  const fanOutCorpus = [
+    asArray(tenant?.faqItems).map((f) => `${f?.question || ''} ${f?.answer || ''}`).join(' '),
+    asArray(tenant?.services).map((s) => `${s?.name || ''} ${s?.description || ''}`).join(' '),
+    asArray(tenant?.trackedQueries).join(' '),
+    winningQueries.map((w) => w.query).join(' '),
+  ].filter(Boolean).join(' ');
+  const fanOut = failingQueries.length
+    ? analyzeFanOutCoverage(failingQueries[0].query, fanOutCorpus, {
+        sector: tenant?.businessType || asArray(tenant?.industryKeywords)[0] || '',
+        city: tenant?.city || '',
+      })
+    : null;
   const reasons = [];
   const actions = [];
 
@@ -505,6 +520,8 @@ export function buildCitationCoaching({
     answerQuality: summarizeAnswerQuality(Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : []),
     // D1 — olgusal doğruluk: AI seni yanlış mı anlatıyor (doğrulanmış veriyle çelişki).
     factuality: summarizeFactuality(Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : []),
+    // D2 — en zayıf sorgunun fan-out alt-soru kapsaması (içerik boşluğu).
+    fanOut,
     funnel,
     googleOpportunity,
   };

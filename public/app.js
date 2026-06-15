@@ -3915,6 +3915,29 @@ function offSitePanel(strategy) {
   </section>`;
 }
 
+// D2 — query fan-out: AI'ın sorguyu böldüğü alt-soruları + içerik kapsamanı göster.
+function fanOutPanel(fo) {
+  if (!fo || !Array.isArray(fo.fanOut) || !fo.fanOut.length) return '';
+  const pct = Math.round((Number(fo.coverageRate) || 0) * 100);
+  const badge = pct >= 60 ? 'bg-emerald-500/10 text-emerald-300' : pct >= 30 ? 'bg-amber-500/10 text-amber-300' : 'bg-rose-500/10 text-rose-300';
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-sky-400/15">
+    <div class="flex items-start justify-between gap-3 mb-2">
+      <div>
+        <div class="text-sm font-semibold text-white">Alt-soru kapsaması <span class="text-[11px] text-gray-500 font-normal">· query fan-out</span></div>
+        <div class="text-xs text-gray-500 mt-1">AI, "${esc(fo.query)}" sorgusunu şu alt-sorulara böler; cevabı bu niyet ağından kurar. Kapsamadığın alt-sorular = içerik boşluğu.</div>
+      </div>
+      <span class="text-[11px] rounded ${badge} px-2 py-1 whitespace-nowrap shrink-0">%${pct} kapsama</span>
+    </div>
+    <div class="space-y-1">
+      ${fo.fanOut.map((f) => `<div class="flex items-center gap-2 text-xs">
+        <span class="${f.covered ? 'text-emerald-300' : 'text-gray-600'} shrink-0">${f.covered ? '✓' : '○'}</span>
+        <span class="${f.covered ? 'text-gray-300' : 'text-gray-400'}">${esc(f.question)}</span>
+      </div>`).join('')}
+    </div>
+    <div class="text-[10px] text-gray-600 mt-2">Kapsama bilinen içeriğine (FAQ + hizmetler) göredir; "○" alt-soruları bir H2/FAQ ile cevapla (içerik taslağı üretebilirsin).</div>
+  </section>`;
+}
+
 // D1 — olgusal doğruluk: AI iddialarını doğrulanmış veriyle kıyasla (yanlış-anlatım alarmı).
 function factualityPanel(f) {
   if (!f || !f.measuredRuns) return '';
@@ -4279,7 +4302,7 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${factualityPanel(coaching.factuality)}${answerQualityPanel(coaching.answerQuality)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
+  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${factualityPanel(coaching.factuality)}${answerQualityPanel(coaching.answerQuality)}${fanOutPanel(coaching.fanOut)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
