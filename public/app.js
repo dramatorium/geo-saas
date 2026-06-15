@@ -2924,6 +2924,7 @@ async function renderTenant(id) {
       ${pilotPanel(pilotReport)}
       ${sovPanel(insights)}
       <div id="sectorBenchmarkPanel"></div>
+      <div id="holdoutPanel"></div>
       <div id="aiTrafficPanel"></div>
       <div id="aiCrawlersPanel"></div>
       ${visibilityTimelinePanel(insights?.timeline)}
@@ -3081,6 +3082,7 @@ async function renderTenant(id) {
   // AI-kaynaklı trafik atfı: yerel/hızlı ama panel render'ını bloklamasın diye tembel yükle.
   loadAiTrafficPanel(id);
   loadSectorBenchmarkPanel(id);
+  loadHoldoutPanel(id);
   loadAiCrawlersPanel(id);
 }
 
@@ -3398,6 +3400,43 @@ async function loadSectorBenchmarkPanel(id) {
   try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/sector-benchmark`); }
   catch { host.innerHTML = ''; return; }
   host.innerHTML = sectorBenchmarkPanelHtml(s);
+}
+
+// Moat — holdout/kontrol grubu: boost'lanan vs boost'lanmayan sorgu diff-in-diff (nedensellik).
+function holdoutPanelHtml(s) {
+  if (!s || !s.available) return '';
+  const v = s.verdict;
+  const meta = {
+    causal: ['✓ Nedensel kanıt', 'text-emerald-300', 'border-emerald-400/25'],
+    trend: ['Genel trend (boost\'a izole edilemiyor)', 'text-amber-300', 'border-amber-400/20'],
+    flat: ['Anlamlı fark yok', 'text-gray-400', 'border-white/10'],
+    insufficient: ['Yeterli ölçülen sorgu yok', 'text-gray-500', 'border-white/10'],
+  }[v] || ['—', 'text-gray-400', 'border-white/10'];
+  const did = s.diffInDiff;
+  const line = v === 'causal'
+    ? `Boost'lanan sorgular kontrol grubundan <b>+${num(did)} puan</b> daha çok arttı → artış boost'tan kaynaklanıyor (genel trend değil).`
+    : v === 'trend'
+      ? `Boost'lanan sorgular arttı (+${num(s.treatmentDeltaPct)}) ama kontrol grubu da arttı (+${num(s.controlDeltaPct)}); fark sadece ${num(did)} puan → boost etkisi izole edilemiyor (dürüst).`
+      : `Boost'lanan +${num(s.treatmentDeltaPct)} puan, kontrol +${num(s.controlDeltaPct)} puan.`;
+  return `<section class="glass rounded-2xl p-5 mb-6 border ${meta[2]}">
+    <div class="flex items-start justify-between gap-3 mb-1">
+      <div>
+        <div class="text-sm font-semibold ${meta[0] && v === 'causal' ? 'text-emerald-200' : 'text-white'}">Holdout / kontrol grubu <span class="text-[11px] text-gray-500 font-normal">· nedensellik (diff-in-diff)</span></div>
+        <div class="text-xs text-gray-500 mt-1">Boost'lanan ${num(s.treatmentCount)} sorgu vs boost'lanmayan ${num(s.controlCount)} kontrol sorgusu — önce/sonra artış farkı.</div>
+      </div>
+      <span class="text-[11px] rounded px-2 py-1 whitespace-nowrap shrink-0 ${meta[1]} bg-white/5">${meta[0]}</span>
+    </div>
+    <div class="text-xs ${meta[1]} mt-2">${line}</div>
+    <div class="text-[10px] text-gray-600 mt-2">Korelasyon değil nedensellik: kontrol grubu olmadan "boost mu yoksa genel trend mi" ayrılamaz. Bu kıyas onu ayırır.</div>
+  </section>`;
+}
+async function loadHoldoutPanel(id) {
+  const host = $('#holdoutPanel');
+  if (!host) return;
+  let s;
+  try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/holdout`); }
+  catch { host.innerHTML = ''; return; }
+  host.innerHTML = holdoutPanelHtml(s);
 }
 
 // "AI tarayıcıları" paneli (GPTBot/ClaudeBot/PerplexityBot… → "AI seni tarıyor" öncü göstergesi).

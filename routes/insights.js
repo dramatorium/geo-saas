@@ -23,6 +23,7 @@ import {
   getTechnicalCrawl,
   getEntityAudit,
   getSectorBenchmark,
+  getHoldout,
   createCaseStudyHandler,
   publishTechnicalFix,
   getWordpress,
@@ -162,6 +163,16 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getSectorBenchmark)
+);
+
+// Holdout/kontrol grubu (moat): boost'lanan vs boost'lanmayan sorgu diff-in-diff.
+router.get(
+  '/:tenantId/holdout',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getHoldout)
 );
 
 // Taramayı şimdi çalıştır (ADMIN — siteyi tarar; ücretsiz ama sınırlı).

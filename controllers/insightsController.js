@@ -43,6 +43,7 @@ import { trackTenantSerpRank, getSerpRankHistory, summarizeCompetitorRanks } fro
 import { crawlTenantSite, crawlCompetitorSite, getTechnicalCrawlHistory, getCompetitorCrawls } from '../services/seo/technicalCrawl.js';
 import { assembleEntityAudit } from '../services/seo/entityAudit.js';
 import { buildSectorBenchmark } from '../services/insights/sectorBenchmark.js';
+import { buildHoldoutAnalysis } from '../services/boost/holdout.js';
 import { buildCompetitorSeoComparison } from '../services/seo/competitorAudit.js';
 import env from '../config/env.js';
 
@@ -874,6 +875,13 @@ export async function getSectorBenchmark(req, res) {
   const { tenantId } = req.params;
   const result = await buildSectorBenchmark(tenantId);
   if (result.skipped) throw new AppError('Tenant bulunamadı.', 404);
+  res.status(200).json({ error: false, ...result });
+}
+
+/** GET /api/v1/insights/:tenantId/holdout — boost'lanan vs kontrol grubu nedensellik (moat). */
+export async function getHoldout(req, res) {
+  const { tenantId } = req.params;
+  const result = await buildHoldoutAnalysis(tenantId);
   res.status(200).json({ error: false, ...result });
 }
 
