@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runBrandScan, getEnabledEngines } from '../services/citation/engines/index.js';
 import { buildSourceCoverage } from '../services/citation/sourceGap.js';
-import { compactCitationRuns, isMeasurementFailure, buildScanFailureAnomaly } from '../services/queue/processors/citationScannerProcessor.js';
+import { compactCitationRuns, isMeasurementFailure, buildScanFailureAnomaly, resolveScanCoverage } from '../services/queue/processors/citationScannerProcessor.js';
 import {
   completeMetrics,
   incompleteMeasurementEngines,
@@ -202,6 +202,33 @@ test('summarizeMetricCoverage marks historical partial scans as incomplete', () 
   assert.equal(coverage.complete, false);
   assert.deepEqual(coverage.completedEngines, ['openai', 'perplexity']);
   assert.deepEqual(coverage.failedEngines, ['gemini']);
+});
+
+test('resolveScanCoverage: eksik motor taramayı ATMAZ — tamamlananlarla devam (kota churn fix)', () => {
+  const byEngine = {
+    gemini: { totalRuns: 15 },
+    openai: { totalRuns: 15 },
+    serpapi: { totalRuns: 0, error: 'quota 429' }, // SerpApi düştü
+  };
+  const r = resolveScanCoverage(['gemini', 'openai', 'serpapi'], byEngine, 15, 30);
+  assert.deepEqual(r.incompleteEngines, ['serpapi']);
+  assert.deepEqual(r.completedEngineIds, ['gemini', 'openai']);
+  assert.equal(r.measurementFailed, false); // ≥1 motor tamamlandı → KAYDET + kota tüket
+});
+
+test('resolveScanCoverage: tüm motorlar düştü → measurementFailed (retry, kota tüketme)', () => {
+  const byEngine = { gemini: { totalRuns: 0, error: '503' }, openai: { totalRuns: 0, error: '429' } };
+  const r = resolveScanCoverage(['gemini', 'openai'], byEngine, 15, 0);
+  assert.deepEqual(r.completedEngineIds, []);
+  assert.equal(r.measurementFailed, true);
+});
+
+test('resolveScanCoverage: tam kapsam → hepsi tamam, başarısız değil', () => {
+  const byEngine = { gemini: { totalRuns: 15 }, openai: { totalRuns: 15 } };
+  const r = resolveScanCoverage(['gemini', 'openai'], byEngine, 15, 30);
+  assert.deepEqual(r.incompleteEngines, []);
+  assert.deepEqual(r.completedEngineIds, ['gemini', 'openai']);
+  assert.equal(r.measurementFailed, false);
 });
 
 test('complete metric helpers skip a newer incomplete scan and keep the latest valid score', () => {

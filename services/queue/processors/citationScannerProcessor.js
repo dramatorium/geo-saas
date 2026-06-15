@@ -49,6 +49,26 @@ export function isMeasurementFailure(enabledEngineIds, totalRuns) {
 }
 
 /**
+ * Tarama kapsamını çöz: hangi motorlar ölçümü TAM tamamladı + tarama kaydedilmeli mi.
+ *
+ * ÖNCEKİ DAVRANIŞ (bug): etkin motorlardan BİRİ bile eksik kalınca (örn. SerpApi kotası,
+ * xAI limiti) TÜM tarama atılıyordu → metrik yok, kullanım kotası tüketilmiyor →
+ * rezervasyon retry/sweep ile serbest → "tarama hakkı" 300'e geri sıçrıyordu. 6 motorla
+ * bu neredeyse her taramada oluşuyordu. ARTIK: tamamlanan motor alt-kümesiyle ölç + kota
+ * tüket; YALNIZ hiç motor tamamlanmadıysa (ölçecek veri yok) başarısız say → retry.
+ * (engineRuns zaten yalnız tam-koşan motorların koşularını içerir → skor onlar üzerinden.)
+ *
+ * @returns {{incompleteEngines:string[], completedEngineIds:string[], measurementFailed:boolean}}
+ */
+export function resolveScanCoverage(enabledEngineIds, byEngine, expectedRunsPerEngine, totalRuns) {
+  const incompleteEngines = incompleteMeasurementEngines(enabledEngineIds, byEngine, expectedRunsPerEngine);
+  const completedEngineIds = (Array.isArray(enabledEngineIds) ? enabledEngineIds : [])
+    .filter((id) => !incompleteEngines.includes(id));
+  const measurementFailed = !completedEngineIds.length || isMeasurementFailure(enabledEngineIds, totalRuns);
+  return { incompleteEngines, completedEngineIds, measurementFailed };
+}
+
+/**
  * Tarama hatasından (eksik motor kapsamı) operatör-görünür anomali üretir (observability).
  * Kota/oran-sınırı örüntüsü VEYA tüm motorlar düştü → CRITICAL; aksi WARNING. null = anomali yok.
  */
@@ -235,27 +255,23 @@ export async function processCitationScan(job) {
   });
   const total = engineRuns.length;
   const expectedRunsPerEngine = queries.length * runsPerQuery;
-  const incompleteEngines = incompleteMeasurementEngines(
+  const { incompleteEngines, completedEngineIds, measurementFailed } = resolveScanCoverage(
     enabledEngineIds,
     byEngine,
-    expectedRunsPerEngine
+    expectedRunsPerEngine,
+    total,
   );
 
-  // Eksik motor kapsamı gerçek bir genel görünürlük yüzdesi değildir. Metriği
-  // yazma/kullanım kotasını tüketme; BullMQ backoff ile tüm motorları yeniden denesin.
-  if (incompleteEngines.length || isMeasurementFailure(enabledEngineIds, total)) {
+  // Eksik motor varsa TARAMAYI ATMA: tamamlanan motorlarla ölç + kota tüket (eski davranış
+  // taramayı çöpe atıp kotayı churn ediyordu → "tarama hakkı 300'e sıçrar" bug'ı). Yalnız
+  // operatör-görünür anomali yaz (SON denemede + deduped) ki kota/limit fark edilsin.
+  if (incompleteEngines.length) {
     const engineErrors = Object.entries(byEngine)
       .filter(([id]) => incompleteEngines.includes(id))
       .map(([id, stat]) => `${id}: ${stat.error || `${stat.totalRuns}/${expectedRunsPerEngine} çalışma`}`);
-    logger.error('[citation] eksik motor kapsamı -> metrik KAYDEDİLMEDİ (yeniden denenecek)', {
-      tenantId,
-      engines: enabledEngineIds,
-      incompleteEngines,
-      errors: engineErrors,
+    logger.warn('[citation] eksik motor kapsamı → tamamlanan motorlarla kaydedildi', {
+      tenantId, completedEngineIds, incompleteEngines, errors: engineErrors,
     });
-    // Observability: operatör/kullanıcı-görünür anomali (panel + portföy + haftalık e-posta).
-    // YALNIZ SON denemede yaz → geçici hatada (retry başarılı olur) yanlış alarm olmaz.
-    // Best-effort + deduped (son 6sa'te çözülmemiş anomali varsa tekrar yazma → spam yok).
     const maxAttempts = (job?.opts && job.opts.attempts) || 1;
     const isLastAttempt = (job?.attemptsMade ?? 0) >= maxAttempts - 1;
     const anomaly = buildScanFailureAnomaly(enabledEngineIds, incompleteEngines, byEngine);
@@ -269,7 +285,12 @@ export async function processCitationScan(job) {
         }
       } catch { /* anomali kaydı best-effort; taramayı bozma */ }
     }
-    throw new Error(`citation: eksik motor kapsamı (${engineErrors.join('; ') || incompleteEngines.join(', ')})`);
+  }
+
+  // GERÇEK başarısızlık = HİÇ motor ölçüm tamamlayamadı (ölçecek veri yok) → metrik yazma/
+  // kota tüketme; BullMQ backoff ile yeniden dene (yanıltıcı %0/boş skor kaydetme).
+  if (measurementFailed) {
+    throw new Error(`citation: hiçbir motor ölçüm tamamlayamadı (${incompleteEngines.join(', ') || 'totalRuns=0'})`);
   }
 
   const competitorTally = {};
@@ -313,14 +334,16 @@ export async function processCitationScan(job) {
       visibilityRate: total ? visible / total : 0,
       totalRuns: total,
       confidence, // { scoreLow, scoreHigh, rate, n, method } — havuzlanmış güven aralığı
-      engines: enabledEngineIds, // hangi motorlar koştu
-      byEngine, // motor-kırılımı: { gemini:{score,citationRate,confidence,...}, ... }
+      engines: completedEngineIds, // YALNIZ ölçümü tamamlayan motorlar (dürüst kapsam)
+      byEngine: completedEngineIds.length === enabledEngineIds.length
+        ? byEngine
+        : Object.fromEntries(Object.entries(byEngine).filter(([id]) => completedEngineIds.includes(id))),
       sourceCoverage, // kaynak dönen koşu oranı + benzersiz kaynak domain sayısı
       coverage: {
         complete: true,
         expectedRunsPerEngine,
-        completedEngines: enabledEngineIds,
-        totalEngines: enabledEngineIds.length,
+        completedEngines: completedEngineIds,
+        totalEngines: completedEngineIds.length,
       },
     },
     score,
