@@ -3249,6 +3249,22 @@ function aiTrafficPanelHtml(s) {
     ? conv.byCurrency.map((c) => `${num(c.value)} ${esc(c.currency)}`).join(' · ')
     : (conv.totalValue ? num(conv.totalValue) : '—');
   const convRatePct = ((Number(conv.conversionRate) || 0) * 100).toFixed(1);
+  // C/ROI — tahmini ₺ değer + canlı ayarlanabilir lead değeri (varsayım, dürüstçe etiketli).
+  const roi = conv.roi || null;
+  const purchaseCount = (Array.isArray(conv.byType) ? conv.byType : []).find((t) => t.type === 'purchase')?.count || 0;
+  const nonPurchaseCount = Math.max(0, convTotal - purchaseCount);
+  const realPurchaseValue = Number(roi?.realPurchaseValue) || 0;
+  const roiBlock = roi && roi.hasData ? `<div class="mt-3 pt-3 border-t border-white/5">
+        <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-1">Tahmini değer <span class="text-gray-600 normal-case">(varsayım — düzeltilebilir)</span></div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span class="text-2xl font-bold text-emerald-200" id="aiRoiValue">${num(roi.estimatedValue)} ₺</span>
+          <span class="text-[11px] text-gray-500">aylık ≈ <span id="aiRoiMonthly" class="text-emerald-300">${num(roi.monthlyProjection)} ₺</span></span>
+          <label class="text-[11px] text-gray-400 flex items-center gap-1.5">lead başına ₺
+            <input type="number" id="aiRoiLeadValue" value="500" min="0" step="50" class="w-24 bg-black/30 border border-white/10 rounded px-2 py-1 text-xs text-gray-200 outline-none focus:border-emerald-400" data-window="${num(s.windowDays || 30)}" data-purchase="${realPurchaseValue}" data-nonpurchase="${nonPurchaseCount}">
+          </label>
+        </div>
+        <div class="text-[10px] text-gray-600 mt-1">Form/arama/e-posta dönüşümlerine varsayım birim değer; satın alma gerçek tutarı. Kendi ortalama müşteri/lead değerinle düzelt.</div>
+      </div>` : '';
   const convBlock = convTotal ? `<div class="mt-4 pt-4 border-t border-white/5">
       <div class="text-xs font-semibold text-emerald-300 mb-2">💰 AI'dan gelen dönüşümler ${conv.lastAt ? `<span class="text-[11px] text-gray-500 font-normal">· son: ${dateTR(conv.lastAt)}</span>` : ''}</div>
       <div class="flex flex-wrap gap-5 mb-3">
@@ -3257,6 +3273,7 @@ function aiTrafficPanelHtml(s) {
         <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Dönüşüm oranı</div><div class="text-2xl font-bold text-emerald-200">%${convRatePct}</div></div>
       </div>
       ${(Array.isArray(conv.byType) && conv.byType.length) ? `<div class="flex flex-wrap gap-1.5">${conv.byType.map((t) => `<span class="text-[10px] rounded bg-emerald-500/10 text-emerald-300 px-2 py-1">${esc(typeLabel[t.type] || t.type)} · ${num(t.count)}</span>`).join('')}</div>` : ''}
+      ${roiBlock}
       <div class="text-[10px] text-gray-600 mt-2">AI motorundan gelen ziyaretçinin form/arama/e-posta/satın alma yapması — oturum içi atıfla AI'a bağlandı. AI trafiği klasik aramadan belirgin yüksek dönüşür.</div>
     </div>` : '';
 
@@ -3292,6 +3309,23 @@ async function loadAiTrafficPanel(id) {
   try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/ai-traffic`); }
   catch { host.innerHTML = ''; return; }
   host.innerHTML = aiTrafficPanelHtml(s);
+  // C/ROI — lead değeri input'u canlı yeniden hesaplar (varsayım birim × parasal-olmayan + gerçek sipariş).
+  const roiInput = host.querySelector('#aiRoiLeadValue');
+  if (roiInput) {
+    const recompute = () => {
+      const lead = Math.max(0, Number(roiInput.value) || 0);
+      const np = Number(roiInput.dataset.nonpurchase) || 0;
+      const purchase = Number(roiInput.dataset.purchase) || 0;
+      const days = Number(roiInput.dataset.window) || 30;
+      const est = Math.round(np * lead + purchase);
+      const monthly = Math.round((est / days) * 30);
+      const v = host.querySelector('#aiRoiValue');
+      const m = host.querySelector('#aiRoiMonthly');
+      if (v) v.textContent = `${est.toLocaleString('tr-TR')} ₺`;
+      if (m) m.textContent = `${monthly.toLocaleString('tr-TR')} ₺`;
+    };
+    roiInput.addEventListener('input', recompute);
+  }
 }
 
 // "AI tarayıcıları" paneli (GPTBot/ClaudeBot/PerplexityBot… → "AI seni tarıyor" öncü göstergesi).

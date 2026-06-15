@@ -11,6 +11,7 @@
 import prisma from '../db/prisma.js';
 import { classifyAiReferrer, engineLabel } from './aiReferrers.js';
 import { classifyAiCrawler, crawlerMeta } from './aiCrawlers.js';
+import { computeAiRoi } from './roi.js';
 
 const PATH_MAX = 300;
 const SUMMARY_DEFAULT_DAYS = 30;
@@ -188,6 +189,8 @@ export async function getAiTrafficSummary(tenantId, { days } = {}) {
       .sort((a, b) => b.value - a.value),
     lastAt: conversionRows.length ? conversionRows[0].createdAt : null,
   };
+  // C/ROI — dönüşümleri satış-dostu ₺ değere çevir (varsayım birim değerlerle; düzeltilebilir).
+  conversions.roi = computeAiRoi(conversions, { windowDays });
 
   return {
     windowDays,
