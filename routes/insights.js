@@ -22,6 +22,7 @@ import {
   createSharedReportHandler,
   getTechnicalCrawl,
   getEntityAudit,
+  createCaseStudyHandler,
   publishTechnicalFix,
   getWordpress,
   publishContentDraftHandler,
@@ -110,6 +111,16 @@ router.post(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(createSharedReportHandler)
+);
+
+// Vaka çalışması (C): doğrulanmış boost önce/sonra → paylaşılır kanıt one-pager'ı.
+router.post(
+  '/:tenantId/case-study',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(createCaseStudyHandler)
 );
 
 // Rakip teknik crawl (#12-B): AĞIR (≤12 sayfa) → ADMIN-tetikli, tek rakip.

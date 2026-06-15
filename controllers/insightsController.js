@@ -15,6 +15,7 @@ import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 import { createSharedReport } from '../services/growth/sharedReport.js';
+import { createCaseStudyShare } from '../services/growth/caseStudy.js';
 import { buildTechnicalFixSuggestions, buildTechnicalFixHtml, assembleTechnicalFix } from '../services/content/technicalFix.js';
 import { createWpDraftPost } from '../services/content/wordpressPublisher.js';
 import { isCompleteMetric, summarizeMetricCoverage } from '../services/citation/measurement.js';
@@ -792,6 +793,25 @@ export async function createSharedReportHandler(req, res) {
   const { tenantId } = req.params;
   const result = await createSharedReport(tenantId);
   if (!result) throw new AppError('Rapor üretilemedi (tenant bulunamadı).', 404);
+  const base = String(env.AUTH_PUBLIC_BASE_URL || '').replace(/\/$/, '');
+  res.status(201).json({ error: false, token: result.token, url: `${base}/r/${result.token}`, expiresAt: result.expiresAt });
+}
+
+/**
+ * POST /api/v1/insights/:tenantId/case-study — doğrulanmış boost'tan paylaşılır vaka (C, ADMIN).
+ * Gövde (ops.): { boostRunId }. VERIFIED boost yoksa 409 (uydurma vaka üretmez).
+ */
+export async function createCaseStudyHandler(req, res) {
+  const { tenantId } = req.params;
+  const boostRunId = typeof req.body?.boostRunId === 'string' ? req.body.boostRunId : undefined;
+  const result = await createCaseStudyShare(tenantId, { boostRunId });
+  if (!result) throw new AppError('Tenant bulunamadı.', 404);
+  if (result.error) {
+    const msg = result.error === 'no_verified_boost'
+      ? 'Henüz doğrulanmış (VERIFIED) boost yok — vaka çalışması için kanıtlanmış önce/sonra gerekir.'
+      : 'Doğrulanmış boost’ta paylaşılır kanıt (önce/sonra) bulunamadı.';
+    throw new AppError(msg, 409);
+  }
   const base = String(env.AUTH_PUBLIC_BASE_URL || '').replace(/\/$/, '');
   res.status(201).json({ error: false, token: result.token, url: `${base}/r/${result.token}`, expiresAt: result.expiresAt });
 }

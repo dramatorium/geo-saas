@@ -32,6 +32,7 @@ import {
 import securityHeaders from './middleware/securityHeaders.js';
 import { createCorsMiddleware } from './middleware/cors.js';
 import { getSharedReport, renderHealthReportHtml } from './services/growth/sharedReport.js';
+import { renderCaseStudyHtml } from './services/growth/caseStudy.js';
 import { initSentry } from './services/observability/sentry.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -92,6 +93,10 @@ app.get('/r/:token', async (req, res) => {
     const snapshot = await getSharedReport(req.params.token);
     if (!snapshot) {
       return res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><body style="font-family:Arial,sans-serif;padding:48px;color:#334155;">Rapor bulunamadı veya süresi dolmuş.</body>');
+    }
+    // Vaka çalışması (C): doğrulanmış boost önce/sonra one-pager'ı (ayrı render).
+    if (snapshot.kind === 'case-study') {
+      return res.type('html').send(renderCaseStudyHtml(snapshot, { appUrl: env.AUTH_PUBLIC_BASE_URL }));
     }
     // Marka snapshot'a donmuş (white-label); render onu kullanır, yoksa varsayılana düşer.
     return res.type('html').send(renderHealthReportHtml(snapshot, { appUrl: env.AUTH_PUBLIC_BASE_URL }));

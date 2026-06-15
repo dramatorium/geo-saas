@@ -2853,6 +2853,8 @@ async function renderTenant(id) {
         : tenant.proof.significant === false
           ? `<div class="text-xs text-amber-300/90 mt-2">Eğilim olumlu; örneklem küçük olduğundan istatistiksel kesinlik henüz oluşmadı.</div>`
           : ''}
+      <button id="caseStudyBtn" class="btn mt-3 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-100 text-xs px-3 py-1.5 rounded-lg" title="Bu kanıttan paylaşılır vaka çalışması (login'siz link) üret">🏅 Vaka çalışması oluştur</button>
+      <div id="caseStudyResult" class="hidden mt-2"></div>
     </div>` : ''}
     ${tenant.querySetDrift?.drifted ? `<div class="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-200">
       ⚠️ <b>Sorgu seti değişti.</b> Takip sorgularınız ölçülen taramalardan farklı (${esc(tenant.querySetDrift.addedCount)} eklendi, ${esc(tenant.querySetDrift.removedCount)} çıkarıldı${tenant.querySetDrift.seriesChanged ? ', seri içinde de değişmiş' : ''}). Bu nedenle <b>genel skor zaman serisi (önce→sonra) bu noktada doğrudan kıyaslanamaz.</b> Boost önce/sonra kanıtı sabit hedef sorgular kullandığı için bundan etkilenmez.
@@ -3008,6 +3010,31 @@ async function renderTenant(id) {
         toast('Bağlantı kopyalandı.', 'ok');
       });
       toast('Paylaşılabilir rapor oluşturuldu.', 'ok');
+    } catch (err) { toast(err.message, 'error'); }
+    btn.disabled = false; btn.textContent = old;
+  };
+
+  // Vaka çalışması (C): doğrulanmış boost önce/sonra → paylaşılır kanıt one-pager'ı.
+  const caseBtn = $('#caseStudyBtn');
+  if (caseBtn) caseBtn.onclick = async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; const old = btn.textContent; btn.textContent = 'Üretiliyor…';
+    try {
+      const res = await api(`/api/v1/insights/${id}/case-study`, { method: 'POST', body: {} });
+      const box = $('#caseStudyResult');
+      box.className = 'mt-2 rounded-xl p-4 border border-emerald-400/20 bg-emerald-500/5';
+      box.innerHTML = `<div class="text-sm text-emerald-200 font-semibold mb-1">🏅 Vaka çalışması hazır</div>
+        <div class="text-xs text-gray-400 mb-2">Login'siz, paylaşılır kanıt sayfası (120 gün). Satış/aday görüşmelerinde gönder; "Yazdır → PDF" ile PDF al.</div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <input readonly value="${esc(res.url)}" class="flex-1 min-w-0 bg-black/30 border border-white/10 rounded px-2 py-1 text-xs text-gray-200" />
+          <button data-copy-value="${esc(res.url)}" class="btn text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1 rounded">Kopyala</button>
+          <a href="${esc(res.url)}" target="_blank" rel="noopener" class="btn text-xs bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 border border-emerald-400/20 px-3 py-1 rounded">Aç</a>
+        </div>`;
+      box.classList.remove('hidden');
+      box.querySelector('[data-copy-value]')?.addEventListener('click', (ev) => {
+        navigator.clipboard?.writeText(ev.currentTarget.dataset.copyValue);
+        toast('Bağlantı kopyalandı.', 'ok');
+      });
+      toast('Vaka çalışması oluşturuldu.', 'ok');
     } catch (err) { toast(err.message, 'error'); }
     btn.disabled = false; btn.textContent = old;
   };
