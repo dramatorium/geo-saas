@@ -6,6 +6,7 @@ import { summarizeAnswerQuality } from '../citation/answerQuality.js';
 import { summarizeFactuality } from '../citation/factCheck.js';
 import { analyzeFanOutCoverage } from '../citation/queryFanOut.js';
 import { buildContentBrief } from '../content/contentBrief.js';
+import { buildPersonaCoverage } from '../citation/personas.js';
 import { buildFunnelBreakdown } from '../citation/queryFunnel.js';
 import { buildCtrOpportunities } from '../gsc/opportunity.js';
 
@@ -527,6 +528,8 @@ export function buildCitationCoaching({
     fanOut,
     // G3 — fan-out'tan üretilmiş içerik brief'i (yazılacak sayfa iskeleti).
     contentBrief,
+    // G2 — persona kapsaması: hangi alıcı-zihniyeti sorgularını izliyor/izlemiyorsun.
+    personaCoverage: buildPersonaCoverage(fanOutSector, asArray(tenant?.trackedQueries), { city: tenant?.city || '' }),
     funnel,
     googleOpportunity,
   };

@@ -3915,6 +3915,28 @@ function offSitePanel(strategy) {
   </section>`;
 }
 
+// G2 — persona kapsaması: hangi alıcı-zihniyeti sorgularını izliyorsun (✓/○ + öneri).
+function personaPanel(p) {
+  if (!p || !Array.isArray(p.personas) || !p.personas.length) return '';
+  const pct = p.total ? Math.round((p.coveredCount / p.total) * 100) : 0;
+  const badge = pct >= 60 ? 'bg-emerald-500/10 text-emerald-300' : pct >= 30 ? 'bg-amber-500/10 text-amber-300' : 'bg-rose-500/10 text-rose-300';
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-violet-400/15">
+    <div class="flex items-start justify-between gap-3 mb-2">
+      <div>
+        <div class="text-sm font-semibold text-white">Persona kapsaması <span class="text-[11px] text-gray-500 font-normal">· alıcı-zihniyeti</span></div>
+        <div class="text-xs text-gray-500 mt-1">Funnel aşamayı, persona niyet-tonunu ölçer. İzlemediğin persona = göremediğin açık.</div>
+      </div>
+      <span class="text-[11px] rounded ${badge} px-2 py-1 whitespace-nowrap shrink-0">%${pct} kapsama</span>
+    </div>
+    <div class="space-y-1.5">
+      ${p.personas.map((x) => `<div class="flex items-center justify-between gap-3 text-xs">
+        <span class="flex items-center gap-2 min-w-0"><span class="${x.covered ? 'text-emerald-300' : 'text-gray-600'} shrink-0">${x.covered ? '✓' : '○'}</span><span class="${x.covered ? 'text-gray-300' : 'text-gray-200'}">${esc(x.label)}</span><span class="text-[10px] text-gray-600 truncate">${esc(x.desc)}</span></span>
+        ${x.covered ? '' : `<span class="text-[10px] text-violet-300 shrink-0">+ "${esc(x.suggestedQuery)}"</span>`}
+      </div>`).join('')}
+    </div>
+  </section>`;
+}
+
 // G3 — içerik brief'i: fan-out'tan üretilmiş yazılacak sayfa iskeleti (H2'ler + durum).
 function contentBriefPanel(b) {
   if (!b || !Array.isArray(b.sections) || !b.sections.length) return '';
@@ -4334,7 +4356,7 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${factualityPanel(coaching.factuality)}${answerQualityPanel(coaching.answerQuality)}${fanOutPanel(coaching.fanOut)}${contentBriefPanel(coaching.contentBrief)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
+  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${factualityPanel(coaching.factuality)}${answerQualityPanel(coaching.answerQuality)}${fanOutPanel(coaching.fanOut)}${contentBriefPanel(coaching.contentBrief)}${personaPanel(coaching.personaCoverage)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
