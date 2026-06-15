@@ -9,6 +9,7 @@
 import { AppError } from '../middleware/errorHandler.js';
 import { calculateGeoScore } from '../services/geoScoringEngine.js';
 import { analyzeOnPageSeo } from '../services/seo/onPageAudit.js';
+import { analyzeMultimodal } from '../services/seo/multimodal.js';
 import { analyzeGeoTechniques } from '../services/seo/geoTechniques.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
 import { assertPublicHttpUrl, safeGet } from '../services/ssrfGuard.js';
@@ -149,10 +150,12 @@ export async function auditHandler(req, res) {
     const seoComputed = analyzeOnPageSeo(html, { url: websiteUrl });
     // GEO içerik teknikleri (Princeton): kaynak/istatistik/alıntı/SSS sinyalleri + öneri.
     const geoTech = analyzeGeoTechniques(html);
-    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, fetched: live, note: fetchNote || null };
+    // E3 — multimodal hazırlık (görsel/video/Speakable); aynı HTML, ek ağ maliyeti yok.
+    const multimodalComputed = analyzeMultimodal(html);
+    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, fetched: live, note: fetchNote || null };
     if (live) await cacheSet(cacheKey, computed, 600);
   }
-  const { report, seo, geoTechniques, fetched, note } = computed;
+  const { report, seo, geoTechniques, multimodal, fetched, note } = computed;
 
   // Lead-magnet (#8): istenirse public taramadan login'siz paylaşılabilir rapor üret.
   let shared = null;
@@ -173,6 +176,7 @@ export async function auditHandler(req, res) {
     report,
     seo,
     geoTechniques,
+    multimodal,
     shared,
   });
 }
