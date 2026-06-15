@@ -5,6 +5,7 @@ import { buildVolumeIndex, estimateVolume, rankQueriesByRoi } from './queryVolum
 import { summarizeAnswerQuality } from '../citation/answerQuality.js';
 import { summarizeFactuality } from '../citation/factCheck.js';
 import { analyzeFanOutCoverage } from '../citation/queryFanOut.js';
+import { buildContentBrief } from '../content/contentBrief.js';
 import { buildFunnelBreakdown } from '../citation/queryFunnel.js';
 import { buildCtrOpportunities } from '../gsc/opportunity.js';
 
@@ -183,11 +184,13 @@ export function buildCitationCoaching({
     asArray(tenant?.trackedQueries).join(' '),
     winningQueries.map((w) => w.query).join(' '),
   ].filter(Boolean).join(' ');
+  const fanOutSector = tenant?.businessType || asArray(tenant?.industryKeywords)[0] || '';
   const fanOut = failingQueries.length
-    ? analyzeFanOutCoverage(failingQueries[0].query, fanOutCorpus, {
-        sector: tenant?.businessType || asArray(tenant?.industryKeywords)[0] || '',
-        city: tenant?.city || '',
-      })
+    ? analyzeFanOutCoverage(failingQueries[0].query, fanOutCorpus, { sector: fanOutSector, city: tenant?.city || '' })
+    : null;
+  // G3 — fan-out kapsamasını eyleme dönük SAYFA İSKELETİNE çevir (topic-cluster brief).
+  const contentBrief = fanOut
+    ? buildContentBrief(failingQueries[0].query, { sector: fanOutSector, city: tenant?.city || '', coverage: fanOut })
     : null;
   const reasons = [];
   const actions = [];
@@ -522,6 +525,8 @@ export function buildCitationCoaching({
     factuality: summarizeFactuality(Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : []),
     // D2 — en zayıf sorgunun fan-out alt-soru kapsaması (içerik boşluğu).
     fanOut,
+    // G3 — fan-out'tan üretilmiş içerik brief'i (yazılacak sayfa iskeleti).
+    contentBrief,
     funnel,
     googleOpportunity,
   };

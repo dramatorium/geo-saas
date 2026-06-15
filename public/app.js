@@ -3915,6 +3915,23 @@ function offSitePanel(strategy) {
   </section>`;
 }
 
+// G3 — içerik brief'i: fan-out'tan üretilmiş yazılacak sayfa iskeleti (H2'ler + durum).
+function contentBriefPanel(b) {
+  if (!b || !Array.isArray(b.sections) || !b.sections.length) return '';
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-cyan-400/15">
+    <div class="text-sm font-semibold text-white mb-1">İçerik brief'i <span class="text-[11px] text-gray-500 font-normal">· yazılacak sayfa iskeleti</span></div>
+    <div class="text-xs text-gray-500 mb-3">${esc(b.pillarTitle)} <span class="text-gray-600">· ${num(b.coveredCount)}/${num(b.total)} bölüm mevcut</span></div>
+    <div class="space-y-1.5">
+      ${b.sections.map((s) => `<div class="flex items-start gap-2 text-xs">
+        <span class="${s.covered ? 'text-emerald-300' : 'text-gray-600'} shrink-0 mt-0.5">${s.covered ? '✓' : '○'}</span>
+        <div><div class="${s.covered ? 'text-gray-400' : 'text-gray-200'}">H2: ${esc(s.heading)}</div><div class="text-[10px] text-gray-600">${esc(s.guidance)}</div></div>
+      </div>`).join('')}
+    </div>
+    <div class="text-[10px] text-gray-500 mt-3">Önerilen şema: ${b.schemaHints.map((h) => esc(h)).join(' · ')}</div>
+    <div class="text-[10px] text-gray-600 mt-1">${esc(b.note)}</div>
+  </section>`;
+}
+
 // D2 — query fan-out: AI'ın sorguyu böldüğü alt-soruları + içerik kapsamanı göster.
 function fanOutPanel(fo) {
   if (!fo || !Array.isArray(fo.fanOut) || !fo.fanOut.length) return '';
@@ -4317,7 +4334,7 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${factualityPanel(coaching.factuality)}${answerQualityPanel(coaching.answerQuality)}${fanOutPanel(coaching.fanOut)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
+  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${factualityPanel(coaching.factuality)}${answerQualityPanel(coaching.answerQuality)}${fanOutPanel(coaching.fanOut)}${contentBriefPanel(coaching.contentBrief)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
