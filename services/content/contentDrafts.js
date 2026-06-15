@@ -4,6 +4,7 @@ import { extractSiteContent } from '../boost/semanticExtractor.js';
 import { latestCompleteMetric } from '../citation/measurement.js';
 import { buildSourceGapAnalysis } from '../citation/sourceGap.js';
 import { classifyQueryFunnel } from '../citation/queryFunnel.js';
+import { analyzeGeoTechniques } from '../seo/geoTechniques.js';
 import { generate } from '../llm/generate.js';
 import logger from '../logger.js';
 
@@ -278,6 +279,17 @@ function sanitizeGeneratedDraft(raw, requested, tenant) {
   return draft;
 }
 
+/**
+ * Yayın-öncesi GEO skoru (D3): taslağın HTML'ini Princeton-temelli geoTechniques ile
+ * puanlar → yayınlamadan önce eksik tekniği (kaynak/istatistik/alıntı/SSS) göster.
+ * Üret→PUANLA→iyileştir→yayınla döngüsünü kapatır. SAF (geoTechniques ağsız).
+ */
+export function scoreDraftContent(contentHtml) {
+  if (!contentHtml) return null;
+  const a = analyzeGeoTechniques(contentHtml);
+  return { score: a.score, grade: a.grade, signals: a.signals, recommendations: a.recommendations };
+}
+
 function publicDraft(draft, { includeContent = true } = {}) {
   return {
     id: draft.id,
@@ -291,6 +303,7 @@ function publicDraft(draft, { includeContent = true } = {}) {
     serviceScope: draft.serviceScope,
     faqItems: asArray(draft.faqItems),
     comparison: draft.comparison || null,
+    geoScore: scoreDraftContent(draft.contentHtml), // D3 — yayın-öncesi GEO skoru
     ...(includeContent ? { contentHtml: draft.contentHtml } : {}),
     evidence: draft.evidence || null,
     approvedAt: draft.approvedAt || null,

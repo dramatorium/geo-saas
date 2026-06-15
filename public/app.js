@@ -4023,6 +4023,16 @@ function contentDraftPanel(contentDrafts) {
     const gapBlock = gap && ((gap.competitors && gap.competitors.length) || (gap.sourceDomains && gap.sourceDomains.length))
       ? `<div class="mt-2 rounded-lg border border-amber-400/20 bg-amber-500/10 px-2.5 py-1.5"><div class="text-[10px] uppercase tracking-wide text-amber-300/80">${gap.hasCompetitor ? '🎯 Rakip boşluğu' : 'Kaynak boşluğu'}</div><div class="text-[11px] text-amber-200 mt-0.5">${esc(gap.reason || '')}</div></div>`
       : '';
+    // D3 — yayın-öncesi GEO skoru: zayıfsa eksik teknikleri (kaynak/istatistik/alıntı) göster.
+    const gs = draft.geoScore;
+    const gsColor = (g) => (g === 'good' ? 'text-emerald-300' : g === 'warning' ? 'text-amber-300' : 'text-rose-300');
+    const geoBlock = gs ? `<div class="mt-3 rounded-lg border ${gs.grade === 'good' ? 'border-emerald-400/20 bg-emerald-500/5' : gs.grade === 'warning' ? 'border-amber-400/20 bg-amber-500/5' : 'border-rose-400/20 bg-rose-500/5'} px-2.5 py-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] uppercase tracking-wide text-gray-500">Yayın-öncesi GEO skoru</span>
+          <span class="text-xs font-bold ${gsColor(gs.grade)}">${num(gs.score)}/100</span>
+        </div>
+        ${(gs.recommendations && gs.recommendations.length && gs.grade !== 'good') ? `<ul class="mt-1 space-y-0.5">${gs.recommendations.slice(0, 3).map((r) => `<li class="text-[10px] text-gray-400">• ${esc(r)}</li>`).join('')}</ul>` : ''}
+      </div>` : '';
     return `<article class="rounded-xl border border-white/5 bg-white/5 p-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
@@ -4044,6 +4054,7 @@ function contentDraftPanel(contentDrafts) {
       ${draft.serviceScope ? `<div class="mt-3"><div class="text-[10px] uppercase tracking-wide text-gray-500">Hizmet kapsamı</div><div class="text-xs text-gray-400 mt-1">${esc(draft.serviceScope)}</div></div>` : ''}
       ${faqs.length ? `<details class="mt-3 rounded-lg border border-white/5 bg-black/20 p-3"><summary class="cursor-pointer text-xs text-gray-300">${faqs.length} grounded FAQ</summary><div class="mt-2 space-y-2">${faqs.map((faq) => `<div><div class="text-xs text-white">${esc(faq.question)}</div><div class="text-[11px] text-gray-500 mt-0.5">${esc(faq.answer)}</div></div>`).join('')}</div></details>` : ''}
       ${evidence.length ? `<div class="mt-3"><div class="text-[10px] uppercase tracking-wide text-gray-500">Dayanak sayfalar</div><div class="mt-1 flex flex-wrap gap-1.5">${evidence.map((page) => `<a href="${esc(page.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-violet-300 bg-violet-500/10 rounded px-2 py-1">${esc(page.title || page.url)}</a>`).join('')}</div></div>` : ''}
+      ${geoBlock}
       <div class="mt-4 flex flex-wrap items-center gap-2">
         ${draft.status === 'DRAFT' ? `<button type="button" data-content-draft-approve="${esc(draft.id)}" class="btn rounded-lg border border-cyan-400/20 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-300 hover:bg-cyan-500/15">WordPress yayını için onayla</button>` : ''}
         ${draft.status === 'APPROVED' ? '<span class="text-[11px] text-cyan-300">WordPress eklentisinde tek tıkla yayınlanabilir.</span>' : ''}
