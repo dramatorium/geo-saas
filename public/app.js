@@ -4554,6 +4554,7 @@ function coachingPanel(coaching) {
         <div>
           <div class="text-sm font-semibold text-white">${esc(coaching.diagnosis?.title || 'Neden alıntılanmadınız?')}</div>
           <div class="text-xs text-gray-500 mt-1">${esc(coaching.diagnosis?.summary || '')}</div>
+          ${coaching.proofPower ? `<div class="text-[10px] text-gray-600 mt-1">Ölçüm gücü: n=${num(coaching.proofPower.currentN)}${coaching.proofPower.mdePct != null ? ` · saptanabilir en küçük fark ≈${num(coaching.proofPower.mdePct)} puan` : ''}${coaching.proofPower.requiredN != null ? ` · 15 puan fark için ~${num(coaching.proofPower.requiredN)} koşu` : ''}${coaching.proofPower.sufficient ? ' (yeterli)' : ''}</div>` : ''}
         </div>
         <span class="text-[11px] rounded bg-white/5 px-2 py-1 text-gray-400 whitespace-nowrap">${esc(confidenceText)}</span>
       </div>
