@@ -209,6 +209,7 @@
           <p id="share-link" class="text-[12px] mt-3 hidden"></p>
           <div id="geo-tech-block" class="hidden mt-4 rounded-lg border border-white/10 bg-white/[0.02] p-3"></div>
           <div id="multimodal-block" class="hidden mt-4 rounded-lg border border-white/10 bg-white/[0.02] p-3"></div>
+          <div id="commerce-block" class="hidden mt-4 rounded-lg border border-white/10 bg-white/[0.02] p-3"></div>
           <p class="text-[11px] text-amber-300/80 mt-2">
             ⓘ Bu teknik bir <b>hazırlık</b> skorudur — sitenin AI'a ne kadar hazır olduğunu ölçer,
             gerçek AI görünürlük yüzdesi değildir.
@@ -405,6 +406,22 @@
         block.classList.remove('hidden');
       }
 
+      function renderCommerce(c) {
+        const block = document.getElementById('commerce-block');
+        if (!block) return;
+        if (!c || !c.applicable || !c.signals) { block.classList.add('hidden'); return; } // ticaret sayfası değil → gizle
+        const s = c.signals;
+        const row = (ok, label) => '<span class="text-xs ' + (ok ? 'text-emerald-300' : 'text-red-300') + '">' + (ok ? '✓' : '✕') + ' ' + label + '</span>';
+        const recs = (c.recommendations || []).map((r) => '<li class="text-[11px] text-slate-400">→ ' + esc(r) + '</li>').join('');
+        const badgeCls = c.grade === 'good' ? 'bg-emerald-500/10 text-emerald-300' : c.grade === 'warning' ? 'bg-amber-500/10 text-amber-300' : 'bg-red-500/10 text-red-300';
+        block.innerHTML = '<div class="flex items-center justify-between mb-2"><span class="text-sm font-semibold text-slate-200">AI-shopping hazırlığı</span>'
+          + '<span class="text-xs font-mono rounded px-2 py-1 ' + badgeCls + '">' + (Math.round(Number(c.score) || 0)) + '/100</span></div>'
+          + '<div class="flex flex-wrap gap-3 mb-2">' + row(s.productSchema, 'Product') + row(s.offerWithPrice, 'Offer+fiyat') + row(s.availability, 'Stok') + row(s.aggregateRating, 'Puan') + row(s.identifier, 'GTIN/SKU') + '</div>'
+          + (recs ? '<ul class="space-y-1">' + recs + '</ul>' : '')
+          + '<p class="text-[10px] text-slate-600 mt-2">AI alışveriş ajanları ürünleri makine-okunur veriden önerir (zero-click ticaret).</p>';
+        block.classList.remove('hidden');
+      }
+
       function renderSeo(seo) {
         const block = document.getElementById('seo-block');
         if (!block) return;
@@ -461,6 +478,7 @@
           renderSeo(data.seo);
           renderGeoTech(data.geoTechniques);
           renderMultimodal(data.multimodal);
+          renderCommerce(data.commerce);
           const schema = data.report.schemaAssessment;
           const schemaNote = schema?.expectedType
             ? ' Beklenen sektör şeması: ' + schema.expectedType + (schema.matchedType ? ' · bulunan: ' + schema.matchedType : ' · bulunamadı')
