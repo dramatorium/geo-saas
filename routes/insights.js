@@ -25,6 +25,8 @@ import {
   getSectorBenchmark,
   getHoldout,
   getRobotsAudit,
+  getDirectoryPresence,
+  getSectorQueries,
   getMetricsCsv,
   createCaseStudyHandler,
   publishTechnicalFix,
@@ -185,6 +187,26 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getRobotsAudit)
+);
+
+// 3. taraf otorite-dizin varlık denetimi (#1): AI'ın alıntıladığı dizinlerde profil var mı.
+router.get(
+  '/:tenantId/directory-presence',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getDirectoryPresence)
+);
+
+// Sektör-özel sorgu paketi önerisi (#3): tenant sektörüne göre hazır TR takip-sorguları.
+router.get(
+  '/:tenantId/sector-queries',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getSectorQueries)
 );
 
 // CSV export (F1): metrik geçmişini ajans raporlaması için dışa aktar.

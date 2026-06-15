@@ -47,6 +47,9 @@ import { buildHoldoutAnalysis } from '../services/boost/holdout.js';
 import { buildMetricsCsv } from '../services/insights/csvExport.js';
 import { auditTenantRobots } from '../services/seo/robotsAudit.js';
 import { buildCompetitorSeoComparison } from '../services/seo/competitorAudit.js';
+import { buildDirectoryPresence } from '../services/citation/directoryPresence.js';
+import { sourceDomain } from '../services/citation/sourceGap.js';
+import { suggestSectorQueries } from '../services/citation/sectorQueryPacks.js';
 import env from '../config/env.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
@@ -891,6 +894,56 @@ export async function getHoldout(req, res) {
 export async function getRobotsAudit(req, res) {
   const { tenantId } = req.params;
   const result = await auditTenantRobots(tenantId);
+  res.status(200).json({ error: false, ...result });
+}
+
+/**
+ * GET /api/v1/insights/:tenantId/directory-presence — 3. taraf otorite-dizin varlık
+ * denetimi (#1 rakip-boşluğu): AI'ın sık alıntıladığı dizinlerde profil var mı checklist'i.
+ */
+export async function getDirectoryPresence(req, res) {
+  const { tenantId } = req.params;
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, sameAsLinks: true, sector: true, industryKeywords: true },
+  });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+  // 'cited' zenginleştirme: son taramanın kaynak domainleri (AI seni orada anıyor mu).
+  const latest = await prisma.citationMetric.findFirst({
+    where: { tenantId }, orderBy: { scannedAt: 'desc' }, select: { selfMentions: true },
+  });
+  const citedDomains = [];
+  for (const run of Array.isArray(latest?.selfMentions?.runs) ? latest.selfMentions.runs : []) {
+    for (const s of Array.isArray(run?.sources) ? run.sources : []) {
+      const d = sourceDomain(s?.uri || s?.url || s?.domain || '');
+      if (d) citedDomains.push(d);
+    }
+  }
+  const result = buildDirectoryPresence({
+    sameAsLinks: tenant.sameAsLinks,
+    citedDomains,
+    sector: tenant.sector || '',
+    keywords: tenant.industryKeywords,
+  });
+  res.status(200).json({ error: false, ...result });
+}
+
+/**
+ * GET /api/v1/insights/:tenantId/sector-queries — sektör-özel sorgu paketi önerisi (#3):
+ * tenant'ın sektörüne göre hazır TR takip-sorgusu şablonları (tek-tık eklenir).
+ */
+export async function getSectorQueries(req, res) {
+  const { tenantId } = req.params;
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, sector: true, city: true, industryKeywords: true },
+  });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+  const result = suggestSectorQueries({
+    sector: tenant.sector || '',
+    city: tenant.city || '',
+    keywords: tenant.industryKeywords,
+  });
   res.status(200).json({ error: false, ...result });
 }
 

@@ -13,6 +13,7 @@ import { sameSite } from '../services/tenantDedup.js';
 import { detectQuerySetDrift, comparableScoreSeries, buildEngineTrends } from '../services/citation/measurement.js';
 import { computeDeployNudge, buildProofLoopProgress } from '../services/boost/deployStatus.js';
 import { summarizeBoostProof } from '../services/boost/boostVerifier.js';
+import { assessGuarantee } from '../services/growth/guarantee.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import { encryptSecret, isEncryptionConfigured } from '../services/crypto/secretBox.js';
 import { isValidMeasurementId } from '../services/attribution/ga4Forward.js';
@@ -386,6 +387,8 @@ export async function getTenant(req, res) {
   // #4 deploy nudge · #7 kanıt · B1 proof-loop ilerleme (saf, yukarıdaki sonuçlardan).
   const deployNudge = computeDeployNudge(boostRuns);
   const proof = summarizeBoostProof(verifiedBoost);
+  // #2 — sonuç-bazlı garanti durumu (kanıtlı; rakipler ölçemediği için blöf).
+  const guarantee = proof ? assessGuarantee(proof) : null;
   // GEO içerik teknikleri (T1.3): en güncel dağıtımda ölçülen kaynak/istatistik/alıntı/SSS.
   const geoTechniques = boostRuns.find((b) => b.deployment?.geoTechniques)?.deployment.geoTechniques || null;
   const proofLoopProgress = buildProofLoopProgress({
@@ -407,6 +410,7 @@ export async function getTenant(req, res) {
       anomalies,
       deployNudge,
       proof,
+      guarantee,
       geoTechniques,
       seoFirstWarning,
       planAccess: {

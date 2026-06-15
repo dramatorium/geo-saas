@@ -2487,6 +2487,10 @@ async function renderQueryManager(id) {
   try { data = await api(`/api/tenants/${id}/queries`); }
   catch (err) { view().innerHTML = `<div class="text-red-300">${esc(err.message)}</div>`; return; }
 
+  // #3 — sektör-özel sorgu paketi önerisi (opsiyonel; tek-tık eklenir).
+  let sectorPack = null;
+  try { sectorPack = await api(`/api/v1/insights/${encodeURIComponent(id)}/sector-queries`); } catch { /* öneri opsiyonel */ }
+
   const maxQ = data.maxQueries || 8;
   let rows = (data.queries || []).map((q) => ({ text: q.text, weight: Number(q.weight) || 1 }));
   let versions = data.versions || [];
@@ -2529,6 +2533,11 @@ async function renderQueryManager(id) {
           <button id="qregen" type="button" class="btn bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 rounded-lg text-sm">🤖 AI ile yeniden üret</button>
         </div>
         <p class="text-[11px] text-gray-500 mt-3">Sorgu setini değiştirmek skor zaman serisini etkiler; karşılaştırma için tutarlı kalması iyidir. Her kayıt bir versiyon oluşturur. Marka/firma adı içeren sorgular adil ölçüm için elenir.</p>
+        ${sectorPack && Array.isArray(sectorPack.queries) && sectorPack.queries.length ? `
+        <div class="mt-4 pt-3 border-t border-white/5">
+          <div class="text-[11px] text-gray-500 mb-2">💡 <b>${esc(sectorPack.label)}</b> için hazır öneriler (tıkla → ekle):</div>
+          <div class="flex flex-wrap gap-1.5">${sectorPack.queries.map((q) => `<button type="button" data-qsugg="${esc(q)}" class="btn text-[11px] rounded-full bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-400/20 text-cyan-200 px-2.5 py-1">+ ${esc(q)}</button>`).join('')}</div>
+        </div>` : ''}
       </div>
 
       <div class="glass rounded-2xl p-5">
@@ -2549,6 +2558,13 @@ async function renderQueryManager(id) {
     };
     view().querySelectorAll('[data-qdel]').forEach((b) => b.onclick = () => {
       rows = collectRows(); rows.splice(Number(b.closest('[data-qrow]').dataset.qrow), 1); paint();
+    });
+    view().querySelectorAll('[data-qsugg]').forEach((b) => b.onclick = () => {
+      rows = collectRows();
+      if (rows.length >= maxQ) { qstatus(`En fazla ${maxQ} sorgu ekleyebilirsiniz.`, 'error'); return; }
+      const text = b.dataset.qsugg;
+      if (rows.some((r) => r.text.toLowerCase() === text.toLowerCase())) { qstatus('Bu sorgu zaten ekli.', 'info'); return; }
+      rows.push({ text, weight: 1 }); paint();
     });
     $('#qsave').onclick = async () => {
       const queries = collectRows();
@@ -2855,6 +2871,7 @@ async function renderTenant(id) {
         : tenant.proof.significant === false
           ? `<div class="text-xs text-amber-300/90 mt-2">Eğilim olumlu; örneklem küçük olduğundan istatistiksel kesinlik henüz oluşmadı.</div>`
           : ''}
+      ${tenant.guarantee ? `<div class="mt-2 text-xs ${tenant.guarantee.status === 'met' ? 'text-emerald-300' : tenant.guarantee.status === 'not_met' ? 'text-amber-300' : 'text-gray-400'}" title="${esc(tenant.guarantee.detail)}">🛡️ ${esc(tenant.guarantee.headline)}</div>` : ''}
       <button id="caseStudyBtn" class="btn mt-3 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-100 text-xs px-3 py-1.5 rounded-lg" title="Bu kanıttan paylaşılır vaka çalışması (login'siz link) üret">🏅 Vaka çalışması oluştur</button>
       <div id="caseStudyResult" class="hidden mt-2"></div>
     </div>` : ''}
@@ -2967,6 +2984,7 @@ async function renderTenant(id) {
       <div id="competitorSeoPanel"></div>
       <div id="entityAuditPanel"></div>
       <div id="robotsAuditPanel"></div>
+      <div id="directoryPresencePanel"></div>
     </div>
 
     <div class="tenant-tab hidden" data-tab-panel="content">
@@ -3108,6 +3126,7 @@ async function renderTenant(id) {
   loadCompetitorSeoPanel(id);
   loadEntityAuditPanel(id);
   loadRobotsAuditPanel(id);
+  loadDirectoryPresencePanel(id);
   loadBoostHistory(id);
   // AI-kaynaklı trafik atfı: yerel/hızlı ama panel render'ını bloklamasın diye tembel yükle.
   loadAiTrafficPanel(id);
@@ -3896,6 +3915,44 @@ async function loadRobotsAuditPanel(id) {
   try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/robots-audit`); }
   catch { host.innerHTML = ''; return; }
   host.innerHTML = robotsAuditPanelHtml(s);
+}
+
+// 3. taraf otorite-dizin varlık denetimi (#1) — proaktif "profilin var mı" checklist'i.
+function directoryPresencePanelHtml(s) {
+  if (!s || !Array.isArray(s.directories) || !s.directories.length) return '';
+  const chip = (st) => st === 'cited'
+    ? '<span class="text-[10px] text-emerald-300 shrink-0">✓ AI alıntılıyor</span>'
+    : st === 'detected' ? '<span class="text-[10px] text-cyan-300 shrink-0">○ profil var</span>'
+      : '<span class="text-[10px] text-amber-300 shrink-0">✕ tespit edilemedi</span>';
+  const recs = (s.recommendations || []).map((r) => `<div class="rounded-xl border border-white/5 bg-white/5 p-3">
+    <div class="flex items-start justify-between gap-3">
+      <div class="text-xs font-semibold text-white">${esc(r.label)}</div>
+      <span class="text-[10px] rounded bg-amber-500/10 text-amber-300 px-2 py-0.5 shrink-0">öncelik ${num(r.importance)}/5</span>
+    </div>
+    <div class="text-[11px] text-gray-400 mt-1.5">${esc(r.why)}</div>
+    <div class="text-[11px] text-emerald-300/90 mt-1">➜ ${esc(r.action)}</div>
+  </div>`).join('');
+  const grid = s.directories.map((d) => `<div class="flex items-center justify-between gap-2 text-sm py-1 border-b border-white/5 last:border-0"><span class="text-gray-300 truncate">${esc(d.label)}</span>${chip(d.status)}</div>`).join('');
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-violet-400/15">
+    <div class="flex items-start justify-between gap-3 mb-2">
+      <div>
+        <div class="text-sm font-semibold text-white">3. taraf otorite dizinleri</div>
+        <div class="text-xs text-gray-500 mt-1">AI motorları markaları en çok bağımsız dizinlerden (Wikipedia/Trustpilot/G2/Crunchbase…) doğrular. Buralarda yoksan AI görünürlüğün zayıflar.</div>
+      </div>
+      <span class="text-[11px] rounded px-2 py-1 whitespace-nowrap ${s.summary?.coveragePct >= 50 ? 'bg-emerald-500/10 text-emerald-300' : 'bg-amber-500/10 text-amber-300'}">%${num(s.summary?.coveragePct)} kapsam</span>
+    </div>
+    ${recs ? `<div class="text-[10px] uppercase tracking-wide text-gray-500 mb-1 mt-2">Öncelikli eksikler</div><div class="space-y-2 mb-3">${recs}</div>` : '<div class="text-[11px] text-emerald-300/90 my-2">Tüm öncelikli dizinlerde tespit edildin 🎉</div>'}
+    <details class="mt-1"><summary class="cursor-pointer text-[11px] text-gray-500">Tüm dizinler (${num(s.directories.length)})</summary><div class="mt-2">${grid}</div></details>
+    <div class="text-[10px] text-gray-600 mt-3">"Tespit edilemedi" kesin yokluk değildir — profilini kontrol et, yoksa oluştur. (Tespit: kendi sameAs beyanın + AI'ın alıntıladığı kaynaklar.)</div>
+  </section>`;
+}
+async function loadDirectoryPresencePanel(id) {
+  const host = $('#directoryPresencePanel');
+  if (!host) return;
+  let s;
+  try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/directory-presence`); }
+  catch { host.innerHTML = ''; return; }
+  host.innerHTML = directoryPresencePanelHtml(s);
 }
 
 function performanceMetric(label, value, hint) {
