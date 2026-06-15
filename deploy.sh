@@ -74,6 +74,13 @@ done
 
 if [ "$ok" = "1" ]; then
   echo "  ✅ SAĞLIK OK — deploy başarılı."
+  # Disk hijyeni: deploy başarılıyken eski/atıl image + fazla build cache'i temizle.
+  # Her rebuild bir dangling image bırakır; prune olmazsa disk sürekli şişer.
+  # SADECE dangling/etiketsiz image'lar + cache silinir (kullanımdaki image'lara ve
+  # volume'lara DOKUNMAZ → pgdata/redisdata güvende). Best-effort (|| true): deploy'u bozmaz.
+  echo "  · disk hijyeni: atıl image + fazla build cache temizleniyor..."
+  docker image prune -f || true
+  docker builder prune -f --keep-storage 2GB || true
   exit 0
 fi
 
