@@ -32,7 +32,19 @@ Türkiye first-mover; Türkçe kaması + ajans kanalı. Yanıtlar **Türkçe**, 
 
 ---
 
-## 3) BU OTURUM (2026-06-14) — yapılanlar (hepsi commit + CI-yeşil + canlı + push'lu)
+## 3) OTURUMLAR — yapılanlar (hepsi commit + CI-yeşil + canlı + push'lu)
+
+### 2026-06-15 — GEO/AEO derinleştirme (17 özellik, internet-tarama temelli) → **detay: `CHANGELOG.md`**
+A1 off-site oyun kitabı · A2 AI dönüşüm/gelir atfı · B1 sorgu-hacmi (GSC proxy) · B2 karşılaştırma
+tablosu+ItemList · B3 tazelik alarmı · C1 Grok+AI Mode motorları (8 motor) · C2 yanıt konum+sentiment ·
+C3 entity/Wikidata · D1 **olgusal doğruluk/halüsinasyon monitörü** · D2 query fan-out · D3 yayın-öncesi
+GEO skoru · D4 düşüş/rakip-geçiş/halüsinasyon alarmı · E3 multimodal/Speakable · G1 rakip sentiment ·
+G2 persona · G3 içerik brief · G5 pay-per-crawl advisory · **ROI hesaplayıcı + vaka-üreteci + lift rozeti**
+(kanıt-ürünleştirme) · **sektör benchmark + holdout/nedensellik** (moat) · Agent Analytics (crawl→atıf) ·
+CSV export · güç hesaplayıcı · deploy disk-hijyeni prune. **Test: 532 → 716, hepsi yeşil.** G4(E-E-A-T) +
+onboarding sihirbazı zaten vardı; E4 redundant → dürüstçe atlandı. **Temiz/dış-bağımlılıksız backlog bitti.**
+
+### 2026-06-14 — TİCARİ KAMA + güvenlik + boost Tier 1-4
 > Numaralar bu oturumun kendi backlog'u (eski güvenlik-incelemesi #16-20 ile karıştırma).
 > Detay CONTEXT.md'de. **Test: 455 → 532, hepsi yeşil.**
 
@@ -136,7 +148,11 @@ console.log("ok"); process.exit(0);' </dev/null
 ---
 
 ## 10) Hemen sıradaki iş
-Güvenlik/altyapı backlog'u **tamamen kapandı** (#1–#16 + ekstralar, hepsi canlı). Teknik derinlik yeterli.
+**Teknik backlog FİİLEN TÜKENDİ (2026-06-15):** güvenlik/altyapı (#1-#16) + boost Tier 1-4 + GEO/AEO
+A→G + moat (sektör benchmark, holdout-nedensellik) + kanıt-ürünleştirme (ROI/vaka/rozet) + rigor
+(güç hesaplayıcı) hepsi canlı (716 test). Kalan maddeler ya **dış girdi** (F3 GA4 = Google OAuth client,
+F2 = Cloudflare API) ya **WP-PHP ağır + duplicate-şema riski** (E2 AI shopping) ya **niş** (F4 çok-dilli).
+Yeni özellik eklemenin marjinal getirisi düşük. **Detay: `CHANGELOG.md` + `GELISTIRILECEKLER_V2.md`.**
 
 > 📋 **Önceliklendirilmiş geliştirme listesi: `GELISTIRILECEKLER.md`** (2026-06-14, kaldıraca göre).
 > ✅ **Tier 1–3 (8 madde) TAMAMLANDI (2026-06-14):** white-label rapor, otomatik kanıt kartı,
