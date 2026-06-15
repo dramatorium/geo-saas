@@ -14,6 +14,8 @@ import { detectQuerySetDrift, comparableScoreSeries, buildEngineTrends } from '.
 import { computeDeployNudge, buildProofLoopProgress } from '../services/boost/deployStatus.js';
 import { summarizeBoostProof } from '../services/boost/boostVerifier.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
+import { encryptSecret, isEncryptionConfigured } from '../services/crypto/secretBox.js';
+import { isValidMeasurementId } from '../services/attribution/ga4Forward.js';
 import logger from '../services/logger.js';
 import { releaseUsageReservation } from '../services/billing/usageService.js';
 import { latestCompleteMetric } from '../services/citation/measurement.js';
@@ -295,17 +297,36 @@ export async function updateTenantProfile(req, res) {
       .map((s) => (s.description ? s : { name: s.name }));
   }
 
-  const tenant = await prisma.tenant.update({
+  // F3 — GA4 köprüsü: Measurement ID (G-XXXX) + (şifreli) API secret.
+  let ga4MeasurementId = str(b.ga4MeasurementId, 40);
+  if (ga4MeasurementId && !isValidMeasurementId(ga4MeasurementId)) {
+    throw new AppError('GA4 Measurement ID "G-XXXX" biçiminde olmalı.', 400);
+  }
+  const data = {
+    authorName: str(b.authorName, 120),
+    authorTitle: str(b.authorTitle, 160),
+    authorUrl,
+    services,
+    foundingYear,
+    ga4MeasurementId,
+  };
+  // Secret yalnız yeni değer verildiyse güncellenir (boş bırakılınca mevcut korunur);
+  // Measurement ID temizlenirse secret de temizlenir.
+  if (!ga4MeasurementId) {
+    data.ga4ApiSecretEnc = null;
+  } else if (typeof b.ga4ApiSecret === 'string' && b.ga4ApiSecret.trim()) {
+    if (!isEncryptionConfigured()) throw new AppError('Sır şifreleme yapılandırılmamış; GA4 secret saklanamaz.', 500);
+    data.ga4ApiSecretEnc = encryptSecret(b.ga4ApiSecret.trim());
+  }
+
+  const updated = await prisma.tenant.update({
     where: { id },
-    data: {
-      authorName: str(b.authorName, 120),
-      authorTitle: str(b.authorTitle, 160),
-      authorUrl,
-      services,
-      foundingYear,
-    },
-    select: { id: true, authorName: true, authorTitle: true, authorUrl: true, services: true, foundingYear: true },
+    data,
+    select: { id: true, authorName: true, authorTitle: true, authorUrl: true, services: true, foundingYear: true, ga4MeasurementId: true, ga4ApiSecretEnc: true },
   });
+  // Secret'ı ASLA döndürme; yalnız "ayarlı mı" bilgisini ver.
+  const { ga4ApiSecretEnc, ...tenant } = updated;
+  tenant.ga4ApiSecretSet = Boolean(ga4ApiSecretEnc);
   res.status(200).json({ error: false, tenant });
 }
 
@@ -372,10 +393,13 @@ export async function getTenant(req, res) {
     deployStatus: deployNudge.status,
     hasProof: !!proof,
   });
+  // GA4 secret'ı yanıtta ASLA gösterme; yalnız "ayarlı mı" bilgisini ver (prefill için).
+  const { ga4ApiSecretEnc, ...tenantSafe } = tenant;
   res.status(200).json({
     error: false,
     tenant: {
-      ...tenant,
+      ...tenantSafe,
+      ga4ApiSecretSet: Boolean(ga4ApiSecretEnc),
       querySetDrift,
       comparableScore,
       engineTrends,

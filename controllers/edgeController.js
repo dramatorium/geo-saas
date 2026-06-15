@@ -23,6 +23,7 @@ import {
   markContentDraftPublished,
 } from '../services/content/contentDrafts.js';
 import { recordAiReferralHit, recordAiCrawlHit, recordAiConversion } from '../services/attribution/aiTraffic.js';
+import { maybeForwardGa4 } from '../services/attribution/ga4Forward.js';
 import { assertTenantInjectorAccess } from '../middleware/planAccess.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
@@ -227,6 +228,8 @@ export async function edgeVisitHandler(req, res) {
   const referrer = typeof body.referrer === 'string' ? body.referrer : '';
   const path = typeof body.path === 'string' ? body.path : '/';
   const result = await recordAiReferralHit({ tenantId, referrer, path });
+  // F3 — GA4 köprüsü: tenant yapılandırdıysa AI ziyaretini GA4'e ilet (fire-and-forget).
+  if (result.recorded) maybeForwardGa4(tenantId, 'ai_referral', { engine: result.engine, page_path: path }).catch(() => {});
   return res.status(202).json({ error: false, recorded: result.recorded, engine: result.engine || null });
 }
 
@@ -262,6 +265,8 @@ export async function edgeConversionHandler(req, res) {
   const currency = typeof body.currency === 'string' ? body.currency : '';
   const path = typeof body.path === 'string' ? body.path : '/';
   const result = await recordAiConversion({ tenantId, referrer, type, value: body.value, currency, path });
+  // F3 — GA4 köprüsü: AI-atıflı dönüşümü GA4'e ilet (fire-and-forget).
+  if (result.recorded) maybeForwardGa4(tenantId, 'ai_conversion', { engine: result.engine, conversion_type: type, value: body.value }).catch(() => {});
   return res.status(202).json({ error: false, recorded: result.recorded, engine: result.engine || null });
 }
 

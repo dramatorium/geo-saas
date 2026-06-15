@@ -119,6 +119,8 @@ model Tenant {
   authorTitle             String?      // ünvan/kimlik (örn. "Kurucu · 15 yıl deneyim") → Person.jobTitle
   authorUrl               String?      // yazar profili (LinkedIn vb.) → Person.url/sameAs
   services                Json?        // [{ name, description }] gerçek hizmetler → OfferCatalog/Service
+  ga4MeasurementId        String?      // GA4 köprüsü (F3): "G-XXXX" — AI olayları bu property'ye iletilir
+  ga4ApiSecretEnc         String?      @db.Text // GA4 Measurement Protocol api_secret (secretBox ile ŞİFRELİ)
   foundingYear            Int?         // kuruluş yılı → Organization.foundingDate
   siteContentHash         String?
   siteContentState        Json?        // ham içerik değil: sayfa URL/hash/boyut özeti
