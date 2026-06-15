@@ -12,6 +12,7 @@
 import env from '../../../config/env.js';
 import logger from '../../logger.js';
 import { detectBrand } from '../detect.js';
+import { checkAnswerFactuality } from '../factCheck.js';
 import { confidenceFromRuns } from '../confidence.js';
 import { sanitizeSources } from '../sourceGap.js';
 import { withRetry } from '../../withRetry.js';
@@ -48,7 +49,7 @@ export function getEnabledEngines() {
  * @param {object[]} [args.engines]     override (vars. getEnabledEngines())
  * @returns {Promise<{enabledEngineIds:string[], runs:object[], byEngine:object}>}
  */
-export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines } = {}) {
+export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines, factSet = null } = {}) {
   const active = engines || getEnabledEngines();
   const runs = [];
   const byEngine = {};
@@ -68,6 +69,8 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
           const storedSources = sanitizeSources(sources);
           const r = detectBrand({ answer, sources: storedSources, brand });
           const visible = Boolean(r.mentioned || r.cited);
+          // D1 — olgusal doğruluk: yanıttaki iddiaları tenant gerçekleriyle kıyasla.
+          const factFlags = factSet ? checkAnswerFactuality(answer, factSet, { mentioned: r.mentioned }) : [];
           stat.totalRuns += 1;
           if (r.cited) stat.cited += 1;
           if (r.mentioned) stat.mentioned += 1;
@@ -82,6 +85,7 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines }
             competitorsFound: r.competitorsFound,
             position: r.position ?? null,   // C2 — yanıttaki sıra (rakiplere göre)
             sentiment: r.sentiment ?? null, // C2 — marka çevresi duygusu (heuristik)
+            factFlags,                      // D1 — olgusal tutarsızlık bayrakları
             sources: storedSources,
           });
         }

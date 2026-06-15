@@ -3915,6 +3915,26 @@ function offSitePanel(strategy) {
   </section>`;
 }
 
+// D1 — olgusal doğruluk: AI iddialarını doğrulanmış veriyle kıyasla (yanlış-anlatım alarmı).
+function factualityPanel(f) {
+  if (!f || !f.measuredRuns) return '';
+  const flagged = f.flaggedRuns > 0;
+  const types = Array.isArray(f.flagTypes) ? f.flagTypes : [];
+  return `<section class="glass rounded-2xl p-5 mb-6 border ${flagged ? 'border-rose-400/25' : 'border-emerald-400/15'}">
+    <div class="flex items-start justify-between gap-3 mb-1">
+      <div>
+        <div class="text-sm font-semibold ${flagged ? 'text-rose-200' : 'text-white'}">${flagged ? '⚠️ AI seni yanlış anlatıyor olabilir' : '✓ Olgusal tutarsızlık bulunamadı'}</div>
+        <div class="text-xs text-gray-500 mt-1">AI yanıtlarındaki iddialar, doğruladığın veriyle (kuruluş yılı, Google puanı, iş kolu) karşılaştırılır.</div>
+      </div>
+      ${flagged ? `<span class="text-[11px] rounded bg-rose-500/10 text-rose-300 px-2 py-1 whitespace-nowrap shrink-0">${num(f.flaggedRuns)} yanıt</span>` : ''}
+    </div>
+    ${flagged ? `<div class="flex flex-wrap gap-1.5 my-2">${types.map((t) => `<span class="text-[10px] rounded bg-rose-500/10 text-rose-300 px-2 py-1">${esc(t.label)} · ${num(t.count)}</span>`).join('')}</div>
+      ${f.sample ? `<div class="text-[11px] text-rose-200/90 bg-white/5 rounded px-3 py-2">"${esc(f.sample.query)}"${f.sample.engine ? ` (${esc(f.sample.engine)})` : ''} → ${esc(f.sample.message)}</div>` : ''}
+      <div class="text-[10px] text-gray-600 mt-2">Heuristik tespit — "kesin hata" değil, doğrulanması gereken olası tutarsızlık. Doğruysa sitende/yorumlarda doğru bilgiyi netleştir (schema + içerik).</div>`
+    : '<div class="text-[10px] text-gray-600 mt-1">Taranan yanıtlarda doğrulanmış verinle çelişen iddia yok.</div>'}
+  </section>`;
+}
+
 // C2 — yanıt kalitesi: kaçıncı sırada anılıyorsun + çevresindeki duygu (heuristik).
 function answerQualityPanel(aq) {
   if (!aq || !aq.measured) return '';
@@ -4259,7 +4279,7 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${answerQualityPanel(coaching.answerQuality)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
+  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${factualityPanel(coaching.factuality)}${answerQualityPanel(coaching.answerQuality)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
     <div class="glass rounded-2xl p-5">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>

@@ -3,6 +3,7 @@ import { buildSourceGapAnalysis, sourceDomain } from '../citation/sourceGap.js';
 import { buildOffSiteStrategy } from '../citation/offSiteSources.js';
 import { buildVolumeIndex, estimateVolume, rankQueriesByRoi } from './queryVolume.js';
 import { summarizeAnswerQuality } from '../citation/answerQuality.js';
+import { summarizeFactuality } from '../citation/factCheck.js';
 import { buildFunnelBreakdown } from '../citation/queryFunnel.js';
 import { buildCtrOpportunities } from '../gsc/opportunity.js';
 
@@ -502,6 +503,8 @@ export function buildCitationCoaching({
     offSiteStrategy,
     // C2 — yanıt-içi sıra + duygu (heuristik): "var/yok"un ötesinde nasıl anlatıldığın.
     answerQuality: summarizeAnswerQuality(Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : []),
+    // D1 — olgusal doğruluk: AI seni yanlış mı anlatıyor (doğrulanmış veriyle çelişki).
+    factuality: summarizeFactuality(Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : []),
     funnel,
     googleOpportunity,
   };

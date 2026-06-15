@@ -12,6 +12,7 @@ import { runBrandScan } from '../../citation/engines/index.js';
 import { confidenceFromRuns } from '../../citation/confidence.js';
 import { incompleteMeasurementEngines } from '../../citation/measurement.js';
 import { buildSourceCoverage, sanitizeSources } from '../../citation/sourceGap.js';
+import { buildFactSet } from '../../citation/factCheck.js';
 import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { detectLocation } from '../../analytics/discoveryEngine.js';
 import { persistCitationMeasurement } from '../../analytics/benchmarking.js';
@@ -70,6 +71,9 @@ export function compactCitationRuns(engineRuns) {
     mentioned: r.mentioned,
     visible: Boolean(r.visible || r.mentioned || r.cited),
     competitors: r.competitorsFound,
+    position: r.position ?? null,                                 // C2 — yanıttaki sıra
+    sentiment: r.sentiment ?? null,                               // C2 — marka çevresi duygusu
+    factFlags: Array.isArray(r.factFlags) ? r.factFlags : [],     // D1 — olgusal tutarsızlık
     sources: sanitizeSources(r.sources),
   }));
 }
@@ -220,10 +224,12 @@ export async function processCitationScan(job) {
   const runsPerQuery = job.data.runsPerQuery || 3;
 
   // Çoklu motor taraması (Gemini + varsa OpenAI/Perplexity). Motor-kırılımlı.
+  // D1 — olgusal doğruluk için tenant gerçekleri (kuruluş yılı/puan/sektör) geçilir.
   const { runs: engineRuns, byEngine, enabledEngineIds } = await runBrandScan({
     brand,
     queries,
     runsPerQuery,
+    factSet: buildFactSet(tenant),
   });
   const total = engineRuns.length;
   const expectedRunsPerEngine = queries.length * runsPerQuery;
