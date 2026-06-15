@@ -4,7 +4,7 @@
 > Goodie/Bluefish + TR: Visby/RoiGeo/Stradiji) dayalı, kademe kademe eklenen yetenekler.
 > Her madde: ayrı commit + CI-yeşil + VPS'e canlı deploy + liveness doğrulaması.
 > Çekirdek ilke: **uydurma yok** — yalnız doğrulanabilir veri; küçük örneklem/heuristik
-> açıkça etiketlenir. Test paketi 532 → **723** (canlı bağımlılık yok, fake-Prisma).
+> açıkça etiketlenir. Test paketi 532 → **731** (canlı bağımlılık yok, fake-Prisma).
 
 ## 2026-06-15 — GEO/AEO derinleştirme (A→G + moat + kanıt + rigor)
 
@@ -63,6 +63,10 @@
   ID + şifreli API secret). Ajansın GA4/Looker panosunda AI trafiği görünür.
 - **E2 — AI-shopping readiness audit** (`commerceReadiness.js`): ticaret sayfasında Product/
   Offer/fiyat/stok/AggregateRating/SKU denetimi + öneri (şema BASMAZ → duplicate riski yok).
+- **F2 — robots.txt AI-bot erişim denetimi** (`robotsAudit.js`): cevap-motoru botları (GPTBot/
+  PerplexityBot/Google-Extended…) `Disallow: /` ile engelliyse uyarır ("görünmezsin").
+- **F4 — i18n/hreflang hazırlık** (`internationalReadiness.js`): `<html lang>`+hreflang+og:locale
+  → multi-locale tespit (tek-pazar TR için hreflang gerekmez — dürüst).
 - **CSV export** (`csvExport.js`): metrik geçmişi → Excel-uyumlu CSV (BOM/TR).
 - **Deploy disk-hijyeni**: `deploy.sh` + `deploy-local.sh` başarılı deploy sonrası
   `docker image/builder prune` (image/cache birikmesin; volume'a dokunmaz).
@@ -76,7 +80,9 @@
 ---
 **Ayrıntılı yetenek haritası:** `CONTEXT.md`. **Yol haritası:** `GELISTIRILECEKLER_V2.md`.
 **Rakip haritası:** memory `competitive-landscape-2026`.
-**Kalan (bilinçli ertelenen):** F2 Cloudflare-log (harici API), F4 çok-dilli (niş). F3/E2
-TAMAMLANDI (GA4 Measurement Protocol — OAuth'suz; E2 audit-odaklı — duplicate-şema riski yok).
-**Asıl darboğaz teknik değil: ilk ödeyen TR pilotu + before/after vaka** (artık tüm kanıt
-araçları hazır: ROI/vaka/rozet/holdout/benchmark/güç + GA4 köprüsü).
+**Yol haritası TAMAM:** A→G + moat (sektör benchmark, holdout-nedensellik) + kanıt
+(ROI/vaka/rozet) + rigor (güç) + entegrasyon (GA4 köprüsü, CSV) + audit (multimodal/commerce/
+robots/i18n) hepsi canlı. F2 Cloudflare-log'un dış-API gerektiren kısmı yerine robots.txt
+AI-erişim denetimi (dış-secret'sız) yapıldı.
+**Asıl darboğaz teknik DEĞİL: ilk ödeyen TR pilotu + before/after vaka** (artık tüm kanıt
+araçları hazır: ROI/vaka/rozet/holdout/benchmark/güç + GA4 köprüsü + CSV).

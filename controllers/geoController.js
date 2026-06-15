@@ -11,6 +11,7 @@ import { calculateGeoScore } from '../services/geoScoringEngine.js';
 import { analyzeOnPageSeo } from '../services/seo/onPageAudit.js';
 import { analyzeMultimodal } from '../services/seo/multimodal.js';
 import { analyzeCommerceReadiness } from '../services/seo/commerceReadiness.js';
+import { analyzeInternationalReadiness } from '../services/seo/internationalReadiness.js';
 import { analyzeGeoTechniques } from '../services/seo/geoTechniques.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
 import { assertPublicHttpUrl, safeGet } from '../services/ssrfGuard.js';
@@ -155,10 +156,12 @@ export async function auditHandler(req, res) {
     const multimodalComputed = analyzeMultimodal(html);
     // E2 — AI-shopping hazırlığı (yalnız ticaret sayfalarında applicable); aynı HTML.
     const commerceComputed = analyzeCommerceReadiness(html);
-    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, fetched: live, note: fetchNote || null };
+    // F4 — i18n/hreflang uluslararası hazırlık (aynı HTML).
+    const internationalComputed = analyzeInternationalReadiness(html);
+    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, international: internationalComputed, fetched: live, note: fetchNote || null };
     if (live) await cacheSet(cacheKey, computed, 600);
   }
-  const { report, seo, geoTechniques, multimodal, commerce, fetched, note } = computed;
+  const { report, seo, geoTechniques, multimodal, commerce, international, fetched, note } = computed;
 
   // Lead-magnet (#8): istenirse public taramadan login'siz paylaşılabilir rapor üret.
   let shared = null;
@@ -181,6 +184,7 @@ export async function auditHandler(req, res) {
     geoTechniques,
     multimodal,
     commerce,
+    international,
     shared,
   });
 }
