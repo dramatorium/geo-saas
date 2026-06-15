@@ -8,17 +8,35 @@
  *   - Referrer-Policy: no-referrer
  *   - X-Powered-By kaldırılır (bilgi sızıntısı), COOP/CORP same-origin, vb.
  *
- * CSP DEVRE DIŞI (bilinçli): panel Tailwind Play CDN'i kullanıyor — runtime'da
- * CSS derlemek için JS çalıştırır ('unsafe-eval') ve inline <script>/<style>
- * enjekte eder. Katı CSP paneli kırar; 'unsafe-inline'+'unsafe-eval' içeren
- * gevşek CSP ise XSS koruması sağlamaz (güvenlik tiyatrosu). Anlamlı CSP için
- * frontend'in build/nonce'a taşınması gerekir → ayrı iş olarak bırakıldı.
+ * CSP — GÜVENLİ ALT-KÜME (useDefaults:false): yalnız script/style YÜRÜTMESİNE
+ * dokunmayan ama gerçek değer katan yönergeleri zorlarız:
+ *   - base-uri 'self'      → enjekte <base href> ile XSS eskalasyonu engellenir
+ *   - object-src 'none'    → <object>/<embed>/Flash eklenti vektörü kapatılır
+ *   - frame-ancestors 'self' → clickjacking (X-Frame-Options'ın CSP karşılığı)
+ *   - form-action 'self'   → enjekte <form> ile dış-origin kimlik sızıntısı engellenir
+ * script-src/style-src BİLİNÇLİ olarak TANIMSIZ (kısıtsız): panel Tailwind Play
+ * CDN'i kullanıyor → runtime'da CSS derlemek için 'unsafe-eval' + inline
+ * <script>/<style> gerekir. Katı CSP paneli kırar; gevşek (unsafe-*) CSP ise
+ * XSS koruması sağlamaz (güvenlik tiyatrosu). Tam script-CSP için frontend'in
+ * build/nonce'a taşınması gerekir → ayrı iş. Bu alt-küme hiçbir şeyi kırmaz.
  */
 
 import helmet from 'helmet';
 
 export const securityHeaders = helmet({
-  contentSecurityPolicy: false,
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      // default-src/script-src/style-src BİLİNÇLİ tanımsız (Tailwind Play CDN +
+      // inline script/style kırılmasın). Symbol ile helmet'e "default-src'yi
+      // bilerek koymuyorum" denir (aksi halde helmet boot'ta hata fırlatır).
+      'default-src': helmet.contentSecurityPolicy.dangerouslyDisableDefaultSrc,
+      'base-uri': ["'self'"],
+      'object-src': ["'none'"],
+      'frame-ancestors': ["'self'"],
+      'form-action': ["'self'"],
+    },
+  },
 });
 
 export default securityHeaders;

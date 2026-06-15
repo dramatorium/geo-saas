@@ -37,7 +37,7 @@ export async function authenticate(req, res, next) {
   }
   let payload;
   try {
-    payload = jwt.verify(token, JWT_SECRET);
+    payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
   } catch {
     return next(new AppError('Geçersiz veya süresi dolmuş token.', 401));
   }

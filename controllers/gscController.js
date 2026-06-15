@@ -53,7 +53,7 @@ export async function gscCallback(req, res) {
 
   let claims;
   try {
-    claims = jwt.verify(String(state || ''), env.JWT_SECRET);
+    claims = jwt.verify(String(state || ''), env.JWT_SECRET, { algorithms: ['HS256'] });
   } catch {
     throw new AppError('Geçersiz veya süresi dolmuş OAuth state.', 400);
   }

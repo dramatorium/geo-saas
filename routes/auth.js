@@ -31,7 +31,7 @@ router.post('/verify-email', authLimiter, asyncHandler(verifyEmail));
 router.post('/resend-verification', authLimiter, asyncHandler(resendVerification));
 router.post('/forgot-password', authLimiter, asyncHandler(forgotPassword));
 router.post('/reset-password', authLimiter, asyncHandler(resetPassword));
-router.post('/login', asyncHandler(login));
+router.post('/login', authLimiter, asyncHandler(login));
 // Access token yenileme (refresh token ile; public — JWT istemez, authLimiter'lı).
 router.post('/refresh', authLimiter, asyncHandler(refresh));
 // Oturum kapatma: bu cihaz (logout) / tüm cihazlar (logout-all). JWT gerekli.

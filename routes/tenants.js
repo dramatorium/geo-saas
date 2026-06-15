@@ -4,8 +4,7 @@
 
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { createRateLimiter } from '../middleware/rateLimiter.js';
-import { onboardingLimiter } from '../middleware/rateLimiters.js';
+import { onboardingLimiter, tenantWriteLimiter as writeLimiter } from '../middleware/rateLimiters.js';
 import { authenticate, requireTenantAccess } from '../middleware/auth.js';
 import { usageGuard } from '../middleware/usageGuard.js';
 import { requirePlanFeature } from '../middleware/planAccess.js';
@@ -35,7 +34,6 @@ import {
 } from '../controllers/boostController.js';
 
 const router = Router();
-const writeLimiter = createRateLimiter({ windowMs: 60_000, max: 30 });
 
 router.use(authenticate);
 

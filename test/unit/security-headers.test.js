@@ -1,5 +1,5 @@
 /**
- * Güvenlik başlıkları (helmet) — clickjacking/nosniff/HSTS aktif, CSP kapalı.
+ * Güvenlik başlıkları (helmet) — clickjacking/nosniff/HSTS aktif + CSP güvenli alt-küme.
  * Server'ı boot etmeden middleware'i mock res ile çağırıp başlıkları doğrular.
  */
 
@@ -17,7 +17,7 @@ function mockRes() {
   };
 }
 
-test('securityHeaders: clickjacking + nosniff + HSTS + referrer; CSP kapalı; next çağrılır', () => {
+test('securityHeaders: clickjacking + nosniff + HSTS + referrer; CSP alt-küme; next çağrılır', () => {
   const res = mockRes();
   let nexted = false;
   securityHeaders({ method: 'GET', headers: {}, secure: true }, res, () => { nexted = true; });
@@ -27,6 +27,14 @@ test('securityHeaders: clickjacking + nosniff + HSTS + referrer; CSP kapalı; ne
   assert.equal(res.getHeader('x-content-type-options'), 'nosniff'); // MIME sniffing
   assert.ok(res.getHeader('strict-transport-security'), 'HSTS set olmalı');
   assert.match(String(res.getHeader('referrer-policy') || ''), /no-referrer/);
-  // CSP bilinçli kapalı (Tailwind CDN paneli kırmasın)
-  assert.equal(res.getHeader('content-security-policy'), undefined);
+  // CSP — güvenli alt-küme aktif: base-uri/object-src/frame-ancestors/form-action.
+  // script-src/style-src/default-src BİLİNÇLİ tanımsız (Tailwind Play CDN paneli kırmasın).
+  const csp = String(res.getHeader('content-security-policy') || '');
+  assert.ok(csp, 'CSP başlığı set olmalı');
+  assert.match(csp, /base-uri 'self'/);
+  assert.match(csp, /object-src 'none'/);
+  assert.match(csp, /frame-ancestors 'self'/);
+  assert.match(csp, /form-action 'self'/);
+  assert.doesNotMatch(csp, /script-src/, 'script-src kısıtlanmamalı (panel kırılır)');
+  assert.doesNotMatch(csp, /default-src/, 'default-src konmamalı');
 });

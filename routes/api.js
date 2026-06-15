@@ -8,7 +8,10 @@
 
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { createRateLimiter } from '../middleware/rateLimiter.js';
+import {
+  apiWriteLimiter as writeLimiter,
+  apiReadLimiter as readLimiter,
+} from '../middleware/rateLimiters.js';
 import {
   auditHandler,
   boostHandler,
@@ -16,10 +19,6 @@ import {
 } from '../controllers/geoController.js';
 
 const router = Router();
-
-// Protect the compute-heavy endpoints against spam.
-const writeLimiter = createRateLimiter({ windowMs: 60_000, max: 20 });
-const readLimiter = createRateLimiter({ windowMs: 60_000, max: 60 });
 
 router.get('/health', (req, res) => {
   res.status(200).json({ error: false, status: 'ok', service: 'geo-saas' });

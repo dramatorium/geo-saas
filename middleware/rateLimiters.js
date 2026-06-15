@@ -122,4 +122,36 @@ export const authLimiter = rateLimit({
   store: makeStore('rl:auth:'),
 });
 
-export default { edgeLimiter, beaconLimiter, dashboardLimiter, onboardingLimiter, authLimiter };
+// Public compute-ağır uçlar (landing audit/boost). IP başına. Eskiden in-memory
+// rateLimiter.js'teydi → tek Redis-backed sisteme taşındı (dağıtık + restart-kalıcı).
+export const apiWriteLimiter = rateLimit({
+  ...base,
+  max: 20,
+  store: makeStore('rl:apiw:'),
+});
+
+export const apiReadLimiter = rateLimit({
+  ...base,
+  max: 60,
+  store: makeStore('rl:apir:'),
+});
+
+// Tenant yazma uçları (profil/scan/queries…). authenticate'ten sonra çalışır →
+// JWT konusuna göre anahtar (paylaşılan IP/NAT bir kullanıcıyı cezalandırmasın).
+export const tenantWriteLimiter = rateLimit({
+  ...base,
+  max: 30,
+  store: makeStore('rl:tnw:'),
+  keyGenerator: (req) => req.user?.sub || req.ip,
+});
+
+export default {
+  edgeLimiter,
+  beaconLimiter,
+  dashboardLimiter,
+  onboardingLimiter,
+  authLimiter,
+  apiWriteLimiter,
+  apiReadLimiter,
+  tenantWriteLimiter,
+};
