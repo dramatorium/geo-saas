@@ -2,7 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isValidEmailFormat, isDisposableEmail, hasMxRecord, validateRegistrationEmail, emailDomain,
+  checkDisposableViaApi,
 } from '../../services/auth/emailGuard.js';
+
+/** validator.pizza yanıtını taklit eden fetch. */
+function fakeFetch(body, { ok = true } = {}) {
+  return async () => ({ ok, json: async () => body });
+}
 
 test('isValidEmailFormat: şekil kontrolü', () => {
   assert.equal(isValidEmailFormat('user@example.com'), true);
@@ -19,14 +25,37 @@ test('emailDomain: domaini ayıklar (lowercase)', () => {
   assert.equal(emailDomain('bad'), '');
 });
 
-test('isDisposableEmail: bilinen geçici + alt-domain + ek liste; meşru reddetmez', () => {
-  assert.equal(isDisposableEmail('x@mailinator.com'), true);
-  assert.equal(isDisposableEmail('x@foo.mailinator.com'), true);   // alt-domain suffix
+test('isDisposableEmail: 121k offline liste + curated ek + alt-domain + ek liste; meşru reddetmez', () => {
+  assert.equal(isDisposableEmail('x@mailinator.com'), true);       // pakette
+  assert.equal(isDisposableEmail('x@foo.mailinator.com'), true);   // alt-domain
   assert.equal(isDisposableEmail('x@yopmail.com'), true);
-  assert.equal(isDisposableEmail('x@10minutemail.com'), true);
+  assert.equal(isDisposableEmail('x@hotkev.com'), true);           // curated ek (pakette YOK)
   assert.equal(isDisposableEmail('x@gmail.com'), false);           // meşru
   assert.equal(isDisposableEmail('x@sirket.com.tr'), false);
   assert.equal(isDisposableEmail('x@kotu.test', ['kotu.test']), true); // ek liste
+});
+
+test('checkDisposableViaApi: enjekte fetch — disposable/değil/fail-open', async () => {
+  assert.equal(await checkDisposableViaApi('x@new.com', { fetchFn: fakeFetch({ disposable: true }) }), true);
+  assert.equal(await checkDisposableViaApi('x@gmail.com', { fetchFn: fakeFetch({ disposable: false }) }), false);
+  // 429/5xx (!ok) → bilinmiyor → fail-open null
+  assert.equal(await checkDisposableViaApi('x@new.com', { fetchFn: fakeFetch({}, { ok: false }) }), null);
+  // ağ hatası → fail-open null
+  assert.equal(await checkDisposableViaApi('x@new.com', { fetchFn: async () => { throw new Error('net'); } }), null);
+  // alan yoksa → null
+  assert.equal(await checkDisposableViaApi('x@new.com', { fetchFn: fakeFetch({ foo: 1 }) }), null);
+});
+
+test('validateRegistrationEmail: API katmanı offline kaçırınca yeni domaini yakalar', async () => {
+  // Offline temiz (new-temp.com listede yok) ama API disposable diyor → reddet.
+  const r = await validateRegistrationEmail('x@new-temp.com', { useApi: true, fetchFn: fakeFetch({ disposable: true }) });
+  assert.equal(r.code, 'EMAIL_DISPOSABLE');
+  // API değil diyor → geçer.
+  const ok = await validateRegistrationEmail('real@gmail.com', { useApi: true, fetchFn: fakeFetch({ disposable: false }) });
+  assert.equal(ok.ok, true);
+  // API down (fail-open) → geçer (meşru kullanıcıyı bloklama).
+  const failOpen = await validateRegistrationEmail('x@new-temp.com', { useApi: true, fetchFn: async () => { throw new Error('down'); } });
+  assert.equal(failOpen.ok, true);
 });
 
 test('validateRegistrationEmail: format → disposable → ok', async () => {

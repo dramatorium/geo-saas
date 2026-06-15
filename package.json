@@ -39,6 +39,7 @@
     "bcryptjs": "^2.4.3",
     "bullmq": "^5.34.0",
     "cheerio": "^1.0.0",
+    "disposable-email-domains": "^1.0.62",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-rate-limit": "^7.4.1",

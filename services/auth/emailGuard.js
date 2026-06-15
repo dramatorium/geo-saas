@@ -2,17 +2,25 @@
  * E-posta kayıt guard'ı — sahte/geçici e-postalara karşı çok-katmanlı savunma.
  *
  * Katmanlar (e-posta DOĞRULAMA akışının ÜSTÜNE — o zaten gerçek kutuya erişim ister):
- *   1) Format    — geçerli e-posta şekli (eskiden hiç kontrol yoktu; "notanemail" geçerdi).
- *   2) Disposable — bilinen tek-kullanımlık/geçici sağlayıcı domainleri (mailinator, yopmail…).
- *   3) MX (ops.)  — domain gerçekten mail alabiliyor mu (DNS MX); ağ hatasında FAIL-OPEN.
+ *   1) Format     — geçerli e-posta şekli.
+ *   2) Disposable OFFLINE — `disposable-email-domains` (~121k domain, ağsız) + curated ek
+ *      + `EXTRA_BLOCKED_EMAIL_DOMAINS`. Bilinen geçici sağlayıcıları anında reddeder.
+ *   3) Disposable API (ops.) — validator.pizza (anahtarsız/ücretsiz): offline listenin
+ *      KAÇIRDIĞI YENİ domainleri yakalar (statik liste yarışı kaybeder; örn. hotkev.com
+ *      121k listede YOK ama API yakalıyor). FAIL-OPEN (API down/limit → meşru kullanıcı geçer).
+ *   4) MX (ops.)   — domain mail alabiliyor mu (DNS).
  *
- * Yapılandırılabilir (env): BLOCK_DISPOSABLE_EMAILS · EXTRA_BLOCKED_EMAIL_DOMAINS · REQUIRE_EMAIL_MX.
- * Format+disposable AĞSIZ (saf, hızlı, test edilir); MX enjekte edilebilir (resolveMx) → testte ağsız.
+ * Yapılandırılabilir (env). SAF parçalar ağsız (test); API+MX enjekte edilebilir (fetchFn/resolveMx).
  */
 
 import { promises as dnsPromises } from 'node:dns';
+import { createRequire } from 'node:module';
 
-// Pratik e-posta format regex'i: tek @, domain'de nokta, TLD ≥2, boşluksuz, ≤254 char.
+// `disposable-email-domains` main'i index.json (düz JSON dizisi). ESM'de JSON import'u
+// import-attribute ister; createRequire ile CJS require JSON'u doğal/güvenli parse eder.
+const require = createRequire(import.meta.url);
+const disposableDomainList = require('disposable-email-domains');
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function isValidEmailFormat(email) {
@@ -26,48 +34,95 @@ export function emailDomain(email) {
   return at >= 0 ? s.slice(at + 1) : '';
 }
 
-// Bilinen geçici/tek-kullanımlık e-posta domainleri (curated; en yaygınlar). Alt-domain
-// (örn. foo.mailinator.com) suffix eşleşmesiyle de yakalanır.
-const DISPOSABLE_DOMAINS = new Set([
-  'mailinator.com', 'guerrillamail.com', 'guerrillamail.net', 'guerrillamail.org', 'guerrillamail.biz',
-  'guerrillamailblock.com', 'sharklasers.com', 'grr.la', 'spam.la',
-  '10minutemail.com', '10minutemail.net', '10minutemail.org', '20minutemail.com', '20email.eu',
-  'temp-mail.org', 'temp-mail.io', 'temp-mail.com', 'tempmail.com', 'tempmail.net', 'tempmailo.com',
-  'tempmailaddress.com', 'tempr.email', 'tempinbox.com', 'tempemail.net', 'tmail.io', 'tmpmail.org',
-  'tmpmail.net', 'tmpeml.com', 'minuteinbox.com', 'mailtemp.info', 'mailtemporaire.fr', 'mail-temporaire.fr',
-  'throwawaymail.com', 'throwaway.email', 'getnada.com', 'nada.email', 'getairmail.com', 'mailnesia.com',
-  'maildrop.cc', 'mailcatch.com', 'dispostable.com', 'trashmail.com', 'trashmail.net', 'trash-mail.com',
-  'trashmail.de', 'fakeinbox.com', 'fakemailgenerator.com', 'fakemail.net', 'emailfake.com', 'emailondeck.com',
-  'emailtemporanea.net', 'generator.email', 'mohmal.com', 'mintemail.com', 'mailexpire.com', 'mailimate.com',
-  'spamgourmet.com', 'spam4.me', 'mytemp.email', 'mailpoof.com', 'burnermail.io', 'anonbox.net',
-  'discard.email', 'discardmail.com', 'jetable.org', 'jetable.com', 'mailde.de', 'einrot.com', 'cuvox.de',
-  'dayrep.com', 'gustr.com', 'armyspy.com', 'fleckens.hu', 'rhyta.com', 'superrito.com', 'teleworm.us',
-  '33mail.com', 'harakirimail.com', 'inboxbear.com', 'luxusmail.org', 'tafmail.com', 'emltmp.com',
-  'vomoto.com', 'spambog.com', 'spambog.de', 'spambog.ru', 'mailnull.com', 'e4ward.com', 'incognitomail.org',
-  'sneakemail.com', 'owlymail.com', 'mailsac.com', 'inboxkitten.com', 'yopmail.com', 'yopmail.net',
-  'yopmail.fr', 'cool.fr.nf', 'jetable.fr.nf', 'nospam.ze.tc', '1secmail.com', '1secmail.org', '1secmail.net',
-  'kzccv.com', 'qiott.com', 'wuuvo.com', 'spambox.us', 'mt2015.com', 'mvrht.com', 'mailcuk.com',
-  'moakt.com', 'disposablemail.com', 'tempemails.io', 'crazymailing.com', 'easytrashmail.com',
-]);
+// Listede OLMAYAN ama gözle yakalanan YENİ geçici domainler (API kapalıyken de yakalansın).
+// Yeni gördüklerini buraya VEYA EXTRA_BLOCKED_EMAIL_DOMAINS env'ine ekle.
+const CURATED_EXTRA = [
+  'hotkev.com', 'temp-mail.io', 'tempmailo.com', 'mailpoof.com', 'inboxkitten.com',
+  'tmpmail.org', 'tmpmail.net', 'tmpeml.com', 'minuteinbox.com', 'moakt.com',
+];
 
-/**
- * @param {string} email
- * @param {string[]} [extraBlocked] env EXTRA_BLOCKED_EMAIL_DOMAINS'dan ek domainler
- * @returns {boolean}
- */
+// ~121k bilinen geçici domain (paket) + curated ek → Set (O(1) arama). Alt-domain suffix
+// eşleşmesiyle (foo.mailinator.com) da yakalanır.
+const DISPOSABLE_DOMAINS = new Set([
+  ...(Array.isArray(disposableDomainList) ? disposableDomainList : []),
+  ...CURATED_EXTRA,
+].map((d) => String(d || '').toLowerCase().trim()).filter(Boolean));
+
 export function isDisposableEmail(email, extraBlocked = []) {
   const d = emailDomain(email);
   if (!d) return false;
+  if (DISPOSABLE_DOMAINS.has(d)) return true;
   const matches = (base) => d === base || d.endsWith(`.${base}`);
-  for (const base of DISPOSABLE_DOMAINS) { if (matches(base)) return true; }
+  // Alt-domain: parçaları geriye doğru dene (yalnız liste-üyesi tabanlar için hızlı).
+  const parts = d.split('.');
+  for (let i = 1; i < parts.length - 1; i += 1) {
+    if (DISPOSABLE_DOMAINS.has(parts.slice(i).join('.'))) return true;
+  }
   const extra = (Array.isArray(extraBlocked) ? extraBlocked : [])
     .map((x) => String(x || '').toLowerCase().trim()).filter(Boolean);
   return extra.some(matches);
 }
 
+const DEFAULT_API_URL = 'https://www.validator.pizza/email';
+
 /**
- * Domain MX kaydı var mı (mail alabiliyor mu). resolveMx enjekte edilebilir (test).
- * NXDOMAIN/kayıt yok → false; GEÇİCİ DNS hatası → FAIL-OPEN (true; meşru kullanıcıyı bloklama).
+ * Gerçek-zamanlı disposable kontrolü (validator.pizza; anahtarsız). Offline listenin
+ * kaçırdığı YENİ domainleri yakalar. fetchFn enjekte edilebilir (test).
+ * @returns {Promise<boolean|null>} true=disposable, false=değil, null=bilinmiyor (FAIL-OPEN)
+ */
+export async function checkDisposableViaApi(email, { fetchFn, apiUrl = DEFAULT_API_URL, timeoutMs = 4000 } = {}) {
+  const e = String(email || '').trim().toLowerCase();
+  if (!e) return null;
+  const doFetch = fetchFn || globalThis.fetch;
+  if (typeof doFetch !== 'function') return null;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await doFetch(`${apiUrl}/${encodeURIComponent(e)}`, controller ? { signal: controller.signal } : {});
+    if (!res || !res.ok) return null; // 429/5xx/ağ → bilinmiyor → fail-open
+    const data = await res.json().catch(() => null);
+    if (data && typeof data.disposable === 'boolean') return data.disposable;
+    return null;
+  } catch {
+    return null; // timeout/ağ hatası → fail-open
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Kayıt e-postasını çok-katmanlı doğrular.
+ * @returns {Promise<{ok:boolean, code?:string, message?:string}>}
+ */
+export async function validateRegistrationEmail(email, opts = {}) {
+  const {
+    blockDisposable = true, extraBlocked = [], requireMx = false,
+    useApi = false, apiUrl, fetchFn, resolveMx,
+  } = opts;
+
+  if (!isValidEmailFormat(email)) {
+    return { ok: false, code: 'EMAIL_INVALID', message: 'Geçerli bir e-posta adresi girin.' };
+  }
+  if (blockDisposable && isDisposableEmail(email, extraBlocked)) {
+    return { ok: false, code: 'EMAIL_DISPOSABLE', message: 'Geçici/tek-kullanımlık e-posta adresleri kabul edilmiyor. Lütfen kalıcı bir e-posta kullanın.' };
+  }
+  // Offline liste kaçırdıysa gerçek-zamanlı API (yeni domainler). Yalnız offline temizken çağrılır.
+  if (blockDisposable && useApi) {
+    const apiDisposable = await checkDisposableViaApi(email, { fetchFn, apiUrl });
+    if (apiDisposable === true) {
+      return { ok: false, code: 'EMAIL_DISPOSABLE', message: 'Geçici/tek-kullanımlık e-posta adresleri kabul edilmiyor. Lütfen kalıcı bir e-posta kullanın.' };
+    }
+  }
+  if (requireMx) {
+    const ok = await hasMxRecord(emailDomain(email), { resolveMx });
+    if (!ok) return { ok: false, code: 'EMAIL_NO_MX', message: 'Bu e-posta alan adı posta alamıyor görünüyor; adresi kontrol edin.' };
+  }
+  return { ok: true };
+}
+
+/**
+ * Domain MX kaydı var mı. resolveMx enjekte edilebilir (test). NXDOMAIN → false;
+ * GEÇİCİ DNS hatası → FAIL-OPEN (true).
  */
 export async function hasMxRecord(domain, { resolveMx } = {}) {
   const d = String(domain || '').trim().toLowerCase();
@@ -79,29 +134,10 @@ export async function hasMxRecord(domain, { resolveMx } = {}) {
   } catch (err) {
     const code = err && err.code;
     if (code === 'ENOTFOUND' || code === 'ENODATA' || code === 'NXDOMAIN') return false;
-    return true; // geçici hata → bloklama
+    return true;
   }
 }
 
-/**
- * Kayıt e-postasını çok-katmanlı doğrular.
- * @param {string} email  (önceden normalize edilmiş — trim+lowercase beklenir)
- * @param {object} [opts] { blockDisposable=true, extraBlocked=[], requireMx=false, resolveMx }
- * @returns {Promise<{ok:boolean, code?:string, message?:string}>}
- */
-export async function validateRegistrationEmail(email, opts = {}) {
-  const { blockDisposable = true, extraBlocked = [], requireMx = false, resolveMx } = opts;
-  if (!isValidEmailFormat(email)) {
-    return { ok: false, code: 'EMAIL_INVALID', message: 'Geçerli bir e-posta adresi girin.' };
-  }
-  if (blockDisposable && isDisposableEmail(email, extraBlocked)) {
-    return { ok: false, code: 'EMAIL_DISPOSABLE', message: 'Geçici/tek-kullanımlık e-posta adresleri kabul edilmiyor. Lütfen kalıcı bir e-posta kullanın.' };
-  }
-  if (requireMx) {
-    const ok = await hasMxRecord(emailDomain(email), { resolveMx });
-    if (!ok) return { ok: false, code: 'EMAIL_NO_MX', message: 'Bu e-posta alan adı posta alamıyor görünüyor; adresi kontrol edin.' };
-  }
-  return { ok: true };
-}
-
-export default { isValidEmailFormat, emailDomain, isDisposableEmail, hasMxRecord, validateRegistrationEmail };
+export default {
+  isValidEmailFormat, emailDomain, isDisposableEmail, checkDisposableViaApi, hasMxRecord, validateRegistrationEmail,
+};

@@ -259,6 +259,8 @@ export async function register(req, res) {
     blockDisposable: env.BLOCK_DISPOSABLE_EMAILS === 'true',
     extraBlocked: env.EXTRA_BLOCKED_EMAIL_DOMAINS ? env.EXTRA_BLOCKED_EMAIL_DOMAINS.split(',') : [],
     requireMx: env.REQUIRE_EMAIL_MX === 'true',
+    useApi: env.EMAIL_DISPOSABLE_API === 'true',
+    apiUrl: env.EMAIL_DISPOSABLE_API_URL || undefined,
   });
   if (!emailCheck.ok) throw new AppError(emailCheck.message, 400, { code: emailCheck.code });
 

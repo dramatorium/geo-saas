@@ -132,6 +132,21 @@ const SCHEMA = {
     default: 'false',
     values: ['true', 'false'],
   },
+  // Gerçek-zamanlı disposable kontrolü (offline listenin KAÇIRDIĞI yeni domainler için).
+  // VARSAYILAN AÇIK; FAIL-OPEN (API down/limit → meşru kullanıcı geçer). Yalnız offline
+  // liste temizken çağrılır (bilinen disposable zaten anında reddedilir).
+  EMAIL_DISPOSABLE_API: {
+    type: 'enum',
+    required: false,
+    default: 'true',
+    values: ['true', 'false'],
+  },
+  // Disposable kontrol API tabanı (anahtarsız). Boşaltılırsa kod varsayılanı kullanır.
+  EMAIL_DISPOSABLE_API_URL: {
+    type: 'string',
+    required: false,
+    default: 'https://www.validator.pizza/email',
+  },
   // Operasyonel /deep health endpoint'i için paylaşılan gizli token. Boşsa token
   // erişimi kapalıdır ve /deep yalnız ADMIN JWT ile görülebilir (asla public
   // değil). Ops monitör/script'leri X-Health-Token başlığıyla bunu gönderir.
