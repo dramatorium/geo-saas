@@ -2923,6 +2923,7 @@ async function renderTenant(id) {
     <div class="tenant-tab" data-tab-panel="visibility">
       ${pilotPanel(pilotReport)}
       ${sovPanel(insights)}
+      <div id="sectorBenchmarkPanel"></div>
       <div id="aiTrafficPanel"></div>
       <div id="aiCrawlersPanel"></div>
       ${visibilityTimelinePanel(insights?.timeline)}
@@ -3079,6 +3080,7 @@ async function renderTenant(id) {
   loadBoostHistory(id);
   // AI-kaynaklı trafik atfı: yerel/hızlı ama panel render'ını bloklamasın diye tembel yükle.
   loadAiTrafficPanel(id);
+  loadSectorBenchmarkPanel(id);
   loadAiCrawlersPanel(id);
 }
 
@@ -3362,6 +3364,40 @@ async function loadAiTrafficPanel(id) {
     };
     roiInput.addEventListener('input', recompute);
   }
+}
+
+// Moat — sektör benchmark: anonim agrega; sektör ort. vs sen (yeterli veri yoksa dürüst).
+function sectorBenchmarkPanelHtml(s) {
+  if (!s || s.skipped) return '';
+  const c = s.comparison || {};
+  if (!c.available) {
+    if (!s.sector) return '';
+    return `<section class="glass rounded-2xl p-4 mb-6 border border-white/10">
+      <div class="text-sm font-semibold text-white">Sektör kıyası</div>
+      <div class="text-xs text-gray-500 mt-1">"${esc(s.sector)}" için yeterli anonim veri yok (en az ${num(s.minSample)} marka gerekir). Müşteri tabanı büyüdükçe otomatik açılır.</div>
+    </section>`;
+  }
+  const cls = c.standing === 'above' ? 'text-emerald-300' : c.standing === 'below' ? 'text-rose-300' : 'text-amber-300';
+  const word = c.standing === 'above' ? 'üstündesin' : c.standing === 'below' ? 'altındasın' : 'civarındasın';
+  const deltaTxt = c.delta > 0 ? `+${num(c.delta)} puan ` : c.delta < 0 ? `${num(c.delta)} puan ` : '';
+  return `<section class="glass rounded-2xl p-5 mb-6 border border-violet-400/15">
+    <div class="text-sm font-semibold text-white mb-1">Sektör kıyası <span class="text-[11px] text-gray-500 font-normal">· "${esc(c.sector)}" (anonim, ${num(c.sampleSize)} marka)</span></div>
+    <div class="flex flex-wrap items-end gap-6 mt-2">
+      <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Sen</div><div class="text-2xl font-bold ${cls}">%${num(c.tenantScore)}</div></div>
+      <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Sektör ort.</div><div class="text-2xl font-bold text-gray-300">%${num(c.sectorAvg)}</div></div>
+      <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Sektör en iyi</div><div class="text-2xl font-bold text-gray-400">%${num(c.sectorTop)}</div></div>
+    </div>
+    <div class="text-xs ${cls} mt-2">Sektör ortalamasının ${deltaTxt}${word}.</div>
+    <div class="text-[10px] text-gray-600 mt-1">Anonim agrega; tekil marka verisi paylaşılmaz (k-anonimlik ≥ ${num(s.minSample)}).</div>
+  </section>`;
+}
+async function loadSectorBenchmarkPanel(id) {
+  const host = $('#sectorBenchmarkPanel');
+  if (!host) return;
+  let s;
+  try { s = await api(`/api/v1/insights/${encodeURIComponent(id)}/sector-benchmark`); }
+  catch { host.innerHTML = ''; return; }
+  host.innerHTML = sectorBenchmarkPanelHtml(s);
 }
 
 // "AI tarayıcıları" paneli (GPTBot/ClaudeBot/PerplexityBot… → "AI seni tarıyor" öncü göstergesi).

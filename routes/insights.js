@@ -22,6 +22,7 @@ import {
   createSharedReportHandler,
   getTechnicalCrawl,
   getEntityAudit,
+  getSectorBenchmark,
   createCaseStudyHandler,
   publishTechnicalFix,
   getWordpress,
@@ -151,6 +152,16 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getEntityAudit)
+);
+
+// Sektör benchmark (moat): anonim cross-tenant agrega — sektör ort. vs tenant.
+router.get(
+  '/:tenantId/sector-benchmark',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getSectorBenchmark)
 );
 
 // Taramayı şimdi çalıştır (ADMIN — siteyi tarar; ücretsiz ama sınırlı).

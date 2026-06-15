@@ -40,6 +40,7 @@ import { getAiTrafficSummary, getAiCrawlSummary } from '../services/attribution/
 import { trackTenantSerpRank, getSerpRankHistory, summarizeCompetitorRanks } from '../services/seo/serpRank.js';
 import { crawlTenantSite, crawlCompetitorSite, getTechnicalCrawlHistory, getCompetitorCrawls } from '../services/seo/technicalCrawl.js';
 import { assembleEntityAudit } from '../services/seo/entityAudit.js';
+import { buildSectorBenchmark } from '../services/insights/sectorBenchmark.js';
 import { buildCompetitorSeoComparison } from '../services/seo/competitorAudit.js';
 import env from '../config/env.js';
 
@@ -853,6 +854,14 @@ export async function getEntityAudit(req, res) {
   const audit = await assembleEntityAudit(tenantId);
   if (audit.skipped) throw new AppError('Tenant bulunamadı.', 404);
   res.status(200).json({ error: false, ...audit });
+}
+
+/** GET /api/v1/insights/:tenantId/sector-benchmark — anonim sektör kıyası (moat). */
+export async function getSectorBenchmark(req, res) {
+  const { tenantId } = req.params;
+  const result = await buildSectorBenchmark(tenantId);
+  if (result.skipped) throw new AppError('Tenant bulunamadı.', 404);
+  res.status(200).json({ error: false, ...result });
 }
 
 /**
