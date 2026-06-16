@@ -326,24 +326,22 @@ export async function acceptWorkspaceInvite(req, res) {
 export async function register(req, res) {
   const email = normalizeEmail(req.body?.email);
   const { password } = req.body || {};
-  const workspaceName =
-    typeof req.body?.workspaceName === 'string' && req.body.workspaceName.trim()
-      ? req.body.workspaceName.trim().slice(0, 120)
-      : `${email || 'Yeni'} Workspace`;
-
-  // Kayıt formu ek alanları — HEPSİ opsiyonel (backend lenient; form ad-soyadı zorunlu kılar).
   const clip = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
   const fullName = clip(req.body?.name, 120);
+  const workspaceName = clip(req.body?.workspaceName, 120);
+  const sector = clip(req.body?.sector, 120);
+  const website = clip(req.body?.website, 300);
   const phone = clip(req.body?.phone, 30);
-  const signupMeta = {};
-  for (const [key, max] of [['sector', 120], ['website', 300], ['role', 60], ['heardFrom', 60]]) {
-    const val = clip(req.body?.[key], max);
-    if (val) signupMeta[key] = val;
-  }
+  const heardFrom = clip(req.body?.heardFrom, 60);
 
   if (!email || !validatePassword(password)) {
     throw new AppError('email ve en az 8 karakter password gerekli.', 400);
   }
+  // TÜM kayıt alanları ZORUNLU (kullanıcı tercihi).
+  if (!fullName || !workspaceName || !sector || !website || !phone || !heardFrom) {
+    throw new AppError('Tüm alanlar zorunlu: ad soyad, şirket, web sitesi, sektör, telefon ve "bizi nereden duydunuz".', 400, { code: 'FIELDS_REQUIRED' });
+  }
+  const signupMeta = { sector, website, heardFrom };
 
   // Sahte/geçici e-posta savunması: format + disposable domain + (ops.) API + MX.
   // E-posta DOĞRULAMA akışının üstüne ek katman (junk hesap + free-kredi suistimali).

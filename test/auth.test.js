@@ -33,9 +33,12 @@ function tokenFromLink(link) {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+// Tüm kayıt alanları zorunlu → testlerde tam-geçerli gövde + override.
+const REG = (o = {}) => ({ email: 'a@b.co', password: 'password123', name: 'Test User', workspaceName: 'Acme', sector: 'e-ticaret', website: 'https://x.com', phone: '+90 555 11 22', heardFrom: 'Google / arama', ...o });
+
 async function registerAndVerify(email, password = 'password123') {
   const reg = mockRes();
-  await register(mockReq({ body: { email, password } }), reg);
+  await register(mockReq({ body: REG({ email, password }) }), reg);
   await verifyEmail(mockReq({ body: { token: tokenFromLink(reg.body.verificationLink) } }), mockRes());
   return reg;
 }
@@ -147,7 +150,7 @@ test('wrong token type is rejected', async () => {
 
 test('register creates a FREE workspace + CLIENT admin without customer credits', async () => {
   const res = mockRes();
-  await register(mockReq({ body: { email: 'New@Geo.co', password: 'password123' } }), res);
+  await register(mockReq({ body: REG({ email: 'New@Geo.co' }) }), res);
   assert.equal(res.statusCode, 201);
   assert.equal(res.body.workspace.plan, 'FREE');
   assert.equal('credits' in res.body.workspace, false);
@@ -171,12 +174,17 @@ test('register: ek kayıt alanlarını saklar (name/phone User; sector/website/h
   assert.equal(ws.signupMeta.heardFrom, 'Google / arama');
 });
 
-test('register: ek alanlar OPSİYONEL — yalnız email+password ile de çalışır (name null)', async () => {
-  const res = mockRes();
-  await register(mockReq({ body: { email: 'min@geo.co', password: 'password123' } }), res);
-  assert.equal(res.statusCode, 201);
-  const user = await prisma.user.findUnique({ where: { email: 'min@geo.co' } });
-  assert.equal(user.name ?? null, null);     // ad-soyad yoksa null (backend lenient)
+test('register: TÜM alanlar zorunlu — eksikse 400 (FIELDS_REQUIRED)', async () => {
+  // yalnız email+password (ek alanlar yok) → reddet
+  await assert.rejects(
+    () => register(mockReq({ body: { email: 'min@geo.co', password: 'password123' } }), mockRes()),
+    (e) => e.statusCode === 400 && e.details?.code === 'FIELDS_REQUIRED',
+  );
+  // tek alan (website) eksik → yine reddet
+  await assert.rejects(
+    () => register(mockReq({ body: REG({ email: 'min2@geo.co', website: '' }) }), mockRes()),
+    (e) => e.statusCode === 400 && e.details?.code === 'FIELDS_REQUIRED',
+  );
 });
 
 test('register rejects weak password and duplicate email', async () => {
@@ -184,16 +192,16 @@ test('register rejects weak password and duplicate email', async () => {
     () => register(mockReq({ body: { email: 'x@y.co', password: 'short' } }), mockRes()),
     (e) => e.statusCode === 400,
   );
-  await register(mockReq({ body: { email: 'dup@y.co', password: 'password123' } }), mockRes());
+  await register(mockReq({ body: REG({ email: 'dup@y.co' }) }), mockRes());
   await assert.rejects(
-    () => register(mockReq({ body: { email: 'dup@y.co', password: 'password123' } }), mockRes()),
+    () => register(mockReq({ body: REG({ email: 'dup@y.co' }) }), mockRes()),
     (e) => e.statusCode === 409,
   );
 });
 
 test('login requires email verification and rejects wrong credentials', async () => {
   const reg = mockRes();
-  await register(mockReq({ body: { email: 'login@y.co', password: 'password123' } }), reg);
+  await register(mockReq({ body: REG({ email: 'login@y.co' }) }), reg);
 
   await assert.rejects(
     () => login(mockReq({ body: { email: 'login@y.co', password: 'password123' } }), mockRes()),
@@ -222,7 +230,7 @@ test('login requires email verification and rejects wrong credentials', async ()
 
 test('email verification flow: register -> verify marks emailVerifiedAt', async () => {
   const reg = mockRes();
-  await register(mockReq({ body: { email: 'verify@y.co', password: 'password123' } }), reg);
+  await register(mockReq({ body: REG({ email: 'verify@y.co' }) }), reg);
   const token = tokenFromLink(reg.body.verificationLink);
   assert.ok(token, 'dev response should expose verification link');
 
@@ -234,7 +242,7 @@ test('email verification flow: register -> verify marks emailVerifiedAt', async 
 });
 
 test('resend verification is neutral and creates a usable token only for an unverified user', async () => {
-  await register(mockReq({ body: { email: 'resend@y.co', password: 'password123' } }), mockRes());
+  await register(mockReq({ body: REG({ email: 'resend@y.co' }) }), mockRes());
 
   const existing = mockRes();
   await resendVerification(mockReq({ body: { email: 'resend@y.co' } }), existing);
