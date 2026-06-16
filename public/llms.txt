@@ -1,0 +1,16 @@
+# GEO SaaS
+> İşletmeleri yapay zekâ motorlarının (ChatGPT, Gemini, Perplexity, Copilot, AI Overviews, Grok) cevaplarında görünür kılan GEO (Generative Engine Optimization) platformu. Türkiye'de OgreWeb tarafından geliştirilir.
+
+## Ne yapar
+- AI motorlarında görünürlüğü ölçer (gerçek cevaplarda alıntılanma).
+- JSON-LD + llms.txt üretir, sunucu tarafında siteye basar (sadece rapor değil, aksiyon).
+- Önce/sonra artışını holdout temelli kanıtlar; skor şişirmez.
+- Rakip karşılaştırması ve haftalık otomatik tarama sunar.
+
+## Planlar
+- Ücretsiz: hesapsız teknik tarama + ücretsiz hesapla gerçek AI ölçümü.
+- PRO: ₺2.990/ay — tarama, teşhis, içerik taslağı, haftalık önce/sonra takibi.
+
+## İletişim
+- E-posta: info@ogreweb.com
+- Web: https://api.ogrehub.com/
