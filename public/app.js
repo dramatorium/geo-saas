@@ -802,8 +802,29 @@ async function refreshPlan() {
 // ───────────────────────── Görünüm: Giriş / Kayıt ─────────────────────────
 function renderAuth(mode = 'login') {
   const isLogin = mode === 'login';
-  authShell(`
-      <div class="glass rounded-2xl p-6">
+  chrome(false);
+  view().innerHTML = `
+    <div class="max-w-5xl mx-auto px-4 py-8">
+      <div class="flex justify-end mb-4">
+        <button type="button" class="theme-toggle btn glass rounded-full text-gray-300 hover:text-white" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☀</span></button>
+      </div>
+      <div class="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+        <div class="order-2 lg:order-1">
+          <div class="text-3xl font-bold text-white">GEO<span class="text-cyan-400">SaaS</span></div>
+          <p class="text-gray-300 mt-3 text-lg leading-snug">İşletmeni yapay zekâ motorlarında <span class="text-cyan-300">görünür</span> kıl — ve bunu <span class="text-cyan-300">kanıtla</span>.</p>
+          <p class="text-gray-500 text-sm mt-2">ChatGPT, Gemini, Perplexity ve diğerleri artık Google gibi yönlendiriyor. Markan bu cevaplarda anılıyor mu?</p>
+          <ul class="mt-7 space-y-4">
+            <li class="flex gap-3"><span class="text-cyan-400 mt-1 shrink-0">◆</span><div><div class="text-gray-200 font-medium text-sm">6 AI motorunda görünürlük ölçümü</div><div class="text-gray-500 text-xs mt-0.5 leading-snug">ChatGPT · Gemini · Perplexity · Claude · Grok · Google AI Overviews — kaç motorda, kaçıncı sırada anılıyorsun?</div></div></li>
+            <li class="flex gap-3"><span class="text-cyan-400 mt-1 shrink-0">◆</span><div><div class="text-gray-200 font-medium text-sm">Sadece ölçmez — DEPLOY eder</div><div class="text-gray-500 text-xs mt-0.5 leading-snug">Sitene JSON-LD + llms.txt enjekte edip AI motorlarının seni alıntılamasını sağlar.</div></div></li>
+            <li class="flex gap-3"><span class="text-cyan-400 mt-1 shrink-0">◆</span><div><div class="text-gray-200 font-medium text-sm">Kanıtlı sonuç, uydurma yok</div><div class="text-gray-500 text-xs mt-0.5 leading-snug">İstatistiksel anlamlı önce/sonra artışı + holdout ile nedensellik. Sahte skor üretmeyiz.</div></div></li>
+            <li class="flex gap-3"><span class="text-cyan-400 mt-1 shrink-0">◆</span><div><div class="text-gray-200 font-medium text-sm">Ajanslara hazır</div><div class="text-gray-500 text-xs mt-0.5 leading-snug">Çok-site portföyü + white-label paylaşılır GEO+SEO sağlık raporları.</div></div></li>
+          </ul>
+          <div class="mt-7 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-600">
+            <span>🇹🇷 Türkiye pazarına özel</span><span>Türkçe-native</span><span>KVKK uyumlu</span><span>2FA destekli</span>
+          </div>
+        </div>
+        <div class="order-1 lg:order-2">
+      <div class="glass rounded-2xl p-6 max-w-md mx-auto w-full">
         <div class="flex gap-2 mb-6 text-sm">
           <button data-mode="login" class="authtab flex-1 py-2 rounded-lg ${isLogin ? 'bg-cyan-500/20 text-cyan-300' : 'text-gray-400'}">Giriş</button>
           <button data-mode="register" class="authtab flex-1 py-2 rounded-lg ${!isLogin ? 'bg-cyan-500/20 text-cyan-300' : 'text-gray-400'}">Kayıt ol</button>
@@ -817,7 +838,10 @@ function renderAuth(mode = 'login') {
         </form>
         ${isLogin ? '<div class="mt-4 text-center"><a href="/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a></div><div id="loginVerifyHint" class="hidden mt-3 text-center text-sm"><span class="text-amber-300">E-postanız henüz doğrulanmamış.</span> <a href="/resend-verification" class="text-cyan-300 hover:text-cyan-200 underline">Doğrulama e-postasını yeniden gönder</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekir.</div>'}
       </div>
-  `);
+        </div>
+      </div>
+    </div>`;
+  bindThemeControls(view());
 
   view().querySelectorAll('.authtab').forEach((b) => b.onclick = () => renderAuth(b.dataset.mode));
   $('#authForm').onsubmit = async (e) => {
