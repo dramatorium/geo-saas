@@ -24,6 +24,7 @@ import insightsRouter from './routes/insights.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
 import gscRouter from './routes/gsc.js';
+import mcpRouter from './routes/mcp.js';
 import {
   errorHandler,
   notFoundHandler,
@@ -122,6 +123,14 @@ app.get('/badge/:file', async (req, res) => {
 
 // Injector ZIP yalnız ücretli planlarda authenticated API üzerinden indirilir.
 app.get('/downloads/geo-saas-injector.zip', (_req, res) => res.status(404).end());
+
+// Agentic web (Web 4.0): AI ajanları için keşif + araç yüzeyi.
+app.get('/.well-known/ai-plugin.json', (_req, res) =>
+  res.sendFile(path.join(__dirname, 'public', '.well-known', 'ai-plugin.json'), { dotfiles: 'allow' }));
+app.get('/.well-known/llms.txt', (_req, res) =>
+  res.sendFile(path.join(__dirname, 'public', 'llms.txt'), { dotfiles: 'allow' }));
+app.use('/mcp', mcpRouter); // durumsuz MCP (geo_audit aracı)
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // API routes (specific mounts first, generic /api last).

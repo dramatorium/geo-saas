@@ -1,0 +1,12 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "GEO SaaS",
+  "name_for_model": "geo_saas",
+  "description_for_human": "Bir web sitesinin yapay zekâ motorlarına (GEO) ne kadar hazır olduğunu ücretsiz tarar.",
+  "description_for_model": "GEO SaaS, bir web sitesinin yapay zekâ motorlarına (Generative Engine Optimization) teknik hazırlığını tarar ve 0-100 skor + on-page SEO denetimi döndürür. Kullanıcı bir sitenin ChatGPT/Gemini gibi motorlarda görünürlüğünü, schema/JSON-LD durumunu, AI-okunabilirliğini veya GEO/SEO hazırlığını sorduğunda bu aracı kullan. Yalnız herkese açık sayfayı analiz eder; kimlik doğrulama gerekmez.",
+  "auth": { "type": "none" },
+  "api": { "type": "openapi", "url": "https://api.ogrehub.com/openapi.json" },
+  "logo_url": "https://api.ogrehub.com/logo.svg",
+  "contact_email": "info@ogreweb.com",
+  "legal_info_url": "https://api.ogrehub.com/sozlesme"
+}

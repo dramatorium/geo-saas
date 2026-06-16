@@ -1,0 +1,34 @@
+# GEO SaaS — Tam Bağlam (llms-full.txt)
+
+> GEO SaaS, işletmeleri yapay zekâ motorlarının (ChatGPT, Gemini, Perplexity, Copilot, Google AI Overviews, Grok) cevaplarında görünür kılan bir GEO (Generative Engine Optimization) platformudur. Türkiye'de OgreWeb tarafından geliştirilir ve işletilir.
+
+## Ne yapar (döngü: Teşhis → Düzelt → Deploy → Kanıtla)
+- **Ölç:** İşletmenin gerçek AI cevaplarında alıntılanıp alıntılanmadığını ölçer (çok-motor).
+- **Düzelt:** JSON-LD yapısal verisi + llms.txt üretir.
+- **Deploy:** Bu varlıkları sunucu tarafında siteye basar (WordPress eklentisi / Cloudflare Worker / edge API). Sadece rapor değil, aksiyon.
+- **Kanıtla:** Holdout temelli önce/sonra görünürlük artışını ölçer. Skorları şişirmez; ölçemediği şeyi göstermez.
+
+## Ölçülen sinyaller
+- Gerçek AI görünürlüğü (cevaplarda alıntılanma) — birleşik skorun %70'i.
+- Teknik AI hazırlığı (sektöre uygun schema, AI-okunabilirlik, içerik netliği) — %20.
+- Güven sinyalleri (E-E-A-T) — %10.
+- On-page SEO denetimi (title, meta, H1, canonical, Open Graph, alt, mobil, iç linkleme).
+- Rakip karşılaştırması, SERP sıralaması, teknik SEO taraması, GSC sinyalleri.
+
+## Araç erişimi (agentic / Web 4.0)
+- MCP sunucusu: https://api.ogrehub.com/mcp (araç: `geo_audit`).
+- OpenAPI: https://api.ogrehub.com/openapi.json
+- Ücretsiz tarama API'si: POST https://api.ogrehub.com/api/audit  (gövde: {"websiteUrl":"..."})
+- Plugin manifesti: https://api.ogrehub.com/.well-known/ai-plugin.json
+
+## Planlar
+- Ücretsiz: hesapsız teknik hazırlık taraması; ücretsiz hesapla gerçek AI görünürlük ölçümü.
+- PRO: ₺2.990/ay — tarama, teşhis, içerik taslağı, haftalık önce/sonra takibi, rakip karşılaştırması.
+- AGENCY: ₺9.990/ay — çoklu site, white-label paylaşılabilir rapor.
+
+## Dürüstlük ilkesi
+Uydurma içerik üretmez; yalnız sitenin gerçek verisinden grounded yapısal veri üretir. Gerçek görünürlük ölçülmeden birleşik skor yayınlanmaz.
+
+## İletişim
+- E-posta: info@ogreweb.com
+- Web: https://api.ogrehub.com/

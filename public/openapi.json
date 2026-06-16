@@ -1,0 +1,78 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GEO SaaS — Public GEO Audit API",
+    "description": "Bir web sitesinin yapay zekâ motorlarına (GEO / Generative Engine Optimization) teknik hazırlığını tarar. Yalnız herkese açık sayfayı analiz eder; kimlik doğrulama gerekmez, hiçbir şey kaydedilmez.",
+    "version": "1.0.0",
+    "contact": { "email": "info@ogreweb.com" }
+  },
+  "servers": [{ "url": "https://api.ogrehub.com" }],
+  "paths": {
+    "/api/audit": {
+      "post": {
+        "operationId": "geoAudit",
+        "summary": "Bir web sitesinin AI/GEO hazırlığını tara ve skorla",
+        "description": "Verilen URL'nin sayfasını çeker; schema (JSON-LD) derinliği, AI-okunabilirlik, içerik netliği ve on-page SEO denetimi üzerinden 0-100 teknik hazırlık skoru döndürür. Bu TEKNİK hazırlık skorudur, gerçek AI görünürlüğü değildir.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["websiteUrl"],
+                "properties": {
+                  "websiteUrl": { "type": "string", "description": "Taranacak web sitesi adresi (https:// önerilir)." },
+                  "companyName": { "type": "string", "description": "İşletme adı (opsiyonel)." },
+                  "industryKeywords": { "type": "array", "items": { "type": "string" }, "description": "Sektör anahtar kelimeleri (opsiyonel)." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tarama sonucu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fetched": { "type": "boolean", "description": "Canlı sayfa çekilebildi mi." },
+                    "note": { "type": "string", "description": "Sayfa çekilemediyse açıklama." },
+                    "report": {
+                      "type": "object",
+                      "properties": {
+                        "url": { "type": "string" },
+                        "globalScore": { "type": "number", "description": "0-100 teknik AI hazırlık skoru." },
+                        "grade": { "type": "string", "description": "Harf notu." },
+                        "kpis": {
+                          "type": "object",
+                          "properties": {
+                            "jsonLdSchemaDepth": { "type": "number", "description": "Sektöre uygun JSON-LD schema varlığı/derinliği." },
+                            "llmScannabilityIndex": { "type": "number", "description": "İçeriğin AI için okunabilirliği." },
+                            "semanticFluffDensity": { "type": "number", "description": "İçerik netliği (yüksek = dolgu dil az)." }
+                          }
+                        }
+                      }
+                    },
+                    "seo": {
+                      "type": "object",
+                      "description": "On-page SEO denetimi.",
+                      "properties": {
+                        "score": { "type": "number" },
+                        "grade": { "type": "string" },
+                        "checks": { "type": "array", "items": { "type": "object" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Geçersiz veya erişilemeyen URL." },
+          "429": { "description": "Hız sınırı aşıldı." }
+        }
+      }
+    }
+  }
+}
