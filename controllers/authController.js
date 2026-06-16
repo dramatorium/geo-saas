@@ -19,6 +19,7 @@ import { sendEmail } from '../services/mailer.js';
 import { issueWorkspaceInvite, findValidInvite, claimInvite } from '../services/auth/workspaceInvites.js';
 import { validateRegistrationEmail } from '../services/auth/emailGuard.js';
 import { isDomainBlocked } from '../services/auth/junkCleanup.js';
+import { recordAudit } from '../services/audit/auditLog.js';
 import logger from '../services/logger.js';
 
 function normalizeEmail(value) {
@@ -49,6 +50,7 @@ export async function login(req, res) {
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || !(await bcrypt.compare(password, user.password))) {
+    await recordAudit({ action: 'login_failed', userId: user?.id || null, ip: req.ip, meta: { email } });
     throw new AppError('Geçersiz kimlik bilgileri.', 401);
   }
   if (!user.emailVerifiedAt) {
@@ -70,6 +72,7 @@ export async function login(req, res) {
 
   const token = signToken(user);
   const { rawToken: refreshToken } = await issueRefreshToken(user.id);
+  await recordAudit({ action: 'login', userId: user.id, workspaceId: user.workspaceId, ip: req.ip, meta: { role: user.role } });
   logger.info('[auth] login', { userId: user.id, role: user.role });
   res.status(200).json({ error: false, token, refreshToken, role: user.role, workspaceId: user.workspaceId });
 }
@@ -138,6 +141,7 @@ export async function deleteOwnAccount(req, res) {
       workspaceDeleted = true;
     }
   });
+  await recordAudit({ action: 'account_delete', userId, ip: req.ip, targetType: 'user', targetId: userId, meta: { workspaceDeleted } });
   logger.warn('[auth] kullanıcı kendi hesabını sildi', { userId, email: user.email, workspaceDeleted });
   res.status(200).json({ error: false, deleted: true, workspaceDeleted });
 }
@@ -147,6 +151,7 @@ export async function logoutAll(req, res) {
   const userId = req.user?.sub;
   await prisma.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } });
   const revoked = await revokeUserRefreshTokens(userId);
+  await recordAudit({ action: 'logout_all', userId, ip: req.ip, meta: { revoked } });
   logger.info('[auth] logout-all', { userId, revoked });
   res.status(200).json({ error: false, loggedOutAll: true });
 }
@@ -193,6 +198,7 @@ export async function changePassword(req, res) {
   const updated = await prisma.user.findUnique({ where: { id: userId } });
   const token = signToken(updated);
   const { rawToken: refreshToken } = await issueRefreshToken(userId);
+  await recordAudit({ action: 'password_change', userId, ip: req.ip });
   logger.info('[auth] parola değişti', { userId });
   res.status(200).json({ error: false, changed: true, token, refreshToken });
 }

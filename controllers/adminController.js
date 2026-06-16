@@ -12,6 +12,7 @@ import { completeMetrics, latestCompleteMetric } from '../services/citation/meas
 import { findCrossWorkspaceDuplicates } from '../services/tenantDedup.js';
 import { listDLQJobs, replayDLQJob, discardDLQJob } from '../services/queue/dlq.js';
 import { analyzeTechniqueImpact } from '../services/boost/techniqueImpact.js';
+import { recordAudit, listAuditLogs } from '../services/audit/auditLog.js';
 
 const PLANS = new Set(['FREE', 'PRO', 'AGENCY']);
 function toInt(value) {
@@ -246,6 +247,7 @@ export async function updateWorkspacePlan(req, res) {
     select: { id: true, name: true, plan: true },
   });
 
+  await recordAudit({ action: 'admin_plan_change', userId: req.user?.sub, ip: req.ip, workspaceId, targetType: 'workspace', targetId: workspaceId, meta: { plan } });
   logger.info('[admin] plan değiştirildi', {
     adminId: req.user?.sub,
     workspaceId,
@@ -340,8 +342,19 @@ export async function deleteUser(req, res) {
   }
 
   await prisma.user.delete({ where: { id: userId } });
+  await recordAudit({ action: 'admin_user_delete', userId: req.user?.sub, ip: req.ip, targetType: 'user', targetId: target.id, meta: { email: target.email, role: target.role } });
   logger.warn('[admin] kullanıcı silindi', { adminId: req.user?.sub, deletedId: target.id, deletedEmail: target.email, deletedRole: target.role });
   res.status(200).json({ error: false, deleted: { id: target.id, email: target.email, role: target.role } });
+}
+
+/** GET /api/admin/audit-logs — güvenlik denetim izi (en yeni; ?action ?userId ?limit). */
+export async function getAuditLogs(req, res) {
+  const logs = await listAuditLogs({
+    limit: req.query?.limit,
+    action: req.query?.action || null,
+    userId: req.query?.userId || null,
+  });
+  res.status(200).json({ error: false, logs });
 }
 
 export default {
@@ -351,4 +364,5 @@ export default {
   replayDLQ,
   discardDLQ,
   deleteUser,
+  getAuditLogs,
 };

@@ -1978,6 +1978,25 @@ async function loadAdminDLQ() {
   }
 }
 
+// Güvenlik denetim izi — DB overview'ını bloklamasın diye ayrı/tembel yüklenir.
+async function loadAdminAudit() {
+  const host = $('#adminAudit');
+  if (!host) return;
+  try {
+    const data = await api('/api/admin/audit-logs?limit=50');
+    const logs = data.logs || [];
+    if (!logs.length) { host.innerHTML = '<div class="text-sm text-gray-500 py-3">Henüz denetim kaydı yok.</div>'; return; }
+    const danger = ['login_failed', 'account_delete', 'admin_user_delete', 'logout_all'];
+    const badge = (a) => `<span class="text-[10px] rounded px-1.5 py-0.5 ${danger.includes(a) ? 'text-rose-300 bg-rose-500/10' : 'text-cyan-300 bg-cyan-500/10'}">${esc(a)}</span>`;
+    host.innerHTML = `<div class="space-y-1">${logs.map((l) => `<div class="flex items-center justify-between gap-3 text-[11px] border-b border-white/5 last:border-0 py-1.5">
+      <span class="flex items-center gap-2 min-w-0">${badge(l.action)}<span class="text-gray-400 truncate">${esc(l.meta?.email || l.userId || '—')}${l.ip ? ` · ${esc(l.ip)}` : ''}</span></span>
+      <span class="text-gray-600 shrink-0">${esc(timeAgo(l.createdAt))}</span>
+    </div>`).join('')}</div>`;
+  } catch (err) {
+    host.innerHTML = `<div class="text-sm text-red-300 py-3">Denetim kaydı yüklenemedi: ${esc(err.message)}</div>`;
+  }
+}
+
 async function renderAdmin() {
   chrome(true); refreshPlan();
   if (store.role !== 'ADMIN') {
@@ -2036,6 +2055,7 @@ async function renderAdmin() {
         `<div id="adminDLQ">${spinner('DLQ yükleniyor…')}</div>`
       )}
       ${adminSection('Kullanım hareketleri', 'Son tamamlanan plan kullanımları', adminUsageRows(data.recentUsage || []))}
+      ${adminSection('Güvenlik denetim izi', 'Son login/parola/silme/admin olayları (forensik)', `<div id="adminAudit">${spinner('Denetim kaydı yükleniyor…')}</div>`)}
     </div>`;
 
   $('#adminSearchForm').onsubmit = (e) => {
@@ -2109,6 +2129,7 @@ async function renderAdmin() {
 
   // DLQ Redis'e bağlı; ana panel render edildikten sonra tembel yükle.
   loadAdminDLQ();
+  loadAdminAudit();
 }
 
 async function loadTenants() {

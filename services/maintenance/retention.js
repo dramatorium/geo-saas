@@ -16,6 +16,7 @@
 import prisma from '../db/prisma.js';
 import env from '../../config/env.js';
 import { pruneOldAttributionHits } from '../attribution/aiTraffic.js';
+import { pruneAuditLogs } from '../audit/auditLog.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -78,6 +79,7 @@ export async function runRetention({
   crawlDays = env.CRAWL_RETENTION_DAYS,
   metricKeep = env.METRIC_RETENTION_KEEP,
   usageDays = env.USAGE_RETENTION_DAYS,
+  auditDays = env.AUDIT_LOG_RETENTION_DAYS,
   prismaClient = prisma,
 } = {}) {
   const out = {
@@ -90,6 +92,7 @@ export async function runRetention({
     usageReservationDeleted: 0,
     workspaceInviteDeleted: 0,
     sharedReportDeleted: 0,
+    auditLogDeleted: 0,
     errors: [],
   };
 
@@ -130,6 +133,10 @@ export async function runRetention({
       // Süresi dolmuş paylaşılan raporlar (anonim lead-magnet dahil; expiresAt'lı olanlar).
       const r = await prismaClient.sharedReport.deleteMany({ where: { expiresAt: { lt: new Date(now) } } });
       out.sharedReportDeleted = r.count;
+    }],
+    ['auditLog', async () => {
+      // Güvenlik denetim izi: AUDIT_LOG_RETENTION_DAYS'ten eski kayıtlar (KVKK süreli saklama).
+      out.auditLogDeleted = await pruneAuditLogs({ retentionDays: auditDays, now, db: prismaClient });
     }],
   ];
 

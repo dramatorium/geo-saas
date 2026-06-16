@@ -14,6 +14,7 @@ import {
   replayDLQ,
   discardDLQ,
   deleteUser,
+  getAuditLogs,
 } from '../controllers/adminController.js';
 
 const router = Router();
@@ -26,6 +27,9 @@ router.get('/overview', asyncHandler(getAdminOverview));
 router.patch('/workspaces/:workspaceId/plan', asyncHandler(updateWorkspacePlan));
 router.patch('/workspaces/:workspaceId/brand', asyncHandler(updateWorkspaceBranding));
 router.delete('/users/:userId', asyncHandler(deleteUser));
+
+// Güvenlik denetim izi (audit trail): login/parola/silme/admin olayları (ADMIN).
+router.get('/audit-logs', asyncHandler(getAuditLogs));
 
 // Dead-letter kuyruğu: görüntüleme + replay + atma (ADMIN).
 router.get('/dlq', asyncHandler(getDLQJobs));

@@ -164,6 +164,15 @@ const SCHEMA = {
     min: 1,
     max: 90,
   },
+  // Güvenlik denetim izi (AuditLog) saklama süresi (gün). Bundan eski kayıtlar haftalık
+  // retention'da silinir (KVKK süreli saklama + tablo şişmesin).
+  AUDIT_LOG_RETENTION_DAYS: {
+    type: 'number',
+    required: false,
+    default: 365,
+    min: 30,
+    max: 3650,
+  },
   // Operasyonel /deep health endpoint'i için paylaşılan gizli token. Boşsa token
   // erişimi kapalıdır ve /deep yalnız ADMIN JWT ile görülebilir (asla public
   // değil). Ops monitör/script'leri X-Health-Token başlığıyla bunu gönderir.

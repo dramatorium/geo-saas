@@ -365,6 +365,25 @@ model BlockedEmailDomain {
   createdAt DateTime @default(now())
 }
 
+/// Güvenlik denetim izi (audit trail): güvenlik-kritik olayları kaydeder (login,
+/// login_failed, password_change, account_delete, logout_all, admin_*). İhlal/şüphe
+/// anında "kim, neyi, nereden, ne zaman" forensiği + KVKK hesap-verebilirlik. IP
+/// güvenlik meşru-menfaati gereği tutulur; retention ile süreli silinir (AUDIT_LOG_RETENTION_DAYS).
+model AuditLog {
+  id          String   @id @default(cuid())
+  action      String
+  userId      String? // eylemi yapan (başarısız login'de null olabilir)
+  workspaceId String?
+  targetType  String? // 'user' | 'workspace' | 'tenant' | ...
+  targetId    String?
+  ip          String?
+  meta        Json? // küçük bağlam (email/rol vb.) — sır/gereksiz PII YOK
+  createdAt   DateTime @default(now())
+
+  @@index([action, createdAt])
+  @@index([userId, createdAt])
+}
+
 /// Refresh token (rotasyonlu, hash'li). Kısa ömürlü access JWT'yi yeniler;
 /// her yenilemede tek-kullanımlık olarak döner (rotatedAt) ve aynı `family`'de
 /// yeni satır açılır. Rotated bir token tekrar gelirse = hırsızlık → tüm aile
