@@ -34,7 +34,7 @@ notify_fail() {
 [ -d "$BACKUP_DIR" ] || notify_fail "yedek dizini yok: $BACKUP_DIR"
 
 # 1) En yeni yedek dosyasi.
-latest="$(ls -1t "$BACKUP_DIR"/geosaas-db-*.sql.gz 2>/dev/null | head -1 || true)"
+latest="$(ls -1t "$BACKUP_DIR"/geosaas-db-*.sql.gz* 2>/dev/null | head -1 || true)"
 [ -n "$latest" ] || notify_fail "hic yedek dosyasi bulunamadi ($BACKUP_DIR)"
 
 # 2) Tazelik: son FRESH_HOURS icinde uretilmis mi?
@@ -51,13 +51,27 @@ if [ "$bytes" -lt "$MIN_BYTES" ]; then
   notify_fail "yedek cok kucuk ($bytes byte < $MIN_BYTES). Dosya: $latest"
 fi
 
-# 4) Gzip butunlugu.
-gzip -t "$latest" 2>/dev/null || notify_fail "gzip butunluk testi basarisiz. Dosya: $latest"
-
-# 5) Icerik: gercek bir pg_dump mi? (acmadan basligi kontrol et)
-if ! gzip -dc "$latest" 2>/dev/null | head -80 | grep -q 'PostgreSQL database dump'; then
-  notify_fail "yedek icerigi pg_dump basligi tasimiyor (gecerli dump degil). Dosya: $latest"
-fi
+# 4+5) Butunluk + icerik. Sifreli (.enc) yedek once cozulur (passphrase ile).
+case "$latest" in
+  *.enc)
+    if [ -n "${GEO_BACKUP_ENC_PASSPHRASE:-}" ]; then
+      if ! openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$latest" 2>/dev/null | gzip -t 2>/dev/null; then
+        notify_fail "sifreli yedek cozulemedi / gzip butunluk basarisiz (passphrase yanlis olabilir). Dosya: $latest"
+      fi
+      if ! openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$latest" 2>/dev/null | gzip -dc 2>/dev/null | head -80 | grep -q 'PostgreSQL database dump'; then
+        notify_fail "sifreli yedek icerigi pg_dump basligi tasimiyor (gecerli dump degil). Dosya: $latest"
+      fi
+    else
+      echo "UYARI: yedek sifreli (.enc) ama GEO_BACKUP_ENC_PASSPHRASE yok → icerik dogrulamasi atlandi (tazelik+boyut OK)." >&2
+    fi
+    ;;
+  *)
+    gzip -t "$latest" 2>/dev/null || notify_fail "gzip butunluk testi basarisiz. Dosya: $latest"
+    if ! gzip -dc "$latest" 2>/dev/null | head -80 | grep -q 'PostgreSQL database dump'; then
+      notify_fail "yedek icerigi pg_dump basligi tasimiyor (gecerli dump degil). Dosya: $latest"
+    fi
+    ;;
+esac
 
 human="$(du -h "$latest" | awk '{print $1}')"
 echo "OK: yedek dogrulandi — $latest ($human, $age_h saat once)"

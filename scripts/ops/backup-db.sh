@@ -13,24 +13,42 @@ cd "$PROJECT_DIR"
 mkdir -p "$BACKUP_DIR"
 
 timestamp="$(date -u '+%Y%m%dT%H%M%SZ')"
-target="$BACKUP_DIR/geosaas-db-$timestamp.sql.gz"
-tmp="$target.tmp"
+base="$BACKUP_DIR/geosaas-db-$timestamp.sql.gz"
+tmp="$base.tmp"
 
-echo "Postgres yedegi aliniyor: $target"
+echo "Postgres yedegi aliniyor: $base"
 
 docker compose exec -T postgres pg_dump -U geosaas -d geosaas </dev/null | gzip -9 > "$tmp"
 
-# Yazarken butunluk dogrulamasi: bozuk/yarim gzip'i ASLA gecerli yedek sayma.
+# Butunluk dogrulamasi DUZ gzip uzerinde (sifrelemeden ONCE): bozuk/yarim gzip'i ASLA gecerli sayma.
 if ! gzip -t "$tmp" 2>/dev/null; then
   rm -f "$tmp"
   echo "HATA: yedek gzip butunluk testinden gecemedi; yazilmadi." >&2
   exit 1
 fi
 
-mv "$tmp" "$target"
+# --- Yedek sifreleme (gizlilik): GEO_BACKUP_ENC_PASSPHRASE set'liyse dump AES-256-CBC +
+#     PBKDF2 + salt ile sifrelenir (.enc). Calinan/sizan yedek = okunamaz. Bos ise duz .sql.gz
+#     (geriye uyumlu). Passphrase komut satirinda GORUNMEZ (pass env: ile).
+#     Geri yukleme: openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE \
+#       -in dosya.sql.gz.enc | gunzip | docker compose exec -T postgres psql -U geosaas -d geosaas
+if [ -n "${GEO_BACKUP_ENC_PASSPHRASE:-}" ]; then
+  target="$base.enc"
+  if ! openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$tmp" -out "$tmp.enc" 2>/dev/null; then
+    rm -f "$tmp" "$tmp.enc"
+    echo "HATA: yedek sifrelenemedi (openssl); yazilmadi." >&2
+    exit 1
+  fi
+  rm -f "$tmp"
+  mv "$tmp.enc" "$target"
+else
+  target="$base"
+  mv "$tmp" "$target"
+fi
 chmod 600 "$target"
 
-find "$BACKUP_DIR" -type f -name 'geosaas-db-*.sql.gz' -mtime +"$KEEP_DAYS" -delete
+# Retention: hem duz (.sql.gz) hem sifreli (.sql.gz.enc) yedekleri kapsa.
+find "$BACKUP_DIR" -type f -name 'geosaas-db-*.sql.gz*' -mtime +"$KEEP_DAYS" -delete
 
 size="$(du -h "$target" | awk '{print $1}')"
 echo "OK: $target ($size)"

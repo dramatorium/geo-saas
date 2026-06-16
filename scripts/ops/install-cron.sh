@@ -21,6 +21,8 @@ backup_env=""
 [ -n "${GEO_BACKUP_RCLONE_REMOTE:-}" ] && backup_env="GEO_BACKUP_RCLONE_REMOTE='$GEO_BACKUP_RCLONE_REMOTE' "
 [ -n "${GEO_BACKUP_RSYNC_DEST:-}" ] && backup_env="${backup_env}GEO_BACKUP_RSYNC_DEST='$GEO_BACKUP_RSYNC_DEST' "
 [ -n "${HEALTHCHECK_FAIL_URL:-}" ] && backup_env="${backup_env}HEALTHCHECK_FAIL_URL='$HEALTHCHECK_FAIL_URL' "
+# Yedek sifreleme passphrase'ini backup cron'una gecir (set'liyse yedekler .enc olur).
+[ -n "${GEO_BACKUP_ENC_PASSPHRASE:-}" ] && backup_env="${backup_env}GEO_BACKUP_ENC_PASSPHRASE='$GEO_BACKUP_ENC_PASSPHRASE' "
 
 # /deep korumali (#19): healthcheck cron'una token'i gecir; yoksa deep atlanir.
 health_env=""
