@@ -1,4 +1,4 @@
-# CLAUDE_TASK — GEO SaaS Devir Notu (2026-06-14)
+# CLAUDE_TASK — GEO SaaS Devir Notu (2026-06-16)
 
 > Context sıfırlanınca soğuk-başlangıç için. Kodda/CONTEXT.md'de olmayan
 > **operasyonel + stratejik + oturum-log** bilgiyi taşır. Kod yapısı detayı için
@@ -33,6 +33,32 @@ Türkiye first-mover; Türkçe kaması + ajans kanalı. Yanıtlar **Türkçe**, 
 ---
 
 ## 3) OTURUMLAR — yapılanlar (hepsi commit + CI-yeşil + canlı + push'lu)
+
+### 2026-06-16 — güvenlik sertleştirme + rakip-boşluğu + frontend/UX + bugfix → **detay: CONTEXT.md**
+
+**Bugfix:**
+- **F4** i18n/hreflang denetimi (önceki oturumdan sarkan) tamamlandı + canlı.
+- **"Yükleniyor…" sonsuz takılma** (`num()` global helper): `num` ~47 panelde global sanılıyordu ama yalnız 2 fonksiyonda `const num` idi → `ReferenceError` (renderTenant→coachingPanel→offSitePanel) tüm tenant detay sayfasını donduruyordu. `pct` yanında global yapıldı. **(Kullanıcı F12 konsol hatasını paylaştı → tek satırda bulundu.)**
+- **Kota "300'e sıçrama"** (`resolveScanCoverage`): citation scanner etkin motorlardan biri (SerpApi kotası/xAI limiti) eksik kalınca TÜM taramayı atıp kota tüketmiyordu → rezervasyon retry/6sa-sweep ile RELEASED → kullanıcıya "tarama hakkı ~1 gün sonra sıfırlanır" görünüyordu (çok-motor sonrası her tarama). Artık tamamlanan motor alt-kümesiyle KAYDET+consume; yalnız hiç motor tamamlanmadıysa retry.
+
+**Güvenlik denetimi + sertleştirme:** Denetim → **IDOR/SQLi/SSRF YOK** (requireTenantAccess tutarlı, Prisma query-builder, safeGet). Düzeltmeler: **#1** `/login` authLimiter (brute-force açığıydı — tek limitsiz auth route'u) · **#2** form-data CVE (`npm audit fix`→4.0.6; kalan 19 moderate Sentry/OTel transitive, `--force` riskli→bırakıldı) · **#3** `jwt.verify algorithms:['HS256']` pin · **#5** CSP güvenli alt-küme (base-uri/object-src/frame-ancestors/form-action; script/style KASITLI serbest — Tailwind Play CDN unsafe-eval ister) · **rate-limiter konsolidasyon** (in-memory `rateLimiter.js` SİLİNDİ → tek Redis sistemi) · **Python deps `==` pin** · **disk-şifreleme ATLANDI** (bulut VPS'te düşük ROI).
+- **Yedek şifreleme:** `GEO_BACKUP_ENC_PASSPHRASE` set'liyse `backup-db.sh` AES-256-CBC+PBKDF2 → `.sql.gz.enc` (offsite şifreli); `verify-backup.sh`+`install-cron.sh` uyumlu. **⚠️ passphrase kaybolursa yedek kurtarılamaz** (parola yöneticisinde sakla).
+- **Audit log:** `AuditLog` modeli + `recordAudit` (best-effort/defansif/asla fırlatmaz). login·login_failed·password_change·account_delete·logout_all·admin_plan_change·admin_user_delete (IP'li); `GET /admin/audit-logs` + renderAdmin paneli; retention `AUDIT_LOG_RETENTION_DAYS` (365).
+- **2FA/TOTP:** `User.totpSecret`(secretBox şifreli)/`totpEnabled`/`totpBackupCodes`(sha256); `/auth/2fa/{setup,enable,disable}`; login `totpRequired` → 2-adım (totpToken/backupCode); Profil 2FA kartı (kur→QR→onay→yedek kodlar) + login kod ekranı. Lib: otpauth+qrcode. **2FA-kapalı login yolu değişmedi.**
+- **Sahte/geçici e-posta savunması:** format + **121k disposable liste** (`disposable-email-domains` pkg) + curated + **validator.pizza gerçek-zamanlı API** (fail-open + Redis cache; offline kaçırırsa) + **junk-hesap otomatik temizliği** (doğrulanmamış+disposable+7g+ADMIN-değil → sil, haftalık) + **`BlockedEmailDomain` otomatik-büyüyen kara liste** (silinen domain register'da reddedilir). DÜRÜST sınır: %100 yeni-disposable yakalanamaz (arms race).
+
+**Rakip-boşluğu (7 site teardown — Sheltron/Visby/AIOSEO/Roible/Flatart/Kentmedia/geohizmetleri):** **3. taraf dizin varlık denetimi** (`directoryPresence` — Wikipedia/G2/Crunchbase/Trustpilot/Şikayetvar… proaktif "profilin var mı" checklist; cited>detected>missing) · **sonuç-bazlı garanti** (`guarantee` — proof'tan met/on_track/not_met; Sheltron blöfüne karşı holdout-kanıtlı GTM kozu) · **sektör sorgu paketleri** (`sectorQueryPacks` — 10 TR sektör, query-manager'da tıkla-ekle). **Kasıtlı YAPILMADI:** derin AI içerik/görsel üretimi (Visby'nin en şikayet edilen özelliği + uydurma-yok kamasına aykırı).
+
+**Frontend/UX:**
+- **Kapsamlı 2-sütun kayıt/giriş sayfası** (`renderAuth`): solda ürün değer-önerisi paneli (6-motor/deploy/kanıt/ajans), sağda form. Boş ortalı kart → dolu/ikna edici sayfa.
+- **Tenant URL slug** (`Tenant.slug` + `services/tenantSlug.js`): ham CUID `/tenant/cmqb88…` → `/tenant/lagantyapi-com`. `requireTenantAccess` artık **id VEYA slug** çözer (findUnique→findFirst) + `req.params.id/tenantId`'yi gerçek id'ye yazar (handler'lar şeffaf); yeni onboarding'de, eski getTenant'ta lazy-backfill. Güvenlik/ownership değişmedi.
+- **Kayıt formu genişletildi → TÜM alanlar ZORUNLU** (kullanıcı tercihi): Ad Soyad·Şirket·Web sitesi·Sektör·Telefon·"nereden duydunuz" (form `required` + backend `400 FIELDS_REQUIRED`; sıra email/password→fields→disposable); `User.name`/`phone` + `Workspace.signupMeta{sector,website,heardFrom}`. ⚠️ **zorunlu telefon → KVKK aydınlatmaya ekle** + friction artar.
+
+**Backend provizyon (KULLANICI `.env`'e girdi — kod değil):** OpenAI/Perplexity/Anthropic/xAI/SerpApi anahtarları + **SMTP Hostinger** (`noreply@ogreweb.com`, 465/secure) + `GSC_TOKEN_ENC_KEY` → çok-motor ölçüm + gerçek e-posta gönderimi + 2FA/secret-şifreleme CANLI. **Sentry/alert:** kod HAZIR, `SENTRY_DSN`+`ALERT_WEBHOOK_URL` env bekliyor. **⚠️ Kullanıcı prod sırlarını ekran-görüntüsüyle sohbete sızdırdı → rotasyon önerildi (JWT_SECRET/AI anahtarları/MAIL_PASS); yapıldı mı teyit edilmedi.**
+
+**Migration (bu oturum):** `add_tenant_ga4`(sarkan) · `add_blocked_email_domain` · `add_audit_log` · `add_user_2fa` · `add_tenant_slug` · `add_signup_fields`. **Test: 716 → 773 yeşil.** **Commit footer bu oturum: `Co-Authored-By: Claude Opus 4.8`** (önceki oturumlar Fable 5).
+
+**SIRADAKİ: FRONTEND/TASARIM** — kullanıcı tasarım görselleri/referansları toplayıp paylaşacak → BİRLİKTE önceliklendirilmiş yol planı + mockup (görsel-odaklı/plan-önce, hemen kodlama YOK; memory `frontend-design-workflow`). Profesyonelleştirme kaldıraçları konuşuldu: tasarım sistemi/token · tipografi (Inter/Geist) · emoji→çizgi-ikon · veri-viz · skeleton/empty states · marka kimliği · (ops.) Vite build adımı.
 
 ### 2026-06-15 — GEO/AEO derinleştirme (17 özellik, internet-tarama temelli) → **detay: `CHANGELOG.md`**
 A1 off-site oyun kitabı · A2 AI dönüşüm/gelir atfı · B1 sorgu-hacmi (GSC proxy) · B2 karşılaştırma
@@ -82,6 +108,7 @@ onboarding sihirbazı zaten vardı; E4 redundant → dürüstçe atlandı. **Tem
 - `SERPAPI_KEY` — AI Overviews + **Copilot (#15)** + SERP rank bununla aktif. **Free 100 arama/ay** → çabuk biter; SerpApi panelinden izle.
 - `GOOGLE_OAUTH_*` + `GSC_TOKEN_ENC_KEY` — GSC configured. **⚠️ OAuth app "Testing" modunda → refresh token ~7g'de geçersiz** (kalıcı için app publish + Google doğrulaması, `webmasters.readonly` sensitive scope).
 - Yeni env default'ları (kod): `JWT_TTL=1h`, `REFRESH_TTL_DAYS=30`, `BCRYPT_COST=12`, `BEACON_RATE_MAX=60`, `BEACON/SERP/CRAWL_RETENTION_DAYS=180/365/365`, `METRIC_RETENTION_KEEP=200`, `USAGE_RETENTION_DAYS=365`, `CORS_ALLOWED_ORIGINS=` (boş).
+- **2026-06-16 PROVİZYON (kullanıcı `.env`'e girdi):** `OPENAI/PERPLEXITY/ANTHROPIC/XAI/SERPAPI` anahtarları + SMTP (`MAIL_*` Hostinger, `noreply@ogreweb.com`) + `GSC_TOKEN_ENC_KEY` → **çok-motor + e-posta + 2FA/secret-şifreleme CANLI** (artık "motor/SMTP ekle" diye önerme). Yeni env default'ları: `BLOCK_DISPOSABLE_EMAILS=true` · `EMAIL_DISPOSABLE_API=true` (validator.pizza, anahtarsız) · `REQUIRE_EMAIL_MX=false` · `JUNK_ACCOUNT_CLEANUP=true` · `JUNK_ACCOUNT_GRACE_DAYS=7` · `AUDIT_LOG_RETENTION_DAYS=365`. Opsiyonel (boşsa kapalı): `GEO_BACKUP_ENC_PASSPHRASE` (yedek şifreleme — set'lemek kullanıcının işi), `SENTRY_DSN`+`ALERT_WEBHOOK_URL` (observability, kod hazır).
 
 ---
 
@@ -103,6 +130,7 @@ Kullanıcı geçmişte **Codex'i aynı repo'da paralel** çalıştırdı (bu otu
 - **Pilot GERÇEĞİ (2026-06-14 prod incelendi):** "lagantyapi.com pilotu" = kullanıcının kendi TEST/demo kayıtları — **gerçek ödeyen müşteri YOK** (6 dublike tenant / 6 workspace; bazıları çöp: asdasdsadas@, workspace-null, "test"). Mekanizma kanıtlı: injektör "test" workspace tenant'ında (cmqb88huy) 12 Haz CANLIDA doğrulandı (/llms.txt birebir eşleşti; gerçek AI crawl gelen TEK tenant — 6 hit). AMA 11 tenant'ta **0 VERIFIED** — proof döngüsü hiç kapanmamıştı, çünkü ONBOARDING boost'u **boş targetQueries** ile doğuyor → measureBoostImpact "no_target_queries" ile çıkıyordu.
 - **İLK GERÇEK SELF-PİLOT KURULDU (2026-06-14):** (a) kod düzeltmesi `resolveTargetQueries` (commit `e93d7aa`, CI-yeşil+canlı): boost targetQueries boşsa tenant.trackedQueries'e düşer → her boost ölçülebilir. (b) "test" tenant DEPLOYED boost'una (`cmqb89c90`) 5 targetQueries backfill edildi. **deployedAt 12 Haz 18:28 → 7g eşiği 19 Haz 18:28 → ~21 Haz haftalık tarama İLK verdict'i üretecek.** Baseline ≈ %32 görünürlük (14 Haz erken okuma 38 — gürültü olabilir). **lagantyapi.com'u 21 Haz'a kadar ELLEME** (injektör canlı kalsın ki "sonra" metriği oluşsun).
 - **Kullanıcı commercial bottleneck'i bilinçli erteledi** ("sonra halledelim"). İlk adım: pilotun ölçülebilir önce/sonra sonucuna bakmak → varsa #13 ile case-study/paylaşılabilir rapor üret → ajans kanalı outreach.
+- **2026-06-16 güncelleme:** Prod artık TAM PROVİZE (çok-motor + SMTP + güvenlik sertleştirildi — §3) + tüm kanıt araçları hazır. Self-pilot verdict'i ~21 Haz (~5 gün). Kullanıcı bu turda güvenlik + frontend'e odaklandı; **ticari pilot hâlâ asıl darboğaz**, bilinçli sırada. Verdict gününde §7-sıra-1'i çalıştır.
 
 ---
 
@@ -110,7 +138,8 @@ Kullanıcı geçmişte **Codex'i aynı repo'da paralel** çalıştırdı (bu otu
 - **CONTEXT.md'yi her özellik ekleme/kaldırmada güncelle** (açık kural — bu oturumda hep yapıldı).
 - Yanıtlar **Türkçe**, kısa + stratejik.
 - **Ekip büyüyor → "2 kişi yapamaz" gerekçesi KULLANMA**; paralel/iddialı iş makul.
-- **Commit footer (repo geleneği):** `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>` (tüm bu oturum commit'leri böyle).
+- **Commit footer:** aktif modelle imzala — 2026-06-16 oturumu `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>` (önceki oturumlar Fable 5).
+- **Tasarım/frontend işinde:** **görsel-odaklı + plan-önce** — hemen kodlama YOK, çok-soru'lu AskUserQuestion YOK; kullanıcı görsel/referans paylaşır, birlikte yol planı + mockup yaparız (memory `frontend-design-workflow`). Backend/özellikte TERSİ: "yap/ekle" → uygula + commit + push.
 - **Akış (kullanıcının açığa çıkan tercihi):** "ekle" deyince **otomatik commit + push** (push = CI + auto-deploy); ayrıca sorma — bir sorun olursa CI/health + rollback yakalar. (Oturum ortasında bu moda geçildi.)
 - Migration ekleyince: startup'ta otomatik uygulanır; prod `.env`'e elle bir şey eklemek GEREKMEZ (yeni env'ler default'lu).
 - Park: geo-saas olgunlaşınca Claude'la C++ 3B oyun motoru (memory `game-engine-side-project`).
@@ -120,7 +149,7 @@ Kullanıcı geçmişte **Codex'i aynı repo'da paralel** çalıştırdı (bu otu
 ## 9) Hızlı komut referansı
 ```bash
 # yerel
-npm test            # node --test, fake-prisma, ağsız (~4s, 532 test)
+npm test            # node --test, fake-prisma, ağsız (~4s, 773 test)
 npm run check       # node --check tüm js
 npx prisma validate
 
@@ -148,11 +177,17 @@ console.log("ok"); process.exit(0);' </dev/null
 ---
 
 ## 10) Hemen sıradaki iş
-**Teknik backlog FİİLEN TÜKENDİ (2026-06-15):** güvenlik/altyapı (#1-#16) + boost Tier 1-4 + GEO/AEO
-A→G + moat (sektör benchmark, holdout-nedensellik) + kanıt-ürünleştirme (ROI/vaka/rozet) + rigor
-(güç hesaplayıcı) hepsi canlı (716 test). Kalan maddeler ya **dış girdi** (F3 GA4 = Google OAuth client,
-F2 = Cloudflare API) ya **WP-PHP ağır + duplicate-şema riski** (E2 AI shopping) ya **niş** (F4 çok-dilli).
-Yeni özellik eklemenin marjinal getirisi düşük. **Detay: `CHANGELOG.md` + `GELISTIRILECEKLER_V2.md`.**
+**🎨 AKTİF YÖN (2026-06-16): FRONTEND/TASARIM.** Kullanıcı tasarım görselleri/referansları toplayıp
+paylaşacak → birlikte önceliklendirilmiş frontend yol planı + mockup. **Görsel-odaklı/plan-önce** (§8 +
+memory `frontend-design-workflow`): **hemen kodlamaya başlama, görselleri bekle.** Profesyonelleştirme
+kaldıraçları konuşuldu (tasarım sistemi/token · tipografi Inter/Geist · emoji→çizgi-ikon · veri-viz ·
+skeleton/empty states · marka kimliği · ops. Vite build adımı) — görsel gelince sayfa-sayfa plana dökülecek.
+
+**Teknik backlog TÜKENDİ (2026-06-15) + güvenlik/UX turu (2026-06-16):** güvenlik/altyapı + boost Tier 1-4 +
+GEO/AEO A→G + moat + kanıt-ürünleştirme + rigor + (2026-06-16) güvenlik sertleştirme (2FA · audit log ·
+e-posta guard · yedek şifreleme · login limiter) + rakip-boşluğu (dizin denetimi · garanti · sektör paketi) +
+frontend (kapsamlı kayıt sayfası · tenant slug · zorunlu kayıt alanları) hepsi canlı (**773 test**). Kalan
+teknik maddeler dış-girdi/niş. **Detay: `CHANGELOG.md` + `CONTEXT.md`.**
 
 > 📋 **Önceliklendirilmiş geliştirme listesi: `GELISTIRILECEKLER.md`** (2026-06-14, kaldıraca göre).
 > ✅ **Tier 1–3 (8 madde) TAMAMLANDI (2026-06-14):** white-label rapor, otomatik kanıt kartı,
