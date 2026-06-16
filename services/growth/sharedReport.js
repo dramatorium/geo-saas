@@ -216,7 +216,7 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(brand)} — ${esc(s.tenant?.name || 'Sağlık Raporu')}</title>
 <style>@media print{.no-print{display:none!important}body{background:#fff!important}}</style></head>
-<body style="margin:0;background:#f6f8fb;color:#18212f;font-family:Arial,Helvetica,sans-serif;">
+<body style="margin:0;background:#f6f8fb;color:#18212f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
   <div style="max-width:680px;margin:0 auto;padding:28px 16px;">
     ${logoUrl ? `<img src="${esc(logoUrl)}" alt="${esc(brand)}" style="max-height:44px;max-width:220px;margin-bottom:8px;display:block;border:0;">` : ''}
     <div style="font-size:13px;font-weight:700;color:#0f766e;">${esc(brand)} · GEO + SEO Sağlık Raporu</div>
