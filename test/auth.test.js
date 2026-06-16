@@ -155,6 +155,30 @@ test('register creates a FREE workspace + CLIENT admin without customer credits'
   assert.equal(res.body.user.email, 'new@geo.co'); // normalized
 });
 
+test('register: ek kayıt alanlarını saklar (name/phone User; sector/website/heardFrom signupMeta)', async () => {
+  const res = mockRes();
+  await register(mockReq({ body: {
+    email: 'ek@geo.co', password: 'password123', workspaceName: 'Acme',
+    name: 'Ali Veli', phone: '+90 555 11 22', sector: 'e-ticaret', website: 'https://x.com', heardFrom: 'Google / arama',
+  } }), res);
+  assert.equal(res.statusCode, 201);
+  const user = await prisma.user.findUnique({ where: { email: 'ek@geo.co' } });
+  assert.equal(user.name, 'Ali Veli');
+  assert.equal(user.phone, '+90 555 11 22');
+  const ws = await prisma.workspace.findUnique({ where: { id: user.workspaceId } });
+  assert.equal(ws.signupMeta.sector, 'e-ticaret');
+  assert.equal(ws.signupMeta.website, 'https://x.com');
+  assert.equal(ws.signupMeta.heardFrom, 'Google / arama');
+});
+
+test('register: ek alanlar OPSİYONEL — yalnız email+password ile de çalışır (name null)', async () => {
+  const res = mockRes();
+  await register(mockReq({ body: { email: 'min@geo.co', password: 'password123' } }), res);
+  assert.equal(res.statusCode, 201);
+  const user = await prisma.user.findUnique({ where: { email: 'min@geo.co' } });
+  assert.equal(user.name ?? null, null);     // ad-soyad yoksa null (backend lenient)
+});
+
 test('register rejects weak password and duplicate email', async () => {
   await assert.rejects(
     () => register(mockReq({ body: { email: 'x@y.co', password: 'short' } }), mockRes()),

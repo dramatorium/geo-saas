@@ -191,7 +191,7 @@ export async function getMe(req, res) {
     where: { id: userId },
     select: {
       id: true, email: true, role: true, emailVerifiedAt: true, createdAt: true, workspaceId: true,
-      totpEnabled: true,
+      totpEnabled: true, name: true, phone: true,
       workspace: { select: { name: true, plan: true } },
     },
   });
@@ -331,6 +331,16 @@ export async function register(req, res) {
       ? req.body.workspaceName.trim().slice(0, 120)
       : `${email || 'Yeni'} Workspace`;
 
+  // Kayıt formu ek alanları — HEPSİ opsiyonel (backend lenient; form ad-soyadı zorunlu kılar).
+  const clip = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+  const fullName = clip(req.body?.name, 120);
+  const phone = clip(req.body?.phone, 30);
+  const signupMeta = {};
+  for (const [key, max] of [['sector', 120], ['website', 300], ['role', 60], ['heardFrom', 60]]) {
+    const val = clip(req.body?.[key], max);
+    if (val) signupMeta[key] = val;
+  }
+
   if (!email || !validatePassword(password)) {
     throw new AppError('email ve en az 8 karakter password gerekli.', 400);
   }
@@ -369,12 +379,15 @@ export async function register(req, res) {
         data: {
           name: workspaceName,
           plan: 'FREE',
+          ...(Object.keys(signupMeta).length ? { signupMeta } : {}),
         },
       });
       const user = await tx.user.create({
         data: {
           email,
           password: hash,
+          name: fullName,
+          phone,
           // Self-serve kullanıcı workspace-SCOPED olmalı. 'ADMIN' rolü global
           // süper-yöneticidir (tüm workspace'leri görür) ve yalnız platform
           // operatörüne (seed) aittir; aksi halde kayıt olan herkes diğer

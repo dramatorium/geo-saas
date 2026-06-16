@@ -830,9 +830,15 @@ function renderAuth(mode = 'login') {
           <button data-mode="register" class="authtab flex-1 py-2 rounded-lg ${!isLogin ? 'bg-cyan-500/20 text-cyan-300' : 'text-gray-400'}">Kayıt ol</button>
         </div>
         <form id="authForm" class="space-y-4">
-          ${isLogin ? '' : `<div><label class="block text-xs text-gray-400 mb-1">Çalışma alanı adı (opsiyonel)</label><input name="workspaceName" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="Acme Ajans"></div>`}
+          ${isLogin ? '' : `<div><label class="block text-xs text-gray-400 mb-1">Ad Soyad</label><input name="name" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="Adınız Soyadınız"></div>`}
+          ${isLogin ? '' : `<div><label class="block text-xs text-gray-400 mb-1">Şirket / çalışma alanı adı <span class="text-gray-600">(opsiyonel)</span></label><input name="workspaceName" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="Acme Ajans"></div>`}
           <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
           <div><label class="block text-xs text-gray-400 mb-1">Parola ${isLogin ? '' : '<span class="text-gray-600">(en az 8 karakter)</span>'}</label><input name="password" type="password" required minlength="${isLogin ? 1 : 8}" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
+          ${isLogin ? '' : `
+          <div><label class="block text-xs text-gray-400 mb-1">Web siteniz <span class="text-gray-600">(opsiyonel — ilk taraman için)</span></label><input name="website" type="url" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="https://siteniz.com"></div>
+          <div><label class="block text-xs text-gray-400 mb-1">Sektör <span class="text-gray-600">(opsiyonel)</span></label><input name="sector" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="ör. e-ticaret, hukuk, sağlık, emlak"></div>
+          <div><label class="block text-xs text-gray-400 mb-1">Telefon <span class="text-gray-600">(opsiyonel)</span></label><input name="phone" type="tel" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="+90 ..."></div>
+          <div><label class="block text-xs text-gray-400 mb-1">Bizi nereden duydunuz? <span class="text-gray-600">(opsiyonel)</span></label><select name="heardFrom" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"><option value="">Seçin…</option><option>Google / arama</option><option>Sosyal medya</option><option>Tavsiye</option><option>Ajans / iş ortağı</option><option>Yapay zekâ asistanı</option><option>Diğer</option></select></div>`}
           ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs text-gray-400 leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="/sozlesme" target="_blank" class="text-cyan-300 hover:text-cyan-200">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>`}
           <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
         </form>
@@ -860,7 +866,7 @@ function renderAuth(mode = 'login') {
           btn.disabled = false; btn.textContent = 'Hesap oluştur';
           return;
         }
-        const result = await api('/api/auth/register', { method: 'POST', auth: false, body: { email: f.email, password: f.password, workspaceName: f.workspaceName } });
+        const result = await api('/api/auth/register', { method: 'POST', auth: false, body: { email: f.email, password: f.password, workspaceName: f.workspaceName, name: f.name, website: f.website, sector: f.sector, phone: f.phone, heardFrom: f.heardFrom } });
         const sent = Boolean(result.verificationEmailSent || result.emailDelivery?.sent);
         renderEmailSent({
           title: sent ? 'Doğrulama e-postası gönderildi' : 'Hesabınız oluşturuldu',
@@ -1232,7 +1238,9 @@ async function renderProfile() {
       <div class="glass rounded-2xl p-5">
         <div class="text-sm font-semibold text-white mb-3">Hesap bilgileri</div>
         <dl class="text-sm">
+          ${me.name ? profileRow('Ad Soyad', esc(me.name)) : ''}
           ${profileRow('E-posta', esc(me.email || '—'))}
+          ${me.phone ? profileRow('Telefon', esc(me.phone)) : ''}
           ${profileRow('Rol', esc(me.role || '—'))}
           ${profileRow('Workspace', esc(me.workspace?.name || '—'))}
           ${profileRow('Plan', esc(me.workspace?.plan || '—'))}

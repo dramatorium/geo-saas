@@ -342,6 +342,8 @@ model User {
   id          String     @id @default(cuid())
   email       String     @unique
   password    String // bcrypt hash
+  name        String? // kayıtta toplanan ad-soyad (UI/rapor hitabı)
+  phone       String? // kayıtta toplanan telefon (ops.; satış/iletişim)
   role        Role       @default(CLIENT)
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
@@ -580,6 +582,8 @@ model Workspace {
   // Boş → varsayılan 'GEO SaaS'. brandLogoUrl rapor başlığında logo olarak basılır.
   brandName    String?
   brandLogoUrl String?
+  // Kayıt formundan toplanan iş/pazarlama meta verisi (sektör, web sitesi, rol, nereden duydun).
+  signupMeta   Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
