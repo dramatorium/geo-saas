@@ -246,7 +246,12 @@
               </div>
             </div>
           </div>
-          <p class="text-center text-[12px] text-2 mt-4">AI Performans Skoru = gerçek görünürlük %70 + teknik hazırlık %20 + güven sinyalleri %10.</p>
+          <div class="grid sm:grid-cols-3 gap-3 mt-6">
+            <div class="card rounded-2xl p-4"><div class="text-[12px] font-semibold" style="color:#0071e3">Gerçek AI Görünürlüğü</div><div class="text-[11px] text-2 mt-1">Gerçek AI cevaplarında ölçülür · skorun %70'i</div></div>
+            <div class="card rounded-2xl p-4"><div class="text-[12px] font-semibold">Teknik AI Hazırlığı</div><div class="text-[11px] text-2 mt-1">Sektör schema + okunabilirlik · %20</div></div>
+            <div class="card rounded-2xl p-4"><div class="text-[12px] font-semibold">Güven sinyalleri</div><div class="text-[11px] text-2 mt-1">E-E-A-T sinyalleri · %10</div></div>
+          </div>
+          <p class="text-center text-[12px] text-2 mt-4">AI Performans Skoru = gerçek görünürlük %70 + teknik hazırlık %20 + güven sinyalleri %10. Gerçek görünürlük ölçülmeden birleşik skor yayınlanmaz.</p>
 
           <div id="result" class="hidden mt-6">
             <div class="card rounded-tile p-8">
@@ -269,6 +274,14 @@
               </div>
               <p id="audit-meta" class="text-[12px] text-2 mt-5"></p>
               <p id="share-link" class="text-[13px] mt-3 hidden"></p>
+              <div id="seo-block" class="hidden mt-6 pt-5 border-t border-hair">
+                <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+                  <div class="text-[15px] font-semibold">On-page SEO denetimi</div>
+                  <span id="seo-score" class="text-xs font-mono rounded px-2 py-1"></span>
+                </div>
+                <div id="seo-checks" class="space-y-1.5"></div>
+                <p class="text-[11px] text-2 mt-3">Klasik on-page SEO (title, meta, H1, canonical, Open Graph, alt, mobil, iç linkleme). AI görünürlüğüyle birlikte Google sıralama temelini de ölçer.</p>
+              </div>
               <span id="readiness-summary-value" class="hidden"></span>
             </div>
           </div>
@@ -480,6 +493,28 @@
         els.scoreGrade.textContent = 'Not ' + report.grade;
         setKpi('schema', report.kpis.jsonLdSchemaDepth); setKpi('scan', report.kpis.llmScannabilityIndex); setKpi('fluff', report.kpis.semanticFluffDensity);
       }
+      function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+      function renderSeo(seo) {
+        const block = document.getElementById('seo-block');
+        if (!block) return;
+        if (!seo || !Array.isArray(seo.checks) || !seo.checks.length) { block.classList.add('hidden'); return; }
+        const icon = { good: '✓', warning: '!', critical: '✕', info: 'ⓘ' };
+        const color = { good: 'text-emerald-500', warning: 'text-amber-500', critical: 'text-red-500', info: 'text-2' };
+        const score = Math.round(Number(seo.score) || 0);
+        const badge = document.getElementById('seo-score');
+        badge.textContent = 'SEO ' + score + '/100';
+        badge.className = 'text-xs font-mono rounded px-2 py-1 ' + (seo.grade === 'good' ? 'text-emerald-500' : seo.grade === 'warning' ? 'text-amber-500' : 'text-red-500');
+        document.getElementById('seo-checks').innerHTML = seo.checks.map((c) => {
+          const cls = color[c.status] || color.info;
+          const fix = (c.status === 'warning' || c.status === 'critical') && c.fix ? '<div class="text-[11px] text-2 mt-0.5 pl-5">→ ' + esc(c.fix) + '</div>' : '';
+          return '<div class="text-[13px]"><div class="flex items-start gap-2">'
+            + '<span class="' + cls + ' font-bold w-3 shrink-0">' + (icon[c.status] || 'ⓘ') + '</span>'
+            + '<span>' + esc(c.label) + '</span>'
+            + '<span class="text-2 ml-auto text-[11px] text-right">' + esc(c.detail || '') + '</span></div>'
+            + fix + '</div>';
+        }).join('');
+        block.classList.remove('hidden');
+      }
       async function runScan() {
         if (location.protocol === 'file:') { setStatus('Bu bir görünüm prototipidir — gerçek tarama sunucuda çalışır.', 'info'); return; }
         const url = normalizeUrl(els.url.value); if (!url) { setStatus('Lütfen site adresini gir.', 'error'); return; }
@@ -489,6 +524,7 @@
           const data = await res.json();
           if (!res.ok || data.error) throw new Error(data.message || 'İstek başarısız (' + res.status + ')');
           renderScore(data.report, data.fetched);
+          renderSeo(data.seo);
           els.auditMeta.textContent = data.report.url + ' • ' + (data.fetched ? 'Canlı sayfa analiz edildi.' : (data.note || 'Sayfa çekilemedi.'));
           els.shareLink.innerHTML = '';
           if (data.shared && data.shared.url) { const a = document.createElement('a'); a.href = data.shared.url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'blue-link font-medium'; a.textContent = '📄 Paylaşılabilir rapor linki ›'; els.shareLink.appendChild(a); els.shareLink.classList.remove('hidden'); }
