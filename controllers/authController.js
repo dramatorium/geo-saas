@@ -20,6 +20,9 @@ import { issueWorkspaceInvite, findValidInvite, claimInvite } from '../services/
 import { validateRegistrationEmail } from '../services/auth/emailGuard.js';
 import { isDomainBlocked } from '../services/auth/junkCleanup.js';
 import { recordAudit } from '../services/audit/auditLog.js';
+import { encryptSecret, decryptSecret, isEncryptionConfigured } from '../services/crypto/secretBox.js';
+import { generateTotpSecret, buildOtpAuthUrl, verifyTotp, generateBackupCodes, consumeBackupCode } from '../services/auth/totp.js';
+import QRCode from 'qrcode';
 import logger from '../services/logger.js';
 
 function normalizeEmail(value) {
@@ -59,6 +62,31 @@ export async function login(req, res) {
       403,
       { code: 'EMAIL_NOT_VERIFIED' }
     );
+  }
+
+  // 2FA (#4): etkinse parola doğru olsa bile TOTP veya yedek-kod iste.
+  if (user.totpEnabled) {
+    const totpToken = typeof req.body?.totpToken === 'string' ? req.body.totpToken : '';
+    const backupCode = typeof req.body?.backupCode === 'string' ? req.body.backupCode : '';
+    if (!totpToken && !backupCode) {
+      // Token yok → istemciye "2FA kodu gir" sinyali (henüz oturum AÇILMAZ).
+      return res.status(200).json({ error: false, totpRequired: true });
+    }
+    let ok2fa = false;
+    if (totpToken && isEncryptionConfigured() && user.totpSecret) {
+      try { ok2fa = verifyTotp(decryptSecret(user.totpSecret), totpToken); } catch { ok2fa = false; }
+    }
+    if (!ok2fa && backupCode) {
+      const consumed = consumeBackupCode(backupCode, user.totpBackupCodes);
+      if (consumed.ok) {
+        ok2fa = true;
+        await prisma.user.update({ where: { id: user.id }, data: { totpBackupCodes: consumed.hashes } });
+      }
+    }
+    if (!ok2fa) {
+      await recordAudit({ action: 'login_2fa_failed', userId: user.id, ip: req.ip });
+      throw new AppError('Geçersiz 2FA kodu.', 401, { code: 'INVALID_2FA' });
+    }
   }
 
   // Şeffaf maliyet yükseltme: eski düşük-cost hash'i doğru parolayla girişte
@@ -163,6 +191,7 @@ export async function getMe(req, res) {
     where: { id: userId },
     select: {
       id: true, email: true, role: true, emailVerifiedAt: true, createdAt: true, workspaceId: true,
+      totpEnabled: true,
       workspace: { select: { name: true, plan: true } },
     },
   });
@@ -201,6 +230,52 @@ export async function changePassword(req, res) {
   await recordAudit({ action: 'password_change', userId, ip: req.ip });
   logger.info('[auth] parola değişti', { userId });
   res.status(200).json({ error: false, changed: true, token, refreshToken });
+}
+
+/** POST /api/auth/2fa/setup (JWT) — TOTP secret üret + ŞİFRELİ sakla (henüz ENABLE değil), QR döndür. */
+export async function setup2fa(req, res) {
+  if (!isEncryptionConfigured()) throw new AppError('Sır şifreleme yapılandırılmamış; 2FA kurulamaz.', 503);
+  const userId = req.user?.sub;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, totpEnabled: true } });
+  if (!user) throw new AppError('Oturum geçersiz.', 401);
+  if (user.totpEnabled) throw new AppError('2FA zaten etkin. Önce devre dışı bırakın.', 400);
+  const secret = generateTotpSecret();
+  await prisma.user.update({ where: { id: userId }, data: { totpSecret: encryptSecret(secret) } });
+  const otpauthUrl = buildOtpAuthUrl(secret, user.email);
+  const qr = await QRCode.toDataURL(otpauthUrl);
+  // secret + QR yalnız kurulum sırasında döner (authenticator'a eklemek için).
+  res.status(200).json({ error: false, secret, otpauthUrl, qr });
+}
+
+/** POST /api/auth/2fa/enable (JWT) { token } — kodu doğrula → ENABLE + yedek kodlar (BİR KEZ gösterilir). */
+export async function enable2fa(req, res) {
+  const userId = req.user?.sub;
+  const token = typeof req.body?.token === 'string' ? req.body.token : '';
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, totpSecret: true, totpEnabled: true } });
+  if (!user) throw new AppError('Oturum geçersiz.', 401);
+  if (user.totpEnabled) throw new AppError('2FA zaten etkin.', 400);
+  if (!user.totpSecret || !isEncryptionConfigured()) throw new AppError('Önce 2FA kurulumunu başlatın.', 400);
+  if (!verifyTotp(decryptSecret(user.totpSecret), token)) {
+    throw new AppError('Kod doğrulanamadı. Authenticator uygulamanızdaki 6 haneli kodu girin.', 400, { code: 'INVALID_2FA' });
+  }
+  const { codes, hashes } = generateBackupCodes(10);
+  await prisma.user.update({ where: { id: userId }, data: { totpEnabled: true, totpBackupCodes: hashes } });
+  await recordAudit({ action: '2fa_enabled', userId, ip: req.ip });
+  res.status(200).json({ error: false, enabled: true, backupCodes: codes });
+}
+
+/** POST /api/auth/2fa/disable (JWT) { password } — parola re-auth → 2FA kapat + secret/kodları temizle. */
+export async function disable2fa(req, res) {
+  const userId = req.user?.sub;
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, password: true } });
+  if (!user) throw new AppError('Oturum geçersiz.', 401);
+  if (!(await bcrypt.compare(password, user.password))) {
+    throw new AppError('2FA kapatmak için mevcut parolanız gerekli.', 401, { code: 'PASSWORD_REQUIRED' });
+  }
+  await prisma.user.update({ where: { id: userId }, data: { totpEnabled: false, totpSecret: null, totpBackupCodes: [] } });
+  await recordAudit({ action: '2fa_disabled', userId, ip: req.ip });
+  res.status(200).json({ error: false, disabled: true });
 }
 
 /** POST /api/auth/invite — kendi workspace'ine ekip üyesi/müşteri daveti üretir (JWT). */

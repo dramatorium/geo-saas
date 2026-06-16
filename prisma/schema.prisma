@@ -346,6 +346,10 @@ model User {
   workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
   emailVerifiedAt DateTime?
   sessionVersion Int      @default(0)
+  // 2FA / TOTP (#4): secret base32, secretBox AES-256-GCM ile ŞİFRELİ; backup kodları sha256.
+  totpSecret      String?
+  totpEnabled     Boolean  @default(false)
+  totpBackupCodes String[] @default([])
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   authTokens  AuthToken[]

@@ -20,6 +20,9 @@ import {
   deleteOwnAccount,
   getMe,
   changePassword,
+  setup2fa,
+  enable2fa,
+  disable2fa,
   createWorkspaceInvite,
   acceptWorkspaceInvite,
 } from '../controllers/authController.js';
@@ -40,6 +43,10 @@ router.post('/logout-all', authenticate, asyncHandler(logoutAll));
 // Profil: kendi bilgisini getir + parola değiştir (re-auth gövdede). JWT gerekli.
 router.get('/me', authenticate, asyncHandler(getMe));
 router.post('/change-password', authenticate, asyncHandler(changePassword));
+// 2FA / TOTP (#4): kurulum (QR) → etkinleştir (kod doğrula + yedek kodlar) → devre dışı (parola).
+router.post('/2fa/setup', authenticate, asyncHandler(setup2fa));
+router.post('/2fa/enable', authenticate, asyncHandler(enable2fa));
+router.post('/2fa/disable', authenticate, asyncHandler(disable2fa));
 // Workspace daveti: oluştur (JWT, kendi workspace'i) + kabul et (public, kayıt akışı).
 router.post('/invite', authenticate, asyncHandler(createWorkspaceInvite));
 router.post('/accept-invite', authLimiter, asyncHandler(acceptWorkspaceInvite));

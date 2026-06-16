@@ -827,8 +827,9 @@ function renderAuth(mode = 'login') {
     btn.disabled = true; btn.textContent = '…';
     try {
       if (isLogin) {
-        const { token, refreshToken, role } = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: f.email, password: f.password } });
-        store.token = token; store.refreshToken = refreshToken; store.role = role;
+        const resp = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: f.email, password: f.password } });
+        if (resp.totpRequired) { render2faPrompt(f.email, f.password); return; }
+        store.token = resp.token; store.refreshToken = resp.refreshToken; store.role = resp.role;
       } else {
         if (!f.consent) {
           toast('Devam etmek için KVKK Aydınlatma Metni ve Kullanım Şartları onayı gerekli.', 'error');
@@ -859,6 +860,107 @@ function renderAuth(mode = 'login') {
       }
       btn.disabled = false; btn.textContent = isLogin ? 'Giriş yap' : 'Hesap oluştur';
     }
+  };
+}
+
+// 2FA login 2. adımı: parola doğru ama 2FA açık → TOTP/yedek-kod iste, sonra tokenları al.
+// email+password kapanışta (bellekte, TLS üstü) tutulur; sunucuya yeniden gönderilir.
+function render2faPrompt(email, password) {
+  authShell(`
+      <div class="glass rounded-2xl p-6">
+        <div class="text-sm font-semibold text-white mb-1">İki adımlı doğrulama</div>
+        <p class="text-xs text-gray-400 mb-4">Authenticator uygulamandaki 6 haneli kodu gir.</p>
+        <form id="totpForm" class="space-y-3">
+          <input id="totpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="32" placeholder="123456" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-center tracking-widest text-lg focus:border-cyan-400 outline-none">
+          <label class="flex items-center gap-2 text-xs text-gray-500"><input type="checkbox" id="useBackup"> Telefonum yok — yedek kurtarma kodu kullanacağım</label>
+          <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Doğrula</button>
+        </form>
+        <div class="mt-4 text-center"><a href="/login" class="text-xs text-gray-500 hover:text-gray-300">← Girişe dön</a></div>
+      </div>
+  `);
+  bindThemeControls(view());
+  $('#totpCode').focus();
+  $('#totpForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const code = $('#totpCode').value.trim();
+    const useBackup = $('#useBackup').checked;
+    if (!code) { toast('Kodu gir.', 'error'); return; }
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = '…';
+    try {
+      const body = { email, password, ...(useBackup ? { backupCode: code } : { totpToken: code }) };
+      const resp = await api('/api/auth/login', { method: 'POST', auth: false, body });
+      if (resp.totpRequired) { toast('2FA kodu gerekli.', 'error'); btn.disabled = false; btn.textContent = 'Doğrula'; return; }
+      store.token = resp.token; store.refreshToken = resp.refreshToken; store.role = resp.role;
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false; btn.textContent = 'Doğrula';
+    }
+  };
+}
+
+// Profil 2FA kartı — durum makinesi: kapalı → (kur→QR+kod onayı→yedek kodlar) → açık → (parola→kapat).
+function render2faCard(enabled) {
+  const host = $('#twoFaCard');
+  if (!host) return;
+  if (enabled) {
+    host.innerHTML = `
+      <div class="text-sm font-semibold text-white mb-1">İki adımlı doğrulama (2FA)</div>
+      <div class="text-xs text-emerald-300 mb-3">✓ Etkin — girişte parolaya ek olarak authenticator kodu gerekiyor.</div>
+      <div class="flex flex-wrap gap-2 items-center">
+        <input id="disable2faPw" type="password" autocomplete="current-password" placeholder="Mevcut parola" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
+        <button id="disable2faBtn" class="btn text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-amber-200 px-4 py-2 rounded-lg">Devre dışı bırak</button>
+      </div>`;
+    $('#disable2faBtn').onclick = async () => {
+      const password = $('#disable2faPw').value;
+      if (!password) { toast('Parola gerekli.', 'error'); return; }
+      const btn = $('#disable2faBtn'); btn.disabled = true;
+      try {
+        await api('/api/auth/2fa/disable', { method: 'POST', body: { password } });
+        toast('2FA devre dışı bırakıldı.', 'ok');
+        render2faCard(false);
+      } catch (err) { toast(err.message, 'error'); btn.disabled = false; }
+    };
+    return;
+  }
+  host.innerHTML = `
+    <div class="text-sm font-semibold text-white mb-1">İki adımlı doğrulama (2FA)</div>
+    <div class="text-xs text-gray-400 mb-3">Ekstra güvenlik: girişte parolaya ek authenticator kodu (Google Authenticator / Authy / 1Password). Önerilir.</div>
+    <button id="setup2faBtn" class="btn text-sm bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg">Etkinleştir</button>
+    <div id="twoFaSetup" class="hidden mt-4"></div>`;
+  $('#setup2faBtn').onclick = async () => {
+    const sbtn = $('#setup2faBtn'); sbtn.disabled = true; sbtn.textContent = '…';
+    let data;
+    try { data = await api('/api/auth/2fa/setup', { method: 'POST' }); }
+    catch (err) { toast(err.message, 'error'); sbtn.disabled = false; sbtn.textContent = 'Etkinleştir'; return; }
+    const box = $('#twoFaSetup');
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="text-xs text-gray-400 mb-2">1) Authenticator uygulamanla QR'ı tara (veya kodu elle gir):</div>
+      <img src="${esc(data.qr)}" alt="2FA QR" class="w-40 h-40 rounded bg-white p-1">
+      <div class="text-[11px] text-gray-500 mt-1 break-all">Elle giriş kodu: <code class="text-cyan-300">${esc(data.secret)}</code></div>
+      <div class="text-xs text-gray-400 mt-3 mb-1">2) Uygulamadaki 6 haneli kodu gir:</div>
+      <div class="flex gap-2 items-center">
+        <input id="enable2faCode" inputmode="numeric" maxlength="6" placeholder="123456" class="w-32 bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-center tracking-widest outline-none focus:border-cyan-400">
+        <button id="enable2faBtn" class="btn text-sm bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg">Onayla ve aç</button>
+      </div>`;
+    $('#enable2faCode').focus();
+    sbtn.disabled = false; sbtn.textContent = 'Etkinleştir';
+    $('#enable2faBtn').onclick = async () => {
+      const token = $('#enable2faCode').value.trim();
+      if (!token) { toast('Kodu gir.', 'error'); return; }
+      const b = $('#enable2faBtn'); b.disabled = true;
+      try {
+        const r = await api('/api/auth/2fa/enable', { method: 'POST', body: { token } });
+        host.innerHTML = `
+          <div class="text-sm font-semibold text-emerald-300 mb-1">✓ 2FA etkinleştirildi</div>
+          <div class="text-xs text-amber-300 mb-2">⚠️ Bu yedek kurtarma kodlarını GÜVENLİ bir yere kaydet — telefonunu kaybedersen tek giriş yolun. Tekrar gösterilmez.</div>
+          <div class="grid grid-cols-2 gap-1 font-mono text-sm text-gray-200 bg-black/30 rounded-lg p-3 mb-2">${(r.backupCodes || []).map((c) => `<span>${esc(c)}</span>`).join('')}</div>
+          <button id="twoFaDone" class="btn text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 px-4 py-2 rounded-lg">Kaydettim, tamam</button>`;
+        $('#twoFaDone').onclick = () => render2faCard(true);
+      } catch (err) { toast(err.message, 'error'); b.disabled = false; }
+    };
   };
 }
 
@@ -1133,6 +1235,8 @@ async function renderProfile() {
       <button id="profileLogoutAll" class="btn text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-amber-200 px-4 py-2 rounded-lg">Tüm oturumları kapat</button>
     </div>
 
+    <div class="glass rounded-2xl p-5 mt-6" id="twoFaCard"></div>
+
     ${me.workspaceId ? `<div class="glass rounded-2xl p-5 mt-6">
       <div class="text-sm font-semibold text-white mb-2">Ekip / müşteri daveti</div>
       <div class="text-xs text-gray-400 mb-3">Workspace'inize ekip üyesi veya müşteri davet edin. Davet edilen kişi kendi parolasıyla bu workspace'e katılır (CLIENT rolü). Link 7 gün geçerlidir.</div>
@@ -1151,6 +1255,8 @@ async function renderProfile() {
         </div>
       </details>
     </div>`;
+
+  render2faCard(Boolean(me.totpEnabled));
 
   $('#changePwForm').onsubmit = async (e) => {
     e.preventDefault();
