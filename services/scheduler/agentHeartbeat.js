@@ -32,6 +32,7 @@ import { autoGenerateContentDrafts } from '../content/contentDrafts.js';
 import { autoPublishApprovedDrafts } from '../content/wordpressPublisher.js';
 import { trackTenantSerpRank } from '../seo/serpRank.js';
 import { runRetention } from '../maintenance/retention.js';
+import { cleanupJunkAccounts } from '../auth/junkCleanup.js';
 import { sweepStaleReservations } from '../billing/usageService.js';
 import { withLock } from '../queue/distributedLock.js';
 import logger from '../logger.js';
@@ -157,6 +158,17 @@ export async function runWeeklyHeartbeat() {
       if (released) logger.info('[agent] sızan RESERVED rezervasyon süpürüldü', { released });
     } catch (err) {
       logger.error('[agent] rezervasyon süpürme hata', { error: err.message });
+    }
+
+    // Junk-hesap temizliği (güvenlik): doğrulanmamış + disposable + grace'ten eski hesapları
+    // sil + domainlerini kara listeye ekle (tekrar kayıt engellenir). Asla heartbeat'i bozmaz.
+    if (env.JUNK_ACCOUNT_CLEANUP === 'true') {
+      try {
+        const junk = await cleanupJunkAccounts({ olderThanDays: env.JUNK_ACCOUNT_GRACE_DAYS });
+        if (junk.deleted) logger.warn('[agent] junk hesap temizliği', junk);
+      } catch (err) {
+        logger.error('[agent] junk hesap temizliği hata', { error: err.message });
+      }
     }
 
     logger.info('[agent] haftalık heartbeat tamamlandı', { tenants: tenants.length });

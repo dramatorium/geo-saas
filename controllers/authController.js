@@ -18,6 +18,7 @@ import {
 import { sendEmail } from '../services/mailer.js';
 import { issueWorkspaceInvite, findValidInvite, claimInvite } from '../services/auth/workspaceInvites.js';
 import { validateRegistrationEmail } from '../services/auth/emailGuard.js';
+import { isDomainBlocked } from '../services/auth/junkCleanup.js';
 import logger from '../services/logger.js';
 
 function normalizeEmail(value) {
@@ -271,6 +272,8 @@ export async function register(req, res) {
     useApi,
     apiUrl: env.EMAIL_DISPOSABLE_API_URL || undefined,
     cache: emailCache,
+    // Otomatik büyüyen kara liste (junk-cleanup silinen disposable domainleri ekler).
+    blockedDomainCheck: (d) => isDomainBlocked(d, prisma),
   });
   if (!emailCheck.ok) throw new AppError(emailCheck.message, 400, { code: emailCheck.code });
 

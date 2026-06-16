@@ -107,11 +107,19 @@ export async function checkDisposableViaApi(email, { fetchFn, apiUrl = DEFAULT_A
 export async function validateRegistrationEmail(email, opts = {}) {
   const {
     blockDisposable = true, extraBlocked = [], requireMx = false,
-    useApi = false, apiUrl, fetchFn, resolveMx, cache,
+    useApi = false, apiUrl, fetchFn, resolveMx, cache, blockedDomainCheck,
   } = opts;
 
   if (!isValidEmailFormat(email)) {
     return { ok: false, code: 'EMAIL_INVALID', message: 'Geçerli bir e-posta adresi girin.' };
+  }
+  // Otomatik büyüyen kara liste (junk-cleanup silinen disposable domainleri ekler).
+  if (typeof blockedDomainCheck === 'function') {
+    try {
+      if (await blockedDomainCheck(emailDomain(email))) {
+        return { ok: false, code: 'EMAIL_BLOCKED', message: 'Geçici/tek-kullanımlık e-posta adresleri kabul edilmiyor. Lütfen kalıcı bir e-posta kullanın.' };
+      }
+    } catch { /* lookup opsiyonel; bloklamayı bozma */ }
   }
   if (blockDisposable && isDisposableEmail(email, extraBlocked)) {
     return { ok: false, code: 'EMAIL_DISPOSABLE', message: 'Geçici/tek-kullanımlık e-posta adresleri kabul edilmiyor. Lütfen kalıcı bir e-posta kullanın.' };

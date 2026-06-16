@@ -86,6 +86,16 @@ test('hasMxRecord: enjekte resolveMx — kayıt var/yok/geçici hata (fail-open)
   assert.equal(await hasMxRecord('example.com', { resolveMx: transient }), true); // fail-open
 });
 
+test('validateRegistrationEmail: blockedDomainCheck (otomatik kara liste) → EMAIL_BLOCKED', async () => {
+  const r = await validateRegistrationEmail('x@blocked.io', { blockedDomainCheck: async (d) => d === 'blocked.io' });
+  assert.equal(r.code, 'EMAIL_BLOCKED');
+  const ok = await validateRegistrationEmail('real@gmail.com', { blockedDomainCheck: async () => false });
+  assert.equal(ok.ok, true);
+  // lookup patlarsa bloklamayı bozma (fail-open)
+  const failOpen = await validateRegistrationEmail('real@gmail.com', { blockedDomainCheck: async () => { throw new Error('db'); } });
+  assert.equal(failOpen.ok, true);
+});
+
 test('validateRegistrationEmail: requireMx → MX yoksa EMAIL_NO_MX', async () => {
   const nx = async () => { const e = new Error('nx'); e.code = 'ENOTFOUND'; throw e; };
   const r = await validateRegistrationEmail('user@yokdomain.test', { requireMx: true, resolveMx: nx });

@@ -147,6 +147,23 @@ const SCHEMA = {
     required: false,
     default: 'https://www.validator.pizza/email',
   },
+  // Junk-hesap otomatik temizliği (haftalık): doğrulanmamış + disposable + grace'ten eski
+  // hesapları sil + domainlerini kara listeye ekle. VARSAYILAN AÇIK.
+  JUNK_ACCOUNT_CLEANUP: {
+    type: 'enum',
+    required: false,
+    default: 'true',
+    values: ['true', 'false'],
+  },
+  // Silmeden önce doğrulama için tanınan süre (gün). Meşru kullanıcı dakikalar içinde
+  // doğrular → 7 gün fazlasıyla güvenli (yanlış-pozitif ~imkansız).
+  JUNK_ACCOUNT_GRACE_DAYS: {
+    type: 'number',
+    required: false,
+    default: 7,
+    min: 1,
+    max: 90,
+  },
   // Operasyonel /deep health endpoint'i için paylaşılan gizli token. Boşsa token
   // erişimi kapalıdır ve /deep yalnız ADMIN JWT ile görülebilir (asla public
   // değil). Ops monitör/script'leri X-Health-Token başlığıyla bunu gönderir.

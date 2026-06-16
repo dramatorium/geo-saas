@@ -354,6 +354,17 @@ model User {
   @@index([workspaceId])
 }
 
+/// Otomatik büyüyen e-posta domain kara listesi. Junk-hesap temizliği silinen
+/// disposable hesabın domainini buraya ekler → o domainden tekrar kayıt engellenir
+/// (offline 121k liste + API'nin kaçırdığı yeni temp-mail'leri kalıcı yakalar).
+model BlockedEmailDomain {
+  id        String   @id @default(cuid())
+  domain    String   @unique
+  reason    String?
+  source    String? // 'junk-cleanup' | 'manual'
+  createdAt DateTime @default(now())
+}
+
 /// Refresh token (rotasyonlu, hash'li). Kısa ömürlü access JWT'yi yeniler;
 /// her yenilemede tek-kullanımlık olarak döner (rotatedAt) ve aynı `family`'de
 /// yeni satır açılır. Rotated bir token tekrar gelirse = hırsızlık → tüm aile
