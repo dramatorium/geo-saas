@@ -92,6 +92,7 @@ enum Plan {
 /// Bir müşteri sitesi (sites.json'un yerini alır).
 model Tenant {
   id                      String       @id @default(cuid())
+  slug                    String?      @unique // URL'de ham CUID yerine insan-okunur tanımlayıcı
   name                    String
   url                     String
   businessType            BusinessType @default(Organization)

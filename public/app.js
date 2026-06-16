@@ -2397,7 +2397,7 @@ function portfolioCard(t) {
   if (t.driftWarning) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-amber-300 bg-amber-500/10">⚠️ sorgu seti değişti</span>');
   if (t.hasAlert) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-amber-300 bg-amber-500/10">🔔 uyarı</span>');
   return `
-    <a href="/tenant/${t.id}" class="btn glass rounded-2xl p-5 block hover:border-cyan-400/40">
+    <a href="/tenant/${t.slug || t.id}" class="btn glass rounded-2xl p-5 block hover:border-cyan-400/40">
       <div class="flex items-start justify-between gap-2">
         <div class="font-semibold text-white truncate">${esc(t.name)}</div>
         <span class="text-[10px] uppercase tracking-wide text-cyan-300 bg-cyan-500/10 rounded px-2 py-0.5 whitespace-nowrap">${esc(t.businessType || '')}</span>
@@ -2980,6 +2980,12 @@ async function renderTenant(id) {
   try {
     ({ tenant } = await api(`/api/tenants/${id}`));
   } catch (err) { view().innerHTML = `<div class="text-red-300">${esc(err.message)}</div>`; return; }
+  // URL'de ham CUID yerine slug göster (varsa) — yeniden render etmeden temizle.
+  // Alt API çağrıları slug'ı da çözer (requireTenantAccess id-veya-slug), bu yüzden güvenli.
+  if (tenant.slug && id !== tenant.slug) {
+    history.replaceState(null, '', `/tenant/${tenant.slug}`);
+    id = tenant.slug;
+  }
   try { insights = await api(`/api/v1/insights/${id}`); } catch { /* tarama yoksa olabilir */ }
   let pilotReport = null;
   try { pilotReport = (await api(`/api/v1/insights/${id}/pilot`))?.pilot; } catch { /* pilot raporu yoksa */ }

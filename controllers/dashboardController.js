@@ -147,7 +147,7 @@ export async function getPortfolio(req, res) {
   const where = req.user?.role === 'ADMIN' ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
   const tenants = await prisma.tenant.findMany({
     where, orderBy: { createdAt: 'desc' }, take: 200,
-    select: { id: true, name: true, url: true, businessType: true, trackedQueries: true },
+    select: { id: true, slug: true, name: true, url: true, businessType: true, trackedQueries: true },
   });
   if (!tenants.length) return res.status(200).json({ error: false, tenants: [], count: 0 });
 
@@ -177,7 +177,7 @@ export async function getPortfolio(req, res) {
     const drift = detectQuerySetDrift(tm, t.trackedQueries);
     const nudge = computeDeployNudge(boostsBy.get(t.id) || []);
     return {
-      id: t.id, name: t.name, url: t.url, businessType: t.businessType,
+      id: t.id, slug: t.slug, name: t.name, url: t.url, businessType: t.businessType,
       score: latest?.score ?? null,
       lastScanAt: latest?.scannedAt ?? null,
       comparableDelta: comparable.available ? comparable.delta : null,

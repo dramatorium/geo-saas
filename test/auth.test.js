@@ -110,6 +110,20 @@ test('requireTenantAccess: ADMIN sees everything; CLIENT only its own workspace'
   assert.equal(missing.statusCode, 404);
 });
 
+test('requireTenantAccess: slug ile çözer + req.params.id\'yi GERÇEK id\'ye yazar', async () => {
+  prisma.__seed('tenant', [{ id: 't9', slug: 'acme-com', workspaceId: 'wsA' }]);
+  const mw = requireTenantAccess((req) => req.params.id);
+  // URL slug taşıyor:
+  const req = mockReq({ params: { id: 'acme-com' }, user: { role: 'CLIENT', workspaceId: 'wsA' } });
+  const err = await runMiddleware(mw, req, mockRes());
+  assert.equal(err, undefined);                 // erişim verildi
+  assert.equal(req.params.id, 't9');            // slug → gerçek id rewrite
+  assert.equal(req.params.tenantId, 't9');
+  // başka workspace slug ile bile giremez:
+  const intruder = await runMiddleware(mw, mockReq({ params: { id: 'acme-com' }, user: { role: 'CLIENT', workspaceId: 'wsB' } }), mockRes());
+  assert.equal(intruder.statusCode, 403);
+});
+
 // ───────────── auth tokens ─────────────
 
 test('auth token is single-use', async () => {

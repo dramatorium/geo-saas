@@ -93,15 +93,22 @@ export function checkRole(roles) {
 export function requireTenantAccess(getTenantId = (req) => req.params.id) {
   return async (req, res, next) => {
     try {
-      if (req.user?.role === 'ADMIN') return next();
-      const tenantId = getTenantId(req);
-      const tenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        select: { workspaceId: true },
-      });
+      const ref = String(getTenantId(req) || '');
+      // URL ham CUID yerine slug gösterebilir → id VEYA slug ile çöz. OR yerine 2 sorgu
+      // (fakePrisma uyumu; id PK + slug unique → her ikisi de indeksli/hızlı).
+      let tenant = ref ? await prisma.tenant.findUnique({ where: { id: ref }, select: { id: true, workspaceId: true } }) : null;
+      if (!tenant && ref) tenant = await prisma.tenant.findFirst({ where: { slug: ref }, select: { id: true, workspaceId: true } });
       if (!tenant) return next(new AppError('Tenant bulunamadı.', 404));
-      if (req.user?.workspaceId && tenant.workspaceId === req.user.workspaceId) return next();
-      return next(new AppError('Bu tenant verisine erişiminiz yok.', 403));
+      // Yetki: ADMIN global; CLIENT yalnız KENDİ workspace'i.
+      if (req.user?.role !== 'ADMIN'
+        && !(req.user?.workspaceId && tenant.workspaceId === req.user.workspaceId)) {
+        return next(new AppError('Bu tenant verisine erişiminiz yok.', 403));
+      }
+      // slug → GERÇEK id: handler'lar ve alt-sorgular gerçek id kullansın (şeffaf rewrite).
+      req.params.id = tenant.id;
+      req.params.tenantId = tenant.id;
+      req.tenantId = tenant.id;
+      return next();
     } catch (err) {
       return next(err);
     }

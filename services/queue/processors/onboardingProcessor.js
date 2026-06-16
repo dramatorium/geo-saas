@@ -22,6 +22,7 @@ import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { setTrackerStatus } from '../jobTracker.js';
 import logger from '../../logger.js';
 import { getPlanLimits } from '../../../config/plans.js';
+import { generateUniqueTenantSlug } from '../../tenantSlug.js';
 
 /** Prisma BusinessType enum üyeleri (resolveSchemaType çıktısını doğrular). */
 const BUSINESS_TYPES = new Set([
@@ -143,9 +144,11 @@ async function createOrUpdateWorkspaceTenant({ workspaceId, profile, businessTyp
   }
 
   try {
+    const slug = await generateUniqueTenantSlug({ name: data.name, url: profile.websiteUrl }, { db: prisma });
     return await prisma.tenant.create({
       data: {
         ...data,
+        slug,
         url: profile.websiteUrl,
         workspaceId: workspaceId || null,
       },

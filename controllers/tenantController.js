@@ -14,6 +14,7 @@ import { detectQuerySetDrift, comparableScoreSeries, buildEngineTrends } from '.
 import { computeDeployNudge, buildProofLoopProgress } from '../services/boost/deployStatus.js';
 import { summarizeBoostProof } from '../services/boost/boostVerifier.js';
 import { assessGuarantee } from '../services/growth/guarantee.js';
+import { generateUniqueTenantSlug } from '../services/tenantSlug.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import { encryptSecret, isEncryptionConfigured } from '../services/crypto/secretBox.js';
 import { isValidMeasurementId } from '../services/attribution/ga4Forward.js';
@@ -355,6 +356,14 @@ export async function getTenant(req, res) {
   });
   if (!tenant) {
     throw new AppError('Tenant bulunamadı.', 404);
+  }
+  // Slug yoksa (migration öncesi tenant) lazy-backfill → bundan sonra URL ham CUID yerine slug gösterir.
+  if (!tenant.slug) {
+    try {
+      const slug = await generateUniqueTenantSlug({ name: tenant.name, url: tenant.url }, { db: prisma, excludeId: tenant.id });
+      await prisma.tenant.update({ where: { id: tenant.id }, data: { slug } });
+      tenant.slug = slug;
+    } catch { /* slug üretilemezse id ile devam (yalnız kozmetik) */ }
   }
   // Tenant-detay zenginleştirmeleri: hepsi tenant.id'ye bağlı, birbirinden bağımsız →
   // tek Promise.all ile paralel (6 ardışık tur yerine 2). Sıralı await DEĞİL.
