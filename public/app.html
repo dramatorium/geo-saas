@@ -32,38 +32,46 @@
     </script>
     <style>
       :root {
-        --app-bg: #07070c;
-        --app-fg: #e5e7eb;
-        --glass-bg: rgba(19, 19, 28, 0.72);
-        --glass-border: rgba(255, 255, 255, 0.06);
+        --app-bg: #060810;
+        --app-fg: #f5f5f7;
+        --glass-bg: #0e1119;
+        --glass-border: rgba(255, 255, 255, 0.08);
         --glass-shadow: none;
+        --accent: #3f9d5a;
+        --accent-soft: rgba(63, 157, 90, 0.14);
+        --nav-bg: rgba(8, 10, 16, 0.82);
       }
 
       html[data-theme="light"] {
-        --app-bg: #f6f8fb;
-        --app-fg: #111827;
-        --glass-bg: rgba(255, 255, 255, 0.88);
+        --app-bg: #f5f5f7;
+        --app-fg: #1d1d1f;
+        --glass-bg: #ffffff;
         --glass-border: rgba(15, 23, 42, 0.1);
-        --glass-shadow: 0 16px 44px rgba(15, 23, 42, 0.08);
+        --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(15, 23, 42, 0.05);
+        --accent: #2b5d34;
+        --accent-soft: rgba(43, 93, 52, 0.08);
+        --nav-bg: rgba(255, 255, 255, 0.82);
       }
 
       body {
         background:
-          radial-gradient(1200px 600px at 80% -10%, rgba(56, 189, 248, 0.12), transparent),
-          radial-gradient(900px 500px at -10% 110%, rgba(168, 85, 247, 0.12), transparent),
+          radial-gradient(900px 480px at 82% -8%, var(--accent-soft), transparent),
           var(--app-bg);
         color: var(--app-fg);
       }
-      html[data-theme="light"] body {
-        background:
-          linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(241, 245, 249, 0.92)),
-          var(--app-bg);
-      }
       .glass {
         background: var(--glass-bg);
-        backdrop-filter: blur(12px);
         border: 1px solid var(--glass-border);
         box-shadow: var(--glass-shadow);
+      }
+      .appbar {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: var(--nav-bg);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        backdrop-filter: saturate(180%) blur(20px);
+        border-bottom: 1px solid var(--glass-border);
       }
       .btn { transition: all 0.15s ease; }
       .performance-details > summary::-webkit-details-marker { display: none; }
@@ -87,8 +95,11 @@
       html[data-theme="light"] .text-gray-400 { color: #4b5563 !important; }
       html[data-theme="light"] .text-gray-500 { color: #6b7280 !important; }
       html[data-theme="light"] .text-gray-600 { color: #9ca3af !important; }
-      html[data-theme="light"] .text-cyan-300,
-      html[data-theme="light"] .text-cyan-400 { color: #0891b2 !important; }
+      /* Marka aksanı: cyan → Type O Negative koyu orman yeşili (landing ile aynı, tema-duyarlı) */
+      .text-cyan-100, .text-cyan-200, .text-cyan-300, .text-cyan-400 { color: var(--accent) !important; }
+      .bg-cyan-500, .bg-cyan-400 { background-color: var(--accent) !important; color: #fff !important; border-color: transparent !important; }
+      .hover\:bg-cyan-400:hover, .hover\:bg-cyan-500:hover { background-color: var(--accent) !important; filter: brightness(1.08); }
+      .focus\:border-cyan-400:focus { border-color: var(--accent) !important; }
       html[data-theme="light"] .text-emerald-200,
       html[data-theme="light"] .text-emerald-300,
       html[data-theme="light"] .text-emerald-100 { color: #047857 !important; }
@@ -102,10 +113,8 @@
       html[data-theme="light"] .hover\:bg-white\/10:hover { background-color: rgba(15, 23, 42, 0.08) !important; }
       html[data-theme="light"] .border-white\/5 { border-color: rgba(15, 23, 42, 0.08) !important; }
       html[data-theme="light"] .border-white\/10 { border-color: rgba(15, 23, 42, 0.12) !important; }
-      html[data-theme="light"] .border-cyan-400\/20 { border-color: rgba(8, 145, 178, 0.28) !important; }
-      html[data-theme="light"] .bg-cyan-500\/10,
-      html[data-theme="light"] .bg-cyan-500\/15,
-      html[data-theme="light"] .bg-cyan-500\/20 { background-color: rgba(8, 145, 178, 0.1) !important; }
+      .border-cyan-400\/20, .border-cyan-400\/30 { border-color: color-mix(in srgb, var(--accent) 32%, transparent) !important; }
+      .bg-cyan-500\/10, .bg-cyan-500\/15, .bg-cyan-500\/20 { background-color: var(--accent-soft) !important; }
       html[data-theme="light"] .bg-emerald-500\/10 { background-color: rgba(5, 150, 105, 0.1) !important; }
       html[data-theme="light"] .bg-amber-500\/10 { background-color: rgba(217, 119, 6, 0.1) !important; }
       html[data-theme="light"] .bg-red-500\/10 { background-color: rgba(220, 38, 38, 0.1) !important; }
@@ -124,9 +133,9 @@
   </head>
   <body class="min-h-screen font-sans antialiased">
     <!-- Üst bar -->
-    <header id="topbar" class="hidden border-b border-white/5">
+    <header id="topbar" class="hidden appbar">
       <div class="max-w-6xl mx-auto px-5 h-14 flex items-center justify-between">
-        <a href="/dashboard" class="font-bold tracking-tight text-white">GEO<span class="text-cyan-400">SaaS</span> <span class="text-xs text-gray-500 font-normal">panel</span></a>
+        <a href="/dashboard" class="flex items-center gap-2.5 font-semibold tracking-tight text-white"><span class="inline-block w-3.5 h-3.5 rounded" style="background:var(--accent);"></span>GEO SaaS <span class="text-xs text-gray-500 font-medium border border-white/10 rounded px-1.5 py-0.5">panel</span></a>
         <div class="flex items-center gap-4 text-sm">
           <a href="/rehber" class="btn text-gray-400 hover:text-white">Rehber</a>
           <a id="adminNav" href="/admin" class="btn hidden text-amber-300 hover:text-amber-200">Yönetim</a>
