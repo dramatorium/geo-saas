@@ -268,10 +268,12 @@
         const CHARS = 'abcçdefgğhıijklmnoöprsştuüvyz0123456789{}<>/;:.,"#@'.split('');
         let tokens = [], w = 0, h = 0, dpr = 1, cx = 0, cy = 0;
         const SWIRL = 0.13, R0 = 200, R_MIN = 26, BARREL = 0.14;
+        const MO = reduce ? 0.4 : 1; // hareket-azalt: durdurmak yerine yavaşlat (Windows "animasyon kapalı"da da döner)
         const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
         const tokenColor = () => document.documentElement.dataset.theme === 'dark' ? '235,235,235' : '20,20,20';
         function build() {
           dpr = Math.min(window.devicePixelRatio || 1, 2); w = canvas.clientWidth; h = canvas.clientHeight;
+          if (!w || !h) { requestAnimationFrame(build); return; } // layout hazır değilse (Windows zamanlama) tekrar dene
           canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           cx = w / 2; cy = h * 0.32; const col = tokenColor();
           let maxR = 0; for (const [px, py] of [[0,0],[w,0],[0,h],[w,h]]) maxR = Math.max(maxR, Math.hypot(px - cx, py - cy));
@@ -298,11 +300,11 @@
         }
         function cycle(el) { for (let i = 0; i < tokens.length; i++) { const t = tokens[i]; if (el >= t.tNext) { t.text = pick(t.pool); t.tNext = el + t.flick * rnd(0.6, 1.4); } } }
         let raf = 0, last = 0, t0 = 0;
-        function loop(ts) { raf = requestAnimationFrame(loop); if (ts - last < 33) return; last = ts; const e = (ts - t0)/1000; cycle(e); draw(e); }
-        function start() { if (raf) cancelAnimationFrame(raf); raf = 0; if (reduce) { draw(0); return; } t0 = performance.now(); raf = requestAnimationFrame(loop); }
+        function loop(ts) { raf = requestAnimationFrame(loop); if (ts - last < 33) return; last = ts; const e = ((ts - t0)/1000) * MO; cycle(e); draw(e); }
+        function start() { if (raf) cancelAnimationFrame(raf); raf = 0; t0 = performance.now(); raf = requestAnimationFrame(loop); }
         window.__rebuildRain = build; build();
         let to; window.addEventListener('resize', () => { clearTimeout(to); to = setTimeout(build, 200); });
-        document.addEventListener('visibilitychange', () => { if (document.hidden) { if (raf) { cancelAnimationFrame(raf); raf = 0; } } else if (!raf && !reduce) { t0 = performance.now() - (last||0); raf = requestAnimationFrame(loop); } });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) { if (raf) { cancelAnimationFrame(raf); raf = 0; } } else if (!raf) { t0 = performance.now() - (last||0); raf = requestAnimationFrame(loop); } });
       })();
     </script>
 
