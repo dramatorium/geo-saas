@@ -123,6 +123,56 @@ test('measureBoostImpact: 7g sonrası görünürlük arttı → VERIFIED', async
   assert.equal(run.impact.queries[0].after, 1);
 });
 
+test('measureBoostImpact: motor seti değişince yanlış "worse" → rollback ÖNERİLMEZ (kompozisyon guard)', async () => {
+  const deployedAt = new Date(Date.now() - 8 * 86_400_000);
+  prisma.__seed('boostRun', [{
+    id: 'b-eng', tenantId: 't1', status: 'DEPLOYED', source: 'ASSET_GENERATION',
+    targetQueries: [Q], focusTopics: [], beforeAssets: [], afterAssets: [],
+    deployedAt, baselineQueries: { [Q]: { query: Q, visible: 2, total: 3, rate: 2 / 3 } },
+  }]);
+  prisma.__seed('citationMetric', [
+    { // deploy anı: openai (en güçlü motor) dahil
+      id: 'mb', tenantId: 't1', score: 50, scannedAt: new Date(deployedAt.getTime() - 3_600_000),
+      competitorMentions: {}, selfMentions: { runs: runs(Q, 2, 3), byEngine: { gemini: { score: 40, label: 'Gemini', totalRuns: 3 }, openai: { score: 60, label: 'ChatGPT', totalRuns: 3 } } },
+    },
+    { // sonraki tarama: per-sorgu düşmüş + openai DÜŞTÜ (kota), grok/claude eklendi
+      id: 'ma', tenantId: 't1', score: 13, scannedAt: new Date(),
+      competitorMentions: {}, selfMentions: { runs: runs(Q, 0, 3), byEngine: { gemini: { score: 40, label: 'Gemini', totalRuns: 3 }, grok: { score: 0, label: 'Grok', totalRuns: 3 }, claude: { score: 0, label: 'Claude', totalRuns: 3 } } },
+    },
+  ]);
+  const out = await measureBoostImpact('b-eng');
+  assert.equal(out.impact.verdict, 'worse'); // per-sorgu düşüşü ham olarak gerçek
+  const run = await prisma.boostRun.findUnique({ where: { id: 'b-eng' } });
+  assert.equal(run.status, 'DEPLOYED'); // VERIFIED değil ama rollback da önerilmedi
+  assert.match(run.verifyNote, /Motor seti değişti/);
+  assert.doesNotMatch(run.verifyNote, /geri almayı/); // eski rollback-öner notu DEĞİL
+  assert.deepEqual(run.impact.engineCoverage.dropped.map((d) => d.id), ['openai']);
+});
+
+test('measureBoostImpact: motor seti AYNIyken gerçek düşüş → rollback önerisi korunur (guard spesifik)', async () => {
+  const deployedAt = new Date(Date.now() - 8 * 86_400_000);
+  prisma.__seed('boostRun', [{
+    id: 'b-worse', tenantId: 't1', status: 'DEPLOYED', source: 'ASSET_GENERATION',
+    targetQueries: [Q], focusTopics: [], beforeAssets: [], afterAssets: [],
+    deployedAt, baselineQueries: { [Q]: { query: Q, visible: 2, total: 3, rate: 2 / 3 } },
+  }]);
+  prisma.__seed('citationMetric', [
+    {
+      id: 'mb2', tenantId: 't1', score: 40, scannedAt: new Date(deployedAt.getTime() - 3_600_000),
+      competitorMentions: {}, selfMentions: { runs: runs(Q, 2, 3), byEngine: { gemini: { score: 40, label: 'Gemini', totalRuns: 3 }, perplexity: { score: 40, label: 'Perplexity', totalRuns: 3 } } },
+    },
+    {
+      id: 'ma2', tenantId: 't1', score: 0, scannedAt: new Date(),
+      competitorMentions: {}, selfMentions: { runs: runs(Q, 0, 3), byEngine: { gemini: { score: 0, label: 'Gemini', totalRuns: 3 }, perplexity: { score: 0, label: 'Perplexity', totalRuns: 3 } } },
+    },
+  ]);
+  const out = await measureBoostImpact('b-worse');
+  assert.equal(out.impact.verdict, 'worse');
+  const run = await prisma.boostRun.findUnique({ where: { id: 'b-worse' } });
+  assert.match(run.verifyNote, /geri almayı/); // motor seti aynı → gerçek düşüş → rollback önerilir
+  assert.doesNotMatch(run.verifyNote, /Motor seti değişti/);
+});
+
 test('measureBoostImpact: henüz 7 gün geçmedi → too_early (durum değişmez)', async () => {
   prisma.__seed('boostRun', [{
     id: 'b4', tenantId: 't1', status: 'DEPLOYED', targetQueries: [Q],

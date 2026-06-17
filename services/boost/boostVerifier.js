@@ -21,6 +21,7 @@ import { safeGet } from '../ssrfGuard.js';
 import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { latestCompleteMetric, completeMetrics } from '../citation/measurement.js';
 import { wilsonInterval } from '../citation/confidence.js';
+import { compareCommonEngines } from '../citation/engineCoverage.js';
 import { analyzeGeoTechniques } from '../seo/geoTechniques.js';
 import logger from '../logger.js';
 
@@ -312,9 +313,26 @@ export async function measureBoostImpact(boostRunId, {
     measuredAt: measuredAt.toISOString(),
   };
 
+  // Ölçüm bütünlüğü: deploy anındaki taramanın motor seti ile sonraki taramanınki
+  // farklıysa (yeni motor eklendi / biri kota-hatasıyla düştü), per-sorgu "düşüş"
+  // ölçüm-kompozisyonu olabilir → yanlış 'worse' ile rollback ÖNERME.
+  const baselineMetric = metrics
+    .filter((m) => m?.selfMentions?.byEngine && new Date(m.scannedAt).getTime() <= deployedTime + 86_400_000)
+    .reduce((best, m) => {
+      const dist = Math.abs(new Date(m.scannedAt).getTime() - deployedTime);
+      return !best || dist < best.dist ? { m, dist } : best;
+    }, null)?.m || null;
+  const coverage = compareCommonEngines(baselineMetric, afterMetric);
+  impact.engineCoverage = coverage;
+  const engineSetChanged = Boolean(coverage && coverage.engineSetChanged);
+
   let data;
   if (impact.verdict === 'improved') {
     data = { status: 'VERIFIED', impact, verifiedAt: measuredAt, verifyNote: null };
+  } else if (impact.verdict === 'worse' && engineSetChanged) {
+    const onCommon = coverage.comparable ? ` Ortak motorlarda ${coverage.baselineScore}→${coverage.currentScore}.` : '';
+    const dropList = coverage.dropped.length ? ` Düşen motor(lar): ${coverage.dropped.map((d) => d.label).join(', ')}.` : '';
+    data = { status: 'DEPLOYED', impact, verifyNote: `Motor seti değişti — ölçüm kapsamı farklı; "düşüş" kompozisyon kaynaklı olabilir, rollback önerilmez.${dropList}${onCommon}` };
   } else if (impact.verdict === 'worse') {
     data = { status: 'DEPLOYED', impact, verifyNote: `Görünürlük düştü (ort. ${impact.avgDelta}). Bu boost'u geri almayı (rollback) değerlendir.` };
   } else {

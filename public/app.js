@@ -2575,7 +2575,15 @@ function pilotPanel(report) {
   const goals = report.goalProgress || {};
   const meta = report.pilot || {};
 
-  const lift = ba.hasComparison && typeof ba.deltaScore === 'number' ? ba.deltaScore : null;
+  // Ölçüm bütünlüğü: motor seti değiştiyse havuz % kıyaslanamaz → ortak-motor farkını
+  // başlık yap (yanlış "düştü" paniğini önler), havuz rakamlarını alttaki nota indir.
+  const ce = ba.commonEngines;
+  const useCommon = Boolean(ce && ce.engineSetChanged && ce.comparable);
+  const beforeVal = useCommon ? ce.baselineScore : vis.baseline;
+  const afterVal = useCommon ? ce.currentScore : vis.current;
+  const lift = useCommon
+    ? ce.deltaScore
+    : ba.hasComparison && typeof ba.deltaScore === 'number' ? ba.deltaScore : null;
   const liftBadge = lift === null ? ''
     : lift > 0 ? `<span class="text-sm font-semibold text-emerald-300">▲ +${lift} puan</span>`
     : lift < 0 ? `<span class="text-sm font-semibold text-red-300">▼ ${lift} puan</span>`
@@ -2592,15 +2600,16 @@ function pilotPanel(report) {
         </div>`).join('')
     : '<div class="text-xs text-gray-500 py-1">—</div>';
 
+  const heroTag = useCommon ? ' <span class="text-[10px] text-gray-500 normal-case">(ortak motorlar)</span>' : '';
   const hero = ba.hasComparison
     ? `<div class="text-center">
-         <div class="text-[11px] text-gray-500 uppercase tracking-wide">Kurulumdan önce</div>
-         <div class="text-2xl font-bold text-gray-300">${pct(vis.baseline)}</div>
+         <div class="text-[11px] text-gray-500 uppercase tracking-wide">Kurulumdan önce${heroTag}</div>
+         <div class="text-2xl font-bold text-gray-300">${pct(beforeVal)}</div>
        </div>
        <div class="text-gray-600 text-xl">→</div>
        <div class="text-center">
-         <div class="text-[11px] text-gray-500 uppercase tracking-wide">${meta.windowDays || 7} gün sonra</div>
-         <div class="text-2xl font-bold text-cyan-300">${pct(vis.current)}</div>
+         <div class="text-[11px] text-gray-500 uppercase tracking-wide">${meta.windowDays || 7} gün sonra${heroTag}</div>
+         <div class="text-2xl font-bold text-cyan-300">${pct(afterVal)}</div>
        </div>
        <div class="ml-1">${liftBadge}</div>`
     : `<div class="text-center">
@@ -2608,6 +2617,12 @@ function pilotPanel(report) {
          <div class="text-2xl font-bold text-cyan-300">${pct(vis.baseline ?? vis.current)}</div>
        </div>
        <div class="text-xs text-gray-500 max-w-xs">İçerikleri ekleyip ikinci taramayı çalıştırınca önce/sonra karşılaştırması burada görünür.</div>`;
+
+  // Motor seti değiştiyse: havuz %'sinin kıyaslanamazlığını dürüstçe açıkla + düşen motorları göster.
+  const coverageNote = (ce && ce.engineSetChanged) ? `
+      <div class="mb-5 rounded-xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+        Motor seti bu taramada değişti — <b>havuz %'si</b> (tüm motorlar: ${pct(vis.baseline)} → ${pct(vis.current)}) önceki taramayla doğrudan kıyaslanamaz; yukarıdaki rakamlar ortak motorlardan. ${ce.dropped && ce.dropped.length ? `Bu taramada ölçülemeyen: <b>${ce.dropped.map((d) => esc(d.label)).join(', ')}</b> (kota/limit olabilir).` : ''}
+      </div>` : '';
 
   return `
     <div class="glass rounded-2xl p-5 mb-6 border border-cyan-400/20">
@@ -2624,6 +2639,8 @@ function pilotPanel(report) {
           <div class="text-[10px] text-gray-600">rakip ort. ${pct(gap.avgCompetitor)}</div>
         </div>
       </div>
+
+      ${coverageNote}
 
       <div class="grid sm:grid-cols-2 gap-4">
         <div>

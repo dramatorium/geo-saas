@@ -11,6 +11,8 @@
  * üstüne kurulur; var olan mantık yeniden yazılmaz.
  */
 
+import { compareCommonEngines } from '../citation/engineCoverage.js';
+
 const WIN_RATE = 0.5; // bir sorguda "kazanım": cevapların yarısında anılmak
 const PILOT_WINDOW_DAYS = 7;
 
@@ -160,6 +162,13 @@ export function buildPilotReport({
   const currentScore = current ? round(current.score) : null;
   const lift = baselineScore !== null && currentScore !== null ? round(currentScore - baselineScore) : null;
 
+  // Ölçüm bütünlüğü: motor seti taramalar arası değişirse havuz % KIYASLANAMAZ
+  // (yeni motor eklenir / biri kota-hatasıyla düşer). before/after'ı yalnız her iki
+  // taramada da ölçülen motorların kesişiminde de kıyasla (apples-to-apples).
+  const commonEngines = baseline && current && baseline !== current
+    ? compareCommonEngines(baseline, current)
+    : null;
+
   const queryWins = baseline && current && baseline !== current
     ? computeQueryWins(baseline, current)
     : [];
@@ -248,6 +257,7 @@ export function buildPilotReport({
       current: current ? { score: currentScore, at: current.scannedAt } : null,
       deltaScore: lift,
       hasComparison: Boolean(baseline && current && baseline !== current),
+      commonEngines,
     },
     firstWeekGoals,
     goalProgress: { done: goalsDone, total: firstWeekGoals.length },

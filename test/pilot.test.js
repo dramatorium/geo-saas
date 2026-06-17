@@ -55,6 +55,27 @@ test('before/after computes baseline, current, and lift', () => {
   assert.equal(r.successMetrics.competitorGap.current, 10);
 });
 
+test('before/after: motor seti değişince commonEngines ortak-motorda kıyaslar (sahte düşüş ≠ gerçek)', () => {
+  const be = (byScore) => Object.fromEntries(
+    Object.entries(byScore).map(([id, score]) => [id, { score, label: id, totalRuns: 9 }]),
+  );
+  const base = {
+    score: 32, scannedAt: new Date('2026-06-12T00:00:00Z'),
+    selfMentions: { runs: [...runs('q1', true)], byEngine: be({ gemini: 20, openai: 47, perplexity: 40, ai_overview: 20 }) },
+  };
+  const now = {
+    score: 20, scannedAt: new Date('2026-06-17T00:00:00Z'),
+    selfMentions: { runs: [...runs('q1', true)], byEngine: be({ grok: 0, claude: 0, gemini: 20, perplexity: 40, ai_overview: 40 }) },
+  };
+  const r = buildPilotReport({ tenant, metricsAsc: [base, now], coaching });
+  assert.equal(r.beforeAfter.deltaScore, -12); // havuz: yanıltıcı düşüş korunur (şeffaflık)
+  const ce = r.beforeAfter.commonEngines;
+  assert.equal(ce.engineSetChanged, true);
+  assert.equal(ce.comparable, true);
+  assert.ok(ce.deltaScore > 0, 'ortak motorlarda gerçek yön ARTIŞ olmalı (havuz % yanılttı)');
+  assert.deepEqual(ce.dropped.map((d) => d.id), ['openai']); // kota nedeniyle düştü
+});
+
 test('query wins: a query that crossed from minority to majority is counted', () => {
   const r = buildPilotReport({ tenant, metricsAsc: [baselineMetric, currentMetric], coaching });
   assert.equal(r.successMetrics.queryWins.count, 1);
