@@ -32,14 +32,24 @@ const TOOLS = [
 const rpcResult = (id, result) => ({ jsonrpc: '2.0', id, result });
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
+function deriveName(u) {
+  try {
+    const h = new URL(u).hostname.replace(/^www\./, '');
+    const b = h.split('.')[0] || h;
+    return b ? b.charAt(0).toUpperCase() + b.slice(1) : 'Site';
+  } catch { return 'Site'; }
+}
+
 async function callAudit(args) {
   const raw = String(args?.url || '').trim();
   if (!raw) throw new Error('`url` parametresi gerekli.');
   const websiteUrl = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
+  // /api/audit boş olmayan companyName ister → verilmezse host'tan türet.
+  const companyName = (args?.companyName && String(args.companyName).trim()) || deriveName(websiteUrl);
   const res = await fetch(`http://127.0.0.1:${env.PORT}/api/audit`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ websiteUrl, companyName: args?.companyName || '', industryKeywords: [], share: false }),
+    body: JSON.stringify({ websiteUrl, companyName, industryKeywords: [], share: false }),
   });
   const data = await res.json();
   if (!res.ok || data.error) throw new Error(data.message || `Tarama başarısız (${res.status}).`);
