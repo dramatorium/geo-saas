@@ -31,8 +31,8 @@
     <script>tailwind.config = { theme: { extend: {} } };</script>
     <style>
       /* Apple-HAKİM palet: yumuşak açık gri + Apple mavisi (İsviçre/CRT = aksan). */
-      :root { --bg:#ffffff; --ink:#1d1d1f; --sub:#6e6e73; --hair:#e8e8ed; --rule:#d2d2d7; --accent:#2b5d34; --field:#ffffff; --surface:#f7f6f3; }
-      html[data-theme="dark"] { --bg:#060810; --ink:#f5f5f7; --sub:#98989d; --hair:rgba(255,255,255,.1); --rule:rgba(255,255,255,.18); --accent:#3f9d5a; --field:#11131b; --surface:#15140f; }
+      :root { --bg:#ffffff; --ink:#1d1d1f; --sub:#6e6e73; --hair:#e8e8ed; --rule:#d2d2d7; --accent:#2b5d34; --field:#ffffff; --surface:#f7f6f3; --nav-bg:rgba(255,255,255,.82); }
+      html[data-theme="dark"] { --bg:#060810; --ink:#f5f5f7; --sub:#98989d; --hair:rgba(255,255,255,.1); --rule:rgba(255,255,255,.18); --accent:#3f9d5a; --field:#11131b; --surface:#15140f; --nav-bg:rgba(8,10,16,.82); }
       html { scroll-behavior: smooth; }
       body { background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', Inter, 'Helvetica Neue', Arial, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; transition: background .25s, color .25s; }
       /* Apple-hakim: display SF; serif yalnız hero'da (tek editoryal aksan). */
@@ -65,6 +65,19 @@
       .grad-ai { background: linear-gradient(120deg,#0a84ff,#6e5bf0); -webkit-background-clip: text; background-clip: text; color: transparent; }
       .grad-gemini { background: linear-gradient(120deg,#a855f7,#ec4899); -webkit-background-clip: text; background-clip: text; color: transparent; }
       .veil { background: radial-gradient(62% 48% at 50% 34%, var(--bg) 26%, transparent 76%), linear-gradient(var(--bg), transparent 20%, transparent 82%, var(--bg)); }
+      /* Apple tarzı navbar: frosted, tam-genişlik, ince, minimal */
+      .applenav { position: sticky; top: 0; z-index: 100; height: 48px; background: var(--nav-bg); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--hair); transition: background .3s, border-color .3s; }
+      .applenav-inner { max-width: 1000px; margin: 0 auto; height: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; }
+      .applenav a, .applenav button { color: var(--ink); opacity: .82; font-size: 12px; font-weight: 400; letter-spacing: -0.01em; text-decoration: none; background: none; border: 0; cursor: pointer; font-family: inherit; line-height: 48px; padding: 0; transition: opacity .2s ease; }
+      .applenav a:hover, .applenav button:hover { opacity: 1; }
+      .anav-brand { display: inline-flex; align-items: center; gap: 7px; opacity: 1; font-weight: 600; font-size: 15px; letter-spacing: -0.02em; }
+      .anav-mk { width: 13px; height: 13px; border-radius: 3px; background: var(--accent); }
+      .anav-links { display: flex; align-items: center; }
+      .anav-links a { padding: 0 14px; }
+      .anav-right { display: flex; align-items: center; gap: 16px; }
+      .anav-ico { width: 16px; height: 16px; display: block; }
+      .anav-cta { color: var(--accent); opacity: 1; font-weight: 600; }
+      @media (max-width: 720px) { .anav-links { display: none; } }
     </style>
   </head>
   <body class="min-h-screen">
@@ -77,24 +90,21 @@
       </div>
     </div>
 
-    <!-- Nav — editoryal/teknik-mono: kapsül + ■ + | ayraç + kırmızı aksan -->
-    <header style="position:sticky;top:12px;z-index:40;" class="px-4 pt-4">
-      <div class="wrap">
-        <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--hair);border-radius:9999px;background:var(--bg);box-shadow:0 8px 26px rgba(0,0,0,.08);height:58px;padding-right:6px;">
-          <a href="/" style="display:flex;align-items:center;gap:11px;padding:0 22px;border-right:1px solid var(--hair);align-self:stretch;">
-            <span style="width:14px;height:14px;background:var(--accent);"></span>
-            <span class="display" style="font-size:21px;">GEO SaaS</span>
-          </a>
-          <nav class="hidden md:flex items-center label" style="gap:0;">
-            <a href="#nasil" style="padding:0 16px;" class="hover:opacity-60">ÜRÜN</a><span style="color:var(--hair);">|</span>
-            <a href="#sss" style="padding:0 16px;" class="hover:opacity-60">SSS</a><span style="color:var(--hair);">|</span>
-            <a href="/rehber" style="padding:0 16px;" class="hover:opacity-60">REHBER</a>
-          </nav>
-          <div class="flex items-center label" style="gap:0;">
-            <button id="theme-toggle" style="padding:0 14px;" class="hover:opacity-60" title="Tema" aria-label="Tema değiştir">☾ KOYU</button><span style="color:var(--hair);">|</span>
-            <a href="/login" style="padding:0 14px;" class="hover:opacity-60">GİRİŞ</a>
-            <a href="/register" style="background:var(--accent);color:#fff;border-radius:9999px;padding:10px 20px;margin-left:8px;" class="label">HESAP AÇ</a>
-          </div>
+    <!-- Apple tarzı navbar: frosted, tam-genişlik, ince, minimal -->
+    <header class="applenav">
+      <div class="applenav-inner">
+        <a href="/" class="anav-brand"><span class="anav-mk"></span>GEO SaaS</a>
+        <nav class="anav-links">
+          <a href="#nasil">Ürün</a>
+          <a href="#model">Ölçüm</a>
+          <a href="#sss">SSS</a>
+          <a href="/rehber">Rehber</a>
+        </nav>
+        <div class="anav-right">
+          <a href="#scan-form" title="Ücretsiz tara" aria-label="Ücretsiz tara"><svg class="anav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></a>
+          <a href="/login">Giriş</a>
+          <button id="theme-toggle" title="Tema" aria-label="Tema değiştir">☾ KOYU</button>
+          <a href="/register" class="anav-cta">Hesap aç</a>
         </div>
       </div>
     </header>

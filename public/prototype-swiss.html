@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="tr" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GEO SaaS — Yapay zekâ görünürlüğünü ölç, kanıtla</title>
+    <meta name="description" content="İşletmeni ChatGPT, Gemini ve Perplexity gibi yapay zekâ motorlarının cevaplarında görünür kıl. Ölç, düzelt, kanıtla." />
+    <script>(() => { try { document.documentElement.dataset.theme = localStorage.getItem('geo_proto_theme') || 'light'; } catch { document.documentElement.dataset.theme = 'light'; } })();</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        { "@type": "Organization", "name": "GEO SaaS", "url": "https://api.ogrehub.com/", "email": "info@ogreweb.com", "description": "İşletmeleri yapay zekâ motorlarının cevaplarında görünür kılan GEO platformu.", "parentOrganization": { "@type": "Organization", "name": "OgreWeb" } },
+        { "@type": "SoftwareApplication", "name": "GEO SaaS", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "description": "ChatGPT, Gemini, Perplexity, Copilot, AI Overviews ve Grok'ta görünürlüğü ölçer; JSON-LD + llms.txt üretip sunucuya basar; önce/sonra artışını kanıtlar.", "offers": [ { "@type": "Offer", "name": "Ücretsiz", "price": "0", "priceCurrency": "TRY" }, { "@type": "Offer", "name": "PRO", "price": "2990", "priceCurrency": "TRY" } ] },
+        { "@type": "FAQPage", "mainEntity": [
+          { "@type": "Question", "name": "GEO nedir?", "acceptedAnswer": { "@type": "Answer", "text": "Generative Engine Optimization: işletmenizi ChatGPT, Gemini gibi yapay zekâ motorlarının cevaplarında alıntılanabilir kılma çalışması." } },
+          { "@type": "Question", "name": "SEO'dan farkı ne?", "acceptedAnswer": { "@type": "Answer", "text": "SEO Google sıralamasını, GEO yapay zekâ cevaplarında geçmenizi hedefler. GEO SaaS ikisini birlikte ölçer." } },
+          { "@type": "Question", "name": "Hangi yapay zekâ motorlarını ölçüyorsunuz?", "acceptedAnswer": { "@type": "Answer", "text": "ChatGPT, Gemini, Perplexity, Copilot, Google AI Overviews ve Grok." } },
+          { "@type": "Question", "name": "Sonuçları nasıl kanıtlıyorsunuz?", "acceptedAnswer": { "@type": "Answer", "text": "Holdout temelli önce/sonra ölçümüyle. Skorları şişirmez, ölçemediğimiz şeyi göstermeyiz." } },
+          { "@type": "Question", "name": "Ücretsiz mi?", "acceptedAnswer": { "@type": "Answer", "text": "Teknik hazırlık taraması hesapsız ücretsiz. Gerçek AI ölçümü ücretsiz hesapla başlar; PRO ₺2.990/ay." } }
+        ] },
+        { "@type": "WebSite", "name": "GEO SaaS", "url": "https://api.ogrehub.com/", "inLanguage": "tr-TR" },
+        { "@type": "WebPage", "url": "https://api.ogrehub.com/", "name": "GEO SaaS", "speakable": { "@type": "SpeakableSpecification", "cssSelector": ["h1"] } }
+      ]
+    }
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { theme: { extend: {} } };</script>
+    <style>
+      /* Apple-HAKİM palet: yumuşak açık gri + Apple mavisi (İsviçre/CRT = aksan). */
+      :root { --bg:#ffffff; --ink:#1d1d1f; --sub:#6e6e73; --hair:#e8e8ed; --rule:#d2d2d7; --accent:#2b5d34; --field:#ffffff; --surface:#f7f6f3; --nav-bg:rgba(255,255,255,.82); }
+      html[data-theme="dark"] { --bg:#060810; --ink:#f5f5f7; --sub:#98989d; --hair:rgba(255,255,255,.1); --rule:rgba(255,255,255,.18); --accent:#3f9d5a; --field:#11131b; --surface:#15140f; --nav-bg:rgba(8,10,16,.82); }
+      html { scroll-behavior: smooth; }
+      body { background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', Inter, 'Helvetica Neue', Arial, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; transition: background .25s, color .25s; }
+      /* Apple-hakim: display SF; serif yalnız hero'da (tek editoryal aksan). */
+      .display { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, sans-serif; font-weight: 600; letter-spacing: -0.022em; line-height: 1.02; }
+      .label { font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; }
+      .num { font-family: 'Inter', sans-serif; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+      .bd { border-color: var(--hair); }
+      .rule { border-top: 1px solid var(--rule); }
+      .wrap { max-width: 1200px; margin: 0 auto; }
+      .btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--hair); color: var(--ink); background: var(--surface); border-radius: 980px; font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; padding: 10px 20px; transition: transform .15s ease, box-shadow .2s ease, background .2s ease; }
+      .btn:hover { transform: translateY(-1px); }
+      .btn-solid { background: var(--accent); color: #fff; border-color: transparent; box-shadow: 0 6px 20px rgba(0,113,227,.22); } .btn-solid:hover { box-shadow: 0 9px 26px rgba(0,113,227,.3); }
+      .field { border: 1px solid var(--hair); background: var(--field); color: var(--ink); font-family: inherit; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+      input::placeholder { color: var(--sub); }
+      .reveal { opacity: 0; transform: translateY(12px); transition: opacity .6s ease, transform .6s cubic-bezier(.16,1,.3,1); }
+      .reveal.in { opacity: 1; transform: none; }
+      @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } html { scroll-behavior: auto; } }
+      a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .spin { animation: spin .9s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+      /* Apple-yoğun: kolon ayraçları kaldırıldı (boşlukla ayrım). */
+      .colrule > * + * { border-left: none; }
+      /* Giriş loading ekranı (İsviçre: serif logo + hairline ölçüm çubuğu) */
+      #preloader { position: fixed; inset: 0; z-index: 9999; background: var(--bg); display: grid; place-items: center; transition: opacity .5s ease; }
+      #preloader.done { opacity: 0; pointer-events: none; }
+      .pl-bar { width: 220px; height: 2px; background: var(--hair); overflow: hidden; margin: 16px auto 0; }
+      .pl-bar > i { display: block; height: 100%; width: 0; background: var(--ink); animation: plfill 1s cubic-bezier(.4,0,.2,1) forwards; }
+      @keyframes plfill { to { width: 100%; } }
+      @media (prefers-reduced-motion: reduce) { #preloader { transition: none; } .pl-bar > i { animation: none; width: 100%; } }
+      /* Canlı-fusion hero: gradyan marka kelimeleri + tam-genişlik soluk CRT + veil. */
+      .grad-ai { background: linear-gradient(120deg,#0a84ff,#6e5bf0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .grad-gemini { background: linear-gradient(120deg,#a855f7,#ec4899); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .veil { background: radial-gradient(62% 48% at 50% 34%, var(--bg) 26%, transparent 76%), linear-gradient(var(--bg), transparent 20%, transparent 82%, var(--bg)); }
+      /* Apple tarzı navbar: frosted, tam-genişlik, ince, minimal */
+      .applenav { position: sticky; top: 0; z-index: 100; height: 48px; background: var(--nav-bg); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--hair); transition: background .3s, border-color .3s; }
+      .applenav-inner { max-width: 1000px; margin: 0 auto; height: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; }
+      .applenav a, .applenav button { color: var(--ink); opacity: .82; font-size: 12px; font-weight: 400; letter-spacing: -0.01em; text-decoration: none; background: none; border: 0; cursor: pointer; font-family: inherit; line-height: 48px; padding: 0; transition: opacity .2s ease; }
+      .applenav a:hover, .applenav button:hover { opacity: 1; }
+      .anav-brand { display: inline-flex; align-items: center; gap: 7px; opacity: 1; font-weight: 600; font-size: 15px; letter-spacing: -0.02em; }
+      .anav-mk { width: 13px; height: 13px; border-radius: 3px; background: var(--accent); }
+      .anav-links { display: flex; align-items: center; }
+      .anav-links a { padding: 0 14px; }
+      .anav-right { display: flex; align-items: center; gap: 16px; }
+      .anav-ico { width: 16px; height: 16px; display: block; }
+      .anav-cta { color: var(--accent); opacity: 1; font-weight: 600; }
+      @media (max-width: 720px) { .anav-links { display: none; } }
+    </style>
+  </head>
+  <body class="min-h-screen">
+    <!-- Giriş loading ekranı -->
+    <div id="preloader">
+      <div style="text-align:center;">
+        <div class="display" style="font-size:32px;">GEO SaaS<span style="color:var(--accent);">.</span></div>
+        <div class="label" style="color:var(--sub);margin-top:11px;letter-spacing:.22em;">ÖLÇÜLÜYOR…</div>
+        <div class="pl-bar"><i></i></div>
+      </div>
+    </div>
+
+    <!-- Apple tarzı navbar: frosted, tam-genişlik, ince, minimal -->
+    <header class="applenav">
+      <div class="applenav-inner">
+        <a href="/" class="anav-brand"><span class="anav-mk"></span>GEO SaaS</a>
+        <nav class="anav-links">
+          <a href="#nasil">Ürün</a>
+          <a href="#model">Ölçüm</a>
+          <a href="#sss">SSS</a>
+          <a href="/rehber">Rehber</a>
+        </nav>
+        <div class="anav-right">
+          <a href="#scan-form" title="Ücretsiz tara" aria-label="Ücretsiz tara"><svg class="anav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></a>
+          <a href="/login">Giriş</a>
+          <button id="theme-toggle" title="Tema" aria-label="Tema değiştir">☾ KOYU</button>
+          <a href="/register" class="anav-cta">Hesap aç</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Hero -->
+    <!-- Hero — canlı-fusion düzeni: ortalı, gradyan marka, tam-genişlik soluk CRT -->
+    <section class="relative overflow-hidden">
+      <canvas id="rain" style="position:absolute;inset:0;width:100%;height:100%;opacity:.6;" aria-hidden="true"></canvas>
+      <div class="veil" style="position:absolute;inset:0;pointer-events:none;" aria-hidden="true"></div>
+      <div class="wrap px-6 relative" style="z-index:2;">
+        <div class="text-center reveal in" style="padding:60px 0 16px;max-width:900px;margin:0 auto;">
+          <div class="flex justify-center mb-6">
+            <span class="label" style="display:inline-flex;align-items:center;gap:8px;border:1px solid var(--hair);border-radius:9999px;padding:7px 14px;background:var(--surface);color:var(--sub);">
+              <span style="width:8px;height:8px;border-radius:50%;background:var(--accent);"></span> Türkiye'nin GEO platformu · 6 AI motoru
+            </span>
+          </div>
+          <h1 class="display" style="font-size:clamp(44px,7vw,94px);">
+            <span class="grad-ai">ChatGPT</span> ve <span class="grad-gemini">Gemini</span><br />seni öneriyor mu?
+          </h1>
+          <p class="text-xl mt-6" style="color:var(--sub);max-width:620px;margin:0 auto;line-height:1.5;">
+            Müşteriler artık Google yerine yapay zekâya soruyor. GEO SaaS işletmeni o cevaplarda görünür kılar — ölçer, düzeltir, <span style="color:var(--ink);font-weight:600;">kanıtlar.</span>
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 mt-8">
+            <a href="#scan-form" class="btn btn-solid">Ücretsiz başla</a>
+            <a href="#surec" style="color:var(--accent);font-weight:600;">Nasıl çalışır ›</a>
+          </div>
+          <div class="mt-9" style="max-width:560px;margin-left:auto;margin-right:auto;">
+            <form id="scan-form" class="flex flex-col sm:flex-row gap-2.5">
+              <input id="websiteUrl" type="text" required inputmode="url" autocomplete="url" placeholder="site-adresin.com" aria-label="Web sitesi adresi" class="field flex-1 px-4 py-3.5 text-[15px] focus:outline-none" />
+              <button id="scan-btn" type="submit" class="btn btn-solid" style="padding:12px 26px;">Ücretsiz tara →</button>
+            </form>
+            <div id="status" class="hidden mt-3 label" style="padding:8px 12px;border:1px solid var(--hair);border-radius:10px;"></div>
+            <div class="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 label" style="color:var(--sub);">
+              <span>✓ hesap gerekmez</span><span>✓ 10 saniye</span><span>✓ kayıt tutulmaz</span>
+            </div>
+          </div>
+          <div class="mt-9 flex flex-wrap justify-center gap-2.5">
+            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">ChatGPT</span>
+            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Gemini</span>
+            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Perplexity</span>
+            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Copilot</span>
+            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">AI Overviews</span>
+            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Grok</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- 02 Süreç (numaralı grid, hairline ayraç) -->
+    <section id="surec" class="wrap px-6" style="padding-top:96px;">
+      <div class="label" style="color:var(--sub);"><span style="display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:9px;vertical-align:middle;"></span>SÜREÇ</div>
+      <h2 class="display mt-3" style="font-size:clamp(28px,4vw,46px);">Ölçmekle kalmaz. Kanıtlar.</h2>
+      <div class="grid md:grid-cols-4 colrule mt-10" style="border-top:1px solid var(--rule);">
+        <div style="padding:24px 0;"><div class="num" style="font-size:13px;color:var(--sub);">01</div><h3 class="display mt-4" style="font-size:21px;">Ölç</h3><p class="mt-2 text-[15px] leading-relaxed" style="color:var(--sub);">6 AI motorunda gerçek cevaplarda alıntılanma. Çok-motor, marka-nötr sorgular.</p></div>
+        <div style="padding:24px 0 24px 24px;"><div class="num" style="font-size:13px;color:var(--sub);">02</div><h3 class="display mt-4" style="font-size:21px;">Düzelt</h3><p class="mt-2 text-[15px] leading-relaxed" style="color:var(--sub);">JSON-LD + llms.txt üretilir. Sektöre uygun yapısal veri, uydurma içerik değil.</p></div>
+        <div style="padding:24px 0 24px 24px;"><div class="num" style="font-size:13px;color:var(--sub);">03</div><h3 class="display mt-4" style="font-size:21px;">Deploy</h3><p class="mt-2 text-[15px] leading-relaxed" style="color:var(--sub);">Sunucu tarafında siteye basılır (WP / Cloudflare / edge). Sadece rapor değil.</p></div>
+        <div style="padding:24px 0 24px 24px;"><div class="num" style="font-size:13px;color:var(--sub);">04</div><h3 class="display mt-4" style="font-size:21px;">Kanıtla</h3><p class="mt-2 text-[15px] leading-relaxed" style="color:var(--sub);">Holdout temelli önce/sonra. Skorları şişirmez — ölçemediğini göstermez.</p></div>
+      </div>
+    </section>
+
+    <!-- 03 Skor modeli (spec tablo) -->
+    <section id="model" class="wrap px-6" style="padding-top:96px;">
+      <div class="grid md:grid-cols-12 gap-6">
+        <div class="md:col-span-4">
+          <div class="label" style="color:var(--sub);"><span style="display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:9px;vertical-align:middle;"></span>ÖLÇÜM MODELİ</div>
+          <h2 class="display mt-3" style="font-size:clamp(26px,3.4vw,38px);">AI Performans Skoru</h2>
+          <p class="mt-3 text-[15px] leading-relaxed" style="color:var(--sub);">Tek bir rakam değil — ağırlıklı bir bileşim. <span style="color:var(--ink);">Gerçek görünürlük ölçülmeden birleşik skor yayınlanmaz.</span></p>
+        </div>
+        <div class="md:col-span-8">
+          <div style="border-top:1px solid var(--rule);">
+            <div class="flex items-baseline justify-between" style="padding:16px 0;border-bottom:1px solid var(--hair);"><div><span class="num" style="font-size:20px;">01</span> <span class="font-semibold ml-3">Gerçek AI Görünürlüğü</span><span class="label ml-3" style="color:var(--sub);">AI cevaplarında ölçülür</span></div><div class="num" style="font-size:28px;">%70</div></div>
+            <div class="flex items-baseline justify-between" style="padding:16px 0;border-bottom:1px solid var(--hair);"><div><span class="num" style="font-size:20px;">02</span> <span class="font-semibold ml-3">Teknik AI Hazırlığı</span><span class="label ml-3" style="color:var(--sub);">schema + okunabilirlik</span></div><div class="num" style="font-size:28px;">%20</div></div>
+            <div class="flex items-baseline justify-between" style="padding:16px 0;"><div><span class="num" style="font-size:20px;">03</span> <span class="font-semibold ml-3">Güven sinyalleri</span><span class="label ml-3" style="color:var(--sub);">E-E-A-T</span></div><div class="num" style="font-size:28px;">%10</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gerçek tarama sonucu -->
+      <div id="result" class="hidden mt-12" style="border-top:1px solid var(--rule);padding-top:32px;">
+        <div class="grid md:grid-cols-12 gap-6">
+          <div class="md:col-span-4">
+            <div class="label" style="color:var(--sub);">Teknik AI Hazırlık Skoru</div>
+            <div class="flex items-end gap-4 mt-2">
+              <div class="num" id="score-value" style="font-size:88px;line-height:.85;">--</div>
+              <div class="label mb-3" id="score-grade" style="color:var(--sub);">Hazırlık</div>
+            </div>
+            <svg width="0" height="0"><circle id="score-ring" r="64" /></svg>
+          </div>
+          <div class="md:col-span-8">
+            <div class="kpi" data-kpi="schema" style="padding:12px 0;border-bottom:1px solid var(--hair);"><div class="flex justify-between"><span class="font-semibold">Sektöre uygun schema</span><span class="kpi-val num">--</span></div><div style="height:6px;background:var(--hair);margin-top:8px;"><div class="kpi-bar" style="height:100%;width:0;background:var(--ink);transition:width .7s;"></div></div></div>
+            <div class="kpi" data-kpi="scan" style="padding:12px 0;border-bottom:1px solid var(--hair);"><div class="flex justify-between"><span class="font-semibold">AI-okunabilirlik</span><span class="kpi-val num">--</span></div><div style="height:6px;background:var(--hair);margin-top:8px;"><div class="kpi-bar" style="height:100%;width:0;background:var(--ink);transition:width .7s;"></div></div></div>
+            <div class="kpi" data-kpi="fluff" style="padding:12px 0;"><div class="flex justify-between"><span class="font-semibold">İçerik netliği</span><span class="kpi-val num">--</span></div><div style="height:6px;background:var(--hair);margin-top:8px;"><div class="kpi-bar" style="height:100%;width:0;background:var(--ink);transition:width .7s;"></div></div></div>
+            <p id="audit-meta" class="label mt-4" style="color:var(--sub);"></p>
+            <p id="share-link" class="mt-2 hidden text-[14px]"></p>
+            <div id="seo-block" class="hidden mt-6" style="border-top:1px solid var(--rule);padding-top:16px;">
+              <div class="flex items-center justify-between mb-3"><div class="label">On-page SEO denetimi</div><span id="seo-score" class="label"></span></div>
+              <div id="seo-checks" class="space-y-1.5"></div>
+            </div>
+            <span id="readiness-summary-value" class="hidden"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 Karşılaştırma (İsviçre tablo) -->
+    <section class="wrap px-6" style="padding-top:96px;">
+      <div class="label" style="color:var(--sub);"><span style="display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:9px;vertical-align:middle;"></span>KARŞILAŞTIRMA</div>
+      <h2 class="display mt-3" style="font-size:clamp(26px,3.4vw,38px);">Neden GEO SaaS?</h2>
+      <div class="mt-8" style="border:1px solid var(--hair);border-radius:16px;overflow:hidden;box-shadow:0 6px 30px rgba(0,0,0,.05);">
+        <div class="grid label" style="grid-template-columns:2fr 1fr 1fr 1fr;color:var(--sub);border-bottom:1px solid var(--hair);background:var(--surface);"><div style="padding:12px 0;"></div><div style="padding:12px;text-align:center;">Ölçen araç</div><div style="padding:12px;text-align:center;">Ajans</div><div style="padding:12px;text-align:center;color:var(--ink);">GEO SaaS</div></div>
+        <div class="grid items-center" style="grid-template-columns:2fr 1fr 1fr 1fr;border-bottom:1px solid var(--hair);"><div style="padding:14px 0;" class="font-medium">AI cevabında görünürlük ölçümü</div><div style="padding:14px;text-align:center;">✓</div><div style="padding:14px;text-align:center;color:var(--sub);">~</div><div style="padding:14px;text-align:center;font-weight:700;">✓</div></div>
+        <div class="grid items-center" style="grid-template-columns:2fr 1fr 1fr 1fr;border-bottom:1px solid var(--hair);"><div style="padding:14px 0;" class="font-medium">Otomatik düzeltme (JSON-LD/llms.txt)</div><div style="padding:14px;text-align:center;color:var(--sub);">—</div><div style="padding:14px;text-align:center;color:var(--sub);">~</div><div style="padding:14px;text-align:center;font-weight:700;">✓</div></div>
+        <div class="grid items-center" style="grid-template-columns:2fr 1fr 1fr 1fr;border-bottom:1px solid var(--hair);"><div style="padding:14px 0;" class="font-medium">Sunucu-taraflı deploy</div><div style="padding:14px;text-align:center;color:var(--sub);">—</div><div style="padding:14px;text-align:center;color:var(--sub);">~</div><div style="padding:14px;text-align:center;font-weight:700;">✓</div></div>
+        <div class="grid items-center" style="grid-template-columns:2fr 1fr 1fr 1fr;border-bottom:1px solid var(--hair);"><div style="padding:14px 0;" class="font-medium">Kanıtlı önce/sonra (holdout)</div><div style="padding:14px;text-align:center;color:var(--sub);">—</div><div style="padding:14px;text-align:center;color:var(--sub);">—</div><div style="padding:14px;text-align:center;font-weight:700;">✓</div></div>
+        <div class="grid items-center" style="grid-template-columns:2fr 1fr 1fr 1fr;"><div style="padding:14px 0;" class="font-medium">Şeffaf aylık fiyat</div><div style="padding:14px;text-align:center;">✓</div><div style="padding:14px;text-align:center;color:var(--sub);">—</div><div style="padding:14px;text-align:center;" class="num">₺2.990</div></div>
+      </div>
+    </section>
+
+    <!-- 05 SSS -->
+    <section id="sss" class="wrap px-6" style="padding-top:96px;">
+      <div class="grid md:grid-cols-12 gap-6">
+        <div class="md:col-span-4"><div class="label" style="color:var(--sub);"><span style="display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:9px;vertical-align:middle;"></span>SSS</div><h2 class="display mt-3" style="font-size:clamp(26px,3.4vw,38px);">Sık sorulanlar</h2></div>
+        <div class="md:col-span-8" style="border-top:1px solid var(--rule);">
+          <details style="border-bottom:1px solid var(--hair);"><summary class="display cursor-pointer flex justify-between" style="font-size:20px;padding:16px 0;">GEO nedir?<span style="color:var(--sub);">+</span></summary><p class="text-[15px] pb-4" style="color:var(--sub);">Generative Engine Optimization: işletmenizi ChatGPT, Gemini gibi yapay zekâ motorlarının cevaplarında alıntılanabilir kılma çalışması.</p></details>
+          <details style="border-bottom:1px solid var(--hair);"><summary class="display cursor-pointer flex justify-between" style="font-size:20px;padding:16px 0;">SEO'dan farkı ne?<span style="color:var(--sub);">+</span></summary><p class="text-[15px] pb-4" style="color:var(--sub);">SEO Google sıralamasını, GEO yapay zekâ cevaplarında geçmenizi hedefler. GEO SaaS ikisini birlikte ölçer.</p></details>
+          <details style="border-bottom:1px solid var(--hair);"><summary class="display cursor-pointer flex justify-between" style="font-size:20px;padding:16px 0;">Hangi motorları ölçüyorsunuz?<span style="color:var(--sub);">+</span></summary><p class="text-[15px] pb-4" style="color:var(--sub);">ChatGPT, Gemini, Perplexity, Copilot, Google AI Overviews ve Grok.</p></details>
+          <details style="border-bottom:1px solid var(--hair);"><summary class="display cursor-pointer flex justify-between" style="font-size:20px;padding:16px 0;">Sonuçları nasıl kanıtlıyorsunuz?<span style="color:var(--sub);">+</span></summary><p class="text-[15px] pb-4" style="color:var(--sub);">Holdout temelli önce/sonra ölçümüyle. Skorları şişirmez, ölçemediğimiz şeyi göstermeyiz.</p></details>
+          <details><summary class="display cursor-pointer flex justify-between" style="font-size:20px;padding:16px 0;">Ücretsiz mi?<span style="color:var(--sub);">+</span></summary><p class="text-[15px] pb-4" style="color:var(--sub);">Teknik hazırlık taraması hesapsız ücretsiz. Gerçek AI ölçümü ücretsiz hesapla başlar; PRO ₺2.990/ay.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA + Footer -->
+    <section class="wrap px-6" style="padding-top:72px;">
+      <div class="rule grid md:grid-cols-12 gap-6 items-center" style="padding-top:40px;padding-bottom:40px;">
+        <h2 class="display md:col-span-8" style="font-size:clamp(30px,4.4vw,56px);">Sitenin AI görünürlüğünü 10 saniyede ölç.</h2>
+        <div class="md:col-span-4 flex md:justify-end gap-3"><a href="#scan-form" class="btn btn-solid">Ücretsiz tara →</a><a href="/register" class="btn">Hesap aç</a></div>
+      </div>
+    </section>
+    <footer class="wrap px-6" style="padding-bottom:40px;">
+      <div class="grid md:grid-cols-12 gap-6 label" style="border-top:1px solid var(--rule);padding-top:20px;color:var(--sub);">
+        <div class="md:col-span-6">© 2026 GEO SaaS — bir OgreWeb ürünü. Türkiye'de geliştirildi. Skorlar şişirilmez; ölçemediğimizi göstermeyiz.</div>
+        <div class="md:col-span-6 flex md:justify-end gap-6"><a href="/rehber" class="hover:opacity-60">Rehber</a><a href="/sozlesme" class="hover:opacity-60">Şartlar</a><a href="mailto:info@ogreweb.com" class="hover:opacity-60">İletişim</a></div>
+      </div>
+    </footer>
+
+
+    <script>
+      // Tema toggle (monokrom invert) + scroll-reveal.
+      (() => {
+        const root = document.documentElement, btn = document.getElementById('theme-toggle');
+        const paint = () => { if (btn) btn.textContent = root.dataset.theme === 'dark' ? '☀ AÇIK' : '☾ KOYU'; };
+        paint();
+        if (btn) btn.addEventListener('click', () => { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('geo_proto_theme', root.dataset.theme); } catch {} paint(); if (window.__rebuildRain) window.__rebuildRain(); });
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce || !('IntersectionObserver' in window)) { document.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')); return; }
+        const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+        document.querySelectorAll('.reveal').forEach((e) => io.observe(e));
+      })();
+    </script>
+    <!-- CRT token-yağmuru (monokrom, pencere içi, tema-duyarlı) -->
+    <script>
+      (() => {
+        const canvas = document.getElementById('rain'); if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const ENGINES = ['ChatGPT','Gemini','Perplexity','Copilot','Claude','Grok','AI Overviews'];
+        const TECH = ['@type','JSON-LD','FAQPage','sameAs','llms.txt','schema.org'];
+        const QUERIES = ['"en iyi ... firması"','"tavsiye eder misin?"','"güvenilir mi?"'];
+        const CHARS = 'abcçdefgğhıijklmnoöprsştuüvyz0123456789{}<>/;:.,"#@'.split('');
+        let tokens = [], w = 0, h = 0, dpr = 1, cx = 0, cy = 0;
+        const SWIRL = 0.18, R0 = 200, R_MIN = 26, BARREL = 0.14;
+        const MO = 1; // her platformda TAM hız (reduce'tan bağımsız; kullanıcı tercihi)
+        const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
+        const tokenColor = () => document.documentElement.dataset.theme === 'dark' ? '235,235,235' : '20,20,20';
+        function build() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2); w = canvas.clientWidth; h = canvas.clientHeight;
+          if (!w || !h) { requestAnimationFrame(build); return; } // layout hazır değilse (Windows zamanlama) tekrar dene
+          canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          cx = w / 2; cy = h * 0.32; const col = tokenColor();
+          let maxR = 0; for (const [px, py] of [[0,0],[w,0],[0,h],[w,h]]) maxR = Math.max(maxR, Math.hypot(px - cx, py - cy));
+          const total = Math.min(Math.round((1100 / (w * h)) * Math.PI * maxR * maxR), 1400);
+          tokens = [];
+          for (let i = 0; i < total; i++) {
+            const rho = maxR * Math.sqrt(Math.random()); if (rho < R_MIN) continue;
+            const theta = Math.random() * Math.PI * 2, r = Math.random();
+            let pool, size, base, flick;
+            if (r > 0.96) { pool = ENGINES; size = rnd(10.5, 12.5); base = rnd(0.32, 0.55); flick = rnd(2, 4); }
+            else if (r > 0.9) { pool = QUERIES; size = rnd(9, 10.5); base = rnd(0.16, 0.3); flick = rnd(3, 5); }
+            else if (r > 0.8) { pool = TECH; size = rnd(9, 11); base = rnd(0.18, 0.32); flick = rnd(2, 4); }
+            else { pool = CHARS; size = rnd(9, 11); base = rnd(0.06, 0.18); flick = rnd(0.4, 1.1); }
+            tokens.push({ rho, theta, text: pick(pool), col, size: Math.round(size), base, pool, flick, tNext: rnd(0, flick) });
+          }
+          start();
+        }
+        function draw(el) { ctx.clearRect(0, 0, w, h); ctx.textBaseline = 'top'; let cf = '';
+          for (let i = 0; i < tokens.length; i++) { const t = tokens[i], om = SWIRL / (1 + t.rho / R0), a = t.theta + om * el;
+            let x = cx + t.rho * Math.cos(a), y = cy + t.rho * Math.sin(a); const nx = (x-w/2)/(w/2), ny = (y-h/2)/(h/2), bf = 1 + BARREL*(nx*nx+ny*ny);
+            x = w/2 + (x-w/2)*bf; y = h/2 + (y-h/2)*bf; if (x < -20 || x > w+20 || y < -20 || y > h+20) continue;
+            const f = t.size + "px Inter, sans-serif"; if (f !== cf) { ctx.font = f; cf = f; } ctx.fillStyle = 'rgba('+t.col+','+t.base.toFixed(3)+')'; ctx.fillText(t.text, x, y);
+          }
+        }
+        function cycle(el) { for (let i = 0; i < tokens.length; i++) { const t = tokens[i]; if (el >= t.tNext) { t.text = pick(t.pool); t.tNext = el + t.flick * rnd(0.6, 1.4); } } }
+        let raf = 0, last = 0, t0 = 0;
+        function loop(ts) { raf = requestAnimationFrame(loop); if (ts - last < 33) return; last = ts; const e = ((ts - t0)/1000) * MO; cycle(e); draw(e); }
+        function start() { if (raf) cancelAnimationFrame(raf); raf = 0; t0 = performance.now(); raf = requestAnimationFrame(loop); }
+        window.__rebuildRain = build; build();
+        let to; window.addEventListener('resize', () => { clearTimeout(to); to = setTimeout(build, 200); });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) { if (raf) { cancelAnimationFrame(raf); raf = 0; } } else if (!raf) { t0 = performance.now() - (last||0); raf = requestAnimationFrame(loop); } });
+      })();
+    </script>
+
+    <script>
+      // Tarama (/api/audit)
+      const els = { form: document.getElementById('scan-form'), url: document.getElementById('websiteUrl'), btn: document.getElementById('scan-btn'), status: document.getElementById('status'), result: document.getElementById('result'), ring: document.getElementById('score-ring'), scoreValue: document.getElementById('score-value'), scoreGrade: document.getElementById('score-grade'), auditMeta: document.getElementById('audit-meta'), shareLink: document.getElementById('share-link') };
+      const RING = 2 * Math.PI * 64;
+      function setStatus(msg) { els.status.textContent = msg; els.status.classList.remove('hidden'); }
+      function normalizeUrl(v) { const s = (v||'').trim(); if (!s) return ''; return /^https?:\/\//i.test(s) ? s : 'https://' + s; }
+      function deriveName(u) { try { const h = new URL(u).hostname.replace(/^www\./, ''); const b = h.split('.')[0]||h; return b ? b.charAt(0).toUpperCase()+b.slice(1) : 'Site'; } catch { return 'Site'; } }
+      function setKpi(k, v) { const n = document.querySelector('.kpi[data-kpi="'+k+'"]'); if (!n) return; const x = Number(v)||0; n.querySelector('.kpi-val').textContent = x.toFixed(1); n.querySelector('.kpi-bar').style.width = Math.max(0, Math.min(100, x))+'%'; }
+      function renderScore(report, fetched) {
+        els.result.classList.remove('hidden');
+        if (!fetched) { if (els.ring) els.ring.style.strokeDashoffset = String(RING); els.scoreValue.textContent = '—'; els.scoreGrade.textContent = 'Erişilemedi'; setKpi('schema',0); setKpi('scan',0); setKpi('fluff',0); return; }
+        const sc = Number(report.globalScore)||0; if (els.ring) els.ring.style.strokeDashoffset = String(RING*(1 - sc/100));
+        const tg = Math.round(sc); let cur = 0; const st = Math.max(1, Math.round(tg/30)); const t = setInterval(() => { cur = Math.min(tg, cur+st); els.scoreValue.textContent = cur; if (cur >= tg) clearInterval(t); }, 22);
+        els.scoreGrade.textContent = 'Not ' + report.grade; setKpi('schema', report.kpis.jsonLdSchemaDepth); setKpi('scan', report.kpis.llmScannabilityIndex); setKpi('fluff', report.kpis.semanticFluffDensity);
+      }
+      function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+      function renderSeo(seo) {
+        const block = document.getElementById('seo-block'); if (!block) return;
+        if (!seo || !Array.isArray(seo.checks) || !seo.checks.length) { block.classList.add('hidden'); return; }
+        const icon = { good:'✓', warning:'!', critical:'✕', info:'·' };
+        document.getElementById('seo-score').textContent = 'SEO ' + Math.round(Number(seo.score)||0) + '/100';
+        document.getElementById('seo-checks').innerHTML = seo.checks.map((c) => {
+          const fix = (c.status==='warning'||c.status==='critical') && c.fix ? '<div class="label pl-5" style="color:var(--sub);text-transform:none;letter-spacing:0;">→ '+esc(c.fix)+'</div>' : '';
+          return '<div class="text-[14px]"><div class="flex items-start gap-2"><span class="font-bold w-3">'+(icon[c.status]||'·')+'</span><span>'+esc(c.label)+'</span><span class="ml-auto label" style="color:var(--sub);">'+esc(c.detail||'')+'</span></div>'+fix+'</div>';
+        }).join('');
+        block.classList.remove('hidden');
+      }
+      async function runScan() {
+        if (location.protocol === 'file:') { setStatus('Bu bir görünüm prototipidir — gerçek tarama sunucuda çalışır.'); return; }
+        const url = normalizeUrl(els.url.value); if (!url) { setStatus('Lütfen site adresini gir.'); return; }
+        els.btn.disabled = true; const label = els.btn.textContent; els.btn.innerHTML = '<span class="inline-block spin">◠</span> TARANIYOR'; setStatus('Sayfan çekiliyor ve puanlanıyor…');
+        try {
+          const res = await fetch('/api/audit', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ websiteUrl: url, companyName: deriveName(url), industryKeywords: [], share: true }) });
+          const data = await res.json(); if (!res.ok || data.error) throw new Error(data.message || 'İstek başarısız ('+res.status+')');
+          renderScore(data.report, data.fetched); renderSeo(data.seo);
+          els.auditMeta.textContent = data.report.url + ' • ' + (data.fetched ? 'Canlı sayfa analiz edildi.' : (data.note || 'Sayfa çekilemedi.'));
+          els.shareLink.innerHTML = '';
+          if (data.shared && data.shared.url) { const a = document.createElement('a'); a.href = data.shared.url; a.target='_blank'; a.rel='noopener'; a.style.textDecoration='underline'; a.textContent='Paylaşılabilir rapor →'; els.shareLink.appendChild(a); els.shareLink.classList.remove('hidden'); }
+          setStatus(data.fetched ? 'Tamam — skor '+data.report.globalScore+'/100.' : 'Canlı sayfaya erişilemedi.');
+          document.getElementById('result').scrollIntoView({ behavior:'smooth', block:'start' });
+        } catch (err) { setStatus(err.message); } finally { els.btn.disabled = false; els.btn.textContent = label; }
+      }
+      els.form.addEventListener('submit', (e) => { e.preventDefault(); runScan(); });
+    </script>
+
+    <!-- Loading ekranı kapanışı -->
+    <script>
+      (() => {
+        const pl = document.getElementById('preloader'); if (!pl) return;
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const minMs = reduce ? 0 : 850; const start = performance.now(); let done = false;
+        const hide = () => { if (done) return; done = true; const wait = Math.max(0, minMs - (performance.now() - start)); setTimeout(() => { pl.classList.add('done'); setTimeout(() => pl.remove(), 600); }, wait); };
+        window.addEventListener('load', hide); setTimeout(hide, 2500);
+      })();
+    </script>
+  </body>
+</html>
