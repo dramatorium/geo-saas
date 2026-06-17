@@ -1,4 +1,4 @@
-# CLAUDE_TASK — GEO SaaS Devir Notu (2026-06-16)
+# CLAUDE_TASK — GEO SaaS Devir Notu (2026-06-17)
 
 > Context sıfırlanınca soğuk-başlangıç için. Kodda/CONTEXT.md'de olmayan
 > **operasyonel + stratejik + oturum-log** bilgiyi taşır. Kod yapısı detayı için
@@ -33,6 +33,23 @@ Türkiye first-mover; Türkçe kaması + ajans kanalı. Yanıtlar **Türkçe**, 
 ---
 
 ## 3) OTURUMLAR — yapılanlar (hepsi commit + CI-yeşil + canlı + push'lu)
+
+### 2026-06-17 — FRONTEND/TASARIM (landing tam yeniden tasarım) + Agentic Web (Web 4.0) → **detay: CONTEXT.md**
+
+**Landing `public/index.html` — çok-tur, görsel-odaklı tasarım keşfi** (kullanıcı referans paylaşır → prototip → onaylanınca canlı). Yön evrimi: Midjourney CRT token-yağmuru → Apple → füzyon(CRT+Apple+toggle) → editoryal/Tavus → İsviçre/grid → sentez → **editoryal-mono füzyon, Apple-hakim (`b274d1e`)** → **Apple tarzı navbar (`1787575` + ölü-link fix `1b01130`)**. Prototipler `public/prototype-*.html` (**untracked scratch**); canlı kaynağı `prototype-swiss.html` → `cp` ile `index.html` (workflow: kaynağı düzenle → cp → `npm test` → push).
+- **CRT "girdap" token-yağmuru hero (canvas `#rain`):** polar-disk tohumlama (alansal-uniform, TAM halkalar → dönerken BOŞLUK yok), diferansiyel vorteks (`omega=SWIRL/(1+rho/R0)`), CRT barrel distortion, flicker (havuzdan yeniden-seçim), tema-duyarlı monokrom palet + veil, ~30fps throttle, visibilitychange pause. **Windows bug:** `prefers-reduced-motion:reduce` (Windows "animasyonları kapat") → girdap statik kalıyordu → düzeltme **MO=1 (TAM hız, reduce'tan bağımsız) + SWIRL 0.18** (`817065f`).
+- **Aksan rengi: Type O Negative koyu orman yeşili** `#2b5d34` (dark `#3f9d5a`) — kullanıcı tercihi (turuncu→yeşil).
+- **Apple navbar (bugünün son işi):** kapsül/pill nav SÖKÜLDÜ → `position:sticky;top:0`, **tam-genişlik**, **frosted** (`backdrop-filter: saturate(180%) blur(20px)`), ince alt hairline, 48px; logo solda (■ yeşil + GEO SaaS) · menü eşit yayılır (`Ürün`→#surec · `Ölçüm`→#model · `SSS`→#sss · `Rehber`→/rehber) · sağda ara/Giriş/tema(☾)/yeşil `Hesap aç`; **pill/çerçeve/dock YOK** (saf Apple). Yeni var `--nav-bg` (light/dark). `id="theme-toggle"` korundu. Prototip `prototype-applenav.html`. (Eski kapsül nav'dan kalma ölü link `#nasil` → gerçek `#surec`'e bağlandı.)
+
+**Agentic Web / Web 4.0 (kullanıcı "1-4 yap") — geo-saas'ı AI'ya hem ARAÇ hem OKUNABİLİR yaptık:**
+1. **MCP sunucusu** (`services/mcp/server.js` + `routes/mcp.js` + `test/mcp.test.js` 6 test): durumsuz Streamable HTTP, JSON-RPC 2.0 (`initialize`/`tools/list`/`tools/call`/`ping`), uç `POST /mcp`. Araç **`geo_audit`** → mevcut `/api/audit`'i iç HTTP (`127.0.0.1`) ile yeniden kullanır (controller'a dokunmadan; companyName boşsa host'tan türetir). PROTOCOL_VERSION `2025-06-18`.
+2. **OpenAPI + ai-plugin manifest:** `public/openapi.json` + `public/.well-known/ai-plugin.json` (server.js route'u `dotfiles:'allow'`).
+3. **llms.txt + llms-full.txt:** `public/llms.txt` (+ `/.well-known/llms.txt` route) + `public/llms-full.txt`.
+4. **Semantik HTML + JSON-LD `@graph` dogfood:** Organization + SoftwareApplication + FAQPage + WebSite + WebPage/**Speakable** + OG/Twitter/canonical + `public/logo.svg`.
+
+**⚠️ frontend-smoke kontratı (`test/frontend-smoke.test.js`) — landing'in İÇERMESİ ZORUNLU:** metrik-ayrımı ("Gerçek AI Görünürlüğü" / "Teknik AI Hazırlık Skoru" / "AI Performans Skoru" / "Gerçek görünürlük ölçülmeden birleşik skor yayınlanmaz") + "Sektöre uygun schema" + "On-page SEO denetimi" + `id="seo-block"` + `function renderSeo(seo)` + `renderSeo(data.seo)` + tarama akışı IDleri (scan-form/websiteUrl/scan-btn/score-ring/share-link/readiness-summary-value…). **DERS:** bir redesign bunları düşürdü → CI `verify` yakaladı → **deploy ATLANDI (canlı bozulmadı)** → geri eklendi. **Landing değişince push ÖNCESİ `npm test` ŞART** (kullanıcı-onaylı kural). **Test: 773 → 779 yeşil.**
+
+**KASITLI ERTELENEN (riskli, kullanıcı-onaylı):** `app.js` tam token/ikon redesign (5561 satır, login-arkası, ~30 test'li davranış) · Vite build migrasyonu · auth sayfaları + paylaşılabilir rapor restyle (sadece SF/Inter font down-payment yapıldı). Asıl darboğaz hâlâ **ticari pilot (~21 Haz, §7)**.
 
 ### 2026-06-16 — güvenlik sertleştirme + rakip-boşluğu + frontend/UX + bugfix → **detay: CONTEXT.md**
 
@@ -131,6 +148,7 @@ Kullanıcı geçmişte **Codex'i aynı repo'da paralel** çalıştırdı (bu otu
 - **İLK GERÇEK SELF-PİLOT KURULDU (2026-06-14):** (a) kod düzeltmesi `resolveTargetQueries` (commit `e93d7aa`, CI-yeşil+canlı): boost targetQueries boşsa tenant.trackedQueries'e düşer → her boost ölçülebilir. (b) "test" tenant DEPLOYED boost'una (`cmqb89c90`) 5 targetQueries backfill edildi. **deployedAt 12 Haz 18:28 → 7g eşiği 19 Haz 18:28 → ~21 Haz haftalık tarama İLK verdict'i üretecek.** Baseline ≈ %32 görünürlük (14 Haz erken okuma 38 — gürültü olabilir). **lagantyapi.com'u 21 Haz'a kadar ELLEME** (injektör canlı kalsın ki "sonra" metriği oluşsun).
 - **Kullanıcı commercial bottleneck'i bilinçli erteledi** ("sonra halledelim"). İlk adım: pilotun ölçülebilir önce/sonra sonucuna bakmak → varsa #13 ile case-study/paylaşılabilir rapor üret → ajans kanalı outreach.
 - **2026-06-16 güncelleme:** Prod artık TAM PROVİZE (çok-motor + SMTP + güvenlik sertleştirildi — §3) + tüm kanıt araçları hazır. Self-pilot verdict'i ~21 Haz (~5 gün). Kullanıcı bu turda güvenlik + frontend'e odaklandı; **ticari pilot hâlâ asıl darboğaz**, bilinçli sırada. Verdict gününde §7-sıra-1'i çalıştır.
+- **2026-06-17 güncelleme:** Kullanıcı frontend/tasarım turuna devam etti (landing tam yeniden tasarım + Apple navbar + Agentic Web — §3). **Self-pilot verdict'i artık ~4 gün** (~21 Haz). Ticari pilot hâlâ asıl darboğaz; verdict gününde §10-sıra-1.
 
 ---
 
@@ -149,7 +167,7 @@ Kullanıcı geçmişte **Codex'i aynı repo'da paralel** çalıştırdı (bu otu
 ## 9) Hızlı komut referansı
 ```bash
 # yerel
-npm test            # node --test, fake-prisma, ağsız (~4s, 773 test)
+npm test            # node --test, fake-prisma, ağsız (~4s, 779 test)
 npm run check       # node --check tüm js
 npx prisma validate
 
@@ -177,16 +195,20 @@ console.log("ok"); process.exit(0);' </dev/null
 ---
 
 ## 10) Hemen sıradaki iş
-**🎨 AKTİF YÖN (2026-06-16): FRONTEND/TASARIM.** Kullanıcı tasarım görselleri/referansları toplayıp
-paylaşacak → birlikte önceliklendirilmiş frontend yol planı + mockup. **Görsel-odaklı/plan-önce** (§8 +
-memory `frontend-design-workflow`): **hemen kodlamaya başlama, görselleri bekle.** Profesyonelleştirme
-kaldıraçları konuşuldu (tasarım sistemi/token · tipografi Inter/Geist · emoji→çizgi-ikon · veri-viz ·
-skeleton/empty states · marka kimliği · ops. Vite build adımı) — görsel gelince sayfa-sayfa plana dökülecek.
+**🎨 AKTİF YÖN (2026-06-17): FRONTEND/TASARIM — landing yapıldı, devam ediyor.** Akış: kullanıcı görsel/referans
+paylaşır → prototip (`public/prototype-*.html`, **untracked**) → onaylanınca canlı (kaynağı `prototype-swiss.html`
+→ `cp index.html`). **Görsel-odaklı/plan-önce** (§8 + memory `frontend-design-workflow`): hemen kodlama YOK,
+çok-soru YOK; referans gelince uygula. **TAMAMLANAN (2026-06-17, canlı):** landing tam yeniden tasarım (editoryal-mono
+füzyon Apple-hakim + CRT girdap hero + ToN yeşil aksan `#2b5d34` + **Apple tarzı frosted navbar**) + Agentic Web/Web 4.0
+(MCP `/mcp` + OpenAPI/ai-plugin + llms.txt/full + JSON-LD `@graph` dogfood). **Sıradaki frontend adayları (KASITLI ertelendi,
+riskli — kullanıcı-onaylı):** `app.js` (login-arkası panel) token/ikon redesign · Vite build · auth + paylaşılabilir rapor
+restyle. **Landing değişince push öncesi `npm test` ŞART** (frontend-smoke kontratı — §3).
 
 **Teknik backlog TÜKENDİ (2026-06-15) + güvenlik/UX turu (2026-06-16):** güvenlik/altyapı + boost Tier 1-4 +
 GEO/AEO A→G + moat + kanıt-ürünleştirme + rigor + (2026-06-16) güvenlik sertleştirme (2FA · audit log ·
 e-posta guard · yedek şifreleme · login limiter) + rakip-boşluğu (dizin denetimi · garanti · sektör paketi) +
-frontend (kapsamlı kayıt sayfası · tenant slug · zorunlu kayıt alanları) hepsi canlı (**773 test**). Kalan
+frontend (kapsamlı kayıt sayfası · tenant slug · zorunlu kayıt alanları) hepsi canlı + (2026-06-17) landing yeniden tasarım
++ Apple navbar + Agentic Web/Web 4.0 (**779 test**). Kalan
 teknik maddeler dış-girdi/niş. **Detay: `CHANGELOG.md` + `CONTEXT.md`.**
 
 > 📋 **Önceliklendirilmiş geliştirme listesi: `GELISTIRILECEKLER.md`** (2026-06-14, kaldıraca göre).
