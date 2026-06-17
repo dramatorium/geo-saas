@@ -267,8 +267,8 @@
         const QUERIES = ['"en iyi ... firması"','"tavsiye eder misin?"','"güvenilir mi?"'];
         const CHARS = 'abcçdefgğhıijklmnoöprsştuüvyz0123456789{}<>/;:.,"#@'.split('');
         let tokens = [], w = 0, h = 0, dpr = 1, cx = 0, cy = 0;
-        const SWIRL = 0.13, R0 = 200, R_MIN = 26, BARREL = 0.14;
-        const MO = reduce ? 0.4 : 1; // hareket-azalt: durdurmak yerine yavaşlat (Windows "animasyon kapalı"da da döner)
+        const SWIRL = 0.18, R0 = 200, R_MIN = 26, BARREL = 0.14;
+        const MO = 1; // her platformda TAM hız (reduce'tan bağımsız; kullanıcı tercihi)
         const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
         const tokenColor = () => document.documentElement.dataset.theme === 'dark' ? '235,235,235' : '20,20,20';
         function build() {
