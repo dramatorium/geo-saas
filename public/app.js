@@ -2612,7 +2612,7 @@ function pilotPanel(report) {
   return `
     <div class="glass rounded-2xl p-5 mb-6 border border-cyan-400/20">
       <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <div class="text-sm font-semibold text-white">📈 Önce / Sonra — kurulumun etkisi</div>
+        <div class="text-sm font-semibold text-white"><span class="hmk"></span>Önce / Sonra — kurulumun etkisi</div>
         <div class="text-xs text-gray-500">Pilot ${meta.dayNumber || 1}. gün · ${sm.scans || 0} tarama · hedef ${goals.done || 0}/${goals.total || 5}</div>
       </div>
 
@@ -2627,11 +2627,11 @@ function pilotPanel(report) {
 
       <div class="grid sm:grid-cols-2 gap-4">
         <div>
-          <div class="text-xs font-semibold text-emerald-300 mb-1">🟢 Kazanılan sorgular (${(sm.queryWins && sm.queryWins.count) || 0})</div>
+          <div class="text-xs font-semibold text-emerald-300 mb-1">Kazanılan sorgular (${(sm.queryWins && sm.queryWins.count) || 0})</div>
           ${chips(wins, 'text-emerald-300')}
         </div>
         <div>
-          <div class="text-xs font-semibold text-red-300 mb-1">🔴 Hâlâ kaybedilen sorgular (${(sm.queryLosses && sm.queryLosses.count) || 0})</div>
+          <div class="text-xs font-semibold text-red-300 mb-1">Hâlâ kaybedilen sorgular (${(sm.queryLosses && sm.queryLosses.count) || 0})</div>
           ${chips(losses, 'text-gray-400')}
         </div>
       </div>
@@ -2796,7 +2796,7 @@ function sovPanel(insights) {
         <div class="text-xs text-gray-500 mt-1">Siz ve rakipleriniz AYNI marka-nötr sorgularda ölçülür. Siz %${Math.round(you)}${avgRival !== null ? ` · Rakip ort. %${Math.round(avgRival)}` : ''}.</div>
       </div>
       ${leading
-        ? '<span class="text-[11px] rounded border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 px-2 py-1 whitespace-nowrap">🏆 Öndesiniz</span>'
+        ? '<span class="text-[11px] rounded border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 px-2 py-1 whitespace-nowrap">Öndesiniz</span>'
         : `<span class="text-[11px] rounded border border-white/10 bg-white/5 text-gray-300 px-2 py-1 whitespace-nowrap">${yourRank}. sıradasınız</span>`}
     </div>
     <div class="divide-y divide-white/5">${rows}</div>
@@ -2837,7 +2837,7 @@ function technicalCrawlPanelHtml(s) {
     : '';
   const head = `<div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
       <div>
-        <div class="text-sm font-semibold text-white">🔧 Teknik SEO taraması</div>
+        <div class="text-sm font-semibold text-white"><span class="hmk"></span>Teknik SEO taraması</div>
         <div class="text-xs text-gray-500 mt-1">Kırık link, redirect zinciri ve duplicate içerik. Sitenizi sınırlı + güvenli tarar (ücretsiz).</div>
       </div>
       ${runBtn}
@@ -3467,7 +3467,7 @@ const GSC_SEV = {
 function aiTrafficPanelHtml(s) {
   const total = Number(s?.totalHits) || 0;
   const windowDays = s?.windowDays || 30;  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
-      <div class="text-sm font-semibold text-white">🤖 AI'dan gelen trafik <span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
+      <div class="text-sm font-semibold text-white"><span class="hmk"></span>AI'dan gelen trafik<span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
       ${total && s?.lastHitAt ? `<span class="text-[11px] text-gray-500">son ziyaret: ${dateTR(s.lastHitAt)}</span>` : ''}
     </div>`;
 
@@ -3518,7 +3518,7 @@ function aiTrafficPanelHtml(s) {
         <div class="text-[10px] text-gray-600 mt-1">Form/arama/e-posta dönüşümlerine varsayım birim değer; satın alma gerçek tutarı. Kendi ortalama müşteri/lead değerinle düzelt.</div>
       </div>` : '';
   const convBlock = convTotal ? `<div class="mt-4 pt-4 border-t border-white/5">
-      <div class="text-xs font-semibold text-emerald-300 mb-2">💰 AI'dan gelen dönüşümler ${conv.lastAt ? `<span class="text-[11px] text-gray-500 font-normal">· son: ${dateTR(conv.lastAt)}</span>` : ''}</div>
+      <div class="text-xs font-semibold text-emerald-300 mb-2"><span class="hmk"></span>AI'dan gelen dönüşümler${conv.lastAt ? `<span class="text-[11px] text-gray-500 font-normal">· son: ${dateTR(conv.lastAt)}</span>` : ''}</div>
       <div class="flex flex-wrap gap-5 mb-3">
         <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Dönüşüm</div><div class="text-2xl font-bold text-emerald-200">${num(convTotal)}</div></div>
         <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Gelir</div><div class="text-2xl font-bold text-emerald-200">${valueStr}</div></div>
@@ -3661,7 +3661,7 @@ const CRAWLER_CATEGORY_TR = {
 function aiCrawlersPanelHtml(s) {
   const total = Number(s?.totalHits) || 0;
   const windowDays = s?.windowDays || 30;  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
-      <div class="text-sm font-semibold text-white">🕷️ AI tarayıcıları <span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
+      <div class="text-sm font-semibold text-white"><span class="hmk"></span>AI tarayıcıları<span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
       ${total && s?.lastHitAt ? `<span class="text-[11px] text-gray-500">son tarama: ${dateTR(s.lastHitAt)}</span>` : ''}
     </div>`;
 
@@ -3877,7 +3877,7 @@ function serpRankPanelHtml(s) {
     : '';
   const head = `<div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
       <div>
-        <div class="text-sm font-semibold text-white">📈 SERP rank <span class="text-[11px] text-gray-500">· Google sıralaması</span></div>
+        <div class="text-sm font-semibold text-white"><span class="hmk"></span>SERP rank<span class="text-[11px] text-gray-500">· Google sıralaması</span></div>
         <div class="text-xs text-gray-500 mt-1">Hedef (marka-nötr) sorgularda Google'da kaçıncı sıradasınız. GSC göründüğünüz sorgulara, bu rank almak istediğiniz sorgulara bakar.</div>
       </div>
       ${trackBtn}
@@ -3971,7 +3971,7 @@ function competitorSeoPanelHtml(data) {
     </div>` : '';
 
   return `<section class="glass rounded-2xl p-5 mb-6 border border-fuchsia-400/20">
-    <div class="text-sm font-semibold text-white mb-1">🆚 Rakip karşılaştırması <span class="text-[11px] text-gray-500">· teknik + sıralama</span></div>
+    <div class="text-sm font-semibold text-white mb-1"><span class="hmk"></span>Rakip karşılaştırması<span class="text-[11px] text-gray-500">· teknik + sıralama</span></div>
     <div class="text-xs text-gray-500 mb-3">Rakip sitelerinin on-page SEO skoru, Google sıralaması ve teknik sağlığı yan yana. (AI görünürlük karşılaştırması "AI Görünürlük" sekmesindeki rakip farkında.)</div>
     ${onPageRows ? `<div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">On-page SEO skoru (0-100)</div><div>${onPageRows}</div>` : ''}
     ${serpRows}
@@ -4483,7 +4483,7 @@ function freshnessPanel(fresh) {
   return `<section class="glass rounded-2xl p-5 mb-6 border border-amber-400/20">
     <div class="flex items-start justify-between gap-3 mb-2">
       <div>
-        <div class="text-sm font-semibold text-amber-200">🕒 İçerik tazeliği</div>
+        <div class="text-sm font-semibold text-amber-200"><span class="hmk"></span>İçerik tazeliği</div>
         <div class="text-xs text-gray-500 mt-1">${num(fresh.staleDays)}+ gündür güncellenmemiş yayınlar. Çeyrekte güncellenmeyen sayfalar AI alıntısını ~3× hızlı kaybeder — güncel bilgiyle yenileyin (tarih + yeni veri, uydurmadan).</div>
       </div>
       <span class="text-[11px] rounded bg-amber-500/10 text-amber-300 px-2 py-1 whitespace-nowrap">${num(fresh.staleCount)} sayfa</span>
@@ -4694,7 +4694,7 @@ function googleOpportunityPanel(opp) {
   return `<section class="glass rounded-2xl p-5 mb-6 border border-amber-400/20">
     <div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
       <div>
-        <div class="text-sm font-semibold text-white">🎯 CTR fırsat radarı <span class="text-[11px] text-gray-500">· Google Search Console</span></div>
+        <div class="text-sm font-semibold text-white"><span class="hmk"></span>CTR fırsat radarı<span class="text-[11px] text-gray-500">· Google Search Console</span></div>
         <div class="text-xs text-gray-500 mt-1">Zaten ilk sayfada sıradasınız ama beklenenin altında tıklanıyorsunuz — başlık/snippet/schema ile hızlı kazanım.</div>
       </div>
       <span class="text-[11px] rounded bg-amber-500/10 text-amber-300 px-2 py-1 whitespace-nowrap">~${totalPot} potansiyel ek tıklama</span>
@@ -5317,7 +5317,7 @@ function aiSetupPromptBox(tab, tenant) {
     <div class="mt-3 rounded-xl border border-violet-400/20 bg-violet-500/[0.06] p-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <div class="text-sm font-semibold text-violet-200">🤖 AI asistanına kurdur</div>
+          <div class="text-sm font-semibold text-violet-200"><span class="hmk"></span>AI asistanına kurdur</div>
           <div class="text-[11px] text-gray-400 mt-1">Bu hazır Türkçe promptu Claude, Cursor veya ChatGPT'ye yapıştırın; kurulumu adım adım sizin için yapsın.</div>
         </div>
         <button type="button" class="btn shrink-0 rounded-lg border border-violet-400/30 bg-violet-500/15 px-3 py-2 text-[11px] text-violet-200 hover:bg-violet-500/25" data-copy-value="${esc(prompt)}">Promptu kopyala</button>

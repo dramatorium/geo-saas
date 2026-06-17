@@ -136,7 +136,7 @@ test('paid WordPress injector download serves the tracked, deployed zip (not the
 test('tenant dashboard shows a SERP rank panel with trend + admin track button (cost-gated)', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /function serpRankPanelHtml\(s\)/);
-  assert.match(app, /📈 SERP rank/);
+  assert.match(app, /SERP rank/);
   assert.match(app, /insights\/\$\{encodeURIComponent\(id\)\}\/serp-rank/, 'reads the serp-rank endpoint');
   assert.match(app, /serp-rank\/track/, 'admin can trigger a measurement');
   assert.match(app, /store\.role === 'ADMIN'/, 'track button gated to ADMIN');
@@ -159,7 +159,7 @@ test('tenant detail is organised into themed tabs (AI Görünürlük / SEO / İ�
 test('technical SEO crawl panel (broken links / redirects / duplicates) with admin run button', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /function technicalCrawlPanelHtml\(s\)/);
-  assert.match(app, /🔧 Teknik SEO taraması/);
+  assert.match(app, /Teknik SEO taraması/);
   assert.match(app, /technical-crawl\/run/, 'admin can trigger a crawl');
   assert.match(app, /technical-crawl`\)/, 'reads the technical-crawl endpoint');
   assert.match(app, /kırık link/);
@@ -233,7 +233,7 @@ test('tenant dashboard shows the GSC CTR opportunity radar, silent when GSC abse
 test('tenant dashboard shows a Share-of-Voice table from the existing fair benchmark (no new scan)', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /Ses Payı \(SoV\)/, 'SoV table must exist');
-  assert.match(app, /🏆 Öndesiniz/, 'leading tenant gets a green "Öndesiniz" badge');
+  assert.match(app, /Öndesiniz/, 'leading tenant gets a green "Öndesiniz" badge');
   assert.match(app, /sıradasınız/, 'non-leading tenant shows its rank');
   assert.match(app, /ses payı %\$\{share\}/, 'each row shows its share of voice');
   // Fair benchmark verisi: clientScore + competitors[].score (aynı marka-nötr sorgular).
@@ -261,7 +261,7 @@ test('tenant dashboard showcases citation sources (AI shows these, not you) + qu
 test('injector setup offers a paste-ready AI assistant prompt per method without leaking the edge key', () => {
   const app = readFileSync(jsPath, 'utf8');
   // Kutu + her sekmeye eklenmiş (installPanel render'ında).
-  assert.match(app, /🤖 AI asistanına kurdur/, 'AI setup prompt box must exist');
+  assert.match(app, /AI asistanına kurdur/, 'AI setup prompt box must exist');
   assert.match(app, /\$\{aiSetupPromptBox\(tab, tenant\)\}/, 'install panel must render the AI prompt box for every tab');
   // Prompt yönteme özel olmalı (WP/Cloudflare/Manuel dallanması).
   assert.match(app, /Yapılacaklar \(WordPress\)/);
