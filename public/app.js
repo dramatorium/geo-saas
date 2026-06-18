@@ -513,7 +513,7 @@ function wizardStepContent() {
       ${wizardField({ label: 'Site URL', name: 'url', type: 'url', value: onboardingWizard.url || onboardingWizard.normalizedUrl, placeholder: 'https://ornek-isletme.com', required: true })}
       ${validationNote()}
       <div class="flex justify-end">
-        <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-5 py-2 rounded-lg text-sm" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Doğrulanıyor…' : 'Doğrula ve devam et'}</button>
+        <button class="dbtn dbtn-solid text-sm" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Doğrulanıyor…' : 'Doğrula ve devam et'}</button>
       </div>
     </form>`;
   }
@@ -527,7 +527,7 @@ function wizardStepContent() {
       </div>
       <div class="flex items-center justify-between gap-3">
         <button type="button" data-wizard-back class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Geri</button>
-        <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-5 py-2 rounded-lg text-sm">Rakipleri bul</button>
+        <button class="dbtn dbtn-solid text-sm">Rakipleri bul</button>
       </div>
     </form>`;
   }
@@ -541,7 +541,7 @@ function wizardStepContent() {
       </form>
       <div class="flex items-center justify-between gap-3">
         <button type="button" data-wizard-back class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Geri</button>
-        <button type="button" id="wizardCompetitorNext" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-5 py-2 rounded-lg text-sm">Kurulum seç</button>
+        <button type="button" id="wizardCompetitorNext" class="dbtn dbtn-solid text-sm">Kurulum seç</button>
       </div>
     </div>`;
   }
@@ -568,7 +568,7 @@ function wizardStepContent() {
       </div>
       <div class="flex items-center justify-between gap-3">
         <button type="button" data-wizard-back class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Geri</button>
-        <button type="button" id="wizardSubmit" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-5 py-2 rounded-lg text-sm" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Başlatılıyor…' : 'Onboarding başlat'}</button>
+        <button type="button" id="wizardSubmit" class="dbtn dbtn-solid text-sm" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Başlatılıyor…' : 'Onboarding başlat'}</button>
       </div>
     </div>`;
   }
@@ -1002,7 +1002,7 @@ function renderEmailSent({ title, message, email, devLink = '', devLinkLabel = '
       ${email ? `<div class="text-sm text-cyan-300 bg-cyan-500/10 border border-cyan-400/20 rounded-lg px-3 py-2 mt-4 truncate">${esc(email)}</div>` : ''}
       ${devLink ? `<a href="${esc(devLink)}" class="btn block text-center mt-4 bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">${esc(devLinkLabel)}</a>` : ''}
       <div class="flex flex-wrap gap-2 mt-5">
-        <a href="/login" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
+        <a href="/login" class="dbtn dbtn-solid dbtn-sm text-sm">Girişe dön</a>
         <a href="/forgot-password" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Şifre sıfırla</a>
       </div>
     </div>`);
@@ -1175,7 +1175,7 @@ async function renderDashboard() {
   chrome(true); refreshPlan();
   view().innerHTML = `
     <div class="flex items-center justify-between mb-6">
-      <h1 class="text-xl font-bold text-white">Siteleriniz</h1>
+      <h1 class="h1">Siteleriniz</h1>
     </div>
     ${onboardingWizardShell()}
     <details class="card mb-6">
@@ -1184,7 +1184,7 @@ async function renderDashboard() {
         <div class="text-xs text-gray-500 mb-2">Her satıra bir site adresi (veya CSV) yazın. Her biri ayrı onboarding olarak kuyruğa alınır; plan limitiniz kadar eklenir.</div>
         <textarea id="bulkUrls" rows="5" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="ornek1.com&#10;ornek2.com&#10;https://ornek3.com"></textarea>
         <div class="flex items-center gap-3 mt-2">
-          <button id="bulkAddBtn" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Toplu ekle</button>
+          <button id="bulkAddBtn" class="dbtn dbtn-solid dbtn-sm text-sm">Toplu ekle</button>
           <span id="bulkAddStatus" class="text-xs text-gray-400"></span>
         </div>
       </div>
@@ -1255,7 +1255,7 @@ async function renderProfile() {
           <input name="currentPassword" type="password" autocomplete="current-password" placeholder="Mevcut parola" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
           <input name="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Yeni parola (en az 8 karakter)" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
           <input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Yeni parola tekrar" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
-          <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Parolayı güncelle</button>
+          <button class="dbtn dbtn-solid dbtn-sm text-sm">Parolayı güncelle</button>
           <div class="text-[11px] text-gray-500">Parola değişince diğer tüm cihazlardaki oturumlar kapanır.</div>
         </form>
       </div>
@@ -1354,12 +1354,12 @@ async function renderAcceptInvite() {
   chrome(false);
   const token = routeParams().get('token') || '';
   view().innerHTML = `<div class="max-w-md mx-auto mt-16 glass rounded-2xl p-6">
-    <h1 class="text-xl font-bold text-white">Workspace davetini kabul et</h1>
+    <h1 class="h1">Workspace davetini kabul et</h1>
     <p class="text-sm text-gray-400 mt-2">${token ? 'Hesabınızı oluşturun; bu workspace ekibine katılacaksınız.' : 'Davet bağlantısı eksik veya hatalı.'}</p>
     ${token ? `<form id="acceptInviteForm" class="space-y-3 mt-4">
       <input name="email" type="email" required placeholder="E-posta" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
       <input name="password" type="password" required minlength="8" placeholder="Parola (en az 8 karakter)" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
-      <button class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm w-full">Katıl</button>
+      <button class="dbtn dbtn-solid dbtn-sm text-sm w-full">Katıl</button>
     </form>` : '<a href="/login" class="text-cyan-400 hover:underline text-sm">Girişe dön</a>'}
   </div>`;
   const form = $('#acceptInviteForm');
@@ -1606,7 +1606,7 @@ function renderGuide() {
   view().innerHTML = `
     ${back}
     <div class="max-w-3xl mx-auto mt-4">
-      <h1 class="text-2xl font-bold text-white">Kullanım Rehberi</h1>
+      <h1 class="h1">Kullanım Rehberi</h1>
       <p class="text-sm text-gray-400 mt-1 mb-6">GEO SaaS'ı en verimli kullanmanız için kısa kılavuz — kavramlar, kurulum ve haftalık döngü.</p>
       ${sections}
       <div class="text-center text-xs text-gray-600 mt-6 mb-10">Takıldığınız yerde panelden bize ulaşın. Başarılar! 🚀</div>
@@ -1622,7 +1622,7 @@ function legalShell(title, updated, body) {
   view().innerHTML = `
     ${back}
     <div class="max-w-3xl mx-auto mt-4">
-      <h1 class="text-2xl font-bold text-white">${title}</h1>
+      <h1 class="h1">${title}</h1>
       <p class="text-xs text-gray-500 mt-1 mb-4">Son güncelleme: ${updated}</p>
       <div class="space-y-5 text-sm text-gray-300 leading-relaxed">${body}</div>
       <div class="text-center text-xs text-gray-600 mt-8 mb-10"><a href="/sozlesme" class="hover:text-gray-400">Kullanım Şartları</a> · <a href="/rehber" class="hover:text-gray-400">Rehber</a></div>
@@ -1680,7 +1680,7 @@ async function renderBilling() {
   view().innerHTML = `
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
       <div>
-        <h1 class="text-xl font-bold text-white">Billing</h1>
+        <h1 class="h1">Billing</h1>
         <div class="text-sm text-gray-500 mt-1">${esc(data.workspace?.name || 'Workspace')}</div>
       </div>
       <div class="glass rounded-2xl px-5 py-4 min-w-[220px]">
@@ -1778,7 +1778,7 @@ function renderBillingResult(statusRaw) {
       <div class="text-xl font-bold text-white">${esc(result.title)}</div>
       <p class="text-sm text-gray-400 mt-2">${esc(result.text)}</p>
       <div class="flex flex-wrap gap-2 mt-5">
-        ${authed ? '<a href="/billing" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Billing ekranına dön</a>' : '<a href="/login" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>'}
+        ${authed ? '<a href="/billing" class="dbtn dbtn-solid dbtn-sm text-sm">Billing ekranına dön</a>' : '<a href="/login" class="dbtn dbtn-solid dbtn-sm text-sm">Giriş yap</a>'}
         ${authed ? '<a href="/dashboard" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Panele dön</a>' : ''}
       </div>
     </div>`;
@@ -2155,7 +2155,7 @@ async function renderAdmin() {
   view().innerHTML = `
     <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-6">
       <div>
-        <h1 class="text-xl font-bold text-white">Production Admin</h1>
+        <h1 class="h1">Production Admin</h1>
         <div class="text-sm text-gray-500 mt-1">Workspace, kullanıcı, tenant, plan ve operasyon izleme</div>
       </div>
       <form id="adminSearchForm" class="flex gap-2 w-full lg:w-auto">
@@ -2705,7 +2705,7 @@ async function renderQueryManager(id) {
         <button id="qadd" type="button" class="btn text-cyan-300 hover:text-cyan-200 text-sm mt-3">+ Sorgu ekle</button>
         <div id="qstatus" class="hidden mt-3 text-xs rounded-lg px-3 py-2 border"></div>
         <div class="flex flex-wrap gap-2 mt-4">
-          <button id="qsave" type="button" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Kaydet</button>
+          <button id="qsave" type="button" class="dbtn dbtn-solid dbtn-sm text-sm">Kaydet</button>
           <button id="qregen" type="button" class="btn bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 rounded-lg text-sm">🤖 AI ile yeniden üret</button>
         </div>
         <p class="text-[11px] text-gray-500 mt-3">Sorgu setini değiştirmek skor zaman serisini etkiler; karşılaştırma için tutarlı kalması iyidir. Her kayıt bir versiyon oluşturur. Marka/firma adı içeren sorgular adil ölçüm için elenir.</p>
@@ -3117,7 +3117,7 @@ async function renderTenant(id) {
         <input id="profGa4Secret" type="password" autocomplete="new-password" value="" placeholder="${tenant.ga4ApiSecretSet ? 'GA4 API Secret (ayarlı — değiştirmek için yaz)' : 'GA4 API Secret'}" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
       </div>
       <div class="text-[11px] text-gray-500 mt-1">GA4 köprüsü (ops.): AI ziyaret/dönüşümleri kendi GA4 property'ne <code>ai_referral</code>/<code>ai_conversion</code> event'i olarak iletilir (bizim atfımız GA4'ten daha doğru). ID + Secret: GA4 → Yönetici → Veri Akışları → Measurement Protocol API secrets. Secret şifreli saklanır, geri gösterilmez.</div>
-      <button id="profSaveBtn" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm mt-2">Kaydet</button>
+      <button id="profSaveBtn" class="dbtn dbtn-solid dbtn-sm text-sm mt-2">Kaydet</button>
     </details>
 
     <div class="tabs" id="tenantTabs">
