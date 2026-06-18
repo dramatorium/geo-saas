@@ -2826,7 +2826,8 @@ function tenantTabClass(active) {
   return `tab${active ? ' active' : ''}`;
 }
 function tenantTabBtn(key, label, active) {
-  return `<button type="button" data-tenant-tab="${key}" class="${tenantTabClass(active)}">${esc(label)}</button>`;
+  const fkeys = { visibility: 'F1', seo: 'F2', content: 'F3', setup: 'F4' };
+  return `<button type="button" data-tenant-tab="${key}" class="${tenantTabClass(active)}"><span class="fkey">${fkeys[key] || 'F·'}</span>${esc(label)}</button>`;
 }
 function wireTenantTabs() {
   const bar = $('#tenantTabs');
@@ -3023,13 +3024,22 @@ async function renderTenant(id) {
   const visibilityScore = typeof insights?.clientScore === 'number' ? insights.clientScore : null;
   const trustSignalScore = typeof insights?.trustSignalScore === 'number' ? insights.trustSignalScore : null;
   const performanceInitial = visibilityScore === null ? 'İlk AI taraması bekleniyor' : 'Teknik tarama bekleniyor';
+  const terminalTenant = tenant.slug || id;
 
   const compRows = (insights?.competitors || []).map((c) =>
     `<div class="flex justify-between text-sm py-1.5 border-b border-white/5"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="text-gray-400">${pct(c.score)}</span></div>`).join('') || '<div class="text-gray-500 text-sm">Rakip verisi yok</div>';
 
   view().innerHTML = `
+    <div class="panel-command">
+      <span class="ps1">geo@${esc(terminalTenant)}:~$</span>
+      <span class="cmd">tara</span>
+      <span class="flag">--tenant</span>
+      <span class="arg">${esc(terminalTenant)}</span>
+      <span class="terminal-cursor" aria-hidden="true"></span>
+      <span class="meta">oturum aktif · ${visibilityScore === null ? 'ilk tarama bekleniyor' : `görünürlük ${pct(visibilityScore)}`}</span>
+    </div>
     <a href="/dashboard" class="lnk" style="font-size:13px;">← Panele dön</a>
-    <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:12px 0 6px;">
+    <div class="tenant-head" style="display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:12px 0 6px;">
       <div>
         <div class="kicker"><span class="mk"></span> Site detayı${tenant.businessType ? ` · ${esc(tenant.businessType)}` : ''}</div>
         <h1 class="h1" style="margin-top:10px;">${esc(tenant.name)}</h1>

@@ -6,7 +6,7 @@
     <title>GEO SaaS — Panel</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <!-- Tailwind: Play CDN yerine STATİK derlenmiş CSS (CSP script-src 'self'). Yeniden: npm run build:css -->
     <link rel="stylesheet" href="/tailwind.css" />
     <!-- Tema başlatma render'dan önce (flash önler); CSP için harici script. -->
@@ -200,24 +200,236 @@
       html[data-theme="light"] textarea::placeholder {
         color: #6b7280;
       }
+
+      /* ───────── TERMINAL FÜZYON · prototype-panel-fusion-B-terminal ───────── */
+      :root {
+        --page: #edf0e6; --card: #fbfcf6; --ink: #1c271e; --sub: #647266;
+        --hair: #dde4d2; --rule: #cdd6bf; --accent: #2b5d34; --accent-soft: #e6f1e1;
+        --field: #f3f6ec; --inset: #e9eede; --nav-bg: rgba(237, 240, 230, 0.88);
+        --pos: #327a40; --pos-soft: #e6f1e1;
+        --neg: #b1342a; --neg-soft: #fae7e3;
+        --warn: #9a6a08; --warn-soft: #faefd5;
+        --shadow: 0 1px 2px rgba(34, 46, 34, 0.05), 0 10px 26px rgba(34, 46, 34, 0.055), 0 22px 46px rgba(34, 46, 34, 0.035);
+        --term-strip: #e9eede; --term-strip-2: #e2e8d4; --term-line-strong: #bbc8ab;
+        --term-grid: rgba(43, 93, 52, 0.05); --term-scan: rgba(43, 93, 52, 0.022);
+        --term-green-bright: #327a40; --term-green-dim: #5d8865;
+        --term-dot-red: #d98b80; --term-dot-amber: #e0c179; --term-dot-green: #88c08f;
+        --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+        --display: 'Space Grotesk', system-ui, sans-serif;
+      }
+      html[data-theme="dark"] {
+        --page: #0d130e; --card: #141c16; --ink: #cfe6d4; --sub: #819a87;
+        --hair: #26322a; --rule: #2f3f33; --accent: #3f9d5a; --accent-soft: #16271a;
+        --field: #101810; --inset: #19221b; --nav-bg: rgba(13, 19, 14, 0.9);
+        --pos: #5fe082; --pos-soft: #16271a;
+        --neg: #ff7568; --neg-soft: #291411;
+        --warn: #f6c64a; --warn-soft: #241c0d;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.42), 0 12px 30px rgba(0, 0, 0, 0.42);
+        --term-strip: #19221b; --term-strip-2: #202c22; --term-line-strong: #3a4d3f;
+        --term-grid: rgba(63, 157, 90, 0.055); --term-scan: rgba(63, 157, 90, 0.03);
+        --term-green-bright: #5fe082; --term-green-dim: #7bb588;
+        --term-dot-red: #e2574b; --term-dot-amber: #e0a82e; --term-dot-green: #3f9d5a;
+      }
+
+      body {
+        background:
+          linear-gradient(var(--term-grid) 1px, transparent 1px),
+          linear-gradient(90deg, var(--term-grid) 1px, transparent 1px),
+          var(--page);
+        background-size: 34px 34px, 34px 34px, auto;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 13.5px;
+        line-height: 1.55;
+        padding-bottom: 3.5rem;
+        text-rendering: optimizeLegibility;
+      }
+      #view { max-width: 1100px; padding-top: 22px; }
+
+      .appbar {
+        background: var(--nav-bg);
+        -webkit-backdrop-filter: saturate(110%) blur(10px);
+        backdrop-filter: saturate(110%) blur(10px);
+        border-bottom-color: var(--hair);
+      }
+      .terminal-nav { max-width: 1100px; height: 58px; padding-left: 22px; padding-right: 22px; }
+      .terminal-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; color: var(--ink); }
+      .terminal-brand-mark {
+        width: 26px; height: 26px; border-radius: 7px; background: var(--accent);
+        display: inline-flex; align-items: center; justify-content: center;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+      }
+      .terminal-brand-mark::after {
+        content: ""; width: 10px; height: 6px; border-left: 1.7px solid #fff;
+        border-bottom: 1.7px solid #fff; transform: rotate(-45deg) translateY(-1px);
+      }
+      html[data-theme="dark"] .terminal-brand-mark::after { border-color: #0d130e; }
+      .terminal-brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
+      .terminal-brand-tag {
+        color: var(--accent); background: var(--accent-soft); border: 1px solid var(--rule);
+        border-radius: 999px; padding: 2px 7px; font-size: 10px; font-weight: 700;
+        letter-spacing: 0.14em; text-transform: uppercase;
+      }
+      .terminal-links { display: flex; align-items: center; gap: 3px; margin-left: 6px; }
+      .terminal-links a {
+        color: var(--sub); border-radius: 9px; padding: 7px 11px;
+        font-size: 12px; font-weight: 500; transition: background 0.15s, color 0.15s;
+      }
+      .terminal-links a:hover { color: var(--ink); background: var(--field); }
+      .terminal-links a:first-child { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--rule); }
+      .terminal-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+      #planBadge {
+        color: #fff; background: var(--accent); border: 0; border-radius: 7px;
+        padding: 4px 9px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
+        box-shadow: 0 1px 2px rgba(34, 46, 34, 0.12);
+      }
+      #planBadge .text-cyan-300, #planBadge .text-amber-300 { color: inherit !important; }
+      html[data-theme="dark"] #planBadge { color: #0d130e; }
+      .terminal-icon-btn {
+        width: 34px; height: 34px; border: 1px solid var(--rule); border-radius: 9px;
+        background: var(--card); color: var(--sub); display: inline-flex;
+        align-items: center; justify-content: center; cursor: pointer;
+      }
+      .terminal-icon-btn:hover { color: var(--accent); border-color: var(--term-green-dim); background: var(--field); }
+      .terminal-logout { color: var(--sub); font-size: 12px; font-weight: 500; padding: 7px 10px; border-radius: 9px; }
+      .terminal-logout:hover { color: var(--neg); background: var(--neg-soft); }
+
+      .panel-command {
+        display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 18px;
+        padding: 9px 14px; color: var(--sub); background: var(--card);
+        border: 1px solid var(--hair); border-radius: 16px; box-shadow: 0 1px 2px rgba(34,46,34,.05), 0 6px 16px rgba(34,46,34,.05);
+        font-size: 12px;
+      }
+      .panel-command .ps1 { color: var(--accent); font-weight: 700; }
+      .panel-command .cmd { color: var(--ink); font-weight: 600; }
+      .panel-command .flag { color: var(--warn); }
+      .panel-command .arg { color: var(--term-green-bright); font-weight: 600; }
+      .panel-command .meta { margin-left: auto; color: var(--sub); font-size: 11px; }
+      .terminal-cursor {
+        width: 8px; height: 14px; display: inline-block; border-radius: 1px;
+        background: var(--accent); animation: terminal-blink 1.05s steps(1) infinite;
+      }
+      @keyframes terminal-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+      .tenant-head { margin-top: 10px !important; margin-bottom: 6px !important; }
+
+      .glass {
+        background: var(--card); border-color: var(--hair); box-shadow: var(--shadow);
+      }
+      .card {
+        position: relative; overflow: hidden; padding: 54px 20px 20px;
+        background:
+          repeating-linear-gradient(var(--term-scan) 0 1px, transparent 1px 4px),
+          var(--card);
+        border: 1px solid var(--hair); border-radius: 18px; box-shadow: var(--shadow);
+      }
+      .card::before {
+        content: ""; position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: 35px;
+        background: var(--term-strip); border-bottom: 1px solid var(--hair);
+      }
+      .card::after {
+        content: ""; position: absolute; z-index: 1; left: 16px; top: 12px;
+        width: 10px; height: 10px; border-radius: 50%; background: var(--term-dot-red);
+        box-shadow: 16px 0 0 var(--term-dot-amber), 32px 0 0 var(--term-dot-green);
+      }
+      .card > * { position: relative; z-index: 2; }
+      details.card > summary { position: relative; z-index: 2; }
+      .card + .card { margin-top: 18px; }
+
+      .h1 {
+        color: var(--ink); font-family: var(--display); font-size: 34px;
+        font-weight: 700; line-height: 1.04; letter-spacing: -0.02em;
+      }
+      .h-card, .text-white { color: var(--ink) !important; }
+      .sub, .muted, .tiny { color: var(--sub); }
+      .kicker {
+        color: var(--accent); font-size: 10.5px; font-weight: 700;
+        letter-spacing: 0.16em; text-transform: uppercase;
+      }
+      .kicker .mk, .hmk {
+        width: 7px; height: 7px; border-radius: 50%; background: var(--term-green-bright);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--term-green-bright) 22%, transparent);
+      }
+
+      .dbtn {
+        color: var(--ink); background: var(--card); border-color: var(--rule);
+        border-radius: 11px; font-family: var(--mono); font-size: 12px;
+        box-shadow: 0 1px 2px rgba(34,46,34,.05), 0 6px 16px rgba(34,46,34,.05);
+      }
+      .dbtn:hover { color: var(--accent); border-color: var(--term-green-dim); background: var(--field); }
+      .dbtn-solid { color: #fff; background: var(--accent); border-color: var(--accent); }
+      .dbtn-solid:hover { color: #fff; background: var(--term-green-bright); }
+      html[data-theme="dark"] .dbtn-solid, html[data-theme="dark"] .dbtn-solid:hover { color: #0d130e; }
+      .btn { border-radius: 9px; font-family: var(--mono); }
+
+      .field, input, textarea, select {
+        font-family: var(--mono); background-color: var(--field); color: var(--ink);
+        border-color: var(--rule);
+      }
+      .field { border-radius: 9px; }
+
+      .tabs {
+        gap: 5px; margin: 22px 0; border-bottom: 1px solid var(--hair);
+      }
+      .tab {
+        position: relative; top: 1px; display: inline-flex; align-items: center; gap: 8px;
+        color: var(--sub); background: transparent; border: 1px solid transparent;
+        border-bottom: 0; border-radius: 10px 10px 0 0; padding: 9px 13px;
+        font-size: 12px; font-family: var(--mono);
+      }
+      .tab:hover { color: var(--ink); background: var(--field); }
+      .tab.active { color: var(--accent); background: var(--card); border-color: var(--hair); }
+      .fkey {
+        color: var(--sub); background: var(--term-strip-2); border: 1px solid var(--rule);
+        border-radius: 5px; padding: 1px 5px; font-size: 9px; font-weight: 700;
+      }
+      .tab.active .fkey { color: var(--accent); background: var(--accent-soft); }
+
+      .badge { border-radius: 999px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.04em; }
+      .bar { height: 7px; background: var(--term-strip-2); }
+      .rowline, .task { border-bottom-style: dashed; border-bottom-color: var(--rule); }
+      .stat-n { font-family: var(--display); }
+      table { font-variant-numeric: tabular-nums; }
+      code, pre { font-family: var(--mono); }
+
+      @media (max-width: 880px) {
+        .terminal-links { display: none; }
+        #logoutAllBtn { display: none; }
+      }
+      @media (max-width: 640px) {
+        #view { padding-left: 14px; padding-right: 14px; }
+        .terminal-nav { padding-left: 14px; padding-right: 14px; }
+        .terminal-brand-tag, #billingNav, #profileNav { display: none; }
+        #planBadge { max-width: 96px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .terminal-logout { padding-left: 5px; padding-right: 5px; }
+        .panel-command .meta { display: none; }
+        .h1 { font-size: 28px; }
+        .card { padding: 52px 16px 17px; }
+      }
     </style>
   </head>
   <body class="min-h-screen font-sans antialiased">
     <!-- Üst bar -->
     <header id="topbar" class="hidden appbar">
-      <div class="max-w-6xl mx-auto px-5 h-14 flex items-center justify-between">
-        <a href="/dashboard" class="flex items-center gap-2.5 font-semibold tracking-tight text-white"><span class="inline-block w-3.5 h-3.5 rounded" style="background:var(--accent);"></span>GEO SaaS <span class="text-xs text-gray-500 font-medium border border-white/10 rounded px-1.5 py-0.5">panel</span></a>
-        <div class="flex items-center gap-4 text-sm">
-          <a href="/rehber" class="btn text-gray-400 hover:text-white">Rehber</a>
-          <a id="adminNav" href="/admin" class="btn hidden text-amber-300 hover:text-amber-200">Yönetim</a>
-          <a id="billingNav" href="/billing" class="btn text-gray-400 hover:text-white">Billing</a>
-          <a id="profileNav" href="/profil" class="btn text-gray-400 hover:text-white">Profil</a>
-          <span id="planBadge" class="glass rounded-full px-3 py-1 text-gray-300"></span>
-          <button type="button" class="theme-toggle btn glass rounded-full text-gray-300 hover:text-white" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir">
+      <div class="terminal-nav mx-auto flex items-center">
+        <a href="/dashboard" class="terminal-brand">
+          <span class="terminal-brand-mark" aria-hidden="true"></span>
+          <span class="terminal-brand-name">GEO SaaS</span>
+          <span class="terminal-brand-tag">panel</span>
+        </a>
+        <nav class="terminal-links" aria-label="Panel navigasyonu">
+          <a href="/dashboard">Siteleriniz</a>
+          <a href="/rehber">Rehber</a>
+          <a id="adminNav" href="/admin" class="hidden">Yönetim</a>
+          <a id="billingNav" href="/billing">Billing</a>
+          <a id="profileNav" href="/profil">Profil</a>
+        </nav>
+        <div class="terminal-actions">
+          <span id="planBadge"></span>
+          <button type="button" class="theme-toggle terminal-icon-btn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir">
             <span data-theme-icon>☀</span>
           </button>
-          <button id="logoutAllBtn" class="btn text-gray-500 hover:text-amber-300" title="Tüm cihazlardaki oturumları kapatır (token sızdıysa)">Tüm oturumları kapat</button>
-          <button id="logoutBtn" class="btn text-gray-400 hover:text-white">Çıkış</button>
+          <button id="logoutAllBtn" class="terminal-logout" title="Tüm cihazlardaki oturumları kapatır (token sızdıysa)">Tüm oturumlar</button>
+          <button id="logoutBtn" class="terminal-logout">Çıkış</button>
         </div>
       </div>
     </header>
