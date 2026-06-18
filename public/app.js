@@ -2585,74 +2585,74 @@ function pilotPanel(report) {
     ? ce.deltaScore
     : ba.hasComparison && typeof ba.deltaScore === 'number' ? ba.deltaScore : null;
   const liftBadge = lift === null ? ''
-    : lift > 0 ? `<span class="text-sm font-semibold text-emerald-300">▲ +${lift} puan</span>`
-    : lift < 0 ? `<span class="text-sm font-semibold text-red-300">▼ ${lift} puan</span>`
-    : '<span class="text-sm font-semibold text-gray-400">değişim yok</span>';
+    : lift > 0 ? `<span class="badge pos" style="font-size:13px;">▲ +${lift} puan</span>`
+    : lift < 0 ? `<span class="badge neg" style="font-size:13px;">▼ ${lift} puan</span>`
+    : '<span class="badge neutral" style="font-size:13px;">değişim yok</span>';
 
   const compDelta = (typeof vis.current === 'number' && typeof gap.avgCompetitor === 'number')
     ? Math.round(vis.current - gap.avgCompetitor) : null;
 
-  const chips = (list, rateCls) => list.length
+  const chips = (list, rateColor) => list.length
     ? list.slice(0, 6).map((q) =>
-        `<div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-white/5">
-          <span class="text-gray-300 truncate">${esc(q.query)}</span>
-          <span class="${rateCls} whitespace-nowrap">${pct((q.baselineRate || 0) * 100)} → ${pct((q.currentRate || 0) * 100)}</span>
+        `<div class="rowline">
+          <span class="truncate">${esc(q.query)}</span>
+          <span style="color:${rateColor}; white-space:nowrap;">${pct((q.baselineRate || 0) * 100)} → ${pct((q.currentRate || 0) * 100)}</span>
         </div>`).join('')
-    : '<div class="text-xs text-gray-500 py-1">—</div>';
+    : '<div class="tiny" style="padding:9px 0;">—</div>';
 
-  const heroTag = useCommon ? ' <span class="text-[10px] text-gray-500 normal-case">(ortak motorlar)</span>' : '';
+  const heroTag = useCommon ? ' <span class="tiny" style="text-transform:none; letter-spacing:0;">(ortak motorlar)</span>' : '';
   const hero = ba.hasComparison
-    ? `<div class="text-center">
-         <div class="text-[11px] text-gray-500 uppercase tracking-wide">Kurulumdan önce${heroTag}</div>
-         <div class="text-2xl font-bold text-gray-300">${pct(beforeVal)}</div>
+    ? `<div style="text-align:center;">
+         <div class="tiny" style="text-transform:uppercase; letter-spacing:0.08em;">Kurulumdan önce${heroTag}</div>
+         <div class="stat-n" style="color:var(--sub); margin-top:7px;">${pct(beforeVal)}</div>
        </div>
-       <div class="text-gray-600 text-xl">→</div>
-       <div class="text-center">
-         <div class="text-[11px] text-gray-500 uppercase tracking-wide">${meta.windowDays || 7} gün sonra${heroTag}</div>
-         <div class="text-2xl font-bold text-cyan-300">${pct(afterVal)}</div>
+       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--sub)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+       <div style="text-align:center;">
+         <div class="tiny" style="text-transform:uppercase; letter-spacing:0.08em;">${meta.windowDays || 7} gün sonra${heroTag}</div>
+         <div class="stat-n" style="color:var(--accent); margin-top:7px;">${pct(afterVal)}</div>
        </div>
-       <div class="ml-1">${liftBadge}</div>`
-    : `<div class="text-center">
-         <div class="text-[11px] text-gray-500 uppercase tracking-wide">Taban görünürlük (kurulum)</div>
-         <div class="text-2xl font-bold text-cyan-300">${pct(vis.baseline ?? vis.current)}</div>
+       <div>${liftBadge}</div>`
+    : `<div style="text-align:center;">
+         <div class="tiny" style="text-transform:uppercase; letter-spacing:0.08em;">Taban görünürlük (kurulum)</div>
+         <div class="stat-n" style="color:var(--accent); margin-top:7px;">${pct(vis.baseline ?? vis.current)}</div>
        </div>
-       <div class="text-xs text-gray-500 max-w-xs">İçerikleri ekleyip ikinci taramayı çalıştırınca önce/sonra karşılaştırması burada görünür.</div>`;
+       <div class="tiny" style="max-width:20rem;">İçerikleri ekleyip ikinci taramayı çalıştırınca önce/sonra karşılaştırması burada görünür.</div>`;
 
   // Motor seti değiştiyse: havuz %'sinin kıyaslanamazlığını dürüstçe açıkla + düşen motorları göster.
   const coverageNote = (ce && ce.engineSetChanged) ? `
-      <div class="mb-5 rounded-xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+      <div style="margin-bottom:18px; border:1px solid color-mix(in srgb, var(--warn) 25%, transparent); background:var(--warn-soft); border-radius:12px; padding:8px 12px; font-size:11px; color:var(--warn);">
         Motor seti bu taramada değişti — <b>havuz %'si</b> (tüm motorlar: ${pct(vis.baseline)} → ${pct(vis.current)}) önceki taramayla doğrudan kıyaslanamaz; yukarıdaki rakamlar ortak motorlardan. ${ce.dropped && ce.dropped.length ? `Bu taramada ölçülemeyen: <b>${ce.dropped.map((d) => esc(d.label)).join(', ')}</b> (kota/limit olabilir).` : ''}
       </div>` : '';
 
   return `
-    <div class="glass rounded-2xl p-5 mb-6 border border-cyan-400/20">
-      <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <div class="text-sm font-semibold text-white"><span class="hmk"></span>Önce / Sonra — kurulumun etkisi</div>
-        <div class="text-xs text-gray-500">Pilot ${meta.dayNumber || 1}. gün · ${sm.scans || 0} tarama · hedef ${goals.done || 0}/${goals.total || 5}</div>
+    <section class="card" style="margin-bottom:18px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px;">
+        <div class="kicker"><span class="mk"></span> Önce / Sonra — kurulumun etkisi</div>
+        <div class="tiny">Pilot ${meta.dayNumber || 1}. gün · ${sm.scans || 0} tarama · hedef ${goals.done || 0}/${goals.total || 5}</div>
       </div>
 
-      <div class="flex items-center gap-4 flex-wrap mb-5">
+      <div style="display:flex; align-items:center; gap:26px; flex-wrap:wrap; margin-bottom:18px;">
         ${hero}
-        <div class="ml-auto text-center">
-          <div class="text-[11px] text-gray-500 uppercase tracking-wide">Rakip farkı</div>
-          <div class="text-lg font-semibold ${compDelta === null ? 'text-gray-400' : compDelta >= 0 ? 'text-emerald-300' : 'text-red-300'}">${compDelta === null ? '—' : `${compDelta >= 0 ? '+' : ''}${compDelta}`}</div>
-          <div class="text-[10px] text-gray-600">rakip ort. ${pct(gap.avgCompetitor)}</div>
+        <div style="margin-left:auto; text-align:right;">
+          <div class="tiny" style="text-transform:uppercase; letter-spacing:0.08em;">Rakip farkı</div>
+          <div style="font-size:20px; font-weight:700; margin-top:6px; color:${compDelta === null ? 'var(--sub)' : compDelta >= 0 ? 'var(--pos)' : 'var(--neg)'};">${compDelta === null ? '—' : `${compDelta >= 0 ? '+' : ''}${compDelta}`}</div>
+          <div class="tiny">rakip ort. ${pct(gap.avgCompetitor)}</div>
         </div>
       </div>
 
       ${coverageNote}
 
-      <div class="grid sm:grid-cols-2 gap-4">
+      <div class="grid2">
         <div>
-          <div class="text-xs font-semibold text-emerald-300 mb-1">Kazanılan sorgular (${(sm.queryWins && sm.queryWins.count) || 0})</div>
-          ${chips(wins, 'text-emerald-300')}
+          <div class="sub" style="color:var(--pos); font-weight:600; margin-bottom:8px;">Kazanılan sorgular (${(sm.queryWins && sm.queryWins.count) || 0})</div>
+          ${chips(wins, 'var(--pos)')}
         </div>
         <div>
-          <div class="text-xs font-semibold text-red-300 mb-1">Hâlâ kaybedilen sorgular (${(sm.queryLosses && sm.queryLosses.count) || 0})</div>
-          ${chips(losses, 'text-gray-400')}
+          <div class="sub" style="color:var(--neg); font-weight:600; margin-bottom:8px;">Hâlâ kaybedilen sorgular (${(sm.queryLosses && sm.queryLosses.count) || 0})</div>
+          ${chips(losses, 'var(--sub)')}
         </div>
       </div>
-    </div>`;
+    </section>`;
 }
 
 // Takip edilen sorguları yönet (#10): düzenle/sil/ağırlıklandır + versiyon geri yükle.
@@ -2797,33 +2797,33 @@ function sovPanel(insights) {
 
   const rows = participants.map((p) => {
     const share = total > 0 ? Math.round((Math.max(0, p.score) / total) * 100) : 0;
-    return `<div class="py-2">
-      <div class="flex items-center justify-between gap-3 text-sm">
-        <span class="${p.isYou ? 'text-cyan-200 font-semibold' : 'text-gray-300'} truncate">${p.isYou ? 'Siz' : esc(p.name)}${p.isYou && yourName ? ` <span class="text-[11px] text-gray-500 font-normal">· ${esc(yourName)}</span>` : ''}</span>
-        <span class="shrink-0 ${p.isYou ? 'text-cyan-200' : 'text-gray-400'}">${pct(p.score)} <span class="text-[11px] text-gray-500">· ses payı %${share}</span></span>
+    return `<div style="padding:8px 0;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13px;">
+        <span class="truncate" style="${p.isYou ? 'color:var(--accent); font-weight:600;' : 'color:var(--ink);'}">${p.isYou ? 'Siz' : esc(p.name)}${p.isYou && yourName ? ` <span class="tiny" style="font-weight:400;">· ${esc(yourName)}</span>` : ''}</span>
+        <span style="flex-shrink:0; ${p.isYou ? 'color:var(--accent);' : 'color:var(--sub);'}">${pct(p.score)} <span class="tiny">· ses payı %${share}</span></span>
       </div>
-      <div class="h-1.5 rounded bg-white/5 overflow-hidden mt-1"><div class="h-full ${p.isYou ? 'bg-cyan-400/80' : 'bg-gray-500/50'}" style="width:${Math.max(2, share)}%"></div></div>
+      <div class="bar${p.isYou ? '' : ' muted'}" style="margin-top:6px;"><i style="width:${Math.max(2, share)}%"></i></div>
     </div>`;
   }).join('');
 
-  return `<section class="glass rounded-2xl p-5 mb-6 border ${leading ? 'border-emerald-400/25' : 'border-white/10'}">
-    <div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
+  return `<section class="card" style="margin-bottom:18px;${leading ? ' border-color:color-mix(in srgb, var(--pos) 28%, transparent);' : ''}">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
       <div>
-        <div class="text-sm font-semibold text-white">Ses Payı (SoV)</div>
-        <div class="text-xs text-gray-500 mt-1">Siz ve rakipleriniz AYNI marka-nötr sorgularda ölçülür. Siz %${Math.round(you)}${avgRival !== null ? ` · Rakip ort. %${Math.round(avgRival)}` : ''}.</div>
+        <div class="kicker"><span class="mk"></span> Ses Payı (SoV)</div>
+        <div class="sub" style="margin-top:8px;">Siz ve rakipleriniz AYNI marka-nötr sorgularda ölçülür. Siz %${Math.round(you)}${avgRival !== null ? ` · Rakip ort. %${Math.round(avgRival)}` : ''}.</div>
       </div>
       ${leading
-        ? '<span class="text-[11px] rounded border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 px-2 py-1 whitespace-nowrap">Öndesiniz</span>'
-        : `<span class="text-[11px] rounded border border-white/10 bg-white/5 text-gray-300 px-2 py-1 whitespace-nowrap">${yourRank}. sıradasınız</span>`}
+        ? '<span class="badge pos">Öndesiniz</span>'
+        : `<span class="badge neutral">${yourRank}. sıradasınız</span>`}
     </div>
-    <div class="divide-y divide-white/5">${rows}</div>
-    <div class="text-[10px] text-gray-600 mt-3">Ses payı = bu sorgulardaki toplam görünürlük içindeki göreli payınız. Görünürlük oranları son tamamlanmış taramadan gelir; bu tablo yeni tarama yapmaz.</div>
+    <div>${rows}</div>
+    <div class="tiny" style="margin-top:12px;">Ses payı = bu sorgulardaki toplam görünürlük içindeki göreli payınız. Görünürlük oranları son tamamlanmış taramadan gelir; bu tablo yeni tarama yapmaz.</div>
   </section>`;
 }
 
 // Tenant detay temalı sekmeleri: AI Görünürlük / SEO / İçerik / Kurulum.
 function tenantTabClass(active) {
-  return `btn tenant-tab-btn rounded-lg px-4 py-2 text-sm border ${active ? 'bg-cyan-500/15 text-cyan-300 border-cyan-400/20' : 'bg-white/5 text-gray-300 border-white/10'}`;
+  return `tab${active ? ' active' : ''}`;
 }
 function tenantTabBtn(key, label, active) {
   return `<button type="button" data-tenant-tab="${key}" class="${tenantTabClass(active)}">${esc(label)}</button>`;
@@ -3028,17 +3028,18 @@ async function renderTenant(id) {
     `<div class="flex justify-between text-sm py-1.5 border-b border-white/5"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="text-gray-400">${pct(c.score)}</span></div>`).join('') || '<div class="text-gray-500 text-sm">Rakip verisi yok</div>';
 
   view().innerHTML = `
-    <a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>
-    <div class="flex items-center justify-between mt-3 mb-6">
+    <a href="/dashboard" class="lnk" style="font-size:13px;">← Panele dön</a>
+    <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:12px 0 6px;">
       <div>
-        <h1 class="text-xl font-bold text-white">${esc(tenant.name)}</h1>
-        <a href="${esc(tenant.url)}" target="_blank" class="text-xs text-cyan-400 hover:underline">${esc(tenant.url)} ↗</a>
+        <div class="kicker"><span class="mk"></span> Site detayı${tenant.businessType ? ` · ${esc(tenant.businessType)}` : ''}</div>
+        <h1 class="h1" style="margin-top:10px;">${esc(tenant.name)}</h1>
+        <a href="${esc(tenant.url)}" target="_blank" class="sub" style="margin-top:4px; display:inline-block;">${esc(tenant.url)} ↗</a>
       </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <a href="/tenant/${esc(id)}/queries" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Sorguları yönet</a>
-        <button id="sharedReportBtn" class="btn bg-fuchsia-500/10 hover:bg-fuchsia-500/20 border border-fuchsia-400/20 text-fuchsia-200 text-sm px-4 py-2 rounded-lg" title="Tek tık: paylaşılabilir GEO+SEO sağlık raporu (login'siz link)">📄 Paylaşılabilir rapor</button>
-        <button id="csvExportBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 text-sm px-4 py-2 rounded-lg" title="Metrik geçmişini CSV indir (ajans raporlaması)">⬇ CSV indir</button>
-        <button id="scanBtn" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Atıf taraması başlat</button>
+      <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
+        <a href="/tenant/${esc(id)}/queries" class="dbtn dbtn-sm">Sorguları yönet</a>
+        <button id="sharedReportBtn" class="dbtn dbtn-sm" title="Tek tık: paylaşılabilir GEO+SEO sağlık raporu (login'siz link)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Paylaşılabilir rapor</button>
+        <button id="csvExportBtn" class="dbtn dbtn-sm" title="Metrik geçmişini CSV indir (ajans raporlaması)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> CSV indir</button>
+        <button id="scanBtn" class="dbtn dbtn-solid dbtn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg> Atıf taraması başlat</button>
       </div>
     </div>
     <div id="sharedReportResult" class="hidden mb-4"></div>
@@ -3119,7 +3120,7 @@ async function renderTenant(id) {
       <button id="profSaveBtn" class="btn bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm mt-2">Kaydet</button>
     </details>
 
-    <div class="flex flex-wrap gap-2 mb-5" id="tenantTabs">
+    <div class="tabs" id="tenantTabs">
       ${tenantTabBtn('visibility', 'AI Görünürlük', true)}
       ${tenantTabBtn('seo', 'SEO', false)}
       ${tenantTabBtn('content', 'İçerik', false)}
@@ -4823,26 +4824,26 @@ function coachingPanel(coaching) {
       </div>`
     : '';
 
-  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${factualityPanel(coaching.factuality)}${answerQualityPanel(coaching.answerQuality)}${fanOutPanel(coaching.fanOut)}${contentBriefPanel(coaching.contentBrief)}${personaPanel(coaching.personaCoverage)}<section class="grid lg:grid-cols-[0.95fr_1.05fr] gap-4 mb-6">
-    <div class="glass rounded-2xl p-5">
-      <div class="flex items-start justify-between gap-3 mb-3">
+  return `${sourceGapPanel(coaching.sourceGap)}${offSitePanel(coaching.offSiteStrategy)}${factualityPanel(coaching.factuality)}${answerQualityPanel(coaching.answerQuality)}${fanOutPanel(coaching.fanOut)}${contentBriefPanel(coaching.contentBrief)}${personaPanel(coaching.personaCoverage)}<section class="grid2" style="margin-bottom:18px;">
+    <div class="card">
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px;">
         <div>
-          <div class="text-sm font-semibold text-white">${esc(coaching.diagnosis?.title || 'Neden alıntılanmadınız?')}</div>
-          <div class="text-xs text-gray-500 mt-1">${esc(coaching.diagnosis?.summary || '')}</div>
-          ${coaching.proofPower ? `<div class="text-[10px] text-gray-600 mt-1">Ölçüm gücü: n=${num(coaching.proofPower.currentN)}${coaching.proofPower.mdePct != null ? ` · saptanabilir en küçük fark ≈${num(coaching.proofPower.mdePct)} puan` : ''}${coaching.proofPower.requiredN != null ? ` · 15 puan fark için ~${num(coaching.proofPower.requiredN)} koşu` : ''}${coaching.proofPower.sufficient ? ' (yeterli)' : ''}</div>` : ''}
+          <div class="kicker"><span class="mk"></span> ${esc(coaching.diagnosis?.title || 'Neden alıntılanmadınız?')}</div>
+          <div class="sub" style="margin-top:8px;">${esc(coaching.diagnosis?.summary || '')}</div>
+          ${coaching.proofPower ? `<div class="tiny" style="margin-top:4px;">Ölçüm gücü: n=${num(coaching.proofPower.currentN)}${coaching.proofPower.mdePct != null ? ` · saptanabilir en küçük fark ≈${num(coaching.proofPower.mdePct)} puan` : ''}${coaching.proofPower.requiredN != null ? ` · 15 puan fark için ~${num(coaching.proofPower.requiredN)} koşu` : ''}${coaching.proofPower.sufficient ? ' (yeterli)' : ''}</div>` : ''}
         </div>
-        <span class="text-[11px] rounded bg-white/5 px-2 py-1 text-gray-400 whitespace-nowrap">${esc(confidenceText)}</span>
+        <span class="badge neutral" style="white-space:nowrap;">${esc(confidenceText)}</span>
       </div>
       <div class="space-y-2">${reasonCards}</div>
       ${failingRows}
       ${roiBlock}
       ${funnelSection}
     </div>
-    <div class="glass rounded-2xl p-5">
-      <div class="flex items-start justify-between gap-3 mb-3">
+    <div class="card">
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px;">
         <div>
-          <div class="text-sm font-semibold text-white">Görev listesi</div>
-          <div class="text-xs text-gray-500 mt-1">${actions.length} görev · ${urgentOpen} acil · ${doneInList} tamamlandı${coaching.actionSummary?.pendingNextScan ? ` · ${coaching.actionSummary.pendingNextScan} sonraki taramayı bekliyor` : ''}</div>
+          <div class="kicker"><span class="mk"></span> Görev listesi</div>
+          <div class="sub" style="margin-top:8px;">${actions.length} görev · ${urgentOpen} acil · ${doneInList} tamamlandı${coaching.actionSummary?.pendingNextScan ? ` · ${coaching.actionSummary.pendingNextScan} sonraki taramayı bekliyor` : ''}</div>
         </div>
       </div>
       <div class="space-y-3">${actionCards}</div>
