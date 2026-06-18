@@ -455,7 +455,7 @@ function wizardProgress() {
 
 function onboardingWizardShell() {
   return `
-    <section class="glass rounded-2xl p-5 mb-6">
+    <section class="card mb-6">
       <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
         <div>
           <h2 class="text-sm font-semibold text-white">Onboarding Wizard</h2>
@@ -1178,7 +1178,7 @@ async function renderDashboard() {
       <h1 class="text-xl font-bold text-white">Siteleriniz</h1>
     </div>
     ${onboardingWizardShell()}
-    <details class="glass rounded-2xl p-4 mb-6">
+    <details class="card mb-6">
       <summary class="cursor-pointer text-sm text-gray-300">Toplu ekle (çok site) — ajanslar için</summary>
       <div class="mt-3">
         <div class="text-xs text-gray-500 mb-2">Her satıra bir site adresi (veya CSV) yazın. Her biri ayrı onboarding olarak kuyruğa alınır; plan limitiniz kadar eklenir.</div>
@@ -1235,7 +1235,7 @@ async function renderProfile() {
     <h1 class="text-xl font-bold text-white mt-3 mb-6">Profil</h1>
 
     <div class="grid lg:grid-cols-2 gap-6">
-      <div class="glass rounded-2xl p-5">
+      <div class="card">
         <div class="text-sm font-semibold text-white mb-3">Hesap bilgileri</div>
         <dl class="text-sm">
           ${me.name ? profileRow('Ad Soyad', esc(me.name)) : ''}
@@ -1249,7 +1249,7 @@ async function renderProfile() {
         </dl>
       </div>
 
-      <div class="glass rounded-2xl p-5">
+      <div class="card">
         <div class="text-sm font-semibold text-white mb-3">Parola değiştir</div>
         <form id="changePwForm" class="space-y-3">
           <input name="currentPassword" type="password" autocomplete="current-password" placeholder="Mevcut parola" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
@@ -1261,15 +1261,15 @@ async function renderProfile() {
       </div>
     </div>
 
-    <div class="glass rounded-2xl p-5 mt-6">
+    <div class="card mt-6">
       <div class="text-sm font-semibold text-white mb-2">Oturum güvenliği</div>
       <div class="text-xs text-gray-400 mb-3">Token sızdığından şüpheleniyorsanız tüm cihazlardaki oturumları kapatın (bu cihaz dâhil).</div>
       <button id="profileLogoutAll" class="btn text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-amber-200 px-4 py-2 rounded-lg">Tüm oturumları kapat</button>
     </div>
 
-    <div class="glass rounded-2xl p-5 mt-6" id="twoFaCard"></div>
+    <div class="card mt-6" id="twoFaCard"></div>
 
-    ${me.workspaceId ? `<div class="glass rounded-2xl p-5 mt-6">
+    ${me.workspaceId ? `<div class="card mt-6">
       <div class="text-sm font-semibold text-white mb-2">Ekip / müşteri daveti</div>
       <div class="text-xs text-gray-400 mb-3">Workspace'inize ekip üyesi veya müşteri davet edin. Davet edilen kişi kendi parolasıyla bu workspace'e katılır (CLIENT rolü). Link 7 gün geçerlidir.</div>
       <button id="inviteCreateBtn" class="btn text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-cyan-200 px-4 py-2 rounded-lg">Davet linki oluştur</button>
@@ -1424,7 +1424,7 @@ function billingPackageCard(pkg, { currentPlan, subscription = null }) {
         : (alreadyCovered ? (currentPlan === targetPlan ? 'Mevcut plan' : 'Planınız daha yüksek') : `${targetPlan} aboneliğini başlat`))
     : 'Aboneliği başlat';
   return `
-    <div class="glass rounded-2xl p-5 flex flex-col min-h-[190px]">
+    <div class="card flex flex-col min-h-[190px]">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
           <div class="text-sm font-semibold text-white">${esc(pkg.name)}</div>
@@ -1441,7 +1441,7 @@ function billingPackageCard(pkg, { currentPlan, subscription = null }) {
 function planCard(plan, currentPlan, packages, subscription) {
   if (plan === 'FREE') {
     return `
-      <div class="glass rounded-2xl p-5 min-h-[190px]">
+      <div class="card min-h-[190px]">
         <div class="flex items-start justify-between gap-3 mb-3">
           <div>
             <div class="text-sm font-semibold text-white">FREE</div>
@@ -1561,7 +1561,7 @@ function renderGuide() {
     : '<a href="/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a>';
 
   const card = (title, body) =>
-    `<div class="glass rounded-2xl p-5 mb-5"><div class="text-base font-semibold text-white mb-3">${title}</div><div class="text-sm text-gray-300 space-y-2 leading-relaxed">${body}</div></div>`;
+    `<div class="card mb-5"><div class="text-base font-semibold text-white mb-3">${title}</div><div class="text-sm text-gray-300 space-y-2 leading-relaxed">${body}</div></div>`;
   const step = (n, t, d) =>
     `<div class="flex gap-3 mb-3"><div class="shrink-0 w-7 h-7 rounded-full bg-cyan-500/20 text-cyan-300 text-sm font-bold flex items-center justify-center">${n}</div><div><div class="text-sm font-semibold text-white">${t}</div><div class="text-sm text-gray-400">${d}</div></div></div>`;
 
@@ -1697,7 +1697,7 @@ async function renderBilling() {
         <h2 class="text-sm font-semibold text-white">Fatura bilgileri</h2>
         <span class="text-[11px] text-gray-500">Yalnız ödeme sırasında Iyzico'ya iletilir</span>
       </div>
-      <form id="billingProfileForm" class="glass rounded-2xl p-5 grid md:grid-cols-2 gap-4">
+      <form id="billingProfileForm" class="card grid md:grid-cols-2 gap-4">
         <label class="text-xs text-gray-400">Ad soyad
           <input name="contactName" required autocomplete="name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
         </label>
@@ -1732,15 +1732,15 @@ async function renderBilling() {
     </section>
 
     <section class="grid lg:grid-cols-3 gap-4">
-      <div class="glass rounded-2xl p-5">
+      <div class="card">
         <div class="text-sm font-semibold text-white mb-3">Kullanım geçmişi</div>
         ${usageHistoryRows(data.recentUsage || [])}
       </div>
-      <div class="glass rounded-2xl p-5">
+      <div class="card">
         <div class="text-sm font-semibold text-white mb-3">Kullanım rezervasyonları</div>
         ${reservationRows(data.recentReservations || [])}
       </div>
-      <div class="glass rounded-2xl p-5">
+      <div class="card">
         <div class="text-sm font-semibold text-white mb-3">Ödeme geçmişi</div>
         ${paymentRows(data.recentPayments || [], packages)}
       </div>
@@ -1793,7 +1793,7 @@ function adminStatusBadge(status) {
 }
 
 function adminStat(label, value, hint = '') {
-  return `<div class="glass rounded-2xl p-4">
+  return `<div class="card">
     <div class="text-xs text-gray-500">${esc(label)}</div>
     <div class="text-2xl font-bold text-white mt-1">${esc(value)}</div>
     ${hint ? `<div class="text-[11px] text-gray-600 mt-1">${esc(hint)}</div>` : ''}
@@ -1801,7 +1801,7 @@ function adminStat(label, value, hint = '') {
 }
 
 function adminSection(title, subtitle, content) {
-  return `<section class="glass rounded-2xl p-5">
+  return `<section class="card">
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
       <div>
         <div class="text-sm font-semibold text-white">${esc(title)}</div>
@@ -2350,7 +2350,7 @@ async function loadOperations() {
     if (!operations.length) { el.innerHTML = ''; return; }
     const live = operations.some((o) => o.status === 'PENDING' || o.status === 'ACTIVE');
     el.innerHTML = `
-      <div class="glass rounded-2xl p-5">
+      <div class="card">
         <div class="flex items-center justify-between mb-3">
           <div class="text-sm font-semibold text-white">İşlemler</div>
           <div class="text-xs ${live ? 'text-cyan-300' : 'text-gray-500'}">${live ? '● canlı — güncelleniyor' : 'Son işlemler'}</div>
@@ -2405,7 +2405,7 @@ function portfolioCard(t) {
   if (t.driftWarning) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-amber-300 bg-amber-500/10">⚠️ sorgu seti değişti</span>');
   if (t.hasAlert) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-amber-300 bg-amber-500/10">🔔 uyarı</span>');
   return `
-    <a href="/tenant/${t.slug || t.id}" class="btn glass rounded-2xl p-5 block hover:border-cyan-400/40">
+    <a href="/tenant/${t.slug || t.id}" class="btn card block hover:border-cyan-400/40">
       <div class="flex items-start justify-between gap-2">
         <div class="font-semibold text-white truncate">${esc(t.name)}</div>
         <span class="text-[10px] uppercase tracking-wide text-cyan-300 bg-cyan-500/10 rounded px-2 py-0.5 whitespace-nowrap">${esc(t.businessType || '')}</span>
@@ -2528,7 +2528,7 @@ function visibilityTimelinePanel(timeline) {
   const scoreDelta = latest && previous ? latest.clientScore - previous.clientScore : null;
   const gap = latest ? latest.clientGap : null;
 
-  return `<section class="glass rounded-2xl p-5 mb-6">
+  return `<section class="card mb-6">
     <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 mb-4">
       <div>
         <div class="text-sm font-semibold text-white">AI Visibility Timeline</div>
@@ -2699,7 +2699,7 @@ async function renderQueryManager(id) {
       <h1 class="text-xl font-bold text-white mt-3 mb-1">Takip edilen sorguları yönet</h1>
       <p class="text-sm text-gray-400 mb-5">Bunlar AI motorlarında görünürlüğünü ölçtüğümüz <b>marka-nötr</b> sorgular. Düzenle, sil veya ekle; <b>ağırlık</b> ile bir sorgunun skordaki önemini artır (1 = normal). En fazla ${maxQ} sorgu.</p>
 
-      <div class="glass rounded-2xl p-5 mb-4">
+      <div class="card mb-4">
         <div class="flex items-center gap-2 text-[11px] text-gray-500 mb-2 px-1"><span class="flex-1">Sorgu</span><span class="w-20 text-center">Ağırlık</span><span class="w-8"></span></div>
         <div id="qrows" class="space-y-2">${rows.map(rowHtml).join('')}</div>
         <button id="qadd" type="button" class="btn text-cyan-300 hover:text-cyan-200 text-sm mt-3">+ Sorgu ekle</button>
@@ -2716,7 +2716,7 @@ async function renderQueryManager(id) {
         </div>` : ''}
       </div>
 
-      <div class="glass rounded-2xl p-5">
+      <div class="card">
         <div class="text-sm font-semibold text-white mb-2">Versiyon geçmişi</div>
         ${versions.length ? `<div class="flex flex-wrap gap-2 items-center">
           <select id="qversion" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm">${versionOptions}</select>
@@ -2854,13 +2854,13 @@ function technicalCrawlPanelHtml(s) {
     : '';
   const head = `<div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
       <div>
-        <div class="text-sm font-semibold text-white"><span class="hmk"></span>Teknik SEO taraması</div>
+        <div class="kicker"><span class="mk"></span>Teknik SEO taraması</div>
         <div class="text-xs text-gray-500 mt-1">Kırık link, redirect zinciri ve duplicate içerik. Sitenizi sınırlı + güvenli tarar (ücretsiz).</div>
       </div>
       ${runBtn}
     </div>`;
   if (!latest) {
-    return `<section class="glass rounded-2xl p-5 mb-6 border border-sky-400/15">${head}
+    return `<section class="card mb-6 border border-sky-400/15">${head}
       <div class="text-sm text-gray-400">Henüz tarama yok. "Şimdi tara" ile başlatın.</div>
     </section>`;
   }
@@ -2872,7 +2872,7 @@ function technicalCrawlPanelHtml(s) {
   const list = (items, render) => items.length
     ? `<div class="space-y-1 mt-2">${items.slice(0, 6).map(render).join('')}</div>`
     : '<div class="text-[11px] text-gray-600 mt-1">Yok 👍</div>';
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-sky-400/15">${head}
+  return `<section class="card mb-6 border border-sky-400/15">${head}
     <div class="flex gap-6 mb-3">
       ${stat(broken.length, 'kırık link', 'text-red-300')}
       ${stat(redirects.length, 'redirect', 'text-amber-300')}
@@ -2940,7 +2940,7 @@ function sparkline(points, { w = 88, h = 22 } = {}) {
 function proofLoopWidget(p) {
   if (!p || !Array.isArray(p.steps)) return '';
   const dot = (done) => done ? '<span class="text-emerald-400">●</span>' : '<span class="text-gray-600">○</span>';
-  return `<div class="glass rounded-2xl p-5 mb-4">
+  return `<div class="card mb-4">
     <div class="flex items-center justify-between mb-3">
       <div class="text-sm font-semibold text-white">Kanıta giden yol</div>
       <div class="text-xs text-gray-400">${esc(p.done)}/${esc(p.total)} adım${p.percent === 100 ? ' · tamamlandı 🎉' : ''}</div>
@@ -2970,7 +2970,7 @@ function geoTechPanel(gt) {
   const chip = (ok, label) => `<span class="text-xs ${ok ? 'text-emerald-300' : 'text-rose-300'}">${ok ? '✓' : '✕'} ${esc(label)}</span>`;
   const recs = (gt.recommendations || []).map((r) => `<li class="text-[11px] text-gray-400">→ ${esc(r)}</li>`).join('');
   const badge = gt.grade === 'good' ? 'bg-emerald-500/10 text-emerald-300' : gt.grade === 'warning' ? 'bg-amber-500/10 text-amber-300' : 'bg-rose-500/10 text-rose-300';
-  return `<div class="glass rounded-2xl p-5 mb-6">
+  return `<div class="card mb-6">
     <div class="flex items-center justify-between mb-3">
       <div class="text-sm font-semibold text-white">GEO içerik teknikleri</div>
       <span class="text-xs font-mono rounded px-2 py-1 ${badge}">${esc(gt.score)}/100</span>
@@ -2983,7 +2983,7 @@ function geoTechPanel(gt) {
 
 function engineTrendsPanel(trends) {
   if (!Array.isArray(trends) || !trends.length) return '';
-  return `<div class="glass rounded-2xl p-5 mb-6">
+  return `<div class="card mb-6">
     <div class="text-sm font-semibold text-white mb-3">Motor-bazlı görünürlük trendi</div>
     <div class="grid sm:grid-cols-2 gap-x-6 gap-y-2">
       ${trends.map((t) => `<div class="flex items-center justify-between gap-3 text-sm py-1">
@@ -3102,7 +3102,7 @@ async function renderTenant(id) {
     ${geoTechPanel(tenant.geoTechniques)}
     ${engineTrendsPanel(tenant.engineTrends)}
 
-    <details class="glass rounded-2xl p-5 mb-6">
+    <details class="card mb-6">
       <summary class="cursor-pointer text-sm font-semibold text-white">Marka & otorite bilgileri (zengin schema için)</summary>
       <div class="mt-3 grid sm:grid-cols-2 gap-3">
         <input id="profAuthorName" value="${esc(tenant.authorName || '')}" maxlength="120" placeholder="Yazar/sorumlu adı" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
@@ -3135,14 +3135,14 @@ async function renderTenant(id) {
       <div id="aiTrafficPanel"></div>
       <div id="aiCrawlersPanel"></div>
       ${visibilityTimelinePanel(insights?.timeline)}
-      ${insights?.headline ? `<div class="glass rounded-2xl p-5 mb-6"><div class="text-sm font-semibold text-white mb-1">${esc(insights.headline)}</div><div class="text-sm text-gray-400">${esc(insights.recommendation || '')}</div></div>` : ''}
+      ${insights?.headline ? `<div class="card mb-6"><div class="text-sm font-semibold text-white mb-1">${esc(insights.headline)}</div><div class="text-sm text-gray-400">${esc(insights.recommendation || '')}</div></div>` : ''}
       ${coachingPanel(insights?.coaching)}
       <div class="grid sm:grid-cols-2 gap-4">
-        <div class="glass rounded-2xl p-5">
+        <div class="card">
           <div class="text-sm font-semibold text-white mb-3">Rakipler</div>
           ${compRows}
         </div>
-        <div class="glass rounded-2xl p-5">
+        <div class="card">
           <div class="text-sm font-semibold text-white mb-3">Sinyaller</div>
           <div class="space-y-2 text-sm">
             <div class="flex justify-between gap-3"><span class="text-gray-400">Sektör</span><span class="text-gray-200 text-right">${esc(tenant.sector || '—')}</span></div>
@@ -3371,7 +3371,7 @@ function boostImpactBlock(impact) {
 
 function boostHistoryHtml(runs) {
   if (!runs.length) {
-    return `<div class="glass rounded-2xl p-5 mb-6">
+    return `<div class="card mb-6">
       <div class="text-sm font-semibold text-white">Boost geçmişi</div>
       <div class="text-xs text-gray-500 mt-2">Henüz kaydedilmiş bir Boost çalışması yok.</div>
     </div>`;
@@ -3406,7 +3406,7 @@ function boostHistoryHtml(runs) {
       ${run.verifyNote ? `<div class="mt-2 text-[11px] text-amber-300 bg-amber-500/10 rounded px-2 py-1">${esc(run.verifyNote)}</div>` : ''}
     </div>`;
   }).join('');
-  return `<div class="glass rounded-2xl p-5 mb-6">
+  return `<div class="card mb-6">
     <div class="flex items-center justify-between gap-3 mb-3">
       <div>
         <div class="text-sm font-semibold text-white">Boost geçmişi</div>
@@ -3485,12 +3485,12 @@ const GSC_SEV = {
 function aiTrafficPanelHtml(s) {
   const total = Number(s?.totalHits) || 0;
   const windowDays = s?.windowDays || 30;  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
-      <div class="text-sm font-semibold text-white"><span class="hmk"></span>AI'dan gelen trafik<span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
+      <div class="kicker"><span class="mk"></span>AI'dan gelen trafik<span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
       ${total && s?.lastHitAt ? `<span class="text-[11px] text-gray-500">son ziyaret: ${dateTR(s.lastHitAt)}</span>` : ''}
     </div>`;
 
   if (!total) {
-    return `<div class="glass rounded-2xl p-5 mb-6 border border-violet-400/20">
+    return `<div class="card mb-6 border border-violet-400/20">
       ${head}
       <div class="text-sm text-gray-400">Henüz AI motorlarından (ChatGPT, Perplexity, Gemini…) ölçülen ziyaret yok.</div>
       <div class="text-[11px] text-gray-600 mt-1">Injector (WordPress eklentisi / Cloudflare Worker) kuruluysa, biri sizi bir AI motorunda bulup sitenize tıkladığında ziyaret burada görünür. Bu, "GEO bana ziyaretçi getiriyor mu?" sorusunun doğrudan kanıtıdır.</div>
@@ -3536,7 +3536,7 @@ function aiTrafficPanelHtml(s) {
         <div class="text-[10px] text-gray-600 mt-1">Form/arama/e-posta dönüşümlerine varsayım birim değer; satın alma gerçek tutarı. Kendi ortalama müşteri/lead değerinle düzelt.</div>
       </div>` : '';
   const convBlock = convTotal ? `<div class="mt-4 pt-4 border-t border-white/5">
-      <div class="text-xs font-semibold text-emerald-300 mb-2"><span class="hmk"></span>AI'dan gelen dönüşümler${conv.lastAt ? `<span class="text-[11px] text-gray-500 font-normal">· son: ${dateTR(conv.lastAt)}</span>` : ''}</div>
+      <div class="kicker" style="margin-bottom:8px;"><span class="mk"></span>AI'dan gelen dönüşümler${conv.lastAt ? `<span class="text-[11px] text-gray-500 font-normal">· son: ${dateTR(conv.lastAt)}</span>` : ''}</div>
       <div class="flex flex-wrap gap-5 mb-3">
         <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Dönüşüm</div><div class="text-2xl font-bold text-emerald-200">${num(convTotal)}</div></div>
         <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Gelir</div><div class="text-2xl font-bold text-emerald-200">${valueStr}</div></div>
@@ -3547,7 +3547,7 @@ function aiTrafficPanelHtml(s) {
       <div class="text-[10px] text-gray-600 mt-2">AI motorundan gelen ziyaretçinin form/arama/e-posta/satın alma yapması — oturum içi atıfla AI'a bağlandı. AI trafiği klasik aramadan belirgin yüksek dönüşür.</div>
     </div>` : '';
 
-  return `<div class="glass rounded-2xl p-5 mb-6 border border-violet-400/20">
+  return `<div class="card mb-6 border border-violet-400/20">
     ${head}
     <div class="flex items-end gap-4 flex-wrap mb-4">
       <div>
@@ -3604,7 +3604,7 @@ function sectorBenchmarkPanelHtml(s) {
   const c = s.comparison || {};
   if (!c.available) {
     if (!s.sector) return '';
-    return `<section class="glass rounded-2xl p-4 mb-6 border border-white/10">
+    return `<section class="card mb-6 border border-white/10">
       <div class="text-sm font-semibold text-white">Sektör kıyası</div>
       <div class="text-xs text-gray-500 mt-1">"${esc(s.sector)}" için yeterli anonim veri yok (en az ${num(s.minSample)} marka gerekir). Müşteri tabanı büyüdükçe otomatik açılır.</div>
     </section>`;
@@ -3612,7 +3612,7 @@ function sectorBenchmarkPanelHtml(s) {
   const cls = c.standing === 'above' ? 'text-emerald-300' : c.standing === 'below' ? 'text-rose-300' : 'text-amber-300';
   const word = c.standing === 'above' ? 'üstündesin' : c.standing === 'below' ? 'altındasın' : 'civarındasın';
   const deltaTxt = c.delta > 0 ? `+${num(c.delta)} puan ` : c.delta < 0 ? `${num(c.delta)} puan ` : '';
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-violet-400/15">
+  return `<section class="card mb-6 border border-violet-400/15">
     <div class="text-sm font-semibold text-white mb-1">Sektör kıyası <span class="text-[11px] text-gray-500 font-normal">· "${esc(c.sector)}" (anonim, ${num(c.sampleSize)} marka)</span></div>
     <div class="flex flex-wrap items-end gap-6 mt-2">
       <div><div class="text-[11px] text-gray-500 uppercase tracking-wide">Sen</div><div class="text-2xl font-bold ${cls}">%${num(c.tenantScore)}</div></div>
@@ -3648,7 +3648,7 @@ function holdoutPanelHtml(s) {
     : v === 'trend'
       ? `Boost'lanan sorgular arttı (+${num(s.treatmentDeltaPct)}) ama kontrol grubu da arttı (+${num(s.controlDeltaPct)}); fark sadece ${num(did)} puan → boost etkisi izole edilemiyor (dürüst).`
       : `Boost'lanan +${num(s.treatmentDeltaPct)} puan, kontrol +${num(s.controlDeltaPct)} puan.`;
-  return `<section class="glass rounded-2xl p-5 mb-6 border ${meta[2]}">
+  return `<section class="card mb-6 border ${meta[2]}">
     <div class="flex items-start justify-between gap-3 mb-1">
       <div>
         <div class="text-sm font-semibold ${meta[0] && v === 'causal' ? 'text-emerald-200' : 'text-white'}">Holdout / kontrol grubu <span class="text-[11px] text-gray-500 font-normal">· nedensellik (diff-in-diff)</span></div>
@@ -3679,12 +3679,12 @@ const CRAWLER_CATEGORY_TR = {
 function aiCrawlersPanelHtml(s) {
   const total = Number(s?.totalHits) || 0;
   const windowDays = s?.windowDays || 30;  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
-      <div class="text-sm font-semibold text-white"><span class="hmk"></span>AI tarayıcıları<span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
+      <div class="kicker"><span class="mk"></span>AI tarayıcıları<span class="text-[11px] text-gray-500">· son ${windowDays} gün</span></div>
       ${total && s?.lastHitAt ? `<span class="text-[11px] text-gray-500">son tarama: ${dateTR(s.lastHitAt)}</span>` : ''}
     </div>`;
 
   if (!total) {
-    return `<div class="glass rounded-2xl p-5 mb-6 border border-cyan-400/20">
+    return `<div class="card mb-6 border border-cyan-400/20">
       ${head}
       <div class="text-sm text-gray-400">Henüz ölçülen AI tarayıcı (GPTBot, ClaudeBot, PerplexityBot…) çekimi yok.</div>
       <div class="text-[11px] text-gray-600 mt-1">WordPress eklentisi v1.7.0+ kuruluysa, bir AI botu sitenizi taradığında burada görünür. Tarama, atıf ve trafiğin ÖNCÜ göstergesidir: tarama → indeksleme → atıf/ziyaret.</div>
@@ -3734,7 +3734,7 @@ function aiCrawlersPanelHtml(s) {
       <div class="space-y-1">${adv.options.map((o) => `<div class="text-[11px]"><span class="text-cyan-300">${esc(o.label)}:</span> <span class="text-gray-500">${esc(o.text)}</span></div>`).join('')}</div>
     </div>` : '';
 
-  return `<div class="glass rounded-2xl p-5 mb-6 border border-cyan-400/20">
+  return `<div class="card mb-6 border border-cyan-400/20">
     ${head}
     <div class="flex items-end gap-4 flex-wrap mb-4">
       <div>
@@ -3791,7 +3791,7 @@ function gscPanelHtml(s) {
     </div>`;
 
   if (!s?.connected) {
-    return `<div class="glass rounded-2xl p-5 mb-6">
+    return `<div class="card mb-6">
       ${head}
       <div class="text-sm text-gray-400 mb-3">${esc(signal.detail || 'Search Console’u bağlayarak sayfalarının Google’da indexlenip indexlenmediğini gör — index dışı sayfa AI tarafından da alıntılanamaz.')}</div>
       ${s?.lastError ? `<div class="text-xs text-amber-300 bg-amber-500/10 rounded-lg px-3 py-2 mb-3">${esc(s.lastError)}</div>` : ''}
@@ -3801,7 +3801,7 @@ function gscPanelHtml(s) {
 
   const indexed = summary ? `${summary.indexed}/${summary.checked} sayfa indexli` : 'Henüz senkronlanmadı';
   const problems = Array.isArray(summary?.problems) ? summary.problems : [];
-  return `<div class="glass rounded-2xl p-5 mb-6">
+  return `<div class="card mb-6">
     ${head}
     ${signal.detail ? `<div class="rounded-xl border px-3 py-2 mb-3 ${sev}"><div class="text-sm">${esc(signal.detail)}</div></div>` : ''}
     <div class="flex flex-wrap items-center gap-2 text-xs text-gray-400 mb-3">
@@ -3895,14 +3895,14 @@ function serpRankPanelHtml(s) {
     : '';
   const head = `<div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
       <div>
-        <div class="text-sm font-semibold text-white"><span class="hmk"></span>SERP rank<span class="text-[11px] text-gray-500">· Google sıralaması</span></div>
+        <div class="kicker"><span class="mk"></span>SERP rank<span class="text-[11px] text-gray-500">· Google sıralaması</span></div>
         <div class="text-xs text-gray-500 mt-1">Hedef (marka-nötr) sorgularda Google'da kaçıncı sıradasınız. GSC göründüğünüz sorgulara, bu rank almak istediğiniz sorgulara bakar.</div>
       </div>
       ${trackBtn}
     </div>`;
 
   if (!latest) {
-    return `<section class="glass rounded-2xl p-5 mb-6 border border-sky-400/15">
+    return `<section class="card mb-6 border border-sky-400/15">
       ${head}
       <div class="text-sm text-gray-400">${configured ? 'Henüz ölçüm yok. "Şimdi ölç" ile başlatın (her sorgu bir SerpApi araması harcar).' : 'SerpApi yapılandırılmamış.'}</div>
     </section>`;
@@ -3924,7 +3924,7 @@ function serpRankPanelHtml(s) {
     }).join('');
   const avg = (typeof latest.avgPosition === 'number') ? latest.avgPosition : null;
 
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-sky-400/15">
+  return `<section class="card mb-6 border border-sky-400/15">
     ${head}
     <div class="flex items-end gap-4 flex-wrap mb-3">
       <div>
@@ -3988,8 +3988,8 @@ function competitorSeoPanelHtml(data) {
       ${isAdmin ? '<div class="text-[10px] text-gray-600 mt-1.5">Rakip taraması ağırdır (≤12 sayfa); tek tek tetiklenir.</div>' : ''}
     </div>` : '';
 
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-fuchsia-400/20">
-    <div class="text-sm font-semibold text-white mb-1"><span class="hmk"></span>Rakip karşılaştırması<span class="text-[11px] text-gray-500">· teknik + sıralama</span></div>
+  return `<section class="card mb-6 border border-fuchsia-400/20">
+    <div class="kicker" style="margin-bottom:6px;"><span class="mk"></span>Rakip karşılaştırması<span class="text-[11px] text-gray-500">· teknik + sıralama</span></div>
     <div class="text-xs text-gray-500 mb-3">Rakip sitelerinin on-page SEO skoru, Google sıralaması ve teknik sağlığı yan yana. (AI görünürlük karşılaştırması "AI Görünürlük" sekmesindeki rakip farkında.)</div>
     ${onPageRows ? `<div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">On-page SEO skoru (0-100)</div><div>${onPageRows}</div>` : ''}
     ${serpRows}
@@ -4044,7 +4044,7 @@ function entityAuditPanelHtml(s) {
   const gradeColor = s.grade === 'good' ? 'text-emerald-300' : s.grade === 'warning' ? 'text-amber-300' : 'text-rose-300';
   const recs = Array.isArray(s.recommendations) ? s.recommendations : [];
   const wd = s.wikidata;
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-fuchsia-400/15">
+  return `<section class="card mb-6 border border-fuchsia-400/15">
     <div class="flex items-start justify-between gap-3 mb-2">
       <div>
         <div class="text-sm font-semibold text-white">Entity / otorite hazırlığı</div>
@@ -4074,12 +4074,12 @@ function robotsAuditPanelHtml(s) {
   if (!s || s.skipped || s.robotsFound === undefined) return '';
   const issue = s.hasIssue;
   if (!s.robotsFound) {
-    return `<section class="glass rounded-2xl p-4 mb-6 border border-emerald-400/15">
+    return `<section class="card mb-6 border border-emerald-400/15">
       <div class="text-sm font-semibold text-white">robots.txt — AI erişimi <span class="text-emerald-300 text-[11px]">✓ açık</span></div>
       <div class="text-xs text-gray-500 mt-1">robots.txt yok/boş → tüm AI botlarına açık (sorun yok).</div>
     </section>`;
   }
-  return `<section class="glass rounded-2xl p-5 mb-6 border ${issue ? 'border-rose-400/25' : 'border-emerald-400/15'}">
+  return `<section class="card mb-6 border ${issue ? 'border-rose-400/25' : 'border-emerald-400/15'}">
     <div class="flex items-start justify-between gap-3 mb-1">
       <div>
         <div class="text-sm font-semibold ${issue ? 'text-rose-200' : 'text-white'}">robots.txt — AI erişimi ${issue ? '⚠️ engel var' : '✓ açık'}</div>
@@ -4116,7 +4116,7 @@ function directoryPresencePanelHtml(s) {
     <div class="text-[11px] text-emerald-300/90 mt-1">➜ ${esc(r.action)}</div>
   </div>`).join('');
   const grid = s.directories.map((d) => `<div class="flex items-center justify-between gap-2 text-sm py-1 border-b border-white/5 last:border-0"><span class="text-gray-300 truncate">${esc(d.label)}</span>${chip(d.status)}</div>`).join('');
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-violet-400/15">
+  return `<section class="card mb-6 border border-violet-400/15">
     <div class="flex items-start justify-between gap-3 mb-2">
       <div>
         <div class="text-sm font-semibold text-white">3. taraf otorite dizinleri</div>
@@ -4159,7 +4159,7 @@ function measurementCoveragePanel(measurement) {
   const status = measurement.complete
     ? '<span class="text-emerald-300">Tam kapsamlı ölçüm</span>'
     : '<span class="text-amber-300">Eksik ölçüm — genel yüzde yayınlanmadı</span>';
-  return `<div class="glass rounded-2xl p-4 mb-6 border border-white/5">
+  return `<div class="card mb-6 border border-white/5">
     <div class="flex items-center justify-between gap-3 mb-2">
       <div class="text-xs font-semibold text-white">AI motoru ölçüm kapsamı</div>
       <div class="text-[11px]">${status}</div>
@@ -4312,7 +4312,7 @@ function sourceGapPanel(sourceGap) {
     opaque: 'Yönlendirmeli kaynak',
   };
 
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-violet-400/15">
+  return `<section class="card mb-6 border border-violet-400/15">
     <div class="flex items-start justify-between gap-3 mb-4">
       <div>
         <div class="text-sm font-semibold text-white">Alıntı kaynakları</div>
@@ -4355,7 +4355,7 @@ function offSitePanel(strategy) {
     : p >= 4 ? ['text-amber-300 bg-amber-500/10', 'Orta-yüksek']
       : p >= 3 ? ['text-cyan-300 bg-cyan-500/10', 'Orta'] : ['text-gray-300 bg-white/5', 'Düşük']);
   const emoji = { reddit: '👽', wikipedia: '📚', news: '📰', qa: '❓', youtube: '▶️', review: '⭐', directory: '🗂️', social: '🔗', competitor: '🏁', other: '•' };
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-emerald-400/15">
+  return `<section class="card mb-6 border border-emerald-400/15">
     <div class="flex items-start justify-between gap-3 mb-1">
       <div>
         <div class="text-sm font-semibold text-white">Off-site GEO oyun kitabı</div>
@@ -4388,7 +4388,7 @@ function personaPanel(p) {
   if (!p || !Array.isArray(p.personas) || !p.personas.length) return '';
   const pct = p.total ? Math.round((p.coveredCount / p.total) * 100) : 0;
   const badge = pct >= 60 ? 'bg-emerald-500/10 text-emerald-300' : pct >= 30 ? 'bg-amber-500/10 text-amber-300' : 'bg-rose-500/10 text-rose-300';
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-violet-400/15">
+  return `<section class="card mb-6 border border-violet-400/15">
     <div class="flex items-start justify-between gap-3 mb-2">
       <div>
         <div class="text-sm font-semibold text-white">Persona kapsaması <span class="text-[11px] text-gray-500 font-normal">· alıcı-zihniyeti</span></div>
@@ -4408,7 +4408,7 @@ function personaPanel(p) {
 // G3 — içerik brief'i: fan-out'tan üretilmiş yazılacak sayfa iskeleti (H2'ler + durum).
 function contentBriefPanel(b) {
   if (!b || !Array.isArray(b.sections) || !b.sections.length) return '';
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-cyan-400/15">
+  return `<section class="card mb-6 border border-cyan-400/15">
     <div class="text-sm font-semibold text-white mb-1">İçerik brief'i <span class="text-[11px] text-gray-500 font-normal">· yazılacak sayfa iskeleti</span></div>
     <div class="text-xs text-gray-500 mb-3">${esc(b.pillarTitle)} <span class="text-gray-600">· ${num(b.coveredCount)}/${num(b.total)} bölüm mevcut</span></div>
     <div class="space-y-1.5">
@@ -4427,7 +4427,7 @@ function fanOutPanel(fo) {
   if (!fo || !Array.isArray(fo.fanOut) || !fo.fanOut.length) return '';
   const pct = Math.round((Number(fo.coverageRate) || 0) * 100);
   const badge = pct >= 60 ? 'bg-emerald-500/10 text-emerald-300' : pct >= 30 ? 'bg-amber-500/10 text-amber-300' : 'bg-rose-500/10 text-rose-300';
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-sky-400/15">
+  return `<section class="card mb-6 border border-sky-400/15">
     <div class="flex items-start justify-between gap-3 mb-2">
       <div>
         <div class="text-sm font-semibold text-white">Alt-soru kapsaması <span class="text-[11px] text-gray-500 font-normal">· query fan-out</span></div>
@@ -4450,7 +4450,7 @@ function factualityPanel(f) {
   if (!f || !f.measuredRuns) return '';
   const flagged = f.flaggedRuns > 0;
   const types = Array.isArray(f.flagTypes) ? f.flagTypes : [];
-  return `<section class="glass rounded-2xl p-5 mb-6 border ${flagged ? 'border-rose-400/25' : 'border-emerald-400/15'}">
+  return `<section class="card mb-6 border ${flagged ? 'border-rose-400/25' : 'border-emerald-400/15'}">
     <div class="flex items-start justify-between gap-3 mb-1">
       <div>
         <div class="text-sm font-semibold ${flagged ? 'text-rose-200' : 'text-white'}">${flagged ? '⚠️ AI seni yanlış anlatıyor olabilir' : '✓ Olgusal tutarsızlık bulunamadı'}</div>
@@ -4473,7 +4473,7 @@ function answerQualityPanel(aq) {
   if (aq.avgPosition == null && !total) return '';
   const sentLabel = { positive: 'Olumlu', neutral: 'Nötr', negative: 'Olumsuz' };
   const sentColor = { positive: 'text-emerald-300', neutral: 'text-gray-400', negative: 'text-rose-300' };
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-cyan-400/15">
+  return `<section class="card mb-6 border border-cyan-400/15">
     <div class="text-sm font-semibold text-white mb-1">Yanıt kalitesi <span class="text-[11px] text-gray-500 font-normal">· nasıl anlatılıyorsun (tahmini)</span></div>
     <div class="text-xs text-gray-500 mb-3">AI yanıtlarında "var/yok"un ötesi: kaçıncı sırada anılıyorsun + çevrendeki dil olumlu mu.</div>
     <div class="flex flex-wrap gap-6">
@@ -4498,10 +4498,10 @@ function answerQualityPanel(aq) {
 function freshnessPanel(fresh) {
   const items = Array.isArray(fresh?.items) ? fresh.items : [];
   if (!items.length) return '';
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-amber-400/20">
+  return `<section class="card mb-6 border border-amber-400/20">
     <div class="flex items-start justify-between gap-3 mb-2">
       <div>
-        <div class="text-sm font-semibold text-amber-200"><span class="hmk"></span>İçerik tazeliği</div>
+        <div class="kicker"><span class="mk"></span>İçerik tazeliği</div>
         <div class="text-xs text-gray-500 mt-1">${num(fresh.staleDays)}+ gündür güncellenmemiş yayınlar. Çeyrekte güncellenmeyen sayfalar AI alıntısını ~3× hızlı kaybeder — güncel bilgiyle yenileyin (tarih + yeni veri, uydurmadan).</div>
       </div>
       <span class="text-[11px] rounded bg-amber-500/10 text-amber-300 px-2 py-1 whitespace-nowrap">${num(fresh.staleCount)} sayfa</span>
@@ -4574,7 +4574,7 @@ function contentDraftPanel(contentDrafts) {
     </article>`;
   }).join('');
 
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-cyan-400/15">
+  return `<section class="card mb-6 border border-cyan-400/15">
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
       <div>
         <div class="text-sm font-semibold text-white">Gerçek website içerik taslakları</div>
@@ -4709,10 +4709,10 @@ function googleOpportunityPanel(opp) {
       <span class="text-emerald-300">+${Math.round(o.potentialClicks)} tık?</span>
     </span>
   </div>`).join('');
-  return `<section class="glass rounded-2xl p-5 mb-6 border border-amber-400/20">
+  return `<section class="card mb-6 border border-amber-400/20">
     <div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
       <div>
-        <div class="text-sm font-semibold text-white"><span class="hmk"></span>CTR fırsat radarı<span class="text-[11px] text-gray-500">· Google Search Console</span></div>
+        <div class="kicker"><span class="mk"></span>CTR fırsat radarı<span class="text-[11px] text-gray-500">· Google Search Console</span></div>
         <div class="text-xs text-gray-500 mt-1">Zaten ilk sayfada sıradasınız ama beklenenin altında tıklanıyorsunuz — başlık/snippet/schema ile hızlı kazanım.</div>
       </div>
       <span class="text-[11px] rounded bg-amber-500/10 text-amber-300 px-2 py-1 whitespace-nowrap">~${totalPot} potansiyel ek tıklama</span>
@@ -4862,7 +4862,7 @@ function assetBadge(assets) {
 function injectorSetupPanel(tenant, assets) {
   if (!tenant.planAccess?.injectorAllowed) {
     return `
-      <section class="glass rounded-2xl p-5 mt-6 border border-amber-400/20" id="injectorSetup">
+      <section class="card mt-6 border border-amber-400/20" id="injectorSetup">
         <div class="text-sm font-semibold text-white">Injector kurulumu</div>
         <div class="text-sm text-gray-400 mt-2">Injector dosyaları ve edge anahtarları FREE planda kullanılamaz. Kurulum için PRO veya AGENCY aboneliğine geçin.</div>
         <a href="/billing" class="btn inline-flex mt-4 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-lg px-4 py-2 text-sm">Planları görüntüle</a>
@@ -4870,7 +4870,7 @@ function injectorSetupPanel(tenant, assets) {
   }
   const badge = assetBadge(assets);
   return `
-    <section class="glass rounded-2xl p-5 mt-6" id="injectorSetup">
+    <section class="card mt-6" id="injectorSetup">
       <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
         <div>
           <div class="text-sm font-semibold text-white">Injector kurulumu</div>
@@ -5335,7 +5335,7 @@ function aiSetupPromptBox(tab, tenant) {
     <div class="mt-3 rounded-xl border border-violet-400/20 bg-violet-500/[0.06] p-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <div class="text-sm font-semibold text-violet-200"><span class="hmk"></span>AI asistanına kurdur</div>
+          <div class="kicker"><span class="mk"></span>AI asistanına kurdur</div>
           <div class="text-[11px] text-gray-400 mt-1">Bu hazır Türkçe promptu Claude, Cursor veya ChatGPT'ye yapıştırın; kurulumu adım adım sizin için yapsın.</div>
         </div>
         <button type="button" class="btn shrink-0 rounded-lg border border-violet-400/30 bg-violet-500/15 px-3 py-2 text-[11px] text-violet-200 hover:bg-violet-500/25" data-copy-value="${esc(prompt)}">Promptu kopyala</button>
