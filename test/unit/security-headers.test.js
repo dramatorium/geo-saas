@@ -27,14 +27,18 @@ test('securityHeaders: clickjacking + nosniff + HSTS + referrer; CSP alt-küme; 
   assert.equal(res.getHeader('x-content-type-options'), 'nosniff'); // MIME sniffing
   assert.ok(res.getHeader('strict-transport-security'), 'HSTS set olmalı');
   assert.match(String(res.getHeader('referrer-policy') || ''), /no-referrer/);
-  // CSP — güvenli alt-küme aktif: base-uri/object-src/frame-ancestors/form-action.
-  // script-src/style-src/default-src BİLİNÇLİ tanımsız (Tailwind Play CDN paneli kırmasın).
+  // CSP — SIKILAŞTIRILMIŞ: Tailwind statik derlemeye + inline script'ler harici dosyalara
+  // taşındı → katı script-src 'self' (inline/eval/dış-origin bloklu) mümkün.
   const csp = String(res.getHeader('content-security-policy') || '');
   assert.ok(csp, 'CSP başlığı set olmalı');
   assert.match(csp, /base-uri 'self'/);
   assert.match(csp, /object-src 'none'/);
   assert.match(csp, /frame-ancestors 'self'/);
   assert.match(csp, /form-action 'self'/);
-  assert.doesNotMatch(csp, /script-src/, 'script-src kısıtlanmamalı (panel kırılır)');
-  assert.doesNotMatch(csp, /default-src/, 'default-src konmamalı');
+  assert.match(csp, /script-src 'self'/, 'script-src self ile kısıtlı (inline/eval/dış-origin bloklu)');
+  assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/, 'script-src unsafe-inline İÇERMEMELİ (XSS koruması)');
+  assert.doesNotMatch(csp, /script-src[^;]*unsafe-eval/, 'script-src unsafe-eval İÇERMEMELİ');
+  assert.match(csp, /style-src 'self' 'unsafe-inline'/, 'style-src inline stiller için (düşük risk)');
+  assert.match(csp, /font-src 'self'/);
+  assert.doesNotMatch(csp, /default-src/, 'default-src konmamalı (img/connect kısıtsız)');
 });

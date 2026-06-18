@@ -7,29 +7,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      (() => {
-        try {
-          const saved = localStorage.getItem('geo_theme');
-          // Marka dili light'a hizalandı (landing ile tutarlı); kayıtlı tercih korunur.
-          const theme = saved || 'light';
-          document.documentElement.dataset.theme = theme;
-          document.documentElement.classList.toggle('dark', theme === 'dark');
-        } catch {
-          document.documentElement.dataset.theme = 'light';
-        }
-      })();
-
-      tailwind.config = {
-        theme: {
-          extend: {
-            colors: { ink: '#0a0a0f', panel: '#13131c' },
-            fontFamily: { sans: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Inter', 'system-ui', 'sans-serif'], mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'] },
-          },
-        },
-      };
-    </script>
+    <!-- Tailwind: Play CDN yerine STATİK derlenmiş CSS (CSP script-src 'self'). Yeniden: npm run build:css -->
+    <link rel="stylesheet" href="/tailwind.css" />
+    <!-- Tema başlatma render'dan önce (flash önler); CSP için harici script. -->
+    <script src="/theme-init.js"></script>
     <style>
       /* ───────── PANEL TASARIM SİSTEMİ (landing/prototype-panel ile uyumlu) ─────────
          Varsayilan = LIGHT (marka dili). Eski markup icin takma adlar (--app-bg, --glass-bg) korunur.
@@ -61,7 +42,9 @@
           radial-gradient(900px 480px at 82% -8%, var(--accent-soft), transparent),
           var(--page);
         color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', Inter, 'Helvetica Neue', Arial, sans-serif;
         font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
       }
 
       /* ── Yüzeyler ── */

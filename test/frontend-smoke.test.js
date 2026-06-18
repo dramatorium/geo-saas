@@ -31,6 +31,20 @@ test('app.html is a Turkish document loading app.js as an ES module', () => {
   assert.match(html, /<script[^>]*src="\/app\.js"[^>]*type="module"/, 'app.js must load as a module');
 });
 
+test('Tailwind Play CDN kaldırıldı → statik derleme (CSP script-src self için)', () => {
+  // CSP'yi sıkmak için (middleware/securityHeaders.js script-src 'self') her iki kabuk da
+  // runtime-eval'li Play CDN yerine derlenmiş /tailwind.css yüklemeli; inline script kalmamalı.
+  const html = readFileSync(htmlPath, 'utf8');
+  const landing = readFileSync(landingPath, 'utf8');
+  for (const [name, src] of [['app.html', html], ['index.html', landing]]) {
+    assert.doesNotMatch(src, /cdn\.tailwindcss\.com/, `${name} Tailwind Play CDN yüklememeli`);
+    assert.match(src, /href="\/tailwind\.css"/, `${name} statik derlenmiş CSS'i bağlamalı`);
+    // Çıplak <script> = inline çalıştırılabilir kod (CSP'de bloklu). JSON-LD (<script type=…>)
+    // ve harici (<script src=…>) bunu tetiklemez; yalnız eski inline blok eşleşir.
+    assert.doesNotMatch(src, /<script>/, `${name} çıplak inline <script> içermemeli (CSP script-src 'self')`);
+  }
+});
+
 test('app.js parses without syntax errors (node --check)', () => {
   // node --check parses without executing, so browser globals are irrelevant.
   assert.doesNotThrow(() => execFileSync(process.execPath, ['--check', jsPath], { stdio: 'pipe' }));
@@ -116,12 +130,12 @@ test('onboarding offers a broad sector catalog while allowing custom sectors', (
 
 test('public audit renders an on-page SEO checklist from the /api/audit seo block', () => {
   const landing = readFileSync(landingPath, 'utf8');
-  const server = readFileSync(serverPath, 'utf8'); // unused-safe noop ref kept consistent
-  void server;
+  const landingJs = readFileSync(path.join(ROOT, 'public', 'landing.js'), 'utf8');
   assert.match(landing, /On-page SEO denetimi/, 'landing must render the SEO audit block');
   assert.match(landing, /id="seo-block"/);
-  assert.match(landing, /function renderSeo\(seo\)/);
-  assert.match(landing, /renderSeo\(data\.seo\)/, 'audit response seo block must be rendered');
+  // Audit script'i CSP script-src 'self' için inline'dan landing.js'e taşındı.
+  assert.match(landingJs, /function renderSeo\(seo\)/);
+  assert.match(landingJs, /renderSeo\(data\.seo\)/, 'audit response seo block must be rendered');
 });
 
 test('paid WordPress injector download serves the tracked, deployed zip (not the gitignored stale copy)', () => {

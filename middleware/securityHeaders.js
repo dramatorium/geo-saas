@@ -8,17 +8,22 @@
  *   - Referrer-Policy: no-referrer
  *   - X-Powered-By kaldırılır (bilgi sızıntısı), COOP/CORP same-origin, vb.
  *
- * CSP — GÜVENLİ ALT-KÜME (useDefaults:false): yalnız script/style YÜRÜTMESİNE
- * dokunmayan ama gerçek değer katan yönergeleri zorlarız:
+ * CSP — SIKILAŞTIRILMIŞ (useDefaults:false). Tailwind Play CDN STATİK derlemeye
+ * taşındı (npm run build:css → /tailwind.css) ve TÜM inline <script>'ler harici
+ * dosyalara alındı (theme-init.js / landing.js / app.js) → artık katı script-src
+ * mümkün:
+ *   - script-src 'self'    → SADECE same-origin script; inline/eval/dış-origin BLOKLU
+ *                            (enjekte <script> / eval XSS vektörü kapanır — gerçek kazanç)
+ *   - style-src 'self' 'unsafe-inline' + fonts.googleapis.com → inline <style>/style=
+ *     attribute'ları (57+ kullanım) JS çalıştıramaz → düşük risk; Google Fonts CSS izinli
+ *   - font-src 'self' fonts.gstatic.com → font dosyaları
  *   - base-uri 'self'      → enjekte <base href> ile XSS eskalasyonu engellenir
  *   - object-src 'none'    → <object>/<embed>/Flash eklenti vektörü kapatılır
  *   - frame-ancestors 'self' → clickjacking (X-Frame-Options'ın CSP karşılığı)
  *   - form-action 'self'   → enjekte <form> ile dış-origin kimlik sızıntısı engellenir
- * script-src/style-src BİLİNÇLİ olarak TANIMSIZ (kısıtsız): panel Tailwind Play
- * CDN'i kullanıyor → runtime'da CSS derlemek için 'unsafe-eval' + inline
- * <script>/<style> gerekir. Katı CSP paneli kırar; gevşek (unsafe-*) CSP ise
- * XSS koruması sağlamaz (güvenlik tiyatrosu). Tam script-CSP için frontend'in
- * build/nonce'a taşınması gerekir → ayrı iş. Bu alt-küme hiçbir şeyi kırmaz.
+ * default-src BİLİNÇLİ TANIMSIZ: belirtilmeyen yönergeler (img/connect/media)
+ * kısıtsız kalsın → mevcut davranış (GA4 köprüsü, dış görseller vb.) bozulmaz.
+ * JSON-LD (<script type="application/ld+json">) veri bloğudur → script-src'den muaf.
  */
 
 import helmet from 'helmet';
@@ -27,10 +32,12 @@ export const securityHeaders = helmet({
   contentSecurityPolicy: {
     useDefaults: false,
     directives: {
-      // default-src/script-src/style-src BİLİNÇLİ tanımsız (Tailwind Play CDN +
-      // inline script/style kırılmasın). Symbol ile helmet'e "default-src'yi
-      // bilerek koymuyorum" denir (aksi halde helmet boot'ta hata fırlatır).
+      // default-src BİLİNÇLİ tanımsız (img/connect/media kısıtsız kalsın → kırılma yok).
+      // Symbol ile helmet'e "default-src'yi bilerek koymuyorum" denir.
       'default-src': helmet.contentSecurityPolicy.dangerouslyDisableDefaultSrc,
+      'script-src': ["'self'"],
+      'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      'font-src': ["'self'", 'https://fonts.gstatic.com'],
       'base-uri': ["'self'"],
       'object-src': ["'none'"],
       'frame-ancestors': ["'self'"],

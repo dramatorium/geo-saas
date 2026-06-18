@@ -18,6 +18,10 @@ RUN npm ci
 COPY . .
 RUN npx prisma generate
 
+# Tailwind statik CSS derle (Play CDN yerine → CSP script-src 'self'). tailwindcss
+# devDependency, npm ci ile (NODE_ENV=production'dan ÖNCE) kuruldu → burada erişilebilir.
+RUN npm run build:css
+
 # Non-root çalıştırma: node:24-slim'de hazır 'node' (uid 1000) kullanıcısı var.
 # /app sahipliğini ona devret — runtime'da config/mockStore.json yazımı ve
 # açılışta `npx prisma migrate deploy` (node_modules/.bin) için gerekli.
