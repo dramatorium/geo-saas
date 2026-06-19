@@ -1016,6 +1016,30 @@
       .tenant-panel-stack > .grid2 { margin-bottom: 0 !important; }
       .tenant-panel-stack .card + .card { margin-top: 0; }
 
+      /* Tenant detay: sol sidebar gezinme (yatay sekme yerine) — bölümler tek tek gösterilir. */
+      .tenant-shell { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 26px; align-items: start; margin-top: 6px; }
+      .tenant-sidebar { position: sticky; top: 76px; align-self: start; display: flex; flex-direction: column; gap: 13px; }
+      .tenant-nav-score { border: 1px solid var(--hair); border-radius: 14px; background: var(--card); padding: 13px 15px; box-shadow: 0 6px 18px rgba(22, 32, 25, .05); }
+      .tenant-nav-score .l { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); font-weight: 600; }
+      .tenant-nav-score .v { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+      .tenant-nav-score .v strong { font-size: 27px; font-weight: 760; letter-spacing: -.03em; line-height: 1; }
+      .tenant-nav-score .v span { font-size: 12px; }
+      .tenant-nav { display: flex; flex-direction: column; gap: 3px; border: 1px solid var(--hair); border-radius: 14px; background: var(--card); padding: 7px; box-shadow: 0 6px 18px rgba(22, 32, 25, .05); }
+      .tenant-nav-item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; border-radius: 10px; padding: 9px 11px; color: var(--sub); font-family: inherit; font-size: 13px; font-weight: 640; letter-spacing: -.005em; transition: background .18s, color .18s; }
+      .tenant-nav-item:hover { color: var(--ink); background: var(--inset); }
+      .tenant-nav-item.is-active { color: var(--accent); background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+      .tenant-nav-item .ic { width: 24px; height: 24px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; background: var(--inset); color: var(--sub); font-size: 12px; }
+      .tenant-nav-item.is-active .ic { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+      .tenant-main { min-width: 0; display: grid; gap: 14px; }
+      @media (max-width: 900px) {
+        .tenant-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        .tenant-sidebar { position: sticky; top: 64px; z-index: 30; }
+        .tenant-nav-score { display: none; }
+        .tenant-nav { flex-direction: row; overflow-x: auto; gap: 4px; padding: 5px; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: color-mix(in srgb, var(--card) 92%, transparent); }
+        .tenant-nav-item { white-space: nowrap; flex: 0 0 auto; }
+        .tenant-nav-item.is-active { box-shadow: none; }
+      }
+
       /* Auth / kayıt: daha kısa, daha güvenilir ürün anlatısı ve form hiyerarşisi. */
       .auth-page { max-width: 1120px; margin: 0 auto; padding: 28px 20px 56px; }
       .auth-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 64px; }

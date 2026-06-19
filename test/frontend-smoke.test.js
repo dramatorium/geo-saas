@@ -41,7 +41,7 @@ test('panel uses the professional product UI and the auth screen shares the land
   assert.match(html, /\.site-card\s*\{/, 'dashboard should use the professional site card component');
   assert.match(html, /\.tenant-hero\s*\{/, 'tenant detail should use the professional workspace hero');
   assert.match(html, /\.tenant-performance\s*\{/, 'tenant detail should expose the redesigned performance summary');
-  assert.match(html, /\.tenant-tabs\s*\{/, 'tenant detail tabs should use the sticky workspace navigation');
+  assert.match(html, /\.tenant-nav\s*\{/, 'tenant detail should use the sticky left sidebar navigation');
   assert.match(js, /class="auth-page"/, 'auth renderer should use the branded auth shell');
   assert.match(js, /Yapay zekâda görünür ol\. Sonucu kanıtla\./, 'auth headline should match the product promise');
   assert.match(js, /class="auth-card"/, 'login and registration should use the focused form card');
@@ -180,15 +180,18 @@ test('tenant dashboard shows a SERP rank panel with trend + admin track button (
   assert.match(app, /function serpRankTrendChip/, 'per-query trend vs previous check');
 });
 
-test('tenant detail is organised into themed tabs (AI Görünürlük / SEO / İçerik / Kurulum)', () => {
+test('tenant detail is organised into a left sidebar (Genel bakış / AI görünürlük / SEO / İçerik / Kurulum)', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /id="tenantTabs"/);
   assert.match(app, /function wireTenantTabs\(\)/);
-  for (const label of ['AI Görünürlük', 'SEO', 'İçerik', 'Kurulum']) {
-    assert.match(app, new RegExp(`tenantTabBtn\\('[a-z]+', '${label}'`), `tab "${label}" must exist`);
+  assert.match(app, /function tenantSidebar\(/, 'tenant detail uses a left sidebar shell');
+  assert.match(app, /function tenantNavItem\(/, 'sidebar renders section nav items');
+  for (const label of ['Genel bakış', 'AI görünürlük', 'SEO', 'İçerik', 'Kurulum']) {
+    assert.match(app, new RegExp(`tenantNavItem\\('[a-z]+', '${label}'`), `section "${label}" must exist`);
   }
+  assert.match(app, /data-tab-panel="overview"/, 'overview (Genel bakış) section exists');
   assert.match(app, /data-tab-panel="seo"/);
-  // SEO sekmesi arama-ilişkili panelleri bir arada tutar.
+  // SEO bölümü arama-ilişkili panelleri bir arada tutar.
   assert.match(app, /data-tab-panel="seo"[\s\S]*?id="gscPanel"[\s\S]*?id="serpRankPanel"[\s\S]*?id="technicalCrawlPanel"/);
 });
 

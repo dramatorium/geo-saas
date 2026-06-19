@@ -2975,26 +2975,44 @@ function sovPanel(insights) {
   </section>`;
 }
 
-// Tenant detay temalı sekmeleri: AI Görünürlük / SEO / İçerik / Kurulum.
-function tenantTabClass(active) {
-  return `tab${active ? ' active' : ''}`;
+// Tenant detay bölümleri sol sidebar'da: Genel bakış / AI Görünürlük / SEO / İçerik / Kurulum.
+function tenantNavItem(key, label, active) {
+  const icons = { overview: '▦', visibility: '◉', seo: '↗', content: '◇', setup: '⌁' };
+  return `<button type="button" data-tenant-tab="${key}" class="tenant-nav-item${active ? ' is-active' : ''}" aria-current="${active ? 'page' : 'false'}"><span class="ic" aria-hidden="true">${icons[key] || '·'}</span>${esc(label)}</button>`;
 }
-function tenantTabBtn(key, label, active) {
-  const icons = { visibility: '◉', seo: '↗', content: '◇', setup: '⌁' };
-  return `<button type="button" data-tenant-tab="${key}" class="${tenantTabClass(active)}"><span class="tenant-tab-icon" aria-hidden="true">${icons[key] || '·'}</span>${esc(label)}</button>`;
+function tenantSidebar(visibilityScore, competitorGap) {
+  const gap = (competitorGap === null || competitorGap === undefined) ? ''
+    : `<span title="Rakip ortalamasına göre fark" style="color:${competitorGap >= 0 ? 'var(--pos)' : 'var(--neg)'};font-weight:650;">${competitorGap >= 0 ? '+' : ''}${competitorGap}</span>`;
+  return `<aside class="tenant-sidebar">
+    <div class="tenant-nav-score">
+      <div class="l">Görünürlük</div>
+      <div class="v"><strong>${pct(visibilityScore)}</strong>${gap}</div>
+    </div>
+    <nav class="tenant-nav" id="tenantTabs" aria-label="Site bölümleri">
+      ${tenantNavItem('overview', 'Genel bakış', true)}
+      ${tenantNavItem('visibility', 'AI görünürlük', false)}
+      ${tenantNavItem('seo', 'SEO', false)}
+      ${tenantNavItem('content', 'İçerik', false)}
+      ${tenantNavItem('setup', 'Kurulum', false)}
+    </nav>
+  </aside>`;
 }
 function wireTenantTabs() {
   const bar = $('#tenantTabs');
   if (!bar) return;
-  bar.querySelectorAll('[data-tenant-tab]').forEach((btn) => {
+  const items = bar.querySelectorAll('[data-tenant-tab]');
+  items.forEach((btn) => {
     btn.onclick = () => {
       const key = btn.dataset.tenantTab;
-      bar.querySelectorAll('[data-tenant-tab]').forEach((b) => {
-        b.className = tenantTabClass(b.dataset.tenantTab === key);
+      items.forEach((b) => {
+        const on = b.dataset.tenantTab === key;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-current', on ? 'page' : 'false');
       });
       document.querySelectorAll('[data-tab-panel]').forEach((p) => {
         p.classList.toggle('hidden', p.dataset.tabPanel !== key);
       });
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { window.scrollTo(0, 0); }
     };
   });
 }
@@ -3252,6 +3270,10 @@ async function renderTenant(id) {
       📉 <b>Klasik SEO sıralamanız düşük.</b> Gemini ve Google AI Overviews güçlü organik sıralama ister; AI görünürlüğü için önce klasik SEO'yu (içerik + teknik) güçlendirin.
     </div>` : ''}
 
+    <div class="tenant-shell">
+      ${tenantSidebar(visibilityScore, competitorGap)}
+      <div class="tenant-main">
+      <div class="tenant-tab tenant-panel-stack" data-tab-panel="overview">
     <details class="performance-details tenant-performance" open>
       <summary>
         <div class="tenant-performance-intro">
@@ -3313,15 +3335,9 @@ async function renderTenant(id) {
       <button id="profSaveBtn" class="dbtn dbtn-solid dbtn-sm text-sm mt-2">Kaydet</button>
       </div>
     </details>
+      </div>
 
-    <div class="tabs tenant-tabs" id="tenantTabs">
-      ${tenantTabBtn('visibility', 'AI Görünürlük', true)}
-      ${tenantTabBtn('seo', 'SEO', false)}
-      ${tenantTabBtn('content', 'İçerik', false)}
-      ${tenantTabBtn('setup', 'Kurulum', false)}
-    </div>
-
-    <div class="tenant-tab tenant-panel-stack" data-tab-panel="visibility">
+      <div class="tenant-tab tenant-panel-stack hidden" data-tab-panel="visibility">
       ${pilotPanel(pilotReport)}
       ${sovPanel(insights)}
       <div id="sectorBenchmarkPanel"></div>
@@ -3372,6 +3388,8 @@ async function renderTenant(id) {
 
     <div class="tenant-tab tenant-panel-stack hidden" data-tab-panel="setup">
       ${injectorSetupPanel(tenant, assets)}
+    </div>
+      </div>
     </div>
     </div>`;
 
