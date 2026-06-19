@@ -19,6 +19,8 @@ import { discoverCompetitors, detectLocation } from '../services/analytics/disco
 import { encryptSecret, isEncryptionConfigured } from '../services/crypto/secretBox.js';
 import { isValidMeasurementId } from '../services/attribution/ga4Forward.js';
 import logger from '../services/logger.js';
+import env from '../config/env.js';
+import { generate } from '../services/llm/generate.js';
 import { releaseUsageReservation } from '../services/billing/usageService.js';
 import { latestCompleteMetric } from '../services/citation/measurement.js';
 import { getPlanLimits, planAllowsInjector } from '../config/plans.js';
@@ -141,19 +143,55 @@ export async function validateTenantUrl(req, res) {
  * validateTenantUrl ile aynı çıkarım (LLM'siz, SSRF-korumalı onboardFromUrl) ama
  * GRACEFUL: geçersiz/erişilemez URL = boş alanlar, asla fırlatmaz (kayıt akışını bloklamaz).
  */
+const SECTOR_MAX_LEN = 40;
+/**
+ * Siteden TEMIZ, düzgün bir sektör çıkarır: önce LLM (Gemini->OpenAI, ucuz/plain),
+ * motor yoksa/başarısızsa heuristik kelimeye düşer. "Boş > yanlış": çekimli/çöp
+ * dönerse fallback'e gider (ör. "Mühendisliği" gibi eksik kelime engellenir).
+ */
+async function classifySectorLlm({ businessName = '', description = '', keywords = [], fallback = '' }) {
+  if (!env.GEMINI_API_KEY && !env.OPENAI_API_KEY) return fallback;
+  const kw = (keywords || []).slice(0, 12).join(', ');
+  const desc = String(description || '').slice(0, 400);
+  const prompt = [
+    'Aşağıdaki işletmenin SEKTÖRÜNÜ Türkçe, 1-3 kelimelik genel bir kategori olarak ver.',
+    'Örnekler: "Eğitim", "Boya ve dekorasyon", "Hukuk", "E-ticaret", "Sağlık", "Mühendislik", "Restoran".',
+    'YALNIZCA sektörü yaz; açıklama/noktalama/tırnak/ek cümle YOK. Yalın (çekimsiz) yaz: "Mühendislik", "Mühendisliği" değil.',
+    businessName ? `İşletme adı: ${businessName}` : '',
+    kw ? `Anahtar kelimeler: ${kw}` : '',
+    desc ? `Site açıklaması: ${desc}` : '',
+  ].filter(Boolean).join('\n');
+  try {
+    const { answer } = await generate(prompt, { locale: 'tr' });
+    const s = String(answer || '').trim().split('\n')[0].replace(/^["'`\s.–—-]+|["'`\s.–—-]+$/g, '').trim();
+    if (!s || s.length > SECTOR_MAX_LEN || /[<>{}]/.test(s)) return fallback;
+    return s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
+  } catch {
+    return fallback;
+  }
+}
+
 export async function inferSiteProfile(req, res) {
   let url;
   try { url = normalizeSiteUrl(req.body?.url); } catch { return res.status(200).json({ fetched: false }); }
   if (!url) return res.status(200).json({ fetched: false });
   try {
     const profile = await onboardFromUrl(url);
+    if (!profile.fetched) return res.status(200).json({ fetched: false });
     const detectedCity = detectLocation(profile.industryKeywords || []);
     const lowerCity = String(detectedCity || '').toLocaleLowerCase('tr');
-    const rawSector = (profile.industryKeywords || []).find((kw) => kw && kw.toLocaleLowerCase('tr') !== lowerCity) || '';
+    const kws = (profile.industryKeywords || []).filter((kw) => kw && kw.toLocaleLowerCase('tr') !== lowerCity);
+    const heuristic = kws[0] ? kws[0].charAt(0).toLocaleUpperCase('tr') + kws[0].slice(1) : '';
+    const sector = await classifySectorLlm({
+      businessName: profile.companyName,
+      description: profile.description,
+      keywords: kws,
+      fallback: heuristic,
+    });
     return res.status(200).json({
-      fetched: Boolean(profile.fetched),
+      fetched: true,
       businessName: profile.companyName || '',
-      sector: rawSector ? rawSector.charAt(0).toLocaleUpperCase('tr') + rawSector.slice(1) : '',
+      sector,
       city: detectedCity !== 'Türkiye' ? detectedCity : '',
     });
   } catch {
