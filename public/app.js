@@ -3196,40 +3196,33 @@ async function renderTenant(id) {
   view().innerHTML = `
     <div class="tenant-page">
       <a href="/dashboard" class="tenant-back"><span aria-hidden="true">←</span> Tüm siteler</a>
-      <section class="tenant-hero">
-        <div class="tenant-hero-main">
-          <div class="tenant-identity">
-            <span class="tenant-avatar">${esc(tenantInitial)}</span>
-            <div class="min-w-0">
-              <div class="tenant-eyebrow">Site çalışma alanı</div>
-              <h1>${esc(tenant.name)}</h1>
-              <div class="tenant-meta">
-                <a href="${esc(tenant.url)}" target="_blank" rel="noopener">${esc(domainLabel(tenant.url))} <span aria-hidden="true">↗</span></a>
-                ${tenant.businessType ? `<span>${esc(tenant.businessType)}</span>` : ''}
-                ${tenant.city ? `<span>${esc(tenant.city)}</span>` : ''}
-              </div>
+      <section style="padding:6px 0 0;">
+        <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:44px;align-items:end;" class="l-hero-grid">
+          <div>
+            <div class="eyebrow label"><span class="mk"></span>Site çalışma alanı</div>
+            <h1 class="display" style="font-size:clamp(34px,5.2vw,60px);margin-top:14px;">${esc(tenant.name)}</h1>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:16px;color:var(--sub);font-size:14px;">
+              <a href="${esc(tenant.url)}" target="_blank" rel="noopener" style="color:var(--sub);">${esc(domainLabel(tenant.url))} <span aria-hidden="true">↗</span></a>
+              ${tenant.businessType ? `<span style="color:var(--rule);">·</span><span>${esc(tenant.businessType)}</span>` : ''}
+              ${tenant.city ? `<span style="color:var(--rule);">·</span><span>${esc(tenant.city)}</span>` : ''}
+              <span style="color:var(--rule);">·</span>
+              <span style="display:inline-flex;align-items:center;gap:7px;color:${tenantState.cls === 'active' ? 'var(--pos)' : tenantState.cls === 'waiting' ? 'var(--warn)' : 'var(--neg)'};font-weight:600;"><span class="dot" style="background:currentColor;"></span>${tenantState.label}</span>
             </div>
           </div>
-          <span class="tenant-state ${tenantState.cls}"><i></i>${tenantState.label}</span>
-        </div>
-        <div class="tenant-hero-bottom">
-          <div class="tenant-hero-score">
-            <span>Gerçek AI görünürlüğü</span>
-            <strong>${pct(visibilityScore)}</strong>
-            <small>${competitorGap === null ? 'İlk karşılaştırma bekleniyor' : `Rakip ortalamasına göre ${competitorGap >= 0 ? '+' : ''}${competitorGap} puan`}</small>
-          </div>
-          <div class="tenant-actions">
-            <a href="/tenant/${esc(id)}/queries" class="dbtn dbtn-sm">Sorguları yönet</a>
-            <button id="sharedReportBtn" class="dbtn dbtn-sm" title="Tek tık: paylaşılabilir GEO+SEO sağlık raporu (login'siz link)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Rapor paylaş</button>
-            <button id="csvExportBtn" class="dbtn dbtn-sm" title="Metrik geçmişini CSV indir (ajans raporlaması)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> CSV</button>
-            <button id="scanBtn" class="dbtn dbtn-solid dbtn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg> Yeni tarama</button>
+          <div style="border-left:1px solid var(--hair);padding-left:30px;" class="l-hero-stat">
+            <div class="label" style="color:var(--sub);">Gerçek AI görünürlüğü</div>
+            <div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;">
+              <div class="num" style="font-size:clamp(50px,8vw,76px);line-height:.82;">${pct(visibilityScore)}</div>
+              ${competitorGap !== null ? `<div class="num ${competitorGap >= 0 ? 'pos' : 'neg'}" style="font-size:16px;margin-bottom:10px;">${competitorGap >= 0 ? '+' : ''}${competitorGap}</div>` : ''}
+            </div>
+            <div style="color:var(--sub);font-size:13px;margin-top:8px;">${competitorGap === null ? 'İlk karşılaştırma bekleniyor.' : `Rakip ortalamasına göre <span style="color:var(--ink);font-weight:600;">${competitorGap >= 0 ? '+' : ''}${competitorGap} puan</span> ${competitorGap >= 0 ? 'önde' : 'geride'}.`}</div>
           </div>
         </div>
-        <div class="tenant-quick-stats">
-          <div><span>Rakip ortalaması</span><strong>${pct(competitorScore)}</strong></div>
-          <div><span>Güven sinyalleri</span><strong>${pct(trustSignalScore)}</strong></div>
-          <div><span>İçerik örtüşmesi</span><strong>${sim !== null ? `%${sim}` : '—'}</strong></div>
-          <div><span>Takip kimliği</span><strong>${esc(terminalTenant)}</strong></div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:28px;">
+          <button id="scanBtn" class="btn btn-solid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg> Yeni tarama</button>
+          <a href="/tenant/${esc(id)}/queries" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h12"/></svg> Sorguları yönet</a>
+          <button id="sharedReportBtn" class="btn" title="Tek tık: paylaşılabilir GEO+SEO sağlık raporu (login'siz link)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg> Rapor paylaş</button>
+          <button id="csvExportBtn" class="btn" title="Metrik geçmişini CSV indir (ajans raporlaması)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> CSV</button>
         </div>
       </section>
       <div id="sharedReportResult" class="hidden mb-4"></div>
@@ -4341,10 +4334,12 @@ async function loadDirectoryPresencePanel(id) {
 }
 
 function performanceMetric(label, value, hint) {
-  return `<div class="tenant-performance-metric">
-    <div class="tenant-performance-metric-label">${esc(label)}</div>
-    <div class="tenant-performance-metric-value">${value}</div>
-    <div class="tenant-performance-metric-hint">${esc(hint)}</div>
+  return `<div class="l-metric-row">
+    <div class="mr-l">
+      <div class="mr-name">${esc(label)}</div>
+      <div class="label" style="color:var(--sub);margin-top:3px;">${esc(hint)}</div>
+    </div>
+    <div class="mr-val">${value}</div>
   </div>`;
 }
 

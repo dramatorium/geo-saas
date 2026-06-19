@@ -1198,6 +1198,61 @@
         .auth-benefit { min-height: 0; }
         .auth-card { order: -1; padding: 21px; border-radius: 18px; }
       }
+
+      /* ───────── L1 EDİTORYAL PANEL (landing dili; .tenant-page kapsamında, global çakışma yok) ───────── */
+      .tenant-page { display:block; }
+      .tenant-page .display { font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, sans-serif; font-weight:600; letter-spacing:-0.022em; line-height:1.02; margin:0; color:var(--ink); }
+      .tenant-page .label { font-family:'Inter', sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.14em; }
+      .tenant-page .num { font-family:'Inter', sans-serif; font-weight:800; letter-spacing:-0.03em; font-variant-numeric:tabular-nums; }
+      .tenant-page .rule { border-top:1px solid var(--rule); }
+      .tenant-page .hair { border-top:1px solid var(--hair); }
+      .tenant-page .mk { display:inline-block; width:9px; height:9px; background:var(--accent); vertical-align:middle; margin-right:9px; border-radius:0; }
+      .tenant-page .eyebrow { color:var(--sub); display:flex; align-items:center; }
+      .tenant-page .secnum { color:var(--accent); }
+      .tenant-page .pos { color:var(--pos, #2b8a3e); }
+      .tenant-page .neg { color:var(--neg, #c0392b); }
+      .tenant-page .warn { color:var(--warn, #b7791f); }
+      .tenant-page .btn { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--hair); color:var(--ink); background:var(--surface); border-radius:980px; font-size:14px; font-weight:600; padding:10px 20px; cursor:pointer; font-family:inherit; transition:transform .15s ease, box-shadow .2s ease, background .2s ease; text-decoration:none; }
+      .tenant-page .btn:hover { transform:translateY(-1px); }
+      .tenant-page .btn-solid { background:var(--accent); color:#fff; border-color:transparent; box-shadow:0 6px 20px rgba(43,93,52,.22); }
+      .tenant-page .btn-solid:hover { box-shadow:0 9px 26px rgba(43,93,52,.30); }
+      .tenant-page .btn svg { width:15px; height:15px; }
+      .tenant-page .ring-wrap { position:relative; width:148px; height:148px; flex-shrink:0; }
+      .tenant-page .ring-wrap .ring-num { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+      .tenant-page .bartrack { height:7px; background:var(--hair); border-radius:980px; overflow:hidden; }
+      .tenant-page .barfill { height:100%; background:var(--accent); border-radius:980px; }
+      .tenant-page .barfill.muted { background:var(--rule); }
+      .tenant-page .dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+      .tenant-page .pill { display:inline-flex; align-items:center; gap:7px; border:1px solid var(--hair); border-radius:9999px; padding:6px 13px; background:var(--surface); }
+      .tenant-page .tabs { display:flex; flex-wrap:wrap; gap:8px; position:static; margin:0; padding:0; border:0; background:none; box-shadow:none; backdrop-filter:none; }
+      .tenant-page .tabs .tab { position:static; min-height:0; border:1px solid var(--hair); background:var(--surface); color:var(--sub); border-radius:980px; padding:8px 17px; font-size:13px; font-weight:600; box-shadow:none; }
+      .tenant-page .tabs .tab:hover { color:var(--ink); background:var(--surface); }
+      .tenant-page .tabs .tab.active { background:var(--accent); color:#fff; border-color:transparent; box-shadow:none; }
+      .tenant-page .tabs .tab .tenant-tab-icon { display:none; }
+      .tenant-page .chip { display:inline-flex; align-items:center; gap:6px; border-radius:9999px; padding:3px 11px; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+      .tenant-page .chip-acil { background:rgba(192,57,43,.10); color:var(--neg, #c0392b); }
+      .tenant-page .chip-yuksek { background:rgba(183,121,31,.12); color:var(--warn, #b7791f); }
+      .tenant-page .chip-orta { background:var(--surface); color:var(--sub); border:1px solid var(--hair); }
+      .tenant-page .chip-tamam { background:rgba(43,138,62,.12); color:var(--pos, #2b8a3e); }
+      .tenant-page .colrule > div { padding:24px 0; }
+      @media (min-width:721px){ .tenant-page .colrule { display:grid; grid-template-columns:repeat(4,1fr); } .tenant-page .colrule > div + div { padding-left:24px; } }
+      @media (max-width:720px){ .tenant-page .colrule > div { border-top:1px solid var(--hair); } .tenant-page .l-hero-grid { grid-template-columns:1fr !important; gap:26px !important; } .tenant-page .l-hero-stat { border-left:0 !important; padding-left:0 !important; border-top:1px solid var(--hair); padding-top:22px !important; } .tenant-page .l-health-grid { grid-template-columns:1fr !important; gap:28px !important; } }
+      /* Performans skoru L1 editoryal (Codex koyu-kart yerine) */
+      .tenant-page details.tenant-performance { border:0; border-radius:0; background:none; box-shadow:none; overflow:visible; margin:8px 0 0; }
+      .tenant-page .tenant-performance > summary { display:flex; align-items:center; gap:32px; flex-wrap:wrap; min-height:0; padding:0 0 22px; cursor:default; list-style:none; }
+      .tenant-page .tenant-performance-intro { order:1; }
+      .tenant-page .tenant-performance-intro h2 { font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, sans-serif; font-size:clamp(24px,3vw,34px); font-weight:600; letter-spacing:-.022em; }
+      .tenant-page .tenant-performance-score { order:2; margin-left:auto; }
+      .tenant-page .tenant-performance-summary { order:3; }
+      .tenant-page .tenant-performance .performance-chevron { display:none; }
+      .tenant-page .tenant-performance-body { border-top:1px solid var(--rule); padding-top:4px; }
+      .tenant-page .tenant-performance-grid { display:block; }
+      .tenant-page .tenant-performance-note, .tenant-page .tenant-comparable-note { padding:11px 0; border-top:1px solid var(--hair); }
+      .tenant-page .l-metric-row { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:14px 0; border-bottom:1px solid var(--hair); }
+      .tenant-page .l-metric-row:last-child { border-bottom:0; }
+      .tenant-page .l-metric-row .mr-l { min-width:0; }
+      .tenant-page .l-metric-row .mr-name { font-weight:600; font-size:15px; color:var(--ink); }
+      .tenant-page .l-metric-row .mr-val { font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-0.03em; font-variant-numeric:tabular-nums; font-size:20px; text-align:right; white-space:nowrap; }
     </style>
   </head>
   <body class="min-h-screen font-sans antialiased">

@@ -49,7 +49,7 @@ test('panel uses the professional product UI and the auth screen shares the land
   assert.match(js, /function portfolioSummaryHtml\(tenants = \[\]\)/, 'dashboard should derive portfolio metrics from tenant data');
   assert.match(js, /class="site-grid"/, 'dashboard should render tenants in the new site grid');
   assert.match(js, /class="tenant-page"/, 'tenant renderer should use the redesigned detail shell');
-  assert.match(js, /class="tenant-quick-stats"/, 'tenant renderer should expose a compact metric strip');
+  assert.match(js, /class="l-hero-stat"/, 'tenant hero should expose the landing-style visibility stat');
   assert.match(js, /id="performanceScoreRing"/, 'tenant performance score should use the visual score ring');
 });
 
