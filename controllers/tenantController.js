@@ -128,12 +128,37 @@ export async function validateTenantUrl(req, res) {
     reachable: Boolean(profile.fetched),
     profile: {
       businessName: profile.companyName || '',
-      sector: (profile.industryKeywords || []).find((kw) => kw !== detectedCity) || '',
+      sector: (profile.industryKeywords || []).find((kw) => kw && kw.toLocaleLowerCase('tr') !== String(detectedCity || '').toLocaleLowerCase('tr')) || '',
       city: detectedCity !== 'Türkiye' ? detectedCity : '',
       industryKeywords: profile.industryKeywords || [],
       businessType: profile.schemaType || 'Organization',
     },
   });
+}
+
+/**
+ * POST /api/auth/infer-site { url } -> PUBLIC (auth'suz, kayıt formu için).
+ * validateTenantUrl ile aynı çıkarım (LLM'siz, SSRF-korumalı onboardFromUrl) ama
+ * GRACEFUL: geçersiz/erişilemez URL = boş alanlar, asla fırlatmaz (kayıt akışını bloklamaz).
+ */
+export async function inferSiteProfile(req, res) {
+  let url;
+  try { url = normalizeSiteUrl(req.body?.url); } catch { return res.status(200).json({ fetched: false }); }
+  if (!url) return res.status(200).json({ fetched: false });
+  try {
+    const profile = await onboardFromUrl(url);
+    const detectedCity = detectLocation(profile.industryKeywords || []);
+    const lowerCity = String(detectedCity || '').toLocaleLowerCase('tr');
+    const rawSector = (profile.industryKeywords || []).find((kw) => kw && kw.toLocaleLowerCase('tr') !== lowerCity) || '';
+    return res.status(200).json({
+      fetched: Boolean(profile.fetched),
+      businessName: profile.companyName || '',
+      sector: rawSector ? rawSector.charAt(0).toLocaleUpperCase('tr') + rawSector.slice(1) : '',
+      city: detectedCity !== 'Türkiye' ? detectedCity : '',
+    });
+  } catch {
+    return res.status(200).json({ fetched: false });
+  }
 }
 
 /** POST /api/tenants/discover-competitors -> otomatik rakip adayları. */

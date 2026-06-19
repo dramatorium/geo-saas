@@ -916,10 +916,40 @@ function renderAuth(mode = 'login') {
       btn.disabled = false; btn.textContent = isLogin ? 'Giriş yap' : 'Hesap oluştur';
     }
   };
+  if (!isLogin) wireSectorAutofill();
 }
 
 // 2FA login 2. adımı: parola doğru ama 2FA açık → TOTP/yedek-kod iste, sonra tokenları al.
 // email+password kapanışta (bellekte, TLS üstü) tutulur; sunucuya yeniden gönderilir.
+// Kayıt formu: web sitesi girilince siteyi public uçtan inceleyip Sektör'ü otomatik doldur (yalnız boşsa).
+function wireSectorAutofill() {
+  const form = $('#authForm');
+  if (!form) return;
+  const web = form.querySelector('[name="website"]');
+  const sec = form.querySelector('[name="sector"]');
+  if (!web || !sec) return;
+  let lastUrl = '';
+  let busy = false;
+  const infer = async () => {
+    const url = (web.value || '').trim();
+    if (busy || !url || url === lastUrl || !url.includes('.')) return;
+    lastUrl = url;
+    if (sec.value.trim()) return;                 // kullanıcı zaten doldurduysa dokunma
+    busy = true;
+    const ph = sec.getAttribute('placeholder');
+    sec.setAttribute('placeholder', 'Siteniz inceleniyor…');
+    sec.style.opacity = '0.6';
+    try {
+      const r = await api('/api/auth/infer-site', { method: 'POST', auth: false, body: { url } });
+      if (r && r.sector && !sec.value.trim()) sec.value = r.sector;
+    } catch { /* sessizce geç — elle doldurulabilir */ }
+    sec.style.opacity = '';
+    sec.setAttribute('placeholder', ph);
+    busy = false;
+  };
+  web.addEventListener('blur', infer);
+}
+
 function render2faPrompt(email, password) {
   authShell(`
       <div class="glass rounded-2xl p-6">

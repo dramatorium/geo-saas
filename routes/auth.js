@@ -26,6 +26,7 @@ import {
   createWorkspaceInvite,
   acceptWorkspaceInvite,
 } from '../controllers/authController.js';
+import { inferSiteProfile } from '../controllers/tenantController.js';
 
 const router = Router();
 
@@ -35,6 +36,8 @@ router.post('/resend-verification', authLimiter, asyncHandler(resendVerification
 router.post('/forgot-password', authLimiter, asyncHandler(forgotPassword));
 router.post('/reset-password', authLimiter, asyncHandler(resetPassword));
 router.post('/login', authLimiter, asyncHandler(login));
+// Public: kayıt formunda web sitesinden sektör/işletme çıkarımı (auth'suz, authLimiter'lı, graceful).
+router.post('/infer-site', authLimiter, asyncHandler(inferSiteProfile));
 // Access token yenileme (refresh token ile; public — JWT istemez, authLimiter'lı).
 router.post('/refresh', authLimiter, asyncHandler(refresh));
 // Oturum kapatma: bu cihaz (logout) / tüm cihazlar (logout-all). JWT gerekli.
