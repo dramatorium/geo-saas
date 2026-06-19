@@ -3126,14 +3126,52 @@ function proofLoopWidget(p) {
 }
 
 // Anlık anomali/uyarı banner'ı (B2): çözülmemiş WARNING/CRITICAL.
-function anomalyBanner(anomalies) {
+// Uyarı bandı kapat/ertele durumu localStorage'da, uyarı setinin imzasına bağlı:
+// yeni/farklı uyarı gelince (imza değişince) bant tekrar görünür — gerçek sorunu kalıcı susturmaz.
+function anomalySignature(anomalies) {
+  return anomalies.map((a) => `${a.severity || ''}:${a.description || ''}:${a.createdAt || ''}`).join('|');
+}
+function anomalyDismissKey(tenantId) { return `geo_anomaly_dismiss_${tenantId || 'x'}`; }
+function anomalyIsHidden(tenantId, sig) {
+  try {
+    const s = JSON.parse(localStorage.getItem(anomalyDismissKey(tenantId)) || 'null');
+    if (!s || s.sig !== sig) return false;          // farklı uyarı seti → tekrar göster
+    return s.until === 0 || Date.now() < s.until;   // kalıcı kapatıldı VEYA erteleme süresi dolmadı
+  } catch { return false; }
+}
+function anomalyBanner(anomalies, tenantId) {
   if (!Array.isArray(anomalies) || !anomalies.length) return '';
-  return `<div class="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3">
-    <div class="text-[13px] font-semibold text-amber-200 mb-1">⚠️ Dikkat gerektiren ${esc(anomalies.length)} uyarı</div>
+  const sig = anomalySignature(anomalies);
+  if (anomalyIsHidden(tenantId, sig)) return '';
+  return `<div class="anomaly-banner mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3" data-anomaly-sig="${esc(sig)}">
+    <div class="flex items-start justify-between gap-3 mb-1">
+      <div class="text-[13px] font-semibold text-amber-200">⚠️ Dikkat gerektiren ${esc(anomalies.length)} uyarı</div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button type="button" data-anomaly-snooze title="1 gün sonra tekrar göster" style="font-size:11px;font-weight:600;color:var(--warn);background:transparent;border:1px solid color-mix(in srgb,var(--warn) 32%,transparent);border-radius:8px;padding:3px 9px;cursor:pointer;line-height:1;">Sonra hatırlat</button>
+        <button type="button" data-anomaly-dismiss aria-label="Uyarıyı kapat" title="Kapat" style="font-size:14px;color:var(--warn);background:transparent;border:0;border-radius:8px;padding:2px 7px;cursor:pointer;line-height:1;">✕</button>
+      </div>
+    </div>
     <ul class="text-xs text-amber-100/90 space-y-1">
       ${anomalies.map((a) => `<li>${a.severity === 'CRITICAL' ? '🔴' : '🟠'} ${esc(a.description)} <span class="text-amber-300/60">· ${dateShortTR(a.createdAt)}</span></li>`).join('')}
     </ul>
   </div>`;
+}
+function wireAnomalyBanner(tenantId) {
+  const banner = document.querySelector('.anomaly-banner');
+  if (!banner) return;
+  const sig = banner.dataset.anomalySig || '';
+  const close = (until, msg) => {
+    try { localStorage.setItem(anomalyDismissKey(tenantId), JSON.stringify({ sig, until })); } catch { /* localStorage engelli/dolu olabilir */ }
+    banner.style.transition = 'opacity .2s ease, transform .2s ease';
+    banner.style.opacity = '0';
+    banner.style.transform = 'translateY(-4px)';
+    setTimeout(() => banner.remove(), 200);
+    toast(msg, 'ok');
+  };
+  const dis = banner.querySelector('[data-anomaly-dismiss]');
+  const sno = banner.querySelector('[data-anomaly-snooze]');
+  if (dis) dis.onclick = () => close(0, 'Uyarı kapatıldı.');
+  if (sno) sno.onclick = () => close(Date.now() + 86400000, '1 gün sonra tekrar hatırlatılacak.');
 }
 
 // GEO içerik teknikleri kartı (Princeton; canlı sayfadan ölçülür, T1.3).
@@ -3244,7 +3282,7 @@ async function renderTenant(id) {
         </div>
       </section>
       <div id="sharedReportResult" class="hidden mb-4"></div>
-    ${anomalyBanner(tenant.anomalies)}
+    ${anomalyBanner(tenant.anomalies, id)}
     ${proofLoopWidget(tenant.proofLoopProgress)}
     ${tenant.proof ? `<div class="mb-4 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-5 py-4">
       <div class="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">✓ Kanıtlanmış sonuç</div>
@@ -3493,6 +3531,7 @@ async function renderTenant(id) {
     btn.disabled = false; btn.textContent = old;
   };
   wireTenantTabs();
+  wireAnomalyBanner(id);
   if (tenant.planAccess?.injectorAllowed) wireInjectorSetup(tenant);
   wireActionProgress(id);
   wireContentDrafts(id);
