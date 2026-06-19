@@ -39,12 +39,18 @@ test('panel uses the professional product UI and the auth screen shares the land
   assert.match(html, /\.card::before,\s*\.card::after\s*\{\s*display:\s*none/, 'dashboard cards should not render terminal window dots');
   assert.match(html, /\.dashboard-metric-grid\s*\{/, 'dashboard should expose a responsive portfolio summary');
   assert.match(html, /\.site-card\s*\{/, 'dashboard should use the professional site card component');
+  assert.match(html, /\.tenant-hero\s*\{/, 'tenant detail should use the professional workspace hero');
+  assert.match(html, /\.tenant-performance\s*\{/, 'tenant detail should expose the redesigned performance summary');
+  assert.match(html, /\.tenant-tabs\s*\{/, 'tenant detail tabs should use the sticky workspace navigation');
   assert.match(js, /class="auth-page"/, 'auth renderer should use the branded auth shell');
   assert.match(js, /Yapay zekâda görünür ol\. Sonucu kanıtla\./, 'auth headline should match the product promise');
   assert.match(js, /class="auth-card"/, 'login and registration should use the focused form card');
   assert.match(js, /AI görünürlüğünüz,<br>tek bir merkezde\./, 'dashboard should lead with the portfolio value proposition');
   assert.match(js, /function portfolioSummaryHtml\(tenants = \[\]\)/, 'dashboard should derive portfolio metrics from tenant data');
   assert.match(js, /class="site-grid"/, 'dashboard should render tenants in the new site grid');
+  assert.match(js, /class="tenant-page"/, 'tenant renderer should use the redesigned detail shell');
+  assert.match(js, /class="tenant-quick-stats"/, 'tenant renderer should expose a compact metric strip');
+  assert.match(js, /id="performanceScoreRing"/, 'tenant performance score should use the visual score ring');
 });
 
 test('Tailwind Play CDN kaldırıldı → statik derleme (CSP script-src self için)', () => {

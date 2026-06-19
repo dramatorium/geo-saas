@@ -2980,8 +2980,8 @@ function tenantTabClass(active) {
   return `tab${active ? ' active' : ''}`;
 }
 function tenantTabBtn(key, label, active) {
-  const fkeys = { visibility: 'F1', seo: 'F2', content: 'F3', setup: 'F4' };
-  return `<button type="button" data-tenant-tab="${key}" class="${tenantTabClass(active)}"><span class="fkey">${fkeys[key] || 'F·'}</span>${esc(label)}</button>`;
+  const icons = { visibility: '◉', seo: '↗', content: '◇', setup: '⌁' };
+  return `<button type="button" data-tenant-tab="${key}" class="${tenantTabClass(active)}"><span class="tenant-tab-icon" aria-hidden="true">${icons[key] || '·'}</span>${esc(label)}</button>`;
 }
 function wireTenantTabs() {
   const bar = $('#tenantTabs');
@@ -3179,34 +3179,60 @@ async function renderTenant(id) {
   const trustSignalScore = typeof insights?.trustSignalScore === 'number' ? insights.trustSignalScore : null;
   const performanceInitial = visibilityScore === null ? 'İlk AI taraması bekleniyor' : 'Teknik tarama bekleniyor';
   const terminalTenant = tenant.slug || id;
+  const tenantInitial = (tenant.name || domainLabel(tenant.url) || 'G').trim().charAt(0).toLocaleUpperCase('tr-TR');
+  const tenantState = tenant.deployNudge?.needed
+    ? { label: 'Kurulum gerekli', cls: 'needs-setup' }
+    : visibilityScore === null
+      ? { label: 'Tarama bekliyor', cls: 'waiting' }
+      : { label: 'Aktif izleme', cls: 'active' };
+  const competitorScore = typeof insights?.avgCompetitorScore === 'number' ? insights.avgCompetitorScore : null;
+  const competitorGap = visibilityScore !== null && competitorScore !== null
+    ? Math.round(visibilityScore - competitorScore)
+    : null;
 
   const compRows = (insights?.competitors || []).map((c) =>
     `<div class="flex justify-between text-sm py-1.5 border-b border-white/5"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="text-gray-400">${pct(c.score)}</span></div>`).join('') || '<div class="text-gray-500 text-sm">Rakip verisi yok</div>';
 
   view().innerHTML = `
-    <div class="panel-command">
-      <span class="ps1">geo@${esc(terminalTenant)}:~$</span>
-      <span class="cmd">tara</span>
-      <span class="flag">--tenant</span>
-      <span class="arg">${esc(terminalTenant)}</span>
-      <span class="terminal-cursor" aria-hidden="true"></span>
-      <span class="meta">oturum aktif · ${visibilityScore === null ? 'ilk tarama bekleniyor' : `görünürlük ${pct(visibilityScore)}`}</span>
-    </div>
-    <a href="/dashboard" class="lnk" style="font-size:13px;">← Panele dön</a>
-    <div class="tenant-head" style="display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:12px 0 6px;">
-      <div>
-        <div class="kicker"><span class="mk"></span> Site detayı${tenant.businessType ? ` · ${esc(tenant.businessType)}` : ''}</div>
-        <h1 class="h1" style="margin-top:10px;">${esc(tenant.name)}</h1>
-        <a href="${esc(tenant.url)}" target="_blank" class="sub" style="margin-top:4px; display:inline-block;">${esc(tenant.url)} ↗</a>
-      </div>
-      <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
-        <a href="/tenant/${esc(id)}/queries" class="dbtn dbtn-sm">Sorguları yönet</a>
-        <button id="sharedReportBtn" class="dbtn dbtn-sm" title="Tek tık: paylaşılabilir GEO+SEO sağlık raporu (login'siz link)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Paylaşılabilir rapor</button>
-        <button id="csvExportBtn" class="dbtn dbtn-sm" title="Metrik geçmişini CSV indir (ajans raporlaması)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> CSV indir</button>
-        <button id="scanBtn" class="dbtn dbtn-solid dbtn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg> Atıf taraması başlat</button>
-      </div>
-    </div>
-    <div id="sharedReportResult" class="hidden mb-4"></div>
+    <div class="tenant-page">
+      <a href="/dashboard" class="tenant-back"><span aria-hidden="true">←</span> Tüm siteler</a>
+      <section class="tenant-hero">
+        <div class="tenant-hero-main">
+          <div class="tenant-identity">
+            <span class="tenant-avatar">${esc(tenantInitial)}</span>
+            <div class="min-w-0">
+              <div class="tenant-eyebrow">Site çalışma alanı</div>
+              <h1>${esc(tenant.name)}</h1>
+              <div class="tenant-meta">
+                <a href="${esc(tenant.url)}" target="_blank" rel="noopener">${esc(domainLabel(tenant.url))} <span aria-hidden="true">↗</span></a>
+                ${tenant.businessType ? `<span>${esc(tenant.businessType)}</span>` : ''}
+                ${tenant.city ? `<span>${esc(tenant.city)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <span class="tenant-state ${tenantState.cls}"><i></i>${tenantState.label}</span>
+        </div>
+        <div class="tenant-hero-bottom">
+          <div class="tenant-hero-score">
+            <span>Gerçek AI görünürlüğü</span>
+            <strong>${pct(visibilityScore)}</strong>
+            <small>${competitorGap === null ? 'İlk karşılaştırma bekleniyor' : `Rakip ortalamasına göre ${competitorGap >= 0 ? '+' : ''}${competitorGap} puan`}</small>
+          </div>
+          <div class="tenant-actions">
+            <a href="/tenant/${esc(id)}/queries" class="dbtn dbtn-sm">Sorguları yönet</a>
+            <button id="sharedReportBtn" class="dbtn dbtn-sm" title="Tek tık: paylaşılabilir GEO+SEO sağlık raporu (login'siz link)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Rapor paylaş</button>
+            <button id="csvExportBtn" class="dbtn dbtn-sm" title="Metrik geçmişini CSV indir (ajans raporlaması)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> CSV</button>
+            <button id="scanBtn" class="dbtn dbtn-solid dbtn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg> Yeni tarama</button>
+          </div>
+        </div>
+        <div class="tenant-quick-stats">
+          <div><span>Rakip ortalaması</span><strong>${pct(competitorScore)}</strong></div>
+          <div><span>Güven sinyalleri</span><strong>${pct(trustSignalScore)}</strong></div>
+          <div><span>İçerik örtüşmesi</span><strong>${sim !== null ? `%${sim}` : '—'}</strong></div>
+          <div><span>Takip kimliği</span><strong>${esc(terminalTenant)}</strong></div>
+        </div>
+      </section>
+      <div id="sharedReportResult" class="hidden mb-4"></div>
     ${anomalyBanner(tenant.anomalies)}
     ${proofLoopWidget(tenant.proofLoopProgress)}
     ${tenant.proof ? `<div class="mb-4 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-5 py-4">
@@ -3233,32 +3259,35 @@ async function renderTenant(id) {
       📉 <b>Klasik SEO sıralamanız düşük.</b> Gemini ve Google AI Overviews güçlü organik sıralama ister; AI görünürlüğü için önce klasik SEO'yu (içerik + teknik) güçlendirin.
     </div>` : ''}
 
-    <details class="performance-details glass rounded-2xl mb-6 border border-cyan-400/20 overflow-hidden">
-      <summary class="cursor-pointer p-5 select-none" style="list-style:none">
-        <div class="flex items-center justify-between gap-5 flex-wrap">
+    <details class="performance-details tenant-performance" open>
+      <summary>
+        <div class="tenant-performance-intro">
+          <div class="tenant-section-label">Genel sağlık</div>
+          <h2>AI Performans Skoru</h2>
+          <p>Görünürlük, teknik hazırlık ve güven sinyallerinin birleşik özeti.</p>
+        </div>
+        <div class="tenant-performance-score" id="performanceScoreRing" style="--performance-score:0">
           <div>
-            <div class="text-xs font-semibold text-cyan-300">AI Performans Skoru</div>
-          </div>
-          <div class="flex items-center gap-4">
-            <div class="text-right">
-              <div id="performanceScore" class="text-3xl font-bold text-white">—</div>
-              <div id="performanceStatus" class="text-[11px] text-gray-500 mt-1">${esc(performanceInitial)}</div>
-            </div>
-            <span class="performance-chevron text-xl text-cyan-300" aria-hidden="true">⌄</span>
+            <strong id="performanceScore">—</strong>
+            <span>100 üzerinden</span>
           </div>
         </div>
-        <div class="text-[11px] text-gray-600 mt-3">Skoru oluşturan ölçümleri görmek için tıklayın.</div>
+        <div class="tenant-performance-summary">
+          <span id="performanceStatus">${esc(performanceInitial)}</span>
+          <small>Skoru oluşturan ölçümleri görmek için tıklayın.</small>
+        </div>
+        <span class="performance-chevron" aria-hidden="true">⌄</span>
       </summary>
-      <div class="border-t border-white/5">
-        <div class="grid sm:grid-cols-2 xl:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-white/5">
+      <div class="tenant-performance-body">
+        <div class="tenant-performance-grid">
           ${performanceMetric('Gerçek AI görünürlüğü', pct(visibilityScore), insights?.weightsCustomized && typeof insights?.weightedScore === 'number' ? `Eşit-ağırlıklı oran. Sorgu ağırlıklarınıza göre: %${insights.weightedScore}` : 'AI cevaplarında test edilen sorgularda anılma/atıf oranı')}
           ${performanceMetric('Teknik AI hazırlığı', '<span id="readinessScore">Ölçülüyor…</span>', 'Schema, okunabilirlik ve içerik netliği; görünürlük oranı değildir')}
           ${performanceMetric('Güven sinyalleri', pct(trustSignalScore), 'Google yorum kanıtı ve bağlı marka profilleri')}
           ${performanceMetric('Rakip görünürlüğü', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin AI cevaplarındaki ortalama görünürlüğü')}
           ${performanceMetric('İçerik örtüşmesi', sim !== null ? `%${sim}` : '—', 'Rakiplerle anlamsal örtüşme (düşük = boşluk)')}
         </div>
-        <div class="border-t border-white/5 px-5 py-3 text-[11px] text-gray-500">AI Performans Skoru genel yönü gösterir. Karar verirken gerçek görünürlük, teknik hazırlık ve güven sinyallerini ayrı ayrı inceleyin.</div>
-        ${tenant.comparableScore?.available ? `<div class="border-t border-white/5 px-5 py-2.5 text-[11px] text-cyan-300/80">📐 <b>Karşılaştırılabilir skor</b> (ortak ${esc(tenant.comparableScore.engines.length)} motor): taban %${esc(tenant.comparableScore.baseline)} → güncel %${esc(tenant.comparableScore.current)}${typeof tenant.comparableScore.delta === 'number' ? ` (${tenant.comparableScore.delta > 0 ? '+' : ''}${esc(tenant.comparableScore.delta)} puan)` : ''}. Genel skor, ölçülen motor seti zamanla değişince yanıltabilir; bu satır <b>sabit motorlar</b> üzerinden gerçek değişimi gösterir.</div>` : ''}
+        <div class="tenant-performance-note">AI Performans Skoru genel yönü gösterir. Karar verirken gerçek görünürlük, teknik hazırlık ve güven sinyallerini ayrı ayrı inceleyin.</div>
+        ${tenant.comparableScore?.available ? `<div class="tenant-comparable-note"><b>Karşılaştırılabilir skor</b> · ortak ${esc(tenant.comparableScore.engines.length)} motor: taban %${esc(tenant.comparableScore.baseline)} → güncel %${esc(tenant.comparableScore.current)}${typeof tenant.comparableScore.delta === 'number' ? ` (${tenant.comparableScore.delta > 0 ? '+' : ''}${esc(tenant.comparableScore.delta)} puan)` : ''}. Sabit motorlar üzerinden gerçek değişimi gösterir.</div>` : ''}
       </div>
     </details>
 
@@ -3266,9 +3295,16 @@ async function renderTenant(id) {
     ${geoTechPanel(tenant.geoTechniques)}
     ${engineTrendsPanel(tenant.engineTrends)}
 
-    <details class="card mb-6">
-      <summary class="cursor-pointer text-sm font-semibold text-white">Marka & otorite bilgileri (zengin schema için)</summary>
-      <div class="mt-3 grid sm:grid-cols-2 gap-3">
+    <details class="tenant-profile-card">
+      <summary>
+        <span>
+          <strong>Marka ve otorite bilgileri</strong>
+          <small>Zengin schema, E-E-A-T ve GA4 köprüsü</small>
+        </span>
+        <span class="tenant-profile-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="tenant-profile-body">
+      <div class="grid sm:grid-cols-2 gap-3">
         <input id="profAuthorName" value="${esc(tenant.authorName || '')}" maxlength="120" placeholder="Yazar/sorumlu adı" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
         <input id="profAuthorTitle" value="${esc(tenant.authorTitle || '')}" maxlength="160" placeholder="Ünvan/kimlik (örn. Kurucu · 15 yıl)" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
         <input id="profAuthorUrl" value="${esc(tenant.authorUrl || '')}" maxlength="300" placeholder="Yazar profili URL (LinkedIn vb.)" class="bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-cyan-400">
@@ -3282,16 +3318,17 @@ async function renderTenant(id) {
       </div>
       <div class="text-[11px] text-gray-500 mt-1">GA4 köprüsü (ops.): AI ziyaret/dönüşümleri kendi GA4 property'ne <code>ai_referral</code>/<code>ai_conversion</code> event'i olarak iletilir (bizim atfımız GA4'ten daha doğru). ID + Secret: GA4 → Yönetici → Veri Akışları → Measurement Protocol API secrets. Secret şifreli saklanır, geri gösterilmez.</div>
       <button id="profSaveBtn" class="dbtn dbtn-solid dbtn-sm text-sm mt-2">Kaydet</button>
+      </div>
     </details>
 
-    <div class="tabs" id="tenantTabs">
+    <div class="tabs tenant-tabs" id="tenantTabs">
       ${tenantTabBtn('visibility', 'AI Görünürlük', true)}
       ${tenantTabBtn('seo', 'SEO', false)}
       ${tenantTabBtn('content', 'İçerik', false)}
       ${tenantTabBtn('setup', 'Kurulum', false)}
     </div>
 
-    <div class="tenant-tab" data-tab-panel="visibility">
+    <div class="tenant-tab tenant-panel-stack" data-tab-panel="visibility">
       ${pilotPanel(pilotReport)}
       ${sovPanel(insights)}
       <div id="sectorBenchmarkPanel"></div>
@@ -3323,7 +3360,7 @@ async function renderTenant(id) {
       </div>
     </div>
 
-    <div class="tenant-tab hidden" data-tab-panel="seo">
+    <div class="tenant-tab tenant-panel-stack hidden" data-tab-panel="seo">
       ${googleOpportunityPanel(insights?.coaching?.googleOpportunity)}
       <div id="gscPanel"></div>
       <div id="serpRankPanel"></div>
@@ -3334,14 +3371,15 @@ async function renderTenant(id) {
       <div id="directoryPresencePanel"></div>
     </div>
 
-    <div class="tenant-tab hidden" data-tab-panel="content">
+    <div class="tenant-tab tenant-panel-stack hidden" data-tab-panel="content">
       ${freshnessPanel(insights?.freshnessAlerts)}
       ${contentDraftPanel(insights?.contentDrafts)}
       <div id="boostHistoryPanel"></div>
     </div>
 
-    <div class="tenant-tab hidden" data-tab-panel="setup">
+    <div class="tenant-tab tenant-panel-stack hidden" data-tab-panel="setup">
       ${injectorSetupPanel(tenant, assets)}
+    </div>
     </div>`;
 
   const profBtn = $('#profSaveBtn');
@@ -4303,10 +4341,10 @@ async function loadDirectoryPresencePanel(id) {
 }
 
 function performanceMetric(label, value, hint) {
-  return `<div class="p-5 min-w-0">
-    <div class="text-xs text-gray-500">${esc(label)}</div>
-    <div class="text-2xl font-bold text-white mt-1">${value}</div>
-    <div class="text-[11px] text-gray-600 mt-1">${esc(hint)}</div>
+  return `<div class="tenant-performance-metric">
+    <div class="tenant-performance-metric-label">${esc(label)}</div>
+    <div class="tenant-performance-metric-value">${value}</div>
+    <div class="tenant-performance-metric-hint">${esc(hint)}</div>
   </div>`;
 }
 
@@ -4336,6 +4374,7 @@ async function loadReadinessScore(tenant, visibilityScore, trustSignalScore, wei
   const node = $('#readinessScore');
   const performanceNode = $('#performanceScore');
   const performanceStatus = $('#performanceStatus');
+  const performanceRing = $('#performanceScoreRing');
   if (!node) return;
   try {
     const result = await api('/api/audit', {
@@ -4355,6 +4394,7 @@ async function loadReadinessScore(tenant, visibilityScore, trustSignalScore, wei
     node.textContent = readinessScore === null ? 'Erişilemedi' : pct(readinessScore);
     const performance = aiPerformanceScore(visibilityScore, readinessScore, trustSignalScore, weights);
     if (performanceNode) performanceNode.textContent = performance === null ? '—' : pct(performance);
+    if (performanceRing) performanceRing.style.setProperty('--performance-score', performance === null ? 0 : Math.round(performance));
     if (performanceStatus) {
       performanceStatus.textContent = visibilityScore === null
         ? 'İlk tam AI taraması bekleniyor'
@@ -4365,6 +4405,7 @@ async function loadReadinessScore(tenant, visibilityScore, trustSignalScore, wei
   } catch {
     node.textContent = '—';
     if (performanceNode) performanceNode.textContent = '—';
+    if (performanceRing) performanceRing.style.setProperty('--performance-score', 0);
     if (performanceStatus) {
       performanceStatus.textContent = visibilityScore === null
         ? 'İlk tam AI taraması bekleniyor'
