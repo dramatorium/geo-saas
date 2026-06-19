@@ -166,7 +166,7 @@
       .focus\:border-cyan-400:focus { border-color: var(--accent) !important; }
       html[data-theme="light"] .text-emerald-200,
       html[data-theme="light"] .text-emerald-300,
-      html[data-theme="light"] .text-emerald-100 { color: #047857 !important; }
+      html[data-theme="light"] .text-emerald-100 { color: var(--ink) !important; }
       html[data-theme="light"] .text-red-300 { color: #dc2626 !important; }
       html[data-theme="light"] .text-amber-300 { color: #b45309 !important; }
       /* İkincil aksan renkleri (sky/violet/fuchsia/rose/orange) light'ta okunaklı: */
@@ -186,7 +186,7 @@
       html[data-theme="light"] .border-white\/10 { border-color: rgba(15, 23, 42, 0.12) !important; }
       .border-cyan-400\/20, .border-cyan-400\/30 { border-color: color-mix(in srgb, var(--accent) 32%, transparent) !important; }
       .bg-cyan-500\/10, .bg-cyan-500\/15, .bg-cyan-500\/20 { background-color: var(--accent-soft) !important; }
-      html[data-theme="light"] .bg-emerald-500\/10 { background-color: rgba(5, 150, 105, 0.1) !important; }
+      html[data-theme="light"] .bg-emerald-500\/10 { background-color: var(--accent-soft) !important; }
       html[data-theme="light"] .bg-amber-500\/10 { background-color: rgba(217, 119, 6, 0.1) !important; }
       html[data-theme="light"] .bg-red-500\/10 { background-color: rgba(220, 38, 38, 0.1) !important; }
       html[data-theme="light"] .hover\:text-white:hover { color: #111827 !important; }
@@ -451,13 +451,13 @@
       .terminal-brand { gap: 9px; }
       .terminal-brand-mark {
         width: 28px; height: 28px; border-radius: 9px;
-        background: linear-gradient(145deg, #3d7b47, var(--accent));
+        background: var(--accent);
         box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 22%, transparent);
       }
       .terminal-brand-mark::after {
         width: 9px; height: 5px; border-width: 1.8px;
       }
-      html[data-theme="dark"] .terminal-brand-mark::after { border-color: #fff; }
+      html[data-theme="dark"] .terminal-brand-mark::after { border-color: var(--page); }
       .terminal-brand-name {
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, sans-serif;
         font-size: 15px; font-weight: 720; letter-spacing: -0.025em;
@@ -1285,6 +1285,32 @@
       .tenant-page .l-metric-row .mr-l { min-width:0; }
       .tenant-page .l-metric-row .mr-name { font-weight:600; font-size:15px; color:var(--ink); }
       .tenant-page .l-metric-row .mr-val { font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-0.03em; font-variant-numeric:tabular-nums; font-size:20px; text-align:right; white-space:nowrap; }
+
+      /* ===== PANEL MONOKROM - tum yesil paleti notr griye cevir (kullanici istegi 2026-06-20). En sonda tanimli, ayni secici daha gec gelir kurali ile aktif TERMINAL paletini ezer. Negatif kirmizi ve uyari amber islevsel kalir. ===== */
+      :root {
+        --page: #f5f5f7; --card: #ffffff; --ink: #1d1d1f; --sub: #6e6e73;
+        --hair: #e8e8ed; --rule: #d2d2d7; --accent: #1d1d1f; --accent-soft: rgba(0, 0, 0, 0.05);
+        --field: #f3f3f5; --inset: #ececef; --nav-bg: rgba(245, 245, 247, 0.85);
+        --pos: #1d1d1f; --pos-soft: rgba(0, 0, 0, 0.05);
+        --term-grid: rgba(0, 0, 0, 0.04); --term-scan: rgba(0, 0, 0, 0.02);
+        --term-green-bright: #6e6e73; --term-green-dim: #9b9b9f; --term-dot-green: #b8b8bd;
+      }
+      html[data-theme="dark"] {
+        --page: #0b0b0d; --card: #161618; --ink: #f2f2f5; --sub: #9a9a9f;
+        --hair: rgba(255, 255, 255, 0.10); --rule: rgba(255, 255, 255, 0.16); --accent: #f2f2f5; --accent-soft: rgba(255, 255, 255, 0.10);
+        --field: #161618; --inset: #1d1d20; --nav-bg: rgba(11, 11, 13, 0.88);
+        --pos: #f2f2f5; --pos-soft: rgba(255, 255, 255, 0.10);
+        --term-grid: rgba(255, 255, 255, 0.04); --term-scan: rgba(255, 255, 255, 0.02);
+        --term-green-bright: #9a9a9f; --term-green-dim: #6e6e73; --term-dot-green: #55555a;
+      }
+      .btn-solid, .dbtn-solid, .tenant-page .btn-solid { color: var(--page) !important; }
+      .tenant-page .btn-solid { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12) !important; }
+      .tenant-page .btn-solid:hover { box-shadow: 0 9px 26px rgba(0, 0, 0, 0.16) !important; }
+      .text-emerald-100, .text-emerald-200, .text-emerald-300, .text-emerald-400,
+      .text-emerald-200\/70, .text-emerald-200\/80 { color: var(--ink) !important; }
+      .bg-emerald-400, .bg-emerald-500 { background-color: var(--accent) !important; }
+      .bg-emerald-400\/70, .bg-emerald-500\/5, .bg-emerald-500\/10, .bg-emerald-500\/15, .bg-emerald-500\/20 { background-color: var(--accent-soft) !important; }
+      .border-emerald-300, .border-emerald-400\/20, .border-emerald-400\/30, .border-emerald-500\/30 { border-color: var(--hair) !important; }
     </style>
   </head>
   <body class="min-h-screen font-sans antialiased">
