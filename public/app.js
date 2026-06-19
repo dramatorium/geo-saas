@@ -3214,7 +3214,7 @@ async function renderTenant(id) {
   view().innerHTML = `
     <div class="tenant-page">
       <a href="/dashboard" class="tenant-back"><span aria-hidden="true">←</span> Tüm siteler</a>
-      <section style="padding:6px 0 0;">
+      <section style="padding:6px 0 22px;">
         <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:44px;align-items:end;" class="l-hero-grid">
           <div>
             <div class="eyebrow label"><span class="mk"></span>Site çalışma alanı</div>
