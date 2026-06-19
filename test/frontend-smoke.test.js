@@ -31,6 +31,22 @@ test('app.html is a Turkish document loading app.js as an ES module', () => {
   assert.match(html, /<script[^>]*src="\/app\.js"[^>]*type="module"/, 'app.js must load as a module');
 });
 
+test('panel uses the professional product UI and the auth screen shares the landing brand language', () => {
+  const html = readFileSync(htmlPath, 'utf8');
+  const js = readFileSync(jsPath, 'utf8');
+  assert.match(html, /PROFESSIONAL PRODUCT UI/, 'panel shell should keep the professional product design layer');
+  assert.match(html, /\.auth-layout\s*\{/, 'auth screen should use the responsive product layout');
+  assert.match(html, /\.card::before,\s*\.card::after\s*\{\s*display:\s*none/, 'dashboard cards should not render terminal window dots');
+  assert.match(html, /\.dashboard-metric-grid\s*\{/, 'dashboard should expose a responsive portfolio summary');
+  assert.match(html, /\.site-card\s*\{/, 'dashboard should use the professional site card component');
+  assert.match(js, /class="auth-page"/, 'auth renderer should use the branded auth shell');
+  assert.match(js, /Yapay zekâda görünür ol\. Sonucu kanıtla\./, 'auth headline should match the product promise');
+  assert.match(js, /class="auth-card"/, 'login and registration should use the focused form card');
+  assert.match(js, /AI görünürlüğünüz,<br>tek bir merkezde\./, 'dashboard should lead with the portfolio value proposition');
+  assert.match(js, /function portfolioSummaryHtml\(tenants = \[\]\)/, 'dashboard should derive portfolio metrics from tenant data');
+  assert.match(js, /class="site-grid"/, 'dashboard should render tenants in the new site grid');
+});
+
 test('Tailwind Play CDN kaldırıldı → statik derleme (CSP script-src self için)', () => {
   // CSP'yi sıkmak için (middleware/securityHeaders.js script-src 'self') her iki kabuk da
   // runtime-eval'li Play CDN yerine derlenmiş /tailwind.css yüklemeli; inline script kalmamalı.

@@ -424,14 +424,14 @@ function domainLabel(url) {
 function wizardField({ label, name, value = '', type = 'text', placeholder = '', required = false }) {
   return `<label class="block">
     <span class="block text-xs text-gray-400 mb-1">${esc(label)}</span>
-    <input name="${esc(name)}" type="${esc(type)}" ${required ? 'required' : ''} value="${esc(value)}" placeholder="${esc(placeholder)}" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+    <input name="${esc(name)}" type="${esc(type)}" ${required ? 'required' : ''} value="${esc(value)}" placeholder="${esc(placeholder)}" class="dashboard-field w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
   </label>`;
 }
 
 function wizardSectorField() {
   return `<label class="block">
     <span class="block text-xs text-gray-400 mb-1">Sektör</span>
-    <input name="sector" type="text" list="businessSectorOptions" required value="${esc(onboardingWizard.sector)}" placeholder="Seçin veya sektörünüzü yazın" autocomplete="off" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
+    <input name="sector" type="text" list="businessSectorOptions" required value="${esc(onboardingWizard.sector)}" placeholder="Seçin veya sektörünüzü yazın" autocomplete="off" class="dashboard-field w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
     <datalist id="businessSectorOptions">
       ${BUSINESS_SECTORS.map((sector) => `<option value="${esc(sector)}"></option>`).join('')}
     </datalist>
@@ -440,14 +440,17 @@ function wizardSectorField() {
 }
 
 function wizardProgress() {
-  return `<div class="grid grid-cols-5 gap-2 mb-5">
+  return `<div class="wizard-progress">
     ${WIZARD_STEPS.map((label, idx) => {
       const n = idx + 1;
       const active = onboardingWizard.step === n;
       const done = onboardingWizard.step > n;
-      return `<div class="min-w-0 rounded-lg border px-2 py-2 ${active ? 'border-cyan-400/40 bg-cyan-500/10' : done ? 'border-emerald-400/20 bg-emerald-500/10' : 'border-white/10 bg-white/5'}">
-        <div class="text-[10px] uppercase text-gray-500">Adım ${n}</div>
-        <div class="text-xs font-semibold truncate ${active ? 'text-cyan-300' : done ? 'text-emerald-300' : 'text-gray-300'}">${esc(label)}</div>
+      return `<div class="wizard-progress-item ${active ? 'is-active' : ''} ${done ? 'is-done' : ''}">
+        <span class="wizard-progress-number">${done ? '✓' : n}</span>
+        <div class="min-w-0">
+          <div class="wizard-progress-kicker">Adım ${n}</div>
+          <div class="wizard-progress-label">${esc(label)}</div>
+        </div>
       </div>`;
     }).join('')}
   </div>`;
@@ -455,13 +458,13 @@ function wizardProgress() {
 
 function onboardingWizardShell() {
   return `
-    <section class="card mb-6">
+    <section class="onboarding-card">
       <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
         <div>
-          <h2 class="text-sm font-semibold text-white">Onboarding Wizard</h2>
-          <p class="text-xs text-gray-500 mt-1">Yeni siteyi doğrulayın, işletme profilini netleştirin ve ilk taramayı başlatın.</p>
+          <h2 class="text-base font-semibold text-white">Yeni site kurulumu</h2>
+          <p class="text-sm text-gray-500 mt-1">Siteyi doğrulayın, rakipleri seçin ve ilk görünürlük taramasını başlatın.</p>
         </div>
-        <span class="text-[11px] rounded px-2 py-1 w-fit text-cyan-300 bg-cyan-500/10">Plan kotasına dahil</span>
+        <span class="badge neutral w-fit">Plan kotasına dahil</span>
       </div>
       <div id="onboardingWizard"></div>
     </section>`;
@@ -804,47 +807,69 @@ function renderAuth(mode = 'login') {
   const isLogin = mode === 'login';
   chrome(false);
   view().innerHTML = `
-    <div class="max-w-5xl mx-auto px-4 py-8">
-      <div class="flex justify-end mb-4">
-        <button type="button" class="theme-toggle btn glass rounded-full text-gray-300 hover:text-white" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☀</span></button>
+    <div class="auth-page">
+      <div class="auth-top">
+        <a class="auth-home" href="/" aria-label="GEO SaaS ana sayfa">
+          <span class="auth-home-mark" aria-hidden="true"></span>
+          <span class="auth-home-name">GEO SaaS</span>
+        </a>
+        <button type="button" class="theme-toggle terminal-icon-btn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☀</span></button>
       </div>
-      <div class="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
-        <div class="order-2 lg:order-1">
-          <div class="text-3xl font-bold text-white">GEO<span class="text-cyan-400">SaaS</span></div>
-          <p class="text-gray-300 mt-3 text-lg leading-snug">İşletmeni yapay zekâ motorlarında <span class="text-cyan-300">görünür</span> kıl — ve bunu <span class="text-cyan-300">kanıtla</span>.</p>
-          <p class="text-gray-500 text-sm mt-2">ChatGPT, Gemini, Perplexity ve diğerleri artık Google gibi yönlendiriyor. Markan bu cevaplarda anılıyor mu?</p>
-          <ul class="mt-7 space-y-4">
-            <li class="flex gap-3"><span class="text-cyan-400 mt-1 shrink-0">◆</span><div><div class="text-gray-200 font-medium text-sm">6 AI motorunda görünürlük ölçümü</div><div class="text-gray-500 text-xs mt-0.5 leading-snug">ChatGPT · Gemini · Perplexity · Claude · Grok · Google AI Overviews — kaç motorda, kaçıncı sırada anılıyorsun?</div></div></li>
-            <li class="flex gap-3"><span class="text-cyan-400 mt-1 shrink-0">◆</span><div><div class="text-gray-200 font-medium text-sm">Sadece ölçmez — DEPLOY eder</div><div class="text-gray-500 text-xs mt-0.5 leading-snug">Sitene JSON-LD + llms.txt enjekte edip AI motorlarının seni alıntılamasını sağlar.</div></div></li>
-            <li class="flex gap-3"><span class="text-cyan-400 mt-1 shrink-0">◆</span><div><div class="text-gray-200 font-medium text-sm">Kanıtlı sonuç, uydurma yok</div><div class="text-gray-500 text-xs mt-0.5 leading-snug">İstatistiksel anlamlı önce/sonra artışı + holdout ile nedensellik. Sahte skor üretmeyiz.</div></div></li>
-            <li class="flex gap-3"><span class="text-cyan-400 mt-1 shrink-0">◆</span><div><div class="text-gray-200 font-medium text-sm">Ajanslara hazır</div><div class="text-gray-500 text-xs mt-0.5 leading-snug">Çok-site portföyü + white-label paylaşılır GEO+SEO sağlık raporları.</div></div></li>
-          </ul>
-          <div class="mt-7 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-600">
-            <span>🇹🇷 Türkiye pazarına özel</span><span>Türkçe-native</span><span>KVKK uyumlu</span><span>2FA destekli</span>
+      <div class="auth-layout">
+        <section class="auth-story">
+          <div class="auth-eyebrow">Türkiye için AI görünürlük platformu</div>
+          <h1 class="auth-title">Yapay zekâda görünür ol. Sonucu kanıtla.</h1>
+          <p class="auth-lead">Markanızın ChatGPT, Gemini ve diğer cevap motorlarında ne kadar görünür olduğunu ölçün; teknik iyileştirmeleri yayınlayın ve değişimi aynı sorgularla takip edin.</p>
+          <div class="auth-benefits">
+            <article class="auth-benefit">
+              <span class="auth-benefit-icon">01</span>
+              <div class="auth-benefit-title">Çoklu motor ölçümü</div>
+              <p class="auth-benefit-copy">Marka-nötr sorgularla görünürlüğü ve alıntı kaynaklarını birlikte izleyin.</p>
+            </article>
+            <article class="auth-benefit">
+              <span class="auth-benefit-icon">02</span>
+              <div class="auth-benefit-title">Öneriden uygulamaya</div>
+              <p class="auth-benefit-copy">JSON-LD, llms.txt ve içerik aksiyonlarını sitenize güvenli biçimde taşıyın.</p>
+            </article>
+            <article class="auth-benefit">
+              <span class="auth-benefit-icon">03</span>
+              <div class="auth-benefit-title">Kanıtlı önce / sonra</div>
+              <p class="auth-benefit-copy">Aynı sorgularla ölçülen değişimi ve güven aralığını açıkça görün.</p>
+            </article>
+            <article class="auth-benefit">
+              <span class="auth-benefit-icon">04</span>
+              <div class="auth-benefit-title">Ajans çalışma alanı</div>
+              <p class="auth-benefit-copy">Birden fazla siteyi tek portföyde yönetin ve markalı rapor paylaşın.</p>
+            </article>
           </div>
-        </div>
-        <div class="order-1 lg:order-2">
-      <div class="glass rounded-2xl p-6 max-w-md mx-auto w-full">
-        <div class="flex gap-2 mb-6 text-sm">
-          <button data-mode="login" class="authtab flex-1 py-2 rounded-lg ${isLogin ? 'bg-cyan-500/20 text-cyan-300' : 'text-gray-400'}">Giriş</button>
-          <button data-mode="register" class="authtab flex-1 py-2 rounded-lg ${!isLogin ? 'bg-cyan-500/20 text-cyan-300' : 'text-gray-400'}">Kayıt ol</button>
-        </div>
-        <form id="authForm" class="space-y-4">
-          ${isLogin ? '' : `<div><label class="block text-xs text-gray-400 mb-1">Ad Soyad</label><input name="name" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="Adınız Soyadınız"></div>`}
-          ${isLogin ? '' : `<div><label class="block text-xs text-gray-400 mb-1">Şirket / çalışma alanı adı</label><input name="workspaceName" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="Acme Ajans"></div>`}
-          <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
-          <div><label class="block text-xs text-gray-400 mb-1">Parola ${isLogin ? '' : '<span class="text-gray-600">(en az 8 karakter)</span>'}</label><input name="password" type="password" required minlength="${isLogin ? 1 : 8}" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
+          <div class="auth-proof">
+            <span>Türkçe-native</span><span>KVKK odaklı</span><span>2FA destekli</span><span>Şeffaf ölçüm</span>
+          </div>
+        </section>
+        <section class="auth-card">
+          <div class="auth-card-head">
+            <div class="auth-card-title">${isLogin ? 'Tekrar hoş geldiniz' : 'Çalışma alanınızı oluşturun'}</div>
+            <p class="auth-card-copy">${isLogin ? 'GEO görünürlüğünüzü ve aksiyonlarınızı yönetmek için giriş yapın.' : 'İlk teknik taramanız ve AI görünürlük ölçümünüz için hesabınızı açın.'}</p>
+          </div>
+          <div class="auth-tabs">
+            <button data-mode="login" class="authtab ${isLogin ? 'is-active' : ''}">Giriş</button>
+            <button data-mode="register" class="authtab ${!isLogin ? 'is-active' : ''}">Kayıt ol</button>
+          </div>
+          <form id="authForm" class="auth-form">
+          ${isLogin ? '' : `<div class="auth-field"><label>Ad Soyad</label><input name="name" required autocomplete="name" placeholder="Adınız Soyadınız"></div>`}
+          ${isLogin ? '' : `<div class="auth-field"><label>Şirket / çalışma alanı</label><input name="workspaceName" required autocomplete="organization" placeholder="Acme Ajans"></div>`}
+          <div class="auth-field"><label>E-posta</label><input name="email" type="email" required autocomplete="email" placeholder="siz@sirketiniz.com"></div>
+          <div class="auth-field"><label>Parola ${isLogin ? '' : '<span class="muted">(en az 8 karakter)</span>'}</label><input name="password" type="password" required autocomplete="${isLogin ? 'current-password' : 'new-password'}" minlength="${isLogin ? 1 : 8}" placeholder="${isLogin ? 'Parolanız' : 'Güçlü bir parola oluşturun'}"></div>
           ${isLogin ? '' : `
-          <div><label class="block text-xs text-gray-400 mb-1">Web siteniz</label><input name="website" type="url" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="https://siteniz.com"></div>
-          <div><label class="block text-xs text-gray-400 mb-1">Sektör</label><input name="sector" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="ör. e-ticaret, hukuk, sağlık, emlak"></div>
-          <div><label class="block text-xs text-gray-400 mb-1">Telefon</label><input name="phone" type="tel" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="+90 ..."></div>
-          <div><label class="block text-xs text-gray-400 mb-1">Bizi nereden duydunuz?</label><select name="heardFrom" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"><option value="">Seçin…</option><option>Google / arama</option><option>Sosyal medya</option><option>Tavsiye</option><option>Ajans / iş ortağı</option><option>Yapay zekâ asistanı</option><option>Diğer</option></select></div>`}
-          ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs text-gray-400 leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="/sozlesme" target="_blank" class="text-cyan-300 hover:text-cyan-200">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>`}
-          <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
-        </form>
-        ${isLogin ? '<div class="mt-4 text-center"><a href="/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Şifremi unuttum</a></div><div id="loginVerifyHint" class="hidden mt-3 text-center text-sm"><span class="text-amber-300">E-postanız henüz doğrulanmamış.</span> <a href="/resend-verification" class="text-cyan-300 hover:text-cyan-200 underline">Doğrulama e-postasını yeniden gönder</a></div>' : '<div class="mt-4 text-center text-xs text-gray-500">Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekir.</div>'}
-      </div>
-        </div>
+          <div class="auth-field"><label>Web siteniz</label><input name="website" type="url" required autocomplete="url" placeholder="https://siteniz.com"></div>
+          <div class="auth-field"><label>Sektör</label><input name="sector" required placeholder="ör. e-ticaret, hukuk, sağlık, emlak"></div>
+          <div class="auth-field"><label>Telefon</label><input name="phone" type="tel" required autocomplete="tel" placeholder="+90 ..."></div>
+          <div class="auth-field"><label>Bizi nereden duydunuz?</label><select name="heardFrom" required><option value="">Seçin…</option><option>Google / arama</option><option>Sosyal medya</option><option>Tavsiye</option><option>Ajans / iş ortağı</option><option>Yapay zekâ asistanı</option><option>Diğer</option></select></div>`}
+          ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs muted leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="/sozlesme" target="_blank" class="lnk">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>`}
+          <button type="submit" class="auth-submit">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
+          </form>
+          ${isLogin ? '<div class="auth-foot"><a href="/forgot-password">Şifremi unuttum</a></div><div id="loginVerifyHint" class="hidden mt-3 text-center text-sm"><span class="text-amber-300">E-postanız henüz doğrulanmamış.</span> <a href="/resend-verification" class="lnk underline">Doğrulama e-postasını yeniden gönder</a></div>' : '<div class="auth-foot">Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekir.</div>'}
+        </section>
       </div>
     </div>`;
   bindThemeControls(view());
@@ -1174,28 +1199,82 @@ async function renderVerifyEmail() {
 async function renderDashboard() {
   chrome(true); refreshPlan();
   view().innerHTML = `
-    <div class="flex items-center justify-between mb-6">
-      <h1 class="h1">Siteleriniz</h1>
-    </div>
-    ${onboardingWizardShell()}
-    <details class="card mb-6">
-      <summary class="cursor-pointer text-sm text-gray-300">Toplu ekle (çok site) — ajanslar için</summary>
-      <div class="mt-3">
-        <div class="text-xs text-gray-500 mb-2">Her satıra bir site adresi (veya CSV) yazın. Her biri ayrı onboarding olarak kuyruğa alınır; plan limitiniz kadar eklenir.</div>
-        <textarea id="bulkUrls" rows="5" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none" placeholder="ornek1.com&#10;ornek2.com&#10;https://ornek3.com"></textarea>
-        <div class="flex items-center gap-3 mt-2">
-          <button id="bulkAddBtn" class="dbtn dbtn-solid dbtn-sm text-sm">Toplu ekle</button>
-          <span id="bulkAddStatus" class="text-xs text-gray-400"></span>
+    <div class="dashboard-page">
+      <section class="dashboard-hero">
+        <div class="dashboard-hero-copy">
+          <div class="dashboard-eyebrow"><span></span>GEO çalışma alanı</div>
+          <h1 class="dashboard-title">AI görünürlüğünüz,<br>tek bir merkezde.</h1>
+          <p class="dashboard-lead">Sitelerinizin görünürlük skorunu, değişimini ve aksiyon bekleyen noktalarını hızlıca takip edin.</p>
         </div>
+        <div class="dashboard-hero-actions">
+          <button id="openOnboardingBtn" class="dbtn dbtn-solid dashboard-primary-action">
+            <span aria-hidden="true">＋</span> Yeni site ekle
+          </button>
+          <a href="/rehber" class="dbtn">Kurulum rehberi</a>
+        </div>
+      </section>
+
+      <div id="portfolioSummary" class="dashboard-metric-grid" aria-live="polite">
+        ${Array.from({ length: 4 }, () => '<div class="dashboard-metric is-loading"><span></span><strong></strong><small></small></div>').join('')}
       </div>
-    </details>
-    <div id="operationList" class="mb-6">${spinner('Son işlemler yükleniyor…')}</div>
-    <div id="tenantList">${spinner()}</div>
-    <div class="mt-10 pt-5 border-t border-white/5 text-xs text-gray-600">Hesap ayarları, parola ve hesap silme için <a href="/profil" class="text-cyan-400 hover:underline">Profil</a> sayfasına gidin.</div>`;
+
+      <details id="onboardingPanel" class="dashboard-onboarding" ${onboardingWizard.step > 1 ? 'open' : ''}>
+        <summary>
+          <span class="dashboard-onboarding-icon">＋</span>
+          <span>
+            <strong>Yeni site ekle</strong>
+            <small>Doğrulama, rakip seçimi ve ilk tarama</small>
+          </span>
+          <span class="dashboard-onboarding-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="dashboard-onboarding-body">${onboardingWizardShell()}</div>
+      </details>
+
+      <section class="dashboard-section">
+        <div class="dashboard-section-head">
+          <div>
+            <div class="dashboard-section-kicker">Portföy</div>
+            <h2>Siteleriniz</h2>
+          </div>
+          <span class="dashboard-section-note">Kartı açarak ayrıntılı analiz ve aksiyonlara ulaşın.</span>
+        </div>
+        <div id="tenantList">${spinner('Siteler yükleniyor…')}</div>
+      </section>
+
+      <div class="dashboard-lower-grid">
+        <div id="operationList">${spinner('Son işlemler yükleniyor…')}</div>
+        <details class="dashboard-utility">
+          <summary>
+            <span>
+              <strong>Toplu site ekleme</strong>
+              <small>Ajanslar ve geniş portföyler için</small>
+            </span>
+            <span class="dashboard-utility-plus" aria-hidden="true">＋</span>
+          </summary>
+          <div class="dashboard-utility-body">
+            <p>Her satıra bir site adresi yazın. Siteler plan limitiniz dahilinde ayrı ayrı kuyruğa alınır.</p>
+            <textarea id="bulkUrls" rows="5" class="dashboard-field w-full" placeholder="ornek1.com&#10;ornek2.com&#10;https://ornek3.com"></textarea>
+            <div class="flex items-center gap-3 mt-3">
+              <button id="bulkAddBtn" class="dbtn dbtn-solid dbtn-sm text-sm">Siteleri ekle</button>
+              <span id="bulkAddStatus" class="text-xs text-gray-400"></span>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="dashboard-footer-note">Hesap, güvenlik ve parola ayarları için <a href="/profil">Profil</a> sayfasına gidin.</div>
+    </div>`;
 
   renderOnboardingWizard();
   loadOperations();
   loadTenants();
+
+  $('#openOnboardingBtn').onclick = () => {
+    const panel = $('#onboardingPanel');
+    panel.open = true;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => panel.querySelector('input')?.focus({ preventScroll: true }), 350);
+  };
 
   $('#bulkAddBtn').onclick = async () => {
     const lines = ($('#bulkUrls').value || '').split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
@@ -2276,14 +2355,51 @@ async function loadTenants() {
     const { tenants } = await api('/api/dashboard/portfolio');
     const el = $('#tenantList');
     if (!el) return;
+    const summary = $('#portfolioSummary');
+    if (summary) summary.innerHTML = portfolioSummaryHtml(tenants);
     if (!tenants.length) {
-      el.innerHTML = `<div class="text-center text-gray-500 py-12 glass rounded-2xl">Henüz site yok. Yukarıdan ilk sitenizi ekleyin.</div>`;
+      el.innerHTML = `
+        <div class="dashboard-empty">
+          <span class="dashboard-empty-mark" aria-hidden="true">＋</span>
+          <h3>İlk sitenizi ekleyin</h3>
+          <p>AI motorlarındaki görünürlüğünüzü ölçmek ve rakiplerle karşılaştırmak için kurulumu başlatın.</p>
+          <button type="button" class="dbtn dbtn-solid" data-empty-add-site>Site ekle</button>
+        </div>`;
+      el.querySelector('[data-empty-add-site]').onclick = () => $('#openOnboardingBtn')?.click();
       return;
     }
-    el.innerHTML = `<div class="grid sm:grid-cols-2 gap-4">${tenants.map(portfolioCard).join('')}</div>`;
+    el.innerHTML = `<div class="site-grid">${tenants.map(portfolioCard).join('')}</div>`;
   } catch (err) {
     const el = $('#tenantList'); if (el) el.innerHTML = `<div class="text-red-300 text-sm">${esc(err.message)}</div>`;
   }
+}
+
+function portfolioSummaryHtml(tenants = []) {
+  const measured = tenants.filter((t) => typeof t.score === 'number');
+  const average = measured.length
+    ? Math.round(measured.reduce((sum, t) => sum + t.score, 0) / measured.length)
+    : null;
+  const improving = tenants.filter((t) => typeof t.comparableDelta === 'number' && t.comparableDelta > 0).length;
+  const attention = tenants.filter((t) => t.deployNeeded || t.driftWarning || t.hasAlert).length;
+  const latestScan = tenants
+    .map((t) => t.lastScanAt ? new Date(t.lastScanAt).getTime() : 0)
+    .filter(Number.isFinite)
+    .reduce((latest, value) => Math.max(latest, value), 0);
+  const metrics = [
+    { label: 'Toplam site', value: tenants.length, note: tenants.length ? 'Aktif portföyünüz' : 'Henüz site eklenmedi', tone: 'neutral' },
+    { label: 'Ort. görünürlük', value: average === null ? '—' : `%${average}`, note: measured.length ? `${measured.length} ölçülmüş site` : 'İlk tarama bekleniyor', tone: 'accent' },
+    { label: 'Yükselen', value: improving, note: 'Önceki ölçüme göre', tone: improving ? 'positive' : 'neutral' },
+    { label: 'Aksiyon bekleyen', value: attention, note: latestScan ? `Son tarama ${timeAgo(latestScan)}` : 'Uyarı ve kurulumlar', tone: attention ? 'warning' : 'positive' },
+  ];
+  return metrics.map((metric) => `
+    <div class="dashboard-metric metric-${metric.tone}">
+      <div class="dashboard-metric-top">
+        <span>${esc(metric.label)}</span>
+        <i aria-hidden="true"></i>
+      </div>
+      <strong>${esc(metric.value)}</strong>
+      <small>${esc(metric.note)}</small>
+    </div>`).join('');
 }
 
 function operationLabel(operation) {
@@ -2347,31 +2463,42 @@ async function loadOperations() {
   if (!el) return;
   try {
     const { operations = [] } = await api('/api/dashboard/operations');
-    if (!operations.length) { el.innerHTML = ''; return; }
+    if (!operations.length) {
+      el.innerHTML = `
+        <section class="dashboard-operations">
+          <div class="dashboard-panel-head">
+            <div><span>Aktivite</span><h2>Son işlemler</h2></div>
+            <span class="badge neutral">Sakin</span>
+          </div>
+          <div class="dashboard-operations-empty">Henüz bir işlem yok. İlk taramanız başladığında ilerlemeyi burada göreceksiniz.</div>
+        </section>`;
+      return;
+    }
     const live = operations.some((o) => o.status === 'PENDING' || o.status === 'ACTIVE');
     el.innerHTML = `
-      <div class="card">
-        <div class="flex items-center justify-between mb-3">
-          <div class="text-sm font-semibold text-white">İşlemler</div>
-          <div class="text-xs ${live ? 'text-cyan-300' : 'text-gray-500'}">${live ? '● canlı — güncelleniyor' : 'Son işlemler'}</div>
+      <section class="dashboard-operations">
+        <div class="dashboard-panel-head">
+          <div><span>Aktivite</span><h2>Son işlemler</h2></div>
+          <div class="dashboard-live ${live ? 'is-live' : ''}"><i></i>${live ? 'Canlı' : 'Güncel'}</div>
         </div>
-        <div class="space-y-2">
+        <div class="dashboard-operation-list">
           ${operations.slice(0, 12).map((o) => {
             const b = jobStatusBadge(o.status);
             const link = o.tenantId ? `/tenant/${o.tenantId}` : '/dashboard';
             const failed = o.status === 'FAILED' || o.status === 'PAUSED';
             const reason = failed && o.error ? friendlyError(o.error) : '';
-            return `<a href="${link}" class="flex items-start justify-between gap-3 text-sm border-b border-white/5 last:border-0 py-2 hover:bg-white/[0.02] rounded-lg px-1">
-              <div class="min-w-0">
-                <div class="text-gray-200 truncate">${esc(jobTypeLabel(o.jobType))}${o.tenantName ? ` · ${esc(o.tenantName)}` : ''}</div>
-                <div class="text-xs text-gray-500 truncate">${esc(timeAgo(o.updatedAt))}</div>
-                ${reason ? `<div class="text-xs text-rose-300/90 mt-1 break-words" title="${esc(o.error)}">⚠ ${esc(reason)}</div>` : ''}
+            return `<a href="${link}" class="dashboard-operation-row">
+              <span class="dashboard-operation-icon ${String(o.status || '').toLowerCase()}" aria-hidden="true"></span>
+              <div class="dashboard-operation-copy">
+                <strong>${esc(jobTypeLabel(o.jobType))}${o.tenantName ? ` · ${esc(o.tenantName)}` : ''}</strong>
+                <small>${esc(timeAgo(o.updatedAt))}</small>
+                ${reason ? `<p title="${esc(o.error)}">${esc(reason)}</p>` : ''}
               </div>
-              <span class="text-[11px] rounded px-2 py-0.5 shrink-0 ${b.cls}">${b.t}</span>
+              <span class="dashboard-operation-status status-${String(o.status || '').toLowerCase()}">${b.t}</span>
             </a>`;
           }).join('')}
         </div>
-      </div>`;
+      </section>`;
     // Canlı tazeleme: aktif iş varsa ve hâlâ panoda isek tekrar yokla.
     if (operationsTimer) { clearTimeout(operationsTimer); operationsTimer = null; }
     if (live && location.pathname === '/dashboard') {
@@ -2396,29 +2523,56 @@ function pollTenants() {
 
 // Ajans portföy kartı (#6): skor + karşılaştırılabilir trend + son tarama + alarm rozetleri.
 function portfolioCard(t) {
-  const score = typeof t.score === 'number' ? `%${Math.round(t.score)}` : '—';
-  const delta = typeof t.comparableDelta === 'number'
-    ? `<span class="${t.comparableDelta > 0 ? 'text-emerald-300' : t.comparableDelta < 0 ? 'text-rose-300' : 'text-gray-400'}">${t.comparableDelta > 0 ? '+' : ''}${Math.round(t.comparableDelta)} puan</span><div class="text-[10px] text-gray-500">ortak motor</div>`
-    : '';
+  const numericScore = typeof t.score === 'number' ? Math.max(0, Math.min(100, Math.round(t.score))) : null;
+  const score = numericScore === null ? '—' : `%${numericScore}`;
+  const delta = typeof t.comparableDelta === 'number' ? Math.round(t.comparableDelta) : null;
+  const deltaClass = delta > 0 ? 'is-up' : delta < 0 ? 'is-down' : 'is-flat';
+  const deltaLabel = delta === null ? 'Karşılaştırma yok' : `${delta > 0 ? '↑ +' : delta < 0 ? '↓ ' : '→ '}${delta} puan`;
   const badges = [];
-  if (t.deployNeeded) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-rose-300 bg-rose-500/10">🚀 injector kurulmadı</span>');
-  if (t.driftWarning) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-amber-300 bg-amber-500/10">⚠️ sorgu seti değişti</span>');
-  if (t.hasAlert) badges.push('<span class="text-[10px] rounded px-2 py-0.5 text-amber-300 bg-amber-500/10">🔔 uyarı</span>');
+  if (t.deployNeeded) badges.push('<span class="site-alert is-critical">Kurulum tamamlanmalı</span>');
+  if (t.driftWarning) badges.push('<span class="site-alert is-warning">Sorgu seti değişti</span>');
+  if (t.hasAlert) badges.push('<span class="site-alert is-warning">Yeni uyarı</span>');
+  const state = t.deployNeeded
+    ? { label: 'Kurulum gerekli', cls: 'needs-setup' }
+    : numericScore === null
+      ? { label: 'Tarama bekliyor', cls: 'waiting' }
+      : { label: 'Aktif', cls: 'active' };
+  const name = t.name || domainLabel(t.url) || 'İsimsiz site';
+  const initial = name.trim().charAt(0).toLocaleUpperCase('tr-TR') || 'G';
+  const tenantKey = encodeURIComponent(t.slug || t.id);
   return `
-    <a href="/tenant/${t.slug || t.id}" class="btn card block hover:border-cyan-400/40">
-      <div class="flex items-start justify-between gap-2">
-        <div class="font-semibold text-white truncate">${esc(t.name)}</div>
-        <span class="text-[10px] uppercase tracking-wide text-cyan-300 bg-cyan-500/10 rounded px-2 py-0.5 whitespace-nowrap">${esc(t.businessType || '')}</span>
-      </div>
-      <div class="text-xs text-gray-500 mt-1 truncate">${esc(t.url)}</div>
-      <div class="flex items-end justify-between mt-3">
-        <div>
-          <div class="text-2xl font-bold text-white">${score}</div>
-          <div class="text-[11px] text-gray-500">AI görünürlük${t.lastScanAt ? ` · ${dateShortTR(t.lastScanAt)}` : ' · taranmadı'}</div>
+    <a href="/tenant/${tenantKey}" class="site-card">
+      <div class="site-card-head">
+        <div class="site-identity">
+          <span class="site-avatar">${esc(initial)}</span>
+          <div class="min-w-0">
+            <h3>${esc(name)}</h3>
+            <p>${esc(domainLabel(t.url))}</p>
+          </div>
         </div>
-        <div class="text-xs text-right">${delta}</div>
+        <span class="site-state ${state.cls}"><i></i>${state.label}</span>
       </div>
-      ${badges.length ? `<div class="flex flex-wrap gap-1.5 mt-3">${badges.join('')}</div>` : ''}
+      <div class="site-card-metrics">
+        <div class="site-score-ring" style="--score:${numericScore || 0}">
+          <div><strong>${score}</strong><span>görünürlük</span></div>
+        </div>
+        <div class="site-card-data">
+          <div>
+            <span>Değişim</span>
+            <strong class="${deltaClass}">${esc(deltaLabel)}</strong>
+          </div>
+          <div>
+            <span>Son tarama</span>
+            <strong>${t.lastScanAt ? esc(dateShortTR(t.lastScanAt)) : 'Henüz yok'}</strong>
+          </div>
+        </div>
+      </div>
+      <div class="site-card-foot">
+        <div class="site-card-tags">
+          ${badges.length ? badges.join('') : `<span class="site-type">${esc(t.businessType || 'Web sitesi')}</span>`}
+        </div>
+        <span class="site-card-link">Analizi aç <b aria-hidden="true">→</b></span>
+      </div>
     </a>`;
 }
 
