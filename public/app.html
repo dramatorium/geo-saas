@@ -1016,6 +1016,14 @@
       .tenant-panel-stack > .grid2 { margin-bottom: 0 !important; }
       .tenant-panel-stack .card + .card { margin-top: 0; }
 
+      /* Tenant panel siyah-beyaz: marka yeşili + pozitif yeşil tüm tenant panelinde nötr (ink/gri) — landing'in temiz görünümü. Negatif kırmızı işlevsel kalır. Landing/dashboard yeşili etkilenmez (kapsam .tenant-page). */
+      .tenant-page {
+        --accent: var(--ink);
+        --accent-soft: color-mix(in srgb, var(--ink) 6%, transparent);
+        --pos: var(--ink);
+        --pos-soft: color-mix(in srgb, var(--ink) 6%, transparent);
+      }
+
       /* Tenant detay: sol sidebar gezinme (yatay sekme yerine) — bölümler tek tek gösterilir. */
       .tenant-shell { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 26px; align-items: start; margin-top: 6px; }
       .tenant-sidebar { position: sticky; top: 76px; align-self: start; display: flex; flex-direction: column; gap: 13px; }
