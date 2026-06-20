@@ -13,6 +13,21 @@
   document.querySelectorAll('.reveal').forEach((e) => io.observe(e));
 })();
 
+// Oturum açıkken (panel token'ı varsa) landing nav'ı hesaba duyarlı yap:
+// "Giriş" -> "Profil" (/profil), "Hesap aç" -> "Panelim" (/dashboard). Süresi dolmuş token = çıkış sayılır.
+(() => {
+  let loggedIn = false;
+  try {
+    const t = localStorage.getItem('geo_token');
+    const part = t && t.split('.')[1];
+    const payload = part ? JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) : null;
+    loggedIn = !!payload && (!payload.exp || payload.exp * 1000 > Date.now());
+  } catch { loggedIn = false; }
+  if (!loggedIn) return;
+  document.querySelectorAll('a[href="/login"]').forEach((a) => { a.setAttribute('href', '/profil'); a.textContent = 'Profil'; });
+  document.querySelectorAll('a[href="/register"]').forEach((a) => { a.setAttribute('href', '/dashboard'); a.textContent = 'Panelim'; });
+})();
+
 // CRT token-yağmuru (monokrom, pencere içi, tema-duyarlı)
 (() => {
   const canvas = document.getElementById('rain'); if (!canvas) return;
