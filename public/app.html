@@ -1046,6 +1046,12 @@
       .tenant-nav-item .ic { width: 24px; height: 24px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; background: var(--inset); color: var(--sub); font-size: 12px; }
       .tenant-nav-item.is-active .ic { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
       .tenant-main { min-width: 0; display: grid; gap: 14px; }
+      .foot-grid { display:grid; grid-template-columns:1.7fr 1fr 1fr 1fr; gap:36px; }
+      .foot-link { color:var(--ink); opacity:.72; text-decoration:none; transition:opacity .15s ease, color .15s ease; }
+      .foot-link:hover { opacity:1; color:var(--accent); }
+      .foot-bottom { display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between; }
+      @media (max-width:820px){ .foot-grid { grid-template-columns:1fr 1fr; gap:32px 24px; } }
+      @media (max-width:460px){ .foot-grid { grid-template-columns:1fr; } .foot-bottom { flex-direction:column; align-items:flex-start; } }
       @media (max-width: 900px) {
         .tenant-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
         .tenant-sidebar { position: sticky; top: 64px; z-index: 30; }
@@ -1352,6 +1358,54 @@
 
     <!-- Görünüm -->
     <main id="view" class="max-w-6xl mx-auto px-5 py-8"></main>
+
+    <!-- Panel footer (monokrom; landing footer'ıyla aynı yapı, panel route'ları) -->
+    <footer class="app-footer" style="max-width:72rem;margin:36px auto 0;padding:0 20px 44px;">
+      <div style="border-top:1px solid var(--hair);padding-top:44px;">
+        <div class="foot-grid">
+          <div style="max-width:340px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="width:26px;height:26px;border-radius:7px;background:var(--accent);flex-shrink:0;"></span>
+              <span style="font-weight:700;letter-spacing:-.01em;font-size:16px;">GEO SaaS</span>
+            </div>
+            <p style="margin-top:14px;color:var(--sub);font-size:14px;line-height:1.65;">İşletmeni yapay zekâ motorlarında görünür kıl — yapısal sinyalleri kur, AI atıf oranını ölç, sonucu dürüstçe kanıtla.</p>
+            <p style="margin-top:12px;color:var(--sub);font-size:12px;">bir OgreWeb ürünü · Türkiye'de geliştirildi</p>
+          </div>
+          <div>
+            <div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--sub);font-weight:600;">Panel</div>
+            <ul style="list-style:none;padding:0;margin:14px 0 0;display:grid;gap:11px;font-size:14px;">
+              <li><a href="/dashboard" class="foot-link">Siteleriniz</a></li>
+              <li><a href="/profil" class="foot-link">Profil</a></li>
+              <li><a href="/billing" class="foot-link">Billing</a></li>
+            </ul>
+          </div>
+          <div>
+            <div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--sub);font-weight:600;">Kaynaklar</div>
+            <ul style="list-style:none;padding:0;margin:14px 0 0;display:grid;gap:11px;font-size:14px;">
+              <li><a href="/rehber" class="foot-link">Rehber</a></li>
+              <li><a href="/sozlesme" class="foot-link">Kullanım Şartları</a></li>
+              <li><a href="mailto:info@ogreweb.com" class="foot-link">İletişim</a></li>
+            </ul>
+          </div>
+          <div>
+            <div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--sub);font-weight:600;">Ürün</div>
+            <ul style="list-style:none;padding:0;margin:14px 0 0;display:grid;gap:11px;font-size:14px;">
+              <li><a href="/" class="foot-link">Ana sayfa</a></li>
+              <li><a href="/#scan-form" class="foot-link">Ücretsiz tara</a></li>
+              <li><a href="/#sss" class="foot-link">SSS</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="foot-bottom" style="border-top:1px solid var(--hair);margin-top:40px;padding-top:20px;color:var(--sub);font-size:13px;">
+        <span>© 2026 GEO SaaS. Skorlar şişirilmez; ölçemediğimizi göstermeyiz.</span>
+        <div style="display:flex;flex-wrap:wrap;gap:20px;">
+          <a href="/sozlesme" class="foot-link">Şartlar</a>
+          <a href="/rehber" class="foot-link">Rehber</a>
+          <a href="mailto:info@ogreweb.com" class="foot-link">İletişim</a>
+        </div>
+      </div>
+    </footer>
 
     <script src="/app.js" type="module"></script>
   </body>
