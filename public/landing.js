@@ -26,6 +26,30 @@
   if (!loggedIn) return;
   document.querySelectorAll('a[href="/login"]').forEach((a) => { a.setAttribute('href', '/profil'); a.textContent = 'Profil'; });
   document.querySelectorAll('a[href="/register"]').forEach((a) => { a.setAttribute('href', '/dashboard'); a.textContent = 'Panelim'; });
+  // Profil'in yanına "Çıkış": panel çıkışını aynalar (logout ucu + token temizliği), sonra landing'i yeniler.
+  const profilLink = document.querySelector('.anav-right a[href="/profil"]');
+  if (profilLink && !document.getElementById('landing-logout')) {
+    const out = document.createElement('a');
+    out.id = 'landing-logout';
+    out.href = '#';
+    out.textContent = 'Çıkış';
+    out.addEventListener('click', async (e) => {
+      e.preventDefault();
+      out.textContent = '…';
+      const token = localStorage.getItem('geo_token');
+      const refreshToken = localStorage.getItem('geo_refresh');
+      try {
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+          body: JSON.stringify({ refreshToken }),
+        });
+      } catch { /* sunucu çağrısı başarısızsa da istemciyi çıkar */ }
+      try { localStorage.removeItem('geo_token'); localStorage.removeItem('geo_role'); localStorage.removeItem('geo_refresh'); } catch {}
+      window.location.reload();
+    });
+    profilLink.insertAdjacentElement('afterend', out);
+  }
 })();
 
 // CRT token-yağmuru (monokrom, pencere içi, tema-duyarlı)
