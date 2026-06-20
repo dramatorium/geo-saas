@@ -1086,6 +1086,13 @@
       }
       .auth-home-name { font-weight: 720; letter-spacing: -.025em; }
       .auth-layout { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(380px, .92fr); gap: 84px; align-items: center; }
+      .auth-layout.auth-solo { grid-template-columns: minmax(0, 1fr); max-width: 600px; margin: 0 auto; gap: 0; }
+      .auth-layout.auth-solo .auth-story { display: none; }
+      .auth-layout.auth-solo .auth-card { margin: 0 auto; max-width: 560px; }
+      .auth-dots { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }
+      .auth-dots i { width: 7px; height: 7px; border-radius: 980px; background: var(--rule); font-style: normal; }
+      .auth-dots i.on { width: 22px; background: var(--accent); }
+      .auth-steplbl { text-align: center; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); font-weight: 600; margin-top: 10px; }
       .auth-eyebrow {
         display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px;
         color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;

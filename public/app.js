@@ -809,7 +809,7 @@ function renderAuth(mode = 'login') {
         </a>
         <button type="button" class="theme-toggle terminal-icon-btn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☀</span></button>
       </div>
-      <div class="auth-layout">
+      <div class="auth-layout${isLogin ? '' : ' auth-solo'}">
         <section class="auth-story">
           <div class="auth-eyebrow">Türkiye için AI görünürlük platformu</div>
           <h1 class="auth-title">Yapay zekâda görünür ol. Sonucu kanıtla.</h1>
@@ -863,6 +863,7 @@ function renderAuth(mode = 'login') {
           <button type="submit" class="auth-submit">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
           </form>
           ${isLogin ? '<div class="auth-foot"><a href="/forgot-password">Şifremi unuttum</a></div><div id="loginVerifyHint" class="hidden mt-3 text-center text-sm"><span class="text-amber-300">E-postanız henüz doğrulanmamış.</span> <a href="/resend-verification" class="lnk underline">Doğrulama e-postasını yeniden gönder</a></div>' : '<div class="auth-foot">Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekir.</div>'}
+          ${isLogin ? '' : '<div class="auth-dots"><i class="on"></i><i></i><i></i><i></i><i></i></div><div class="auth-steplbl">Adım 1 / 5 · Hesap</div>'}
         </section>
       </div>
     </div>`;
