@@ -598,7 +598,7 @@ export async function approveContentDraftHandler(req, res) {
   const draft = await approveContentDraft(
     req.params.tenantId,
     req.params.draftId,
-    req.user?.id || null,
+    req.user?.sub || null, // JWT payload'da kullanıcı id'si `sub`'tadır (`id` yok → eskiden hep null)
   );
   res.status(200).json({ error: false, draft });
 }

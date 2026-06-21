@@ -390,8 +390,9 @@ const SCHEMA = {
   GSC_TOKEN_ENC_KEY: {
     type: 'string',
     required: false,
+    requiredInProduction: true, // üretimde sır şifreleme anahtarı ZORUNLU (GSC/WP sırları)
     sensitive: true,
-    minLength: 16,
+    minLength: 32, // ≥256-bit entropi kaynağı (sha256 ile 32 bayta türetilir); 16 zayıftı
   },
   SEMANTIC_SERVICE_URL: {
     type: 'string',

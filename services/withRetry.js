@@ -9,6 +9,15 @@
 /** Hata geçici mi (yeniden denenebilir mi)? Status/code/mesaj örüntüsünden karar verir. */
 export function isTransientError(err) {
   if (!err) return false;
+  // insufficient_quota = KALICI (fatura/plan kotası bitti). OpenAI bunu 429 ile döner
+  // ama tekrar denemek FAYDASIZ (boş istek + ~1.2s gecikme israfı) → aşağıdaki 'quota'
+  // transient regex'inden ve 429 kontrolünden ÖNCE non-retryable ele.
+  const qCode = String(err.code || err.error?.code || err.response?.data?.error?.code || '').toLowerCase();
+  const qType = String(err.type || err.error?.type || err.response?.data?.error?.type || '').toLowerCase();
+  if (qCode === 'insufficient_quota' || qType === 'insufficient_quota'
+      || String(err.message || '').toLowerCase().includes('insufficient_quota')) {
+    return false;
+  }
   const status = err.status || err.statusCode || err.response?.status || 0;
   if (status === 429 || (status >= 500 && status < 600)) return true;
   const code = String(err.code || '');

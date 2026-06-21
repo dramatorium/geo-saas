@@ -67,11 +67,16 @@ export function normalizeConversionType(type) {
   const t = String(type || '').trim().toLowerCase();
   return CONVERSION_TYPES.has(t) ? t : 'custom';
 }
-/** Dönüşüm değerini pozitif sayıya (2 ondalık) normalize eder; geçersiz → null. (SAF) */
+/**
+ * Dönüşüm değerini pozitif sayıya (2 ondalık) normalize eder; geçersiz → null. (SAF)
+ * Üst sınır 9.999.999,99: aşırı/uç değer ROI raporunu şişiremesin (DECIMAL(10,2) ile
+ * de uyumlu — taşmayı önler).
+ */
+const MAX_CONVERSION_VALUE = 9_999_999.99;
 export function normalizeConversionValue(value) {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return null;
-  return Math.round(n * 100) / 100;
+  return Math.min(Math.round(n * 100) / 100, MAX_CONVERSION_VALUE);
 }
 /** 3 harfli ISO para birimi (büyük harf); geçersiz → null. (SAF) */
 export function normalizeCurrency(currency) {

@@ -15,7 +15,7 @@ import prisma from '../services/db/prisma.js';
 import env from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 import logger from '../services/logger.js';
-import { isEncryptionConfigured, encryptSecret } from '../services/crypto/secretBox.js';
+import { isEncryptionConfigured, encryptSecret, decryptSecret } from '../services/crypto/secretBox.js';
 import * as oauth from '../services/gsc/oauth.js';
 import * as gsc from '../services/gsc/client.js';
 import { gscSignal } from '../services/gsc/signal.js';
@@ -145,7 +145,20 @@ export async function gscSync(req, res) {
 export async function gscDisconnect(req, res) {
   const { tenantId } = req.params;
   const existing = await prisma.gscConnection.findUnique({ where: { tenantId } });
-  if (existing) await prisma.gscConnection.delete({ where: { tenantId } });
+  if (existing) {
+    // Token'ı Google'da da İPTAL et — yalnız DB satırını silmek erişimi Google tarafında
+    // CANLI bırakır (kullanıcı "kaldırdım" sanır ama refresh token geçerli kalır). Best-effort:
+    // revoke başarısızsa (ağ/zaten-iptal) yine de DB'den sil (kullanıcı eylemi bloklanmaz).
+    try {
+      if (isEncryptionConfigured() && existing.refreshTokenEnc) {
+        const ok = await oauth.revokeToken(decryptSecret(existing.refreshTokenEnc));
+        if (!ok) logger.warn('[gsc] Google revoke beklenmeyen yanıt verdi', { tenantId });
+      }
+    } catch (err) {
+      logger.warn('[gsc] Google token revoke başarısız (DB satırı yine siliniyor)', { tenantId, error: err.message });
+    }
+    await prisma.gscConnection.delete({ where: { tenantId } });
+  }
   logger.info('[gsc] bağlantı kaldırıldı', { tenantId });
   res.status(200).json({ error: false, disconnected: true });
 }

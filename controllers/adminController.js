@@ -280,6 +280,11 @@ export async function updateWorkspaceBranding(req, res) {
     select: { id: true, name: true, brandName: true, brandLogoUrl: true },
   });
 
+  await recordAudit({
+    action: 'admin_brand_change', userId: req.user?.sub, ip: req.ip,
+    workspaceId, targetType: 'workspace', targetId: workspaceId,
+    meta: { brandName: !!brandName, brandLogoUrl: !!brandLogoUrl },
+  });
   logger.info('[admin] workspace markası güncellendi', {
     adminId: req.user?.sub, workspaceId, brandName: !!brandName, brandLogoUrl: !!brandLogoUrl,
   });

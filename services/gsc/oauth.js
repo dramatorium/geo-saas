@@ -10,8 +10,27 @@ import env from '../../config/env.js';
 
 export const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
+// DELETE bağlantıda token'ı Google'da gerçekten iptal etmek için (yalnız DB satırını
+// silmek erişimi Google tarafında canlı bırakır). POST ?token=… → 200 iptal / 400 zaten geçersiz.
+export const REVOKE_ENDPOINT = 'https://oauth2.googleapis.com/revoke';
 // Yalnız OKUMA: Search Console verisini okuruz, değiştirmeyiz.
 export const GSC_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
+
+/**
+ * Google'da bir refresh/access token'ı İPTAL eder (DELETE bağlantıda gerçek iptal).
+ * Best-effort/idempotent: 200 = iptal edildi; 400 = zaten geçersiz/iptal → ikisi de OK.
+ * `fetchFn` enjekte edilebilir → birim testi ağsız + hızlı.
+ * @returns {Promise<boolean>}
+ */
+export async function revokeToken(token, { fetchFn = fetch } = {}) {
+  if (!token) return false;
+  const res = await fetchFn(REVOKE_ENDPOINT, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token }).toString(),
+  });
+  return Boolean(res?.ok) || res?.status === 400;
+}
 
 /** Redirect URI: açık env varsa onu, yoksa AUTH_PUBLIC_BASE_URL'den türetir. */
 export function resolveRedirectUri() {

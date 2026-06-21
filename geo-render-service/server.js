@@ -41,7 +41,18 @@ function getBrowser() {
         '--proxy-bypass-list=<-loopback>',
       ],
       proxy: { server: safeProxyUrl, bypass: '<-loopback>' },
-    });
+    })
+      .then((browser) => {
+        // Çökme/kapanmada memoization'ı SIFIRLA → sonraki istek yeniden başlatır (self-heal).
+        browser.on('disconnected', () => { browserPromise = null; });
+        return browser;
+      })
+      .catch((err) => {
+        // Başarısız launch'ı KALICI tutma: aksi halde reddedilmiş promise sonsuza dek
+        // memoize olur → her istek kalıcı 502. Sıfırla ki sonraki istek tekrar denesin.
+        browserPromise = null;
+        throw err;
+      });
   }
   return browserPromise;
 }

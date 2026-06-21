@@ -293,3 +293,16 @@ Tümü frontend/sunum ağırlıklı; backend yalnız 1 yeni uç (infer-site) + s
 - **#6 Hiçbir test gerçek route katmanını koşmuyordu** (mockReq/mockRes → guard zinciri yüklenmez). `test/route-smoke.js` gerçek app'i efemeral portta dinletir → matris: token yok→401, kimlikli+var-olmayan→404, **çapraz-workspace→403** (`requireTenantAccess` IDOR; signToken'lı ws-A CLIENT, ws-B tenant fixture), `/api/health`→200; `after()` Redis disconnect (hang yok). fakePrisma'ya `auditLog` eklendi (kilit testi seedi).
 
 **793→803 test yeşil** (TDD #3/#5/#6 önce-kırmızı), node --check OK. brain: [[feat-security]] güncellendi. Tek commit + push.
+
+### Kod incelemesi turu 2 — 7 düzeltme + 1 bayat-teyit (2026-06-21)
+
+- **#1** `GSC_TOKEN_ENC_KEY` `minLength 16→32` + `requiredInProduction` (`env.js`). sha256-KDF KORUNDU (değiştirmek mevcut şifreli sırları bozardı). ⚠️ Canlı anahtar SSH ile ≥32 doğrulandı (len 64+48 — prod `.env`'de İKİ kez tanımlı, hijyen sorunu) → deploy güvenli.
+- **#2** `insightsController` `req.user?.id`→`req.user?.sub` — JWT'de id `sub`'ta; `approvedById` eskiden hep null'dı.
+- **#3** `normalizeConversionValue` üst-clamp `≤9.999.999,99` (ROI şişmesi + DECIMAL taşması).
+- **#4** `adminController.updateWorkspaceBranding` → `admin_brand_change` audit (kardeş tutarlılığı).
+- **#5** `gscDisconnect` → Google'da `oauth.revokeToken` (best-effort/idempotent); eskiden DB satırı silinip token Google'da canlı kalıyordu.
+- **#6** render `getBrowser` self-heal (reddedilmiş `browserPromise` sıfırlanır); eskiden kalıcı 502. ⚠️ render manuel build.
+- **#7** `isTransientError`: `insufficient_quota` non-retryable (OpenAI 429 ama kalıcı; ~1.2s+2 boş istek israfı kesildi).
+- **#8 BAYAT:** CSP zaten faz-4'te (06-18) `script-src 'self'` → değişiklik yok.
+
+Test `codereview-batch` (#3/#5/#7 saf). **805→809 test yeşil**, node --check OK. brain: [[feat-security]], [[svc-gsc]], [[svc-infra]]. KALAN alt-maddeler (9a-9d: insights engine-set norm · mentionSentiment indexOf · alert cooldown çok-worker · processor/limiter testleri) ayrıca işleniyor.
