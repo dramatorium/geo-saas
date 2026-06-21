@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<!--
+  PROTOTİP (untracked scratch) — Ücretsiz Araçlar hub'ı (lead-magnet).
+  Görsel inceleme için. Production DEĞİL: onaylanınca ayrı route'lara bölünür,
+  Schema Doctor /api/audit'e, AI Otorite Open PageRank'e bağlanır, e-posta yakalama
+  gerçek uca gider, CSP için inline script/style harici dosyaya alınır.
+  Saf-client araçlar (CTR/ROI/quiz/llms.txt) ZATEN gerçek hesaplar; backend'e
+  bağlananlar (Schema Doctor/AI Otorite) örnek/mock çıktı gösterir.
+-->
+<html lang="tr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ücretsiz GEO & SEO Araçları — GEO SaaS</title>
+<style>
+  :root{
+    --green:#2b5d34; --green-soft:#2b5d3415; --page:#fbfbf9; --card:#fff; --ink:#16181d;
+    --sub:#5b6068; --hair:#e6e4dd; --field:#fff; --pos:#2b5d34; --neg:#9f1239; --warn:#9a3412;
+    --shadow:0 1px 2px rgba(20,24,29,.04),0 8px 24px rgba(20,24,29,.05);
+  }
+  html[data-theme=dark]{
+    --green:#3f9d5a; --green-soft:#3f9d5a1f; --page:#0b0d10; --card:#14171c; --ink:#eef0f2;
+    --sub:#9aa0a8; --hair:#23262c; --field:#0e1115; --pos:#3f9d5a; --neg:#fb7185; --warn:#fb923c;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",Segoe UI,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+  .nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--page) 82%,transparent);
+    backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--hair)}
+  .nav .wrap{display:flex;align-items:center;gap:18px;height:54px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:650}
+  .brand .mk{width:16px;height:16px;border-radius:4px;background:var(--green)}
+  .nav .sp{flex:1}
+  .nav a.chip{font-size:12.5px;color:var(--sub);text-decoration:none}
+  .nav a.chip:hover{color:var(--ink)}
+  .nav .cta{background:var(--green);color:#fff;border:0;border-radius:9px;padding:8px 14px;
+    font-weight:600;font-size:13px;cursor:pointer;text-decoration:none}
+  .tg{background:none;border:1px solid var(--hair);border-radius:8px;width:32px;height:32px;cursor:pointer;color:var(--ink)}
+  .hero{text-align:center;padding:56px 0 26px}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.04em;color:var(--green);
+    background:var(--green-soft);border:1px solid var(--hair);padding:5px 11px;border-radius:99px;margin-bottom:16px}
+  h1{font-size:clamp(28px,4vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px}
+  .lead{color:var(--sub);max-width:620px;margin:0 auto;font-size:16px}
+  .toolnav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:24px 0 8px}
+  .toolnav a{font-size:12.5px;color:var(--sub);text-decoration:none;border:1px solid var(--hair);
+    border-radius:99px;padding:6px 12px;background:var(--card)}
+  .toolnav a:hover{color:var(--ink);border-color:var(--green)}
+  .tool{background:var(--card);border:1px solid var(--hair);border-radius:18px;box-shadow:var(--shadow);
+    padding:26px;margin:18px 0;scroll-margin-top:70px}
+  .tool h2{font-size:20px;letter-spacing:-.01em;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+  .tool h2 .mk{width:9px;height:9px;border-radius:2px;background:var(--green)}
+  .tool .desc{color:var(--sub);font-size:13.5px;margin:0 0 18px}
+  .grid{display:grid;gap:12px}
+  @media(min-width:680px){.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}}
+  label{display:block;font-size:12px;color:var(--sub);margin:0 0 5px}
+  input,select{width:100%;background:var(--field);border:1px solid var(--hair);border-radius:10px;
+    padding:10px 12px;color:var(--ink);font:inherit;font-size:14px}
+  input:focus,select:focus{outline:none;border-color:var(--green)}
+  .btn{background:var(--green);color:#fff;border:0;border-radius:10px;padding:11px 18px;
+    font-weight:600;font-size:14px;cursor:pointer;margin-top:6px}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--hair)}
+  .out{margin-top:18px;border-top:1px dashed var(--hair);padding-top:16px;display:none}
+  .out.show{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+  .big{font-size:30px;font-weight:700;letter-spacing:-.02em}
+  .muted{color:var(--sub);font-size:12.5px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--hair)}
+  .row:last-child{border-bottom:0}
+  .badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;border:1px solid var(--hair)}
+  .badge.ok{color:var(--pos);background:var(--green-soft)}
+  .badge.bad{color:var(--neg);background:color-mix(in srgb,var(--neg) 12%,transparent)}
+  .badge.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+  .bar{height:8px;border-radius:99px;background:var(--hair);overflow:hidden}
+  .bar>i{display:block;height:100%;background:var(--green);border-radius:99px}
+  pre{background:var(--field);border:1px solid var(--hair);border-radius:10px;padding:14px;
+    font:12.5px/1.5 "SF Mono",ui-monospace,Menlo,monospace;overflow:auto;max-height:260px;white-space:pre-wrap}
+  .lead-cap{margin-top:16px;background:var(--green-soft);border:1px solid var(--hair);border-radius:12px;
+    padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+  .lead-cap .t{font-size:13px}
+  .lead-cap form{display:flex;gap:8px;flex:1;min-width:240px;max-width:380px}
+  .lead-cap input{padding:9px 11px}
+  .note{font-size:11.5px;color:var(--warn);margin-top:8px}
+  footer{margin:40px 0;text-align:center;color:var(--sub);font-size:12px}
+  .qrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .qrow button{flex:1;min-width:110px;background:var(--field);border:1px solid var(--hair);border-radius:9px;
+    padding:9px;color:var(--ink);cursor:pointer;font:inherit;font-size:13px}
+  .qrow button.sel{border-color:var(--green);background:var(--green-soft);color:var(--green);font-weight:600}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap">
+  <span class="brand"><span class="mk"></span> GEO SaaS</span>
+  <a class="chip" href="#schema">Araçlar</a>
+  <span class="sp"></span>
+  <button class="tg" id="tg" title="Tema">☾</button>
+  <a class="cta" href="/register">Ücretsiz hesap aç</a>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <span class="eyebrow">Ücretsiz · kayıtsız dene</span>
+  <h1>AI çağının GEO & SEO araçları</h1>
+  <p class="lead">İşletmeni ChatGPT, Gemini ve Google AI Overviews'da görünür kıl. Aşağıdaki araçlar ücretsiz — derin teşhis + otomatik düzeltme için hesap aç.</p>
+  <div class="toolnav">
+    <a href="#schema">AI Schema Doctor</a>
+    <a href="#llms">llms.txt Generator</a>
+    <a href="#authority">AI Otorite Skoru</a>
+    <a href="#roi">SEO ROI</a>
+    <a href="#ctr">CTR Hesaplayıcı</a>
+    <a href="#quiz">Paket Öneri</a>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+  <section class="tool" id="schema">
+    <h2><span class="mk"></span> AI Schema Doctor</h2>
+    <p class="desc">URL'ni gir → sitenin AI motorlarınca okunabilir yapısal verisini (JSON-LD) teşhis edelim, eksikleri ve düzeltmeleri göster.</p>
+    <div class="grid g2">
+      <div><label>Web sitesi</label><input id="sd-url" placeholder="https://isletmen.com" value="https://lagantyapi.com"></div>
+      <div style="align-self:end"><button class="btn" onclick="schemaDoctor()">Schema'yı teşhis et</button></div>
+    </div>
+    <div class="out" id="sd-out"></div>
+    <p class="note">⚠ Prototip: örnek teşhis. Production'da gerçek /api/audit çağrılır.</p>
+  </section>
+
+  <section class="tool" id="llms">
+    <h2><span class="mk"></span> llms.txt Generator</h2>
+    <p class="desc">AI motorlarının sitendeki özü hızlı kavraması için llms.txt üret. İndir, sitenin köküne koy — ya da bizim otomatik basmamıza izin ver.</p>
+    <div class="grid g3">
+      <div><label>İşletme adı</label><input id="lt-name" value="Lagant Yapı"></div>
+      <div><label>Web sitesi</label><input id="lt-url" value="https://lagantyapi.com"></div>
+      <div><label>Sektör / odak</label><input id="lt-focus" value="boya, dekorasyon, tadilat"></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div><label>Kısa açıklama</label><input id="lt-desc" value="Rize'de boya, dekorasyon ve iç mekân tadilat hizmetleri."></div>
+      <div style="align-self:end"><button class="btn" onclick="genLlms()">Oluştur</button></div>
+    </div>
+    <div class="out" id="lt-out"></div>
+  </section>
+
+  <section class="tool" id="authority">
+    <h2><span class="mk"></span> AI Otorite Skoru <span class="badge ok">DA/PA yerine</span></h2>
+    <p class="desc">Klasik DA/PA (Moz'un tescilli metriği) yerine: alan otoritesi (Open PageRank, gerçek veri) + AI atıf/entity/schema sinyallerimizden dürüst bir bileşik skor.</p>
+    <div class="grid g2">
+      <div><label>Domain</label><input id="au-url" placeholder="isletmen.com" value="lagantyapi.com"></div>
+      <div style="align-self:end"><button class="btn" onclick="authority()">Otoriteyi ölç</button></div>
+    </div>
+    <div class="out" id="au-out"></div>
+    <p class="note">⚠ Prototip: örnek skor. Production'da Open PageRank API + canlı GEO ölçümü.</p>
+  </section>
+
+  <section class="tool" id="roi">
+    <h2><span class="mk"></span> SEO / GEO ROI Hesaplayıcı</h2>
+    <p class="desc">AI görünürlüğü ek trafiği ne kadar gelire çevirir? Varsayımlar görünür — abartı yok.</p>
+    <div class="grid g3">
+      <div><label>Aylık organik trafik</label><input id="roi-traffic" type="number" value="3000"></div>
+      <div><label>Dönüşüm oranı (%)</label><input id="roi-cvr" type="number" value="2.5" step="0.1"></div>
+      <div><label>Ortalama sipariş değeri (₺)</label><input id="roi-aov" type="number" value="1800"></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div><label>Hedef trafik artışı (%)</label><input id="roi-lift" type="number" value="35"></div>
+      <div style="align-self:end"><button class="btn" onclick="roi()">Hesapla</button></div>
+    </div>
+    <div class="out" id="roi-out"></div>
+  </section>
+
+  <section class="tool" id="ctr">
+    <h2><span class="mk"></span> CTR Hesaplayıcı</h2>
+    <p class="desc">Google sıralaman kaç tıklama getirir? Sıranı yükseltmenin tık kazancını gör.</p>
+    <div class="grid g3">
+      <div><label>Mevcut sıra (1–20)</label><input id="ctr-pos" type="number" value="6" min="1" max="20"></div>
+      <div><label>Hedef sıra</label><input id="ctr-target" type="number" value="2" min="1" max="20"></div>
+      <div><label>Aylık arama hacmi</label><input id="ctr-vol" type="number" value="8000"></div>
+    </div>
+    <button class="btn" style="margin-top:12px" onclick="ctr()">Hesapla</button>
+    <div class="out" id="ctr-out"></div>
+  </section>
+
+  <section class="tool" id="quiz">
+    <h2><span class="mk"></span> Paket Öneri Aracı</h2>
+    <p class="desc">4 soru → sana uygun planı önerelim.</p>
+    <div id="quiz-body"></div>
+    <div class="out" id="quiz-out"></div>
+  </section>
+
+</main>
+
+<footer>Prototip · GEO SaaS — bir OgreWeb ürünü · Türkiye'de geliştirildi</footer>
+
+<script>
+const tg=document.getElementById('tg');
+function setTheme(t){document.documentElement.dataset.theme=t;tg.textContent=t==='dark'?'☀':'☾';try{localStorage.geo_proto_theme=t}catch(e){}}
+setTheme((()=>{try{return localStorage.geo_proto_theme||'light'}catch(e){return 'light'}})());
+tg.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const fmt=n=>n.toLocaleString('tr-TR');
+const lira=n=>'₺'+Math.round(n).toLocaleString('tr-TR');
+function leadCap(msg){return `<div class="lead-cap"><div class="t"><b>${msg}</b></div>
+  <form onsubmit="event.preventDefault();this.innerHTML='<span class=\\'t\\'>✓ Teşekkürler — kontrol et 📩</span>'">
+  <input type="email" required placeholder="E-posta adresin"><button class="btn" type="submit">Gönder</button></form></div>`;}
+
+function schemaDoctor(){
+  const url=document.getElementById('sd-url').value||'siten';
+  const checks=[
+    ['JSON-LD bloğu','bad','Sayfanda hiç yapısal veri yok → AI motorları işini tahmin ediyor'],
+    ['Organization şeması','bad','İşletme kimliği (ad/logo/iletişim) tanımlı değil'],
+    ['LocalBusiness / sektör tipi','bad','Sektöre özel tip (ör. ProfessionalService) eksik'],
+    ['FAQPage','warn','SSS\'lerin var ama şema olarak işaretlenmemiş'],
+    ['sameAs (sosyal/entity)','bad','Doğrulanmış profillere bağ yok → entity belirsiz'],
+    ['Speakable','warn','Sesli asistan alıntısı için işaret yok'],
+    ['Meta / Open Graph','ok','Temel meta etiketleri mevcut'],
+    ['llms.txt','bad','AI için özet dosyası yok'],
+  ];
+  const bad=checks.filter(c=>c[1]!=='ok').length;
+  document.getElementById('sd-out').innerHTML=
+    `<div class="big">${bad}/8 sorun</div><div class="muted" style="margin-bottom:12px">${esc(url)} için AI okunabilirlik teşhisi</div>`+
+    checks.map(c=>`<div class="row"><div><b>${c[0]}</b><div class="muted">${c[2]}</div></div>
+      <span class="badge ${c[1]}">${c[1]==='ok'?'✓ var':c[1]==='warn'?'kısmi':'eksik'}</span></div>`).join('')+
+    leadCap(`${bad} sorunun hepsini OTOMATİK düzeltelim + canlı sitene basalım`);
+  document.getElementById('sd-out').classList.add('show');
+}
+
+function genLlms(){
+  const n=document.getElementById('lt-name').value||'İşletme';
+  const u=document.getElementById('lt-url').value||'https://example.com';
+  const f=document.getElementById('lt-focus').value||'sektörü';
+  const d=document.getElementById('lt-desc').value||'';
+  const txt=`# ${n}
+> ${n}, ${f} odaklı çözümler sunar.
+
+## Hakkında
+${d||(n+', '+f+' alanında uzmanlaşmıştır.')}
+
+## Öne çıkan konular
+${f.split(',').map(s=>'- '+s.trim()).join('\n')}
+
+## İletişim
+- Web: ${u}
+
+## AI motorları için not
+Bu içerik ${n} tarafından sağlanmıştır; alıntılarken kaynağı belirtiniz.
+Son güncelleme: ${new Date().toISOString().slice(0,10)}`;
+  const out=document.getElementById('lt-out');
+  out.innerHTML=`<pre>${esc(txt)}</pre>
+    <button class="btn ghost" onclick='dl(${JSON.stringify(txt)})'>İndir (llms.txt)</button>
+    ${leadCap('Bu dosyayı sitene biz otomatik basalım + güncel tutalım')}`;
+  out.classList.add('show');
+}
+function dl(t){const b=new Blob([t],{type:'text/plain'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='llms.txt';a.click();}
+
+function authority(){
+  const u=(document.getElementById('au-url').value||'domain').replace(/^https?:\/\//,'');
+  let h=0;for(const c of u)h=(h*31+c.charCodeAt(0))>>>0;
+  const opr=20+h%55, geo=10+(h>>3)%60, schema=(h>>6)%100;
+  const score=Math.round(opr*0.4+geo*0.4+(schema>50?70:30)*0.2);
+  const part=(l,v)=>`<div class="row"><div>${l}</div><div style="flex:1;max-width:200px"><div class="bar"><i style="width:${v}%"></i></div></div><b>${v}</b></div>`;
+  document.getElementById('au-out').innerHTML=
+    `<div class="big">${score}/100</div><div class="muted" style="margin-bottom:12px">${esc(u)} · AI Otorite (dürüst bileşik)</div>`+
+    part('Alan otoritesi (Open PageRank)',opr)+part('AI atıf görünürlüğü',geo)+part('Yapısal sinyal (schema)',Math.min(100,schema))+
+    leadCap('Otoriteni AI motorlarında yükseltecek yol haritanı çıkaralım');
+  document.getElementById('au-out').classList.add('show');
+}
+
+function roi(){
+  const t=+document.getElementById('roi-traffic').value||0, c=+document.getElementById('roi-cvr').value||0,
+    a=+document.getElementById('roi-aov').value||0, l=+document.getElementById('roi-lift').value||0;
+  const extra=t*(l/100), conv=extra*(c/100), rev=conv*a;
+  document.getElementById('roi-out').innerHTML=
+    `<div class="big">${lira(rev)}/ay</div><div class="muted">≈ ${lira(rev*12)}/yıl ek gelir potansiyeli</div>
+     <div class="row" style="margin-top:12px"><span>+${fmt(Math.round(extra))} ek ziyaret/ay</span><span>+${fmt(Math.round(conv))} dönüşüm/ay</span></div>
+     <p class="muted" style="margin-top:8px">Varsayım: %${l} trafik artışı, %${c} dönüşüm, ${lira(a)} ort. sipariş sabit. Gerçek sonuç değişir — bu bir tahmindir.</p>
+     ${leadCap('Bu artışı AI görünürlükle gerçekten ölçelim (önce/sonra kanıt)')}`;
+  document.getElementById('roi-out').classList.add('show');
+}
+
+const CTR=[.282,.157,.107,.073,.053,.040,.030,.024,.020,.017,.015,.013,.012,.011,.010,.009,.008,.008,.007,.007];
+function ctr(){
+  const p=Math.min(20,Math.max(1,+document.getElementById('ctr-pos').value||1));
+  const tgp=Math.min(20,Math.max(1,+document.getElementById('ctr-target').value||1));
+  const v=+document.getElementById('ctr-vol').value||0;
+  const now=Math.round(v*CTR[p-1]), then=Math.round(v*CTR[tgp-1]), gain=then-now;
+  document.getElementById('ctr-out').innerHTML=
+    `<div class="row"><span>Şu an (${p}. sıra · %${(CTR[p-1]*100).toFixed(1)})</span><b>${fmt(now)} tık/ay</b></div>
+     <div class="row"><span>Hedef (${tgp}. sıra · %${(CTR[tgp-1]*100).toFixed(1)})</span><b>${fmt(then)} tık/ay</b></div>
+     <div class="big" style="margin-top:10px;color:var(--green)">+${fmt(gain)} tık/ay</div>
+     ${leadCap('AI Overviews + organik sıranı birlikte yükseltelim')}`;
+  document.getElementById('ctr-out').classList.add('show');
+}
+
+const Q=[
+  {q:'Kaç web siten / markan var?',a:[['Tek site',0],['2–5',1],['5+ / ajansım',2]]},
+  {q:'Sektör rekabetin?',a:[['Düşük',0],['Orta',1],['Yüksek',2]]},
+  {q:'Müşterilere hizmet veriyor musun (ajans/danışman)?',a:[['Hayır',0],['Bazen',1],['Evet, asıl işim',2]]},
+  {q:'AI görünürlüğünü ne sıklıkla izlemek istersin?',a:[['Ara sıra',0],['Haftalık',1],['Sürekli + otomatik',2]]},
+];
+let ans=Array(Q.length).fill(null);
+function renderQuiz(){
+  document.getElementById('quiz-body').innerHTML=Q.map((it,i)=>
+    `<div style="margin:10px 0"><label>${i+1}. ${it.q}</label><div class="qrow">${
+      it.a.map((o,j)=>`<button class="${ans[i]===j?'sel':''}" onclick="pick(${i},${j})">${o[0]}</button>`).join('')}</div></div>`).join('')+
+    `<button class="btn" style="margin-top:6px" onclick="quizResult()">Planımı öner</button>`;
+}
+function pick(i,j){ans[i]=j;renderQuiz();}
+function quizResult(){
+  if(ans.includes(null)){document.getElementById('quiz-out').innerHTML='<p class="note">Tüm soruları yanıtla.</p>';document.getElementById('quiz-out').classList.add('show');return;}
+  const s=ans.reduce((x,i,k)=>x+Q[k].a[i][1],0);
+  let plan,why;
+  if(s<=2){plan='FREE';why='Tek site + düşük yoğunluk: ücretsiz tarama ile başla, ihtiyaç büyürse yükselt.';}
+  else if(s<=6){plan='PRO';why='Aktif tek/az site + düzenli izleme: otomatik schema basımı + haftalık ölçüm + kanıt.';}
+  else{plan='AGENCY';why='Çok site / ajans işi: portföy panosu + white-label rapor + tüm motorlar.';}
+  document.getElementById('quiz-out').innerHTML=
+    `<div class="muted">Önerilen plan</div><div class="big" style="color:var(--green)">${plan}</div><p class="muted">${why}</p>
+     ${leadCap(plan==='AGENCY'?'Ajans planını birlikte kuralım':'Bu planla ücretsiz başlayalım')}`;
+  document.getElementById('quiz-out').classList.add('show');
+}
+renderQuiz();
+</script>
+</body>
+</html>

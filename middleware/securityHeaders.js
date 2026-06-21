@@ -28,22 +28,33 @@
 
 import helmet from 'helmet';
 
-export const securityHeaders = helmet({
-  contentSecurityPolicy: {
-    useDefaults: false,
-    directives: {
-      // default-src BİLİNÇLİ tanımsız (img/connect/media kısıtsız kalsın → kırılma yok).
-      // Symbol ile helmet'e "default-src'yi bilerek koymuyorum" denir.
-      'default-src': helmet.contentSecurityPolicy.dangerouslyDisableDefaultSrc,
-      'script-src': ["'self'"],
-      'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-      'font-src': ["'self'", 'https://fonts.gstatic.com'],
-      'base-uri': ["'self'"],
-      'object-src': ["'none'"],
-      'frame-ancestors': ["'self'"],
-      'form-action': ["'self'"],
-    },
-  },
-});
+const STRICT_DIRECTIVES = {
+  // default-src BİLİNÇLİ tanımsız (img/connect/media kısıtsız kalsın → kırılma yok).
+  // Symbol ile helmet'e "default-src'yi bilerek koymuyorum" denir.
+  'default-src': helmet.contentSecurityPolicy.dangerouslyDisableDefaultSrc,
+  'script-src': ["'self'"],
+  'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+  'font-src': ["'self'", 'https://fonts.gstatic.com'],
+  'base-uri': ["'self'"],
+  'object-src': ["'none'"],
+  'frame-ancestors': ["'self'"],
+  'form-action': ["'self'"],
+};
+const strict = helmet({ contentSecurityPolicy: { useDefaults: false, directives: STRICT_DIRECTIVES } });
+
+// Prototip scratch dosyaları (public/prototype-*.html) tek-dosya + inline <script>/onclick ile
+// HIZLI iterasyon için tutulur; sıkı `script-src 'self'` bunları bloklardı (JS ölü → içerik JS
+// ile basıldığından sayfa BOŞ görünür). YALNIZ bu yollarda script-src'ye 'unsafe-inline' ekle —
+// mock-veri, hassas veri YOK → düşük risk. Gerçek app (app.html/index.html) SIKI kalır.
+// Prototip production'a port edilip JS harici alınınca bu istisna SİLİNİR.
+const PROTOTYPE_RE = /^\/prototype-[\w-]*\.html$/;
+const relaxed = helmet({ contentSecurityPolicy: { useDefaults: false,
+  directives: { ...STRICT_DIRECTIVES, 'script-src': ["'self'", "'unsafe-inline'"] } } });
+
+/** Yola göre CSP seç: prototip scratch → gevşek (inline JS), gerçek app → sıkı. */
+export function securityHeaders(req, res, next) {
+  const path = req.path || req.url || '';
+  return (PROTOTYPE_RE.test(path) ? relaxed : strict)(req, res, next);
+}
 
 export default securityHeaders;

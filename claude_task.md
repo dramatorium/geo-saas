@@ -308,3 +308,11 @@ Tümü frontend/sunum ağırlıklı; backend yalnız 1 yeni uç (infer-site) + s
 Test `codereview-batch` (#3/#5/#7 saf). **805→809 test yeşil**, node --check OK. brain: [[feat-security]], [[svc-gsc]], [[svc-infra]].
 
 **Alt-maddeler:** ✅ **9b** `mentionSentiment` tüm mention'ları tarar (eski: ilk indexOf penceresi). ✅ **9c** alert cooldown çok-worker dedup (`acquireAlertSlot` Redis SET NX PX + dinamik import + NODE_ENV-gate → test hang yok; Map fallback). ⏸️ **9a** (insights aksiyon-etki motor-seti norm) — yeri pinpoint edilemedi + kullanıcı-onaylı NON-gate (disclaimer'lı) → ERTELENDİ; gerekirse kullanıcı tam fonksiyonu göstersin. ⏸️ **9d** (comparison/onboarding processor + limiter testleri) — limiter'lar Redis-store'lu → Redis-backed test harness + ağır mock ister → odaklı ayrı iş. **809 test yeşil.**
+
+## 13) 2026-06-21 — v2 panel PROTOTİP turu (görsel brief) + prototip CSP istisnası
+
+Kullanıcı v2.0 görsel yeniden-tasarım brief'i verdi (panel-öncelik; A1 token + A2 sidebar shell + A3 Genel Bakış … A10 Faturalandırma; TAM MONOKROM, yeşil yalnız delta + tek vurgulu bar; profil **sağ-üst köşe**). Prototip-önce iş akışı → `public/prototype-v2-panel-{overview,billing,sites}.html` + `prototype-free-tools.html` (lead-magnet hub). Brief'in 22 referansı hash-isimli → brief spec'inden kuruldu (görseller açılmadı). **CANLI panel (`app.html`/`app.js`) DEĞİŞMEDİ** — ayrı scratch; onay sonrası port edilecek.
+
+**Prototip CSP istisnası (gerçek prod değişikliği):** prototipler inline `<script>`/`onclick` → sıkı `script-src 'self'` canlıda bloklar → `securityHeaders` yola-duyarlı: `/prototype-*.html` gevşek (`'unsafe-inline'`), gerçek app sıkı. 2 test. **Port + JS-harici-alma sonrası istisna SİL.** 809→811 test yeşil. Kullanıcı: "bunlar üzerinde çalışıp güncellemeler yapacağız" → prototipler canlıda iterasyon için.
+
+**Lead-magnet/GTM stratejisi (önceki mesajlar):** 6 ücretsiz araç (Schema Doctor/llms.txt/AI Otorite-DA-PA reframe/ROI/CTR/quiz) prototiplendi. **⚠️ DÜRÜSTLÜK:** sahte sertifika rozeti (Google Partner/Meta certified) REDDEDİLDİ (marka+hukuk); dürüst güven sinyalleri önerildi. Preferred Sources = gerçek özellik (scope verildi). 24s insan-SLA = GTM. Detay konuşmada.
