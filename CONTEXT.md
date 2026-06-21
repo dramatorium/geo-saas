@@ -200,6 +200,14 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
 ## BUSINESS REALITY (be honest)
 Live production infrastructure exists and the WordPress injector has been manually verified on real sites, but there are **no paying customers and no paid validation yet**. Boost mechanism is **plausible but still commercially/universally UNPROVEN** — before/after AI citation lift has not been measured over time with a controlled customer deployment. Schema/llms.txt are modest levers; AI citation depends heavily on off-site authority (Wikipedia, reviews, backlinks) this tool doesn't fully address. **Real bottleneck: get ONE real pilot/customer through signup → site add → injector → repeated scans → measurable lift, not more backend depth.** Competitors funded (Visby AI, Maxeo, Listaim 500+ users).
 
+## v2 GÖRSEL TASARIM (2026-06-21)
+Prototip (`public/prototype-v2-panel-*.html`) v2 tasarımı GERÇEK app'e port edildi — artık ayrı scratch dosyası DEĞİL, asıl uygulamada. Dört yüzey, hepsi `.gv2*`-prefiksli çakışmasız CSS (app.html/index.html `<style>` sonuna eklendi), CSP-güvenli (inline JS yok, addEventListener), gerçek veriye bağlı:
+- **Panel sidebar + Genel Bakış** (`tenantSidebar`/`buildGv2Overview`, app.js): workspace switcher + ⌘K + gruplu nav + daraltma + kullanıcı bloğu (`loadSidebarUser` → /api/auth/me); overview üstünde KPI satırı (sparkline+delta) + görünürlük hero bar-grafiği + Motor Kırılımı + Rakipler track + Son Güncellemeler + atıf tablosu. Mevcut tüm panel/wiring KORUNDU (altında).
+- **Siteleriniz/portföy** (`renderDashboard`/`portfolioSummaryHtml`/`portfolioCard`): v2 hero + KPI + donut-ring kart grid.
+- **Faturalandırma** (`renderBilling`): plan radio kartları + ödeme + sipariş özeti (gerçek `/api/v1/billing/status`).
+- **Landing** (`index.html`+`landing.js`): dev grotesk hero + perspektif panel mockup + logo şeridi + özellik kartları + before/after kanıt + fiyat (toggle) + çok-kolon footer. Marka yeşili landing'de serbest; PANEL TAM MONOKROM (yeşil/kırmızı yalnız delta + durum noktaları).
+TODO: prototip scratch dosyaları + `/prototype-*.html` CSP gevşemesi (securityHeaders.js) artık gereksiz — temizlenebilir.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 

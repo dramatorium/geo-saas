@@ -153,3 +153,28 @@ if (els.form) els.form.addEventListener('submit', (e) => { e.preventDefault(); r
   const hide = () => { if (done) return; done = true; const wait = Math.max(0, minMs - (performance.now() - start)); setTimeout(() => { pl.classList.add('done'); setTimeout(() => pl.remove(), 600); }, wait); };
   window.addEventListener('load', hide); setTimeout(hide, 2500);
 })();
+
+// ════ FİYAT toggle (aylık/yıllık) — landing.js SONUNA ekle. CSP-güvenli, addEventListener. ════
+// Mevcut tema/reveal/CRT/scan IIFE'lerinin HİÇBİRİNE dokunmaz; yalnız #gv2ld-billing-seg'i bağlar.
+(() => {
+  const seg = document.getElementById('gv2ld-billing-seg');
+  if (!seg) return;
+  const saveNote = document.getElementById('gv2ld-save-note');
+  const amts = [document.getElementById('gv2ld-amt-pro'), document.getElementById('gv2ld-amt-agency')].filter(Boolean);
+  const pers = [document.getElementById('gv2ld-per-pro'), document.getElementById('gv2ld-per-agency')].filter(Boolean);
+  const apply = (cycle) => {
+    seg.querySelectorAll('button').forEach((b) => {
+      const on = b.dataset.cycle === cycle;
+      b.classList.toggle('gv2ld-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    amts.forEach((el) => { const v = cycle === 'annual' ? el.dataset.annual : el.dataset.monthly; if (v) el.textContent = v; });
+    pers.forEach((el) => { el.textContent = cycle === 'annual' ? '/ ay · yıllık' : '/ ay'; });
+    if (saveNote) saveNote.hidden = cycle !== 'annual';
+  };
+  seg.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-cycle]');
+    if (!btn) return;
+    apply(btn.dataset.cycle);
+  });
+})();

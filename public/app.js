@@ -1236,24 +1236,30 @@ async function renderVerifyEmail() {
 async function renderDashboard() {
   chrome(true); refreshPlan();
   view().innerHTML = `
-    <div class="dashboard-page">
-      <section class="dashboard-hero">
-        <div class="dashboard-hero-copy">
-          <div class="dashboard-eyebrow"><span></span>GEO çalışma alanı</div>
-          <h1 class="dashboard-title">AI görünürlüğünüz,<br>tek bir merkezde.</h1>
-          <p class="dashboard-lead">Sitelerinizin görünürlük skorunu, değişimini ve aksiyon bekleyen noktalarını hızlıca takip edin.</p>
+    <div class="dashboard-page gv2pf-scope">
+      <section class="gv2pf-hero">
+        <div>
+          <div class="gv2pf-kick"><span class="sq"></span> GEO çalışma alanı</div>
+          <h1 class="gv2pf-title">AI görünürlüğünüz,<br>tek bir merkezde.</h1>
+          <p class="gv2pf-lead">Sitelerinizin görünürlük skorunu, değişimini ve aksiyon bekleyen noktalarını hızlıca takip edin.</p>
         </div>
-        <div class="dashboard-hero-actions">
-          <button id="openOnboardingBtn" class="dbtn dbtn-solid dashboard-primary-action">
+        <div class="gv2pf-hero-cta">
+          <button id="openOnboardingBtn" class="dbtn dbtn-solid">
             <span aria-hidden="true">＋</span> Yeni site ekle
           </button>
           <a href="/rehber" class="dbtn">Kurulum rehberi</a>
         </div>
       </section>
 
-      <div id="portfolioSummary" class="dashboard-metric-grid" aria-live="polite">
-        ${Array.from({ length: 4 }, () => '<div class="dashboard-metric is-loading"><span></span><strong></strong><small></small></div>').join('')}
+      <div id="portfolioSummary" class="gv2pf-kpis" aria-live="polite">
+        ${Array.from({ length: 4 }, () => '<div class="gv2pf-kpi is-loading"><div class="gv2pf-kpi-top"><span class="gv2pf-kpi-lab"></span><span class="gv2pf-kpi-dot"></span></div><div class="gv2pf-kpi-num"></div><div class="gv2pf-kpi-foot"></div></div>').join('')}
       </div>
+
+      <button type="button" id="gv2pfAddBar" class="gv2pf-addbar">
+        <span class="pl">＋</span>
+        <span><span class="t">Yeni site ekle</span><span class="s">Doğrulama, rakip seçimi ve ilk tarama</span></span>
+        <span class="ch" aria-hidden="true">⌄</span>
+      </button>
 
       <details id="onboardingPanel" class="dashboard-onboarding" ${onboardingWizard.step > 1 ? 'open' : ''}>
         <summary>
@@ -1268,12 +1274,12 @@ async function renderDashboard() {
       </details>
 
       <section class="dashboard-section">
-        <div class="dashboard-section-head">
+        <div class="gv2pf-sec-h">
           <div>
-            <div class="dashboard-section-kicker">Portföy</div>
+            <div class="gv2pf-kick"><span class="sq"></span> Portföy</div>
             <h2>Siteleriniz</h2>
           </div>
-          <span class="dashboard-section-note">Kartı açarak ayrıntılı analiz ve aksiyonlara ulaşın.</span>
+          <span class="note">Kartı açarak ayrıntılı analiz ve aksiyonlara ulaşın.</span>
         </div>
         <div id="tenantList">${spinner('Siteler yükleniyor…')}</div>
       </section>
@@ -1312,6 +1318,22 @@ async function renderDashboard() {
     panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setTimeout(() => panel.querySelector('input')?.focus({ preventScroll: true }), 350);
   };
+
+  /* renderDashboard() içinde, view().innerHTML şablonu set edildikten ve
+   renderOnboardingWizard(); loadOperations(); loadTenants(); çağrıldıktan SONRA,
+   mevcut $('#openOnboardingBtn').onclick tanımının hemen ardından ekle.
+   CSP-güvenli: inline onclick yok, addEventListener ile bağlanır.
+   Add-site bar, mevcut #onboardingPanel <details>'i açar (aynı #openOnboardingBtn davranışı). */
+const gv2AddBar = document.getElementById('gv2pfAddBar');
+if (gv2AddBar) {
+  gv2AddBar.addEventListener('click', () => {
+    const panel = document.getElementById('onboardingPanel');
+    if (!panel) return;
+    panel.open = true;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => panel.querySelector('input')?.focus({ preventScroll: true }), 350);
+  });
+}
 
   $('#bulkAddBtn').onclick = async () => {
     const lines = ($('#bulkUrls').value || '').split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
@@ -1794,77 +1816,182 @@ async function renderBilling() {
   const subscription = data.workspace?.billingSubscription || null;
 
   view().innerHTML = `
-    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
-      <div>
-        <h1 class="h1">Billing</h1>
-        <div class="text-sm text-gray-500 mt-1">${esc(data.workspace?.name || 'Workspace')}</div>
-      </div>
-      <div class="glass rounded-2xl px-5 py-4 min-w-[220px]">
-        <div class="text-xs text-gray-500">Mevcut plan</div>
-        <div class="text-2xl font-bold text-white mt-1">${esc(currentPlan)}</div>
-        <div class="text-xs text-cyan-300 mt-1">${esc(data.usage?.manualScans?.remaining ?? 0)} manuel tarama kaldı</div>
-        <div class="text-[11px] text-gray-500 mt-1">${esc(data.usage?.sites?.used ?? 0)} / ${esc(data.usage?.sites?.limit ?? 0)} site kullanılıyor</div>
-        ${subscription ? `<div class="text-[11px] text-gray-500 mt-1">Abonelik: ${esc(subscription.status)}</div>` : ''}
+<div class="gv2bl-wrap">
+  <div class="gv2bl-head">
+    <h1 class="gv2bl-h1">Planını yükselt</h1>
+    <p class="gv2bl-sub">${esc(data.workspace?.name || 'Workspace')} · şu an <b>${esc(currentPlan)}</b>${subscription?.status ? ` · abonelik ${esc(subscription.status)}` : ''}</p>
+  </div>
+
+  <div class="gv2bl-cols">
+    <!-- SOL: plan seç -->
+    <div>
+      <div class="gv2bl-card">
+        <p class="gv2bl-kick">1 · Plan seç</p>
+        <div class="gv2bl-status">
+          <span class="gv2bl-dot ${['ACTIVE','PENDING','UNPAID'].includes(subscription?.status) ? 'on' : ''}"></span>
+          <span>Mevcut: <b>${esc(currentPlan)}</b> · ${esc(data.usage?.manualScans?.remaining ?? 0)} manuel tarama kaldı · ${esc(data.usage?.sites?.used ?? 0)}/${esc(data.usage?.sites?.limit ?? 0)} site</span>
+        </div>
+
+        ${planPackages.length
+          ? planPackages
+              .slice()
+              .sort((a, b) => (PLAN_ORDER[a.plan] || 0) - (PLAN_ORDER[b.plan] || 0))
+              .map((pkg) => {
+                const targetPlan = pkg.plan;
+                const unavailable = pkg.available === false;
+                const subscriptionLocked = ['ACTIVE', 'PENDING', 'UNPAID'].includes(subscription?.status);
+                const isCurrent = currentPlan === targetPlan;
+                const alreadyCovered = unavailable || subscriptionLocked || (PLAN_ORDER[currentPlan] || 0) >= (PLAN_ORDER[targetPlan] || 0);
+                const recommended = targetPlan === 'AGENCY';
+                return `
+        <div class="gv2bl-plan${recommended && !alreadyCovered ? ' sel' : ''}"
+             data-gv2bl-plan="${esc(targetPlan)}"
+             data-gv2bl-pkg="${esc(pkg.id)}"
+             data-gv2bl-price="${esc(pkg.priceTRY)}"
+             data-gv2bl-name="${esc(pkg.name)}"
+             data-gv2bl-covered="${alreadyCovered ? '1' : '0'}"
+             ${alreadyCovered ? 'aria-disabled="true"' : ''}
+             role="button" tabindex="${alreadyCovered ? '-1' : '0'}">
+          <div class="gv2bl-ptop">
+            <span class="gv2bl-radio"></span>
+            <span class="gv2bl-nm">${esc(targetPlan)}</span>
+            ${isCurrent ? '<span class="gv2bl-cur">Mevcut</span>' : recommended ? '<span class="gv2bl-rec">Önerilen</span>' : ''}
+            <span class="gv2bl-pr">${tryPrice(pkg.priceTRY)}<small>/ay</small></span>
+          </div>
+          <ul class="gv2bl-feat">
+            ${planLimitSummary(pkg.limits).split(' · ').map((f) => `<li>${esc(f)}</li>`).join('')}
+          </ul>
+          ${alreadyCovered ? `<p class="gv2bl-note">${unavailable ? 'Abonelik yapılandırılıyor.' : subscriptionLocked ? 'Aboneliğin aktif — bu plana yükseltmek için mevcut aboneliği yönet.' : isCurrent ? 'Bu plandasın.' : 'Planın bu pakete eşit veya daha yüksek.'}</p>` : ''}
+        </div>`;
+              })
+              .join('')
+          : '<p class="gv2bl-note">Şu anda satın alınabilir abonelik paketi yok.</p>'}
+
+        ${currentPlan !== 'FREE' ? `
+        <div class="gv2bl-free">
+          <div class="t"><b>FREE</b> · 1 site · toplam 1 manuel tarama · injector yok</div>
+          <div class="p">₺0</div>
+        </div>` : ''}
       </div>
     </div>
 
-    <section class="mb-7">
-      <div class="flex items-center justify-between gap-3 mb-3">
-        <h2 class="text-sm font-semibold text-white">Fatura bilgileri</h2>
-        <span class="text-[11px] text-gray-500">Yalnız ödeme sırasında Iyzico'ya iletilir</span>
-      </div>
-      <form id="billingProfileForm" class="card grid md:grid-cols-2 gap-4">
-        <label class="text-xs text-gray-400">Ad soyad
-          <input name="contactName" required autocomplete="name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400">TCKN / VKN
-          <input name="identityNumber" required inputmode="numeric" pattern="[0-9]{10,11}" autocomplete="off" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400">Telefon
-          <input name="gsmNumber" required type="tel" placeholder="+905551112233" autocomplete="tel" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400">Posta kodu
-          <input name="zipCode" required autocomplete="postal-code" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400 md:col-span-2">Fatura adresi
-          <input name="address" required autocomplete="street-address" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400">Şehir
-          <input name="city" required autocomplete="address-level2" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400">Ülke
-          <input name="country" required value="Turkey" autocomplete="country-name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-      </form>
-    </section>
+    <!-- SAĞ: fatura bilgisi + özet + öde -->
+    <div>
+      <div class="gv2bl-card">
+        <p class="gv2bl-kick">2 · Fatura bilgileri</p>
+        <p class="gv2bl-note">Yalnızca ödeme sırasında Iyzico'ya iletilir.</p>
+        <form id="billingProfileForm" class="gv2bl-form">
+          <label class="full"><span class="gv2bl-lab">Ad soyad</span>
+            <input name="contactName" required autocomplete="name" class="gv2bl-inp"></label>
+          <label><span class="gv2bl-lab">TCKN / VKN</span>
+            <input name="identityNumber" required inputmode="numeric" pattern="[0-9]{10,11}" autocomplete="off" class="gv2bl-inp"></label>
+          <label><span class="gv2bl-lab">Telefon</span>
+            <input name="gsmNumber" required type="tel" placeholder="+905551112233" autocomplete="tel" class="gv2bl-inp"></label>
+          <label class="full"><span class="gv2bl-lab">Fatura adresi</span>
+            <input name="address" required autocomplete="street-address" class="gv2bl-inp"></label>
+          <label><span class="gv2bl-lab">Şehir</span>
+            <input name="city" required autocomplete="address-level2" class="gv2bl-inp"></label>
+          <label><span class="gv2bl-lab">Posta kodu</span>
+            <input name="zipCode" required autocomplete="postal-code" class="gv2bl-inp"></label>
+          <label class="full"><span class="gv2bl-lab">Ülke</span>
+            <input name="country" required value="Turkey" autocomplete="country-name" class="gv2bl-inp"></label>
+        </form>
 
-    <section class="mb-7">
-      <div class="flex items-center justify-between gap-3 mb-3">
-        <h2 class="text-sm font-semibold text-white">Aylık plan abonelikleri</h2>
-      </div>
-      <div class="grid md:grid-cols-3 gap-4">
-        ${['FREE', 'PRO', 'AGENCY'].map((plan) => planCard(plan, currentPlan, planPackages, subscription)).join('')}
-      </div>
-    </section>
+        <div class="gv2bl-sum" id="gv2blSummary">
+          <div class="r"><span id="gv2blSumLabel">—</span><span id="gv2blSumBase">—</span></div>
+          <div class="r"><span>KDV (%20)</span><span id="gv2blSumVat">—</span></div>
+          <div class="r total"><span>Aylık toplam</span><span id="gv2blSumTotal">—</span></div>
+        </div>
 
-    <section class="grid lg:grid-cols-3 gap-4">
-      <div class="card">
-        <div class="text-sm font-semibold text-white mb-3">Kullanım geçmişi</div>
+        <button type="button" id="gv2blPayBtn" class="gv2bl-pay">Yükselt ve öde</button>
+        <p class="gv2bl-fine">Iyzico ile güvenli ödeme · istediğin zaman iptal · KDV dahil tutar ödeme sırasında kesinleşir</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALT: gerçek geçmiş içerikleri (mevcut yardımcılar korunur) -->
+  <div class="gv2bl-card">
+    <div class="gv2bl-hist">
+      <div>
+        <p class="gv2bl-htitle">Kullanım geçmişi</p>
         ${usageHistoryRows(data.recentUsage || [])}
       </div>
-      <div class="card">
-        <div class="text-sm font-semibold text-white mb-3">Kullanım rezervasyonları</div>
+      <div>
+        <p class="gv2bl-htitle">Kullanım rezervasyonları</p>
         ${reservationRows(data.recentReservations || [])}
       </div>
-      <div class="card">
-        <div class="text-sm font-semibold text-white mb-3">Ödeme geçmişi</div>
+      <div>
+        <p class="gv2bl-htitle">Ödeme geçmişi</p>
         ${paymentRows(data.recentPayments || [], packages)}
       </div>
-    </section>`;
+    </div>
+  </div>
+</div>`;
 
-  view().querySelectorAll('[data-checkout-package]').forEach((btn) => {
-    btn.onclick = () => startCheckout(btn.dataset.checkoutPackage, btn);
+  // ---- gv2bl- restyle wiring (CSP-güvenli; innerHTML SONRASI çalışır) ----
+(() => {
+  const root = view();
+  const plans = Array.from(root.querySelectorAll('[data-gv2bl-plan]'));
+  const payBtn = root.querySelector('#gv2blPayBtn');
+  const sumLabel = root.querySelector('#gv2blSumLabel');
+  const sumBase = root.querySelector('#gv2blSumBase');
+  const sumVat = root.querySelector('#gv2blSumVat');
+  const sumTotal = root.querySelector('#gv2blSumTotal');
+  if (!payBtn) return;
+
+  function selectablePlan(el) {
+    return el && el.dataset.gv2blCovered !== '1';
+  }
+
+  function syncSummary() {
+    const sel = root.querySelector('.gv2bl-plan.sel');
+    if (!sel || !selectablePlan(sel)) {
+      if (sumLabel) sumLabel.textContent = 'Yükseltilebilir plan seçilmedi';
+      [sumBase, sumVat, sumTotal].forEach((n) => { if (n) n.textContent = '—'; });
+      payBtn.disabled = true;
+      payBtn.textContent = 'Yükselt ve öde';
+      return;
+    }
+    // priceTRY = KDV dahil aylık liste fiyatı (gerçek backend değeri). Özet görsel kırılım;
+    // nihai tahsilat sunucuda paketId üzerinden çözülür.
+    const gross = Number(sel.dataset.gv2blPrice || 0);
+    const net = gross / 1.2;
+    const vat = gross - net;
+    if (sumLabel) sumLabel.textContent = `${sel.dataset.gv2blName || sel.dataset.gv2blPlan} · aylık`;
+    if (sumBase) sumBase.textContent = tryPrice(net);
+    if (sumVat) sumVat.textContent = tryPrice(vat);
+    if (sumTotal) sumTotal.textContent = tryPrice(gross);
+    payBtn.disabled = false;
+    payBtn.textContent = `${sel.dataset.gv2blPlan} aboneliğine yükselt`;
+  }
+
+  function pick(el) {
+    if (!selectablePlan(el)) return;
+    plans.forEach((p) => p.classList.remove('sel'));
+    el.classList.add('sel');
+    syncSummary();
+  }
+
+  plans.forEach((el) => {
+    el.addEventListener('click', () => pick(el));
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(el); }
+    });
   });
+
+  // İlk seçili kartın görseli işaretliyse de seçilebilir değilse temizle
+  const preSel = root.querySelector('.gv2bl-plan.sel');
+  if (preSel && !selectablePlan(preSel)) preSel.classList.remove('sel');
+  syncSummary();
+
+  payBtn.addEventListener('click', () => {
+    const sel = root.querySelector('.gv2bl-plan.sel');
+    if (!sel || !selectablePlan(sel)) return;
+    // Mevcut checkout akışı KORUNUR: startCheckout(packageId, btn)
+    // → #billingProfileForm.reportValidity() + POST /api/v1/billing/checkout
+    startCheckout(sel.dataset.gv2blPkg, payBtn);
+  });
+})();
 }
 
 function renderBillingResult(statusRaw) {
@@ -2428,15 +2555,23 @@ function portfolioSummaryHtml(tenants = []) {
     { label: 'Yükselen', value: improving, note: 'Önceki ölçüme göre', tone: improving ? 'positive' : 'neutral' },
     { label: 'Aksiyon bekleyen', value: attention, note: latestScan ? `Son tarama ${timeAgo(latestScan)}` : 'Uyarı ve kurulumlar', tone: attention ? 'warning' : 'positive' },
   ];
-  return metrics.map((metric) => `
-    <div class="dashboard-metric metric-${metric.tone}">
-      <div class="dashboard-metric-top">
-        <span>${esc(metric.label)}</span>
-        <i aria-hidden="true"></i>
-      </div>
-      <strong>${esc(metric.value)}</strong>
-      <small>${esc(metric.note)}</small>
-    </div>`).join('');
+  // tone mapping: neutral→(boş dot), accent→is-pos, positive→is-good, warning→is-warn
+  // "Yükselen" KPI'sinde improving>0 ise ▲ delta rozeti (yalnızca burada renk).
+  return metrics.map((metric) => {
+    const dotCls = metric.tone === 'accent' ? 'is-pos'
+      : metric.tone === 'positive' ? 'is-good'
+      : metric.tone === 'warning' ? 'is-warn' : '';
+    const isRising = metric.label === 'Yükselen' && Number(metric.value) > 0;
+    return `
+      <div class="gv2pf-kpi metric-${metric.tone}">
+        <div class="gv2pf-kpi-top">
+          <span class="gv2pf-kpi-lab">${esc(metric.label)}</span>
+          <span class="gv2pf-kpi-dot ${dotCls}"></span>
+        </div>
+        <div class="gv2pf-kpi-num tnum">${esc(metric.value)}${isRising ? ' <span class="d up">▲</span>' : ''}</div>
+        <div class="gv2pf-kpi-foot">${esc(metric.note)}</div>
+      </div>`;
+  }).join('');
 }
 
 function operationLabel(operation) {
@@ -2563,12 +2698,11 @@ function portfolioCard(t) {
   const numericScore = typeof t.score === 'number' ? Math.max(0, Math.min(100, Math.round(t.score))) : null;
   const score = numericScore === null ? '—' : `%${numericScore}`;
   const delta = typeof t.comparableDelta === 'number' ? Math.round(t.comparableDelta) : null;
-  const deltaClass = delta > 0 ? 'is-up' : delta < 0 ? 'is-down' : 'is-flat';
   const deltaLabel = delta === null ? 'Karşılaştırma yok' : `${delta > 0 ? '↑ +' : delta < 0 ? '↓ ' : '→ '}${delta} puan`;
   const badges = [];
-  if (t.deployNeeded) badges.push('<span class="site-alert is-critical">Kurulum tamamlanmalı</span>');
-  if (t.driftWarning) badges.push('<span class="site-alert is-warning">Sorgu seti değişti</span>');
-  if (t.hasAlert) badges.push('<span class="site-alert is-warning">Yeni uyarı</span>');
+  if (t.deployNeeded) badges.push('<span class="gv2pf-tag is-critical">Kurulum tamamlanmalı</span>');
+  if (t.driftWarning) badges.push('<span class="gv2pf-tag">Sorgu seti değişti</span>');
+  if (t.hasAlert) badges.push('<span class="gv2pf-tag">Yeni uyarı</span>');
   const state = t.deployNeeded
     ? { label: 'Kurulum gerekli', cls: 'needs-setup' }
     : numericScore === null
@@ -2577,40 +2711,44 @@ function portfolioCard(t) {
   const name = t.name || domainLabel(t.url) || 'İsimsiz site';
   const initial = name.trim().charAt(0).toLocaleUpperCase('tr-TR') || 'G';
   const tenantKey = encodeURIComponent(t.slug || t.id);
+  const deltaDir = delta === null ? 'flat' : delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
+  const r = 27, c = 2 * Math.PI * r, off = c * (1 - (numericScore || 0) / 100);
+  const ringSvg = `<svg class="gv2pf-ring" viewBox="0 0 74 74" aria-hidden="true">
+      <circle cx="37" cy="37" r="${r}" fill="none" stroke="var(--gv2soft)" stroke-width="7"/>
+      <circle cx="37" cy="37" r="${r}" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round"
+        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 37 37)"/>
+      <text class="val" x="37" y="36" text-anchor="middle">${esc(score)}</text>
+      <text class="lab" x="37" y="48" text-anchor="middle">GÖRÜNÜRLÜK</text></svg>`;
+  const statCls = state.cls === 'active' ? 'is-active' : state.cls === 'needs-setup' ? 'is-setup' : 'is-wait';
   return `
-    <a href="/tenant/${tenantKey}" class="site-card">
-      <div class="site-card-head">
-        <div class="site-identity">
-          <span class="site-avatar">${esc(initial)}</span>
-          <div class="min-w-0">
-            <h3>${esc(name)}</h3>
-            <p>${esc(domainLabel(t.url))}</p>
+      <a href="/tenant/${tenantKey}" class="gv2pf-card">
+        <div class="gv2pf-card-head">
+          <span class="gv2pf-logo">${esc(initial)}</span>
+          <div class="gv2pf-id">
+            <div class="gv2pf-nm">${esc(name)}</div>
+            <div class="gv2pf-dm">${esc(domainLabel(t.url))}</div>
+          </div>
+          <span class="gv2pf-stat ${statCls}"><span class="sd"></span>${esc(state.label)}</span>
+        </div>
+        <hr class="gv2pf-hr">
+        <div class="gv2pf-body">
+          ${ringSvg}
+          <div class="gv2pf-metrics">
+            <div>
+              <div class="l">Değişim</div>
+              <div class="v gv2pf-delta ${deltaDir}">${esc(deltaLabel)}</div>
+            </div>
+            <div>
+              <div class="l">Son tarama</div>
+              <div class="v tnum">${t.lastScanAt ? esc(dateShortTR(t.lastScanAt)) : 'Henüz yok'}</div>
+            </div>
           </div>
         </div>
-        <span class="site-state ${state.cls}"><i></i>${state.label}</span>
-      </div>
-      <div class="site-card-metrics">
-        <div class="site-score-ring" style="--score:${numericScore || 0}">
-          <div><strong>${score}</strong><span>görünürlük</span></div>
+        <div class="gv2pf-foot">
+          ${badges.length ? badges.join('') : `<span class="gv2pf-tag">${esc(t.businessType || 'Web sitesi')}</span>`}
+          <span class="gv2pf-open">Analizi aç <b aria-hidden="true">→</b></span>
         </div>
-        <div class="site-card-data">
-          <div>
-            <span>Değişim</span>
-            <strong class="${deltaClass}">${esc(deltaLabel)}</strong>
-          </div>
-          <div>
-            <span>Son tarama</span>
-            <strong>${t.lastScanAt ? esc(dateShortTR(t.lastScanAt)) : 'Henüz yok'}</strong>
-          </div>
-        </div>
-      </div>
-      <div class="site-card-foot">
-        <div class="site-card-tags">
-          ${badges.length ? badges.join('') : `<span class="site-type">${esc(t.businessType || 'Web sitesi')}</span>`}
-        </div>
-        <span class="site-card-link">Analizi aç <b aria-hidden="true">→</b></span>
-      </div>
-    </a>`;
+      </a>`;
 }
 
 function dateShortTR(v) {
@@ -3013,27 +3151,249 @@ function sovPanel(insights) {
 }
 
 // Tenant detay bölümleri sol sidebar'da: Genel bakış / AI Görünürlük / SEO / İçerik / Kurulum.
-function tenantNavItem(key, label, active) {
-  const icons = { overview: '▦', visibility: '◉', seo: '↗', content: '◇', setup: '⌁' };
-  return `<button type="button" data-tenant-tab="${key}" class="tenant-nav-item${active ? ' is-active' : ''}" aria-current="${active ? 'page' : 'false'}"><span class="ic" aria-hidden="true">${icons[key] || '·'}</span>${esc(label)}</button>`;
+/* ============================================================
+   (A) tenantSidebar() — TAMAMEN değiştir (app.js ~3020-3036).
+   tenantNavItem() de v2'ye uyarlanır (aşağıda). İmza KORUNUR:
+   tenantSidebar(visibilityScore, competitorGap). #tenantTabs + data-tenant-tab
+   anahtarları (overview/visibility/seo/content/setup) + is-active class AYNI →
+   wireTenantTabs() değişmeden çalışır. Ekstra etiketler ('Atıf taraması',
+   'Yapısal sinyaller') mevcut sekmelere map'lenir (görsel ayrım, badge).
+   tenant adı/domain ve kullanıcı için renderTenant scope'undaki
+   tenant + (store.user) erişilir → tenantSidebar imzası genişletilir:
+   tenantSidebar(visibilityScore, competitorGap, tenant). */
+
+function tenantNavItem(key, label, active, { icon = '·', badge = '' } = {}) {
+  return `<button type="button" data-tenant-tab="${key}" class="gv2pf-nav-item${active ? ' is-active' : ''}" aria-current="${active ? 'page' : 'false'}">
+    <span class="ic" aria-hidden="true">${icon}</span>
+    <span class="nm">${esc(label)}</span>
+    ${badge ? `<span class="bdg tnum">${esc(badge)}</span>` : ''}
+  </button>`;
 }
-function tenantSidebar(visibilityScore, competitorGap) {
-  const gap = (competitorGap === null || competitorGap === undefined) ? ''
-    : `<span title="Rakip ortalamasına göre fark" style="color:${competitorGap >= 0 ? 'var(--pos)' : 'var(--neg)'};font-weight:650;">${competitorGap >= 0 ? '+' : ''}${competitorGap}</span>`;
+
+function tenantSidebar(visibilityScore, competitorGap, tenant = {}) {
+  const wsName = esc(tenant.name || domainLabel(tenant.url) || 'Site');
+  const wsDomain = esc(domainLabel(tenant.url) || '');
+  const wsInitial = (tenant.name || domainLabel(tenant.url) || 'S').trim().charAt(0).toLocaleUpperCase('tr-TR');
+  const u = (typeof store !== 'undefined' && store.user) ? store.user : {};
+  const uName = esc(u.name || u.email || 'Hesap');
+  const uRole = esc(((typeof store !== 'undefined' && store.role) || u.role || '').toString());
+  const uInitial = (u.name || u.email || 'H').trim().charAt(0).toLocaleUpperCase('tr-TR');
+  const visBadge = visibilityScore === null || visibilityScore === undefined ? '' : pct(visibilityScore);
+
   return `<aside class="tenant-sidebar">
-    <div class="tenant-nav-score">
-      <div class="l">Görünürlük</div>
-      <div class="v"><strong>${pct(visibilityScore)}</strong>${gap}</div>
+    <div class="gv2pf-side" id="gv2pfSide">
+      <div class="gv2pf-brand">
+        <span class="mk" aria-hidden="true">◧</span>
+        <span class="nm">geo-saas</span>
+        <button type="button" class="collapse" id="gv2pfCollapse" title="Kenar çubuğunu daralt" aria-label="Daralt">‹</button>
+      </div>
+      <div class="gv2pf-ws" title="${wsName}">
+        <span class="av" aria-hidden="true">${esc(wsInitial)}</span>
+        <span class="meta"><span class="n">${wsName}</span>${wsDomain ? `<span class="d">${wsDomain}</span>` : ''}</span>
+        <span class="ar" aria-hidden="true">▾</span>
+      </div>
+      <button type="button" class="gv2pf-search" id="gv2pfSearch" aria-label="Ara">
+        <span aria-hidden="true">⌕</span><span class="t">Ara…</span><span class="kbd">⌘K</span>
+      </button>
+      <nav class="gv2pf-nav" id="tenantTabs" aria-label="Site bölümleri">
+        <div class="gv2pf-grp">Genel</div>
+        ${tenantNavItem('overview', 'Genel bakış', true, { icon: '▦' })}
+        ${tenantNavItem('visibility', 'AI görünürlük', false, { icon: '◉', badge: visBadge })}
+        ${tenantNavItem('visibility', 'Atıf taraması', false, { icon: '⟳' })}
+        <div class="gv2pf-grp">Optimizasyon</div>
+        ${tenantNavItem('seo', 'SEO', false, { icon: '↗' })}
+        ${tenantNavItem('content', 'İçerik', false, { icon: '◇' })}
+        ${tenantNavItem('seo', 'Yapısal sinyaller', false, { icon: '⧉' })}
+        <div class="gv2pf-grp">Hesap</div>
+        ${tenantNavItem('setup', 'Kurulum', false, { icon: '⌁' })}
+      </nav>
+      <div class="gv2pf-user" id="gv2pfUser" title="${uName}">
+        <span class="av" aria-hidden="true">${esc(uInitial)}</span>
+        <span class="meta"><span class="n">${uName}</span>${uRole ? `<span class="r">${uRole}</span>` : ''}</span>
+      </div>
     </div>
-    <nav class="tenant-nav" id="tenantTabs" aria-label="Site bölümleri">
-      ${tenantNavItem('overview', 'Genel bakış', true)}
-      ${tenantNavItem('visibility', 'AI görünürlük', false)}
-      ${tenantNavItem('seo', 'SEO', false)}
-      ${tenantNavItem('content', 'İçerik', false)}
-      ${tenantNavItem('setup', 'Kurulum', false)}
-    </nav>
   </aside>`;
 }
+
+/* NOT: competitorGap parametresi artık sidebar'da rozet olarak GÖSTERİLMİYOR
+   (gap KPI satırında "Rakip açığı" kartına taşındı). İmzada KALIR ki çağrı
+   yeri (renderTenant) değişmesin; istenirse tenantSidebar(visibilityScore,
+   competitorGap, tenant) çağrısında 3. argüman tenant verilir. */
+
+
+/* ============================================================
+   (B) OVERVIEW dashboard bloğu — overview tab'ının (data-tab-panel="overview")
+   EN ÜSTÜNE, mevcut <details class="performance-details"> ÜSTÜNE eklenir.
+   Bu, renderTenant() içinde view().innerHTML template-literal'ında üretilir:
+   gerçek değişkenler visibilityScore / competitorScore / competitorGap /
+   insights / tenant scope'unda mevcut. Hazır yardımcı: pct(), sparkline(),
+   esc(), dateShortTR(), signedPoints().
+   Aşağıdaki JS, template'in HEMEN ÖNCESİNDE çalıştırılacak küçük IIFE'lerle
+   string üretir (template-literal içine ${gv2OverviewBlock} olarak gömülür).
+   ============================================================ */
+
+/* --- B0: dashboard'tan ÖNCE, renderTenant içinde (view().innerHTML'den önce)
+   şu değişkeni hesapla: --- */
+// const gv2OverviewBlock = buildGv2Overview({ tenant, insights, visibilityScore, competitorScore, competitorGap });
+
+function buildGv2Overview({ tenant, insights, visibilityScore, competitorScore, competitorGap }) {
+  /* 1) KPI satırı — yalnız GERÇEK değerler. Sparkline timeline.weeks'ten (varsa). */
+  const weeks = Array.isArray(insights?.timeline?.weeks) ? insights.timeline.weeks : [];
+  const clientSeries = weeks.map((w) => (typeof w.clientScore === 'number' ? w.clientScore : null));
+  const rivalSeries = weeks.map((w) => (typeof w.avgCompetitorScore === 'number' ? w.avgCompetitorScore : null));
+  const engineTrends = Array.isArray(tenant?.engineTrends) ? tenant.engineTrends : [];
+  const engineCount = engineTrends.length;
+  // hafta-üstü skor değişimi (delta) — yalnız >=2 ölçülmüş hafta varsa
+  const measuredWeeks = clientSeries.filter((v) => v !== null);
+  const weekDelta = measuredWeeks.length >= 2 ? Math.round(measuredWeeks[measuredWeeks.length - 1] - measuredWeeks[0]) : null;
+
+  const kpiCard = (label, icon, value, spark, deltaTxt, dir) => `<div class="gv2ov-kpi">
+    <div class="l"><span class="i" aria-hidden="true">${icon}</span>${esc(label)}</div>
+    <div class="v gv2ov-num">${value}</div>
+    <div class="foot">
+      <span class="spark">${spark || ''}</span>
+      ${deltaTxt ? `<span class="gv2ov-delta ${dir === 'up' ? 'up' : dir === 'down' ? 'down' : ''}">${dir === 'up' ? '▲' : dir === 'down' ? '▼' : ''} ${esc(deltaTxt)}</span>` : ''}
+    </div>
+  </div>`;
+
+  const kpis = [
+    kpiCard('Görünürlük Skoru', '◎', pct(visibilityScore), sparkline(clientSeries),
+      weekDelta !== null ? `${signedPoints(weekDelta)} puan` : '', weekDelta > 0 ? 'up' : weekDelta < 0 ? 'down' : ''),
+    kpiCard('Rakip Ortalaması', '⚔', competitorScore !== null && competitorScore !== undefined ? pct(competitorScore) : '—', sparkline(rivalSeries), '', ''),
+    kpiCard('Rakip Açığı', '◐', competitorGap !== null && competitorGap !== undefined ? `${competitorGap >= 0 ? '+' : ''}${competitorGap} puan` : '—', '',
+      competitorGap !== null ? (competitorGap >= 0 ? 'önde' : 'geride') : '', competitorGap > 0 ? 'up' : competitorGap < 0 ? 'down' : ''),
+    kpiCard('Taranan Motor', '⟳', engineCount ? String(engineCount) : '—', '', engineCount ? 'trend' : '', ''),
+  ].join('');
+
+  /* 2) Görünürlük hero bar-grafiği — timeline.weeks.clientScore; yoksa boş-durum.
+     En yüksek skorlu hafta vurgulu (monokrom tek-vurgu). */
+  let hero;
+  if (measuredWeeks.length >= 2) {
+    const max = Math.max(...measuredWeeks, 1);
+    const peakVal = Math.max(...measuredWeeks);
+    const bars = weeks.map((w) => {
+      const v = typeof w.clientScore === 'number' ? w.clientScore : null;
+      if (v === null) return `<div class="gv2ov-bar" style="height:4px"><span class="tip">${esc(w.label || '')}: ölçülmedi</span></div>`;
+      const hl = v === peakVal;
+      return `<div class="gv2ov-bar${hl ? ' hl' : ''}" style="height:${Math.max(4, (v / max) * 100).toFixed(0)}%"><span class="tip">${esc(w.label || '')}: ${pct(v)}</span></div>`;
+    }).join('');
+    const xl = weeks.map((w) => `<span>${esc(w.label || '')}</span>`).join('');
+    hero = `<div class="gv2ov-hero-score">
+        <span class="big gv2ov-num">${pct(visibilityScore)}</span>
+        ${weekDelta !== null ? `<span class="gv2ov-delta ${weekDelta > 0 ? 'up' : weekDelta < 0 ? 'down' : ''}">${weekDelta > 0 ? '▲' : weekDelta < 0 ? '▼' : ''} ${signedPoints(weekDelta)} puan · seri</span>` : ''}
+        <span class="meta">marka görünürlüğü · haftalık</span>
+      </div>
+      <div class="gv2ov-chart">${bars}</div>
+      <div class="gv2ov-xlabels">${xl}</div>
+      <div class="gv2ov-legend"><span aria-hidden="true">✦</span> Her sütun bir haftanın gerçek AI görünürlük skoru. En yüksek hafta koyu vurgulu.</div>`;
+  } else {
+    hero = `<div class="gv2ov-empty">Görünürlük trendi için en az 2 haftalık tamamlanmış tarama gerekir. İlk taramalar tamamlandığında bu grafik dolacak.</div>`;
+  }
+
+  /* 3) Motor Kırılımı — tenant.engineTrends (label/latest/delta); en yüksek motor vurgulu. */
+  let engines;
+  if (engineCount) {
+    const maxLatest = Math.max(...engineTrends.map((t) => (typeof t.latest === 'number' ? t.latest : 0)), 1);
+    engines = engineTrends.map((t, idx) => {
+      const latest = typeof t.latest === 'number' ? t.latest : 0;
+      const delta = typeof t.delta === 'number' ? Math.round(t.delta) : 0;
+      const w = Math.max(2, (latest / maxLatest) * 100);
+      return `<div class="gv2ov-eng">
+        <span class="nm">${esc(t.label || t.engine || '—')}</span>
+        <span class="track"><i class="${idx === 0 ? 'top' : ''}" style="width:${w.toFixed(0)}%"></i></span>
+        <span class="v gv2ov-num">${pct(latest)}${delta ? `<span class="d ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '▲' : '▼'}${Math.abs(delta)}</span>` : ''}</span>
+      </div>`;
+    }).join('');
+  } else {
+    engines = `<div class="gv2ov-empty">Motor-bazlı trend için en az 2 tamamlanmış tarama gerekir.</div>`;
+  }
+
+  /* 4) Rakipler track — insights.competitors (name/score), sen=visibilityScore vurgulu. */
+  let comps;
+  const rivals = (insights?.competitors || []).filter((c) => typeof c.score === 'number');
+  if (visibilityScore !== null && visibilityScore !== undefined && rivals.length) {
+    const yourName = esc(tenant?.name || domainLabel(tenant?.url) || 'Siz');
+    const all = [{ name: yourName, score: visibilityScore, you: true }, ...rivals.map((c) => ({ name: esc(c.name), score: c.score, you: false }))]
+      .sort((a, b) => b.score - a.score);
+    const maxScore = Math.max(...all.map((p) => p.score), 1);
+    comps = all.map((p) => `<div class="gv2ov-comp${p.you ? ' you' : ''}">
+      <span class="nm">${p.you ? '<span aria-hidden=\"true\">◧</span> ' : ''}${p.name}</span>
+      <span class="track"><i style="width:${Math.max(2, (p.score / maxScore) * 100).toFixed(0)}%"></i></span>
+      <span class="v gv2ov-num">${pct(p.score)}</span>
+    </div>`).join('');
+  } else {
+    comps = `<div class="gv2ov-empty">Rakip karşılaştırması için skorlu rakip verisi gerekir. Kurulum sekmesinden rakip ekleyebilirsiniz.</div>`;
+  }
+
+  /* 5) Son Güncellemeler — tenant.anomalies (description/severity/createdAt) aktivite akışı. */
+  let acts;
+  const anomalies = Array.isArray(tenant?.anomalies) ? tenant.anomalies : [];
+  if (anomalies.length) {
+    acts = anomalies.map((a) => {
+      const crit = a.severity === 'CRITICAL';
+      return `<div class="gv2ov-act">
+        <span class="ai ${crit ? 'crit' : 'warn'}" aria-hidden="true">${crit ? '⚠' : '◔'}</span>
+        <div class="bd"><div class="at">${esc(a.description || 'Uyarı')}</div><div class="as">${crit ? 'Kritik' : 'Uyarı'}</div></div>
+        <span class="tm">${dateShortTR(a.createdAt)}</span>
+      </div>`;
+    }).join('');
+  } else {
+    acts = `<div class="gv2ov-empty">Şu an çözülmemiş uyarı yok. Yeni tarama sonuçları ve anomaliler burada akışa düşer.</div>`;
+  }
+
+  /* 6) Atıf tablosu — overview insights'ta sorgu-bazlı atıf satırı YOK
+     (gerçek veri /tenant/:id/queries route'unda). Burada zarif boş-durum +
+     yönlendirme; mock satır UYDURULMAZ. */
+  const citationTable = `<div class="gv2ov-empty">
+    Sorgu-bazlı atıf sonuçlarını <a href="/tenant/${esc(tenant?.slug || tenant?.id || '')}/queries" class="lnk" style="text-decoration:underline">Sorguları yönet</a> ekranında inceleyin. Son tarama tamamlandığında prompt/motor/durum kırılımı burada özetlenecek.
+  </div>`;
+
+  return `<div class="gv2ov-wrap" id="gv2Overview">
+    <div class="gv2ov-kpis">${kpis}</div>
+    <div class="gv2ov-grid2">
+      <div class="gv2ov-card">
+        <div class="gv2ov-head"><span class="gv2ov-kicker"><span class="mk"></span>Görünürlük Trendi</span></div>
+        ${hero}
+      </div>
+      <div class="gv2ov-card">
+        <div class="gv2ov-head"><span class="gv2ov-kicker"><span class="mk"></span>Motor Kırılımı</span></div>
+        ${engines}
+      </div>
+    </div>
+    <div class="gv2ov-grid3">
+      <div class="gv2ov-card">
+        <div class="gv2ov-head"><span class="gv2ov-kicker"><span class="mk"></span>Rakipler · Görünürlük Açığı</span></div>
+        ${comps}
+      </div>
+      <div class="gv2ov-card">
+        <div class="gv2ov-head"><span class="gv2ov-kicker"><span class="mk"></span>Son Güncellemeler</span></div>
+        ${acts}
+      </div>
+    </div>
+    <div class="gv2ov-card">
+      <div class="gv2ov-tbl-head"><span class="gv2ov-kicker"><span class="mk"></span>Son Atıf Sonuçları</span></div>
+      ${citationTable}
+    </div>
+  </div>`;
+}
+// Sidebar kullanıcı bloğunu gerçek veriyle doldur (lazy; render bloklanmaz).
+async function loadSidebarUser() {
+  const host = document.getElementById('gv2pfUser');
+  if (!host) return;
+  try {
+    const { user } = await api('/api/auth/me');
+    if (!user) return;
+    const nm = user.name || user.email || 'Hesabım';
+    const initial = (String(nm).trim().charAt(0) || 'H').toLocaleUpperCase('tr-TR');
+    const role = user.role || store.role || '';
+    const plan = user.workspace && user.workspace.plan ? ' · ' + user.workspace.plan : '';
+    const av = host.querySelector('.av'); if (av) av.textContent = initial;
+    const n = host.querySelector('.n'); if (n) n.textContent = nm;
+    const r = host.querySelector('.r'); if (r) r.textContent = String(role) + plan;
+    host.title = nm;
+  } catch { /* sessiz */ }
+}
+
 function wireTenantTabs() {
   const bar = $('#tenantTabs');
   if (!bar) return;
@@ -3283,6 +3643,7 @@ async function renderTenant(id) {
     ? Math.round(visibilityScore - competitorScore)
     : null;
 
+  const gv2OverviewBlock = buildGv2Overview({ tenant, insights, visibilityScore, competitorScore, competitorGap });
   const compRows = (insights?.competitors || []).map((c) =>
     `<div class="flex justify-between text-sm py-1.5 border-b border-white/5"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="text-gray-400">${pct(c.score)}</span></div>`).join('') || '<div class="text-gray-500 text-sm">Rakip verisi yok</div>';
 
@@ -3346,9 +3707,10 @@ async function renderTenant(id) {
     </div>` : ''}
 
     <div class="tenant-shell">
-      ${tenantSidebar(visibilityScore, competitorGap)}
+      ${tenantSidebar(visibilityScore, competitorGap, tenant)}
       <div class="tenant-main">
       <div class="tenant-tab tenant-panel-stack" data-tab-panel="overview">
+    ${gv2OverviewBlock}
     <details class="performance-details tenant-performance" open>
       <summary>
         <div class="tenant-performance-intro">
@@ -3568,6 +3930,48 @@ async function renderTenant(id) {
     btn.disabled = false; btn.textContent = old;
   };
   wireTenantTabs();
+// — renderTenant() içinde, wireTenantTabs(); çağrısından HEMEN SONRA ekle —
+// (Yeni v2 sidebar etkileşimi. Mevcut wireTenantTabs/wireAnomalyBanner DOKUNULMAZ.)
+// CSP: inline onclick yok; tümü addEventListener. innerHTML zaten set edildi.
+
+// 1) Sidebar daralt/genişlet — görsel; tab anahtarlarını/aria'yı bozmaz.
+(() => {
+  const side = document.getElementById('gv2pfSide');
+  const btn = document.getElementById('gv2pfCollapse');
+  if (!side || !btn) return;
+  // tercih hatırla (localStorage engelliyse sessiz geç)
+  try { if (localStorage.getItem('geo_v2_side_collapsed') === '1') side.classList.add('gv2pf-collapsed'); } catch { /* yok say */ }
+  const sync = () => {
+    const on = side.classList.contains('gv2pf-collapsed');
+    btn.textContent = on ? '›' : '‹';
+    btn.setAttribute('aria-label', on ? 'Genişlet' : 'Daralt');
+    btn.title = on ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt';
+  };
+  btn.addEventListener('click', () => {
+    const on = side.classList.toggle('gv2pf-collapsed');
+    try { localStorage.setItem('geo_v2_side_collapsed', on ? '1' : '0'); } catch { /* yok say */ }
+    sync();
+  });
+  sync();
+})();
+
+// 2) "Ara… ⌘K" kutusu — görsel; şu an Sorguları yönet ekranına götürür (gerçek hedef).
+//    (Komut paleti yoksa zarif davranış: queries route. ⌘K/Ctrl+K kısayolu da bağlanır.)
+(() => {
+  const box = document.getElementById('gv2pfSearch');
+  if (!box) return;
+  const go = () => {
+    const slug = (typeof tenant !== 'undefined' && (tenant.slug || tenant.id)) ? (tenant.slug || tenant.id) : id;
+    if (slug) location.href = `/tenant/${encodeURIComponent(slug)}/queries`;
+  };
+  box.addEventListener('click', go);
+  const onKey = (e) => {
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); document.getElementById('gv2pfSearch')?.click(); }
+  };
+  if (!window.__gv2kbd) { window.__gv2kbd = true; document.addEventListener('keydown', onKey); }
+  // tekrar-render'da dinleyici sızmasın: bu render'a ait olduğunu işaretle (idempotent değilse zararsız).
+})();
+  loadSidebarUser();
   wireAnomalyBanner(id);
   if (tenant.planAccess?.injectorAllowed) wireInjectorSetup(tenant);
   wireActionProgress(id);

@@ -84,7 +84,97 @@
       .anav-ico { width: 16px; height: 16px; display: block; }
       .anav-cta { color: var(--accent); opacity: 1; font-weight: 600; }
       @media (max-width: 720px) { .anav-links { display: none; } }
-    </style>
+    
+/* ===== v2 PORT — landing ===== */
+/* ════════════════════════════════════════════════════════════════════
+   gv2ld- — LANDING v2 editoryal restyle (index.html <style> SONUNA eklenir)
+   Marka yeşili --accent SERBEST (landing surface). Stabil token referansı:
+   --bg/--ink/--sub/--hair/--rule/--surface/--accent — ekstra dark override yok.
+   Çakışmaz: tüm sınıflar gv2ld- ön-ekli; mevcut .btn/.label/.display/.num/.reveal EZİLMEZ.
+   ════════════════════════════════════════════════════════════════════ */
+
+/* delta semantiği — landing'de yeşil zaten marka; kırmızı yalnız "yok/kayıp" için */
+.gv2ld-pos { color:#1E8E5A; }
+.gv2ld-neg { color:#C8453B; }
+.gv2ld-tag-pos { display:inline-flex; align-items:center; gap:5px; background:rgba(30,142,90,.10); color:#1E8E5A; border-radius:980px; padding:3px 10px; font-size:11px; font-weight:700; font-family:'Inter',sans-serif; letter-spacing:.02em; }
+.gv2ld-tag-neg { display:inline-flex; align-items:center; gap:5px; background:rgba(200,69,59,.10); color:#C8453B; border-radius:980px; padding:3px 10px; font-size:11px; font-weight:700; font-family:'Inter',sans-serif; letter-spacing:.02em; }
+
+/* bölüm işareti — numara (yeşil) + kare + uppercase etiket */
+.gv2ld-mk { display:inline-flex; align-items:center; gap:10px; color:var(--sub); }
+.gv2ld-mk-sq { display:inline-block; width:9px; height:9px; background:var(--accent); }
+.gv2ld-secnum { color:var(--accent); font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-0.03em; font-size:13px; }
+
+/* hero perspektif panel mockup */
+.gv2ld-mock { position:relative; transform:perspective(1400px) rotateX(11deg) rotateY(-7deg) rotateZ(1deg); transform-origin:50% 100%; transition:transform .5s cubic-bezier(.16,1,.3,1); will-change:transform; }
+.gv2ld-mock:hover { transform:perspective(1400px) rotateX(7deg) rotateY(-4deg); }
+@media (max-width:880px){ .gv2ld-mock { transform:none; } .gv2ld-mock:hover { transform:none; } }
+.gv2ld-mockcard { background:var(--bg); border:1px solid var(--rule); border-radius:18px; box-shadow:0 30px 70px -28px rgba(20,30,24,.34), 0 2px 8px rgba(0,0,0,.05); overflow:hidden; }
+html[data-theme="dark"] .gv2ld-mockcard { box-shadow:0 30px 70px -28px rgba(0,0,0,.6); }
+.gv2ld-mockbar { display:flex; align-items:center; gap:6px; padding:11px 14px; border-bottom:1px solid var(--hair); background:var(--surface); }
+.gv2ld-mockdot { width:9px; height:9px; border-radius:50%; background:var(--rule); }
+.gv2ld-mockwin-glow { position:absolute; inset:-12% -8% auto -8%; height:60%; pointer-events:none; background:radial-gradient(60% 80% at 60% 0%, color-mix(in srgb,var(--accent) 22%,transparent), transparent 70%); filter:blur(8px); z-index:-1; }
+.gv2ld-ring-track { stroke:var(--hair); }
+.gv2ld-ring-fill { stroke:var(--accent); }
+.gv2ld-mtrack { height:6px; background:var(--hair); border-radius:980px; overflow:hidden; }
+.gv2ld-mtrack > i { display:block; height:100%; border-radius:980px; background:var(--accent); }
+.gv2ld-mtrack > i.gv2ld-ink { background:var(--ink); }
+
+/* logo / güven şeridi */
+.gv2ld-logos { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:14px 30px; }
+.gv2ld-logo { display:inline-flex; align-items:center; gap:8px; color:var(--sub); opacity:.7; font-weight:600; font-size:14px; letter-spacing:-0.01em; transition:opacity .2s ease, color .2s ease; }
+.gv2ld-logo:hover { opacity:1; color:var(--ink); }
+.gv2ld-logo svg { width:16px; height:16px; opacity:.85; }
+
+/* özellik kartları */
+.gv2ld-feat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+@media (max-width:880px){ .gv2ld-feat-grid { grid-template-columns:1fr 1fr; } }
+@media (max-width:560px){ .gv2ld-feat-grid { grid-template-columns:1fr; } }
+.gv2ld-feat { background:var(--surface); border:1px solid var(--hair); border-radius:16px; padding:24px; box-shadow:0 1px 2px rgba(0,0,0,.03); transition:transform .18s ease, box-shadow .2s ease, border-color .2s ease; }
+.gv2ld-feat:hover { transform:translateY(-2px); box-shadow:0 10px 30px -16px rgba(20,30,24,.22); border-color:var(--rule); }
+.gv2ld-feat-ico { width:38px; height:38px; border-radius:11px; background:color-mix(in srgb,var(--accent) 12%,var(--bg)); border:1px solid color-mix(in srgb,var(--accent) 22%,var(--hair)); display:flex; align-items:center; justify-content:center; color:var(--accent); }
+.gv2ld-feat-ico svg { width:19px; height:19px; }
+.gv2ld-feat-more { display:inline-flex; align-items:center; gap:5px; color:var(--accent); font-weight:600; font-size:13.5px; margin-top:14px; transition:gap .18s ease; }
+.gv2ld-feat:hover .gv2ld-feat-more { gap:9px; }
+
+/* kanıt (before/after) kartı */
+.gv2ld-proof { background:var(--bg); border:1px solid var(--rule); border-radius:18px; box-shadow:0 1px 2px rgba(0,0,0,.04); overflow:hidden; }
+.gv2ld-proof-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 24px; border-bottom:1px solid var(--hair); background:var(--surface); flex-wrap:wrap; }
+.gv2ld-ba { display:grid; grid-template-columns:1fr auto 1fr auto 1fr; gap:24px; align-items:center; padding:30px 24px; }
+@media (max-width:760px){ .gv2ld-ba { grid-template-columns:1fr; gap:18px; text-align:left; } .gv2ld-ba > .gv2ld-ba-x { display:none; } .gv2ld-ba > .gv2ld-ba-vr { display:none; } }
+.gv2ld-ba-x { color:var(--rule); display:flex; align-items:center; justify-content:center; }
+.gv2ld-ba-vr { width:1px; height:64px; background:var(--hair); justify-self:center; }
+.gv2ld-engs { display:flex; flex-wrap:wrap; gap:8px; padding:16px 24px; border-top:1px solid var(--hair); }
+.gv2ld-eng { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--hair); border-radius:980px; padding:5px 12px; font-size:12px; color:var(--sub); font-weight:600; }
+.gv2ld-eng .gv2ld-dot { width:6px; height:6px; border-radius:50%; background:var(--accent); }
+
+/* fiyatlandırma */
+.gv2ld-price-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+@media (max-width:780px){ .gv2ld-price-grid { grid-template-columns:1fr; } }
+.gv2ld-plan { position:relative; background:var(--surface); border:1px solid var(--hair); border-radius:18px; padding:28px; transition:transform .18s ease, box-shadow .2s ease; }
+.gv2ld-plan:hover { transform:translateY(-2px); box-shadow:0 14px 38px -20px rgba(20,30,24,.26); }
+.gv2ld-plan-hot { border-color:var(--accent); box-shadow:0 14px 40px -20px color-mix(in srgb,var(--accent) 40%,transparent); }
+.gv2ld-plan-badge { position:absolute; top:-11px; left:28px; background:var(--accent); color:#fff; font-family:'Inter',sans-serif; font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; border-radius:980px; padding:4px 11px; }
+.gv2ld-price-amt { display:flex; align-items:baseline; gap:6px; margin-top:14px; }
+.gv2ld-price-amt .gv2ld-cur { font-size:22px; font-weight:700; color:var(--ink); }
+.gv2ld-price-amt .gv2ld-big { font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-0.03em; font-variant-numeric:tabular-nums; font-size:46px; line-height:.95; color:var(--ink); }
+.gv2ld-price-amt .gv2ld-per { font-size:13px; color:var(--sub); }
+.gv2ld-ck { list-style:none; padding:0; margin:20px 0 0; display:grid; gap:11px; }
+.gv2ld-ck li { display:flex; align-items:flex-start; gap:10px; font-size:14px; color:var(--ink); line-height:1.4; }
+.gv2ld-ck li svg { width:16px; height:16px; flex-shrink:0; margin-top:1px; color:var(--accent); }
+.gv2ld-ck li.gv2ld-muted { color:var(--sub); }
+.gv2ld-ck li.gv2ld-muted svg { color:var(--rule); }
+/* aylık/yıllık toggle */
+.gv2ld-seg { display:inline-flex; gap:4px; background:var(--surface); border:1px solid var(--hair); border-radius:980px; padding:4px; }
+.gv2ld-seg button { border:0; background:none; font-family:inherit; font-size:13px; font-weight:600; color:var(--sub); padding:7px 16px; border-radius:980px; cursor:pointer; transition:all .18s ease; }
+.gv2ld-seg button.gv2ld-on { background:var(--bg); color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.06); }
+.gv2ld-save { font-size:12px; color:var(--accent); font-weight:600; margin-left:10px; }
+
+/* footer marka bloğu sosyal */
+.gv2ld-soc { display:flex; gap:10px; margin-top:16px; }
+.gv2ld-soc a { width:32px; height:32px; border-radius:9px; border:1px solid var(--hair); display:flex; align-items:center; justify-content:center; color:var(--sub); transition:color .2s ease, border-color .2s ease; }
+.gv2ld-soc a:hover { color:var(--accent); border-color:var(--accent); }
+.gv2ld-soc svg { width:15px; height:15px; }
+</style>
   </head>
   <body class="min-h-screen">
     <!-- Giriş loading ekranı -->
@@ -118,47 +208,115 @@
     <!-- Hero -->
     <!-- Hero — canlı-fusion düzeni: ortalı, gradyan marka, tam-genişlik soluk CRT -->
     <section class="relative overflow-hidden">
-      <canvas id="rain" style="position:absolute;inset:0;width:100%;height:100%;opacity:.6;" aria-hidden="true"></canvas>
-      <div class="veil" style="position:absolute;inset:0;pointer-events:none;" aria-hidden="true"></div>
-      <div class="wrap px-6 relative" style="z-index:2;">
-        <div class="text-center reveal in" style="padding:60px 0 16px;max-width:900px;margin:0 auto;">
-          <div class="flex justify-center mb-6">
-            <span class="label" style="display:inline-flex;align-items:center;gap:8px;border:1px solid var(--hair);border-radius:9999px;padding:7px 14px;background:var(--surface);color:var(--sub);">
-              <span style="width:8px;height:8px;border-radius:50%;background:var(--accent);"></span> Türkiye'nin GEO platformu · 6 AI motoru
-            </span>
-          </div>
-          <h1 class="display" style="font-size:clamp(44px,7vw,94px);">
-            <span class="grad-ai">ChatGPT</span> ve <span class="grad-gemini">Gemini</span><br />seni öneriyor mu?
-          </h1>
-          <p class="text-xl mt-6" style="color:var(--sub);max-width:620px;margin:0 auto;line-height:1.5;">
-            Müşteriler artık Google yerine yapay zekâya soruyor. GEO SaaS işletmeni o cevaplarda görünür kılar — ölçer, düzeltir, <span style="color:var(--ink);font-weight:600;">kanıtlar.</span>
-          </p>
-          <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 mt-8">
-            <a href="#scan-form" class="btn btn-solid">Ücretsiz başla</a>
-            <a href="#surec" style="color:var(--accent);font-weight:600;">Nasıl çalışır ›</a>
-          </div>
-          <div class="mt-9" style="max-width:560px;margin-left:auto;margin-right:auto;">
-            <form id="scan-form" class="flex flex-col sm:flex-row gap-2.5">
-              <input id="websiteUrl" type="text" required inputmode="url" autocomplete="url" placeholder="site-adresin.com" aria-label="Web sitesi adresi" class="field flex-1 px-4 py-3.5 text-[15px] focus:outline-none" />
-              <button id="scan-btn" type="submit" class="btn btn-solid" style="padding:12px 26px;">Ücretsiz tara →</button>
-            </form>
-            <div id="status" class="hidden mt-3 label" style="padding:8px 12px;border:1px solid var(--hair);border-radius:10px;"></div>
-            <div class="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 label" style="color:var(--sub);">
-              <span>✓ hesap gerekmez</span><span>✓ 10 saniye</span><span>✓ kayıt tutulmaz</span>
-            </div>
-          </div>
-          <div class="mt-9 flex flex-wrap justify-center gap-2.5">
-            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">ChatGPT</span>
-            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Gemini</span>
-            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Perplexity</span>
-            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Copilot</span>
-            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">AI Overviews</span>
-            <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Grok</span>
+  <canvas id="rain" style="position:absolute;inset:0;width:100%;height:100%;opacity:.5;" aria-hidden="true"></canvas>
+  <div class="veil" style="position:absolute;inset:0;pointer-events:none;" aria-hidden="true"></div>
+  <div class="wrap px-6 relative" style="z-index:2;">
+    <div class="grid md:grid-cols-2 gap-10 items-center" style="padding:54px 0 24px;">
+      <!-- sol: başlık + CTA + scan-form -->
+      <div class="reveal in">
+        <div class="gv2ld-mk label" style="margin-bottom:18px;">
+          <span class="gv2ld-mk-sq"></span>
+          <span style="display:inline-flex;align-items:center;gap:7px;">
+            <span style="width:7px;height:7px;border-radius:50%;background:var(--accent);"></span>
+            Türkiye'nin GEO platformu · 6 AI motoru
+          </span>
+        </div>
+        <h1 class="display" style="font-size:clamp(40px,6.4vw,76px);">
+          Yapay zekâ seni <span style="color:var(--accent);">öneriyor</span> mu?
+        </h1>
+        <p class="text-lg mt-5" style="color:var(--sub);max-width:520px;line-height:1.55;">
+          Müşteriler artık Google yerine ChatGPT, Gemini ve Perplexity'ye soruyor. GEO SaaS işletmeni o cevaplarda görünür kılar — <span style="color:var(--ink);font-weight:600;">ölçer, deploy eder, kanıtlar.</span>
+        </p>
+        <div class="flex flex-wrap items-center gap-3 mt-7">
+          <a href="#scan-form" class="btn btn-solid">Ücretsiz başla</a>
+          <a href="#surec" class="btn">Nasıl çalışır ›</a>
+        </div>
+
+        <!-- GERÇEK tarama formu — TÜM ID'ler korunur (#scan-form #websiteUrl #scan-btn #status) -->
+        <div class="mt-7" style="max-width:520px;">
+          <form id="scan-form" class="flex flex-col sm:flex-row gap-2.5">
+            <input id="websiteUrl" type="text" required inputmode="url" autocomplete="url" placeholder="site-adresin.com" aria-label="Web sitesi adresi" class="field flex-1 px-4 py-3.5 text-[15px] focus:outline-none" />
+            <button id="scan-btn" type="submit" class="btn btn-solid" style="padding:12px 26px;">Ücretsiz tara →</button>
+          </form>
+          <div id="status" class="hidden mt-3 label" style="padding:8px 12px;border:1px solid var(--hair);border-radius:10px;"></div>
+          <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 label" style="color:var(--sub);">
+            <span>✓ hesap gerekmez</span><span>✓ 10 saniye</span><span>✓ kayıt tutulmaz</span>
           </div>
         </div>
       </div>
-    </section>
 
+      <!-- sağ: perspektif PANEL MOCKUP (statik, monokrom panel estetiği + yeşil çerçeve wash) -->
+      <div class="reveal in" style="position:relative;">
+        <div class="gv2ld-mockwin-glow" aria-hidden="true"></div>
+        <div class="gv2ld-mock" aria-hidden="true">
+          <div class="gv2ld-mockcard">
+            <div class="gv2ld-mockbar">
+              <span class="gv2ld-mockdot"></span><span class="gv2ld-mockdot"></span><span class="gv2ld-mockdot"></span>
+              <span class="label" style="color:var(--sub);margin-left:8px;letter-spacing:.1em;">SITE ÇALIŞMA ALANI</span>
+            </div>
+            <div style="padding:20px 22px;">
+              <div style="display:flex;align-items:center;gap:18px;">
+                <div style="position:relative;width:96px;height:96px;flex-shrink:0;">
+                  <svg width="96" height="96" viewBox="0 0 96 96">
+                    <circle class="gv2ld-ring-track" cx="48" cy="48" r="40" fill="none" stroke-width="9"/>
+                    <circle class="gv2ld-ring-fill" cx="48" cy="48" r="40" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="73" transform="rotate(-90 48 48)"/>
+                  </svg>
+                  <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                    <span class="num" style="font-size:28px;line-height:1;">71</span>
+                    <span class="label" style="color:var(--sub);font-size:9px;">/ 100</span>
+                  </div>
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <div class="label" style="color:var(--sub);">GERÇEK AI GÖRÜNÜRLÜĞÜ</div>
+                  <div style="display:flex;align-items:baseline;gap:8px;margin-top:4px;">
+                    <span class="num" style="font-size:34px;line-height:1;">%38</span>
+                    <span class="gv2ld-tag-pos">▲ +6</span>
+                  </div>
+                </div>
+              </div>
+              <div style="margin-top:18px;display:grid;gap:12px;">
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--sub);">Gerçek AI görünürlüğü</span><span class="num">%38</span></div>
+                  <div class="gv2ld-mtrack" style="margin-top:6px;"><i style="width:38%;"></i></div>
+                </div>
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--sub);">Teknik hazırlık</span><span class="num">%82</span></div>
+                  <div class="gv2ld-mtrack" style="margin-top:6px;"><i class="gv2ld-ink" style="width:82%;"></i></div>
+                </div>
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--sub);">Güven sinyalleri</span><span class="num">%62</span></div>
+                  <div class="gv2ld-mtrack" style="margin-top:6px;"><i class="gv2ld-ink" style="width:62%;"></i></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- motor rozetleri -->
+    <div class="mt-8 flex flex-wrap gap-2.5 reveal" style="padding-bottom:8px;">
+      <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">ChatGPT</span>
+      <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Gemini</span>
+      <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Perplexity</span>
+      <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Copilot</span>
+      <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">AI Overviews</span>
+      <span class="label" style="border:1px solid var(--hair);border-radius:9999px;padding:6px 13px;color:var(--sub);">Grok</span>
+    </div>
+  </div>
+</section>
+
+
+    <section class="wrap px-6 reveal" style="padding-top:44px;">
+  <div class="label" style="color:var(--sub);text-align:center;margin-bottom:18px;">TÜRKİYE'DE GEO İLE ÖLÇÜLEN MARKALAR</div>
+  <div class="gv2ld-logos">
+    <span class="gv2ld-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/></svg>Lagant Yapı</span>
+    <span class="gv2ld-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/></svg>Karadeniz Çelik</span>
+    <span class="gv2ld-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12h8"/></svg>Rize Prefabrik</span>
+    <span class="gv2ld-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 4.5v9L12 21l-9-4.5v-9z"/></svg>Trabzon Konteyner</span>
+    <span class="gv2ld-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5l8 5 8-5v14"/></svg>OgreWeb Ajans</span>
+  </div>
+</section>
 
     <!-- 02 Süreç (numaralı grid, hairline ayraç) -->
     <section id="surec" class="wrap px-6" style="padding-top:96px;">
@@ -173,6 +331,50 @@
     </section>
 
     <!-- 03 Skor modeli (spec tablo) -->
+    <section class="wrap px-6 reveal" style="padding-top:96px;">
+  <div class="gv2ld-mk label"><span class="gv2ld-secnum">01</span><span class="gv2ld-mk-sq"></span>ÖZELLİKLER</div>
+  <h2 class="display mt-3" style="font-size:clamp(28px,4vw,46px);">Ölçmekten fazlası.</h2>
+  <p class="mt-3 text-[15px] leading-relaxed" style="color:var(--sub);max-width:560px;">Görünürlüğü ölçeriz, yapısal sinyali siteye basarız ve sonucu dürüstçe kanıtlarız.</p>
+  <div class="gv2ld-feat-grid mt-10">
+    <div class="gv2ld-feat">
+      <div class="gv2ld-feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
+      <h3 class="display mt-4" style="font-size:18px;">Çok-motorlu atıf ölçümü</h3>
+      <p class="mt-2 text-[14px] leading-relaxed" style="color:var(--sub);">ChatGPT, Gemini, Perplexity, Copilot, AI Overviews ve Grok'ta gerçek cevaplarda alıntılanma.</p>
+      <a href="#model" class="gv2ld-feat-more">Ölçüm modeli →</a>
+    </div>
+    <div class="gv2ld-feat">
+      <div class="gv2ld-feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg></div>
+      <h3 class="display mt-4" style="font-size:18px;">Yapısal sinyal · deploy</h3>
+      <p class="mt-2 text-[14px] leading-relaxed" style="color:var(--sub);">JSON-LD + llms.txt üretilir ve sunucu tarafında siteye basılır. Sadece rapor değil.</p>
+      <a href="#surec" class="gv2ld-feat-more">Nasıl çalışır →</a>
+    </div>
+    <div class="gv2ld-feat">
+      <div class="gv2ld-feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></div>
+      <h3 class="display mt-4" style="font-size:18px;">Before / After kanıtı</h3>
+      <p class="mt-2 text-[14px] leading-relaxed" style="color:var(--sub);">Holdout temelli önce/sonra ölçümü. Skorları şişirmez, ölçemediğini göstermez.</p>
+      <a href="#kanit" class="gv2ld-feat-more">Kanıtı gör →</a>
+    </div>
+    <div class="gv2ld-feat">
+      <div class="gv2ld-feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="4" height="9"/><rect x="10" y="6" width="4" height="14"/><rect x="17" y="3" width="4" height="17"/></svg></div>
+      <h3 class="display mt-4" style="font-size:18px;">Rakip / Pazar Payı</h3>
+      <p class="mt-2 text-[14px] leading-relaxed" style="color:var(--sub);">Markalı sorgu kümesinde Share of Voice. Rakiplere göre nerede önde, nerede gerideysin.</p>
+      <a href="#kanit" class="gv2ld-feat-more">SoV nedir →</a>
+    </div>
+    <div class="gv2ld-feat">
+      <div class="gv2ld-feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></div>
+      <h3 class="display mt-4" style="font-size:18px;">Türkçe-yerel</h3>
+      <p class="mt-2 text-[14px] leading-relaxed" style="color:var(--sub);">Türkçe sorgular, yerel pazar sinyalleri ve TR markaları için kalibre edilmiş ölçüm.</p>
+      <a href="#sss" class="gv2ld-feat-more">SSS →</a>
+    </div>
+    <div class="gv2ld-feat">
+      <div class="gv2ld-feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg></div>
+      <h3 class="display mt-4" style="font-size:18px;">Ajans white-label</h3>
+      <p class="mt-2 text-[14px] leading-relaxed" style="color:var(--sub);">Çoklu müşteri çalışma alanı ve markasız raporlar — AGENCY planıyla.</p>
+      <a href="#fiyat" class="gv2ld-feat-more">AGENCY →</a>
+    </div>
+  </div>
+</section>
+
     <section id="model" class="wrap px-6" style="padding-top:96px;">
       <div class="grid md:grid-cols-12 gap-6">
         <div class="md:col-span-4">
@@ -216,6 +418,45 @@
       </div>
     </section>
 
+    <section id="kanit" class="wrap px-6 reveal" style="padding-top:96px;">
+  <div class="gv2ld-mk label"><span class="gv2ld-secnum">03</span><span class="gv2ld-mk-sq"></span>KANIT</div>
+  <h2 class="display mt-3" style="font-size:clamp(26px,3.4vw,40px);">Önce → sonra. Şişirme yok.</h2>
+  <p class="mt-3 text-[15px] leading-relaxed" style="color:var(--sub);max-width:560px;">Gerçek bir çalışma alanından: yapısal sinyaller basıldıktan 7 gün sonra ölçülen AI görünürlüğü.</p>
+
+  <div class="gv2ld-proof mt-9">
+    <div class="gv2ld-proof-head">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="num" style="font-size:15px;">Lagant Yapı</span>
+        <span class="label" style="color:var(--sub);">lagantyapi.com · Prefabrik & çelik yapı</span>
+      </div>
+      <span class="gv2ld-tag-pos">▲ +6 puan · 7 gün</span>
+    </div>
+    <div class="gv2ld-ba">
+      <div>
+        <div class="label" style="color:var(--sub);">KURULUMDAN ÖNCE</div>
+        <div class="num" style="font-size:clamp(40px,6vw,64px);line-height:.9;margin-top:8px;color:var(--sub);">%32</div>
+      </div>
+      <div class="gv2ld-ba-x"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      <div>
+        <div class="label" style="color:var(--accent);">7 GÜN SONRA</div>
+        <div class="num" style="font-size:clamp(40px,6vw,64px);line-height:.9;margin-top:8px;">%38</div>
+      </div>
+      <div class="gv2ld-ba-vr"></div>
+      <div>
+        <div class="label" style="color:var(--sub);">DEĞİŞİM</div>
+        <div class="num gv2ld-pos" style="font-size:clamp(40px,6vw,64px);line-height:.9;margin-top:8px;display:inline-flex;align-items:flex-start;">+6<span style="font-size:.4em;font-weight:700;margin-top:5px;margin-left:4px;letter-spacing:0;">puan</span></div>
+        <div style="color:var(--sub);font-size:13px;margin-top:6px;">Rakip farkı <span class="gv2ld-pos" style="font-weight:700;">+4 puan</span></div>
+      </div>
+    </div>
+    <div class="gv2ld-engs">
+      <span class="gv2ld-eng"><span class="gv2ld-dot"></span>ChatGPT</span>
+      <span class="gv2ld-eng"><span class="gv2ld-dot"></span>Gemini</span>
+      <span class="gv2ld-eng"><span class="gv2ld-dot"></span>Perplexity</span>
+      <span class="gv2ld-eng" style="color:var(--sub);"><span class="gv2ld-dot" style="background:var(--rule);"></span>Grok · görünmüyor</span>
+    </div>
+  </div>
+</section>
+
     <!-- 04 Karşılaştırma (İsviçre tablo) -->
     <section class="wrap px-6" style="padding-top:96px;">
       <div class="label" style="color:var(--sub);"><span style="display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:9px;vertical-align:middle;"></span>KARŞILAŞTIRMA</div>
@@ -231,6 +472,64 @@
     </section>
 
     <!-- 05 SSS -->
+    <section id="fiyat" class="wrap px-6 reveal" style="padding-top:96px;">
+  <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;">
+    <div>
+      <div class="gv2ld-mk label"><span class="gv2ld-secnum">04</span><span class="gv2ld-mk-sq"></span>FİYATLANDIRMA</div>
+      <h2 class="display mt-3" style="font-size:clamp(26px,3.4vw,40px);">Şeffaf, aylık.</h2>
+    </div>
+    <div style="display:flex;align-items:center;">
+      <div class="gv2ld-seg" id="gv2ld-billing-seg" role="tablist" aria-label="Fatura dönemi">
+        <button type="button" class="gv2ld-on" data-cycle="monthly" aria-pressed="true">Aylık</button>
+        <button type="button" data-cycle="annual" aria-pressed="false">Yıllık</button>
+      </div>
+      <span class="gv2ld-save" id="gv2ld-save-note" hidden>2 ay bedava</span>
+    </div>
+  </div>
+
+  <div class="gv2ld-price-grid mt-9">
+    <!-- PRO -->
+    <div class="gv2ld-plan">
+      <div class="label" style="color:var(--sub);">PRO</div>
+      <div class="gv2ld-price-amt">
+        <span class="gv2ld-cur">₺</span>
+        <span class="gv2ld-big" id="gv2ld-amt-pro" data-monthly="2.990" data-annual="2.491">2.990</span>
+        <span class="gv2ld-per" id="gv2ld-per-pro">/ ay</span>
+      </div>
+      <p class="mt-3 text-[14px] leading-relaxed" style="color:var(--sub);">Tek site, tam ölçüm + deploy + kanıt.</p>
+      <ul class="gv2ld-ck">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>6 AI motorunda atıf ölçümü</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>JSON-LD + llms.txt deploy</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>Before/After holdout kanıtı</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>Rakip / Pazar Payı (SoV)</li>
+        <li class="gv2ld-muted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14"/></svg>Tek çalışma alanı</li>
+      </ul>
+      <a href="/register" class="btn mt-6" style="width:100%;justify-content:center;">PRO ile başla</a>
+    </div>
+
+    <!-- AGENCY -->
+    <div class="gv2ld-plan gv2ld-plan-hot">
+      <span class="gv2ld-plan-badge">Önerilen</span>
+      <div class="label" style="color:var(--accent);">AGENCY</div>
+      <div class="gv2ld-price-amt">
+        <span class="gv2ld-cur">₺</span>
+        <span class="gv2ld-big" id="gv2ld-amt-agency" data-monthly="9.990" data-annual="8.325">9.990</span>
+        <span class="gv2ld-per" id="gv2ld-per-agency">/ ay</span>
+      </div>
+      <p class="mt-3 text-[14px] leading-relaxed" style="color:var(--sub);">Ajanslar için çoklu müşteri + white-label.</p>
+      <ul class="gv2ld-ck">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>PRO'daki her şey</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>Sınırsız müşteri çalışma alanı</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>Markasız (white-label) raporlar</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>Ekip rolleri & erişim</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>Öncelikli destek</li>
+      </ul>
+      <a href="/register" class="btn btn-solid mt-6" style="width:100%;justify-content:center;">AGENCY ile başla</a>
+    </div>
+  </div>
+  <p class="label mt-5" style="color:var(--sub);text-align:center;">Teknik hazırlık taraması hesapsız ücretsiz · Gerçek AI ölçümü ücretsiz hesapla başlar.</p>
+</section>
+
     <section id="sss" class="wrap px-6" style="padding-top:96px;">
       <div class="grid md:grid-cols-12 gap-6">
         <div class="md:col-span-4"><div class="label" style="color:var(--sub);"><span style="display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:9px;vertical-align:middle;"></span>SSS</div><h2 class="display mt-3" style="font-size:clamp(26px,3.4vw,38px);">Sık sorulanlar</h2></div>
@@ -255,13 +554,17 @@
       <div style="border-top:1px solid var(--rule);padding-top:48px;">
         <div class="foot-grid">
           <div style="max-width:340px;">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span style="width:26px;height:26px;border-radius:7px;background:var(--accent);box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 22%,transparent);flex-shrink:0;"></span>
-              <span class="display" style="font-size:17px;">GEO SaaS</span>
-            </div>
-            <p style="margin-top:16px;color:var(--sub);font-size:14px;line-height:1.65;">İşletmeni ChatGPT, Gemini ve Perplexity gibi yapay zekâ motorlarında görünür kılar — yapısal sinyalleri kurar, AI atıf oranını ölçer ve sonucu dürüstçe kanıtlar.</p>
-            <p style="margin-top:14px;color:var(--sub);font-size:12px;">bir OgreWeb ürünü · Türkiye'de geliştirildi</p>
-          </div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <span style="width:26px;height:26px;border-radius:7px;background:var(--accent);box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 22%,transparent);flex-shrink:0;"></span>
+    <span class="display" style="font-size:17px;">GEO SaaS</span>
+  </div>
+  <p style="margin-top:16px;color:var(--sub);font-size:14px;line-height:1.65;">İşletmeni ChatGPT, Gemini ve Perplexity gibi yapay zekâ motorlarında görünür kılar — yapısal sinyalleri kurar, AI atıf oranını ölçer ve sonucu dürüstçe kanıtlar.</p>
+  <div class="gv2ld-soc">
+    <a href="mailto:info@ogreweb.com" aria-label="E-posta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
+    <a href="/rehber" aria-label="Rehber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></a>
+  </div>
+  <p style="margin-top:16px;color:var(--sub);font-size:12px;">bir OgreWeb ürünü · Türkiye'de geliştirildi</p>
+</div>
           <div>
             <div class="label" style="color:var(--sub);">Ürün</div>
             <ul style="list-style:none;padding:0;margin:16px 0 0;display:grid;gap:11px;font-size:14px;">
