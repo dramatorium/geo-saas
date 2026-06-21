@@ -278,3 +278,9 @@ Tümü frontend/sunum ağırlıklı; backend yalnız 1 yeni uç (infer-site) + s
 ⚠️ Kullanıcı-önerisi `.replace(/</g,'<')` **literal hâliyle no-op** (JS'te `'<'` = `<`); doğrusu çift ters-bölü `'\\u003c'`. Savunma-derinliği için `>` + `&` de kaçırıldı (Next.js/OWASP seti).
 
 **TDD:** önce kırmızı `test/unit/boost-jsonld-xss.test.js` (companyName + reviewBody breakout) → fix → yeşil. **789→791 test yeşil**, `node --check` OK. `generateLlmTxt` `text/markdown` sunulur → script-vektörü değil (kapsam dışı). Commit + push (CI auto-deploy). brain: [[feat-security]] güncellendi.
+
+### Bulgu #2 (yüksek) — yenileme ödemesi takılınca plan grace olmadan FREE'ye düşüyordu
+
+`paymentService.processIyzicoSubscriptionWebhook` (s.198/233): `success = order.success && status==='ACTIVE'`, `plan: success ? pkg.plan : 'FREE'`. Bir `subscription.order.failure`'da Iyzico'dan çekilen `detail.subscriptionStatus` hâlâ **ACTIVE** (otomatik retry/dunning) olsa bile plan KOŞULSUZ FREE oluyordu. Kod tabanında grace/dunning YOK → ödemesi bir gün takılan PRO/AGENCY müşterisi tek webhook'la injector'ı kaybediyordu (`planAccess.js:68` FREE→403).
+
+**Fix:** export'lu saf `resolveSubscriptionPlan(status, pkgPlan)` — `ACTIVE`→plan koru, terminal `CANCELED/UNPAID/EXPIRED`→FREE, `PENDING`/bilinmeyen→`null` (dokunma). Plan erişimi artık aboneliğin yaşam-döngüsüne bağlı, tek order event'ine değil. Payment yine FAILED (denetim izi); `billingController` sonucu yalnız HTTP yanıtına yansıtır (e-posta/yan-etki yok → grace'te yanlış 'iptal' gitmez). Terminal `UNPAID→FREE` mevcut testi korunur. **TDD** önce-kırmızı (`'FREE'!=='PRO'`) → fix → **791→793 test yeşil**. Commit + push. brain: [[svc-billing-usage]] güncellendi. KALAN (ops, kapsam dışı): müşteriye dunning e-postası.

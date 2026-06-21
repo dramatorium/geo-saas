@@ -4,6 +4,7 @@ import prisma from '../services/db/prisma.js';
 import {
   processIyzicoCallback,
   processIyzicoSubscriptionWebhook,
+  resolveSubscriptionPlan,
 } from '../services/payments/paymentService.js';
 import { createSubscriptionWebhookSignature } from '../services/payments/iyzicoClient.js';
 
@@ -122,4 +123,48 @@ test('failed recurring subscription webhook removes paid plan access', async () 
 
   assert.equal(result.failed, true);
   assert.equal((await workspace()).plan, 'FREE');
+});
+
+test('failure webhook abonelik HÂLÂ ACTIVE ise planı KORUR (grace/dunning, FREE değil)', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
+  prisma.__seed('billingSubscription', [{
+    id: 'sub-row',
+    workspaceId: WS,
+    provider: 'iyzico',
+    packageId: 'plan-pro',
+    plan: 'PRO',
+    status: 'ACTIVE',
+    subscriptionReferenceCode: 'subscription-1',
+    customerReferenceCode: 'customer-1',
+    pricingPlanReferenceCode: 'test-pro-plan-reference',
+  }]);
+  const payload = {
+    iyziEventType: 'subscription.order.failure',
+    subscriptionReferenceCode: 'subscription-1',
+    orderReferenceCode: 'order-retry-1',
+    customerReferenceCode: 'customer-1',
+  };
+  // Iyzico yenileme ödemesini retry ederken aboneliği bir süre ACTIVE tutar (dunning).
+  mockIyzicoJson({ data: { subscriptionStatus: 'ACTIVE', endDate: Date.now() + 7 * 86400000 } });
+
+  const result = await processIyzicoSubscriptionWebhook({
+    payload,
+    signature: createSubscriptionWebhookSignature(payload),
+  });
+
+  assert.equal(result.failed, true, 'order FAILED olarak işaretlenmeli');
+  assert.equal((await workspace()).plan, 'PRO', 'abonelik ACTIVE iken plan düşürülmemeli (grace)');
+  const pay = await prisma.payment.findUnique({ where: { providerRef: 'order-retry-1' } });
+  assert.equal(pay.status, 'FAILED', 'başarısız ödeme denetim izi olarak kaydedilmeli');
+});
+
+test('resolveSubscriptionPlan: durum→plan eşlemesi (grace mantığı)', () => {
+  assert.equal(resolveSubscriptionPlan('ACTIVE', 'PRO'), 'PRO');       // ver/koru
+  assert.equal(resolveSubscriptionPlan('active', 'AGENCY'), 'AGENCY'); // büyük/küçük harf duyarsız
+  assert.equal(resolveSubscriptionPlan('CANCELED', 'PRO'), 'FREE');    // terminal
+  assert.equal(resolveSubscriptionPlan('UNPAID', 'PRO'), 'FREE');
+  assert.equal(resolveSubscriptionPlan('EXPIRED', 'AGENCY'), 'FREE');
+  assert.equal(resolveSubscriptionPlan('PENDING', 'PRO'), null);       // belirsiz → dokunma
+  assert.equal(resolveSubscriptionPlan('', 'PRO'), null);
+  assert.equal(resolveSubscriptionPlan(undefined, 'PRO'), null);
 });

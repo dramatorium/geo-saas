@@ -177,6 +177,28 @@ export async function processIyzicoCallback({ token }) {
   };
 }
 
+/** Erişim KAYBETTİREN (terminal) Iyzico abonelik durumları. */
+export const TERMINAL_SUBSCRIPTION_STATUSES = new Set(['CANCELED', 'UNPAID', 'EXPIRED']);
+
+/**
+ * Workspace planını ABONELİĞİN durumuna göre çözer — tek bir order event'inin
+ * başarı/başarısızlığına DEĞİL. Iyzico bir yenileme ödemesi takılınca aboneliği bir
+ * süre `ACTIVE` tutar (otomatik retry / dunning); bu grace penceresinde
+ * `subscription.order.failure` gelse bile müşteri planını KAYBETMEMELİDİR.
+ * - `ACTIVE`                       → paket planı (ver/koru)
+ * - `CANCELED`/`UNPAID`/`EXPIRED`  → `'FREE'` (terminal → erişim iptal)
+ * - `PENDING`/boş/bilinmeyen        → `null` = planı DEĞİŞTİRME (mevcut erişim korunur)
+ * @param {string} subscriptionStatus  Iyzico `detail.subscriptionStatus`
+ * @param {string} packagePlan         katalog paketinin planı (PRO/AGENCY)
+ * @returns {string|null}  yeni plan veya null (dokunma)
+ */
+export function resolveSubscriptionPlan(subscriptionStatus, packagePlan) {
+  const status = String(subscriptionStatus || '').toUpperCase();
+  if (status === 'ACTIVE') return packagePlan;
+  if (TERMINAL_SUBSCRIPTION_STATUSES.has(status)) return 'FREE';
+  return null;
+}
+
 export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
   if (!verifySubscriptionWebhookSignature(payload, signature)) {
     throw new AppError('Geçersiz abonelik bildirimi imzası.', 401);
@@ -228,10 +250,16 @@ export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
         canceledAt: detail.subscriptionStatus === 'CANCELED' ? new Date() : null,
       },
     });
-    const workspace = await tx.workspace.update({
-      where: { id: subscription.workspaceId },
-      data: { plan: success ? pkg.plan : 'FREE' },
-    });
+    // Plan erişimi aboneliğin GERÇEK durumuna bağlıdır (grace/dunning) — tek order
+    // event'ine değil. Yenileme takılıp abonelik hâlâ ACTIVE ise plan KORUNUR; yalnız
+    // terminal durumda (CANCELED/UNPAID/EXPIRED) FREE'ye düşülür. Payment yine FAILED.
+    const nextPlan = resolveSubscriptionPlan(detail.subscriptionStatus, pkg.plan);
+    const workspace = nextPlan
+      ? await tx.workspace.update({
+          where: { id: subscription.workspaceId },
+          data: { plan: nextPlan },
+        })
+      : await tx.workspace.findUnique({ where: { id: subscription.workspaceId } });
     return { payment, workspace, provisioned: success, failed: !success, idempotentReplay: false };
   });
 }
