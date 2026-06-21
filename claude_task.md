@@ -305,4 +305,6 @@ Tümü frontend/sunum ağırlıklı; backend yalnız 1 yeni uç (infer-site) + s
 - **#7** `isTransientError`: `insufficient_quota` non-retryable (OpenAI 429 ama kalıcı; ~1.2s+2 boş istek israfı kesildi).
 - **#8 BAYAT:** CSP zaten faz-4'te (06-18) `script-src 'self'` → değişiklik yok.
 
-Test `codereview-batch` (#3/#5/#7 saf). **805→809 test yeşil**, node --check OK. brain: [[feat-security]], [[svc-gsc]], [[svc-infra]]. KALAN alt-maddeler (9a-9d: insights engine-set norm · mentionSentiment indexOf · alert cooldown çok-worker · processor/limiter testleri) ayrıca işleniyor.
+Test `codereview-batch` (#3/#5/#7 saf). **805→809 test yeşil**, node --check OK. brain: [[feat-security]], [[svc-gsc]], [[svc-infra]].
+
+**Alt-maddeler:** ✅ **9b** `mentionSentiment` tüm mention'ları tarar (eski: ilk indexOf penceresi). ✅ **9c** alert cooldown çok-worker dedup (`acquireAlertSlot` Redis SET NX PX + dinamik import + NODE_ENV-gate → test hang yok; Map fallback). ⏸️ **9a** (insights aksiyon-etki motor-seti norm) — yeri pinpoint edilemedi + kullanıcı-onaylı NON-gate (disclaimer'lı) → ERTELENDİ; gerekirse kullanıcı tam fonksiyonu göstersin. ⏸️ **9d** (comparison/onboarding processor + limiter testleri) — limiter'lar Redis-store'lu → Redis-backed test harness + ağır mock ister → odaklı ayrı iş. **809 test yeşil.**

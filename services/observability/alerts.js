@@ -47,6 +47,32 @@ export function _resetCooldowns() {
   lastSent.clear();
 }
 
+/**
+ * Cooldown slotunu ATOMİK al (check+set tek op). Çok-worker'da aynı uyarının her
+ * worker'da bir kez gitmesini önler: Redis `SET key ts NX PX cooldownMs` (cacheConnection,
+ * DİNAMİK import → alerts.js test grafiğine Redis sokmaz; yalnız cooldown>0 + key'de çalışır).
+ * Redis yoksa/hata → süreç-içi Map'e düşer (mevcut davranış; alert kaynağı cron'lar zaten
+ * distributedLock'lu → tek-worker'da yeterli). now enjekte edilebilir (test).
+ * @returns {Promise<boolean>} slot alındı mı (gönderebilir miyiz)
+ */
+async function acquireAlertSlot(key, now = Date.now()) {
+  if (!key) return true;
+  const cooldownMs = (env.ALERT_COOLDOWN_SECONDS || 0) * 1000;
+  if (cooldownMs <= 0) return true;
+  // Üretimde Redis (cross-worker atomik). Testte/Redis-yoksa süreç-içi Map'e düş —
+  // testte connection.js'i import ETME (eager ioredis retry'ı test sürecini asar; CI-hang).
+  if (env.NODE_ENV !== 'test') {
+    try {
+      const { cacheConnection } = await import('../queue/connection.js');
+      const ok = await cacheConnection.set(`alert:cd:${key}`, String(now), 'PX', cooldownMs, 'NX');
+      return ok === 'OK';
+    } catch { /* Redis erişilemez → aşağıdaki süreç-içi fallback */ }
+  }
+  const prev = lastSent.get(key);
+  if (prev === undefined || now - prev >= cooldownMs) { lastSent.set(key, now); return true; }
+  return false;
+}
+
 async function postWebhook(payload) {
   if (!env.ALERT_WEBHOOK_URL) return false;
   try {
@@ -86,11 +112,11 @@ export async function sendAlert({ level = 'warn', key, title, message = '', cont
     result.gated = true;
     return result;
   }
-  if (!cooldownPassed(key)) {
+  // Cross-worker dedup: cooldown slotunu ATOMİK al (Redis NX; yoksa süreç-içi Map fallback).
+  if (!(await acquireAlertSlot(key))) {
     result.suppressed = true;
     return result;
   }
-  if (key) lastSent.set(key, Date.now());
 
   // Sentry: yalnız error/critical (gürültüyü önle).
   if (lvl === 'error' || lvl === 'critical') {

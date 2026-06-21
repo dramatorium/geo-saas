@@ -212,18 +212,26 @@ const NEGATIVE_TERMS = [
 function mentionSentiment(answer, brandNames) {
   const norm = normalizeTr(answer);
   if (!norm) return null;
-  let at = -1;
+  // TÜM mention konumlarını topla (yalnız ilk `indexOf` değil): çoklu mention'da
+  // sonraki bağlamlar da sayılır → tek-olumlu/sonradan-olumsuz gibi karışık yanıtlar
+  // daha doğru sınıflanır. (Tek mention'da sonuç birebir aynı kalır.)
+  const positions = [];
   for (const name of brandNames) {
     const term = normalizeTr(name);
     if (!term) continue;
-    const idx = norm.indexOf(term);
-    if (idx >= 0 && (at === -1 || idx < at)) at = idx;
+    let idx = norm.indexOf(term);
+    while (idx >= 0) {
+      positions.push(idx);
+      idx = norm.indexOf(term, idx + term.length);
+    }
   }
-  if (at === -1) return null;
-  const window = norm.slice(Math.max(0, at - 140), at + 140);
+  if (!positions.length) return null;
   let pos = 0; let neg = 0;
-  for (const t of POSITIVE_TERMS) if (window.includes(t)) pos += 1;
-  for (const t of NEGATIVE_TERMS) if (window.includes(t)) neg += 1;
+  for (const at of positions) {
+    const window = norm.slice(Math.max(0, at - 140), at + 140);
+    for (const t of POSITIVE_TERMS) if (window.includes(t)) pos += 1;
+    for (const t of NEGATIVE_TERMS) if (window.includes(t)) neg += 1;
+  }
   if (pos > neg) return 'positive';
   if (neg > pos) return 'negative';
   return 'neutral';
