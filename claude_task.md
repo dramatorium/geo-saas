@@ -153,7 +153,7 @@ Kullanıcı geçmişte **Codex'i aynı repo'da paralel** çalıştırdı (bu otu
 ---
 
 ## 8) Çalışma kuralları / kullanıcı tercihleri
-- **CONTEXT.md'yi her özellik ekleme/kaldırmada güncelle** (açık kural — bu oturumda hep yapıldı).
+- **Her yeni güncelleme/özellik ekleme-kaldırmada ÜÇ dokümanı BİRLİKTE güncelle: `CONTEXT.md` + `claude_task.md` + `brain/` Obsidian vault** (kullanıcının açık kuralı, 2026-06-21). Vault tarafı: ilgili `svc-*`/`ctrl-*`/`data-*`/`flow-*` notu + gerekirse `brain/HOME.md` haritası. (`brain/` untracked yerel ikinci beyin; cold-start'ta `brain/HOME.md` oku.)
 - Yanıtlar **Türkçe**, kısa + stratejik.
 - **Ekip büyüyor → "2 kişi yapamaz" gerekçesi KULLANMA**; paralel/iddialı iş makul.
 - **Commit footer:** aktif modelle imzala — 2026-06-16 oturumu `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>` (önceki oturumlar Fable 5).
@@ -223,4 +223,58 @@ teknik maddeler dış-girdi/niş. **Detay: `CHANGELOG.md` + `CONTEXT.md`.**
 2. Sonuç varsa → **#13 paylaşılabilir rapor** ile somut kanıt belgesi üret → **ajans kanalı outreach** (Türkçe e-posta/DM şablonu + one-pager). Çoğu sizin işiniz; kod sadece kolaylaştırır.
 3. Kalan opsiyonel teknik backlog (düşük öncelik): GSC OAuth app publish (testing-mode 7g token sorunu), observability (SENTRY_DSN/ALERT_WEBHOOK_URL prod'a), Iyzico production kimlikleri, KVKK sayfası finalize + lawyer review.
 
-**Not:** Kullanıcı "context dolacak, sohbeti sileceğim" dedi → bu dosya o yüzden güncellendi. Yeni oturum: önce bu dosyayı + `CONTEXT.md`'yi + `git log --oneline -20`'yi oku.
+**Not:** Kullanıcı "context dolacak, sohbeti sileceğim" dedi → bu dosya o yüzden güncellendi. Yeni oturum: önce bu dosyayı + `CONTEXT.md`'yi + **`brain/HOME.md` (Obsidian ikinci beyin — kod-seviyesi harita)** + `git log --oneline -20`'yi oku.
+
+---
+
+## 11) 2026-06-20 oturumu — Panel + Landing + Onboarding UI/UX yeniden tasarım
+
+Tümü frontend/sunum ağırlıklı; backend yalnız 1 yeni uç (infer-site) + sektör LLM. Her madde commit + **789 test yeşil** + prod deploy. Detaylar `CONTEXT.md`'ye de işlendi.
+
+### A. Tenant panel — sol sidebar + TAM MONOKROM
+- Yatay 4 sekme → **sol sticky sidebar** (Genel bakış / AI görünürlük / SEO / İçerik / Kurulum). Üst kartlar (AI Performans Skoru, ölçüm kapsamı, motor trendi, marka/otorite) → "Genel bakış" bölümü. `public/app.js` (`tenantSidebar`/`tenantNavItem`/`wireTenantTabs` — `is-active` toggle), `public/app.html` (`.tenant-shell`/`.tenant-sidebar`/`.tenant-nav` CSS). Lazy panel + `[data-tab-panel]` sözleşmeleri KORUNDU.
+- **Monokrom kök neden:** panelin AKTİF token sistemi "TERMINAL FÜZYON" bloğu (`app.html` ~205-229) baştan sona yeşil-tonluydu (`--page/--ink/--sub/--accent/--pos/--term-*`). Çözüm GLOBAL: `:root` + `html[data-theme=dark]` nötr gri palet override + emerald Tailwind sınıf remap + topbar logo gradient (`.terminal-brand-mark`) → `var(--accent)` + solid buton metni `var(--page)` kontrast. Negatif=kırmızı, uyarı=amber kalır. **Landing (index.html) yeşili korunur.**
+- Açık-tema uyarı bandı kontrastı düzeltildi (amber/orange/rose açık tonlar → koyu okunur; `app.html` ~satır 171 remap genişletildi).
+
+### B. Uyarı bandı kapat/ertele
+- `anomalyBanner` başlığına **✕ (kalıcı kapat)** + **"Sonra hatırlat" (1 gün)**. Durum `localStorage` `geo_anomaly_dismiss_<tenantId>` = `{sig, until}`; uyarı setinin imzasına bağlı (yeni/farklı uyarı → bant tekrar görünür). `wireAnomalyBanner`. Backend yok.
+
+### C. Kayıtta otomatik sektör çıkarımı (BACKEND eklendi)
+- Yeni PUBLIC uç **`POST /api/auth/infer-site`** (`routes/auth.js`, `authLimiter`) → `inferSiteProfile` (`controllers/tenantController.js`): `onboardFromUrl` (SSRF-korumalı) + `detectLocation` + **LLM** (`classifySectorLlm` → `services/llm/generate.js`, Gemini→OpenAI) ile TEMIZ sektör; graceful (hata=boş, kaydı bloklamaz). Register'da website blur'da çağrılır (`wireSectorAutofill`). **Bug fix:** sektör çıkarımı şehri büyük/küçük harf farkından eleyemiyordu → case-insensitive (`validateTenantUrl` de düzeltildi). Canlı: lagantyapi→"Boya ve dekorasyon", sputnikedu→"Eğitim Danışmanlığı".
+
+### D. Landing nav hesaba duyarlı + çok-kolonlu footer'lar
+- `landing.js` IIFE: `geo_token` (JWT exp) varsa nav `Giriş→Profil` (/profil), `Hesap aç→Panelim` (/dashboard) + **Çıkış** (logout: `/api/auth/logout` + token temizle + reload). Süresi dolmuş/yok → default nav.
+- **Footer** (21st.dev tarzı): landing (yeşil) + panel `app.html` (monokrom). Marka bloğu + **Ürün/Kaynaklar/Hesap** kolonları + yasal alt bar (`.foot-grid`/`.foot-link`). YALNIZ gerçek linkler (ölü kolon kopyalanmadı).
+
+### E. Onboarding sihirbazı GÖRSEL yenileme
+- Mevcut 5-adım sihirbaz (`renderOnboardingWizard`) sunumu eski koyu utility sınıflarından → açık monokrom: `wizardField/wizardSectorField` → `.field`, `wizardProgress` → alt **nokta-adım** (`.wizard-dots`), her adıma `.wizard-head` başlık + `.wizard-note` + ortalı Geri/Devam (`.dbtn`/`.dbtn-solid`), `competitorRows`/install/özet → hairline kart. **Handler/ID/backend DEĞİŞMEDİ** (tenant oluşturma korundu).
+
+### F. Kayıt sayfası ortalı + parola göster toggle
+- `renderAuth` kayıt modu → **`auth-solo`** ortalı tek-kolon kart (sol hero gizli) + alt **"Adım 1/5 · Hesap"** nokta-adım. Login iki-kolon kalır. Form/onsubmit/alan adları/sektör-autofill AYNI.
+- Parola alanına **"şifreyi göster" göz toggle** (`data-pw-toggle`, login+register): tıkla → `type` password↔text, ikon eye↔eye-off. **"Şifre tekrar" EKLENMEDİ** (modern UX kararı: göster toggle yazım hatasını daha iyi yakalar + form kısa; e-posta doğrulama + şifre sıfırlama zaten güvenlik ağı).
+
+### G. Prototip (production değil)
+- `public/prototype-register.html` — **interaktif 7-ekran birleşik akış prototipi**: Hesap → Marka profili → Promptlar (Keşif/Değerlendirme/Karar huni rozetli) → Rakipler → Tamamla → **atıf taraması yükleme** (spinner+ilerleme) → **otomatik tenant açılır** (ilk skor). Deploy edildi ama gerçek kayıt/onboarding akışını DEĞİŞTİRMEZ — sadece tasarım.
+
+### Önemli deploy run ID'leri
+27851523595 (monokrom) · 27852977649 (infer-site sektör) · 27869439322 (landing nav) · 27869699365 (landing Çıkış) · 27873152951 (landing footer) · 27873524439 (panel footer) · 27874248388 (sihirbaz görsel) · 27883054442 (kayıt ortalı kart) · 27883399524 (parola toggle) · 27882755411 (prototip).
+
+### KALAN — BÜYÜK İŞ (bkz. `.remember/remember.md`)
+1. **Kayıt + onboarding'i TEK akışta birleştir:** Hesap → Domain → Marka → Promptlar → Rakipler → atıf taraması → otomatik tenant. **Kısıt:** sihirbaz adımları (tenant oluştur) auth ister ama kayıtta e-posta DOĞRULANMAMIŞ. **Çözüm:** onboarding verisi `workspace.signupMeta`'ya yazılsın → İLK DOĞRULANMIŞ GİRİŞTE saklanan veriden tenant OTOMATİK oluşturulsun (`verifyEmail`/ilk dashboard). Hazır prototip: `prototype-register.html`.
+2. Sihirbaza zengin marka açıklamaları (Kısa/Temel/Detaylı — LLM) + huni-aşamalı **"Promptları İnceleyin"** adımı (yeni `suggest-queries` ucu) + tam-ekran takeover.
+
+### Bu oturumda teyit edilen kurallar
+- **Panel (`app.html`) TAMAMEN monokrom** (topbar/dashboard/tenant); yeşil EKLEME. Yeşil marka (#2b5d34) yalnız landing `index.html`.
+- Açık tema varsayılan. "ekle"→sormadan commit+push (CI deploy). Landing/panel değişince **push öncesi `npm test` ŞART** (789). Tasarımda görsel-odaklı + plan/prototip-önce. Fact-forcing gate aktif (her ilk edit'te importer/etki/şema/talimat söyle).
+
+---
+
+## 12) 2026-06-21 — GÜVENLİK: JSON-LD stored XSS kapatıldı
+
+**Bulgu (yüksek):** `boostEngine.generateSemanticAssets`, `<script type="application/ld+json">` bloğuna tenant verisini ham `JSON.stringify` ile gömüyordu (`<`/`/` kaçışsız). Saldırgan-etkili alan `</script><script>…` içerirse bloktan kaçar → worker `head.append(scriptBlock,{html:true})` (Cloudflare HTMLRewriter) **müşterinin CANLI sitesine** stored XSS basar. Kaynaklar: **`reviewBody`** (ham Google yorumu, `services/reviews/googlePlaces.js` — saldırgan hedef işletmeye kötü yorum yazar) + **`companyName`** (`safe()` yalnız trim). Pilotun en görünür güven kırıcısı.
+
+**Fix:** yeni private `escapeJsonLdForHtml()` (`boostEngine.js`: `<`→`<`, `>`→`>`, `&`→`&`) **serileştirme sınırında**. `scriptBlock` TEK noktada (`generateSemanticAssets`) üretildiğinden worker + edge API + `services/boost/inject.js` zincirinin tamamı tek fix'le kapanır; `\uXXXX` JSON-geçerli → parser geri çözer (schema anlamı değişmez), `boostVerifier` JSON.parse uyumlu. `safe()` yanıltıcı 'escape' JSDoc'u düzeltildi.
+
+⚠️ Kullanıcı-önerisi `.replace(/</g,'<')` **literal hâliyle no-op** (JS'te `'<'` = `<`); doğrusu çift ters-bölü `'\\u003c'`. Savunma-derinliği için `>` + `&` de kaçırıldı (Next.js/OWASP seti).
+
+**TDD:** önce kırmızı `test/unit/boost-jsonld-xss.test.js` (companyName + reviewBody breakout) → fix → yeşil. **789→791 test yeşil**, `node --check` OK. `generateLlmTxt` `text/markdown` sunulur → script-vektörü değil (kapsam dışı). Commit + push (CI auto-deploy). brain: [[feat-security]] güncellendi.

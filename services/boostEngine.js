@@ -52,9 +52,32 @@ function writeStore(store) {
   }
 }
 
-/** Escape a string for safe embedding inside JSON-LD values. */
+/**
+ * Normalize a value to a trimmed string. NOT an HTML escaper despite the data
+ * eventually landing in a <script> block — HTML-escaping happens at serialization
+ * time via escapeJsonLdForHtml() (see generateSemanticAssets). Escaping here would
+ * corrupt the stored JSON values (double-encoding + breaks boostVerifier JSON.parse).
+ */
 function safe(value) {
   return String(value === undefined || value === null ? '' : value).trim();
+}
+
+/**
+ * JSON metnini HTML <script> bloğuna GÜVENLİ gömmek için kaçırır.
+ * `<` `>` `&` → \uXXXX biçimine çevrilir: JSON ayrıştırıcı bunları aynı karaktere
+ * geri çözer (schema ANLAMI değişmez) ama ham metinde artık `</script>` oluşamaz →
+ * kötü niyetli bir tenant alanı (ör. companyName veya Google yorumu reviewBody) ile
+ * müşterinin canlı sitesine stored XSS basılması İMKÂNSIZ.
+ * NOT: kaynakta çift ters-bölü ŞART — `'\\u003c'` 6 karakterlik diziyi üretir;
+ * `'<'` ise `<` karakterinin kendisidir (no-op).
+ * @param {string} json  JSON.stringify çıktısı
+ * @returns {string}
+ */
+function escapeJsonLdForHtml(json) {
+  return json
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
 }
 
 /**
@@ -324,7 +347,7 @@ export class BoostEngine {
     const scriptBlock = jsonLd
       .map(
         (entity) =>
-          `<script type="application/ld+json">\n${JSON.stringify(entity, null, 2)}\n</script>`
+          `<script type="application/ld+json">\n${escapeJsonLdForHtml(JSON.stringify(entity, null, 2))}\n</script>`
       )
       .join('\n');
 
