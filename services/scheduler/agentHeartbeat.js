@@ -145,7 +145,16 @@ export async function runWeeklyHeartbeat() {
     // döngüsü dışı). Beacon + SERP + teknik crawl (yaş) + CitationMetric (en yeni
     // N koru). runRetention her tabloyu ayrı yakalar; asla heartbeat'i bozmaz.
     try {
-      const pruned = await runRetention();
+      // DLQ kuyruğunu dinamik import et (statik import retention/test grafiğine Redis
+      // sokup CI'ı asabilir; burada worker bağlamında Redis zaten canlı). Sınırsız
+      // büyüyen park kuyruğunu retention kapsar + birikim yüksekse uyarır.
+      let dlqQueue = null;
+      try { ({ dlqQueue } = await import('../queue/index.js')); } catch { /* kuyruk yoksa atla */ }
+      const pruned = await runRetention({
+        dlqQueue,
+        dlqAlert: ({ remaining, cleaned }) =>
+          logger.warn('[agent] DLQ park birikimi yüksek (sağlayıcı kesintisi olabilir)', { remaining, cleaned }),
+      });
       logger.info('[agent] retention temizliği', pruned);
     } catch (err) {
       logger.error('[agent] retention temizliği hata', { error: err.message });

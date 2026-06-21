@@ -25,6 +25,8 @@ import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
 import gscRouter from './routes/gsc.js';
 import mcpRouter from './routes/mcp.js';
+import prisma from './services/db/prisma.js';
+import { connection, cacheConnection } from './services/queue/connection.js';
 import {
   errorHandler,
   notFoundHandler,
@@ -151,25 +153,51 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 // 5. Bind and listen.
-const server = app.listen(env.PORT, () => {
-  /* eslint-disable no-console */
-  console.log('────────────────────────────────────────────');
-  console.log(` GEO SaaS server booted successfully`);
-  console.log(`   Environment : ${env.NODE_ENV}`);
-  console.log(`   Listening   : http://localhost:${env.PORT}`);
-  console.log(`   Dashboard   : http://localhost:${env.PORT}/dashboard`);
-  console.log(`   API base    : http://localhost:${env.PORT}/api`);
-  console.log('────────────────────────────────────────────');
-  /* eslint-enable no-console */
-});
+let server;
 
-// Graceful shutdown.
-['SIGINT', 'SIGTERM'].forEach((signal) => {
-  process.on(signal, () => {
-    /* eslint-disable-next-line no-console */
-    console.log(`\n[${signal}] Shutting down gracefully...`);
-    server.close(() => process.exit(0));
+/**
+ * Graceful shutdown: yeni bağlantıyı durdur → Redis + Prisma'yı kapat → çık.
+ * **10sn hard-timeout** ile sarmalı: asılı bir in-flight istek `server.close`
+ * callback'ini hiç tetiklemezse süreç sonsuza dek takılır ve orkestratör SIGKILL'e
+ * zorlanır (eski davranış). Timeout dolarsa zorla çıkılır. (Worker tarafı zaten
+ * benzer biçimde kapanıyor — services/queue/worker.js.)
+ */
+async function shutdown(signal) {
+  /* eslint-disable no-console */
+  console.log(`\n[${signal}] Shutting down gracefully...`);
+  const hard = setTimeout(() => {
+    console.error('[shutdown] 10sn içinde kapanmadı → zorla çıkılıyor');
+    process.exit(1);
+  }, 10_000);
+  hard.unref(); // timeout, normal çıkışı bekletmesin
+  try {
+    if (server) await new Promise((resolve) => server.close(resolve)); // yeni bağlantı kabul etme
+    await Promise.allSettled([connection.quit(), cacheConnection.quit(), prisma.$disconnect()]);
+  } finally {
+    clearTimeout(hard);
+    process.exit(0);
+  }
+  /* eslint-enable no-console */
+}
+
+function startServer() {
+  server = app.listen(env.PORT, () => {
+    /* eslint-disable no-console */
+    console.log('────────────────────────────────────────────');
+    console.log(` GEO SaaS server booted successfully`);
+    console.log(`   Environment : ${env.NODE_ENV}`);
+    console.log(`   Listening   : http://localhost:${env.PORT}`);
+    console.log(`   Dashboard   : http://localhost:${env.PORT}/dashboard`);
+    console.log(`   API base    : http://localhost:${env.PORT}/api`);
+    console.log('────────────────────────────────────────────');
+    /* eslint-enable no-console */
   });
-});
+  ['SIGINT', 'SIGTERM'].forEach((signal) => process.on(signal, () => shutdown(signal)));
+  return server;
+}
+
+// Test ortamında OTOMATİK listen ETME — app, route-smoke testinde import edilip
+// kendi efemeral portunda (`app.listen(0)`) koşulur (import yan-etkisi yok).
+if (env.NODE_ENV !== 'test') startServer();
 
 export default app;

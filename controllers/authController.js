@@ -19,7 +19,7 @@ import { sendEmail } from '../services/mailer.js';
 import { issueWorkspaceInvite, findValidInvite, claimInvite } from '../services/auth/workspaceInvites.js';
 import { validateRegistrationEmail } from '../services/auth/emailGuard.js';
 import { isDomainBlocked } from '../services/auth/junkCleanup.js';
-import { recordAudit } from '../services/audit/auditLog.js';
+import { recordAudit, countRecentAuthFailures } from '../services/audit/auditLog.js';
 import { encryptSecret, decryptSecret, isEncryptionConfigured } from '../services/crypto/secretBox.js';
 import { generateTotpSecret, buildOtpAuthUrl, verifyTotp, generateBackupCodes, consumeBackupCode } from '../services/auth/totp.js';
 import QRCode from 'qrcode';
@@ -43,12 +43,32 @@ function devTokenPayload(payload) {
   return env.NODE_ENV === 'production' ? {} : payload;
 }
 
+// Hesap-bazlı brute-force kilidi (#3) — IP-bazlı authLimiter'a EK katman (authLimiter
+// IP-bazlı + fail-open; e-posta başına sayaç yoktu). Eşikler env ile ayarlanabilir
+// (default'lu → prod .env'e eklemek GEREKMEZ).
+const AUTH_LOCK_WINDOW_MS = (Number(env.AUTH_LOCK_WINDOW_MIN) || 15) * 60 * 1000;
+const AUTH_LOCK_EMAIL_MAX = Number(env.AUTH_LOCK_EMAIL_MAX) || 5;  // pencerede aynı e-posta için maks başarısız
+const AUTH_LOCK_IP_MAX = Number(env.AUTH_LOCK_IP_MAX) || 20;       // pencerede aynı IP için maks başarısız
+
 /** POST /api/auth/login  { email, password } */
 export async function login(req, res) {
   const email = normalizeEmail(req.body?.email);
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   if (!email || !password) {
     throw new AppError('email ve password gerekli.', 400);
+  }
+
+  // Hesap-bazlı brute-force kilidi (#3): parola DOĞRULAMADAN ÖNCE, aynı e-posta veya
+  // IP için penceredeki başarısız denemeleri say (kaynak: login_failed/2fa_failed audit).
+  // Eşik aşılırsa 429. authLimiter (IP, fail-open) yetmiyordu; bu, e-posta hedefli
+  // deneme + Redis düşse bile çalışan DB-temelli ikinci katman. Sayım hatası = fail-open
+  // (kullanılabilirlik > katılık; recordAudit zaten asla fırlatmaz).
+  const fails = await countRecentAuthFailures({ email, ip: req.ip, withinMs: AUTH_LOCK_WINDOW_MS });
+  if (fails.byEmail >= AUTH_LOCK_EMAIL_MAX || fails.byIp >= AUTH_LOCK_IP_MAX) {
+    await recordAudit({ action: 'login_locked', ip: req.ip, meta: { email, byEmail: fails.byEmail, byIp: fails.byIp } });
+    throw new AppError('Çok fazla başarısız giriş denemesi. Lütfen birkaç dakika sonra tekrar deneyin.', 429, {
+      code: 'TOO_MANY_ATTEMPTS',
+    });
   }
 
   const user = await prisma.user.findUnique({ where: { email } });

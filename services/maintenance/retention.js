@@ -19,6 +19,7 @@ import { pruneOldAttributionHits } from '../attribution/aiTraffic.js';
 import { pruneAuditLogs } from '../audit/auditLog.js';
 
 const DAY = 24 * 60 * 60 * 1000;
+const DLQ_BACKLOG_ALERT = 100; // kalan park-işi bunu aşarsa uyar (sağlayıcı kesintisi sinyali)
 
 function ageCutoff(now, days) {
   return new Date(now - days * DAY);
@@ -80,6 +81,9 @@ export async function runRetention({
   metricKeep = env.METRIC_RETENTION_KEEP,
   usageDays = env.USAGE_RETENTION_DAYS,
   auditDays = env.AUDIT_LOG_RETENTION_DAYS,
+  dlqDays = Number(env.DLQ_RETENTION_DAYS) || 30,
+  dlqQueue = null, // BullMQ DLQ kuyruğu (worker'dan enjekte; testte stub/null) — Redis'i statik import ETME
+  dlqAlert = null, // (info)=>void: park birikimi eşik üstündeyse uyar
   prismaClient = prisma,
 } = {}) {
   const out = {
@@ -93,6 +97,8 @@ export async function runRetention({
     workspaceInviteDeleted: 0,
     sharedReportDeleted: 0,
     auditLogDeleted: 0,
+    dlqDeleted: 0,
+    dlqRemaining: 0,
     errors: [],
   };
 
@@ -139,6 +145,28 @@ export async function runRetention({
       out.auditLogDeleted = await pruneAuditLogs({ retentionDays: auditDays, now, db: prismaClient });
     }],
   ];
+
+  // DLQ (park kuyruğu): tüketici worker'ı YOK + removeOnComplete/Fail:false → sınırsız
+  // büyür (sağlayıcı kesintisinde Redis şişer). dlqQueue verildiyse X günden eski
+  // park-işlerini discard et + kalan birikimi raporla/uyar. (Worker'dan enjekte; statik
+  // Redis importu yok → retention DB-testi ağsız kalır.)
+  if (dlqQueue) {
+    tasks.push(['dlq', async () => {
+      const graceMs = dlqDays * DAY;
+      let removed = 0;
+      for (const type of ['wait', 'failed', 'completed', 'delayed', 'paused']) {
+        try {
+          const ids = await dlqQueue.clean(graceMs, 1000, type);
+          removed += Array.isArray(ids) ? ids.length : 0;
+        } catch { /* bu durum tipi yoksa/desteklenmiyorsa geç */ }
+      }
+      out.dlqDeleted = removed;
+      try { out.dlqRemaining = await dlqQueue.count(); } catch { /* sayım kritik değil */ }
+      if (out.dlqRemaining > DLQ_BACKLOG_ALERT && typeof dlqAlert === 'function') {
+        await dlqAlert({ remaining: out.dlqRemaining, cleaned: out.dlqDeleted });
+      }
+    }]);
+  }
 
   for (const [name, run] of tasks) {
     try {

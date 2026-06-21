@@ -231,6 +231,7 @@ const TABLES = {
   edgeApiKey: { unique: ['id', 'keyHash'], defaults: { label: null, revokedAt: null, lastUsedAt: null } },
   authToken: { unique: ['id', 'tokenHash'], defaults: { usedAt: null } },
   refreshToken: { unique: ['id', 'tokenHash'], defaults: { rotatedAt: null, revokedAt: null } },
+  auditLog: { unique: ['id'], defaults: { userId: null, workspaceId: null, targetType: null, targetId: null, ip: null, meta: null } },
   sharedReport: { unique: ['id', 'token'], defaults: { expiresAt: null } },
   citationMetric: { unique: ['id'] },
   benchmarkingResult: { unique: ['id'] },

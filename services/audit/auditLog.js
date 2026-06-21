@@ -75,4 +75,37 @@ export async function pruneAuditLogs({ retentionDays = 365, now = Date.now(), db
   }
 }
 
-export default { recordAudit, listAuditLogs, pruneAuditLogs };
+/** Başarısız giriş denemesi sayılan audit aksiyonları (brute-force kilidi kaynağı). */
+const AUTH_FAIL_ACTIONS = ['login_failed', 'login_2fa_failed'];
+
+/**
+ * Son `withinMs` içindeki başarısız giriş denemelerini e-posta ve IP'ye göre sayar.
+ * Mevcut `login_failed` (meta.email'li) + `login_2fa_failed` audit kayıtlarını kaynak
+ * alır → ekstra tablo/sayaç yok. Hesap-bazlı brute-force kilidi (IP-bazlı authLimiter'a EK).
+ * createdAt penceresi JS'te filtrelenir (fakePrisma `gte` bağımlılığı + taşınabilirlik;
+ * başarısız giriş hacmi düşük + audit 365g'e budanır → ucuz). Defansif: model yoksa 0/0.
+ * @returns {Promise<{ byEmail:number, byIp:number }>}
+ */
+export async function countRecentAuthFailures({ email, ip, withinMs = 15 * 60 * 1000, now = Date.now(), db = prisma } = {}) {
+  if (!db?.auditLog?.findMany) return { byEmail: 0, byIp: 0 };
+  const cutoff = now - withinMs;
+  let rows;
+  try {
+    rows = await db.auditLog.findMany({ where: { action: { in: AUTH_FAIL_ACTIONS } } });
+  } catch (err) {
+    logger.warn('[audit] başarısız-giriş sayımı hatası (fail-open)', { error: err.message });
+    return { byEmail: 0, byIp: 0 };
+  }
+  const wantEmail = email ? String(email).toLowerCase() : null;
+  let byEmail = 0;
+  let byIp = 0;
+  for (const r of rows || []) {
+    if (new Date(r.createdAt).getTime() < cutoff) continue;
+    const rowEmail = r.meta && typeof r.meta === 'object' ? String(r.meta.email || '').toLowerCase() : '';
+    if (wantEmail && rowEmail === wantEmail) byEmail += 1;
+    if (ip && r.ip === ip) byIp += 1;
+  }
+  return { byEmail, byIp };
+}
+
+export default { recordAudit, listAuditLogs, pruneAuditLogs, countRecentAuthFailures };
