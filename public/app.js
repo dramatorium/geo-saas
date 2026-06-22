@@ -257,11 +257,46 @@ function bindThemeControls(root = document) {
 function spinner(label = 'Yükleniyor…') {
   return `<div class="flex items-center gap-3 text-gray-400 py-10 justify-center"><span class="spin inline-block w-5 h-5 border-2 border-gray-600 border-t-cyan-400 rounded-full"></span> ${esc(label)}</div>`;
 }
+// v2 app-level sol sidebar (çalışma-alanı / workspace). #appSidebar'a yazar, gövdeyi grid'e alır.
+function setAppSidebar(htmlStr, title) {
+  const el = $('#appSidebar');
+  if (!el) return;
+  el.innerHTML = htmlStr;
+  el.classList.remove('hidden');
+  document.body.classList.add('has-sidebar', 'sidebar-mode');
+  const tt = $('#topbarTitle');
+  if (tt && title) { tt.textContent = title; tt.classList.remove('hidden'); }
+}
+function workspaceSidebar() {
+  const isAdmin = store.role === 'ADMIN';
+  const link = (href, icon, label, active, badge) =>
+    `<a class="gv2pf-nav-item${active ? ' is-active' : ''}" href="${href}"${active ? ' aria-current="page"' : ''}><span class="ic" aria-hidden="true">${icon}</span><span class="nm">${esc(label)}</span>${badge ? `<span class="bdg tnum">${esc(badge)}</span>` : ''}</a>`;
+  return `<div class="gv2pf-side">
+    <div class="gv2pf-brand"><span class="mk" aria-hidden="true">◧</span><span class="nm">geo-saas</span></div>
+    <a class="gv2pf-ws" href="/dashboard" title="Tüm siteler"><span class="av" aria-hidden="true">◧</span><span class="meta"><span class="n">Tüm Siteler</span><span class="d">GEO çalışma alanı</span></span><span class="ar" aria-hidden="true">▾</span></a>
+    <button type="button" class="gv2pf-search" id="gv2pfSearch" aria-label="Sitelerde ara"><span aria-hidden="true">⌕</span><span class="t">Ara…</span><span class="kbd">⌘K</span></button>
+    <nav class="gv2pf-nav" aria-label="Çalışma alanı">
+      <div class="gv2pf-grp">Çalışma Alanı</div>
+      ${link('/dashboard', '▤', 'Siteleriniz', true)}
+      <button type="button" class="gv2pf-nav-item" id="gv2wsBulk"><span class="ic" aria-hidden="true">⟳</span><span class="nm">Toplu tarama</span></button>
+      <div class="gv2pf-grp">Hesap</div>
+      ${link('/rehber', '▦', 'Rehber', false)}
+      ${isAdmin ? link('/admin', '⚙', 'Yönetim', false, 'ADMIN') : link('/billing', '▤', 'Faturalandırma', false)}
+      ${link('/profil', '⋯', 'Ayarlar', false)}
+    </nav>
+    <div class="gv2pf-user" id="gv2pfUser"><span class="av" aria-hidden="true">—</span><span class="meta"><span class="n">Hesabım</span><span class="r">${esc(store.role || '')}</span></span></div>
+  </div>`;
+}
+
 function chrome(show) {
   $('#topbar').classList.toggle('hidden', !show);
   $('#adminNav')?.classList.toggle('hidden', store.role !== 'ADMIN');
   // Admin sınırsızdır; billing menüsü gösterilmez.
   $('#billingNav')?.classList.toggle('hidden', store.role === 'ADMIN');
+  // v2: çıkışta app sidebar'ı sıfırla (dashboard yeniden açar)
+  $('#appSidebar')?.classList.add('hidden');
+  document.body.classList.remove('has-sidebar', 'sidebar-mode');
+  const _tt = $('#topbarTitle'); if (_tt) { _tt.textContent = ''; _tt.classList.add('hidden'); }
 }
 
 function routeParams() {
@@ -1235,6 +1270,7 @@ async function renderVerifyEmail() {
 // ───────────────────────── Görünüm: Dashboard ─────────────────────────
 async function renderDashboard() {
   chrome(true); refreshPlan();
+  setAppSidebar(workspaceSidebar(), 'Siteleriniz');
   view().innerHTML = `
     <div class="dashboard-page gv2pf-scope">
       <section class="gv2pf-hero">
@@ -1354,6 +1390,13 @@ if (gv2AddBar) {
     loadOperations();
     loadTenants();
   };
+
+  // v2 çalışma-alanı sidebar etkileşimi (CSP-güvenli)
+  loadSidebarUser();
+  const wsBulk = $('#gv2wsBulk');
+  if (wsBulk) wsBulk.onclick = () => { const d = document.querySelector('.dashboard-utility'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+  const wsSearch = $('#gv2pfSearch');
+  if (wsSearch) wsSearch.onclick = () => { document.getElementById('tenantList')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 }
 
 // ───────────────────────── Görünüm: Profil ─────────────────────────

@@ -1647,12 +1647,35 @@ html[data-theme=dark] .gv2pf-scope{
 .gv2bl-hist{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:2px}
 @media(max-width:880px){.gv2bl-hist{grid-template-columns:1fr}}
 .gv2bl-htitle{font-size:13px;font-weight:600;color:var(--ink);margin:0 0 10px}
+
+/* ===== v2 APP SHELL — sol sidebar (dashboard/workspace) ===== */
+.appsb { display: none; }
+body.has-sidebar #appSidebar.appsb { display: block; position: fixed; left: 0; top: 0; bottom: 0; width: 248px; overflow-y: auto; border-right: 1px solid var(--rule); background: var(--card); padding: 14px 12px; z-index: 40; }
+body.has-sidebar #topbar, body.has-sidebar #view { margin-left: 248px; }
+body.has-sidebar .app-footer { margin-left: 248px !important; margin-right: auto; }
+body.has-sidebar #view { max-width: 1320px; }
+body.sidebar-mode .terminal-brand, body.sidebar-mode .terminal-links { display: none; }
+body.sidebar-mode .terminal-nav { justify-content: flex-end; gap: 12px; }
+body.sidebar-mode .topbar-title { display: inline-flex; align-items: center; margin-right: auto; font-weight: 650; font-size: 15px; letter-spacing: -.01em; color: var(--ink); }
+.topbar-title.hidden { display: none; }
+.appsb .gv2pf-side { height: auto; }
+.appsb a.gv2pf-ws, .appsb a.gv2pf-nav-item { text-decoration: none; }
+.appsb a.gv2pf-ws { color: inherit; }
+.gv2pf-addbar .t { display: block; font-weight: 600; }
+.gv2pf-addbar .s { display: block; color: var(--sub); font-size: 12.5px; }
+.gv2pf-scope > #onboardingPanel > summary { display: none; }
+@media (max-width: 900px) {
+  body.has-sidebar #appSidebar.appsb { display: none; }
+  body.has-sidebar #topbar, body.has-sidebar #view, body.has-sidebar .app-footer { margin-left: 0; }
+}
 </style>
   </head>
   <body class="min-h-screen font-sans antialiased">
+    <aside id="appSidebar" class="appsb hidden" aria-label="Kenar çubuğu"></aside>
     <!-- Üst bar -->
     <header id="topbar" class="hidden appbar">
       <div class="terminal-nav mx-auto flex items-center">
+        <span id="topbarTitle" class="topbar-title hidden"></span>
         <a href="/dashboard" class="terminal-brand">
           <span class="terminal-brand-mark" aria-hidden="true"></span>
           <span class="terminal-brand-name">GEO SaaS</span>
