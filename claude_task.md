@@ -7,6 +7,23 @@
 
 ---
 
+## 0) ⚠️ DESIGN RESET (2026-06-22) — ÖNCE BUNU OKU
+
+Kullanıcı bu oturumda yapılan **v2 panel + landing tasarımını BEĞENMEDİ** → "her şeyi yedekle + sil, sıfırdan yeni tasarım." **§12/§13'teki v2 prototip/tasarım işi GERİ ALINDI — geçerli değil, yanıltıcı.** (Detay handoff: `.remember/remember.md`.)
+
+**Canlı durum (deploy edildi, başarılı):**
+- **PANEL** (`app.html`/`app.js`): `efd64db` baseline'a döndürüldü → **gv2pf YOK, eski v1.9 top-nav tasarımı** (commit `bd43769`). Kod %100 temiz (0 gv2pf). _Not: gv2pf bu oturumda eklenmişti (`d90cf8f`/`ce7a732`), tümü geri alındı._
+- **LANDING** (`index.html`): temiz **placeholder** (commit `2491963`). `landing.js` orphan.
+- ⚠️ Kullanıcı eski tasarımı görürse = **tarayıcı cache** (SPA app.js); hard-refresh/incognito.
+
+**YEDEK (kayıp yok):** branch `backup/design-v2-2026-06-22` + `design-backup-v2/` klasörü (eski index/landing + 30+ prototip). Geri dön: `git checkout backup/design-v2-2026-06-22 -- public/`
+
+**KORUNDU — bu oturumun backend işi (SİLME, tasarımdan bağımsız):** XSS escape (`boostEngine.escapeJsonLdForHtml`) · ödeme grace (`resolveSubscriptionPlan`) · hesap-kilidi (`countRecentAuthFailures`) · graceful shutdown · DLQ retention · route-smoke + çapraz-workspace · kod-incelemesi #1-7/9b/9c (GSC enc-key/req.user.sub/conversion-clamp/admin-brand-audit/gsc-revoke/render-self-heal/withRetry-quota/mentionSentiment/alert-cooldown). Hepsi commit'li + canlı. **`npm test` = 808 pass / 0 fail / 1 skip.**
+
+**SIRADAKİ (taze oturum, görsel-odaklı):** Kullanıcı **yeni referans** verince → prototip → onay → `app.html`/`app.js`/`index.html`'e uygula. Geri aç: `frontend-smoke.test.js` test 128 landing assert'leri + test ~150 (`test.skip` "public audit SEO checklist") — yeni landing gelince. Referanslar **net adlandırılsın** (hash-isim sorunu yaşandı).
+
+---
+
 ## 1) Proje nedir
 **geo-saas** — Türkiye pazarı için B2B **GEO (Generative Engine Optimization)** SaaS.
 İşletmeyi AI motorlarında (ChatGPT/Gemini/Perplexity/**Google AI Overviews**/**Copilot**)
