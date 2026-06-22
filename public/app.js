@@ -3655,6 +3655,7 @@ async function renderTenant(id) {
   id = String(id).split(/[?#]/)[0];
   const gscReturn = routeParams().get('gsc');
   chrome(true); refreshPlan();
+  setAppSidebar(workspaceSidebar('sites'), 'Site detayı');
   view().innerHTML = `<a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a><div class="mt-4">${spinner()}</div>`;
 
   let tenant; let insights = null;
