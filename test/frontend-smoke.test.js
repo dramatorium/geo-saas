@@ -126,12 +126,10 @@ test('dashboard uses clean URLs and keeps legacy hash links compatible', () => {
 });
 
 test('technical readiness and real AI visibility are presented as separate metrics', () => {
-  const landing = readFileSync(landingPath, 'utf8');
   const app = readFileSync(jsPath, 'utf8');
-  assert.match(landing, /Teknik AI Hazırlık Skoru/, 'landing audit must be labelled as technical readiness');
-  assert.match(landing, /AI Performans Skoru/, 'landing result must show the combined performance score state');
-  assert.match(landing, /Gerçek AI Görünürlüğü/, 'landing result must show the real visibility score state');
-  assert.match(landing, /Gerçek görünürlük ölçülmeden birleşik skor yayınlanmaz/, 'landing must not invent a combined score');
+  // NOT: landing (index.html) kullanıcı isteğiyle sıfırdan yeniden tasarlanıyor → landing
+  // (Teknik AI Hazırlık / Gerçek AI Görünürlüğü / birleşik-skor / Sektöre uygun schema)
+  // assert'leri GEÇİCİ kaldırıldı; yeni landing gelince geri eklenecek. Panel ayrımı korunur.
   assert.match(app, /Gerçek AI görünürlüğü/, 'dashboard must label citation score as real visibility');
   assert.match(app, /Teknik AI hazırlığı/, 'dashboard must show technical readiness separately');
   assert.match(app, /AI Performans Skoru/, 'dashboard must show the combined performance score');
@@ -139,7 +137,6 @@ test('technical readiness and real AI visibility are presented as separate metri
   assert.match(app, /Skoru oluşturan ölçümleri görmek için tıklayın/, 'expand interaction must be discoverable');
   assert.match(app, /Eksik ölçüm — genel yüzde yayınlanmadı/, 'dashboard must flag incomplete engine coverage');
   assert.match(app, /businessType: tenant\.businessType/, 'tenant readiness audit must include the expected sector schema');
-  assert.match(landing, /Sektöre uygun schema/, 'public readiness audit must explain sector-aware schema scoring');
 });
 
 test('onboarding offers a broad sector catalog while allowing custom sectors', () => {
