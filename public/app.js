@@ -284,7 +284,6 @@ function workspaceSidebar(active = 'sites') {
       ${isAdmin ? link('/admin', '⚙', 'Yönetim', active === 'account', 'ADMIN') : link('/billing', '▤', 'Faturalandırma', active === 'account')}
       ${link('/profil', '⋯', 'Ayarlar', active === 'settings')}
     </nav>
-    <div class="gv2pf-user" id="gv2pfUser"><span class="av" aria-hidden="true">—</span><span class="meta"><span class="n">Hesabım</span><span class="r">${esc(store.role || '')}</span></span></div>
   </div>`;
 }
 
@@ -293,6 +292,13 @@ function chrome(show) {
   $('#adminNav')?.classList.toggle('hidden', store.role !== 'ADMIN');
   // Admin sınırsızdır; billing menüsü gösterilmez.
   $('#billingNav')?.classList.toggle('hidden', store.role === 'ADMIN');
+  // Sağ-üst profil (avatar + rol) — her oturumlu ekranda görünür.
+  if (show) {
+    const role = store.role || '';
+    const avEl = $('#topProfileAv');
+    if (avEl) avEl.textContent = (store.email || role || 'H').trim().charAt(0).toLocaleUpperCase('tr-TR') || 'H';
+    const rlEl = $('#topProfileRole'); if (rlEl) rlEl.textContent = role;
+  }
   // v2: çıkışta app sidebar'ı sıfırla (dashboard yeniden açar)
   $('#appSidebar')?.classList.add('hidden');
   document.body.classList.remove('has-sidebar', 'sidebar-mode');
@@ -3655,7 +3661,6 @@ async function renderTenant(id) {
   id = String(id).split(/[?#]/)[0];
   const gscReturn = routeParams().get('gsc');
   chrome(true); refreshPlan();
-  setAppSidebar(workspaceSidebar('sites'), 'Site detayı');
   view().innerHTML = `<a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a><div class="mt-4">${spinner()}</div>`;
 
   let tenant; let insights = null;
@@ -3695,6 +3700,10 @@ async function renderTenant(id) {
   const gv2OverviewBlock = buildGv2Overview({ tenant, insights, visibilityScore, competitorScore, competitorGap });
   const compRows = (insights?.competitors || []).map((c) =>
     `<div class="flex justify-between text-sm py-1.5 border-b border-white/5"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="text-gray-400">${pct(c.score)}</span></div>`).join('') || '<div class="text-gray-500 text-sm">Rakip verisi yok</div>';
+
+  // Tenant section-nav'ı sabit SOL app-sidebar'a (inline değil). wireTenantTabs #tenantTabs'i
+  // ID ile bulduğundan nav'ın yeri değişse de section-değiştirme çalışır.
+  setAppSidebar(tenantSidebar(visibilityScore, competitorGap, tenant), esc(tenant.name));
 
   view().innerHTML = `
     <div class="tenant-page">
@@ -3755,8 +3764,7 @@ async function renderTenant(id) {
       📉 <b>Klasik SEO sıralamanız düşük.</b> Gemini ve Google AI Overviews güçlü organik sıralama ister; AI görünürlüğü için önce klasik SEO'yu (içerik + teknik) güçlendirin.
     </div>` : ''}
 
-    <div class="tenant-shell">
-      ${tenantSidebar(visibilityScore, competitorGap, tenant)}
+    <div class="tenant-shell tenant-shell-solo">
       <div class="tenant-main">
       <div class="tenant-tab tenant-panel-stack" data-tab-panel="overview">
     ${gv2OverviewBlock}

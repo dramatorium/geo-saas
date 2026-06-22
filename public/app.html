@@ -300,6 +300,17 @@
       .terminal-icon-btn:hover { color: var(--accent); border-color: var(--term-green-dim); background: var(--field); }
       .terminal-logout { color: var(--sub); font-size: 12px; font-weight: 500; padding: 7px 10px; border-radius: 9px; }
       .terminal-logout:hover { color: var(--neg); background: var(--neg-soft); }
+      /* Sağ-üst profil (her ekranda) */
+      .terminal-profile { display: flex; align-items: center; gap: 8px; border: 1px solid var(--rule); border-radius: 99px; padding: 3px 11px 3px 4px; text-decoration: none; color: var(--ink); margin-left: 2px; }
+      .terminal-profile:hover { background: var(--field); }
+      .terminal-profile .av { width: 28px; height: 28px; border-radius: 99px; background: var(--ink); color: var(--card); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+      .terminal-profile-meta { display: flex; flex-direction: column; line-height: 1.12; }
+      .terminal-profile-meta .n { font-size: 12.5px; font-weight: 650; }
+      .terminal-profile-meta .r { font-size: 10.5px; color: var(--sub); }
+      .terminal-profile .ar { color: var(--sub); font-size: 10px; }
+      @media (max-width: 720px) { .terminal-profile-meta { display: none; } }
+      /* Tenant: section-nav sabit sol app-sidebar'a taşındı → içerik tek kolon */
+      .tenant-shell.tenant-shell-solo { grid-template-columns: minmax(0, 1fr); }
 
       .panel-command {
         display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 18px;
@@ -1695,6 +1706,11 @@ body.sidebar-mode .topbar-title { display: inline-flex; align-items: center; mar
           </button>
           <button id="logoutAllBtn" class="terminal-logout" title="Tüm cihazlardaki oturumları kapatır (token sızdıysa)">Tüm oturumlar</button>
           <button id="logoutBtn" class="terminal-logout">Çıkış</button>
+          <a href="/profil" id="topProfile" class="terminal-profile" title="Profil">
+            <span class="av" id="topProfileAv">—</span>
+            <span class="terminal-profile-meta"><span class="n" id="topProfileName">Hesabım</span><span class="r" id="topProfileRole"></span></span>
+            <span class="ar" aria-hidden="true">▾</span>
+          </a>
         </div>
       </div>
     </header>
