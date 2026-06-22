@@ -267,22 +267,22 @@ function setAppSidebar(htmlStr, title) {
   const tt = $('#topbarTitle');
   if (tt && title) { tt.textContent = title; tt.classList.remove('hidden'); }
 }
-function workspaceSidebar() {
+function workspaceSidebar(active = 'sites') {
   const isAdmin = store.role === 'ADMIN';
-  const link = (href, icon, label, active, badge) =>
-    `<a class="gv2pf-nav-item${active ? ' is-active' : ''}" href="${href}"${active ? ' aria-current="page"' : ''}><span class="ic" aria-hidden="true">${icon}</span><span class="nm">${esc(label)}</span>${badge ? `<span class="bdg tnum">${esc(badge)}</span>` : ''}</a>`;
+  const link = (href, icon, label, isActive, badge) =>
+    `<a class="gv2pf-nav-item${isActive ? ' is-active' : ''}" href="${href}"${isActive ? ' aria-current="page"' : ''}><span class="ic" aria-hidden="true">${icon}</span><span class="nm">${esc(label)}</span>${badge ? `<span class="bdg tnum">${esc(badge)}</span>` : ''}</a>`;
   return `<div class="gv2pf-side">
     <div class="gv2pf-brand"><span class="mk" aria-hidden="true">◧</span><span class="nm">geo-saas</span></div>
     <a class="gv2pf-ws" href="/dashboard" title="Tüm siteler"><span class="av" aria-hidden="true">◧</span><span class="meta"><span class="n">Tüm Siteler</span><span class="d">GEO çalışma alanı</span></span><span class="ar" aria-hidden="true">▾</span></a>
     <button type="button" class="gv2pf-search" id="gv2pfSearch" aria-label="Sitelerde ara"><span aria-hidden="true">⌕</span><span class="t">Ara…</span><span class="kbd">⌘K</span></button>
     <nav class="gv2pf-nav" aria-label="Çalışma alanı">
       <div class="gv2pf-grp">Çalışma Alanı</div>
-      ${link('/dashboard', '▤', 'Siteleriniz', true)}
+      ${link('/dashboard', '▤', 'Siteleriniz', active === 'sites')}
       <button type="button" class="gv2pf-nav-item" id="gv2wsBulk"><span class="ic" aria-hidden="true">⟳</span><span class="nm">Toplu tarama</span></button>
       <div class="gv2pf-grp">Hesap</div>
-      ${link('/rehber', '▦', 'Rehber', false)}
-      ${isAdmin ? link('/admin', '⚙', 'Yönetim', false, 'ADMIN') : link('/billing', '▤', 'Faturalandırma', false)}
-      ${link('/profil', '⋯', 'Ayarlar', false)}
+      ${link('/rehber', '▦', 'Rehber', active === 'guide')}
+      ${isAdmin ? link('/admin', '⚙', 'Yönetim', active === 'account', 'ADMIN') : link('/billing', '▤', 'Faturalandırma', active === 'account')}
+      ${link('/profil', '⋯', 'Ayarlar', active === 'settings')}
     </nav>
     <div class="gv2pf-user" id="gv2pfUser"><span class="av" aria-hidden="true">—</span><span class="meta"><span class="n">Hesabım</span><span class="r">${esc(store.role || '')}</span></span></div>
   </div>`;
@@ -1406,6 +1406,7 @@ function profileRow(label, valueHtml) {
 
 async function renderProfile() {
   chrome(true); refreshPlan();
+  setAppSidebar(workspaceSidebar('settings'), 'Profil');
   view().innerHTML = `<a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a><div class="mt-4">${spinner('Profil yükleniyor…')}</div>`;
   let me;
   try { ({ user: me } = await api('/api/auth/me')); }
@@ -1737,6 +1738,7 @@ async function startCheckout(packageId, btn) {
 // Kullanım Rehberi — kavramlar, kurulum ve haftalık döngü (giriş gerektirmez).
 function renderGuide() {
   chrome(Boolean(store.token));
+  if (store.token) setAppSidebar(workspaceSidebar('guide'), 'Rehber');
   const back = store.token
     ? '<a href="/dashboard" class="text-sm text-gray-400 hover:text-white">← Panele dön</a>'
     : '<a href="/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a>';
@@ -1844,6 +1846,7 @@ function renderTerms() {
 
 async function renderBilling() {
   chrome(true); refreshPlan();
+  setAppSidebar(workspaceSidebar('account'), 'Faturalandırma');
   view().innerHTML = `${spinner('Billing yükleniyor…')}`;
   let data;
   try {
@@ -2423,6 +2426,7 @@ async function loadAdminAudit() {
 
 async function renderAdmin() {
   chrome(true); refreshPlan();
+  setAppSidebar(workspaceSidebar('account'), 'Yönetim');
   if (store.role !== 'ADMIN') {
     view().innerHTML = '<div class="glass rounded-2xl p-6 text-red-300">Bu ekran yalnız ADMIN kullanıcılar içindir.</div>';
     return;
@@ -3030,6 +3034,7 @@ function pilotPanel(report) {
 // Takip edilen sorguları yönet (#10): düzenle/sil/ağırlıklandır + versiyon geri yükle.
 async function renderQueryManager(id) {
   chrome(true);
+  setAppSidebar(workspaceSidebar('sites'), 'Sorgu yönetimi');
   view().innerHTML = `<a href="/tenant/${esc(id)}" class="text-sm text-gray-400 hover:text-white">← Tenant'a dön</a><div class="mt-4">${spinner('Sorgular yükleniyor…')}</div>`;
   let data;
   try { data = await api(`/api/tenants/${id}/queries`); }
