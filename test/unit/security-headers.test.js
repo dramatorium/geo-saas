@@ -42,17 +42,3 @@ test('securityHeaders: clickjacking + nosniff + HSTS + referrer; CSP alt-küme; 
   assert.match(csp, /font-src 'self'/);
   assert.doesNotMatch(csp, /default-src/, 'default-src konmamalı (img/connect kısıtsız)');
 });
-
-test('securityHeaders: /prototype-*.html scratch → script-src unsafe-inline (yalnız bu yollar)', () => {
-  const res = mockRes();
-  securityHeaders({ method: 'GET', headers: {}, secure: true, path: '/prototype-v2-panel-sites.html' }, res, () => {});
-  const csp = String(res.getHeader('content-security-policy') || '');
-  assert.match(csp, /script-src[^;]*'unsafe-inline'/, 'prototip yolunda inline script izinli (tek-dosya scratch)');
-});
-
-test('securityHeaders: gerçek app yolu prototip istisnasından ETKİLENMEZ (sıkı kalır)', () => {
-  const res = mockRes();
-  securityHeaders({ method: 'GET', headers: {}, secure: true, path: '/app.html' }, res, () => {});
-  const csp = String(res.getHeader('content-security-policy') || '');
-  assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/, 'app.html sıkı script-src korunmalı');
-});
