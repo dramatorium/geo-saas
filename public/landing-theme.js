@@ -1,3 +1,2 @@
-/* Landing tema başlatma — render'dan ÖNCE (flash önler). Default light; geo_proto_theme korunur.
-   CSP script-src 'self' için inline değil harici. */
-(() => { try { document.documentElement.dataset.theme = localStorage.getItem('geo_proto_theme') || 'light'; } catch { document.documentElement.dataset.theme = 'light'; } })();
+/* Okami landing — js-class + tema baslatma (render ONCE, flash onler). CSP script-src 'self' icin harici. */
+document.documentElement.classList.add('js');try{var _t=localStorage.getItem('geo-theme');if(_t)document.documentElement.dataset.theme=_t;}catch(e){}
