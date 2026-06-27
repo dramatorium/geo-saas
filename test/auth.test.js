@@ -174,17 +174,17 @@ test('register: ek kayıt alanlarını saklar (name/phone User; sector/website/h
   assert.equal(ws.signupMeta.heardFrom, 'Google / arama');
 });
 
-test('register: TÜM alanlar zorunlu — eksikse 400 (FIELDS_REQUIRED)', async () => {
-  // yalnız email+password (ek alanlar yok) → reddet
+test('register: hesap adımı minimal — ad soyad zorunlu, şirket/site/sektör opsiyonel (onboarding\'de gelir)', async () => {
+  // ad soyad yoksa → reddet
   await assert.rejects(
     () => register(mockReq({ body: { email: 'min@geo.co', password: 'password123' } }), mockRes()),
     (e) => e.statusCode === 400 && e.details?.code === 'FIELDS_REQUIRED',
   );
-  // tek alan (website) eksik → yine reddet
-  await assert.rejects(
-    () => register(mockReq({ body: REG({ email: 'min2@geo.co', website: '' }) }), mockRes()),
-    (e) => e.statusCode === 400 && e.details?.code === 'FIELDS_REQUIRED',
-  );
+  // ad soyad + email + şifre yeterli (şirket/site/sektör onboarding sihirbazında toplanır) → başarılı + otomatik giriş
+  const ok = mockRes();
+  await register(mockReq({ body: { email: 'min2@geo.co', password: 'password123', name: 'Ada Lovelace' } }), ok);
+  assert.equal(ok.statusCode, 201);
+  assert.ok(ok.body.token);
 });
 
 test('register rejects weak password and duplicate email', async () => {

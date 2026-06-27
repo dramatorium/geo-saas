@@ -353,9 +353,10 @@ export async function register(req, res) {
   if (!email || !validatePassword(password)) {
     throw new AppError('email ve en az 8 karakter password gerekli.', 400);
   }
-  // TÜM kayıt alanları ZORUNLU (kullanıcı tercihi).
-  if (!fullName || !workspaceName || !sector || !website || !phone || !heardFrom) {
-    throw new AppError('Tüm alanlar zorunlu: ad soyad, şirket, web sitesi, sektör, telefon ve "bizi nereden duydunuz".', 400, { code: 'FIELDS_REQUIRED' });
+  // register = onboarding birleşik akışı: hesap adımı minimal (ad soyad + e-posta + şifre).
+  // Şirket/site/sektör onboarding sihirbazının sonraki adımlarında toplanır → burada zorunlu DEĞİL.
+  if (!fullName) {
+    throw new AppError('Ad soyad gerekli.', 400, { code: 'FIELDS_REQUIRED' });
   }
   const signupMeta = { sector, website, heardFrom };
 
@@ -391,7 +392,7 @@ export async function register(req, res) {
     created = await prisma.$transaction(async (tx) => {
       const workspace = await tx.workspace.create({
         data: {
-          name: workspaceName,
+          name: workspaceName || fullName,
           plan: 'FREE',
           ...(Object.keys(signupMeta).length ? { signupMeta } : {}),
         },

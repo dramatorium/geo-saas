@@ -433,20 +433,50 @@ function wizardSectorField() {
     <div class="hint">Listede yoksa kendi sektörünüzü yazabilirsiniz.</div></div>`;
 }
 
-// Prototip stepper (numaralı daireler + etiket + bağlantı çizgisi). Adım üstünde.
+// Hesap adımı (signup mode — register = onboarding'in 1. adımı, step 0). prototype-onboarding step 1.
+function accountStepContent() {
+  return `<div class="whead"><h3>Hesabını oluştur</h3><p>2 dakikada işletmenin AI motorlarındaki görünürlüğünü ölçmeye başla.</p></div>
+  <form id="wizardAccountForm">
+    <div class="frow two">
+      <div><label class="fl">Ad Soyad</label><input class="input" name="name" required placeholder="Adınız Soyadınız"></div>
+      <div><label class="fl">Telefon</label><input class="input" name="phone" type="tel" placeholder="05xx xxx xx xx"></div>
+    </div>
+    <div class="frow"><label class="fl">İş e-postası</label><input class="input" name="email" type="email" required autocomplete="email" placeholder="ad@sirket.com"></div>
+    <div class="frow"><label class="fl">Şifre</label>
+      <div class="pw"><input class="input" name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="En az 8 karakter">
+        <button type="button" class="pwtog" data-pw-toggle aria-label="Şifreyi göster"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      </div>
+      <div class="hint">Göster ikonuyla yazım hatasını kolayca yakala.</div>
+    </div>
+    <div class="frow"><label class="fl">Bizi nereden duydun?</label><select class="input" name="heardFrom"><option value="">Seç…</option><option>Google / arama</option><option>LinkedIn</option><option>Sosyal medya</option><option>Tavsiye</option><option>Ajans / iş ortağı</option><option>Yapay zekâ asistanı</option><option>Diğer</option></select></div>
+    <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--sub);margin:4px 0 0;line-height:1.45;cursor:pointer;"><input type="checkbox" name="consent" style="margin-top:2px;flex-shrink:0;accent-color:var(--accent);"> <span><a href="/sozlesme" target="_blank" class="flink">Kullanım Şartları</a>'nı okudum, kabul ediyorum.</span></label>
+    <div class="wnav"><span class="sp">Adım 1 / ${WIZARD_STEPS.length + 1}</span><button class="btn btn-ink" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Oluşturuluyor…' : 'Devam'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+  </form>`;
+}
+
+// Prototip stepper. Signup mode: "Hesap" + WIZARD_STEPS (hesap=step 0). Tenant mode: WIZARD_STEPS (step 1-5).
 function wizardProgress() {
+  const labels = onboardingWizard.signup ? ['Hesap', ...WIZARD_STEPS] : WIZARD_STEPS;
   return `<div class="onb-stepper">
-    ${WIZARD_STEPS.map((label, idx) => {
-      const n = idx + 1;
-      const cls = onboardingWizard.step === n ? ' active' : (onboardingWizard.step > n ? ' done' : '');
-      const inner = onboardingWizard.step > n ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' : n;
+    ${labels.map((label, idx) => {
+      const stepOfPos = onboardingWizard.signup ? idx : idx + 1;
+      const cls = onboardingWizard.step === stepOfPos ? ' active' : (onboardingWizard.step > stepOfPos ? ' done' : '');
+      const inner = onboardingWizard.step > stepOfPos ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' : (idx + 1);
       return `<div class="stp${cls}"><span class="sd">${inner}</span><span class="sl">${esc(label)}</span></div>`;
     }).join('')}
   </div>`;
 }
 
 function onboardingWizardShell() {
-  return `<section class="okami-onb"><div id="onboardingWizard"></div></section>`;
+  // Signup (tam sayfa) → üst bar (Okami + Giriş yap + tema). Tenant (dashboard içi) → bar yok.
+  const top = onboardingWizard.signup
+    ? `<div style="display:flex;align-items:center;gap:14px;margin-bottom:26px;">
+        <a href="/" style="display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--ink);"><span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(150deg,#c026d3,#9333ea);display:inline-flex;align-items:center;justify-content:center;"><span style="width:11px;height:6px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translateY(-1px);"></span></span>Okami</a>
+        <a href="/login" style="margin-left:auto;font-size:13px;color:var(--sub);">Zaten hesabın var mı? <b style="color:var(--ink);">Giriş yap</b></a>
+        <button type="button" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer;flex-shrink:0;"><span data-theme-icon>☾</span></button>
+      </div>`
+    : '';
+  return `<section class="okami-onb">${top}<div id="onboardingWizard"></div></section>`;
 }
 
 // Kayıt = onboarding birleşik akışı: register sonrası (otomatik giriş) sihirbazı tam-sayfa
@@ -455,13 +485,14 @@ function renderSignupOnboarding(prefill = {}) {
   chrome(false);
   clearTimeout(onboardingPollTimer);
   Object.assign(onboardingWizard, {
-    step: 1, url: prefill.url || '', normalizedUrl: '', reachable: null,
+    signup: true, step: 0, url: prefill.url || '', normalizedUrl: '', reachable: null,
     businessName: '', sector: prefill.sector || '', city: '',
     competitors: [], selectedCompetitorUrls: [], installMethod: 'wordpress',
     loading: false, loadingCompetitors: false, trackerId: '', status: null,
   });
   view().innerHTML = onboardingWizardShell();
   renderOnboardingWizard();
+  bindThemeControls(view());
 }
 
 function validationNote() {
@@ -501,12 +532,13 @@ function statusBadge(state) {
 }
 
 function wizardStepContent() {
+  if (onboardingWizard.step === 0) return accountStepContent();
   if (onboardingWizard.step === 1) {
     return `<div class="whead"><h3>Hoş geldiniz</h3><p>Başlamak için web sitenizin adresini girin; profilinizi sizin için çıkaralım.</p></div>
     <form id="wizardUrlForm">
       ${wizardField({ label: 'Web siteniz', name: 'url', type: 'url', value: onboardingWizard.url || onboardingWizard.normalizedUrl, placeholder: 'https://siteniz.com', required: true })}
       ${validationNote()}
-      <div class="wnav"><span class="sp">Adım 1 / ${WIZARD_STEPS.length}</span><button class="btn btn-ink" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Doğrulanıyor…' : 'Devam et'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+      <div class="wnav"><span class="sp">Adım ${onboardingWizard.signup ? 2 : 1} / ${WIZARD_STEPS.length + (onboardingWizard.signup ? 1 : 0)}</span><button class="btn btn-ink" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Doğrulanıyor…' : 'Devam et'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
     </form>`;
   }
 
@@ -694,6 +726,7 @@ async function pollOnboardingStatus() {
 function resetOnboardingWizard() {
   clearTimeout(onboardingPollTimer);
   Object.assign(onboardingWizard, {
+    signup: false,
     step: 1,
     url: '',
     normalizedUrl: '',
@@ -713,6 +746,26 @@ function resetOnboardingWizard() {
 }
 
 function wireOnboardingWizard() {
+  // Hesap adımı (signup, step 0): register → otomatik giriş → onboarding step 1.
+  $('#wizardAccountForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    if (!f.consent) { toast('Devam etmek için Kullanım Şartları onayı gerekli.', 'error'); return; }
+    onboardingWizard.loading = true; renderOnboardingWizard();
+    try {
+      const result = await api('/api/auth/register', { method: 'POST', auth: false, body: { email: f.email, password: f.password, name: f.name, phone: f.phone, heardFrom: f.heardFrom } });
+      store.token = result.token; store.refreshToken = result.refreshToken; store.role = result.role;
+      onboardingWizard.loading = false; onboardingWizard.step = 1;
+      renderOnboardingWizard();
+    } catch (err) {
+      toast(err.message, 'error');
+      onboardingWizard.loading = false; renderOnboardingWizard();
+    }
+  });
+  document.querySelectorAll('.okami-onb [data-pw-toggle]').forEach((btn) => {
+    btn.onclick = () => { const inp = btn.parentElement.querySelector('input'); if (inp) inp.type = inp.type === 'password' ? 'text' : 'password'; };
+  });
+
   $('#wizardUrlForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     onboardingWizard.url = new FormData(e.target).get('url');
@@ -900,6 +953,7 @@ function initAuthWolf() {
 
 function renderAuth(mode = 'login') {
   if (mode === 'login') return renderLogin();
+  if (mode === 'register') return renderSignupOnboarding();
   const isLogin = mode === 'login';
   chrome(false);
   view().innerHTML = `
@@ -1370,7 +1424,8 @@ async function renderDashboard() {
       <div class="dashboard-footer-note">Hesap, güvenlik ve parola ayarları için <a href="/profil">Profil</a> sayfasına gidin.</div>
     </div>`;
 
-  renderOnboardingWizard();
+  // dashboard sihirbazı HEP tenant-mode; signup (/register) bayrağı sızdıysa temizle.
+  if (onboardingWizard.signup) resetOnboardingWizard(); else renderOnboardingWizard();
   loadOperations();
   loadTenants();
 
