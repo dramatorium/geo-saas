@@ -888,73 +888,46 @@ function renderAuth(mode = 'login') {
   const isLogin = mode === 'login';
   chrome(false);
   view().innerHTML = `
-    <div class="auth-page">
-      <div class="auth-top">
-        <a class="auth-home" href="/" aria-label="GEO SaaS ana sayfa">
-          <span class="auth-home-mark" aria-hidden="true"></span>
-          <span class="auth-home-name">GEO SaaS</span>
-        </a>
-        <button type="button" class="theme-toggle terminal-icon-btn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☀</span></button>
-      </div>
-      <div class="auth-layout${isLogin ? '' : ' auth-solo'}">
-        <section class="auth-story">
-          <div class="auth-eyebrow">Türkiye için AI görünürlük platformu</div>
-          <h1 class="auth-title">Yapay zekâda görünür ol. Sonucu kanıtla.</h1>
-          <p class="auth-lead">Markanızın ChatGPT, Gemini ve diğer cevap motorlarında ne kadar görünür olduğunu ölçün; teknik iyileştirmeleri yayınlayın ve değişimi aynı sorgularla takip edin.</p>
-          <div class="auth-benefits">
-            <article class="auth-benefit">
-              <span class="auth-benefit-icon">01</span>
-              <div class="auth-benefit-title">Çoklu motor ölçümü</div>
-              <p class="auth-benefit-copy">Marka-nötr sorgularla görünürlüğü ve alıntı kaynaklarını birlikte izleyin.</p>
-            </article>
-            <article class="auth-benefit">
-              <span class="auth-benefit-icon">02</span>
-              <div class="auth-benefit-title">Öneriden uygulamaya</div>
-              <p class="auth-benefit-copy">JSON-LD, llms.txt ve içerik aksiyonlarını sitenize güvenli biçimde taşıyın.</p>
-            </article>
-            <article class="auth-benefit">
-              <span class="auth-benefit-icon">03</span>
-              <div class="auth-benefit-title">Kanıtlı önce / sonra</div>
-              <p class="auth-benefit-copy">Aynı sorgularla ölçülen değişimi ve güven aralığını açıkça görün.</p>
-            </article>
-            <article class="auth-benefit">
-              <span class="auth-benefit-icon">04</span>
-              <div class="auth-benefit-title">Ajans çalışma alanı</div>
-              <p class="auth-benefit-copy">Birden fazla siteyi tek portföyde yönetin ve markalı rapor paylaşın.</p>
-            </article>
-          </div>
-          <div class="auth-proof">
-            <span>Türkçe-native</span><span>KVKK odaklı</span><span>2FA destekli</span><span>Şeffaf ölçüm</span>
-          </div>
-        </section>
-        <section class="auth-card">
-          <div class="auth-card-head">
-            <div class="auth-card-title">${isLogin ? 'Tekrar hoş geldiniz' : 'Çalışma alanınızı oluşturun'}</div>
-            <p class="auth-card-copy">${isLogin ? 'GEO görünürlüğünüzü ve aksiyonlarınızı yönetmek için giriş yapın.' : 'İlk teknik taramanız ve AI görünürlük ölçümünüz için hesabınızı açın.'}</p>
-          </div>
-          <div class="auth-tabs">
-            <button data-mode="login" class="authtab ${isLogin ? 'is-active' : ''}">Giriş</button>
-            <button data-mode="register" class="authtab ${!isLogin ? 'is-active' : ''}">Kayıt ol</button>
-          </div>
-          <form id="authForm" class="auth-form">
-          ${isLogin ? '' : `<div class="auth-field"><label>Ad Soyad</label><input name="name" required autocomplete="name" placeholder="Adınız Soyadınız"></div>`}
-          ${isLogin ? '' : `<div class="auth-field"><label>Şirket / çalışma alanı</label><input name="workspaceName" required autocomplete="organization" placeholder="Acme Ajans"></div>`}
-          <div class="auth-field"><label>E-posta</label><input name="email" type="email" required autocomplete="email" placeholder="siz@sirketiniz.com"></div>
-          <div class="auth-field"><label>Parola ${isLogin ? '' : '<span class="muted">(en az 8 karakter)</span>'}</label><div class="pw-wrap"><input name="password" type="password" required autocomplete="${isLogin ? 'current-password' : 'new-password'}" minlength="${isLogin ? 1 : 8}" placeholder="${isLogin ? 'Parolanız' : 'Güçlü bir parola oluşturun'}"><button type="button" class="pw-toggle" data-pw-toggle aria-label="Parolayı göster" title="Göster / gizle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
-          ${isLogin ? '' : `
-          <div class="auth-field"><label>Web siteniz</label><input name="website" type="url" required autocomplete="url" placeholder="https://siteniz.com"></div>
-          <div class="auth-field"><label>Sektör</label><input name="sector" required placeholder="ör. e-ticaret, hukuk, sağlık, emlak"></div>
-          <div class="auth-field"><label>Telefon</label><input name="phone" type="tel" required autocomplete="tel" placeholder="+90 ..."></div>
-          <div class="auth-field"><label>Bizi nereden duydunuz?</label><select name="heardFrom" required><option value="">Seçin…</option><option>Google / arama</option><option>Sosyal medya</option><option>Tavsiye</option><option>Ajans / iş ortağı</option><option>Yapay zekâ asistanı</option><option>Diğer</option></select></div>`}
-          ${isLogin ? '' : `<label class="flex items-start gap-2 text-xs muted leading-snug"><input type="checkbox" name="consent" class="mt-0.5 shrink-0"><span><a href="/sozlesme" target="_blank" class="lnk">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>`}
-          <button type="submit" class="auth-submit">${isLogin ? 'Giriş yap' : 'Hesap oluştur'}</button>
+    <div class="okami-auth">
+      <aside class="auth-brand">
+        <pre id="wolf" aria-hidden="true"></pre>
+        <div class="b-brand"><span class="mk"></span>Okami</div>
+        <div class="w-proof" aria-hidden="true">
+          <div class="wp-mantra">Sürünün önünde ol</div>
+          <div class="wp-num">%24 <span>→</span> <b>%32</b></div>
+          <div class="wp-cap">son self-pilot · verified</div>
+        </div>
+        <div class="b-loop">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
+      </aside>
+      <main class="auth-form">
+        <button type="button" class="themebtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☾</span></button>
+        <div class="fcard">
+          <a class="f-brand" href="/"><span class="mk"></span>Okami</a>
+          <div class="f-head"><h2>Çalışma alanını oluştur</h2><p>İlk teknik taraman ve AI görünürlük ölçümün için hesabını aç.</p></div>
+          <form id="authForm">
+            <div class="frow"><label class="fl">Ad Soyad</label><input class="input" name="name" required autocomplete="name" placeholder="Adınız Soyadınız"></div>
+            <div class="frow"><label class="fl">Şirket / çalışma alanı</label><input class="input" name="workspaceName" required autocomplete="organization" placeholder="Acme Ajans"></div>
+            <div class="frow"><label class="fl">E-posta</label><input class="input" name="email" type="email" required autocomplete="email" placeholder="ad@sirket.com"></div>
+            <div class="frow"><label class="fl">Parola <span style="color:var(--faint);font-weight:400">(en az 8 karakter)</span></label>
+              <div class="pw"><input class="input" name="password" type="password" required autocomplete="new-password" minlength="8" placeholder="Güçlü bir parola oluştur">
+                <button type="button" class="pwtog" data-pw-toggle aria-label="Şifreyi göster"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              </div>
+            </div>
+            <div class="frow"><label class="fl">Web siten</label><input class="input" name="website" type="url" required autocomplete="url" placeholder="https://siteniz.com"></div>
+            <div class="frow"><label class="fl">Sektör</label><input class="input" name="sector" required placeholder="ör. e-ticaret, hukuk, sağlık, emlak"></div>
+            <div class="frow"><label class="fl">Telefon</label><input class="input" name="phone" type="tel" required autocomplete="tel" placeholder="+90 ..."></div>
+            <div class="frow"><label class="fl">Bizi nereden duydun?</label><select class="input" name="heardFrom" required><option value="">Seçin…</option><option>Google / arama</option><option>Sosyal medya</option><option>Tavsiye</option><option>Ajans / iş ortağı</option><option>Yapay zekâ asistanı</option><option>Diğer</option></select></div>
+            <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--sub);margin:4px 0 18px;line-height:1.45;cursor:pointer;"><input type="checkbox" name="consent" style="margin-top:2px;flex-shrink:0;accent-color:var(--accent);"> <span><a href="/sozlesme" target="_blank" class="flink">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>
+            <button type="submit" class="btn btn-ink">Hesap oluştur</button>
           </form>
-          ${isLogin ? '<div class="auth-foot"><a href="/forgot-password">Şifremi unuttum</a></div><div id="loginVerifyHint" class="hidden mt-3 text-center text-sm"><span class="text-amber-300">E-postanız henüz doğrulanmamış.</span> <a href="/resend-verification" class="lnk underline">Doğrulama e-postasını yeniden gönder</a></div>' : '<div class="auth-foot">Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekir.</div>'}
-          ${isLogin ? '' : '<div class="auth-dots"><i class="on"></i><i></i><i></i><i></i><i></i></div><div class="auth-steplbl">Adım 1 / 5 · Hesap</div>'}
-        </section>
-      </div>
+          <div class="vhint" style="text-align:left;">Giriş yapmadan önce e-posta adresini doğrulaman gerekir.</div>
+          <div class="divider">hızlı kurulum</div>
+          <div class="foot">Zaten hesabın var mı? <a href="/login">Giriş yap →</a></div>
+        </div>
+      </main>
     </div>`;
   bindThemeControls(view());
+  initAuthWolf();
 
   view().querySelectorAll('.authtab').forEach((b) => b.onclick = () => renderAuth(b.dataset.mode));
   view().querySelectorAll('[data-pw-toggle]').forEach((btn) => {
