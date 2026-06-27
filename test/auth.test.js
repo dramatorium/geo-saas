@@ -199,14 +199,19 @@ test('register rejects weak password and duplicate email', async () => {
   );
 });
 
-test('login requires email verification and rejects wrong credentials', async () => {
+test('login is non-blocking for unverified email and rejects wrong credentials', async () => {
   const reg = mockRes();
   await register(mockReq({ body: REG({ email: 'login@y.co' }) }), reg);
+  // register = onboarding birleşik akışı: otomatik giriş (token döner), e-posta doğrulanmamış.
+  assert.ok(reg.body.token, 'register should auto-login (return token)');
+  assert.equal(reg.body.user.emailVerifiedAt, null);
 
-  await assert.rejects(
-    () => login(mockReq({ body: { email: 'login@y.co', password: 'password123' } }), mockRes()),
-    (e) => e.statusCode === 403 && e.details?.code === 'EMAIL_NOT_VERIFIED',
-  );
+  // Doğrulama NON-BLOCKING: doğrulanmamış kullanıcı yine girebilir, emailVerified:false bayrağıyla.
+  const pending = mockRes();
+  await login(mockReq({ body: { email: 'login@y.co', password: 'password123' } }), pending);
+  assert.equal(pending.statusCode, 200);
+  assert.ok(pending.body.token);
+  assert.equal(pending.body.emailVerified, false);
 
   await verifyEmail(
     mockReq({ body: { token: tokenFromLink(reg.body.verificationLink) } }),
@@ -217,6 +222,7 @@ test('login requires email verification and rejects wrong credentials', async ()
   await login(mockReq({ body: { email: 'login@y.co', password: 'password123' } }), ok);
   assert.equal(ok.statusCode, 200);
   assert.ok(ok.body.token);
+  assert.equal(ok.body.emailVerified, true);
 
   await assert.rejects(
     () => login(mockReq({ body: { email: 'login@y.co', password: 'wrong' } }), mockRes()),

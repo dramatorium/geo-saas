@@ -449,6 +449,21 @@ function onboardingWizardShell() {
   return `<section class="okami-onb"><div id="onboardingWizard"></div></section>`;
 }
 
+// Kayıt = onboarding birleşik akışı: register sonrası (otomatik giriş) sihirbazı tam-sayfa
+// başlatır; URL/sektör hesap formundan prefill gelir. Adım 2-5 auth token ile çalışır.
+function renderSignupOnboarding(prefill = {}) {
+  chrome(false);
+  clearTimeout(onboardingPollTimer);
+  Object.assign(onboardingWizard, {
+    step: 1, url: prefill.url || '', normalizedUrl: '', reachable: null,
+    businessName: '', sector: prefill.sector || '', city: '',
+    competitors: [], selectedCompetitorUrls: [], installMethod: 'wordpress',
+    loading: false, loadingCompetitors: false, trackerId: '', status: null,
+  });
+  view().innerHTML = onboardingWizardShell();
+  renderOnboardingWizard();
+}
+
 function validationNote() {
   if (onboardingWizard.reachable === null) return '';
   if (onboardingWizard.reachable) {
@@ -959,18 +974,11 @@ function renderAuth(mode = 'login') {
           return;
         }
         const result = await api('/api/auth/register', { method: 'POST', auth: false, body: { email: f.email, password: f.password, workspaceName: f.workspaceName, name: f.name, website: f.website, sector: f.sector, phone: f.phone, heardFrom: f.heardFrom } });
-        const sent = Boolean(result.verificationEmailSent || result.emailDelivery?.sent);
-        renderEmailSent({
-          title: sent ? 'Doğrulama e-postası gönderildi' : 'Hesabınız oluşturuldu',
-          message: sent
-            ? 'E-postanızdaki doğrulama bağlantısını açarak hesabınızı doğrulayın.'
-            : (result.verificationLink
-              ? 'E-posta gönderilemedi (SMTP yapılandırılmamış). Aşağıdaki doğrulama bağlantısını kullanın.'
-              : 'Doğrulama e-postası gönderilemedi. Giriş yapabilmek için doğrulama bağlantısını yeniden isteyin.'),
-          email: f.email,
-          devLink: result.verificationLink,
-          devLinkLabel: 'Doğrulama bağlantısını aç',
-        });
+        // register = onboarding: otomatik giriş (token döner) → ayrı "e-posta gönderildi"
+        // ekranı yerine sihirbaza kesintisiz geç. Doğrulama e-postası yine gitti (nag panelde).
+        store.token = result.token; store.refreshToken = result.refreshToken; store.role = result.role;
+        toast('Hesabın hazır — kuruluma devam et.', 'ok');
+        renderSignupOnboarding({ url: f.website, sector: f.sector });
         return;
       }
       navigate('/dashboard', { replace: true });

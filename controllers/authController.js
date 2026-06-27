@@ -76,13 +76,9 @@ export async function login(req, res) {
     await recordAudit({ action: 'login_failed', userId: user?.id || null, ip: req.ip, meta: { email } });
     throw new AppError('Geçersiz kimlik bilgileri.', 401);
   }
-  if (!user.emailVerifiedAt) {
-    throw new AppError(
-      'E-posta adresinizi doğrulamanız gerekiyor. Yeni doğrulama bağlantısı isteyebilirsiniz.',
-      403,
-      { code: 'EMAIL_NOT_VERIFIED' }
-    );
-  }
+  // E-posta doğrulama NON-BLOCKING (register=onboarding akışı): doğrulanmamış kullanıcı
+  // girebilir; panelde "e-postanı doğrula" nag'i gösterilir (verifyPending). Disposable-email
+  // savunması register'da. Login yanıtı emailVerified bayrağını taşır.
 
   // 2FA (#4): etkinse parola doğru olsa bile TOTP veya yedek-kod iste.
   if (user.totpEnabled) {
@@ -122,7 +118,7 @@ export async function login(req, res) {
   const { rawToken: refreshToken } = await issueRefreshToken(user.id);
   await recordAudit({ action: 'login', userId: user.id, workspaceId: user.workspaceId, ip: req.ip, meta: { role: user.role } });
   logger.info('[auth] login', { userId: user.id, role: user.role });
-  res.status(200).json({ error: false, token, refreshToken, role: user.role, workspaceId: user.workspaceId });
+  res.status(200).json({ error: false, token, refreshToken, role: user.role, workspaceId: user.workspaceId, emailVerified: Boolean(user.emailVerifiedAt) });
 }
 
 /** POST /api/auth/refresh { refreshToken } — access token'ı yeniler (rotasyonlu). */
@@ -133,7 +129,7 @@ export async function refresh(req, res) {
     select: { id: true, role: true, workspaceId: true, email: true, sessionVersion: true, emailVerifiedAt: true },
   });
   if (!user) throw new AppError('Oturum geçersiz.', 401, { code: 'REFRESH_INVALID' });
-  if (!user.emailVerifiedAt) throw new AppError('E-posta doğrulanmamış.', 403, { code: 'EMAIL_NOT_VERIFIED' });
+  // E-posta doğrulama NON-BLOCKING: doğrulanmamış oturum da yenilenir (nag panelde).
   const token = signToken(user);
   res.status(200).json({ error: false, token, refreshToken: rawToken, role: user.role, workspaceId: user.workspaceId });
 }
@@ -427,6 +423,12 @@ export async function register(req, res) {
     throw err;
   }
 
+  // Otomatik giriş (register = onboarding birleşik akışı): sihirbazın onboard adımları auth
+  // ister. E-posta doğrulaması NON-BLOCKING — token döner, doğrulama e-postası yine gider,
+  // panelde nag gösterilir. Disposable-email savunması yukarıda korunur.
+  const token = signToken(created.user);
+  const { rawToken: refreshToken } = await issueRefreshToken(created.user.id);
+
   const verificationLink = authLink('/verify-email', created.verificationToken);
   const verificationEmail = await sendEmail({
     to: email,
@@ -438,6 +440,9 @@ export async function register(req, res) {
 
   res.status(201).json({
     error: false,
+    token,
+    refreshToken,
+    role: created.user.role,
     workspace: {
       id: created.workspace.id,
       name: created.workspace.name,
