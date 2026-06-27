@@ -1413,6 +1413,89 @@
       .okami-auth .vhint-warn{ color:#d97706; }
       .okami-auth .themebtn{ position:absolute; top:18px; right:18px; width:38px; height:38px; border-radius:50%; border:1px solid var(--rule); background:var(--card); color:var(--ink); cursor:pointer; box-shadow:var(--o-shadow); display:inline-flex; align-items:center; justify-content:center; }
       .okami-auth .hidden{ display:none; }
+
+      /* ===== Okami onboarding sihirbazı (prototype-onboarding.html → .okami-onb altında scope'lu) ===== */
+      .okami-onb{
+        --page:#f5f5f7; --card:#ffffff; --ink:#10131a; --sub:#6b7280; --faint:#9aa1ad;
+        --hair:#eef0f4; --rule:#e2e5ec; --inset:#f5f6f9;
+        --accent:#9333ea; --accent-bright:#c026d3; --accent-soft:#f3e8ff;
+        --ink-btn:#14171f; --pos:#1e8e5a; --pos-soft:#e6f4ec;
+        --o-shadow:0 1px 3px rgba(0,0,0,.05),0 26px 64px rgba(0,0,0,.10);
+        max-width:760px; margin:0 auto; padding:30px 22px 60px;
+        font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+        color:var(--ink); font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums;
+      }
+      html[data-theme="dark"] .okami-onb{
+        --page:#0a0a0c; --card:#121622; --ink:#eef1f8; --sub:#9aa3b5; --faint:#6b7488;
+        --hair:rgba(255,255,255,.07); --rule:rgba(255,255,255,.12); --inset:rgba(255,255,255,.04);
+        --accent:#a855f7; --accent-bright:#d946ef; --accent-soft:rgba(147,51,234,.18);
+        --ink-btn:#eef1f8; --pos:#4ade80; --pos-soft:rgba(74,222,128,.14);
+        --o-shadow:0 1px 3px rgba(0,0,0,.5),0 30px 70px rgba(0,0,0,.55);
+      }
+      .okami-onb .onb-stepper{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:28px; position:relative; }
+      .okami-onb .stp{ display:flex; flex-direction:column; align-items:center; gap:8px; flex:1; position:relative; z-index:1; }
+      .okami-onb .stp:not(:last-child)::after{ content:""; position:absolute; top:16px; left:calc(50% + 20px); width:calc(100% - 40px); height:2px; background:var(--rule); z-index:-1; }
+      .okami-onb .stp.done:not(:last-child)::after{ background:var(--accent); }
+      .okami-onb .stp .sd{ width:34px; height:34px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; background:var(--card); color:var(--sub); border:2px solid var(--rule); transition:.2s; }
+      .okami-onb .stp.active .sd{ border-color:var(--accent); color:var(--accent); box-shadow:0 0 0 4px var(--accent-soft); }
+      .okami-onb .stp.done .sd{ background:var(--accent); color:#fff; border-color:var(--accent); }
+      .okami-onb .stp .sl{ font-size:11.5px; font-weight:600; color:var(--sub); text-align:center; }
+      .okami-onb .stp.active .sl, .okami-onb .stp.done .sl{ color:var(--ink); }
+      @media(max-width:560px){ .okami-onb .stp .sl{ display:none; } }
+      .okami-onb .onb-card{ background:var(--card); border-radius:24px; box-shadow:var(--o-shadow); padding:34px; }
+      .okami-onb .ostep{ animation:onbFade .25s ease; }
+      @keyframes onbFade{ from{ opacity:0; transform:translateY(8px);} to{ opacity:1; transform:none;} }
+      .okami-onb .whead{ margin-bottom:22px; }
+      .okami-onb .whead h3{ margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      .okami-onb .whead p{ margin:6px 0 0; color:var(--sub); font-size:14px; }
+      .okami-onb .frow{ margin-bottom:16px; }
+      .okami-onb .frow.two{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+      @media(max-width:560px){ .okami-onb .frow.two{ grid-template-columns:1fr; } }
+      .okami-onb label.fl{ display:block; font-size:12.5px; font-weight:600; color:var(--ink); margin-bottom:6px; }
+      .okami-onb .input{ width:100%; border:1px solid var(--rule); background:var(--card); color:var(--ink); font:inherit; font-size:14px; border-radius:12px; padding:11px 14px; outline:0; transition:.15s; }
+      .okami-onb .input:focus{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+      .okami-onb .input::placeholder{ color:var(--faint); }
+      .okami-onb .hint{ font-size:11.5px; color:var(--faint); margin-top:6px; }
+      .okami-onb .onb-note{ font-size:12.5px; color:var(--sub); background:var(--inset); border:1px solid var(--hair); border-radius:12px; padding:11px 13px; margin-bottom:14px; }
+      .okami-onb .opt{ display:flex; align-items:center; gap:12px; padding:13px 14px; border:1.5px solid var(--rule); border-radius:13px; margin-bottom:10px; cursor:pointer; transition:.15s; }
+      .okami-onb .opt:hover{ border-color:var(--sub); }
+      .okami-onb .opt:has(input:checked){ border-color:var(--accent); background:var(--accent-soft); }
+      .okami-onb .opt input{ position:absolute; opacity:0; width:0; height:0; }
+      .okami-onb .opt .ck{ width:20px; height:20px; border-radius:6px; border:1.8px solid var(--rule); flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:.15s; }
+      .okami-onb .opt input:checked ~ .ck{ background:var(--accent); border-color:var(--accent); }
+      .okami-onb .opt .ck svg{ display:none; } .okami-onb .opt input:checked ~ .ck svg{ display:block; }
+      .okami-onb .opt .ot{ flex:1; min-width:0; font-size:13.5px; font-weight:600; color:var(--ink); }
+      .okami-onb .opt .od{ font-size:11.5px; color:var(--faint); font-weight:400; margin-top:1px; }
+      .okami-onb .addrow{ display:flex; gap:8px; margin-top:6px; }
+      .okami-onb .addrow .input{ flex:1; min-width:0; }
+      .okami-onb .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; border-radius:12px; padding:11px 18px; border:1px solid transparent; transition:.15s; }
+      .okami-onb .btn svg{ width:16px; height:16px; }
+      .okami-onb .btn-ink{ background:var(--ink-btn); color:var(--card); } .okami-onb .btn-ink:hover{ filter:brightness(1.12); }
+      .okami-onb .btn-ghost{ background:var(--card); border-color:var(--rule); color:var(--ink); } .okami-onb .btn-ghost:hover{ background:var(--inset); }
+      .okami-onb .btn-accent{ background:var(--accent); color:#fff; } .okami-onb .btn-accent:hover{ filter:brightness(1.08); }
+      .okami-onb .btn:disabled{ opacity:.5; cursor:not-allowed; }
+      .okami-onb .wnav{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:24px; }
+      .okami-onb .wnav .sp{ font-size:12.5px; color:var(--faint); }
+      .okami-onb .scan{ text-align:center; padding:14px 0; }
+      .okami-onb .ring{ width:96px; height:96px; margin:6px auto 18px; position:relative; }
+      .okami-onb .ring svg{ width:96px; height:96px; transform:rotate(-90deg); }
+      .okami-onb .ring .rv{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:700; color:var(--ink); }
+      .okami-onb .scan h3{ margin:0 0 6px; font-size:20px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      .okami-onb .scan p{ margin:0; color:var(--sub); font-size:13.5px; }
+      .okami-onb .slog{ max-width:360px; margin:22px auto 0; text-align:left; }
+      .okami-onb .slog .si{ display:flex; align-items:center; gap:11px; padding:9px 0; font-size:13px; color:var(--faint); transition:.2s; }
+      .okami-onb .slog .si.on{ color:var(--ink); } .okami-onb .slog .si.ok{ color:var(--ink); }
+      .okami-onb .slog .si .ic{ width:22px; height:22px; border-radius:50%; border:2px solid var(--rule); flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; color:#fff; }
+      .okami-onb .slog .si.on .ic{ border-color:var(--accent); } .okami-onb .slog .si.ok .ic{ background:var(--accent); border-color:var(--accent); }
+      .okami-onb .spin{ width:12px; height:12px; border:2px solid var(--accent); border-right-color:transparent; border-radius:50%; animation:onbSpin .7s linear infinite; }
+      @keyframes onbSpin{ to{ transform:rotate(360deg); } }
+      .okami-onb .sumrow{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--hair); font-size:13.5px; }
+      .okami-onb .sumrow:last-of-type{ border-bottom:0; }
+      .okami-onb .sumrow .k{ color:var(--sub); } .okami-onb .sumrow .v{ font-weight:600; color:var(--ink); text-align:right; min-width:0; }
+      .okami-onb .done{ text-align:center; padding:10px 0; }
+      .okami-onb .done .bigscore{ font-size:54px; font-weight:700; letter-spacing:-.03em; color:var(--accent); line-height:1; margin:10px 0; }
+      .okami-onb .badge{ display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; border-radius:999px; padding:4px 11px; }
+      .okami-onb .badge.ok{ color:var(--pos); background:var(--pos-soft); }
     </style>
   </head>
   <body class="min-h-screen font-sans antialiased">

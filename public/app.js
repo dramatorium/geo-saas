@@ -422,49 +422,39 @@ function domainLabel(url) {
 }
 
 function wizardField({ label, name, value = '', type = 'text', placeholder = '', required = false }) {
-  return `<label class="block">
-    <span class="block mb-1.5" style="font-size:13px;font-weight:600;color:var(--ink);">${esc(label)}${required ? ' <span style="color:var(--neg);">*</span>' : ''}</span>
-    <input name="${esc(name)}" type="${esc(type)}" ${required ? 'required' : ''} value="${esc(value)}" placeholder="${esc(placeholder)}" class="field">
-  </label>`;
+  return `<div class="frow"><label class="fl">${esc(label)}</label>
+    <input name="${esc(name)}" type="${esc(type)}" ${required ? 'required' : ''} value="${esc(value)}" placeholder="${esc(placeholder)}" class="input"></div>`;
 }
 
 function wizardSectorField() {
-  return `<label class="block">
-    <span class="block mb-1.5" style="font-size:13px;font-weight:600;color:var(--ink);">Sektör</span>
-    <input name="sector" type="text" list="businessSectorOptions" required value="${esc(onboardingWizard.sector)}" placeholder="Seçin veya sektörünüzü yazın" autocomplete="off" class="field">
-    <datalist id="businessSectorOptions">
-      ${BUSINESS_SECTORS.map((sector) => `<option value="${esc(sector)}"></option>`).join('')}
-    </datalist>
-    <span class="block mt-1" style="font-size:11px;color:var(--sub);">Listede yoksa kendi sektörünüzü yazabilirsiniz.</span>
-  </label>`;
+  return `<div class="frow"><label class="fl">Sektör</label>
+    <input name="sector" type="text" list="businessSectorOptions" required value="${esc(onboardingWizard.sector)}" placeholder="Seçin veya sektörünüzü yazın" autocomplete="off" class="input">
+    <datalist id="businessSectorOptions">${BUSINESS_SECTORS.map((sector) => `<option value="${esc(sector)}"></option>`).join('')}</datalist>
+    <div class="hint">Listede yoksa kendi sektörünüzü yazabilirsiniz.</div></div>`;
 }
 
+// Prototip stepper (numaralı daireler + etiket + bağlantı çizgisi). Adım üstünde.
 function wizardProgress() {
-  return `<div class="wizard-dots">
-    ${WIZARD_STEPS.map((_label, idx) => `<span class="wizard-dot${onboardingWizard.step === idx + 1 ? ' is-active' : ''}"></span>`).join('')}
+  return `<div class="onb-stepper">
+    ${WIZARD_STEPS.map((label, idx) => {
+      const n = idx + 1;
+      const cls = onboardingWizard.step === n ? ' active' : (onboardingWizard.step > n ? ' done' : '');
+      const inner = onboardingWizard.step > n ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' : n;
+      return `<div class="stp${cls}"><span class="sd">${inner}</span><span class="sl">${esc(label)}</span></div>`;
+    }).join('')}
   </div>`;
 }
 
 function onboardingWizardShell() {
-  return `
-    <section class="onboarding-card">
-      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
-        <div>
-          <h2 class="text-base font-semibold text-white">Yeni site kurulumu</h2>
-          <p class="text-sm text-gray-500 mt-1">Siteyi doğrulayın, rakipleri seçin ve ilk görünürlük taramasını başlatın.</p>
-        </div>
-        <span class="badge neutral w-fit">Plan kotasına dahil</span>
-      </div>
-      <div id="onboardingWizard"></div>
-    </section>`;
+  return `<section class="okami-onb"><div id="onboardingWizard"></div></section>`;
 }
 
 function validationNote() {
   if (onboardingWizard.reachable === null) return '';
   if (onboardingWizard.reachable) {
-    return `<div class="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/20 rounded-lg px-3 py-2">URL doğrulandı: ${esc(onboardingWizard.normalizedUrl)}</div>`;
+    return `<div class="onb-note" style="color:var(--pos);background:var(--pos-soft);border-color:transparent;">URL doğrulandı: ${esc(onboardingWizard.normalizedUrl)}</div>`;
   }
-  return `<div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-400/20 rounded-lg px-3 py-2">URL biçimi geçerli, fakat site içeriği şu an okunamadı. Yine de devam edebilirsiniz.</div>`;
+  return `<div class="onb-note">URL biçimi geçerli, fakat site içeriği şu an okunamadı. Yine de devam edebilirsiniz.</div>`;
 }
 
 function selectedCompetitors() {
@@ -473,20 +463,16 @@ function selectedCompetitors() {
 }
 
 function competitorRows() {
-  if (onboardingWizard.loadingCompetitors) return spinner('Rakipler bulunuyor…');
+  if (onboardingWizard.loadingCompetitors) return `<div class="onb-note">Rakipler bulunuyor…</div>`;
   if (!onboardingWizard.competitors.length) {
-    return `<div class="wizard-note">Otomatik rakip bulunamadı. Aşağıdan manuel URL ekleyebilirsiniz.</div>`;
+    return `<div class="onb-note">Otomatik rakip bulunamadı. Aşağıdan manuel URL ekleyebilirsiniz.</div>`;
   }
   const selected = new Set(onboardingWizard.selectedCompetitorUrls);
-  return `<div class="space-y-2">
-    ${onboardingWizard.competitors.map((c) => `<label class="wizard-row" style="align-items:flex-start;cursor:pointer;">
-      <input type="checkbox" data-competitor-url="${esc(c.url)}" ${selected.has(c.url) ? 'checked' : ''} style="margin-top:2px;accent-color:var(--accent);">
-      <span class="min-w-0">
-        <span class="block truncate" style="font-size:13.5px;color:var(--ink);">${esc(c.name || domainLabel(c.url))}</span>
-        <span class="block truncate" style="font-size:11.5px;color:var(--sub);">${esc(c.url)}</span>
-      </span>
-    </label>`).join('')}
-  </div>`;
+  return onboardingWizard.competitors.map((c) => `<label class="opt">
+    <input type="checkbox" data-competitor-url="${esc(c.url)}" ${selected.has(c.url) ? 'checked' : ''}>
+    <span class="ck"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
+    <span class="ot">${esc(c.name || domainLabel(c.url))}<span class="od">${esc(c.url)}</span></span>
+  </label>`).join('');
 }
 
 function statusBadge(state) {
@@ -501,101 +487,93 @@ function statusBadge(state) {
 
 function wizardStepContent() {
   if (onboardingWizard.step === 1) {
-    return `<div class="wizard-head"><h3>Hoş geldiniz</h3><p>Başlamak için web sitenizin adresini girin; profilinizi sizin için çıkaralım.</p></div>
-    <form id="wizardUrlForm" class="space-y-4" style="max-width:440px;margin:0 auto;">
+    return `<div class="whead"><h3>Hoş geldiniz</h3><p>Başlamak için web sitenizin adresini girin; profilinizi sizin için çıkaralım.</p></div>
+    <form id="wizardUrlForm">
       ${wizardField({ label: 'Web siteniz', name: 'url', type: 'url', value: onboardingWizard.url || onboardingWizard.normalizedUrl, placeholder: 'https://siteniz.com', required: true })}
       ${validationNote()}
-      <div class="wizard-actions">
-        <button class="dbtn dbtn-solid" style="min-width:200px;justify-content:center;border-radius:12px;" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Doğrulanıyor…' : 'Devam et'}</button>
-      </div>
+      <div class="wnav"><span class="sp">Adım 1 / ${WIZARD_STEPS.length}</span><button class="btn btn-ink" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Doğrulanıyor…' : 'Devam et'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
     </form>`;
   }
 
   if (onboardingWizard.step === 2) {
-    return `<div class="wizard-head"><h3>Marka profilinizi inceleyin</h3><p>Web sitenize dayalı bir marka profili oluşturduk. Detayları inceleyip düzenleyebilirsiniz.</p></div>
-    <form id="wizardBusinessForm" class="space-y-4" style="max-width:560px;margin:0 auto;">
-      <div class="wizard-note">Aşağıdaki bilgiler markanızı tam yansıtmıyorsa düzenleyin. Cloudflare gibi bot koruması, sitenize erişimimizi kısıtlamış olabilir.</div>
-      <div class="grid sm:grid-cols-2 gap-3">
-        ${wizardField({ label: 'Marka adı', name: 'businessName', value: onboardingWizard.businessName, placeholder: 'Acme Diş Kliniği', required: true })}
-        ${wizardSectorField()}
-        ${wizardField({ label: 'Ana konum', name: 'city', value: onboardingWizard.city, placeholder: 'İstanbul', required: true })}
-      </div>
-      <div class="wizard-actions" style="justify-content:space-between;">
-        <button type="button" data-wizard-back class="dbtn" style="min-width:140px;justify-content:center;border-radius:12px;">Geri</button>
-        <button class="dbtn dbtn-solid" style="min-width:140px;justify-content:center;border-radius:12px;">Devam et</button>
-      </div>
+    return `<div class="whead"><h3>Marka profilinizi inceleyin</h3><p>Web sitenize dayalı bir marka profili oluşturduk. İnceleyip düzenleyebilirsiniz.</p></div>
+    <form id="wizardBusinessForm">
+      <div class="onb-note">Bilgiler markanızı tam yansıtmıyorsa düzenleyin. Cloudflare gibi bot koruması erişimimizi kısıtlamış olabilir.</div>
+      ${wizardField({ label: 'Marka adı', name: 'businessName', value: onboardingWizard.businessName, placeholder: 'Acme Diş Kliniği', required: true })}
+      ${wizardSectorField()}
+      ${wizardField({ label: 'Ana konum', name: 'city', value: onboardingWizard.city, placeholder: 'İstanbul', required: true })}
+      <div class="wnav"><button type="button" data-wizard-back class="btn btn-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Geri</button><button class="btn btn-ink">Devam et <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
     </form>`;
   }
 
   if (onboardingWizard.step === 3) {
-    return `<div class="wizard-head"><h3>Rakiplerinizi inceleyin</h3><p>Bu rakipler pazar konumunuzu analiz etmemize yardımcı olur. İnceleyip düzenleyebilirsiniz.</p></div>
-    <div class="space-y-4" style="max-width:560px;margin:0 auto;">
-      ${competitorRows()}
-      <form id="manualCompetitorForm" class="flex gap-2">
-        <input name="url" type="url" placeholder="https://rakip-site.com" class="field" style="flex:1;min-width:0;">
-        <button class="dbtn" style="border-radius:12px;">Ekle</button>
-      </form>
-      <div class="wizard-actions" style="justify-content:space-between;">
-        <button type="button" data-wizard-back class="dbtn" style="min-width:140px;justify-content:center;border-radius:12px;">Geri</button>
-        <button type="button" id="wizardCompetitorNext" class="dbtn dbtn-solid" style="min-width:140px;justify-content:center;border-radius:12px;">Devam et</button>
-      </div>
-    </div>`;
+    return `<div class="whead"><h3>Rakiplerinizi inceleyin</h3><p>Bu rakipler pazar konumunuzu analiz etmemize yardımcı olur. İnceleyip düzenleyebilirsiniz.</p></div>
+    ${competitorRows()}
+    <form id="manualCompetitorForm" class="addrow">
+      <input name="url" type="url" placeholder="https://rakip-site.com" class="input">
+      <button class="btn btn-ghost">Ekle</button>
+    </form>
+    <div class="wnav"><button type="button" data-wizard-back class="btn btn-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Geri</button><button type="button" id="wizardCompetitorNext" class="btn btn-ink">Devam et <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`;
   }
 
   if (onboardingWizard.step === 4) {
-    return `<div class="wizard-head"><h3>Kurulumu tamamlayın</h3><p>Sitenizi nasıl bağlayacağınızı seçin ve ilk taramayı başlatın.</p></div>
-    <div class="space-y-4" style="max-width:560px;margin:0 auto;">
-      <div class="grid sm:grid-cols-3 gap-2" id="installMethodChoices">
-        ${Object.entries(INSTALL_METHODS).map(([key, label]) => {
-          const active = onboardingWizard.installMethod === key;
-          return `<button type="button" data-install-method="${key}" style="text-align:left;border-radius:12px;border:1px solid ${active ? 'var(--accent)' : 'var(--hair)'};background:${active ? 'var(--accent-soft)' : 'var(--card)'};padding:13px;cursor:pointer;font-family:inherit;">
-            <span style="display:block;font-size:13px;font-weight:660;color:var(--ink);">${esc(label)}</span>
-            <span style="display:block;font-size:11px;color:var(--sub);margin-top:3px;">${key === 'wordpress' ? 'Eklenti ile bağlanır' : key === 'cloudflare' ? 'Worker üzerinden bağlanır' : 'API çıktıları manuel alınır'}</span>
-          </button>`;
-        }).join('')}
-      </div>
-      <div style="border:1px solid var(--hair);background:var(--card);border-radius:14px;padding:16px;">
-        <div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--sub);font-weight:600;margin-bottom:10px;">Özet</div>
-        <div class="grid sm:grid-cols-2 gap-2" style="font-size:12.5px;">
-          <div style="color:var(--sub);" class="truncate">Site: <span style="color:var(--ink);">${esc(onboardingWizard.normalizedUrl || onboardingWizard.url)}</span></div>
-          <div style="color:var(--sub);" class="truncate">Marka: <span style="color:var(--ink);">${esc(onboardingWizard.businessName)}</span></div>
-          <div style="color:var(--sub);" class="truncate">Sektör/konum: <span style="color:var(--ink);">${esc([onboardingWizard.sector, onboardingWizard.city].filter(Boolean).join(' · '))}</span></div>
-          <div style="color:var(--sub);" class="truncate">Rakip: <span style="color:var(--ink);">${selectedCompetitors().length || 0} seçili</span></div>
-        </div>
-      </div>
-      <div class="wizard-actions" style="justify-content:space-between;">
-        <button type="button" data-wizard-back class="dbtn" style="min-width:140px;justify-content:center;border-radius:12px;">Geri</button>
-        <button type="button" id="wizardSubmit" class="dbtn dbtn-solid" style="min-width:170px;justify-content:center;border-radius:12px;" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Başlatılıyor…' : 'Kurulumu tamamla'}</button>
-      </div>
-    </div>`;
+    return `<div class="whead"><h3>Kurulumu tamamlayın</h3><p>Sitenizi nasıl bağlayacağınızı seçin ve ilk taramayı başlatın.</p></div>
+    <div id="installMethodChoices">
+      ${Object.entries(INSTALL_METHODS).map(([key, label]) => {
+        const active = onboardingWizard.installMethod === key;
+        const desc = key === 'wordpress' ? 'Eklenti ile bağlanır' : key === 'cloudflare' ? 'Worker üzerinden bağlanır' : 'API çıktıları manuel alınır';
+        return `<button type="button" data-install-method="${key}" class="opt" style="width:100%;text-align:left;font-family:inherit;${active ? 'border-color:var(--accent);background:var(--accent-soft);' : ''}"><span class="ot">${esc(label)}<span class="od">${desc}</span></span></button>`;
+      }).join('')}
+    </div>
+    <div style="margin-top:18px;">
+      <div class="sumrow"><span class="k">Site</span><span class="v">${esc(domainLabel(onboardingWizard.normalizedUrl || onboardingWizard.url))}</span></div>
+      <div class="sumrow"><span class="k">Marka</span><span class="v">${esc(onboardingWizard.businessName) || '—'}</span></div>
+      <div class="sumrow"><span class="k">Sektör · konum</span><span class="v">${esc([onboardingWizard.sector, onboardingWizard.city].filter(Boolean).join(' · ')) || '—'}</span></div>
+      <div class="sumrow"><span class="k">Rakip</span><span class="v">${selectedCompetitors().length || 0} seçili</span></div>
+    </div>
+    <div class="wnav"><button type="button" data-wizard-back class="btn btn-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Geri</button><button type="button" id="wizardSubmit" class="btn btn-accent" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Başlatılıyor…' : 'İlk taramayı başlat'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-14 9V3z"/></svg></button></div>`;
   }
 
+  // Adım 5 — gerçek onboarding/tarama durumu (poll ile güncellenir); prototip tarama→bitti görünümü
   const status = onboardingWizard.status;
-  return `<div class="space-y-4">
-    <div class="bg-black/25 border border-white/5 rounded-xl p-4">
-      <div class="flex items-start justify-between gap-3 mb-3">
-        <div>
-          <div class="text-sm font-semibold text-white">İlk tarama durumu</div>
-          <div class="text-xs text-gray-500 mt-1">${esc(onboardingWizard.normalizedUrl || onboardingWizard.url)}</div>
-        </div>
-        ${statusBadge(status?.scan)}
-      </div>
-      <div class="grid sm:grid-cols-3 gap-3 text-xs">
-        <div class="rounded-lg bg-white/5 border border-white/5 p-3"><div class="text-gray-500">Onboarding</div><div class="text-gray-200 mt-1">${esc(status?.onboarding?.label || 'Bekliyor')}</div></div>
-        <div class="rounded-lg bg-white/5 border border-white/5 p-3"><div class="text-gray-500">İlk tarama</div><div class="text-gray-200 mt-1">${esc(status?.scan?.label || 'Bekliyor')}</div></div>
-        <div class="rounded-lg bg-white/5 border border-white/5 p-3"><div class="text-gray-500">Skor</div><div class="text-gray-200 mt-1">${status?.latestMetric ? pct(status.latestMetric.score) : '—'}</div></div>
-      </div>
-      ${status?.tenant ? `<a href="/tenant/${status.tenant.id}" class="btn inline-block mt-4 bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Site detayına git</a>` : ''}
-      ${status?.onboarding?.errorLog ? `<div class="mt-3 text-xs text-red-300 bg-red-500/10 border border-red-400/20 rounded-lg p-3 whitespace-pre-wrap">${esc(status.onboarding.errorLog)}</div>` : ''}
+  const scanState = status?.scan?.state;
+  const onbState = status?.onboarding?.state;
+  if (scanState === 'completed') {
+    const score = status?.latestMetric ? pct(status.latestMetric.score) : '—';
+    return `<div class="done">
+      <span class="badge ok"><span style="width:6px;height:6px;border-radius:50%;background:var(--pos);display:inline-block"></span> Tarama tamamlandı</span>
+      <div class="bigscore">${score}</div>
+      <h3 style="margin:0 0 6px;font-size:20px;letter-spacing:-.02em;color:var(--ink);">Panelin hazır 🎉</h3>
+      <p style="color:var(--sub);margin:0 0 22px;font-size:14px;">İlk görünürlük skorun <b style="color:var(--ink);">${score}</b>. Şimdi yapısal sinyalleri yayınlayıp yükseltebilirsin.</p>
+      ${status?.tenant ? `<a class="btn btn-ink" href="/tenant/${status.tenant.id}" style="text-decoration:none;">${esc(domainLabel(onboardingWizard.normalizedUrl || onboardingWizard.url))} paneline git <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>` : ''}
+      <div style="margin-top:18px;"><button type="button" id="wizardReset" class="btn btn-ghost">Yeni site ekle</button></div>
+    </div>`;
+  }
+  if (scanState === 'failed' || onbState === 'failed') {
+    return `<div class="scan">
+      <h3>Tarama tamamlanamadı</h3>
+      <p>${esc(status?.onboarding?.label || status?.scan?.label || 'Bir hata oluştu.')}</p>
+      ${status?.onboarding?.errorLog ? `<div class="onb-note" style="margin-top:14px;text-align:left;white-space:pre-wrap;">${esc(status.onboarding.errorLog)}</div>` : ''}
+      <div style="margin-top:18px;"><button type="button" id="wizardReset" class="btn btn-ghost">Yeniden dene</button></div>
+    </div>`;
+  }
+  const stage = onbState === 'completed' ? 2 : (onbState === 'running' ? 1 : 0);
+  const stages = ['Site içeriği taranıyor', 'Türkçe sorgular üretiliyor', 'AI motorlarında atıf aranıyor', 'Görünürlük skoru hesaplanıyor'];
+  return `<div class="scan">
+    <div class="ring"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--hair)" stroke-width="9"/><circle cx="48" cy="48" r="42" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="${(264 * (1 - (stage + 1) / 4)).toFixed(0)}" style="transition:stroke-dashoffset .4s linear"/></svg><div class="rv"><span class="spin"></span></div></div>
+    <h3>Görünürlüğün ölçülüyor…</h3>
+    <p>Bu birkaç dakika sürebilir — sayfada kalman gerekmez.</p>
+    <div class="slog">
+      ${stages.map((s, i) => `<div class="si ${i < stage ? 'ok' : (i === stage ? 'on' : '')}"><span class="ic">${i < stage ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' : (i === stage ? '<span class="spin"></span>' : '')}</span> ${esc(s)}</div>`).join('')}
     </div>
-    <button type="button" id="wizardReset" class="btn text-sm text-cyan-300 hover:text-cyan-200">Yeni site ekle</button>
+    <div style="margin-top:18px;"><button type="button" id="wizardReset" class="btn btn-ghost">Yeni site ekle</button></div>
   </div>`;
 }
 
 function renderOnboardingWizard() {
   const el = $('#onboardingWizard');
   if (!el) return;
-  el.innerHTML = `${wizardStepContent()}${wizardProgress()}`;
+  el.innerHTML = `${wizardProgress()}<div class="onb-card"><div class="ostep">${wizardStepContent()}</div></div>`;
   wireOnboardingWizard();
 }
 
