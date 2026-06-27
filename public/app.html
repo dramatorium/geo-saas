@@ -1346,6 +1346,73 @@
       .bg-emerald-400, .bg-emerald-500 { background-color: var(--accent) !important; }
       .bg-emerald-400\/70, .bg-emerald-500\/5, .bg-emerald-500\/10, .bg-emerald-500\/15, .bg-emerald-500\/20 { background-color: var(--accent-soft) !important; }
       .border-emerald-300, .border-emerald-400\/20, .border-emerald-400\/30, .border-emerald-500\/30 { border-color: var(--hair) !important; }
+      /* ===== Okami login (prototype-login.html → .okami-auth altında scope'lu) ===== */
+      .okami-auth{
+        --page:#edeff4; --card:#ffffff; --ink:#10131a; --sub:#6b7280; --faint:#9aa1ad;
+        --hair:#eef0f4; --rule:#e2e5ec; --inset:#f5f6f9;
+        --accent:#9333ea; --accent-bright:#c026d3; --accent-soft:#f3e8ff;
+        --ink-btn:#14171f;
+        --head-1:#0a0f1f; --head-2:#141d35; --head-ink:#eef1f8; --head-sub:#9aa6c4;
+        --o-shadow:0 1px 2px rgba(16,19,26,.04),0 14px 34px rgba(16,19,26,.07);
+        min-height:100vh; display:grid; grid-template-columns:1.05fr 1fr;
+        font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+        color:var(--ink); background:var(--page); font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums;
+      }
+      html[data-theme="dark"] .okami-auth{
+        --page:#0b0e16; --card:#121622; --ink:#eef1f8; --sub:#9aa3b5; --faint:#6b7488;
+        --hair:rgba(255,255,255,.07); --rule:rgba(255,255,255,.12); --inset:rgba(255,255,255,.04);
+        --accent:#a855f7; --accent-bright:#d946ef; --accent-soft:rgba(147,51,234,.18);
+        --ink-btn:#eef1f8; --o-shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45);
+      }
+      @media(max-width:860px){ .okami-auth{ grid-template-columns:1fr; } .okami-auth .auth-brand{ display:none; } }
+      .okami-auth .auth-brand{ position:relative; color:var(--head-ink); padding:46px 52px; display:flex; flex-direction:column; overflow:hidden;
+        background:radial-gradient(700px 380px at 80% 0%, rgba(147,51,234,.18), transparent), linear-gradient(160deg,var(--head-1),var(--head-2)); }
+      .okami-auth .b-brand{ position:relative; z-index:1; display:flex; align-items:center; gap:11px; font-weight:700; font-size:17px; color:var(--head-ink); }
+      .okami-auth .b-brand .mk{ width:32px; height:32px; border-radius:9px; background:linear-gradient(150deg,var(--accent-bright),var(--accent)); display:inline-flex; align-items:center; justify-content:center; box-shadow:0 0 0 3px rgba(147,51,234,.2); }
+      .okami-auth .b-brand .mk::after{ content:""; width:12px; height:7px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg) translateY(-1px); }
+      .okami-auth #wolf{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); margin:0; z-index:0; pointer-events:none; white-space:pre; font:12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:#d4ddf2; opacity:.85; text-shadow:0 0 16px rgba(147,51,234,.22); }
+      .okami-auth .w-proof{ position:absolute; top:11%; left:50%; transform:translateX(-50%); z-index:1; text-align:center; pointer-events:none; width:max-content; max-width:90%; }
+      .okami-auth .wp-mantra{ font-size:28px; font-weight:700; letter-spacing:-.025em; color:var(--head-ink); line-height:1.1; }
+      .okami-auth .wp-num{ font-size:19px; font-weight:700; color:var(--head-ink); margin-top:13px; }
+      .okami-auth .wp-num span{ color:var(--head-sub); margin:0 4px; font-weight:500; }
+      .okami-auth .wp-num b{ color:var(--accent-bright); }
+      .okami-auth .wp-cap{ font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--head-sub); margin-top:5px; }
+      .okami-auth .b-loop{ position:relative; z-index:1; margin-top:auto; padding-top:34px; font-size:11px; font-weight:700; letter-spacing:.14em; color:var(--head-sub); }
+      .okami-auth .auth-form{ display:flex; align-items:center; justify-content:center; padding:40px 28px; position:relative; }
+      .okami-auth .fcard{ width:100%; max-width:384px; }
+      .okami-auth .f-brand{ display:none; align-items:center; gap:10px; font-weight:700; font-size:16px; margin-bottom:26px; color:var(--ink); }
+      .okami-auth .f-brand .mk{ width:28px; height:28px; border-radius:8px; background:linear-gradient(150deg,var(--accent-bright),var(--accent)); }
+      @media(max-width:860px){ .okami-auth .f-brand{ display:flex; } }
+      .okami-auth .f-head h2{ margin:0; font-size:24px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      .okami-auth .f-head p{ margin:7px 0 26px; color:var(--sub); font-size:14px; }
+      .okami-auth .frow{ margin-bottom:16px; }
+      .okami-auth label.fl{ display:block; font-size:12.5px; font-weight:600; margin-bottom:6px; color:var(--ink); }
+      .okami-auth .input{ width:100%; border:1px solid var(--rule); background:var(--card); color:var(--ink); font:inherit; font-size:14px; border-radius:12px; padding:12px 14px; outline:0; transition:.15s; }
+      .okami-auth .input:focus{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+      .okami-auth .input::placeholder{ color:var(--faint); }
+      .okami-auth .pw{ position:relative; } .okami-auth .pw .input{ padding-right:42px; }
+      .okami-auth .pwtog{ position:absolute; right:8px; top:50%; transform:translateY(-50%); width:30px; height:30px; border:0; background:transparent; color:var(--faint); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+      .okami-auth .frow-flex{ display:flex; align-items:center; justify-content:space-between; margin:4px 0 22px; }
+      .okami-auth .rem{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--sub); cursor:pointer; user-select:none; }
+      .okami-auth .rem input{ display:none; }
+      .okami-auth .rem .box{ width:18px; height:18px; border-radius:5px; border:1.8px solid var(--rule); display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:.15s; }
+      .okami-auth .rem .box svg{ display:none; }
+      .okami-auth .rem input:checked + .box{ background:var(--accent); border-color:var(--accent); }
+      .okami-auth .rem input:checked + .box svg{ display:block; }
+      .okami-auth .flink{ font-size:13px; font-weight:600; color:var(--accent); }
+      .okami-auth .flink:hover{ text-decoration:underline; }
+      .okami-auth .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; font:inherit; font-size:14.5px; font-weight:600; cursor:pointer; border-radius:12px; padding:13px 18px; border:1px solid transparent; transition:.15s; }
+      .okami-auth .btn-ink{ background:var(--ink-btn); color:var(--card); }
+      .okami-auth .btn-ink:hover{ filter:brightness(1.12); }
+      .okami-auth .divider{ display:flex; align-items:center; gap:12px; color:var(--faint); font-size:12px; margin:22px 0; }
+      .okami-auth .divider::before, .okami-auth .divider::after{ content:""; flex:1; height:1px; background:var(--hair); }
+      .okami-auth .foot{ text-align:center; font-size:13.5px; color:var(--sub); }
+      .okami-auth .foot a{ color:var(--accent); font-weight:600; }
+      .okami-auth .foot a:hover{ text-decoration:underline; }
+      .okami-auth .vhint{ margin-top:12px; text-align:center; font-size:13px; color:var(--sub); }
+      .okami-auth .vhint-warn{ color:#d97706; }
+      .okami-auth .themebtn{ position:absolute; top:18px; right:18px; width:38px; height:38px; border-radius:50%; border:1px solid var(--rule); background:var(--card); color:var(--ink); cursor:pointer; box-shadow:var(--o-shadow); display:inline-flex; align-items:center; justify-content:center; }
+      .okami-auth .hidden{ display:none; }
     </style>
   </head>
   <body class="min-h-screen font-sans antialiased">

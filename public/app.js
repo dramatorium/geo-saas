@@ -797,7 +797,116 @@ async function refreshPlan() {
 }
 
 // ───────────────────────── Görünüm: Giriş / Kayıt ─────────────────────────
+// Okami login — prototip tasarımı (split-screen: koyu kurt paneli + açık form). Login-only;
+// kayıt /register'a (onboarding) gider. Form mantığı/2FA korunur.
+function renderLogin() {
+  chrome(false);
+  view().innerHTML = `
+    <div class="okami-auth">
+      <aside class="auth-brand">
+        <pre id="wolf" aria-hidden="true"></pre>
+        <div class="b-brand"><span class="mk"></span>Okami</div>
+        <div class="w-proof" aria-hidden="true">
+          <div class="wp-mantra">Sürünün önünde ol</div>
+          <div class="wp-num">%24 <span>→</span> <b>%32</b></div>
+          <div class="wp-cap">son self-pilot · verified</div>
+        </div>
+        <div class="b-loop">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
+      </aside>
+      <main class="auth-form">
+        <button type="button" class="themebtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☾</span></button>
+        <div class="fcard">
+          <a class="f-brand" href="/"><span class="mk"></span>Okami</a>
+          <div class="f-head"><h2>Tekrar hoş geldin</h2><p>Hesabına giriş yap ve panele dön.</p></div>
+          <form id="authForm">
+            <div class="frow"><label class="fl">E-posta</label><input class="input" name="email" type="email" required autocomplete="email" placeholder="ad@sirket.com"></div>
+            <div class="frow"><label class="fl">Şifre</label>
+              <div class="pw"><input class="input" name="password" type="password" required autocomplete="current-password" placeholder="Şifren">
+                <button class="pwtog" type="button" data-pw-toggle aria-label="Şifreyi göster"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              </div>
+            </div>
+            <div class="frow-flex">
+              <label class="rem"><input type="checkbox" name="remember" checked><span class="box"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span> Beni hatırla</label>
+              <a href="/forgot-password" class="flink">Şifremi unuttum?</a>
+            </div>
+            <button type="submit" class="btn btn-ink">Giriş yap</button>
+          </form>
+          <div id="loginVerifyHint" class="vhint hidden"><span class="vhint-warn">E-postanız henüz doğrulanmamış.</span> <a href="/resend-verification" class="flink">Doğrulama e-postasını yeniden gönder</a></div>
+          <div class="divider">güvenli giriş</div>
+          <div class="foot">Hesabın yok mu? <a href="/register">Ücretsiz başla →</a></div>
+        </div>
+      </main>
+    </div>`;
+  bindThemeControls(view());
+  view().querySelectorAll('[data-pw-toggle]').forEach((btn) => {
+    btn.onclick = () => {
+      const inp = btn.parentElement.querySelector('input');
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+      btn.innerHTML = show
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.9 4.2A9.1 9.1 0 0 1 12 4c7 0 10 8 10 8a13 13 0 0 1-1.7 2.7M6.6 6.6A13 13 0 0 0 2 12s3 8 10 8a9 9 0 0 0 4.4-1.1"/><path d="m2 2 20 20"/></svg>'
+        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+    };
+  });
+  initAuthWolf();
+  $('#authForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = '…';
+    try {
+      const resp = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: f.email, password: f.password } });
+      if (resp.totpRequired) { render2faPrompt(f.email, f.password); return; }
+      store.token = resp.token; store.refreshToken = resp.refreshToken; store.role = resp.role;
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      toast(err.message, 'error');
+      if (err.status === 403 || err.code === 'EMAIL_NOT_VERIFIED') $('#loginVerifyHint')?.classList.remove('hidden');
+      btn.disabled = false; btn.textContent = 'Giriş yap';
+    }
+  };
+}
+
+// Dönen 3B ASCII kurt (prosedürel nokta-bulutu + z-buffer gölgeleme). prototype-login.html'den.
+function initAuthWolf() {
+  const pre = document.getElementById('wolf');
+  if (!pre || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const W = 80, H = 54, RAMP = " .,:;~=+ox*%#@", RL = RAMP.length - 1;
+  const P = [], rnd = (a, b) => a + Math.random() * (b - a);
+  const add = (x, y, z, nx, ny, nz) => { const l = Math.hypot(nx, ny, nz) || 1; P.push([x, y, z, nx / l, ny / l, nz / l]); };
+  for (let i = 0; i < 1200; i++) { const u = Math.acos(2 * Math.random() - 1), t = 2 * Math.PI * Math.random(); const sx = Math.sin(u) * Math.cos(t), sy = Math.cos(u), sz = Math.sin(u) * Math.sin(t); add(sx * 0.95, sy * 0.9 + 0.05, sz, sx, sy, sz); }
+  for (let i = 0; i < 580; i++) { const t = Math.random(); const z = -0.55 - t * 1.5; const r = 0.5 * (1 - t * 0.72); const a = 2 * Math.PI * Math.random(); add(Math.cos(a) * r, -0.12 + Math.sin(a) * r * 0.82, z, Math.cos(a), Math.sin(a) * 0.8, -0.35 - t * 0.3); }
+  for (let i = 0; i < 280; i++) { const t = Math.random(); const z = -0.62 - t * 1.18; const r = 0.36 * (1 - t * 0.6); const a = Math.PI * Math.random() + Math.PI * 0.04; add(Math.cos(a) * r, -0.46 - Math.abs(Math.sin(a)) * r * 0.6 - t * 0.12, z, Math.cos(a), -Math.abs(Math.sin(a)) - 0.4, -0.3); }
+  for (const side of [1, -1]) for (let i = 0; i < 220; i++) { const t = Math.random(); const x = side * (0.46 + 0.28 * t) + rnd(-0.1, 0.1) * (1 - t); const y = 0.72 + 1.06 * t; const z = 0.28 + 0.22 * t + rnd(-0.08, 0.08) * (1 - t); add(x, y, z, side * 0.55, 0.55, -0.25); }
+  for (let i = 0; i < 1150; i++) { const a = 2 * Math.PI * Math.random(), b = Math.acos(2 * Math.random() - 1); let sx = Math.sin(b) * Math.cos(a), sy = Math.cos(b), sz = Math.sin(b) * Math.sin(a); sz = 0.35 + Math.abs(sz) * 1.15; sy = sy * 0.95 - 0.08; const f = rnd(0.82, 1.32); add(sx * 1.02 * f, sy * 1.18 * f, sz * f, sx, sy, sz * 0.6 + 0.4); }
+  let ang = 2.0; const cb = new Int16Array(W * H), zb = new Float32Array(W * H);
+  const Lx = -0.45, Ly = 0.6, Lz = -0.66, dist = 4.4, fov = 30, ASP = 1.65;
+  function frame() {
+    if (!pre.isConnected) return;
+    cb.fill(0); zb.fill(-1e9);
+    const ca = Math.cos(ang), sa = Math.sin(ang), tl = 0.14, ct = Math.cos(tl), st = Math.sin(tl);
+    for (let k = 0; k < P.length; k++) {
+      const p = P[k];
+      const x = p[0] * ca + p[2] * sa, z = -p[0] * sa + p[2] * ca, y = p[1];
+      const Y = y * ct - z * st, Z = y * st + z * ct;
+      const nx = p[3] * ca + p[5] * sa, nz = -p[3] * sa + p[5] * ca, ny = p[4];
+      const NY = ny * ct - nz * st, NZ = ny * st + nz * ct;
+      const zz = Z + dist; if (zz < 0.2) continue; const inv = 1 / zz;
+      const sxp = (W / 2 + x * inv * fov * ASP) | 0, syp = (H / 2 - Y * inv * fov) | 0;
+      if (sxp < 0 || sxp >= W || syp < 0 || syp >= H) continue;
+      const idx = syp * W + sxp;
+      if (inv > zb[idx]) { zb[idx] = inv; let d = nx * Lx + NY * Ly + NZ * Lz; if (d < 0) d = 0; let ci = ((0.3 + 0.7 * d) * RL + 0.5) | 0; if (ci < 1) ci = 1; if (ci > RL) ci = RL; cb[idx] = ci; }
+    }
+    let s = ''; for (let r = 0; r < H; r++) { let ln = ''; for (let c = 0; c < W; c++) { const v = cb[r * W + c]; ln += v ? RAMP[v] : ' '; } s += ln + '\n'; }
+    pre.textContent = s; ang += 0.016; requestAnimationFrame(frame);
+  }
+  frame();
+}
+
 function renderAuth(mode = 'login') {
+  if (mode === 'login') return renderLogin();
   const isLogin = mode === 'login';
   chrome(false);
   view().innerHTML = `
