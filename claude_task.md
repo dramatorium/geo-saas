@@ -376,3 +376,33 @@ Yeni ekranların (visibility ~17 bölüm vb.) **~%80'inin verisi `/api/v1/insigh
 **Hafıza:** [[geo-saas-panel-placeholder-reset]] (tarif + prototip ID haritası + roadmap — GÜNCEL). "Panel monokrom" notu SİLİNDİ (panel artık yeşil prototip; eski not yanlıştı — panelin --accent'i zaten yeşildi). [[frontend-design-workflow]] (birebir-kopya dersi eklendi).
 
 **SIRADAKİ:** kullanıcı A/B/C kararı + (B ise) ilk metrik = per-engine motor. Ya da taze/odaklı oturumda B'yi metrik-metrik kur (recipe + ID haritası + bu liste hafızada hazır).
+
+---
+
+## 15) 2026-06-28 (devam) — B SEÇİLDİ → B-1: per-engine motor (insights.engines) CANLI
+
+§14'teki A/B/C kararı: **kullanıcı B'yi seçti** (backend metrikleri — asıl çözüm). İlk metrik **per-engine motor** tamam (commit `82ac63f`, push'lu, CI auto-deploy `28329012607`).
+
+**Değerlendirmede çıkan KRİTİK düzeltme (B sanılandan ucuz):** eksik metriklerin agregatörleri **zaten var + test'li** (`engineScores`/`summarizeAnswerQuality`/`summarizeFactuality`/`offSiteSources`); ayrıca AI trafiği/SERP/entity/dizin-varlığı/rakip-SEO metrikleri **zaten ayrı uçlarda** yayınlanıyor + eski `renderTenant` bunları tüketiyordu — yeni birebir ekranlar yalnız tek uca (`/api/v1/insights/:id`) bağlı. Yani B çoğunlukla "var olan agregatörü çağır + yanıta ekle" + "ekranı var olan uca bağla", sıfırdan hesap DEĞİL. (Doğrulandı: 808/809 test yeşildi; insights yanıtı gerçekten dardı; agregatörler controller'da DİĞER uçlar için import'lu ama getInsights'a girmemişti.)
+
+**B-1 yapılan:**
+- `services/citation/engineCoverage.js`: **`engineBreakdown(metric)`** — per-engine dizi `[{id,label,score,runs}]`, `engineScores` dürüst filtresiyle (yalnız koşan motor; hatalı/0-koşu dışlanır), skor azalan, veri yoksa `[]`. Saf → `test/unit/engine-breakdown.test.js` (4 test).
+- `controllers/insightsController.js`: `getInsights` yanıtına **`engines: engineBreakdown(latestMetric)`**.
+- `public/app.js`: overview "Motor Performansı" statik SVG → **gerçek bar listesi** (`#ovEngBars`, SoV stili reuse); visibility "Motor Performansı" eng-grid → **gerçek eng-card** (`#visEngGrid`); eski "motor kartını gizle" satırı → **`bindEngineMotors`** (veri yoksa kartı dürüstçe gizler). Sahte delta/sparkline/"30 günlük değişim" KALDIRILDI. Rozet rengi/harfi `engineBrand` substring-dayanıklı (id değişse de çalışır).
+
+**809 → 813 test yeşil**, node --check OK.
+
+**B ROADMAP (kalan metrikler — metrik-metrik; her biri birden çok ekran doldurur):**
+- 🟢 **son atıflar tablosu** (`#citeBody`) + **kayıp/kaybedilen sorgular** ← `latestMetric.selfMentions.runs[]` (query×engine×cited/visible/sources). Doğrudan aggregation.
+- 🟢 **prompt/atıf KPI** (`#kpiPrompt`/`#kpiAtif`, şu an `—`) ← runs say.
+- 🟡 **prompt × motor ısı haritası** (`#heatgrid`) ← runs matrisi (query×engine visible).
+- 🟡 **yanıt kalitesi** (pozisyon/sentiment) ← `summarizeAnswerQuality(runs)` (HAZIR, uca bağla).
+- 🟡 **alıntı kaynakları** ← `offSiteSources`/`buildSourceGapAnalysis` (HAZIR).
+- 🟡 **AI trafiği/crawler** ← `getAiTrafficSummary`/`getAiCrawlSummary` (HAZIR, `/insights/:id/ai-traffic` ucu var) → visibility "Trafik" alt-sekmesi.
+- 🟡 **sinyaller** (sektör/şehir/Google puanı/sentiment) ← tenant profili + `selfMentions`.
+- 🔴 **per-engine trend/sparkline** + 30g delta ← geçmiş metriklerin `byEngine` zaman serisi (B-1 üstüne; eng-card'a delta+spark geri gelir).
+- 🔴 **huni** (satın-alma) ← `Tenant.queryFunnelMap` + runs · **içerik brief/persona/kapsama** ← contentDrafts + yeni hesap.
+
+**SIRADAKİ:** B-2 = son atıflar tablosu + kayıp sorgular + prompt/atıf KPI (hepsi `selfMentions.runs`'tan, tek uç genişletme), sonra ısı haritası. Recipe + ID haritası: [[geo-saas-panel-placeholder-reset]].
+
+**⚠️ STRATEJİK (unutma):** §7 — ticari self-pilot verdict'i (boost `cmqb89c90`) ~21 Haz'da gelecekti, **bugün 28 Haz = gecikmiş, veri hazır olmalı.** Panel cilasından bağımsız, read-only ~5dk VPS sorgusu; merkezi hipotezi (GEO ölçülebilir uplift) kanıtlar. Değerlendirmede kullanıcıya hatırlatıldı; kullanıcı B'ye odaklanmayı seçti ama verdict hâlâ asıl darboğaz — fırsat bulunca çalıştır (§10-sıra-1).
