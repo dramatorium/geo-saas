@@ -6343,12 +6343,56 @@ function renderOverview(){
   </footer>
 </div>`;
   wireOverview();
+  wireOverviewData();
 }
 function wireOverview(){
   const pb=document.getElementById('profileBtn'), pm=document.getElementById('pmenu');
   if(pb&&pm){ pb.addEventListener('click',e=>{ e.stopPropagation(); pm.classList.toggle('open'); }); document.addEventListener('click',()=>pm.classList.remove('open')); }
   const lo=document.getElementById('logoutLink');
   if(lo) lo.addEventListener('click',e=>{ e.preventDefault(); document.getElementById('logoutBtn')?.click(); });
+}
+
+async function wireOverviewData(){
+  const root = view();
+  const byId = (id) => root.querySelector('#'+id);
+  const setTxt = (id,v) => { const e=byId(id); if(e && v!=null) e.textContent = v; };
+  let tenants=[], me=null;
+  try { const r = await api('/api/dashboard/portfolio'); tenants = r.tenants || []; } catch {}
+  try { me = await api('/api/auth/me'); } catch {}
+  const fname = String((me && ((me.user && me.user.name) || me.name)) || '').trim().split(/\s+/)[0] || '';
+  const h1 = root.querySelector('.greet h1');
+  if (h1) h1.textContent = fname ? ('Tekrar hoş geldin, ' + fname + ' 👋') : 'Tekrar hoş geldin 👋';
+  if (!tenants.length){
+    const fv=byId('fullView'); if(fv) fv.style.display='none';
+    const ev=byId('emptyView'); if(ev) ev.hidden=false;
+    const sf=byId('ovSubFull'); if(sf) sf.hidden=true;
+    const se=byId('ovSubEmpty'); if(se) se.hidden=false;
+    return;
+  }
+  const primary = tenants.find(t=>typeof t.score==='number') || tenants[0];
+  const dom = domainLabel(primary.url) || primary.name || 'site';
+  setTxt('tnGreet', dom); setTxt('tnPill', dom);
+  const score = Math.round(Math.max(0, Math.min(100, Number(primary.score)||0)));
+  const arc = byId('gaugeArc'); if (arc) arc.setAttribute('stroke-dashoffset', (326.7*(1-score/100)).toFixed(1));
+  const ts = byId('tnScore'); if (ts){ ts.setAttribute('data-to', String(score)); ts.textContent = String(score); }
+  setTxt('gCur', '%'+score);
+  const delta = typeof primary.comparableDelta==='number' ? Math.round(primary.comparableDelta) : null;
+  if (delta!=null){
+    setTxt('gPrev', '%'+Math.max(0, score-delta));
+    const sd=byId('scoreDelta'); if(sd) sd.textContent = (delta>=0?'▲ ':'▼ ')+Math.abs(delta);
+  }
+  const dd = byId('tenantDD');
+  if (dd){
+    const head = dd.querySelector('.dd-h');
+    const add = dd.querySelector('.tadd');
+    const rows = tenants.map(function(t){ const d=domainLabel(t.url)||t.name||'?'; const ini=String(t.name||d).slice(0,2).toUpperCase(); const sc=Math.round(Number(t.score)||0); return '<div class="trow"><span class="tg">'+esc(ini)+'</span><div class="tn"><b>'+esc(d)+'</b><span>'+esc(t.businessType||t.city||'')+'</span></div><span class="ts">%'+sc+'</span></div>'; }).join('');
+    dd.innerHTML = (head?head.outerHTML:'') + rows + (add?add.outerHTML:'');
+  }
+  const tb = byId('tenantBtn');
+  if (tb && dd){ tb.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.toggle('open'); }); document.addEventListener('click', function(){ dd.classList.remove('open'); }); }
+  const kp=byId('kpiPrompt'); if(kp) kp.textContent='—';
+  const ka=byId('kpiAtif'); if(ka) ka.textContent='—';
+  const kg=byId('kpiGap'); if(kg){ const num=kg.closest('.num'); if(num) num.textContent='—'; }
 }
 
 function renderPanelPlaceholder() {
