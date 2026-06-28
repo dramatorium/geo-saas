@@ -6363,7 +6363,7 @@ function renderOverview(){
         </div>
       </div>
        </div>
-       <div class="vis-sub" data-sub="kaybedilen" hidden>
+       <div class="vis-sub" data-sub="kaybedilen" id="visLost" hidden>
       <div class="card">
         <div class="card-h"><div><div class="t" style="color:var(--neg)">Hâlâ Kaybedilen Sorgular (4)</div><div class="s">Boost'a rağmen iyileşmeyen / rakibe kaptırılan sorgular</div></div><span class="seeall" data-screen="actions">Aksiyon öner →</span></div>
         <div class="lost-row"><span class="lq">İstanbul'da profesyonel dekorasyon hizmeti veren firmalar</span><span class="lp">%8 <span class="ar">→</span> %8</span></div>
@@ -6388,7 +6388,7 @@ function renderOverview(){
         </div>
       </div>
        </div>
-       <div class="vis-sub" data-sub="gorevler" hidden>
+       <div class="vis-sub" data-sub="gorevler" id="visTasks" hidden>
       <div class="card">
         <div class="card-h"><div><div class="t">Görev Listesi</div><div class="s">3 görev · 2 acil · 0 tamamlandı</div></div><span class="seeall" data-screen="actions">Tümü →</span></div>
         <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">Görünmediğin sorgular için niyet-odaklı içerik bloğu ekle</div><div class="atags"><span class="tag high">Acil</span><span class="tag eff">Orta efor</span></div></div></div>
@@ -6448,7 +6448,7 @@ function renderOverview(){
       </div>
 
        </div>
-       <div class="vis-sub" data-sub="kalite" hidden>
+       <div class="vis-sub" data-sub="kalite" id="visQuality" hidden>
       <div class="card">
         <div class="card-h"><div><div class="t">Yanıt Kalitesi</div><div class="s">"var/yok"un ötesi: kaçıncı sırada anılıyorsun + çevredeki dil olumlu mu</div></div></div>
         <div class="yq">
@@ -6497,7 +6497,7 @@ function renderOverview(){
         <div class="note2">Önerilen şema: FAQPage · Article (yazar + yayın tarihi) · BreadcrumbList. Eksik (○) bölümleri ekleyince sayfa sorgunun tüm alt-niyet ağını kapsar — gerçek bilgiyle doldur, uydurma yok.</div>
       </div>
        </div>
-       <div class="vis-sub" data-sub="huni" hidden>
+       <div class="vis-sub" data-sub="huni" id="visFunnel" hidden>
       <div class="card">
         <div class="card-h"><div><div class="t">Satın Alma Hunisi</div><div class="s">Sorgu niyetine göre görünürlük — karara yaklaştıkça düşüyor</div></div></div>
         <div class="funnel">
@@ -7437,6 +7437,8 @@ async function wireOverviewData(){
   const citeB = byId('citeBody'); if (citeB){ const c=citeB.closest('.card'); if(c) c.style.display='none'; }
   // ── per-engine motor (gerçek veri: ins.engines) — overview bar listesi + visibility eng-grid
   bindEngineMotors(root, ins && Array.isArray(ins.engines) ? ins.engines : []);
+  // ── Görünürlük ekranı alt-sekmeleri (gerçek veri: ins.coaching.*) — sahte yoksa boş-durum
+  bindVisibility(root, ins);
 }
 
 // Motor rozet rengi/harfi — id'ye dayanıklı (substring eşleşmesi); bilinmeyen → nötr.
@@ -7489,6 +7491,122 @@ function bindEngineMotors(root, engines){
   if (grid){
     if (list.length){ grid.innerHTML = list.map(engCardHtml).join(''); showCard(grid); }
     else { hideCard(grid); }
+  }
+}
+
+// Boş-durum kartı (sahte veri yerine dürüst mesaj).
+function emptyVis(msg){
+  return '<div class="card"><div class="s" style="padding:18px 4px;text-align:center;color:var(--faint)">'+esc(msg)+'</div></div>';
+}
+// Aksiyon/görev satırı (overview + görevler ortak görünüm).
+function actionItemHtml(a){
+  const impW = (p) => p==='high'?'yüksek':p==='medium'?'orta':'düşük';
+  const effW = (e) => e==='high'?'yüksek':e==='low'?'düşük':'orta';
+  const chk = '<span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>';
+  const tags = a.done
+    ? '<span class="tag eff">Tamamlandı</span>'
+    : '<span class="tag imp">Etki: '+impW(a.priority)+'</span><span class="tag eff">Efor: '+effW(a.effort)+'</span>';
+  return '<div class="act'+(a.done?' done':'')+'">'+chk+'<div class="ab"><div class="atitle">'+esc(a.title||'')+'</div><div class="atags">'+tags+'</div></div></div>';
+}
+const COV_CHK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>';
+function covRow(covered, main, extra){
+  return '<div class="cov-row '+(covered?'yes':'no')+'"><span class="ci2">'+(covered?COV_CHK:'')+'</span><div class="ct">'+main+'</div>'+(extra||'')+'</div>';
+}
+// Görünürlük ekranı alt-sekmelerini ins.coaching.* ile doldur (sahte yok → veri yoksa boş-durum).
+function bindVisibility(root, ins){
+  const coaching = (ins && ins.coaching) ? ins.coaching : null;
+  // — Kaybedilenler: failingQueries + diagnosis.reasons
+  const lost = root.querySelector('#visLost');
+  if (lost){
+    const fq = coaching && Array.isArray(coaching.failingQueries) ? coaching.failingQueries : [];
+    const reasons = coaching && coaching.diagnosis && Array.isArray(coaching.diagnosis.reasons) ? coaching.diagnosis.reasons : [];
+    let html = '';
+    if (fq.length){
+      const rows = fq.map(function(q){
+        const sc = Math.round(Number(q.score)||0);
+        const rivals = (Array.isArray(q.topCompetitors)&&q.topCompetitors.length)
+          ? ' <span class="tiny" style="color:var(--faint)">· '+esc(q.topCompetitors.slice(0,2).map(function(c){return c.name;}).join(', '))+'</span>' : '';
+        return '<div class="lost-row"><span class="lq">'+esc(q.query)+rivals+'</span><span class="lp">%'+sc+'</span></div>';
+      }).join('');
+      html += '<div class="card"><div class="card-h"><div><div class="t" style="color:var(--neg)">Hâlâ Kaybedilen Sorgular ('+fq.length+')</div><div class="s">AI yanıtlarında en zayıf göründüğün sorgular</div></div><span class="seeall" data-screen="actions">Aksiyon öner →</span></div>'+rows+'</div>';
+    }
+    if (reasons.length){
+      const tagCls = (s) => s==='critical'?'high':s==='warning'?'med':'low';
+      const tagTxt = (s) => s==='critical'?'Kritik':s==='warning'?'Önemli':'Bilgi';
+      const items = reasons.map(function(r){
+        return '<div class="reason-item"><div class="rh"><div class="rt">'+esc(r.title||'')+'</div><span class="tag '+tagCls(r.severity)+'">'+tagTxt(r.severity)+'</span></div><div class="rd">'+esc(r.explanation||r.evidence||'')+'</div></div>';
+      }).join('');
+      html += '<div class="card"><div class="card-h"><div><div class="t">Neden Alıntılanmadınız?</div><div class="s">AI yanıtlarında marka görünürlüğü teşhisi</div></div></div>'+items+'</div>';
+    }
+    lost.innerHTML = html || emptyVis('Henüz kaybedilen sorgu verisi yok — ilk tam tarama sonrası burada görünür.');
+  }
+  // — Görevler: coaching.actions
+  const tasks = root.querySelector('#visTasks');
+  if (tasks){
+    const acts = coaching && Array.isArray(coaching.actions) ? coaching.actions : [];
+    if (acts.length){
+      const open = acts.filter(function(a){ return !a.done; }).length;
+      tasks.innerHTML = '<div class="card"><div class="card-h"><div><div class="t">Görev Listesi</div><div class="s">'+acts.length+' görev · '+open+' açık</div></div><span class="seeall" data-screen="actions">Tümü →</span></div>'+acts.map(actionItemHtml).join('')+'</div>';
+    } else tasks.innerHTML = emptyVis('Şu an açık görev yok.');
+  }
+  // — Kalite: answerQuality + factuality + fanOut + persona + contentBrief
+  const qual = root.querySelector('#visQuality');
+  if (qual){
+    let html = '';
+    const aq = coaching && coaching.answerQuality;
+    if (aq && aq.measured){
+      const s = aq.sentiment || {};
+      const sLbl = { positive:'Olumlu', neutral:'Nötr', negative:'Olumsuz' };
+      const quote = aq.sample
+        ? '<div class="yq-quote">'+(aq.sample.sentiment==='negative'?'⚠ ':'')+'AI seni şöyle anlatıyor: "'+esc(aq.sample.query)+'"'+(aq.sample.engine?' ('+esc(aq.sample.engine)+')':'')+' → '+(sLbl[aq.sample.sentiment]||'')+'</div>' : '';
+      html += '<div class="card"><div class="card-h"><div><div class="t">Yanıt Kalitesi</div><div class="s">"var/yok"un ötesi: kaçıncı sırada anılıyorsun + çevredeki dil</div></div></div>'
+        + '<div class="yq"><div><div class="yl">Ort. sıra</div><div class="yrank">'+(aq.avgPosition!=null?aq.avgPosition+'.':'—')+'</div></div>'
+        + '<div><div class="yl">Duygu (tahmini)</div><div class="sent"><span class="s-up">▲ '+(s.positive||0)+'</span><span class="s-neu">● '+(s.neutral||0)+'</span><span class="s-dn">▼ '+(s.negative||0)+'</span></div></div></div>'
+        + quote + '<div class="note2">Duygu sözlük-tabanlı tahmindir (negasyonu tam çözmez); yön gösterir, kesin değildir.</div></div>';
+    }
+    const f = coaching && coaching.factuality;
+    if (f && f.measuredRuns){
+      const flagged = f.flaggedRuns > 0;
+      const body = flagged
+        ? (f.sample ? '"'+esc(f.sample.query)+'"'+(f.sample.engine?' ('+esc(f.sample.engine)+')':'')+' → '+esc(f.sample.message||'') : 'Bazı yanıtlarda doğrulanması gereken olası tutarsızlık var.')
+        : 'Taranan yanıtlarda doğrulanmış verinle çelişen iddia yok — halüsinasyon riski düşük.';
+      html += '<div class="card"><div class="card-h"><div><div class="t">'+(flagged?'⚠ Olası Olgusal Tutarsızlık':'<span style="color:var(--accent)">✓</span> Olgusal Tutarsızlık Bulunamadı')+'</div><div class="s">AI iddiaları doğruladığın veriyle (kuruluş yılı, Google puanı, iş kolu) karşılaştırılır</div></div></div><div class="note2" style="margin-top:0">'+body+'</div></div>';
+    }
+    const fo = coaching && coaching.fanOut;
+    if (fo && Array.isArray(fo.fanOut) && fo.fanOut.length){
+      const p = Math.round((Number(fo.coverageRate)||0)*100);
+      const rows = fo.fanOut.map(function(x){ return covRow(x.covered, esc(x.question)); }).join('');
+      html += '<div class="card"><div class="card-h"><div><div class="t">Alt-soru Kapsaması</div><div class="s">query fan-out — kapsamadığın = içerik boşluğu</div></div><span class="covbadge '+(p>=60?'ok':'warn')+'">%'+p+' kapsama</span></div><div class="cov">'+rows+'</div><div class="note2">"○" alt-soruları bir H2/FAQ ile cevapla (içerik taslağı üretebilirsin).</div></div>';
+    }
+    const pc = coaching && coaching.personaCoverage;
+    if (pc && Array.isArray(pc.personas) && pc.personas.length){
+      const p = pc.total ? Math.round((pc.coveredCount/pc.total)*100) : 0;
+      const rows = pc.personas.map(function(x){
+        const main = esc(x.label)+' <span style="color:var(--faint)">· '+esc(x.desc||'')+'</span>';
+        const extra = x.covered ? '' : '<span class="cadd">+ "'+esc(x.suggestedQuery||'')+'"</span>';
+        return covRow(x.covered, main, extra);
+      }).join('');
+      html += '<div class="card"><div class="card-h"><div><div class="t">Persona Kapsaması</div><div class="s">alıcı-zihniyeti — izlemediğin persona = göremediğin açık</div></div><span class="covbadge '+(p>=60?'ok':'warn')+'">%'+p+' kapsama</span></div><div class="cov">'+rows+'</div></div>';
+    }
+    const cb = coaching && coaching.contentBrief;
+    if (cb && Array.isArray(cb.sections) && cb.sections.length){
+      const rows = cb.sections.map(function(s){ return covRow(s.covered, 'H2: '+esc(s.heading)+'<div class="cn2">'+esc(s.guidance||'')+'</div>'); }).join('');
+      html += '<div class="card"><div class="card-h"><div><div class="t">İçerik Brief\'i</div><div class="s">'+esc(cb.pillarTitle||'yazılacak sayfa iskeleti')+'</div></div><span class="covbadge ok">'+(Number(cb.coveredCount)||0)+'/'+(Number(cb.total)||cb.sections.length)+' bölüm</span></div><div class="cov">'+rows+'</div><div class="note2">'+esc(cb.note||'Eksik (○) bölümleri gerçek bilgiyle doldur; uydurma yok.')+'</div></div>';
+    }
+    qual.innerHTML = html || emptyVis('Yanıt kalitesi metrikleri için tam kapsamlı bir tarama gerekiyor.');
+  }
+  // — Huni: coaching.funnel.stages
+  const fun = root.querySelector('#visFunnel');
+  if (fun){
+    const stages = coaching && coaching.funnel && Array.isArray(coaching.funnel.stages) ? coaching.funnel.stages : [];
+    if (stages.length){
+      const lbl = { discovery:'Keşif', evaluation:'Değerlendirme', decision:'Karar' };
+      const cells = stages.map(function(s){
+        const v = (s.avgVisibility==null) ? null : Math.round(s.avgVisibility);
+        return '<div class="fstage"><div class="fp">'+(v==null?'—':'%'+v)+'</div><div class="fl">'+esc(lbl[s.stage]||s.stage)+'</div><div class="fn">'+(Number(s.queryCount)||0)+' prompt'+(s.failingCount?' · '+s.failingCount+' zayıf':'')+'</div><div class="fbar"><i style="width:'+(v==null?0:v)+'%"></i></div></div>';
+      }).join('');
+      fun.innerHTML = '<div class="card"><div class="card-h"><div><div class="t">Satın Alma Hunisi</div><div class="s">Sorgu niyetine göre görünürlük — karara yaklaştıkça düşer</div></div></div><div class="funnel">'+cells+'</div></div>';
+    } else fun.innerHTML = emptyVis('Huni kırılımı için tam kapsamlı bir tarama gerekiyor.');
   }
 }
 
