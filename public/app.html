@@ -1547,6 +1547,39 @@
       #topbar .ot-pmenu .ot-sep{ height:1px; background:var(--ot-hair); margin:6px 4px; }
       #topbar .ot-pmenu a.ot-danger{ color:var(--ot-neg); }
       @media(max-width:980px){ #topbar .ot-nav, #topbar .ot-search, #topbar .ot-who{ display:none; } }
+
+      /* ===== Okami panel · dashboard portföy (prototip portfolio ekranı, .okami-pf scope, yeşil) ===== */
+      .okami-pf{
+        --pf-card:#ffffff; --pf-ink:#10131a; --pf-sub:#6b7280; --pf-faint:#9aa1ad; --pf-hair:#eef0f4; --pf-inset:#f5f6f9;
+        --pf-accent:#2b6a3a; --pf-accent-bright:#3f9d5a; --pf-pos:#1e8e5a; --pf-pos-soft:#e8f2ea; --pf-neg:#d2493d; --pf-warn:#9a6a08; --pf-warn-soft:#f7eed6;
+      }
+      html[data-theme="dark"] .okami-pf{
+        --pf-card:#121622; --pf-ink:#eef1f8; --pf-sub:#9aa3b5; --pf-faint:#6b7488; --pf-hair:rgba(255,255,255,.08); --pf-inset:rgba(255,255,255,.04);
+        --pf-accent:#3f9d5a; --pf-accent-bright:#56c074; --pf-pos:#4ade80; --pf-pos-soft:rgba(74,222,128,.14); --pf-neg:#ff6b6b; --pf-warn:#e0a13a; --pf-warn-soft:rgba(224,161,58,.14);
+      }
+      .okami-pf .pf-psum{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:22px; }
+      @media(max-width:880px){ .okami-pf .pf-psum{ grid-template-columns:repeat(2,1fr); } }
+      .okami-pf .pf-kpi{ background:var(--pf-card); border:1px solid var(--pf-hair); border-radius:16px; padding:16px 18px; }
+      .okami-pf .pf-kpi.is-loading{ opacity:.5; }
+      .okami-pf .pf-kpi-lbl{ font-size:12px; color:var(--pf-sub); font-weight:600; }
+      .okami-pf .pf-kpi-num{ font-size:28px; font-weight:700; letter-spacing:-.02em; margin:8px 0 4px; color:var(--pf-ink); font-variant-numeric:tabular-nums; }
+      .okami-pf .pf-kpi-num.accent{ color:var(--pf-accent-bright); }
+      .okami-pf .pf-kpi-foot{ font-size:11.5px; color:var(--pf-faint); }
+      .okami-pf .pf-tablecard{ background:var(--pf-card); border:1px solid var(--pf-hair); border-radius:18px; padding:4px 6px; overflow-x:auto; }
+      .okami-pf .pf-table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+      .okami-pf .pf-table th{ text-align:left; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--pf-faint); font-weight:600; padding:12px 14px; border-bottom:1px solid var(--pf-hair); white-space:nowrap; }
+      .okami-pf .pf-table td{ padding:12px 14px; border-bottom:1px solid var(--pf-hair); color:var(--pf-ink); }
+      .okami-pf .pf-table tbody tr:last-child td{ border-bottom:0; }
+      .okami-pf .pf-table tbody tr:hover td{ background:var(--pf-inset); }
+      .okami-pf .pf-qcell{ display:flex; align-items:center; gap:11px; }
+      .okami-pf .pf-qi{ width:34px; height:34px; border-radius:9px; background:var(--pf-inset); display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; color:var(--pf-accent-bright); flex-shrink:0; }
+      .okami-pf .pf-qn b{ font-size:13.5px; color:var(--pf-ink); display:block; } .okami-pf .pf-qn span{ font-size:11.5px; color:var(--pf-sub); }
+      .okami-pf .pf-vis{ font-size:15px; font-weight:700; color:var(--pf-ink); }
+      .okami-pf .pf-delta.up{ color:var(--pf-pos); font-weight:600; } .okami-pf .pf-delta.down{ color:var(--pf-neg); font-weight:600; } .okami-pf .pf-delta.flat{ color:var(--pf-faint); }
+      .okami-pf .pf-muted{ color:var(--pf-faint); white-space:nowrap; }
+      .okami-pf .pf-badge{ display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; border-radius:999px; padding:3px 9px; white-space:nowrap; }
+      .okami-pf .pf-badge.ok{ color:var(--pf-pos); background:var(--pf-pos-soft); } .okami-pf .pf-badge.warn{ color:var(--pf-warn); background:var(--pf-warn-soft); } .okami-pf .pf-badge.no{ color:var(--pf-faint); background:var(--pf-inset); }
+      .okami-pf .pf-open{ color:var(--pf-accent-bright); font-weight:600; white-space:nowrap; }
     </style>
   </head>
   <body class="min-h-screen font-sans antialiased">

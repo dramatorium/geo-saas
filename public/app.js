@@ -1359,7 +1359,7 @@ async function renderVerifyEmail() {
 async function renderDashboard() {
   chrome(true); refreshPlan();
   view().innerHTML = `
-    <div class="dashboard-page">
+    <div class="dashboard-page okami-pf">
       <section class="dashboard-hero">
         <div class="dashboard-hero-copy">
           <div class="dashboard-eyebrow"><span></span>GEO çalışma alanı</div>
@@ -1374,8 +1374,8 @@ async function renderDashboard() {
         </div>
       </section>
 
-      <div id="portfolioSummary" class="dashboard-metric-grid" aria-live="polite">
-        ${Array.from({ length: 4 }, () => '<div class="dashboard-metric is-loading"><span></span><strong></strong><small></small></div>').join('')}
+      <div id="portfolioSummary" class="pf-psum" aria-live="polite">
+        ${Array.from({ length: 4 }, () => '<div class="pf-kpi is-loading"><div class="pf-kpi-lbl">—</div><div class="pf-kpi-num">·</div></div>').join('')}
       </div>
 
       <details id="onboardingPanel" class="dashboard-onboarding" ${onboardingWizard.step > 1 ? 'open' : ''}>
@@ -2529,7 +2529,7 @@ async function loadTenants() {
       el.querySelector('[data-empty-add-site]').onclick = () => $('#openOnboardingBtn')?.click();
       return;
     }
-    el.innerHTML = `<div class="site-grid">${tenants.map(portfolioCard).join('')}</div>`;
+    el.innerHTML = `<div class="pf-tablecard"><table class="pf-table"><thead><tr><th>Site</th><th>Görünürlük</th><th>Değişim</th><th>Uyarı</th><th>Son tarama</th><th>Deploy</th><th></th></tr></thead><tbody>${tenants.map(portfolioRow).join('')}</tbody></table></div>`;
   } catch (err) {
     const el = $('#tenantList'); if (el) el.innerHTML = `<div class="text-red-300 text-sm">${esc(err.message)}</div>`;
   }
@@ -2553,13 +2553,10 @@ function portfolioSummaryHtml(tenants = []) {
     { label: 'Aksiyon bekleyen', value: attention, note: latestScan ? `Son tarama ${timeAgo(latestScan)}` : 'Uyarı ve kurulumlar', tone: attention ? 'warning' : 'positive' },
   ];
   return metrics.map((metric) => `
-    <div class="dashboard-metric metric-${metric.tone}">
-      <div class="dashboard-metric-top">
-        <span>${esc(metric.label)}</span>
-        <i aria-hidden="true"></i>
-      </div>
-      <strong>${esc(metric.value)}</strong>
-      <small>${esc(metric.note)}</small>
+    <div class="pf-kpi">
+      <div class="pf-kpi-lbl">${esc(metric.label)}</div>
+      <div class="pf-kpi-num${metric.tone === 'accent' ? ' accent' : ''}">${esc(metric.value)}</div>
+      <div class="pf-kpi-foot">${esc(metric.note)}</div>
     </div>`).join('');
 }
 
@@ -2683,6 +2680,35 @@ function pollTenants() {
 }
 
 // Ajans portföy kartı (#6): skor + karşılaştırılabilir trend + son tarama + alarm rozetleri.
+// Portföy tablo satırı (prototip portfolio ekranı). portfolioCard yerine loadTenants bunu kullanır.
+function portfolioRow(t) {
+  const numericScore = typeof t.score === 'number' ? Math.max(0, Math.min(100, Math.round(t.score))) : null;
+  const score = numericScore === null ? '—' : `%${numericScore}`;
+  const delta = typeof t.comparableDelta === 'number' ? Math.round(t.comparableDelta) : null;
+  const deltaHtml = delta === null ? '<span class="pf-muted">—</span>'
+    : delta > 0 ? `<span class="pf-delta up">▲ ${delta}</span>`
+    : delta < 0 ? `<span class="pf-delta down">▼ ${Math.abs(delta)}</span>`
+    : '<span class="pf-delta flat">→ 0</span>';
+  const alertCount = (t.deployNeeded ? 1 : 0) + (t.driftWarning ? 1 : 0) + (t.hasAlert ? 1 : 0);
+  const alertHtml = alertCount ? `<span class="pf-badge warn">${alertCount}</span>` : '<span class="pf-muted">—</span>';
+  const deployHtml = t.deployNeeded ? '<span class="pf-badge no">Beklemede</span>'
+    : numericScore === null ? '<span class="pf-badge no">Tarama bekliyor</span>'
+    : '<span class="pf-badge ok">Canlı</span>';
+  const name = t.name || domainLabel(t.url) || 'İsimsiz site';
+  const initial = (name.trim().slice(0, 2) || 'G').toLocaleUpperCase('tr-TR');
+  const tenantKey = encodeURIComponent(t.slug || t.id);
+  const lastScan = t.lastScanAt ? timeAgo(new Date(t.lastScanAt).getTime()) : '—';
+  return `<tr>
+    <td><a href="/tenant/${tenantKey}" class="pf-qcell"><span class="pf-qi">${esc(initial)}</span><span class="pf-qn"><b>${esc(name)}</b><span>${esc(domainLabel(t.url))}</span></span></a></td>
+    <td><span class="pf-vis">${score}</span></td>
+    <td>${deltaHtml}</td>
+    <td>${alertHtml}</td>
+    <td class="pf-muted">${esc(lastScan)}</td>
+    <td>${deployHtml}</td>
+    <td><a href="/tenant/${tenantKey}" class="pf-open">Aç →</a></td>
+  </tr>`;
+}
+
 function portfolioCard(t) {
   const numericScore = typeof t.score === 'number' ? Math.max(0, Math.min(100, Math.round(t.score))) : null;
   const score = numericScore === null ? '—' : `%${numericScore}`;
