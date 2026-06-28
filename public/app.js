@@ -7454,6 +7454,8 @@ async function wireOverviewData(){
   bindSetup(root, primary);
   // ── Profil + Ayarlar ekranları (gerçek /auth/me + change-password/2fa/delete/invite)
   bindAccount(root, me);
+  // ── Faturalandırma ekranı (gerçek /billing/status + Iyzico checkout)
+  bindBilling(root);
 }
 
 // Motor rozet rengi/harfi — id'ye dayanıklı (substring eşleşmesi); bilinmeyen → nötr.
@@ -8090,6 +8092,55 @@ function bindAccount(root, me){
       catch(err){ toast(err.message,'error'); }
     };
   }
+}
+
+// Faturalandırma ekranı ← /billing/status (mevcut plan) + gerçek checkout (startCheckout, Iyzico).
+// Backend'de yalnız AYLIK plan-pro/plan-agency var → yıllık toggle + sahte kart dürüstçe gizlenir.
+async function bindBilling(root){
+  const screen = root.querySelector('.screen[data-screen="billing"]');
+  if (!screen) return;
+  let status = null;
+  try { status = await api('/api/v1/billing/status'); } catch {}
+  const curPlan = (status && (status.plan || (status.workspace && status.workspace.plan))) || null;
+  const fmt = (n) => '₺' + Number(n||0).toLocaleString('tr-TR');
+  const prices = { 'plan-pro': 2990, 'plan-agency': 9990 };
+  const ids = ['plan-pro', 'plan-agency'];
+  // mevcut plan rozeti + alt başlık (sahte tarih kaldırıldı)
+  const badge = screen.querySelector('.greet-actions .badge');
+  if (badge){
+    const active = curPlan && curPlan !== 'FREE';
+    badge.style.cssText = active ? 'background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)' : 'background:var(--inset);color:var(--sub)';
+    badge.innerHTML = '<span class="pt"'+(active?' style="background:var(--accent-bright)"':'')+'></span>'+esc(curPlan||'FREE')+(active?' · aktif':'');
+  }
+  const sub = screen.querySelector('.greet .sub'); if (sub) sub.textContent = 'Planını yönet ve yükselt';
+  // yıllık toggle yok (sadece aylık paket) → gizle
+  const toggle = screen.querySelector('#billtoggle'); if (toggle){ const yb = toggle.querySelector('[data-period="yearly"]'); if (yb) yb.style.display = 'none'; }
+  // sahte ödeme kartı + indirim (Iyzico hosted) → gizle + dürüst not
+  const payCard = screen.querySelector('.pay');
+  if (payCard){
+    const c = payCard.closest('.card');
+    payCard.style.display = 'none';
+    const disc = c && c.querySelector('.disc'); if (disc) disc.style.display = 'none';
+    c.querySelectorAll('.btn').forEach(function(b){ if (!b.closest('.summary')) b.style.display = 'none'; });
+    if (c && !c.querySelector('.pay-note')) c.querySelector('.card-h').insertAdjacentHTML('afterend','<div class="note2 pay-note" style="margin-top:0">Kart bilgileri güvenli <b>Iyzico</b> ödeme sayfasında alınır — burada saklanmaz. "Aboneliği Onayla" sizi Iyzico\'ya yönlendirir.</div>');
+  }
+  // plan seçimi + sipariş özeti
+  const planCards = screen.querySelectorAll('.plan[data-plan]');
+  const sumPlan = screen.querySelector('#sumPlan'), sumKdv = screen.querySelector('#sumKdv'), sumTotal = screen.querySelector('#sumTotal');
+  let selected = ids[0];
+  const updateSummary = function(){
+    const p = prices[selected] || 0; const kdv = Math.round(p * 0.2);
+    if (sumPlan) sumPlan.textContent = fmt(p);
+    if (sumKdv) sumKdv.textContent = fmt(kdv);
+    if (sumTotal) sumTotal.textContent = fmt(p + kdv);
+  };
+  planCards.forEach(function(card, i){
+    if (card.classList.contains('sel')) selected = ids[i] || ids[0];
+    card.onclick = function(){ planCards.forEach(function(c){ c.classList.remove('sel'); }); card.classList.add('sel'); selected = ids[i] || ids[0]; updateSummary(); };
+  });
+  updateSummary();
+  const confirmBtn = screen.querySelector('.summary .btn-ink');
+  if (confirmBtn && !confirmBtn.dataset.wired){ confirmBtn.dataset.wired = '1'; confirmBtn.onclick = function(){ startCheckout(selected, confirmBtn); }; }
 }
 
 function renderPanelPlaceholder() {
