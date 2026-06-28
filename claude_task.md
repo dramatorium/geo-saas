@@ -421,8 +421,10 @@ Kullanıcı: **"sadece frontend'i bitirmemiz lazım."** → Yorum: ekranlar zate
 
 **KALAN EKRANLAR (frontend binding — recipe aynı: container'a id → `ins.X`/mevcut uçtan bind → `emptyVis`):**
 - ✅ **actions / competitors / portfolio CANLI (B-3, `b3ac8d7`):** `bindActions` (coaching.actions + actionSummary + completedActions; sahte +6/+14 puan kaldırıldı → gözlem deltası) · `bindCompetitors` (ins.competitors comp-card+SoV + clientGap + failingQueries "seni geçtiği promptlar") · `bindPortfolio` (tenants: KPI+tablo; doğrulanmış-lift portfolio ucunda yok → `—`). Container id: `#actOpen/#actDone/#aprogLbl/#aprogBar/#aprogEarned` · `#compCards/#compSov/#compGap/#compBeat/#compHdr` · `#pfSum/#pfRows`.
-- 🟡 **KALAN — seo** (teknik/otorite alt-sekme) ← `/technical-crawl`+`/serp-rank`+`/entity-audit`+`/directory-presence`+`/robots-audit` (5 uç, lazy fetch) · **content** (fırsatlar/taslaklar/boost) ← `coaching.roiPriority`/`contentBrief` + `ins.contentDrafts`(zaten yanıtta!)/`/content-drafts` + boost geçmişi · **setup** ← legacy `injectorSetupPanel` mantığı (edge key oluştur + WP/CF/manuel).
+- ✅ **seo CANLI (B-4, `2328c80`):** `bindSeo` (async fire-and-forget, 5 uç paralel) — teknik bento ← `/technical-crawl` + SERP ← `/serp-rank` · otorite: `/entity-audit`+`/robots-audit`+`/directory-presence`. id: `#seoBento/#seoSerp/#seoTechMeta/#seoTechScore/#seoOtorite`.
+- ✅ **content CANLI (B-5, `c13f1db`):** `bindContent` — fırsatlar ← `coaching.failingQueries` · taslaklar ← `ins.contentDrafts` · boost ← `/api/tenants/:id/boost-runs`. id: `#contentOpps/#contentDrafts/#contentBoost`.
+- 🟡 **KALAN — setup** ← legacy `injectorSetupPanel` mantığı (edge key OLUŞTUR + WP/CF/manuel kurulum değerleri). Display değil **STATEFUL** (edge key create) → daha kapsamlı.
 - 🟡 **KALAN — profile/settings/billing** ← mevcut `renderProfile`/`renderBilling` mantığına bağla VEYA `/auth/me`+`/billing`; settings alt-sekme güvenlik(2FA)/bildirim/ekip. ⚠️ `route()`'ta `/profil /billing /admin` hâlâ `renderPanelPlaceholder` — ya overview-screen'e yönlendir ya placeholder kaldır.
 - **rehber** = statik yardım içeriği (zaten OK) · **soon** = placeholder.
 
-**Tüm veri kaynakları yukarıda haritalı.** SIRADAKİ: 🟡 seo → content → setup → profile/settings/billing. [[geo-saas-panel-placeholder-reset]]
+**DURUM: 7/11 ekran CANLI gerçek-veri** (overview · görünürlük 6/6 · aksiyonlar · rakipler · portföy · seo · içerik). **Kalan 4:** setup (stateful injector) + profile/settings/billing (account + `route()` placeholder kararı). SIRADAKİ: setup → account. [[geo-saas-panel-placeholder-reset]]
