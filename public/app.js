@@ -7450,6 +7450,8 @@ async function wireOverviewData(){
   bindSeo(root, tid);
   // ── İçerik ekranı (fırsatlar/taslaklar ins'ten; boost geçmişi ayrı uçtan)
   bindContent(root, ins, tid);
+  // ── Kurulum ekranı (gerçek edge-key API + bağlantı bilgileri; injector id ile)
+  bindSetup(root, primary);
 }
 
 // Motor rozet rengi/harfi — id'ye dayanıklı (substring eşleşmesi); bilinmeyen → nötr.
@@ -7919,6 +7921,71 @@ function bindContent(root, ins, tid){
       }
     })();
   }
+}
+
+// Kurulum ekranı ← gerçek edge-key API (list/create/revoke; aynı uçlar, yeni tasarım) + bağlantı bilgileri.
+function bindSetup(root, tenant){
+  const screen = root.querySelector('.screen[data-screen="setup"]');
+  if (!screen || !tenant || !tenant.id) return;
+  const tid = tenant.id;
+  // injector durum rozeti (gerçek)
+  const stBadge = screen.querySelector('.greet-actions .badge');
+  if (stBadge){
+    const active = !tenant.deployNeeded;
+    stBadge.style.cssText = active ? 'background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)' : 'background:var(--warn-soft);color:var(--warn)';
+    stBadge.innerHTML = '<span class="pt"'+(active?' style="background:var(--accent-bright)"':'')+'></span>'+(active?'Injector aktif':'Injector pasif');
+  }
+  // bağlantı + edge anahtarı kartı (idempotent → en üste)
+  const body = screen.querySelector('.screen-body');
+  if (body && !screen.querySelector('#setupConnCard')){
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'setupConnCard';
+    card.innerHTML = '<div class="card-h"><div><div class="t">Bağlantı Bilgileri &amp; Edge Anahtarı</div><div class="s">Injector\'ın API ile konuşması için gerekli değerler</div></div></div>'
+      + '<div style="display:flex;flex-direction:column;gap:9px;font-size:13px;margin-bottom:14px">'
+      + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><span style="color:var(--sub)">API adresi</span><code style="font-size:12px;background:var(--inset);padding:3px 8px;border-radius:6px">'+esc(location.origin)+'</code></div>'
+      + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><span style="color:var(--sub)">Tenant ID</span><code style="font-size:12px;background:var(--inset);padding:3px 8px;border-radius:6px">'+esc(tid)+'</code></div>'
+      + '</div><div id="setupKeys">'+spinner('Edge anahtarları yükleniyor…')+'</div>';
+    body.insertBefore(card, body.firstChild);
+  }
+  // "Canlı Doğrulama" kartındaki sahte zaman damgalı satırları kaldır → dürüst not
+  screen.querySelectorAll('.card').forEach(function(c){
+    const t = c.querySelector('.t');
+    if (t && t.textContent.indexOf('Canlı Doğrulama')>=0){
+      c.querySelectorAll('.verify-row').forEach(function(r){ r.remove(); });
+      if (!c.querySelector('.setup-vnote')) c.insertAdjacentHTML('beforeend','<div class="note2 setup-vnote" style="margin-top:0">Injector kurulduktan sonra JSON-LD/llms.txt canlı doğrulaması ve AI-crawl kayıtları burada görünür. Güncel kanıt: Genel Bakış.</div>');
+    }
+  });
+  loadSetupKeys(root, tid);
+}
+async function loadSetupKeys(root, tid, rawKey){
+  const host = root.querySelector('#setupKeys');
+  if (!host) return;
+  let keys;
+  try { const r = await api('/api/v1/edge/tenants/'+encodeURIComponent(tid)+'/keys'); keys = r.keys || []; }
+  catch (err){ host.innerHTML = '<div class="note2" style="margin-top:0;color:var(--warn)">Edge anahtarı yönetimi için PRO/AGENCY planı veya pilot tenant gerekir. ('+esc(err.message||'')+')</div>'; return; }
+  const rawBlock = rawKey ? '<div class="br-warn" style="margin-bottom:12px"><b>Yeni anahtar (yalnız şimdi görünür, kopyala):</b><br><code style="word-break:break-all">'+esc(rawKey)+'</code></div>' : '';
+  const rows = keys.length ? keys.map(function(k){
+    const revoked = Boolean(k.revokedAt);
+    return '<div class="verify-row"><span class="vi"'+(revoked?' style="background:var(--inset);color:var(--faint)"':'')+'><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div style="flex:1;min-width:0"><b>'+esc(k.label||'Anahtar')+'</b><div class="tiny" style="color:var(--faint);word-break:break-all">'+esc(k.id)+(revoked?' · iptal edildi':'')+'</div></div>'+(revoked?'':'<button class="btn" data-revoke="'+esc(k.id)+'" style="border:1px solid var(--rule);color:var(--neg);background:var(--card);font-size:12px">İptal</button>')+'</div>';
+  }).join('') : '<div class="tiny" style="color:var(--faint);margin:6px 0">Henüz edge anahtarı yok — oluşturup injector\'a girin.</div>';
+  host.innerHTML = rawBlock + rows + '<form id="setupKeyForm" style="display:flex;gap:8px;margin-top:12px"><input name="label" maxlength="120" required placeholder="Anahtar etiketi (örn. WP canlı)" style="flex:1;min-width:0;background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:8px 11px;font-size:13px;color:var(--ink)"><button class="btn btn-ink" type="submit">Oluştur</button></form>';
+  const form = host.querySelector('#setupKeyForm');
+  if (form) form.onsubmit = async function(e){
+    e.preventDefault();
+    const label = new FormData(e.target).get('label');
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    try { const created = await api('/api/v1/edge/tenants/'+encodeURIComponent(tid)+'/keys', { method:'POST', body:{ label } }); toast('Edge anahtarı oluşturuldu.','ok'); await loadSetupKeys(root, tid, created.rawKey); }
+    catch (err){ toast(err.message,'error'); btn.disabled = false; }
+  };
+  host.querySelectorAll('[data-revoke]').forEach(function(btn){
+    btn.onclick = async function(){
+      if (!confirm('Bu edge anahtarı iptal edilsin mi?')) return;
+      btn.disabled = true;
+      try { await api('/api/v1/edge/tenants/'+encodeURIComponent(tid)+'/keys/'+encodeURIComponent(btn.dataset.revoke), { method:'DELETE' }); toast('İptal edildi.','ok'); await loadSetupKeys(root, tid); }
+      catch (err){ toast(err.message,'error'); btn.disabled = false; }
+    };
+  });
 }
 
 function renderPanelPlaceholder() {
