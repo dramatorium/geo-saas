@@ -2520,7 +2520,14 @@ async function loadTenants() {
     if (!el) return;
     const summary = $('#portfolioSummary');
     if (summary) summary.innerHTML = portfolioSummaryHtml(tenants);
-    const ov = $('#primaryOverview'); if (ov) ov.innerHTML = tenants.length ? primaryOverviewHtml(tenants.find((t) => typeof t.score === 'number') || tenants[0]) : '';
+    const ov = $('#primaryOverview');
+    if (ov) {
+      if (tenants.length) {
+        const primary = tenants.find((t) => typeof t.score === 'number') || tenants[0];
+        ov.innerHTML = primaryOverviewHtml(primary);
+        loadOverviewActions(primary.slug || primary.id);
+      } else { ov.innerHTML = ''; }
+    }
     if (!tenants.length) {
       el.innerHTML = `
         <div class="dashboard-empty">
@@ -2692,7 +2699,7 @@ function primaryOverviewHtml(t) {
   const delta = typeof t.comparableDelta === 'number' ? Math.round(t.comparableDelta) : null;
   const openAlerts = (t.deployNeeded ? 1 : 0) + (t.driftWarning ? 1 : 0) + (t.hasAlert ? 1 : 0);
   const C = 2 * Math.PI * 50;
-  return `<div class="pf-overview">
+  return `<div class="pf-ov-grid"><div class="pf-overview">
     <div class="pf-ov-head">
       <div><div class="pf-ov-kicker">Öne çıkan site</div><h2 class="pf-ov-title">${esc(name)}</h2></div>
       <a href="/tenant/${tenantKey}" class="pf-open">Detay →</a>
@@ -2711,7 +2718,32 @@ function primaryOverviewHtml(t) {
         <div class="pf-ov-row"><span class="d tgt"></span> Açık aksiyon <b>${openAlerts}</b></div>
       </div>
     </div>
+    <div class="pf-overview">
+      <div class="pf-ov-head"><div><div class="pf-ov-kicker">Öncelikli aksiyonlar</div><h2 class="pf-ov-title">Skoru yükseltecek işler</h2></div><a href="/tenant/${tenantKey}" class="pf-open">Tümü →</a></div>
+      <div id="ovActionsBody" class="pf-actions"><div class="pf-actions-empty">Yükleniyor…</div></div>
+    </div>
   </div>`;
+}
+
+// Overview aksiyon listesi (prototip Öncelikli Aksiyonlar) — koçluk aksiyonları, kompakt.
+function overviewActionsHtml(coaching) {
+  const actions = (coaching?.actions || []).slice();
+  if (!actions.length) return '<div class="pf-actions-empty">Şu an açık aksiyon yok.</div>';
+  actions.sort((a, b) => ((a.done ? 1 : 0) - (b.done ? 1 : 0)) || (taskPriorityMeta(a).rank - taskPriorityMeta(b).rank));
+  const impactWord = (p) => (p === 'high' ? 'yüksek' : p === 'medium' ? 'orta' : 'düşük');
+  const effortWord = (e) => (e === 'high' ? 'yüksek' : e === 'low' ? 'düşük' : 'orta');
+  return actions.slice(0, 4).map((a) => `<div class="pf-action${a.done ? ' is-done' : ''}">
+    <span class="pf-action-check">${a.done ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' : ''}</span>
+    <div class="pf-action-body"><div class="pf-action-title">${esc(a.title)}</div><div class="pf-action-badges"><span class="pf-action-badge">Etki: ${impactWord(a.priority)}</span><span class="pf-action-badge">Efor: ${effortWord(a.effort)}</span></div></div>
+  </div>`).join('');
+}
+
+async function loadOverviewActions(id) {
+  const body = $('#ovActionsBody'); if (!body || !id) return;
+  try {
+    const ins = await api('/api/v1/insights/' + encodeURIComponent(id));
+    body.innerHTML = overviewActionsHtml(ins?.coaching);
+  } catch { body.innerHTML = '<div class="pf-actions-empty">Aksiyonlar yüklenemedi.</div>'; }
 }
 
 // Portföy tablo satırı (prototip portfolio ekranı). portfolioCard yerine loadTenants bunu kullanır.
