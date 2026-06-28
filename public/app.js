@@ -262,6 +262,7 @@ function chrome(show) {
   $('#adminNav')?.classList.toggle('hidden', store.role !== 'ADMIN');
   // Admin sınırsızdır; billing menüsü gösterilmez.
   $('#billingNav')?.classList.toggle('hidden', store.role === 'ADMIN');
+  if (show) refreshProfile();
 }
 
 function routeParams() {
@@ -5980,6 +5981,29 @@ $('#logoutAllBtn').onclick = async () => {
   }
   store.clear(); navigate('/login', { replace: true });
 };
+
+// Topnav: profil bilgisi (avatar/ad/rol) + profil/bildirim menüsü aç-kapa.
+let _profileLoaded = false;
+async function refreshProfile() {
+  if ($('#profileRole')) $('#profileRole').textContent = store.role || '';
+  if (_profileLoaded) return;
+  _profileLoaded = true;
+  try {
+    const me = await api('/api/auth/me');
+    const nm = me?.name || (me?.email ? me.email.split('@')[0] : '');
+    if (nm) {
+      if ($('#profileName')) $('#profileName').textContent = nm;
+      if ($('#profileAv')) $('#profileAv').textContent = (nm.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('') || nm[0] || '·').toUpperCase();
+    }
+    if ($('#profileRole')) $('#profileRole').textContent = me?.role || store.role || '';
+  } catch { _profileLoaded = false; }
+}
+(function () {
+  const prof = $('#profileBtn'), pmenu = $('#pmenu'), bell = $('#bellBtn'), notif = $('#notifDD');
+  prof?.addEventListener('click', (e) => { if (e.target.closest('a')) return; e.stopPropagation(); pmenu?.classList.toggle('open'); notif?.classList.remove('open'); });
+  bell?.addEventListener('click', (e) => { e.stopPropagation(); notif?.classList.toggle('open'); pmenu?.classList.remove('open'); });
+  document.addEventListener('click', () => { pmenu?.classList.remove('open'); notif?.classList.remove('open'); });
+})();
 applyTheme(themeStore.value);
 bindThemeControls();
 normalizeLegacyRoute();

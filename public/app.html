@@ -1496,31 +1496,90 @@
       .okami-onb .done .bigscore{ font-size:54px; font-weight:700; letter-spacing:-.03em; color:var(--accent); line-height:1; margin:10px 0; }
       .okami-onb .badge{ display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; border-radius:999px; padding:4px 11px; }
       .okami-onb .badge.ok{ color:var(--pos); background:var(--pos-soft); }
+      /* ===== Okami panel topnav (prototype-panel-topnav.html → #topbar altında scope'lu, yeşil) ===== */
+      #topbar.okami-topbar{
+        --ot-page:#edeff4; --ot-card:#ffffff; --ot-ink:#10131a; --ot-sub:#6b7280; --ot-faint:#9aa1ad;
+        --ot-rule:#e2e5ec; --ot-inset:#f5f6f9; --ot-hair:#eef0f4;
+        --ot-accent:#2b6a3a; --ot-accent-bright:#3f9d5a; --ot-accent-soft:#e8f2ea;
+        --ot-neg:#d2493d; --ot-shadow:0 1px 2px rgba(16,19,26,.04),0 14px 34px rgba(16,19,26,.07);
+        position:sticky; top:0; z-index:60; display:block;
+        background:color-mix(in srgb, var(--ot-page) 82%, transparent);
+        -webkit-backdrop-filter:saturate(1.4) blur(14px); backdrop-filter:saturate(1.4) blur(14px);
+        color:var(--ot-ink); border-bottom:1px solid var(--ot-rule);
+        font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      }
+      #topbar.okami-topbar.hidden{ display:none; }
+      html[data-theme="dark"] #topbar.okami-topbar{
+        --ot-page:#0b0e16; --ot-card:#121622; --ot-ink:#eef1f8; --ot-sub:#9aa3b5; --ot-faint:#6b7488;
+        --ot-rule:rgba(255,255,255,.12); --ot-inset:rgba(255,255,255,.04); --ot-hair:rgba(255,255,255,.07);
+        --ot-accent:#3f9d5a; --ot-accent-bright:#56c074; --ot-accent-soft:rgba(63,157,90,.16);
+        --ot-neg:#ff6b6b; --ot-shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45);
+      }
+      #topbar .ot-inner{ max-width:1240px; margin:0 auto; height:64px; padding:0 26px; display:flex; align-items:center; gap:22px; }
+      #topbar .ot-brand{ display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:-.01em; font-size:16px; color:var(--ot-ink); flex-shrink:0; }
+      #topbar .ot-mk{ width:30px; height:30px; border-radius:9px; background:linear-gradient(150deg,var(--ot-accent-bright),var(--ot-accent)); display:inline-flex; align-items:center; justify-content:center; box-shadow:0 0 0 3px rgba(63,157,90,.18); }
+      #topbar .ot-mk::after{ content:""; width:11px; height:6px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg) translateY(-1px); }
+      #topbar .ot-nav{ display:flex; align-items:center; gap:4px; }
+      #topbar .ot-nav a{ color:var(--ot-sub); font-size:13.5px; font-weight:500; padding:8px 14px; border-radius:10px; transition:.15s; white-space:nowrap; }
+      #topbar .ot-nav a:hover{ color:var(--ot-ink); background:var(--ot-inset); }
+      #topbar .ot-nav a.active{ color:var(--ot-ink); background:var(--ot-inset); box-shadow:inset 0 0 0 1px var(--ot-rule); }
+      #topbar .ot-right{ margin-left:auto; display:flex; align-items:center; gap:10px; }
+      #topbar .ot-search{ display:flex; align-items:center; gap:8px; background:var(--ot-inset); border:1px solid var(--ot-rule); border-radius:11px; padding:8px 12px; min-width:190px; color:var(--ot-faint); font:inherit; font-size:13px; cursor:pointer; }
+      #topbar .ot-search:hover{ background:var(--ot-card); }
+      #topbar .ot-search kbd{ font:inherit; font-size:11px; color:var(--ot-faint); border:1px solid var(--ot-rule); border-radius:6px; padding:1px 6px; }
+      #topbar .ot-iconbtn{ position:relative; width:38px; height:38px; border-radius:11px; border:1px solid var(--ot-rule); background:var(--ot-card); color:var(--ot-sub); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+      #topbar .ot-iconbtn:hover{ background:var(--ot-inset); color:var(--ot-ink); }
+      #topbar .ot-dd-wrap{ position:relative; }
+      #topbar .ot-dd{ position:absolute; top:48px; right:0; width:280px; background:var(--ot-card); color:var(--ot-ink); border:1px solid var(--ot-rule); border-radius:14px; box-shadow:var(--ot-shadow); padding:10px; display:none; z-index:75; text-align:left; }
+      #topbar .ot-dd.open{ display:block; }
+      #topbar .ot-dd-h{ padding:4px 6px 10px; } #topbar .ot-dd-h b{ font-size:13px; }
+      #topbar .ot-notif-empty{ font-size:12.5px; color:var(--ot-faint); padding:14px 6px; text-align:center; }
+      #topbar .ot-profile{ position:relative; display:flex; align-items:center; gap:9px; padding:5px 9px 5px 6px; border-radius:999px; cursor:pointer; }
+      #topbar .ot-profile:hover{ background:var(--ot-inset); }
+      #topbar .ot-av{ width:30px; height:30px; border-radius:50%; background:linear-gradient(140deg,#3f9d5a,#1f6f3a); color:#fff; font-weight:700; font-size:12px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+      #topbar .ot-who{ line-height:1.15; } #topbar .ot-who b{ font-size:12.5px; font-weight:650; color:var(--ot-ink); display:block; } #topbar .ot-who span{ font-size:11px; color:var(--ot-sub); }
+      #topbar .ot-cv{ color:var(--ot-sub); }
+      #topbar .ot-pmenu{ position:absolute; top:52px; right:0; width:214px; background:var(--ot-card); color:var(--ot-ink); border:1px solid var(--ot-rule); border-radius:14px; box-shadow:var(--ot-shadow); padding:7px; display:none; z-index:75; }
+      #topbar .ot-pmenu.open{ display:block; }
+      #topbar .ot-pmenu a{ display:flex; align-items:center; gap:10px; padding:9px 11px; border-radius:9px; font-size:13px; color:var(--ot-ink); cursor:pointer; }
+      #topbar .ot-pmenu a svg{ width:16px; height:16px; flex:0 0 16px; stroke-linecap:round; stroke-linejoin:round; }
+      #topbar .ot-pmenu a:hover{ background:var(--ot-inset); }
+      #topbar .ot-pmenu .ot-sep{ height:1px; background:var(--ot-hair); margin:6px 4px; }
+      #topbar .ot-pmenu a.ot-danger{ color:var(--ot-neg); }
+      @media(max-width:980px){ #topbar .ot-nav, #topbar .ot-search, #topbar .ot-who{ display:none; } }
     </style>
   </head>
   <body class="min-h-screen font-sans antialiased">
     <!-- Üst bar -->
-    <header id="topbar" class="hidden appbar">
-      <div class="terminal-nav mx-auto flex items-center">
-        <a href="/dashboard" class="terminal-brand">
-          <span class="terminal-brand-mark" aria-hidden="true"></span>
-          <span class="terminal-brand-name">GEO SaaS</span>
-          <span class="terminal-brand-tag">panel</span>
-        </a>
-        <nav class="terminal-links" aria-label="Panel navigasyonu">
+    <header id="topbar" class="hidden okami-topbar">
+      <div class="ot-inner">
+        <a href="/dashboard" class="ot-brand"><span class="ot-mk"></span>Okami</a>
+        <nav class="ot-nav" aria-label="Panel navigasyonu">
           <a href="/dashboard">Siteleriniz</a>
           <a href="/rehber">Rehber</a>
           <a id="adminNav" href="/admin" class="hidden">Yönetim</a>
-          <a id="billingNav" href="/billing">Billing</a>
-          <a id="profileNav" href="/profil">Profil</a>
         </nav>
-        <div class="terminal-actions">
+        <div class="ot-right">
+          <button type="button" class="ot-search" id="otSearch" title="Ara"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span style="flex:1;text-align:left">Ara…</span><kbd>⌘K</kbd></button>
           <span id="planBadge"></span>
-          <button type="button" class="theme-toggle terminal-icon-btn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir">
-            <span data-theme-icon>☀</span>
-          </button>
-          <button id="logoutAllBtn" class="terminal-logout" title="Tüm cihazlardaki oturumları kapatır (token sızdıysa)">Tüm oturumlar</button>
-          <button id="logoutBtn" class="terminal-logout">Çıkış</button>
+          <button type="button" class="theme-toggle ot-iconbtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☀</span></button>
+          <div class="ot-dd-wrap">
+            <button class="ot-iconbtn" id="bellBtn" type="button" title="Bildirimler"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+            <div class="ot-dd" id="notifDD"><div class="ot-dd-h"><b>Bildirimler</b></div><div class="ot-notif-empty">Henüz bildirim yok.</div></div>
+          </div>
+          <div class="ot-profile" id="profileBtn">
+            <span class="ot-av" id="profileAv">··</span>
+            <span class="ot-who"><b id="profileName">Hesabım</b><span id="profileRole"></span></span>
+            <svg class="ot-cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+            <div class="ot-pmenu" id="pmenu">
+              <a href="/profil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> Profil</a>
+              <a id="billingNav" href="/billing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg> Faturalandırma</a>
+              <a href="/rehber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/></svg> Rehber</a>
+              <div class="ot-sep"></div>
+              <a id="logoutAllBtn" class="ot-danger" title="Tüm cihazlardaki oturumları kapatır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Tüm oturumlar</a>
+              <a id="logoutBtn" class="ot-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Çıkış yap</a>
+            </div>
+          </div>
         </div>
       </div>
     </header>
