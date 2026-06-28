@@ -7452,6 +7452,8 @@ async function wireOverviewData(){
   bindContent(root, ins, tid);
   // ── Kurulum ekranı (gerçek edge-key API + bağlantı bilgileri; injector id ile)
   bindSetup(root, primary);
+  // ── Profil + Ayarlar ekranları (gerçek /auth/me + change-password/2fa/delete/invite)
+  bindAccount(root, me);
 }
 
 // Motor rozet rengi/harfi — id'ye dayanıklı (substring eşleşmesi); bilinmeyen → nötr.
@@ -7986,6 +7988,108 @@ async function loadSetupKeys(root, tid, rawKey){
       catch (err){ toast(err.message,'error'); btn.disabled = false; }
     };
   });
+}
+
+// 2FA kartı (status + setup/enable/disable) — gerçek /auth/2fa uçları, yeni tasarımda.
+function bind2fa(card, user){
+  const enabled = Boolean(user.totpEnabled);
+  const badge = card.querySelector('.badge');
+  if (badge){ badge.className = 'badge '+(enabled?'ok':'no'); badge.innerHTML = '<span class="pt"></span>'+(enabled?'Açık':'Kapalı'); }
+  const btn = card.querySelector('.btn-ink');
+  if (!btn || btn.dataset.wired) return;
+  btn.dataset.wired = '1';
+  btn.textContent = enabled ? "2FA'yı devre dışı bırak" : "2FA'yı etkinleştir";
+  btn.onclick = async function(){
+    if (btn.dataset.busy) return;
+    if (enabled){
+      const pw = prompt("2FA'yı kapatmak için parolanı gir:"); if (!pw) return;
+      try { await api('/api/auth/2fa/disable', { method:'POST', body:{ password: pw } }); toast('2FA kapatıldı.','ok'); const m = await api('/api/auth/me'); bind2fa(card, (m&&m.user)||{}); }
+      catch(err){ toast(err.message,'error'); }
+      return;
+    }
+    btn.dataset.busy = '1'; btn.disabled = true;
+    try {
+      const s = await api('/api/auth/2fa/setup', { method:'POST' });
+      btn.disabled = false; btn.dataset.busy = '';
+      if (card.querySelector('#twoFaSetup')) return;
+      card.insertAdjacentHTML('beforeend', '<div id="twoFaSetup" style="margin-top:14px;border-top:1px solid var(--hair);padding-top:14px"><img src="'+s.qr+'" alt="2FA QR" style="width:160px;height:160px;border-radius:8px;background:#fff;padding:6px"/><div class="tiny" style="color:var(--faint);margin:8px 0">Authenticator ile QR\'ı tara, sonra 6 haneli kodu gir.</div><div style="display:flex;gap:8px;max-width:320px"><input id="twoFaToken" inputmode="numeric" maxlength="6" placeholder="123456" style="flex:1;background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:8px 11px;color:var(--ink)"><button class="btn btn-ink" id="twoFaVerify" type="button">Doğrula</button></div></div>');
+      const v = card.querySelector('#twoFaVerify');
+      v.onclick = async function(){
+        const token = (card.querySelector('#twoFaToken').value||'').trim();
+        if (token.length < 6){ toast('6 haneli kodu gir.','error'); return; }
+        v.disabled = true;
+        try {
+          const r = await api('/api/auth/2fa/enable', { method:'POST', body:{ token } });
+          const codes = (r.backupCodes||[]).map(function(c){ return '<code style="background:var(--inset);padding:2px 7px;border-radius:5px">'+esc(c)+'</code>'; }).join(' ');
+          card.querySelector('#twoFaSetup').innerHTML = '<div class="br-warn"><b>2FA açıldı.</b> Yedek kodlarını güvenli sakla (tekrar gösterilmez):<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px">'+codes+'</div></div>';
+          toast('2FA etkinleştirildi.','ok');
+        } catch(err){ toast(err.message,'error'); v.disabled = false; }
+      };
+    } catch(err){ toast(err.message,'error'); btn.disabled = false; btn.dataset.busy = ''; }
+  };
+}
+// Profil + Ayarlar ekranları ← /auth/me + gerçek aksiyonlar (change-password/2fa/delete/logout-all/invite).
+// Backend'i OLMAYAN formlar (ad/bio/e-posta düzenleme · bildirim · white-label) dürüstçe işaretlenir.
+function bindAccount(root, me){
+  const user = (me && me.user) || me || {};
+  // ===== PROFİL =====
+  const pf = root.querySelector('.screen[data-screen="profile"]');
+  if (pf){
+    const inputs = pf.querySelectorAll('.set-field input.input');
+    const parts = String(user.name||'').trim().split(/\s+/).filter(Boolean);
+    if (inputs[0]){ inputs[0].value = parts[0] || ''; }
+    if (inputs[1]){ inputs[1].value = parts.slice(1).join(' '); }
+    const bio = pf.querySelector('#bioField'); if (bio){ bio.value = ''; bio.placeholder = 'Profil düzenleme yakında — şu an kaydedilmez.'; }
+    const delBtn = pf.querySelector('.btn-danger');
+    if (delBtn && !delBtn.dataset.wired){ delBtn.dataset.wired='1'; delBtn.onclick = async function(){
+      const pw = prompt('Hesabını kalıcı silmek için parolanı gir:'); if (!pw) return;
+      if (!confirm('Hesabın ve (tek kullanıcıysan) tüm verilerin KALICI silinecek. Geri alınamaz.\n\nDevam?')) return;
+      try { await api('/api/auth/me', { method:'DELETE', body:{ password: pw } }); toast('Hesabınız silindi.','ok'); store.clear(); navigate('/login',{ replace:true }); }
+      catch(err){ toast(err.message,'error'); }
+    }; }
+    const saveBtn = pf.querySelector('.btn-ink');
+    if (saveBtn && !saveBtn.dataset.wired){ saveBtn.dataset.wired='1'; saveBtn.onclick = function(){ toast('Profil düzenleme yakında — değişiklik kaydedilmedi.','info'); }; }
+  }
+  // ===== AYARLAR =====
+  const st = root.querySelector('.screen[data-screen="settings"]');
+  if (!st) return;
+  const sub = st.querySelector('.greet .sub');
+  if (sub) sub.innerHTML = 'Güvenlik, bildirim ve ekip tercihleri · <b>'+esc(user.name||user.email||'Hesap')+(user.workspace&&user.workspace.plan?' · '+esc(user.workspace.plan):'')+'</b>';
+  const guv = st.querySelector('.vis-sub[data-sub="guvenlik"]');
+  if (guv){
+    const cards = guv.querySelectorAll('.card');
+    const emailInput = guv.querySelector('input[type="email"]'); if (emailInput){ emailInput.value = user.email||''; emailInput.readOnly = true; }
+    if (cards[0] && !cards[0].dataset.wired){ cards[0].dataset.wired='1'; const b = cards[0].querySelector('.btn-ink'); if (b) b.onclick = function(){ toast('E-posta değiştirme yakında.','info'); }; }
+    if (cards[1] && !cards[1].dataset.wired){ cards[1].dataset.wired='1';
+      const btn = cards[1].querySelector('.btn-ink');
+      if (btn) btn.onclick = async function(){
+        const pws = cards[1].querySelectorAll('input[type="password"]');
+        const cur = pws[0]&&pws[0].value, nw = pws[1]&&pws[1].value, rp = pws[2]&&pws[2].value;
+        if (!cur || !nw){ toast('Mevcut ve yeni şifre gerekli.','error'); return; }
+        if (nw !== rp){ toast('Yeni şifreler eşleşmiyor.','error'); return; }
+        btn.disabled = true;
+        try { await api('/api/auth/change-password', { method:'POST', body:{ currentPassword:cur, newPassword:nw } }); toast('Şifre güncellendi.','ok'); pws.forEach(function(p){ p.value=''; }); }
+        catch(err){ toast(err.message,'error'); } finally { btn.disabled = false; }
+      };
+    }
+    if (cards[2]) bind2fa(cards[2], user);
+    if (cards[3] && !cards[3].dataset.wired){ cards[3].dataset.wired='1';
+      cards[3].querySelectorAll('.team-row').forEach(function(r){ r.remove(); });
+      if (!cards[3].querySelector('.ses-note')) cards[3].querySelector('.card-h').insertAdjacentHTML('afterend','<div class="note2 ses-note" style="margin-top:0">Oturum listesi gizlilik için saklanmaz. Şüpheli erişimde tüm oturumları kapatabilirsin.</div>');
+      const lo = cards[3].querySelector('.btn'); if (lo) lo.onclick = function(){ document.getElementById('logoutAllBtn')?.click(); };
+    }
+  }
+  const bil = st.querySelector('.vis-sub[data-sub="bildirim"] .card');
+  if (bil && !bil.querySelector('.bil-note')) bil.insertAdjacentHTML('beforeend','<div class="note2 bil-note">Bu tercihler yakında kaydedilebilir olacak; şu an varsayılan (haftalık rapor + anomali + boost doğrulandı) e-postaları aktiftir.</div>');
+  const ekip = st.querySelector('.vis-sub[data-sub="ekip"] .card');
+  if (ekip && !ekip.dataset.wired){ ekip.dataset.wired='1';
+    const inv = ekip.querySelector('.btn-ink');
+    if (inv) inv.onclick = async function(){
+      const email = prompt('Davet edilecek e-posta adresi:'); if (!email) return;
+      try { await api('/api/auth/invite', { method:'POST', body:{ email } }); toast('Davet gönderildi.','ok'); }
+      catch(err){ toast(err.message,'error'); }
+    };
+  }
 }
 
 function renderPanelPlaceholder() {
