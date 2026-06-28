@@ -1496,181 +1496,31 @@
       .okami-onb .done .bigscore{ font-size:54px; font-weight:700; letter-spacing:-.03em; color:var(--accent); line-height:1; margin:10px 0; }
       .okami-onb .badge{ display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; border-radius:999px; padding:4px 11px; }
       .okami-onb .badge.ok{ color:var(--pos); background:var(--pos-soft); }
-      /* ===== Okami panel topnav (prototype-panel-topnav.html → #topbar altında scope'lu, yeşil) ===== */
-      #topbar.okami-topbar{
-        --ot-page:#edeff4; --ot-card:#ffffff; --ot-ink:#10131a; --ot-sub:#6b7280; --ot-faint:#9aa1ad;
-        --ot-rule:#e2e5ec; --ot-inset:#f5f6f9; --ot-hair:#eef0f4;
-        --ot-accent:#2b6a3a; --ot-accent-bright:#3f9d5a; --ot-accent-soft:#e8f2ea;
-        --ot-neg:#d2493d; --ot-shadow:0 1px 2px rgba(16,19,26,.04),0 14px 34px rgba(16,19,26,.07);
-        position:sticky; top:0; z-index:60; display:block;
-        background:color-mix(in srgb, var(--ot-page) 82%, transparent);
-        -webkit-backdrop-filter:saturate(1.4) blur(14px); backdrop-filter:saturate(1.4) blur(14px);
-        color:var(--ot-ink); border-bottom:1px solid var(--ot-rule);
-        font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-      }
-      #topbar.okami-topbar.hidden{ display:none; }
-      html[data-theme="dark"] #topbar.okami-topbar{
-        --ot-page:#0b0e16; --ot-card:#121622; --ot-ink:#eef1f8; --ot-sub:#9aa3b5; --ot-faint:#6b7488;
-        --ot-rule:rgba(255,255,255,.12); --ot-inset:rgba(255,255,255,.04); --ot-hair:rgba(255,255,255,.07);
-        --ot-accent:#3f9d5a; --ot-accent-bright:#56c074; --ot-accent-soft:rgba(63,157,90,.16);
-        --ot-neg:#ff6b6b; --ot-shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45);
-      }
-      #topbar .ot-inner{ max-width:1240px; margin:0 auto; height:64px; padding:0 26px; display:flex; align-items:center; gap:22px; }
-      #topbar .ot-brand{ display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:-.01em; font-size:16px; color:var(--ot-ink); flex-shrink:0; }
-      #topbar .ot-mk{ width:30px; height:30px; border-radius:9px; background:linear-gradient(150deg,var(--ot-accent-bright),var(--ot-accent)); display:inline-flex; align-items:center; justify-content:center; box-shadow:0 0 0 3px rgba(63,157,90,.18); }
-      #topbar .ot-mk::after{ content:""; width:11px; height:6px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg) translateY(-1px); }
-      #topbar .ot-nav{ display:flex; align-items:center; gap:4px; }
-      #topbar .ot-nav a{ color:var(--ot-sub); font-size:13.5px; font-weight:500; padding:8px 14px; border-radius:10px; transition:.15s; white-space:nowrap; }
-      #topbar .ot-nav a:hover{ color:var(--ot-ink); background:var(--ot-inset); }
-      #topbar .ot-nav a.active{ color:var(--ot-ink); background:var(--ot-inset); box-shadow:inset 0 0 0 1px var(--ot-rule); }
-      #topbar .ot-right{ margin-left:auto; display:flex; align-items:center; gap:10px; }
-      #topbar .ot-search{ display:flex; align-items:center; gap:8px; background:var(--ot-inset); border:1px solid var(--ot-rule); border-radius:11px; padding:8px 12px; min-width:190px; color:var(--ot-faint); font:inherit; font-size:13px; cursor:pointer; }
-      #topbar .ot-search:hover{ background:var(--ot-card); }
-      #topbar .ot-search kbd{ font:inherit; font-size:11px; color:var(--ot-faint); border:1px solid var(--ot-rule); border-radius:6px; padding:1px 6px; }
-      #topbar .ot-iconbtn{ position:relative; width:38px; height:38px; border-radius:11px; border:1px solid var(--ot-rule); background:var(--ot-card); color:var(--ot-sub); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
-      #topbar .ot-iconbtn:hover{ background:var(--ot-inset); color:var(--ot-ink); }
-      #topbar .ot-dd-wrap{ position:relative; }
-      #topbar .ot-dd{ position:absolute; top:48px; right:0; width:280px; background:var(--ot-card); color:var(--ot-ink); border:1px solid var(--ot-rule); border-radius:14px; box-shadow:var(--ot-shadow); padding:10px; display:none; z-index:75; text-align:left; }
-      #topbar .ot-dd.open{ display:block; }
-      #topbar .ot-dd-h{ padding:4px 6px 10px; } #topbar .ot-dd-h b{ font-size:13px; }
-      #topbar .ot-notif-empty{ font-size:12.5px; color:var(--ot-faint); padding:14px 6px; text-align:center; }
-      #topbar .ot-profile{ position:relative; display:flex; align-items:center; gap:9px; padding:5px 9px 5px 6px; border-radius:999px; cursor:pointer; }
-      #topbar .ot-profile:hover{ background:var(--ot-inset); }
-      #topbar .ot-av{ width:30px; height:30px; border-radius:50%; background:linear-gradient(140deg,#3f9d5a,#1f6f3a); color:#fff; font-weight:700; font-size:12px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
-      #topbar .ot-who{ line-height:1.15; } #topbar .ot-who b{ font-size:12.5px; font-weight:650; color:var(--ot-ink); display:block; } #topbar .ot-who span{ font-size:11px; color:var(--ot-sub); }
-      #topbar .ot-cv{ color:var(--ot-sub); }
-      #topbar .ot-pmenu{ position:absolute; top:52px; right:0; width:214px; background:var(--ot-card); color:var(--ot-ink); border:1px solid var(--ot-rule); border-radius:14px; box-shadow:var(--ot-shadow); padding:7px; display:none; z-index:75; }
-      #topbar .ot-pmenu.open{ display:block; }
-      #topbar .ot-pmenu a{ display:flex; align-items:center; gap:10px; padding:9px 11px; border-radius:9px; font-size:13px; color:var(--ot-ink); cursor:pointer; }
-      #topbar .ot-pmenu a svg{ width:16px; height:16px; flex:0 0 16px; stroke-linecap:round; stroke-linejoin:round; }
-      #topbar .ot-pmenu a:hover{ background:var(--ot-inset); }
-      #topbar .ot-pmenu .ot-sep{ height:1px; background:var(--ot-hair); margin:6px 4px; }
-      #topbar .ot-pmenu a.ot-danger{ color:var(--ot-neg); }
-      @media(max-width:980px){ #topbar .ot-nav, #topbar .ot-search, #topbar .ot-who{ display:none; } }
-
-      /* ===== Okami panel · dashboard portföy (prototip portfolio ekranı, .okami-pf scope, yeşil) ===== */
-      .okami-pf{
-        --pf-card:#ffffff; --pf-ink:#10131a; --pf-sub:#6b7280; --pf-faint:#9aa1ad; --pf-hair:#eef0f4; --pf-inset:#f5f6f9;
-        --pf-accent:#2b6a3a; --pf-accent-bright:#3f9d5a; --pf-pos:#1e8e5a; --pf-pos-soft:#e8f2ea; --pf-neg:#d2493d; --pf-warn:#9a6a08; --pf-warn-soft:#f7eed6;
-      }
-      html[data-theme="dark"] .okami-pf{
-        --pf-card:#121622; --pf-ink:#eef1f8; --pf-sub:#9aa3b5; --pf-faint:#6b7488; --pf-hair:rgba(255,255,255,.08); --pf-inset:rgba(255,255,255,.04);
-        --pf-accent:#3f9d5a; --pf-accent-bright:#56c074; --pf-pos:#4ade80; --pf-pos-soft:rgba(74,222,128,.14); --pf-neg:#ff6b6b; --pf-warn:#e0a13a; --pf-warn-soft:rgba(224,161,58,.14);
-      }
-      .okami-pf .pf-psum{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:22px; }
-      @media(max-width:880px){ .okami-pf .pf-psum{ grid-template-columns:repeat(2,1fr); } }
-      .okami-pf .pf-kpi{ background:var(--pf-card); border:1px solid var(--pf-hair); border-radius:16px; padding:16px 18px; }
-      .okami-pf .pf-kpi.is-loading{ opacity:.5; }
-      .okami-pf .pf-kpi-lbl{ font-size:12px; color:var(--pf-sub); font-weight:600; }
-      .okami-pf .pf-kpi-num{ font-size:28px; font-weight:700; letter-spacing:-.02em; margin:8px 0 4px; color:var(--pf-ink); font-variant-numeric:tabular-nums; }
-      .okami-pf .pf-kpi-num.accent{ color:var(--pf-accent-bright); }
-      .okami-pf .pf-kpi-foot{ font-size:11.5px; color:var(--pf-faint); }
-      .okami-pf .pf-tablecard{ background:var(--pf-card); border:1px solid var(--pf-hair); border-radius:18px; padding:4px 6px; overflow-x:auto; }
-      .okami-pf .pf-table{ width:100%; border-collapse:collapse; font-size:13.5px; }
-      .okami-pf .pf-table th{ text-align:left; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--pf-faint); font-weight:600; padding:12px 14px; border-bottom:1px solid var(--pf-hair); white-space:nowrap; }
-      .okami-pf .pf-table td{ padding:12px 14px; border-bottom:1px solid var(--pf-hair); color:var(--pf-ink); }
-      .okami-pf .pf-table tbody tr:last-child td{ border-bottom:0; }
-      .okami-pf .pf-table tbody tr:hover td{ background:var(--pf-inset); }
-      .okami-pf .pf-qcell{ display:flex; align-items:center; gap:11px; }
-      .okami-pf .pf-qi{ width:34px; height:34px; border-radius:9px; background:var(--pf-inset); display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; color:var(--pf-accent-bright); flex-shrink:0; }
-      .okami-pf .pf-qn b{ font-size:13.5px; color:var(--pf-ink); display:block; } .okami-pf .pf-qn span{ font-size:11.5px; color:var(--pf-sub); }
-      .okami-pf .pf-vis{ font-size:15px; font-weight:700; color:var(--pf-ink); }
-      .okami-pf .pf-delta.up{ color:var(--pf-pos); font-weight:600; } .okami-pf .pf-delta.down{ color:var(--pf-neg); font-weight:600; } .okami-pf .pf-delta.flat{ color:var(--pf-faint); }
-      .okami-pf .pf-muted{ color:var(--pf-faint); white-space:nowrap; }
-      .okami-pf .pf-badge{ display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; border-radius:999px; padding:3px 9px; white-space:nowrap; }
-      .okami-pf .pf-badge.ok{ color:var(--pf-pos); background:var(--pf-pos-soft); } .okami-pf .pf-badge.warn{ color:var(--pf-warn); background:var(--pf-warn-soft); } .okami-pf .pf-badge.no{ color:var(--pf-faint); background:var(--pf-inset); }
-      .okami-pf .pf-open{ color:var(--pf-accent-bright); font-weight:600; white-space:nowrap; }
-      /* dashboard hero → prototip koyu hero */
-      .okami-pf .dashboard-hero{ background:linear-gradient(160deg,#0a0f1f,#141d35); border:0; color:#eef1f8; }
-      .okami-pf .dashboard-hero .dashboard-eyebrow{ color:#9aa6c4; }
-      .okami-pf .dashboard-hero .dashboard-eyebrow span{ background:var(--pf-accent-bright); }
-      .okami-pf .dashboard-hero .dashboard-title{ color:#fff; }
-      .okami-pf .dashboard-hero .dashboard-lead{ color:#aab4c8; }
-      .okami-pf .dashboard-hero .dbtn:not(.dbtn-solid){ background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.18); color:#eef1f8; }
-      .okami-pf .dashboard-hero .dbtn:not(.dbtn-solid):hover{ background:rgba(255,255,255,.14); }
-      /* tenant detay hero → prototip koyu hero */
-      .th-dark{ background:linear-gradient(160deg,#0a0f1f,#141d35); border-radius:22px; padding:26px 30px !important; margin-bottom:6px; }
-      .th-dark .display{ color:#fff !important; }
-      .th-dark .num{ color:#fff !important; }
-      .th-dark .num.pos{ color:#4ade80 !important; } .th-dark .num.neg{ color:#ff6b6b !important; }
-      .th-dark .eyebrow, .th-dark .eyebrow.label{ color:#9aa6c4 !important; }
-      .th-dark .eyebrow .mk{ background:#3f9d5a; }
-      .th-dark .l-hero-stat{ border-left-color:rgba(255,255,255,.14) !important; }
-      .th-dark a{ color:#aab4c8; } .th-dark a:hover{ color:#fff; }
-      .th-dark .btn:not(.btn-solid){ background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.18); color:#eef1f8; }
-      .th-dark .btn:not(.btn-solid):hover{ background:rgba(255,255,255,.14); }
-      /* dashboard overview — öne çıkan site donut kartı (prototip Görünürlük Skoru) */
-      .okami-pf .pf-overview{ background:var(--pf-card); border:1px solid var(--pf-hair); border-radius:18px; padding:20px 22px; margin-bottom:22px; }
-      .okami-pf .pf-ov-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
-      .okami-pf .pf-ov-kicker{ font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--pf-faint); font-weight:600; }
-      .okami-pf .pf-ov-title{ font-size:20px; font-weight:700; color:var(--pf-ink); margin:2px 0 0; letter-spacing:-.02em; }
-      .okami-pf .pf-ov-body{ display:flex; align-items:center; gap:28px; margin-top:16px; flex-wrap:wrap; }
-      .okami-pf .pf-donut{ position:relative; width:116px; height:116px; flex-shrink:0; }
-      .okami-pf .pf-donut-c{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
-      .okami-pf .pf-donut-c strong{ font-size:26px; font-weight:700; color:var(--pf-ink); line-height:1; }
-      .okami-pf .pf-donut-c span{ font-size:11px; color:var(--pf-faint); margin-top:2px; }
-      .okami-pf .pf-ov-stats{ flex:1; min-width:200px; }
-      .okami-pf .pf-ov-row{ display:flex; align-items:center; gap:9px; font-size:13.5px; color:var(--pf-sub); padding:8px 0; border-bottom:1px solid var(--pf-hair); }
-      .okami-pf .pf-ov-row:last-child{ border-bottom:0; }
-      .okami-pf .pf-ov-row b{ margin-left:auto; color:var(--pf-ink); font-weight:700; }
-      .okami-pf .pf-ov-row .d{ width:8px; height:8px; border-radius:50%; background:var(--pf-accent-bright); flex-shrink:0; } .okami-pf .pf-ov-row .d.prev{ background:var(--pf-faint); } .okami-pf .pf-ov-row .d.tgt{ background:var(--pf-ink); }
-      .okami-pf .pf-ov-grid{ display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:22px; }
-      @media(max-width:880px){ .okami-pf .pf-ov-grid{ grid-template-columns:1fr; } }
-      .okami-pf .pf-ov-grid .pf-overview{ margin-bottom:0; }
-      .okami-pf .pf-actions{ margin-top:14px; display:flex; flex-direction:column; }
-      .okami-pf .pf-action{ display:flex; align-items:flex-start; gap:11px; padding:11px 2px; border-bottom:1px solid var(--pf-hair); }
-      .okami-pf .pf-action:last-child{ border-bottom:0; }
-      .okami-pf .pf-action-check{ width:20px; height:20px; border-radius:6px; border:1.5px solid var(--pf-hair); flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; color:#fff; margin-top:1px; }
-      .okami-pf .pf-action.is-done .pf-action-check{ background:var(--pf-accent-bright); border-color:var(--pf-accent-bright); }
-      .okami-pf .pf-action.is-done .pf-action-title{ text-decoration:line-through; color:var(--pf-faint); }
-      .okami-pf .pf-action-title{ font-size:13.5px; font-weight:600; color:var(--pf-ink); }
-      .okami-pf .pf-action-badges{ display:flex; gap:6px; margin-top:5px; flex-wrap:wrap; }
-      .okami-pf .pf-action-badge{ font-size:10.5px; font-weight:600; color:var(--pf-sub); background:var(--pf-inset); border-radius:999px; padding:2px 8px; }
-      .okami-pf .pf-actions-empty{ font-size:12.5px; color:var(--pf-faint); padding:16px 2px; }
-      .okami-pf .pf-chart{ background:var(--pf-card); border:1px solid var(--pf-hair); border-radius:18px; padding:18px 20px; margin-bottom:18px; }
-      .okami-pf .pf-chart-head{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:8px; }
-      .okami-pf .pf-chart-big{ font-size:28px; font-weight:700; color:var(--pf-ink); letter-spacing:-.02em; margin-top:4px; }
-      .okami-pf .pf-chart-svg{ width:100%; height:180px; display:block; }
-      /* overview ana 2-kolon (prototip: SOL geniş=grafik, SAĞ dar=donut+aksiyon) */
-      .okami-pf .pf-ov-main{ display:grid; grid-template-columns:1.3fr .7fr; gap:18px; margin-bottom:22px; align-items:start; }
-      @media(max-width:980px){ .okami-pf .pf-ov-main{ grid-template-columns:1fr; } }
-      .okami-pf .pf-ov-right{ display:flex; flex-direction:column; gap:18px; }
-      .okami-pf .pf-ov-main .pf-overview{ margin-bottom:0; }
-      .okami-pf .pf-ov-main .pf-chart{ margin-bottom:0; }
-      .okami-pf .pf-ov-main .pf-ov-body{ flex-direction:column; align-items:flex-start; gap:18px; }
     </style>
   </head>
   <body class="min-h-screen font-sans antialiased">
     <!-- Üst bar -->
-    <header id="topbar" class="hidden okami-topbar">
-      <div class="ot-inner">
-        <a href="/dashboard" class="ot-brand"><span class="ot-mk"></span>Okami</a>
-        <nav class="ot-nav" aria-label="Panel navigasyonu">
+    <header id="topbar" class="hidden appbar">
+      <div class="terminal-nav mx-auto flex items-center">
+        <a href="/dashboard" class="terminal-brand">
+          <span class="terminal-brand-mark" aria-hidden="true"></span>
+          <span class="terminal-brand-name">GEO SaaS</span>
+          <span class="terminal-brand-tag">panel</span>
+        </a>
+        <nav class="terminal-links" aria-label="Panel navigasyonu">
           <a href="/dashboard">Siteleriniz</a>
           <a href="/rehber">Rehber</a>
           <a id="adminNav" href="/admin" class="hidden">Yönetim</a>
+          <a id="billingNav" href="/billing">Billing</a>
+          <a id="profileNav" href="/profil">Profil</a>
         </nav>
-        <div class="ot-right">
-          <button type="button" class="ot-search" id="otSearch" title="Ara"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span style="flex:1;text-align:left">Ara…</span><kbd>⌘K</kbd></button>
+        <div class="terminal-actions">
           <span id="planBadge"></span>
-          <button type="button" class="theme-toggle ot-iconbtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☀</span></button>
-          <div class="ot-dd-wrap">
-            <button class="ot-iconbtn" id="bellBtn" type="button" title="Bildirimler"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
-            <div class="ot-dd" id="notifDD"><div class="ot-dd-h"><b>Bildirimler</b></div><div class="ot-notif-empty">Henüz bildirim yok.</div></div>
-          </div>
-          <div class="ot-profile" id="profileBtn">
-            <span class="ot-av" id="profileAv">··</span>
-            <span class="ot-who"><b id="profileName">Hesabım</b><span id="profileRole"></span></span>
-            <svg class="ot-cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-            <div class="ot-pmenu" id="pmenu">
-              <a href="/profil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> Profil</a>
-              <a id="billingNav" href="/billing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg> Faturalandırma</a>
-              <a href="/rehber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/></svg> Rehber</a>
-              <div class="ot-sep"></div>
-              <a id="logoutAllBtn" class="ot-danger" title="Tüm cihazlardaki oturumları kapatır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Tüm oturumlar</a>
-              <a id="logoutBtn" class="ot-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Çıkış yap</a>
-            </div>
-          </div>
+          <button type="button" class="theme-toggle terminal-icon-btn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir">
+            <span data-theme-icon>☀</span>
+          </button>
+          <button id="logoutAllBtn" class="terminal-logout" title="Tüm cihazlardaki oturumları kapatır (token sızdıysa)">Tüm oturumlar</button>
+          <button id="logoutBtn" class="terminal-logout">Çıkış</button>
         </div>
       </div>
     </header>

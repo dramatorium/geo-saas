@@ -262,7 +262,6 @@ function chrome(show) {
   $('#adminNav')?.classList.toggle('hidden', store.role !== 'ADMIN');
   // Admin sınırsızdır; billing menüsü gösterilmez.
   $('#billingNav')?.classList.toggle('hidden', store.role === 'ADMIN');
-  if (show) refreshProfile();
 }
 
 function routeParams() {
@@ -1359,7 +1358,7 @@ async function renderVerifyEmail() {
 async function renderDashboard() {
   chrome(true); refreshPlan();
   view().innerHTML = `
-    <div class="dashboard-page okami-pf">
+    <div class="dashboard-page">
       <section class="dashboard-hero">
         <div class="dashboard-hero-copy">
           <div class="dashboard-eyebrow"><span></span>GEO çalışma alanı</div>
@@ -1374,10 +1373,8 @@ async function renderDashboard() {
         </div>
       </section>
 
-      <div id="primaryOverview"></div>
-
-      <div id="portfolioSummary" class="pf-psum" aria-live="polite">
-        ${Array.from({ length: 4 }, () => '<div class="pf-kpi is-loading"><div class="pf-kpi-lbl">—</div><div class="pf-kpi-num">·</div></div>').join('')}
+      <div id="portfolioSummary" class="dashboard-metric-grid" aria-live="polite">
+        ${Array.from({ length: 4 }, () => '<div class="dashboard-metric is-loading"><span></span><strong></strong><small></small></div>').join('')}
       </div>
 
       <details id="onboardingPanel" class="dashboard-onboarding" ${onboardingWizard.step > 1 ? 'open' : ''}>
@@ -2520,14 +2517,6 @@ async function loadTenants() {
     if (!el) return;
     const summary = $('#portfolioSummary');
     if (summary) summary.innerHTML = portfolioSummaryHtml(tenants);
-    const ov = $('#primaryOverview');
-    if (ov) {
-      if (tenants.length) {
-        const primary = tenants.find((t) => typeof t.score === 'number') || tenants[0];
-        ov.innerHTML = primaryOverviewHtml(primary);
-        loadOverviewActions(primary.slug || primary.id);
-      } else { ov.innerHTML = ''; }
-    }
     if (!tenants.length) {
       el.innerHTML = `
         <div class="dashboard-empty">
@@ -2539,7 +2528,7 @@ async function loadTenants() {
       el.querySelector('[data-empty-add-site]').onclick = () => $('#openOnboardingBtn')?.click();
       return;
     }
-    el.innerHTML = `<div class="pf-tablecard"><table class="pf-table"><thead><tr><th>Site</th><th>Görünürlük</th><th>Değişim</th><th>Uyarı</th><th>Son tarama</th><th>Deploy</th><th></th></tr></thead><tbody>${tenants.map(portfolioRow).join('')}</tbody></table></div>`;
+    el.innerHTML = `<div class="site-grid">${tenants.map(portfolioCard).join('')}</div>`;
   } catch (err) {
     const el = $('#tenantList'); if (el) el.innerHTML = `<div class="text-red-300 text-sm">${esc(err.message)}</div>`;
   }
@@ -2563,10 +2552,13 @@ function portfolioSummaryHtml(tenants = []) {
     { label: 'Aksiyon bekleyen', value: attention, note: latestScan ? `Son tarama ${timeAgo(latestScan)}` : 'Uyarı ve kurulumlar', tone: attention ? 'warning' : 'positive' },
   ];
   return metrics.map((metric) => `
-    <div class="pf-kpi">
-      <div class="pf-kpi-lbl">${esc(metric.label)}</div>
-      <div class="pf-kpi-num${metric.tone === 'accent' ? ' accent' : ''}">${esc(metric.value)}</div>
-      <div class="pf-kpi-foot">${esc(metric.note)}</div>
+    <div class="dashboard-metric metric-${metric.tone}">
+      <div class="dashboard-metric-top">
+        <span>${esc(metric.label)}</span>
+        <i aria-hidden="true"></i>
+      </div>
+      <strong>${esc(metric.value)}</strong>
+      <small>${esc(metric.note)}</small>
     </div>`).join('');
 }
 
@@ -2690,117 +2682,6 @@ function pollTenants() {
 }
 
 // Ajans portföy kartı (#6): skor + karşılaştırılabilir trend + son tarama + alarm rozetleri.
-// Dashboard öne-çıkan-site overview kartı (prototip "Görünürlük Skoru" donut). tenant-list verisinden.
-function primaryOverviewHtml(t) {
-  const score = typeof t.score === 'number' ? Math.round(Math.max(0, Math.min(100, t.score))) : null;
-  if (score === null) return '';
-  const name = t.name || domainLabel(t.url) || 'Site';
-  const tenantKey = encodeURIComponent(t.slug || t.id);
-  const delta = typeof t.comparableDelta === 'number' ? Math.round(t.comparableDelta) : null;
-  const openAlerts = (t.deployNeeded ? 1 : 0) + (t.driftWarning ? 1 : 0) + (t.hasAlert ? 1 : 0);
-  const C = 2 * Math.PI * 50;
-  return `<div class="pf-ov-main"><div class="pf-ov-left"><div id="ovChart"></div></div><div class="pf-ov-right"><div class="pf-overview">
-    <div class="pf-ov-head">
-      <div><div class="pf-ov-kicker">Öne çıkan site</div><h2 class="pf-ov-title">${esc(name)}</h2></div>
-      <a href="/tenant/${tenantKey}" class="pf-open">Detay →</a>
-    </div>
-    <div class="pf-ov-body">
-      <div class="pf-donut">
-        <svg viewBox="0 0 120 120" width="116" height="116" aria-hidden="true">
-          <circle cx="60" cy="60" r="50" fill="none" stroke="var(--pf-hair)" stroke-width="12"/>
-          <circle cx="60" cy="60" r="50" fill="none" stroke="var(--pf-accent-bright)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - score / 100)).toFixed(1)}" transform="rotate(-90 60 60)"/>
-        </svg>
-        <div class="pf-donut-c"><strong>%${score}</strong><span>görünürlük</span></div>
-      </div>
-      <div class="pf-ov-stats">
-        <div class="pf-ov-row"><span class="d"></span> Bu dönem <b>%${score}</b></div>
-        ${delta !== null ? `<div class="pf-ov-row"><span class="d prev"></span> Önceki ölçüme göre <b style="color:${delta > 0 ? 'var(--pf-pos)' : delta < 0 ? 'var(--pf-neg)' : 'var(--pf-faint)'}">${delta > 0 ? '+' : ''}${delta}</b></div>` : ''}
-        <div class="pf-ov-row"><span class="d tgt"></span> Açık aksiyon <b>${openAlerts}</b></div>
-      </div>
-    </div>
-    </div>
-    <div class="pf-overview">
-      <div class="pf-ov-head"><div><div class="pf-ov-kicker">Öncelikli aksiyonlar</div><h2 class="pf-ov-title">Skoru yükseltecek işler</h2></div><a href="/tenant/${tenantKey}" class="pf-open">Tümü →</a></div>
-      <div id="ovActionsBody" class="pf-actions"><div class="pf-actions-empty">Yükleniyor…</div></div>
-    </div>
-  </div></div>`;
-}
-
-// Overview alan grafiği (prototip "AI Görünürlük Aktivitesi") — timeline.weeks[].clientScore'dan.
-function overviewChartHtml(timeline) {
-  const weeks = Array.isArray(timeline?.weeks) ? timeline.weeks : [];
-  const pts = weeks.map((w) => (typeof w.clientScore === 'number' ? w.clientScore : null)).filter((v) => v !== null);
-  if (pts.length < 2) return '';
-  const W = 720, H = 180, pad = 10;
-  const xs = (i) => pad + (i / (pts.length - 1)) * (W - 2 * pad);
-  const ys = (v) => H - pad - (Math.max(0, Math.min(100, v)) / 100) * (H - 2 * pad);
-  const line = pts.map((v, i) => `${i === 0 ? 'M' : 'L'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
-  const area = `${line} L${xs(pts.length - 1).toFixed(1)},${(H - pad).toFixed(1)} L${xs(0).toFixed(1)},${(H - pad).toFixed(1)} Z`;
-  const latest = Math.round(pts[pts.length - 1]);
-  return `<div class="pf-chart">
-    <div class="pf-chart-head"><div><div class="pf-ov-kicker">AI Görünürlük Aktivitesi</div><div class="pf-chart-big">%${latest}</div></div></div>
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="pf-chart-svg" aria-hidden="true">
-      <defs><linearGradient id="pfag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--pf-accent-bright)" stop-opacity=".26"/><stop offset="1" stop-color="var(--pf-accent-bright)" stop-opacity="0"/></linearGradient></defs>
-      <path d="${area}" fill="url(#pfag)"/>
-      <path d="${line}" fill="none" stroke="var(--pf-accent-bright)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-    </svg>
-  </div>`;
-}
-
-// Overview aksiyon listesi (prototip Öncelikli Aksiyonlar) — koçluk aksiyonları, kompakt.
-function overviewActionsHtml(coaching) {
-  const actions = (coaching?.actions || []).slice();
-  if (!actions.length) return '<div class="pf-actions-empty">Şu an açık aksiyon yok.</div>';
-  actions.sort((a, b) => ((a.done ? 1 : 0) - (b.done ? 1 : 0)) || (taskPriorityMeta(a).rank - taskPriorityMeta(b).rank));
-  const impactWord = (p) => (p === 'high' ? 'yüksek' : p === 'medium' ? 'orta' : 'düşük');
-  const effortWord = (e) => (e === 'high' ? 'yüksek' : e === 'low' ? 'düşük' : 'orta');
-  return actions.slice(0, 4).map((a) => `<div class="pf-action${a.done ? ' is-done' : ''}">
-    <span class="pf-action-check">${a.done ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' : ''}</span>
-    <div class="pf-action-body"><div class="pf-action-title">${esc(a.title)}</div><div class="pf-action-badges"><span class="pf-action-badge">Etki: ${impactWord(a.priority)}</span><span class="pf-action-badge">Efor: ${effortWord(a.effort)}</span></div></div>
-  </div>`).join('');
-}
-
-async function loadOverviewActions(id) {
-  const actBody = $('#ovActionsBody'); const chart = $('#ovChart');
-  if (!id) return;
-  try {
-    const ins = await api('/api/v1/insights/' + encodeURIComponent(id));
-    if (actBody) actBody.innerHTML = overviewActionsHtml(ins?.coaching);
-    if (chart) chart.innerHTML = overviewChartHtml(ins?.timeline);
-  } catch {
-    if (actBody) actBody.innerHTML = '<div class="pf-actions-empty">Aksiyonlar yüklenemedi.</div>';
-  }
-}
-
-// Portföy tablo satırı (prototip portfolio ekranı). portfolioCard yerine loadTenants bunu kullanır.
-function portfolioRow(t) {
-  const numericScore = typeof t.score === 'number' ? Math.max(0, Math.min(100, Math.round(t.score))) : null;
-  const score = numericScore === null ? '—' : `%${numericScore}`;
-  const delta = typeof t.comparableDelta === 'number' ? Math.round(t.comparableDelta) : null;
-  const deltaHtml = delta === null ? '<span class="pf-muted">—</span>'
-    : delta > 0 ? `<span class="pf-delta up">▲ ${delta}</span>`
-    : delta < 0 ? `<span class="pf-delta down">▼ ${Math.abs(delta)}</span>`
-    : '<span class="pf-delta flat">→ 0</span>';
-  const alertCount = (t.deployNeeded ? 1 : 0) + (t.driftWarning ? 1 : 0) + (t.hasAlert ? 1 : 0);
-  const alertHtml = alertCount ? `<span class="pf-badge warn">${alertCount}</span>` : '<span class="pf-muted">—</span>';
-  const deployHtml = t.deployNeeded ? '<span class="pf-badge no">Beklemede</span>'
-    : numericScore === null ? '<span class="pf-badge no">Tarama bekliyor</span>'
-    : '<span class="pf-badge ok">Canlı</span>';
-  const name = t.name || domainLabel(t.url) || 'İsimsiz site';
-  const initial = (name.trim().slice(0, 2) || 'G').toLocaleUpperCase('tr-TR');
-  const tenantKey = encodeURIComponent(t.slug || t.id);
-  const lastScan = t.lastScanAt ? timeAgo(new Date(t.lastScanAt).getTime()) : '—';
-  return `<tr>
-    <td><a href="/tenant/${tenantKey}" class="pf-qcell"><span class="pf-qi">${esc(initial)}</span><span class="pf-qn"><b>${esc(name)}</b><span>${esc(domainLabel(t.url))}</span></span></a></td>
-    <td><span class="pf-vis">${score}</span></td>
-    <td>${deltaHtml}</td>
-    <td>${alertHtml}</td>
-    <td class="pf-muted">${esc(lastScan)}</td>
-    <td>${deployHtml}</td>
-    <td><a href="/tenant/${tenantKey}" class="pf-open">Aç →</a></td>
-  </tr>`;
-}
-
 function portfolioCard(t) {
   const numericScore = typeof t.score === 'number' ? Math.max(0, Math.min(100, Math.round(t.score))) : null;
   const score = numericScore === null ? '—' : `%${numericScore}`;
@@ -3531,7 +3412,7 @@ async function renderTenant(id) {
   view().innerHTML = `
     <div class="tenant-page">
       <a href="/dashboard" class="tenant-back"><span aria-hidden="true">←</span> Tüm siteler</a>
-      <section class="th-dark" style="padding:26px 30px;">
+      <section style="padding:6px 0 22px;">
         <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:44px;align-items:end;" class="l-hero-grid">
           <div>
             <div class="eyebrow label"><span class="mk"></span>Site çalışma alanı</div>
@@ -3550,7 +3431,7 @@ async function renderTenant(id) {
               <div class="num" style="font-size:clamp(50px,8vw,76px);line-height:.82;">${pct(visibilityScore)}</div>
               ${competitorGap !== null ? `<div class="num ${competitorGap >= 0 ? 'pos' : 'neg'}" style="font-size:16px;margin-bottom:10px;">${competitorGap >= 0 ? '+' : ''}${competitorGap}</div>` : ''}
             </div>
-            <div style="color:var(--sub);font-size:13px;margin-top:8px;">${competitorGap === null ? 'İlk karşılaştırma bekleniyor.' : `Rakip ortalamasına göre <span style="color:#fff;font-weight:600;">${competitorGap >= 0 ? '+' : ''}${competitorGap} puan</span> ${competitorGap >= 0 ? 'önde' : 'geride'}.`}</div>
+            <div style="color:var(--sub);font-size:13px;margin-top:8px;">${competitorGap === null ? 'İlk karşılaştırma bekleniyor.' : `Rakip ortalamasına göre <span style="color:var(--ink);font-weight:600;">${competitorGap >= 0 ? '+' : ''}${competitorGap} puan</span> ${competitorGap >= 0 ? 'önde' : 'geride'}.`}</div>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:28px;">
@@ -6099,29 +5980,6 @@ $('#logoutAllBtn').onclick = async () => {
   }
   store.clear(); navigate('/login', { replace: true });
 };
-
-// Topnav: profil bilgisi (avatar/ad/rol) + profil/bildirim menüsü aç-kapa.
-let _profileLoaded = false;
-async function refreshProfile() {
-  if ($('#profileRole')) $('#profileRole').textContent = store.role || '';
-  if (_profileLoaded) return;
-  _profileLoaded = true;
-  try {
-    const me = await api('/api/auth/me');
-    const nm = me?.name || (me?.email ? me.email.split('@')[0] : '');
-    if (nm) {
-      if ($('#profileName')) $('#profileName').textContent = nm;
-      if ($('#profileAv')) $('#profileAv').textContent = (nm.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('') || nm[0] || '·').toUpperCase();
-    }
-    if ($('#profileRole')) $('#profileRole').textContent = me?.role || store.role || '';
-  } catch { _profileLoaded = false; }
-}
-(function () {
-  const prof = $('#profileBtn'), pmenu = $('#pmenu'), bell = $('#bellBtn'), notif = $('#notifDD');
-  prof?.addEventListener('click', (e) => { if (e.target.closest('a')) return; e.stopPropagation(); pmenu?.classList.toggle('open'); notif?.classList.remove('open'); });
-  bell?.addEventListener('click', (e) => { e.stopPropagation(); notif?.classList.toggle('open'); pmenu?.classList.remove('open'); });
-  document.addEventListener('click', () => { pmenu?.classList.remove('open'); notif?.classList.remove('open'); });
-})();
 applyTheme(themeStore.value);
 bindThemeControls();
 normalizeLegacyRoute();
