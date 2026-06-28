@@ -6747,8 +6747,8 @@ function renderOverview(){
         <button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> Search Console bağla</button>
       </div>
       <div class="card span2">
-        <div class="card-h"><div><div class="t">Teknik SEO Sağlığı</div><div class="s">Son tarama: bugün · 42 sayfa</div></div><span class="badge ok"><span class="pt"></span>78/100</span></div>
-        <div class="bento">
+        <div class="card-h"><div><div class="t">Teknik SEO Sağlığı</div><div class="s" id="seoTechMeta">Teknik tarama bulguları</div></div><span class="badge ok" id="seoTechScore" style="display:none"><span class="pt"></span></span></div>
+        <div class="bento" id="seoBento">
           <div class="seo-item"><span class="si ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="sb"><div class="st">Başlık & Meta etiketleri</div><div class="sd">Tüm sayfalarda mevcut ve benzersiz</div></div></div>
           <div class="seo-item"><span class="si ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="sb"><div class="st">JSON-LD Schema</div><div class="sd">Organization + LocalBusiness + FAQ canlı</div></div></div>
           <div class="seo-item"><span class="si warn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><div class="sb"><div class="st">Sayfa Hızı</div><div class="sd">LCP 3.4s — mobilde yavaş</div><span class="sfix">Düzelt →</span></div></div>
@@ -6761,7 +6761,7 @@ function renderOverview(){
         <div class="card-h"><div><div class="t">SERP Sıralaması · Google</div><div class="s">Takip edilen anahtar kelimeler</div></div><span class="seeall">Tümü</span></div>
         <table>
           <thead><tr><th>Sorgu</th><th>Pozisyon</th><th class="right-num">30 günlük</th></tr></thead>
-          <tbody>
+          <tbody id="seoSerp">
             <tr><td><b>yapı market istanbul</b></td><td>#3</td><td class="right-num"><span class="delta up" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span></td></tr>
             <tr><td><b>laminat parke</b></td><td>#8</td><td class="right-num"><span class="delta down" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>1</span></td></tr>
             <tr><td><b>boya bayi</b></td><td>#5</td><td class="right-num"><span class="delta up" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>1</span></td></tr>
@@ -6771,7 +6771,7 @@ function renderOverview(){
       </div>
 
        </div>
-       <div class="vis-sub" data-sub="otorite" hidden>
+       <div class="vis-sub" data-sub="otorite" id="seoOtorite" hidden>
       <div class="card">
         <div class="card-h"><div><div class="t">Entity / Otorite Hazırlığı</div><div class="s">AI seni bir "varlık" olarak tanıdıkça daha güvenilir alıntılar: sameAs kapsamı + konum + Wikidata</div></div><div style="font-size:24px; font-weight:700; letter-spacing:-.02em"><span style="color:var(--neg)">32</span><span style="font-size:14px; color:var(--faint)">/100</span></div></div>
         <div style="font-size:12.5px; color:var(--warn); margin-bottom:14px">Wikidata kaydı yok — otorite çıpası fırsatı</div>
@@ -7446,6 +7446,8 @@ async function wireOverviewData(){
   bindActions(root, ins);
   bindCompetitors(root, ins);
   bindPortfolio(root, tenants);
+  // ── SEO ekranı (ağır 5 uç → arka planda, overview'i bloklamaz)
+  bindSeo(root, tid);
 }
 
 // Motor rozet rengi/harfi — id'ye dayanıklı (substring eşleşmesi); bilinmeyen → nötr.
@@ -7791,6 +7793,87 @@ function bindCompetitors(root, ins){
       });
     });
     beat.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="5" style="color:var(--faint);padding:12px 2px">Rakibin seni geçtiği prompt tespit edilmedi.</td></tr>';
+  }
+}
+
+// SEO ekranı ← serp-rank + technical-crawl + entity-audit + robots-audit + directory-presence.
+// Async, kendi fetch'li, fire-and-forget (overview yükünü bloklamaz). Sahte yok → veri yoksa boş-durum.
+async function bindSeo(root, tid){
+  if (!root.querySelector('#seoBento') && !root.querySelector('#seoOtorite')) return;
+  const get = async (p) => { try { return await api('/api/v1/insights/'+encodeURIComponent(tid)+'/'+p); } catch { return null; } };
+  const [serp, crawl, entity, robots, dir] = await Promise.all([
+    get('serp-rank'), get('technical-crawl'), get('entity-audit'), get('robots-audit'), get('directory-presence'),
+  ]);
+  const WARN = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
+  const OK = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>';
+  // ── Teknik bento ← technical-crawl latest
+  const bento = root.querySelector('#seoBento');
+  if (bento){
+    const L = crawl && crawl.latest;
+    if (L){
+      const item = function(ok, title, desc){ return '<div class="seo-item"><span class="si '+(ok?'ok':'warn')+'">'+(ok?OK:WARN)+'</span><div class="sb"><div class="st">'+esc(title)+'</div><div class="sd">'+esc(desc)+'</div></div></div>'; };
+      const nb = Array.isArray(L.brokenLinks)?L.brokenLinks.length:0;
+      const nr = Array.isArray(L.redirectChains)?L.redirectChains.length:0;
+      const nd = Array.isArray(L.duplicates)?L.duplicates.length:0;
+      bento.innerHTML = item(true, 'Taranan sayfa', (L.pagesCrawled||L.linksChecked||0)+' sayfa tarandı')
+        + item(nb===0, 'Kırık linkler', nb===0?'Kırık link yok':nb+' kırık link bulundu')
+        + item(nr===0, 'Yönlendirme zincirleri', nr===0?'Zincirleme yönlendirme yok':nr+' zincir bulundu')
+        + item(nd===0, 'Yinelenen içerik', nd===0?'Yinelenen içerik yok':nd+' yinelenen bulundu');
+      const meta = root.querySelector('#seoTechMeta'); if(meta) meta.textContent = 'Son tarama: '+(L.checkedAt?dateTR(L.checkedAt):'—')+' · '+(L.pagesCrawled||0)+' sayfa';
+    } else {
+      bento.innerHTML = '<div class="seo-item"><span class="si warn">'+WARN+'</span><div class="sb"><div class="st">Henüz teknik tarama yok</div><div class="sd">"Yeniden tara" ile teknik SEO taramasını başlat.</div></div></div>';
+    }
+  }
+  // ── SERP tablosu ← serp-rank latest.results (+ önceki tarama trendi)
+  const serpEl = root.querySelector('#seoSerp');
+  if (serpEl){
+    const latest = serp && serp.latest;
+    const prev = new Map(((serp && serp.history && serp.history[1] && serp.history[1].results) || []).map(function(r){ return [r.query, r.position]; }));
+    const rows = (latest && Array.isArray(latest.results) ? latest.results.slice() : []).sort(function(a,b){ return (a.position==null?999:a.position)-(b.position==null?999:b.position); });
+    if (rows.length){
+      serpEl.innerHTML = rows.map(function(r){
+        const pos = (typeof r.position==='number' && r.position>0) ? '#'+r.position : 'yok';
+        const pv = prev.get(r.query);
+        let trend = '<span class="badge no" style="padding:2px 8px">—</span>';
+        if (typeof pv==='number' && typeof r.position==='number' && pv>0 && r.position>0){
+          const d = pv - r.position;
+          trend = d>0 ? '<span class="delta up" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>'+d+'</span>'
+            : d<0 ? '<span class="delta down" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>'+Math.abs(d)+'</span>'
+            : '<span class="badge no" style="padding:2px 8px">sabit</span>';
+        }
+        return '<tr><td><b>'+esc(r.query)+'</b></td><td>'+pos+'</td><td class="right-num">'+trend+'</td></tr>';
+      }).join('');
+    } else {
+      serpEl.innerHTML = '<tr><td colspan="3" style="color:var(--faint);padding:12px 2px">'+((serp && serp.configured===false)?'SERP takibi için SerpApi anahtarı gerekli.':'Henüz SERP ölçümü yok.')+'</td></tr>';
+    }
+  }
+  // ── Otorite alt-sekme ← entity-audit + robots-audit + directory-presence
+  const ot = root.querySelector('#seoOtorite');
+  if (ot){
+    let html = '';
+    if (entity && typeof entity.score==='number' && !entity.skipped){
+      const sa = entity.sameAs || {};
+      const scoreColor = entity.grade==='good'?'var(--accent)':entity.grade==='warning'?'var(--warn)':'var(--neg)';
+      const wd = entity.wikidata;
+      const wdNote = wd && wd.checked ? (wd.exists ? '✓ Wikidata kaydı bulundu'+(wd.id?' ('+esc(wd.id)+')':'') : 'Wikidata kaydı yok — otorite çıpası fırsatı') : '';
+      const chips = (sa.present||[]).map(function(p){ return '<span class="echip on">✓ '+esc(p.label)+'</span>'; }).join('') + (sa.missing||[]).map(function(p){ return '<span class="echip">○ '+esc(p.label)+'</span>'; }).join('');
+      const recs = (entity.recommendations||[]).slice(0,6).map(function(r){ return '<div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'+esc(r.text)+'</div>'; }).join('');
+      html += '<div class="card"><div class="card-h"><div><div class="t">Entity / Otorite Hazırlığı</div><div class="s">AI seni "varlık" olarak tanıdıkça daha güvenilir alıntılar: sameAs + konum + Wikidata</div></div><div style="font-size:24px; font-weight:700; letter-spacing:-.02em"><span style="color:'+scoreColor+'">'+Math.round(entity.score)+'</span><span style="font-size:14px; color:var(--faint)">/100</span></div></div>'+(wdNote?'<div style="font-size:12.5px; color:var(--warn); margin-bottom:14px">'+wdNote+'</div>':'')+(chips?'<div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:16px">'+chips+'</div>':'')+recs+'</div>';
+    }
+    if (robots && robots.robotsFound!==undefined && !robots.skipped){
+      if (!robots.robotsFound || !robots.hasIssue){
+        html += '<div class="card"><div class="card-h"><div class="t"><span style="color:var(--accent)">✓</span> robots.txt — AI erişimi açık</div></div><p style="font-size:13px; color:var(--sub); margin:0">Cevap-motoru AI botlarına tam-blok yok.</p></div>';
+      } else {
+        const blocked = (robots.blocked||[]).filter(function(b){return b.critical;}).map(function(b){return esc(b.label);}).join(', ');
+        html += '<div class="card"><div class="card-h"><div class="t" style="color:var(--neg)">⚠ robots.txt — AI erişimi engelli</div></div><p style="font-size:13px; color:var(--sub); margin:0 0 6px">AI tarayıcıları sayfanı çekemezse AI\'da görünemezsin.</p><p style="font-size:12px; color:var(--neg); margin:0">Engellenen: '+blocked+'</p></div>';
+      }
+    }
+    if (dir && Array.isArray(dir.directories) && dir.directories.length){
+      const cov = Math.round(Number(dir.summary && dir.summary.coveragePct)||0);
+      const recs = (dir.recommendations||[]).map(function(r){ return '<div class="offsite-item"><div class="oh"><span class="ot">'+esc(r.label)+'</span><span class="obadges"><span class="covbadge warn">öncelik '+(Number(r.importance)||0)+'/5</span></span></div><div class="odesc">'+esc(r.why||'')+'</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'+esc(r.action||'')+'</div></div>'; }).join('');
+      html += '<div class="card span2"><div class="card-h"><div><div class="t">3. Taraf Otorite Dizinleri</div><div class="s">AI markaları en çok bağımsız dizinlerden (Wikipedia/Trustpilot/G2…) doğrular.</div></div><span class="covbadge '+(cov>=50?'ok':'warn')+'">%'+cov+' kapsam</span></div>'+(recs?'<div class="cite-colh" style="margin-bottom:10px">Öncelikli eksikler</div>'+recs:'<div class="note2" style="margin-top:0">Tüm öncelikli dizinlerde tespit edildin.</div>')+'<div class="note2">"Tespit edilemedi" kesin yokluk değildir — profilini kontrol et.</div></div>';
+    }
+    ot.innerHTML = html || emptyVis('Otorite / dizin verisi için tarama gerekiyor.');
   }
 }
 
