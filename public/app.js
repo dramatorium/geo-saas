@@ -6828,7 +6828,7 @@ function renderOverview(){
         <div class="card-h"><div><div class="t">İçerik Fırsatları</div><div class="s">Görünürlük açığını kapatacak öneriler</div></div><span class="seeall">Tümü</span></div>
         <table>
           <thead><tr><th>Konu</th><th>Tür</th><th>Hedef motor</th><th>Öncelik</th><th></th></tr></thead>
-          <tbody>
+          <tbody id="contentOpps">
             <tr><td><b>Laminat parke montaj rehberi</b></td><td><span class="badge no" style="padding:2px 8px">Eksik konu</span></td><td><span class="eng"><span class="b" style="background:#20808d">P</span>Perplexity</span></td><td><span class="badge" style="color:var(--neg);background:var(--neg-soft)">Yüksek</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
             <tr><td><b>2026 boya renk trendleri</b></td><td><span class="badge no" style="padding:2px 8px">Eksik konu</span></td><td><span class="eng"><span class="b" style="background:#4285f4">G</span>Gemini</span></td><td><span class="badge warn" style="padding:2px 8px">Orta</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
             <tr><td><b>Hizmet sayfası FAQ güncelle</b></td><td><span class="badge no" style="padding:2px 8px">Güncelle</span></td><td><span class="eng"><span class="b" style="background:#6e6e73">AI</span>AI Overview</span></td><td><span class="badge" style="color:var(--neg);background:var(--neg-soft)">Yüksek</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
@@ -6842,7 +6842,7 @@ function renderOverview(){
         <div class="card-h"><div><div class="t">İçerik Taslakları</div><div class="s">Üret → onayla → WordPress'e yayınla</div></div></div>
         <table>
           <thead><tr><th>Başlık</th><th>Durum</th><th>Hedef sorgu</th><th class="right-num">Tarih</th></tr></thead>
-          <tbody>
+          <tbody id="contentDrafts">
             <tr><td><b>Laminat parke montaj rehberi</b></td><td><span class="badge no"><span class="pt"></span>Taslak</span></td><td>laminat parke montaj</td><td class="right-num">10 Haz</td></tr>
             <tr><td><b>Boya m² hesaplama</b></td><td><span class="badge warn"><span class="pt"></span>Onaylandı</span></td><td>boya hesaplama</td><td class="right-num">8 Haz</td></tr>
             <tr><td><b>Yapı market kampanya rehberi</b></td><td><span class="badge ok"><span class="pt"></span>Yayında</span></td><td>yapı market</td><td class="right-num">5 Haz</td></tr>
@@ -6857,7 +6857,7 @@ function renderOverview(){
       </div>
 
        </div>
-       <div class="vis-sub" data-sub="boost" hidden>
+       <div class="vis-sub" data-sub="boost" id="contentBoost" hidden>
       <div class="card">
         <div class="card-h"><div><div class="t">Boost Geçmişi</div><div class="s">Her üretimin önce/sonra sürümü kaydedilir; gerektiğinde önceki varlıklara dönebilirsin.</div></div><span class="tiny" style="color:var(--faint)">1 kayıt</span></div>
         <div class="boost-run">
@@ -7448,6 +7448,8 @@ async function wireOverviewData(){
   bindPortfolio(root, tenants);
   // ── SEO ekranı (ağır 5 uç → arka planda, overview'i bloklamaz)
   bindSeo(root, tid);
+  // ── İçerik ekranı (fırsatlar/taslaklar ins'ten; boost geçmişi ayrı uçtan)
+  bindContent(root, ins, tid);
 }
 
 // Motor rozet rengi/harfi — id'ye dayanıklı (substring eşleşmesi); bilinmeyen → nötr.
@@ -7874,6 +7876,48 @@ async function bindSeo(root, tid){
       html += '<div class="card span2"><div class="card-h"><div><div class="t">3. Taraf Otorite Dizinleri</div><div class="s">AI markaları en çok bağımsız dizinlerden (Wikipedia/Trustpilot/G2…) doğrular.</div></div><span class="covbadge '+(cov>=50?'ok':'warn')+'">%'+cov+' kapsam</span></div>'+(recs?'<div class="cite-colh" style="margin-bottom:10px">Öncelikli eksikler</div>'+recs:'<div class="note2" style="margin-top:0">Tüm öncelikli dizinlerde tespit edildin.</div>')+'<div class="note2">"Tespit edilemedi" kesin yokluk değildir — profilini kontrol et.</div></div>';
     }
     ot.innerHTML = html || emptyVis('Otorite / dizin verisi için tarama gerekiyor.');
+  }
+}
+
+// İçerik ekranı ← coaching.failingQueries (fırsatlar) + ins.contentDrafts (taslaklar) + boost-runs.
+function bindContent(root, ins, tid){
+  const opps = root.querySelector('#contentOpps');
+  if (opps){
+    const fq = ins && ins.coaching && Array.isArray(ins.coaching.failingQueries) ? ins.coaching.failingQueries : [];
+    opps.innerHTML = fq.length ? fq.map(function(q){
+      const sc = Math.round(Number(q.score)||0);
+      const prio = sc<15 ? '<span class="badge" style="color:var(--neg);background:var(--neg-soft)">Yüksek</span>' : '<span class="badge warn" style="padding:2px 8px">Orta</span>';
+      return '<tr><td><b>'+esc(q.query)+'</b></td><td><span class="badge no" style="padding:2px 8px">Eksik / zayıf</span></td><td><span style="color:var(--faint)">—</span></td><td>'+prio+'</td><td><span class="seeall" data-screen="actions">Aksiyon →</span></td></tr>';
+    }).join('') : '<tr><td colspan="5" style="color:var(--faint);padding:12px 2px">Tam tarama sonrası içerik fırsatları burada listelenir.</td></tr>';
+  }
+  const drafts = root.querySelector('#contentDrafts');
+  if (drafts){
+    const list = (ins && Array.isArray(ins.contentDrafts) ? ins.contentDrafts : []).filter(function(d){ return d.status!=='ARCHIVED'; });
+    const stMeta = { DRAFT:['Taslak','no'], APPROVED:['Onaylandı','warn'], PUBLISHED:['Yayında','ok'], PUBLISHING:['Yayınlanıyor','warn'] };
+    drafts.innerHTML = list.length ? list.map(function(d){
+      const m = stMeta[d.status] || [d.status||'—','no'];
+      const dt = d.createdAt||d.updatedAt;
+      return '<tr><td><b>'+esc(d.title||'—')+'</b></td><td><span class="badge '+m[1]+'"><span class="pt"></span>'+esc(m[0])+'</span></td><td>'+esc(d.targetQuery||'—')+'</td><td class="right-num">'+(dt?esc(dateTR(dt)):'—')+'</td></tr>';
+    }).join('') : '<tr><td colspan="4" style="color:var(--faint);padding:12px 2px">Henüz taslak yok. "Grounded taslak üret" ile başarısız sorgulardan üret.</td></tr>';
+  }
+  const boostEl = root.querySelector('#contentBoost');
+  if (boostEl){
+    (async function(){
+      let runs = [];
+      try { const r = await api('/api/tenants/'+encodeURIComponent(tid)+'/boost-runs'); runs = (r && r.boostRuns) || []; } catch {}
+      if (runs.length){
+        const stMeta = { DEPLOYED:['Dağıtıldı','ok'], VERIFIED:['Doğrulandı','ok'], PENDING:['Beklemede','warn'], FAILED:['Dağıtılamadı','no'], DEPLOY_FAILED:['Dağıtılamadı','no'] };
+        boostEl.innerHTML = '<div class="card"><div class="card-h"><div><div class="t">Boost Geçmişi</div><div class="s">Her üretimin önce/sonra sürümü kaydedilir</div></div><span class="tiny" style="color:var(--faint)">'+runs.length+' kayıt</span></div>'
+          + runs.map(function(b){
+              const m = stMeta[b.status] || [b.status||'—','no'];
+              const chips = (Array.isArray(b.targetQueries)?b.targetQueries:[]).slice(0,4).map(function(q){ return '<span class="br-chip">'+esc(q)+'</span>'; }).join('');
+              const dt = b.deployedAt||b.createdAt;
+              return '<div class="boost-run"><div class="br-h"><div class="br-title">Boost <span class="badge '+m[1]+'" style="padding:3px 9px">'+esc(m[0])+'</span></div></div><div class="br-meta">'+(dt?esc(dateTR(dt)):'—')+'</div>'+(chips?'<div class="br-chips">'+chips+'</div>':'')+'</div>';
+            }).join('') + '</div>';
+      } else {
+        boostEl.innerHTML = emptyVis('Henüz boost üretimi yok. Bir tarama sonrası varlık üretip dağıtınca geçmiş burada görünür.');
+      }
+    })();
   }
 }
 
