@@ -6429,6 +6429,24 @@ async function wireOverviewData(){
     if(cns[0]) cns[0].textContent='%'+Math.round(before);
     if(cns[1]) cns[1].textContent='%'+Math.round(after);
   } else if (caseEl){ const card=caseEl.closest('.card'); if(card) card.style.display='none'; }
+  // ── chunk 2b: Öncelikli Aksiyonlar (coaching.actions)
+  if (ins && ins.coaching && Array.isArray(ins.coaching.actions)){
+    const firstAct = root.querySelector('.act');
+    const actCard = firstAct ? firstAct.closest('.card') : null;
+    if (actCard){
+      const acts = ins.coaching.actions.slice();
+      acts.sort(function(a,b){ return ((a.done?1:0)-(b.done?1:0)) || (taskPriorityMeta(a).rank - taskPriorityMeta(b).rank); });
+      const impW = function(p){ return p==='high'?'yüksek':p==='medium'?'orta':'düşük'; };
+      const effW = function(e){ return e==='high'?'yüksek':e==='low'?'düşük':'orta'; };
+      const chk = '<span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>';
+      const itemsHtml = acts.slice(0,4).map(function(a){
+        const tags = a.done ? '<span class="tag eff">Tamamlandı</span>' : '<span class="tag imp">Etki: '+impW(a.priority)+'</span><span class="tag eff">Efor: '+effW(a.effort)+'</span>';
+        return '<div class="act'+(a.done?' done':'')+'">'+chk+'<div class="ab"><div class="atitle">'+esc(a.title||'')+'</div><div class="atags">'+tags+'</div></div></div>';
+      }).join('');
+      actCard.querySelectorAll('.act').forEach(function(el){ el.remove(); });
+      actCard.insertAdjacentHTML('beforeend', itemsHtml || '<div class="s" style="padding:10px 2px">Şu an açık aksiyon yok.</div>');
+    }
+  }
 }
 
 function renderPanelPlaceholder() {
