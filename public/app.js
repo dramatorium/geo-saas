@@ -6623,7 +6623,7 @@ function renderOverview(){
       </div>
     </section>
     <div class="screen-body">
-      <div class="psum">
+      <div class="psum" id="pfSum">
         <div class="kpi"><div class="top"><span class="lbl">Toplam Tenant</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span></div><div class="num">5</div><div class="foot"><span class="tiny" style="color:var(--faint)">aktif izleniyor</span></div></div>
         <div class="kpi"><div class="top"><span class="lbl">Ort. Görünürlük</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span></div><div class="num">%31</div><div class="foot"><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2.4</span></div></div>
         <div class="kpi"><div class="top"><span class="lbl">Doğrulanmış Lift</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></span></div><div class="num">3</div><div class="foot"><span class="tiny" style="color:var(--faint)">VERIFIED boost</span></div></div>
@@ -6633,7 +6633,7 @@ function renderOverview(){
         <div class="card-h"><div><div class="t">Tüm Tenant'lar</div><div class="s">Skora göre sıralı · uyarısı olanlar öncelikli</div></div><span class="seeall">Filtrele</span></div>
         <table>
           <thead><tr><th>Tenant</th><th>Görünürlük</th><th>30g</th><th>Uyarı</th><th>Son tarama</th><th>Deploy</th><th></th></tr></thead>
-          <tbody>
+          <tbody id="pfRows">
             <tr>
               <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">SP</span><div><b>sputnikedu.com</b><span>Eğitim danışmanlığı</span></div></div></td>
               <td><div class="visc"><b>%41</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,16 12,15 24,12 36,13 48,9 64,6" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
@@ -6695,16 +6695,16 @@ function renderOverview(){
     </section>
     <div class="screen-body">
       <div class="card">
-        <div class="card-h"><div><div class="t">Rakip Görünürlüğü</div><div class="s">Senin skorun %32 · sektör hedefi %45</div></div></div>
-        <div class="comp">
+        <div class="card-h"><div><div class="t">Rakip Görünürlüğü</div><div class="s" id="compHdr">Hedef sorgularda rakip görünürlüğü</div></div></div>
+        <div class="comp" id="compCards">
           <div class="comp-card"><div class="ch"><div><div class="cname">Northwind Yapı</div><div class="cdom">northwindyapi.com</div></div><span class="badge" style="color:var(--neg);background:var(--neg-soft)">12 önde</span></div><div class="cscore">%44</div><div class="sovbar"><i data-w="44"></i></div><div class="cnote">5 promptta seni geçiyor · en çok Perplexity'de</div></div>
           <div class="comp-card"><div class="ch"><div><div class="cname">XYZ Dekorasyon</div><div class="cdom">xyzdekor.com</div></div><span class="badge ok"><span class="pt"></span>8 geride</span></div><div class="cscore">%24</div><div class="sovbar"><i data-w="24"></i></div><div class="cnote">2 promptta seni geçiyor · Gemini ağırlıklı</div></div>
           <div class="comp-card"><div class="ch"><div><div class="cname">Usta Boya</div><div class="cdom">ustaboya.com</div></div><span class="badge ok"><span class="pt"></span>14 geride</span></div><div class="cscore">%18</div><div class="sovbar"><i data-w="18"></i></div><div class="cnote">Hiçbir promptta önde değil</div></div>
         </div>
       </div>
       <div class="card">
-        <div class="card-h"><div><div class="t">Pazar Payı (SoV)</div><div class="s">Tüm hedef sorgular ortalaması</div></div><span class="badge no"><span class="pt"></span>−12 açık</span></div>
-        <div class="sov">
+        <div class="card-h"><div><div class="t">Pazar Payı (SoV)</div><div class="s">Tüm hedef sorgular ortalaması</div></div><span class="badge no" id="compGap"><span class="pt"></span>—</span></div>
+        <div class="sov" id="compSov">
           <div class="sovrow"><span class="sl you">lagantyapi.com</span><div class="sovbar you"><i data-w="32"></i></div><span class="sv">%32</span></div>
           <div class="sovrow"><span class="sl">Northwind Yapı</span><div class="sovbar"><i data-w="44"></i></div><span class="sv">%44<small>▲ önde</small></span></div>
           <div class="sovrow"><span class="sl">XYZ Dekorasyon</span><div class="sovbar"><i data-w="24"></i></div><span class="sv">%24</span></div>
@@ -6715,7 +6715,7 @@ function renderOverview(){
         <div class="card-h"><div><div class="t">Seni Geçtiği Promptlar</div><div class="s">Önceliklendir: en çok kayıp burada</div></div><span class="seeall">Tümü</span></div>
         <table>
           <thead><tr><th>Prompt</th><th>Rakip</th><th>Motor</th><th>Senin poz.</th><th>Onun poz.</th></tr></thead>
-          <tbody>
+          <tbody id="compBeat">
             <tr><td><b>laminat parke fiyatları</b></td><td>Northwind</td><td><span class="eng"><span class="b" style="background:#20808d">P</span>Perplexity</span></td><td>#6</td><td style="color:var(--neg);font-weight:600">#2</td></tr>
             <tr><td><b>İstanbul tadilat firması</b></td><td>Northwind</td><td><span class="eng"><span class="b" style="background:#6e6e73">AI</span>AI Overview</span></td><td>—</td><td style="color:var(--neg);font-weight:600">#3</td></tr>
             <tr><td><b>boya markası önerisi</b></td><td>XYZ Dekorasyon</td><td><span class="eng"><span class="b" style="background:#10a37f">A</span>OpenAI</span></td><td>#5</td><td style="color:var(--neg);font-weight:600">#3</td></tr>
@@ -6934,8 +6934,8 @@ function renderOverview(){
     </section>
     <div class="screen-body">
       <div class="card">
-        <div class="card-h"><div><div class="t">İlerleme</div><div class="s">Tamamlanan aksiyonlar skoru yükseltir</div></div><span class="badge ok"><span class="pt"></span>+6.0 puan kazanıldı</span></div>
-        <div style="display:flex; align-items:baseline; gap:12px; margin-bottom:10px"><b style="font-size:20px; letter-spacing:-.01em" id="aprogLbl">4 / 9</b><span class="sub" style="font-size:13px">tamamlandı · tahmini kalan kazanç <b style="color:var(--accent)">+14 puan</b></span></div>
+        <div class="card-h"><div><div class="t">İlerleme</div><div class="s">Tamamlanan aksiyonlar skoru yükseltir</div></div><span class="badge ok" id="aprogEarned" style="display:none"><span class="pt"></span></span></div>
+        <div style="display:flex; align-items:baseline; gap:12px; margin-bottom:10px"><b style="font-size:20px; letter-spacing:-.01em" id="aprogLbl">—</b><span class="sub" style="font-size:13px">tamamlandı</span></div>
         <div class="aprog"><i id="aprogBar" style="width:44%"></i></div>
       </div>
 
@@ -6999,7 +6999,7 @@ function renderOverview(){
 
       <div class="card">
         <div class="card-h"><div><div class="t">Tamamlanan</div><div class="s">Gözlemlenen skor değişimi — nedensellik kanıtı değil, gözlem</div></div></div>
-        <div class="actions-list">
+        <div class="actions-list" id="actDone">
           <div class="action-card done">
             <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
             <div class="abody">
@@ -7442,6 +7442,10 @@ async function wireOverviewData(){
   try { traf = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/ai-traffic'); } catch {}
   try { crawl = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/ai-crawlers'); } catch {}
   bindVisibility(root, ins, traf, crawl);
+  // ── Aksiyonlar + Rakipler + Portföy ekranları (gerçek veri: ins.coaching / ins.competitors / tenants)
+  bindActions(root, ins);
+  bindCompetitors(root, ins);
+  bindPortfolio(root, tenants);
 }
 
 // Motor rozet rengi/harfi — id'ye dayanıklı (substring eşleşmesi); bilinmeyen → nötr.
@@ -7667,6 +7671,126 @@ function bindVisibility(root, ins, traf, crawl){
     } else {
       trf.innerHTML = emptyVis('Henüz AI tarayıcı/ziyaret verisi yok. Injector (WP/Cloudflare) kuruluysa AI motorları siteni tarayıp ziyaret geldiğinde burada görünür.');
     }
+  }
+}
+
+// Portföy ekranı ← /dashboard/portfolio (zaten fetch'li tenants). Sahte yok; veri yoksa —.
+function bindPortfolio(root, tenants){
+  const sum = root.querySelector('#pfSum');
+  const rowsEl = root.querySelector('#pfRows');
+  if (!sum && !rowsEl) return;
+  const list = Array.isArray(tenants) ? tenants : [];
+  if (sum){
+    const scored = list.filter(function(t){ return typeof t.score==='number'; });
+    const avg = scored.length ? Math.round(scored.reduce(function(a,t){ return a+t.score; },0)/scored.length) : 0;
+    const alerts = list.filter(function(t){ return t.hasAlert; }).length;
+    const nums = sum.querySelectorAll('.kpi .num');
+    if (nums[0]) nums[0].textContent = list.length;
+    if (nums[1]) nums[1].textContent = scored.length ? '%'+avg : '—';
+    if (nums[2]) nums[2].textContent = '—'; // doğrulanmış lift portfolio ucunda yok → dürüstçe —
+    if (nums[3]) nums[3].textContent = alerts;
+  }
+  if (rowsEl){
+    if (!list.length){ rowsEl.innerHTML = '<tr><td colspan="7" style="color:var(--faint);padding:14px 2px">Henüz tenant yok.</td></tr>'; return; }
+    rowsEl.innerHTML = list.slice().sort(function(a,b){ return (Number(b.score)||0)-(Number(a.score)||0); }).map(function(t){
+      const dom = domainLabel(t.url)||t.name||'?';
+      const ini = String(t.name||dom).slice(0,2).toUpperCase();
+      const sc = (typeof t.score==='number') ? '%'+Math.round(t.score) : '—';
+      const dv = Math.abs(Math.round((Number(t.comparableDelta)||0)*10)/10);
+      const d = (typeof t.comparableDelta==='number')
+        ? (t.comparableDelta>=0
+            ? '<span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>'+dv+'</span>'
+            : '<span class="delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>'+dv+'</span>')
+        : '<span style="color:var(--faint)">—</span>';
+      const al = t.hasAlert ? '<span class="badge warn" style="padding:2px 8px"><span class="pt"></span>!</span>' : '<span style="color:var(--faint)">—</span>';
+      const dep = t.deployNeeded ? '<span class="badge no"><span class="pt"></span>Beklemede</span>' : '<span class="badge ok"><span class="pt"></span>Canlı</span>';
+      const last = t.lastScanAt ? dateTR(t.lastScanAt) : '—';
+      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(t.businessType||'')+'</span></div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td><span class="seeall" data-screen="overview">Aç →</span></td></tr>';
+    }).join('');
+  }
+}
+
+// Aksiyonlar ekranı ← coaching.actions (+ actionSummary / completedActions). Sahte sayı yok.
+function bindActions(root, ins){
+  const open = root.querySelector('#actOpen');
+  if (!open) return;
+  const c = ins && ins.coaching;
+  const acts = c && Array.isArray(c.actions) ? c.actions : [];
+  const completed = c && Array.isArray(c.completedActions) ? c.completedActions : [];
+  const sum = c && c.actionSummary;
+  const openActs = acts.filter(function(a){ return !a.done; });
+  const doneActs = acts.filter(function(a){ return a.done; }).concat(completed);
+  const total = sum ? sum.total : (openActs.length + doneActs.length);
+  const done = sum ? sum.completed : doneActs.length;
+  const lbl = root.querySelector('#aprogLbl'); if (lbl) lbl.textContent = done + ' / ' + total;
+  const bar = root.querySelector('#aprogBar'); if (bar) bar.style.width = (total ? Math.round(done/total*100) : 0) + '%';
+  // Kazanılan puan = ölçülen (measured) gözlemlerin toplamı (gözlem, nedensellik değil).
+  let earned = 0;
+  doneActs.forEach(function(a){ const o=a.scoreObservation; if (o && o.status==='measured' && typeof o.delta==='number' && o.delta>0) earned += o.delta; });
+  const earnedEl = root.querySelector('#aprogEarned');
+  if (earnedEl){ if (earned>0){ earnedEl.style.display=''; earnedEl.innerHTML='<span class="pt"></span>+'+(Math.round(earned*10)/10)+' puan gözlemlendi'; } else earnedEl.style.display='none'; }
+  const prW = function(p){ return p==='high'?['high','Yüksek']:p==='medium'?['med','Orta']:['low','Düşük']; };
+  const efW = function(e){ return e==='high'?'Yüksek':e==='low'?'Düşük':'Orta'; };
+  const card = function(a){
+    const pm = prW(a.priority);
+    const q = (Array.isArray(a.targetQueries)&&a.targetQueries.length) ? '<div class="aq">'+a.targetQueries.slice(0,4).map(function(x){ return '<span class="qchip">'+esc(x)+'</span>'; }).join('')+'</div>' : '';
+    return '<div class="action-card"><span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="abody"><div class="atitle2">'+esc(a.title||'')+'</div><div class="atags2"><span class="tag '+pm[0]+'">Öncelik: '+pm[1]+'</span><span class="tag eff">Efor: '+efW(a.effort)+'</span></div>'+(a.why?'<div class="awhy">'+esc(a.why)+'</div>':'')+(a.how?'<div class="ahow"><b>Nasıl:</b> '+esc(a.how)+'</div>':'')+q+'</div></div>';
+  };
+  open.innerHTML = openActs.length ? openActs.map(card).join('') : '<div class="s" style="padding:14px 2px;color:var(--faint)">Şu an açık aksiyon yok.</div>';
+  const doneEl = root.querySelector('#actDone');
+  if (doneEl){
+    doneEl.innerHTML = doneActs.length ? doneActs.map(function(a){
+      const o = a.scoreObservation;
+      const obs = (o && o.status==='measured' && typeof o.delta==='number') ? '<span class="tag imp">gözlem '+(o.delta>=0?'+':'')+(Math.round(o.delta*10)/10)+' puan</span>' : '';
+      return '<div class="action-card done"><span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="abody"><div class="atitle2">'+esc(a.title||'')+'</div><div class="atags2"><span class="tag eff">Tamamlandı</span>'+obs+'</div>'+(a.why?'<div class="awhy">'+esc(a.why)+'</div>':'')+'</div></div>';
+    }).join('') : '<div class="s" style="padding:14px 2px;color:var(--faint)">Henüz tamamlanan aksiyon yok.</div>';
+  }
+}
+
+// Rakipler ekranı ← ins.competitors + clientScore/clientGap + coaching.failingQueries. Sahte yok.
+function bindCompetitors(root, ins){
+  const cards = root.querySelector('#compCards');
+  if (!cards) return;
+  const clientScore = Math.round(Number(ins && ins.clientScore)||0);
+  const comps = (ins && Array.isArray(ins.competitors) ? ins.competitors.slice() : [])
+    .sort(function(a,b){ return (Number(b.score)||0)-(Number(a.score)||0); });
+  if (comps.length){
+    cards.innerHTML = comps.map(function(c){
+      const sc = Math.round(Number(c.score)||0);
+      const diff = sc - clientScore;
+      const badge = diff>0
+        ? '<span class="badge" style="color:var(--neg);background:var(--neg-soft)">'+diff+' önde</span>'
+        : '<span class="badge ok"><span class="pt"></span>'+Math.abs(diff)+' geride</span>';
+      return '<div class="comp-card"><div class="ch"><div><div class="cname">'+esc(c.name||domainLabel(c.url)||'?')+'</div><div class="cdom">'+esc(domainLabel(c.url)||'')+'</div></div>'+badge+'</div><div class="cscore">%'+sc+'</div><div class="sovbar"><i style="width:'+Math.max(2,sc)+'%"></i></div></div>';
+    }).join('');
+  } else cards.innerHTML = '<div class="s" style="padding:14px 2px;color:var(--faint)">Henüz taranmış rakip yok. Kurulum/Onboarding\'dan rakip ekleyebilirsin.</div>';
+  const sov = root.querySelector('#compSov');
+  if (sov){
+    const clientDom = (ins && ins.tenant && ins.tenant.name) || 'Siz';
+    const rows = [{ name:clientDom, score:clientScore, you:true }].concat(comps.map(function(c){ return { name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false }; }));
+    rows.sort(function(a,b){ return b.score-a.score; });
+    const max = Math.max.apply(null, [1].concat(rows.map(function(r){ return r.score; })));
+    sov.innerHTML = rows.map(function(r){
+      const ahead = !r.you && r.score>clientScore;
+      return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+Math.round(r.score/max*100)+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>';
+    }).join('');
+  }
+  const gapEl = root.querySelector('#compGap');
+  if (gapEl && ins && typeof ins.clientGap==='number'){
+    const g = Math.round(ins.clientGap);
+    gapEl.className = 'badge ' + (g>=0?'ok':'no');
+    gapEl.innerHTML = '<span class="pt"></span>'+(g>=0?('+'+g+' önde'):(g+' açık'));
+  }
+  const beat = root.querySelector('#compBeat');
+  if (beat){
+    const fq = ins && ins.coaching && Array.isArray(ins.coaching.failingQueries) ? ins.coaching.failingQueries : [];
+    const rows = [];
+    fq.forEach(function(q){
+      (Array.isArray(q.topCompetitors)?q.topCompetitors:[]).slice(0,1).forEach(function(tc){
+        rows.push('<tr><td><b>'+esc(q.query)+'</b></td><td>'+esc(tc.name||'?')+'</td><td><span class="tiny" style="color:var(--faint)">'+(tc.count||1)+'× alıntı</span></td><td>%'+Math.round(Number(q.score)||0)+'</td><td style="color:var(--neg);font-weight:600">önde</td></tr>');
+      });
+    });
+    beat.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="5" style="color:var(--faint);padding:12px 2px">Rakibin seni geçtiği prompt tespit edilmedi.</td></tr>';
   }
 }
 
