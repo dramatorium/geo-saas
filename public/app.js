@@ -1374,6 +1374,8 @@ async function renderDashboard() {
         </div>
       </section>
 
+      <div id="primaryOverview"></div>
+
       <div id="portfolioSummary" class="pf-psum" aria-live="polite">
         ${Array.from({ length: 4 }, () => '<div class="pf-kpi is-loading"><div class="pf-kpi-lbl">—</div><div class="pf-kpi-num">·</div></div>').join('')}
       </div>
@@ -2518,6 +2520,7 @@ async function loadTenants() {
     if (!el) return;
     const summary = $('#portfolioSummary');
     if (summary) summary.innerHTML = portfolioSummaryHtml(tenants);
+    const ov = $('#primaryOverview'); if (ov) ov.innerHTML = tenants.length ? primaryOverviewHtml(tenants.find((t) => typeof t.score === 'number') || tenants[0]) : '';
     if (!tenants.length) {
       el.innerHTML = `
         <div class="dashboard-empty">
@@ -2680,6 +2683,37 @@ function pollTenants() {
 }
 
 // Ajans portföy kartı (#6): skor + karşılaştırılabilir trend + son tarama + alarm rozetleri.
+// Dashboard öne-çıkan-site overview kartı (prototip "Görünürlük Skoru" donut). tenant-list verisinden.
+function primaryOverviewHtml(t) {
+  const score = typeof t.score === 'number' ? Math.round(Math.max(0, Math.min(100, t.score))) : null;
+  if (score === null) return '';
+  const name = t.name || domainLabel(t.url) || 'Site';
+  const tenantKey = encodeURIComponent(t.slug || t.id);
+  const delta = typeof t.comparableDelta === 'number' ? Math.round(t.comparableDelta) : null;
+  const openAlerts = (t.deployNeeded ? 1 : 0) + (t.driftWarning ? 1 : 0) + (t.hasAlert ? 1 : 0);
+  const C = 2 * Math.PI * 50;
+  return `<div class="pf-overview">
+    <div class="pf-ov-head">
+      <div><div class="pf-ov-kicker">Öne çıkan site</div><h2 class="pf-ov-title">${esc(name)}</h2></div>
+      <a href="/tenant/${tenantKey}" class="pf-open">Detay →</a>
+    </div>
+    <div class="pf-ov-body">
+      <div class="pf-donut">
+        <svg viewBox="0 0 120 120" width="116" height="116" aria-hidden="true">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="var(--pf-hair)" stroke-width="12"/>
+          <circle cx="60" cy="60" r="50" fill="none" stroke="var(--pf-accent-bright)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - score / 100)).toFixed(1)}" transform="rotate(-90 60 60)"/>
+        </svg>
+        <div class="pf-donut-c"><strong>%${score}</strong><span>görünürlük</span></div>
+      </div>
+      <div class="pf-ov-stats">
+        <div class="pf-ov-row"><span class="d"></span> Bu dönem <b>%${score}</b></div>
+        ${delta !== null ? `<div class="pf-ov-row"><span class="d prev"></span> Önceki ölçüme göre <b style="color:${delta > 0 ? 'var(--pf-pos)' : delta < 0 ? 'var(--pf-neg)' : 'var(--pf-faint)'}">${delta > 0 ? '+' : ''}${delta}</b></div>` : ''}
+        <div class="pf-ov-row"><span class="d tgt"></span> Açık aksiyon <b>${openAlerts}</b></div>
+      </div>
+    </div>
+  </div>`;
+}
+
 // Portföy tablo satırı (prototip portfolio ekranı). portfolioCard yerine loadTenants bunu kullanır.
 function portfolioRow(t) {
   const numericScore = typeof t.score === 'number' ? Math.max(0, Math.min(100, Math.round(t.score))) : null;

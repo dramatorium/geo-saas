@@ -1599,6 +1599,21 @@
       .th-dark a{ color:#aab4c8; } .th-dark a:hover{ color:#fff; }
       .th-dark .btn:not(.btn-solid){ background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.18); color:#eef1f8; }
       .th-dark .btn:not(.btn-solid):hover{ background:rgba(255,255,255,.14); }
+      /* dashboard overview — öne çıkan site donut kartı (prototip Görünürlük Skoru) */
+      .okami-pf .pf-overview{ background:var(--pf-card); border:1px solid var(--pf-hair); border-radius:18px; padding:20px 22px; margin-bottom:22px; }
+      .okami-pf .pf-ov-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+      .okami-pf .pf-ov-kicker{ font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--pf-faint); font-weight:600; }
+      .okami-pf .pf-ov-title{ font-size:20px; font-weight:700; color:var(--pf-ink); margin:2px 0 0; letter-spacing:-.02em; }
+      .okami-pf .pf-ov-body{ display:flex; align-items:center; gap:28px; margin-top:16px; flex-wrap:wrap; }
+      .okami-pf .pf-donut{ position:relative; width:116px; height:116px; flex-shrink:0; }
+      .okami-pf .pf-donut-c{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+      .okami-pf .pf-donut-c strong{ font-size:26px; font-weight:700; color:var(--pf-ink); line-height:1; }
+      .okami-pf .pf-donut-c span{ font-size:11px; color:var(--pf-faint); margin-top:2px; }
+      .okami-pf .pf-ov-stats{ flex:1; min-width:200px; }
+      .okami-pf .pf-ov-row{ display:flex; align-items:center; gap:9px; font-size:13.5px; color:var(--pf-sub); padding:8px 0; border-bottom:1px solid var(--pf-hair); }
+      .okami-pf .pf-ov-row:last-child{ border-bottom:0; }
+      .okami-pf .pf-ov-row b{ margin-left:auto; color:var(--pf-ink); font-weight:700; }
+      .okami-pf .pf-ov-row .d{ width:8px; height:8px; border-radius:50%; background:var(--pf-accent-bright); flex-shrink:0; } .okami-pf .pf-ov-row .d.prev{ background:var(--pf-faint); } .okami-pf .pf-ov-row .d.tgt{ background:var(--pf-ink); }
     </style>
   </head>
   <body class="min-h-screen font-sans antialiased">
