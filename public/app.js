@@ -272,19 +272,27 @@ function routeParams() {
 function authShell(content) {
   chrome(false);
   view().innerHTML = `
-    <div class="max-w-md mx-auto mt-16">
-      <div class="flex justify-end mb-4">
-        <button type="button" class="theme-toggle btn glass rounded-full text-gray-300 hover:text-white" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir">
-          <span data-theme-icon>☀</span>
-        </button>
-      </div>
-      <div class="text-center mb-8">
-        <div class="text-2xl font-bold text-white">GEO<span class="text-cyan-400">SaaS</span></div>
-        <p class="text-gray-500 text-sm mt-1">AI motorlarında görünürlük paneli</p>
-      </div>
-      ${content}
+    <div class="okami-auth">
+      <aside class="auth-brand">
+        <pre id="wolf" aria-hidden="true"></pre>
+        <div class="b-brand"><span class="mk"></span>Okami</div>
+        <div class="w-proof" aria-hidden="true">
+          <div class="wp-mantra">Sürünün önünde ol</div>
+          <div class="wp-num">%24 <span>→</span> <b>%32</b></div>
+          <div class="wp-cap">son self-pilot · verified</div>
+        </div>
+        <div class="b-loop">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
+      </aside>
+      <main class="auth-form">
+        <button type="button" class="themebtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☾</span></button>
+        <div class="fcard">
+          <a class="f-brand" href="/"><span class="mk"></span>Okami</a>
+          ${content}
+        </div>
+      </main>
     </div>`;
   bindThemeControls(view());
+  if (typeof initAuthWolf === 'function') initAuthWolf();
 }
 
 // ───────────────────────── Onboarding Wizard ─────────────────────────
@@ -1082,16 +1090,13 @@ function wireSectorAutofill() {
 
 function render2faPrompt(email, password) {
   authShell(`
-      <div class="glass rounded-2xl p-6">
-        <div class="text-sm font-semibold text-white mb-1">İki adımlı doğrulama</div>
-        <p class="text-xs text-gray-400 mb-4">Authenticator uygulamandaki 6 haneli kodu gir.</p>
-        <form id="totpForm" class="space-y-3">
-          <input id="totpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="32" placeholder="123456" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-center tracking-widest text-lg focus:border-cyan-400 outline-none">
-          <label class="flex items-center gap-2 text-xs text-gray-500"><input type="checkbox" id="useBackup"> Telefonum yok — yedek kurtarma kodu kullanacağım</label>
-          <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Doğrula</button>
-        </form>
-        <div class="mt-4 text-center"><a href="/login" class="text-xs text-gray-500 hover:text-gray-300">← Girişe dön</a></div>
-      </div>
+      <div class="f-head"><h2>İki adımlı doğrulama</h2><p>Authenticator uygulamandaki 6 haneli kodu gir.</p></div>
+      <form id="totpForm">
+        <div class="frow"><input class="input" id="totpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="32" placeholder="123456" style="text-align:center;letter-spacing:.3em;font-size:18px"></div>
+        <label class="rem" style="font-size:12px"><input type="checkbox" id="useBackup"><span class="box"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span> Telefonum yok — yedek kurtarma kodu kullanacağım</label>
+        <button type="submit" class="btn btn-ink">Doğrula</button>
+      </form>
+      <div class="foot"><a href="/login" class="flink">← Girişe dön</a></div>
   `);
   bindThemeControls(view());
   $('#totpCode').focus();
@@ -1181,29 +1186,20 @@ function render2faCard(enabled) {
 
 function renderEmailSent({ title, message, email, devLink = '', devLinkLabel = 'Bağlantıyı aç' } = {}) {
   authShell(`
-    <div class="glass rounded-2xl p-6">
-      <div class="text-lg font-bold text-white">${esc(title || 'E-posta gönderildi')}</div>
-      <p class="text-sm text-gray-400 mt-2">${esc(message || 'İşlem bağlantısı e-posta adresinize gönderildi.')}</p>
-      ${email ? `<div class="text-sm text-cyan-300 bg-cyan-500/10 border border-cyan-400/20 rounded-lg px-3 py-2 mt-4 truncate">${esc(email)}</div>` : ''}
-      ${devLink ? `<a href="${esc(devLink)}" class="btn block text-center mt-4 bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">${esc(devLinkLabel)}</a>` : ''}
-      <div class="flex flex-wrap gap-2 mt-5">
-        <a href="/login" class="dbtn dbtn-solid dbtn-sm text-sm">Girişe dön</a>
-        <a href="/forgot-password" class="btn bg-white/5 hover:bg-white/10 border border-white/10 text-sm px-4 py-2 rounded-lg">Şifre sıfırla</a>
-      </div>
-    </div>`);
+    <div class="f-head"><h2>${esc(title || 'E-posta gönderildi')}</h2><p>${esc(message || 'İşlem bağlantısı e-posta adresinize gönderildi.')}</p></div>
+    ${email ? `<div class="frow"><span class="input" style="display:block;opacity:.8">${esc(email)}</span></div>` : ''}
+    ${devLink ? `<a href="${esc(devLink)}" class="btn btn-ink" style="text-align:center;margin-bottom:12px">${esc(devLinkLabel)}</a>` : ''}
+    <div class="foot"><a href="/login" class="flink">← Girişe dön</a> · <a href="/forgot-password" class="flink">Şifre sıfırla</a></div>`);
 }
 
 function renderResendVerification() {
   authShell(`
-    <div class="glass rounded-2xl p-6">
-      <div class="text-lg font-bold text-white">Doğrulama e-postasını yeniden gönder</div>
-      <p class="text-sm text-gray-400 mt-2">Hesabınız doğrulanmamışsa yeni doğrulama bağlantısı e-posta adresinize gönderilir.</p>
-      <form id="resendVerificationForm" class="space-y-4 mt-5">
-        <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
-        <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Doğrulama e-postası gönder</button>
-      </form>
-      <div class="mt-4 text-center"><a href="/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a></div>
-    </div>`);
+    <div class="f-head"><h2>Doğrulama e-postasını yeniden gönder</h2><p>Hesabınız doğrulanmamışsa yeni doğrulama bağlantısı e-postanıza gönderilir.</p></div>
+    <form id="resendVerificationForm">
+      <div class="frow"><label class="fl">E-posta</label><input class="input" name="email" type="email" required placeholder="ad@sirket.com"></div>
+      <button type="submit" class="btn btn-ink">Doğrulama e-postası gönder</button>
+    </form>
+    <div class="foot"><a href="/login" class="flink">← Girişe dön</a></div>`);
 
   $('#resendVerificationForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -1235,15 +1231,12 @@ function renderResendVerification() {
 
 function renderForgotPassword() {
   authShell(`
-    <div class="glass rounded-2xl p-6">
-      <div class="text-lg font-bold text-white">Şifremi unuttum</div>
-      <p class="text-sm text-gray-400 mt-2">Hesabınız kayıtlıysa sıfırlama bağlantısı e-posta adresinize gönderilir.</p>
-      <form id="forgotForm" class="space-y-4 mt-5">
-        <div><label class="block text-xs text-gray-400 mb-1">E-posta</label><input name="email" type="email" required class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
-        <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Sıfırlama e-postası gönder</button>
-      </form>
-      <div class="mt-4 text-center"><a href="/login" class="text-sm text-cyan-300 hover:text-cyan-200">Girişe dön</a></div>
-    </div>`);
+    <div class="f-head"><h2>Şifremi unuttum</h2><p>Hesabınız kayıtlıysa sıfırlama bağlantısı e-postanıza gönderilir.</p></div>
+    <form id="forgotForm">
+      <div class="frow"><label class="fl">E-posta</label><input class="input" name="email" type="email" required placeholder="ad@sirket.com"></div>
+      <button type="submit" class="btn btn-ink">Sıfırlama e-postası gönder</button>
+    </form>
+    <div class="foot"><a href="/login" class="flink">← Girişe dön</a></div>`);
 
   $('#forgotForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -1277,16 +1270,13 @@ function renderForgotPassword() {
 function renderResetPassword() {
   const token = routeParams().get('token') || '';
   authShell(`
-    <div class="glass rounded-2xl p-6">
-      <div class="text-lg font-bold text-white">Şifre sıfırla</div>
-      <p class="text-sm text-gray-400 mt-2">${token ? 'Yeni parolanızı belirleyin.' : 'Sıfırlama bağlantısı eksik veya hatalı.'}</p>
-      ${token ? `<form id="resetForm" class="space-y-4 mt-5">
-        <div><label class="block text-xs text-gray-400 mb-1">Yeni parola</label><input name="password" type="password" required minlength="8" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
-        <div><label class="block text-xs text-gray-400 mb-1">Yeni parola tekrar</label><input name="confirmPassword" type="password" required minlength="8" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none"></div>
-        <button type="submit" class="btn w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-2.5 rounded-lg">Şifreyi güncelle</button>
-      </form>` : ''}
-      <div class="mt-4 text-center"><a href="/forgot-password" class="text-sm text-cyan-300 hover:text-cyan-200">Yeni bağlantı iste</a></div>
-    </div>`);
+    <div class="f-head"><h2>Şifre sıfırla</h2><p>${token ? 'Yeni parolanızı belirleyin.' : 'Sıfırlama bağlantısı eksik veya hatalı.'}</p></div>
+    ${token ? `<form id="resetForm">
+      <div class="frow"><label class="fl">Yeni parola</label><input class="input" name="password" type="password" required minlength="8" placeholder="En az 8 karakter"></div>
+      <div class="frow"><label class="fl">Yeni parola tekrar</label><input class="input" name="confirmPassword" type="password" required minlength="8" placeholder="Tekrar"></div>
+      <button type="submit" class="btn btn-ink">Şifreyi güncelle</button>
+    </form>` : ''}
+    <div class="foot"><a href="/forgot-password" class="flink">Yeni bağlantı iste</a></div>`);
 
   const form = $('#resetForm');
   if (!form) return;
@@ -1307,11 +1297,8 @@ function renderResetPassword() {
         body: { token, password: data.password },
       });
       authShell(`
-        <div class="glass rounded-2xl p-6">
-          <div class="text-lg font-bold text-white">Şifre sıfırlandı</div>
-          <p class="text-sm text-gray-400 mt-2">Yeni parolanızla giriş yapabilirsiniz.</p>
-          <a href="/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>
-        </div>`);
+        <div class="f-head"><h2>Şifre sıfırlandı</h2><p>Yeni parolanızla giriş yapabilirsiniz.</p></div>
+        <a href="/login" class="btn btn-ink" style="text-align:center">Giriş yap</a>`);
     } catch (err) {
       toast(err.message, 'error');
       btn.disabled = false;
@@ -1324,15 +1311,12 @@ async function renderVerifyEmail() {
   const token = routeParams().get('token') || '';
   if (!token) {
     authShell(`
-      <div class="glass rounded-2xl p-6">
-        <div class="text-lg font-bold text-white">E-posta doğrulama</div>
-        <p class="text-sm text-red-300 mt-2">Doğrulama bağlantısı eksik veya hatalı.</p>
-        <a href="/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
-      </div>`);
+      <div class="f-head"><h2>E-posta doğrulama</h2><p style="color:#d2493d">Doğrulama bağlantısı eksik veya hatalı.</p></div>
+      <a href="/login" class="btn btn-ink" style="text-align:center">← Girişe dön</a>`);
     return;
   }
 
-  authShell(`<div class="glass rounded-2xl p-6">${spinner('E-posta doğrulanıyor…')}</div>`);
+  authShell(`<div style="padding:24px 0;text-align:center">${spinner('E-posta doğrulanıyor…')}</div>`);
   try {
     await api('/api/auth/verify-email', {
       method: 'POST',
@@ -1340,18 +1324,12 @@ async function renderVerifyEmail() {
       body: { token },
     });
     authShell(`
-      <div class="glass rounded-2xl p-6">
-        <div class="text-lg font-bold text-white">E-posta doğrulandı</div>
-        <p class="text-sm text-gray-400 mt-2">Hesabınız doğrulandı. Panelde oturum açabilirsiniz.</p>
-        <a href="/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Giriş yap</a>
-      </div>`);
+      <div class="f-head"><h2>E-posta doğrulandı ✓</h2><p>Hesabınız doğrulandı. Panelde oturum açabilirsiniz.</p></div>
+      <a href="/login" class="btn btn-ink" style="text-align:center">Giriş yap</a>`);
   } catch (err) {
     authShell(`
-      <div class="glass rounded-2xl p-6">
-        <div class="text-lg font-bold text-white">Doğrulama başarısız</div>
-        <p class="text-sm text-red-300 mt-2">${esc(err.message)}</p>
-        <a href="/login" class="btn inline-block mt-5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm">Girişe dön</a>
-      </div>`);
+      <div class="f-head"><h2>Doğrulama başarısız</h2><p style="color:#d2493d">${esc(err.message)}</p></div>
+      <a href="/login" class="btn btn-ink" style="text-align:center">← Girişe dön</a>`);
   }
 }
 
