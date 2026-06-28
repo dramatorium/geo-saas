@@ -333,3 +333,46 @@ Kullanıcı v2.0 görsel yeniden-tasarım brief'i verdi (panel-öncelik; A1 toke
 **Prototip CSP istisnası (gerçek prod değişikliği):** prototipler inline `<script>`/`onclick` → sıkı `script-src 'self'` canlıda bloklar → `securityHeaders` yola-duyarlı: `/prototype-*.html` gevşek (`'unsafe-inline'`), gerçek app sıkı. 2 test. **Port + JS-harici-alma sonrası istisna SİL.** 809→811 test yeşil. Kullanıcı: "bunlar üzerinde çalışıp güncellemeler yapacağız" → prototipler canlıda iterasyon için.
 
 **Lead-magnet/GTM stratejisi (önceki mesajlar):** 6 ücretsiz araç (Schema Doctor/llms.txt/AI Otorite-DA-PA reframe/ROI/CTR/quiz) prototiplendi. **⚠️ DÜRÜSTLÜK:** sahte sertifika rozeti (Google Partner/Meta certified) REDDEDİLDİ (marka+hukuk); dürüst güven sinyalleri önerildi. Preferred Sources = gerçek özellik (scope verildi). 24s insan-SLA = GTM. Detay konuşmada.
+
+## 14) 2026-06-28 — PANEL SIFIRDAN birebir prototip kopya + TÜM auth re-skin + overview veri-bağı + KİLİT backend-boşluk bulgusu
+
+**Karar/bağlam:** Section 13'teki v2 panel prototip turu GERİ ALINDI (DESIGN RESET). Kullanıcı `public/prototype-panel-topnav.html`'i (yeşil topnav, 2493 satır, BANKOT-ilhamlı) **CANLI panele birebir** almak istedi. Önce incremental/scoped re-skin denendi (`.okami-pf`/`.th-dark`/donut/grafik) → kullanıcı defalarca **"benzemiyor"** dedi → **reddedildi + geri alındı** (`git checkout 01c9543 -- public/app.js public/app.html` → commit `47a5345`; login/register/onboarding `.okami-auth` KORUNDU). **DERS:** prototip→canlı işinde approximation/scoped re-skin YETMİYOR — kullanıcı **BİREBİR kopya** bekliyor.
+
+**Panel reset → placeholder:** `route()` içinde tüm giriş-yapılmış panel yolları (`/dashboard /tenant /profil /admin /billing /queries`) tek satırla `renderPanelPlaceholder()`'a ("Panel yeniden tasarlanıyor" + çıkış). Eski render fn'leri (renderDashboard/renderTenant/renderAdmin/renderBilling/renderQueryManager/renderProfile) kodda DURUYOR, route'ta bypass. (commit `2e9a3cc`) `frontend-invariants` SPA-dispatch testi yeni dispatch'e güncellendi.
+
+**BİREBİR KOPYA YÖNTEMİ (recipe — tekrarlanabilir):**
+1. **CSS:** prototip `<style>` (10-724) → Node script'le her selector `.okp` altında scope (`:root`→`.okp`; `html[data-theme=dark]`→`html[data-theme=dark] .okp`; `body/*`→`.okp`) → app.html'e enjekte. **715 satır, keyframe çakışması YOK** (prototip: pop/fade/rise/shimmer/utDrain vs live: dashboard-*/onb*/spin). Auth (`.okami-auth`) + eski panel CSS ile çakışmaz.
+2. **HTML:** prototip ekran HTML'i **verbatim** → render fn'e string (backtick/`${` kaçış, div dengesi say). `chrome(false)` + `.okp` wrapper + `view().innerHTML`. `chrome(false)` artık eski `.app-footer`'ı da gizler.
+3. **Veri:** ekranın **kendi prototip ID'leriyle** post-render DOM populate. **SAHTE YOK → veri yoksa gizle veya `—`** (kullanıcının dürüstlük ilkesi).
+
+**renderOverview (canlı):** prototip topnav+overview HTML'i (728-1101) verbatim + prototip footer (`sitefoot`, 2107-2128). `route(): / + /dashboard → renderOverview` (varsayılan); diğer panel yolları placeholder. `wireOverview`: profil dropdown (`#profileBtn`/`#pmenu`), logout (`#logoutLink`→gerçek `#logoutBtn`), `data-screen` switching (`ovSwitch`), segment toggle (`[data-seg]`).
+
+**OVERVIEW VERİ-BAĞI** (`wireOverviewData`, chunk 1/2a/2b/3 — GERÇEK veri):
+- greeting (ad: `/api/auth/me`), tenant domain/dropdown (`/api/dashboard/portfolio` → tenants)
+- **donut:** `#gaugeArc` (stroke-dashoffset=326.7·(1−skor/100)) · `#tnScore` · `#gCur` · `#gPrev` · `#scoreDelta` ← skor/comparableDelta
+- **alan grafiği:** `.areawrap svg path` [0]=area [1]=line ← `insights.timeline.weeks[].clientScore`; `#actBig`=son skor; statik marker'lar gizlenir
+- **rakip açığı:** `#kpiGap` ← `clientScore − avgCompetitorScore`
+- **lift:** `.case .cside .cn` (önce/sonra) ← pilot/proof (yoksa kart gizli)
+- **Öncelikli Aksiyonlar:** `.act` listesi ← `coaching.actions` (taskPriorityMeta sıralı, Etki/Efor rozetli)
+- **SoV:** `#sovBody` bar listesi + `#sovGap` ← `competitors` + `clientGap`
+- **EKSİK → `—` / gizli:** prompt/atıf KPI (`#kpiPrompt`/`#kpiAtif`), atıf tablosu (`#citeBody`), motor performansı kartı (veri yok)
+
+**TÜM EKRANLAR EKLENDİ** (commit `8a02616`, +1014 satır): prototip 1104-2103 (visibility/billing/portfolio/competitors/seo/content/setup/actions/profile/settings/rehber/soon) verbatim `#screens`'e (hepsi `display:none`); `ovSwitch` ile nav geçişi çalışır. **Yeni ekranlar şimdilik STATİK prototip verisi.**
+
+**TÜM AUTH-YARDIMCI EKRANLAR re-skin** (commit `b4ae03b`): `authShell` → `.okami-auth` split-screen (kurt + `.fcard`) [eski "GEOSaaS" cyan/glass kart yerine]. Çevrilenler: forgot-password, reset-password (+success), resend-verification, email-sent, verify-email (4 durum), 2FA prompt → hepsi login/register stili (`.f-head`/`.frow`/`.input`/`.btn-ink`/`.flink`). Form id'leri+handler'lar korundu. (renderAcceptInvite 1574 + billing/admin .glass ayrı, dokunulmadı.)
+
+**★★★ KİLİT BULGU — BACKEND VERİ BOŞLUĞU ★★★**
+Yeni ekranların (visibility ~17 bölüm vb.) **~%80'inin verisi `/api/v1/insights/:id` yanıtında YOK.** Yanıt SADECE şunu döndürüyor (insightsController 560-584): `clientScore, weightedScore, trustSignalScore, avgCompetitorScore, clientGap, measurement, competitors[{name,url,score}], headline, recommendation, confidence, coaching, contentDrafts, freshnessAlerts, timeline`. **EKSİK:** per-engine **motor** · prompt×motor **ısı haritası** (`#heatgrid`) · **son atıflar** listesi · **kayıp sorgular** · **sinyaller** · **alıntı kaynakları** · **yanıt kalitesi** (pozisyon/sentiment) · alt-soru/persona **kapsama** · **içerik brief** · satın-alma **huni** · **AI trafiği**/crawler · prompt/atıf **sayısı**. → Ekranlar tasarım birebir ✅ ama veri yok → kullanıcının "çalışmayan şeyler" dediğinin çoğu **frontend bug DEĞİL, backend eksiği.**
+
+**3 SEÇENEK (kullanıcı kararı BEKLİYOR — son mesaj):**
+- **A) Dürüst-gizle (frontend):** veri-olan bölümleri bağla (timeline/rakip/koçluk), veri-olmayanı gizle → ekranlar 17→~4 bölüme iner = **seyrek + overview tekrarı**. Hızlı ama az değer; B gelince zaten değişir.
+- **B) Backend metrikleri (asıl çözüm):** eksik metrikleri hesapla + insights'a ekle. **HAM VERİ DB'DE VAR** (motorlar çalışıyor: Gemini/OpenAI/Perplexity/Claude/xAI, her sorgu×motor×koşu kayıtlı). 🟢 Kolay-derivable: **per-engine motor · ısı haritası · son atıflar tablosu · kayıp sorgular** (mevcut citation koşularından aggregation). 🟡 Orta/zor: sinyaller · kapsama · içerik brief · huni · AI trafiği (yeni hesap; trustSignal/directoryPresence/contentDrafts/sendBeacon kısmen var). Metrik-metrik git (her metrik birden çok ekran doldurur). **İlk öneri = per-engine motor** (overview gizli kart + visibility).
+- **C) "Örnek veri" etiketi:** zengin tasarımı göster + net "demo/örnek" rozeti (satış/demo için dürüst).
+
+**Commit zinciri (bu oturum):** `47a5345` (panel re-skin GERİ AL) → `2e9a3cc` (placeholder) → `919b15f` (overview birebir) → `7263af3` (overview=varsayılan) → `11ffd3e` (footer) → `f4bfcf8` (chunk1 veri) → `cecc33b` (chunk2a grafik/gap/lift) → `1314860` (chunk2b aksiyon) → `f6a8a18` (chunk3 SoV) → `b4ae03b` (auth re-skin) → `8a02616` (tüm ekranlar+switching). **809 test yeşil**, node --check OK, hepsi canlıda.
+
+**Deploy notu:** yavaş çünkü (1) her deploy `docker compose up -d --build api worker` = container sıfırdan build (~1-3dk) + health-check (~90s) + pre-deploy DB dump; (2) sık push → `concurrency: cancel-in-progress:false` → deploy'lar SIRALI kuyruk. → **toplu push** öner (daha az kuyruk). Pipeline: `.github/workflows/ci.yml` (verify→deploy, self-hosted VPS runner) + `scripts/ops/deploy-local.sh`.
+
+**Hafıza:** [[geo-saas-panel-placeholder-reset]] (tarif + prototip ID haritası + roadmap — GÜNCEL). "Panel monokrom" notu SİLİNDİ (panel artık yeşil prototip; eski not yanlıştı — panelin --accent'i zaten yeşildi). [[frontend-design-workflow]] (birebir-kopya dersi eklendi).
+
+**SIRADAKİ:** kullanıcı A/B/C kararı + (B ise) ilk metrik = per-engine motor. Ya da taze/odaklı oturumda B'yi metrik-metrik kur (recipe + ID haritası + bu liste hafızada hazır).
