@@ -259,6 +259,7 @@ function spinner(label = 'Yükleniyor…') {
 }
 function chrome(show) {
   $('#topbar').classList.toggle('hidden', !show);
+  document.querySelector('.app-footer')?.classList.toggle('hidden', !show);
   $('#adminNav')?.classList.toggle('hidden', store.role !== 'ADMIN');
   // Admin sınırsızdır; billing menüsü gösterilmez.
   $('#billingNav')?.classList.toggle('hidden', store.role === 'ADMIN');
@@ -6317,7 +6318,30 @@ function renderOverview(){
 
   </main>
   </section><!-- /ekran: genel bakış -->
-</div></div>`;
+</div>
+  <footer class="sitefoot">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <div class="brand"><span class="mk"></span>Okami</div>
+        <p>Kanıtlı GEO platformu — işletmeni AI motorlarında alıntılanabilir yap; görünürlüğü ölç, yapısal sinyali deploy et, before/after ile kanıtla.</p>
+        <div class="fkick">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
+      </div>
+      <div class="foot-col"><h4>Ürün</h4><a data-screen="overview">Genel Bakış</a><a data-screen="visibility">AI Görünürlük</a><a data-screen="seo">SEO</a><a data-screen="content">İçerik</a><a data-screen="competitors">Rakipler</a><a data-screen="setup">Kurulum</a></div>
+      <div class="foot-col"><h4>Hesap</h4><a data-screen="portfolio">Portföy</a><a data-screen="billing">Faturalandırma</a><a data-screen="actions">Aksiyonlar</a><a href="#">Profil</a><a href="#">Ayarlar</a><a href="#" data-screen="rehber">Rehber</a></div>
+      <div class="foot-col"><h4>Kaynaklar</h4><a href="#" data-screen="rehber">Rehber</a><a href="#">Dokümanlar</a><a href="#">API</a><a href="#">llms.txt</a><a href="#">Blog</a></div>
+      <div class="foot-col"><h4>Şirket</h4><a href="#">Hakkımızda</a><a href="#">Ekip</a><a href="#">Kariyer</a><a href="#">İletişim</a></div>
+      <div class="foot-col"><h4>Çözümler</h4><a href="#">Ajanslar</a><a href="#">KOBİ</a><a href="#">E-ticaret</a><a href="#">Kurumsal</a></div>
+      <div class="foot-col"><h4>Sosyal</h4><a href="#">Twitter / X</a><a href="#">LinkedIn</a><a href="#">GitHub</a><a href="#">YouTube</a><a id="fbOpen" class="foot-fb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Geri bildirim</a></div>
+    </div>
+    <div class="foot-legal">
+      <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">
+        <span>© 2026 Okami · prototip — canlı panel değildir</span>
+        <span class="stateseg">Önizleme:<button data-state="full" class="on">Dolu</button><button data-state="loading">Yükleniyor</button><button data-state="empty">Boş</button></span>
+      </div>
+      <div class="foot-legal-links"><a href="#">KVKK</a><a href="#">Gizlilik</a><a href="#">Şartlar</a><a href="#">Çerezler</a></div>
+    </div>
+  </footer>
+</div>`;
   wireOverview();
 }
 function wireOverview(){
