@@ -2699,7 +2699,7 @@ function primaryOverviewHtml(t) {
   const delta = typeof t.comparableDelta === 'number' ? Math.round(t.comparableDelta) : null;
   const openAlerts = (t.deployNeeded ? 1 : 0) + (t.driftWarning ? 1 : 0) + (t.hasAlert ? 1 : 0);
   const C = 2 * Math.PI * 50;
-  return `<div class="pf-ov-grid"><div class="pf-overview">
+  return `<div id="ovChart"></div><div class="pf-ov-grid"><div class="pf-overview">
     <div class="pf-ov-head">
       <div><div class="pf-ov-kicker">Öne çıkan site</div><h2 class="pf-ov-title">${esc(name)}</h2></div>
       <a href="/tenant/${tenantKey}" class="pf-open">Detay →</a>
@@ -2725,6 +2725,27 @@ function primaryOverviewHtml(t) {
   </div>`;
 }
 
+// Overview alan grafiği (prototip "AI Görünürlük Aktivitesi") — timeline.weeks[].clientScore'dan.
+function overviewChartHtml(timeline) {
+  const weeks = Array.isArray(timeline?.weeks) ? timeline.weeks : [];
+  const pts = weeks.map((w) => (typeof w.clientScore === 'number' ? w.clientScore : null)).filter((v) => v !== null);
+  if (pts.length < 2) return '';
+  const W = 720, H = 180, pad = 10;
+  const xs = (i) => pad + (i / (pts.length - 1)) * (W - 2 * pad);
+  const ys = (v) => H - pad - (Math.max(0, Math.min(100, v)) / 100) * (H - 2 * pad);
+  const line = pts.map((v, i) => `${i === 0 ? 'M' : 'L'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
+  const area = `${line} L${xs(pts.length - 1).toFixed(1)},${(H - pad).toFixed(1)} L${xs(0).toFixed(1)},${(H - pad).toFixed(1)} Z`;
+  const latest = Math.round(pts[pts.length - 1]);
+  return `<div class="pf-chart">
+    <div class="pf-chart-head"><div><div class="pf-ov-kicker">AI Görünürlük Aktivitesi</div><div class="pf-chart-big">%${latest}</div></div></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="pf-chart-svg" aria-hidden="true">
+      <defs><linearGradient id="pfag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--pf-accent-bright)" stop-opacity=".26"/><stop offset="1" stop-color="var(--pf-accent-bright)" stop-opacity="0"/></linearGradient></defs>
+      <path d="${area}" fill="url(#pfag)"/>
+      <path d="${line}" fill="none" stroke="var(--pf-accent-bright)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    </svg>
+  </div>`;
+}
+
 // Overview aksiyon listesi (prototip Öncelikli Aksiyonlar) — koçluk aksiyonları, kompakt.
 function overviewActionsHtml(coaching) {
   const actions = (coaching?.actions || []).slice();
@@ -2739,11 +2760,15 @@ function overviewActionsHtml(coaching) {
 }
 
 async function loadOverviewActions(id) {
-  const body = $('#ovActionsBody'); if (!body || !id) return;
+  const actBody = $('#ovActionsBody'); const chart = $('#ovChart');
+  if (!id) return;
   try {
     const ins = await api('/api/v1/insights/' + encodeURIComponent(id));
-    body.innerHTML = overviewActionsHtml(ins?.coaching);
-  } catch { body.innerHTML = '<div class="pf-actions-empty">Aksiyonlar yüklenemedi.</div>'; }
+    if (actBody) actBody.innerHTML = overviewActionsHtml(ins?.coaching);
+    if (chart) chart.innerHTML = overviewChartHtml(ins?.timeline);
+  } catch {
+    if (actBody) actBody.innerHTML = '<div class="pf-actions-empty">Aksiyonlar yüklenemedi.</div>';
+  }
 }
 
 // Portföy tablo satırı (prototip portfolio ekranı). portfolioCard yerine loadTenants bunu kullanır.
