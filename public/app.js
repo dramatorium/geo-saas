@@ -6447,6 +6447,30 @@ async function wireOverviewData(){
       actCard.insertAdjacentHTML('beforeend', itemsHtml || '<div class="s" style="padding:10px 2px">Şu an açık aksiyon yok.</div>');
     }
   }
+  // ── chunk 3: Pazar Payı (SoV, competitors'tan) + atıf tablosu/motor gizle (insights'ta veri yok)
+  if (ins && Array.isArray(ins.competitors)){
+    const clientScoreV = Math.round(typeof ins.clientScore==='number'?ins.clientScore:score);
+    const sov = byId('sovBody');
+    if (sov){
+      const clientDom = domainLabel(primary.url) || primary.name || 'Siz';
+      const rows = [{name:clientDom, score:clientScoreV, you:true}].concat(ins.competitors.map(function(c){ return {name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false}; }));
+      rows.sort(function(a,b){ return b.score-a.score; });
+      const max = Math.max.apply(null, [1].concat(rows.map(function(r){ return r.score; })));
+      sov.innerHTML = rows.map(function(r){
+        const ahead = !r.you && r.score>clientScoreV;
+        const w = Math.round(r.score/max*100);
+        return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+w+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>';
+      }).join('');
+    }
+    const gapEl = byId('sovGap');
+    if (gapEl && typeof ins.clientGap==='number'){
+      const g = Math.round(ins.clientGap);
+      gapEl.className = 'badge ' + (g>=0?'ok':'no');
+      gapEl.innerHTML = '<span class="pt"></span>'+(g>=0?('+'+g+' önde'):(g+' açık'));
+    }
+  }
+  const citeB = byId('citeBody'); if (citeB){ const c=citeB.closest('.card'); if(c) c.style.display='none'; }
+  root.querySelectorAll('.card .t').forEach(function(t){ if(t.textContent && t.textContent.indexOf('Motor Performansı')>=0){ const c=t.closest('.card'); if(c) c.style.display='none'; } });
 }
 
 function renderPanelPlaceholder() {
