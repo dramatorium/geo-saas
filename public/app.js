@@ -6396,7 +6396,7 @@ function renderOverview(){
         <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">Sektör dizinlerine tutarlı NAP ile kaydol</div><div class="atags"><span class="tag eff">Düşük efor</span></div></div></div>
       </div>
        </div>
-       <div class="vis-sub" data-sub="kaynaklar" hidden>
+       <div class="vis-sub" data-sub="kaynaklar" id="visSources" hidden>
       <div class="card">
         <div class="card-h"><div><div class="t">Alıntı Kaynakları</div><div class="s">AI seni değil bunları gösteriyor — göstermediği sorgularda alıntıladığı rakip, dizin ve otorite kaynakları</div></div><span class="badge" style="color:var(--accent); background:var(--accent-soft)">18 boşluk domaini · %64 koşu kaynaklı</span></div>
         <div class="cite-grid">
@@ -6508,7 +6508,7 @@ function renderOverview(){
       </div>
 
        </div>
-       <div class="vis-sub" data-sub="trafik" hidden>
+       <div class="vis-sub" data-sub="trafik" id="visTraffic" hidden>
       <div class="card">
         <div class="card-h"><div><div class="t">AI Trafiği &amp; Tarayıcıları</div><div class="s">Botlar siteni tarar (öncü gösterge) → kullanıcılar AI'dan ziyaret eder (sonuç)</div></div><span class="tiny" style="color:var(--faint)">Son 30 gün</span></div>
         <div class="aiflow">
@@ -7437,8 +7437,11 @@ async function wireOverviewData(){
   const citeB = byId('citeBody'); if (citeB){ const c=citeB.closest('.card'); if(c) c.style.display='none'; }
   // ── per-engine motor (gerçek veri: ins.engines) — overview bar listesi + visibility eng-grid
   bindEngineMotors(root, ins && Array.isArray(ins.engines) ? ins.engines : []);
-  // ── Görünürlük ekranı alt-sekmeleri (gerçek veri: ins.coaching.*) — sahte yoksa boş-durum
-  bindVisibility(root, ins);
+  // ── Görünürlük ekranı alt-sekmeleri (gerçek veri: ins.coaching.* + AI trafik uçları) — sahte yoksa boş-durum
+  let traf=null, crawl=null;
+  try { traf = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/ai-traffic'); } catch {}
+  try { crawl = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/ai-crawlers'); } catch {}
+  bindVisibility(root, ins, traf, crawl);
 }
 
 // Motor rozet rengi/harfi — id'ye dayanıklı (substring eşleşmesi); bilinmeyen → nötr.
@@ -7512,8 +7515,8 @@ const COV_CHK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" str
 function covRow(covered, main, extra){
   return '<div class="cov-row '+(covered?'yes':'no')+'"><span class="ci2">'+(covered?COV_CHK:'')+'</span><div class="ct">'+main+'</div>'+(extra||'')+'</div>';
 }
-// Görünürlük ekranı alt-sekmelerini ins.coaching.* ile doldur (sahte yok → veri yoksa boş-durum).
-function bindVisibility(root, ins){
+// Görünürlük ekranı alt-sekmelerini ins.coaching.* + AI trafik uçları ile doldur (sahte yok → veri yoksa boş-durum).
+function bindVisibility(root, ins, traf, crawl){
   const coaching = (ins && ins.coaching) ? ins.coaching : null;
   // — Kaybedilenler: failingQueries + diagnosis.reasons
   const lost = root.querySelector('#visLost');
@@ -7607,6 +7610,63 @@ function bindVisibility(root, ins){
       }).join('');
       fun.innerHTML = '<div class="card"><div class="card-h"><div><div class="t">Satın Alma Hunisi</div><div class="s">Sorgu niyetine göre görünürlük — karara yaklaştıkça düşer</div></div></div><div class="funnel">'+cells+'</div></div>';
     } else fun.innerHTML = emptyVis('Huni kırılımı için tam kapsamlı bir tarama gerekiyor.');
+  }
+  // — Kaynaklar: coaching.sourceGap (alıntı kaynakları + sorgu boşlukları) + offSiteStrategy
+  const src = root.querySelector('#visSources');
+  if (src){
+    const sg = coaching && coaching.sourceGap;
+    const off = coaching && coaching.offSiteStrategy;
+    const typeLbl = { competitor:'Rakip', directory:'Dizin', review:'Yorum platformu', social:'Sosyal profil', authority:'Editoryal otorite', opaque:'Yönlendirmeli kaynak' };
+    let html = '';
+    const showcase = (sg && Array.isArray(sg.sourceDomains) ? sg.sourceDomains : []).filter(function(i){ return (i.gapCount||0) > 0; }).slice(0, 8);
+    const gaps = (sg && Array.isArray(sg.gaps) ? sg.gaps : []).slice(0, 6);
+    if (showcase.length || gaps.length){
+      const left = showcase.map(function(i){
+        const q = esc((i.gapQueries||i.queries||[]).slice(0,3).join(' · '));
+        return '<div class="src-card"><div class="sh"><span class="sd">'+esc(i.competitorName||i.domain||'?')+'</span><span class="scnt">'+(Number(i.gapCount)||0)+'× alıntı</span></div><div class="stype">'+esc(typeLbl[i.type]||'Editoryal otorite')+'</div>'+(q?'<div class="sq">'+q+'</div>':'')+'</div>';
+      }).join('');
+      const right = gaps.map(function(g){
+        const chips = (g.sources||[]).slice(0,5).map(function(s){ return '<span class="gchip">'+esc(s.competitorName||s.domain||'?')+' · '+(s.count||1)+'x</span>'; }).join('');
+        return '<div class="gap-card"><div class="gt">'+esc(g.message||'')+'</div><div class="gm">'+(g.evidenceRuns||1)+' kaynaklı başarısız koşuda gözlendi</div>'+(chips?'<div class="gchips">'+chips+'</div>':'')+'</div>';
+      }).join('');
+      const cov = Math.round((((sg.summary&&sg.summary.sourceCoverage&&sg.summary.sourceCoverage.sourceRate)||0))*100);
+      const badge = '<span class="badge" style="color:var(--accent); background:var(--accent-soft)">'+((sg.summary&&sg.summary.externalDomains)||0)+' boşluk domaini · %'+cov+' koşu kaynaklı</span>';
+      html += '<div class="card"><div class="card-h"><div><div class="t">Alıntı Kaynakları</div><div class="s">AI seni değil bunları gösteriyor — göstermediği sorgularda alıntıladığı kaynaklar</div></div>'+badge+'</div><div class="cite-grid"><div><div class="cite-colh">AI bunları gösteriyor · alıntı sıralaması</div>'+(left||'<div class="s">Kaynak tespit edilmedi.</div>')+'</div><div><div class="cite-colh">Sorgu bazlı boşluklar</div>'+(right||'<div class="s">Kaynak boşluğu bulunmadı.</div>')+'</div></div></div>';
+    }
+    if (off && ((Array.isArray(off.byType)&&off.byType.length) || (Array.isArray(off.recommendations)&&off.recommendations.length))){
+      const chips = (off.byType||[]).slice(0,8).map(function(t){ return '<span class="offsite-chip">'+esc(t.label)+' · '+(Number(t.citations)||0)+(t.gapCitations?' <span class="gap">('+t.gapCitations+' boşluk)</span>':'')+'</span>'; }).join('');
+      const prio = function(p){ return p>=5?['high','Yüksek']:p>=4?['med','Orta-yüksek']:p>=3?['med','Orta']:['low','Düşük']; };
+      const items = (off.recommendations||[]).map(function(r){
+        const pm = prio(r.priority);
+        const q = (r.exampleQueries&&r.exampleQueries.length)?'<div class="oq"><b>Örnek sorgular:</b> '+esc(r.exampleQueries.join(' · '))+'</div>':'';
+        return '<div class="offsite-item"><div class="oh"><span class="ot">'+esc(r.label)+'</span><span class="obadges"><span class="tag '+pm[0]+'">'+pm[1]+' öncelik</span><span class="tag">'+(Number(r.gapCitations)||0)+'× boşluk</span></span></div><div class="odesc">'+esc(r.why||'')+'</div><div class="oaction">➜ '+esc(r.action||'')+'</div>'+q+'</div>';
+      }).join('');
+      const okb = (off.summary&&off.summary.ownCited)?'<span class="badge ok"><span class="pt"></span>Kendi siteniz alıntılanıyor</span>':'';
+      html += '<div class="card"><div class="card-h"><div><div class="t">Off-site GEO Oyun Kitabı</div><div class="s">AI en çok bağımsız 3. taraf kaynakları alıntılar — bu kaynaklarda görünme planı</div></div>'+okb+'</div>'+(chips?'<div class="offsite-chips">'+chips+'</div>':'')+items+'</div>';
+    }
+    src.innerHTML = html || emptyVis('Alıntı kaynağı verisi için tam kapsamlı bir tarama gerekiyor.');
+  }
+  // — Trafik: /ai-crawlers (botlar) + /ai-traffic (ziyaretler)
+  const trf = root.querySelector('#visTraffic');
+  if (trf){
+    const bots = crawl && Array.isArray(crawl.byBot) ? crawl.byBot : [];
+    const visits = traf && Array.isArray(traf.byEngine) ? traf.byEngine : [];
+    if (bots.length || visits.length){
+      const cTotal = (crawl && Number(crawl.totalHits)) || 0;
+      const vTotal = (traf && Number(traf.totalHits)) || 0;
+      const cmax = Math.max.apply(null, [1].concat(bots.map(function(b){ return Number(b.count)||0; })));
+      const vmax = Math.max.apply(null, [1].concat(visits.map(function(e){ return Number(e.count)||0; })));
+      const flowRow = function(id, label, count, max){
+        const br = engineBrand(id, label);
+        const w = Math.round((Number(count)||0)/max*100);
+        return '<div class="airow"><span class="an"><span class="aib" style="background:'+br.c+'">'+esc(br.a)+'</span>'+esc(label||id||'?')+'</span><div class="ab2"><i style="width:'+w+'%"></i></div><span class="av">'+(Number(count)||0)+'</span></div>';
+      };
+      const crawlRows = bots.map(function(b){ return flowRow(b.bot, b.label, b.count, cmax); }).join('') || '<div class="tiny" style="color:var(--faint);padding:8px 2px">Henüz tarayıcı çekimi yok.</div>';
+      const visitRows = visits.map(function(e){ return flowRow(e.engine, e.label, e.count, vmax); }).join('') || '<div class="tiny" style="color:var(--faint);padding:8px 2px">Henüz AI ziyareti yok.</div>';
+      trf.innerHTML = '<div class="card"><div class="card-h"><div><div class="t">AI Trafiği &amp; Tarayıcıları</div><div class="s">Botlar siteni tarar (öncü gösterge) → kullanıcılar AI\'dan ziyaret eder (sonuç)</div></div><span class="tiny" style="color:var(--faint)">Son 30 gün</span></div><div class="aiflow"><div><div class="colh">AI Tarayıcıları · '+cTotal+' çekim</div>'+crawlRows+'</div><div class="aiarrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div><div><div class="colh">AI\'dan Gelen Trafik · '+vTotal+' ziyaret</div>'+visitRows+'</div></div><div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hair);font-size:11.5px;color:var(--faint)">Akış: tarama → indeksleme → atıf/ziyaret. Veri WP eklentisi / Cloudflare Worker beacon\'larından gelir — KVKK dostu (IP / tam URL saklanmaz).</div></div>';
+    } else {
+      trf.innerHTML = emptyVis('Henüz AI tarayıcı/ziyaret verisi yok. Injector (WP/Cloudflare) kuruluysa AI motorları siteni tarayıp ziyaret geldiğinde burada görünür.');
+    }
   }
 }
 
