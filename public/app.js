@@ -3439,7 +3439,7 @@ async function renderTenant(id) {
   view().innerHTML = `
     <div class="tenant-page">
       <a href="/dashboard" class="tenant-back"><span aria-hidden="true">←</span> Tüm siteler</a>
-      <section style="padding:6px 0 22px;">
+      <section class="th-dark" style="padding:26px 30px;">
         <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:44px;align-items:end;" class="l-hero-grid">
           <div>
             <div class="eyebrow label"><span class="mk"></span>Site çalışma alanı</div>
@@ -3458,7 +3458,7 @@ async function renderTenant(id) {
               <div class="num" style="font-size:clamp(50px,8vw,76px);line-height:.82;">${pct(visibilityScore)}</div>
               ${competitorGap !== null ? `<div class="num ${competitorGap >= 0 ? 'pos' : 'neg'}" style="font-size:16px;margin-bottom:10px;">${competitorGap >= 0 ? '+' : ''}${competitorGap}</div>` : ''}
             </div>
-            <div style="color:var(--sub);font-size:13px;margin-top:8px;">${competitorGap === null ? 'İlk karşılaştırma bekleniyor.' : `Rakip ortalamasına göre <span style="color:var(--ink);font-weight:600;">${competitorGap >= 0 ? '+' : ''}${competitorGap} puan</span> ${competitorGap >= 0 ? 'önde' : 'geride'}.`}</div>
+            <div style="color:var(--sub);font-size:13px;margin-top:8px;">${competitorGap === null ? 'İlk karşılaştırma bekleniyor.' : `Rakip ortalamasına göre <span style="color:#fff;font-weight:600;">${competitorGap >= 0 ? '+' : ''}${competitorGap} puan</span> ${competitorGap >= 0 ? 'önde' : 'geride'}.`}</div>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:28px;">
