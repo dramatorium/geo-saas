@@ -6296,6 +6296,1006 @@ function renderOverview(){
 
   </main>
   </section><!-- /ekran: genel bakış -->
+  <section class="screen" data-screen="visibility" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div>
+          <h1>AI Görünürlük</h1>
+          <div class="sub">6 motorda hedef sorgu görünürlüğü · <b class="tn-name">lagantyapi.com</b></div>
+        </div>
+        <div class="greet-actions">
+          <div class="seg" data-seg><button>Günlük</button><button class="on">Haftalık</button><button>Aylık</button></div>
+          <button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Dışa Aktar</button>
+        </div>
+      </div>
+    </section>
+    <div class="screen-body">
+     <div class="vis-layout">
+      <aside class="subnav">
+        <button class="subnav-item active" data-sub="motorlar"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span>Motorlar</button>
+        <button class="subnav-item" data-sub="kaybedilen"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>Kaybedilenler</button>
+        <button class="subnav-item" data-sub="gorevler"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></span>Görevler</button>
+        <button class="subnav-item" data-sub="kaynaklar"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg></span>Kaynaklar</button>
+        <button class="subnav-item" data-sub="kalite"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></span>Kalite</button>
+        <button class="subnav-item" data-sub="huni"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></span>Huni</button>
+        <button class="subnav-item" data-sub="trafik"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 17 6-6 4 4 8-8"/><path d="M21 7v4h-4"/></svg></span>Trafik</button>
+      </aside>
+      <div class="vis-content">
+       <div class="vis-sub" data-sub="motorlar">
+      <div class="card">
+        <div class="card-h"><div><div class="t">AI Görünürlük Zaman Çizelgesi</div><div class="s">Haftalık marka görünürlüğü ve rakip ortalaması</div></div><div style="display:flex; gap:7px; flex-wrap:wrap"><span class="badge ok" style="padding:3px 10px"><span class="pt"></span>Marka %32</span><span class="badge no" style="padding:3px 10px"><span class="pt"></span>Rakip %20</span><span class="badge" style="color:var(--accent); background:var(--accent-soft)">Fark +12 puan</span></div></div>
+        <div class="tl-grid">
+          <div>
+            <svg viewBox="0 0 420 150" preserveAspectRatio="none" style="width:100%; height:auto">
+              <defs><linearGradient id="tlg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent-bright)" stop-opacity=".25"/><stop offset="1" stop-color="var(--accent-bright)" stop-opacity="0"/></linearGradient></defs>
+              <g stroke="var(--hair)" stroke-width="1"><line x1="0" y1="40" x2="420" y2="40"/><line x1="0" y1="80" x2="420" y2="80"/><line x1="0" y1="120" x2="420" y2="120"/></g>
+              <path d="M10,110 C60,110 60,92 110,92 C160,92 160,74 210,74 C260,74 260,56 310,56 C360,56 365,42 410,40 L410,140 L10,140 Z" fill="url(#tlg)"/>
+              <path d="M10,110 C60,110 60,92 110,92 C160,92 160,74 210,74 C260,74 260,56 310,56 C360,56 365,42 410,40" fill="none" stroke="var(--accent-line)" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M10,98 L410,96" fill="none" stroke="var(--sub)" stroke-width="1.5" stroke-dasharray="5 5" opacity=".5"/>
+              <circle cx="410" cy="40" r="4" fill="var(--card)" stroke="var(--accent-line)" stroke-width="3"/>
+            </svg>
+            <div style="display:flex; gap:16px; font-size:11.5px; color:var(--sub); margin-top:8px"><span><span style="display:inline-block; width:10px; height:3px; background:var(--accent-line); vertical-align:middle; margin-right:5px"></span>Marka görünürlüğü</span><span><span style="display:inline-block; width:10px; border-top:2px dashed var(--sub); vertical-align:middle; margin-right:5px"></span>Rakip ortalaması</span></div>
+          </div>
+          <div>
+            <div class="tl-sub">Bu hafta ne değişti?</div>
+            <div class="tl-note">Görünürlük 6 haftada %18 → <b style="color:var(--ink)">%32</b> yükseldi.</div>
+            <div class="tl-note">Rakip ortalaması %20 — fark <b style="color:var(--accent)">+12 puan</b> lehine.</div>
+            <div class="tl-sub" style="margin-top:16px">Yükselen / düşen sorgular</div>
+            <div class="tl-row"><span class="tq2">en iyi yapı market İstanbul</span><span class="tl-badge up">▲ +9</span></div>
+            <div class="tl-row"><span class="tq2">laminat parke fiyatları</span><span class="tl-badge up">▲ +5</span></div>
+            <div class="tl-row"><span class="tq2">boya ve dekorasyon önerisi</span><span class="tl-badge dn">▼ −3</span></div>
+            <div class="tl-row"><span class="tq2">İstanbul tadilat firması</span><span class="tl-badge up">Yeni +8</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Motor Performansı</div><div class="s">Her motorda birleşik görünürlük + 30 günlük değişim</div></div></div>
+        <div class="eng-grid">
+          <div class="eng-card"><div class="eh"><span class="eb" style="background:#4285f4">G</span><span class="en">Gemini</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>3</span></div><div class="es">%41</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,24 16,20 32,21 48,15 64,16 80,11 96,8" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="eng-card"><div class="eh"><span class="eb" style="background:#10a37f">A</span><span class="en">OpenAI</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span></div><div class="es">%38</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,22 16,21 32,18 48,19 64,14 80,15 96,11" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="eng-card"><div class="eh"><span class="eb" style="background:#20808d">P</span><span class="en">Perplexity</span><span class="ed delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>1</span></div><div class="es">%29</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,12 16,14 32,13 48,17 64,16 80,19 96,20" stroke="var(--neg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="eng-card"><div class="eh"><span class="eb" style="background:#d97757">C</span><span class="en">Claude</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>4</span></div><div class="es">%33</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,25 16,22 32,20 48,16 64,14 80,12 96,7" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="eng-card"><div class="eh"><span class="eb" style="background:#1d1d1f">X</span><span class="en">Grok (xAI)</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>1</span></div><div class="es">%22</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,24 16,23 32,24 48,21 64,22 80,20 96,19" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="eng-card"><div class="eh"><span class="eb" style="background:#6e6e73">Co</span><span class="en">Copilot</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span></div><div class="es">%26</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,22 16,20 32,21 48,18 64,17 80,16 96,14" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Prompt × Motor Görünürlük Isı Haritası</div><div class="s">Koyuluk = o promptta o motordaki görünürlük yoğunluğu</div></div></div>
+        <div class="heatgrid" id="heatgrid"></div>
+        <div class="heatleg">az <span class="gbar"></span> çok</div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div class="t">Sinyaller</div><span class="tiny" style="color:var(--faint)">tenant profili</span></div>
+        <div>
+          <div class="gline"><span>Sektör</span><b>Yapı market & dekorasyon</b></div>
+          <div class="gline"><span>Şehir</span><b>İstanbul</b></div>
+          <div class="gline"><span>Kurulum</span><b>WordPress</b></div>
+          <div class="gline"><span>Google puanı</span><b>4.6 ★</b></div>
+          <div class="gline"><span>Duygu skoru</span><b>0.74</b></div>
+          <div class="gline"><span>SSS (FAQ) sayısı</span><b>8</b></div>
+          <div class="gline"><span>Bağlı profiller (sameAs)</span><b>3</b></div>
+          <div class="gline"><span>Üretilen varlıklar</span><b>JSON_LD v2 · LLMS_TXT v1</b></div>
+        </div>
+        <div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:12px">
+          <span class="qchip">instagram.com/lagant…</span><span class="qchip">facebook.com/people/…</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Rakipler</div><div class="s">Hedef sorgularda kiminle yarışıyorsun</div></div><span class="seeall" data-screen="competitors">Tümü →</span></div>
+        <div class="sov">
+          <div class="sovrow"><span class="sl you">lagantyapi.com</span><div class="sovbar you"><i data-w="32"></i></div><span class="sv">%32</span></div>
+          <div class="sovrow"><span class="sl">Northwind Yapı</span><div class="sovbar"><i data-w="44"></i></div><span class="sv">%44<small>▲ önde</small></span></div>
+          <div class="sovrow"><span class="sl">XYZ Dekorasyon</span><div class="sovbar"><i data-w="24"></i></div><span class="sv">%24</span></div>
+          <div class="sovrow"><span class="sl">Usta Boya</span><div class="sovbar"><i data-w="18"></i></div><span class="sv">%18</span></div>
+        </div>
+      </div>
+       </div>
+       <div class="vis-sub" data-sub="kaybedilen" hidden>
+      <div class="card">
+        <div class="card-h"><div><div class="t" style="color:var(--neg)">Hâlâ Kaybedilen Sorgular (4)</div><div class="s">Boost'a rağmen iyileşmeyen / rakibe kaptırılan sorgular</div></div><span class="seeall" data-screen="actions">Aksiyon öner →</span></div>
+        <div class="lost-row"><span class="lq">İstanbul'da profesyonel dekorasyon hizmeti veren firmalar</span><span class="lp">%8 <span class="ar">→</span> %8</span></div>
+        <div class="lost-row"><span class="lq">kaliteli boya badana işi yapan yerler İstanbul</span><span class="lp">%13 <span class="ar">→</span> %13</span></div>
+        <div class="lost-row"><span class="lq">ev tadilatında yardımcı olacak güvenilir ekip</span><span class="lp">%15 <span class="ar">→</span> <span class="dn">%12</span></span></div>
+        <div class="lost-row"><span class="lq">İstanbul parke döşeme ustası önerisi</span><span class="lp">%25 <span class="ar">→</span> %25</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><div><div class="t">Neden Alıntılanmadınız?</div><div class="s">AI yanıtlarında marka görünürlüğü düşük + bazı satın alma niyetlerinde hiç görünmüyorsunuz</div></div><span class="badge no"><span class="pt"></span>Güven aralığı %17–%32 · n=120</span></div>
+        <div class="reason-item">
+          <div class="rh"><div class="rt">AI yanıtlarında marka görünürlüğü düşük</div><span class="tag high">Kritik</span></div>
+          <div class="rd">Mevcut görünürlük %32; rakip ortalaması %20. AI cevap üretirken markayı yeterince güçlü bir kaynak/varlık olarak seçmiyor.</div>
+        </div>
+        <div class="reason-item">
+          <div class="rh"><div class="rt">Bazı satın alma niyetlerinde hiç görünmüyorsunuz</div><span class="tag high">Kritik</span></div>
+          <div class="rd">%8: profesyonel dekorasyon hizmeti · %13: ev dekorasyonu uzman ekip · %13: kaliteli boya badana. Bu sorgular doğrudan hizmet talebine yakın; sayfa içeriği ve llms.txt net cevaplamalı.</div>
+        </div>
+        <div class="reason-item">
+          <div class="rh"><div class="rt">AI motorları başka kaynakları seçiyor</div><span class="tag high">Kritik</span></div>
+          <div class="rd">Gemini, "en iyi yapı market İstanbul" sorgusunda koctas.com.tr ve northwindyapi.com gösteriyor; sizi göstermiyor. Otorite ve kaynak erişimi boşluğu var.</div>
+        </div>
+      </div>
+       </div>
+       <div class="vis-sub" data-sub="gorevler" hidden>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Görev Listesi</div><div class="s">3 görev · 2 acil · 0 tamamlandı</div></div><span class="seeall" data-screen="actions">Tümü →</span></div>
+        <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">Görünmediğin sorgular için niyet-odaklı içerik bloğu ekle</div><div class="atags"><span class="tag high">Acil</span><span class="tag eff">Orta efor</span></div></div></div>
+        <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">FAQPage schema ekle (hizmet sayfaları)</div><div class="atags"><span class="tag high">Acil</span><span class="tag eff">Düşük efor</span></div></div></div>
+        <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">Sektör dizinlerine tutarlı NAP ile kaydol</div><div class="atags"><span class="tag eff">Düşük efor</span></div></div></div>
+      </div>
+       </div>
+       <div class="vis-sub" data-sub="kaynaklar" hidden>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Alıntı Kaynakları</div><div class="s">AI seni değil bunları gösteriyor — göstermediği sorgularda alıntıladığı rakip, dizin ve otorite kaynakları</div></div><span class="badge" style="color:var(--accent); background:var(--accent-soft)">18 boşluk domaini · %64 koşu kaynaklı</span></div>
+        <div class="cite-grid">
+          <div>
+            <div class="cite-colh">AI bunları gösteriyor · alıntı sıralaması</div>
+            <div class="src-card"><div class="sh"><span class="sd">vertexaisearch.cloud.google.com</span><span class="scnt">93× alıntı</span></div><div class="stype">Yönlendirmeli kaynak</div><div class="sq">en iyi yapı market İstanbul · İstanbul tadilat firması · ev boyama maliyeti 2026</div></div>
+            <div class="src-card"><div class="sh"><span class="sd">koctas.com.tr</span><span class="scnt">52× alıntı</span></div><div class="stype">Dizin / pazaryeri</div><div class="sq">laminat parke fiyatları · en iyi yapı market İstanbul · boya çeşitleri</div></div>
+            <div class="src-card"><div class="sh"><span class="sd">google.com</span><span class="scnt">39× alıntı</span></div><div class="stype">Editoryal otorite</div><div class="sq">boya ve dekorasyon önerisi · İstanbul parke döşeme ustası</div></div>
+            <div class="src-card"><div class="sh"><span class="sd">armut.com</span><span class="scnt">27× alıntı</span></div><div class="stype">Hizmet dizini</div><div class="sq">İstanbul tadilat firması · kaliteli boya badana işi İstanbul</div></div>
+            <div class="src-card"><div class="sh"><span class="sd">northwindyapi.com</span><span class="scnt">18× alıntı</span></div><div class="stype">Rakip</div><div class="sq">en iyi yapı market İstanbul · laminat parke fiyatları</div></div>
+            <div class="src-card"><div class="sh"><span class="sd">instagram.com</span><span class="scnt">14× alıntı</span></div><div class="stype">Sosyal profil</div><div class="sq">ev dekorasyonu fikirleri · boya renk önerisi</div></div>
+          </div>
+          <div>
+            <div class="cite-colh">Sorgu bazlı boşluklar</div>
+            <div class="gap-card"><div class="gt"><b>Gemini</b>, "en iyi yapı market İstanbul" sorgusunda koctas.com.tr, northwindyapi.com gösteriyor; <b>sizi göstermiyor.</b></div><div class="gm">2 kaynaklı başarısız koşuda gözlendi</div><div class="gchips"><span class="gchip">koctas.com.tr · 10x</span><span class="gchip">northwindyapi.com · 6x</span></div></div>
+            <div class="gap-card"><div class="gt"><b>ChatGPT</b>, "İstanbul tadilat firması" sorgusunda armut.com, vertexaisearch.cloud.google.com gösteriyor; <b>sizi göstermiyor.</b></div><div class="gm">3 kaynaklı başarısız koşuda gözlendi</div><div class="gchips"><span class="gchip">armut.com · 8x</span><span class="gchip">vertexaisearch.cloud.google.com · 5x</span></div></div>
+            <div class="gap-card"><div class="gt"><b>Gemini</b>, "laminat parke fiyatları" sorgusunda koctas.com.tr gösteriyor; <b>sizi göstermiyor.</b></div><div class="gm">3 kaynaklı başarısız koşuda gözlendi</div><div class="gchips"><span class="gchip">koctas.com.tr · 10x</span></div></div>
+            <div class="gap-card"><div class="gt"><b>Perplexity</b>, "kaliteli boya badana işi İstanbul" sorgusunda armut.com, google.com gösteriyor; <b>sizi göstermiyor.</b></div><div class="gm">2 kaynaklı başarısız koşuda gözlendi</div><div class="gchips"><span class="gchip">armut.com · 7x</span><span class="gchip">google.com · 4x</span></div></div>
+            <div class="gap-card"><div class="gt"><b>Gemini</b>, "boya ve dekorasyon önerisi" sorgusunda google.com, instagram.com gösteriyor; <b>sizi göstermiyor.</b></div><div class="gm">3 kaynaklı başarısız koşuda gözlendi</div><div class="gchips"><span class="gchip">google.com · 9x</span><span class="gchip">instagram.com · 5x</span></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><div><div class="t">Off-site GEO Oyun Kitabı</div><div class="s">AI motorları en çok bağımsız 3. taraf kaynakları (Reddit, Wikipedia, haber…) alıntılar. Bu kaynaklarda görünmek için somut plan.</div></div><span class="badge ok"><span class="pt"></span>Kendi siteniz alıntılanıyor</span></div>
+        <div class="offsite-chips">
+          <span class="offsite-chip">Diğer · 451 <span class="gap">(285 boşluk)</span></span>
+          <span class="offsite-chip">Sosyal medya · 42 <span class="gap">(28 boşluk)</span></span>
+          <span class="offsite-chip">Dizin / Rehber · 12 <span class="gap">(12 boşluk)</span></span>
+        </div>
+        <div class="offsite-item">
+          <div class="oh"><span class="ot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg>Sosyal medya</span><span class="obadges"><span class="tag low">Düşük öncelik</span><span class="tag">28× boşluk</span></span></div>
+          <div class="odesc">Marka varlığı + güncellik sinyali.</div>
+          <div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>LinkedIn/X gibi platformlarda kategori içeriğiyle aktif ol.</div>
+          <div class="oq"><b>Örnek sorgular:</b> İstanbul'da güvenilir yapı market önerisi · ev tadilatı için kimi tavsiye edersiniz · dekorasyon fikirleri nereden bulunur</div>
+        </div>
+        <div class="offsite-item">
+          <div class="oh"><span class="ot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dizin / Rehber</span><span class="obadges"><span class="tag low">Düşük öncelik</span><span class="tag">12× boşluk</span></span></div>
+          <div class="odesc">Yapısal işletme verisi; yerel AEO için temel.</div>
+          <div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Sektör dizinlerinde tutarlı NAP (ad-adres-telefon) ile yer al.</div>
+          <div class="oq"><b>Örnek sorgular:</b> İstanbul boya badana ustası · yakınımdaki yapı market · tadilat firması iletişim</div>
+        </div>
+        <div class="offsite-item">
+          <div class="oh"><span class="ot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg>Forum / Topluluk</span><span class="obadges"><span class="tag med">Orta öncelik</span><span class="tag">19× boşluk</span></span></div>
+          <div class="odesc">AI'ın en sık alıntıladığı kaynak türü (Reddit, Ekşi Sözlük, forumlar).</div>
+          <div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>İlgili başlıklarda gerçek, faydalı katkı sağla — spam değil.</div>
+          <div class="oq"><b>Örnek sorgular:</b> hangi marka boya daha iyi · laminat mı parke mi · tadilatta nelere dikkat edilmeli</div>
+        </div>
+      </div>
+
+       </div>
+       <div class="vis-sub" data-sub="kalite" hidden>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Yanıt Kalitesi</div><div class="s">"var/yok"un ötesi: kaçıncı sırada anılıyorsun + çevredeki dil olumlu mu</div></div></div>
+        <div class="yq">
+          <div><div class="yl">Ort. sıra</div><div class="yrank">1.</div></div>
+          <div><div class="yl">Duygu (tahmini)</div><div class="sent"><span class="s-up">▲ 6</span><span class="s-neu">● 18</span><span class="s-dn">▼ 1</span></div></div>
+        </div>
+        <div class="yq-quote">⚠ AI seni şöyle anlatıyor: "en iyi yapı market İstanbul" (Perplexity) → Olumsuz</div>
+        <div class="note2">Duygu sözlük-tabanlı tahmindir (negasyonu tam çözmez); yön gösterir, kesin değildir.</div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t"><span style="color:var(--accent)">✓</span> Olgusal Tutarsızlık Bulunamadı</div><div class="s">AI yanıtlarındaki iddialar, doğruladığın veriyle (kuruluş yılı, Google puanı, iş kolu) karşılaştırılır</div></div></div>
+        <div class="note2" style="margin-top:0">Taranan yanıtlarda doğrulanmış verinle çelişen iddia yok — halüsinasyon riski düşük.</div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Alt-soru Kapsaması</div><div class="s">query fan-out — AI sorguyu alt-sorulara böler; kapsamadığın = içerik boşluğu</div></div><span class="covbadge ok">%67 kapsama</span></div>
+        <div class="cov">
+          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">laminat parke fiyatları ne kadar?</div></div>
+          <div class="cov-row no"><span class="ci2"></span><div class="ct">laminat parke seçerken nelere dikkat edilmeli?</div></div>
+          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">laminat parke güvenilir mi, yorumlar nasıl?</div></div>
+          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">İstanbul'da laminat parke nerede bulunur?</div></div>
+          <div class="cov-row no"><span class="ci2"></span><div class="ct">laminat parke montajı ne kadar sürer?</div></div>
+          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">laminat parke nasıl döşenir?</div></div>
+        </div>
+        <div class="note2">Kapsama bilinen içeriğine göredir; "○" alt-soruları bir H2/FAQ ile cevapla (içerik taslağı üretebilirsin).</div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Persona Kapsaması</div><div class="s">alıcı-zihniyeti — izlemediğin persona = göremediğin açık</div></div><span class="covbadge warn">%40 kapsama</span></div>
+        <div class="cov">
+          <div class="cov-row no"><span class="ci2"></span><div class="ct">Fiyat-odaklı <span style="color:var(--faint)">· en uygun/hesaplı arayan</span></div><span class="cadd">+ "uygun fiyatlı yapı market"</span></div>
+          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">Kalite-odaklı <span style="color:var(--faint)">· en iyi/profesyonel arayan</span></div></div>
+          <div class="cov-row no"><span class="ci2"></span><div class="ct">Aciliyet-odaklı <span style="color:var(--faint)">· acil/hemen arayan</span></div><span class="cadd">+ "acil tadilat malzemesi"</span></div>
+          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">Güven-odaklı <span style="color:var(--faint)">· güvenilir/yorumlu arayan</span></div></div>
+          <div class="cov-row no"><span class="ci2"></span><div class="ct">Yerel / yakınlık <span style="color:var(--faint)">· yakınımdaki arayan</span></div><span class="cadd">+ "İstanbul yapı market"</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">İçerik Brief'i</div><div class="s">yazılacak sayfa iskeleti — "İstanbul'da profesyonel dekorasyon hizmetleri" kapsamlı rehber</div></div><span class="covbadge ok">4/6 bölüm</span></div>
+        <div class="cov">
+          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">H2: Fiyatlar ve maliyet<div class="cn2">Net fiyat aralığı + neyin dahil olduğu (uydurma fiyat YOK; gerçek bilgi)</div></div></div>
+          <div class="cov-row no"><span class="ci2"></span><div class="ct">H2: Nasıl seçilir — karar kriterleri<div class="cn2">Doğru seçimde bakılacak somut kriterler (hız, güven, kapsam)</div></div></div>
+          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">H2: Güvenilirlik, yorumlar ve referanslar<div class="cn2">Gerçek müşteri yorumu/puanı + güven sinyalleri (sertifika, garanti)</div></div></div>
+          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">H2: Konum ve hizmet bölgesi<div class="cn2">Hizmet verilen şehir/semtler + adres/iletişim (yerel AEO)</div></div></div>
+          <div class="cov-row no"><span class="ci2"></span><div class="ct">H2: Süreç ve teslimat süresi<div class="cn2">Adım adım süreç + tipik süre/teslimat — net beklenti</div></div></div>
+          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">H2: Adım adım nasıl yapılır/alınır<div class="cn2">Sıralı adımlar (HowTo şemasına uygun) + ipuçları</div></div></div>
+        </div>
+        <div class="note2">Önerilen şema: FAQPage · Article (yazar + yayın tarihi) · BreadcrumbList. Eksik (○) bölümleri ekleyince sayfa sorgunun tüm alt-niyet ağını kapsar — gerçek bilgiyle doldur, uydurma yok.</div>
+      </div>
+       </div>
+       <div class="vis-sub" data-sub="huni" hidden>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Satın Alma Hunisi</div><div class="s">Sorgu niyetine göre görünürlük — karara yaklaştıkça düşüyor</div></div></div>
+        <div class="funnel">
+          <div class="fstage"><div class="fp">%42</div><div class="fl">Keşif</div><div class="fn">8 prompt · "nedir / nasıl"</div><div class="fbar"><i style="width:42%"></i></div></div>
+          <div class="fstage"><div class="fp">%31</div><div class="fl">Değerlendirme</div><div class="fn">10 prompt · "en iyi / karşılaştır"</div><div class="fbar"><i style="width:31%"></i></div></div>
+          <div class="fstage"><div class="fp">%22</div><div class="fl">Karar</div><div class="fn">6 prompt · "fiyat / satın al"</div><div class="fbar"><i style="width:22%"></i></div></div>
+        </div>
+      </div>
+
+       </div>
+       <div class="vis-sub" data-sub="trafik" hidden>
+      <div class="card">
+        <div class="card-h"><div><div class="t">AI Trafiği &amp; Tarayıcıları</div><div class="s">Botlar siteni tarar (öncü gösterge) → kullanıcılar AI'dan ziyaret eder (sonuç)</div></div><span class="tiny" style="color:var(--faint)">Son 30 gün</span></div>
+        <div class="aiflow">
+          <div>
+            <div class="colh">AI Tarayıcıları · 40 çekim</div>
+            <div class="airow"><span class="an"><span class="aib" style="background:#10a37f">G</span>GPTBot</span><div class="ab2"><i style="width:100%"></i></div><span class="av">18</span></div>
+            <div class="airow"><span class="an"><span class="aib" style="background:#d97757">C</span>ClaudeBot</span><div class="ab2"><i style="width:61%"></i></div><span class="av">11</span></div>
+            <div class="airow"><span class="an"><span class="aib" style="background:#20808d">P</span>PerplexityBot</span><div class="ab2"><i style="width:39%"></i></div><span class="av">7</span></div>
+            <div class="airow"><span class="an"><span class="aib" style="background:#6e6e73">B</span>Bytespider</span><div class="ab2"><i style="width:22%"></i></div><span class="av">4</span></div>
+          </div>
+          <div class="aiarrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+          <div>
+            <div class="colh">AI'dan Gelen Trafik · 17 ziyaret</div>
+            <div class="airow"><span class="an"><span class="aib" style="background:#10a37f">C</span>ChatGPT</span><div class="ab2"><i style="width:100%"></i></div><span class="av">9</span></div>
+            <div class="airow"><span class="an"><span class="aib" style="background:#20808d">P</span>Perplexity</span><div class="ab2"><i style="width:56%"></i></div><span class="av">5</span></div>
+            <div class="airow"><span class="an"><span class="aib" style="background:#4285f4">G</span>Gemini</span><div class="ab2"><i style="width:33%"></i></div><span class="av">3</span></div>
+          </div>
+        </div>
+        <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--hair); font-size:11.5px; color:var(--faint)">Akış: tarama → indeksleme → atıf/ziyaret. Veri WP eklentisi / Cloudflare Worker beacon'larından gelir — KVKK dostu (IP / tam URL saklanmaz).</div>
+      </div>
+       </div>
+      </div>
+     </div>
+    </div>
+  </section><!-- /ekran: ai görünürlük -->
+
+  <!-- ═══════════ EKRAN: FATURALANDIRMA ═══════════ -->
+  <section class="screen" data-screen="billing" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div>
+          <h1>Faturalandırma</h1>
+          <div class="sub">Planını yönet · sonraki yenileme <b>14 Tem 2026</b></div>
+        </div>
+        <div class="greet-actions">
+          <span class="badge" style="background:var(--accent-soft); color:var(--accent); border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)"><span class="pt" style="background:var(--accent-bright)"></span>AGENCY · aktif</span>
+        </div>
+      </div>
+    </section>
+    <div class="screen-body">
+      <div class="bill-grid">
+        <div class="card">
+          <div class="card-h"><div class="t">Plan seç</div></div>
+          <div class="billtoggle" id="billtoggle"><button class="on" data-period="monthly">Aylık</button><button data-period="yearly">Yıllık<span class="save">2 ay bedava</span></button></div>
+          <div class="plan sel" data-plan data-m="2990" data-y="2490">
+            <div class="ph">
+              <span class="radio"></span>
+              <div><div class="pname">PRO</div><div class="pdesc">Büyüyen işletmeler için</div></div>
+              <div class="pprice"><b>₺<span class="pamt">2.990</span></b><span>/ay + KDV</span></div>
+            </div>
+            <ul class="feat">
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>3 tenant</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>6 motor tarama</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>200 tarama/ay</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>JSON-LD + llms.txt deploy</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Haftalık rapor</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>E-posta destek</li>
+            </ul>
+          </div>
+          <div class="plan" data-plan data-m="9990" data-y="8290">
+            <span class="reco">Önerilen</span>
+            <div class="ph">
+              <span class="radio"></span>
+              <div><div class="pname">AGENCY</div><div class="pdesc">Ajanslar + portföy yönetimi</div></div>
+              <div class="pprice"><b>₺<span class="pamt">9.990</span></b><span>/ay + KDV</span></div>
+            </div>
+            <ul class="feat">
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Sınırsız tenant</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>White-label rapor</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Portföy panosu</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Holdout kanıt</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>API erişimi</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Öncelikli destek</li>
+            </ul>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <div class="card-h"><div class="t">Ödeme Yöntemi</div></div>
+            <div class="pay sel"><span class="pradio"></span><div><div class="cardno">•••• •••• •••• 4242</div><div class="cardmeta">Visa · son kullanım 08/27</div></div><span style="margin-left:auto; font-weight:800; font-style:italic; color:#1a1f71; font-size:14px">VISA</span></div>
+            <button class="btn" style="border:1px solid var(--rule); width:100%; justify-content:center; color:var(--ink); background:var(--card)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Yeni Kart</button>
+            <div class="disc"><input class="input" placeholder="İndirim kodu" /><button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">Uygula</button></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><div class="t">Sipariş Özeti</div></div>
+            <div class="summary">
+              <div class="srow">Plan (PRO, aylık)<b id="sumPlan">₺2.990</b></div>
+              <div class="srow disc-row">İndirim<b>—</b></div>
+              <div class="srow">KDV %20<b id="sumKdv">₺598</b></div>
+              <div class="stotal">Toplam<span id="sumTotal">₺3.588</span></div>
+              <button class="btn btn-ink" style="width:100%; justify-content:center; margin-top:14px">Aboneliği Onayla</button>
+              <div class="qs-note" style="text-align:center; margin-top:10px">Güvenli ödeme · Iyzico · istediğin zaman iptal et</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section><!-- /ekran: faturalandırma -->
+
+  <!-- ═══════════ EKRAN: PORTFÖY ═══════════ -->
+  <section class="screen" data-screen="portfolio" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div style="display:flex; align-items:center; gap:14px">
+          <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+          <div><h1>Portföy</h1><div class="sub">Tüm tenant'larını tek ekrandan yönet · <b>5 site</b></div></div>
+        </div>
+        <div class="greet-actions">
+          <button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Dışa Aktar</button>
+          <button class="btn btn-ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Yeni tenant</button>
+        </div>
+      </div>
+    </section>
+    <div class="screen-body">
+      <div class="psum">
+        <div class="kpi"><div class="top"><span class="lbl">Toplam Tenant</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span></div><div class="num">5</div><div class="foot"><span class="tiny" style="color:var(--faint)">aktif izleniyor</span></div></div>
+        <div class="kpi"><div class="top"><span class="lbl">Ort. Görünürlük</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span></div><div class="num">%31</div><div class="foot"><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2.4</span></div></div>
+        <div class="kpi"><div class="top"><span class="lbl">Doğrulanmış Lift</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></span></div><div class="num">3</div><div class="foot"><span class="tiny" style="color:var(--faint)">VERIFIED boost</span></div></div>
+        <div class="kpi"><div class="top"><span class="lbl">Açık Uyarı</span><span class="ic" style="background:var(--warn-soft); color:var(--warn)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span></div><div class="num">3</div><div class="foot"><span class="tiny" style="color:var(--faint)">2 tenant'ta</span></div></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Tüm Tenant'lar</div><div class="s">Skora göre sıralı · uyarısı olanlar öncelikli</div></div><span class="seeall">Filtrele</span></div>
+        <table>
+          <thead><tr><th>Tenant</th><th>Görünürlük</th><th>30g</th><th>Uyarı</th><th>Son tarama</th><th>Deploy</th><th></th></tr></thead>
+          <tbody>
+            <tr>
+              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">SP</span><div><b>sputnikedu.com</b><span>Eğitim danışmanlığı</span></div></div></td>
+              <td><div class="visc"><b>%41</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,16 12,15 24,12 36,13 48,9 64,6" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
+              <td><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2.1</span></td>
+              <td><span style="color:var(--faint)">—</span></td>
+              <td>5 sa önce</td>
+              <td><span class="badge ok"><span class="pt"></span>Canlı</span></td>
+              <td><span class="seeall" data-screen="overview">Aç →</span></td>
+            </tr>
+            <tr>
+              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">MA</span><div><b>moda-atolye.com</b><span>E-ticaret · giyim</span></div></div></td>
+              <td><div class="visc"><b>%38</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,18 12,16 24,14 36,11 48,9 64,5" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
+              <td><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>5.0</span></td>
+              <td><span style="color:var(--faint)">—</span></td>
+              <td>3 sa önce</td>
+              <td><span class="badge ok"><span class="pt"></span>Canlı</span></td>
+              <td><span class="seeall" data-screen="overview">Aç →</span></td>
+            </tr>
+            <tr>
+              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">LA</span><div><b>lagantyapi.com</b><span>Yapı market · İstanbul</span></div></div></td>
+              <td><div class="visc"><b>%32</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,17 12,15 24,16 36,11 48,12 64,8" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
+              <td><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>4.2</span></td>
+              <td><span class="badge warn" style="padding:2px 8px"><span class="pt"></span>1</span></td>
+              <td>2 sa önce</td>
+              <td><span class="badge ok"><span class="pt"></span>Canlı</span></td>
+              <td><span class="seeall" data-screen="overview">Aç →</span></td>
+            </tr>
+            <tr>
+              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">DE</span><div><b>demoklinik.com</b><span>Sağlık · Ankara</span></div></div></td>
+              <td><div class="visc"><b>%27</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,9 12,11 24,10 36,13 48,14 64,16" stroke="var(--neg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
+              <td><span class="delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>1.3</span></td>
+              <td><span style="color:var(--faint)">—</span></td>
+              <td>1 gün önce</td>
+              <td><span class="badge ok"><span class="pt"></span>Canlı</span></td>
+              <td><span class="seeall" data-screen="overview">Aç →</span></td>
+            </tr>
+            <tr>
+              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">KR</span><div><b>kahve-roastery.com</b><span>Kafe · İzmir</span></div></div></td>
+              <td><div class="visc"><b>%19</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,15 12,14 24,15 36,13 48,14 64,12" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
+              <td><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>0.8</span></td>
+              <td><span class="badge warn" style="padding:2px 8px"><span class="pt"></span>2</span></td>
+              <td>2 gün önce</td>
+              <td><span class="badge no"><span class="pt"></span>Beklemede</span></td>
+              <td><span class="seeall" data-screen="overview">Aç →</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section><!-- /ekran: portföy -->
+
+  <!-- ═══════════ EKRAN: RAKİPLER ═══════════ -->
+  <section class="screen" data-screen="competitors" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div><h1>Rakipler</h1><div class="sub">Hedef sorgularda kiminle yarışıyorsun · <b class="tn-name">lagantyapi.com</b></div></div>
+        <div class="greet-actions"><button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Rakip ekle</button></div>
+      </div>
+    </section>
+    <div class="screen-body">
+      <div class="card">
+        <div class="card-h"><div><div class="t">Rakip Görünürlüğü</div><div class="s">Senin skorun %32 · sektör hedefi %45</div></div></div>
+        <div class="comp">
+          <div class="comp-card"><div class="ch"><div><div class="cname">Northwind Yapı</div><div class="cdom">northwindyapi.com</div></div><span class="badge" style="color:var(--neg);background:var(--neg-soft)">12 önde</span></div><div class="cscore">%44</div><div class="sovbar"><i data-w="44"></i></div><div class="cnote">5 promptta seni geçiyor · en çok Perplexity'de</div></div>
+          <div class="comp-card"><div class="ch"><div><div class="cname">XYZ Dekorasyon</div><div class="cdom">xyzdekor.com</div></div><span class="badge ok"><span class="pt"></span>8 geride</span></div><div class="cscore">%24</div><div class="sovbar"><i data-w="24"></i></div><div class="cnote">2 promptta seni geçiyor · Gemini ağırlıklı</div></div>
+          <div class="comp-card"><div class="ch"><div><div class="cname">Usta Boya</div><div class="cdom">ustaboya.com</div></div><span class="badge ok"><span class="pt"></span>14 geride</span></div><div class="cscore">%18</div><div class="sovbar"><i data-w="18"></i></div><div class="cnote">Hiçbir promptta önde değil</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Pazar Payı (SoV)</div><div class="s">Tüm hedef sorgular ortalaması</div></div><span class="badge no"><span class="pt"></span>−12 açık</span></div>
+        <div class="sov">
+          <div class="sovrow"><span class="sl you">lagantyapi.com</span><div class="sovbar you"><i data-w="32"></i></div><span class="sv">%32</span></div>
+          <div class="sovrow"><span class="sl">Northwind Yapı</span><div class="sovbar"><i data-w="44"></i></div><span class="sv">%44<small>▲ önde</small></span></div>
+          <div class="sovrow"><span class="sl">XYZ Dekorasyon</span><div class="sovbar"><i data-w="24"></i></div><span class="sv">%24</span></div>
+          <div class="sovrow"><span class="sl">Usta Boya</span><div class="sovbar"><i data-w="18"></i></div><span class="sv">%18</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Seni Geçtiği Promptlar</div><div class="s">Önceliklendir: en çok kayıp burada</div></div><span class="seeall">Tümü</span></div>
+        <table>
+          <thead><tr><th>Prompt</th><th>Rakip</th><th>Motor</th><th>Senin poz.</th><th>Onun poz.</th></tr></thead>
+          <tbody>
+            <tr><td><b>laminat parke fiyatları</b></td><td>Northwind</td><td><span class="eng"><span class="b" style="background:#20808d">P</span>Perplexity</span></td><td>#6</td><td style="color:var(--neg);font-weight:600">#2</td></tr>
+            <tr><td><b>İstanbul tadilat firması</b></td><td>Northwind</td><td><span class="eng"><span class="b" style="background:#6e6e73">AI</span>AI Overview</span></td><td>—</td><td style="color:var(--neg);font-weight:600">#3</td></tr>
+            <tr><td><b>boya markası önerisi</b></td><td>XYZ Dekorasyon</td><td><span class="eng"><span class="b" style="background:#10a37f">A</span>OpenAI</span></td><td>#5</td><td style="color:var(--neg);font-weight:600">#3</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section><!-- /ekran: rakipler -->
+
+  <!-- ═══════════ EKRAN: SEO ═══════════ -->
+  <section class="screen" data-screen="seo" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div><h1>SEO</h1><div class="sub">Teknik sağlık + on-page denetimi · <b class="tn-name">lagantyapi.com</b></div></div>
+        <div class="greet-actions"><button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.8-3.4L23 10M1 14l4.7 4.4A9 9 0 0 0 20.5 15"/></svg> Yeniden tara</button></div>
+      </div>
+    </section>
+    <div class="screen-body">
+     <div class="vis-layout">
+      <aside class="subnav">
+        <button class="subnav-item active" data-sub="teknik"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span>Teknik &amp; Sıralama</button>
+        <button class="subnav-item" data-sub="otorite"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>Otorite &amp; Erişim</button>
+      </aside>
+      <div class="vis-content">
+       <div class="vis-sub" data-sub="teknik">
+      <div class="card">
+        <div class="card-h"><div><div class="t">Google Search Console</div><div class="s">index + sorgu/sayfa performansı</div></div></div>
+        <p style="font-size:13px; color:var(--sub); line-height:1.6; margin:0 0 16px">Google Search Console'u bağlayınca sayfalarının Google'da indexlenip indexlenmediğini görürüz — index dışı sayfa AI tarafından da alıntılanamaz.</p>
+        <button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> Search Console bağla</button>
+      </div>
+      <div class="card span2">
+        <div class="card-h"><div><div class="t">Teknik SEO Sağlığı</div><div class="s">Son tarama: bugün · 42 sayfa</div></div><span class="badge ok"><span class="pt"></span>78/100</span></div>
+        <div class="bento">
+          <div class="seo-item"><span class="si ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="sb"><div class="st">Başlık & Meta etiketleri</div><div class="sd">Tüm sayfalarda mevcut ve benzersiz</div></div></div>
+          <div class="seo-item"><span class="si ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="sb"><div class="st">JSON-LD Schema</div><div class="sd">Organization + LocalBusiness + FAQ canlı</div></div></div>
+          <div class="seo-item"><span class="si warn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><div class="sb"><div class="st">Sayfa Hızı</div><div class="sd">LCP 3.4s — mobilde yavaş</div><span class="sfix">Düzelt →</span></div></div>
+          <div class="seo-item"><span class="si ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="sb"><div class="st">İndexlenebilirlik</div><div class="sd">42/42 sayfa indexlenebilir</div></div></div>
+          <div class="seo-item"><span class="si ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="sb"><div class="st">robots.txt & sitemap</div><div class="sd">Geçerli + AI botlarına açık</div></div></div>
+          <div class="seo-item"><span class="si warn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><div class="sb"><div class="st">Kırık linkler</div><div class="sd">3 kırık link bulundu</div><span class="sfix">Düzelt →</span></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">SERP Sıralaması · Google</div><div class="s">Takip edilen anahtar kelimeler</div></div><span class="seeall">Tümü</span></div>
+        <table>
+          <thead><tr><th>Sorgu</th><th>Pozisyon</th><th class="right-num">30 günlük</th></tr></thead>
+          <tbody>
+            <tr><td><b>yapı market istanbul</b></td><td>#3</td><td class="right-num"><span class="delta up" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span></td></tr>
+            <tr><td><b>laminat parke</b></td><td>#8</td><td class="right-num"><span class="delta down" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>1</span></td></tr>
+            <tr><td><b>boya bayi</b></td><td>#5</td><td class="right-num"><span class="delta up" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>1</span></td></tr>
+            <tr><td><b>tadilat malzemeleri</b></td><td>#12</td><td class="right-num"><span class="badge no" style="padding:2px 8px">sabit</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+       </div>
+       <div class="vis-sub" data-sub="otorite" hidden>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Entity / Otorite Hazırlığı</div><div class="s">AI seni bir "varlık" olarak tanıdıkça daha güvenilir alıntılar: sameAs kapsamı + konum + Wikidata</div></div><div style="font-size:24px; font-weight:700; letter-spacing:-.02em"><span style="color:var(--neg)">32</span><span style="font-size:14px; color:var(--faint)">/100</span></div></div>
+        <div style="font-size:12.5px; color:var(--warn); margin-bottom:14px">Wikidata kaydı yok — otorite çıpası fırsatı</div>
+        <div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:16px">
+          <span class="echip on">✓ Instagram</span><span class="echip on">✓ Facebook</span><span class="echip">○ LinkedIn</span><span class="echip">○ Wikipedia</span><span class="echip">○ Crunchbase</span><span class="echip">○ X (Twitter)</span><span class="echip">○ YouTube</span>
+        </div>
+        <div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Wikipedia/Wikidata kaydı oluşturup sameAs ile bağlayın — AI otoritesinin en güçlü çıpası.</div>
+        <div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>LinkedIn şirket sayfanızı sameAs ile bağlayın (otorite + entity doğrulama).</div>
+        <div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Crunchbase profilinizi sameAs'a ekleyin (entity tutarlılığı).</div>
+        <div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>X (Twitter) profilinizi sameAs'a ekleyin (entity tutarlılığı).</div>
+        <div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>YouTube profilinizi sameAs'a ekleyin (entity tutarlılığı).</div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><div class="t"><span style="color:var(--accent)">✓</span> robots.txt — AI erişimi açık</div></div>
+        <p style="font-size:13px; color:var(--sub); line-height:1.6; margin:0 0 6px">AI tarayıcıları (GPTBot/PerplexityBot/Google-Extended…) sayfanı çekemezse AI'da görünemezsin.</p>
+        <p style="font-size:12px; color:var(--faint); margin:0">Cevap-motoru AI botlarına tam-blok yok.</p>
+      </div>
+
+      <div class="card span2">
+        <div class="card-h"><div><div class="t">3. Taraf Otorite Dizinleri</div><div class="s">AI motorları markaları en çok bağımsız dizinlerden (Wikipedia/Trustpilot/G2/Crunchbase…) doğrular. Buralarda yoksan AI görünürlüğün zayıflar.</div></div><span class="covbadge warn">%0 kapsam</span></div>
+        <div class="cite-colh" style="margin-bottom:10px">Öncelikli eksikler</div>
+        <div class="offsite-item"><div class="oh"><span class="ot">Wikipedia / Wikidata</span><span class="obadges"><span class="covbadge warn">öncelik 5/5</span></span></div><div class="odesc">En güçlü otorite çıpası; hem canlı kaynak hem model eğitim verisi.</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Profil var mı kontrol et; yoksa oluştur — köklü kaynaklara dayalı Wikipedia maddesi + Wikidata kaydı hedefle.</div></div>
+        <div class="offsite-item"><div class="oh"><span class="ot">LinkedIn (şirket sayfası)</span><span class="obadges"><span class="covbadge warn">öncelik 4/5</span></span></div><div class="odesc">AI kurumsal kimliği/çalışan/otorite sinyallerini buradan doğrular.</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Profil var mı kontrol et; yoksa oluştur — tam doldurulmuş LinkedIn şirket sayfası.</div></div>
+        <div class="offsite-item"><div class="oh"><span class="ot">Trustpilot</span><span class="obadges"><span class="covbadge warn">öncelik 4/5</span></span></div><div class="odesc">Bağımsız değerlendirme; satın-alma niyetli sorgularda ağırlık taşır.</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Profil var mı kontrol et; yoksa oluştur — Trustpilot profili aç + gerçek yorumları topla.</div></div>
+        <div class="offsite-item"><div class="oh"><span class="ot">Şikayetvar</span><span class="obadges"><span class="covbadge warn">öncelik 4/5</span></span></div><div class="odesc">TR pazarında güçlü güven/itibar sinyali; AI TR markaları için sık başvurur.</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Profil var mı kontrol et; yoksa oluştur — marka profilini sahiplen + yanıt oranını yükselt.</div></div>
+        <div class="offsite-item"><div class="oh"><span class="ot">Crunchbase</span><span class="obadges"><span class="covbadge warn">öncelik 3/5</span></span></div><div class="odesc">Şirket/kuruluş yapısal verisi; AI kurumsal profilleri buradan çeker.</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Profil var mı kontrol et; yoksa oluştur — Crunchbase şirket profili (kuruluş, ekip, finansman).</div></div>
+        <div class="note2">"Tespit edilemedi" kesin yokluk değildir — profilini kontrol et, yoksa oluştur. (Tespit: kendi sameAs beyanın + AI'ın alıntıladığı kaynaklar.)</div>
+      </div>
+       </div>
+      </div>
+     </div>
+    </div>
+  </section><!-- /ekran: seo -->
+
+  <!-- ═══════════ EKRAN: İÇERİK ═══════════ -->
+  <section class="screen" data-screen="content" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div><h1>İçerik</h1><div class="sub">AI'ya yem olacak içerik fırsatları · <b class="tn-name">lagantyapi.com</b></div></div>
+        <div class="greet-actions"><button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg> Toplu taslak</button></div>
+      </div>
+    </section>
+    <div class="screen-body">
+     <div class="vis-layout">
+      <aside class="subnav">
+        <button class="subnav-item active" data-sub="firsatlar"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg></span>Fırsatlar</button>
+        <button class="subnav-item" data-sub="taslaklar"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>Taslaklar</button>
+        <button class="subnav-item" data-sub="boost"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg></span>Boost</button>
+      </aside>
+      <div class="vis-content">
+       <div class="vis-sub" data-sub="firsatlar">
+      <div class="card">
+        <div class="card-h"><div><div class="t">İçerik Fırsatları</div><div class="s">Görünürlük açığını kapatacak öneriler</div></div><span class="seeall">Tümü</span></div>
+        <table>
+          <thead><tr><th>Konu</th><th>Tür</th><th>Hedef motor</th><th>Öncelik</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>Laminat parke montaj rehberi</b></td><td><span class="badge no" style="padding:2px 8px">Eksik konu</span></td><td><span class="eng"><span class="b" style="background:#20808d">P</span>Perplexity</span></td><td><span class="badge" style="color:var(--neg);background:var(--neg-soft)">Yüksek</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
+            <tr><td><b>2026 boya renk trendleri</b></td><td><span class="badge no" style="padding:2px 8px">Eksik konu</span></td><td><span class="eng"><span class="b" style="background:#4285f4">G</span>Gemini</span></td><td><span class="badge warn" style="padding:2px 8px">Orta</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
+            <tr><td><b>Hizmet sayfası FAQ güncelle</b></td><td><span class="badge no" style="padding:2px 8px">Güncelle</span></td><td><span class="eng"><span class="b" style="background:#6e6e73">AI</span>AI Overview</span></td><td><span class="badge" style="color:var(--neg);background:var(--neg-soft)">Yüksek</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
+            <tr><td><b>Ev tadilat maliyet hesabı</b></td><td><span class="badge no" style="padding:2px 8px">Yeni hedef</span></td><td><span class="eng"><span class="b" style="background:#10a37f">A</span>OpenAI</span></td><td><span class="badge warn" style="padding:2px 8px">Orta</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+       </div>
+       <div class="vis-sub" data-sub="taslaklar" hidden>
+      <div class="card">
+        <div class="card-h"><div><div class="t">İçerik Taslakları</div><div class="s">Üret → onayla → WordPress'e yayınla</div></div></div>
+        <table>
+          <thead><tr><th>Başlık</th><th>Durum</th><th>Hedef sorgu</th><th class="right-num">Tarih</th></tr></thead>
+          <tbody>
+            <tr><td><b>Laminat parke montaj rehberi</b></td><td><span class="badge no"><span class="pt"></span>Taslak</span></td><td>laminat parke montaj</td><td class="right-num">10 Haz</td></tr>
+            <tr><td><b>Boya m² hesaplama</b></td><td><span class="badge warn"><span class="pt"></span>Onaylandı</span></td><td>boya hesaplama</td><td class="right-num">8 Haz</td></tr>
+            <tr><td><b>Yapı market kampanya rehberi</b></td><td><span class="badge ok"><span class="pt"></span>Yayında</span></td><td>yapı market</td><td class="right-num">5 Haz</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><div><div class="t">Gerçek Website İçerik Taslakları</div><div class="s">Rakibin alıntılandığı ama senin görünmediğin sorgular önceliklidir; taranmış site metninden grounded H2, kısa cevap, FAQ ve hizmet kapsamı üretir.</div></div><button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card); white-space:nowrap">Grounded taslak üret</button></div>
+        <div style="font-size:12.5px; color:var(--warn); margin:2px 0 12px">⚠ Taslaklar websiteyi otomatik değiştirmez. Panel onayı olmadan WordPress eklentisine gönderilmez.</div>
+        <div class="note2" style="margin-top:0">Tamamlanmış taramadaki başarısız sorgulardan üretmek için butonu kullan. Üretilen taslaklar yukarıdaki "İçerik Taslakları" listesinde görünür.</div>
+      </div>
+
+       </div>
+       <div class="vis-sub" data-sub="boost" hidden>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Boost Geçmişi</div><div class="s">Her üretimin önce/sonra sürümü kaydedilir; gerektiğinde önceki varlıklara dönebilirsin.</div></div><span class="tiny" style="color:var(--faint)">1 kayıt</span></div>
+        <div class="boost-run">
+          <div class="br-h">
+            <div class="br-title">İlk üretim <span class="badge" style="color:var(--neg); background:var(--neg-soft); padding:3px 9px">Dağıtılamadı</span></div>
+            <div class="br-actions"><button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">Şimdi doğrula</button><button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">Öncesine dön</button></div>
+          </div>
+          <div class="br-meta">20 Haz 2026 18:00 · başlangıç skoru —</div>
+          <div class="br-assets">varlık yok → <b>JSON_LD v1, LLMS_TXT v1, META_TAGS v1</b></div>
+          <div class="br-chips">
+            <span class="br-chip">en iyi yapı market İstanbul</span>
+            <span class="br-chip">İstanbul'da kaliteli boya badana yapan firmalar</span>
+            <span class="br-chip">ev tadilatı için uzman ekip önerisi</span>
+          </div>
+          <div class="br-status"><span>◑ JSON-LD (SEO eklentisiyle birleşik)</span><span style="color:var(--neg)">✕ /llms.txt güncel</span></div>
+          <div class="br-warn">/llms.txt, bu Boost tarafından üretilen güncel içerikle eşleşmiyor (cache temizleyin).</div>
+        </div>
+      </div>
+       </div>
+      </div>
+     </div>
+    </div>
+  </section><!-- /ekran: içerik -->
+
+  <!-- ═══════════ EKRAN: KURULUM ═══════════ -->
+  <section class="screen" data-screen="setup" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div><h1>Kurulum</h1><div class="sub">Yapısal sinyalleri sitende yayınla · <b class="tn-name">lagantyapi.com</b></div></div>
+        <div class="greet-actions"><span class="badge" style="background:var(--accent-soft); color:var(--accent); border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)"><span class="pt" style="background:var(--accent-bright)"></span>Injector aktif</span></div>
+      </div>
+    </section>
+    <div class="screen-body">
+      <div class="card">
+        <div class="card-h"><div><div class="t">Yayın Kanalı</div><div class="s">Varlıkları sunucu tarafında basan kanal — rakiplerin yapmadığı</div></div></div>
+        <div class="chan">
+          <div class="chan-card sel"><span class="badge ok">Aktif</span><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20z"/></svg></span><div class="cn">WordPress eklentisi</div><div class="cd">Tek tık kurulum · otomatik güncelleme</div></div>
+          <div class="chan-card"><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19a4.5 4.5 0 1 0 0-9h-1.3A7 7 0 1 0 4 16.9"/></svg></span><div class="cn">Cloudflare Worker</div><div class="cd">Edge'de enjeksiyon · CMS bağımsız</div></div>
+          <div class="chan-card"><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/></svg></span><div class="cn">Edge API</div><div class="cd">Kendi sunucundan çek · tam kontrol</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Kurulum Kodu</div><div class="s">Cloudflare Worker — kopyala & yapıştır</div></div></div>
+        <div class="codeblock"><button class="copybtn">Kopyala</button><span class="cmt">// GEO injector — Cloudflare Worker</span>
+<span class="kw">export default</span> {
+  <span class="kw">async</span> fetch(req, env) {
+    <span class="kw">const</span> res = <span class="kw">await</span> fetch(req);
+    <span class="kw">const</span> geo = <span class="kw">await</span> getAssets(env.<span class="st2">TENANT_ID</span>);
+    <span class="kw">return new</span> HTMLRewriter()
+      .on(<span class="st2">'head'</span>, new Injector(geo.jsonLd, geo.llmsTxt))
+      .transform(res);
+  }
+}</div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Canlı Doğrulama</div><div class="s">Varlıklar sitende gerçekten görünüyor mu</div></div><span class="seeall">Kanıt raporu →</span></div>
+        <div class="verify-row"><span class="vi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div style="flex:1"><b>JSON-LD enjekte edildi</b> — canlıda birebir eşleşti</div><span class="tiny" style="color:var(--faint)">2 sa önce</span></div>
+        <div class="verify-row"><span class="vi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div style="flex:1"><b>llms.txt yayında</b> — /llms.txt 200 OK</div><span class="tiny" style="color:var(--faint)">2 sa önce</span></div>
+        <div class="verify-row"><span class="vi" style="background:var(--inset);color:var(--accent)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></span><div style="flex:1"><b>Son AI crawl:</b> GPTBot · llms.txt çekildi</div><span class="tiny" style="color:var(--faint)">2 gün önce</span></div>
+      </div>
+    </div>
+  </section><!-- /ekran: kurulum -->
+
+  <!-- ═══════════ EKRAN: ÖNCELİKLİ AKSİYONLAR ═══════════ -->
+  <section class="screen" data-screen="actions" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div style="display:flex; align-items:center; gap:14px">
+          <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+          <div><h1>Öncelikli Aksiyonlar</h1><div class="sub">Skoru en çok yükseltecek işler · <b class="tn-name">lagantyapi.com</b></div></div>
+        </div>
+        <div class="greet-actions"><button class="btn btn-ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Toplu taslak</button></div>
+      </div>
+    </section>
+    <div class="screen-body">
+      <div class="card">
+        <div class="card-h"><div><div class="t">İlerleme</div><div class="s">Tamamlanan aksiyonlar skoru yükseltir</div></div><span class="badge ok"><span class="pt"></span>+6.0 puan kazanıldı</span></div>
+        <div style="display:flex; align-items:baseline; gap:12px; margin-bottom:10px"><b style="font-size:20px; letter-spacing:-.01em" id="aprogLbl">4 / 9</b><span class="sub" style="font-size:13px">tamamlandı · tahmini kalan kazanç <b style="color:var(--accent)">+14 puan</b></span></div>
+        <div class="aprog"><i id="aprogBar" style="width:44%"></i></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><div class="t">Açık Aksiyonlar</div><span class="seeall">Etki sırasına göre</span></div>
+        <div class="actions-list" id="actOpen">
+          <div class="action-card">
+            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
+            <div class="abody">
+              <div class="atitle2">FAQPage schema ekle (hizmet sayfaları)</div>
+              <div class="atags2"><span class="tag high">Öncelik: Yüksek</span><span class="tag eff">Efor: Düşük</span><span class="tag imp">+3.2 puan</span></div>
+              <div class="awhy">AI motorları FAQ içeriğini doğrudan alıntılar; hizmet sayfalarında soru-cevap bloğu yok.</div>
+              <div class="ahow"><b>Nasıl:</b> Her hizmet sayfasına 4-6 sık soru ekle → JSON-LD <b>FAQPage</b> üret → tek tık deploy.</div>
+              <div class="aq"><span class="qchip">laminat parke fiyatları</span><span class="qchip">boya nasıl seçilir</span></div>
+              <div class="afoot"><span class="tiny" style="color:var(--faint)">Tahmini 1-2 saat</span><button class="btn btn-ink" style="font-size:13px">Taslak oluştur</button></div>
+            </div>
+          </div>
+          <div class="action-card">
+            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
+            <div class="abody">
+              <div class="atitle2">"laminat parke" promptuna derin içerik üret</div>
+              <div class="atags2"><span class="tag high">Öncelik: Yüksek</span><span class="tag med">Efor: Orta</span><span class="tag imp">+2.8 puan</span></div>
+              <div class="awhy">Bu yüksek-niyetli sorguda Perplexity'de #6'dasın; kapsamlı rehber #1-3'e taşıyabilir.</div>
+              <div class="ahow"><b>Nasıl:</b> Sorgu için 800+ kelime karşılaştırma/rehber → WordPress taslağı → yayınla → re-boost.</div>
+              <div class="aq"><span class="qchip">laminat parke fiyatları</span><span class="qchip">hangi parke dayanıklı</span></div>
+              <div class="afoot"><span class="tiny" style="color:var(--faint)">Tahmini yarım gün</span><button class="btn btn-ink" style="font-size:13px">İçerik üret</button></div>
+            </div>
+          </div>
+          <div class="action-card">
+            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
+            <div class="abody">
+              <div class="atitle2">llms.txt'e hizmet kapsamı satırı ekle</div>
+              <div class="atags2"><span class="tag med">Öncelik: Orta</span><span class="tag eff">Efor: Düşük</span><span class="tag imp">+1.6 puan</span></div>
+              <div class="awhy">llms.txt hizmet kapsamını net listelemiyor; motorlar "ne yaptığını" tam çıkaramıyor.</div>
+              <div class="ahow"><b>Nasıl:</b> Hizmet listesi + kapsam + bölgeleri llms.txt'e ekle → deploy.</div>
+              <div class="afoot"><span class="tiny" style="color:var(--faint)">Tahmini 30 dk</span><button class="btn btn-ink" style="font-size:13px">Düzenle</button></div>
+            </div>
+          </div>
+          <div class="action-card">
+            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
+            <div class="abody">
+              <div class="atitle2">Service / OfferCatalog schema'sı ekle</div>
+              <div class="atags2"><span class="tag med">Öncelik: Orta</span><span class="tag med">Efor: Orta</span><span class="tag imp">+1.4 puan</span></div>
+              <div class="awhy">Sunduğun hizmetler yapısal veride yok; AI "hangi hizmetleri veriyor" sorusunu yanıtlayamıyor.</div>
+              <div class="ahow"><b>Nasıl:</b> Gerçek hizmetleri (uydurma yok) gir → <b>Service</b> + OfferCatalog JSON-LD üret → deploy.</div>
+              <div class="afoot"><span class="tiny" style="color:var(--faint)">Tahmini 1 saat</span><button class="btn btn-ink" style="font-size:13px">Hizmet ekle</button></div>
+            </div>
+          </div>
+          <div class="action-card">
+            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
+            <div class="abody">
+              <div class="atitle2">Yazar (E-E-A-T) bilgisi ekle</div>
+              <div class="atags2"><span class="tag low">Öncelik: Düşük</span><span class="tag med">Efor: Orta</span><span class="tag imp">+1.0 puan</span></div>
+              <div class="awhy">İçeriklerde yazar/uzmanlık sinyali yok; AI güven (E-E-A-T) sinyallerini önemsiyor.</div>
+              <div class="ahow"><b>Nasıl:</b> Gerçek yazar adı/unvanı/profil URL'si gir → Person + author schema'sı bağla.</div>
+              <div class="afoot"><span class="tiny" style="color:var(--faint)">Tahmini 45 dk</span><button class="btn btn-ink" style="font-size:13px">Yazar ekle</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><div><div class="t">Tamamlanan</div><div class="s">Gözlemlenen skor değişimi — nedensellik kanıtı değil, gözlem</div></div></div>
+        <div class="actions-list">
+          <div class="action-card done">
+            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
+            <div class="abody">
+              <div class="atitle2">Organization sameAs (sosyal + dizin) bağlandı</div>
+              <div class="atags2"><span class="tag eff">Tamamlandı · 8 Haz</span><span class="tag imp">gözlem +1.8 puan</span></div>
+              <div class="awhy">Tamamlandıktan sonraki ilk tam taramada görünürlük +1.8 değişti. <b style="color:var(--ink)">Not:</b> gözlem, nedensellik kanıtı değil.</div>
+            </div>
+          </div>
+          <div class="action-card done">
+            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
+            <div class="abody">
+              <div class="atitle2">Meta açıklamaları optimize edildi</div>
+              <div class="atags2"><span class="tag eff">Tamamlandı · 5 Haz</span><span class="tag imp">gözlem +0.9 puan</span></div>
+              <div class="awhy">Tüm sayfalarda benzersiz, sorgu-odaklı meta açıklaması. Gözlemlenen +0.9 değişim.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section><!-- /ekran: aksiyonlar -->
+
+  <!-- ═══════════ EKRAN: PROFİL ═══════════ -->
+  <section class="screen" data-screen="profile" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div style="display:flex; align-items:center; gap:14px">
+          <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+          <div><h1>Profil</h1></div>
+        </div>
+      </div>
+    </section>
+    <div class="screen-body" style="max-width:680px">
+      <div class="card" style="padding:0; overflow:hidden">
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid var(--hair)"><div class="t">Profili Düzenle</div></div>
+        <div class="pcover">
+          <span class="clabel">Varsayılan profil arka planı</span>
+          <div class="cover-btns">
+            <button class="cbtn" title="Görsel ekle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></button>
+            <button class="cbtn" title="Kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+          </div>
+          <div class="pavatar"><span class="av-up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span></div>
+        </div>
+        <div style="padding:48px 22px 22px">
+          <div class="set-row">
+            <div class="set-field"><label>Ad</label><input class="input" value="Kadirhan" /></div>
+            <div class="set-field"><label>Soyad</label><input class="input" value="Aydın" /></div>
+          </div>
+          <div class="set-field"><label>Kullanıcı adı</label><div class="input-check"><input class="input" value="kadirhan-aydin" /><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></div></div>
+          <div class="set-field"><label>Biyografi</label><textarea class="input" id="bioField" maxlength="160" rows="3" style="resize:vertical; min-height:78px">İstanbul'da yapı market, boya ve dekorasyon. Kanıtlı GEO ile AI motorlarında görünür.</textarea><div class="char-count" id="bioCount">— karakter kaldı</div></div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; padding-top:16px; border-top:1px solid var(--hair)">
+            <button class="btn btn-danger">Hesabı sil</button>
+            <div style="display:flex; gap:10px">
+              <button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">İptal</button>
+              <button class="btn btn-ink">Değişiklikleri kaydet</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section><!-- /ekran: profil -->
+
+  <!-- ═══════════ EKRAN: AYARLAR ═══════════ -->
+  <section class="screen" data-screen="settings" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div style="display:flex; align-items:center; gap:14px">
+          <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+          <div><h1>Ayarlar</h1><div class="sub">Güvenlik, bildirim ve ekip tercihleri · <b>Kadirhan A. · AGENCY</b></div></div>
+        </div>
+      </div>
+    </section>
+    <div class="screen-body">
+     <div class="vis-layout">
+      <aside class="subnav">
+        <button class="subnav-item active" data-sub="guvenlik"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>Güvenlik</button>
+        <button class="subnav-item" data-sub="bildirim"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span>Bildirimler</button>
+        <button class="subnav-item" data-sub="ekip"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></span>Ekip</button>
+      </aside>
+      <div class="vis-content">
+
+       <div class="vis-sub" data-sub="guvenlik">
+        <div class="card">
+          <div class="card-h"><div><div class="t">E-posta Adresi</div><div class="s">Girişte ve bildirimlerde kullanılır</div></div></div>
+          <div class="set-field"><label>E-posta</label><input class="input" type="email" value="kadirhan@lagantyapi.com" /></div>
+          <button class="btn btn-ink">E-postayı güncelle</button>
+        </div>
+        <div class="card">
+          <div class="card-h"><div class="t">Şifre</div></div>
+          <div class="set-field"><label>Mevcut şifre</label><input class="input" type="password" placeholder="••••••••" /></div>
+          <div class="set-row">
+            <div class="set-field"><label>Yeni şifre</label><input class="input" type="password" /></div>
+            <div class="set-field"><label>Yeni şifre (tekrar)</label><input class="input" type="password" /></div>
+          </div>
+          <button class="btn btn-ink">Şifreyi güncelle</button>
+        </div>
+        <div class="card">
+          <div class="card-h"><div><div class="t">İki Adımlı Doğrulama (2FA)</div><div class="s">Authenticator uygulamasıyla ekstra güvenlik</div></div><span class="badge no"><span class="pt"></span>Kapalı</span></div>
+          <p style="font-size:13px; color:var(--sub); line-height:1.6; margin:0 0 14px">Etkinleştirince girişte 6 haneli kod istenir; hesabını ele geçirilmeye karşı korur.</p>
+          <button class="btn btn-ink">2FA'yı etkinleştir</button>
+        </div>
+        <div class="card">
+          <div class="card-h"><div class="t">Aktif Oturumlar</div></div>
+          <div class="team-row"><span class="tav">💻</span><div class="ti"><b>macOS · Chrome</b><span>İstanbul · şu an aktif</span></div><span class="badge ok" style="padding:2px 9px"><span class="pt"></span>Bu cihaz</span></div>
+          <div class="team-row"><span class="tav">📱</span><div class="ti"><b>iPhone · Safari</b><span>İstanbul · 2 gün önce</span></div></div>
+          <button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card); margin-top:12px">Tüm diğer oturumları kapat</button>
+        </div>
+       </div>
+
+       <div class="vis-sub" data-sub="bildirim" hidden>
+        <div class="card">
+          <div class="card-h"><div><div class="t">Bildirim Tercihleri</div><div class="s">Hangi olaylarda haber verelim</div></div></div>
+          <div class="switch-row"><div><div class="sw-t">Haftalık rapor e-postası</div><div class="sw-d">Her pazartesi görünürlük özeti</div></div><button class="switch on" data-switch aria-label="Aç/kapa"></button></div>
+          <div class="switch-row"><div><div class="sw-t">Anomali uyarıları</div><div class="sw-d">Skor düşüşü / rakip geçişi</div></div><button class="switch on" data-switch aria-label="Aç/kapa"></button></div>
+          <div class="switch-row"><div><div class="sw-t">Boost doğrulandı</div><div class="sw-d">Önce/sonra sonucu hazır olunca</div></div><button class="switch on" data-switch aria-label="Aç/kapa"></button></div>
+          <div class="switch-row"><div><div class="sw-t">Ürün güncellemeleri</div><div class="sw-d">Yeni özellikler ve duyurular</div></div><button class="switch" data-switch aria-label="Aç/kapa"></button></div>
+        </div>
+       </div>
+
+       <div class="vis-sub" data-sub="ekip" hidden>
+        <div class="card">
+          <div class="card-h"><div><div class="t">Ekip Üyeleri</div><div class="s">3 üye · AGENCY planı</div></div><button class="btn btn-ink" style="font-size:13px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Üye davet et</button></div>
+          <div class="team-row"><span class="tav">KA</span><div class="ti"><b>Kadirhan Aydın (sen)</b><span>kadirhan@lagantyapi.com</span></div><span class="badge no" style="padding:2px 9px">Sahip</span></div>
+          <div class="team-row"><span class="tav">MY</span><div class="ti"><b>Merve Yılmaz</b><span>merve@lagantyapi.com</span></div><span class="badge no" style="padding:2px 9px">Editör</span></div>
+          <div class="team-row"><span class="tav">AE</span><div class="ti"><b>Ahmet Er</b><span>davet bekliyor…</span></div><span class="badge warn" style="padding:2px 9px"><span class="pt"></span>Beklemede</span></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><div><div class="t">White-label Rapor</div><div class="s">Ajans markanla paylaşılabilir raporlar</div></div><span class="badge ok" style="padding:2px 9px">AGENCY</span></div>
+          <div class="set-field"><label>Marka adı</label><input class="input" value="Lagant Dijital" /></div>
+          <div class="set-field"><label>Logo</label><button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">Logo yükle</button></div>
+          <button class="btn btn-ink">Kaydet</button>
+        </div>
+       </div>
+
+      </div>
+     </div>
+    </div>
+  </section><!-- /ekran: profil & ayarlar -->
+
+  <!-- ═══════════ EKRAN: REHBER ═══════════ -->
+  <section class="screen" data-screen="rehber" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div style="display:flex; align-items:center; gap:14px">
+          <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+          <div><h1>Rehber</h1><div class="sub">Okami'yi en verimli kullanman için kılavuz</div></div>
+        </div>
+      </div>
+    </section>
+    <div class="screen-body">
+     <div class="vis-layout">
+      <aside class="subnav">
+        <button class="subnav-item active" data-sub="baslangic"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-14 9V3z"/></svg></span>Başlangıç</button>
+        <button class="subnav-item" data-sub="konular"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>Konular</button>
+        <button class="subnav-item" data-sub="adimlar"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 6h11M10 12h11M10 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span>Adımlar</button>
+        <button class="subnav-item" data-sub="sss"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span>SSS</button>
+        <button class="subnav-item" data-sub="ipuclari"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.5.4.8 1 .8 1.6V17h6.4v-.7c0-.6.3-1.2.8-1.6A7 7 0 0 0 12 2z"/></svg></span>İpuçları</button>
+      </aside>
+      <div class="vis-content">
+       <div class="vis-sub" data-sub="baslangic">
+      <div class="card">
+        <div class="card-h"><div><div class="t">Hızlı Başlangıç</div><div class="s">Kanıt döngüsü — 5 adımda AI'da görünür ol</div></div></div>
+        <div class="gsteps">
+          <div class="gstep"><span class="gn">1</span><div><div class="gt">Teşhis</div><div class="gd">6 AI motorunda hedef sorgularda görünürlüğünü ölç, rakip açığını gör.</div></div></div>
+          <div class="gstep"><span class="gn">2</span><div><div class="gt">Düzelt</div><div class="gd">Eksik yapısal sinyalleri (schema, llms.txt, sameAs) ve içerik boşluklarını belirle.</div></div></div>
+          <div class="gstep"><span class="gn">3</span><div><div class="gt">Deploy</div><div class="gd">Düzeltmeleri sitende sunucu-tarafı yayınla — WordPress eklentisi ya da kod snippet'i.</div></div></div>
+          <div class="gstep"><span class="gn">4</span><div><div class="gt">Kanıtla</div><div class="gd">Before/after taramayla gerçek lift'i doğrula — şişirilmiş değil, VERIFIED skor.</div></div></div>
+          <div class="gstep"><span class="gn">5</span><div><div class="gt">Kazan</div><div class="gd">Daha fazla AI alıntısı → daha fazla nitelikli trafik ve müşteri.</div></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><div><div class="t">Temel Kavramlar</div><div class="s">GEO sözlüğü — panelde geçen terimler</div></div></div>
+        <dl style="margin:0">
+          <div class="gdef"><dt>GEO</dt><dd>Generative Engine Optimization — AI motorlarının cevaplarında alıntılanmak için optimizasyon. SEO sıralama içindir; GEO alıntı içindir.</dd></div>
+          <div class="gdef"><dt>Atıf (citation)</dt><dd>Bir AI motorunun cevabında markanı/sayfanı kaynak göstermesi. Asıl ölçtüğümüz şey budur.</dd></div>
+          <div class="gdef"><dt>Görünürlük Skoru</dt><dd>6 motorda hedef sorgularında alıntılanma oranından türetilen 0–100 puan.</dd></div>
+          <div class="gdef"><dt>SoV</dt><dd>Share of Voice — rakiplerle kıyasla toplam alıntı içindeki payın.</dd></div>
+          <div class="gdef"><dt>Rakip Açığı</dt><dd>Rakibin alıntılandığı ama senin görünmediğin sorgu sayısı (negatif = geridesin).</dd></div>
+          <div class="gdef"><dt>Yapısal Sinyal</dt><dd>AI'ın seni anlamasını sağlayan makine-okunur veri: JSON-LD schema, llms.txt, sameAs.</dd></div>
+          <div class="gdef"><dt>llms.txt</dt><dd>Sitenin kökünde, AI motorlarına işini özetleyen standart metin dosyası.</dd></div>
+          <div class="gdef"><dt>sameAs / Entity</dt><dd>Markanı dış kaynaklara (LinkedIn, Wikidata…) bağlayan kimlik-doğrulama bağlantıları.</dd></div>
+          <div class="gdef"><dt>Boost</dt><dd>Bir düzeltme paketinin üretilip yayınlanması; öncesi/sonrası kaydedilir, geri alınabilir.</dd></div>
+          <div class="gdef"><dt>Before/After</dt><dd>Aynı sorgu setiyle önce/sonra ölçüp gerçek lift'i izole etme — sonuç VERIFIED rozeti alır.</dd></div>
+        </dl>
+      </div>
+
+       </div>
+       <div class="vis-sub" data-sub="konular" hidden>
+      <div class="card">
+        <div class="card-h"><div class="t">Konular</div></div>
+        <div class="guide-grid">
+          <div class="gtopic" data-screen="setup"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-14 9V3z"/></svg></span><div class="gtt">Başlarken</div><div class="gtd">Hesap kurulumu, ilk tarama ve tenant ekleme.</div></div>
+          <div class="gtopic" data-screen="visibility"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="gtt">AI Görünürlük</div><div class="gtd">Skor, motor performansı, atıf ve kaybedilen sorgular.</div></div>
+          <div class="gtopic" data-screen="setup"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg></span><div class="gtt">Yapısal Sinyaller</div><div class="gtd">JSON-LD schema, llms.txt ve meta etiketleri.</div></div>
+          <div class="gtopic" data-screen="setup"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16l-4-4-4 4M12 12v9"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg></span><div class="gtt">Deploy &amp; Eklenti</div><div class="gtd">WordPress eklentisi, kod snippet'i ve doğrulama.</div></div>
+          <div class="gtopic" data-screen="content"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span><div class="gtt">Before/After Kanıt</div><div class="gtd">Boost, holdout ve VERIFIED lift ölçümü.</div></div>
+          <div class="gtopic" data-screen="seo"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span><div class="gtt">SEO &amp; Entity</div><div class="gtd">Teknik sağlık, sameAs, otorite dizinleri.</div></div>
+          <div class="gtopic" data-screen="competitors"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></span><div class="gtt">Rakip Analizi</div><div class="gtd">Rakip açığı, SoV ve kıyaslama.</div></div>
+          <div class="gtopic" data-screen="billing"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></span><div class="gtt">Faturalandırma</div><div class="gtd">Plan, kota ve fatura yönetimi.</div></div>
+        </div>
+      </div>
+
+       </div>
+       <div class="vis-sub" data-sub="adimlar" hidden>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Adım Adım: İlk Skordan İlk Kanıta</div><div class="s">~1 hafta içinde ilk VERIFIED lift</div></div></div>
+        <div class="ghd">1 · Hesabını ve siteni bağla</div>
+        <p class="gp">Onboarding'de web siteni gir — sektör/konum otomatik algılanır, doğru schema tipi (LocalBusiness vb.) seçilir. <b>Hedef sorgularını</b> ve 1–2 rakibini ekle.</p>
+        <div class="ghd">2 · İlk taramayı çalıştır</div>
+        <p class="gp">6 motorda hedef sorgularında alıntılanıp alıntılanmadığın taranır; ~2 dakikada ilk görünürlük skorun ve rakip açığın hazır olur.</p>
+        <div class="gtip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>İlk skorun düşükse panik yok — bu <b>başlangıç çizgisi</b>. Asıl önemli olan deploy sonrası lift.</div>
+        <div class="ghd">3 · Eksikleri gör (Diagnose)</div>
+        <p class="gp">AI Görünürlük → <b>Kaybedilenler</b> ve <b>Kaynaklar</b>'da neden alıntılanmadığını; SEO → <b>Otorite &amp; Erişim</b>'de yapısal/entity eksiklerini incele.</p>
+        <div class="ghd">4 · Düzelt &amp; Deploy</div>
+        <p class="gp">Kurulum'dan schema/llms.txt/meta sinyallerini üret, WordPress eklentisi ya da snippet ile <b>sunucu-tarafı yayınla</b>. Onaylamadan hiçbir şey canlıya gitmez.</p>
+        <div class="ghd">5 · Kanıtla (Prove → Earn)</div>
+        <p class="gp">İçerik → <b>Boost Geçmişi</b>'nden öncesi/sonrası taramayı doğrula. Lift yalnızca gerçekse <b>VERIFIED</b> rozeti alır — sonra daha fazla alıntı = daha fazla trafik.</p>
+        <div class="gtip warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Skor "düştü" gibi görünürse önce <b>motor seti</b> aynı mı ve <b>kota</b> bitmiş mi bak — çoğu sahte düşüş kotadandır.</div>
+      </div>
+
+       </div>
+       <div class="vis-sub" data-sub="sss" hidden>
+      <div class="card">
+        <div class="card-h"><div class="t">Sık Sorulan Sorular</div></div>
+        <details class="faq"><summary>GEO nedir, SEO'dan farkı ne? <span class="fqx">+</span></summary><div class="fqa">SEO Google'da sıralama için; GEO (Generative Engine Optimization) ChatGPT/Gemini/Perplexity gibi AI motorlarının cevaplarında <b>alıntılanmak</b> için. GEO yapısal sinyal + otorite + dürüst ölçüm gerektirir.</div></details>
+        <details class="faq"><summary>Kaç AI motorunda ölçüyorsunuz? <span class="fqx">+</span></summary><div class="fqa">6 motor: Gemini, OpenAI (ChatGPT), Perplexity, Claude, Grok, Copilot. Her birinde hedef sorgularında alıntılanıp alıntılanmadığını tarar.</div></details>
+        <details class="faq"><summary>Skorum neden düştü? <span class="fqx">+</span></summary><div class="fqa">Önce <b>motor seti</b> değişti mi ve <b>kota</b> bitti mi bak — bir motorun kotası biterse o motor sayılmaz ve skor sahte düşebilir. Gerçek düşüş ise kaybedilen sorgular ve rakip içeriğinde görünür.</div></details>
+        <details class="faq"><summary>Deploy sitemi otomatik mi değiştirir? <span class="fqx">+</span></summary><div class="fqa">Hayır. Taslaklar ve sinyaller <b>panel onayın olmadan</b> yayınlanmaz; sen onayladıktan sonra WordPress eklentisi/snippet ile uygulanır. Her zaman önceki sürüme dönebilirsin.</div></details>
+        <details class="faq"><summary>Before/after kanıtı nasıl çalışır? <span class="fqx">+</span></summary><div class="fqa">Bir Boost öncesi ve sonrası aynı sorgu setiyle tarama yapılır; lift yalnızca <b>doğrulanan</b> fark olarak (VERIFIED) gösterilir — vanity metrik yok.</div></details>
+        <details class="faq"><summary>Hangi siteler/CMS destekleniyor? <span class="fqx">+</span></summary><div class="fqa">WordPress için tek-tık eklenti var; diğer sistemlerde (özel/headless) küçük bir kod snippet'i ya da edge/DNS ile sunucu-tarafı enjeksiyon yapılır.</div></details>
+        <details class="faq"><summary>Tarama kotası nasıl işliyor? <span class="fqx">+</span></summary><div class="fqa">Her plan aylık tarama hakkı içerir (ör. 200). Bir tarama = tüm hedef sorgular × motorlar. Kota bitince yeni tarama yapılmaz; bir motorun kotası biterse o motor o turda sayılmaz (skoru sahte düşürmemek için).</div></details>
+        <details class="faq"><summary>Birden fazla site (tenant) ekleyebilir miyim? <span class="fqx">+</span></summary><div class="fqa">Evet — AGENCY planında çok-tenant. Üstteki tenant seçicisinden geçiş yap; her sitenin skoru, rakipleri ve raporları ayrı tutulur.</div></details>
+        <details class="faq"><summary>Verilerim güvende mi (KVKK)? <span class="fqx">+</span></summary><div class="fqa">Veriler şifreli saklanır; hesabını sildiğinde tüm tenant verisi, taramalar ve raporlar kalıcı olarak silinir (geri alınamaz, 15 sn geri-alma süresiyle).</div></details>
+      </div>
+
+       </div>
+       <div class="vis-sub" data-sub="ipuclari" hidden>
+      <div class="card">
+        <div class="card-h"><div class="t">İpuçları &amp; En İyi Pratikler</div></div>
+        <div class="gtip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Hedef sorgularını <b>marka-nötr</b> yaz ("en iyi yapı market İstanbul"), sadece marka adınla değil — gerçek müşteri böyle sorar.</div>
+        <p class="gp">• <b>Önce yüksek-niyet sorgular:</b> "fiyat / öneri / en iyi" içerenler satışa yakın — onlara öncelik ver.</p>
+        <p class="gp">• <b>Wikidata + LinkedIn:</b> entity otoritesinin en hızlı kazanımı; sameAs ile bağla.</p>
+        <p class="gp">• <b>llms.txt'i güncel tut:</b> her Boost sonrası cache temizle — eski sürüm eşleşmezse uyarı çıkar.</p>
+        <p class="gp">• <b>Haftalık tara:</b> AI cevapları sık değişir; haftalık rapor e-postasıyla düşüşleri erken yakala.</p>
+        <p class="gp" style="margin-bottom:0">• <b>Rakip açığını kapat:</b> rakibin alıntılandığı sorgularda eksik içeriği grounded taslakla üret.</p>
+      </div>
+
+      <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap">
+        <div><div class="t" style="font-size:15px; font-weight:650">Aradığını bulamadın mı?</div><div style="font-size:13px; color:var(--sub); margin-top:3px">Ekibimiz Türkçe destek veriyor — genelde birkaç saat içinde döneriz.</div></div>
+        <button class="btn btn-ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Destek'e yaz</button>
+      </div>
+       </div>
+      </div>
+     </div>
+    </div>
+  </section><!-- /ekran: rehber -->
+
+  <!-- ═══════════ EKRAN: YAKINDA ═══════════ -->
+  <section class="screen" data-screen="soon" style="display:none">
+    <section class="hero"><div class="greet"><div><h1 id="soonTitle">Yakında</h1><div class="sub">Bu ekran sıradaki turda — aynı premium tasarım diliyle</div></div></div></section>
+    <div class="screen-body">
+      <div class="empty" style="margin-top:0">
+        <span class="ei"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></span>
+        <h3>Bu ekran hazırlanıyor</h3>
+        <p>Genel Bakış · AI Görünürlük · Faturalandırma hazır. SEO · İçerik · Rakipler · Kurulum sıradaki turda gelecek — aynı dille.</p>
+        <button class="btn btn-ink" data-screen="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7M5 12h14"/></svg> Genel Bakış'a dön</button>
+      </div>
+    </div>
+  </section><!-- /ekran: yakında -->
 </div>
   <footer class="sitefoot">
     <div class="foot-grid">
@@ -6328,6 +7328,20 @@ function wireOverview(){
   if(pb&&pm){ pb.addEventListener('click',e=>{ e.stopPropagation(); pm.classList.toggle('open'); }); document.addEventListener('click',()=>pm.classList.remove('open')); }
   const lo=document.getElementById('logoutLink');
   if(lo) lo.addEventListener('click',e=>{ e.preventDefault(); document.getElementById('logoutBtn')?.click(); });
+  function ovSwitch(key){
+    const r=view();
+    let found=false;
+    r.querySelectorAll('.screen').forEach(function(s){ const m=s.getAttribute('data-screen')===key; if(m) found=true; s.style.display=m?'':'none'; });
+    if(!found){ r.querySelectorAll('.screen').forEach(function(s){ s.style.display=(s.getAttribute('data-screen')==='soon')?'':'none'; }); }
+    r.querySelectorAll('.nav a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===key); });
+    window.scrollTo(0,0);
+  }
+  view().querySelectorAll('[data-screen]').forEach(function(el){
+    el.addEventListener('click', function(e){ e.preventDefault(); ovSwitch(el.getAttribute('data-screen')); var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open'); var drx=document.getElementById('drawer'); if(drx) drx.classList.remove('open'); });
+  });
+  view().querySelectorAll('[data-seg]').forEach(function(seg){
+    seg.querySelectorAll('button').forEach(function(b){ b.addEventListener('click', function(){ seg.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); }); });
+  });
 }
 
 async function wireOverviewData(){
