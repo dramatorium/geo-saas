@@ -6215,39 +6215,12 @@ function renderOverview(){
           <div class="act done"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">Organization schema sameAs bağla</div><div class="atags"><span class="tag eff">Tamamlandı · +1.8 puan</span></div></div></div>
         </div>
 
-        <!-- Motor Performansı (BANKOT "Investments" karşılığı) -->
+        <!-- Motor Performansı (gerçek veri: insights.engines; veri yoksa gizlenir) -->
         <div class="card">
           <div class="card-h">
             <div><div class="t">Motor Performansı</div><div class="s">Motor başına görünürlük</div></div>
-            <span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>4.78%</span>
           </div>
-          <div class="legend" style="margin-bottom:12px">
-            <span><i style="background:var(--accent-bright)"></i>Bu hafta</span>
-            <span><i style="background:var(--rule)"></i>Geçen hafta</span>
-          </div>
-          <div class="barwrap">
-            <svg viewBox="0 0 340 210" role="img" aria-label="Motor performansı">
-              <defs>
-                <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="var(--accent-bright)"/><stop offset="1" stop-color="var(--accent)"/>
-                </linearGradient>
-              </defs>
-              <g stroke="var(--hair)" stroke-width="1">
-                <line x1="14" y1="40" x2="326" y2="40"/><line x1="14" y1="90" x2="326" y2="90"/><line x1="14" y1="140" x2="326" y2="140"/>
-              </g>
-              <!-- geçen hafta (soluk) + bu hafta (yeşil) ikilisi -->
-              <g>
-                <rect x="22" y="118" width="14" height="62" rx="5" fill="var(--rule)"/><rect x="38" y="100" width="14" height="80" rx="5" fill="url(#bg)"/>
-                <rect x="78" y="92"  width="14" height="88" rx="5" fill="var(--rule)"/><rect x="94" y="70"  width="14" height="110" rx="5" fill="url(#bg)"/>
-                <rect x="134" y="130" width="14" height="50" rx="5" fill="var(--rule)"/><rect x="150" y="116" width="14" height="64" rx="5" fill="url(#bg)"/>
-                <rect x="190" y="106" width="14" height="74" rx="5" fill="var(--rule)"/><rect x="206" y="86"  width="14" height="94" rx="5" fill="url(#bg)"/>
-                <rect x="246" y="146" width="14" height="34" rx="5" fill="var(--rule)"/><rect x="262" y="138" width="14" height="42" rx="5" fill="url(#bg)"/>
-              </g>
-              <g fill="var(--faint)" font-size="10" font-family="inherit" text-anchor="middle">
-                <text x="37" y="196">Gem</text><text x="93" y="196">OAI</text><text x="149" y="196">Plx</text><text x="205" y="196">Cla</text><text x="261" y="196">xAI</text>
-              </g>
-            </svg>
-          </div>
+          <div id="ovEngBars" style="display:flex;flex-direction:column;gap:11px"></div>
         </div>
 
         <!-- Yapısal sinyal / kanıt durumu -->
@@ -6349,8 +6322,8 @@ function renderOverview(){
         </div>
       </div>
       <div class="card">
-        <div class="card-h"><div><div class="t">Motor Performansı</div><div class="s">Her motorda birleşik görünürlük + 30 günlük değişim</div></div></div>
-        <div class="eng-grid">
+        <div class="card-h"><div><div class="t">Motor Performansı</div><div class="s">Her motorda birleşik görünürlük</div></div></div>
+        <div class="eng-grid" id="visEngGrid">
           <div class="eng-card"><div class="eh"><span class="eb" style="background:#4285f4">G</span><span class="en">Gemini</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>3</span></div><div class="es">%41</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,24 16,20 32,21 48,15 64,16 80,11 96,8" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="eng-card"><div class="eh"><span class="eb" style="background:#10a37f">A</span><span class="en">OpenAI</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span></div><div class="es">%38</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,22 16,21 32,18 48,19 64,14 80,15 96,11" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="eng-card"><div class="eh"><span class="eb" style="background:#20808d">P</span><span class="en">Perplexity</span><span class="ed delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>1</span></div><div class="es">%29</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,12 16,14 32,13 48,17 64,16 80,19 96,20" stroke="var(--neg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -7439,7 +7412,7 @@ async function wireOverviewData(){
       actCard.insertAdjacentHTML('beforeend', itemsHtml || '<div class="s" style="padding:10px 2px">Şu an açık aksiyon yok.</div>');
     }
   }
-  // ── chunk 3: Pazar Payı (SoV, competitors'tan) + atıf tablosu/motor gizle (insights'ta veri yok)
+  // ── chunk 3: Pazar Payı (SoV, competitors'tan) + atıf tablosu gizle (insights'ta veri yok)
   if (ins && Array.isArray(ins.competitors)){
     const clientScoreV = Math.round(typeof ins.clientScore==='number'?ins.clientScore:score);
     const sov = byId('sovBody');
@@ -7462,7 +7435,61 @@ async function wireOverviewData(){
     }
   }
   const citeB = byId('citeBody'); if (citeB){ const c=citeB.closest('.card'); if(c) c.style.display='none'; }
-  root.querySelectorAll('.card .t').forEach(function(t){ if(t.textContent && t.textContent.indexOf('Motor Performansı')>=0){ const c=t.closest('.card'); if(c) c.style.display='none'; } });
+  // ── per-engine motor (gerçek veri: ins.engines) — overview bar listesi + visibility eng-grid
+  bindEngineMotors(root, ins && Array.isArray(ins.engines) ? ins.engines : []);
+}
+
+// Motor rozet rengi/harfi — id'ye dayanıklı (substring eşleşmesi); bilinmeyen → nötr.
+function engineBrand(id, label){
+  const k = String(id||'').toLowerCase();
+  if (k.includes('gemini')) return { c:'#4285f4', a:'G' };
+  if (k.includes('openai')||k.includes('chatgpt')||k.includes('gpt')) return { c:'#10a37f', a:'O' };
+  if (k.includes('perplex')) return { c:'#20808d', a:'P' };
+  if (k.includes('claude')||k.includes('anthropic')) return { c:'#d97757', a:'C' };
+  if (k.includes('grok')||k==='xai') return { c:'#1d1d1f', a:'X' };
+  if (k.includes('copilot')||k.includes('bing')) return { c:'#6e6e73', a:'Co' };
+  if (k.includes('overview')) return { c:'#4285f4', a:'AO' };
+  if (k.includes('mode')) return { c:'#1a73e8', a:'AM' };
+  return { c:'var(--rule)', a:(String(label||'?').trim()[0]||'?').toUpperCase() };
+}
+// Overview sağ kolon: kompakt yatay bar (SoV stilini yeniden kullanır).
+function engBarHtml(e, max){
+  const b = engineBrand(e.id, e.label);
+  const score = Math.round(Number(e.score)||0);
+  const w = Math.max(3, Math.round(score/(max||100)*100));
+  return '<div class="sovrow"><span class="sl" style="display:flex;align-items:center;gap:7px;min-width:0">'
+    + '<span class="eb" style="width:18px;height:18px;font-size:9px;flex:none;background:'+b.c+'">'+esc(b.a)+'</span>'
+    + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.label||e.id||'?')+'</span></span>'
+    + '<div class="sovbar"><i style="width:'+w+'%"></i></div><span class="sv">%'+score+'</span></div>';
+}
+// Visibility detay: prototip eng-card (rozet + ad + skor). Sahte delta/sparkline YOK.
+function engCardHtml(e){
+  const b = engineBrand(e.id, e.label);
+  const score = Math.round(Number(e.score)||0);
+  const runs = Number(e.runs)||0;
+  return '<div class="eng-card"><div class="eh"><span class="eb" style="background:'+b.c+'">'+esc(b.a)+'</span>'
+    + '<span class="en">'+esc(e.label||e.id||'?')+'</span></div><div class="es">%'+score+'</div>'
+    + (runs ? '<div class="tiny" style="color:var(--faint);margin-top:6px">'+runs+' koşu</div>' : '')
+    + '</div>';
+}
+// Motor kartlarını gerçek veriyle doldur; veri yoksa kartı dürüstçe gizle (her iki ekran).
+function bindEngineMotors(root, engines){
+  const list = Array.isArray(engines) ? engines : [];
+  const hideCard = (el) => { const c = el && el.closest('.card'); if(c) c.style.display='none'; };
+  const showCard = (el) => { const c = el && el.closest('.card'); if(c) c.style.display=''; };
+  const bars = root.querySelector('#ovEngBars');
+  if (bars){
+    if (list.length){
+      const max = Math.max.apply(null, [1].concat(list.map((e)=>Number(e.score)||0)));
+      bars.innerHTML = list.map((e)=>engBarHtml(e, max)).join('');
+      showCard(bars);
+    } else { hideCard(bars); }
+  }
+  const grid = root.querySelector('#visEngGrid');
+  if (grid){
+    if (list.length){ grid.innerHTML = list.map(engCardHtml).join(''); showCard(grid); }
+    else { hideCard(grid); }
+  }
 }
 
 function renderPanelPlaceholder() {

@@ -70,4 +70,24 @@ export function compareCommonEngines(baselineMetric, currentMetric) {
   };
 }
 
-export default { engineScores, compareCommonEngines };
+/**
+ * Per-engine görünürlük kırılımı (UI / insights yanıtı için).
+ * `engineScores` ile aynı dürüst filtre (yalnız gerçekten koşan motor: skor sayı +
+ * totalRuns>0 + error yok) → sahte/0-koşu motor yok. Skor azalan sıralı. Veri yoksa
+ * boş dizi → frontend kartı dürüstçe gizler.
+ * @param {object|null} metric  CitationMetric (selfMentions.byEngine)
+ * @returns {{id:string,label:string,score:number,runs:number|null}[]}
+ */
+export function engineBreakdown(metric) {
+  const byEngine = metric?.selfMentions?.byEngine || {};
+  return [...engineScores(metric).entries()]
+    .map(([id, { score, label }]) => ({
+      id,
+      label,
+      score: Math.round(score),
+      runs: Number(byEngine[id]?.totalRuns) || null,
+    }))
+    .sort((a, b) => b.score - a.score);
+}
+
+export default { engineScores, compareCommonEngines, engineBreakdown };

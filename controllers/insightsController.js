@@ -22,6 +22,7 @@ import { isCompleteMetric, summarizeMetricCoverage, latestCompleteMetric } from 
 import { correlateCrawlToCitation } from '../services/attribution/agentAnalytics.js';
 import { buildCrawlerAdvisory } from '../services/attribution/crawlerAdvisory.js';
 import { weightedVisibility, hasCustomWeights } from '../services/citation/weighting.js';
+import { engineBreakdown } from '../services/citation/engineCoverage.js';
 import {
   AI_PERFORMANCE_WEIGHTS,
   calculateTrustSignalScore,
@@ -576,6 +577,8 @@ export async function getInsights(req, res) {
     headline,
     recommendation,
     confidence: latestMetric?.selfMentions?.confidence || null,
+    // Per-engine motor kırılımı (gerçek veri; yalnız koşan motorlar). Boşsa frontend kartı gizler.
+    engines: engineBreakdown(latestMetric),
     coaching,
     contentDrafts,
     // B3 — içerik tazelik çürümesi: yayınlanmış ama bayatlamış sayfalar (yenile uyarısı).
