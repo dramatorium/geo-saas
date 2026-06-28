@@ -5934,6 +5934,23 @@ function wireInjectorSetup(tenant) {
 }
 
 // ───────────────────────── Router ─────────────────────────
+// PANEL TASARIM RESET (kullanıcı isteği): panel sıfırdan tasarlanacak; tüm giriş-yapılmış panel
+// route'ları geçici placeholder'a iner. Login/register/onboarding korunur. Render fonksiyonları
+// (renderDashboard/renderTenant/renderAdmin/renderBilling vs.) kodda durur ama route'ta bypass edilir
+// — yeniden tasarım başlayınca bu fonksiyon + aşağıdaki tek satır kaldırılıp eski dispatch geri açılır.
+function renderPanelPlaceholder() {
+  chrome(false);
+  view().innerHTML = `
+    <div style="min-height:80vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:48px 20px;">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.5;">Okami</div>
+      <h1 style="margin:0;font-size:clamp(22px,4vw,32px);font-weight:700;letter-spacing:-.02em;">Panel yeniden tasarlanıyor</h1>
+      <p style="margin:0;max-width:440px;opacity:.6;font-size:14px;line-height:1.55;">Bu alan sıfırdan tasarlanıyor. Yeni panel çok yakında burada olacak.</p>
+      <button id="phLogout" type="button" style="margin-top:6px;padding:9px 18px;border:1px solid currentColor;border-radius:8px;background:transparent;font-size:13px;font-weight:600;cursor:pointer;opacity:.75;color:inherit;">Çıkış yap</button>
+    </div>`;
+  const lo = $('#phLogout');
+  if (lo) lo.onclick = () => { document.getElementById('logoutBtn')?.click(); };
+}
+
 function route() {
   const path = location.pathname;
   if (path === '/verify-email') return renderVerifyEmail();
@@ -5948,19 +5965,9 @@ function route() {
   if (!store.token && path === '/register') return renderAuth('register');
   if (!store.token && path === '/login') return renderAuth('login');
   if (!store.token) { navigate('/login', { replace: true }); return; }
-  if (path === '/profil') return renderProfile();
-  if (path === '/admin') return renderAdmin();
-  if (path === '/billing') {
-    // Admin sınırsız; billing ekranı yok -> panele yönlendir.
-    if (store.role === 'ADMIN') { navigate('/dashboard', { replace: true }); return; }
-    return renderBilling();
-  }
-  const mq = path.match(/^\/tenant\/([^/]+)\/queries$/);
-  if (mq) return renderQueryManager(decodeURIComponent(mq[1]));
-  const m = path.match(/^\/tenant\/([^/]+)$/);
-  if (m) return renderTenant(decodeURIComponent(m[1]));
-  if (path === '/login' || path === '/register') { navigate('/dashboard', { replace: true }); return; }
-  return renderDashboard();
+  // PANEL TASARIM RESET: tüm giriş-yapılmış panel route'ları placeholder'a iner (yeniden tasarım için).
+  // Eski dispatch (profil/admin/billing/tenant/queries/dashboard) yeniden tasarımda geri açılacak.
+  return renderPanelPlaceholder();
 }
 
 $('#logoutBtn').onclick = async () => {

@@ -20,9 +20,12 @@ test('app.js: kritik render/yardımcı fonksiyonları tanımlı', () => {
 });
 
 test('app.js: SPA route dispatch kritik yolları içerir', () => {
-  for (const route of ['/profil', '/davet', '/admin', '/billing']) {
+  // PANEL TASARIM RESET: panel route'ları (/profil /admin /billing /tenant /dashboard) geçici olarak
+  // renderPanelPlaceholder'a iner; auth/public route'lar dispatch'te kalır.
+  for (const route of ['/davet', '/verify-email', '/reset-password', '/forgot-password']) {
     assert.ok(appjs.includes(`'${route}'`), `${route} dispatch'te referanslı olmalı`);
   }
+  assert.ok(appjs.includes('renderPanelPlaceholder'), 'panel placeholder dispatch referanslı olmalı');
 });
 
 test('app.js: kritik API uçları referanslı', () => {
