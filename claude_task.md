@@ -406,3 +406,23 @@ Yeni ekranların (visibility ~17 bölüm vb.) **~%80'inin verisi `/api/v1/insigh
 **SIRADAKİ:** B-2 = son atıflar tablosu + kayıp sorgular + prompt/atıf KPI (hepsi `selfMentions.runs`'tan, tek uç genişletme), sonra ısı haritası. Recipe + ID haritası: [[geo-saas-panel-placeholder-reset]].
 
 **⚠️ STRATEJİK (unutma):** §7 — ticari self-pilot verdict'i (boost `cmqb89c90`) ~21 Haz'da gelecekti, **bugün 28 Haz = gecikmiş, veri hazır olmalı.** Panel cilasından bağımsız, read-only ~5dk VPS sorgusu; merkezi hipotezi (GEO ölçülebilir uplift) kanıtlar. Değerlendirmede kullanıcıya hatırlatıldı; kullanıcı B'ye odaklanmayı seçti ama verdict hâlâ asıl darboğaz — fırsat bulunca çalıştır (§10-sıra-1).
+
+---
+
+## 16) 2026-06-28 (devam) — "frontend'i bitir" → B-2: AI Görünürlük ekranı 6/6 TAM
+
+Kullanıcı: **"sadece frontend'i bitirmemiz lazım."** → Yorum: ekranlar zaten birebir tasarım; "bitmemiş" = çoğu STATİK veri. Bitirmek = her ekranı **gerçek veriye bağla** (sahte yok; veri yoksa boş-durum) = B yol haritasını sonuna kadar yürüt.
+
+**★ BÜYÜK DÜZELTME — boşluk sanılandan ÇOK küçük:** `getInsights` yanıtındaki **`coaching` objesi ZATEN** şunları döndürüyor (`services/insights/coaching.js:494` return): `diagnosis.reasons · actions · failingQueries · winningQueries · sourceGap · offSiteStrategy · answerQuality · factuality · fanOut · contentBrief · personaCoverage · funnel · roiPriority`. Yani görünürlük ekranının ~tamamı **zaten fetch'liydi** (`ins.coaching`), yeni birebir ekranlar sadece OKUMUYORDU. §14 KİLİT BULGU abartılıydı — eksik olan çoğunlukla frontend binding, backend değil.
+
+**B-2 (canlı, `cd06465`+`aeeea7a`): AI Görünürlük ekranı 6/6 alt-sekme gerçek veri** (`bindVisibility` → `wireOverviewData`'dan çağrılır):
+- motorlar ← `ins.engines` (B-1) · kaybedilen ← `coaching.failingQueries`+`diagnosis.reasons` · görevler ← `coaching.actions` (`actionItemHtml`) · kalite ← `answerQuality`+`factuality`+`fanOut`+`personaCoverage`+`contentBrief` · huni ← `coaching.funnel.stages` · kaynaklar ← `coaching.sourceGap`+`offSiteStrategy` · trafik ← `/ai-traffic`(byEngine)+`/ai-crawlers`(byBot) fetch.
+- Container id'leri: `#visLost/#visTasks/#visQuality/#visFunnel/#visSources/#visTraffic`. Helper'lar: `bindVisibility/emptyVis/actionItemHtml/covRow/engineBrand/engCardHtml`. **Sahte veri YOK → veri yoksa `emptyVis`.** 813 test yeşil.
+
+**KALAN EKRANLAR (frontend binding — recipe aynı: container'a id → `ins.X`/mevcut uçtan bind → `emptyVis`):**
+- 🟢 **actions** ← `coaching.actions` (görevler ile aynı, trivial) · **competitors** ← `ins.competitors` (+`/competitor-seo`) · **portfolio** ← `/dashboard/portfolio` (zaten fetch'li `wireOverviewData`'da).
+- 🟡 **seo** (teknik/otorite) ← `/technical-crawl`+`/serp-rank`+`/entity-audit`+`/directory-presence`+`/robots-audit` · **content** (fırsatlar/taslaklar/boost) ← `coaching.roiPriority`/`contentBrief`+`/content-drafts`+boostHistory · **setup** ← legacy `injectorSetupPanel` mantığı (edge key + WP/CF/manuel).
+- 🟡 **profile/settings/billing** ← mevcut `renderProfile`/`renderBilling` mantığına bağla VEYA `/auth/me`+`/billing`; settings alt-sekme güvenlik(2FA)/bildirim/ekip. ⚠️ `route()`'ta `/profil /billing /admin` hâlâ `renderPanelPlaceholder` — ya overview-screen'e yönlendir ya placeholder kaldır.
+- **rehber** = statik yardım içeriği (zaten OK) · **soon** = placeholder.
+
+**Tüm veri kaynakları yukarıda haritalı.** SIRADAKİ: kalan ekranları bağla (önce 🟢 cheap: actions/competitors/portfolio). [[geo-saas-panel-placeholder-reset]]
