@@ -2699,7 +2699,7 @@ function primaryOverviewHtml(t) {
   const delta = typeof t.comparableDelta === 'number' ? Math.round(t.comparableDelta) : null;
   const openAlerts = (t.deployNeeded ? 1 : 0) + (t.driftWarning ? 1 : 0) + (t.hasAlert ? 1 : 0);
   const C = 2 * Math.PI * 50;
-  return `<div id="ovChart"></div><div class="pf-ov-grid"><div class="pf-overview">
+  return `<div class="pf-ov-main"><div class="pf-ov-left"><div id="ovChart"></div></div><div class="pf-ov-right"><div class="pf-overview">
     <div class="pf-ov-head">
       <div><div class="pf-ov-kicker">Öne çıkan site</div><h2 class="pf-ov-title">${esc(name)}</h2></div>
       <a href="/tenant/${tenantKey}" class="pf-open">Detay →</a>
@@ -2718,11 +2718,12 @@ function primaryOverviewHtml(t) {
         <div class="pf-ov-row"><span class="d tgt"></span> Açık aksiyon <b>${openAlerts}</b></div>
       </div>
     </div>
+    </div>
     <div class="pf-overview">
       <div class="pf-ov-head"><div><div class="pf-ov-kicker">Öncelikli aksiyonlar</div><h2 class="pf-ov-title">Skoru yükseltecek işler</h2></div><a href="/tenant/${tenantKey}" class="pf-open">Tümü →</a></div>
       <div id="ovActionsBody" class="pf-actions"><div class="pf-actions-empty">Yükleniyor…</div></div>
     </div>
-  </div>`;
+  </div></div>`;
 }
 
 // Overview alan grafiği (prototip "AI Görünürlük Aktivitesi") — timeline.weeks[].clientScore'dan.
