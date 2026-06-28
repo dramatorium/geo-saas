@@ -6354,10 +6354,10 @@ function route() {
   if (!store.token && path === '/register') return renderAuth('register');
   if (!store.token && path === '/login') return renderAuth('login');
   if (!store.token) { navigate('/login', { replace: true }); return; }
-  // PANEL YENİDEN TASARIM: /dashboard = yeni prototip overview (renderOverview, birebir kopya);
-  // diğer panel ekranları (tenant/profil/admin/billing/queries) henüz placeholder, sırayla eklenecek.
-  if (path === '/dashboard') return renderOverview();
-  return renderPanelPlaceholder();
+  // PANEL YENİDEN TASARIM: yeni prototip overview = VARSAYILAN panel ekranı (/, /dashboard, vb.).
+  // Henüz placeholder olan spesifik ekranlar (sırayla eklenecek): profil/admin/billing/tenant/queries.
+  if (path === '/profil' || path === '/admin' || path === '/billing' || /^\/tenant\//.test(path)) return renderPanelPlaceholder();
+  return renderOverview();
 }
 
 $('#logoutBtn').onclick = async () => {
