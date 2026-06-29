@@ -8301,8 +8301,16 @@ function adminScreenHtml(){
           <div class="card"><div class="card-h"><div><div class="t">Kullanıcılar</div><div class="s">Son kayıtlar ve roller · ADMIN silebilir</div></div></div><div id="admUsers"></div></div>
           <div class="card"><div class="card-h"><div><div class="t">Tenant listesi</div><div class="s">Son eklenen siteler ve son skor</div></div></div><div id="admTenants"></div></div>
         </div>
-        <div class="vis-sub" data-sub="operasyon" hidden><div class="card"><div class="note2" style="margin-top:0">Operasyon (job · ödeme · tarama · DLQ · kullanım) sonraki turda.</div></div></div>
-        <div class="vis-sub" data-sub="guvenlik" hidden><div class="card"><div class="note2" style="margin-top:0">Denetim izi (audit log) sonraki turda.</div></div></div>
+        <div class="vis-sub" data-sub="operasyon" hidden>
+          <div class="card"><div class="card-h"><div><div class="t">Dead-letter kuyruğu (DLQ)</div><div class="s">Circuit breaker'ın park ettiği işler — replay veya sil</div></div></div><div id="admDlq">${spinner('DLQ yükleniyor…')}</div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Hatalı job / tarama işleri</div><div class="s">FAILED ve PAUSED kayıtları</div></div></div><div id="admJobs"></div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Ödeme izleme</div><div class="s">FAILED ve PENDING ödemeler</div></div></div><div id="admPayments"></div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Son taramalar</div><div class="s">En güncel citation metrikleri</div></div></div><div id="admScans"></div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Kullanım hareketleri</div><div class="s">Son tamamlanan plan kullanımları</div></div></div><div id="admUsage"></div></div>
+        </div>
+        <div class="vis-sub" data-sub="guvenlik" hidden>
+          <div class="card"><div class="card-h"><div><div class="t">Güvenlik denetim izi</div><div class="s">Son login/parola/silme/admin olayları (forensik)</div></div></div><div id="admAudit">${spinner('Denetim kaydı yükleniyor…')}</div></div>
+        </div>
       </div>
     </div></div>
   </section>`;
@@ -8415,6 +8423,70 @@ function wireAdminActions(root, q){
       catch(err){ toast(err.message,'error'); b.disabled = false; } };
   });
 }
+// TUR-3: Operasyon + Güvenlik yardımcıları (yeni tasarım).
+function admStatusBadge(status){
+  const m = { FAILED:'var(--neg)', PAUSED:'var(--warn)', PENDING:'var(--warn)', PAID:'var(--pos)', ACTIVE:'var(--accent)', COMPLETED:'var(--pos)' };
+  return m[status] || 'var(--sub)';
+}
+function admJobsHtml(jobs){
+  jobs = Array.isArray(jobs) ? jobs : [];
+  if (!jobs.length) return '<div class="note2" style="margin-top:0">Hatalı/duraklatılmış job yok.</div>';
+  return '<div style="display:flex;flex-direction:column;gap:8px">'+jobs.map(function(j){
+    return '<div style="border:1px solid var(--hair);border-radius:10px;padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-size:13px">'+esc(operationLabel(j.jobType))+'</div><div class="tiny" style="color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((j.tenant&&j.tenant.name)||j.context||j.tenantId||'—')+' · '+esc((j.workspace&&j.workspace.name)||'—')+'</div></div><span style="font-size:11px;color:'+admStatusBadge(j.status)+';flex-shrink:0">'+esc(j.status)+'</span></div>'+(j.errorLog?'<div style="margin-top:6px;font-size:12px;color:var(--neg);background:var(--inset);border-radius:8px;padding:6px 10px;word-break:break-word">'+esc(String(j.errorLog).slice(0,400))+'</div>':'')+'<div class="tiny" style="color:var(--faint);margin-top:6px">'+dateTR(j.updatedAt)+'</div></div>';
+  }).join('')+'</div>';
+}
+function admPaymentsHtml(payments){
+  payments = Array.isArray(payments) ? payments : [];
+  if (!payments.length) return '<div class="note2" style="margin-top:0">İzlenecek başarısız/bekleyen ödeme yok.</div>';
+  return '<div style="display:flex;flex-direction:column;gap:8px">'+payments.map(function(p){
+    return '<div style="border:1px solid var(--hair);border-radius:10px;padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-size:13px">'+esc((p.workspace&&p.workspace.name)||p.workspaceId)+'</div><div class="tiny" style="color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.packageId)+' · '+esc(p.providerRef||p.id)+'</div></div><span style="font-size:11px;color:'+admStatusBadge(p.status)+';flex-shrink:0">'+esc(p.status)+'</span></div><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--sub)"><span>'+tryPrice(p.amount,p.currency||'TRY')+'</span>'+(p.planGranted?'<span>'+esc(p.planGranted)+' plan</span>':'')+'<span>'+dateTR(p.paidAt||p.createdAt)+'</span></div></div>';
+  }).join('')+'</div>';
+}
+function admScansHtml(scans){
+  scans = Array.isArray(scans) ? scans : [];
+  if (!scans.length) return '<div class="note2" style="margin-top:0">Tarama kaydı yok.</div>';
+  return '<div style="display:flex;flex-direction:column;gap:6px">'+scans.slice(0,12).map(function(s){
+    return '<div style="display:flex;justify-content:space-between;gap:10px;border:1px solid var(--hair);border-radius:10px;padding:7px 12px"><div style="min-width:0"><div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((s.tenant&&s.tenant.name)||s.tenantId)+'</div><div class="tiny" style="color:var(--faint)">'+esc((s.tenant&&s.tenant.workspace&&s.tenant.workspace.name)||'—')+' · '+dateTR(s.scannedAt)+'</div></div><div style="font-weight:600;flex-shrink:0">'+pct(s.score)+'</div></div>';
+  }).join('')+'</div>';
+}
+function admUsageHtml(logs){
+  logs = Array.isArray(logs) ? logs : [];
+  if (!logs.length) return '<div class="note2" style="margin-top:0">Kullanım hareketi yok.</div>';
+  return '<div style="display:flex;flex-direction:column;gap:6px">'+logs.slice(0,12).map(function(l){
+    return '<div style="display:flex;justify-content:space-between;gap:10px;border:1px solid var(--hair);border-radius:10px;padding:7px 12px"><div style="min-width:0"><div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((l.workspace&&l.workspace.name)||l.workspaceId)+'</div><div class="tiny" style="color:var(--faint)">'+esc(operationLabel(l.operation))+' · '+esc(l.reason||'')+' · '+dateTR(l.createdAt)+'</div></div><div style="font-weight:600;color:var(--pos);flex-shrink:0">'+esc(l.amount)+' kullanım</div></div>';
+  }).join('')+'</div>';
+}
+function admDlqRowsHtml(jobs){
+  jobs = Array.isArray(jobs) ? jobs : [];
+  if (!jobs.length) return '<div class="note2" style="margin-top:0">Park edilmiş (dead-letter) iş yok. 🎉</div>';
+  return '<div style="display:flex;flex-direction:column;gap:8px">'+jobs.map(function(j){
+    const who = j.tenantId||j.url||j.workspaceId||'—';
+    return '<div style="border:1px solid var(--hair);border-radius:10px;padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-size:13px">'+esc(dlqOriginLabel(j.originQueue))+(j.scheduled?' <span class="tiny" style="color:var(--accent)">· zamanlanmış</span>':'')+'</div><div class="tiny" style="color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(who)+(j.competitorId?' · rakip: '+esc(j.competitorId):'')+'</div></div><span class="tiny" style="color:var(--faint);flex-shrink:0">'+dateTR(j.parkedAt||j.failedAt)+'</span></div>'+(j.reason?'<div style="margin-top:6px;font-size:12px;color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:6px 10px;word-break:break-word">'+esc(String(j.reason).slice(0,400))+'</div>':'')+'<div style="margin-top:8px;display:flex;gap:8px"><button data-dlq-replay="'+esc(j.id)+'" class="btn" style="font-size:12px;color:var(--pos);border:1px solid var(--rule);background:var(--card)">Yeniden çalıştır</button><button data-dlq-discard="'+esc(j.id)+'" class="btn" style="font-size:12px;color:var(--neg);border:1px solid var(--rule);background:var(--card)">Sil</button></div></div>';
+  }).join('')+'</div>';
+}
+function admAuditHtml(logs){
+  logs = Array.isArray(logs) ? logs : [];
+  if (!logs.length) return '<div class="note2" style="margin-top:0">Henüz denetim kaydı yok.</div>';
+  const danger = ['login_failed','account_delete','admin_user_delete','logout_all','login_locked'];
+  return '<div style="display:flex;flex-direction:column">'+logs.map(function(l){
+    const c = danger.indexOf(l.action)>=0 ? 'var(--neg)' : 'var(--accent)';
+    return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px solid var(--hair);padding:6px 0"><span style="display:flex;gap:8px;min-width:0;align-items:center"><span style="font-size:10px;color:'+c+'">'+esc(l.action)+'</span><span style="color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((l.meta&&l.meta.email)||l.userId||'—')+(l.ip?' · '+esc(l.ip):'')+'</span></span><span style="color:var(--faint);flex-shrink:0">'+esc(timeAgo(l.createdAt))+'</span></div>';
+  }).join('')+'</div>';
+}
+async function loadAdminDlqNew(root){
+  const host = root.querySelector('#admDlq'); if (!host) return;
+  try {
+    const data = await api('/api/admin/dlq'); const jobs = data.jobs||[]; const count = data.count ?? jobs.length;
+    host.innerHTML = '<div class="tiny" style="color:var(--faint);margin-bottom:8px">'+esc(String(count))+' park edilmiş iş</div>'+admDlqRowsHtml(jobs);
+    host.querySelectorAll('[data-dlq-replay]').forEach(function(b){ b.onclick = async function(){ b.disabled=true; try { const r = await api('/api/admin/dlq/'+encodeURIComponent(b.dataset.dlqReplay)+'/replay', { method:'POST' }); toast('İş yeniden kuyruğa alındı'+(r.newJobId?' (#'+r.newJobId+')':'')+'.','ok'); loadAdminDlqNew(root); } catch(err){ toast(err.message,'error'); b.disabled=false; } }; });
+    host.querySelectorAll('[data-dlq-discard]').forEach(function(b){ b.onclick = async function(){ if(!confirm('Bu park edilmiş iş kalıcı silinsin mi? (replay yapılmaz)')) return; b.disabled=true; try { await api('/api/admin/dlq/'+encodeURIComponent(b.dataset.dlqDiscard), { method:'DELETE' }); toast('İş silindi.','ok'); loadAdminDlqNew(root); } catch(err){ toast(err.message,'error'); b.disabled=false; } }; });
+  } catch(err){ host.innerHTML = '<div class="note2" style="margin-top:0;color:var(--warn)">DLQ yüklenemedi: '+esc(err.message)+'</div>'; }
+}
+async function loadAdminAuditNew(root){
+  const host = root.querySelector('#admAudit'); if (!host) return;
+  try { const data = await api('/api/admin/audit-logs?limit=50'); host.innerHTML = admAuditHtml(data.logs||[]); }
+  catch(err){ host.innerHTML = '<div class="note2" style="margin-top:0;color:var(--warn)">Denetim kaydı yüklenemedi: '+esc(err.message)+'</div>'; }
+}
 async function bindAdmin(root){
   if (store.role !== 'ADMIN') return;
   const screen = root.querySelector('.screen[data-screen="admin"]');
@@ -8437,7 +8509,14 @@ async function loadAdminOverview(root, q){
   const wsHost = screen.querySelector('#admWs'); if (wsHost) wsHost.innerHTML = admWsHtml(data.workspaces);
   const usHost = screen.querySelector('#admUsers'); if (usHost) usHost.innerHTML = admUsersHtml(data.users, currentUserId());
   const tnHost = screen.querySelector('#admTenants'); if (tnHost) tnHost.innerHTML = admTenantsHtml(data.tenants);
+  // TUR-3: Operasyon (overview verisi) + DLQ/audit (ayrı uçlar, tembel)
+  const jHost = screen.querySelector('#admJobs'); if (jHost) jHost.innerHTML = admJobsHtml(data.jobs);
+  const pHost = screen.querySelector('#admPayments'); if (pHost) pHost.innerHTML = admPaymentsHtml(data.payments);
+  const scHost = screen.querySelector('#admScans'); if (scHost) scHost.innerHTML = admScansHtml(data.recentScans);
+  const uHost = screen.querySelector('#admUsage'); if (uHost) uHost.innerHTML = admUsageHtml(data.recentUsage);
   wireAdminActions(root, q);
+  loadAdminDlqNew(root);
+  loadAdminAuditNew(root);
 }
 
 function bindAccount(root, me){
