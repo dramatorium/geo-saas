@@ -7436,8 +7436,15 @@ function bindPortfolio(root, tenants){
       const al = t.hasAlert ? '<span class="badge warn" style="padding:2px 8px"><span class="pt"></span>!</span>' : '<span style="color:var(--faint)">—</span>';
       const dep = t.deployNeeded ? '<span class="badge no"><span class="pt"></span>Beklemede</span>' : '<span class="badge ok"><span class="pt"></span>Canlı</span>';
       const last = t.lastScanAt ? dateTR(t.lastScanAt) : '—';
-      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span></div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td><span class="seeall" data-screen="overview">Aç →</span></td></tr>';
+      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span></div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td style="white-space:nowrap"><span class="seeall" data-screen="overview">Aç →</span> <button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(dom)+'" title="Siteyi sil" style="font-size:11px;color:var(--neg);border:1px solid var(--rule);background:var(--card);margin-left:8px;padding:2px 8px">Sil</button></td></tr>';
     }).join('');
+    rowsEl.querySelectorAll('[data-tenant-del]').forEach(function(b){ b.onclick = async function(e){
+      e.stopPropagation();
+      if (!confirm('"'+b.dataset.tenantName+'" sitesi ve tüm tarama/boost/skor verisi KALICI silinecek. Geri alınamaz.\n\nDevam edilsin mi?')) return;
+      b.disabled = true;
+      try { await api('/api/tenants/'+encodeURIComponent(b.dataset.tenantDel), { method:'DELETE' }); toast('Site silindi.','ok'); location.reload(); }
+      catch(err){ toast(err.message,'error'); b.disabled = false; }
+    }; });
   }
 }
 
@@ -7922,7 +7929,7 @@ function admDupHtml(groups){
   return '<div class="card"><div class="card-h"><div><div class="t">⚠️ Cross-workspace duplicate site</div><div class="s">Aynı site birden fazla workspace\'te onboard — metrik/proof parçalanır</div></div></div><div style="display:flex;flex-direction:column;gap:8px">'
     + groups.map(function(g){
       return '<div style="border:1px solid var(--warn);border-radius:10px;padding:10px 12px;background:var(--warn-soft)"><div style="display:flex;justify-content:space-between;gap:10px"><div style="font-weight:600;color:var(--warn)">'+esc(g.host)+'</div><div class="tiny" style="color:var(--warn);flex-shrink:0">'+esc(g.count)+' tenant · '+esc(g.workspaceCount)+' workspace</div></div><div style="margin-top:6px;display:flex;flex-direction:column;gap:3px">'
-        + (Array.isArray(g.tenants)?g.tenants:[]).map(function(t){ return '<div class="tiny" style="color:var(--sub)"><a href="/tenant/'+esc(t.id)+'" style="color:var(--accent)">'+esc(t.name||t.id)+'</a> <span style="color:var(--faint);font-family:monospace">ws: '+esc(t.workspaceId||'∅')+'</span></div>'; }).join('')
+        + (Array.isArray(g.tenants)?g.tenants:[]).map(function(t){ return '<div class="tiny" style="color:var(--sub);display:flex;align-items:center;gap:8px"><a href="/tenant/'+esc(t.id)+'" style="color:var(--accent)">'+esc(t.name||t.id)+'</a><span style="color:var(--faint);font-family:monospace">ws: '+esc(t.workspaceId||'∅')+'</span><button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(t.name||t.id)+'" style="font-size:10px;color:var(--neg);border:1px solid var(--rule);background:var(--card);padding:1px 6px;margin-left:auto">Sil</button></div>'; }).join('')
         + '</div></div>';
     }).join('') + '</div></div>';
 }
@@ -7942,6 +7949,12 @@ function wireAdminActions(root, q){
     b.onclick = async function(){ const email = b.dataset.userEmail || b.dataset.userDelete;
       if (!confirm('"'+email+'" hesabı kalıcı silinecek. Geri alınamaz.\n\nDevam?')) return; b.disabled = true;
       try { await api('/api/admin/users/'+b.dataset.userDelete, { method:'DELETE' }); toast('Kullanıcı silindi.','ok'); loadAdminOverview(root, q); }
+      catch(err){ toast(err.message,'error'); b.disabled = false; } };
+  });
+  screen.querySelectorAll('[data-tenant-del]').forEach(function(b){
+    b.onclick = async function(){ const name = b.dataset.tenantName || b.dataset.tenantDel;
+      if (!confirm('"'+name+'" sitesi ve tüm tarama/boost verisi KALICI silinecek. Geri alınamaz.\n\nDevam?')) return; b.disabled = true;
+      try { await api('/api/tenants/'+encodeURIComponent(b.dataset.tenantDel), { method:'DELETE' }); toast('Site silindi.','ok'); loadAdminOverview(root, q); }
       catch(err){ toast(err.message,'error'); b.disabled = false; } };
   });
 }

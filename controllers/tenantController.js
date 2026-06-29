@@ -15,6 +15,7 @@ import { computeDeployNudge, buildProofLoopProgress } from '../services/boost/de
 import { summarizeBoostProof } from '../services/boost/boostVerifier.js';
 import { assessGuarantee } from '../services/growth/guarantee.js';
 import { generateUniqueTenantSlug } from '../services/tenantSlug.js';
+import { recordAudit } from '../services/audit/auditLog.js';
 import { discoverCompetitors, detectLocation } from '../services/analytics/discoveryEngine.js';
 import { encryptSecret, isEncryptionConfigured } from '../services/crypto/secretBox.js';
 import { isValidMeasurementId } from '../services/attribution/ga4Forward.js';
@@ -396,6 +397,24 @@ export async function updateTenantProfile(req, res) {
 }
 
 /** GET /api/tenants */
+/**
+ * DELETE /api/tenants/:id — tenant'ı (site) + ilişkili TÜM verisini siler
+ * (CitationMetric/BoostRun/ComparisonMetric/... onDelete:Cascade). Workspace
+ * etkilenmez (Tenant.workspace SetNull). Duplicate / yanlış-eklenmiş siteleri
+ * kaldırmak için. requireTenantAccess workspace sahipliğini doğrular (CLIENT
+ * yalnız kendi workspace'i; ADMIN tümü). req.params.id slug→gerçek id çözülmüş.
+ */
+export async function deleteTenant(req, res) {
+  const id = req.params.id;
+  const tenant = await prisma.tenant.findUnique({ where: { id }, select: { id: true, name: true, url: true, workspaceId: true } });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+  await prisma.tenant.delete({ where: { id } });
+  try {
+    await recordAudit({ action: 'tenant_delete', userId: req.user?.sub, workspaceId: tenant.workspaceId, ip: req.ip, targetType: 'tenant', targetId: id, meta: { name: tenant.name, url: tenant.url } });
+  } catch { /* audit best-effort, silmeyi bloklamaz */ }
+  res.status(200).json({ error: false, deleted: id });
+}
+
 export async function listTenants(req, res) {
   // ADMIN tüm workspace'leri; CLIENT yalnız kendi workspace'ini görür.
   const where = req.user?.role === 'ADMIN'
