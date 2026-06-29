@@ -7365,6 +7365,16 @@ function sectorLabelTR(bt){
 }
 function wireOverview(){
   const pb=document.getElementById('profileBtn'), pm=document.getElementById('pmenu');
+  // ADMIN: #screens'e admin ekranı + profil menüsüne "Yönetim" linki (yalnız ADMIN, idempotent).
+  if (store.role === 'ADMIN'){
+    const _scr = view().querySelector('#screens');
+    if (_scr && !_scr.querySelector('[data-screen="admin"]')) _scr.insertAdjacentHTML('beforeend', adminScreenHtml());
+    if (pm && !pm.querySelector('[data-screen="admin"]')){
+      const _a = document.createElement('a'); _a.href = '#'; _a.setAttribute('data-screen','admin');
+      _a.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Yönetim';
+      pm.insertBefore(_a, pm.firstChild);
+    }
+  }
   if(pb&&pm){ pb.addEventListener('click',e=>{ if(e.target.closest && e.target.closest('#pmenu')) return; e.stopPropagation(); pm.classList.toggle('open'); }); document.addEventListener('click',()=>pm.classList.remove('open')); }
   const bell=document.getElementById('bellBtn'), nDD=document.getElementById('notifDD');
   if(bell&&nDD){ bell.addEventListener('click',function(e){ e.stopPropagation(); nDD.classList.toggle('open'); var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open'); }); document.addEventListener('click',function(){ nDD.classList.remove('open'); }); }
@@ -7578,6 +7588,7 @@ async function wireOverviewData(){
   bindBilling(root);
   // ── Aksiyon butonları (Dışa Aktar / GSC bağla) — gerçek uçlar
   wirePanelActions(root, tid);
+  bindAdmin(root); // ADMIN ise admin ekranını veriyle doldurur (no-op değilse)
   // ── Topbar bildirim zili (gerçek uyarılar)
   loadNotifications();
   // ── Yapısal Sinyal kartı (overview): gerçek injector durumu + son boost verdict
@@ -8258,6 +8269,84 @@ function bind2fa(card, user){
 }
 // Profil + Ayarlar ekranları ← /auth/me + gerçek aksiyonlar (change-password/2fa/delete/logout-all/invite).
 // Backend'i OLMAYAN formlar (ad/bio/e-posta düzenleme · bildirim · white-label) dürüstçe işaretlenir.
+// ═══════════ ADMIN EKRANI (yeni tasarım port — §17.5) ═══════════
+// Legacy renderAdmin (Tailwind-dark, route'ta bypass) → yeni panel diline (okp/card/
+// vis-layout) port. AŞAMALI: TUR-1 = shell + Genel sekmesi (stats/dataHealth/technique).
+// Workspace&Kullanıcı + Operasyon + Güvenlik sonraki turlarda. Uçlar/aksiyonlar korunur.
+function adminScreenHtml(){
+  return `<section class="screen" data-screen="admin" style="display:none">
+    <section class="hero"><div class="greet">
+      <div style="display:flex;align-items:center;gap:14px">
+        <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+        <div><h1>Yönetim</h1><div class="sub">Workspace · kullanıcı · plan · operasyon (ADMIN)</div></div>
+      </div>
+      <div class="greet-actions"><form id="admSearch" style="display:flex;gap:8px"><input name="q" placeholder="Workspace / kullanıcı / tenant ara" style="background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:8px 11px;font-size:13px;color:var(--ink);min-width:200px"><button class="btn btn-ink" type="submit">Ara</button></form></div>
+    </div></section>
+    <div class="screen-body"><div class="vis-layout">
+      <aside class="subnav">
+        <button class="subnav-item active" data-sub="genel"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span>Genel</button>
+        <button class="subnav-item" data-sub="workspace"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>Workspace &amp; Kullanıcı</button>
+        <button class="subnav-item" data-sub="operasyon"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1l-.3-2.5h-4l-.3 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6a7 7 0 0 0 .1-1z"/></svg></span>Operasyon</button>
+        <button class="subnav-item" data-sub="guvenlik"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>Güvenlik</button>
+      </aside>
+      <div class="vis-content">
+        <div class="vis-sub" data-sub="genel">
+          <div class="card"><div class="card-h"><div><div class="t">Özet</div><div class="s">Portföy geneli sayılar</div></div></div><div id="admStats">${spinner('Yükleniyor…')}</div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Veri Sağlığı</div><div class="s">Retention/sweep birikimi + tutarlılık sinyalleri</div></div></div><div id="admHealth"></div></div>
+          <div class="card"><div class="card-h"><div><div class="t">🔬 Teknik-bazlı A/B etki (GEO)</div><div class="s">Hangi içerik tekniği AI görünürlüğünü en çok artırdı — portföy kanıtı</div></div></div><div id="admTech"></div></div>
+        </div>
+        <div class="vis-sub" data-sub="workspace" hidden><div class="card"><div class="note2" style="margin-top:0">Workspace &amp; Kullanıcı bölümü sıradaki turda eklenecek.</div></div></div>
+        <div class="vis-sub" data-sub="operasyon" hidden><div class="card"><div class="note2" style="margin-top:0">Operasyon (job · ödeme · tarama · DLQ · kullanım) sonraki turda.</div></div></div>
+        <div class="vis-sub" data-sub="guvenlik" hidden><div class="card"><div class="note2" style="margin-top:0">Denetim izi (audit log) sonraki turda.</div></div></div>
+      </div>
+    </div></div>
+  </section>`;
+}
+function admStatsHtml(s){
+  s = s || {};
+  const items = [['Workspace', s.workspaces], ['Kullanıcı', s.users], ['Tenant', s.tenants], ['Hatalı job', s.failedJobs], ['Ödeme takibi', s.attentionPayments], ['Kullanım', s.listedUsageEvents]];
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px">'
+    + items.map(function(it){ return '<div style="border:1px solid var(--hair);border-radius:10px;padding:12px 14px"><div style="color:var(--sub);font-size:12px">'+esc(it[0])+'</div><div style="font-size:23px;font-weight:700;margin-top:2px">'+esc(it[1] ?? 0)+'</div></div>'; }).join('')
+    + '</div>';
+}
+function admHealthHtml(h){
+  h = h || {};
+  const items = [['Stale rezervasyon (>6sa)', h.staleReservations], ['Süresi dolmuş davet', h.expiredInvites], ['Süresi dolmuş rapor', h.expiredReports], ['Cross-WS duplicate', h.duplicateGroups]];
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px">'
+    + items.map(function(it){ const n = it[1] || 0; const warn = n > 0; return '<div style="border-radius:10px;padding:10px 12px;background:'+(warn?'var(--warn-soft)':'var(--inset)')+';color:'+(warn?'var(--warn)':'var(--sub)')+'"><div style="font-size:18px;font-weight:700">'+esc(n)+'</div><div style="font-size:11px">'+esc(it[0])+'</div></div>'; }).join('')
+    + '</div><div class="note2" style="margin-top:8px">Hepsi 0 = sağlıklı. Haftalık retention/sweep düşürür; sürekli yüksekse bakım gerekir.</div>';
+}
+function admTechHtml(ti){
+  ti = ti || {};
+  const techs = Array.isArray(ti.techniques) ? ti.techniques : [];
+  if (!ti.analyzedRuns) return '<div class="note2" style="margin-top:0">Henüz ölçülmüş boost yok (deploy + 7g sonra etki). Yeterli önce/sonra verisi birikince hangi tekniğin görünürlüğü artırdığı burada çıkar.</div>';
+  const vb = { helps:['Artırıyor','var(--pos)'], hurts:['Düşürüyor','var(--neg)'], neutral:['Nötr','var(--sub)'], insufficient:['Yetersiz','var(--faint)'] };
+  const sign = function(n){ return n > 0 ? '+'+n : ''+n; };
+  const top = ti.topTechnique;
+  return '<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin-bottom:10px"><span style="color:var(--sub)">'+esc(ti.analyzedRuns)+' ölçülmüş boost</span><span style="color:var(--sub)">Güven: '+esc(ti.confidence || '—')+'</span>'+(top ? '<span style="color:var(--pos)">En etkili: '+esc(top.label)+' ('+esc(sign(top.marginalLift))+' p)</span>' : '')+'</div>'
+    + '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">Teknik</th><th style="padding:6px 8px">Etki</th><th style="padding:6px 8px;text-align:right">Marjinal lift</th><th style="padding:6px 0;text-align:right">Var / Yok</th></tr></thead><tbody>'
+    + techs.map(function(t){ const v = vb[t.verdict] || vb.insufficient; const lc = t.marginalLift > 0 ? 'var(--pos)' : t.marginalLift < 0 ? 'var(--neg)' : 'var(--sub)'; return '<tr style="border-top:1px solid var(--hair)"><td style="padding:6px 8px 6px 0">'+esc(t.label)+'</td><td style="padding:6px 8px"><span style="font-size:11px;color:'+v[1]+'">'+v[0]+'</span></td><td style="padding:6px 8px;text-align:right;color:'+lc+'">'+(t.marginalLift == null ? '—' : esc(sign(t.marginalLift))+' p')+'</td><td style="padding:6px 0;text-align:right;color:var(--sub)">'+esc(t.withCount)+' / '+esc(t.withoutCount)+'</td></tr>'; }).join('')
+    + '</tbody></table></div>'+(ti.note ? '<div class="note2" style="margin-top:8px">'+esc(ti.note)+'</div>' : '');
+}
+async function bindAdmin(root){
+  if (store.role !== 'ADMIN') return;
+  const screen = root.querySelector('.screen[data-screen="admin"]');
+  if (!screen) return;
+  const sf = screen.querySelector('#admSearch');
+  if (sf && !sf.dataset.wired){ sf.dataset.wired = '1'; sf.onsubmit = function(e){ e.preventDefault(); loadAdminOverview(root, new FormData(e.target).get('q') || ''); }; }
+  loadAdminOverview(root, '');
+}
+async function loadAdminOverview(root, q){
+  const screen = root.querySelector('.screen[data-screen="admin"]'); if (!screen) return;
+  const stHost = screen.querySelector('#admStats'); if (stHost) stHost.innerHTML = spinner('Yükleniyor…');
+  let data;
+  try { data = await api('/api/admin/overview'+(q ? ('?q='+encodeURIComponent(q)) : '')); }
+  catch(err){ if (stHost) stHost.innerHTML = '<div class="note2" style="margin-top:0;color:var(--warn)">'+esc(err.message || 'Yüklenemedi')+'</div>'; return; }
+  if (stHost) stHost.innerHTML = admStatsHtml(data.stats);
+  const hHost = screen.querySelector('#admHealth'); if (hHost) hHost.innerHTML = admHealthHtml(data.dataHealth);
+  const tHost = screen.querySelector('#admTech'); if (tHost) tHost.innerHTML = admTechHtml(data.techniqueImpact);
+}
+
 function bindAccount(root, me){
   const user = (me && me.user) || me || {};
   // ===== PROFİL =====
@@ -8494,9 +8583,9 @@ function route() {
   if (!store.token) { navigate('/login', { replace: true }); return; }
   // PANEL YENİDEN TASARIM: yeni prototip overview = VARSAYILAN panel ekranı (/, /dashboard, vb.).
   // Henüz placeholder olan spesifik ekranlar (sırayla eklenecek): profil/admin/billing/tenant/queries.
-  if (path === '/admin') return renderPanelPlaceholder(); // admin ekranı yeni tasarımda henüz yok (legacy renderAdmin)
   // deep-link: panel URL'leri yeni overview-içi ekranlara açılır (/tenant/* → overview = tenant görünümü)
-  const deepMap = { '/profil': 'profile', '/billing': 'billing', '/queries': 'visibility' };
+  // /admin → yeni tasarım admin ekranı (wireOverview ADMIN ise #screens'e ekler).
+  const deepMap = { '/profil': 'profile', '/billing': 'billing', '/queries': 'visibility', '/admin': 'admin' };
   if (deepMap[path]) pendingPanelScreen = deepMap[path];
   return renderOverview();
 }
