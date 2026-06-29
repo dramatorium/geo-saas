@@ -504,6 +504,15 @@ function renderSignupOnboarding(prefill = {}) {
   bindThemeControls(view());
 }
 
+// Giriş-yapmış kullanıcı "Yeni tenant ekle" → onboarding sihirbazı (signup'sız, adım 1'den).
+function renderAddTenant(){
+  chrome(false);
+  onboardingWizard.signup = false;
+  view().innerHTML = onboardingWizardShell();
+  resetOnboardingWizard();
+  bindThemeControls(view());
+}
+
 function validationNote() {
   if (onboardingWizard.reachable === null) return '';
   if (onboardingWizard.reachable) {
@@ -6262,7 +6271,7 @@ function renderOverview(){
         <span class="ei"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span>
         <h3>Henüz veri yok</h3>
         <p>Bu tenant için ilk taramayı başlat — 6 AI motorunda görünürlüğünü ölçelim. İlk skorun ~2 dakikada hazır.</p>
-        <button class="btn btn-ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> İlk taramayı başlat</button>
+        <button class="btn btn-ink" id="emptyStart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> İlk taramayı başlat</button>
       </div>
     </div>
 
@@ -6593,7 +6602,7 @@ function renderOverview(){
         </div>
         <div class="greet-actions">
           <button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Dışa Aktar</button>
-          <button class="btn btn-ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Yeni tenant</button>
+          <button class="btn btn-ink" id="pfNewTenant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Yeni tenant</button>
         </div>
       </div>
     </section>
@@ -7331,6 +7340,8 @@ async function wireOverviewData(){
   const who = byId('topWho');
   if (who){ who.innerHTML = '<b>'+esc(u.name||u.email||'Hesap')+'</b><span>'+esc([(u.workspace&&u.workspace.plan)||'', u.role||''].filter(Boolean).join(' · '))+'</span>'; }
   const avEl = root.querySelector('#profileBtn .av'); if (avEl){ avEl.textContent = String(u.name||u.email||'?').trim().slice(0,2).toUpperCase(); }
+  const esb=byId('emptyStart'); if(esb) esb.onclick=function(){ renderAddTenant(); };
+  const pnt=byId('pfNewTenant'); if(pnt) pnt.onclick=function(){ renderAddTenant(); };
   if (!tenants.length){
     const fv=byId('fullView'); if(fv) fv.style.display='none';
     const ev=byId('emptyView'); if(ev) ev.hidden=false;
@@ -7362,10 +7373,12 @@ async function wireOverviewData(){
     dd.querySelectorAll('.trow[data-tid]').forEach(function(row){
       row.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.remove('open'); const id=row.getAttribute('data-tid'); if(id && id!==curId){ selectedTenantId=id; wireOverviewData(); } });
     });
+    const addRow = dd.querySelector('.tadd');
+    if (addRow) addRow.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.remove('open'); renderAddTenant(); });
   }
   const tb = byId('tenantBtn');
   // bir kez bağla (tenant-switch wireOverviewData'yı yeniden çalıştırır → listener birikmesin)
-  if (tb && dd && !tb.dataset.wired){ tb.dataset.wired='1'; tb.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.toggle('open'); }); document.addEventListener('click', function(){ const d=byId('tenantDD'); if(d) d.classList.remove('open'); }); }
+  if (tb && dd && !tb.dataset.wired){ tb.dataset.wired='1'; tb.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('#tenantDD')) return; e.stopPropagation(); dd.classList.toggle('open'); }); document.addEventListener('click', function(){ const d=byId('tenantDD'); if(d) d.classList.remove('open'); }); }
   const kp=byId('kpiPrompt'); if(kp) kp.textContent='—';
   const ka=byId('kpiAtif'); if(ka) ka.textContent='—';
   const kg=byId('kpiGap'); if(kg){ const num=kg.closest('.num'); if(num) num.textContent='—'; }
