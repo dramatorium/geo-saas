@@ -7356,7 +7356,7 @@ function sectorLabelTR(bt){
 }
 function wireOverview(){
   const pb=document.getElementById('profileBtn'), pm=document.getElementById('pmenu');
-  if(pb&&pm){ pb.addEventListener('click',e=>{ e.stopPropagation(); pm.classList.toggle('open'); }); document.addEventListener('click',()=>pm.classList.remove('open')); }
+  if(pb&&pm){ pb.addEventListener('click',e=>{ if(e.target.closest && e.target.closest('#pmenu')) return; e.stopPropagation(); pm.classList.toggle('open'); }); document.addEventListener('click',()=>pm.classList.remove('open')); }
   const bell=document.getElementById('bellBtn'), nDD=document.getElementById('notifDD');
   if(bell&&nDD){ bell.addEventListener('click',function(e){ e.stopPropagation(); nDD.classList.toggle('open'); var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open'); }); document.addEventListener('click',function(){ nDD.classList.remove('open'); }); }
   const lo=document.getElementById('logoutLink');
