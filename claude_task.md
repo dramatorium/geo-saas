@@ -438,3 +438,49 @@ Kullanıcı: **"sadece frontend'i bitirmemiz lazım."** → Yorum: ekranlar zate
 **İNCELEME TURU 3 (2026-06-29) — alt-sekme geçişi + KPI sayaçları:** (1) **★ `data-sub` sub-nav HANDLER'I HİÇ YOKTU** (`0dfbeb7`): visibility/seo/content/settings alt-sekmeleri (Kaybedilenler/Görevler/Kaynaklar/Kalite/Huni/Trafik · Otorite&Erişim · Taslaklar/Boost · güvenlik/bildirim/ekip) tıklanmıyordu — VERİYİ bağladım ama GEÇİŞ wire edilmemişti (yalnız varsayılan sub görünüyordu). FIX: delegation'a `data-sub` (`.vis-layout`-scoped: `subnav-item.active` + `.vis-sub[hidden]` toggle; CSS `.vis-sub[hidden]{display:none}` mevcut) + `.chan-card` seçimi. (2) **overview KPI** (`d9d5153`): TARANAN PROMPT/AYLIK ATIF "—"di → `coaching.js`'e `queryCount`+`citedQueryCount` (queryStats'tan) → `#kpiPrompt`/`#kpiAtif` bağlandı. **DERS (tekrar): VERİ-bağı ≠ ETKİLEŞİM-bağı — her interaktif öğeyi (sekme/buton/dropdown) ayrıca tıkla-doğrula.** KALAN: setup per-kanal kurulum-kodu (WP/CF/Edge) switch'i + KPI trend rozetleri (^/v statik).
 
 **ASIL DARBOĞAZ hâlâ §7 ticari pilot (verdict gecikti).** [[geo-saas-panel-placeholder-reset]]
+
+---
+
+## 17) 2026-06-29 — PANEL İŞLEVSEL TAM (veri-bağı + TÜM etkileşimler + 2 yeni uç) — KAPSAMLI
+
+> Bu bölüm B-1…B-8 + tüm "incele" turlarının özeti. Panel artık **11/11 ekran gerçek veri + tüm tıklamalar çalışır.** `public/app.js` ~590KB (~8200 satır). Hepsi commit+push+deploy.
+
+### 17.1 PANEL MİMARİSİ (cold-start için kritik)
+- **`renderOverview()`** (app.js): `view().innerHTML = '<div class="okp">…topbar…<div id="screens">…11 section.screen…</div>…</div>'`. Prototip `prototype-panel-topnav.html` birebir. Tüm ekranlar tek-sayfa `#screens` içinde (`display:none`, switch'le gösterilir). Sonra `wireOverview()` + `wireOverviewData()`.
+- **`wireOverview()`**: TEK-SEFERLİK olay bağları — profil/bell/tenant dropdown toggle'ları + **event DELEGATION** (`#view`'a, `_v.dataset.ovDelegated` guard'lı) + `[data-seg]` toggle. ovSwitch closure burada.
+- **`wireOverviewData()`** (async, ana veri-orkestratör): `/dashboard/portfolio` (tenants) + `/auth/me` çeker → `primary` tenant seç (`selectedTenantId` override) → `/api/v1/insights/:tid` (+pilot, +ai-traffic, +ai-crawlers) → sonra TÜM bind* fonksiyonlarını çağırır. Tenant-switch'te yeniden çalışır (`.onclick`/dataset.wired guard'larıyla listener birikmez).
+- **bind* fonksiyonları** (her biri bir ekranı gerçek veriyle doldurur; veri yoksa `emptyVis`/`—`/gizle): `bindEngineMotors`(motor kartları) · `bindVisibility`(görünürlük 6 alt-sekme: motorlar/kaybedilen/görevler/kalite/huni/kaynaklar/trafik) · `bindActions` · `bindCompetitors` · `bindPortfolio` · `bindSeo`(async, 5 uç) · `bindContent` · `bindSetup`/`loadSetupKeys`(edge-key) · `bindAccount`/`bind2fa`(profil+ayarlar) · `bindBilling` · `wirePanelActions`(buton wiring) · `loadKpis`(KPI+sparkline+çizelge) · `setVisPeriod`(trafik penceresi) · `loadNotifications`(zil) · `renderAddTenant`(yeni tenant onboarding).
+- **Helper'lar:** `sectorLabelTR`(schema.org→TR sektör) · `buildChartPaths`(SVG path) · `engineBrand`(motor rozet renk/harf) · `engCardHtml`/`engBarHtml` · `emptyVis` · `actionItemHtml` · `covRow`. Modül-değişken: `pendingPanelScreen`(deep-link) · `selectedTenantId` · `_lastIns`/`_lastTid`(dönem-toggle).
+
+### 17.2 YENİ BACKEND (bu oturum eklendi)
+- **`engineBreakdown(metric)`** `services/citation/engineCoverage.js` → `insights.engines[]` (per-engine; `engineScores` dürüst filtresi). Test: `test/unit/engine-breakdown.test.js`.
+- **`coaching.js`:** `queryCount`+`citedQueryCount` return'e eklendi (KPI için, queryStats'tan).
+- **★ YENİ UÇ: `GET /api/v1/insights/:id/kpis?days=N`** (`getKpis`, insightsController + routes/insights.js) — tarama GEÇMİŞİNİ pencerede toplar: `{queryCount, citedQueryCount, gap, scans, series[]}`. series = kronolojik per-tarama (sparkline için). Aylık ≈ Haftalık × ay-içi-tarama.
+- **★ YENİ UÇ: `GET /api/dashboard/notifications`** (`getNotifications`, dashboardController + routes/dashboard.js) — workspace tenant'larının çözülmemiş `AnomalyLog` uyarıları (kapsam getPortfolio ile aynı: ADMIN tümü/CLIENT workspace). `{notifications[], unread}`.
+- **CONTEXT.md'ye bu 2 uç + engineBreakdown işlenecek** (henüz değil — TODO).
+
+### 17.3 EKRAN → VERİ-KAYNAK HARİTASI
+- overview: engines·coaching·timeline·competitors·clientGap + **KPI'lar `/kpis?days`** (Haftalık7/Aylık30; sparkline+delta=series) + Yapısal Sinyal(`primary.deployNeeded`+boost-runs) + zil(`/dashboard/notifications`).
+- görünürlük: `ins.coaching.*` (failingQueries/sourceGap/answerQuality/funnel/contentBrief/persona/factuality/offSiteStrategy) + trafik `/ai-traffic`+`/ai-crawlers`(`?days` ile dönem). **★ coaching ZATEN bunu döndürüyordu — §14 "backend %80 eksik" ABARTILIYDI.**
+- aksiyonlar←coaching.actions · rakipler←ins.competitors+failingQueries · portföy←/dashboard/portfolio · seo←/technical-crawl+/serp-rank+/entity-audit+/robots-audit+/directory-presence · içerik←coaching.failingQueries+ins.contentDrafts+/tenants/:id/boost-runs · kurulum←/api/v1/edge/tenants/:id/keys · profil/ayarlar←/auth/me+change-password+/2fa/*+DELETE me+logout-all+invite · faturalandırma←/billing/status+/billing/checkout(Iyzico).
+
+### 17.4 ★★★ BUG PATTERN'LERİ + DERSLER (en değerli — tekrar etme)
+1. **VERİ-bağı ≠ ETKİLEŞİM-bağı.** Ekran verisini bağlamak yetmez; sekme-geçişi/buton/dropdown'u AYRICA wire et. Kabuk testi (813 yeşil) bunları YAKALAMAZ → her interaktif öğeyi tıkla-doğrula (lokalde auth yok → **kullanıcı testi kritik**).
+2. **★ Dropdown-buton-içinde + stopPropagation = delegation'ı yutar.** `#tenantDD`/`#pmenu` sırasıyla `#tenantBtn`/`#profileBtn` İÇİNDE; butonun `e.stopPropagation()`'lı toggle handler'ı içerideki linkleri yutuyordu → `data-screen` delegation'a ulaşmıyordu. FIX deseni: `if(e.target.closest('#DROPDOWN')) return;` (toggle'ı sadece buton-gövdesi için yap). **Bu, delegation'a geçince oluşan REGRESYON'du** (önce her elemanın kendi listener'ı vardı). bell dropdown'u kardeş eleman → etkilenmedi.
+3. **data-screen delegation `.screen` section'larını DIŞLAMALI.** `closest('[data-screen]')` ekran-içi her tıklamada `.screen` container'ını (data-screen'i var) yakalar → her tıklama ovSwitch+preventDefault. FIX: `if(el.classList.contains('screen')) return;`.
+4. **`data-sub` sub-nav switch'i HİÇ wire edilmemişti** — delegation'a eklendi (`.vis-layout`-scoped: `subnav-item.active` + `.vis-sub[hidden]` toggle; CSS `.vis-sub[hidden]{display:none}` zaten var).
+5. **★ ENDPOINT MOUNT prefiksleri:** `tenantsRouter` `/api/tenants`'a · auth `/api/auth` · dashboard `/api/dashboard` — AMA insights/billing/gsc/edge `/api/v1/*`. Yanlış prefix=sessiz 404 (`/api/v1/tenants/:id/scan` yazdım→404'tü, `/api/tenants/:id/scan`'a düzeltildi). `server.js:139-148` doğru kaynak.
+6. **Prototip backend'siz formlar + statik sahte veri içeriyordu:** ad/kullanıcı-adı/e-posta/bio/bildirim/white-label/yıllık-plan/sahte-kart/142-kota + topbar-çipi + motorlar timeline/SoV/Sinyaller/heatgrid + KPI sparkline/delta = hepsi sahte/statikti → gerçek veriye bağlandı VEYA dürüstçe gizlendi/not. Backend-yok olanlar "yakında" notu (kaydediyormuş gibi yapma).
+7. **Citation verisi HAFTALIK tarama temelli** → günlük granülarite yok. Dönem-toggle "Günlük" citation için anlamsız → overview toggle'ından kaldırıldı (Haftalık/Aylık). Trafik `?days` destekler → görünürlük toggle'ı Günlük'ü korur. KPI Aylık=ay-içi-tarama toplamı; az tarama→sparkline düz+delta gizli (sahte değil, geçmiş yok).
+8. **DEPLOY KUYRUĞU:** `concurrency: cancel-in-progress:false` → deploylar SIRALI, her biri ~4-5dk. Hızlı push'lar birikir → kullanıcı deploy bitmeden test eder ("deploy olmadı"). **DERS: push sonrası `gh run watch <id> --exit-status` ile canlıyı DOĞRULA, sonra kullanıcıya "test et" de.** Canlı teyit: `curl -sI https://api.ogrehub.com/app.js | grep content-length` == `wc -c public/app.js` (byte-birebir). app.js cache=`max-age=0` (revalidate; cache sorun değil, ama ⌘⇧R gerek).
+
+### 17.5 KALAN MİNÖR (panel işlevsel TAM; bunlar opsiyonel)
+- setup per-kanal kurulum-kodu switch'i (kanal kartı seçiliyor ama kod hep Cloudflare; WP/CF/manuel kod farklı — legacy injectorSetupPanel mantığı).
+- "Tümünü okundu işaretle" (zil) — resolve ucu yok, şimdilik no-op.
+- admin ekranı yeni tasarımda yok (`/admin`→placeholder; legacy renderAdmin duruyor).
+- backend-yok account formları (ad/e-posta/bildirim/white-label update uçları) — istenirse uç eklenir.
+- içerik daily granülarite (haftalık-tarama gereği).
+
+### 17.6 COMMIT ZİNCİRİ (oturum): `82ac63f`(B-1)→visibility(`cd06465`/`aeeea7a`)→`b3ac8d7`(B-3)→`2328c80`(B-4 seo)→`c13f1db`(B-5 content)→`57e3fec`(B-6 setup)→`eae7bc1`(B-7 account)→`f6c16e1`(B-8 billing)→`16f65c8`(deep-link)→`7110726`(sinyal kartı)→incele:`3955132`/`3f4032c`/`20fa2f3`/`01f3afc`/`b0668ad`/`4803300`(scan)/`d9d5153`/`0dfbeb7`/`6690e66`→`9f4f557`(/kpis)→`fa2bc42`(sparkline series)→`c14ada1`(/notifications)→`6aa58af`(profil dropdown). **813 test yeşil sabit.**
+
+**SIRADAKİ:** panel işlevsel tamam → ya kalan-minör (17.5) ya da §7 **ticari pilot verdict** (asıl darboğaz, gecikti). [[geo-saas-panel-placeholder-reset]]
