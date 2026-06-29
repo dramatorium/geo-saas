@@ -5467,11 +5467,6 @@ function renderOverview(){
         <a href="#" data-screen="setup">Kurulum</a>
       </nav>
       <div class="top-right">
-        <button class="search" id="kbarOpen" type="button">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          <span style="flex:1; text-align:left">Ara…</span>
-          <kbd>⌘K</kbd>
-        </button>
         <div class="dd-wrap">
           <button class="iconbtn" id="bellBtn" title="Bildirimler"><span class="dot"></span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
@@ -5601,10 +5596,7 @@ function renderOverview(){
           <div class="chart-top">
             <div>
               <div class="card-h" style="margin:0"><div><div class="t">AI Görünürlük Aktivitesi</div><div class="s">Haftalık birleşik atıf oranı · 6 motor</div></div></div>
-              <div class="chart-figures"><span class="big" id="actBig">%38</span><span class="delta up" id="actDelta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>3.45%</span></div>
-            </div>
-            <div class="seg" data-seg>
-              <button>1H</button><button>1A</button><button>3A</button><button class="on">1Y</button>
+              <div class="chart-figures"><span class="big" id="actBig">—</span><span class="delta up" id="actDelta" hidden></span></div>
             </div>
           </div>
           <div class="areawrap">
@@ -5638,14 +5630,14 @@ function renderOverview(){
 
         <!-- Önce/Sonra vaka kartı (kanıtlanmış lift) -->
         <div class="card">
-          <div class="card-h"><div><div class="t">Kanıtlanmış Lift</div><div class="s">Son boost · 7 günlük önce/sonra ölçümü</div></div><span class="badge ok"><span class="pt"></span>VERIFIED</span></div>
+          <div class="card-h"><div><div class="t">Kanıtlanmış Lift</div><div class="s">Son boost · 7 günlük önce/sonra ölçümü</div></div><span class="badge ok" id="liftBadge"><span class="pt"></span>VERIFIED</span></div>
           <div class="case">
             <div class="cside"><div class="cl">Önce</div><div class="cn">%24</div></div>
             <div class="carrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
             <div class="cside after"><div class="cl">Sonra</div><div class="cn">%32</div></div>
           </div>
           <div style="display:flex; align-items:center; justify-content:space-between; margin-top:14px; font-size:12.5px; color:var(--sub)">
-            <span>5 motorda doğrulandı · <b style="color:var(--pos)">+8 puan</b></span><span class="seeall">Vaka raporu →</span>
+            <span id="liftSummary">5 motorda doğrulandı · <b style="color:var(--pos)">+8 puan</b></span><span class="seeall" data-screen="content">Vaka raporu →</span>
           </div>
         </div>
 
@@ -5727,15 +5719,6 @@ function renderOverview(){
           </div>
         </div>
 
-        <!-- Hızlı Tarama (BANKOT "Quick Transfer" karşılığı) -->
-        <div class="card">
-          <div class="card-h"><div class="t">Hızlı Tarama</div><span class="seeall">Geçmiş</span></div>
-          <div class="qs-field">
-            <input class="input" placeholder="Prompt veya URL…" value="en iyi yapı market" />
-            <button class="btn btn-ink">Tara</button>
-          </div>
-          <div class="qs-note">6 motorda anlık görünürlük kontrolü</div>
-        </div>
 
         <!-- Öncelikli Aksiyonlar (koçing) -->
         <div class="card">
@@ -6755,7 +6738,7 @@ function renderOverview(){
 
       <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap">
         <div><div class="t" style="font-size:15px; font-weight:650">Aradığını bulamadın mı?</div><div style="font-size:13px; color:var(--sub); margin-top:3px">Ekibimiz Türkçe destek veriyor — genelde birkaç saat içinde döneriz.</div></div>
-        <button class="btn btn-ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Destek'e yaz</button>
+        <a class="btn btn-ink" href="mailto:info@ogreweb.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Destek'e yaz</a>
       </div>
        </div>
       </div>
@@ -6784,16 +6767,15 @@ function renderOverview(){
         <div class="fkick">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
       </div>
       <div class="foot-col"><h4>Ürün</h4><a data-screen="overview">Genel Bakış</a><a data-screen="visibility">AI Görünürlük</a><a data-screen="seo">SEO</a><a data-screen="content">İçerik</a><a data-screen="competitors">Rakipler</a><a data-screen="setup">Kurulum</a></div>
-      <div class="foot-col"><h4>Hesap</h4><a data-screen="portfolio">Portföy</a><a data-screen="billing">Faturalandırma</a><a data-screen="actions">Aksiyonlar</a><a href="#">Profil</a><a href="#">Ayarlar</a><a href="#" data-screen="rehber">Rehber</a></div>
+      <div class="foot-col"><h4>Hesap</h4><a data-screen="portfolio">Portföy</a><a data-screen="billing">Faturalandırma</a><a data-screen="actions">Aksiyonlar</a><a data-screen="profile">Profil</a><a data-screen="settings">Ayarlar</a><a href="#" data-screen="rehber">Rehber</a></div>
       <div class="foot-col"><h4>Kaynaklar</h4><a href="#" data-screen="rehber">Rehber</a><a href="#">Dokümanlar</a><a href="#">API</a><a href="#">llms.txt</a><a href="#">Blog</a></div>
       <div class="foot-col"><h4>Şirket</h4><a href="#">Hakkımızda</a><a href="#">Ekip</a><a href="#">Kariyer</a><a href="#">İletişim</a></div>
       <div class="foot-col"><h4>Çözümler</h4><a href="#">Ajanslar</a><a href="#">KOBİ</a><a href="#">E-ticaret</a><a href="#">Kurumsal</a></div>
-      <div class="foot-col"><h4>Sosyal</h4><a href="#">Twitter / X</a><a href="#">LinkedIn</a><a href="#">GitHub</a><a href="#">YouTube</a><a id="fbOpen" class="foot-fb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Geri bildirim</a></div>
+      <div class="foot-col"><h4>Sosyal</h4><a href="#">Twitter / X</a><a href="#">LinkedIn</a><a href="#">GitHub</a><a href="#">YouTube</a><a href="mailto:info@ogreweb.com" class="foot-fb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Geri bildirim</a></div>
     </div>
     <div class="foot-legal">
       <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">
-        <span>© 2026 Okami · prototip — canlı panel değildir</span>
-        <span class="stateseg">Önizleme:<button data-state="full" class="on">Dolu</button><button data-state="loading">Yükleniyor</button><button data-state="empty">Boş</button></span>
+        <span>© 2026 Okami</span>
       </div>
       <div class="foot-legal-links"><a href="#">KVKK</a><a href="#">Gizlilik</a><a href="#">Şartlar</a><a href="#">Çerezler</a></div>
     </div>
@@ -6902,6 +6884,10 @@ function wireOverview(){
   if(bell&&nDD){ bell.addEventListener('click',function(e){ e.stopPropagation(); nDD.classList.toggle('open'); var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open'); }); document.addEventListener('click',function(){ nDD.classList.remove('open'); }); }
   const lo=document.getElementById('logoutLink');
   if(lo) lo.addEventListener('click',e=>{ e.preventDefault(); document.getElementById('logoutBtn')?.click(); });
+  // Mobil hamburger → drawer aç/kapa (delegation drawer'ı kapatır; açan tek yol burası)
+  const hb=document.getElementById('hambBtn'), drw=document.getElementById('drawer'), drwBd=document.getElementById('drawerBd');
+  if(hb&&drw&&!hb.dataset.wired){ hb.dataset.wired='1'; hb.addEventListener('click',function(e){ e.stopPropagation(); const open=!drw.classList.contains('open'); drw.classList.toggle('open',open); if(drwBd) drwBd.style.display=open?'block':'none'; }); }
+  if(drwBd&&drw&&!drwBd.dataset.wired){ drwBd.dataset.wired='1'; drwBd.addEventListener('click',function(){ drw.classList.remove('open'); drwBd.style.display='none'; }); }
   function ovSwitch(key){
     const r=view();
     let found=false;
@@ -6943,6 +6929,7 @@ function wireOverview(){
       e.preventDefault(); ovSwitch(el.getAttribute('data-screen'));
       var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open');
       var drx=document.getElementById('drawer'); if(drx) drx.classList.remove('open');
+      var drxb=document.getElementById('drawerBd'); if(drxb) drxb.style.display='none';
     });
   }
   view().querySelectorAll('[data-seg]').forEach(function(seg){
@@ -6974,12 +6961,23 @@ async function wireOverviewData(){
     const ev=byId('emptyView'); if(ev) ev.hidden=false;
     const sf=byId('ovSubFull'); if(sf) sf.hidden=true;
     const se=byId('ovSubEmpty'); if(se) se.hidden=false;
+    const nd0=byId('notifDD'); if(nd0) nd0.querySelectorAll('.notif').forEach(function(x){ x.remove(); });
     return;
   }
   const primary = (selectedTenantId && tenants.find(function(t){ return t.id===selectedTenantId || t.slug===selectedTenantId; }))
     || tenants.find(t=>typeof t.score==='number') || tenants[0];
   const dom = domainLabel(primary.url) || primary.name || 'site';
   setTxt('tnGreet', dom); setTxt('tnPill', dom);
+  // 6 ekranın hero alt-başlığındaki sabit ".tn-name" → aktif tenant alan adı (sabit "lagantyapi.com" değil)
+  root.querySelectorAll('.tn-name').forEach(function(el){ el.textContent = dom; });
+  // Portföy hero alt-başlığı: gerçek tenant sayısı (sabit "5 site" yerine)
+  const pfSubB = root.querySelector('[data-screen="portfolio"] .greet .sub b'); if (pfSubB) pfSubB.textContent = tenants.length + ' site';
+  // Uydurma "rakip Northwind seni geçti" nudge'ı kaldır (gerçek uyarı: bildirim zili + anomalyBanner)
+  const nudgeEl = byId('nudge'); if (nudgeEl) nudgeEl.remove();
+  // Sektör hedefi gauge satırı: gerçek değer yok → gizle (sahte %45 gösterme)
+  const gtEl = byId('gTarget'); if (gtEl){ const gl=gtEl.closest('.gline'); if(gl) gl.style.display='none'; }
+  // Hedefi olmayan ölü "seeall" linklerini kaldır (Filtrele/Tümü/Etki sırasına göre…); nav olanlar data-screen taşır
+  root.querySelectorAll('.seeall:not([data-screen])').forEach(function(el){ el.remove(); });
   const score = Math.round(Math.max(0, Math.min(100, Number(primary.score)||0)));
   const arc = byId('gaugeArc'); if (arc) arc.setAttribute('stroke-dashoffset', (326.7*(1-score/100)).toFixed(1));
   const ts = byId('tnScore'); if (ts){ ts.setAttribute('data-to', String(score)); ts.textContent = String(score); }
@@ -7032,11 +7030,16 @@ async function wireOverviewData(){
       if(paths[0]) paths[0].setAttribute('d', area);
       if(paths[1]) paths[1].setAttribute('d', line);
       setTxt('actBig', '%'+Math.round(pts[pts.length-1]));
+      const adEl=byId('actDelta');
+      if(adEl){ const dv=Math.round((pts[pts.length-1]-pts[0])*10)/10; const upd=dv>=0; adEl.hidden=false; adEl.className='delta '+(upd?'up':'down'); adEl.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="'+(upd?'m6 15 6-6 6 6':'m6 9 6 6 6-6')+'"/></svg>'+Math.abs(dv)+'%'; }
       root.querySelectorAll('.areawrap svg circle').forEach(function(c){ c.style.display='none'; });
       root.querySelectorAll('.areawrap svg line[stroke-dasharray]').forEach(function(l){ l.style.display='none'; });
       const tip=byId('chartTip'); if(tip) tip.style.display='none';
+    } else {
+      const aw0=root.querySelector('.areawrap'); if(aw0){ const c=aw0.closest('.card'); if(c) c.style.display='none'; }
     }
   }
+  if (!ins){ const aw1=root.querySelector('.areawrap'); if(aw1){ const c=aw1.closest('.card'); if(c) c.style.display='none'; } }
   const before = (pil && typeof pil.beforePct==='number') ? pil.beforePct : (primary.proof && primary.proof.beforePct);
   const after = (pil && typeof pil.afterPct==='number') ? pil.afterPct : (primary.proof && primary.proof.afterPct);
   const caseEl = root.querySelector('.case');
@@ -7044,6 +7047,10 @@ async function wireOverviewData(){
     const cns = root.querySelectorAll('.case .cside .cn');
     if(cns[0]) cns[0].textContent='%'+Math.round(before);
     if(cns[1]) cns[1].textContent='%'+Math.round(after);
+    const liftDelta = Math.round(after-before);
+    const engCount = (pil && pil.engineCount) || (ins && Array.isArray(ins.engines) ? ins.engines.length : 0);
+    const lsum = byId('liftSummary');
+    if (lsum) lsum.innerHTML = (engCount?engCount+' motorda doğrulandı · ':'')+'<b style="color:var(--'+(liftDelta>=0?'pos':'neg')+')">'+(liftDelta>=0?'+':'')+liftDelta+' puan</b>';
   } else if (caseEl){ const card=caseEl.closest('.card'); if(card) card.style.display='none'; }
   // ── chunk 2b: Öncelikli Aksiyonlar (coaching.actions)
   if (ins && ins.coaching && Array.isArray(ins.coaching.actions)){
