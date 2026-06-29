@@ -8262,12 +8262,26 @@ async function connectGsc(tid){
   try { const r = await api('/api/v1/gsc/'+encodeURIComponent(tid)+'/connect'); if (r && r.consentUrl) location.href=r.consentUrl; else toast('GSC bağlantısı şu an kullanılamıyor.','info'); }
   catch(err){ toast(err.message,'error'); }
 }
+// İçerik taslağı üret (başarısız sorgulardan, LLM) → /content-drafts/generate.
+async function generateDrafts(tid){
+  toast('İçerik taslakları üretiliyor… (LLM, ~30 sn)','info');
+  try { await api('/api/v1/insights/'+encodeURIComponent(tid)+'/content-drafts/generate',{method:'POST'}); toast('Taslaklar üretildi.','ok'); wireOverviewData(); }
+  catch(err){ toast(err.message,'error'); }
+}
+// Teknik SEO taramasını şimdi çalıştır (ADMIN) → /technical-crawl/run.
+async function runCrawl(tid){
+  toast('Teknik tarama başlatıldı…','info');
+  try { await api('/api/v1/insights/'+encodeURIComponent(tid)+'/technical-crawl/run',{method:'POST'}); toast('Teknik tarama tamamlandı.','ok'); bindSeo(view(), tid); }
+  catch(err){ toast(err.message||'Tarama başarısız.','error'); }
+}
 // Panel aksiyon butonlarını (metin-eşleşmeli) gerçek uçlara bağla. .onclick → tenant-switch'te tid güncellenir.
 function wirePanelActions(root, tid){
   root.querySelectorAll('.screen .btn, .screen button').forEach(function(b){
     const t = (b.textContent||'').replace(/\s+/g,' ').trim();
     if (t.indexOf('Dışa Aktar')>=0) b.onclick = function(){ exportTenantCsv(tid); };
     else if (t.indexOf('Search Console bağla')>=0) b.onclick = function(){ connectGsc(tid); };
+    else if (t.indexOf('Grounded taslak üret')>=0 || t.indexOf('Toplu taslak')>=0 || t.indexOf('İçerik üret')>=0) b.onclick = function(){ generateDrafts(tid); };
+    else if (t.indexOf('Yeniden tara')>=0) b.onclick = function(){ runCrawl(tid); };
   });
 }
 
