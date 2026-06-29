@@ -476,7 +476,7 @@ Kullanıcı: **"sadece frontend'i bitirmemiz lazım."** → Yorum: ekranlar zate
 8. **DEPLOY KUYRUĞU:** `concurrency: cancel-in-progress:false` → deploylar SIRALI, her biri ~4-5dk. Hızlı push'lar birikir → kullanıcı deploy bitmeden test eder ("deploy olmadı"). **DERS: push sonrası `gh run watch <id> --exit-status` ile canlıyı DOĞRULA, sonra kullanıcıya "test et" de.** Canlı teyit: `curl -sI https://api.ogrehub.com/app.js | grep content-length` == `wc -c public/app.js` (byte-birebir). app.js cache=`max-age=0` (revalidate; cache sorun değil, ama ⌘⇧R gerek).
 
 ### 17.5 KALAN MİNÖR (panel işlevsel TAM; bunlar opsiyonel)
-- setup per-kanal kurulum-kodu switch'i (kanal kartı seçiliyor ama kod hep Cloudflare; WP/CF/manuel kod farklı — legacy injectorSetupPanel mantığı).
+- ✅ **ÇÖZÜLDÜ (2026-06-29):** setup per-kanal kurulum-kodu switch'i. "Kurulum Kodu" kartı SABİT Cloudflare snippet'i gösteriyordu; chan-card seçimi yalnız görsel `.sel` yapıyordu. Fix: yeni `renderSetupCode(card,channel,tenant)` + `bindSetup` chan-card'lara `data-channel`(wordpress/cloudflare/manual sıra) + `onclick`→`installSnippet(channel,tenant,null)` ile kart günceller (başlık + kod + kopyala). Delegation (7392 `.sel` toggle) dokunulmadı; anahtar güvenli placeholder (gerçek anahtar ayrı "Bağlantı Bilgileri" kartında). 818 test yeşil. ⚠️ canlı tıklama-doğrulaması kullanıcıda (lokalde auth yok).
 - "Tümünü okundu işaretle" (zil) — resolve ucu yok, şimdilik no-op.
 - admin ekranı yeni tasarımda yok (`/admin`→placeholder; legacy renderAdmin duruyor).
 - backend-yok account formları (ad/e-posta/bildirim/white-label update uçları) — istenirse uç eklenir.

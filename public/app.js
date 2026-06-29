@@ -8107,6 +8107,26 @@ function bindContent(root, ins, tid){
 }
 
 // Kurulum ekranı ← gerçek edge-key API (list/create/revoke; aynı uçlar, yeni tasarım) + bağlantı bilgileri.
+// Setup "Kurulum Kodu" kartını seçili yayın kanalına göre doldurur. installSnippet
+// per-kanal snippet üretir (wordpress/cloudflare/manual). Eskiden kart SABİT Cloudflare
+// kodu gösteriyordu + chan-card seçimi yalnız görsel .sel yapıyordu (§17.5 kalan-minör).
+function renderSetupCode(card, channel, tenant){
+  if (!card || !tenant || !tenant.id) return;
+  const titles = { wordpress:'WordPress eklentisi', cloudflare:'Cloudflare Worker', manual:'Edge API (manuel)' };
+  const snippet = installSnippet(channel, tenant, null); // rawKey yok → güvenli placeholder (anahtar ayrı kartta)
+  const sub = card.querySelector('.card-h .s');
+  if (sub) sub.textContent = (titles[channel] || 'Kurulum') + ' — kopyala & yapıştır';
+  const block = card.querySelector('.codeblock');
+  if (!block) return;
+  block.innerHTML = '<button class="copybtn" type="button">Kopyala</button>'
+    + '<pre style="margin:0;white-space:pre-wrap;word-break:break-word;font:inherit;color:inherit">'+esc(snippet)+'</pre>';
+  const cb = block.querySelector('.copybtn');
+  if (cb) cb.onclick = function(){
+    try { navigator.clipboard.writeText(snippet); toast('Kopyalandı.','ok'); }
+    catch(_e){ toast('Kopyalanamadı.','error'); }
+  };
+}
+
 function bindSetup(root, tenant){
   const screen = root.querySelector('.screen[data-screen="setup"]');
   if (!screen || !tenant || !tenant.id) return;
@@ -8139,6 +8159,24 @@ function bindSetup(root, tenant){
       if (!c.querySelector('.setup-vnote')) c.insertAdjacentHTML('beforeend','<div class="note2 setup-vnote" style="margin-top:0">Injector kurulduktan sonra JSON-LD/llms.txt canlı doğrulaması ve AI-crawl kayıtları burada görünür. Güncel kanıt: Genel Bakış.</div>');
     }
   });
+  // Yayın kanalı (chan-card) → "Kurulum Kodu" kartı per-kanal snippet. Kartlar
+  // sırayla wordpress/cloudflare/manual (markup sabit); onclick + ilk seçili render.
+  const chanWrap = screen.querySelector('.chan');
+  let codeCard = null;
+  screen.querySelectorAll('.card .card-h .t').forEach(function(t){
+    if (t.textContent.indexOf('Kurulum Kodu') >= 0) codeCard = t.closest('.card');
+  });
+  if (chanWrap && codeCard){
+    const CH = ['wordpress','cloudflare','manual'];
+    const ccards = chanWrap.querySelectorAll('.chan-card');
+    ccards.forEach(function(c, i){
+      const ch = CH[i] || 'manual';
+      c.setAttribute('data-channel', ch);
+      c.onclick = function(){ renderSetupCode(codeCard, ch, tenant); };
+    });
+    const sel = chanWrap.querySelector('.chan-card.sel') || ccards[0];
+    renderSetupCode(codeCard, sel ? (sel.getAttribute('data-channel') || 'wordpress') : 'wordpress', tenant);
+  }
   loadSetupKeys(root, tid);
 }
 async function loadSetupKeys(root, tid, rawKey){
