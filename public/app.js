@@ -8282,6 +8282,7 @@ function wirePanelActions(root, tid){
     else if (t.indexOf('Search Console bağla')>=0) b.onclick = function(){ connectGsc(tid); };
     else if (t.indexOf('Grounded taslak üret')>=0 || t.indexOf('Toplu taslak')>=0 || t.indexOf('İçerik üret')>=0) b.onclick = function(){ generateDrafts(tid); };
     else if (t.indexOf('Yeniden tara')>=0) b.onclick = function(){ runCrawl(tid); };
+    else if (t.indexOf('Rakip ekle')>=0) b.onclick = function(){ toast('Rakipler onboarding sırasında otomatik keşfedilir; panelden tekil rakip ekleme yakında.','info'); };
   });
 }
 
