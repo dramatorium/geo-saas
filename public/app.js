@@ -7311,7 +7311,27 @@ function wireOverview(){
   if (!_v.dataset.ovDelegated){
     _v.dataset.ovDelegated = '1';
     _v.addEventListener('click', function(e){
-      const el = e.target.closest ? e.target.closest('[data-screen]') : null;
+      if (!e.target.closest) return;
+      // ekran-içi alt-sekme geçişi (data-sub: visibility/seo/content/settings subnav)
+      const subItem = e.target.closest('.subnav-item[data-sub]');
+      if (subItem && _v.contains(subItem)){
+        const sub = subItem.getAttribute('data-sub');
+        const layout = subItem.closest('.vis-layout');
+        if (layout){
+          layout.querySelectorAll('.subnav-item').forEach(function(b){ b.classList.toggle('active', b===subItem); });
+          layout.querySelectorAll('.vis-sub').forEach(function(s){ s.hidden = (s.getAttribute('data-sub')!==sub); });
+        }
+        return;
+      }
+      // setup yayın-kanalı seçimi (.chan-card → .sel)
+      const chan = e.target.closest('.chan-card');
+      if (chan && _v.contains(chan)){
+        const wrap = chan.closest('.chan');
+        if (wrap) wrap.querySelectorAll('.chan-card').forEach(function(c){ c.classList.toggle('sel', c===chan); });
+        return;
+      }
+      // ekran geçişi (data-screen)
+      const el = e.target.closest('[data-screen]');
       if (!el || !_v.contains(el)) return;
       e.preventDefault(); ovSwitch(el.getAttribute('data-screen'));
       var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open');
