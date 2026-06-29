@@ -6035,8 +6035,8 @@ function renderOverview(){
             </div>
             <div class="num"><span class="count" id="kpiPrompt" data-to="24">0</span></div>
             <div class="foot">
-              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline points="0,22 14,20 28,18 42,16 56,15 70,13 82,11 96,9" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>6</span>
+              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkPrompt" points="0,22 14,20 28,18 42,16 56,15 70,13 82,11 96,9" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="delta up" id="dlPrompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>6</span>
             </div>
           </div>
           <div class="kpi">
@@ -6046,8 +6046,8 @@ function renderOverview(){
             </div>
             <div class="num"><span class="count" id="kpiAtif" data-to="7">0</span></div>
             <div class="foot">
-              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline points="0,26 14,24 28,25 42,20 56,18 70,16 82,12 96,9" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span>
+              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkAtif" points="0,26 14,24 28,25 42,20 56,18 70,16 82,12 96,9" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="delta up" id="dlAtif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span>
             </div>
           </div>
           <div class="kpi">
@@ -6057,8 +6057,8 @@ function renderOverview(){
             </div>
             <div class="num">−<span class="count" id="kpiGap" data-to="12">0</span></div>
             <div class="foot">
-              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline points="0,8 14,11 28,10 42,14 56,16 70,19 82,18 96,22" stroke="var(--neg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span class="delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>3</span>
+              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkGap" points="0,8 14,11 28,10 42,14 56,16 70,19 82,18 96,22" stroke="var(--neg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="delta down" id="dlGap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>3</span>
             </div>
           </div>
         </div>
@@ -7307,6 +7307,34 @@ async function loadKpis(tid, days){
   const ka = r.querySelector('#kpiAtif'); if (ka) ka.textContent = (k && typeof k.citedQueryCount==='number') ? String(k.citedQueryCount) : '—';
   const kg = r.querySelector('#kpiGap');
   if (kg){ const num=kg.closest('.num'); if(num){ if(k && typeof k.gap==='number'){ num.innerHTML = (k.gap<0?'−':'+')+'<span class="count">'+Math.abs(k.gap)+'</span>'; } else { num.textContent='—'; } } }
+  // ── KPI sparkline + delta (per-tarama serisinden; tek nokta → düz çizgi, delta gizli)
+  const series = (k && Array.isArray(k.series)) ? k.series : [];
+  const spark = function(polyId, field){
+    const poly = r.querySelector('#'+polyId); if(!poly) return;
+    const vals = series.map(function(s){ return s[field]; }).filter(function(v){ return typeof v==='number'; });
+    if (vals.length < 2){ poly.setAttribute('points','0,15 96,15'); return; }
+    const mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals), rng=(mx-mn)||1;
+    poly.setAttribute('points', vals.map(function(v,i){ return (i/(vals.length-1)*96).toFixed(1)+','+(28-((v-mn)/rng)*24).toFixed(1); }).join(' '));
+  };
+  const delta = function(elId, field){
+    const el = r.querySelector('#'+elId); if(!el) return;
+    const vals = series.map(function(s){ return s[field]; }).filter(function(v){ return typeof v==='number'; });
+    if (vals.length < 2){ el.style.display='none'; return; }
+    const d = Math.round(vals[vals.length-1]-vals[0]);
+    el.style.display=''; el.className='delta '+(d>=0?'up':'down');
+    el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="'+(d>=0?'m6 15 6-6 6 6':'m6 9 6 6 6-6')+'"/></svg>'+Math.abs(d);
+  };
+  spark('spkPrompt','queryCount'); delta('dlPrompt','queryCount');
+  spark('spkAtif','citedQueryCount'); delta('dlAtif','citedQueryCount');
+  spark('spkGap','gap'); delta('dlGap','gap');
+  // ── Büyük "AI Görünürlük Aktivitesi" çizelgesi: döneme göre pencerele (Haftalık=son 6 hafta / Aylık=tümü)
+  if (_lastIns && _lastIns.timeline && Array.isArray(_lastIns.timeline.weeks)){
+    const allW = _lastIns.timeline.weeks.map(function(w){ return typeof w.clientScore==='number'?w.clientScore:null; }).filter(function(v){ return v!=null; });
+    const pts = days<=7 ? allW.slice(-6) : allW;
+    const paths = r.querySelectorAll('.areawrap svg path');
+    const p = buildChartPaths(pts, 40, 720, 40, 230);
+    if (p && paths.length>=2){ paths[0].setAttribute('d', p.area); paths[1].setAttribute('d', p.line); const actBig=r.querySelector('#actBig'); if(actBig) actBig.textContent='%'+Math.round(pts[pts.length-1]); }
+  }
 }
 // schema.org businessType → okunur TR sektör etiketi (dropdown + portföy).
 function sectorLabelTR(bt){
@@ -7431,6 +7459,7 @@ async function wireOverviewData(){
   let ins=null, pil=null;
   try { ins = await api('/api/v1/insights/'+encodeURIComponent(tid)); } catch {}
   try { const pr = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/pilot'); pil = pr && pr.pilot; } catch {}
+  _lastIns = ins; _lastTid = tid; // dönem-toggle (loadKpis/setVisPeriod) için erkenden sakla
   if (ins){
     const cs = typeof ins.clientScore==='number' ? ins.clientScore : score;
     // KPI'lar (taranan prompt / atıf / rakip açığı) dönem-pencereli → /kpis (varsayılan Haftalık=7).

@@ -606,11 +606,10 @@ export async function getKpis(req, res) {
     prisma.competitor.findMany({ where: { tenantId } }),
   ]);
   const complete = metrics.filter(isCompleteMetric);
-  let queryCount = 0;
-  let citedQueryCount = 0;
-  let scoreSum = 0;
-  let scoreN = 0;
-  for (const m of complete) {
+  const scanned = competitors.filter((c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number');
+  const avgComp = scanned.length ? scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length : null;
+  // Per-tarama (en yeni→en eski sırada geldi); her tarama bir nokta.
+  const perScan = complete.map((m) => {
     const byQuery = new Map();
     const runs = Array.isArray(m.selfMentions?.runs) ? m.selfMentions.runs : [];
     for (const run of runs) {
@@ -620,15 +619,21 @@ export async function getKpis(req, res) {
       if (run.cited) cur.cited += 1;
       byQuery.set(q, cur);
     }
-    queryCount += byQuery.size;
-    citedQueryCount += [...byQuery.values()].filter((v) => v.cited > 0).length;
-    if (typeof m.score === 'number') { scoreSum += m.score; scoreN += 1; }
-  }
-  const scanned = competitors.filter((c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number');
-  const avgComp = scanned.length ? scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length : null;
-  const avgClient = scoreN ? scoreSum / scoreN : null;
+    return {
+      queryCount: byQuery.size,
+      citedQueryCount: [...byQuery.values()].filter((v) => v.cited > 0).length,
+      gap: (typeof m.score === 'number' && avgComp !== null) ? Math.round(m.score - avgComp) : null,
+      score: typeof m.score === 'number' ? m.score : null,
+    };
+  });
+  const queryCount = perScan.reduce((a, s) => a + s.queryCount, 0);
+  const citedQueryCount = perScan.reduce((a, s) => a + s.citedQueryCount, 0);
+  const scoreVals = perScan.map((s) => s.score).filter((v) => v !== null);
+  const avgClient = scoreVals.length ? scoreVals.reduce((a, b) => a + b, 0) / scoreVals.length : null;
   const gap = (avgClient !== null && avgComp !== null) ? Math.round(avgClient - avgComp) : null;
-  res.status(200).json({ error: false, days, scans: complete.length, queryCount, citedQueryCount, gap });
+  // Sparkline serisi: kronolojik (eski→yeni), her tarama bir nokta.
+  const series = perScan.slice().reverse().map((s) => ({ queryCount: s.queryCount, citedQueryCount: s.citedQueryCount, gap: s.gap }));
+  res.status(200).json({ error: false, days, scans: complete.length, queryCount, citedQueryCount, gap, series });
 }
 
 export async function getContentDrafts(req, res) {
