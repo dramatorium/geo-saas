@@ -488,7 +488,10 @@ Kullanıcı: **"sadece frontend'i bitirmemiz lazım."** → Yorum: ekranlar zate
 ### İNCELEME TURU 4 (2026-06-29, `57fcdd7`) — denetim ajanı: sahte veri + ölü buton temizliği
 General-purpose ajan (grep-doğrulamalı, app.js 8330 satır) 28 bulgu çıkardı; 14 yüksek-güvenli düzeltildi. **CLASS A:** `.tn-name`×6→aktif domain · uydurma Northwind nudge kaldırıldı · `actDelta`→gerçek delta, `gTarget` %45 gizlendi · Kanıtlanmış-Lift özeti gerçek before/after · portföy "5 site"→gerçek sayı · footer "prototip değildir"→"© 2026 Okami" · **happy-path tuzağı: timeline yoksa sahte statik grafik gizlenir** · boş-workspace sahte bildirimler temizlenir. **CLASS B:** `hambBtn` mobil drawer bağlandı · `kbarOpen` ⌘K + "Tara" hızlı-tarama kartı kaldırıldı · footer Profil/Ayarlar→data-screen · Destek/Geri-bildirim→`mailto:info@ogreweb.com` · ölü `seeall`'lar JS-sweep ile kaldırıldı. **CLASS C:** overview grafik seg + footer data-state seg kaldırıldı. **DEFER (backend-yok, product kararı):** ayarlar bildirim toggle'ları · profil/white-label upload affordance'ları · ~20 footer pazarlama placeholder. 833 test yeşil. **DERS pekişti: kabuk testi sahte-statik + ölü-buton yakalamaz → kod-seviyesi denetim ajanı + ID-yazım çapraz-referansı.**
 
-**SIRADAKİ:** panel işlevsel tamam → ya kalan-minör (17.5 + bu turun DEFER kalemleri) ya da §7 **ticari pilot verdict** (asıl darboğaz, gecikti). [[geo-saas-panel-placeholder-reset]]
+### DEFER backend'leri KURULDU (2026-06-30, `df7bd2d`) — kullanıcı "Backend'lerini kur" seçti
+İnceleme-turu-4'te backend-yok diye ertelenen 3 öğe gerçek backend'le bağlandı (hepsi URL-tabanlı; tek-VPS upload/volume kırılganlığından kaçınıldı): **(1) Bildirim tercihleri** `User.notificationPrefs` JSON + `PATCH /api/auth/me` + **GERÇEK gate** (`sendPilotWeeklyEmail` weeklyReport=false alıcıyı atlar). **(2) Avatar** `User.avatarUrl` http(s) URL (`normalizeImageUrl`) → pavatar+topbar. **(3) White-label self-servis** `PATCH /api/auth/workspace/brand` (AGENCY gate 403). Kapak-foto cbtn gizlendi. Migration `add_user_avatar_notif_prefs`; `test/auth-prefs-brand.test.js` 10 test; **843 yeşil**. CONTEXT.md satır 68+118 güncellendi. Kalan DEFER: e-posta değişimi (re-verify) + footer pazarlama placeholder'ları.
+
+**SIRADAKİ:** panel + DEFER backend'leri tamam → §7 **ticari pilot verdict** (asıl darboğaz, gecikti). [[geo-saas-panel-placeholder-reset]]
 
 ---
 
