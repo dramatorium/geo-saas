@@ -191,4 +191,30 @@ export async function getPortfolio(req, res) {
   res.status(200).json({ error: false, tenants: rows, count: rows.length });
 }
 
-export default { overview, tenantDashboard, operations, getPortfolio };
+/**
+ * GET /api/dashboard/notifications — topbar zili: workspace tenant'larının çözülmemiş
+ * uyarıları (AnomalyLog) — rakip geçişi / skor düşüşü / halüsinasyon vb. Sahte YOK.
+ * Kapsam getPortfolio ile aynı (ADMIN tümü, CLIENT kendi workspace'i).
+ */
+export async function getNotifications(req, res) {
+  const where = req.user?.role === 'ADMIN' ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
+  const tenants = await prisma.tenant.findMany({ where, select: { id: true, name: true, url: true } });
+  const ids = tenants.map((t) => t.id);
+  if (!ids.length) return res.status(200).json({ error: false, notifications: [], unread: 0 });
+  const nameById = new Map(tenants.map((t) => [t.id, t.name || t.url || '']));
+  const anomalies = await prisma.anomalyLog.findMany({
+    where: { tenantId: { in: ids }, resolved: false },
+    orderBy: { createdAt: 'desc' },
+    take: 12,
+  });
+  const tone = { CRITICAL: 'neg', WARNING: 'warn', INFO: 'pos' };
+  const notifications = anomalies.map((a) => ({
+    title: a.description || 'Uyarı',
+    tenant: nameById.get(a.tenantId) || '',
+    tone: tone[a.severity] || 'accent',
+    at: a.createdAt,
+  }));
+  res.status(200).json({ error: false, notifications, unread: notifications.length });
+}
+
+export default { overview, tenantDashboard, operations, getPortfolio, getNotifications };

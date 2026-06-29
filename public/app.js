@@ -7336,6 +7336,18 @@ async function loadKpis(tid, days){
     if (p && paths.length>=2){ paths[0].setAttribute('d', p.area); paths[1].setAttribute('d', p.line); const actBig=r.querySelector('#actBig'); if(actBig) actBig.textContent='%'+Math.round(pts[pts.length-1]); }
   }
 }
+// Topbar bildirim zili ← /api/dashboard/notifications (AnomalyLog). Sahte yok → boşsa "yok" + nokta gizli.
+async function loadNotifications(){
+  const dd = document.getElementById('notifDD'); if(!dd) return;
+  let list = [];
+  try { const r = await api('/api/dashboard/notifications'); list = (r && r.notifications) || []; } catch {}
+  const dot = document.querySelector('#bellBtn .dot'); if(dot) dot.style.display = list.length ? '' : 'none';
+  const head = dd.querySelector('.dd-h');
+  const rows = list.length
+    ? list.map(function(n){ const c = n.tone==='neg'?'var(--neg)':n.tone==='warn'?'var(--warn)':n.tone==='pos'?'var(--pos)':'var(--accent)'; return '<div class="notif"><span class="nd" style="background:'+c+'"></span><div class="nx"><b>'+esc(n.title||'Uyarı')+'</b><span>'+esc([n.tenant, n.at?dateTR(n.at):''].filter(Boolean).join(' · '))+'</span></div></div>'; }).join('')
+    : '<div class="notif"><div class="nx"><span style="color:var(--faint)">Yeni bildirim yok.</span></div></div>';
+  dd.innerHTML = (head?head.outerHTML:'') + rows;
+}
 // schema.org businessType → okunur TR sektör etiketi (dropdown + portföy).
 function sectorLabelTR(bt){
   const m = { ProfessionalService:'Profesyonel hizmet', HomeAndConstructionBusiness:'Yapı & inşaat', Dentist:'Diş hekimi', Physician:'Doktor', MedicalBusiness:'Sağlık', Hospital:'Hastane', Florist:'Çiçekçi', Store:'Mağaza', Restaurant:'Restoran', LocalBusiness:'Yerel işletme', Organization:'İşletme', LegalService:'Hukuk', FinancialService:'Finans', RealEstateAgent:'Emlak', AutomotiveBusiness:'Otomotiv', AutoRepair:'Oto servis', BeautySalon:'Güzellik salonu', HealthAndBeautyBusiness:'Sağlık & güzellik', EducationalOrganization:'Eğitim', School:'Okul', Hotel:'Otel', LodgingBusiness:'Konaklama', TravelAgency:'Seyahat', SoftwareApplication:'Yazılım', WebSite:'Web sitesi', Corporation:'Şirket' };
@@ -7345,6 +7357,8 @@ function sectorLabelTR(bt){
 function wireOverview(){
   const pb=document.getElementById('profileBtn'), pm=document.getElementById('pmenu');
   if(pb&&pm){ pb.addEventListener('click',e=>{ e.stopPropagation(); pm.classList.toggle('open'); }); document.addEventListener('click',()=>pm.classList.remove('open')); }
+  const bell=document.getElementById('bellBtn'), nDD=document.getElementById('notifDD');
+  if(bell&&nDD){ bell.addEventListener('click',function(e){ e.stopPropagation(); nDD.classList.toggle('open'); var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open'); }); document.addEventListener('click',function(){ nDD.classList.remove('open'); }); }
   const lo=document.getElementById('logoutLink');
   if(lo) lo.addEventListener('click',e=>{ e.preventDefault(); document.getElementById('logoutBtn')?.click(); });
   function ovSwitch(key){
@@ -7555,6 +7569,8 @@ async function wireOverviewData(){
   bindBilling(root);
   // ── Aksiyon butonları (Dışa Aktar / GSC bağla) — gerçek uçlar
   wirePanelActions(root, tid);
+  // ── Topbar bildirim zili (gerçek uyarılar)
+  loadNotifications();
   // ── Yapısal Sinyal kartı (overview): gerçek injector durumu + son boost verdict
   const sigActive = primary && !primary.deployNeeded;
   const sigBadge = byId('sigBadge'); if (sigBadge){ sigBadge.className='badge '+(sigActive?'ok':'no'); sigBadge.innerHTML='<span class="pt"></span>'+(sigActive?'Canlı':'Beklemede'); }
