@@ -7296,6 +7296,9 @@ function renderOverview(){
   wireOverview();
   wireOverviewData();
 }
+// Deep-link hedef ekranı: route() bir panel URL'ine (/profil, /billing…) geldiğinde set edilir,
+// wireOverview render sonrası bu ekrana geçer (null = varsayılan overview).
+let pendingPanelScreen = null;
 function wireOverview(){
   const pb=document.getElementById('profileBtn'), pm=document.getElementById('pmenu');
   if(pb&&pm){ pb.addEventListener('click',e=>{ e.stopPropagation(); pm.classList.toggle('open'); }); document.addEventListener('click',()=>pm.classList.remove('open')); }
@@ -7315,6 +7318,8 @@ function wireOverview(){
   view().querySelectorAll('[data-seg]').forEach(function(seg){
     seg.querySelectorAll('button').forEach(function(b){ b.addEventListener('click', function(){ seg.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); }); });
   });
+  // deep-link: doğrudan /profil /billing vb. URL ile gelindiyse ilgili ekrana geç (route() ayarlar)
+  if (pendingPanelScreen){ ovSwitch(pendingPanelScreen); pendingPanelScreen = null; }
 }
 
 async function wireOverviewData(){
@@ -8172,7 +8177,10 @@ function route() {
   if (!store.token) { navigate('/login', { replace: true }); return; }
   // PANEL YENİDEN TASARIM: yeni prototip overview = VARSAYILAN panel ekranı (/, /dashboard, vb.).
   // Henüz placeholder olan spesifik ekranlar (sırayla eklenecek): profil/admin/billing/tenant/queries.
-  if (path === '/profil' || path === '/admin' || path === '/billing' || /^\/tenant\//.test(path)) return renderPanelPlaceholder();
+  if (path === '/admin') return renderPanelPlaceholder(); // admin ekranı yeni tasarımda henüz yok (legacy renderAdmin)
+  // deep-link: panel URL'leri yeni overview-içi ekranlara açılır (/tenant/* → overview = tenant görünümü)
+  const deepMap = { '/profil': 'profile', '/billing': 'billing', '/queries': 'visibility' };
+  if (deepMap[path]) pendingPanelScreen = deepMap[path];
   return renderOverview();
 }
 
