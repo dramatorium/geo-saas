@@ -6285,7 +6285,7 @@ function renderOverview(){
           <div class="sub">6 motorda hedef sorgu görünürlüğü · <b class="tn-name">lagantyapi.com</b></div>
         </div>
         <div class="greet-actions">
-          <div class="seg" data-seg><button>Günlük</button><button class="on">Haftalık</button><button>Aylık</button></div>
+          <div class="seg" data-seg id="visSeg"><button>Günlük</button><button class="on">Haftalık</button><button>Aylık</button></div>
           <button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Dışa Aktar</button>
         </div>
       </div>
@@ -7285,6 +7285,17 @@ function renderOverview(){
 let pendingPanelScreen = null;
 // Dropdown'dan seçilen aktif tenant (null = ilk skorlu tenant). wireOverviewData buna göre primary seçer.
 let selectedTenantId = null;
+// Görünürlük dönem-toggle'ı (Günlük/Haftalık/Aylık) için son insights+tenant (AI trafik penceresini yeniler).
+let _lastIns = null, _lastTid = null;
+// Dönem toggle → AI trafiğini seçilen pencereyle (gün) yeniden çek + Trafik alt-sekmesini güncelle.
+// (Atıf/citation metrikleri haftalık tarama temelli olduğundan değişmez — yalnız trafik penceresi.)
+async function setVisPeriod(days){
+  if (!_lastTid) return;
+  let traf=null, crawl=null;
+  try { traf = await api('/api/v1/insights/'+encodeURIComponent(_lastTid)+'/ai-traffic?days='+days); } catch {}
+  try { crawl = await api('/api/v1/insights/'+encodeURIComponent(_lastTid)+'/ai-crawlers?days='+days); } catch {}
+  bindVisibility(view(), _lastIns, traf, crawl);
+}
 // schema.org businessType → okunur TR sektör etiketi (dropdown + portföy).
 function sectorLabelTR(bt){
   const m = { ProfessionalService:'Profesyonel hizmet', HomeAndConstructionBusiness:'Yapı & inşaat', Dentist:'Diş hekimi', Physician:'Doktor', MedicalBusiness:'Sağlık', Hospital:'Hastane', Florist:'Çiçekçi', Store:'Mağaza', Restaurant:'Restoran', LocalBusiness:'Yerel işletme', Organization:'İşletme', LegalService:'Hukuk', FinancialService:'Finans', RealEstateAgent:'Emlak', AutomotiveBusiness:'Otomotiv', AutoRepair:'Oto servis', BeautySalon:'Güzellik salonu', HealthAndBeautyBusiness:'Sağlık & güzellik', EducationalOrganization:'Eğitim', School:'Okul', Hotel:'Otel', LodgingBusiness:'Konaklama', TravelAgency:'Seyahat', SoftwareApplication:'Yazılım', WebSite:'Web sitesi', Corporation:'Şirket' };
@@ -7330,16 +7341,17 @@ function wireOverview(){
         if (wrap) wrap.querySelectorAll('.chan-card').forEach(function(c){ c.classList.toggle('sel', c===chan); });
         return;
       }
-      // ekran geçişi (data-screen)
+      // ekran geçişi (data-screen) — yalnız nav LİNKLERİ; .screen section container'larını dışla
+      // (aksi halde bir ekranın içindeki HER tıklama ovSwitch+preventDefault tetikler → bozulur)
       const el = e.target.closest('[data-screen]');
-      if (!el || !_v.contains(el)) return;
+      if (!el || el.classList.contains('screen') || !_v.contains(el)) return;
       e.preventDefault(); ovSwitch(el.getAttribute('data-screen'));
       var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open');
       var drx=document.getElementById('drawer'); if(drx) drx.classList.remove('open');
     });
   }
   view().querySelectorAll('[data-seg]').forEach(function(seg){
-    seg.querySelectorAll('button').forEach(function(b){ b.addEventListener('click', function(){ seg.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); }); });
+    seg.querySelectorAll('button').forEach(function(b, idx){ b.addEventListener('click', function(){ seg.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); if (seg.id==='visSeg'){ setVisPeriod([1,7,30][idx] || 7); } }); });
   });
   // deep-link: doğrudan /profil /billing vb. URL ile gelindiyse ilgili ekrana geç (route() ayarlar)
   if (pendingPanelScreen){ ovSwitch(pendingPanelScreen); pendingPanelScreen = null; }
@@ -7490,6 +7502,7 @@ async function wireOverviewData(){
   try { traf = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/ai-traffic'); } catch {}
   try { crawl = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/ai-crawlers'); } catch {}
   bindVisibility(root, ins, traf, crawl);
+  _lastIns = ins; _lastTid = tid; // dönem-toggle için sakla
   // ── Aksiyonlar + Rakipler + Portföy ekranları (gerçek veri: ins.coaching / ins.competitors / tenants)
   bindActions(root, ins);
   bindCompetitors(root, ins);
