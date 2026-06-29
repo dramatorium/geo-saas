@@ -6012,8 +6012,8 @@ function renderOverview(){
         </div>
       </div>
       <div class="greet-actions">
-        <div class="seg" data-seg>
-          <button>Günlük</button><button class="on">Haftalık</button><button>Aylık</button>
+        <div class="seg" data-seg id="ovSeg">
+          <button class="on">Haftalık</button><button>Aylık</button>
         </div>
         <button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Dışa Aktar</button>
         <button class="btn btn-ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Yeni Tarama</button>
@@ -7296,6 +7296,18 @@ async function setVisPeriod(days){
   try { crawl = await api('/api/v1/insights/'+encodeURIComponent(_lastTid)+'/ai-crawlers?days='+days); } catch {}
   bindVisibility(view(), _lastIns, traf, crawl);
 }
+// Overview KPI'ları dönem-pencereyle yükle (Haftalık=7 / Aylık=30) → /insights/:id/kpis?days.
+// Taranan prompt + atıf = pencere içi tüm taramaların toplamı; gap = pencere-ort skor − rakip ort.
+async function loadKpis(tid, days){
+  if (!tid) return;
+  let k = null;
+  try { k = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/kpis?days='+days); } catch {}
+  const r = view();
+  const kp = r.querySelector('#kpiPrompt'); if (kp) kp.textContent = (k && typeof k.queryCount==='number') ? String(k.queryCount) : '—';
+  const ka = r.querySelector('#kpiAtif'); if (ka) ka.textContent = (k && typeof k.citedQueryCount==='number') ? String(k.citedQueryCount) : '—';
+  const kg = r.querySelector('#kpiGap');
+  if (kg){ const num=kg.closest('.num'); if(num){ if(k && typeof k.gap==='number'){ num.innerHTML = (k.gap<0?'−':'+')+'<span class="count">'+Math.abs(k.gap)+'</span>'; } else { num.textContent='—'; } } }
+}
 // schema.org businessType → okunur TR sektör etiketi (dropdown + portföy).
 function sectorLabelTR(bt){
   const m = { ProfessionalService:'Profesyonel hizmet', HomeAndConstructionBusiness:'Yapı & inşaat', Dentist:'Diş hekimi', Physician:'Doktor', MedicalBusiness:'Sağlık', Hospital:'Hastane', Florist:'Çiçekçi', Store:'Mağaza', Restaurant:'Restoran', LocalBusiness:'Yerel işletme', Organization:'İşletme', LegalService:'Hukuk', FinancialService:'Finans', RealEstateAgent:'Emlak', AutomotiveBusiness:'Otomotiv', AutoRepair:'Oto servis', BeautySalon:'Güzellik salonu', HealthAndBeautyBusiness:'Sağlık & güzellik', EducationalOrganization:'Eğitim', School:'Okul', Hotel:'Otel', LodgingBusiness:'Konaklama', TravelAgency:'Seyahat', SoftwareApplication:'Yazılım', WebSite:'Web sitesi', Corporation:'Şirket' };
@@ -7351,7 +7363,7 @@ function wireOverview(){
     });
   }
   view().querySelectorAll('[data-seg]').forEach(function(seg){
-    seg.querySelectorAll('button').forEach(function(b, idx){ b.addEventListener('click', function(){ seg.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); if (seg.id==='visSeg'){ setVisPeriod([1,7,30][idx] || 7); } }); });
+    seg.querySelectorAll('button').forEach(function(b, idx){ b.addEventListener('click', function(){ seg.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); if (seg.id==='visSeg'){ setVisPeriod([1,7,30][idx] || 7); } else if (seg.id==='ovSeg'){ loadKpis(_lastTid, [7,30][idx] || 7); } }); });
   });
   // deep-link: doğrudan /profil /billing vb. URL ile gelindiyse ilgili ekrana geç (route() ayarlar)
   if (pendingPanelScreen){ ovSwitch(pendingPanelScreen); pendingPanelScreen = null; }
@@ -7421,14 +7433,9 @@ async function wireOverviewData(){
   try { const pr = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/pilot'); pil = pr && pr.pilot; } catch {}
   if (ins){
     const cs = typeof ins.clientScore==='number' ? ins.clientScore : score;
-    if (typeof ins.avgCompetitorScore==='number'){
-      const gap = Math.round(cs - ins.avgCompetitorScore);
-      const kg2=byId('kpiGap'); if(kg2){ const num=kg2.closest('.num'); if(num) num.innerHTML = (gap<0?'−':'+')+'<span class="count">'+Math.abs(gap)+'</span>'; }
-    }
-    // KPI: taranan prompt + atıf alınan prompt (coaching sayaçları)
-    const co = ins.coaching || {};
-    const kp2=byId('kpiPrompt'); if(kp2 && typeof co.queryCount==='number') kp2.textContent = String(co.queryCount);
-    const ka2=byId('kpiAtif'); if(ka2 && typeof co.citedQueryCount==='number') ka2.textContent = String(co.citedQueryCount);
+    // KPI'lar (taranan prompt / atıf / rakip açığı) dönem-pencereli → /kpis (varsayılan Haftalık=7).
+    // Overview "Haftalık/Aylık" toggle'ı (ovSeg) bu pencereyi değiştirir.
+    loadKpis(tid, 7);
     const weeks = ins.timeline && Array.isArray(ins.timeline.weeks) ? ins.timeline.weeks : [];
     const pts = weeks.map(function(w){ return typeof w.clientScore==='number'?w.clientScore:null; }).filter(function(v){ return v!=null; });
     if (pts.length>=2){

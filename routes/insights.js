@@ -15,6 +15,7 @@ import {
   getAiCrawlers,
   getContentDrafts,
   getInsights,
+  getKpis,
   getPilot,
   getSerpRank,
   getCompetitorSeo,
@@ -47,6 +48,16 @@ router.get(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(getInsights)
+);
+
+// Dönem-pencereli KPI'lar (overview Günlük/Haftalık/Aylık toggle): taranan/atıf/gap aggregate.
+router.get(
+  '/:tenantId/kpis',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(getKpis)
 );
 
 // Pilot / Growth raporu (önce/sonra + ilk 7 gün hedefleri + koçluk direktifi).

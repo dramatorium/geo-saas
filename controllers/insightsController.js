@@ -587,6 +587,50 @@ export async function getInsights(req, res) {
   });
 }
 
+/**
+ * GET /api/v1/insights/:tenantId/kpis?days=N — dönem-pencereli KPI'lar (overview toggle).
+ * Tarama GEÇMİŞİNİ pencerede toplar: taranan prompt + atıf alınan prompt = window içindeki
+ * TÜM tam taramaların toplamı (haftalık tarama → Aylık ≈ 4× Haftalık). gap = pencere-ortalama
+ * müşteri skoru − güncel rakip ortalaması. SAHTE YOK → veri yoksa 0/null.
+ */
+export async function getKpis(req, res) {
+  const { tenantId } = req.params;
+  const days = Math.min(365, Math.max(1, Number(req.query?.days) || 7));
+  const since = new Date(Date.now() - days * 86400000);
+  const [metrics, competitors] = await Promise.all([
+    prisma.citationMetric.findMany({
+      where: { tenantId, scannedAt: { gte: since } },
+      orderBy: { scannedAt: 'desc' },
+      take: 60,
+    }),
+    prisma.competitor.findMany({ where: { tenantId } }),
+  ]);
+  const complete = metrics.filter(isCompleteMetric);
+  let queryCount = 0;
+  let citedQueryCount = 0;
+  let scoreSum = 0;
+  let scoreN = 0;
+  for (const m of complete) {
+    const byQuery = new Map();
+    const runs = Array.isArray(m.selfMentions?.runs) ? m.selfMentions.runs : [];
+    for (const run of runs) {
+      const q = String(run?.query || '').replace(/\s+/g, ' ').trim();
+      if (!q) continue;
+      const cur = byQuery.get(q) || { cited: 0 };
+      if (run.cited) cur.cited += 1;
+      byQuery.set(q, cur);
+    }
+    queryCount += byQuery.size;
+    citedQueryCount += [...byQuery.values()].filter((v) => v.cited > 0).length;
+    if (typeof m.score === 'number') { scoreSum += m.score; scoreN += 1; }
+  }
+  const scanned = competitors.filter((c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number');
+  const avgComp = scanned.length ? scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length : null;
+  const avgClient = scoreN ? scoreSum / scoreN : null;
+  const gap = (avgClient !== null && avgComp !== null) ? Math.round(avgClient - avgComp) : null;
+  res.status(200).json({ error: false, days, scans: complete.length, queryCount, citedQueryCount, gap });
+}
+
 export async function getContentDrafts(req, res) {
   const drafts = await listTenantContentDrafts(req.params.tenantId);
   res.status(200).json({ error: false, drafts });
