@@ -8258,8 +8258,11 @@ function bindAccount(root, me){
     const parts = String(user.name||'').trim().split(/\s+/).filter(Boolean);
     if (inputs[0]){ inputs[0].value = parts[0] || ''; }
     if (inputs[1]){ inputs[1].value = parts.slice(1).join(' '); }
-    if (inputs[2]){ inputs[2].value = ''; inputs[2].placeholder = 'Kullanıcı adı düzenleme yakında'; inputs[2].readOnly = true; }
-    const bio = pf.querySelector('#bioField'); if (bio){ bio.value = ''; bio.placeholder = 'Profil düzenleme yakında — şu an kaydedilmez.'; }
+    if (inputs[2]){ inputs[2].value = user.username || ''; inputs[2].readOnly = false; inputs[2].placeholder = 'kullanici-adi'; }
+    const bio = pf.querySelector('#bioField');
+    const bioCount = pf.querySelector('#bioCount');
+    const updBio = function(){ if (bio && bioCount) bioCount.textContent = (160 - bio.value.length) + ' karakter kaldı'; };
+    if (bio){ bio.value = user.bio || ''; bio.readOnly = false; bio.placeholder = 'Kısa biyografi (en fazla 160 karakter)'; bio.oninput = updBio; updBio(); }
     const delBtn = pf.querySelector('.btn-danger');
     if (delBtn && !delBtn.dataset.wired){ delBtn.dataset.wired='1'; delBtn.onclick = async function(){
       const pw = prompt('Hesabını kalıcı silmek için parolanı gir:'); if (!pw) return;
@@ -8268,7 +8271,25 @@ function bindAccount(root, me){
       catch(err){ toast(err.message,'error'); }
     }; }
     const saveBtn = pf.querySelector('.btn-ink');
-    if (saveBtn && !saveBtn.dataset.wired){ saveBtn.dataset.wired='1'; saveBtn.onclick = function(){ toast('Profil düzenleme yakında — değişiklik kaydedilmedi.','info'); }; }
+    if (saveBtn && !saveBtn.dataset.wired){ saveBtn.dataset.wired='1'; saveBtn.onclick = async function(){
+      const nm = [inputs[0]&&inputs[0].value, inputs[1]&&inputs[1].value].map(function(s){ return (s||'').trim(); }).filter(Boolean).join(' ');
+      const un = inputs[2] ? inputs[2].value.trim() : '';
+      const bo = bio ? bio.value.trim() : '';
+      saveBtn.disabled = true;
+      try {
+        const r = await api('/api/auth/me', { method:'PATCH', body:{ name: nm, username: un, bio: bo } });
+        if (r && r.user){ user.name = r.user.name; user.username = r.user.username; user.bio = r.user.bio; }
+        toast('Profil güncellendi.','ok');
+      } catch(err){ toast(err.message,'error'); }
+      finally { saveBtn.disabled = false; }
+    }; }
+    const cancelBtn = Array.prototype.find.call(pf.querySelectorAll('.btn'), function(b){ return b.textContent.trim()==='İptal'; });
+    if (cancelBtn && !cancelBtn.dataset.wired){ cancelBtn.dataset.wired='1'; cancelBtn.onclick = function(){
+      if (inputs[0]) inputs[0].value = parts[0]||'';
+      if (inputs[1]) inputs[1].value = parts.slice(1).join(' ');
+      if (inputs[2]) inputs[2].value = user.username||'';
+      if (bio){ bio.value = user.bio||''; updBio(); }
+    }; }
   }
   // ===== AYARLAR =====
   const st = root.querySelector('.screen[data-screen="settings"]');

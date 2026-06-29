@@ -207,11 +207,66 @@ export async function getMe(req, res) {
     where: { id: userId },
     select: {
       id: true, email: true, role: true, emailVerifiedAt: true, createdAt: true, workspaceId: true,
-      totpEnabled: true, name: true, phone: true,
+      totpEnabled: true, name: true, phone: true, username: true, bio: true,
       workspace: { select: { name: true, plan: true } },
     },
   });
   if (!user) throw new AppError('Oturum geçersiz.', 401);
+  res.status(200).json({ error: false, user });
+}
+
+const PROFILE_SELECT = {
+  id: true, email: true, role: true, emailVerifiedAt: true, createdAt: true, workspaceId: true,
+  totpEnabled: true, name: true, phone: true, username: true, bio: true,
+  workspace: { select: { name: true, plan: true } },
+};
+
+/**
+ * PATCH /api/auth/me { name?, username?, bio? } — kendi profilini günceller.
+ * E-posta HARİÇ (değişimi re-verify gerektirir → ayrı akış). Yalnız GÖNDERİLEN
+ * alanlar güncellenir (kısmi). username benzersiz + handle formatı; boş string →
+ * null (handle'ı kaldırır). Çakışma 409 (önce findFirst, ayrıca P2002 race guard).
+ */
+export async function updateMe(req, res) {
+  const userId = req.user?.sub;
+  if (!userId) throw new AppError('Oturum geçersiz.', 401);
+  const body = req.body || {};
+  const data = {};
+
+  if (body.name !== undefined) {
+    const name = String(body.name || '').replace(/\s+/g, ' ').trim();
+    if (name.length > 120) throw new AppError('Ad en fazla 120 karakter olabilir.', 400);
+    data.name = name || null;
+  }
+  if (body.bio !== undefined) {
+    const bio = String(body.bio || '').trim();
+    if (bio.length > 160) throw new AppError('Biyografi en fazla 160 karakter olabilir.', 400);
+    data.bio = bio || null;
+  }
+  if (body.username !== undefined) {
+    const handle = String(body.username || '').trim().toLowerCase();
+    if (handle) {
+      if (!/^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])?$/.test(handle)) {
+        throw new AppError('Kullanıcı adı 3-30 karakter olmalı; harf/rakam ve . _ - içerebilir.', 400);
+      }
+      const taken = await prisma.user.findFirst({ where: { username: handle }, select: { id: true } });
+      if (taken && taken.id !== userId) throw new AppError('Bu kullanıcı adı alınmış.', 409);
+      data.username = handle;
+    } else {
+      data.username = null;
+    }
+  }
+
+  if (!Object.keys(data).length) throw new AppError('Güncellenecek bir alan gönderilmedi.', 400);
+
+  let user;
+  try {
+    user = await prisma.user.update({ where: { id: userId }, data, select: PROFILE_SELECT });
+  } catch (err) {
+    if (err.code === 'P2002') throw new AppError('Bu kullanıcı adı alınmış.', 409); // benzersizlik yarışı
+    throw err;
+  }
+  await recordAudit({ action: 'profile_update', userId, ip: req.ip, meta: { fields: Object.keys(data) } });
   res.status(200).json({ error: false, user });
 }
 
