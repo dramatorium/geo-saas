@@ -7393,6 +7393,10 @@ async function wireOverviewData(){
       const gap = Math.round(cs - ins.avgCompetitorScore);
       const kg2=byId('kpiGap'); if(kg2){ const num=kg2.closest('.num'); if(num) num.innerHTML = (gap<0?'−':'+')+'<span class="count">'+Math.abs(gap)+'</span>'; }
     }
+    // KPI: taranan prompt + atıf alınan prompt (coaching sayaçları)
+    const co = ins.coaching || {};
+    const kp2=byId('kpiPrompt'); if(kp2 && typeof co.queryCount==='number') kp2.textContent = String(co.queryCount);
+    const ka2=byId('kpiAtif'); if(ka2 && typeof co.citedQueryCount==='number') ka2.textContent = String(co.citedQueryCount);
     const weeks = ins.timeline && Array.isArray(ins.timeline.weeks) ? ins.timeline.weeks : [];
     const pts = weeks.map(function(w){ return typeof w.clientScore==='number'?w.clientScore:null; }).filter(function(v){ return v!=null; });
     if (pts.length>=2){

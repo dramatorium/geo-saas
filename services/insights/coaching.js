@@ -514,6 +514,9 @@ export function buildCitationCoaching({
       estVolume: estimateVolume(item.query, volumeIndex), // tahmini hacim (GSC proxy); yoksa null
     })),
     roiPriority,
+    // KPI sayaçları (overview): taranan sorgu + atıf alınan sorgu (en güncel taramadan).
+    queryCount: queryStats.length,
+    citedQueryCount: queryStats.filter((item) => (item.cited || 0) > 0).length,
     winningQueries: winningQueries.map((item) => ({
       query: item.query,
       score: item.score,
