@@ -40,8 +40,15 @@ fi
 echo "→ [3/4] yeni kod senkronlanıyor (.env + Caddyfile korunuyor)..."
 rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$SRC"/ "$DIR"/
 
-echo "→ [4/4] build + restart (api + worker)..."
-docker compose up -d --build api worker || true
+echo "→ [4/4] build (YALNIZ api image) + restart (api + worker)..."
+# SADECE api image build edilir (worker aynı `geosaas-app:latest` image'ı paylaşır).
+# Eskiden `up -d --build api worker` kullanılıyordu; `--build` başlatılacak TÜM
+# servisleri (worker→depends_on semantic dahil) yeniden derliyordu → her deploy'da
+# Python NLP semantic'i (pip install ~76s) + render gereksiz rebuild = deploy ~5dk.
+# semantic/render NADİREN değişir; güncellemek için manuel:
+#   docker compose up -d --build semantic   /   ... render
+docker compose build api
+docker compose up -d api worker || true
 
 echo "  · sağlık kontrolü (en fazla ~90sn)..."
 ok=0
@@ -57,7 +64,9 @@ if [ "$ok" = "1" ]; then
   # volume'lar/pgdata KORUNUR). Best-effort (|| true): deploy'u/CI'yi bozmaz.
   echo "  · disk hijyeni: atıl image + fazla build cache temizleniyor..."
   docker image prune -f || true
-  docker builder prune -f --keep-storage 2GB || true
+  # Build cache'i KORU (eski 2GB eşiği api npm-ci layer'ını siliyordu → her deploy
+  # npm ci ~13s cache MISS). 6GB: api layer cache'i kalır → npm ci cache HIT.
+  docker builder prune -f --keep-storage 6GB || true
   exit 0
 fi
 
