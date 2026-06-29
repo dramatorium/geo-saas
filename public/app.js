@@ -7480,6 +7480,8 @@ async function wireOverviewData(){
   bindAccount(root, me);
   // ── Faturalandırma ekranı (gerçek /billing/status + Iyzico checkout)
   bindBilling(root);
+  // ── Aksiyon butonları (Dışa Aktar / GSC bağla) — gerçek uçlar
+  wirePanelActions(root, tid);
   // ── Yapısal Sinyal kartı (overview): gerçek injector durumu + son boost verdict
   const sigActive = primary && !primary.deployNeeded;
   const sigBadge = byId('sigBadge'); if (sigBadge){ sigBadge.className='badge '+(sigActive?'ok':'no'); sigBadge.innerHTML='<span class="pt"></span>'+(sigActive?'Canlı':'Beklemede'); }
@@ -8241,6 +8243,32 @@ async function bindBilling(root){
   updateSummary();
   const confirmBtn = screen.querySelector('.summary .btn-ink');
   if (confirmBtn && !confirmBtn.dataset.wired){ confirmBtn.dataset.wired = '1'; confirmBtn.onclick = function(){ startCheckout(selected, confirmBtn); }; }
+}
+
+// CSV dışa aktarma (metrik geçmişi) — gerçek /export ucu → indir.
+async function exportTenantCsv(tid){
+  try {
+    const r = await fetch('/api/v1/insights/'+encodeURIComponent(tid)+'/export', { headers: store.token ? { Authorization:'Bearer '+store.token } : {} });
+    if (!r.ok) throw new Error('Dışa aktarma başarısız ('+r.status+')');
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download=(String(tid||'tenant').replace(/[^a-z0-9.-]/gi,'_'))+'-metrikler.csv';
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    toast('CSV indirildi.','ok');
+  } catch(err){ toast(err.message,'error'); }
+}
+// Google Search Console bağla → onay sayfasına yönlendir.
+async function connectGsc(tid){
+  try { const r = await api('/api/v1/gsc/'+encodeURIComponent(tid)+'/connect'); if (r && r.consentUrl) location.href=r.consentUrl; else toast('GSC bağlantısı şu an kullanılamıyor.','info'); }
+  catch(err){ toast(err.message,'error'); }
+}
+// Panel aksiyon butonlarını (metin-eşleşmeli) gerçek uçlara bağla. .onclick → tenant-switch'te tid güncellenir.
+function wirePanelActions(root, tid){
+  root.querySelectorAll('.screen .btn, .screen button').forEach(function(b){
+    const t = (b.textContent||'').replace(/\s+/g,' ').trim();
+    if (t.indexOf('Dışa Aktar')>=0) b.onclick = function(){ exportTenantCsv(tid); };
+    else if (t.indexOf('Search Console bağla')>=0) b.onclick = function(){ connectGsc(tid); };
+  });
 }
 
 function renderPanelPlaceholder() {
