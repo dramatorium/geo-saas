@@ -5955,7 +5955,7 @@ function renderOverview(){
         </div>
         <div class="profile" id="profileBtn">
           <span class="av">KA</span>
-          <span class="who"><b>Kadirhan A.</b><span>AGENCY · ADMIN</span></span>
+          <span class="who" id="topWho"><b>—</b><span></span></span>
           <svg class="cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
           <div class="pmenu" id="pmenu">
             <a href="#" data-screen="profile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> Profil</a>
@@ -6203,7 +6203,7 @@ function renderOverview(){
             <input class="input" placeholder="Prompt veya URL…" value="en iyi yapı market" />
             <button class="btn btn-ink">Tara</button>
           </div>
-          <div class="qs-note">6 motorda anlık görünürlük kontrolü · bu ay 142/200 hak</div>
+          <div class="qs-note">6 motorda anlık görünürlük kontrolü</div>
         </div>
 
         <!-- Öncelikli Aksiyonlar (koçing) -->
@@ -6295,28 +6295,21 @@ function renderOverview(){
       <div class="vis-content">
        <div class="vis-sub" data-sub="motorlar">
       <div class="card">
-        <div class="card-h"><div><div class="t">AI Görünürlük Zaman Çizelgesi</div><div class="s">Haftalık marka görünürlüğü ve rakip ortalaması</div></div><div style="display:flex; gap:7px; flex-wrap:wrap"><span class="badge ok" style="padding:3px 10px"><span class="pt"></span>Marka %32</span><span class="badge no" style="padding:3px 10px"><span class="pt"></span>Rakip %20</span><span class="badge" style="color:var(--accent); background:var(--accent-soft)">Fark +12 puan</span></div></div>
+        <div class="card-h"><div><div class="t">AI Görünürlük Zaman Çizelgesi</div><div class="s">Haftalık marka görünürlüğü ve rakip ortalaması</div></div><div style="display:flex; gap:7px; flex-wrap:wrap" id="visTlBadges"><span class="badge ok" style="padding:3px 10px"><span class="pt"></span>—</span></div></div>
         <div class="tl-grid">
           <div>
             <svg viewBox="0 0 420 150" preserveAspectRatio="none" style="width:100%; height:auto">
               <defs><linearGradient id="tlg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent-bright)" stop-opacity=".25"/><stop offset="1" stop-color="var(--accent-bright)" stop-opacity="0"/></linearGradient></defs>
               <g stroke="var(--hair)" stroke-width="1"><line x1="0" y1="40" x2="420" y2="40"/><line x1="0" y1="80" x2="420" y2="80"/><line x1="0" y1="120" x2="420" y2="120"/></g>
-              <path d="M10,110 C60,110 60,92 110,92 C160,92 160,74 210,74 C260,74 260,56 310,56 C360,56 365,42 410,40 L410,140 L10,140 Z" fill="url(#tlg)"/>
-              <path d="M10,110 C60,110 60,92 110,92 C160,92 160,74 210,74 C260,74 260,56 310,56 C360,56 365,42 410,40" fill="none" stroke="var(--accent-line)" stroke-width="2.5" stroke-linecap="round"/>
+              <path id="visTlArea" d="M10,110 C60,110 60,92 110,92 C160,92 160,74 210,74 C260,74 260,56 310,56 C360,56 365,42 410,40 L410,140 L10,140 Z" fill="url(#tlg)"/>
+              <path id="visTlLine" d="M10,110 C60,110 60,92 110,92 C160,92 160,74 210,74 C260,74 260,56 310,56 C360,56 365,42 410,40" fill="none" stroke="var(--accent-line)" stroke-width="2.5" stroke-linecap="round"/>
               <path d="M10,98 L410,96" fill="none" stroke="var(--sub)" stroke-width="1.5" stroke-dasharray="5 5" opacity=".5"/>
               <circle cx="410" cy="40" r="4" fill="var(--card)" stroke="var(--accent-line)" stroke-width="3"/>
             </svg>
             <div style="display:flex; gap:16px; font-size:11.5px; color:var(--sub); margin-top:8px"><span><span style="display:inline-block; width:10px; height:3px; background:var(--accent-line); vertical-align:middle; margin-right:5px"></span>Marka görünürlüğü</span><span><span style="display:inline-block; width:10px; border-top:2px dashed var(--sub); vertical-align:middle; margin-right:5px"></span>Rakip ortalaması</span></div>
           </div>
-          <div>
+          <div id="visTlNotes">
             <div class="tl-sub">Bu hafta ne değişti?</div>
-            <div class="tl-note">Görünürlük 6 haftada %18 → <b style="color:var(--ink)">%32</b> yükseldi.</div>
-            <div class="tl-note">Rakip ortalaması %20 — fark <b style="color:var(--accent)">+12 puan</b> lehine.</div>
-            <div class="tl-sub" style="margin-top:16px">Yükselen / düşen sorgular</div>
-            <div class="tl-row"><span class="tq2">en iyi yapı market İstanbul</span><span class="tl-badge up">▲ +9</span></div>
-            <div class="tl-row"><span class="tq2">laminat parke fiyatları</span><span class="tl-badge up">▲ +5</span></div>
-            <div class="tl-row"><span class="tq2">boya ve dekorasyon önerisi</span><span class="tl-badge dn">▼ −3</span></div>
-            <div class="tl-row"><span class="tq2">İstanbul tadilat firması</span><span class="tl-badge up">Yeni +8</span></div>
           </div>
         </div>
       </div>
@@ -6338,28 +6331,11 @@ function renderOverview(){
       </div>
       <div class="card">
         <div class="card-h"><div class="t">Sinyaller</div><span class="tiny" style="color:var(--faint)">tenant profili</span></div>
-        <div>
-          <div class="gline"><span>Sektör</span><b>Yapı market & dekorasyon</b></div>
-          <div class="gline"><span>Şehir</span><b>İstanbul</b></div>
-          <div class="gline"><span>Kurulum</span><b>WordPress</b></div>
-          <div class="gline"><span>Google puanı</span><b>4.6 ★</b></div>
-          <div class="gline"><span>Duygu skoru</span><b>0.74</b></div>
-          <div class="gline"><span>SSS (FAQ) sayısı</span><b>8</b></div>
-          <div class="gline"><span>Bağlı profiller (sameAs)</span><b>3</b></div>
-          <div class="gline"><span>Üretilen varlıklar</span><b>JSON_LD v2 · LLMS_TXT v1</b></div>
-        </div>
-        <div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:12px">
-          <span class="qchip">instagram.com/lagant…</span><span class="qchip">facebook.com/people/…</span>
-        </div>
+        <div id="visSignals"></div>
       </div>
       <div class="card">
         <div class="card-h"><div><div class="t">Rakipler</div><div class="s">Hedef sorgularda kiminle yarışıyorsun</div></div><span class="seeall" data-screen="competitors">Tümü →</span></div>
-        <div class="sov">
-          <div class="sovrow"><span class="sl you">lagantyapi.com</span><div class="sovbar you"><i data-w="32"></i></div><span class="sv">%32</span></div>
-          <div class="sovrow"><span class="sl">Northwind Yapı</span><div class="sovbar"><i data-w="44"></i></div><span class="sv">%44<small>▲ önde</small></span></div>
-          <div class="sovrow"><span class="sl">XYZ Dekorasyon</span><div class="sovbar"><i data-w="24"></i></div><span class="sv">%24</span></div>
-          <div class="sovrow"><span class="sl">Usta Boya</span><div class="sovbar"><i data-w="18"></i></div><span class="sv">%18</span></div>
-        </div>
+        <div class="sov" id="visMotorSov"></div>
       </div>
        </div>
        <div class="vis-sub" data-sub="kaybedilen" id="visLost" hidden>
@@ -7350,6 +7326,11 @@ async function wireOverviewData(){
   const fname = String((me && ((me.user && me.user.name) || me.name)) || '').trim().split(/\s+/)[0] || '';
   const h1 = root.querySelector('.greet h1');
   if (h1) h1.textContent = fname ? ('Tekrar hoş geldin, ' + fname + ' 👋') : 'Tekrar hoş geldin 👋';
+  // Topbar profil çipi (gerçek kullanıcı): ad + plan · rol + baş harfler
+  const u = (me && me.user) || me || {};
+  const who = byId('topWho');
+  if (who){ who.innerHTML = '<b>'+esc(u.name||u.email||'Hesap')+'</b><span>'+esc([(u.workspace&&u.workspace.plan)||'', u.role||''].filter(Boolean).join(' · '))+'</span>'; }
+  const avEl = root.querySelector('#profileBtn .av'); if (avEl){ avEl.textContent = String(u.name||u.email||'?').trim().slice(0,2).toUpperCase(); }
   if (!tenants.length){
     const fv=byId('fullView'); if(fv) fv.style.display='none';
     const ev=byId('emptyView'); if(ev) ev.hidden=false;
@@ -7575,9 +7556,57 @@ const COV_CHK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" str
 function covRow(covered, main, extra){
   return '<div class="cov-row '+(covered?'yes':'no')+'"><span class="ci2">'+(covered?COV_CHK:'')+'</span><div class="ct">'+main+'</div>'+(extra||'')+'</div>';
 }
+// Puan dizisinden SVG alan+çizgi path (verilen viewBox boyutlarında). <2 nokta → null.
+function buildChartPaths(pts, X0, X1, Y0, Y1){
+  const a = Array.isArray(pts) ? pts.filter(function(v){ return typeof v==='number'; }) : [];
+  if (a.length < 2) return null;
+  const xf = function(i){ return X0+(i/(a.length-1))*(X1-X0); };
+  const yf = function(v){ return Y1-(Math.max(0,Math.min(100,v))/100)*(Y1-Y0); };
+  let line=''; for(let i=0;i<a.length;i++){ line+=(i?' L':'M')+xf(i).toFixed(1)+','+yf(a[i]).toFixed(1); }
+  return { line: line, area: line+' L'+xf(a.length-1).toFixed(1)+','+Y1+' L'+xf(0).toFixed(1)+','+Y1+' Z' };
+}
 // Görünürlük ekranı alt-sekmelerini ins.coaching.* + AI trafik uçları ile doldur (sahte yok → veri yoksa boş-durum).
 function bindVisibility(root, ins, traf, crawl){
   const coaching = (ins && ins.coaching) ? ins.coaching : null;
+  // ── Motorlar alt-sekmesi: timeline + SoV + Sinyaller (gerçek veri); heatgrid veri yok → gizle
+  const cs = Math.round(Number(ins && ins.clientScore)||0);
+  const acs = Math.round(Number(ins && ins.avgCompetitorScore)||0);
+  const gap = (ins && typeof ins.clientGap==='number') ? Math.round(ins.clientGap) : (cs-acs);
+  const tlb = root.querySelector('#visTlBadges');
+  if (tlb) tlb.innerHTML = '<span class="badge ok" style="padding:3px 10px"><span class="pt"></span>Marka %'+cs+'</span><span class="badge no" style="padding:3px 10px"><span class="pt"></span>Rakip %'+acs+'</span>'+(acs?'<span class="badge" style="color:var(--accent); background:var(--accent-soft)">Fark '+(gap>=0?'+':'')+gap+' puan</span>':'');
+  const weeks = ins && ins.timeline && Array.isArray(ins.timeline.weeks) ? ins.timeline.weeks : [];
+  const tlPts = weeks.map(function(w){ return typeof w.clientScore==='number'?w.clientScore:null; });
+  const tlArea = root.querySelector('#visTlArea'), tlLine = root.querySelector('#visTlLine');
+  if (tlArea && tlLine){ const p = buildChartPaths(tlPts, 10, 410, 20, 140); tlArea.setAttribute('d', p?p.area:''); tlLine.setAttribute('d', p?p.line:''); }
+  const tln = root.querySelector('#visTlNotes');
+  if (tln){
+    const win = coaching && Array.isArray(coaching.winningQueries) ? coaching.winningQueries.slice(0,3) : [];
+    const fail = coaching && Array.isArray(coaching.failingQueries) ? coaching.failingQueries.slice(0,3) : [];
+    let h = '<div class="tl-sub">Görünürlük özeti</div><div class="tl-note">Marka <b style="color:var(--ink)">%'+cs+'</b> · rakip ortalaması %'+acs+(acs?' · fark <b style="color:var(--accent)">'+(gap>=0?'+':'')+gap+' puan</b>':'')+'</div>';
+    if (win.length) h += '<div class="tl-sub" style="margin-top:16px">Güçlü sorgular</div>'+win.map(function(q){ return '<div class="tl-row"><span class="tq2">'+esc(q.query)+'</span><span class="tl-badge up">%'+Math.round(q.score)+'</span></div>'; }).join('');
+    if (fail.length) h += '<div class="tl-sub" style="margin-top:16px">Zayıf sorgular</div>'+fail.map(function(q){ return '<div class="tl-row"><span class="tq2">'+esc(q.query)+'</span><span class="tl-badge dn">%'+Math.round(q.score)+'</span></div>'; }).join('');
+    tln.innerHTML = h;
+  }
+  const msov = root.querySelector('#visMotorSov');
+  if (msov){
+    const comps = ins && Array.isArray(ins.competitors) ? ins.competitors : [];
+    const clientDom = (ins && ins.tenant && ins.tenant.name) || 'Siz';
+    const rows = [{name:clientDom, score:cs, you:true}].concat(comps.map(function(c){ return {name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false}; }));
+    rows.sort(function(a,b){ return b.score-a.score; });
+    const max = Math.max.apply(null,[1].concat(rows.map(function(r){return r.score;})));
+    msov.innerHTML = rows.length>1 ? rows.map(function(r){ const ahead=!r.you&&r.score>cs; return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+Math.round(r.score/max*100)+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>'; }).join('') : '<div class="tiny" style="color:var(--faint);padding:8px 2px">Henüz taranmış rakip yok.</div>';
+  }
+  const sig = root.querySelector('#visSignals');
+  if (sig){
+    const lines = [];
+    const sector = ins && ins.tenant && ins.tenant.businessType;
+    if (sector) lines.push(['Sektör', esc(sectorLabelTR(sector))]);
+    const aq = coaching && coaching.answerQuality;
+    if (aq && aq.sentiment && aq.sentiment.measured){ const lbl={positive:'Olumlu',neutral:'Nötr',negative:'Olumsuz'}[aq.sentiment.dominant]||'—'; lines.push(['Yanıt duygusu (tahmini)', lbl]); }
+    if (aq && aq.avgPosition!=null) lines.push(['Ortalama sıra', aq.avgPosition+'.']);
+    sig.innerHTML = lines.length ? lines.map(function(l){ return '<div class="gline"><span>'+l[0]+'</span><b>'+l[1]+'</b></div>'; }).join('') : '<div class="tiny" style="color:var(--faint);padding:6px 0">Sinyal verisi için tam tarama gerekiyor.</div>';
+  }
+  const hg = root.querySelector('#heatgrid'); if (hg){ const c=hg.closest('.card'); if(c) c.style.display='none'; }
   // — Kaybedilenler: failingQueries + diagnosis.reasons
   const lost = root.querySelector('#visLost');
   if (lost){
@@ -8087,6 +8116,7 @@ function bindAccount(root, me){
     const parts = String(user.name||'').trim().split(/\s+/).filter(Boolean);
     if (inputs[0]){ inputs[0].value = parts[0] || ''; }
     if (inputs[1]){ inputs[1].value = parts.slice(1).join(' '); }
+    if (inputs[2]){ inputs[2].value = ''; inputs[2].placeholder = 'Kullanıcı adı düzenleme yakında'; inputs[2].readOnly = true; }
     const bio = pf.querySelector('#bioField'); if (bio){ bio.value = ''; bio.placeholder = 'Profil düzenleme yakında — şu an kaydedilmez.'; }
     const delBtn = pf.querySelector('.btn-danger');
     if (delBtn && !delBtn.dataset.wired){ delBtn.dataset.wired='1'; delBtn.onclick = async function(){
@@ -8129,14 +8159,25 @@ function bindAccount(root, me){
   }
   const bil = st.querySelector('.vis-sub[data-sub="bildirim"] .card');
   if (bil && !bil.querySelector('.bil-note')) bil.insertAdjacentHTML('beforeend','<div class="note2 bil-note">Bu tercihler yakında kaydedilebilir olacak; şu an varsayılan (haftalık rapor + anomali + boost doğrulandı) e-postaları aktiftir.</div>');
-  const ekip = st.querySelector('.vis-sub[data-sub="ekip"] .card');
-  if (ekip && !ekip.dataset.wired){ ekip.dataset.wired='1';
-    const inv = ekip.querySelector('.btn-ink');
-    if (inv) inv.onclick = async function(){
-      const email = prompt('Davet edilecek e-posta adresi:'); if (!email) return;
-      try { await api('/api/auth/invite', { method:'POST', body:{ email } }); toast('Davet gönderildi.','ok'); }
-      catch(err){ toast(err.message,'error'); }
-    };
+  const ekipSub = st.querySelector('.vis-sub[data-sub="ekip"]');
+  if (ekipSub && !ekipSub.dataset.wired){ ekipSub.dataset.wired='1';
+    const cards = ekipSub.querySelectorAll('.card');
+    const teamCard = cards[0];
+    if (teamCard){
+      const inv = teamCard.querySelector('.btn-ink');
+      if (inv) inv.onclick = async function(){ const email = prompt('Davet edilecek e-posta adresi:'); if (!email) return; try { await api('/api/auth/invite', { method:'POST', body:{ email } }); toast('Davet gönderildi.','ok'); } catch(err){ toast(err.message,'error'); } };
+      // sahte üye satırları → gerçek "siz" + dürüst not (ekip-liste ucu henüz yok)
+      teamCard.querySelectorAll('.team-row').forEach(function(r){ r.remove(); });
+      const tsub = teamCard.querySelector('.card-h .s'); if (tsub) tsub.textContent = (user.workspace&&user.workspace.plan) ? (user.workspace.plan+' planı') : 'Ekip yönetimi';
+      const ini = String(user.name||user.email||'?').trim().slice(0,2).toUpperCase();
+      teamCard.querySelector('.card-h').insertAdjacentHTML('afterend', '<div class="team-row"><span class="tav">'+esc(ini)+'</span><div class="ti"><b>'+esc(user.name||'Sen')+' (sen)</b><span>'+esc(user.email||'')+'</span></div><span class="badge no" style="padding:2px 9px">Sahip</span></div><div class="note2" style="margin-top:6px">Ekip üyesi listesi yakında; şimdilik e-posta ile davet gönderebilirsin.</div>');
+    }
+    const wlCard = cards[1];
+    if (wlCard){
+      const wlInput = wlCard.querySelector('input.input'); if (wlInput){ wlInput.value=''; wlInput.placeholder='Marka adı (yakında)'; wlInput.readOnly=true; }
+      const wlBtn = wlCard.querySelector('.btn-ink'); if (wlBtn) wlBtn.onclick = function(){ toast('White-label self-servis ayarı yakında.','info'); };
+      if (!wlCard.querySelector('.wl-note')) wlCard.insertAdjacentHTML('beforeend','<div class="note2 wl-note" style="margin-top:0">White-label marka ayarı yakında self-servis olacak.</div>');
+    }
   }
 }
 
