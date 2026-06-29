@@ -43,7 +43,7 @@ Türkiye first-mover; Türkçe kaması + ajans kanalı. Yanıtlar **Türkçe**, 
 - **Node 24** standardize (bu oturum): CI (`setup-node 24`) + Dockerfile (`node:24-slim`) + `.nvmrc` + `package.json engines >=24`.
 - **Deploy akışı (YERLEŞİK):** `main`'e push → GitHub Actions CI (`verify`: prisma validate + `node --check` + `npm test`; geçerse self-hosted runner'da `deploy`: VPS'te `deploy.sh`, health-gate + otomatik rollback). **Bu oturumda push akışı aktifleşti** (öncesinde commit'ler yalnız lokaldi + `./deploy.sh` manuel; artık push = CI + auto-deploy, 12+ deploy yeşil geçti).
 - **Migration:** startup'ta `migrate deploy` otomatik uygular (yeni tablolar deploy'da gelir).
-- **⚠️ render servisi deploy.sh ile OTOMATİK build edilmez** — manuel: `docker compose up -d --build render`.
+- **⚠️ render VE semantic deploy'da OTOMATİK build EDİLMEZ** (2026-06-29 hız fix, §19) — değişince manuel: `docker compose up -d --build render` / `... semantic`. (Eskiden `up -d --build api worker` ikisini de gereksiz derliyordu → deploy ~5dk; artık `build api` + `up -d api worker` → semantic/render dokunulmaz, deploy ~224s→~99s.)
 - **CI takılma tuzağı:** Redis bağlantısı açan testler `after()`'da `connection.disconnect()`+`cacheConnection.disconnect()` yapmalı; yoksa `node --test` per-dosya alt-süreçte asılı kalır (`--test-isolation=process`). **Bu oturumda `admin-delete-user.test.js` bu yüzden TÜM yerel suite'i blokluyordu → `after()` cleanup eklendi (commit 1cf8d29).**
 - **VPS komut (ben):** `ssh root@187.124.176.114 "cd /opt/geo-saas && docker compose exec -T api node --input-type=module -e '...' </dev/null"` — `exec` heredoc stdin'i yutar → `</dev/null` ekle.
 
@@ -195,7 +195,8 @@ cd /opt/geo-saas && docker compose ps
 docker compose logs -f api worker
 docker stats                        # render RAM
 docker compose up -d api worker     # .env değişince reload
-docker compose up -d --build render # render güncelle (otomatik DEĞİL)
+docker compose up -d --build render   # render güncelle (otomatik DEĞİL)
+docker compose up -d --build semantic # semantic/NLP güncelle (otomatik DEĞİL)
 
 # deploy + CI (yerelden)
 git push origin main                # CI verify + auto-deploy (health-gate + rollback)
@@ -512,3 +513,20 @@ Kullanıcı: **"sadece frontend'i bitirmemiz lazım."** → Yorum: ekranlar zate
 - **Memory [[geo-saas-pilot-reality]] güncellenecek** (pilot artık gerçek + verdict ~5 Tem + query-drift fix).
 
 [[geo-saas-pilot-reality]] · [[geo-saas-citation-engine-set-comparability]]
+
+---
+
+## 19) 2026-06-29 — DEPLOY HIZ FİX (~5dk → ~99s, %56) + kalan darboğaz
+
+**Kullanıcı: "deploy neden 5dk?"** → gh run log timestamp'leriyle ÖLÇÜLDÜ (tahmin değil). Toplam ~5dk = verify ~67s + **deploy ~224s**. Deploy ~224s kırılımı: yedek+DB-dump(gzip-9)+rsync **<1s** (suçsuz) · **build ~207s** · health **5s** (ilk denemede geçti, optimal).
+
+**★ KÖK NEDEN:** `scripts/ops/deploy-local.sh` `docker compose up -d --build api worker` — `--build` başlatılacak TÜM servisleri (worker→`depends_on` semantic) derliyordu → her Node deploy'unda **semantic (Python NLP: torch+transformers+spacy, pip install ~76s + ~2GB model) + render GEREKSİZ rebuild** = build'in ~150s'i. Oysa kod değişikliği yalnız api/worker image'ını etkiler (ikisi aynı `geosaas-app:latest`).
+
+**FİX (commit `47662f1`, push'lu, CANLI doğrulandı 224s→99s):**
+- `up -d --build api worker` → **`docker compose build api` + `docker compose up -d api worker`** (semantic/render dokunulmaz; onları güncellemek MANUEL — §2/§9).
+- `builder prune --keep-storage 2GB → 6GB` (eski 2GB eşiği api npm-ci layer cache'ini siliyordu → her deploy `npm ci` ~13s MISS; 6GB korur → sonraki deploy'da otomatik HIT).
+- DB-dump + health-loop ZATEN optimaldi → dokunulmadı. Health-check + otomatik rollback güvenlik ağı korundu.
+
+**KALAN (build ~87s, opsiyonel):** ① image export ~29s (node_modules'lı imaj diske yazımı — zor/marjinal) · ② **`chown -R /app` ~19s** → Dockerfile fix (`COPY --chown` + erken `USER node`) HAZIR ama **Mac'te docker yok → yerel build testi yapılamadı → riskli, AYRI bırakıldı** (deploy'da permission hatası → health fail → rollback ağı var ama önce yerel/staging doğrula) · ③ `npm ci` ~12s → sonraki deploy'da 6GB cache ile otomatik düzelir. ①+②+③ → ~99s'den ~65s'ye iner.
+
+**DERS:** `up --build SERVICE` SERVICE'in `depends_on` bağımlılıklarını da derler → ağır yan-servisleri (semantic/render) ana deploy döngüsünden ÇIKAR (manuel build). Darboğazı tahmin etme — `gh run view --job=<id> --log` timestamp'leriyle ÖLÇ.
