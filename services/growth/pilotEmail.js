@@ -246,7 +246,7 @@ export async function sendPilotWeeklyEmail(tenantId) {
 
     const users = await prisma.user.findMany({
       where: { workspaceId: tenant.workspaceId },
-      select: { email: true },
+      select: { email: true, notificationPrefs: true },
     });
     if (!users.length) return { sent: 0, skipped: 'no-recipients', report };
 
@@ -260,13 +260,16 @@ export async function sendPilotWeeklyEmail(tenantId) {
     } catch { /* paylaşılabilir link opsiyonel; e-postayı bozma */ }
 
     const email = renderPilotReportEmail(report, { appUrl: env.AUTH_PUBLIC_BASE_URL, tenantId, sharedUrl });
+    // Kullanıcı "Haftalık rapor e-postası" tercihini kapattıysa atla (notificationPrefs.weeklyReport===false).
+    const recipients = users.filter((u) => !(u.notificationPrefs && u.notificationPrefs.weeklyReport === false));
+    if (!recipients.length) return { sent: 0, skipped: 'all-opted-out', report };
     let sent = 0;
-    for (const u of users) {
+    for (const u of recipients) {
       const r = await sendRawEmail({ to: u.email, subject: email.subject, html: email.html, text: email.text, purpose: 'pilot-report' });
       if (r.delivered) sent += 1;
     }
-    logger.info('[pilot] haftalık rapor e-postası', { tenantId, recipients: users.length, delivered: sent });
-    return { sent, recipients: users.length, report };
+    logger.info('[pilot] haftalık rapor e-postası', { tenantId, recipients: recipients.length, delivered: sent });
+    return { sent, recipients: recipients.length, report };
   } catch (err) {
     logger.error('[pilot] haftalık e-posta hatası', { tenantId, error: err.message });
     return { sent: 0, error: err.message };

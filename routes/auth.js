@@ -20,6 +20,7 @@ import {
   deleteOwnAccount,
   getMe,
   updateMe,
+  updateMyWorkspaceBrand,
   changePassword,
   setup2fa,
   enable2fa,
@@ -47,6 +48,7 @@ router.post('/logout-all', authenticate, asyncHandler(logoutAll));
 // Profil: kendi bilgisini getir + parola değiştir (re-auth gövdede). JWT gerekli.
 router.get('/me', authenticate, asyncHandler(getMe));
 router.patch('/me', authenticate, asyncHandler(updateMe));
+router.patch('/workspace/brand', authenticate, asyncHandler(updateMyWorkspaceBrand));
 router.post('/change-password', authenticate, asyncHandler(changePassword));
 // 2FA / TOTP (#4): kurulum (QR) → etkinleştir (kod doğrula + yedek kodlar) → devre dışı (parola).
 router.post('/2fa/setup', authenticate, asyncHandler(setup2fa));

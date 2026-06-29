@@ -346,6 +346,8 @@ model User {
   phone       String? // kayıtta toplanan telefon (ops.; satış/iletişim)
   username    String?  @unique // profil handle (benzersiz, opsiyonel; PATCH /auth/me)
   bio         String? // kısa biyografi (profil; ≤160 karakter)
+  avatarUrl   String? // profil görseli (http(s) URL; ≤500). Boş → baş-harf rozeti.
+  notificationPrefs Json? // bildirim tercihleri {weeklyReport,anomalyAlerts,boostVerified,productUpdates}; null = ürün-güncelleme hariç hepsi açık
   role        Role       @default(CLIENT)
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)

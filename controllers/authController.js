@@ -217,9 +217,23 @@ export async function getMe(req, res) {
 
 const PROFILE_SELECT = {
   id: true, email: true, role: true, emailVerifiedAt: true, createdAt: true, workspaceId: true,
-  totpEnabled: true, name: true, phone: true, username: true, bio: true,
-  workspace: { select: { name: true, plan: true } },
+  totpEnabled: true, name: true, phone: true, username: true, bio: true, avatarUrl: true, notificationPrefs: true,
+  workspace: { select: { name: true, plan: true, brandName: true, brandLogoUrl: true } },
 };
+
+// Bildirim tercihi anahtarları (settings ekranındaki 4 toggle ile birebir). productUpdates
+// varsayılan KAPALI; diğerleri açık (mevcut e-posta davranışını korur). updateMe + sender gate kullanır.
+const NOTIF_KEYS = ['weeklyReport', 'anomalyAlerts', 'boostVerified', 'productUpdates'];
+
+/** http(s) URL doğrula + ≤500 kırp; boş → null. brandLogoUrl/avatarUrl ortak kuralı. */
+function normalizeImageUrl(raw, label) {
+  const v = raw == null ? '' : String(raw).trim();
+  if (!v) return null;
+  let ok = false;
+  try { const u = new URL(v); ok = u.protocol === 'http:' || u.protocol === 'https:'; } catch { ok = false; }
+  if (!ok) throw new AppError(`${label} geçerli bir http(s) URL olmalı.`, 400);
+  return v.slice(0, 500);
+}
 
 /**
  * PATCH /api/auth/me { name?, username?, bio? } — kendi profilini günceller.
@@ -257,6 +271,22 @@ export async function updateMe(req, res) {
     }
   }
 
+  if (body.avatarUrl !== undefined) {
+    data.avatarUrl = normalizeImageUrl(body.avatarUrl, 'Görsel adresi');
+  }
+  if (body.notificationPrefs !== undefined) {
+    const p = body.notificationPrefs;
+    if (p === null) {
+      data.notificationPrefs = null;
+    } else if (p && typeof p === 'object' && !Array.isArray(p)) {
+      const out = {};
+      for (const k of NOTIF_KEYS) out[k] = k === 'productUpdates' ? p[k] === true : p[k] !== false;
+      data.notificationPrefs = out;
+    } else {
+      throw new AppError('notificationPrefs bir nesne olmalı.', 400);
+    }
+  }
+
   if (!Object.keys(data).length) throw new AppError('Güncellenecek bir alan gönderilmedi.', 400);
 
   let user;
@@ -268,6 +298,29 @@ export async function updateMe(req, res) {
   }
   await recordAudit({ action: 'profile_update', userId, ip: req.ip, meta: { fields: Object.keys(data) } });
   res.status(200).json({ error: false, user });
+}
+
+/**
+ * PATCH /api/auth/workspace/brand { brandName?, brandLogoUrl? } — AGENCY planındaki
+ * kullanıcı kendi workspace'inin white-label markasını self-servis ayarlar (admin gerekmez).
+ * brandLogoUrl http(s) URL (dosya yükleme değil — kodtabanı brandLogoUrl URL desenini izler).
+ * Boş gönderim ilgili alanı temizler (null). AGENCY değilse 403.
+ */
+export async function updateMyWorkspaceBrand(req, res) {
+  const userId = req.user?.sub;
+  if (!userId) throw new AppError('Oturum geçersiz.', 401);
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { workspaceId: true } });
+  if (!me?.workspaceId) throw new AppError('Bağlı bir workspace bulunamadı.', 404);
+  const ws = await prisma.workspace.findUnique({ where: { id: me.workspaceId }, select: { plan: true } });
+  if (ws?.plan !== 'AGENCY') throw new AppError('White-label yalnızca AGENCY planında kullanılabilir.', 403, { code: 'PLAN_REQUIRED' });
+
+  const rawName = req.body?.brandName;
+  const brandName = rawName == null || String(rawName).trim() === '' ? null : String(rawName).trim().slice(0, 80);
+  const brandLogoUrl = normalizeImageUrl(req.body?.brandLogoUrl, 'Logo adresi');
+
+  await prisma.workspace.update({ where: { id: me.workspaceId }, data: { brandName, brandLogoUrl } });
+  await recordAudit({ action: 'workspace_brand_update', userId, workspaceId: me.workspaceId, ip: req.ip });
+  res.status(200).json({ error: false, brandName, brandLogoUrl });
 }
 
 /**

@@ -6953,7 +6953,7 @@ async function wireOverviewData(){
   const u = (me && me.user) || me || {};
   const who = byId('topWho');
   if (who){ who.innerHTML = '<b>'+esc(u.name||u.email||'Hesap')+'</b><span>'+esc([(u.workspace&&u.workspace.plan)||'', u.role||''].filter(Boolean).join(' · '))+'</span>'; }
-  const avEl = root.querySelector('#profileBtn .av'); if (avEl){ avEl.textContent = String(u.name||u.email||'?').trim().slice(0,2).toUpperCase(); }
+  const avEl = root.querySelector('#profileBtn .av'); if (avEl){ if(u.avatarUrl){ avEl.textContent=''; avEl.style.backgroundImage='url("'+String(u.avatarUrl).replace(/["')]/g,'')+'")'; avEl.style.backgroundSize='cover'; avEl.style.backgroundPosition='center'; } else { avEl.style.backgroundImage=''; avEl.textContent = String(u.name||u.email||'?').trim().slice(0,2).toUpperCase(); } }
   const esb=byId('emptyStart'); if(esb) esb.onclick=function(){ renderAddTenant(); };
   const pnt=byId('pfNewTenant'); if(pnt) pnt.onclick=function(){ renderAddTenant(); };
   if (!tenants.length){
@@ -8075,6 +8075,15 @@ function bindAccount(root, me){
     const bioCount = pf.querySelector('#bioCount');
     const updBio = function(){ if (bio && bioCount) bioCount.textContent = (160 - bio.value.length) + ' karakter kaldı'; };
     if (bio){ bio.value = user.bio || ''; bio.readOnly = false; bio.placeholder = 'Kısa biyografi (en fazla 160 karakter)'; bio.oninput = updBio; updBio(); }
+    // Avatar (profil görseli) — URL tabanlı (yükleme altyapısı yok; brandLogoUrl deseni). pavatar tıkla→URL gir.
+    let avatarState = user.avatarUrl || '';
+    const pav = pf.querySelector('.pavatar');
+    const paintAvatar = function(){ if(!pav) return; if(avatarState){ pav.style.backgroundImage='url("'+avatarState.replace(/["')]/g,'')+'")'; pav.style.backgroundSize='cover'; pav.style.backgroundPosition='center'; pav.classList.add('has-img'); } else { pav.style.backgroundImage=''; pav.classList.remove('has-img'); } };
+    paintAvatar();
+    if (pav && !pav.dataset.wired){ pav.dataset.wired='1'; pav.style.cursor='pointer'; pav.title='Profil görseli adresi (URL) ekle/değiştir';
+      pav.onclick = function(){ const v = prompt('Profil görseli adresi (http(s) URL); boş bırak = kaldır:', avatarState); if(v===null) return; avatarState = v.trim(); paintAvatar(); }; }
+    // Kapak foto cbtn'leri: depolama alanı yok → gizle (kozmetik; yanıltıcı ölü buton bırakma)
+    pf.querySelectorAll('.cover-btns .cbtn').forEach(function(b){ b.style.display='none'; });
     const delBtn = pf.querySelector('.btn-danger');
     if (delBtn && !delBtn.dataset.wired){ delBtn.dataset.wired='1'; delBtn.onclick = async function(){
       const pw = prompt('Hesabını kalıcı silmek için parolanı gir:'); if (!pw) return;
@@ -8089,8 +8098,9 @@ function bindAccount(root, me){
       const bo = bio ? bio.value.trim() : '';
       saveBtn.disabled = true;
       try {
-        const r = await api('/api/auth/me', { method:'PATCH', body:{ name: nm, username: un, bio: bo } });
-        if (r && r.user){ user.name = r.user.name; user.username = r.user.username; user.bio = r.user.bio; }
+        const r = await api('/api/auth/me', { method:'PATCH', body:{ name: nm, username: un, bio: bo, avatarUrl: avatarState } });
+        if (r && r.user){ user.name = r.user.name; user.username = r.user.username; user.bio = r.user.bio; user.avatarUrl = r.user.avatarUrl;
+          const tav=document.querySelector('#profileBtn .av'); if(tav){ if(user.avatarUrl){ tav.textContent=''; tav.style.backgroundImage='url("'+String(user.avatarUrl).replace(/["')]/g,'')+'")'; tav.style.backgroundSize='cover'; tav.style.backgroundPosition='center'; } else { tav.style.backgroundImage=''; tav.textContent=String(user.name||user.email||'?').trim().slice(0,2).toUpperCase(); } } }
         toast('Profil güncellendi.','ok');
       } catch(err){ toast(err.message,'error'); }
       finally { saveBtn.disabled = false; }
@@ -8101,6 +8111,7 @@ function bindAccount(root, me){
       if (inputs[1]) inputs[1].value = parts.slice(1).join(' ');
       if (inputs[2]) inputs[2].value = user.username||'';
       if (bio){ bio.value = user.bio||''; updBio(); }
+      avatarState = user.avatarUrl||''; paintAvatar();
     }; }
   }
   // ===== AYARLAR =====
@@ -8132,8 +8143,25 @@ function bindAccount(root, me){
       const lo = cards[3].querySelector('.btn'); if (lo) lo.onclick = function(){ document.getElementById('logoutAllBtn')?.click(); };
     }
   }
-  const bil = st.querySelector('.vis-sub[data-sub="bildirim"] .card');
-  if (bil && !bil.querySelector('.bil-note')) bil.insertAdjacentHTML('beforeend','<div class="note2 bil-note">Bu tercihler yakında kaydedilebilir olacak; şu an varsayılan (haftalık rapor + anomali + boost doğrulandı) e-postaları aktiftir.</div>');
+  const bilSub = st.querySelector('.vis-sub[data-sub="bildirim"]');
+  if (bilSub && !bilSub.dataset.wired){ bilSub.dataset.wired='1';
+    const prefs = (user.notificationPrefs && typeof user.notificationPrefs==='object') ? user.notificationPrefs : {};
+    const nkeys = ['weeklyReport','anomalyAlerts','boostVerified','productUpdates'];
+    const sws = bilSub.querySelectorAll('.switch[data-switch]');
+    const readState = function(){ const o={}; sws.forEach(function(sw,i){ if(nkeys[i]) o[nkeys[i]] = sw.classList.contains('on'); }); return o; };
+    sws.forEach(function(sw,i){
+      const k = nkeys[i]; if(!k) return;
+      const on = k==='productUpdates' ? (prefs[k]===true) : (prefs[k]!==false);
+      sw.classList.toggle('on', on);
+      sw.onclick = async function(){
+        sw.classList.toggle('on');
+        try { const r = await api('/api/auth/me',{ method:'PATCH', body:{ notificationPrefs: readState() } }); if(r&&r.user) user.notificationPrefs=r.user.notificationPrefs; toast('Bildirim tercihi kaydedildi.','ok'); }
+        catch(err){ sw.classList.toggle('on'); toast(err.message||'Kaydedilemedi','error'); }
+      };
+    });
+    const bilCard = bilSub.querySelector('.card');
+    if (bilCard && !bilCard.querySelector('.bil-note')) bilCard.insertAdjacentHTML('beforeend','<div class="note2 bil-note">Tercihler anında kaydedilir. "Haftalık rapor" kapalıysa pazartesi pilot e-postası sana gönderilmez.</div>');
+  }
   const ekipSub = st.querySelector('.vis-sub[data-sub="ekip"]');
   if (ekipSub && !ekipSub.dataset.wired){ ekipSub.dataset.wired='1';
     const cards = ekipSub.querySelectorAll('.card');
@@ -8149,9 +8177,27 @@ function bindAccount(root, me){
     }
     const wlCard = cards[1];
     if (wlCard){
-      const wlInput = wlCard.querySelector('input.input'); if (wlInput){ wlInput.value=''; wlInput.placeholder='Marka adı (yakında)'; wlInput.readOnly=true; }
-      const wlBtn = wlCard.querySelector('.btn-ink'); if (wlBtn) wlBtn.onclick = function(){ toast('White-label self-servis ayarı yakında.','info'); };
-      if (!wlCard.querySelector('.wl-note')) wlCard.insertAdjacentHTML('beforeend','<div class="note2 wl-note" style="margin-top:0">White-label marka ayarı yakında self-servis olacak.</div>');
+      const plan = user.workspace && user.workspace.plan;
+      const ws = user.workspace || {};
+      const isAgency = plan==='AGENCY';
+      const nameInput = wlCard.querySelector('input.input');
+      if (nameInput){ nameInput.value = ws.brandName || ''; nameInput.placeholder='Marka adı (boş = GEO SaaS)'; nameInput.readOnly = !isAgency; }
+      // "Logo yükle" butonunu logo URL girişine çevir (kodtabanı brandLogoUrl = http(s) URL deseni)
+      let logoInput = wlCard.querySelector('input.wl-logo');
+      const logoBtn = Array.prototype.find.call(wlCard.querySelectorAll('.btn'), function(b){ return /logo/i.test(b.textContent) && !b.classList.contains('btn-ink'); });
+      if (logoBtn && !logoInput){ logoInput = document.createElement('input'); logoInput.className='input wl-logo'; logoInput.placeholder='Logo görsel adresi (http(s) URL)'; logoBtn.replaceWith(logoInput); }
+      if (logoInput){ logoInput.value = ws.brandLogoUrl || ''; logoInput.readOnly = !isAgency; }
+      const wlBtn = wlCard.querySelector('.btn-ink');
+      if (wlBtn){
+        if (!isAgency){ wlBtn.onclick = function(){ toast('White-label yalnızca AGENCY planında. Planını yükselt.','info'); }; }
+        else { wlBtn.onclick = async function(){
+          wlBtn.disabled = true;
+          try { const r = await api('/api/auth/workspace/brand',{ method:'PATCH', body:{ brandName: nameInput?nameInput.value.trim():'', brandLogoUrl: logoInput?logoInput.value.trim():'' } });
+            if (r){ ws.brandName=r.brandName; ws.brandLogoUrl=r.brandLogoUrl; } toast('White-label markası kaydedildi.','ok'); }
+          catch(err){ toast(err.message||'Kaydedilemedi','error'); } finally { wlBtn.disabled = false; }
+        }; }
+      }
+      if (!isAgency && !wlCard.querySelector('.wl-note')) wlCard.insertAdjacentHTML('beforeend','<div class="note2 wl-note" style="margin-top:0">White-label marka ayarı AGENCY planında self-servis aktiftir.</div>');
     }
   }
 }
