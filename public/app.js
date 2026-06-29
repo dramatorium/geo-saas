@@ -8274,6 +8274,27 @@ async function runCrawl(tid){
   try { await api('/api/v1/insights/'+encodeURIComponent(tid)+'/technical-crawl/run',{method:'POST'}); toast('Teknik tarama tamamlandı.','ok'); bindSeo(view(), tid); }
   catch(err){ toast(err.message||'Tarama başarısız.','error'); }
 }
+// AI atıf taramasını yeniden çalıştır → POST /tenants/:id/scan (kota-korumalı, async).
+// Sonuç worker'da üretilir → /dashboard/portfolio'da lastScanAt değişene kadar yokla, sonra paneli yenile.
+async function runScan(tid, btn){
+  const restore = function(){ if(btn){ btn.disabled=false; btn.innerHTML = btn.dataset.scanOld || btn.innerHTML; } };
+  const tenantOf = function(p){ return (p && Array.isArray(p.tenants) ? p.tenants : []).find(function(x){ return x.id===tid || x.slug===tid; }); };
+  if (btn){ btn.dataset.scanOld = btn.innerHTML; btn.disabled=true; btn.textContent='Tarama başladı…'; }
+  let beforeAt = null;
+  try { const p = await api('/api/dashboard/portfolio'); const t = tenantOf(p); beforeAt = t && t.lastScanAt; } catch {}
+  try {
+    await api('/api/tenants/'+encodeURIComponent(tid)+'/scan', { method:'POST' });
+    toast('AI taraması başladı — 6 motorda ölçülüyor (~1-2 dk).','ok');
+    let tries = 0;
+    const tick = async function(){
+      tries += 1;
+      try { const p = await api('/api/dashboard/portfolio'); const t = tenantOf(p); if (t && t.lastScanAt && t.lastScanAt !== beforeAt){ toast('AI taraması tamamlandı — skor güncellendi.','ok'); restore(); wireOverviewData(); return; } } catch {}
+      if (tries < 24) setTimeout(tick, 8000);
+      else { restore(); toast('Tarama hâlâ sürüyor olabilir — panele döndüğünde sonuç görünür.','info'); }
+    };
+    setTimeout(tick, 8000);
+  } catch(err){ toast(err.message || 'Tarama başlatılamadı (kota dolmuş olabilir).','error'); restore(); }
+}
 // Panel aksiyon butonlarını (metin-eşleşmeli) gerçek uçlara bağla. .onclick → tenant-switch'te tid güncellenir.
 function wirePanelActions(root, tid){
   root.querySelectorAll('.screen .btn, .screen button').forEach(function(b){
@@ -8282,6 +8303,7 @@ function wirePanelActions(root, tid){
     else if (t.indexOf('Search Console bağla')>=0) b.onclick = function(){ connectGsc(tid); };
     else if (t.indexOf('Grounded taslak üret')>=0 || t.indexOf('Toplu taslak')>=0 || t.indexOf('İçerik üret')>=0) b.onclick = function(){ generateDrafts(tid); };
     else if (t.indexOf('Yeniden tara')>=0) b.onclick = function(){ runCrawl(tid); };
+    else if (t.indexOf('Yeni Tarama')>=0){ const btn=b; b.onclick = function(){ runScan(tid, btn); }; }
     else if (t.indexOf('Rakip ekle')>=0) b.onclick = function(){ toast('Rakipler onboarding sırasında otomatik keşfedilir; panelden tekil rakip ekleme yakında.','info'); };
   });
 }
