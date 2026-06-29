@@ -14,7 +14,8 @@ const appjs = readFileSync(path.join(root, 'public/app.js'), 'utf8');
 const appHtml = readFileSync(path.join(root, 'public/app.html'), 'utf8');
 
 test('app.js: kritik render/yardımcı fonksiyonları tanımlı', () => {
-  for (const fn of ['renderDashboard', 'renderProfile', 'renderTenant', 'renderAdmin', 'renderAcceptInvite', 'portfolioCard', 'proofLoopWidget', 'engineTrendsPanel', 'sparkline', 'anomalyBanner']) {
+  // renderAdmin → adminScreenHtml: admin ekranı 2026-06-29 yeni tasarıma port edildi (legacy renderAdmin silindi).
+  for (const fn of ['renderDashboard', 'renderProfile', 'renderTenant', 'adminScreenHtml', 'renderAcceptInvite', 'portfolioCard', 'proofLoopWidget', 'engineTrendsPanel', 'sparkline', 'anomalyBanner']) {
     assert.match(appjs, new RegExp(`function ${fn}\\b`), `${fn} tanımlı olmalı`);
   }
 });
