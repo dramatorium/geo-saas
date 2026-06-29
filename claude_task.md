@@ -485,7 +485,10 @@ Kullanıcı: **"sadece frontend'i bitirmemiz lazım."** → Yorum: ekranlar zate
 
 ### 17.6 COMMIT ZİNCİRİ (oturum): `82ac63f`(B-1)→visibility(`cd06465`/`aeeea7a`)→`b3ac8d7`(B-3)→`2328c80`(B-4 seo)→`c13f1db`(B-5 content)→`57e3fec`(B-6 setup)→`eae7bc1`(B-7 account)→`f6c16e1`(B-8 billing)→`16f65c8`(deep-link)→`7110726`(sinyal kartı)→incele:`3955132`/`3f4032c`/`20fa2f3`/`01f3afc`/`b0668ad`/`4803300`(scan)/`d9d5153`/`0dfbeb7`/`6690e66`→`9f4f557`(/kpis)→`fa2bc42`(sparkline series)→`c14ada1`(/notifications)→`6aa58af`(profil dropdown). **813 test yeşil sabit.**
 
-**SIRADAKİ:** panel işlevsel tamam → ya kalan-minör (17.5) ya da §7 **ticari pilot verdict** (asıl darboğaz, gecikti). [[geo-saas-panel-placeholder-reset]]
+### İNCELEME TURU 4 (2026-06-29, `57fcdd7`) — denetim ajanı: sahte veri + ölü buton temizliği
+General-purpose ajan (grep-doğrulamalı, app.js 8330 satır) 28 bulgu çıkardı; 14 yüksek-güvenli düzeltildi. **CLASS A:** `.tn-name`×6→aktif domain · uydurma Northwind nudge kaldırıldı · `actDelta`→gerçek delta, `gTarget` %45 gizlendi · Kanıtlanmış-Lift özeti gerçek before/after · portföy "5 site"→gerçek sayı · footer "prototip değildir"→"© 2026 Okami" · **happy-path tuzağı: timeline yoksa sahte statik grafik gizlenir** · boş-workspace sahte bildirimler temizlenir. **CLASS B:** `hambBtn` mobil drawer bağlandı · `kbarOpen` ⌘K + "Tara" hızlı-tarama kartı kaldırıldı · footer Profil/Ayarlar→data-screen · Destek/Geri-bildirim→`mailto:info@ogreweb.com` · ölü `seeall`'lar JS-sweep ile kaldırıldı. **CLASS C:** overview grafik seg + footer data-state seg kaldırıldı. **DEFER (backend-yok, product kararı):** ayarlar bildirim toggle'ları · profil/white-label upload affordance'ları · ~20 footer pazarlama placeholder. 833 test yeşil. **DERS pekişti: kabuk testi sahte-statik + ölü-buton yakalamaz → kod-seviyesi denetim ajanı + ID-yazım çapraz-referansı.**
+
+**SIRADAKİ:** panel işlevsel tamam → ya kalan-minör (17.5 + bu turun DEFER kalemleri) ya da §7 **ticari pilot verdict** (asıl darboğaz, gecikti). [[geo-saas-panel-placeholder-reset]]
 
 ---
 
