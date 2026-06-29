@@ -110,6 +110,30 @@ export function interleave(lists) {
 }
 
 /**
+ * Yeni üretilen sorgulara, ölçüm penceresi açık boost'ların hedef sorgularını
+ * EKLER (normalize-dedup; yeni sorgular önce, aktif-boost sorguları sonra).
+ *
+ * NEDEN: regeneration eski sorguları düşürünce, o sorgularla deploy edilmiş
+ * boost'un "sonra" taraması hiç oluşmaz → measureBoostImpact daima `pending` →
+ * proof döngüsü hiç kapanmaz. (Lagant Yapı self-pilotunda Boost 1, 19 Haz manuel
+ * regenerasyonunda kayboldu → 17 gün ölçülemeden pending kaldı.) Aktif boost
+ * sorgularını koruyarak deploy→7g before/after ölçümü mümkün kalır. Benchmark
+ * adilliği bozulmaz: boost targetQueries de bu üreteçten gelmiş, marka-nötr.
+ */
+export function mergeActiveBoostQueries(generatedQueries, activeBoostQueries = []) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of [...(generatedQueries || []), ...(activeBoostQueries || [])]) {
+    const text = String(raw || '').replace(/\s+/g, ' ').trim();
+    const key = text.toLocaleLowerCase('tr');
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+  }
+  return out;
+}
+
+/**
  * Bir tenant için marka-nötr Türkçe sorgular üretir (LLM). Başarısız/boş -> [].
  * @param {{id?:string, name?:string, url?:string, businessType?:string, industryKeywords?:string[]}} tenant
  * @returns {Promise<string[]>}
@@ -152,7 +176,7 @@ export async function generateTrackedQueries(tenant) {
  * backfill yazılır. Etiketler Tenant.queryFunnelMap'te kalıcıdır.
  * @returns {Promise<string[]>} kullanılacak sorgular (yeni üretilen ya da mevcut)
  */
-export async function refreshTenantTrackedQueries(tenantId, { force = false } = {}) {
+export async function refreshTenantTrackedQueries(tenantId, { force = false, generate = generateTrackedQueries } = {}) {
   try {
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) return [];
@@ -167,15 +191,28 @@ export async function refreshTenantTrackedQueries(tenantId, { force = false } = 
       }
       return tenant.trackedQueries;
     }
-    const queries = await generateTrackedQueries(tenant);
-    if (queries.length) {
+    const generated = await generate(tenant);
+    if (generated.length) {
+      // Ölçüm penceresi açık (DEPLOYED, henüz doğrulanmamış) boost'ların hedef
+      // sorgularını koru → regenerasyon proof döngüsünü kırmasın (boost deploy→7g
+      // before/after ölçülebilir kalır; bkz. mergeActiveBoostQueries). En yeni 3
+      // ile sınırlı (trackedQueries şişmesin); VERIFIED boost'lar düşer (ölçüm bitti).
+      const activeBoosts = await prisma.boostRun.findMany({
+        where: { tenantId, status: 'DEPLOYED', verifiedAt: null },
+        orderBy: { deployedAt: 'desc' },
+        take: 3,
+        select: { targetQueries: true },
+      });
+      const activeQueries = activeBoosts.flatMap((b) => (Array.isArray(b.targetQueries) ? b.targetQueries : []));
+      const queries = mergeActiveBoostQueries(generated, activeQueries);
       const { map: queryFunnelMap } = await classifyQueriesFunnel(queries, funnelOpts);
       await prisma.tenant.update({
         where: { id: tenantId },
         data: { trackedQueries: queries, queryFunnelMap },
       });
+      return queries;
     }
-    return queries;
+    return generated;
   } catch (err) {
     logger.warn('[citation] trackedQueries refresh atlandı (degrade)', {
       tenantId, error: err.message,
@@ -190,4 +227,5 @@ export default {
   parseQueries,
   sanitizeQueries,
   interleave,
+  mergeActiveBoostQueries,
 };

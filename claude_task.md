@@ -484,3 +484,31 @@ Kullanıcı: **"sadece frontend'i bitirmemiz lazım."** → Yorum: ekranlar zate
 ### 17.6 COMMIT ZİNCİRİ (oturum): `82ac63f`(B-1)→visibility(`cd06465`/`aeeea7a`)→`b3ac8d7`(B-3)→`2328c80`(B-4 seo)→`c13f1db`(B-5 content)→`57e3fec`(B-6 setup)→`eae7bc1`(B-7 account)→`f6c16e1`(B-8 billing)→`16f65c8`(deep-link)→`7110726`(sinyal kartı)→incele:`3955132`/`3f4032c`/`20fa2f3`/`01f3afc`/`b0668ad`/`4803300`(scan)/`d9d5153`/`0dfbeb7`/`6690e66`→`9f4f557`(/kpis)→`fa2bc42`(sparkline series)→`c14ada1`(/notifications)→`6aa58af`(profil dropdown). **813 test yeşil sabit.**
 
 **SIRADAKİ:** panel işlevsel tamam → ya kalan-minör (17.5) ya da §7 **ticari pilot verdict** (asıl darboğaz, gecikti). [[geo-saas-panel-placeholder-reset]]
+
+---
+
+## 18) 2026-06-29 — TİCARİ PİLOT VERDICT incelemesi + BOOST PROOF-DÖNGÜSÜ query-drift FİX
+
+**Bağlam:** Kullanıcı **"pilot gerçek"** dedi → §7 ticari self-pilot verdict'i incelendi (read-only VPS sorgusu, hiçbir şey yazılmadan). **Pilot artık GERÇEK:** Lagant Yapı (lagantyapi.com, Rize, boyacı) — devir notlarındaki "self-test/demo, gerçek müşteri yok" GÜNCEL DEĞİL.
+
+### 18.1 PİLOT DURUMU (read-only okuma — tenant `cmqb88huy…`, ws `cmqb87ay2`)
+- **2 DEPLOYED boost** (ikisi de Lagant Yapı):
+  - **Boost 1 `cmqb89c90`** (deploy 12 Haz): verdict=**pending**, "hedef sorgular sonraki taramada ölçülemedi"; `impact.queries` hepsi `measured:false`.
+  - **Boost 2 `cmqn1941j`** (deploy 28 Haz): `impact:null` (7g dolmadı → ~**5 Tem**), baseline=30, dağıtım doğrulandı (JSON-LD Rank Math birleşik + /llms.txt güncel).
+- **Ham skor "düşüş" SAHTE — motor-seti tuzağı BİREBİR TEKRAR** (memory `…engine-set-comparability`): 12-14 Haz **4 motor** (gemini/openai/perplexity/ai_overview) skor 32/38 → 17 Haz'dan beri **8 motor** (grok/claude/copilot/ai_mode eklendi) skor 30/31. Ham %38→%31 yanılsama. **Elma-elma (ortak 4 motor): 31.8 → 46.8 (+15 puan, ~%47 göreli)** — `boostVerifier` `engineCoverage` doğru yakalamış (`engineSetChanged:true`, rollback önermiyor). Ekrandaki **%34 / +3.45%** = 8-motor kıyaslanabilir bant (21→28 Haz). → merkezi hipotez (GEO uplift) **ilk kez pozitif sinyal**, ama henüz VERIFIED DEĞİL.
+
+### 18.2 KÖK NEDEN — query-drift proof döngüsünü kırıyor
+- CitationMetric'ler `tenant.trackedQueries` ile taranır; `measureBoostImpact`→`perQueryVisibility` boost'un `targetQueries`'ini afterMetric'in `selfMentions.runs[].query`'sinde arar → eşleşme yoksa `measured:false`.
+- **queryVersions kanıtı:** 19 Haz 23:19 `queryController.regenerateQueries` (force:true) trackedQueries'i yeniledi → Boost 1'in 5 eski sorgusu `queryVersions`'a arşivlendi → bugünkü taramada **0/5 eşleşiyor** → sonsuza dek pending. Boost 2 (yeni set) **5/5 eşleşiyor** → 5 Tem'de ölçülebilir AMA o tarihe dek regen olmazsa.
+
+### 18.3 FİX (commit + push + CI-deploy)
+- `services/citation/queryGenerator.js`: saf **`mergeActiveBoostQueries(generated, activeBoostQueries)`** (normalize-dedup, yeni önce) + `refreshTenantTrackedQueries` yeni üretince ölçüm-penceresi-açık (`status:'DEPLOYED', verifiedAt:null`, en yeni 3) boost `targetQueries`'ini KORUR → before/after ölçülebilir kalır; VERIFIED düşer (şişme yok). `generate` DI (test). **Manuel `saveQueries`/`restoreQueries` dokunulmadı** (kullanıcının bilinçli eylemi).
+- **TDD** `test/unit/boost-query-preservation.test.js` (5 test: saf merge + fakePrisma entegrasyon). **813→818 yeşil**, node --check OK.
+- **Etki:** Boost 2 artık 5 Tem'e dek regen olsa bile korunur → ilk temiz VERIFIED verdict garanti yolda. Boost 1 kaçtı (kabul — 17g taranmadı; kurtarmak 10-sorgu tarama + karmaşıklık getirir).
+
+### 18.4 KALAN / SIRADAKİ
+- **~5 Tem:** Boost 2 `measureBoostImpact` → ilk temiz before/after verdict (baseline 30). Pozitifse → #13 paylaşılabilir rapor → ajans outreach; düz/negatifse merkezi hipotez konuşuyordur (öğrenmek değerli).
+- Opsiyonel: `measureBoostImpact`'e "superseded" terminal durumu (targetQueries `queryVersions`'da arşivliyse → `pending` yerine dürüst "sorgu seti değişti, ölçülemez").
+- **Memory [[geo-saas-pilot-reality]] güncellenecek** (pilot artık gerçek + verdict ~5 Tem + query-drift fix).
+
+[[geo-saas-pilot-reality]] · [[geo-saas-citation-engine-set-comparability]]
