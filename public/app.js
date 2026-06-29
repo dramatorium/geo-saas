@@ -7298,6 +7298,14 @@ function renderOverview(){
 // Deep-link hedef ekranı: route() bir panel URL'ine (/profil, /billing…) geldiğinde set edilir,
 // wireOverview render sonrası bu ekrana geçer (null = varsayılan overview).
 let pendingPanelScreen = null;
+// Dropdown'dan seçilen aktif tenant (null = ilk skorlu tenant). wireOverviewData buna göre primary seçer.
+let selectedTenantId = null;
+// schema.org businessType → okunur TR sektör etiketi (dropdown + portföy).
+function sectorLabelTR(bt){
+  const m = { ProfessionalService:'Profesyonel hizmet', HomeAndConstructionBusiness:'Yapı & inşaat', Dentist:'Diş hekimi', Physician:'Doktor', MedicalBusiness:'Sağlık', Hospital:'Hastane', Florist:'Çiçekçi', Store:'Mağaza', Restaurant:'Restoran', LocalBusiness:'Yerel işletme', Organization:'İşletme', LegalService:'Hukuk', FinancialService:'Finans', RealEstateAgent:'Emlak', AutomotiveBusiness:'Otomotiv', AutoRepair:'Oto servis', BeautySalon:'Güzellik salonu', HealthAndBeautyBusiness:'Sağlık & güzellik', EducationalOrganization:'Eğitim', School:'Okul', Hotel:'Otel', LodgingBusiness:'Konaklama', TravelAgency:'Seyahat', SoftwareApplication:'Yazılım', WebSite:'Web sitesi', Corporation:'Şirket' };
+  const k = String(bt||'').trim();
+  return m[k] || k || 'İşletme';
+}
 function wireOverview(){
   const pb=document.getElementById('profileBtn'), pm=document.getElementById('pmenu');
   if(pb&&pm){ pb.addEventListener('click',e=>{ e.stopPropagation(); pm.classList.toggle('open'); }); document.addEventListener('click',()=>pm.classList.remove('open')); }
@@ -7311,9 +7319,20 @@ function wireOverview(){
     r.querySelectorAll('.nav a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===key); });
     window.scrollTo(0,0);
   }
-  view().querySelectorAll('[data-screen]').forEach(function(el){
-    el.addEventListener('click', function(e){ e.preventDefault(); ovSwitch(el.getAttribute('data-screen')); var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open'); var drx=document.getElementById('drawer'); if(drx) drx.classList.remove('open'); });
-  });
+  // Event delegation: dinamik (bind sonrası) eklenen [data-screen] linkleri de çalışsın
+  // (portföy "Aç →", "Tümü →", kart-içi "seeall" vb. bind'lerden sonra oluşuyor).
+  // view() kalıcı → delegation'ı bir kez bağla (renderOverview tekrar çalışırsa çift bağlama olmasın).
+  const _v = view();
+  if (!_v.dataset.ovDelegated){
+    _v.dataset.ovDelegated = '1';
+    _v.addEventListener('click', function(e){
+      const el = e.target.closest ? e.target.closest('[data-screen]') : null;
+      if (!el || !_v.contains(el)) return;
+      e.preventDefault(); ovSwitch(el.getAttribute('data-screen'));
+      var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open');
+      var drx=document.getElementById('drawer'); if(drx) drx.classList.remove('open');
+    });
+  }
   view().querySelectorAll('[data-seg]').forEach(function(seg){
     seg.querySelectorAll('button').forEach(function(b){ b.addEventListener('click', function(){ seg.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); }); });
   });
@@ -7338,7 +7357,8 @@ async function wireOverviewData(){
     const se=byId('ovSubEmpty'); if(se) se.hidden=false;
     return;
   }
-  const primary = tenants.find(t=>typeof t.score==='number') || tenants[0];
+  const primary = (selectedTenantId && tenants.find(function(t){ return t.id===selectedTenantId || t.slug===selectedTenantId; }))
+    || tenants.find(t=>typeof t.score==='number') || tenants[0];
   const dom = domainLabel(primary.url) || primary.name || 'site';
   setTxt('tnGreet', dom); setTxt('tnPill', dom);
   const score = Math.round(Math.max(0, Math.min(100, Number(primary.score)||0)));
@@ -7354,11 +7374,17 @@ async function wireOverviewData(){
   if (dd){
     const head = dd.querySelector('.dd-h');
     const add = dd.querySelector('.tadd');
-    const rows = tenants.map(function(t){ const d=domainLabel(t.url)||t.name||'?'; const ini=String(t.name||d).slice(0,2).toUpperCase(); const sc=Math.round(Number(t.score)||0); return '<div class="trow"><span class="tg">'+esc(ini)+'</span><div class="tn"><b>'+esc(d)+'</b><span>'+esc(t.businessType||t.city||'')+'</span></div><span class="ts">%'+sc+'</span></div>'; }).join('');
+    const curId = primary.slug || primary.id;
+    const rows = tenants.map(function(t){ const d=domainLabel(t.url)||t.name||'?'; const ini=String(t.name||d).slice(0,2).toUpperCase(); const sc=Math.round(Number(t.score)||0); const cur=((t.slug||t.id)===curId); return '<div class="trow'+(cur?' on':'')+'" data-tid="'+esc(t.slug||t.id)+'"><span class="tg">'+esc(ini)+'</span><div class="tn"><b>'+esc(d)+'</b><span>'+esc(sectorLabelTR(t.businessType)||t.city||'')+'</span></div><span class="ts"'+(cur?' style="color:var(--accent)"':'')+'>%'+sc+'</span></div>'; }).join('');
     dd.innerHTML = (head?head.outerHTML:'') + rows + (add?add.outerHTML:'');
+    // tenant satırına tıkla → aktif tenant değiştir + paneli o tenant için yeniden yükle
+    dd.querySelectorAll('.trow[data-tid]').forEach(function(row){
+      row.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.remove('open'); const id=row.getAttribute('data-tid'); if(id && id!==curId){ selectedTenantId=id; wireOverviewData(); } });
+    });
   }
   const tb = byId('tenantBtn');
-  if (tb && dd){ tb.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.toggle('open'); }); document.addEventListener('click', function(){ dd.classList.remove('open'); }); }
+  // bir kez bağla (tenant-switch wireOverviewData'yı yeniden çalıştırır → listener birikmesin)
+  if (tb && dd && !tb.dataset.wired){ tb.dataset.wired='1'; tb.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.toggle('open'); }); document.addEventListener('click', function(){ const d=byId('tenantDD'); if(d) d.classList.remove('open'); }); }
   const kp=byId('kpiPrompt'); if(kp) kp.textContent='—';
   const ka=byId('kpiAtif'); if(ka) ka.textContent='—';
   const kg=byId('kpiGap'); if(kg){ const num=kg.closest('.num'); if(num) num.textContent='—'; }
@@ -7735,7 +7761,7 @@ function bindPortfolio(root, tenants){
       const al = t.hasAlert ? '<span class="badge warn" style="padding:2px 8px"><span class="pt"></span>!</span>' : '<span style="color:var(--faint)">—</span>';
       const dep = t.deployNeeded ? '<span class="badge no"><span class="pt"></span>Beklemede</span>' : '<span class="badge ok"><span class="pt"></span>Canlı</span>';
       const last = t.lastScanAt ? dateTR(t.lastScanAt) : '—';
-      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(t.businessType||'')+'</span></div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td><span class="seeall" data-screen="overview">Aç →</span></td></tr>';
+      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span></div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td><span class="seeall" data-screen="overview">Aç →</span></td></tr>';
     }).join('');
   }
 }
