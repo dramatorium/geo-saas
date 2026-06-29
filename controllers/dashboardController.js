@@ -217,4 +217,20 @@ export async function getNotifications(req, res) {
   res.status(200).json({ error: false, notifications, unread: notifications.length });
 }
 
+/**
+ * POST /api/dashboard/notifications/read — kullanıcının görebildiği (getNotifications
+ * ile AYNI kapsam: ADMIN tümü / CLIENT kendi workspace'i) çözülmemiş AnomalyLog'ları
+ * resolved=true yapar ("zil → tümünü okundu işaretle"). "Okundu" = uyarıyı kapat;
+ * sorun sürerse bir sonraki anomali taraması YENİ kayıt üretir (tekrar görünür).
+ * Çapraz-workspace izolasyon: yalnız kullanıcının tenant'larına dokunur.
+ */
+export async function markNotificationsRead(req, res) {
+  const where = req.user?.role === 'ADMIN' ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
+  const tenants = await prisma.tenant.findMany({ where, select: { id: true } });
+  const ids = tenants.map((t) => t.id);
+  if (!ids.length) return res.status(200).json({ error: false, updated: 0 });
+  const r = await prisma.anomalyLog.updateMany({ where: { tenantId: { in: ids }, resolved: false }, data: { resolved: true } });
+  res.status(200).json({ error: false, updated: r.count });
+}
+
 export default { overview, tenantDashboard, operations, getPortfolio, getNotifications };

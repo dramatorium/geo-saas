@@ -7347,6 +7347,15 @@ async function loadNotifications(){
     ? list.map(function(n){ const c = n.tone==='neg'?'var(--neg)':n.tone==='warn'?'var(--warn)':n.tone==='pos'?'var(--pos)':'var(--accent)'; return '<div class="notif"><span class="nd" style="background:'+c+'"></span><div class="nx"><b>'+esc(n.title||'Uyarı')+'</b><span>'+esc([n.tenant, n.at?dateTR(n.at):''].filter(Boolean).join(' · '))+'</span></div></div>'; }).join('')
     : '<div class="notif"><div class="nx"><span style="color:var(--faint)">Yeni bildirim yok.</span></div></div>';
   dd.innerHTML = (head?head.outerHTML:'') + rows;
+  // "Tümünü okundu işaretle" → POST /notifications/read (head outerHTML tekrar basıldığı
+  // için listener her render'da yeniden bağlanır). Boşsa no-op.
+  const mark = dd.querySelector('.dd-h span');
+  if (mark) mark.onclick = async function(e){
+    e.stopPropagation();
+    if (!list.length) return;
+    try { await api('/api/dashboard/notifications/read', { method:'POST' }); toast('Tümü okundu işaretlendi.','ok'); await loadNotifications(); }
+    catch(err){ toast(err.message,'error'); }
+  };
 }
 // schema.org businessType → okunur TR sektör etiketi (dropdown + portföy).
 function sectorLabelTR(bt){
