@@ -8295,7 +8295,12 @@ function adminScreenHtml(){
           <div class="card"><div class="card-h"><div><div class="t">Veri Sağlığı</div><div class="s">Retention/sweep birikimi + tutarlılık sinyalleri</div></div></div><div id="admHealth"></div></div>
           <div class="card"><div class="card-h"><div><div class="t">🔬 Teknik-bazlı A/B etki (GEO)</div><div class="s">Hangi içerik tekniği AI görünürlüğünü en çok artırdı — portföy kanıtı</div></div></div><div id="admTech"></div></div>
         </div>
-        <div class="vis-sub" data-sub="workspace" hidden><div class="card"><div class="note2" style="margin-top:0">Workspace &amp; Kullanıcı bölümü sıradaki turda eklenecek.</div></div></div>
+        <div class="vis-sub" data-sub="workspace" hidden>
+          <div id="admDupWrap"></div>
+          <div class="card"><div class="card-h"><div><div class="t">Workspace'ler</div><div class="s">Plan değişikliği + white-label rapor markası</div></div></div><div id="admWs">${spinner('Yükleniyor…')}</div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Kullanıcılar</div><div class="s">Son kayıtlar ve roller · ADMIN silebilir</div></div></div><div id="admUsers"></div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Tenant listesi</div><div class="s">Son eklenen siteler ve son skor</div></div></div><div id="admTenants"></div></div>
+        </div>
         <div class="vis-sub" data-sub="operasyon" hidden><div class="card"><div class="note2" style="margin-top:0">Operasyon (job · ödeme · tarama · DLQ · kullanım) sonraki turda.</div></div></div>
         <div class="vis-sub" data-sub="guvenlik" hidden><div class="card"><div class="note2" style="margin-top:0">Denetim izi (audit log) sonraki turda.</div></div></div>
       </div>
@@ -8328,6 +8333,88 @@ function admTechHtml(ti){
     + techs.map(function(t){ const v = vb[t.verdict] || vb.insufficient; const lc = t.marginalLift > 0 ? 'var(--pos)' : t.marginalLift < 0 ? 'var(--neg)' : 'var(--sub)'; return '<tr style="border-top:1px solid var(--hair)"><td style="padding:6px 8px 6px 0">'+esc(t.label)+'</td><td style="padding:6px 8px"><span style="font-size:11px;color:'+v[1]+'">'+v[0]+'</span></td><td style="padding:6px 8px;text-align:right;color:'+lc+'">'+(t.marginalLift == null ? '—' : esc(sign(t.marginalLift))+' p')+'</td><td style="padding:6px 0;text-align:right;color:var(--sub)">'+esc(t.withCount)+' / '+esc(t.withoutCount)+'</td></tr>'; }).join('')
     + '</tbody></table></div>'+(ti.note ? '<div class="note2" style="margin-top:8px">'+esc(ti.note)+'</div>' : '');
 }
+// TUR-2: Workspace & Kullanıcı sekmesi yardımcıları (yeni tasarım).
+function admWsHtml(workspaces){
+  workspaces = Array.isArray(workspaces) ? workspaces : [];
+  if (!workspaces.length) return '<div class="note2" style="margin-top:0">Workspace yok.</div>';
+  const inp = 'background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:7px 10px;font-size:12px;color:var(--ink)';
+  const btn = 'border:1px solid var(--rule);background:var(--card);color:var(--ink);font-size:12px';
+  return '<div style="display:flex;flex-direction:column;gap:12px">'
+    + workspaces.map(function(ws){
+      const c = ws._count || {};
+      const opts = ['FREE','PRO','AGENCY'].map(function(p){ return '<option value="'+p+'"'+(ws.plan===p?' selected':'')+'>'+p+'</option>'; }).join('');
+      return '<div style="border:1px solid var(--hair);border-radius:12px;padding:14px">'
+        + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div style="min-width:0"><div style="font-weight:600">'+esc(ws.name||'—')+'</div><div class="tiny" style="color:var(--faint);font-family:monospace;word-break:break-all">'+esc(ws.id)+'</div></div>'
+        + '<div style="text-align:right;flex-shrink:0"><div style="font-size:17px;font-weight:700">'+esc(ws.plan)+'</div><div class="tiny" style="color:var(--accent)">'+esc(c.usageEvents||0)+' kullanım</div></div></div>'
+        + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px">'
+        + '<div style="background:var(--inset);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--sub)">'+esc(c.users||0)+' kullanıcı</div>'
+        + '<div style="background:var(--inset);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--sub)">'+esc(c.tenants||0)+' tenant</div>'
+        + '<div style="background:var(--inset);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--sub)">'+esc(c.payments||0)+' ödeme</div></div>'
+        + '<form data-admin-plan-form data-workspace-id="'+esc(ws.id)+'" style="display:flex;gap:8px;margin-top:12px"><select name="plan" style="'+inp+'">'+opts+'</select><button class="btn" type="submit" style="'+btn+'">Planı güncelle</button></form>'
+        + '<form data-admin-brand-form data-workspace-id="'+esc(ws.id)+'" style="display:grid;gap:8px;margin-top:8px"><div class="tiny" style="color:var(--faint)">White-label rapor markası — paylaşılabilir raporda görünür</div>'
+        + '<input name="brandName" value="'+esc(ws.brandName||'')+'" maxlength="80" placeholder="Marka adı (boş = GEO SaaS)" style="'+inp+'">'
+        + '<input name="brandLogoUrl" value="'+esc(ws.brandLogoUrl||'')+'" maxlength="500" placeholder="Logo URL (https://...)" style="'+inp+'">'
+        + '<button class="btn" type="submit" style="'+btn+';justify-self:start;padding:7px 14px">Markayı kaydet</button></form></div>';
+    }).join('') + '</div>';
+}
+function admUsersHtml(users, selfId){
+  users = Array.isArray(users) ? users : [];
+  if (!users.length) return '<div class="note2" style="margin-top:0">Kullanıcı yok.</div>';
+  return '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">Kullanıcı</th><th style="padding:6px 8px">Rol</th><th style="padding:6px 8px">Workspace</th><th style="padding:6px 8px">Doğrulama</th><th style="padding:6px 0;text-align:right">İşlem</th></tr></thead><tbody>'
+    + users.map(function(u){
+      const roleC = u.role==='ADMIN' ? 'var(--warn)' : 'var(--accent)';
+      const action = u.id===selfId ? '<span class="tiny" style="color:var(--faint)">siz</span>' : '<button data-user-delete="'+esc(u.id)+'" data-user-email="'+esc(u.email)+'" class="btn" style="font-size:11px;color:var(--neg);border:1px solid var(--rule);background:var(--card)">Sil</button>';
+      return '<tr style="border-top:1px solid var(--hair)"><td style="padding:7px 8px 7px 0"><div style="white-space:nowrap">'+esc(u.email)+'</div><div class="tiny" style="color:var(--faint);font-family:monospace">'+esc(u.id)+'</div></td>'
+        + '<td style="padding:7px 8px"><span style="font-size:11px;color:'+roleC+'">'+esc(u.role)+'</span></td>'
+        + '<td style="padding:7px 8px;color:var(--sub);white-space:nowrap">'+esc((u.workspace&&u.workspace.name)||'—')+'</td>'
+        + '<td style="padding:7px 8px;color:var(--sub);white-space:nowrap">'+(u.emailVerifiedAt?dateTR(u.emailVerifiedAt):'Bekliyor')+'</td>'
+        + '<td style="padding:7px 0;text-align:right;white-space:nowrap">'+action+'</td></tr>';
+    }).join('') + '</tbody></table></div>';
+}
+function admTenantsHtml(tenants){
+  tenants = Array.isArray(tenants) ? tenants : [];
+  if (!tenants.length) return '<div class="note2" style="margin-top:0">Tenant yok.</div>';
+  return '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">Tenant</th><th style="padding:6px 8px">Workspace</th><th style="padding:6px 8px">Sektör</th><th style="padding:6px 8px">Skor</th><th style="padding:6px 0">Durum</th></tr></thead><tbody>'
+    + tenants.map(function(t){
+      const sektor = esc(t.sector || t.businessType || '—') + (t.city ? ' · '+esc(t.city) : '');
+      const skor = t.latestMetric ? (pct(t.latestMetric.score)+' · '+dateShortTR(t.latestMetric.scannedAt)) : '—';
+      const durum = t.isActive ? '<span style="font-size:11px;color:var(--pos)">Aktif</span>' : '<span style="font-size:11px;color:var(--faint)">Pasif</span>';
+      return '<tr style="border-top:1px solid var(--hair)"><td style="padding:7px 8px 7px 0"><a href="/tenant/'+esc(t.id)+'" style="color:var(--accent)">'+esc(t.name)+'</a><div class="tiny" style="color:var(--faint);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t.url)+'</div></td>'
+        + '<td style="padding:7px 8px;color:var(--sub);white-space:nowrap">'+esc((t.workspace&&t.workspace.name)||'—')+'</td>'
+        + '<td style="padding:7px 8px;color:var(--sub);white-space:nowrap">'+sektor+'</td>'
+        + '<td style="padding:7px 8px;white-space:nowrap">'+skor+'</td>'
+        + '<td style="padding:7px 0;white-space:nowrap">'+durum+'</td></tr>';
+    }).join('') + '</tbody></table></div>';
+}
+function admDupHtml(groups){
+  groups = Array.isArray(groups) ? groups : [];
+  if (!groups.length) return '';
+  return '<div class="card"><div class="card-h"><div><div class="t">⚠️ Cross-workspace duplicate site</div><div class="s">Aynı site birden fazla workspace\'te onboard — metrik/proof parçalanır</div></div></div><div style="display:flex;flex-direction:column;gap:8px">'
+    + groups.map(function(g){
+      return '<div style="border:1px solid var(--warn);border-radius:10px;padding:10px 12px;background:var(--warn-soft)"><div style="display:flex;justify-content:space-between;gap:10px"><div style="font-weight:600;color:var(--warn)">'+esc(g.host)+'</div><div class="tiny" style="color:var(--warn);flex-shrink:0">'+esc(g.count)+' tenant · '+esc(g.workspaceCount)+' workspace</div></div><div style="margin-top:6px;display:flex;flex-direction:column;gap:3px">'
+        + (Array.isArray(g.tenants)?g.tenants:[]).map(function(t){ return '<div class="tiny" style="color:var(--sub)"><a href="/tenant/'+esc(t.id)+'" style="color:var(--accent)">'+esc(t.name||t.id)+'</a> <span style="color:var(--faint);font-family:monospace">ws: '+esc(t.workspaceId||'∅')+'</span></div>'; }).join('')
+        + '</div></div>';
+    }).join('') + '</div></div>';
+}
+function wireAdminActions(root, q){
+  const screen = root.querySelector('.screen[data-screen="admin"]'); if (!screen) return;
+  screen.querySelectorAll('[data-admin-plan-form]').forEach(function(form){
+    form.onsubmit = async function(e){ e.preventDefault(); const plan = new FormData(form).get('plan'); const b = form.querySelector('button'); b.disabled = true;
+      try { await api('/api/admin/workspaces/'+form.dataset.workspaceId+'/plan', { method:'PATCH', body:{ plan } }); toast('Plan güncellendi.','ok'); loadAdminOverview(root, q); }
+      catch(err){ toast(err.message,'error'); b.disabled = false; } };
+  });
+  screen.querySelectorAll('[data-admin-brand-form]').forEach(function(form){
+    form.onsubmit = async function(e){ e.preventDefault(); const fd = new FormData(form); const b = form.querySelector('button'); b.disabled = true;
+      try { await api('/api/admin/workspaces/'+form.dataset.workspaceId+'/brand', { method:'PATCH', body:{ brandName:fd.get('brandName'), brandLogoUrl:fd.get('brandLogoUrl') } }); toast('Marka kaydedildi.','ok'); loadAdminOverview(root, q); }
+      catch(err){ toast(err.message,'error'); b.disabled = false; } };
+  });
+  screen.querySelectorAll('[data-user-delete]').forEach(function(b){
+    b.onclick = async function(){ const email = b.dataset.userEmail || b.dataset.userDelete;
+      if (!confirm('"'+email+'" hesabı kalıcı silinecek. Geri alınamaz.\n\nDevam?')) return; b.disabled = true;
+      try { await api('/api/admin/users/'+b.dataset.userDelete, { method:'DELETE' }); toast('Kullanıcı silindi.','ok'); loadAdminOverview(root, q); }
+      catch(err){ toast(err.message,'error'); b.disabled = false; } };
+  });
+}
 async function bindAdmin(root){
   if (store.role !== 'ADMIN') return;
   const screen = root.querySelector('.screen[data-screen="admin"]');
@@ -8345,6 +8432,12 @@ async function loadAdminOverview(root, q){
   if (stHost) stHost.innerHTML = admStatsHtml(data.stats);
   const hHost = screen.querySelector('#admHealth'); if (hHost) hHost.innerHTML = admHealthHtml(data.dataHealth);
   const tHost = screen.querySelector('#admTech'); if (tHost) tHost.innerHTML = admTechHtml(data.techniqueImpact);
+  // TUR-2: Workspace & Kullanıcı
+  const dupHost = screen.querySelector('#admDupWrap'); if (dupHost) dupHost.innerHTML = admDupHtml(data.duplicateUrlGroups);
+  const wsHost = screen.querySelector('#admWs'); if (wsHost) wsHost.innerHTML = admWsHtml(data.workspaces);
+  const usHost = screen.querySelector('#admUsers'); if (usHost) usHost.innerHTML = admUsersHtml(data.users, currentUserId());
+  const tnHost = screen.querySelector('#admTenants'); if (tnHost) tnHost.innerHTML = admTenantsHtml(data.tenants);
+  wireAdminActions(root, q);
 }
 
 function bindAccount(root, me){
