@@ -6225,12 +6225,11 @@ function renderOverview(){
 
         <!-- Yapısal sinyal / kanıt durumu -->
         <div class="card">
-          <div class="card-h"><div class="t">Yapısal Sinyal</div><span class="badge ok"><span class="pt"></span>Canlı</span></div>
+          <div class="card-h"><div class="t">Yapısal Sinyal</div><span class="badge ok" id="sigBadge"><span class="pt"></span>—</span></div>
           <div style="display:flex; flex-direction:column; gap:11px">
-            <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">JSON-LD enjekte</span><b>✓ eşleşti</b></div>
-            <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">llms.txt</span><b>✓ canlı</b></div>
-            <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">Son boost verdict'i</span><span class="badge ok" style="padding:2px 9px"><span class="pt"></span>VERIFIED</span></div>
-            <button class="btn btn-ink" style="justify-content:center; margin-top:4px">Kanıt raporunu aç</button>
+            <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">Injector kanalı</span><b id="sigInjector">—</b></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">Son boost verdict'i</span><span id="sigVerdict" style="color:var(--faint)">—</span></div>
+            <button class="btn btn-ink" id="sigProof" data-screen="content" style="justify-content:center; margin-top:4px">Boost geçmişini aç</button>
           </div>
         </div>
 
@@ -7461,6 +7460,22 @@ async function wireOverviewData(){
   bindAccount(root, me);
   // ── Faturalandırma ekranı (gerçek /billing/status + Iyzico checkout)
   bindBilling(root);
+  // ── Yapısal Sinyal kartı (overview): gerçek injector durumu + son boost verdict
+  const sigActive = primary && !primary.deployNeeded;
+  const sigBadge = byId('sigBadge'); if (sigBadge){ sigBadge.className='badge '+(sigActive?'ok':'no'); sigBadge.innerHTML='<span class="pt"></span>'+(sigActive?'Canlı':'Beklemede'); }
+  const sigInj = byId('sigInjector'); if (sigInj) sigInj.textContent = sigActive ? 'Kurulu · canlı' : 'Kurulmadı';
+  (async function(){
+    const vEl = byId('sigVerdict'); if (!vEl) return;
+    try {
+      const r = await api('/api/tenants/'+encodeURIComponent(tid)+'/boost-runs');
+      const runs = (r && r.boostRuns) || [];
+      if (runs.length){
+        const m = { DEPLOYED:['Dağıtıldı','ok'], VERIFIED:['VERIFIED','ok'], PENDING:['Beklemede','warn'], FAILED:['Dağıtılamadı','no'], DEPLOY_FAILED:['Dağıtılamadı','no'] };
+        const x = m[runs[0].status] || [runs[0].status||'—','no'];
+        vEl.outerHTML = '<span id="sigVerdict" class="badge '+x[1]+'" style="padding:2px 9px"><span class="pt"></span>'+esc(x[0])+'</span>';
+      } else { vEl.textContent = 'Henüz boost yok'; }
+    } catch { /* sessiz */ }
+  })();
 }
 
 // Motor rozet rengi/harfi — id'ye dayanıklı (substring eşleşmesi); bilinmeyen → nötr.
