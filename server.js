@@ -12,6 +12,8 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
 
 import env, { reportConfig } from './config/env.js';
 import apiRouter from './routes/api.js';
@@ -68,10 +70,32 @@ app.use(createCorsMiddleware(env.CORS_ALLOWED_ORIGINS));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-const appShell = (_req, res) => res.sendFile(path.join(__dirname, 'public', 'app.html'));
+// Statik asset cache-busting ("F5'te eski ekran" fix): first-party script/style
+// src'lerine içerik-hash'li ?v= eklenir → app.js değişince URL değişir, tarayıcı
+// eski kopyayı KULLANAMAZ (normal F5 yeter, hard-refresh gerekmez). HTML 'no-cache'
+// ile hep revalidate olur ve yeni ?v='yi taşır. Hash + dönüştürülmüş HTML boot'ta bir
+// kez hesaplanır (deploy = container restart → taze hash). Dış (https://) src dokunulmaz.
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const __assetVer = new Map();
+function assetVer(file) {
+  if (__assetVer.has(file)) return __assetVer.get(file);
+  let v = '0';
+  try { v = crypto.createHash('sha1').update(fs.readFileSync(path.join(PUBLIC_DIR, file))).digest('hex').slice(0, 8); } catch { /* dosya yoksa damga yok */ }
+  __assetVer.set(file, v);
+  return v;
+}
+function serveVersionedHtml(fileName) {
+  let html;
+  try { html = fs.readFileSync(path.join(PUBLIC_DIR, fileName), 'utf8'); } catch { html = ''; }
+  const versioned = html.replace(/(src|href)="\/([\w.-]+\.(?:js|css))"/g,
+    (_m, attr, f) => `${attr}="/${f}?v=${assetVer(f)}"`);
+  return (_req, res) => { res.set('Cache-Control', 'no-cache').type('html').send(versioned); };
+}
+
+const appShell = serveVersionedHtml('app.html');
 
 // Public landing / free-scan lead magnet at root; dashboard uses clean SPA URLs.
-app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/', serveVersionedHtml('index.html'));
 app.get([
   '/login',
   '/register',
