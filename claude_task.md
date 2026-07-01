@@ -491,7 +491,10 @@ General-purpose ajan (grep-doğrulamalı, app.js 8330 satır) 28 bulgu çıkard�
 ### DEFER backend'leri KURULDU (2026-06-30, `df7bd2d`) — kullanıcı "Backend'lerini kur" seçti
 İnceleme-turu-4'te backend-yok diye ertelenen 3 öğe gerçek backend'le bağlandı (hepsi URL-tabanlı; tek-VPS upload/volume kırılganlığından kaçınıldı): **(1) Bildirim tercihleri** `User.notificationPrefs` JSON + `PATCH /api/auth/me` + **GERÇEK gate** (`sendPilotWeeklyEmail` weeklyReport=false alıcıyı atlar). **(2) Avatar** `User.avatarUrl` http(s) URL (`normalizeImageUrl`) → pavatar+topbar. **(3) White-label self-servis** `PATCH /api/auth/workspace/brand` (AGENCY gate 403). Kapak-foto cbtn gizlendi. Migration `add_user_avatar_notif_prefs`; `test/auth-prefs-brand.test.js` 10 test; **843 yeşil**. CONTEXT.md satır 68+118 güncellendi. Kalan DEFER: e-posta değişimi (re-verify) + footer pazarlama placeholder'ları.
 
-**SIRADAKİ:** panel + DEFER backend'leri tamam → §7 **ticari pilot verdict** (asıl darboğaz, gecikti). [[geo-saas-panel-placeholder-reset]]
+### İNCELEME TURU 5 (2026-07-01, `2d2b5ea`) — 2. frontend denetim ajanı: regresyon + kalan sahte-veri
+6 bulgu (0 HIGH/4 MED/2 LOW), hepsi düzeltildi. **En kritik: SoV sahte veri** — insights API fail→`ins=null` olunca overview "Pazar Payı" kartı sahte rakip ("Northwind %44 ▲önde") gösteriyordu → kart gizlenir. **2 kendi regresyonum:** avatar ikon örtüşmesi (`.av-up` gizlenmiyordu) + `liftBadge` statik "VERIFIED" → gerçek yön. **Persistent-view:** veri-fakiri→zengin tenant geçişinde `display:none` kartlar geri gelmiyordu → dolu-dala `display=''`. **LOW:** sigVerdict "VERIFIED"→"Doğrulandı". **DERS: kalıcı-view'de kart gizleme show/hide ÇİFTİ ister; koşullu bind'lerin else/null-dalı sahte-statik sızdırabilir.** 842 test yeşil.
+
+**SIRADAKİ:** panel + DEFER backend'leri + 2 denetim turu tamam → §7 **ticari pilot verdict** (asıl darboğaz, gecikti). [[geo-saas-panel-placeholder-reset]]
 
 ---
 
