@@ -361,7 +361,7 @@
       function open(){
         const s=(input&&input.value.trim())||'orneksite.com';
         clearAll(); modal.hidden=false; run.hidden=false; res.hidden=true; if(note) note.innerHTML='';
-        term.innerHTML='<div class="term-head"><span class="td r"></span><span class="td y"></span><span class="td g"></span><span class="term-t">okami://scan · '+esc(s)+'</span></div><div class="term-body" id="scanBody"></div>';
+        term.innerHTML='<div class="term-body" id="scanBody"></div>';
         const body=term.querySelector('#scanBody'), D=compute(s);
         const cmd=document.createElement('div'); cmd.className='tl cmd'; cmd.innerHTML='<span class="pr">$</span> <span class="tp"></span><span class="cur">█</span>'; body.appendChild(cmd);
         const tp=cmd.querySelector('.tp'), cmdText='okami scan '+s+' --engines 6'; let ci=0;
