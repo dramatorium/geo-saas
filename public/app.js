@@ -7021,6 +7021,7 @@ async function wireOverviewData(){
     const weeks = ins.timeline && Array.isArray(ins.timeline.weeks) ? ins.timeline.weeks : [];
     const pts = weeks.map(function(w){ return typeof w.clientScore==='number'?w.clientScore:null; }).filter(function(v){ return v!=null; });
     if (pts.length>=2){
+      const awShow=root.querySelector('.areawrap'); if(awShow){ const c=awShow.closest('.card'); if(c) c.style.display=''; } // veri-fakiri tenant'tan geçişte kartı geri göster
       const X0=40,X1=720,Y0=40,Y1=230;
       const xf=function(i){ return X0+(i/(pts.length-1))*(X1-X0); };
       const yf=function(v){ return Y1-(Math.max(0,Math.min(100,v))/100)*(Y1-Y0); };
@@ -7044,6 +7045,7 @@ async function wireOverviewData(){
   const after = (pil && typeof pil.afterPct==='number') ? pil.afterPct : (primary.proof && primary.proof.afterPct);
   const caseEl = root.querySelector('.case');
   if (typeof before==='number' && typeof after==='number'){
+    if (caseEl){ const card=caseEl.closest('.card'); if(card) card.style.display=''; } // geçişte geri göster
     const cns = root.querySelectorAll('.case .cside .cn');
     if(cns[0]) cns[0].textContent='%'+Math.round(before);
     if(cns[1]) cns[1].textContent='%'+Math.round(after);
@@ -7051,6 +7053,9 @@ async function wireOverviewData(){
     const engCount = (pil && pil.engineCount) || (ins && Array.isArray(ins.engines) ? ins.engines.length : 0);
     const lsum = byId('liftSummary');
     if (lsum) lsum.innerHTML = (engCount?engCount+' motorda doğrulandı · ':'')+'<b style="color:var(--'+(liftDelta>=0?'pos':'neg')+')">'+(liftDelta>=0?'+':'')+liftDelta+' puan</b>';
+    // Rozet: statik "VERIFIED" yerine gerçek ölçüm yönü (pozitif=Doğrulandı, negatif=düşüş)
+    const lb = byId('liftBadge');
+    if (lb){ if(liftDelta>=0){ lb.className='badge ok'; lb.innerHTML='<span class="pt"></span>Doğrulandı'; } else { lb.className='badge warn'; lb.innerHTML='<span class="pt"></span>Ölçüldü · düşüş'; } }
   } else if (caseEl){ const card=caseEl.closest('.card'); if(card) card.style.display='none'; }
   // ── chunk 2b: Öncelikli Aksiyonlar (coaching.actions)
   if (ins && ins.coaching && Array.isArray(ins.coaching.actions)){
@@ -7070,10 +7075,13 @@ async function wireOverviewData(){
       actCard.insertAdjacentHTML('beforeend', itemsHtml || '<div class="s" style="padding:10px 2px">Şu an açık aksiyon yok.</div>');
     }
   }
-  // ── chunk 3: Pazar Payı (SoV, competitors'tan) + atıf tablosu gizle (insights'ta veri yok)
-  if (ins && Array.isArray(ins.competitors)){
+  // ── chunk 3: Pazar Payı (SoV, competitors'tan). Rakip verisi yoksa (ör. insights hatası → ins=null)
+  // prototipin sahte satırlarını ("Northwind %44 ▲önde") GÖSTERME → kartı gizle (dürüst ölçüm).
+  const sov = byId('sovBody');
+  const sovCard = sov ? sov.closest('.card') : null;
+  if (ins && Array.isArray(ins.competitors) && ins.competitors.length){
+    if (sovCard) sovCard.style.display='';
     const clientScoreV = Math.round(typeof ins.clientScore==='number'?ins.clientScore:score);
-    const sov = byId('sovBody');
     if (sov){
       const clientDom = domainLabel(primary.url) || primary.name || 'Siz';
       const rows = [{name:clientDom, score:clientScoreV, you:true}].concat(ins.competitors.map(function(c){ return {name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false}; }));
@@ -7091,7 +7099,7 @@ async function wireOverviewData(){
       gapEl.className = 'badge ' + (g>=0?'ok':'no');
       gapEl.innerHTML = '<span class="pt"></span>'+(g>=0?('+'+g+' önde'):(g+' açık'));
     }
-  }
+  } else if (sovCard){ sovCard.style.display='none'; }
   const citeB = byId('citeBody'); if (citeB){ const c=citeB.closest('.card'); if(c) c.style.display='none'; }
   // ── per-engine motor (gerçek veri: ins.engines) — overview bar listesi + visibility eng-grid
   bindEngineMotors(root, ins && Array.isArray(ins.engines) ? ins.engines : []);
@@ -7130,7 +7138,7 @@ async function wireOverviewData(){
       const r = await api('/api/tenants/'+encodeURIComponent(tid)+'/boost-runs');
       const runs = (r && r.boostRuns) || [];
       if (runs.length){
-        const m = { DEPLOYED:['Dağıtıldı','ok'], VERIFIED:['VERIFIED','ok'], PENDING:['Beklemede','warn'], FAILED:['Dağıtılamadı','no'], DEPLOY_FAILED:['Dağıtılamadı','no'] };
+        const m = { DEPLOYED:['Dağıtıldı','ok'], VERIFIED:['Doğrulandı','ok'], PENDING:['Beklemede','warn'], FAILED:['Dağıtılamadı','no'], DEPLOY_FAILED:['Dağıtılamadı','no'] };
         const x = m[runs[0].status] || [runs[0].status||'—','no'];
         vEl.outerHTML = '<span id="sigVerdict" class="badge '+x[1]+'" style="padding:2px 9px"><span class="pt"></span>'+esc(x[0])+'</span>';
       } else { vEl.textContent = 'Henüz boost yok'; }
@@ -8078,7 +8086,7 @@ function bindAccount(root, me){
     // Avatar (profil görseli) — URL tabanlı (yükleme altyapısı yok; brandLogoUrl deseni). pavatar tıkla→URL gir.
     let avatarState = user.avatarUrl || '';
     const pav = pf.querySelector('.pavatar');
-    const paintAvatar = function(){ if(!pav) return; if(avatarState){ pav.style.backgroundImage='url("'+avatarState.replace(/["')]/g,'')+'")'; pav.style.backgroundSize='cover'; pav.style.backgroundPosition='center'; pav.classList.add('has-img'); } else { pav.style.backgroundImage=''; pav.classList.remove('has-img'); } };
+    const paintAvatar = function(){ if(!pav) return; const up=pav.querySelector('.av-up'); if(avatarState){ pav.style.backgroundImage='url("'+avatarState.replace(/["')]/g,'')+'")'; pav.style.backgroundSize='cover'; pav.style.backgroundPosition='center'; pav.classList.add('has-img'); if(up) up.style.display='none'; } else { pav.style.backgroundImage=''; pav.classList.remove('has-img'); if(up) up.style.display=''; } };
     paintAvatar();
     if (pav && !pav.dataset.wired){ pav.dataset.wired='1'; pav.style.cursor='pointer'; pav.title='Profil görseli adresi (URL) ekle/değiştir';
       pav.onclick = function(){ const v = prompt('Profil görseli adresi (http(s) URL); boş bırak = kaldır:', avatarState); if(v===null) return; avatarState = v.trim(); paintAvatar(); }; }
