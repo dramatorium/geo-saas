@@ -166,6 +166,28 @@
   /* "AI Asistan" kartı hero içinde sürüklenebilir (landing.js pointer-drag) */
   .ai-sim{ cursor:grab; touch-action:none; position:relative; }
   .ai-sim.dragging{ cursor:grabbing; z-index:20; box-shadow:0 24px 60px rgba(17,10,40,.5); }
+  /* AI hazırlık taraması — terminal animasyonu */
+  .scan-term{ background:#140f24; border:1px solid #2a2340; border-radius:12px; overflow:hidden; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; text-align:left; box-shadow:0 14px 44px rgba(10,6,25,.4); }
+  .term-head{ display:flex; align-items:center; gap:6px; padding:9px 12px; background:#1b1533; border-bottom:1px solid #2a2340; }
+  .term-head .td{ width:10px; height:10px; border-radius:50%; }
+  .term-head .td.r{ background:#ff5f56; } .term-head .td.y{ background:#ffbd2e; } .term-head .td.g{ background:#27c93f; }
+  .term-t{ margin-left:8px; font-size:11.5px; color:#8b83a6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .term-body{ padding:13px 15px 15px; max-height:min(56vh,360px); overflow:auto; font-size:12.5px; line-height:1.75; color:#c9c2e0; }
+  .term-body .tl{ animation:termIn .16s ease both; }
+  @keyframes termIn{ from{ opacity:0; transform:translateY(3px); } to{ opacity:1; transform:none; } }
+  .tl.cmd{ margin-bottom:4px; } .tl.cmd .pr{ color:var(--pink); font-weight:700; } .tl.cmd .tp{ color:#efeaff; }
+  .tl.chk, .tl.motor{ display:flex; align-items:center; gap:8px; }
+  .tl.chk .arw, .tl.motor .arw, .tl.score .arw{ color:var(--ac); flex:0 0 auto; }
+  .tl.chk .lbl, .tl.motor .lbl{ flex:0 0 auto; color:#c9c2e0; }
+  .tl.chk .dots{ flex:1 1 auto; min-width:16px; border-bottom:1px dotted #3a3358; align-self:flex-end; margin-bottom:5px; }
+  .tl.chk .rz{ flex:0 0 auto; font-weight:600; }
+  .rz.ok{ color:#48d38a; } .rz.miss{ color:#ff6b6b; } .rz.scan{ color:#6a6390; }
+  .rz.scan .sp{ display:inline-block; width:9px; height:9px; border:1.6px solid #6a6390; border-right-color:transparent; border-radius:50%; animation:spspin .6s linear infinite; }
+  .tl.motor .bar{ flex:1 1 auto; height:8px; min-width:40px; border-radius:5px; background:#241d3d; overflow:hidden; }
+  .tl.motor .bar i{ display:block; height:100%; width:0; background:linear-gradient(90deg,var(--ac),var(--pink)); }
+  .tl.motor .pctv{ flex:0 0 auto; color:#a99fd0; }
+  .tl.score{ margin-top:8px; padding-top:8px; border-top:1px solid #241d3d; color:#efeaff; } .tl.score b{ color:#fff; }
+  .tl .cur{ color:var(--ac); animation:termCur 1s steps(1) infinite; } @keyframes termCur{ 50%{ opacity:0; } }
   .hero-cta{ display:flex; gap:12px; justify-content:center; margin-top:30px; flex-wrap:wrap; }
   .btn-lg{ padding:14px 26px; font-size:15px; }
   .btn-glass{ background:rgba(255,255,255,.65); border:1px solid rgba(255,255,255,.85); color:var(--ink); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); box-shadow:var(--shadow-sm); }
@@ -658,30 +680,10 @@
     <div class="scan-box">
       <button class="scan-x" id="scanClose" aria-label="Kapat">×</button>
       <div id="scanRun">
-        <div class="scan-ring">
-          <svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="#efe6f5" stroke-width="9"/><circle id="scanArc" cx="48" cy="48" r="42" fill="none" stroke="var(--ac)" stroke-width="9" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264" style="transition:stroke-dashoffset .3s cubic-bezier(.2,.7,.2,1)"/></svg>
-          <div class="rv" id="scanPct">0%</div>
-        </div>
-        <h3>AI hazırlık taraması</h3>
-        <p class="scan-site" id="scanSite">orneksite.com</p>
-        <div class="scan-steps">
-          <div class="ss"><span class="si"></span> Site içeriği okunuyor</div>
-          <div class="ss"><span class="si"></span> Yapısal sinyaller (schema · llms.txt · sameAs)</div>
-          <div class="ss"><span class="si"></span> 6 AI motorunda hazırlık değerlendiriliyor</div>
-          <div class="ss"><span class="si"></span> Hazırlık skoru hesaplanıyor</div>
-        </div>
+        <div class="scan-term" id="scanTerm"></div>
       </div>
       <div id="scanResult" hidden>
-        <div class="scan-ring"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--rule)" stroke-width="9"/><circle id="scanResArc" cx="48" cy="48" r="42" fill="none" stroke="var(--ac)" stroke-width="9" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="164" style="transition:stroke-dashoffset .5s cubic-bezier(.2,.7,.2,1)"/></svg><div class="rv">38</div></div>
-        <h3>AI Hazırlık Skoru: 38/100</h3>
-        <p class="scan-site" id="scanSite2">orneksite.com · kısmen hazır</p>
-        <div class="sr-checks">
-          <div class="src miss"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6 6 18M6 6l12 12"/></svg></span> JSON-LD schema eksik</div>
-          <div class="src miss"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6 6 18M6 6l12 12"/></svg></span> llms.txt bulunamadı</div>
-          <div class="src miss"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6 6 18M6 6l12 12"/></svg></span> sameAs / entity bağı yok</div>
-          <div class="src ok"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span> robots.txt AI botlarına açık</div>
-        </div>
-        <p class="sr-note">3 yapısal eksik bulundu. Bunları düzeltip <b>before/after ile kanıtlamak</b> için ücretsiz hesap aç.</p>
+        <p class="sr-note"></p>
         <a class="btn btn-dark sr-cta" href="/register">Tam taramayı başlat — ücretsiz</a>
       </div>
     </div>

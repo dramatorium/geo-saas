@@ -344,51 +344,40 @@
       card.addEventListener('pointercancel', end);
     })();
 
-    // AI hazırlık taraması (yerinde — hesap açmadan)
+    // AI hazırlık taraması — terminal tarzı satır satır tarama (yerinde; sonuç site hash'inden deterministik demo)
     (function(){
       const btn=document.getElementById('scanBtn'), modal=document.getElementById('scanModal'), x=document.getElementById('scanClose');
       const run=document.getElementById('scanRun'), res=document.getElementById('scanResult');
-      const arc=document.getElementById('scanArc'), pct=document.getElementById('scanPct');
-      const site1=document.getElementById('scanSite'), site2=document.getElementById('scanSite2'), input=document.querySelector('.hs-in');
-      if(!btn||!modal) return;
-      const C=264; let timer;
-      const ckOk='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>';
-      const ckX='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6 6 18M6 6l12 12"/></svg>';
-      const resArc=document.getElementById('scanResArc');
-      const rv=res.querySelector('.rv'), resH3=res.querySelector('h3'), checksWrap=res.querySelector('.sr-checks'), resNote=res.querySelector('.sr-note');
-      const POOL=['JSON-LD schema','llms.txt','sameAs / entity bağı','robots.txt AI botlarına açık','Open Graph / meta etiketleri','XML sitemap & canonical'];
+      const term=document.getElementById('scanTerm'), input=document.querySelector('.hs-in');
+      if(!btn||!modal||!term) return;
+      const note=res&&res.querySelector('.sr-note');
+      const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let timers=[]; const after=(ms,fn)=>{ const id=setTimeout(fn,ms); timers.push(id); return id; };
+      const clearAll=()=>{ timers.forEach(clearTimeout); timers=[]; };
       function hash(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
-      function fillResult(s){
-        const h=hash(s.toLowerCase()), score=28+(h%25);
-        const okCount=Math.max(1,Math.round(score/100*POOL.length));
-        const order=POOL.map((_,i)=>({i,r:(h>>(i*3))&7})).sort((a,b)=>b.r-a.r).map(o=>o.i);
-        const okSet=new Set(order.slice(0,okCount));
-        if(rv) rv.textContent=score;
-        if(resH3) resH3.textContent='AI Hazırlık Skoru: '+score+'/100';
-        if(site2) site2.textContent=s+' · '+(score<38?'kısmen hazır':score<46?'geliştirilebilir':'iyi yolda');
-        if(resArc) resArc.setAttribute('stroke-dashoffset',(C*(1-score/100)).toFixed(0));
-        if(checksWrap) checksWrap.innerHTML=POOL.map((name,i)=>{ const ok=okSet.has(i);
-          return '<div class="src '+(ok?'ok':'miss')+'"><span class="ci">'+(ok?ckOk:ckX)+'</span> '+name+(ok?' · var':' · eksik')+'</div>'; }).join('');
-        if(resNote) resNote.innerHTML=(POOL.length-okCount)+' yapısal eksik bulundu. Bunları düzeltip <b>before/after ile kanıtlamak</b> için ücretsiz hesap aç.';
-      }
+      const POOL=[['JSON-LD schema','var','yok'],['llms.txt','bulundu','404'],['sameAs / entity bağı','bağlı','yok'],['robots.txt · AI botları','açık','engelli'],['Open Graph / meta','tam','eksik'],['XML sitemap · canonical','var','yok']];
+      function compute(s){ const h=hash(s.toLowerCase()), score=28+(h%25); const okCount=Math.max(1,Math.round(score/100*POOL.length)); const order=POOL.map((_,i)=>({i,r:(h>>(i*3))&7})).sort((a,b)=>b.r-a.r).map(o=>o.i); return { score, ok:new Set(order.slice(0,okCount)), miss:POOL.length-okCount, nodes:120+(h%180) }; }
+      const esc=(t)=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
       function open(){
         const s=(input&&input.value.trim())||'orneksite.com';
-        site1.textContent=s; fillResult(s);
-        modal.hidden=false; run.hidden=false; res.hidden=true;
-        const steps=[...modal.querySelectorAll('.ss')]; steps.forEach(st=>{ st.className='ss'; st.querySelector('.si').innerHTML=''; });
-        arc.setAttribute('stroke-dashoffset',C); pct.textContent='0%';
-        let p=0; clearInterval(timer);
-        timer=setInterval(()=>{
-          p+=Math.max(2,Math.round((100-p)/10)); if(p>100)p=100;
-          arc.setAttribute('stroke-dashoffset',(C*(1-p/100)).toFixed(0)); pct.textContent=p+'%';
-          const stage=Math.min(steps.length-1, Math.floor(p/26));
-          steps.forEach((st,i)=>{ st.classList.toggle('on',i===stage);
-            if(i<stage){ st.classList.add('ok'); st.querySelector('.si').innerHTML=ckOk; }
-            else if(i===stage && !st.querySelector('.spin')){ st.querySelector('.si').innerHTML='<span class="spin"></span>'; } });
-          if(p>=100){ clearInterval(timer); steps.forEach(st=>{ st.classList.add('ok'); st.querySelector('.si').innerHTML=ckOk; }); setTimeout(()=>{ run.hidden=true; res.hidden=false; },560); }
-        },220);
+        clearAll(); modal.hidden=false; run.hidden=false; res.hidden=true; if(note) note.innerHTML='';
+        term.innerHTML='<div class="term-head"><span class="td r"></span><span class="td y"></span><span class="td g"></span><span class="term-t">okami://scan · '+esc(s)+'</span></div><div class="term-body" id="scanBody"></div>';
+        const body=term.querySelector('#scanBody'), D=compute(s);
+        const cmd=document.createElement('div'); cmd.className='tl cmd'; cmd.innerHTML='<span class="pr">$</span> <span class="tp"></span><span class="cur">█</span>'; body.appendChild(cmd);
+        const tp=cmd.querySelector('.tp'), cmdText='okami scan '+s+' --engines 6'; let ci=0;
+        (function typ(){ if(ci<=cmdText.length){ tp.textContent=cmdText.slice(0,ci++); after(reduce?0:24,typ); } else { const c=cmd.querySelector('.cur'); if(c)c.remove(); seq(); } })();
+        function row(label){ const d=document.createElement('div'); d.className='tl chk'; d.innerHTML='<span class="arw">▸</span><span class="lbl">'+esc(label)+'</span><span class="dots"></span><span class="rz scan"><span class="sp"></span></span>'; body.appendChild(d); body.scrollTop=body.scrollHeight; return d; }
+        function resolve(d,ok,val){ const rz=d.querySelector('.rz'); rz.className='rz '+(ok?'ok':'miss'); rz.textContent=(ok?'✓ ':'✕ ')+val; }
+        function seq(){
+          const STEP=reduce?0:360; let t=0; const step=(fn)=>{ after(t,fn); t+=STEP; };
+          step(()=>{ const d=row('sayfa çekiliyor'); after(STEP*0.55,()=>resolve(d,true,(1.6+(D.nodes%14)/10).toFixed(1)+'s')); });
+          step(()=>{ const d=row('HTML ayrıştırılıyor'); after(STEP*0.55,()=>resolve(d,true,D.nodes+' düğüm')); });
+          POOL.forEach((c,i)=>{ step(()=>{ const d=row(c[0]); const ok=D.ok.has(i); after(STEP*0.55,()=>resolve(d,ok,ok?c[1]:c[2])); }); });
+          step(()=>{ const d=document.createElement('div'); d.className='tl motor'; d.innerHTML='<span class="arw">▸</span><span class="lbl">6 motor görünürlük</span><span class="bar"><i></i></span><span class="pctv">0%</span>'; body.appendChild(d); body.scrollTop=body.scrollHeight; const bar=d.querySelector('i'), pv=d.querySelector('.pctv'); let p=0; (function fill(){ p+=Math.max(2,Math.round((D.score-p)/6)); if(p>D.score)p=D.score; bar.style.width=p+'%'; pv.textContent=p+'%'; if(p<D.score) after(reduce?0:40,fill); })(); });
+          step(()=>{ const cls=D.score<40?'kısmen hazır':D.score<46?'geliştirilebilir':'iyi yolda'; const d=document.createElement('div'); d.className='tl score'; d.innerHTML='<span class="arw">→</span> AI Hazırlık Skoru <b>'+D.score+'/100</b> · '+D.miss+' eksik · '+cls+' <span class="cur">█</span>'; body.appendChild(d); body.scrollTop=body.scrollHeight; if(note) note.innerHTML=D.miss+' yapısal eksik bulundu. Bunları düzeltip <b>before/after ile kanıtlamak</b> için ücretsiz hesap aç.'; after(reduce?0:420,()=>{ res.hidden=false; }); });
+        }
       }
-      function shut(){ clearInterval(timer); modal.hidden=true; }
+      function shut(){ clearAll(); modal.hidden=true; }
       btn.addEventListener('click',open);
       x.addEventListener('click',shut);
       modal.addEventListener('click',e=>{ if(e.target===modal) shut(); });
