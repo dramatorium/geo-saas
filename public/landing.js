@@ -363,7 +363,7 @@
         clearAll(); modal.hidden=false; run.hidden=false; res.hidden=true; if(note) note.innerHTML='';
         term.innerHTML='<div class="term-body" id="scanBody"></div>';
         const body=term.querySelector('#scanBody'), D=compute(s);
-        const cmd=document.createElement('div'); cmd.className='tl cmd'; cmd.innerHTML='<span class="pr">$</span> <span class="tp"></span><span class="cur">█</span>'; body.appendChild(cmd);
+        const cmd=document.createElement('div'); cmd.className='tl cmd'; cmd.innerHTML='<span class="tp"></span><span class="cur">█</span>'; body.appendChild(cmd);
         const tp=cmd.querySelector('.tp'), cmdText='okami scan '+s+' --engines 6'; let ci=0;
         (function typ(){ if(ci<=cmdText.length){ tp.textContent=cmdText.slice(0,ci++); after(reduce?0:24,typ); } else { const c=cmd.querySelector('.cur'); if(c)c.remove(); seq(); } })();
         function row(label){ const d=document.createElement('div'); d.className='tl chk'; d.innerHTML='<span class="arw">▸</span><span class="lbl">'+esc(label)+'</span><span class="dots"></span><span class="rz scan"><span class="sp"></span></span>'; body.appendChild(d); body.scrollTop=body.scrollHeight; return d; }
