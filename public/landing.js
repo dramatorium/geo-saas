@@ -337,7 +337,7 @@
         let nx=bx+(e.clientX-sx), ny=by+(e.clientY-sy);
         nx=Math.max(h.left-baseL, Math.min(h.right-baseL-c.width, nx));   // hero'ya kıstla
         ny=Math.max(h.top-baseT, Math.min(h.bottom-baseT-c.height, ny));
-        tx=nx; ty=ny; card.style.transform='translate('+nx.toFixed(1)+'px,'+ny.toFixed(1)+'px)';
+        tx=nx; ty=ny; card.style.transform='translate('+nx.toFixed(1)+'px,'+ny.toFixed(1)+'px) scale(.9)'; // mevcut scale(.9)'u koru (yoksa sürüklerken kart büyür)
       });
       const end=function(e){ if(!drag) return; drag=false; card.classList.remove('dragging'); try{ card.releasePointerCapture(e.pointerId); }catch(_){ } };
       card.addEventListener('pointerup', end);
