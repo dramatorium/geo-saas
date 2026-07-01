@@ -166,27 +166,23 @@
   /* "AI Asistan" kartı hero içinde sürüklenebilir (landing.js pointer-drag) */
   .ai-sim{ cursor:grab; touch-action:none; position:relative; }
   .ai-sim.dragging{ cursor:grabbing; z-index:20; box-shadow:0 24px 60px rgba(17,10,40,.5); }
-  /* AI hazırlık taraması — terminal animasyonu */
-  .scan-term{ background:#140f24; border:1px solid #2a2340; border-radius:12px; overflow:hidden; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; text-align:left; box-shadow:0 14px 44px rgba(10,6,25,.4); }
-  .term-head{ display:flex; align-items:center; gap:6px; padding:9px 12px; background:#1b1533; border-bottom:1px solid #2a2340; }
-  .term-head .td{ width:10px; height:10px; border-radius:50%; }
-  .term-head .td.r{ background:#ff5f56; } .term-head .td.y{ background:#ffbd2e; } .term-head .td.g{ background:#27c93f; }
-  .term-t{ margin-left:8px; font-size:11.5px; color:#8b83a6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .term-body{ padding:13px 15px 15px; max-height:min(56vh,360px); overflow:auto; font-size:12.5px; line-height:1.75; color:#c9c2e0; }
+  /* AI hazırlık taraması — terminal animasyonu (arka plansız; tema renkleriyle okunur) */
+  .scan-term{ background:transparent; border:0; box-shadow:none; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; text-align:left; }
+  .term-body{ padding:4px 2px; max-height:min(56vh,360px); overflow:auto; font-size:12.5px; line-height:1.78; color:var(--ink); }
   .term-body .tl{ animation:termIn .16s ease both; }
   @keyframes termIn{ from{ opacity:0; transform:translateY(3px); } to{ opacity:1; transform:none; } }
-  .tl.cmd{ margin-bottom:4px; } .tl.cmd .pr{ color:var(--pink); font-weight:700; } .tl.cmd .tp{ color:#efeaff; }
+  .tl.cmd{ margin-bottom:4px; } .tl.cmd .pr{ color:var(--pink); font-weight:700; } .tl.cmd .tp{ color:var(--ink); font-weight:600; }
   .tl.chk, .tl.motor{ display:flex; align-items:center; gap:8px; }
   .tl.chk .arw, .tl.motor .arw, .tl.score .arw{ color:var(--ac); flex:0 0 auto; }
-  .tl.chk .lbl, .tl.motor .lbl{ flex:0 0 auto; color:#c9c2e0; }
-  .tl.chk .dots{ flex:1 1 auto; min-width:16px; border-bottom:1px dotted #3a3358; align-self:flex-end; margin-bottom:5px; }
-  .tl.chk .rz{ flex:0 0 auto; font-weight:600; }
-  .rz.ok{ color:#48d38a; } .rz.miss{ color:#ff6b6b; } .rz.scan{ color:#6a6390; }
-  .rz.scan .sp{ display:inline-block; width:9px; height:9px; border:1.6px solid #6a6390; border-right-color:transparent; border-radius:50%; animation:spspin .6s linear infinite; }
-  .tl.motor .bar{ flex:1 1 auto; height:8px; min-width:40px; border-radius:5px; background:#241d3d; overflow:hidden; }
+  .tl.chk .lbl, .tl.motor .lbl{ flex:0 0 auto; color:var(--ink); }
+  .tl.chk .dots{ flex:1 1 auto; min-width:16px; border-bottom:1px dotted var(--rule); align-self:flex-end; margin-bottom:5px; }
+  .tl.chk .rz{ flex:0 0 auto; font-weight:700; }
+  .rz.ok{ color:var(--pos); } .rz.miss{ color:var(--neg); } .rz.scan{ color:var(--sub); }
+  .rz.scan .sp{ display:inline-block; width:9px; height:9px; border:1.6px solid var(--sub); border-right-color:transparent; border-radius:50%; animation:spspin .6s linear infinite; }
+  .tl.motor .bar{ flex:1 1 auto; height:8px; min-width:40px; border-radius:5px; background:var(--rule); overflow:hidden; }
   .tl.motor .bar i{ display:block; height:100%; width:0; background:linear-gradient(90deg,var(--ac),var(--pink)); }
-  .tl.motor .pctv{ flex:0 0 auto; color:#a99fd0; }
-  .tl.score{ margin-top:8px; padding-top:8px; border-top:1px solid #241d3d; color:#efeaff; } .tl.score b{ color:#fff; }
+  .tl.motor .pctv{ flex:0 0 auto; color:var(--sub); }
+  .tl.score{ margin-top:8px; padding-top:8px; border-top:1px solid var(--line); color:var(--ink); } .tl.score b{ color:var(--ink); font-weight:800; }
   .tl .cur{ color:var(--ac); animation:termCur 1s steps(1) infinite; } @keyframes termCur{ 50%{ opacity:0; } }
   .hero-cta{ display:flex; gap:12px; justify-content:center; margin-top:30px; flex-wrap:wrap; }
   .btn-lg{ padding:14px 26px; font-size:15px; }
