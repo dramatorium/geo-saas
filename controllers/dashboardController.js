@@ -233,4 +233,4 @@ export async function markNotificationsRead(req, res) {
   res.status(200).json({ error: false, updated: r.count });
 }
 
-export default { overview, tenantDashboard, operations, getPortfolio, getNotifications };
+export default { overview, tenantDashboard, operations, getPortfolio, getNotifications, markNotificationsRead };

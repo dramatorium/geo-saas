@@ -89,3 +89,48 @@ test('updateMyWorkspaceBrand: geçersiz logo URL → 400', async () => {
   prisma.__seed('user', [{ id:'u1', email:'a@b.com', password:'x', role:'ADMIN', workspaceId:'w1' }]);
   await assert.rejects(updateMyWorkspaceBrand(mockReq('u1', { brandLogoUrl:'data:image/png;base64,xxx' }), mockRes()), (e)=> e.statusCode===400);
 });
+
+// ───────── denetim düzeltmeleri (backend audit 2026-07-02) ─────────
+test('updateMe: notificationPrefs null → varsayılanlara döner (Prisma DbNull 500 üretmez)', async () => {
+  prisma.__reset();
+  prisma.__seed('user', [{ id:'u1', email:'a@b.com', password:'x', role:'CLIENT', notificationPrefs:{ weeklyReport:false, productUpdates:true } }]);
+  const res = mockRes();
+  await updateMe(mockReq('u1', { notificationPrefs: null }), res);
+  assert.deepEqual(res.body.user.notificationPrefs, { weeklyReport:true, anomalyAlerts:true, boostVerified:true, productUpdates:false });
+});
+
+test('updateMe: KISMİ notificationPrefs saklı değeri korur (varsayılana ezmez)', async () => {
+  prisma.__reset();
+  prisma.__seed('user', [{ id:'u1', email:'a@b.com', password:'x', role:'CLIENT', notificationPrefs:{ weeklyReport:true, anomalyAlerts:true, boostVerified:true, productUpdates:true } }]);
+  const res = mockRes();
+  await updateMe(mockReq('u1', { notificationPrefs:{ weeklyReport:false } }), res);
+  const p = res.body.user.notificationPrefs;
+  assert.equal(p.weeklyReport, false);   // gönderilen değişti
+  assert.equal(p.productUpdates, true);  // SAKLI tercih korundu (eski kod varsayılan false'a ezerdi)
+});
+
+test('updateMyWorkspaceBrand: KISMİ gönderim diğer alanı SİLMEZ', async () => {
+  prisma.__reset();
+  prisma.__seed('workspace', [{ id:'w1', name:'WS', plan:'AGENCY', brandName:'Eski', brandLogoUrl:'https://cdn.x/logo.png' }]);
+  prisma.__seed('user', [{ id:'u1', email:'a@b.com', password:'x', role:'ADMIN', workspaceId:'w1' }]);
+  const res = mockRes();
+  await updateMyWorkspaceBrand(mockReq('u1', { brandName:'Yeni' }), res);
+  const ws = await prisma.workspace.findUnique({ where:{ id:'w1' } });
+  assert.equal(ws.brandName, 'Yeni');
+  assert.equal(ws.brandLogoUrl, 'https://cdn.x/logo.png'); // eski kod null'lardı
+});
+
+test('updateMyWorkspaceBrand: boş gövde → 400 (hiç alan silinmez)', async () => {
+  prisma.__reset();
+  prisma.__seed('workspace', [{ id:'w1', name:'WS', plan:'AGENCY', brandName:'Korunur' }]);
+  prisma.__seed('user', [{ id:'u1', email:'a@b.com', password:'x', role:'ADMIN', workspaceId:'w1' }]);
+  await assert.rejects(updateMyWorkspaceBrand(mockReq('u1', {}), mockRes()), (e)=> e.statusCode===400);
+  const ws = await prisma.workspace.findUnique({ where:{ id:'w1' } });
+  assert.equal(ws.brandName, 'Korunur');
+});
+
+test('updateMe: 1 karakterlik username → 400 (regex min 3; mesajla tutarlı)', async () => {
+  prisma.__reset();
+  prisma.__seed('user', [{ id:'u1', email:'a@b.com', password:'x', role:'CLIENT' }]);
+  await assert.rejects(updateMe(mockReq('u1', { username:'a' }), mockRes()), (e)=> e.statusCode===400);
+});

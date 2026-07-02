@@ -165,13 +165,14 @@ export async function deleteOwnAccount(req, res) {
   if (!password || !(await bcrypt.compare(password, user.password))) {
     throw new AppError('Hesabı silmek için mevcut parolanız gerekli.', 401, { code: 'PASSWORD_REQUIRED' });
   }
-  if (user.role === 'ADMIN') {
-    const adminCount = await prisma.user.count({ where: { role: 'ADMIN' } });
-    if (adminCount <= 1) throw new AppError('Son ADMIN hesabı silinemez.', 400);
-  }
-
   let workspaceDeleted = false;
   await prisma.$transaction(async (tx) => {
+    // Son-ADMIN kontrolü TX İÇİNDE: iki admin eşzamanlı self-delete ederse ikisi de dışarıda
+    // "adminCount>1" görüp 0 admin bırakabilirdi; tx-içi sayım + throw=rollback bunu kapatır.
+    if (user.role === 'ADMIN') {
+      const adminCount = await tx.user.count({ where: { role: 'ADMIN' } });
+      if (adminCount <= 1) throw new AppError('Son ADMIN hesabı silinemez.', 400);
+    }
     const otherUsers = user.workspaceId
       ? await tx.user.count({ where: { workspaceId: user.workspaceId, id: { not: userId } } })
       : 0;
@@ -203,14 +204,9 @@ export async function logoutAll(req, res) {
 /** GET /api/auth/me — oturum açan kullanıcının profili (profil sekmesi). */
 export async function getMe(req, res) {
   const userId = req.user?.sub;
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true, email: true, role: true, emailVerifiedAt: true, createdAt: true, workspaceId: true,
-      totpEnabled: true, name: true, phone: true, username: true, bio: true,
-      workspace: { select: { name: true, plan: true } },
-    },
-  });
+  // PATCH /me ile AYNI şekil (PROFILE_SELECT): avatarUrl/notificationPrefs/white-label markası da
+  // dönsün — aksi halde sayfa yenilenince kayıtlı tercihler varsayılana dönmüş görünür.
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: PROFILE_SELECT });
   if (!user) throw new AppError('Oturum geçersiz.', 401);
   res.status(200).json({ error: false, user });
 }
@@ -224,6 +220,7 @@ const PROFILE_SELECT = {
 // Bildirim tercihi anahtarları (settings ekranındaki 4 toggle ile birebir). productUpdates
 // varsayılan KAPALI; diğerleri açık (mevcut e-posta davranışını korur). updateMe + sender gate kullanır.
 const NOTIF_KEYS = ['weeklyReport', 'anomalyAlerts', 'boostVerified', 'productUpdates'];
+const NOTIF_DEFAULTS = { weeklyReport: true, anomalyAlerts: true, boostVerified: true, productUpdates: false };
 
 /** http(s) URL doğrula + ≤500 kırp; boş → null. brandLogoUrl/avatarUrl ortak kuralı. */
 function normalizeImageUrl(raw, label) {
@@ -260,7 +257,7 @@ export async function updateMe(req, res) {
   if (body.username !== undefined) {
     const handle = String(body.username || '').trim().toLowerCase();
     if (handle) {
-      if (!/^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])?$/.test(handle)) {
+      if (!/^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$/.test(handle)) { // tam 3-30 (eski desen 1 karaktere izin veriyordu; mesaj "3-30" der)
         throw new AppError('Kullanıcı adı 3-30 karakter olmalı; harf/rakam ve . _ - içerebilir.', 400);
       }
       const taken = await prisma.user.findFirst({ where: { username: handle }, select: { id: true } });
@@ -277,10 +274,16 @@ export async function updateMe(req, res) {
   if (body.notificationPrefs !== undefined) {
     const p = body.notificationPrefs;
     if (p === null) {
-      data.notificationPrefs = null;
+      // null = varsayılanlara dön. Json? kolonuna düz JS null yazmak Prisma'da DbNull/JsonNull
+      // sentineli ister (yoksa PrismaClientValidationError = 500) → açık varsayılan nesne yazılır.
+      data.notificationPrefs = { ...NOTIF_DEFAULTS };
     } else if (p && typeof p === 'object' && !Array.isArray(p)) {
+      // KISMİ gönderim: yalnız gönderilen anahtar değişir; kalanlar SAKLI değerden (yoksa varsayılan).
+      // (Eski kod eksik anahtarları varsayılana eziyordu → kullanıcının önceki tercihi sessizce kayboluyordu.)
+      const me = await prisma.user.findUnique({ where: { id: userId }, select: { notificationPrefs: true } });
+      const cur = me && me.notificationPrefs && typeof me.notificationPrefs === 'object' ? me.notificationPrefs : {};
       const out = {};
-      for (const k of NOTIF_KEYS) out[k] = k === 'productUpdates' ? p[k] === true : p[k] !== false;
+      for (const k of NOTIF_KEYS) out[k] = k in p ? p[k] === true : (k in cur ? cur[k] === true : NOTIF_DEFAULTS[k]);
       data.notificationPrefs = out;
     } else {
       throw new AppError('notificationPrefs bir nesne olmalı.', 400);
@@ -304,7 +307,8 @@ export async function updateMe(req, res) {
  * PATCH /api/auth/workspace/brand { brandName?, brandLogoUrl? } — AGENCY planındaki
  * kullanıcı kendi workspace'inin white-label markasını self-servis ayarlar (admin gerekmez).
  * brandLogoUrl http(s) URL (dosya yükleme değil — kodtabanı brandLogoUrl URL desenini izler).
- * Boş gönderim ilgili alanı temizler (null). AGENCY değilse 403.
+ * Yalnız GÖNDERİLEN alan güncellenir (kısmi PATCH — updateMe deseni); boş string ilgili
+ * alanı temizler (null). AGENCY değilse 403.
  */
 export async function updateMyWorkspaceBrand(req, res) {
   const userId = req.user?.sub;
@@ -314,13 +318,19 @@ export async function updateMyWorkspaceBrand(req, res) {
   const ws = await prisma.workspace.findUnique({ where: { id: me.workspaceId }, select: { plan: true } });
   if (ws?.plan !== 'AGENCY') throw new AppError('White-label yalnızca AGENCY planında kullanılabilir.', 403, { code: 'PLAN_REQUIRED' });
 
-  const rawName = req.body?.brandName;
-  const brandName = rawName == null || String(rawName).trim() === '' ? null : String(rawName).trim().slice(0, 80);
-  const brandLogoUrl = normalizeImageUrl(req.body?.brandLogoUrl, 'Logo adresi');
+  const data = {};
+  if (req.body?.brandName !== undefined) {
+    const rawName = req.body.brandName;
+    data.brandName = rawName == null || String(rawName).trim() === '' ? null : String(rawName).trim().slice(0, 80);
+  }
+  if (req.body?.brandLogoUrl !== undefined) {
+    data.brandLogoUrl = normalizeImageUrl(req.body.brandLogoUrl, 'Logo adresi');
+  }
+  if (!Object.keys(data).length) throw new AppError('Güncellenecek bir alan gönderilmedi.', 400);
 
-  await prisma.workspace.update({ where: { id: me.workspaceId }, data: { brandName, brandLogoUrl } });
+  const updated = await prisma.workspace.update({ where: { id: me.workspaceId }, data, select: { brandName: true, brandLogoUrl: true } });
   await recordAudit({ action: 'workspace_brand_update', userId, workspaceId: me.workspaceId, ip: req.ip });
-  res.status(200).json({ error: false, brandName, brandLogoUrl });
+  res.status(200).json({ error: false, brandName: updated.brandName, brandLogoUrl: updated.brandLogoUrl });
 }
 
 /**
@@ -436,9 +446,16 @@ export async function acceptWorkspaceInvite(req, res) {
   if (!claimed) throw new AppError('Davet az önce kullanıldı.', 409, { code: 'INVITE_USED' });
 
   const hash = await bcrypt.hash(password, env.BCRYPT_COST);
-  const user = await prisma.user.create({
-    data: { email, password: hash, role: 'CLIENT', workspaceId: invite.workspaceId, emailVerifiedAt: new Date() },
-  });
+  let user;
+  try {
+    user = await prisma.user.create({
+      data: { email, password: hash, role: 'CLIENT', workspaceId: invite.workspaceId, emailVerifiedAt: new Date() },
+    });
+  } catch (err) {
+    // findUnique ↔ create arası e-posta yarışı: register'daki desenle 409 (500 + yanmış davet yerine net hata).
+    if (err.code === 'P2002') throw new AppError('Bu email zaten kayıtlı.', 409);
+    throw err;
+  }
 
   const tokenJwt = signToken(user);
   const { rawToken: refreshToken } = await issueRefreshToken(user.id);
@@ -466,7 +483,8 @@ export async function register(req, res) {
   if (!fullName) {
     throw new AppError('Ad soyad gerekli.', 400, { code: 'FIELDS_REQUIRED' });
   }
-  const signupMeta = { sector, website, heardFrom };
+  // Yalnız DOLU alanlar — aksi halde aşağıdaki Object.keys() guard'ı ölü kalır (hep 3 key: {sector:null,...}).
+  const signupMeta = Object.fromEntries(Object.entries({ sector, website, heardFrom }).filter(([, v]) => v != null));
 
   // Sahte/geçici e-posta savunması: format + disposable domain + (ops.) API + MX.
   // E-posta DOĞRULAMA akışının üstüne ek katman (junk hesap + free-kredi suistimali).
