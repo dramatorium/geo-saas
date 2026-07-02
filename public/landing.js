@@ -281,30 +281,7 @@
       frame(); // ilk kare her durumda çizilir (reduce'ta statik görsel kalır)
     })();
 
-    // "AI Asistan" kartını hero içinde sürükle-bırak (pointer events; hero sınırına kıstlı)
-    (function(){
-      const card=document.querySelector('.ai-sim'), hero=document.querySelector('.hero');
-      if(!card||!hero) return;
-      let drag=false, sx=0, sy=0, tx=0, ty=0, bx=0, by=0;
-      // pan-y: dokunmatikte kartın üstünden dikey sayfa kaydırma çalışsın (touch-action:none hero'da scroll'u kilitliyordu)
-      card.style.touchAction='pan-y';
-      card.addEventListener('pointerdown', function(e){
-        drag=true; card.classList.add('dragging'); sx=e.clientX; sy=e.clientY; bx=tx; by=ty;
-        try{ card.setPointerCapture(e.pointerId); }catch(_){ } e.preventDefault();
-      });
-      card.addEventListener('pointermove', function(e){
-        if(!drag) return;
-        const h=hero.getBoundingClientRect(), c=card.getBoundingClientRect();
-        const baseL=c.left-tx, baseT=c.top-ty; // translate'siz layout konumu
-        let nx=bx+(e.clientX-sx), ny=by+(e.clientY-sy);
-        nx=Math.max(h.left-baseL, Math.min(h.right-baseL-c.width, nx));   // hero'ya kıstla
-        ny=Math.max(h.top-baseT, Math.min(h.bottom-baseT-c.height, ny));
-        tx=nx; ty=ny; card.style.transform='translate('+nx.toFixed(1)+'px,'+ny.toFixed(1)+'px) scale(.9)'; // mevcut scale(.9)'u koru (yoksa sürüklerken kart büyür)
-      });
-      const end=function(e){ if(!drag) return; drag=false; card.classList.remove('dragging'); try{ card.releasePointerCapture(e.pointerId); }catch(_){ } };
-      card.addEventListener('pointerup', end);
-      card.addEventListener('pointercancel', end);
-    })();
+    // (AI Asistan kartının tut-sürükle özelliği kaldırıldı — kart sabit durur)
 
     // AI hazırlık taraması — terminal tarzı satır satır tarama (yerinde; sonuç site hash'inden deterministik demo)
     (function(){

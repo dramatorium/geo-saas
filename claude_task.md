@@ -561,3 +561,5 @@ Kullanıcı: "GEO SaaS olan yerlerin hepsini Okami yap + panel sahte veri göste
 **P5 — perf/temizlik:** kurt rAF **IO + visibilitychange gate** (eskiden ekran dışında sonsuz) · daktilo `document.hidden` bekler · ölü asciify JS (~50 satır) + ~53 satır ölü CSS silindi (⚠️ `spspin` keyframe CANLI — `.rz.scan .sp` kullanıyor) · referanssız 3 PNG (568KB dahil) → `design-backup-v2/`.
 
 **Doğrulama:** node --check + **848 test / 0 fail** + lokal render (yapı üretimle birebir; fullPage boşlukları scroll-reveal artefaktı, regresyon değil). **KALAN (bilinçli):** P2 marka-rengi kararı (panel yeşil vs mor) kullanıcıda · sosyal kanıt bölümü pilot verdict'i (~5 Tem) sonrası case-study ile · easter-egg SVG'lere klavye erişimi atlandı.
+
+**Takip (aynı gün):** AI Asistan kartının tut-sürükle özelliği kullanıcı isteğiyle TAMAMEN kaldırıldı (landing.js pointer-drag IIFE + `.ai-sim` cursor/dragging CSS'i silindi; kart sabit — yukarıdaki touch-action:pan-y maddesi geçersizleşti).
