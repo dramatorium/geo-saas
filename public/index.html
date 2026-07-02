@@ -334,7 +334,12 @@
   .flow-head h2{ font-size:clamp(40px,6.5vw,84px); font-weight:800; letter-spacing:-.03em; margin:0; }
   .flow-head p{ font-size:16px; color:var(--sub); line-height:1.7; max-width:420px; margin:8px 0 0; }
   .flow-row{ position:sticky; min-height:100vh; align-content:center; background:var(--card); display:grid; grid-template-columns:0.8fr 1.4fr 1fr; gap:36px; align-items:center; border-top:1px solid var(--rule); box-shadow:0 -16px 40px rgba(40,12,55,.07); padding:46px max(24px,calc((100% - 1080px)/2)) 50px; }
-  .fr-ic{ display:flex; align-items:center; justify-content:center; }
+  .fr-ic{ display:flex; align-items:center; justify-content:center; position:relative; isolation:isolate; }
+  .fr-ic::after{ content:""; position:absolute; left:50%; top:50%; width:220px; height:220px; transform:translate(-50%,-50%) scale(.4); border-radius:50%; background:radial-gradient(circle, rgba(217,70,239,.5), rgba(236,72,153,.22) 45%, transparent 70%); opacity:0; pointer-events:none; z-index:-1; }
+  .fr-ic.spark::after{ animation:sparkBurst .6s ease-out; }
+  @keyframes sparkBurst{ 0%{ opacity:.95; transform:translate(-50%,-50%) scale(.45); } 100%{ opacity:0; transform:translate(-50%,-50%) scale(2.1); } }
+  .star-p{ position:fixed; z-index:70; pointer-events:none; line-height:1; transform:translate(-50%,-50%) scale(.2); opacity:0; animation:starFly .9s ease-out forwards; will-change:transform,opacity; text-shadow:0 0 6px currentColor; }
+  @keyframes starFly{ 0%{ transform:translate(-50%,-50%) scale(.2) rotate(0deg); opacity:0; } 18%{ opacity:1; } 100%{ transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(var(--rot)); opacity:0; } }
   .flow-row:nth-child(2){ top:0; } .flow-row:nth-child(3){ top:0; } .flow-row:nth-child(4){ top:0; }
   .fr-lead{ padding-left:54px; position:relative; }
   .fr-num{ display:block; font-size:clamp(80px,9vw,130px); font-weight:300; color:var(--faint); letter-spacing:-.04em; line-height:1; position:relative; }
@@ -343,7 +348,7 @@
   .fr-lead h3{ font-size:clamp(32px,3.8vw,48px); font-weight:750; letter-spacing:-.02em; margin:22px 0 0; }
   .fr-desc{ font-size:clamp(22px,2.6vw,34px); color:var(--sub); line-height:1.5; margin:0; text-align:center; }
   /* adım terminal mini-sahneleri (marka mono dili; jenerik ikonların yerine) */
-  .fr-term{ width:min(360px,100%); margin:0 auto; background:#1b1230; border:1px solid rgba(255,255,255,.09); border-radius:14px; padding:18px 20px; font:12.5px/2.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:#b9aecf; box-shadow:var(--shadow-lg); text-align:left; }
+  .fr-term{ width:min(360px,100%); margin:0 auto; background:#1b1230; border:1px solid rgba(255,255,255,.09); border-radius:14px; padding:18px 20px; font:12.5px/2.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:#b9aecf; box-shadow:var(--shadow-lg); text-align:left; cursor:pointer; transition:transform .5s cubic-bezier(.3,.9,.35,1); will-change:transform; }
   .fr-term .ln{ display:flex; justify-content:space-between; gap:14px; white-space:nowrap; }
   .fr-term .tp{ color:#e9e2f7; }
   .fr-term .ok{ color:#34d399; }
