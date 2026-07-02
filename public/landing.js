@@ -133,7 +133,7 @@
       } else { el.classList.add('flash'); }
     })();
 
-    // Adım terminal kartları — hover'da hafif büyür, tıklayınca 360° döner + yıldız saçar (easter-egg, kullanıcı istedi)
+    // Adım ikonları — hover'da büyür, tıklayınca 360° döner + yıldız saçar
     (function(){
       function starBurst(el){
         const r=el.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
@@ -150,9 +150,9 @@
           setTimeout(function(){ s.remove(); }, 950);
         }
       }
-      document.querySelectorAll('.fr-term').forEach(function(card){
+      document.querySelectorAll('.di').forEach(function(card){
         let rot=0, hov=false, busy=false;
-        function apply(){ card.style.transform='rotate('+rot+'deg) scale('+(hov?1.05:1)+')'; }
+        function apply(){ card.style.transform='rotate('+rot+'deg) scale('+(hov?1.18:1)+')'; }
         card.addEventListener('mouseenter', function(){ hov=true; apply(); });
         card.addEventListener('mouseleave', function(){ hov=false; apply(); });
         card.addEventListener('click', function(){
