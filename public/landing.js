@@ -133,37 +133,7 @@
       } else { el.classList.add('flash'); }
     })();
 
-    // Adım ikonları — hover'da büyür, tıklayınca 360° döner + yıldız saçar
-    (function(){
-      function starBurst(el){
-        const r=el.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
-        const cols=['#8b5cf6','#d946ef','#ec4899','#fff'];
-        for(let i=0;i<14;i++){
-          const s=document.createElement('div'); s.className='star-p'; s.textContent='★';
-          s.style.left=cx+'px'; s.style.top=cy+'px'; s.style.color=cols[i%cols.length];
-          s.style.fontSize=(9+Math.random()*15)+'px';
-          const a=Math.PI*2*(i/14)+Math.random()*0.6, d=55+Math.random()*95;
-          s.style.setProperty('--dx',(Math.cos(a)*d).toFixed(1)+'px');
-          s.style.setProperty('--dy',(Math.sin(a)*d).toFixed(1)+'px');
-          s.style.setProperty('--rot',(Math.random()*360-180).toFixed(0)+'deg');
-          document.documentElement.appendChild(s);
-          setTimeout(function(){ s.remove(); }, 950);
-        }
-      }
-      document.querySelectorAll('.di').forEach(function(di){
-        let rot=0, hov=false, busy=false;
-        function apply(){ di.style.transform='rotate('+rot+'deg) scale('+(hov?1.18:1)+')'; }
-        di.addEventListener('mouseenter', function(){ hov=true; apply(); });
-        di.addEventListener('mouseleave', function(){ hov=false; apply(); });
-        di.addEventListener('click', function(){
-          if(busy) return; busy=true;
-          rot+=360; apply();
-          const ic=di.closest('.fr-ic'); if(ic){ ic.classList.remove('spark'); void ic.offsetWidth; ic.classList.add('spark'); }
-          starBurst(di);
-          setTimeout(function(){ busy=false; }, 500);
-        });
-      });
-    })();
+    // (adım ikonları easter-egg'i kaldırıldı — jenerik SVG'ler yerine terminal mini-sahneler, bkz. .fr-term)
 
     const themeTg=document.getElementById('themeTg');
     if(themeTg) themeTg.addEventListener('click', function(){
