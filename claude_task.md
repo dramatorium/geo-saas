@@ -543,3 +543,21 @@ Denetim ajanı (Priority-1 ağırlıklı; bir kez stall etti → SendMessage ile
 **KALAN (build ~87s, opsiyonel):** ① image export ~29s (node_modules'lı imaj diske yazımı — zor/marjinal) · ② **`chown -R /app` ~19s** → Dockerfile fix (`COPY --chown` + erken `USER node`) HAZIR ama **Mac'te docker yok → yerel build testi yapılamadı → riskli, AYRI bırakıldı** (deploy'da permission hatası → health fail → rollback ağı var ama önce yerel/staging doğrula) · ③ `npm ci` ~12s → sonraki deploy'da 6GB cache ile otomatik düzelir. ①+②+③ → ~99s'den ~65s'ye iner.
 
 **DERS:** `up --build SERVICE` SERVICE'in `depends_on` bağımlılıklarını da derler → ağır yan-servisleri (semantic/render) ana deploy döngüsünden ÇIKAR (manuel build). Darboğazı tahmin etme — `gh run view --job=<id> --log` timestamp'leriyle ÖLÇ.
+
+---
+
+## 20) 2026-07-02 — FRONTEND İYİLEŞTİRME TURU: Okami rebrand + dürüst yükleme + mobil/a11y + dönüşüm + perf
+
+Kullanıcı: "GEO SaaS olan yerlerin hepsini Okami yap + panel sahte veri göstermesin + P1/P3/P4/P5" (P2 marka-rengi kararı mor/yeşil VERİLMEDİ — panel yeşil, landing/auth mor kaldı). İki denetim ajanı (landing + panel) bulgu temelli. Detay: `brain/05-frontend/frontend-{panel,landing}.md` 2026-07-02 blokları.
+
+**Okami rebrand (kullanıcıya görünen her şey):** app.html (title/topbar/footer) · app.js (~19: rehber/legal/kurulum talimatları/white-label placeholder) · e-posta şablonları (`templates.js`, `authController` konuları) · TOTP issuer (yeni kurulumlar "Okami" görür; mevcut secret'lar ETKİLENMEZ) · sharedReport default · MCP `title` (`name:'geo-saas'` korundu) · `inject.js` + WP eklentisi HTML marker'ları (`<!-- Okami: ... -->`; eklentinin kendi `stripos 'GEO SaaS'` kontrolü de birlikte değişti → sürüm-içi tutarlı) · **WP eklentisi 1.12.0** görünen adlar (slug `geo-saas-injector` + `geo_saas_*` önekleri + zip adı DEĞİŞMEDİ — mevcut kurulum kırılmaz) + zip yeniden paketlendi. Test: totp + shared-report assertion'ları güncellendi.
+
+**P1 — dürüst yükleme (panel):** skeleton-first (`#fullView` gizli → `#skeletonView` → bind'ler bitince reveal; sahte-veri flaşı bitti) · şablondaki sahte bildirimler/tenant satırları/statik lagantyapi.com/`%24→%32 verified` SİLİNDİ (auth hero → gerçek pilot `%32→%47 · ortak-motor ölçümü`) · fetch'ler paralel (stage1 portfolio+me; stage2 insights+pilot+traffic+crawlers) · **portfolio hatası → `#errorView` "Tekrar dene"** (artık 500'de "Site ekle" boş-durumu YOK) · insights hatası → `#insErr` retry banner'ı · `scoreDelta/gPrev` delta yoksa gizli.
+
+**P3 — mobil/a11y:** panel 6 tablo `.tblwrap` overflow-x · `.okp` breakpoint ×1.2 (zoom:1.2 telafisi; zoom korundu — prototip görünümü) · toast `aria-live` · drawer+3 dropdown `aria-expanded` + **Escape** · tenantBtn role=button+klavye · landing `.ai-sim` `touch-action:pan-y` (hero scroll kilidi çözüldü) · nav nowrap · arama `aria-label` · SSS `aria-expanded` · brand href · **`favicon.svg`** (404'tü).
+
+**P4 — dönüşüm/hukuk:** **`public/kvkk.html` + `public/gizlilik.html` YENİ** (⚠️ hukukçu incelemesi önerilir — §10 Tier-4 maddesi kısmen kapandı) · footer ölü linkler gerçek hedeflere · "prototip — canlı sayfa değildir" kalktı · CTA "Ücretsiz tara"→"Ücretsiz başla" (nav/footer; hero scan'la çakışma bitti) · "DIAGNOSE→FIX→…" → "TARA → DEPLOY → KANITLA" (landing footer + 3 auth ekranı).
+
+**P5 — perf/temizlik:** kurt rAF **IO + visibilitychange gate** (eskiden ekran dışında sonsuz) · daktilo `document.hidden` bekler · ölü asciify JS (~50 satır) + ~53 satır ölü CSS silindi (⚠️ `spspin` keyframe CANLI — `.rz.scan .sp` kullanıyor) · referanssız 3 PNG (568KB dahil) → `design-backup-v2/`.
+
+**Doğrulama:** node --check + **848 test / 0 fail** + lokal render (yapı üretimle birebir; fullPage boşlukları scroll-reveal artefaktı, regresyon değil). **KALAN (bilinçli):** P2 marka-rengi kararı (panel yeşil vs mor) kullanıcıda · sosyal kanıt bölümü pilot verdict'i (~5 Tem) sonrası case-study ile · easter-egg SVG'lere klavye erişimi atlandı.

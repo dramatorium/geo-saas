@@ -1,4 +1,4 @@
-/* GEO SaaS — Panel (no-build, vanilla ES module). Mevcut JSON API'ye JWT ile konuşur. */
+/* Okami — Panel (no-build, vanilla ES module). Mevcut JSON API'ye JWT ile konuşur. */
 
 // ───────────────────────── Durum & depolama ─────────────────────────
 const TOKEN_KEY = 'geo_token';
@@ -278,10 +278,10 @@ function authShell(content) {
         <div class="b-brand"><span class="mk"></span>Okami</div>
         <div class="w-proof" aria-hidden="true">
           <div class="wp-mantra">Sürünün önünde ol</div>
-          <div class="wp-num">%24 <span>→</span> <b>%32</b></div>
-          <div class="wp-cap">son self-pilot · verified</div>
+          <div class="wp-num">%32 <span>→</span> <b>%47</b></div>
+          <div class="wp-cap">self-pilot · ortak-motor ölçümü</div>
         </div>
-        <div class="b-loop">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
+        <div class="b-loop">TARA → DEPLOY → KANITLA</div>
       </aside>
       <main class="auth-form">
         <button type="button" class="themebtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☾</span></button>
@@ -872,10 +872,10 @@ function renderLogin() {
         <div class="b-brand"><span class="mk"></span>Okami</div>
         <div class="w-proof" aria-hidden="true">
           <div class="wp-mantra">Sürünün önünde ol</div>
-          <div class="wp-num">%24 <span>→</span> <b>%32</b></div>
-          <div class="wp-cap">son self-pilot · verified</div>
+          <div class="wp-num">%32 <span>→</span> <b>%47</b></div>
+          <div class="wp-cap">self-pilot · ortak-motor ölçümü</div>
         </div>
-        <div class="b-loop">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
+        <div class="b-loop">TARA → DEPLOY → KANITLA</div>
       </aside>
       <main class="auth-form">
         <button type="button" class="themebtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☾</span></button>
@@ -981,10 +981,10 @@ function renderAuth(mode = 'login') {
         <div class="b-brand"><span class="mk"></span>Okami</div>
         <div class="w-proof" aria-hidden="true">
           <div class="wp-mantra">Sürünün önünde ol</div>
-          <div class="wp-num">%24 <span>→</span> <b>%32</b></div>
-          <div class="wp-cap">son self-pilot · verified</div>
+          <div class="wp-num">%32 <span>→</span> <b>%47</b></div>
+          <div class="wp-cap">self-pilot · ortak-motor ölçümü</div>
         </div>
-        <div class="b-loop">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
+        <div class="b-loop">TARA → DEPLOY → KANITLA</div>
       </aside>
       <main class="auth-form">
         <button type="button" class="themebtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☾</span></button>
@@ -1795,7 +1795,7 @@ function renderGuide() {
   const sections = [
     card('🤖 GEO nedir, neden önemli?',
       `<p>Müşterileriniz artık her şeyi Google'da aramıyor; giderek daha çok <b>ChatGPT, Gemini, Perplexity</b> gibi yapay zekâlara soruyor: “Rize'de en iyi çiçekçi hangisi?” gibi.</p>
-       <p><b>GEO (Generative Engine Optimization)</b>, işletmenizin bu yapay zekâ cevaplarında <b>önerilen / anılan</b> isim olmasıdır. GEO SaaS, işletmenizin AI cevaplarında ne kadar göründüğünü ölçer ve görünürlüğü artıracak somut adımları verir.</p>`),
+       <p><b>GEO (Generative Engine Optimization)</b>, işletmenizin bu yapay zekâ cevaplarında <b>önerilen / anılan</b> isim olmasıdır. Okami, işletmenizin AI cevaplarında ne kadar göründüğünü ölçer ve görünürlüğü artıracak somut adımları verir.</p>`),
 
     card('🚀 3 adımda başlangıç',
       step(1, 'Site ekleyin', 'Panelden “Yeni site ekle” ile işletmenizin web sitesini girin; ücretli planlarda rakipler de otomatik analiz edilir.')
@@ -1834,7 +1834,7 @@ function renderGuide() {
     ${back}
     <div class="max-w-3xl mx-auto mt-4">
       <h1 class="h1">Kullanım Rehberi</h1>
-      <p class="text-sm text-gray-400 mt-1 mb-6">GEO SaaS'ı en verimli kullanmanız için kısa kılavuz — kavramlar, kurulum ve haftalık döngü.</p>
+      <p class="text-sm text-gray-400 mt-1 mb-6">Okami'yi en verimli kullanmanız için kısa kılavuz — kavramlar, kurulum ve haftalık döngü.</p>
       ${sections}
       <div class="text-center text-xs text-gray-600 mt-6 mb-10">Takıldığınız yerde panelden bize ulaşın. Başarılar! 🚀</div>
     </div>`;
@@ -1876,7 +1876,7 @@ function renderKvkk() {
 function renderTerms() {
   legalShell('Kullanım Şartları', 'Haziran 2026', [
     legalSec('1. Taraflar ve Kabul', `<p>Bu şartlar, <b>OgreWeb</b> ("Hizmet Sağlayıcı") ile hizmeti kullanan siz ("Kullanıcı") arasındadır. Hesap oluşturarak bu şartları kabul etmiş olursunuz.</p>`),
-    legalSec('2. Hizmet Tanımı', `<p>GEO SaaS, işletmenizin yapay zekâ motorlarındaki görünürlüğünü ölçen, JSON-LD/llms.txt gibi varlıklar üreten ve içerik önerileri sunan bir yazılım hizmetidir.</p>`),
+    legalSec('2. Hizmet Tanımı', `<p>Okami, işletmenizin yapay zekâ motorlarındaki görünürlüğünü ölçen, JSON-LD/llms.txt gibi varlıklar üreten ve içerik önerileri sunan bir yazılım hizmetidir.</p>`),
     legalSec('3. Hesap ve Güvenlik', `<p>Doğru ve güncel bilgi vermekle ve hesap/parola güvenliğinizden yükümlüsünüz. Hesabınız altındaki etkinliklerden siz sorumlusunuz.</p>`),
     legalSec('4. Kabul Edilebilir Kullanım', `<p>Yalnızca sahibi olduğunuz veya analiz için yetkili olduğunuz siteleri tarayın. Hizmeti yasa dışı amaçlarla, başkalarının haklarını ihlal edecek veya sistemi kötüye kullanacak şekilde kullanmak yasaktır.</p>`),
     legalSec('5. Ücretlendirme ve Ödeme', `<p>PRO ve AGENCY planları Iyzico üzerinden aylık tekrarlayan abonelik olarak tahsil edilir. Her planın site, manuel tarama, rakip ve injector kullanım sınırları vardır. Abonelik tahsilatı başarısız olduğunda ücretli plan erişimi durdurulabilir. İade talepleri yürürlükteki mevzuat ve hizmetin kullanım durumuna göre değerlendirilir.</p>`),
@@ -4841,7 +4841,7 @@ function fileSlug(value) {
 
 function cloudflareWorkerTemplate() {
   return `/**
- * GEO SaaS Cloudflare Worker
+ * Okami Cloudflare Worker
  *
  * Kurulum:
  * 1. Bu dosyayi geo-saas-cloudflare-worker.js olarak kaydedin.
@@ -5007,7 +5007,7 @@ TENANT_ID = "${tenant.id}"
 function manualPhpTemplate(tenant, apiBase) {
   return `<?php
 /**
- * GEO SaaS manuel server-side enjeksiyon ornegi.
+ * Okami manuel server-side enjeksiyon ornegi.
  *
  * Bu dosya bir tema include'u veya kendi backend katmaniniz icindir.
  * EDGE_KEY degerini client-side HTML'e acik etmeyin.
@@ -5075,10 +5075,10 @@ $assets_json = geo_saas_edge_get($api_base . '/api/v1/edge/assets/' . rawurlenco
 $assets = $assets_json ? json_decode($assets_json, true) : null;
 
 if (is_array($assets) && !empty($assets['scriptBlock'])) {
-    echo "\\n<!-- GEO SaaS -->\\n";
+    echo "\\n<!-- Okami -->\\n";
     echo $assets['scriptBlock'];
     echo "\\n<link rel=\\"alternate\\" type=\\"text/markdown\\" href=\\"/llms.txt\\" title=\\"llms.txt\\">\\n";
-    echo "<!-- /GEO SaaS -->\\n";
+    echo "<!-- /Okami -->\\n";
 }
 `;
 }
@@ -5086,7 +5086,7 @@ if (is_array($assets) && !empty($assets['scriptBlock'])) {
 function manualEndpointsTemplate(tenant, apiBase, latestRawKey) {
   const edgeKey = latestRawKey || '<panelden-olusturulan-edge-anahtari>';
   return [
-    'GEO SaaS manuel kurulum notlari',
+    'Okami manuel kurulum notlari',
     '',
     `Tenant ID: ${tenant.id}`,
     `API Adresi: ${apiBase}`,
@@ -5171,7 +5171,7 @@ function installSnippet(tab, tenant, latestRawKey) {
     `API Adresi: ${apiBase}`,
     `Tenant ID: ${tenant.id}`,
     `Edge Anahtarı: ${edgeKey}`,
-    'WordPress > Ayarlar > GEO SaaS alanlarına girin.',
+    'WordPress > Ayarlar > Okami alanlarına girin.',
   ].join('\n');
 }
 
@@ -5185,13 +5185,13 @@ function aiSetupPrompt(tab, tenant) {
   const apiBase = location.origin;
   const methodLabel = { wordpress: 'WordPress', cloudflare: 'Cloudflare Worker', manual: 'manuel (server-side)' }[tab] || 'manuel';
   const lines = [
-    `Bir GEO SaaS "injector" kurulumunu ${methodLabel} yöntemiyle yapmana ihtiyacım var. Aşağıdaki bilgilerle adım adım rehberlik et ve gerektiğinde kod/komut yaz.`,
+    `Bir Okami "injector" kurulumunu ${methodLabel} yöntemiyle yapmana ihtiyacım var. Aşağıdaki bilgilerle adım adım rehberlik et ve gerektiğinde kod/komut yaz.`,
     '',
     '## Bağlantı bilgileri',
     `- API adresi: ${apiBase}`,
     `- Tenant ID: ${tenant.id}`,
     `- Edge anahtarı: ${AI_PROMPT_EDGE_KEY_PLACEHOLDER}`,
-    '  (Bu bir yer tutucudur. Gerçek değeri GEO SaaS panelindeki "Edge anahtarları" bölümünden ben gireceğim. Anahtarı ASLA herkese açık HTML/JS içine yazma — yalnızca sunucu tarafında kullan.)',
+    '  (Bu bir yer tutucudur. Gerçek değeri Okami panelindeki "Edge anahtarları" bölümünden ben gireceğim. Anahtarı ASLA herkese açık HTML/JS içine yazma — yalnızca sunucu tarafında kullan.)',
     '',
     '## Edge API sözleşmesi',
     'İki endpoint var; ikisi de "x-edge-key" HTTP header\'ı ile kimlik doğrular (anahtar yoksa/yanlışsa 401 döner):',
@@ -5208,21 +5208,21 @@ function aiSetupPrompt(tab, tenant) {
   if (tab === 'wordpress') {
     lines.push(
       '## Yapılacaklar (WordPress)',
-      '1. GEO SaaS panelindeki "WordPress eklentisini indir (.zip)" ile geo-saas-injector.zip dosyasını indir.',
+      '1. Okami panelindeki "WordPress eklentisini indir (.zip)" ile geo-saas-injector.zip dosyasını indir.',
       '2. WordPress yönetimi > Eklentiler > Yeni Ekle > Eklenti Yükle ile zip\'i kur ve etkinleştir.',
-      '3. Ayarlar > GEO SaaS sayfasını aç ve şu alanları doldur:',
+      '3. Ayarlar > Okami sayfasını aç ve şu alanları doldur:',
       `   - API Adresi: ${apiBase}`,
       `   - Tenant ID: ${tenant.id}`,
       `   - Edge Anahtarı: ${AI_PROMPT_EDGE_KEY_PLACEHOLDER}`,
       '   - "Etkin" kutusunu işaretleyip kaydet.',
       '4. "Bağlantı Durumu" yeşile dönmeli. Eklenti <head>\'e JSON-LD ekler ve /llms.txt adresini sunar.',
-      '5. Doğrula: sitenin /llms.txt adresini aç (markdown künye görünmeli) ve bir sayfanın kaynak kodunda (Sayfa Kaynağını Görüntüle) "GEO SaaS" içeren JSON-LD bloğunu ara.',
+      '5. Doğrula: sitenin /llms.txt adresini aç (markdown künye görünmeli) ve bir sayfanın kaynak kodunda (Sayfa Kaynağını Görüntüle) "Okami" içeren JSON-LD bloğunu ara.',
       'Not: Eklenti edge anahtarını sunucu tarafında tutar, HTML\'e sızdırmaz.',
     );
   } else if (tab === 'cloudflare') {
     lines.push(
       '## Yapılacaklar (Cloudflare Worker)',
-      '1. GEO SaaS panelinden "Worker indir (.js)" ve "wrangler.toml indir" dosyalarını al; ikisini aynı klasöre koy.',
+      '1. Okami panelinden "Worker indir (.js)" ve "wrangler.toml indir" dosyalarını al; ikisini aynı klasöre koy.',
       `2. wrangler.toml içinde ASSETS_API=${apiBase} ve TENANT_ID=${tenant.id} dolu olmalı (panelden gelen dosyada hazırdır).`,
       '3. Edge anahtarını secret olarak gir (HTML\'e DEĞİL, secret\'a):',
       '   wrangler secret put EDGE_KEY',
@@ -5298,7 +5298,7 @@ function installPanel(tab, tenant, latestRawKey) {
   const downloadBlock = tab === 'wordpress'
     ? `<div class="mb-3">
         <button type="button" data-protected-download="/api/v1/edge/injector/wordpress" data-filename="geo-saas-injector.zip" class="btn inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-lg px-3 py-2 text-xs">⬇ WordPress eklentisini indir (.zip)</button>
-        <div class="text-[11px] text-gray-500 mt-2">Eklentiler &gt; Yeni Ekle &gt; Eklenti Yükle ile kurun; sonra Ayarlar &gt; GEO SaaS alanlarını aşağıdaki değerlerle doldurup "Kurulum Doğrulama" panelini kontrol edin.</div>
+        <div class="text-[11px] text-gray-500 mt-2">Eklentiler &gt; Yeni Ekle &gt; Eklenti Yükle ile kurun; sonra Ayarlar &gt; Okami alanlarını aşağıdaki değerlerle doldurup "Kurulum Doğrulama" panelini kontrol edin.</div>
       </div>`
     : downloadItems.length
       ? `<div class="mb-3">
@@ -5468,15 +5468,11 @@ function renderOverview(){
       </nav>
       <div class="top-right">
         <div class="dd-wrap">
-          <button class="iconbtn" id="bellBtn" title="Bildirimler"><span class="dot"></span>
+          <button class="iconbtn" id="bellBtn" title="Bildirimler"><span class="dot" style="display:none"></span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
           </button>
           <div class="dd notif-dd" id="notifDD">
             <div class="dd-h"><b>Bildirimler</b><span>Tümünü okundu işaretle</span></div>
-            <div class="notif"><span class="nd" style="background:var(--pos)"></span><div class="nx"><b>Yeni atıf bulundu — OpenAI</b><span>"en iyi yapı market" · 5 dk önce</span></div></div>
-            <div class="notif"><span class="nd" style="background:var(--accent)"></span><div class="nx"><b>Tarama tamamlandı · 6 motor</b><span>lagantyapi.com · 1 sa önce</span></div></div>
-            <div class="notif"><span class="nd" style="background:var(--neg)"></span><div class="nx"><b>Rakip Northwind seni geçti</b><span>Perplexity · 3 sa önce</span></div></div>
-            <div class="notif"><span class="nd" style="background:var(--pos)"></span><div class="nx"><b>Boost doğrulandı — VERIFIED</b><span>%32 görünürlük · kanıt hazır · dün</span></div></div>
           </div>
         </div>
         <div class="profile" id="profileBtn">
@@ -5517,13 +5513,10 @@ function renderOverview(){
     <div class="greet">
       <div>
         <h1>Tekrar hoş geldin, Kadirhan 👋</h1>
-        <div class="sub"><span id="ovSubFull">Son 30 günde <b id="tnGreet">lagantyapi.com</b> için AI görünürlük özeti</span><span id="ovSubEmpty" hidden>Henüz veri yok — ilk taramayı başlat, skorun ~2 dakikada hazır</span></div>
-        <div class="tenant" id="tenantBtn" tabindex="0"><span class="g"></span> <span id="tnPill">lagantyapi.com</span> <svg class="cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        <div class="sub"><span id="ovSubFull">Son 30 günde <b id="tnGreet">—</b> için AI görünürlük özeti</span><span id="ovSubEmpty" hidden>Henüz veri yok — ilk taramayı başlat, skorun ~2 dakikada hazır</span></div>
+        <div class="tenant" id="tenantBtn" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false"><span class="g"></span> <span id="tnPill">—</span> <svg class="cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
           <div class="dd tenant-dd" id="tenantDD">
             <div class="dd-h"><b>Tenant'larım</b><span data-screen="portfolio">Tümü →</span></div>
-            <div class="trow"><span class="tg">LA</span><div class="tn"><b>lagantyapi.com</b><span>Yapı market · İstanbul</span></div><span class="ts" style="color:var(--accent)">%32</span></div>
-            <div class="trow"><span class="tg">SP</span><div class="tn"><b>sputnikedu.com</b><span>Eğitim danışmanlığı</span></div><span class="ts">%41</span></div>
-            <div class="trow"><span class="tg">DE</span><div class="tn"><b>demoklinik.com</b><span>Sağlık · Ankara</span></div><span class="ts">%27</span></div>
             <div class="tadd"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Yeni tenant ekle</div>
           </div>
         </div>
@@ -5658,7 +5651,7 @@ function renderOverview(){
             <div><div class="t">Son Atıflar</div><div class="s">Hangi promptta, hangi motor seni kaynak gösterdi</div></div>
             <span class="seeall">Tümünü gör →</span>
           </div>
-          <table>
+          <div class="tblwrap"><table>
             <thead><tr><th>Prompt</th><th>Motor</th><th>Durum</th><th>Pozisyon</th><th>Tarih</th><th class="right-num">Skor katkısı</th></tr></thead>
             <tbody id="citeBody">
               <tr>
@@ -5692,7 +5685,7 @@ function renderOverview(){
                 <td>#3</td><td>10 Haz 2026</td><td class="right-num" style="color:var(--pos)">+2.4</td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
         </div>
       </div>
 
@@ -5767,6 +5760,15 @@ function renderOverview(){
           <div class="skcard"><div class="sk" style="height:13px; width:50%"></div><div class="sk" style="height:90px; margin-top:14px"></div></div>
           <div class="skcard"><div class="sk" style="height:13px; width:50%"></div><div class="sk" style="height:150px; margin-top:14px"></div></div>
         </div>
+      </div>
+    </div>
+
+    <!-- Hata durumu (API erişilemedi — boş-durumdan AYRI, "hiç siten yok" deme) -->
+    <div id="errorView" style="display:none">
+      <div class="card" style="max-width:480px; margin:60px auto; text-align:center; padding:34px 28px">
+        <div style="font-size:15px; font-weight:700; margin-bottom:6px">Veriler yüklenemedi</div>
+        <div style="font-size:13px; color:var(--sub); margin-bottom:18px">Sunucuya ulaşılamadı ya da geçici bir sorun oluştu. Sitelerin güvende — tekrar dene.</div>
+        <button class="btn btn-ink" id="errRetry" style="justify-content:center; margin:0 auto">Tekrar dene</button>
       </div>
     </div>
 
@@ -6120,7 +6122,7 @@ function renderOverview(){
       </div>
       <div class="card">
         <div class="card-h"><div><div class="t">Tüm Tenant'lar</div><div class="s">Skora göre sıralı · uyarısı olanlar öncelikli</div></div><span class="seeall">Filtrele</span></div>
-        <table>
+        <div class="tblwrap"><table>
           <thead><tr><th>Tenant</th><th>Görünürlük</th><th>30g</th><th>Uyarı</th><th>Son tarama</th><th>Deploy</th><th></th></tr></thead>
           <tbody id="pfRows">
             <tr>
@@ -6169,7 +6171,7 @@ function renderOverview(){
               <td><span class="seeall" data-screen="overview">Aç →</span></td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
     </div>
   </section><!-- /ekran: portföy -->
@@ -6202,14 +6204,14 @@ function renderOverview(){
       </div>
       <div class="card">
         <div class="card-h"><div><div class="t">Seni Geçtiği Promptlar</div><div class="s">Önceliklendir: en çok kayıp burada</div></div><span class="seeall">Tümü</span></div>
-        <table>
+        <div class="tblwrap"><table>
           <thead><tr><th>Prompt</th><th>Rakip</th><th>Motor</th><th>Senin poz.</th><th>Onun poz.</th></tr></thead>
           <tbody id="compBeat">
             <tr><td><b>laminat parke fiyatları</b></td><td>Northwind</td><td><span class="eng"><span class="b" style="background:#20808d">P</span>Perplexity</span></td><td>#6</td><td style="color:var(--neg);font-weight:600">#2</td></tr>
             <tr><td><b>İstanbul tadilat firması</b></td><td>Northwind</td><td><span class="eng"><span class="b" style="background:#6e6e73">AI</span>AI Overview</span></td><td>—</td><td style="color:var(--neg);font-weight:600">#3</td></tr>
             <tr><td><b>boya markası önerisi</b></td><td>XYZ Dekorasyon</td><td><span class="eng"><span class="b" style="background:#10a37f">A</span>OpenAI</span></td><td>#5</td><td style="color:var(--neg);font-weight:600">#3</td></tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
     </div>
   </section><!-- /ekran: rakipler -->
@@ -6248,7 +6250,7 @@ function renderOverview(){
       </div>
       <div class="card">
         <div class="card-h"><div><div class="t">SERP Sıralaması · Google</div><div class="s">Takip edilen anahtar kelimeler</div></div><span class="seeall">Tümü</span></div>
-        <table>
+        <div class="tblwrap"><table>
           <thead><tr><th>Sorgu</th><th>Pozisyon</th><th class="right-num">30 günlük</th></tr></thead>
           <tbody id="seoSerp">
             <tr><td><b>yapı market istanbul</b></td><td>#3</td><td class="right-num"><span class="delta up" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span></td></tr>
@@ -6256,7 +6258,7 @@ function renderOverview(){
             <tr><td><b>boya bayi</b></td><td>#5</td><td class="right-num"><span class="delta up" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>1</span></td></tr>
             <tr><td><b>tadilat malzemeleri</b></td><td>#12</td><td class="right-num"><span class="badge no" style="padding:2px 8px">sabit</span></td></tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
 
        </div>
@@ -6315,7 +6317,7 @@ function renderOverview(){
        <div class="vis-sub" data-sub="firsatlar">
       <div class="card">
         <div class="card-h"><div><div class="t">İçerik Fırsatları</div><div class="s">Görünürlük açığını kapatacak öneriler</div></div><span class="seeall">Tümü</span></div>
-        <table>
+        <div class="tblwrap"><table>
           <thead><tr><th>Konu</th><th>Tür</th><th>Hedef motor</th><th>Öncelik</th><th></th></tr></thead>
           <tbody id="contentOpps">
             <tr><td><b>Laminat parke montaj rehberi</b></td><td><span class="badge no" style="padding:2px 8px">Eksik konu</span></td><td><span class="eng"><span class="b" style="background:#20808d">P</span>Perplexity</span></td><td><span class="badge" style="color:var(--neg);background:var(--neg-soft)">Yüksek</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
@@ -6323,20 +6325,20 @@ function renderOverview(){
             <tr><td><b>Hizmet sayfası FAQ güncelle</b></td><td><span class="badge no" style="padding:2px 8px">Güncelle</span></td><td><span class="eng"><span class="b" style="background:#6e6e73">AI</span>AI Overview</span></td><td><span class="badge" style="color:var(--neg);background:var(--neg-soft)">Yüksek</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
             <tr><td><b>Ev tadilat maliyet hesabı</b></td><td><span class="badge no" style="padding:2px 8px">Yeni hedef</span></td><td><span class="eng"><span class="b" style="background:#10a37f">A</span>OpenAI</span></td><td><span class="badge warn" style="padding:2px 8px">Orta</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
        </div>
        <div class="vis-sub" data-sub="taslaklar" hidden>
       <div class="card">
         <div class="card-h"><div><div class="t">İçerik Taslakları</div><div class="s">Üret → onayla → WordPress'e yayınla</div></div></div>
-        <table>
+        <div class="tblwrap"><table>
           <thead><tr><th>Başlık</th><th>Durum</th><th>Hedef sorgu</th><th class="right-num">Tarih</th></tr></thead>
           <tbody id="contentDrafts">
             <tr><td><b>Laminat parke montaj rehberi</b></td><td><span class="badge no"><span class="pt"></span>Taslak</span></td><td>laminat parke montaj</td><td class="right-num">10 Haz</td></tr>
             <tr><td><b>Boya m² hesaplama</b></td><td><span class="badge warn"><span class="pt"></span>Onaylandı</span></td><td>boya hesaplama</td><td class="right-num">8 Haz</td></tr>
             <tr><td><b>Yapı market kampanya rehberi</b></td><td><span class="badge ok"><span class="pt"></span>Yayında</span></td><td>yapı market</td><td class="right-num">5 Haz</td></tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
 
       <div class="card">
@@ -6879,15 +6881,25 @@ function wireOverview(){
       pm.insertBefore(_a, pm.firstChild);
     }
   }
-  if(pb&&pm){ pb.addEventListener('click',e=>{ if(e.target.closest && e.target.closest('#pmenu')) return; e.stopPropagation(); pm.classList.toggle('open'); }); document.addEventListener('click',()=>pm.classList.remove('open')); }
+  if(pb&&pm){ pb.setAttribute('role','button'); pb.setAttribute('aria-haspopup','true'); pb.setAttribute('aria-expanded','false'); pb.addEventListener('click',e=>{ if(e.target.closest && e.target.closest('#pmenu')) return; e.stopPropagation(); pm.classList.toggle('open'); pb.setAttribute('aria-expanded', pm.classList.contains('open')?'true':'false'); }); document.addEventListener('click',()=>{ pm.classList.remove('open'); pb.setAttribute('aria-expanded','false'); }); }
   const bell=document.getElementById('bellBtn'), nDD=document.getElementById('notifDD');
-  if(bell&&nDD){ bell.addEventListener('click',function(e){ e.stopPropagation(); nDD.classList.toggle('open'); var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open'); }); document.addEventListener('click',function(){ nDD.classList.remove('open'); }); }
+  if(bell&&nDD){ bell.setAttribute('aria-haspopup','true'); bell.setAttribute('aria-expanded','false'); bell.addEventListener('click',function(e){ e.stopPropagation(); nDD.classList.toggle('open'); bell.setAttribute('aria-expanded', nDD.classList.contains('open')?'true':'false'); var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open'); }); document.addEventListener('click',function(){ nDD.classList.remove('open'); bell.setAttribute('aria-expanded','false'); }); }
   const lo=document.getElementById('logoutLink');
   if(lo) lo.addEventListener('click',e=>{ e.preventDefault(); document.getElementById('logoutBtn')?.click(); });
   // Mobil hamburger → drawer aç/kapa (delegation drawer'ı kapatır; açan tek yol burası)
   const hb=document.getElementById('hambBtn'), drw=document.getElementById('drawer'), drwBd=document.getElementById('drawerBd');
-  if(hb&&drw&&!hb.dataset.wired){ hb.dataset.wired='1'; hb.addEventListener('click',function(e){ e.stopPropagation(); const open=!drw.classList.contains('open'); drw.classList.toggle('open',open); if(drwBd) drwBd.style.display=open?'block':'none'; }); }
-  if(drwBd&&drw&&!drwBd.dataset.wired){ drwBd.dataset.wired='1'; drwBd.addEventListener('click',function(){ drw.classList.remove('open'); drwBd.style.display='none'; }); }
+  if(hb&&drw&&!hb.dataset.wired){ hb.dataset.wired='1'; hb.setAttribute('aria-expanded','false'); hb.setAttribute('aria-controls','drawer'); hb.addEventListener('click',function(e){ e.stopPropagation(); const open=!drw.classList.contains('open'); drw.classList.toggle('open',open); hb.setAttribute('aria-expanded', open?'true':'false'); if(drwBd) drwBd.style.display=open?'block':'none'; }); }
+  if(drwBd&&drw&&!drwBd.dataset.wired){ drwBd.dataset.wired='1'; drwBd.addEventListener('click',function(){ drw.classList.remove('open'); if(hb) hb.setAttribute('aria-expanded','false'); drwBd.style.display='none'; }); }
+  // Escape: açık drawer/dropdown'ları kapat (klavye erişilebilirliği)
+  if (!document.body.dataset.okpEsc){ document.body.dataset.okpEsc='1'; document.addEventListener('keydown', function(e){
+    if (e.key!=='Escape') return;
+    const d=document.getElementById('drawer'); if(d) d.classList.remove('open');
+    const db=document.getElementById('drawerBd'); if(db) db.style.display='none';
+    const h=document.getElementById('hambBtn'); if(h) h.setAttribute('aria-expanded','false');
+    ['pmenu','notifDD','tenantDD'].forEach(function(id){ const el=document.getElementById(id); if(el) el.classList.remove('open'); });
+    const pb2=document.getElementById('profileBtn'); if(pb2) pb2.setAttribute('aria-expanded','false');
+    const bl2=document.getElementById('bellBtn'); if(bl2) bl2.setAttribute('aria-expanded','false');
+  }); }
   function ovSwitch(key){
     const r=view();
     let found=false;
@@ -6943,9 +6955,27 @@ async function wireOverviewData(){
   const root = view();
   const byId = (id) => root.querySelector('#'+id);
   const setTxt = (id,v) => { const e=byId(id); if(e && v!=null) e.textContent = v; };
-  let tenants=[], me=null;
-  try { const r = await api('/api/dashboard/portfolio'); tenants = r.tenants || []; } catch {}
-  try { me = await api('/api/auth/me'); } catch {}
+  // Skeleton-first: gerçek veri gelene dek prototip şablonunu GÖSTERME (sahte-veri flaşı yok).
+  const _fv=byId('fullView'), _sk=byId('skeletonView'), _ev=byId('errorView'), _em=byId('emptyView');
+  if(_fv) _fv.style.display='none';
+  if(_em) _em.style.display='none';
+  if(_ev) _ev.style.display='none';
+  if(_sk) _sk.style.display='';
+  const _ie=byId('insErr'); if(_ie) _ie.remove(); // tenant-switch/retry'da bayat banner kalmasın
+  let tenants=[], me=null, portfolioFailed=false;
+  // portfolio + me paralel (ardışık await yükleme penceresini uzatıyordu)
+  const [_rp, _rm] = await Promise.all([
+    api('/api/dashboard/portfolio').catch(function(){ portfolioFailed=true; return null; }),
+    api('/api/auth/me').catch(function(){ return null; })
+  ]);
+  tenants = (_rp && _rp.tenants) || [];
+  me = _rm;
+  // API hatası ≠ "hiç siten yok": portföy çekilemediyse hata ekranı + tekrar dene.
+  if (portfolioFailed){
+    if(_sk) _sk.style.display='none';
+    if(_ev){ _ev.style.display=''; const rb=byId('errRetry'); if(rb) rb.onclick=function(){ wireOverviewData(); }; }
+    return;
+  }
   const fname = String((me && ((me.user && me.user.name) || me.name)) || '').trim().split(/\s+/)[0] || '';
   const h1 = root.querySelector('.greet h1');
   if (h1) h1.textContent = fname ? ('Tekrar hoş geldin, ' + fname + ' 👋') : 'Tekrar hoş geldin 👋';
@@ -6957,11 +6987,12 @@ async function wireOverviewData(){
   const esb=byId('emptyStart'); if(esb) esb.onclick=function(){ renderAddTenant(); };
   const pnt=byId('pfNewTenant'); if(pnt) pnt.onclick=function(){ renderAddTenant(); };
   if (!tenants.length){
-    const fv=byId('fullView'); if(fv) fv.style.display='none';
-    const ev=byId('emptyView'); if(ev) ev.hidden=false;
+    if(_sk) _sk.style.display='none';
+    const ev=byId('emptyView'); if(ev){ ev.hidden=false; ev.style.display=''; }
     const sf=byId('ovSubFull'); if(sf) sf.hidden=true;
     const se=byId('ovSubEmpty'); if(se) se.hidden=false;
-    const nd0=byId('notifDD'); if(nd0) nd0.querySelectorAll('.notif').forEach(function(x){ x.remove(); });
+    const tp0=byId('tnPill'); if(tp0) tp0.textContent='site ekle';
+    loadNotifications();
     return;
   }
   const primary = (selectedTenantId && tenants.find(function(t){ return t.id===selectedTenantId || t.slug===selectedTenantId; }))
@@ -6985,7 +7016,11 @@ async function wireOverviewData(){
   const delta = typeof primary.comparableDelta==='number' ? Math.round(primary.comparableDelta) : null;
   if (delta!=null){
     setTxt('gPrev', '%'+Math.max(0, score-delta));
-    const sd=byId('scoreDelta'); if(sd) sd.textContent = (delta>=0?'▲ ':'▼ ')+Math.abs(delta);
+    const sd=byId('scoreDelta'); if(sd){ sd.style.display=''; sd.textContent = (delta>=0?'▲ ':'▼ ')+Math.abs(delta); } // tenant-switch'te geri göster
+  } else {
+    // karşılaştırılabilir delta yok → prototipin statik "4.2"/"%28" değerlerini GÖSTERME
+    setTxt('gPrev', '—');
+    const sd=byId('scoreDelta'); if(sd) sd.style.display='none';
   }
   const dd = byId('tenantDD');
   if (dd){
@@ -7003,15 +7038,21 @@ async function wireOverviewData(){
   }
   const tb = byId('tenantBtn');
   // bir kez bağla (tenant-switch wireOverviewData'yı yeniden çalıştırır → listener birikmesin)
-  if (tb && dd && !tb.dataset.wired){ tb.dataset.wired='1'; tb.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('#tenantDD')) return; e.stopPropagation(); dd.classList.toggle('open'); }); document.addEventListener('click', function(){ const d=byId('tenantDD'); if(d) d.classList.remove('open'); }); }
+  if (tb && dd && !tb.dataset.wired){ tb.dataset.wired='1'; const tgl=function(){ dd.classList.toggle('open'); tb.setAttribute('aria-expanded', dd.classList.contains('open')?'true':'false'); }; tb.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('#tenantDD')) return; e.stopPropagation(); tgl(); }); tb.addEventListener('keydown', function(e){ if (e.key==='Enter' || e.key===' '){ e.preventDefault(); tgl(); } }); document.addEventListener('click', function(){ const d=byId('tenantDD'); if(d) d.classList.remove('open'); tb.setAttribute('aria-expanded','false'); }); }
   const kp=byId('kpiPrompt'); if(kp) kp.textContent='—';
   const ka=byId('kpiAtif'); if(ka) ka.textContent='—';
   const kg=byId('kpiGap'); if(kg){ const num=kg.closest('.num'); if(num) num.textContent='—'; }
-  // ── chunk 2: insights + pilot (KPI gap + alan grafigi + lift)
+  // ── chunk 2: insights + pilot + AI trafik — 4 uç PARALEL (ardışık await'ler yükleme penceresini katlıyordu)
   const tid = primary.slug || primary.id;
-  let ins=null, pil=null;
-  try { ins = await api('/api/v1/insights/'+encodeURIComponent(tid)); } catch {}
-  try { const pr = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/pilot'); pil = pr && pr.pilot; } catch {}
+  let ins=null, pil=null, insFailed=false;
+  const _tidUrl = '/api/v1/insights/'+encodeURIComponent(tid);
+  const [_ri, _rpil, traf, crawl] = await Promise.all([
+    api(_tidUrl).catch(function(){ insFailed=true; return null; }),
+    api(_tidUrl+'/pilot').catch(function(){ return null; }),
+    api(_tidUrl+'/ai-traffic').catch(function(){ return null; }),
+    api(_tidUrl+'/ai-crawlers').catch(function(){ return null; })
+  ]);
+  ins = _ri; pil = _rpil && _rpil.pilot;
   _lastIns = ins; _lastTid = tid; // dönem-toggle (loadKpis/setVisPeriod) için erkenden sakla
   if (ins){
     const cs = typeof ins.clientScore==='number' ? ins.clientScore : score;
@@ -7103,10 +7144,7 @@ async function wireOverviewData(){
   const citeB = byId('citeBody'); if (citeB){ const c=citeB.closest('.card'); if(c) c.style.display='none'; }
   // ── per-engine motor (gerçek veri: ins.engines) — overview bar listesi + visibility eng-grid
   bindEngineMotors(root, ins && Array.isArray(ins.engines) ? ins.engines : []);
-  // ── Görünürlük ekranı alt-sekmeleri (gerçek veri: ins.coaching.* + AI trafik uçları) — sahte yoksa boş-durum
-  let traf=null, crawl=null;
-  try { traf = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/ai-traffic'); } catch {}
-  try { crawl = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/ai-crawlers'); } catch {}
+  // ── Görünürlük ekranı alt-sekmeleri (gerçek veri: ins.coaching.* + AI trafik uçları — yukarıda paralel çekildi)
   bindVisibility(root, ins, traf, crawl);
   _lastIns = ins; _lastTid = tid; // dönem-toggle için sakla
   // ── Aksiyonlar + Rakipler + Portföy ekranları (gerçek veri: ins.coaching / ins.competitors / tenants)
@@ -7126,6 +7164,17 @@ async function wireOverviewData(){
   // ── Aksiyon butonları (Dışa Aktar / GSC bağla) — gerçek uçlar
   wirePanelActions(root, tid);
   bindAdmin(root); // ADMIN ise admin ekranını veriyle doldurur (no-op değilse)
+  // ── REVEAL: tüm senkron bind'ler bitti → skeleton'ı kapat, gerçek veriyi göster.
+  if(_sk) _sk.style.display='none';
+  if(_fv) _fv.style.display='';
+  // insights çekilemedi (API hatası) → sessizce kart gizlemek yerine görünür banner + tekrar dene.
+  if (insFailed && _fv && !byId('insErr')){
+    _fv.insertAdjacentHTML('afterbegin',
+      '<div id="insErr" class="card" style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px">'
+      + '<span style="font-size:13px; color:var(--sub)"><b style="color:var(--ink)">Görünürlük verileri yüklenemedi.</b> Bazı kartlar eksik görünebilir — geçici bir sorun olabilir.</span>'
+      + '<button class="btn btn-ink" id="insRetry" style="flex:none">Tekrar dene</button></div>');
+    const ir=byId('insRetry'); if(ir) ir.onclick=function(){ const b=byId('insErr'); if(b) b.remove(); wireOverviewData(); };
+  }
   // ── Topbar bildirim zili (gerçek uyarılar)
   loadNotifications();
   // ── Yapısal Sinyal kartı (overview): gerçek injector durumu + son boost verdict
@@ -7904,7 +7953,7 @@ function admWsHtml(workspaces){
         + '<div style="background:var(--inset);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--sub)">'+esc(c.payments||0)+' ödeme</div></div>'
         + '<form data-admin-plan-form data-workspace-id="'+esc(ws.id)+'" style="display:flex;gap:8px;margin-top:12px"><select name="plan" style="'+inp+'">'+opts+'</select><button class="btn" type="submit" style="'+btn+'">Planı güncelle</button></form>'
         + '<form data-admin-brand-form data-workspace-id="'+esc(ws.id)+'" style="display:grid;gap:8px;margin-top:8px"><div class="tiny" style="color:var(--faint)">White-label rapor markası — paylaşılabilir raporda görünür</div>'
-        + '<input name="brandName" value="'+esc(ws.brandName||'')+'" maxlength="80" placeholder="Marka adı (boş = GEO SaaS)" style="'+inp+'">'
+        + '<input name="brandName" value="'+esc(ws.brandName||'')+'" maxlength="80" placeholder="Marka adı (boş = Okami)" style="'+inp+'">'
         + '<input name="brandLogoUrl" value="'+esc(ws.brandLogoUrl||'')+'" maxlength="500" placeholder="Logo URL (https://...)" style="'+inp+'">'
         + '<button class="btn" type="submit" style="'+btn+';justify-self:start;padding:7px 14px">Markayı kaydet</button></form></div>';
     }).join('') + '</div>';
@@ -8189,7 +8238,7 @@ function bindAccount(root, me){
       const ws = user.workspace || {};
       const isAgency = plan==='AGENCY';
       const nameInput = wlCard.querySelector('input.input');
-      if (nameInput){ nameInput.value = ws.brandName || ''; nameInput.placeholder='Marka adı (boş = GEO SaaS)'; nameInput.readOnly = !isAgency; }
+      if (nameInput){ nameInput.value = ws.brandName || ''; nameInput.placeholder='Marka adı (boş = Okami)'; nameInput.readOnly = !isAgency; }
       // "Logo yükle" butonunu logo URL girişine çevir (kodtabanı brandLogoUrl = http(s) URL deseni)
       let logoInput = wlCard.querySelector('input.wl-logo');
       const logoBtn = Array.prototype.find.call(wlCard.querySelectorAll('.btn'), function(b){ return /logo/i.test(b.textContent) && !b.classList.contains('btn-ink'); });

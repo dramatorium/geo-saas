@@ -460,7 +460,7 @@ export function buildCitationCoaching({
       'high',
       'Injector ve varlık yayınını doğrula',
       'AI motorlarının göreceği JSON-LD ve llms.txt yayında değilse içerik gücü tam taşınmaz.',
-      'Paneldeki WordPress/Cloudflare kurulum değerleriyle siteyi bağlayın; ardından kaynak kodda "GEO SaaS" JSON-LD ve /llms.txt çıktısını kontrol edin.',
+      'Paneldeki WordPress/Cloudflare kurulum değerleriyle siteyi bağlayın; ardından kaynak kodda "Okami" JSON-LD ve /llms.txt çıktısını kontrol edin.',
       { effort: 'low', expectedImpact: 'Teknik sinyalin canlı sitede görünmesini sağlar.' }
     );
   }

@@ -1,6 +1,6 @@
 /**
  * Minimal, stateless MCP (Model Context Protocol) sunucusu — "agentic web" (Web 4.0)
- * yüzeyi. AI asistanları (ChatGPT/Claude bağlayıcıları) GEO SaaS'ı bir ARAÇ olarak
+ * yüzeyi. AI asistanları (ChatGPT/Claude bağlayıcıları) Okami'yi bir ARAÇ olarak
  * çağırabilir: `geo_audit` bir web sitesinin yapay zekâ-hazırlığını tarar.
  *
  * Streamable HTTP üzerinden JSON-RPC 2.0; SSE akışı YOK (durumsuz, request/response).
@@ -11,7 +11,7 @@
 import env from '../../config/env.js';
 
 const PROTOCOL_VERSION = '2025-06-18';
-const SERVER = { name: 'geo-saas', title: 'GEO SaaS', version: '1.0.0' };
+const SERVER = { name: 'geo-saas', title: 'Okami', version: '1.0.0' };
 
 const TOOLS = [
   {

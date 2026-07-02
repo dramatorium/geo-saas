@@ -559,10 +559,10 @@ export async function register(req, res) {
   const verificationLink = authLink('/verify-email', created.verificationToken);
   const verificationEmail = await sendEmail({
     to: email,
-    subject: 'GEO SaaS email doğrulama',
+    subject: 'Okami email doğrulama',
     purpose: 'verify-email',
     link: verificationLink,
-    text: 'GEO SaaS hesabınızı doğrulamak için bağlantıyı kullanın.',
+    text: 'Okami hesabınızı doğrulamak için bağlantıyı kullanın.',
   });
 
   res.status(201).json({
@@ -624,10 +624,10 @@ export async function resendVerification(req, res) {
     verificationLink = authLink('/verify-email', issued.rawToken);
     verificationEmail = await sendEmail({
       to: user.email,
-      subject: 'GEO SaaS email doğrulama',
+      subject: 'Okami email doğrulama',
       purpose: 'verify-email',
       link: verificationLink,
-      text: 'GEO SaaS hesabınızı doğrulamak için bağlantıyı kullanın.',
+      text: 'Okami hesabınızı doğrulamak için bağlantıyı kullanın.',
     });
   }
 
@@ -665,10 +665,10 @@ export async function forgotPassword(req, res) {
     resetLink = authLink('/reset-password', issued.rawToken);
     resetEmail = await sendEmail({
       to: user.email,
-      subject: 'GEO SaaS şifre sıfırlama',
+      subject: 'Okami şifre sıfırlama',
       purpose: 'reset-password',
       link: resetLink,
-      text: 'GEO SaaS şifrenizi sıfırlamak için bağlantıyı kullanın.',
+      text: 'Okami şifrenizi sıfırlamak için bağlantıyı kullanın.',
     });
   }
 

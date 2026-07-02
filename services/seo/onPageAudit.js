@@ -126,7 +126,7 @@ export function analyzeOnPageSeo(html, { url } = {}) {
   // 9) Yapısal veri (JSON-LD) — SEO rich result + GEO ortak sinyali
   const ldCount = $('script[type="application/ld+json"]').length;
   if (ldCount === 0) {
-    add('structuredData', 'Yapısal veri (JSON-LD)', 'warning', 'JSON-LD bulunamadı.', 'GEO SaaS injector ile schema.org JSON-LD basın (rich result + AI alıntı sinyali).');
+    add('structuredData', 'Yapısal veri (JSON-LD)', 'warning', 'JSON-LD bulunamadı.', 'Okami injector ile schema.org JSON-LD basın (rich result + AI alıntı sinyali).');
   } else {
     add('structuredData', 'Yapısal veri (JSON-LD)', 'good', `${ldCount} JSON-LD bloğu mevcut.`);
   }

@@ -117,7 +117,7 @@ test('renderHealthReportHtml: branded, login\'siz, print-dostu; veri yoksa böl�
     goals: [{ title: 'İlk tarama', status: 'done', detail: 'tamam' }],
     goalProgress: { done: 1, total: 5 },
     generatedAt: '2026-06-14T00:00:00Z',
-  }, { brand: 'GEO SaaS', appUrl: 'https://api.ogrehub.com' });
+  }, { brand: 'Okami', appUrl: 'https://api.ogrehub.com' });
 
   assert.match(html, /Test Firma/);
   assert.match(html, /GEO \+ SEO Sağlık Raporu/);
@@ -147,8 +147,8 @@ test('renderHealthReportHtml: snapshot.brand → özel marka + logo basar (white
     tenant: { name: 'Müşteri', url: 'https://m.com' },
     brand: { name: 'Acme Ajans', logoUrl: 'https://acme.example/logo.png' },
     visibility: { baseline: 10, current: 20, lift: 10 }, goals: [],
-  }, { brand: 'GEO SaaS' }); // opsiyon 'GEO SaaS' olsa bile snapshot markası kazanır
+  }, { brand: 'Okami' }); // opsiyon 'Okami' olsa bile snapshot markası kazanır
   assert.match(html, /Acme Ajans/);
   assert.match(html, /<img[^>]+src="https:\/\/acme\.example\/logo\.png"/);
-  assert.equal(/GEO SaaS · GEO \+ SEO/.test(html), false); // varsayılan marka görünmez
+  assert.equal(/Okami · GEO \+ SEO/.test(html), false); // varsayılan marka görünmez
 });

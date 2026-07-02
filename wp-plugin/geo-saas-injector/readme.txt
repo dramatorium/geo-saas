@@ -1,34 +1,34 @@
-=== GEO SaaS Injector ===
+=== Okami Injector ===
 Contributors: geosaas
 Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.11.0
+Stable tag: 1.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-GEO SaaS hesabınızda üretilen AI görünürlük varlıklarını (JSON-LD schema + llms.txt) sitenize SUNUCU TARAFINDA otomatik enjekte eder.
+Okami hesabınızda üretilen AI görünürlük varlıklarını (JSON-LD schema + llms.txt) sitenize SUNUCU TARAFINDA otomatik enjekte eder.
 
 == Description ==
 
-Bu eklenti, sitenizi yapay zeka motorlarında (ChatGPT, Gemini, Perplexity, Google AI Overviews) daha görünür kılmak için GEO SaaS hesabınıza bağlanır ve:
+Bu eklenti, sitenizi yapay zeka motorlarında (ChatGPT, Gemini, Perplexity, Google AI Overviews) daha görünür kılmak için Okami hesabınıza bağlanır ve:
 
 * Üretilen **JSON-LD schema** bloklarını `wp_head` ile sayfanızın `<head>`'ine sunucu tarafında ekler (AI tarayıcıları JS çalıştırmadan görür).
 * **/llms.txt** ve **/.well-known/llms.txt** adreslerinden AI-okunur Markdown künyenizi sunar.
-* **AI Site Copilot** panelinde GEO SaaS ölçümünü "neden alıntılanmadınız?" teşhisine ve somut içerik aksiyonlarına çevirir.
-* **AI-kaynaklı trafik atfı**: ChatGPT, Perplexity, Gemini, Copilot gibi AI motorlarından sitenize gelen ziyaretleri sunucu tarafında (gelen isteğin Referer'ı) saptayıp GEO SaaS panelinize raporlar — "GEO bana ziyaretçi getiriyor mu?" sorusunun cevabı. Gizlilik: yalnız motor + landing sayfası + yönlendiren host gönderilir; IP, tarayıcı bilgisi veya tam referrer (sorgu metni) ASLA gönderilmez. Beacon non-blocking'dir, sayfa hızını etkilemez.
-* **AI tarayıcı izleme**: GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot gibi AI tarayıcılarının sitenizi gerçekten taradığını User-Agent'tan saptayıp GEO SaaS paneline raporlar — "AI motorları beni tarıyor mu?" sorusunun öncü göstergesi (tarama → indeksleme → atıf/trafik). Gizlilik: yalnız bot User-Agent'ı + çekilen sayfa path'i gönderilir; IP veya başka başlık gönderilmez. Botu sunucu yetkili olarak belirler; User-Agent beyandır (taklit edilebilir), kesin kanıt olarak sunulmaz.
-* GEO SaaS panelinde onaylanan grounded H2, kısa cevap, FAQ ve hizmet kapsamı taslaklarını WordPress'te tek tıkla yayınlar.
+* **AI Site Copilot** panelinde Okami ölçümünü "neden alıntılanmadınız?" teşhisine ve somut içerik aksiyonlarına çevirir.
+* **AI-kaynaklı trafik atfı**: ChatGPT, Perplexity, Gemini, Copilot gibi AI motorlarından sitenize gelen ziyaretleri sunucu tarafında (gelen isteğin Referer'ı) saptayıp Okami panelinize raporlar — "GEO bana ziyaretçi getiriyor mu?" sorusunun cevabı. Gizlilik: yalnız motor + landing sayfası + yönlendiren host gönderilir; IP, tarayıcı bilgisi veya tam referrer (sorgu metni) ASLA gönderilmez. Beacon non-blocking'dir, sayfa hızını etkilemez.
+* **AI tarayıcı izleme**: GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot gibi AI tarayıcılarının sitenizi gerçekten taradığını User-Agent'tan saptayıp Okami paneline raporlar — "AI motorları beni tarıyor mu?" sorusunun öncü göstergesi (tarama → indeksleme → atıf/trafik). Gizlilik: yalnız bot User-Agent'ı + çekilen sayfa path'i gönderilir; IP veya başka başlık gönderilmez. Botu sunucu yetkili olarak belirler; User-Agent beyandır (taklit edilebilir), kesin kanıt olarak sunulmaz.
+* Okami panelinde onaylanan grounded H2, kısa cevap, FAQ ve hizmet kapsamı taslaklarını WordPress'te tek tıkla yayınlar.
 * Varlıkları kısa süreli önbelleğe alır; API erişilemezse sitenizi ASLA bozmaz (zarif degrade).
 
-Tüm içerik GEO SaaS panelinde üretilir; eklenti sadece güvenli biçimde çeker ve sunar.
+Tüm içerik Okami panelinde üretilir; eklenti sadece güvenli biçimde çeker ve sunar.
 
 == Installation ==
 
 1. `geo-saas-injector` klasörünü `/wp-content/plugins/` altına yükleyin (veya zip olarak Eklentiler ekranından yükleyin).
 2. Eklentiyi etkinleştirin.
-3. **Ayarlar > GEO SaaS** sayfasına gidin.
+3. **Ayarlar > Okami** sayfasına gidin.
 4. **API Adresi**, **Tenant ID** ve **Edge Anahtarı** (panelden bu tenant için oluşturduğunuz `x-edge-key`) alanlarını girin.
 5. **Etkin** kutusunu işaretleyip kaydedin. "Bağlantı Durumu" yeşil olmalı.
 
@@ -60,31 +60,31 @@ Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça oto
 * Doğrulama paneli: Edge anahtarı 403 yanıtı artık plan reddi ile anahtar reddini AYIRIR. Plan injector'a izin vermiyorsa (PRO/AGENCY gerekir) "Plan" uyarısı gösterilir ve "anahtarı değiştirme, planı yükselt" denir — eskiden yanıltıcı şekilde "anahtar geçersiz" deniyordu.
 
 = 1.8.0 =
-* SEO meta etiketleri (opt-in): "Ayarlar > GEO SaaS"ta açılınca, ana sayfada GEO SaaS'ın ürettiği optimize başlık (title) + meta açıklama + Open Graph (og:title/description/image) uygulanır. Edge API'den (assets payload'ındaki meta) çekilir.
+* SEO meta etiketleri (opt-in): "Ayarlar > Okami"ta açılınca, ana sayfada Okami'ın ürettiği optimize başlık (title) + meta açıklama + Open Graph (og:title/description/image) uygulanır. Edge API'den (assets payload'ındaki meta) çekilir.
 * Yalnız ANA SAYFADA uygulanır — üretilen meta site geneli içindir; iç sayfalara basmak yinelenen başlık/açıklama (kötü SEO) yaratır.
 * Varsayılan KAPALI. Yoast/Rank Math gibi bir SEO eklentin varsa kapalı bırak (yinelenen etiket oluşmasın); SEO eklentin yoksa açarak ücretsiz optimize meta kazan.
 * Meta yalnız doğrulanmış işletme verisinden üretilir (ad, hizmet alanları, şehir, gerçek Google yorumu); uydurma fiyat/iddia/görsel yoktur.
 
 = 1.7.0 =
-* AI tarayıcı izleme eklendi: GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Perplexity-User, Meta-ExternalAgent, Bytespider, CCBot, Amazonbot, YouBot, cohere-ai, Diffbot (+ UA'da görünürse Google-Extended/Applebot-Extended) çekimleri saptanır ve GEO SaaS panelindeki "AI tarayıcıları" paneline raporlanır.
+* AI tarayıcı izleme eklendi: GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Perplexity-User, Meta-ExternalAgent, Bytespider, CCBot, Amazonbot, YouBot, cohere-ai, Diffbot (+ UA'da görünürse Google-Extended/Applebot-Extended) çekimleri saptanır ve Okami panelindeki "AI tarayıcıları" paneline raporlanır.
 * /llms.txt ve robots.txt çekimleri dahil tüm ön-yüz GET istekleri izlenir (path kayıtta görünür); botu sunucu User-Agent'tan yetkili olarak belirler, genel Googlebot AI tarayıcısı sayılmaz.
 * Gizlilik öncelikli: yalnız bot User-Agent'ı (300 karaktere kısaltılır) + çekilen path gönderilir; IP veya başka başlık gönderilmez. Beacon non-blocking'dir, yanıt hızı etkilenmez.
 * Dürüstlük notu: User-Agent taklit edilebilir — panelde bu veri "beyan" olarak etiketlenir, kesin kanıt olarak sunulmaz.
 
 = 1.6.0 =
-* AI-kaynaklı trafik atfı eklendi: ChatGPT, Perplexity, Gemini, Claude, Copilot, DeepSeek, Le Chat, Grok, You.com ve Poe yönlendirmeleri sunucu tarafında (Referer host) saptanır ve GEO SaaS panelindeki "AI'dan gelen trafik" paneline raporlanır.
+* AI-kaynaklı trafik atfı eklendi: ChatGPT, Perplexity, Gemini, Claude, Copilot, DeepSeek, Le Chat, Grok, You.com ve Poe yönlendirmeleri sunucu tarafında (Referer host) saptanır ve Okami panelindeki "AI'dan gelen trafik" paneline raporlanır.
 * Gizlilik öncelikli: yalnız motor + sitenizin landing path'i + yönlendiren host gönderilir; IP, user-agent veya tam referrer URL (sorgu metni) saklanmaz/gönderilmez.
 * Beacon non-blocking (fire-and-forget) gönderilir; admin/AJAX/cron/REST/feed/robots ve GET olmayan istekler hariç tutulur, sayfa hızı etkilenmez.
 
 = 1.5.1 =
 * Onaylı taslaklar yeni üretim sırasında korunur ve aynı sorgu için ikinci yayın onayı engellenir.
-* Önerilen hedef sayfa GEO SaaS ve WordPress onay ekranlarında görünür hale getirildi.
+* Önerilen hedef sayfa Okami ve WordPress onay ekranlarında görünür hale getirildi.
 * Yayın callback'i tenant websitesi ve ilk WordPress post ID kaydıyla sınırlandırıldı.
 
 = 1.5.0 =
 * Başarısız sorgular için gerçek website metnine dayalı H2, kısa cevap, FAQ ve hizmet kapsamı taslakları eklendi.
-* Yalnız GEO SaaS panelinde onaylanan taslaklar WordPress'e açılır ve tek tıkla yeni sayfa olarak yayınlanabilir.
-* Aynı taslağın iki kez yayınlanması önlendi; yayınlanan WordPress post ID/URL bilgisi GEO SaaS'a bildirilir.
+* Yalnız Okami panelinde onaylanan taslaklar WordPress'e açılır ve tek tıkla yeni sayfa olarak yayınlanabilir.
+* Aynı taslağın iki kez yayınlanması önlendi; yayınlanan WordPress post ID/URL bilgisi Okami'a bildirilir.
 
 = 1.4.5 =
 * Kurulum Doğrulama paneline "Crawl & Index" sinyalleri: robots.txt'in AI tarayıcılarını (GPTBot, ClaudeBot, Google-Extended, PerplexityBot, CCBot vb.) engelleyip engellemediği canlı kontrol edilir; tüm-site veya AI-bot engeli kırmızı gösterilir.
@@ -97,7 +97,7 @@ Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça oto
 * Purge başarısızsa "Cache temizlenmedi, kaynak kod eski olabilir" uyarısı ve Kurulum Doğrulama panelinde son purge sonucu gösterilir.
 
 = 1.4.3 =
-* Rank Math/Yoast SEO uyum modu güçlendirildi: Organization, WebSite, Article ve FAQPage SEO eklentisine bırakılır; GEO SaaS yalnız eksik GEO-özel düğümleri güçlendirir.
+* Rank Math/Yoast SEO uyum modu güçlendirildi: Organization, WebSite, Article ve FAQPage SEO eklentisine bırakılır; Okami yalnız eksik GEO-özel düğümleri güçlendirir.
 * Kurulum Doğrulama paneline canlı duplicate schema, Organization name/url/logo/@id çakışması ve SEO uyum modu kontrolleri eklendi.
 
 = 1.4.2 =
@@ -122,7 +122,7 @@ Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça oto
 * Copilot cache temizliği eklendi.
 
 = 1.1.2 =
-* Eklenti site linki kaldırıldı; kurulum sonrası kullanım yolu Ayarlar > GEO SaaS.
+* Eklenti site linki kaldırıldı; kurulum sonrası kullanım yolu Ayarlar > Okami.
 
 = 1.1.1 =
 * JSON-LD enjeksiyonu daha geç wp_head priority ile güçlendirildi; cache purge desteği eklendi.

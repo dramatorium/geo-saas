@@ -89,7 +89,7 @@
     // SSS akordeon
     (function(){
       document.querySelectorAll('.faq-q').forEach(function(q){
-        q.addEventListener('click', function(){ q.closest('.faq-item').classList.toggle('open'); });
+        q.addEventListener('click', function(){ var open=q.closest('.faq-item').classList.toggle('open'); q.setAttribute('aria-expanded', open?'true':'false'); });
       });
     })();
 
@@ -211,56 +211,7 @@
       } else { pgrid.classList.add('in'); }
     }
 
-    // 3 Adımda — detaylı ASCII (canvas → ascii: radar / sunucu / grafik)
-    (function(){
-      const pres=document.querySelectorAll('.fr-art[data-art]'); if(!pres.length) return;
-      const ramp=" .:-=+*csCSO8%@#", COLS=58, ROWS=27, CW=2, CH=4;
-      function asciify(draw){
-        const cv=document.createElement('canvas'); cv.width=COLS*CW; cv.height=ROWS*CH;
-        const x=cv.getContext('2d'), W=cv.width, H=cv.height;
-        x.fillStyle='#000'; x.fillRect(0,0,W,H);
-        x.strokeStyle='#fff'; x.fillStyle='#fff'; x.lineWidth=1.6; x.lineCap='round'; x.lineJoin='round';
-        draw(x,W,H);
-        const d=x.getImageData(0,0,W,H).data; let out='';
-        for(let r=0;r<ROWS;r++){ for(let c=0;c<COLS;c++){
-          let s=0; for(let yy=0;yy<CH;yy++) for(let xx=0;xx<CW;xx++){ s+=d[((r*CH+yy)*W+(c*CW+xx))*4]; }
-          const b=s/(CW*CH)/255; out+=ramp[Math.min(ramp.length-1, Math.floor(b*ramp.length))];
-        } out+='\n'; }
-        return out.replace(/[ \n]+$/,'');
-      }
-      const draws={
-        radar:function(x,W,H){
-          const cx=W/2, cy=H*0.5, R=Math.min(W,H)*0.44;
-          for(let i=1;i<=3;i++){ x.beginPath(); x.arc(cx,cy,R*i/3,0,6.3); x.stroke(); }
-          x.beginPath(); x.moveTo(cx-R,cy); x.lineTo(cx+R,cy); x.moveTo(cx,cy-R); x.lineTo(cx,cy+R); x.stroke();
-          x.save(); x.globalAlpha=.5; x.beginPath(); x.moveTo(cx,cy); x.arc(cx,cy,R,-1.05,-0.4); x.closePath(); x.fill(); x.restore();
-          [[0.46,-0.42],[-0.52,0.3],[0.22,0.52]].forEach(function(p){ x.beginPath(); x.arc(cx+R*p[0],cy+R*p[1],R*0.06,0,6.3); x.fill(); });
-        },
-        server:function(x,W,H){
-          const w=W*0.46, h=H*0.6, sx=(W-w)/2, sy=H*0.32, uh=h/3;
-          for(let i=0;i<3;i++){ const yy=sy+i*uh;
-            x.strokeRect(sx,yy,w,uh-3);
-            x.save(); x.globalAlpha=.28; x.fillRect(sx,yy,w,uh-3); x.restore();
-            x.fillRect(sx+5,yy+uh/2-2,3,3); x.fillRect(sx+11,yy+uh/2-2,3,3);
-            x.beginPath(); x.moveTo(sx+w*0.5,yy+uh/2); x.lineTo(sx+w-6,yy+uh/2); x.stroke();
-          }
-          const ax=W/2, ty=sy-H*0.04, top=ty-H*0.17;
-          x.beginPath(); x.moveTo(ax,top); x.lineTo(ax,ty); x.moveTo(ax-7,top+7); x.lineTo(ax,top); x.lineTo(ax+7,top+7); x.stroke();
-        },
-        chart:function(x,W,H){
-          const ox=W*0.16, oy=H*0.82, cw=W*0.7, ch=H*0.6;
-          x.beginPath(); x.moveTo(ox,oy-ch); x.lineTo(ox,oy); x.lineTo(ox+cw,oy); x.stroke();
-          const bars=[0.32,0.5,0.64,0.84], bw=cw/(bars.length*1.7);
-          bars.forEach(function(bv,i){ const bh=ch*bv, bx=ox+(i+0.5)*(cw/bars.length)-bw/2;
-            x.save(); x.globalAlpha=.3; x.fillRect(bx,oy-bh,bw,bh); x.restore(); x.strokeRect(bx,oy-bh,bw,bh); });
-          x.save(); if(x.setLineDash) x.setLineDash([3,2]);
-          x.beginPath(); x.moveTo(ox+cw*0.05,oy-ch*0.28); x.lineTo(ox+cw*0.9,oy-ch*0.86); x.stroke(); x.restore();
-          const ex=ox+cw*0.9, ey=oy-ch*0.86;
-          x.beginPath(); x.moveTo(ex-8,ey+1); x.lineTo(ex,ey); x.lineTo(ex-1,ey+9); x.stroke();
-        }
-      };
-      pres.forEach(function(p){ const f=draws[p.dataset.art]; if(f) p.textContent=asciify(f); });
-    })();
+    // (3-adım ASCII canvas bloğu kaldırıldı — .fr-art HTML'den çıkalı ölü koddu)
 
     // Hero başlık — daktilo (yaz-sil-yaz) döngüsü
     (function(){
@@ -269,19 +220,21 @@
       let wi=0, ci=words[0].length, deleting=true;
       el.textContent=words[0];
       if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      // arka plan sekmesinde bekle (boşta CPU harcama) — görünür olunca kaldığı yerden sürer
+      function delay(ms){ setTimeout(function(){ if(document.hidden){ delay(800); return; } tick(); }, ms); }
       function tick(){
         const w=words[wi];
         if(deleting){
           ci--; el.textContent=w.slice(0,ci);
-          if(ci<=0){ deleting=false; wi=(wi+1)%words.length; setTimeout(tick,300); return; }
-          setTimeout(tick,45);
+          if(ci<=0){ deleting=false; wi=(wi+1)%words.length; delay(300); return; }
+          delay(45);
         } else {
           ci++; el.textContent=w.slice(0,ci);
-          if(ci>=w.length){ deleting=true; setTimeout(tick,1700); return; }
-          setTimeout(tick,85);
+          if(ci>=w.length){ deleting=true; delay(1700); return; }
+          delay(85);
         }
       }
-      setTimeout(tick,1700);
+      delay(1700);
     })();
 
     // (hero prompt-duvarı kaldırıldı — yerine sakin CSS aurora; bkz. .hero::before)
@@ -315,9 +268,17 @@
           if(inv>zb[idx]){ zb[idx]=inv; let d=nx*Lx+NY*Ly+NZ*Lz; if(d<0)d=0; let ci=((0.3+0.7*d)*RL+0.5)|0; if(ci<1)ci=1; if(ci>RL)ci=RL; cb[idx]=ci; }
         }
         let s=''; for(let r=0;r<H;r++){ let ln=''; for(let c=0;c<W;c++){ const v=cb[r*W+c]; ln+= v?RAMP[v]:' '; } s+=ln+'\n'; }
-        pre.textContent=s; if(reduce) return; ang+=0.012; requestAnimationFrame(frame);
+        pre.textContent=s; raf=0; if(reduce) return; ang+=0.012;
+        if(onScreen && !document.hidden) raf=requestAnimationFrame(frame); // ekran dışı/arka plan sekmede DUR (CPU/pil)
       }
-      frame();
+      let raf=0, onScreen=true;
+      function kick(){ if(!raf && !reduce && onScreen && !document.hidden) raf=requestAnimationFrame(frame); }
+      if('IntersectionObserver' in window){
+        const io=new IntersectionObserver(function(es){ es.forEach(function(e){ onScreen=e.isIntersecting; }); kick(); });
+        io.observe(pre);
+      }
+      document.addEventListener('visibilitychange', kick);
+      frame(); // ilk kare her durumda çizilir (reduce'ta statik görsel kalır)
     })();
 
     // "AI Asistan" kartını hero içinde sürükle-bırak (pointer events; hero sınırına kıstlı)
@@ -325,7 +286,8 @@
       const card=document.querySelector('.ai-sim'), hero=document.querySelector('.hero');
       if(!card||!hero) return;
       let drag=false, sx=0, sy=0, tx=0, ty=0, bx=0, by=0;
-      card.style.touchAction='none';
+      // pan-y: dokunmatikte kartın üstünden dikey sayfa kaydırma çalışsın (touch-action:none hero'da scroll'u kilitliyordu)
+      card.style.touchAction='pan-y';
       card.addEventListener('pointerdown', function(e){
         drag=true; card.classList.add('dragging'); sx=e.clientX; sy=e.clientY; bx=tx; by=ty;
         try{ card.setPointerCapture(e.pointerId); }catch(_){ } e.preventDefault();

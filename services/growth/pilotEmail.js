@@ -16,7 +16,7 @@ import { isCompleteMetric } from '../citation/measurement.js';
 import { buildPilotReport } from './pilotReport.js';
 import { computeDeployNudge } from '../boost/deployStatus.js';
 
-const BRAND = 'GEO SaaS';
+const BRAND = 'Okami';
 
 function esc(value) {
   return String(value ?? '')

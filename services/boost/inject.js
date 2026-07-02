@@ -24,10 +24,10 @@ export function injectIntoHead(html, scriptBlock, opts = {}) {
     : '';
 
   const injection = [
-    '<!-- GEO SaaS: AI görünürlük varlıkları (otomatik enjekte) -->',
+    '<!-- Okami: AI görünürlük varlıkları (otomatik enjekte) -->',
     scriptBlock,
     llmsLink,
-    '<!-- /GEO SaaS -->',
+    '<!-- /Okami -->',
   ].filter(Boolean).join('\n');
 
   if (/<\/head>/i.test(source)) {

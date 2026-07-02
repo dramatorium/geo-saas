@@ -1,9 +1,9 @@
 <?php
  /**
-  * Plugin Name: GEO SaaS Injector
-  * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. GEO SaaS hesabınıza bağlanır.
- * Version:     1.11.0
- * Author:      GEO SaaS
+  * Plugin Name: Okami Injector
+  * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. Okami hesabınıza bağlanır.
+ * Version:     1.12.0
+ * Author:      Okami
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
  */
@@ -174,7 +174,7 @@ function geo_saas_fetch($path, $cache_key) {
 /** Edge API'ye tenant-scoped JSON POST gönderir. */
 function geo_saas_post($path, $payload) {
     if (!geo_saas_is_active()) {
-        return new WP_Error('geo_saas_not_active', 'GEO SaaS bağlantısı etkin değil.');
+        return new WP_Error('geo_saas_not_active', 'Okami bağlantısı etkin değil.');
     }
     $s   = geo_saas_get_settings();
     $url = trailingslashit($s['api_base']) . ltrim($path, '/');
@@ -192,7 +192,7 @@ function geo_saas_post($path, $payload) {
     $code = (int) wp_remote_retrieve_response_code($res);
     $body = json_decode((string) wp_remote_retrieve_body($res), true);
     if ($code < 200 || $code >= 300) {
-        return new WP_Error('geo_saas_api_error', isset($body['message']) ? (string) $body['message'] : 'GEO SaaS API isteği başarısız oldu.');
+        return new WP_Error('geo_saas_api_error', isset($body['message']) ? (string) $body['message'] : 'Okami API isteği başarısız oldu.');
     }
     return is_array($body) ? $body : array();
 }
@@ -691,10 +691,10 @@ add_action('wp_head', function () {
     }
 
     // Güvenilir, koddan üretilen JSON-LD. Bilerek escape edilmiyor.
-    echo "\n<!-- GEO SaaS: AI gorunurluk varliklari (sayfa: " . esc_html($type) . ") -->\n";
+    echo "\n<!-- Okami: AI gorunurluk varliklari (sayfa: " . esc_html($type) . ") -->\n";
     echo $html; // phpcs:ignore
     echo '<link rel="alternate" type="text/markdown" href="' . esc_url(home_url('/llms.txt')) . '" title="llms.txt">' . "\n";
-    echo "<!-- /GEO SaaS -->\n";
+    echo "<!-- /Okami -->\n";
 }, 99);
 
 /* ── 1b) SEO meta etiketleri (Faz 2) — YALNIZ ana sayfa, opt-in ──────────────
@@ -725,7 +725,7 @@ add_action('wp_head', function () {
     if (!$meta) {
         return;
     }
-    echo "\n<!-- GEO SaaS: SEO meta (ana sayfa) -->\n";
+    echo "\n<!-- Okami: SEO meta (ana sayfa) -->\n";
     if (!empty($meta['description'])) {
         echo '<meta name="description" content="' . esc_attr($meta['description']) . '">' . "\n";
     }
@@ -739,7 +739,7 @@ add_action('wp_head', function () {
     if (!empty($og['image'])) {
         echo '<meta property="og:image" content="' . esc_url($og['image']) . '">' . "\n";
     }
-    echo "<!-- /GEO SaaS SEO meta -->\n";
+    echo "<!-- /Okami SEO meta -->\n";
 }, 1);
 
 /* ── 2) /llms.txt ve /.well-known/llms.txt servisi ───────────────────────── */
@@ -1068,9 +1068,9 @@ add_action('wp_enqueue_scripts', function () {
     wp_add_inline_script('geo-saas-conv', 'window.GEO_SAAS_CONV=' . wp_json_encode($data) . ';' . geo_saas_conversion_js());
 });
 
-/* ── 5) Admin ayar sayfası (Ayarlar > GEO SaaS) ──────────────────────────── */
+/* ── 5) Admin ayar sayfası (Ayarlar > Okami) ──────────────────────────── */
 add_action('admin_menu', function () {
-    add_options_page('GEO SaaS', 'GEO SaaS', 'manage_options', 'geo-saas-injector', 'geo_saas_settings_page');
+    add_options_page('Okami', 'Okami', 'manage_options', 'geo-saas-injector', 'geo_saas_settings_page');
 });
 
 function geo_saas_settings_page() {
@@ -1093,7 +1093,7 @@ function geo_saas_settings_page() {
                 $callback_warning = get_transient('geo_saas_publish_callback_warning');
                 if ($callback_warning) {
                     delete_transient('geo_saas_publish_callback_warning');
-                    echo '<div class="notice notice-warning"><p>Sayfa yayınlandı ancak GEO SaaS yayın durumunu güncelleyemedi: ' . esc_html($callback_warning) . '</p></div>';
+                    echo '<div class="notice notice-warning"><p>Sayfa yayınlandı ancak Okami yayın durumunu güncelleyemedi: ' . esc_html($callback_warning) . '</p></div>';
                 }
             }
         }
@@ -1165,8 +1165,8 @@ function geo_saas_settings_page() {
     }
     ?>
     <div class="wrap">
-        <h1>GEO SaaS Injector</h1>
-        <p>GEO SaaS hesabınızda üretilen AI görünürlük varlıklarını sitenize otomatik enjekte eder.</p>
+        <h1>Okami Injector</h1>
+        <p>Okami hesabınızda üretilen AI görünürlük varlıklarını sitenize otomatik enjekte eder.</p>
         <form method="post">
             <?php wp_nonce_field('geo_saas_save_action', 'geo_saas_nonce'); ?>
             <table class="form-table" role="presentation">
@@ -1193,7 +1193,7 @@ function geo_saas_settings_page() {
                     <th scope="row"><label for="api_key">Edge Anahtarı</label></th>
                     <td>
                         <input type="password" name="api_key" id="api_key" class="regular-text" value="<?php echo esc_attr($s['api_key']); ?>">
-                        <p class="description">GEO SaaS panelinden bu tenant için oluşturduğunuz <code>edge</code> anahtarı (<code>x-edge-key</code> olarak gönderilir).</p>
+                        <p class="description">Okami panelinden bu tenant için oluşturduğunuz <code>edge</code> anahtarı (<code>x-edge-key</code> olarak gönderilir).</p>
                     </td>
                 </tr>
                 <tr>
@@ -1562,7 +1562,7 @@ function geo_saas_publish_approved_content_draft($draft_id) {
         $post_id = wp_insert_post(array(
             'post_type'    => 'page',
             'post_status'  => 'publish',
-            'post_title'   => sanitize_text_field($selected['title'] ?? $selected['h2'] ?? 'GEO SaaS içerik taslağı'),
+            'post_title'   => sanitize_text_field($selected['title'] ?? $selected['h2'] ?? 'Okami içerik taslağı'),
             'post_content' => wp_kses_post($selected['contentHtml'] ?? ''),
             'post_author'  => get_current_user_id(),
             'meta_input'   => array(
@@ -1594,9 +1594,9 @@ function geo_saas_render_approved_content_drafts($drafts) {
     ?>
     <div class="geo-saas-copilot-card geo-saas-copilot-card-wide">
         <h3>Onaylı gerçek website içerik taslakları</h3>
-        <p class="geo-saas-copilot-muted">Bu içerikler GEO SaaS panelinde onaylandı ve gerçek website metnine dayandırıldı. Buton yeni bir WordPress sayfasını doğrudan yayınlar.</p>
+        <p class="geo-saas-copilot-muted">Bu içerikler Okami panelinde onaylandı ve gerçek website metnine dayandırıldı. Buton yeni bir WordPress sayfasını doğrudan yayınlar.</p>
         <?php if (empty($drafts)) : ?>
-            <p class="geo-saas-copilot-muted">Yayın bekleyen onaylı taslak yok. GEO SaaS panelinde grounded taslak üretip onaylayın.</p>
+            <p class="geo-saas-copilot-muted">Yayın bekleyen onaylı taslak yok. Okami panelinde grounded taslak üretip onaylayın.</p>
         <?php else : ?>
             <div class="geo-saas-content-block-grid">
                 <?php foreach (array_slice($drafts, 0, 8) as $draft) : ?>
@@ -1962,13 +1962,13 @@ function geo_saas_run_diagnostics() {
         $checks[] = array('label' => '/llms.txt erişimi', 'tone' => 'warning', 'detail' => 'Beklenmeyen yanıt (HTTP ' . $llms['code'] . ').');
     }
 
-    // 4) Kaynak kodda GEO SaaS JSON-LD var mı (public HTML)
+    // 4) Kaynak kodda Okami JSON-LD var mı (public HTML)
     $home = geo_saas_check_remote(add_query_arg('geo_saas_cb', time(), home_url('/')), array('timeout' => 8));
     $api_has_jsonld = geo_saas_get_jsonld() !== '';
     if ($home['error']) {
         $checks[] = array('label' => 'Kaynak kodda JSON-LD', 'tone' => 'warning', 'detail' => 'Ana sayfa okunamadı: ' . $home['error']);
-    } elseif (stripos($home['body'], 'GEO SaaS') !== false) {
-        $checks[] = array('label' => 'Kaynak kodda JSON-LD', 'tone' => 'success', 'detail' => 'Ana sayfa kaynağında GEO SaaS JSON-LD bulundu.');
+    } elseif (stripos($home['body'], 'Okami') !== false) {
+        $checks[] = array('label' => 'Kaynak kodda JSON-LD', 'tone' => 'success', 'detail' => 'Ana sayfa kaynağında Okami JSON-LD bulundu.');
     } elseif ($api_has_jsonld) {
         $checks[] = array('label' => 'Kaynak kodda JSON-LD', 'tone' => 'critical', 'detail' => 'API\'de JSON-LD var ama sayfa kaynağında YOK — büyük olasılıkla sayfa cache eski veya tema wp_head() çağırmıyor. Cache temizleyin.');
     } else {
@@ -1984,17 +1984,17 @@ function geo_saas_run_diagnostics() {
     if (empty($seo)) {
         $checks[] = array('label' => 'SEO eklentisi çakışması', 'tone' => 'success', 'detail' => 'Schema üreten başka SEO eklentisi yok.');
     } else {
-        $checks[] = array('label' => 'SEO uyum modu', 'tone' => 'success', 'detail' => implode(' + ', $seo) . ' aktif: GEO SaaS Organization/WebSite/Article/FAQPage tiplerini bastırır; yalnız eksik GEO-özel alanları ve LocalBusiness/Service gibi güçlendirici düğümleri ekler.');
+        $checks[] = array('label' => 'SEO uyum modu', 'tone' => 'success', 'detail' => implode(' + ', $seo) . ' aktif: Okami Organization/WebSite/Article/FAQPage tiplerini bastırır; yalnız eksik GEO-özel alanları ve LocalBusiness/Service gibi güçlendirici düğümleri ekler.');
     }
 
     if (!empty($dupes)) {
-        $checks[] = array('label' => 'Duplicate schema kontrolü', 'tone' => 'warning', 'detail' => 'Canlı kaynakta tekrar eden schema tipleri görüldü: ' . implode(', ', $dupes) . '. SEO uyum modu aktifse GEO SaaS sahiplenilen tipleri atlar; kalan tekrarlar tema/SEO eklentisi kaynaklı olabilir.');
+        $checks[] = array('label' => 'Duplicate schema kontrolü', 'tone' => 'warning', 'detail' => 'Canlı kaynakta tekrar eden schema tipleri görüldü: ' . implode(', ', $dupes) . '. SEO uyum modu aktifse Okami sahiplenilen tipleri atlar; kalan tekrarlar tema/SEO eklentisi kaynaklı olabilir.');
     } else {
         $checks[] = array('label' => 'Duplicate schema kontrolü', 'tone' => 'success', 'detail' => 'Organization/WebSite/Article/FAQ/Product için belirgin tekrar tespit edilmedi.');
     }
 
     if ($org_conflicts !== '') {
-        $checks[] = array('label' => 'Organization tutarlılığı', 'tone' => 'warning', 'detail' => 'Birden fazla Organization düğümünde çelişki olabilir: ' . $org_conflicts . '. Rank Math/Yoast aktifse GEO SaaS Organization basmaz; SEO eklentisindeki marka adı/logo/url ayarlarını tek kaynak olarak düzeltin.');
+        $checks[] = array('label' => 'Organization tutarlılığı', 'tone' => 'warning', 'detail' => 'Birden fazla Organization düğümünde çelişki olabilir: ' . $org_conflicts . '. Rank Math/Yoast aktifse Okami Organization basmaz; SEO eklentisindeki marka adı/logo/url ayarlarını tek kaynak olarak düzeltin.');
     } else {
         $checks[] = array('label' => 'Organization tutarlılığı', 'tone' => 'success', 'detail' => 'Çelişkili Organization name/url/logo/@id sinyali tespit edilmedi.');
     }
@@ -2193,7 +2193,7 @@ function geo_saas_render_copilot_panel() {
     </style>
     <section class="geo-saas-copilot">
         <h2>AI Site Copilot</h2>
-        <p class="geo-saas-copilot-muted">Bu panel canlı siteyi otomatik değiştirmez. GEO SaaS ölçümünüzü WordPress içinde teşhis ve içerik aksiyonlarına çevirir.</p>
+        <p class="geo-saas-copilot-muted">Bu panel canlı siteyi otomatik değiştirmez. Okami ölçümünüzü WordPress içinde teşhis ve içerik aksiyonlarına çevirir.</p>
     <?php
 
     if (!geo_saas_is_active()) {
@@ -2290,7 +2290,7 @@ function geo_saas_render_copilot_panel() {
 /* ── Sayfa-bazlı şema tipi override'ı (meta-box) ───────────────────────────── */
 add_action('add_meta_boxes', function () {
     foreach (array('post', 'page') as $pt) {
-        add_meta_box('geo_saas_schema_box', 'GEO SaaS Şema Tipi', 'geo_saas_schema_metabox', $pt, 'side', 'default');
+        add_meta_box('geo_saas_schema_box', 'Okami Şema Tipi', 'geo_saas_schema_metabox', $pt, 'side', 'default');
     }
 });
 

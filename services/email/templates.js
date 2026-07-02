@@ -2,7 +2,7 @@
  * Turkish transactional email templates for auth flows.
  */
 
-const BRAND = 'GEO SaaS';
+const BRAND = 'Okami';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -82,10 +82,10 @@ function layout({ title, intro, actionText, link, note }) {
 export function renderAuthEmail({ purpose, link, text }) {
   if (purpose === 'verify-email') {
     return {
-      subject: 'GEO SaaS email doğrulama',
+      subject: 'Okami email doğrulama',
       ...layout({
         title: 'Email adresinizi doğrulayın',
-        intro: text || 'GEO SaaS hesabınızı kullanmaya başlamak için email adresinizi doğrulayın.',
+        intro: text || 'Okami hesabınızı kullanmaya başlamak için email adresinizi doğrulayın.',
         actionText: 'Emailimi doğrula',
         link,
         note: 'Bu doğrulama bağlantısı süreli ve tek kullanımlıktır. Bu işlemi siz başlatmadıysanız bu emaili yok sayabilirsiniz.',
@@ -95,10 +95,10 @@ export function renderAuthEmail({ purpose, link, text }) {
 
   if (purpose === 'reset-password') {
     return {
-      subject: 'GEO SaaS şifre sıfırlama',
+      subject: 'Okami şifre sıfırlama',
       ...layout({
         title: 'Şifrenizi sıfırlayın',
-        intro: text || 'GEO SaaS hesabınız için şifre sıfırlama isteği aldık.',
+        intro: text || 'Okami hesabınız için şifre sıfırlama isteği aldık.',
         actionText: 'Şifremi sıfırla',
         link,
         note: 'Bu sıfırlama bağlantısı süreli ve tek kullanımlıktır. Bu isteği siz yapmadıysanız şifreniz değişmez.',
@@ -107,10 +107,10 @@ export function renderAuthEmail({ purpose, link, text }) {
   }
 
   return {
-    subject: 'GEO SaaS bildirimi',
+    subject: 'Okami bildirimi',
     ...layout({
-      title: 'GEO SaaS bildirimi',
-      intro: text || 'GEO SaaS hesabınızla ilgili bir işlem var.',
+      title: 'Okami bildirimi',
+      intro: text || 'Okami hesabınızla ilgili bir işlem var.',
       actionText: 'Bağlantıyı aç',
       link,
       note: 'Bu bağlantı süreli olabilir. Bu işlemi siz başlatmadıysanız bu emaili yok sayabilirsiniz.',

@@ -9,7 +9,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 
-const ISSUER = 'GEO SaaS';
+const ISSUER = 'Okami';
 
 function buildTotp(base32Secret, label = 'account') {
   return new OTPAuth.TOTP({

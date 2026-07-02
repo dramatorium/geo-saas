@@ -1,5 +1,5 @@
 /**
- * GEO SaaS — Edge Injection Worker (Cloudflare)
+ * Okami — Edge Injection Worker (Cloudflare)
  *
  * Müşterinin Cloudflare edge'inde çalışır. Her isteği yakalar, origin'den
  * gerçek HTML'i alır ve GEO şemasını <head>'e HTMLRewriter ile AKIŞ HALİNDE

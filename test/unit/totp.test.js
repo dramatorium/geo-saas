@@ -9,7 +9,7 @@ test('generateTotpSecret + verifyTotp: doğru token geçer, yanlış geçmez', (
   const secret = generateTotpSecret();
   assert.ok(secret.length >= 16);
   // Authenticator'ın üreteceği geçerli token'ı taklit et:
-  const token = new OTPAuth.TOTP({ issuer: 'GEO SaaS', label: 'a@b.com', algorithm: 'SHA1', digits: 6, period: 30, secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+  const token = new OTPAuth.TOTP({ issuer: 'Okami', label: 'a@b.com', algorithm: 'SHA1', digits: 6, period: 30, secret: OTPAuth.Secret.fromBase32(secret) }).generate();
   assert.equal(verifyTotp(secret, token), true);
   assert.equal(verifyTotp(secret, '000000'), false);
   assert.equal(verifyTotp(secret, 'abc'), false);     // format dışı
@@ -22,7 +22,7 @@ test('buildOtpAuthUrl: geçerli otpauth:// URL', () => {
   const url = buildOtpAuthUrl(generateTotpSecret(), 'user@example.com');
   assert.match(url, /^otpauth:\/\/totp\//);
   assert.match(url, /secret=/);
-  assert.match(url, /issuer=GEO/);
+  assert.match(url, /issuer=Okami/);
 });
 
 test('generateBackupCodes: n kod + sha256 hash; düz kod hash değil', () => {

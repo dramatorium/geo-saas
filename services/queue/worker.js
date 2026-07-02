@@ -143,7 +143,7 @@ const workers = [
   startWorker({ name: QUEUE_NAMES.COMPARISON, jobType: 'COMPARISON', processor: processComparison, concurrency: 2 }),
 ];
 
-logger.info('🚀 GEO SaaS BullMQ worker süreci (circuit-breaker + DLQ aktif).');
+logger.info('🚀 Okami BullMQ worker süreci (circuit-breaker + DLQ aktif).');
 
 // Otonom ajan: haftalık cron'u her worker'da başlat; heartbeat'in kendisi
 // Redis dağıtık kilidiyle tekilleştirilir (çoklu worker güvenli).

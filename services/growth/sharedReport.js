@@ -138,7 +138,7 @@ function serpTrendLabel(s) {
 export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' } = {}) {
   const s = snapshot || {};
   // Marka önceliği: snapshot'a DONMUŞ workspace markası > çağrı opsiyonu > varsayılan.
-  const brand = s.brand?.name || brandOpt || 'GEO SaaS';
+  const brand = s.brand?.name || brandOpt || 'Okami';
   const logoUrl = s.brand?.logoUrl || '';
   const vis = s.visibility || {};
   const liftLabel = vis.lift === null || vis.lift === undefined
