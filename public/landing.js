@@ -250,12 +250,14 @@
       for(let i=0;i<280;i++){ const t=Math.random(); const z=-0.62-t*1.18; const r=0.36*(1-t*0.6); const a=Math.PI*Math.random()+Math.PI*0.04; add(Math.cos(a)*r, -0.46-Math.abs(Math.sin(a))*r*0.6-t*0.12, z, Math.cos(a), -Math.abs(Math.sin(a))-0.4, -0.3); }
       for(const side of [1,-1]) for(let i=0;i<220;i++){ const t=Math.random(); const x=side*(0.46+0.28*t)+rnd(-0.1,0.1)*(1-t); const y=0.72+1.06*t; const z=0.28+0.22*t+rnd(-0.08,0.08)*(1-t); add(x,y,z, side*0.55,0.55,-0.25); }
       for(let i=0;i<1150;i++){ const a=2*Math.PI*Math.random(), b=Math.acos(2*Math.random()-1); let sx=Math.sin(b)*Math.cos(a), sy=Math.cos(b), sz=Math.sin(b)*Math.sin(a); sz=0.35+Math.abs(sz)*1.15; sy=sy*0.95-0.08; const f=rnd(0.82,1.32); add(sx*1.02*f, sy*1.18*f, sz*1.0*f, sx,sy,sz*0.6+0.4); }
-      let ang=2.0; const cb=new Int16Array(W*H), zb=new Float32Array(W*H);
+      // ang=yaw (tut-çevir + otomatik dönüş) · tilt=pitch (dikey sürükleme) · spin=anlık hız (atalet → BASE'e yumuşar)
+      let ang=2.0, tilt=0.14, spin=0.012; const BASE=0.012, TILT0=0.14;
+      const cb=new Int16Array(W*H), zb=new Float32Array(W*H);
       const Lx=-0.45,Ly=0.6,Lz=-0.66, dist=4.4, fov=30, ASP=1.65;
       const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       function frame(){
         cb.fill(0); zb.fill(-1e9);
-        const ca=Math.cos(ang), sa=Math.sin(ang), tl=0.14, ct=Math.cos(tl), st=Math.sin(tl);
+        const ca=Math.cos(ang), sa=Math.sin(ang), tl=tilt, ct=Math.cos(tl), st=Math.sin(tl);
         for(let k=0;k<P.length;k++){ const p=P[k];
           let x=p[0]*ca+p[2]*sa, z=-p[0]*sa+p[2]*ca, y=p[1];
           const Y=y*ct-z*st, Z=y*st+z*ct;
@@ -268,11 +270,39 @@
           if(inv>zb[idx]){ zb[idx]=inv; let d=nx*Lx+NY*Ly+NZ*Lz; if(d<0)d=0; let ci=((0.3+0.7*d)*RL+0.5)|0; if(ci<1)ci=1; if(ci>RL)ci=RL; cb[idx]=ci; }
         }
         let s=''; for(let r=0;r<H;r++){ let ln=''; for(let c=0;c<W;c++){ const v=cb[r*W+c]; ln+= v?RAMP[v]:' '; } s+=ln+'\n'; }
-        pre.textContent=s; raf=0; if(reduce) return; ang+=0.012;
+        pre.textContent=s; raf=0;
+        if(dragging) return;            // sürüklerken kareler pointermove'dan tetiklenir (boşta çizim yok)
+        if(reduce) return;              // reduce: otomatik hareket yok (tut-çevir yine çalışır)
+        ang+=spin;
+        spin+=(BASE-spin)*0.04;         // atalet yavaşça varsayılan dönüşe yumuşar
+        tilt+=(TILT0-tilt)*0.02;        // eğim nazikçe varsayılan poza döner
         if(onScreen && !document.hidden) raf=requestAnimationFrame(frame); // ekran dışı/arka plan sekmede DUR (CPU/pil)
       }
-      let raf=0, onScreen=true;
-      function kick(){ if(!raf && !reduce && onScreen && !document.hidden) raf=requestAnimationFrame(frame); }
+      let raf=0, onScreen=true, dragging=false, px=0, py=0;
+      function kick(){ if(!raf && (dragging || (!reduce && onScreen && !document.hidden))) raf=requestAnimationFrame(frame); }
+      // 3D-model gibi incele: tut-çevir (yatay=döndür, dikey=eğ); bırakınca son hızla atalet → kendi dönüşü
+      pre.addEventListener('pointerdown', function(e){
+        dragging=true; px=e.clientX; py=e.clientY;
+        try{ pre.setPointerCapture(e.pointerId); }catch(_){ }
+        if(e.pointerType==='mouse') e.preventDefault();
+      });
+      pre.addEventListener('pointermove', function(e){
+        if(!dragging) return;
+        const dx=e.clientX-px, dy=e.clientY-py; px=e.clientX; py=e.clientY;
+        ang+=dx*0.012; spin=dx*0.012;
+        tilt=Math.max(-0.55, Math.min(0.9, tilt+dy*0.006));
+        kick();
+      });
+      const endDrag=function(e){
+        if(!dragging) return;
+        dragging=false;
+        try{ pre.releasePointerCapture(e.pointerId); }catch(_){ }
+        if(reduce){ spin=BASE; return; }               // reduce: bırakınca olduğu pozda donar
+        spin=Math.max(-0.14, Math.min(0.14, spin));    // fırlatma hızını sınırla
+        kick();
+      };
+      pre.addEventListener('pointerup', endDrag);
+      pre.addEventListener('pointercancel', endDrag);
       if('IntersectionObserver' in window){
         const io=new IntersectionObserver(function(es){ es.forEach(function(e){ onScreen=e.isIntersecting; }); kick(); });
         io.observe(pre);

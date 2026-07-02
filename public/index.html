@@ -156,8 +156,9 @@
   .hp-kpis .hp-chip{ animation:peekIn .6s both; } .hp-kpis .hp-chip:nth-child(1){ animation-delay:.7s; } .hp-kpis .hp-chip:nth-child(2){ animation-delay:.85s; }
   @media(prefers-reduced-motion:reduce){ .hp-ring .prg{ animation:none; stroke-dashoffset:154; } .hp-spark polyline{ animation:none; stroke-dashoffset:0; } .hero-peek,.hp-kpis .hp-chip{ animation:none; opacity:1; transform:none; } }
   @media(max-width:640px){ .hero-peek{ flex-direction:column; align-items:stretch; gap:14px; } .hp-kpis{ flex-direction:row; } .hp-ring{ align-self:center; } }
-  /* Dönen 3B ASCII kurt kafası (#wolf, landing.js) — görünürlük skoru kartının altında, #neden başında ortalı */
-  #wolf{ display:block; width:max-content; max-width:100%; margin:6px auto 0; z-index:2; white-space:pre; font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--ac); opacity:.85; text-shadow:0 0 18px rgba(147,51,234,.32); pointer-events:none; user-select:none; }
+  /* Dönen 3B ASCII kurt kafası (#wolf, landing.js) — tut-çevir ile 3D model gibi incelenebilir */
+  #wolf{ display:block; width:max-content; max-width:100%; margin:6px auto 0; z-index:2; white-space:pre; font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--ac); opacity:.85; text-shadow:0 0 18px rgba(147,51,234,.32); user-select:none; cursor:grab; touch-action:pan-y; }
+  #wolf:active{ cursor:grabbing; }
   @media(max-width:820px){ #wolf{ font-size:7px; } }
   @media(max-width:520px){ #wolf{ font-size:5px; } }
   /* AI hazırlık taraması — terminal animasyonu (arka plansız; tema renkleriyle okunur) */
