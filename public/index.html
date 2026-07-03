@@ -359,8 +359,6 @@
   .di{ display:block; width:clamp(96px,11vw,150px); height:clamp(96px,11vw,150px); fill:none; stroke:#8b5cf6; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; cursor:pointer; transition:transform .5s cubic-bezier(.3,.9,.35,1); animation:diColor 24s ease-in-out infinite; }
   @keyframes diColor{ 0%,100%{ stroke:#8b5cf6; } 33%{ stroke:#d946ef; } 66%{ stroke:#ec4899; } }
   @media(prefers-reduced-motion:reduce){ .di{ animation:none; } }
-  .fr-chips{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:20px; }
-  .fr-chip{ font:11.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; letter-spacing:.03em; color:var(--sub); border:1px solid var(--rule); background:var(--card); border-radius:999px; padding:7px 13px; }
   @media(max-width:820px){ .flow-row{ grid-template-columns:1fr; gap:18px; padding:34px 0; } }
 
 
@@ -469,26 +467,17 @@
       </div>
       <div class="flow-row">
         <div class="fr-lead"><span class="fr-num">01</span><h3>Tara</h3></div>
-        <div class="fr-mid">
-          <p class="fr-desc">6 AI motorunda görünürlüğünü ve rakip açığını ölç.</p>
-          <div class="fr-chips"><span class="fr-chip">6 motor</span><span class="fr-chip">rakip kıyası</span><span class="fr-chip">haftalık otomatik</span></div>
-        </div>
+        <div class="fr-mid"><p class="fr-desc">6 AI motorunda görünürlüğünü ve rakip açığını ölç.</p></div>
         <div class="fr-ic"><svg class="di" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></div>
       </div>
       <div class="flow-row">
         <div class="fr-lead"><span class="fr-num">02</span><h3>Deploy</h3></div>
-        <div class="fr-mid">
-          <p class="fr-desc">Yapısal sinyalleri sitende sunucu-tarafı yayınla.</p>
-          <div class="fr-chips"><span class="fr-chip">WordPress</span><span class="fr-chip">Cloudflare</span><span class="fr-chip">Edge API</span></div>
-        </div>
+        <div class="fr-mid"><p class="fr-desc">Yapısal sinyalleri sitende sunucu-tarafı yayınla.</p></div>
         <div class="fr-ic"><svg class="di" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 16l-4-4-4 4M12 12v9"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg></div>
       </div>
       <div class="flow-row">
         <div class="fr-lead"><span class="fr-num">03</span><h3>Sonuç</h3></div>
-        <div class="fr-mid">
-          <p class="fr-desc">Görünürlük artışını önce/sonra ölçümüyle, net rakamlarla gör.</p>
-          <div class="fr-chips"><span class="fr-chip">7g önce/sonra</span><span class="fr-chip">motor-seti düzeltmesi</span><span class="fr-chip">paylaşılabilir rapor</span></div>
-        </div>
+        <div class="fr-mid"><p class="fr-desc">Görünürlük artışını önce/sonra ölçümüyle, net rakamlarla gör.</p></div>
         <div class="fr-ic"><svg class="di" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></div>
       </div>
   </section>
