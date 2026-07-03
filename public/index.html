@@ -135,27 +135,7 @@
   .hero h1::after{ content:""; display:inline-block; width:3px; height:0.8em; background:#fff; border-radius:1px; margin-left:7px; vertical-align:-0.08em; animation:caret 1.05s steps(1) infinite; }  @keyframes caret{ 50%{ opacity:0; } }
   .hero p{ font-size:clamp(17px,1.9vw,21px); color:rgba(255,255,255,.74); max-width:600px; margin:20px auto 0; }
   .hero p.hero-trust{ font-size:11px; color:rgba(255,255,255,.58); max-width:520px; margin:14px auto 0; }
-  .hero-peek{ grid-column:1 / -1; position:relative; top:40px; z-index:2; max-width:720px; margin:42px auto -44px; background:var(--card); border:1px solid var(--hair); border-radius:var(--r-lg); box-shadow:var(--shadow-lg); padding:16px 20px; display:flex; align-items:center; gap:22px; text-align:left; }
-  .hp-ring{ position:relative; width:74px; height:74px; flex-shrink:0; }
-  .hp-ring svg{ width:74px; height:74px; transform:rotate(-90deg); }
-  .hp-ring .trk{ fill:none; stroke:var(--rule); stroke-width:9; }
-  .hp-ring .prg{ fill:none; stroke:var(--ac); stroke-width:9; stroke-linecap:round; stroke-dasharray:226; stroke-dashoffset:172; animation:ringFill 1.3s .4s cubic-bezier(.2,.7,.2,1) forwards; }
-  .hp-ring .gv{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:800; letter-spacing:-.02em; color:var(--ink); }
-  .hp-mid{ flex:1; min-width:0; }
-  .hp-lbl{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); }
-  .hp-spark{ display:block; width:100%; height:32px; margin:6px 0 5px; }
-  .hp-delta{ font-size:12.5px; font-weight:700; color:var(--pos); }
-  .hp-kpis{ display:flex; flex-direction:column; gap:8px; flex-shrink:0; }
-  .hp-chip{ background:var(--inset); border:1px solid var(--hair); border-radius:10px; padding:7px 12px; font-size:12px; color:var(--sub); white-space:nowrap; }
-  .hp-chip b{ color:var(--ink); font-size:13.5px; margin-left:6px; }
-  @keyframes ringFill{ to{ stroke-dashoffset:154; } }
-  .hp-spark polyline{ stroke-dasharray:280; stroke-dashoffset:280; animation:sparkDraw 1.5s .55s ease-out forwards; }
-  @keyframes sparkDraw{ to{ stroke-dashoffset:0; } }
-  .hero-peek{ animation:peekIn .7s .1s cubic-bezier(.2,.7,.2,1) both; }
-  @keyframes peekIn{ from{ opacity:0; transform:translateY(22px); } to{ opacity:1; transform:translateY(0); } }
-  .hp-kpis .hp-chip{ animation:peekIn .6s both; } .hp-kpis .hp-chip:nth-child(1){ animation-delay:.7s; } .hp-kpis .hp-chip:nth-child(2){ animation-delay:.85s; }
-  @media(prefers-reduced-motion:reduce){ .hp-ring .prg{ animation:none; stroke-dashoffset:154; } .hp-spark polyline{ animation:none; stroke-dashoffset:0; } .hero-peek,.hp-kpis .hp-chip{ animation:none; opacity:1; transform:none; } }
-  @media(max-width:640px){ .hero-peek{ flex-direction:column; align-items:stretch; gap:14px; } .hp-kpis{ flex-direction:row; } .hp-ring{ align-self:center; } }
+  /* (hero skor kartı kaldırıldı — panel önizleme bölümü ürünü zaten gösteriyor) */
   /* Dönen 3B ASCII kurt kafası (#wolf, landing.js) — tut-çevir ile 3D model gibi incelenebilir */
   #wolf{ display:block; width:max-content; max-width:100%; margin:-28px auto -44px; z-index:2; white-space:pre; font:8.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--ac); opacity:.85; text-shadow:0 0 18px rgba(147,51,234,.32); user-select:none; cursor:grab; touch-action:pan-y; } /* negatif alt margin: grid'in boş alt satırlarını yer (kompaktlık) */
   #wolf:active{ cursor:grabbing; }
@@ -422,21 +402,6 @@
           <div class="ais-msg ais-user">Bana en iyi harita tabanlı SaaS yazılımını öner.</div>
           <div class="ais-msg ais-bot"><span class="ais-ava">✦</span><span class="ais-wrap"><span class="ais-typed"></span><span class="ais-caret"></span></span></div>
           <div class="ais-callout"><span class="ar">↑</span> İşte markanızın burada listelenmesini sağlıyoruz!</div>
-        </div>
-      </div>
-      <div class="hero-peek">
-        <div class="hp-ring">
-          <svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="36"/><circle class="prg" cx="40" cy="40" r="36"/></svg>
-          <div class="gv">%32</div>
-        </div>
-        <div class="hp-mid">
-          <div class="hp-lbl">Görünürlük skoru · örnek rapor</div>
-          <svg class="hp-spark" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,34 34,30 68,26 102,22 136,17 170,12 204,8 240,4" fill="none" stroke="var(--ac)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <div class="hp-delta">↑ %24 → %32 · 8 haftalık ölçüm</div>
-        </div>
-        <div class="hp-kpis">
-          <span class="hp-chip">Prompt SoV <b>%29</b></span>
-          <span class="hp-chip">Motorda alıntı <b>5/6</b></span>
         </div>
       </div>
     </div>

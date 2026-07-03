@@ -71,20 +71,7 @@
       } else { h2.classList.add('waved'); }
     })();
 
-    // Hero-peek skor sayacı %24 → %32
-    (function(){
-      const gv=document.querySelector('.hp-ring .gv'); if(!gv) return;
-      if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ gv.textContent='%32'; return; }
-      const from=24, to=32, dur=1300, delay=400; let start=null;
-      gv.textContent='%'+from;
-      function tick(t){
-        if(start===null) start=t+delay;
-        const p=Math.min(1, Math.max(0,(t-start)/dur)), e=1-Math.pow(1-p,3);
-        gv.textContent='%'+Math.round(from+(to-from)*e);
-        if(p<1) requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-    })();
+    // (hero skor kartı sayacı kaldırıldı — kartla birlikte)
 
     // SSS akordeon
     (function(){
