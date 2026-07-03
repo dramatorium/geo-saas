@@ -71,6 +71,24 @@
       } else { h2.classList.add('waved'); }
     })();
 
+    // Hero imleç parıltısı — fare hero üzerindeyken izleyen yumuşak glow (--mx/--my/--glow-a)
+    (function(){
+      const hero=document.querySelector('.hero'); if(!hero) return;
+      if(!(window.matchMedia && matchMedia('(hover:hover)').matches)) return; // dokunmatikte kapalı
+      let tx=0, ty=0, x=0, y=0, ta=0, a=0, raf=0;
+      function loop(){
+        raf=0;
+        x+=(tx-x)*.18; y+=(ty-y)*.18; a+=(ta-a)*.12;
+        hero.style.setProperty('--mx', x.toFixed(1)+'px');
+        hero.style.setProperty('--my', y.toFixed(1)+'px');
+        hero.style.setProperty('--glow-a', a.toFixed(3));
+        if(Math.abs(tx-x)>.5 || Math.abs(ty-y)>.5 || Math.abs(ta-a)>.005) raf=requestAnimationFrame(loop);
+      }
+      function kick(){ if(!raf) raf=requestAnimationFrame(loop); }
+      hero.addEventListener('pointermove', function(e){ const r=hero.getBoundingClientRect(); tx=e.clientX-r.left; ty=e.clientY-r.top; ta=1; kick(); });
+      hero.addEventListener('pointerleave', function(){ ta=0; kick(); });
+    })();
+
     // Panel canlı önizleme (iframe) — konteyner genişliğine ölçekle (1440px sanal genişlik)
     (function(){
       const wrap=document.querySelector('.pp-embed'); if(!wrap) return;

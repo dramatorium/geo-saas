@@ -97,12 +97,13 @@
   .hero{ position:relative; text-align:center; padding:104px 24px 0; background:var(--hero-bg); }
   .hero::before{ content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
     background:
+      radial-gradient(340px at var(--mx,50%) var(--my,35%), rgba(217,70,239,calc(.18*var(--glow-a,0))), transparent 70%),
       radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.4px),
       radial-gradient(640px 420px at 50% 30%, rgba(168,85,247,.30), transparent 70%),
       radial-gradient(62% 55% at 26% 14%, rgba(147,51,234,.26), transparent 70%),
       radial-gradient(58% 50% at 82% 22%, rgba(236,72,153,.17), transparent 70%),
       radial-gradient(72% 60% at 52% 112%, rgba(168,85,247,.13), transparent 78%);
-    background-size:26px 26px, auto, auto, auto, auto; } /* 1. katman: ince nokta-grid (vinyet kenarlarda soldurur) · 2. katman: başlık spot ışığı */
+    background-size:auto, 26px 26px, auto, auto, auto, auto; } /* 1: imleç glow (JS --mx/--my/--glow-a) · 2: nokta-grid · 3: başlık spot ışığı */
   .hero::after{ content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
     background:radial-gradient(125% 115% at 50% 26%, transparent 50%, rgba(0,0,0,.55)); }
   #neden{ position:relative; padding-top:48px; } /* kurt + başlık kompakt kompozisyon (global 96px yerine) */
