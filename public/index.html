@@ -68,7 +68,7 @@
   .nav-links a{ font-size:14px; font-weight:500; color:var(--sub); padding:8px 14px; border-radius:10px; transition:.15s; white-space:nowrap; }
   .nav-links a:hover{ color:var(--ink); background:rgba(0,0,0,.04); }
   .nav-right{ display:flex; align-items:center; gap:14px; }
-  .nav-right .login{ font-size:14px; font-weight:600; color:var(--ink); }
+  .nav-right .login{ font-size:14px; font-weight:600; color:var(--ink); white-space:nowrap; } /* mobilde "Giriş yap" iki satıra kırılmasın */
   .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-weight:600; cursor:pointer; border-radius:999px; border:1px solid transparent; transition:transform var(--t) var(--ease), box-shadow var(--t) var(--ease), background var(--t) var(--ease); white-space:nowrap; }
   .btn svg{ width:16px; height:16px; }
   .btn-dark{ background:var(--ink-btn); color:#fff; padding:10px 18px; font-size:14px; box-shadow:0 8px 22px rgba(27,18,40,.3); }
@@ -326,10 +326,10 @@
   .stack3{ padding:36px 0 0; }
   .stack3::after{ content:""; display:block; height:120px; background:linear-gradient(180deg, var(--card), var(--bg)); } /* son karttan sayfa zeminine yumuşak geçiş */
   .flow-row:nth-child(4)::before{ background:linear-gradient(var(--rule) 70%, transparent); } /* zaman çizgisi son kartta eriyerek biter */
-  .flow-head{ position:sticky; top:0; min-height:100vh; background:var(--bg); border-top:1px solid var(--rule); box-shadow:0 -16px 40px rgba(40,12,55,.07); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .flow-head{ position:sticky; top:0; min-height:clamp(420px,58vh,620px); background:var(--bg); border-top:1px solid var(--rule); box-shadow:0 -16px 40px rgba(40,12,55,.07); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
   .flow-head h2{ font-size:clamp(40px,6.5vw,84px); font-weight:800; letter-spacing:-.03em; margin:0; }
   .flow-head p{ font-size:16px; color:var(--sub); line-height:1.7; max-width:420px; margin:8px 0 0; }
-  .flow-row{ position:sticky; min-height:100vh; align-content:center; background:var(--card); display:grid; grid-template-columns:0.8fr 1.7fr 0.7fr; gap:36px; align-items:center; border-top:1px solid var(--rule); box-shadow:0 -16px 40px rgba(40,12,55,.07); padding:46px max(24px,calc((100% - 1080px)/2)) 50px; }
+  .flow-row{ position:sticky; min-height:clamp(430px,62vh,680px); align-content:center; background:var(--card); display:grid; grid-template-columns:0.8fr 1.7fr 0.7fr; gap:36px; align-items:center; border-top:1px solid var(--rule); box-shadow:0 -16px 40px rgba(40,12,55,.07); padding:46px max(24px,calc((100% - 1080px)/2)) 50px; }
   .fr-ic{ display:flex; align-items:center; justify-content:center; position:relative; isolation:isolate; }
   .fr-ic::after{ content:""; position:absolute; left:50%; top:50%; width:220px; height:220px; transform:translate(-50%,-50%) scale(.4); border-radius:50%; background:radial-gradient(circle, rgba(217,70,239,.5), rgba(236,72,153,.22) 45%, transparent 70%); opacity:0; pointer-events:none; z-index:-1; }
   .fr-ic.spark::after{ animation:sparkBurst .6s ease-out; }
