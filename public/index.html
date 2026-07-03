@@ -195,6 +195,12 @@
 
   /* stats */
   .stats-bg{ background:radial-gradient(60% 60% at 50% 0%, #faf5ff, #ffffff 70%); }
+  /* panel önizleme — soluk lila renk bloğu + çerçeveli gerçek ürün ekranı */
+  .panel-peek{ background:#f7f2fc; }
+  [data-theme="dark"] .panel-peek{ background:#160f26; }
+  .pp-frame{ margin:34px auto 0; max-width:980px; }
+  .pp-frame img{ display:block; width:100%; height:auto; border-radius:var(--r-lg); border:1px solid var(--rule); box-shadow:var(--shadow-lg); }
+  .pp-frame figcaption{ text-align:right; margin-top:10px; font:11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; letter-spacing:.06em; color:var(--faint); }
 
   /* engine strip */
   .strip{ margin-top:54px; text-align:center; }
@@ -479,6 +485,20 @@
         <div class="fr-mid"><p class="fr-desc">Görünürlük artışını önce/sonra ölçümüyle, net rakamlarla gör.</p></div>
         <div class="fr-ic"><svg class="di" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></div>
       </div>
+  </section>
+
+  <!-- PANEL ÖNİZLEME -->
+  <section class="block panel-peek" id="panel">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Skorun, motor motor.</h2>
+        <p>Panel; görünürlüğü, rakip açığını ve yapılacakları tek ekranda gösterir.</p>
+      </div>
+      <figure class="pp-frame">
+        <img src="/panel-overview.jpg" alt="Okami paneli — genel bakış ekranı: görünürlük skoru, motor grafiği ve öncelikli aksiyonlar" loading="lazy" width="1440" height="1050" />
+        <figcaption>örnek görünüm</figcaption>
+      </figure>
+    </div>
   </section>
 
   <!-- FİYATLANDIRMA -->
