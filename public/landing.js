@@ -71,7 +71,14 @@
       } else { h2.classList.add('waved'); }
     })();
 
-    // (hero skor kartı sayacı kaldırıldı — kartla birlikte)
+    // Panel canlı önizleme (iframe) — konteyner genişliğine ölçekle (1440px sanal genişlik)
+    (function(){
+      const wrap=document.querySelector('.pp-embed'); if(!wrap) return;
+      const fr=wrap.querySelector('iframe'); if(!fr) return;
+      function fit(){ fr.style.transform='scale('+(wrap.clientWidth/1440)+')'; }
+      if('ResizeObserver' in window){ new ResizeObserver(fit).observe(wrap); } else { window.addEventListener('resize', fit); }
+      fit();
+    })();
 
     // SSS akordeon
     (function(){

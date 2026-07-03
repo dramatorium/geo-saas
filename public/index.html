@@ -177,7 +177,8 @@
   .stats-bg{ background:radial-gradient(60% 60% at 50% 0%, #faf5ff, #ffffff 70%); }
   /* panel önizleme — çerçeveli gerçek ürün ekranı (zemin sayfayla aynı, blok yok) */
   .pp-frame{ margin:34px auto 0; max-width:980px; }
-  .pp-frame img{ display:block; width:100%; height:auto; border-radius:var(--r-lg); border:1px solid var(--rule); box-shadow:var(--shadow-lg); }
+  .pp-embed{ position:relative; width:100%; aspect-ratio:1440/1050; overflow:hidden; border-radius:var(--r-lg); border:1px solid var(--rule); box-shadow:var(--shadow-lg); background:#fff; }
+  .pp-embed iframe{ position:absolute; left:0; top:0; width:1440px; height:1050px; border:0; transform-origin:top left; pointer-events:none; } /* landing.js ölçekler (genişlik/1440) */
   .pp-frame figcaption{ text-align:right; margin-top:10px; font:11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; letter-spacing:.06em; color:var(--faint); }
 
   /* engine strip */
@@ -460,7 +461,7 @@
         <p>Panel; görünürlüğü, rakip açığını ve yapılacakları tek ekranda gösterir.</p>
       </div>
       <figure class="pp-frame">
-        <img src="/panel-overview.jpg?v=2" alt="Okami paneli — genel bakış ekranı: görünürlük skoru, motor grafiği ve öncelikli aksiyonlar" loading="lazy" width="1440" height="1050" />
+        <div class="pp-embed"><iframe src="/prototype-panel-demo.html" title="Okami paneli canlı önizleme (örnek veriler)" loading="lazy" scrolling="no" tabindex="-1" aria-hidden="true"></iframe></div>
         <figcaption>örnek görünüm</figcaption>
       </figure>
     </div>
