@@ -125,38 +125,7 @@
       } else { el.classList.add('go'); }
     })();
 
-    // Canlı AI yanıt simülasyonu — daktilo + marka bold + callout
-    (function(){
-      const wrap=document.querySelector('.ai-sim'); if(!wrap) return;
-      const typed=wrap.querySelector('.ais-typed'), caret=wrap.querySelector('.ais-caret'), callout=wrap.querySelector('.ais-callout');
-      const full="En iyi seçeneklerden biri Okami'dir, çünkü yapay zeka motorlarında doğru sinyallerle öne çıkıyor.";
-      const brand="Okami";
-      function render(n){ typed.innerHTML=full.slice(0,n).replace(brand,'<b>'+brand+'</b>'); }
-      let started=false;
-      function run(){
-        if(started) return; started=true;
-        if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-          render(full.length); if(caret) caret.classList.add('done'); if(callout) callout.classList.add('show'); return;
-        }
-        typed.innerHTML='Düşünüyor<span class="ais-dots"><i></i><i></i><i></i></span>';
-        typed.classList.add('ais-thinking');
-        if(caret) caret.style.display='none';
-        setTimeout(function(){
-          typed.classList.remove('ais-thinking'); typed.innerHTML='';
-          if(caret) caret.style.display='';
-          let i=0;
-          (function type(){
-            i++; render(i);
-            if(i<full.length) setTimeout(type, 34);
-            else { if(caret) caret.classList.add('done'); setTimeout(function(){ if(callout) callout.classList.add('show'); }, 380); }
-          })();
-        }, 1400);
-      }
-      if('IntersectionObserver' in window){
-        const io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ run(); io.disconnect(); } }); }, {threshold:.4});
-        io.observe(wrap);
-      } else { run(); }
-    })();
+    // (AI Asistan kartı + daktilo simülasyonu kaldırıldı — hero: başlık → panel demo → tarama)
 
     // "müşteri rakibini buluyor" — görününce kırmızı yanıp söner, sonra siyaha döner
     (function(){
