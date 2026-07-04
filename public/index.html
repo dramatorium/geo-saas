@@ -96,11 +96,6 @@
 
   /* ===== HERO — tam-ekran spotlight sahnesi (Lithos uyarlaması; ASCII kurt çift katman) ===== */
   .scene{ position:relative; width:100%; height:100vh; height:100dvh; overflow:hidden; background:#0a090d; text-align:center; }
-  .scene .base{ position:absolute; inset:0; overflow:hidden; }
-  .scene .base img{ width:100%; height:100%; object-fit:cover; object-position:center; filter:brightness(.4) saturate(.5) contrast(1.05); opacity:.34; }
-  .scene .grade{ position:absolute; inset:0; pointer-events:none; background:rgba(6,6,10,.45); mix-blend-mode:multiply; }
-  @keyframes heroZoom{ 0%{transform:scale(1.12)} 100%{transform:scale(1)} }
-  .hero-zoom img{ animation:heroZoom 1.8s cubic-bezier(0.16,1,0.3,1) forwards; }
   .wolfpre{ position:absolute; left:50%; top:24%; transform:translateX(-50%); white-space:pre; line-height:1; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:clamp(8px,1.05vw,15px); user-select:none; pointer-events:none; }
   #wolfBase{ z-index:2; color:rgba(178,150,230,.19); } /* uyuyan kurt: zar zor seçilir */
   #wolfReveal{ color:#c084fc; text-shadow:0 0 14px rgba(168,85,247,.75), 0 0 34px rgba(217,70,239,.35); } /* uyanan kurt (spotlight altı) */
@@ -127,7 +122,7 @@
   .hero-anim{ opacity:0; animation-fill-mode:forwards; animation-timing-function:cubic-bezier(0.16,1,0.3,1); }
   .hero-reveal{ animation-name:heroReveal; animation-duration:1.1s; }
   .hero-fade{ animation-name:heroFadeUp; animation-duration:1s; }
-  @media (prefers-reduced-motion: reduce){ .hero-anim,.hero-zoom img{ animation:none; opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ .hero-anim{ animation:none; opacity:1; } }
   .scan-trust{ font-size:11px; color:var(--faint); max-width:520px; margin:14px auto 0; } /* tarama güven satırı (#panel, açık zemin) */
   #neden{ position:relative; padding-top:48px; }
   #neden::before{ content:""; position:absolute; left:0; top:0; transform:translateY(-50%); width:100%; height:170px; background:var(--bg); border-radius:50%; pointer-events:none; z-index:1; }
@@ -376,10 +371,6 @@
 
   <!-- HERO -->
   <section class="scene">
-    <div class="base hero-zoom">
-      <img src="/hero-scene.jpg" alt="" aria-hidden="true" loading="eager" decoding="async" />
-      <div class="grade"></div>
-    </div>
     <pre class="wolfpre" id="wolfBase" aria-hidden="true"></pre>
     <div id="reveal"><pre class="wolfpre" id="wolfReveal" aria-hidden="true"></pre></div>
     <div class="scene-vignette"></div>
