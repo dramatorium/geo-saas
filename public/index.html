@@ -96,6 +96,8 @@
 
   /* ===== HERO — tam-ekran spotlight sahnesi (Lithos uyarlaması; ASCII kurt çift katman) ===== */
   .scene{ position:relative; width:100%; height:100vh; height:100dvh; overflow:hidden; background:#0a090d; text-align:center; }
+  .scene .base{ position:absolute; inset:0; overflow:hidden; }
+  .scene .base img{ width:100%; height:100%; object-fit:cover; object-position:center; } /* kullanıcı görseli (altın gözlü kurt) — zaten koyu, filtresiz */
   .wolfpre{ position:absolute; left:50%; top:24%; transform:translateX(-50%); white-space:pre; line-height:1; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:clamp(8px,1.05vw,15px); user-select:none; pointer-events:none; }
   #wolfBase{ z-index:2; color:rgba(178,150,230,.19); } /* uyuyan kurt: zar zor seçilir */
   #wolfReveal{ color:#c084fc; text-shadow:0 0 14px rgba(168,85,247,.75), 0 0 34px rgba(217,70,239,.35); } /* uyanan kurt (spotlight altı) */
@@ -371,6 +373,7 @@
 
   <!-- HERO -->
   <section class="scene">
+    <div class="base"><img src="/okami-hero-bg.jpg" alt="" aria-hidden="true" loading="eager" decoding="async" /></div>
     <pre class="wolfpre" id="wolfBase" aria-hidden="true"></pre>
     <div id="reveal"><pre class="wolfpre" id="wolfReveal" aria-hidden="true"></pre></div>
     <div class="scene-vignette"></div>
