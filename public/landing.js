@@ -71,7 +71,23 @@
       } else { h2.classList.add('waved'); }
     })();
 
-    // (imleç glow'u kaldırıldı — yerini spotlight sahne maskesi aldı)
+    // Hero imleç parıltısı — fare hero üzerindeyken izleyen yumuşak glow (--mx/--my/--glow-a)
+    (function(){
+      const hero=document.querySelector('.hero'); if(!hero) return;
+      if(!(window.matchMedia && matchMedia('(hover:hover)').matches)) return; // dokunmatikte kapalı
+      let tx=0, ty=0, x=0, y=0, ta=0, a=0, raf=0;
+      function loop(){
+        raf=0;
+        x+=(tx-x)*.18; y+=(ty-y)*.18; a+=(ta-a)*.12;
+        hero.style.setProperty('--mx', x.toFixed(1)+'px');
+        hero.style.setProperty('--my', y.toFixed(1)+'px');
+        hero.style.setProperty('--glow-a', a.toFixed(3));
+        if(Math.abs(tx-x)>.5 || Math.abs(ty-y)>.5 || Math.abs(ta-a)>.005) raf=requestAnimationFrame(loop);
+      }
+      function kick(){ if(!raf) raf=requestAnimationFrame(loop); }
+      hero.addEventListener('pointermove', function(e){ const r=hero.getBoundingClientRect(); tx=e.clientX-r.left; ty=e.clientY-r.top; ta=1; kick(); });
+      hero.addEventListener('pointerleave', function(){ ta=0; kick(); });
+    })();
 
     // Panel canlı önizleme (iframe) — konteyner genişliğine ölçekle (1440px sanal genişlik)
     (function(){
@@ -178,17 +194,35 @@
 
     // (3-adım ASCII canvas bloğu kaldırıldı — .fr-art HTML'den çıkalı ölü koddu)
 
-    // (daktilo başlık döngüsü kaldırıldı — spotlight sahnesinin başlığı statik iki satır)
+    // Hero başlık — daktilo (yaz-sil-yaz) döngüsü
+    (function(){
+      const el=document.querySelector('.hero h1 .g'); if(!el) return;
+      const words=["ölçerek.","rakamlarla.","gerçekten."];
+      let wi=0, ci=words[0].length, deleting=true;
+      el.textContent=words[0];
+      if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      // arka plan sekmesinde bekle (boşta CPU harcama) — görünür olunca kaldığı yerden sürer
+      function delay(ms){ setTimeout(function(){ if(document.hidden){ delay(800); return; } tick(); }, ms); }
+      function tick(){
+        const w=words[wi];
+        if(deleting){
+          ci--; el.textContent=w.slice(0,ci);
+          if(ci<=0){ deleting=false; wi=(wi+1)%words.length; delay(300); return; }
+          delay(45);
+        } else {
+          ci++; el.textContent=w.slice(0,ci);
+          if(ci>=w.length){ deleting=true; delay(1700); return; }
+          delay(85);
+        }
+      }
+      delay(1700);
+    })();
 
     // (hero prompt-duvarı kaldırıldı — yerine sakin CSS aurora; bkz. .hero::before)
 
-    // ── SPOTLIGHT SAHNESİ: dönen 3B ASCII kurt (çift katman: soluk taban + parlak reveal)
-    //    + imleç spotlight maskesi (Lithos mekaniği) · dokunmatikte gezinen otomatik spotlight ──
+    // ── Dönen 3B ASCII kurt kafası (login'den uyarlı; hero sağ taraf) ──
     (function(){
-      const scene=document.querySelector('.scene'); if(!scene) return;
-      const pre=document.getElementById('wolfBase'), preReveal=document.getElementById('wolfReveal');
-      const reveal=document.getElementById('reveal'), canvas=document.getElementById('maskCanvas');
-      if(!pre||!preReveal||!reveal||!canvas) return;
+      const pre=document.getElementById('wolf'); if(!pre) return;
       const W=80, H=54, RAMP=" .,:;~=+ox*%#@", RL=RAMP.length-1;
       const P=[]; const rnd=(a,b)=>a+Math.random()*(b-a);
       const add=(x,y,z,nx,ny,nz)=>{ const l=Math.hypot(nx,ny,nz)||1; P.push([x,y,z,nx/l,ny/l,nz/l]); };
@@ -197,7 +231,8 @@
       for(let i=0;i<280;i++){ const t=Math.random(); const z=-0.62-t*1.18; const r=0.36*(1-t*0.6); const a=Math.PI*Math.random()+Math.PI*0.04; add(Math.cos(a)*r, -0.46-Math.abs(Math.sin(a))*r*0.6-t*0.12, z, Math.cos(a), -Math.abs(Math.sin(a))-0.4, -0.3); }
       for(const side of [1,-1]) for(let i=0;i<220;i++){ const t=Math.random(); const x=side*(0.46+0.28*t)+rnd(-0.1,0.1)*(1-t); const y=0.72+1.06*t; const z=0.28+0.22*t+rnd(-0.08,0.08)*(1-t); add(x,y,z, side*0.55,0.55,-0.25); }
       for(let i=0;i<1150;i++){ const a=2*Math.PI*Math.random(), b=Math.acos(2*Math.random()-1); let sx=Math.sin(b)*Math.cos(a), sy=Math.cos(b), sz=Math.sin(b)*Math.sin(a); sz=0.35+Math.abs(sz)*1.15; sy=sy*0.95-0.08; const f=rnd(0.82,1.32); add(sx*1.02*f, sy*1.18*f, sz*1.0*f, sx,sy,sz*0.6+0.4); }
-      let ang=2.0; const tilt=0.14; // sabit eğim; dönüş master döngüde ilerler
+      // ang=yaw (tut-çevir + otomatik dönüş) · tilt=pitch (dikey sürükleme) · spin=anlık hız (atalet → BASE'e yumuşar)
+      let ang=2.0, tilt=0.14, spin=0.012; const BASE=0.012, TILT0=0.14;
       const cb=new Int16Array(W*H), zb=new Float32Array(W*H);
       const Lx=-0.45,Ly=0.6,Lz=-0.66, dist=4.4, fov=30, ASP=1.65;
       const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -216,61 +251,45 @@
           if(inv>zb[idx]){ zb[idx]=inv; let d=nx*Lx+NY*Ly+NZ*Lz; if(d<0)d=0; let ci=((0.3+0.7*d)*RL+0.5)|0; if(ci<1)ci=1; if(ci>RL)ci=RL; cb[idx]=ci; }
         }
         let s=''; for(let r=0;r<H;r++){ let ln=''; for(let c=0;c<W;c++){ const v=cb[r*W+c]; ln+= v?RAMP[v]:' '; } s+=ln+'\n'; }
-        pre.textContent=s; preReveal.textContent=s; // tek simülasyon → iki katman, piksel hizalı
+        pre.textContent=s; raf=0;
+        if(dragging) return;            // sürüklerken kareler pointermove'dan tetiklenir (boşta çizim yok)
+        if(reduce) return;              // reduce: otomatik hareket yok (tut-çevir yine çalışır)
+        ang+=spin;
+        spin+=(BASE-spin)*0.04;         // atalet yavaşça varsayılan dönüşe yumuşar
+        tilt+=(TILT0-tilt)*0.02;        // eğim nazikçe varsayılan poza döner
+        if(onScreen && !document.hidden) raf=requestAnimationFrame(frame); // ekran dışı/arka plan sekmede DUR (CPU/pil)
       }
-      // ── spotlight maskesi (Lithos mekaniği: canvas radial gradient → mask-image) ──
-      const ctx=canvas.getContext('2d');
-      const SPOT_R=280;
-      function sizeCanvas(){ canvas.width=window.innerWidth; canvas.height=window.innerHeight; }
-      sizeCanvas();
-      window.addEventListener('resize', sizeCanvas);
-      const mouse={x:-999,y:-999}, smooth={x:-999,y:-999};
-      window.addEventListener('mousemove', function(e){ mouse.x=e.clientX; mouse.y=e.clientY; });
-      function drawMask(x,y){
-        ctx.clearRect(0,0,canvas.width,canvas.height);
-        const g=ctx.createRadialGradient(x,y,0,x,y,SPOT_R);
-        g.addColorStop(0,'rgba(255,255,255,1)');
-        g.addColorStop(0.4,'rgba(255,255,255,1)');
-        g.addColorStop(0.6,'rgba(255,255,255,0.75)');
-        g.addColorStop(0.75,'rgba(255,255,255,0.4)');
-        g.addColorStop(0.88,'rgba(255,255,255,0.12)');
-        g.addColorStop(1,'rgba(255,255,255,0)');
-        ctx.fillStyle=g;
-        ctx.beginPath(); ctx.arc(x,y,SPOT_R,0,Math.PI*2); ctx.fill();
-        const url='url('+canvas.toDataURL()+')';
-        reveal.style.maskImage=url; reveal.style.webkitMaskImage=url;
-        reveal.style.maskSize='100% 100%'; reveal.style.webkitMaskSize='100% 100%';
-      }
-      const touch=window.matchMedia && matchMedia('(hover: none)').matches;
-      if(reduce){
-        // reduce: hareket yok — statik kurt karesi + merkezde sabit spotlight
-        frame();
-        drawMask(window.innerWidth/2, window.innerHeight*0.42);
-        window.addEventListener('resize', function(){ drawMask(window.innerWidth/2, window.innerHeight*0.42); });
-        return;
-      }
-      let raf=0, onScreen=true, t2=0;
-      function loop(){
-        raf=0;
-        if(touch){ // dokunmatik: gezinen otomatik spotlight (yumuşak lissajous rotası)
-          t2+=0.016;
-          mouse.x=window.innerWidth*(0.5+0.30*Math.sin(t2*0.42));
-          mouse.y=window.innerHeight*(0.40+0.20*Math.sin(t2*0.31+1.7));
-        }
-        smooth.x+=(mouse.x-smooth.x)*0.1;
-        smooth.y+=(mouse.y-smooth.y)*0.1;
-        ang+=0.012; frame();
-        drawMask(smooth.x, smooth.y);
-        if(onScreen && !document.hidden) raf=requestAnimationFrame(loop); // sahne dışı/arka plan sekmede DUR
-      }
-      function kick(){ if(!raf && onScreen && !document.hidden) raf=requestAnimationFrame(loop); }
+      let raf=0, onScreen=true, dragging=false, px=0, py=0;
+      function kick(){ if(!raf && (dragging || (!reduce && onScreen && !document.hidden))) raf=requestAnimationFrame(frame); }
+      // 3D-model gibi incele: tut-çevir (yatay=döndür, dikey=eğ); bırakınca son hızla atalet → kendi dönüşü
+      pre.addEventListener('pointerdown', function(e){
+        dragging=true; px=e.clientX; py=e.clientY;
+        try{ pre.setPointerCapture(e.pointerId); }catch(_){ }
+        if(e.pointerType==='mouse') e.preventDefault();
+      });
+      pre.addEventListener('pointermove', function(e){
+        if(!dragging) return;
+        const dx=e.clientX-px, dy=e.clientY-py; px=e.clientX; py=e.clientY;
+        ang+=dx*0.012; spin=dx*0.012;
+        tilt=Math.max(-0.55, Math.min(0.9, tilt+dy*0.006));
+        kick();
+      });
+      const endDrag=function(e){
+        if(!dragging) return;
+        dragging=false;
+        try{ pre.releasePointerCapture(e.pointerId); }catch(_){ }
+        if(reduce){ spin=BASE; return; }               // reduce: bırakınca olduğu pozda donar
+        spin=Math.max(-0.14, Math.min(0.14, spin));    // fırlatma hızını sınırla
+        kick();
+      };
+      pre.addEventListener('pointerup', endDrag);
+      pre.addEventListener('pointercancel', endDrag);
       if('IntersectionObserver' in window){
         const io=new IntersectionObserver(function(es){ es.forEach(function(e){ onScreen=e.isIntersecting; }); kick(); });
-        io.observe(scene);
+        io.observe(pre);
       }
       document.addEventListener('visibilitychange', kick);
-      if(touch){ mouse.x=window.innerWidth/2; mouse.y=window.innerHeight*0.4; smooth.x=mouse.x; smooth.y=mouse.y; }
-      loop();
+      frame(); // ilk kare her durumda çizilir (reduce'ta statik görsel kalır)
     })();
 
     // (AI Asistan kartının tut-sürükle özelliği kaldırıldı — kart sabit durur)
