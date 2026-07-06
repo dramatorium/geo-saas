@@ -59,7 +59,7 @@
   /* ===== NAV — Clay tarzı: yüzen yuvarlak bar, linkler solda, sağda ikili CTA ===== */
   .nav{ position:sticky; top:0; z-index:50; }
   section[id]{ scroll-margin-top:84px; }
-  .nav-in{ max-width:none; margin:0; padding:4px 24px; display:flex; align-items:center; gap:22px; background:var(--card); border-bottom:1px solid var(--hair); border-radius:0 0 24px 24px; box-shadow:var(--shadow); transition:box-shadow .25s; } /* Clay: tepeye yapışık levha, alt köşeler büyük radius, üstte boşluk yok */
+  .nav-in{ max-width:1024px; margin:0 auto; padding:8px 20px; display:flex; align-items:center; gap:20px; background:var(--card); border:1px solid var(--hair); border-top:0; border-radius:0 0 24px 24px; box-shadow:var(--shadow); transition:box-shadow .25s; } /* Clay: tepeden sarkan ORTALANMIŞ levha — yatayda kısa, üstte boşluksuz */
   .nav.scrolled .nav-in{ box-shadow:var(--shadow-lg); }
   .brand{ display:flex; align-items:center; gap:10px; font-weight:800; font-size:17px; letter-spacing:-.02em; }
   .brand .mk{ width:30px; height:30px; border-radius:9px; background:linear-gradient(150deg,var(--ac-br),var(--ac)); display:inline-flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(147,51,234,.4); }
@@ -71,8 +71,6 @@
   .btn-soft{ background:var(--inset); color:var(--ink); padding:10px 18px; font-size:14px; border:1px solid var(--hair); } /* Clay "Get a demo" karşılığı */
   .btn-soft:hover{ background:var(--rule); transform:translateY(-1px); }
   @media(max-width:640px){ .btn-soft{ display:none; } }
-  .nav-right .btn{ padding:8px 16px; font-size:13.5px; } /* nav içinde ince butonlar — bar yüksekliğini düşürür */
-  .nav-right .theme-tg{ width:34px; height:34px; }
   .nav-right .login{ font-size:14px; font-weight:600; color:var(--ink); white-space:nowrap; } /* mobilde "Giriş yap" iki satıra kırılmasın */
   .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-weight:600; cursor:pointer; border-radius:999px; border:1px solid transparent; transition:transform var(--t) var(--ease), box-shadow var(--t) var(--ease), background var(--t) var(--ease); white-space:nowrap; }
   .btn svg{ width:16px; height:16px; }
