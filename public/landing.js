@@ -1,4 +1,42 @@
 /* Okami landing — govde scripti (CSP script-src 'self' icin harici, defer). Prototip 1'den tasindi. */
+    // AKT0 açılış perdesi — KİLİTLİ KAPI: kaydırılamaz (html.intro-on overflow:hidden),
+    // yalnız tıklayarak geçilir. "Öğren" → perde yukarı kalkar, altından nav+hero çıkar (scrollY=0).
+    // Alt slash-linkler → perde kalkar + ilgili bölüme gidilir. /login normal navigasyon.
+    (function(){
+      const open=document.querySelector('.act-open'); if(!open) return;
+      const root=document.documentElement;
+      if(!root.classList.contains('intro-on')) return;          // perde bu ziyarette kapalı
+      let leaving=false;
+      // SMOOTH geçiş sırası: (1) .intro-leaving → gövde kilidi çözülür ama perde hâlâ örter,
+      // (2) hedefe ANINDA, PERDENİN ARKASINDA görünmeden kaydırılır (global scroll-behavior:smooth'u atla —
+      //     yoksa 6.5k px'lik tüm-sayfa uçuşu olur), (3) perde kalkar: normalde yukarı süzülür (.72s),
+      //     reduce-motion'da yumuşak FADE (.45s — CSS karar verir; anlık kesme YOK), altından hedef çıkar.
+      function leave(gotoTarget){
+        if(leaving) return; leaving=true;
+        root.classList.add('intro-leaving');
+        if(gotoTarget) gotoTarget();
+        requestAnimationFrame(function(){ requestAnimationFrame(function(){   // kaydırma + yerleşim otursun
+          open.classList.add('intro-out');
+          setTimeout(function(){
+            root.classList.remove('intro-on');                   // örtü display:none + kalan her şey normale döner
+            root.classList.remove('intro-leaving');
+          }, 780);
+        }); });
+      }
+      const cta=document.getElementById('opCta');
+      if(cta) cta.addEventListener('click', function(){
+        leave(function(){ try{ window.scrollTo({top:0, left:0, behavior:'instant'}); }catch(e){ window.scrollTo(0,0); } });
+      });
+      open.querySelectorAll('.op-links a[href^="#"]').forEach(function(a){
+        a.addEventListener('click', function(e){
+          e.preventDefault();
+          const hedef=a.getAttribute('href');
+          leave(function(){ const t=document.querySelector(hedef);
+            if(t){ try{ t.scrollIntoView({behavior:'instant', block:'start'}); }catch(err){ t.scrollIntoView(); } } });
+        });
+      });
+    })();
+
     const nav=document.getElementById('nav');
     const onScroll=()=>nav.classList.toggle('scrolled', window.scrollY>12);
     window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
@@ -71,23 +109,7 @@
       } else { h2.classList.add('waved'); }
     })();
 
-    // Hero imleç parıltısı — fare hero üzerindeyken izleyen yumuşak glow (--mx/--my/--glow-a)
-    (function(){
-      const hero=document.querySelector('.hero'); if(!hero) return;
-      if(!(window.matchMedia && matchMedia('(hover:hover)').matches)) return; // dokunmatikte kapalı
-      let tx=0, ty=0, x=0, y=0, ta=0, a=0, raf=0;
-      function loop(){
-        raf=0;
-        x+=(tx-x)*.18; y+=(ty-y)*.18; a+=(ta-a)*.12;
-        hero.style.setProperty('--mx', x.toFixed(1)+'px');
-        hero.style.setProperty('--my', y.toFixed(1)+'px');
-        hero.style.setProperty('--glow-a', a.toFixed(3));
-        if(Math.abs(tx-x)>.5 || Math.abs(ty-y)>.5 || Math.abs(ta-a)>.005) raf=requestAnimationFrame(loop);
-      }
-      function kick(){ if(!raf) raf=requestAnimationFrame(loop); }
-      hero.addEventListener('pointermove', function(e){ const r=hero.getBoundingClientRect(); tx=e.clientX-r.left; ty=e.clientY-r.top; ta=1; kick(); });
-      hero.addEventListener('pointerleave', function(){ ta=0; kick(); });
-    })();
+    // (Hero imleç glow efekti kaldırıldı)
 
     // Panel canlı önizleme (iframe) — konteyner genişliğine ölçekle (1440px sanal genişlik)
     (function(){
@@ -127,15 +149,7 @@
 
     // (AI Asistan kartı + daktilo simülasyonu kaldırıldı — hero: başlık → panel demo → tarama)
 
-    // "müşteri rakibini buluyor" — görününce kırmızı yanıp söner, sonra siyaha döner
-    (function(){
-      const el=document.querySelector('.warn-word'); if(!el) return;
-      if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      if('IntersectionObserver' in window){
-        const io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ el.classList.add('flash'); io.disconnect(); } }); }, {threshold:.6});
-        io.observe(el);
-      } else { el.classList.add('flash'); }
-    })();
+    // (warn-word flash bloğu kaldırıldı — hedefi pastel CTA kartıyla birlikte silindi; yerine AKT6 gece perdesi)
 
     // Adım ikonları — hover'da büyür, tıklayınca 360° döner + yıldız saçar
     (function(){
@@ -169,12 +183,74 @@
       });
     })();
 
+    // hero gündüz/gece videosu — görünür olanı oynat (autoplay display:none'da tetiklenmeyebilir)
+    function syncHeroVideos(theme){
+      var day=document.querySelector('.hero-video'), night=document.querySelector('.hero-video-night');
+      try{
+        if(theme==='dark'){ if(day) day.pause(); if(night&&night.play) night.play().catch(function(){}); }
+        else { if(night) night.pause(); if(day&&day.play) day.play().catch(function(){}); }
+      }catch(e){}
+    }
+    syncHeroVideos(document.documentElement.dataset.theme);
+
+    // güneş/ay orb'unu tema-duyarlı konumla: gündüz güneş SOL-üst, gece ay ÜST-ORTA (100%-auto bottom geometrisi)
+    var skyOrb=document.getElementById('skyOrb');
+    function placeOrb(){
+      if(!skyOrb) return; var hero=document.querySelector('.hero'); if(!hero) return;
+      var w=hero.clientWidth, h=hero.clientHeight, vh=w*(1462/2560), vtop=h-vh;
+      var dark=document.documentElement.dataset.theme==='dark';
+      var ux=dark?0.50:0.153, vy=dark?0.205:0.185; // ay üst-orta / güneş sol-üst
+      skyOrb.style.left=Math.round(ux*w)+'px';
+      skyOrb.style.top=Math.max(16, Math.round(vtop+vy*vh-skyOrb.offsetHeight/2))+'px';
+    }
+    placeOrb(); window.addEventListener('resize', placeOrb);
+
+    // gündüz uyuyan kurdu tepeye konumla (aynı 100%-auto bottom geometrisi; ayak-çizgisi)
+    var heroWolfDay=document.getElementById('heroWolfDay');
+    function placeWolfDay(){
+      if(!heroWolfDay) return; var hero=document.querySelector('.hero'); if(!hero) return;
+      var w=hero.clientWidth, h=hero.clientHeight, vh=w*(1462/2560), vtop=h-vh;
+      heroWolfDay.style.left=Math.round(0.82*w)+'px';
+      heroWolfDay.style.top=Math.round(vtop+0.552*vh)+'px';
+    }
+    placeWolfDay(); window.addEventListener('resize', placeWolfDay);
+
+    // uyuyan kurda dokununca: mutlu kıpırdama + süzülen kalpler
+    if(heroWolfDay){
+      var lastPet=0;
+      var petWolf=function(){
+        var t=Date.now(); if(t-lastPet<1000) return; lastPet=t;
+        heroWolfDay.classList.remove('pet'); void heroWolfDay.offsetWidth; heroWolfDay.classList.add('pet');
+        setTimeout(function(){ heroWolfDay.classList.remove('pet'); }, 1300);
+        var n=3+Math.floor(Math.random()*2);
+        for(var i=0;i<n;i++){
+          var h=document.createElement('span'); h.className='heart'; h.textContent='♥';
+          h.style.left=(34+Math.random()*30)+'%';
+          h.style.top=(8+Math.random()*20)+'%';
+          h.style.fontSize=(10+Math.random()*7).toFixed(0)+'px';
+          h.style.setProperty('--hr', Math.round(Math.random()*30-15)+'deg');
+          h.style.animation='heartFloat '+(0.95+Math.random()*0.4).toFixed(2)+'s ease-out forwards';
+          h.style.animationDelay=(i*0.07).toFixed(2)+'s';
+          heroWolfDay.appendChild(h);
+          (function(el){ setTimeout(function(){ if(el&&el.parentNode) el.parentNode.removeChild(el); }, 1700); })(h);
+        }
+      };
+      heroWolfDay.addEventListener('click', petWolf);
+    }
+
+    // tema değiştir — View Transitions iris (merkez = tıklanan güneş/ay/düğme)
+    function toggleTheme(cx, cy){
+      var el=document.documentElement, next=el.dataset.theme==='dark'?'light':'dark';
+      var apply=function(){ el.dataset.theme=next; try{ localStorage.setItem('geo-theme', next); }catch(e){} syncHeroVideos(next); placeOrb(); };
+      if(document.startViewTransition && typeof cx==='number'){
+        el.style.setProperty('--vt-x', cx+'px'); el.style.setProperty('--vt-y', cy+'px');
+        document.startViewTransition(apply);
+      } else { apply(); }
+    }
+    function centerOf(elm){ var r=elm.getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2]; }
+    if(skyOrb) skyOrb.addEventListener('click', function(){ var c=centerOf(skyOrb); toggleTheme(c[0], c[1]); });
     const themeTg=document.getElementById('themeTg');
-    if(themeTg) themeTg.addEventListener('click', function(){
-      const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
-      document.documentElement.dataset.theme=next;
-      try{ localStorage.setItem('geo-theme', next); }catch(e){}
-    });
+    if(themeTg) themeTg.addEventListener('click', function(){ var c=centerOf(themeTg); toggleTheme(c[0], c[1]); });
 
     const cmpToggle=document.getElementById('cmpToggle'), cmpPanel=document.getElementById('cmpPanel');
     if(cmpToggle && cmpPanel) cmpToggle.addEventListener('click', function(){
@@ -220,119 +296,268 @@
 
     // (hero prompt-duvarı kaldırıldı — yerine sakin CSS aurora; bkz. .hero::before)
 
-    // ── Dönen 3B ASCII kurt kafası (login'den uyarlı; hero sağ taraf) ──
+    // ── 3B low-poly kurt (AKT2 gece sahnesi) — Meshy OBJ, canvas flat-shaded (terrakota); backface-cull + painter's sort.
+    //    DÖNÜŞ ARTIK SCROLL-SÜRÜMLÜ: perdenin --p ilerlemesi (scrolly.js yazar) hedef açıyı sürer
+    //    ("kaydıra kaydıra dönsün") — 0→1 arası 2 tam tur; tut-çevir dragOff olarak üstüne biner. ──
     (function(){
-      const pre=document.getElementById('wolf'); if(!pre) return;
-      const W=80, H=54, RAMP=" .,:;~=+ox*%#@", RL=RAMP.length-1;
-      const P=[]; const rnd=(a,b)=>a+Math.random()*(b-a);
-      const add=(x,y,z,nx,ny,nz)=>{ const l=Math.hypot(nx,ny,nz)||1; P.push([x,y,z,nx/l,ny/l,nz/l]); };
-      for(let i=0;i<1200;i++){ const u=Math.acos(2*Math.random()-1), t=2*Math.PI*Math.random(); const sx=Math.sin(u)*Math.cos(t), sy=Math.cos(u), sz=Math.sin(u)*Math.sin(t); add(sx*0.95, sy*0.9+0.05, sz*1.0, sx,sy,sz); }
-      for(let i=0;i<580;i++){ const t=Math.random(); const z=-0.55-t*1.5; const r=0.5*(1-t*0.72); const a=2*Math.PI*Math.random(); add(Math.cos(a)*r, -0.12+Math.sin(a)*r*0.82, z, Math.cos(a), Math.sin(a)*0.8, -0.35-t*0.3); }
-      for(let i=0;i<280;i++){ const t=Math.random(); const z=-0.62-t*1.18; const r=0.36*(1-t*0.6); const a=Math.PI*Math.random()+Math.PI*0.04; add(Math.cos(a)*r, -0.46-Math.abs(Math.sin(a))*r*0.6-t*0.12, z, Math.cos(a), -Math.abs(Math.sin(a))-0.4, -0.3); }
-      for(const side of [1,-1]) for(let i=0;i<220;i++){ const t=Math.random(); const x=side*(0.46+0.28*t)+rnd(-0.1,0.1)*(1-t); const y=0.72+1.06*t; const z=0.28+0.22*t+rnd(-0.08,0.08)*(1-t); add(x,y,z, side*0.55,0.55,-0.25); }
-      for(let i=0;i<1150;i++){ const a=2*Math.PI*Math.random(), b=Math.acos(2*Math.random()-1); let sx=Math.sin(b)*Math.cos(a), sy=Math.cos(b), sz=Math.sin(b)*Math.sin(a); sz=0.35+Math.abs(sz)*1.15; sy=sy*0.95-0.08; const f=rnd(0.82,1.32); add(sx*1.02*f, sy*1.18*f, sz*1.0*f, sx,sy,sz*0.6+0.4); }
-      // ang=yaw (tut-çevir + otomatik dönüş) · tilt=pitch (dikey sürükleme) · spin=anlık hız (atalet → BASE'e yumuşar)
-      let ang=2.0, tilt=0.14, spin=0.012; const BASE=0.012, TILT0=0.14;
-      const cb=new Int16Array(W*H), zb=new Float32Array(W*H);
-      const Lx=-0.45,Ly=0.6,Lz=-0.66, dist=4.4, fov=30, ASP=1.65;
+      const el=document.getElementById('wolf'); if(!el || !el.getContext) return;
+      const act=document.querySelector('.act-problem');
+      const ctx=el.getContext('2d');
       const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      function frame(){
-        cb.fill(0); zb.fill(-1e9);
-        const ca=Math.cos(ang), sa=Math.sin(ang), tl=tilt, ct=Math.cos(tl), st=Math.sin(tl);
-        for(let k=0;k<P.length;k++){ const p=P[k];
-          let x=p[0]*ca+p[2]*sa, z=-p[0]*sa+p[2]*ca, y=p[1];
-          const Y=y*ct-z*st, Z=y*st+z*ct;
-          let nx=p[3]*ca+p[5]*sa, nz=-p[3]*sa+p[5]*ca; const ny=p[4];
-          const NY=ny*ct-nz*st, NZ=ny*st+nz*ct;
-          const zz=Z+dist; if(zz<0.2) continue; const inv=1/zz;
-          const sxp=(W/2 + x*inv*fov*ASP)|0, syp=(H/2 - Y*inv*fov)|0;
-          if(sxp<0||sxp>=W||syp<0||syp>=H) continue;
-          const idx=syp*W+sxp;
-          if(inv>zb[idx]){ zb[idx]=inv; let d=nx*Lx+NY*Ly+NZ*Lz; if(d<0)d=0; let ci=((0.3+0.7*d)*RL+0.5)|0; if(ci<1)ci=1; if(ci>RL)ci=RL; cb[idx]=ci; }
+      const DPR=Math.min(window.devicePixelRatio||1, 2);
+      const dist=4.4, Lx=-0.42, Ly=0.66, Lz=-0.62;
+      // ang=yaw (scroll hedefini yumuşak takip) · tilt=pitch (dikey sürükleme) · dragOff=tut-çevir ofseti
+      let ang=2.5, tilt=0.02, dragOff=0; const ANG0=2.5, TILT0=0.02;
+      let CW=300, CH=340, F=510, cx0=150, cy0=170;
+      function size(){ CW=el.clientWidth||300; CH=el.clientHeight||340; el.width=Math.round(CW*DPR); el.height=Math.round(CH*DPR); ctx.setTransform(DPR,0,0,DPR,0,0); cx0=CW*0.5; cy0=CH*0.5; F=CW*1.5; } /* 1.7→1.5: model canvas'a tam sığar (tepe kırpılmasın) */
+      size(); window.addEventListener('resize', size);
+      // terrakota flat-shade renk kademeleri (ambient + diffuse): gölge kahve → sıcak highlight
+      const LV=20, COL=new Array(LV);
+      for(let i=0;i<LV;i++){ const t=i/(LV-1); const R=(96+t*(240-96))|0, G=(50+t*(156-50))|0, B=(34+t*(112-34))|0; COL[i]='rgb('+R+','+G+','+B+')'; }
+      // mesh durumu (OBJ yüklenince dolar)
+      let VX=null, VY=null, VZ=null, FI=null, FNx=null, FNy=null, FNz=null, NF=0, NV=0, ready=false;
+      let sx=null, sy=null, vz=null, favg=null, order=null;
+      const cmp=(a,b)=>favg[b]-favg[a]; // uzak(büyük Z)→yakın: painter sırası
+      function loadOBJ(txt){
+        const vs=[], fs=[], lines=txt.split('\n');
+        for(let li=0; li<lines.length; li++){ const ln=lines[li];
+          if(ln.charCodeAt(0)===118 && ln.charCodeAt(1)===32){ const p=ln.split(/\s+/); vs.push(+p[1],+p[2],+p[3]); }        // 'v '
+          else if(ln.charCodeAt(0)===102 && ln.charCodeAt(1)===32){ const p=ln.trim().split(/\s+/); const idx=[]; for(let i=1;i<p.length;i++) idx.push(parseInt(p[i],10)-1); for(let i=2;i<idx.length;i++) fs.push(idx[0],idx[i-1],idx[i]); } // 'f ' (üçgene böl)
         }
-        let s=''; for(let r=0;r<H;r++){ let ln=''; for(let c=0;c<W;c++){ const v=cb[r*W+c]; ln+= v?RAMP[v]:' '; } s+=ln+'\n'; }
-        pre.textContent=s; raf=0;
-        if(dragging) return;            // sürüklerken kareler pointermove'dan tetiklenir (boşta çizim yok)
-        if(reduce) return;              // reduce: otomatik hareket yok (tut-çevir yine çalışır)
-        ang+=spin;
-        spin+=(BASE-spin)*0.04;         // atalet yavaşça varsayılan dönüşe yumuşar
-        tilt+=(TILT0-tilt)*0.02;        // eğim nazikçe varsayılan poza döner
-        if(onScreen && !document.hidden) raf=requestAnimationFrame(frame); // ekran dışı/arka plan sekmede DUR (CPU/pil)
+        NV=vs.length/3;
+        let mnx=1e9,mny=1e9,mnz=1e9,mxx=-1e9,mxy=-1e9,mxz=-1e9;
+        for(let i=0;i<vs.length;i+=3){ const x=vs[i],y=vs[i+1],z=vs[i+2]; if(x<mnx)mnx=x; if(y<mny)mny=y; if(z<mnz)mnz=z; if(x>mxx)mxx=x; if(y>mxy)mxy=y; if(z>mxz)mxz=z; }
+        const ccx=(mnx+mxx)/2, ccy=(mny+mxy)/2, ccz=(mnz+mxz)/2, span=Math.max(mxx-mnx,mxy-mny,mxz-mnz)||1, s=2.4/span; // merkeze al + normalize
+        VX=new Float32Array(NV); VY=new Float32Array(NV); VZ=new Float32Array(NV);
+        for(let i=0;i<NV;i++){ VX[i]=(vs[3*i]-ccx)*s; VY[i]=(vs[3*i+1]-ccy)*s; VZ[i]=(vs[3*i+2]-ccz)*s; }
+        NF=fs.length/3; FI=new Int32Array(fs);
+        FNx=new Float32Array(NF); FNy=new Float32Array(NF); FNz=new Float32Array(NF);
+        for(let f=0;f<NF;f++){ const a=FI[3*f],b=FI[3*f+1],c=FI[3*f+2];
+          const e1x=VX[b]-VX[a],e1y=VY[b]-VY[a],e1z=VZ[b]-VZ[a], e2x=VX[c]-VX[a],e2y=VY[c]-VY[a],e2z=VZ[c]-VZ[a];
+          let nx=e1y*e2z-e1z*e2y, ny=e1z*e2x-e1x*e2z, nz=e1x*e2y-e1y*e2x; const l=Math.hypot(nx,ny,nz)||1;
+          FNx[f]=nx/l; FNy[f]=ny/l; FNz[f]=nz/l;
+        }
+        sx=new Float32Array(NV); sy=new Float32Array(NV); vz=new Float32Array(NV); favg=new Float32Array(NF);
+        order=new Array(NF); for(let f=0;f<NF;f++) order[f]=f;
+        ready=true;
       }
-      let raf=0, onScreen=true, dragging=false, px=0, py=0;
-      function kick(){ if(!raf && (dragging || (!reduce && onScreen && !document.hidden))) raf=requestAnimationFrame(frame); }
-      // 3D-model gibi incele: tut-çevir (yatay=döndür, dikey=eğ); bırakınca son hızla atalet → kendi dönüşü
-      pre.addEventListener('pointerdown', function(e){
+      function frame(){
+        if(!dragging){ // boşta otomatik dönüşü ~30fps'e throttle et; sürüklerken tam akıcı
+          const now=performance.now();
+          if(now-lastDraw<MINDT){ raf=(onScreen && !document.hidden)?requestAnimationFrame(frame):0; return; }
+          lastDraw=now;
+        }
+        raf=0;
+        if(ready){
+          const ca=Math.cos(ang), sa=Math.sin(ang), ct=Math.cos(tilt), st=Math.sin(tilt);
+          for(let i=0;i<NV;i++){ const X=VX[i],Y0=VY[i],Z0=VZ[i];
+            const x=X*ca+Z0*sa, z=-X*sa+Z0*ca; const Y=Y0*ct-z*st, Z=Y0*st+z*ct;
+            const zz=Z+dist; const inv=zz>0.2?1/zz:0.0001;
+            sx[i]=cx0+x*inv*F; sy[i]=cy0-Y*inv*F; vz[i]=Z;
+          }
+          for(let f=0;f<NF;f++){ const a=FI[3*f],b=FI[3*f+1],c=FI[3*f+2]; favg[f]=(vz[a]+vz[b]+vz[c])*0.3333333; }
+          order.sort(cmp);
+          ctx.clearRect(0,0,CW,CH);
+          for(let m=0;m<NF;m++){ const f=order[m];
+            const nx0=FNx[f], ny0=FNy[f], nz0=FNz[f];
+            const nx=nx0*ca+nz0*sa, nz=-nx0*sa+nz0*ca, NY=ny0*ct-nz*st, NZ=ny0*st+nz*ct; // yüz normalini döndür
+            if(NZ>0.02) continue;                                    // backface: kameradan uzağa bakan yüzü atla
+            let d=nx*Lx+NY*Ly+NZ*Lz; if(d<0)d=0; const sh=0.28+0.72*d; let qi=(sh*(LV-1)+0.5)|0; if(qi>LV-1)qi=LV-1; // flat shade
+            const a=FI[3*f],b=FI[3*f+1],c=FI[3*f+2];
+            ctx.fillStyle=COL[qi];
+            ctx.beginPath(); ctx.moveTo(sx[a],sy[a]); ctx.lineTo(sx[b],sy[b]); ctx.lineTo(sx[c],sy[c]); ctx.closePath(); ctx.fill();
+          }
+        }
+        if(dragging) return;            // sürüklerken kareler pointermove'dan tetiklenir
+        // scroll-scrub dönüşü: --p (0..1) → 2 tam tur; drag ofseti üstüne biner; hedefe yumuşak yaklaş
+        const p=act?(parseFloat(act.style.getPropertyValue('--p'))||0):0;
+        const hedef=ANG0 + p*Math.PI*4 + dragOff;
+        ang+=(hedef-ang)*0.14; tilt+=(TILT0-tilt)*0.06;
+        if((Math.abs(hedef-ang)>0.0006 || Math.abs(TILT0-tilt)>0.0006) && onScreen && !document.hidden) raf=requestAnimationFrame(frame); // hedefe oturunca kendi kendine durur
+      }
+      let raf=0, onScreen=true, dragging=false, px=0, py=0, lastDraw=0; const MINDT=1000/30;
+      function kick(){ if(!raf && (dragging || (onScreen && !document.hidden))) raf=requestAnimationFrame(frame); }
+      // tut-çevir: yatay=dragOff (scroll hedefinin üstüne biner), dikey=eğ; bırakınca eğim nazikçe döner
+      el.addEventListener('pointerdown', function(e){
         dragging=true; px=e.clientX; py=e.clientY;
-        try{ pre.setPointerCapture(e.pointerId); }catch(_){ }
+        try{ el.setPointerCapture(e.pointerId); }catch(_){ }
         if(e.pointerType==='mouse') e.preventDefault();
       });
-      pre.addEventListener('pointermove', function(e){
+      el.addEventListener('pointermove', function(e){
         if(!dragging) return;
         const dx=e.clientX-px, dy=e.clientY-py; px=e.clientX; py=e.clientY;
-        ang+=dx*0.012; spin=dx*0.012;
+        dragOff+=dx*0.012; ang+=dx*0.012;
         tilt=Math.max(-0.55, Math.min(0.9, tilt+dy*0.006));
         kick();
       });
       const endDrag=function(e){
         if(!dragging) return;
         dragging=false;
-        try{ pre.releasePointerCapture(e.pointerId); }catch(_){ }
-        if(reduce){ spin=BASE; return; }               // reduce: bırakınca olduğu pozda donar
-        spin=Math.max(-0.14, Math.min(0.14, spin));    // fırlatma hızını sınırla
+        try{ el.releasePointerCapture(e.pointerId); }catch(_){ }
         kick();
       };
-      pre.addEventListener('pointerup', endDrag);
-      pre.addEventListener('pointercancel', endDrag);
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
       if('IntersectionObserver' in window){
         const io=new IntersectionObserver(function(es){ es.forEach(function(e){ onScreen=e.isIntersecting; }); kick(); });
-        io.observe(pre);
+        io.observe(el);
       }
       document.addEventListener('visibilitychange', kick);
-      frame(); // ilk kare her durumda çizilir (reduce'ta statik görsel kalır)
+      window.addEventListener('scroll', kick, {passive:true}); // scrub ilerledikçe kurdu uyandır (hedefe oturunca durur)
+      fetch('/wolf-model.obj').then(function(r){ return r.text(); }).then(function(t){ loadOBJ(t); size(); kick(); frame(); }).catch(function(){}); // OBJ mesh'i yükle → çiz
+    })();
+
+    // ── AKT2 FİLM SCRUB (astronot deseni, scrollytelling.ai dersi): scroll videoyu SÜRER.
+    //    scrolly.js perdeye --p (0..1) yazar; hedef zaman = p*süre, currentTime yumuşak lerp'le takip eder
+    //    (seek kuyruğu: 'seeked' beklenir, ara seek'ler atlanır — kaynak g=4 keyframe'li 1080p türev, seek akıcı).
+    //    REDUCE-MOTION'DA DA ÇALIŞIR (07-12 kararı): scrub scroll-orantılıdır, otonom animasyon değil —
+    //    kullanıcının Mac'inde Reduce Motion açık, eski guard yüzünden filmi hiç göremiyordu. JS'siz: poster durur. ──
+    (function(){
+      const v=document.getElementById('npFilm'); if(!v) return;
+      const act=document.querySelector('.act-problem'); if(!act) return;
+      // yüksek-çözünürlüklü ekrana 4K türev (retina 1440 masaüstü ≈ 2880 cihaz-px genişlik): kurt yüzü
+      // final yakın planda kadrajı kapladığı için fark belirgin. Telefon/1080p ekran 1080p türevde kalır
+      // (boşa ~5.5MB inmesin; kapak-kırpımda zaten 4K'nın karşılığı yok).
+      try{ if((window.innerWidth||0)*(window.devicePixelRatio||1)>=2200) v.src='/img/wolf-night-scrub-4k.mp4'; }catch(_){ }
+      let raf=0, seeking=false, cur=0;
+      const prog=function(){ return Math.max(0, Math.min(1, parseFloat(act.style.getPropertyValue('--p'))||0)); };
+      function apply(){
+        raf=0;
+        if(!v.duration) return;                        // metadata henüz yok — loadedmetadata kick'ler
+        const hedef=prog()*(v.duration-0.06);
+        cur+=(hedef-cur)*0.22;                         // yumuşak takip: scroll durunca kamera süzülerek oturur
+        if(Math.abs(hedef-cur)>0.004) raf=requestAnimationFrame(apply);
+        if(seeking) return;                            // önceki seek sürüyor — 'seeked' sıradakini ister
+        if(Math.abs(v.currentTime-cur)<1/45) return;   // kare-altı fark: seek'e değmez
+        seeking=true; v.currentTime=cur;
+      }
+      const kick=function(){ if(!raf) raf=requestAnimationFrame(apply); };
+      v.addEventListener('seeked', function(){ seeking=false; kick(); });
+      v.addEventListener('loadedmetadata', kick);
+      window.addEventListener('scroll', kick, {passive:true});
+      // yarış sigortası: ani sıçramada scrolly --p'yi bir kare SONRA yazar (IO kapısı async) — döngü eski
+      // değeri okuyup uyuyabilir. Her --p yazımı (style attr) motoru uyandırır → film asla geride kalmaz.
+      if(window.MutationObserver) new MutationObserver(kick).observe(act, {attributes:true, attributeFilter:['style']});
+      // 2.6MB'ı erkenden indirme: perde 1 ekran kala tam preload'a geç (pin başlamadan tampon dolar)
+      if('IntersectionObserver' in window){
+        const io=new IntersectionObserver(function(es){
+          if(es.some(function(e){ return e.isIntersecting; })){ v.preload='auto'; try{ v.load(); }catch(_){ } io.disconnect(); kick(); }
+        }, {rootMargin:'100% 0px'});
+        io.observe(act);
+      } else { v.preload='auto'; }
+      kick();
     })();
 
     // (AI Asistan kartının tut-sürükle özelliği kaldırıldı — kart sabit durur)
 
-    // AI hazırlık taraması — terminal tarzı satır satır tarama (yerinde; sonuç site hash'inden deterministik demo)
+    // AI hazırlık taraması — GERÇEK tarama: kullanıcının URL'i POST /api/audit ile canlı çekilir; gerçek GEO skoru + yapısal KPI'lar gösterilir (uydurma yok, hash yok)
     (function(){
       const btn=document.getElementById('scanBtn'), modal=document.getElementById('scanModal'), x=document.getElementById('scanClose');
-      const run=document.getElementById('scanRun'), res=document.getElementById('scanResult');
-      const term=document.getElementById('scanTerm'), input=document.querySelector('.hs-in');
-      if(!btn||!modal||!term) return;
-      const note=res&&res.querySelector('.sr-note');
+      const form=document.getElementById('scanForm'), urlInput=document.getElementById('scanUrl'), goBtn=document.getElementById('scanGo'), errEl=document.getElementById('scanErr');
+      const run=document.getElementById('scanRun'), term=document.getElementById('scanTerm'), res=document.getElementById('scanResult');
+      if(!btn||!modal||!form||!urlInput||!term) return;
+      const note=res&&res.querySelector('.sr-note'), cta=res&&res.querySelector('.sr-cta');
       const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let timers=[]; const after=(ms,fn)=>{ const id=setTimeout(fn,ms); timers.push(id); return id; };
+      let timers=[], ctrl=null;
+      const after=(ms,fn)=>{ const id=setTimeout(fn,ms); timers.push(id); return id; };
       const clearAll=()=>{ timers.forEach(clearTimeout); timers=[]; };
-      function hash(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
-      const POOL=[['JSON-LD schema','var','yok'],['llms.txt','bulundu','404'],['sameAs / entity bağı','bağlı','yok'],['robots.txt · AI botları','açık','engelli'],['Open Graph / meta','tam','eksik'],['XML sitemap · canonical','var','yok']];
-      function compute(s){ const h=hash(s.toLowerCase()), score=28+(h%25); const okCount=Math.max(1,Math.round(score/100*POOL.length)); const order=POOL.map((_,i)=>({i,r:(h>>(i*3))&7})).sort((a,b)=>b.r-a.r).map(o=>o.i); return { score, ok:new Set(order.slice(0,okCount)), miss:POOL.length-okCount, nodes:120+(h%180) }; }
       const esc=(t)=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-      function open(){
-        const s=(input&&input.value.trim())||'orneksite.com';
-        clearAll(); modal.hidden=false; run.hidden=false; res.hidden=true; if(note) note.innerHTML='';
+      const pct=(n)=>Math.max(0,Math.min(100,Math.round(Number(n)||0)));
+      function normalize(raw){
+        let s=(raw||'').trim(); if(!s) return null;
+        if(!/^https?:\/\//i.test(s)) s='https://'+s;
+        let u; try{ u=new URL(s); }catch{ return null; }
+        if(u.protocol!=='http:'&&u.protocol!=='https:') return null;
+        if(!u.hostname||u.hostname.indexOf('.')<0) return null;
+        return { url:u.href, host:u.hostname.replace(/^www\./,'') };
+      }
+      function abort(){ if(ctrl){ try{ ctrl.abort(); }catch(_){ } ctrl=null; } }
+      function reset(){ clearAll(); abort(); form.hidden=false; run.hidden=true; res.hidden=true; errEl.hidden=true; errEl.textContent=''; goBtn.disabled=false; }
+      function open(){ modal.hidden=false; reset(); setTimeout(()=>{ try{ urlInput.focus(); }catch(_){ } },40); }
+      function shut(){ abort(); clearAll(); modal.hidden=true; goBtn.disabled=false; }
+      function formError(msg){ clearAll(); abort(); form.hidden=false; run.hidden=true; res.hidden=true; goBtn.disabled=false; errEl.textContent=msg; errEl.hidden=false; setTimeout(()=>{ try{ urlInput.focus(); }catch(_){ } },40); }
+
+      form.addEventListener('submit', function(e){
+        e.preventDefault(); errEl.hidden=true;
+        const n=normalize(urlInput.value);
+        if(!n){ errEl.textContent='Geçerli bir adres girin — ör. siteniz.com'; errEl.hidden=false; try{ urlInput.focus(); }catch(_){ } return; }
+        scan(n);
+      });
+
+      function scan(n){
+        form.hidden=true; res.hidden=true; run.hidden=false; goBtn.disabled=true; clearAll();
         term.innerHTML='<div class="term-body" id="scanBody"></div>';
-        const body=term.querySelector('#scanBody'), D=compute(s);
+        const body=term.querySelector('#scanBody');
+        const rowEl=(label)=>{ const d=document.createElement('div'); d.className='tl chk'; d.innerHTML='<span class="arw">▸</span><span class="lbl">'+esc(label)+'</span><span class="dots"></span><span class="rz scan"><span class="sp"></span></span>'; body.appendChild(d); body.scrollTop=body.scrollHeight; return d; };
+        const settle=(d,ok,val)=>{ const rz=d.querySelector('.rz'); rz.className='rz '+(ok?'ok':'miss'); rz.textContent=(ok?'✓ ':'✕ ')+val; };
+
+        // typewriter (komut) + fetch paralel; ikisi de bitince tek sefer render
+        let typed=false, payload=null, errMsg=null, done=false, fetchRow=null;
+        function finish(){
+          if(done || !typed || modal.hidden) return;
+          if(errMsg!=null){ done=true; formError(errMsg); return; }
+          if(payload!=null){ done=true; render(payload); }
+        }
         const cmd=document.createElement('div'); cmd.className='tl cmd'; cmd.innerHTML='<span class="tp"></span><span class="cur">█</span>'; body.appendChild(cmd);
-        const tp=cmd.querySelector('.tp'), cmdText='okami scan '+s+' --engines 6'; let ci=0;
-        (function typ(){ if(ci<=cmdText.length){ tp.textContent=cmdText.slice(0,ci++); after(reduce?0:24,typ); } else { const c=cmd.querySelector('.cur'); if(c)c.remove(); seq(); } })();
-        function row(label){ const d=document.createElement('div'); d.className='tl chk'; d.innerHTML='<span class="arw">▸</span><span class="lbl">'+esc(label)+'</span><span class="dots"></span><span class="rz scan"><span class="sp"></span></span>'; body.appendChild(d); body.scrollTop=body.scrollHeight; return d; }
-        function resolve(d,ok,val){ const rz=d.querySelector('.rz'); rz.className='rz '+(ok?'ok':'miss'); rz.textContent=(ok?'✓ ':'✕ ')+val; }
-        function seq(){
-          const STEP=reduce?0:360; let t=0; const step=(fn)=>{ after(t,fn); t+=STEP; };
-          step(()=>{ const d=row('sayfa çekiliyor'); after(STEP*0.55,()=>resolve(d,true,(1.6+(D.nodes%14)/10).toFixed(1)+'s')); });
-          step(()=>{ const d=row('HTML ayrıştırılıyor'); after(STEP*0.55,()=>resolve(d,true,D.nodes+' düğüm')); });
-          POOL.forEach((c,i)=>{ step(()=>{ const d=row(c[0]); const ok=D.ok.has(i); after(STEP*0.55,()=>resolve(d,ok,ok?c[1]:c[2])); }); });
-          step(()=>{ const d=document.createElement('div'); d.className='tl motor'; d.innerHTML='<span class="arw">▸</span><span class="lbl">6 motor görünürlük</span><span class="bar"><i></i></span><span class="pctv">0%</span>'; body.appendChild(d); body.scrollTop=body.scrollHeight; const bar=d.querySelector('i'), pv=d.querySelector('.pctv'); let p=0; (function fill(){ p+=Math.max(2,Math.round((D.score-p)/6)); if(p>D.score)p=D.score; bar.style.width=p+'%'; pv.textContent=p+'%'; if(p<D.score) after(reduce?0:40,fill); })(); });
-          step(()=>{ const cls=D.score<40?'kısmen hazır':D.score<46?'geliştirilebilir':'iyi yolda'; const d=document.createElement('div'); d.className='tl score'; d.innerHTML='<span class="arw">→</span> AI Hazırlık Skoru <b>'+D.score+'/100</b> · '+D.miss+' eksik · '+cls+' <span class="cur">█</span>'; body.appendChild(d); body.scrollTop=body.scrollHeight; if(note) note.innerHTML=D.miss+' yapısal eksik bulundu. Bunları düzeltip <b>before/after ile kanıtlamak</b> için ücretsiz hesap aç.'; after(reduce?0:420,()=>{ res.hidden=false; }); });
+        const tp=cmd.querySelector('.tp'), cmdText='okami scan '+n.host+' --engines 6'; let ci=0;
+        (function typ(){ if(ci<=cmdText.length){ tp.textContent=cmdText.slice(0,ci++); after(reduce?0:22,typ); } else { const c=cmd.querySelector('.cur'); if(c) c.remove(); fetchRow=rowEl('sitenize bağlanılıyor'); typed=true; finish(); } })();
+
+        ctrl=new AbortController();
+        const to=after(20000,()=>{ abort(); });
+        fetch('/api/audit',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ companyName:n.host, websiteUrl:n.url }), signal:ctrl.signal })
+          .then(function(r){ return r.json().catch(()=>({})).then(function(j){ return { ok:r.ok, status:r.status, j:j||{} }; }); })
+          .then(function(out){
+            clearTimeout(to); if(modal.hidden) return;
+            if(!out.ok){
+              errMsg = out.status===429 ? 'Çok fazla istek — birkaç dakika sonra tekrar deneyin.'
+                     : (out.status>=400 && out.status<500) ? (out.j.message || 'Bu adres taranamadı. Adresi kontrol edin.')
+                     : 'Tarama şu an yapılamadı. Az sonra tekrar deneyin.';
+            } else if(!out.j.fetched){
+              errMsg = (out.j.note ? out.j.note+' ' : 'Sitenize ulaşamadık. ')+'Adresi kontrol edip tekrar deneyin.';
+            } else { payload=out.j; }
+            finish();
+          })
+          .catch(function(){
+            clearTimeout(to); if(modal.hidden) return;
+            errMsg = (ctrl && ctrl.signal && ctrl.signal.aborted) ? 'Tarama zaman aşımına uğradı. Tekrar deneyin.' : 'Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.';
+            finish();
+          });
+
+        function render(d){
+          if(fetchRow) settle(fetchRow,true,'bağlandı');
+          const rep=d.report||{}, k=rep.kpis||{};
+          const rows=[ ['JSON-LD yapısal veri',pct(k.jsonLdSchemaDepth)], ['AI tarama-okunabilirliği',pct(k.llmScannabilityIndex)], ['anlamsal içerik netliği',pct(k.semanticFluffDensity)] ];
+          const STEP=reduce?0:320; let t=reduce?0:220;
+          rows.forEach(function(rw){ after(t,function(){ const dd=rowEl(rw[0]); after(reduce?0:STEP*0.5,function(){ settle(dd, rw[1]>=60, '%'+rw[1]); }); }); t+=STEP; });
+          after(t,function(){
+            const gs=pct(rep.globalScore), gr=rep.grade||'—';
+            const sd=document.createElement('div'); sd.className='tl score'; sd.innerHTML='<span class="arw">→</span> AI Hazırlık Skoru <b>'+gs+'/100</b> · not <b>'+esc(gr)+'</b>';
+            body.appendChild(sd); body.scrollTop=body.scrollHeight;
+            if(note) note.innerHTML='Bu gerçek bir yapısal tarama — sitenizin canlı sayfası okundu. <b>6 AI motorunda alıntılanma oranını</b>, rakip kıyasını ve before/after kanıtını görmek için ücretsiz hesap açın.';
+            if(cta){ try{ cta.href='/register?site='+encodeURIComponent(n.host); }catch(_){ } }
+            after(reduce?0:340,function(){ res.hidden=false; });
+          });
         }
       }
-      function shut(){ clearAll(); modal.hidden=true; }
+
       btn.addEventListener('click',open);
+      document.querySelectorAll('[data-scan]').forEach(function(t){ t.addEventListener('click',open); }); // nav "Ücretsiz tara" (eski ölü #scan-form çapası yerine modalı açar)
       x.addEventListener('click',shut);
-      modal.addEventListener('click',e=>{ if(e.target===modal) shut(); });
-      document.addEventListener('keydown',e=>{ if(e.key==='Escape') shut(); });
+      modal.addEventListener('click',function(e){ if(e.target===modal) shut(); });
+      document.addEventListener('keydown',function(e){ if(e.key==='Escape' && !modal.hidden) shut(); });
     })();
 
   // hero-search submit'i engelle (eski inline onsubmit="return false" yerine, CSP)
   (function(){ var f=document.querySelector('.hero-search'); if(f) f.addEventListener('submit', function(e){ e.preventDefault(); }); })();
+
+  // sekmeli ürün demosu: sekme → panel görseli + alt-yazı değişir
+  (function(){
+    var tabs=document.querySelectorAll('.demo-tab'); if(!tabs.length) return;
+    var shot=document.getElementById('demoShot'), sub=document.getElementById('demoSub');
+    tabs.forEach(function(t){ t.addEventListener('click', function(){
+      tabs.forEach(function(x){ x.classList.remove('is-active'); x.setAttribute('aria-selected','false'); });
+      t.classList.add('is-active'); t.setAttribute('aria-selected','true');
+      if(shot && t.dataset.shot){ shot.src='/img/panel-'+t.dataset.shot+'.webp'; }
+      if(sub && t.dataset.sub){ sub.textContent=t.dataset.sub; }
+    }); });
+  })();
