@@ -648,45 +648,20 @@
      (landing.js currentTime sürer) — kaydırdıkça kamera uluyuan kurda yaklaşır. JS'siz/reduce-motion: video hiç
      oynamaz, poster durur (ilk kare = geniş plan; wolf-night-poster.webp). 3B canvas kurt EMEKLİ: landing.js motoru
      guard'lı uyur (#wolf yok), wolf-model.obj + herodaki uyuyan kurt yerinde. */
-  .np-film{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; pointer-events:none; } /* alt kenar maskesi KALDIRILDI — devir, np-chest'in birebir-piksel bindirmesiyle çözülür */
+  .np-film{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; pointer-events:none;
+    -webkit-mask-image:linear-gradient(180deg, #000 calc(100% - clamp(190px,28vh,340px)), rgba(0,0,0,.6) calc(100% - clamp(110px,16vh,200px)), rgba(0,0,0,.22) calc(100% - clamp(46px,7vh,88px)), transparent 100%);
+    mask-image:linear-gradient(180deg, #000 calc(100% - clamp(190px,28vh,340px)), rgba(0,0,0,.6) calc(100% - clamp(110px,16vh,200px)), rgba(0,0,0,.22) calc(100% - clamp(46px,7vh,88px)), transparent 100%); } /* alt kenar GECE ERİMESİ (07-18): film dibi UZUN kademeli fade ile akt lacivertine karışır — filmin koyu grade'i ile --pn-bg mavisi arasındaki fark tek çizgide değil ~28vh'ye yayılır; pin bitip stage yukarı kayarken sert video kenarı/çene kesiği yok (np-chest devamı kaldırıldı, devir burada bitiyor). Pin sırasında alt bandı zaten scrim karartıyor */
   .np-scrim{ position:absolute; inset:0; z-index:0; pointer-events:none; background:
       radial-gradient(ellipse 62% 46% at 50% 58%, rgba(7,11,22,.46), transparent 72%),
-      linear-gradient(180deg, rgba(7,11,22,.30), transparent 26%, transparent 62%, rgba(7,11,22,.38) 100%); } /* metin okunurluğu: sahne ortası + alttaki yeşil tepeler hafif karartılır */
+      linear-gradient(180deg, rgba(7,11,22,.30), transparent 26%, transparent 62%, rgba(7,11,22,.38) calc(100% - clamp(150px,22vh,280px)), rgba(7,11,22,0) calc(100% - clamp(24px,3.6vh,44px))); } /* metin okunurluğu: sahne ortası + alt bant hafif karartılır; dip KademeLİ sıfırlanır (07-18) — stage dibinde .38'den 0'a sert kesilme akt zemininde çizgi çiziyordu, o bandı artık filmin gece-erime maskesi karartıyor */
   @media(max-width:680px){ .np-film{ object-position:calc(72% - var(--p,0)*22%) 50%; } } /* portre kırpım kurdu İZLER: başta sağda (72%), finalde yüz ortada (50%) — kadrajdan çıkmaz */
   .act-problem .np-sky::after{ background:none; } /* 07-12 "ay olmasın": CSS ay halesi de kalktı — video-öncesi zeminde de yalnız yıldız (iki temayı da kapsar) */
   .np-kicker, .np-steps{ position:relative; z-index:1; } /* metin filmin üstünde yüzer (scrollytelling.ai astronot deseni) */
-  /* ★ KURT GÖVDESİ DEVAMI (07-12): filmin son karesinin altına, kuyruğa uzanan kompozit görsel
-     (gerçek karenin son 120px'i + nano-banana gövde devamı; eşleşen satır ÖLÇÜLDÜ: gen y1200 ↔ video y1090,
-     kenarlar 634↔630/1391↔1391). Genişlik = videonun cover genişliği (max(100vw, 100svh×1920/1098));
-     üst kenarı, stage'in dinlenme dibinden 120 görüntü-satırı (max(6.25vw,10.929svh)) YUKARIDA başlar →
-     bindirme bölgesi birebir video pikseli. z1 (film z0 üstünde), sis z2 altında.
-     ★ DİKİŞ ONARIMI (07-18, "şu kısmı halleder misin" — geniş pencerede çene İKİ KEZ görünüyordu):
-     (1) top'a KIRPMA TELAFİSİ: cover dikeyde ORTADAN kırpar; 100vw>174.86svh iken filmin alt
-         (coverH−100svh)/2 = 28.594vw−50svh pikseli ekran DIŞINDA → görsel o kadar AŞAĞI iner ki
-         satırlar yine birebir otursun (dar pencerede terim 0'a kilitli, davranış değişmez);
-     (2) üst kenara TÜY MASKESİ: bindirme bandında görsel videonun üstünde yumuşakça belirir →
-         scrim'in videoyu karartıp görseli karartmamasından doğan ton çizgisi 120 satıra yayılır, yok olur;
-         stage dibine varmadan %100 opak (altında video biten bölgede yarı saydamlık kalmasın);
-     (3) ::after GECE ERİMESİ: boyun/göğüs aşağı indikçe gecenin lacivertine gömülür — asset'in
-         outpaint bandındaki parlak krem boyun + bulanık harman çizgisi karanlıkta yutulur
-         ("karanlığa kendiliğinden erir" niyeti asset'te yoktu, katman sağlıyor); dip #101a30'a
-         (aktın --pn-bg dibi) oturur, en dipteki beyaz sis (act::after z2) üstüne biner. */
-  .np-chest{ --ovl:max(6.25vw, 10.929svh);            /* 120 kaynak-satırlık bindirme bandı (görüntü px) */
-    --crop:max(0px, 28.594vw - 50svh);                /* cover'ın ekran DIŞINA kırptığı alt video pikseli */
-    --fe:calc(var(--ovl) - var(--crop));              /* videonun chest altında GERÇEKTEN görünür kaldığı bant → tüy buraya sığmalı, yoksa saydam kalan kısım düz akt zeminini gösterip açık bant çizer */
-    position:absolute; left:50%; transform:translateX(-50%);
-    top:calc(100% - clamp(420px,58vh,760px) - var(--fe));
-    width:max(100vw, 174.86svh); z-index:1; pointer-events:none;
-    -webkit-mask-image:linear-gradient(180deg, transparent 0, rgba(0,0,0,.55) calc(var(--fe)*.5), #000 var(--fe));
-    mask-image:linear-gradient(180deg, transparent 0, rgba(0,0,0,.55) calc(var(--fe)*.5), #000 var(--fe)); }
-  .np-chest img{ display:block; width:100%; height:auto; }
-  .np-chest::after{ content:""; position:absolute; inset:0; background:linear-gradient(180deg,
-      rgba(7,11,22,.34) 0,                            /* tüy bölgesi: scrim'in dip tonuyla (.38) omuz omuza */
-      rgba(8,12,24,.46) var(--ovl),
-      rgba(9,14,28,.68) calc(var(--ovl) + 16%),
-      rgba(11,17,34,.88) calc(var(--ovl) + 34%),
-      rgba(14,22,42,.97) 62%,
-      #101a30 88%); }
+  /* ★ KURT GÖVDESİ DEVAMI KALDIRILDI (07-18 "bu yeri kaldır"): np-chest outpaint görseli + dikiş
+     onarımı katmanları söküldü — gece erimesiyle bile loş/hayalet bir gövde bandı kalıyordu.
+     Yerine devir filmde bitiyor: .np-film alt kenarı kısa maskeyle gecenin lacivertine erir
+     (aşağıdaki mask), kuyruk kısaldı (padding-bottom 58vh→34vh), dipte beyaz sis aynı.
+     wolf-chest-cont.webp diskte/repoda duruyor (kullanılmıyor). */
   /* gök alanı (bulut/yıldız) + gök cismi (güneş/ay) — saf CSS, asset yok */
   .np-sky, .nf-sky{ position:absolute; inset:-70px 0; z-index:0; pointer-events:none;
     background-image:var(--pn-field);
@@ -713,9 +688,9 @@
      otonom animasyon değil (kaydırınca işler, durunca durar); reduce yalnız GEÇİŞ animasyonlarını
      kapatır — transition'lar aşağıdaki no-preference bloğunda, reduce'ta kart değişimleri ANLIK.
      JS'siz katman değişmedi: html.js yoksa pin yok, tüm metin düz akışta tam görünür. */
-  html.js .act-problem{ height:420vh; padding-bottom:clamp(420px,58vh,760px); }  /* scrub pisti (300→420vh) + KURT GÖVDESİ KUYRUĞU:
-      pin bitince filmin altında kurdun GÖVDESİ sürer (np-chest: outpaint devam görseli) — boyun/göğüs/omuzlar
-      karanlığa kendiliğinden erir, beyaz geçiş en dipte ("bu kısmın devamını istemiştim" düzeltmesi) */
+  html.js .act-problem{ height:420vh; padding-bottom:clamp(260px,34vh,440px); }  /* scrub pisti (300→420vh) + KISA GECE KUYRUĞU
+      (07-18: kurt gövdesi devamı kaldırılınca 58vh→34vh — pin bitince kısa yıldızlı karanlık nefes,
+      beyaz geçiş en dipte; sis 22vh hâlâ film karesine değmeden kuyruğun içinde kalır) */
   html.js .np-stage{ position:sticky; top:0; height:100svh; min-height:560px; padding:0 24px 6vh; } /* hafif alt pay — kurt+metin kompozisyonu ortalanır, kurt nav'a değmez */
   /* Sahnede AYNI ANDA TEK ifade (07-11 "yazılar nasıl olsa" düzeltmesi): adımlar aynı hücrede üst üste
      (grid-area 1/1): sıradaki alttan gelir, öncekisi YUKARI çekilir. Final: kolosal YOKSUN. + kapanış. */
@@ -743,7 +718,7 @@
     html.js .act-problem .np-step{ justify-self:start; text-align:left; }
     .np-scrim{ background:
       radial-gradient(ellipse 64% 50% at 34% 56%, rgba(7,11,22,.5), transparent 74%),
-      linear-gradient(180deg, rgba(7,11,22,.30), transparent 26%, transparent 62%, rgba(7,11,22,.38) 100%); } /* karartma sol metin bloğunun altına kayar */
+      linear-gradient(180deg, rgba(7,11,22,.30), transparent 26%, transparent 62%, rgba(7,11,22,.38) calc(100% - clamp(150px,22vh,280px)), rgba(7,11,22,0) calc(100% - clamp(24px,3.6vh,44px))); } /* karartma sol metin bloğunun altına kayar; dip kademeli sıfırlanır (07-18, taban kuralla aynı) */
   }
 
   /* --- AKT6: FINAL CALL — sol mesaj + sağ gerçek ürün ekranları --- */
@@ -962,7 +937,6 @@
         </div>
       </div>
     </div>
-    <div class="np-chest" aria-hidden="true"><img src="/img/wolf-chest-cont.webp" alt="" loading="lazy" decoding="async"></div>
   </section>
 
   <!-- ÖZELLİK BLOKLARI (Clay-tarzı alternatif pastel bloklar) -->
