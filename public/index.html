@@ -626,8 +626,15 @@
   }
   .act-problem{ /* ★ AKT2 = KARANLIK YILDIZLI GECE (kullanıcı isteği, İKİ TEMADA DA sabit) + kurt film sahnesi.
        Gece değer seti buraya kopyalandı (koyu tema bloğu aynı değerlerle daha özgül — çakışmaz).
-       CSS yıldız/ay katmanı (np-sky) video yüklenene dek zemin: paleti videonun göğüyle aynı. */
-    --pn-bg:linear-gradient(180deg,#0a0f1e 0%, #0c1220 48%, #101a30 100%);
+       CSS yıldız/ay katmanı (np-sky) video yüklenene dek zemin: paleti videonun göğüyle aynı.
+       ★ 07-18 kuyruk banding fix: uzun degrade son %26'da DÜZ #101a30'a sabitlenir — çıplak kuyrukta
+       8-bit renk basamakları tam-genişlik yatay çizgiler çiziyordu ("hmm" ekran görüntüsü); düz renkte
+       basamak yok. Akta ayrıca kendi yıldız alanı verildi (aşağıdaki background) — np-sky stage'le
+       birlikte kaydığı için kuyruk yıldızsız kalıyordu, yıldız kesigi bant gibi okunuyordu. */
+    --pn-bg:linear-gradient(180deg,#0a0f1e 0%, #0c1220 44%, #101a30 74%, #101a30 100%);
+    background:var(--pn-field), var(--pn-bg);
+    background-size:280px 280px, 280px 280px, 460px 460px, 460px 460px, auto;
+    background-repeat:repeat, repeat, repeat, repeat, no-repeat;
     --pn-line:rgba(238,241,248,.94);
     --pn-ink:#f4f6fc;
     --pn-dim:rgba(238,241,248,.34);
@@ -642,6 +649,7 @@
       radial-gradient(1px 1px at 64px 226px, rgba(238,241,248,.38), transparent);
     --pn-halo-a:radial-gradient(circle at 78% 16%, rgba(232,236,246,.92) 0 30px, rgba(232,236,246,.15) 74px, transparent 150px); /* ay sağ-üst */
   }
+  [data-theme="dark"] .act-problem{ --pn-bg:linear-gradient(180deg,#0a0f1e 0%, #0c1220 44%, #101a30 74%, #101a30 100%); } /* koyu temada da düz kuyruk — [data-theme] .act-night bloğu (0,2,0) act-problem'inkini eziyordu, banding geri gelmesin */
   /* ★ AKT2 FİLM SAHNESİ (07-12): Higgsfield kurt videosu — keyframe (nano-banana, hero gece manzarası devamı)
      → kling3.0 5sn dolly-in → 4K master (public/img/wolf-night-4k.mp4, sayfada KULLANILMAZ) → seek-dostu 1080p türev
      (wolf-night-scrub.mp4, g=4 keyframe, sessiz, 2.6MB). Astronot deseni GERÇEK hâliyle: scroll videoyu SCRUB eder
@@ -649,11 +657,11 @@
      oynamaz, poster durur (ilk kare = geniş plan; wolf-night-poster.webp). 3B canvas kurt EMEKLİ: landing.js motoru
      guard'lı uyur (#wolf yok), wolf-model.obj + herodaki uyuyan kurt yerinde. */
   .np-film{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; pointer-events:none;
-    -webkit-mask-image:linear-gradient(180deg, #000 calc(100% - clamp(190px,28vh,340px)), rgba(0,0,0,.6) calc(100% - clamp(110px,16vh,200px)), rgba(0,0,0,.22) calc(100% - clamp(46px,7vh,88px)), transparent 100%);
-    mask-image:linear-gradient(180deg, #000 calc(100% - clamp(190px,28vh,340px)), rgba(0,0,0,.6) calc(100% - clamp(110px,16vh,200px)), rgba(0,0,0,.22) calc(100% - clamp(46px,7vh,88px)), transparent 100%); } /* alt kenar GECE ERİMESİ (07-18): film dibi UZUN kademeli fade ile akt lacivertine karışır — filmin koyu grade'i ile --pn-bg mavisi arasındaki fark tek çizgide değil ~28vh'ye yayılır; pin bitip stage yukarı kayarken sert video kenarı/çene kesiği yok (np-chest devamı kaldırıldı, devir burada bitiyor). Pin sırasında alt bandı zaten scrim karartıyor */
+    -webkit-mask-image:linear-gradient(180deg, #000 calc(100% - clamp(190px,28vh,340px)), rgba(0,0,0,.86) calc(100% - clamp(152px,22.5vh,272px)), rgba(0,0,0,.62) calc(100% - clamp(118px,17.4vh,212px)), rgba(0,0,0,.4) calc(100% - clamp(88px,13vh,158px)), rgba(0,0,0,.22) calc(100% - clamp(60px,8.9vh,108px)), rgba(0,0,0,.09) calc(100% - clamp(34px,5vh,62px)), transparent 100%);
+    mask-image:linear-gradient(180deg, #000 calc(100% - clamp(190px,28vh,340px)), rgba(0,0,0,.86) calc(100% - clamp(152px,22.5vh,272px)), rgba(0,0,0,.62) calc(100% - clamp(118px,17.4vh,212px)), rgba(0,0,0,.4) calc(100% - clamp(88px,13vh,158px)), rgba(0,0,0,.22) calc(100% - clamp(60px,8.9vh,108px)), rgba(0,0,0,.09) calc(100% - clamp(34px,5vh,62px)), transparent 100%); } /* alt kenar GECE ERİMESİ (07-18): film dibi UZUN fade ile akt lacivertine karışır; duraklar S-eğrisine yakın 7 adım — az duraklı versiyonda kırılma noktaları koyu zeminde Mach bandı (yatay çizgi) çiziyordu. Pin bitip stage yukarı kayarken sert video kenarı yok (np-chest kaldırıldı, devir burada bitiyor); pin sırasında alt bandı scrim'le birlikte karartır */
   .np-scrim{ position:absolute; inset:0; z-index:0; pointer-events:none; background:
       radial-gradient(ellipse 62% 46% at 50% 58%, rgba(7,11,22,.46), transparent 72%),
-      linear-gradient(180deg, rgba(7,11,22,.30), transparent 26%, transparent 62%, rgba(7,11,22,.38) calc(100% - clamp(150px,22vh,280px)), rgba(7,11,22,0) calc(100% - clamp(24px,3.6vh,44px))); } /* metin okunurluğu: sahne ortası + alt bant hafif karartılır; dip KademeLİ sıfırlanır (07-18) — stage dibinde .38'den 0'a sert kesilme akt zemininde çizgi çiziyordu, o bandı artık filmin gece-erime maskesi karartıyor */
+      linear-gradient(180deg, rgba(7,11,22,.30), transparent 26%, transparent 62%, rgba(7,11,22,.38) calc(100% - clamp(150px,22vh,280px)), rgba(7,11,22,.19) calc(100% - clamp(84px,12.4vh,156px)), rgba(7,11,22,.07) calc(100% - clamp(46px,6.8vh,86px)), rgba(7,11,22,0) calc(100% - clamp(24px,3.6vh,44px))); } /* metin okunurluğu: sahne ortası + alt bant hafif karartılır; dip KademeLİ (ara duraklarla, Mach bandı olmadan) sıfırlanır (07-18) — stage dibinde .38'den 0'a sert kesilme akt zemininde çizgi çiziyordu, o bandı artık filmin gece-erime maskesi karartıyor */
   @media(max-width:680px){ .np-film{ object-position:calc(72% - var(--p,0)*22%) 50%; } } /* portre kırpım kurdu İZLER: başta sağda (72%), finalde yüz ortada (50%) — kadrajdan çıkmaz */
   .act-problem .np-sky::after{ background:none; } /* 07-12 "ay olmasın": CSS ay halesi de kalktı — video-öncesi zeminde de yalnız yıldız (iki temayı da kapsar) */
   .np-kicker, .np-steps{ position:relative; z-index:1; } /* metin filmin üstünde yüzer (scrollytelling.ai astronot deseni) */
@@ -718,7 +726,7 @@
     html.js .act-problem .np-step{ justify-self:start; text-align:left; }
     .np-scrim{ background:
       radial-gradient(ellipse 64% 50% at 34% 56%, rgba(7,11,22,.5), transparent 74%),
-      linear-gradient(180deg, rgba(7,11,22,.30), transparent 26%, transparent 62%, rgba(7,11,22,.38) calc(100% - clamp(150px,22vh,280px)), rgba(7,11,22,0) calc(100% - clamp(24px,3.6vh,44px))); } /* karartma sol metin bloğunun altına kayar; dip kademeli sıfırlanır (07-18, taban kuralla aynı) */
+      linear-gradient(180deg, rgba(7,11,22,.30), transparent 26%, transparent 62%, rgba(7,11,22,.38) calc(100% - clamp(150px,22vh,280px)), rgba(7,11,22,.19) calc(100% - clamp(84px,12.4vh,156px)), rgba(7,11,22,.07) calc(100% - clamp(46px,6.8vh,86px)), rgba(7,11,22,0) calc(100% - clamp(24px,3.6vh,44px))); } /* karartma sol metin bloğunun altına kayar; dip kademeli sıfırlanır (07-18, taban kuralla aynı) */
   }
 
   /* --- AKT6: FINAL CALL — sol mesaj + sağ gerçek ürün ekranları --- */
