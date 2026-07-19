@@ -603,7 +603,7 @@
       color-mix(in srgb, var(--bg) 36%, transparent) 60%,
       color-mix(in srgb, var(--bg) 18%, transparent) 73%,
       color-mix(in srgb, var(--bg) 6%, transparent) 86%,
-      transparent 100%); } /* beyaz sis kuyruğun içinde; 07-19 "biraz daha yukarı çek": sis 22→24vh + kuyruk 34→26vh → sisin üstü çenenin hemen altına (~2vh koyu nefes) taşındı, film karesine yine değmiyor */
+      transparent 100%); } /* beyaz sis kuyruğun içinde; 07-19 "biraz daha yukarı çek": iki tur yukarı çekildi (kuyruk 34→26→22vh): sisin üstü erime bandının dibine ~2vh biner, çene ile sis arasında boşluk kalmaz */
   [data-theme="dark"] .act-night{
     /* GECE değerleri (koyu tema) — orijinal Okami gecesi */
     --pn-bg:linear-gradient(180deg,#0a0f1e 0%, #0c1220 48%, #101a30 100%);
@@ -696,9 +696,9 @@
      otonom animasyon değil (kaydırınca işler, durunca durar); reduce yalnız GEÇİŞ animasyonlarını
      kapatır — transition'lar aşağıdaki no-preference bloğunda, reduce'ta kart değişimleri ANLIK.
      JS'siz katman değişmedi: html.js yoksa pin yok, tüm metin düz akışta tam görünür. */
-  html.js .act-problem{ height:420vh; padding-bottom:clamp(200px,26vh,340px); }  /* scrub pisti (300→420vh) + KISA GECE KUYRUĞU
+  html.js .act-problem{ height:420vh; padding-bottom:clamp(170px,22vh,290px); }  /* scrub pisti (300→420vh) + KISA GECE KUYRUĞU
       (07-18 kurt gövdesi devamı kalkınca 58→34vh; 07-19 "sisi yukarı çek" ile 34→26vh — pin bitince
-      ~2vh yıldızlı koyu nefes, hemen ardından 24vh beyaz sis; sis film karesine değmez) */
+      sis (24vh) kuyruktan (22vh) uzun: üstü filmin erime bandının son ~2vh'sine biner — 07-19 'biraz daha') */
   html.js .np-stage{ position:sticky; top:0; height:100svh; min-height:560px; padding:0 24px 6vh; } /* hafif alt pay — kurt+metin kompozisyonu ortalanır, kurt nav'a değmez */
   /* Sahnede AYNI ANDA TEK ifade (07-11 "yazılar nasıl olsa" düzeltmesi): adımlar aynı hücrede üst üste
      (grid-area 1/1): sıradaki alttan gelir, öncekisi YUKARI çekilir. Final: kolosal YOKSUN. + kapanış. */
