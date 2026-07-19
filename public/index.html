@@ -594,7 +594,7 @@
      farkı yutar ("renklerde uyuşmadı" düzeltmesi). ALT sis (::after, aydınlık features'a çıkış) DURUYOR. */
   .act-problem::before{ content:""; position:absolute; left:0; right:0; top:0; height:clamp(110px,16vh,200px); z-index:2; pointer-events:none;
     background:linear-gradient(180deg, #0a0f1e 0%, rgba(10,15,30,.55) 45%, rgba(10,15,30,0) 100%); }
-  .act-problem::after{ content:""; position:absolute; left:0; right:0; bottom:0; height:clamp(160px,22vh,320px); z-index:2; pointer-events:none;
+  .act-problem::after{ content:""; position:absolute; left:0; right:0; bottom:0; height:clamp(180px,24vh,350px); z-index:2; pointer-events:none;
     background:linear-gradient(0deg, var(--bg), transparent);
     background:linear-gradient(0deg, var(--bg) 0%,
       color-mix(in srgb, var(--bg) 93%, transparent) 16%,
@@ -603,7 +603,7 @@
       color-mix(in srgb, var(--bg) 36%, transparent) 60%,
       color-mix(in srgb, var(--bg) 18%, transparent) 73%,
       color-mix(in srgb, var(--bg) 6%, transparent) 86%,
-      transparent 100%); } /* 07-12 final: sis 22vh ama artık KARANLIK KUYRUĞUN içinde (padding-bottom 32vh) — film karesine hiç değmez, beyaz erime çenenin altında başlar */
+      transparent 100%); } /* beyaz sis kuyruğun içinde; 07-19 "biraz daha yukarı çek": sis 22→24vh + kuyruk 34→26vh → sisin üstü çenenin hemen altına (~2vh koyu nefes) taşındı, film karesine yine değmiyor */
   [data-theme="dark"] .act-night{
     /* GECE değerleri (koyu tema) — orijinal Okami gecesi */
     --pn-bg:linear-gradient(180deg,#0a0f1e 0%, #0c1220 48%, #101a30 100%);
@@ -696,9 +696,9 @@
      otonom animasyon değil (kaydırınca işler, durunca durar); reduce yalnız GEÇİŞ animasyonlarını
      kapatır — transition'lar aşağıdaki no-preference bloğunda, reduce'ta kart değişimleri ANLIK.
      JS'siz katman değişmedi: html.js yoksa pin yok, tüm metin düz akışta tam görünür. */
-  html.js .act-problem{ height:420vh; padding-bottom:clamp(260px,34vh,440px); }  /* scrub pisti (300→420vh) + KISA GECE KUYRUĞU
-      (07-18: kurt gövdesi devamı kaldırılınca 58vh→34vh — pin bitince kısa yıldızlı karanlık nefes,
-      beyaz geçiş en dipte; sis 22vh hâlâ film karesine değmeden kuyruğun içinde kalır) */
+  html.js .act-problem{ height:420vh; padding-bottom:clamp(200px,26vh,340px); }  /* scrub pisti (300→420vh) + KISA GECE KUYRUĞU
+      (07-18 kurt gövdesi devamı kalkınca 58→34vh; 07-19 "sisi yukarı çek" ile 34→26vh — pin bitince
+      ~2vh yıldızlı koyu nefes, hemen ardından 24vh beyaz sis; sis film karesine değmez) */
   html.js .np-stage{ position:sticky; top:0; height:100svh; min-height:560px; padding:0 24px 6vh; } /* hafif alt pay — kurt+metin kompozisyonu ortalanır, kurt nav'a değmez */
   /* Sahnede AYNI ANDA TEK ifade (07-11 "yazılar nasıl olsa" düzeltmesi): adımlar aynı hücrede üst üste
      (grid-area 1/1): sıradaki alttan gelir, öncekisi YUKARI çekilir. Final: kolosal YOKSUN. + kapanış. */
