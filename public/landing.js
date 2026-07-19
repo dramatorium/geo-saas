@@ -424,7 +424,11 @@
       function apply(){
         raf=0;
         if(!v.duration) return;                        // metadata henüz yok — loadedmetadata kick'ler
-        const hedef=prog()*(v.duration-0.06);
+        // FİLM SONU 4.65s'E SABİT (07-18 "video bu kısımda dursun"): p=1'de kamera aşırı yakın plana
+        // (burun-dolu son ~0.35s) girmez, TAM YÜZ kadrajında durur — kulaklar+gözler+ağız ekranda.
+        // 4.65 ölçüldü: kullanıcının ekran görüntüsüyle kare eşleme (yüz genişliği ~%37). İki türev de
+        // (1080p/4K) 5.0s olduğundan sabit saniye güvenli; min() kısa/farklı süreye sigorta.
+        const hedef=prog()*Math.min(4.65, v.duration-0.06);
         cur+=(hedef-cur)*0.22;                         // yumuşak takip: scroll durunca kamera süzülerek oturur
         if(Math.abs(hedef-cur)>0.004) raf=requestAnimationFrame(apply);
         if(seeking) return;                            // önceki seek sürüyor — 'seeked' sıradakini ister
