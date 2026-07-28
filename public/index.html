@@ -346,9 +346,37 @@
   .hero-proof{ position:relative; z-index:3;
     width:min(1132px, calc(100% - 2 * clamp(8px,1.2vw,22px) - 48px));
     margin:clamp(-190px,-15.5vh,-84px) auto 0; }
-  .hero-proof .hp-card{ position:relative; aspect-ratio:16/9; border-radius:clamp(18px,2vw,34px); overflow:hidden;
+  .hero-proof .hp-card{ position:relative; z-index:2; aspect-ratio:16/9; border-radius:clamp(18px,2vw,34px); overflow:hidden;
     background:#e5e5e5; box-shadow:0 24px 60px -28px rgba(0,0,0,.28), 0 2px 8px rgba(0,0,0,.05); }
   .hero-proof video{ width:100%; height:100%; object-fit:cover; object-position:center; display:block; }
+
+  /* ★ 07-29 DESTE (kullanıcı referansı: ortada büyük kart, iki yanda eğik kartlar sızıyor, altta etiket).
+     ⚠️ VİDEO MERKEZDE KALDI — kullanıcının tek şartıydı ("videoyu kaldırma"). .hp-card'a hiç dokunulmadı,
+     çevresine kanat kartlar eklendi; video yine tek panel videosu ve aynı [data-panel] motoruna bağlı.
+     GEOMETRİ: kanatlar .hp-deck'e MUTLAK konumlu ve kartın DIŞINA taşıyor (translate %50'den büyük).
+     ⚠️ Taşma neden güvenli: .hero-proof `.hero`'nun İÇİNDE DEĞİL (kardeş section), yani hero'nun
+     overflow:clip'i kesmiyor; yatay kaydırma da çıkmıyor çünkü html'de `overflow-x:clip` var.
+     Kanadı büyütürken bu iki koşulu bozma.
+     ⚠️ z-index: .hp-card 2, kanatlar 1 — kanatlar merkezin ALTINDAN çıkmalı, üstüne binerse video kapanır.
+     ⚠️ pointer-events:none — kanatlar dekoratif; videonun/altındaki bölümün tıklamasını yemesinler.
+     ≤980px'te kanatlar KAPANIR: o genişlikte kartın kendisi zaten kenarlara dayanıyor, kanat sığmıyor. */
+  .hero-proof .hp-deck{ position:relative; }
+  .hero-proof .hp-flank{ position:absolute; z-index:1; top:50%; width:clamp(172px,20.5vw,304px); aspect-ratio:16/10;
+    margin:0; overflow:hidden; border-radius:clamp(12px,1.3vw,20px); background:#fff;
+    border:1px solid rgba(64,38,20,.10); box-shadow:0 18px 44px -20px rgba(64,38,20,.30), 0 2px 6px rgba(64,38,20,.06);
+    pointer-events:none; }
+  .hero-proof .hp-flank img{ display:block; width:100%; height:100%; object-fit:cover; object-position:left top; }
+  .hero-proof .hp-l1{ left:0;  transform:translate(-41%,-116%) rotate(-9deg); }
+  .hero-proof .hp-l2{ left:0;  transform:translate(-29%,2%)    rotate(-15deg); }
+  .hero-proof .hp-r1{ right:0; transform:translate(41%,-110%)  rotate(8deg); }
+  .hero-proof .hp-r2{ right:0; transform:translate(27%,8%)    rotate(14deg); }
+  /* Etiket hapı: referanstaki isim hapının karşılığı. Dil motor şeridinin `.cap`'iyle aynı (mono, seyrek
+     harf aralığı, versal) — sayfada zaten var olan bir ses, yeni bir tipografi icat edilmedi. */
+  .hero-proof .hp-tag{ display:block; width:max-content; margin:clamp(16px,2vw,26px) auto 0;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11px; font-weight:700;
+    letter-spacing:.15em; text-transform:uppercase; color:#6b5b4c;
+    background:rgba(255,255,255,.78); border:1px solid #ece4da; padding:9px 18px; border-radius:999px; }
+  @media(max-width:980px){ .hero-proof .hp-flank{ display:none; } }
 
   /* ===== ÜRÜN BANDI (.prf) — 07-27 kullanıcı: Vercel/Notion kesiti gösterip "video altına bu tarz bir şey".
      Referanstan ALINAN: kurgu (solda iddia · ortada KATMANLI ürün · sağda tek cümle kanıt + süssüz liste),
@@ -2163,6 +2191,14 @@
        KAPALIYSA oynatır (otonom hareket reduce'un kıstığı şeydir; scrub farklı, o kalır — 07-12 kararı).
        JS'siz katman: poster karesi durur, sayfa bozulmaz. -->
   <section class="hero-proof" aria-label="Panelden görünüm">
+    <div class="hp-deck">
+    <!-- Kanat kartlar: videonun GÖSTERMEDİĞİ ekranlar (video Genel Bakış'tan başlıyor), yani deste
+         "panelde başka neler var" diyor, aynı şeyi tekrar etmiyor. aria-hidden — dekoratif; bölümün
+         adı zaten aria-label'da, ekran okuyucu dört kırpık ekranı tek tek saymasın. -->
+    <figure class="hp-flank hp-l1" aria-hidden="true"><img src="/img/panel-visibility.webp" alt="" width="1400" height="963" loading="lazy" decoding="async"></figure>
+    <figure class="hp-flank hp-l2" aria-hidden="true"><img src="/img/panel-content.webp" alt="" width="1400" height="963" loading="lazy" decoding="async"></figure>
+    <figure class="hp-flank hp-r1" aria-hidden="true"><img src="/img/panel-competitors.webp" alt="" width="1400" height="963" loading="lazy" decoding="async"></figure>
+    <figure class="hp-flank hp-r2" aria-hidden="true"><img src="/img/panel-setup.webp" alt="" width="1400" height="963" loading="lazy" decoding="async"></figure>
     <div class="hp-card">
       <!-- ★ 07-28 "video döngü içinde oynasın": loop GERİ AÇILDI.
            ⚠️ DİKİŞ UYARISI: 07-27'de bu videonun son 10 karesi (Rakipler → açılış ekranına çapraz geçiş)
@@ -2175,6 +2211,8 @@
         <source src="/img/panel-demo.mp4" type="video/mp4">
       </video>
     </div>
+    </div>
+    <span class="hp-tag">Okami paneli</span>
   </section>
 
   <!-- ÜRÜN BANDI — 07-27, kullanıcı Vercel "Agentic Infrastructure" kesitini gösterip "video altına bu tarz
