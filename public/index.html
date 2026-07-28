@@ -368,9 +368,14 @@
      · --hw-step komşunun EĞİM açısı; yatay kayma = R·sin(step), düşme = R·(1−cos step).
      İlk deneme 290%/13° idi ve BOZUKTU: yarıçap küçük olunca komşular yatayda yeterince açılmadan
      eğiliyor, geniş kartın köşeleri (yarı-genişlik·sin θ ≈ 127px) merkez kartın ÜSTÜNE taşıp motor
-     şeridine giriyordu. 970%/11° ile ölçüldü: komşu 1132px'lik karttan tam çıkıyor, yalnız 5px
-     alçalıyor, köşe taşması sıfır. Adımı büyütürsen yarıçapı da büyüt (yatay açılma = R·sin θ). */
-  .hero-proof .hp-wheel{ position:relative; aspect-ratio:16/9; --hw-step:11deg; --hw-r:970%; }
+     şeridine giriyordu. Adımı büyütürsen yarıçapı da büyüt (yatay açılma = R·sin θ).
+     ★ 07-29 "aralarında boşluk olsun": 970% kartları BİTİŞİK bırakıyordu — ölçüldü, merkez kartın
+     sağ kenarı 1466, komşununki 1401, yani **65px BİNDİRME** vardı (kullanıcı ekran görüntüsüyle
+     gösterdi). Yarıçap 970% → **1080%**: aynı ölçüm artık **+69px BOŞLUK**. Ara değerler de
+     ölçüldü — 1000%: −28 · 1015%: −10 · 1040%: +20 · 1060%: +45 · 1100%: +93.
+     ⚠️ Yarıçap büyüdükçe komşunun GÖRÜNEN payı azalır (1080%'de 265px, 1100%'de 241px). Boşluğu
+     daha da açmak istersen bu bedeli bil: bir yerden sonra komşular ince şeritlere döner. */
+  .hero-proof .hp-wheel{ position:relative; aspect-ratio:16/9; --hw-step:11deg; --hw-r:1080%; }
   .hero-proof .hp-slot{ position:absolute; inset:0; margin:0; transform-origin:50% var(--hw-r);
     transform:rotate(calc(var(--o,0) * var(--hw-step)));
     transition:transform 1s cubic-bezier(.22,.61,.36,1); will-change:transform; }
