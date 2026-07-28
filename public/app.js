@@ -257,7 +257,22 @@ function bindThemeControls(root = document) {
 function spinner(label = 'Yükleniyor…') {
   return `<div class="flex items-center gap-3 text-gray-400 py-10 justify-center"><span class="spin inline-block w-5 h-5 border-2 border-gray-600 border-t-cyan-400 rounded-full"></span> ${esc(label)}</div>`;
 }
+/* 07-27 kullanıcı "panel dışında karanlık mod olmayacak": auth (giriş/kayıt/şifre/davet) ve kayıt
+   sihirbazı HER ZAMAN aydınlık render olur; karanlık mod yalnız panelde yaşar.
+   ⚠️ Kullanıcının panel tercihi BOZULMAZ: burada yalnız DOM'a yazılır, themeStore'a (localStorage)
+   DOKUNULMAZ — panele dönünce kaydedilmiş tema aynen geri gelir. */
+function forceLightSurface() {
+  document.documentElement.dataset.theme = 'light';
+  document.documentElement.classList.remove('dark');
+}
+function restorePanelTheme() {
+  const t = themeStore.value === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  document.documentElement.classList.toggle('dark', t === 'dark');
+  syncThemeControls();
+}
 function chrome(show) {
+  restorePanelTheme();          // panel varsayılanı; auth/onboarding bunu hemen ardından ezer
   $('#topbar').classList.toggle('hidden', !show);
   document.querySelector('.app-footer')?.classList.toggle('hidden', !show);
   $('#adminNav')?.classList.toggle('hidden', store.role !== 'ADMIN');
@@ -271,11 +286,12 @@ function routeParams() {
 
 function authShell(content) {
   chrome(false);
+  forceLightSurface();
   view().innerHTML = `
     <div class="okami-auth">
       <aside class="auth-brand">
         <pre id="wolf" aria-hidden="true"></pre>
-        <div class="b-brand"><span class="mk"></span>Okami</div>
+        <div class="b-brand"><img class="b-logo" src="/img/logo-okami-light.svg" alt="Okami" width="89" height="34"></div>
         <div class="w-proof" aria-hidden="true">
           <div class="wp-mantra">Sürünün önünde ol</div>
           <div class="wp-num">%32 <span>→</span> <b>%47</b></div>
@@ -284,9 +300,9 @@ function authShell(content) {
         <div class="b-loop">TARA → DEPLOY → KANITLA</div>
       </aside>
       <main class="auth-form">
-        <button type="button" class="themebtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☾</span></button>
+        
         <div class="fcard">
-          <a class="f-brand" href="/"><span class="mk"></span>Okami</a>
+          <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"></a>
           ${content}
         </div>
       </main>
@@ -480,9 +496,9 @@ function onboardingWizardShell() {
   // Signup (tam sayfa) → üst bar (Okami + Giriş yap + tema). Tenant (dashboard içi) → bar yok.
   const top = onboardingWizard.signup
     ? `<div style="display:flex;align-items:center;gap:14px;margin-bottom:26px;">
-        <a href="/" style="display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--ink);"><span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(150deg,#c026d3,#9333ea);display:inline-flex;align-items:center;justify-content:center;"><span style="width:11px;height:6px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translateY(-1px);"></span></span>Okami</a>
+        <a href="/" aria-label="Okami" style="display:flex;align-items:center;"><img src="/img/logo-okami.svg" alt="Okami" width="79" height="30" style="height:30px;width:auto;display:block;"></a>
         <a href="/login" style="margin-left:auto;font-size:13px;color:var(--sub);">Zaten hesabın var mı? <b style="color:var(--ink);">Giriş yap</b></a>
-        <button type="button" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer;flex-shrink:0;"><span data-theme-icon>☾</span></button>
+        
       </div>`
     : '';
   return `<section class="okami-onb">${top}<div id="onboardingWizard"></div></section>`;
@@ -492,6 +508,7 @@ function onboardingWizardShell() {
 // başlatır; URL/sektör hesap formundan prefill gelir. Adım 2-5 auth token ile çalışır.
 function renderSignupOnboarding(prefill = {}) {
   chrome(false);
+  forceLightSurface();
   clearTimeout(onboardingPollTimer);
   Object.assign(onboardingWizard, {
     signup: true, step: 0, url: prefill.url || '', normalizedUrl: '', reachable: null,
@@ -865,11 +882,12 @@ async function refreshPlan() {
 // kayıt /register'a (onboarding) gider. Form mantığı/2FA korunur.
 function renderLogin() {
   chrome(false);
+  forceLightSurface();
   view().innerHTML = `
     <div class="okami-auth">
       <aside class="auth-brand">
         <pre id="wolf" aria-hidden="true"></pre>
-        <div class="b-brand"><span class="mk"></span>Okami</div>
+        <div class="b-brand"><img class="b-logo" src="/img/logo-okami-light.svg" alt="Okami" width="89" height="34"></div>
         <div class="w-proof" aria-hidden="true">
           <div class="wp-mantra">Sürünün önünde ol</div>
           <div class="wp-num">%32 <span>→</span> <b>%47</b></div>
@@ -878,9 +896,9 @@ function renderLogin() {
         <div class="b-loop">TARA → DEPLOY → KANITLA</div>
       </aside>
       <main class="auth-form">
-        <button type="button" class="themebtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☾</span></button>
+        
         <div class="fcard">
-          <a class="f-brand" href="/"><span class="mk"></span>Okami</a>
+          <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"></a>
           <div class="f-head"><h2>Tekrar hoş geldin</h2><p>Hesabına giriş yap ve panele dön.</p></div>
           <form id="authForm">
             <div class="frow"><label class="fl">E-posta</label><input class="input" name="email" type="email" required autocomplete="email" placeholder="ad@sirket.com"></div>
@@ -974,11 +992,12 @@ function renderAuth(mode = 'login') {
   if (mode === 'register') return renderSignupOnboarding();
   const isLogin = mode === 'login';
   chrome(false);
+  forceLightSurface();
   view().innerHTML = `
     <div class="okami-auth">
       <aside class="auth-brand">
         <pre id="wolf" aria-hidden="true"></pre>
-        <div class="b-brand"><span class="mk"></span>Okami</div>
+        <div class="b-brand"><img class="b-logo" src="/img/logo-okami-light.svg" alt="Okami" width="89" height="34"></div>
         <div class="w-proof" aria-hidden="true">
           <div class="wp-mantra">Sürünün önünde ol</div>
           <div class="wp-num">%32 <span>→</span> <b>%47</b></div>
@@ -987,9 +1006,9 @@ function renderAuth(mode = 'login') {
         <div class="b-loop">TARA → DEPLOY → KANITLA</div>
       </aside>
       <main class="auth-form">
-        <button type="button" class="themebtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon>☾</span></button>
+        
         <div class="fcard">
-          <a class="f-brand" href="/"><span class="mk"></span>Okami</a>
+          <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"></a>
           <div class="f-head"><h2>Çalışma alanını oluştur</h2><p>İlk teknik taraman ve AI görünürlük ölçümün için hesabını aç.</p></div>
           <form id="authForm">
             <div class="frow"><label class="fl">Ad Soyad</label><input class="input" name="name" required autocomplete="name" placeholder="Adınız Soyadınız"></div>
@@ -1579,6 +1598,7 @@ async function renderProfile() {
 // ───────────────────────── Görünüm: Davet kabul ─────────────────────────
 async function renderAcceptInvite() {
   chrome(false);
+  forceLightSurface();
   const token = routeParams().get('token') || '';
   view().innerHTML = `<div class="max-w-md mx-auto mt-16 glass rounded-2xl p-6">
     <h1 class="h1">Workspace davetini kabul et</h1>
@@ -5457,7 +5477,7 @@ function renderOverview(){
   <header class="topbar">
     <div class="topbar-inner">
       <button class="hamb" id="hambBtn" aria-label="Menü"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-      <div class="brand"><span class="mk"></span>Okami</div>
+      <div class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></div>
       <nav class="nav">
         <a href="#" class="active" data-screen="overview">Genel Bakış</a>
         <a href="#" data-screen="visibility">AI Görünürlük</a>
@@ -5495,7 +5515,7 @@ function renderOverview(){
   <!-- Mobil drawer -->
   <div class="drawer-bd" id="drawerBd"></div>
   <aside class="drawer" id="drawer">
-    <div class="dbrand"><span style="width:28px;height:28px;border-radius:8px;background:linear-gradient(150deg,var(--accent-bright),var(--accent));display:inline-block"></span> Okami</div>
+    <div class="dbrand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></div>
     <a href="#" class="active" data-screen="overview">Genel Bakış</a>
     <a href="#" data-screen="visibility">AI Görünürlük</a>
     <a href="#" data-screen="seo">SEO</a>
@@ -6764,7 +6784,7 @@ function renderOverview(){
   <footer class="sitefoot">
     <div class="foot-grid">
       <div class="foot-brand">
-        <div class="brand"><span class="mk"></span>Okami</div>
+        <div class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></div>
         <p>Kanıtlı GEO platformu — işletmeni AI motorlarında alıntılanabilir yap; görünürlüğü ölç, yapısal sinyali deploy et, before/after ile kanıtla.</p>
         <div class="fkick">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
       </div>
@@ -6982,7 +7002,7 @@ async function wireOverviewData(){
   // Topbar profil çipi (gerçek kullanıcı): ad + plan · rol + baş harfler
   const u = (me && me.user) || me || {};
   const who = byId('topWho');
-  if (who){ who.innerHTML = '<b>'+esc(u.name||u.email||'Hesap')+'</b><span>'+esc([(u.workspace&&u.workspace.plan)||'', u.role||''].filter(Boolean).join(' · '))+'</span>'; }
+  if (who){ who.innerHTML = '<b>'+esc(u.name||u.email||'Hesap')+'</b><span>'+esc((u.workspace&&u.workspace.plan)||'')+'</span>'; }  // 07-27 kullanici: cipte ROL (ADMIN/USER) gosterilmiyor, yalniz plan
   const avEl = root.querySelector('#profileBtn .av'); if (avEl){ if(u.avatarUrl){ avEl.textContent=''; avEl.style.backgroundImage='url("'+String(u.avatarUrl).replace(/["')]/g,'')+'")'; avEl.style.backgroundSize='cover'; avEl.style.backgroundPosition='center'; } else { avEl.style.backgroundImage=''; avEl.textContent = String(u.name||u.email||'?').trim().slice(0,2).toUpperCase(); } }
   const esb=byId('emptyStart'); if(esb) esb.onclick=function(){ renderAddTenant(); };
   const pnt=byId('pfNewTenant'); if(pnt) pnt.onclick=function(){ renderAddTenant(); };

@@ -1,2 +1,4 @@
-/* Okami landing — js-class + tema baslatma (render ONCE, flash onler). CSP script-src 'self' icin harici. */
-document.documentElement.classList.add('js');try{var _t=localStorage.getItem('geo-theme');if(_t)document.documentElement.dataset.theme=_t;}catch(e){}
+/* Okami landing — js-class bootstrap (CSP script-src 'self' icin harici, head'de blocking).
+   07-26: KARANLIK TEMA KALDIRILDI (kullanici istegi) -> localStorage'dan tema okuma cikti.
+   html.js sinifi KALIYOR: progressive-enhancement kapilari (gizli-baslangic, pin) buna bagli. */
+document.documentElement.classList.add('js');

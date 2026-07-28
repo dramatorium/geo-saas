@@ -27,11 +27,14 @@
     var raw = el.getAttribute('data-stage-at') || '';
     return raw.split(',').map(parseFloat).filter(function (n) { return !isNaN(n); });
   }
-  // kısa devre: her şey açık/son aşamada, dinleyici yok
+  // kısa devre: her şey açık/son aşamada, dinleyici yok.
+  // data-p-final: "son hâl" her bölüm için p=1 DEĞİL — hero'da p=1 filmin sonu + metnin ERİMİŞ hâli
+  // (opacity --p'ye bağlı), yani IO'suz tarayıcıda başlık/CTA görünmez kalırdı. Hero data-p-final="0"
+  // ile başlangıç karesinde + metin tam görünür donar. Varsayılan (öznitelik yoksa) eskisi gibi 1.
   function finalize() {
     reveals.forEach(function (el) { el.classList.add('is-in'); });
     scrubs.forEach(function (el) {
-      el.style.setProperty('--p', '1');
+      el.style.setProperty('--p', el.getAttribute('data-p-final') || '1');
       el.setAttribute('data-stage', String(parseStages(el).length));
     });
   }

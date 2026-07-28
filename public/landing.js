@@ -38,8 +38,12 @@
     })();
 
     const nav=document.getElementById('nav');
+    // 07-26 kullanıcı "navigasyon çubuğu gözüksün": eşik 12px'e GERİ ALINDI. (07-25'te hero pisti boyunca
+    // saydam kalsın diye hero yüksekliğine bağlanmıştı; sonuç 2 ekran boyunca çubuksuz nav oluyordu.)
+    // Artık: sayfa tepesinde saydam (kadraj temiz), ilk kaydırmada Clay levhası gelir.
     const onScroll=()=>nav.classList.toggle('scrolled', window.scrollY>12);
-    window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+    window.addEventListener('scroll', onScroll, {passive:true});
+    window.addEventListener('resize', onScroll, {passive:true}); onScroll();
 
     // Başlık roketi — tıklayınca sağ-üst köşeye fırlar (duman izi + ekran sarsıntısı)
     const hrk=document.querySelector('.hrk');
@@ -183,74 +187,12 @@
       });
     })();
 
-    // hero gündüz/gece videosu — görünür olanı oynat (autoplay display:none'da tetiklenmeyebilir)
-    function syncHeroVideos(theme){
-      var day=document.querySelector('.hero-video'), night=document.querySelector('.hero-video-night');
-      try{
-        if(theme==='dark'){ if(day) day.pause(); if(night&&night.play) night.play().catch(function(){}); }
-        else { if(night) night.pause(); if(day&&day.play) day.play().catch(function(){}); }
-      }catch(e){}
-    }
-    syncHeroVideos(document.documentElement.dataset.theme);
+    // 07-26 KARANLIK TEMA KALDIRILDI (kullanıcı isteği). Buradaki blok tamamen SİLİNDİ:
+    //   toggleTheme + View-Transition iris + #themeTg listener  (tema özelliğinin kendisi),
+    //   syncHeroVideos / placeOrb / placeWolfDay / petWolf      (zaten ölüydü — .hero-video,
+    //   #skyOrb, #heroWolfDay markup'ı 07-25 hero yenilemesinde kalkmıştı).
+    // Tema bootstrap'ı da sadeleşti: landing-theme.js artık yalnız html.js sınıfını ekliyor.
 
-    // güneş/ay orb'unu tema-duyarlı konumla: gündüz güneş SOL-üst, gece ay ÜST-ORTA (100%-auto bottom geometrisi)
-    var skyOrb=document.getElementById('skyOrb');
-    function placeOrb(){
-      if(!skyOrb) return; var hero=document.querySelector('.hero'); if(!hero) return;
-      var w=hero.clientWidth, h=hero.clientHeight, vh=w*(1462/2560), vtop=h-vh;
-      var dark=document.documentElement.dataset.theme==='dark';
-      var ux=dark?0.50:0.153, vy=dark?0.205:0.185; // ay üst-orta / güneş sol-üst
-      skyOrb.style.left=Math.round(ux*w)+'px';
-      skyOrb.style.top=Math.max(16, Math.round(vtop+vy*vh-skyOrb.offsetHeight/2))+'px';
-    }
-    placeOrb(); window.addEventListener('resize', placeOrb);
-
-    // gündüz uyuyan kurdu tepeye konumla (aynı 100%-auto bottom geometrisi; ayak-çizgisi)
-    var heroWolfDay=document.getElementById('heroWolfDay');
-    function placeWolfDay(){
-      if(!heroWolfDay) return; var hero=document.querySelector('.hero'); if(!hero) return;
-      var w=hero.clientWidth, h=hero.clientHeight, vh=w*(1462/2560), vtop=h-vh;
-      heroWolfDay.style.left=Math.round(0.82*w)+'px';
-      heroWolfDay.style.top=Math.round(vtop+0.552*vh)+'px';
-    }
-    placeWolfDay(); window.addEventListener('resize', placeWolfDay);
-
-    // uyuyan kurda dokununca: mutlu kıpırdama + süzülen kalpler
-    if(heroWolfDay){
-      var lastPet=0;
-      var petWolf=function(){
-        var t=Date.now(); if(t-lastPet<1000) return; lastPet=t;
-        heroWolfDay.classList.remove('pet'); void heroWolfDay.offsetWidth; heroWolfDay.classList.add('pet');
-        setTimeout(function(){ heroWolfDay.classList.remove('pet'); }, 1300);
-        var n=3+Math.floor(Math.random()*2);
-        for(var i=0;i<n;i++){
-          var h=document.createElement('span'); h.className='heart'; h.textContent='♥';
-          h.style.left=(34+Math.random()*30)+'%';
-          h.style.top=(8+Math.random()*20)+'%';
-          h.style.fontSize=(10+Math.random()*7).toFixed(0)+'px';
-          h.style.setProperty('--hr', Math.round(Math.random()*30-15)+'deg');
-          h.style.animation='heartFloat '+(0.95+Math.random()*0.4).toFixed(2)+'s ease-out forwards';
-          h.style.animationDelay=(i*0.07).toFixed(2)+'s';
-          heroWolfDay.appendChild(h);
-          (function(el){ setTimeout(function(){ if(el&&el.parentNode) el.parentNode.removeChild(el); }, 1700); })(h);
-        }
-      };
-      heroWolfDay.addEventListener('click', petWolf);
-    }
-
-    // tema değiştir — View Transitions iris (merkez = tıklanan güneş/ay/düğme)
-    function toggleTheme(cx, cy){
-      var el=document.documentElement, next=el.dataset.theme==='dark'?'light':'dark';
-      var apply=function(){ el.dataset.theme=next; try{ localStorage.setItem('geo-theme', next); }catch(e){} syncHeroVideos(next); placeOrb(); };
-      if(document.startViewTransition && typeof cx==='number'){
-        el.style.setProperty('--vt-x', cx+'px'); el.style.setProperty('--vt-y', cy+'px');
-        document.startViewTransition(apply);
-      } else { apply(); }
-    }
-    function centerOf(elm){ var r=elm.getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2]; }
-    if(skyOrb) skyOrb.addEventListener('click', function(){ var c=centerOf(skyOrb); toggleTheme(c[0], c[1]); });
-    const themeTg=document.getElementById('themeTg');
-    if(themeTg) themeTg.addEventListener('click', function(){ var c=centerOf(themeTg); toggleTheme(c[0], c[1]); });
 
     const cmpToggle=document.getElementById('cmpToggle'), cmpPanel=document.getElementById('cmpPanel');
     if(cmpToggle && cmpPanel) cmpToggle.addEventListener('click', function(){
@@ -270,6 +212,10 @@
 
     // (3-adım ASCII canvas bloğu kaldırıldı — .fr-art HTML'den çıkalı ölü koddu)
 
+    /* ★ HERO DAKTİLO DÖNGÜSÜ KAPATILDI — 07-28, kullanıcı: "dönen kelime olmasın".
+       Başlığın son satırı artık HTML'de sabit: "ölçerek.". Sözcük döndükçe satır genişliği
+       oynuyordu (ölçerek. 430px ↔ rakamlarla. 496px) ve ortalı blokta kenarlar kayıyordu.
+       Geri açmak için yorumu kaldır; .g yine landing.js'in hedefi olur.
     // Hero başlık — daktilo (yaz-sil-yaz) döngüsü
     (function(){
       const el=document.querySelector('.hero h1 .g'); if(!el) return;
@@ -293,6 +239,8 @@
       }
       delay(1700);
     })();
+
+    */
 
     // (hero prompt-duvarı kaldırıldı — yerine sakin CSS aurora; bkz. .hero::before)
 
@@ -418,7 +366,13 @@
       // yüksek-çözünürlüklü ekrana 4K türev (retina 1440 masaüstü ≈ 2880 cihaz-px genişlik): kurt yüzü
       // final yakın planda kadrajı kapladığı için fark belirgin. Telefon/1080p ekran 1080p türevde kalır
       // (boşa ~5.5MB inmesin; kapak-kırpımda zaten 4K'nın karşılığı yok).
-      try{ if((window.innerWidth||0)*(window.devicePixelRatio||1)>=2200) v.src='/img/wolf-night-scrub-4k.mp4'; }catch(_){ }
+      // 07-26: alfa (seffaf) surumde iki <source> var (mov+webm) -> tek v.src yazmak alfayi bozardi;
+      // bunun yerine iki kaynagin da adi -4k turevine cevrilir ve load() ile yeniden secilir.
+      try{ if((window.innerWidth||0)*(window.devicePixelRatio||1)>=2200){
+        var sw=0; v.querySelectorAll('source').forEach(function(s){
+          var u=s.getAttribute('src')||''; if(u.indexOf('-alpha.')>-1){ s.setAttribute('src', u.replace('-alpha.','-alpha-4k.')); sw++; } });
+        if(sw) v.load();
+      } }catch(_){ }
       let raf=0, seeking=false, cur=0;
       const prog=function(){ return Math.max(0, Math.min(1, parseFloat(act.style.getPropertyValue('--p'))||0)); };
       function apply(){
@@ -450,6 +404,103 @@
         io.observe(act);
       } else { v.preload='auto'; }
       kick();
+    })();
+
+    // ── AKT1 HERO SCRUB — scroll zemin videosunu SÜRER (AKT2/AKT3 deseninin aynısı).
+    //    Videoda YALNIZ bulut hareketi var; yakınlaştırma videoda DEĞİL, .hero-scene'in CSS transform'unda
+    //    (aynı --p). Böylece kurt katmanı zoom'u birebir paylaşır, hiza kaymaz.
+    //    Reduce-motion'da da çalışır (scroll-orantılı, otonom değil); JS'siz: poster karesi durur. ──
+    (function(){
+      const v=document.getElementById('heroFilm'); if(!v) return;
+      const act=document.querySelector('.hero'); if(!act) return;
+      let raf=0, seeking=false, cur=0;
+      const prog=function(){ return Math.max(0, Math.min(1, parseFloat(act.style.getPropertyValue('--p'))||0)); };
+      function apply(){
+        raf=0;
+        if(!v.duration) return;
+        const hedef=prog()*(v.duration-0.06);
+        cur+=(hedef-cur)*0.22;
+        if(Math.abs(hedef-cur)>0.004) raf=requestAnimationFrame(apply);
+        if(seeking) return;
+        if(Math.abs(v.currentTime-cur)<1/45) return;
+        seeking=true; v.currentTime=cur;
+      }
+      const kick=function(){ if(!raf) raf=requestAnimationFrame(apply); };
+      v.addEventListener('seeked', function(){ seeking=false; kick(); });
+      v.addEventListener('loadedmetadata', kick);
+      window.addEventListener('scroll', kick, {passive:true});
+      if(window.MutationObserver) new MutationObserver(kick).observe(act, {attributes:true, attributeFilter:['style']});
+      v.preload='auto'; try{ v.load(); }catch(_){ }
+      kick();
+    })();
+
+    // ── AKT3 ÜRÜN REVEAL SCRUB (07-23 kullanıcı "scrollytelling olsa"): AKT2 kurt deseninin AYNISI —
+    //    scroll act-reveal videosunu (ürün ekranları) SÜRER. Kaydırdıkça paneller döner. Film-sonu sabiti YOK
+    //    (8sn video tam oynar). Reduce-motion'da da çalışır (scrub scroll-orantılı, otonom değil); JS'siz: poster durur. ──
+    (function(){
+      const v=document.getElementById('arFilm'); if(!v) return;
+      const act=document.querySelector('.act-reveal'); if(!act) return;
+      let raf=0, seeking=false, cur=0;
+      const prog=function(){ return Math.max(0, Math.min(1, parseFloat(act.style.getPropertyValue('--p'))||0)); };
+      function apply(){
+        raf=0;
+        if(!v.duration) return;
+        const hedef=prog()*(v.duration-0.06);
+        cur+=(hedef-cur)*0.22;
+        if(Math.abs(hedef-cur)>0.004) raf=requestAnimationFrame(apply);
+        if(seeking) return;
+        if(Math.abs(v.currentTime-cur)<1/45) return;
+        seeking=true; v.currentTime=cur;
+      }
+      const kick=function(){ if(!raf) raf=requestAnimationFrame(apply); };
+      v.addEventListener('seeked', function(){ seeking=false; kick(); });
+      v.addEventListener('loadedmetadata', kick);
+      window.addEventListener('scroll', kick, {passive:true});
+      if(window.MutationObserver) new MutationObserver(kick).observe(act, {attributes:true, attributeFilter:['style']});
+      if('IntersectionObserver' in window){
+        const io=new IntersectionObserver(function(es){
+          if(es.some(function(e){ return e.isIntersecting; })){ v.preload='auto'; try{ v.load(); }catch(_){ } io.disconnect(); kick(); }
+        }, {rootMargin:'100% 0px'});
+        io.observe(act);
+      } else { v.preload='auto'; }
+      kick();
+    })();
+
+    // ── PANEL VİDEOLARI (07-27) — [data-panel]: hero altındaki kanıt kartı + #demo derinlik sahnesi.
+    //    Üç iş yapar:
+    //    1) TEMBEL YÜKLEME — markup'ta preload="none"; görüşe ~%25 kala preload='auto'+load(). Hero zaten
+    //       3,0MB scrub videosu çekiyor, panel videoları onunla yarışmasın (ilk ekranda yalnız 68KB poster iner).
+    //    2) REDUCE-MOTION — açıksa HİÇ oynatmaz, poster karesi kalır. Otonom döngü tam da reduce'un kıstığı şey;
+    //       scroll-scrub farklıdır ve kalır (07-12 kararı). Bu yüzden markup'ta autoplay özniteliği YOK.
+    //    3) GÖRÜŞTEN ÇIKINCA DURAKLAT — arka planda boşuna kare çözülmesin (pil/CPU).
+    //    4) DÖNGÜ (07-28 "video döngü içinde oynasın") — markup'ta artık `loop` var, klipler kendi kendine
+    //       başa sarıyor. Aşağıdaki `v.ended` → currentTime=0 dalı BİLEREK DURUYOR: loop'lu videoda hiç
+    //       tetiklenmez (ended olmazlar), ama loop'suz bir [data-panel] eklenirse o klip yine görüşe
+    //       girişte baştan oynar. Yani kural tek satırla hem döngülü hem tek-seferlik klibi doğru yönetiyor.
+    //       (07-27'deki "tek sefer + girişte baştan" davranışı bu satır sayesinde kayıpsız korunuyor.)
+    //    JS'siz veya IO'suz tarayıcı: hiçbir şey olmaz, poster durur — sayfa bozulmaz.
+    (function(){
+      const vids=Array.prototype.slice.call(document.querySelectorAll('video[data-panel]'));
+      if(!vids.length || !('IntersectionObserver' in window)) return;
+      // ⚠️ anim-gate.js kapısına SAYGI: ?anim=1 → html.anim-on (reduce'a rağmen oynat, önizleme),
+      // ?anim=0 → html.anim-off (zorla kapat). Kapı bugüne dek YALNIZ CSS'te tüketiliyordu; landing.js'teki
+      // diğer 6 reduce kontrolü hâlâ ham matchMedia (JS animasyonları ?anim=1 ile açılmıyor — ayrı iş).
+      const root=document.documentElement;
+      const prefersReduce=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduce = root.classList.contains('anim-off') || (prefersReduce && !root.classList.contains('anim-on'));
+      const io=new IntersectionObserver(function(es){
+        es.forEach(function(e){
+          const v=e.target;
+          if(e.isIntersecting){
+            if(v.preload!=='auto'){ v.preload='auto'; try{ v.load(); }catch(_){ } }
+            if(!reduce){
+              if(v.ended){ try{ v.currentTime=0; }catch(_){ } }
+              const p=v.play(); if(p && p.catch) p.catch(function(){});
+            }
+          } else if(!v.paused){ v.pause(); }
+        });
+      }, {rootMargin:'25% 0px'});
+      vids.forEach(function(v){ io.observe(v); });
     })();
 
     // (AI Asistan kartının tut-sürükle özelliği kaldırıldı — kart sabit durur)
