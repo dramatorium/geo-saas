@@ -1824,8 +1824,13 @@
      · vertical-align + translateY — emoji'nin taban çizgisi harflerinkiyle aynı değil; kelimenin
        ortasına değil ÜST kısmına, "havalanıyor" gibi hizalandı (kullanıcı "uçan" dedi).
      ⚠️ aria-hidden — dekoratif; ekran okuyucu "roket" diye okumasın, cümle "ölçerek." ile bitsin. */
-  .hero h1 .hrk{ display:inline-block; font-size:.42em; line-height:1; margin-left:.12em; text-shadow:none;
-    vertical-align:.42em; transform:translateY(-.06em) rotate(-8deg); }
+  /* ★ 07-29 "bunu büyüt": .42em → .58em. Ölçüldü (1800px viewport): roket 48px → 68px, "ölçerek."
+     kelimesinin kendi yüksekliği 77px — yani roket artık harflerle aynı kütlede, yanlarında bir
+     işaret gibi durmuyor. ⚠️ `vertical-align` BİRLİKTE düşürüldü (.42em → .30em): em cinsinden
+     olduğu için punto büyüyünce aynı değer roketi orantısız yukarı fırlatıyor, başlığın üstünde
+     yalnız kalıyordu. Punto değişirse bu ikisi hep birlikte ayarlanır. */
+  .hero h1 .hrk{ display:inline-block; font-size:.58em; line-height:1; margin-left:.1em; text-shadow:none;
+    vertical-align:.30em; transform:translateY(-.06em) rotate(-8deg); }
   .hero h1 .hy{ display:inline-block; transform:scaleY(.88); transform-origin:50% 100%; } /* 07-28 "basık olsun" → sonra "streched olmasın": YALNIZ dikey bastırma kaldı; yatay gerdirme (scaleX 1.1) denendi ve geri alındı. transform-origin taban → alt satırla arası açılmaz. */ /* 07-28: "Her yerde yazısı sadece küçük olsun" — sadece ilk satır; diğer iki satır tam puntoda */
   .hero h1{ font-family:'Archivo','Archivo Black',Impact,sans-serif; font-size:clamp(40px,7.6vw,104px); line-height:1.02; letter-spacing:-.015em; font-weight:900; font-stretch:125%;
     color:#fff; margin:0; text-wrap:balance;
