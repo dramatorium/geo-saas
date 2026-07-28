@@ -383,7 +383,22 @@
   /* Merkez dışındakiler hafif geri çekilir — referansta da ön/arka hissi var, ama soldurma YOK:
      kartlar tam renkte kalıyor, yalnız gölge/keskinlik merkeze öncelik veriyor. */
   .hero-proof .hp-slot:not([data-o="0"]) > *{ box-shadow:0 16px 40px -22px rgba(0,0,0,.24); }
-  @media(prefers-reduced-motion:reduce){ html:not(.anim-on) .hero-proof .hp-slot{ transition:none; } }
+  /* ★ 07-29 "otomatik dönmesin, kullanıcı döndürsün": zamanlayıcı kalktı, çark sürüklenerek dönüyor.
+     ⚠️ touch-action:pan-y — dokunmada DİKEY kaydırma sayfaya kalır, yatayı çark alır. Bu satır
+     olmadan mobilde sayfayı kaydırmak isteyen kullanıcı çarkı döndürür.
+     ⚠️ .is-dragging'de geçiş KAPALI olmalı: sürüklerken her pointermove yeni bir --o yazıyor,
+     geçiş açık kalırsa hareket parmağın gerisinde lastik gibi sürünür. Bırakınca geçiş geri gelir
+     ve en yakın slayta oturur.
+     ⚠️ Yan kartlar TIKLANABİLİR (merkeze gelirler) → pointer-events kapatılmayacak; merkezdeki
+     kartın imleci varsayılan kalır ki video "sürüklenecek bir şey" gibi durmasın. */
+  .hero-proof .hp-wheel{ touch-action:pan-y; cursor:grab; -webkit-user-select:none; user-select:none; }
+  .hero-proof .hp-wheel:active{ cursor:grabbing; }
+  .hero-proof .hp-wheel.is-dragging .hp-slot{ transition:none; }
+  .hero-proof .hp-wheel img{ -webkit-user-drag:none; pointer-events:none; } /* görsel sürüklenmesin, jest bozulmasın */
+  .hero-proof .hp-wheel:focus-visible{ outline:3px solid var(--w-ac,#bf4d24); outline-offset:14px; border-radius:8px; }
+  /* Reduce-motion'da geçiş KALDIRILMIYOR, KISALIYOR: hareket artık kullanıcının kendi eylemi
+     (otonom değil) ve kullanıcının tercihi "kesme değil yumuşak geçiş". */
+  @media(prefers-reduced-motion:reduce){ html:not(.anim-on) .hero-proof .hp-slot{ transition-duration:.28s; } }
 
   /* (ESKİ, ELENDİ) sabit yelpaze — kullanıcı "öyle değil" dedi, çark geldi. Kurallar referanssız
      duruyor; geri dönülmeyecekse silinebilir.
@@ -2230,7 +2245,7 @@
     <!-- ★ 07-29 ÇARK: slaytlar bir dairenin üstünde; hp-wheel.js her slayta --o (merkeze göre kaydırma)
          ve data-o yazar, tek rotate() hem konumu hem eğimi verir. VİDEO 0. SLAYT = başlangıçta merkezde.
          data-label → altındaki hap, merkeze gelen ekranın adını gösterir. -->
-    <div class="hp-wheel" data-hp-wheel>
+    <div class="hp-wheel" data-hp-wheel tabindex="0" role="group" aria-roledescription="karusel" aria-label="Panel ekranları — sürükleyerek ya da sol/sağ ok tuşlarıyla gezin">
     <figure class="hp-slot" data-label="Genel Bakış">
     <div class="hp-card">
       <!-- ★ 07-28 "video döngü içinde oynasın": loop GERİ AÇILDI.
