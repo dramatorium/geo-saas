@@ -1923,6 +1923,55 @@
   .hero-strip .how:hover{ color:#fff; }
   .hero-strip .how:hover svg{ transform:translateX(3px); }
 
+  /* ══════════════════════════════════════════════════════════════════════════
+     ★ 07-30 ARKA PLAN KALDIRILDI (kullanıcı: "sen sadece arkaplanı kaldır")
+     Hero'nun kil SAHNESİ tamamen kalktı: scrub videosu, poster zemini, kenar
+     tüylenmesi ve koyu yeşil okunurluk perdesi. Geriye yalnız söz + CTA +
+     motor şeridi kaldı, sayfanın kremi üzerinde.
+     Bu bir OVERRIDE bloğudur — yukarıdaki sahne kuralları yerinde bırakıldı ki
+     geri dönüş tek bloğu silmekle olsun (o kurallar artık ÖLÜ, dokunmayın).
+     ⚠️ ÜÇ ŞEY BİRLİKTE DEĞİŞMEK ZORUNDAYDI:
+       1) Sahne katmanları gitti (video/poster/tüylenme/perde).
+       2) PİST ÇÖKTÜ: .hero 200vh'lik scroll pistiydi ve .hero-stage sticky
+          sahneydi — ikisi de yalnız kamera-scrub kurgusu için vardı. Sahne
+          yoksa 2 ekran boyu boş kaydırma kalırdı. Artık normal tek ekran.
+       3) METİN RENKLERİ ÇEVRİLDİ: başlık/lede/şerit BEYAZDI (koyu sahne için).
+          Krem zeminde beyaz görünmez → hepsi sıcak mürekkebe (#241a12) alındı,
+          vurgu kelime mercana (#bf4d24 — açık zeminde AA için koyulaştırılmış
+          ton, hero'nun gündüz mercanıyla aynı), CTA hapı beyazdan mürekkebe.
+     ⚠️ landing.js/scrolly.js'e DOKUNULMADI: ikisi de #heroFilm / [data-hp]
+        varlığını kontrol ediyor, eleman yokken sessizce çıkıyorlar.
+     ══════════════════════════════════════════════════════════════════════════ */
+  .hero{ min-height:0; padding:clamp(120px,17vh,190px) 0 clamp(40px,6vh,80px); }
+  html:not(.js) .hero{ min-height:0; }
+  .hero-stage{ position:static; height:auto; margin-inline:0; border-radius:0;
+    background:none; display:block; }
+  .hero-stage::after{ display:none; }
+  .hero-film, .hero-veil{ display:none !important; }
+  .hero-in{ padding-bottom:clamp(30px,5.5vh,66px); }  /* ⚠️ 0 YAPMAYIN: lede ile motor şeridini ayıran tek boşluk bu; sıfırlanınca şerit lede'nin üstüne biner */
+  .hf-head{ transform:none; }                 /* sahne yokken aşağı çekmenin anlamı kalmadı */
+  /* ⚠️ LEDE'NİN KONUMU SAHNEYE BAĞLIYDI: 07-28'de manzaradaki SIRT ÇİZGİSİNİN altına
+     denk gelsin diye 64px margin + translateY verilmişti (çizgi harflerin ortasından
+     geçiyordu). Sahne gidince bu ofsetler lede'yi motor şeridinin ÜSTÜNE bindiriyor.
+     Normal bir boşluğa çekildi; sıralama (CTA üstte, lede altta) korunuyor. */
+  .hf-side p{ margin-top:20px; transform:none; }
+  .hf-side{ margin-top:clamp(10px,1.6vh,18px); }
+
+  /* — renk çevirimi — */
+  .hero h1{ color:#241a12; text-shadow:none; }
+  .hero h1 .g{ color:#bf4d24; }
+  .hero h1::after{ background:#241a12; }
+  .hf-side p{ color:#4a4038; text-shadow:none; }
+  .hero-cta .hb-primary{ background:#241a12; color:#fdf8f2;
+    box-shadow:0 14px 30px rgba(64,38,20,.24); }
+  .hero-cta .hb-primary:hover{ background:#33251a; }
+  .hero-strip{ border-top:1px solid #ece4da; padding-top:20px; }
+  .hero-strip .cap{ color:#93826f; }
+  .hero-strip .lg{ color:#4a4038; }
+  .hero-strip .lg:hover{ color:#241a12; text-shadow:none; }
+  .hero-strip .lg:hover .dot svg{ filter:none; }
+  .hero-strip .how{ color:#bf4d24; }
+
   /* NAV — 07-26 kullanıcı "en üstte hâlâ gözükmüyor navigasyon çubuğu": SAYDAM NAV TAMAMEN KALDIRILDI.
      Clay levhası artık scroll'un HER noktasında görünür (sayfa tepesi dâhil); .nav.scrolled yalnız gölgeyi
      derinleştiriyor (temel kural, satır ~73). Kaldırılanlar: .nav:not(.scrolled) saydam zemin + koyu-metin
@@ -2084,8 +2133,10 @@
        BURADAN SİLİNDİ — landing.js referansları guard'lı, git geçmişinde duruyor. -->
   <section class="hero" data-scrub data-p-final="0">
     <div class="hero-stage">
-    <video class="hero-film" id="heroFilm" src="/img/hero-clay-scrub.mp4" muted playsinline preload="metadata" poster="/img/hero-clay.webp" tabindex="-1" aria-hidden="true"></video>
-    <div class="hero-veil" aria-hidden="true"></div>
+    <!-- 07-30 "sen sadece arkaplanı kaldır": scrub videosu (hero-clay-scrub.mp4, 4,5MB) ve
+         okunurluk perdesi (.hero-veil) SÖKÜLDÜ. Sahne gitti, hero artık sayfanın kremi üzerinde
+         yalnız söz + CTA + motor şeridi. Dosyalar diskte duruyor; geri istenirse bu iki satır
+         ve aşağıdaki "ARKA PLAN KALDIRILDI" bloğu geri alınır. -->
     <div class="hero-copy-wrap">
     <div class="hero-in">
       <div class="hf-grid">

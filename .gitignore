@@ -82,3 +82,8 @@ brain/
 public/img/*-4k.mp4
 public/img/*-4k-upscaled.mp4
 public/img/*-master.mp4
+
+# Gecici onizleme dosyalari (hero video A/B secimi) — repoya girmesin
+public/_onizleme-*.mp4
+public/_video-secim.html
+public/_hero-vercel.html
