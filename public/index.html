@@ -1274,9 +1274,14 @@
      ══════════════════════════════════════════════════════════════════════════ */
   footer.ft{ background:none; padding-top:0; margin-top:clamp(60px,9vh,110px); overflow:visible; }
   footer.ft::before{ display:none; }
-  .ft .wrap{ background:none; border-radius:0; box-shadow:none;
-    border-top:1px solid var(--w-line,#ece4da);
-    padding:clamp(40px,4.2vw,58px) 24px 40px; max-width:1140px; }
+  /* ⚠️ .ft .wrap'e DOKUNULMUYOR — kullanıcı "footer dizaynı yine de böyle olsun":
+     krem KART (yüzey #f4f1ea + üst köşeler 34px + üst gölge) KALIYOR. Bir tur
+     düzleştirilip tek üst çizgiye indirilmişti, GERİ ALINDI. Kart sahne olmadan da
+     çalışıyor: yüzeyi (#f4f1ea) sayfa kreminden (#f9f5ee) bir tık koyu, üstteki
+     gölge de kenarı tanımlıyor → yüzen panel hissi sahneye bağlı değildi.
+     ⚠️ `overflow:visible` ŞART (üstteki footer.ft kuralında): orijinal `overflow:hidden`
+     kartın üst gölgesini kırpıyordu — sahne varken sorun değildi (gölge sahnenin
+     içinde kalıyordu), sahne gidince kırpma görünür hâle geldi. */
   .ft-bottom{ display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap;
     margin-top:clamp(40px,6vw,72px); padding-top:24px; border-top:1px solid rgba(20,10,30,.10); }
   .ft-brand{ display:inline-flex; align-items:center; text-decoration:none; }
