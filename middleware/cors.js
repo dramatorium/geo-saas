@@ -7,7 +7,7 @@
  * okumaları bloklar (mevcut davranış birebir korunur, `*` AÇILMAZ).
  *
  * İleride AYRI bir frontend/origin eklersen `CORS_ALLOWED_ORIGINS` env'ine
- * (virgülle ayrılmış tam origin'ler, örn. "https://app.ogrehub.com") ekle →
+ * (virgülle ayrılmış tam origin'ler, örn. "https://app.okamihub.com") ekle →
  * yalnız o origin'lere izin verilir (origin'i yansıtır, `*` kullanmaz).
  *
  * Not: API kimlik doğrulaması Bearer JWT + x-edge-key başlıklarıyla → cookie YOK,

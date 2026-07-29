@@ -80,7 +80,7 @@ const SCHEMA = {
   },
   // CORS allowlist (virgülle ayrılmış tam origin'ler). BOŞ (varsayılan) = cross-origin
   // YOK (same-origin servis; mevcut davranış). Ayrı frontend eklenince doldur, örn:
-  // "https://app.ogrehub.com,https://panel.ogrehub.com".
+  // "https://app.okamihub.com,https://panel.okamihub.com".
   CORS_ALLOWED_ORIGINS: {
     type: 'string',
     required: false,

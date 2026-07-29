@@ -1,9 +1,29 @@
-# api.DOMAIN.com'u kendi alt-alan adınla değiştir (örn. api.geosaas.com.tr).
-# Caddy Let's Encrypt ile HTTPS'i OTOMATİK alır — DNS bu sunucuyu göstermeli.
-# Bu tek host hem paneli (/dashboard ve diğer temiz rotalar) hem JSON API'yi hem edge endpoint'leri sunar;
-# WP eklentilerinin "API Adresi" alanı = https://api.DOMAIN.com
+# Okami — HTTPS/reverse proxy.
+# Caddy Let's Encrypt ile sertifikayı OTOMATİK alır — DNS bu sunucuyu göstermeli.
+# Tek app (api:3000) hem landing'i, hem paneli (/app.html), hem JSON API'yi, hem edge endpoint'leri sunar.
+#
+# 2026-07-29 domain geçişi: api.ogrehub.com -> www.okamihub.com.
+#   www.okamihub.com  = ASIL adres (kullanıcıya gösterilen her yer buraya bakar)
+#   okamihub.com      = www'ya 301
+#   api.ogrehub.com   = ESKİ adres, GEÇİCİ. Müşteri WP eklentilerinin "API Adresi" ayarı ve
+#                       e-postayla gönderilmiş /r/<token> rapor linkleri hâlâ buraya geliyor.
+#                       Redirect DEĞİL gerçek proxy — edge beacon'ları POST atıyor, 301 gövdeyi düşürebilir.
+#                       Müşteriler taşınınca bu blok SİLİNECEK (geçiş planı Adım 6).
 
-api.DOMAIN.com {
+{
+	email kadirhanaydin15@gmail.com
+}
+
+www.okamihub.com {
+	encode gzip
+	reverse_proxy api:3000
+}
+
+okamihub.com {
+	redir https://www.okamihub.com{uri} permanent
+}
+
+api.ogrehub.com {
 	encode gzip
 	reverse_proxy api:3000
 }

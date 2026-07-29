@@ -99,7 +99,7 @@ test('createAuditLeadReport (D1): saatlik anonim cap aşılınca null (abuse kor
 test('renderHealthReportHtml (#8): leadMagnet → GEO hazırlık + kayıt CTA, citation bölümü yok', () => {
   const html = renderHealthReportHtml(
     buildAuditLeadSnapshot({ url: 'https://z.com', company: 'Z', geo: { globalScore: 80, grade: 'B' }, seo: { score: 70, grade: 'good', summary: {} } }),
-    { appUrl: 'https://api.ogrehub.com' },
+    { appUrl: 'https://www.okamihub.com' },
   );
   assert.match(html, /GEO hazırlık skoru/);
   assert.match(html, /Ücretsiz GEO ölçümü başlat/);
@@ -117,7 +117,7 @@ test('renderHealthReportHtml: branded, login\'siz, print-dostu; veri yoksa böl�
     goals: [{ title: 'İlk tarama', status: 'done', detail: 'tamam' }],
     goalProgress: { done: 1, total: 5 },
     generatedAt: '2026-06-14T00:00:00Z',
-  }, { brand: 'Okami', appUrl: 'https://api.ogrehub.com' });
+  }, { brand: 'Okami', appUrl: 'https://www.okamihub.com' });
 
   assert.match(html, /Test Firma/);
   assert.match(html, /GEO \+ SEO Sağlık Raporu/);

@@ -137,19 +137,19 @@ test('pilot dayNumber is at least 1', () => {
 
 test('email renders Turkish subject + HTML with the directive and goals', () => {
   const report = buildPilotReport({ tenant, metricsAsc: [baselineMetric, currentMetric], coaching, avgCompetitorScore: 30, clientGap: 10 });
-  const email = renderPilotReportEmail(report, { appUrl: 'https://api.ogrehub.com', tenantId: 'tp1' });
+  const email = renderPilotReportEmail(report, { appUrl: 'https://www.okamihub.com', tenantId: 'tp1' });
   assert.match(email.subject, /Pilot Rapor/);
   assert.match(email.subject, /Karanfil/);
   assert.match(email.html, /Şu 3 içeriği ekle/);
   assert.match(email.html, /İlk 7 gün hedefleri/);
   assert.match(email.html, /Aksiyon 1/);
-  assert.match(email.html, /api\.ogrehub\.com\/tenant\/tp1/);
+  assert.match(email.html, /www\.okamihub\.com\/tenant\/tp1/);
   assert.ok(email.text.includes('BAŞARI METRİKLERİ'));
 });
 
 test('email (C3): sharedUrl verilince müşteriyle paylaşılabilir link basar; yoksa basmaz', () => {
   const report = buildPilotReport({ tenant, metricsAsc: [baselineMetric, currentMetric], coaching });
-  const withLink = renderPilotReportEmail(report, { appUrl: 'https://x', tenantId: 't', sharedUrl: 'https://api.ogrehub.com/r/abc123' });
+  const withLink = renderPilotReportEmail(report, { appUrl: 'https://x', tenantId: 't', sharedUrl: 'https://www.okamihub.com/r/abc123' });
   assert.match(withLink.html, /Müşteriyle paylaşılabilir rapor/);
   assert.match(withLink.html, /r\/abc123/);
   const noLink = renderPilotReportEmail(report, { appUrl: 'https://x', tenantId: 't' });

@@ -10,7 +10,7 @@ set -uo pipefail
 
 VPS="${GEO_VPS:-root@187.124.176.114}"
 DIR="/opt/geo-saas"
-API="${GEO_API:-https://api.ogrehub.com}"
+API="${GEO_API:-https://www.okamihub.com}"
 ARCHIVE="/tmp/geo-deploy.tar.gz"
 
 if [ -n "$(git status --porcelain)" ]; then

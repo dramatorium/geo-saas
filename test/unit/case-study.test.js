@@ -38,7 +38,7 @@ test('buildCaseStudyData: VERIFIED değilse null (uydurma vaka yok)', () => {
 });
 
 test('renderCaseStudyHtml: marka + önce/sonra + anlamlılık içerir', () => {
-  const html = renderCaseStudyHtml(buildCaseStudyData(tenant, verifiedRun), { appUrl: 'https://api.ogrehub.com' });
+  const html = renderCaseStudyHtml(buildCaseStudyData(tenant, verifiedRun), { appUrl: 'https://www.okamihub.com' });
   assert.match(html, /Acme Çiçek/);
   assert.match(html, /%10/);
   assert.match(html, /%50/);

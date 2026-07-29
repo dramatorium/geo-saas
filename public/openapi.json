@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "contact": { "email": "info@ogreweb.com" }
   },
-  "servers": [{ "url": "https://api.ogrehub.com" }],
+  "servers": [{ "url": "https://www.okamihub.com" }],
   "paths": {
     "/api/audit": {
       "post": {

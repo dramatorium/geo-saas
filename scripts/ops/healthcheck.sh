@@ -10,7 +10,7 @@
 set -euo pipefail
 
 PROJECT_DIR="${GEO_PROJECT_DIR:-/opt/geo-saas}"
-API_URL="${GEO_API:-https://api.ogrehub.com}"
+API_URL="${GEO_API:-https://www.okamihub.com}"
 QUIET=0
 
 if [ "${1:-}" = "--quiet" ]; then

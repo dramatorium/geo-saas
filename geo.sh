@@ -6,7 +6,7 @@ set -uo pipefail
 
 VPS="${GEO_VPS:-root@187.124.176.114}"
 DIR="/opt/geo-saas"
-API="${GEO_API:-https://api.ogrehub.com}"
+API="${GEO_API:-https://www.okamihub.com}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 C_CY='\033[1;36m'; C_GR='\033[1;32m'; C_YE='\033[1;33m'; C_RE='\033[1;31m'; C_DI='\033[2m'; C_OF='\033[0m'

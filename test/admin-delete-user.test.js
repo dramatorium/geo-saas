@@ -57,7 +57,7 @@ test('deleteUser: CLIENT hesabı silinir → 200 + DB\'den kaldırılır', async
 test('deleteUser: kendi hesabını silemez → 400', async () => {
   seedUsers([
     { id: ADMIN_A, email: 'admin@ogreweb.com', role: 'ADMIN' },
-    { id: ADMIN_B, email: 'admin@ogrehub.com', role: 'ADMIN' },
+    { id: ADMIN_B, email: 'admin@okamihub.com', role: 'ADMIN' },
   ]);
 
   const res = makeRes();
@@ -92,14 +92,14 @@ test('deleteUser: son ADMIN silinemez → 400', async () => {
 test('deleteUser: iki ADMIN varken biri silinebilir → 200 (son-admin guard tetiklenmez)', async () => {
   seedUsers([
     { id: ADMIN_A, email: 'admin@ogreweb.com', role: 'ADMIN' },
-    { id: ADMIN_B, email: 'admin@ogrehub.com', role: 'ADMIN' },
+    { id: ADMIN_B, email: 'admin@okamihub.com', role: 'ADMIN' },
   ]);
 
   const res = makeRes();
   await deleteUser({ params: { userId: ADMIN_B }, user: { sub: ADMIN_A } }, res);
 
   assert.equal(res.statusCode, 200);
-  assert.equal(res.body.deleted.email, 'admin@ogrehub.com');
+  assert.equal(res.body.deleted.email, 'admin@okamihub.com');
   assert.equal(await prisma.user.count({ where: { role: 'ADMIN' } }), 1);
   assert.equal((await prisma.user.findUnique({ where: { id: ADMIN_A } })).email, 'admin@ogreweb.com');
 });

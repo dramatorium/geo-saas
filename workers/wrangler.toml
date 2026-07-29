@@ -4,7 +4,7 @@ main = "geo-inject-worker.js"
 compatibility_date = "2026-05-01"
 
 [vars]
-ASSETS_API = "https://api.ogrehub.com"
+ASSETS_API = "https://www.okamihub.com"
 TENANT_ID = "REPLACE_WITH_TENANT_CUID"
 
 # Tenant'a özel edge anahtarını secret olarak ekle:

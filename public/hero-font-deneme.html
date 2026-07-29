@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Hero başlık — font denemesi</title>
+<style>
+  /* GEÇİCİ ÖNİZLEME SAYFASI — canlı landing'e dahil DEĞİL, hiçbir yerden link verilmiyor,
+     noindex. Seçim yapıldıktan sonra bu dosya ve public/fonts/deneme/ silinebilir. */
+  @font-face{font-family:U;src:url(/fonts/urbanist-var-latin.woff2) format('woff2');font-weight:100 900;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:U;src:url(/fonts/urbanist-var-latinext.woff2) format('woff2');font-weight:100 900;unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:Anton;src:url(/fonts/deneme/anton-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:Anton;src:url(/fonts/deneme/anton-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:Oswald;src:url(/fonts/deneme/oswald-latin.woff2) format('woff2');font-weight:700;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:Oswald;src:url(/fonts/deneme/oswald-latin-ext.woff2) format('woff2');font-weight:700;unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:ArchivoBlack;src:url(/fonts/deneme/archivoblack-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:ArchivoBlack;src:url(/fonts/deneme/archivoblack-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:BigShoulders;src:url(/fonts/deneme/bigshoulders-latin.woff2) format('woff2');font-weight:800;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:BigShoulders;src:url(/fonts/deneme/bigshoulders-latin-ext.woff2) format('woff2');font-weight:800;unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:Bebas;src:url(/fonts/deneme/bebas-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:Bebas;src:url(/fonts/deneme/bebas-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:Caveat;src:url(/fonts/caveat-var-latin.woff2) format('woff2');font-weight:400 700;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:Caveat;src:url(/fonts/caveat-var-latinext.woff2) format('woff2');font-weight:400 700;unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:Playfair;src:url(/fonts/deneme/playfair-latin.woff2) format('woff2');font-style:italic;font-weight:700;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:Playfair;src:url(/fonts/deneme/playfair-latin-ext.woff2) format('woff2');font-style:italic;font-weight:700;unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:Instrument;src:url(/fonts/deneme/instrument-latin.woff2) format('woff2');font-style:italic;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:Instrument;src:url(/fonts/deneme/instrument-latin-ext.woff2) format('woff2');font-style:italic;unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:Yellowtail;src:url(/fonts/deneme/yellowtail-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:Yellowtail;src:url(/fonts/deneme/yellowtail-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:Kaushan;src:url(/fonts/deneme/kaushan-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:Kaushan;src:url(/fonts/deneme/kaushan-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1E9F}
+  @font-face{font-family:Newsreader;src:url(/fonts/deneme/newsreader-latin.woff2) format('woff2');font-style:italic;font-weight:500;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+  @font-face{font-family:Newsreader;src:url(/fonts/deneme/newsreader-latin-ext.woff2) format('woff2');font-style:italic;font-weight:500;unicode-range:U+0100-02BA,U+1E00-1E9F}
+
+  *{box-sizing:border-box}
+  body{margin:0;background:#5ec8e8;font-family:U;color:#fff;
+    padding:40px clamp(20px,4vw,64px) 90px;-webkit-font-smoothing:antialiased}
+  .top{max-width:1100px;margin:0 auto 34px;font-size:15px;line-height:1.6;
+    background:rgba(0,0,0,.22);border-radius:14px;padding:16px 20px}
+  .top b{font-weight:700}
+  .row{max-width:1100px;margin:0 auto 40px;padding-bottom:32px;
+    border-bottom:1px solid rgba(255,255,255,.28)}
+  .lab{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;
+    letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.8);margin-bottom:14px}
+  .lab i{font-style:normal;color:rgba(255,255,255,.55)}
+  h1{margin:0 0 12px;line-height:1.02;letter-spacing:-.015em;
+    text-shadow:0 1px 2px rgba(22,54,78,.22),0 3px 10px rgba(22,54,78,.17)}
+  .hw{font-family:Caveat,cursive;font-style:italic;font-weight:450;
+    font-size:1.22em;line-height:1;padding-inline:.05em .16em}
+  .alt{font-size:15px;color:rgba(255,255,255,.85);margin:0}
+
+  /* 1 — şu anki */
+  .f1 h1{font-family:U;font-weight:600;font-size:clamp(34px,5.4vw,74px)}
+  /* 2 — Anton (referansa en yakın: çok kalın + kondens) */
+  .f2 h1{font-family:Anton;font-weight:400;font-size:clamp(38px,6.4vw,88px);letter-spacing:-.005em}
+  .f2 .hw{font-size:1.02em}
+  /* 3 — Oswald 700 (kondens ama daha yumuşak) */
+  .f3 h1{font-family:Oswald;font-weight:700;font-size:clamp(36px,6vw,82px)}
+  .f3 .hw{font-size:1.08em}
+  /* 4 — Archivo Black (çok kalın, normal genişlik) */
+  .f4 h1{font-family:ArchivoBlack;font-weight:400;font-size:clamp(32px,5.1vw,70px);letter-spacing:-.02em}
+  .f4 .hw{font-size:1.1em}
+  /* 5 — Big Shoulders 800 (ultra kondens) */
+  .f5 h1{font-family:BigShoulders;font-weight:800;font-size:clamp(42px,7.2vw,100px)}
+  .f5 .hw{font-size:.92em}
+  /* 6 — Bebas Neue (yalnız büyük harf) */
+  .f6 h1{font-family:Bebas;font-weight:400;font-size:clamp(40px,6.8vw,94px);letter-spacing:.005em}
+  .f6 .hw{font-size:1em}
+
+  /* ── italik adayları (hepsi Anton başlıkla) ──────────────────────────────
+     Her fontun x-yüksekliği farklı; punto ve dikey kayma TEK TEK dengelendi,
+     yoksa kıyas yanıltıcı olur (biri küçük görünür diye elenir). */
+  .i-a .hw{font-family:Caveat,cursive;font-weight:450;font-size:1.02em;transform:translateY(.02em)}
+  .i-b .hw{font-family:Playfair,serif;font-weight:700;font-size:.86em;letter-spacing:-.01em}
+  .i-c .hw{font-family:Instrument,serif;font-weight:400;font-size:.94em;letter-spacing:-.01em}
+  .i-d .hw{font-family:Yellowtail,cursive;font-weight:400;font-size:1.02em;font-style:normal}
+  .i-e .hw{font-family:Kaushan,cursive;font-weight:400;font-size:.9em;font-style:normal}
+  .i-f .hw{font-family:Newsreader,serif;font-weight:500;font-size:.9em}
+  .i-a .hw,.i-b .hw,.i-c .hw,.i-d .hw,.i-e .hw,.i-f .hw{display:inline-block}
+</style></head>
+<body>
+
+<div class="top">
+  <b>Hero başlık — font adayları.</b> Hepsi <b>OFL</b> (ticari kullanım serbest) ve Türkçe diakritikleri var.
+  Her satırda önce <b>BÜYÜK HARF</b> (referanstaki gibi), altında <b>cümle düzeni</b> var — ikisini de görüp seç.<br>
+  Beğendiğinin <b>numarasını</b> söyle, landing'e onu uygularım. Bu sayfa geçici; seçimden sonra silinir.
+</div>
+
+<section class="row f1">
+  <div class="lab">1 · Urbanist 600 <i>— şu anki</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+  <h1 style="font-size:.62em">Her yerde <em class="hw">görünür</em> ol, rakamlarla.</h1>
+</section>
+
+<section class="row f2">
+  <div class="lab">2 · Anton <i>— referansa en yakın: çok kalın + kondens</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+  <h1 style="font-size:.62em">Her yerde <em class="hw">görünür</em> ol, rakamlarla.</h1>
+</section>
+
+<section class="row f3">
+  <div class="lab">3 · Oswald 700 <i>— kondens, biraz daha yumuşak</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+  <h1 style="font-size:.62em">Her yerde <em class="hw">görünür</em> ol, rakamlarla.</h1>
+</section>
+
+<section class="row f4">
+  <div class="lab">4 · Archivo Black <i>— çok kalın ama normal genişlik</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+  <h1 style="font-size:.62em">Her yerde <em class="hw">görünür</em> ol, rakamlarla.</h1>
+</section>
+
+<section class="row f5">
+  <div class="lab">5 · Big Shoulders 800 <i>— ultra kondens, en dar</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+  <h1 style="font-size:.62em">Her yerde <em class="hw">görünür</em> ol, rakamlarla.</h1>
+</section>
+
+<section class="row f6">
+  <div class="lab">6 · Bebas Neue <i>— yalnız büyük harf (küçük harf yok)</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+  <p class="alt">Bebas'ta küçük harf yok — cümle düzeni mümkün değil, hep büyük harf.</p>
+</section>
+
+<div class="top" style="margin-top:60px">
+  <b>İkinci seçim: "görünür" kelimesinin italiği.</b> Aşağıdaki hepsi <b>Anton</b> başlıkla eşleştirildi
+  (referansa en yakın olan o). Mesele şu: Caveat gündelik <b>keçeli kalem</b> yazısı — ağır kondens bir
+  grotesk'in yanında çelişiyor. Editoryal serif italikler ve fırça yazıları daha uyumlu duruyor.<br>
+  Buradan da bir <b>harf</b> seç (A–E), başlık numarasıyla birlikte söyle.
+</div>
+
+<section class="row f2 i-a">
+  <div class="lab">A · Caveat <i>— şu anki (keçeli kalem)</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+</section>
+
+<section class="row f2 i-b">
+  <div class="lab">B · Playfair Display Italic 700 <i>— yüksek kontrastlı editoryal serif</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+</section>
+
+<section class="row f2 i-c">
+  <div class="lab">C · Instrument Serif Italic <i>— ince, modern editoryal</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+</section>
+
+<section class="row f2 i-d">
+  <div class="lab">D · Yellowtail <i>— bağlı fırça yazısı</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+</section>
+
+<section class="row f2 i-e">
+  <div class="lab">E · Kaushan Script <i>— eğik fırça, daha sert</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+</section>
+
+<section class="row f2 i-f">
+  <div class="lab">F · Newsreader Italic <i>— sakin serif, en az gösterişli</i></div>
+  <h1>HER YERDE <em class="hw">görünür</em> OL, RAKAMLARLA.</h1>
+</section>
+
+</body></html>

@@ -12,7 +12,7 @@ set -uo pipefail
 
 SRC="${1:-$PWD}"                       # runner checkout (GITHUB_WORKSPACE)
 DIR="${GEO_DIR:-/opt/geo-saas}"
-API="${GEO_API:-https://api.ogrehub.com}"
+API="${GEO_API:-https://www.okamihub.com}"
 PREV="$DIR/../geo-saas-prev"
 RSYNC_EXCLUDES=(--exclude='.env' --exclude='Caddyfile' --exclude='.git' --exclude='backups' --exclude='node_modules')
 

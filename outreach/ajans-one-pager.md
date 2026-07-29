@@ -53,7 +53,7 @@ görünürlük kaybediyor.
 **Risksiz başlayalım**
 **1 müşteriniz için ücretsiz GEO sağlık raporu** çıkaralım — 15 dakikalık görüşmede
 üzerinden geçelim.
-📧 [info@ogreweb.com]  ·  🌐 [ogrehub.com]  ·  [LinkedIn / telefon]
+📧 [info@ogreweb.com]  ·  🌐 [okamihub.com]  ·  [LinkedIn / telefon]
 
 ---
 
@@ -75,7 +75,7 @@ basıyor ve önce/sonra artışı kanıtlıyoruz** — Türkçe-öncelikli ve wh
 İlgilenirseniz **1 müşteriniz için ücretsiz bir GEO sağlık raporu** çıkarayım;
 15 dakikada üzerinden geçelim. Bu hafta uygun bir vaktiniz olur mu?
 
-[İmza · OgreWeb · ogrehub.com]
+[İmza · OgreWeb · okamihub.com]
 
 ### B2) LinkedIn / DM (daha kısa)
 Merhaba [İsim] — [Ajans] için: aramalar AI cevaplarına kayıyor, klasik SEO bunu
@@ -90,7 +90,7 @@ raporu çıkarayım mı?
 ---
 
 ## C) KULLANIM NOTLARI
-- **Marka:** `OgreWeb` / `ogrehub.com` / `info@ogreweb.com` yer tutucularını teyit et
+- **Marka:** `OgreWeb` / `okamihub.com` / `info@ogreweb.com` yer tutucularını teyit et
   veya değiştir; logoyu ekle.
 - **Kanıt bloğu (A → "Kanıt"):** ~21 Haz self-pilot verdict'i POZİTİFSE rakamı +
   #13 paylaşılabilir rapor linkini koy. **Düz/negatifse** outreach'i ertele, mesajı

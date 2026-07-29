@@ -23,7 +23,7 @@ function mock(method = 'GET', origin) {
   return { req, res, next, headers, get statusCode() { return statusCode; }, get ended() { return ended; }, get nextCalled() { return nextCalled; } };
 }
 
-const APP = 'https://app.ogrehub.com';
+const APP = 'https://app.okamihub.com';
 
 test('parseAllowedOrigins: virgül/boşluk ayrıştırır, boşları atar', () => {
   assert.deepEqual(parseAllowedOrigins('https://a.com, https://b.com ,,'), ['https://a.com', 'https://b.com']);

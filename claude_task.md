@@ -29,7 +29,7 @@ Kullanıcı bu oturumda yapılan **v2 panel + landing tasarımını BEĞENMEDİ*
 İşletmeyi AI motorlarında (ChatGPT/Gemini/Perplexity/**Google AI Overviews**/**Copilot**)
 "alıntılanabilir" yapar: JSON-LD + llms.txt üretir → sunucu tarafında basar (WP
 eklentisi / Cloudflare Worker / edge API) → AI atıf oranını ölçer → otonom yeniden
-optimize eder. **Canlı:** https://api.ogrehub.com/app.html
+optimize eder. **Canlı:** https://www.okamihub.com/app.html
 
 **Kullanıcı:** kadirhanaydin15@gmail.com. **Ekip BÜYÜYOR — artık 2 kişi değil**
 (2026-06-13 kullanıcı belirtti; önerileri "küçük ekip" diye kısıtlama). **Tez:**
@@ -109,7 +109,7 @@ onboarding sihirbazı zaten vardı; E4 redundant → dürüstçe atlandı. **Tem
 > Detay CONTEXT.md'de. **Test: 455 → 532, hepsi yeşil.**
 
 **Admin & hesap yönetimi:**
-- **Admin kullanıcı silme** (`11956de`): `DELETE /api/admin/users/:userId` + panelde "Sil" butonu. Guardrail: kendini silemez, son ADMIN silinemez. → Prod'da ikinci admin (`admin@ogrehub.com`) SİLİNDİ; **tek admin `admin@ogreweb.com`** kaldı.
+- **Admin kullanıcı silme** (`11956de`): `DELETE /api/admin/users/:userId` + panelde "Sil" butonu. Guardrail: kendini silemez, son ADMIN silinemez. → Prod'da ikinci admin (`admin@okamihub.com`) SİLİNDİ; **tek admin `admin@ogreweb.com`** kaldı.
 - **Self-servis hesap silme (#16, KVKK, `66cc58e`):** `DELETE /api/auth/me` — parola re-auth + son-ADMIN guard; tek kullanıcıysa workspace + tüm tenant verisi silinir (Tenant.workspace SetNull → tenant'lar açıkça silinir; sonra workspace cascade), paylaşılan workspace'te yalnız kullanıcı. Dashboard'da "Hesabı sil" tehlikeli-bölgesi.
 
 **Güvenlik sertleştirme turu (#1–#5 + CORS + Node24, `7dd8b28`/`2d5d831`/`dc1970a`/`02f23fa`/`f0416e9`):**
@@ -473,7 +473,7 @@ Kullanıcı: **"sadece frontend'i bitirmemiz lazım."** → Yorum: ekranlar zate
 5. **★ ENDPOINT MOUNT prefiksleri:** `tenantsRouter` `/api/tenants`'a · auth `/api/auth` · dashboard `/api/dashboard` — AMA insights/billing/gsc/edge `/api/v1/*`. Yanlış prefix=sessiz 404 (`/api/v1/tenants/:id/scan` yazdım→404'tü, `/api/tenants/:id/scan`'a düzeltildi). `server.js:139-148` doğru kaynak.
 6. **Prototip backend'siz formlar + statik sahte veri içeriyordu:** ad/kullanıcı-adı/e-posta/bio/bildirim/white-label/yıllık-plan/sahte-kart/142-kota + topbar-çipi + motorlar timeline/SoV/Sinyaller/heatgrid + KPI sparkline/delta = hepsi sahte/statikti → gerçek veriye bağlandı VEYA dürüstçe gizlendi/not. Backend-yok olanlar "yakında" notu (kaydediyormuş gibi yapma).
 7. **Citation verisi HAFTALIK tarama temelli** → günlük granülarite yok. Dönem-toggle "Günlük" citation için anlamsız → overview toggle'ından kaldırıldı (Haftalık/Aylık). Trafik `?days` destekler → görünürlük toggle'ı Günlük'ü korur. KPI Aylık=ay-içi-tarama toplamı; az tarama→sparkline düz+delta gizli (sahte değil, geçmiş yok).
-8. **DEPLOY KUYRUĞU:** `concurrency: cancel-in-progress:false` → deploylar SIRALI, her biri ~4-5dk. Hızlı push'lar birikir → kullanıcı deploy bitmeden test eder ("deploy olmadı"). **DERS: push sonrası `gh run watch <id> --exit-status` ile canlıyı DOĞRULA, sonra kullanıcıya "test et" de.** Canlı teyit: `curl -sI https://api.ogrehub.com/app.js | grep content-length` == `wc -c public/app.js` (byte-birebir). app.js cache=`max-age=0` (revalidate; cache sorun değil, ama ⌘⇧R gerek).
+8. **DEPLOY KUYRUĞU:** `concurrency: cancel-in-progress:false` → deploylar SIRALI, her biri ~4-5dk. Hızlı push'lar birikir → kullanıcı deploy bitmeden test eder ("deploy olmadı"). **DERS: push sonrası `gh run watch <id> --exit-status` ile canlıyı DOĞRULA, sonra kullanıcıya "test et" de.** Canlı teyit: `curl -sI https://www.okamihub.com/app.js | grep content-length` == `wc -c public/app.js` (byte-birebir). app.js cache=`max-age=0` (revalidate; cache sorun değil, ama ⌘⇧R gerek).
 
 ### 17.5 KALAN MİNÖR (panel işlevsel TAM; bunlar opsiyonel)
 - ✅ **ÇÖZÜLDÜ (2026-06-29):** setup per-kanal kurulum-kodu switch'i. "Kurulum Kodu" kartı SABİT Cloudflare snippet'i gösteriyordu; chan-card seçimi yalnız görsel `.sel` yapıyordu. Fix: yeni `renderSetupCode(card,channel,tenant)` + `bindSetup` chan-card'lara `data-channel`(wordpress/cloudflare/manual sıra) + `onclick`→`installSnippet(channel,tenant,null)` ile kart günceller (başlık + kod + kopyala). Delegation (7392 `.sel` toggle) dokunulmadı; anahtar güvenli placeholder (gerçek anahtar ayrı "Bağlantı Bilgileri" kartında). 818 test yeşil. ⚠️ canlı tıklama-doğrulaması kullanıcıda (lokalde auth yok).

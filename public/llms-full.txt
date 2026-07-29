@@ -16,10 +16,10 @@
 - Rakip karşılaştırması, SERP sıralaması, teknik SEO taraması, GSC sinyalleri.
 
 ## Araç erişimi (agentic / Web 4.0)
-- MCP sunucusu: https://api.ogrehub.com/mcp (araç: `geo_audit`).
-- OpenAPI: https://api.ogrehub.com/openapi.json
-- Ücretsiz tarama API'si: POST https://api.ogrehub.com/api/audit  (gövde: {"websiteUrl":"..."})
-- Plugin manifesti: https://api.ogrehub.com/.well-known/ai-plugin.json
+- MCP sunucusu: https://www.okamihub.com/mcp (araç: `geo_audit`).
+- OpenAPI: https://www.okamihub.com/openapi.json
+- Ücretsiz tarama API'si: POST https://www.okamihub.com/api/audit  (gövde: {"websiteUrl":"..."})
+- Plugin manifesti: https://www.okamihub.com/.well-known/ai-plugin.json
 
 ## Planlar
 - Ücretsiz: hesapsız teknik hazırlık taraması; ücretsiz hesapla gerçek AI görünürlük ölçümü.
@@ -31,4 +31,4 @@ Uydurma içerik üretmez; yalnız sitenin gerçek verisinden grounded yapısal v
 
 ## İletişim
 - E-posta: info@ogreweb.com
-- Web: https://api.ogrehub.com/
+- Web: https://www.okamihub.com/

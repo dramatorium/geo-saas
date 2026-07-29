@@ -61,7 +61,7 @@ jobs:
 
       - name: Deploy on the VPS (local rsync + build + health + rollback)
         env:
-          GEO_API: ${{ vars.DEPLOY_API || 'https://api.ogrehub.com' }}
+          GEO_API: ${{ vars.DEPLOY_API || 'https://www.okamihub.com' }}
         run: |
           chmod +x scripts/ops/deploy-local.sh
           scripts/ops/deploy-local.sh "$GITHUB_WORKSPACE"
