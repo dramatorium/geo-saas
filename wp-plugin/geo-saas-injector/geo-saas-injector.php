@@ -2,7 +2,7 @@
  /**
   * Plugin Name: Okami Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. Okami hesabınıza bağlanır.
- * Version:     1.12.0
+ * Version:     1.13.0
  * Author:      Okami
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -113,7 +113,7 @@ function geo_saas_purge_page_cache() {
 /** Ayarları (varsayılanlarla) getirir. */
 function geo_saas_get_settings() {
     return wp_parse_args(get_option(GEO_SAAS_OPTION, array()), array(
-        'api_base'    => 'https://api.geosaas.io',
+        'api_base'    => 'https://www.okamihub.com',
         'tenant_id'   => '',
         'api_key'     => '',
         'enabled'     => '0',
@@ -1183,7 +1183,7 @@ function geo_saas_settings_page() {
                 </tr>
                 <tr>
                     <th scope="row"><label for="api_base">API Adresi</label></th>
-                    <td><input type="url" name="api_base" id="api_base" class="regular-text" value="<?php echo esc_attr($s['api_base']); ?>" placeholder="https://api.geosaas.io"></td>
+                    <td><input type="url" name="api_base" id="api_base" class="regular-text" value="<?php echo esc_attr($s['api_base']); ?>" placeholder="https://www.okamihub.com"></td>
                 </tr>
                 <tr>
                     <th scope="row"><label for="tenant_id">Tenant ID</label></th>
