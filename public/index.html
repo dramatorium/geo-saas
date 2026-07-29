@@ -746,21 +746,17 @@
      koyu dikdörtgen koymuyoruz — öyle yapılsa laptopun ekran kavisi/ışığı ölürdü. */
   .sc-lap{ position:relative; width:100%; container-type:inline-size; }
   .sc-lap img{ display:block; width:100%; height:auto;
-    filter:hue-rotate(118deg) saturate(.82) drop-shadow(0 24px 16px rgba(64,38,20,.30)); }
-  /* ★ 07-28 "laptopları da yeşil yap" → ŞEFFAF KESİM (`obj-clay-laptop-cut.webp`) ZORUNLU oldu.
-     Kesim bir tur önce (gölge şikâyetinde) geri alınmıştı; yeşil isteği onu geri getirdi çünkü
-     ZEMİNLİ render'la yeşil MÜMKÜN DEĞİL: filtre görselin kendi kremini de kaydırıyor ve laptopun
-     çevresinde nane rengi bir dikdörtgen bırakıyor. `mix-blend-mode:multiply` denendi, YETMEDİ
-     (karede hâlâ görünüyordu). Kesimde ortada zemin olmadığı için filtre yalnız laptopu boyuyor.
-     ⚠️ Filtre `.sc-lap`'e DEĞİL bu `img`'e verilir — sahneye verilseydi üstündeki kod bloğunun
-     sözdizimi renkleri de kayardı (mor anahtar başka tona döner).
-     ⚠️ SIRA: hue-rotate ÖNCE, drop-shadow SONRA — ters sırada sıcak kahve gölge de yeşile döner.
+    filter:drop-shadow(0 24px 16px rgba(64,38,20,.30)); }
+  /* ★ 07-29 "bunun rengini kiremit yap" → laptoplar TERRAKOTA. `hue-rotate(118deg) saturate(.82)`
+     kaldırıldı; kaynak render (`obj-clay-laptop-cut.webp`) ZATEN terrakota, filtre onu yeşile
+     çeviriyordu. Sayfadaki diğer kil objelerle (balon/büyüteç/fiş) aynı aileye döndü.
+     ⚠️ Şeffaf KESİM sürümü KALIYOR — zeminli render'a dönülürse laptopun çevresinde krem
+     dikdörtgen kalır (kart zemini #f4ede3 ile tam örtüşmüyor, vinyet yüzünden). Kesimle giden
+     temas gölgesi `drop-shadow` ile taklit ediliyor.
+     ⚠️ Ton kaydırma tekrar istenirse filtre `.sc-lap`'e DEĞİL bu `img`'e verilmeli — sahneye
+     verilirse üstündeki kod bloğunun sözdizimi renkleri de kayar (mor anahtar başka tona döner).
+     ⚠️ SIRA: hue-rotate ÖNCE, drop-shadow SONRA — ters sırada sıcak kahve gölge de ton değiştirir.
      ⚠️ Kırpma orijinaliyle birebir aynı, ekran yüzdeleri (%11.33/%13.24/%56.67/%63.94) geçerli. */
-  /* ⚠️ 07-28: laptoplar bir tur YEŞİLE çevrildi, aynı gün "renk konusunu geri al, logo dışında" →
-     terrakotaya döndü; `hue-rotate` + `mix-blend-mode:multiply` kaldırıldı (multiply, filtrenin
-     görselin kendi kremini de kaydırmasını telafi ediyordu — filtre gidince gereksiz).
-     ⚠️ Not: ton kaydırma tekrar istenirse filtre `.sc-lap`'e DEĞİL bu `img`'e verilmeli; sahneye
-     verilirse üstündeki kod bloğunun sözdizimi renkleri de kayar. */
   .sc-lap .sc-code{ position:absolute; left:11.33%; top:13.24%; width:56.67%; height:63.94%;
     margin:0; max-width:none; padding:3.4% 4%; background:transparent; border-radius:0;
     overflow:hidden; font-size:1.95cqw; line-height:1.48; }
