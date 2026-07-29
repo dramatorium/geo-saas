@@ -1981,12 +1981,15 @@
 
   /* — renk çevirimi — */
   .hero h1{ color:#241a12; text-shadow:none; }
-  .hero h1 .g{ color:#bf4d24; }
+  /* ★ 07-30 RENK TAKASI (kullanıcı: başlığın son satırı "bu siyah", CTA "bu kiremit rengi olsun").
+     Vurgu artık TİPOGRAFİDE değil EYLEMDE: başlık tek renk mürekkep, dikkati çeken tek sıcak
+     yüzey CTA. Kontrast ölçüldü: #bf4d24 üzerine beyaz = 4.87:1 (AA normal metin eşiği 4.5). */
+  .hero h1 .g{ color:#241a12; }
   .hero h1::after{ background:#241a12; }
   .hf-side p{ color:#4a4038; text-shadow:none; }
-  .hero-cta .hb-primary{ background:#241a12; color:#fdf8f2;
-    box-shadow:0 14px 30px rgba(64,38,20,.24); }
-  .hero-cta .hb-primary:hover{ background:#33251a; }
+  .hero-cta .hb-primary{ background:#bf4d24; color:#fff;
+    box-shadow:0 14px 30px rgba(191,77,36,.30); }
+  .hero-cta .hb-primary:hover{ background:#a63f1c; }
   .hero-strip{ border-top:1px solid #ece4da; padding-top:20px; }
   .hero-strip .cap{ color:#93826f; }
   .hero-strip .lg{ color:#4a4038; }
