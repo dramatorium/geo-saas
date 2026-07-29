@@ -349,89 +349,6 @@
     background:#e5e5e5; box-shadow:0 24px 60px -28px rgba(0,0,0,.28), 0 2px 8px rgba(0,0,0,.05); }
   .hero-proof video{ width:100%; height:100%; object-fit:cover; object-position:center; display:block; }
 
-  /* ★★ 07-29 ÇARK KARUSELİ — kaynak: spencergabor.work "Featured Work" (kullanıcı doğrudan gösterdi).
-     ⚠️ İLK DENEMEM YANLIŞTI: sabit bir yelpaze yapmıştım ("kanat kartlar"), kullanıcı "öyle değil" dedi.
-     Referansı canlı inceleyince mekanizma çıktı: slaytlar BÜYÜK BİR DAİRENİN ÜSTÜNDE duruyor
-     (`.carousel.curve` → her slayta `--slide-idx` + hesaplanmış `rotate`); ölçtüğüm değerler
-     0° / ±14.88° / ±29.76° / -44.64° — yani **sabit açı adımı**. Tepedeki slayt dik ve ortada,
-     komşular adım adım eğilip yayı takip ederek AŞAĞI ve DIŞA kayıyor. Yelpazede kartlar hep aynı
-     yerde durur; çarkta ise dönerek merkezden geçerler — fark bu.
-     UYGULAMA: `transform-origin` kartın ÇOK ALTINDA bir nokta (--hw-r); tek bir `rotate()` hem
-     konumu hem eğimi birlikte veriyor, ayrı translate gerekmiyor. Referanstaki geometrinin aynısı.
-     ⚠️ --hw-r BÜYÜK OLMALI (yarıçap): küçülürse kartlar dik bir tepeden aşağı düşer gibi olur,
-     yay yumuşaklığı kaybolur. Adım açısı da 15°'i geçmesin, komşular okunmaz hâle gelir.
-     ⚠️ VİDEO hâlâ slaytlardan biri ve BAŞLANGIÇTA MERKEZDE — "videoyu kaldırma" şartı duruyor.
-     Hareket azaltılmışsa çark hiç dönmez, video merkezde kalır (07-12 kararı; önizleme ?anim=1). */
-  /* ⚠️ İKİ SAYI BİRLİKTE ÇALIŞIR, tek başına oynatma:
-     · --hw-r YARIÇAP, kart YÜKSEKLİĞİNİN yüzdesi (transform-origin 50% var(--hw-r)). 970% ≈ 6180px.
-     · --hw-step komşunun EĞİM açısı; yatay kayma = R·sin(step), düşme = R·(1−cos step).
-     İlk deneme 290%/13° idi ve BOZUKTU: yarıçap küçük olunca komşular yatayda yeterince açılmadan
-     eğiliyor, geniş kartın köşeleri (yarı-genişlik·sin θ ≈ 127px) merkez kartın ÜSTÜNE taşıp motor
-     şeridine giriyordu. Adımı büyütürsen yarıçapı da büyüt (yatay açılma = R·sin θ).
-     ★ 07-29 "aralarında boşluk olsun": 970% kartları BİTİŞİK bırakıyordu — ölçüldü, merkez kartın
-     sağ kenarı 1466, komşununki 1401, yani **65px BİNDİRME** vardı (kullanıcı ekran görüntüsüyle
-     gösterdi). Yarıçap 970% → **1080%**: aynı ölçüm artık **+69px BOŞLUK**. Ara değerler de
-     ölçüldü — 1000%: −28 · 1015%: −10 · 1040%: +20 · 1060%: +45 · 1100%: +93.
-     ⚠️ Yarıçap büyüdükçe komşunun GÖRÜNEN payı azalır (1080%'de 265px, 1100%'de 241px). Boşluğu
-     daha da açmak istersen bu bedeli bil: bir yerden sonra komşular ince şeritlere döner. */
-  .hero-proof .hp-wheel{ position:relative; aspect-ratio:16/9; --hw-step:11deg; --hw-r:1080%; }
-  .hero-proof .hp-slot{ position:absolute; inset:0; margin:0; transform-origin:50% var(--hw-r);
-    transform:rotate(calc(var(--o,0) * var(--hw-step)));
-    transition:transform 1s cubic-bezier(.22,.61,.36,1); will-change:transform; }
-  .hero-proof .hp-slot > *{ position:absolute; inset:0; overflow:hidden;
-    border-radius:clamp(18px,2vw,34px); background:#fff;
-    box-shadow:0 24px 60px -28px rgba(0,0,0,.28), 0 2px 8px rgba(0,0,0,.05); }
-  .hero-proof .hp-slot img, .hero-proof .hp-slot video{ display:block; width:100%; height:100%;
-    object-fit:cover; object-position:left top; }
-  .hero-proof .hp-slot[data-o="0"] video{ object-position:center; }
-  /* Merkez dışındakiler hafif geri çekilir — referansta da ön/arka hissi var, ama soldurma YOK:
-     kartlar tam renkte kalıyor, yalnız gölge/keskinlik merkeze öncelik veriyor. */
-  .hero-proof .hp-slot:not([data-o="0"]) > *{ box-shadow:0 16px 40px -22px rgba(0,0,0,.24); }
-  /* ★ 07-29 "otomatik dönmesin, kullanıcı döndürsün": zamanlayıcı kalktı, çark sürüklenerek dönüyor.
-     ⚠️ touch-action:pan-y — dokunmada DİKEY kaydırma sayfaya kalır, yatayı çark alır. Bu satır
-     olmadan mobilde sayfayı kaydırmak isteyen kullanıcı çarkı döndürür.
-     ⚠️ .is-dragging'de geçiş KAPALI olmalı: sürüklerken her pointermove yeni bir --o yazıyor,
-     geçiş açık kalırsa hareket parmağın gerisinde lastik gibi sürünür. Bırakınca geçiş geri gelir
-     ve en yakın slayta oturur.
-     ⚠️ Yan kartlar TIKLANABİLİR (merkeze gelirler) → pointer-events kapatılmayacak; merkezdeki
-     kartın imleci varsayılan kalır ki video "sürüklenecek bir şey" gibi durmasın. */
-  .hero-proof .hp-wheel{ touch-action:pan-y; cursor:grab; -webkit-user-select:none; user-select:none; }
-  .hero-proof .hp-wheel:active{ cursor:grabbing; }
-  .hero-proof .hp-wheel.is-dragging .hp-slot{ transition:none; }
-  .hero-proof .hp-wheel img{ -webkit-user-drag:none; pointer-events:none; } /* görsel sürüklenmesin, jest bozulmasın */
-  .hero-proof .hp-wheel:focus-visible{ outline:3px solid var(--w-ac,#bf4d24); outline-offset:14px; border-radius:8px; }
-  /* Reduce-motion'da geçiş KALDIRILMIYOR, KISALIYOR: hareket artık kullanıcının kendi eylemi
-     (otonom değil) ve kullanıcının tercihi "kesme değil yumuşak geçiş". */
-  @media(prefers-reduced-motion:reduce){ html:not(.anim-on) .hero-proof .hp-slot{ transition-duration:.28s; } }
-
-  /* (ESKİ, ELENDİ) sabit yelpaze — kullanıcı "öyle değil" dedi, çark geldi. Kurallar referanssız
-     duruyor; geri dönülmeyecekse silinebilir.
-     ⚠️ VİDEO MERKEZDE KALDI — kullanıcının tek şartıydı ("videoyu kaldırma"). .hp-card'a hiç dokunulmadı,
-     çevresine kanat kartlar eklendi; video yine tek panel videosu ve aynı [data-panel] motoruna bağlı.
-     GEOMETRİ: kanatlar .hp-deck'e MUTLAK konumlu ve kartın DIŞINA taşıyor (translate %50'den büyük).
-     ⚠️ Taşma neden güvenli: .hero-proof `.hero`'nun İÇİNDE DEĞİL (kardeş section), yani hero'nun
-     overflow:clip'i kesmiyor; yatay kaydırma da çıkmıyor çünkü html'de `overflow-x:clip` var.
-     Kanadı büyütürken bu iki koşulu bozma.
-     ⚠️ z-index: .hp-card 2, kanatlar 1 — kanatlar merkezin ALTINDAN çıkmalı, üstüne binerse video kapanır.
-     ⚠️ pointer-events:none — kanatlar dekoratif; videonun/altındaki bölümün tıklamasını yemesinler.
-     ≤980px'te kanatlar KAPANIR: o genişlikte kartın kendisi zaten kenarlara dayanıyor, kanat sığmıyor. */
-  .hero-proof .hp-deck{ position:relative; }
-  .hero-proof .hp-flank{ position:absolute; z-index:1; top:50%; width:clamp(172px,20.5vw,304px); aspect-ratio:16/10;
-    margin:0; overflow:hidden; border-radius:clamp(12px,1.3vw,20px); background:#fff;
-    border:1px solid rgba(64,38,20,.10); box-shadow:0 18px 44px -20px rgba(64,38,20,.30), 0 2px 6px rgba(64,38,20,.06);
-    pointer-events:none; }
-  .hero-proof .hp-flank img{ display:block; width:100%; height:100%; object-fit:cover; object-position:left top; }
-  .hero-proof .hp-l1{ left:0;  transform:translate(-41%,-116%) rotate(-9deg); }
-  .hero-proof .hp-l2{ left:0;  transform:translate(-29%,2%)    rotate(-15deg); }
-  .hero-proof .hp-r1{ right:0; transform:translate(41%,-110%)  rotate(8deg); }
-  .hero-proof .hp-r2{ right:0; transform:translate(27%,8%)    rotate(14deg); }
-  /* Etiket hapı: referanstaki isim hapının karşılığı. Dil motor şeridinin `.cap`'iyle aynı (mono, seyrek
-     harf aralığı, versal) — sayfada zaten var olan bir ses, yeni bir tipografi icat edilmedi. */
-  .hero-proof .hp-tag{ display:block; width:max-content; margin:clamp(16px,2vw,26px) auto 0;
-    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11px; font-weight:700;
-    letter-spacing:.15em; text-transform:uppercase; color:#6b5b4c;
-    background:rgba(255,255,255,.78); border:1px solid #ece4da; padding:9px 18px; border-radius:999px; }
-  @media(max-width:980px){ .hero-proof .hp-flank{ display:none; } }
 
   /* ===== ÜRÜN BANDI (.prf) — 07-27 kullanıcı: Vercel/Notion kesiti gösterip "video altına bu tarz bir şey".
      Referanstan ALINAN: kurgu (solda iddia · ortada KATMANLI ürün · sağda tek cümle kanıt + süssüz liste),
@@ -747,9 +664,14 @@
   .sc-lap{ position:relative; width:100%; container-type:inline-size; }
   .sc-lap img{ display:block; width:100%; height:auto;
     filter:drop-shadow(0 24px 16px rgba(64,38,20,.30)); }
-  /* ★ 07-29 "bunun rengini kiremit yap" → laptoplar TERRAKOTA. `hue-rotate(118deg) saturate(.82)`
-     kaldırıldı; kaynak render (`obj-clay-laptop-cut.webp`) ZATEN terrakota, filtre onu yeşile
-     çeviriyordu. Sayfadaki diğer kil objelerle (balon/büyüteç/fiş) aynı aileye döndü.
+  .ship-big .sc-lap img{
+    filter:hue-rotate(118deg) saturate(.82) drop-shadow(0 24px 16px rgba(64,38,20,.30)); }
+  /* ★ 07-29 İKİ LAPTOP İKİ RENK (kullanıcı: "bir laptop kiremit olsun diğeri yeşil").
+     Taban kural TERRAKOTA (kaynak render `obj-clay-laptop-cut.webp` zaten terrakota; eskiden
+     hue-rotate herkesi yeşile çeviriyordu) → "Keşif dosyaları" kartı (.ship-files, curl llms.txt
+     ekranı) kiremit. Yeşil YALNIZ soldaki tam-boy "MCP sunucusu" kartında (.ship-big), yukarıdaki
+     override ile. Yeşil isteniyorsa hue-rotate 118deg + saturate .82 çifti birlikte gider —
+     saturate olmadan ton fosforlu çıkar.
      ⚠️ Şeffaf KESİM sürümü KALIYOR — zeminli render'a dönülürse laptopun çevresinde krem
      dikdörtgen kalır (kart zemini #f4ede3 ile tam örtüşmüyor, vinyet yüzünden). Kesimle giden
      temas gölgesi `drop-shadow` ile taklit ediliyor.
@@ -2190,12 +2112,11 @@
        autoplay ÖZNİTELİĞİ BİLEREK YOK: landing.js görüşe girince yükleyip oynatır ve yalnız reduce-motion
        KAPALIYSA oynatır (otonom hareket reduce'un kıstığı şeydir; scrub farklı, o kalır — 07-12 kararı).
        JS'siz katman: poster karesi durur, sayfa bozulmaz. -->
+  <!-- ★ 07-29 ÇARK KALDIRILDI (kullanıcı: "şu çevirmeli şeyden vazgeçtim sadece video kalsın").
+       Bir gün önce eklenen 5 slaytlık karusel (video + 4 panel ekran görüntüsü, sürüklenerek dönen
+       yay geometrisi) ve altındaki etiket hapı söküldü; hp-wheel.js silindi. Geriye tek kart:
+       panel videosu. .hp-card ve [data-panel] motoru hiç değişmedi — video çarktan bağımsızdı. -->
   <section class="hero-proof" aria-label="Panelden görünüm">
-    <!-- ★ 07-29 ÇARK: slaytlar bir dairenin üstünde; hp-wheel.js her slayta --o (merkeze göre kaydırma)
-         ve data-o yazar, tek rotate() hem konumu hem eğimi verir. VİDEO 0. SLAYT = başlangıçta merkezde.
-         data-label → altındaki hap, merkeze gelen ekranın adını gösterir. -->
-    <div class="hp-wheel" data-hp-wheel tabindex="0" role="group" aria-roledescription="karusel" aria-label="Panel ekranları — sürükleyerek ya da sol/sağ ok tuşlarıyla gezin">
-    <figure class="hp-slot" data-label="Genel Bakış">
     <div class="hp-card">
       <!-- ★ 07-28 "video döngü içinde oynasın": loop GERİ AÇILDI.
            ⚠️ DİKİŞ UYARISI: 07-27'de bu videonun son 10 karesi (Rakipler → açılış ekranına çapraz geçiş)
@@ -2208,13 +2129,6 @@
         <source src="/img/panel-demo.mp4" type="video/mp4">
       </video>
     </div>
-    </figure>
-    <figure class="hp-slot" data-label="AI Görünürlük"><img src="/img/panel-visibility.webp" alt="Okami paneli — AI Görünürlük ekranı" width="1400" height="963" loading="lazy" decoding="async"></figure>
-    <figure class="hp-slot" data-label="Rakipler"><img src="/img/panel-competitors.webp" alt="Okami paneli — Rakipler ekranı" width="1400" height="963" loading="lazy" decoding="async"></figure>
-    <figure class="hp-slot" data-label="İçerik"><img src="/img/panel-content.webp" alt="Okami paneli — İçerik fırsatları ekranı" width="1400" height="963" loading="lazy" decoding="async"></figure>
-    <figure class="hp-slot" data-label="Kurulum"><img src="/img/panel-setup.webp" alt="Okami paneli — Kurulum ekranı" width="1400" height="963" loading="lazy" decoding="async"></figure>
-    </div>
-    <span class="hp-tag" data-hp-label>Genel Bakış</span>
   </section>
 
   <!-- ÜRÜN BANDI — 07-27, kullanıcı Vercel "Agentic Infrastructure" kesitini gösterip "video altına bu tarz
@@ -2699,6 +2613,5 @@ POST <span class="s">/mcp</span>
 
   <script src="/landing.js" defer></script>
   <script src="/scrolly.js" defer></script>
-  <script src="/hp-wheel.js" defer></script><!-- 07-29: hero-proof çark karuseli (landing.js'e değil ayrı dosyaya — o dosyada başka iş var, bu blok bağımsız) -->
 </body>
 </html>
