@@ -471,6 +471,13 @@
   .ft .wrap{ position:relative; max-width:1200px; margin:0 auto; background:#f4f1ea; border-radius:34px 34px 0 0; padding:clamp(44px,4.5vw,64px) clamp(32px,4vw,56px) 40px; box-shadow:0 -20px 54px rgba(30,20,50,.16); }
   .ft .wrap{ z-index:2; }
   footer.ft::before{ content:""; position:absolute; top:0; left:0; right:0; height:clamp(180px,23vw,340px); z-index:1; pointer-events:none; background:linear-gradient(180deg, #ffffff 0%, rgba(255,255,255,.72) 34%, rgba(255,255,255,.28) 66%, transparent 100%); } /* üst SİS: sahne sayfadan yumuşak erir (hero alt-fade'inin tersi) */
+  /* ★ 07-30 FOOTER ARKA PLANI KALDIRILDI — index.html ile eşitlendi (kullanıcı "footer arka planınıda sil").
+     Sahne + üst sis + sahneyi göstermek için ayrılan dev üst boşluk gitti. .ft .wrap kart değil artık:
+     krem ada arkasında sahne olduğu için vardı; sahne yoksa krem-üstü-krem = görünmez kart. Tek üst çizgi. */
+  footer.ft{ background:none !important; padding-top:0; margin-top:clamp(60px,9vh,110px); overflow:visible; }
+  footer.ft::before{ display:none; }
+  .ft .wrap{ background:none; border-radius:0; box-shadow:none;
+    border-top:1px solid #ece4da; padding:clamp(40px,4.2vw,58px) 24px 40px; max-width:1140px; }
   .ft-top{ display:grid; grid-template-columns:1fr 1fr 1fr 1.1fr; gap:24px; }
   .ft-col, .ft-cta{ min-width:0; }
   .ft-col h5, .ft-cta h5{ margin:0 0 16px; font-size:12px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; color:var(--ink); }

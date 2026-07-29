@@ -1260,6 +1260,23 @@
   .fbtn-primary:hover{ transform:translateY(-2px); background:#000; }
   .fbtn-ghost{ margin-top:10px; background:#fff; color:var(--ink); border-color:var(--rule); }
   .fbtn-ghost:hover{ background:var(--inset); border-color:var(--line); }
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     ★ 07-30 FOOTER'IN ARKA PLANI KALDIRILDI (kullanıcı: "footer arka planınıda sil")
+     Hero'yla aynı karar. Giden: `footer-scene.webp` kil manzarası + onu sayfaya
+     eriten 12 duraklı üst SİS (`footer.ft::before`) + sahneyi göstermek için
+     ayrılmış dev üst boşluk (`padding-top:clamp(230px,34vw,500px)`).
+     ⚠️ .ft .wrap ARTIK KART DEĞİL: krem bir ada (#f4f1ea) olarak tasarlanmıştı
+     çünkü ARKASINDA sahne vardı — sahne gidince krem-üstü-krem oldu, yani
+     görünmez bir kart. Yüzey/radius/gölge kaldırıldı, yerine tek ÜST ÇİZGİ:
+     footer artık sayfanın devamı, üstüne binen bir panel değil.
+     Geri dönüş: bu bloğu sil (yukarıdaki sahne kuralları yerinde, ölü duruyor).
+     ══════════════════════════════════════════════════════════════════════════ */
+  footer.ft{ background:none; padding-top:0; margin-top:clamp(60px,9vh,110px); overflow:visible; }
+  footer.ft::before{ display:none; }
+  .ft .wrap{ background:none; border-radius:0; box-shadow:none;
+    border-top:1px solid var(--w-line,#ece4da);
+    padding:clamp(40px,4.2vw,58px) 24px 40px; max-width:1140px; }
   .ft-bottom{ display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap;
     margin-top:clamp(40px,6vw,72px); padding-top:24px; border-top:1px solid rgba(20,10,30,.10); }
   .ft-brand{ display:inline-flex; align-items:center; text-decoration:none; }
