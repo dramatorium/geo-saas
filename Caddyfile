@@ -5,11 +5,11 @@
 # 2026-07-29 domain geçişi TAMAMLANDI: api.ogrehub.com -> www.okamihub.com.
 #   www.okamihub.com  = ASIL adres (tek uygulama host'u)
 #   okamihub.com      = www'ya 301
-#   api.ogrehub.com   = EMEKLİ. Artık uygulamayı SUNMUYOR, yalnız 301'liyor.
-#                       Tamamen silinmedi çünkü e-postayla gönderilmiş /r/<token> rapor
-#                       linkleri hâlâ oraya bakıyor — 301 onları yeni domaine taşır,
-#                       blok silinseydi kalıcı olarak kırılırlardı. Müşteri WP eklentisi
-#                       (Lagant) yeni adrese geçti, edge beacon POST'u kalmadı.
+#
+# ⚠️ api.ogrehub.com bloğu KULLANICI KARARIYLA TAMAMEN KALDIRILDI (önce 301'e
+#    düşürülmüştü). Sonuç: o host'a gelen istekler artık TLS'te düşer. Bilerek
+#    kabul edilen kayıp: e-postayla gönderilmiş /r/<token> rapor linkleri kırıldı.
+#    Tek müşteri kurulumu (Lagant Yapı, WP eklentisi) yeni adrese geçmişti.
 
 {
 	email kadirhanaydin15@gmail.com
@@ -21,9 +21,5 @@ www.okamihub.com {
 }
 
 okamihub.com {
-	redir https://www.okamihub.com{uri} permanent
-}
-
-api.ogrehub.com {
 	redir https://www.okamihub.com{uri} permanent
 }
