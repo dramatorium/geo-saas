@@ -695,7 +695,11 @@
      ⚠️ PUNTO ÖLÇEKLENDİ: monitörde ekran kadrajın %78.67'si (laptopta %56.67). Aynı `cqw` bırakılsaydı
      yazı ekranın içinde küçük kalırdı → 2.65 × (78.67/56.67) ≈ 3.68cqw. Görsel değişirse ikisini de
      yeniden hesapla, yoksa kod ekrandan taşar ya da ortada kaybolur. */
-  .sc-mon{ position:relative; width:100%; container-type:inline-size; }
+  /* ⚠️ GENİŞLİK 100% DEĞİL: monitör görseli alfa sınırlarına TAM kırpıldı (laptopta objenin
+     çevresinde şeffaf pay vardı), yani %100'de kartı baştan başa dolduruyordu — kullanıcı
+     "küçült" dedi. Kabı daraltmak hem objeyi hem kodu birlikte küçültür (punto cqw = kabın
+     yüzdesi), ekran yüzdeleri de kaba göreli olduğu için geometriyi BOZMAZ. */
+  .sc-mon{ position:relative; width:72%; margin-inline:auto; container-type:inline-size; }
   .sc-mon img{ display:block; width:100%; height:auto;
     filter:drop-shadow(0 24px 16px rgba(64,38,20,.30)); }
   .sc-mon .sc-code{ position:absolute; left:10.92%; top:11.35%; width:78.67%; height:58.21%;
