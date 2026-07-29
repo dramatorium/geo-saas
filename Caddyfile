@@ -2,13 +2,14 @@
 # Caddy Let's Encrypt ile sertifikayı OTOMATİK alır — DNS bu sunucuyu göstermeli.
 # Tek app (api:3000) hem landing'i, hem paneli (/app.html), hem JSON API'yi, hem edge endpoint'leri sunar.
 #
-# 2026-07-29 domain geçişi: api.ogrehub.com -> www.okamihub.com.
-#   www.okamihub.com  = ASIL adres (kullanıcıya gösterilen her yer buraya bakar)
+# 2026-07-29 domain geçişi TAMAMLANDI: api.ogrehub.com -> www.okamihub.com.
+#   www.okamihub.com  = ASIL adres (tek uygulama host'u)
 #   okamihub.com      = www'ya 301
-#   api.ogrehub.com   = ESKİ adres, GEÇİCİ. Müşteri WP eklentilerinin "API Adresi" ayarı ve
-#                       e-postayla gönderilmiş /r/<token> rapor linkleri hâlâ buraya geliyor.
-#                       Redirect DEĞİL gerçek proxy — edge beacon'ları POST atıyor, 301 gövdeyi düşürebilir.
-#                       Müşteriler taşınınca bu blok SİLİNECEK (geçiş planı Adım 6).
+#   api.ogrehub.com   = EMEKLİ. Artık uygulamayı SUNMUYOR, yalnız 301'liyor.
+#                       Tamamen silinmedi çünkü e-postayla gönderilmiş /r/<token> rapor
+#                       linkleri hâlâ oraya bakıyor — 301 onları yeni domaine taşır,
+#                       blok silinseydi kalıcı olarak kırılırlardı. Müşteri WP eklentisi
+#                       (Lagant) yeni adrese geçti, edge beacon POST'u kalmadı.
 
 {
 	email kadirhanaydin15@gmail.com
@@ -24,6 +25,5 @@ okamihub.com {
 }
 
 api.ogrehub.com {
-	encode gzip
-	reverse_proxy api:3000
+	redir https://www.okamihub.com{uri} permanent
 }
