@@ -30,5 +30,5 @@
 Uydurma içerik üretmez; yalnız sitenin gerçek verisinden grounded yapısal veri üretir. Gerçek görünürlük ölçülmeden birleşik skor yayınlanmaz.
 
 ## İletişim
-- E-posta: info@ogreweb.com
+- E-posta: info@okamihub.com
 - Web: https://www.okamihub.com/

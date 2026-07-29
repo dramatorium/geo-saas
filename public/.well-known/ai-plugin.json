@@ -7,6 +7,6 @@
   "auth": { "type": "none" },
   "api": { "type": "openapi", "url": "https://www.okamihub.com/openapi.json" },
   "logo_url": "https://www.okamihub.com/logo.svg",
-  "contact_email": "info@ogreweb.com",
+  "contact_email": "info@okamihub.com",
   "legal_info_url": "https://www.okamihub.com/sozlesme"
 }

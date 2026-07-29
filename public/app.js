@@ -1882,20 +1882,20 @@ function legalSec(title, html) {
 
 function renderKvkk() {
   legalShell('KVKK Aydınlatma Metni', 'Haziran 2026', [
-    legalSec('1. Veri Sorumlusu', `<p>6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca veri sorumlusu: <b>OgreWeb</b>, adres: <b>[OgreWeb kayıtlı adresi — eklenecek]</b>, VKN: <b>[vergi kimlik no — eklenecek]</b>. İletişim: <b>info@ogreweb.com</b>.</p>`),
+    legalSec('1. Veri Sorumlusu', `<p>6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca veri sorumlusu: <b>OgreWeb</b> (<b>Okami</b> hizmetinin işletmecisi), adres: <b>[OgreWeb kayıtlı adresi — eklenecek]</b>, VKN: <b>[vergi kimlik no — eklenecek]</b>. İletişim: <b>info@okamihub.com</b>.</p>`),
     legalSec('2. İşlenen Kişisel Veriler', `<p>Kimlik/işletme bilgisi (ad, işletme adı), iletişim verisi (e-posta), hesap güvenliği (parola yalnızca geri döndürülemez özet/hash olarak), hedef site verileri (URL, sektör, şehir, kamuya açık site içeriği), kullanım ve işlem kayıtları, manuel ödeme/tahsilat kayıtları.</p>`),
     legalSec('3. İşleme Amaçları', `<p>Hesabın oluşturulması ve yönetimi; hizmetin sunulması (AI görünürlük analizi, içerik önerileri); bilgilendirme ve iletişim; faturalama ve tahsilat takibi; güvenlik ve kötüye kullanımın önlenmesi; yasal yükümlülüklerin yerine getirilmesi.</p>`),
     legalSec('4. Hukuki Sebepler (KVKK md. 5)', `<p>Sözleşmenin kurulması/ifası; veri sorumlusunun meşru menfaati; bir hakkın tesisi ve korunması; hukuki yükümlülük; gereken hâllerde açık rızanız.</p>`),
     legalSec('5. Aktarım ve Yurt Dışına Aktarım (md. 8–9)', `<p>Hizmetin sunulması için sınırlı veriler tedarikçilere aktarılabilir: yapay zekâ motorları (Google/Gemini, OpenAI — <b>yurt dışı</b>), Google Places, e-posta altyapısı ve sunucu barındırma. Yurt dışı aktarımlar KVKK md. 9 kapsamında gerekli güvenceler/rıza ile yapılır. Başlıca tedarikçiler: <b>Google</b> (Gemini, Places), <b>OpenAI</b> ve <b>Hostinger</b> (e-posta + sunucu barındırma).</p>`),
     legalSec('6. Saklama Süresi', `<p>Kişisel veriler işleme amacı sürdükçe ve ilgili mevzuatın öngördüğü süreler boyunca saklanır; sürenin sonunda silinir, yok edilir veya anonim hâle getirilir.</p>`),
-    legalSec('7. Haklarınız (KVKK md. 11)', `<p>İşlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini veya silinmesini isteme, işlemeye itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz. Başvurularınızı <b>info@ogreweb.com</b> adresine iletebilirsiniz.</p>`),
+    legalSec('7. Haklarınız (KVKK md. 11)', `<p>İşlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini veya silinmesini isteme, işlemeye itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz. Başvurularınızı <b>info@okamihub.com</b> adresine iletebilirsiniz.</p>`),
     legalSec('8. Değişiklikler', `<p>Bu metin güncellenebilir; güncel sürüm her zaman bu sayfada yayımlanır.</p>`),
   ].join(''));
 }
 
 function renderTerms() {
   legalShell('Kullanım Şartları', 'Haziran 2026', [
-    legalSec('1. Taraflar ve Kabul', `<p>Bu şartlar, <b>OgreWeb</b> ("Hizmet Sağlayıcı") ile hizmeti kullanan siz ("Kullanıcı") arasındadır. Hesap oluşturarak bu şartları kabul etmiş olursunuz.</p>`),
+    legalSec('1. Taraflar ve Kabul', `<p>Bu şartlar, <b>Okami</b> hizmetini işleten <b>OgreWeb</b> ("Hizmet Sağlayıcı") ile hizmeti kullanan siz ("Kullanıcı") arasındadır. Hesap oluşturarak bu şartları kabul etmiş olursunuz.</p>`),
     legalSec('2. Hizmet Tanımı', `<p>Okami, işletmenizin yapay zekâ motorlarındaki görünürlüğünü ölçen, JSON-LD/llms.txt gibi varlıklar üreten ve içerik önerileri sunan bir yazılım hizmetidir.</p>`),
     legalSec('3. Hesap ve Güvenlik', `<p>Doğru ve güncel bilgi vermekle ve hesap/parola güvenliğinizden yükümlüsünüz. Hesabınız altındaki etkinliklerden siz sorumlusunuz.</p>`),
     legalSec('4. Kabul Edilebilir Kullanım', `<p>Yalnızca sahibi olduğunuz veya analiz için yetkili olduğunuz siteleri tarayın. Hizmeti yasa dışı amaçlarla, başkalarının haklarını ihlal edecek veya sistemi kötüye kullanacak şekilde kullanmak yasaktır.</p>`),
@@ -1904,7 +1904,7 @@ function renderTerms() {
     legalSec('7. Fikri Mülkiyet', `<p>Yazılım ve markalar Hizmet Sağlayıcıya aittir. Sizin sağladığınız içerik ve siteniz size aittir; hizmeti sunmak için gereken sınırlı işleme hakkını bize vermiş olursunuz.</p>`),
     legalSec('8. Askıya Alma ve Fesih', `<p>Şartların ihlali hâlinde hesabınız askıya alınabilir veya kapatılabilir. Dilediğiniz zaman hesabınızı kapatma talebinde bulunabilirsiniz.</p>`),
     legalSec('9. Uygulanacak Hukuk ve Yetki', `<p>Bu şartlar Türkiye Cumhuriyeti hukukuna tabidir. Uyuşmazlıklarda <b>OgreWeb'in kayıtlı merkezinin bulunduğu yer</b> mahkemeleri ve icra daireleri yetkilidir.</p>`),
-    legalSec('10. İletişim', `<p>Sorularınız için: <b>info@ogreweb.com</b>.</p>`),
+    legalSec('10. İletişim', `<p>Sorularınız için: <b>info@okamihub.com</b>.</p>`),
   ].join(''));
 }
 
@@ -6760,7 +6760,7 @@ function renderOverview(){
 
       <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap">
         <div><div class="t" style="font-size:15px; font-weight:650">Aradığını bulamadın mı?</div><div style="font-size:13px; color:var(--sub); margin-top:3px">Ekibimiz Türkçe destek veriyor — genelde birkaç saat içinde döneriz.</div></div>
-        <a class="btn btn-ink" href="mailto:info@ogreweb.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Destek'e yaz</a>
+        <a class="btn btn-ink" href="mailto:info@okamihub.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Destek'e yaz</a>
       </div>
        </div>
       </div>
@@ -6793,7 +6793,7 @@ function renderOverview(){
       <div class="foot-col"><h4>Kaynaklar</h4><a href="#" data-screen="rehber">Rehber</a><a href="#">Dokümanlar</a><a href="#">API</a><a href="#">llms.txt</a><a href="#">Blog</a></div>
       <div class="foot-col"><h4>Şirket</h4><a href="#">Hakkımızda</a><a href="#">Ekip</a><a href="#">Kariyer</a><a href="#">İletişim</a></div>
       <div class="foot-col"><h4>Çözümler</h4><a href="#">Ajanslar</a><a href="#">KOBİ</a><a href="#">E-ticaret</a><a href="#">Kurumsal</a></div>
-      <div class="foot-col"><h4>Sosyal</h4><a href="#">Twitter / X</a><a href="#">LinkedIn</a><a href="#">GitHub</a><a href="#">YouTube</a><a href="mailto:info@ogreweb.com" class="foot-fb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Geri bildirim</a></div>
+      <div class="foot-col"><h4>Sosyal</h4><a href="#">Twitter / X</a><a href="#">LinkedIn</a><a href="#">GitHub</a><a href="#">YouTube</a><a href="mailto:info@okamihub.com" class="foot-fb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Geri bildirim</a></div>
     </div>
     <div class="foot-legal">
       <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">

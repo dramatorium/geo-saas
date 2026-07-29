@@ -4,7 +4,7 @@
     "title": "GEO SaaS — Public GEO Audit API",
     "description": "Bir web sitesinin yapay zekâ motorlarına (GEO / Generative Engine Optimization) teknik hazırlığını tarar. Yalnız herkese açık sayfayı analiz eder; kimlik doğrulama gerekmez, hiçbir şey kaydedilmez.",
     "version": "1.0.0",
-    "contact": { "email": "info@ogreweb.com" }
+    "contact": { "email": "info@okamihub.com" }
   },
   "servers": [{ "url": "https://www.okamihub.com" }],
   "paths": {

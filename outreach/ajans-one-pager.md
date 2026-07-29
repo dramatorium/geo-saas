@@ -53,7 +53,7 @@ görünürlük kaybediyor.
 **Risksiz başlayalım**
 **1 müşteriniz için ücretsiz GEO sağlık raporu** çıkaralım — 15 dakikalık görüşmede
 üzerinden geçelim.
-📧 [info@ogreweb.com]  ·  🌐 [okamihub.com]  ·  [LinkedIn / telefon]
+📧 [info@okamihub.com]  ·  🌐 [okamihub.com]  ·  [LinkedIn / telefon]
 
 ---
 
@@ -90,7 +90,7 @@ raporu çıkarayım mı?
 ---
 
 ## C) KULLANIM NOTLARI
-- **Marka:** `OgreWeb` / `okamihub.com` / `info@ogreweb.com` yer tutucularını teyit et
+- **Marka:** `OgreWeb` / `okamihub.com` / `info@okamihub.com` yer tutucularını teyit et
   veya değiştir; logoyu ekle.
 - **Kanıt bloğu (A → "Kanıt"):** ~21 Haz self-pilot verdict'i POZİTİFSE rakamı +
   #13 paylaşılabilir rapor linkini koy. **Düz/negatifse** outreach'i ertele, mesajı
