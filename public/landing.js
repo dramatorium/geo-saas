@@ -1,41 +1,4 @@
 /* Okami landing — govde scripti (CSP script-src 'self' icin harici, defer). Prototip 1'den tasindi. */
-    // AKT0 açılış perdesi — KİLİTLİ KAPI: kaydırılamaz (html.intro-on overflow:hidden),
-    // yalnız tıklayarak geçilir. "Öğren" → perde yukarı kalkar, altından nav+hero çıkar (scrollY=0).
-    // Alt slash-linkler → perde kalkar + ilgili bölüme gidilir. /login normal navigasyon.
-    (function(){
-      const open=document.querySelector('.act-open'); if(!open) return;
-      const root=document.documentElement;
-      if(!root.classList.contains('intro-on')) return;          // perde bu ziyarette kapalı
-      let leaving=false;
-      // SMOOTH geçiş sırası: (1) .intro-leaving → gövde kilidi çözülür ama perde hâlâ örter,
-      // (2) hedefe ANINDA, PERDENİN ARKASINDA görünmeden kaydırılır (global scroll-behavior:smooth'u atla —
-      //     yoksa 6.5k px'lik tüm-sayfa uçuşu olur), (3) perde kalkar: normalde yukarı süzülür (.72s),
-      //     reduce-motion'da yumuşak FADE (.45s — CSS karar verir; anlık kesme YOK), altından hedef çıkar.
-      function leave(gotoTarget){
-        if(leaving) return; leaving=true;
-        root.classList.add('intro-leaving');
-        if(gotoTarget) gotoTarget();
-        requestAnimationFrame(function(){ requestAnimationFrame(function(){   // kaydırma + yerleşim otursun
-          open.classList.add('intro-out');
-          setTimeout(function(){
-            root.classList.remove('intro-on');                   // örtü display:none + kalan her şey normale döner
-            root.classList.remove('intro-leaving');
-          }, 780);
-        }); });
-      }
-      const cta=document.getElementById('opCta');
-      if(cta) cta.addEventListener('click', function(){
-        leave(function(){ try{ window.scrollTo({top:0, left:0, behavior:'instant'}); }catch(e){ window.scrollTo(0,0); } });
-      });
-      open.querySelectorAll('.op-links a[href^="#"]').forEach(function(a){
-        a.addEventListener('click', function(e){
-          e.preventDefault();
-          const hedef=a.getAttribute('href');
-          leave(function(){ const t=document.querySelector(hedef);
-            if(t){ try{ t.scrollIntoView({behavior:'instant', block:'start'}); }catch(err){ t.scrollIntoView(); } } });
-        });
-      });
-    })();
 
     const nav=document.getElementById('nav');
     // 07-26 kullanıcı "navigasyon çubuğu gözüksün": eşik 12px'e GERİ ALINDI. (07-25'te hero pisti boyunca

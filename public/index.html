@@ -11,7 +11,6 @@
 <link rel="preload" href="/fonts/urbanist-var-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/urbanist-var-latinext.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/landing-theme.js"></script>
-<script src="/intro-gate.js"></script>
 <script src="/anim-gate.js"></script>
 <link rel="stylesheet" href="/tailwind.css" />
 <style>
@@ -86,7 +85,7 @@
      Türkçe ö/ü/ğ/ş DOĞRULANDI (latin + latin-ext iki dosya, 17,7KB + 2,0KB). Yalnız hero'daki 'görünür' kelimesi kullanır. */
   @font-face{ font-family:'Caveat'; font-style:normal; font-weight:400 700; font-display:swap; src:url(/fonts/caveat-var-latin.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
   @font-face{ font-family:'Caveat'; font-style:normal; font-weight:400 700; font-display:swap; src:url(/fonts/caveat-var-latinext.woff2) format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-  .hero h1, .sec-head h2, .flow-head h2, .np-line, .nf-h, .op-h, .shimmer-txt, .brand-name{ font-family:var(--font-display); } /* display başlıklar Bricolage (perde satırları dahil); body/UI sistem-sans, terminal mono (3 rol) */
+  .hero h1, .sec-head h2, .flow-head h2, .np-line, .nf-h, .shimmer-txt, .brand-name{ font-family:var(--font-display); } /* display başlıklar Bricolage (perde satırları dahil); body/UI sistem-sans, terminal mono (3 rol) */
   :root{
     --font-display:'Bricolage', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
     --ink:#160f22; --sub:#6b6478; --faint:#736b80; --faint-deco:#9890a3; --line:#ece7f2; --card:#ffffff;
@@ -1650,48 +1649,6 @@
     html.js .fblock[data-reveal].is-in .fb-shot{ opacity:1; transform:none; }
   }
 
-  /* --- AKT0: AÇILIŞ PERDESİ (KİLİTLİ KAPI EKRANI; yalnız ilk ziyaret; kaydırılamaz — yalnız TIKLAYARAK geçilir) --- */
-  html:not(.intro-on) .act-open{ display:none; } /* kapı intro-gate.js'te (tek yetkili); tekrar-ziyaret/no-JS/?intro=0 → perde hiç yer kaplamaz */
-  html.intro-on{ overflow:hidden; } /* kök scrollbar gizli (leaving aşamasında da — arkadaki kaydırma programatik) */
-  html.intro-on:not(.intro-leaving) body{ position:fixed; inset:0; overflow:hidden; } /* ★ KURŞUN GEÇİRMEZ KİLİT: body sabitlenir → belge yüksekliği=viewport, kaydırma (tekerlek/klavye/dokunma/programatik) fiziksel olarak imkânsız; perde scrollY=0'dayken açıldığı için pozisyon kaybı yok. .intro-leaving'de kilit çözülür ki hedefe PERDENİN ARKASINDA kaydırılabilsin */
-  html.intro-on .act-open{ position:fixed; inset:0; z-index:300; } /* sabit tam-ekran örtü (scan modalı z-200'ün üstünde); altında sayfa scrollY=0'da nav+hero ile hazır bekler */
-  .act-open{ min-height:100svh; display:grid; place-items:center; text-align:center; padding:clamp(56px,8vh,96px) 24px 110px; } /* sabit tam-ekran kapı; alt boşluk op-links'e yer açar */
-  @media(prefers-reduced-motion:no-preference){ html.js .act-open{ transition:transform .72s var(--ease); } } /* çıkış: perde yukarı kalkar (children kademesiyle çakışmaz — transform yalnız section'da) */
-  .act-open.intro-out{ transform:translateY(-102%); } /* tıklandı → curtain-lift; sonra landing.js .intro-on'u söker (display:none + kilit açılır) */
-  @media(prefers-reduced-motion:reduce){ /* reduce'ta SMOOTH alternatif: kayma değil YUMUŞAK FADE (anlık kesme değil — a11y-uyumlu crossfade) */
-    html.js .act-open{ transition:opacity .45s ease; }
-    html.js .act-open.intro-out{ transform:none; opacity:0; }
-  }
-  .op-in{ position:relative; z-index:1; max-width:1100px; }
-  .op-cue{ width:30px; height:30px; color:var(--pn-hot-deep); margin:0 auto 18px; display:block; }
-  @media(prefers-reduced-motion:no-preference){ .op-cue{ animation:opCue 2.2s var(--ease) infinite; } }
-  @keyframes opCue{ 0%,100%{ transform:translateY(0); opacity:.75; } 50%{ transform:translateY(7px); opacity:1; } }
-  .op-kicker{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; font-weight:700; letter-spacing:.22em; color:var(--pn-hot-deep); margin:0 0 26px; }
-  .op-h{ font-size:clamp(44px,9.5vw,118px); font-weight:800; letter-spacing:-.03em; line-height:1.06; margin:0; text-wrap:balance; hyphens:none; } /* kolosal iki-ton açılış (Bricolage — selektör listesinde) */
-  .op-lit{ color:var(--pn-ink); }
-  .op-hot{ color:var(--pn-hot); }
-  .op-sub{ font-size:clamp(15.5px,1.7vw,18px); line-height:1.6; color:var(--pn-body); max-width:52ch; margin:26px auto 0; text-wrap:pretty; }
-  .act-open .nf-cta{ display:inline-flex; align-items:center; gap:9px; margin-top:38px; padding:16px 32px; border-radius:999px; border:0; cursor:pointer; font:inherit; font-size:16px; font-weight:700; color:#fff; background:linear-gradient(120deg,var(--ac),var(--pink)); box-shadow:0 14px 34px rgba(147,51,234,.45); transition:transform .18s, box-shadow .18s; }
-  .act-open .nf-cta:hover{ transform:translateY(-2px); box-shadow:0 20px 44px rgba(147,51,234,.58); }
-  .act-open .nf-cta svg{ flex-shrink:0; }
-  .op-cta{ margin-top:36px; padding:17px 36px; font-size:16.5px; }
-  .op-links{ position:absolute; left:0; right:0; bottom:26px; z-index:1; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px 16px; padding:0 18px;
-    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11.5px; font-weight:600; letter-spacing:.14em; } /* referanstaki alt slash-nav satırı */
-  .op-links a{ color:var(--pn-soft); padding:6px 2px; transition:color .15s; }
-  .op-links a:hover{ color:var(--pn-ink); }
-  .op-links span{ color:var(--pn-sep); }
-  @media(max-width:680px){ .op-links{ gap:8px 10px; font-size:10.5px; letter-spacing:.1em; } .act-open{ padding-bottom:128px; } }
-  /* açılış giriş kademesi — yalnız js+motion; varsayılan görünür */
-  @media(prefers-reduced-motion:no-preference){
-    html.js .act-open .op-cue, html.js .act-open .op-kicker, html.js .act-open .op-h, html.js .act-open .op-sub, html.js .act-open .op-cta, html.js .act-open .op-links{ opacity:0; transform:translateY(18px); transition:opacity .6s var(--ease), transform .7s var(--ease); }
-    html.js .act-open.is-in .op-cue{ opacity:1; transform:none; }
-    html.js .act-open.is-in .op-kicker{ opacity:1; transform:none; transition-delay:.08s; }
-    html.js .act-open.is-in .op-h{ opacity:1; transform:none; transition-delay:.16s; }
-    html.js .act-open.is-in .op-sub{ opacity:1; transform:none; transition-delay:.30s; }
-    html.js .act-open.is-in .op-cta{ opacity:1; transform:none; transition-delay:.40s; }
-    html.js .act-open.is-in .op-links{ opacity:1; transform:none; transition-delay:.52s; }
-    html.js .act-open.is-in .op-cue{ transition-delay:0s; }
-  }
 
   /* ══════════════════════════════════════════════════════════════════════════════════════════════
      HERO — AKT1 "İLK IŞIK" (2026-07-25)
@@ -2109,25 +2066,6 @@
 </style>
 </head>
 <body id="top">
-
-  <!-- AKT0 — AÇILIŞ PERDESİ: tam-ekran marka beyanı, YALNIZ İLK ZİYARET (intro-gate.js kapısı; ?intro=1 önizleme).
-       Nav'dan ÖNCE → ilk ekranda nav YOK; kaydırınca sticky nav hero ile birlikte gelir (JS'siz desen). -->
-  <section class="act-night act-open" data-reveal>
-    <div class="nf-sky" aria-hidden="true"></div>
-    <div class="op-in">
-      <svg class="op-cue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v13"/><path d="M5 10l7 7 7-7"/><path d="M3 21h18" opacity=".45"/></svg>
-      <p class="op-kicker">OKAMI</p>
-      <p class="op-h"><span class="op-lit">AI SENİ</span><br><span class="op-hot">ANIYOR MU?</span></p>
-      <p class="op-sub">İnsanlar artık AI'a soruyor. ChatGPT, Gemini, Perplexity — cevaplarda markan var mı, ~2 dakikada öğren.</p>
-      <button type="button" class="nf-cta op-cta" id="opCta">Öğren <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg></button>
-    </div>
-    <nav class="op-links" aria-label="Bölümler">
-      <a href="#ozellikler">ÖZELLİKLER</a><span aria-hidden="true">/</span>
-      <a href="#demo">NASIL ÇALIŞIR</a><span aria-hidden="true">/</span>
-      <a href="/sss.html">SSS</a><span aria-hidden="true">/</span>
-      <a href="/login">GİRİŞ</a>
-    </nav>
-  </section>
 
   <!-- NAV -->
   <header class="nav" id="nav">
