@@ -104,7 +104,12 @@
     --ease:cubic-bezier(.2,.7,.2,1); --t-fast:.15s; --t:.2s;
     --hair:#f1edf6; --rule:#e6e0ee; --inset:#f7f4fb;
     --pos:#1e8e5a; --pos-soft:#e6f4ec; --neg:#d2493d; --warn:#9a6a08;
-    --hero-bg:#1b1310; --bg:#ffffff; --hero-dot:rgba(255,255,255,.05); --hero-vig:rgba(0,0,0,0); /* sıcak-koyu (espresso) hero — terrakota kurtla uyum; sıcaklık aksandan gelir */
+    /* ★ 07-29 "landing page arka plan rengini krem rengi yap": --bg beyazdan (#ffffff) SICAK KREME.
+       Sayfanın kendi zemini artık kremde; kartlar `var(--card)`=#fff olduğu için beyaz kalıp
+       zeminden AYRIŞIYOR (eskiden kart ile sayfa aynı beyazdı, kartlar yalnız gölgeyle seçiliyordu).
+       Ton, .prf/.ship bantlarının sıcak token setiyle (--w-line:#ece4da, kart zemini #f4ede3) aynı
+       aileden — mor-soğuk #f7f4fb değil. Tek değişken yetiyor: koyu tema 07-26'da kaldırıldı. */
+    --hero-bg:#1b1310; --bg:#f9f5ee; --bg-rgb:249 245 238; --hero-dot:rgba(255,255,255,.05); --hero-vig:rgba(0,0,0,0); /* sıcak-koyu (espresso) hero — terrakota kurtla uyum; sıcaklık aksandan gelir */
   }
   .theme-tg{ position:relative; width:38px; height:38px; border-radius:999px; border:1px solid var(--rule); background:var(--card); color:var(--ink); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:.15s; padding:0; flex-shrink:0; }
   .theme-tg::before{ content:""; position:absolute; inset:-6px; border-radius:inherit; } /* görünmez dokunma alanı → 44px+ (görsel 33/38px kalır) */
@@ -1242,7 +1247,7 @@
      ⚠️ Durakları seyreltme — bantlaşmanın sebebi buydu. Eğri yaklaşık 1-smootherstep(t); tek tek
      değer değiştirirken eğrinin monotonluğunu bozma. */
   footer.ft::before{ content:""; position:absolute; top:0; left:0; right:0; height:clamp(220px,26vw,430px); z-index:1; pointer-events:none;
-    background:linear-gradient(180deg, #ffffff 0%, rgba(255,255,255,.985) 8%, rgba(255,255,255,.94) 17%, rgba(255,255,255,.865) 26%, rgba(255,255,255,.755) 35%, rgba(255,255,255,.62) 45%, rgba(255,255,255,.47) 55%, rgba(255,255,255,.325) 65%, rgba(255,255,255,.195) 75%, rgba(255,255,255,.095) 84%, rgba(255,255,255,.032) 92%, rgba(255,255,255,0) 100%); } /* üst SİS: sahne sayfadan yumuşak erir (hero alt-fade'inin tersi) */
+    background:linear-gradient(180deg, rgb(var(--bg-rgb) / 1) 0%, rgb(var(--bg-rgb) / .985) 8%, rgb(var(--bg-rgb) / .94) 17%, rgb(var(--bg-rgb) / .865) 26%, rgb(var(--bg-rgb) / .755) 35%, rgb(var(--bg-rgb) / .62) 45%, rgb(var(--bg-rgb) / .47) 55%, rgb(var(--bg-rgb) / .325) 65%, rgb(var(--bg-rgb) / .195) 75%, rgb(var(--bg-rgb) / .095) 84%, rgb(var(--bg-rgb) / .032) 92%, rgb(var(--bg-rgb) / 0) 100%); } /* üst SİS: sahne sayfadan yumuşak erir (hero alt-fade'inin tersi) */
   .ft-top{ display:grid; grid-template-columns:1fr 1fr 1fr 1.1fr; gap:24px; }
   .ft-col, .ft-cta{ min-width:0; }
   .ft-col h5, .ft-cta h5{ margin:0 0 16px; font-size:12px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; color:var(--ink); }
@@ -1604,10 +1609,13 @@
      --p yazar, landing.js currentTime'ı sürer. Kamera kurda scroll'la yaklaşır; metin son üçte bir'de erir.
      ⚠ .hero'da overflow YOK — sticky'yi öldürürdü; kırpma .hero-stage'de. */
   .hero{ --p:0; position:relative; margin-top:-60px; padding:0 0 clamp(28px,5vh,72px); min-height:200vh; display:block;
-    background:#fff; --gut:clamp(8px,1.2vw,22px); --card-r:clamp(80px,10vw,190px);
+    background:var(--bg); --gut:clamp(8px,1.2vw,22px); --card-r:clamp(80px,10vw,190px);
     --edge-dissolve:clamp(18px,1.5vw,24px); }
-  /* 07-26 kullanıcı: hero'nun YANLARINDA ve ALTINDA beyazlık + boşluk olsun → pist zemini BEYAZ,
-     sahne onun üstünde inset yuvarlak KART. Nav'ın yuvarlak alt köşeleri de böylece beyaza oturuyor. */
+  /* 07-26 kullanıcı: hero'nun YANLARINDA ve ALTINDA boşluk olsun → pist zemini SAYFA ZEMİNİ,
+     sahne onun üstünde inset yuvarlak KART. Nav'ın yuvarlak alt köşeleri de böylece ona oturuyor.
+     ⚠️ 07-29: burası sabit `#fff` idi; `--bg` krem yapılınca pist beyaz kaldı ve hero'nun altında
+     YATAY DİKİŞ oluştu (gövde kremi ile pist beyazı arasında sert sınır). Artık `var(--bg)` —
+     zemin rengi tek yerden yönetiliyor, ikisi hep aynı. */
   html:not(.js) .hero{ min-height:100vh; } /* JS'siz: scrub yok → 2 ekranlık pist boşuna kaydırma olurdu, tek ekrana in (poster + metin tam) */
   .hero-stage{ position:sticky; top:0;
     height:calc(100vh - clamp(30px,5vh,74px)); height:calc(100svh - clamp(30px,5vh,74px)); /* alt beyaz bant */
@@ -1633,14 +1641,19 @@
          bandı nav bölgesinde beyaz-üstü-beyaz = görünmez). filter YOK. */
   .hero-stage::after{ content:""; position:absolute; inset:-300px 0 0 0; z-index:3; pointer-events:none;
     border-radius:0 0 var(--card-r) var(--card-r);
-    outline:6px solid #fff; outline-offset:-3px;
+    outline:6px solid var(--bg); outline-offset:-3px;
+    /* ⚠️ 07-29: bu tüylenme SABİT BEYAZDI (#fff / rgba(255,255,255,…)). --bg krem olunca sahnenin
+       çevresinde beyaz bir HALE kaldı — kavis boyunca krem zeminden ayrışıyordu. Artık zemin
+       rengine bağlı: opak katmanlar var(--bg), yumuşayan katmanlar rgb(var(--bg-rgb) / a).
+       ⚠️ Zemin rengi değişirse İKİ tokeni birden güncelle (--bg ve --bg-rgb), yoksa hale geri gelir.
+       Katman sayısı/yarıçapları piksel ölçümüyle ayarlandı (yukarıdaki not) — onlara dokunma. */
     box-shadow:
-      inset 0 0 12px 10px #fff,
-      inset 0 0 30px 26px #fff,
-      inset 0 0 64px 14px rgba(255,255,255,.72),
-      inset 0 0 112px 0 rgba(255,255,255,.46),
-      inset 0 0 170px 0 rgba(255,255,255,.24),
-      inset 0 0 240px 0 rgba(255,255,255,.1); }
+      inset 0 0 12px 10px var(--bg),
+      inset 0 0 30px 26px var(--bg),
+      inset 0 0 64px 14px rgb(var(--bg-rgb) / .72),
+      inset 0 0 112px 0 rgb(var(--bg-rgb) / .46),
+      inset 0 0 170px 0 rgb(var(--bg-rgb) / .24),
+      inset 0 0 240px 0 rgb(var(--bg-rgb) / .1); }
   .hero::after{ display:none; }
   .hero-fx, .hero-wolf-day, .sky-orb, .dusk-bridge{ display:none !important; } /* eski clay hero katmanları — markup silindi, CSS parkta */
 

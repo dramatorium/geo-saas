@@ -33,7 +33,8 @@
     --ease:cubic-bezier(.2,.7,.2,1); --t-fast:.15s; --t:.2s;
     --hair:#f1edf6; --rule:#e6e0ee; --inset:#f7f4fb;
     --pos:#1e8e5a; --pos-soft:#e6f4ec; --neg:#d2493d; --warn:#9a6a08;
-    --hero-bg:#1b1310; --bg:#ffffff; --hero-dot:rgba(255,255,255,.05); --hero-vig:rgba(0,0,0,0); /* sıcak-koyu (espresso) hero — terrakota kurtla uyum; sıcaklık aksandan gelir */
+    /* ★ 07-29: landing ile aynı krem zemin (index.html ile eşitlendi — nav'dan geçerken zemin zıplamasın). */
+    --hero-bg:#1b1310; --bg:#f9f5ee; --bg-rgb:249 245 238; --hero-dot:rgba(255,255,255,.05); --hero-vig:rgba(0,0,0,0); /* sıcak-koyu (espresso) hero — terrakota kurtla uyum; sıcaklık aksandan gelir */
   }
   .theme-tg{ position:relative; width:38px; height:38px; border-radius:999px; border:1px solid var(--rule); background:var(--card); color:var(--ink); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:.15s; padding:0; flex-shrink:0; }
   .theme-tg::before{ content:""; position:absolute; inset:-6px; border-radius:inherit; } /* görünmez dokunma alanı → 44px+ (görsel 33/38px kalır) */
@@ -99,9 +100,9 @@
 
   /* ===== HERO ===== */
   .hero{ position:relative; margin-top:-60px; padding:176px 24px 44px; overflow:clip; min-height:clamp(620px,88vh,920px);
-    background:url(/img/hero-landscape.webp) no-repeat bottom center / 100% auto, linear-gradient(180deg,#e9f3fd 0%,#f5faff 40%,#ffffff 76%); } /* Clay claymation manzara — kurt kaldırıldı, min-height ile beyaz gökyüzü metne alan açar */
+    background:url(/img/hero-landscape.webp) no-repeat bottom center / 100% auto, linear-gradient(180deg,#e9f3fd 0%,#f5faff 40%,var(--bg) 76%); } /* Clay claymation manzara — kurt kaldırıldı, min-height ile beyaz gökyüzü metne alan açar */
   .hero::after{ content:""; position:absolute; left:0; right:0; bottom:0; height:150px; z-index:1; pointer-events:none;
-    background:linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.32) 46%, rgba(255,255,255,.82) 80%, #ffffff 100%); } /* uzun kademeli alt sis, tam beyaza iner → gövdeyle dikişsiz (çizgi yok) */
+    background:linear-gradient(180deg, rgb(var(--bg-rgb) / 0) 0%, rgb(var(--bg-rgb) / .32) 46%, rgb(var(--bg-rgb) / .82) 80%, rgb(var(--bg-rgb) / 1) 100%); } /* uzun kademeli alt sis, tam ZEMİN RENGİNE iner → gövdeyle dikişsiz (07-29: sabit beyazdı, --bg krem olunca hero altında beyaz bant bırakıyordu) */
   .hero-in{ position:relative; z-index:2; } /* metin videonun üstünde */
   .hero-video, .hero-video-night{ position:absolute; left:0; right:0; bottom:0; width:100%; height:auto; z-index:0; pointer-events:none; } /* canlı manzara videosu, statik zeminle birebir hizalı (poster=aynı görsel) */
   .hero-video-night{ display:none; } /* gece videosu varsayılan gizli; dark-mode'da gösterilir */
