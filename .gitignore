@@ -76,3 +76,9 @@ design-backup-v2/
 .impeccable/
 # brain/: Obsidian ikinci-beyin kasası — bilinçli olarak git'te tutulmuyor
 brain/
+
+# 4K master videolar — siteye SERVİS EDİLMEZ, yalnız türetme kaynağı (14MB+). Repo şişmesin.
+# (hero-clay-4k.mp4 zaten hiç eklenmemişti; upscale edilmiş sürüm de dışarıda kalsın.)
+public/img/*-4k.mp4
+public/img/*-4k-upscaled.mp4
+public/img/*-master.mp4
