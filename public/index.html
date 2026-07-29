@@ -684,7 +684,23 @@
     overflow:hidden; font-size:1.95cqw; line-height:1.48; }
   /* font-size cqw: laptop GENİŞLİĞİNİN yüzdesi → iki kartın farklı genişliklerinde de kod ekranla
      aynı oranda ölçekleniyor; px/vw ile her kırılımda elle ayar gerekirdi. */
-  .ship-files .sc-lap .sc-code{ font-size:2.65cqw; } /* 4 satır · 11 satırdan az → daha büyük punto sığar */
+  /* ★ 07-29 "bu laptop değil de masaüstü ekranı olsun" → Keşif dosyaları kartı MONİTÖRE geçti.
+     Higgsfield `marketing_studio_image` 1:1, laptopla AYNI istem iskeleti (tam karşıdan, perspektifsiz,
+     boş koyu ekran, ışık üst-soldan) → 2 varyant, ~4 kredi; v1 seçildi (v2'nin bezeli sol üstte düzensizdi).
+     Arka plan `remove_background` ile kesildi, alfa sınırlarına +8px payla kırpıldı, 1200px'e indirildi
+     (1200×1084) ve `cwebp -q86 -alpha_q90` = 45KB.
+     ⚠️ EKRAN GEOMETRİSİ laptopunkinden FARKLI, yeniden ölçüldü (aynı yöntem: satır bazında en uzun
+     kesintisiz koyu koşu → bitişik bantlar → en uzun bant; yöntem laptopta doğrulandı, dokümandaki
+     %11.33/%13.24/%56.67/%63.94 değerlerini ±0.3 içinde yeniden üretti).
+     ⚠️ PUNTO ÖLÇEKLENDİ: monitörde ekran kadrajın %78.67'si (laptopta %56.67). Aynı `cqw` bırakılsaydı
+     yazı ekranın içinde küçük kalırdı → 2.65 × (78.67/56.67) ≈ 3.68cqw. Görsel değişirse ikisini de
+     yeniden hesapla, yoksa kod ekrandan taşar ya da ortada kaybolur. */
+  .sc-mon{ position:relative; width:100%; container-type:inline-size; }
+  .sc-mon img{ display:block; width:100%; height:auto;
+    filter:drop-shadow(0 24px 16px rgba(64,38,20,.30)); }
+  .sc-mon .sc-code{ position:absolute; left:10.92%; top:11.35%; width:78.67%; height:58.21%;
+    margin:0; max-width:none; padding:3.4% 4%; background:transparent; border-radius:0;
+    overflow:hidden; font-size:3.68cqw; line-height:1.48; }
   /* İçerik objenin ÜSTÜNDE ve sola yaslı — ortada dursa objeyi örterdi. margin-right:auto, flex
      ortalamasını bozmadan bloğu sola çeker; kalan boşluktan obje görünür. */
   .sc-art > *{ position:relative; z-index:1; }
@@ -2357,9 +2373,9 @@ POST <span class="s">/mcp</span>
 
       <article class="ship-card ship-files">
         <div class="sc-art">
-          <div class="sc-lap">
-            <img src="/img/obj-clay-laptop-cut.webp" alt="" width="1200" height="710" loading="lazy" decoding="async">
-            <!-- curl yolu kısaltıldı (/.well-known/llms.txt → /llms.txt): laptop ekranına 41 karakterlik
+          <div class="sc-mon">
+            <img src="/img/obj-clay-monitor-cut.webp" alt="" width="1200" height="1084" loading="lazy" decoding="async">
+            <!-- curl yolu kısaltıldı (/.well-known/llms.txt → /llms.txt): ekrana 41 karakterlik
                  satır sığmıyordu. Kısası da GEÇERLİ — public/llms.txt express.static ile /llms.txt'ten
                  de servis ediliyor (server.js), yani uydurma bir yol değil. -->
             <pre class="sc-code"><span class="c">$</span> curl orneksite.com/llms.txt
