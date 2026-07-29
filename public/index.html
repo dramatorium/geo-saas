@@ -1997,6 +1997,23 @@
   .hero-strip .lg:hover .dot svg{ filter:none; }
   .hero-strip .how{ color:#bf4d24; }
 
+  /* ── SOL ALT KÖŞE OBJESİ ───────────────────────────────────────────────────
+     ⚠️ PARILTI/HALE YOK, temas gölgesi de YOK: obje kendi gölgesini taşıyor
+        (kaynak renderda var) — CSS drop-shadow eklemek çift gölge yapıyor.
+     ⚠️ pointer-events:none — CTA/link tıklamalarını yemesin.
+     ⚠️ ≤1100px'te KAPANIR: o genişlikte metin sütunu kenarlara dayanıyor. */
+  .hero-deco{ position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  .hero-deco img{ position:absolute; display:block; height:auto; }
+  /* ⚠️ GENİŞLİK SOL BOŞLUĞA DUYARLI OLMAK ZORUNDA. Panel kartı (.hero-proof) 1132px
+     SABİT genişlikte ortalı → sol boşluk = (100vw − 1132)/2, yani ekran daraldıkça
+     kapanıyor: 1800px'te 334px, 1400px'te 134px, 1200px'te 34px. Sabit bir clamp
+     (ilk deneme: clamp(190px,21vw,330px)) yalnız çok geniş ekranda sığıyor, altında
+     karta biniyordu. `min()` ile boşluğun kendisine bağlandı; +60px kartın ARKASINA
+     taşma payı (kart opak ve z-index'i yüksek, obje arkasından süzülüyor gibi durur). */
+  .hero-deco .hd-tel{ left:0; bottom:0;
+    width:min(clamp(170px,19vw,320px), calc((100vw - 1100px) / 2 + 60px)); }
+  @media(max-width:1100px){ .hero-deco{ display:none; } }
+
   /* NAV — 07-26 kullanıcı "en üstte hâlâ gözükmüyor navigasyon çubuğu": SAYDAM NAV TAMAMEN KALDIRILDI.
      Clay levhası artık scroll'un HER noktasında görünür (sayfa tepesi dâhil); .nav.scrolled yalnız gölgeyi
      derinleştiriyor (temel kural, satır ~73). Kaldırılanlar: .nav:not(.scrolled) saydam zemin + koyu-metin
@@ -2157,6 +2174,16 @@
        AKT2 soğuk-gece-yakın-plan. Eski clay manzara hero'su (gündüz/gece video + FX + uyuyan kurt + skyOrb)
        BURADAN SİLİNDİ — landing.js referansları guard'lı, git geçmişinde duruyor. -->
   <section class="hero" data-scrub data-p-final="0">
+    <!-- ★ 07-30 SOL ALT KÖŞE OBJESİ (kullanıcı kendi görselini verdi: Downloads/teleskoppp.png).
+         Kaynak 1536×1024 şeffaf PNG; obje kadrajın sol-alt köşesinde ve SOL KENARDAN TAŞIYOR
+         (alfa bbox x=0'dan başlıyor) → hero'nun sol altına birebir oturan kompozisyon.
+         Alfa sınırlarına kırpıldı (652×406) + cwebp q90 = 56K.
+         ⚠️ MOTOR ŞERİDİNE ÇARPMAMASI kritik: kurt denemesinde (aynı gün, geri alındı) obje
+         şeridin soluna binip panel kartına taşmıştı. Şerit hero'nun altından ~220px yukarıda
+         bitiyor; objenin boyu bunu geçmemeli (genişlik/1.6 = boy). -->
+    <div class="hero-deco" aria-hidden="true">
+      <img class="hd-tel" src="/img/obj-clay-telescope-cut.webp" alt="" width="652" height="406" decoding="async">
+    </div>
     <div class="hero-stage">
     <!-- 07-30 "sen sadece arkaplanı kaldır": scrub videosu (hero-clay-scrub.mp4, 4,5MB) ve
          okunurluk perdesi (.hero-veil) SÖKÜLDÜ. Sahne gitti, hero artık sayfanın kremi üzerinde
