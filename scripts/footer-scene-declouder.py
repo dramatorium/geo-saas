@@ -14,7 +14,13 @@
 #   3) uygun pikseller o satırın rengine boyanır
 import subprocess, sys
 
-W, H = 2560, 1464
+# ★ 07-29 "footer kalitesiz gözüküyor": çıktı 2560x1464 idi ve ffmpeg'in VARSAYILAN webp
+# kalitesiyle yazılıyordu -> 86KB. O boyutta bu bitrate, de-clouder'ın matematiksel olarak
+# pürüzsüz yaptığı gökyüzü gradyanını bantlıyordu (en kötü senaryo: düz gradyan + düşük kalite).
+# Şimdi crop'un NATIVE boyutu (2850x1630) -> yeniden örnekleme YOK, ve dışa aktarım cwebp -q92.
+# ⚠️ 2850 bir tavan: kaynak crop 2850x1630, daha büyüğü UPSCALE olur, detay getirmez.
+# Kullanım: python3 scripts/footer-scene-declouder.py out.png && cwebp -q 92 out.png -o public/img/footer-scene.webp
+W, H = 2850, 1630
 VF = "hflip,crop=2850:1630:1002:250,scale=%d:%d" % (W, H)
 PCTL = 35          # 10 çok "elektrik mavisi" veriyordu; 35 hero'nun puslu tonuna yakın
 SMOOTH = 45        # ± satır, hareketli ortalama yarıçapı
