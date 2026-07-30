@@ -1164,7 +1164,11 @@
   .faq.in .faq-item:nth-child(3){ transition-delay:.12s; }
   .faq.in .faq-item:nth-child(4){ transition-delay:.18s; }
   @media(prefers-reduced-motion:reduce){ .js .faq-item{ opacity:1; transform:none; transition:none; } }
-  #sss{ border-top:1px solid var(--line); box-shadow:inset 0 18px 26px -22px rgba(40,12,55,.11); }
+  /* 07-30 "bu çizgi olmasın": eski `#sss{ border-top + inset gölge }` SİLİNDİ.
+     Kural 07-28'de kaldırılan SSS bölümünden kalmıştı; yeni teaser aynı `id="sss"`i
+     kullanınca çizgi kendiliğinden geri geldi — parktaki yorum tam bunu uyarmıştı.
+     ⚠️ Gölge ayrıca MOR tonluydu (rgba(40,12,55)), sayfanın sıcak paletine yabancı.
+     Bölümler arası ayrım artık yalnız boşlukla kuruluyor (sayfanın geri kalanı gibi). */
   .shimmer-txt{ color:var(--ink); } /* dekoratif shimmer gradient-metni (yasak) kaldırıldı → düz mürekkep; hiyerarşi ağırlık/boyuttan (dürüst estetik) */
   /* (shimmer sweep animasyonu kaldırıldı — başlık düz mürekkep) */
   .pinc{ font-size:14px; font-weight:650; color:var(--sub); margin:26px 0 4px; }
