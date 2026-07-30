@@ -2037,6 +2037,12 @@
     mask-image:linear-gradient(180deg,#000 82%,transparent 100%),
                linear-gradient(90deg,transparent 0, #000 11%);
     -webkit-mask-composite:source-in; mask-composite:intersect; }
+  /* Yıldız: başlığın sağ üstünde, metin sütununun DIŞINDA (h1 max-width 1180px ortalı →
+     sağ boşluk (100vw−1180)/2). Teleskopla aynı mantık: genişlik boşluğa duyarlı, yoksa
+     dar ekranda başlığın üstüne biner. Maskeye gerek YOK — bu obje kaynak kadrajın
+     içindeydi, hiçbir kenarı kesik değil. */
+  .hero-deco .hd-star{ right:clamp(20px,4.5vw,110px); top:clamp(96px,13vh,180px);
+    width:min(clamp(56px,7vw,116px), calc((100vw - 1180px) / 2 + 40px)); }
   @media(max-width:1100px){ .hero-deco{ display:none; } }
 
   /* NAV — 07-26 kullanıcı "en üstte hâlâ gözükmüyor navigasyon çubuğu": SAYDAM NAV TAMAMEN KALDIRILDI.
@@ -2208,6 +2214,16 @@
          bitiyor; objenin boyu bunu geçmemeli (genişlik/1.6 = boy). -->
     <div class="hero-deco" aria-hidden="true">
       <img class="hd-tel" src="/img/obj-clay-telescope-cut.webp" alt="" width="652" height="406" decoding="async">
+      <!-- ★ 07-30 KİL YILDIZ (kullanıcı kendi görselini verdi: Downloads/YILDIZ.png,
+           "onu bu kırmızı çember içinde bir yere koy" → başlığın SAĞ ÜSTÜ).
+           ⚠️ Kaynak dosyada yıldız TEK BAŞINA DEĞİLDİ: teleskop + parlak yıldız izi de
+           vardı. Yıldız renkle ayrıştırıldı (doygun turuncu: a>200 ∧ r>200 ∧ g<190 ∧
+           b<160 ∧ r−b>60) → sağ üst bölgede bbox 107×98. Sonra kenarındaki soluk HALE
+           silindi (doygunluğu düşük [r−b<45] ya da çok açık [ortalama>232] pikseller
+           şeffaflaştırıldı, 1095 piksel) — yoksa krem zeminde kirli bir aura kalıyordu.
+           440×416 / cwebp q92 = 44K. Teleskopla anlam bağı var: teleskop bakıyor,
+           yıldız görünüyor — "görünür ol" cümlesinin görsel karşılığı. -->
+      <img class="hd-star" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
     </div>
     <div class="hero-stage">
     <!-- 07-30 "sen sadece arkaplanı kaldır": scrub videosu (hero-clay-scrub.mp4, 4,5MB) ve
