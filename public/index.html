@@ -2041,8 +2041,12 @@
      sağ boşluk (100vw−1180)/2). Teleskopla aynı mantık: genişlik boşluğa duyarlı, yoksa
      dar ekranda başlığın üstüne biner. Maskeye gerek YOK — bu obje kaynak kadrajın
      içindeydi, hiçbir kenarı kesik değil. */
-  .hero-deco .hd-star{ right:clamp(20px,4.5vw,110px); top:clamp(96px,13vh,180px);
-    width:min(clamp(56px,7vw,116px), calc((100vw - 1180px) / 2 + 40px)); }
+  /* ⚠️ `right` BÜYÜDÜKÇE yıldız SOLA gider (sağ kenardan mesafe). Ayar turu:
+     4.5vw → 8.5vw → 13vw ("sola getir" ×2). Genişlik 7vw → 5vw → 3.6vw ("küçült" ×2).
+     ⚠️ SINIR: right 15vw'yi geçerse yıldız h1'in sağ kenarına (1180px ortalı) girmeye
+     başlar; 1450px viewport'ta h1 sağ kenarı ~1315px, yıldız 13vw'de ~1250px'te bitiyor. */
+  .hero-deco .hd-star{ right:clamp(64px,13vw,290px); top:clamp(96px,13vh,180px);
+    width:min(clamp(34px,3.6vw,62px), calc((100vw - 1180px) / 2 + 24px)); }
   @media(max-width:1100px){ .hero-deco{ display:none; } }
 
   /* NAV — 07-26 kullanıcı "en üstte hâlâ gözükmüyor navigasyon çubuğu": SAYDAM NAV TAMAMEN KALDIRILDI.
