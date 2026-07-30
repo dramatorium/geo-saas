@@ -1057,6 +1057,25 @@
      vurgulanan taraf. Önce sönük yapmıştım — anlamı ters çeviriyordu, düzeltildi.
      Dört ayrı pastel aksan (mavi/lavanta/mercan/yeşil) yerine TEK terrakota: dolgular gidince
      dört farklı vurgu rengi dağınık duruyordu; #bf4d24 sayfanın (hero, .prf, .pvw) tek sıcak aksanı. */
+  /* ★★ KART BAŞINA PASTEL RENKLER GERİ GELDİ (07-31, kullanıcı "eski renklerine geri götürsene bi").
+     Tarihçe: dört kartın her birinin kendi ailesi vardı; 07-29'da `2a02284` hepsini tek `#eef0f4`
+     gri-maviye indirdi. Sınıf adları (`fb-blue`/`fb-lav`/`fb-coral`/`fb-green`) markup'ta HİÇ
+     SİLİNMEMİŞTİ — yalnız CSS kuralları gitmişti, yani ölü sınıf olarak duruyorlardı. Geri getirmek
+     bu yüzden markup'a dokunmadan mümkün oldu.
+     ⚠️ KONUM ZORUNLU: bu blok `.fb-copy h3 b` kuralının ALTINDA olmak zorunda. `.fb-blue h3 b` ile
+     `.fb-copy h3 b` aynı özgüllükte (0,1,2) — kazananı kaynak sırası belirliyor. Yukarı taşınırsa
+     başlık vurguları sessizce soluk griye geri döner.
+     ⚠️ ETİKET HAPI GERİ GELMEDİ, bilerek: eski kural `.fb-x .fb-tag{ background:… }` idi, ama `.fb-tag`
+     07-28'de haptan ÇIPLAK MONO SATIRA indirildi (`padding:0; border-radius:0`) çünkü dolgu gidince
+     renkli hap yama gibi duruyordu. O kuralı verbatim geri koysaydım dolgusuz/köşeli renkli bir
+     dikdörtgen çıkardı — eski hap değil, bozuk bir şey. Bunun yerine etiketin YAZI rengi ailenin
+     tonuna çekildi: mono satır düzeni korunuyor, renk geri geliyor. Hap tümüyle geri istenirse
+     padding+border-radius da eklenmeli, yalnız background yetmez. */
+  .fb-blue { background:#e8f1fb; } .fb-blue  .fb-tag{ color:#2f6cb0; } .fb-blue  h3 b{ color:#3f86d6; }
+  .fb-lav  { background:#efe9fa; } .fb-lav   .fb-tag{ color:#6b4fb0; } .fb-lav   h3 b{ color:#8a5cf0; }
+  .fb-coral{ background:#fbeee6; } .fb-coral .fb-tag{ color:#c05f38; } .fb-coral h3 b{ color:#e8663a; }
+  .fb-green{ background:#e8f4ea; } .fb-green .fb-tag{ color:#3f8a54; } .fb-green h3 b{ color:#4aa863; }
+
   .fb-copy p{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:16.5px;
     line-height:1.6; color:#6b5b4c; margin:16px 0 0; max-width:46ch; }
   .fb-cta{ display:none; } /* kart başına CTA kaldırıldı (yukarıdaki 3. hamle); markup'ta duruyor */
