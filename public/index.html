@@ -87,6 +87,27 @@
   @font-face{ font-family:'Caveat'; font-style:normal; font-weight:400 700; font-display:swap; src:url(/fonts/caveat-var-latinext.woff2) format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
   .hero h1, .sec-head h2, .flow-head h2, .np-line, .nf-h, .shimmer-txt, .brand-name{ font-family:var(--font-display); } /* display başlıklar Bricolage (perde satırları dahil); body/UI sistem-sans, terminal mono (3 rol) */
   :root{
+  /* ★ 07-30 KİL GÖLGE SİSTEMİ (kullanıcı: "renklerini değiştirme ama hassasiyet ekle").
+     ÖNCESİ: beş obje, DÖRT ayrı gölge formülü ve ÜÇ ayrı opaklık —
+       balon 0 26px 18px @.30 · laptop/monitör 0 24px 16px @.30 ·
+       büyüteç 0 14px 12px @.26 · features 0 16px 26px @.22
+     Sorun sadece tutarsızlık değil, FİZİK: ilk üçünde blur < offset (sert ışık),
+     features'ta blur > offset (yumuşak ışık). Aynı sayfada iki farklı ışık kurulumu
+     → objeler farklı yerlerden kesilip yapıştırılmış gibi okunuyor.
+     ŞİMDİ: tek model — kaynak renderların hepsi "soft diffuse studio light" ile
+     üretildi, dolayısıyla gölge de YUMUŞAK olmalı: **blur ≈ 1.3 × offset**, opaklık
+     SABİT .24, renk sabit kahve-kök. Boy sadece objenin ölçeğine göre kademelenir.
+     ⚠️ TOKEN'LAR `:root`'TA, sıcak-bant bloğunda DEĞİL. İlk denemede `.prf,.pvw,.ship,
+     .act-final` listesine konmuştu ve `.features` o listede olmadığı için orada var
+     TANIMSIZ kaldı → `drop-shadow(var(--clay-sh-m))` geçersiz oldu ve objelerin filter'ı
+     TAMAMEN düştü (gölge yok). CSS'te geçersiz bir var() tek bildirimi değil tüm
+     özelliği çöpe atar. Gölge evrensel bir malzeme kuralı, renk token'ı değil → :root.
+     ⚠️ Yeni obje eklerken bu üç token'dan birini kullan, elle drop-shadow YAZMA.
+     ⚠️ Hero objeleri (teleskop/yıldız) bu sisteme DAHİL DEĞİL — gölgeleri kaynak
+     görsele gömülü; CSS gölgesi eklemek çift gölge yapar. */
+  --clay-sh-s:0 6px 8px rgba(64,38,20,.24);      /* ≤ 90px  · büyüteç */
+  --clay-sh-m:0 12px 16px rgba(64,38,20,.24);    /* ~130px  · features objeleri */
+  --clay-sh-l:0 20px 26px rgba(64,38,20,.24);    /* ≥ 340px · laptop · monitör · balon */
     --font-display:'Bricolage', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
     --ink:#160f22; --sub:#6b6478; --faint:#736b80; --faint-deco:#9890a3; --line:#ece7f2; --card:#ffffff;
     --ac:#9333ea; --ac-br:#d946ef; --pink:#ec4899; --fuchsia:#c026d3; --lav:#c4b5fd;
@@ -438,7 +459,7 @@
   .prf-back::after{ content:""; position:absolute; inset:0; pointer-events:none;
     background-image:url(/img/obj-clay-bubble-cut.webp);
     background-repeat:no-repeat; background-size:64% auto; background-position:-9% 74%;
-    filter:hue-rotate(118deg) saturate(.82) drop-shadow(0 26px 18px rgba(64,38,20,.30)); }
+    filter:hue-rotate(118deg) saturate(.82) drop-shadow(var(--clay-sh-l)); }
   /* ★ 07-28 "şunu yeşil yap": balon YEŞİL. Bu sefer temiz çalıştı çünkü obje artık ŞEFFAF KESİM —
      ortada krem zemin kalmadığı için filtre yalnız balonu boyuyor. (İlk denemede zeminli render
      kullanılıyordu ve filtre kartın kremini de kaydırıp her şeyi naneye çevirmişti.)
@@ -630,7 +651,7 @@
     -webkit-mask-image:radial-gradient(closest-side circle at 50% 50%, #000 58%, transparent 88%);
             mask-image:radial-gradient(closest-side circle at 50% 50%, #000 58%, transparent 88%); }
   .ship-gsc  .sc-art::after{ background-image:url(/img/obj-clay-lens-cut.webp); width:27%; right:-5%; bottom:-16%;
-    filter:hue-rotate(196deg) saturate(.9) drop-shadow(0 14px 12px rgba(64,38,20,.26));
+    filter:hue-rotate(196deg) saturate(.9) drop-shadow(var(--clay-sh-s));
     -webkit-mask-image:none; mask-image:none; }
   /* ★ 07-28: büyüteç MAVİ + ŞEFFAF KESİM. Radial maskenin yeteceği sanılmıştı, YETMEDİ — filtre
      renderın kremini de maviye boyuyor, maskenin erittiği alanın içinde kalan kısım soluk mavi bir
@@ -658,9 +679,9 @@
      koyu dikdörtgen koymuyoruz — öyle yapılsa laptopun ekran kavisi/ışığı ölürdü. */
   .sc-lap{ position:relative; width:100%; container-type:inline-size; }
   .sc-lap img{ display:block; width:100%; height:auto;
-    filter:drop-shadow(0 24px 16px rgba(64,38,20,.30)); }
+    filter:drop-shadow(var(--clay-sh-l)); }
   .ship-big .sc-lap img{
-    filter:hue-rotate(118deg) saturate(.82) drop-shadow(0 24px 16px rgba(64,38,20,.30)); }
+    filter:hue-rotate(118deg) saturate(.82) drop-shadow(var(--clay-sh-l)); }
   /* ★ 07-29 İKİ LAPTOP İKİ RENK (kullanıcı: "bir laptop kiremit olsun diğeri yeşil").
      Taban kural TERRAKOTA (kaynak render `obj-clay-laptop-cut.webp` zaten terrakota; eskiden
      hue-rotate herkesi yeşile çeviriyordu) → "Keşif dosyaları" kartı (.ship-files, curl llms.txt
@@ -696,7 +717,7 @@
      yüzdesi), ekran yüzdeleri de kaba göreli olduğu için geometriyi BOZMAZ. */
   .sc-mon{ position:relative; width:72%; margin-inline:auto; container-type:inline-size; }
   .sc-mon img{ display:block; width:100%; height:auto;
-    filter:drop-shadow(0 24px 16px rgba(64,38,20,.30)); }
+    filter:drop-shadow(var(--clay-sh-l)); }
   .sc-mon .sc-code{ position:absolute; left:10.92%; top:11.35%; width:78.67%; height:58.21%;
     margin:0; max-width:none; padding:3.4% 4%; background:transparent; border-radius:0;
     overflow:hidden; font-size:3.68cqw; line-height:1.48; }
@@ -923,7 +944,7 @@
   .fb-obj{ position:absolute; z-index:2; pointer-events:none;
     left:0; bottom:0; transform:translate(-58%, 32%);
     width:clamp(78px,10vw,132px); height:auto;
-    filter:drop-shadow(0 16px 26px rgba(64,38,20,.22)); }
+    filter:drop-shadow(var(--clay-sh-m)); }
   /* ↑ translate(-58%,32%): objenin ÇOĞU görselin dışında kalıyor, yalnız köşesi biniyor — ekranın
      içeriğini örtmüyor (ilk denemede "5 motorda doğrulandı" satırını yutmuştu). Yüzdeler objenin
      kendi boyutuna göre, yani obje büyüyüp küçüldükçe bindirme oranı sabit kalıyor. */
