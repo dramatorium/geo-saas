@@ -2066,7 +2066,10 @@
      `top:8vh` (=33px) ile kapsülün DİKEY ORTASINA denk geliyordu, sıkışık duruyordu.
      Yıldız kapsülün üst kenarının (7px) BİRAZ ÜSTÜNDE kalmalı → top 4vh, ve sağa
      yaklaştırıldı (7.5vw → 4.5vw) ki kapsülden ayrışsın. */
-  .hero-deco .hd-star2{ right:clamp(34px,5vw,112px); top:clamp(34px,5.2vh,72px); }
+  .hero-deco .hd-star2{ right:clamp(34px,5vw,112px); top:clamp(34px,5.2vh,72px);
+    /* Kullanıcı "azıcık daha büyük, 2 pixel kadar": ortak --star-w + 2px. Sabit px
+       yerine calc ile eklendi ki ölçek turunda oran bozulmasın (44 → 46px). */
+    width:calc(var(--star-w) + 2px); }
   /* ⚠️ top 3.2vh DENENDİ, ÇOK YUKARIYDI: 1043px'lik ekranda 33px ediyor ve yıldızın üst
      yarısı kadraj dışında kalıyordu (obje 44px). Alt sınır 34px olmalı ki tam görünsün. */
   /* 3 — "ölçerek."ün sağı. ⚠️ ÖLÇÜLDÜ: "ölçerek." satırı 370-447 (merkez 408); ilk
