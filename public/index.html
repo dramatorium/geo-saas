@@ -2072,7 +2072,13 @@
   /* 3 — "ölçerek."ün sağı. ⚠️ ÖLÇÜLDÜ: "ölçerek." satırı 370-447 (merkez 408); ilk
      denemede yıldız merkezi 377'ydi, yani 31px YUKARIDAYDI. top 39vh → 42.5vh ile
      satırın dikey ortasına hizalandı. */
-  .hero-deco .hd-star3{ right:clamp(56px,9vw,205px); top:clamp(330px,42.5vh,495px); }
+  .hero-deco .hd-star3{ right:clamp(56px,9vw,205px); top:clamp(330px,42.5vh,495px);
+    /* ⚠️ TEK İSTİSNA: bu yıldız ortak --star-w'yi EZİYOR (kullanıcı: "alttakini daha küçük
+       yap"). Diğer ikisi değişkene bağlı kalıyor. Takımyıldızda bilinçli KADEMELENDİRME:
+       üstteki ikisi 44px, alttaki ~32px → derinlik hissi (uzaktaki yıldız küçük).
+       Ölçek turu gelirse üçünü birden değiştirmek için --star-w'yi güncelle, sonra bu
+       satırdaki oranı (0.72) koru. */
+    width:calc(var(--star-w) * .72); }
   @media(max-width:1100px){ .hero-deco{ display:none; } }
 
   /* NAV — 07-26 kullanıcı "en üstte hâlâ gözükmüyor navigasyon çubuğu": SAYDAM NAV TAMAMEN KALDIRILDI.
