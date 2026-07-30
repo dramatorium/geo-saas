@@ -2057,8 +2057,22 @@
      x≈470 → hat y≈284. Böylece "namlu → yıldız" hizası korunuyor ve başlığa girmiyor.
      ⚠️ Yıldızı taşırken bu iki sayı birlikte hareket etmeli (eğim −0.806): x'i 50px
      sağa alırsan y'yi ~40px yukarı al, yoksa hat bozulur ve bağ kaybolur. */
-  .hero-deco .hd-star{ left:clamp(210px,32.5vw,560px); top:clamp(150px,19.5vh,300px);
-    width:min(clamp(26px,2.5vw,44px), calc((100vw - 1180px) / 2 + 18px)); }
+  /* Üç yıldız TEK ölçek değişkeninden beslenir — biri değişirse hepsi değişir. */
+  .hero-deco{ --star-w:min(clamp(26px,2.5vw,44px), calc((100vw - 1180px) / 2 + 18px)); }
+  .hero-deco .hd-star, .hero-deco .hd-star2, .hero-deco .hd-star3{ width:var(--star-w); }
+  .hero-deco .hd-star{ left:clamp(210px,32.5vw,560px); top:clamp(150px,19.5vh,300px); }
+  /* 2 — nav'ın sağ ÜSTÜ. ⚠️ ÖLÇÜLDÜ (1800px): nav'ın kendi kutusu tam genişlik
+     (0→1785, alt kenar 60px) ama görünen kapsül 1750px max-width'te ortalı. İlk deneme
+     `top:8vh` (=33px) ile kapsülün DİKEY ORTASINA denk geliyordu, sıkışık duruyordu.
+     Yıldız kapsülün üst kenarının (7px) BİRAZ ÜSTÜNDE kalmalı → top 4vh, ve sağa
+     yaklaştırıldı (7.5vw → 4.5vw) ki kapsülden ayrışsın. */
+  .hero-deco .hd-star2{ right:clamp(34px,5vw,112px); top:clamp(34px,5.2vh,72px); }
+  /* ⚠️ top 3.2vh DENENDİ, ÇOK YUKARIYDI: 1043px'lik ekranda 33px ediyor ve yıldızın üst
+     yarısı kadraj dışında kalıyordu (obje 44px). Alt sınır 34px olmalı ki tam görünsün. */
+  /* 3 — "ölçerek."ün sağı. ⚠️ ÖLÇÜLDÜ: "ölçerek." satırı 370-447 (merkez 408); ilk
+     denemede yıldız merkezi 377'ydi, yani 31px YUKARIDAYDI. top 39vh → 42.5vh ile
+     satırın dikey ortasına hizalandı. */
+  .hero-deco .hd-star3{ right:clamp(56px,9vw,205px); top:clamp(330px,42.5vh,495px); }
   @media(max-width:1100px){ .hero-deco{ display:none; } }
 
   /* NAV — 07-26 kullanıcı "en üstte hâlâ gözükmüyor navigasyon çubuğu": SAYDAM NAV TAMAMEN KALDIRILDI.
@@ -2240,6 +2254,13 @@
            440×416 / cwebp q92 = 44K. Teleskopla anlam bağı var: teleskop bakıyor,
            yıldız görünüyor — "görünür ol" cümlesinin görsel karşılığı. -->
       <img class="hd-star" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
+      <!-- ★ 07-30 İKİ EK YILDIZ (kullanıcı iki kırmızı elipsle konum gösterdi: nav'ın sağ üstü
+           + "ölçerek."ün sağı). Aynı varlık, aynı boyut — üçü birlikte takımyıldız gibi
+           okunuyor, tek yıldızın "yapıştırılmış" hissi dağılıyor.
+           ⚠️ ÜÇÜ AYNI ÖLÇEK KURALINI PAYLAŞIR (--star-w): birini büyütüp diğerini bırakmak
+           takımyıldız hissini bozar; ölçek değişecekse değişkeni değiştir. -->
+      <img class="hd-star2" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
+      <img class="hd-star3" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
     </div>
     <div class="hero-stage">
     <!-- 07-30 "sen sadece arkaplanı kaldır": scrub videosu (hero-clay-scrub.mp4, 4,5MB) ve
