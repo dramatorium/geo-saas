@@ -1262,7 +1262,20 @@
      footer artık sayfanın devamı, üstüne binen bir panel değil.
      Geri dönüş: bu bloğu sil (yukarıdaki sahne kuralları yerinde, ölü duruyor).
      ══════════════════════════════════════════════════════════════════════════ */
-  footer.ft{ background:none; padding-top:0; margin-top:clamp(60px,9vh,110px); overflow:visible; }
+  /* ★ 07-30 (aynı gün, ikinci karar) — FOOTER'A YENİ SAHNE: TERRAKOTA KİL KUMULLARI.
+     Kullanıcı kendi görselini verdi (`~/Downloads/footerbg.png`) → `footer-dunes.webp`.
+     Sabah kaldırılan YEŞİL sahnenin (`footer-scene.webp`) yerine geçiyor; yeşil artık
+     KULLANILMIYOR (dosya diskte, git'te). Renk gerekçesi: hero'ya terrakota kil teleskop
+     + yıldızlar kondu, yeşil manzara onlarla aynı aileden değildi.
+     ⚠️ SİS KATMANI GEREKMİYOR (`::before` kapalı kalıyor): kaynak PNG'nin üst %42'si
+     ZATEN ŞEFFAF ve kenar alfası yumuşak rampalı → sahne sayfanın kremine kendiliğinden
+     eriyor. Boş üst kırpıldı (1774×887 → 1774×527, y=360'tan; ilk opak satır 375, 15px pay
+     bırakıldı ki tepe ucu kenara dayanmasın). Eski yeşil sahnede sis ŞARTTI çünkü o görsel
+     opak dikdörtgendi. Sis kuralını geri açmayın — çift geçiş olur.
+     ⚠️ `background-size:100% auto` (cover DEĞİL): şerit oranı 3.37, cover'da kumullar
+     dikeyde şişip kırpılıyor. Alt-orta çapa + genişliğe oturt. */
+  footer.ft{ background:url(/img/footer-dunes.webp) no-repeat bottom center / 100% auto;
+    padding-top:clamp(170px,21vw,330px); margin-top:clamp(40px,6vh,80px); overflow:visible; }
   footer.ft::before{ display:none; }
   /* ⚠️ .ft .wrap'e DOKUNULMUYOR — kullanıcı "footer dizaynı yine de böyle olsun":
      krem KART (yüzey #f4f1ea + üst köşeler 34px + üst gölge) KALIYOR. Bir tur
