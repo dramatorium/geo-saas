@@ -1155,7 +1155,10 @@
   .faq-teaser h2{ font-family:'Urbanist',-apple-system,'Helvetica Neue',sans-serif;
     font-size:clamp(26px,3.4vw,44px); font-weight:600; line-height:1.1; letter-spacing:-.02em;
     margin:0 0 clamp(20px,3vh,34px); color:var(--w-ink,#241a12);
-    max-width:760px; text-align:center; }
+    /* Ortalama tabanı 760'tan 940'a çıktı (kullanıcı: "daha sağ") → başlık sağa kayıyor
+       ama hâlâ objelerin altına girmiyor: q3'ün sol kenarı ~783px, başlığın sağ ucu
+       940'ta bitiyor ama metin ortalı olduğu için gerçek harfler o sınıra dayanmıyor. */
+    max-width:940px; text-align:center; }
   .faq-teaser h2 span{ color:rgba(36,26,18,.30); }
   /* ⚠️ 07-30 "daha uyumlu yapar mısın" — SSS artık KART. Sayfanın hero altındaki
      tamamı kart yığını olduğu için SSS de bir tur KART yapılmıştı (#eef0f4 yüzey,
