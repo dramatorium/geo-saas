@@ -1152,6 +1152,38 @@
     font-size:clamp(26px,3.4vw,44px); font-weight:600; line-height:1.1; letter-spacing:-.02em;
     margin:0 0 clamp(20px,3vh,34px); color:var(--w-ink,#241a12); }
   .faq-teaser h2 span{ color:rgba(36,26,18,.30); }
+  /* ⚠️ 07-30 "daha uyumlu yapar mısın" — SSS artık KART. Sayfanın hero altındaki
+     tamamı kart yığını (`.fblock` #eef0f4/26px, `.ship-card` beyaz/30px, footer krem
+     kart); SSS çıplak metin olarak durunca bölüm değil "footer kırıntısı" gibi
+     okunuyordu. Yüzey `.fblock` ile BİREBİR: #eef0f4, aynı yarıçap ailesi, aynı
+     iç boşluk ölçeği. Genişlik zaten `.ship`/`.fblock` ile hizalıydı (1096).
+     ⚠️ AYRAÇ RENGİ DEĞİŞTİ: noktalı çizgi #cfc4b4 idi — o ton KREM zemin için
+     seçilmişti, soğuk gri kartın üstünde kirli/sarımsı duruyor. Zemine göre nötr
+     mürekkep alfasına çevrildi. `sss.html`'de zemin hâlâ krem, oradaki #cfc4b4 KALIR. */
+  .faq-card{ background:#eef0f4; border-radius:clamp(20px,2.4vw,30px);
+    padding:clamp(30px,4.6vw,64px); }
+  /* Obje kartın SAĞ boşluğunda: liste 760px, kart içi ~968px → sağda ~200px boş alan
+     vardı, obje tam oraya oturuyor (yeni boşluk açmadı, var olanı doldurdu).
+     ⚠️ pointer-events:none — akordeon tıklamasını yemesin.
+     ⚠️ ≤900px'te GİZLENİR: orada kart daralıyor, obje listenin üstüne biner. */
+  /* ★ ÜÇ SORU İŞARETİ (kullanıcı: "birkaç tane daha koy toplam 3 olsun").
+     Hero'daki üç yıldızın kalıbı BİREBİR uygulandı — orada öğrenilen iki kural:
+       (1) tek obje "kazara konmuş" okunur, üç tanesi DESEN olur;
+       (2) hepsi aynı boyutta olursa sticker gibi durur → KADEMELENDİR, derinlik doğar.
+     Üçü de tek `--q-w` değişkeninden besleniyor; oranlar (1 · .52 · .34) sabit, yani
+     "hepsini büyüt/küçült" tek sayı. Farklı `rotate`'ler el yapımı hissini veriyor.
+     ⚠️ YERLEŞİM ALANI DAR: liste 760px, kart içi ~968px → sağda yalnız ~200px boş.
+     Küçük ikisi büyüğün çevresine, yukarı doğru saçılıyor; listenin üstüne binmiyorlar.
+     ⚠️ pointer-events:none — akordeon tıklamasını yemesinler.
+     ⚠️ ≤900px'te ÜÇÜ DE gizlenir: kart daralınca liste alanına girerler. */
+  .faq-card{ position:relative; --q-w:clamp(96px,13vw,178px); }
+  .faq-obj{ position:absolute; height:auto; pointer-events:none;
+    filter:drop-shadow(var(--clay-sh-m)); }
+  .faq-obj.q1{ width:var(--q-w);                right:clamp(20px,3.4vw,58px);  bottom:clamp(16px,2.6vw,44px); transform:rotate(-5deg); }
+  .faq-obj.q2{ width:calc(var(--q-w) * .52);    right:clamp(14px,2.2vw,38px);  top:clamp(26px,4.6vw,74px);    transform:rotate(13deg); }
+  .faq-obj.q3{ width:calc(var(--q-w) * .34);    right:clamp(96px,13.6vw,186px);top:clamp(14px,2.4vw,40px);    transform:rotate(-16deg); }
+  @media(max-width:900px){ .faq-obj{ display:none; } }
+  .faq-teaser .faq-item{ border-bottom-color:rgba(36,26,18,.16); }
   .faq-teaser .faq{ max-width:760px; }
   .faq{ max-width:none; margin:0; }
   .faq-item{ border-bottom:1px dotted #cfc4b4; }
@@ -2787,6 +2819,17 @@ POST <span class="s">/mcp</span>
        ⚠️ Aşağıdaki FAQPage şeması bu dördüyle BİREBİR aynı olmalı — landing'in ilk ve
        şu an TEK yapısal şeması bu. Soru metnini değiştirirsen şemayı da değiştir. -->
   <section class="faq-teaser" id="sss" aria-labelledby="sssH" data-reveal>
+    <div class="faq-card">
+      <!-- ★ 07-30 KİL SORU İŞARETİ (Higgsfield `marketing_studio_image`, 2 varyant ~4 kredi).
+           Gerekçe: hero altındaki HER kartın bir kil objesi var (features 4 obje, ship
+           laptop/monitör/büyüteç, .prf balon) — SSS kartı sayfadaki TEK objesiz karttı.
+           v2 seçildi: hue 22° teleskopun 23°'siyle neredeyse aynı ve dokusu daha gerçek
+           plastilin. Kesim sonrası aileye hizalandı (S ×1.14, V ×1.16 → S 0.55→0.64,
+           teleskopla BİREBİR; V 0.67→0.76, kalan fark objenin kendi öz-gölgesinden).
+           ⚠️ Gölge elle YAZILMADI, `--clay-sh-m` token'ı kullanıldı (07-30 kil gölge sistemi). -->
+      <img class="faq-obj q1" src="/img/obj-clay-question-cut.webp" alt="" width="500" height="728" loading="lazy" decoding="async">
+      <img class="faq-obj q2" src="/img/obj-clay-question-cut.webp" alt="" width="500" height="728" loading="lazy" decoding="async">
+      <img class="faq-obj q3" src="/img/obj-clay-question-cut.webp" alt="" width="500" height="728" loading="lazy" decoding="async">
       <h2 id="sssH"><span>Sık sorulanlar.</span><br>Kısa cevaplar.</h2>
       <div class="faq">
         <div class="faq-item">
@@ -2809,6 +2852,7 @@ POST <span class="s">/mcp</span>
       <a class="faq-more" href="/sss.html">Tüm soruları gör
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 5 7 7-7 7"/></svg>
       </a>
+    </div>
   </section>
   <!-- 07-30 "bu yeri kaldır": AKT6 son çağrı bölümü (.act-final #basla — "Karanlıkta kalma.
        Görünür ol." + CTA + 2 kolonlu panel kolajı) SÖKÜLDÜ. Sayfa artık .features'tan doğrudan
