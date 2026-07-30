@@ -1195,8 +1195,22 @@
      boş alan yalnız 336px): q1 sağ-altta, q2 tam üstünde (y'de 5px pay), q3 ikisinin
      de SOLUNDA (x'te ayrık). Değer değiştirirken bu üç kutunun kesişmediğini kontrol et
      — `rotate` bounding box'ı ~%12 şişiriyor, çıplak genişlikle hesap yapma. */
-  .faq-obj.q1{ width:var(--q-w);             right:1%;  bottom:0;   transform:rotate(-5deg); }
-  .faq-obj.q2{ width:calc(var(--q-w) * .52); right:1%;  top:0;      transform:rotate(13deg); }
+  /* ⚠️ q1 SAĞ-ALTTAN SOL-ÜSTE TAŞINDI (kullanıcı işaretledi). Konum kırmızı çemberin
+     ölçülmesiyle bulundu: çember kart koordinatında ~x −93…128, y −59…76 → yani başlık
+     hizasında, kartın SOL KENARINDAN BİRAZ TAŞAN bir alan. `left` negatif olduğu için
+     `.faq-teaser`'da overflow kırpması OLMAMALI (yok, kontrol edildi) yoksa obje kesilir.
+     Sonuç: solda bir büyük, sağda iki küçük → kompozisyon iki yana dağıldı, sağdaki
+     küme tek başına ağır durmuyor. */
+  .faq-obj.q1{ width:calc(var(--q-w) * .62);  left:-4%;  top:-13%;   transform:rotate(-5deg); }
+  /* ⚠️ İlk denemede tam boy + `top:-12%` idi ve obje İLK SORUNUN ÜSTÜNE BİNİYORDU
+     ("Uydurma…"nın ilk harfleri kapanıyordu). İki kısıt aynı anda tutmalı:
+       · alt kenar ilk soru satırının (y≈145) ÜSTÜNDE bitmeli,
+       · üst kenar bölüm üstü boşluğunu (margin ~110px) AŞMAMALI, yoksa üstteki
+         features kartının üzerine taşar.
+     Tam boyda bu ikisi aynı anda sağlanamıyor (obje 274px) → %82'ye, sonra kullanıcı
+     isteğiyle %62'ye küçültüldü; küçülünce `top`/`left` de geri çekildi (aynı ofsetle
+     kalsaydı obje yukarı-sola kaçıp kadrajdan kopardı). */
+  .faq-obj.q2{ width:calc(var(--q-w) * .52); right:1%;  bottom:0;   transform:rotate(13deg); }
   .faq-obj.q3{ width:calc(var(--q-w) * .34); right:22%; top:9%;     transform:rotate(-16deg); }
   @media(max-width:900px){ .faq-obj{ display:none; } }
   .faq-teaser .faq{ max-width:760px; }
