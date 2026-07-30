@@ -446,8 +446,12 @@
      genişlikte Lagant'ın alt satırı okunmaz olurdu. Bu yüzden yükseklik her logoda AYRI: markup'ta
      style="--lh:…" ile veriliyor. Yeni logo eklenirse ölçüp kendi --lh'sini vermek gerekir.
      Doygunluk düşürülüyor ki marka paletleri sayfanın terrakota+krem düzenini bozmasın. */
+  /* ⚠️ Gölge box-shadow DEĞİL drop-shadow: logolar şeffaf, box-shadow kutunun dikdörtgenini
+     gölgelerdi (harflerin değil, görünmez çerçevenin gölgesi). drop-shadow alfa siluetini takip eder.
+     ⚠️ Sıra önemli: grayscale ÖNCE, drop-shadow SONRA — tersi olsaydı gölge de gri filtreden geçerdi.
+     ⚠️ opacity filtrelerden SONRA uygulanır, yani gölge de %62'ye iniyor; değer buna göre seçildi. */
   .bn-logo img{ display:block; height:var(--lh,30px); width:auto; max-width:100%;
-    object-fit:contain; filter:grayscale(1); opacity:.62; }
+    object-fit:contain; filter:grayscale(1) drop-shadow(var(--clay-sh-s)); opacity:.62; }
 
   /* Dar ekranda iki kart alt alta — flex-basis kısıtını kaldır ki tam genişliğe yayılsınlar. */
   @media(max-width:560px){ .bn{ flex:1 1 100%; } }
@@ -2281,7 +2285,15 @@
                        linear-gradient(90deg,transparent 0, #000 11%);
     mask-image:linear-gradient(180deg,#000 82%,transparent 100%),
                linear-gradient(90deg,transparent 0, #000 11%);
-    -webkit-mask-composite:source-in; mask-composite:intersect; }
+    -webkit-mask-composite:source-in; mask-composite:intersect;
+    /* ★ 07-31 "şu teleskopu komple gri yapsana" — terrakota kil doygunluğu sıfırlandı.
+       CSS filtresi tercih edildi, yeni varlık üretilmedi: obje TEK PARÇA değil (teleskop + tripod
+       + üstünde durduğu tepe + yanındaki bitki) ve bu oturumda maviye çevirme denemesi tam bu
+       yüzden başarısız olmuştu — piksel bazlı yeniden boyama tripodun ayaklarını terrakota
+       bırakmıştı. grayscale() tüm silueti aynı anda çeviriyor, ayrıştırma sorunu yok.
+       ⚠️ `filter` ile `mask` aynı elemanda sorunsuz; filtre maskeden ÖNCE uygulanır, yani
+       tepenin kreme erimesi bozulmuyor. Geri almak için tek satır silmek yeterli. */
+    filter:grayscale(1); }
   /* Yıldız: başlığın sağ üstünde, metin sütununun DIŞINDA (h1 max-width 1180px ortalı →
      sağ boşluk (100vw−1180)/2). Teleskopla aynı mantık: genişlik boşluğa duyarlı, yoksa
      dar ekranda başlığın üstüne biner. Maskeye gerek YOK — bu obje kaynak kadrajın
