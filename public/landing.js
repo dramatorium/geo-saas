@@ -8,29 +8,8 @@
     window.addEventListener('scroll', onScroll, {passive:true});
     window.addEventListener('resize', onScroll, {passive:true}); onScroll();
 
-    // Başlık roketi — tıklayınca sağ-üst köşeye fırlar (duman izi + ekran sarsıntısı)
-    const hrk=document.querySelector('.hrk');
-    if(hrk) hrk.addEventListener('click', function(){
-      if(hrk.classList.contains('flying')) return;
-      const r=hrk.getBoundingClientRect();
-      document.documentElement.appendChild(hrk);   // body transform'undan kaç (fixed bozulmasın)
-      hrk.style.left=r.left+'px'; hrk.style.top=r.top+'px';
-      hrk.classList.add('flying');
-      document.body.classList.add('shaking');
-      setTimeout(function(){ document.body.classList.remove('shaking'); }, 1100);
-      void hrk.offsetWidth;
-      hrk.style.transform='translate('+((window.innerWidth-78)-r.left)+'px,'+(92-r.top)+'px) rotate(28deg)';
-      hrk.style.opacity='0';
-      let n=0;
-      const trail=setInterval(function(){
-        const rr=hrk.getBoundingClientRect();
-        const s=document.createElement('div'); s.className='rk-smoke';
-        s.style.left=(rr.left+rr.width/2-8)+'px'; s.style.top=(rr.top+rr.height/2-8)+'px';
-        document.documentElement.appendChild(s);
-        setTimeout(function(){ s.remove(); }, 1000);
-        if(++n>=30) clearInterval(trail);
-      }, 42);
-    });
+    // (07-30 "roketi kaldır": .hrk roketi ve tıklama animasyonu — uçma + duman izi
+    //  + ekran sarsıntısı — söküldü. Markup/CSS de kaldırıldı.)
 
     // Başlık dalga efekti — harfler sırayla süzülür
     (function(){
@@ -52,7 +31,6 @@
       });
       const wvLetters=h2.querySelectorAll('.wv');
       wvLetters.forEach(function(s,i){ s.style.animationDelay=(i*0.055)+'s'; });
-      const wvRk=h2.querySelector('.hrk'); if(wvRk) wvRk.style.animationDelay=(wvLetters.length*0.055)+'s';
       if('IntersectionObserver' in window){
         const wio=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ h2.classList.add('waved'); wio.disconnect(); } }); }, {threshold:0.5});
         wio.observe(h2);
