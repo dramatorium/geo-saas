@@ -1159,12 +1159,23 @@
     background:none; border:0; cursor:pointer; font:inherit; font-size:16.5px; font-weight:500;
     line-height:1.45; color:var(--w-ink,#241a12); text-align:left; transition:color .15s; }
   .faq-q:hover{ color:#bf4d24; }
-  .faq-ic{ position:relative; flex-shrink:0; width:15px; height:15px; margin-top:4px; }
-  .faq-ic::before,.faq-ic::after{ content:""; position:absolute; top:50%; left:50%;
-    transform:translate(-50%,-50%); background:#bf4d24; border-radius:1px; transition:transform .25s var(--ease); }
-  .faq-ic::before{ width:13px; height:1.8px; }
-  .faq-ic::after{ width:1.8px; height:13px; }
-  .faq-item.open .faq-ic::after{ transform:translate(-50%,-50%) rotate(90deg); }
+  /* ★ 07-30 AKORDEON İKONU: artı/eksi YERİNE SİTENİN KENDİ OKU (kullanıcı: "+ - yerine
+     farklı şey ve animasyon"). Gerekçe: `→` bu sitenin imzası — her CTA'da, nav'da,
+     "Tüm soruları gör"de aynı ok var (aynı path: `M5 12h14` + `m13 5 7 7-7 7`).
+     Jenerik bir chevron yerine markanın kendi işaretini kullanmak bölümü sayfaya bağlıyor.
+     ANİMASYON: kapalıyken sağa bakar (→ "buraya git"), açılınca 90° dönüp aşağı bakar
+     (↓ "içerik altta") — yön değişimi durumu anlatıyor, süs değil.
+     ⚠️ Şaft açılırken KISALIR (scaleX .62): tam boy ok aşağı dönünce fazla uzun ve
+     ağır duruyordu; kısalınca chevron'a yaklaşıp satırla dengeleniyor.
+     ⚠️ Hover kaydırması YALNIZ KAPALIYKEN — açıkken transform zaten rotate, üzerine
+     translate binince ok eğik kayıyor. */
+  .faq-ic{ flex-shrink:0; width:16px; height:16px; margin-top:3px; color:#bf4d24;
+    transform-origin:50% 50%; transition:transform .34s var(--ease); }
+  .faq-ic .fi-shaft{ transform-origin:100% 50%; transition:transform .34s var(--ease), opacity .24s ease; }
+  .faq-q:hover .faq-ic{ transform:translateX(2px); }
+  .faq-item.open .faq-ic{ transform:rotate(90deg); }
+  .faq-item.open .faq-q:hover .faq-ic{ transform:rotate(90deg); }
+  .faq-item.open .faq-ic .fi-shaft{ transform:scaleX(.62); }
   /* ⚠️ Açılış max-height DEĞİL grid-rows: eski 360px tavanı uzun cevabı kırpıyordu. */
   .faq-a{ display:grid; grid-template-rows:0fr; transition:grid-template-rows .34s var(--ease); }
   .faq-a > div{ overflow:hidden; }
@@ -2779,19 +2790,19 @@ POST <span class="s">/mcp</span>
       <h2 id="sssH"><span>Sık sorulanlar.</span><br>Kısa cevaplar.</h2>
       <div class="faq">
         <div class="faq-item">
-          <button type="button" class="faq-q" aria-expanded="false"><span class="faq-ic" aria-hidden="true"></span><span>Uydurma sonuç üretiyor musunuz?</span></button>
+          <button type="button" class="faq-q" aria-expanded="false"><svg class="faq-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fi-shaft" d="M5 12h14"/><path class="fi-head" d="m13 5 7 7-7 7"/></svg><span>Uydurma sonuç üretiyor musunuz?</span></button>
           <div class="faq-a"><div><p>Hayır. Tüm skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şeyi “kanıt” diye göstermeyiz. Bir iyileştirmenin işe yaradığını söylemeden önce before/after ölçümüyle doğrularız.</p></div></div>
         </div>
         <div class="faq-item">
-          <button type="button" class="faq-q" aria-expanded="false"><span class="faq-ic" aria-hidden="true"></span><span>Kod yazmam gerekiyor mu?</span></button>
+          <button type="button" class="faq-q" aria-expanded="false"><svg class="faq-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fi-shaft" d="M5 12h14"/><path class="fi-head" d="m13 5 7 7-7 7"/></svg><span>Kod yazmam gerekiyor mu?</span></button>
           <div class="faq-a"><div><p>Hayır. Üç yol var: WordPress eklentisi, Cloudflare Worker ya da doğrudan Edge API. İlk ikisi kod gerektirmez.</p></div></div>
         </div>
         <div class="faq-item">
-          <button type="button" class="faq-q" aria-expanded="false"><span class="faq-ic" aria-hidden="true"></span><span>Sonuçları ne kadar sürede görürüm?</span></button>
+          <button type="button" class="faq-q" aria-expanded="false"><svg class="faq-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fi-shaft" d="M5 12h14"/><path class="fi-head" d="m13 5 7 7-7 7"/></svg><span>Sonuçları ne kadar sürede görürüm?</span></button>
           <div class="faq-a"><div><p>İlk görünürlük skorunuzu ~2 dakikada alırsınız. Yapısal iyileştirmelerin etkisi, motorlar sitenizi yeniden taradıkça (genelde günler içinde) before/after ölçümüyle doğrulanır.</p></div></div>
         </div>
         <div class="faq-item">
-          <button type="button" class="faq-q" aria-expanded="false"><span class="faq-ic" aria-hidden="true"></span><span>Mevcut SEO çalışmamın yerine mi geçiyor?</span></button>
+          <button type="button" class="faq-q" aria-expanded="false"><svg class="faq-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fi-shaft" d="M5 12h14"/><path class="fi-head" d="m13 5 7 7-7 7"/></svg><span>Mevcut SEO çalışmamın yerine mi geçiyor?</span></button>
           <div class="faq-a"><div><p>Hayır. Okami sitenizin sıralamasını değiştirmez; AI motorlarının sizi anlayıp alıntılayabilmesi için gereken yapısal sinyalleri üretir. SEO ajansınızla birlikte çalışır.</p></div></div>
         </div>
       </div>
