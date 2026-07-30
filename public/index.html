@@ -2747,43 +2747,13 @@ POST <span class="s">/mcp</span>
   -->
 
   <!-- AKT6 — FINAL CALL: referans kompozisyonu; solda mesaj, sağda gerçek ürün ekranları -->
-  <section class="act-final" id="basla" data-reveal>
-    <div class="nf-shell">
-      <div class="nf-in">
-        <!-- 07-28 "son çağrı kaldır": `<p class="nf-kicker">SON ÇAĞRI</p>` KALDIRILDI. Başlık zaten
-             "son çağrı"yı kendi söylüyordu, mono etiket tekrar ediyordu. CSS (`.nf-kicker`) ve reveal
-             sırasındaki adımı DURUYOR — geri istenirse yalnız bu satırı geri koymak yeter. -->
-        <h2 class="nf-h"><span class="nf-dim">Karanlıkta kalma.</span> <span class="nf-lit">Görünür <b class="nf-hot">ol.</b></span></h2>
-        <p class="nf-sub">İlk skorun ~2 dakikada. Kredi kartı yok, kurulum yok — yalnızca herkese açık sayfan okunur.</p>
-        <button type="button" class="nf-cta" data-scan><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> Ücretsiz tara</button>
-      </div>
-      <div class="nf-showcase" aria-label="Okami ürün paneli ekranları">
-        <!-- ★ 07-28 SONSUZ MARQUEE (kullanıcı: sol kolon "alta inme", sağ kolon "yukarı çıkma").
-             Her kolonun içeriği .nf-track içinde İKİ KEZ var — dikişsiz döngü başka türlü olmuyor:
-             ray yarı yolda başa sardığında ikinci set birincinin bulunduğu yere OTURUYOR.
-             ⚠️ Klonlar aria-hidden + alt="" — ekran okuyucu paneli iki kez saymasın.
-             ⚠️ Klon eklerken/çıkarırken İKİ SETİ DE eşit tut, yoksa döngüde sıçrama olur. -->
-        <div class="nf-column nf-column-a">
-          <div class="nf-track">
-          <figure class="nf-panel nf-panel-overview"><img src="/img/panel-overview.webp" alt="Okami genel bakış paneli" width="1400" height="963" loading="lazy" decoding="async"></figure>
-          <figure class="nf-panel nf-panel-content"><img src="/img/panel-content.webp" alt="Okami içerik fırsatları paneli" width="1400" height="963" loading="lazy" decoding="async"></figure>
-          <figure class="nf-panel nf-panel-overview" aria-hidden="true"><img src="/img/panel-overview.webp" alt="" width="1400" height="963" loading="lazy" decoding="async"></figure>
-          <figure class="nf-panel nf-panel-content" aria-hidden="true"><img src="/img/panel-content.webp" alt="" width="1400" height="963" loading="lazy" decoding="async"></figure>
-          </div>
-        </div>
-        <div class="nf-column nf-column-b">
-          <div class="nf-track">
-          <figure class="nf-panel nf-panel-visibility"><img src="/img/panel-visibility.webp" alt="Okami AI görünürlük paneli" width="1400" height="963" loading="lazy" decoding="async"></figure>
-          <figure class="nf-panel nf-panel-competitors"><img src="/img/panel-competitors.webp" alt="Okami rakip kıyaslama paneli" width="1400" height="963" loading="lazy" decoding="async"></figure>
-          <figure class="nf-panel nf-panel-setup"><img src="/img/panel-setup.webp" alt="Okami kurulum paneli" width="1400" height="963" loading="lazy" decoding="async"></figure>
-          <figure class="nf-panel nf-panel-visibility" aria-hidden="true"><img src="/img/panel-visibility.webp" alt="" width="1400" height="963" loading="lazy" decoding="async"></figure>
-          <figure class="nf-panel nf-panel-competitors" aria-hidden="true"><img src="/img/panel-competitors.webp" alt="" width="1400" height="963" loading="lazy" decoding="async"></figure>
-          <figure class="nf-panel nf-panel-setup" aria-hidden="true"><img src="/img/panel-setup.webp" alt="" width="1400" height="963" loading="lazy" decoding="async"></figure>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+  <!-- 07-30 "bu yeri kaldır": AKT6 son çağrı bölümü (.act-final #basla — "Karanlıkta kalma.
+       Görünür ol." + CTA + 2 kolonlu panel kolajı) SÖKÜLDÜ. Sayfa artık .features'tan doğrudan
+       footer'a bağlanıyor. Kimse #basla'ya link vermiyordu, çapa kırılmadı.
+       ⚠️ CSS'i (.act-final, .nf-shell, .nf-in, .nf-h, .nf-sub, .nf-cta, .nf-showcase, .nf-column,
+       .nf-track) ve landing.js'teki kolaj/dalga kancaları YERİNDE — ölü kod temizliği ayrı iş.
+       ⚠️ `.act-final` sıcak-token listesinde (.prf,.pvw,.ship,.act-final) hâlâ duruyor; zararsız.
+       Geri isterseniz bu blok git geçmişinde. -->
 
   <!-- FOOTER -->
   <footer class="ft" id="footer">
