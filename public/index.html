@@ -401,10 +401,15 @@
        aralarında kenarlık/dolgu yok. Yani geçerli olan ikisinin BÜYÜĞÜ; buradaki değer .prf'inkini
        geçmezse hiçbir etkisi olmaz. */
     margin:clamp(72px,9.8vh,128px) auto clamp(104px,14.5vh,190px);
-    /* Tepsi: sayfa kreminden (#f9f5ee) BİR TON KOYU. Ters yönde (daha açık) denenirse beyaz kartlar
-       yüzeyden ayrışmaz ve mozaik tek bloğa dönüşür — referansın kart-üstü-tepsi katmanı kaybolur. */
-    background:#f2ebe0; border-radius:clamp(22px,2.8vw,40px);
-    padding:clamp(30px,4.2vw,58px) clamp(16px,2.4vw,36px) clamp(26px,3.4vw,46px); }
+    /* ★ 07-30 "arkaplanı olmasın": TEPSİ KALDIRILDI. Önce krem tepsi (#f2ebe0 + 40px yarıçap + iç
+       dolgu) olarak kurulmuştu; kullanıcı zemini istemedi → background/border-radius/padding GİTTİ.
+       ⚠️ ZEMİN GİDİNCE KART TONU ÇEVİRMEK ZORUNLUYDU (.prf'te 07-28'de yaşanan tuzağın aynısı):
+       kartlar #fdfbf8 idi, sayfa kremi #f9f5ee — aralarında 4 birimlik fark var, tepsi yokken
+       kartlar zemine karışıp mozaik dümdüz oluyordu. Kartlar SAF BEYAZA çekilip yumuşak gölge
+       aldı; ayrımı artık tepsi değil kartın kendi yükselmesi taşıyor.
+       ⚠️ Yatay dolgu da gitti → ızgara tam 1132px, yani .hero-proof video kartı ve .prf ile
+       BİREBİR hizalı. Tepsi varken 1060px'ti ve kenarlar hizasızdı. */
+    padding:0; }
 
   .brands h2{ font-family:'Urbanist',-apple-system,'Helvetica Neue',sans-serif;
     font-size:clamp(19px,2.05vw,29px); font-weight:600; line-height:1.28; letter-spacing:-.015em;
@@ -417,9 +422,12 @@
      böylece satırlar farklı ritimde bölünüyor (referansın düzensizliği bundan). */
   .bn-grid{ display:grid; grid-template-columns:repeat(12,1fr); gap:clamp(7px,.85vw,12px);
     list-style:none; margin:0; padding:0; }
+  /* ⚠️ Zemin #fff OLMAK ZORUNDA (bkz. .brands notu) — kremimsi #fdfbf8 tepsi kalkınca sayfaya
+     karışıyordu. Gölge kahve köklü (rgba(64,38,20)); nötr gri gölge krem sayfada kirli okunuyor. */
   .bn{ grid-column:span 3; display:flex; align-items:center; justify-content:center; gap:14px;
     min-height:clamp(76px,8.6vw,116px); padding:clamp(14px,1.5vw,22px) clamp(14px,1.6vw,24px);
-    background:#fdfbf8; border:1px solid #eae0d3; border-radius:clamp(12px,1.4vw,18px); }
+    background:#fff; border:1px solid #efe7dc; border-radius:clamp(12px,1.4vw,18px);
+    box-shadow:0 1px 2px rgba(64,38,20,.04), 0 8px 20px -12px rgba(64,38,20,.16); }
   .bn-w6{ grid-column:span 6; }
 
   /* Rakam kartı: değer + etiket YAN YANA (referanstaki "2x DEMOS FROM COLD EMAIL" kalıbı).
