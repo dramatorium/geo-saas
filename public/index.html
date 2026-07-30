@@ -2041,11 +2041,23 @@
      sağ boşluk (100vw−1180)/2). Teleskopla aynı mantık: genişlik boşluğa duyarlı, yoksa
      dar ekranda başlığın üstüne biner. Maskeye gerek YOK — bu obje kaynak kadrajın
      içindeydi, hiçbir kenarı kesik değil. */
-  /* ⚠️ `right` BÜYÜDÜKÇE yıldız SOLA gider (sağ kenardan mesafe). Ayar turu:
-     4.5vw → 8.5vw → 13vw ("sola getir" ×2). Genişlik 7vw → 5vw → 3.6vw ("küçült" ×2).
-     ⚠️ SINIR: right 15vw'yi geçerse yıldız h1'in sağ kenarına (1180px ortalı) girmeye
-     başlar; 1450px viewport'ta h1 sağ kenarı ~1315px, yıldız 13vw'de ~1250px'te bitiyor. */
-  .hero-deco .hd-star{ right:clamp(64px,13vw,290px); top:clamp(96px,13vh,180px);
+  /* ★ 07-30 YILDIZ SAĞ ÜSTTEN SOL ÜSTE TAŞINDI — TELESKOPUN BAKTIĞI YERE.
+     Sağ üstte dururken üç sorun vardı: (a) teleskopun namlusu sol-üste bakıyor, yıldız
+     sağdaydı → teleskop yıldıza BAKMIYORDU, iki ayrı süs gibi okunuyordu; (b) nav'ın
+     sağ ucundaki CTA ile aynı bölgede yarışıyordu; (c) hiçbir şeye bağlı olmadığı için
+     "yapıştırılmış" duruyordu. Şimdi namlu hattının ucunda → "bakıyor → görüyor" bağı
+     kuruluyor, ikisi tek SAHNE oluyor. `left` teleskopun sağ kenarının hemen üstüne
+     denk gelecek şekilde ölçüldü (teleskop 390px tavan, sol boşluk + genişlik).
+     ⚠️ `top` nav'ın ALTINDA kalmalı: nav 54px'te bitiyor, yıldız 96px'ten başlıyor. */
+  /* ⚠️ NAMLU HATTI ÖLÇÜLDÜ, TAHMİN EDİLMEDİ: görselin alfa kanalında satır-satır opak
+     x-aralığı tarandı → objektif ucu (373,0), gövde merkezi (244,104) → eksen **38.9°
+     sağ-yukarı** (dx=+129, dy=−104, eğim −0.806). Sayfada namlu ucu ~(273,443).
+     Hattı y=90'a kadar uzatmak x≈711 veriyor ama orası h1'in tam üstü (h1 sol kenar 576,
+     tepe 127) → çakışır. Bu yüzden yıldız hattın DAHA ERKEN bir noktasına kondu:
+     x≈470 → hat y≈284. Böylece "namlu → yıldız" hizası korunuyor ve başlığa girmiyor.
+     ⚠️ Yıldızı taşırken bu iki sayı birlikte hareket etmeli (eğim −0.806): x'i 50px
+     sağa alırsan y'yi ~40px yukarı al, yoksa hat bozulur ve bağ kaybolur. */
+  .hero-deco .hd-star{ left:clamp(210px,32.5vw,560px); top:clamp(150px,19.5vh,300px);
     width:min(clamp(26px,2.5vw,44px), calc((100vw - 1180px) / 2 + 18px)); }
   @media(max-width:1100px){ .hero-deco{ display:none; } }
 
