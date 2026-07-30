@@ -372,20 +372,19 @@
   /* ===== SOSYAL KANIT IZGARASI (.brands) — 07-30. Kullanıcı Clay.com'un bento duvarını iki kez
      gösterdi ("şöyle bir kısım yaparız video üstünde" → sonra yüksek çözünürlüklü hali + "buna benzer").
      Önce düz şerit kuruldu, sonra bu ızgaraya çevrildi.
-     ★ REFERANSTAN ALINAN: krem tepsi yüzeyi + üstünde iki satır ortalı başlık + farklı genişlikte
-       yuvarlak beyaz kartlardan oluşan mozaik. Kartların düzensiz genişliği kasıtlı — eşit ızgara
-       tablo gibi okunuyor, değişken genişlik "duvar" hissi veriyor.
-     ⛔ REFERANSTAN ALINMAYAN — MÜŞTERİ ALINTISI ve MÜŞTERİ METRİĞİ hücreleri ("+50% SQLS",
+     ★ SON HÂL: iki satır ortalı başlık + ORTALI TEK SATIRDA İKİ LOGO KARTI. Referansın mozaiği
+       kurulup sonra sökülmesinin tarihçesi aşağıda — bugünkü hâl kasıtlı olarak sade.
+     ⛔ REFERANSTAN HİÇ ALINMAYAN — MÜŞTERİ ALINTISI ve MÜŞTERİ METRİĞİ hücreleri ("+50% SQLS",
        "I love using Clay because…"). Bizde doğrulanmış müşteri sözü de müşteri rakamı da YOK; o
        hücreleri doldurmak uydurmak olurdu ve sitenin kendi duruşunu ("doğrulanmamış hiçbir şeyi
-       kanıt diye göstermeyiz" — SSS) çökertirdi. Yerlerine ÜRÜN GERÇEKLERİ kondu; hepsinin kaynağı
-       sss.html'deki, kullanıcının onayladığı cevaplar: 6 motor · ~2 dk ilk skor · 3 entegrasyon yolu
-       (WP eklentisi / Cloudflare Worker / Edge API) · JSON-LD + llms.txt enjeksiyonu · yalnız herkese
-       açık sayfa taraması · before/after doğrulaması. Hiçbiri müşteri ağzından DEĞİL, ürün hakkında.
-     ⚠️ Metin kartlarında TIRNAK YOK ve ATIF YOK — tırnak eklenirse referanstaki testimonial kalıbına
-       benzer ve müşteri sözü sanılır. Bu bilinçli; tırnak ekleme.
-     ⚠️ Gerçek alıntı/metrik geldiğinde bu ızgara onları almaya HAZIR: .bn-say kartı olduğu gibi
-       alıntıya, .bn-fact kartı müşteri rakamına dönüşür. O zaman tırnak ve marka atfı EKLENİR.
+       kanıt diye göstermeyiz" — SSS) çökertirdi. ⚠️ BU KURAL HÂLÂ GEÇERLİ: buraya rakam ya da
+       müşteri cümlesi eklenecekse önce doğrulanmış bir kaynağı olmalı; tırnak ve marka atfı ancak
+       o zaman gelir.
+     ⚠️ ARA HÂL (07-30, aynı gün kuruldu ve kaldırıldı): alıntı/metrik hücrelerinin yerine sss.html'den
+       gelen ÜRÜN GERÇEKLERİ konmuştu (6 motor · ~2 dk ilk skor · 3 entegrasyon yolu · JSON-LD/llms.txt
+       deploy · yalnız herkese açık sayfa · before/after) — dokuz hücreli 12 sütunlu mozaik. Kullanıcı
+       hepsini tek tek gösterip "bunları kaldır" dedi; geriye yalnız logolar kaldı. O sürüm gerekirse
+       commit 752f6f3'te duruyor. Aynı içerik zaten SSS'te ve özellik bölümlerinde anlatılıyor.
      ⚠️ METİN "Bize güvenen markalar" DEĞİL — bunlar ödeme yapan müşteri değil, ölçtüğümüz pilotlar.
      ⚠️ TARİHÇE (geri alma tuzağı): bölüm ilk olarak hero ile video kartının ARASINA kondu ve kartın
      negatif üst marjını devraldı. Kullanıcı aynı gün "hatta videonun altına koy" deyince taşındı ve
@@ -418,35 +417,23 @@
   /* İki ton, .faq-teaser h2 ile aynı kalıp: sönük yarı bağlamı kurar, koyu yarı iddiayı taşır. */
   .brands h2 span{ color:rgba(36,26,18,.42); }
 
-  /* Değişken genişlikli mozaik. 12 sütun taban: 3/4/6 sütunluk kartlar aynı ızgarada karışabiliyor,
-     böylece satırlar farklı ritimde bölünüyor (referansın düzensizliği bundan). */
-  .bn-grid{ display:grid; grid-template-columns:repeat(12,1fr); gap:clamp(7px,.85vw,12px);
-    list-style:none; margin:0; padding:0; }
-  /* ⚠️ Zemin #fff OLMAK ZORUNDA (bkz. .brands notu) — kremimsi #fdfbf8 tepsi kalkınca sayfaya
+  /* ★ 07-30 İKİNCİ TUR: kullanıcı olgu ve metin kartlarının HEPSİNİ kaldırttı ("bunları kaldır"),
+     geriye yalnız iki logo kartı kaldı. 12 sütunlu mozaik ızgara bu yüzden SÖKÜLDÜ — iki `span 3`
+     kart 12 sütunun 6'sını boş bırakıp sola yaslanıyordu. Yerine ortalı flex satır.
+     ⚠️ Kartlar SABİT TABANLI (flex-basis), içeriğe göre değil: Lagant çizimi 165px, Karanfil 193px —
+     içeriğe bıraksaydık kartlar farklı boyda çıkar, ikili yamuk okunurdu.
+     ⚠️ Üçüncü marka gelirse markup'a bir <li> eklemek yeterli, flex zaten sarıyor.
+     Mozaiğe geri dönülmek istenirse dokuz hücreli hâl git geçmişinde: commit 752f6f3.
+     Birlikte SİLİNEN ölü kurallar (aynı gün doğdular, parka alınmadı): .bn-num · .bn-num.sm ·
+     .bn-lab · .bn-say · .bn-u · .bn-w6 — hepsi kaldırılan hücrelere aitti. */
+  .bn-grid{ display:flex; flex-wrap:wrap; justify-content:center;
+    gap:clamp(10px,1.2vw,16px); list-style:none; margin:0; padding:0; }
+  /* ⚠️ Zemin #fff OLMAK ZORUNDA (bkz. .brands notu) — kremimsi #fdfbf8, tepsi kalkınca sayfaya
      karışıyordu. Gölge kahve köklü (rgba(64,38,20)); nötr gri gölge krem sayfada kirli okunuyor. */
-  .bn{ grid-column:span 3; display:flex; align-items:center; justify-content:center; gap:14px;
+  .bn{ flex:0 1 clamp(230px,27vw,340px); display:flex; align-items:center; justify-content:center;
     min-height:clamp(76px,8.6vw,116px); padding:clamp(14px,1.5vw,22px) clamp(14px,1.6vw,24px);
     background:#fff; border:1px solid #efe7dc; border-radius:clamp(12px,1.4vw,18px);
     box-shadow:0 1px 2px rgba(64,38,20,.04), 0 8px 20px -12px rgba(64,38,20,.16); }
-  .bn-w6{ grid-column:span 6; }
-
-  /* Rakam kartı: değer + etiket YAN YANA (referanstaki "2x DEMOS FROM COLD EMAIL" kalıbı).
-     Alt alta dizilseydi rakam başlık gibi büyür, kart istatistik yerine mini-bölüm gibi okunurdu. */
-  .bn-num{ font-family:'Urbanist',-apple-system,sans-serif; font-size:clamp(25px,2.9vw,40px);
-    font-weight:600; line-height:1; letter-spacing:-.02em; color:var(--w-ink,#241a12); white-space:nowrap; }
-  .bn-lab{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:9.5px; font-weight:400;
-    line-height:1.42; letter-spacing:.13em; text-transform:uppercase; color:var(--w-faint,#93826f);
-    max-width:11ch; }
-  /* Cümle kartı. ⚠️ TIRNAK YOK (bkz. bölüm notu) — bunlar ürün gerçeği, müşteri sözü değil. */
-  .bn-say{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:clamp(13px,1.15vw,15.5px);
-    line-height:1.45; letter-spacing:-.005em; color:var(--w-sub,#6b5b4c); text-align:left; margin:0; }
-  .bn-say b{ font-weight:600; color:var(--w-ink,#241a12); }
-
-  /* Rakam kartında birim ("dk") rakamdan KÜÇÜK — aynı puntoda olsaydı "2dk" tek bir sayı gibi okunur,
-     "~2" vurgusu kaybolurdu. Referansın "2x" / "+50%" kartlarındaki kalıp. */
-  .bn-u{ font-size:.46em; font-weight:600; letter-spacing:0; margin-left:.12em; }
-  /* Değeri metin olan kart (before/after): rakam puntosu bu metni kartın dışına taşırırdı. */
-  .bn-num.sm{ font-size:clamp(13px,1.25vw,17px); line-height:1.18; letter-spacing:-.005em; }
 
   /* Logo kartı — ⚠️ ORTAK YÜKSEKLİK VERİLEMEZ. Lagant iki satır metin + ikon (2,66:1), Karanfil tek
      satır ince el yazısı (5,36:1). Aynı yükseklikte Karanfil 5,4 kat geniş çıkıp kartı ezerdi; aynı
@@ -456,17 +443,8 @@
   .bn-logo img{ display:block; height:var(--lh,30px); width:auto; max-width:100%;
     object-fit:contain; filter:grayscale(1); opacity:.62; }
 
-  /* 12 sütun dar ekranda 3'lük kartı 25%'e düşürüyor — okunmaz. 6 sütuna inip her kart yarım satır. */
-  @media(max-width:860px){
-    .bn-grid{ grid-template-columns:repeat(6,1fr); }
-    .bn{ grid-column:span 3; }
-    .bn-w6{ grid-column:span 6; }
-  }
-  @media(max-width:560px){
-    .bn-grid{ grid-template-columns:1fr; }
-    .bn, .bn-w6{ grid-column:span 1; }
-    .bn-lab{ max-width:none; }
-  }
+  /* Dar ekranda iki kart alt alta — flex-basis kısıtını kaldır ki tam genişliğe yayılsınlar. */
+  @media(max-width:560px){ .bn{ flex:1 1 100%; } }
 
 
   /* ===== ÜRÜN BANDI (.prf) — 07-27 kullanıcı: Vercel/Notion kesiti gösterip "video altına bu tarz bir şey".
@@ -2605,27 +2583,12 @@
        ⚠️ Buradaki her cümle sss.html'deki onaylı cevaplardan geliyor; yeni iddia EKLEME, önce SSS'e bak.
        ⚠️ Logolar markaların izniyle (kullanıcı teyidi 07-30). Yeni logo eklenirse izin de teyit edilmeli. -->
   <section class="brands" aria-labelledby="brandsH">
-    <h2 id="brandsH"><span>Pilot programda gerçek markalarla ölçüyoruz.</span><br>
-      Her sayı gerçek motor yanıtından çıkıyor.</h2>
+    <h2 id="brandsH"><span>Pilot programda</span><br>gerçek markalarla ölçüyoruz.</h2>
     <ul class="bn-grid">
       <li class="bn bn-logo"><img src="/img/logos/lagant.webp" alt="Lagant Boya Yapı Dekorasyon"
             width="720" height="271" loading="lazy" decoding="async" style="--lh:clamp(38px,4.6vw,62px)"></li>
-      <li class="bn"><span class="bn-num">6</span><span class="bn-lab">AI motorunda ölçüm</span></li>
-      <li class="bn bn-w6"><p class="bn-say">Takip ettiğin sorguları altı motora <b>gerçekten sorar</b>,
-        cevaplarda markanın anılıp anılmadığını sayarız — tahmin ya da benzetim değil.</p></li>
-
-      <li class="bn"><span class="bn-num">~2<span class="bn-u">dk</span></span><span class="bn-lab">ilk görünürlük skoru</span></li>
       <li class="bn bn-logo"><img src="/img/logos/karanfil.webp" alt="by Karanfil Çiçekçilik"
             width="874" height="163" loading="lazy" decoding="async" style="--lh:clamp(24px,2.7vw,36px)"></li>
-      <li class="bn"><span class="bn-num">3</span><span class="bn-lab">entegrasyon yolu</span></li>
-      <li class="bn"><span class="bn-num sm">before<br>after</span><span class="bn-lab">kanıt ölçümü</span></li>
-
-      <!-- ⚠️ Entegrasyon yolları BİLEREK sayılmıyor: yan kartta zaten "3 · entegrasyon yolu" var,
-           tekrar edince kart üç satıra taşıyor ve "ile." dul satır olarak düşüyordu. -->
-      <li class="bn bn-w6"><p class="bn-say"><b>JSON-LD</b> ve <b>llms.txt</b> gibi yapısal varlıkları
-        üretip <b>tek tıkla</b> sitene deploy ederiz.</p></li>
-      <li class="bn bn-w6"><p class="bn-say">Yalnızca <b>herkese açık</b> sayfaların taranır. Yönetim
-        panelin, müşteri verilerin ve giriş gerektiren alanlar taranmaz.</p></li>
     </ul>
   </section>
 
