@@ -2125,7 +2125,11 @@
   .hero h1::after{ width:4px; height:.6em; background:#fff; margin-left:10px; } /* daktilo imleci beyaz — kelimeyle tek birim */
 
   .hf-side{ display:flex; flex-direction:column; align-items:center; padding-bottom:0; margin-top:clamp(16px,3vh,32px);
-    transform:translateY(calc(clamp(12px,2.6vh,28px) + 8px + clamp(24px,5vh,60px))); } /* ★ 07-28 "bunları aşağıya çek": CTA (+lede) ~52px aşağı; ek terim .hf-head'inkiyle AYNI, ikisi kilitli hareket eder. */ /* 07-28 ÖLÜ BÖLGE KAPATILDI: +118px → +8px (başlık ile lede arası ~250px boş tepeydi; CTA sayfanın en zayıf anında duruyordu). Aşağısı 07-26 tarihçesi: "alta çek"+"daha fazla" (30-64) →
+    /* ★ 07-31 translateY KALDIRILDI (ölçüldü: 83px). 07-28'de "bunları aşağıya çek" için eklenmişti
+       ve değerler arka plan VİDEOSUNUN bulut bandına / sırt çizgisine göre ayarlanmıştı. O sahne
+       07-30'da tamamen kaldırıldı (hero artık düz krem) → geriye yalnız başlıkla lede arasında
+       ölü boşluk kalmıştı (ölçüm: 143px, olması gereken ~40px). Aynı sebeple lede'nin kendi
+       translateY'si de silindi. Aşağıdaki eski notlar o sahneye aitti, tarihçe olarak duruyor. */ } /* ★ 07-28 "bunları aşağıya çek": CTA (+lede) ~52px aşağı; ek terim .hf-head'inkiyle AYNI, ikisi kilitli hareket eder. */ /* 07-28 ÖLÜ BÖLGE KAPATILDI: +118px → +8px (başlık ile lede arası ~250px boş tepeydi; CTA sayfanın en zayıf anında duruyordu). Aşağısı 07-26 tarihçesi: "alta çek"+"daha fazla" (30-64) →
     "yukarı ama bulutlara dokunmasın" (12-28) → "bu ikisini 3 pixel aşağıya al" (+3px; lede+CTA birlikte).
     "yukarıya al ama yazı bulutlara dokunmayacak" (12-28): lede bulut bandının ~25px altında kalır.
     ⚠️ Marj artırmak İŞE YARAMAZ (.hero-in margin:auto başlığı iter) → ayar hep TRANSFORM ile */
@@ -2156,7 +2160,16 @@
        3.4:1 ancak saf beyazla (3.53:1) gelir. Daha tok istenirse tek oynatılacak sayı alfa:
        .78 → 2.79:1 (denendi, biraz fazla "düz beyaz" duruyordu), 1 → 3.53:1.
        KONTRAST HÂLÂ WCAG ALTINDA (23px/400 → 4.5:1 gerekiyor) — bilinçli görsel karar. */ /* 07-26 kalınlık turu: 400→500→600→700→800 ("biraz daha bold"). PJS değişken kesimin TAVANI 800 — daha kalını yeni dosya ister */
-    order:2; margin:64px 0 0; max-width:62ch; text-wrap:pretty; /* 07-28 "alta çek": butonun altına geçtikten sonra 22px → 64px */ transform:translateY(calc(clamp(8px,1.6vh,18px) - 1px + clamp(16px,3.4vh,42px)));
+    /* ★ 07-31 "bunu bunun altına al" (lede → başlığın hemen altı): `order:2` KALDIRILDI.
+       07-28'de kullanıcı tersini istemişti ("bu yazıyı butonun altına koy") ve görsel sıra
+       başlık→BUTON→lede'ye çevrilmişti. DOM sırası o zaman da `p` önce bırakılmıştı (ekran okuyucu
+       için açıklama-sonra-eylem), yani order'ı silmek doğal sırayı geri getiriyor — .hero-cta'daki
+       `order:1` de birlikte kalktı. İkisinden biri kalırsa sıra yine bozulur.
+       ⚠️ Marj 64px → 22px: 64'e ÇIKARILMA sebebi lede'nin butonun ALTINA geçmesiydi (o mesafe
+       butondan ayrışmak içindi). Başlığın altına dönünce fazlalık.
+       ⚠️ translateY KALDIRILDI: manzara videosundaki SIRT ÇİZGİSİNİN altına inmek içindi; o sahne
+       07-30'da tamamen kaldırıldı (hero artık düz krem), yani ~50px'lik ölü boşluk bırakıyordu. */
+    margin:22px 0 0; max-width:62ch; text-wrap:pretty;
     text-shadow:0 1px 2px rgba(22,54,78,.26), 0 2px 7px rgba(22,54,78,.15); }
   /* ★ 07-28 "bunu da çizginin altına koy": lede, manzaradaki SIRT ÇİZGİSİNİN (koyu tepe → açık ön
      zemin geçişi, 1043px viewport'ta ~y649) tam üstünde duruyordu; çizgi harflerin ortasından geçip
@@ -2180,7 +2193,10 @@
   /* CTA: mor→pembe gradyan yerine DÜZ terrakota (referansların DÖRDÜ de düz CTA kullanıyor; mor kil
      paletinde yabancıydı). AÇIK sahnede parlak #f2794a hem beyaz hem koyu metinle zayıf kalıyordu →
      DERİN #bf4d24 + beyaz metin = 4.9:1 (AA); butonun açık yamaca karşı kenar kontrastı 3.6:1 (≥3:1). */
-  .hero-cta{ display:flex; order:1; gap:10px; flex-wrap:wrap; margin:0; justify-content:center; } /* konum geri-alımı: ortalı. 07-28 "bu yazıyı butonun altına koy": buton order:1, lede order:2 → görsel sıra başlık→BUTON→lede. DOM sırası (p önce) BİLEREK korundu: ekran okuyucu ve klavye sırası açıklama-sonra-eylem olarak kalsın. */
+  /* ⚠️ margin-top ŞART: .hf-side'da gap yok, lede'nin margin-bottom'u da 0 → lede ile buton
+     BİTİŞİK çıkıyordu (ölçüldü: 0px). Sıra 07-31'de başlık→lede→buton'a dönünce ortaya çıktı;
+     eskiden buton üstteydi ve lede'nin kendi 64px üst marjı ayrımı sağlıyordu. */
+  .hero-cta{ display:flex; gap:10px; flex-wrap:wrap; margin:clamp(20px,2.8vh,32px) 0 0; justify-content:center; } /* konum geri-alımı: ortalı. 07-28 "bu yazıyı butonun altına koy": buton order:1, lede order:2 → görsel sıra başlık→BUTON→lede. DOM sırası (p önce) BİLEREK korundu: ekran okuyucu ve klavye sırası açıklama-sonra-eylem olarak kalsın. */
   /* 07-26 kullanıcı (referans: koyu yeşil zeminde "Start free trial →" beyaz hapı): mercan → BEYAZ hap,
      koyu metin, büyüteç ikonu yerine SAĞDA ok (hover'da 3px kayar — şeritteki .how ile aynı dil).
      Kontrast: yeşil sahnede beyaz hap maksimum ayrışma, metin #131512 ~17:1. */
