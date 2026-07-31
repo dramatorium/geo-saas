@@ -1310,7 +1310,12 @@
      "Tüm soruları gör →" bağlantısı taşıyor. */
   .faq-teaser{ position:relative; z-index:3;
     width:min(1132px, calc(100% - 2 * clamp(8px,1.2vw,22px) - 48px));
-    margin:clamp(56px,8vh,110px) auto 0; padding:0 clamp(4px,1vw,18px) clamp(20px,3vh,40px);
+    /* ★ 07-31 "sss ve deste arasında boşluk olsun baya": üst marj clamp(56px,8vh,110px) → bu değere.
+       Ölçüm: son deste kartı (04·KANITLA) ile SSS arası 87px'ti, şimdi ~200px.
+       ⚠️ Üstündeki .features'ın alt marjı 0 — ayrımın TAMAMI bu marjda, kısılırsa deste bittiği
+       anda SSS başlıyormuş gibi oluyor. Deste YAPIŞKAN olduğu için son kart uzun süre ekranda
+       kalıyor ve arkasından gelen bölümün nefes alması normalden fazla önemli. */
+    margin:clamp(110px,20vh,240px) auto 0; padding:0 clamp(4px,1vw,18px) clamp(20px,3vh,40px);
     color:var(--w-ink,#241a12); }
   /* ⚠️ Başlık ORTALI ama kartın tamamına göre DEĞİL, SORU LİSTESİNİN genişliğine göre
      (760px). Sebep: kartın sağ ~336px'i kil soru işaretlerine ait; 1096'ya göre
@@ -2450,7 +2455,7 @@
      sağa alırsan y'yi ~40px yukarı al, yoksa hat bozulur ve bağ kaybolur. */
   /* Üç yıldız TEK ölçek değişkeninden beslenir — biri değişirse hepsi değişir. */
   .hero-deco{ --star-w:min(clamp(26px,2.5vw,44px), calc((100vw - 1180px) / 2 + 18px)); }
-  .hero-deco .hd-star, .hero-deco .hd-star2, .hero-deco .hd-star3{ width:var(--star-w); }
+  .hero-deco .hd-star, .hero-deco .hd-star2, .hero-deco .hd-star3, .hero-deco .hd-star4{ width:var(--star-w); }
   .hero-deco .hd-star{ left:clamp(210px,32.5vw,560px); top:clamp(150px,19.5vh,300px); }
   /* 2 — nav'ın sağ ÜSTÜ. ⚠️ ÖLÇÜLDÜ (1800px): nav'ın kendi kutusu tam genişlik
      (0→1785, alt kenar 60px) ama görünen kapsül 1750px max-width'te ortalı. İlk deneme
@@ -2473,6 +2478,15 @@
        Ölçek turu gelirse üçünü birden değiştirmek için --star-w'yi güncelle, sonra bu
        satırdaki oranı (0.72) koru. */
     width:calc(var(--star-w) * .72); }
+  /* ★ 07-31 DÖRDÜNCÜ YILDIZ — kaldırılan teleskobun yerinde (ölçüm: merkez x≈245 · y≈606 @1800×987).
+     ⚠️ SOL DEĞER İÇERİK SÜTUNUNA DUYARLI OLMAK ZORUNDA: .hsteps 820px sabit ve ortalı, yani sol
+     boşluk (100vw−820)/2 ve ekran daraldıkça kapanıyor (1800px→490, 1200px→190). 11vw tavanı 215px
+     ile sınırlı; 1200px'te yıldız 132-176 arasında kalıyor, içerik 190'da başlıyor → 14px pay.
+     Daha büyük bir değer verilirse dar ekranda yıldız metnin üstüne biner.
+     ⚠️ Boyut .86 — s2 tam ölçek, s3 .72; üçü farklı olunca takımyıldız düz bir sıra gibi değil,
+     derinlikli okunuyor. Ölçek turu gelirse --star-w'yi değiştir, çarpanları değil. */
+  .hero-deco .hd-star4{ left:clamp(30px,11vw,215px); top:clamp(280px,38.5vh,470px); /* 07-31 "yukarıya çek": 58,5vh → 38,5vh (merkez y 588 → ~399) */
+    width:calc(var(--star-w) * .86); }
   @media(max-width:1100px){ .hero-deco{ display:none; } }
 
   /* NAV — 07-26 kullanıcı "en üstte hâlâ gözükmüyor navigasyon çubuğu": SAYDAM NAV TAMAMEN KALDIRILDI.
@@ -2669,6 +2683,12 @@
            takımyıldız hissini bozar; ölçek değişecekse değişkeni değiştir. -->
       <img class="hd-star2" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
       <img class="hd-star3" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
+      <!-- ★ 07-31 DÖRDÜNCÜ YILDIZ — kullanıcı: "eski teleskop yerine yıldızlardan ekle".
+           Konum ÖLÇÜMLE bulundu: kaldırılan teleskobun merkezi 1800×987'de x≈245 · y≈606 idi
+           (sol kenar 50, genişlik 390). Yıldız oraya oturtuldu, yani boşluk kapandı.
+           ⚠️ DENGE: eskiden 1 sol / 2 sağ yıldız vardı ve sol taraf teleskopla dolduğu için
+           dengeliydi; teleskop gidince sol boşalmıştı. Dördüncü yıldız 2 sol / 2 sağ yapıyor. -->
+      <img class="hd-star4" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
     </div>
     <div class="hero-stage">
     <!-- 07-30 "sen sadece arkaplanı kaldır": scrub videosu (hero-clay-scrub.mp4, 4,5MB) ve
