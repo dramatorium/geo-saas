@@ -1344,7 +1344,10 @@
      ikisi de sayfanın başka yerlerinde duruyor — footer ikonu ve hero/kart CTA'ları.) */
   .contact{ position:relative; z-index:3;
     width:min(1132px, calc(100% - 2 * clamp(8px,1.2vw,22px) - 48px));
-    margin:clamp(96px,15vh,180px) auto 0; padding:0 clamp(4px,1vw,18px);
+    /* ⚠️ Üst boşluk 15vh (156px) idi ve bölümün kendisi 101px — boşluk içerikten 1,5 kat büyük
+       olunca iletişim SSS'ten kopuk, ortada asılı duruyordu. 11vh'ye (~108px) indi: iki blok
+       ilişkili okunuyor (soru listesi → doğrudan kanal), ama yine ayrı vuruş. */
+    margin:clamp(76px,11vh,130px) auto 0; padding:0 clamp(4px,1vw,18px);
     /* ★ 07-31 "sola al": ortalıydı, sola yaslandı. Bölüm kutusu (1132px) yine ortalı — değişen
        yalnız içeriğin hizası, yani metin SSS listesinin sol kenarıyla aynı çizgide başlıyor. */
     text-align:left; color:var(--w-ink,#241a12); }
@@ -1366,7 +1369,14 @@
      ⚠️ Ok işareti de gitti: diğer maddelerde yok, tek başına kalınca hiyerarşi kuruyordu. */
   /* E-posta + telefon + konum. İkon terrakota (.hsteps ile aynı karar: çıplak çizgi ikon, kutu yok),
      metin espresso — ikon vurgu, bilgi taşıyıcı metin. */
-  .ct-list{ list-style:none; margin:clamp(4px,0.8vh,10px) 0 0; padding:0;
+  /* ★ İKİ KOLON — 760px, `.faq-teaser .faq` ile BİREBİR aynı sayı (hiza ona bağlı).
+     Sol kolon esner, sağ kolon içeriği kadar; `gap` ikisini ayırıyor.
+     ⚠️ `align-items:start` şart: varsayılan `stretch` sağdaki listeyi sol kolonun boyuna
+     gerdiriyor ve maddeler dikeyde dağılıyordu. */
+  .ct-in{ display:flex; align-items:start; justify-content:space-between;
+    gap:clamp(28px,5vw,72px); max-width:760px; }
+  .ct-l{ min-width:0; }
+  .ct-list{ list-style:none; margin:6px 0 0; padding:0; flex:0 0 auto;
     display:flex; flex-direction:column; gap:10px; }
   .ct-list li{ display:flex; align-items:center; gap:10px;
     font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:15px;
@@ -1378,6 +1388,11 @@
 
   .ct-alt{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:14px;
     line-height:1.6; color:var(--w-sub,#6b5b4c); margin:clamp(12px,1.6vh,18px) 0 0; }
+  /* Dar ekranda iki kolon yan yana sığmıyor → alt alta, liste başlığın altına iner. */
+  @media(max-width:700px){
+    .ct-in{ flex-direction:column; gap:clamp(18px,3vh,26px); }
+    .ct-list{ margin:0; }
+  }
   /* (.ct-scan kuralları 07-31'de SİLİNDİ — o buton alt satırla birlikte kalktı, markup'ta yok.
      Bağlantı stili duruyor: satıra ileride tekrar link konursa hazır.) */
   .ct-alt a{ color:var(--w-ink,#241a12); font-weight:600; text-decoration:none;
@@ -3287,34 +3302,44 @@ POST <span class="s">/mcp</span>
        ⚠️ LinkedIn BİLEREK YOK: footer'daki bağlantı hâlâ /company/ogreweb, yani ESKİ MARKA.
        Kullanıcının yapılacaklar listesinde; düzeltilince buraya da eklenebilir. -->
   <section class="contact" aria-labelledby="ctH">
-    <!-- ⚠️ Alt satır "Doğrudan bize yaz." değil "Bize yaz.": üstteki satır "Direkt" diyor,
-         ikisi birlikte aynı kelimeyi iki kez söylüyordu (direkt/doğrudan). -->
-    <h2 id="ctH"><span>Direkt iletişim mi?</span><br>Bize yaz.</h2>
-    <!-- ⚠️ 07-31: bu satır kullanıcının verdiği cümleyle DEĞİŞTİRİLDİ. Eski hâlinde X bağlantısı ve
-         bir `data-scan` butonu vardı. İKİSİ DE SAYFADA BAŞKA YERDE DURUYOR — kayıp yok:
-           · x.com/okamigeo → footer'daki `.ft-soc` ikonu
-           · data-scan → hero CTA'sı (#scanBtn) + 02/03 kartlarındaki "Ücretsiz tara" butonları
-         Bu yüzden geri eklemeye gerek görülmedi. -->
-    <!-- ★ 07-31 TELEFON + KONUM (kullanıcı verdi). Sitede daha önce HİÇ yoktu — KVKK'daki adres/VKN
-         alanları hâlâ placeholder, yani bunlar sayfadaki İLK doğrudan iletişim bilgileri.
-         ⚠️ Telefon `tel:` bağlantısı (mobilde tıklanınca arama açar); boşluklar okunurluk için,
-         href'te boşluksuz. Konum bağlantı DEĞİL — harita linki eklenirse gerçek bir adres gerekir,
-         "Rize/Merkez" ilçe düzeyinde ve haritada tam nokta vermez. -->
-    <ul class="ct-list">
-      <li>
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="m3.6 6.6 7.3 5.5a1.8 1.8 0 0 0 2.2 0l7.3-5.5"/></svg>
-        <a href="mailto:info@okamihub.com">info@okamihub.com</a>
-      </li>
-      <li>
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5 9 8l-2 1.6a12.5 12.5 0 0 0 5.4 5.4L14 13l4.5 2.4-.5 3.3a1.6 1.6 0 0 1-1.8 1.3C9.6 19 5 14.4 3.5 7.8A1.6 1.6 0 0 1 4.8 6Z"/></svg>
-        <a href="tel:+905313182005">+90 531 318 20 05</a>
-      </li>
-      <li>
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c4-4.3 6-7.6 6-10a6 6 0 1 0-12 0c0 2.4 2 5.7 6 10Z"/><circle cx="12" cy="11" r="2.3"/></svg>
-        <span>Rize/Merkez, Türkiye</span>
-      </li>
-    </ul>
-    <p class="ct-alt">A'dan Z'ye her şeyi yanıtlarız.</p>
+    <!-- ★★ 07-31 İKİ KOLONA AÇILDI ("tam oturtsana"). ÖLÇÜMLE TEŞHİS: SSS bloğu noktalı ayraçlarıyla
+         760px görünüyordu, iletişim satırlarının mürekkebi ise 154-190px — biri diğerinin dörtte biri
+         eninde, ikisi de aynı noktadan (x=345) başlıyordu. Bölüm gibi değil, artık kalmış bir parça
+         gibi okunuyordu; üstteki 205px'lik boşluk da "nefes" değil "delik" oluyordu.
+         Çözüm: iletişim de SSS listesinin 760px'ine oturtuldu, solda başlık + kapanış cümlesi,
+         sağda üç kanal. İki bölüm artık aynı genişlikte, kardeş okunuyor.
+         ⚠️ 760px `.faq-teaser .faq{max-width:760px}` ile BİREBİR aynı sayı — biri değişirse diğeri de
+         değişmeli, yoksa hiza bozulur. -->
+    <div class="ct-in">
+      <div class="ct-l">
+        <!-- ⚠️ Alt satır "Doğrudan bize yaz." değil "Bize yaz.": üstteki satır "Direkt" diyor,
+             ikisi birlikte aynı kelimeyi iki kez söylüyordu (direkt/doğrudan). -->
+        <h2 id="ctH"><span>Direkt iletişim mi?</span><br>Bize yaz.</h2>
+        <!-- ⚠️ 07-31: bu satır kullanıcının verdiği cümleyle değiştirildi. Eski hâlinde X bağlantısı
+             ve bir `data-scan` butonu vardı; ikisi de sayfada başka yerde duruyor (footer `.ft-soc`
+             ikonu ve hero/kart "Ücretsiz tara" butonları), kayıp yok. -->
+        <p class="ct-alt">A'dan Z'ye her şeyi yanıtlarız.</p>
+      </div>
+      <!-- ★ Telefon + konum kullanıcı tarafından verildi (07-31). Sitede daha önce HİÇ yoktu —
+           KVKK'daki adres/VKN alanları hâlâ placeholder.
+           ⚠️ Telefon `tel:` bağlantısı; boşluklar okunurluk için, href'te boşluksuz.
+           ⚠️ Konum bağlantı DEĞİL: harita linki gerçek bir adres ister, "Rize/Merkez" ilçe
+           düzeyinde ve haritada tam nokta vermez. -->
+      <ul class="ct-list">
+        <li>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="m3.6 6.6 7.3 5.5a1.8 1.8 0 0 0 2.2 0l7.3-5.5"/></svg>
+          <a href="mailto:info@okamihub.com">info@okamihub.com</a>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5 9 8l-2 1.6a12.5 12.5 0 0 0 5.4 5.4L14 13l4.5 2.4-.5 3.3a1.6 1.6 0 0 1-1.8 1.3C9.6 19 5 14.4 3.5 7.8A1.6 1.6 0 0 1 4.8 6Z"/></svg>
+          <a href="tel:+905313182005">+90 531 318 20 05</a>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c4-4.3 6-7.6 6-10a6 6 0 1 0-12 0c0 2.4 2 5.7 6 10Z"/><circle cx="12" cy="11" r="2.3"/></svg>
+          <span>Rize/Merkez, Türkiye</span>
+        </li>
+      </ul>
+    </div>
   </section>
 
   <!-- 07-30 "bu yeri kaldır": AKT6 son çağrı bölümü (.act-final #basla — "Karanlıkta kalma.
