@@ -922,8 +922,22 @@
        tek görünen şey o çizgi olurdu ve "zeminsiz" görüntüyü bozardı. Kesim kenarını artık yalnız
        ÜST GÖLGE okutuyor — 07-28'de zaten tam bu iş için güçlendirilmişti (aşağıdaki nota bak). */
     background:#f9f5ee;
-    position:sticky; transform-origin:50% 0%;
-    box-shadow:0 -22px 34px -26px rgba(64,38,20,.42), 0 -1px 0 rgba(64,38,20,.07); }
+    position:sticky; /* transform-origin 07-31'de silindi — yalnız fbDepth'in scale'i içindi */
+    /* ★ 07-31 "çizgiler ve gölge olmasın": box-shadow KALDIRILDI. İki parçası vardı —
+       0 -22px 34px -26px rgba(64,38,20,.42) yumuşak gölge, 0 -1px 0 rgba(64,38,20,.07) sert çizgi.
+       ⚠️ RİSK BİLİNEREK ALINDI: bu gölge 07-28'de "üzerine gelince şöyle bir bug yapıyor" şikâyetini
+       çözmek için EKLENMİŞTİ — kart kesişme kenarında ipucu yoksa alttaki beyaz panel görseli
+       ortadan kesilip "serseri dikdörtgen" gibi duruyordu. Şikâyet geri gelirse çözüm gölgeyi geri
+       koymak DEĞİL de olabilir: panel görselinin kendi kenarını yumuşatmak ya da kartın kesişme
+       payını artırmak. Eski değer yukarıda duruyor. */
+    /* ★ ÜST KENAR ERİMESİ — gölgenin yerine geçen çözüm (07-31). Gölge/çizgi kalkınca üstteki kart
+       alttakinin yazısını HARFLERİN ORTASINDAN kesiyordu ("sinyalleri üret" yarım kalıyordu, karede
+       yakalandı) — 07-28'deki "bug yapıyor" şikâyetinin aynısı. Maske kartın ilk 34px'ini yumuşakça
+       şeffaflaştırıyor: alttaki içerik kesilmek yerine ERİYOR. Çizgi yok, gölge yok, ton farkı yok.
+       ⚠️ 34px kartın üst dolgusundan (clamp(32px,4.8vw,68px)) KÜÇÜK olmalı — büyük olursa kartın
+       kendi metni de solmaya başlar. */
+    -webkit-mask-image:linear-gradient(180deg, transparent 0, #000 34px);
+    mask-image:linear-gradient(180deg, transparent 0, #000 34px); }
   /* ★ ÜST GÖLGE GERİ GÜÇLENDİRİLDİ (07-28 bug: "üzerine gelince şöyle bir bug yapıyor").
      Teşhis: üstteki kart alttakini metnin/görselin ORTASINDAN kesiyor; kesim yerinde derinlik ipucu
      olmayınca beyaz UI görseli yarım kalıp "serseri dikdörtgen" gibi duruyordu — bozukluk sanılıyor.
@@ -974,21 +988,15 @@
     @media(max-width:820px){ .fb-obj{ animation:none; } } /* mobilde obje akışta (static) — taban
       transform yok, animasyon uygulanırsa yerinden fırlar */
 
-    @media (prefers-reduced-motion: no-preference){
-      .fblock{ animation:fbDepth linear both; animation-timeline:--feat; }
-      /* Her kart bölümün `cover` ilerlemesinin KENDİ DİLİMİNDE küçülüyor: 1. kart erken, 4. kart hiç
-         (sonuncu yığının tepesinde kalmalı). Dilimler bilerek ÜST ÜSTE biniyor (%18-40, %34-56, %50-72)
-         — keskin sınır olsaydı kart bir anda "sıçrayarak" küçülürdü. */
-      .fblock:nth-of-type(1){ animation-range:cover 18% cover 40%; }
-      .fblock:nth-of-type(2){ animation-range:cover 34% cover 56%; }
-      .fblock:nth-of-type(3){ animation-range:cover 50% cover 72%; }
-      .fblock:nth-of-type(4){ animation:none; } /* destenin tepesi — küçülmez */
-      @keyframes fbDepth{ to{ transform:scale(.92) translateY(-8px); filter:brightness(.955); } }
-      /* ⚠️ OPACITY KULLANILMAZ — denendi ve BOZDU: kart saydamlaşınca altındaki kartların metni
-         üstünden okunuyordu, üç başlık iç içe geçmiş görünüyordu (karede yakalandı). Yığılan destede
-         geri çekilen kart OPAK kalmalı; derinliği ölçek + hafif karartma taşır (gölgeye düşme hissi).
-         brightness(.955) kartın kendi kum tonunu bir tık koyultuyor, saydamlık yok. */
-    }
+    /* ⛔ fbDepth DERİNLİK ANİMASYONU 07-31'de KAPATILDI (kullanıcı: "çizgiler ve gölge olmasın" →
+       sonra kart hâlâ görününce "böyle de olmasın"). ÖLÇÜLDÜ: zemin sayfayla birebir aynı
+       (rgb(249,245,238)) ve gölge none olduğu HÂLDE kart dikdörtgeni görünüyordu — çizen şey bu
+       animasyondu: brightness(.955) tonu koyultup kartı ayırıyor, scale(.92) kartı küçültüp
+       arkasındakinin kenarını açığa çıkarıyordu. Derinlik ipucunun yerini üst kenar erimesi aldı.
+       ⚠️ Geri açılırsa kart yeniden GÖRÜNÜR olur — "kart görünmesin" isteğiyle çelişir. */
+       ⚠️ OPACITY DE KULLANILMAZ (eski ders, hâlâ geçerli): kartın TAMAMINI saydamlaştırmak
+       altındaki kartların metnini üstünden okutuyordu, üç başlık iç içe geçiyordu. Üst kenar
+       maskesi farklı — yalnız 34px'lik bant eriyor, kartın gövdesi opak kalıyor. */
   }
   /* ★ KART YÜZEYİ KOYULAŞTIRILDI (07-28, kullanıcı "şunların tasarımı değil ya, KART tasarımı" —
      objeleri değil kartı kastediyordu). Teşhis: kart `#fdfbf8`, sayfa `#fff` → aralarında 2 birim fark;
