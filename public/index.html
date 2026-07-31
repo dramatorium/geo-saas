@@ -2625,8 +2625,18 @@
      sağa alırsan y'yi ~40px yukarı al, yoksa hat bozulur ve bağ kaybolur. */
   /* Üç yıldız TEK ölçek değişkeninden beslenir — biri değişirse hepsi değişir. */
   .hero-deco{ --star-w:min(clamp(26px,2.5vw,44px), calc((100vw - 1180px) / 2 + 18px)); }
+  /* ★★ 08-01 YILDIZ SİSTEMİ. Önceki hâlde bir kural yoktu: boyutlar 44/46/32/38 (star ile star2
+     arasındaki 2px fark GÖRÜNMÜYOR — "aynı boy ama özensiz" okunuyordu) ve dördünden biri metnin
+     dibindeydi. Yeni kural TEK: **metne uzak olan BÜYÜK, yakın olan KÜÇÜK.** Çarpanlar 1 / .86 /
+     .70 / .60 — her basamak gözle ayırt edilebilir (44/38/31/26), ikisi birbirine yakın değil.
+     ⚠️ Ölçek turu gelirse --star-w'yi değiştir, çarpanları değil; oranlar sistemin kendisi. */
   .hero-deco .hd-star, .hero-deco .hd-star2, .hero-deco .hd-star3, .hero-deco .hd-star4{ width:var(--star-w); }
-  .hero-deco .hd-star{ left:clamp(210px,32.5vw,560px); top:clamp(150px,19.5vh,300px); }
+  /* ⚠️ SOL DEĞER 560px'TEN İNDİRİLDİ: yıldız 560–604 arasındaydı, h1'in en geniş satırının
+     mürekkebi ise 576'da başlıyor — yani kenar süsü değil METİN YANINDAKİ obje gibi duruyordu
+     (aradaki mesafe 94px'ti, diğer üçü 400px+ uzakta). Artık sol boşlukta.
+     Boyut .60: dördü içinde metne en yakın olan, en küçük olmalı ki yarışmasın. */
+  .hero-deco .hd-star{ left:clamp(120px,24.5vw,442px); top:clamp(150px,19.5vh,300px);
+    width:calc(var(--star-w) * .60); }
   /* 2 — nav'ın sağ ÜSTÜ. ⚠️ ÖLÇÜLDÜ (1800px): nav'ın kendi kutusu tam genişlik
      (0→1785, alt kenar 60px) ama görünen kapsül 1750px max-width'te ortalı. İlk deneme
      `top:8vh` (=33px) ile kapsülün DİKEY ORTASINA denk geliyordu, sıkışık duruyordu.
@@ -2635,7 +2645,7 @@
   .hero-deco .hd-star2{ right:clamp(34px,5vw,112px); top:clamp(34px,5.2vh,72px);
     /* Kullanıcı "azıcık daha büyük, 2 pixel kadar": ortak --star-w + 2px. Sabit px
        yerine calc ile eklendi ki ölçek turunda oran bozulmasın (44 → 46px). */
-    width:calc(var(--star-w) + 2px); }
+    width:var(--star-w); } /* en uzak köşe → en büyük (1.0); eski +2px farkı görünmüyordu */
   /* ⚠️ top 3.2vh DENENDİ, ÇOK YUKARIYDI: 1043px'lik ekranda 33px ediyor ve yıldızın üst
      yarısı kadraj dışında kalıyordu (obje 44px). Alt sınır 34px olmalı ki tam görünsün. */
   /* 3 — "ölçerek."ün sağı. ⚠️ ÖLÇÜLDÜ: "ölçerek." satırı 370-447 (merkez 408); ilk
@@ -2647,7 +2657,7 @@
        üstteki ikisi 44px, alttaki ~32px → derinlik hissi (uzaktaki yıldız küçük).
        Ölçek turu gelirse üçünü birden değiştirmek için --star-w'yi güncelle, sonra bu
        satırdaki oranı (0.72) koru. */
-    width:calc(var(--star-w) * .72); }
+    width:calc(var(--star-w) * .86); } /* metne 383px — star4'ten (340px) UZAK → BÜYÜK */
   /* ★ 07-31 DÖRDÜNCÜ YILDIZ — kaldırılan teleskobun yerinde (ölçüm: merkez x≈245 · y≈606 @1800×987).
      ⚠️ SOL DEĞER İÇERİK SÜTUNUNA DUYARLI OLMAK ZORUNDA: .hsteps 820px sabit ve ortalı, yani sol
      boşluk (100vw−820)/2 ve ekran daraldıkça kapanıyor (1800px→490, 1200px→190). 11vw tavanı 215px
@@ -2656,7 +2666,7 @@
      ⚠️ Boyut .86 — s2 tam ölçek, s3 .72; üçü farklı olunca takımyıldız düz bir sıra gibi değil,
      derinlikli okunuyor. Ölçek turu gelirse --star-w'yi değiştir, çarpanları değil. */
   .hero-deco .hd-star4{ left:clamp(30px,11vw,215px); top:clamp(280px,38.5vh,470px); /* 07-31 "yukarıya çek": 58,5vh → 38,5vh (merkez y 588 → ~399) */
-    width:calc(var(--star-w) * .86); }
+    width:calc(var(--star-w) * .70); } /* metne 340px — star3'ten (383px) YAKIN → KÜÇÜK */
   @media(max-width:1100px){ .hero-deco{ display:none; } }
 
   /* NAV — 07-26 kullanıcı "en üstte hâlâ gözükmüyor navigasyon çubuğu": SAYDAM NAV TAMAMEN KALDIRILDI.
