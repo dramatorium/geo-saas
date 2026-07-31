@@ -1061,6 +1061,15 @@
      bitiyor, 02 obje 712–867 / metin 1096'da başlıyor). */
   .fblock:nth-of-type(1) .fb-art{ justify-content:center; margin-right:0; }
   .fblock:nth-of-type(2) .fb-art{ justify-content:center; margin-left:0; }
+  /* ★ Ortadan AZICIK dışa kaydırma (kullanıcı: "daha sağ" / "daha sol", "azıcık ikisi de").
+     ⚠️ `justify-content` ile yapılmadı — tek ara değer yok, üç seçenek var (start/center/end) ve
+     `end` zaten denenip "öyle değil" denmişti. `translateX` sürekli bir değer veriyor.
+     ⚠️ `.fb-stage`'e uygulanıyor, `.fb-shot`'a DEĞİL: kil obje de bu sarmalayıcının içinde
+     (07-28'de tam bunun için kurulmuştu) — görsel ve obje birlikte kayıyor, aralarındaki bindirme
+     bozulmuyor. `.fb-obj`'in kendi `objDrift` transform'u bundan bağımsız, ikisi çakışmıyor.
+     ⚠️ Transform layout'u ETKİLEMEZ: kart yüksekliği ve eşit-kart-boyu invaryantı korunuyor. */
+  .fblock:nth-of-type(1) .fb-stage{ transform:translateX(clamp(42px,6.2vw,112px)); }
+  .fblock:nth-of-type(2) .fb-stage{ transform:translateX(calc(-1 * clamp(42px,6.2vw,112px))); }
   .fb-art{ flex:1 1 62%; min-width:0; display:flex; align-items:center; justify-content:flex-end;
     margin-right:calc(-1 * clamp(8px,1.2vw,18px));
     min-height:clamp(200px,23vw,310px); }
@@ -3339,9 +3348,11 @@ POST <span class="s">/mcp</span>
          değişmeli, yoksa hiza bozulur. -->
     <div class="ct-in">
       <div class="ct-l">
-        <!-- ⚠️ Alt satır "Doğrudan bize yaz." değil "Bize yaz.": üstteki satır "Direkt" diyor,
-             ikisi birlikte aynı kelimeyi iki kez söylüyordu (direkt/doğrudan). -->
-        <h2 id="ctH"><span>Direkt iletişim mi?</span><br>Bize yaz.</h2>
+        <!-- ⚠️ 08-01 "Bize yaz." SİLİNDİ (kullanıcı isteği) ve `<span>` de kalktı: iki-tonlu
+             başlıkta sönük yarı bağlamı, koyu yarı iddiayı taşıyordu. Koyu satır gidince tek başına
+             kalan satır sönük gride kalırdı — başlık komple soluk okunuyordu. Artık `<span>`sız,
+             yani sayfanın espresso mürekkebinde. Tek satırlık başlık olduğu için `<br>` de gereksiz. -->
+        <h2 id="ctH">Direkt iletişim mi?</h2>
         <!-- ⚠️ 07-31: bu satır kullanıcının verdiği cümleyle değiştirildi. Eski hâlinde X bağlantısı
              ve bir `data-scan` butonu vardı; ikisi de sayfada başka yerde duruyor (footer `.ft-soc`
              ikonu ve hero/kart "Ücretsiz tara" butonları), kayıp yok. -->
