@@ -1376,7 +1376,10 @@
   .ct-in{ display:flex; align-items:start; justify-content:space-between;
     gap:clamp(28px,5vw,72px); max-width:760px; }
   .ct-l{ min-width:0; }
-  .ct-list{ list-style:none; margin:6px 0 0; padding:0; flex:0 0 auto;
+  /* ⚠️ margin-top 6px'ti ve mürekkep hizasını 8px kaçırıyordu (başlık 300, ilk kanal 308 —
+     `Range` ile ölçüldü, kutu değil METİN üstü). -2px: iki kolonun ilk satırı aynı çizgide başlıyor.
+     Değer font puntolarına bağlı; başlık ya da liste puntosu değişirse yeniden ölçülmeli. */
+  .ct-list{ list-style:none; margin:-2px 0 0; padding:0; flex:0 0 auto;
     display:flex; flex-direction:column; gap:10px; }
   .ct-list li{ display:flex; align-items:center; gap:10px;
     font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:15px;
