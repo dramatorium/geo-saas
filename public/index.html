@@ -1340,8 +1340,8 @@
      her başlığı öyle), gövde PJS, vurgu terrakota.
      ⚠️ E-posta bağlantısı BÜYÜK ve tek başına: bölümün tek işi o adresi vermek. Yanına ikinci bir
      birincil eylem konursa (örn. dolgulu CTA) footer'daki "Ücretsiz başla" ile yarışır.
-     ⚠️ .ct-scan bir <button> ve `data-scan` taşıyor — landing.js'in mevcut tarama kancası; yeni JS
-     yazılmadı. Görünüşü metin bağlantısı gibi, çünkü burada eylem DEĞİL alternatif öneri. */
+     (07-31: alt satırdaki X bağlantısı ve `data-scan` butonu kullanıcı isteğiyle kaldırıldı;
+     ikisi de sayfanın başka yerlerinde duruyor — footer ikonu ve hero/kart CTA'ları.) */
   .contact{ position:relative; z-index:3;
     width:min(1132px, calc(100% - 2 * clamp(8px,1.2vw,22px) - 48px));
     margin:clamp(96px,15vh,180px) auto 0; padding:0 clamp(4px,1vw,18px);
@@ -1369,11 +1369,11 @@
   .ct-mail:hover svg{ transform:translateX(4px); }
   .ct-alt{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:14px;
     line-height:1.6; color:var(--w-sub,#6b5b4c); margin:clamp(12px,1.6vh,18px) 0 0; }
-  .ct-alt a, .ct-scan{ color:var(--w-ink,#241a12); font-weight:600; text-decoration:none;
+  /* (.ct-scan kuralları 07-31'de SİLİNDİ — o buton alt satırla birlikte kalktı, markup'ta yok.
+     Bağlantı stili duruyor: satıra ileride tekrar link konursa hazır.) */
+  .ct-alt a{ color:var(--w-ink,#241a12); font-weight:600; text-decoration:none;
     border-bottom:1px solid rgba(36,26,18,.22); }
-  .ct-scan{ background:none; border-width:0 0 1px 0; padding:0; font:inherit; font-weight:600;
-    cursor:pointer; }
-  .ct-alt a:hover, .ct-scan:hover{ border-bottom-color:rgba(36,26,18,.55); }
+  .ct-alt a:hover{ border-bottom-color:rgba(36,26,18,.55); }
 
   /* ⚠️ Başlık ORTALI ama kartın tamamına göre DEĞİL, SORU LİSTESİNİN genişliğine göre
      (760px). Sebep: kartın sağ ~336px'i kil soru işaretlerine ait; 1096'ya göre
@@ -3278,12 +3278,18 @@ POST <span class="s">/mcp</span>
        ⚠️ LinkedIn BİLEREK YOK: footer'daki bağlantı hâlâ /company/ogreweb, yani ESKİ MARKA.
        Kullanıcının yapılacaklar listesinde; düzeltilince buraya da eklenebilir. -->
   <section class="contact" aria-labelledby="ctH">
-    <h2 id="ctH"><span>Cevabını bulamadın mı?</span><br>Doğrudan bize yaz.</h2>
+    <!-- ⚠️ Alt satır "Doğrudan bize yaz." değil "Bize yaz.": üstteki satır "Direkt" diyor,
+         ikisi birlikte aynı kelimeyi iki kez söylüyordu (direkt/doğrudan). -->
+    <h2 id="ctH"><span>Direkt iletişim mi?</span><br>Bize yaz.</h2>
     <a class="ct-mail" href="mailto:info@okamihub.com">info@okamihub.com
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
     </a>
-    <p class="ct-alt">Ya da <a href="https://x.com/okamigeo" target="_blank" rel="noopener">X'ten yaz</a> — yahut önce
-      <button type="button" class="ct-scan" data-scan>ücretsiz taramanı</button> çalıştır.</p>
+    <!-- ⚠️ 07-31: bu satır kullanıcının verdiği cümleyle DEĞİŞTİRİLDİ. Eski hâlinde X bağlantısı ve
+         bir `data-scan` butonu vardı. İKİSİ DE SAYFADA BAŞKA YERDE DURUYOR — kayıp yok:
+           · x.com/okamigeo → footer'daki `.ft-soc` ikonu
+           · data-scan → hero CTA'sı (#scanBtn) + 02/03 kartlarındaki "Ücretsiz tara" butonları
+         Bu yüzden geri eklemeye gerek görülmedi. -->
+    <p class="ct-alt">A'dan Z'ye her şeyi yanıtlarız.</p>
   </section>
 
   <!-- 07-30 "bu yeri kaldır": AKT6 son çağrı bölümü (.act-final #basla — "Karanlıkta kalma.
