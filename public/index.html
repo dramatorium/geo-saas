@@ -1068,6 +1068,14 @@
      (07-28'de tam bunun için kurulmuştu) — görsel ve obje birlikte kayıyor, aralarındaki bindirme
      bozulmuyor. `.fb-obj`'in kendi `objDrift` transform'u bundan bağımsız, ikisi çakışmıyor.
      ⚠️ Transform layout'u ETKİLEMEZ: kart yüksekliği ve eşit-kart-boyu invaryantı korunuyor. */
+  /* ★ 08-01 "biraz küçült, bu ikisini birazcık ama" — 03 ve 04'ün görselleri.
+     ⚠️ ORTAK BİR DEĞER İŞE YARAMAZ: dört görselin en-boy oranı çok farklı (01: 1,87 · 02: 1,78 ·
+     03: 4,86 · 04: 3,38). Ortak `max-height` düşürülseydi 03 %8, 04 %30 küçülürdü — ikisi eşit
+     küçülsün diye her birine KENDİ genişlik tavanı verildi (~%11: 875→780, 791→700).
+     ⚠️ `max-width` seçildi, `transform:scale()` değil: scale kil objeyi de küçültürdü (obje
+     `.fb-stage` içinde) ve gölge/kenar kalınlığı da ölçeklenip bulanıklaşırdı. */
+  .fblock:nth-of-type(3) .fb-shot{ max-width:min(100%, 780px); }
+  .fblock:nth-of-type(4) .fb-shot{ max-width:min(100%, 700px); }
   .fblock:nth-of-type(1) .fb-stage{ transform:translateX(clamp(42px,6.2vw,112px)); }
   .fblock:nth-of-type(2) .fb-stage{ transform:translateX(calc(-1 * clamp(42px,6.2vw,112px))); }
   .fb-art{ flex:1 1 62%; min-width:0; display:flex; align-items:center; justify-content:flex-end;
@@ -1457,7 +1465,7 @@
      soru işaretinde de var (`left:-4%`). ≤980px'te tüm balonlar zaten gizleniyor. */
   /* ⚠️ Balon içerik sütununun (345–1105) SOLUNDA olduğu için dikey konumu artık serbest — kanal
      satırıyla çakışma riski yok. 112%'ye inmesinin sebebi o zaman sağdaydı ve satıra çarpıyordu. */
-  .ct-obj.b2{ width:clamp(56px,6.5vw,94px);  left:-11%; top:54%;
+  .ct-obj.b2{ width:clamp(56px,6.5vw,94px);  left:-11%; top:66%;
     transform:scaleX(-1) rotate(11deg); }
   /* ≤980px'te bölüm daralıyor, balonlar metne giriyor → kapat (.faq-obj ile aynı karar). */
   @media(max-width:980px){ .ct-obj{ display:none; } }
