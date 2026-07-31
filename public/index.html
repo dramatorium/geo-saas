@@ -1367,6 +1367,24 @@
   .ct-mail:hover{ color:#a63f1c; border-bottom-color:rgba(166,63,28,.5); }
   .ct-mail svg{ width:16px; height:16px; transition:transform .2s var(--ease,cubic-bezier(.22,1,.36,1)); }
   .ct-mail:hover svg{ transform:translateX(4px); }
+  /* Etiket, sayfanın mono-kapital idiomu (.hero-strip .cap / .fb-tag ile aynı reçete).
+     ⚠️ Metin markup'ta "Mail" yazılı, büyütmeyi CSS yapıyor — <html lang="tr"> olduğu için
+     tarayıcı i→İ dönüşümünü doğru uyguluyor ("MAİL"), elle "MAIL" yazılırsa noktasız kalır. */
+  .ct-lab{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:10.5px;
+    font-weight:400; letter-spacing:.15em; text-transform:uppercase; color:var(--w-faint,#93826f);
+    margin:0 0 8px; }
+  /* Telefon + konum. İkon terrakota (.hsteps ile aynı karar: çıplak çizgi ikon, kutu yok),
+     metin espresso — ikon vurgu, bilgi taşıyıcı metin. */
+  .ct-list{ list-style:none; margin:clamp(16px,2vh,22px) 0 0; padding:0;
+    display:flex; flex-direction:column; gap:10px; }
+  .ct-list li{ display:flex; align-items:center; gap:10px;
+    font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:15px;
+    color:var(--w-ink,#241a12); }
+  .ct-list svg{ flex:0 0 auto; color:#bf4d24; }
+  .ct-list a{ color:inherit; text-decoration:none;
+    border-bottom:1px solid rgba(36,26,18,.18); transition:border-color .18s; }
+  .ct-list a:hover{ border-bottom-color:rgba(36,26,18,.55); }
+
   .ct-alt{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:14px;
     line-height:1.6; color:var(--w-sub,#6b5b4c); margin:clamp(12px,1.6vh,18px) 0 0; }
   /* (.ct-scan kuralları 07-31'de SİLİNDİ — o buton alt satırla birlikte kalktı, markup'ta yok.
@@ -3281,6 +3299,7 @@ POST <span class="s">/mcp</span>
     <!-- ⚠️ Alt satır "Doğrudan bize yaz." değil "Bize yaz.": üstteki satır "Direkt" diyor,
          ikisi birlikte aynı kelimeyi iki kez söylüyordu (direkt/doğrudan). -->
     <h2 id="ctH"><span>Direkt iletişim mi?</span><br>Bize yaz.</h2>
+    <p class="ct-lab">Mail</p>
     <a class="ct-mail" href="mailto:info@okamihub.com">info@okamihub.com
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
     </a>
@@ -3289,6 +3308,21 @@ POST <span class="s">/mcp</span>
            · x.com/okamigeo → footer'daki `.ft-soc` ikonu
            · data-scan → hero CTA'sı (#scanBtn) + 02/03 kartlarındaki "Ücretsiz tara" butonları
          Bu yüzden geri eklemeye gerek görülmedi. -->
+    <!-- ★ 07-31 TELEFON + KONUM (kullanıcı verdi). Sitede daha önce HİÇ yoktu — KVKK'daki adres/VKN
+         alanları hâlâ placeholder, yani bunlar sayfadaki İLK doğrudan iletişim bilgileri.
+         ⚠️ Telefon `tel:` bağlantısı (mobilde tıklanınca arama açar); boşluklar okunurluk için,
+         href'te boşluksuz. Konum bağlantı DEĞİL — harita linki eklenirse gerçek bir adres gerekir,
+         "Rize/Merkez" ilçe düzeyinde ve haritada tam nokta vermez. -->
+    <ul class="ct-list">
+      <li>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5 9 8l-2 1.6a12.5 12.5 0 0 0 5.4 5.4L14 13l4.5 2.4-.5 3.3a1.6 1.6 0 0 1-1.8 1.3C9.6 19 5 14.4 3.5 7.8A1.6 1.6 0 0 1 4.8 6Z"/></svg>
+        <a href="tel:+905313182005">+90 531 318 20 05</a>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c4-4.3 6-7.6 6-10a6 6 0 1 0-12 0c0 2.4 2 5.7 6 10Z"/><circle cx="12" cy="11" r="2.3"/></svg>
+        <span>Rize/Merkez, Türkiye</span>
+      </li>
+    </ul>
     <p class="ct-alt">A'dan Z'ye her şeyi yanıtlarız.</p>
   </section>
 
