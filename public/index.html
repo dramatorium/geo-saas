@@ -1345,21 +1345,30 @@
   .contact{ position:relative; z-index:3;
     width:min(1132px, calc(100% - 2 * clamp(8px,1.2vw,22px) - 48px));
     margin:clamp(96px,15vh,180px) auto 0; padding:0 clamp(4px,1vw,18px);
-    text-align:center; color:var(--w-ink,#241a12); }
+    /* ★ 07-31 "sola al": ortalıydı, sola yaslandı. Bölüm kutusu (1132px) yine ortalı — değişen
+       yalnız içeriğin hizası, yani metin SSS listesinin sol kenarıyla aynı çizgide başlıyor. */
+    text-align:left; color:var(--w-ink,#241a12); }
+  /* ★ 07-31 "şu yazılar gibi küçült" (referans: SSS soru satırı 16,5px/500 ve "Tüm soruları gör"
+     15,5px/650). Bölüm bir ikinci hero gibi duruyordu — başlık 40px, e-posta 31px. Ölçek SSS
+     listesinin ritmine indirildi: burası sayfanın kapanışındaki SESSİZ bir çıkış, ayrı bir vuruş
+     değil. Başlık yine iki-tonlu Urbanist, yalnız puntosu küçük. */
   .contact h2{ font-family:'Urbanist',-apple-system,'Helvetica Neue',sans-serif;
-    font-size:clamp(24px,3.1vw,40px); font-weight:600; line-height:1.14; letter-spacing:-.02em;
-    margin:0 0 clamp(20px,2.8vh,32px); text-wrap:balance; }
+    font-size:clamp(18px,1.9vw,25px); font-weight:600; line-height:1.2; letter-spacing:-.015em;
+    margin:0 0 clamp(14px,1.8vh,20px); text-wrap:balance; }
   .contact h2 span{ color:rgba(36,26,18,.34); }
-  .ct-mail{ display:inline-flex; align-items:center; gap:10px;
-    font-family:'Urbanist',-apple-system,sans-serif; font-size:clamp(20px,2.3vw,31px);
-    font-weight:600; letter-spacing:-.01em; color:#bf4d24; text-decoration:none;
-    border-bottom:2px solid rgba(191,77,36,.22); padding-bottom:3px;
+  /* ⚠️ Ölçü ve ağırlık `.faq-more` ("Tüm soruları gör") ile aynı aile — iki bölüm arka arkaya
+     geliyor ve aynı biçimde bitmeleri istifi tek ritimde tutuyor. Alt çizgi 2px → 1px (o puntoda
+     2px kalın bir vurgu bandına dönüşüyordu). */
+  .ct-mail{ display:inline-flex; align-items:center; gap:8px;
+    font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:15.5px;
+    font-weight:650; letter-spacing:0; color:#bf4d24; text-decoration:none;
+    border-bottom:1px solid rgba(191,77,36,.28); padding-bottom:2px;
     transition:border-color .18s, color .18s; }
   .ct-mail:hover{ color:#a63f1c; border-bottom-color:rgba(166,63,28,.5); }
-  .ct-mail svg{ transition:transform .2s var(--ease,cubic-bezier(.22,1,.36,1)); }
+  .ct-mail svg{ width:16px; height:16px; transition:transform .2s var(--ease,cubic-bezier(.22,1,.36,1)); }
   .ct-mail:hover svg{ transform:translateX(4px); }
-  .ct-alt{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:14.5px;
-    line-height:1.6; color:var(--w-sub,#6b5b4c); margin:clamp(18px,2.4vh,28px) 0 0; }
+  .ct-alt{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:14px;
+    line-height:1.6; color:var(--w-sub,#6b5b4c); margin:clamp(12px,1.6vh,18px) 0 0; }
   .ct-alt a, .ct-scan{ color:var(--w-ink,#241a12); font-weight:600; text-decoration:none;
     border-bottom:1px solid rgba(36,26,18,.22); }
   .ct-scan{ background:none; border-width:0 0 1px 0; padding:0; font:inherit; font-weight:600;
