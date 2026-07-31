@@ -1435,13 +1435,16 @@
     filter:drop-shadow(var(--clay-sh-m)); }
   /* ⚠️ Boyutlar SSS soru işaretleriyle aynı aralıkta tutuldu (q1 ~110px, q2 ~92px @1800) — daha
      küçük olunca 200px yukarıdaki o objelerin yanında sönük kalıyorlardı (ilk deneme 113/81px). */
-  .ct-obj.b1{ width:clamp(84px,9.8vw,140px); left:70%;  top:-14%; transform:rotate(-7deg); }
+  .ct-obj.b1{ width:clamp(84px,9.8vw,140px); left:70%;  top:14%;  transform:rotate(-7deg); }
   /* ★ b2 AYNALANDI (kullanıcı: "bunu aynala"). İkisi de aynı varlıktan geliyor ve kuyrukları sağ
      alttaydı — yan yana iki kopya gibi duruyordu. Aynalanınca kuyruklar birbirine dönüyor, ikili
      "konuşuyor" gibi okunuyor.
      ⚠️ SIRA ÖNEMLİ: `scaleX(-1) rotate(...)` — önce aynala sonra döndür. Ters sırada (`rotate` önce)
      eğim de terse dönüyor ve balon +11° yerine −11° duruyor. */
-  .ct-obj.b2{ width:clamp(56px,6.5vw,94px);  left:88%;  top:46%;
+  /* ★ 08-01 "biraz alta çek": ikisi de %28 (≈40px) aşağı — b1 -14%→14%, b2 46%→74%.
+     ⚠️ Yüzdeler bölümün YÜKSEKLİĞİNE göre (143px) çözülüyor; bölüm boyu değişirse balonlar da kayar.
+     b2 artık bölümün altından ~40px taşıyor, sorun değil: altı footer'a kadar boş ve obje dekoratif. */
+  .ct-obj.b2{ width:clamp(56px,6.5vw,94px);  left:88%;  top:74%;
     transform:scaleX(-1) rotate(11deg); }
   /* ≤980px'te bölüm daralıyor, balonlar metne giriyor → kapat (.faq-obj ile aynı karar). */
   @media(max-width:980px){ .ct-obj{ display:none; } }
