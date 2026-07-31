@@ -980,11 +980,11 @@
     .fb-obj{ animation:objDrift linear both; animation-timeline:--feat; animation-range:cover 0% cover 100%; }
     .fblock:nth-of-type(even) .fb-obj{ animation-name:objDriftAlt; }
     @keyframes objDrift{
-      from{ transform:translate(-58%,32%) translateY(13px) rotate(-11deg); }
-      to  { transform:translate(-58%,32%) translateY(-13px) rotate(11deg); } }
+      from{ transform:translate(var(--obj-x),32%) translateY(13px) rotate(-11deg); }
+      to  { transform:translate(var(--obj-x),32%) translateY(-13px) rotate(11deg); } }
     @keyframes objDriftAlt{
-      from{ transform:translate(-58%,32%) translateY(-11px) rotate(9deg); }
-      to  { transform:translate(-58%,32%) translateY(11px) rotate(-9deg); } }
+      from{ transform:translate(var(--obj-x),32%) translateY(-11px) rotate(9deg); }
+      to  { transform:translate(var(--obj-x),32%) translateY(11px) rotate(-9deg); } }
     @media(max-width:820px){ .fb-obj{ animation:none; } } /* mobilde obje akışta (static) — taban
       transform yok, animasyon uygulanırsa yerinden fırlar */
 
@@ -1014,6 +1014,17 @@
      nefes) ve her kart +24px. Offsetler artık nav geometrisine BAĞLI: nav yüksekliği/konumu
      değişirse --deck-top da güncellenmeli. */
   .fb-copy{ flex:0 1 38%; min-width:0; }
+  /* ★★ 07-31 DÖNÜŞÜMLÜ YERLEŞİM (kullanıcı: "biri solda diğeri sağda diğeri solda diğeri sağda").
+     Bu kural 07-29'a kadar VARDI, `2a02284`'te kart renkleriyle birlikte düşmüştü; geri kondu.
+     ⚠️ TEK BAŞINA `row-reverse` YETMEZ — üç şey daha taraf değiştirmek zorunda:
+     (1) .fb-art'ın hizası flex-end → flex-start (görsel kartın dış kenarına yaslanmalı),
+     (2) negatif marj sağdan sola (görselin kart kenarından bir tık taşması o tarafa geçiyor),
+     (3) kil objenin köşesi sol-alt → sağ-alt (--obj-x, objDrift keyframe'leri de onu kullanıyor).
+     Biri unutulursa çift kartlarda görsel ortada kalır ya da obje kartın dışına düşer. */
+  .fblock:nth-of-type(even){ flex-direction:row-reverse; }
+  .fblock:nth-of-type(even) .fb-art{ justify-content:flex-start;
+    margin-right:0; margin-left:calc(-1 * clamp(8px,1.2vw,18px)); }
+  .fblock:nth-of-type(even) .fb-obj{ --obj-x:58%; left:auto; right:0; }
   .fb-art{ flex:1 1 62%; min-width:0; display:flex; align-items:center; justify-content:flex-end;
     margin-right:calc(-1 * clamp(8px,1.2vw,18px));
     min-height:clamp(200px,23vw,310px); }
@@ -1060,7 +1071,11 @@
      kil obje önde, ürün ekranı arkada; kartın "kil dünyası + gerçek ürün" ikiliğini tek karede kuruyor.
      pointer-events:none — ekranın üstünde duran dekoratif katman tıklamayı yutmasın. */
   .fb-obj{ position:absolute; z-index:2; pointer-events:none;
-    left:0; bottom:0; transform:translate(-58%, 32%);
+    /* ⚠️ --obj-x DEĞİŞKEN: obje kartın görsel sütununun DIŞ köşesinde durmalı, yani metne doğru
+       taşmalı. Kart yön değiştirince (çift kartlar row-reverse) o köşe SAĞA geçiyor. Değer hem
+       buradaki statik transform'da hem objDrift keyframe'lerinde kullanılıyor — tek yerden dönsün. */
+    --obj-x:-58%;
+    left:0; right:auto; bottom:0; transform:translate(var(--obj-x), 32%);
     width:clamp(78px,10vw,132px); height:auto;
     filter:drop-shadow(var(--clay-sh-m)); }
   /* ↑ translate(-58%,32%): objenin ÇOĞU görselin dışında kalıyor, yalnız köşesi biniyor — ekranın
@@ -1113,7 +1128,10 @@
   .fb-copy p{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:16.5px;
     line-height:1.6; color:#6b5b4c; margin:16px 0 0; max-width:46ch; }
   .fb-cta{ display:none; } /* kart başına CTA kaldırıldı (yukarıdaki 3. hamle); markup'ta duruyor */
-  @media(max-width:820px){ .fblock{ flex-direction:column; text-align:center; position:static; box-shadow:none; } .fb-copy{ display:flex; flex-direction:column; align-items:center; } .fb-art{ order:-1; margin-right:0; } .fb-obj{ position:static; width:88px; margin:0 auto; }
+  /* ⚠️ ÖZGÜLLÜK TUZAĞI: `.fblock:nth-of-type(even)` (0,2,0) medya sorgusundaki `.fblock`'tan (0,1,0)
+     DAHA GÜÇLÜ — medya sorgusu içinde olması onu kazandırmıyor. Dönüşümlü kurallar burada AYRICA
+     iptal edilmezse mobilde çift kartlar column'a düşmeyip row-reverse kalır. */
+  @media(max-width:820px){ .fblock{ flex-direction:column; text-align:center; position:static; box-shadow:none; } .fblock:nth-of-type(even){ flex-direction:column; } .fb-copy{ display:flex; flex-direction:column; align-items:center; } .fb-art{ order:-1; margin-right:0; } .fblock:nth-of-type(even) .fb-art{ margin-left:0; } .fb-obj{ position:static; width:88px; margin:0 auto; }
     .fblock{ animation:none !important; } } /* mobilde deste ve derinlik efekti KAPALI: dar ekranda yapışan kart ekranın yarısını yiyor */
   /* ↑ bento 2 kolon → 1 kolon. Eski mobil kuralı (flex-direction/text-align:center/order) ARTIK
      GEREKSİZ: kart zaten column ve görsel zaten order:-1 — masaüstünde de öyle. Metin ortalanmıyor,
