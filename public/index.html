@@ -2347,14 +2347,21 @@
     display:flex; flex-direction:column; align-items:center;
     border-left:1px solid #ece4da; }
   .hsteps li:first-child{ border-left:0; }
-  .hsteps .hs-ic{ display:inline-flex; align-items:center; justify-content:center;
-    width:38px; height:38px; border-radius:12px; border:1px solid #ddd2c4;
-    color:#8a6a4f; margin-bottom:12px; }
-  .hsteps b{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:15px;
-    font-weight:600; letter-spacing:-.005em; color:#241a12; }
+  /* ⚠️ 07-31 "daha site uyumlu yap" — İKİ YABANCI ÖĞE ÇIKARILDI:
+     (1) İKON KUTUSU (38px yuvarlak-kare + kenar) SİLİNDİ. Referanstan birebir alınmıştı ama
+         sayfada ikon-kabı kalıbı HİÇ YOK — arandı, `.prf-ic` bile kap değil, düz bir flex sarmalayıcı.
+         Sayfanın görsel dili KİL RENDER'lar (obj-clay-*) + sıcak tipografi; çizgi-ikon-kutusu
+         başka bir ürünün dili gibi duruyordu. İkon kaldı ama çıplak ve sayfanın terrakota
+         aksanında (#bf4d24 — CTA ve .prf ile aynı), yani süs değil vurgu.
+     (2) BAŞLIK FONTU PJS 600 → URBANIST 600. Sayfadaki HER başlık Urbanist (hero h1, .prf/.ship/
+         .brands h2); PJS burada gövde fontu. Başlıkların gövde fontunda olması bölümü sayfadan
+         koparıyordu. Punto da 15 → 18px: Urbanist aynı puntoda daha küçük görünüyor. */
+  .hsteps .hs-ic{ display:block; color:#bf4d24; margin-bottom:11px; }
+  .hsteps b{ font-family:'Urbanist',-apple-system,'Helvetica Neue',sans-serif; font-size:18px;
+    font-weight:600; letter-spacing:-.01em; color:#241a12; }
   .hsteps p{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:13.5px;
     line-height:1.5; color:#6b5b4c; margin:6px 0 0; max-width:23ch; }
-  /* Dar ekranda üç kolon 33%'e düşüp okunmaz oluyor → tek kolon, ayraçlar yatay çizgiye döner. */
+  /* Dar ekranda üç kolon 33%'e düşüp okunmaz oluyor → tek kolon, ayraçlar kalkar. */
   @media(max-width:720px){
     .hsteps{ grid-template-columns:1fr; gap:26px; max-width:340px; }
     .hsteps li{ border-left:0; padding:0; }
@@ -2640,7 +2647,11 @@
          şeridin soluna binip panel kartına taşmıştı. Şerit hero'nun altından ~220px yukarıda
          bitiyor; objenin boyu bunu geçmemeli (genişlik/1.6 = boy). -->
     <div class="hero-deco" aria-hidden="true">
-      <img class="hd-tel" src="/img/obj-clay-telescope-cut.webp" alt="" width="652" height="406" decoding="async">
+      <!-- ⛔ TELESKOP KALDIRILDI (07-31, kullanıcı: "bunu kaldırsana bi"). Varlık ve tüm CSS'i
+           (.hd-tel) yerinde duruyor, yalnız bu <img> satırı çıktı — geri istenirse tek satır.
+           ⚠️ ANLAM BAĞI KOPTU: `.hd-star` bilerek teleskobun NAMLU HATTINA (38,9°, alfa taranarak
+           ölçülmüştü) oturtulmuştu — "teleskop bakıyor, yıldız görünüyor". Teleskop gidince o
+           yıldızın sol-orta konumu gerekçesiz kaldı; konumu gözden geçirilmeli. -->
       <!-- ★ 07-30 KİL YILDIZ (kullanıcı kendi görselini verdi: Downloads/YILDIZ.png,
            "onu bu kırmızı çember içinde bir yere koy" → başlığın SAĞ ÜSTÜ).
            ⚠️ Kaynak dosyada yıldız TEK BAŞINA DEĞİLDİ: teleskop + parlak yıldız izi de
@@ -2694,17 +2705,17 @@
                "optimize et" cümlesi deploy'u zaten içeriyor; dörde çıkarsa kolonlar daralır. -->
           <ul class="hsteps">
             <li>
-              <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+              <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
               <b>Ölç</b>
               <p>Altı AI motorunda markan anılıyor mu, gerçek yanıtlardan say.</p>
             </li>
             <li>
-              <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="3.2"/></svg></span>
+              <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="3.2"/></svg></span>
               <b>Optimize et</b>
               <p>Eksik yapısal sinyalleri üretip tek tıkla sitene deploy et.</p>
             </li>
             <li>
-              <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 19.5 6v6c0 4-3.2 7-7.5 8.8C7.7 19 4.5 16 4.5 12V6Z"/><path d="m9 12 2.2 2.2L15.4 10"/></svg></span>
+              <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 19.5 6v6c0 4-3.2 7-7.5 8.8C7.7 19 4.5 16 4.5 12V6Z"/><path d="m9 12 2.2 2.2L15.4 10"/></svg></span>
               <b>Kanıtla</b>
               <p>Before/after ölçümüyle değişimi doğrula, iddia etme.</p>
             </li>
