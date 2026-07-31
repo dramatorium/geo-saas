@@ -2285,15 +2285,22 @@
                        linear-gradient(90deg,transparent 0, #000 11%);
     mask-image:linear-gradient(180deg,#000 82%,transparent 100%),
                linear-gradient(90deg,transparent 0, #000 11%);
-    -webkit-mask-composite:source-in; mask-composite:intersect;
-    /* ★ 07-31 "şu teleskopu komple gri yapsana" — terrakota kil doygunluğu sıfırlandı.
-       CSS filtresi tercih edildi, yeni varlık üretilmedi: obje TEK PARÇA değil (teleskop + tripod
-       + üstünde durduğu tepe + yanındaki bitki) ve bu oturumda maviye çevirme denemesi tam bu
-       yüzden başarısız olmuştu — piksel bazlı yeniden boyama tripodun ayaklarını terrakota
-       bırakmıştı. grayscale() tüm silueti aynı anda çeviriyor, ayrıştırma sorunu yok.
-       ⚠️ `filter` ile `mask` aynı elemanda sorunsuz; filtre maskeden ÖNCE uygulanır, yani
-       tepenin kreme erimesi bozulmuyor. Geri almak için tek satır silmek yeterli. */
-    filter:grayscale(1); }
+    -webkit-mask-composite:source-in; mask-composite:intersect; }
+  /* ⛔⛔ BU OBJEYE KISMİ RENK UYGULAMA — İKİ KEZ DENENDİ, İKİSİ DE GERİ ALINDI. Kalıcı not:
+     (1) 07-30 "teleskop rengini mavi yap" → piksel bazlı yeniden boyama; tripodun AYAKLARI
+         terrakota kaldı (tepe siluetine uydurulan medyan ayakları kesiyordu) → geri alındı.
+     (2) 07-31 "komple gri yapsana" → .hd-tel'e filter:grayscale(1) kondu; teleskopla birlikte
+         TEPE + BİTKİ + TAŞLAR da grileşti, kullanıcı "hepsini gri yapmışsın" dedi → geri alındı.
+     ★ KÖK NEDEN ÖLÇÜLDÜ (07-31): teleskopla tepe AYNI KİL, AYNI IŞIK — HSV aralıkları İÇ İÇE.
+       Teleskop  H 18-26 · S 0,67-0,87 · V 0,68-0,93
+       Tepe/taş  H 21-28 · S 0,41-0,85 · V 0,64-0,99
+       Tepenin gölgeli sol kenarı (S 0,85 / V 0,64) teleskobun çoğundan daha KOYU ve daha DOYGUN;
+       tripodun ışık alan sağ bacağı (S 0,67 / V 0,93) tepenin çoğundan daha AÇIK. Hangi eşik
+       konursa konsun tepenin bir kısmı grileşir, teleskobun bir kısmı turuncu kalır.
+       GEOMETRİK ayrım da yok: tripodun ayakları tepe siluetinin ALTINDA bitiyor — obje tepenin
+       ÜSTÜNDE duruyor, önünde değil. Bu yüzden "çizginin üstünü boya" yaklaşımı bacakları kesiyor.
+     ★ TEK GERÇEK YOL: objeyi YENİDEN ÜRETMEK (gri teleskop + terrakota tepe tek sahnede render).
+       CSS filtresiyle ya da piksel boyamayla çözülmez — bir daha deneme, ölçüm yukarıda. */
   /* Yıldız: başlığın sağ üstünde, metin sütununun DIŞINDA (h1 max-width 1180px ortalı →
      sağ boşluk (100vw−1180)/2). Teleskopla aynı mantık: genişlik boşluğa duyarlı, yoksa
      dar ekranda başlığın üstüne biner. Maskeye gerek YOK — bu obje kaynak kadrajın
