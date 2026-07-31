@@ -851,7 +851,15 @@
     .ship-big{ grid-row:auto; } /* tek kolonda "tam boy" anlamsız — sıradan bir kart olur */
   }
   /* ===== ÖZELLİK BLOKLARI (Clay-tarzı alternatif pastel) ===== */
-  .features{ max-width:1140px; margin:clamp(72px,11vh,150px) auto 0; padding:32px 24px 8px;
+  /* ★★ 07-31 "birisi yazı ile birlikte en sağa yakın, birisi en sollarda olsun": bölüm GENİŞLETİLDİ.
+     Ölçüm: kart kutusu 347–1439 (1092px) idi, sayfanın iki yanında 347 ve 361px boş kalıyordu —
+     içerik zaten kartın kenarlarına dayalıydı, dar olan KARTIN KENDİSİYDİ. max-width 1140 → 1560.
+     ⚠️ BİLİNÇLİ HİZA KIRILMASI: video kartı / motor şeridi / markalar üçü 1132px'te hizalı; deste
+     artık onlardan GENİŞ. Kartların zemini olmadığı için bu "daha geniş bir editoryal satır" gibi
+     okunuyor, kutu taşması gibi değil. Hizayı geri isteyen olursa 1140'a dön — ama o zaman zigzag
+     yeniden sayfanın ortasında toplanır. */
+  .features{ max-width:min(1560px, calc(100% - 2 * clamp(16px,3vw,60px)));
+    margin:clamp(72px,11vh,150px) auto 0; padding:32px 0 8px;
     display:flex; flex-direction:column; gap:clamp(18px,2.6vh,36px);
     --deck-top:clamp(92px,10.5vh,112px); }
   /* ↑ --deck-top nav KAPSÜLÜNÜN ALTI: üstten clamp(10px,1.5vh,20px) + ~57px yükseklik = ~71px,
@@ -906,8 +914,11 @@
         uzatır, sticky pisti de onunla açılır.
      Pist = Apple kalıbının kendisi: her kart kendi kaydırma mesafesini alıyor, o mesafe boyunca
      yapışık duruyor, sonra sarmalayıcı kadrajdan çıkarken derinlik animasyonu devreye giriyor. */
+  /* ⚠️ YATAY DOLGU 68px → clamp(8px,1vw,20px): kart zemini yokken dolgu görünmez bir boşluktan
+     ibaretti ve metni içeri itiyordu. Dikey dolgu KORUNDU (kartlar arası nefes ondan geliyor). */
   .fblock{ display:flex; align-items:center; gap:clamp(28px,5vw,72px);
-    border-radius:clamp(18px,2vw,26px); padding:clamp(32px,4.8vw,68px);
+    border-radius:clamp(18px,2vw,26px);
+    padding:clamp(32px,4.8vw,68px) clamp(8px,1vw,20px);
     /* ★★ 07-31 "şu kartların arkaplanı olmasın" — ama ZEMİN SİLİNEMEZ, OPAK KALMAK ZORUNDA.
        Ölçüldü: kartlar 448px yüksekliğinde ve birbirini 370-430px örtüyor (yani %83-96). Bu bir
        YAPIŞKAN DESTE — zemin dekorasyon değil, alttaki kartı ÖRTEN şey. Şeffaf denendi (geçici
@@ -1064,7 +1075,14 @@
      hiç indirmez → elemanın İÇSEL BOYUTU YOKTUR, tarayıcı varsayılan 300×150 kutusuyla çizer.
      Kartların oranı bozuldu ve eşit-kart-boyu invaryantı çöktü. Bu videolar tekrar açılacaksa
      `width`/`height` ÖZNİTELİĞİ ZORUNLU (ui-olc için 1200×640 — kırpma oranıyla birebir). */
-  .fb-shot{ width:auto; max-width:100%; height:auto; max-height:clamp(200px,23vw,310px);
+  /* ★ 07-31 "görselleri biraz küçült": max-height clamp(200px,23vw,310px) → bu değere.
+     Bölüm 1140 → 1560px'e genişleyince görsel sütunu da büyümüş ve ekranlar kartı ezmişti
+     (ölçüm: 555×298). Şimdi ~456×245.
+     ⚠️ `.fb-art`'ın `min-height`'ine DOKUNULMADI (hâlâ clamp(200px,23vw,310px)): dört kartın
+     BOYUNU eşitleyen invaryant o — 07-28'de kartlar 437/452/362/363px çıkıp "arkadaki kart alttan
+     taşıyor" bugunu doğurmuştu. Görsel küçüldü, kart boyu sabit kaldı. İkisini birlikte kısarsan
+     o bug geri gelir. */
+  .fb-shot{ width:auto; max-width:100%; height:auto; max-height:clamp(160px,17vw,245px);
     border-radius:clamp(10px,1.1vw,14px); border:1px solid rgba(64,38,20,.09);
     box-shadow:0 18px 40px -26px rgba(64,38,20,.30), 0 2px 8px rgba(64,38,20,.05); }
   /* ★ KİL OBJE GERİ (07-28 "şu objeleri de sticky cardlara ekle") — UI ekranıyla BİRLİKTE.
