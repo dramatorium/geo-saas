@@ -1040,6 +1040,27 @@
   .fblock:nth-of-type(even) .fb-art{ justify-content:flex-start;
     margin-right:0; margin-left:calc(-1 * clamp(8px,1.2vw,18px)); }
   .fblock:nth-of-type(even) .fb-obj{ --obj-x:58%; left:auto; right:0; }
+
+  /* ★★ 08-01 — 01 ve 02 KARTINDA GÖRSEL KOLON İÇİNDE TERS TARAFA ALINDI
+     (kullanıcı: 01 için "sadece bu görseli sola al", 02 için "bunu da sağa").
+     ⚠️ "Sadece görsel" — metin kolonu YERİNDE, yalnız resmin kendi sütunundaki hizası döndü.
+     ⚠️ Negatif marj SIFIRLANDI: o marj görselin kartın DIŞ kenarından bir tık taşması içindi;
+     görsel iç tarafa gelince taşacak kenar kalmıyor, marj bırakılsaydı resim metne doğru kayardı.
+     ⚠️ KİL OBJE DE TARAF DEĞİŞTİRDİ — bu ŞART. Obje `.fb-stage` üzerinden GÖRSELE bağlı ve onunla
+     birlikte taşınıyor; tarafı çevrilmeseydi görselin iç kenarında, yani METNİN ÜSTÜNDE kalırdı
+     (ölçüm: 01'de metin 131–689 biterken obje 671'e düşüyordu). Şimdi obje yine dışa, boşluğa taşıyor.
+     ⚠️ 03 ve 04 kartları ESKİ hâlinde (görsel dış kenarda) — kullanıcı yalnız bu ikisini istedi. */
+  /* ⚠️ İLK DENEMEDE TAM KARŞI KENARA ATILDI (flex-start / flex-end) ve kullanıcı "öyle değil ya"
+     dedi — istenen küçük bir kaydırmaydı, kenar değişimi değil. Şimdi kolon içinde ORTALI:
+     01'de görsel sağ kenardan (1225) ortaya (~997), 02'de sol kenardan (121) ortaya (~360) geliyor.
+     Orta, keyfi bir sayı değil — iki uç arasında tek doğal duruş, ekran daraldıkça da kendini
+     ayarlıyor. Sabit px ofset verilseydi dar ekranda görsel metne biner ya da kolondan taşardı.
+     ⚠️ KİL OBJE ESKİ TARAFINA DÖNDÜ (görselin metne bakan yüzü) — bu bilinçli: obje kil dünyayla
+     ürün ekranını tek karede birleştiriyor, dışa atılınca sayfa kenarında yalnız kalıyordu.
+     Ortalı görselde iki yanda da boşluk var, çakışma yok (ölçüldü: 01 obje 907–1062 / metin 689'da
+     bitiyor, 02 obje 712–867 / metin 1096'da başlıyor). */
+  .fblock:nth-of-type(1) .fb-art{ justify-content:center; margin-right:0; }
+  .fblock:nth-of-type(2) .fb-art{ justify-content:center; margin-left:0; }
   .fb-art{ flex:1 1 62%; min-width:0; display:flex; align-items:center; justify-content:flex-end;
     margin-right:calc(-1 * clamp(8px,1.2vw,18px));
     min-height:clamp(200px,23vw,310px); }
