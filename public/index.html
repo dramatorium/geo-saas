@@ -1369,18 +1369,22 @@
      ⚠️ Ok işareti de gitti: diğer maddelerde yok, tek başına kalınca hiyerarşi kuruyordu. */
   /* E-posta + telefon + konum. İkon terrakota (.hsteps ile aynı karar: çıplak çizgi ikon, kutu yok),
      metin espresso — ikon vurgu, bilgi taşıyıcı metin. */
-  /* ★ İKİ KOLON — 760px, `.faq-teaser .faq` ile BİREBİR aynı sayı (hiza ona bağlı).
-     Sol kolon esner, sağ kolon içeriği kadar; `gap` ikisini ayırıyor.
-     ⚠️ `align-items:start` şart: varsayılan `stretch` sağdaki listeyi sol kolonun boyuna
-     gerdiriyor ve maddeler dikeyde dağılıyordu. */
-  .ct-in{ display:flex; align-items:start; justify-content:space-between;
-    gap:clamp(28px,5vw,72px); max-width:760px; }
-  .ct-l{ min-width:0; }
-  /* ⚠️ margin-top 6px'ti ve mürekkep hizasını 8px kaçırıyordu (başlık 300, ilk kanal 308 —
-     `Range` ile ölçüldü, kutu değil METİN üstü). -2px: iki kolonun ilk satırı aynı çizgide başlıyor.
-     Değer font puntolarına bağlı; başlık ya da liste puntosu değişirse yeniden ölçülmeli. */
-  .ct-list{ list-style:none; margin:-2px 0 0; padding:0; flex:0 0 auto;
-    display:flex; flex-direction:column; gap:10px; }
+  /* ★★ 08-01: İKİ KOLONDAN YATAY SATIRA GEÇİLDİ. Önceki hâlde başlık solda / kanallar sağda idi
+     ve hizalar tamdı (iki blok da 345–1105), AMA YOĞUNLUK tutmuyordu: SSS satırları 760px'i baştan
+     sona dolduruyor, iletişim ise 189px'lik bir blok + 175px'lik bir blok ve arada 396px hiçlik
+     bırakıyordu (ölçüldü). Göz bunu "aynı ailenin iki üyesi" değil "biri bitmiş biri başlamış"
+     diye okuyordu. Şimdi başlık üstte, üç kanal ALTTA TEK SATIR ve 760px'i baştan sona kaplıyor —
+     yoğunluk SSS satırlarıyla eşitlendi.
+     ⚠️ 760px `.faq-teaser .faq{max-width:760px}` ile aynı sayı; biri değişirse diğeri de. */
+  .ct-in{ max-width:760px; }
+  /* Üç kanal tek satır, 760px'e YAYILIYOR. `space-between` bilerek: sabit `gap` verilseydi satır
+     760'ı doldurmaz, sola yığılırdı — amaç tam da kenardan kenara gitmesi.
+     ⚠️ Üstündeki noktalı çizgi SSS satırlarının ayracıyla AYNI reçete (#cfc4b4, 1px dotted) —
+     iletişimi o sistemin devamı gibi okutan şey bu; kaldırılırsa satır havada kalır. */
+  .ct-list{ list-style:none; margin:clamp(18px,2.4vh,26px) 0 0;
+    padding:clamp(16px,2.2vh,22px) 0 0; border-top:1px dotted #cfc4b4;
+    display:flex; flex-direction:row; justify-content:space-between; align-items:center;
+    gap:clamp(16px,2vw,32px); flex-wrap:wrap; }
   .ct-list li{ display:flex; align-items:center; gap:10px;
     font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:15px;
     color:var(--w-ink,#241a12); }
@@ -1391,10 +1395,9 @@
 
   .ct-alt{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:14px;
     line-height:1.6; color:var(--w-sub,#6b5b4c); margin:clamp(12px,1.6vh,18px) 0 0; }
-  /* Dar ekranda iki kolon yan yana sığmıyor → alt alta, liste başlığın altına iner. */
+  /* Dar ekranda üç kanal yan yana sığmıyor → alt alta, sola yaslı. */
   @media(max-width:700px){
-    .ct-in{ flex-direction:column; gap:clamp(18px,3vh,26px); }
-    .ct-list{ margin:0; }
+    .ct-list{ flex-direction:column; align-items:flex-start; gap:12px; }
   }
   /* (.ct-scan kuralları 07-31'de SİLİNDİ — o buton alt satırla birlikte kalktı, markup'ta yok.
      Bağlantı stili duruyor: satıra ileride tekrar link konursa hazır.) */
