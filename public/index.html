@@ -2368,9 +2368,10 @@
      paletinde yabancıydı). AÇIK sahnede parlak #f2794a hem beyaz hem koyu metinle zayıf kalıyordu →
      DERİN #bf4d24 + beyaz metin = 4.9:1 (AA); butonun açık yamaca karşı kenar kontrastı 3.6:1 (≥3:1). */
   /* ⚠️ margin-top ŞART: .hf-side'da gap yok, lede'nin margin-bottom'u da 0 → lede ile buton
-     BİTİŞİK çıkıyordu (ölçüldü: 0px). Sıra 07-31'de başlık→lede→buton'a dönünce ortaya çıktı;
-     eskiden buton üstteydi ve lede'nin kendi 64px üst marjı ayrımı sağlıyordu. */
-  .hero-cta{ display:flex; gap:10px; flex-wrap:wrap; margin:clamp(20px,2.8vh,32px) 0 0; justify-content:center; } /* konum geri-alımı: ortalı. 07-28 "bu yazıyı butonun altına koy": buton order:1, lede order:2 → görsel sıra başlık→BUTON→lede. DOM sırası (p önce) BİLEREK korundu: ekran okuyucu ve klavye sırası açıklama-sonra-eylem olarak kalsın. */
+     BİTİŞİK çıkıyordu (ölçüldü: 0px). Sıra 07-31'de başlık→lede→buton'a dönünce ortaya çıktı.
+     ★ 08-01: 2.8vh → 2.2vh. Lede ile buton AYNI düşüncenin parçası (cümle + eylemi), aralarındaki
+     boşluk başlıkla lede arasındakinden KÜÇÜK olmalı; eşit olunca hiyerarşi düzleşiyordu. */
+  .hero-cta{ display:flex; gap:10px; flex-wrap:wrap; margin:clamp(16px,2.2vh,26px) 0 0; justify-content:center; } /* konum geri-alımı: ortalı. 07-28 "bu yazıyı butonun altına koy": buton order:1, lede order:2 → görsel sıra başlık→BUTON→lede. DOM sırası (p önce) BİLEREK korundu: ekran okuyucu ve klavye sırası açıklama-sonra-eylem olarak kalsın. */
   /* 07-26 kullanıcı (referans: koyu yeşil zeminde "Start free trial →" beyaz hapı): mercan → BEYAZ hap,
      koyu metin, büyüteç ikonu yerine SAĞDA ok (hover'da 3px kayar — şeritteki .how ile aynı dil).
      Kontrast: yeşil sahnede beyaz hap maksimum ayrışma, metin #131512 ~17:1. */
@@ -2478,10 +2479,14 @@
      (Aynı desen `.hero h1 .g`'de de var — CONTEXT.md'de kayıtlı.)
      ★ 07-31 "bunları üste çek": 20px → 4px. */
   .hf-side p{ margin-top:4px; transform:none; }
-  /* ★ 07-31 "bunları üste çek": lede+CTA bloğu başlığa yaklaştırıldı. Üst boşluk ÜÇ TERİMDEN
-     geliyor — .hf-grid gap (~24px) + bu marj + lede'nin kendi marjı; toplam 60px'ti. Bu ikisi
-     kısıldı, grid gap'e dokunulmadı (tek ayrımı o taşıyor). Ölçüm sonrası ~30px. */
-  .hf-side{ margin-top:clamp(0px,.2vh,4px); }
+  /* ★★ 08-01 BOŞLUK HİYERARŞİSİ. Ölçülen sorun: başlık→lede 31 · lede→buton 29 · buton→adımlar 48.
+     Üç aralık neredeyse EŞİT olunca göz "burada bir düşünce bitti" sinyalini almıyordu; 104px'lik
+     başlıktan sonra 31px nefes kalıyordu (puntonun üçte biri).
+     ⚠️ Bu marj TÜM lede+CTA bloğunu itiyor, yalnız lede'yi değil — blok içi aralık korunuyor,
+     yalnız başlıkla arası açılıyor. Lede'nin kendi marjı ayrı (gündüz override'ında, orası kazanan).
+     (07-31'de tam tersi istenmişti — "bunları üste çek" — ve 60'tan 30'a inmişti; şimdi hiyerarşi
+     için geri açıldı, ama bu sefer buton aralığı KISILARAK, yani blok yukarıdaki kadar dağınık değil.) */
+  .hf-side{ margin-top:clamp(22px,3.2vh,44px); }
 
   /* — renk çevirimi — */
   .hero h1{ color:#241a12; text-shadow:none; }
