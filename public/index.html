@@ -848,11 +848,16 @@
   }
   /* ===== ÖZELLİK BLOKLARI (Clay-tarzı alternatif pastel) ===== */
   .features{ max-width:1140px; margin:clamp(72px,11vh,150px) auto 0; padding:32px 24px 8px;
-    display:flex; flex-direction:column; gap:clamp(18px,2.6vh,36px);
-    --deck-top:clamp(92px,10.5vh,112px); }
-  /* ↑ --deck-top nav KAPSÜLÜNÜN ALTI: üstten clamp(10px,1.5vh,20px) + ~57px yükseklik = ~71px,
-     üstüne ~20px nefes. Nav yüksekliği/konumu değişirse bu da güncellenmeli. */ /* 07-28: gap 18px → clamp — sticky kalkınca kartlar arası nefes kartın kendi payından gelmiyor artık */ /* 07-12: perde çıkışı (kurt beyaza erir) ile "Ölç·optimize et·kanıtla" arasında nefes boşluğu (07-12 "daha fazla" 36→52vh; 07-19 "yukarı çek" 52→28→16→8→4vh; 07-20 "biraz aşağı" başlık için 4→11vh — sis yükselince beyaz boşluk kısaldı) */
-  .feat-head{ text-align:center; max-width:660px; margin:24px auto clamp(140px,30vh,380px); position:sticky; top:clamp(90px,12vh,140px); } /* alt pay: başlık-ilk kart arası BÜYÜK nefes (07-19 'baya boşluk olsun'; 5vh→30vh) — deste akışında kart, başlığın üstüne bu boşluk kadar kaydırınca düşer. sticky (07-19 'kart bunun üzerine düşsün'): başlık yerinde durur, 01·Ölç kartı üstüne biner — kartlar zaten sticky desteydi, başlık da desteye katıldı (DOM'da önce geldiği için kartların altında boyanır) */
+    /* ⚠️ gap 07-31'de clamp(18px,2.6vh,36px) → bu değere ÇIKARILDI. Deste sökülünce kartları
+       ayıran tek şey boşluk kaldı; eski değer yığılma varken yeterliydi çünkü kartlar zaten
+       birbirinin üstündeydi. Kısarsan dört bölüm tek blok gibi okunur. */
+    display:flex; flex-direction:column; gap:clamp(56px,8vh,110px); }
+  /* (07-31: --deck-top SİLİNDİ — sticky deste sökülünce yapışma offseti diye bir şey kalmadı.
+     Buradaki eski not nav kapsülünün altını hesaplıyordu, artık karşılığı yok.) */ /* 07-12: perde çıkışı (kurt beyaza erir) ile "Ölç·optimize et·kanıtla" arasında nefes boşluğu (07-12 "daha fazla" 36→52vh; 07-19 "yukarı çek" 52→28→16→8→4vh; 07-20 "biraz aşağı" başlık için 4→11vh — sis yükselince beyaz boşluk kısaldı) */
+  .feat-head{ text-align:center; max-width:660px; margin:24px auto clamp(52px,8vh,104px); }
+  /* ⚠️ 07-31: `position:sticky` ve ~380px'lik alt pay SİLİNDİ. İkisi de destenin parçasıydı —
+     başlık yerinde durur, 01·Ölç kartı üstüne binerdi (07-19 "kart bunun üzerine düşsün"). Yığılma
+     kalkınca binecek kart kalmadı; dev boşluk da amacını yitirip ölü beyaz alana dönüşüyordu. */
   .feat-eyebrow{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); }
   .feat-head h2{ font-family:var(--font-display); font-size:clamp(28px,3.6vw,44px); font-weight:800; letter-spacing:-.02em; margin:8px 0 0; color:var(--ink); text-wrap:balance; }
   .feat-head h2 b{ color:var(--ac); }
@@ -904,21 +909,19 @@
      yapışık duruyor, sonra sarmalayıcı kadrajdan çıkarken derinlik animasyonu devreye giriyor. */
   .fblock{ display:flex; align-items:center; gap:clamp(28px,5vw,72px);
     border-radius:clamp(18px,2vw,26px); padding:clamp(32px,4.8vw,68px);
-    /* ★★ 07-31 "şu kartların arkaplanı olmasın" — ama ZEMİN SİLİNEMEZ, OPAK KALMAK ZORUNDA.
-       Ölçüldü: kartlar 448px yüksekliğinde ve birbirini 370-430px örtüyor (yani %83-96). Bu bir
-       YAPIŞKAN DESTE — zemin dekorasyon değil, alttaki kartı ÖRTEN şey. Şeffaf denendi (geçici
-       stille tarayıcıda), üç kartın metni üst üste bindi, okunmaz oldu.
-       ÇÖZÜM: zemin sayfanın kremiyle AYNI (#f9f5ee) → gözle "arka plan yok" gibi durur, renk
-       bloğu gider, ama opaklık korunduğu için deste çalışmaya devam eder.
-       ⚠️ background:transparent YAZMA. Gerçekten şeffaf isteniyorsa position:sticky ve yığılma da
-       sökülmeli — o zaman sayfa belirgin uzar ve efekt tamamen gider (kullanıcıya soruldu, bu
-       seçenek ELENDİ).
-       ⚠️ KENARLIK KALDIRILDI: rgba(40,50,70,.10) soğuk mavi bir çizgiydi; krem-üstüne-krem kartta
-       tek görünen şey o çizgi olurdu ve "zeminsiz" görüntüyü bozardı. Kesim kenarını artık yalnız
-       ÜST GÖLGE okutuyor — 07-28'de zaten tam bu iş için güçlendirilmişti (aşağıdaki nota bak). */
-    background:#f9f5ee;
-    position:sticky; transform-origin:50% 0%;
-    box-shadow:0 -22px 34px -26px rgba(64,38,20,.42), 0 -1px 0 rgba(64,38,20,.07); }
+    /* ★★★ 07-31 "arkaplan tamamen kaldır" — ZEMİN, STICKY DESTE VE DERİNLİK EFEKTİ HEP BİRLİKTE
+       SÖKÜLDÜ. Neden hepsi birden: kartlar birbirini %83-96 örten YAPIŞKAN bir desteydi, zemin de
+       alttaki kartı örten şeydi. Yalnız zemini silmek üç kartın metnini üst üste bindiriyordu
+       (tarayıcıda denendi, karede yakalandı). Gerçekten zeminsiz olmasının tek yolu yığılmayı
+       kaldırmaktı; kullanıcı önce "krem opak" ara yolunu seçti, sonra "tamamen" dedi → tam söküm.
+       BİRLİKTE GİDENLER: background · position:sticky · dört `top` offseti · `--deck-top` ·
+       box-shadow (yalnız kesim kenarını okutmak içindi) · transform-origin + fbDepth derinlik
+       animasyonu (yığılma yokken küçülecek bir şey yok) · .feat-head'in sticky'si ve altındaki
+       ~380px'lik yapışma pisti.
+       ⚠️ Kartlar artık normal akışta alt alta; ayrımı yalnız BOŞLUK kuruyor (.features gap).
+       ⚠️ Bölüm belirgin UZADI — bu sökümün kaçınılmaz bedeli, kullanıcıya bildirildi.
+       ⚠️ Deste geri istenirse tek tek geri koymak YETMEZ, yukarıdaki liste bir bütün. Çalışan hâli
+       git geçmişinde: commit 3149316 (krem opak deste). */ }
   /* ★ ÜST GÖLGE GERİ GÜÇLENDİRİLDİ (07-28 bug: "üzerine gelince şöyle bir bug yapıyor").
      Teşhis: üstteki kart alttakini metnin/görselin ORTASINDAN kesiyor; kesim yerinde derinlik ipucu
      olmayınca beyaz UI görseli yarım kalıp "serseri dikdörtgen" gibi duruyordu — bozukluk sanılıyor.
@@ -939,10 +942,6 @@
      ↑ ZEMİN: kum #f4ede4. Bir tur beyaza çevrildi ("arkaplan renkleri olmasın"), aynı gün geri geldi.
      ⚠️ Tam saydam hiçbir zaman olamaz: deste yığıldığı için kartlar birbirinin içinden görünür,
      `opacity` denemesinde yakalanan metin sızması geri gelir (üç başlık iç içe). */
-  .fblock:nth-of-type(1){ top:var(--deck-top); }
-  .fblock:nth-of-type(2){ top:calc(var(--deck-top) + 18px); }
-  .fblock:nth-of-type(3){ top:calc(var(--deck-top) + 36px); }
-  .fblock:nth-of-type(4){ top:calc(var(--deck-top) + 54px); }
 
   @supports (animation-timeline: view()){
     /* ⚠️ Zaman çizelgesi reduce-motion kapısının DIŞINDA tanımlı: kart derinliği reduce'ta kapalı ama
@@ -969,21 +968,8 @@
     @media(max-width:820px){ .fb-obj{ animation:none; } } /* mobilde obje akışta (static) — taban
       transform yok, animasyon uygulanırsa yerinden fırlar */
 
-    @media (prefers-reduced-motion: no-preference){
-      .fblock{ animation:fbDepth linear both; animation-timeline:--feat; }
-      /* Her kart bölümün `cover` ilerlemesinin KENDİ DİLİMİNDE küçülüyor: 1. kart erken, 4. kart hiç
-         (sonuncu yığının tepesinde kalmalı). Dilimler bilerek ÜST ÜSTE biniyor (%18-40, %34-56, %50-72)
-         — keskin sınır olsaydı kart bir anda "sıçrayarak" küçülürdü. */
-      .fblock:nth-of-type(1){ animation-range:cover 18% cover 40%; }
-      .fblock:nth-of-type(2){ animation-range:cover 34% cover 56%; }
-      .fblock:nth-of-type(3){ animation-range:cover 50% cover 72%; }
-      .fblock:nth-of-type(4){ animation:none; } /* destenin tepesi — küçülmez */
-      @keyframes fbDepth{ to{ transform:scale(.92) translateY(-8px); filter:brightness(.955); } }
-      /* ⚠️ OPACITY KULLANILMAZ — denendi ve BOZDU: kart saydamlaşınca altındaki kartların metni
-         üstünden okunuyordu, üç başlık iç içe geçmiş görünüyordu (karede yakalandı). Yığılan destede
-         geri çekilen kart OPAK kalmalı; derinliği ölçek + hafif karartma taşır (gölgeye düşme hissi).
-         brightness(.955) kartın kendi kum tonunu bir tık koyultuyor, saydamlık yok. */
-    }
+    /* ⚠️ fbDepth DERİNLİK ANİMASYONU 07-31'de SİLİNDİ — kartlar yığılmayı bıraktı, geri çekilecek
+       bir kart kalmadı. `.fb-obj` süzülmesi (yukarıda) DURUYOR, view-timeline onun için gerekli. */
   }
   /* ★ KART YÜZEYİ KOYULAŞTIRILDI (07-28, kullanıcı "şunların tasarımı değil ya, KART tasarımı" —
      objeleri değil kartı kastediyordu). Teşhis: kart `#fdfbf8`, sayfa `#fff` → aralarında 2 birim fark;
