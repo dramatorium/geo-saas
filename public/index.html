@@ -904,7 +904,19 @@
      yapışık duruyor, sonra sarmalayıcı kadrajdan çıkarken derinlik animasyonu devreye giriyor. */
   .fblock{ display:flex; align-items:center; gap:clamp(28px,5vw,72px);
     border-radius:clamp(18px,2vw,26px); padding:clamp(32px,4.8vw,68px);
-    background:#eef0f4; border:1px solid rgba(40,50,70,.10);
+    /* ★★ 07-31 "şu kartların arkaplanı olmasın" — ama ZEMİN SİLİNEMEZ, OPAK KALMAK ZORUNDA.
+       Ölçüldü: kartlar 448px yüksekliğinde ve birbirini 370-430px örtüyor (yani %83-96). Bu bir
+       YAPIŞKAN DESTE — zemin dekorasyon değil, alttaki kartı ÖRTEN şey. Şeffaf denendi (geçici
+       stille tarayıcıda), üç kartın metni üst üste bindi, okunmaz oldu.
+       ÇÖZÜM: zemin sayfanın kremiyle AYNI (#f9f5ee) → gözle "arka plan yok" gibi durur, renk
+       bloğu gider, ama opaklık korunduğu için deste çalışmaya devam eder.
+       ⚠️ background:transparent YAZMA. Gerçekten şeffaf isteniyorsa position:sticky ve yığılma da
+       sökülmeli — o zaman sayfa belirgin uzar ve efekt tamamen gider (kullanıcıya soruldu, bu
+       seçenek ELENDİ).
+       ⚠️ KENARLIK KALDIRILDI: rgba(40,50,70,.10) soğuk mavi bir çizgiydi; krem-üstüne-krem kartta
+       tek görünen şey o çizgi olurdu ve "zeminsiz" görüntüyü bozardı. Kesim kenarını artık yalnız
+       ÜST GÖLGE okutuyor — 07-28'de zaten tam bu iş için güçlendirilmişti (aşağıdaki nota bak). */
+    background:#f9f5ee;
     position:sticky; transform-origin:50% 0%;
     box-shadow:0 -22px 34px -26px rgba(64,38,20,.42), 0 -1px 0 rgba(64,38,20,.07); }
   /* ★ ÜST GÖLGE GERİ GÜÇLENDİRİLDİ (07-28 bug: "üzerine gelince şöyle bir bug yapıyor").
@@ -1075,10 +1087,15 @@
      dikdörtgen çıkardı — eski hap değil, bozuk bir şey. Bunun yerine etiketin YAZI rengi ailenin
      tonuna çekildi: mono satır düzeni korunuyor, renk geri geliyor. Hap tümüyle geri istenirse
      padding+border-radius da eklenmeli, yalnız background yetmez. */
-  .fb-blue { background:#e8f1fb; } .fb-blue  .fb-tag{ color:#2f6cb0; } .fb-blue  h3 b{ color:#3f86d6; }
-  .fb-lav  { background:#efe9fa; } .fb-lav   .fb-tag{ color:#6b4fb0; } .fb-lav   h3 b{ color:#8a5cf0; }
-  .fb-coral{ background:#fbeee6; } .fb-coral .fb-tag{ color:#c05f38; } .fb-coral h3 b{ color:#e8663a; }
-  .fb-green{ background:#e8f4ea; } .fb-green .fb-tag{ color:#3f8a54; } .fb-green h3 b{ color:#4aa863; }
+  /* ⚠️ ZEMİNLER 07-31'de KALDIRILDI ("şu kartların arkaplanı olmasın"), RENK TİPOGRAFİDE YAŞIYOR.
+     Yani kartların kimliği artık pastel blok değil, etiketin ve başlık vurgusunun rengi. Zeminleri
+     geri koymak isteyen olursa eski değerler: fb-blue #e8f1fb · fb-lav #efe9fa · fb-coral #fbeee6 ·
+     fb-green #e8f4ea (07-29'da tek griye indirilmiş, 07-31 sabahı geri getirilmiş, aynı gün
+     kaldırılmıştı — üç turluk geçmiş, bir daha sorulursa buradan bak). */
+  .fb-blue  .fb-tag{ color:#2f6cb0; } .fb-blue  h3 b{ color:#3f86d6; }
+  .fb-lav   .fb-tag{ color:#6b4fb0; } .fb-lav   h3 b{ color:#8a5cf0; }
+  .fb-coral .fb-tag{ color:#c05f38; } .fb-coral h3 b{ color:#e8663a; }
+  .fb-green .fb-tag{ color:#3f8a54; } .fb-green h3 b{ color:#4aa863; }
 
   .fb-copy p{ font-family:'Plus Jakarta Sans',-apple-system,sans-serif; font-size:16.5px;
     line-height:1.6; color:#6b5b4c; margin:16px 0 0; max-width:46ch; }
