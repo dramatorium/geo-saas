@@ -6961,6 +6961,18 @@ async function wireOverviewData(){
   if(_ev) _ev.style.display='none';
   if(_sk) _sk.style.display='';
   const _ie=byId('insErr'); if(_ie) _ie.remove(); // tenant-switch/retry'da bayat banner kalmasın
+  // ★ 08-01 — "Tekrar dene" ONARIMI. Aşağıdaki hata ve boş dalları başlık altını gizliyor
+  // (ovSubFull · ovSubEmpty · tenantBtn · .greet-actions). "Tekrar dene" bu fonksiyonu BAŞTAN
+  // çağırdığı için, gizlenenler burada geri açılmazsa BAŞARILI bir tekrar denemeden sonra
+  // kullanıcı verisini görür ama alt başlık, tenant seçicisi ve BÜTÜN aksiyon butonları
+  // (Haftalık/Aylık · Dışa Aktar · Yeni Tarama) kalıcı olarak kaybolurdu — sayfayı
+  // yenilemekten başka çare yoktu. (Tarayıcıda yeniden üretildi; test/overview-retry-restore.)
+  // Dosyanın kendi deseni bu: gizleyen her dal, sonraki turda buradan geri açılır.
+  // display='' / hidden=false satır-içi geçersiz kılmayı SİLER → şablon+CSS varsayılanına döner.
+  const _sf0=byId('ovSubFull');  if(_sf0) _sf0.hidden=false;
+  const _se0=byId('ovSubEmpty'); if(_se0) _se0.hidden=true;  // şablon varsayılanı zaten hidden
+  const _tb0=byId('tenantBtn');  if(_tb0) _tb0.style.display='';
+  const _ga0=root.querySelector('.greet-actions'); if(_ga0) _ga0.style.display='';
   let tenants=[], me=null, portfolioFailed=false;
   // portfolio + me paralel (ardışık await yükleme penceresini uzatıyordu)
   const [_rp, _rm] = await Promise.all([

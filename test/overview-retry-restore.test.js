@@ -11,9 +11,10 @@
  * kartı, vaka kartı ve SoV kartı hep "gizle → sonraki turda `display=''` ile geri aç"
  * deseniyle yazılmış. Hata dalı bu deseni izlemiyor.
  *
- * ⚠️ ŞU AN AÇIK BİR HATA VAR (2026-08-01, `9cbc590` ile geldi) — aşağıda KNOWN_UNRESTORED
- * içinde adıyla duruyor, gizlenmiyor. Otomatik vardiya `public/app.js`'e dokunamıyor
- * (anayasadaki geçici kilit), o yüzden düzeltilmedi; günlükte KARAR BEKLİYOR.
+ * ✅ DÜZELTİLDİ (2026-08-01, ana oturum). Hata `9cbc590` ile gelmişti; otomatik vardiya
+ * `public/app.js`'e dokunamadığı için (geçici kilit) yalnız RAPORLAMIŞTI. Kilit direktörün
+ * oturumunda kalktı, düzeltme `wireOverviewData` prologuna uygulandı ve KNOWN_UNRESTORED
+ * boşaltıldı. Bu test artık açık hatayı belgelemiyor — REGRESYONU BEKLİYOR.
  *
  * ★ TARAYICIDA YENİDEN ÜRETİLDİ (kod okuması değil, ÇALIŞTIRILDI):
  *   Kurulum: `public/` statik servis · `localStorage.geo_token` sahte · `window.fetch`
@@ -31,12 +32,11 @@
  *   Yani kullanıcı panelini ve verisini görüyor ama tenant seçicisi ve TEK BİR aksiyon
  *   butonu bile yok. Ekran görüntüsüyle de doğrulandı.
  *
- * DÜZELTME (fonksiyonun başına, view sıfırlamalarının yanına):
+ * UYGULANAN DÜZELTME (fonksiyonun başına, view sıfırlamalarının yanına):
  *     const _sf0=byId('ovSubFull');  if(_sf0) _sf0.hidden=false;
  *     const _se0=byId('ovSubEmpty'); if(_se0) _se0.hidden=true;
  *     const _tb0=byId('tenantBtn');  if(_tb0) _tb0.style.display='';
  *     const _ga0=root.querySelector('.greet-actions'); if(_ga0) _ga0.style.display='';
- * Uygulanınca KNOWN_UNRESTORED boşaltılmalı — aşağıdaki çürüme nöbetçisi bunu hatırlatır.
  */
 
 import { test } from 'node:test';
@@ -122,12 +122,15 @@ function restoredTargets(src) {
 const HIDDEN_BY_DEFAULT = new Set(['#ovSubEmpty']);
 
 /**
- * ⚠️ AÇIK HATA — düzeltilince bu küme BOŞALTILMALI (çürüme nöbetçisi hatırlatır).
- * Şablonda GÖRÜNÜR başlayıp hata turunda gizlenen ve bir daha geri açılmayanlar:
- * `<span id="ovSubFull">` · `<div class="tenant" id="tenantBtn">` · `<div class="greet-actions">`
- * — üçünde de `hidden` yok, yani varsayılanları görünür.
+ * Bilinen-ve-kabul-edilen istisnalar. ✅ 2026-08-01: BOŞ — hata düzeltildi.
+ *
+ * Buraya bir hedef EKLEMEK, "bu öge gizleniyor ama geri açılmıyor ve bunu biliyoruz"
+ * demektir; yani aşağıdaki asıl testi o hedef için susturur. Kalıcı çözüm değil, son çare:
+ * eklersen NEDENİNİ ve kaldırma koşulunu yaz. Çürüme nöbetçisi (3. test) burada duran bir
+ * kayıt geçersizleştiği anda kırılır, böylece liste sessizce eskiyip gerçek bir regresyonu
+ * maskeleyemez.
  */
-const KNOWN_UNRESTORED = new Set(['#ovSubFull', '#tenantBtn', '.greet-actions']);
+const KNOWN_UNRESTORED = new Set([]);
 
 const BODY = overviewBody();
 const ERR = errorBranch(BODY);
