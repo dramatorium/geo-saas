@@ -1845,7 +1845,7 @@ function legalSec(title, html) {
 
 function renderKvkk() {
   legalShell('KVKK Aydınlatma Metni', 'Haziran 2026', [
-    legalSec('1. Veri Sorumlusu', `<p>6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca veri sorumlusu: <b>OgreWeb</b> (<b>Okami</b> hizmetinin işletmecisi), adres: <b>[OgreWeb kayıtlı adresi — eklenecek]</b>, VKN: <b>[vergi kimlik no — eklenecek]</b>. İletişim: <b>info@okamihub.com</b>.</p>`),
+    legalSec('1. Veri Sorumlusu', `<p>6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca veri sorumlusu: <b>Okami</b>, adres: <b>[kayıtlı adres — eklenecek]</b>, VKN: <b>[vergi kimlik no — eklenecek]</b>. İletişim: <b>info@okamihub.com</b>.</p>`),
     legalSec('2. İşlenen Kişisel Veriler', `<p>Kimlik/işletme bilgisi (ad, işletme adı), iletişim verisi (e-posta), hesap güvenliği (parola yalnızca geri döndürülemez özet/hash olarak), hedef site verileri (URL, sektör, şehir, kamuya açık site içeriği), kullanım ve işlem kayıtları, manuel ödeme/tahsilat kayıtları.</p>`),
     legalSec('3. İşleme Amaçları', `<p>Hesabın oluşturulması ve yönetimi; hizmetin sunulması (AI görünürlük analizi, içerik önerileri); bilgilendirme ve iletişim; faturalama ve tahsilat takibi; güvenlik ve kötüye kullanımın önlenmesi; yasal yükümlülüklerin yerine getirilmesi.</p>`),
     legalSec('4. Hukuki Sebepler (KVKK md. 5)', `<p>Sözleşmenin kurulması/ifası; veri sorumlusunun meşru menfaati; bir hakkın tesisi ve korunması; hukuki yükümlülük; gereken hâllerde açık rızanız.</p>`),
@@ -1858,7 +1858,7 @@ function renderKvkk() {
 
 function renderTerms() {
   legalShell('Kullanım Şartları', 'Haziran 2026', [
-    legalSec('1. Taraflar ve Kabul', `<p>Bu şartlar, <b>Okami</b> hizmetini işleten <b>OgreWeb</b> ("Hizmet Sağlayıcı") ile hizmeti kullanan siz ("Kullanıcı") arasındadır. Hesap oluşturarak bu şartları kabul etmiş olursunuz.</p>`),
+    legalSec('1. Taraflar ve Kabul', `<p>Bu şartlar, <b>Okami</b> ("Hizmet Sağlayıcı") ile hizmeti kullanan siz ("Kullanıcı") arasındadır. Hesap oluşturarak bu şartları kabul etmiş olursunuz.</p>`),
     legalSec('2. Hizmet Tanımı', `<p>Okami, işletmenizin yapay zekâ motorlarındaki görünürlüğünü ölçen, JSON-LD/llms.txt gibi varlıklar üreten ve içerik önerileri sunan bir yazılım hizmetidir.</p>`),
     legalSec('3. Hesap ve Güvenlik', `<p>Doğru ve güncel bilgi vermekle ve hesap/parola güvenliğinizden yükümlüsünüz. Hesabınız altındaki etkinliklerden siz sorumlusunuz.</p>`),
     legalSec('4. Kabul Edilebilir Kullanım', `<p>Yalnızca sahibi olduğunuz veya analiz için yetkili olduğunuz siteleri tarayın. Hizmeti yasa dışı amaçlarla, başkalarının haklarını ihlal edecek veya sistemi kötüye kullanacak şekilde kullanmak yasaktır.</p>`),
@@ -1866,7 +1866,7 @@ function renderTerms() {
     legalSec('6. Sorumluluk Reddi', `<p>Yapay zekâ motorlarındaki görünürlük; site otoritesi, harici bağlantılar, yorumlar gibi bu hizmetin tek başına kontrol edemediği birçok etkene bağlıdır. Bu nedenle belirli bir sıralama, atıf veya sonuç <b>garanti edilmez</b>. Hizmet "olduğu gibi" sunulur; dolaylı zararlardan Hizmet Sağlayıcı sorumlu tutulamaz.</p>`),
     legalSec('7. Fikri Mülkiyet', `<p>Yazılım ve markalar Hizmet Sağlayıcıya aittir. Sizin sağladığınız içerik ve siteniz size aittir; hizmeti sunmak için gereken sınırlı işleme hakkını bize vermiş olursunuz.</p>`),
     legalSec('8. Askıya Alma ve Fesih', `<p>Şartların ihlali hâlinde hesabınız askıya alınabilir veya kapatılabilir. Dilediğiniz zaman hesabınızı kapatma talebinde bulunabilirsiniz.</p>`),
-    legalSec('9. Uygulanacak Hukuk ve Yetki', `<p>Bu şartlar Türkiye Cumhuriyeti hukukuna tabidir. Uyuşmazlıklarda <b>OgreWeb'in kayıtlı merkezinin bulunduğu yer</b> mahkemeleri ve icra daireleri yetkilidir.</p>`),
+    legalSec('9. Uygulanacak Hukuk ve Yetki', `<p>Bu şartlar Türkiye Cumhuriyeti hukukuna tabidir. Uyuşmazlıklarda <b>Okami'nin kayıtlı merkezinin bulunduğu yer</b> mahkemeleri ve icra daireleri yetkilidir.</p>`),
     legalSec('10. İletişim', `<p>Sorularınız için: <b>info@okamihub.com</b>.</p>`),
   ].join(''));
 }
@@ -6953,12 +6953,13 @@ async function wireOverviewData(){
   ]);
   tenants = (_rp && _rp.tenants) || [];
   me = _rm;
-  // API hatası ≠ "hiç siten yok": portföy çekilemediyse hata ekranı + tekrar dene.
-  if (portfolioFailed){
-    if(_sk) _sk.style.display='none';
-    if(_ev){ _ev.style.display=''; const rb=byId('errRetry'); if(rb) rb.onclick=function(){ wireOverviewData(); }; }
-    return;
-  }
+  // ★ 08-01 — KULLANICI kimliği TENANT verisinden bağımsız (/api/auth/me ayrı çağrı),
+  // o yüzden portfolioFailed erken-dönüşünün ÜSTÜNE alındı. Eskiden altındaydı ve hata
+  // ekranında başlık alanı İSKELET PLACEHOLDER'larıyla kalıyordu:
+  //   · şablonun SABİT "Tekrar hoş geldin, Kadirhan 👋" metni ekranda kalıyordu →
+  //     BAŞKA bir kullanıcı hata durumunda onun adıyla selamlanıyordu;
+  //   · profil çipi "—", tenant hapı "—";
+  //   · "Son 30 günde — için AI görünürlük özeti" gibi yarım cümleler.
   const fname = String((me && ((me.user && me.user.name) || me.name)) || '').trim().split(/\s+/)[0] || '';
   const h1 = root.querySelector('.greet h1');
   if (h1) h1.textContent = fname ? ('Tekrar hoş geldin, ' + fname + ' 👋') : 'Tekrar hoş geldin 👋';
@@ -6967,6 +6968,19 @@ async function wireOverviewData(){
   const who = byId('topWho');
   if (who){ who.innerHTML = '<b>'+esc(u.name||u.email||'Hesap')+'</b><span>'+esc((u.workspace&&u.workspace.plan)||'')+'</span>'; }  // 07-27 kullanici: cipte ROL (ADMIN/USER) gosterilmiyor, yalniz plan
   const avEl = root.querySelector('#profileBtn .av'); if (avEl){ if(u.avatarUrl){ avEl.textContent=''; avEl.style.backgroundImage='url("'+String(u.avatarUrl).replace(/["')]/g,'')+'")'; avEl.style.backgroundSize='cover'; avEl.style.backgroundPosition='center'; } else { avEl.style.backgroundImage=''; avEl.textContent = String(u.name||u.email||'?').trim().slice(0,2).toUpperCase(); } }
+
+  // API hatası ≠ "hiç siten yok": portföy çekilemediyse hata ekranı + tekrar dene.
+  if (portfolioFailed){
+    if(_sk) _sk.style.display='none';
+    // TENANT'a bağlı ne varsa gizle: veri yokken "—" gösteren yarım cümle/kontrol bırakma.
+    // (Dönem seçici, Dışa Aktar ve Yeni Tarama da tenant olmadan zaten çalışmaz.)
+    const sf=byId('ovSubFull'); if(sf) sf.hidden=true;
+    const se=byId('ovSubEmpty'); if(se) se.hidden=true;
+    const tb=byId('tenantBtn'); if(tb) tb.style.display='none';
+    const ga=root.querySelector('.greet-actions'); if(ga) ga.style.display='none';
+    if(_ev){ _ev.style.display=''; const rb=byId('errRetry'); if(rb) rb.onclick=function(){ wireOverviewData(); }; }
+    return;
+  }
   const esb=byId('emptyStart'); if(esb) esb.onclick=function(){ renderAddTenant(); };
   const pnt=byId('pfNewTenant'); if(pnt) pnt.onclick=function(){ renderAddTenant(); };
   if (!tenants.length){

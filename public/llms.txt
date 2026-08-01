@@ -1,6 +1,6 @@
 # Okami
 
-> Okami, Türkiye pazarı için geliştirilen bir GEO (Generative Engine Optimization / Üretken Motor Optimizasyonu) platformudur. Bir markanın ChatGPT, Gemini, Perplexity, Claude, Grok ve Google AI Overviews gibi yapay zekâ motorlarının ürettiği cevaplarda ne sıklıkla alıntılandığını ölçer; eksik yapısal sinyalleri (JSON-LD, llms.txt) üretip siteye sunucu tarafında basar; sonra aynı ölçümü tekrarlayarak değişimi kanıtlar. Geliştirici: OgreWeb (Türkiye). Web: https://www.okamihub.com/
+> Okami, Türkiye pazarı için geliştirilen bir GEO (Generative Engine Optimization / Üretken Motor Optimizasyonu) platformudur. Bir markanın ChatGPT, Gemini, Perplexity, Claude, Grok ve Google AI Overviews gibi yapay zekâ motorlarının ürettiği cevaplarda ne sıklıkla alıntılandığını ölçer; eksik yapısal sinyalleri (JSON-LD, llms.txt) üretip siteye sunucu tarafında basar; sonra aynı ölçümü tekrarlayarak değişimi kanıtlar. Geliştirici: Okami (Türkiye). Web: https://www.okamihub.com/
 
 Okami'nin farkı ölçmekle yetinmemesidir: ölçer, düzeltir, **deploy eder** ve önce/sonra karşılaştırmasıyla kanıtlar. Skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şey "kanıt" diye sunulmaz.
 
@@ -53,7 +53,7 @@ Taahhüt yoktur; abonelik panelden istenildiği zaman iptal edilebilir.
 - **Sonuçları ne kadar sürede görürüm?** İlk görünürlük skoru yaklaşık 2 dakikada. Yapısal iyileştirmelerin etkisi, motorlar siteyi yeniden taradıkça (genelde günler içinde) önce/sonra ölçümüyle doğrulanır.
 - **Mevcut SEO çalışmamın yerine mi geçiyor?** Hayır. Okami sıralamayı değiştirmez; AI motorlarının markayı anlayıp alıntılayabilmesi için gereken yapısal sinyalleri üretir. SEO ajansıyla birlikte çalışır.
 - **Sitemin neyini tarıyorsunuz?** Yalnızca herkese açık URL'leri — bir ziyaretçinin de görebileceği sayfaları. Yönetim paneli, müşteri verileri ve giriş gerektiren alanlar taranmaz.
-- **KVKK uyumlu musunuz?** Evet. Veri sorumlusu, Okami hizmetini işleten OgreWeb'dir.
+- **KVKK uyumlu musunuz?** Evet. Veri sorumlusu Okami'dir.
 
 ## Ajanlar için
 
@@ -72,4 +72,4 @@ Taahhüt yoktur; abonelik panelden istenildiği zaman iptal edilebilir.
 
 - E-posta: info@okamihub.com
 - Web: https://www.okamihub.com/
-- Şirket: OgreWeb (Türkiye)
+- Şirket: Okami (Türkiye)

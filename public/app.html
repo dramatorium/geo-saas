@@ -1560,7 +1560,12 @@
     --shadow:0 1px 2px rgba(16,19,26,.04), 0 14px 34px rgba(16,19,26,.07);
     --shadow-sm:0 1px 2px rgba(16,19,26,.05), 0 6px 16px rgba(16,19,26,.05);
     --r-card:20px; --r-btn:12px; --r-pill:999px;
-    --maxw:1240px;
+    /* ★ 08-01: 1240px idi → geniş ekranda panel dar bir orta şeride sıkışıyordu
+   (1800-2000px'lik ekranda iki yanda ~300-380px ölü alan; kullanıcı "4'e 3
+   gözüküyor" dedi). 1600px hem ölü alanı yarıya indiriyor hem de ultra-geniş
+   ekranda 2 kolonlu düzenin okunmaz derecede gerilmesini önlüyor (tavan hâlâ var,
+   sadece doğru yerde). Bu token 9 yerde kullanılıyor → tek değişiklik her yeri hizalar. */
+--maxw:1600px;
   }
   html[data-theme="dark"] .okp{
     --page:#0b0e16; --card:#121622; --ink:#eef1f8; --sub:#9aa3b5;
@@ -1675,7 +1680,11 @@
   .okp .seeall:hover{ text-decoration:underline; }
 
   /* KPI */
-  .okp .kpis{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  /* ★ 08-01: gap 16px idi ama .cols ve .col 20px kullanıyor → aynı görsel seviyede
+     İKİ FARKLI oluk vardı ve göz bunu hizasızlık olarak okuyordu (ölçüldü: KPI'lar
+     arası 19px, sağ kolona geçerken 24px). Panelin taban birimi zaten 20 (kart
+     dolgusu 20, --r-card 20, kolon oluğu 20) → 16 tek başına aykırıydı. */
+  .okp .kpis{ display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
   .okp .kpi{ background:var(--card); border:1px solid var(--hair); border-radius:var(--r-card); box-shadow:var(--shadow); padding:18px; position:relative; overflow:hidden; }
   .okp .kpi .top{ display:flex; align-items:center; justify-content:space-between; }
   .okp .kpi .lbl{ font-size:11.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--sub); }
@@ -2319,7 +2328,7 @@
               <span style="font-weight:700;letter-spacing:-.01em;font-size:16px;">Okami</span>
             </div>
             <p style="margin-top:14px;color:var(--sub);font-size:14px;line-height:1.65;">İşletmeni yapay zekâ motorlarında görünür kıl — yapısal sinyalleri kur, AI atıf oranını ölç, sonucu dürüstçe kanıtla.</p>
-            <p style="margin-top:12px;color:var(--sub);font-size:12px;">Okami, OgreWeb tarafından işletilir · Türkiye'de geliştirildi</p>
+            <p style="margin-top:12px;color:var(--sub);font-size:12px;">Okami · Türkiye'de geliştirildi</p>
           </div>
           <div>
             <div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--sub);font-weight:600;">Panel</div>

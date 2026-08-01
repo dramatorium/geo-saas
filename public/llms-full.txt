@@ -1,6 +1,6 @@
-# GEO SaaS — Tam Bağlam (llms-full.txt)
+# Okami — Tam Bağlam (llms-full.txt)
 
-> GEO SaaS, işletmeleri yapay zekâ motorlarının (ChatGPT, Gemini, Perplexity, Copilot, Google AI Overviews, Grok) cevaplarında görünür kılan bir GEO (Generative Engine Optimization) platformudur. Türkiye'de OgreWeb tarafından geliştirilir ve işletilir.
+> Okami, işletmeleri yapay zekâ motorlarının (ChatGPT, Gemini, Perplexity, Claude, Grok, Google AI Overviews) cevaplarında görünür kılan bir GEO (Generative Engine Optimization) platformudur. Türkiye'de geliştirilir ve işletilir.
 
 ## Ne yapar (döngü: Teşhis → Düzelt → Deploy → Kanıtla)
 - **Ölç:** İşletmenin gerçek AI cevaplarında alıntılanıp alıntılanmadığını ölçer (çok-motor).
@@ -32,3 +32,4 @@ Uydurma içerik üretmez; yalnız sitenin gerçek verisinden grounded yapısal v
 ## İletişim
 - E-posta: info@okamihub.com
 - Web: https://www.okamihub.com/
+- Şirket: Okami (Türkiye)
