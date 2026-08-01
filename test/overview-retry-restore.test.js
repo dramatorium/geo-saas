@@ -15,6 +15,22 @@
  * içinde adıyla duruyor, gizlenmiyor. Otomatik vardiya `public/app.js`'e dokunamıyor
  * (anayasadaki geçici kilit), o yüzden düzeltilmedi; günlükte KARAR BEKLİYOR.
  *
+ * ★ TARAYICIDA YENİDEN ÜRETİLDİ (kod okuması değil, ÇALIŞTIRILDI):
+ *   Kurulum: `public/` statik servis · `localStorage.geo_token` sahte · `window.fetch`
+ *   taklit → `/api/dashboard/portfolio` 500, `/api/auth/me` 200 · `/dashboard`'a git.
+ *
+ *   Aşama 1 (portföy BAŞARISIZ):
+ *     #errorView görünür · #ovSubFull GİZLİ · #tenantBtn GİZLİ · .greet-actions GİZLİ
+ *   Aşama 2 (fetch DÜZELTİLDİ → #errRetry tıklandı → portföy BAŞARILI):
+ *     #errorView gizli ✓ · #fullView görünür ✓  (veri geldi, doğru)
+ *     #ovSubFull  → HÂLÂ GİZLİ  ✗
+ *     #tenantBtn  → HÂLÂ GİZLİ  ✗
+ *     .greet-actions → HÂLÂ GİZLİ ✗
+ *     görünen aksiyon butonu sayısı: 0
+ *
+ *   Yani kullanıcı panelini ve verisini görüyor ama tenant seçicisi ve TEK BİR aksiyon
+ *   butonu bile yok. Ekran görüntüsüyle de doğrulandı.
+ *
  * DÜZELTME (fonksiyonun başına, view sıfırlamalarının yanına):
  *     const _sf0=byId('ovSubFull');  if(_sf0) _sf0.hidden=false;
  *     const _se0=byId('ovSubEmpty'); if(_se0) _se0.hidden=true;
