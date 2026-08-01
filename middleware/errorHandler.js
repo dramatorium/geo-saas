@@ -78,6 +78,32 @@ function buildTrace(err) {
   return trace;
 }
 
+export const GENERIC_SERVER_MESSAGE = 'Beklenmeyen bir sunucu hatası oluştu.';
+
+/**
+ * İstemciye dönecek mesajı seçer.
+ *
+ * ⚠️ NEDEN: buildTrace prod'da stack'i gizliyordu ama `message` HAM dönüyordu —
+ * oysa iç ayrıntıyı çoğunlukla stack değil MESAJ taşır: Prisma tablo/kolon adları
+ * ve kısıt isimleri, axios'un iç servis URL'leri ("connect ECONNREFUSED 10.0.0.5:6379"),
+ * dosya yolları. Yani "prod'da iç detay sızmasın" niyeti mesaj kapısından delinmişti.
+ *
+ * Kural:
+ *   - AppError (isOperational) → mesaj KASITLI kullanıcı metnidir, aynen döner.
+ *   - Operasyonel olmayan + 4xx → istemcinin kendi isteğiyle ilgili (ör. bozuk JSON
+ *     gövdesi için body-parser'ın SyntaxError'ı); sunucu içi bilgi taşımaz, korunur.
+ *   - Operasyonel olmayan + 5xx → prod'da GENEL mesaj; geliştirmede gerçeği görürsün.
+ *
+ * Sunucu tarafı kaybolmaz: gerçek mesaj aşağıda console.error ile loglanır ve
+ * Sentry'ye tam hata nesnesiyle gider.
+ */
+export function clientMessage(err, statusCode, nodeEnv = env.NODE_ENV) {
+  if (err?.isOperational && err.message) return err.message;
+  if (statusCode < 500) return err?.message || GENERIC_SERVER_MESSAGE;
+  if (nodeEnv !== 'production') return err?.message || GENERIC_SERVER_MESSAGE;
+  return GENERIC_SERVER_MESSAGE;
+}
+
 /**
  * Global error-handling middleware. Must be registered LAST in the stack.
  * Express identifies it by its four-argument signature.
@@ -88,6 +114,7 @@ export function errorHandler(err, req, res, next) {
     ? err.statusCode
     : 500;
 
+  // Loglanan ve Sentry'ye giden mesaj HER ZAMAN gerçek olanıdır (aşağıda).
   const message = err.message || 'Internal Server Error';
 
   /* eslint-disable no-console */
@@ -102,7 +129,7 @@ export function errorHandler(err, req, res, next) {
 
   const payload = {
     error: true,
-    message,
+    message: clientMessage(err, statusCode),
     trace: buildTrace(err),
   };
 
