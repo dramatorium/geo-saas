@@ -7167,31 +7167,64 @@ async function wireOverviewData(){
     }
   } else if (sovCard){ sovCard.style.display='none'; }
   const citeB = byId('citeBody'); if (citeB){ const c=citeB.closest('.card'); if(c) c.style.display='none'; }
+  // ── Ekran bağlayıcıları. HER BİRİ BAĞIMSIZ İZOLE.
+  //
+  // ⚠️ NEDEN: bu 12 çağrı eskiden korumasız, arka arkaya yapılıyordu ve iskeleti kapatan
+  // REVEAL satırı hepsinin başarılı bitmesine bağlıydı. Tek bir bind fırlatınca REVEAL'e
+  // HİÇ ULAŞILAMIYOR → panel SONSUZA KADAR iskelette kalıyor: kullanıcı yalnız gri kutular
+  // görüyor, ne veri ne hata mesajı var, sayfayı yenilemek de çözmüyor. (2026-08-01'de
+  // canlıda bu haliyle gözlendi.) Bir ekranın bozuk verisi TÜM paneli karartmamalı.
+  //
+  // Aynı ilke edge worker'da da uygulandı (bkz. workers/geo-inject-worker.js): bizim
+  // eklediğimiz hiçbir şey kullanıcının gördüğü şeyi komple düşürmesin.
+  //
+  // Hata YUTULMUYOR: konsola tam hata nesnesiyle yazılır ve aşağıda görünür banner çıkar.
+  // async bind'lerde (bindSeo/bindBilling/bindAdmin) fırlatma reddedilmiş promise'e döner —
+  // REVEAL'i zaten bloklamaz, ama sessiz kalmasın diye onlar da yakalanıp loglanır.
+  const _bindFails = [];
+  const _bind = function(name, fn){
+    try {
+      const r = fn();
+      if (r && typeof r.catch === 'function') r.catch(function(err){ console.error('[panel] bind hatası (async): '+name, err); });
+    } catch (err) {
+      _bindFails.push(name);
+      console.error('[panel] bind hatası: '+name, err);
+    }
+  };
   // ── per-engine motor (gerçek veri: ins.engines) — overview bar listesi + visibility eng-grid
-  bindEngineMotors(root, ins && Array.isArray(ins.engines) ? ins.engines : []);
+  _bind('engineMotors', function(){ bindEngineMotors(root, ins && Array.isArray(ins.engines) ? ins.engines : []); });
   // ── Görünürlük ekranı alt-sekmeleri (gerçek veri: ins.coaching.* + AI trafik uçları — yukarıda paralel çekildi)
-  bindVisibility(root, ins, traf, crawl);
+  _bind('visibility', function(){ bindVisibility(root, ins, traf, crawl); });
   _lastIns = ins; _lastTid = tid; // dönem-toggle için sakla
   // ── Aksiyonlar + Rakipler + Portföy ekranları (gerçek veri: ins.coaching / ins.competitors / tenants)
-  bindActions(root, ins);
-  bindCompetitors(root, ins);
-  bindPortfolio(root, tenants);
+  _bind('actions',     function(){ bindActions(root, ins); });
+  _bind('competitors', function(){ bindCompetitors(root, ins); });
+  _bind('portfolio',   function(){ bindPortfolio(root, tenants); });
   // ── SEO ekranı (ağır 5 uç → arka planda, overview'i bloklamaz)
-  bindSeo(root, tid);
+  _bind('seo',         function(){ return bindSeo(root, tid); });
   // ── İçerik ekranı (fırsatlar/taslaklar ins'ten; boost geçmişi ayrı uçtan)
-  bindContent(root, ins, tid);
+  _bind('content',     function(){ bindContent(root, ins, tid); });
   // ── Kurulum ekranı (gerçek edge-key API + bağlantı bilgileri; injector id ile)
-  bindSetup(root, primary);
+  _bind('setup',       function(){ bindSetup(root, primary); });
   // ── Profil + Ayarlar ekranları (gerçek /auth/me + change-password/2fa/delete/invite)
-  bindAccount(root, me);
+  _bind('account',     function(){ bindAccount(root, me); });
   // ── Faturalandırma ekranı (gerçek /billing/status + Iyzico checkout)
-  bindBilling(root);
+  _bind('billing',     function(){ return bindBilling(root); });
   // ── Aksiyon butonları (Dışa Aktar / GSC bağla) — gerçek uçlar
-  wirePanelActions(root, tid);
-  bindAdmin(root); // ADMIN ise admin ekranını veriyle doldurur (no-op değilse)
-  // ── REVEAL: tüm senkron bind'ler bitti → skeleton'ı kapat, gerçek veriyi göster.
+  _bind('panelActions',function(){ wirePanelActions(root, tid); });
+  _bind('admin',       function(){ return bindAdmin(root); }); // ADMIN ise admin ekranını veriyle doldurur
+  // ── REVEAL: bind'ler bitti (biri patlamış OLSA BİLE) → skeleton'ı kapat, gerçek veriyi göster.
   if(_sk) _sk.style.display='none';
   if(_fv) _fv.style.display='';
+  // Bind patladıysa SESSİZ KALMA: hangi ekranın bozulduğunu adıyla söyle.
+  if (_bindFails.length && _fv && !byId('bindErr')){
+    _fv.insertAdjacentHTML('afterbegin',
+      '<div id="bindErr" class="card" style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px">'
+      + '<span style="font-size:13px; color:var(--sub)"><b style="color:var(--ink)">Bazı bölümler yüklenemedi.</b> '
+      + esc(_bindFails.join(', ')) + ' — panelin geri kalanı çalışıyor. Ayrıntı için tarayıcı konsolu.</span>'
+      + '<button class="btn btn-ink" id="bindRetry" style="flex:none">Tekrar dene</button></div>');
+    const br=byId('bindRetry'); if(br) br.onclick=function(){ const b=byId('bindErr'); if(b) b.remove(); wireOverviewData(); };
+  }
   // insights çekilemedi (API hatası) → sessizce kart gizlemek yerine görünür banner + tekrar dene.
   if (insFailed && _fv && !byId('insErr')){
     _fv.insertAdjacentHTML('afterbegin',
