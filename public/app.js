@@ -245,6 +245,11 @@ function toast(msg, kind = 'info') {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.add('hidden'), 4000);
 }
+// Tema ikonları. Panelin ikon dili Feather (zil/profil ile birebir: 18px, stroke, currentColor);
+// ☀/☾ metin glifi 18px SVG'lerin yanında yabancı duruyordu. Eski kabuğun glif düğmesi olduğu gibi
+// çalışmaya devam eder — SVG isteyen düğme `data-theme-icon-svg` taşır, diğerleri textContent alır.
+const THEME_ICON_SUN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+const THEME_ICON_MOON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 function syncThemeControls(root = document) {
   const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
   root.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
@@ -252,7 +257,10 @@ function syncThemeControls(root = document) {
     btn.setAttribute('title', nextLabel);
     btn.setAttribute('aria-label', nextLabel);
     const icon = btn.querySelector('[data-theme-icon]');
-    if (icon) icon.textContent = theme === 'dark' ? '☀' : '☾';
+    if (!icon) return;
+    // İkon mevcut temayı değil, TIKLAYINCA GİDİLECEK temayı gösterir (etiketle aynı yön).
+    if (icon.hasAttribute('data-theme-icon-svg')) icon.innerHTML = theme === 'dark' ? THEME_ICON_SUN : THEME_ICON_MOON;
+    else icon.textContent = theme === 'dark' ? '☀' : '☾';
   });
 }
 function applyTheme(theme) {
@@ -5469,6 +5477,11 @@ function renderOverview(){
         <a href="#" data-screen="setup">Kurulum</a>
       </nav>
       <div class="top-right">
+        <!-- Tema anahtarı. Panelde HİÇ yoktu: tek data-theme-toggle düğmesi eski kabuktaydı
+             (<header id="topbar">) ve panel chrome(false) ile onu gizliyor → kullanıcı işletim
+             sisteminin temasına mahkûm kalıyordu. Etiket/ikon/tıklama işini var olan
+             bindThemeControls + syncThemeControls yürütür; burada yalnız kancalar duruyor. -->
+        <button class="iconbtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon data-theme-icon-svg></span></button>
         <div class="dd-wrap">
           <button class="iconbtn" id="bellBtn" title="Bildirimler"><span class="dot" style="display:none"></span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
@@ -6883,6 +6896,10 @@ function wireOverview(){
   if(pb&&pm){ pb.setAttribute('role','button'); pb.setAttribute('aria-haspopup','true'); pb.setAttribute('aria-expanded','false'); pb.addEventListener('click',e=>{ if(e.target.closest && e.target.closest('#pmenu')) return; e.stopPropagation(); pm.classList.toggle('open'); pb.setAttribute('aria-expanded', pm.classList.contains('open')?'true':'false'); }); document.addEventListener('click',()=>{ pm.classList.remove('open'); pb.setAttribute('aria-expanded','false'); }); }
   const bell=document.getElementById('bellBtn'), nDD=document.getElementById('notifDD');
   if(bell&&nDD){ bell.setAttribute('aria-haspopup','true'); bell.setAttribute('aria-expanded','false'); bell.addEventListener('click',function(e){ e.stopPropagation(); nDD.classList.toggle('open'); bell.setAttribute('aria-expanded', nDD.classList.contains('open')?'true':'false'); var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open'); }); document.addEventListener('click',function(){ nDD.classList.remove('open'); bell.setAttribute('aria-expanded','false'); }); }
+  // Tema anahtarı: panel markup'ı ÇALIŞMA ANINDA basıldığı için açılıştaki global
+  // bindThemeControls() (dosya sonu) bu düğmeyi göremez — panel render edilince tekrar bağla.
+  // İçeride dataset.themeBound koruması var, tekrar çağırmak zararsız.
+  bindThemeControls(view());
   const lo=document.getElementById('logoutLink');
   if(lo) lo.addEventListener('click',e=>{ e.preventDefault(); document.getElementById('logoutBtn')?.click(); });
   // Mobil hamburger → drawer aç/kapa (delegation drawer'ı kapatır; açan tek yol burası)
