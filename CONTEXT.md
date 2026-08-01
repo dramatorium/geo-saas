@@ -17,6 +17,36 @@ Multi-tenant, credit-metered, **autonomous** GEO (Generative Engine Optimization
 Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Worker (HTMLRewriter) · Python/FastAPI microservice · WordPress plugin (PHP).
 
 ## CURRENT PRODUCTION STATUS (2026-06-03)
+- **★★★ 2026-08-01 — SEO/GEO ALTYAPISI + KONTRAST GEÇİŞİ. Sitede daha önce HİÇ yoktu:**
+  `robots.txt`, `sitemap.xml`, meta description, canonical, OG/Twitter kartı, webmanifest, OG görseli.
+  **İronik boşluk kapandı:** `services/seo/robotsAudit.js` müşterilerin robots.txt'inde AI tarayıcı
+  engeli ararken Okami'nin kendi robots.txt'i YOKTU. Yeni dosya 19 AI tarayıcısını (GPTBot,
+  OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended…) açıkça izinli kılar; **adı geçen ajan `*`
+  grubunu miras almadığı için kurallar bilerek tekrarlanır** (tek `Allow: /` panel+API'yi de açardı).
+  - **JSON-LD grafiği** eklendi (Organization + WebSite + SoftwareApplication + 3 Offer + WebPage);
+    mevcut FAQPage bloğu ayrı kaldı. BreadcrumbList bilerek YOK — tek sayfada uydurma olurdu.
+  - **`llms.txt` yeniden yazıldı**: hâlâ "GEO SaaS" diyordu (marka Okami'ye geçmişti). Fiyatlar artık
+    `config/plans.js`'ten doğrulanmış (PRO ₺2.990 / Ajans ₺9.990). **ÇÖZÜLEN ÇELİŞKİ:** llms.txt
+    "Copilot" derken sss.html JSON-LD "Claude" diyordu — AI motorlarının okuduğu iki dosya birbiriyle
+    çelişiyordu. Sağlanmış anahtarlara göre sss.html doğruydu, o yönde hizalandı. *(Kod tarafında
+    `ALL_ENGINES` 8 motor; pazarlama 6 diyor — kasıtlıysa sorun yok, teyit bekliyor.)*
+  - **Başlık ikiye ayrıldı:** `<title>` aramaya göre kategori-önce ("Yapay Zekâ Görünürlüğü Ölçümü ve
+    GEO Platformu" — marka henüz aranmıyor), `og:title` sosyalde marka sesini korur.
+  - **PERF:** dört obje 1024px PNG olarak yükleniyordu ama 360px gösteriliyordu → 720px WebP,
+    **1.603KB → 69KB (−%95)**, alfa korundu. *(Not: `panel-demo-master.mp4`/`wolf-night-4k.mp4`
+    yorumlarda geçiyor, sayfa onları ÇEKMİYOR — grep yanıltıcı.)*
+  - **★ KONTRAST: 14 hata → 0.** PRODUCT.md anti-ref #1'in uyardığı tuzağa düşülmüştü ("krem bg
+    üstünde soluk gri metin"). Ölçülerek düzeltildi: `--w-faint` #93826f (3,41:1) → #7d6a52 (4,76);
+    `--w-faint2` #b3a493 (2,23) dekoratif kalıp metin kullanımları `--w-faint`'e alındı; global
+    `--faint` MOR-gri #736b80 (4,49) → sıcak #6f6a63 (4,93, 17 kullanım); marka terrakotası #bf4d24
+    krem üstünde **4,49** veriyor (AA'nın kıl payı altı) → 18,66px altı metin için `#b8481f` (4,85);
+    dört adım etiketi tek banda çekildi (4,96 / 5,73 / 4,91 / 5,44).
+    **⚠️ Kil laptop/monitör görsellerinin üstündeki kod blokları (`.sc-lap`, `.sc-mon`) SAHTE POZİTİF
+    verir** — kontrast taraması görsel arka planı göremez, oradaki krem metin koyu ekranın üstünde.
+  - Yasal sayfalar (`gizlilik.html`, `kvkk.html`) eski MOR palette + sistem fontundaydı → krem zemin,
+    terrakota bağlantı, Urbanist başlık, kurt işareti. Yatay taşma: 390px ve 768px'te temiz.
+  - **AÇIK KALAN:** `obj-{scan,optimize,deploy,prove}.png` (1,6MB) artık kullanılmıyor, silinmedi.
+    `/sozlesme` ve `/rehber` SPA route'u (JS render) → sitemap'e alınmadı, tarayıcıya ince görünür.
 - **★★★ 2026-07-31 → 08-01 — LANDING GÖRSEL TURU (46 commit, `3ab4b7d`…`b037164`). BU MADDE İNDEKSTİR**,
   ayrıntılar ilgili bölüm maddelerinde. Sıra: **SSS kartı ve kil soru işaretleri** (`3ab4b7d`…`a1be2f9`) →
   **sosyal kanıt** (`752f6f3`…`04c6e2b`: Clay bento denendi, olgu/metin hücreleri kaldırıldı, geriye iki pilot

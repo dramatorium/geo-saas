@@ -1,0 +1,99 @@
+# Okami — https://www.okamihub.com
+#
+# AI motorlarının bu siteyi okumasını ve alıntılamasını BİLEREK açıyoruz.
+# GEO'daki en sinsi hata, yapay zekâ tarayıcılarını farkında olmadan engellemektir:
+# site Google'da görünür kalır ama ChatGPT/Perplexity/Gemini cevaplarından tamamen silinir.
+# Müşterilerimizin robots.txt'inde denetlediğimiz şeyi kendi sitemizde de uyguluyoruz.
+#
+# Kural: hesap/panel/API yüzeyleri hiçbir tarayıcıya açık değil; kamuya açık
+# anlatı sayfaları hem klasik arama hem de AI motorlarına tam açık.
+
+# ─────────────────────────────────────────────
+# Tüm tarayıcılar
+# ─────────────────────────────────────────────
+User-agent: *
+Allow: /$
+Allow: /sss.html
+Allow: /gizlilik.html
+Allow: /kvkk.html
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /api/
+Disallow: /mcp
+Disallow: /app.html
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /resend-verification
+Disallow: /verify-email
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /billing
+Disallow: /profil
+Disallow: /davet
+Disallow: /tenant/
+Disallow: /r/
+Disallow: /badge/
+Disallow: /downloads/
+Disallow: /prototype-panel-demo.html
+Disallow: /hero-font-deneme.html
+Disallow: /_hero-vercel.html
+Disallow: /_video-secim.html
+
+# ─────────────────────────────────────────────
+# Yapay zekâ tarayıcıları — açıkça izinli
+#
+# robots.txt'te adı geçen bir tarayıcı, "*" grubunu MİRAS ALMAZ; kendi grubunu okur.
+# Bu yüzden kurallar burada bilerek tekrarlanıyor. Tek satır "Allow: /" yazmak
+# panel ve API yüzeylerini de açardı.
+# ─────────────────────────────────────────────
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: Bingbot
+User-agent: DuckAssistBot
+User-agent: Amazonbot
+User-agent: Meta-ExternalAgent
+User-agent: cohere-ai
+User-agent: YouBot
+User-agent: CCBot
+Allow: /$
+Allow: /sss.html
+Allow: /gizlilik.html
+Allow: /kvkk.html
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /api/
+Disallow: /mcp
+Disallow: /app.html
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /resend-verification
+Disallow: /verify-email
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /billing
+Disallow: /profil
+Disallow: /davet
+Disallow: /tenant/
+Disallow: /r/
+Disallow: /badge/
+Disallow: /downloads/
+Disallow: /prototype-panel-demo.html
+Disallow: /hero-font-deneme.html
+Disallow: /_hero-vercel.html
+Disallow: /_video-secim.html
+
+Sitemap: https://www.okamihub.com/sitemap.xml

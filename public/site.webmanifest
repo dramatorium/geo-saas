@@ -1,0 +1,21 @@
+{
+  "name": "Okami — Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu",
+  "short_name": "Okami",
+  "description": "Markanızın AI cevaplarında ne sıklıkla alıntılandığını ölçer, eksik yapısal sinyalleri üretip sitenize basar ve artışı önce/sonra kanıtlar.",
+  "lang": "tr-TR",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f9f5ee",
+  "theme_color": "#f9f5ee",
+  "categories": ["business", "marketing", "productivity"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

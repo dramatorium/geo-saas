@@ -4,20 +4,42 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Gizlilik Politikası — Okami</title>
+<meta name="description" content="Okami hangi verileri neden topluyor, nasıl koruyor ve kimlerle paylaşıyor? Kısa ve açık gizlilik politikası." />
+<link rel="canonical" href="https://www.okamihub.com/gizlilik.html" />
+<meta name="robots" content="index, follow" />
+<meta name="theme-color" content="#f9f5ee" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Okami" />
+<meta property="og:locale" content="tr_TR" />
+<meta property="og:url" content="https://www.okamihub.com/gizlilik.html" />
+<meta property="og:title" content="Gizlilik Politikası — Okami" />
+<meta property="og:description" content="Hangi verileri neden topluyoruz, nasıl koruyoruz. İlkemiz ürünle aynı: gerekmeyeni toplamayız." />
+<meta property="og:image" content="https://www.okamihub.com/img/og-cover.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://www.okamihub.com/img/og-cover.png" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="manifest" href="/site.webmanifest">
 <style>
-  :root{ --ink:#160f22; --sub:#6b6478; --line:#ece7f2; --ac:#9333ea; }
+  /* 08-01: eski mor palet (--ac:#9333ea, --line:#ece7f2, mor gradient marka kutusu) markadan kopmuştu.
+     Landing'in gerçek değerlerine hizalandı: krem zemin, terrakota bağlantı, Urbanist başlık, kurt işareti. */
+  @font-face{ font-family:'Urbanist'; font-style:normal; font-weight:100 900; font-display:swap; src:url(/fonts/urbanist-var-latin.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+2122; }
+  @font-face{ font-family:'Urbanist'; font-style:normal; font-weight:100 900; font-display:swap; src:url(/fonts/urbanist-var-latinext.woff2) format('woff2'); unicode-range:U+0100-02BA,U+1E00-1E9F,U+2C60-2C7F; }
+
+  /* --ac  = marka terrakotası (buton/dolgu; üstünde beyaz metin).
+     --ac-t = METİN terrakotası. Marka tonu #BF4D24 krem üstünde 4.49:1 verir → AA (4.5) eşiğinin
+              ALTINDA kalır. Gövde içi bağlantılar bu yüzden bir tık koyu: 5.30:1. */
+  :root{ --bg:#f9f5ee; --ink:#160f22; --head:#241A12; --sub:#6f6a63; --line:#e8ded0; --ac:#BF4D24; --ac-t:#AE441F; }
   *{ box-sizing:border-box; margin:0; }
-  body{ font:16px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:#fff; }
+  body{ font:16px/1.7 -apple-system, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
   .wrap{ max-width:760px; margin:0 auto; padding:48px 24px 80px; }
-  a{ color:var(--ac); text-decoration:none; }
+  a{ color:var(--ac-t); text-decoration:none; }
   a:hover{ text-decoration:underline; }
-  .brand{ display:inline-flex; align-items:center; gap:10px; font-weight:800; font-size:18px; color:var(--ink); margin-bottom:40px; }
-  .brand .mk{ width:26px; height:26px; border-radius:8px; background:linear-gradient(150deg,#d946ef,#9333ea); display:inline-block; }
-  h1{ font-size:28px; letter-spacing:-.02em; margin-bottom:8px; }
+  .brand{ display:inline-flex; align-items:center; gap:10px; font-family:'Urbanist',sans-serif; font-weight:700; font-size:19px; letter-spacing:-.02em; color:var(--head); margin-bottom:40px; }
+  .brand .mk{ width:28px; height:28px; display:inline-block; }
+  h1{ font-family:'Urbanist',sans-serif; font-weight:600; font-size:30px; letter-spacing:-.025em; color:var(--head); margin-bottom:8px; text-wrap:balance; }
   .upd{ color:var(--sub); font-size:13.5px; margin-bottom:36px; }
-  h2{ font-size:19px; margin:34px 0 10px; letter-spacing:-.01em; }
-  p, li{ color:#3d3549; font-size:15px; }
+  h2{ font-family:'Urbanist',sans-serif; font-weight:600; font-size:20px; margin:34px 0 10px; letter-spacing:-.015em; color:var(--head); }
+  p, li{ color:#3f3830; font-size:15px; text-wrap:pretty; }
   ul{ padding-left:22px; margin:8px 0; }
   li{ margin:4px 0; }
   .foot{ border-top:1px solid var(--line); margin-top:56px; padding-top:20px; font-size:13px; color:var(--sub); }
@@ -25,7 +47,7 @@
 </head>
 <body>
 <div class="wrap">
-  <a class="brand" href="/"><span class="mk"></span>Okami</a>
+  <a class="brand" href="/"><img class="mk" src="/favicon.svg" alt="" width="28" height="28">Okami</a>
   <h1>Gizlilik Politikası</h1>
   <p class="upd">Son güncelleme: 2 Temmuz 2026</p>
 

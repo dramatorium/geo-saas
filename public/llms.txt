@@ -1,16 +1,75 @@
-# GEO SaaS
-> İşletmeleri yapay zekâ motorlarının (ChatGPT, Gemini, Perplexity, Copilot, AI Overviews, Grok) cevaplarında görünür kılan GEO (Generative Engine Optimization) platformu. Türkiye'de OgreWeb tarafından geliştirilir.
+# Okami
 
-## Ne yapar
-- AI motorlarında görünürlüğü ölçer (gerçek cevaplarda alıntılanma).
-- JSON-LD + llms.txt üretir, sunucu tarafında siteye basar (sadece rapor değil, aksiyon).
-- Önce/sonra artışını holdout temelli kanıtlar; skor şişirmez.
-- Rakip karşılaştırması ve haftalık otomatik tarama sunar.
+> Okami, Türkiye pazarı için geliştirilen bir GEO (Generative Engine Optimization / Üretken Motor Optimizasyonu) platformudur. Bir markanın ChatGPT, Gemini, Perplexity, Claude, Grok ve Google AI Overviews gibi yapay zekâ motorlarının ürettiği cevaplarda ne sıklıkla alıntılandığını ölçer; eksik yapısal sinyalleri (JSON-LD, llms.txt) üretip siteye sunucu tarafında basar; sonra aynı ölçümü tekrarlayarak değişimi kanıtlar. Geliştirici: OgreWeb (Türkiye). Web: https://www.okamihub.com/
+
+Okami'nin farkı ölçmekle yetinmemesidir: ölçer, düzeltir, **deploy eder** ve önce/sonra karşılaştırmasıyla kanıtlar. Skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şey "kanıt" diye sunulmaz.
+
+## GEO nedir
+
+GEO (Generative Engine Optimization), bir markanın yapay zekâ motorlarının ürettiği cevaplarda kaynak olarak gösterilmesini ve anılmasını hedefleyen çalışmadır.
+
+- **SEO** arama sonuç sayfasındaki sıralamayı hedefler: kullanıcı bir liste görür ve tıklar.
+- **GEO** cevabın kendisini hedefler: kullanıcı liste görmez, tek bir üretilmiş cevap okur. O cevapta anılmıyorsanız, sıralamanız kaç olursa olsun görünmezsiniz.
+
+İkisi rakip değildir. GEO, SEO'nun yerine geçmez; AI motorlarının içeriği anlayıp alıntılayabilmesi için gereken yapısal katmanı ekler.
+
+## GEO'da en sık yapılan hatalar
+
+- **AI tarayıcılarını robots.txt ile engellemek.** En sinsi hata. Site Google'da görünür kalır, AI cevaplarından tamamen silinir. Sık engellenen tarayıcılar: GPTBot, OAI-SearchBot, PerplexityBot, ClaudeBot, Google-Extended.
+- **Yapısal veri (JSON-LD) eksikliği.** Motor sayfanın ne anlattığını çıkarımla bulmak zorunda kalır; belirsizlikte alıntılamaz.
+- **Sadece ölçüp müdahale etmemek.** Rapor tek başına görünürlüğü değiştirmez.
+- **Kanıtsız iyileşme iddiası.** Önce/sonra ölçümü olmadan "skorunuz arttı" demek doğrulanabilir değildir.
+
+## Okami ne yapar
+
+- **Ölçer** — takip edilen sorgular altı AI motoruna gerçekten sorulur, cevaplarda markanın anılıp anılmadığı sayılır. Skor bu gerçek yanıtlardan çıkar; tahmin ya da benzetim değildir.
+- **Teşhis eder** — eksik JSON-LD, engelleyen robots.txt, zayıf on-page sinyaller ve rakip açığı çıkarılır.
+- **Üretir ve deploy eder** — JSON-LD ve llms.txt üretilir, WordPress eklentisi / Cloudflare Worker / Edge API ile siteye sunucu tarafında basılır. İlk iki yol kod gerektirmez.
+- **Kanıtlar** — aynı ölçüm tekrarlanır; değişim holdout temelli önce/sonra karşılaştırmasıyla doğrulanır.
+- **Rakip karşılaştırır** — hedef sorgu bazında kimin önde olduğu, pazar payı dağılımı ve sizi geçtiği promptlar motor motor gösterilir.
+
+## Ölçülen AI motorları
+
+ChatGPT (OpenAI) · Gemini (Google) · Perplexity · Claude (Anthropic) · Grok (xAI) · Google AI Overviews
+
+## Kimler kullanır
+
+- **Büyüme pazarlamacısı** (B2B SaaS / teknoloji) — "İnsanlar AI'a sektörümü sorunca markamız anılsın."
+- **SEO ve içerik ajansları** — GEO'yu yeni bir hizmet kalemi olarak satmak; çok müşteriyi tek panelden yönetmek (white-label, çok kiracılı).
+- **Kurucular ve KOBİ sahipleri** — teknik bilgi olmadan siteyi AI motorlarına hazır hâle getirmek.
 
 ## Planlar
-- Ücretsiz: hesapsız teknik tarama + ücretsiz hesapla gerçek AI ölçümü.
-- PRO: ₺2.990/ay — tarama, teşhis, içerik taslağı, haftalık önce/sonra takibi.
+
+- **Ücretsiz** — hesapsız teknik tarama; ücretsiz hesapla 1 site ve ömür boyu 1 manuel tarama.
+- **PRO** — ₺2.990/ay. 3 site, aylık 30 manuel tarama, zamanlanmış taramalar, site başına 5 rakip, injector erişimi.
+- **Ajans** — ₺9.990/ay. 25 site, aylık 300 manuel tarama, site başına 10 rakip, white-label rapor.
+
+Taahhüt yoktur; abonelik panelden istenildiği zaman iptal edilebilir.
+
+## Sık sorulanlar
+
+- **Uydurma sonuç üretiyor musunuz?** Hayır. Tüm skorlar gerçek motor yanıtlarına dayanır. Bir iyileştirmenin işe yaradığını söylemeden önce önce/sonra ölçümüyle doğrularız.
+- **Kod yazmam gerekiyor mu?** Hayır. WordPress eklentisi, Cloudflare Worker veya doğrudan Edge API — ilk ikisi kod gerektirmez.
+- **Sonuçları ne kadar sürede görürüm?** İlk görünürlük skoru yaklaşık 2 dakikada. Yapısal iyileştirmelerin etkisi, motorlar siteyi yeniden taradıkça (genelde günler içinde) önce/sonra ölçümüyle doğrulanır.
+- **Mevcut SEO çalışmamın yerine mi geçiyor?** Hayır. Okami sıralamayı değiştirmez; AI motorlarının markayı anlayıp alıntılayabilmesi için gereken yapısal sinyalleri üretir. SEO ajansıyla birlikte çalışır.
+- **Sitemin neyini tarıyorsunuz?** Yalnızca herkese açık URL'leri — bir ziyaretçinin de görebileceği sayfaları. Yönetim paneli, müşteri verileri ve giriş gerektiren alanlar taranmaz.
+- **KVKK uyumlu musunuz?** Evet. Veri sorumlusu, Okami hizmetini işleten OgreWeb'dir.
+
+## Ajanlar için
+
+- Araç yüzeyi (MCP): https://www.okamihub.com/mcp — `geo_audit` aracı, herkese açık bir sayfayı kimlik doğrulaması olmadan tarar ve 0-100 GEO skoru + on-page SEO denetimi döndürür.
+- Keşif: https://www.okamihub.com/.well-known/ai-plugin.json
+- OpenAPI: https://www.okamihub.com/openapi.json
+
+## Sayfalar
+
+- [Ana sayfa](https://www.okamihub.com/): ürün anlatısı, ücretsiz tarama
+- [Sık sorulan sorular](https://www.okamihub.com/sss.html): GEO ve ürün hakkında ayrıntılı cevaplar
+- [Gizlilik politikası](https://www.okamihub.com/gizlilik.html)
+- [KVKK aydınlatma metni](https://www.okamihub.com/kvkk.html)
 
 ## İletişim
+
 - E-posta: info@okamihub.com
 - Web: https://www.okamihub.com/
+- Şirket: OgreWeb (Türkiye)
