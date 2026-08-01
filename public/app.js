@@ -125,6 +125,25 @@ const view = () => $('#view');
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function pct(v) { return typeof v === 'number' ? `%${Math.round(v)}` : '—'; }
 function num(v) { return Math.round(Number(v) || 0).toLocaleString('tr-TR'); }
+/**
+ * KİŞİ baş harfleri: "Mehmet Demir" → MD.
+ *
+ * ⚠️ 08-01 HATA DÜZELTMESİ: eskiden `String(name).slice(0,2)` kullanılıyordu — bu adın
+ * ilk İKİ KARAKTERİNİ alır, baş harflerini DEĞİL. "Mehmet Demir" → "ME" (olması gereken
+ * "MD"), "Ali Veli" → "AL" ("AV" olmalı). Yalnızca "Kadirhan Aydın" için TESADÜFEN doğru
+ * çıkıyordu (K-a ile K.A. çakışıyor), o yüzden gözden kaçmıştı.
+ *
+ * Tek isimde ilk iki harf, e-postada yerel kısım kullanılır.
+ * Büyütme `tr` yerelinde: Türkçe'de "i" → "İ", "ı" → "I" (varsayılan toUpperCase yanlış verir).
+ */
+function personInitials(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '?';
+  const local = raw.includes('@') ? raw.split('@')[0] : raw;
+  const parts = local.split(/[\s._-]+/).filter(Boolean);
+  const pick = parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : local.slice(0, 2);
+  return pick.toLocaleUpperCase('tr') || '?';
+}
 function aiPerformanceScore(visibility, readiness, trust, weights = {}) {
   if (typeof visibility !== 'number' || typeof readiness !== 'number') return null;
   const clamp = (value) => Math.min(100, Math.max(0, Number(value) || 0));
@@ -5459,7 +5478,7 @@ function renderOverview(){
           </div>
         </div>
         <div class="profile" id="profileBtn">
-          <span class="av">KA</span>
+          <span class="av">?</span>
           <span class="who" id="topWho"><b>—</b><span></span></span>
           <svg class="cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
           <div class="pmenu" id="pmenu">
@@ -6964,7 +6983,7 @@ async function wireOverviewData(){
   const u = (me && me.user) || me || {};
   const who = byId('topWho');
   if (who){ who.innerHTML = '<b>'+esc(u.name||u.email||'Hesap')+'</b><span>'+esc((u.workspace&&u.workspace.plan)||'')+'</span>'; }  // 07-27 kullanici: cipte ROL (ADMIN/USER) gosterilmiyor, yalniz plan
-  const avEl = root.querySelector('#profileBtn .av'); if (avEl){ if(u.avatarUrl){ avEl.textContent=''; avEl.style.backgroundImage='url("'+String(u.avatarUrl).replace(/["')]/g,'')+'")'; avEl.style.backgroundSize='cover'; avEl.style.backgroundPosition='center'; } else { avEl.style.backgroundImage=''; avEl.textContent = String(u.name||u.email||'?').trim().slice(0,2).toUpperCase(); } }
+  const avEl = root.querySelector('#profileBtn .av'); if (avEl){ if(u.avatarUrl){ avEl.textContent=''; avEl.style.backgroundImage='url("'+String(u.avatarUrl).replace(/["')]/g,'')+'")'; avEl.style.backgroundSize='cover'; avEl.style.backgroundPosition='center'; } else { avEl.style.backgroundImage=''; avEl.textContent = personInitials(u.name||u.email); } }
 
   // API hatası ≠ "hiç siten yok": portföy çekilemediyse hata ekranı + tekrar dene.
   if (portfolioFailed){
@@ -8151,7 +8170,7 @@ function bindAccount(root, me){
       try {
         const r = await api('/api/auth/me', { method:'PATCH', body:{ name: nm, username: un, bio: bo, avatarUrl: avatarState } });
         if (r && r.user){ user.name = r.user.name; user.username = r.user.username; user.bio = r.user.bio; user.avatarUrl = r.user.avatarUrl;
-          const tav=document.querySelector('#profileBtn .av'); if(tav){ if(user.avatarUrl){ tav.textContent=''; tav.style.backgroundImage='url("'+String(user.avatarUrl).replace(/["')]/g,'')+'")'; tav.style.backgroundSize='cover'; tav.style.backgroundPosition='center'; } else { tav.style.backgroundImage=''; tav.textContent=String(user.name||user.email||'?').trim().slice(0,2).toUpperCase(); } } }
+          const tav=document.querySelector('#profileBtn .av'); if(tav){ if(user.avatarUrl){ tav.textContent=''; tav.style.backgroundImage='url("'+String(user.avatarUrl).replace(/["')]/g,'')+'")'; tav.style.backgroundSize='cover'; tav.style.backgroundPosition='center'; } else { tav.style.backgroundImage=''; tav.textContent=personInitials(user.name||user.email); } } }
         toast('Profil güncellendi.','ok');
       } catch(err){ toast(err.message,'error'); }
       finally { saveBtn.disabled = false; }
@@ -8223,7 +8242,7 @@ function bindAccount(root, me){
       // sahte üye satırları → gerçek "siz" + dürüst not (ekip-liste ucu henüz yok)
       teamCard.querySelectorAll('.team-row').forEach(function(r){ r.remove(); });
       const tsub = teamCard.querySelector('.card-h .s'); if (tsub) tsub.textContent = (user.workspace&&user.workspace.plan) ? (user.workspace.plan+' planı') : 'Ekip yönetimi';
-      const ini = String(user.name||user.email||'?').trim().slice(0,2).toUpperCase();
+      const ini = personInitials(user.name||user.email);
       teamCard.querySelector('.card-h').insertAdjacentHTML('afterend', '<div class="team-row"><span class="tav">'+esc(ini)+'</span><div class="ti"><b>'+esc(user.name||'Sen')+' (sen)</b><span>'+esc(user.email||'')+'</span></div><span class="badge no" style="padding:2px 9px">Sahip</span></div><div class="note2" style="margin-top:6px">Ekip üyesi listesi yakında; şimdilik e-posta ile davet gönderebilirsin.</div>');
     }
     const wlCard = cards[1];

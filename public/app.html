@@ -253,7 +253,9 @@
         padding-bottom: 3.5rem;
         text-rendering: optimizeLegibility;
       }
-      #view { max-width: 1100px; padding-top: 22px; }
+      /* Bu kural aşağıdaki ikinci `#view` bloğu tarafından EZİLİYOR (aynı özgüllük, sonra
+         geliyor) — yine de yanıltmasın diye aynı tavana çekildi. */
+      #view { max-width: 1600px; padding-top: 22px; }
 
       .appbar {
         background: var(--nav-bg);
@@ -444,7 +446,13 @@
         line-height: 1.55;
         letter-spacing: -0.006em;
       }
-      #view { max-width: 1180px; padding-top: 32px; padding-bottom: 64px; }
+      /* ★ 08-01: 1180px idi. ⚠️ PANEL İKİ KEZ SINIRLANIYOR — `.okp .cols` vb. `--maxw`
+         kullanır ama HEPSİ bu `#view` kabının İÇİNDE; dar olan kazanır. Bu yüzden
+         `--maxw`'yi 1240 → 1600 yapmak HİÇBİR İŞE YARAMADI: gerçek tavan burasıydı
+         (ölçüldü: 1800px viewport'ta panel 1140px, iki yanda 330'ar px ölü alan, %63
+         kullanım — 1180 eksi 40px dolgu tam 1140 ediyor).
+         İki değer AYNI tutulmalı; biri değişirse diğeri de değişmeli. */
+      #view { max-width: 1600px; padding-top: 32px; padding-bottom: 64px; }
 
       .appbar {
         background: var(--nav-bg);
