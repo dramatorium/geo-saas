@@ -5495,7 +5495,7 @@ function renderOverview(){
   <section class="hero">
     <div class="greet">
       <div>
-        <h1>Tekrar hoş geldin, Kadirhan 👋</h1>
+        <h1>Tekrar hoş geldin 👋</h1>
         <div class="sub"><span id="ovSubFull">Son 30 günde <b id="tnGreet">—</b> için AI görünürlük özeti</span><span id="ovSubEmpty" hidden>Henüz veri yok — ilk taramayı başlat, skorun ~2 dakikada hazır</span></div>
         <div class="tenant" id="tenantBtn" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false"><span class="g"></span> <span id="tnPill">—</span> <svg class="cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
           <div class="dd tenant-dd" id="tenantDD">
@@ -5621,7 +5621,7 @@ function renderOverview(){
         <div class="card">
           <div class="card-h"><div><div class="t">Pazar Payı (SoV)</div><div class="s">Hedef sorgularda sen vs rakipler</div></div><span class="badge no" id="sovGap"><span class="pt"></span>−12 açık</span></div>
           <div class="sov" id="sovBody">
-            <div class="sovrow"><span class="sl you">lagantyapi.com</span><div class="sovbar you"><i data-w="32"></i></div><span class="sv">%32</span></div>
+            <div class="sovrow"><span class="sl you">siteniz</span><div class="sovbar you"><i data-w="32"></i></div><span class="sv">%32</span></div>
             <div class="sovrow"><span class="sl">Northwind Yapı</span><div class="sovbar"><i data-w="44"></i></div><span class="sv">%44<small>▲ önde</small></span></div>
             <div class="sovrow"><span class="sl">XYZ Dekorasyon</span><div class="sovbar"><i data-w="24"></i></div><span class="sv">%24</span></div>
             <div class="sovrow"><span class="sl">Usta Boya</span><div class="sovbar"><i data-w="18"></i></div><span class="sv">%18</span></div>
@@ -5772,7 +5772,7 @@ function renderOverview(){
       <div class="greet">
         <div>
           <h1>AI Görünürlük</h1>
-          <div class="sub">6 motorda hedef sorgu görünürlüğü · <b class="tn-name">lagantyapi.com</b></div>
+          <div class="sub">6 motorda hedef sorgu görünürlüğü · <b class="tn-name">siteniz</b></div>
         </div>
         <div class="greet-actions">
           <div class="seg" data-seg id="visSeg"><button>Günlük</button><button class="on">Haftalık</button><button>Aylık</button></div>
@@ -6127,7 +6127,7 @@ function renderOverview(){
               <td><span class="seeall" data-screen="overview">Aç →</span></td>
             </tr>
             <tr>
-              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">LA</span><div><b>lagantyapi.com</b><span>Yapı market · İstanbul</span></div></div></td>
+              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">ÖS</span><div><b>ornek-site.com</b><span>Yapı market · İstanbul</span></div></div></td>
               <td><div class="visc"><b>%32</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,17 12,15 24,16 36,11 48,12 64,8" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
               <td><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>4.2</span></td>
               <td><span class="badge warn" style="padding:2px 8px"><span class="pt"></span>1</span></td>
@@ -6163,7 +6163,7 @@ function renderOverview(){
   <section class="screen" data-screen="competitors" style="display:none">
     <section class="hero">
       <div class="greet">
-        <div><h1>Rakipler</h1><div class="sub">Hedef sorgularda kiminle yarışıyorsun · <b class="tn-name">lagantyapi.com</b></div></div>
+        <div><h1>Rakipler</h1><div class="sub">Hedef sorgularda kiminle yarışıyorsun · <b class="tn-name">siteniz</b></div></div>
         <div class="greet-actions"><button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Rakip ekle</button></div>
       </div>
     </section>
@@ -6179,7 +6179,7 @@ function renderOverview(){
       <div class="card">
         <div class="card-h"><div><div class="t">Pazar Payı (SoV)</div><div class="s">Tüm hedef sorgular ortalaması</div></div><span class="badge no" id="compGap"><span class="pt"></span>—</span></div>
         <div class="sov" id="compSov">
-          <div class="sovrow"><span class="sl you">lagantyapi.com</span><div class="sovbar you"><i data-w="32"></i></div><span class="sv">%32</span></div>
+          <div class="sovrow"><span class="sl you">siteniz</span><div class="sovbar you"><i data-w="32"></i></div><span class="sv">%32</span></div>
           <div class="sovrow"><span class="sl">Northwind Yapı</span><div class="sovbar"><i data-w="44"></i></div><span class="sv">%44<small>▲ önde</small></span></div>
           <div class="sovrow"><span class="sl">XYZ Dekorasyon</span><div class="sovbar"><i data-w="24"></i></div><span class="sv">%24</span></div>
           <div class="sovrow"><span class="sl">Usta Boya</span><div class="sovbar"><i data-w="18"></i></div><span class="sv">%18</span></div>
@@ -6203,7 +6203,7 @@ function renderOverview(){
   <section class="screen" data-screen="seo" style="display:none">
     <section class="hero">
       <div class="greet">
-        <div><h1>SEO</h1><div class="sub">Teknik sağlık + on-page denetimi · <b class="tn-name">lagantyapi.com</b></div></div>
+        <div><h1>SEO</h1><div class="sub">Teknik sağlık + on-page denetimi · <b class="tn-name">siteniz</b></div></div>
         <div class="greet-actions"><button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.8-3.4L23 10M1 14l4.7 4.4A9 9 0 0 0 20.5 15"/></svg> Yeniden tara</button></div>
       </div>
     </section>
@@ -6285,7 +6285,7 @@ function renderOverview(){
   <section class="screen" data-screen="content" style="display:none">
     <section class="hero">
       <div class="greet">
-        <div><h1>İçerik</h1><div class="sub">AI'ya yem olacak içerik fırsatları · <b class="tn-name">lagantyapi.com</b></div></div>
+        <div><h1>İçerik</h1><div class="sub">AI'ya yem olacak içerik fırsatları · <b class="tn-name">siteniz</b></div></div>
         <div class="greet-actions"><button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg> Toplu taslak</button></div>
       </div>
     </section>
@@ -6360,7 +6360,7 @@ function renderOverview(){
   <section class="screen" data-screen="setup" style="display:none">
     <section class="hero">
       <div class="greet">
-        <div><h1>Kurulum</h1><div class="sub">Yapısal sinyalleri sitende yayınla · <b class="tn-name">lagantyapi.com</b></div></div>
+        <div><h1>Kurulum</h1><div class="sub">Yapısal sinyalleri sitende yayınla · <b class="tn-name">siteniz</b></div></div>
         <div class="greet-actions"><span class="badge" style="background:var(--accent-soft); color:var(--accent); border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)"><span class="pt" style="background:var(--accent-bright)"></span>Injector aktif</span></div>
       </div>
     </section>
@@ -6401,7 +6401,7 @@ function renderOverview(){
       <div class="greet">
         <div style="display:flex; align-items:center; gap:14px">
           <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
-          <div><h1>Öncelikli Aksiyonlar</h1><div class="sub">Skoru en çok yükseltecek işler · <b class="tn-name">lagantyapi.com</b></div></div>
+          <div><h1>Öncelikli Aksiyonlar</h1><div class="sub">Skoru en çok yükseltecek işler · <b class="tn-name">siteniz</b></div></div>
         </div>
         <div class="greet-actions"><button class="btn btn-ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Toplu taslak</button></div>
       </div>
@@ -6518,10 +6518,10 @@ function renderOverview(){
         </div>
         <div style="padding:48px 22px 22px">
           <div class="set-row">
-            <div class="set-field"><label>Ad</label><input class="input" value="Kadirhan" /></div>
-            <div class="set-field"><label>Soyad</label><input class="input" value="Aydın" /></div>
+            <div class="set-field"><label>Ad</label><input class="input" value="" placeholder="Adın" /></div>
+            <div class="set-field"><label>Soyad</label><input class="input" value="" placeholder="Soyadın" /></div>
           </div>
-          <div class="set-field"><label>Kullanıcı adı</label><div class="input-check"><input class="input" value="kadirhan-aydin" /><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></div></div>
+          <div class="set-field"><label>Kullanıcı adı</label><div class="input-check"><input class="input" value="" placeholder="kullanici-adi" /><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></div></div>
           <div class="set-field"><label>Biyografi</label><textarea class="input" id="bioField" maxlength="160" rows="3" style="resize:vertical; min-height:78px">İstanbul'da yapı market, boya ve dekorasyon. Kanıtlı GEO ile AI motorlarında görünür.</textarea><div class="char-count" id="bioCount">— karakter kaldı</div></div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; padding-top:16px; border-top:1px solid var(--hair)">
             <button class="btn btn-danger">Hesabı sil</button>
@@ -6541,7 +6541,7 @@ function renderOverview(){
       <div class="greet">
         <div style="display:flex; align-items:center; gap:14px">
           <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
-          <div><h1>Ayarlar</h1><div class="sub">Güvenlik, bildirim ve ekip tercihleri · <b>Kadirhan A. · AGENCY</b></div></div>
+          <div><h1>Ayarlar</h1><div class="sub">Güvenlik, bildirim ve ekip tercihleri · <b>hesabın</b></div></div>
         </div>
       </div>
     </section>
@@ -6557,7 +6557,7 @@ function renderOverview(){
        <div class="vis-sub" data-sub="guvenlik">
         <div class="card">
           <div class="card-h"><div><div class="t">E-posta Adresi</div><div class="s">Girişte ve bildirimlerde kullanılır</div></div></div>
-          <div class="set-field"><label>E-posta</label><input class="input" type="email" value="kadirhan@lagantyapi.com" /></div>
+          <div class="set-field"><label>E-posta</label><input class="input" type="email" value="" placeholder="ad@sirket.com" /></div>
           <button class="btn btn-ink">E-postayı güncelle</button>
         </div>
         <div class="card">
@@ -6595,13 +6595,10 @@ function renderOverview(){
        <div class="vis-sub" data-sub="ekip" hidden>
         <div class="card">
           <div class="card-h"><div><div class="t">Ekip Üyeleri</div><div class="s">3 üye · AGENCY planı</div></div><button class="btn btn-ink" style="font-size:13px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Üye davet et</button></div>
-          <div class="team-row"><span class="tav">KA</span><div class="ti"><b>Kadirhan Aydın (sen)</b><span>kadirhan@lagantyapi.com</span></div><span class="badge no" style="padding:2px 9px">Sahip</span></div>
-          <div class="team-row"><span class="tav">MY</span><div class="ti"><b>Merve Yılmaz</b><span>merve@lagantyapi.com</span></div><span class="badge no" style="padding:2px 9px">Editör</span></div>
-          <div class="team-row"><span class="tav">AE</span><div class="ti"><b>Ahmet Er</b><span>davet bekliyor…</span></div><span class="badge warn" style="padding:2px 9px"><span class="pt"></span>Beklemede</span></div>
         </div>
         <div class="card">
           <div class="card-h"><div><div class="t">White-label Rapor</div><div class="s">Ajans markanla paylaşılabilir raporlar</div></div><span class="badge ok" style="padding:2px 9px">AGENCY</span></div>
-          <div class="set-field"><label>Marka adı</label><input class="input" value="Lagant Dijital" /></div>
+          <div class="set-field"><label>Marka adı</label><input class="input" value="" placeholder="Marka adı (boş = Okami)" /></div>
           <div class="set-field"><label>Logo</label><button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">Logo yükle</button></div>
           <button class="btn btn-ink">Kaydet</button>
         </div>
@@ -6956,7 +6953,7 @@ async function wireOverviewData(){
   // ★ 08-01 — KULLANICI kimliği TENANT verisinden bağımsız (/api/auth/me ayrı çağrı),
   // o yüzden portfolioFailed erken-dönüşünün ÜSTÜNE alındı. Eskiden altındaydı ve hata
   // ekranında başlık alanı İSKELET PLACEHOLDER'larıyla kalıyordu:
-  //   · şablonun SABİT "Tekrar hoş geldin, Kadirhan 👋" metni ekranda kalıyordu →
+  //   · şablonun SABİT örnek-isimli selamlama metni ekranda kalıyordu →
   //     BAŞKA bir kullanıcı hata durumunda onun adıyla selamlanıyordu;
   //   · profil çipi "—", tenant hapı "—";
   //   · "Son 30 günde — için AI görünürlük özeti" gibi yarım cümleler.
