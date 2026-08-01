@@ -56,6 +56,95 @@ import env from '../config/env.js';
 const TIMELINE_SCAN_LIMIT = 90;
 const TIMELINE_POINT_LIMIT = 12;
 const ACTION_PROGRESS_LIMIT = 80;
+/**
+ * Gemini önerisi için SÜREÇ-İÇİ önbellek + panel yolundaki bekleme tavanı.
+ *
+ * ⚠️ NEDEN REDIS DEĞİL: `services/cache/redisCache.js` import edildiği ANDA
+ * `services/queue/connection.js` iki IORedis bağlantısı açıyor ve ioredis sonsuza dek
+ * yeniden bağlanmayı deniyor. Bu controller'ı yükleyen testler o yüzden hiç bitmiyor
+ * (ÖLÇÜLDÜ: benchmarking.test.js — ki getInsights'ı doğrudan çağırıyor — Redis'siz
+ * ortamda 25 sn+ asılı kaldı, süreç kapanmadı). test/setup.js ortamı sızdırmaz tutuyor
+ * (sahte Prisma, boşaltılmış API anahtarları) ama Redis için bir karşılığı yok.
+ *
+ * Süreç-içi Map bu iş için yeterli: değer küçük bir metin ve amaç, aynı tenant+skor
+ * için 10 saniyelik LLM üretimini TEKRARLAMAMAK — panel de aynı süreci arka arkaya
+ * vuruyor. Bedeli: instance'lar arası paylaşılmaz, yeniden başlatmada boşalır → en kötü
+ * durumda tenant başına bir kez, zaten 2.5 sn'ye sınırlı bir çağrı. Çok-instance
+ * paylaşımı gerekirse Redis'e taşınabilir; o zaman bağlantı ÖNCE tembelleştirilmeli.
+ *
+ * TTL uzun olabilir çünkü anahtar PROMPT'un kendisinden türetiliyor: skor, rakip
+ * ortalaması veya sektör değişince anahtar da değişir ve önbellek kendiliğinden ıskalar.
+ * Yani bayat metin gösterme riski yok; TTL yalnız sonsuza dek birikmeyi engelliyor.
+ *
+ * 2.5 sn tavan: panelin diğer 16 ucu 115-323 ms sürüyor. LLM yavaşladığında kullanıcı
+ * şablona düşer — panel bir metin üretimini BEKLEMEZ.
+ */
+const RECOMMENDATION_TTL_MS = 24 * 60 * 60 * 1000;
+const RECOMMENDATION_TIMEOUT_MS = 2500;
+const RECOMMENDATION_CACHE_MAX = 500;
+const recommendationCache = new Map(); // anahtar -> { text, expiresAt }
+
+/** Süresi geçmemiş kayıt varsa metni, yoksa '' döndürür (süresi geçeni temizler). */
+function cachedRecommendation(key) {
+  const hit = recommendationCache.get(key);
+  if (!hit) return '';
+  if (hit.expiresAt <= Date.now()) { recommendationCache.delete(key); return ''; }
+  return hit.text;
+}
+
+/** Metni önbelleğe yazar; tavana gelince en eski kaydı atar (Map ekleme sırasını korur). */
+function rememberRecommendation(key, text) {
+  if (recommendationCache.size >= RECOMMENDATION_CACHE_MAX) {
+    const oldest = recommendationCache.keys().next().value;
+    if (oldest !== undefined) recommendationCache.delete(oldest);
+  }
+  recommendationCache.set(key, { text, expiresAt: Date.now() + RECOMMENDATION_TTL_MS });
+}
+
+/** Testler için: önbelleği boşaltır (süreç-içi olduğu için dosyalar arası sızardı). */
+export function __resetRecommendationCache() {
+  recommendationCache.clear();
+}
+
+/**
+ * Öneri metnini çözer: önbellek → (yoksa) ZAMAN SINIRLI LLM → (yetişmezse) ''.
+ * '' dönmesi bir hata değil, "çağıran şablona düşsün" sinyalidir.
+ *
+ * `runQueryFn` enjekte edilebilir: bu depoda modül mock'u yerine bağımlılık enjeksiyonu
+ * deseni kullanılıyor (bkz. robotsAudit/entityAudit'teki `fetchFn`). Testte gerçek LLM'e
+ * çıkmadan yavaş/hatalı/başarılı üç yolu da sürebilmek için tek yol bu.
+ *
+ * ⚠️ Zaman aşımında `pending` İPTAL EDİLMEZ — kasıtlı. Arka planda tamamlanınca metni
+ * önbelleğe yazar, yani gecikmeyi yiyen kullanıcı şablonu görür ama BİR SONRAKİ istek
+ * hazır metni bulur. İptal etseydik her istek yeniden 10 sn'lik üretimi tetiklerdi.
+ */
+export async function resolveRecommendation(prompt, cacheKey, {
+  runQueryFn = runQuery,
+  timeoutMs = RECOMMENDATION_TIMEOUT_MS,
+} = {}) {
+  const cached = cachedRecommendation(cacheKey);
+  if (cached) return cached;
+
+  // maxRetries:0 — panel yolunda 35 sn'lik backoff'a girme; ilk hatada şablona düş.
+  const pending = Promise.resolve()
+    .then(() => runQueryFn(prompt, { locale: 'tr', grounding: false, maxRetries: 0 }))
+    .then((r) => {
+      const text = ((r && r.answer) || '').trim().slice(0, 600);
+      if (text) rememberRecommendation(cacheKey, text);
+      return text;
+    })
+    .catch((err) => {
+      logger.warn('[insights] Gemini özeti başarısız, şablon kullanılıyor', { error: err && err.message });
+      return '';
+    });
+
+  // Yarış: metin mi yetişir, süre mi dolar.
+  // unref: bekleyen zamanlayıcı süreci/test koşucusunu ayakta tutmasın.
+  return Promise.race([
+    pending,
+    new Promise((resolve) => { const t = setTimeout(() => resolve(''), timeoutMs); if (t.unref) t.unref(); }),
+  ]);
+}
 const ACTION_KEY_RE = /^[a-f0-9]{16}$/;
 
 function asArray(value) {
@@ -520,20 +609,34 @@ export async function getInsights(req, res) {
         ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor. Henüz taranmış rakip yok.`
         : 'Henüz tam kapsamlı bir AI görünürlük taraması tamamlanmadı.';
 
-  // Gemini Türkçe öneri (grounding kapalı; hata -> şablon).
+  // ── Gemini Türkçe öneri (grounding kapalı; hata -> şablon). ÖNBELLEKLİ + ZAMAN SINIRLI.
+  //
+  // ⚠️ ÖLÇÜLDÜ (2026-08-01, canlı panel): bu uç 9.613 ms sürüyordu; panelin diğer 16 ucu
+  // 115-323 ms. Sebebi tam olarak burasıydı — her panel açılışında CANLI ve ÖNBELLEKSİZ bir
+  // LLM üretimi. Panel iskeleti bu yanıt gelmeden kalkmadığı için kullanıcı ~10 saniye gri
+  // kutulara bakıyordu ("hâlâ boşluklar var"). Dahası runQuery'de 30 sn axios timeout'u VE
+  // yeniden deneme var → kota/429 gününde bekleme 35 sn'yi aşabilirdi. Her açılış ayrıca
+  // bir Gemini çağrısı = gereksiz maliyet.
+  //
+  // Üç şey bu değişikliği güvenli kılıyor:
+  //   1. Şablon yedeği ZATEN vardı (hemen aşağıda) — LLM metni bir SÜS, veri değil.
+  //      Yani gecikmede kaybedilen tek şey üslup; sayı ve tavsiye yine doğru.
+  //   2. Anahtar prompt'un kendisinden türetiliyor → skor/rakip/sektör değişince
+  //      kendiliğinden ıskalar. Bayat metin gösterme riski yok.
+  //   3. Zaman aşımında çağrı İPTAL EDİLMEZ: arka planda tamamlanıp önbelleğe yazar.
+  //      Yani bu kullanıcı şablonu görür, BİR SONRAKİ açılış LLM metnini bulur.
+  //
+  // Önbellek süreç-içidir (gerekçe: RECOMMENDATION_TTL_MS bloğu). GEMINI_API_KEY yoksa
+  // runQuery hemen fırlatır → catch → '' → şablon; yani anahtarsız ortamda bekleme olmaz.
   let recommendation = '';
   if (clientScore !== null) {
-    try {
-      const prompt = [
-        'Bir GEO (yapay zeka görünürlüğü) danışmanısın. Aşağıdaki durumu 2-3 cümlede Türkçe özetle ve SOMUT bir öneri ver.',
-        `Müşteri AI yanıtlarında %${clientScore} anılıyor; rakip ortalaması %${avgCompetitorScore}.`,
-        `Sektör: ${tenant.businessType}. Öneri schema.org verisi, llms.txt ve içerik güçlendirmeye odaklansın.`,
-      ].join(' ');
-      const { answer } = await runQuery(prompt, { locale: 'tr', grounding: false });
-      recommendation = (answer || '').trim().slice(0, 600);
-    } catch (err) {
-      logger.warn('[insights] Gemini özeti başarısız, şablon kullanılıyor', { error: err.message });
-    }
+    const prompt = [
+      'Bir GEO (yapay zeka görünürlüğü) danışmanısın. Aşağıdaki durumu 2-3 cümlede Türkçe özetle ve SOMUT bir öneri ver.',
+      `Müşteri AI yanıtlarında %${clientScore} anılıyor; rakip ortalaması %${avgCompetitorScore}.`,
+      `Sektör: ${tenant.businessType}. Öneri schema.org verisi, llms.txt ve içerik güçlendirmeye odaklansın.`,
+    ].join(' ');
+    const cacheKey = `${tenantId}:${createHash('sha1').update(prompt).digest('hex').slice(0, 16)}`;
+    recommendation = await resolveRecommendation(prompt, cacheKey);
   }
   if (!recommendation) {
     recommendation = clientScore === null
