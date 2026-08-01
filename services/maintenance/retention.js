@@ -36,9 +36,22 @@ const DELETE_CHUNK_SIZE = 1000;
  * `findMany`'yi skip/take ile sayfalayarak gezer, her satırı `onRow`'a verir.
  * Tabloyu tek seferde belleğe ALMAZ — tepe bellek sayfa boyutuyla sınırlı kalır.
  *
- * Tarama sırasında SİLME YAPILMAMALI: offset tabanlı sayfalama, altından satır
- * silinirse kayar ve kayıt atlar. Bu yüzden çağıranlar önce id biriktirip
- * taramadan SONRA siler.
+ * ⚠️ İKİ KURAL — ikisi de OFFSET sayfalamanın doğasından gelir:
+ *
+ * 1. **`orderBy` TOPLAM (deterministik) sıralama vermeli.** Yalnız `scannedAt desc`
+ *    gibi eşitlik barındıran bir alanla sıralamak YETMEZ: eşit değerli satırların
+ *    birbirine göre sırası PostgreSQL'de tanımsızdır ve sorgudan sorguya değişebilir.
+ *    Sayfa sınırına denk gelirse satır ATLANIR ya da İKİ KEZ görünür. İki kez görünen
+ *    satır tenant sayacını şişirip korunması gereken bir kaydı sildirebilir → VERİ KAYBI.
+ *    Bu yüzden çağıranlar benzersiz bir kolonu (id) tie-breaker olarak eklemek ZORUNDA.
+ *    (Tek `findMany` yapan eski sürümde bu risk yoktu — tutarlı tek anlık görüntüydü.)
+ *
+ * 2. **Tarama sırasında SİLME YAPILMAMALI:** offset, altından satır silinirse kayar.
+ *    Bu yüzden çağıranlar önce id biriktirip taramadan SONRA siler.
+ *
+ * NOT: `test/helpers/fakePrisma.js` `_order`'da yalnız İLK orderBy anahtarını kullanır,
+ * yani tie-breaker'ı yok sayar. Testte etkisiz, gerçek Prisma'da belirleyici — bu
+ * kuralı test değil, bu yorum ve çağıranların orderBy'ı korur.
  */
 async function scanPaged(model, { where, select, orderBy }, onRow) {
   for (let skip = 0; ; skip += SCAN_PAGE_SIZE) {
@@ -79,7 +92,9 @@ async function pruneCitationMetricsKeepLatest(keepN, prismaClient) {
   const deletable = [];
   await scanPaged(
     prismaClient.citationMetric,
-    { select: { id: true, tenantId: true }, orderBy: { scannedAt: 'desc' } },
+    // `id` tie-breaker ŞART: aynı scannedAt'e sahip satırlar arasında sıra
+    // deterministik olsun (bkz. scanPaged kural 1). Sayım semantiği değişmez.
+    { select: { id: true, tenantId: true }, orderBy: [{ scannedAt: 'desc' }, { id: 'desc' }] },
     (row) => {
       const count = perTenant.get(row.tenantId) || 0;
       if (count >= keepN) deletable.push(row.id);
@@ -104,7 +119,8 @@ async function pruneOldUsageEvents(cutoff, prismaClient) {
   const deletable = [];
   await scanPaged(
     prismaClient.usageEvent,
-    { where: { createdAt: { lt: cutoff } }, select: { id: true, periodKey: true } },
+    // orderBy YOKSA sayfalar arası sıra hiç garanti değildir → `id` ile toplam sıra.
+    { where: { createdAt: { lt: cutoff } }, select: { id: true, periodKey: true }, orderBy: { id: 'asc' } },
     (row) => { if (!PERMANENT_PERIOD_KEYS.has(row.periodKey)) deletable.push(row.id); }
   );
   if (!deletable.length) return 0;

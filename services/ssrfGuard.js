@@ -227,13 +227,19 @@ export function resolveResponseLimit(maxContentLength) {
  * ROBOTS_TXT — Google yalnız ilk 500 KiB'ı ayrıştırır; ötesi zaten yok sayılır.
  * LLMS_TXT   — kısa Markdown özet dosyası.
  * JSON_API   — üçüncü taraf JSON uçları (ör. Wikidata arama, limit=5).
- * PAGE_HTML  — tam sayfa HTML; ağır kurumsal sayfalar için bol pay bırakır.
+ * PAGE_HTML  — tam sayfa HTML.
+ *   ⚠️ 2MB ile başlamıştı, 4MB'a ÇIKARILDI (öz-inceleme, 08-01): bu limit public
+ *   `POST /api/audit` yolunda da kullanılıyor ve o yol ürünün lead magnet'i. Limit
+ *   aşılınca axios KIRPMAZ, FIRLATIR → aday müşterinin ağır sayfası gerçek skor
+ *   yerine placeholder alırdı. 8MB'a kıyasla 2MB'ın güvenlik kazancı marjinal
+ *   (ikisi de belleği sınırlar), yanlış-negatif maliyeti ise gerçek. 4MB gerçek
+ *   dünyadaki en ağır HTML belgelerinin de üstünde ve hâlâ gerçek bir sınır.
  */
 export const FETCH_LIMITS = Object.freeze({
   ROBOTS_TXT: 512 * 1024,
   LLMS_TXT: 512 * 1024,
   JSON_API: 256 * 1024,
-  PAGE_HTML: 2 * 1024 * 1024,
+  PAGE_HTML: 4 * 1024 * 1024,
 });
 
 /** Her redirect hop'unun protokol/host şeklini senkron doğrular (derinlemesine savunma). */

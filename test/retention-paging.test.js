@@ -57,6 +57,53 @@ test('tenant sayacı SAYFALAR ARASINDA taşınır (araya giren tenant bozmaz)', 
   assert.deepEqual(perTenant, { t_A: 5, t_B: 5 }, 'sayım tenant başına doğru olmalı');
 });
 
+test('sayfalı taramalar TOPLAM sıralama geçer (id tie-breaker) — atlama/çift sayma kilidi', async () => {
+  // NEDEN: OFFSET sayfalamada `scannedAt desc` gibi EŞİTLİK barındıran bir sıralama
+  // yeterli değil — eşit değerli satırların sırası PostgreSQL'de tanımsızdır ve
+  // sorgudan sorguya değişebilir. Sayfa sınırına denk gelirse satır ATLANIR ya da
+  // İKİ KEZ görünür; iki kez görünen satır tenant sayacını şişirip korunması gereken
+  // bir metriği sildirir → VERİ KAYBI. Bu yüzden benzersiz kolon tie-breaker ŞART.
+  //
+  // ⚠️ fakePrisma `_order`'da yalnız İLK anahtarı kullanır → tie-breaker'ın ETKİSİ
+  // testte gözlenemez. O yüzden burada etkisini değil, GEÇİLDİĞİNİ assert ediyoruz.
+  await seedMetrics('t_order', 30);
+  await prisma.usageEvent.create({
+    data: { workspaceId: 'ws', operation: 'MANUAL_SCAN', periodKey: '2025-01', createdAt: new Date(now - 400 * 24 * 3600 * 1000) },
+  });
+
+  const seen = { citationMetric: [], usageEvent: [] };
+  for (const name of Object.keys(seen)) {
+    const model = prisma[name];
+    const orig = model.findMany.bind(model);
+    mock.method(model, 'findMany', async (args = {}) => { seen[name].push(args.orderBy); return orig(args); });
+  }
+
+  try {
+    await runRetention({ now, metricKeep: 5, usageEventDays: 90 });
+  } finally {
+    mock.restoreAll();
+  }
+
+  const hasIdTiebreak = (orderBy) => {
+    const keys = (Array.isArray(orderBy) ? orderBy : [orderBy])
+      .filter(Boolean)
+      .flatMap((o) => Object.keys(o));
+    return keys.includes('id');
+  };
+
+  for (const [name, orders] of Object.entries(seen)) {
+    assert.ok(orders.length > 0, `${name} için sayfalı tarama gözlenmedi (test bağlantısı kopmuş olabilir)`);
+    for (const orderBy of orders) {
+      assert.ok(orderBy, `${name}: sayfalı tarama orderBy'SIZ çağrılmış — sayfalar arası sıra garantisiz`);
+      assert.ok(
+        hasIdTiebreak(orderBy),
+        `${name}: orderBy benzersiz tie-breaker (id) içermeli, aksi hâlde OFFSET sayfalama `
+        + `satır atlayabilir/çift sayabilir. Gelen: ${JSON.stringify(orderBy)}`
+      );
+    }
+  }
+});
+
 test('tarama HER ZAMAN take ile sınırlı; silme parçalara bölünür', async () => {
   await seedMetrics('t_spy', 2500);
 

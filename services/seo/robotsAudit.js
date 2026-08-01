@@ -94,7 +94,10 @@ export async function auditTenantRobots(tenantId, { prismaClient = prisma, fetch
   let origin;
   try { origin = new URL(/^https?:\/\//i.test(tenant.url) ? tenant.url : `https://${tenant.url}`).origin; } catch { return { skipped: true, reason: 'bad_url' }; }
   try {
-    // robots.txt: Google yalnız ilk 500 KiB'ı ayrıştırır → 8MB emniyet tavanı burada anlamsız.
+    // robots.txt için 8MB emniyet tavanı anlamsız (Google bile ilk 500 KiB'ı okur).
+    // ⚠️ DAVRANIŞ: axios limiti aşınca KIRPMAZ, FIRLATIR → 512KB'ı aşan robots.txt
+    // aşağıdaki catch'e düşer ve denetim `skipped: 'fetch_failed'` olur. Bilinçli:
+    // bu boyutta bir robots.txt zaten gerçek tarayıcılarda tanımsız davranıyor demektir.
     const get = fetchFn || ((u) => safeGet(u, {
       timeout: 8000, responseType: 'text', validateStatus: () => true,
       maxContentLength: FETCH_LIMITS.ROBOTS_TXT,
