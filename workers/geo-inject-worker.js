@@ -19,51 +19,73 @@ function edgeAuthHeaders(env) {
   return { 'x-edge-key': env.EDGE_KEY || '' };
 }
 
-/** Asset'leri güvenli çekirdek API'den çeker; edge cache'inde tutar. */
+/**
+ * Asset'leri güvenli çekirdek API'den çeker; edge cache'inde tutar.
+ *
+ * ⚠️ ASLA FIRLATMAZ — her hata `null` döner ("asset yok" ile aynı anlam).
+ * Eskiden `!res.ok` kontrolü vardı ama FIRLATAN yollar açıktı: API'ye hiç
+ * ulaşılamaması (DNS/bağlantı hatası), `cache.match`/`cache.put`, ve bozuk
+ * gövdede `JSON.parse`. Bu Worker müşterinin edge'inde HER isteği karşılıyor;
+ * fırlatan bir istisna Cloudflare'in 1101 hata sayfasına dönüşür → API'miz
+ * ulaşılamaz olduğunda MÜŞTERİNİN SİTESİ KOMPLE ÇÖKERDİ. Aşağıdaki çağıran
+ * "asset yoksa orijinali ASLA bozma" diyor; bu try/catch o sözü fırlatma
+ * yolunda da tutar.
+ */
 async function getAssets(env) {
-  const assetUrl = `${env.ASSETS_API}/api/edge/assets/${env.TENANT_ID}`;
-  const cacheKey = new Request(assetUrl);
-  const cache = caches.default;
+  try {
+    const assetUrl = `${env.ASSETS_API}/api/edge/assets/${env.TENANT_ID}`;
+    const cacheKey = new Request(assetUrl);
+    const cache = caches.default;
 
-  const cached = await cache.match(cacheKey);
-  if (cached) {
-    return cached.json();
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      return await cached.json();
+    }
+
+    const res = await fetch(assetUrl, {
+      headers: edgeAuthHeaders(env),
+    });
+    if (!res.ok) return null;
+
+    const body = await res.text();
+    const toCache = new Response(body, {
+      headers: {
+        'content-type': 'application/json',
+        'Cache-Control': `max-age=${ASSET_TTL_SECONDS}`,
+      },
+    });
+    await cache.put(cacheKey, toCache.clone());
+    return JSON.parse(body);
+  } catch {
+    return null; // ağ / cache / JSON hatası → asset yok; ziyaretçiye yansımaz
   }
-
-  const res = await fetch(assetUrl, {
-    headers: edgeAuthHeaders(env),
-  });
-  if (!res.ok) return null;
-
-  const body = await res.text();
-  const toCache = new Response(body, {
-    headers: {
-      'content-type': 'application/json',
-      'Cache-Control': `max-age=${ASSET_TTL_SECONDS}`,
-    },
-  });
-  await cache.put(cacheKey, toCache.clone());
-  return JSON.parse(body);
 }
 
-/** Semantik llms.txt'i (Markdown) çekirdek API'den çeker; edge cache'inde tutar. */
+/**
+ * Semantik llms.txt'i (Markdown) çekirdek API'den çeker; edge cache'inde tutar.
+ * ASLA FIRLATMAZ (bkz. getAssets gerekçesi) — hata `null` döner, çağıran 502 verir.
+ */
 async function getLlmsTxt(env) {
-  const llmsUrl = `${env.ASSETS_API}/api/v1/edge/llms-txt/${env.TENANT_ID}`;
-  const cacheKey = new Request(llmsUrl);
-  const cache = caches.default;
+  try {
+    const llmsUrl = `${env.ASSETS_API}/api/v1/edge/llms-txt/${env.TENANT_ID}`;
+    const cacheKey = new Request(llmsUrl);
+    const cache = caches.default;
 
-  const cached = await cache.match(cacheKey);
-  if (cached) return cached.text();
+    const cached = await cache.match(cacheKey);
+    if (cached) return await cached.text();
 
-  const res = await fetch(llmsUrl, { headers: edgeAuthHeaders(env) });
-  if (!res.ok) return null;
+    const res = await fetch(llmsUrl, { headers: edgeAuthHeaders(env) });
+    if (!res.ok) return null;
 
-  const body = await res.text();
-  const toCache = new Response(body, {
-    headers: { 'content-type': 'text/markdown; charset=utf-8', 'Cache-Control': `max-age=${ASSET_TTL_SECONDS}` },
-  });
-  await cache.put(cacheKey, toCache.clone());
-  return body;
+    const body = await res.text();
+    const toCache = new Response(body, {
+      headers: { 'content-type': 'text/markdown; charset=utf-8', 'Cache-Control': `max-age=${ASSET_TTL_SECONDS}` },
+    });
+    await cache.put(cacheKey, toCache.clone());
+    return body;
+  } catch {
+    return null;
+  }
 }
 
 // ── AI trafiği beacon'ları (WP eklentisiyle parite: crawl izleme + ziyaret atfı) ──
@@ -149,16 +171,22 @@ export default {
     }
 
     // 3) HTMLRewriter ile <head>'e akış halinde enjekte et.
-    return new HTMLRewriter()
-      .on('head', {
-        element(head) {
-          head.append(assets.scriptBlock, { html: true });
-          head.append(
-            '<link rel="alternate" type="text/markdown" href="/llms.txt" title="llms.txt">',
-            { html: true }
-          );
-        },
-      })
-      .transform(originResponse);
+    // try/catch: enjeksiyon kurulumu patlasa bile ziyaretçi orijinal sayfayı görür.
+    // Aynı ilke: bizim eklediğimiz hiçbir şey müşterinin sitesini düşüremez.
+    try {
+      return new HTMLRewriter()
+        .on('head', {
+          element(head) {
+            head.append(assets.scriptBlock, { html: true });
+            head.append(
+              '<link rel="alternate" type="text/markdown" href="/llms.txt" title="llms.txt">',
+              { html: true }
+            );
+          },
+        })
+        .transform(originResponse);
+    } catch {
+      return originResponse;
+    }
   },
 };
