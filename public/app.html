@@ -1334,29 +1334,57 @@
       .border-emerald-300, .border-emerald-400\/20, .border-emerald-400\/30, .border-emerald-500\/30 { border-color: var(--hair) !important; }
       /* ===== Okami login (prototype-login.html → .okami-auth altında scope'lu) ===== */
       .okami-auth{
-        --page:#edeff4; --card:#ffffff; --ink:#10131a; --sub:#6b7280; --faint:#9aa1ad;
-        --hair:#eef0f4; --rule:#e2e5ec; --inset:#f5f6f9;
-        --accent:#9333ea; --accent-bright:#c026d3; --accent-soft:#f3e8ff;
-        --ink-btn:#14171f;
-        --head-1:#0a0f1f; --head-2:#141d35; --head-ink:#eef1f8; --head-sub:#9aa6c4;
-        --o-shadow:0 1px 2px rgba(16,19,26,.04),0 14px 34px rgba(16,19,26,.07);
+        /* ★ 08-01 — MARKAYA HİZALAMA. Bu ekranlar terk edilmiş MOR/SOĞUK sistemdeydi
+           (--page #edeff4 Apple grisi · --accent #9333ea mor · --ink-btn #14171f soğuk siyah ·
+           marka paneli mor gradyan), landing ise krem + terrakota + sıcak espresso. Krem bir
+           landing'den buz gibi mor bir giriş ekranına düşülüyordu. Değerler landing'den alındı.
+           Terrakota İKİYE ayrıldı: --accent METİN kesimi (#b8481f, krem üstünde 4,85:1 — marka
+           tonu #bf4d24 4,49 ile AA'nın altında kalıyor), --accent-bright DOLGU. */
+        /* --faint landing'de #7d6a52 (krem #f9f5ee üstünde 4,76:1) — ama BURADAKİ yüzey
+           bir tık koyu (#f4ede4) ve aynı renk 4,46'ya düşüyor, yani AA'nın altına. Aynı
+           renk farklı zeminde farklı ölçülür: bir tık koyu kesim → 5,07:1. */
+        --page:#f4ede4; --card:#ffffff; --ink:#241a12; --sub:#6b5b4c; --faint:#736247;
+        --hair:#f0e8dc; --rule:#e8ded0; --inset:#faf6f0;
+        --accent:#b8481f; --accent-bright:#bf4d24; --accent-soft:#f7ece5;
+        --ink-btn:#241a12;
+        --head-1:#241a12; --head-2:#3a2418; --head-ink:#f4ede4; --head-sub:#c4b3a0;
+        --o-shadow:0 1px 2px rgba(64,38,20,.05),0 14px 34px rgba(64,38,20,.10);
         min-height:100vh; display:grid; grid-template-columns:1.05fr 1fr;
         font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
         color:var(--ink); background:var(--page); font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums;
       }
       html[data-theme="dark"] .okami-auth{
-        --page:#0b0e16; --card:#121622; --ink:#eef1f8; --sub:#9aa3b5; --faint:#6b7488;
+        /* Koyu tema de sıcak tarafa alındı (panel'de tema sistemi duruyor; landing'de yok). */
+        --page:#161009; --card:#221810; --ink:#f4ede4; --sub:#bda893; --faint:#96806a;
         --hair:rgba(255,255,255,.07); --rule:rgba(255,255,255,.12); --inset:rgba(255,255,255,.04);
-        --accent:#a855f7; --accent-bright:#d946ef; --accent-soft:rgba(147,51,234,.18);
-        --ink-btn:#eef1f8; --o-shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45);
+        --accent:#e8763f; --accent-bright:#f2874e; --accent-soft:rgba(191,77,36,.20);
+        --ink-btn:#f4ede4; --o-shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45);
       }
-      @media(max-width:860px){ .okami-auth{ grid-template-columns:1fr; } .okami-auth .auth-brand{ display:none; } }
+      /* ⚠️ 08-01: buradaki `.auth-brand{display:none}` ÖLÜ KODDU — hemen aşağıdaki
+         `.okami-auth .auth-brand` kuralı aynı özgüllükte `display:flex` veriyor ve SONRA
+         geldiği için kazanıyor. Yani panel mobilde hiç gizlenmiyordu; ölçüldü, 375px'te
+         200px'lik bir marka şeridi olarak çıkıyor. Şerit iyi duruyor, o yüzden gerçek
+         davranış korundu ve yanıltıcı kural kaldırıldı.
+         Kurt ise şeride SIĞMIYORDU (görsel 210px, panel 200px → başı kırpılıyordu):
+         dekoratif olduğu için (alt="") mobilde gizlendi. */
+      @media(max-width:860px){
+        .okami-auth{ grid-template-columns:1fr; }
+        .okami-auth .b-wolf{ display:none; }
+      }
       .okami-auth .auth-brand{ position:relative; color:var(--head-ink); padding:46px 52px; display:flex; flex-direction:column; overflow:hidden;
-        background:radial-gradient(700px 380px at 80% 0%, rgba(147,51,234,.18), transparent), linear-gradient(160deg,var(--head-1),var(--head-2)); }
+        background:radial-gradient(700px 380px at 80% 0%, rgba(191,77,36,.22), transparent), linear-gradient(160deg,var(--head-1),var(--head-2)); }
       .okami-auth .b-brand{ position:relative; z-index:1; display:flex; align-items:center; }
       /* 07-27: kare işaret + metin → gerçek logo. Bu panel KOYU gradyan zeminde → light varyant (beyaz kelime markası). */
       .okami-auth .b-logo{ height:34px; width:auto; display:block; }
-      .okami-auth #wolf{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); margin:0; z-index:0; pointer-events:none; white-space:pre; font:12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:#d4ddf2; opacity:.85; text-shadow:0 0 16px rgba(147,51,234,.22); }
+      /* ★ 08-01 — ASCII kurt KALDIRILDI, yerine gerçek marka varlığı.
+         Eskiden `<pre id="wolf">` + initAuthWolf(): 3400 noktalık 3B nokta bulutu,
+         60fps requestAnimationFrame döngüsünde 80×54 karakterlik tampon yeniden
+         hesaplanıyordu. Giriş ekranında sürekli dönen gerçek CPU yüküydü ve görsel
+         olarak marka değil PARAZİT okunuyordu (landing'de terrakota low-poly kurt var).
+         Şimdi: landing'in kendi kurdu, alfa kanalından ölçülerek sıkı kırpıldı (38KB). */
+      .okami-auth .b-wolf{ position:absolute; left:50%; bottom:9%; transform:translateX(-50%);
+        width:min(72%,320px); height:auto; z-index:0; pointer-events:none;
+        filter:drop-shadow(0 24px 38px rgba(0,0,0,.42)); }
       .okami-auth .w-proof{ position:absolute; top:11%; left:50%; transform:translateX(-50%); z-index:1; text-align:center; pointer-events:none; width:max-content; max-width:90%; }
       .okami-auth .wp-mantra{ font-size:28px; font-weight:700; letter-spacing:-.025em; color:var(--head-ink); line-height:1.1; }
       .okami-auth .wp-num{ font-size:19px; font-weight:700; color:var(--head-ink); margin-top:13px; }
@@ -1376,8 +1404,13 @@
       .okami-auth .input{ width:100%; border:1px solid var(--rule); background:var(--card); color:var(--ink); font:inherit; font-size:14px; border-radius:12px; padding:12px 14px; outline:0; transition:.15s; }
       .okami-auth .input:focus{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
       .okami-auth .input::placeholder{ color:var(--faint); }
-      .okami-auth .pw{ position:relative; } .okami-auth .pw .input{ padding-right:42px; }
-      .okami-auth .pwtog{ position:absolute; right:8px; top:50%; transform:translateY(-50%); width:30px; height:30px; border:0; background:transparent; color:var(--faint); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+      /* ★ 08-01 BUG: bu kurallar yalnız `.okami-auth`'a yazılmıştı; signup ekranı
+         `.okami-onb` kapsamında olduğu için göz ikonu input'un İÇİNE değil ALTINA
+         düşüyordu (ölçüldü: alan y=518..563, ikon y=563 — tam altında, sola yapışık).
+         Markup ikisinde de aynı (.pw > .pwtog); eksik olan yalnızca kapsamdı. */
+      .okami-auth .pw, .okami-onb .pw{ position:relative; }
+      .okami-auth .pw .input, .okami-onb .pw .input{ padding-right:42px; }
+      .okami-auth .pwtog, .okami-onb .pwtog{ position:absolute; right:8px; top:50%; transform:translateY(-50%); width:30px; height:30px; border:0; background:transparent; color:var(--faint); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
       .okami-auth .frow-flex{ display:flex; align-items:center; justify-content:space-between; margin:4px 0 22px; }
       .okami-auth .rem{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--sub); cursor:pointer; user-select:none; }
       .okami-auth .rem input{ display:none; }
@@ -1400,22 +1433,35 @@
       .okami-auth .themebtn{ position:absolute; top:18px; right:18px; width:38px; height:38px; border-radius:50%; border:1px solid var(--rule); background:var(--card); color:var(--ink); cursor:pointer; box-shadow:var(--o-shadow); display:inline-flex; align-items:center; justify-content:center; }
       .okami-auth .hidden{ display:none; }
 
+      /* ★ 08-01: `.okami-auth` tam-viewport grid olduğu için kendi zeminini boyuyor,
+         ama `.okami-onb` max-width:760px ortalanmış bir kap → sayfa zeminini PANELDEN
+         miras alıyordu (soğuk gri + panel aksanlı radial). Sonuç: login sıcak, signup
+         soğuk. Panelin global gövde kuralına DOKUNMADAN (orası tüm dashboard'un yüzeyi)
+         yalnız bu ekran için sıcak zemin. `:has()` desteklenmezse eski davranışa düşer. */
+      body:has(.okami-onb){ background:#f4ede4; }
+
       /* ===== Okami onboarding sihirbazı (prototype-onboarding.html → .okami-onb altında scope'lu) ===== */
       .okami-onb{
-        --page:#f5f5f7; --card:#ffffff; --ink:#10131a; --sub:#6b7280; --faint:#9aa1ad;
-        --hair:#eef0f4; --rule:#e2e5ec; --inset:#f5f6f9;
-        --accent:#9333ea; --accent-bright:#c026d3; --accent-soft:#f3e8ff;
-        --ink-btn:#14171f; --pos:#1e8e5a; --pos-soft:#e6f4ec;
-        --o-shadow:0 1px 3px rgba(0,0,0,.05),0 26px 64px rgba(0,0,0,.10);
+        /* ★ 08-01 — `.okami-auth` ile AYNI mor token seti buraya KOPYALANMIŞTI; signup'ın
+           login'den bambaşka bir dünya gibi görünmesinin kaynağı buydu. İkisi de landing'in
+           sıcak sistemine hizalandı ve değerler birebir aynı tutuldu ki tek ekran gibi dursunlar. */
+        /* --faint landing'de #7d6a52 (krem #f9f5ee üstünde 4,76:1) — ama BURADAKİ yüzey
+           bir tık koyu (#f4ede4) ve aynı renk 4,46'ya düşüyor, yani AA'nın altına. Aynı
+           renk farklı zeminde farklı ölçülür: bir tık koyu kesim → 5,07:1. */
+        --page:#f4ede4; --card:#ffffff; --ink:#241a12; --sub:#6b5b4c; --faint:#736247;
+        --hair:#f0e8dc; --rule:#e8ded0; --inset:#faf6f0;
+        --accent:#b8481f; --accent-bright:#bf4d24; --accent-soft:#f7ece5;
+        --ink-btn:#241a12; --pos:#1e7a52; --pos-soft:#e4f1ea;
+        --o-shadow:0 1px 3px rgba(64,38,20,.06),0 26px 64px rgba(64,38,20,.11);
         max-width:760px; margin:0 auto; padding:30px 22px 60px;
         font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
         color:var(--ink); font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums;
       }
       html[data-theme="dark"] .okami-onb{
-        --page:#0a0a0c; --card:#121622; --ink:#eef1f8; --sub:#9aa3b5; --faint:#6b7488;
+        --page:#120d07; --card:#221810; --ink:#f4ede4; --sub:#bda893; --faint:#96806a;
         --hair:rgba(255,255,255,.07); --rule:rgba(255,255,255,.12); --inset:rgba(255,255,255,.04);
-        --accent:#a855f7; --accent-bright:#d946ef; --accent-soft:rgba(147,51,234,.18);
-        --ink-btn:#eef1f8; --pos:#4ade80; --pos-soft:rgba(74,222,128,.14);
+        --accent:#e8763f; --accent-bright:#f2874e; --accent-soft:rgba(191,77,36,.20);
+        --ink-btn:#f4ede4; --pos:#4ade80; --pos-soft:rgba(74,222,128,.14);
         --o-shadow:0 1px 3px rgba(0,0,0,.5),0 30px 70px rgba(0,0,0,.55);
       }
       .okami-onb .onb-stepper{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:28px; position:relative; }

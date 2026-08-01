@@ -17,6 +17,41 @@ Multi-tenant, credit-metered, **autonomous** GEO (Generative Engine Optimization
 Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Worker (HTMLRewriter) · Python/FastAPI microservice · WordPress plugin (PHP).
 
 ## CURRENT PRODUCTION STATUS (2026-06-03)
+- **★★★ 2026-08-01 — LOGIN/SIGNUP MARKAYA ALINDI.** İki ekran da **terk edilmiş MOR/SOĞUK**
+  sistemdeydi (`--page:#edeff4` Apple grisi · `--accent:#9333ea` mor · `--accent-bright:#c026d3`
+  macenta · `--ink-btn:#14171f` soğuk siyah · marka paneli mor gradyan), landing ise krem +
+  terrakota + sıcak espresso. **Krem bir landing'den buz gibi mor bir giriş ekranına düşülüyordu.**
+  - **KÖK NEDEN — kopyalanmış token seti:** `.okami-auth` (login) ve `.okami-onb` (signup) AYNI
+    mor token bloğunu ayrı ayrı taşıyordu. Signup'ın login'den bambaşka bir dünya gibi görünmesinin
+    sebebi buydu. İkisi de landing değerlerine hizalandı ve **birebir aynı** tutuldu.
+  - Terrakota İKİYE ayrıldı: `--accent:#b8481f` **METİN** kesimi, `--accent-bright:#bf4d24` **DOLGU**
+    (marka tonu #bf4d24 krem üstünde 4,49 ile AA altında kalıyor). Koyu tema de sıcak tarafa alındı.
+  - **★ ASCII KURT KALDIRILDI.** `<pre id="wolf">` + `initAuthWolf()` = **3400 noktalık 3B nokta
+    bulutu**, 60fps `requestAnimationFrame` döngüsünde 80×54 karakterlik tampon yeniden
+    hesaplanıyordu — giriş ekranında sürekli dönen CPU yükü, ve görsel olarak marka değil **parazit**.
+    Yerine landing'in kendi terrakota low-poly kurdu: `hero-wolf-howl.webp`'ten **alfa kanalı
+    ölçülerek** sıkı kırpıldı → `img/wolf-auth.webp` (818×693, 38KB). **34 satır kod silindi.**
+  - **★ BUG: signup'ta şifre göz ikonu input'un ALTINDA kalıyordu** (ölçüldü: alan y=518..563,
+    ikon y=563, sola yapışık). Markup ikisinde de aynı (`.pw > .pwtog`); `.pw`/`.pwtog` kuralları
+    **yalnız `.okami-auth`'a** yazılmıştı, signup `.okami-onb` olduğu için kapsam dışı kalıyordu.
+    Seçicilere `.okami-onb` eklendi.
+  - **★ ÖLÜ KOD:** `@media(max-width:860px){ .auth-brand{display:none} }` hiç uygulanmıyordu —
+    hemen SONRAKİ kural aynı özgüllükte `display:flex` veriyor. Panel mobilde gizlenmiyor,
+    375px'te 200px'lik bir marka şeridi oluyor; şerit iyi durduğu için **gerçek davranış korundu**,
+    yanıltıcı kural kaldırıldı. Kurt şeride sığmadığı için (210px görsel / 200px panel → baş
+    kırpılıyordu) mobilde gizlendi (dekoratif, `alt=""`).
+  - `.okami-onb` `max-width:760px` ortalanmış kap olduğu için sayfa zeminini **panelden** miras
+    alıyordu (soğuk gri) → `body:has(.okami-onb)` ile yalnız bu ekrana sıcak zemin; panelin global
+    gövde kuralına DOKUNULMADI (orası tüm dashboard'un yüzeyi).
+  - **Kontrast: iki ekranda da 0 hata.** Ölçülerek: `--faint` landing'de `#7d6a52` (krem `#f9f5ee`
+    üstünde 4,76) ama buradaki yüzey bir tık koyu (`#f4ede4`) olduğu için **4,46'ya düşüyordu** →
+    `#736247` (5,07). **Ders: aynı renk farklı zeminde farklı ölçülür.** Marka paneli gradyanla
+    boyandığı için kontrast taramasında zemini elle vermek gerekir (yoksa ebeveynin kremini alır
+    ve sahte pozitif üretir). 390px'te yatay taşma yok.
+  - **YAPILMADI (bilinçli):** signup'ı login'in bölünmüş düzenine ZORLAMADIM. Renkler birleşince
+    "iki ayrı dünya" sorunu zaten çözüldü; 6 adımlık sihirbazı dar bir form kolonuna sıkıştırmak
+    iyileştirmezdi. Ortalanmış sihirbaz çok-adımlı onboarding için meşru bir desen.
+
 - **★★★ 2026-08-01 — SEO/GEO ALTYAPISI + KONTRAST GEÇİŞİ. Sitede daha önce HİÇ yoktu:**
   `robots.txt`, `sitemap.xml`, meta description, canonical, OG/Twitter kartı, webmanifest, OG görseli.
   **İronik boşluk kapandı:** `services/seo/robotsAudit.js` müşterilerin robots.txt'inde AI tarayıcı
