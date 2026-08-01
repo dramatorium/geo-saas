@@ -1,0 +1,157 @@
+/**
+ * `wireOverviewData()` hata dalında GİZLEDİĞİ her şeyi, sonraki çalıştırmada GERİ AÇMALI.
+ *
+ * NEDEN: "Tekrar dene" butonu `wireOverviewData()`'yı yeniden çağırır. Hata turunda
+ * gizlenen ögeler fonksiyonun başında sıfırlanmazsa, BAŞARILI bir tekrar denemeden sonra
+ * ekranda kalıcı olarak eksik kalırlar — kullanıcı verisini görür ama tenant seçicisi ve
+ * bütün aksiyon butonları (Haftalık/Aylık · Dışa Aktar · Yeni Tarama) gitmiştir; sayfayı
+ * yenilemekten başka çaresi yoktur.
+ *
+ * Bu, fonksiyonun KENDİ konvansiyonuna aykırı: aynı dosyada `scoreDelta`, `.areawrap`
+ * kartı, vaka kartı ve SoV kartı hep "gizle → sonraki turda `display=''` ile geri aç"
+ * deseniyle yazılmış. Hata dalı bu deseni izlemiyor.
+ *
+ * ⚠️ ŞU AN AÇIK BİR HATA VAR (2026-08-01, `9cbc590` ile geldi) — aşağıda KNOWN_UNRESTORED
+ * içinde adıyla duruyor, gizlenmiyor. Otomatik vardiya `public/app.js`'e dokunamıyor
+ * (anayasadaki geçici kilit), o yüzden düzeltilmedi; günlükte KARAR BEKLİYOR.
+ *
+ * DÜZELTME (fonksiyonun başına, view sıfırlamalarının yanına):
+ *     const _sf0=byId('ovSubFull');  if(_sf0) _sf0.hidden=false;
+ *     const _se0=byId('ovSubEmpty'); if(_se0) _se0.hidden=true;
+ *     const _tb0=byId('tenantBtn');  if(_tb0) _tb0.style.display='';
+ *     const _ga0=root.querySelector('.greet-actions'); if(_ga0) _ga0.style.display='';
+ * Uygulanınca KNOWN_UNRESTORED boşaltılmalı — aşağıdaki çürüme nöbetçisi bunu hatırlatır.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
+const APP_JS = readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+
+/** `wireOverviewData` gövdesi: tanımından bir sonraki üst-seviye fonksiyona kadar. */
+function overviewBody() {
+  const start = APP_JS.indexOf('async function wireOverviewData');
+  assert.notEqual(start, -1, 'wireOverviewData bulunamadı — yeniden adlandırıldıysa testi güncelle');
+  const rest = APP_JS.slice(start + 10);
+  const nextFn = rest.search(/\n(async )?function [a-zA-Z_]/);
+  return APP_JS.slice(start, nextFn === -1 ? APP_JS.length : start + 10 + nextFn);
+}
+
+/** `if (portfolioFailed){ … }` bloğu — dengeli süslü parantezle. */
+function errorBranch(body) {
+  const at = body.indexOf('if (portfolioFailed){');
+  assert.notEqual(at, -1, 'portfolioFailed dalı bulunamadı');
+  let i = body.indexOf('{', at) + 1;
+  const from = i;
+  let depth = 1;
+  while (i < body.length && depth > 0) {
+    if (body[i] === '{') depth += 1;
+    else if (body[i] === '}') depth -= 1;
+    i += 1;
+  }
+  return body.slice(from, i - 1);
+}
+
+/** Fonksiyonun ilk `await`'ten önceki kısmı: her çalıştırmada koşan sıfırlama alanı. */
+function prologue(body) {
+  const at = body.indexOf('await');
+  return at === -1 ? body : body.slice(0, at);
+}
+
+/**
+ * Yerel değişken → DOM hedefi haritası.
+ *
+ * ⚠️ Kod şu biçimde yazılmış: `const sf=byId('ovSubFull'); if(sf) sf.hidden=true;`
+ * Yani önce değişkene ATANIYOR, özellik SONRA set ediliyor. Tek ifade varsayan naif bir
+ * regex noktalı virgülde durur ve HİÇBİR ŞEY bulamaz — ilk yazdığım parser tam bu yüzden
+ * 0 sonuç döndürdü ve "test bağlantısı canlı" nöbetçisi onu yakaladı. Bu yüzden iki adım:
+ * önce değişkeni hedefe bağla, sonra özelliği değişken üzerinden ara.
+ */
+function varTargets(src) {
+  const map = new Map();
+  // `const` ŞART DEĞİL: prolog `const _fv=byId(..), _sk=byId(..), _ev=byId(..)` biçiminde
+  // virgülle zincirlenmiş; anahtar kelime arayan bir regex yalnız İLKİNİ yakalar.
+  for (const m of src.matchAll(/([a-zA-Z_$][\w$]*)\s*=\s*byId\('([a-zA-Z]+)'\)/g)) map.set(m[1], `#${m[2]}`);
+  for (const m of src.matchAll(/([a-zA-Z_$][\w$]*)\s*=\s*(?:root\.)?querySelector\('(\.[a-zA-Z-]+)'\)/g)) map.set(m[1], m[2]);
+  return map;
+}
+
+/** Değişken haritası TÜM gövdeden kurulur; arama ise verilen parçada yapılır. */
+function collect(scope, propRe) {
+  const out = new Set();
+  for (const [name, target] of VARS) {
+    if (new RegExp(`\\b${name}\\.(?:style\\.)?${propRe}`).test(scope)) out.add(target);
+  }
+  return out;
+}
+
+/** Gizlenen hedefler: `X.hidden=true` ya da `X.style.display='none'`. */
+function hiddenTargets(src) {
+  return new Set([...collect(src, "hidden\\s*=\\s*true"), ...collect(src, "display\\s*=\\s*'none'")]);
+}
+
+/** Geri açılan hedefler: `X.hidden=false` ya da `X.style.display=''`. */
+function restoredTargets(src) {
+  return new Set([...collect(src, "hidden\\s*=\\s*false"), ...collect(src, "display\\s*=\\s*''")]);
+}
+
+/**
+ * Şablonda ZATEN `hidden` başlayan ögeler — gizlemek no-op, geri açılmaları GEREKMEZ.
+ * Bu bir muafiyet değil, doğru davranış. (Ölçüldü: `<span id="ovSubEmpty" hidden>`.)
+ */
+const HIDDEN_BY_DEFAULT = new Set(['#ovSubEmpty']);
+
+/**
+ * ⚠️ AÇIK HATA — düzeltilince bu küme BOŞALTILMALI (çürüme nöbetçisi hatırlatır).
+ * Şablonda GÖRÜNÜR başlayıp hata turunda gizlenen ve bir daha geri açılmayanlar:
+ * `<span id="ovSubFull">` · `<div class="tenant" id="tenantBtn">` · `<div class="greet-actions">`
+ * — üçünde de `hidden` yok, yani varsayılanları görünür.
+ */
+const KNOWN_UNRESTORED = new Set(['#ovSubFull', '#tenantBtn', '.greet-actions']);
+
+const BODY = overviewBody();
+const ERR = errorBranch(BODY);
+const PRO = prologue(BODY);
+const VARS = varTargets(BODY);
+
+test('hata dalı gerçekten bir şeyler gizliyor (test bağlantısı canlı)', () => {
+  const hidden = hiddenTargets(ERR);
+  assert.ok(
+    hidden.size >= 3,
+    `hata dalında beklenenden az gizleme bulundu (${hidden.size}) — parser bozulmuş ya da dal `
+    + `yeniden yazılmış olabilir. Bulunanlar: ${JSON.stringify([...hidden])}`
+  );
+});
+
+test('hata turunda gizlenen her öge, sonraki çalıştırmada geri açılır', () => {
+  const hidden = [...hiddenTargets(ERR)];
+  const restored = restoredTargets(PRO);
+  const stuck = hidden.filter((t) => !restored.has(t) && !KNOWN_UNRESTORED.has(t) && !HIDDEN_BY_DEFAULT.has(t));
+
+  assert.deepEqual(
+    stuck,
+    [],
+    'Hata dalında gizlenen ama fonksiyonun başında geri açılmayan öge(ler) var.\n'
+    + 'Sonuç: BAŞARILI bir "Tekrar dene"den sonra bu ögeler ekranda kalıcı olarak eksik kalır;\n'
+    + 'kullanıcının sayfayı yenilemekten başka çaresi olmaz.\n'
+    + `Takılı kalanlar: ${JSON.stringify(stuck)}`
+  );
+});
+
+test('KNOWN_UNRESTORED çürümemiş (düzeltilen kayıt listede kalmamış)', () => {
+  const restored = restoredTargets(PRO);
+  const hidden = hiddenTargets(ERR);
+  const stale = [...KNOWN_UNRESTORED].filter((t) => restored.has(t) || !hidden.has(t));
+
+  assert.deepEqual(
+    stale,
+    [],
+    'KNOWN_UNRESTORED kaydı artık geçerli değil — hata düzeltilmiş ya da öge artık gizlenmiyor.\n'
+    + 'Bu satır(lar)ı listeden SİL, yoksa ileride gerçek bir regresyonu maskeler.\n'
+    + `Geçersiz kayıtlar: ${JSON.stringify(stale)}`
+  );
+});
