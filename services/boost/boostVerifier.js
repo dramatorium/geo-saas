@@ -17,7 +17,7 @@
  */
 
 import prisma from '../db/prisma.js';
-import { safeGet } from '../ssrfGuard.js';
+import { safeGet, FETCH_LIMITS } from '../ssrfGuard.js';
 import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { latestCompleteMetric, completeMetrics } from '../citation/measurement.js';
 import { wilsonInterval } from '../citation/confidence.js';
@@ -203,7 +203,11 @@ async function defaultFetchSite(url) {
   }
   if (origin) {
     try {
-      const res = await safeGet(`${origin}/llms.txt`, { timeout: 8000, maxRedirects: 3, responseType: 'text', validateStatus: () => true });
+      // llms.txt kısa bir Markdown özettir — 8MB emniyet tavanı yerine dar limit.
+      const res = await safeGet(`${origin}/llms.txt`, {
+        timeout: 8000, maxRedirects: 3, responseType: 'text', validateStatus: () => true,
+        maxContentLength: FETCH_LIMITS.LLMS_TXT,
+      });
       out.llmsStatus = res.status;
       out.llmsBody = typeof res.data === 'string' ? res.data : String(res.data ?? '');
     } catch (err) {

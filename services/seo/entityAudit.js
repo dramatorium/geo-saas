@@ -14,7 +14,7 @@
  */
 
 import prisma from '../db/prisma.js';
-import { safeGet } from '../ssrfGuard.js';
+import { safeGet, FETCH_LIMITS } from '../ssrfGuard.js';
 
 const TARGET_PLATFORMS = [
   { key: 'linkedin', label: 'LinkedIn', hosts: ['linkedin.com'], authority: true },
@@ -104,7 +104,10 @@ export async function checkWikidataPresence(name, { fetchFn } = {}) {
   if (!q) return { checked: false, exists: false };
   const url = `https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=tr&type=item&limit=5&search=${encodeURIComponent(q)}`;
   try {
-    const get = fetchFn || ((u) => safeGet(u, { timeout: 8000, responseType: 'json' }));
+    // Üçüncü taraf JSON ucu (Wikidata, limit=5) — en az güvenilen kaynak, en dar limit.
+    const get = fetchFn || ((u) => safeGet(u, {
+      timeout: 8000, responseType: 'json', maxContentLength: FETCH_LIMITS.JSON_API,
+    }));
     const res = await get(url);
     const data = res?.data ?? res;
     const hits = Array.isArray(data?.search) ? data.search : [];

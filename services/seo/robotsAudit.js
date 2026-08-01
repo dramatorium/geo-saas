@@ -11,7 +11,7 @@
  */
 
 import prisma from '../db/prisma.js';
-import { safeGet } from '../ssrfGuard.js';
+import { safeGet, FETCH_LIMITS } from '../ssrfGuard.js';
 
 const AI_BOTS = [
   { bot: 'gptbot', label: 'GPTBot', critical: true },
@@ -94,7 +94,11 @@ export async function auditTenantRobots(tenantId, { prismaClient = prisma, fetch
   let origin;
   try { origin = new URL(/^https?:\/\//i.test(tenant.url) ? tenant.url : `https://${tenant.url}`).origin; } catch { return { skipped: true, reason: 'bad_url' }; }
   try {
-    const get = fetchFn || ((u) => safeGet(u, { timeout: 8000, responseType: 'text', validateStatus: () => true }));
+    // robots.txt: Google yalnız ilk 500 KiB'ı ayrıştırır → 8MB emniyet tavanı burada anlamsız.
+    const get = fetchFn || ((u) => safeGet(u, {
+      timeout: 8000, responseType: 'text', validateStatus: () => true,
+      maxContentLength: FETCH_LIMITS.ROBOTS_TXT,
+    }));
     const res = await get(`${origin}/robots.txt`);
     const status = res?.status ?? 200;
     const body = typeof res?.data === 'string' ? res.data : (typeof res === 'string' ? res : '');
