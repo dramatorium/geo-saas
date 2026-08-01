@@ -196,6 +196,29 @@ export function safeHttpAgents() {
   return _agents;
 }
 
+/**
+ * Yanıt gövdesi bayt tavanı.
+ *
+ * ⚠️ NEDEN VARSAYILAN GEREKLİ: axios'ta `maxContentLength` verilmezse varsayılan **-1**'dir,
+ * yani SINIRSIZ. safeGet eskiden limit verilmediğinde anahtarı config'e hiç koymuyordu →
+ * çağıranın 9'u (geoController.fetchHtml dahil) sınırsız çekiyordu. `POST /api/audit`
+ * oturumsuz ve kullanıcının verdiği URL'yi çeker; saldırgan kendi sunucusundan devasa bir
+ * gövde akıtıp sunucu belleğini tüketebilirdi (apiWriteLimiter yalnız istek SAYISINI sınırlar,
+ * istek başına belleği değil).
+ *
+ * 8MB, açık limit veren çağıranlar için ZATEN üst sınırdı — yani hiçbir mevcut çağıran
+ * bunun üstüne çıkamıyordu; değişen tek şey, limit VERMEYENLERİN sınırsız kalmaması.
+ */
+export const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+const MIN_RESPONSE_BYTES = 64 * 1024;
+
+/** Verilen limiti [64KB, 8MB] aralığına oturtur; geçersiz/eksikse tavanı döndürür. */
+export function resolveResponseLimit(maxContentLength) {
+  const n = Number(maxContentLength);
+  if (!Number.isFinite(n)) return MAX_RESPONSE_BYTES;
+  return Math.max(MIN_RESPONSE_BYTES, Math.min(n, MAX_RESPONSE_BYTES));
+}
+
 /** Her redirect hop'unun protokol/host şeklini senkron doğrular (derinlemesine savunma). */
 export function assertRedirectAllowed(options) {
   const protocol = String(options?.protocol || '').toLowerCase();
@@ -233,14 +256,13 @@ export async function safeGet(rawUrl, {
   const url = await assertPublicHttpUrl(rawUrl); // şekil + ilk DNS doğrulaması
   const { httpAgent, httpsAgent } = safeHttpAgents();
   const cappedRedirects = Math.max(0, Math.min(Number(maxRedirects) || 0, 5));
-  const responseLimit = Number.isFinite(Number(maxContentLength))
-    ? Math.max(64 * 1024, Math.min(Number(maxContentLength), 8 * 1024 * 1024))
-    : undefined;
+  // Limit verilmese bile HER ZAMAN bir tavan geçilir (bkz. MAX_RESPONSE_BYTES).
+  const responseLimit = resolveResponseLimit(maxContentLength);
 
   return axios.get(url, {
     timeout,
     responseType,
-    ...(responseLimit ? { maxContentLength: responseLimit } : {}),
+    maxContentLength: responseLimit,
     maxRedirects: cappedRedirects,
     httpAgent,
     httpsAgent,
@@ -257,5 +279,7 @@ export default {
   ssrfSafeLookup,
   safeHttpAgents,
   assertRedirectAllowed,
+  resolveResponseLimit,
+  MAX_RESPONSE_BYTES,
   safeGet,
 };
