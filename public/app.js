@@ -300,6 +300,10 @@ function restorePanelTheme() {
 }
 function chrome(show) {
   restorePanelTheme();          // panel varsayılanı; auth/onboarding bunu hemen ardından ezer
+  // Tam-genişlik kabı VARSAYILAN OLARAK KAPALI: chrome() her render'ın başında çalışır,
+  // yalnız renderOverview() hemen ardından geri açar (bkz. app.html `#view.view-bleed`).
+  // Böylece panelden başka bir ekrana geçince sınırlı kap kendiliğinden geri gelir.
+  $('#view')?.classList.remove('view-bleed');
   $('#topbar').classList.toggle('hidden', !show);
   document.querySelector('.app-footer')?.classList.toggle('hidden', !show);
   $('#adminNav')?.classList.toggle('hidden', store.role !== 'ADMIN');
@@ -5462,6 +5466,10 @@ function wireInjectorSetup(tenant) {
 // .okp altinda scoped CSS app.html'de. Statik veri (sonra canli veriye baglanacak). #screens + .okp kapatilir.
 function renderOverview(){
   chrome(false);
+  // Panel kendi zeminini boyar ve ortalamayı iç kapları yapar → `#view`'in
+  // max-width/mx-auto/padding sınırını kaldır, yoksa iki yanda body zemini şerit olarak
+  // görünür (farklı --page yüzünden dikiş olarak). Ayrıntı: app.html `#view.view-bleed`.
+  view().classList.add('view-bleed');
   view().innerHTML = `<div class="okp">
   <!-- ÜST NAVBAR (koyu) — profil EN SAĞDA -->
   <header class="topbar">

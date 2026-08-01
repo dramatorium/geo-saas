@@ -1379,6 +1379,33 @@
         font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
         color:var(--ink); background:var(--page); font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums;
       }
+      /* ★ 08-01 PANEL TAM GENİŞLİK (kullanıcı "şu siyahlıklar olmamalı" dedi).
+         `.okp` paneli, eski düzenin `#view` kabının İÇİNDE render ediliyordu:
+         `max-width:1600px` + `mx-auto` + `px-5` + `py-8`. ÖLÇÜLDÜ (1800px viewport):
+         panel 1560px, iki yanda 100px otomatik marj + 20px dolgu → 240px body görünüyor.
+         Ve `body` ile `.okp` FARKLI `--page` kullanıyor (#0b0b0d nötr ⟷ #0b0e16 mavimsi),
+         yani o şeritler yalnız boşluk değil, GÖRÜNÜR BİR DİKİŞ üretiyordu. Açık temada da
+         vardı (#f5f5f7 ⟷ #edeff4) ama iki ton da beyaza yakın olduğu için fark edilmiyordu
+         — koyu temada ton farkı nötr/mavi olunca ortaya çıktı.
+
+         `.okp` ZATEN tam-genişlik zemin olarak tasarlanmış: kendi zeminini boyuyor
+         (`background:var(--page)`) ve ortalamayı iç kaplar yapıyor — `.wrap`,
+         `.topbar-inner`, `.greet`, `.cols`, `.skgrid`, `.screen-body`, `.foot-*`
+         hepsi `max-width:var(--maxw); margin:0 auto; padding:0 26px`. Yani kap sınırı
+         KALKINCA içerik kenara yapışmaz, 26px payını korur. Yukarıdaki 449. satırın notu
+         da bunu söylüyor: panel İKİ KEZ sınırlanıyordu, gerçek tavan `#view`'di.
+
+         NEDEN AUTH'un `position:fixed; inset:0` ÇÖZÜMÜ DEĞİL: auth bir tam-ekran KATMANI
+         (chrome gizli, tek ekran). Panel ise normal akışta yaşayan, kaydırılan, drawer ve
+         dropdown barındıran ana uygulama; onu fixed katmana almak kaydırma bağlamını
+         değiştirirdi. Burada kabı NÖTRLEMEK yetiyor — panel akışta kalıyor.
+         NEDEN `:has()` DEĞİL: `#view` panelin en yoğun DOM churn'ü olan kabı (aynı gerekçe
+         auth notunda da var). Sınıf, render'da bir kez ekleniyor: `chrome()` her render'ın
+         BAŞINDA temizler, `renderOverview()` markup'ı bastıktan SONRA ekler. */
+      #view.view-bleed{
+        max-width:none; margin-left:0; margin-right:0;
+        padding-left:0; padding-right:0; padding-top:0; padding-bottom:0;
+      }
       html[data-theme="dark"] .okami-auth{
         /* Koyu tema de sıcak tarafa alındı (panel'de tema sistemi duruyor; landing'de yok). */
         --page:#161009; --card:#221810; --ink:#f4ede4; --sub:#bda893; --faint:#96806a;
