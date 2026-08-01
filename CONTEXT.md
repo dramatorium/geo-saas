@@ -48,6 +48,19 @@ Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Work
     `#736247` (5,07). **Ders: aynı renk farklı zeminde farklı ölçülür.** Marka paneli gradyanla
     boyandığı için kontrast taramasında zemini elle vermek gerekir (yoksa ebeveynin kremini alır
     ve sahte pozitif üretir). 390px'te yatay taşma yok.
+  - **★ TAM EKRAN DÜZELTMESİ (kullanıcı "beyazlıklar var" dedi):** auth ekranı panelin içerik
+    kabının (`#view`: max-width 1180px · 20px yan · 32px üst · 64px alt dolgu) İÇİNDE render
+    ediliyordu → dört yanında panelin SOĞUK gri zemini kalıyordu. **Bu eskiden de vardı ama iki
+    taraf da soğuk gri olduğu için dikiş görünmüyordu; yüzey sıcak krem olunca ortaya çıktı.**
+    Ölçüldü (1800px viewport): sol 323px · sağ 338px · üst 32px. Çözüm `position:fixed; inset:0;
+    overflow:auto` → kaptan tamamen çıkıyor. **Denenmeyen alternatifler ve nedenleri:**
+    `chrome(false)`'a kanca — güvenilir sinyal DEĞİL (`renderOverview` ve `renderAddTenant` da
+    çağırıyor, o ekranlar sınırlı kabı istiyor) · `#view:has(.okami-auth)` — `#view` panelin en
+    yoğun DOM churn'ü olan kabı, dinamik seçici her mutasyonda yeniden değerlendirilir ·
+    negatif margin breakout — `#view`'in padding değerlerini kopyalamak gerekirdi.
+    Doğrulandı: 1800px'te dört yanda 0 boşluk · 390/768px'te tam ekran + yatay taşma yok +
+    giriş butonu ekranda · login↔register geçişinde fixed katman takılı kalmıyor, `#view`
+    panel ekranlarında 1180px'e geri dönüyor.
   - **YAPILMADI (bilinçli):** signup'ı login'in bölünmüş düzenine ZORLAMADIM. Renkler birleşince
     "iki ayrı dünya" sorunu zaten çözüldü; 6 adımlık sihirbazı dar bir form kolonuna sıkıştırmak
     iyileştirmezdi. Ortalanmış sihirbaz çok-adımlı onboarding için meşru bir desen.

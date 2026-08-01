@@ -1349,6 +1349,24 @@
         --ink-btn:#241a12;
         --head-1:#241a12; --head-2:#3a2418; --head-ink:#f4ede4; --head-sub:#c4b3a0;
         --o-shadow:0 1px 2px rgba(64,38,20,.05),0 14px 34px rgba(64,38,20,.10);
+        /* ★ 08-01 TAM EKRAN: auth ekranı panelin içerik kabının (`#view`: max-width 1180px,
+           20px yan · 32px üst · 64px alt dolgu) İÇİNDE render ediliyordu → dört yanında
+           panelin SOĞUK gri zemini kalıyordu. Bu eskiden de böyleydi ama iki taraf da soğuk
+           gri olduğu için dikiş görünmüyordu; yüzey sıcak krem olunca ortaya çıktı.
+           ÖLÇÜLDÜ (1800px viewport): sol 323px · sağ 338px · üst 32px boşluk.
+
+           `position:fixed; inset:0` ile kaptan TAMAMEN çıkıyor: kabın max-width/padding
+           değerlerine hiç bağlı değil, JS yaşam döngüsü yok, `:has()` yok.
+           NEDEN ALTERNATİFLER DEĞİL:
+             · `chrome(false)`'a kanca → güvenilir sinyal DEĞİL; renderOverview ve
+               renderAddTenant da onu çağırıyor ve o ekranlar sınırlı kabı İSTİYOR.
+             · `#view:has(.okami-auth)` → `#view` panelin en yoğun DOM churn'ü olan kabı;
+               dinamik seçici her mutasyonda yeniden değerlendirilir.
+             · negatif margin ile breakout → `#view`'in padding değerlerini kopyalamak
+               gerekirdi (kırılgan bağ).
+           `overflow:auto`: mobilde yığılmış düzen viewport'tan uzun (ölçüldü: 986px/844px),
+           kendi içinde kaydırır. Auth ekranı zaten TÜM sayfadır (chrome gizli). */
+        position:fixed; inset:0; overflow:auto; z-index:40;
         min-height:100vh; display:grid; grid-template-columns:1.05fr 1fr;
         font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
         color:var(--ink); background:var(--page); font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums;
