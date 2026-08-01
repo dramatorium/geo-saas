@@ -14,7 +14,7 @@ import { analyzeCommerceReadiness } from '../services/seo/commerceReadiness.js';
 import { analyzeInternationalReadiness } from '../services/seo/internationalReadiness.js';
 import { analyzeGeoTechniques } from '../services/seo/geoTechniques.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
-import { assertPublicHttpUrl, safeGet } from '../services/ssrfGuard.js';
+import { assertPublicHttpUrl, safeGet, FETCH_LIMITS } from '../services/ssrfGuard.js';
 import env from '../config/env.js';
 import { createAuditLeadReport } from '../services/growth/sharedReport.js';
 import { cacheGet, cacheSet } from '../services/cache/redisCache.js';
@@ -88,6 +88,9 @@ async function fetchHtml(websiteUrl) {
       timeout: 8000,
       maxRedirects: 2,
       responseType: 'text',
+      // Bu yol POST /api/audit'ten beslenir ve o uç KİMLİK DOĞRULAMASIZ.
+      // Sitedeki en maruz fetch burası → 8MB emniyet tavanı yerine sayfa-HTML limiti.
+      maxContentLength: FETCH_LIMITS.PAGE_HTML,
       // Accept any 2xx/3xx; treat 4xx/5xx as a soft failure below.
       validateStatus: (status) => status >= 200 && status < 400,
       headers: {

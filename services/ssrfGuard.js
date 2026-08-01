@@ -219,6 +219,23 @@ export function resolveResponseLimit(maxContentLength) {
   return Math.max(MIN_RESPONSE_BYTES, Math.min(n, MAX_RESPONSE_BYTES));
 }
 
+/**
+ * İçerik tipine göre en-az-yetki limitleri. 8MB tavanı bir EMNİYET SUPABIDIR,
+ * hedef değil: bir robots.txt'in 8MB olmasının meşru bir sebebi yoktur.
+ * Beklenen boyutu bilinen çağrılar bunlardan birini geçmeli.
+ *
+ * ROBOTS_TXT — Google yalnız ilk 500 KiB'ı ayrıştırır; ötesi zaten yok sayılır.
+ * LLMS_TXT   — kısa Markdown özet dosyası.
+ * JSON_API   — üçüncü taraf JSON uçları (ör. Wikidata arama, limit=5).
+ * PAGE_HTML  — tam sayfa HTML; ağır kurumsal sayfalar için bol pay bırakır.
+ */
+export const FETCH_LIMITS = Object.freeze({
+  ROBOTS_TXT: 512 * 1024,
+  LLMS_TXT: 512 * 1024,
+  JSON_API: 256 * 1024,
+  PAGE_HTML: 2 * 1024 * 1024,
+});
+
 /** Her redirect hop'unun protokol/host şeklini senkron doğrular (derinlemesine savunma). */
 export function assertRedirectAllowed(options) {
   const protocol = String(options?.protocol || '').toLowerCase();
@@ -281,5 +298,6 @@ export default {
   assertRedirectAllowed,
   resolveResponseLimit,
   MAX_RESPONSE_BYTES,
+  FETCH_LIMITS,
   safeGet,
 };
