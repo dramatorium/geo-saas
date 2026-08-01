@@ -25,27 +25,69 @@ function ageCutoff(now, days) {
   return new Date(now - days * DAY);
 }
 
+// Tarama sayfa boyutu: tabloyu bir kerede belleğe almamak için.
+const SCAN_PAGE_SIZE = 1000;
+// Silme parçası: `id: { in: [...] }` tek sorguda parametreye dönüşür ve
+// PostgreSQL'in bağlanabilir parametre tavanı 65535'tir. Tavanı aşan tek bir
+// deleteMany ÇALIŞMAZ (hata verir) — yani bu yalnız hız değil, doğruluk sınırı.
+const DELETE_CHUNK_SIZE = 1000;
+
+/**
+ * `findMany`'yi skip/take ile sayfalayarak gezer, her satırı `onRow`'a verir.
+ * Tabloyu tek seferde belleğe ALMAZ — tepe bellek sayfa boyutuyla sınırlı kalır.
+ *
+ * Tarama sırasında SİLME YAPILMAMALI: offset tabanlı sayfalama, altından satır
+ * silinirse kayar ve kayıt atlar. Bu yüzden çağıranlar önce id biriktirip
+ * taramadan SONRA siler.
+ */
+async function scanPaged(model, { where, select, orderBy }, onRow) {
+  for (let skip = 0; ; skip += SCAN_PAGE_SIZE) {
+    // eslint-disable-next-line no-await-in-loop
+    const page = await model.findMany({ where, select, orderBy, skip, take: SCAN_PAGE_SIZE });
+    for (const row of page) onRow(row);
+    if (page.length < SCAN_PAGE_SIZE) return;
+  }
+}
+
+/** id listesini parçalara bölerek siler; silinen toplam sayıyı döndürür. */
+async function deleteInChunks(model, ids) {
+  let deleted = 0;
+  for (let i = 0; i < ids.length; i += DELETE_CHUNK_SIZE) {
+    const chunk = ids.slice(i, i + DELETE_CHUNK_SIZE);
+    // eslint-disable-next-line no-await-in-loop
+    const res = await model.deleteMany({ where: { id: { in: chunk } } });
+    deleted += res.count;
+  }
+  return deleted;
+}
+
 /**
  * CitationMetric: tenant başına en yeni `keepN` satırı korur, gerisini siler.
- * findMany(desc) → JS'te tenant başına say → eşik aşılınca id biriktir → tek
- * deleteMany. (fakePrisma `select`'i yok sayar; yalnız id/tenantId okunur.)
+ *
+ * ⚠️ ESKİDEN: filtresiz tek `findMany` → TÜM tenant'ların BÜTÜN tablosu belleğe
+ * geliyordu. Bu tablo her taramada büyür; temizlik işi zaten tam da o yüzden var,
+ * yani en çok ihtiyaç duyulduğu anda en çok bellek harcıyordu. Silme de tek
+ * `in: [...]` idi → 65535 parametre tavanını aşınca komple hata verirdi.
+ *
+ * ŞİMDİ: sayfalı tarama (tepe bellek = 1 sayfa) + parçalı silme. Sayım mantığı
+ * birebir aynı: satırlar `scannedAt desc` geldiği için tenant sayacı sayfalar
+ * arasında taşınır ve eşiği aşan her satır silinebilir sayılır.
  */
 async function pruneCitationMetricsKeepLatest(keepN, prismaClient) {
   if (!Number.isFinite(keepN) || keepN <= 0) return 0;
-  const rows = await prismaClient.citationMetric.findMany({
-    select: { id: true, tenantId: true },
-    orderBy: { scannedAt: 'desc' },
-  });
   const perTenant = new Map();
   const deletable = [];
-  for (const row of rows) {
-    const count = perTenant.get(row.tenantId) || 0;
-    if (count >= keepN) deletable.push(row.id);
-    perTenant.set(row.tenantId, count + 1);
-  }
+  await scanPaged(
+    prismaClient.citationMetric,
+    { select: { id: true, tenantId: true }, orderBy: { scannedAt: 'desc' } },
+    (row) => {
+      const count = perTenant.get(row.tenantId) || 0;
+      if (count >= keepN) deletable.push(row.id);
+      perTenant.set(row.tenantId, count + 1);
+    }
+  );
   if (!deletable.length) return 0;
-  const res = await prismaClient.citationMetric.deleteMany({ where: { id: { in: deletable } } });
-  return res.count;
+  return deleteInChunks(prismaClient.citationMetric, deletable);
 }
 
 // Kalıcı kota markeri olan periodKey'ler — usageEvent retention'ı bunları ASLA silmez
@@ -57,14 +99,16 @@ const PERMANENT_PERIOD_KEYS = new Set(['lifetime', 'sites']);
  * (lifetime/sites) korur. fakePrisma `notIn` desteklemediğinden JS-filter + id ile sil.
  */
 async function pruneOldUsageEvents(cutoff, prismaClient) {
-  const rows = await prismaClient.usageEvent.findMany({
-    where: { createdAt: { lt: cutoff } },
-    select: { id: true, periodKey: true },
-  });
-  const deletable = rows.filter((r) => !PERMANENT_PERIOD_KEYS.has(r.periodKey)).map((r) => r.id);
+  // Sayfalı: eski usageEvent yığını da tek seferde belleğe alınmamalı.
+  // Silme parçalı: tek `in: [...]` 65535 parametre tavanını aşabilir.
+  const deletable = [];
+  await scanPaged(
+    prismaClient.usageEvent,
+    { where: { createdAt: { lt: cutoff } }, select: { id: true, periodKey: true } },
+    (row) => { if (!PERMANENT_PERIOD_KEYS.has(row.periodKey)) deletable.push(row.id); }
+  );
   if (!deletable.length) return 0;
-  const res = await prismaClient.usageEvent.deleteMany({ where: { id: { in: deletable } } });
-  return res.count;
+  return deleteInChunks(prismaClient.usageEvent, deletable);
 }
 
 /**
