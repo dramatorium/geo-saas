@@ -2752,61 +2752,25 @@
   .lap-base::after{ content:""; position:absolute; top:0; left:50%; width:16%; height:4px;
     margin-left:-8%; border-radius:0 0 4px 4px; background:rgba(36,26,18,.16); }
 
-  /* ★★ İKİ KOLON. ⚠️ 980px EŞİĞİ ÖLÇÜMLE: bunun altında sol kolon ~430px'e iniyor ve
-     "görünür ol," display puntosunda satırı deliyor; altında tek-kolon ortalı düzen
-     (mevcut hâl) aynen sürüyor, laptop metnin ALTINA geçiyor.
-     ⚠️ SARMALAYICI YOK, grid-area var: .hf-head sol-üst, .hf-side sol-alt, .hero-lap
-     sağda iki satırı kaplıyor. */
-  @media(min-width:980px){
-    .hf-grid{ display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);
-      grid-template-rows:auto auto; align-items:center; text-align:left;
-      gap:0 clamp(34px,4vw,68px); }
-    .hf-head{ grid-column:1; grid-row:1; align-self:end; }
-    .hf-side{ grid-column:1; grid-row:2; align-self:start; align-items:flex-start; }
-    .hero-lap{ grid-column:2; grid-row:1 / span 2; }
-    /* ⚠️ BAŞLIK ÖLÇEĞİ DÜŞMEK ZORUNDA: tek kolonda tavan 104px'ti (1800px'te ölçüldü,
-       h1 kutusu 1200px). Sol kolon ~527px → 104px'te "görünür ol," tek satıra sığmıyor
-       ve üç satırlık kurgu bozuluyor. Tavan 68px, vw katsayısı kolon payına göre. */
-    .hero h1{ font-size:clamp(40px,4.4vw,68px); margin-inline:0; text-wrap:balance; }
-    .hf-side{ margin-top:clamp(16px,2.2vh,26px); }
-    .hf-side > p{ margin-inline:0; text-align:left; }
-    /* ⚠️ `.hero-cta`ya `width:100%` ŞART: kendisi de flex-column + align-items ile
-       shrink-to-fit; verilmezse çubuğun `width:100%`i 419px'e çözülüyor ve placeholder
-       cümlesi kırpılıyor (ölçüldü: input 177px — tam olarak 08-02'de bir kez daha
-       düşülen tuzağın aynısı, bu kez bir seviye yukarıda). */
-    .hero-cta{ align-items:flex-start; width:100%; }
-    .hf-side p.hero-scan-err{ text-align:left; }
-    /* Çubuk sol kolona sığmalı: taban kuraldaki 560px sabit genişliği burada taşırıyor. */
-    .hero-scan{ width:100%; max-width:520px; }
-    /* ★ 08-02 (6) LAPTOP 3B AÇIYA ALINDI (kullanıcı referansı: cihaz perspektifte duruyor ve
-       kadrajın sağından taşıyor). Düz duran cihaz "ekran görüntüsü yapıştırılmış" gibiydi.
-       ⚠️ `perspective()` transform ZİNCİRİNİN İÇİNDE, ana öğede `perspective` özelliği olarak
-       DEĞİL: kapak ve taban ayrı kardeşler; perspektifi ebeveyne verirsem ikisi AYRI AYRI
-       projekte edilir ve menteşe hattı kayar. Tek transform ikisini birlikte döndürüyor.
-       ⚠️ transform-origin sola yakın (%18): merkezden döndürülünce cihaz sola doğru da
-       kayıyor ve metin kolonuyla arası daralıyordu; sol kenar sabit, hareket sağa gidiyor.
-       ⚠️ Kap `.hero`ya `overflow-x:clip` ŞART — taşan sağ kenar yoksa sayfaya yatay scroll
-       ekliyor. `hidden` DEĞİL `clip`: hidden yeni bir scroll konteyneri kurup sticky/scroll
-       kurgularını (scrolly.js) bozabilir.
-       ⚠️ Açılar KÜÇÜK tutuldu (14° / 3,5° / -1,5°): daha fazlası panel metnini okunmaz
-       yapıyor — cihaz süs değil, içindeki ürün görünsün diye orada. */
-    .hero{ overflow-x:clip; }
-    /* ★ Yüzen kartlar — .hf-grid'e göre mutlak. ⚠️ Kap `position:relative` OLMAK ZORUNDA;
-       değilse kartlar en yakın konumlanmış ataya (`.hero`) tutunup sayfa boyunca kayıyor. */
-    .hf-grid{ position:relative; }
-    .hero-cards{ position:absolute; inset:0; pointer-events:none; z-index:4; }
-    .hero-lap{ width:calc(100% + clamp(30px,5.5vw,110px));
-      transform:perspective(1700px) rotateY(14deg) rotateX(3.5deg) rotateZ(-1.5deg);
-      transform-origin:18% 50%; }
-      /* ⚠️ rotateY POZİTİF: negatifi denendi ve YANLIŞ yöndü — sağ kenar öne gelip cihaz
-         metinden UZAKLAŞIYOR gibi duruyordu (ölçüldü: sağ kenar 362px, sol 335px).
-         Pozitifte sağ kenar geri gidiyor, sol kenar (metne bakan yüz) yakın kalıyor;
-         referanstaki duruş bu ve cihazın sağ yan duvarı görünür hâle geliyor. */
-  }
-  /* <980px: laptop metnin altında, ortalı, biraz daraltılmış */
-  @media(max-width:979px){
-    .hero-lap{ width:min(100%,620px); margin:clamp(30px,5vh,52px) auto 0; }
-  }
+  /* ⛔ İKİ-KOLON DÜZENİ KAPATILDI 08-02 (9) — sağ kolondaki cihaz kaldırılınca
+     (kullanıcı: "bunu kaldır videoyu geri getir") sağ yarı bomboş kalıyordu. Metin
+     `.hf-grid`in taban kuralıyla tek kolon + ORTALI hâline döndü.
+     ⚠️ GERİ AÇILACAKSA TEK BİR KURAL YETMEZ, hepsi birlikte gerekiyordu:
+       .hf-grid{display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);
+                grid-template-rows:auto auto; align-items:center; text-align:left;
+                gap:0 clamp(34px,4vw,68px); position:relative}
+       .hf-head{grid-column:1;grid-row:1;align-self:end}
+       .hf-side{grid-column:1;grid-row:2;align-self:start;align-items:flex-start;
+                margin-top:clamp(16px,2.2vh,26px)}
+       .hero h1{font-size:clamp(40px,4.4vw,68px);margin-inline:0}   ← 104px tavan sol
+                kolonda "görünür ol," satırını deliyordu
+       .hero-cta{align-items:flex-start; width:100%}                ← width:100% ŞARTTI;
+                yoksa çubuk 419px'e daralıp placeholder kırpılıyordu
+       .hero-scan{width:100%;max-width:520px}
+       .hf-side > p, .hf-side p.hero-scan-err{text-align:left;margin-inline:0}
+       .hero{overflow-x:clip}                                       ← cihaz sağdan taşıyordu
+     ⚠️ `overflow-x:clip` ARTIK GEREKMİYOR (taşan öğe kalmadı) ama zararsız değil de
+     GEREKSİZ olduğu için kaldırıldı; taşan bir öğe geri gelirse geri konmalı. */
   .hf-side p.hero-scan-err{ margin:0; max-width:560px; text-align:center;
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     font-size:14px; line-height:1.45; color:#a63f1c; text-shadow:none; }
@@ -3269,67 +3233,14 @@
                şeritte ve TAM GENİŞLİKTE ortalı. Sol kolonda kalsaydı hem terrakota üstünde
                gri logolar kontrastsız kalırdı hem de metin bloğunu uzatıyordu. -->
         </div>
-        <!-- ★★ 08-02 HERO İKİ KOLONA DÖNDÜ + SAĞA LAPTOP (kullanıcı: "bu yazıları sola al sonra
-             sağa laptop yarat ve panel görseli olsun bu tarz fotodaki gibi"; referans: cihaz
-             çerçevesi içinde panel).
-             ⚠️ LAPTOP GÖRSEL DEĞİL, CSS: kapak/ekran/taban üç kutu. Sayfanın kuralı bu — ürün
-             bandındaki kart da ekran görüntüsü değil gerçek işaretleme. Görsel olsaydı 4K/2x
-             için ayrı dosya, panel değişince yeniden render gerekirdi; şimdi yalnız <img>
-             değişiyor.
-             ⚠️ `panel-vis-live.webp` seçildi (2000×1665, tam-taşan panel). `panel-demo-poster`
-             KULLANILMADI: onun KENDİ çerçevesi + gölgesi var (gri zemin üstünde yüzen kart),
-             laptop bezelinin içine konunca çerçeve-içinde-çerçeve oluyor.
-             `panel-genel-live-poster` de elendi — animasyonun ortasından bir kare, içi boş.
-             ⚠️ DOM'da .hf-head/.hf-side'ın KARDEŞİ olarak duruyor, sarmalayıcı EKLENMEDİ:
-             iki kolon `grid-area` ile kuruluyor (sol kolonda iki satır, sağda span 2). Sarmalayıcı
-             eklemek .hf-head/.hf-side'a bağlı onlarca kuralı (07-28 dikey ayarları dahil) kırardı. -->
-        <div class="hero-lap">
-          <div class="lap-lid">
-            <div class="lap-screen">
-              <img src="/img/panel-vis-live.webp" alt="Okami panelinde AI görünürlük zaman çizelgesi, rakip farkı ve motor performans kartları"
-                   width="2000" height="1665" fetchpriority="high" decoding="async">
-            </div>
-          </div>
-          <div class="lap-base" aria-hidden="true"></div>
-        </div>
-        <!-- ★★ 08-02 (7) YÜZEN KARTLAR — referansın taşıyıcı görsel öğesi.
-             ⚠️ REFERANSTAKİ ÜÇ KARTIN İKİSİ UYDURMAYDI, ALINMADI:
-               · "$23,643 · Tahmini trafik değeri" → kodda USD ya da trafik-değeri hesabı YOK.
-                 En yakını services/attribution/roi.js ama o ₺ cinsinden DÖNÜŞÜM değeri ve
-                 panelde açıkça "varsayım" etiketli. Rakiplerin (Ahrefs/Semrush) metriği.
-               · "6 motorun 3'ünde görünüyorsun" → böyle bir sayaç hiç yazılmadı; motor
-                 kırılımı var (services/citation/engineCoverage.js) ama "kaçında var" yok.
-                 Ayrıca kayıtlı motor sayısı 8; "6" hangi API anahtarı tanımlıysa o kadarı.
-             Kalan iki kart GERÇEK: motor kırılımı (engineCoverage) ve haftalık birleşik atıf
-             oranı (%38 — panelin kendi "AI Görünürlük Aktivitesi" kartındaki demo değeri,
-             sayfadaki panel görselleriyle birebir aynı hesap).
-             ⚠️ `.hero-lap`IN İÇİNDE DEĞİL KARDEŞİ: laptop 3B transform altında; kartlar
-             içine konsaydı aynı perspektifle eğilirdi. Referansta kartlar DÜZ duruyor,
-             cihazdan bağımsız — o yüzden .hf-grid'e göre konumlanıyorlar.
-             ⚠️ aria-hidden: bilgi zaten laptop görselinde ve sayfanın metninde var; ekran
-             okuyucuya süs UI'ı okutmanın faydası yok. -->
-        <div class="hero-cards" aria-hidden="true">
-          <div class="hc hc-eng">
-            <b>AI motorlarında görünürlük</b>
-            <span>6 motorda ölçülüyor</span>
-            <div class="hc-eng-row">
-              <i><svg viewBox="0 0 24 24" width="17" height="17" fill="#10a37f"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg></i>
-              <i><svg viewBox="0 0 24 24" width="17" height="17"><defs><linearGradient id="hcgem" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4285f4"/><stop offset=".5" stop-color="#9b72cb"/><stop offset="1" stop-color="#d96570"/></linearGradient></defs><path d="M12 24A14.304 14.304 0 0 0 0 12 14.304 14.304 0 0 0 12 0a14.305 14.305 0 0 0 12 12 14.305 14.305 0 0 0-12 12" fill="url(#hcgem)"/></svg></i>
-              <i><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#3fb9c7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6v16.8"/><path d="M12 8 5.6 4.3v7.7H8"/><path d="M12 8l6.4-3.7v7.7H16"/><path d="M8 12H5.6v7.7L12 16.3"/><path d="M16 12h2.4v7.7L12 16.3"/></svg></i>
-              <i><svg viewBox="0 0 24 24" width="17" height="17" fill="#d97757"><path d="M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.541Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z"/></svg></i>
-              <i><svg viewBox="0 0 24 24" width="17" height="17" fill="#241a12"><path d="M6.1 21 17.4 3h-3.25L2.85 21zM18 21l-4.7-7 1.65-2.6L21.2 21z"/></svg></i>
-              <i><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#5b6b7a" stroke-width="1.8"><path d="M5 12.6A2.6 2.6 0 0 1 7.6 10h8.8a2.6 2.6 0 0 1 2.6 2.6V15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M12 10V7.4"/><circle cx="9.4" cy="14.4" r="1.1" fill="#5b6b7a" stroke="none"/><circle cx="14.6" cy="14.4" r="1.1" fill="#5b6b7a" stroke="none"/></svg></i>
-            </div>
-          </div>
-          <div class="hc hc-act">
-            <b>AI görünürlük aktivitesi</b>
-            <span>Haftalık birleşik atıf oranı</span>
-            <div class="hc-act-row"><em>%38</em><u>↑ 3,45%</u></div>
-            <svg class="hc-spark" viewBox="0 0 200 46" preserveAspectRatio="none" fill="none">
-              <path d="M2 38 22 34 42 36 62 27 82 30 102 19 122 22 142 13 162 15 182 7 198 6" stroke="#3f7d4e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-        </div>
+        <!-- ⛔ SAĞ KOLONDAKİ CİHAZ KALDIRILDI 08-02 (9) — kullanıcı: "bunu kaldır videoyu
+             geri getir". Sırayla laptop (commit 3968231) → 3B perspektif (7b5efd3) →
+             yüzen kartlar (5b7a880) denendi; hiçbiri oturmadı. Panel gösterimi tekrar
+             hero'nun ALTINDAKİ .hero-proof video kartına bırakıldı (o blok hiç kaldırılmadı).
+             ⚠️ .lap-* ve .hc-* CSS'i YERİNDE duruyor — geri istenirse markup git geçmişinde.
+             ⚠️ SAĞ KOLON BOŞALDIĞI İÇİN İKİ-KOLON DÜZENİ DE KAPATILDI (aşağıdaki
+             @media(min-width:980px) bloğu): metin tek başına sola dayalı kalsaydı sağ yarı
+             bomboş duruyordu. Metin ortalı tek kolona döndü. -->
       </div>
     </div>
     <!-- 07-26 fikir #2b: kaydırma ipucu — scroll hikâyesi (kamera kurda yaklaşır) ilk karede belli değildi -->
