@@ -66,7 +66,7 @@
     --maxw:1180px;
   }
   *{ box-sizing:border-box; }
-  html{ overflow-x:clip; scroll-behavior:smooth; }   /* nav çapası yumuşak insin */
+  html{ overflow-x:clip; scroll-behavior:smooth; }   /* JS'siz yedek; smooth-scroll.js kurulunca auto'ya çekiliyor */
   body{ margin:0; background:var(--bg); color:var(--ink); overflow-x:clip;
     font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif;
     font-size:var(--t-0); -webkit-font-smoothing:antialiased;
@@ -528,6 +528,9 @@
 <script src="/landing-theme.js"></script>
 <!-- ⚠️ İKİ MOTOR: story.js pinli perdeleri ([data-act]), answer.js normal bölümlerin
      reveal'ını ([data-line]) sürüyor. Yeni JS yazılmadı — hibrit tam olarak bu. -->
+<!-- ★ Ağırlıklı kaydırma. Native scroll KORUNUR (sarmalayıcı transform edilmez) —
+     yoksa position:sticky ölür ve üç pinli perde çöker. Kapatmak: ?smooth=0 -->
+<script src="/smooth-scroll.js" defer></script>
 <script src="/prototype-story.js" defer></script>
 <script src="/prototype-answer.js" defer></script>
 </body>
