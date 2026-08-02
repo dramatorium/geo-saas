@@ -2673,6 +2673,26 @@
     .ht-logos{ justify-content:flex-start; }
     /* Çubuk sol kolona sığmalı: taban kuraldaki 560px sabit genişliği burada taşırıyor. */
     .hero-scan{ width:100%; max-width:520px; }
+    /* ★ 08-02 (6) LAPTOP 3B AÇIYA ALINDI (kullanıcı referansı: cihaz perspektifte duruyor ve
+       kadrajın sağından taşıyor). Düz duran cihaz "ekran görüntüsü yapıştırılmış" gibiydi.
+       ⚠️ `perspective()` transform ZİNCİRİNİN İÇİNDE, ana öğede `perspective` özelliği olarak
+       DEĞİL: kapak ve taban ayrı kardeşler; perspektifi ebeveyne verirsem ikisi AYRI AYRI
+       projekte edilir ve menteşe hattı kayar. Tek transform ikisini birlikte döndürüyor.
+       ⚠️ transform-origin sola yakın (%18): merkezden döndürülünce cihaz sola doğru da
+       kayıyor ve metin kolonuyla arası daralıyordu; sol kenar sabit, hareket sağa gidiyor.
+       ⚠️ Kap `.hero`ya `overflow-x:clip` ŞART — taşan sağ kenar yoksa sayfaya yatay scroll
+       ekliyor. `hidden` DEĞİL `clip`: hidden yeni bir scroll konteyneri kurup sticky/scroll
+       kurgularını (scrolly.js) bozabilir.
+       ⚠️ Açılar KÜÇÜK tutuldu (14° / 3,5° / -1,5°): daha fazlası panel metnini okunmaz
+       yapıyor — cihaz süs değil, içindeki ürün görünsün diye orada. */
+    .hero{ overflow-x:clip; }
+    .hero-lap{ width:calc(100% + clamp(30px,5.5vw,110px));
+      transform:perspective(1700px) rotateY(14deg) rotateX(3.5deg) rotateZ(-1.5deg);
+      transform-origin:18% 50%; }
+      /* ⚠️ rotateY POZİTİF: negatifi denendi ve YANLIŞ yöndü — sağ kenar öne gelip cihaz
+         metinden UZAKLAŞIYOR gibi duruyordu (ölçüldü: sağ kenar 362px, sol 335px).
+         Pozitifte sağ kenar geri gidiyor, sol kenar (metne bakan yüz) yakın kalıyor;
+         referanstaki duruş bu ve cihazın sağ yan duvarı görünür hâle geliyor. */
   }
   /* <980px: laptop metnin altında, ortalı, biraz daraltılmış */
   @media(max-width:979px){
