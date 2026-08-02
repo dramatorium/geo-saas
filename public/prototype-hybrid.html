@@ -39,7 +39,7 @@
   ⚠️ VARLIK ÖLÇÜLERİ ffprobe İLE DOĞRULANDI (proto 3'te yanlış oran yazılıp CLS
   hatası olmuştu): panel-overview 1400×963 · panel-rakip-live 2000×1550 ·
   ui-olc 1400×748 · ui-kanit 1400×414 · obj-* 720×720 · lagant 720×271 ·
-  karanfil 874×163 · panel-demo-poster 1920×1080.
+  karanfil 874×163 · panel-genel-live(-frame) 1600×1180.
   ⚠️ `.shot img` seçicisi `:not(.obj)` içermek ZORUNDA (kil obje de <img>).
   ⚠️ text-transform:uppercase YOK (lang=tr'de "Okami" → "OKAMİ").
   ⚠️ İlk ifade/kart varsayılan AÇIK — reveal görünür varsayılanı güçlendirir.
@@ -188,7 +188,9 @@
   .shot{ position:relative; border-radius:clamp(12px,1.2vw,18px); }
   .shot::before{ content:""; position:absolute; inset:5% -2% -6% 4%; background:var(--card);
     border:1px solid var(--line); border-radius:inherit; box-shadow:var(--sh-1); z-index:0; opacity:.7; }
-  .shot img:not(.obj){ position:relative; z-index:1; display:block; width:100%; height:auto;
+  /* ⚠️ `video` de listeye eklendi — panel bölümünde canlı kayıt var ve aynı çerçeveyi
+     (kenar, radius, gölge) alması gerekiyor. */
+  .shot img:not(.obj), .shot video{ position:relative; z-index:1; display:block; width:100%; height:auto;
     border-radius:clamp(12px,1.2vw,18px); border:1px solid var(--line); background:var(--card);
     box-shadow:var(--sh-3); }
   .obj{ position:absolute; left:-5%; top:-11%; width:clamp(56px,6.6vw,104px); height:auto;
@@ -335,9 +337,10 @@
     <p class="body">Ölçmek başlangıç. Asıl iş eksik yapısal sinyalleri üretip sitende yayına
       almak — ve sonra aynı soruları yeniden sorup farkı göstermek.</p>
   </div>
-  <div class="shot" data-line>
-    <img src="/img/panel-demo-poster.webp" alt="Okami paneli — Genel Bakış ekranı" width="1920" height="1080" loading="lazy" decoding="async">
-  </div>
+  <!-- ⚠️ 08-02 kullanıcı isteği: buradaki cihaz-çerçeveli panel görseli (panel-demo-poster.webp)
+       KALDIRILDI. Aynı ekranı aşağıdaki PANEL bölümü zaten gösteriyordu — üstelik orada canlı
+       video olarak. İkisi arka arkaya durunca aynı ekran iki kez izleniyordu. Bölüm artık
+       yalnız konumlandırma cümlesini taşıyor. Dosya diskte duruyor, buradan referanssız. -->
 </section>
 
 <!-- ═══════════ [PİN 2] SKOR — pist 300vh ═══════════ -->
@@ -405,7 +408,21 @@
   <div class="p-grid">
     <div data-line>
       <div class="shot">
-        <img src="/img/panel-overview.webp" alt="Okami paneli — Genel Bakış: taranan prompt, aylık atıf, rakip açığı, görünürlük skoru" width="1400" height="963" loading="lazy" decoding="async">
+        <!-- ★ 08-02 kullanıcı isteği: panel bölümüne CANLI VİDEO. Statik `panel-overview.webp`
+             yerine prototype-panel-demo.html'in gerçek kaydı — sayaçların dolması, grafikteki
+             imleç takipli tooltip, segment pilleri ve bir aksiyonun işaretlenmesi. Uydurma
+             animasyon yok, panelin kendi davranışı.
+             ⚠️ POSTER YENİDEN ÜRETİLDİ: `panel-genel-live-poster.webp` kaydın İLK karesiydi —
+             sayaçlar 0'da, grafik boş, panel yarı boş görünüyordu. `-frame.webp` 6,4. saniyeden
+             alındı (her şey render edilmiş hâlde), böylece video oynamasa da kare dolu.
+             ⚠️ `muted` + `playsinline` ŞART: sessiz olmayan video otomatik oynatılmaz, playsinline
+             olmayan video iOS'ta tam ekrana kaçar. -->
+        <video poster="/img/panel-genel-live-frame.webp" width="1600" height="1180"
+               autoplay muted loop playsinline preload="metadata"
+               aria-label="Okami paneli — Genel Bakış ekranının canlı kaydı: sayaçlar, görünürlük aktivitesi ve öncelikli aksiyonlar">
+          <source src="/img/panel-genel-live.webm" type="video/webm">
+          <source src="/img/panel-genel-live.mp4" type="video/mp4">
+        </video>
       </div>
       <p class="p-cap"><b>Genel Bakış</b> — taranan prompt, aylık atıf, rakip açığı; görünürlük
         skoru ve sektör hedefi kıyası; etki/efor etiketli öncelikli aksiyonlar.</p>
