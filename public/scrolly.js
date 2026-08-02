@@ -55,8 +55,22 @@
   if (!scrubs.length) return;
 
   // --- [data-scrub]: --p + data-stage (offsetTop önbellekli; yalnız görünüre-yakın bölümler ölçülür)
+  // SAYFA-BOYU SCRUB İSTİSNASI (08-02): <body>/<html> hedef olduğunda aktiflik kapısı
+  // atlanır ve öğe daima aktif sayılır. Gerekçe MANTIKSAL: kapının işi "görüş alanına
+  // yakın olmayan bölümleri ölçme" — sayfanın tamamını kaplayan bir öğe her zaman
+  // görüş alanındadır, dolayısıyla orada gözlemci hem gereksiz hem de doğrulanması zor.
+  // ⚠️ DÜRÜSTLÜK NOTU: bu istisnayı ilk yazarken gerekçe olarak "IO body için hiç
+  // tetiklenmiyor, ölçtüm" denmişti — o ölçüm GEÇERSİZDİ: test, tarayıcı paneli gizliyken
+  // (document.hidden=true) yapılmıştı ve gizli sayfada IO callback'leri ertelenir,
+  // requestAnimationFrame de hiç koşmaz (ölçüldü: 300ms'de 0 kare). Yani IO'nun body ile
+  // gerçekte ne yaptığı BU KODDA DOĞRULANMADI. İstisna yukarıdaki mantıksal gerekçeyle
+  // duruyor; kaldırılırsa görünür bir sayfada body scrub'ının hâlâ çalıştığı test edilmeli.
+  function isPageLevel(el) {
+    return el === document.body || el === document.documentElement;
+  }
   var items = scrubs.map(function (el) {
-    return { el: el, top: 0, span: 1, stages: parseStages(el), stage: -1, p: -1, active: false };
+    var page = isPageLevel(el);
+    return { el: el, top: 0, span: 1, stages: parseStages(el), stage: -1, p: -1, active: page, page: page };
   });
   function measure() {
     items.forEach(function (it) {
@@ -71,7 +85,7 @@
     });
     onScroll();
   }, { rootMargin: '100% 0px 100% 0px' });
-  items.forEach(function (it) { aio.observe(it.el); });
+  items.forEach(function (it) { if (!it.page) aio.observe(it.el); });   // sayfa-boyu öğe gözlenmez (yuk. istisna)
 
   var ticking = false;
   function update() {

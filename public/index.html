@@ -53,6 +53,7 @@
 <link rel="preload" href="/fonts/urbanist-var-latinext.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/landing-theme.js"></script>
 <script src="/anim-gate.js"></script>
+<script src="/thread-gate.js"></script>
 <link rel="stylesheet" href="/tailwind.css" />
 <style>
   /* Display yüzü: Bricolage Grotesque (self-host, değişken 200–800) — karakterli grotesk, sistem-sans'ın şablonik varsayılanından çıkış; TR diakritikler latin+latin-ext */
@@ -681,6 +682,101 @@
   @media(max-width:560px){
     .engage-steps{ grid-template-columns:1fr; }
     .cf-row{ grid-template-columns:1fr; gap:0; }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+     08-02 — SAYFA-BOYU SCROLLYTELLING İPLİKLERİ (ÖNİZLEME, ?thread=a|b|c)
+     Üç aday yan yana denensin diye. Parametresiz sayfa DEĞİŞMEZ (hepsi display:none).
+     Karar verilince kazanan varsayılana alınır, diğer ikisi SİLİNİR — bu blok kalıcı değil.
+
+     ★ NEDEN BU SEFER FARKLI: 07-24/26/30'da scrollytelling bir SAHNE olarak eklendi
+     (kurt filmi, gece perdesi, tam-ekran manzara) ve argüman taşımadığı için üç kez
+     kaldırıldı. Bunlar sahne değil İPLİK: sayfaya bölüm eklemiyorlar, mevcut omurganın
+     yanında yürüyorlar. Pin YOK — bölümleri ekrana çivileyip scroll'u yavaşlatan kurgu
+     sayfayı uzun hissettiren şeydi.
+
+     ⚠️ KENDİ TOKEN SETİ: `--w-*` sıcak seti `.prf,.pvw,.ship,…` seçicisine SCOPE'LU;
+     bu öğeler <body>'nin doğrudan çocuğu olduğu için orada TANIMSIZ olurdu ve
+     CSS kuralı gereği o bildirimler komple düşerdi (bu dosyada üç kez yaşandı:
+     kil gölgeler, .brands, .act-final). Değerler birebir aynı, sadece yerel.
+
+     ⚠️ `--p`yi <body> yazıyor (scrolly.js [data-scrub]); iplikler onu miras alır.
+     ⚠️ REDUCE-MOTION'DA YAŞAR (07-12 kararı): scroll-orantılı ilerleme otonom animasyon
+     değil. Reduce yalnız `transition`ları kapatır → durak değişimleri anlık olur.
+     ⚠️ aria-hidden: üçü de sayfada zaten TAM hâliyle bulunan anlatının dekoratif
+     tekrarı. Ekran okuyucu gerçek bölümleri okuyor, ipliği değil. */
+  .thr{
+    --t-ac:#bf4d24; --t-ink:#241a12; --t-faint:#7d6a52; --t-line:#ece4da;
+    position:fixed; z-index:60; pointer-events:none; display:none;
+  }
+  html.thread-a .thr-a, html.thread-b .thr-b, html.thread-c .thr-c{ display:block; }
+
+  /* ── A · GÖRÜNÜRLÜK RAYI ─────────────────────────────────────────────────
+     Sol kenarda ince ray; dolgu --p ile büyür, beş durak sırayla yanar.
+     Kaydırma = ürünün kendi döngüsü (ölç → teşhis → müdahale → kanıt). */
+  .thr-a{ left:clamp(14px,2.2vw,34px); top:50%; transform:translateY(-50%);
+    display:none; align-items:center; gap:14px; }
+  html.thread-a .thr-a{ display:flex; }
+  .thr-a-track{ position:relative; width:2px; height:clamp(180px,26vh,260px);
+    background:var(--t-line); border-radius:2px; overflow:hidden; }
+  .thr-a-fill{ position:absolute; inset:0 0 auto 0; transform-origin:top;
+    height:100%; background:var(--t-ac); border-radius:2px;
+    transform:scaleY(var(--p,0)); }
+  .thr-a-steps{ list-style:none; margin:0; padding:0; display:grid;
+    height:clamp(180px,26vh,260px); align-content:space-between; }
+  .thr-a-steps li{ font-size:11.5px; font-weight:600; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--t-faint); opacity:.45;
+    transition:opacity .3s, color .3s; white-space:nowrap; }
+  /* Geçilen duraklar yanar; aktif olan mürekkep rengine çıkar. `~ li` yerine
+     nth-child kullanılıyor çünkü data-stage <body>'de, burada değil. */
+  body[data-stage="0"] .thr-a-steps li:nth-child(1),
+  body[data-stage="1"] .thr-a-steps li:nth-child(-n+2),
+  body[data-stage="2"] .thr-a-steps li:nth-child(-n+3),
+  body[data-stage="3"] .thr-a-steps li:nth-child(-n+4),
+  body[data-stage="4"] .thr-a-steps li{ opacity:1; }
+  body[data-stage="1"] .thr-a-steps li:nth-child(2),
+  body[data-stage="2"] .thr-a-steps li:nth-child(3),
+  body[data-stage="3"] .thr-a-steps li:nth-child(4),
+  body[data-stage="4"] .thr-a-steps li:nth-child(5){ color:var(--t-ink); }
+
+  /* ── B · TEK SORU, PARÇA PARÇA CEVAP ─────────────────────────────────────
+     Alt-solda tek satır; her durakta cümle değişir, öncekiler çekilir.
+     Sahnede aynı anda TEK ifade (AKT2'nin sinema-kartı deseninin sade hâli). */
+  .thr-b{ left:clamp(16px,3vw,44px); bottom:clamp(18px,3.4vh,38px);
+    max-width:min(46ch,44vw); }
+  .thr-b-line{ display:grid; margin:0; }
+  .thr-b-line span{ grid-area:1/1; font-family:'Urbanist',-apple-system,sans-serif;
+    font-size:clamp(15px,1.5vw,20px); font-weight:600; letter-spacing:-.01em;
+    line-height:1.35; color:var(--t-ink); text-wrap:pretty;
+    opacity:0; transform:translateY(6px); transition:opacity .34s, transform .34s; }
+  body[data-stage="0"] .thr-b-line span:nth-child(1),
+  body[data-stage="1"] .thr-b-line span:nth-child(2),
+  body[data-stage="2"] .thr-b-line span:nth-child(3),
+  body[data-stage="3"] .thr-b-line span:nth-child(4),
+  body[data-stage="4"] .thr-b-line span:nth-child(5){ opacity:1; transform:none; }
+
+  /* ── C · KURT YOLCULUĞU ──────────────────────────────────────────────────
+     Marka işareti sağ kenarda --p ile aşağı iner. ⚠️ `top` DEĞİL `translateY`
+     sürülüyor: top layout özelliği, her karede yeniden yerleşim tetikler;
+     transform compositor'da kalır (sayfadaki diğer parallax'lerle aynı kural). */
+  .thr-c{ right:clamp(14px,2.4vw,38px); top:0; height:100%; width:46px; }
+  .thr-c img{ position:absolute; left:0; width:46px; height:auto; display:block;
+    transform:translateY(calc(12vh + var(--p,0) * 70vh));
+    opacity:calc(.35 + var(--p,0) * .65); }
+
+  /* Dar ekran: A ve C kenar boşluğu bırakmıyor → A tepede 2px ilerleme çizgisine
+     iner, C tamamen kalkar, B tam genişliğe yayılır. */
+  @media(max-width:900px){
+    html.thread-a .thr-a{ display:block; left:0; right:0; top:0; transform:none; }
+    .thr-a-track{ width:100%; height:2px; }
+    .thr-a-fill{ inset:0 auto 0 0; width:100%; height:100%;
+      transform-origin:left; transform:scaleX(var(--p,0)); }
+    .thr-a-steps{ display:none; }
+    html.thread-c .thr-c{ display:none; }
+    .thr-b{ left:16px; right:16px; max-width:none; }
+  }
+  @media(prefers-reduced-motion:reduce){
+    .thr-a-steps li, .thr-b-line span{ transition:none; }
   }
 
   .prf{ position:relative; z-index:3;
@@ -3255,7 +3351,33 @@
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Uydurma sonuç üretiyor musunuz?","acceptedAnswer":{"@type":"Answer","text":"Hayır. Tüm skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şeyi \"kanıt\" diye göstermeyiz. Bir iyileştirmenin işe yaradığını söylemeden önce before/after ölçümüyle doğrularız."}},{"@type":"Question","name":"Kod yazmam gerekiyor mu?","acceptedAnswer":{"@type":"Answer","text":"Hayır. Üç yol var: WordPress eklentisi, Cloudflare Worker ya da doğrudan Edge API. İlk ikisi kod gerektirmez."}},{"@type":"Question","name":"Sonuçları ne kadar sürede görürüm?","acceptedAnswer":{"@type":"Answer","text":"İlk görünürlük skorunuzu ~2 dakikada alırsınız. Yapısal iyileştirmelerin etkisi, motorlar sitenizi yeniden taradıkça (genelde günler içinde) before/after ölçümüyle doğrulanır."}},{"@type":"Question","name":"Mevcut SEO çalışmamın yerine mi geçiyor?","acceptedAnswer":{"@type":"Answer","text":"Hayır. Okami sitenizin sıralamasını değiştirmez; AI motorlarının sizi anlayıp alıntılayabilmesi için gereken yapısal sinyalleri üretir. SEO ajansınızla birlikte çalışır."}}]}
 </script>
 </head>
-<body id="top">
+<body id="top" data-scrub data-stage-at="0.09,0.28,0.37,0.69">
+
+  <!-- ★ 08-02 SCROLLYTELLING İPLİKLERİ — ÖNİZLEME (?thread=a|b|c, thread-gate.js).
+       Parametresiz hiçbiri görünmez; canlı ziyaretçi için sayfa değişmedi.
+       Üçü de <body>'nin --p'sini okur (scrolly.js [data-scrub]) ve data-stage ile durak değiştirir.
+       Karar verilince kazanan varsayılana alınacak, diğer ikisi markup+CSS olarak SİLİNECEK. -->
+  <div class="thr thr-a" aria-hidden="true">
+    <div class="thr-a-track"><span class="thr-a-fill"></span></div>
+    <ol class="thr-a-steps">
+      <li>Soru</li><li>Ölçüm</li><li>Teşhis</li><li>Müdahale</li><li>Kanıt</li>
+    </ol>
+  </div>
+
+  <div class="thr thr-b" aria-hidden="true">
+    <p class="thr-b-line">
+      <span>AI seni anıyor mu?</span>
+      <span>Önce ölçüyoruz — altı motorda, tek tek.</span>
+      <span>Sonra nedenini buluyoruz.</span>
+      <span>Eksik sinyalleri üretip sitene alıyoruz.</span>
+      <span>Sonra tekrar ölçüyoruz. Fark buradan görünür.</span>
+    </p>
+  </div>
+
+  <div class="thr thr-c" aria-hidden="true">
+    <img src="/img/logo-okami-mark.svg" alt="" width="46" height="46">
+  </div>
+
 
   <!-- NAV -->
   <header class="nav" id="nav">
