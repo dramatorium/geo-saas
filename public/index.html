@@ -2665,9 +2665,20 @@
       linear-gradient(180deg,#f9f5ee 0%,#f9f5ee 100%);
     background-size:26px 26px, auto;
     background-repeat:repeat, no-repeat;
-    border-bottom-left-radius:50% clamp(48px,7vw,130px);
-    border-bottom-right-radius:50% clamp(48px,7vw,130px);
-    padding-bottom:clamp(96px,13vh,168px);
+    /* ⛔ 08-02 (12) KAVİS KAPATILDI. Zemin krem olunca (11) eğri zaten görünmez olmuştu —
+       AMA ZARARSIZ DEĞİLDİ: `border-radius` yalnız rengi değil NOKTA IZGARASI KATMANINI da
+       kırpıyor, yani noktalar altta yay biçiminde kesiliyordu (kullanıcının ekran
+       görüntüsünde alt bant bomboş görünmesinin sebeplerinden biri). Renkli zemine
+       dönülürse geri açılacak değerler:
+         border-bottom-left-radius:50% clamp(48px,7vw,130px);
+         border-bottom-right-radius:50% clamp(48px,7vw,130px);
+       ⚠️ Geri açılırsa `padding-bottom` da büyütülmeli (aşağıya bak), yoksa eğri metnin
+       içine giriyor. */
+    /* ⚠️ ALT DOLGU 136px → ~21px. O değer (clamp(96px,13vh,168px)) KAVİS İÇİNDİ: eğrinin
+       dikey yarıçapı 130px'e kadar çıkıyor ve içeriğe girmesin diye altta yer bırakılıyordu.
+       Kavis kapanınca gerekçe düştü. ÖLÇÜM: onay satırları ile marka etiketi arası 245px'ti
+       (57 `.hero-in` + 136 burası + 52 `.trust-band`) → 130px. */
+    padding-bottom:clamp(10px,2vh,28px);
   }
   /* ⚠️ `.hero-proof`UN NEGATİF ÜST MARJI (-4,5vh) SIFIRLANDI. O değer, hero'nun DOĞRUDAN
      altında dururken "kart kıvrımdan taşsın" diye verilmişti (07-31). Artık araya
