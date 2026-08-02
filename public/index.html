@@ -2648,10 +2648,21 @@
      titreşim yapıyor. Doku olarak hissedilsin, desen olarak okunmasın.
      ⚠️ `background-size` İKİ DEĞER ALIR — ikinci katman (gradyan) `auto` kalmalı; tek değer
      yazılırsa gradyan da 26px'e döşenip şerit şerit oluyor. */
+  /* ★★ 08-02 (11) ZEMİN TERRAKOTADAN KREME DÖNDÜ (kullanıcı: "krem olsun").
+     ⚠️ TEK BAŞINA ZEMİN DEĞİŞTİRİLEMEZ: 08-02 (7)'de metin/buton/nokta renklerinin HEPSİ
+     koyu zemine göre çevrilmişti (beyaz başlık, beyaz lede, yeşil buton, beyaz noktalar).
+     Krem'e dönerken hepsi geri alınmak zorunda — biri unutulursa krem üstünde beyaz kalıp
+     görünmez oluyor. Aşağıdaki blok tam olarak o geri alma.
+     ⚠️ KAVİS DURUYOR AMA ARTIK GÖRÜNMÜYOR: hero krem, altındaki sayfa da krem → eğri
+     görsel olarak yok. Silmedim çünkü renkli zemine dönülürse tekrar gerekecek; `padding-bottom`
+     da öyle (şimdi yalnız nefes boşluğu). */
   .hero{
+    /* ⚠️ Noktalar ARTIK KOYU: beyaz noktalar krem üstünde tamamen kayboluyordu. Alfa .06 —
+       terrakotadaki .11'in krem üstündeki karşılığı; açık zeminde koyu nokta daha çabuk
+       "görülüyor", aynı alfa verilince desen öne fırlıyor. */
     background-image:
-      radial-gradient(circle, rgba(255,255,255,.11) 1.3px, transparent 1.4px),
-      linear-gradient(158deg,#c4562b 0%,#b8471f 62%,#ad4019 100%);
+      radial-gradient(circle, rgba(36,26,18,.06) 1.3px, transparent 1.4px),
+      linear-gradient(180deg,#f9f5ee 0%,#f9f5ee 100%);
     background-size:26px 26px, auto;
     background-repeat:repeat, no-repeat;
     border-bottom-left-radius:50% clamp(48px,7vw,130px);
@@ -2665,40 +2676,39 @@
      Taşma etkisini artık kavisin kendisi ve laptop veriyor. */
   .hero-proof{ margin-top:clamp(20px,3.4vh,44px); }
 
-  /* — Hero metinleri krem zemine göre ayarlıydı; terrakota üstünde hepsi çevriliyor — */
-  /* ⚠️ Başlık SAF BEYAZ, kırık beyaz değil: display puntosunda %92 beyaz "soluk" okunuyor.
-     #fff / #b8471f = 5,4:1. */
-  .hero h1, .hero h1 .g, .hero h1 .hy{ color:#fff; text-shadow:none; }
-  .hero h1::after{ background:rgba(255,255,255,.85); }
-  /* Lede kırık beyaz: başlıkla arasında hiyerarşi kalsın (ikisi de saf beyaz olursa tek
-     blok gibi okunuyor).
-     ⚠️ ORAN HESAPLANDI, GÖZ KARARI DEĞİL — zemin #b8471f (gradyanın orta durağı, L=0,1479):
-     saf beyaz 5,31:1 · %88 beyaz **4,47:1 → AA'nın 4,5 eşiğinin ALTINDA** · %92 beyaz
-     4,74:1 ✓. Bu yüzden .88 değil .92. Zemin gradyanı koyulaştırılırsa oran ARTAR (güvenli
-     yön); açılırsa bu iki değer yeniden hesaplanmalı. */
-  .hf-side p{ color:rgba(255,255,255,.92); text-shadow:none; }
+  /* — 08-02 (11): 08-02 (7)'de koyu zemin için çevrilen renkler krem'e GERİ ALINIYOR.
+       Oranlar krem (#f9f5ee, L=0,9162) üstünde yeniden hesaplandı. — */
+  /* Başlık sıcak mürekkep: 15,7:1. (Terrakotadaki saf beyaz 5,3:1 idi.) */
+  .hero h1, .hero h1 .g, .hero h1 .hy{ color:#241a12; text-shadow:none; }
+  .hero h1::after{ background:#241a12; }
+  /* Lede: #4a4038 = 9,3:1. Başlıktan açık ama fazlasıyla eşiğin üstünde — hiyerarşi
+     kontrastla değil TONLA kuruluyor, punto zaten 23px. */
+  .hf-side p{ color:#4a4038; text-shadow:none; }
 
-  /* ⚠️ ÇUBUK BUTONU TERRAKOTADAN YEŞİLE: terrakota buton terrakota zeminde kayboluyor.
-     Yeşil uydurma değil — panelin kendi markasında zaten var (#2b5d34, app.html).
-     Beyaz metin üstünde 7,7:1. Referansın da seçimi bu. */
-  .hero-scan .hb-primary{ background:#2b5d34; color:#fff; }
-  .hero-scan .hb-primary:hover{ background:#22492a; }
-  /* Hap artık koyu zemin üstünde: kenar gerekmiyor (krem-üstü ayrım sorunu yoktu burada),
-     gölge derinleşiyor. */
-  .hero-scan{ border-color:transparent; box-shadow:0 14px 34px rgba(60,18,4,.22); }
-  .hero-scan:focus-within{ border-color:rgba(255,255,255,.5); box-shadow:0 16px 38px rgba(60,18,4,.28); }
-  /* Hata metni koyu terrakota idi — zeminle aynı aile, görünmez. Açık kuma çevrildi (8,4:1). */
-  .hf-side p.hero-scan-err{ color:#ffe2d2; }
+  /* ⚠️ BUTON YEŞİLDEN TERRAKOTAYA GERİ: yeşil, terrakota zeminde terrakota butonun
+     kaybolması yüzünden seçilmişti (08-02 (7)); zemin krem olunca o gerekçe düştü ve
+     sayfanın kendi birincil yüzeyi geri geliyor. Beyaz metin üstünde 4,87:1 (07-30 ölçümü). */
+  .hero-scan .hb-primary{ background:#bf4d24; color:#fff; }
+  .hero-scan .hb-primary:hover{ background:#a63f1c; }
+  /* ⚠️ HAP KENARI GERİ GELMEK ZORUNDA: hap #fff, sayfa kremi #f9f5ee — fark küçük olduğu
+     için ayrımı gölge değil KENAR taşıyor (08-02'de bir kez öğrenildi: yalnız gölgeyle
+     bırakılınca hap yüzer gibi değil kirli bir leke gibi okunuyor). Koyu zeminde kenar
+     gereksizdi, orada `transparent` yapılmıştı. */
+  .hero-scan{ border-color:#e7ded1; box-shadow:0 10px 26px rgba(36,26,18,.07); }
+  .hero-scan:focus-within{ border-color:#d3c3ae; box-shadow:0 12px 30px rgba(36,26,18,.10); }
+  /* Hata metni açık kumdu (koyu zemin içindi) — krem üstünde görünmez. Terrakotanın koyu
+     tonuna geri: #a63f1c = 5,3:1. */
+  .hf-side p.hero-scan-err{ color:#a63f1c; }
 
   /* ★ İki onay satırı */
   .hero-ticks{ list-style:none; margin:clamp(14px,2vh,22px) 0 0; padding:0;
-    display:flex; flex-wrap:wrap; gap:8px clamp(18px,2.4vw,34px); }
+    display:flex; flex-wrap:wrap; justify-content:center; gap:8px clamp(18px,2.4vw,34px); }
+  /* ⚠️ ORAN HESAPLANDI: mürekkebin %62'si krem üstünde 4,67:1 (14px için sınırda geçer),
+     %66'sı 5,30:1 → pay bırakmak için .66. Terrakotadaki karşılığı %90 beyazdı. */
   .hero-ticks li{ display:inline-flex; align-items:center; gap:8px;
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    font-size:14px; font-weight:500; color:rgba(255,255,255,.90); }
-  /* ⚠️ %82 denendi → 4,09:1, 14px metin için AA'nın ALTINDA. %90 = 4,60:1 ✓.
-     Onay işareti dekoratif (metin zaten aynı şeyi söylüyor), o yüzden daha soluk kalabilir. */
-  .hero-ticks svg{ flex-shrink:0; color:rgba(255,255,255,.62); }
+    font-size:14px; font-weight:500; color:rgba(36,26,18,.66); }
+  .hero-ticks svg{ flex-shrink:0; color:#bf4d24; }
 
   /* ★ Kavisin altındaki krem marka bandı */
   .trust-band{ position:relative; z-index:3; padding:clamp(34px,5vh,60px) 24px clamp(10px,2vh,24px); }
