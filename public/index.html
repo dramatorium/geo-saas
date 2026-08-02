@@ -2633,8 +2633,27 @@
      ⚠️ ARKA PLAN DESENİ YOK: referansta sağda noktalı ızgara ve dalga dokusu var; ikisi de
      panel görselinin ve yüzen kartların arkasına düşüp okunurluğu düşürüyordu. Zemin sade
      bırakıldı — cihaz ve kartlar zaten yeterli hareket veriyor. */
+  /* ★ 08-02 (10) NOKTA IZGARASI (kullanıcı: "grid ekle") — referansta terrakota alanın
+     üstünde noktalı ızgara vardı; 08-02 (7)'de bilerek atlanmıştı çünkü o turda sağda panel
+     görseli + yüzen kartlar duruyordu ve desen onların arkasına düşüp okunurluğu bozuyordu.
+     Cihaz kalkınca (08-02 (9)) sağ alan boşaldı, gerekçe düştü.
+     ⚠️ AYRI ELEMAN/PSEUDO DEĞİL, ZEMİNİN KENDİ KATMANI: `.hero`nun alt köşelerinde kavis
+     var; desen `.hero-deco` gibi bir çocuk kutuya konsaydı kavisin dışına taşardı (o kap
+     dikdörtgen ve `.hero`da `overflow` yok). Arka plan katmanı olarak border-radius onu
+     kendiliğinden kırpıyor.
+     ⚠️ Nokta, ÇİZGİ ızgara değil: 07-30'da hero'da 72px çizgi ızgarası vardı ve fotoğraf
+     zemine geçilince "moiré gibi okunuyor" diye kaldırılmıştı. Nokta deseni düz renkte o
+     riski taşımıyor.
+     ⚠️ Alfa DÜŞÜK (.11) ve aralık 26px: daha yoğunu 94px'lik display başlığın ardında
+     titreşim yapıyor. Doku olarak hissedilsin, desen olarak okunmasın.
+     ⚠️ `background-size` İKİ DEĞER ALIR — ikinci katman (gradyan) `auto` kalmalı; tek değer
+     yazılırsa gradyan da 26px'e döşenip şerit şerit oluyor. */
   .hero{
-    background:linear-gradient(158deg,#c4562b 0%,#b8471f 62%,#ad4019 100%);
+    background-image:
+      radial-gradient(circle, rgba(255,255,255,.11) 1.3px, transparent 1.4px),
+      linear-gradient(158deg,#c4562b 0%,#b8471f 62%,#ad4019 100%);
+    background-size:26px 26px, auto;
+    background-repeat:repeat, no-repeat;
     border-bottom-left-radius:50% clamp(48px,7vw,130px);
     border-bottom-right-radius:50% clamp(48px,7vw,130px);
     padding-bottom:clamp(96px,13vh,168px);
