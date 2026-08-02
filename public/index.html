@@ -695,8 +695,14 @@
 
   /* Sahne: 3 kolon. Arka hayalet kart 1-2'yi kaplar, ön kart 2. kolonda ÜSTÜNE biner (katman hissi
      referansın taşıyıcı fikri), yan sütun 3'te. Kolonlar minmax(0,..) — uzun kelime taşırmasın. */
-  .prf-stage{ display:grid; grid-template-columns:minmax(0,.72fr) minmax(0,1.15fr) minmax(0,.82fr);
-    gap:clamp(20px,3vw,44px); align-items:start; }
+  /* ⚠️ 08-02: ÜÇÜNCÜ KOLON KALKTI. Sağ ray (.prf-side) kaldırılınca ızgara 3 kolonlu kalmıştı ve
+     üçüncüsü BOŞTU — ölçüldü: 275/440/313, yani sağda 313px + 38px gap ölü alan, kompozisyon
+     1106px sahnenin içinde sola kaçmıştı. Artık iki kolon ve grup ORTALANIYOR (`justify-content`);
+     `fr` yerine içerik genişlikleri korunacak şekilde oranlar aynı tutuldu, `max-width` grubu
+     sahnenin tamamına yayılmaktan alıkoyuyor. Sohbet kartı artık sahnenin tek nesnesi. */
+  .prf-stage{ display:grid; grid-template-columns:minmax(0,.72fr) minmax(0,1.15fr);
+    gap:clamp(20px,3vw,44px); align-items:start;
+    max-width:820px; margin-inline:auto; }
 
   /* ★ KİL OBJE (07-28, kullanıcı "higgsfield kullan aynı zamanda"): hayalet kart boş bir gri levhaydı —
      Higgsfield ile üretilen terrakota kil KONUŞMA BALONU kondu (obj-clay-bubble.webp, marketing_studio_image
@@ -1379,7 +1385,18 @@
   /* ⚠️ ÖZGÜLLÜK TUZAĞI: `.fblock:nth-of-type(even)` (0,2,0) medya sorgusundaki `.fblock`'tan (0,1,0)
      DAHA GÜÇLÜ — medya sorgusu içinde olması onu kazandırmıyor. Dönüşümlü kurallar burada AYRICA
      iptal edilmezse mobilde çift kartlar column'a düşmeyip row-reverse kalır. */
-  @media(max-width:820px){ .fblock{ flex-direction:column; text-align:center; position:static; box-shadow:none; } .fblock:nth-of-type(even){ flex-direction:column; } .fb-copy{ display:flex; flex-direction:column; align-items:center; } .fb-art{ order:-1; margin-right:0; } .fblock:nth-of-type(even) .fb-art{ margin-left:0; } .fb-obj{ position:static; width:88px; margin:0 auto; }
+  @media(max-width:820px){
+    /* ★ 08-02: dekoratif yatay kaydırma dar ekranda SIFIRLANIYOR. `.fblock:nth-of-type(1)/(2)`
+       `.fb-stage`e `translateX(clamp(42px,6.2vw,112px))` veriyor; clamp TABANI 42px olduğu için
+       375px ekranda 6,2vw=23px yerine 42px uygulanıyor ve blok sağdan 3px taşıyıp sayfaya
+       YATAY KAYDIRMA ekliyordu (ölçüldü: fb-stage sağ kenarı 378 > 375). Bu kaydırma iki bloğu
+       birbirine göre kaydıran bir masaüstü kompozisyon oyunu; ≤820px'te bloklar zaten tek kolona
+       inip ortalanıyor, offset'in taşıdığı anlam kalmıyor. */
+    /* ⚠️ SEÇİCİ nth-of-type İÇERMEK ZORUNDA: kaynak kural `.fblock:nth-of-type(1) .fb-stage`
+       (0,3,0) özgüllüğünde; düz `.fblock .fb-stage` (0,2,0) media query içinde bile KAYBEDER
+       (ilk denemede tam bu oldu, taşma sürdü). Eşit özgüllük + sonra gelmek = kazanır. */
+    .fblock:nth-of-type(1) .fb-stage, .fblock:nth-of-type(2) .fb-stage{ transform:none; }
+    .fblock{ flex-direction:column; text-align:center; position:static; box-shadow:none; } .fblock:nth-of-type(even){ flex-direction:column; } .fb-copy{ display:flex; flex-direction:column; align-items:center; } .fb-art{ order:-1; margin-right:0; } .fblock:nth-of-type(even) .fb-art{ margin-left:0; } .fb-obj{ position:static; width:88px; margin:0 auto; }
     .fblock{ animation:none !important; } } /* mobilde deste ve derinlik efekti KAPALI: dar ekranda yapışan kart ekranın yarısını yiyor */
   /* ↑ bento 2 kolon → 1 kolon. Eski mobil kuralı (flex-direction/text-align:center/order) ARTIK
      GEREKSİZ: kart zaten column ve görsel zaten order:-1 — masaüstünde de öyle. Metin ortalanmıyor,
@@ -3610,65 +3627,21 @@
         </div>
       </div>
 
-      <div class="prf-side">
-        <p class="prf-claim"><b>6 AI motorunda ölçüyoruz</b> — eksik yapısal sinyalleri üretip sitene tek tıkla deploy ediyoruz.</p>
-        <p class="prf-lab">Özellikler</p>
-        <ul class="prf-list">
-          <li>Çok motorlu görünürlük ölçümü</li>
-          <li>Yapısal sinyal üretimi <i>·</i> JSON-LD, llms.txt</li>
-          <li>Tek tıkla deploy</li>
-          <li>Before/after kanıt raporu</li>
-        </ul>
-      </div>
+      <!-- 08-02: `.prf-side` sağ rayı (iddia cümlesi + "Özellikler" etiketi + 4 madde)
+           KALDIRILDI. Dört maddesi `.features` bloklarının 01-04 başlıklarının BİREBİR
+           tekrarıydı (ölç / yapısal sinyal / tek tıkla deploy / before-after) ve solundaki
+           sohbet kartı zaten üçünü de GÖSTERİYOR. Aynı şey sayfada üç kez anlatılıyordu.
+           Kart artık sahnenin tek nesnesi. Markup git geçmişinde; CSS (.prf-side/.prf-claim/
+           .prf-lab/.prf-list) PARKTA. -->
     </div>
   </section>
 
-  <!-- PANEL BANDI — 07-28, kullanıcı ".prf'in altına bu tarz bir şey yap ama panelden görsel olsun".
-       Listedeki 4 madde EKRANDA GÖRÜNENLERİN adı (zaman çizelgesi, motor kırılımı, rakip ortalaması,
-       yükselen/düşen sorgular) — görsele bakıp doğrulanabilir, .prf'in özellik listesiyle çakışmaz.
-       Görsel prototype-panel-demo.html'den BUGÜN çekildi (güncel logo, rol etiketi yok). -->
-  <section class="pvw" aria-labelledby="pvwH" data-reveal>
-    <div class="pvw-grid">
-      <h2 id="pvwH"><span>Tahmin etme.</span><br>Ekrana bak.</h2>
-
-      <!-- 07-28 "genel bakış sayfası olsun ve animasyonlu olsun": statik AI Görünürlük karesi (panel-vis-live.webp,
-           diskte duruyor) yerine GENEL BAKIŞ ekranının CANLI KAYDI.
-           ⚠️ Higgsfield panel videoları (panel-act1-genel.* / panel-demo.*) KULLANILAMADI: o karelerde metinler
-           AI-render bozuğu — "omeksite.com", "Yani Terama", "Dışa Akter". Pazarlama karesinde yazım hatası olmaz.
-           Bunun yerine prototype-panel-demo.html playwright ile 1600×1180'de KAYDEDİLDİ; hareketin tamamı
-           prototipin GERÇEK davranışı: (1) sayaçların 900ms count-up'ı, (2) grafikte imleç takipli tooltip,
-           (3) Haftalık→Aylık→Günlük segment pilleri, (4) Öncelikli Aksiyonlar'da bir işin işaretlenmesi.
-           Sahte/kurgu animasyon yok. İlk 2 kare siyahtı (kayıt boyamadan başlıyor) → -ss 0.08 ile kesildi.
-           7,64sn · mp4 520KB + webm 412KB + poster 16KB. Yenilemek gerekirse: scratchpad/rec.mjs yöntemi.
-           [data-panel] ile aynı motora bağlı: tembel yükleme, görüşe girince BİR KEZ oynar, çıkınca duraklar,
-           reduce-motion açıksa hiç oynamaz (poster kalır) — hero kanıt videosuyla aynı politika. loop YOK. -->
-      <figure class="pvw-shot">
-        <!-- 07-28 "video döngü içinde oynasın": loop AÇIK. Bu klipte dikiş sorunu yok — kayıt sayfa
-             yüklenmiş hâlden başlayıp bir aksiyon işaretlenmiş hâlde bitiyor, ikisi de aynı ekran;
-             başa dönüş sakin bir kesme olarak okunuyor. -->
-        <video data-panel loop poster="/img/panel-genel-live-poster.webp" muted playsinline preload="none" tabindex="-1"
-               aria-label="Okami paneli — Genel Bakış ekranı: KPI kartları, AI görünürlük aktivite grafiği, görünürlük skoru ve öncelikli aksiyonlar">
-          <source src="/img/panel-genel-live.webm" type="video/webm">
-          <source src="/img/panel-genel-live.mp4" type="video/mp4">
-        </video>
-      </figure>
-
-      <!-- ⚠️ Bu 4 madde EKRANDA GÖRÜNENLERİN adı — görsel AI Görünürlük'ten Genel Bakış'a çevrilince
-           (07-28) metin de çevrildi; eskisi "motor kırılımı / yükselen-düşen sorgular" diyordu ama o
-           kartlar artık kadrajda değil. Kural: liste videoyla ELDEN DOĞRULANABİLİR kalmalı. -->
-      <div class="pvw-side">
-        <p class="pvw-claim"><b>Skorun, atıfların ve rakip açığın</b> tek ekranda — yanında da ne yapman gerektiği sıralı.</p>
-        <p class="pvw-lab">Panelde</p>
-        <ul class="pvw-list">
-          <li>Taranan prompt · aylık atıf · rakip açığı</li>
-          <li>AI görünürlük aktivitesi <i>·</i> 1H · 1A · 3A · 1Y</li>
-          <li>Görünürlük skoru · sektör hedefi kıyası</li>
-          <li>Öncelikli aksiyonlar · etki / efor etiketli</li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
+  <!-- 08-02: PANEL BANDI 1 (`.pvw`, "Tahmin etme. Ekrana bak." + panel-genel-live videosu)
+       KALDIRILDI — sayfada panel ekranı ÜÇ KEZ gösteriliyordu ve bu bant hero'nun hemen
+       altındaki `.hero-proof` kartıyla AYNI EKRANI (Genel Bakış) tekrar ediyordu. Kalan
+       `.pvw-alt` sayfada başka yerde olmayan tek ekranı taşıyor (Rakipler → SoV, sıra farkı).
+       ⚠️ `img/panel-genel-live.{webm,mp4}` + poster artık REFERANSSIZ (diskte duruyor).
+       ⚠️ `.pvw` taban CSS'i DURUYOR ve gerekli — `.pvw-alt` onun üstüne biniyor. -->
   <!-- PANEL BANDI 2 (AYNALANMIŞ) — 07-28, kullanıcı Mintlify/Vercel kesitini gösterip "bunun altında onu ekle".
        Referansta bu varyantta başlık SOL ÜSTTE, ekran solda-geniş, kanıt cümlesi + liste SAĞDA. .pvw'nin aynası:
        aynı bileşenler, ters kolonlar → iki bant art arda gelince ritim oluşuyor, aynı kalıp iki kez okunmuyor.
@@ -3695,6 +3668,95 @@
       </div>
     </div>
   </section>
+
+  <!-- 08-02 SIRA DÜZELTMESİ: `.features` (çekirdek döngü 01-04) ile `.ship` ("Bunlar da var")
+       YER DEĞİŞTİRDİ. Önceki sırada "bunlar da var" çekirdek anlatıdan ÖNCE geliyordu — ne
+       yaptığımızı söylemeden "ayrıca şunlar da var" demek. Şimdi: döngü → ek teknik derinlik.
+       ⚠️ Aradaki tarihsel yorum blokları (AKT2 gece perdesi + sekmeli demo notları) taşınmadı,
+       yerlerinde kaldı — kaldırılan bölümlerin kayıtları, sıralamayla ilgileri yok. -->
+  <!-- ÖZELLİK BLOKLARI (Clay-tarzı alternatif pastel bloklar) -->
+  <section class="features" id="ozellikler">
+    <!-- ★ BÖLÜM BAŞLIĞI (.feat-head) KALDIRILDI — 07-27, kullanıcı "kaldır ya".
+         Kalkanlar: "TEK DÖNGÜ" eyebrow + <h2>Ölç · optimize et · kanıtla</h2> + altındaki paragraf.
+         Bölüm artık doğrudan 01·Ölç kartıyla açılıyor; kartların kendi başlıkları zaten anlatıyı taşıyor.
+         ⚠️ NE ETKİLENDİ: (a) başlık 07-19'da sticky desteye KATILMIŞTI ("kart bunun üzerine düşsün") —
+         artık deste yalnız 4 karttan oluşuyor, .fblock sticky offsetleri (40/64/88/112px) DEĞİŞMEDİ ve
+         nth-of-type sayımı bozulmadı (feat-head bir div'di, kartlar article). (b) başlığın 30vh'lik alt
+         payı da gitti → hero kanıt kartı ile ilk kart arası nefesi artık yalnız .features üst marjı
+         (clamp(72px,11vh,150px)) taşıyor. CSS (.feat-head/.feat-eyebrow + 820px media override) PARKTA,
+         guard'lı değil ama seçici eşleşmiyor — geri getirmek için bu markup'ı yapıştırmak yeter. -->
+
+        <article class="fblock fb-blue" data-reveal>
+      <div class="fb-copy">
+        <span class="fb-tag">01 · Ölç</span>
+        <h3>6 AI motorunda <b>nerede alıntılandığını</b> gör</h3>
+        <p>İşletmen ChatGPT, Gemini, Perplexity ve Google AI'da anılıyor mu? Hangi promptlarda, rakibe göre neredesin — gerçek zamanlı ölç.</p>
+        <button type="button" class="fb-cta" data-scan>Ücretsiz tara <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-olc.webp" alt="Motor performansı: 6 AI motorunda görünürlük yüzdeleri ve 30 günlük değişim" width="1400" height="748" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-scan.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
+    </article>
+
+    <article class="fblock fb-lav" data-reveal>
+      <div class="fb-copy">
+        <span class="fb-tag">02 · Optimize et</span>
+        <h3>AI'ın okuyacağı <b>yapısal sinyalleri</b> üret</h3>
+        <p>JSON-LD şeması, llms.txt, entity bağları, sitemap... Neyin eksik olduğunu bulur, kopyala-yapıştır varlıkları hazır veririz.</p>
+        <a class="fb-cta" href="#demo">Nasıl çalışır <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-optimize.webp" alt="Yapısal sinyal kartı: JSON-LD enjekte edildi, llms.txt canlı, boost verdict VERIFIED" width="1400" height="786" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-optimize.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
+    </article>
+
+    <article class="fblock fb-coral" data-reveal>
+      <div class="fb-copy">
+        <span class="fb-tag">03 · Deploy et</span>
+        <h3>Düzeltmeleri <b>tek tıkla canlıya</b> al</h3>
+        <p>Rakiplerden farkımız: sadece ölçmüyoruz — yapısal varlıkları sitene deploy ediyoruz. Değişimi ilk günden panelinde yaşa.</p>
+        <a class="fb-cta" href="/register">Ücretsiz başla <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-deploy.webp" alt="Canlı doğrulama: JSON-LD enjekte edildi, llms.txt 200 OK, GPTBot çekti" width="1400" height="288" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-deploy.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
+    </article>
+
+    <article class="fblock fb-green" data-reveal>
+      <div class="fb-copy">
+        <span class="fb-tag">04 · Kanıtla</span>
+        <h3><b>Before/after</b> ile kanıtla, iddia etme</h3>
+        <p>Skorun gün gün nasıl arttığını, atıf oranının değişimini doğrulanmış before/after ile göster. Ajanssan white-label raporla.</p>
+        <button class="fb-cta" type="button" data-scan>Ücretsiz tara <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><!-- 07-26: "Fiyatları gör → #fiyat" ölü kaldı (bölüm çıktı) → sayfanın birincil eylemi olan tarama modalına çevrildi (data-scan) -->
+      </div>
+      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-kanit.webp" alt="Kanıtlanmış lift: önce %24, sonra %32, 5 motorda doğrulandı" width="1400" height="414" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-prove.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
+    </article>
+
+</section>
+
+  <!-- AKT3 — ÜRÜN REVEAL: YUVA YİNE BOŞ. 07-27'de Portföy+Rakipler kesitiyle dolduruldu, AYNI GÜN kullanıcı
+       "2. videoyu kaldır" dedi → kaldırıldı. Landing'de tek panel videosu kaldı: hero altındaki .hero-proof kartı.
+       Geri getirmek için (varlıklar public/img/'de DURUYOR, silinmedi):
+       <section class="act-reveal" id="demo" aria-label="Ürün ekranları"><div class="ar-stage">
+         <video class="ar-video" data-panel poster="/img/panel-derinlik-poster.webp" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true">
+           <source src="/img/panel-derinlik.webm" type="video/webm"><source src="/img/panel-derinlik.mp4" type="video/mp4">
+         </video></div></section>
+       ⚠️ id="arFilm" KULLANMA: landing.js'teki parktaki SCRUB motoru o id'yi arıyor; açılırsa video scroll'a
+       bağlanır, ama bu kesitin sonunda kusursuz-döngü dikişi var (scrub'da sonu başa eriyen tuhaf kare olur).
+       CSS (.act-reveal/.ar-stage/.ar-video) PARKTA ve panel-derinlik.* videosuna göre ayarlı (zemin #e5e5e5,
+       gradient 229…233, aspect-ratio:16/9) — BAŞKA bir video konursa renkleri yeniden ölç.
+       #demo çapası aşağıdaki boş div'de yaşıyor — nav + hero şeridindeki "Nasıl çalışır?" linkleri kırılmasın. -->
+  <div id="demo" aria-hidden="true"></div>
+
+  <!-- ★ FİYATLANDIRMA BÖLÜMÜ LANDING'DEN KALDIRILDI — 07-26, kullanıcı: "fiyatlandırmayı landingpage'den kaldır".
+       Kalkanlar: <section id="fiyat"> = "Basit, dürüst fiyatlandırma" başlığı + 3 plan kartı (Başlangıç/Pro/Ajans)
+       + "Detaylı özellikleri göster" toggle'ı ve karşılaştırma tablosu (#cmpToggle/#cmpPanel).
+       ⚠️ RAKAMLAR ZATEN YANLIŞTI (kaldırmadan önce ölçüldü, config/plans.js ile kıyas): Pro ilan ₺4.999 iken
+       plan-pro ₺2.990; "500 tarama/ay" iken PRO limiti 30; "Başlangıç ₺1.999"un backend karşılığı YOK;
+       Ajans "görüşmeyle/sınırsız" iken plan-agency ₺9.990 sabit + 25 site. Fiyat sayfası yapılırsa bu
+       rakamlar config/plans.js'ten TEK KAYNAKTAN beslenmeli — eski statik değerleri kopyalama.
+       CSS (.price-grid/.price/.ppop-badge/.cmp-*) ve landing.js kodu PARKTA (ikisi de guard'lı: #cmpToggle
+       ve .price-grid yok → sessizce atlanır). Markup git geçmişinde; geri almak için yapıştırmak yeter.
+       #fiyat'a giden bağlantılar bu turda temizlendi (nav, açılış perdesi, footer, 04·Kanıtla CTA, sss.html). -->
+
+  <!-- 07-30: 07-28'de parka alınan ESKİ SSS teaser'ı (3 soru, ikon sağda, ortalanmış
+       başlık, "geri gelecek" notuyla yorumda bekliyordu) SİLİNDİ — yerine aşağıdaki yeni
+       .faq-teaser geçti (4 soru, sss.html ile aynı dil, FAQPage şemalı). İki sürümü birden
+       tutmak ileride hangisinin doğru olduğu sorusunu doğururdu. Eski markup git'te. -->
 
   <!-- BENTO — 07-28, kullanıcı Vercel "Recently shipped" kesitini gösterip "onun da altına bu tarz bir şey".
        ⚠️ Başlık "yeni çıktı" DEMİYOR: yayın tarihlerini doğrulayamadığım için recency iddiası kurmadım.
@@ -3788,90 +3850,6 @@ POST <span class="s">/mcp</span>
        markup'ı git geçmişinde (bu commit'ten önceki hâl) — CSS zaten yerinde olduğu için geri yapıştırmak yeter. -->
 
   <!-- (SEKMELİ ÜRÜN DEMOSU kaldırıldı 07-24 "hepsini kaldır" — #demo bağlantıları aşağıdaki video showcase'e yönlendi) -->
-
-  <!-- ÖZELLİK BLOKLARI (Clay-tarzı alternatif pastel bloklar) -->
-  <section class="features" id="ozellikler">
-    <!-- ★ BÖLÜM BAŞLIĞI (.feat-head) KALDIRILDI — 07-27, kullanıcı "kaldır ya".
-         Kalkanlar: "TEK DÖNGÜ" eyebrow + <h2>Ölç · optimize et · kanıtla</h2> + altındaki paragraf.
-         Bölüm artık doğrudan 01·Ölç kartıyla açılıyor; kartların kendi başlıkları zaten anlatıyı taşıyor.
-         ⚠️ NE ETKİLENDİ: (a) başlık 07-19'da sticky desteye KATILMIŞTI ("kart bunun üzerine düşsün") —
-         artık deste yalnız 4 karttan oluşuyor, .fblock sticky offsetleri (40/64/88/112px) DEĞİŞMEDİ ve
-         nth-of-type sayımı bozulmadı (feat-head bir div'di, kartlar article). (b) başlığın 30vh'lik alt
-         payı da gitti → hero kanıt kartı ile ilk kart arası nefesi artık yalnız .features üst marjı
-         (clamp(72px,11vh,150px)) taşıyor. CSS (.feat-head/.feat-eyebrow + 820px media override) PARKTA,
-         guard'lı değil ama seçici eşleşmiyor — geri getirmek için bu markup'ı yapıştırmak yeter. -->
-
-        <article class="fblock fb-blue" data-reveal>
-      <div class="fb-copy">
-        <span class="fb-tag">01 · Ölç</span>
-        <h3>6 AI motorunda <b>nerede alıntılandığını</b> gör</h3>
-        <p>İşletmen ChatGPT, Gemini, Perplexity ve Google AI'da anılıyor mu? Hangi promptlarda, rakibe göre neredesin — gerçek zamanlı ölç.</p>
-        <button type="button" class="fb-cta" data-scan>Ücretsiz tara <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-      </div>
-      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-olc.webp" alt="Motor performansı: 6 AI motorunda görünürlük yüzdeleri ve 30 günlük değişim" width="1400" height="748" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-scan.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
-    </article>
-
-    <article class="fblock fb-lav" data-reveal>
-      <div class="fb-copy">
-        <span class="fb-tag">02 · Optimize et</span>
-        <h3>AI'ın okuyacağı <b>yapısal sinyalleri</b> üret</h3>
-        <p>JSON-LD şeması, llms.txt, entity bağları, sitemap... Neyin eksik olduğunu bulur, kopyala-yapıştır varlıkları hazır veririz.</p>
-        <a class="fb-cta" href="#demo">Nasıl çalışır <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </div>
-      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-optimize.webp" alt="Yapısal sinyal kartı: JSON-LD enjekte edildi, llms.txt canlı, boost verdict VERIFIED" width="1400" height="786" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-optimize.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
-    </article>
-
-    <article class="fblock fb-coral" data-reveal>
-      <div class="fb-copy">
-        <span class="fb-tag">03 · Deploy et</span>
-        <h3>Düzeltmeleri <b>tek tıkla canlıya</b> al</h3>
-        <p>Rakiplerden farkımız: sadece ölçmüyoruz — yapısal varlıkları sitene deploy ediyoruz. Değişimi ilk günden panelinde yaşa.</p>
-        <a class="fb-cta" href="/register">Ücretsiz başla <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </div>
-      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-deploy.webp" alt="Canlı doğrulama: JSON-LD enjekte edildi, llms.txt 200 OK, GPTBot çekti" width="1400" height="288" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-deploy.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
-    </article>
-
-    <article class="fblock fb-green" data-reveal>
-      <div class="fb-copy">
-        <span class="fb-tag">04 · Kanıtla</span>
-        <h3><b>Before/after</b> ile kanıtla, iddia etme</h3>
-        <p>Skorun gün gün nasıl arttığını, atıf oranının değişimini doğrulanmış before/after ile göster. Ajanssan white-label raporla.</p>
-        <button class="fb-cta" type="button" data-scan>Ücretsiz tara <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><!-- 07-26: "Fiyatları gör → #fiyat" ölü kaldı (bölüm çıktı) → sayfanın birincil eylemi olan tarama modalına çevrildi (data-scan) -->
-      </div>
-      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-kanit.webp" alt="Kanıtlanmış lift: önce %24, sonra %32, 5 motorda doğrulandı" width="1400" height="414" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-prove.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
-    </article>
-
-</section>
-
-  <!-- AKT3 — ÜRÜN REVEAL: YUVA YİNE BOŞ. 07-27'de Portföy+Rakipler kesitiyle dolduruldu, AYNI GÜN kullanıcı
-       "2. videoyu kaldır" dedi → kaldırıldı. Landing'de tek panel videosu kaldı: hero altındaki .hero-proof kartı.
-       Geri getirmek için (varlıklar public/img/'de DURUYOR, silinmedi):
-       <section class="act-reveal" id="demo" aria-label="Ürün ekranları"><div class="ar-stage">
-         <video class="ar-video" data-panel poster="/img/panel-derinlik-poster.webp" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true">
-           <source src="/img/panel-derinlik.webm" type="video/webm"><source src="/img/panel-derinlik.mp4" type="video/mp4">
-         </video></div></section>
-       ⚠️ id="arFilm" KULLANMA: landing.js'teki parktaki SCRUB motoru o id'yi arıyor; açılırsa video scroll'a
-       bağlanır, ama bu kesitin sonunda kusursuz-döngü dikişi var (scrub'da sonu başa eriyen tuhaf kare olur).
-       CSS (.act-reveal/.ar-stage/.ar-video) PARKTA ve panel-derinlik.* videosuna göre ayarlı (zemin #e5e5e5,
-       gradient 229…233, aspect-ratio:16/9) — BAŞKA bir video konursa renkleri yeniden ölç.
-       #demo çapası aşağıdaki boş div'de yaşıyor — nav + hero şeridindeki "Nasıl çalışır?" linkleri kırılmasın. -->
-  <div id="demo" aria-hidden="true"></div>
-
-  <!-- ★ FİYATLANDIRMA BÖLÜMÜ LANDING'DEN KALDIRILDI — 07-26, kullanıcı: "fiyatlandırmayı landingpage'den kaldır".
-       Kalkanlar: <section id="fiyat"> = "Basit, dürüst fiyatlandırma" başlığı + 3 plan kartı (Başlangıç/Pro/Ajans)
-       + "Detaylı özellikleri göster" toggle'ı ve karşılaştırma tablosu (#cmpToggle/#cmpPanel).
-       ⚠️ RAKAMLAR ZATEN YANLIŞTI (kaldırmadan önce ölçüldü, config/plans.js ile kıyas): Pro ilan ₺4.999 iken
-       plan-pro ₺2.990; "500 tarama/ay" iken PRO limiti 30; "Başlangıç ₺1.999"un backend karşılığı YOK;
-       Ajans "görüşmeyle/sınırsız" iken plan-agency ₺9.990 sabit + 25 site. Fiyat sayfası yapılırsa bu
-       rakamlar config/plans.js'ten TEK KAYNAKTAN beslenmeli — eski statik değerleri kopyalama.
-       CSS (.price-grid/.price/.ppop-badge/.cmp-*) ve landing.js kodu PARKTA (ikisi de guard'lı: #cmpToggle
-       ve .price-grid yok → sessizce atlanır). Markup git geçmişinde; geri almak için yapıştırmak yeter.
-       #fiyat'a giden bağlantılar bu turda temizlendi (nav, açılış perdesi, footer, 04·Kanıtla CTA, sss.html). -->
-
-  <!-- 07-30: 07-28'de parka alınan ESKİ SSS teaser'ı (3 soru, ikon sağda, ortalanmış
-       başlık, "geri gelecek" notuyla yorumda bekliyordu) SİLİNDİ — yerine aşağıdaki yeni
-       .faq-teaser geçti (4 soru, sss.html ile aynı dil, FAQPage şemalı). İki sürümü birden
-       tutmak ileride hangisinin doğru olduğu sorusunu doğururdu. Eski markup git'te. -->
 
   <!-- ★ 08-02 KİMLERLE ÇALIŞIYORUZ + TESLİMAT
        PRODUCT.md'de üç persona tanımlı ama sayfada hiçbiri adıyla geçmiyordu. Danışmanlıkta
