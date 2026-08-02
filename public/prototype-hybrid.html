@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Okami — Hibrit (prototip 4)</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.svg">
+<!--
+  ★ 08-02 PROTOTİP 4 — "Hibrit"
+  Kullanıcı: okamihub.com + prototype-story.html → "bazı noktalarda scrollytelling,
+  bazılarında normal olan bir prototip".
+
+  ★ TEMEL FİKİR: PİN, NOKTALAMA İŞARETİDİR.
+  Prototip 1/3 her perdeyi ekrana çiviliyor → sayfa uzuyor, ziyaretçi yoruluyor.
+  Canlı sayfa hiç pinlemiyor → anlatı düz okunuyor, hiçbir an öne çıkmıyor.
+  Burada YALNIZ ÜÇ AN pinli, gerisi normal akıyor:
+
+    [PİN] 1 · Soru      — üç ifade sırayla (kanca; beat gerektiriyor)
+     ...  marka bandı · panel kanıtı                      (normal)
+    [PİN] 2 · Skor      — sayaç 0→32 (sayının tırmanışı argümanın kendisi)
+     ...  ne yapıyoruz · panel ekranları                  (normal)
+    [PİN] 3 · Kanıt     — eğri kaydırdıkça çiziliyor
+     ...  kimler · SSS · iletişim                         (normal)
+
+  Pinli anlar seçilirken tek ölçüt: KAYDIRMA ARGÜMANIN KENDİSİ Mİ? Üç ifadenin
+  sırayla gelmesi, sayının tırmanması ve eğrinin çizilmesi — üçünde de evet.
+  Dört adımın listesi ya da panel ekranları için hayır; onlar taranarak okunur,
+  pinlenirse sadece yavaşlar.
+
+  ⚠️ İKİ MOTOR BİRLİKTE, YENİ JS YAZILMADI:
+   · /prototype-story.js  → [data-act] pinli perdeler (--ap, data-stage, sayaç)
+   · /prototype-answer.js → [data-line] normal bölümlerde görününce açılma
+  Hibrit tam olarak bu: iki prototipin mekaniği yan yana. Üretime alınırsa
+  ikisi tek dosyada birleştirilir.
+  ⚠️ prototype-story.js `<html>`e p≥.66'da data-mood="day" yazar; burada tüketen
+  kural YOK (tek palet), zararsız.
+
+  ⚠️ VARLIK ÖLÇÜLERİ ffprobe İLE DOĞRULANDI (proto 3'te yanlış oran yazılıp CLS
+  hatası olmuştu): panel-overview 1400×963 · panel-rakip-live 2000×1550 ·
+  ui-olc 1400×748 · ui-kanit 1400×414 · obj-* 720×720 · lagant 720×271 ·
+  karanfil 874×163 · panel-demo-poster 1920×1080.
+  ⚠️ `.shot img` seçicisi `:not(.obj)` içermek ZORUNDA (kil obje de <img>).
+  ⚠️ text-transform:uppercase YOK (lang=tr'de "Okami" → "OKAMİ").
+  ⚠️ İlk ifade/kart varsayılan AÇIK — reveal görünür varsayılanı güçlendirir.
+  ⚠️ overflow-x:clip hem html hem body'de.
+-->
+<style>
+  @font-face{ font-family:'Archivo'; font-style:normal; font-weight:100 900; font-stretch:62% 125%; font-display:swap; src:url(/fonts/archivo-var-latin.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face{ font-family:'Archivo'; font-style:normal; font-weight:100 900; font-stretch:62% 125%; font-display:swap; src:url(/fonts/archivo-var-latinext.woff2) format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face{ font-family:'EB Garamond'; font-style:italic; font-weight:400; font-display:swap; src:url(/fonts/ebgaramond-it-latin.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face{ font-family:'EB Garamond'; font-style:italic; font-weight:400; font-display:swap; src:url(/fonts/ebgaramond-it-latinext.woff2) format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face{ font-family:'Plus Jakarta Sans'; font-style:normal; font-weight:200 800; font-display:swap; src:url(/fonts/pjs-var-latin.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face{ font-family:'Plus Jakarta Sans'; font-style:normal; font-weight:200 800; font-display:swap; src:url(/fonts/pjs-var-latinext.woff2) format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+
+  :root{
+    --bg:#f9f5ee; --ink:#241a12; --dim:#6b5b4c; --faint:#7d6a52; --line:#ece4da; --card:#fff;
+    --ac:#bf4d24; --ac-t:#b8481f; --pos:#337049;
+    --t--1:12.8px; --t-0:17px; --t-1:22.6px; --t-2:30.2px; --t-3:40.2px; --t-4:53.6px; --t-5:71.4px;
+    --s-1:8px; --s-2:13px; --s-3:21px; --s-4:34px; --s-5:55px; --s-6:89px; --s-7:144px;
+    --ease:cubic-bezier(.22,1,.36,1); --dur:.6s;
+    --sh-1:0 1px 2px rgba(64,38,20,.05), 0 2px 8px rgba(64,38,20,.05);
+    --sh-2:0 2px 4px rgba(64,38,20,.06), 0 18px 40px rgba(64,38,20,.10);
+    --sh-3:0 3px 8px rgba(64,38,20,.07), 0 40px 90px rgba(64,38,20,.16);
+    --clay-sh-m:0 12px 16px rgba(64,38,20,.24);
+    --maxw:1180px;
+  }
+  *{ box-sizing:border-box; }
+  html{ overflow-x:clip; }
+  body{ margin:0; background:var(--bg); color:var(--ink); overflow-x:clip;
+    font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif;
+    font-size:var(--t-0); -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(circle, rgba(36,26,18,.06) 1.3px, transparent 1.4px),
+      linear-gradient(180deg,#f9f5ee 0%,#f9f5ee 100%);
+    background-size:26px 26px, auto; background-repeat:repeat, no-repeat;
+    background-attachment:fixed, fixed; }
+
+  .disp{ font-family:'Archivo',-apple-system,sans-serif; font-weight:800; font-stretch:104%;
+    letter-spacing:-.028em; line-height:1.03; text-wrap:balance; margin:0; }
+  .disp em{ font-family:'EB Garamond',Georgia,serif; font-style:italic; font-weight:400;
+    font-stretch:normal; letter-spacing:0; }
+  .lab{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:var(--t--1); letter-spacing:.17em; }
+  .wrap{ width:min(var(--maxw), calc(100% - var(--s-5))); margin-inline:auto; }
+  .body{ margin:0; font-size:var(--t-0); line-height:1.62; color:var(--dim); max-width:44ch; text-wrap:pretty; }
+
+  /* ── NAV ───────────────────────────────────────────────────────────────*/
+  .nav{ position:fixed; inset:var(--s-2) 0 auto; z-index:60; display:flex; justify-content:center; pointer-events:none; }
+  .nav-in{ pointer-events:auto; display:flex; align-items:center; gap:var(--s-3);
+    padding:8px 8px 8px 17px; border-radius:999px; background:rgba(255,255,255,.84);
+    -webkit-backdrop-filter:blur(16px) saturate(1.4); backdrop-filter:blur(16px) saturate(1.4);
+    border:1px solid rgba(236,228,218,.9); box-shadow:var(--sh-1); }
+  .nav-mk{ display:flex; align-items:center; gap:9px; font-family:'Archivo',sans-serif;
+    font-weight:700; font-size:15px; letter-spacing:-.012em; color:var(--ink); text-decoration:none; }
+  .nav-mk img{ width:21px; height:21px; display:block; }
+  .nav-cta{ font-size:13.5px; font-weight:600; padding:9px 18px; border-radius:999px;
+    background:var(--ac); color:#fff; text-decoration:none; white-space:nowrap;
+    transition:background .2s var(--ease), transform .2s var(--ease); }
+  .nav-cta:hover{ background:#a63f1c; transform:translateY(-1px); }
+
+  /* ═══ PİNLİ PERDE — sayfada YALNIZ ÜÇ TANE ════════════════════════════
+     .act = pist (uzun), .act-stage = sahne (sticky, bir ekran).
+     ⚠️ overflow VERİLMEZ — yeni scroll konteyneri sticky'yi bozar. */
+  .act{ position:relative; }
+  .act-stage{ position:sticky; top:0; min-height:100svh; display:grid; align-content:center;
+    padding:calc(var(--s-7) - 16px) 0 var(--s-6); }
+  .act-in{ width:min(var(--maxw), calc(100% - var(--s-5))); margin-inline:auto; }
+  /* Pinli perdenin bittiğini gözle belli eden ince ayraç: pin→normal geçişinde
+     sayfa "kesildi" gibi durmasın diye. */
+  .act + .flow{ border-top:1px solid var(--line); }
+
+  /* ═══ NORMAL AKAN BÖLÜM ═══════════════════════════════════════════════*/
+  .flow{ padding:var(--s-6) 0; }
+  .flow-head{ margin-bottom:var(--s-5); }
+  .flow h2{ font-family:'Archivo',sans-serif; font-weight:800; font-stretch:103%;
+    font-size:clamp(var(--t-2), 3.2vw, var(--t-3)); line-height:1.08; letter-spacing:-.026em; margin:0 0 var(--s-2); }
+  .flow h2 b{ color:var(--ac-t); font-weight:800; }
+  .kick{ display:block; color:var(--faint); margin-bottom:var(--s-2); }
+  /* ⚠️ Reveal yalnız html.js + no-preference altında; gözcü prototype-answer.js'te.
+     Çıplak varsayılan DAİMA görünür. */
+  @media(prefers-reduced-motion:no-preference){
+    html.js [data-line]{ opacity:0; transform:translateY(10px);
+      transition:opacity .5s var(--ease), transform .5s var(--ease); }
+    html.js [data-line].is-on{ opacity:1; transform:none; }
+  }
+
+  /* ── PİN 1 · SORU ──────────────────────────────────────────────────────*/
+  #pin1 .act-in{ text-align:center; }
+  .p1-h{ font-size:clamp(var(--t-3), 5.4vw, var(--t-5)); }
+  .p1-h .hot{ color:var(--ac-t); }
+  .p1-sub{ margin:var(--s-3) auto 0; max-width:50ch; font-size:var(--t-1); line-height:1.5; color:var(--dim); }
+  .steps{ display:grid; }
+  .step{ grid-area:1/1; opacity:0; transform:translateY(14px);
+    transition:opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+  .step:first-child{ opacity:1; transform:none; }
+  #pin1[data-stage="1"] .step:first-child,
+  #pin1[data-stage="2"] .step:first-child{ opacity:0; transform:translateY(-14px); }
+  #pin1[data-stage="1"] .step:nth-child(2),
+  #pin1[data-stage="2"] .step:nth-child(3){ opacity:1; transform:none; }
+  .qs{ display:flex; flex-wrap:wrap; gap:var(--s-1); justify-content:center; margin-top:var(--s-4); }
+  .qs span{ font-size:15px; padding:9px 16px; border-radius:999px; background:var(--card);
+    border:1px solid var(--line); box-shadow:var(--sh-1); }
+  .cue{ position:absolute; left:50%; transform:translateX(-50%); bottom:var(--s-5);
+    color:var(--faint); display:grid; justify-items:center; gap:var(--s-1);
+    opacity:calc(1 - var(--ap,0) * 3.4); }
+
+  /* ── PİN 2 · SKOR ──────────────────────────────────────────────────────*/
+  #pin2 .act-in{ text-align:center; }
+  .p2-lead{ font-size:var(--t-1); color:var(--dim); margin:0 auto var(--s-4); max-width:36ch; line-height:1.5; }
+  .p2-num{ font-family:'Archivo',sans-serif; font-weight:800; font-stretch:110%;
+    font-size:clamp(var(--t-5), 18vw, 240px); line-height:.86; letter-spacing:-.045em;
+    display:block; font-variant-numeric:tabular-nums; }
+  .p2-of{ font-size:var(--t-1); color:var(--dim); margin:var(--s-3) 0 0; }
+  .p2-of b{ color:var(--ac-t); font-weight:600; }
+  .p2-note{ margin:var(--s-5) auto 0; max-width:56ch; font-size:15.5px; line-height:1.6; color:var(--dim);
+    opacity:0; transform:translateY(10px);
+    transition:opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+  #pin2[data-stage="1"] .p2-note, #pin2[data-stage="2"] .p2-note{ opacity:1; transform:none; }
+  .eng-grid{ display:grid; grid-template-columns:repeat(6,1fr); gap:var(--s-2);
+    margin-top:var(--s-5); padding-top:var(--s-3); border-top:1px solid var(--line); }
+  .eng-grid div{ text-align:left; }
+  .eng-grid .n{ font-family:'Archivo',sans-serif; font-weight:800; font-size:var(--t-1);
+    letter-spacing:-.02em; display:block; }
+  .eng-grid .e{ color:var(--faint); font-size:12.5px; }
+
+  /* ── PİN 3 · KANIT ─────────────────────────────────────────────────────*/
+  #pin3 .act-in{ display:grid; gap:var(--s-4); }
+  .p3-chart{ width:100%; height:clamp(180px,30vh,280px); display:block; overflow:visible; }
+  .p3-grid line{ stroke:var(--line); stroke-width:1; }
+  .p3-line{ fill:none; stroke:var(--ac); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round;
+    stroke-dasharray:var(--len,1010); stroke-dashoffset:calc(var(--len,1010) * (1 - min(1, var(--ap,0) / .72))); }
+  .p3-dot{ r:5.5; fill:var(--ac); opacity:calc(min(1, max(0, (var(--ap,0) - .66) * 6))); }
+  .p3-axis{ display:flex; justify-content:space-between; color:var(--faint); }
+  .p3-foot{ display:flex; flex-wrap:wrap; gap:var(--s-2) var(--s-4); align-items:baseline;
+    color:var(--dim); font-size:14.5px; padding-top:var(--s-3); border-top:1px solid var(--line); }
+  .p3-foot b{ color:var(--ink); font-weight:600; }
+
+  /* ── Ortak: ekran gösterimi ────────────────────────────────────────────*/
+  .shot{ position:relative; border-radius:clamp(12px,1.2vw,18px); }
+  .shot::before{ content:""; position:absolute; inset:5% -2% -6% 4%; background:var(--card);
+    border:1px solid var(--line); border-radius:inherit; box-shadow:var(--sh-1); z-index:0; opacity:.7; }
+  .shot img:not(.obj){ position:relative; z-index:1; display:block; width:100%; height:auto;
+    border-radius:clamp(12px,1.2vw,18px); border:1px solid var(--line); background:var(--card);
+    box-shadow:var(--sh-3); }
+  .obj{ position:absolute; left:-5%; top:-11%; width:clamp(56px,6.6vw,104px); height:auto;
+    filter:drop-shadow(var(--clay-sh-m)); z-index:3; }
+
+  /* ── Marka bandı ───────────────────────────────────────────────────────*/
+  .trust{ text-align:center; }
+  .trust p{ margin:0 0 var(--s-3); color:var(--faint); }
+  .trust-row{ display:flex; align-items:center; justify-content:center; gap:var(--s-5); flex-wrap:wrap; }
+  .trust-row img{ height:26px; width:auto; opacity:.6; }
+
+  /* ── Dört adım (normal ızgara) ─────────────────────────────────────────*/
+  .steps4{ display:grid; grid-template-columns:repeat(4,1fr); gap:var(--s-4); }
+  .steps4 > div{ padding-top:var(--s-2); border-top:2px solid var(--line); }
+  .steps4 .n{ display:block; color:var(--ac-t); margin-bottom:var(--s-1); }
+  .steps4 h3{ font-family:'Archivo',sans-serif; font-weight:700; font-size:var(--t-1);
+    letter-spacing:-.018em; margin:0 0 var(--s-1); }
+  .steps4 p{ margin:0; font-size:15px; line-height:1.55; color:var(--dim); }
+
+  /* ── Panel ekranları (normal 2-up) ─────────────────────────────────────*/
+  .p-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:var(--s-4); align-items:stretch; }
+  .p-grid > div{ display:flex; flex-direction:column; }
+  .p-cap{ margin:auto 0 0; padding-top:var(--s-4); font-size:14.5px; color:var(--dim); line-height:1.5; }
+  .p-cap b{ color:var(--ink); font-weight:600; }
+  .p-list{ list-style:none; margin:var(--s-5) 0 0; padding:0; display:grid; gap:var(--s-2);
+    grid-template-columns:repeat(2,1fr); }
+  .p-list li{ position:relative; padding-left:22px; font-size:15.5px; line-height:1.5; }
+  .p-list li::before{ content:"✓"; position:absolute; left:0; color:var(--pos); font-weight:700; }
+
+  /* ── Kimler ────────────────────────────────────────────────────────────*/
+  .who{ display:grid; grid-template-columns:repeat(3,1fr); gap:var(--s-4); }
+  .who > div{ padding-top:var(--s-3); border-top:1px solid var(--line); }
+  .who h3{ font-family:'Archivo',sans-serif; font-weight:700; font-size:var(--t-1);
+    margin:0 0 var(--s-1); letter-spacing:-.015em; }
+  .who p{ margin:0; font-size:15px; line-height:1.55; color:var(--dim); }
+
+  /* ── SSS ───────────────────────────────────────────────────────────────*/
+  .faq{ display:grid; gap:var(--s-3); max-width:820px; }
+  .faq > div{ padding-bottom:var(--s-3); border-bottom:1px solid var(--line); }
+  .faq h3{ font-size:var(--t-0); font-weight:600; margin:0 0 6px; }
+  .faq p{ margin:0; font-size:15.5px; line-height:1.58; color:var(--dim); }
+
+  /* ── Kapanış ───────────────────────────────────────────────────────────*/
+  .end{ text-align:center; padding:var(--s-7) 0; }
+  .end h2{ font-size:clamp(var(--t-3), 5.4vw, var(--t-5)); margin:0; }
+  .end h2 em{ color:var(--ac-t); }
+  .end .body{ margin:var(--s-3) auto 0; max-width:46ch; text-align:center; font-size:var(--t-1); }
+  .cta{ display:inline-flex; align-items:center; gap:9px; margin-top:var(--s-4);
+    padding:16px 32px; border-radius:999px; background:var(--ac); color:#fff;
+    font-size:16px; font-weight:600; text-decoration:none; box-shadow:var(--sh-2);
+    transition:background .2s var(--ease), transform .2s var(--ease); }
+  .cta:hover{ background:#a63f1c; transform:translateY(-2px); }
+  .foot{ margin-top:var(--s-6); padding-top:var(--s-3); border-top:1px solid var(--line);
+    color:var(--faint); display:flex; justify-content:center; flex-wrap:wrap; gap:var(--s-1) var(--s-3); }
+  .foot a{ color:var(--ink); }
+  .tag{ display:inline-block; padding:4px 11px; border-radius:999px; border:1px solid var(--line);
+    background:var(--card); color:var(--faint); }
+
+  @media(max-width:980px){
+    .steps4{ grid-template-columns:repeat(2,1fr); }
+    .eng-grid{ grid-template-columns:repeat(3,1fr); }
+    .p-grid, .who, .p-list{ grid-template-columns:1fr; }
+    .body{ max-width:none; }
+    .obj{ left:auto; right:2%; top:-8%; width:clamp(50px,12vw,76px); }
+  }
+  @media(max-width:560px){
+    .steps4{ grid-template-columns:1fr; }
+    .eng-grid{ grid-template-columns:repeat(2,1fr); }
+  }
+  @media(prefers-reduced-motion:reduce){
+    .step,.p2-note,.cta,.nav-cta{ transition:none; }
+  }
+  html:not(.js) .act{ height:auto !important; }
+  html:not(.js) .act-stage{ position:static; min-height:0; padding:var(--s-6) 0; }
+  html:not(.js) .steps{ gap:var(--s-3); }
+  html:not(.js) .step,
+  html:not(.js) .p2-note{ grid-area:auto; opacity:1; transform:none; }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="nav-mk" href="/"><img src="/img/logo-okami-mark.svg" alt="" width="21" height="21">Okami</a>
+    <a class="nav-cta" href="#basla">Görüşme al</a>
+  </div>
+</header>
+
+<!-- ═══════════ [PİN 1] SORU — pist 280vh ═══════════ -->
+<section class="act" id="pin1" data-act data-stage="0" data-stage-at="0.30,0.62" style="height:280vh">
+  <div class="act-stage">
+    <div class="act-in">
+      <p class="lab kick">OKAMI · AI GÖRÜNÜRLÜĞÜ</p>
+      <div class="steps">
+        <div class="step">
+          <p class="disp p1-h">Müşterin artık<br>Google'lamıyor.</p>
+          <p class="p1-sub">Yeni müşteri arayışı arama kutusunda değil, bir sohbet penceresinde
+            başlıyor — ve oradan tek bir kısa liste çıkıyor.</p>
+        </div>
+        <div class="step">
+          <p class="disp p1-h"><em>AI'a</em> soruyor.</p>
+          <div class="qs">
+            <span>istanbul'da en iyi yapı market hangisi?</span>
+            <span>laminat parke için hangi firma?</span>
+            <span>kısa sürede tadilat yapan var mı?</span>
+          </div>
+        </div>
+        <div class="step">
+          <p class="disp p1-h">Ve o listede<br><span class="hot">adın geçmiyor.</span></p>
+          <p class="p1-sub">Ürünün var, sayfan var, müşterin var. Motorlar seni o soruya
+            bağlayamadığı için cevabın dışında kalıyorsun.</p>
+        </div>
+      </div>
+    </div>
+    <div class="cue">
+      <span class="lab">KAYDIR</span>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────── normal: marka bandı ─────────── -->
+<section class="flow wrap trust">
+  <p class="lab" data-line>BİZE GÜVENEN MARKALAR</p>
+  <div class="trust-row" data-line>
+    <img src="/img/logos/lagant.webp" alt="Lagant Yapı Dekorasyon" width="720" height="271" loading="lazy" decoding="async">
+    <img src="/img/logos/karanfil.webp" alt="Karanfil Çiçekçilik" width="874" height="163" loading="lazy" decoding="async">
+  </div>
+</section>
+
+<!-- ─────────── normal: panel kanıtı ─────────── -->
+<section class="flow wrap">
+  <div class="flow-head" data-line>
+    <span class="lab kick">RAKİPLER ÖLÇER</span>
+    <h2>Biz düzeltip <b>kanıtlarız.</b></h2>
+    <p class="body">Ölçmek başlangıç. Asıl iş eksik yapısal sinyalleri üretip sitende yayına
+      almak — ve sonra aynı soruları yeniden sorup farkı göstermek.</p>
+  </div>
+  <div class="shot" data-line>
+    <img src="/img/panel-demo-poster.webp" alt="Okami paneli — Genel Bakış ekranı" width="1920" height="1080" loading="lazy" decoding="async">
+  </div>
+</section>
+
+<!-- ═══════════ [PİN 2] SKOR — pist 300vh ═══════════ -->
+<section class="act" id="pin2" data-act data-stage="0" data-stage-at="0.58,0.86" style="height:300vh">
+  <div class="act-stage">
+    <div class="act-in">
+      <p class="p2-lead">Bu anların hepsini ölçüp tek bir sayıya indiriyoruz.</p>
+      <span class="p2-num" data-count-from="0" data-count-to="32">0</span>
+      <p class="p2-of">/ 100 · <b>Görünürlük Skoru</b></p>
+      <p class="p2-note">
+        Sektörünün tipik müşteri sorularını altı AI motoruna soruyoruz — her birini birden
+        çok kez, çünkü cevaplar sabit değil, dalgalanıyor. Kaç soruda anıldığın bu sayıyı veriyor.
+        <span class="lab tag">ÖRNEK DEĞER</span>
+      </p>
+      <div class="eng-grid">
+        <div><span class="n">%41</span><span class="e">Gemini</span></div>
+        <div><span class="n">%38</span><span class="e">OpenAI</span></div>
+        <div><span class="n">%33</span><span class="e">Claude</span></div>
+        <div><span class="n">%29</span><span class="e">Perplexity</span></div>
+        <div><span class="n">%26</span><span class="e">Copilot</span></div>
+        <div><span class="n">%22</span><span class="e">Grok</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────── normal: ne yapıyoruz ─────────── -->
+<section class="flow wrap">
+  <div class="flow-head" data-line>
+    <span class="lab kick">NE YAPIYORUZ</span>
+    <h2>Seni cevabın <b>içine sokuyoruz.</b></h2>
+  </div>
+  <div class="steps4">
+    <div data-line>
+      <span class="lab n">01 · ÖLÇ</span>
+      <h3>Boşluğu buluruz</h3>
+      <p>Hangi müşteri sorularında yoksun, yerine kim öneriliyor — motor motor, sorgu sorgu.</p>
+    </div>
+    <div data-line>
+      <span class="lab n">02 · OPTİMİZE ET</span>
+      <h3>Sinyalleri üretiriz</h3>
+      <p>JSON-LD şeması, <code>llms.txt</code> kapsam satırları, SSS işaretlemesi.</p>
+    </div>
+    <div data-line>
+      <span class="lab n">03 · DEPLOY ET</span>
+      <h3>Yayına alırız</h3>
+      <p>Dosyaları e-postayla göndermeyiz; WordPress eklentisi ya da doğrudan kurulumla canlıya çıkar.</p>
+    </div>
+    <div data-line>
+      <span class="lab n">04 · KANITLA</span>
+      <h3>Tekrar ölçeriz</h3>
+      <p>Aynı sorular, aynı motorlar, önce ve sonra. Arttıysa da artmadıysa da raporda durur.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────── normal: panel ekranları ─────────── -->
+<section class="flow wrap">
+  <div class="flow-head" data-line>
+    <span class="lab kick">PANEL</span>
+    <h2>Her şey <b>tek ekranda.</b></h2>
+    <p class="body">Skorun, motor kırılımın, rakip açığın ve sıradaki işler — tahmin etmeden,
+      rapor beklemeden.</p>
+  </div>
+  <div class="p-grid">
+    <div data-line>
+      <div class="shot">
+        <img src="/img/panel-overview.webp" alt="Okami paneli — Genel Bakış: taranan prompt, aylık atıf, rakip açığı, görünürlük skoru" width="1400" height="963" loading="lazy" decoding="async">
+      </div>
+      <p class="p-cap"><b>Genel Bakış</b> — taranan prompt, aylık atıf, rakip açığı; görünürlük
+        skoru ve sektör hedefi kıyası; etki/efor etiketli öncelikli aksiyonlar.</p>
+    </div>
+    <div data-line>
+      <div class="shot">
+        <img src="/img/panel-rakip-live.webp" alt="Okami paneli — Rakipler: pazar payı, sıra farkı ve seni geçtiği promptlar" width="2000" height="1550" loading="lazy" decoding="async">
+      </div>
+      <p class="p-cap"><b>Rakipler</b> — pazar payı (SoV) dağılımı, sıra farkı ve seni geçtiği
+        promptlar, hangi motorda olduğuyla birlikte.</p>
+    </div>
+  </div>
+  <ul class="p-list" data-line>
+    <li>Çok motorlu ölçüm — altı motor, haftalık tarama</li>
+    <li>Yapısal varlık üretimi ve tek tıkla deploy</li>
+    <li>Önce/sonra kanıt raporu</li>
+    <li>Ajanslar için çoklu müşteri, ayrı çalışma alanları</li>
+    <li>MCP sunucusu ve keşif dosyaları</li>
+    <li>Search Console bağlantısı</li>
+  </ul>
+</section>
+
+<!-- ═══════════ [PİN 3] KANIT — pist 260vh ═══════════ -->
+<section class="act" id="pin3" data-act data-stage="0" data-stage-at="0.72" style="height:260vh">
+  <div class="act-stage">
+    <div class="act-in">
+      <div>
+        <span class="lab kick">KANIT</span>
+        <h2 class="disp" style="font-size:clamp(var(--t-2),3.6vw,var(--t-4))">Değişimi iddia etmiyoruz.<br><b style="color:var(--ac-t)">Gösteriyoruz.</b></h2>
+      </div>
+      <svg class="p3-chart" viewBox="0 0 960 300" preserveAspectRatio="none" role="img"
+           aria-label="Örnek görünürlük eğrisi: altı ayda %12'den %32'ye yükseliş">
+        <g class="p3-grid">
+          <line x1="0" y1="300" x2="960" y2="300"/><line x1="0" y1="200" x2="960" y2="200"/>
+          <line x1="0" y1="100" x2="960" y2="100"/><line x1="0" y1="4" x2="960" y2="4"/>
+        </g>
+        <polyline class="p3-line" style="--len:1010" points="0,264 192,240 384,222 576,150 768,120 960,86"/>
+        <circle class="p3-dot" cx="960" cy="86"/>
+      </svg>
+      <div class="p3-axis lab"><span>ŞUB</span><span>MAR</span><span>NİS</span><span>MAY</span><span>HAZ</span><span>TEM</span></div>
+      <div class="p3-foot">
+        <span><b>%12 → %32</b> · altı ay, tek site</span>
+        <span>6 motor · haftalık ölçüm</span>
+        <span class="lab tag">ÖRNEK EĞRİ</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────── normal: kimlerle çalışıyoruz ─────────── -->
+<section class="flow wrap">
+  <div class="flow-head" data-line>
+    <span class="lab kick">KİMLERLE ÇALIŞIYORUZ</span>
+    <h2>Üçünde de iş aynı, <b>elinize geçen farklı.</b></h2>
+  </div>
+  <div class="who">
+    <div data-line>
+      <h3>Marka ve büyüme ekipleri</h3>
+      <p>Kategorinde AI'ın kimi andığını bil, rakibin önde olduğu yerleri kapat. Aylık önce/sonra raporu.</p>
+    </div>
+    <div data-line>
+      <h3>SEO ve içerik ajansları</h3>
+      <p>GEO'yu yeni bir hizmet kalemi olarak sat, çok müşteriyi tek panelden yönet.</p>
+    </div>
+    <div data-line>
+      <h3>Kurucular ve KOBİ'ler</h3>
+      <p>Teknik ekip gerekmeden sitenin AI'a hazır olsun; dosyaları biz üretip yayına alalım.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────── normal: SSS ─────────── -->
+<section class="flow wrap">
+  <div class="flow-head" data-line>
+    <span class="lab kick">KISA CEVAPLAR</span>
+    <h2>Sık sorulanlar</h2>
+  </div>
+  <div class="faq">
+    <div data-line>
+      <h3>GEO tam olarak ne?</h3>
+      <p>Generative Engine Optimization — AI asistanları müşterine cevap verirken senin
+        anılmanı sağlama işi. Eskiden Google'da bulunmak için yapılan şeyin, AI cevaplarındaki karşılığı.</p>
+    </div>
+    <div data-line>
+      <h3>İşe yaradığını nereden bileceğim?</h3>
+      <p>Ölçüyoruz. Başlamadan önce hedef sorularını altı motora soruyoruz, sonra aynı soruları
+        düzenli aralıkla tekrar soruyoruz. Fark raporda duruyor — arttıysa da artmadıysa da.</p>
+    </div>
+    <div data-line>
+      <h3>Sitemde bir şey değişecek mi?</h3>
+      <p>Görsel olarak hayır. Eklenen şeyler motorların okuduğu yapısal sinyaller: JSON-LD,
+        <code>llms.txt</code>, SSS işaretlemesi. Ziyaretçi aynı sayfayı görür.</p>
+    </div>
+    <div data-line>
+      <h3>SEO çalışmamla çakışır mı?</h3>
+      <p>Hayır, üstüne biner. Yapısal işaretleme klasik aramada da işine yarar; GEO onu
+        AI cevaplarına da açar.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────── normal: kapanış ─────────── -->
+<section class="end wrap" id="basla">
+  <p class="lab" style="color:var(--faint);margin:0 0 var(--s-3)" data-line>DÖNGÜ BURADA BAŞLIYOR</p>
+  <h2 class="disp" data-line>Karanlıkta kalma.<br><em>Görünür ol.</em></h2>
+  <p class="body" data-line>Sitenin AI cevaplarında nerede durduğunu ölçelim, sonucu birlikte okuyalım.</p>
+  <a class="cta" href="/#iletisim" data-line>
+    Görüşme al
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+  </a>
+  <div class="foot lab">
+    <span>PROTOTİP 4 · HİBRİT</span>
+    <a href="/prototype-story.html">Prototip 1 →</a>
+    <a href="/prototype-answer.html">Prototip 2 →</a>
+    <a href="/prototype-loop.html">Prototip 3 →</a>
+    <a href="/">Canlı sayfa →</a>
+  </div>
+</section>
+
+<script src="/landing-theme.js"></script>
+<!-- ⚠️ İKİ MOTOR: story.js pinli perdeleri ([data-act]), answer.js normal bölümlerin
+     reveal'ını ([data-line]) sürüyor. Yeni JS yazılmadı — hibrit tam olarak bu. -->
+<script src="/prototype-story.js" defer></script>
+<script src="/prototype-answer.js" defer></script>
+</body>
+</html>

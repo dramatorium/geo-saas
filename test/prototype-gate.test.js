@@ -30,6 +30,7 @@ const PROTOTYPES = [
   '/prototype-story.js',
   '/prototype-answer.js',
   '/prototype-panel-demo.html',
+  '/prototype-hybrid.html',   // 08-02 prototip 4 — desen gereği otomatik kapsanıyor
 ];
 
 // Prototip OLMAYAN, canlıda çalışmaya devam etmesi gereken yollar.
