@@ -3,29 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Okami — Karanlıktan çık (hikâye prototipi)</title>
+<title>Okami — Karanlıktan çık (prototip 1)</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/favicon.svg">
 <!--
-  ★ 08-02 HİKÂYE PROTOTİPİ — "Karanlıktan çık"
-  Kullanıcı gptagency.io'yu referans gösterip "prototip olarak deneyelim ama komple
-  yeniden tasarım yap" dedi. Bu dosya CANLI LANDING'E DOKUNMAZ — ayrı bir yüzey.
+  ★ 08-02 PROTOTİP 1 · v2 — KREM SÜRÜM
+  Kullanıcı: "prototype-story.html olsun ama arkaplan görseli olmasın, krem rengi,
+  'müşteri googlelamıyor' kısmı ve buna daha fazla bilgi ekle okamihub.com'dan ve
+  panel ile ilgili şeyler."
 
-  ⚠️ REFERANSTAN ALINAN: beş PERDELİ (pinli) kurgu, her perdenin tek iş yapması,
-  koyu/açık ruh hâli dönüşümü, kaynaklı sayılar, tek kelimeyi işaretleme.
-  ⚠️ REFERANSTAN ALINMAYAN: palet ve tipografi. gptagency koyu kalıp içinde
-  dönüşüyor; burada palet ARGÜMANIN KENDİSİ — sayfa gecede açılıyor (AI seni
-  görmüyor) ve gündüzde bitiyor (görünürsün). "Karanlıkta kalma. Görünür ol."
-  Okami'nin kendi eski başlığıydı; bu kurgu onu sayfanın yapısına çeviriyor.
+  v1'DEN NE GİTTİ: gece paleti (#0a0e14) + tam ekran manzara fotoğrafı
+  (story-night.webp) + gece→gündüz palet yayı. Dosya diskte duruyor ama bu sayfadan
+  REFERANSSIZ. Palet artık tek: canlı sayfanın krem/espresso/terrakota seti.
+  ⚠️ Gece yayı gidince "Karanlıktan çık" başlığı METAFOR olarak kalıyor, palet
+  olarak değil — kapanış cümlesi bilerek korundu, Okami'nin kendi eski satırı.
 
-  ⚠️ PERDE PALETLERİ SABİT, GLOBAL KARIŞIM YOK: her `.act-stage` kendi zeminini
-  boyar. Sürekli color-mix denendiğinde geçişin ortasında metin ile zemin aynı
-  griye yaklaşıp kontrast çöküyor; perde başına sabit palet her ekranda ölçülebilir.
+  NE KALDI: beş perdeli anlatı omurgası (Soru → Skor → Kanıt → Müdahale → Işık)
+  ve pinli sahne mekaniği (/prototype-story.js, --p / --ap / data-stage).
+  ⚠️ Bu, prototip 3'ten (prototype-loop.html) FARKLI kalmalı: oradaki omurga
+  ÜRÜN DÖNGÜSÜ (Ölç·Optimize·Deploy·Kanıtla), buradaki ANLATI YAYI. İkisi krem
+  olduğu için karışabilir; ayrımı içerik sırası taşıyor.
 
-  ⚠️ CSP script-src 'self' → inline <script> YOK, motor /prototype-story.js.
-     style-src 'unsafe-inline' → inline <style> serbest.
-  ⚠️ Fontlar landing ile AYNI dosyalar (yeniden indirme yok, TR diakritikler test edilmiş).
-  ⚠️ `svh` kullanıldı, `dvh` YASAK (mobil adres çubuğu sticky sahneyi zıplatır — 07-12).
+  NE EKLENDİ (kullanıcı isteği — okamihub.com + panel):
+   · gerçek müşteri sorguları + altı motorun adı (canlı sayfadan)
+   · marka bandı: Lagant, Karanfil (canlı sayfanın gerçek referansları)
+   · "Rakipler ölçer. Biz düzeltip kanıtlarız." konumlandırması
+   · PANEL PERDESİ (yeni): Genel Bakış · AI Görünürlük · Rakipler ekranları
+   · motor kırılımı (paneldeki gerçek değerler)
+   · teknik derinlik: MCP sunucusu · keşif dosyaları · Search Console
+   · kimlerle çalışıyoruz (üç kitle)
+
+  ⚠️ VARLIK ÖLÇÜLERİ ÖNCE DOĞRULANDI (ffprobe) — prototip 3'te dört panele birden
+  yanlış oran yazılıp CLS hatası olmuştu. Gerçek: ui-olc 1400×748 · ui-optimize
+  1400×786 · ui-deploy 1400×288 · ui-kanit 1400×414 · panel-overview
+  1400×963 · panel-rakip-live 2000×1550 · lagant 720×271 · karanfil 874×163.
+  ⚠️ `.shot img` seçicisi `:not(.obj)` içermek ZORUNDA (kil obje de <img>).
+  ⚠️ text-transform:uppercase YOK (lang=tr'de "Okami" → "OKAMİ").
+  ⚠️ İlk ifade varsayılan AÇIK — reveal görünür varsayılanı güçlendirir.
+  ⚠️ overflow-x:clip hem html hem body'de (taşan panel kenarları).
 -->
 <style>
   @font-face{ font-family:'Archivo'; font-style:normal; font-weight:100 900; font-stretch:62% 125%; font-display:swap; src:url(/fonts/archivo-var-latin.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
@@ -36,328 +51,432 @@
   @font-face{ font-family:'Plus Jakarta Sans'; font-style:normal; font-weight:200 800; font-display:swap; src:url(/fonts/pjs-var-latinext.woff2) format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 
   :root{
-    /* GECE — ölçüldü, hepsi #0a0e14 üstünde: ink 15,1:1 · dim 6,4:1 · coral 5,3:1 */
-    --n-bg:#0a0e14; --n-ink:#f2ede2; --n-dim:#98a1ac; --n-ac:#f2794a;
-    /* GÜNDÜZ — landing'in kendi seti (krem üstünde ink 15,7:1 · dim 5,99:1 · ac-t 4,85:1) */
-    --d-bg:#f9f5ee; --d-ink:#241a12; --d-dim:#6b5b4c; --d-ac:#bf4d24;
-    /* ⚠️ --d-ac DOLGU içindir. Krem üstünde METİN olarak 4,49:1 veriyor — 18,66px altı
-       için AA'nın (4,5) ALTINDA. Küçük metin kesimi ayrı: #b8481f = 4,85:1. Bu tuzağa
-       landing'de bir kez düşülmüştü (08-01), aynı ayrım burada da geçerli. */
-    --d-ac-t:#b8481f;
-    --ease:cubic-bezier(.22,1,.36,1);
+    /* TEK PALET — canlı sayfanın sıcak seti. Gece seti tamamen kalktı. */
+    --bg:#f9f5ee; --ink:#241a12; --dim:#6b5b4c; --faint:#7d6a52; --line:#ece4da; --card:#fff;
+    --ac:#bf4d24;      /* DOLGU */
+    --ac-t:#b8481f;    /* METİN (krem üstünde 4,85:1; dolgu 4,49 ile AA altında) */
+    --pos:#337049;     /* panelin yeşili — metin kesimi */
+    --t--1:12.8px; --t-0:17px; --t-1:22.6px; --t-2:30.2px; --t-3:40.2px; --t-4:53.6px; --t-5:71.4px; --t-6:95.2px;
+    --s-1:8px; --s-2:13px; --s-3:21px; --s-4:34px; --s-5:55px; --s-6:89px; --s-7:144px;
+    --ease:cubic-bezier(.22,1,.36,1); --dur:.6s;
+    --sh-1:0 1px 2px rgba(64,38,20,.05), 0 2px 8px rgba(64,38,20,.05);
+    --sh-2:0 2px 4px rgba(64,38,20,.06), 0 18px 40px rgba(64,38,20,.10);
+    --sh-3:0 3px 8px rgba(64,38,20,.07), 0 40px 90px rgba(64,38,20,.16);
+    --clay-sh-m:0 12px 16px rgba(64,38,20,.24);
+    --maxw:1180px;
   }
   *{ box-sizing:border-box; }
-  html{ scroll-behavior:smooth; }
-  body{ margin:0; background:var(--n-bg); color:var(--n-ink);
+  html{ overflow-x:clip; }
+  body{ margin:0; background:var(--bg); color:var(--ink); overflow-x:clip;
     font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif;
-    -webkit-font-smoothing:antialiased; overflow-x:clip; }
+    font-size:var(--t-0); -webkit-font-smoothing:antialiased;
+    /* Nokta ızgarası — canlı hero'nun kuralı birebir (alfa .06, 26px) */
+    background-image:
+      radial-gradient(circle, rgba(36,26,18,.06) 1.3px, transparent 1.4px),
+      linear-gradient(180deg,#f9f5ee 0%,#f9f5ee 100%);
+    background-size:26px 26px, auto; background-repeat:repeat, no-repeat;
+    background-attachment:fixed, fixed; }
 
-  /* Kolosal ifadeler: Archivo 800, genişletilmiş kesim. HAZIR BÜYÜK HARF DEĞİL —
-     TR'de İ/ı sorunu text-transform'dan doğar; cümleler cümle düzeninde yazıldı. */
-  .disp{ font-family:'Archivo',-apple-system,sans-serif; font-weight:800; font-stretch:108%;
+  .disp{ font-family:'Archivo',-apple-system,sans-serif; font-weight:800; font-stretch:104%;
     letter-spacing:-.028em; line-height:1.03; text-wrap:balance; margin:0; }
-  .quiet{ font-family:'EB Garamond',Georgia,serif; font-style:italic; font-weight:400;
-    letter-spacing:.004em; }
-  .lab{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px;
-    letter-spacing:.18em; }
-  /* ⚠️ `text-transform:uppercase` YOK — bu deponun kayıtlı kuralı. lang="tr" altında
-     tarayıcı "Okami"yi "OKAMİ" (noktalı İ) yapıyor; marka adı Japonca, noktasız olmalı.
-     Etiketler HTML'de HAZIR BÜYÜK HARF yazılır, sorun kaynağında biter. */
+  .disp em{ font-family:'EB Garamond',Georgia,serif; font-style:italic; font-weight:400;
+    font-stretch:normal; letter-spacing:0; }
+  .lab{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:var(--t--1); letter-spacing:.17em; }
+  .wrap{ width:min(var(--maxw), calc(100% - var(--s-5))); margin-inline:auto; }
 
-  /* ── NAV — perde paletine göre renk değiştirir (data-mood <html>'de değil, sabit
-     konumlu olduğu için kendi değişkenini --p'den türetiyor). */
-  .nav{ position:fixed; inset:14px 0 auto; z-index:50; display:flex; justify-content:center;
-    pointer-events:none; }
-  .nav-in{ pointer-events:auto; display:flex; align-items:center; gap:22px;
-    padding:9px 10px 9px 18px; border-radius:999px;
-    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14);
-    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-    transition:background .5s var(--ease), border-color .5s var(--ease); }
+  /* ── NAV ───────────────────────────────────────────────────────────────*/
+  .nav{ position:fixed; inset:var(--s-2) 0 auto; z-index:60; display:flex; justify-content:center; pointer-events:none; }
+  .nav-in{ pointer-events:auto; display:flex; align-items:center; gap:var(--s-3);
+    padding:8px 8px 8px 17px; border-radius:999px; background:rgba(255,255,255,.84);
+    -webkit-backdrop-filter:blur(16px) saturate(1.4); backdrop-filter:blur(16px) saturate(1.4);
+    border:1px solid rgba(236,228,218,.9); box-shadow:var(--sh-1); }
   .nav-mk{ display:flex; align-items:center; gap:9px; font-family:'Archivo',sans-serif;
-    font-weight:700; font-size:15.5px; letter-spacing:-.01em; color:var(--n-ink);
-    text-decoration:none; transition:color .5s var(--ease); }
-  .nav-mk img{ width:22px; height:22px; display:block; }
-  .nav-cta{ font-family:'Plus Jakarta Sans',sans-serif; font-size:13.5px; font-weight:600;
-    padding:9px 17px; border-radius:999px; background:var(--n-ac); color:#140a05;
-    text-decoration:none; white-space:nowrap; transition:background .3s; }
-  .nav-cta:hover{ background:#ff8a5c; }
-  /* Gündüze geçince nav da döner — eşik AKT4'ün başladığı yer (--p ~.69). */
-  html[data-mood="day"] .nav-in{ background:rgba(36,26,18,.05); border-color:rgba(36,26,18,.13); }
-  html[data-mood="day"] .nav-mk{ color:var(--d-ink); }
-  html[data-mood="day"] .nav-mk img{ filter:invert(1) brightness(.18); }
-  html[data-mood="day"] .nav-cta{ background:var(--d-ac); color:#fff; }
+    font-weight:700; font-size:15px; letter-spacing:-.012em; color:var(--ink); text-decoration:none; }
+  .nav-mk img{ width:21px; height:21px; display:block; }
+  .nav-cta{ font-size:13.5px; font-weight:600; padding:9px 18px; border-radius:999px;
+    background:var(--ac); color:#fff; text-decoration:none; white-space:nowrap;
+    transition:background .2s var(--ease), transform .2s var(--ease); }
+  .nav-cta:hover{ background:#a63f1c; transform:translateY(-1px); }
 
-  /* ── PERDE İSKELETİ ────────────────────────────────────────────────────────
-     .act = PİST (uzun), .act-stage = SAHNE (sticky, bir ekran).
-     ⚠️ `overflow:hidden` VERİLMEZ — yeni scroll konteyneri kurup sticky'yi bozar. */
+  /* ── PERDE İSKELETİ ────────────────────────────────────────────────────*/
   .act{ position:relative; }
-  .act-stage{ position:sticky; top:0; height:100svh; display:grid; place-items:center;
-    padding:calc(env(safe-area-inset-top) + 84px) clamp(20px,5vw,64px) clamp(28px,6vh,72px);
-    overflow:clip; }
-  .act-in{ width:min(1080px,100%); }
+  .act-stage{ position:sticky; top:0; min-height:100svh; display:grid; align-content:center;
+    padding:calc(var(--s-7) - 16px) 0 var(--s-6); }
+  .act-in{ width:min(var(--maxw), calc(100% - var(--s-5))); margin-inline:auto; }
 
-  /* Perde paletleri — SABİT, karışım yok */
-  .mood-night .act-stage{ background:var(--n-bg); color:var(--n-ink); }
-  .mood-day   .act-stage{ background:var(--d-bg); color:var(--d-ink); }
+  /* ── AKT 1 · SORU ──────────────────────────────────────────────────────*/
+  #akt1 .act-in{ text-align:center; }
+  .a1-kick{ color:var(--faint); margin:0 0 var(--s-3); }
+  .a1-h{ font-size:clamp(var(--t-3), 5.6vw, var(--t-5)); }
+  .a1-h .hot{ color:var(--ac-t); }
+  .a1-sub{ margin:var(--s-3) auto 0; max-width:52ch; font-size:var(--t-1);
+    line-height:1.5; color:var(--dim); }
+  .steps{ display:grid; }
+  .step{ grid-area:1/1; opacity:0; transform:translateY(14px);
+    transition:opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+  .step:first-child{ opacity:1; transform:none; }
+  #akt1[data-stage="1"] .step:first-child,
+  #akt1[data-stage="2"] .step:first-child,
+  #akt1[data-stage="3"] .step:first-child{ opacity:0; transform:translateY(-14px); }
+  #akt1[data-stage="1"] .step:nth-child(2),
+  #akt1[data-stage="2"] .step:nth-child(3),
+  #akt1[data-stage="3"] .step:nth-child(3){ opacity:1; transform:none; }
+  /* Gerçek TR müşteri sorguları — panelin izlediği türden */
+  .qs{ display:flex; flex-wrap:wrap; gap:var(--s-1); justify-content:center; margin-top:var(--s-4); }
+  .qs span{ font-size:15px; color:var(--ink); padding:9px 16px; border-radius:999px;
+    background:var(--card); border:1px solid var(--line); box-shadow:var(--sh-1); }
+  /* Altı motor — canlı sayfanın motor şeridi */
+  .engines{ display:flex; flex-wrap:wrap; justify-content:center; gap:var(--s-2) var(--s-4);
+    margin-top:var(--s-4); color:var(--dim); font-size:15px; }
+  .engines b{ color:var(--ink); font-weight:600; }
+  .cue{ position:absolute; left:50%; transform:translateX(-50%); bottom:var(--s-5);
+    color:var(--faint); display:grid; justify-items:center; gap:var(--s-1);
+    opacity:calc(1 - var(--ap,0) * 3.4); }
 
-  /* ── AKT 1 · SORU ──────────────────────────────────────────────────────────
-     Zemin: gece manzarası (higgsfield, metin içermez). Görsel --ap ile HAFİF
-     yaklaşır (1.06→1.14): kamera değil, nefes. Üstünde okunurluk için scrim. */
-  #akt1 .act-stage{ background:var(--n-bg); }
-  .a1-photo{ position:absolute; inset:0; background:url(/img/story-night.webp) 38% 62%/cover no-repeat;
-    transform:scale(calc(1.06 + var(--ap,0) * .08)); transform-origin:50% 62%;
-    opacity:calc(.9 - var(--ap,0) * .28); }
-  .a1-scrim{ position:absolute; inset:0;
-    background:linear-gradient(180deg, rgba(10,14,20,.72) 0%, rgba(10,14,20,.30) 34%, rgba(10,14,20,.55) 68%, rgba(10,14,20,.92) 100%); }
-  #akt1 .act-in{ position:relative; text-align:center; }
-  .a1-kick{ color:var(--n-dim); margin:0 0 clamp(18px,3vh,30px); }
-  .a1-l1{ font-size:clamp(30px,5.4vw,72px); }
-  .a1-l2{ font-size:clamp(30px,5.4vw,72px); margin-top:.18em; }
-  /* Üç satır üst üste; sahnede aynı anda TEK ifade (AKT2 sinema-kartı deseni). */
-  .a1-steps{ display:grid; }
-  /* ⚠️ İLK ADIM VARSAYILAN OLARAK GÖRÜNÜR. Reveal, zaten görünür bir varsayılanı
-     güçlendirmeli — içeriğin görünürlüğünü transition'a bağlamak yasak: gizli sekmede
-     ve headless render'da (SEO tarayıcıları, önizleme kareleri) transition İLERLEMEZ,
-     opacity 0'da donar ve perde BOŞ yayınlanır. Bu prototipte tam olarak yaşandı:
-     tarayıcı paneli gizliyken başlık %40 opaklıkta kalakaldı.
-     Kural: 1. adım açık başlar; 2. ve 3. adım geçişle GELİR (değişim animasyonu). */
-  .a1-step{ grid-area:1/1; opacity:0; transform:translateY(14px);
-    transition:opacity .5s var(--ease), transform .5s var(--ease); }
-  .a1-step:nth-child(1){ opacity:1; transform:none; }
-  #akt1[data-stage="1"] .a1-step:nth-child(1),
-  #akt1[data-stage="2"] .a1-step:nth-child(1),
-  #akt1[data-stage="3"] .a1-step:nth-child(1){ opacity:0; transform:translateY(-14px); }
-  #akt1[data-stage="0"] .a1-step:nth-child(1),
-  #akt1[data-stage="1"] .a1-step:nth-child(2),
-  #akt1[data-stage="2"] .a1-step:nth-child(3),
-  #akt1[data-stage="3"] .a1-step:nth-child(3){ opacity:1; transform:none; }
-  /* Gerçek müşteri soruları — uydurma değil, panelin izlediği türden TR sorgular. */
-  .a1-q{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:clamp(20px,3.4vh,34px); }
-  .a1-q span{ font-size:clamp(12.5px,1.15vw,15px); color:var(--n-ink);
-    padding:8px 15px; border-radius:999px; background:rgba(255,255,255,.07);
-    border:1px solid rgba(255,255,255,.14); }
-  .a1-hot{ color:var(--n-ac); }
-  .a1-cue{ position:absolute; left:50%; bottom:clamp(16px,3.4vh,34px); transform:translateX(-50%);
-    color:var(--n-dim); display:grid; justify-items:center; gap:9px;
-    opacity:calc(1 - var(--ap,0) * 3); }
+  /* Marka bandı — canlı sayfanın gerçek referansları */
+  .trust{ margin-top:var(--s-5); padding-top:var(--s-3); border-top:1px solid var(--line); }
+  .trust p{ margin:0 0 var(--s-2); color:var(--faint); }
+  .trust-row{ display:flex; align-items:center; justify-content:center; gap:var(--s-5); flex-wrap:wrap; }
+  .trust-row img{ height:26px; width:auto; opacity:.62; }
 
-  /* ── AKT 2 · SKOR ──────────────────────────────────────────────────────────
-     Tek nesne: sayı. gptagency'nin 0→39'u; buradaki 32 panelin kendi örnek
-     skoru (poster karesinde de %32). ⚠️ "örnek" etiketi ZORUNLU — gerçek bir
-     müşteri sayısı değil; gerçeğe bağlanacaksa data-count-to değişir. */
+  /* ── ORTAK: metin + ekran satırı ───────────────────────────────────────*/
+  .row{ display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr);
+    gap:var(--s-6); align-items:center; }
+  .row-alt{ grid-template-columns:minmax(0,7fr) minmax(0,5fr); }
+  .step-lab{ display:block; margin-bottom:var(--s-2); color:var(--tone,var(--faint)); }
+  .act h2{ font-family:'Archivo',sans-serif; font-weight:800; font-stretch:103%;
+    font-size:clamp(var(--t-2), 3.4vw, var(--t-4)); line-height:1.07; letter-spacing:-.026em;
+    margin:0 0 var(--s-3); }
+  .act h2 b{ color:var(--tone,var(--ac-t)); font-weight:800; }
+  .body{ margin:0; font-size:var(--t-0); line-height:1.62; color:var(--dim); max-width:42ch; text-wrap:pretty; }
+  .shot{ position:relative; border-radius:clamp(12px,1.2vw,18px); }
+  .shot::before{ content:""; position:absolute; inset:6% -3% -7% 5%; background:var(--card);
+    border:1px solid var(--line); border-radius:inherit; box-shadow:var(--sh-1); z-index:0; opacity:.7; }
+  /* ⚠️ `:not(.obj)` ZORUNLU — kil obje de .shot içinde bir <img> ve düz `.shot img`
+     özgüllükte (0,1,1) `.obj`u (0,1,0) yenip onu panel genişliğine şişiriyor. */
+  .shot img:not(.obj){ position:relative; z-index:1; display:block; width:100%; height:auto;
+    border-radius:clamp(12px,1.2vw,18px); border:1px solid var(--line); background:var(--card);
+    box-shadow:var(--sh-3); transform:translate3d(0, calc((var(--ap,0) - .5) * -22px), 0); will-change:transform; }
+  .obj{ position:absolute; left:-5%; top:-12%; width:clamp(58px,7vw,110px); height:auto;
+    filter:drop-shadow(var(--clay-sh-m)); z-index:3;
+    transform:translate3d(0, calc(var(--ap,0) * -16px), 0) rotate(calc(var(--ap,0) * -3deg));
+    will-change:transform; }
+
+  /* ── AKT 2 · SKOR ──────────────────────────────────────────────────────*/
   #akt2 .act-in{ text-align:center; }
-  .a2-lead{ font-size:clamp(17px,1.7vw,23px); color:var(--n-dim); margin:0 0 clamp(24px,4vh,46px);
-    max-width:34ch; margin-inline:auto; line-height:1.5; }
-  .a2-num{ font-family:'Archivo',sans-serif; font-weight:800; font-stretch:112%;
-    font-size:clamp(110px,21vw,290px); line-height:.86; letter-spacing:-.045em;
-    color:var(--n-ink); display:block; font-variant-numeric:tabular-nums; }
-  .a2-of{ font-size:clamp(15px,1.5vw,19px); color:var(--n-dim); margin:clamp(14px,2vh,22px) 0 0; }
-  .a2-of b{ color:var(--n-ac); font-weight:600; }
-  .a2-note{ margin:clamp(26px,4.4vh,52px) auto 0; max-width:56ch; font-size:14.5px;
-    line-height:1.6; color:var(--n-dim); opacity:0; transform:translateY(10px);
-    transition:opacity .55s var(--ease), transform .55s var(--ease); }
+  .a2-lead{ font-size:var(--t-1); color:var(--dim); margin:0 auto var(--s-4); max-width:36ch; line-height:1.5; }
+  .a2-num{ font-family:'Archivo',sans-serif; font-weight:800; font-stretch:110%;
+    font-size:clamp(var(--t-5), 19vw, 260px); line-height:.86; letter-spacing:-.045em;
+    color:var(--ink); display:block; font-variant-numeric:tabular-nums; }
+  .a2-of{ font-size:var(--t-1); color:var(--dim); margin:var(--s-3) 0 0; }
+  .a2-of b{ color:var(--ac-t); font-weight:600; }
+  .a2-note{ margin:var(--s-5) auto 0; max-width:56ch; font-size:15.5px; line-height:1.6; color:var(--dim);
+    opacity:0; transform:translateY(10px);
+    transition:opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
   #akt2[data-stage="1"] .a2-note, #akt2[data-stage="2"] .a2-note{ opacity:1; transform:none; }
-  .a2-tag{ display:inline-block; margin-top:14px; padding:5px 12px; border-radius:999px;
-    border:1px solid rgba(242,121,74,.42); color:var(--n-ac); }
+  .tag{ display:inline-block; padding:4px 11px; border-radius:999px; border:1px solid var(--line);
+    background:var(--card); color:var(--faint); }
+  /* Motor kırılımı — paneldeki gerçek değerler */
+  .eng-grid{ display:grid; grid-template-columns:repeat(6,1fr); gap:var(--s-2);
+    margin-top:var(--s-5); padding-top:var(--s-3); border-top:1px solid var(--line); }
+  .eng-grid div{ text-align:left; }
+  .eng-grid .n{ font-family:'Archivo',sans-serif; font-weight:800; font-size:var(--t-1);
+    letter-spacing:-.02em; display:block; }
+  .eng-grid .e{ color:var(--faint); font-size:12.5px; }
 
-  /* ── AKT 3 · KANIT — çizilen eğri ─────────────────────────────────────────
-     stroke-dashoffset --ap ile azalır: çizgi kaydırdıkça çizilir.
-     ⚠️ ÖRNEK VERİ, açıkça etiketli. Gerçek müşteri eğrisi bağlanacaksa
-     polyline noktaları ve etiket birlikte değişir. */
-  #akt3 .act-stage{ background:linear-gradient(180deg, var(--n-bg) 0%, #131a24 58%, #1d2029 100%); }
-  #akt3 .act-in{ display:grid; gap:clamp(22px,3.6vh,40px); }
-  .a3-head{ font-size:clamp(26px,4vw,52px); }
-  .a3-chart{ width:100%; height:clamp(200px,34vh,320px); display:block; overflow:visible; }
-  .a3-grid line{ stroke:rgba(255,255,255,.10); stroke-width:1; }
-  .a3-line{ fill:none; stroke:var(--n-ac); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round;
-    stroke-dasharray:var(--len,900); stroke-dashoffset:calc(var(--len,900) * (1 - min(1, var(--ap,0) / .72))); }
-  .a3-dot{ r:5; fill:var(--n-ac); opacity:calc(min(1, max(0, (var(--ap,0) - .66) * 6))); }
-  .a3-axis{ display:flex; justify-content:space-between; color:var(--n-dim); }
-  .a3-foot{ display:flex; flex-wrap:wrap; gap:10px 26px; align-items:baseline; color:var(--n-dim); font-size:13.5px; }
-  .a3-foot b{ color:var(--n-ink); font-weight:600; }
+  /* ── AKT 3 · KANIT — çizilen eğri ─────────────────────────────────────*/
+  #akt3 .act-in{ display:grid; gap:var(--s-4); }
+  .a3-chart{ width:100%; height:clamp(180px,30vh,290px); display:block; overflow:visible; }
+  .a3-grid line{ stroke:var(--line); stroke-width:1; }
+  .a3-line{ fill:none; stroke:var(--ac); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round;
+    stroke-dasharray:var(--len,1010); stroke-dashoffset:calc(var(--len,1010) * (1 - min(1, var(--ap,0) / .72))); }
+  .a3-dot{ r:5.5; fill:var(--ac); opacity:calc(min(1, max(0, (var(--ap,0) - .66) * 6))); }
+  .a3-axis{ display:flex; justify-content:space-between; color:var(--faint); }
+  .a3-foot{ display:flex; flex-wrap:wrap; gap:var(--s-2) var(--s-4); align-items:baseline;
+    color:var(--dim); font-size:14.5px; padding-top:var(--s-3); border-top:1px solid var(--line); }
+  .a3-foot b{ color:var(--ink); font-weight:600; }
 
-  /* ── AKT 4 · MÜDAHALE — gündüz ────────────────────────────────────────────
-     Palet burada dönüyor: sayfa aydınlanıyor, çünkü anlatı da "görünür oluyorsun"a geçiyor. */
-  #akt4 .act-in{ display:grid; gap:clamp(26px,4vh,48px); }
-  .a4-head{ font-size:clamp(28px,4.4vw,58px); color:var(--d-ink); }
-  .a4-steps{ display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(16px,2.6vw,38px); }
-  /* Aynı kural: ilk kart açık başlar (bkz. .a1-step notu). */
+  /* ── AKT 4 · MÜDAHALE — dört adım ─────────────────────────────────────*/
+  #akt4 .act-in{ display:grid; gap:var(--s-5); }
+  .a4-steps{ display:grid; grid-template-columns:repeat(4,1fr); gap:var(--s-4); }
   .a4-step{ opacity:0; transform:translateY(16px);
-    transition:opacity .5s var(--ease), transform .5s var(--ease); }
-  .a4-step:nth-child(1){ opacity:1; transform:none; }
-  #akt4[data-stage="1"] .a4-step:nth-child(1),
-  #akt4[data-stage="2"] .a4-step:nth-child(-n+2),
+    transition:opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+    padding-top:var(--s-2); border-top:2px solid var(--tone,var(--line)); }
+  .a4-step:first-child{ opacity:1; transform:none; }
+  #akt4[data-stage="1"] .a4-step:nth-child(-n+2),
+  #akt4[data-stage="2"] .a4-step:nth-child(-n+3),
   #akt4[data-stage="3"] .a4-step{ opacity:1; transform:none; }
-  .a4-n{ display:block; color:var(--d-ac-t); margin-bottom:11px; }   /* metin kesimi, dolgu değil */
-  .a4-step h3{ font-family:'Archivo',sans-serif; font-weight:700; font-size:clamp(18px,1.7vw,23px);
-    letter-spacing:-.015em; margin:0 0 8px; color:var(--d-ink); }
-  .a4-step p{ margin:0; font-size:15px; line-height:1.58; color:var(--d-dim); text-wrap:pretty; }
+  .a4-step .n{ display:block; color:var(--ac-t); margin-bottom:var(--s-1); }
+  .a4-step h3{ font-family:'Archivo',sans-serif; font-weight:700; font-size:var(--t-1);
+    letter-spacing:-.018em; margin:0 0 var(--s-1); }
+  .a4-step p{ margin:0; font-size:15px; line-height:1.55; color:var(--dim); text-wrap:pretty; }
 
-  /* ── AKT 5 · IŞIK — kapanış ───────────────────────────────────────────────*/
-  #akt5 .act-in{ text-align:center; }
-  .a5-h{ font-size:clamp(34px,6.4vw,88px); color:var(--d-ink); }
-  .a5-h em{ font-style:normal; color:var(--d-ac); }
-  .a5-sub{ margin:clamp(18px,2.8vh,30px) auto 0; max-width:44ch; font-size:clamp(15.5px,1.4vw,19px);
-    line-height:1.55; color:var(--d-dim); }
-  .a5-cta{ display:inline-flex; align-items:center; gap:10px; margin-top:clamp(26px,4vh,44px);
-    padding:15px 30px; border-radius:999px; background:var(--d-ac); color:#fff;
-    font-size:16px; font-weight:600; text-decoration:none; transition:background .25s; }
-  .a5-cta:hover{ background:#a63f1c; }
-  .a5-alt{ display:block; margin-top:16px; font-size:14px; color:var(--d-dim); }
-  .a5-alt a{ color:var(--d-ac); }
+  /* ── AKT 5 · PANEL (yeni) ─────────────────────────────────────────────*/
+  #akt5 .act-in{ display:grid; gap:var(--s-5); }
+  .p-head{ display:grid; gap:var(--s-2); max-width:56ch; }
+    /* ⚠️ İKİ DÜZELTME BİR ARADA:
+     (a) `align-items:start` idi ve iki panelin ORANI FARKLI (1600×1180 = 1,36 vs
+         2000×1550 = 1,29) → sütunlar farklı boyda bitiyor, açıklamalar hizasız kalıyordu.
+         `stretch` + kolonlar flex + `.p-cap{margin-top:auto}` = açıklamalar ALT HİZADA buluşur.
+     (b) `.shot::before` hayalet kartı görselin %7 ALTINA taşıyor; `.p-cap`in 13px marjı
+         onu geçmiyordu ve metin kartın üstüne biniyordu. Taşma %5'e indi, pay --s-4 (34px). */
+  .p-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:var(--s-4); align-items:stretch; }
+  .p-grid > div{ display:flex; flex-direction:column; }
+  .p-grid .shot::before{ inset:4% -2% -5% 3%; }
+  .p-cap{ margin:auto 0 0; padding-top:var(--s-4); font-size:14.5px; color:var(--dim); line-height:1.5; }
+  .p-cap b{ color:var(--ink); font-weight:600; }
+  .p-list{ list-style:none; margin:var(--s-3) 0 0; padding:0; display:grid; gap:var(--s-2); }
+  .p-list li{ position:relative; padding-left:22px; font-size:15.5px; line-height:1.5; color:var(--ink); }
+  .p-list li::before{ content:"✓"; position:absolute; left:0; color:var(--pos); font-weight:700; }
 
-  /* ── Duyarlı ──────────────────────────────────────────────────────────────*/
-  @media(max-width:820px){
-    .a4-steps{ grid-template-columns:1fr; gap:22px; }
-    .nav-in{ gap:12px; padding-left:14px; }
+  /* ── AKT 6 · IŞIK — kapanış ───────────────────────────────────────────*/
+  .end{ padding:var(--s-7) 0 var(--s-6); text-align:center; }
+  .end h2{ font-size:clamp(var(--t-3), 5.6vw, var(--t-5)); margin:0; }
+  .end h2 em{ color:var(--ac-t); }
+  .end .body{ margin:var(--s-3) auto 0; max-width:48ch; text-align:center; font-size:var(--t-1); }
+  .who{ display:grid; grid-template-columns:repeat(3,1fr); gap:var(--s-4);
+    margin:var(--s-6) auto 0; text-align:left; padding-top:var(--s-4); border-top:1px solid var(--line); }
+  .who h3{ font-family:'Archivo',sans-serif; font-weight:700; font-size:var(--t-0);
+    margin:0 0 6px; letter-spacing:-.012em; }
+  .who p{ margin:0; font-size:14.5px; line-height:1.55; color:var(--dim); }
+  .cta{ display:inline-flex; align-items:center; gap:9px; margin-top:var(--s-5);
+    padding:16px 32px; border-radius:999px; background:var(--ac); color:#fff;
+    font-size:16px; font-weight:600; text-decoration:none; box-shadow:var(--sh-2);
+    transition:background .2s var(--ease), transform .2s var(--ease); }
+  .cta:hover{ background:#a63f1c; transform:translateY(-2px); }
+  .foot{ margin-top:var(--s-6); padding-top:var(--s-3); border-top:1px solid var(--line);
+    color:var(--faint); display:flex; justify-content:center; flex-wrap:wrap; gap:var(--s-1) var(--s-3); }
+  .foot a{ color:var(--ink); }
+
+  @media(max-width:980px){
+    .row, .row-alt{ grid-template-columns:1fr; gap:var(--s-4); }
+    .row .shot, .row-alt .shot{ order:-1; }
+    .a4-steps{ grid-template-columns:repeat(2,1fr); }
+    .eng-grid{ grid-template-columns:repeat(3,1fr); }
+    .p-grid{ grid-template-columns:1fr; }
+    .who{ grid-template-columns:1fr; }
+    .body{ max-width:none; }
+    .obj{ left:auto; right:2%; top:-8%; width:clamp(52px,13vw,80px); }
   }
-  /* ⚠️ Otonom animasyon YOK; scrub scroll-orantılı olduğu için 07-12 kararınca
-     reduce-motion'da DA yaşar. Reduce yalnız geçişleri kapatır → değişimler anlık. */
+  @media(max-width:560px){
+    .a4-steps{ grid-template-columns:1fr; }
+    .eng-grid{ grid-template-columns:repeat(2,1fr); }
+  }
   @media(prefers-reduced-motion:reduce){
-    html{ scroll-behavior:auto; }
-    .a1-step,.a2-note,.a4-step,.nav-in,.nav-mk,.nav-cta{ transition:none; }
+    .step,.a2-note,.a4-step,.obj,.shot img:not(.obj),.cta,.nav-cta{ transition:none; }
   }
-  /* JS yoksa: sahneler sabitlenmez, her perde kendi boyunda okunur, tüm adımlar açık. */
   html:not(.js) .act{ height:auto !important; }
-  html:not(.js) .act-stage{ position:static; height:auto; min-height:70svh; }
-  html:not(.js) .a1-step,
+  html:not(.js) .act-stage{ position:static; min-height:0; padding:var(--s-6) 0; }
+  html:not(.js) .steps{ gap:var(--s-3); }
+  html:not(.js) .step,
   html:not(.js) .a2-note,
-  html:not(.js) .a4-step{ opacity:1; transform:none; position:static; }
-  html:not(.js) .a1-steps{ display:grid; gap:18px; }
-  html:not(.js) .a1-step{ grid-area:auto; }
+  html:not(.js) .a4-step{ grid-area:auto; opacity:1; transform:none; }
 </style>
 </head>
 <body>
 
 <header class="nav">
   <div class="nav-in">
-    <a class="nav-mk" href="/"><img src="/img/logo-okami-mark-inv.svg" alt="" width="22" height="22">Okami</a>
-    <a class="nav-cta" href="#akt5">Görüşme al</a>
+    <a class="nav-mk" href="/"><img src="/img/logo-okami-mark.svg" alt="" width="21" height="21">Okami</a>
+    <a class="nav-cta" href="#basla">Görüşme al</a>
   </div>
 </header>
 
-<!-- ═══ AKT 1 · SORU — pist 320vh ═══ -->
-<section class="act mood-night" id="akt1" data-act data-stage="0" data-stage-at="0.20,0.50,0.80" style="height:320vh">
+<!-- ═══ AKT 1 · SORU — pist 300vh ═══ -->
+<section class="act" id="akt1" data-act data-stage="0" data-stage-at="0.22,0.52,0.80" style="height:300vh">
   <div class="act-stage">
-    <div class="a1-photo"></div>
-    <div class="a1-scrim"></div>
     <div class="act-in">
       <p class="lab a1-kick">OKAMI · AI GÖRÜNÜRLÜĞÜ</p>
-      <div class="a1-steps">
-        <div class="a1-step">
-          <p class="disp a1-l1">Müşterin artık<br>Google'lamıyor.</p>
+      <div class="steps">
+        <div class="step">
+          <p class="disp a1-h">Müşterin artık<br>Google'lamıyor.</p>
+          <p class="a1-sub">Yeni müşteri arayışı arama kutusunda değil, bir sohbet penceresinde
+            başlıyor — ve oradan tek bir kısa liste çıkıyor.</p>
         </div>
-        <div class="a1-step">
-          <p class="disp a1-l1">Şunları soruyor:</p>
-          <div class="a1-q">
+        <div class="step">
+          <p class="disp a1-h"><em>AI'a</em> soruyor.</p>
+          <div class="qs">
             <span>istanbul'da en iyi yapı market hangisi?</span>
             <span>laminat parke için hangi firma?</span>
             <span>boya ve dekorasyon önerisi</span>
             <span>kısa sürede tadilat yapan var mı?</span>
           </div>
+          <div class="engines">
+            <span><b>ChatGPT</b></span><span><b>Gemini</b></span><span><b>Perplexity</b></span>
+            <span><b>Claude</b></span><span><b>Grok</b></span><span><b>AI Overviews</b></span>
+          </div>
         </div>
-        <div class="a1-step">
-          <p class="disp a1-l2">Ve cevapta<br><span class="a1-hot">senin adın geçmiyor.</span></p>
+        <div class="step">
+          <p class="disp a1-h">Ve o listede<br><span class="hot">adın geçmiyor.</span></p>
+          <p class="a1-sub">Ürünün var, sayfan var, müşterin var. Motorlar seni o soruya
+            bağlayamadığı için cevabın dışında kalıyorsun.</p>
+          <div class="trust">
+            <p class="lab">BİZE GÜVENEN MARKALAR</p>
+            <div class="trust-row">
+              <img src="/img/logos/lagant.webp" alt="Lagant Yapı Dekorasyon" width="720" height="271" loading="lazy" decoding="async">
+              <img src="/img/logos/karanfil.webp" alt="Karanfil Çiçekçilik" width="874" height="163" loading="lazy" decoding="async">
+            </div>
+          </div>
         </div>
       </div>
     </div>
-    <div class="a1-cue">
+    <div class="cue">
       <span class="lab">KAYDIR</span>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </div>
   </div>
 </section>
 
-<!-- ═══ AKT 2 · SKOR — pist 300vh ═══ -->
-<section class="act mood-night" id="akt2" data-act data-stage="0" data-stage-at="0.62,0.88" style="height:300vh">
+<!-- ═══ AKT 2 · SKOR — pist 320vh ═══ -->
+<section class="act" id="akt2" data-act data-stage="0" data-stage-at="0.58,0.86" style="height:320vh">
   <div class="act-stage">
     <div class="act-in">
       <p class="a2-lead">Bu anların hepsini ölçüp tek bir sayıya indiriyoruz.</p>
       <span class="a2-num" data-count-from="0" data-count-to="32">0</span>
       <p class="a2-of">/ 100 · <b>Görünürlük Skoru</b></p>
       <p class="a2-note">
-        Sektörünün tipik müşteri sorularını altı AI motoruna soruyoruz — her birini
-        birden çok kez, çünkü cevaplar sabit değil, dalgalanıyor. Kaç soruda anıldığın
-        bu sayıyı veriyor.
-        <span class="lab a2-tag">ÖRNEK DEĞER · GERÇEK MÜŞTERİ VERİSİ DEĞİL</span>
+        Sektörünün tipik müşteri sorularını altı AI motoruna soruyoruz — her birini birden
+        çok kez, çünkü cevaplar sabit değil, dalgalanıyor. Kaç soruda anıldığın bu sayıyı veriyor.
+        <span class="lab tag">ÖRNEK DEĞER</span>
       </p>
+      <!-- Motor kırılımı: panelin AI Görünürlük ekranındaki değerler -->
+      <div class="eng-grid">
+        <div><span class="n">%41</span><span class="e">Gemini</span></div>
+        <div><span class="n">%38</span><span class="e">OpenAI</span></div>
+        <div><span class="n">%33</span><span class="e">Claude</span></div>
+        <div><span class="n">%29</span><span class="e">Perplexity</span></div>
+        <div><span class="n">%26</span><span class="e">Copilot</span></div>
+        <div><span class="n">%22</span><span class="e">Grok</span></div>
+      </div>
     </div>
   </div>
 </section>
 
-<!-- ═══ AKT 3 · KANIT — pist 280vh ═══ -->
-<section class="act mood-night" id="akt3" data-act data-stage="0" data-stage-at="0.72" style="height:280vh">
+<!-- ═══ AKT 3 · KANIT — pist 300vh ═══ -->
+<section class="act" id="akt3" data-act data-stage="0" data-stage-at="0.72" style="height:300vh">
   <div class="act-stage">
     <div class="act-in">
-      <p class="lab" style="color:var(--n-dim)">ÖLÇÜYORUZ, SONRA TEKRAR ÖLÇÜYORUZ</p>
-      <p class="disp a3-head">Değişimi iddia etmiyoruz.<br>Gösteriyoruz.</p>
-
-      <!-- viewBox 0 0 960 300; polyline uzunluğu ~1010 → --len ile dasharray. -->
+      <div>
+        <span class="lab step-lab">RAKİPLER ÖLÇER</span>
+        <h2 class="disp">Biz düzeltip <b>kanıtlarız.</b></h2>
+        <p class="body">Ölçmek başlangıç. Asıl iş eksik yapısal sinyalleri üretip sitende yayına
+          almak — ve altı hafta sonra aynı soruları yeniden sorup farkı göstermek.</p>
+      </div>
       <svg class="a3-chart" viewBox="0 0 960 300" preserveAspectRatio="none" role="img"
-           aria-label="Örnek görünürlük eğrisi: altı ayda 12'den 32'ye yükseliş">
+           aria-label="Örnek görünürlük eğrisi: altı ayda %12'den %32'ye yükseliş">
         <g class="a3-grid">
-          <line x1="0" y1="300" x2="960" y2="300"/>
-          <line x1="0" y1="200" x2="960" y2="200"/>
-          <line x1="0" y1="100" x2="960" y2="100"/>
-          <line x1="0" y1="4"   x2="960" y2="4"/>
+          <line x1="0" y1="300" x2="960" y2="300"/><line x1="0" y1="200" x2="960" y2="200"/>
+          <line x1="0" y1="100" x2="960" y2="100"/><line x1="0" y1="4" x2="960" y2="4"/>
         </g>
-        <polyline class="a3-line" style="--len:1010"
-          points="0,264 192,240 384,222 576,150 768,120 960,86"/>
+        <polyline class="a3-line" style="--len:1010" points="0,264 192,240 384,222 576,150 768,120 960,86"/>
         <circle class="a3-dot" cx="960" cy="86"/>
       </svg>
-
-      <div class="a3-axis lab">
-        <span>ŞUB</span><span>MAR</span><span>NİS</span><span>MAY</span><span>HAZ</span><span>TEM</span>
-      </div>
-
+      <div class="a3-axis lab"><span>ŞUB</span><span>MAR</span><span>NİS</span><span>MAY</span><span>HAZ</span><span>TEM</span></div>
       <div class="a3-foot">
         <span><b>%12 → %32</b> · altı ay, tek site</span>
         <span>6 motor · haftalık ölçüm</span>
-        <span class="lab a2-tag">ÖRNEK EĞRİ</span>
+        <span class="lab tag">ÖRNEK EĞRİ</span>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ═══ AKT 4 · MÜDAHALE — pist 300vh · palet gündüze döner ═══ -->
-<section class="act mood-day" id="akt4" data-act data-stage="0" data-stage-at="0.16,0.42,0.68" style="height:300vh">
+<!-- ═══ AKT 4 · MÜDAHALE — pist 320vh ═══ -->
+<section class="act" id="akt4" data-act data-stage="0" data-stage-at="0.24,0.48,0.72" style="height:320vh">
   <div class="act-stage">
     <div class="act-in">
-      <p class="lab" style="color:var(--d-dim)">NE YAPIYORUZ</p>
-      <p class="disp a4-head">Seni cevabın içine sokuyoruz.</p>
+      <div>
+        <span class="lab step-lab">NE YAPIYORUZ</span>
+        <h2 class="disp">Seni cevabın <b>içine sokuyoruz.</b></h2>
+      </div>
       <div class="a4-steps">
         <div class="a4-step">
-          <span class="lab a4-n">01 · ÖLÇ</span>
+          <span class="lab n">01 · ÖLÇ</span>
           <h3>Boşluğu buluruz</h3>
           <p>Hangi müşteri sorularında yoksun, yerine kim öneriliyor — motor motor, sorgu sorgu.</p>
         </div>
         <div class="a4-step">
-          <span class="lab a4-n">02 · KUR</span>
-          <h3>Kapatırız</h3>
-          <p>Motorların okuduğu yapısal sinyalleri üretip sitende yayına alırız. Sen bir şey öğrenmek zorunda değilsin.</p>
+          <span class="lab n">02 · OPTİMİZE ET</span>
+          <h3>Sinyalleri üretiriz</h3>
+          <p>JSON-LD şeması, <code>llms.txt</code> kapsam satırları, SSS işaretlemesi.</p>
         </div>
         <div class="a4-step">
-          <span class="lab a4-n">03 · KANITLA</span>
-          <h3>Kanıtlarız</h3>
-          <p>Aynı sorguları yeniden ölçer, önce/sonra olarak raporlarız — arttıysa da artmadıysa da.</p>
+          <span class="lab n">03 · DEPLOY ET</span>
+          <h3>Yayına alırız</h3>
+          <p>Dosyaları e-postayla göndermeyiz; WordPress eklentisi ya da doğrudan kurulumla sitende canlıya çıkar.</p>
         </div>
+        <div class="a4-step">
+          <span class="lab n">04 · KANITLA</span>
+          <h3>Tekrar ölçeriz</h3>
+          <p>Aynı sorular, aynı motorlar, önce ve sonra. Arttıysa da artmadıysa da raporda durur.</p>
+        </div>
+      </div>
+      <div class="shot" style="max-width:900px;margin-inline:auto">
+        <img class="obj" src="/img/obj-deploy.webp" alt="" width="400" height="400" loading="lazy" decoding="async">
+        <img src="/img/ui-deploy.webp" alt="Okami paneli — tek tıkla deploy" width="1400" height="288" loading="lazy" decoding="async">
       </div>
     </div>
   </div>
 </section>
 
-<!-- ═══ AKT 5 · IŞIK — pist 200vh ═══ -->
-<section class="act mood-day" id="akt5" data-act data-stage="0" data-stage-at="0.35" style="height:200vh">
+<!-- ═══ AKT 5 · PANEL (yeni — kullanıcı isteği) — pist 340vh ═══ -->
+<section class="act" id="akt5" data-act data-stage="0" data-stage-at="0.5" style="height:340vh">
   <div class="act-stage">
     <div class="act-in">
-      <p class="disp a5-h">Karanlıkta kalma.<br><em>Görünür ol.</em></p>
-      <p class="a5-sub">Sitenin AI cevaplarında nerede durduğunu ölçelim, sonucu birlikte okuyalım.</p>
-      <a class="a5-cta" href="/#iletisim">
-        Görüşme al
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
-      </a>
-      <span class="a5-alt">Prototip · canlı sayfa <a href="/">burada</a></span>
+      <div class="p-head">
+        <span class="lab step-lab">PANEL</span>
+        <h2 class="disp">Her şey <b>tek ekranda.</b></h2>
+        <p class="body">Skorun, motor kırılımın, rakip açığın ve sıradaki işler — tahmin etmeden,
+          rapor beklemeden.</p>
+      </div>
+      <div class="p-grid">
+        <div>
+          <div class="shot">
+            <img src="/img/panel-overview.webp" alt="Okami paneli — Genel Bakış ekranı: taranan prompt, aylık atıf, rakip açığı, görünürlük skoru ve öncelikli aksiyonlar" width="1400" height="963" loading="lazy" decoding="async">
+          </div>
+          <p class="p-cap"><b>Genel Bakış</b> — taranan prompt, aylık atıf, rakip açığı; görünürlük
+            skoru ve sektör hedefi kıyası; etki/efor etiketli öncelikli aksiyonlar.</p>
+        </div>
+        <div>
+          <div class="shot">
+            <img src="/img/panel-rakip-live.webp" alt="Okami paneli — Rakipler ekranı: pazar payı, sıra farkı ve seni geçtiği promptlar" width="2000" height="1550" loading="lazy" decoding="async">
+          </div>
+          <p class="p-cap"><b>Rakipler</b> — pazar payı (SoV) dağılımı, sıra farkı ve seni geçtiği
+            promptlar, hangi motorda olduğuyla birlikte.</p>
+        </div>
+      </div>
+      <ul class="p-list">
+        <li>Çok motorlu ölçüm — altı motor, haftalık tarama</li>
+        <li>Yapısal varlık üretimi ve tek tıkla deploy</li>
+        <li>Önce/sonra kanıt raporu</li>
+        <li>Ajanslar için çoklu müşteri, her müşteri ayrı çalışma alanı</li>
+        <li>MCP sunucusu, keşif dosyaları ve Search Console bağlantısı</li>
+      </ul>
     </div>
+  </div>
+</section>
+
+<!-- ═══ KAPANIŞ ═══ -->
+<section class="end wrap" id="basla">
+  <p class="lab" style="color:var(--faint);margin:0 0 var(--s-3)">DÖNGÜ BURADA BAŞLIYOR</p>
+  <h2 class="disp">Karanlıkta kalma.<br><em>Görünür ol.</em></h2>
+  <p class="body">Sitenin AI cevaplarında nerede durduğunu ölçelim, sonucu birlikte okuyalım.</p>
+
+  <div class="who">
+    <div><h3>Marka ve büyüme ekipleri</h3><p>Kategorinde AI'ın kimi andığını bil, rakibin önde olduğu yerleri kapat.</p></div>
+    <div><h3>SEO ve içerik ajansları</h3><p>GEO'yu hizmet kalemi olarak sat, çok müşteriyi tek panelden yönet.</p></div>
+    <div><h3>Kurucular ve KOBİ'ler</h3><p>Teknik ekip gerekmeden sitenin AI'a hazır olsun.</p></div>
+  </div>
+
+  <a class="cta" href="/#iletisim">
+    Görüşme al
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+  </a>
+  <div class="foot lab">
+    <span>PROTOTİP 1 · KARANLIKTAN ÇIK</span>
+    <a href="/prototype-answer.html">Prototip 2 →</a>
+    <a href="/prototype-loop.html">Prototip 3 →</a>
+    <a href="/">Canlı sayfa →</a>
   </div>
 </section>
 
