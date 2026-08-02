@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 
 import env, { reportConfig } from './config/env.js';
+import { createPrototypeGate } from './middleware/prototypeGate.js';
 import apiRouter from './routes/api.js';
 import edgeRouter from './routes/edge.js';
 import tenantsRouter from './routes/tenants.js';
@@ -156,6 +157,15 @@ app.get('/.well-known/ai-plugin.json', (_req, res) =>
 app.get('/.well-known/llms.txt', (_req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'llms.txt'), { dotfiles: 'allow' }));
 app.use('/mcp', mcpRouter); // durumsuz MCP (geo_audit aracı)
+
+// ★ 08-02 PROTOTİPLER YALNIZ LOKALDE (kullanıcı: "kaldır hepsini canlıdan · sadece lokal host").
+// Tasarım prototipleri (prototype-story/answer/loop + prototype-story.js, prototype-answer.js,
+// prototype-panel-demo.html) public/ altında duruyor ve express.static onları yayınlardı.
+// Prod'da 404 dönüyorlar; lokalde (NODE_ENV !== 'production') aynen çalışıyorlar.
+// ⚠️ KONUM ŞART: express.static'ten ÖNCE olmalı, yoksa statik katman dosyayı zaten göndermiş olur.
+// ⚠️ Dosyalar SİLİNMEDİ — iterasyon lokalde sürüyor. Tamamen kaldırmak istenirse public/'ten
+// silinir ve bu blok da kalkar (o zaman git geçmişinden geri alınır).
+app.use(createPrototypeGate(env.NODE_ENV));
 
 app.use(express.static(path.join(__dirname, 'public')));
 
