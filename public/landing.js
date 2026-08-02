@@ -536,7 +536,26 @@
         }
       }
 
-      btn.addEventListener('click',open);
+      // ★ 08-02 HERO ARAMA ÇUBUĞU (#scanBar) — adres artık modaldan ÖNCE, hero'da soruluyor.
+      // ⚠️ Boş ya da geçersiz girdide open() ile ESKİ akışa düşülüyor (modal adresi kendi sorar)
+      //    — hero'ya ikinci bir hata yüzeyi kurmaya değmez, modalın #scanErr'i aynı doğrulamayı
+      //    (normalize) zaten yapıp mesajı basıyor.
+      // ⚠️ open() DEĞİL, modal.hidden+reset()+scan(): open() formu gösterip focus'u modalın
+      //    inputuna alırdı — kullanıcı adresi ZATEN yazmışken onu tekrar sormak olurdu.
+      const bar=document.getElementById('scanBar'), barUrl=document.getElementById('scanBarUrl');
+      if(bar&&barUrl){
+        bar.addEventListener('submit',function(e){
+          e.preventDefault();
+          const n=normalize(barUrl.value);
+          if(!n){ open(); return; }
+          urlInput.value=barUrl.value;           // modal formu da dolu kalsın (hata olup geri dönülürse)
+          modal.hidden=false; reset(); scan(n);
+        });
+      } else {
+        btn.addEventListener('click',open);      // çubuk yoksa (eski markup) eski davranış
+      }
+      // ⚠️ #scanBtn'e AYRI bir click bağı YOK: buton artık formun submit'i, ikisi birden
+      //    bağlanırsa tek tıkta önce open() (form görünür + focus çalınır) sonra submit çalışır.
       document.querySelectorAll('[data-scan]').forEach(function(t){ t.addEventListener('click',open); }); // nav "Ücretsiz tara" (eski ölü #scan-form çapası yerine modalı açar)
       x.addEventListener('click',shut);
       modal.addEventListener('click',function(e){ if(e.target===modal) shut(); });
