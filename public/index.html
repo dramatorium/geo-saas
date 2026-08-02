@@ -2612,6 +2612,72 @@
   .ht-logos img{ display:block; height:var(--lh,26px); width:auto; max-width:100%;
     object-fit:contain; filter:grayscale(1); opacity:.55; transition:opacity .2s; }
   .ht-logos li:hover img{ opacity:.8; }
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     ★★ 08-02 LAPTOP (.hero-lap) — CSS ile, görsel değil.
+     Üç kutu: kapak (koyu bezel) · ekran (16/10, panel <img>) · taban (trapez şerit).
+     ⚠️ BEZEL SİYAH DEĞİL SICAK MÜREKKEP (#241a12 ailesi): sayfada saf siyah yok, nav
+     hapı ve başlık da bu ton. Siyah bezel krem zeminde delik gibi duruyor.
+     ⚠️ Ekran oranı 16/10 (16/9 DEĞİL): dizüstü ekranları 16/10; 16/9 verilince kapak
+     fazla yayvan çıkıp "monitör" gibi okunuyor. Kaynak 2000×1665 (1,20) olduğu için
+     `cover` + `object-position:50% 0` — panelin ÜST bandı (nav + başlık + zaman
+     çizelgesi) tam görünür, kesilen yer alttaki motor kartları.
+     ⚠️ PARLAMA/GLARE KATMANI YOK: 07-26'daki Mach-bandı dersi (tek büyük gradyan rampası
+     kenara paralel çizgi bırakıyor). Derinlik gradyanla değil, kapaktaki 1px iç
+     aydınlıkla ve gölgeyle kuruluyor.
+     ⚠️ Taban kapaktan GENİŞ (%112) ve negatif marjla ortalanıyor — gerçek dizüstünde
+     taban lidden taşar; eşit genişlikte tek bir kutu gibi okunuyordu. */
+  .hero-lap{ position:relative; width:100%; }
+  .lap-lid{ position:relative; padding:9px 9px 10px; border-radius:15px 15px 7px 7px;
+    background:linear-gradient(180deg,#3c2d22,#241a12);
+    box-shadow:0 34px 74px rgba(36,26,18,.24), 0 5px 16px rgba(36,26,18,.10),
+      inset 0 1px 0 rgba(255,255,255,.16); }
+  /* kamera: 4px nokta, kapağın üst şeridinde ortalı — bezelin 9px'i onu taşıyacak kadar */
+  .lap-lid::before{ content:""; position:absolute; top:3px; left:50%; width:4px; height:4px;
+    margin-left:-2px; border-radius:50%; background:rgba(255,255,255,.28); }
+  .lap-screen{ aspect-ratio:16/10; overflow:hidden; border-radius:6px; background:#f1f2f5; }
+  .lap-screen img{ display:block; width:100%; height:100%; object-fit:cover; object-position:50% 0; }
+  .lap-base{ position:relative; width:112%; margin-left:-6%; height:10px;
+    border-radius:0 0 10px 10px;
+    background:linear-gradient(180deg,#e0d6c9,#bcae9e 62%,#a1907e);
+    box-shadow:0 10px 20px rgba(36,26,18,.14); }
+  /* menteşe çentiği: tabanın ortasında sığ oyuk — düz şerit plastik gibi duruyordu */
+  .lap-base::after{ content:""; position:absolute; top:0; left:50%; width:16%; height:4px;
+    margin-left:-8%; border-radius:0 0 4px 4px; background:rgba(36,26,18,.16); }
+
+  /* ★★ İKİ KOLON. ⚠️ 980px EŞİĞİ ÖLÇÜMLE: bunun altında sol kolon ~430px'e iniyor ve
+     "görünür ol," display puntosunda satırı deliyor; altında tek-kolon ortalı düzen
+     (mevcut hâl) aynen sürüyor, laptop metnin ALTINA geçiyor.
+     ⚠️ SARMALAYICI YOK, grid-area var: .hf-head sol-üst, .hf-side sol-alt, .hero-lap
+     sağda iki satırı kaplıyor. */
+  @media(min-width:980px){
+    .hf-grid{ display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);
+      grid-template-rows:auto auto; align-items:center; text-align:left;
+      gap:0 clamp(34px,4vw,68px); }
+    .hf-head{ grid-column:1; grid-row:1; align-self:end; }
+    .hf-side{ grid-column:1; grid-row:2; align-self:start; align-items:flex-start; }
+    .hero-lap{ grid-column:2; grid-row:1 / span 2; }
+    /* ⚠️ BAŞLIK ÖLÇEĞİ DÜŞMEK ZORUNDA: tek kolonda tavan 104px'ti (1800px'te ölçüldü,
+       h1 kutusu 1200px). Sol kolon ~527px → 104px'te "görünür ol," tek satıra sığmıyor
+       ve üç satırlık kurgu bozuluyor. Tavan 68px, vw katsayısı kolon payına göre. */
+    .hero h1{ font-size:clamp(40px,4.4vw,68px); margin-inline:0; text-wrap:balance; }
+    .hf-side{ margin-top:clamp(16px,2.2vh,26px); }
+    .hf-side > p{ margin-inline:0; text-align:left; }
+    /* ⚠️ `.hero-cta`ya `width:100%` ŞART: kendisi de flex-column + align-items ile
+       shrink-to-fit; verilmezse çubuğun `width:100%`i 419px'e çözülüyor ve placeholder
+       cümlesi kırpılıyor (ölçüldü: input 177px — tam olarak 08-02'de bir kez daha
+       düşülen tuzağın aynısı, bu kez bir seviye yukarıda). */
+    .hero-cta{ align-items:flex-start; width:100%; }
+    .hf-side p.hero-scan-err{ text-align:left; }
+    .hf-side p.ht-cap{ text-align:left; }
+    .ht-logos{ justify-content:flex-start; }
+    /* Çubuk sol kolona sığmalı: taban kuraldaki 560px sabit genişliği burada taşırıyor. */
+    .hero-scan{ width:100%; max-width:520px; }
+  }
+  /* <980px: laptop metnin altında, ortalı, biraz daraltılmış */
+  @media(max-width:979px){
+    .hero-lap{ width:min(100%,620px); margin:clamp(30px,5vh,52px) auto 0; }
+  }
   .hf-side p.hero-scan-err{ margin:0; max-width:560px; text-align:center;
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     font-size:14px; line-height:1.45; color:#a63f1c; text-shadow:none; }
@@ -3072,6 +3138,29 @@
             </ul>
           </div>
           <!-- .hf-note ("Kredi kartı yok · sonuç ~2 dakikada") KALDIRILDI (07-26 kullanıcı: "şu yazıyı kaldır") -->
+        </div>
+        <!-- ★★ 08-02 HERO İKİ KOLONA DÖNDÜ + SAĞA LAPTOP (kullanıcı: "bu yazıları sola al sonra
+             sağa laptop yarat ve panel görseli olsun bu tarz fotodaki gibi"; referans: cihaz
+             çerçevesi içinde panel).
+             ⚠️ LAPTOP GÖRSEL DEĞİL, CSS: kapak/ekran/taban üç kutu. Sayfanın kuralı bu — ürün
+             bandındaki kart da ekran görüntüsü değil gerçek işaretleme. Görsel olsaydı 4K/2x
+             için ayrı dosya, panel değişince yeniden render gerekirdi; şimdi yalnız <img>
+             değişiyor.
+             ⚠️ `panel-vis-live.webp` seçildi (2000×1665, tam-taşan panel). `panel-demo-poster`
+             KULLANILMADI: onun KENDİ çerçevesi + gölgesi var (gri zemin üstünde yüzen kart),
+             laptop bezelinin içine konunca çerçeve-içinde-çerçeve oluyor.
+             `panel-genel-live-poster` de elendi — animasyonun ortasından bir kare, içi boş.
+             ⚠️ DOM'da .hf-head/.hf-side'ın KARDEŞİ olarak duruyor, sarmalayıcı EKLENMEDİ:
+             iki kolon `grid-area` ile kuruluyor (sol kolonda iki satır, sağda span 2). Sarmalayıcı
+             eklemek .hf-head/.hf-side'a bağlı onlarca kuralı (07-28 dikey ayarları dahil) kırardı. -->
+        <div class="hero-lap">
+          <div class="lap-lid">
+            <div class="lap-screen">
+              <img src="/img/panel-vis-live.webp" alt="Okami panelinde AI görünürlük zaman çizelgesi, rakip farkı ve motor performans kartları"
+                   width="2000" height="1665" fetchpriority="high" decoding="async">
+            </div>
+          </div>
+          <div class="lap-base" aria-hidden="true"></div>
         </div>
       </div>
     </div>
