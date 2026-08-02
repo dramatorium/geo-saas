@@ -542,13 +542,30 @@
       //    (normalize) zaten yapıp mesajı basıyor.
       // ⚠️ open() DEĞİL, modal.hidden+reset()+scan(): open() formu gösterip focus'u modalın
       //    inputuna alırdı — kullanıcı adresi ZATEN yazmışken onu tekrar sormak olurdu.
-      const bar=document.getElementById('scanBar'), barUrl=document.getElementById('scanBarUrl');
+      const bar=document.getElementById('scanBar'), barUrl=document.getElementById('scanBarUrl'), barErr=document.getElementById('scanBarErr');
+      // ★ 08-02 (2) MODAL FORMU ARTIK HİÇBİR YOLDA GÖSTERİLMİYOR (kullanıcı: "ücretsiz taraya
+      // çıkınca bu çıkmasın"). Adres TEK yerde soruluyor: hero çubuğu. Modal yalnız iki şey
+      // gösteriyor — çalışan tarama terminali ve sonuç.
+      // ⚠️ #scanForm markup'tan SİLİNMEDİ: reset()/scan() onu hidden'layarak yönetiyor ve
+      //    çubuğun bulunmadığı bir sayfada (ya da JS'in bu bloğu atladığı halde) hâlâ tek
+      //    çalışan giriş yolu o. Silmek için önce o bağımlılıkları sökmek gerekir.
+      function barError(msg){
+        if(!barErr){ open(); return; }           // güvenlik ağı: hata yüzeyi yoksa eski akış
+        barErr.textContent=msg; barErr.hidden=false;
+        try{ barUrl.focus(); }catch(_){ }
+      }
+      function barClear(){ if(barErr){ barErr.hidden=true; barErr.textContent=''; } }
+      // ⚠️ Tarama HATASI da modalı açık bırakıp formu göstermemeli — aynı gerekçe: modalı
+      //    kapatıp mesajı çubuğun altına basıyoruz, kullanıcı adresi düzeltip tekrar deniyor.
+      const modalFormError=formError;
+      formError=function(msg){ if(bar&&barErr){ shut(); barError(msg); } else { modalFormError(msg); } };
       if(bar&&barUrl){
+        barUrl.addEventListener('input',barClear);
         bar.addEventListener('submit',function(e){
-          e.preventDefault();
+          e.preventDefault(); barClear();
           const n=normalize(barUrl.value);
-          if(!n){ open(); return; }
-          urlInput.value=barUrl.value;           // modal formu da dolu kalsın (hata olup geri dönülürse)
+          if(!n){ barError(barUrl.value.trim() ? 'Geçerli bir adres girin — ör. siteniz.com' : 'Önce sitenizin adresini yazın — ör. siteniz.com'); return; }
+          urlInput.value=barUrl.value;           // modal formu da dolu kalsın (başka yoldan açılırsa)
           modal.hidden=false; reset(); scan(n);
         });
       } else {
@@ -556,7 +573,14 @@
       }
       // ⚠️ #scanBtn'e AYRI bir click bağı YOK: buton artık formun submit'i, ikisi birden
       //    bağlanırsa tek tıkta önce open() (form görünür + focus çalınır) sonra submit çalışır.
-      document.querySelectorAll('[data-scan]').forEach(function(t){ t.addEventListener('click',open); }); // nav "Ücretsiz tara" (eski ölü #scan-form çapası yerine modalı açar)
+      // ★ 08-02 (2) Sayfa altındaki iki "Ücretsiz tara" ([data-scan]) artık MODALI AÇMIYOR:
+      //   hero çubuğuna kaydırıp odaklıyor. Kendi adres girişleri yok, modalı açsalar
+      //   kaldırdığımız ikinci input geri gelirdi.
+      document.querySelectorAll('[data-scan]').forEach(function(t){ t.addEventListener('click',function(){
+        if(!bar||!barUrl){ open(); return; }
+        bar.scrollIntoView({block:'center', behavior:reduce?'auto':'smooth'});
+        setTimeout(function(){ try{ barUrl.focus({preventScroll:true}); }catch(_){ barUrl.focus(); } }, reduce?0:420);
+      }); });
       x.addEventListener('click',shut);
       modal.addEventListener('click',function(e){ if(e.target===modal) shut(); });
       document.addEventListener('keydown',function(e){ if(e.key==='Escape' && !modal.hidden) shut(); });

@@ -2584,6 +2584,16 @@
   .hero-scan .hsc-in::placeholder{ color:#8d8175; }
   .hero-scan .hb-primary{ border-radius:999px; box-shadow:none; padding:12px 24px; }
   .hero-scan .hb-primary:hover{ box-shadow:none; }
+  /* ⚠️ Hata metni #a63f1c (butonun hover tonu), parlak kırmızı DEĞİL: sayfada kırmızı yok,
+     tek sıcak aile terrakota. Krem üstünde 5,6:1 — 14px metin için AA geçiyor.
+     ⚠️ SEÇİCİ `.hf-side p.hero-scan-err` OLMAK ZORUNDA: hero'nun lede kuralı `.hf-side p`
+     (0,1,1) düz `.hero-scan-err`i (0,1,0) yeniyordu → mesaj SERİF ve koyu kahve çıkıyordu
+     (ölçüldü, ekran görüntüsüyle yakalandı). Aynı sebeple font-family de açıkça yazıldı:
+     lede serif, sistem mesajı gövde sans'ı olmalı — yoksa hata cümlesi "metin" gibi okunuyor.
+     ⚠️ margin yok: .hero-cta'nın 14px gap'i zaten mesajı çubuktan ayırıyor. */
+  .hf-side p.hero-scan-err{ margin:0; max-width:560px; text-align:center;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:14px; line-height:1.45; color:#a63f1c; text-shadow:none; }
   @media(max-width:560px){
     /* Dar ekranda buton hapın içinde kalırsa placeholder'a ~90px yer kalıyor ve cümle
        kırpılıyor → hap ve buton alt alta, buton tam genişlik. */
@@ -2998,6 +3008,12 @@
               <input class="hsc-in" id="scanBarUrl" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="Web sitesi veya marka adı girin" aria-label="Web sitenizin adresi">
               <button type="submit" class="hb hb-primary" id="scanBtn">Ücretsiz tara <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
             </form>
+            <!-- ★ 08-02 (2) Hata artık MODALDA DEĞİL BURADA. Kullanıcı: "ücretsiz taraya çıkınca
+                 bu çıkmasın" (modalın "Siteniz AI'a hazır mı?" formu). Adres tek yerde soruluyor,
+                 dolayısıyla hata da orada söylenmeli — modalı sırf hata için açmak, kapattığımız
+                 ikinci input'u geri getirmek olurdu.
+                 ⚠️ role="alert" + hidden: ekran okuyucu mesajı görünür olunca okur. -->
+            <p class="hero-scan-err" id="scanBarErr" role="alert" hidden></p>
             <!-- ★ 07-31 "bunun yanına bir tane daha buton ekle": ikinci CTA geri geldi.
                  ⚠️ TARİHÇE: bu buton 07-26'da kullanıcı isteğiyle KALDIRILMIŞ ve motor şeridinin sağ
                  ucuna oklu metin linki olarak taşınmıştı (.hero-strip .how). O link HÂLÂ ORADA —
