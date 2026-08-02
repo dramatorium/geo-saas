@@ -17,6 +17,7 @@ import {
   boostHandler,
   deploymentsHandler,
 } from '../controllers/geoController.js';
+import { contactHandler } from '../controllers/contactController.js';
 
 const router = Router();
 
@@ -27,5 +28,7 @@ router.get('/health', (req, res) => {
 router.post('/audit', writeLimiter, asyncHandler(auditHandler));
 router.post('/boost', writeLimiter, asyncHandler(boostHandler));
 router.get('/deployments', readLimiter, asyncHandler(deploymentsHandler));
+// Landing #iletisim formu — oturumsuz, writeLimiter altında (IP başına 20).
+router.post('/contact', writeLimiter, asyncHandler(contactHandler));
 
 export default router;

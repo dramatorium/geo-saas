@@ -589,6 +589,77 @@
   // hero-search submit'i engelle (eski inline onsubmit="return false" yerine, CSP)
   (function(){ var f=document.querySelector('.hero-search'); if(f) f.addEventListener('submit', function(e){ e.preventDefault(); }); })();
 
+  // ── İLETİŞİM FORMU (08-02) — #iletisim → POST /api/contact
+  //    Sunucu doğrulaması TEK OTORİTE (controllers/contactController.js); buradaki kontrol
+  //    yalnız gidiş-dönüşü boşa harcamamak için. Hata metinleri de sunucudan geliyor —
+  //    iki yerde iki ayrı Türkçe cümle tutmuyoruz.
+  //    ⚠️ Form `novalidate`: tarayıcının kendi balonları ziyaretçinin tarayıcı dilinde çıkıyor
+  //    ve bizim .cf-msg satırımızla iki ayrı dil konuşuyordu.
+  //    ⚠️ JS'siz tarayıcıda form POST etmez (action yok) — kabul edilen bedel: e-posta ve
+  //    telefon aynı bölümde, sol kolonda, bağlantı olarak duruyor.
+  (function(){
+    var form=document.getElementById('cfForm'); if(!form) return;
+    var out=document.getElementById('cfMsgOut'), btn=document.getElementById('cfSend');
+    var busy=false;
+
+    function say(text, kind){
+      if(!out) return;
+      out.textContent=text;
+      out.className='cf-msg'+(kind?' '+kind:'');
+    }
+
+    form.addEventListener('submit', function(e){
+      e.preventDefault();
+      if(busy) return;
+
+      var fd=new FormData(form);
+      var body={
+        name:(fd.get('name')||'').trim(),
+        email:(fd.get('email')||'').trim(),
+        company:(fd.get('company')||'').trim(),
+        website:(fd.get('website')||'').trim(),
+        website2:(fd.get('website2')||'').trim(),   // honeypot
+        topic:fd.get('topic')||'diger',
+        message:(fd.get('message')||'').trim(),
+        consent:form.querySelector('#cfConsent').checked
+      };
+
+      // Ucuz ön kontrol — sunucudakiyle aynı eşikler.
+      if(body.name.length<2){ say('Adını yazar mısın?','err'); form.querySelector('#cfName').focus(); return; }
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(body.email)){ say('E-posta adresi geçerli görünmüyor.','err'); form.querySelector('#cfEmail').focus(); return; }
+      if(body.message.length<10){ say('Mesaj çok kısa — birkaç cümle yazabilir misin?','err'); form.querySelector('#cfMsg').focus(); return; }
+      if(!body.consent){ say('Devam etmek için KVKK aydınlatma metnini onaylaman gerekiyor.','err'); form.querySelector('#cfConsent').focus(); return; }
+
+      busy=true; if(btn) btn.disabled=true;
+      say('Gönderiliyor…','');
+
+      var ctrl=('AbortController' in window)?new AbortController():null;
+      var timer=setTimeout(function(){ if(ctrl) ctrl.abort(); }, 15000);
+
+      fetch('/api/contact',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(body),
+        signal:ctrl?ctrl.signal:undefined
+      }).then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(j){ return {ok:r.ok, j:j}; });
+      }).then(function(res){
+        clearTimeout(timer);
+        if(!res.ok){
+          say(res.j && res.j.message ? res.j.message : 'Mesaj gönderilemedi. info@okamihub.com adresine doğrudan yazabilirsin.','err');
+          return;
+        }
+        form.reset();
+        say('Aldık — en kısa sürede dönüş yapacağız.','ok');
+      }).catch(function(){
+        clearTimeout(timer);
+        say('Bağlantı kurulamadı. info@okamihub.com adresine doğrudan yazabilirsin.','err');
+      }).then(function(){
+        busy=false; if(btn) btn.disabled=false;
+      });
+    });
+  })();
+
   // sekmeli ürün demosu: sekme → panel görseli + alt-yazı değişir
   (function(){
     var tabs=document.querySelectorAll('.demo-tab'); if(!tabs.length) return;

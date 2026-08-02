@@ -1,0 +1,160 @@
+/**
+ * Controllers Layer — İletişim / "Görüşme al" formu
+ *
+ * Landing'deki #iletisim formunun tek ucu. Oturumsuz ve public: doğrulama
+ * burada biter, mesaj CONTACT_INBOX'a e-posta olarak düşer.
+ *
+ * ⚠️ SMTP yoksa PATLAMAZ: sendRawEmail yapılandırma eksikse mesajı loglayıp
+ * {delivered:false} döner. Bu durumda kullanıcıya yine de başarı gösteriyoruz
+ * ama yanıtta delivered:false taşıyoruz — form "gitti" deyip sessizce kaybolan
+ * bir kutu olmasın, log üzerinden kurtarılabilsin (geliştirme ortamının hâli).
+ *
+ * Spam: CAPTCHA yok (üçüncü taraf istemiyoruz). Yerine (a) honeypot alanı,
+ * (b) rate limit (routes/api.js writeLimiter, IP başına 20).
+ */
+
+import { AppError } from '../middleware/errorHandler.js';
+import { sendRawEmail } from '../services/mailer.js';
+import logger from '../services/logger.js';
+import env from '../config/env.js';
+
+const LIMITS = {
+  name: 80,
+  email: 160,
+  company: 120,
+  website: 200,
+  message: 4000,
+};
+
+// Formdaki "ne konuşmak istiyorsun" seçenekleri. Serbest metin DEĞİL: gelen
+// kutusunda konuyu tek bakışta ayırmak için sabit küme; bilinmeyen değer boşa düşer.
+const TOPICS = new Map([
+  ['durum-tespiti', 'Durum tespiti (tek seferlik denetim)'],
+  ['surekli', 'Sürekli çalışma (aylık ölçüm + deploy)'],
+  ['ajans', 'Ajans / white-label'],
+  ['diger', 'Diğer'],
+]);
+
+function str(value, max) {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, max);
+}
+
+/**
+ * E-posta doğrulaması bilerek GEVŞEK: tek @ + noktalı alan adı. RFC'ye tam
+ * uyan regex'ler pratikte geçerli adresleri eliyor ve bir iletişim formunda
+ * yanlış-negatif, yanlış-pozitiften çok daha pahalı (kaybedilen müşteri).
+ */
+function looksLikeEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
+}
+
+function validateBody(body) {
+  const data = body && typeof body === 'object' ? body : {};
+
+  // Honeypot: gerçek kullanıcı bu alanı göremez (CSS ile gizli), bot doldurur.
+  // Doldurulmuşsa 200 dönüp SESSİZCE atıyoruz — hata verirsek bot alanı öğrenir.
+  const trap = str(data.website2, 100);
+
+  const name = str(data.name, LIMITS.name);
+  const email = str(data.email, LIMITS.email);
+  const company = str(data.company, LIMITS.company);
+  const website = str(data.website, LIMITS.website);
+  const message = str(data.message, LIMITS.message);
+  const topicKey = str(data.topic, 40);
+  const consent = data.consent === true || data.consent === 'true' || data.consent === 'on';
+
+  if (!name || name.length < 2) {
+    throw new AppError('Adını yazar mısın?', 400);
+  }
+  if (!looksLikeEmail(email)) {
+    throw new AppError('E-posta adresi geçerli görünmüyor.', 400);
+  }
+  if (!message || message.length < 10) {
+    throw new AppError('Mesaj çok kısa — birkaç cümle yazabilir misin?', 400);
+  }
+  if (!consent) {
+    throw new AppError('Devam etmek için KVKK aydınlatma metnini onaylaman gerekiyor.', 400);
+  }
+
+  return {
+    trap,
+    name,
+    email,
+    company,
+    website,
+    message,
+    topic: TOPICS.get(topicKey) || TOPICS.get('diger'),
+  };
+}
+
+function buildMail({ name, email, company, website, message, topic }) {
+  const rows = [
+    ['Ad', name],
+    ['E-posta', email],
+    ['Şirket', company || '—'],
+    ['Site', website || '—'],
+    ['Konu', topic],
+  ];
+
+  const text = [
+    ...rows.map(([k, v]) => `${k}: ${v}`),
+    '',
+    'Mesaj:',
+    message,
+  ].join('\n');
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+  ));
+
+  const html = `
+    <div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.55;color:#241a12">
+      <p style="margin:0 0 16px"><strong>Landing iletişim formu</strong></p>
+      <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-bottom:18px">
+        ${rows.map(([k, v]) => `
+          <tr>
+            <td style="padding:4px 16px 4px 0;color:#6b5b4c">${esc(k)}</td>
+            <td style="padding:4px 0"><strong>${esc(v)}</strong></td>
+          </tr>`).join('')}
+      </table>
+      <p style="margin:0 0 6px;color:#6b5b4c">Mesaj:</p>
+      <p style="margin:0;white-space:pre-wrap">${esc(message)}</p>
+    </div>`;
+
+  return { text, html };
+}
+
+export async function contactHandler(req, res) {
+  const data = validateBody(req.body);
+
+  // Honeypot dolu → bota "başarılı" de, hiçbir şey gönderme.
+  if (data.trap) {
+    logger.info('[contact] honeypot tetiklendi, mesaj atıldı', { email: data.email });
+    return res.status(200).json({ error: false, delivered: false, skipped: true });
+  }
+
+  const { text, html } = buildMail(data);
+  const result = await sendRawEmail({
+    to: env.CONTACT_INBOX,
+    subject: `Okami — ${data.topic} · ${data.name}${data.company ? ` (${data.company})` : ''}`,
+    text,
+    html,
+    purpose: 'contact-form',
+  });
+
+  if (result.configured && !result.delivered) {
+    // SMTP var ama gönderim patladı → bunu başarı diye gösteremeyiz.
+    throw new AppError('Mesaj şu an gönderilemedi. Doğrudan info@okamihub.com adresine yazabilirsin.', 502);
+  }
+
+  logger.info('[contact] form mesajı alındı', {
+    email: data.email,
+    topic: data.topic,
+    delivered: result.delivered,
+  });
+
+  return res.status(200).json({ error: false, delivered: Boolean(result.delivered) });
+}
+
+export default { contactHandler };

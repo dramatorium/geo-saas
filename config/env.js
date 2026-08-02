@@ -258,6 +258,14 @@ const SCHEMA = {
     required: false,
     default: 'GEO SaaS',
   },
+  // Landing "Görüşme al" formunun düştüğü kutu. MAIL_FROM gönderen adresidir,
+  // bu ise ALICI — ikisi ayrı olabilsin diye kendi anahtarı var. Varsayılan,
+  // sayfada zaten yayınlanan adres (index.html .ct-list + footer .ft-soc).
+  CONTACT_INBOX: {
+    type: 'string',
+    required: false,
+    default: 'info@okamihub.com',
+  },
   GEMINI_API_KEY: {
     type: 'string',
     required: false,

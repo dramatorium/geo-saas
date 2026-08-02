@@ -530,7 +530,11 @@
      ile daha uygun hale getir"). Ölçüldü: .act-final color = rgb(22,15,34), .prf = #241a12. */
   /* ⚠️ .brands 07-30'da bu listeye EKLENDİ. Eklenmeseydi şeritteki var(--w-faint) tanımsız kalır ve
      CSS kuralı gereği color özelliği KOMPLE DÜŞERDİ (aynı tuzağa kil gölge tokenlarında düşülmüştü). */
-  .prf, .pvw, .ship, .act-final, .brands{
+  /* ⚠️ 08-02: .who / .engage / .contact-full BU LİSTEYE EKLENDİ. Eklenmezlerse içlerindeki
+     var(--w-ink) vb. TANIMSIZ kalır ve o bildirimler komple düşer (aynı tuzak kil gölge
+     tokenlarında ve .brands'te yaşandı — bkz. üstteki not). Yeni sıcak bant açarken
+     ilk iş burayı güncellemek. */
+  .prf, .pvw, .ship, .act-final, .brands, .who, .engage, .contact-full{
     --w-ink:#241a12;                 /* espresso — hero h1'in gündüz rengi */
     --w-sub:#6b5b4c;                 /* sıcak ikincil (mor #6b6478 yerine) — krem üstünde 5,99:1 ✓ */
     /* ★ 08-01 KONTRAST DÜZELTMESİ. Ölçüldü, tahmin değil:
@@ -548,7 +552,136 @@
   /* Gövde metni hero'nun LEDE fontuna geçti: başlıklar zaten Urbanist (hero h1 ile aynı), ama
      iddia/liste/açıklama sistem-sans'taydı → hero'da o rolü Plus Jakarta Sans taşıyor. Artık üçü de
      aynı iki-font sistemi konuşuyor: Urbanist (başlık) + PJS (gövde). */
-  .prf, .pvw, .ship, .act-final{ font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif; }
+  .prf, .pvw, .ship, .act-final, .who, .engage, .contact-full{ font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif; }
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+     08-02 — DANIŞMANLIK BLOĞU (.who · .engage · .contact-full)
+     Sayfa ürün turu yapıyordu, hizmet teklifi yapmıyordu: 11 bölümün 7'si panel/özellik
+     anlatıyordu. Bu üç bölüm eksik olan "kim için · nasıl yürüyor · ne teslim ediliyor ·
+     nasıl fiyatlanıyor · nasıl başlanır" zincirini kuruyor.
+     ⚠️ ORTAK OMURGA: üçü de `--maxw` (1140px) kullanır. Sayfada beş ayrı içerik genişliği
+     ölçüldü (1180/1162/1132/1106/1097 → sol kenar 43-84px arası geziniyordu); yeni bölümler
+     o dağınıklığı BÜYÜTMESİN diye tek token'a bağlandı. Mevcut bölümleri de buraya çekmek
+     ayrı bir iş — bu üçü doğru çizgiyi baştan tutuyor.
+     ⚠️ KART IZGARASI YOK: üç eşit "ikon + başlık + metin" kutusu şablon hissi verir.
+     .who satır-tabanlı (solda kime, sağda ne teslim edilir), .engage yatay sıra, .contact-full
+     iki kolon (solda kanal, sağda form) — üç farklı kompozisyon. */
+
+  .who, .engage, .contact-full{
+    width:min(var(--maxw), calc(100% - 2 * clamp(16px,4vw,48px)));
+    margin-inline:auto; color:var(--w-ink); }
+
+  .who h2, .engage h2, .contact-full h2{
+    font-family:'Urbanist',-apple-system,'Helvetica Neue',sans-serif;
+    font-size:clamp(28px,3.6vw,48px); font-weight:600; line-height:1.1; letter-spacing:-.02em;
+    margin:0 0 clamp(8px,1.4vh,16px); color:var(--w-ink); text-wrap:balance; }
+  .who > p.sec-lede, .engage > p.sec-lede, .contact-full p.sec-lede{
+    margin:0 0 clamp(32px,4.6vh,56px); max-width:56ch; font-size:clamp(15.5px,1.25vw,18px);
+    line-height:1.6; color:var(--w-sub); text-wrap:pretty; }
+
+  /* ── .who — kimlerle çalışıyoruz + her birine ne teslim ediliyor ───────────
+     Satır düzeni: solda kitle adı + tek cümlelik tanım, sağda teslimat kalemleri.
+     Kart değil SATIR: üç eşit kutu yerine yatay ayraçlı bir tanım listesi. */
+  .who{ margin-top:clamp(72px,10vh,140px); }
+  .who-rows{ border-top:1px solid var(--w-line); }
+  .who-row{ display:grid; grid-template-columns:minmax(220px,.9fr) 1.4fr; gap:clamp(16px,3vw,56px);
+    padding:clamp(24px,3.4vh,40px) 0; border-bottom:1px solid var(--w-line); align-items:start; }
+  .who-who h3{ font-family:'Urbanist',-apple-system,sans-serif; font-size:clamp(19px,1.7vw,24px);
+    font-weight:600; letter-spacing:-.01em; margin:0 0 6px; color:var(--w-ink); }
+  .who-who p{ margin:0; font-size:14.5px; line-height:1.55; color:var(--w-sub); text-wrap:pretty; }
+  .who-lab{ display:block; font-size:12px; font-weight:600; letter-spacing:.09em; text-transform:uppercase;
+    color:var(--w-faint); margin:0 0 10px; }
+  .who-get{ list-style:none; margin:0; padding:0; display:grid; gap:9px; }
+  .who-get li{ position:relative; padding-left:24px; font-size:15px; line-height:1.55; color:var(--w-ink); }
+  /* ✓ işareti ::before ile — <svg>×12 markup'ı şişirirdi, ikon burada anlam değil ritim taşıyor */
+  .who-get li::before{ content:"✓"; position:absolute; left:0; top:0; color:var(--w-ac-t); font-weight:700; }
+
+  /* ── .engage — angajman modeli (4 adım) + ticari şekil ───────────────────────
+     Numaralar burada MEŞRU: gerçek bir sıra (görüşme → tespit → kurulum → süreklilik),
+     bölüm etiketi olarak serpiştirilmiş "01/02/03" dekoru değil. */
+  .engage{ margin-top:clamp(72px,10vh,140px); }
+  .engage-steps{ display:grid; grid-template-columns:repeat(4,1fr); gap:clamp(14px,2vw,28px); }
+  .engage-step{ position:relative; padding-top:22px; border-top:2px solid var(--w-ink); }
+  .engage-step:nth-child(n+3){ border-top-color:var(--w-line); } /* ilk iki adım "şimdi", son ikisi "sonra" */
+  .engage-n{ display:block; font-size:12.5px; font-weight:700; letter-spacing:.08em; color:var(--w-ac-t); margin-bottom:9px; }
+  .engage-step h3{ font-family:'Urbanist',-apple-system,sans-serif; font-size:clamp(17px,1.4vw,20px);
+    font-weight:600; letter-spacing:-.01em; margin:0 0 7px; color:var(--w-ink); }
+  .engage-step p{ margin:0 0 9px; font-size:14.5px; line-height:1.55; color:var(--w-sub); text-wrap:pretty; }
+  .engage-when{ font-size:12.5px; font-weight:600; color:var(--w-faint); }
+
+  /* Ticari şekil — rakam YOK, ŞEKİL var. Fiyat kartı kurmadan "bu iş nasıl fiyatlanır"
+     sorusunu cevaplıyor; rakam görüşmede netleşiyor (kapsam bilinmeden sayı vermek yanıltır). */
+  .engage-shape{ margin-top:clamp(36px,5vh,64px); padding-top:clamp(28px,3.6vh,44px); border-top:1px solid var(--w-line);
+    display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(18px,2.6vw,40px); }
+  .engage-shape h4{ font-family:'Urbanist',-apple-system,sans-serif; font-size:16.5px; font-weight:600;
+    margin:0 0 6px; color:var(--w-ink); }
+  .engage-shape p{ margin:0; font-size:14.5px; line-height:1.55; color:var(--w-sub); text-wrap:pretty; }
+  .engage-note{ grid-column:1/-1; margin:clamp(18px,2.4vh,28px) 0 0; font-size:14px; color:var(--w-faint); }
+
+  /* ── .contact-full — iletişim artık VARIŞ NOKTASI ─────────────────────────
+     Eskisi 143px'lik bir şeritti (başlık + üç satır). Danışmanlıkta iletişim sayfanın
+     kuyruğundaki dipnot değil, gidilen yerdir → solda kanallar, sağda gerçek form. */
+  .contact-full{ margin:clamp(72px,10vh,140px) auto clamp(56px,7vh,96px); }
+  .cf-grid{ display:grid; grid-template-columns:minmax(260px,.85fr) 1.15fr; gap:clamp(28px,5vw,72px); align-items:start; }
+  .cf-l p.sec-lede{ margin-bottom:clamp(22px,3vh,32px); }
+  .cf-list{ list-style:none; margin:0; padding:0; display:grid; gap:14px; }
+  .cf-list li{ display:flex; align-items:center; gap:11px; font-size:15px; color:var(--w-ink); }
+  .cf-list svg{ flex-shrink:0; color:var(--w-faint); }
+  .cf-list a{ color:var(--w-ink); text-decoration:none; border-bottom:1px solid var(--w-line); }
+  .cf-list a:hover{ border-bottom-color:var(--w-ac); }
+
+  /* Kil balonlar: eski `.ct-obj` kuralları `.contact`e göre konumlanıyordu (o bölüm kalktı).
+     Artık sol kolona bağlılar — kanal listesinin altındaki boşlukta dururlar, forma binmezler.
+     `.cf-l` konumlandırılmalı, yoksa balonlar en yakın konumlu ataya (belge) kaçar.
+     @media(max-width:980px){.ct-obj{display:none}} ESKİ kural hâlâ geçerli → dar ekranda yoklar. */
+  .cf-l{ position:relative; }
+  .cf-l .ct-obj{ z-index:0; }
+  .cf-l .ct-obj.b1{ left:auto; right:6%;  top:auto; bottom:-6%;  transform:rotate(-7deg); }
+  .cf-l .ct-obj.b2{ left:2%;   top:auto;  bottom:-18%; }
+
+  .cf-form{ background:var(--card); border:1px solid var(--w-line); border-radius:var(--r-lg);
+    padding:clamp(20px,2.6vw,34px); box-shadow:var(--shadow-sm); }
+  .cf-row{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .cf-f{ display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+  .cf-f label{ font-size:13px; font-weight:600; color:var(--w-sub); }
+  .cf-f input, .cf-f select, .cf-f textarea{
+    font-family:inherit; font-size:15px; color:var(--w-ink); background:#fff;
+    border:1px solid var(--w-line); border-radius:var(--r-sm); padding:11px 13px; width:100%;
+    box-sizing:border-box; transition:border-color var(--t), box-shadow var(--t); }
+  .cf-f textarea{ min-height:120px; resize:vertical; line-height:1.55; }
+  .cf-f input:focus, .cf-f select:focus, .cf-f textarea:focus{
+    outline:0; border-color:var(--w-ac); box-shadow:0 0 0 3px rgba(191,77,36,.13); }
+  /* ⚠️ placeholder AA'yı geçmeli — soluk gri varsayılan (#8d8175 civarı 3:1) tuzağı:
+     var(--w-faint) krem/beyaz üstünde 5,18:1. */
+  .cf-f input::placeholder, .cf-f textarea::placeholder{ color:var(--w-faint); opacity:1; }
+  /* Honeypot: gerçek kullanıcı göremez, bot doldurur → sunucu sessizce atar.
+     `display:none` DEĞİL: bazı botlar gizli alanları atlıyor; ekran dışına alıyoruz. */
+  .cf-trap{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  .cf-consent{ display:flex; align-items:flex-start; gap:10px; margin:4px 0 18px;
+    font-size:13.5px; line-height:1.5; color:var(--w-sub); }
+  .cf-consent input{ margin-top:2px; flex-shrink:0; width:16px; height:16px; accent-color:var(--w-ac); }
+  .cf-consent a{ color:var(--w-ac-t); }
+  .cf-send{ display:inline-flex; align-items:center; justify-content:center; gap:9px; width:100%;
+    padding:13px 22px; border:0; border-radius:var(--r-sm); background:var(--w-ac); color:#fff;
+    font-family:inherit; font-size:15.5px; font-weight:600; cursor:pointer;
+    transition:background var(--t), transform var(--t); }
+  .cf-send:hover{ background:#a63f1c; }
+  .cf-send:disabled{ opacity:.6; cursor:progress; }
+  /* Durum satırı: aria-live ile okunur. Renk TEK sinyal değil — metin zaten durumu söylüyor. */
+  .cf-msg{ margin:12px 0 0; font-size:14px; line-height:1.5; min-height:1.2em; }
+  .cf-msg.ok{ color:#1e6f4a; }
+  .cf-msg.err{ color:var(--w-ac-t); }
+
+  @media(max-width:860px){
+    .who-row{ grid-template-columns:1fr; gap:14px; }
+    .engage-steps{ grid-template-columns:repeat(2,1fr); gap:clamp(20px,4vw,32px); }
+    .engage-shape{ grid-template-columns:1fr; gap:20px; }
+    .cf-grid{ grid-template-columns:1fr; }
+  }
+  @media(max-width:560px){
+    .engage-steps{ grid-template-columns:1fr; }
+    .cf-row{ grid-template-columns:1fr; gap:0; }
+  }
 
   .prf{ position:relative; z-index:3;
     width:min(1132px, calc(100% - 2 * clamp(8px,1.2vw,22px) - 48px));
@@ -2570,11 +2703,16 @@
      gölgeli, iki gölge üst üste binince butonun altında koyu bir leke oluşuyor.
      ⚠️ .hsteps'in .hs-ic'iyle çakışmasın diye ikon sınıfı .hsc-ic (o üçlü de .hs-ic kullanıyor). */
   .hero-cta{ flex-direction:column; align-items:center; gap:14px; }
-  /* ⚠️ GENİŞLİK px, `min(100%,560px)` DEĞİL: `.hf-side` ve `.hero-cta` shrink-to-fit
-     (içeriğe göre daralan) kaplar — yüzde verilince 100% içeriğin kendisine çözülüyor ve
-     çubuk 419px'te kalıp placeholder cümlesi kırpılıyordu (ölçüldü: input 177px).
-     Sabit px verince kap çubuğa göre büyüyor; dar ekranda max-width devreye giriyor. */
-  .hero-scan{ display:flex; align-items:center; gap:10px; width:560px; max-width:100%;
+  /* ★ 08-02 GENİŞLİK DÜZELTMESİ — eski hâl `width:560px` idi ve 390px'te ekrandan taşıyordu
+     (ölçüldü: çubuk 560px, sol -92 / sağ +93; arama ikonu ve "Web " ekran dışında, buton kesik).
+     Kök neden: `.hf-side` ve `.hero-cta` shrink-to-fit kaplar → sabit 560px çocuk ikisini de
+     560'a şişirip `.hf-grid`'in dışına taşırıyordu; `max-width:100%` de 560'lık ebeveyne
+     çözüldüğü için hiçbir şey yapmıyordu. Çözüm px'e kaçmak değil EBEVEYNİ GERMEK: iki kap
+     `width:100%` alınca yüzde artık `.hf-grid`'e (= `.hero-in` eksi 24px dolgu) çözülüyor.
+     ⚠️ `align-items:center` ikisinde de duruyor → masaüstü görünüm birebir aynı (çubuk yine
+     560'ta durur, ortalı kalır); değişen yalnız 560'ın altındaki ekranlar. */
+  .hf-side, .hero-cta{ width:100%; box-sizing:border-box; }
+  .hero-scan{ display:flex; align-items:center; gap:10px; width:min(100%,560px);
     padding:6px 6px 6px 20px; border-radius:999px; background:#fff; border:1px solid #e7ded1; box-sizing:border-box;
     box-shadow:0 10px 26px rgba(36,26,18,.07); transition:border-color .18s, box-shadow .18s; }
   .hero-scan:focus-within{ border-color:#d3c3ae; box-shadow:0 12px 30px rgba(36,26,18,.10); }
@@ -3058,6 +3196,12 @@
 
   @media(max-width:900px){
     .hero{ min-height:170vh; padding:0; } /* mobilde daha kısa pist (AKT2'nin 420→330vh kalıbı) */
+    /* ★ 08-02: mobilde hero içeriğinin ÜST PAYI YOKTU (.hero padding:0 + .hf-head transform'u bu
+       kırılımda devre dışı) → h1 y=-2'den başlıyor, sticky nav kapsülü (alt kenar 64px) ilk İKİ
+       satırı örtüyordu; ekranda yalnız "ölçerek." okunuyordu. Pay nav'ın altına oturur:
+       64px kapsül + nefes. `.hero-in`'e veriliyor (yatay 24px dolgusu zaten burada) — `.hero`nun
+       kendisine verilirse 170vh'lik scrub pistinin geometrisi kayar. */
+    .hero-in{ padding-top:clamp(88px,12vh,116px); }
     .hero-stage{ background-position:80% 45%; }
     .hero-film{ object-position:80% 45%; } /* dar kadrajda kurt kesiliyordu → kırpma penceresi sağa */
     .hero-stage::after{ box-shadow:
@@ -3141,7 +3285,7 @@
       <a class="brand" href="/" aria-label="Okami — ana sayfa"><img class="brand-logo" src="/img/logo-okami-inv.svg" alt="Okami" width="79" height="30"></a>
       <nav class="nav-links">
         <a href="#ozellikler">Özellikler</a>
-        <a href="#demo">Nasıl çalışır</a>
+        <a href="#nasil">Nasıl çalışır</a>
         <!-- (Fiyatlandırma bağlantısı kaldırıldı 07-26: bölüm landing'den çıktı; ayrı /fiyatlandirma sayfası yapılırsa buraya geri gelir) -->
         <a href="/sss.html">SSS</a>
       </nav>
@@ -3149,7 +3293,10 @@
         <a class="login" href="/login">Giriş yap</a>
         <!-- 07-27 kullanıcı "navigasyondaki ücretsiz tarayı kaldır": nav'da tek CTA kaldı ("Ücretsiz başla").
              Tarama modalı hâlâ hero CTA'sı + 04·Kanıtla bloğundaki data-scan butonlarından açılıyor. -->
-        <a class="btn btn-dark" href="/register">Ücretsiz başla <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+        <!-- ★ 08-02: "Ücretsiz başla" (/register) → "Görüşme al" (#iletisim). Danışmanlıkta birincil
+             eylem kayıt değil konuşmadır. Ürün yolu ölmedi: nav'da "Giriş yap", footer'da kayıt
+             bağlantısı duruyor; hero'daki ücretsiz tarama da yem olarak yerinde. -->
+        <a class="btn btn-dark" href="#iletisim">Görüşme al <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
       </div>
     </div>
   </header>
@@ -3726,6 +3873,124 @@ POST <span class="s">/mcp</span>
        .faq-teaser geçti (4 soru, sss.html ile aynı dil, FAQPage şemalı). İki sürümü birden
        tutmak ileride hangisinin doğru olduğu sorusunu doğururdu. Eski markup git'te. -->
 
+  <!-- ★ 08-02 KİMLERLE ÇALIŞIYORUZ + TESLİMAT
+       PRODUCT.md'de üç persona tanımlı ama sayfada hiçbiri adıyla geçmiyordu. Danışmanlıkta
+       "biz şunlarla çalışırız" cümlesi eleme yapar ve eleme güven verir.
+       ⚠️ Teslimat kalemleri UYDURMA DEĞİL — hepsi üründe gerçekten var: çok-motor ölçüm
+       (services/citation), yapısal varlık üretimi + deploy (boostEngine, wp-plugin),
+       before/after raporu (services/growth/sharedReport.js), çoklu müşteri (routes/tenants.js),
+       GSC bağlama (routes/gsc.js). Yeni kalem eklemeden önce kodda karşılığı olduğunu doğrula. -->
+  <section class="who" id="kimler" aria-labelledby="whoH" data-reveal>
+    <h2 id="whoH">Kimlerle çalışıyoruz</h2>
+    <p class="sec-lede">Üçünde de iş aynı: AI cevaplarında görünürlüğü ölçmek, eksik yapısal sinyalleri üretip yayına almak, değişimi raporlamak. Farklı olan, elinize ne geçtiği.</p>
+
+    <div class="who-rows">
+      <div class="who-row">
+        <div class="who-who">
+          <h3>Marka ve büyüme ekipleri</h3>
+          <p>Kendi kategorinizde AI'ın kimi andığını bilmek, rakibin önde olduğu yerleri kapatmak istiyorsunuz.</p>
+        </div>
+        <div>
+          <span class="who-lab">Elinize ne geçer</span>
+          <ul class="who-get">
+            <li>6 AI motorunda hedef sorgu bazlı görünürlük ölçümü</li>
+            <li>Eksik yapısal sinyaller üretilip sitenizde yayına alınır</li>
+            <li>Rakip kıyası — pazar payı ve sizi geçtiği promptlar</li>
+            <li>Aylık önce/sonra raporu</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="who-row">
+        <div class="who-who">
+          <h3>SEO ve içerik ajansları</h3>
+          <p>GEO'yu yeni bir hizmet kalemi olarak müşterinize satmak ve birden çok müşteriyi tek yerden yönetmek istiyorsunuz.</p>
+        </div>
+        <div>
+          <span class="who-lab">Elinize ne geçer</span>
+          <ul class="who-get">
+            <li>Çoklu müşteri paneli — her müşteri ayrı çalışma alanı</li>
+            <li>Müşteriye sunulabilir rapor çıktısı</li>
+            <li>Yapısal varlıkların müşteri sitesine deploy'u</li>
+            <li>Ekibinize devir — süreci siz yürütecekseniz kurulum ve eğitim</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="who-row">
+        <div class="who-who">
+          <h3>Kurucular ve KOBİ'ler</h3>
+          <p>Teknik ekibiniz yok; sitenizin AI'a hazır olmasını istiyorsunuz ama bunu kendiniz kurmak istemiyorsunuz.</p>
+        </div>
+        <div>
+          <span class="who-lab">Elinize ne geçer</span>
+          <ul class="who-get">
+            <li>Sitenizin AI görünürlük durum tespiti</li>
+            <li>Gereken dosyalar üretilip sizin yerinize yayına alınır</li>
+            <li>WordPress eklentisi ya da doğrudan kurulum — hangisi uygunsa</li>
+            <li>Sade aylık özet: skor arttı mı, nerede</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ★ 08-02 NASIL ÇALIŞIYORUZ (angajman modeli) + TİCARİ ŞEKİL
+       "Ölç · Optimize · Deploy · Kanıtla" ÜRÜNÜN döngüsüydü, işin nasıl yürüdüğü değil.
+       Bu bölüm ziyaretçinin gerçekten sorduğu şeyi cevaplıyor: yazarsam ne olur, ne kadar sürer,
+       kim ne yapar, nasıl fiyatlanır.
+       ⚠️ NUMARALAR BURADA MEŞRU — gerçek bir sıra. Bölüm etiketi olarak serpiştirilen "01/02/03"
+       dekoruyla karıştırma; o desen sayfada başka yerde KULLANILMAMALI.
+       ⚠️ RAKAM YOK, ŞEKİL VAR: kapsam bilinmeden fiyat vermek yanıltıcı olur. Süreler de "tipik"
+       diye işaretli — taahhüt değil. Bunları değiştireceksen gerçekten yaptığın işe göre değiştir. -->
+  <section class="engage" id="nasil" aria-labelledby="howH" data-reveal>
+    <h2 id="howH">Nasıl çalışıyoruz</h2>
+    <p class="sec-lede">Ücretsiz tarama bir başlangıç noktası; asıl iş ondan sonrası. Tipik bir çalışma dört adımda yürür.</p>
+
+    <div class="engage-steps">
+      <div class="engage-step">
+        <span class="engage-n">Adım 1</span>
+        <h3>Tanışma görüşmesi</h3>
+        <p>Ne sattığınızı, hangi sorgularda anılmak istediğinizi ve bugün nerede olduğunuzu konuşuruz. Uygun değilsek bunu ilk görüşmede söyleriz.</p>
+        <span class="engage-when">Tipik: 30 dakika · ücretsiz</span>
+      </div>
+      <div class="engage-step">
+        <span class="engage-n">Adım 2</span>
+        <h3>Durum tespiti</h3>
+        <p>Hedef sorgularınız 6 AI motorunda ölçülür, sitenizin yapısal sinyalleri denetlenir. Çıktı: nerede anılıyorsunuz, nerede anılmıyorsunuz, neden.</p>
+        <span class="engage-when">Tipik: 1 hafta</span>
+      </div>
+      <div class="engage-step">
+        <span class="engage-n">Adım 3</span>
+        <h3>Kurulum ve yayın</h3>
+        <p>Eksik yapısal varlıklar üretilir ve sitenizde yayına alınır. Kendi ekibiniz yapacaksa dosyaları ve kurulum yolunu devrederiz.</p>
+        <span class="engage-when">Tipik: 2–4 hafta</span>
+      </div>
+      <div class="engage-step">
+        <span class="engage-n">Adım 4</span>
+        <h3>Ölçüm ve rapor</h3>
+        <p>Aynı sorgular düzenli aralıkla yeniden ölçülür. Değişimi önce/sonra olarak raporlarız — arttıysa da artmadıysa da.</p>
+        <span class="engage-when">Aylık · sürekli</span>
+      </div>
+    </div>
+
+    <div class="engage-shape">
+      <div>
+        <h4>Durum tespiti</h4>
+        <p>Tek seferlik proje. Ölçüm + denetim + ne yapılması gerektiği. Devamını getirmek zorunda değilsiniz.</p>
+      </div>
+      <div>
+        <h4>Sürekli çalışma</h4>
+        <p>Aylık. Üretim, yayın ve ölçüm birlikte yürür. Kapsam site sayısına ve hedef sorgu sayısına göre belirlenir.</p>
+      </div>
+      <div>
+        <h4>Ajans / white-label</h4>
+        <p>Müşteri sayısına göre. Panel sizin adınıza çalışır, raporu siz sunarsınız.</p>
+      </div>
+      <p class="engage-note">Rakamı görüşmede netleştiriyoruz — kapsamı bilmeden fiyat vermek ikimizi de yanıltır.</p>
+    </div>
+  </section>
+
   <!-- AKT6 — FINAL CALL: referans kompozisyonu; solda mesaj, sağda gerçek ürün ekranları -->
 
   <!-- ★ 07-30 SSS TEASER (kullanıcı: "sss alta eklesem mi" → evet).
@@ -3777,58 +4042,116 @@ POST <span class="s">/mcp</span>
        (footer'da zaten mailto olarak duruyor) ve x.com/okamigeo. YANIT SÜRESİ VAADİ YOK
        ("aynı gün döneriz" gibi) — doğrulanabilir bir taahhüt değil, sitenin duruşuna aykırı.
        Kullanıcının yapılacaklar listesinde; düzeltilince buraya da eklenebilir. -->
-  <section class="contact" aria-labelledby="ctH">
-    <!-- ★★ 07-31 İKİ KOLONA AÇILDI ("tam oturtsana"). ÖLÇÜMLE TEŞHİS: SSS bloğu noktalı ayraçlarıyla
-         760px görünüyordu, iletişim satırlarının mürekkebi ise 154-190px — biri diğerinin dörtte biri
-         eninde, ikisi de aynı noktadan (x=345) başlıyordu. Bölüm gibi değil, artık kalmış bir parça
-         gibi okunuyordu; üstteki 205px'lik boşluk da "nefes" değil "delik" oluyordu.
-         Çözüm: iletişim de SSS listesinin 760px'ine oturtuldu, solda başlık + kapanış cümlesi,
-         sağda üç kanal. İki bölüm artık aynı genişlikte, kardeş okunuyor.
-         ⚠️ 760px `.faq-teaser .faq{max-width:760px}` ile BİREBİR aynı sayı — biri değişirse diğeri de
-         değişmeli, yoksa hiza bozulur. -->
-    <div class="ct-in">
-      <div class="ct-l">
-        <!-- ⚠️ 08-01 "Bize yaz." SİLİNDİ (kullanıcı isteği) ve `<span>` de kalktı: iki-tonlu
-             başlıkta sönük yarı bağlamı, koyu yarı iddiayı taşıyordu. Koyu satır gidince tek başına
-             kalan satır sönük gride kalırdı — başlık komple soluk okunuyordu. Artık `<span>`sız,
-             yani sayfanın espresso mürekkebinde. Tek satırlık başlık olduğu için `<br>` de gereksiz. -->
-        <h2 id="ctH">Direkt iletişim mi?</h2>
-        <!-- ⚠️ 07-31: bu satır kullanıcının verdiği cümleyle değiştirildi. Eski hâlinde X bağlantısı
-             ve bir `data-scan` butonu vardı; ikisi de sayfada başka yerde duruyor (footer `.ft-soc`
-             ikonu ve hero/kart "Ücretsiz tara" butonları), kayıp yok. -->
-        <p class="ct-alt">A'dan Z'ye her şeyi yanıtlarız.</p>
+  <!-- ★★ 08-02 İLETİŞİM ARTIK VARIŞ NOKTASI (.contact-full).
+       ÖNCESİ: `.contact` 143px yüksekliğinde, 760px eninde bir şeritti — başlık + üç kanal satırı.
+       Bilgi doğruydu ama danışmanlık sitesinde iletişim sayfanın kuyruğundaki dipnot değil,
+       ziyaretçinin GİTTİĞİ yerdir. Form yoktu; yazmak isteyen mail istemcisini açmak zorundaydı.
+       ŞİMDİ: iki kolon — solda neden yazılır + üç kanal (üçü de ESKİ MARKUP'TAN BİREBİR taşındı,
+       telefon/konum kullanıcının verdiği gerçek bilgi), sağda çalışan form.
+       ⚠️ Form GERÇEKTEN gönderiyor: POST /api/contact → controllers/contactController.js →
+       sendRawEmail → env.CONTACT_INBOX. SMTP yapılandırılmamışsa mesaj loglanır ve kullanıcıya
+       "aldık" denir (yanıtta delivered:false) — sessiz kaybolan form olmasın diye.
+       ⚠️ Eski `.contact` CSS'i (1562-1660 arası) PARKTA duruyor, seçicisi artık eşleşmiyor.
+       Geri dönülecekse markup git geçmişinde; ama iki iletişim bölümü BİRDEN tutma, kanallar
+       çift görünür.
+       ⚠️ KİL BALONLAR: eskiden 760px'lik içeriğin sağındaki boşlukta duruyorlardı — o boşluğu
+       artık form kaplıyor. Sol kolonun alt boşluğuna alındılar (aşağıdaki .cf-l .ct-obj
+       override'ı). Fazla geliyorsa iki <img> satırını silmek yeter. -->
+  <section class="contact-full" id="iletisim" aria-labelledby="ctH" data-reveal>
+    <div class="cf-grid">
+      <div class="cf-l">
+        <h2 id="ctH">Konuşalım</h2>
+        <p class="sec-lede">Sitenizi tarayıp ne çıktığını birlikte okuyalım. Uygun olmadığımızı düşünürsek bunu ilk görüşmede söyleriz — kimsenin vakti boşa gitmesin.</p>
+
+        <!-- ★ Telefon + konum kullanıcı tarafından verildi (07-31). Sitede daha önce HİÇ yoktu —
+             KVKK'daki adres/VKN alanları hâlâ placeholder.
+             ⚠️ Telefon `tel:` bağlantısı; boşluklar okunurluk için, href'te boşluksuz.
+             ⚠️ Konum bağlantı DEĞİL: harita linki gerçek bir adres ister, "Rize/Merkez" ilçe
+             düzeyinde ve haritada tam nokta vermez. -->
+        <ul class="cf-list">
+          <li>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="m3.6 6.6 7.3 5.5a1.8 1.8 0 0 0 2.2 0l7.3-5.5"/></svg>
+            <a href="mailto:info@okamihub.com">info@okamihub.com</a>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5 9 8l-2 1.6a12.5 12.5 0 0 0 5.4 5.4L14 13l4.5 2.4-.5 3.3a1.6 1.6 0 0 1-1.8 1.3C9.6 19 5 14.4 3.5 7.8A1.6 1.6 0 0 1 4.8 6Z"/></svg>
+            <a href="tel:+905313182005">+90 531 318 20 05</a>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c4-4.3 6-7.6 6-10a6 6 0 1 0-12 0c0 2.4 2 5.7 6 10Z"/><circle cx="12" cy="11" r="2.3"/></svg>
+            <span>Rize/Merkez, Türkiye</span>
+          </li>
+        </ul>
+
+        <img class="ct-obj b1" src="/img/obj-clay-bubble-cut.webp" alt="" width="1100" height="821" loading="lazy" decoding="async">
+        <img class="ct-obj b2" src="/img/obj-clay-bubble-cut.webp" alt="" width="1100" height="821" loading="lazy" decoding="async">
       </div>
-      <!-- ★ Telefon + konum kullanıcı tarafından verildi (07-31). Sitede daha önce HİÇ yoktu —
-           KVKK'daki adres/VKN alanları hâlâ placeholder.
-           ⚠️ Telefon `tel:` bağlantısı; boşluklar okunurluk için, href'te boşluksuz.
-           ⚠️ Konum bağlantı DEĞİL: harita linki gerçek bir adres ister, "Rize/Merkez" ilçe
-           düzeyinde ve haritada tam nokta vermez. -->
-      <ul class="ct-list">
-        <li>
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="m3.6 6.6 7.3 5.5a1.8 1.8 0 0 0 2.2 0l7.3-5.5"/></svg>
-          <a href="mailto:info@okamihub.com">info@okamihub.com</a>
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5 9 8l-2 1.6a12.5 12.5 0 0 0 5.4 5.4L14 13l4.5 2.4-.5 3.3a1.6 1.6 0 0 1-1.8 1.3C9.6 19 5 14.4 3.5 7.8A1.6 1.6 0 0 1 4.8 6Z"/></svg>
-          <a href="tel:+905313182005">+90 531 318 20 05</a>
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c4-4.3 6-7.6 6-10a6 6 0 1 0-12 0c0 2.4 2 5.7 6 10Z"/><circle cx="12" cy="11" r="2.3"/></svg>
-          <span>Rize/Merkez, Türkiye</span>
-        </li>
-      </ul>
-      <!-- ★ 08-01 KİL KONUŞMA BALONLARI (kullanıcı: "bu kısımda sağ taraflarda konuşma balonu falan
-           koy" + referans görsel). YENİ VARLIK ÜRETİLMEDİ — `obj-clay-bubble-cut.webp` projede ZATEN
-           vardı (07-30'da hero'da kurt+balon denenmiş, kullanıcı balonu kaldırtmıştı; dosya kaldı).
-           Referanstaki balon YEŞİLDİ, bizimki terrakota; şekil birebir aynı. Terrakota seçildi çünkü
-           200px yukarıdaki SSS soru işaretleri de terrakota — iki bölüm tek aile okunuyor.
-           Yeşile çevrilmesi tek adım (hue boyama), kullanıcıya bildirildi.
-           ⚠️ `.ct-in` 760px'te bitiyor, bölüm kutusu 1132px — balonlar tam o boşlukta duruyor,
-           metnin üstüne binmiyorlar. -->
-      <img class="ct-obj b1" src="/img/obj-clay-bubble-cut.webp" alt="" width="1100" height="821" loading="lazy" decoding="async">
-      <img class="ct-obj b2" src="/img/obj-clay-bubble-cut.webp" alt="" width="1100" height="821" loading="lazy" decoding="async">
+
+      <!-- novalidate: doğrulamayı JS + sunucu yapıyor. Tarayıcının kendi balonları Türkçe
+           değil (tarayıcı diline bağlı) ve bizim hata satırımızla iki ayrı dil konuşurdu. -->
+      <form class="cf-form" id="cfForm" novalidate>
+        <div class="cf-row">
+          <div class="cf-f">
+            <label for="cfName">Ad soyad</label>
+            <input id="cfName" name="name" type="text" autocomplete="name" required maxlength="80" placeholder="Adınız">
+          </div>
+          <div class="cf-f">
+            <label for="cfEmail">E-posta</label>
+            <input id="cfEmail" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="siz@sirketiniz.com">
+          </div>
+        </div>
+
+        <div class="cf-row">
+          <div class="cf-f">
+            <label for="cfCompany">Şirket <span aria-hidden="true">·</span> isteğe bağlı</label>
+            <input id="cfCompany" name="company" type="text" autocomplete="organization" maxlength="120" placeholder="Şirket adı">
+          </div>
+          <div class="cf-f">
+            <label for="cfSite">Site <span aria-hidden="true">·</span> isteğe bağlı</label>
+            <input id="cfSite" name="website" type="text" autocomplete="url" maxlength="200" placeholder="siteniz.com">
+          </div>
+        </div>
+
+        <div class="cf-f">
+          <label for="cfTopic">Ne konuşmak istiyorsunuz?</label>
+          <select id="cfTopic" name="topic">
+            <option value="durum-tespiti">Durum tespiti — tek seferlik denetim</option>
+            <option value="surekli">Sürekli çalışma — aylık ölçüm + yayın</option>
+            <option value="ajans">Ajans / white-label</option>
+            <option value="diger">Diğer</option>
+          </select>
+        </div>
+
+        <div class="cf-f">
+          <label for="cfMsg">Mesaj</label>
+          <textarea id="cfMsg" name="message" required maxlength="4000" placeholder="Hangi sorgularda anılmak istiyorsunuz? Bugün nerede olduğunuzu biliyor musunuz?"></textarea>
+        </div>
+
+        <!-- Honeypot — ekran dışında, aria-hidden + tabindex=-1: klavye ve ekran okuyucu görmez,
+             bot doldurur. Dolu gelirse sunucu 200 döner ama mesajı ATAR. -->
+        <div class="cf-trap" aria-hidden="true">
+          <label for="cfWebsite2">Bu alanı boş bırakın</label>
+          <input id="cfWebsite2" name="website2" type="text" tabindex="-1" autocomplete="off">
+        </div>
+
+        <label class="cf-consent">
+          <input type="checkbox" name="consent" id="cfConsent" required>
+          <span><a href="/kvkk.html">KVKK aydınlatma metnini</a> okudum; mesajımdaki bilgilerin bana dönüş yapılması amacıyla işlenmesini kabul ediyorum.</span>
+        </label>
+
+        <button class="cf-send" type="submit" id="cfSend">
+          Gönder
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </button>
+        <p class="cf-msg" id="cfMsgOut" role="status" aria-live="polite"></p>
+      </form>
     </div>
   </section>
+
+  <!-- 08-02: eski `.contact` şeridi (143px, başlık + üç kanal satırı) KALDIRILDI — yerini
+       yukarıdaki `.contact-full` aldı. Kanallar (e-posta/telefon/konum) ve kil balonlar oraya
+       birebir taşındı, kayıp yok. Eski markup git geçmişinde; CSS'i (.contact/.ct-in/.ct-list/
+       .ct-alt, ~1562-1660) PARKTA duruyor ve seçicisi artık eşleşmiyor — ölü CSS temizliği ayrı iş. -->
 
   <!-- 07-30 "bu yeri kaldır": AKT6 son çağrı bölümü (.act-final #basla — "Karanlıkta kalma.
        Görünür ol." + CTA + 2 kolonlu panel kolajı) SÖKÜLDÜ. Sayfa artık .features'tan doğrudan
@@ -3845,7 +4168,7 @@ POST <span class="s">/mcp</span>
         <div class="ft-col">
           <h5>Ürün</h5>
           <a href="#ozellikler">Özellikler</a>
-          <a href="#demo">Nasıl çalışır</a>
+          <a href="#nasil">Nasıl çalışır</a>
           <a href="/sss.html">SSS</a><!-- Fiyatlandırma bağlantısı kaldırıldı 07-26 (bölüm landing'den çıktı) -->
         </div>
         <div class="ft-col">
@@ -3862,7 +4185,7 @@ POST <span class="s">/mcp</span>
         </div>
         <div class="ft-cta">
           <h5>Başla</h5>
-          <a class="fbtn fbtn-primary" href="/register">Ücretsiz başla</a>
+          <a class="fbtn fbtn-primary" href="#iletisim">Görüşme al</a>
           <a class="fbtn fbtn-ghost" href="/login">Giriş yap</a>
         </div>
       </div>
@@ -3903,7 +4226,7 @@ POST <span class="s">/mcp</span>
       </div>
       <div id="scanResult" hidden>
         <p class="sr-note"></p>
-        <a class="btn btn-dark sr-cta" href="/register">Detaylı rapor + before/after — ücretsiz hesap</a>
+        <a class="btn btn-dark sr-cta" href="#iletisim">Sonucu birlikte okuyalım — görüşme al</a>
       </div>
     </div>
   </div>
