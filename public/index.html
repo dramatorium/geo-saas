@@ -2914,20 +2914,15 @@
            şeffaflaştırıldı, 1095 piksel) — yoksa krem zeminde kirli bir aura kalıyordu.
            440×416 / cwebp q92 = 44K. Teleskopla anlam bağı var: teleskop bakıyor,
            yıldız görünüyor — "görünür ol" cümlesinin görsel karşılığı. -->
-      <img class="hd-star" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
-      <!-- ★ 07-30 İKİ EK YILDIZ (kullanıcı iki kırmızı elipsle konum gösterdi: nav'ın sağ üstü
-           + "ölçerek."ün sağı). Aynı varlık, aynı boyut — üçü birlikte takımyıldız gibi
-           okunuyor, tek yıldızın "yapıştırılmış" hissi dağılıyor.
-           ⚠️ ÜÇÜ AYNI ÖLÇEK KURALINI PAYLAŞIR (--star-w): birini büyütüp diğerini bırakmak
-           takımyıldız hissini bozar; ölçek değişecekse değişkeni değiştir. -->
-      <img class="hd-star2" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
-      <img class="hd-star3" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
-      <!-- ★ 07-31 DÖRDÜNCÜ YILDIZ — kullanıcı: "eski teleskop yerine yıldızlardan ekle".
-           Konum ÖLÇÜMLE bulundu: kaldırılan teleskobun merkezi 1800×987'de x≈245 · y≈606 idi
-           (sol kenar 50, genişlik 390). Yıldız oraya oturtuldu, yani boşluk kapandı.
-           ⚠️ DENGE: eskiden 1 sol / 2 sağ yıldız vardı ve sol taraf teleskopla dolduğu için
-           dengeliydi; teleskop gidince sol boşalmıştı. Dördüncü yıldız 2 sol / 2 sağ yapıyor. -->
-      <img class="hd-star4" src="/img/obj-clay-star-cut.webp" alt="" width="440" height="416" decoding="async">
+      <!-- ⛔ DÖRT YILDIZ DA KALDIRILDI (08-02, kullanıcı: "yıldızları kaldır"). Teleskopta
+           (07-31) uygulanan kalıbın aynısı: varlık (`obj-clay-star-cut.webp`) ve TÜM CSS'i
+           (--star-w · .hd-star/2/3/4 · 08-01'de kurulan 1/.86/.70/.60 ölçek sistemi) yerinde
+           duruyor, yalnız dört <img> satırı çıktı — geri istenirse dört satır.
+           ⚠️ .hero-deco kabı BİLEREK BIRAKILDI: teleskobun (.hd-tel) kuralları da burada
+           yaşıyor ve ikisi de tek satırla geri gelebiliyor. Kap boş ama aria-hidden, düzene
+           etkisi yok (position:absolute çocukları vardı).
+           ⚠️ 08-01'deki "metne UZAK olan BÜYÜK" kuralı artık uygulanan bir öğe bulamıyor;
+           yıldızlar geri gelirse o kural hâlâ geçerli, çarpanlara dokunma. -->
     </div>
     <div class="hero-stage">
     <!-- 07-30 "sen sadece arkaplanı kaldır": scrub videosu (hero-clay-scrub.mp4, 4,5MB) ve

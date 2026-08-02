@@ -17,6 +17,7 @@ Multi-tenant, credit-metered, **autonomous** GEO (Generative Engine Optimization
 Node.js/Express (ESM) · Prisma/PostgreSQL · Redis · BullMQ · Cloudflare Worker (HTMLRewriter) · Python/FastAPI microservice · WordPress plugin (PHP).
 
 ## CURRENT PRODUCTION STATUS (2026-06-03)
+- **★ 2026-08-02 — HERO'DAKİ DÖRT KİL YILDIZ KALDIRILDI** (kullanıcı ekran görüntüsü + "yıldızları kaldır"). Hero süslemesi artık TAMAMEN boş: 07-31'de teleskop, bugün yıldızlar gitti. **Kalıp teleskoptakiyle aynı** (bilinçli): varlık `obj-clay-star-cut.webp` ve TÜM CSS'i (`--star-w` · `.hd-star/2/3/4` · 08-01'de ölçümle kurulan **1 / .86 / .70 / .60** çarpan sistemi) **yerinde duruyor**, yalnız dört `<img>` satırı çıktı → geri istenirse dört satır. **⚠️ `.hero-deco` kabı BİLEREK bırakıldı** — `.hd-tel` kuralları da orada yaşıyor; kap boş ve `aria-hidden`, çocukları `position:absolute` olduğu için düzene etkisi yok (doğrulandı: başlık/CTA/`.hsteps` konumları değişmedi). **⚠️ 08-01'in "metne UZAK olan BÜYÜK" kuralı artık uygulandığı öğe bulamıyor ama SİLİNMEDİ** — yıldızlar geri gelirse hâlâ geçerli, çarpanlara dokunma; o kural ilk denemede ters tutmuş ve ölçümle düzeltilmişti, yeniden türetmek pahalı.
 - **★★★ 2026-08-01 — LOGIN/SIGNUP MARKAYA ALINDI.** İki ekran da **terk edilmiş MOR/SOĞUK**
   sistemdeydi (`--page:#edeff4` Apple grisi · `--accent:#9333ea` mor · `--accent-bright:#c026d3`
   macenta · `--ink-btn:#14171f` soğuk siyah · marka paneli mor gradyan), landing ise krem +
