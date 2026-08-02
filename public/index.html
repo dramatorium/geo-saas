@@ -3142,18 +3142,20 @@
     </div>
   </div>
 
-  <section class="brands" aria-labelledby="brandsH">
-    <!-- ⚠️ İkinci satır 07-31'de "Sevgiyle inşa edildi."den değişti (kullanıcı: "sevgi kattık falan
-         olsun") — edilgen kalıp yerine etken. "Hepsine" bilerek: iki satırı birbirine bağlıyor,
-         yoksa ayrı ayrı iki cümle gibi duruyordu. Clay'in "Built with love" ritmi korunuyor. -->
-    <h2 id="brandsH"><span>Bize güvenen markalar.</span><br>Hepsine sevgi kattık.</h2>
-    <ul class="bn-grid">
-      <li class="bn bn-logo"><img src="/img/logos/lagant.webp" alt="Lagant Boya Yapı Dekorasyon"
-            width="720" height="271" loading="lazy" decoding="async" style="--lh:clamp(38px,4.6vw,62px)"></li>
-      <li class="bn bn-logo"><img src="/img/logos/karanfil.webp" alt="by Karanfil Çiçekçilik"
-            width="874" height="163" loading="lazy" decoding="async" style="--lh:clamp(24px,2.7vw,36px)"></li>
-    </ul>
-  </section>
+  <!-- ⛔ .brands BÖLÜMÜ KALDIRILDI (08-02, kullanıcı: "bu kısmı kaldır"). Sebep aynı gün
+       hero'ya kurulan `.hero-trust` marka duvarı: AYNI İKİ LOGO tek sayfada iki kez
+       görünüyordu ("Bize güvenen markalar. / Hepsine sevgi kattık." + kartlı ızgara).
+       İkiden biri gidecekse hero'daki kalır — ilk ekranda ve çubuğun hemen altında.
+       Kalıp teleskop/yıldızlarınkiyle aynı: TÜM CSS'i yerinde duruyor (.brands · .bn-grid ·
+       .bn · .bn-logo · 560px kırılımı · `--w-faint` paylaşan seçici listesindeki adı),
+       yalnız bu markup çıktı — geri istenirse blok tek parça döner.
+       ⚠️ ÜSTÜNDEKİ .hero-strip'in ALT MARJI (~148px) BU BÖLÜM İÇİN AYARLANMIŞTI (07-31 notu:
+       "ayrımı .hero-strip'in alt marjı taşıyor + .brands'ın iki satırlı başlığı"). Bölüm
+       gidince o marj artık şerit ile ÜRÜN BANDI arasını açıyor; ölçüldü, boşluk makul
+       kaldığı için marja DOKUNULMADI. Şerit-bant arası tekrar gözden geçirilecekse
+       başlangıç noktası orası.
+       ⚠️ "Hepsine sevgi kattık." cümlesi (07-31'de kullanıcı isteğiyle yazılmıştı) bu
+       kaldırmayla sayfadan tamamen düştü — geri istenirse metin bu notta. -->
 
   <!-- ÜRÜN BANDI — 07-27, kullanıcı Vercel "Agentic Infrastructure" kesitini gösterip "video altına bu tarz
        bir şey yapalım" dedi. Referansın taşıyıcı fikri: ANLATMA, GÖSTER — solda tek cümlelik iddia, ortada
