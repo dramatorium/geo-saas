@@ -6,35 +6,37 @@
 <title>Okami — Döngü (prototip 3)</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/favicon.svg">
+<link rel="preload" as="image" href="/img/clay-studio.webp" fetchpriority="high">
 <!--
-  ★ 08-02 PROTOTİP 3 — "Döngü"
-  Kullanıcı: "prototip biri canlı sayfadaki tasarım ile birleştirip bir prototip daha yap."
-  Yani: PROTOTİP 1'İN MEKANİĞİ + CANLI SAYFANIN GÖRSEL DİLİ.
+  ★ 08-02 PROTOTİP 3 — "Döngü" · v2 (kullanıcı: "daha güzel yap, daha profesyonel,
+  10 bin dolarlık website tarzında"). v1 duruyordu ama ASIL KUSURU vardı:
+  dört adım da AYNI iki-kolon satırıydı — yani canlı sayfada eleştirdiğim
+  tekrarın birebir aynısı. Referans araştırmasının (Awwwards 2026 kazananları)
+  en somut çıkarımı da buydu: "tam doğru anlarda KIRILAN kararlı ızgara".
 
-  ┌ Prototip 1'den alınan ────────────┬ Canlı sayfadan alınan ───────────────────┐
-  │ pinli perde kurgusu (sticky sahne  │ krem #f9f5ee + nokta ızgarası (26px)     │
-  │ + uzun pist), --ap / data-stage    │ espresso mürekkep, terrakota aksan       │
-  │ MOTOR AYNEN YENİDEN KULLANILDI:    │ Archivo display + EB Garamond italik     │
-  │ /prototype-story.js (yeni JS YOK)  │ kil objeler + ui-* klipleri              │
-  │                                    │ dört adımın kendi aksan rengi            │
-  └────────────────────────────────────┴──────────────────────────────────────────┘
+  v2'de değişenler:
+  1. KOMPOZİSYON ÇEŞİTLİLİĞİ — dört adım dört farklı düzen:
+     01 asimetrik (metin sol 5/12, ekran sağ 7/12, sağ kenardan TAŞAR)
+     02 TAM TAŞMA (ekran kenardan kenara, metin üstünde yüzen küçük kart) ← ızgara kırılımı
+     03 aynalı (ekran solda, SOL kenardan taşar, metin sağda)
+     04 AFİŞ (kolosal ortalanmış sayı, ekran altta dar) ← ikinci kırılım
+  2. AÇILIŞ ARTIK SAHNE — noktalı zeminde ortalanmış yazı değil; kil stüdyo
+     natürmortu (higgsfield, metin içermez) tam ekran, tipografi sola yaslı.
+  3. ÖLÇEK SİSTEMİ — punto ve boşluk artık keyfi clamp değil, ORAN:
+     tipografi mükemmel dörtlü (1.333), boşluk Fibonacci (8/13/21/34/55/89/144).
+  4. DERİNLİK — panel kareleri düz değil: arkada hayalet kart, sıcak iki-duraklı
+     gölge merdiveni, saç teli kenar, scroll-bağlı parallax (SADECE transform —
+     kazananların hepsi CPU 4× kısıtta 60fps'te test ediliyor, layout tetikleyen
+     özellik kullanılmaz).
+  5. TEK EASING — "dikkat çekmeyen ama sayfayı tek yüzey gibi hissettiren geçiş"
+     için bütün sayfada tek eğri (--ease).
 
-  İÇERİK canlı sayfanın KENDİ döngüsü: Ölç → Optimize → Deploy → Kanıtla. O döngü
-  şu an `.features` içinde yapışkan bir kart destesi; burada dört PERDEYE açılıyor,
-  her adım bir ekranı hak ediyor.
-
-  ⚠️ PASTEL ZEMİNLER GERİ GETİRİLMEDİ — 07-31'de "şu kartların arkaplanı olmasın"
-  denerek bilerek kaldırıldılar ve kimlik ETİKET + BAŞLIK VURGUSU rengine taşındı.
-  Burada da öyle: zemin hep krem, renk tipografide. (Eski zemin değerleri gerekirse
-  index.html'deki 07-31 notunda duruyor — oradan geri getirilir, buradan değil.)
-
-  ⚠️ MOTOR ORTAK: /prototype-story.js `<html>`'e --p ve p≥.66'da data-mood="day"
-  yazar. Bu sayfada data-mood'u tüketen kural YOK (tek palet) — zararsız, ama
-  motora dokunulursa proto 1 ile birlikte düşünülmeli.
-
-  ⚠️ CSP script-src 'self' → inline <script> yok.
-  ⚠️ Fontlar ve görseller canlı sayfayla AYNI dosyalar — yeni varlık üretilmedi,
-  çünkü istenen şey tam olarak "canlı sayfanın tasarımıyla" birleştirmek.
+  ⚠️ MOTOR: /prototype-story.js aynen (yeni JS yok) — --p / --ap / data-stage.
+  ⚠️ Pastel zeminler geri getirilmedi (07-31 kararı korunuyor).
+  ⚠️ Kil objeler ALFA KANALLI dosyalar: obj-scan/optimize/deploy/prove.webp.
+     `-clay` varyantları OPAK (düz VP8) ve panelin üstünde kare olarak duruyor.
+  ⚠️ text-transform:uppercase YOK (lang=tr'de "Okami" → "OKAMİ").
+  ⚠️ İlk ifade varsayılan AÇIK — reveal görünür varsayılanı güçlendirir.
 -->
 <style>
   @font-face{ font-family:'Archivo'; font-style:normal; font-weight:100 900; font-stretch:62% 125%; font-display:swap; src:url(/fonts/archivo-var-latin.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
@@ -45,147 +47,235 @@
   @font-face{ font-family:'Plus Jakarta Sans'; font-style:normal; font-weight:200 800; font-display:swap; src:url(/fonts/pjs-var-latinext.woff2) format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 
   :root{
-    /* Canlı sayfanın sıcak seti — BİREBİR (index.html --w-* bloğu) */
+    /* Canlı sayfanın sıcak seti — birebir */
     --bg:#f9f5ee; --ink:#241a12; --dim:#6b5b4c; --faint:#7d6a52; --line:#ece4da; --card:#fff;
-    --ac:#bf4d24;        /* DOLGU */
-    --ac-t:#b8481f;      /* METİN — krem üstünde 18,66px altı için (dolgu 4,49:1 ile AA altında) */
-    /* Adım aksanları — canlı sayfanın .fb-tag renkleri, birebir */
+    --ac:#bf4d24; --ac-t:#b8481f;
     --a1:#2f6cb0; --a2:#6b4fb0; --a3:#b04d27; --a4:#337049;
-    /* Kil gölge sistemi — index.html :root'tan birebir (blur ≈ 1.3 × offset, alfa .24) */
+
+    /* ── TİPOGRAFİ ÖLÇEĞİ — mükemmel dörtlü (1.333), 17px tabandan.
+       v1'de her punto ayrı ayrı uydurulmuş clamp'lerdi; ölçek olmayınca hiyerarşi
+       "yaklaşık" duruyor ve ucuz okunuyor. Şimdi her adım bir öncekinin 1.333 katı. */
+    --t--1:12.8px; --t-0:17px; --t-1:22.6px; --t-2:30.2px;
+    --t-3:40.2px; --t-4:53.6px; --t-5:71.4px; --t-6:95.2px;
+
+    /* ── BOŞLUK ÖLÇEĞİ — Fibonacci (≈1.618). Ritim ölçüye oturunca sayfa
+       "tek yüzey" gibi okunuyor; keyfi 26/34/44px'ler onu bozuyordu. */
+    --s-1:8px; --s-2:13px; --s-3:21px; --s-4:34px; --s-5:55px; --s-6:89px; --s-7:144px;
+
+    /* ── TEK EASING — bütün sayfada aynı eğri (kazananların ortak imzası:
+       "dikkat çekmeyen ama tek yüzey hissi veren geçiş"). */
+    --ease:cubic-bezier(.22,1,.36,1); --dur:.62s;
+
+    /* ── GÖLGE MERDİVENİ — sıcak kök (kil gölge sistemiyle aynı aile), iki duraklı.
+       Tek büyük gölge "yüzen kutu" hissi verir; iki duraklı olan malzeme hissi verir. */
+    --sh-1:0 1px 2px rgba(64,38,20,.05), 0 2px 8px rgba(64,38,20,.05);
+    --sh-2:0 2px 4px rgba(64,38,20,.06), 0 18px 40px rgba(64,38,20,.10);
+    --sh-3:0 3px 8px rgba(64,38,20,.07), 0 40px 90px rgba(64,38,20,.16);
     --clay-sh-m:0 12px 16px rgba(64,38,20,.24);
-    --ease:cubic-bezier(.22,1,.36,1);
+
+    --maxw:1240px;
   }
   *{ box-sizing:border-box; }
-  body{ margin:0; color:var(--ink);
+  /* ⚠️ `overflow-x:clip` HTML'DE DE OLMAK ZORUNDA. Yalnız body'ye verilince kenardan
+     bilerek taşan `.shot`lar sayfaya yatay kaydırma ekliyordu (ölçüldü: scrollWidth >
+     clientWidth). `hidden` DEĞİL `clip` — hidden yeni scroll konteyneri kurup sticky
+     sahneleri bozar. */
+  html{ overflow-x:clip; }
+  body{ margin:0; color:var(--ink); background:var(--bg);
     font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif;
-    -webkit-font-smoothing:antialiased; overflow-x:clip;
-    /* Nokta ızgarası — canlı hero'nun kuralı birebir (alfa .06, 26px adım) */
-    background-image:
-      radial-gradient(circle, rgba(36,26,18,.06) 1.3px, transparent 1.4px),
-      linear-gradient(180deg,#f9f5ee 0%,#f9f5ee 100%);
-    background-size:26px 26px, auto;
-    background-repeat:repeat, no-repeat;
-    background-attachment:fixed, fixed; }
+    font-size:var(--t-0); -webkit-font-smoothing:antialiased; overflow-x:clip; }
 
-  .disp{ font-family:'Archivo',-apple-system,sans-serif; font-weight:800; font-stretch:106%;
-    letter-spacing:-.026em; line-height:1.05; text-wrap:balance; margin:0; }
+  .disp{ font-family:'Archivo',-apple-system,sans-serif; font-weight:800; font-stretch:104%;
+    letter-spacing:-.028em; line-height:1.02; text-wrap:balance; margin:0; }
   .disp em{ font-family:'EB Garamond',Georgia,serif; font-style:italic; font-weight:400;
     font-stretch:normal; letter-spacing:0; }
-  /* ⚠️ text-transform:uppercase YOK — lang="tr"de "Okami" → "OKAMİ" (noktalı İ).
-     Etiketler HTML'de hazır büyük harf. Prototip 1'de bu hata yapılıp düzeltildi. */
-  .lab{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; letter-spacing:.16em; }
+  .lab{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:var(--t--1);
+    letter-spacing:.17em; }
+  .wrap{ width:min(var(--maxw), calc(100% - var(--s-5))); margin-inline:auto; }
 
-  /* ── NAV — canlı sayfanın yüzen kapsülü (hap, beyaz, ince kenar) ─────────*/
-  .nav{ position:fixed; inset:12px 0 auto; z-index:50; display:flex; justify-content:center; pointer-events:none; }
-  .nav-in{ pointer-events:auto; display:flex; align-items:center; gap:20px;
-    padding:8px 8px 8px 17px; border-radius:999px; background:var(--card);
-    border:1px solid var(--line); box-shadow:0 1px 2px rgba(64,38,20,.05), 0 10px 26px rgba(64,38,20,.07); }
+  /* ── NAV ────────────────────────────────────────────────────────────────*/
+  .nav{ position:fixed; inset:var(--s-2) 0 auto; z-index:60; display:flex; justify-content:center; pointer-events:none; }
+  .nav-in{ pointer-events:auto; display:flex; align-items:center; gap:var(--s-3);
+    padding:8px 8px 8px 17px; border-radius:999px; background:rgba(255,255,255,.82);
+    -webkit-backdrop-filter:blur(16px) saturate(1.4); backdrop-filter:blur(16px) saturate(1.4);
+    border:1px solid rgba(236,228,218,.9); box-shadow:var(--sh-1); }
   .nav-mk{ display:flex; align-items:center; gap:9px; font-family:'Archivo',sans-serif;
-    font-weight:700; font-size:15px; letter-spacing:-.01em; color:var(--ink); text-decoration:none; }
+    font-weight:700; font-size:15px; letter-spacing:-.012em; color:var(--ink); text-decoration:none; }
   .nav-mk img{ width:21px; height:21px; display:block; }
-  .nav-cta{ font-size:13.5px; font-weight:600; padding:9px 17px; border-radius:999px;
-    background:var(--ac); color:#fff; text-decoration:none; white-space:nowrap; transition:background .22s; }
-  .nav-cta:hover{ background:#a63f1c; }
+  .nav-cta{ font-size:13.5px; font-weight:600; padding:9px 18px; border-radius:999px;
+    background:var(--ac); color:#fff; text-decoration:none; white-space:nowrap;
+    transition:background .2s var(--ease), transform .2s var(--ease); }
+  .nav-cta:hover{ background:#a63f1c; transform:translateY(-1px); }
 
-  /* ── PERDE İSKELETİ — prototip 1 ile aynı desen ─────────────────────────
-     .act = pist (uzun) · .act-stage = sahne (sticky, bir ekran).
-     ⚠️ overflow:hidden VERİLMEZ (yeni scroll konteyneri sticky'yi bozar). */
+  /* ── PERDE İSKELETİ ─────────────────────────────────────────────────────*/
   .act{ position:relative; }
   .act-stage{ position:sticky; top:0; min-height:100svh; display:grid; align-content:center;
-    padding:clamp(92px,13vh,140px) clamp(20px,5vw,56px) clamp(36px,7vh,80px); }
-  .act-in{ width:min(1140px,100%); margin-inline:auto; }
+    padding:calc(var(--s-7) - 12px) 0 var(--s-6); }
+  /* ⚠️ overflow VERİLMEZ — yeni scroll konteyneri sticky'yi bozar. Taşan ekranlar
+     body'nin overflow-x:clip'iyle kırpılıyor. */
 
-  /* ── AÇILIŞ ─────────────────────────────────────────────────────────────*/
-  #akt0 .act-in{ text-align:center; }
-  .k0{ color:var(--faint); margin:0 0 clamp(20px,3.4vh,34px); }
-  .h0{ font-size:clamp(32px,6vw,86px); }
+  /* ═══ AÇILIŞ — kil stüdyo sahnesi ═══════════════════════════════════════*/
+  /* ⚠️ TAM-TAŞMA + PERDE DENENDİ VE ELENDİ: görsel ekranı kaplayıp üstüne okunurluk
+     perdesi konunca, perde kurdun kendisini de yıkıyor ve TERRAKOTA KİMLİĞİ kayboluyor
+     (ölçüldü: kurt kremleşti, sahnede tek sıcak nesne küre kaldı). İki isteği aynı katmanda
+     çözmeye çalışmak yanlıştı — metnin temiz zemini ve görselin doygunluğu ayrı alanlara ayrıldı.
+     Şimdi: solda krem tipografi alanı, sağda tam-yükseklik görsel paneli. Perde YOK, dolayısıyla
+     kil rengi bozulmuyor; metin zaten görselin üstünde değil. */
+  #akt0 .act-stage{ padding:0; }
+  #akt0 .act-in{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);
+    gap:var(--s-6); align-items:center; height:100svh;
+    width:min(1560px, calc(100% - var(--s-4))); margin-inline:auto;
+    padding-left:max(0px, calc((100% - var(--maxw)) / 2)); }
+  .scene{ position:relative; height:min(78svh, 780px); border-radius:clamp(16px,1.6vw,26px);
+    overflow:hidden; box-shadow:var(--sh-3); border:1px solid var(--line); }
+  .scene img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    object-position:52% 50%;
+    /* Kamera hareketi — transform ⇒ compositor, layout tetiklemez (60fps kısıt testi). */
+    transform:scale(calc(1.02 + var(--ap,0) * .08)); will-change:transform; }
+  .h0{ font-size:clamp(var(--t-3), 4.6vw, var(--t-5)); max-width:11ch; }
   .h0 .hot{ color:var(--ac-t); }
-  /* Üç ifade üst üste; sahnede aynı anda TEKİ görünür.
-     ⚠️ İLK İFADE VARSAYILAN AÇIK — reveal, görünür varsayılanı güçlendirir; gizli
-     sekmede transition ilerlemediği için ilk kare boş kalamaz (proto 1 dersi). */
+  .k0{ color:var(--faint); margin:0 0 var(--s-3); }
+  .lede0{ margin:var(--s-3) 0 0; max-width:32ch; color:var(--dim); font-size:var(--t-1);
+    line-height:1.52; }
   .steps{ display:grid; }
-  .step{ grid-area:1/1; opacity:0; transform:translateY(13px);
-    transition:opacity .5s var(--ease), transform .5s var(--ease); }
+  .step{ grid-area:1/1; opacity:0; transform:translateY(14px);
+    transition:opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
   .step:first-child{ opacity:1; transform:none; }
   #akt0[data-stage="1"] .step:first-child,
-  #akt0[data-stage="2"] .step:first-child{ opacity:0; transform:translateY(-13px); }
+  #akt0[data-stage="2"] .step:first-child{ opacity:0; transform:translateY(-14px); }
   #akt0[data-stage="1"] .step:nth-child(2),
   #akt0[data-stage="2"] .step:nth-child(3){ opacity:1; transform:none; }
-  .cue{ margin-top:clamp(28px,5vh,56px); color:var(--faint); display:grid; justify-items:center; gap:8px;
-    opacity:calc(1 - var(--ap,0) * 3); }
+    /* ⚠️ `.act-in`'İN İÇİNDE DEĞİL, SAHNENİN çocuğu — ilk sürümde .act-in'in içindeydi ve
+     o kutu yalnız içeriği kadar yüksek olduğu için ipucu lede'nin ÜSTÜNE biniyordu.
+     Sticky `.act-stage` konumlandırılmış olduğundan mutlak konum ona çözülüyor. */
+  .cue{ position:absolute; left:max(var(--s-4), calc((100% - var(--maxw)) / 2));
+    bottom:var(--s-5); color:var(--faint); z-index:3;
+    display:flex; align-items:center; gap:var(--s-2); opacity:calc(1 - var(--ap,0) * 3.4); }
+  .cue-line{ width:52px; height:1px; background:currentColor; opacity:.45; }
 
-  /* ── ADIM PERDELERİ — canlı .fblock kompozisyonu, perdeye açılmış ───────
-     Solda metin, sağda gerçek ürün klibi; kil obje klibin köşesinden taşar. */
-  .row{ display:grid; grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);
-    gap:clamp(28px,5vw,76px); align-items:center; }
-  .act:nth-of-type(odd) .row{ direction:rtl; }        /* alternan düzen — canlı destenin ritmi */
-  .act:nth-of-type(odd) .row > *{ direction:ltr; }
-  .step-lab{ display:block; margin-bottom:13px; color:var(--tone,var(--faint)); }
-  .row h2{ font-family:'Archivo',sans-serif; font-weight:800; font-stretch:104%;
-    font-size:clamp(26px,3.8vw,50px); line-height:1.08; letter-spacing:-.022em; margin:0 0 14px; }
-  .row h2 b{ color:var(--tone,var(--ac-t)); font-weight:800; }
-  .row p{ margin:0; font-size:clamp(15px,1.4vw,17.5px); line-height:1.62; color:var(--dim);
-    max-width:44ch; text-wrap:pretty; }
+  /* ═══ ADIM PERDELERİ — ortak parçalar ═══════════════════════════════════*/
+  .step-lab{ display:block; margin-bottom:var(--s-2); color:var(--tone,var(--faint)); }
+  .act h2{ font-family:'Archivo',sans-serif; font-weight:800; font-stretch:103%;
+    font-size:clamp(var(--t-2), 3.6vw, var(--t-4)); line-height:1.06; letter-spacing:-.026em;
+    margin:0 0 var(--s-3); }
+  .act h2 b{ color:var(--tone,var(--ac-t)); font-weight:800; }
+  .act .body{ margin:0; font-size:var(--t-0); line-height:1.62; color:var(--dim);
+    max-width:42ch; text-wrap:pretty; }
 
-  .frame{ position:relative; }
-  /* Klip çerçevesi: canlı sayfanın kart dili (beyaz, ince kenar, yumuşak gölge, bol radius) */
-  .frame video, .frame img.shot{ display:block; width:100%; height:auto; border-radius:clamp(12px,1.4vw,18px);
-    border:1px solid var(--line); background:var(--card);
-    box-shadow:0 1px 3px rgba(64,38,20,.06), 0 22px 48px rgba(64,38,20,.12); }
-  /* Kil obje — klibin sol-üstünden taşar, --ap ile hafifçe yükselir.
-     ⚠️ Gölge --clay-sh-m ile, elle yazılmaz (index.html'in kil gölge sistemi). */
-    /* ⚠️ ALFA KANALLI DOSYALAR ŞART: `obj-*-clay.webp` varyantları OPAK (VP8, alfa yok) ve
-     panelin üstünde açık renkli bir KARE olarak duruyor — panelin başlığını örtüyordu.
-     `obj-scan/optimize/deploy/prove.webp` ise VP8X+ALPHA ve canlı sayfanın `.fb-obj`u da
-     bunları kullanıyor. Obje değiştirilecekse önce alfa kanalını doğrula. */
-.obj{ position:absolute; left:-6%; top:-13%; width:clamp(64px,8.2vw,124px); height:auto;
-    filter:drop-shadow(var(--clay-sh-m)); z-index:2;
-    transform:translateY(calc(var(--ap,0) * -14px)) rotate(calc(var(--ap,0) * -3deg)); }
+  /* Ekran gösterimi — DERİNLİK: arkada hayalet kart + iki duraklı sıcak gölge. */
+  .shot{ position:relative; }
+  .shot::before{ content:""; position:absolute; inset:6% -3% -7% 5%;
+    background:var(--card); border:1px solid var(--line); border-radius:inherit;
+    box-shadow:var(--sh-1); z-index:0; opacity:.72; }
+    /* ⚠️ SEÇİCİ `:not(.obj)` İÇERMEK ZORUNDA. Kil obje de `.shot`un içinde bir <img>;
+     düz `.shot img` onu da yakalıyor ve özgüllükte (0,1,1) `.obj`u (0,1,0) YENİYOR →
+     obje panel genişliğine şişip ekranı kaplıyordu. v1'de kural `img.shot`a scope'luydu,
+     yeniden yazarken bu koruma kayboldu. Yeni bir <img> eklerken aynı tuzağa dikkat. */
+  .shot img:not(.obj){ position:relative; z-index:1; display:block; width:100%; height:auto;
+    border-radius:clamp(12px,1.2vw,18px); border:1px solid var(--line); background:var(--card);
+    box-shadow:var(--sh-3);
+    /* Scroll-bağlı parallax: ekran metne göre biraz geç hareket eder → derinlik. */
+    transform:translate3d(0, calc((var(--ap,0) - .5) * -26px), 0); will-change:transform; }
+  .shot{ border-radius:clamp(12px,1.2vw,18px); }
+  .obj{ position:absolute; left:-5%; top:-12%; width:clamp(60px,7.4vw,116px); height:auto;
+    filter:drop-shadow(var(--clay-sh-m)); z-index:3;
+    transform:translate3d(0, calc(var(--ap,0) * -18px), 0) rotate(calc(var(--ap,0) * -3.5deg));
+    will-change:transform; }
 
-  /* Sayaç (AKT 01) — canlı panelin örnek skoru */
-  .score{ display:flex; align-items:baseline; gap:12px; margin-top:clamp(18px,2.6vh,26px);
-    padding-top:16px; border-top:1px solid var(--line); }
-  .score b{ font-family:'Archivo',sans-serif; font-weight:800; font-size:clamp(34px,4.6vw,58px);
-    letter-spacing:-.03em; line-height:1; font-variant-numeric:tabular-nums; color:var(--tone); }
-  .score .of{ color:var(--dim); font-size:14.5px; }
+  /* ── 01 · ASİMETRİK, ekran sağ kenardan taşar ──────────────────────────*/
+  .lay-a .act-in{ display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr);
+    gap:var(--s-6); align-items:center; width:min(var(--maxw), calc(100% - var(--s-5)));
+    margin-inline:auto; }
+  .lay-a .shot{ margin-right:calc(var(--s-7) * -1); }   /* kenardan taşma */
+
+  /* ── 02 · TAM TAŞMA — ızgara kırılımı ──────────────────────────────────*/
+  .lay-b .act-in{ position:relative; width:100%; }
+    /* ⚠️ 1560px DENENDİ VE ELENDİ: `ui-*` varlıkları 1400px genişliğinde PANEL DETAY
+     ŞERİTLERİ (748/786/288/414 yüksekliğinde), tam ekran görüntüsü değil. 1391px'e
+     yayılınca panel metni devasa okunuyordu. Kırılım artık genişlikten değil
+     KOMPOZİSYONDAN geliyor: yüzen kart ekranın üstüne biniyor. */
+  .lay-b .shot{ width:min(1040px, calc(100% - var(--s-4))); margin-inline:auto; }
+  .lay-b .shot::before{ inset:5% -2% -6% 4%; }
+  /* Metin ekranın üstünde yüzen kart — kompozisyonu kıran şey bu. */
+  .lay-b .float{ position:absolute; left:max(var(--s-4), calc((100% - var(--maxw)) / 2));
+    bottom:calc(var(--s-5) * -1); z-index:4; width:min(430px, 84%);
+    background:rgba(255,255,255,.94); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+    border:1px solid var(--line); border-radius:clamp(14px,1.4vw,20px);
+    padding:var(--s-4); box-shadow:var(--sh-3); }
+  .lay-b .float h2{ font-size:clamp(var(--t-1), 2.5vw, var(--t-3)); }
+  .lay-b .float .body{ font-size:15.5px; max-width:none; }
+  .lay-b .obj{ left:auto; right:4%; top:-9%; }
+
+  /* ── 03 · AYNALI, ekran sol kenardan taşar ─────────────────────────────*/
+  .lay-c .act-in{ display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr);
+    gap:var(--s-6); align-items:center; width:min(var(--maxw), calc(100% - var(--s-5)));
+    margin-inline:auto; }
+  .lay-c .shot{ margin-left:calc(var(--s-7) * -1); }
+  .lay-c .shot::before{ inset:6% 5% -7% -3%; }
+  .lay-c .obj{ left:auto; right:-4%; top:-12%; }
+
+  /* ── 04 · AFİŞ — kolosal sayı, ekran altta dar ─────────────────────────*/
+  .lay-d .act-in{ text-align:center; width:min(var(--maxw), calc(100% - var(--s-5))); margin-inline:auto; }
+  .lay-d h2{ margin-inline:auto; }
+  .lay-d .body{ margin-inline:auto; text-align:center; }
+  .ba{ display:flex; align-items:baseline; justify-content:center; gap:var(--s-3);
+    margin:var(--s-4) 0 var(--s-4); flex-wrap:wrap; }
+  .ba b{ font-family:'Archivo',sans-serif; font-weight:800; font-stretch:106%;
+    font-size:clamp(var(--t-4), 8vw, var(--t-6)); line-height:.9; letter-spacing:-.04em;
+    font-variant-numeric:tabular-nums; }
+  .ba .was{ color:#8d7c66; }   /* ⚠️ #b9ab99 idi: 95px'te bile 2,07:1 — büyük metin için
+                                geçerli olan 3:1 eşiğinin ALTINDA. #8d7c66 = 3,42:1.
+                                "Geçmiş değer" hissi ton farkıyla korunuyor, okunurluk feda edilmiyor. */
+  .ba .now{ color:var(--tone); }
+  .ba .arrow{ color:var(--faint); }
+  .lay-d .shot{ width:min(880px,100%); margin-inline:auto; }
+  .lay-d .obj{ left:-3%; top:-14%; }
+
+  /* Sayaç (01) */
+  .score{ display:flex; align-items:baseline; gap:var(--s-2); margin-top:var(--s-4);
+    padding-top:var(--s-3); border-top:1px solid var(--line); flex-wrap:wrap; }
+  .score b{ font-family:'Archivo',sans-serif; font-weight:800; font-size:var(--t-4);
+    letter-spacing:-.035em; line-height:1; font-variant-numeric:tabular-nums; color:var(--tone); }
+  .score .of{ color:var(--dim); font-size:15px; }
   .tag{ display:inline-block; padding:4px 11px; border-radius:999px; border:1px solid var(--line);
     background:var(--card); color:var(--faint); }
 
-  /* Önce/sonra (AKT 04) */
-  .ba{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-top:clamp(18px,2.6vh,26px);
-    padding-top:16px; border-top:1px solid var(--line); }
-  .ba b{ font-family:ui-monospace,monospace; font-size:clamp(22px,3vw,34px); font-weight:600; letter-spacing:-.02em; }
-  .ba .was{ color:var(--dim); } .ba .now{ color:var(--tone); }
-
-  /* ── KAPANIŞ ────────────────────────────────────────────────────────────*/
-  .end{ padding:clamp(80px,14vh,150px) clamp(20px,5vw,56px) clamp(70px,12vh,130px); text-align:center; }
-  .end h2{ font-size:clamp(34px,6.2vw,84px); }
+  /* ═══ KAPANIŞ ═══════════════════════════════════════════════════════════*/
+  .end{ padding:var(--s-7) 0; text-align:center; }
+  .end h2{ font-size:clamp(var(--t-3), 6vw, var(--t-5)); margin:0; }
   .end h2 em{ color:var(--ac-t); }
-  .end p{ margin:clamp(16px,2.6vh,28px) auto 0; max-width:46ch; color:var(--dim);
-    font-size:clamp(15px,1.4vw,18px); line-height:1.58; }
-  .cta{ display:inline-flex; align-items:center; gap:9px; margin-top:clamp(26px,4vh,44px);
-    padding:15px 30px; border-radius:999px; background:var(--ac); color:#fff;
-    font-size:16px; font-weight:600; text-decoration:none; transition:background .22s; }
-  .cta:hover{ background:#a63f1c; }
-  .foot{ margin-top:clamp(34px,6vh,60px); color:var(--faint); display:flex; justify-content:center;
-    flex-wrap:wrap; gap:8px 20px; }
+  .end p{ margin:var(--s-3) auto 0; max-width:46ch; color:var(--dim); font-size:var(--t-1); line-height:1.5; }
+  .cta{ display:inline-flex; align-items:center; gap:9px; margin-top:var(--s-4);
+    padding:16px 32px; border-radius:999px; background:var(--ac); color:#fff;
+    font-size:16px; font-weight:600; text-decoration:none; box-shadow:var(--sh-2);
+    transition:background .2s var(--ease), transform .2s var(--ease), box-shadow .2s var(--ease); }
+  .cta:hover{ background:#a63f1c; transform:translateY(-2px); box-shadow:var(--sh-3); }
+  .foot{ margin-top:var(--s-6); padding-top:var(--s-3); border-top:1px solid var(--line);
+    color:var(--faint); display:flex; justify-content:center; flex-wrap:wrap; gap:var(--s-1) var(--s-3); }
   .foot a{ color:var(--ink); }
 
-  @media(max-width:900px){
-    .row{ grid-template-columns:1fr; gap:26px; }
-    .act:nth-of-type(odd) .row{ direction:ltr; }
-    .frame{ order:-1; }                      /* dar ekranda görsel üstte — canlı .fblock kalıbı */
-    .obj{ left:auto; right:2%; top:-7%; width:clamp(58px,15vw,86px); }
-    .row p{ max-width:none; }
+  /* ═══ DUYARLI ═══════════════════════════════════════════════════════════*/
+  @media(max-width:960px){
+    .lay-a .act-in, .lay-c .act-in{ grid-template-columns:1fr; gap:var(--s-4); }
+    .lay-a .shot, .lay-c .shot{ margin-inline:0; order:-1; }
+    .lay-b .float{ position:static; width:auto; margin-top:var(--s-4);
+      background:transparent; border:0; box-shadow:none; padding:0; backdrop-filter:none; }
+    .lay-b .shot{ width:100%; }
+    .obj{ left:auto; right:2%; top:-8%; width:clamp(54px,14vw,84px); }
+    .act .body{ max-width:none; }
+    .h0{ max-width:none; }
+    #akt0 .act-in{ grid-template-columns:1fr; gap:var(--s-4); height:auto;
+      align-content:center; padding-left:0; padding-inline:var(--s-3); }
+    .scene{ height:44svh; order:-1; }
   }
   @media(prefers-reduced-motion:reduce){
-    .step,.obj{ transition:none; }
+    .step,.obj,.shot img,.cta,.nav-cta{ transition:none; }
   }
-  /* JS yoksa: pist yok, her perde kendi boyunda; tüm adımlar açık. */
   html:not(.js) .act{ height:auto !important; }
-  html:not(.js) .act-stage{ position:static; min-height:0; }
-  html:not(.js) .steps{ gap:18px; }
+  html:not(.js) .act-stage{ position:static; min-height:0; padding:var(--s-6) 0; }
+  html:not(.js) .steps{ gap:var(--s-3); }
   html:not(.js) .step{ grid-area:auto; opacity:1; transform:none; }
+  html:not(.js) .scene{ height:52svh; }
 </style>
 </head>
 <body>
@@ -197,111 +287,120 @@
   </div>
 </header>
 
-<!-- ═══ AÇILIŞ — pist 260vh ═══ -->
-<section class="act" id="akt0" data-act data-stage="0" data-stage-at="0.30,0.62" style="height:260vh">
+<!-- ═══ AÇILIŞ — pist 280vh ═══ -->
+<section class="act" id="akt0" data-act data-stage="0" data-stage-at="0.30,0.62" style="height:280vh">
   <div class="act-stage">
     <div class="act-in">
+      <div class="a0-copy">
       <p class="lab k0">OKAMI · AI GÖRÜNÜRLÜĞÜ</p>
       <div class="steps">
-        <div class="step"><p class="disp h0">Müşterin artık<br>Google'lamıyor.</p></div>
-        <div class="step"><p class="disp h0"><em>AI'a</em> soruyor.</p></div>
-        <div class="step"><p class="disp h0">Ve cevapta<br><span class="hot">adın geçmiyor.</span></p></div>
+        <div class="step">
+          <p class="disp h0">Müşterin artık Google'lamıyor.</p>
+          <p class="lede0">Yeni müşteri arayışı arama kutusunda değil, bir sohbet penceresinde başlıyor.</p>
+        </div>
+        <div class="step">
+          <p class="disp h0"><em>AI'a</em> soruyor.</p>
+          <p class="lede0">ChatGPT, Gemini, Perplexity — hepsi kısa bir liste veriyor ve iş orada bitiyor.</p>
+        </div>
+        <div class="step">
+          <p class="disp h0">Ve o listede <span class="hot">adın yok.</span></p>
+          <p class="lede0">Ürünün var, sayfan var, müşterin var. Motorlar seni o soruya bağlayamıyor.</p>
+        </div>
       </div>
-      <div class="cue">
-        <span class="lab">KAYDIR</span>
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
       </div>
+      <div class="scene">
+        <img src="/img/clay-studio.webp" alt="Kil kurt heykeli ve geometrik kil formlar — Okami stüdyo sahnesi" width="2752" height="1542" fetchpriority="high" decoding="async">
+      </div>
+    </div>
+    <div class="cue">
+      <span class="cue-line"></span><span class="lab">KAYDIR</span>
     </div>
   </div>
 </section>
 
-<!-- ═══ 01 · ÖLÇ — pist 280vh ═══ -->
-<section class="act" data-act data-stage="0" data-stage-at="0.55" style="height:280vh; --tone:var(--a1)">
+<!-- ═══ 01 · ÖLÇ — asimetrik ═══ -->
+<section class="act lay-a" data-act data-stage="0" data-stage-at="0.5" style="height:300vh; --tone:var(--a1)">
   <div class="act-stage">
-    <div class="act-in row">
+    <div class="act-in">
       <div>
         <span class="lab step-lab">01 · ÖLÇ</span>
         <h2>6 AI motorunda <b>nerede anıldığını</b> gör</h2>
-        <p>Sektörünün gerçek müşteri sorularını ChatGPT, Gemini, Perplexity, Claude,
-           Grok ve AI Overviews'a soruyoruz — her birini birden çok kez, çünkü cevaplar dalgalanıyor.</p>
+        <p class="body">Sektörünün gerçek müşteri sorularını altı motora soruyoruz — her birini
+          birden çok kez, çünkü cevaplar sabit değil, dalgalanıyor.</p>
         <div class="score">
           <b data-count-from="0" data-count-to="32">0</b>
           <span class="of">/ 100 · Görünürlük Skoru</span>
           <span class="lab tag">ÖRNEK DEĞER</span>
         </div>
       </div>
-      <div class="frame">
+      <div class="shot">
         <img class="obj" src="/img/obj-scan.webp" alt="" width="400" height="400" loading="lazy" decoding="async">
-        <img class="shot" src="/img/ui-olc.webp" alt="Okami paneli — AI görünürlük ölçümü ekranı" width="1400" height="963" loading="lazy" decoding="async">
+        <img src="/img/ui-olc.webp" alt="Okami paneli — AI görünürlük ölçümü" width="1400" height="748" loading="lazy" decoding="async">
       </div>
     </div>
   </div>
 </section>
 
-<!-- ═══ 02 · OPTİMİZE — pist 280vh ═══ -->
-<section class="act" data-act data-stage="0" data-stage-at="0.55" style="height:280vh; --tone:var(--a2)">
+<!-- ═══ 02 · OPTİMİZE — TAM TAŞMA (ızgara kırılımı) ═══ -->
+<section class="act lay-b" data-act data-stage="0" data-stage-at="0.5" style="height:300vh; --tone:var(--a2)">
   <div class="act-stage">
-    <div class="act-in row">
-      <div>
+    <div class="act-in">
+      <div class="shot">
+        <img class="obj" src="/img/obj-optimize.webp" alt="" width="400" height="400" loading="lazy" decoding="async">
+        <img src="/img/ui-optimize.webp" alt="Okami paneli — yapısal sinyal üretimi" width="1400" height="786" loading="lazy" decoding="async">
+      </div>
+      <div class="float">
         <span class="lab step-lab">02 · OPTİMİZE ET</span>
         <h2>Motorların <b>okuyabileceği</b> hâle getir</h2>
-        <p>Eksik yapısal sinyalleri üretiyoruz: JSON-LD şeması, <code>llms.txt</code> kapsam
-           satırları, SSS işaretlemesi. Sayfan aynı kalıyor — motorların gördüğü değişiyor.</p>
-      </div>
-      <div class="frame">
-        <img class="obj" src="/img/obj-optimize.webp" alt="" width="400" height="400" loading="lazy" decoding="async">
-        <img class="shot" src="/img/ui-optimize.webp" alt="Okami paneli — yapısal sinyal üretimi ekranı" width="1400" height="963" loading="lazy" decoding="async">
+        <p class="body">JSON-LD şeması, <code>llms.txt</code> kapsam satırları, SSS işaretlemesi.
+          Sayfan aynı kalıyor — motorların gördüğü değişiyor.</p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ═══ 03 · DEPLOY — pist 280vh ═══ -->
-<section class="act" data-act data-stage="0" data-stage-at="0.55" style="height:280vh; --tone:var(--a3)">
+<!-- ═══ 03 · DEPLOY — aynalı ═══ -->
+<section class="act lay-c" data-act data-stage="0" data-stage-at="0.5" style="height:300vh; --tone:var(--a3)">
   <div class="act-stage">
-    <div class="act-in row">
+    <div class="act-in">
+      <div class="shot">
+        <img class="obj" src="/img/obj-deploy.webp" alt="" width="400" height="400" loading="lazy" decoding="async">
+        <img src="/img/ui-deploy.webp" alt="Okami paneli — tek tıkla deploy" width="1400" height="288" loading="lazy" decoding="async">
+      </div>
       <div>
         <span class="lab step-lab">03 · DEPLOY ET</span>
         <h2>Üretmek yetmez — <b>yayına almak</b> gerek</h2>
-        <p>Dosyaları sana e-postayla göndermiyoruz. WordPress eklentisi ya da doğrudan
-           kurulumla sitende yayına alıyoruz. Rakiplerin çoğu burada duruyor.</p>
-      </div>
-      <div class="frame">
-        <img class="obj" src="/img/obj-deploy.webp" alt="" width="400" height="400" loading="lazy" decoding="async">
-        <img class="shot" src="/img/ui-deploy.webp" alt="Okami paneli — tek tıkla deploy ekranı" width="1400" height="963" loading="lazy" decoding="async">
+        <p class="body">Dosyaları e-postayla göndermiyoruz. WordPress eklentisi ya da doğrudan
+          kurulumla sitende yayına alıyoruz. Rakiplerin çoğu tam burada duruyor.</p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ═══ 04 · KANITLA — pist 280vh ═══ -->
-<section class="act" data-act data-stage="0" data-stage-at="0.55" style="height:280vh; --tone:var(--a4)">
+<!-- ═══ 04 · KANITLA — AFİŞ (ikinci kırılım) ═══ -->
+<section class="act lay-d" data-act data-stage="0" data-stage-at="0.5" style="height:320vh; --tone:var(--a4)">
   <div class="act-stage">
-    <div class="act-in row">
-      <div>
-        <span class="lab step-lab">04 · KANITLA</span>
-        <h2>Aynı sorguları <b>yeniden ölç</b></h2>
-        <p>Değişimi iddia etmiyoruz, gösteriyoruz: aynı sorular, aynı motorlar,
-           önce ve sonra. Arttıysa da artmadıysa da raporda aynı yerde durur.</p>
-        <div class="ba">
-          <b class="was">%12</b>
-          <span class="lab" style="color:var(--dim)">→</span>
-          <b class="now">%32</b>
-          <span class="of" style="color:var(--dim);font-size:14.5px">altı ay, tek site</span>
-          <span class="lab tag">ÖRNEK EĞRİ</span>
-        </div>
+    <div class="act-in">
+      <span class="lab step-lab">04 · KANITLA</span>
+      <h2>Değişimi iddia etmiyoruz.<br><b>Gösteriyoruz.</b></h2>
+      <div class="ba">
+        <b class="was">%12</b>
+        <span class="arrow lab">ALTI AY</span>
+        <b class="now">%32</b>
       </div>
-      <div class="frame">
+      <p class="body">Aynı sorular, aynı motorlar, önce ve sonra. Arttıysa da artmadıysa da
+        raporda aynı yerde durur. <span class="lab tag">ÖRNEK EĞRİ</span></p>
+      <div class="shot">
         <img class="obj" src="/img/obj-prove.webp" alt="" width="400" height="400" loading="lazy" decoding="async">
-        <img class="shot" src="/img/ui-kanit.webp" alt="Okami paneli — önce/sonra kanıt raporu ekranı" width="1400" height="963" loading="lazy" decoding="async">
+        <img src="/img/ui-kanit.webp" alt="Okami paneli — önce/sonra kanıt raporu" width="1400" height="414" loading="lazy" decoding="async">
       </div>
     </div>
   </div>
 </section>
 
 <!-- ═══ KAPANIŞ ═══ -->
-<section class="end" id="basla">
-  <p class="lab" style="color:var(--faint);margin:0 0 18px">DÖNGÜ BURADA BAŞLIYOR</p>
+<section class="end wrap" id="basla">
+  <p class="lab" style="color:var(--faint);margin:0 0 var(--s-3)">DÖNGÜ BURADA BAŞLIYOR</p>
   <h2 class="disp">Karanlıkta kalma.<br><em>Görünür ol.</em></h2>
   <p>Sitenin AI cevaplarında nerede durduğunu ölçelim, sonucu birlikte okuyalım.</p>
   <a class="cta" href="/#iletisim">
@@ -317,7 +416,6 @@
 </section>
 
 <script src="/landing-theme.js"></script>
-<!-- ⚠️ Motor prototip 1'in dosyası — YENİ JS YAZILMADI. Birleşimin kanıtı bu satır. -->
 <script src="/prototype-story.js" defer></script>
 </body>
 </html>
