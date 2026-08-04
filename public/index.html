@@ -1948,6 +1948,28 @@
   .cmp .val{ font-weight:700; color:var(--ink); }
   @media(max-width:720px){ .cmp th, .cmp td{ padding:11px 10px; font-size:12.5px; } }
 
+  /* ★ 08-04 FİYAT DÖNÜŞÜ — SICAK PALETE ÇEKİM (#fiyat-scoped; yukarıdaki kaynak kurallara DOKUNULMADI).
+     Kaynak .price/.cmp kuralları mor --ac ailesinden (07-26 öncesi dönem); 08-01'de "landing mor"
+     emekli oldu, sayfanın tek sıcak aksanı terrakota (satır ~1451). Bölüm 08-04'te geri gelince
+     kartlar bu palete scoped override'la çekildi — kaynak kurallar yeniden yazılmadı ki başka bir
+     parktaki bölüm dirilirse kendi kararını kendisi versin.
+     ⚠️ RENK SEÇİMİ ÖLÇÜLÜ (08-01 palet kaydı): dolgu/kenarlık #bf4d24 (BÜYÜK öğe, ≥3:1 yeter);
+     METİN seviyesindeki her şey (✓ hücreleri, toggle yazısı, li ikonları) koyulaştırılmış kesim
+     #b8481f — #bf4d24 açık zeminde 4,49:1 ile AA'nın ALTINDA kalıyor, kesim 4,85:1.
+     Rozet zemini de #b8481f: üstündeki beyaz 11px metin için koyu kesim güvenli taraf.
+     Kart zemini --inset (soğuk lila) yerine --card beyaz: bitişik .faq-card/.cf-form ile aynı malzeme.
+     Pro sütununun vurgusu lila --inset yerine terrakota yıkama rgba(191,77,36,.06) — --t-line/--t-ac
+     token'ları KULLANILAMAZ, onlar :root'ta değil scoped blokta (satır ~709) tanımlı. */
+  #fiyat .price{ background:var(--card); }
+  #fiyat .price li svg{ color:#b8481f; }
+  #fiyat .price.pop{ border-color:#bf4d24; box-shadow:0 0 0 1px #bf4d24; }
+  #fiyat .price-grid.in .price.pop:hover{ box-shadow:0 0 0 1px #bf4d24, var(--shadow-lg); }
+  #fiyat .ppop-badge{ background:#b8481f; box-shadow:0 8px 18px rgba(191,77,36,.35); }
+  #fiyat .cmp-toggle{ color:#b8481f; }
+  #fiyat .cmp-toggle:hover{ background:rgba(191,77,36,.08); }
+  #fiyat .cmp .yes{ color:#b8481f; }
+  #fiyat .cmp .cmp-pro{ background:rgba(191,77,36,.06); }
+
   /* AI hazırlık taraması (modal) */
   .scan-overlay{ position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(40,12,55,.46); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
   .scan-overlay[hidden]{ display:none; }
@@ -3425,7 +3447,7 @@
       <nav class="nav-links">
         <!-- "Özellikler" bağlantısı kaldırıldı 08-04 (01-04 destesi landing'den çıktı; bölüm dönerse bağlantı da döner) -->
         <a href="#nasil">Nasıl çalışır</a>
-        <!-- (Fiyatlandırma bağlantısı kaldırıldı 07-26: bölüm landing'den çıktı; ayrı /fiyatlandirma sayfası yapılırsa buraya geri gelir) -->
+        <a href="#fiyat">Fiyatlandırma</a><!-- 07-26'da bölümle birlikte çıkmıştı, 08-04'te bölümle birlikte döndü -->
         <a href="/sss.html">SSS</a>
       </nav>
       <div class="nav-right">
@@ -3832,7 +3854,10 @@
        #demo çapası aşağıdaki boş div'de yaşıyor — nav + hero şeridindeki "Nasıl çalışır?" linkleri kırılmasın. -->
   <div id="demo" aria-hidden="true"></div>
 
-  <!-- ★ FİYATLANDIRMA BÖLÜMÜ LANDING'DEN KALDIRILDI — 07-26, kullanıcı: "fiyatlandırmayı landingpage'den kaldır".
+  <!-- ★ [GÜNCELLEME 08-04: FİYATLANDIRMA GERİ DÖNDÜ — yeni yuvası #nasil'in ALTINDA (aşağıda ara),
+       eski markup DEĞİL: rakamlar config/plans.js'e eşitlendi, sahte çapa fiyatlar dönmedi.
+       Aşağıdaki kayıt tarihsel gerçek olarak duruyor; "rakamlar yanlıştı" uyarısı yeni bölümde çözüldü.]
+       FİYATLANDIRMA BÖLÜMÜ LANDING'DEN KALDIRILDI — 07-26, kullanıcı: "fiyatlandırmayı landingpage'den kaldır".
        Kalkanlar: <section id="fiyat"> = "Basit, dürüst fiyatlandırma" başlığı + 3 plan kartı (Başlangıç/Pro/Ajans)
        + "Detaylı özellikleri göster" toggle'ı ve karşılaştırma tablosu (#cmpToggle/#cmpPanel).
        ⚠️ RAKAMLAR ZATEN YANLIŞTI (kaldırmadan önce ölçüldü, config/plans.js ile kıyas): Pro ilan ₺4.999 iken
@@ -4059,6 +4084,105 @@ POST <span class="s">/mcp</span>
     </div>
   </section>
 
+  <!-- ★ FİYATLANDIRMA GERİ GELDİ — 2026-08-04, kullanıcı: "fiyatlandırma kısmını ekle" (07-26'da çıkmıştı).
+       Eski yuvası değil: akış #nasil (danışmanlık) → #fiyat → #sss — fiyat/SSS bitişikliği korundu.
+       ⚠️ ÜSTTEKİ .engage "rakamı görüşmede netleştiriyoruz" DİYOR — çelişki diye okunmasın diye
+       sec-head paragrafı köprü kuruyor: danışmanlıkta kapsam görüşmede, PANEL aboneliği sabit fiyat.
+       İki ayrı şey satılıyor; bu bölüm yalnız self-serve paneli fiyatlıyor.
+       ⚠️ RAKAMLAR config/plans.js + üstteki JSON-LD offers İLE BİREBİR (07-26 kalkanının emri):
+       Ücretsiz ₺0 (FREE: 1 site · 1 tek-seferlik manuel tarama) · Pro ₺2.990/ay (3 site · 30 tarama/ay ·
+       haftalık otomatik · 5 rakip/site · deploy) · Ajans ₺9.990/ay (25 site · 300 tarama/ay · 10 rakip/site ·
+       white-label). test/landing-pricing.test.js bu eşitliği KİLİTLİYOR: beklentileri plans.js'ten türetir,
+       plans.js değişip HTML unutulursa test kırılır. Rakam değiştirirken İKİSİNİ BİRDEN güncelle.
+       ⚠️ ESKİ (07-26 öncesi) MARKUP'TAN BİLİNÇLİ SAPMALAR:
+       (1) sahte çapa fiyatlar (pp-was ₺8.000→₺1.999, ₺45.000→₺4.999) DÖNMEDİ — dürüstlük
+           konumlandırmasıyla çelişir, backend'de karşılığı da yoktu; .pp-was CSS'i parkta kaldı.
+       (2) stats-bg alınmadı — beyaz-mor radial, 07-29 krem zemininde yama gibi dururdu.
+       (3) shimmer-txt alınmadı — sınıf 08-01'de düz mürekkebe emekli edildi.
+       (4) Ajans "Özel/görüşmeyle" DEĞİL gerçek fiyat: şema 9990 ilan ediyor, kart da onu söylüyor;
+           CTA yine görüşmeye gidiyor (#iletisim — 08-02 "birincil eylem konuşma" kararı).
+       CSS (.price-grid/.price/.ppop-badge/.cmp-*) ve landing.js (#cmpToggle + .price-grid reveal,
+       satır ~138/146) PARKTAYDI, bu markup'la yeniden canlanıyor — İKİSİNE DE DOKUNULMADI. -->
+  <section class="block" id="fiyat">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Basit, dürüst fiyatlandırma</h2>
+        <p>Danışmanlıkta kapsam görüşmede netleşir; paneli kendi başına kullanacaksan planlar sabit ve şeffaf.</p>
+      </div>
+      <div class="price-grid">
+        <div class="price">
+          <div class="pname">Ücretsiz</div>
+          <div class="pp"><span class="pp-now">₺0</span></div>
+          <div class="pd">Tek site, ilk skorunu gör.</div>
+          <a class="btn pbtn" href="/register">Ücretsiz başla</a>
+          <div class="pbill">Kredi kartı gerekmez</div>
+          <div class="pinc">İçerir:</div>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> 1 site</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> 1 manuel tarama · tek seferlik</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> 6 AI motorunda ölçüm</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> Görünürlük skoru</li>
+          </ul>
+        </div>
+        <div class="price pop">
+          <span class="ppop-badge">Popüler</span>
+          <div class="pname">Pro</div>
+          <div class="pp"><span class="pp-now">₺2.990 <small>/ay</small></span></div>
+          <div class="pd">Ölçmekle kalma: deploy et, before/after ile kanıtla.</div>
+          <a class="btn pbtn" href="/register">Pro'ya geç</a>
+          <div class="pbill">Aylık faturalandırılır</div>
+          <div class="pinc">İçerir:</div>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> 3 site</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> 30 manuel tarama / ay</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> Haftalık otomatik tarama</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> Site başına 5 rakip takibi</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> Yapısal sinyal deploy</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> Before/after kanıt</li>
+          </ul>
+        </div>
+        <div class="price">
+          <div class="pname">Ajans</div>
+          <div class="pp"><span class="pp-now">₺9.990 <small>/ay</small></span></div>
+          <div class="pd">Müşterilerini tek panelden yönet, raporu kendi adınla sun.</div>
+          <a class="btn pbtn" href="#iletisim">Görüşme al</a>
+          <div class="pbill">Aylık faturalandırılır</div>
+          <div class="pinc">İçerir:</div>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> 25 site</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> 300 manuel tarama / ay</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> Site başına 10 rakip takibi</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> White-label rapor</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg> Çok kiracılı panel · ekip &amp; roller</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="cmp-wrap">
+        <button class="cmp-toggle" id="cmpToggle" type="button" aria-expanded="false"><span>Detaylı özellikleri göster</span><svg class="cmp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="cmp-panel" id="cmpPanel" hidden>
+        <div class="cmp-card">
+          <table class="cmp">
+            <thead><tr><th>Özellik</th><th>Ücretsiz</th><th class="cmp-pro">Pro</th><th>Ajans</th></tr></thead>
+            <tbody>
+              <tr><td>6 AI motorunda ölçüm</td><td class="yes">✓</td><td class="cmp-pro yes">✓</td><td class="yes">✓</td></tr>
+              <tr><td>Görünürlük skoru</td><td class="yes">✓</td><td class="cmp-pro yes">✓</td><td class="yes">✓</td></tr>
+              <tr><td>Site sayısı</td><td class="val">1</td><td class="cmp-pro val">3</td><td class="val">25</td></tr>
+              <tr><td>Manuel tarama</td><td class="val">1 · tek seferlik</td><td class="cmp-pro val">30 / ay</td><td class="val">300 / ay</td></tr>
+              <tr><td>Haftalık otomatik tarama</td><td class="no">✕</td><td class="cmp-pro yes">✓</td><td class="yes">✓</td></tr>
+              <tr><td>Rakip takibi · site başına</td><td class="no">✕</td><td class="cmp-pro val">5</td><td class="val">10</td></tr>
+              <tr><td>Yapısal sinyal deploy (schema · llms.txt)</td><td class="no">✕</td><td class="cmp-pro yes">✓</td><td class="yes">✓</td></tr>
+              <tr><td>Before/after kanıt</td><td class="no">✕</td><td class="cmp-pro yes">✓</td><td class="yes">✓</td></tr>
+              <tr><td>White-label rapor</td><td class="no">✕</td><td class="cmp-pro no">✕</td><td class="yes">✓</td></tr>
+              <tr><td>Ekip &amp; roller · çok kiracılı</td><td class="no">✕</td><td class="cmp-pro no">✕</td><td class="yes">✓</td></tr>
+            </tbody>
+          </table>
+        </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- AKT6 — FINAL CALL: referans kompozisyonu; solda mesaj, sağda gerçek ürün ekranları -->
 
   <!-- ★ 07-30 SSS TEASER (kullanıcı: "sss alta eklesem mi" → evet).
@@ -4242,7 +4366,8 @@ POST <span class="s">/mcp</span>
           <h5>Ürün</h5>
           <!-- "Özellikler" bağlantısı kaldırıldı 08-04 (deste bölümü çıktı) -->
           <a href="#nasil">Nasıl çalışır</a>
-          <a href="/sss.html">SSS</a><!-- Fiyatlandırma bağlantısı kaldırıldı 07-26 (bölüm landing'den çıktı) -->
+          <a href="#fiyat">Fiyatlandırma</a><!-- 07-26'da çıkmıştı, 08-04'te bölümle döndü -->
+          <a href="/sss.html">SSS</a>
         </div>
         <div class="ft-col">
           <h5>Hesap</h5>
