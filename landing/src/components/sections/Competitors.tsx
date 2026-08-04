@@ -22,6 +22,34 @@ import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
  *    yolu buradan geliyor. Kısa bloklarla panel sabitlenmeden bölüm bitiyor.
  */
 
+/* ——— GÖRSEL ODAKLAMA ———
+   Panel tek görsel; madde değiştikçe o maddenin anlattığı KARTA kayıp yakınlaşıyor.
+   Koordinatlar gerçek panelden ölçüldü (prototype-panel-demo.html · Rakipler,
+   1600×1290 CSS): kartların bounding box'ları getBoundingClientRect ile alındı.
+
+   Matematik — sarmalayıcının transformOrigin'i 0 0, boyu görselin 1× hâli:
+     tx% = (0,5 − cx·s) · 100
+     ty% = (Fh/(2·1290) − cy·s) · 100      Fh = çerçeve yüksekliği (620)
+   cx/cy hedef bölgenin merkezinin görsel içindeki oranı, s yakınlaştırma. */
+const IMG_W = 1600;
+const IMG_H = 1290;
+const FRAME_H = 620;
+
+/* ⚠️ KELEPÇE — ilk denemede 04'ün x'i −139% idi ve görsel çerçeveyi DOLDURMUYORDU:
+   sağ kenardan panel zemini görünüyordu. Kayma miktarının sınırı var:
+     x%  ∈ [−(s−1)·100 , 0]
+     y%  ∈ [(Fh/IMG_H − s)·(IMG_H/IMG_W)·... ] → pratikte: −(s·IMG_H − FRAME_H)/IMG_H·100
+   s=1,12 → x ∈ [−12, 0]   · y ∈ [−63,9 , 0]
+   s=2,20 → x ∈ [−120, 0]  · y ∈ [−172 , 0]
+   Aşağıdaki değerler bu aralıkların içinde; 03'ün y'si −66,5 → −63, 04'ün x'i
+   −139 → −120 olarak kelepçelendi. */
+const FOCUS = [
+  { x: "-6%", y: "-12%", scale: 1.12 },     // 01 · Rakip Görünürlüğü kartı
+  { x: "-6%", y: "-36.5%", scale: 1.12 },   // 02 · Pazar Payı (SoV) kartı
+  { x: "-6%", y: "-63%", scale: 1.12 },     // 03 · Seni Geçtiği Promptlar tablosu
+  { x: "-117%", y: "-163%", scale: 2.2 },   // 04 · tablonun poz. kolonları
+];
+
 const ITEMS = [
   {
     t: "Rakip görünürlüğü karşılaştırması",
@@ -123,23 +151,31 @@ export function Competitors() {
             </ol>
           </div>
 
-          {/* SAĞ — sabitlenen panel */}
+          {/* SAĞ — sabitlenen panel, aktif maddeye YAKINLAŞIYOR */}
           <div className="col-span-full -order-1 lg:order-none lg:sticky lg:top-24 lg:col-span-7 lg:self-start">
             <motion.div
               initial={reduce ? false : { opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.5, ease: [0.19, 1, 0.22, 1] }}
-              className="overflow-hidden rounded-[var(--radius-surface)] bg-panel"
+              className="relative overflow-hidden rounded-[var(--radius-surface)] bg-panel"
+              style={{ aspectRatio: `${IMG_W} / ${FRAME_H}` }}
             >
-              <Image
-                src="/img/panel-rakip-dark.webp"
-                alt="Okami paneli — Rakipler ekranı: rakip görünürlüğü, pazar payı (SoV) ve seni geçtiği promptlar tablosu"
-                width={1600}
-                height={1100}
-                sizes="(max-width: 1024px) 100vw, 655px"
-                className="block h-auto w-full"
-              />
+              <motion.div
+                className="absolute top-0 left-0 w-full"
+                animate={reduce ? FOCUS[0] : FOCUS[active]}
+                transition={{ duration: 0.75, ease: [0.19, 1, 0.22, 1] }}
+                style={{ transformOrigin: "0 0" }}
+              >
+                <Image
+                  src="/img/panel-rakip-dark-v2.webp"
+                  alt="Okami paneli — Rakipler ekranı: rakip görünürlüğü, pazar payı (SoV) ve seni geçtiği promptlar tablosu"
+                  width={IMG_W}
+                  height={IMG_H}
+                  sizes="(max-width: 1024px) 100vw, 655px"
+                  className="block h-auto w-full"
+                />
+              </motion.div>
             </motion.div>
 
             {/* nerede olduğun — panelin altında dört segment, ekran okuyucuya da bildiriliyor */}
