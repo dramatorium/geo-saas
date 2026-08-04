@@ -1,0 +1,140 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { Search, ArrowRight, Check } from "@/components/ui/Icons";
+import { spring, snap } from "@/lib/motion";
+
+/* Denetim bulguları ve karşılıkları:
+   · mobilde hero 1435px yüksekti, son içerik 572px'te bitiyordu → 861px ölü alan.
+     Sabit yükseklik KALKTI; boşluk artık içerikten geliyor.
+   · arama alanında outline:none vardı ve yerine bir şey konmamıştı → odak görünmezdi.
+     Şimdi kabın kendisi odak halkasını taşıyor (:focus-within).
+   · "görünür" italik serif: markanın imza kelimesi, LCP başlığın içinde. Tek kullanımlık
+     dördüncü aile olmasına rağmen KORUNDU — Bricolage'dan farkı, burada anlam taşıyor. */
+
+/* Satır kırılmaları BİLEREK sabit — "Her yerde / görünür ol, / ölçerek."
+   Kelime akışına bırakılırsa italik "görünür" birinci satırın kuyruğuna düşüyor
+   ve vurgu kelimesi satır sonunda kayboluyor. */
+const LINES: { t: string; cls?: string }[][] = [
+  [{ t: "Her yerde" }],
+  [{ t: "görünür", cls: "font-accent" }, { t: "ol," }],
+  [{ t: "ölçerek." }],
+];
+
+export function Hero() {
+  const reduce = useReducedMotion();
+  const [url, setUrl] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const v = url.trim();
+    if (!v) {
+      setErr("Taramak için bir web sitesi adresi ya da marka adı girin.");
+      return;
+    }
+    setErr(null);
+    // Tarama akışı Express tarafındaki /register üzerinden başlıyor (mevcut davranış).
+    window.location.href = `/register?url=${encodeURIComponent(v)}`;
+  }
+
+  const wordVariants = reduce
+    ? { hidden: { opacity: 1, y: 0 }, show: { opacity: 1, y: 0 } }
+    : { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: spring } };
+
+  return (
+    <section className="wrap pt-16 pb-12 md:pt-28 md:pb-20">
+      <div className="mx-auto max-w-4xl text-center">
+        <motion.h1
+          initial="hidden"
+          animate="show"
+          transition={reduce ? undefined : { staggerChildren: 0.07 }}
+          className="text-balance"
+        >
+          {LINES.map((line, li) => (
+            <span key={li} className="block">
+              {line.map((w, wi) => (
+                <motion.span
+                  key={wi}
+                  variants={wordVariants}
+                  className={`inline-block ${w.cls ?? ""}`}
+                >
+                  {w.t}
+                  {wi < line.length - 1 && <span className="inline-block w-[0.26em]" />}
+                </motion.span>
+              ))}
+            </span>
+          ))}
+        </motion.h1>
+
+        <motion.p
+          initial={reduce ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={reduce ? undefined : { ...spring, delay: 0.28 }}
+          className="mx-auto mt-10 max-w-[34rem] text-lead leading-relaxed text-sub"
+        >
+          AI cevaplarında markan anılıyor mu? Ücretsiz ölç, eksik yapısal sinyalleri gör.
+        </motion.p>
+
+        <motion.form
+          onSubmit={onSubmit}
+          noValidate
+          initial={reduce ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={reduce ? undefined : { ...spring, delay: 0.36 }}
+          className="mx-auto mt-8 flex w-full max-w-xl flex-col gap-2 rounded-[26px] bg-card p-2 shadow-[var(--shadow-md)] sm:flex-row sm:items-center sm:rounded-full has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ac-ink"
+        >
+          {/* ikon + alan TEK SATIR — mobilde flex-col olunca büyüteç kendi satırına
+              düşüp başıboş bir simge gibi duruyordu. */}
+          <div className="flex flex-1 items-center gap-1 pl-4 sm:pl-5">
+            <span className="pointer-events-none shrink-0 text-faint" aria-hidden>
+              <Search />
+            </span>
+            <label htmlFor="scan-url" className="sr-only">
+              Web sitenizin adresi
+            </label>
+            <input
+              id="scan-url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              type="text"
+              inputMode="url"
+              autoComplete="url"
+              spellCheck={false}
+              placeholder="Web sitesi veya marka adı girin"
+              aria-describedby={err ? "scan-err" : undefined}
+              className="no-ring min-h-12 w-full bg-transparent px-3 text-body text-ink placeholder:text-faint/80 sm:px-2"
+            />
+          </div>
+          <motion.button
+            type="submit"
+            whileHover={reduce ? undefined : { scale: 1.02 }}
+            whileTap={reduce ? undefined : { scale: 0.97 }}
+            transition={snap}
+            className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ac px-6 font-semibold text-white transition-colors duration-200 hover:bg-[#a94119]"
+          >
+            Ücretsiz tara
+            <ArrowRight className="size-[18px]" />
+          </motion.button>
+        </motion.form>
+
+        {err && (
+          <p id="scan-err" role="alert" className="mt-3 text-sm font-medium text-neg">
+            {err}
+          </p>
+        )}
+
+        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-sm text-sub">
+          {["Kredi kartı gerekmez", "2 dakikada sonuç alın"].map((t) => (
+            <li key={t} className="flex items-center gap-2">
+              <Check className="size-4 text-ac-ink" />
+              {t}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

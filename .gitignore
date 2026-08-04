@@ -87,3 +87,13 @@ public/img/*-master.mp4
 public/_onizleme-*.mp4
 public/_video-secim.html
 public/_hero-vercel.html
+
+# Next.js landing (landing/)
+landing/.next/
+landing/node_modules/
+landing/next-env.d.ts
+landing/tsconfig.tsbuildinfo
+# public/img/ ile BAYT AYNI kopya medya — git'te ikinci kez tutulmuyor.
+# Cutover adımında kopyalanır: cp public/img/panel-demo.* landing/public/img/
+landing/public/img/panel-demo.mp4
+landing/public/img/panel-demo.webm

@@ -1,0 +1,117 @@
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
+import { Button } from "@/components/ui/Button";
+import { Menu, Close } from "@/components/ui/Icons";
+import { snap, ease } from "@/lib/motion";
+
+/* Denetim bulgusu: 390px'te üst menünün TAMAMI gizliydi (linkler display:none,
+   hamburger yok) — mevcut müşteri panele girmek için sayfanın en dibindeki
+   footer'a inmek zorundaydı. Burada mobil menü var ve "Giriş yap" içinde. */
+
+const LINKS = [
+  { label: "Nasıl çalışır", href: "#nasil" },
+  { label: "Fiyatlandırma", href: "#fiyat" },
+  { label: "SSS", href: "/sss.html" },
+];
+
+export function Nav() {
+  const [open, setOpen] = useState(false);
+  const [lifted, setLifted] = useState(false);
+  const { scrollY } = useScroll();
+
+  useMotionValueEvent(scrollY, "change", (y) => setLifted(y > 12));
+
+  return (
+    <header className="sticky top-0 z-50">
+      <motion.div
+        animate={{ boxShadow: lifted ? "var(--shadow-md)" : "var(--shadow-sm)" }}
+        transition={ease}
+        className="rounded-b-[26px] border border-t-0 border-line bg-card"
+      >
+        {/* Nav içeriği içerik omurgasıyla AYNI kenara oturur — denetimde nav
+            kendi genişliğinde yüzüyordu, logo hiçbir bölümün sol kenarıyla hizalı değildi. */}
+        <div className="wrap flex items-center gap-4 py-2">
+        <a href="#" className="flex items-center rounded-md" aria-label="Okami — ana sayfa">
+          <Image
+            src="/img/logo-okami-inv.svg"
+            alt="Okami"
+            width={300}
+            height={115}
+            priority
+            className="h-9 w-auto"
+          />
+        </a>
+
+        <nav className="ml-2 hidden items-center gap-1 md:flex" aria-label="Ana menü">
+          {LINKS.map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              className="rounded-lg px-3 py-2.5 text-[0.95rem] text-sub transition-colors duration-200 hover:bg-inset hover:text-ink"
+            >
+              {l.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2">
+          <a
+            href="/login"
+            className="hidden rounded-lg px-3 py-2.5 text-[0.95rem] text-sub transition-colors duration-200 hover:text-ink md:inline-flex"
+          >
+            Giriş yap
+          </a>
+          <Button href="#iletisim" arrow className="hidden sm:inline-flex">
+            Görüşme al
+          </Button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={snap}
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls="mobil-menu"
+            aria-label={open ? "Menüyü kapat" : "Menüyü aç"}
+            className="grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-ink md:hidden"
+          >
+            {open ? <Close /> : <Menu />}
+          </motion.button>
+        </div>
+        </div>
+      </motion.div>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            id="mobil-menu"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={ease}
+            className="overflow-hidden border-b border-line bg-card md:hidden"
+          >
+            <nav className="wrap flex flex-col gap-1 py-4" aria-label="Mobil menü">
+              {[...LINKS, { label: "Giriş yap", href: "/login" }].map((l) => (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  onClick={() => setOpen(false)}
+                  className="rounded-xl px-3 py-3.5 text-lead text-ink transition-colors duration-200 hover:bg-inset"
+                >
+                  {l.label}
+                </a>
+              ))}
+              <Button href="#iletisim" arrow className="mt-2 w-full" onClick={() => setOpen(false)}>
+                Görüşme al
+              </Button>
+            </nav>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </header>
+  );
+}

@@ -1,0 +1,80 @@
+"use client";
+
+import { motion } from "motion/react";
+import { useReveal, viewportOnce } from "@/lib/motion";
+
+/**
+ * Bölüm girişi. `Reveal` kap, `Reveal.Item` çocuk.
+ * Reduce-motion'da her ikisi de son hâline basılır (kesme yok, gecikme yok).
+ */
+export function Reveal({
+  children,
+  className = "",
+  stagger = 0.06,
+  as: As = "div",
+}: {
+  children: React.ReactNode;
+  className?: string;
+  stagger?: number;
+  as?: "div" | "section" | "ul" | "ol";
+}) {
+  const { container } = useReveal(stagger);
+  const M = motion[As] as typeof motion.div;
+  return (
+    <M
+      className={className}
+      variants={container}
+      initial="hidden"
+      whileInView="show"
+      viewport={viewportOnce}
+    >
+      {children}
+    </M>
+  );
+}
+
+export function RevealItem({
+  children,
+  className = "",
+  as: As = "div",
+}: {
+  children: React.ReactNode;
+  className?: string;
+  as?: "div" | "li" | "h2" | "p" | "article";
+}) {
+  const { item } = useReveal();
+  const M = motion[As] as typeof motion.div;
+  return (
+    <M className={className} variants={item}>
+      {children}
+    </M>
+  );
+}
+
+/** İki satırlı başlık motifi — gri üst satır + koyu alt satır.
+ *  Gri satır artık .55 alfa (3,75:1). Eskisi .30 idi → 1,91:1, AA altı. */
+export function SectionHead({
+  eyebrow,
+  title,
+  lede,
+  className = "",
+}: {
+  eyebrow?: string;
+  title: string;
+  lede?: string;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <RevealItem as="h2">
+        {eyebrow && <span className="eyebrow-line">{eyebrow}</span>}
+        {title}
+      </RevealItem>
+      {lede && (
+        <RevealItem as="p">
+          <span className="mt-4 block text-lead leading-relaxed text-sub measure-wide">{lede}</span>
+        </RevealItem>
+      )}
+    </div>
+  );
+}
