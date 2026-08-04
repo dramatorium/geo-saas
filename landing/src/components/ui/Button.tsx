@@ -10,11 +10,15 @@ import { ArrowRight } from "./Icons";
 
 type Variant = "primary" | "secondary" | "ghost";
 
-/* TEK BUTON STİLİ — beyaz dolgu, koyu metin, yuvarlatılmış dikdörtgen (referans:
-   Linear'ın "Sign up" butonu). Terrakota dolgu kaldırıldı; aksan artık yalnız
+/* TEK BUTON STİLİ — beyaz dolgu, koyu metin, DİKDÖRTGENİMSİ (radius 6px).
+   Referans Linear'ın "Sign up" butonu; Linear'ın kendi ölçeğinde de --radius-8 var.
+   ⚠️ Nav CTA'sı bir ara 15px yapılmıştı (kabın 22px yarıçapı − 7px dolgu = iç içe
+      yarıçap kuralı). Geometrik olarak doğruydu ama 31px'lik butonda hapa dönüyordu;
+      kullanıcı "daha dikdörtgenimsi" dedi. Sonra 8px de yumuşak bulundu; 8/6/4 yan yana üretilip 6px seçildi.
+      Tüm butonlar tek değerde: 6px (Linear ölçeğinde --radius-6). Terrakota dolgu kaldırıldı; aksan artık yalnız
    metin, tik ve rozetlerde yaşıyor. Hiyerarşi renkle değil KONUMLA kuruluyor. */
 const base =
-  "group inline-flex items-center justify-center gap-1.5 rounded-[10px] font-semibold leading-tight " +
+  "group inline-flex items-center justify-center gap-1.5 rounded-[6px] font-semibold leading-tight " +
   "cursor-pointer transition-[background,box-shadow] duration-200 select-none";
 
 /* `sm` YALNIZ nav içindir. Eski landing 39px idi; kullanıcı "küçült" deyince

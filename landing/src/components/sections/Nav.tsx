@@ -75,7 +75,7 @@ export function Nav() {
           >
             Giriş yap
           </a>
-          <Button href="#iletisim" arrow size="sm" className="hidden rounded-[15px] sm:inline-flex">
+          <Button href="#iletisim" arrow size="sm" className="hidden sm:inline-flex">
             Görüşme al
           </Button>
 
