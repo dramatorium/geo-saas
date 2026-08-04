@@ -73,7 +73,7 @@ export function Hero() {
           initial={reduce ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reduce ? undefined : { ...spring, delay: 0.28 }}
-          className="mx-auto mt-10 max-w-[34rem] text-lead leading-relaxed text-t2"
+          className="mx-auto mt-10 max-w-[36rem] text-lead leading-relaxed text-balance text-t2"
         >
           AI cevaplarında markan anılıyor mu? Ücretsiz ölç, eksik yapısal sinyalleri gör.
         </motion.p>

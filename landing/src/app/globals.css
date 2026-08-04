@@ -121,51 +121,59 @@
 .band { padding-block: var(--spacing-s6); }
 @media (min-width: 768px) { .band { padding-block: var(--spacing-s7); } }
 
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--nav-h) + 16px);
-  overflow-x: clip;
-  -webkit-text-size-adjust: 100%;
-  color-scheme: dark;
-}
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* ⚠️ @layer base ŞART — bu blok başta KATMANSIZ yazılmıştı ve katmansız CSS,
+   Tailwind'in `@layer utilities` içindeki yardımcılarını YENER. Sonuç: `p{margin:0}`
+   ve `h1..h4{margin:0}` yüzünden sayfadaki HER `mt-*`/`mb-*` sessizce eziliyordu
+   (hero'da h1 ile paragraf arası 0px çıkmıştı — mt-10 hiç uygulanmıyordu).
+   Base katmanına alınınca yardımcılar tekrar üstte. */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--nav-h) + 16px);
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    color-scheme: dark;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
 
-body {
-  background: var(--color-bg);
-  color: var(--color-t2);
-  font-family: var(--font-sans);
-  font-size: var(--text-body);
-  line-height: 1.6;
-  letter-spacing: -0.011em;          /* Linear gövdede de negatif tracking kullanıyor */
-  font-variant-numeric: tabular-nums;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+  body {
+    background: var(--color-bg);
+    color: var(--color-t2);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: 1.6;
+    letter-spacing: -0.011em;        /* Linear gövdede de negatif tracking kullanıyor */
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-/* Başlıklar — tracking BOYUTA BAĞLI: ≤24px'te -.012em, ≥32px'te -.022em.
-   Linear'ın title-1…title-6 merdiveninin kuralı bu. */
-h1, h2, h3, h4 {
-  margin: 0;
-  color: var(--color-t1);
-  text-wrap: balance;
-  font-family: var(--font-head);
-  font-weight: var(--font-weight-semibold);
+  /* Başlıklar — tracking BOYUTA BAĞLI: ≤24px'te -.012em, ≥32px'te -.022em.
+     Linear'ın title-1…title-6 merdiveninin kuralı bu. */
+  h1, h2, h3, h4 {
+    margin: 0;
+    color: var(--color-t1);
+    text-wrap: balance;
+    font-family: var(--font-head);
+    font-weight: var(--font-weight-semibold);
+  }
+  /* ⚠️ AĞIRLIK: kremde h1 800 / h2 650 idi. Linear'ın karanlık sayfasında başlıklar
+     590, gövde 400 — çünkü koyu zeminde açık harf optik olarak KANAR ve kalın kesim
+     hamurlaşır. Ölçüm: linear 510, resend 400, railway 500, basedash 400. */
+  h1 {
+    font-family: var(--font-display);
+    font-weight: var(--font-weight-semibold);
+    font-size: var(--text-h1);
+    line-height: 1.04;
+    letter-spacing: -0.028em;
+  }
+  h2 { font-weight: var(--font-weight-semibold); font-size: var(--text-h2); line-height: 1.1;  letter-spacing: -0.022em; }
+  h3 { font-weight: var(--font-weight-medium);   font-size: var(--text-h3); line-height: 1.33; letter-spacing: -0.012em; }
+  h4 { font-weight: var(--font-weight-medium);   font-size: var(--text-h4); line-height: 1.33; letter-spacing: -0.012em; }
+  p  { margin: 0; text-wrap: pretty; }
 }
-/* ⚠️ AĞIRLIK: kremde h1 800 / h2 650 idi. Linear'ın karanlık sayfasında başlıklar
-   590, gövde 400 — çünkü koyu zeminde açık harf optik olarak KANAR ve kalın kesim
-   hamurlaşır. Ölçüm: linear 510, resend 400, railway 500, basedash 400.
-   Burada h1 590, alt başlıklar 510. */
-h1 {
-  font-family: var(--font-display);
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--text-h1);
-  line-height: 1.04;
-  letter-spacing: -0.028em;
-}
-h2 { font-weight: var(--font-weight-semibold); font-size: var(--text-h2); line-height: 1.1;  letter-spacing: -0.022em; }
-h3 { font-weight: var(--font-weight-medium);   font-size: var(--text-h3); line-height: 1.33; letter-spacing: -0.012em; }
-h4 { font-weight: var(--font-weight-medium);   font-size: var(--text-h4); line-height: 1.33; letter-spacing: -0.012em; }
-p  { margin: 0; text-wrap: pretty; }
 
 /* hero'nun imza kelimesi — italik serif. Krem sürümden taşındı. */
 .font-accent {
