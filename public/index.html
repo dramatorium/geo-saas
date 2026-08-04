@@ -1964,7 +1964,13 @@
   #fiyat .price li svg{ color:#b8481f; }
   #fiyat .price.pop{ border-color:#bf4d24; box-shadow:0 0 0 1px #bf4d24; }
   #fiyat .price-grid.in .price.pop:hover{ box-shadow:0 0 0 1px #bf4d24, var(--shadow-lg); }
-  #fiyat .ppop-badge{ background:#b8481f; box-shadow:0 8px 18px rgba(191,77,36,.35); }
+  #fiyat .ppop-badge{ background:#b8481f; box-shadow:0 8px 18px rgba(191,77,36,.35); animation:none; }
+  /* ↑ animation:none 08-04 AKŞAM eklendi, kullanıcı rozette moru gösterdi: pillPulse'ın (satır ~1910)
+     KEYFRAME'LERİ mor parlama basıyor (rgba 147,51,234) ve animasyon oynarken buradaki statik
+     box-shadow'u EZİYORDU. ⚠️ DOĞRULAMA DERSİ: (31)'in headless kontrolü reducedMotion:reduce ile
+     koştu → o modda .ppop-badge{animation:none} zaten devredeydi, mor hiç render olmadı ve gözden
+     kaçtı. Animasyonlu stil doğrulaması reduce'SUZ da koşulmalı. Nabız geri istenirse keyframe'i
+     terrakota kopyala (pillPulseTerra), globali değiştirme — parktaki kayıt dursun. */
   #fiyat .cmp-toggle{ color:#b8481f; }
   #fiyat .cmp-toggle:hover{ background:rgba(191,77,36,.08); }
   #fiyat .cmp .yes{ color:#b8481f; }
