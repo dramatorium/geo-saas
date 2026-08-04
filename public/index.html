@@ -3423,7 +3423,7 @@
       <!-- (aşağıdaki img: espresso lockup) -->
       <a class="brand" href="/" aria-label="Okami — ana sayfa"><img class="brand-logo" src="/img/logo-okami-inv.svg" alt="Okami" width="79" height="30"></a>
       <nav class="nav-links">
-        <a href="#ozellikler">Özellikler</a>
+        <!-- "Özellikler" bağlantısı kaldırıldı 08-04 (01-04 destesi landing'den çıktı; bölüm dönerse bağlantı da döner) -->
         <a href="#nasil">Nasıl çalışır</a>
         <!-- (Fiyatlandırma bağlantısı kaldırıldı 07-26: bölüm landing'den çıktı; ayrı /fiyatlandirma sayfası yapılırsa buraya geri gelir) -->
         <a href="/sss.html">SSS</a>
@@ -3796,59 +3796,27 @@
        yaptığımızı söylemeden "ayrıca şunlar da var" demek. Şimdi: döngü → ek teknik derinlik.
        ⚠️ Aradaki tarihsel yorum blokları (AKT2 gece perdesi + sekmeli demo notları) taşınmadı,
        yerlerinde kaldı — kaldırılan bölümlerin kayıtları, sıralamayla ilgileri yok. -->
-  <!-- ÖZELLİK BLOKLARI (Clay-tarzı alternatif pastel bloklar) -->
-  <section class="features" id="ozellikler">
-    <!-- ★ BÖLÜM BAŞLIĞI (.feat-head) KALDIRILDI — 07-27, kullanıcı "kaldır ya".
-         Kalkanlar: "TEK DÖNGÜ" eyebrow + <h2>Ölç · optimize et · kanıtla</h2> + altındaki paragraf.
-         Bölüm artık doğrudan 01·Ölç kartıyla açılıyor; kartların kendi başlıkları zaten anlatıyı taşıyor.
-         ⚠️ NE ETKİLENDİ: (a) başlık 07-19'da sticky desteye KATILMIŞTI ("kart bunun üzerine düşsün") —
-         artık deste yalnız 4 karttan oluşuyor, .fblock sticky offsetleri (40/64/88/112px) DEĞİŞMEDİ ve
-         nth-of-type sayımı bozulmadı (feat-head bir div'di, kartlar article). (b) başlığın 30vh'lik alt
-         payı da gitti → hero kanıt kartı ile ilk kart arası nefesi artık yalnız .features üst marjı
-         (clamp(72px,11vh,150px)) taşıyor. CSS (.feat-head/.feat-eyebrow + 820px media override) PARKTA,
-         guard'lı değil ama seçici eşleşmiyor — geri getirmek için bu markup'ı yapıştırmak yeter. -->
+  <!-- ★★ ÖZELLİK DESTESİ (01·Ölç → 04·Kanıtla) LANDING'DEN KALDIRILDI — 2026-08-04, kullanıcı:
+       "şu kartları kaldıralım"; kapsam AskUserQuestion ile teyit edildi: BÖLÜMÜN TAMAMI, metinler dahil
+       (diğer seçenekler yalnız görselleri kaldırmaktı). Kalkanlar: <section class="features" id="ozellikler">
+       + 4 sticky deste kartı (article.fblock fb-blue/fb-lav/fb-coral/fb-green), her biri .fb-copy
+       (fb-tag + h3 + p + fb-cta) ve .fb-art (.fb-stage: .fb-shot UI kesiti + .fb-obj kil obje).
+       ⚠️ NE ETKİLENDİ:
+       (a) Sayfadaki İKİ [data-scan] "Ücretsiz tara" butonu da bu bölümdeydi (01 ve 04 kartları) → artık 0 adet.
+           landing.js'teki querySelectorAll('[data-scan]').forEach boş listede sessiz no-op — kod PARKTA,
+           dokunulmadı. Tarama akışı hâlâ hero çubuğunda (#scanBar/#scanBarUrl/#scanBtn) yaşıyor.
+       (b) #ozellikler çapası öldü → "Özellikler" bağlantıları kaldırıldı: buradaki nav + footer VE
+           sss.html'in nav + footer'ı (4 yer). Çapa div'i bırakılmadı — bölüm dönerse bağlantılar da dönmeli.
+       (c) data-reveal sayısı 4 azaldı — scrolly.js jenerik querySelectorAll, sayıya bağımlılık yok.
+       (d) Görünür akış artık: Rakipler (.pvw-alt) → "Bunlar da var" (.ship). .features'ın
+           clamp(72px,11vh,150px) üst marjı da bölümle gitti — iki bölüm arası nefesi doğrulamadan geçme.
+       CSS TAMAMI PARKTA (deponun kalıbı: kural kalır, işaretleme gider): .features/.fblock/.fb-* aileleri,
+       @supports (animation-timeline: view()) derinlik efekti, 820px medya bloğu — guard'sız ama seçici
+       eşleşmiyor, düzenlemeyin. Görseller diskte referanssız: ui-olc/ui-optimize/ui-deploy/ui-kanit.webp +
+       obj-scan/obj-optimize/obj-deploy/obj-prove.webp. Markup git geçmişinde (bu commit'in ebeveyni) —
+       geri almak için yapıştırmak yeter; 07-27'de kaldırılan .feat-head başlığının kalkan kaydı da
+       markup'ın içindeydi, o da geçmişte. -->
 
-        <article class="fblock fb-blue" data-reveal>
-      <div class="fb-copy">
-        <span class="fb-tag">01 · Ölç</span>
-        <h3>6 AI motorunda <b>nerede alıntılandığını</b> gör</h3>
-        <p>İşletmen ChatGPT, Gemini, Perplexity ve Google AI'da anılıyor mu? Hangi promptlarda, rakibe göre neredesin — gerçek zamanlı ölç.</p>
-        <button type="button" class="fb-cta" data-scan>Ücretsiz tara <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-      </div>
-      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-olc.webp" alt="Motor performansı: 6 AI motorunda görünürlük yüzdeleri ve 30 günlük değişim" width="1400" height="748" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-scan.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
-    </article>
-
-    <article class="fblock fb-lav" data-reveal>
-      <div class="fb-copy">
-        <span class="fb-tag">02 · Optimize et</span>
-        <h3>AI'ın okuyacağı <b>yapısal sinyalleri</b> üret</h3>
-        <p>JSON-LD şeması, llms.txt, entity bağları, sitemap... Neyin eksik olduğunu bulur, kopyala-yapıştır varlıkları hazır veririz.</p>
-        <a class="fb-cta" href="#demo">Nasıl çalışır <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </div>
-      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-optimize.webp" alt="Yapısal sinyal kartı: JSON-LD enjekte edildi, llms.txt canlı, boost verdict VERIFIED" width="1400" height="786" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-optimize.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
-    </article>
-
-    <article class="fblock fb-coral" data-reveal>
-      <div class="fb-copy">
-        <span class="fb-tag">03 · Deploy et</span>
-        <h3>Düzeltmeleri <b>tek tıkla canlıya</b> al</h3>
-        <p>Rakiplerden farkımız: sadece ölçmüyoruz — yapısal varlıkları sitene deploy ediyoruz. Değişimi ilk günden panelinde yaşa.</p>
-        <a class="fb-cta" href="/register">Ücretsiz başla <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </div>
-      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-deploy.webp" alt="Canlı doğrulama: JSON-LD enjekte edildi, llms.txt 200 OK, GPTBot çekti" width="1400" height="288" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-deploy.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
-    </article>
-
-    <article class="fblock fb-green" data-reveal>
-      <div class="fb-copy">
-        <span class="fb-tag">04 · Kanıtla</span>
-        <h3><b>Before/after</b> ile kanıtla, iddia etme</h3>
-        <p>Skorun gün gün nasıl arttığını, atıf oranının değişimini doğrulanmış before/after ile göster. Ajanssan white-label raporla.</p>
-        <button class="fb-cta" type="button" data-scan>Ücretsiz tara <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><!-- 07-26: "Fiyatları gör → #fiyat" ölü kaldı (bölüm çıktı) → sayfanın birincil eylemi olan tarama modalına çevrildi (data-scan) -->
-      </div>
-      <div class="fb-art"><span class="fb-stage"><img class="fb-shot" src="/img/ui-kanit.webp" alt="Kanıtlanmış lift: önce %24, sonra %32, 5 motorda doğrulandı" width="1400" height="414" loading="lazy" decoding="async"><img class="fb-obj" src="/img/obj-prove.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></span></div>
-    </article>
-
-</section>
 
   <!-- AKT3 — ÜRÜN REVEAL: YUVA YİNE BOŞ. 07-27'de Portföy+Rakipler kesitiyle dolduruldu, AYNI GÜN kullanıcı
        "2. videoyu kaldır" dedi → kaldırıldı. Landing'de tek panel videosu kaldı: hero altındaki .hero-proof kartı.
@@ -4267,7 +4235,7 @@ POST <span class="s">/mcp</span>
       <div class="ft-top">
         <div class="ft-col">
           <h5>Ürün</h5>
-          <a href="#ozellikler">Özellikler</a>
+          <!-- "Özellikler" bağlantısı kaldırıldı 08-04 (deste bölümü çıktı) -->
           <a href="#nasil">Nasıl çalışır</a>
           <a href="/sss.html">SSS</a><!-- Fiyatlandırma bağlantısı kaldırıldı 07-26 (bölüm landing'den çıktı) -->
         </div>
