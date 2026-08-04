@@ -18,7 +18,7 @@ export function Competitors() {
   return (
     <section className="band">
       <div className="wrap grid12 items-start">
-        <div className="col-span-full lg:col-span-4">
+        <div className="col-span-full lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
           <Reveal>
             <SectionHead eyebrow="Rakip nerede kazanıyor?" title="Prompt prompt gör." />
             <RevealItem as="p">

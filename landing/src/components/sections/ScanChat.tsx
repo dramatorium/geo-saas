@@ -38,8 +38,8 @@ export function ScanChat() {
 
   return (
     <section className="band">
-      <div className="wrap grid12">
-        <div className="col-span-full md:col-span-6 lg:col-span-4">
+      <div className="wrap grid12 items-start">
+        <div className="col-span-full md:col-span-6 lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
           <Reveal>
             <SectionHead eyebrow="Rakipler ölçer." title="Biz düzeltip kanıtlarız." />
             <RevealItem as="p">

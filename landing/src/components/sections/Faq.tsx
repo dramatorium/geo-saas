@@ -34,7 +34,7 @@ export function Faq() {
   return (
     <section className="band bg-deep" id="sss">
       <div className="wrap grid12 items-start">
-        <div className="col-span-full lg:col-span-4">
+        <div className="col-span-full lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
           <Reveal>
             <SectionHead eyebrow="Sık sorulanlar." title="Kısa cevaplar." />
             <RevealItem>

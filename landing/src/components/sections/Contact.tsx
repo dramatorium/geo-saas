@@ -54,7 +54,7 @@ export function Contact() {
   return (
     <section className="band bg-deep" id="iletisim">
       <div className="wrap grid12 items-start">
-        <div className="col-span-full lg:col-span-5">
+        <div className="col-span-full lg:sticky lg:top-24 lg:col-span-5 lg:self-start">
           <Reveal>
             <SectionHead
               title="Konuşalım"
