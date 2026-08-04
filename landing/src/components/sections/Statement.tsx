@@ -4,10 +4,10 @@ import { useRef } from "react";
 import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 
 /**
- * TAM EKRAN SÖZ — fiyatlandırmadan hemen önce.
+ * TAM EKRAN SÖZ — hero'nun hemen altında.
  *
- * İşi: ürünün döngüsünü tek nefeste söylemek, böylece rakam geldiğinde
- * neyin parası olduğu belli olsun. Sayfanın geri kalanı sola dayalı editoryal;
+ * İşi: ürünün döngüsünü tek nefeste söylemek. Hero vaadi kurar, bu bölüm
+ * vaadin ADINI koyar, sonrasında ürün onu gösterir. Sayfanın geri kalanı sola dayalı editoryal;
  * burası bilerek ortalı ve tam ekran — ritim değişimi bölümlerin arasına
  * bir duraklama koyuyor.
  *

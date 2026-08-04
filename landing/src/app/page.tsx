@@ -12,10 +12,15 @@ import { Faq } from "@/components/sections/Faq";
 import { Contact } from "@/components/sections/Contact";
 import { Footer } from "@/components/sections/Footer";
 
-/* SIRA DEĞİŞTİ — denetim notu: eskisinde hero-proof · prf · pvw · ship arka arkaya
-   geliyordu; ziyaretçi kime hitap edildiğini öğrenmeden 3.225px ürün ekranı görüyordu.
-   `Audiences` (kimler) yukarı alındı: ürünün nasıl göründüğü → kime olduğu → nasıl işlediği.
-   Tonal bant `Pricing` ile başlıyor: "ürün ne yapar" yarısı bitti, "nasıl alınır" başladı. */
+/* SIRA — denetim notu: eskisinde hero-proof · prf · pvw · ship arka arkaya
+   geliyordu; ziyaretçi kime hitap edildiğini öğrenmeden 3.225px ürün ekranı
+   görüyordu. `Audiences` (kimler) yukarı alındı.
+
+   `Statement` (tam ekran söz) önce fiyatlandırmadan hemen önceydi; kullanıcı
+   "o kısım buradan sonrasına gelmeli" deyince HERO'NUN HEMEN ALTINA taşındı.
+   Akış şimdi: vaat (hero) → güven (logolar) → döngünün adı (Ölç·Düzelt·Kanıtla)
+   → ürünün kendisi. Tonal bant ikiye ayrıldı: burada bir kez, fiyattan
+   itibaren bir kez daha. */
 
 export default function Page() {
   return (
@@ -24,13 +29,13 @@ export default function Page() {
       <main id="main">
         <Hero />
         <TrustBand />
+        <Statement />
         <PanelProof />
         <Audiences />
         <ScanChat />
         <Competitors />
         <Capabilities />
         <Process />
-        <Statement />
         <Pricing />
         <Faq />
         <Contact />
