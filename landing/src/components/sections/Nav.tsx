@@ -33,7 +33,7 @@ export function Nav() {
       >
         {/* Nav içeriği içerik omurgasıyla AYNI kenara oturur — denetimde nav
             kendi genişliğinde yüzüyordu, logo hiçbir bölümün sol kenarıyla hizalı değildi. */}
-        <div className="wrap flex items-center gap-4 py-2">
+        <div className="wrap flex items-center gap-4 py-[7px]">
         {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
             İşaret ay rozeti (krem daire + koyu kurt), sahnedeki ayla aynı öğe. */}
         <a
@@ -47,7 +47,7 @@ export function Nav() {
             width={134}
             height={134}
             priority
-            className="size-7"
+            className="size-9"
           />
           <span className="font-head text-lead font-semibold tracking-[-0.02em] text-t1">
             Okami
@@ -59,7 +59,7 @@ export function Nav() {
             <a
               key={l.href}
               href={l.href}
-              className="rounded-lg px-3 py-2.5 text-[0.95rem] text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1"
+              className="rounded-lg px-[11px] py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1"
             >
               {l.label}
             </a>
@@ -69,11 +69,11 @@ export function Nav() {
         <div className="ml-auto flex items-center gap-2">
           <a
             href="/login"
-            className="hidden rounded-lg px-3 py-2.5 text-[0.95rem] text-t2 transition-colors duration-200 hover:text-t1 md:inline-flex"
+            className="hidden rounded-lg px-[11px] py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:text-t1 md:inline-flex"
           >
             Giriş yap
           </a>
-          <Button href="#iletisim" arrow className="hidden sm:inline-flex">
+          <Button href="#iletisim" arrow size="sm" className="hidden sm:inline-flex">
             Görüşme al
           </Button>
 

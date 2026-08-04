@@ -14,13 +14,17 @@ const base =
   "inline-flex items-center justify-center gap-2 rounded-full font-semibold leading-tight " +
   "cursor-pointer transition-colors duration-200 select-none";
 
+/* `sm` YALNIZ nav içindir: eski landing'in CTA ölçüsü (13,5px / 8px 16px / 39px).
+   min-h-11 (44px) bilerek YOK — 44px kuralı dokunmatik hedefler için; nav CTA'sı
+   masaüstünde imleçle kullanılıyor, mobilde zaten hamburger paneline düşüyor. */
 const sizes = {
+  sm: "px-4 py-[10px] text-[0.845rem] leading-[1.4]",
   md: "px-5 py-3 text-[0.95rem] min-h-11",
   lg: "px-6 py-3.5 text-base min-h-12",
 } as const;
 
 const variants: Record<Variant, string> = {
-  primary: "bg-ac-fill text-white hover:bg-ac-fill-dim",
+  primary: "bg-ac-fill text-white hover:bg-ac-dim",
   secondary: "bg-transparent text-t1 border border-line-3 hover:bg-raise",
   ghost: "bg-transparent text-ac hover:text-ac-dim px-1.5 py-1 min-h-0 font-semibold",
 };

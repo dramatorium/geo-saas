@@ -113,7 +113,7 @@ export function Hero() {
             whileHover={reduce ? undefined : { scale: 1.02 }}
             whileTap={reduce ? undefined : { scale: 0.97 }}
             transition={snap}
-            className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ac-fill px-6 font-semibold text-white transition-colors duration-200 hover:bg-ac-fill-dim"
+            className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ac-fill px-6 font-semibold text-white transition-colors duration-200 hover:bg-ac-dim"
           >
             Ücretsiz tara
             <ArrowRight className="size-[18px]" />

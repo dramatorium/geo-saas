@@ -215,7 +215,7 @@ export function Contact() {
               type="submit"
               disabled={state === "sending"}
               {...press}
-              className="mt-7 inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ac-fill px-6 font-semibold text-white transition-colors duration-200 hover:bg-ac-fill-dim disabled:cursor-wait disabled:opacity-70"
+              className="mt-7 inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ac-fill px-6 font-semibold text-white transition-colors duration-200 hover:bg-ac-dim disabled:cursor-wait disabled:opacity-70"
             >
               {state === "sending" ? "Gönderiliyor…" : "Gönder"}
               {state !== "sending" && <ArrowRight className="size-[18px]" />}

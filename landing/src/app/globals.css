@@ -87,7 +87,7 @@
 :root {
   --wrap: 1140px;
   --gutter: 24px;
-  --nav-h: 64px;
+  --nav-h: 53px;
   --prose: 39rem;            /* Linear'ın prose-max-width'i 624px; bizde 624 = 39rem */
 
   /* hareket — Linear'ın süreleri: hızlı .1 · normal .18 · geniş .25 */
