@@ -4149,8 +4149,15 @@ POST <span class="s">/mcp</span>
           </li>
         </ul>
 
-        <img class="ct-obj b1" src="/img/obj-clay-bubble-cut.webp" alt="" width="1100" height="821" loading="lazy" decoding="async">
-        <img class="ct-obj b2" src="/img/obj-clay-bubble-cut.webp" alt="" width="1100" height="821" loading="lazy" decoding="async">
+        <!-- ★ KİL BALONLAR KALDIRILDI — 2026-08-04, kullanıcı objeyi gösterip "bunları kaldır".
+             Kalkanlar: 2 × <img class="ct-obj b1/b2" src="/img/obj-clay-bubble-cut.webp"
+             alt="" width="1100" height="821" loading="lazy" decoding="async">. CSS (.ct-obj +
+             b1/b2 yüzde-konumları + ≤980px display:none — .cf-l'e göre konumlanır, satır ~1739)
+             PARKTA, seçici eşleşmiyor. Aynı görselin trust-band'deki YEŞİL filtreli CSS
+             background kullanımı (satır ~842) BİLEREK YERİNDE — kullanıcının gösterdiği
+             terrakota img'lerdi, yeşil balon ayrı karar. Görsel hâlâ o background'dan referanslı,
+             diskten silinemez. 08-04 üçlemesinin (deste → soru işaretleri → balonlar) son adımı:
+             sayfa saf tipografiye yürüyor. Markup git geçmişinde — yapıştırmak yeter. -->
       </div>
 
       <!-- novalidate: doğrulamayı JS + sunucu yapıyor. Tarayıcının kendi balonları Türkçe
