@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import Script from "next/script";
 import "./globals.css";
 
 /* Fontlar kendi sunucumuzdan (CSP script-src/font-src 'self' ile uyumlu).
@@ -94,6 +95,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+
+        {/* Google etiketi (Google Ads · AW-18344712328) — her sayfada bir kez.
+            ⚠️ Başlatma bloğu inline DEĞİL, /gtag-init.js: Express tarafındaki
+               CSP `script-src 'self'` inline script'i blokluyor. Landing cutover
+               olunca aynı politikanın arkasına geçeceği için baştan uyumlu yazıldı.
+            ⚠️ afterInteractive: sayfa etkileşime hazır olunca yüklenir, LCP'yi
+               geciktirmez. Google'ın "head'in hemen sonrası" tavsiyesinin
+               Next App Router'daki doğru karşılığı budur. */}
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=AW-18344712328"
+          strategy="afterInteractive"
+        />
+        <Script src="/gtag-init.js" strategy="afterInteractive" />
       </body>
     </html>
   );

@@ -2,6 +2,11 @@
 <!-- Okami landing (Prototip 1 tasarimi + scrollytelling kurgusu). CSP script-src 'self': govde -> landing.js + scrolly.js (defer), tema -> landing-theme.js (head). Inline <style>/style= korunur (style-src 'unsafe-inline'). -->
 <html lang="tr">
 <head>
+  <!-- Google etiketi (Google Ads · AW-18344712328) — <head> başında, sayfa başına TEK kez.
+       Başlatma bloğu /gtag-init.js'te: CSP script-src 'self' inline script'i blokluyor. -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18344712328"></script>
+  <script src="/gtag-init.js"></script>
+
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <!-- ═══ SEO / GEO katmanı ═══

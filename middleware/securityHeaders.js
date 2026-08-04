@@ -35,7 +35,20 @@ export const securityHeaders = helmet({
       // default-src BİLİNÇLİ tanımsız (img/connect/media kısıtsız kalsın → kırılma yok).
       // Symbol ile helmet'e "default-src'yi bilerek koymuyorum" denir.
       'default-src': helmet.contentSecurityPolicy.dangerouslyDisableDefaultSrc,
-      'script-src': ["'self'"],
+      /* Google Ads etiketi (AW-18344712328) için ÜÇ origin gerekiyor — ölçüldü,
+         tahmin değil: tarayıcı konsolu yalnız googletagmanager açıkken
+         "Refused to load googleads.g.doubleclick.net" verdi.
+           googletagmanager      → gtag/js yükleyicisi
+           googleads.g.doubleclick.net → dönüşüm / yeniden pazarlama script'i
+           www.googleadservices.com    → dönüşüm ölçümü (Ads'in ikinci yolu)
+         ⚠️ 'unsafe-inline' BİLEREK EKLENMEDİ. Google'ın verdiği inline başlatma
+            bloğu same-origin /gtag-init.js'e taşındı; politika katı kalıyor. */
+      'script-src': [
+        "'self'",
+        'https://www.googletagmanager.com',
+        'https://googleads.g.doubleclick.net',
+        'https://www.googleadservices.com',
+      ],
       'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       'font-src': ["'self'", 'https://fonts.gstatic.com'],
       'base-uri': ["'self'"],
