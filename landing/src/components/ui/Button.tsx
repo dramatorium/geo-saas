@@ -20,9 +20,9 @@ const sizes = {
 } as const;
 
 const variants: Record<Variant, string> = {
-  primary: "bg-ac text-white hover:bg-[#a94119]",
-  secondary: "bg-transparent text-ink border border-rule hover:bg-inset",
-  ghost: "bg-transparent text-ac-ink hover:text-[#8f3716] px-1.5 py-1 min-h-0 font-semibold",
+  primary: "bg-ac-fill text-white hover:bg-ac-fill-dim",
+  secondary: "bg-transparent text-t1 border border-line-3 hover:bg-raise",
+  ghost: "bg-transparent text-ac hover:text-ac-dim px-1.5 py-1 min-h-0 font-semibold",
 };
 
 type Props = {

@@ -27,22 +27,31 @@ export function Nav() {
   return (
     <header className="sticky top-0 z-50">
       <motion.div
-        animate={{ boxShadow: lifted ? "var(--shadow-md)" : "var(--shadow-sm)" }}
+        animate={{ borderBottomColor: lifted ? "#ffffff14" : "#ffffff00" }}
         transition={ease}
-        className="rounded-b-[26px] border border-t-0 border-line bg-card"
+        className="border-b bg-bg/80 backdrop-blur-xl"
       >
         {/* Nav içeriği içerik omurgasıyla AYNI kenara oturur — denetimde nav
             kendi genişliğinde yüzüyordu, logo hiçbir bölümün sol kenarıyla hizalı değildi. */}
         <div className="wrap flex items-center gap-4 py-2">
-        <a href="#" className="flex items-center rounded-md" aria-label="Okami — ana sayfa">
+        {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
+            İşaret ay rozeti (krem daire + koyu kurt), sahnedeki ayla aynı öğe. */}
+        <a
+          href="#"
+          className="flex items-center gap-2.5 rounded-md"
+          aria-label="Okami — ana sayfa"
+        >
           <Image
-            src="/img/logo-okami-inv.svg"
-            alt="Okami"
-            width={300}
-            height={115}
+            src="/img/logo-okami-mark-moon.svg"
+            alt=""
+            width={134}
+            height={134}
             priority
-            className="h-9 w-auto"
+            className="size-7"
           />
+          <span className="font-head text-lead font-semibold tracking-[-0.02em] text-t1">
+            Okami
+          </span>
         </a>
 
         <nav className="ml-2 hidden items-center gap-1 md:flex" aria-label="Ana menü">
@@ -50,7 +59,7 @@ export function Nav() {
             <a
               key={l.href}
               href={l.href}
-              className="rounded-lg px-3 py-2.5 text-[0.95rem] text-sub transition-colors duration-200 hover:bg-inset hover:text-ink"
+              className="rounded-lg px-3 py-2.5 text-[0.95rem] text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1"
             >
               {l.label}
             </a>
@@ -60,7 +69,7 @@ export function Nav() {
         <div className="ml-auto flex items-center gap-2">
           <a
             href="/login"
-            className="hidden rounded-lg px-3 py-2.5 text-[0.95rem] text-sub transition-colors duration-200 hover:text-ink md:inline-flex"
+            className="hidden rounded-lg px-3 py-2.5 text-[0.95rem] text-t2 transition-colors duration-200 hover:text-t1 md:inline-flex"
           >
             Giriş yap
           </a>
@@ -76,7 +85,7 @@ export function Nav() {
             aria-expanded={open}
             aria-controls="mobil-menu"
             aria-label={open ? "Menüyü kapat" : "Menüyü aç"}
-            className="grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-ink md:hidden"
+            className="grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-t1 md:hidden"
           >
             {open ? <Close /> : <Menu />}
           </motion.button>
@@ -92,7 +101,7 @@ export function Nav() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={ease}
-            className="overflow-hidden border-b border-line bg-card md:hidden"
+            className="overflow-hidden border-b border-line bg-panel md:hidden"
           >
             <nav className="wrap flex flex-col gap-1 py-4" aria-label="Mobil menü">
               {[...LINKS, { label: "Giriş yap", href: "/login" }].map((l) => (
@@ -100,7 +109,7 @@ export function Nav() {
                   key={l.href}
                   href={l.href}
                   onClick={() => setOpen(false)}
-                  className="rounded-xl px-3 py-3.5 text-lead text-ink transition-colors duration-200 hover:bg-inset"
+                  className="rounded-xl px-3 py-3.5 text-lead text-t1 transition-colors duration-200 hover:bg-raise"
                 >
                   {l.label}
                 </a>

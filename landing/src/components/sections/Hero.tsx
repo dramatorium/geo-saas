@@ -73,7 +73,7 @@ export function Hero() {
           initial={reduce ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reduce ? undefined : { ...spring, delay: 0.28 }}
-          className="mx-auto mt-10 max-w-[34rem] text-lead leading-relaxed text-sub"
+          className="mx-auto mt-10 max-w-[34rem] text-lead leading-relaxed text-t2"
         >
           AI cevaplarında markan anılıyor mu? Ücretsiz ölç, eksik yapısal sinyalleri gör.
         </motion.p>
@@ -84,12 +84,12 @@ export function Hero() {
           initial={reduce ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reduce ? undefined : { ...spring, delay: 0.36 }}
-          className="mx-auto mt-8 flex w-full max-w-xl flex-col gap-2 rounded-[26px] bg-card p-2 shadow-[var(--shadow-md)] sm:flex-row sm:items-center sm:rounded-full has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ac-ink"
+          className="mx-auto mt-8 flex w-full max-w-xl flex-col gap-2 rounded-[26px] bg-panel p-2 sm:flex-row sm:items-center sm:rounded-full has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ac"
         >
           {/* ikon + alan TEK SATIR — mobilde flex-col olunca büyüteç kendi satırına
               düşüp başıboş bir simge gibi duruyordu. */}
           <div className="flex flex-1 items-center gap-1 pl-4 sm:pl-5">
-            <span className="pointer-events-none shrink-0 text-faint" aria-hidden>
+            <span className="pointer-events-none shrink-0 text-t3" aria-hidden>
               <Search />
             </span>
             <label htmlFor="scan-url" className="sr-only">
@@ -105,7 +105,7 @@ export function Hero() {
               spellCheck={false}
               placeholder="Web sitesi veya marka adı girin"
               aria-describedby={err ? "scan-err" : undefined}
-              className="no-ring min-h-12 w-full bg-transparent px-3 text-body text-ink placeholder:text-faint/80 sm:px-2"
+              className="no-ring min-h-12 w-full bg-transparent px-3 text-body text-t1 placeholder:text-t3 sm:px-2"
             />
           </div>
           <motion.button
@@ -113,7 +113,7 @@ export function Hero() {
             whileHover={reduce ? undefined : { scale: 1.02 }}
             whileTap={reduce ? undefined : { scale: 0.97 }}
             transition={snap}
-            className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ac px-6 font-semibold text-white transition-colors duration-200 hover:bg-[#a94119]"
+            className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ac-fill px-6 font-semibold text-white transition-colors duration-200 hover:bg-ac-fill-dim"
           >
             Ücretsiz tara
             <ArrowRight className="size-[18px]" />
@@ -126,10 +126,10 @@ export function Hero() {
           </p>
         )}
 
-        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-sm text-sub">
+        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-sm text-t2">
           {["Kredi kartı gerekmez", "2 dakikada sonuç alın"].map((t) => (
             <li key={t} className="flex items-center gap-2">
-              <Check className="size-4 text-ac-ink" />
+              <Check className="size-4 text-ac" />
               {t}
             </li>
           ))}

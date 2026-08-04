@@ -56,14 +56,14 @@ export function Audiences() {
             <RevealItem key={r.title} className="grid12 border-t border-line py-8 first:border-t-0 md:py-10">
               <div className="col-span-full lg:col-span-5">
                 <h3>{r.title}</h3>
-                <p className="mt-3 max-w-prose text-sub">{r.body}</p>
+                <p className="mt-3 max-w-prose text-t2">{r.body}</p>
               </div>
               <div className="col-span-full lg:col-span-7">
                 <p className="lab">Elinize ne geçer</p>
                 <ul className="mt-4 flex flex-col gap-3.5">
                   {r.gets.map((g) => (
                     <li key={g} className="flex items-start gap-3">
-                      <Check className="mt-1 size-4 shrink-0 text-ac-ink" />
+                      <Check className="mt-1 size-4 shrink-0 text-ac" />
                       <span className="text-[0.95rem] leading-relaxed">{g}</span>
                     </li>
                   ))}

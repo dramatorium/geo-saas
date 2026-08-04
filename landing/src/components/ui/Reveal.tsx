@@ -72,7 +72,7 @@ export function SectionHead({
       </RevealItem>
       {lede && (
         <RevealItem as="p">
-          <span className="mt-4 block text-lead leading-relaxed text-sub measure-wide">{lede}</span>
+          <span className="mt-4 block text-lead leading-relaxed text-t2 measure-wide">{lede}</span>
         </RevealItem>
       )}
     </div>

@@ -32,7 +32,7 @@ export function Faq() {
   const [open, setOpen] = useState<number | null>(null);
 
   return (
-    <section className="band bg-inset" id="sss">
+    <section className="band bg-deep" id="sss">
       <div className="wrap grid12 items-start">
         <div className="col-span-full lg:col-span-4">
           <Reveal>
@@ -40,7 +40,7 @@ export function Faq() {
             <RevealItem>
               <a
                 href="/sss.html"
-                className="mt-6 inline-flex items-center gap-2 font-semibold text-ac-ink transition-colors duration-200 hover:text-[#8f3716]"
+                className="mt-6 inline-flex items-center gap-2 font-semibold text-ac transition-colors duration-200 hover:text-ac-dim"
               >
                 Tüm soruları gör
                 <ArrowRight className="size-[18px]" />
@@ -52,20 +52,20 @@ export function Faq() {
         <div className="col-span-full lg:col-span-8">
           <Reveal className="flex flex-col" stagger={0.05}>
             {QA.map((item, i) => (
-              <RevealItem key={item.q} className="border-b border-rule first:border-t first:border-rule">
+              <RevealItem key={item.q} className="border-b border-line-3 first:border-t first:border-line-3">
                 <h3>
                   <button
                     type="button"
                     onClick={() => setOpen(open === i ? null : i)}
                     aria-expanded={open === i}
                     aria-controls={`faq-a-${i}`}
-                    className="flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left text-h4 font-semibold transition-colors duration-200 hover:text-ac-ink"
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left text-h4 font-semibold transition-colors duration-200 hover:text-ac"
                   >
                     {item.q}
                     <motion.span
                       animate={{ rotate: open === i ? 180 : 0 }}
                       transition={ease}
-                      className="grid shrink-0 text-ac-ink"
+                      className="grid shrink-0 text-ac"
                     >
                       <ChevronDown />
                     </motion.span>
@@ -81,7 +81,7 @@ export function Faq() {
                       transition={ease}
                       className="overflow-hidden"
                     >
-                      <p className="max-w-prose pb-6 leading-relaxed text-sub">{item.a}</p>
+                      <p className="max-w-prose pb-6 leading-relaxed text-t2">{item.a}</p>
                     </motion.div>
                   )}
                 </AnimatePresence>

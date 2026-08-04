@@ -34,7 +34,7 @@ const COLS = [
 
 export function Footer() {
   return (
-    <footer className="border-t border-line bg-ground">
+    <footer className="border-t border-line bg-bg">
       <div className="wrap band">
         <div className="grid12">
           {COLS.map((c) => (
@@ -45,7 +45,7 @@ export function Footer() {
                   <li key={l.t}>
                     <a
                       href={l.h}
-                      className="inline-flex min-h-11 items-center text-sub transition-colors duration-200 hover:text-ink"
+                      className="inline-flex min-h-11 items-center text-t2 transition-colors duration-200 hover:text-t1"
                     >
                       {l.t}
                     </a>
@@ -69,16 +69,13 @@ export function Footer() {
         </div>
 
         <div className="mt-14 flex flex-col items-center justify-between gap-6 border-t border-line pt-8 sm:flex-row">
-          <Image
-            src="/img/logo-okami-inv.svg"
-            alt="Okami"
-            width={300}
-            height={115}
-            className="h-8 w-auto"
-          />
-          <p className="text-center text-sm text-sub">
-            <span className="font-semibold text-ink">Türkiye&rsquo;de doğdu</span>
-            <span className="mx-2 text-faint" aria-hidden>
+          <span className="flex items-center gap-2.5">
+            <Image src="/img/logo-okami-mark-moon.svg" alt="" width={134} height={134} className="size-6" />
+            <span className="font-head text-body font-semibold tracking-[-0.02em] text-t1">Okami</span>
+          </span>
+          <p className="text-center text-sm text-t2">
+            <span className="font-semibold text-t1">Türkiye&rsquo;de doğdu</span>
+            <span className="mx-2 text-t3" aria-hidden>
               ·
             </span>
             © {new Date().getFullYear()} Okami
@@ -88,7 +85,7 @@ export function Footer() {
               <a
                 href="https://x.com/okamigeo"
                 aria-label="Okami — X"
-                className="grid size-11 place-items-center rounded-xl border border-line text-sub transition-colors duration-200 hover:bg-inset hover:text-ink"
+                className="grid size-11 place-items-center rounded-xl border border-line text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1"
               >
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden>
                   <path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.22-6.82-5.96 6.82H1.66l7.73-8.84L1.25 2.25h6.83l4.71 6.23 5.45-6.23Zm-1.16 17.52h1.83L7.01 4.13H5.05l12.03 15.64Z" />
@@ -99,7 +96,7 @@ export function Footer() {
               <a
                 href="mailto:info@okamihub.com"
                 aria-label="Okami — e-posta"
-                className="grid size-11 place-items-center rounded-xl border border-line text-sub transition-colors duration-200 hover:bg-inset hover:text-ink"
+                className="grid size-11 place-items-center rounded-xl border border-line text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1"
               >
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <rect x="2" y="4" width="20" height="16" rx="2" />

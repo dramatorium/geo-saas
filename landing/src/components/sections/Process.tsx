@@ -63,10 +63,10 @@ export function Process() {
 
         <Reveal className="grid12 mt-12" stagger={0.07}>
           {STEPS.map((s) => (
-            <RevealItem key={s.n} className="col-span-full border-t-2 border-ink pt-5 sm:col-span-3 lg:col-span-3">
-              <span className="font-mono text-sm font-bold tracking-[0.08em] text-ac-ink">{s.n}</span>
+            <RevealItem key={s.n} className="col-span-full border-t-2 border-t1 pt-5 sm:col-span-3 lg:col-span-3">
+              <span className="font-mono text-sm font-bold tracking-[0.08em] text-ac">{s.n}</span>
               <h4 className="mt-2">{s.title}</h4>
-              <p className="mt-2.5 text-sm leading-relaxed text-sub">{s.body}</p>
+              <p className="mt-2.5 text-sm leading-relaxed text-t2">{s.body}</p>
               <p className="mt-3.5 text-sm font-semibold">{s.when}</p>
             </RevealItem>
           ))}
@@ -76,11 +76,11 @@ export function Process() {
           {SHAPES.map((s) => (
             <RevealItem key={s.title} className="col-span-full sm:col-span-3 lg:col-span-4">
               <h4 className="text-h4">{s.title}</h4>
-              <p className="mt-2.5 text-[0.95rem] leading-relaxed text-sub">{s.body}</p>
+              <p className="mt-2.5 text-[0.95rem] leading-relaxed text-t2">{s.body}</p>
             </RevealItem>
           ))}
           <RevealItem className="col-span-full">
-            <p className="mt-4 text-sub">
+            <p className="mt-4 text-t2">
               Rakamı görüşmede netleştiriyoruz — kapsamı bilmeden fiyat vermek ikimizi de yanıltır.
             </p>
           </RevealItem>

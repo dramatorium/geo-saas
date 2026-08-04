@@ -1,38 +1,44 @@
 @import "tailwindcss";
 
 /* ============================================================================
-   OKAMI — TEK TOKEN KATMANI
-   08-04 denetiminin ana bulgusu: eski landing'de :root'ta mor set (--ink:#160f22,
-   --ac:#9333ea, gölgeler rgba(40,12,55,…)) hâlâ canlıydı ve sıcak krem görünüm
-   onun ÜSTÜNE ikinci bir set olarak binmişti. Ölçüm sonucu: 3 farklı siyah,
-   6 farklı gövde grisi, krem sayfada mor gölge.
-   Burada tek katman var. İkinci bir palet YOK.
-   Kontrast oranları krem #f9f5ee üstünde WCAG 2.2 formülüyle ölçüldü.
+   OKAMI — GECE TOKEN KATMANI
+   Yapı linear.app'in sisteminden alındı (4 kademeli metin rampası, 3 kademeli
+   kenar rampası, saydam saç çizgisi, boyuta bağlı tracking, hafif başlık
+   ağırlıkları, easing kütüphanesi). DEĞERLER Okami'nin kendi renkleri —
+   Linear'ın indigo'su yerine terrakota, soğuk gri rampası yerine sıcak.
+   Kontrast oranları dört yüzeyin (sayfa/panel/raise/elev) hepsinde ölçüldü.
    ========================================================================= */
 
 @theme {
-  /* — zemin ve yüzey — */
-  --color-ground: #f9f5ee;   /* sayfa */
-  --color-card: #ffffff;     /* yükseltilmiş yüzey */
-  --color-inset: #f4ede3;    /* gömülü / tonal bant — eskiden soğuk #eef0f4'tü */
+  /* — yüzey rampası — */
+  --color-deep: #050506;     /* hero bloğu · en dip */
+  --color-bg: #09090b;       /* sayfa */
+  --color-panel: #101012;    /* kart */
+  --color-raise: #17171a;    /* yükselti · form alanı */
+  --color-elev: #1e1e22;     /* en üst katman · rozet */
 
-  /* — mürekkep — */
-  --color-ink: #241a12;      /* 15,69:1 ✓ */
-  --color-sub: #6b5b4c;      /*  5,99:1 ✓ */
-  /* #7d6a52 idi: krem üstünde 4,76 ✓ ama TONAL BANTTA (#f4ede3) 4,46 → AA altı.
-     Etiketler hem krem hem tonal bantta geçiyor; en koyu zemine göre seçildi. */
-  --color-faint: #786550;    /*  krem 5,12 · tonal bant 4,79 · beyaz 5,56 ✓ */
-  --color-line: #ece4da;     /* saç çizgisi */
-  --color-rule: #ddd2c4;     /* güçlü ayraç */
+  /* — metin rampası (Linear'ın 4 kademesi, sıcak tonlanmış) — */
+  --color-t1: #f7f7f5;       /* 18,55:1 · başlık ve ana metin */
+  --color-t2: #d4d0ca;       /* 12,96:1 · gövde */
+  --color-t3: #948f88;       /*  6,20:1 · ikincil, etiket */
+  --color-t4: #6b6762;       /*  3,54:1 · YALNIZ dekoratif — gövde metni DEĞİL */
 
-  /* — aksan — */
-  --color-ac: #bf4d24;       /* DOLGU. beyaz metinle 4,88:1 ✓ */
-  --color-ac-ink: #b8481f;   /* METİN. krem üstünde 4,85:1 ✓ — 18,66px altı için şart */
-  --color-ac-soft: #f7e9e1;
+  /* — kenar rampası — saydam, böylece her yüzeyde çalışır — */
+  --color-line: #ffffff0d;   /* saç çizgisi (%5) */
+  --color-line-2: #ffffff14; /* güçlü (%8) */
+  --color-line-3: #2a2a2f;   /* opak ayraç */
 
-  /* — durum — */
-  --color-pos: #2f6b46;
-  --color-neg: #a33224;
+  /* — aksan — tek renk, tek sıcak nokta — */
+  --color-ac: #e8794a;       /* METİN · 6,88:1 */
+  --color-ac-fill: #bf4d24;  /* DOLGU · beyaz metinle 4,88:1 */
+  --color-ac-dim: #d46a3c;
+  --color-ac-glow: #e8794a1f;
+
+  /* — durum · panelle aynı — */
+  --color-pos: #4ade80;
+  --color-neg: #ff6b6b;
+  --color-warn: #e0a13a;
+  --color-moon: #e8e4dc;     /* sahne vurgusu */
 
   /* — tipografi — */
   --font-display: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
@@ -40,17 +46,25 @@
   --font-sans: var(--font-pjs), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* — tip ölçeği · 1,25 oranlı tek merdiven — */
-  --text-label: 0.75rem;    /* 12 */
-  --text-sm: 0.875rem;      /* 14 */
-  --text-body: 1rem;        /* 16 — eskisi 15'ti */
-  --text-lead: 1.125rem;    /* 18 */
-  --text-h4: 1.25rem;       /* 20 */
-  --text-h3: 1.5rem;        /* 24 */
-  --text-h2: clamp(1.875rem, 3.4vw, 2.875rem);  /* 30 → 46 */
-  --text-h1: clamp(2.75rem, 6vw, 5.75rem);      /* 44 → 92 */
+  /* ağırlık — karanlıkta kalın harf ŞİŞER. Linear: medium 510 / semibold 590 / bold 680.
+     Bizim eski değerlerimiz 650–800'dü; kremde doğruydu, gecede değil. */
+  --font-weight-normal: 400;
+  --font-weight-medium: 510;
+  --font-weight-semibold: 590;
+  --font-weight-bold: 680;
 
-  /* — boşluk merdiveni — */
+  /* tip ölçeği */
+  --text-micro: 0.75rem;     /* 12 */
+  --text-mini: 0.8125rem;    /* 13 */
+  --text-sm: 0.875rem;       /* 14 */
+  --text-body: 1rem;         /* 16 */
+  --text-lead: 1.0625rem;    /* 17 */
+  --text-h4: 1.25rem;        /* 20 */
+  --text-h3: 1.5rem;         /* 24 */
+  --text-h2: clamp(1.875rem, 3.2vw, 2.75rem);   /* 30 → 44 */
+  --text-h1: clamp(2.5rem, 5.4vw, 4.75rem);     /* 40 → 76 */
+
+  /* boşluk merdiveni */
   --spacing-s1: 0.5rem;
   --spacing-s2: 1rem;
   --spacing-s3: 1.5rem;
@@ -60,26 +74,30 @@
   --spacing-s7: 6rem;
   --spacing-s8: 8rem;
 
-  /* — yarıçap — */
-  --radius-ctl: 12px;
-  --radius-card: 16px;
-  --radius-surface: 24px;
-
-  /* — gölge · SICAK. mor rgba(40,12,55) değil — */
-  --shadow-sm: 0 1px 2px rgba(64, 38, 20, 0.05), 0 5px 14px rgba(64, 38, 20, 0.06);
-  --shadow-md: 0 1px 2px rgba(64, 38, 20, 0.06), 0 12px 30px rgba(64, 38, 20, 0.09);
-  --shadow-lg: 0 1px 3px rgba(64, 38, 20, 0.07), 0 26px 56px rgba(64, 38, 20, 0.13);
+  /* yarıçap */
+  --radius-ctl: 8px;
+  --radius-card: 12px;
+  --radius-surface: 16px;
+  --radius-big: 24px;
 }
 
 /* ============================================================================
-   OMURGA — 1140 / 12 kolon / 24px gutter → kolon = 73px
-   Denetim: sayfada 6 farklı içerik genişliği (1200/1180/1140/1132/1103/820) ve
-   9 bölümde 9 ayrı ızgara vardı. Tek kapsayıcı, tek gutter.
+   OMURGA — 1140 / 12 kolon / 24px gutter. Renkten bağımsız, kremden taşındı.
    ========================================================================= */
 :root {
   --wrap: 1140px;
   --gutter: 24px;
-  --nav-h: 68px;
+  --nav-h: 64px;
+  --prose: 39rem;            /* Linear'ın prose-max-width'i 624px; bizde 624 = 39rem */
+
+  /* hareket — Linear'ın süreleri: hızlı .1 · normal .18 · geniş .25 */
+  --t-quick: 0.1s;
+  --t: 0.18s;
+  --t-slow: 0.25s;
+  --anim-amount: 32px;       /* reveal mesafesi (Linear 48px; bizde bölümler daha sık) */
+  --ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-in-out-quad: cubic-bezier(0.455, 0.03, 0.515, 0.955);
 }
 @media (min-width: 768px) {
   :root { --gutter: 32px; }
@@ -92,20 +110,14 @@
   padding-inline: var(--gutter);
 }
 
-/* 12 kolon — bölümler bu ızgaraya oturur, kendi ölçüsünü icat etmez */
 .grid12 {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 24px;
 }
-@media (max-width: 900px) {
-  .grid12 { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; }
-}
-@media (max-width: 560px) {
-  .grid12 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-}
+@media (max-width: 900px) { .grid12 { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; } }
+@media (max-width: 560px) { .grid12 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
 
-/* bölüm ritmi — tek değer, istisnasız */
 .band { padding-block: var(--spacing-s6); }
 @media (min-width: 768px) { .band { padding-block: var(--spacing-s7); } }
 
@@ -114,74 +126,96 @@ html {
   scroll-padding-top: calc(var(--nav-h) + 16px);
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
+  color-scheme: dark;
 }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 body {
-  background: var(--color-ground);
-  color: var(--color-ink);
-  font-family: var(--font-sans);          /* ← denetimde 80 element sistem fontuna düşüyordu */
+  background: var(--color-bg);
+  color: var(--color-t2);
+  font-family: var(--font-sans);
   font-size: var(--text-body);
   line-height: 1.6;
+  letter-spacing: -0.011em;          /* Linear gövdede de negatif tracking kullanıyor */
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* başlıklar — harf aralığı BOYUTA BAĞLI.
-   Eskisinde h1,h2,h3 hepsi -.03em idi: 92px'te doğru, 20px'te harfleri yapıştırıyordu. */
-h1, h2, h3, h4 { margin: 0; text-wrap: balance; font-family: var(--font-head); font-weight: 650; }
-h1 { font-family: var(--font-display); font-weight: 800; font-size: var(--text-h1); line-height: 1.02; letter-spacing: -0.035em; }
-h2 { font-size: var(--text-h2); line-height: 1.08; letter-spacing: -0.025em; }
-h3 { font-size: var(--text-h3); line-height: 1.25; letter-spacing: -0.018em; }
-h4 { font-size: var(--text-h4); line-height: 1.3; letter-spacing: -0.012em; }
-p { margin: 0; text-wrap: pretty; }
+/* Başlıklar — tracking BOYUTA BAĞLI: ≤24px'te -.012em, ≥32px'te -.022em.
+   Linear'ın title-1…title-6 merdiveninin kuralı bu. */
+h1, h2, h3, h4 {
+  margin: 0;
+  color: var(--color-t1);
+  text-wrap: balance;
+  font-family: var(--font-head);
+  font-weight: var(--font-weight-semibold);
+}
+/* ⚠️ AĞIRLIK: kremde h1 800 / h2 650 idi. Linear'ın karanlık sayfasında başlıklar
+   590, gövde 400 — çünkü koyu zeminde açık harf optik olarak KANAR ve kalın kesim
+   hamurlaşır. Ölçüm: linear 510, resend 400, railway 500, basedash 400.
+   Burada h1 590, alt başlıklar 510. */
+h1 {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--text-h1);
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+}
+h2 { font-weight: var(--font-weight-semibold); font-size: var(--text-h2); line-height: 1.1;  letter-spacing: -0.022em; }
+h3 { font-weight: var(--font-weight-medium);   font-size: var(--text-h3); line-height: 1.33; letter-spacing: -0.012em; }
+h4 { font-weight: var(--font-weight-medium);   font-size: var(--text-h4); line-height: 1.33; letter-spacing: -0.012em; }
+p  { margin: 0; text-wrap: pretty; }
 
-/* iki satırlı başlık motifi.
-   Denetim: gri ilk satır rgba(36,26,18,.30) → 1,91:1, büyük metin için gereken 3,0'ın altı.
-   .55 → 3,75:1 ✓ */
-.eyebrow-line { color: rgba(36, 26, 18, 0.55); display: block; }
+/* hero'nun imza kelimesi — italik serif. Krem sürümden taşındı. */
+.font-accent {
+  font-family: var(--font-garamond), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+
+/* iki satırlı başlık motifi — gecede gri satır t3 (6,20:1) */
+.eyebrow-line { color: var(--color-t3); display: block; font-weight: var(--font-weight-medium); }
 
 .lab {
   font-family: var(--font-mono);
-  font-size: var(--text-label);
-  letter-spacing: 0.14em;
+  font-size: var(--text-micro);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--color-faint);
+  color: var(--color-t3);
 }
 
-/* odak — denetimde 48 odaklanabilir öğeden yalnız 3'ünün halkası vardı,
-   hero arama alanında hiç yoktu (outline:none, yerine bir şey konmamış). */
+/* odak — Linear focus-ring-width 2px */
 :focus-visible {
-  outline: 2px solid var(--color-ac-ink);
+  outline: 2px solid var(--color-ac);
   outline-offset: 3px;
   border-radius: 4px;
 }
 .no-ring:focus-visible { outline: none; }
 
-::selection { background: var(--color-ink); color: var(--color-ground); }
+::selection { background: var(--color-ac-fill); color: #fff; }
+
+::-webkit-scrollbar { width: 12px; }
+::-webkit-scrollbar-thumb { background: #ffffff1a; border-radius: 99px; border: 4px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: #ffffff33; background-clip: content-box; }
 
 .skip {
   position: absolute; left: 12px; top: -60px; z-index: 100;
-  background: var(--color-ink); color: var(--color-ground);
+  background: var(--color-t1); color: var(--color-bg);
   padding: 10px 16px; border-radius: var(--radius-ctl); font-weight: 600;
-  transition: top 0.15s;
+  transition: top var(--t) var(--ease-out-quart);
 }
 .skip:focus { top: 12px; }
 
-/* hero'nun imza kelimesi */
-.font-accent {
-  font-family: var(--font-garamond), Georgia, serif;
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: -0.01em;
-}
-
-/* akıcı metin ölçüsü — 60–70 karakter */
-.measure { max-width: 40rem; }
-.measure-wide { max-width: 46rem; }
-
-/* yatay taşan içerik kendi kabında kayar, gövde asla yana kaymaz */
+.measure { max-width: var(--prose); }
 .scroll-x { overflow-x: auto; }
+
+/* Sahne bloğunun sayfa siyahına eriyişi — dikiş görünmesin diye.
+   Gece manzarası lacivert, sayfa nötr siyah; geçiş gradyanla kapanıyor. */
+.scene-fade::after {
+  content: "";
+  position: absolute; inset-inline: 0; bottom: 0; height: 34%;
+  background: linear-gradient(to bottom, transparent, var(--color-bg));
+  pointer-events: none;
+}

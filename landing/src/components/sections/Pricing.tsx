@@ -75,7 +75,7 @@ export function Pricing() {
   return (
     /* Tonal bant burada başlıyor: "ürün ne yapar" yarısı bitti, "nasıl alınır" başladı.
        Denetim: sayfa 9.300px boyunca tek tondaydı — hiç ritim değişimi yoktu. */
-    <section className="band bg-inset" id="fiyat">
+    <section className="band bg-deep" id="fiyat">
       <div className="wrap">
         <Reveal>
           <SectionHead
@@ -89,25 +89,25 @@ export function Pricing() {
             <RevealItem key={p.name} className="col-span-full sm:col-span-3 lg:col-span-4">
               <motion.div
                 {...lift}
-                className={`relative flex h-full flex-col rounded-[var(--radius-card)] bg-card p-7 ${
+                className={`relative flex h-full flex-col rounded-[var(--radius-card)] bg-panel p-7 ${
                   p.popular
-                    ? "border-2 border-ac shadow-[var(--shadow-md)]"
-                    : "border border-line shadow-[var(--shadow-sm)]"
+                    ? "border-2 border-ac-fill"
+                    : "border border-line"
                 }`}
               >
                 {p.popular && (
-                  <span className="absolute -top-3 left-7 rounded-full bg-ac px-3 py-1 font-mono text-[0.7rem] font-bold tracking-[0.1em] text-white uppercase">
+                  <span className="absolute -top-3 left-7 rounded-full bg-ac-fill px-3 py-1 font-mono text-[0.7rem] font-bold tracking-[0.1em] text-white uppercase">
                     Popüler
                   </span>
                 )}
                 <h3 className="text-h3">{p.name}</h3>
                 <p className="mt-3 flex items-baseline gap-1">
-                  <span className="font-display text-[2.6rem] leading-none font-extrabold tracking-tight">
+                  <span className="font-display text-[2.6rem] leading-none font-bold tracking-tight">
                     {p.price}
                   </span>
-                  {p.per && <span className="text-lead text-sub">{p.per}</span>}
+                  {p.per && <span className="text-lead text-t2">{p.per}</span>}
                 </p>
-                <p className="mt-3 min-h-[3.25rem] text-[0.95rem] leading-relaxed text-sub">
+                <p className="mt-3 min-h-[3.25rem] text-[0.95rem] leading-relaxed text-t2">
                   {p.tag}
                 </p>
 
@@ -119,13 +119,13 @@ export function Pricing() {
                 >
                   {p.cta.label}
                 </Button>
-                <p className="mt-3 text-center text-sm text-faint">{p.note}</p>
+                <p className="mt-3 text-center text-sm text-t3">{p.note}</p>
 
                 <p className="lab mt-7">İçerir</p>
                 <ul className="mt-4 flex flex-1 flex-col gap-3">
                   {p.features.map((f) => (
                     <li key={f} className="flex items-start gap-2.5">
-                      <Check className="mt-1 size-4 shrink-0 text-ac-ink" />
+                      <Check className="mt-1 size-4 shrink-0 text-ac" />
                       <span className="text-[0.95rem]">{f}</span>
                     </li>
                   ))}
@@ -141,7 +141,7 @@ export function Pricing() {
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-controls="ozellik-tablosu"
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-rule px-5 py-3 font-semibold text-ac-ink transition-colors duration-200 hover:bg-card"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line-3 px-5 py-3 font-semibold text-ac transition-colors duration-200 hover:bg-panel"
           >
             Detaylı özellikleri {open ? "gizle" : "göster"}
             <motion.span animate={{ rotate: open ? 180 : 0 }} transition={ease} className="grid">
@@ -160,7 +160,7 @@ export function Pricing() {
               transition={ease}
               className="overflow-hidden"
             >
-              <div className="scroll-x mt-8 rounded-[var(--radius-card)] border border-line bg-card">
+              <div className="scroll-x mt-8 rounded-[var(--radius-card)] border border-line bg-panel">
                 <table className="w-full min-w-[42rem] border-collapse text-[0.95rem]">
                   <thead>
                     <tr>
@@ -168,7 +168,7 @@ export function Pricing() {
                         <th
                           key={h}
                           scope="col"
-                          className={`border-b border-rule px-5 py-4 font-mono text-[0.7rem] font-medium tracking-[0.11em] text-faint uppercase ${
+                          className={`border-b border-line-3 px-5 py-4 font-mono text-[0.7rem] font-medium tracking-[0.11em] text-t3 uppercase ${
                             i === 0 ? "text-left" : "text-center"
                           }`}
                         >
@@ -190,12 +190,12 @@ export function Pricing() {
                           <td
                             key={i}
                             className={`border-b border-line px-5 py-3.5 text-center ${
-                              cell === "—" ? "text-faint" : ""
+                              cell === "—" ? "text-t3" : ""
                             }`}
                           >
                             {cell === "✓" ? (
                               <>
-                                <Check className="mx-auto size-4 text-ac-ink" />
+                                <Check className="mx-auto size-4 text-ac" />
                                 <span className="sr-only">var</span>
                               </>
                             ) : cell === "—" ? (

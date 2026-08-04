@@ -46,7 +46,7 @@ const CARDS = [
 
 function Code({ lines }: { lines: { t: string; c: string }[] }) {
   return (
-    <pre className="scroll-x mt-5 rounded-[var(--radius-ctl)] bg-ink px-4 py-4 font-mono text-sm leading-relaxed text-[#e8ddd0]">
+    <pre className="scroll-x mt-5 rounded-[var(--radius-ctl)] border border-line bg-deep px-4 py-4 font-mono text-sm leading-relaxed text-t2">
       <code>
         {lines.map((l, i) => (
           <div
@@ -87,28 +87,28 @@ export function Capabilities() {
             <RevealItem key={c.title} className={`col-span-full ${c.span}`}>
               <motion.article
                 {...lift}
-                className="flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-card p-6 shadow-[var(--shadow-sm)] transition-shadow duration-200 hover:shadow-[var(--shadow-md)] sm:p-7"
+                className="flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-panel p-6 sm:p-7"
               >
                 <h3>{c.title}</h3>
-                <p className="mt-3 max-w-prose text-sub">{c.body}</p>
+                <p className="mt-3 max-w-prose text-t2">{c.body}</p>
 
                 {c.chain && (
                   <>
                     <ul className="mt-5 flex flex-wrap items-center gap-2">
                       {c.chain.map((s, i) => (
                         <li key={s} className="flex items-center gap-2">
-                          <span className="rounded-full border border-line bg-inset px-3 py-1.5 text-sm font-medium">
+                          <span className="rounded-full border border-line bg-raise px-3 py-1.5 text-sm font-medium">
                             {s}
                           </span>
                           {i < c.chain!.length - 1 && (
-                            <span className="text-faint" aria-hidden>
+                            <span className="text-t3" aria-hidden>
                               →
                             </span>
                           )}
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-4 font-mono text-sm text-faint">{c.meta}</p>
+                    <p className="mt-4 font-mono text-sm text-t3">{c.meta}</p>
                   </>
                 )}
 

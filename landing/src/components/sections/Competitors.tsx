@@ -22,7 +22,7 @@ export function Competitors() {
           <Reveal>
             <SectionHead eyebrow="Rakip nerede kazanıyor?" title="Prompt prompt gör." />
             <RevealItem as="p">
-              <span className="mt-5 block text-lead leading-relaxed text-sub">
+              <span className="mt-5 block text-lead leading-relaxed text-t2">
                 Her hedef sorguda kim önde — pazar payı, sıra farkı ve seni geçtiği promptlar,
                 hangi motorda olduğuyla birlikte.
               </span>
@@ -31,7 +31,7 @@ export function Competitors() {
               <p className="lab mt-8">Panelde</p>
               <ul className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
                 {PANEL_ITEMS.map((t) => (
-                  <li key={t} className="border-b border-line pb-3 text-[0.95rem] text-ink">
+                  <li key={t} className="border-b border-line pb-3 text-[0.95rem] text-t1">
                     {t}
                   </li>
                 ))}
@@ -43,7 +43,7 @@ export function Competitors() {
         <div className="col-span-full lg:col-span-8">
           <Reveal>
             <RevealItem>
-              <div className="overflow-hidden rounded-[var(--radius-surface)] border border-line bg-card shadow-[var(--shadow-lg)]">
+              <div className="overflow-hidden rounded-[var(--radius-surface)] border border-line bg-panel border border-line-2">
                 <Image
                   src="/img/panel-rakip-live.webp"
                   alt="Okami paneli — Rakipler ekranı: rakip görünürlüğü, pazar payı (SoV) ve seni geçtiği promptlar tablosu"

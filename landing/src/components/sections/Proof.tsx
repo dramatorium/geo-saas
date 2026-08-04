@@ -20,7 +20,7 @@ export function TrustBand() {
     <Reveal className="wrap flex flex-col items-center gap-5 pb-4">
       <RevealItem as="p">
         {/* .ht-cap eskiden rgba(36,26,18,.52) → 3,43:1, AA altıydı. Artık --color-sub (5,99:1). */}
-        <span className="text-sm font-medium text-sub">Lokal markalar Okami&rsquo;ye güveniyor.</span>
+        <span className="text-sm font-medium text-t2">Lokal markalar Okami&rsquo;ye güveniyor.</span>
       </RevealItem>
       <RevealItem>
         <ul className="flex flex-wrap items-center justify-center gap-x-12 gap-y-6">
@@ -31,7 +31,7 @@ export function TrustBand() {
                 alt={l.alt}
                 width={l.w}
                 height={l.h}
-                className="w-auto opacity-70"
+                className="w-auto opacity-45 brightness-0 invert transition-opacity duration-200 hover:opacity-70"
                 style={{ height: l.h1 }}
               />
             </li>
@@ -72,7 +72,7 @@ export function PanelProof() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={ease}
-          className="overflow-hidden rounded-[var(--radius-surface)] border border-line bg-card shadow-[var(--shadow-lg)]"
+          className="overflow-hidden rounded-[var(--radius-surface)] border border-line bg-panel border border-line-2"
         >
           <video
             ref={ref}
@@ -97,7 +97,7 @@ export function PanelProof() {
           <RevealItem>
             <ul className="flex flex-wrap items-center gap-x-7 gap-y-3">
               {ENGINES.map((e) => (
-                <li key={e} className="text-[0.95rem] font-medium text-sub">
+                <li key={e} className="text-[0.95rem] font-medium text-t2">
                   {e}
                 </li>
               ))}
@@ -106,7 +106,7 @@ export function PanelProof() {
           <RevealItem>
             <a
               href="#nasil"
-              className="inline-flex items-center gap-2 font-semibold text-ac-ink transition-colors duration-200 hover:text-[#8f3716]"
+              className="inline-flex items-center gap-2 font-semibold text-ac transition-colors duration-200 hover:text-ac-dim"
             >
               Nasıl çalışır?
               <ArrowRight className="size-[18px]" />

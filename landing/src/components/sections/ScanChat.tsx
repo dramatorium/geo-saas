@@ -43,7 +43,7 @@ export function ScanChat() {
           <Reveal>
             <SectionHead eyebrow="Rakipler ölçer." title="Biz düzeltip kanıtlarız." />
             <RevealItem as="p">
-              <span className="mt-5 block text-lead leading-relaxed text-sub">
+              <span className="mt-5 block text-lead leading-relaxed text-t2">
                 Sorguyu sor, hangi motorda anıldığını gör, eksik yapısal sinyali aynı yerden
                 yayına al.
               </span>
@@ -52,9 +52,9 @@ export function ScanChat() {
         </div>
 
         <div className="col-span-full md:col-span-6 lg:col-span-8" ref={ref}>
-          <div className="overflow-hidden rounded-[var(--radius-surface)] border border-line bg-card shadow-[var(--shadow-md)]">
+          <div className="overflow-hidden rounded-[var(--radius-surface)] border border-line bg-panel">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
-              <span className="text-sm font-medium text-sub">Hızlı tarama</span>
+              <span className="text-sm font-medium text-t2">Hızlı tarama</span>
               <span className="lab">demo</span>
             </div>
 
@@ -62,7 +62,7 @@ export function ScanChat() {
               {/* 1 — kullanıcı */}
               <motion.p
                 {...msg(0)}
-                className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-ink px-4 py-3 text-[0.95rem] leading-relaxed text-ground"
+                className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-elev border border-line-2 px-4 py-3 text-[0.95rem] leading-relaxed text-t1"
               >
                 &ldquo;en iyi yapı market İstanbul&rdquo; — bu sorguda görünüyor muyum?
               </motion.p>
@@ -70,13 +70,13 @@ export function ScanChat() {
               {/* 2 — Okami */}
               <motion.div {...msg(1)} className="flex max-w-[92%] items-start gap-3">
                 <Image
-                  src="/img/logo-okami-mark-inv.svg"
+                  src="/img/logo-okami-mark-moon.svg"
                   alt=""
                   width={150}
                   height={150}
                   className="mt-1 size-6 shrink-0"
                 />
-                <div className="rounded-2xl rounded-tl-md bg-inset px-4 py-3">
+                <div className="rounded-2xl rounded-tl-md bg-raise px-4 py-3">
                   <p className="text-[0.95rem] leading-relaxed">
                     6 motordan <strong className="font-semibold">2&rsquo;sinde</strong> anılıyorsun.
                   </p>
@@ -86,12 +86,12 @@ export function ScanChat() {
                         key={e.name}
                         className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm ${
                           e.hit
-                            ? "border-transparent bg-card font-medium text-ink"
-                            : "border-line bg-transparent text-faint"
+                            ? "border-line-2 bg-elev font-medium text-t1"
+                            : "border-line bg-transparent text-t3"
                         }`}
                       >
                         <span
-                          className={`size-1.5 rounded-full ${e.hit ? "bg-pos" : "bg-rule"}`}
+                          className={`size-1.5 rounded-full ${e.hit ? "bg-pos" : "bg-line-3"}`}
                           aria-hidden
                         />
                         {e.name}
@@ -105,7 +105,7 @@ export function ScanChat() {
               {/* 3 — kullanıcı */}
               <motion.p
                 {...msg(2)}
-                className="ml-auto w-fit rounded-2xl rounded-br-md bg-ink px-4 py-3 text-[0.95rem] text-ground"
+                className="ml-auto w-fit rounded-2xl rounded-br-md bg-elev border border-line-2 px-4 py-3 text-[0.95rem] text-t1"
               >
                 Neden?
               </motion.p>
@@ -113,13 +113,13 @@ export function ScanChat() {
               {/* 4 — Okami + eylem */}
               <motion.div {...msg(3)} className="flex max-w-[92%] items-start gap-3">
                 <Image
-                  src="/img/logo-okami-mark-inv.svg"
+                  src="/img/logo-okami-mark-moon.svg"
                   alt=""
                   width={150}
                   height={150}
                   className="mt-1 size-6 shrink-0"
                 />
-                <div className="rounded-2xl rounded-tl-md bg-inset px-4 py-3">
+                <div className="rounded-2xl rounded-tl-md bg-raise px-4 py-3">
                   <p className="text-[0.95rem] leading-relaxed">
                     Hizmet sayfanda <strong className="font-semibold">FAQPage şeması</strong> yok ve{" "}
                     <strong className="font-semibold">llms.txt</strong> kapsam satırı eksik —
