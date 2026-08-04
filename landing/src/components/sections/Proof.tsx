@@ -59,28 +59,36 @@ export function PanelProof() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
 
-  /* Scroll'a bağlı yerleşme: panel görüş alanına girerken hafifçe küçük ve
-     aşağıda başlar, bölüm ortalanırken tam boyuna oturur. Otonom değil —
-     kaydırdıkça ilerler, durursan durur (07-12 kuralı: scrub reduce'ta YAŞAR).
-     Sadece transform animate ediliyor; layout hiç hesaplanmıyor. */
+  /* Scroll'a bağlı DOĞRULMA: panel görüş alanına 3B'de hafif eğik, küçük ve
+     aşağıda girer; bölüm ortalanırken düzleşip tam boyuna oturur.
+     İlk deneme yalnız scale+y idi (0,94 → 1) — fark edilmeyecek kadar inceydi.
+     rotateX eklendi, hareket artık okunuyor ama hâlâ tek bir jest.
+
+     Otonom değil: kaydırdıkça ilerler, durursan durur (07-12 kuralı — scrub
+     reduce-motion'da YAŞAR, o yüzden reduce'ta da açık bırakıldı).
+     Yalnız transform animate ediliyor; layout hiç hesaplanmıyor. Bitiş karesi
+     rotateX:0 / scale:1 olduğu için görsel son hâlinde tam keskin. */
   const { scrollYProgress } = useScroll({
     target: wrapRef,
     offset: ["start end", "center center"],
   });
-  const scale = useTransform(scrollYProgress, [0, 1], [0.94, 1]);
-  const y = useTransform(scrollYProgress, [0, 1], [48, 0]);
+  const rotateX = useTransform(scrollYProgress, [0, 1], [11, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], [0.9, 1]);
+  const y = useTransform(scrollYProgress, [0, 1], [72, 0]);
+  const opacity = useTransform(scrollYProgress, [0, 0.35], [0.55, 1]);
 
   return (
     <section className="band" aria-label="Panelden görünüm">
       <div className="wrap" ref={wrapRef}>
-        <div className="relative">
+        {/* perspektif KAPTA durmalı; animate edilen öğenin kendisinde olursa
+            rotateX düz bir ölçekleme gibi görünür, derinlik oluşmaz. */}
+        <div className="relative [perspective:1800px]">
           {/* ⚠️ KENARLIK YOK: `border-line-2` (beyaz %8) 24px'lik köşelerde açık bir
-              yay bırakıyordu — kullanıcı "şu beyazlığı düzelt" dedi. Ekran görüntüsünün
-              KENDİ köşeleri temiz (ölçüldü: rgb(9,13,20)); beyazlık kaptan geliyordu.
-              Görselin zemini sayfa zeminine çok yakın olduğu için kenarlıksız da
-              sınır okunuyor — Linear/Railway'in ürün görselini sayfaya akıtma kalıbı. */}
+              yay bırakıyordu. Ekran görüntüsünün KENDİ köşeleri temiz (rgb(9,13,20));
+              beyazlık kaptan geliyordu. Görselin zemini sayfa zeminine çok yakın
+              olduğu için kenarlıksız da sınır okunuyor. */}
           <motion.div
-            style={reduce ? undefined : { scale, y }}
+            style={reduce ? undefined : { rotateX, scale, y, opacity, transformOrigin: "50% 100%" }}
             className="overflow-hidden rounded-[var(--radius-big)] bg-panel will-change-transform"
           >
             <Image
