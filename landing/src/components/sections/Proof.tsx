@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import Image from "next/image";
-import { motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { ArrowRight } from "@/components/ui/Icons";
 import { ENGINES } from "@/components/ui/EngineLogos";
@@ -59,16 +59,29 @@ export function PanelProof() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
 
+  /* Scroll'a bağlı yerleşme: panel görüş alanına girerken hafifçe küçük ve
+     aşağıda başlar, bölüm ortalanırken tam boyuna oturur. Otonom değil —
+     kaydırdıkça ilerler, durursan durur (07-12 kuralı: scrub reduce'ta YAŞAR).
+     Sadece transform animate ediliyor; layout hiç hesaplanmıyor. */
+  const { scrollYProgress } = useScroll({
+    target: wrapRef,
+    offset: ["start end", "center center"],
+  });
+  const scale = useTransform(scrollYProgress, [0, 1], [0.94, 1]);
+  const y = useTransform(scrollYProgress, [0, 1], [48, 0]);
+
   return (
     <section className="band" aria-label="Panelden görünüm">
       <div className="wrap" ref={wrapRef}>
         <div className="relative">
+          {/* ⚠️ KENARLIK YOK: `border-line-2` (beyaz %8) 24px'lik köşelerde açık bir
+              yay bırakıyordu — kullanıcı "şu beyazlığı düzelt" dedi. Ekran görüntüsünün
+              KENDİ köşeleri temiz (ölçüldü: rgb(9,13,20)); beyazlık kaptan geliyordu.
+              Görselin zemini sayfa zeminine çok yakın olduğu için kenarlıksız da
+              sınır okunuyor — Linear/Railway'in ürün görselini sayfaya akıtma kalıbı. */}
           <motion.div
-            initial={reduce ? false : { opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={ease}
-            className="overflow-hidden rounded-[var(--radius-big)] border border-line-2 bg-panel"
+            style={reduce ? undefined : { scale, y }}
+            className="overflow-hidden rounded-[var(--radius-big)] bg-panel will-change-transform"
           >
             <Image
               src="/img/panel-overview-dark.webp"
@@ -80,7 +93,6 @@ export function PanelProof() {
               className="block h-auto w-full"
             />
           </motion.div>
-
         </div>
 
         {/* BÜYÜTÜLMÜŞ DETAY — panelin ÜSTÜNE değil, ALTINA.
@@ -94,7 +106,7 @@ export function PanelProof() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.3 }}
             transition={ease}
-            className="col-span-full overflow-hidden rounded-[var(--radius-card)] border border-line-2 bg-panel sm:col-span-3 lg:col-span-5"
+            className="col-span-full overflow-hidden rounded-[var(--radius-card)] bg-panel sm:col-span-3 lg:col-span-5"
           >
             <Image
               src="/img/card-skor-dark.webp"

@@ -43,7 +43,7 @@ export function Competitors() {
         <div className="col-span-full lg:col-span-8">
           <Reveal>
             <RevealItem>
-              <div className="overflow-hidden rounded-[var(--radius-surface)] border border-line bg-panel border border-line-2">
+              <div className="overflow-hidden rounded-[var(--radius-surface)] bg-panel">
                 <Image
                   src="/img/panel-rakip-dark.webp"
                   alt="Okami paneli — Rakipler ekranı: rakip görünürlüğü, pazar payı (SoV) ve seni geçtiği promptlar tablosu"
