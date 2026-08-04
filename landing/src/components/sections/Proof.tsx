@@ -84,7 +84,7 @@ export function PanelProof() {
             className="overflow-hidden rounded-[var(--radius-big)] bg-panel will-change-transform"
           >
             <Image
-              src="/img/panel-overview-dark.webp"
+              src="/img/panel-overview-dark-v2.webp"
               alt="Okami paneli — Genel Bakış ekranı: taranan prompt sayısı, aylık atıf, rakip açığı, görünürlük skoru ve öncelikli aksiyonlar"
               width={1600}
               height={1100}
