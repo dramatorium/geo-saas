@@ -15,7 +15,12 @@ import { motion, useScroll, useTransform, useReducedMotion } from "motion/react"
  * alttaki cümle ise SSS'teki cevabın birebir aynısı ("Uydurma sonuç üretiyor
  * musunuz?"). Yeni bir iddia eklenmedi.
  *
- * ⚠️ HAREKET scroll'a bağlı, otonom değil: kaydırdıkça kelimeler sırayla
+ * ⚠️ ZEMİN sayfa rengiyle AYNI (bg), tonal bant DEĞİL. Önce bg-deep + yuvarlak
+ *    üst köşe denendi: karanlık sayfada sayfadan daha koyu bir şerit boşluk gibi
+ *    okunuyordu ("şu siyahlık olmamalı"). Aynı tonda olunca hero temiz bir
+ *    silinme ile örtülüyor; kart kenarı görünmüyor, gerek de yok.
+ *
+ * ⚠️ HAREKET scroll.a bağlı, otonom değil: kaydırdıkça kelimeler sırayla
  * aydınlanır, durursan durur. 07-12 kuralına göre reduce-motion'da YAŞAR —
  * o yüzden kelimeler hiçbir anda görünmez olmuyor, yalnız t3 → t1 arası
  * renk değiştiriyor. Okunurluk her karede korunuyor.
@@ -35,7 +40,7 @@ export function Statement() {
   return (
     <section
       ref={ref}
-      className="flex min-h-[100svh] items-center rounded-t-[34px] bg-deep py-16"
+      className="flex min-h-[100svh] items-center bg-bg py-16"
       aria-label="Okami'nin çalışma döngüsü"
     >
       <div className="wrap w-full">
