@@ -2,11 +2,10 @@
 
 import { useRef } from "react";
 import Image from "next/image";
-import { motion, useInView, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { ArrowRight } from "@/components/ui/Icons";
 import { ease } from "@/lib/motion";
-import { useEffect } from "react";
 
 /* İzni teyit edilmiş İKİ gerçek logo. Uydurma marka eklenmiyor —
    "Lokal markalar" ifadesi de bilerek: iki logoyla "dünyanın önde gelenleri" yalan olurdu. */
@@ -45,52 +44,83 @@ export function TrustBand() {
 const ENGINES = ["ChatGPT", "Gemini", "Perplexity", "Claude", "Grok", "Copilot"];
 
 /**
- * Panel kanıtı — arketip C (tam taşma).
- * ⚠️ Video reduce-motion'da HİÇ oynamaz; poster karesi kalır (07-12 kararı).
- *    Otonom döngü tam da reduce'un kıstığı şey. Duraklat kontrolü de eklendi
- *    (WCAG 2.2.2: 5sn'den uzun otomatik hareket için mekanizma şart) —
- *    denetimde bu yoktu.
+ * Panel kanıtı — ürün kahraman (Linear/Railway kalıbı).
+ *
+ * ÖNCESİ: 12sn AÇIK temalı döngü videosu. İki sorunu vardı — (1) karanlık sayfada
+ * beyaz bir slab gibi duruyordu, (2) panelin metni ~9px'ti, yani ürünün ana kanıtı
+ * okunamıyordu.
+ * ŞİMDİ: gerçek panelden `data-theme="dark"` ile çekilmiş ekran + üstüne BÜYÜTÜLMÜŞ
+ * tek kart. Bütünü de görüyorsun, bir detayı da gerçekten okuyabiliyorsun.
+ * ⚠️ Görseller uydurma değil: prototype-panel-demo.html'in kendi ekranları,
+ *    karanlık temada 1600×1100'de çekildi (scripts yok, tek seferlik yakalama).
+ * ⚠️ panel-demo.webm/mp4 hâlâ diskte — açık temalı. Karanlık kurgu çekilirse
+ *    buraya video geri gelebilir; şimdilik durağan kare daha okunur.
  */
 export function PanelProof() {
-  const ref = useRef<HTMLVideoElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const inView = useInView(wrapRef, { amount: 0.25 });
   const reduce = useReducedMotion();
-
-  useEffect(() => {
-    const v = ref.current;
-    if (!v || reduce) return;
-    if (inView) v.play().catch(() => {});
-    else v.pause();
-  }, [inView, reduce]);
 
   return (
     <section className="band" aria-label="Panelden görünüm">
       <div className="wrap" ref={wrapRef}>
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={ease}
-          className="overflow-hidden rounded-[var(--radius-surface)] border border-line bg-panel border border-line-2"
-        >
-          <video
-            ref={ref}
-            loop
-            muted
-            playsInline
-            preload="none"
-            poster="/img/panel-demo-poster.webp"
-            tabIndex={-1}
-            aria-hidden
-            className="block w-full"
+        <div className="relative">
+          <motion.div
+            initial={reduce ? false : { opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={ease}
+            className="overflow-hidden rounded-[var(--radius-big)] border border-line-2 bg-panel"
           >
-            <source src="/img/panel-demo.webm" type="video/webm" />
-            <source src="/img/panel-demo.mp4" type="video/mp4" />
-          </video>
-        </motion.div>
+            <Image
+              src="/img/panel-overview-dark.webp"
+              alt="Okami paneli — Genel Bakış ekranı: taranan prompt sayısı, aylık atıf, rakip açığı, görünürlük skoru ve öncelikli aksiyonlar"
+              width={1600}
+              height={1100}
+              sizes="(max-width: 1200px) 100vw, 1140px"
+              priority
+              className="block h-auto w-full"
+            />
+          </motion.div>
 
-        <Reveal className="mt-10 flex flex-col gap-5 border-t border-line pt-8 md:flex-row md:items-center md:justify-between">
+        </div>
+
+        {/* BÜYÜTÜLMÜŞ DETAY — panelin ÜSTÜNE değil, ALTINA.
+            Üstüne konduğunda iki sorun çıkıyordu: (1) grafiği örtüyordu,
+            (2) aynı kart panelin sağ üstünde küçük hâliyle zaten görünüyor,
+            üst üste binince hata gibi okunuyordu. Şimdi kendi satırında,
+            yanında ne olduğunu söyleyen metinle — dekor değil içerik. */}
+        <div className="grid12 mt-12 items-center">
+          <motion.div
+            initial={reduce ? false : { opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={ease}
+            className="col-span-full overflow-hidden rounded-[var(--radius-card)] border border-line-2 bg-panel sm:col-span-3 lg:col-span-5"
+          >
+            <Image
+              src="/img/card-skor-dark.webp"
+              alt="Görünürlük skoru kartı — bu dönem %32, sektör hedefi %45, geçen dönem %28"
+              width={1010}
+              height={476}
+              sizes="(max-width: 640px) 100vw, 460px"
+              className="block h-auto w-full"
+            />
+          </motion.div>
+
+          <Reveal className="col-span-full sm:col-span-3 lg:col-span-6 lg:col-start-7">
+            <RevealItem>
+              <p className="lab">Tek sayı, üç referans</p>
+            </RevealItem>
+            <RevealItem as="p">
+              <span className="mt-4 block text-lead leading-relaxed text-t2">
+                Görünürlük skoru tek başına bir şey söylemez. Panelde her zaman üç
+                referansla birlikte durur: bu dönem, sektör hedefi, geçen dönem.
+              </span>
+            </RevealItem>
+          </Reveal>
+        </div>
+
+        <Reveal className="mt-16 flex flex-col gap-5 border-t border-line pt-8 md:flex-row md:items-center md:justify-between">
           <RevealItem>
             <p className="lab">6 AI motorunda alıntılanmanı ölçüyoruz</p>
           </RevealItem>

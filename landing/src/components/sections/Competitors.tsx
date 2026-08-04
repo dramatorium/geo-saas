@@ -45,10 +45,10 @@ export function Competitors() {
             <RevealItem>
               <div className="overflow-hidden rounded-[var(--radius-surface)] border border-line bg-panel border border-line-2">
                 <Image
-                  src="/img/panel-rakip-live.webp"
+                  src="/img/panel-rakip-dark.webp"
                   alt="Okami paneli — Rakipler ekranı: rakip görünürlüğü, pazar payı (SoV) ve seni geçtiği promptlar tablosu"
-                  width={2000}
-                  height={1550}
+                  width={1600}
+                  height={1100}
                   sizes="(max-width: 1024px) 100vw, 752px"
                   className="block h-auto w-full"
                 />
