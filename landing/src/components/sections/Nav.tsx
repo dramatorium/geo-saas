@@ -25,15 +25,17 @@ export function Nav() {
   useMotionValueEvent(scrollY, "change", (y) => setLifted(y > 12));
 
   return (
-    <header className="sticky top-0 z-50">
+    <header className="sticky top-0 z-50 pt-1.5">
+      {/* ORTALANMIŞ YÜZEN HAP — eski landing'in kalıbı (ölçüldü: 621px, radius 22,
+          üstten 6px, dolgu 6px 6px 6px 14px). Tam genişlik bar denenmişti; kullanıcı
+          "böyle uzun olmasın" dedi. Genişlik içeriğe göre (w-fit), dar ekranda
+          gutter kadar pay bırakıp kısalıyor. */}
       <motion.div
-        animate={{ backgroundColor: lifted ? "rgba(23,23,26,0.97)" : "rgba(23,23,26,0.92)" }}
+        animate={{ backgroundColor: lifted ? "rgba(23,23,26,0.97)" : "rgba(23,23,26,0.9)" }}
         transition={ease}
-        className="border-b border-line-2 bg-raise/92 backdrop-blur-xl"
+        className="mx-auto w-[calc(100%-var(--gutter)*2)] rounded-[22px] md:w-fit border border-line-2 bg-raise/90 backdrop-blur-xl"
       >
-        {/* Nav içeriği içerik omurgasıyla AYNI kenara oturur — denetimde nav
-            kendi genişliğinde yüzüyordu, logo hiçbir bölümün sol kenarıyla hizalı değildi. */}
-        <div className="wrap flex items-center gap-4 py-[7px]">
+        <div className="flex items-center gap-4 py-1.5 pr-1.5 pl-3.5">
         {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
             İşaret ay rozeti (krem daire + koyu kurt), sahnedeki ayla aynı öğe. */}
         <a
@@ -101,9 +103,9 @@ export function Nav() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={ease}
-            className="overflow-hidden border-b border-line bg-panel md:hidden"
+            className="mx-auto mt-1.5 w-[calc(100%-var(--gutter)*2)] overflow-hidden rounded-[22px] border border-line-2 bg-raise/95 backdrop-blur-xl md:hidden"
           >
-            <nav className="wrap flex flex-col gap-1 py-4" aria-label="Mobil menü">
+            <nav className="flex flex-col gap-1 p-3" aria-label="Mobil menü">
               {[...LINKS, { label: "Giriş yap", href: "/login" }].map((l) => (
                 <a
                   key={l.href}

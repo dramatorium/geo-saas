@@ -10,8 +10,11 @@ import { ArrowRight } from "./Icons";
 
 type Variant = "primary" | "secondary" | "ghost";
 
+/* TEK BUTON STİLİ — beyaz dolgu, koyu metin, yuvarlatılmış dikdörtgen (referans:
+   Linear'ın "Sign up" butonu). Terrakota dolgu kaldırıldı; aksan artık yalnız
+   metin, tik ve rozetlerde yaşıyor. Hiyerarşi renkle değil KONUMLA kuruluyor. */
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full font-semibold leading-tight " +
+  "inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold leading-tight " +
   "cursor-pointer transition-colors duration-200 select-none";
 
 /* `sm` YALNIZ nav içindir: eski landing'in CTA ölçüsü (13,5px / 8px 16px / 39px).
@@ -24,8 +27,8 @@ const sizes = {
 } as const;
 
 const variants: Record<Variant, string> = {
-  primary: "bg-ac-fill text-white hover:bg-ac-dim",
-  secondary: "bg-transparent text-t1 border border-line-3 hover:bg-raise",
+  primary: "bg-t1 text-bg hover:bg-white",
+  secondary: "bg-t1 text-bg hover:bg-white",
   ghost: "bg-transparent text-ac hover:text-ac-dim px-1.5 py-1 min-h-0 font-semibold",
 };
 

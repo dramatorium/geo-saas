@@ -84,7 +84,7 @@ export function Hero() {
           initial={reduce ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reduce ? undefined : { ...spring, delay: 0.36 }}
-          className="mx-auto mt-8 flex w-full max-w-xl flex-col gap-2 rounded-[26px] bg-panel p-2 sm:flex-row sm:items-center sm:rounded-full has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ac"
+          className="mx-auto mt-8 flex w-full max-w-xl flex-col gap-2 rounded-[14px] border border-line bg-panel p-2 sm:flex-row sm:items-center has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ac"
         >
           {/* ikon + alan TEK SATIR — mobilde flex-col olunca büyüteç kendi satırına
               düşüp başıboş bir simge gibi duruyordu. */}
@@ -113,7 +113,7 @@ export function Hero() {
             whileHover={reduce ? undefined : { scale: 1.02 }}
             whileTap={reduce ? undefined : { scale: 0.97 }}
             transition={snap}
-            className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ac-fill px-6 font-semibold text-white transition-colors duration-200 hover:bg-ac-dim"
+            className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-t1 px-6 font-semibold text-bg transition-colors duration-200 hover:bg-white"
           >
             Ücretsiz tara
             <ArrowRight className="size-[18px]" />

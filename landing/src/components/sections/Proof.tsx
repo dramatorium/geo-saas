@@ -5,6 +5,7 @@ import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { ArrowRight } from "@/components/ui/Icons";
+import { ENGINES } from "@/components/ui/EngineLogos";
 import { ease } from "@/lib/motion";
 
 /* İzni teyit edilmiş İKİ gerçek logo. Uydurma marka eklenmiyor —
@@ -40,8 +41,6 @@ export function TrustBand() {
     </Reveal>
   );
 }
-
-const ENGINES = ["ChatGPT", "Gemini", "Perplexity", "Claude", "Grok", "Copilot"];
 
 /**
  * Panel kanıtı — ürün kahraman (Linear/Railway kalıbı).
@@ -127,8 +126,12 @@ export function PanelProof() {
           <RevealItem>
             <ul className="flex flex-wrap items-center gap-x-7 gap-y-3">
               {ENGINES.map((e) => (
-                <li key={e} className="text-[0.95rem] font-medium text-t2">
-                  {e}
+                <li
+                  key={e.name}
+                  className="inline-flex items-center gap-2 text-[0.95rem] font-medium text-t2 transition-colors duration-200 hover:text-t1"
+                >
+                  <span className="grid size-[22px] place-items-center">{e.icon}</span>
+                  {e.name}
                 </li>
               ))}
             </ul>
