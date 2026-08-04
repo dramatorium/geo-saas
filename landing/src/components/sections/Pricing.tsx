@@ -141,7 +141,7 @@ export function Pricing() {
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-controls="ozellik-tablosu"
-            className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] bg-t1 px-5 py-3 font-semibold text-bg transition-colors duration-200 hover:bg-white"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] bg-white bg-gradient-to-b from-white to-[#e6e4df] px-5 py-3 font-semibold text-bg shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_1px_2px_rgba(0,0,0,.4)] transition-[background] duration-200 hover:to-white"
           >
             Detaylı özellikleri {open ? "gizle" : "göster"}
             <motion.span animate={{ rotate: open ? 180 : 0 }} transition={ease} className="grid">

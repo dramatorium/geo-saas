@@ -14,8 +14,8 @@ type Variant = "primary" | "secondary" | "ghost";
    Linear'ın "Sign up" butonu). Terrakota dolgu kaldırıldı; aksan artık yalnız
    metin, tik ve rozetlerde yaşıyor. Hiyerarşi renkle değil KONUMLA kuruluyor. */
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold leading-tight " +
-  "cursor-pointer transition-colors duration-200 select-none";
+  "group inline-flex items-center justify-center gap-1.5 rounded-[10px] font-semibold leading-tight " +
+  "cursor-pointer transition-[background,box-shadow] duration-200 select-none";
 
 /* `sm` YALNIZ nav içindir. Eski landing 39px idi; kullanıcı "küçült" deyince
    ~32pxe indi. Bar 53pxte kalsın diye hapın dikey dolgusu 6 → 11px çıkarıldı.
@@ -27,10 +27,20 @@ const sizes = {
   lg: "px-6 py-3.5 text-base min-h-12",
 } as const;
 
+/* Beyaz butona DERİNLİK: karanlık zeminde düz beyaz bir dikdörtgen kâğıt gibi
+   duruyor. Çok hafif dikey gradyan (üst aydınlık → alt bir tık kısık) yüzeyi
+   ışık almış gibi gösteriyor; hover'da düz beyaza çıkıp "yanıyor".
+   ⚠️ Gölge değil gradyan: koyu zeminde drop-shadow zaten görünmüyor. */
 const variants: Record<Variant, string> = {
-  primary: "bg-t1 text-bg hover:bg-white",
-  secondary: "bg-t1 text-bg hover:bg-white",
-  ghost: "bg-transparent text-ac hover:text-ac-dim px-1.5 py-1 min-h-0 font-semibold",
+  primary:
+    "bg-white bg-gradient-to-b from-white to-[#e6e4df] text-bg " +
+    "shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_1px_2px_rgba(0,0,0,.4)] " +
+    "hover:from-white hover:to-white",
+  secondary:
+    "bg-white bg-gradient-to-b from-white to-[#e6e4df] text-bg " +
+    "shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_1px_2px_rgba(0,0,0,.4)] " +
+    "hover:from-white hover:to-white",
+  ghost: "bg-transparent text-ac hover:text-ac-dim px-1.5 py-1 min-h-0 font-semibold shadow-none",
 };
 
 type Props = {
@@ -61,7 +71,9 @@ export function Button({
   const inner = (
     <>
       {children}
-      {arrow && <ArrowRight className="size-[18px] shrink-0" />}
+      {arrow && (
+        <ArrowRight className="size-[18px] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
+      )}
     </>
   );
 
