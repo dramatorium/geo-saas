@@ -6,6 +6,7 @@ import { ScanChat } from "@/components/sections/ScanChat";
 import { Competitors } from "@/components/sections/Competitors";
 import { Capabilities } from "@/components/sections/Capabilities";
 import { Process } from "@/components/sections/Process";
+import { Statement } from "@/components/sections/Statement";
 import { Pricing } from "@/components/sections/Pricing";
 import { Faq } from "@/components/sections/Faq";
 import { Contact } from "@/components/sections/Contact";
@@ -29,6 +30,7 @@ export default function Page() {
         <Competitors />
         <Capabilities />
         <Process />
+        <Statement />
         <Pricing />
         <Faq />
         <Contact />
