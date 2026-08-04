@@ -6,6 +6,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { ArrowRight } from "@/components/ui/Icons";
 import { ENGINES } from "@/components/ui/EngineLogos";
+import { LivePanel } from "@/components/sections/LivePanel";
 import { ease } from "@/lib/motion";
 
 /* İzni teyit edilmiş İKİ gerçek logo. Uydurma marka eklenmiyor —
@@ -89,55 +90,27 @@ export function PanelProof() {
               olduğu için kenarlıksız da sınır okunuyor. */}
           <motion.div
             style={reduce ? undefined : { rotateX, scale, y, opacity, transformOrigin: "50% 100%" }}
-            className="overflow-hidden rounded-[var(--radius-big)] bg-panel will-change-transform"
+            className="will-change-transform"
           >
-            <Image
-              src="/img/panel-overview-dark-v2.webp"
-              alt="Okami paneli — Genel Bakış ekranı: taranan prompt sayısı, aylık atıf, rakip açığı, görünürlük skoru ve öncelikli aksiyonlar"
-              width={1600}
-              height={1100}
-              sizes="(max-width: 1200px) 100vw, 1140px"
-              priority
-              className="block h-auto w-full"
-            />
+            <LivePanel />
           </motion.div>
         </div>
 
-        {/* BÜYÜTÜLMÜŞ DETAY — panelin ÜSTÜNE değil, ALTINA.
-            Üstüne konduğunda iki sorun çıkıyordu: (1) grafiği örtüyordu,
-            (2) aynı kart panelin sağ üstünde küçük hâliyle zaten görünüyor,
-            üst üste binince hata gibi okunuyordu. Şimdi kendi satırında,
-            yanında ne olduğunu söyleyen metinle — dekor değil içerik. */}
-        <div className="grid12 mt-12 items-center">
-          <motion.div
-            initial={reduce ? false : { opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={ease}
-            className="col-span-full overflow-hidden rounded-[var(--radius-card)] bg-panel sm:col-span-3 lg:col-span-5"
-          >
-            <Image
-              src="/img/card-skor-dark.webp"
-              alt="Görünürlük skoru kartı — bu dönem %32, sektör hedefi %45, geçen dönem %28"
-              width={1010}
-              height={476}
-              sizes="(max-width: 640px) 100vw, 460px"
-              className="block h-auto w-full"
-            />
-          </motion.div>
-
-          <Reveal className="col-span-full sm:col-span-3 lg:col-span-6 lg:col-start-7">
-            <RevealItem>
-              <p className="lab">Tek sayı, üç referans</p>
-            </RevealItem>
-            <RevealItem as="p">
-              <span className="mt-4 block text-lead leading-relaxed text-t2">
-                Görünürlük skoru tek başına bir şey söylemez. Panelde her zaman üç
-                referansla birlikte durur: bu dönem, sektör hedefi, geçen dönem.
-              </span>
-            </RevealItem>
-          </Reveal>
-        </div>
+        {/* Canlı panel skor halkasını ZATEN okunur boyutta gösteriyor; buradaki
+            büyütülmüş statik kart artık aynı şeyin ikinci kopyasıydı. Kart çıktı,
+            açıklama satırı kaldı — sayının neden tek başına bir şey söylemediğini
+            anlatıyor. */}
+        <Reveal className="grid12 mt-10">
+          <RevealItem className="col-span-full lg:col-span-4">
+            <p className="lab">Tek sayı, üç referans</p>
+          </RevealItem>
+          <RevealItem as="p" className="col-span-full lg:col-span-7 lg:col-start-6">
+            <span className="block text-lead leading-relaxed text-t2">
+              Görünürlük skoru tek başına bir şey söylemez. Panelde her zaman üç
+              referansla birlikte durur: bu dönem, sektör hedefi, geçen dönem.
+            </span>
+          </RevealItem>
+        </Reveal>
 
         <Reveal className="mt-16 flex flex-col gap-5 border-t border-line pt-8 md:flex-row md:items-center md:justify-between">
           <RevealItem>
