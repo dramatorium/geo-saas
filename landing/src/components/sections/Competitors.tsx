@@ -8,10 +8,16 @@ import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
 /**
  * RAKİPLER — panel kendi kendine geziyor.
  *
- * Bölüm görüş alanına girince dört madde SIRAYLA ve TEK SEFER otomatik ilerler;
- * panel her maddede o kartın üstüne kayıp yakınlaşır. Kaydırmaya gerek yok.
- * Maddeler ayrıca birer düğme — istediğine tıklayıp oraya atlayabilirsin
- * (otomatik oynatma o an durur).
+ * Bölüm görüş alanına girince dört madde SIRAYLA ilerler ve DÖNGÜ HÂLİNDE devam
+ * eder; panel her maddede o kartın üstüne kayıp yakınlaşır. Kaydırmaya gerek yok.
+ * Tur bitince (04) bir SOĞUMA süresi bekler, sonra 01'den başlar.
+ *
+ * Üç şey döngüyü keser:
+ *   · bölüm görüş alanından çıkarsa   → duraklar (görünmeyen şey oynamasın)
+ *   · imleç MADDE LİSTESİNİN üstüne gelirse → duraklar (okurken kart altından
+     değişmesin). ⚠️ Önce tüm <section>'a bağlıydı; bölüm tam genişlikte olduğu
+     için imleç sayfanın herhangi bir yerindeyken bile duraklatıyordu.
+ *   · bir maddeye tıklanırsa          → tamamen durur, kontrol kullanıcıya geçer
  *
  * ⚠️ REDUCE-MOTION'DA DA ÇALIŞIR — kullanıcının kararı: "herkeste çalışmalı".
  *    Kapatmak yerine YUMUŞATILDI: içerik yine ilerliyor (dört madde sırayla
@@ -65,24 +71,31 @@ const ITEMS = [
   },
 ];
 
-const DWELL = 1900; // ms — bir maddede kalma süresi
+const DWELL = 1900;     // ms — bir maddede kalma süresi
+const COOLDOWN = 4800;  // ms — tur bittikten sonra baştan başlamadan önceki bekleme
 
 export function Competitors() {
   const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.35 });
+  /* once:false — bölüm ekrandan çıkınca döngü duraklasın. Sonsuz döngüde
+     görünmeyen bir şeyi döndürmek hem gereksiz iş hem pil. */
+  const inView = useInView(ref, { amount: 0.35 });
   const reduce = useReducedMotion();
   const [active, setActive] = useState(0);
-  const [stopped, setStopped] = useState(false);
+  const [stopped, setStopped] = useState(false);   // tıklandı → kontrol kullanıcıda
+  const [hover, setHover] = useState(false);       // imleç üstünde → duraklat
 
   /* Otomatik oynatma HERKESTE açık; reduce yalnız geçişin biçimini değiştiriyor. */
-  const autoplay = inView && !stopped;
+  const playing = inView && !stopped && !hover;
+  const last = active >= ITEMS.length - 1;
 
   useEffect(() => {
-    if (!autoplay) return;
-    if (active >= ITEMS.length - 1) return; // tek sefer: sonda durur
-    const t = setTimeout(() => setActive((i) => i + 1), DWELL);
+    if (!playing) return;
+    const t = setTimeout(
+      () => setActive((i) => (i >= ITEMS.length - 1 ? 0 : i + 1)),
+      last ? COOLDOWN : DWELL,
+    );
     return () => clearTimeout(t);
-  }, [autoplay, active]);
+  }, [playing, active, last]);
 
   return (
     <section className="band" ref={ref}>
@@ -102,7 +115,11 @@ export function Competitors() {
           <div className="col-span-full lg:col-span-5">
             <p className="lab">Panelde</p>
 
-            <ol className="mt-5 flex flex-col">
+            <ol
+              className="mt-5 flex flex-col"
+              onMouseEnter={() => setHover(true)}
+              onMouseLeave={() => setHover(false)}
+            >
               {ITEMS.map((item, i) => {
                 const on = active === i;
                 return (
@@ -185,7 +202,7 @@ export function Competitors() {
                     initial={{ width: 0 }}
                     animate={{ width: i < active ? "100%" : i === active ? "100%" : 0 }}
                     transition={{
-                      duration: i === active && autoplay ? DWELL / 1000 : 0.35,
+                      duration: i === active && playing ? DWELL / 1000 : 0.35,
                       ease: "linear",
                     }}
                   />

@@ -27,9 +27,22 @@ export default function Page() {
     <>
       <Nav />
       <main id="main">
-        <Hero />
-        <TrustBand />
-        <Statement />
+        {/* STICKY CARD FLOW — hero yerinde sabitlenir, söz bölümü ÜSTÜNE kayar.
+            Kurulum: ortak bir `relative` kap; hero `sticky top-0 z-0`, üstüne
+            gelen bölüm `relative z-10` ve OPAK zeminli (bg-deep) — saydam olursa
+            hero'nun üstünden okunur.
+            ⚠️ Kap şart: sticky, en yakın kaydırma atasının SONUNA kadar yapışır.
+               Kap olmasaydı hero sayfanın tamamı boyunca ekranda kalırdı. */}
+        <div className="relative">
+          <div className="sticky top-0 z-0">
+            <Hero />
+            <TrustBand />
+          </div>
+          <div className="relative z-10">
+            <Statement />
+          </div>
+        </div>
+
         <PanelProof />
         <Audiences />
         <ScanChat />

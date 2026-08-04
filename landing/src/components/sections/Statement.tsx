@@ -35,7 +35,7 @@ export function Statement() {
   return (
     <section
       ref={ref}
-      className="flex min-h-[100svh] items-center bg-deep py-16"
+      className="flex min-h-[100svh] items-center rounded-t-[34px] bg-deep py-16"
       aria-label="Okami'nin çalışma döngüsü"
     >
       <div className="wrap w-full">
