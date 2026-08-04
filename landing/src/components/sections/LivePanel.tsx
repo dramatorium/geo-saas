@@ -161,7 +161,7 @@ export function LivePanel() {
         ))}
         <span className="ml-auto flex items-center gap-2">
           <span className="hidden h-6 w-32 rounded-md bg-white/[0.05] md:block" />
-          <span className="grid size-6 place-items-center rounded-full bg-pos/80 text-[10px] font-bold text-black">
+          <span className="grid size-6 place-items-center rounded-full bg-pos text-[10px] font-bold text-black">
             DH
           </span>
         </span>
