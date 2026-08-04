@@ -17,11 +17,12 @@ const base =
   "inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold leading-tight " +
   "cursor-pointer transition-colors duration-200 select-none";
 
-/* `sm` YALNIZ nav içindir: eski landing'in CTA ölçüsü (13,5px / 8px 16px / 39px).
-   min-h-11 (44px) bilerek YOK — 44px kuralı dokunmatik hedefler için; nav CTA'sı
-   masaüstünde imleçle kullanılıyor, mobilde zaten hamburger paneline düşüyor. */
+/* `sm` YALNIZ nav içindir. Eski landing 39px idi; kullanıcı "küçült" deyince
+   ~32pxe indi. Bar 53pxte kalsın diye hapın dikey dolgusu 6 → 11px çıkarıldı.
+   min-h-11 (44px) bilerek YOK — 44px kuralı dokunmatik hedefler için; nav CTA.sı
+   masaüstünde imleçle kullanılıyor, mobilde hamburger paneline düşüyor (orada tam boy). */
 const sizes = {
-  sm: "px-4 py-[10px] text-[0.845rem] leading-[1.4]",
+  sm: "px-3.5 py-[6px] text-[0.8rem] leading-[1.45]",
   md: "px-5 py-3 text-[0.95rem] min-h-11",
   lg: "px-6 py-3.5 text-base min-h-12",
 } as const;

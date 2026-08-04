@@ -35,7 +35,7 @@ export function Nav() {
         transition={ease}
         className="mx-auto w-[calc(100%-var(--gutter)*2)] rounded-[22px] md:w-fit border border-line-2 bg-raise/90 backdrop-blur-xl"
       >
-        <div className="flex items-center gap-4 py-1.5 pr-1.5 pl-3.5">
+        <div className="flex items-center gap-4 py-[7px] pr-2 pl-3.5">
         {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
             İşaret ay rozeti (krem daire + koyu kurt), sahnedeki ayla aynı öğe. */}
         <a
