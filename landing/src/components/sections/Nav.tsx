@@ -27,9 +27,9 @@ export function Nav() {
   return (
     <header className="sticky top-0 z-50">
       <motion.div
-        animate={{ borderBottomColor: lifted ? "#ffffff14" : "#ffffff00" }}
+        animate={{ backgroundColor: lifted ? "rgba(23,23,26,0.97)" : "rgba(23,23,26,0.92)" }}
         transition={ease}
-        className="border-b bg-bg/80 backdrop-blur-xl"
+        className="border-b border-line-2 bg-raise/92 backdrop-blur-xl"
       >
         {/* Nav içeriği içerik omurgasıyla AYNI kenara oturur — denetimde nav
             kendi genişliğinde yüzüyordu, logo hiçbir bölümün sol kenarıyla hizalı değildi. */}
@@ -38,7 +38,7 @@ export function Nav() {
             İşaret ay rozeti (krem daire + koyu kurt), sahnedeki ayla aynı öğe. */}
         <a
           href="#"
-          className="flex items-center gap-2.5 rounded-md"
+          className="flex items-center gap-2 rounded-md"
           aria-label="Okami — ana sayfa"
         >
           <Image
@@ -47,9 +47,9 @@ export function Nav() {
             width={134}
             height={134}
             priority
-            className="size-9"
+            className="size-[30px]"
           />
-          <span className="font-head text-lead font-semibold tracking-[-0.02em] text-t1">
+          <span className="font-head text-[15px] font-semibold tracking-[-0.025em] text-t1">
             Okami
           </span>
         </a>
