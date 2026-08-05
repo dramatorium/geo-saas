@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Image from "next/image";
+import { HeroFon } from "@/components/sections/HeroFon";
 import { motion } from "motion/react";
 import { useReducedMotion } from "motion/react";
 import { Search, ArrowRight, Check } from "@/components/ui/Icons";
@@ -51,10 +51,10 @@ export function Hero() {
           ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje
              vardı; kullanıcı "daha profesyonel" diye kaldırttı, sonra teleskop
              ve yıldızlar da gitti. Buraya bir daha obje/mascot/manzara koyma.
-             AY KORONASI seçildi ve gerekçesi markanın kendisi: Okami'nin
-             işareti bir AY ROZETİ (logo-okami-mark-moon.svg). Bu görselde ay
-             hiç görünmüyor, yalnız halesi var — işaretin fikri atmosfere
-             çevrilmiş hâli. Halenin ORTASI KARANLIK, başlık tam oraya oturuyor.
+             GECE NEFESİ seçildi (kullanıcı kararı) ve HAREKETLİ: fon artık
+             4K sonsuz döngü. Ayrıntı HeroFon.tsx'te — döngünün nasıl kusursuz
+             yapıldığı, 4K'nın büyütme olduğu ve reduce-motion'da neden hiç
+             oynamadığı orada yazılı.
              ⚠️ Toplam SEKİZ yön denendi. Elenenler ve sebepleri:
                 topografya (anlamlıydı ama kullanıcı beğenmedi) · ışık parlaması
                 (fazla jenerik) · mineral doku (ışık başlıkla yarışıyordu) ·
@@ -85,14 +85,7 @@ export function Hero() {
         }}
         aria-hidden
       >
-        <Image
-          src="/img/hero-ay.webp"
-          alt=""
-          fill
-          sizes="100vw"
-          priority
-          className="object-cover object-center opacity-55"
-        />
+        <HeroFon />
       </div>
 
       <div className="relative mx-auto max-w-4xl text-center">
