@@ -495,7 +495,12 @@ export function LivePanel() {
                 </svg>
                 <span className="absolute inset-0 grid place-items-center text-center">
                   <span className="font-display text-xl leading-none font-semibold text-white tabular-nums">
-                    <Counter to={32} play={play} suffix="%" />
+                    {/* ⚠️ prefix, suffix DEĞİL. Burası bir ara suffix="%" idi ve
+                        halkanın ortası "32%" yazarken hemen yanındaki satır
+                        "%32" yazıyordu — aynı kartta iki ayrı yazım. Sayfadaki
+                        bütün yüzdeler Türkçe sırayla (%45, %38, %41...); tek
+                        istisna burasıydı. suffix'e geri dönme. */}
+                    <Counter to={32} play={play} prefix="%" />
                   </span>
                 </span>
               </div>
