@@ -63,7 +63,6 @@ const V = {
   etiket: [0.08, 0.2, TUT] as [number, number, number],
   ayrac: [0.56, 0.66, TUT] as [number, number, number],
   paragraf: [0.64, 0.78, TUT] as [number, number, number],
-  cikis: [0.82, 1] as [number, number],
 };
 const ACIL: [number, number, number] = [0, 1, 1];
 
@@ -101,28 +100,44 @@ export function Statement() {
     offset: ["start end", "start start"],
   });
 
+  /* ⚠️ ÜÇÜNCÜ İZLEYİCİ — AYRILIŞ EVRESİ, ve bu bölümün en önemli ayrıntısı.
+     Sticky bir sahne, kabının dibine geldikten SONRA bir ekran boyunca yukarı
+     süzülerek çıkar. Çıkış solması eskiden `p`'nin kuyruğuna ([0,82–1])
+     bağlıydı; yani içerik, sahne HÂLÂ TAM EKRANDAYKEN sıfıra iniyordu ve
+     ardından bomboş bir sahne bir ekran boyunca sürükleniyordu.
+     Ölçüldü: scrollY 2679–3079 arasında parlak piksel %0,00 — 400px kapkara
+     ekran. Çözüm süreyi kısaltmak değil, solmayı sahnenin GERÇEK ayrılışına
+     bağlamak: artık içerik, sahne yukarı çıkarken soluyor, o yüzden ekranda
+     hiçbir an "dolu ama görünmez" bir kare kalmıyor. */
+  const { scrollYProgress: cikis } = useScroll({
+    target: kap,
+    offset: ["end end", "end start"],
+  });
+
   /* Zemin iki evreye yayıldı: tırmanırken karanlıktan ARA TONA (#7d3116),
      yapıştıktan sonra tam terrakotaya. Böylece renk yolculuğu 198px'e
      sıkışmıyor, ~1.100px'e yayılıyor.
      ⚠️ Ara ton tesadüfi değil: #09090b ile #bf4d24 arasının yaklaşık ortası.
         Daha açık seçilirse tırmanan bölümün üst kenarı sayfadan ayrışıyor ve
         sert bir çizgi olarak görünüyor. */
-  const zemin = useTransform([yukselis, p], ([r, pp]: number[]) =>
-    pp <= 0
-      ? karistir("#09090b", "#7d3116", r)
-      : pp < V.girisYikama[1]
-        ? karistir("#7d3116", "#bf4d24", pp / V.girisYikama[1])
-        : pp < V.cikis[0]
-          ? "#bf4d24"
-          : karistir("#bf4d24", "#09090b", (pp - V.cikis[0]) / (V.cikis[1] - V.cikis[0])),
+  const zemin = useTransform([yukselis, p, cikis], ([r, pp, c]: number[]) =>
+    c > 0
+      ? karistir("#bf4d24", "#09090b", c / 0.85)
+      : pp <= 0
+        ? karistir("#09090b", "#7d3116", r)
+        : pp < V.girisYikama[1]
+          ? karistir("#7d3116", "#bf4d24", pp / V.girisYikama[1])
+          : "#bf4d24",
   );
 
   /* doku: tırmanırken zaten belirmeye başlıyor — ekranda sürekli bir şey
      oluyor, "hiçbir şey, hiçbir şey, sonra renk" ritmi kırılıyor. */
   const dokuYukselis = useTransform(yukselis, [0.25, 1], [0, 0.3]);
-  const dokuPin = useTransform(p, [0, 0.12, 0.8, 0.98], [0.3, 0.6, 0.6, 0]);
-  const dokuOpacity = useTransform([yukselis, dokuYukselis, dokuPin], ([, ry, py]: number[]) =>
-    p.get() <= 0 ? ry : py,
+  const dokuPin = useTransform(p, [0, 0.12], [0.3, 0.6]);
+  const dokuCikis = useTransform(cikis, [0, 0.7], [0.6, 0]);
+  const dokuOpacity = useTransform(
+    [yukselis, dokuYukselis, dokuPin, dokuCikis],
+    ([, ry, py, cy]: number[]) => (cikis.get() > 0 ? cy : p.get() <= 0 ? ry : py),
   );
   const dokuScale = useTransform([yukselis, p], ([r, pp]: number[]) =>
     pp <= 0 ? 1.55 - 0.2 * r : 1.35 - 0.3 * pp,
@@ -144,9 +159,9 @@ export function Statement() {
   );
 
   /* çıkış: içerik bulanıklaşıp küçülerek çekilir, altındaki PanelProof biner */
-  const cikisOpacity = useTransform(p, V.cikis, [1, 0]);
-  const cikisScale = useTransform(p, V.cikis, [1, 0.94]);
-  const blurPx = useTransform(p, V.cikis, [0, 10]);
+  const cikisOpacity = useTransform(cikis, [0.02, 0.6], [1, 0]);
+  const cikisScale = useTransform(cikis, [0.02, 0.6], [1, 0.94]);
+  const blurPx = useTransform(cikis, [0.02, 0.6], [0, 10]);
   const filter = useTransform(blurPx, (v) => `blur(${v}px)`);
 
   const etiketOpacity = useTransform(p, V.etiket, ACIL);
