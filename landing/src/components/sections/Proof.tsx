@@ -182,6 +182,20 @@ export function PanelProof() {
   const [durak, setDurak] = useState(0);
 
   const { scrollYProgress: ham } = useScroll({ target: kap, offset: ["start start", "end end"] });
+
+  /* ⚠️ ÇIKIŞ İZLEYİCİSİ. Sabitlenen sahne, kabının dibine geldikten sonra bir
+     ekran boyunca yukarı süzülerek çıkar. O sırada panel önce kadrajdan çıkıyor,
+     geriye sahnenin ALT ŞERİDİ kalıyordu — yani boş bir ekranda asılı duran bir
+     ilerleme rayı. Ölçüldü: scrollY 6.600'de ekranın üst ~290px'i bomboş, içinde
+     yalnız "05 / 05" rayı. Kullanıcının gördüğü "siyah boşluk" buydu.
+     Çözüm süreyi kısaltmak değil (çıkış her sticky sahnede bir ekrandır),
+     sahneyi çıkarken SÖNDÜRMEK: ekranda "dolu ama boş" bir kare kalmıyor. */
+  const { scrollYProgress: cikisHam } = useScroll({
+    target: kap,
+    offset: ["end end", "end start"],
+  });
+  const cikis = useScrubSpring(cikisHam, reduce ? YAY_ANLIK : YAY_KAMERA);
+  const sahneOpak = useTransform(cikis, [0, 0.45], [1, 0]);
   /* ⚠️ Yay bilerek AĞIR (stiffness 52). Turun tamamı tek bir kamera hareketi;
      sert bir yay onu "hızlı düzeltme" gibi gösteriyor. Ağır yay film hissi
      veriyor. reduce-motion'da anlık. */
@@ -231,7 +245,10 @@ export function PanelProof() {
     <section className="band pb-0" id="nasil" aria-label="Panelden görünüm">
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
       <div ref={kap} className="relative hidden h-[340vh] lg:block">
-        <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden">
+        <motion.div
+          style={{ opacity: sahneOpak }}
+          className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden"
+        >
           {/* ⚠️ LETTERBOX SAHNE SEVİYESİNDE, panelin İÇİNDE değil.
               Bir ara panelin içindeydi ve rotateX/rotateY ile birlikte
               eğiliyordu — ekrana sabit sinema bandı değil, panelin çerçevesine
@@ -336,7 +353,7 @@ export function PanelProof() {
           <p className="sr-only" aria-live="polite">
             {d.lab}: {d.metin}
           </p>
-        </div>
+        </motion.div>
       </div>
 
       {/* ——— MOBİL: tur yok, panel düz ——— */}
