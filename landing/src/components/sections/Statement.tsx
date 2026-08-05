@@ -90,7 +90,11 @@ const KELIME_ARALIK: [number, number, number][] = [0, 1, 2].map((i) => [
 ]);
 
 const V = {
-  girisYikama: [0, 0.1] as [number, number],
+  /* ⚠️ 0,1'den 0,24'e GENİŞLETİLDİ. Renk yolculuğunun TAMAMI artık burada
+     geçiyor (tırmanışta bölüm sayfa zemininden ayrışmıyor, sebebi `zemin`
+     tanımında yazılı). 0,1'de kalsaydı ~198px'e sıkışırdı — eski notun
+     "renk bir anda patlıyor" dediği hâl. 0,24 ≈ 475px, yumuşak açılıyor. */
+  girisYikama: [0, 0.24] as [number, number],
   etiket: [0.08, 0.2, TUT] as [number, number, number],
   ayrac: [0.56, 0.66, TUT] as [number, number, number],
   paragraf: [0.64, 0.78, TUT] as [number, number, number],
@@ -150,26 +154,44 @@ export function Statement() {
   const yukselis = useScrubSpring(yukselisHam, cfg);
   const cikis = useScrubSpring(cikisHam, cfg);
 
-  /* Zemin iki evreye yayıldı: tırmanırken karanlıktan ARA TONA (#7d3116),
-     yapıştıktan sonra tam terrakotaya. Böylece renk yolculuğu 198px'e
-     sıkışmıyor, ~1.100px'e yayılıyor.
-     ⚠️ Ara ton tesadüfi değil: #09090b ile #bf4d24 arasının yaklaşık ortası.
-        Daha açık seçilirse tırmanan bölümün üst kenarı sayfadan ayrışıyor ve
-        sert bir çizgi olarak görünüyor. */
-  const zemin = useTransform([yukselis, p, cikis], ([r, pp, c]: number[]) =>
+  /* ⚠️ TIRMANIŞTA ZEMİN SAYFA ZEMİNİNİN TAM RENGİ — ISINMIYOR, BİLEREK.
+     Bu, iki ayrı kullanıcı şikâyetinin ortak çözümü; ikisini de geri getirme:
+
+     1) Zemin tırmanışta ısınırken (#1b1b1e → #7d3116), üst kenar ekranın
+        tepesine yaklaştığında — yani kenarın EN GÖRÜNÜR olduğu anda — renk
+        çoktan ısınmış oluyordu; üstteki hero ise hâlâ soğuk sayfa zemini.
+        Ölçüldü (kaydırma 780, kenar y=20): üstü rgb(26,27,31), altı
+        rgb(91,35,16), geçiş TEK PİKSEL. Sert çizgi.
+     2) Bunu kapatmak için üste 161px'lik bir renk eşleyici gradyan konmuştu.
+        Çizgiyi öldürdü (sıçrama 110 → 3,5) ama BU SEFER terrakotanın tepesine
+        koyu gri bir bant bıraktı — kullanıcı onu da istemedi. Ölçüldü:
+        y=20 rgb(27,27,30) → y=185 rgb(95,35,16), yani bandın tamamı o katman.
+
+     Şimdiki kural: üst kenar ekrandayken bölüm sayfa zeminiyle AYNI renk, o
+     yüzden kenar diye bir şey yok — kaplama katmanına da gerek kalmadı.
+     Terrakota ancak bölüm ekranı TAMAMEN kapladıktan sonra, tüm yüzeyde
+     birden açılıyor; band oluşamaz çünkü ayrışacak bir kenar kalmıyor.
+     ⚠️ "Tırmanışta hiçbir şey olmuyor" diye ara ton EKLEME — tırmanışta hero
+        geri çekiliyor (ölçek + opaklık), olan şey o. Ara ton eklersen 1. madde
+        birebir geri gelir. */
+  const zemin = useTransform([p, cikis], ([pp, c]: number[]) =>
     c > EPS
       ? karistir("#bf4d24", "#1b1b1e", c / 0.85)
-      : pp <= EPS
-        ? karistir("#1b1b1e", "#7d3116", r)
-        : pp < V.girisYikama[1]
-          ? karistir("#7d3116", "#bf4d24", pp / V.girisYikama[1])
-          : "#bf4d24",
+      : pp < V.girisYikama[1]
+        ? karistir("#1b1b1e", "#bf4d24", pp / V.girisYikama[1])
+        : "#bf4d24",
   );
 
-  /* doku: tırmanırken zaten belirmeye başlıyor — ekranda sürekli bir şey
-     oluyor, "hiçbir şey, hiçbir şey, sonra renk" ritmi kırılıyor. */
-  const dokuYukselis = useTransform(yukselis, [0.25, 1], [0, 0.3]);
-  const dokuPin = useTransform(p, [0, 0.12], [0.3, 0.6]);
+  /* ⚠️ DOKU TIRMANIŞTA GÖRÜNMÜYOR (eskiden 0 → 0,3 ile beliriyordu).
+     Sebep zeminle aynı: doku katmanı `overflow-hidden` kutunun içinde, yani
+     bölümün üst kenarında DÜZ BİR ÇİZGİYLE kesiliyor. Zemini sayfa rengine
+     eşitleyip kenarı görünmez yaptıktan sonra tek başına doku o kenarı geri
+     getiriyordu — multiply olduğu için kesik tarafı belirgin şekilde koyu.
+     Artık renk açılışıyla birlikte, ekran tamamen kaplandıktan SONRA geliyor.
+     ⚠️ dokuPin 0,3'ten değil 0'DAN başlamak zorunda: tırmanışta 0 olduğu için
+        0,3'ten başlasaydı pin'in ilk karesinde sıçrardı. */
+  const dokuYukselis = useTransform(yukselis, [0, 1], [0, 0]);
+  const dokuPin = useTransform(p, V.girisYikama, [0, 0.6]);
   const dokuCikis = useTransform(cikis, [0, 0.7], [0.6, 0]);
   const dokuOpacity = useTransform(
     [yukselis, dokuYukselis, dokuPin, dokuCikis],
@@ -197,27 +219,6 @@ export function Statement() {
 
   const etiketOpacity = useTransform(p, V.etiket, ACIL, { ease: YUMUSAK });
   const etiketY = useTransform(p, V.etiket, [18, 0, 0], { ease: YUMUSAK });
-
-  /* ⚠️ KENAR EŞLEYİCİ — bölümün ÜST KENARI hero'nun üstünde sert bir yatay
-     çizgi olarak görünüyordu. Ölçüldü (1512px, kaydırma 780, kenar viewport
-     y=20): üstü rgb(26,27,31), altı rgb(91,35,16) — geçiş TEK PİKSEL.
-     Sebep: zemin, tırmanış boyunca ısınıyor (#1b1b1e → #7d3116), ama kenar
-     ekranın tepesine yaklaştığında — yani en görünür olduğu anda — renk çoktan
-     ısınmış oluyor; üstteki hero ise hâlâ soğuk sayfa zemini.
-
-     ⚠️ HERO'YU YIKAMAZ, bu yüzden eski maskeyle karıştırma. Daha önce bölümün
-        önüne saydamlığa giden bir maske konmuştu; o maske BÖLÜMÜ saydamlaştırıp
-        altındaki hero'yu gösterdiği için terrakota CTA'nın üstüne yıkanıyordu ve
-        kullanıcı kaldırttı. Buradaki katman bölümün KENDİ OPAK zemininin
-        ÜSTÜNDE duruyor: saydamlaştığı yerde altından hero değil, bölümün kendi
-        zemini + dokusu çıkıyor. Üst ucu sayfa zemininin tam rengi (#1b1b1e),
-        alt ucu tamamen saydam — iki uç da olması gereken şeye eşit.
-     ⚠️ Bitiş rengi `transparent` DEĞİL, alfası 0 olan AYNI renk. `transparent`
-        siyaha doğru interpolasyon yapıp ortada koyu bir bant bırakıyor.
-     ⚠️ Yapıştıktan sonra SÖNMELİ: pin sırasında kenar zaten ekranın üstünde,
-        katman kalırsa ekranın ilk 160px'ini boş yere soğutur. */
-  const kenarGecis = "linear-gradient(to bottom, #1b1b1e 0%, rgba(27,27,30,0) 100%)";
-  const kenarOpacity = useTransform(p, [0, 0.04], [1, 0]);
 
   const ayracScale = useTransform(p, V.ayrac, ACIL, { ease: YUMUSAK });
   const paraOpacity = useTransform(p, V.paragraf, ACIL, { ease: YUMUSAK });
@@ -277,27 +278,6 @@ export function Statement() {
         </motion.div>
       </motion.div>
 
-      {/* ⚠️ KENAR EŞLEYİCİ — STICKY KUTUNUN İÇİNDE DEĞİL, KARDEŞİ. İki kez
-          yanlış yere kondu, ikisi de ölçümle elendi:
-            · dokunun ALTINDA → mix-blend-multiply onu karartıyordu, üst ucu
-              #1b1b1e yerine rgb(22,20,21) çıktı, dikiş 17,75'te kaldı.
-            · sticky kutunun İÇİNDE, top-0 → kutu `overflow-hidden` olduğu için
-              sınır satırının üstüne taşamıyordu; kenar kesirli piksele denk
-              geldiğinden o tek satır yarı terrakota kalıyordu
-              (y=19 rgb(27,28,31) · y=20 rgb(44,28,24) · y=21 rgb(28,27,30)).
-              Dışarıdan `shadow-[0_-1px_0]` da denendi: yalnız BİR ÜSTTEKİ
-              satırı boyadığı için 25 → 21, yani işe yaramadı.
-          Şimdi bölümün doğrudan çocuğu ve 1px YUKARIDAN başlıyor; bölüm
-          `overflow-hidden` olmadığı için kırpılmıyor, sticky kutudan sonra
-          geldiği için onun üstüne boyanıyor.
-          ⚠️ Hero'yu YIKAMAZ: altında bölümün kendi opak zemini var, saydamlaştığı
-             yerde hero değil o zemin çıkıyor. Eski maske bölümün KENDİSİNİ
-             saydamlaştırdığı için terrakota CTA'nın üstüne yıkanıyordu. */}
-      <motion.div
-        style={{ backgroundImage: kenarGecis, opacity: kenarOpacity }}
-        className="pointer-events-none absolute inset-x-0 -top-px h-[161px]"
-        aria-hidden
-      />
     </section>
   );
 }
