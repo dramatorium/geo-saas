@@ -400,7 +400,8 @@ export function PanelProof() {
             aynı cümleyi söylüyor.
           · MOTOR ŞERİDİ ("6 AI motorunda alıntılanmanı ölçüyoruz" + altı logo
             + "Fiyatlandırmayı gör") — hemen altına gelen Sayılar bandı aynı
-            şeyi söylüyor. Logolar kaybolmasın diye Stats.tsx'e taşındı. */}
+            şeyi söylüyor. Logolar kaybolmasın diye Odak'ın metin altı şeridine
+                taşındı (bir ara Stats'taydı, o bölüm kaldırıldı). */}
     </section>
   );
 }

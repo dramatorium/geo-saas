@@ -18,7 +18,7 @@ import { useScrubSpring } from "@/lib/motion";
  *    İkisi birlikte kayıyor, maske ekrana sabit. Hangi satır bandın içindeyse o
  *    keskin görünüyor.
  * ⚠️ backdrop-filter DENEME. Ata elemanda opacity<1, filter ya da mask-image
- *    varsa sessizce ölüyor; bu sayfanın çekilme deseni (HeroSahne, Stats) tam
+ *    varsa sessizce ölüyor; bu sayfanın çekilme deseni (HeroSahne) tam
  *    olarak o üçünü kullanıyor. Sabit yarıçaplı kopya + hareketli maske tek
  *    ata-korumalı yol.
  * ⚠️ Blur DEĞERİ animasyonlanmıyor, sabit. HeroSahne'de blur bilerek reddedildi
@@ -154,7 +154,7 @@ export function Odak() {
 
   /* ⚠️ Dip erimesi — bu bölümün üstüne binen bir şey YOK (ardından normal
      akış geliyor), o yüzden maske gerekmiyor. Sonradan bir bölüm bindirilirse
-     Stats.tsx'teki dipMaske desenini buraya da ekle. */
+     HeroSahne.tsx'teki dip erimesi desenini buraya da ekle. */
 
   const masaustu = genis >= 1024;
   const kurtKaynak = genis * (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1) >= 2200

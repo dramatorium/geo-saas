@@ -2,7 +2,6 @@ import { Nav } from "@/components/sections/Nav";
 import { Hero } from "@/components/sections/Hero";
 import { HeroSahne } from "@/components/sections/HeroSahne";
 import { TrustBand, PanelProof } from "@/components/sections/Proof";
-import { Stats } from "@/components/sections/Stats";
 import { Odak } from "@/components/sections/Odak";
 import { Audiences } from "@/components/sections/Audiences";
 import { ScanChat } from "@/components/sections/ScanChat";
@@ -30,10 +29,6 @@ import { Footer } from "@/components/sections/Footer";
    ⚠️ Process'le birlikte ÜÇ ÇALIŞMA BİÇİMİ (durum tespiti / sürekli çalışma /
       ajans-white-label) ve "rakamı görüşmede netleştiriyoruz" satırı da gitti.
       Geri istenirse Pricing'in girişine taşınması en doğrusu.
-
-   `Stats` (sayılar bandı) motor şeridinin HEMEN ALTINA kondu — kullanıcının
-   istediği yer. Dördü de sayfanın başka yerlerinde zaten iddia edilmiş
-   rakamlar; ayrıntı ve "buraya ne EKLENMEZ" notu Stats.tsx'te.
 
    `Competitors` ("Rakip nerede kazanıyor") KALDIRILDI — kullanıcı o slotta
    "nasıl çalışır" istedi, `Process` oraya alındı. Rakip anlatısı kaybolmadı:
@@ -65,14 +60,18 @@ export default function Page() {
           </div>
         </div>
 
-        {/* ⚠️ ÜÇLÜ BİNDİRME ZİNCİRİ — sıra ve z bilerek:
-            panel turu (z yok) → Sayılar (z-10) → Odak (z-20).
-            CSS boyama sırasında konumlandırılmış+z:auto öğeler, konumlandırılmış+
-            z>0 öğelerden ÖNCE boyanıyor; DOM sırası bunu yenmiyor. Odak'a z-20
-            verilmezse Sayılar'ın ALTINDA kalır (sentetik testte doğrulandı).
-            Her biri bir öncekinin son ekranına -mt-[100svh] ile oturuyor. */}
+        {/* ⚠️ BİNDİRME ZİNCİRİ — sıra ve z bilerek: panel turu (z yok) → Odak (z-20).
+            Odak, panel turunun ÇIKIŞ ekranına -mt-[100svh] ile oturuyor.
+            z-20 ŞART: CSS boyama sırasında konumlandırılmış+z:auto öğeler,
+            konumlandırılmış+z>0 öğelerden ÖNCE boyanıyor; DOM sırası bunu
+            yenmiyor. z verilmezse Odak alttaki sahnenin ALTINDA kalır.
+            ⚠️ Arada bir zamanlar `Stats` (sayılar bandı) vardı, KULLANICI
+               KALDIRTTI. Dört iddiası da sayfada duruyor — 6 motor
+               (LivePanel · ScanChat · panel turu · Odak), ~2 dakika (Hero ·
+               SSS), 3 kurulum yolu (SSS), keşif dosyaları (Capabilities ·
+               Pricing) — ve motor logoları Odak'ın metin altı şeridinde.
+               Geri getirmeyi düşünürsen önce bu tekrarları kontrol et. */}
         <PanelProof />
-        <Stats />
         <Odak />
         <Audiences />
         <ScanChat />
