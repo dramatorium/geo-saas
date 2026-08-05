@@ -12,7 +12,8 @@ import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
  * Kaydırmayı durdurursan görüntü durur, geri kaydırırsan geri sarar.
  *
  * Görsel Higgsfield'da üretildi: minyatür diorama karesi (nano_banana_2, 2k),
- * sonra o kareden yavaş kamera hareketi (kling3_0_turbo, 5sn).
+ * sonra o kareden yavaş kamera hareketi (kling3_0_turbo, 5sn), sonra
+ * Topaz (topaz_video) ile 2160p'ye AI upscale.
  * ⚠️ Bu sahne hero'ya bilerek geri getirildi. Daha önce "sahne/obje olmasın"
  *    kararı vardı; kullanıcı Prisma referansıyla iki kez açıkça istedi.
  *
@@ -20,12 +21,21 @@ import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
  *    Normal kodlamada anahtar kareler arası ~2sn olur ve `currentTime`
  *    atandığında tarayıcı en yakın anahtar kareye gider — kaydırırken görüntü
  *    kilitlenip sıçrar. Tüm-kare kodlama bunu çözüyor ama DOSYAYI BÜYÜTÜYOR;
- *    bedeli bilinçli. Kare hızı da bu yüzden 12fps: sürükleme 24fps'e ihtiyaç
- *    duymuyor, dosya yarıya iniyor.
- *      4K 3840px · 12fps · crf36 → 2,75MB
- *      1920px    · 12fps · crf30 → 1,52MB
+ *    bedeli bilinçli. Kare hızı 10fps: sürükleme bir ekran boyu ~800px'de
+ *    50 kare demek, yani ~16px'te bir kare — göz bunu sürekli görüyor.
+ *      4K 3840px · 10fps · crf30 → 4,15MB
+ *      1920px    · 10fps · crf25 → 2,40MB
  *
- * ⚠️ 4K BİR BÜYÜTMEDİR. Model 1284×716 verdi. "Native 4K" diye anlatma.
+ * ⚠️ 4K ARTIK GERÇEK, AMA KAYNAK DEĞİL — TÜRETİLMİŞ. Model 1284×716 verdi;
+ *    ilk denemede lanczos ile büyütmüştüm ve kullanıcı "4k değil, keskin
+ *    gözükmüyor" dedi — haklıydı, lanczos detay uydurmaz. Şimdiki dosya
+ *    Topaz AI upscale'inden geliyor. ÖLÇÜLDÜ (aynı kare, 900×600 kırpma,
+ *    komşu-piksel kenar farkı): lanczos 1,87 → Topaz 2,42.
+ *    Yeniden üretirsen ölç; kaynağı lanczos'a geri düşürme.
+ *
+ * ⚠️ CRF'İ YUKARI ÇEKME. crf36'da dosya 2,7MB'a iniyor ama Topaz'ın kazandırdığı
+ *    yosun lifi / kaya yüzeyi detayı tam da orada eriyor — yani küçültme bu
+ *    işin bütün amacını siliyor. Bedeli ödemeye değer bulundu.
  *
  * ⚠️ MOBİLDE VİDEO YOK, durağan kare var. İki sebep: 1,5MB'lık bir fon
  *    telefonda pahalı, ve iOS Safari duraklatılmış videoda `currentTime`
