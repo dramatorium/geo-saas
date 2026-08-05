@@ -10,6 +10,7 @@ import {
   useReducedMotion,
   useTransform,
 } from "motion/react";
+import { useYuklemedeGorunur } from "@/lib/motion";
 
 /**
  * CANLI PANEL — ekran görüntüsünün yerine gerçek DOM.
@@ -261,7 +262,10 @@ const HESAP = SERILER.map((s) => hesapla(s.veri));
 
 export function LivePanel() {
   const ref = useRef<HTMLDivElement>(null);
-  const play = useInView(ref, { once: true, amount: 0.25 });
+  const inView = useInView(ref, { once: true, amount: 0.25 });
+  /* ⚠️ Yenilemede KPI sayaçları 0'da donuyordu — bkz. useYuklemedeGorunur. */
+  const yuklemede = useYuklemedeGorunur(ref);
+  const play = inView || yuklemede;
   const reduce = useReducedMotion();
 
   /* Skor halkası: 38/100 → çevrenin %38'i.
@@ -557,7 +561,18 @@ export function LivePanel() {
                   fill="var(--color-pos)"
                   stroke="#0b0f16"
                   strokeWidth={secili === null ? 0 : 2}
-                  initial={reduce ? { opacity: 1 } : { opacity: 0 }}
+                  /* ⚠️ cx/cy `initial`de de OLMAK ZORUNDA. Yalnız `animate`de
+                     tanımlıyken ilk render'da SVG'ye cx="undefined" basılıyor
+                     ve tarayıcı her yüklemede hata veriyordu:
+                     `<circle> attribute cx: Expected length, "undefined"`
+                     (tam sayfa taramasında 16 kez). Görsel bir bozulma
+                     yaratmıyordu ama konsolu kirletiyor ve gerçek hataları
+                     gömüyordu. */
+                  initial={{
+                    opacity: reduce ? 1 : 0,
+                    cx: h.gx(h.son),
+                    cy: h.gy(seri.veri[h.son].v),
+                  }}
                   animate={{
                     opacity: play || reduce ? 1 : 0,
                     cx: h.gx(secili ?? h.son),

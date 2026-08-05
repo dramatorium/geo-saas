@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView, useMotionValue, useReducedMotion } from "motion/react";
 import { ENGINES } from "@/components/ui/EngineLogos";
+import { useYuklemedeGorunur } from "@/lib/motion";
 
 /**
  * SAYILAR — motorların hemen altında, 0'dan yukarı sayan bant.
@@ -91,7 +92,10 @@ function Sayac({ to, on, son, play }: { to: number; on: string; son: string; pla
 
 export function Stats() {
   const ref = useRef<HTMLDivElement>(null);
-  const play = useInView(ref, { once: true, amount: 0.4 });
+  const inView = useInView(ref, { once: true, amount: 0.4 });
+  /* ⚠️ Yenilemede sayaçlar 0'da donuyordu — bkz. useYuklemedeGorunur. */
+  const yuklemede = useYuklemedeGorunur(ref);
+  const play = inView || yuklemede;
   const reduce = useReducedMotion();
 
   return (

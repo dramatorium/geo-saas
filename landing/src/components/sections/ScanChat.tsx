@@ -5,7 +5,7 @@ import Image from "next/image";
 import { motion, useInView, useReducedMotion } from "motion/react";
 import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
 import { Button } from "@/components/ui/Button";
-import { spring } from "@/lib/motion";
+import { spring, useYuklemedeGorunur } from "@/lib/motion";
 
 /* Arketip B — bölünmüş kanıt, 4/8, İKİSİ DE ÜSTTEN HİZALI.
    Denetim: eski `prf`de başlık 168px'ten, içerik 310px'ten başlıyordu (142px kaçık)
@@ -22,7 +22,10 @@ const ENGINE_HITS = [
 
 export function ScanChat() {
   const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.25 });
+  const gorusAlani = useInView(ref, { once: true, amount: 0.25 });
+  /* ⚠️ Yenilemede sohbet balonları gizli kalıyordu — bkz. useYuklemedeGorunur. */
+  const yuklemede = useYuklemedeGorunur(ref);
+  const inView = gorusAlani || yuklemede;
   const reduce = useReducedMotion();
 
   /* Sayfanın tek "kurgulanmış an"ı: mesajlar sırayla düşer.

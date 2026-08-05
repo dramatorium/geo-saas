@@ -13,7 +13,7 @@
  * Bunu her bileşende tekrar yazmamak için `useReveal()` hazır varyant döndürür.
  */
 
-import { useRef } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   useMotionValueEvent,
   useReducedMotion,
@@ -108,3 +108,44 @@ export function usePress() {
 
 /** Görüş alanına girince bir kez — sayfa boyunca aynı eşik. */
 export const viewportOnce = { once: true, amount: 0.2, margin: "0px 0px -8% 0px" } as const;
+
+/**
+ * YÜKLEMEDE GÖRÜNÜR MÜ? — `useInView(..., { once: true })` kullanan HER yerde
+ * buna VEYA'la (`inView || yuklemedeGorunur`). Silme.
+ *
+ * ⚠️ NEDEN: sayfa ORTADAN yenilendiğinde tarayıcı kaydırma konumunu geri
+ *    yüklüyor ve o anda ekranda duran bloklar KALICI OLARAK GİZLİ kalıyordu —
+ *    kullanıcı neredeyse boş, koyu bir ekran görüyordu. Eşik bir kez
+ *    kaçırıldığında `once: true` yüzünden bir daha hiç denenmiyor.
+ *    Ölçüldü (1512×900'de yenileme, marj hesaba katılmış görünen oran):
+ *      · Kimler ızgarası  0,184  · Fiyat ızgarası 0,154  (eşik 0,20)
+ *      · Sayılar bandı: eşiği 0,4, yenilemede sayaçlar 0'da donuyordu
+ *    Normal kaydırmada fark edilmiyor çünkü üstünden geçerken eşik bir noktada
+ *    sağlanıyor; yenilemede o an hiç gelmiyor.
+ *
+ * ⚠️ Yalnız MOUNT'ta bir kez bakıyor, sürekli gözlemci DEĞİL — normal kaydırma
+ *    davranışı ve eşikler aynen duruyor, bölümlerin sırayla açılma hissi
+ *    korunuyor.
+ * ⚠️ İKİ rAF bekliyor, bir tane YETMEZ: kaydırma geri yüklemesi hydration ile
+ *    aynı karede bitmeyebiliyor; tek karede ölçersen rect hâlâ sayfa başına
+ *    göre çıkar ve kontrol boşa gider.
+ */
+export function useYuklemedeGorunur(hedef: RefObject<Element | null>) {
+  const [gorunur, setGorunur] = useState(false);
+  useEffect(() => {
+    let ikinci = 0;
+    const birinci = requestAnimationFrame(() => {
+      ikinci = requestAnimationFrame(() => {
+        const e = hedef.current;
+        if (!e) return;
+        const r = e.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > 0) setGorunur(true);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(birinci);
+      cancelAnimationFrame(ikinci);
+    };
+  }, [hedef]);
+  return gorunur;
+}

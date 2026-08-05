@@ -1,7 +1,8 @@
 "use client";
 
+import { useRef } from "react";
 import { motion } from "motion/react";
-import { useReveal, viewportOnce } from "@/lib/motion";
+import { useReveal, useYuklemedeGorunur, viewportOnce } from "@/lib/motion";
 
 /**
  * Bölüm girişi. `Reveal` kap, `Reveal.Item` çocuk.
@@ -20,11 +21,20 @@ export function Reveal({
 }) {
   const { container } = useReveal(stagger);
   const M = motion[As] as typeof motion.div;
+
+  /* ⚠️ EMNİYET SUPABI — SİLME. Sayfa ortadan yenilendiğinde ekranda duran
+     kartlar kalıcı olarak gizli kalıyordu. Gerekçe ve ölçümler
+     `useYuklemedeGorunur` tanımında (lib/motion.ts). */
+  const kap = useRef<HTMLDivElement>(null);
+  const yuklemedeGorunur = useYuklemedeGorunur(kap);
+
   return (
     <M
+      ref={kap}
       className={className}
       variants={container}
       initial="hidden"
+      animate={yuklemedeGorunur ? "show" : undefined}
       whileInView="show"
       viewport={viewportOnce}
     >
