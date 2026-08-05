@@ -175,6 +175,27 @@ export function Odak() {
           ))}
         </p>
       ))}
+
+      {/* ——— MOTOR ŞERİDİ ———
+          ⚠️ EKRANIN DİBİNE SABİT DEĞİL, METNİN İÇİNDE. Önce `absolute bottom-0`
+             idi; kullanıcı "bunları şu yazının tam altına al" dedi. Metnin
+             parçası olunca hem son cümlenin ("Altı motor, altı ayrı cevap.")
+             görsel karşılığı oluyor, hem netlik bandından o da geçiyor.
+          ⚠️ RENKSİZ: `grayscale` + düşük opaklık (kullanıcı isteği). Renkli
+             bırakılırsa metinden dikkat çalıyor.
+          ⚠️ 640px ALTINDA YALNIZ İKON. Ölçüldü: 6 logo + ad tek satırda 533,9px
+             istiyor, 390px ekranda 342px var. */}
+      <ul className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3 sm:gap-x-9">
+        {ENGINES.map((e) => (
+          <li
+            key={e.name}
+            className="inline-flex items-center gap-2 text-sm font-normal text-t3 opacity-45 grayscale"
+          >
+            <span className="grid size-[20px] shrink-0 place-items-center">{e.icon}</span>
+            <span className="hidden sm:inline">{e.name}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 
@@ -195,6 +216,17 @@ export function Odak() {
             preload="auto"
             poster="/img/kurt-afis.webp"
             aria-hidden
+            /* ⚠️ onSeeked OLMAZSA VİDEO SANİYEDE 2,5 KARE OYNAR. `mesgul` kilidi
+               yalnız burada açılıyor; unutulduğunda tek çıkış 400ms'lik emniyet
+               supabı kalıyor. ÖLÇÜLDÜ (1800px pist, 500px/sn): 121 karenin
+               yalnız 8'i sunuluyordu, her biri ~50 ekran karesi ekranda
+               kalıyordu ve tüm kaydırmada 9 seek doğuyordu. Kullanıcı bunu
+               "video kasıyor" diye bildirdi. HeroFon.tsx'te bu satır var;
+               seek yönetimini kopyalarken bunu da kopyala. */
+            onSeeked={() => {
+              mesgul.current = false;
+              uygula();
+            }}
             className="pointer-events-none absolute right-[-3%] bottom-0 h-[88%] w-auto mix-blend-lighten"
           >
             <source src={kurtKaynak} type="video/mp4" />
@@ -229,24 +261,6 @@ export function Odak() {
           </div>
         </div>
 
-        {/* ——— MOTOR ŞERİDİ ———
-            ⚠️ RENKSİZ (kullanıcı isteği): `grayscale` + düşük opaklık. Referansta
-               dipteki logolar da renksiz ve soluk; renkli bırakılırsa metinden
-               dikkat çalıyor.
-            ⚠️ 640px ALTINDA YALNIZ İKON. Ölçüldü: 6 logo + ad tek satırda 533,9px
-               istiyor, 390px ekranda 342px var — adlar sığmıyor ve şerit iki
-               satıra kırılıp dibi şişiriyor. */}
-        <ul className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-x-7 gap-y-3 px-6 pb-7 sm:gap-x-12">
-          {ENGINES.map((e) => (
-            <li
-              key={e.name}
-              className="inline-flex items-center gap-2 text-sm text-t3 opacity-45 grayscale"
-            >
-              <span className="grid size-[22px] shrink-0 place-items-center">{e.icon}</span>
-              <span className="hidden sm:inline">{e.name}</span>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );
