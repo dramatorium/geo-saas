@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
+import { motion, useScroll, useSpring, useTransform, useReducedMotion } from "motion/react";
 
 /**
  * HERO SAHNESİ — sabitlenen hero + ÇEKİLME hareketi.
@@ -34,6 +34,15 @@ import { motion, useScroll, useTransform, useReducedMotion } from "motion/react"
 export function HeroSahne({ children }: { children: ReactNode }) {
   const reduce = useReducedMotion();
   const { scrollY } = useScroll();
+  /* Aynı gerekçe Statement'takiyle bir: ham kaydırma sert takip ediyor.
+     reduce-motion'da yay yok — yay, kaydırma bittikten sonra da süren bir
+     harekettir. */
+  const surucu = useSpring(
+    scrollY,
+    reduce
+      ? { stiffness: 4000, damping: 200, restDelta: 0.01 }
+      : { stiffness: 110, damping: 28, restDelta: 0.4 },
+  );
   const [vh, setVh] = useState(0);
 
   useEffect(() => {
@@ -48,9 +57,9 @@ export function HeroSahne({ children }: { children: ReactNode }) {
      olduğu için hidrasyonda fark üretmiyor. */
   const bitis = vh || 800;
 
-  const scale = useTransform(scrollY, [0, bitis], [1, 0.93]);
-  const y = useTransform(scrollY, [0, bitis], [0, -44]);
-  const opacity = useTransform(scrollY, [0, bitis], [1, reduce ? 0.72 : 0.45]);
+  const scale = useTransform(surucu, [0, bitis], [1, 0.93]);
+  const y = useTransform(surucu, [0, bitis], [0, -44]);
+  const opacity = useTransform(surucu, [0, bitis], [1, reduce ? 0.72 : 0.45]);
 
   return (
     <div className="sticky top-0 z-0">

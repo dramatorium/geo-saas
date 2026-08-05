@@ -2,7 +2,15 @@
 
 import { useRef } from "react";
 import Image from "next/image";
-import { motion, useScroll, useTransform, useReducedMotion, type MotionValue } from "motion/react";
+import {
+  cubicBezier,
+  motion,
+  useScroll,
+  useSpring,
+  useTransform,
+  useReducedMotion,
+  type MotionValue,
+} from "motion/react";
 
 /**
  * TAM EKRAN SÖZ — hero'nun hemen altındaki BÖLÜM GEÇİŞİ.
@@ -41,6 +49,29 @@ import { motion, useScroll, useTransform, useReducedMotion, type MotionValue } f
  */
 
 const WORDS = ["Ölç.", "Düzelt.", "Kanıtla."];
+
+/* ⚠️ SÜRÜCÜLER YAYLANDIRILIYOR. useScroll ham kaydırma değerini veriyor;
+   her şey kaydırmaya BİREBİR yapışık olunca hareket sert ve tekerlek
+   basamaklarına takılıyor gibi okunuyor. Yay araya küçük bir gecikme ve
+   yumuşak oturma koyuyor — "pahalı" hissinin büyük kısmı bu.
+   ⚠️ restDelta küçük tutulmalı: büyük olursa renk geçişi son adımda sıçrıyor.
+   ⚠️ reduce-motion'da yay KULLANILMIYOR: yay, kullanıcı kaydırmayı bıraktıktan
+      SONRA da devam eden bir harekettir, yani otonom sayılır. O yolda ham
+      değer geçiyor, scrub yine çalışıyor ama takip birebir. */
+const YAY = { stiffness: 110, damping: 28, restDelta: 0.0004 } as const;
+/* reduce-motion yolunda yay ANLIK yapılıyor, DEVRE DIŞI bırakılmıyor.
+   ⚠️ `reduce ? ham : yay` diye sürücüyü takas etmek denendi ve BOZDU:
+      useTransform girdisinin kimliği mount'tan sonra değişince bağ kopuyor,
+      ölçümde üç kelime de p=0,3'te birden 1,00'e fırlıyordu. Tek bir
+      MotionValue kimliği kalsın, yalnız config değişsin. */
+const YAY_ANLIK = { stiffness: 4000, damping: 200, restDelta: 0.00001 } as const;
+
+/* Vuruşların içi de doğrusal değil: giriş yavaşlayarak oturuyor. */
+const YUMUSAK = cubicBezier(0.22, 1, 0.36, 1);
+
+/* Yay, dalları eşikle ayırmayı zorunlu kılıyor — sıfırın hemen etrafında
+   binde birlik değerlerde gezinip dal değiştirebiliyor. */
+const EPS = 0.002;
 
 /* VURUŞ TABLOSU — hepsi sabitlenmiş sahnenin 0–1 ilerlemesinde.
    Vuruşlar bilerek bindirmeli: biri bitmeden diğeri başlıyor, böylece sahne
@@ -83,7 +114,7 @@ export function Statement() {
 
   /* offset: kap üstü ekran üstüne değince 0, kap altı ekran altına değince 1 —
      yani tam olarak sahnenin sabit kaldığı süre. */
-  const { scrollYProgress: p } = useScroll({
+  const { scrollYProgress: pHam } = useScroll({
     target: kap,
     offset: ["start start", "end end"],
   });
@@ -95,7 +126,7 @@ export function Statement() {
      198px'te bir anda patlıyordu. "Geçiş sert" hissinin kaynağı buydu.
      `yukselis` tam o boşluğu ölçüyor: bölümün üstü ekranın altına değince 0,
      ekranın üstüne değince 1. */
-  const { scrollYProgress: yukselis } = useScroll({
+  const { scrollYProgress: yukselisHam } = useScroll({
     target: kap,
     offset: ["start end", "start start"],
   });
@@ -109,10 +140,15 @@ export function Statement() {
      ekran. Çözüm süreyi kısaltmak değil, solmayı sahnenin GERÇEK ayrılışına
      bağlamak: artık içerik, sahne yukarı çıkarken soluyor, o yüzden ekranda
      hiçbir an "dolu ama görünmez" bir kare kalmıyor. */
-  const { scrollYProgress: cikis } = useScroll({
+  const { scrollYProgress: cikisHam } = useScroll({
     target: kap,
     offset: ["end end", "end start"],
   });
+
+  const cfg = reduce ? YAY_ANLIK : YAY;
+  const p = useSpring(pHam, cfg);
+  const yukselis = useSpring(yukselisHam, cfg);
+  const cikis = useSpring(cikisHam, cfg);
 
   /* Zemin iki evreye yayıldı: tırmanırken karanlıktan ARA TONA (#7d3116),
      yapıştıktan sonra tam terrakotaya. Böylece renk yolculuğu 198px'e
@@ -121,9 +157,9 @@ export function Statement() {
         Daha açık seçilirse tırmanan bölümün üst kenarı sayfadan ayrışıyor ve
         sert bir çizgi olarak görünüyor. */
   const zemin = useTransform([yukselis, p, cikis], ([r, pp, c]: number[]) =>
-    c > 0
+    c > EPS
       ? karistir("#bf4d24", "#09090b", c / 0.85)
-      : pp <= 0
+      : pp <= EPS
         ? karistir("#09090b", "#7d3116", r)
         : pp < V.girisYikama[1]
           ? karistir("#7d3116", "#bf4d24", pp / V.girisYikama[1])
@@ -137,13 +173,13 @@ export function Statement() {
   const dokuCikis = useTransform(cikis, [0, 0.7], [0.6, 0]);
   const dokuOpacity = useTransform(
     [yukselis, dokuYukselis, dokuPin, dokuCikis],
-    ([, ry, py, cy]: number[]) => (cikis.get() > 0 ? cy : p.get() <= 0 ? ry : py),
+    ([, ry, py, cy]: number[]) => (cikis.get() > EPS ? cy : p.get() <= EPS ? ry : py),
   );
   const dokuScale = useTransform([yukselis, p], ([r, pp]: number[]) =>
-    pp <= 0 ? 1.55 - 0.2 * r : 1.35 - 0.3 * pp,
+    pp <= EPS ? 1.55 - 0.2 * r : 1.35 - 0.3 * pp,
   );
   const dokuRotate = useTransform([yukselis, p], ([r, pp]: number[]) =>
-    pp <= 0 ? -10 + 4 * r : -6 + 10 * pp,
+    pp <= EPS ? -10 + 4 * r : -6 + 10 * pp,
   );
 
   /* ⚠️ ÖN KENAR MASKESİ — yalnız tırmanış boyunca. Bölüm ısınmaya başlayınca
@@ -164,12 +200,12 @@ export function Statement() {
   const blurPx = useTransform(cikis, [0.02, 0.6], [0, 10]);
   const filter = useTransform(blurPx, (v) => `blur(${v}px)`);
 
-  const etiketOpacity = useTransform(p, V.etiket, ACIL);
-  const etiketY = useTransform(p, V.etiket, [18, 0, 0]);
+  const etiketOpacity = useTransform(p, V.etiket, ACIL, { ease: YUMUSAK });
+  const etiketY = useTransform(p, V.etiket, [18, 0, 0], { ease: YUMUSAK });
 
-  const ayracScale = useTransform(p, V.ayrac, ACIL);
-  const paraOpacity = useTransform(p, V.paragraf, ACIL);
-  const paraY = useTransform(p, V.paragraf, [24, 0, 0]);
+  const ayracScale = useTransform(p, V.ayrac, ACIL, { ease: YUMUSAK });
+  const paraOpacity = useTransform(p, V.paragraf, ACIL, { ease: YUMUSAK });
+  const paraY = useTransform(p, V.paragraf, [24, 0, 0], { ease: YUMUSAK });
 
   return (
     <section ref={kap} className="relative h-[320vh]" aria-label="Okami'nin çalışma döngüsü">
@@ -243,8 +279,8 @@ function Kelime({
   reduce: boolean;
 }) {
   const aralik = KELIME_ARALIK[i];
-  const opacity = useTransform(p, aralik, ACIL);
-  const y = useTransform(p, aralik, ["0.42em", "0em", "0em"]);
+  const opacity = useTransform(p, aralik, ACIL, { ease: YUMUSAK });
+  const y = useTransform(p, aralik, ["0.42em", "0em", "0em"], { ease: YUMUSAK });
   /* Kelime kendi vuruşunda İNİYOR. Eskiden yalnız t3→t1 renk değişimiydi;
      sahne yapısı kurulunca renk tek başına "bir şey oldu" hissi vermiyordu. */
   return (
