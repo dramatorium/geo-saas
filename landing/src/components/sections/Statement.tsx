@@ -182,17 +182,12 @@ export function Statement() {
     pp <= EPS ? -10 + 4 * r : -6 + 10 * pp,
   );
 
-  /* ⚠️ ÖN KENAR MASKESİ — yalnız tırmanış boyunca. Bölüm ısınmaya başlayınca
-     üst kenarı sayfadan ayrışıp sert bir yatay çizgi olarak görünüyordu
-     (karede net görülüyor). Maske o kenarı yumuşatıyor: tırmanışın başında
-     ekranın %58i kadar bir geçiş bandı var, yapışırken 0a kapanıyor.
-     0,88de kapatmak denendi: son 45pxde sert bir çizgi geri geliyordu.
-     Metin bu evrede henüz görünmediği için maske hiçbir yazıyı kesmiyor. */
-  const maskeBant = useTransform(yukselis, [0, 0.97], [58, 0]);
-  const maskeImage = useTransform(
-    maskeBant,
-    (v) => `linear-gradient(to bottom, transparent 0%, #000 ${v.toFixed(1)}%)`,
-  );
+  /* ⚠️ ÖN KENAR MASKESİ KALDIRILDI, GERİ EKLEME.
+     Tırmanan bölümün üst kenarını yumuşatmak için ekranın %58'i kadar bir
+     geçiş bandı vardı. Kenarı yumuşatıyordu ama BEDELİ ağırdı: yarı saydam
+     terrakota, hero'nun arama çubuğunun ve "kredi kartı gerekmez" satırının
+     ÜSTÜNE yayılıp onları yıkıyordu (kullanıcının karesinde net görülüyor).
+     Sert kenar, okunmayan bir CTA'dan iyidir. */
 
   /* çıkış: içerik bulanıklaşıp küçülerek çekilir, altındaki PanelProof biner */
   const cikisOpacity = useTransform(cikis, [0.02, 0.6], [1, 0]);
@@ -210,11 +205,7 @@ export function Statement() {
   return (
     <section ref={kap} className="relative h-[320vh]" aria-label="Okami'nin çalışma döngüsü">
       <motion.div
-        style={{
-          backgroundColor: zemin,
-          maskImage: maskeImage,
-          WebkitMaskImage: maskeImage,
-        }}
+        style={{ backgroundColor: zemin }}
         className="sticky top-0 isolate flex h-[100svh] items-center overflow-hidden"
       >
         {/* doku katmanı — multiply, bkz. kontrast notu */}

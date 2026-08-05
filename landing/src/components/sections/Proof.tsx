@@ -13,8 +13,6 @@ import {
 } from "motion/react";
 import { useScrubSpring } from "@/lib/motion";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
-import { ArrowRight } from "@/components/ui/Icons";
-import { ENGINES } from "@/components/ui/EngineLogos";
 import { LivePanel } from "@/components/sections/LivePanel";
 
 /* İzni teyit edilmiş İKİ gerçek logo. Uydurma marka eklenmiyor —
@@ -352,38 +350,12 @@ export function PanelProof() {
         <LivePanel />
       </div>
 
-      <div className="wrap">
-        {/* ⚠️ "Tek sayı, üç referans" bloğu BURADAN KALDIRILDI — kamera turunun
-            dördüncü durağı birebir aynı cümleyi söylüyor. İki kez yazmak
-            sayfanın kendini tekrar etmesi olurdu. */}
-        <Reveal className="mt-16 flex flex-col gap-5 border-t border-line pt-8 md:flex-row md:items-center md:justify-between">
-          <RevealItem>
-            <p className="lab">6 AI motorunda alıntılanmanı ölçüyoruz</p>
-          </RevealItem>
-          <RevealItem>
-            <ul className="flex flex-wrap items-center gap-x-7 gap-y-3">
-              {ENGINES.map((e) => (
-                <li
-                  key={e.name}
-                  className="inline-flex items-center gap-2 text-[0.95rem] font-medium text-t2 transition-colors duration-200 hover:text-t1"
-                >
-                  <span className="grid size-[22px] place-items-center">{e.icon}</span>
-                  {e.name}
-                </li>
-              ))}
-            </ul>
-          </RevealItem>
-          <RevealItem>
-            <a
-              href="#fiyat"
-              className="inline-flex items-center gap-2 font-semibold text-ac transition-colors duration-200 hover:text-ac-dim"
-            >
-              Fiyatlandırmayı gör
-              <ArrowRight className="size-[18px]" />
-            </a>
-          </RevealItem>
-        </Reveal>
-      </div>
+      {/* ⚠️ BU BÖLÜMDEN İKİ BLOK KALDIRILDI, geri eklemeden önce oku:
+          · "Tek sayı, üç referans" — kamera turunun dördüncü durağı birebir
+            aynı cümleyi söylüyor.
+          · MOTOR ŞERİDİ ("6 AI motorunda alıntılanmanı ölçüyoruz" + altı logo
+            + "Fiyatlandırmayı gör") — hemen altına gelen Sayılar bandı aynı
+            şeyi söylüyor. Logolar kaybolmasın diye Stats.tsx'e taşındı. */}
     </section>
   );
 }

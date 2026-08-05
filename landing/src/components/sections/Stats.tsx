@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView, useMotionValue, useReducedMotion } from "motion/react";
+import { ENGINES } from "@/components/ui/EngineLogos";
 
 /**
  * SAYILAR — motorların hemen altında, 0'dan yukarı sayan bant.
@@ -30,13 +31,15 @@ const SAYILAR = [
     on: "",
     son: "",
     baslik: "AI motoru",
-    alt: "ChatGPT · Gemini · Perplexity · Claude · Grok · Copilot",
+    alt: "",
+    logolar: true,
   },
   {
     n: 2,
     on: "~",
     son: " dk",
     baslik: "İlk skor",
+    logolar: false,
     alt: "Kredi kartı gerekmez, kurulum beklemez",
   },
   {
@@ -44,6 +47,7 @@ const SAYILAR = [
     on: "",
     son: "",
     baslik: "Kurulum yolu",
+    logolar: false,
     alt: "WordPress · Cloudflare Worker · Edge API — ilk ikisi kodsuz",
   },
   {
@@ -51,6 +55,7 @@ const SAYILAR = [
     on: "",
     son: "",
     baslik: "Keşif dosyası",
+    logolar: false,
     alt: "llms.txt · ai-plugin.json · JSON-LD",
   },
 ];
@@ -105,7 +110,23 @@ export function Stats() {
                 <Sayac to={s.n} on={s.on} son={s.son} play={play} />
               </p>
               <p className="mt-3 font-semibold text-t1">{s.baslik}</p>
-              <p className="mt-1.5 text-sm leading-relaxed text-t3">{s.alt}</p>
+              {s.logolar ? (
+                /* ⚠️ LOGOLAR BURAYA TAŞINDI. Eskiden PanelProof'un altında ayrı
+                   bir "motor şeridi" vardı; bu bant aynı şeyi söylediği için o
+                   şerit kaldırıldı ama altı marka logosu sayfadan tamamen
+                   kaybolmasın diye buraya alındı. Düz metin liste yerine
+                   logolar duruyor — tanınırlık metinden güçlü. */
+                <ul className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-2">
+                  {ENGINES.map((e) => (
+                    <li key={e.name} className="inline-flex items-center gap-1.5 text-sm text-t3">
+                      <span className="grid size-[18px] shrink-0 place-items-center">{e.icon}</span>
+                      {e.name}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1.5 text-sm leading-relaxed text-t3">{s.alt}</p>
+              )}
             </motion.div>
           ))}
         </div>
