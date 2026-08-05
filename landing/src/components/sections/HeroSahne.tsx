@@ -58,7 +58,7 @@ export function HeroSahne({ children }: { children: ReactNode }) {
      olduğu için hidrasyonda fark üretmiyor. */
   const bitis = vh || 800;
 
-  const scale = useTransform(surucu, [0, bitis], [1, 0.93]);
+  const scale = useTransform(surucu, [0, bitis], [1, 0.86]);
   const y = useTransform(surucu, [0, bitis], [0, -44]);
   const opacity = useTransform(surucu, [0, bitis], [1, reduce ? 0.72 : 0.45]);
 

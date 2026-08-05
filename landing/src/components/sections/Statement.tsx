@@ -228,7 +228,18 @@ export function Statement() {
     <section ref={kap} className="relative h-[320vh]" aria-label="Okami'nin çalışma döngüsü">
       <motion.div
         style={{ backgroundColor: zemin }}
-        className="sticky top-0 isolate flex h-[100svh] items-center overflow-hidden"
+        /* ⚠️ ÜST GÖLGE — panelin hero'nun üstüne BİNDİĞİNİ okutuyor. Silme.
+           Zemin, tırmanışta sayfa zeminiyle aynı renk (sebebi `zemin` notunda).
+           Bu doğru ama tek başına bırakıldığında panel GÖRÜNMEZ BİR SİLGİYE
+           dönüşüyordu: hero sert bir çizgiyle kesiliyor, altı bomboş duruyordu.
+           Ölçüldü (kaydırma 300, kenar y=500): y=499 rgb(56,58,61) →
+           y=501 rgb(27,27,30), kanal başına ~30 basamak.
+           Gölge iki şartı da bozmadan çözüyor: (1) elemanın DIŞINDA, yukarı
+           doğru çiziliyor — terrakotanın içine band bırakmıyor; (2) renk değil
+           koyuluk katıyor — sert çizgi yerine derinlik okunuyor.
+           ⚠️ Terrakota TON'uyla yapma. Daha önce hem sert renk çizgisi hem gri
+              band denendi, ikisi de kullanıcı tarafından reddedildi. */
+        className="sticky top-0 isolate flex h-[100svh] items-center overflow-hidden shadow-[0_-30px_46px_-14px_rgba(0,0,0,0.82)]"
       >
         {/* doku katmanı — multiply, bkz. kontrast notu */}
         <motion.div
