@@ -18,9 +18,17 @@ import {
  * Statik .webp'nin içi oynatılamaz; bu blok panelin üst yarısını DOM olarak
  * yeniden kuruyor, böylece sayaçlar sayabiliyor ve çizgiler çizilebiliyor.
  *
- * ⚠️ RAKAMLAR UYDURMA DEĞİL: hepsi prototype-panel-demo.html'in Genel Bakış
- *    ekranındaki değerlerin aynısı (24 · 7 · −12 · %38 · %32/45/28 · 4,2).
- *    Sparkline noktaları da panelin kendi <polyline> verisinden alındı.
+ * ⚠️ RAKAMLAR UYDURMA DEĞİL: prototype-panel-demo.html'in Genel Bakış
+ *    ekranındaki değerlerin aynısı (24 · 7 · −12 · %38 · sektör %45 ·
+ *    geçen dönem %28). Sparkline noktaları da panelin kendi <polyline>'ından.
+ *
+ *    TEK İSTİSNA — GÖRÜNÜRLÜK SKORU: prototipte %32, burada %38.
+ *    Kullanıcının kararı ("sayı 32 değil 38 olmalı"): iki büyük yüzde yan yana
+ *    duruyor ve farklı olmaları hata gibi okunuyordu. Skor artık aktivite
+ *    oranıyla aynı. Bunun ZORUNLU sonucu: delta rozeti de yeniden hesaplandı,
+ *    38 − 28 = 10, yani "▲ 4,2" -> "▲ 10". Rozet elle yazılan bir süs değil,
+ *    "bu dönem" ile "geçen dönem" farkı; 4,2 bırakılsaydı kart yalan söylerdi.
+ *    Prototip HENÜZ %32'de — orayı da taşımak ayrı bir karar.
  * ⚠️ SAYI YAZIMI TÜRKÇE, İSTİSNASIZ: yüzde işareti sayıdan ÖNCE (%38),
  *    ondalık ayracı VİRGÜL (4,2 · %3,45). Panelde bir ara "32%" ve "3.45%"
  *    vardı; ikisi de yanlarındaki "%32"/"%38" ile aynı satırda çelişiyordu.
@@ -194,12 +202,15 @@ export function LivePanel() {
   const play = useInView(ref, { once: true, amount: 0.25 });
   const reduce = useReducedMotion();
 
-  /* skor halkası: 32/100 → çevrenin %32'si */
-  const ring = useMotionValue(reduce ? 0.32 : 0);
+  /* Skor halkası: 38/100 → çevrenin %38'i.
+     ⚠️ BU DEĞER ÜÇ YERDE AYNI OLMAK ZORUNDA: halkanın dolgusu (burası),
+        ortadaki sayı ve "Bu dönem" satırı. Biri unutulursa kart kendi kendini
+        yalanlar. Delta rozeti de bu değerden türer: 38 − 28 = 10. */
+  const ring = useMotionValue(reduce ? 0.38 : 0);
   const dash = useTransform(ring, (v) => `${v} 1`);
   useEffect(() => {
     if (reduce || !play) return;
-    const c = animate(ring, 0.32, { duration: 1.2, ease: EASE });
+    const c = animate(ring, 0.38, { duration: 1.2, ease: EASE });
     return () => c.stop();
   }, [play, ring, reduce]);
 
@@ -275,7 +286,7 @@ export function LivePanel() {
           Özet metni kayboldu diye silinmedi — sr-only olarak aşağıda duruyor. */}
       <p className="sr-only">
         Okami paneli — Genel Bakış: 24 taranan prompt, 7 aylık atıf, −12 rakip açığı, %38 birleşik
-        atıf oranı, görünürlük skoru %32 (sektör hedefi %45, geçen dönem %28) ve öncelikli
+        atıf oranı, görünürlük skoru %38 (sektör hedefi %45, geçen dönem %28) ve öncelikli
         aksiyonlar.
       </p>
 
@@ -483,7 +494,7 @@ export function LivePanel() {
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-white/90">Görünürlük Skoru</p>
               <span className="rounded-full bg-pos/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-pos">
-                ▲ 4,2
+                ▲ 10
               </span>
             </div>
 
@@ -506,18 +517,18 @@ export function LivePanel() {
                 <span className="absolute inset-0 grid place-items-center text-center">
                   <span className="font-display text-xl leading-none font-semibold text-white tabular-nums">
                     {/* ⚠️ prefix, suffix DEĞİL. Burası bir ara suffix="%" idi ve
-                        halkanın ortası "32%" yazarken hemen yanındaki satır
-                        "%32" yazıyordu — aynı kartta iki ayrı yazım. Sayfadaki
+                        halkanın ortası "38%" yazarken hemen yanındaki satır
+                        "%38" yazıyordu — aynı kartta iki ayrı yazım. Sayfadaki
                         bütün yüzdeler Türkçe sırayla (%45, %38, %41...); tek
                         istisna burasıydı. suffix'e geri dönme. */}
-                    <Counter to={32} play={play} prefix="%" />
+                    <Counter to={38} play={play} prefix="%" />
                   </span>
                 </span>
               </div>
 
               <ul className="flex-1 text-xs">
                 {[
-                  ["Bu dönem", "%32", "bg-pos"],
+                  ["Bu dönem", "%38", "bg-pos"],
                   ["Sektör hedefi", "%45", "bg-white"],
                   ["Geçen dönem", "%28", "bg-white/30"],
                 ].map(([l, v, dot], i) => (
