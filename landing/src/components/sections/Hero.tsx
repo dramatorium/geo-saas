@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Image from "next/image";
 import { motion } from "motion/react";
 import { useReducedMotion } from "motion/react";
 import { Search, ArrowRight, Check } from "@/components/ui/Icons";
@@ -45,8 +46,42 @@ export function Hero() {
     : { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: spring } };
 
   return (
-    <section className="wrap pt-16 pb-12 md:pt-28 md:pb-20">
-      <div className="mx-auto max-w-4xl text-center">
+    <section className="relative wrap pt-16 pb-12 md:pt-28 md:pb-20">
+      {/* ——— ATMOSFER ———
+          ⚠️ OBJE DEĞİL, ATMOSFER. Hero'da bir ara tam ekran sahne + 3B obje
+             vardı; kullanıcı "daha profesyonel" diye kaldırttı, sonra teleskop
+             ve yıldızlar da gitti. Buraya bir daha obje/mascot koyma — bu
+             katman yalnız ışık düşümü ve tane.
+          ⚠️ TAM GENİŞLİK için `w-screen` + ortalama gerekiyor: bu bölüm `wrap`
+             sınıfında, yani 1140px'e kelepçeli. Absolute çocuk onu miras alır.
+          ⚠️ Parlama ALTTA duruyor — başlığın olduğu üst yarı bilerek karanlık.
+             Görseli değiştirirsen üst yarının koyu kaldığını ÖLÇ; beyaz başlık
+             oraya oturuyor.
+          Higgsfield'da üretildi (nano_banana_2, 2k), 2000px'e indirilip
+          cwebp -q76 ile 7,6KB'a düştü. */}
+      <div
+        className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 overflow-hidden"
+        style={{
+          /* ⚠️ ALT KENAR MASKESİ ŞART. Görselin en parlak yeri alt kenarı;
+             maskesiz bırakılınca bölümün bittiği yerde SERT BİR ÇİZGİ
+             oluşuyordu (güven logolarının hemen üstünde net görülüyordu).
+             Maske son %28'i söndürüyor, parlama TrustBand'e doğru eriyor. */
+          maskImage: "linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%)",
+          WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%)",
+        }}
+        aria-hidden
+      >
+        <Image
+          src="/img/hero-atmosfer.webp"
+          alt=""
+          fill
+          sizes="100vw"
+          priority
+          className="object-cover object-bottom opacity-80"
+        />
+      </div>
+
+      <div className="relative mx-auto max-w-4xl text-center">
         <motion.h1
           initial="hidden"
           animate="show"
