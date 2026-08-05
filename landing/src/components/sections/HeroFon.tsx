@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
 
@@ -21,10 +21,22 @@ import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
  *    Normal kodlamada anahtar kareler arası ~2sn olur ve `currentTime`
  *    atandığında tarayıcı en yakın anahtar kareye gider — kaydırırken görüntü
  *    kilitlenip sıçrar. Tüm-kare kodlama bunu çözüyor ama DOSYAYI BÜYÜTÜYOR;
- *    bedeli bilinçli. Kare hızı 10fps: sürükleme bir ekran boyu ~800px'de
- *    50 kare demek, yani ~16px'te bir kare — göz bunu sürekli görüyor.
- *      4K 3840px · 10fps · crf30 → 4,15MB
- *      1920px    · 10fps · crf25 → 2,40MB
+ *    bedeli bilinçli.
+ *      4K 3840px · 24fps · crf32 → 5,66MB
+ *      1920px    · 24fps · crf28 → 3,05MB
+ *
+ * ⚠️ KARE HIZINI 24'ÜN ALTINA DÜŞÜRME. Bir ara 12, sonra 10fps denendi ve
+ *    "dosya yarıya iniyor, göz farkı görmez" diye yazılmıştı — YANLIŞTI,
+ *    kullanıcı hemen yakaladı ("kaydırınca takıla takıla gidiyor").
+ *    Sebebi ölçüldü: sürükleme aralığı BİR EKRAN BOYU, yani klibin TAMAMI
+ *    ~900px'e sığıyor. 10fps'te 50 kare = her 18 pikselde bir görüntü
+ *    sıçraması, ve ardışık kareler arası fark 2,66/255 (49 geçişin 49'u
+ *    >2,0) — yani sıçramalar küçük değil, kamera gerçekten atlıyor.
+ *    24fps'te 121 kare = 900px'te 7,4 px/kare. Ekran yüksekliğine göre:
+ *      700px → 5,8 px/kare · 900 → 7,4 · 1100 → 9,1 · 1400 → 11,6
+ *    CRF seçimi de ölçüldü (kaynağa SSIM sadakati): crf28 0,9919/8,70MB ·
+ *    crf30 0,9908/7,05 · crf32 0,9894/5,66 · crf34 0,9875/4,70. Sadakat
+ *    farkı %0,44 iken boyut farkı %46 — crf32 o yüzden seçildi.
  *
  * ⚠️ 4K ARTIK GERÇEK, AMA KAYNAK DEĞİL — TÜRETİLMİŞ. Model 1284×716 verdi;
  *    ilk denemede lanczos ile büyütmüştüm ve kullanıcı "4k değil, keskin
@@ -51,6 +63,8 @@ import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
 
 const GENIS_ESIK = 900; // altında video yok
 const YUKSEK_ESIK = 2200; // css px × dpr — üstünde 4K
+const FPS = 24; // kodlanan kare hızı; kare ayıklaması buna dayanıyor
+const SEEK_TAVAN = 400; // ms — bir seek bu kadar sürerse takılmış say, kilidi aç
 
 type Katman = null | "yok" | "1920" | "4k";
 
@@ -60,6 +74,12 @@ export function HeroFon() {
   const video = useRef<HTMLVideoElement>(null);
   const ekranY = useRef(800);
   const { scrollY } = useScroll();
+
+  /* Sürükleme durumu — hepsi ref, hiçbiri render tetiklemiyor. */
+  const sonKare = useRef(-1); // en son İSTENEN kare (gereksiz seek'i eler)
+  const hedef = useRef<number | null>(null); // bekleyen seek konumu
+  const mesgul = useRef(false); // uçuşta seek var mı
+  const basladi = useRef(0); // uçuştaki seek'in başlangıç zamanı
 
   useEffect(() => {
     const olc = () => {
@@ -73,6 +93,28 @@ export function HeroFon() {
     return () => window.removeEventListener("resize", olc);
   }, []);
 
+  /* Bekleyen hedefi uygula. Aynı anda YALNIZ BİR seek uçuşta olur.
+     ⚠️ Bunu "gereksiz karmaşa" diye sadeleştirme. Eskiden her kaydırma tikinde
+        koşulsuz `currentTime` atanıyordu; 10fps'te bu tolere edilebiliyordu ama
+        24fps'te saniyede çok daha fazla istek doğuyor ve tarayıcı BİTMEMİŞ
+        seek'i iptal edip yenisine başlıyor. Sonuç ters: sürükleme daha da
+        kesik kesik oluyor. Burada her seek'in bitmesi bekleniyor, bu sırada
+        gelen kaydırmalar tek bir "en son hedef"te birikiyor — yani hiçbir
+        girdi kaybolmuyor, sadece ara istekler atlanıyor. */
+  const uygula = useCallback(() => {
+    const v = video.current;
+    if (!v || hedef.current === null) return;
+    /* Emniyet supabı: `seeked` bazı tarayıcılarda kaynak değişimi/görünmez
+       sekme gibi durumlarda hiç gelmiyor. O hâlde kilit kalıcı olur ve sahne
+       tamamen donar — takılmadan beter. SEEK_TAVAN sonrası zorla devam et. */
+    if (mesgul.current && performance.now() - basladi.current < SEEK_TAVAN) return;
+    const t = hedef.current;
+    hedef.current = null;
+    mesgul.current = true;
+    basladi.current = performance.now();
+    v.currentTime = t;
+  }, []);
+
   /* Sürükleme: hero bir ekran boyunca çekilirken video baştan sona gidiyor.
      ⚠️ Aralık HeroSahne'deki çekilme aralığıyla AYNI (0 → ekran yüksekliği).
         Birini değiştirirsen diğerini de değiştir, yoksa video hero yerinde
@@ -81,7 +123,15 @@ export function HeroFon() {
     const v = video.current;
     if (!v || !v.duration || Number.isNaN(v.duration)) return;
     const o = Math.min(1, Math.max(0, y / ekranY.current));
-    v.currentTime = o * v.duration;
+
+    /* Kareye yapıştır. İki kazanç: (1) aynı kareyi tekrar isteyen kaydırma
+       tikleri tamamen eleniyor — yavaş kaydırmada isteklerin çoğu bu; (2) hedef
+       kare ORTASI olduğu için ondalık yuvarlama komşu kareye kaçamıyor. */
+    const kare = Math.round(o * (v.duration * FPS - 1));
+    if (kare === sonKare.current) return;
+    sonKare.current = kare;
+    hedef.current = (kare + 0.5) / FPS;
+    uygula();
   });
 
   if (reduce || katman === null || katman === "yok") {
@@ -105,6 +155,10 @@ export function HeroFon() {
       preload="auto"
       poster="/img/hero-sahne.webp"
       aria-hidden
+      onSeeked={() => {
+        mesgul.current = false;
+        uygula(); // bu sırada biriken hedef varsa gecikmeden yakala
+      }}
       className="absolute inset-0 h-full w-full object-cover object-center opacity-70"
     >
       <source src={katman === "4k" ? "/vid/sahne-4k.mp4" : "/vid/sahne.mp4"} type="video/mp4" />
