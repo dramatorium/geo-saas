@@ -19,8 +19,13 @@ import {
  * yeniden kuruyor, böylece sayaçlar sayabiliyor ve çizgiler çizilebiliyor.
  *
  * ⚠️ RAKAMLAR UYDURMA DEĞİL: hepsi prototype-panel-demo.html'in Genel Bakış
- *    ekranındaki değerlerin aynısı (24 · 7 · −12 · %38 · %32/45/28 · 4.2).
+ *    ekranındaki değerlerin aynısı (24 · 7 · −12 · %38 · %32/45/28 · 4,2).
  *    Sparkline noktaları da panelin kendi <polyline> verisinden alındı.
+ * ⚠️ SAYI YAZIMI TÜRKÇE, İSTİSNASIZ: yüzde işareti sayıdan ÖNCE (%38),
+ *    ondalık ayracı VİRGÜL (4,2 · %3,45). Panelde bir ara "32%" ve "3.45%"
+ *    vardı; ikisi de yanlarındaki "%32"/"%38" ile aynı satırda çelişiyordu.
+ *    Nokta bu projede binlik ayracı (₺2.990) — ondalıkta kullanılamaz.
+ *    Aynı düzeltme prototype-panel-demo.html'e de uygulandı, ikisi eşleşiyor.
  * ⚠️ REDUCE-MOTION — İKİ AYRI SINIF, KARIŞTIRMA:
  *    · Açılıştaki sayma, çizgi çizimi ve halka OTONOM (zamana bağlı) —
  *      reduce'ta çalışmaz, her şey doğrudan son değerinde render edilir.
@@ -144,7 +149,7 @@ const ACTIONS = [
       gelen gerçek değer ve imleç çekilince geri dönülen varsayılan o.
       Seriyi değiştirirken son elemanı bozma.
    ⚠️ Aylık seri temsilîdir — eski dekoratif eğri de öyleydi. Gerçek olan tek
-      şey başlıktaki %38 ve ▲3.45%; imleç çekildiğinde ekran onlara döner. */
+      şey başlıktaki %38 ve ▲%3,45; imleç çekildiğinde ekran onlara döner. */
 const AKTIVITE = [
   { ay: "Oca", v: 18 },
   { ay: "Şub", v: 22 },
@@ -199,7 +204,7 @@ export function LivePanel() {
   }, [play, ring, reduce]);
 
   /* ——— grafik gezinmesi ———
-     secili === null → varsayılan: %38 + ▲3.45% (prototipten gelen gerçek
+     secili === null → varsayılan: %38 + ▲%3,45 (prototipten gelen gerçek
      değerler) ve nokta son ayda. Seçim varken o ayın değeri ve bir önceki aya
      göre puan farkı gösteriliyor.
      ⚠️ Bu ETKİLEŞİM, otonom animasyon değil — reduce-motion'da da ÇALIŞIR;
@@ -236,7 +241,12 @@ export function LivePanel() {
   };
 
   const fark: { metin: string; ton: "pos" | "neg" | "notr" } = (() => {
-    if (secili === null) return { metin: "▲ 3.45%", ton: "pos" };
+    /* ⚠️ "%3,45" — "3.45%" DEĞİL. Rozet, başlıktaki %38'in TAM YANINDA duruyor;
+       biri "%38" biri "3.45%" olunca aynı satırda iki ayrı yazım oluyordu.
+       Nokta da bilerek virgül: sayfada ₺2.990 var, orada nokta BİNLİK ayracı —
+       aynı sayfada nokta hem binlik hem ondalık olamaz. Aynı düzeltme
+       public/prototype-panel-demo.html'e de uygulandı, ikisi eşleşiyor. */
+    if (secili === null) return { metin: "▲ %3,45", ton: "pos" };
     if (secili === 0) return { metin: "serinin başı", ton: "notr" };
     const d = AKTIVITE[secili].v - AKTIVITE[secili - 1].v;
     return { metin: `${d >= 0 ? "▲" : "▼"} ${Math.abs(d)} puan`, ton: d >= 0 ? "pos" : "neg" };
@@ -473,7 +483,7 @@ export function LivePanel() {
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-white/90">Görünürlük Skoru</p>
               <span className="rounded-full bg-pos/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-pos">
-                ▲ 4.2
+                ▲ 4,2
               </span>
             </div>
 
