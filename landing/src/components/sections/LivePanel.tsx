@@ -144,28 +144,33 @@ const ACTIONS = [
   { t: "llms.txt'e hizmet kapsamı satırı ekle", etki: "orta", efor: "düşük" },
 ];
 
-/* ——— AI Görünürlük Aktivitesi: üç dönem, üç seri ———
+/* ——— AI Görünürlük Aktivitesi: dört dönem, dört seri ———
    Eğri önce elle yazılmış tek bir bezier `d` idi — arkasında VERİ YOKTU, o
-   yüzden üstüne gelince gösterilecek bir sayı da yoktu. Artık üç seri var ve
+   yüzden üstüne gelince gösterilecek bir sayı da yoktu. Artık dört seri var ve
    çizgi de alan da bunlardan üretiliyor.
 
-   ⚠️ ÜÇÜ DE 38'DE BİTMEK ZORUNDA. Başlıktaki %38 panelin gerçek değeri;
+   ⚠️ DÖRDÜ DE 38'DE BİTMEK ZORUNDA. Başlıktaki %38 panelin gerçek değeri;
       hangi dönem seçilirse seçilsin "şu an" aynı yerde olmalı. Bir seriyi
       düzenlerken son elemanı bozma, yoksa sekme değiştirince büyük sayı
       zıplar ve kart kendi kendini yalanlar.
    ⚠️ Seriler BİRBİRİYLE TUTARLI: haftalıkların Tem ortalaması ≈ aylık Tem (35),
-      Ağu ≈ 32, Eyl ≈ 38; günlüklerin ortalaması ≈ aylık Eyl (38). Rastgele
-      sayı atmadan önce bu bağı kontrol et.
+      Ağu ≈ 32, Eyl ≈ 38; günlüklerin ortalaması ≈ aylık Eyl (38); yıllık
+      serinin son yılı = bu yılın bugünkü değeri (38). Rastgele sayı atmadan
+      önce bu bağı kontrol et.
+   ⚠️ "Yıllık" sekmesi eski "1Y" çipinin yerini almıyor — o çip bir ARALIK
+      etiketiydi (son 1 yıl), bu bir GRANÜLERLİK (yıl yıl, 2022→2026).
    ⚠️ Seriler temsilîdir — eski dekoratif eğri de öyleydi. Gerçek olan tek şey
       son nokta (%38); panelin kendi verisi buraya bağlanınca burası değişir. */
 const SERILER = [
   {
-    id: "aylik",
-    ad: "Aylık",
+    id: "gunluk",
+    ad: "Günlük",
     veri: [
-      { et: "Oca", v: 18 }, { et: "Şub", v: 22 }, { et: "Mar", v: 26 },
-      { et: "Nis", v: 45 }, { et: "May", v: 30 }, { et: "Haz", v: 27 },
-      { et: "Tem", v: 35 }, { et: "Ağu", v: 32 }, { et: "Eyl", v: 38 },
+      { et: "1 Eyl", v: 34 }, { et: "2 Eyl", v: 36 }, { et: "3 Eyl", v: 33 },
+      { et: "4 Eyl", v: 37 }, { et: "5 Eyl", v: 39 }, { et: "6 Eyl", v: 36 },
+      { et: "7 Eyl", v: 34 }, { et: "8 Eyl", v: 37 }, { et: "9 Eyl", v: 40 },
+      { et: "10 Eyl", v: 38 }, { et: "11 Eyl", v: 35 }, { et: "12 Eyl", v: 37 },
+      { et: "13 Eyl", v: 36 }, { et: "14 Eyl", v: 39 }, { et: "15 Eyl", v: 38 },
     ],
   },
   {
@@ -180,17 +185,29 @@ const SERILER = [
     ],
   },
   {
-    id: "gunluk",
-    ad: "Günlük",
+    id: "aylik",
+    ad: "Aylık",
     veri: [
-      { et: "1 Eyl", v: 34 }, { et: "2 Eyl", v: 36 }, { et: "3 Eyl", v: 33 },
-      { et: "4 Eyl", v: 37 }, { et: "5 Eyl", v: 39 }, { et: "6 Eyl", v: 36 },
-      { et: "7 Eyl", v: 34 }, { et: "8 Eyl", v: 37 }, { et: "9 Eyl", v: 40 },
-      { et: "10 Eyl", v: 38 }, { et: "11 Eyl", v: 35 }, { et: "12 Eyl", v: 37 },
-      { et: "13 Eyl", v: 36 }, { et: "14 Eyl", v: 39 }, { et: "15 Eyl", v: 38 },
+      { et: "Oca", v: 18 }, { et: "Şub", v: 22 }, { et: "Mar", v: 26 },
+      { et: "Nis", v: 45 }, { et: "May", v: 30 }, { et: "Haz", v: 27 },
+      { et: "Tem", v: 35 }, { et: "Ağu", v: 32 }, { et: "Eyl", v: 38 },
+    ],
+  },
+  {
+    id: "yillik",
+    ad: "Yıllık",
+    veri: [
+      { et: "2022", v: 9 }, { et: "2023", v: 14 }, { et: "2024", v: 21 },
+      { et: "2025", v: 29 }, { et: "2026", v: 38 },
     ],
   },
 ] as const;
+
+/* ⚠️ VARSAYILAN AYLIK, yani ilk sekme DEĞİL. Sekmeler borsa grafiklerindeki
+   gibi ince→kalın sıralı (G · H · A · Y); varsayılanı Günlük yapmak 15 günlük
+   bir pencereyi "ürünün hikâyesi" diye göstermek olurdu. Aylık, hem eksende
+   Oca–Eyl'i hem tepe/çukur ritmini gösteren tek pencere. */
+const VARSAYILAN_DONEM = SERILER.findIndex((x) => x.id === "aylik");
 
 /* Catmull-Rom → kübik bezier. Eski eğrinin yumuşaklığını korur; köşeli
    polyline "grafik" değil "tablo" gibi okunuyordu. */
@@ -260,7 +277,7 @@ export function LivePanel() {
      ⚠️ Bu ETKİLEŞİM otonom animasyon değil, kullanıcının eylemi — reduce-motion'da
         da çalışır; reduce yalnız geçiş süresini 0'a indiriyor. */
   const grafikRef = useRef<HTMLDivElement>(null);
-  const [donem, setDonem] = useState(0);
+  const [donem, setDonem] = useState(VARSAYILAN_DONEM);
   const [secili, setSecili] = useState<number | null>(null);
   const seri = SERILER[donem];
   const h = HESAP[donem];
@@ -394,7 +411,11 @@ export function LivePanel() {
 
           {/* alan grafiği */}
           <motion.div {...rise(3)} className="rounded-xl bg-white/[0.03] p-4">
-            <div className="flex items-start justify-between gap-3">
+            {/* ⚠️ Dar ekranda ALT ALTA. Yan yana bırakılınca dört sekme
+                genişliği yiyor, "AI Görünürlük Aktivitesi" üç satıra ve
+                altyazı dört satıra kırılıyordu (390px'te ölçüldü). Sekme
+                sayısı artarsa bu kırılım noktasını yeniden bak. */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-sm font-semibold text-white/90">AI Görünürlük Aktivitesi</p>
                 {/* ⚠️ Altyazı seçili dönemi İZLER. Sabitken "Haftalık ... oranı"
@@ -412,7 +433,7 @@ export function LivePanel() {
               <div
                 role="group"
                 aria-label="Zaman aralığı"
-                className="flex shrink-0 gap-0.5 rounded-lg bg-white/[0.05] p-0.5"
+                className="flex w-fit shrink-0 gap-0.5 rounded-lg bg-white/[0.05] p-0.5"
               >
                 {SERILER.map((x, i) => (
                   <button
