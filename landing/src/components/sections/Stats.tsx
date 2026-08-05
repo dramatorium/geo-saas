@@ -99,8 +99,24 @@ export function Stats() {
   const reduce = useReducedMotion();
 
   return (
-    <section className="band pt-0" aria-label="Okami'yi tarif eden sayılar">
-      <div className="wrap">
+    /* ⚠️ TAM EKRAN + PANELİN ÜSTÜNE BİNİYOR (kullanıcı isteği).
+       Mekanizma hero→terrakota geçişinin aynısı: panel turunun sahnesi
+       `sticky` olduğu için kabının son ekranında yukarı süzülerek çıkıyor;
+       bu bölüm `-mt-[100svh]` ile tam o bölgeye oturuyor ve `z-10` + OPAK
+       zeminle onun üstüne biniyor.
+       ⚠️ Bindirme yalnız `lg`de: kamera turu `hidden lg:block`, mobilde
+          panelin yerinde kısa bir yedek var. Negatif marjı kırılımsız
+          verirsen mobilde bu bölüm bir önceki bölümün içine gömülüyor.
+       ⚠️ Zemin OPAK olmak zorunda (`bg-bg`); saydam bırakılırsa altındaki
+          panel sahnesi bu bölümün yazılarının arasından okunuyor.
+       ⚠️ Zemin sayfa rengiyle AYNI, bilerek: farklı bir ton verilirse
+          bindirme kenarında yatay çizgi doğuyor — aynı hata terrakota
+          bölümünde dört kez yapıldı, notlar Statement.tsx'te. */
+    <section
+      className="relative z-10 flex min-h-[100svh] items-center bg-bg py-24 lg:-mt-[100svh]"
+      aria-label="Okami'yi tarif eden sayılar"
+    >
+      <div className="wrap w-full">
         <div ref={ref} className="grid12 border-t border-line pt-12">
           {SAYILAR.map((s, i) => (
             <motion.div

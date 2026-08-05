@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
   AnimatePresence,
@@ -197,6 +197,33 @@ export function PanelProof() {
      kalıyor ve çoktan geçilmiş bir bölümün ilerleme rayı ekranda asılı
      görünüyordu. Sönüm gecikmemeli: sahne gittiyse gitmiş olmalı. */
   const sahneOpak = useTransform(cikisHam, [0, 0.4], [1, 0]);
+
+  /* ⚠️ DİP ERİMESİ — sahne, üstüne binen SAYILAR bölümünün kenarının hemen
+     üstünde sayfa zeminine eriyor. Gelen bölüme gölge/gradyan EKLEME; aynı
+     çözüm hero→terrakota geçişinde de kullanıldı, gerekçesi HeroSahne.tsx'te.
+     Sebep: Sayılar bölümü `-mt-[100svh]` ile bu sahnenin üstüne biniyor ve
+     zemini sayfa rengi; sahnenin kartı ise daha koyu. Ölçüldü — kenarda
+     üst rgb(11,15,22) → alt rgb(27,27,30), her kaydırma noktasında 18'lik
+     basamak. Erimeden sonra kesecek kontrast kalmıyor.
+     ⚠️ Sürücü HAM ilerleme (`ham`), kamera yayı DEĞİL: gelen bölüm kaydırmayla
+        birebir hareket ediyor, maskeyi ağır yaya bağlarsan geride kalıp
+        çizgiyi geri getirir.
+     ⚠️ `pist` = kabın yüksekliği − ekran. Sahne tam bu mesafe boyunca
+        sabitleniyor, yani gelen bölümün kenarı = pist × (1 − ham). */
+  const [pist, setPist] = useState(0);
+  useEffect(() => {
+    const olc = () => {
+      if (kap.current) setPist(kap.current.offsetHeight - window.innerHeight);
+    };
+    olc();
+    window.addEventListener("resize", olc);
+    return () => window.removeEventListener("resize", olc);
+  }, []);
+  const sahneMaske = useTransform(ham, (v) => {
+    const kenar = Math.max(0, pist * (1 - v));
+    const bant = 140;
+    return `linear-gradient(to bottom, #000 ${Math.max(0, kenar - bant)}px, transparent ${kenar}px)`;
+  });
   /* ⚠️ Yay bilerek AĞIR (stiffness 52). Turun tamamı tek bir kamera hareketi;
      sert bir yay onu "hızlı düzeltme" gibi gösteriyor. Ağır yay film hissi
      veriyor. reduce-motion'da anlık. */
@@ -243,7 +270,7 @@ export function PanelProof() {
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
       <div ref={kap} className="relative hidden h-[340vh] lg:block">
         <motion.div
-          style={{ opacity: sahneOpak }}
+          style={{ opacity: sahneOpak, maskImage: sahneMaske, WebkitMaskImage: sahneMaske }}
           className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden"
         >
           {/* ⚠️ LETTERBOX KALDIRILDI, GERİ EKLEME.
