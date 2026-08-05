@@ -228,18 +228,17 @@ export function Statement() {
     <section ref={kap} className="relative h-[320vh]" aria-label="Okami'nin çalışma döngüsü">
       <motion.div
         style={{ backgroundColor: zemin }}
-        /* ⚠️ ÜST GÖLGE — panelin hero'nun üstüne BİNDİĞİNİ okutuyor. Silme.
-           Zemin, tırmanışta sayfa zeminiyle aynı renk (sebebi `zemin` notunda).
-           Bu doğru ama tek başına bırakıldığında panel GÖRÜNMEZ BİR SİLGİYE
-           dönüşüyordu: hero sert bir çizgiyle kesiliyor, altı bomboş duruyordu.
-           Ölçüldü (kaydırma 300, kenar y=500): y=499 rgb(56,58,61) →
-           y=501 rgb(27,27,30), kanal başına ~30 basamak.
-           Gölge iki şartı da bozmadan çözüyor: (1) elemanın DIŞINDA, yukarı
-           doğru çiziliyor — terrakotanın içine band bırakmıyor; (2) renk değil
-           koyuluk katıyor — sert çizgi yerine derinlik okunuyor.
-           ⚠️ Terrakota TON'uyla yapma. Daha önce hem sert renk çizgisi hem gri
-              band denendi, ikisi de kullanıcı tarafından reddedildi. */
-        className="sticky top-0 isolate flex h-[100svh] items-center overflow-hidden shadow-[0_-30px_46px_-14px_rgba(0,0,0,0.82)]"
+        /* ⚠️ PANELİN ÜST KENARINA HİÇBİR ŞEY EKLEME — ne gölge, ne çizgi, ne
+           renk geçişi. Bu bölgede DÖRT deneme yapıldı, dördü de kullanıcı
+           tarafından reddedildi; sırayla:
+             1) zemin tırmanışta ısınıyordu   → sert renk çizgisi
+             2) 161px renk eşleyici gradyan   → terrakotanın tepesinde gri bant
+             3) 1px gölge / kenar kaplaması   → sınır satırı yarı terrakota
+             4) yukarı doğru yumuşak gölge    → koyu şerit ("gölge olmasın")
+           İstenen: kenar TAMAMEN görünmez. Bunu sağlayan tek şey, panelin
+           tırmanış boyunca sayfa zeminiyle AYNI renk olması — `zemin` notuna
+           bak. Kenarı "okunur kılmak" iyi bir fikir gibi görünüyor; değil. */
+        className="sticky top-0 isolate flex h-[100svh] items-center overflow-hidden"
       >
         {/* doku katmanı — multiply, bkz. kontrast notu */}
         <motion.div

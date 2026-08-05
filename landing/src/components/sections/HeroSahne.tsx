@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { useScrubSpring } from "@/lib/motion";
 
@@ -45,9 +45,14 @@ export function HeroSahne({ children }: { children: ReactNode }) {
       : { stiffness: 110, damping: 28, restDelta: 0.4 },
   );
   const [vh, setVh] = useState(0);
+  const [kapBoy, setKapBoy] = useState(0);
+  const kap = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const olc = () => setVh(window.innerHeight);
+    const olc = () => {
+      setVh(window.innerHeight);
+      if (kap.current) setKapBoy(kap.current.offsetHeight);
+    };
     olc();
     window.addEventListener("resize", olc);
     return () => window.removeEventListener("resize", olc);
@@ -62,14 +67,49 @@ export function HeroSahne({ children }: { children: ReactNode }) {
   const y = useTransform(surucu, [0, bitis], [0, -44]);
   const opacity = useTransform(surucu, [0, bitis], [1, reduce ? 0.72 : 0.45]);
 
+  /* ⚠️ DİP ERİMESİ — hero, terrakota panelinin ÜST KENARININ tam üstünde sayfa
+     zeminine eriyor. Panelin kenarına gölge/çizgi/gradyan eklemenin YERİNE
+     bu var; Statement.tsx'teki nota bak, orada dört deneme de reddedildi.
+
+     Mantık: kenar görünür oluyordu çünkü opak panel, hero'nun PARLAK
+     içeriğini kesiyordu. Ölçüldü (1512px, gölgesiz): kaydırma 350'de üst
+     rgb(63,64,66) → alt rgb(27,27,30), basamak 55,7. Kesecek parlak piksel
+     kalmazsa çizgi de doğmaz. Maske hero'yu kenarın hemen üstünde zaten
+     zemin rengine indiriyor, panel de zemin renginde — iki taraf eşit.
+
+     ⚠️ MASKE DIŞ KUTUYA, ölçeklenen kutuya DEĞİL. Dış kutu `sticky top-0`,
+        yani kendi koordinatı ekranla hizalı: pikselle verilen durak doğrudan
+        ekran y'sine denk geliyor. İçteki kutu scale+translate taşıdığı için
+        orada aynı pikseller kayardı.
+     ⚠️ SÜRÜCÜ HAM scrollY, yay DEĞİL. Panel yayla değil kaydırmayla birebir
+        hareket ediyor; maskeyi yaya bağlarsan geride kalır ve tam da
+        kapatmaya çalıştığı çizgi bir anlığına geri gelir.
+     ⚠️ Erime bandı kaydırmayla BÜYÜYOR (0 → 140px). Sabit 140px verilirse
+        sayfa duruyorken güven logoları yarı solgun duruyor — orada panel
+        hero'nun bittiği yerde başladığı için erimeye zaten gerek yok. */
+  /* ⚠️ Panel kenarı EKRAN yüksekliğinde değil, bu kabın KENDİ yüksekliğinde.
+     Bir ara `bitis` (ekran yüksekliği) kullanıldı ve maske 50px şaştı: erime
+     noktası kenarın altında kaldığı için hero kenarda hâlâ ~%64 opaktı ve
+     çizgi 40'ta takılıydı. Kabın yüksekliği = Statement'ın sayfa içindeki
+     başlangıcı, çünkü Statement bu kabın hemen ardından geliyor. */
+  const maske = useTransform(scrollY, (v) => {
+    const kenar = Math.max(0, (kapBoy || bitis) - v); // panelin üst kenarı, ekran y'si
+    const bant = Math.min(140, Math.max(0, v * 0.5));
+    return `linear-gradient(to bottom, #000 ${Math.max(0, kenar - bant)}px, transparent ${kenar}px)`;
+  });
+
   return (
-    <div className="sticky top-0 z-0">
+    <motion.div
+      ref={kap}
+      className="sticky top-0 z-0"
+      style={{ maskImage: maske, WebkitMaskImage: maske }}
+    >
       <motion.div
         style={reduce ? { opacity } : { opacity, scale, y }}
         className="will-change-transform"
       >
         {children}
       </motion.div>
-    </div>
+    </motion.div>
   );
 }
