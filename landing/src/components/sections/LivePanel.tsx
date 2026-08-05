@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import {
   animate,
@@ -284,6 +284,16 @@ export function LivePanel() {
         (9 / 13 / 15 nokta), taşınırsa yanlış noktayı gösterir ya da patlar.
      ⚠️ Bu ETKİLEŞİM otonom animasyon değil, kullanıcının eylemi — reduce-motion'da
         da çalışır; reduce yalnız geçiş süresini 0'a indiriyor. */
+  /* ⚠️ SVG id'leri BENZERSİZ OLMAK ZORUNDA. Bileşen sayfada İKİ KEZ render
+     ediliyor (masaüstü kamera turu + mobil düz kopya; biri hep display:none).
+     Sabit "okami-area"/"okami-clip" kullanılınca iki aynı id oluşuyor ve
+     url(#...) referansı belgedeki İLK öğeye bağlanıyor — o da gizli olan
+     kopya olabiliyor, gradyan/kırpma sessizce bozuluyor. useId bunu kökten
+     çözüyor; geri sabit stringe dönme. */
+  const kid = useId().replace(/:/g, "");
+  const gradId = `okami-area-${kid}`;
+  const clipId = `okami-clip-${kid}`;
+
   const grafikRef = useRef<HTMLDivElement>(null);
   const [donem, setDonem] = useState(VARSAYILAN_DONEM);
   const [secili, setSecili] = useState<number | null>(null);
@@ -509,11 +519,11 @@ export function LivePanel() {
                   olarak çiziliyordu. Kart p-4 dolgulu, taşan yarıçapa yer var. */}
               <svg viewBox="0 0 320 90" className="block w-full overflow-visible" fill="none" aria-hidden>
                 <defs>
-                  <linearGradient id="okami-area" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0" stopColor="var(--color-pos)" stopOpacity="0.28" />
                     <stop offset="1" stopColor="var(--color-pos)" stopOpacity="0" />
                   </linearGradient>
-                  <clipPath id="okami-clip">
+                  <clipPath id={clipId}>
                     <motion.rect
                       x="0"
                       y="0"
@@ -524,8 +534,8 @@ export function LivePanel() {
                     />
                   </clipPath>
                 </defs>
-                <g clipPath="url(#okami-clip)">
-                  <path d={h.alan} fill="url(#okami-area)" />
+                <g clipPath={`url(#${clipId})`}>
+                  <path d={h.alan} fill={`url(#${gradId})`} />
                   <path d={h.cizgi} stroke="var(--color-pos)" strokeWidth="2" strokeLinecap="round" />
                 </g>
 

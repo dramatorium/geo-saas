@@ -144,7 +144,7 @@ export function Process() {
              Şimdi kenardan kenara: panel ekran kenarından TAŞIYOR (kırpılıyor),
              metin karşı kenardan 6vw payla duruyor. Kırpma kasıtlı; objeyi
              çerçeveye sığdırmak yerine çerçeveyi obje belirliyor. */}
-      <div ref={kap} className="relative mt-16 hidden h-[360vh] lg:block">
+      <div ref={kap} className="relative mt-16 hidden h-[300vh] lg:block">
         <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden">
           {/* köşe karartması — sahneyi sayfadan ayırıyor, obje öne çıkıyor */}
           <div
