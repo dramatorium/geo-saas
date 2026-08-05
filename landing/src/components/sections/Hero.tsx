@@ -65,11 +65,8 @@ export function Hero() {
                 public/img/hero-nefes.webp olarak duruyor, denemek kolay).
           ⚠️ TAM GENİŞLİK için `w-screen` + ortalama gerekiyor: bu bölüm `wrap`
              sınıfında, yani 1140px'e kelepçeli. Absolute çocuk onu miras alır.
-          ⚠️ Parlama ALTTA duruyor — başlığın olduğu üst yarı bilerek karanlık.
-             Görseli değiştirirsen üst yarının koyu kaldığını ÖLÇ; beyaz başlık
-             oraya oturuyor.
-          Higgsfield'da üretildi (nano_banana_2, 2k), 2000px'e indirilip
-          cwebp -q76 ile 7,6KB'a düştü. */}
+          ⚠️ Başlığın olduğu üst yarı bilerek karanlık. Fonu değiştirirsen üst
+             yarının koyu kaldığını ÖLÇ; beyaz başlık oraya oturuyor. */}
       <div
         className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 overflow-hidden"
         style={{
@@ -86,6 +83,26 @@ export function Hero() {
         aria-hidden
       >
         <HeroFon />
+
+        {/* ——— IZGARA ———
+            ⚠️ GÖRSEL DEĞİL, CSS. İki tekrarlayan gradyan; ağ kaç piksel olursa
+               olsun tek bayt indirilmiyor ve her ekranda keskin kalıyor.
+            ⚠️ MASKE ŞART: ızgara kenarlara kadar giderse sahnenin sınırında
+               kesilip "kutu" gibi duruyor. Radyal maske merkezde tam, kenarda
+               sıfır — ağ hiçbir yerde kesilmiyor, eriyor.
+            ⚠️ Çizgi alfası %4,5'te tutuldu. Yükseltirsen beyaz başlığın
+               arkasında dokusal gürültü oluşuyor; ölçmeden artırma. */}
+        <div
+          className="pointer-events-none absolute inset-0 -z-10"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.045) 1px, transparent 1px)",
+            backgroundSize: "72px 72px",
+            maskImage: "radial-gradient(115% 75% at 50% 38%, #000 12%, transparent 76%)",
+            WebkitMaskImage: "radial-gradient(115% 75% at 50% 38%, #000 12%, transparent 76%)",
+          }}
+          aria-hidden
+        />
       </div>
 
       <div className="relative mx-auto max-w-4xl text-center">
