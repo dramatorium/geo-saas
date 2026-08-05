@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import {
   animate,
@@ -21,10 +21,16 @@ import {
  * ⚠️ RAKAMLAR UYDURMA DEĞİL: hepsi prototype-panel-demo.html'in Genel Bakış
  *    ekranındaki değerlerin aynısı (24 · 7 · −12 · %38 · %32/45/28 · 4.2).
  *    Sparkline noktaları da panelin kendi <polyline> verisinden alındı.
- * ⚠️ REDUCE-MOTION: sayaç ve çizim ZAMANA bağlı (otonom) animasyonlardır —
- *    07-12 kuralına göre reduce'ta çalışmazlar. O yolda her şey doğrudan
- *    son değerinde render edilir; hiçbir bilgi kaybolmaz.
- * ⚠️ Ekran okuyucu için sayılar zaten son metin hâlinde; sayaç yalnız görsel.
+ * ⚠️ REDUCE-MOTION — İKİ AYRI SINIF, KARIŞTIRMA:
+ *    · Açılıştaki sayma, çizgi çizimi ve halka OTONOM (zamana bağlı) —
+ *      reduce'ta çalışmaz, her şey doğrudan son değerinde render edilir.
+ *    · Aktivite grafiğindeki gezinme KULLANICININ EYLEMİ — reduce'ta da
+ *      çalışır, yalnız aradaki geçiş süresi 0'a iner. Sonucu gizlemek
+ *      erişilebilirlik değil, işlev kaybı olurdu. (Ölçüldü: reduce'ta
+ *      imleç Nis'e gelince %45 ▲19 puan görünüyor.)
+ * ⚠️ Ekran okuyucu: açılış sayacı yalnız görsel, sayılar son metin hâlinde.
+ *    Aktivite serisinin tamamı ayrıca sr-only <ul> olarak veriliyor —
+ *    ekran okuyucu kullanıcısı gezinmeye MECBUR kalmadan bütün veriyi alıyor.
  */
 
 const EASE = [0.19, 1, 0.22, 1] as const;
@@ -48,7 +54,17 @@ function Counter({
   const [shown, setShown] = useState(reduce ? to : 0);
 
   useEffect(() => {
-    if (reduce || !play) return;
+    /* ⚠️ reduce'ta ERKEN DÖNME — `to` değişebilir bir değer. Eskiden burada
+       doğrudan return vardı; sayaç grafiğe bağlanınca reduce-motion'daki
+       kullanıcı için sayı 38'de DONUYORDU, imleç gezdirse de değişmiyordu.
+       Gezinme otonom animasyon değil, kullanıcının kendi eylemi: reduce'ta
+       da sonuç görünmeli — sadece aradaki sayma atlanıyor. */
+    if (reduce) {
+      mv.set(to);
+      setShown(to);
+      return;
+    }
+    if (!play) return;
     const controls = animate(mv, to, { duration, ease: EASE });
     const unsub = mv.on("change", (v) => setShown(Math.round(v)));
     return () => {
@@ -115,6 +131,59 @@ const ACTIONS = [
   { t: "llms.txt'e hizmet kapsamı satırı ekle", etki: "orta", efor: "düşük" },
 ];
 
+/* ——— AI Görünürlük Aktivitesi: gezilebilir seri ———
+   Eğri önce elle yazılmış tek bir bezier `d` idi — güzel duruyordu ama ARKASINDA
+   VERİ YOKTU, o yüzden üstüne gelince gösterilecek bir sayı da yoktu. Seri
+   buraya taşındı; çizgi de alan da bu diziden üretiliyor (aşağıdaki egri()).
+
+   ⚠️ Silüet bilerek eski elle çizilmiş eğriyle aynı: düşük başlangıç → Nis'te
+      tepe → May/Haz'da çukur → Tem'de toparlanma → Eyl'de %38. Eksendeki
+      Oca/Mar/May/Tem/Eyl etiketleri 0/2/4/6/8 indekslerine birebir oturuyor
+      (justify-between ile %0/25/50/75/100 → x 0/80/160/240/320).
+   ⚠️ SON NOKTA 38 OLMAK ZORUNDA: başlıktaki %38 prototype-panel-demo.html'den
+      gelen gerçek değer ve imleç çekilince geri dönülen varsayılan o.
+      Seriyi değiştirirken son elemanı bozma.
+   ⚠️ Aylık seri temsilîdir — eski dekoratif eğri de öyleydi. Gerçek olan tek
+      şey başlıktaki %38 ve ▲3.45%; imleç çekildiğinde ekran onlara döner. */
+const AKTIVITE = [
+  { ay: "Oca", v: 18 },
+  { ay: "Şub", v: 22 },
+  { ay: "Mar", v: 26 },
+  { ay: "Nis", v: 45 },
+  { ay: "May", v: 30 },
+  { ay: "Haz", v: 27 },
+  { ay: "Tem", v: 35 },
+  { ay: "Ağu", v: 32 },
+  { ay: "Eyl", v: 38 },
+];
+const SON = AKTIVITE.length - 1;
+
+/* viewBox 0 0 320 90; değer aralığı [15,48] → y [82,8] */
+const gx = (i: number) => (i / SON) * 320;
+const gy = (v: number) => 82 - ((v - 15) / 33) * 74;
+
+/* Catmull-Rom → kübik bezier. Eski eğrinin yumuşaklığını korur; köşeli
+   polyline "grafik" değil "tablo" gibi okunuyordu. */
+function egri(pts: { x: number; y: number }[]) {
+  let d = `M${pts[0].x},${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] ?? p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x},${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+const NOKTALAR = AKTIVITE.map((a, i) => ({ x: gx(i), y: gy(a.v) }));
+const CIZGI = egri(NOKTALAR);
+const ALAN = `${CIZGI} L320,90 L0,90 Z`;
+
 export function LivePanel() {
   const ref = useRef<HTMLDivElement>(null);
   const play = useInView(ref, { once: true, amount: 0.25 });
@@ -129,6 +198,56 @@ export function LivePanel() {
     return () => c.stop();
   }, [play, ring, reduce]);
 
+  /* ——— grafik gezinmesi ———
+     secili === null → varsayılan: %38 + ▲3.45% (prototipten gelen gerçek
+     değerler) ve nokta son ayda. Seçim varken o ayın değeri ve bir önceki aya
+     göre puan farkı gösteriliyor.
+     ⚠️ Bu ETKİLEŞİM, otonom animasyon değil — reduce-motion'da da ÇALIŞIR;
+        reduce yalnız noktanın kayma süresini 0'a indiriyor. */
+  const grafikRef = useRef<HTMLDivElement>(null);
+  const [secili, setSecili] = useState<number | null>(null);
+  /* Sayaç ilk açılışta 1,1sn'de sayıyor; gezinme başladıktan sonra her adım
+     0,22sn. ⚠️ Sayaç KOŞULLU RENDER EDİLMEMELİ — bir ara denendi ve imleç her
+     çekildiğinde bileşen yeniden monte olup 0'dan saymaya başlıyordu. Hep
+     monte kalıyor, yalnız `to` değişiyor; böylece mevcut değerden yenisine
+     geçiyor. */
+  const [gezildi, setGezildi] = useState(false);
+  const sec = (i: number | null) => {
+    setSecili(i);
+    if (i !== null) setGezildi(true);
+  };
+
+  const indeksBul = (clientX: number) => {
+    const r = grafikRef.current?.getBoundingClientRect();
+    if (!r || r.width === 0) return null;
+    const oran = (clientX - r.left) / r.width;
+    return Math.min(SON, Math.max(0, Math.round(oran * SON)));
+  };
+
+  const tusaBas = (e: KeyboardEvent) => {
+    const t = e.key;
+    if (t !== "ArrowRight" && t !== "ArrowLeft" && t !== "Home" && t !== "End" && t !== "Escape")
+      return;
+    e.preventDefault();
+    if (t === "Escape") return sec(null);
+    if (t === "Home") return sec(0);
+    if (t === "End") return sec(SON);
+    sec(Math.min(SON, Math.max(0, (secili ?? SON) + (t === "ArrowRight" ? 1 : -1))));
+  };
+
+  const fark: { metin: string; ton: "pos" | "neg" | "notr" } = (() => {
+    if (secili === null) return { metin: "▲ 3.45%", ton: "pos" };
+    if (secili === 0) return { metin: "serinin başı", ton: "notr" };
+    const d = AKTIVITE[secili].v - AKTIVITE[secili - 1].v;
+    return { metin: `${d >= 0 ? "▲" : "▼"} ${Math.abs(d)} puan`, ton: d >= 0 ? "pos" : "neg" };
+  })();
+  const farkCls =
+    fark.ton === "pos"
+      ? "bg-pos/15 text-pos"
+      : fark.ton === "neg"
+        ? "bg-neg/15 text-neg"
+        : "bg-white/[0.08] text-white/60";
+
   const rise = (i: number) =>
     reduce
       ? {}
@@ -139,12 +258,17 @@ export function LivePanel() {
         };
 
   return (
-    <div
-      ref={ref}
-      className="overflow-hidden rounded-[var(--radius-big)] bg-[#0b0f16]"
-      role="img"
-      aria-label="Okami paneli — Genel Bakış: 24 taranan prompt, 7 aylık atıf, −12 rakip açığı, %38 birleşik atıf oranı, görünürlük skoru %32 (sektör hedefi %45, geçen dönem %28) ve öncelikli aksiyonlar"
-    >
+    <div ref={ref} className="overflow-hidden rounded-[var(--radius-big)] bg-[#0b0f16]">
+      {/* ⚠️ Bu kapta ÖNCE role="img" + aria-label vardı. Grafik gezilebilir
+          olunca kaldırıldı: role="img" tüm alt ağacı sunumsal yapar, yani
+          içindeki odaklanılabilir grafik ekran okuyucuya hiç görünmezdi.
+          Özet metni kayboldu diye silinmedi — sr-only olarak aşağıda duruyor. */}
+      <p className="sr-only">
+        Okami paneli — Genel Bakış: 24 taranan prompt, 7 aylık atıf, −12 rakip açığı, %38 birleşik
+        atıf oranı, görünürlük skoru %32 (sektör hedefi %45, geçen dönem %28) ve öncelikli
+        aksiyonlar.
+      </p>
+
       {/* üst bar */}
       <div className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-3.5">
         <span className="flex items-center gap-2">
@@ -211,57 +335,135 @@ export function LivePanel() {
 
             <p className="mt-3 flex items-baseline gap-2">
               <span className="font-display text-2xl font-semibold text-white tabular-nums">
-                %<Counter to={38} play={play} />
+                %
+                <Counter
+                  to={secili === null ? 38 : AKTIVITE[secili].v}
+                  play={play}
+                  duration={gezildi ? 0.22 : 1.1}
+                />
               </span>
-              <span className="rounded-full bg-pos/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-pos">
-                ▲ 3.45%
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${farkCls}`}
+              >
+                {fark.metin}
               </span>
             </p>
 
-            <svg viewBox="0 0 320 90" className="mt-3 w-full" fill="none" aria-hidden>
-              <defs>
-                <linearGradient id="okami-area" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="var(--color-pos)" stopOpacity="0.28" />
-                  <stop offset="1" stopColor="var(--color-pos)" stopOpacity="0" />
-                </linearGradient>
-                <clipPath id="okami-clip">
-                  <motion.rect
-                    x="0"
-                    y="0"
-                    height="90"
-                    initial={reduce ? { width: 320 } : { width: 0 }}
-                    animate={{ width: play || reduce ? 320 : 0 }}
-                    transition={{ duration: 1.35, ease: EASE }}
+            {/* Gezilebilir alan. touch-pan-y ŞART: touch-action:none verilirse
+                telefonda grafiğin üstünden sayfa kaydırılamıyor. Böylece dikey
+                kaydırma sayfaya, yatay sürükleme grafiğe gidiyor. */}
+            <div
+              ref={grafikRef}
+              role="group"
+              tabIndex={0}
+              aria-label="AI Görünürlük Aktivitesi grafiği. Sol ve sağ ok tuşlarıyla aylar arasında gezinebilirsiniz."
+              onPointerMove={(e) => sec(indeksBul(e.clientX))}
+              onPointerDown={(e) => sec(indeksBul(e.clientX))}
+              /* ⚠️ SADECE FARE. Dokunmada pointerleave, parmak kalkar kalkmaz
+                 ateşleniyor — koşulsuz bırakılınca dokunuşla seçilen ay aynı
+                 karede siliniyordu ve telefonda grafik hiç çalışmıyor gibi
+                 görünüyordu. Dokunuşta seçim, başka bir yere dokunana kadar
+                 duruyor (mobil grafiklerde beklenen davranış). */
+              onPointerLeave={(e) => {
+                if (e.pointerType === "mouse") sec(null);
+              }}
+              onBlur={() => sec(null)}
+              onKeyDown={tusaBas}
+              className="relative mt-3 cursor-crosshair touch-pan-y rounded-md outline-offset-4 focus-visible:outline-2 focus-visible:outline-[var(--color-pos)]"
+            >
+              {/* ⚠️ overflow-visible ŞART: son nokta x=320'de, yani viewBox'ın tam
+                  kenarında. Kırpılınca varsayılan durumdaki daire yarım daire
+                  olarak çiziliyordu. Kart p-4 dolgulu, taşan yarıçapa yer var. */}
+              <svg viewBox="0 0 320 90" className="block w-full overflow-visible" fill="none" aria-hidden>
+                <defs>
+                  <linearGradient id="okami-area" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor="var(--color-pos)" stopOpacity="0.28" />
+                    <stop offset="1" stopColor="var(--color-pos)" stopOpacity="0" />
+                  </linearGradient>
+                  <clipPath id="okami-clip">
+                    <motion.rect
+                      x="0"
+                      y="0"
+                      height="90"
+                      initial={reduce ? { width: 320 } : { width: 0 }}
+                      animate={{ width: play || reduce ? 320 : 0 }}
+                      transition={{ duration: 1.35, ease: EASE }}
+                    />
+                  </clipPath>
+                </defs>
+                <g clipPath="url(#okami-clip)">
+                  <path d={ALAN} fill="url(#okami-area)" />
+                  <path d={CIZGI} stroke="var(--color-pos)" strokeWidth="2" strokeLinecap="round" />
+                </g>
+
+                {/* imleç kılavuzu — yalnız seçim varken */}
+                {secili !== null && (
+                  <line
+                    x1={gx(secili)}
+                    y1="0"
+                    x2={gx(secili)}
+                    y2="90"
+                    stroke="rgba(255,255,255,.22)"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
                   />
-                </clipPath>
-              </defs>
-              <g clipPath="url(#okami-clip)">
-                <path
-                  d="M0,70 C24,66 40,58 62,60 C86,62 96,40 118,30 C138,21 150,44 172,52 C196,60 208,44 232,40 C256,36 268,52 292,44 L320,34 L320,90 L0,90 Z"
-                  fill="url(#okami-area)"
+                )}
+
+                <motion.circle
+                  r={secili === null ? 4 : 5}
+                  fill="var(--color-pos)"
+                  stroke="#0b0f16"
+                  strokeWidth={secili === null ? 0 : 2}
+                  initial={reduce ? { opacity: 1 } : { opacity: 0 }}
+                  animate={{
+                    opacity: play || reduce ? 1 : 0,
+                    cx: gx(secili ?? SON),
+                    cy: gy(AKTIVITE[secili ?? SON].v),
+                  }}
+                  transition={{
+                    opacity: { duration: 0.3, delay: reduce ? 0 : 0.75 },
+                    cx: { duration: reduce ? 0 : 0.18, ease: EASE },
+                    cy: { duration: reduce ? 0 : 0.18, ease: EASE },
+                  }}
                 />
-                <path
-                  d="M0,70 C24,66 40,58 62,60 C86,62 96,40 118,30 C138,21 150,44 172,52 C196,60 208,44 232,40 C256,36 268,52 292,44 L320,34"
-                  stroke="var(--color-pos)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </g>
-              <motion.circle
-                cx="118"
-                cy="30"
-                r="4"
-                fill="var(--color-pos)"
-                initial={reduce ? { opacity: 1 } : { opacity: 0 }}
-                animate={{ opacity: play || reduce ? 1 : 0 }}
-                transition={{ duration: 0.3, delay: reduce ? 0 : 0.75 }}
-              />
-            </svg>
+              </svg>
+
+              {/* ipucu — kenarlarda taşmasın diye uçlarda hizası değişiyor */}
+              {secili !== null && (
+                <span
+                  className="pointer-events-none absolute -top-1 z-10 rounded-md border border-white/10 bg-[#161b24] px-2 py-1 font-mono text-[10px] whitespace-nowrap text-white/90 shadow-lg"
+                  style={{
+                    left: `${(secili / SON) * 100}%`,
+                    transform: `translateX(${secili === 0 ? "0" : secili === SON ? "-100%" : "-50%"})`,
+                  }}
+                >
+                  {AKTIVITE[secili].ay} · %{AKTIVITE[secili].v}
+                </span>
+              )}
+            </div>
+
             <div className="mt-1 flex justify-between font-mono text-[10px] text-white/50">
-              {["Oca", "Mar", "May", "Tem", "Eyl"].map((m) => (
-                <span key={m}>{m}</span>
+              {["Oca", "Mar", "May", "Tem", "Eyl"].map((m, i) => (
+                <span
+                  key={m}
+                  className={secili === i * 2 ? "text-white/90" : undefined}
+                >
+                  {m}
+                </span>
               ))}
             </div>
+
+            {/* Ekran okuyucu, gezinmeye MECBUR olmadan tüm seriyi alsın. */}
+            <ul className="sr-only">
+              {AKTIVITE.map((a) => (
+                <li key={a.ay}>
+                  {a.ay}: yüzde {a.v}
+                </li>
+              ))}
+            </ul>
+            <p className="sr-only" aria-live="polite">
+              {secili === null ? "" : `${AKTIVITE[secili].ay}: yüzde ${AKTIVITE[secili].v}`}
+            </p>
           </motion.div>
         </div>
 
