@@ -194,8 +194,11 @@ export function PanelProof() {
     target: kap,
     offset: ["end end", "end start"],
   });
-  const cikis = useScrubSpring(cikisHam, reduce ? YAY_ANLIK : YAY_KAMERA);
-  const sahneOpak = useTransform(cikis, [0, 0.45], [1, 0]);
+  /* ⚠️ ÇIKIŞ SÖNÜMÜ HAM İLERLEMEDEN, yaydan DEĞİL. Kamera yayı bilerek ağır
+     (stiffness 52); sönümü de ona bağlayınca hızlı kaydırmada sahne geride
+     kalıyor ve çoktan geçilmiş bir bölümün ilerleme rayı ekranda asılı
+     görünüyordu. Sönüm gecikmemeli: sahne gittiyse gitmiş olmalı. */
+  const sahneOpak = useTransform(cikisHam, [0, 0.4], [1, 0]);
   /* ⚠️ Yay bilerek AĞIR (stiffness 52). Turun tamamı tek bir kamera hareketi;
      sert bir yay onu "hızlı düzeltme" gibi gösteriyor. Ağır yay film hissi
      veriyor. reduce-motion'da anlık. */
@@ -230,10 +233,6 @@ export function PanelProof() {
     `${kelepce(0.5 - cv * sv, sv) * 100}%`,
   );
 
-  /* Letterbox — sahne yapışınca kapanıyor, ayrılırken açılıyor.
-     Sinema hissinin en ucuz ve en okunur işareti. */
-  const bant = useTransform(p, [0, 0.08, 0.92, 1], ["0vh", "5.5vh", "5.5vh", "0vh"]);
-
   useMotionValueEvent(p, "change", (v) => {
     const n = KAMERA.length - 1;
     setDurak(Math.min(n, Math.max(0, Math.round(v * n))));
@@ -249,21 +248,14 @@ export function PanelProof() {
           style={{ opacity: sahneOpak }}
           className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden"
         >
-          {/* ⚠️ LETTERBOX SAHNE SEVİYESİNDE, panelin İÇİNDE değil.
-              Bir ara panelin içindeydi ve rotateX/rotateY ile birlikte
-              eğiliyordu — ekrana sabit sinema bandı değil, panelin çerçevesine
-              yapışmış iki çubuk gibi duruyordu. Bantlar ekranın kenarına ait. */}
-          <motion.div
-            style={{ height: bant }}
-            className="pointer-events-none absolute inset-x-0 top-0 z-40 bg-black"
-            aria-hidden
-          />
-          <motion.div
-            style={{ height: bant }}
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-40 bg-black"
-            aria-hidden
-          />
-
+          {/* ⚠️ LETTERBOX KALDIRILDI, GERİ EKLEME.
+              Sahnenin üstüne/altına 5,5vh'lik `bg-black` bant koyuyordu.
+              Sayfanın zemini saf siyah DEĞİL; bant sayfadan ayrışıp iki koyu
+              şerit olarak okunuyordu ve kullanıcı bunu üç kez "siyah boşluk"
+              diye bildirdi. Tam sayfa taramasında saf siyah (#000) boyayan tek
+              öğe buydu (mutlak 5.251-5.299 ve 6.131-6.179).
+              Sinema hissi bantla değil; köşe karartması, 3B kamera ve
+              sabitlenen sahne zaten onu veriyor. */}
           <div
             className="pointer-events-none absolute inset-0 z-0"
             style={{
@@ -305,10 +297,9 @@ export function PanelProof() {
               Şimdi altyazı sabit bir yerde duruyor (letterbox bandının hemen
               üstünde), panel kalan alanda ortalanıyor. Sinema altyazısı gibi:
               yeri değişmez, içeriği değişir.
-              ⚠️ bottom değeri letterbox yüksekliğine (5,5vh) BAĞLI. Bandı
-                 değiştirirsen burayı da değiştir, yoksa altyazı bandın altında
-                 kalır. */}
-          <div className="absolute inset-x-0 bottom-[calc(5.5vh+2rem)] z-30">
+              ⚠️ Panelin pb-[11rem] payıyla birlikte çalışıyor; birini
+                 oynatırsan diğerini de oynat, yoksa çakışırlar. */}
+          <div className="absolute inset-x-0 bottom-[3.5rem] z-30">
             <div className="mx-auto flex w-full max-w-[1320px] items-end justify-between gap-8 px-[var(--gutter)]">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div

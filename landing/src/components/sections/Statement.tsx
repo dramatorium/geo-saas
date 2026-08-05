@@ -158,9 +158,9 @@ export function Statement() {
         sert bir çizgi olarak görünüyor. */
   const zemin = useTransform([yukselis, p, cikis], ([r, pp, c]: number[]) =>
     c > EPS
-      ? karistir("#bf4d24", "#09090b", c / 0.85)
+      ? karistir("#bf4d24", "#1b1b1e", c / 0.85)
       : pp <= EPS
-        ? karistir("#09090b", "#7d3116", r)
+        ? karistir("#1b1b1e", "#7d3116", r)
         : pp < V.girisYikama[1]
           ? karistir("#7d3116", "#bf4d24", pp / V.girisYikama[1])
           : "#bf4d24",

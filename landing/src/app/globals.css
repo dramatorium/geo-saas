@@ -11,22 +11,22 @@
 
 @theme {
   /* — yüzey rampası — */
-  --color-deep: #050506;     /* hero bloğu · en dip */
-  --color-bg: #09090b;       /* sayfa */
-  --color-panel: #101012;    /* kart */
-  --color-raise: #17171a;    /* yükselti · form alanı */
-  --color-elev: #1e1e22;     /* en üst katman · rozet */
+  --color-deep: #141416;     /* hero bloğu · en dip */
+  --color-bg: #1b1b1e;       /* sayfa */
+  --color-panel: #232327;    /* kart */
+  --color-raise: #2b2b30;    /* yükselti · form alanı */
+  --color-elev: #333339;     /* en üst katman · rozet */
 
   /* — metin rampası (Linear'ın 4 kademesi, sıcak tonlanmış) — */
   --color-t1: #f7f7f5;       /* 18,55:1 · başlık ve ana metin */
   --color-t2: #d4d0ca;       /* 12,96:1 · gövde */
-  --color-t3: #948f88;       /*  6,20:1 · ikincil, etiket */
+  --color-t3: #9d988f;       /*  6,20:1 · ikincil, etiket */
   --color-t4: #6b6762;       /*  3,54:1 · YALNIZ dekoratif — gövde metni DEĞİL */
 
   /* — kenar rampası — saydam, böylece her yüzeyde çalışır — */
   --color-line: #ffffff0d;   /* saç çizgisi (%5) */
   --color-line-2: #ffffff14; /* güçlü (%8) */
-  --color-line-3: #2a2a2f;   /* opak ayraç */
+  --color-line-3: #3f3f47;   /* opak ayraç */
 
   /* — aksan — tek renk, tek sıcak nokta — */
   --color-ac: #e8794a;       /* METİN · 6,88:1 */
