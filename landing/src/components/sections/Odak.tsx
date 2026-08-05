@@ -38,9 +38,17 @@ import { useScrubSpring } from "@/lib/motion";
  *    bu zeminde okunmaz metin demek olurdu.
  *
  * ⚠️ KURT: kaydırmaya bağlı, OTOMATİK OYNAMAZ — hero fonuyla aynı desen.
- *    Kamera kilitli, yakınlaştırma yok (kullanıcı şartı); ölçüldü, öznenin
- *    yüksekliği klip boyunca 217–221px (sapma %1,8). Kaydırınca yalnız
- *    bakış yönü değişiyor.
+ *    Hareket dizisi (kullanıcı tarifi): başını METNE çevirir → parmağıyla
+ *    metni gösterir → başını kameraya döndürüp bize bakar → kafa sallar.
+ *    ⚠️ GÖVDE DÖNMÜYOR, yalnız baş ve bir kol. İlk klipte gövde de dönüyordu
+ *       ve sonunda kurt profilden görünüyordu; prompt'ta "chest and body
+ *       squarely facing the camera" ile sabitlendi.
+ *    ⚠️ Kamera kilitli, yakınlaştırma yok (kullanıcı şartı) — ÖLÇÜLDÜ: öznenin
+ *       yüksekliği klip boyunca 216–220px (sapma %1,8). Merkez x'in 108→88
+ *       kayması kamera değil, uzanan koldur; kutu genişliğiyle karıştırma.
+ *    ⚠️ Kurt SAĞDA, metin SOLDA. "Metni göstersin" demek, karakterin KENDİ
+ *       sağına (ekranda SOLA) dönmesi demek. Yeniden üretirsen yönü karıştırma;
+ *       ters çevirirsen kurt boşluğu gösterir.
  * ⚠️ mix-blend-lighten ŞART. Klip SAF SİYAH zeminli; sayfa zemini #1b1b1e.
  *    Düz konsa siyah bir dikdörtgen olarak ayrışırdı. `lighten` her kanalda
  *    max(zemin, kaynak) aldığı için siyah zemin sayfa rengine düşüyor, kurt
