@@ -9,9 +9,9 @@ import {
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
-  useSpring,
   useTransform,
 } from "motion/react";
+import { useScrubSpring } from "@/lib/motion";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { ArrowRight } from "@/components/ui/Icons";
 import { ENGINES } from "@/components/ui/EngineLogos";
@@ -185,7 +185,7 @@ export function PanelProof() {
   /* ⚠️ Yay bilerek AĞIR (stiffness 52). Turun tamamı tek bir kamera hareketi;
      sert bir yay onu "hızlı düzeltme" gibi gösteriyor. Ağır yay film hissi
      veriyor. reduce-motion'da anlık. */
-  const p = useSpring(ham, reduce ? YAY_ANLIK : YAY_KAMERA);
+  const p = useScrubSpring(ham, reduce ? YAY_ANLIK : YAY_KAMERA);
 
   /* ⚠️ KAMERA SÜREKLİ, DURAKLARA ZIPLAMIYOR.
      İlk sürüm `useState(durak)` + `animate={{...}}` idi: kamera beş poz
@@ -219,10 +219,6 @@ export function PanelProof() {
   /* Letterbox — sahne yapışınca kapanıyor, ayrılırken açılıyor.
      Sinema hissinin en ucuz ve en okunur işareti. */
   const bant = useTransform(p, [0, 0.08, 0.92, 1], ["0vh", "5.5vh", "5.5vh", "0vh"]);
-
-  /* Altyazı panelden biraz GERİDE hareket ediyor — derinlik hissi
-     yalnız 3B açıdan değil, farklı hızlardan da geliyor. */
-  const altyaziY = useTransform(p, [0, 1], [26, -26]);
 
   useMotionValueEvent(p, "change", (v) => {
     const n = KAMERA.length - 1;
@@ -260,7 +256,12 @@ export function PanelProof() {
             aria-hidden
           />
 
-          <div className="relative z-10 mx-auto w-full max-w-[1320px] px-[var(--gutter)]">
+          {/* ⚠️ pb-[11rem] ALTYAZI İÇİN AYRILMIŞ PAY. Altyazı artık akışta değil,
+              sahnenin altına sabitlenmiş; bu dolgu olmadan panel serbest kalıp
+              aşağı büyüyor ve altyazının ÜSTÜNE biniyor (ölçüldü: aralarındaki
+              mesafe −6px ile −14px, yani çakışma). Altyazı bloğunun yüksekliğini
+              veya bottom değerini oynatırsan burayı da oynat. */}
+          <div className="relative z-10 mx-auto w-full max-w-[1320px] px-[var(--gutter)] pb-[11rem]">
             <div className="[perspective:1600px]">
               <motion.div
                 style={{ rotateX, rotateY }}
@@ -277,33 +278,57 @@ export function PanelProof() {
               </motion.div>
             </div>
 
-            {/* altyazı + durak rayı */}
-            <div className="mt-8 flex items-end justify-between gap-8">
+          </div>
+
+          {/* ⚠️ ALTYAZI SAHNENİN ALTINA SABİT, panelin akışında DEĞİL.
+              Önce panelin hemen altındaydı (mt-8) ve üstüne bir de yukarı
+              çeken paralaks vardı: ölçüldü, panelle arası tur boyunca 54px'ten
+              12px'e düşüyordu — yani altyazı panele yapışıyordu — altta ise
+              81-123px boş kalıyordu.
+              Şimdi altyazı sabit bir yerde duruyor (letterbox bandının hemen
+              üstünde), panel kalan alanda ortalanıyor. Sinema altyazısı gibi:
+              yeri değişmez, içeriği değişir.
+              ⚠️ bottom değeri letterbox yüksekliğine (5,5vh) BAĞLI. Bandı
+                 değiştirirsen burayı da değiştir, yoksa altyazı bandın altında
+                 kalır. */}
+          <div className="absolute inset-x-0 bottom-[calc(5.5vh+2rem)] z-30">
+            <div className="mx-auto flex w-full max-w-[1320px] items-end justify-between gap-8 px-[var(--gutter)]">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={d.lab}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14 }}
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
                   transition={{ duration: reduce ? 0.2 : 0.4, ease: [0.19, 1, 0.22, 1] }}
-                  style={{ y: altyaziY }}
-                  className="max-w-[46rem]"
+                  className="max-w-[44rem]"
                 >
                   <p className="lab text-ac">{d.lab}</p>
-                  <p className="mt-3 text-lead leading-relaxed text-t2">{d.metin}</p>
+                  <p className="mt-3 text-lead leading-relaxed text-t1">{d.metin}</p>
                 </motion.div>
               </AnimatePresence>
 
-              <div className="flex shrink-0 items-center gap-2">
-                {KAMERA.map((x, i) => (
-                  <span
-                    key={x.lab}
-                    className="h-0.5 w-8 rounded-full transition-colors duration-300"
-                    style={{
-                      background: i <= durak ? "var(--color-ac-fill)" : "var(--color-line-3)",
-                    }}
-                  />
-                ))}
+              {/* durak rayı + sayaç */}
+              <div className="flex shrink-0 items-center gap-3 pb-1">
+                <div className="flex items-center gap-1.5">
+                  {KAMERA.map((x, i) => (
+                    <span
+                      key={x.lab}
+                      className="h-[3px] rounded-full transition-all duration-500"
+                      style={{
+                        width: i === durak ? 30 : 14,
+                        background:
+                          i === durak
+                            ? "var(--color-ac)"
+                            : i < durak
+                              ? "var(--color-ac-fill)"
+                              : "var(--color-line-3)",
+                      }}
+                    />
+                  ))}
+                </div>
+                <span className="font-mono text-xs text-t3 tabular-nums">
+                  {String(durak + 1).padStart(2, "0")} / {String(KAMERA.length).padStart(2, "0")}
+                </span>
               </div>
             </div>
           </div>

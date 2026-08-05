@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { motion, useScroll, useSpring, useTransform, useReducedMotion } from "motion/react";
+import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
+import { useScrubSpring } from "@/lib/motion";
 
 /**
  * HERO SAHNESİ — sabitlenen hero + ÇEKİLME hareketi.
@@ -37,7 +38,7 @@ export function HeroSahne({ children }: { children: ReactNode }) {
   /* Aynı gerekçe Statement'takiyle bir: ham kaydırma sert takip ediyor.
      reduce-motion'da yay yok — yay, kaydırma bittikten sonra da süren bir
      harekettir. */
-  const surucu = useSpring(
+  const surucu = useScrubSpring(
     scrollY,
     reduce
       ? { stiffness: 4000, damping: 200, restDelta: 0.01 }

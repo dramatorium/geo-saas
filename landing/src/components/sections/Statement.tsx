@@ -6,11 +6,11 @@ import {
   cubicBezier,
   motion,
   useScroll,
-  useSpring,
   useTransform,
   useReducedMotion,
   type MotionValue,
 } from "motion/react";
+import { useScrubSpring } from "@/lib/motion";
 
 /**
  * TAM EKRAN SÖZ — hero'nun hemen altındaki BÖLÜM GEÇİŞİ.
@@ -146,9 +146,9 @@ export function Statement() {
   });
 
   const cfg = reduce ? YAY_ANLIK : YAY;
-  const p = useSpring(pHam, cfg);
-  const yukselis = useSpring(yukselisHam, cfg);
-  const cikis = useSpring(cikisHam, cfg);
+  const p = useScrubSpring(pHam, cfg);
+  const yukselis = useScrubSpring(yukselisHam, cfg);
+  const cikis = useScrubSpring(cikisHam, cfg);
 
   /* Zemin iki evreye yayıldı: tırmanırken karanlıktan ARA TONA (#7d3116),
      yapıştıktan sonra tam terrakotaya. Böylece renk yolculuğu 198px'e

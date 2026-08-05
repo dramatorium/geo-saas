@@ -13,7 +13,43 @@
  * Bunu her bileşende tekrar yazmamak için `useReveal()` hazır varyant döndürür.
  */
 
-import { useReducedMotion, type Variants, type Transition } from "motion/react";
+import { useRef } from "react";
+import {
+  useMotionValueEvent,
+  useReducedMotion,
+  useSpring,
+  type MotionValue,
+  type SpringOptions,
+  type Transition,
+  type Variants,
+} from "motion/react";
+
+/**
+ * KAYDIRMA YAYI — `useSpring(scrollYProgress)` yerine BUNU kullan.
+ *
+ * ⚠️ NEDEN: `useScroll` ilk render'da 0 döndürüyor, gerçek değeri ancak
+ *    ölçümden sonra veriyor. Düz `useSpring` o sıçramayı ANİMASYONLA
+ *    kapatıyor — yani sayfayı ortadan yenileyince yay 0'dan gerçek konuma
+ *    SÜPÜRÜYOR ve yol üstündeki her kareyi bir anlığına gösteriyor.
+ *    Ölçüldü (kamera turu, turun 1.200px altında yenileme):
+ *      +120ms bant 27px · +400ms 50px · +800ms 50px · +1.600ms 16px
+ *    yani 0 olması gereken iki letterbox bandı ekranda beliriyordu — sayfayı
+ *    yenileyince görünen "iki siyah boşluk" tam olarak buydu.
+ *
+ * Çözüm: İLK gerçek ölçümde yay animasyonsuz olarak oraya ATLIYOR (`jump`),
+ * sonrasında normal yaylanıyor. Yumuşaklık korunuyor, süpürme yok.
+ */
+export function useScrubSpring(kaynak: MotionValue<number>, config: SpringOptions) {
+  const yay = useSpring(kaynak, config);
+  const ilk = useRef(true);
+  useMotionValueEvent(kaynak, "change", (v) => {
+    if (ilk.current) {
+      ilk.current = false;
+      yay.jump(v);
+    }
+  });
+  return yay;
+}
 
 /** Yay: 21st.dev'in "tactile" hissi — ama abartısız. ~380ms'de oturur. */
 export const spring: Transition = {
