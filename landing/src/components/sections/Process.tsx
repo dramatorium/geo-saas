@@ -100,13 +100,13 @@ const SHAPES = [
   },
 ];
 
-/* Panel 56%, metin 36% genişlikte; ikisi de sol kenardan konumlanıp kendi
-   genişliklerinin yüzdesi kadar kaydırılıyor. Sağ uca oturtmak için:
-   panel (100−56)/56 = %78,6 · metin (100−36)/36 = %177,8.
-   ⚠️ ÜÇÜ BİRLİKTE DEĞİŞİR. Genişliklerden birini oynatırsan buradaki yüzdeyi
-      de yeniden hesapla, yoksa panel kenardan taşar ya da ortada boşluk kalır. */
-const PANEL_SAG = "78.6%";
-const METIN_SAG = "177.8%";
+/* ⚠️ KONUMLAR vw CİNSİNDEN, kendi genişliğinin yüzdesi cinsinden DEĞİL.
+   Sebep: panel ekran kenarından taşsın istiyoruz (−5vw), yani konum ekrana
+   göre olmalı. Panel 62vw, metin 32vw:
+     panel solda  → −5vw (sol kenardan taşar) · metin 62vw'de
+     panel sağda  →  43vw (sağ kenardan taşar) · metin 6vw'de
+   Toplam 62+32=94vw, aradaki pay ~6vw. Genişlikleri oynatırsan dördünü de
+   yeniden hesapla. */
 const KAYMA = { type: "spring", stiffness: 90, damping: 22, mass: 0.9 } as const;
 const CIKIS = [0.19, 1, 0.22, 1] as const;
 
@@ -137,98 +137,98 @@ export function Process() {
         </Reveal>
       </div>
 
-      {/* ——— MASAÜSTÜ: sabitlenen sinema sahnesi ——— */}
-      <div ref={kap} className="relative mt-14 hidden h-[360vh] lg:block">
+      {/* ——— MASAÜSTÜ: TAM EKRAN sinema sahnesi ———
+          ⚠️ Sahne bilerek `wrap` DIŞINDA. Bir ara wrap içindeydi (1140px) ve
+             panel ekranın ortasında küçük bir kutu gibi duruyordu, iki yanında
+             koca boşluk kalıyordu — "tam ekran" hissi hiç oluşmuyordu.
+             Şimdi kenardan kenara: panel ekran kenarından TAŞIYOR (kırpılıyor),
+             metin karşı kenardan 6vw payla duruyor. Kırpma kasıtlı; objeyi
+             çerçeveye sığdırmak yerine çerçeveyi obje belirliyor. */}
+      <div ref={kap} className="relative mt-16 hidden h-[360vh] lg:block">
         <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden">
           {/* köşe karartması — sahneyi sayfadan ayırıyor, obje öne çıkıyor */}
           <div
             className="pointer-events-none absolute inset-0 z-20"
             style={{
               background:
-                "radial-gradient(105% 78% at 50% 46%, transparent 32%, rgba(0,0,0,.72) 100%)",
+                "radial-gradient(105% 78% at 50% 46%, transparent 30%, rgba(0,0,0,.78) 100%)",
             }}
             aria-hidden
           />
 
-          <div className="wrap relative h-full w-full">
-            <div className="absolute inset-x-[var(--gutter)] top-1/2 -translate-y-1/2">
-              {/* PANEL — sahnede kalıyor, yalnız yer değiştiriyor */}
-              <motion.div
-                animate={{ x: solda ? "0%" : PANEL_SAG }}
-                transition={reduce ? { duration: 0 } : KAYMA}
-                className="absolute top-1/2 left-0 w-[56%] -translate-y-1/2"
-              >
-                <div className="relative aspect-[1600/930] overflow-hidden rounded-[var(--radius-surface)] border border-line-2 bg-panel shadow-[0_40px_90px_-30px_rgba(0,0,0,.9)]">
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.div
-                      key={s.img}
-                      initial={{ opacity: 0, scale: reduce ? 1 : 1.04 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: reduce ? 0.2 : 0.55, ease: CIKIS }}
-                      className="absolute inset-0"
-                    >
-                      <Image
-                        src={s.img}
-                        alt={s.alt}
-                        width={1600}
-                        height={930}
-                        sizes="56vw"
-                        className="block h-auto w-full"
-                      />
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-              </motion.div>
-
-              {/* METİN — panelin karşı tarafında */}
-              <motion.div
-                animate={{ x: solda ? METIN_SAG : "0%" }}
-                transition={reduce ? { duration: 0 } : KAYMA}
-                className="absolute top-1/2 left-0 w-[36%] -translate-y-1/2"
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={s.n}
-                    initial={reduce ? { opacity: 0 } : { opacity: 0, y: 26 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduce ? { opacity: 0 } : { opacity: 0, y: -18 }}
-                    transition={{ duration: reduce ? 0.2 : 0.5, ease: CIKIS }}
-                  >
-                    <p className="font-mono text-xs font-bold tracking-[0.14em] text-ac">
-                      ADIM {s.n}
-                    </p>
-
-                    <h3 className="mt-5 font-display text-[clamp(2rem,3.4vw,3.1rem)] leading-[1.06] tracking-[-0.03em] text-t1">
-                      {s.once}{" "}
-                      <span className="inline-block bg-ac-fill px-2.5 pb-0.5 text-white">
-                        {s.vurgu}
-                      </span>
-                    </h3>
-
-                    <p className="mt-6 max-w-prose leading-relaxed text-t2">{s.body}</p>
-                    <p className="mt-5 text-sm font-semibold text-t1">{s.when}</p>
-                  </motion.div>
-                </AnimatePresence>
-
-                {/* ilerleme rayı */}
-                <div className="mt-10 flex items-center gap-2">
-                  {STAGES.map((x, i) => (
-                    <span
-                      key={x.n}
-                      className="h-0.5 flex-1 rounded-full transition-colors duration-300"
-                      style={{
-                        background: i <= aktif ? "var(--color-ac-fill)" : "var(--color-line-3)",
-                      }}
-                    />
-                  ))}
-                  <span className="ml-3 font-mono text-xs text-t3">
-                    {s.n} / {STAGES.length.toString().padStart(2, "0")}
-                  </span>
-                </div>
-              </motion.div>
+          {/* PANEL — sahnede kalıyor, yalnız yer değiştiriyor ve kenardan taşıyor */}
+          <motion.div
+            animate={{ x: solda ? "-5vw" : "43vw" }}
+            transition={reduce ? { duration: 0 } : KAYMA}
+            className="absolute top-1/2 left-0 z-0 w-[62vw] -translate-y-1/2"
+          >
+            <div className="relative aspect-[1600/930] overflow-hidden rounded-[var(--radius-surface)] border border-line-2 bg-panel shadow-[0_50px_120px_-35px_rgba(0,0,0,.95)]">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={s.img}
+                  initial={{ opacity: 0, scale: reduce ? 1 : 1.04 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: reduce ? 0.2 : 0.55, ease: CIKIS }}
+                  className="absolute inset-0"
+                >
+                  <Image
+                    src={s.img}
+                    alt={s.alt}
+                    width={1600}
+                    height={930}
+                    sizes="62vw"
+                    className="block h-auto w-full"
+                  />
+                </motion.div>
+              </AnimatePresence>
             </div>
-          </div>
+          </motion.div>
+
+          {/* METİN — panelin karşı kenarında, dev tipografi */}
+          <motion.div
+            animate={{ x: solda ? "62vw" : "6vw" }}
+            transition={reduce ? { duration: 0 } : KAYMA}
+            className="absolute top-1/2 left-0 z-30 w-[32vw] -translate-y-1/2"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={s.n}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 26 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -18 }}
+                transition={{ duration: reduce ? 0.2 : 0.5, ease: CIKIS }}
+              >
+                <p className="font-mono text-xs font-bold tracking-[0.14em] text-ac">
+                  ADIM {s.n}
+                </p>
+
+                <h3 className="mt-5 font-display text-[clamp(2.3rem,4.4vw,4.2rem)] leading-[1.03] tracking-[-0.035em] text-t1">
+                  {s.once}{" "}
+                  <span className="inline-block bg-ac-fill px-3 pb-1 text-white">{s.vurgu}</span>
+                </h3>
+
+                <p className="mt-7 max-w-prose text-lead leading-relaxed text-t2">{s.body}</p>
+                <p className="mt-5 text-sm font-semibold text-t1">{s.when}</p>
+              </motion.div>
+            </AnimatePresence>
+
+            {/* ilerleme rayı */}
+            <div className="mt-10 flex items-center gap-2">
+              {STAGES.map((x, i) => (
+                <span
+                  key={x.n}
+                  className="h-0.5 flex-1 rounded-full transition-colors duration-300"
+                  style={{
+                    background: i <= aktif ? "var(--color-ac-fill)" : "var(--color-line-3)",
+                  }}
+                />
+              ))}
+              <span className="ml-3 font-mono text-xs text-t3">
+                {s.n} / {STAGES.length.toString().padStart(2, "0")}
+              </span>
+            </div>
+          </motion.div>
 
           <p className="sr-only" aria-live="polite">
             Adım {s.n}: {s.title}
