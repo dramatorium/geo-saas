@@ -211,8 +211,10 @@ export function PanelProof() {
      ⚠️ `pist` = kabın yüksekliği − ekran. Sahne tam bu mesafe boyunca
         sabitleniyor, yani gelen bölümün kenarı = pist × (1 − ham). */
   const [pist, setPist] = useState(0);
+  const [vh, setVh] = useState(0);
   useEffect(() => {
     const olc = () => {
+      setVh(window.innerHeight);
       if (kap.current) setPist(kap.current.offsetHeight - window.innerHeight);
     };
     olc();
@@ -227,7 +229,23 @@ export function PanelProof() {
   /* ⚠️ Yay bilerek AĞIR (stiffness 52). Turun tamamı tek bir kamera hareketi;
      sert bir yay onu "hızlı düzeltme" gibi gösteriyor. Ağır yay film hissi
      veriyor. reduce-motion'da anlık. */
-  const p = useScrubSpring(ham, reduce ? YAY_ANLIK : YAY_KAMERA);
+  /* ⚠️ KAMERA, BİNDİRME BAŞLAMADAN ÖNCE BİTİYOR — kullanıcı isteği:
+     "şunu 5'e tamamladıktan sonra bu kısım gelsin".
+     Sayılar bölümü `-mt-[100svh]` ile bu sahnenin üstüne biniyor, yani kenarı
+     ekranın altından girmeye SABİTLEMENİN BİTİMİNDEN BİR EKRAN ÖNCE başlıyor.
+     Ham ilerlemeye bağlı bırakılınca kamera o anda 1260/2160 = 0,583'te, yani
+     ekranda "03 / 05" yazarken bindirme başlıyordu.
+     Çözüm: kamera ilerlemesini `bindirmeBasi` oranına sıkıştır. Kamera orada
+     1'e ulaşıp 5. durakta BEKLİYOR, bindirme o beklerken geliyor.
+     ⚠️ Kabın boyu 340vh → 440vh yapıldı, bu SIKIŞTIRMANIN BEDELİ. 340'ta
+        kalsaydı beş durak 2160px yerine 1260px'e sığar, tur %40 hızlanırdı;
+        sinematik tempo iki kez açıkça istendi, korunması gerekiyordu.
+        Şimdi kamera yine ~2160px sürüyor.
+     ⚠️ MASKE bu değere DEĞİL, ham ilerlemeye bağlı kalmalı: o, bindiren
+        bölümün kenarını takip ediyor, kamerayı değil. */
+  const bindirmeBasi = pist > 0 && vh > 0 ? Math.max(0.2, (pist - vh) / pist) : 0.7;
+  const ilerleme = useTransform(ham, (v) => Math.min(1, v / bindirmeBasi));
+  const p = useScrubSpring(ilerleme, reduce ? YAY_ANLIK : YAY_KAMERA);
 
   /* ⚠️ KAMERA SÜREKLİ, DURAKLARA ZIPLAMIYOR.
      İlk sürüm `useState(durak)` + `animate={{...}}` idi: kamera beş poz
@@ -268,7 +286,7 @@ export function PanelProof() {
   return (
     <section className="band pb-0" id="nasil" aria-label="Panelden görünüm">
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
-      <div ref={kap} className="relative hidden h-[340vh] lg:block">
+      <div ref={kap} className="relative hidden h-[440vh] lg:block">
         <motion.div
           style={{ opacity: sahneOpak, maskImage: sahneMaske, WebkitMaskImage: sahneMaske }}
           className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden"
