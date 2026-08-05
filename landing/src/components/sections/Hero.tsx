@@ -51,10 +51,18 @@ export function Hero() {
           ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje
              vardı; kullanıcı "daha profesyonel" diye kaldırttı, sonra teleskop
              ve yıldızlar da gitti. Buraya bir daha obje/mascot/manzara koyma.
-             Eş yükselti eğrileri seçildi çünkü ANLAMI var: ölçümün görselleşmiş
-             hâli, "ölçerek" diyen bir başlığın altına yakışıyor. Dört yön
-             üretildi (topografya · mineral doku · ay ışığı sisi · sinyal
-             izleri); diğer üçü ya manzaraya kaçıyordu ya başlıkla yarışıyordu.
+             AY KORONASI seçildi ve gerekçesi markanın kendisi: Okami'nin
+             işareti bir AY ROZETİ (logo-okami-mark-moon.svg). Bu görselde ay
+             hiç görünmüyor, yalnız halesi var — işaretin fikri atmosfere
+             çevrilmiş hâli. Halenin ORTASI KARANLIK, başlık tam oraya oturuyor.
+             ⚠️ Toplam SEKİZ yön denendi. Elenenler ve sebepleri:
+                topografya (anlamlıydı ama kullanıcı beğenmedi) · ışık parlaması
+                (fazla jenerik) · mineral doku (ışık başlıkla yarışıyordu) ·
+                ay ışığı sisi + manzara (kullanıcının kaldırttığı "sahne"ye
+                dönüyordu) · sinyal izleri (radyal patlama başlığı eziyordu) ·
+                izler/ızgara (kağıt gibi çıktı) · toz zerreleri (simsi) ·
+                gece nefesi (güzeldi, ay kadar markaya ait değildi — dosya
+                public/img/hero-nefes.webp olarak duruyor, denemek kolay).
           ⚠️ TAM GENİŞLİK için `w-screen` + ortalama gerekiyor: bu bölüm `wrap`
              sınıfında, yani 1140px'e kelepçeli. Absolute çocuk onu miras alır.
           ⚠️ Parlama ALTTA duruyor — başlığın olduğu üst yarı bilerek karanlık.
@@ -78,12 +86,12 @@ export function Hero() {
         aria-hidden
       >
         <Image
-          src="/img/hero-topo.webp"
+          src="/img/hero-ay.webp"
           alt=""
           fill
           sizes="100vw"
           priority
-          className="object-cover object-bottom opacity-70"
+          className="object-cover object-center opacity-55"
         />
       </div>
 
