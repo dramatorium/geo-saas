@@ -3,6 +3,7 @@ import { Hero } from "@/components/sections/Hero";
 import { HeroSahne } from "@/components/sections/HeroSahne";
 import { TrustBand, PanelProof } from "@/components/sections/Proof";
 import { Stats } from "@/components/sections/Stats";
+import { Odak } from "@/components/sections/Odak";
 import { Audiences } from "@/components/sections/Audiences";
 import { ScanChat } from "@/components/sections/ScanChat";
 import { Capabilities } from "@/components/sections/Capabilities";
@@ -64,8 +65,15 @@ export default function Page() {
           </div>
         </div>
 
+        {/* ⚠️ ÜÇLÜ BİNDİRME ZİNCİRİ — sıra ve z bilerek:
+            panel turu (z yok) → Sayılar (z-10) → Odak (z-20).
+            CSS boyama sırasında konumlandırılmış+z:auto öğeler, konumlandırılmış+
+            z>0 öğelerden ÖNCE boyanıyor; DOM sırası bunu yenmiyor. Odak'a z-20
+            verilmezse Sayılar'ın ALTINDA kalır (sentetik testte doğrulandı).
+            Her biri bir öncekinin son ekranına -mt-[100svh] ile oturuyor. */}
         <PanelProof />
         <Stats />
+        <Odak />
         <Audiences />
         <ScanChat />
         <Capabilities />

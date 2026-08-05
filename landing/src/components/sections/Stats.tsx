@@ -116,9 +116,16 @@ export function Stats() {
      ⚠️ Değerler hero'yla AYNI (0,86 / -44 / 0,45) — sayfa boyunca tek bir
         çekilme dili olsun; ikisini ayrı ayrı kurcalama. */
   const kap = useRef<HTMLElement>(null);
+  /* ⚠️ offset ["start start","end end"] — kap 200svh, sahne 100svh, yani bu
+     aralık TAM OLARAK sabitlenmenin süresi. Bir ara ["start start","end start"]
+     yazılmıştı ve bölüm o zaman sticky DEĞİLDİ: ölçüldü, içerik scrollY≈7460'ta
+     ekrandan çıkarken çekilme 7832'ye kadar sürüyordu — aralığın %41'i
+     görünmeyen bir öğeyi animasyonluyordu ve kullanıcının gördüğü son kare
+     ölçek 0,925 / opaklık 0,68'de kalıyordu (hedef 0,86 / 0,45). Sabitleme
+     olmadan bu hareket tamamlanamaz. */
   const { scrollYProgress: cikisHam } = useScroll({
     target: kap,
-    offset: ["start start", "end start"],
+    offset: ["start start", "end end"],
   });
   const cikis = useScrubSpring(
     cikisHam,
@@ -129,6 +136,25 @@ export function Stats() {
   const cScale = useTransform(cikis, [0, 1], [1, 0.86]);
   const cY = useTransform(cikis, [0, 1], [0, -44]);
   const cOpak = useTransform(cikis, [0, 1], [1, reduce ? 0.72 : 0.45]);
+
+  /* ⚠️ DİP ERİMESİ — üstüne binen bölümün kenarının hemen üstünde sayfa
+     zeminine eriyor. Gelen bölüme gölge/çizgi/gradyan EKLEME; gerekçe
+     HeroSahne.tsx ve Statement.tsx'te, orada dört deneme reddedildi.
+     Kenar = ekran yüksekliği × (1 − ilerleme): bindiren bölüm bu kabın
+     dibinden bir ekran önce başlıyor, yani sabitlenmenin bittiği an
+     kenarı ekranın tepesine varıyor. HAM ilerleme kullanılıyor — yaya
+     bağlanırsa maske geride kalıp çizgiyi geri getirir. */
+  const [vh, setVh] = useState(0);
+  useEffect(() => {
+    const olc = () => setVh(window.innerHeight);
+    olc();
+    window.addEventListener("resize", olc);
+    return () => window.removeEventListener("resize", olc);
+  }, []);
+  const dipMaske = useTransform(cikisHam, (v) => {
+    const kenar = Math.max(0, (vh || 900) * (1 - v));
+    return `linear-gradient(to bottom, #000 ${Math.max(0, kenar - 140)}px, transparent ${kenar}px)`;
+  });
 
   return (
     /* ⚠️ TAM EKRAN + PANELİN ÜSTÜNE BİNİYOR (kullanıcı isteği).
@@ -146,9 +172,18 @@ export function Stats() {
           bölümünde dört kez yapıldı, notlar Statement.tsx'te. */
     <section
       ref={kap}
-      className="relative z-10 flex min-h-[100svh] items-center bg-bg py-24 lg:-mt-[100svh]"
+      className="relative z-10 lg:-mt-[100svh] lg:h-[200svh]"
       aria-label="Okami'yi tarif eden sayılar"
     >
+      {/* ⚠️ SABİTLENEN SAHNE + 1 EKRANLIK PİST (kap 200svh). İki şeyi birden
+          çözüyor: (1) çekilme ekranda TAMAMLANIYOR — sabitleme olmadan
+          içerik hareket bitmeden ekrandan çıkıyordu, (2) altında bindirmeye
+          ayrılacak 100svh doğuyor; kap 100svh iken bölümün NET yüksekliği
+          sıfırdı (h 900 + mt -900) ve üstüne hiçbir şey binemiyordu. */}
+      <motion.div
+        style={{ maskImage: dipMaske, WebkitMaskImage: dipMaske }}
+        className="sticky top-0 flex min-h-[100svh] items-center overflow-hidden bg-bg py-24"
+      >
       {/* ⚠️ Çekilme İÇERİĞE uygulanıyor, bölümün kendisine DEĞİL. Bölüm
           küçültülseydi opak zemini de küçülür, kenarlarında altındaki panel
           sahnesi görünürdü — bindirmenin tüm amacı bu zeminin tam kaplaması. */}
@@ -189,6 +224,7 @@ export function Stats() {
             </motion.div>
           ))}
         </div>
+        </motion.div>
       </motion.div>
     </section>
   );
