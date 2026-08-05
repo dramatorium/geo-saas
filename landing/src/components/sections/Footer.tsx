@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { Button } from "@/components/ui/Button";
 
 /* ESKİ FOOTER'IN GEOMETRİSİ — ölçüldü (public/index.html, 1440×900):
      kap        1200px, ortalanmış (sol 120)
@@ -43,6 +42,17 @@ const COLS = [
   },
 ];
 
+/* ⚠️ DÖRDÜNCÜ KOLON ("Başla") KALDIRILDI — geri eklemeden önce oku.
+   Orada iki beyaz buton vardı (Görüşme al + Giriş yap); kullanıcı "footerda
+   bunlar buton olmasın" dedi. Buton oldukları sürece tekrar sayılmıyorlardı:
+   ayrı bir eylem çağrısıydılar. Düz bağlantıya çevrilince ikisi de birer
+   kopyaya dönüştü — "Giriş yap" ile Hesap'taki "Giriş" aynı /login'e,
+   "Görüşme al" ile Şirket'teki "İletişim" aynı #iletisim'e gidiyor.
+   Aynı hedefe iki ayrı isimle bağlanan footer özensiz okunur, o yüzden kolon
+   tamamen gitti. Üç kolon 12'lik ızgarada 4'er sütuna yayıldı.
+   Buraya bir şey koymak istersen KOPYA OLMAYAN bir hedef gerekir
+   (ör. changelog, durum sayfası, blog) — bugün böyle bir sayfa yok. */
+
 const SOCIAL_CLS =
   "grid size-11 place-items-center rounded-[10px] text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1";
 
@@ -54,7 +64,7 @@ export function Footer() {
           <div className="p-8 sm:p-12 lg:p-14">
             <div className="grid12">
               {COLS.map((c) => (
-                <div key={c.head} className="col-span-1 sm:col-span-3 lg:col-span-3">
+                <div key={c.head} className="col-span-full sm:col-span-3 lg:col-span-4">
                   <h2 className="lab">{c.head}</h2>
                   <ul className="mt-4 flex flex-col gap-1">
                     {c.links.map((l) => (
@@ -70,18 +80,6 @@ export function Footer() {
                   </ul>
                 </div>
               ))}
-
-              <div className="col-span-full sm:col-span-3 lg:col-span-3">
-                <h2 className="lab">Başla</h2>
-                <div className="mt-4 flex flex-col items-start gap-3">
-                  <Button href="#iletisim" variant="primary" className="w-full sm:w-auto">
-                    Görüşme al
-                  </Button>
-                  <Button href="/login" variant="secondary" className="w-full sm:w-auto">
-                    Giriş yap
-                  </Button>
-                </div>
-              </div>
             </div>
 
             <div className="mt-16 flex flex-col items-center justify-between gap-6 sm:flex-row">

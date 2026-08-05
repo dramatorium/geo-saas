@@ -24,6 +24,12 @@ import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
  *      4 Ölçüm/rapor  → Genel Bakış (dolu panel)
  *    Boş durum özellikle değerli: "başlamadan önce böyle" diyen tek dürüst kare.
  *
+ * ⚠️ ADIM YÜKSEKLİĞİ 52vh'DEN 34vh'YE İNDİ (mobildeki min-h-[15rem] tamamen
+ *    kalktı, yükseklik artık içerikten geliyor). 52vh'de bu bölüm tek başına
+ *    sayfanın ~%24'ünü yiyordu — fiyat bölümünün 2,4 katı — ve her karede
+ *    ekranın yarısı boş kalıyordu. 34vh'nin altına inilmemeli: sağdaki
+ *    sabitlenen panel ~380px, adım bloğu ondan çok kısalırsa panel değişimi
+ *    okunmadan geçiyor.
  * ⚠️ Aktif adım, ekran merkezine en yakın bloktan hesaplanıyor. Oran eşlemesi
  *    (progress × adım sayısı) denendi ve vurguyu bir adım öne kaydırdı —
  *    bloğun ekranda NEREDE durduğunu bilmiyor, geri dönme.
@@ -132,7 +138,7 @@ export function Process() {
                   ref={(el) => {
                     stepRefs.current[i] = el;
                   }}
-                  className="flex min-h-[15rem] flex-col justify-center border-l-2 py-8 pl-6 transition-colors duration-300 lg:min-h-[52vh]"
+                  className="flex flex-col justify-center border-l-2 py-7 pl-6 transition-colors duration-300 lg:min-h-[34vh]"
                   style={{ borderColor: on ? "var(--color-ac-fill)" : "var(--color-line-3)" }}
                 >
                   <span
