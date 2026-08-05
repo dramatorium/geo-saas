@@ -3,7 +3,7 @@ import { Hero } from "@/components/sections/Hero";
 import { HeroSahne } from "@/components/sections/HeroSahne";
 import { TrustBand, PanelProof } from "@/components/sections/Proof";
 import { Odak } from "@/components/sections/Odak";
-import { Audiences } from "@/components/sections/Audiences";
+import { Buyume } from "@/components/sections/Buyume";
 import { ScanChat } from "@/components/sections/ScanChat";
 import { Capabilities } from "@/components/sections/Capabilities";
 import { Statement } from "@/components/sections/Statement";
@@ -73,7 +73,13 @@ export default function Page() {
                Geri getirmeyi düşünürsen önce bu tekrarları kontrol et. */}
         <PanelProof />
         <Odak />
-        <Audiences />
+        {/* ⚠️ `Audiences` KALDIRILDI, YERİNE `Buyume` GELDİ. İkisi AYNI üç
+            kitleyi anlatıyordu (Marka ve büyüme ekipleri · SEO ve içerik
+            ajansları · Kurucular ve KOBİ'ler) ve `id="kimler"` çapası ikisinde
+            birden olurdu — geçersiz HTML, nav bağlantısı kırılır.
+            Audiences.tsx dosyası SİLİNMEDİ, yalnız sayfadan çıkarıldı; geri
+            istenirse importu ve satırı geri koymak yeterli. */}
+        <Buyume />
         <ScanChat />
         <Capabilities />
         <Pricing />
