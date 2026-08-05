@@ -5,7 +5,6 @@ import { TrustBand, PanelProof } from "@/components/sections/Proof";
 import { Audiences } from "@/components/sections/Audiences";
 import { ScanChat } from "@/components/sections/ScanChat";
 import { Capabilities } from "@/components/sections/Capabilities";
-import { Process } from "@/components/sections/Process";
 import { Statement } from "@/components/sections/Statement";
 import { Pricing } from "@/components/sections/Pricing";
 import { Faq } from "@/components/sections/Faq";
@@ -21,6 +20,14 @@ import { Footer } from "@/components/sections/Footer";
    Akış şimdi: vaat (hero) → güven (logolar) → döngünün adı (Ölç·Düzelt·Kanıtla)
    → ürünün kendisi. Tonal bant ikiye ayrıldı: burada bir kez, fiyattan
    itibaren bir kez daha.
+
+   `Process` ("Nasıl çalışıyoruz") de KALDIRILDI (kullanıcı isteği). Panelin
+   nasıl çalıştığını PanelProof'taki kamera turu zaten adım adım anlatıyor;
+   ⚠️ `#nasil` ÇAPASI PanelProof'a TAŞINDI — nav, footer ve panel bölümündeki
+      "Nasıl çalışır?" bağlantıları oraya gidiyor, üçü de kırılmasın diye.
+   ⚠️ Process'le birlikte ÜÇ ÇALIŞMA BİÇİMİ (durum tespiti / sürekli çalışma /
+      ajans-white-label) ve "rakamı görüşmede netleştiriyoruz" satırı da gitti.
+      Geri istenirse Pricing'in girişine taşınması en doğrusu.
 
    `Competitors` ("Rakip nerede kazanıyor") KALDIRILDI — kullanıcı o slotta
    "nasıl çalışır" istedi, `Process` oraya alındı. Rakip anlatısı kaybolmadı:
@@ -55,7 +62,6 @@ export default function Page() {
         <PanelProof />
         <Audiences />
         <ScanChat />
-        <Process />
         <Capabilities />
         <Pricing />
         <Faq />

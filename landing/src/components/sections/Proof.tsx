@@ -232,7 +232,7 @@ export function PanelProof() {
   const d = KAMERA[durak];
 
   return (
-    <section className="band pb-0" aria-label="Panelden görünüm">
+    <section className="band pb-0" id="nasil" aria-label="Panelden görünüm">
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
       <div ref={kap} className="relative hidden h-[340vh] lg:block">
         <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden">
@@ -342,10 +342,10 @@ export function PanelProof() {
           </RevealItem>
           <RevealItem>
             <a
-              href="#nasil"
+              href="#fiyat"
               className="inline-flex items-center gap-2 font-semibold text-ac transition-colors duration-200 hover:text-ac-dim"
             >
-              Nasıl çalışır?
+              Fiyatlandırmayı gör
               <ArrowRight className="size-[18px]" />
             </a>
           </RevealItem>
