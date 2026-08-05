@@ -1,95 +1,182 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
+import Image from "next/image";
+import { motion, useScroll, useTransform, useReducedMotion, type MotionValue } from "motion/react";
 
 /**
- * TAM EKRAN SÖZ — hero'nun hemen altında.
+ * TAM EKRAN SÖZ — hero'nun hemen altındaki BÖLÜM GEÇİŞİ.
  *
  * İşi: ürünün döngüsünü tek nefeste söylemek. Hero vaadi kurar, bu bölüm
- * vaadin ADINI koyar, sonrasında ürün onu gösterir. Sayfanın geri kalanı sola dayalı editoryal;
- * burası bilerek ortalı ve tam ekran — ritim değişimi bölümlerin arasına
- * bir duraklama koyuyor.
+ * vaadin ADINI koyar, sonrasında ürün onu gösterir.
  *
- * ⚠️ METİN UYDURMA DEĞİL: üç kelime sayfanın kendi yapısı (ölç → düzelt → kanıtla),
- * alttaki cümle ise SSS'teki cevabın birebir aynısı ("Uydurma sonuç üretiyor
- * musunuz?"). Yeni bir iddia eklenmedi.
+ * ⚠️ YAPI: dışta 320vh'lik bir kap, içinde `sticky top-0` tam ekran sahne.
+ *    Kaydırdıkça sahne yerinde sabit kalır ve İÇERİK sahne sahne açılır.
+ *    Kap yüksekliği = sahne süresi. Kısaltırsan vuruşlar üst üste biner;
+ *    aşağıdaki V tablosu 0–1 aralığına göre yazılı, ikisini birlikte oynat.
  *
- * ⚠️ ZEMİN sayfa rengiyle AYNI (bg), tonal bant DEĞİL. Önce bg-deep + yuvarlak
- *    üst köşe denendi: karanlık sayfada sayfadan daha koyu bir şerit boşluk gibi
- *    okunuyordu ("şu siyahlık olmamalı"). Aynı tonda olunca hero temiz bir
- *    silinme ile örtülüyor; kart kenarı görünmüyor, gerek de yok.
+ * ⚠️ ZEMİN GEÇİŞİ: bölüm karanlıkta (#09090b) başlar, terrakotaya (#bf4d24)
+ *    yıkanır, çıkarken karanlığa döner. Sayfanın tek renkli bölümü burası —
+ *    marka rengi ilk kez BÜYÜK görünüyor. Tabasco'nun kırmızı bölümünün
+ *    karşılığı; oradaki kırmızı→beyaz akışı burada olamaz çünkü Okami
+ *    karanlık-tek-tema, beyaz bir bölüm sayfanın tamamını bozardı.
  *
- * ⚠️ HAREKET scroll.a bağlı, otonom değil: kaydırdıkça kelimeler sırayla
- * aydınlanır, durursan durur. 07-12 kuralına göre reduce-motion'da YAŞAR —
- * o yüzden kelimeler hiçbir anda görünmez olmuyor, yalnız t3 → t1 arası
- * renk değiştiriyor. Okunurluk her karede korunuyor.
+ * ⚠️ KONTRAST GARANTİSİ — doku `mix-blend-multiply`. Multiply YALNIZCA
+ *    karartır, yani alan hiçbir noktada #bf4d24'ten açık olamaz. Beyaz metin
+ *    #bf4d24 üstünde 4,88:1 (ölçüldü); kenarlar karardıkça oran daha da
+ *    yükseliyor. `screen`/`overlay`'e çevirirsen bu garanti KAYBOLUR ve metin
+ *    parlak noktalarda okunmaz hâle gelebilir.
+ *    Kap `isolate`: harmanlama arkadaki sabitlenmiş hero'ya sızmasın diye.
+ *
+ * ⚠️ DOKU Higgsfield'da üretildi (nano_banana_2, 2k), 1920'ye indirilip
+ *    cwebp -q72 ile 30KB'a düştü. VİDEO DEĞİL ve olmamalı: kaydırmaya bağlı
+ *    bir sahnede video scrub edilemez, ağırdır ve reduce-motion'da durdurmak
+ *    gerekir. Tek kare + scroll'a bağlı dönüşüm aynı hissi bedelsiz veriyor.
+ *
+ * ⚠️ METİN UYDURMA DEĞİL: üç kelime sayfanın kendi yapısı (ölç → düzelt →
+ *    kanıtla), alttaki cümle SSS'teki cevabın birebir aynısı.
+ *
+ * ⚠️ REDUCE-MOTION: scrub YAŞAR (07-12 kuralı) — zemin geçişi, doku ve ayraç
+ *    çalışmaya devam eder. Kapanan tek şey blur ve y kaymaları.
  */
 
 const WORDS = ["Ölç.", "Düzelt.", "Kanıtla."];
 
+/* VURUŞ TABLOSU — hepsi sabitlenmiş sahnenin 0–1 ilerlemesinde.
+   Vuruşlar bilerek bindirmeli: biri bitmeden diğeri başlıyor, böylece sahne
+   "duruyor sonra zıplıyor" yerine akıyor. */
+/* ⚠️ HER ARALIK AÇIK "TUT" NOKTASIYLA BİTİYOR ([a, b, 1] → [0, 1, 1]).
+   İki noktalı aralık ([a,b] → [0,1]) yazıldığında kelimeler kendi vuruşlarında
+   1'e ulaşıp SONRA p=1'e kadar doğrusal olarak 0'a sönüyordu — ölçüldü:
+   p=0,5'te üç kelime 0,74 / 0,89 / 0,57 (üçüncüsü doğru, ilk ikisi sönmüş).
+   Clamp'e güvenme, tutuşu elle yaz. Aralıklar ayrıca MODÜL DÜZEYİNDE sabit:
+   her render'da yeni dizi üretmek useTransform'u gereksiz yere yeniliyordu. */
+const TUT = 1;
+const KELIME_ARALIK: [number, number, number][] = [0, 1, 2].map((i) => [
+  0.18 + i * 0.12,
+  0.32 + i * 0.12,
+  TUT,
+]);
+
+const V = {
+  girisYikama: [0, 0.1] as [number, number],
+  etiket: [0.08, 0.2, TUT] as [number, number, number],
+  ayrac: [0.56, 0.66, TUT] as [number, number, number],
+  paragraf: [0.64, 0.78, TUT] as [number, number, number],
+  cikis: [0.82, 1] as [number, number],
+};
+const ACIL: [number, number, number] = [0, 1, 1];
+
 export function Statement() {
-  const ref = useRef<HTMLElement>(null);
+  const kap = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
 
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"],
+  /* offset: kap üstü ekran üstüne değince 0, kap altı ekran altına değince 1 —
+     yani tam olarak sahnenin sabit kaldığı süre. */
+  const { scrollYProgress: p } = useScroll({
+    target: kap,
+    offset: ["start start", "end end"],
   });
 
+  const zemin = useTransform(
+    p,
+    [V.girisYikama[0], V.girisYikama[1], V.cikis[0], V.cikis[1]],
+    ["#09090b", "#bf4d24", "#bf4d24", "#09090b"],
+  );
+
+  /* doku: girerken büyük ve hafif dönük, sahne boyunca yerine oturuyor */
+  const dokuOpacity = useTransform(p, [0, 0.12, 0.8, 0.98], [0, 0.6, 0.6, 0]);
+  const dokuScale = useTransform(p, [0, 1], [1.35, 1.05]);
+  const dokuRotate = useTransform(p, [0, 1], [-6, 4]);
+
+  /* çıkış: içerik bulanıklaşıp küçülerek çekilir, altındaki PanelProof biner */
+  const cikisOpacity = useTransform(p, V.cikis, [1, 0]);
+  const cikisScale = useTransform(p, V.cikis, [1, 0.94]);
+  const blurPx = useTransform(p, V.cikis, [0, 10]);
+  const filter = useTransform(blurPx, (v) => `blur(${v}px)`);
+
+  const etiketOpacity = useTransform(p, V.etiket, ACIL);
+  const etiketY = useTransform(p, V.etiket, [18, 0, 0]);
+
+  const ayracScale = useTransform(p, V.ayrac, ACIL);
+  const paraOpacity = useTransform(p, V.paragraf, ACIL);
+  const paraY = useTransform(p, V.paragraf, [24, 0, 0]);
+
   return (
-    <section
-      ref={ref}
-      className="flex min-h-[100svh] items-center bg-bg py-16"
-      aria-label="Okami'nin çalışma döngüsü"
-    >
-      <div className="wrap w-full">
-        <div className="mx-auto max-w-4xl text-center">
-          <p className="lab">Ölçmekle kalmıyoruz</p>
+    <section ref={kap} className="relative h-[320vh]" aria-label="Okami'nin çalışma döngüsü">
+      <motion.div
+        style={{ backgroundColor: zemin }}
+        className="sticky top-0 isolate flex h-[100svh] items-center overflow-hidden"
+      >
+        {/* doku katmanı — multiply, bkz. kontrast notu */}
+        <motion.div
+          style={{ opacity: dokuOpacity, scale: dokuScale, rotate: dokuRotate }}
+          className="pointer-events-none absolute inset-[-12%] mix-blend-multiply will-change-transform"
+          aria-hidden
+        >
+          <Image src="/img/soz-ember.webp" alt="" fill sizes="100vw" className="object-cover" />
+        </motion.div>
 
-          <h2 className="mt-8 font-display text-[clamp(3rem,9vw,7rem)] leading-[1.02] tracking-[-0.035em]">
-            {WORDS.map((w, i) => (
-              <Word key={w} text={w} index={i} progress={scrollYProgress} reduce={!!reduce} />
-            ))}
-          </h2>
+        <motion.div
+          style={
+            reduce ? { opacity: cikisOpacity } : { opacity: cikisOpacity, scale: cikisScale, filter }
+          }
+          className="wrap relative w-full will-change-transform"
+        >
+          <div className="mx-auto max-w-4xl text-center">
+            <motion.p
+              style={reduce ? { opacity: etiketOpacity } : { opacity: etiketOpacity, y: etiketY }}
+              className="font-mono text-xs font-bold tracking-[0.14em] text-white/75 uppercase"
+            >
+              Ölçmekle kalmıyoruz
+            </motion.p>
 
-          <p className="mx-auto mt-12 max-w-[42rem] text-lead leading-relaxed text-balance text-t2">
-            Tüm skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şeyi
-            &ldquo;kanıt&rdquo; diye göstermeyiz. Bir iyileştirmenin işe yaradığını söylemeden
-            önce before/after ölçümüyle doğrularız.
-          </p>
-        </div>
-      </div>
+            <h2 className="mt-8 font-display text-[clamp(2.6rem,7.4vw,5.6rem)] leading-[1.02] tracking-[-0.035em] text-white">
+              {WORDS.map((w, i) => (
+                <Kelime key={w} metin={w} i={i} p={p} reduce={!!reduce} />
+              ))}
+            </h2>
+
+            <motion.span
+              style={{ scaleX: ayracScale }}
+              className="mx-auto mt-10 block h-px w-32 origin-center bg-white/45"
+              aria-hidden
+            />
+
+            <motion.p
+              style={reduce ? { opacity: paraOpacity } : { opacity: paraOpacity, y: paraY }}
+              className="mx-auto mt-8 max-w-[42rem] text-lead leading-relaxed text-balance text-white"
+            >
+              Tüm skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şeyi
+              &ldquo;kanıt&rdquo; diye göstermeyiz. Bir iyileştirmenin işe yaradığını söylemeden
+              önce before/after ölçümüyle doğrularız.
+            </motion.p>
+          </div>
+        </motion.div>
+      </motion.div>
     </section>
   );
 }
 
-function Word({
-  text,
-  index,
-  progress,
+function Kelime({
+  metin,
+  i,
+  p,
   reduce,
 }: {
-  text: string;
-  index: number;
-  progress: ReturnType<typeof useScroll>["scrollYProgress"];
+  metin: string;
+  i: number;
+  p: MotionValue<number>;
   reduce: boolean;
 }) {
-  /* Her kelime kendi aralığında aydınlanıyor. Aralıklar bölümün görüş alanındaki
-     ilerlemesine göre: bölüm ortalanırken üçü de sırayla t1'e ulaşıyor. */
-  const start = 0.18 + index * 0.12;
-  const color = useTransform(
-    progress,
-    [start, start + 0.14],
-    ["var(--color-t3)", "var(--color-t1)"],
-  );
-
+  const aralik = KELIME_ARALIK[i];
+  const opacity = useTransform(p, aralik, ACIL);
+  const y = useTransform(p, aralik, ["0.42em", "0em", "0em"]);
+  /* Kelime kendi vuruşunda İNİYOR. Eskiden yalnız t3→t1 renk değişimiydi;
+     sahne yapısı kurulunca renk tek başına "bir şey oldu" hissi vermiyordu. */
   return (
-    <motion.span
-      className="block"
-      style={reduce ? { color: "var(--color-t1)" } : { color }}
-    >
-      {text}
+    <motion.span className="block will-change-transform" style={reduce ? { opacity } : { opacity, y }}>
+      {metin}
     </motion.span>
   );
 }
