@@ -22,8 +22,27 @@ import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
  *    atandığında tarayıcı en yakın anahtar kareye gider — kaydırırken görüntü
  *    kilitlenip sıçrar. Tüm-kare kodlama bunu çözüyor ama DOSYAYI BÜYÜTÜYOR;
  *    bedeli bilinçli.
- *      4K 3840px · 24fps · crf32 → 5,66MB
- *      1920px    · 24fps · crf28 → 3,05MB
+ *      3840px · 24fps · crf32 → 5,66MB   (yalnız çok büyük ekranlar)
+ *      2560px · 24fps · crf30 → 3,80MB   (tipik Retina dizüstü — VARSAYILAN)
+ *      1920px · 24fps · crf28 → 3,05MB   (Retina olmayan)
+ *
+ * ⚠️ ÜÇ KADEME VAR VE ORTASI TİPİK MAC'E GİDİYOR — 3840'ı herkese verme.
+ *    3840, kaydırma akıcılığını ÇÖZME maliyetiyle tavanlıyor: bir seek ~23ms,
+ *    yani fon ne kadar kare içerirse içersin ~40 fps'te takılıyor. Ölçüldü
+ *    (1512×2 ekran, Input.synthesizeScrollGesture ile yerel kadansta):
+ *      1000 px/sn kaydırmada sunulan ayrı kare — 3840: 38/121 · 2560: 69/121
+ *    Maliyet birleştirmede DEĞİL çözmede: aynı dosya tam ekranda 23,3ms,
+ *    200×112px kutuda 23,2ms, display:none'da 23,2ms. Yani küçültmek,
+ *    blur'lamak, opacity düşürmek HİÇBİR ŞEY kazandırmaz.
+ *    Peki keskinlikten kaybediyor muyuz? HAYIR — ekrandaki gerçek ölçekte
+ *    (object-cover videoyu 3200×1800'e çıkarıyor) ölçüldü, üç ayrı karede:
+ *      kare 20 → 3840: 1,782 · 2560: 1,825
+ *      kare 55 → 3840: 1,849 · 2560: 1,899
+ *      kare 95 → 3840: 1,876 · 2560: 1,920
+ *    2560 daha keskin ÖLÇÜYOR, çünkü 3840'ın fazladan pikselleri crf32'de
+ *    sıkıştırma yumuşamasına gidiyor. Gözle de ayırt edilemedi.
+ *    3840 kademesi yine de DURUYOR: 5K/Studio Display gibi >3400 aygıt
+ *    pikselli ekranlarda 2560 gerçekten yumuşar, orada 4K'nın karşılığı var.
  *
  * ⚠️ KARE HIZINI 24'ÜN ALTINA DÜŞÜRME. Bir ara 12, sonra 10fps denendi ve
  *    "dosya yarıya iniyor, göz farkı görmez" diye yazılmıştı — YANLIŞTI,
@@ -61,12 +80,15 @@ import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
  *    henüz tamponda olmadığı için kareler gelmiyor, sahne donuk duruyor.
  */
 
-const GENIS_ESIK = 900; // altında video yok
-const YUKSEK_ESIK = 2200; // css px × dpr — üstünde 4K
+/* Kademe eşikleri. GENIS_ESIK css px, diğer ikisi AYGIT pikseli (css × dpr).
+   ⚠️ 3840'ı herkese vermek YANLIŞ — ölçüldü, aşağıdaki nota bak. */
+const GENIS_ESIK = 900; // css px — altında hiç video yok
+const ORTA_ESIK = 2200; // aygıt px — üstünde 2560
+const YUKSEK_ESIK = 3400; // aygıt px — üstünde gerçek 3840
 const FPS = 24; // kodlanan kare hızı; kare ayıklaması buna dayanıyor
 const SEEK_TAVAN = 400; // ms — bir seek bu kadar sürerse takılmış say, kilidi aç
 
-type Katman = null | "yok" | "1920" | "4k";
+type Katman = null | "yok" | "1920" | "2560" | "4k";
 
 export function HeroFon() {
   const reduce = useReducedMotion();
@@ -86,7 +108,16 @@ export function HeroFon() {
       ekranY.current = window.innerHeight;
       const g = window.innerWidth;
       const dpr = window.devicePixelRatio || 1;
-      setKatman(g < GENIS_ESIK ? "yok" : g * dpr >= YUKSEK_ESIK ? "4k" : "1920");
+      const aygit = g * dpr;
+      setKatman(
+        g < GENIS_ESIK
+          ? "yok"
+          : aygit >= YUKSEK_ESIK
+            ? "4k"
+            : aygit >= ORTA_ESIK
+              ? "2560"
+              : "1920",
+      );
     };
     olc();
     window.addEventListener("resize", olc);
@@ -161,7 +192,16 @@ export function HeroFon() {
       }}
       className="absolute inset-0 h-full w-full object-cover object-center opacity-70"
     >
-      <source src={katman === "4k" ? "/vid/sahne-4k.mp4" : "/vid/sahne.mp4"} type="video/mp4" />
+      <source
+        src={
+          katman === "4k"
+            ? "/vid/sahne-4k.mp4"
+            : katman === "2560"
+              ? "/vid/sahne-2560.mp4"
+              : "/vid/sahne.mp4"
+        }
+        type="video/mp4"
+      />
     </video>
   );
 }
