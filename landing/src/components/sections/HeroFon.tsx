@@ -1,93 +1,103 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useReducedMotion } from "motion/react";
+import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
 
 /**
- * HERO FONU — 4K sonsuz döngü.
+ * HERO FONU — KAYDIRMAYA BAĞLI SÜRÜKLENEN video. OTOMATİK OYNAMAZ.
  *
- * Görüntü Higgsfield'da üretildi: önce durağan kare (nano_banana_2), sonra o
- * kareden hareket (kling3_0_turbo, 5sn, 7,5 kredi).
+ * Kullanıcı isteği: "4k video scrolly animation olacak otomatik değil."
+ * Video hiç `play()` edilmiyor; `currentTime` doğrudan kaydırmadan sürülüyor.
+ * Kaydırmayı durdurursan görüntü durur, geri kaydırırsan geri sarar.
  *
- * ⚠️ DÖNGÜ TEK YÖNLÜ ve kusursuz. Model kusursuz döngü üretmiyor; klip
- *    yerelde ÇAPRAZ GEÇİŞLE kapatıldı: ana klip 0,9sn'den başlıyor, baştaki
- *    0,9sn alfa ile sona eritiliyor — böylece iki uç da AYNI kareye denk
- *    geliyor. Ölçüldü: ilk↔son kare farkı 1,01/255, süre 4,125sn.
- *    ⚠️ ÖNCE İLERİ+GERİ (ping-pong) yapılmıştı; kusursuzdu ama hareket
- *       gözle görülür şekilde geri sarıyordu, kullanıcı "sağ sonra sol
- *       etmesin" dedi. Ping-pong'a geri dönme.
- *    ⚠️ Reçete ilk denemede yanlış kurulmuştu: kuyruğa eklenen kopya
- *       source[0,9]'da bitiyordu, source[0]'da değil — fark 11,27/255 çıktı.
- *       Ana klibin 0,9'dan BAŞLAMASI şart.
+ * Görsel Higgsfield'da üretildi: minyatür diorama karesi (nano_banana_2, 2k),
+ * sonra o kareden yavaş kamera hareketi (kling3_0_turbo, 5sn).
+ * ⚠️ Bu sahne hero'ya bilerek geri getirildi. Daha önce "sahne/obje olmasın"
+ *    kararı vardı; kullanıcı Prisma referansıyla iki kez açıkça istedi.
  *
- * ⚠️ 4K BİR BÜYÜTMEDİR, yerel çözünürlük değil. Model 1284×716 verdi; 3840'a
- *    lanczos ile çıkarıldı. Yumuşak sisli görüntüde fark edilmiyor ama
- *    "4K native" diye anlatma. Yerel 4K isteniyorsa daha büyük çıktı veren bir
- *    modelle yeniden üretmek gerekir.
+ * ⚠️ TÜM KARELER ANAHTAR KARE (ffmpeg -g 1 -keyint_min 1 -sc_threshold 0).
+ *    Normal kodlamada anahtar kareler arası ~2sn olur ve `currentTime`
+ *    atandığında tarayıcı en yakın anahtar kareye gider — kaydırırken görüntü
+ *    kilitlenip sıçrar. Tüm-kare kodlama bunu çözüyor ama DOSYAYI BÜYÜTÜYOR;
+ *    bedeli bilinçli. Kare hızı da bu yüzden 12fps: sürükleme 24fps'e ihtiyaç
+ *    duymuyor, dosya yarıya iniyor.
+ *      4K 3840px · 12fps · crf36 → 2,75MB
+ *      1920px    · 12fps · crf30 → 1,52MB
  *
- * ⚠️ ÇÖZÜNÜRLÜK JS'TE SEÇİLİYOR, <source media> ile DEĞİL. `media` niteliği
- *    <picture> özelliğidir; <video> içinde tarayıcı desteği güvenilmez ve
- *    telefonlar 4K dosyayı çekebiliyor. Burada ekran genişliği × piksel oranı
- *    ölçülüp tek bir kaynak seti veriliyor.
- *      4K seti   170KB webm / 586KB mp4
- *      1600 seti  37KB webm / 141KB mp4
- *    (blur gömülü olduğu için bunlar bulanıklık ÖNCESİNİN dörtte biri)
+ * ⚠️ 4K BİR BÜYÜTMEDİR. Model 1284×716 verdi. "Native 4K" diye anlatma.
  *
- * ⚠️ REDUCE-MOTION'DA HİÇ OYNAMAZ. Bu otonom bir döngü — kullanıcı kaydırmasa
- *    da döner. 07-12 kuralı: otonom döngüler reduce'ta oynamaz. O yolda
- *    durağan kare gösteriliyor, hiçbir bilgi kaybolmuyor.
+ * ⚠️ MOBİLDE VİDEO YOK, durağan kare var. İki sebep: 1,5MB'lık bir fon
+ *    telefonda pahalı, ve iOS Safari duraklatılmış videoda `currentTime`
+ *    atamasını takılarak işliyor — sürükleme orada akıcı değil.
  *
- * ⚠️ BLUR VİDEOYA GÖMÜLÜ (ffmpeg gblur sigma=8), CSS filter DEĞİL.
- *    Tam ekran video üstünde CSS blur her karede yeniden hesaplanıyor ve orta
- *    seviye cihazlarda kare düşürüyor. Gömülü blur bedava; üstelik bulanık
- *    görüntü çok daha iyi sıkışıyor — 4K webm 633KB'dan 170KB'a düştü.
- * ⚠️ Poster de AYNI bulanıklıkta olmalı (video ilk karesinden üretildi),
- *    yoksa video yüklenirken keskinden bulanığa bir sıçrama görünüyor.
+ * ⚠️ REDUCE-MOTION'DA DA VİDEO YOK. Kaydırmaya bağlı hareket 07-12 kuralına
+ *    göre yaşar, ama burada mesele hareket değil: hiç oynatılmayacak 1,5-2,7MB
+ *    indirmenin anlamı yok. Durağan kare aynı görüntüyü veriyor.
+ *
+ * ⚠️ preload="auto" ŞART. `metadata` ile bırakılırsa ilk kaydırmada video
+ *    henüz tamponda olmadığı için kareler gelmiyor, sahne donuk duruyor.
  */
 
-const YUKSEK_ESIK = 2200; // css px × dpr
+const GENIS_ESIK = 900; // altında video yok
+const YUKSEK_ESIK = 2200; // css px × dpr — üstünde 4K
+
+type Katman = null | "yok" | "1920" | "4k";
 
 export function HeroFon() {
   const reduce = useReducedMotion();
-  const [dortK, setDortK] = useState<boolean | null>(null);
+  const [katman, setKatman] = useState<Katman>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const ekranY = useRef(800);
+  const { scrollY } = useScroll();
 
   useEffect(() => {
-    const olc = () =>
-      setDortK(window.innerWidth * (window.devicePixelRatio || 1) >= YUKSEK_ESIK);
+    const olc = () => {
+      ekranY.current = window.innerHeight;
+      const g = window.innerWidth;
+      const dpr = window.devicePixelRatio || 1;
+      setKatman(g < GENIS_ESIK ? "yok" : g * dpr >= YUKSEK_ESIK ? "4k" : "1920");
+    };
     olc();
     window.addEventListener("resize", olc);
     return () => window.removeEventListener("resize", olc);
   }, []);
 
-  /* reduce-motion ya da henüz ölçülmemişken durağan kare.
-     Sunucu render'ı da bu dalı basıyor, yani hidrasyonda fark üretmiyor. */
-  if (reduce || dortK === null) {
+  /* Sürükleme: hero bir ekran boyunca çekilirken video baştan sona gidiyor.
+     ⚠️ Aralık HeroSahne'deki çekilme aralığıyla AYNI (0 → ekran yüksekliği).
+        Birini değiştirirsen diğerini de değiştir, yoksa video hero yerinde
+        dururken bitiyor ya da hero gittikten sonra oynamaya devam ediyor. */
+  useMotionValueEvent(scrollY, "change", (y) => {
+    const v = video.current;
+    if (!v || !v.duration || Number.isNaN(v.duration)) return;
+    const o = Math.min(1, Math.max(0, y / ekranY.current));
+    v.currentTime = o * v.duration;
+  });
+
+  if (reduce || katman === null || katman === "yok") {
     return (
       <Image
-        src="/img/hero-nefes.webp"
+        src="/img/hero-sahne.webp"
         alt=""
         fill
         sizes="100vw"
         priority
-        className="object-cover object-center opacity-55"
+        className="object-cover object-center opacity-70"
       />
     );
   }
 
-  const ek = dortK ? "-4k" : "";
   return (
     <video
-      autoPlay
+      ref={video}
       muted
-      loop
       playsInline
-      poster="/img/hero-nefes.webp"
+      preload="auto"
+      poster="/img/hero-sahne.webp"
       aria-hidden
-      className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
+      className="absolute inset-0 h-full w-full object-cover object-center opacity-70"
     >
-      <source src={`/vid/nefes${ek}.webm`} type="video/webm" />
-      <source src={`/vid/nefes${ek}.mp4`} type="video/mp4" />
+      <source src={katman === "4k" ? "/vid/sahne-4k.mp4" : "/vid/sahne.mp4"} type="video/mp4" />
     </video>
   );
 }
