@@ -3,7 +3,6 @@ import { Hero } from "@/components/sections/Hero";
 import { TrustBand, PanelProof } from "@/components/sections/Proof";
 import { Audiences } from "@/components/sections/Audiences";
 import { ScanChat } from "@/components/sections/ScanChat";
-import { Competitors } from "@/components/sections/Competitors";
 import { Capabilities } from "@/components/sections/Capabilities";
 import { Process } from "@/components/sections/Process";
 import { Statement } from "@/components/sections/Statement";
@@ -20,7 +19,16 @@ import { Footer } from "@/components/sections/Footer";
    "o kısım buradan sonrasına gelmeli" deyince HERO'NUN HEMEN ALTINA taşındı.
    Akış şimdi: vaat (hero) → güven (logolar) → döngünün adı (Ölç·Düzelt·Kanıtla)
    → ürünün kendisi. Tonal bant ikiye ayrıldı: burada bir kez, fiyattan
-   itibaren bir kez daha. */
+   itibaren bir kez daha.
+
+   `Competitors` ("Rakip nerede kazanıyor") KALDIRILDI — kullanıcı o slotta
+   "nasıl çalışır" istedi, `Process` oraya alındı. Rakip anlatısı kaybolmadı:
+   Audiences'ta madde, Pricing'de "rakip takibi" satırı, LivePanel'de canlı
+   "Rakip açığı" metriği + "Rakipler" sekmesi duruyor.
+   Yan fayda: Process'in kuyruğundaki "rakamı görüşmede netleştiriyoruz"
+   cümlesi artık ₺2.990/₺9.990 yazan tablonun hemen üstünde durmuyor —
+   hizmet işi (kapsama göre) ile SaaS paketi (liste fiyatı) birbirine
+   karışmıyor. */
 
 export default function Page() {
   return (
@@ -46,9 +54,8 @@ export default function Page() {
         <PanelProof />
         <Audiences />
         <ScanChat />
-        <Competitors />
-        <Capabilities />
         <Process />
+        <Capabilities />
         <Pricing />
         <Faq />
         <Contact />

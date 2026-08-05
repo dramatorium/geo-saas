@@ -12,9 +12,9 @@ import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
  * gerçekten karşılık geldiği EKRANI gösterir. Kaydırma burada gerçek bir sıraya
  * karşılık geliyor (işin adımları), dekor değil.
  *
- * ⚠️ Rakipler bölümü OTOMATİK oynuyor; burası bilerek SCROLL'a bağlı. İki
- *    otomatik bölüm arka arkaya gelirse sayfa "kendi kendine dönen slaytlar"a
- *    dönüyor. Süreç zaten okunarak ilerleyen bir şey — tempoyu okuyan versin.
+ * ⚠️ Tempoyu OKUYAN veriyor, sayfa değil: süreç zaten sırayla okunan bir şey,
+ *    kendi kendine dönen slayta çevirmenin anlamı yok. (Bu bölüm, otomatik
+ *    oynayan Rakipler bölümünün yerine geldi — o kaldırıldı.)
  *
  * ⚠️ EKRANLAR UYDURMA DEĞİL: dördü de prototype-panel-demo.html'den karanlık
  *    temada çekildi. Eşleme gerçekten doğru:
@@ -24,13 +24,15 @@ import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
  *      4 Ölçüm/rapor  → Genel Bakış (dolu panel)
  *    Boş durum özellikle değerli: "başlamadan önce böyle" diyen tek dürüst kare.
  *
- * ⚠️ Aktif adım, ekran merkezine en yakın bloktan hesaplanıyor — oran eşlemesi
- *    (progress × adım sayısı) Rakipler'de vurguyu bir adım öne kaydırmıştı.
+ * ⚠️ Aktif adım, ekran merkezine en yakın bloktan hesaplanıyor. Oran eşlemesi
+ *    (progress × adım sayısı) denendi ve vurguyu bir adım öne kaydırdı —
+ *    bloğun ekranda NEREDE durduğunu bilmiyor, geri dönme.
  * ⚠️ MOBİLDE GÖRSEL YOK. Denendi: her adımın altında akıyordu ama 390px'te
  *    316×184'e düşüyor ve panel metni okunamıyor — bu sayfanın ilk denetiminde
  *    "ürünün ana kanıtı 9px'te gösteriliyor" diye eleştirdiğim şeyin aynısı.
- *    Adımlar metin olarak zaten tam; ürün ekranları PanelProof ve Rakipler'de
- *    okunur boyutta gösteriliyor.
+ *    Adımlar metin olarak zaten tam; ürünün kendisi mobilde PanelProof'ta
+ *    gösteriliyor — orası ekran görüntüsü değil, gerçek DOM, o yüzden 390px'te
+ *    de okunuyor.
  * ⚠️ priority YOK ve olmamalı: sabitlenen kutu mobilde display:none. priority
  *    verilseydi <link rel=preload> ile o görsel mobilde de indirilirdi — hiç
  *    gösterilmeyen bir dosya için. Lazy kalınca gizli öğe hiç istek atmıyor.
