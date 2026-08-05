@@ -144,36 +144,53 @@ const ACTIONS = [
   { t: "llms.txt'e hizmet kapsamı satırı ekle", etki: "orta", efor: "düşük" },
 ];
 
-/* ——— AI Görünürlük Aktivitesi: gezilebilir seri ———
-   Eğri önce elle yazılmış tek bir bezier `d` idi — güzel duruyordu ama ARKASINDA
-   VERİ YOKTU, o yüzden üstüne gelince gösterilecek bir sayı da yoktu. Seri
-   buraya taşındı; çizgi de alan da bu diziden üretiliyor (aşağıdaki egri()).
+/* ——— AI Görünürlük Aktivitesi: üç dönem, üç seri ———
+   Eğri önce elle yazılmış tek bir bezier `d` idi — arkasında VERİ YOKTU, o
+   yüzden üstüne gelince gösterilecek bir sayı da yoktu. Artık üç seri var ve
+   çizgi de alan da bunlardan üretiliyor.
 
-   ⚠️ Silüet bilerek eski elle çizilmiş eğriyle aynı: düşük başlangıç → Nis'te
-      tepe → May/Haz'da çukur → Tem'de toparlanma → Eyl'de %38. Eksendeki
-      Oca/Mar/May/Tem/Eyl etiketleri 0/2/4/6/8 indekslerine birebir oturuyor
-      (justify-between ile %0/25/50/75/100 → x 0/80/160/240/320).
-   ⚠️ SON NOKTA 38 OLMAK ZORUNDA: başlıktaki %38 prototype-panel-demo.html'den
-      gelen gerçek değer ve imleç çekilince geri dönülen varsayılan o.
-      Seriyi değiştirirken son elemanı bozma.
-   ⚠️ Aylık seri temsilîdir — eski dekoratif eğri de öyleydi. Gerçek olan tek
-      şey başlıktaki %38 ve ▲%3,45; imleç çekildiğinde ekran onlara döner. */
-const AKTIVITE = [
-  { ay: "Oca", v: 18 },
-  { ay: "Şub", v: 22 },
-  { ay: "Mar", v: 26 },
-  { ay: "Nis", v: 45 },
-  { ay: "May", v: 30 },
-  { ay: "Haz", v: 27 },
-  { ay: "Tem", v: 35 },
-  { ay: "Ağu", v: 32 },
-  { ay: "Eyl", v: 38 },
-];
-const SON = AKTIVITE.length - 1;
-
-/* viewBox 0 0 320 90; değer aralığı [15,48] → y [82,8] */
-const gx = (i: number) => (i / SON) * 320;
-const gy = (v: number) => 82 - ((v - 15) / 33) * 74;
+   ⚠️ ÜÇÜ DE 38'DE BİTMEK ZORUNDA. Başlıktaki %38 panelin gerçek değeri;
+      hangi dönem seçilirse seçilsin "şu an" aynı yerde olmalı. Bir seriyi
+      düzenlerken son elemanı bozma, yoksa sekme değiştirince büyük sayı
+      zıplar ve kart kendi kendini yalanlar.
+   ⚠️ Seriler BİRBİRİYLE TUTARLI: haftalıkların Tem ortalaması ≈ aylık Tem (35),
+      Ağu ≈ 32, Eyl ≈ 38; günlüklerin ortalaması ≈ aylık Eyl (38). Rastgele
+      sayı atmadan önce bu bağı kontrol et.
+   ⚠️ Seriler temsilîdir — eski dekoratif eğri de öyleydi. Gerçek olan tek şey
+      son nokta (%38); panelin kendi verisi buraya bağlanınca burası değişir. */
+const SERILER = [
+  {
+    id: "aylik",
+    ad: "Aylık",
+    veri: [
+      { et: "Oca", v: 18 }, { et: "Şub", v: 22 }, { et: "Mar", v: 26 },
+      { et: "Nis", v: 45 }, { et: "May", v: 30 }, { et: "Haz", v: 27 },
+      { et: "Tem", v: 35 }, { et: "Ağu", v: 32 }, { et: "Eyl", v: 38 },
+    ],
+  },
+  {
+    id: "haftalik",
+    ad: "Haftalık",
+    veri: [
+      { et: "23 Haz", v: 29 }, { et: "30 Haz", v: 31 }, { et: "7 Tem", v: 33 },
+      { et: "14 Tem", v: 36 }, { et: "21 Tem", v: 34 }, { et: "28 Tem", v: 35 },
+      { et: "4 Ağu", v: 33 }, { et: "11 Ağu", v: 31 }, { et: "18 Ağu", v: 30 },
+      { et: "25 Ağu", v: 32 }, { et: "1 Eyl", v: 35 }, { et: "8 Eyl", v: 36 },
+      { et: "15 Eyl", v: 38 },
+    ],
+  },
+  {
+    id: "gunluk",
+    ad: "Günlük",
+    veri: [
+      { et: "1 Eyl", v: 34 }, { et: "2 Eyl", v: 36 }, { et: "3 Eyl", v: 33 },
+      { et: "4 Eyl", v: 37 }, { et: "5 Eyl", v: 39 }, { et: "6 Eyl", v: 36 },
+      { et: "7 Eyl", v: 34 }, { et: "8 Eyl", v: 37 }, { et: "9 Eyl", v: 40 },
+      { et: "10 Eyl", v: 38 }, { et: "11 Eyl", v: 35 }, { et: "12 Eyl", v: 37 },
+      { et: "13 Eyl", v: 36 }, { et: "14 Eyl", v: 39 }, { et: "15 Eyl", v: 38 },
+    ],
+  },
+] as const;
 
 /* Catmull-Rom → kübik bezier. Eski eğrinin yumuşaklığını korur; köşeli
    polyline "grafik" değil "tablo" gibi okunuyordu. */
@@ -188,14 +205,34 @@ function egri(pts: { x: number; y: number }[]) {
     const c1y = p1.y + (p2.y - p0.y) / 6;
     const c2x = p2.x - (p3.x - p1.x) / 6;
     const c2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x},${p2.y.toFixed(1)}`;
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
   }
   return d;
 }
 
-const NOKTALAR = AKTIVITE.map((a, i) => ({ x: gx(i), y: gy(a.v) }));
-const CIZGI = egri(NOKTALAR);
-const ALAN = `${CIZGI} L320,90 L0,90 Z`;
+/* Her seri KENDİ aralığına ölçekleniyor, ortak bir [15,48] skalasına değil.
+   ⚠️ Sebep: günlük değerler 33–40 arasında geziniyor; ortak skalada o sekme
+      düz bir çizgiye dönüyor ve "veri yok" gibi duruyordu. Bunun bedeli,
+      dikey konumun sekmeler arasında karşılaştırılabilir OLMAMASI — sayı ve
+      ipucu her zaman gerçek değeri yazdığı için bilgi kaybı yok. */
+function hesapla(veri: readonly { et: string; v: number }[]) {
+  const son = veri.length - 1;
+  const dizi = veri.map((d) => d.v);
+  const alt = Math.min(...dizi);
+  const ust = Math.max(...dizi);
+  const pay = Math.max((ust - alt) * 0.18, 1.5);
+  const enAlt = alt - pay;
+  const aralik = ust + pay - enAlt;
+  const gx = (i: number) => (i / son) * 320;
+  const gy = (v: number) => 82 - ((v - enAlt) / aralik) * 74;
+  const cizgi = egri(veri.map((d, i) => ({ x: gx(i), y: gy(d.v) })));
+  /* eksende 5 etiket: justify-between %0/25/50/75/100'e koyuyor, indeksler de
+     aynı oranlardan geliyor — böylece seri kaç noktalı olursa olsun hizalı. */
+  const tikler = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * son));
+  return { son, gx, gy, cizgi, alan: `${cizgi} L320,90 L0,90 Z`, tikler };
+}
+
+const HESAP = SERILER.map((s) => hesapla(s.veri));
 
 export function LivePanel() {
   const ref = useRef<HTMLDivElement>(null);
@@ -214,30 +251,40 @@ export function LivePanel() {
     return () => c.stop();
   }, [play, ring, reduce]);
 
-  /* ——— grafik gezinmesi ———
-     secili === null → varsayılan: %38 + ▲%3,45 (prototipten gelen gerçek
-     değerler) ve nokta son ayda. Seçim varken o ayın değeri ve bir önceki aya
-     göre puan farkı gösteriliyor.
-     ⚠️ Bu ETKİLEŞİM, otonom animasyon değil — reduce-motion'da da ÇALIŞIR;
-        reduce yalnız noktanın kayma süresini 0'a indiriyor. */
+  /* ——— dönem seçimi + grafik gezinmesi ———
+     secili === null → varsayılan: serinin SON noktası (büyük sayı hep %38) ve
+     pencerenin toplam değişimi. Seçim varken o noktanın değeri ve bir öncekine
+     göre puan farkı.
+     ⚠️ Dönem değişince secili SIFIRLANIR — indeksler serilere göre farklı
+        (9 / 13 / 15 nokta), taşınırsa yanlış noktayı gösterir ya da patlar.
+     ⚠️ Bu ETKİLEŞİM otonom animasyon değil, kullanıcının eylemi — reduce-motion'da
+        da çalışır; reduce yalnız geçiş süresini 0'a indiriyor. */
   const grafikRef = useRef<HTMLDivElement>(null);
+  const [donem, setDonem] = useState(0);
   const [secili, setSecili] = useState<number | null>(null);
+  const seri = SERILER[donem];
+  const h = HESAP[donem];
+
   /* Sayaç ilk açılışta 1,1sn'de sayıyor; gezinme başladıktan sonra her adım
      0,22sn. ⚠️ Sayaç KOŞULLU RENDER EDİLMEMELİ — bir ara denendi ve imleç her
      çekildiğinde bileşen yeniden monte olup 0'dan saymaya başlıyordu. Hep
-     monte kalıyor, yalnız `to` değişiyor; böylece mevcut değerden yenisine
-     geçiyor. */
+     monte kalıyor, yalnız `to` değişiyor. */
   const [gezildi, setGezildi] = useState(false);
   const sec = (i: number | null) => {
     setSecili(i);
     if (i !== null) setGezildi(true);
+  };
+  const donemSec = (i: number) => {
+    setDonem(i);
+    setSecili(null);
+    setGezildi(true);
   };
 
   const indeksBul = (clientX: number) => {
     const r = grafikRef.current?.getBoundingClientRect();
     if (!r || r.width === 0) return null;
     const oran = (clientX - r.left) / r.width;
-    return Math.min(SON, Math.max(0, Math.round(oran * SON)));
+    return Math.min(h.son, Math.max(0, Math.round(oran * h.son)));
   };
 
   const tusaBas = (e: KeyboardEvent) => {
@@ -247,19 +294,22 @@ export function LivePanel() {
     e.preventDefault();
     if (t === "Escape") return sec(null);
     if (t === "Home") return sec(0);
-    if (t === "End") return sec(SON);
-    sec(Math.min(SON, Math.max(0, (secili ?? SON) + (t === "ArrowRight" ? 1 : -1))));
+    if (t === "End") return sec(h.son);
+    sec(Math.min(h.son, Math.max(0, (secili ?? h.son) + (t === "ArrowRight" ? 1 : -1))));
   };
 
+  /* ⚠️ Rozet TÜRETİLİYOR, elle yazılmıyor. Bir ara sabit "▲ %3,45" idi;
+     dönem seçici gelince üç sekmede de aynı kalıyordu — yani üçünden en az
+     ikisi yalan oluyordu. Artık: seçim yokken pencerenin ilk→son değişimi,
+     seçim varken bir öncekine göre fark. İkisi de aynı birimde (puan). */
   const fark: { metin: string; ton: "pos" | "neg" | "notr" } = (() => {
-    /* ⚠️ "%3,45" — "3.45%" DEĞİL. Rozet, başlıktaki %38'in TAM YANINDA duruyor;
-       biri "%38" biri "3.45%" olunca aynı satırda iki ayrı yazım oluyordu.
-       Nokta da bilerek virgül: sayfada ₺2.990 var, orada nokta BİNLİK ayracı —
-       aynı sayfada nokta hem binlik hem ondalık olamaz. Aynı düzeltme
-       public/prototype-panel-demo.html'e de uygulandı, ikisi eşleşiyor. */
-    if (secili === null) return { metin: "▲ %3,45", ton: "pos" };
-    if (secili === 0) return { metin: "serinin başı", ton: "notr" };
-    const d = AKTIVITE[secili].v - AKTIVITE[secili - 1].v;
+    const d =
+      secili === null
+        ? seri.veri[h.son].v - seri.veri[0].v
+        : secili === 0
+          ? null
+          : seri.veri[secili].v - seri.veri[secili - 1].v;
+    if (d === null) return { metin: "pencerenin başı", ton: "notr" };
     return { metin: `${d >= 0 ? "▲" : "▼"} ${Math.abs(d)} puan`, ton: d >= 0 ? "pos" : "neg" };
   })();
   const farkCls =
@@ -344,21 +394,49 @@ export function LivePanel() {
 
           {/* alan grafiği */}
           <motion.div {...rise(3)} className="rounded-xl bg-white/[0.03] p-4">
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-white/90">AI Görünürlük Aktivitesi</p>
-                <p className="mt-0.5 text-xs text-white/55">Haftalık birleşik atıf oranı · 6 motor</p>
+                {/* ⚠️ Altyazı seçili dönemi İZLER. Sabitken "Haftalık ... oranı"
+                    yazıyordu ama eksende aylar vardı — kartın kendi içinde
+                    çelişiyordu. Artık tek kaynak seri adı. */}
+                <p className="mt-0.5 text-xs text-white/55">
+                  {seri.ad} birleşik atıf oranı · 6 motor
+                </p>
               </div>
-              <span className="rounded-md bg-white/[0.06] px-2 py-1 font-mono text-[10px] text-white/70">
-                1Y
-              </span>
+
+              {/* Dönem seçici — "1Y" çipinin yerine geçti.
+                  ⚠️ min-h-[26px] ÖLÇÜLEREK seçildi: WCAG 2.5.8 dokunma hedefi
+                     24×24 ister. Dolgudan gelen yükseklik 390px'te 23px'ti,
+                     min-h-6 (24px) de yuvarlanmayla 23px ölçüldü. Küçültme. */}
+              <div
+                role="group"
+                aria-label="Zaman aralığı"
+                className="flex shrink-0 gap-0.5 rounded-lg bg-white/[0.05] p-0.5"
+              >
+                {SERILER.map((x, i) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    onClick={() => donemSec(i)}
+                    aria-pressed={donem === i}
+                    className={`min-h-[26px] cursor-pointer rounded-md px-2 font-mono text-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-pos)] ${
+                      donem === i
+                        ? "bg-white/[0.14] font-semibold text-white"
+                        : "text-white/55 hover:text-white/80"
+                    }`}
+                  >
+                    {x.ad}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <p className="mt-3 flex items-baseline gap-2">
               <span className="font-display text-2xl font-semibold text-white tabular-nums">
                 %
                 <Counter
-                  to={secili === null ? 38 : AKTIVITE[secili].v}
+                  to={seri.veri[secili ?? h.son].v}
                   play={play}
                   duration={gezildi ? 0.22 : 1.1}
                 />
@@ -377,7 +455,7 @@ export function LivePanel() {
               ref={grafikRef}
               role="group"
               tabIndex={0}
-              aria-label="AI Görünürlük Aktivitesi grafiği. Sol ve sağ ok tuşlarıyla aylar arasında gezinebilirsiniz."
+              aria-label={`AI Görünürlük Aktivitesi grafiği, ${seri.ad.toLowerCase()}. Sol ve sağ ok tuşlarıyla noktalar arasında gezinebilirsiniz.`}
               onPointerMove={(e) => sec(indeksBul(e.clientX))}
               onPointerDown={(e) => sec(indeksBul(e.clientX))}
               /* ⚠️ SADECE FARE. Dokunmada pointerleave, parmak kalkar kalkmaz
@@ -413,16 +491,16 @@ export function LivePanel() {
                   </clipPath>
                 </defs>
                 <g clipPath="url(#okami-clip)">
-                  <path d={ALAN} fill="url(#okami-area)" />
-                  <path d={CIZGI} stroke="var(--color-pos)" strokeWidth="2" strokeLinecap="round" />
+                  <path d={h.alan} fill="url(#okami-area)" />
+                  <path d={h.cizgi} stroke="var(--color-pos)" strokeWidth="2" strokeLinecap="round" />
                 </g>
 
                 {/* imleç kılavuzu — yalnız seçim varken */}
                 {secili !== null && (
                   <line
-                    x1={gx(secili)}
+                    x1={h.gx(secili)}
                     y1="0"
-                    x2={gx(secili)}
+                    x2={h.gx(secili)}
                     y2="90"
                     stroke="rgba(255,255,255,.22)"
                     strokeWidth="1"
@@ -438,8 +516,8 @@ export function LivePanel() {
                   initial={reduce ? { opacity: 1 } : { opacity: 0 }}
                   animate={{
                     opacity: play || reduce ? 1 : 0,
-                    cx: gx(secili ?? SON),
-                    cy: gy(AKTIVITE[secili ?? SON].v),
+                    cx: h.gx(secili ?? h.son),
+                    cy: h.gy(seri.veri[secili ?? h.son].v),
                   }}
                   transition={{
                     opacity: { duration: 0.3, delay: reduce ? 0 : 0.75 },
@@ -454,36 +532,36 @@ export function LivePanel() {
                 <span
                   className="pointer-events-none absolute -top-1 z-10 rounded-md border border-white/10 bg-[#161b24] px-2 py-1 font-mono text-[10px] whitespace-nowrap text-white/90 shadow-lg"
                   style={{
-                    left: `${(secili / SON) * 100}%`,
-                    transform: `translateX(${secili === 0 ? "0" : secili === SON ? "-100%" : "-50%"})`,
+                    left: `${(secili / h.son) * 100}%`,
+                    transform: `translateX(${secili === 0 ? "0" : secili === h.son ? "-100%" : "-50%"})`,
                   }}
                 >
-                  {AKTIVITE[secili].ay} · %{AKTIVITE[secili].v}
+                  {seri.veri[secili].et} · %{seri.veri[secili].v}
                 </span>
               )}
             </div>
 
+            {/* Eksen etiketleri seriden türüyor: 5 tik, %0/25/50/75/100.
+                Sabit ["Oca","Mar",...] dizisi 9 noktalı seriye göre yazılmıştı,
+                13 ve 15 noktalı serilerde yanlış aya işaret ederdi. */}
             <div className="mt-1 flex justify-between font-mono text-[10px] text-white/50">
-              {["Oca", "Mar", "May", "Tem", "Eyl"].map((m, i) => (
-                <span
-                  key={m}
-                  className={secili === i * 2 ? "text-white/90" : undefined}
-                >
-                  {m}
+              {h.tikler.map((t) => (
+                <span key={t} className={secili === t ? "text-white/90" : undefined}>
+                  {seri.veri[t].et}
                 </span>
               ))}
             </div>
 
             {/* Ekran okuyucu, gezinmeye MECBUR olmadan tüm seriyi alsın. */}
             <ul className="sr-only">
-              {AKTIVITE.map((a) => (
-                <li key={a.ay}>
-                  {a.ay}: yüzde {a.v}
+              {seri.veri.map((d) => (
+                <li key={d.et}>
+                  {d.et}: yüzde {d.v}
                 </li>
               ))}
             </ul>
             <p className="sr-only" aria-live="polite">
-              {secili === null ? "" : `${AKTIVITE[secili].ay}: yüzde ${AKTIVITE[secili].v}`}
+              {secili === null ? "" : `${seri.veri[secili].et}: yüzde ${seri.veri[secili].v}`}
             </p>
           </motion.div>
         </div>
