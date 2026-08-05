@@ -198,6 +198,27 @@ export function Statement() {
   const etiketOpacity = useTransform(p, V.etiket, ACIL, { ease: YUMUSAK });
   const etiketY = useTransform(p, V.etiket, [18, 0, 0], { ease: YUMUSAK });
 
+  /* ⚠️ KENAR EŞLEYİCİ — bölümün ÜST KENARI hero'nun üstünde sert bir yatay
+     çizgi olarak görünüyordu. Ölçüldü (1512px, kaydırma 780, kenar viewport
+     y=20): üstü rgb(26,27,31), altı rgb(91,35,16) — geçiş TEK PİKSEL.
+     Sebep: zemin, tırmanış boyunca ısınıyor (#1b1b1e → #7d3116), ama kenar
+     ekranın tepesine yaklaştığında — yani en görünür olduğu anda — renk çoktan
+     ısınmış oluyor; üstteki hero ise hâlâ soğuk sayfa zemini.
+
+     ⚠️ HERO'YU YIKAMAZ, bu yüzden eski maskeyle karıştırma. Daha önce bölümün
+        önüne saydamlığa giden bir maske konmuştu; o maske BÖLÜMÜ saydamlaştırıp
+        altındaki hero'yu gösterdiği için terrakota CTA'nın üstüne yıkanıyordu ve
+        kullanıcı kaldırttı. Buradaki katman bölümün KENDİ OPAK zemininin
+        ÜSTÜNDE duruyor: saydamlaştığı yerde altından hero değil, bölümün kendi
+        zemini + dokusu çıkıyor. Üst ucu sayfa zemininin tam rengi (#1b1b1e),
+        alt ucu tamamen saydam — iki uç da olması gereken şeye eşit.
+     ⚠️ Bitiş rengi `transparent` DEĞİL, alfası 0 olan AYNI renk. `transparent`
+        siyaha doğru interpolasyon yapıp ortada koyu bir bant bırakıyor.
+     ⚠️ Yapıştıktan sonra SÖNMELİ: pin sırasında kenar zaten ekranın üstünde,
+        katman kalırsa ekranın ilk 160px'ini boş yere soğutur. */
+  const kenarGecis = "linear-gradient(to bottom, #1b1b1e 0%, rgba(27,27,30,0) 100%)";
+  const kenarOpacity = useTransform(p, [0, 0.04], [1, 0]);
+
   const ayracScale = useTransform(p, V.ayrac, ACIL, { ease: YUMUSAK });
   const paraOpacity = useTransform(p, V.paragraf, ACIL, { ease: YUMUSAK });
   const paraY = useTransform(p, V.paragraf, [24, 0, 0], { ease: YUMUSAK });
@@ -216,6 +237,7 @@ export function Statement() {
         >
           <Image src="/img/soz-ember.webp" alt="" fill sizes="100vw" className="object-cover" />
         </motion.div>
+
 
         <motion.div
           style={
@@ -254,6 +276,28 @@ export function Statement() {
           </div>
         </motion.div>
       </motion.div>
+
+      {/* ⚠️ KENAR EŞLEYİCİ — STICKY KUTUNUN İÇİNDE DEĞİL, KARDEŞİ. İki kez
+          yanlış yere kondu, ikisi de ölçümle elendi:
+            · dokunun ALTINDA → mix-blend-multiply onu karartıyordu, üst ucu
+              #1b1b1e yerine rgb(22,20,21) çıktı, dikiş 17,75'te kaldı.
+            · sticky kutunun İÇİNDE, top-0 → kutu `overflow-hidden` olduğu için
+              sınır satırının üstüne taşamıyordu; kenar kesirli piksele denk
+              geldiğinden o tek satır yarı terrakota kalıyordu
+              (y=19 rgb(27,28,31) · y=20 rgb(44,28,24) · y=21 rgb(28,27,30)).
+              Dışarıdan `shadow-[0_-1px_0]` da denendi: yalnız BİR ÜSTTEKİ
+              satırı boyadığı için 25 → 21, yani işe yaramadı.
+          Şimdi bölümün doğrudan çocuğu ve 1px YUKARIDAN başlıyor; bölüm
+          `overflow-hidden` olmadığı için kırpılmıyor, sticky kutudan sonra
+          geldiği için onun üstüne boyanıyor.
+          ⚠️ Hero'yu YIKAMAZ: altında bölümün kendi opak zemini var, saydamlaştığı
+             yerde hero değil o zemin çıkıyor. Eski maske bölümün KENDİSİNİ
+             saydamlaştırdığı için terrakota CTA'nın üstüne yıkanıyordu. */}
+      <motion.div
+        style={{ backgroundImage: kenarGecis, opacity: kenarOpacity }}
+        className="pointer-events-none absolute inset-x-0 -top-px h-[161px]"
+        aria-hidden
+      />
     </section>
   );
 }
