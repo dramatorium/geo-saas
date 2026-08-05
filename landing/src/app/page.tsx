@@ -1,5 +1,6 @@
 import { Nav } from "@/components/sections/Nav";
 import { Hero } from "@/components/sections/Hero";
+import { HeroSahne } from "@/components/sections/HeroSahne";
 import { TrustBand, PanelProof } from "@/components/sections/Proof";
 import { Audiences } from "@/components/sections/Audiences";
 import { ScanChat } from "@/components/sections/ScanChat";
@@ -42,10 +43,10 @@ export default function Page() {
             ⚠️ Kap şart: sticky, en yakın kaydırma atasının SONUNA kadar yapışır.
                Kap olmasaydı hero sayfanın tamamı boyunca ekranda kalırdı. */}
         <div className="relative">
-          <div className="sticky top-0 z-0">
+          <HeroSahne>
             <Hero />
             <TrustBand />
-          </div>
+          </HeroSahne>
           <div className="relative z-10">
             <Statement />
           </div>

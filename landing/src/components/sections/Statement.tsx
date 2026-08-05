@@ -67,6 +67,17 @@ const V = {
 };
 const ACIL: [number, number, number] = [0, 1, 1];
 
+/* İki hex arasında doğrusal karışım. Motion'ın renk interpolasyonu tek bir
+   MotionValue üstünde çalışıyor; burada iki ayrı evre birleştirildiği için
+   karışımı elle yapmak gerekiyor. */
+function karistir(a: string, b: string, t: number) {
+  const k = Math.min(1, Math.max(0, t));
+  const ay = (i: number) => parseInt(a.slice(1 + i * 2, 3 + i * 2), 16);
+  const by = (i: number) => parseInt(b.slice(1 + i * 2, 3 + i * 2), 16);
+  const c = (i: number) => Math.round(ay(i) + (by(i) - ay(i)) * k);
+  return `rgb(${c(0)}, ${c(1)}, ${c(2)})`;
+}
+
 export function Statement() {
   const kap = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
@@ -78,16 +89,59 @@ export function Statement() {
     offset: ["start start", "end end"],
   });
 
-  const zemin = useTransform(
-    p,
-    [V.girisYikama[0], V.girisYikama[1], V.cikis[0], V.cikis[1]],
-    ["#09090b", "#bf4d24", "#bf4d24", "#09090b"],
+  /* ⚠️ İKİNCİ İZLEYİCİ — YÜKSELİŞ EVRESİ. `p` ancak bölüm ekranın üstüne
+     yapıştıktan SONRA 0'dan başlıyor; ondan önceki ~1 ekranlık tırmanış
+     boyunca 0'da sabit kalıyor. Ölçüldü: o 900px boyunca zemin rgb(9,9,11),
+     doku 0,00 — yani düz koyu bir dikdörtgen hero'yu yutuyor, sonra renk
+     198px'te bir anda patlıyordu. "Geçiş sert" hissinin kaynağı buydu.
+     `yukselis` tam o boşluğu ölçüyor: bölümün üstü ekranın altına değince 0,
+     ekranın üstüne değince 1. */
+  const { scrollYProgress: yukselis } = useScroll({
+    target: kap,
+    offset: ["start end", "start start"],
+  });
+
+  /* Zemin iki evreye yayıldı: tırmanırken karanlıktan ARA TONA (#7d3116),
+     yapıştıktan sonra tam terrakotaya. Böylece renk yolculuğu 198px'e
+     sıkışmıyor, ~1.100px'e yayılıyor.
+     ⚠️ Ara ton tesadüfi değil: #09090b ile #bf4d24 arasının yaklaşık ortası.
+        Daha açık seçilirse tırmanan bölümün üst kenarı sayfadan ayrışıyor ve
+        sert bir çizgi olarak görünüyor. */
+  const zemin = useTransform([yukselis, p], ([r, pp]: number[]) =>
+    pp <= 0
+      ? karistir("#09090b", "#7d3116", r)
+      : pp < V.girisYikama[1]
+        ? karistir("#7d3116", "#bf4d24", pp / V.girisYikama[1])
+        : pp < V.cikis[0]
+          ? "#bf4d24"
+          : karistir("#bf4d24", "#09090b", (pp - V.cikis[0]) / (V.cikis[1] - V.cikis[0])),
   );
 
-  /* doku: girerken büyük ve hafif dönük, sahne boyunca yerine oturuyor */
-  const dokuOpacity = useTransform(p, [0, 0.12, 0.8, 0.98], [0, 0.6, 0.6, 0]);
-  const dokuScale = useTransform(p, [0, 1], [1.35, 1.05]);
-  const dokuRotate = useTransform(p, [0, 1], [-6, 4]);
+  /* doku: tırmanırken zaten belirmeye başlıyor — ekranda sürekli bir şey
+     oluyor, "hiçbir şey, hiçbir şey, sonra renk" ritmi kırılıyor. */
+  const dokuYukselis = useTransform(yukselis, [0.25, 1], [0, 0.3]);
+  const dokuPin = useTransform(p, [0, 0.12, 0.8, 0.98], [0.3, 0.6, 0.6, 0]);
+  const dokuOpacity = useTransform([yukselis, dokuYukselis, dokuPin], ([, ry, py]: number[]) =>
+    p.get() <= 0 ? ry : py,
+  );
+  const dokuScale = useTransform([yukselis, p], ([r, pp]: number[]) =>
+    pp <= 0 ? 1.55 - 0.2 * r : 1.35 - 0.3 * pp,
+  );
+  const dokuRotate = useTransform([yukselis, p], ([r, pp]: number[]) =>
+    pp <= 0 ? -10 + 4 * r : -6 + 10 * pp,
+  );
+
+  /* ⚠️ ÖN KENAR MASKESİ — yalnız tırmanış boyunca. Bölüm ısınmaya başlayınca
+     üst kenarı sayfadan ayrışıp sert bir yatay çizgi olarak görünüyordu
+     (karede net görülüyor). Maske o kenarı yumuşatıyor: tırmanışın başında
+     ekranın %58i kadar bir geçiş bandı var, yapışırken 0a kapanıyor.
+     0,88de kapatmak denendi: son 45pxde sert bir çizgi geri geliyordu.
+     Metin bu evrede henüz görünmediği için maske hiçbir yazıyı kesmiyor. */
+  const maskeBant = useTransform(yukselis, [0, 0.97], [58, 0]);
+  const maskeImage = useTransform(
+    maskeBant,
+    (v) => `linear-gradient(to bottom, transparent 0%, #000 ${v.toFixed(1)}%)`,
+  );
 
   /* çıkış: içerik bulanıklaşıp küçülerek çekilir, altındaki PanelProof biner */
   const cikisOpacity = useTransform(p, V.cikis, [1, 0]);
@@ -105,7 +159,11 @@ export function Statement() {
   return (
     <section ref={kap} className="relative h-[320vh]" aria-label="Okami'nin çalışma döngüsü">
       <motion.div
-        style={{ backgroundColor: zemin }}
+        style={{
+          backgroundColor: zemin,
+          maskImage: maskeImage,
+          WebkitMaskImage: maskeImage,
+        }}
         className="sticky top-0 isolate flex h-[100svh] items-center overflow-hidden"
       >
         {/* doku katmanı — multiply, bkz. kontrast notu */}
