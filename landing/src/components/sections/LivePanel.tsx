@@ -155,8 +155,9 @@ const ACTIONS = [
       zıplar ve kart kendi kendini yalanlar.
    ⚠️ Seriler BİRBİRİYLE TUTARLI: haftalıkların Tem ortalaması ≈ aylık Tem (35),
       Ağu ≈ 32, Eyl ≈ 38; günlüklerin ortalaması ≈ aylık Eyl (38); yıllık
-      serinin son yılı = bu yılın bugünkü değeri (38). Rastgele sayı atmadan
-      önce bu bağı kontrol et.
+      serinin son yılı = bu yılın bugünkü değeri (38) ve 2025 (%16) aylık
+      serinin Ocak'ından (%18) DÜŞÜK olmalı, yoksa "2025 daha iyiydi, düştük,
+      sonra toparladık" gibi bir hikâye çıkıyor. Rastgele sayı atma.
    ⚠️ "Yıllık" sekmesi eski "1Y" çipinin yerini almıyor — o çip bir ARALIK
       etiketiydi (son 1 yıl), bu bir GRANÜLERLİK (yıl yıl, 2022→2026).
    ⚠️ Seriler temsilîdir — eski dekoratif eğri de öyleydi. Gerçek olan tek şey
@@ -194,11 +195,15 @@ const SERILER = [
     ],
   },
   {
+    /* ⚠️ 2025'TEN ÖNCESİ YOK, GERİYE UZATMA. Bir ara 2022'den başlıyordu:
+       Okami o yıllarda ölçüm yapmıyordu, AI cevaplarında atıf da bugünkü
+       anlamıyla bir yüzey değildi — yani o dört yıl uydurma veriydi.
+       Seri iki noktaya düştüğü için çizgi düz bir rampa; şekil kazandırmak
+       için yıl eklemek demek gelecek yılı uydurmak demek, yapma. */
     id: "yillik",
     ad: "Yıllık",
     veri: [
-      { et: "2022", v: 9 }, { et: "2023", v: 14 }, { et: "2024", v: 21 },
-      { et: "2025", v: 29 }, { et: "2026", v: 38 },
+      { et: "2025", v: 16 }, { et: "2026", v: 38 },
     ],
   },
 ] as const;
@@ -245,7 +250,10 @@ function hesapla(veri: readonly { et: string; v: number }[]) {
   const cizgi = egri(veri.map((d, i) => ({ x: gx(i), y: gy(d.v) })));
   /* eksende 5 etiket: justify-between %0/25/50/75/100'e koyuyor, indeksler de
      aynı oranlardan geliyor — böylece seri kaç noktalı olursa olsun hizalı. */
-  const tikler = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * son));
+  /* ⚠️ TEKİLLEŞTİRME ŞART. 5 oran her zaman 5 ayrı indeks vermiyor: yıllık
+     seri 2 noktalı, Math.round 0,0,1,1,1 üretiyor — tekrar eden React
+     anahtarı ve aynı etiketin beş kez basılması demek. */
+  const tikler = [...new Set([0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * son)))];
   return { son, gx, gy, cizgi, alan: `${cizgi} L320,90 L0,90 Z`, tikler };
 }
 
@@ -441,7 +449,7 @@ export function LivePanel() {
                     type="button"
                     onClick={() => donemSec(i)}
                     aria-pressed={donem === i}
-                    className={`min-h-[26px] cursor-pointer rounded-md px-2 font-mono text-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-pos)] ${
+                    className={`min-h-[26px] cursor-pointer rounded-md px-2 font-mono text-[10px] transition-colors duration-150 ${
                       donem === i
                         ? "bg-white/[0.14] font-semibold text-white"
                         : "text-white/55 hover:text-white/80"
@@ -489,7 +497,12 @@ export function LivePanel() {
               }}
               onBlur={() => sec(null)}
               onKeyDown={tusaBas}
-              className="relative mt-3 cursor-crosshair touch-pan-y rounded-md outline-offset-4 focus-visible:outline-2 focus-visible:outline-[var(--color-pos)]"
+              /* ⚠️ BURAYA focus-visible SINIFI EKLEME. globals.css:198'deki
+                 `:focus-visible { outline: 2px solid var(--color-ac) }` KATMANSIZ
+                 CSS; @layer utilities'i yeniyor, yani Tailwind'in odak sınıfları
+                 sessizce hiçbir şey yapmıyor. Bir ara yeşil halka verilmişti,
+                 ölçünce turuncu çıktı. Odak rengi sayfa genelinde tek olsun. */
+              className="relative mt-3 cursor-crosshair touch-pan-y rounded-md"
             >
               {/* ⚠️ overflow-visible ŞART: son nokta x=320'de, yani viewBox'ın tam
                   kenarında. Kırpılınca varsayılan durumdaki daire yarım daire
