@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "motion/react";
+import {
+  motion,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+  type MotionValue,
+} from "motion/react";
 import { ENGINES } from "@/components/ui/EngineLogos";
 import { useScrubSpring } from "@/lib/motion";
 
@@ -72,20 +79,111 @@ const CUMLELER: { t: string; v?: boolean }[][] = [
 const BANT =
   "linear-gradient(to bottom, transparent 18%, #000 36%, #000 64%, transparent 82%)";
 
-/* ⚠️ Bulanık kopyanın kendi sönümü. Olmadan uzak satırlar ekranın en tepesine ve
-   dibine kadar tam güçte gidiyor; referansta oralar sönüyor ve şeridin/nav'ın
-   üstüne yazı binmiş gibi durmuyor. */
+/* ⚠️ BULANIK KOPYA BANDIN TERSİYLE MASKELENİYOR — GLOW'UN ÇÖZÜMÜ BU.
+   Önce bulanık katman bandın ALTINDA da tam güçteydi; keskin metinle üst üste
+   gelince her harfin çevresinde hale oluşuyordu ve kullanıcı bunu "yazı glow
+   oluyor" diye bildirdi. Artık iki katman BİRBİRİNİ DIŞLIYOR: bandın içinde
+   yalnız keskin kopya, dışında yalnız bulanık kopya görünüyor.
+   ⚠️ Yüzdeler BANT ile birebir aynı olmak zorunda. Kaydırırsan geçiş bölgesinde
+      ya çift görüntü (glow geri gelir) ya da boşluk oluşur. */
 const SONUM =
-  "linear-gradient(to bottom, transparent 2%, #000 22%, #000 74%, transparent 94%)";
+  "linear-gradient(to bottom, #000 18%, transparent 36%, transparent 64%, #000 82%)";
+
+/* ⚠️ SATIR ÖLÇEĞİ — kullanıcı: "metnin üstü küçük ortası normal altı küçük".
+   Her satır ekran merkezine olan uzaklığına göre küçülüyor: bandın içinde 1,0,
+   uzaklaştıkça 0,74. Bir satır alttan girerken küçük, bandın içinde tam boy,
+   üstten çıkarken yine küçük.
+   ⚠️ BU İKİSİ MODÜL DÜZEYİNDE OLMAK ZORUNDA, Odak()'ın İÇİNDE DEĞİL. İçeride
+      tanımlanırsa her render'da YENİ BİR BİLEŞEN TİPİ doğuyor; React eskisini
+      unmount edip yenisini mount ediyor, yani hook'lu satırlar her karede
+      sıfırlanıyor. Bileşeni içeride tanımlamak burada sessiz bir hata.
+   ⚠️ transformOrigin sol kenar: ortadan ölçeklenirse satırlar sağa sola oynuyor
+      ve sol hizalı blok titriyor gibi duruyor. */
+function Satir({
+  y,
+  vh,
+  ust,
+  boy,
+  children,
+}: {
+  y: MotionValue<number>;
+  vh: number;
+  ust: number;
+  boy: number;
+  children: React.ReactNode;
+}) {
+  const uzaklik = useTransform(y, (v) => Math.abs(v + ust + boy / 2 - vh / 2));
+  const scale = useTransform(uzaklik, [0, vh * 0.44], [1, 0.74], { clamp: true });
+  return (
+    <motion.p style={{ scale, transformOrigin: "left center" }} className="text-t1">
+      {children}
+    </motion.p>
+  );
+}
+
+function Metin({
+  y,
+  vh,
+  satirBoy,
+  blokRef,
+  satirlarRef,
+}: {
+  y: MotionValue<number>;
+  vh: number;
+  satirBoy: number;
+  blokRef?: React.Ref<HTMLDivElement>;
+  satirlarRef?: React.Ref<HTMLDivElement>;
+}) {
+  return (
+    <div
+      ref={blokRef}
+      className="font-display text-[clamp(1.15rem,2.05vw,1.8rem)] leading-[1.5] font-semibold tracking-[-0.015em]"
+    >
+      <div ref={satirlarRef}>
+        {CUMLELER.map((satir, i) => (
+          <Satir key={i} y={y} vh={vh} ust={i * satirBoy} boy={satirBoy}>
+            {satir.map((par, j) => (
+              <span key={j} className={par.v ? "" : "opacity-55"}>
+                {par.t}
+              </span>
+            ))}
+          </Satir>
+        ))}
+      </div>
+
+      {/* ——— MOTOR ŞERİDİ ———
+          ⚠️ EKRANIN DİBİNE SABİT DEĞİL, METNİN İÇİNDE. Önce `absolute bottom-0`
+             idi; kullanıcı "bunları şu yazının tam altına al" dedi. Metnin
+             parçası olunca hem son cümlenin ("Altı motor, altı ayrı cevap.")
+             görsel karşılığı oluyor, hem netlik bandından o da geçiyor.
+          ⚠️ RENKSİZ: `grayscale` + düşük opaklık (kullanıcı isteği).
+          ⚠️ 640px ALTINDA YALNIZ İKON. Ölçüldü: 6 logo + ad tek satırda 533,9px
+             istiyor, 390px ekranda 342px var. */}
+      <ul className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3 sm:gap-x-9">
+        {ENGINES.map((e) => (
+          <li
+            key={e.name}
+            className="inline-flex items-center gap-2 text-sm font-normal text-t3 opacity-45 grayscale"
+          >
+            <span className="grid size-[20px] shrink-0 place-items-center">{e.icon}</span>
+            <span className="hidden sm:inline">{e.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function Odak() {
   const kap = useRef<HTMLElement>(null);
   const metinRef = useRef<HTMLDivElement>(null);
+  const satirlarRef = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const reduce = useReducedMotion();
 
   const [vh, setVh] = useState(0);
   const [metinBoy, setMetinBoy] = useState(0);
+  const [satirBoy, setSatirBoy] = useState(40);
   const [genis, setGenis] = useState(0);
 
   useEffect(() => {
@@ -93,6 +191,8 @@ export function Odak() {
       setVh(window.innerHeight);
       setGenis(window.innerWidth);
       if (metinRef.current) setMetinBoy(metinRef.current.offsetHeight);
+      if (satirlarRef.current)
+        setSatirBoy(satirlarRef.current.offsetHeight / CUMLELER.length);
     };
     olc();
     window.addEventListener("resize", olc);
@@ -161,44 +261,6 @@ export function Odak() {
     ? "/vid/kurt-2x.mp4"
     : "/vid/kurt.mp4";
 
-  const Metin = ({ bulanik }: { bulanik: boolean }) => (
-    <div
-      ref={bulanik ? undefined : metinRef}
-      className="font-display text-[clamp(1.15rem,2.05vw,1.8rem)] leading-[1.5] font-semibold tracking-[-0.015em]"
-    >
-      {CUMLELER.map((satir, i) => (
-        <p key={i} className={bulanik ? "text-t1" : "text-t1"}>
-          {satir.map((par, j) => (
-            <span key={j} className={par.v ? "" : "opacity-55"}>
-              {par.t}
-            </span>
-          ))}
-        </p>
-      ))}
-
-      {/* ——— MOTOR ŞERİDİ ———
-          ⚠️ EKRANIN DİBİNE SABİT DEĞİL, METNİN İÇİNDE. Önce `absolute bottom-0`
-             idi; kullanıcı "bunları şu yazının tam altına al" dedi. Metnin
-             parçası olunca hem son cümlenin ("Altı motor, altı ayrı cevap.")
-             görsel karşılığı oluyor, hem netlik bandından o da geçiyor.
-          ⚠️ RENKSİZ: `grayscale` + düşük opaklık (kullanıcı isteği). Renkli
-             bırakılırsa metinden dikkat çalıyor.
-          ⚠️ 640px ALTINDA YALNIZ İKON. Ölçüldü: 6 logo + ad tek satırda 533,9px
-             istiyor, 390px ekranda 342px var. */}
-      <ul className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3 sm:gap-x-9">
-        {ENGINES.map((e) => (
-          <li
-            key={e.name}
-            className="inline-flex items-center gap-2 text-sm font-normal text-t3 opacity-45 grayscale"
-          >
-            <span className="grid size-[20px] shrink-0 place-items-center">{e.icon}</span>
-            <span className="hidden sm:inline">{e.name}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-
   return (
     <section
       ref={kap}
@@ -246,7 +308,7 @@ export function Odak() {
               style={{ maskImage: SONUM, WebkitMaskImage: SONUM }}
             >
               <motion.div style={{ y }} className="absolute inset-x-0 top-0 max-w-[46rem]">
-                <Metin bulanik />
+                <Metin y={y} vh={vh || 900} satirBoy={satirBoy} />
               </motion.div>
             </div>
             {/* keskin katman — GERÇEK metin, ekranın ortasındaki banda maskeli */}
@@ -255,7 +317,13 @@ export function Odak() {
               style={{ maskImage: BANT, WebkitMaskImage: BANT }}
             >
               <motion.div style={{ y }} className="absolute inset-x-0 top-0 max-w-[46rem]">
-                <Metin bulanik={false} />
+                <Metin
+                  y={y}
+                  vh={vh || 900}
+                  satirBoy={satirBoy}
+                  blokRef={metinRef}
+                  satirlarRef={satirlarRef}
+                />
               </motion.div>
             </div>
           </div>
