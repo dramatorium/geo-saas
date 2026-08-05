@@ -4,10 +4,13 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import {
   AnimatePresence,
+  cubicBezier,
   motion,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
+  useSpring,
+  useTransform,
 } from "motion/react";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { ArrowRight } from "@/components/ui/Icons";
@@ -88,6 +91,9 @@ export function TrustBand() {
  *    tam genişlikte ve sabitlemesiz duruyor.
  */
 
+const YAY_KAMERA = { stiffness: 52, damping: 24, mass: 1.15, restDelta: 0.0003 } as const;
+const YAY_ANLIK = { stiffness: 4000, damping: 200, restDelta: 0.00001 } as const;
+
 type Durak = {
   s: number;
   cx: number;
@@ -162,33 +168,89 @@ const KAMERA: Durak[] = [
 ];
 
 /* tx/ty — bkz. yukarıdaki KAMERA MATEMATİĞİ notu */
-function kadraj(d: Durak) {
-  const alt = 1 - d.s;
-  const kelepce = (v: number) => Math.min(0, Math.max(alt, v));
-  return { tx: kelepce(0.5 - d.cx * d.s), ty: kelepce(0.5 - d.cy * d.s) };
+function kelepce(v: number, s: number) {
+  return Math.min(0, Math.max(1 - s, v));
 }
+
+/* Segment içi yumuşatma: kamera duraktan ayrılırken hızlanıp yaklaşırken
+   yavaşlıyor. Doğrusal bırakılırsa hareket "motorlu kızak" gibi oluyor. */
+const SINEMA = cubicBezier(0.65, 0, 0.35, 1);
 
 export function PanelProof() {
   const kap = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const [durak, setDurak] = useState(0);
 
-  const { scrollYProgress } = useScroll({ target: kap, offset: ["start start", "end end"] });
-  useMotionValueEvent(scrollYProgress, "change", (v) => {
-    setDurak(Math.min(KAMERA.length - 1, Math.max(0, Math.floor(v * KAMERA.length))));
+  const { scrollYProgress: ham } = useScroll({ target: kap, offset: ["start start", "end end"] });
+  /* ⚠️ Yay bilerek AĞIR (stiffness 52). Turun tamamı tek bir kamera hareketi;
+     sert bir yay onu "hızlı düzeltme" gibi gösteriyor. Ağır yay film hissi
+     veriyor. reduce-motion'da anlık. */
+  const p = useSpring(ham, reduce ? YAY_ANLIK : YAY_KAMERA);
+
+  /* ⚠️ KAMERA SÜREKLİ, DURAKLARA ZIPLAMIYOR.
+     İlk sürüm `useState(durak)` + `animate={{...}}` idi: kamera beş poz
+     arasında sıçrıyordu, aralarda hiç hareket yoktu ve sahne "slayt" gibi
+     okunuyordu. Şimdi ilerleme duraklar arasında SÜRÜKLENİYOR — kamera her
+     an hareket hâlinde. Duraklar yalnız yörüngenin kontrol noktaları.
+     Altyazı hâlâ ayrık (metin interpolasyona gelmez), ama geçişi aynı faza
+     bağlı. */
+  const ara = (al: (d: Durak) => number) =>
+    useTransform(p, (v) => {
+      const n = KAMERA.length - 1;
+      const t = Math.min(n - 1e-6, Math.max(0, v * n));
+      const i = Math.floor(t);
+      const f = SINEMA(t - i);
+      return al(KAMERA[i]) + (al(KAMERA[i + 1] ?? KAMERA[i]) - al(KAMERA[i])) * f;
+    });
+
+  const sMV = ara((d) => d.s);
+  const cxMV = ara((d) => d.cx);
+  const cyMV = ara((d) => d.cy);
+  const rotateX = ara((d) => (reduce ? 0 : d.rx));
+  const rotateY = ara((d) => (reduce ? 0 : d.ry));
+
+  const x = useTransform([sMV, cxMV], ([sv, cv]: number[]) =>
+    `${kelepce(0.5 - cv * sv, sv) * 100}%`,
+  );
+  const y = useTransform([sMV, cyMV], ([sv, cv]: number[]) =>
+    `${kelepce(0.5 - cv * sv, sv) * 100}%`,
+  );
+
+  /* Letterbox — sahne yapışınca kapanıyor, ayrılırken açılıyor.
+     Sinema hissinin en ucuz ve en okunur işareti. */
+  const bant = useTransform(p, [0, 0.08, 0.92, 1], ["0vh", "5.5vh", "5.5vh", "0vh"]);
+
+  /* Altyazı panelden biraz GERİDE hareket ediyor — derinlik hissi
+     yalnız 3B açıdan değil, farklı hızlardan da geliyor. */
+  const altyaziY = useTransform(p, [0, 1], [26, -26]);
+
+  useMotionValueEvent(p, "change", (v) => {
+    const n = KAMERA.length - 1;
+    setDurak(Math.min(n, Math.max(0, Math.round(v * n))));
   });
 
   const d = KAMERA[durak];
-  const { tx, ty } = kadraj(d);
-  const gecis = reduce
-    ? { duration: 0.25 }
-    : ({ type: "spring", stiffness: 62, damping: 20, mass: 1.1 } as const);
 
   return (
     <section className="band pb-0" aria-label="Panelden görünüm">
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
       <div ref={kap} className="relative hidden h-[340vh] lg:block">
         <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden">
+          {/* ⚠️ LETTERBOX SAHNE SEVİYESİNDE, panelin İÇİNDE değil.
+              Bir ara panelin içindeydi ve rotateX/rotateY ile birlikte
+              eğiliyordu — ekrana sabit sinema bandı değil, panelin çerçevesine
+              yapışmış iki çubuk gibi duruyordu. Bantlar ekranın kenarına ait. */}
+          <motion.div
+            style={{ height: bant }}
+            className="pointer-events-none absolute inset-x-0 top-0 z-40 bg-black"
+            aria-hidden
+          />
+          <motion.div
+            style={{ height: bant }}
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-40 bg-black"
+            aria-hidden
+          />
+
           <div
             className="pointer-events-none absolute inset-0 z-0"
             style={{
@@ -201,19 +263,17 @@ export function PanelProof() {
           <div className="relative z-10 mx-auto w-full max-w-[1320px] px-[var(--gutter)]">
             <div className="[perspective:1600px]">
               <motion.div
-                animate={{ rotateX: reduce ? 0 : d.rx, rotateY: reduce ? 0 : d.ry }}
-                transition={gecis}
-                className="overflow-hidden rounded-[var(--radius-big)] will-change-transform"
+                style={{ rotateX, rotateY }}
+                className="relative overflow-hidden rounded-[var(--radius-big)] will-change-transform"
               >
-                {/* kamera katmanı — kelepçeli scale + translate */}
+                {/* kamera katmanı — kelepçeli scale + translate, SÜREKLİ */}
                 <motion.div
-                  animate={{ scale: d.s, x: `${tx * 100}%`, y: `${ty * 100}%` }}
-                  transition={gecis}
-                  style={{ transformOrigin: "0 0" }}
+                  style={{ scale: sMV, x, y, transformOrigin: "0 0" }}
                   className="will-change-transform"
                 >
                   <LivePanel />
                 </motion.div>
+
               </motion.div>
             </div>
 
@@ -226,6 +286,7 @@ export function PanelProof() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={reduce ? { opacity: 0 } : { opacity: 0, y: -10 }}
                   transition={{ duration: reduce ? 0.2 : 0.4, ease: [0.19, 1, 0.22, 1] }}
+                  style={{ y: altyaziY }}
                   className="max-w-[46rem]"
                 >
                   <p className="lab text-ac">{d.lab}</p>
