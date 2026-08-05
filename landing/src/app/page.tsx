@@ -2,6 +2,7 @@ import { Nav } from "@/components/sections/Nav";
 import { Hero } from "@/components/sections/Hero";
 import { HeroSahne } from "@/components/sections/HeroSahne";
 import { TrustBand, PanelProof } from "@/components/sections/Proof";
+import { Stats } from "@/components/sections/Stats";
 import { Audiences } from "@/components/sections/Audiences";
 import { ScanChat } from "@/components/sections/ScanChat";
 import { Capabilities } from "@/components/sections/Capabilities";
@@ -28,6 +29,10 @@ import { Footer } from "@/components/sections/Footer";
    ⚠️ Process'le birlikte ÜÇ ÇALIŞMA BİÇİMİ (durum tespiti / sürekli çalışma /
       ajans-white-label) ve "rakamı görüşmede netleştiriyoruz" satırı da gitti.
       Geri istenirse Pricing'in girişine taşınması en doğrusu.
+
+   `Stats` (sayılar bandı) motor şeridinin HEMEN ALTINA kondu — kullanıcının
+   istediği yer. Dördü de sayfanın başka yerlerinde zaten iddia edilmiş
+   rakamlar; ayrıntı ve "buraya ne EKLENMEZ" notu Stats.tsx'te.
 
    `Competitors` ("Rakip nerede kazanıyor") KALDIRILDI — kullanıcı o slotta
    "nasıl çalışır" istedi, `Process` oraya alındı. Rakip anlatısı kaybolmadı:
@@ -60,6 +65,7 @@ export default function Page() {
         </div>
 
         <PanelProof />
+        <Stats />
         <Audiences />
         <ScanChat />
         <Capabilities />
