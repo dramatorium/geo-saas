@@ -48,10 +48,13 @@ export function Hero() {
   return (
     <section className="relative wrap pt-16 pb-12 md:pt-28 md:pb-20">
       {/* ——— ATMOSFER ———
-          ⚠️ OBJE DEĞİL, ATMOSFER. Hero'da bir ara tam ekran sahne + 3B obje
+          ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje
              vardı; kullanıcı "daha profesyonel" diye kaldırttı, sonra teleskop
-             ve yıldızlar da gitti. Buraya bir daha obje/mascot koyma — bu
-             katman yalnız ışık düşümü ve tane.
+             ve yıldızlar da gitti. Buraya bir daha obje/mascot/manzara koyma.
+             Eş yükselti eğrileri seçildi çünkü ANLAMI var: ölçümün görselleşmiş
+             hâli, "ölçerek" diyen bir başlığın altına yakışıyor. Dört yön
+             üretildi (topografya · mineral doku · ay ışığı sisi · sinyal
+             izleri); diğer üçü ya manzaraya kaçıyordu ya başlıkla yarışıyordu.
           ⚠️ TAM GENİŞLİK için `w-screen` + ortalama gerekiyor: bu bölüm `wrap`
              sınıfında, yani 1140px'e kelepçeli. Absolute çocuk onu miras alır.
           ⚠️ Parlama ALTTA duruyor — başlığın olduğu üst yarı bilerek karanlık.
@@ -62,22 +65,25 @@ export function Hero() {
       <div
         className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 overflow-hidden"
         style={{
-          /* ⚠️ ALT KENAR MASKESİ ŞART. Görselin en parlak yeri alt kenarı;
-             maskesiz bırakılınca bölümün bittiği yerde SERT BİR ÇİZGİ
-             oluşuyordu (güven logolarının hemen üstünde net görülüyordu).
-             Maske son %28'i söndürüyor, parlama TrustBand'e doğru eriyor. */
-          maskImage: "linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%)",
-          WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%)",
+          /* ⚠️ MASKE İKİ UÇTA DA ŞART, tek uçta değil.
+             · ALT: görselin en yoğun yeri alt kenarı; maskesiz bırakılınca
+               bölümün bittiği yerde sert bir çizgi oluşuyordu (güven
+               logolarının hemen üstünde net görülüyordu).
+             · ÜST: eğriler navın hemen altında birden başlıyordu, orada da
+               ince bir yatay sınır çıkıyordu.
+             Şimdi ilk %14 açılıyor, son %30 sönüyor; ikisi de sayfaya eriyor. */
+          maskImage: "linear-gradient(to bottom, transparent 0%, #000 14%, #000 70%, transparent 100%)",
+          WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, #000 14%, #000 70%, transparent 100%)",
         }}
         aria-hidden
       >
         <Image
-          src="/img/hero-atmosfer.webp"
+          src="/img/hero-topo.webp"
           alt=""
           fill
           sizes="100vw"
           priority
-          className="object-cover object-bottom opacity-80"
+          className="object-cover object-bottom opacity-70"
         />
       </div>
 
