@@ -1,9 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { animate, motion, useInView, useMotionValue, useReducedMotion } from "motion/react";
+import {
+  animate,
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from "motion/react";
 import { ENGINES } from "@/components/ui/EngineLogos";
-import { useYuklemedeGorunur } from "@/lib/motion";
+import { useScrubSpring, useYuklemedeGorunur } from "@/lib/motion";
 
 /**
  * SAYILAR — motorların hemen altında, 0'dan yukarı sayan bant.
@@ -98,6 +106,30 @@ export function Stats() {
   const play = inView || yuklemede;
   const reduce = useReducedMotion();
 
+  /* ⚠️ ÇEKİLME (kullanıcı: "kaydırdıkça bunu küçült").
+     Hero'daki çekilmenin aynısı ama SÜRÜCÜSÜ FARKLI, karıştırma:
+     HeroSahne MUTLAK scrollY kullanıyor (0 → ekran yüksekliği) çünkü sayfanın
+     en üstündeki bölüm o. Bu bölüm sayfanın ORTASINDA, o yüzden ilerleme
+     elemana göre ölçülüyor. Offset ["start start","end start"]: bölümün üstü
+     ekranın üstüne değince 0, altı ekranın üstüne değince 1 — yani tam olarak
+     bölümün ekrandan çıkma süresi.
+     ⚠️ Değerler hero'yla AYNI (0,86 / -44 / 0,45) — sayfa boyunca tek bir
+        çekilme dili olsun; ikisini ayrı ayrı kurcalama. */
+  const kap = useRef<HTMLElement>(null);
+  const { scrollYProgress: cikisHam } = useScroll({
+    target: kap,
+    offset: ["start start", "end start"],
+  });
+  const cikis = useScrubSpring(
+    cikisHam,
+    reduce
+      ? { stiffness: 4000, damping: 200, restDelta: 0.0001 }
+      : { stiffness: 110, damping: 28, restDelta: 0.0004 },
+  );
+  const cScale = useTransform(cikis, [0, 1], [1, 0.86]);
+  const cY = useTransform(cikis, [0, 1], [0, -44]);
+  const cOpak = useTransform(cikis, [0, 1], [1, reduce ? 0.72 : 0.45]);
+
   return (
     /* ⚠️ TAM EKRAN + PANELİN ÜSTÜNE BİNİYOR (kullanıcı isteği).
        Mekanizma hero→terrakota geçişinin aynısı: panel turunun sahnesi
@@ -113,10 +145,17 @@ export function Stats() {
           bindirme kenarında yatay çizgi doğuyor — aynı hata terrakota
           bölümünde dört kez yapıldı, notlar Statement.tsx'te. */
     <section
+      ref={kap}
       className="relative z-10 flex min-h-[100svh] items-center bg-bg py-24 lg:-mt-[100svh]"
       aria-label="Okami'yi tarif eden sayılar"
     >
-      <div className="wrap w-full">
+      {/* ⚠️ Çekilme İÇERİĞE uygulanıyor, bölümün kendisine DEĞİL. Bölüm
+          küçültülseydi opak zemini de küçülür, kenarlarında altındaki panel
+          sahnesi görünürdü — bindirmenin tüm amacı bu zeminin tam kaplaması. */}
+      <motion.div
+        style={reduce ? { opacity: cOpak } : { opacity: cOpak, scale: cScale, y: cY }}
+        className="wrap w-full will-change-transform"
+      >
         <div ref={ref} className="grid12 border-t border-line pt-12">
           {SAYILAR.map((s, i) => (
             <motion.div
@@ -150,7 +189,7 @@ export function Stats() {
             </motion.div>
           ))}
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 }
