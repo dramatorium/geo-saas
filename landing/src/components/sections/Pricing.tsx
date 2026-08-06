@@ -63,7 +63,7 @@ const PAKETLER = [
   {
     ad: "Ücretsiz",
     ayl: 0,
-    ikon: "/img/plan-1.webp",
+    ikon: "/img/plan-lego-1.webp",
     /* ⚠️ Ücretsizin CTA'sı `/register` — o akış GERÇEKTEN çalışıyor (FREE
        planı katalogda var). Ücretli kademelerinki çalışmıyor, onlar görüşmeye
        gidiyor; gerekçe dosya başında. */
@@ -75,7 +75,7 @@ const PAKETLER = [
   {
     ad: "SEO",
     ayl: 7500,
-    ikon: "/img/plan-2.webp",
+    ikon: "/img/plan-lego-2.webp",
     cta: { et: "Görüşme al", href: "#iletisim" },
     devam: "Ücretsiz'deki her şey",
     ozet: ["Genel SEO çalışması", "Haftalık otomatik tarama", "Tüm rakipler"],
@@ -87,7 +87,7 @@ const PAKETLER = [
   {
     ad: "GEO + SEO",
     ayl: 10000,
-    ikon: "/img/plan-3.webp",
+    ikon: "/img/plan-lego-3.webp",
     cta: { et: "Görüşme al", href: "#iletisim" },
     devam: "SEO'daki her şey",
     populer: true,
@@ -101,7 +101,7 @@ const PAKETLER = [
   {
     ad: "GEO + SEO üst",
     ayl: 15000,
-    ikon: "/img/plan-4.webp",
+    ikon: "/img/plan-lego-4.webp",
     cta: { et: "Görüşme al", href: "#iletisim" },
     devam: "GEO + SEO'daki her şey",
     ozet: ["Daha geniş içerik kapsamı", "Günlük tarama", "Öncelikli destek"],
@@ -110,7 +110,7 @@ const PAKETLER = [
   {
     ad: "Ajans",
     ayl: null,
-    ikon: "/img/plan-5.webp",
+    ikon: "/img/plan-lego-5.webp",
     cta: { et: "Teklif al", href: "#iletisim" },
     devam: "GEO + SEO üst'teki her şey",
     ozet: ["Çok kiracılı panel", "Ekip & roller", "White-label rapor", "Müşteri sayısına göre kapsam"],
@@ -293,7 +293,16 @@ export function Pricing() {
                   p.populer ? "border-2 border-ac-fill" : "border border-line"
                 }`}
               >
-                {/* ikon — kil kütle merdiveni: kademe büyüdükçe kütle artıyor */}
+                {/* ikon — lego merdiveni: kademe büyüdükçe tuğla sayısı artıyor
+                    ⚠️ DOSYA ADLARI `plan-lego-*` (eskiden `plan-*`). ADI
+                       DEĞİŞTİRMEDEN görseli değiştirirsen SAYFADA ESKİSİ
+                       KALIR: Next `_next/image` çıktısını (src, genişlik,
+                       kalite) anahtarıyla önbelleğe alıyor, aynı yola yeni
+                       dosya koymak onu geçersiz kılmıyor. Bir kez yaşandı —
+                       diskteki dosya yeniyken sayfa eskisini gösterdi ve
+                       "ham dosyayı" doğrulamak da yanılttı, çünkü ham dosya
+                       optimizasyon yolundan geçmiyor. Görsel değişince
+                       DOSYA ADINI da değiştir. */}
                 <Image
                   src={p.ikon}
                   alt=""
