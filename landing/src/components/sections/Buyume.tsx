@@ -32,7 +32,16 @@ const KREM = "#f4f1ea";
 const KOYU = "#1b1b1e";
 
 /* ⚠️ ARALIKLAR KULLANICININ VERDİĞİ ORANLAR — değiştirirken üçünün de
-   toplamının 1 olduğuna dikkat et, yoksa arada boş kare oluşuyor. */
+   toplamının 1 olduğuna dikkat et, yoksa arada boş kare oluşuyor.
+
+   ⚠️ PİST UZUNLUĞU (kap 400svh → pist 300svh = 2700px) bilerek böyle.
+      300svh iken pist 1800px'ti, yani AŞAMA BAŞINA 600px; kullanıcı "bu kısım
+      çok hızlı geçiliyor" dedi. Şimdi aşama başına ~900px, yani tam bir ekran
+      boyu — kaydırma hikâyelerinin doğal ritmi.
+      ⚠️ Bu bölüm zincirin SONUNCUSU, üstüne binen bir şey YOK; o yüzden
+         PanelProof/Odak'taki gibi ilerlemeyi sıkıştırmaya gerek yok, pistin
+         tamamı kullanılabiliyor. Sonradan bir bölüm bindirilirse o desen
+         buraya da gerekir. */
 const ASAMALAR = [
   {
     ara: [0, 0.25] as [number, number],
@@ -119,13 +128,20 @@ function Asama({
 }) {
   const a = ASAMALAR[i];
   const [bas, son] = a.ara;
+  /* ⚠️ UÇLARDA TUTUŞ ŞART. İlk sürümde her aşama [0,1,1,0] ile yazılmıştı ve
+     ÖLÇÜLDÜ: ilerleme 0'da ilk aşama 0,50 opaklıkta (aralığı bas-PAY = -0,06'dan
+     başladığı için daha yolun yarısında), ilerleme 1'de son aşama 0,50'ye
+     SÖNÜYORDU — bölüm biterken içerik yarı saydam kalıyordu.
+     İlk aşama baştan TAM görünür, son aşama sona kadar TAM kalır. */
+  const ilk = i === 0;
+  const sonuncu = i === ASAMALAR.length - 1;
   const opacity = useTransform(
     p,
     [bas - PAY, bas + PAY, son - PAY, son + PAY],
-    [0, 1, 1, 0],
+    [ilk ? 1 : 0, 1, 1, sonuncu ? 1 : 0],
     { clamp: true },
   );
-  const y = useTransform(p, [bas - PAY, bas + PAY], [26, 0], { clamp: true });
+  const y = useTransform(p, [bas - PAY, bas + PAY], [ilk ? 0 : 26, 0], { clamp: true });
   return (
     <motion.div style={{ opacity, y }} className="absolute inset-x-0 top-0">
       <p className="font-mono text-xs font-bold tracking-[0.14em] uppercase" style={{ color: "#b8481f" }}>
@@ -156,10 +172,13 @@ function Bina({
 }) {
   const a = ASAMALAR[i];
   const [bas, son] = a.ara;
+  /* ⚠️ Uçlarda tutuş — gerekçe Asama bileşeninde yazılı. */
+  const ilk = i === 0;
+  const sonuncu = i === ASAMALAR.length - 1;
   const opacity = useTransform(
     p,
     [bas - PAY, bas + PAY, son - PAY, son + PAY],
-    [0, 1, 1, 0],
+    [ilk ? 1 : 0, 1, 1, sonuncu ? 1 : 0],
     { clamp: true },
   );
   /* Görsel kendi aşaması boyunca hafifçe yaklaşıyor — kullanıcı "zoom yapılır"
@@ -235,7 +254,7 @@ export function Buyume() {
   return (
     <section
       ref={kap}
-      className="relative z-30 lg:-mt-[100svh] lg:h-[300svh]"
+      className="relative z-30 lg:-mt-[100svh] lg:h-[400svh]"
       aria-label="Kimlerle çalışıyoruz"
       id="kimler"
     >
