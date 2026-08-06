@@ -38,6 +38,11 @@ const KOYU = "#1b1b1e";
       300svh iken pist 1800px'ti, yani AŞAMA BAŞINA 600px; kullanıcı "bu kısım
       çok hızlı geçiliyor" dedi. Şimdi aşama başına ~900px, yani tam bir ekran
       boyu — kaydırma hikâyelerinin doğal ritmi.
+      ⚠️ YÜKSEKLİK `lg:` ile SINIRLANMAMALI. Bir ara yalnız `lg:h-[400svh]`
+         yazılmıştı ve ÖLÇÜLDÜ: 1024px altında kap tam 100svh kalıyor, yani
+         useScroll aralığı SIFIR uzunlukta oluyor, ilerleme tek karede 0'dan
+         1'e sıçrıyor ve bölüm MOBİLDE TAMAMEN BOŞ bir ekran olarak çiziliyor.
+         Mobilde pist daha kısa (250svh) ama SIFIR DEĞİL.
       ⚠️ Bu bölüm zincirin SONUNCUSU, üstüne binen bir şey YOK; o yüzden
          PanelProof/Odak'taki gibi ilerlemeyi sıkıştırmaya gerek yok, pistin
          tamamı kullanılabiliyor. Sonradan bir bölüm bindirilirse o desen
@@ -116,8 +121,13 @@ function ucNokta(t: number) {
 
 /* ⚠️ Aşamalar ARASINDA yumuşak geçiş: her aşama kendi aralığının hemen
    öncesinde belirip hemen sonrasında sönüyor. Sert kesme denendi, aşama
-   değişimi "slayt atlıyor" gibi okunuyordu. */
-const PAY = 0.06;
+   değişimi "slayt atlıyor" gibi okunuyordu.
+   ⚠️ 0,06 İDİ, 0,035'E İNDİRİLDİ. Ölçüldü: 0,06'da çapraz sönüm 648px
+      sürüyordu ve o boyunca İKİ BAŞLIK ÜST ÜSTE basılıyor, iki paragraf satır
+      satır iç içe geçiyordu (aşamalar absolute, aynı yerde duruyorlar).
+      0,035'te geçiş ~380px; hâlâ yumuşak ama okunacak kadar uzun değil.
+      Daha da büyütürsen çakışma geri gelir. */
+const PAY = 0.035;
 
 function Asama({
   p,
@@ -229,8 +239,20 @@ export function Buyume() {
      orada da var: clamp'e güvenme, tutuşu elle yaz. */
   const zemin = useTransform(ham, [0, 0.12, 1], [KOYU, KREM, KREM]);
   /* İçerik zemin döndükten SONRA giriyor; erken girerse koyu zeminde koyu
-     metin bir an okunmaz oluyor. */
-  const icerikOpak = useTransform(ham, [0.1, 0.2], [0, 1], { clamp: true });
+     metin bir an okunmaz oluyor.
+     ⚠️⚠️ ÜÇ NOKTALI, VE `clamp: true` SENİ KURTARMAZ — bu satır iki noktalı
+     yazılmıştı, clamp de vardı, YİNE DE BOZULDU. Ölçüldü: içerik %20'de 1,00'a
+     çıkıp oradan DOĞRUSAL olarak sönüyordu — %50'de 0,63 · %80'de 0,25 ·
+     %100'de 0,0002. Yani üçüncü kitle bloğu okunmuyordu ve bölüm bomboş krem
+     bir ekranla bitiyordu.
+     SEBEBİ: Motion, doğrudan scrollYProgress'e bağlı bu dönüşümü tarayıcının
+     NATIVE ViewTimeline animasyonuna devrediyor. Kare noktaları yalnız 0,1 ve
+     0,2'de olduğu için tarayıcı eksik %100 karesini elemanın TABAN stilinden
+     (style="opacity:0") uyduruyor. `clamp` yalnız JS yolunda geçerli, native
+     yolda YOK SAYILIYOR.
+     Bu, sayfadaki ÜÇÜNCÜ tekrar (Statement.tsx ve bu dosyanın `zemin` satırı).
+     Kaydırmaya bağlı HER useTransform'u açık tutuş noktasıyla yaz. */
+  const icerikOpak = useTransform(ham, [0.1, 0.2, 1], [0, 1, 1]);
 
   /* ——— GRAFİK OKU ——— eğri kaydırmayla çiziliyor, ok başı ucu takip ediyor. */
   const cizim = useTransform(p, [0, 1], [TOPLAM, 0]);
@@ -254,7 +276,7 @@ export function Buyume() {
   return (
     <section
       ref={kap}
-      className="relative z-30 lg:-mt-[100svh] lg:h-[400svh]"
+      className="relative z-30 h-[250svh] lg:-mt-[100svh] lg:h-[400svh]"
       aria-label="Kimlerle çalışıyoruz"
       id="kimler"
     >

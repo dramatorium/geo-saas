@@ -123,7 +123,14 @@ function Satir({
   const uzaklik = useTransform(y, (v) => Math.abs(v + ust + boy / 2 - vh / 2));
   const scale = useTransform(uzaklik, [0, vh * 0.44], [1, 0.74], { clamp: true });
   return (
-    <motion.p style={{ scale, transformOrigin: "left center" }} className="text-t1">
+    /* ⚠️ will-change-transform ŞART, süs değil. Her satırın `scale`i her karede
+       değişiyor ve o olmadan tarayıcı satırları HER KARE yeniden rasterliyor.
+       ÖLÇÜLDÜ (1512x900 dpr2, 2,05sn kaydırma): raster 292-352ms — sayfanın
+       temel bölümlerinin 20 katı. will-change ile raster 8ms, GPU 397 → 53ms. */
+    <motion.p
+      style={{ scale, transformOrigin: "left center" }}
+      className="text-t1 will-change-transform"
+    >
       {children}
     </motion.p>
   );
@@ -269,6 +276,20 @@ export function Odak() {
   };
   /* ⚠️ Kurt HAM değil SIKIŞTIRILMIŞ ilerlemeyi izliyor — bindirme başlamadan
      animasyonun bitmesi gereken şey tam olarak bu. */
+  /* ⚠️ YÜKLENDİĞİNDE İLK KAREYİ SÜR. Sayfa bu bölümün ortasında yenilenince
+     video 0. karede DONUYORDU: `ilerleme` değişmediği için tek bir seek bile
+     doğmuyor, kurt en baştaki pozunda kalıyordu (ölçüldü — 3px kaydırınca
+     birden 5,02'ye atlıyordu). Meta veri gelir gelmez mevcut ilerlemeye
+     karşılık gelen kareye bir kez atlıyoruz. */
+  const ilkKareyiSur = () => {
+    const el = video.current;
+    if (!el || !el.duration || Number.isNaN(el.duration)) return;
+    const v = ilerleme.get();
+    const kare = Math.round(Math.min(1, Math.max(0, v)) * (el.duration * FPS - 1));
+    sonKare.current = kare;
+    el.currentTime = (kare + 0.5) / FPS;
+  };
+
   useMotionValueEvent(ilerleme, "change", (v) => {
     const el = video.current;
     if (!el || !el.duration || Number.isNaN(el.duration)) return;
@@ -279,9 +300,18 @@ export function Odak() {
     uygula();
   });
 
-  /* ⚠️ Dip erimesi — bu bölümün üstüne binen bir şey YOK (ardından normal
-     akış geliyor), o yüzden maske gerekmiyor. Sonradan bir bölüm bindirilirse
-     HeroSahne.tsx'teki dip erimesi desenini buraya da ekle. */
+  /* ⚠️ DİP ERİMESİ — BÜYÜME BÖLÜMÜ BUNUN ÜSTÜNE BİNİYOR. Bu yorumda bir ara
+     "üstüne binen bir şey YOK" yazıyordu ve YANLIŞTI: Buyume `-mt-[100svh]` ile
+     tam buraya oturuyor. Maskesiz hâlde gelen panelin kenarı 900px boyunca
+     kurdu ve metni yatay olarak KESİYORDU — kesim çizgisinde 110-130 RGB
+     basamak ölçüldü.
+     Kenar = ekran yüksekliği × (1 − ham): bindiren bölüm bu kabın dibinden bir
+     ekran önce başlıyor. HAM ilerleme kullanılıyor; sıkıştırılmış `ilerleme`ye
+     bağlanırsa maske kenardan kopar. */
+  const dipMaske = useTransform(ham, (v) => {
+    const kenar = Math.max(0, (vh || 900) * (1 - v));
+    return `linear-gradient(to bottom, #000 ${Math.max(0, kenar - 140)}px, transparent ${kenar}px)`;
+  });
 
   const masaustu = genis >= 1024;
   const kurtKaynak = genis * (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1) >= 2200
@@ -291,10 +321,13 @@ export function Odak() {
   return (
     <section
       ref={kap}
-      className="relative z-20 lg:-mt-[100svh] lg:h-[400svh]"
+      className="relative z-20 h-[250svh] lg:-mt-[100svh] lg:h-[400svh]"
       aria-label="Arama ile AI cevabı arasındaki fark"
     >
-      <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden bg-bg">
+      <motion.div
+        style={{ maskImage: dipMaske, WebkitMaskImage: dipMaske }}
+        className="sticky top-0 flex h-[100svh] items-center overflow-hidden bg-bg"
+      >
         {/* ——— KURT ———
             ⚠️ aria-hidden: dekoratif. Metin bağımsız okunuyor. */}
         {masaustu && !reduce && (
@@ -312,6 +345,7 @@ export function Odak() {
                kalıyordu ve tüm kaydırmada 9 seek doğuyordu. Kullanıcı bunu
                "video kasıyor" diye bildirdi. HeroFon.tsx'te bu satır var;
                seek yönetimini kopyalarken bunu da kopyala. */
+            onLoadedMetadata={ilkKareyiSur}
             onSeeked={() => {
               mesgul.current = false;
               uygula();
@@ -356,7 +390,11 @@ export function Odak() {
           </div>
         </div>
 
-      </div>
+        <p className="sr-only">
+          Arama sonucu bir liste verir; AI tek bir cevap verir. Markan o cevapta yoksa
+          görünmüyorsun. Altı motor, altı ayrı cevap.
+        </p>
+      </motion.div>
     </section>
   );
 }
