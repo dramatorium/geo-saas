@@ -8,21 +8,29 @@ import {
   useScroll,
   useTransform,
 } from "motion/react";
-import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
-import { useHoverLift, useScrubSpring } from "@/lib/motion";
+import { useScrubSpring } from "@/lib/motion";
 
 /**
- * BAĞLANTILAR VE ÇIKTILAR — tipografik sandviç + kaydırmaya bağlı 3B dizilim,
- * sonra üç kart.
+ * BAĞLANTILAR VE ÇIKTILAR — tipografik sandviç + kaydırmaya bağlı 3B dizilim.
  *
  * Kullanıcı referansı: Tabasco'nun "IT WAS ONLY THE START / [ürün dizilimi] /
  * MEET THE EVOLUTION" düzeni. Mekaniği aynen alındı: küçük bir üst satır, dev
  * bir başlık, ortada ürünler, altta vurgu kutulu ikinci dev başlık.
  *
- * ⚠️ ÜÇ OBJE = ÜÇ YETENEK, sırası kartlarla AYNI olmak zorunda:
- *    MCP sunucusu · Search Console bağlantısı · Keşif dosyaları.
- *    Videodaki dizilim de bu sırada; kartların sırasını değiştirirsen video
- *    yalan söyler.
+ * ⚠️⚠️ ÜÇ KART KALDIRILDI (başlık dahil) — kullanıcı isteği, geri ekleme.
+ *    Soldan sağa üç obje HÂLÂ üç yeteneği temsil ediyor:
+ *      1 sunucu modülü  → MCP sunucusu
+ *      2 fiş/konnektör  → Search Console bağlantısı
+ *      3 dosya yığını   → Keşif dosyaları
+ *    Objelerin ADI alt sırada yazılı (UCLU) — kartlar gidince objeler
+ *    isimsiz kalmıştı, kullanıcı "GERİSİ SİTENDE ÇALIŞIR" yerine üç adın
+ *    yazılmasını isteyince o boşluk kapandı.
+ *    ⚠️ Kartlarla birlikte giden ve BAŞKA HİÇBİR BÖLÜMDE BULUNMAYAN bilgiler
+ *       (grep ile doğrulandı): `POST /mcp` + geo_audit aracı, üretilen
+ *       dosyaların adı (llms.txt · ai-plugin.json · JSON-LD), Okami →
+ *       Search Console → Senkron akışı, "tıklama · gösterim · ortalama sıra ·
+ *       sorgu". Sayfada artık YETENEĞİN ADI var ama NASIL çalıştığı yok.
+ *       Geri gerekirse git geçmişinde duruyor.
  *
  * ⚠️ VARLIK ZİNCİRİ (yeniden üretmen gerekirse):
  *      Higgsfield `nano_banana_pro` → üç kil obje, beyaz üstünde izole
@@ -38,61 +46,46 @@ import { useHoverLift, useScrubSpring } from "@/lib/motion";
  *    `onLoadedMetadata` satırlarını silme, gerekçeleri aşağıda.
  */
 
-const CARDS = [
-  {
-    title: "MCP sunucusu",
-    body: "MCP konuşan ajanlar Okami'ye doğrudan bağlanır; geo_audit aracıyla siteni kendileri tarar.",
-    code: [
-      { t: "// AI ajanı Okami'ye bağlanır", c: "cm" },
-      { t: "POST /mcp", c: "kw" },
-      { t: '{ "method": "tools/call",', c: "" },
-      { t: '  "params": { "name": "geo_audit",', c: "" },
-      { t: '    "arguments": { "url": "orneksite.com" } } }', c: "" },
-    ],
-    span: "lg:col-span-6",
-  },
-  {
-    title: "Search Console bağlantısı",
-    body: "Google hesabını bir kez bağla; arama tarafındaki veri panele kendiliğinden akmaya başlasın.",
-    chain: ["Okami", "Search Console", "Senkron"],
-    meta: "tıklama · gösterim · ortalama sıra · sorgu",
-    span: "lg:col-span-6",
-  },
-  {
-    title: "Keşif dosyaları",
-    body: "Motorların okuduğu yapısal dosyalar üretilir ve sitende yayına alınır — tahmine yer kalmaz.",
-    code: [
-      { t: "$ curl orneksite.com/llms.txt", c: "kw" },
-      { t: "✓ llms.txt — hizmet kapsamı", c: "ok" },
-      { t: "✓ ai-plugin.json — araç yüzeyi", c: "ok" },
-      { t: "✓ JSON-LD — Organization", c: "ok" },
-    ],
-    span: "lg:col-span-12",
-  },
-];
+/* ⚠️ SIRA OBJE SIRASI — videodaki dizilim soldan sağa böyle. Değiştirirsen
+   video yalan söyler. */
+const UCLU = ["MCP sunucusu", "Search Console bağlantısı", "Keşif dosyaları"];
 
-function Code({ lines }: { lines: { t: string; c: string }[] }) {
+/* Tek isim: kendi sırası gelince beliriyor, altındaki terrakota şerit
+   soldan sağa çiziliyor. */
+function Isim({
+  p,
+  i,
+  ad,
+}: {
+  p: ReturnType<typeof useTransform<number, number>>;
+  i: number;
+  ad: string;
+}) {
+  /* ⚠️ Açık TUTUŞ noktalı (son değer tekrar ediyor) — bu dosyanın kuralı. */
+  const bas = 0.5 + i * 0.1;
+  const opacity = useTransform(p, [bas, bas + 0.08, 1], [0, 1, 1]);
+  const y = useTransform(p, [bas, bas + 0.08, 1], [14, 0, 0]);
+  const seritEn = useTransform(p, [bas + 0.04, bas + 0.16, 1], ["0%", "100%", "100%"]);
   return (
-    <pre className="scroll-x mt-5 rounded-[var(--radius-ctl)] border border-line bg-deep px-4 py-4 font-mono text-sm leading-relaxed text-t2">
-      <code>
-        {lines.map((l, i) => (
-          <div
-            key={i}
-            className={
-              l.c === "cm"
-                ? "text-[#a2917f]"
-                : l.c === "kw"
-                  ? "text-[#f0a878]"
-                  : l.c === "ok"
-                    ? "text-[#8fd6a8]"
-                    : ""
-            }
-          >
-            {l.t}
-          </div>
-        ))}
-      </code>
-    </pre>
+    <motion.li style={{ opacity, y }} className="relative">
+      <span className="block font-mono text-[0.65rem] font-bold tracking-[0.24em] text-t3">
+        {String(i + 1).padStart(2, "0")}
+      </span>
+      {/* ⚠️ `min-h` iki satırlık — "Search Console bağlantısı" tek satıra
+          sığmıyor ve alt şeridi diğer ikisinden aşağı düşüyordu.
+          Sabit yükseklik üç şeridi aynı hizada tutuyor. */}
+      <span className="mt-2 flex min-h-[2.3em] items-start justify-center font-display text-[clamp(1rem,1.9vw,1.55rem)] leading-[1.15] font-semibold tracking-[-0.02em] text-t1 uppercase">
+        {ad}
+      </span>
+      {/* ⚠️ Şerit `width` ile çiziliyor ama kap `inline-block` DEĞİL blok:
+          metnin altında tam sütun genişliğinde duruyor, yerleşim tetiklemiyor
+          çünkü mutlak konumlu. */}
+      <motion.span
+        aria-hidden
+        style={{ width: seritEn }}
+        className="mx-auto mt-3 block h-[3px] rounded-full bg-[#bf4d24]"
+      />
+    </motion.li>
   );
 }
 
@@ -134,8 +127,6 @@ function Sahne() {
      görünmesi gereken şeyi sabitlenme ilerlemesine bağlama. */
   const altOpak = useTransform(p, [0.5, 0.62, 1], [0, 1, 1]);
   const altY = useTransform(p, [0.5, 0.62, 1], [26, 0, 0]);
-  /* Vurgu kutusu soldan sağa açılıyor — Tabasco'daki kırmızı kutunun karşılığı. */
-  const kutuEn = useTransform(p, [0.6, 0.76, 1], ["0%", "100%", "100%"]);
 
   /* ⚠️ VİDEO SEEK YÖNETİMİ — HeroFon/Odak ile birebir aynı, kopyalarken
      eksiltme. Kare bazlı ayıklama + aynı anda TEK uçuşta seek + 400ms emniyet
@@ -255,22 +246,20 @@ function Sahne() {
           )}
         </div>
 
-        <motion.div style={{ opacity: altOpak, y: altY }} className="wrap text-center">
-          <h3 className="font-display text-[clamp(1.75rem,5vw,4.25rem)] leading-[0.95] font-semibold tracking-[-0.035em] text-t1 uppercase">
-            Gerisi{" "}
-            {/* ⚠️ Vurgu kutusu metnin ARKASINDA, `-z-10` ile: metni örtmemesi
-                için. Kutuya `overflow-hidden` + genişleyen iç katman; doğrudan
-                `width` animasyonu yazılırsa her karede yerleşim tetikleniyor. */}
-            <span className="relative inline-block whitespace-nowrap">
-              <motion.span
-                aria-hidden
-                style={{ width: kutuEn }}
-                className="absolute inset-y-[0.06em] left-[-0.12em] -z-10 block rounded-[0.06em] bg-[#bf4d24]"
-              />
-              <span className="px-[0.12em]">sitende</span>
-            </span>{" "}
-            çalışır
-          </h3>
+        {/* ——— ÜÇ İSİM ———
+            ⚠️ Burada bir ara "GERİSİ SİTENDE ÇALIŞIR" yazıyordu; kullanıcı
+               yerine üç yeteneğin ADININ yazılmasını istedi. Bu aynı zamanda
+               gerçek bir boşluğu kapatıyor: kartlar kaldırılınca objeleri
+               adlandıran hiçbir metin kalmamıştı, yani üç obje dekoratifti.
+            ⚠️ SIRA OBJELERLE AYNI OLMAK ZORUNDA — soldan sağa sunucu modülü,
+               fiş, dosya yığını. Sırayı bozarsan etiketler yanlış objeyi
+               gösterir; videoyu da yeniden render etmen gerekir. */}
+        <motion.div style={{ opacity: altOpak, y: altY }} className="wrap w-full">
+          <ul className="grid gap-y-3 text-center sm:grid-cols-3 sm:gap-x-6">
+            {UCLU.map((ad, i) => (
+              <Isim key={ad} p={p} i={i} ad={ad} />
+            ))}
+          </ul>
         </motion.div>
       </div>
     </div>
@@ -278,58 +267,9 @@ function Sahne() {
 }
 
 export function Capabilities() {
-  const lift = useHoverLift();
   return (
     <section id="baglanti" aria-label="Bağlantılar ve çıktılar">
       <Sahne />
-
-      <div className="band pt-0">
-        <div className="wrap">
-          <Reveal>
-            <SectionHead
-              eyebrow="Panelin ötesinde."
-              title="Bağlantılar ve çıktılar"
-              className="max-w-[42rem]"
-            />
-          </Reveal>
-
-          <Reveal className="grid12 mt-10">
-            {CARDS.map((c) => (
-              <RevealItem key={c.title} className={`col-span-full ${c.span}`}>
-                <motion.article
-                  {...lift}
-                  className="flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-panel p-6 sm:p-7"
-                >
-                  <h3>{c.title}</h3>
-                  <p className="mt-3 max-w-prose text-t2">{c.body}</p>
-
-                  {c.chain && (
-                    <>
-                      <ul className="mt-5 flex flex-wrap items-center gap-2">
-                        {c.chain.map((s, i) => (
-                          <li key={s} className="flex items-center gap-2">
-                            <span className="rounded-full border border-line bg-raise px-3 py-1.5 text-sm font-medium">
-                              {s}
-                            </span>
-                            {i < c.chain!.length - 1 && (
-                              <span className="text-t3" aria-hidden>
-                                →
-                              </span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="mt-4 font-mono text-sm text-t3">{c.meta}</p>
-                    </>
-                  )}
-
-                  {c.code && <Code lines={c.code} />}
-                </motion.article>
-              </RevealItem>
-            ))}
-          </Reveal>
-        </div>
-      </div>
     </section>
   );
 }
