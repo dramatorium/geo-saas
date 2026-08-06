@@ -5,6 +5,7 @@ import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
 import { Button } from "@/components/ui/Button";
+import { Check, ChevronDown } from "@/components/ui/Icons";
 import { useHoverLift } from "@/lib/motion";
 
 /**
@@ -110,6 +111,38 @@ const PAKETLER = [
   },
 ];
 
+/* ——— DETAYLI KARŞILAŞTIRMA ———
+   ⚠️ SATIRLAR KARTLARLA BİREBİR OLMAK ZORUNDA. Otomatik türetmeyi denedim ve
+      BIRAKTIM: kartlar "X'deki her şey +" ile kümülatif, yani bir özelliği
+      göründüğü kademeden itibaren ✓ saymak mantıklı görünüyor — ama tarama
+      SIKLIĞI eklenen değil DEĞİŞEN bir eksen (tek seferlik → haftalık →
+      günlük). Kümülatif türetince ücretsizin "tek seferlik"i üst kademelerde
+      de ✓ çıkıyordu. O yüzden matris elle yazılı; kart listesini
+      değiştirirsen buraya da bak.
+   ⚠️ KOTA SATIRI (site sayısı, tarama adedi) BİLEREK YOK: o rakamlar
+      kullanıcıdan gelmedi ve uydurmak 07-26 hatasını tekrarlamak olurdu
+      (dosya başındaki nota bak). Kotalar netleşince buraya satır eklenir. */
+const SUTUNLAR = ["Ücretsiz", "SEO", "GEO + SEO", "GEO + SEO üst", "Ajans"];
+type Hucre = boolean | string;
+const MATRIS: { ad: string; d: Hucre[] }[] = [
+  { ad: "6 AI motorunda ölçüm", d: [true, true, true, true, true] },
+  { ad: "Görünürlük skoru", d: [true, true, true, true, true] },
+  { ad: "Tüm rakipler", d: [true, true, true, true, true] },
+  {
+    ad: "Tarama sıklığı",
+    d: ["Tek seferlik", "Haftalık", "Haftalık", "Günlük", "Kapsama göre"],
+  },
+  { ad: "Genel SEO çalışması", d: [false, true, true, true, true] },
+  { ad: "Yapısal sinyal deploy (schema · llms.txt)", d: [false, false, true, true, true] },
+  { ad: "Before/after kanıt", d: [false, false, true, true, true] },
+  { ad: "AI motorlarında alıntılanma", d: [false, false, true, true, true] },
+  { ad: "Daha geniş içerik kapsamı", d: [false, false, false, true, true] },
+  { ad: "Öncelikli destek", d: [false, false, false, true, true] },
+  { ad: "Çok kiracılı panel", d: [false, false, false, false, true] },
+  { ad: "Ekip & roller", d: [false, false, false, false, true] },
+  { ad: "White-label rapor", d: [false, false, false, false, true] },
+];
+
 function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
   const reduce = useReducedMotion();
   const buyuk =
@@ -139,6 +172,7 @@ function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
 
 export function Pricing() {
   const [yillik, setYillik] = useState(false);
+  const [acik, setAcik] = useState(false);
   const lift = useHoverLift();
   const reduce = useReducedMotion();
 
@@ -324,6 +358,92 @@ export function Pricing() {
             </RevealItem>
           ))}
         </Reveal>
+
+        {/* ——— DETAYLI KARŞILAŞTIRMA ———
+            ⚠️ Varsayılan KAPALI: beş kart zaten kararı verdiriyor, 13 satırlık
+               tablo açıkken bölüm iki katına çıkıyor ve kartların üstündeki
+               odağı dağıtıyor. İsteyen açıyor.
+            ⚠️ Yükseklik animasyonu `height: auto` ile yazılamaz (tarayıcı
+               interpolate etmiyor); Motion'ın `height: "auto"` desteği için
+               `overflow-hidden` ŞART, yoksa açılırken içerik dışarı taşıyor. */}
+        <div className="mt-10 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setAcik((v) => !v)}
+            aria-expanded={acik}
+            aria-controls="fiyat-karsilastirma"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-panel px-5 py-2.5 text-sm font-semibold text-t1 transition-colors duration-200 hover:bg-raise"
+          >
+            Detaylı karşılaştırma
+            <motion.span
+              animate={{ rotate: acik ? 180 : 0 }}
+              transition={reduce ? { duration: 0 } : { duration: 0.2 }}
+              className="grid"
+              aria-hidden
+            >
+              <ChevronDown className="size-4" />
+            </motion.span>
+          </button>
+        </div>
+
+        <AnimatePresence initial={false}>
+          {acik && (
+            <motion.div
+              id="fiyat-karsilastirma"
+              initial={reduce ? false : { height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={reduce ? undefined : { height: 0, opacity: 0 }}
+              transition={reduce ? { duration: 0 } : { duration: 0.32, ease: [0.22, 0.61, 0.36, 1] }}
+              className="overflow-hidden"
+            >
+              {/* ⚠️ 6 sütunlu tablo mobilde sığmaz; `scroll-x` ile yatay
+                  kaydırılıyor. Sayfanın geri kalanında yatay taşma OLMAMALI,
+                  taşma bu kabın İÇİNDE kalıyor. */}
+              <div className="scroll-x mt-6">
+                <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-line">
+                      <th scope="col" className="py-3 pr-4 font-semibold text-t2">
+                        Özellik
+                      </th>
+                      {SUTUNLAR.map((c) => (
+                        <th
+                          key={c}
+                          scope="col"
+                          className="px-3 py-3 text-center font-semibold whitespace-nowrap text-t1"
+                        >
+                          {c}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {MATRIS.map((r) => (
+                      <tr key={r.ad} className="border-b border-line/60">
+                        <th scope="row" className="py-3 pr-4 font-normal text-t2">
+                          {r.ad}
+                        </th>
+                        {r.d.map((v, i) => (
+                          <td key={SUTUNLAR[i]} className="px-3 py-3 text-center">
+                            {typeof v === "string" ? (
+                              <span className="text-t2">{v}</span>
+                            ) : v ? (
+                              <Check className="mx-auto size-4 text-ac" aria-label="var" />
+                            ) : (
+                              <span className="text-t3" aria-label="yok">
+                                —
+                              </span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </section>
   );
