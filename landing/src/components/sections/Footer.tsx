@@ -21,7 +21,7 @@ const COLS = [
     links: [
       { t: "Nasıl çalışır", h: "#nasil" },
       { t: "Fiyatlandırma", h: "#fiyat" },
-      { t: "SSS", h: "/sss.html" },
+      { t: "SSS", h: "#sss" },
     ],
   },
   {

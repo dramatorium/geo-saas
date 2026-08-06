@@ -11,10 +11,18 @@ import { snap, ease } from "@/lib/motion";
    hamburger yok) — mevcut müşteri panele girmek için sayfanın en dibindeki
    footer'a inmek zorundaydı. Burada mobil menü var ve "Giriş yap" içinde. */
 
+/* ⚠️ SSS `#sss`e gidiyor, `/sss.html`e DEĞİL. Eskiden öyleydi ve bu landing'de
+   404 veriyordu: o dosya KÖKTEKİ eski statik sitede (`public/sss.html`),
+   Next uygulamasının `public/`inde yok. Landing'in kendi SSS bölümü zaten
+   `id="sss"` ile duruyor.
+   ⚠️ Footer'daki SSS bağlantısı da aynı yere bakıyor; birini değiştirirsen
+      diğerine de bak.
+   ⚠️ Mutlak yollu bağlantılar `href^="#"` denetimine GİRMİYOR — kırık çapa
+      taraması bunu kaçırmıştı. Dış/mutlak bağlantıları ayrıca kontrol et. */
 const LINKS = [
   { label: "Nasıl çalışır", href: "#nasil" },
   { label: "Fiyatlandırma", href: "#fiyat" },
-  { label: "SSS", href: "/sss.html" },
+  { label: "SSS", href: "#sss" },
 ];
 
 export function Nav() {
