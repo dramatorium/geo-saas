@@ -60,6 +60,51 @@ const ASAMALAR = [
   },
 ];
 
+/* ——— GRAFİK OKU ———
+   ⚠️ Düz dikey çizgi DEĞİL (kullanıcı: "grafik oku olur ya o tarz"). Yükselen
+      zikzak bir büyüme eğrisi; kaydırdıkça çiziliyor ve ok başı ucu takip ediyor.
+   ⚠️ Nokta dizisi burada SABİT ve ok başının konumu bundan ANALİTİK hesaplanıyor
+      (getPointAtLength ile DOM'dan okunmuyor). Sebep: DOM ölçümü her karede
+      layout okuması demek; bu sayfada kaydırma bütçesi 8,33ms ve o okumalar
+      zorlanmış yerleşim üretir. Noktaları değiştirirsen uzunluklar otomatik
+      yeniden hesaplanıyor, elle bir şey güncellemen gerekmiyor. */
+const NOKTA: [number, number][] = [
+  [4, 92],
+  [36, 76],
+  [64, 83],
+  [98, 54],
+  [128, 61],
+  [162, 28],
+  [193, 10],
+];
+
+const PARCA = NOKTA.slice(1).map((n, i) => {
+  const [x0, y0] = NOKTA[i];
+  const [x1, y1] = n;
+  return Math.hypot(x1 - x0, y1 - y0);
+});
+const TOPLAM = PARCA.reduce((a, b) => a + b, 0);
+const CIZGI = NOKTA.map(([x, y], i) => `${i ? "L" : "M"} ${x} ${y}`).join(" ");
+
+/** t (0-1) için eğri üstündeki nokta ve o andaki açı. */
+function ucNokta(t: number) {
+  let kalan = Math.min(1, Math.max(0, t)) * TOPLAM;
+  for (let i = 0; i < PARCA.length; i++) {
+    if (kalan <= PARCA[i] || i === PARCA.length - 1) {
+      const [x0, y0] = NOKTA[i];
+      const [x1, y1] = NOKTA[i + 1];
+      const f = PARCA[i] ? Math.min(1, kalan / PARCA[i]) : 1;
+      return {
+        x: x0 + (x1 - x0) * f,
+        y: y0 + (y1 - y0) * f,
+        aci: (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI,
+      };
+    }
+    kalan -= PARCA[i];
+  }
+  return { x: NOKTA[0][0], y: NOKTA[0][1], aci: 0 };
+}
+
 /* ⚠️ Aşamalar ARASINDA yumuşak geçiş: her aşama kendi aralığının hemen
    öncesinde belirip hemen sonrasında sönüyor. Sert kesme denendi, aşama
    değişimi "slayt atlıyor" gibi okunuyordu. */
@@ -168,11 +213,17 @@ export function Buyume() {
      metin bir an okunmaz oluyor. */
   const icerikOpak = useTransform(ham, [0.1, 0.2], [0, 1], { clamp: true });
 
-  /* ——— OK ——— 0'dan yukarı. Uzunluk ilerlemeyi izliyor. */
-  const okYuk = useTransform(p, [0, 1], [0, 100]);
-  const okD = useTransform(okYuk, (v) => `M 12 100 L 12 ${100 - v}`);
-  const basOpak = useTransform(p, [0.05, 0.14], [0, 1], { clamp: true });
-  const basY = useTransform(okYuk, (v) => 100 - v);
+  /* ——— GRAFİK OKU ——— eğri kaydırmayla çiziliyor, ok başı ucu takip ediyor. */
+  const cizim = useTransform(p, [0, 1], [TOPLAM, 0]);
+  /* ⚠️ Ok başı x/y/rotate MOTION VALUE olarak veriliyor, `transform` DİZGİSİ
+     olarak DEĞİL. Bir ara `style={{ transform: "translate(...) rotate(...)" }}`
+     yazıldı ve SESSİZCE ÇALIŞMADI — ölçümde computed transform "none" çıktı,
+     ok başı eğrinin başında kalıyordu. Motion SVG dönüşümünü kendi kurucusuyla
+     yazıyor; ham dizgi geçmiyor. */
+  const basX = useTransform(p, (v) => ucNokta(v).x);
+  const basY = useTransform(p, (v) => ucNokta(v).y);
+  const basAci = useTransform(p, (v) => ucNokta(v).aci);
+  const basOpak = useTransform(p, [0.02, 0.08], [0, 1], { clamp: true });
 
   const [asama, setAsama] = useState(0);
   useEffect(() => {
@@ -195,31 +246,37 @@ export function Buyume() {
         <motion.div style={{ opacity: icerikOpak }} className="wrap w-full">
           <div className="grid12 items-center gap-y-12">
             {/* ok + aşama metni */}
-            <div className="col-span-full flex gap-8 lg:col-span-6">
+            <div className="col-span-full flex flex-col gap-10 lg:col-span-6">
               {/* ⚠️ Ok SVG, görsel değil: her ekranda keskin ve tek bayt
                   indirilmiyor. vector-effect ile çizgi kalınlığı ölçekten
                   bağımsız kalıyor. */}
               <svg
-                viewBox="0 0 24 100"
-                preserveAspectRatio="none"
-                className="h-[clamp(13rem,26vh,20rem)] w-6 shrink-0 overflow-visible"
+                viewBox="0 0 200 100"
+                className="w-full max-w-[26rem] shrink-0 overflow-visible"
                 aria-hidden
               >
-                <line x1="12" y1="100" x2="12" y2="0" stroke="#d9d2c6" strokeWidth="1.5" />
+                {/* taban ekseni + sıfır çizgisi */}
+                <line x1="4" y1="96" x2="196" y2="96" stroke="#ddd6c9" strokeWidth="1" />
+                <line x1="4" y1="96" x2="4" y2="6" stroke="#ddd6c9" strokeWidth="1" />
+                <text x="0" y="99" fill="#8b8377" fontSize="7" fontFamily="ui-monospace, monospace">
+                  0
+                </text>
+                {/* soluk tam eğri — nereye gidileceğini gösteriyor */}
+                <path d={CIZGI} stroke="#e3ddd0" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                {/* çizilen kısım */}
                 <motion.path
-                  d={okD}
+                  d={CIZGI}
                   stroke="#b8481f"
                   strokeWidth="2.5"
-                  strokeLinecap="round"
                   fill="none"
-                  vectorEffect="non-scaling-stroke"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={TOPLAM}
+                  style={{ strokeDashoffset: cizim }}
                 />
-                <motion.g style={{ opacity: basOpak, y: basY }}>
-                  <path
-                    d="M 12 -6 L 6.5 2 L 17.5 2 Z"
-                    fill="#b8481f"
-                    vectorEffect="non-scaling-stroke"
-                  />
+                {/* ok başı — ucu takip ediyor */}
+                <motion.g style={{ opacity: basOpak, x: basX, y: basY, rotate: basAci }}>
+                  <path d="M 0 0 L -9 -5 L -9 5 Z" fill="#b8481f" />
                 </motion.g>
               </svg>
 
