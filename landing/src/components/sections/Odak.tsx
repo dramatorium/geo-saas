@@ -65,9 +65,15 @@ import { useScrubSpring } from "@/lib/motion";
      · "Bir motor yanıt vermediğinde eksik kaldığını söyleriz" — sayfada
        karşılığı YOK, doğrulanmamış ürün davranışı.
      · "Bu işte iddia çok, kanıt az" — ölçülmemiş pazar iddiası.
-   Kalan metin TEK BİR ürün vaadi vermiyor, yalnız problemi kuruyor. Tek somut
-   iddiası (aynı sorunun motordan motora değişmesi) ScanChat'teki ENGINE_HITS
-   ile birebir kanıtlı. Buraya vaat EKLEME. */
+   Kalan metin TEK BİR ürün vaadi vermiyor, yalnız problemi kuruyor. Buraya
+   vaat EKLEME.
+   ⚠️ TEK SOMUT İDDİASININ SAYFADAKİ KARŞILIĞI ARTIK YOK. "Altı motor, altı
+      ayrı cevap" satırı ScanChat'teki ENGINE_HITS ile birebir kanıtlıydı
+      ("6 motordan 2'sinde anılıyorsun", motor motor); ScanChat kullanıcı
+      isteğiyle sayfadan çıkarıldı. Kalanların hepsi BİRLEŞİK oran veriyor
+      (LivePanel · panel turu) ya da yalnız logo sıralıyor (aşağıdaki şerit).
+      Yani bu satır şu an sayfada kanıtsız duruyor. Ya ScanChat geri açılmalı,
+      ya da motor bazında bir kanıt başka bir bölüme konmalı. */
 const CUMLELER: { t: string; v?: boolean }[][] = [
   [{ t: "Arama " }, { t: "bir liste verir", v: true }, { t: "." }],
   [{ t: "Onuncu sıradasın, yine de bulunabilirsin." }],

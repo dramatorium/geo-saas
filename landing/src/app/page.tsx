@@ -4,7 +4,6 @@ import { HeroSahne } from "@/components/sections/HeroSahne";
 import { TrustBand, PanelProof } from "@/components/sections/Proof";
 import { Odak } from "@/components/sections/Odak";
 import { Buyume } from "@/components/sections/Buyume";
-import { ScanChat } from "@/components/sections/ScanChat";
 import { Capabilities } from "@/components/sections/Capabilities";
 import { Statement } from "@/components/sections/Statement";
 import { Pricing } from "@/components/sections/Pricing";
@@ -67,7 +66,7 @@ export default function Page() {
             yenmiyor. z verilmezse Odak alttaki sahnenin ALTINDA kalır.
             ⚠️ Arada bir zamanlar `Stats` (sayılar bandı) vardı, KULLANICI
                KALDIRTTI. Dört iddiası da sayfada duruyor — 6 motor
-               (LivePanel · ScanChat · panel turu · Odak), ~2 dakika (Hero ·
+               (LivePanel · panel turu · Odak), ~2 dakika (Hero ·
                SSS), 3 kurulum yolu (SSS), keşif dosyaları (Capabilities ·
                Pricing) — ve motor logoları Odak'ın metin altı şeridinde.
                Geri getirmeyi düşünürsen önce bu tekrarları kontrol et. */}
@@ -80,7 +79,19 @@ export default function Page() {
             Audiences.tsx dosyası SİLİNMEDİ, yalnız sayfadan çıkarıldı; geri
             istenirse importu ve satırı geri koymak yeterli. */}
         <Buyume />
-        <ScanChat />
+        {/* ⚠️ `ScanChat` ("Rakipler ölçer. Biz düzeltip kanıtlarız." + Hızlı
+            tarama demosu) KALDIRILDI — kullanıcı isteği. Audiences'taki desen:
+            dosya SİLİNMEDİ (ScanChat.tsx duruyor), yalnız sayfadan çıkarıldı;
+            geri istenirse importu ve bu satırı geri koymak yeterli. Çapası
+            yoktu, hiçbir nav/footer bağlantısı kırılmadı.
+            ⚠️ BUNUNLA BİRLİKTE SAYFADAN GİDEN TEK ŞEY: MOTOR BAZINDA kanıt.
+               ScanChat'teki ENGINE_HITS "6 motordan 2'sinde anılıyorsun" diye
+               motor motor gösteriyordu. Kalanlar yalnız BİRLEŞİK oran veriyor
+               (LivePanel "6 motor birleşik atıf oranı", Proof aynısı) ya da
+               yalnız logo sıralıyor (Odak). Yani Odak'ın "Altı motor, altı
+               ayrı cevap" satırının sayfadaki karşılığı artık YOK; notu
+               Odak.tsx'te de duruyor. Motor bazında bir kanıt geri
+               gerekirse en ucuz yol ScanChat'i geri açmak. */}
         <Capabilities />
         <Pricing />
         <Faq />
