@@ -108,25 +108,6 @@ const PARCA = NOKTA.slice(1).map((n, i) => {
 const TOPLAM = PARCA.reduce((a, b) => a + b, 0);
 const CIZGI = NOKTA.map(([x, y], i) => `${i ? "L" : "M"} ${x} ${y}`).join(" ");
 
-/** t (0-1) için eğri üstündeki nokta ve o andaki açı. */
-function ucNokta(t: number) {
-  let kalan = Math.min(1, Math.max(0, t)) * TOPLAM;
-  for (let i = 0; i < PARCA.length; i++) {
-    if (kalan <= PARCA[i] || i === PARCA.length - 1) {
-      const [x0, y0] = NOKTA[i];
-      const [x1, y1] = NOKTA[i + 1];
-      const f = PARCA[i] ? Math.min(1, kalan / PARCA[i]) : 1;
-      return {
-        x: x0 + (x1 - x0) * f,
-        y: y0 + (y1 - y0) * f,
-        aci: (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI,
-      };
-    }
-    kalan -= PARCA[i];
-  }
-  return { x: NOKTA[0][0], y: NOKTA[0][1], aci: 0 };
-}
-
 /* ⚠️ Aşamalar ARASINDA yumuşak geçiş: her aşama kendi aralığının hemen
    öncesinde belirip hemen sonrasında sönüyor. Sert kesme denendi, aşama
    değişimi "slayt atlıyor" gibi okunuyordu.
@@ -317,17 +298,24 @@ export function Buyume() {
         olmadan geliyordu. Sönse de belge planında duruyor, kaldırma. */
   const girisOpak = useTransform(ham, [0, 0.07, 0.1, 1], [1, 1, 0, 0]);
 
-  /* ——— GRAFİK OKU ——— eğri kaydırmayla çiziliyor, ok başı ucu takip ediyor. */
-  const cizim = useTransform(icerikP, [0, 1], [TOPLAM, 0]);
-  /* ⚠️ Ok başı x/y/rotate MOTION VALUE olarak veriliyor, `transform` DİZGİSİ
-     olarak DEĞİL. Bir ara `style={{ transform: "translate(...) rotate(...)" }}`
-     yazıldı ve SESSİZCE ÇALIŞMADI — ölçümde computed transform "none" çıktı,
-     ok başı eğrinin başında kalıyordu. Motion SVG dönüşümünü kendi kurucusuyla
-     yazıyor; ham dizgi geçmiyor. */
-  const basX = useTransform(icerikP, (v) => ucNokta(v).x);
-  const basY = useTransform(icerikP, (v) => ucNokta(v).y);
-  const basAci = useTransform(icerikP, (v) => ucNokta(v).aci);
-  const basOpak = useTransform(icerikP, [0, 0.02, 0.08, 1], [0, 0, 1, 1]);
+  /* ——— BÜYÜME ÇİZGİSİ ——— kaydırdıkça çiziliyor.
+     ⚠️⚠️ OK BAŞI YOK VE SOLUK "HAYALET" EĞRİ DE YOK — ikisi de KALDIRILDI,
+        geri ekleme. Kullanıcı: "oturmadı, oku kaldır sadece çizgi olsun ama
+        çizginin hayaleti gözükmesin".
+        Ok başı üç turda düzeltilmeye çalışıldı ve hiçbiri oturmadı; kayda
+        değer olan SEBEPLERİ, çünkü aynı desen başka yerde de kurulabilir:
+          · Açı köşelerde tek karede 40,6° sıçrıyordu (anlık segment teğeti).
+          · Konum DOĞRU olduğu hâlde (ölçüldü: fark 0,00) ok delinmiş
+            görünüyordu: üçgenin sivri burnu kenar yumuşatmayla solarken
+            çizginin düz kesik ucunun köşeleri tam opak kalıp yanından
+            taşıyordu (yalnız-çizgi x=401 · yalnız-ok-başı x=397).
+          · Burun ileri alınınca bu sefer soluk eğrinin ucu üçgenin dışında
+            kalıp açık renkli bir kama olarak çıkıyordu.
+        Kalan tek öğe çizilen çizgi; `strokeLinecap="round"` ona geri döndü,
+        artık altına saklanacak bir üçgen yok.
+     ⚠️ Fonksiyonlu dönüşüm: kare dizisi verilseydi native ViewTimeline
+        yoluna düşme riski vardı. */
+  const cizim = useTransform(icerikP, (v) => TOPLAM * (1 - Math.min(1, Math.max(0, v))));
 
   const [asama, setAsama] = useState(0);
   useEffect(() => {
@@ -377,9 +365,14 @@ export function Buyume() {
                 <text x="0" y="99" fill="#8b8377" fontSize="7" fontFamily="ui-monospace, monospace">
                   0
                 </text>
-                {/* soluk tam eğri — nereye gidileceğini gösteriyor */}
-                <path d={CIZGI} stroke="#e3ddd0" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                {/* çizilen kısım */}
+                {/* ⚠️ SOLUK "HAYALET" EĞRİ BURADAYDI, KALDIRILDI — geri ekleme.
+                    Tam yolu önceden gösteren `#e3ddd0` bir kopyaydı; kullanıcı
+                    "çizginin hayaleti gözükmesin" dedi. Çizgi artık boşluğa
+                    çiziliyor, nereye gittiğini önceden söylemiyor.
+                    ⚠️ Ok başı da kaldırıldı; gerekçesi `cizim`in yanında yazılı.
+                    ⚠️ `strokeLinecap="round"`: altına saklanacak üçgen kalmadığı
+                       için çizginin ucu yine yuvarlak — çizilirken ucu sivri
+                       kesik görünmüyor. */}
                 <motion.path
                   d={CIZGI}
                   stroke="#b8481f"
@@ -390,10 +383,6 @@ export function Buyume() {
                   strokeDasharray={TOPLAM}
                   style={{ strokeDashoffset: cizim }}
                 />
-                {/* ok başı — ucu takip ediyor */}
-                <motion.g style={{ opacity: basOpak, x: basX, y: basY, rotate: basAci }}>
-                  <path d="M 0 0 L -9 -5 L -9 5 Z" fill="#b8481f" />
-                </motion.g>
               </svg>
 
               <div className="relative min-h-[16rem] flex-1">
