@@ -66,7 +66,10 @@ const ASAMALAR = [
   },
   {
     ara: [0.25, 0.6] as [number, number],
-    baslik: "SEO ve içerik ajansları",
+    /* ⚠️ "SEO ve içerik ajansları" İDİ, "SEO ve" ATILDI — kullanıcı isteği.
+       Audiences.tsx'te eski hâli duruyor ama o dosya sayfada DEĞİL; geri
+       açarsan başlığı buradakiyle eşitle. */
+    baslik: "İçerik ajansları",
     metin:
       "GEO'yu yeni bir hizmet kalemi olarak müşterinize satmak ve birden çok müşteriyi tek yerden yönetmek istiyorsunuz.",
     gorsel: "/img/buyume-2.webp",
