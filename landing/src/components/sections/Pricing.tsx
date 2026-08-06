@@ -153,11 +153,20 @@ export function Pricing() {
         </Reveal>
 
         {/* ——— AYLIK / YILLIK ———
-            ⚠️ İndirim ORANI ANAHTARIN İÇİNDE (referanstaki "save 20%" gibi):
-               ayrı bir satıra yazılınca kimse okumuyor, seçeneğin üstünde
-               yazınca kararın parçası oluyor.
-            ⚠️ Kayan hap `layoutId` ile TEK öğe; iki ayrı arka plan yerine
-               taşınan tek şey olduğu için geçiş kesintisiz. */}
+            ⚠️⚠️ KAYAN HAPA `-z-10` VERME. Öyle yazılmıştı ve ANAHTAR GÖRÜNMEZ
+               OLMUŞTU: negatif z ile beyaz hap, kabın KENDİ arka planının
+               (bg-panel, rgb(35,35,39)) ARKASINA düşüyor; seçili etiket de
+               beyaz hap için `text-bg` (koyu) olduğundan koyu zemin üstünde
+               koyu kalıyordu. Ölçüm: hap zemini beyaz, z-index −10, seçili
+               metin rgb(27,27,30) — yani ikisi de vardı, ikisi de
+               görünmüyordu. Kullanıcı "olmadı bu güzel değil" dedi.
+               Doğrusu: hap normal akışta (z yok), ETİKET `relative z-10` ile
+               onun üstüne alınıyor. Mutlak konumlu hap aksi hâlde metni örter.
+            ⚠️ İndirim oranı seçeneğin İÇİNDE (referanstaki "save 20%" gibi):
+               ayrı satıra yazılınca kimse okumuyor.
+            ⚠️ İki durumda İKİ FARKLI vurgu rengi: beyaz hap üstünde #b8481f
+               (beyazda 4,9:1), koyu zeminde --color-ac. Tek renk kullanırsan
+               durumlardan birinde AA'nın altına düşüyor. */}
         <Reveal className="mt-9 flex justify-center">
           <div
             role="group"
@@ -167,33 +176,38 @@ export function Pricing() {
             {[
               { et: "Aylık öde", v: false, ek: null },
               { et: "Yıllık öde", v: true, ek: "%20 indirim" },
-            ].map(({ et, v, ek }) => (
-              <button
-                key={et}
-                type="button"
-                onClick={() => setYillik(v)}
-                aria-pressed={yillik === v}
-                className={`relative cursor-pointer rounded-full px-5 py-2 text-sm font-semibold transition-colors duration-200 ${
-                  yillik === v ? "text-bg" : "text-t2 hover:text-t1"
-                }`}
-              >
-                {yillik === v && (
-                  <motion.span
-                    layoutId="fiyat-donem"
-                    transition={
-                      reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 32 }
-                    }
-                    className="absolute inset-0 -z-10 rounded-full bg-white"
-                  />
-                )}
-                {et}
-                {ek && (
-                  <span className={yillik === v ? "ml-1.5 text-ac-fill" : "ml-1.5 text-ac"}>
-                    {ek}
+            ].map(({ et, v, ek }) => {
+              const secili = yillik === v;
+              return (
+                <button
+                  key={et}
+                  type="button"
+                  onClick={() => setYillik(v)}
+                  aria-pressed={secili}
+                  className={`relative cursor-pointer rounded-full px-5 py-2.5 text-sm font-semibold transition-colors duration-200 ${
+                    secili ? "text-bg" : "text-t2 hover:text-t1"
+                  }`}
+                >
+                  {secili && (
+                    <motion.span
+                      layoutId="fiyat-donem"
+                      transition={
+                        reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 32 }
+                      }
+                      className="absolute inset-0 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.35)]"
+                    />
+                  )}
+                  <span className="relative z-10">
+                    {et}
+                    {ek && (
+                      <span className={secili ? "ml-1.5 text-[#b8481f]" : "ml-1.5 text-ac"}>
+                        {ek}
+                      </span>
+                    )}
                   </span>
-                )}
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         </Reveal>
         <Reveal className="mt-3 text-center">
