@@ -262,6 +262,24 @@ export function Buyume() {
      Kaydırmaya bağlı HER useTransform'u açık tutuş noktasıyla yaz. */
   const icerikOpak = useTransform(ham, [0.1, 0.2, 1], [0, 1, 1]);
 
+  /* ——— GİRİŞ BAŞLIĞI — KOYU EKRANDA ———
+     Bölüm ekrana KOYU giriyor (yukarıdaki gerekçe: ek yeri görünmesin) ve pin
+     başlayana kadar TAM BİR EKRAN boyunca bomboş kalıyordu. Kullanıcı: "kurt
+     şeyinden sonra siyah ekran var ya, orada Kimlerle çalışıyoruz yazsın".
+     ⚠️ Sabitlenme başlamadan `ham` HEP 0 (offset "start start"), yani başlık
+        girişin tamamı boyunca tam opak. Sabit kapta ortalandığı için kap
+        yukarı kaydıkça alttan yükselip pin anında tam ekran ortasına oturuyor.
+     ⚠️ BLOOM'DAN HIZLI SÖNMELİ. Zemin 0 → 0,12'de kremleşiyor; başlık
+        0 → 0,03'te gidiyor. Yavaş sönerse AÇIK renkli metin açılmakta olan
+        zeminin üstünde bir an okunmaz kalıyor (krem üstünde --color-t1 AA
+        altı — bu dosyanın en üstündeki renk notu).
+     ⚠️ Üç noktalı ve açık TUTUŞ'lu: iki nokta yazılırsa native ViewTimeline
+        eksik kareyi taban stilinden uydurup başlığı geri getiriyor. Bu
+        dosyada aynı tuzağa üç kez düşüldü.
+     ⚠️ Gerçek `h2`: bölümün başlığı YOKTU, `h3`ler (aşama başlıkları) h2
+        olmadan geliyordu. Sönse de belge planında duruyor, kaldırma. */
+  const girisOpak = useTransform(ham, [0, 0.03, 1], [1, 0, 0]);
+
   /* ——— GRAFİK OKU ——— eğri kaydırmayla çiziliyor, ok başı ucu takip ediyor. */
   const cizim = useTransform(p, [0, 1], [TOPLAM, 0]);
   /* ⚠️ Ok başı x/y/rotate MOTION VALUE olarak veriliyor, `transform` DİZGİSİ
@@ -292,6 +310,18 @@ export function Buyume() {
         style={{ backgroundColor: zemin }}
         className="sticky top-0 flex h-[100svh] items-center overflow-hidden"
       >
+        {/* koyu girişte duran başlık — gerekçe `girisOpak` yanında */}
+        <motion.div
+          style={{ opacity: girisOpak }}
+          className="pointer-events-none absolute inset-0 flex items-center"
+        >
+          <div className="wrap w-full">
+            <h2 className="max-w-[16ch] font-display text-h1 leading-[1.05] font-semibold tracking-[-0.03em] text-t1">
+              Kimlerle çalışıyoruz
+            </h2>
+          </div>
+        </motion.div>
+
         <motion.div style={{ opacity: icerikOpak }} className="wrap w-full">
           <div className="grid12 items-center gap-y-12">
             {/* ok + aşama metni */}
