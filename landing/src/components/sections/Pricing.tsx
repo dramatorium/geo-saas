@@ -1,118 +1,127 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
 import { Button } from "@/components/ui/Button";
-import { Check } from "@/components/ui/Icons";
 import { useHoverLift } from "@/lib/motion";
 
 /**
- * FİYATLANDIRMA — beş paket + aylık/yıllık anahtarı.
+ * FİYATLANDIRMA — beş eşit kart + aylık/yıllık anahtarı.
  *
- * ⚠️⚠️ RAKAMLAR ŞU AN `config/plans.js` İLE EŞLEŞMİYOR VE BU BİLİNÇLİ BİR ARA
- *    DURUM. Katalogda hâlâ eski iki paket var (`plan-pro` ₺2.990 ·
- *    `plan-agency` ₺9.990); yeni beşli merdiven (ücretsiz · 7.500 · 10.000 ·
- *    15.000 · teklif) kullanıcının verdiği ürün kararı ve backend'i ayrı bir
- *    turda taşınacak: Prisma `enum Plan` migration + `PLAN_LIMITS` + checkout
- *    paket kimlikleri + `test/billing-*`.
+ * ⚠️ DÜZEN NOTION REFERANSINDAN, kullanıcı o ekran görüntüsünü verdi
+ *    ("layoutu sevmedim, layout şunun gibi olsun"). Alınan altı şey:
+ *      1 Ücretsiz AYRI ŞERİT DEĞİL, diğerleriyle EŞİT kart.
+ *      2 Kartın tepesinde ikon (burada kil kütle merdiveni).
+ *      3 "X'teki her şey +" listenin İÇİNDE madde değil, ÜSTÜNDE kalın başlık.
+ *      4 Tik yerine sade nokta — tik, her satırı eşit ağırlıkta gösterip
+ *        kademeler arasındaki farkı okunmaz kılıyordu.
+ *      5 Popüler rozeti kartın üstünde yüzmüyor, ADIN YANINDA.
+ *      6 Popüler kartın butonu DOLU, diğerleri çerçeveli.
+ *    ⚠️ "İÇERİR" etiketi KALDIRILDI: işini artık "X'teki her şey +" başlığı
+ *       yapıyor, ikisi birlikte gereksiz tekrar.
+ *
+ * ⚠️⚠️ RAKAMLAR `config/plans.js` İLE EŞLEŞMİYOR VE BU BİLİNÇLİ ARA DURUM.
+ *    Katalogda hâlâ eski iki paket var (`plan-pro` ₺2.990 · `plan-agency`
+ *    ₺9.990); yeni merdiven backend'e ayrı bir turda taşınacak: Prisma
+ *    `enum Plan` migration + `PLAN_LIMITS` + checkout paket kimlikleri.
  *    ⚠️ BU YÜZDEN ÜCRETLİ KADEMELERİN CTA'SI `/register` DEĞİL `#iletisim`.
  *       Self-servis checkout'a bağlarsak müşteri ₺7.500 görüp katalogdaki
  *       ₺2.990'ı öder ya da eşleşen paket olmadığı için hiç ödeyemez.
- *       Backend taşınana kadar bu bağlantıları değiştirme.
  *    ⚠️ `test/landing-pricing.test.js` bu dosyayı DENETLEMİYOR — o test eski
- *       `public/index.html`i okuyor. Yani buradaki drift'i yakalayan bir
- *       bekçi YOK. Backend taşındığında testi bu dosyaya da bağla.
+ *       `public/index.html`i okuyor. Buradaki drift'i yakalayan bekçi YOK.
  *    Tarihçe: 07-26'da landing ₺4.999 ilan ederken katalog ₺2.990'dı ve
  *    "500 tarama/ay" yazarken gerçek limit 30'du (16 kat). Aynı tuzak.
  *
- * ⚠️ TASARIM KARARI — BU BÖLÜM SABİTLENMİYOR (sticky/pin YOK), bilerek.
- *    Sayfanın üç bölümü pinli; fiyat ise bir KARAR yüzeyi: kullanıcı ileri
- *    geri bakıp karşılaştırmak ister. Pin, karşılaştırmayı kaydırma sırasına
- *    hapseder. Hareket burada gösteri değil okuma sırası kuruyor: kartlar
- *    sırayla beliriyor, anahtar ve fiyatlar yumuşak geçiyor.
- *    ⚠️ 3B obje de EKLENMEDİ: bir önceki bölüm (Bağlantılar) zaten 3B dizilim;
- *       fiyatın yanında ikinci bir 3B sahne sayılarla yarışır. Premium hissi
- *       burada tipografi, boşluk ve mikro-etkileşim kalitesinden geliyor.
+ * ⚠️ BÖLÜM SABİTLENMİYOR (sticky/pin YOK), bilerek. Fiyat bir KARAR yüzeyi;
+ *    kullanıcı ileri geri bakıp karşılaştırır, pin bunu kaydırma sırasına
+ *    hapseder. Hareket burada gösteri değil okuma sırası kuruyor.
  */
 
 /* ⚠️ YILLIKTA %20 İNDİRİM (12 ay yerine 9,6 ay ödenir). Katalogda yıllık diye
-   bir şey YOK; bu oran benim koyduğum varsayılan. Tek yerden değişir ve
-   backend'e yıllık abonelik eklenirken oradaki fiyatla eşitlenmeli.
+   bir şey YOK; bu oran benim koyduğum varsayılan, tek yerden değişir.
    ⚠️ ORAN NEDEN %20, "iki ay bedava" (×10) DEĞİL: ×10'da aylık karşılıklar
-      6.250 / 8.333 / 12.500 çıkıyordu — ortadaki kırık rakam fiyat sayfasında
-      ucuz duruyor. %20'de üçü de yuvarlak: 6.000 / 8.000 / 12.000.
-      Oranı değiştirirsen üç fiyatın da 12'ye tam bölündüğünü kontrol et. */
+      6.250 / 8.333 / 12.500 çıkıyordu — ortadaki kırık rakam ucuz duruyor.
+      %20'de üçü de yuvarlak: 6.000 / 8.000 / 12.000. */
 const YIL_CARPAN = 9.6;
 
 const TL = (n: number) => "₺" + n.toLocaleString("tr-TR");
 
-/* ⚠️ "TÜM RAKİPLER" HER KADEMEDE — kullanıcı kararı ("3,5,10 rakip değil,
-   tüm rakipler gözükmeli"). Bugün kodda `competitorsPerSite` 0/5/10 ile
-   kapılı; backend taşınırken o kapı kaldırılmalı, yoksa sayfa veremediğimiz
-   bir şey vaat eder. */
+/* ⚠️ "TÜM RAKİPLER" HER KADEMEDE — kullanıcı kararı. Bugün kodda
+   `competitorsPerSite` 0/5/10 ile kapılı; backend taşınırken o kapı
+   kaldırılmalı, yoksa sayfa veremediğimiz bir şey vaat eder. */
 const PAKETLER = [
+  {
+    ad: "Ücretsiz",
+    ayl: 0,
+    ikon: "/img/plan-1.webp",
+    /* ⚠️ Ücretsizin CTA'sı `/register` — o akış GERÇEKTEN çalışıyor (FREE
+       planı katalogda var). Ücretli kademelerinki çalışmıyor, onlar görüşmeye
+       gidiyor; gerekçe dosya başında. */
+    cta: { et: "Ücretsiz başla", href: "/register" },
+    devam: null,
+    ozet: ["6 AI motorunda ölçüm", "Görünürlük skoru", "Tüm rakipler", "Tek seferlik tarama"],
+    yok: "Yapısal sinyal deploy yok",
+  },
   {
     ad: "SEO",
     ayl: 7500,
-    tag: "Genel SEO işi. Önce arama tarafını düzeltiyoruz.",
-    ozet: ["Genel SEO çalışması", "6 AI motorunda ölçüm", "Tüm rakipler", "Haftalık otomatik tarama"],
-    /* ⚠️ DEPLOY YOK — kullanıcı açıkça belirtti. Bu kademe insan işi;
-       yapısal sinyal deploy'u (injector) GEO tarafı ve üst kademelerde. */
-    deploy: false,
+    ikon: "/img/plan-2.webp",
+    cta: { et: "Görüşme al", href: "#iletisim" },
+    devam: "Ücretsiz'deki her şey",
+    ozet: ["Genel SEO çalışması", "Haftalık otomatik tarama", "Tüm rakipler"],
+    /* ⚠️ DEPLOY YOK — kullanıcı açıkça belirtti. Bu kademe insan işi; yapısal
+       sinyal deploy'u (injector) GEO tarafı ve üst kademelerde.
+       ⚠️ NE OLMADIĞINI DA YAZ: yazmazsak ₺2.500'luk farkın nedeni anlaşılmıyor. */
+    yok: "Yapısal sinyal deploy yok",
   },
   {
     ad: "GEO + SEO",
     ayl: 10000,
-    tag: "SEO'nun üstüne yapısal sinyal: motorlar seni anlayıp alıntılasın.",
+    ikon: "/img/plan-3.webp",
+    cta: { et: "Görüşme al", href: "#iletisim" },
+    devam: "SEO'daki her şey",
+    populer: true,
     ozet: [
-      "SEO paketindeki her şey",
       "Yapısal sinyal deploy (schema · llms.txt)",
       "Before/after kanıt",
-      "Tüm rakipler",
+      "AI motorlarında alıntılanma",
     ],
-    deploy: true,
-    populer: true,
+    yok: null,
   },
   {
     ad: "GEO + SEO üst",
     ayl: 15000,
-    tag: "Daha geniş kapsam, daha sık ölçüm, öncelikli sıra.",
-    ozet: [
-      "GEO + SEO'daki her şey",
-      "Daha geniş içerik kapsamı",
-      "Günlük tarama",
-      "Öncelikli destek",
-    ],
-    deploy: true,
+    ikon: "/img/plan-4.webp",
+    cta: { et: "Görüşme al", href: "#iletisim" },
+    devam: "GEO + SEO'daki her şey",
+    ozet: ["Daha geniş içerik kapsamı", "Günlük tarama", "Öncelikli destek"],
+    yok: null,
   },
   {
     ad: "Ajans",
     ayl: null,
-    tag: "Müşteri sayısına göre. Raporu kendi adınla sun.",
-    ozet: [
-      "Çok kiracılı panel",
-      "Ekip & roller",
-      "White-label rapor",
-      "Müşteri sayısına göre kapsam",
-    ],
-    deploy: true,
+    ikon: "/img/plan-5.webp",
+    cta: { et: "Teklif al", href: "#iletisim" },
+    devam: "GEO + SEO üst'teki her şey",
+    ozet: ["Çok kiracılı panel", "Ekip & roller", "White-label rapor", "Müşteri sayısına göre kapsam"],
+    yok: null,
   },
 ];
 
 function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
   const reduce = useReducedMotion();
-  if (ayl === null) {
-    return (
-      <span className="font-display text-[clamp(1.9rem,2.6vw,2.4rem)] leading-none font-bold tracking-tight">
-        Teklif
-      </span>
-    );
-  }
+  const buyuk =
+    "font-display text-[clamp(1.6rem,2.1vw,2rem)] leading-none font-bold tracking-tight";
+
+  if (ayl === null) return <span className={buyuk}>Teklif</span>;
+  if (ayl === 0) return <span className={buyuk}>₺0</span>;
+
   const gosterilen = yillik ? Math.round((ayl * YIL_CARPAN) / 12) : ayl;
   return (
-    /* ⚠️ Fiyat DEĞİŞİRKEN yerinde kalmalı: `mode="popLayout"` olmadan eski ve
-       yeni rakam bir kare üst üste binip kartı zıplatıyor. */
+    /* ⚠️ `mode="popLayout"` olmadan eski ve yeni rakam bir kare üst üste binip
+       kartı zıplatıyor. */
     <AnimatePresence mode="popLayout" initial={false}>
       <motion.span
         key={gosterilen}
@@ -120,7 +129,7 @@ function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
         animate={{ opacity: 1, y: 0 }}
         exit={reduce ? undefined : { opacity: 0, y: -10 }}
         transition={reduce ? { duration: 0 } : { duration: 0.24, ease: [0.22, 0.61, 0.36, 1] }}
-        className="inline-block font-display text-[clamp(1.9rem,2.6vw,2.4rem)] leading-none font-bold tracking-tight tabular-nums"
+        className={`inline-block tabular-nums ${buyuk}`}
       >
         {TL(gosterilen)}
       </motion.span>
@@ -144,8 +153,11 @@ export function Pricing() {
         </Reveal>
 
         {/* ——— AYLIK / YILLIK ———
-            ⚠️ Anahtar `layoutId` ile kayan bir hap: iki ayrı arka plan yerine
-               TEK bir öğe taşınıyor, o yüzden geçiş kesintisiz. */}
+            ⚠️ İndirim ORANI ANAHTARIN İÇİNDE (referanstaki "save 20%" gibi):
+               ayrı bir satıra yazılınca kimse okumuyor, seçeneğin üstünde
+               yazınca kararın parçası oluyor.
+            ⚠️ Kayan hap `layoutId` ile TEK öğe; iki ayrı arka plan yerine
+               taşınan tek şey olduğu için geçiş kesintisiz. */}
         <Reveal className="mt-9 flex justify-center">
           <div
             role="group"
@@ -153,9 +165,9 @@ export function Pricing() {
             className="inline-flex rounded-full border border-line bg-panel p-1"
           >
             {[
-              { et: "Aylık", v: false },
-              { et: "Yıllık", v: true },
-            ].map(({ et, v }) => (
+              { et: "Aylık öde", v: false, ek: null },
+              { et: "Yıllık öde", v: true, ek: "%20 indirim" },
+            ].map(({ et, v, ek }) => (
               <button
                 key={et}
                 type="button"
@@ -168,96 +180,129 @@ export function Pricing() {
                 {yillik === v && (
                   <motion.span
                     layoutId="fiyat-donem"
-                    transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 32 }}
+                    transition={
+                      reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 32 }
+                    }
                     className="absolute inset-0 -z-10 rounded-full bg-white"
                   />
                 )}
                 {et}
+                {ek && (
+                  <span className={yillik === v ? "ml-1.5 text-ac-fill" : "ml-1.5 text-ac"}>
+                    {ek}
+                  </span>
+                )}
               </button>
             ))}
           </div>
         </Reveal>
         <Reveal className="mt-3 text-center">
-          <p className="text-sm text-t3">
-            Yıllıkta <span className="font-semibold text-t2">%20 indirim</span> · fiyatlar KDV hariç
-          </p>
+          <p className="text-sm text-t3">Fiyatlar KDV hariç</p>
         </Reveal>
 
-        {/* ——— ÖNCE ÖLÇ: ÜCRETSİZ ———
-            ⚠️ Ücretsiz, ücretli kartların EŞİTİ olarak dizilmiyor; kullanıcı
-               "ücretsiz olan sadece ölçmek için" dedi. Beşinci bir sütun
-               yapmak hem gridi 4'ten 5'e çıkarıp daraltıyor hem de ücretsizi
-               satın alınacak bir paket gibi gösteriyordu. Şerit doğru yer. */}
-        <Reveal className="mt-10">
-          <div className="flex flex-col items-start gap-4 rounded-[var(--radius-card)] border border-line bg-panel px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="lab">Önce ölç</p>
-              <p className="mt-2 text-lead">
-                <span className="font-semibold text-t1">Ücretsiz</span> — 6 AI motorunda tek
-                taramayla skorunu ve tüm rakiplerini gör. Deploy yok.
-              </p>
-            </div>
-            <Button href="/register" variant="secondary" size="md" className="shrink-0">
-              Ücretsiz başla
-            </Button>
-          </div>
-        </Reveal>
-
-        {/* ——— DÖRT PAKET ——— */}
-        <Reveal className="grid12 mt-8 items-stretch" stagger={0.08}>
+        {/* ——— BEŞ EŞİT KART ———
+            ⚠️ 5 sütun yalnız xl'de; altında 2'ye, mobilde 1'e düşüyor.
+               1512px'te sütun ~240px — referanstaki Notion kartlarıyla aynı
+               bant. Daha dar bir kırılımda 5'te ısrar edersen fiyat taşıyor. */}
+        <Reveal
+          className="mt-10 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-5"
+          stagger={0.07}
+        >
           {PAKETLER.map((p) => (
-            <RevealItem key={p.ad} className="col-span-full sm:col-span-3">
+            <RevealItem key={p.ad}>
               <motion.div
                 {...lift}
-                className={`relative flex h-full flex-col rounded-[var(--radius-card)] bg-panel p-6 ${
+                className={`flex h-full flex-col rounded-[var(--radius-card)] bg-panel p-5 ${
                   p.populer ? "border-2 border-ac-fill" : "border border-line"
                 }`}
               >
-                {p.populer && (
-                  <span className="absolute -top-3 left-6 rounded-full bg-ac-fill px-3 py-1 font-mono text-[0.7rem] font-bold tracking-[0.1em] text-white uppercase">
-                    Popüler
-                  </span>
-                )}
-                <h3 className="text-h4">{p.ad}</h3>
+                {/* ikon — kil kütle merdiveni: kademe büyüdükçe kütle artıyor */}
+                <Image
+                  src={p.ikon}
+                  alt=""
+                  aria-hidden
+                  width={512}
+                  height={512}
+                  className="size-14 shrink-0 object-contain"
+                  sizes="56px"
+                />
 
-                <p className="mt-4 flex items-baseline gap-1.5">
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <h3 className="text-h4">{p.ad}</h3>
+                  {p.populer && (
+                    <span className="rounded-full bg-ac-fill px-2 py-0.5 font-mono text-[0.62rem] font-bold tracking-[0.08em] text-white uppercase">
+                      Popüler
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-3 flex items-baseline gap-1">
                   <Fiyat ayl={p.ayl} yillik={yillik} />
-                  {p.ayl !== null && <span className="text-sm text-t2">/ay</span>}
+                  {p.ayl !== null && p.ayl > 0 && <span className="text-xs text-t2">/ay</span>}
                 </p>
-                {/* ⚠️ Yıllıkta AYLIK KARŞILIĞI gösteriliyor, yıllık toplam değil:
-                    kademeler arası karşılaştırma aynı birimde kalsın diye.
-                    Toplam hemen altında, küçük punto — saklamıyoruz. */}
-                <p className="mt-2 min-h-[1.25rem] text-xs text-t3">
+                <p className="mt-1.5 min-h-[1.1rem] text-xs text-t3">
                   {p.ayl === null
                     ? "Kapsama göre"
-                    : yillik
-                      ? `Yıllık ${TL(p.ayl * YIL_CARPAN)} tek seferde`
-                      : "Aylık faturalandırılır"}
+                    : p.ayl === 0
+                      ? "Kredi kartı gerekmez"
+                      : yillik
+                        ? `Yıllık ${TL(p.ayl * YIL_CARPAN)}`
+                        : "Aylık faturalandırılır"}
                 </p>
 
-                <p className="mt-4 min-h-[3.5rem] text-[0.95rem] leading-relaxed text-t2">{p.tag}</p>
-
-                <Button href="#iletisim" variant={p.populer ? "primary" : "secondary"} size="lg" className="mt-5 w-full">
-                  {p.ayl === null ? "Teklif al" : "Görüşme al"}
+                {/* ⚠️ POPÜLER BUTON YEREL OLARAK GEÇERSİZ KILINIYOR, `variant` ile
+                    DEĞİL. Button.tsx'te `primary` ile `secondary` BİREBİR AYNI
+                    stili taşıyor (ikisi de beyaz gradyan) — yani variant
+                    vermek hiçbir şey değiştirmiyordu ve popüler kart
+                    diğerlerinden ayrışmıyordu. Paylaşılan bileşeni
+                    değiştirmek sayfadaki her butonu etkilerdi; burada yalnız
+                    bu buton terrakotaya boyanıyor (rozet ve kart çerçevesiyle
+                    aynı renk).
+                    ⚠️ `!` ŞART. Önce önemsiz yazıldı ve BUTON BOMBOŞ ÇIKTI:
+                       `bg-white` ile `bg-ac-fill` aynı türde yardımcı, kazananı
+                       sınıf dizisindeki sıra değil üretilen CSS'teki sıra
+                       belirliyor — beyaz zemin kaldı, üstüne beyaz metin
+                       geldi, yazı görünmez oldu. `!bg-none` da şart, yoksa
+                       variant'ın gradyanı düz rengin üstünü örtüyor. */}
+                <Button
+                  href={p.cta.href}
+                  size="md"
+                  className={
+                    p.populer
+                      ? "mt-5 w-full !bg-ac-fill !bg-none !text-white !shadow-none hover:!bg-ac"
+                      : "mt-5 w-full"
+                  }
+                >
+                  {p.cta.et}
                 </Button>
 
-                <p className="lab mt-7">İçerir</p>
-                <ul className="mt-4 flex flex-1 flex-col gap-3">
+                {/* ⚠️ Bu satır referansın kilit parçası: kademeler ARASINDAKİ
+                    farkı okutuyor. Olmadan her kart sıfırdan bir liste gibi
+                    okunuyor ve müşteri neyin eklendiğini çıkaramıyor. */}
+                {/* ⚠️ EK ŞABLONLA ÜRETİLMİYOR, pakete yazılı. `${ad}'daki` diye
+                    üretilince Türkçe ünlü/ünsüz uyumu bozuluyordu:
+                    "Ücretsiz'daki" (doğrusu 'deki) ve "üst'daki" (doğrusu
+                    'teki). Yeni paket eklerken eki elle doğru yaz. */}
+                <p className="mt-6 text-[0.9rem] font-semibold text-t1">
+                  {p.devam ? `${p.devam} +` : "Şunları içerir"}
+                </p>
+                <ul className="mt-3 flex flex-1 flex-col gap-2">
                   {p.ozet.map((f) => (
-                    <li key={f} className="flex items-start gap-2.5">
-                      <Check className="mt-1 size-4 shrink-0 text-ac" />
-                      <span className="text-[0.95rem]">{f}</span>
+                    <li
+                      key={f}
+                      className="flex items-start gap-2 text-[0.9rem] leading-relaxed text-t2"
+                    >
+                      <span className="mt-[0.55em] size-1 shrink-0 rounded-full bg-t3" aria-hidden />
+                      <span>{f}</span>
                     </li>
                   ))}
-                  {!p.deploy && (
-                    /* ⚠️ NE OLMADIĞINI DA YAZ. SEO kademesinde deploy yok ve bunu
-                       söylememek, ₺10.000'lik farkın neden var olduğunu
-                       anlaşılmaz kılıyor. Dürüstlük burada satış aracı. */
-                    <li className="flex items-start gap-2.5 text-t3">
-                      <span className="mt-1 grid size-4 shrink-0 place-items-center" aria-hidden>
-                        —
-                      </span>
-                      <span className="text-[0.95rem]">Yapısal sinyal deploy yok</span>
+                  {p.yok && (
+                    <li className="flex items-start gap-2 text-[0.9rem] leading-relaxed text-t3">
+                      <span
+                        className="mt-[0.55em] size-1 shrink-0 rounded-full bg-t3/50"
+                        aria-hidden
+                      />
+                      <span>{p.yok}</span>
                     </li>
                   )}
                 </ul>
