@@ -12,12 +12,20 @@ import { useScrubSpring } from "@/lib/motion";
  * ok; 0-25 marka ve büyüme ekipleri (küçük işletme görseli), 25-60 içerik
  * ajansları (biraz daha büyük işletme), 60-100 kurucular ve KOBİ (gökdelen)."
  *
+ * ⚠️ BU BÖLÜM ODAK'IN ÜSTÜNE BİNMİYOR — `-mt-[100svh]` BİLEREK YOK, GERİ EKLEME.
+ *    Bir ara vardı; kullanıcı "kurttan sonraki şey onun üzerine gelmesin,
+ *    şöyle bölünüyor" dedi. (Kesimin asıl sebebi Odak'ın dip maskesindeki bir
+ *    hesap hatasıydı, notu orada; ama bindirmenin kendisi de istenmiyordu.)
+ *    Artık sıradan bir bölüm gibi ARKADAN geliyor: Odak yukarı kayıp çıkıyor,
+ *    bu giriyor.
+ *
  * ⚠️ KARANLIK → AYDINLIK GEÇİŞİ: panel sayfa renginde (#1b1b1e) GELİYOR, ekranı
- *    tamamen kapladıktan SONRA kreme açılıyor. Doğrudan krem zeminle bindirseydi
- *    üst kenarında sert bir yatay çizgi doğardı — aynı hata terrakota bölümünde
- *    dört kez yapıldı ve dördü de reddedildi (notlar Statement.tsx'te).
- *    Bindirme kenarı görünürken iki taraf da sayfa rengi; bloom pin başladıktan
- *    sonra oluyor, yani kenar hiçbir zaman iki farklı rengi ayırmıyor.
+ *    tamamen kapladıktan SONRA kreme açılıyor. Doğrudan krem zeminle gelseydi
+ *    Odak ile arasındaki ek yerinde sert bir yatay çizgi doğardı — aynı hata
+ *    terrakota bölümünde dört kez yapıldı ve dördü de reddedildi (notlar
+ *    Statement.tsx'te). Ek yeri görünürken iki taraf da #1b1b1e; bloom pin
+ *    başladıktan sonra oluyor, yani ek yeri hiçbir zaman iki farklı rengi
+ *    ayırmıyor. Bindirme kalktı diye bu sırayı bozma.
  *
  * ⚠️ RENKLER BURADA YEREL, token DEĞİL. globals.css'teki --color-t1/t2/t3 KOYU
  *    zemin için ayarlı; krem üstünde hepsi AA altında kalıyor. Bu bölüm sayfanın
@@ -276,7 +284,7 @@ export function Buyume() {
   return (
     <section
       ref={kap}
-      className="relative z-30 h-[250svh] lg:-mt-[100svh] lg:h-[400svh]"
+      className="relative z-30 h-[250svh] lg:h-[400svh]"
       aria-label="Kimlerle çalışıyoruz"
       id="kimler"
     >

@@ -216,25 +216,30 @@ export function Odak() {
     return () => window.removeEventListener("resize", olc);
   }, []);
 
-  /* Sabitlenmenin tamamı: kap 300svh, sahne 100svh → pist 200svh. */
+  /* Sabitlenmenin tamamı: kap 350svh, sahne 100svh → pist 250svh. */
   const { scrollYProgress: ham } = useScroll({
     target: kap,
     offset: ["start start", "end end"],
   });
-  /* ⚠️ SAHNE, BİNDİRME BAŞLAMADAN ÖNCE BİTİYOR. Kullanıcı: "kurtlu yeri yarıda
-     kesiyor, kurt animasyonu bitmeye yakın gelmeli, kafasını salladıktan sonra".
-     Sebep ölçülebilir: bindiren bölüm `-mt-[100svh]` ile geliyor, yani kenarı
-     ekranın altından girmeye SABİTLENMENİN BİTİMİNDEN BİR EKRAN ÖNCE başlıyor.
-     Kap 300svh iken pist 1800px, bindirme ham ilerleme 0,5'te başlıyordu —
-     kurt tam yarısında kesiliyordu.
-     Çözüm: içerik ilerlemesini `bindirmeBasi` oranına sıkıştır; sahne orada
-     1'e ulaşıp bekliyor, bindirme o beklerken geliyor.
-     ⚠️ Kap 300svh → 400svh, bu sıkıştırmanın BEDELİ. 300'de kalsaydı metin ve
-        kurt 1800px yerine 900px'e sığar, okuma iki kat hızlanırdı. Şimdi
-        pist 2700px, içerik yine ~1800px sürüyor — tempo korunuyor.
-     ⚠️ Aynı desen PanelProof.tsx'te de var; birini değiştirirsen diğerine bak. */
-  const bindirmeBasi = pist > 0 && vh > 0 ? Math.max(0.2, (pist - vh) / pist) : 0.667;
-  const ilerleme = useTransform(ham, (v) => Math.min(1, v / bindirmeBasi));
+  /* ⚠️ SAHNE, PİSTİN SONUNDAN YARIM EKRAN ÖNCE BİTİYOR — SOLUK İÇİN, bindirme
+     için DEĞİL. Kurt kafasını salladıktan sonra sahne yarım ekran boyunca
+     olduğu gibi duruyor, sonra bölüm normal şekilde yukarı kayıp gidiyor.
+     Sıfırlarsan son kare tam ekrandan çıkarken düşüyor, "bitmeden gitti" gibi
+     okunuyor.
+     ⚠️ ESKİDEN BU ORAN BAŞKA BİR İŞ YAPIYORDU: Büyüme `-mt-[100svh]` ile
+        buranın üstüne biniyordu ve sahnenin, kenar ekrana girmeden bitmesi
+        gerekiyordu (oran `(pist - vh) / pist`). BİNDİRME KALDIRILDI —
+        kullanıcı: "diğer kısım bu kısmın üzerine binmesin". Büyüme artık
+        sıradan bir bölüm gibi ARKADAN GELİYOR; iki taraf da #1b1b1e olduğu
+        için ek yeri görünmüyor.
+     ⚠️ Kap 400svh → 350svh: sıkıştırma hafiflediği için pist kısaldı ama
+        içeriğin süresi AYNI kaldı. Ölçü — eski: 2700 × 0,667 = 1800px,
+        yeni: 2250 × 0,8 = 1800px. Kap'a dokunursan bu çarpımı koru, yoksa
+        metnin okuma temposu değişir.
+     ⚠️ PanelProof.tsx'teki `bindirmeBasi` DURUYOR ve DOĞRU: Odak hâlâ onun
+        üstüne biniyor. Oradaki deseni buradan kopyalayıp silme. */
+  const bitis = pist > 0 && vh > 0 ? Math.max(0.5, (pist - vh * 0.5) / pist) : 0.8;
+  const ilerleme = useTransform(ham, (v) => Math.min(1, v / bitis));
 
   const p = useScrubSpring(
     ilerleme,
@@ -274,8 +279,8 @@ export function Odak() {
     basladi.current = performance.now();
     v.currentTime = t;
   };
-  /* ⚠️ Kurt HAM değil SIKIŞTIRILMIŞ ilerlemeyi izliyor — bindirme başlamadan
-     animasyonun bitmesi gereken şey tam olarak bu. */
+  /* ⚠️ Kurt HAM değil SIKIŞTIRILMIŞ ilerlemeyi izliyor — bölüm ekrandan
+     çıkmaya başlamadan animasyonun bitmesini sağlayan şey tam olarak bu. */
   /* ⚠️ YÜKLENDİĞİNDE İLK KAREYİ SÜR. Sayfa bu bölümün ortasında yenilenince
      video 0. karede DONUYORDU: `ilerleme` değişmediği için tek bir seek bile
      doğmuyor, kurt en baştaki pozunda kalıyordu (ölçüldü — 3px kaydırınca
@@ -300,18 +305,21 @@ export function Odak() {
     uygula();
   });
 
-  /* ⚠️ DİP ERİMESİ — BÜYÜME BÖLÜMÜ BUNUN ÜSTÜNE BİNİYOR. Bu yorumda bir ara
-     "üstüne binen bir şey YOK" yazıyordu ve YANLIŞTI: Buyume `-mt-[100svh]` ile
-     tam buraya oturuyor. Maskesiz hâlde gelen panelin kenarı 900px boyunca
-     kurdu ve metni yatay olarak KESİYORDU — kesim çizgisinde 110-130 RGB
-     basamak ölçüldü.
-     Kenar = ekran yüksekliği × (1 − ham): bindiren bölüm bu kabın dibinden bir
-     ekran önce başlıyor. HAM ilerleme kullanılıyor; sıkıştırılmış `ilerleme`ye
-     bağlanırsa maske kenardan kopar. */
-  const dipMaske = useTransform(ham, (v) => {
-    const kenar = Math.max(0, (vh || 900) * (1 - v));
-    return `linear-gradient(to bottom, #000 ${Math.max(0, kenar - 140)}px, transparent ${kenar}px)`;
-  });
+  /* ⚠️⚠️ DİP ERİMESİ KALDIRILDI — KURDU KESEN ŞEY OYDU, GERİ EKLEME.
+     Bindiren panelin kenarını yumuşatmak için konmuştu ve şöyle yazılmıştı:
+         kenar = vh × (1 − ham)
+     Bu YANLIŞ. Bindiren bölümün kenarı ekranın neresinde olur? Bölüm bu kabın
+     DİBİNDEN bir ekran önce başlıyor, yani kenar = `pist × (1 − ham)` —
+     PanelProof.tsx'te doğrusu zaten böyle yazılı. `vh` yazılınca maske,
+     gerçek kenardan pist/vh = 3 KAT HIZLI tırmanıyordu.
+     ÖLÇÜLDÜ (1512×900): sayfa tepesindeyken bile maske 760px'te kesiyordu;
+     ilerleme %58'de kesim 380px'e çıkıyor, kurdun gövdesi yok oluyor, altta
+     boş ekran kalıyordu. Panel o sırada 1134px'te, yani HENÜZ EKRANDA DEĞİL.
+     Kullanıcı bunu "şöyle bölünüyor" diye iki ekran görüntüsüyle bildirdi ve
+     "panel değil bu kısım" diye doğru teşhisi koydu.
+     Bindirme kaldırıldığı için yumuşatılacak kenar da kalmadı: bu bölüm artık
+     kendi başına yukarı kayıp gidiyor, maskesiz. Bir gün bindirmeyi geri
+     getirirsen maskeyi `pist` ile yaz, `vh` ile DEĞİL. */
 
   const masaustu = genis >= 1024;
   const kurtKaynak = genis * (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1) >= 2200
@@ -321,13 +329,15 @@ export function Odak() {
   return (
     <section
       ref={kap}
-      className="relative z-20 h-[250svh] lg:-mt-[100svh] lg:h-[400svh]"
+      className="relative z-20 h-[250svh] lg:-mt-[100svh] lg:h-[350svh]"
       aria-label="Arama ile AI cevabı arasındaki fark"
     >
-      <motion.div
-        style={{ maskImage: dipMaske, WebkitMaskImage: dipMaske }}
-        className="sticky top-0 flex h-[100svh] items-center overflow-hidden bg-bg"
-      >
+      {/* ⚠️ `bg-bg` OPAK KALMALI: bu bölüm PanelProof'un çıkış ekranının üstüne
+          biniyor (kendi `-mt-[100svh]`i), saydam olursa alttaki sahne okunur.
+          ⚠️ `position: sticky` kendi yığın bağlamını kuruyor; kurdun
+             `mix-blend-lighten`i tam da bu kabın zeminiyle karışıyor. Buradaki
+             `bg-bg`yi bir üst kaba taşırsan kurdun siyah kutusu geri gelir. */}
+      <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden bg-bg">
         {/* ——— KURT ———
             ⚠️ aria-hidden: dekoratif. Metin bağımsız okunuyor. */}
         {masaustu && !reduce && (
@@ -394,7 +404,7 @@ export function Odak() {
           Arama sonucu bir liste verir; AI tek bir cevap verir. Markan o cevapta yoksa
           görünmüyorsun. Altı motor, altı ayrı cevap.
         </p>
-      </motion.div>
+      </div>
     </section>
   );
 }
