@@ -75,8 +75,17 @@ export function Nav() {
           >
             Giriş yap
           </a>
-          <Button href="#iletisim" arrow size="sm" className="hidden sm:inline-flex">
-            Görüşme al
+          {/* ⚠️ "Görüşme al" İDİ ve `#iletisim`e gidiyordu — kullanıcı "ücretsiz
+              başla olsun" dedi. Etiketle birlikte HEDEF de değişti: "başla"
+              diyen bir buton satış formuna değil, hero'daki ücretsiz tarama
+              alanına (`#scan-url`) gitmeli. Yalnız etiketi değiştirseydik
+              buton ücretsiz self-servis vaat edip iletişim formu açıyordu.
+              ⚠️ Aşağıdaki mobil menü kopyası da AYNI olmak zorunda; birini
+                 değiştirirsen diğerine bak.
+              ⚠️ Pricing'deki "Görüşme al" DURUYOR ve doğru: orası hizmet
+                 paketi, gerçekten görüşmeye gidiyor. */}
+          <Button href="#scan-url" arrow size="sm" className="hidden sm:inline-flex">
+            Ücretsiz başla
           </Button>
 
           <motion.button
@@ -116,8 +125,9 @@ export function Nav() {
                   {l.label}
                 </a>
               ))}
-              <Button href="#iletisim" arrow className="mt-2 w-full" onClick={() => setOpen(false)}>
-                Görüşme al
+              {/* ⚠️ Masaüstü butonunun kopyası — etiket ve hedef aynı kalmalı. */}
+              <Button href="#scan-url" arrow className="mt-2 w-full" onClick={() => setOpen(false)}>
+                Ücretsiz başla
               </Button>
             </nav>
           </motion.div>
