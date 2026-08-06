@@ -193,11 +193,13 @@ export function Odak() {
   const [metinBoy, setMetinBoy] = useState(0);
   const [satirBoy, setSatirBoy] = useState(40);
   const [genis, setGenis] = useState(0);
+  const [pist, setPist] = useState(0);
 
   useEffect(() => {
     const olc = () => {
       setVh(window.innerHeight);
       setGenis(window.innerWidth);
+      if (kap.current) setPist(kap.current.offsetHeight - window.innerHeight);
       if (metinRef.current) setMetinBoy(metinRef.current.offsetHeight);
       if (satirlarRef.current)
         setSatirBoy(satirlarRef.current.offsetHeight / CUMLELER.length);
@@ -212,8 +214,23 @@ export function Odak() {
     target: kap,
     offset: ["start start", "end end"],
   });
+  /* ⚠️ SAHNE, BİNDİRME BAŞLAMADAN ÖNCE BİTİYOR. Kullanıcı: "kurtlu yeri yarıda
+     kesiyor, kurt animasyonu bitmeye yakın gelmeli, kafasını salladıktan sonra".
+     Sebep ölçülebilir: bindiren bölüm `-mt-[100svh]` ile geliyor, yani kenarı
+     ekranın altından girmeye SABİTLENMENİN BİTİMİNDEN BİR EKRAN ÖNCE başlıyor.
+     Kap 300svh iken pist 1800px, bindirme ham ilerleme 0,5'te başlıyordu —
+     kurt tam yarısında kesiliyordu.
+     Çözüm: içerik ilerlemesini `bindirmeBasi` oranına sıkıştır; sahne orada
+     1'e ulaşıp bekliyor, bindirme o beklerken geliyor.
+     ⚠️ Kap 300svh → 400svh, bu sıkıştırmanın BEDELİ. 300'de kalsaydı metin ve
+        kurt 1800px yerine 900px'e sığar, okuma iki kat hızlanırdı. Şimdi
+        pist 2700px, içerik yine ~1800px sürüyor — tempo korunuyor.
+     ⚠️ Aynı desen PanelProof.tsx'te de var; birini değiştirirsen diğerine bak. */
+  const bindirmeBasi = pist > 0 && vh > 0 ? Math.max(0.2, (pist - vh) / pist) : 0.667;
+  const ilerleme = useTransform(ham, (v) => Math.min(1, v / bindirmeBasi));
+
   const p = useScrubSpring(
-    ham,
+    ilerleme,
     reduce
       ? { stiffness: 4000, damping: 200, restDelta: 0.0001 }
       : { stiffness: 130, damping: 30, restDelta: 0.0003 },
@@ -250,7 +267,9 @@ export function Odak() {
     basladi.current = performance.now();
     v.currentTime = t;
   };
-  useMotionValueEvent(ham, "change", (v) => {
+  /* ⚠️ Kurt HAM değil SIKIŞTIRILMIŞ ilerlemeyi izliyor — bindirme başlamadan
+     animasyonun bitmesi gereken şey tam olarak bu. */
+  useMotionValueEvent(ilerleme, "change", (v) => {
     const el = video.current;
     if (!el || !el.duration || Number.isNaN(el.duration)) return;
     const kare = Math.round(Math.min(1, Math.max(0, v)) * (el.duration * FPS - 1));
@@ -272,7 +291,7 @@ export function Odak() {
   return (
     <section
       ref={kap}
-      className="relative z-20 lg:-mt-[100svh] lg:h-[300svh]"
+      className="relative z-20 lg:-mt-[100svh] lg:h-[400svh]"
       aria-label="Arama ile AI cevabı arasındaki fark"
     >
       <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden bg-bg">
