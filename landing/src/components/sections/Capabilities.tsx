@@ -223,6 +223,22 @@ function Sahne() {
                 mesgul.current = false;
                 uygula();
               }}
+              /* ⚠️ YAN KENARLAR ERİTİLİYOR — süs değil, DİKİŞ KAPATIYOR.
+                 `object-contain` üst/altta boşluk bıraktığı için orada sayfa
+                 zemini görünüyor ve dikiş yok; SOL/SAĞDA ise videonun gerçek
+                 kenarı sayfaya değiyor. Kaynak kare tam #1b1b1e olduğu hâlde
+                 kodlama sonrası içerisi 2 basamak açık kalıyor (29,28,31 vs
+                 27,27,30) ve bu fark koyu düz zeminde DİKEY BİR BANT olarak
+                 okunuyor — kullanıcı bunu bir kırpıntıyla bildirdi.
+                 Yatay maske o 2 basamağı görünmez hâle getiriyor; objeler
+                 ortada olduğu için %10'luk erime hiçbir şeyi kesmiyor.
+                 ⚠️ Dikey maske EKLEME: gerek yok ve ok/gölge diplerini yer. */
+              style={{
+                maskImage:
+                  "linear-gradient(to right, transparent 0, #000 10%, #000 90%, transparent 100%)",
+                WebkitMaskImage:
+                  "linear-gradient(to right, transparent 0, #000 10%, #000 90%, transparent 100%)",
+              }}
               className="pointer-events-none absolute inset-0 size-full object-contain"
             >
               <source src="/vid/baglanti.webm" type="video/webm" />
