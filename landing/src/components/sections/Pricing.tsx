@@ -1,11 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  animate,
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+} from "motion/react";
 import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
 import { Button } from "@/components/ui/Button";
-import { Check, ChevronDown } from "@/components/ui/Icons";
+import { Check } from "@/components/ui/Icons";
 import { useHoverLift } from "@/lib/motion";
 
 /**
@@ -145,34 +152,56 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
 
 function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
   const reduce = useReducedMotion();
+  const ref = useRef<HTMLSpanElement>(null);
+  /* ⚠️ `once: false` DEĞİL: sayaç her kaydırışta baştan saymamalı, bir kez
+     dolup orada kalmalı. `amount` düşük tutuldu (0,4) çünkü fiyat satırı
+     kartın üst kısmında ve yüksek eşikte kart ekrana girse bile tetiklenmiyor. */
+  const gorunur = useInView(ref, { once: true, amount: 0.4 });
+
+  const sayi = ayl ?? 0;
+  const hedef = yillik ? Math.round((sayi * YIL_CARPAN) / 12) : sayi;
+
+  /* ⚠️⚠️ BAŞLANGIÇ DEĞERİ `reduce`'a BAĞLANAMAZ — `useMotionValue(reduce ?
+     hedef : 0)` yazılmıştı ve bu SUNUCU/İSTEMCİ UYUŞMAZLIĞI üretiyor:
+     `useReducedMotion()` sunucuda her zaman false (matchMedia yok), reduce
+     açık bir istemcide true. Sunucu "₺0" basıp istemci "₺7.500" basınca
+     React hydration hatası veriyor.
+     Doğrusu: her iki tarafta da 0'dan başla, reduce'ta değeri EFFECT'te
+     ata — effect yalnız istemcide çalışıyor. Bedeli tek karelik "₺0". */
+  const mv = useMotionValue(0);
+  /* ⚠️ Sayarken 100'e yuvarlanıyor: ham değer her karede altı basamağı birden
+     değiştirip okunmaz bir titreşim üretiyordu. Beş fiyatın hepsi 100'e tam
+     bölünüyor (7.500 · 10.000 · 15.000 · 6.000 · 8.000 · 12.000), yani sayaç
+     hedefe TAM oturuyor. Fiyat eklerken bunu koru, yoksa son rakam şaşar. */
+  const metin = useTransform(mv, (v) => TL(Math.round(v / 100) * 100));
+
+  useEffect(() => {
+    if (reduce) {
+      mv.set(hedef);
+      return;
+    }
+    if (!gorunur) return;
+    const k = animate(mv, hedef, { duration: 0.75, ease: [0.22, 0.61, 0.36, 1] });
+    return () => k.stop();
+  }, [hedef, gorunur, mv, reduce]);
+
   const buyuk =
     "font-display text-[clamp(1.6rem,2.1vw,2rem)] leading-none font-bold tracking-tight";
 
   if (ayl === null) return <span className={buyuk}>Teklif</span>;
   if (ayl === 0) return <span className={buyuk}>₺0</span>;
 
-  const gosterilen = yillik ? Math.round((ayl * YIL_CARPAN) / 12) : ayl;
+  /* ⚠️ `tabular-nums` ŞART: orantılı rakamlarda sayarken genişlik her karede
+     değişiyor ve fiyatın yanındaki "/ay" sağa sola zıplıyor. */
   return (
-    /* ⚠️ `mode="popLayout"` olmadan eski ve yeni rakam bir kare üst üste binip
-       kartı zıplatıyor. */
-    <AnimatePresence mode="popLayout" initial={false}>
-      <motion.span
-        key={gosterilen}
-        initial={reduce ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={reduce ? undefined : { opacity: 0, y: -10 }}
-        transition={reduce ? { duration: 0 } : { duration: 0.24, ease: [0.22, 0.61, 0.36, 1] }}
-        className={`inline-block tabular-nums ${buyuk}`}
-      >
-        {TL(gosterilen)}
-      </motion.span>
-    </AnimatePresence>
+    <motion.span ref={ref} className={`inline-block tabular-nums ${buyuk}`}>
+      {metin}
+    </motion.span>
   );
 }
 
 export function Pricing() {
   const [yillik, setYillik] = useState(false);
-  const [acik, setAcik] = useState(false);
   const lift = useHoverLift();
   const reduce = useReducedMotion();
 
@@ -360,90 +389,57 @@ export function Pricing() {
         </Reveal>
 
         {/* ——— DETAYLI KARŞILAŞTIRMA ———
-            ⚠️ Varsayılan KAPALI: beş kart zaten kararı verdiriyor, 13 satırlık
-               tablo açıkken bölüm iki katına çıkıyor ve kartların üstündeki
-               odağı dağıtıyor. İsteyen açıyor.
-            ⚠️ Yükseklik animasyonu `height: auto` ile yazılamaz (tarayıcı
-               interpolate etmiyor); Motion'ın `height: "auto"` desteği için
-               `overflow-hidden` ŞART, yoksa açılırken içerik dışarı taşıyor. */}
-        <div className="mt-10 flex justify-center">
-          <button
-            type="button"
-            onClick={() => setAcik((v) => !v)}
-            aria-expanded={acik}
-            aria-controls="fiyat-karsilastirma"
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-panel px-5 py-2.5 text-sm font-semibold text-t1 transition-colors duration-200 hover:bg-raise"
-          >
-            Detaylı karşılaştırma
-            <motion.span
-              animate={{ rotate: acik ? 180 : 0 }}
-              transition={reduce ? { duration: 0 } : { duration: 0.2 }}
-              className="grid"
-              aria-hidden
-            >
-              <ChevronDown className="size-4" />
-            </motion.span>
-          </button>
-        </div>
-
-        <AnimatePresence initial={false}>
-          {acik && (
-            <motion.div
-              id="fiyat-karsilastirma"
-              initial={reduce ? false : { height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={reduce ? undefined : { height: 0, opacity: 0 }}
-              transition={reduce ? { duration: 0 } : { duration: 0.32, ease: [0.22, 0.61, 0.36, 1] }}
-              className="overflow-hidden"
-            >
-              {/* ⚠️ 6 sütunlu tablo mobilde sığmaz; `scroll-x` ile yatay
-                  kaydırılıyor. Sayfanın geri kalanında yatay taşma OLMAMALI,
-                  taşma bu kabın İÇİNDE kalıyor. */}
-              <div className="scroll-x mt-6">
-                <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-line">
-                      <th scope="col" className="py-3 pr-4 font-semibold text-t2">
-                        Özellik
-                      </th>
-                      {SUTUNLAR.map((c) => (
-                        <th
-                          key={c}
-                          scope="col"
-                          className="px-3 py-3 text-center font-semibold whitespace-nowrap text-t1"
-                        >
-                          {c}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {MATRIS.map((r) => (
-                      <tr key={r.ad} className="border-b border-line/60">
-                        <th scope="row" className="py-3 pr-4 font-normal text-t2">
-                          {r.ad}
-                        </th>
-                        {r.d.map((v, i) => (
-                          <td key={SUTUNLAR[i]} className="px-3 py-3 text-center">
-                            {typeof v === "string" ? (
-                              <span className="text-t2">{v}</span>
-                            ) : v ? (
-                              <Check className="mx-auto size-4 text-ac" aria-label="var" />
-                            ) : (
-                              <span className="text-t3" aria-label="yok">
-                                —
-                              </span>
-                            )}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            ⚠️ SÜREKLİ AÇIK, aç-kapa butonu YOK — kullanıcı isteği ("detaylı
+               karşılaştırma sürekli açık kalsın"). Önce varsayılan kapalı bir
+               açılır bölümdü; gerekçesi "13 satır bölümü iki katına çıkarıyor"
+               idi ve o gözlem hâlâ doğru, ama karar kullanıcının.
+               Geri kapatılacaksa `useState` + `AnimatePresence` deseni git
+               geçmişinde duruyor (bu commit'in ebeveyni).
+            ⚠️ Tablo 6 sütun ve mobilde sığmıyor: `scroll-x` ile KENDİ İÇİNDE
+               yatay kaydırılıyor. Sayfanın geri kalanında yatay taşma
+               OLMAMALI; ölçüldü, taşma bu kabın içinde kalıyor. */}
+        <Reveal className="scroll-x mt-12">
+          <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-line">
+                <th scope="col" className="py-3 pr-4 font-semibold text-t2">
+                  Özellik
+                </th>
+                {SUTUNLAR.map((c) => (
+                  <th
+                    key={c}
+                    scope="col"
+                    className="px-3 py-3 text-center font-semibold whitespace-nowrap text-t1"
+                  >
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {MATRIS.map((r) => (
+                <tr key={r.ad} className="border-b border-line/60">
+                  <th scope="row" className="py-3 pr-4 font-normal text-t2">
+                    {r.ad}
+                  </th>
+                  {r.d.map((v, i) => (
+                    <td key={SUTUNLAR[i]} className="px-3 py-3 text-center">
+                      {typeof v === "string" ? (
+                        <span className="text-t2">{v}</span>
+                      ) : v ? (
+                        <Check className="mx-auto size-4 text-ac" aria-label="var" />
+                      ) : (
+                        <span className="text-t3" aria-label="yok">
+                          —
+                        </span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Reveal>
       </div>
     </section>
   );
