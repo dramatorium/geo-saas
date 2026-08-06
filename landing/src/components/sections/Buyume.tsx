@@ -129,19 +129,35 @@ export function Buyume() {
       aria-label="Kimlerle çalışıyoruz"
       id="kimler"
     >
-      {/* ——— TONAL RAMPALAR — ikisi de ŞART, gerekçe dosya başında ——— */}
+      {/* ——— TONAL RAMPALAR — ikisi de ŞART, gerekçe dosya başında ———
+          ⚠️ RAMPA YÜKSEKLİĞİ İLE ALTTAKİ `py` BİRLİKTE OYNAR, tek başına
+             değiştirme: `py` HER ZAMAN rampadan büyük kalmalı. Küçülürse
+             içeriğin tepesi rampanın koyu bölgesine girer ve krem üstüne
+             ayarlı koyu metin okunmaz hâle gelir (#1f1a16 zaten AA'yı krem
+             için geçiyor, koyu zeminde değil). Şu an masaüstünde 32vh rampa
+             karşısında 52vh boşluk, yani 20vh emniyet payı var. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[15vh] lg:h-[18vh]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[20vh] lg:h-[32vh]"
         style={{ background: `linear-gradient(to bottom, ${KOYU}, transparent)` }}
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[15vh] lg:h-[18vh]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[20vh] lg:h-[32vh]"
         style={{ background: `linear-gradient(to top, ${KOYU}, transparent)` }}
       />
 
-      <div className="relative flex min-h-[100svh] flex-col justify-center py-[19vh] lg:py-[21vh]">
+      {/* ⚠️ BOŞLUK BİLEREK BÜYÜK — bu, boşa harcanan yer değil GEÇİŞİN KENDİSİ.
+          Bölüm bir ara tam olarak 929px'ti (≈1,03 ekran) ve kullanıcı "o kadar
+          da kısa olmasın, geçiş olmalı" dedi. Sebebi ölçülebilir: kap ekrandan
+          yalnız 29px uzunken hangi noktada durursan dur ekranda MUTLAKA bir
+          rampa kalıyordu — krem hiçbir zaman tek başına oturmuyor, koyudan
+          kreme geçiş tek karede olup bitmiş gibi okunuyordu.
+          Şimdi kap ≈1,7 ekran: rampa giriyor, ekran tamamen kreme dönüyor,
+          içerik geçiyor, rampa çıkıyor. `py`yi kısarsan o "oturma" anı gider.
+          ⚠️ Yine de eski sabitlenmiş sürümün yarısından kısa (3.600 → ~1.530px)
+             ve içinde kaydırmaya bağlı hiçbir animasyon yok. */}
+      <div className="relative flex min-h-[100svh] flex-col justify-center py-[26vh] lg:py-[62vh]">
         <div className="wrap">
           <motion.div {...gir()}>
             <p
