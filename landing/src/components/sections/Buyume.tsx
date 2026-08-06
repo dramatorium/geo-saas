@@ -245,7 +245,15 @@ export function Buyume() {
      ulaşıp sonra geri kararıyordu (%40 rgb(175,173,169) · %75 rgb(89,88,88) ·
      %95 rgb(39,39,42)). Aynı tuzağa Statement.tsx'te de düşülmüştü, notu
      orada da var: clamp'e güvenme, tutuşu elle yaz. */
-  const zemin = useTransform(ham, [0, 0.12, 1], [KOYU, KREM, KREM]);
+  /* ⚠️ ZEMİN ÖNCE KOYU BEKLİYOR, SONRA AÇILIYOR — dört noktalı.
+     Kullanıcı: "o kısımda biraz daha boşluk yapsana, alt tarafa hızlıca açık
+     renge geçmesin". Önce [0, 0,12] idi: sabitlenme başlar başlamaz krem
+     gelmeye başlıyordu, yani başlığın durduğu koyu ekran bir anda dağılıyordu.
+     Şimdi 0 → 0,10 arası KOYU tutuluyor (pin sonrası +324px, giriş 900px ile
+     birlikte toplam ~1.224px koyu), açılma 0,10 → 0,21 arasında (356px).
+     ⚠️ İlk sayıyı büyütürsen aşağıdaki `ICERIK_BAS`ı da büyüt, yoksa içerik
+        hâlâ açılmakta olan zeminin üstüne biner. */
+  const zemin = useTransform(ham, [0, 0.1, 0.21, 1], [KOYU, KOYU, KREM, KREM]);
   /* İçerik zemin döndükten SONRA giriyor; erken girerse koyu zeminde koyu
      metin bir an okunmaz oluyor.
      ⚠️⚠️ ÜÇ NOKTALI, VE `clamp: true` SENİ KURTARMAZ — bu satır iki noktalı
@@ -260,7 +268,35 @@ export function Buyume() {
      yolda YOK SAYILIYOR.
      Bu, sayfadaki ÜÇÜNCÜ tekrar (Statement.tsx ve bu dosyanın `zemin` satırı).
      Kaydırmaya bağlı HER useTransform'u açık tutuş noktasıyla yaz. */
-  const icerikOpak = useTransform(ham, [0.1, 0.2, 1], [0, 1, 1]);
+  /* ⚠️ İÇERİK, BLOOM'UN KUYRUĞUYLA BİNDİRİLİYOR (0,19 < zeminin 0,21'i).
+     Tam bloom'dan sonraya alınmıştı ve ÖLÇÜLDÜ: %17-23 arasında zemin çoktan
+     kremleşmiş ama içerik henüz 0 — ~194px boyunca bomboş krem ekran. Şimdi
+     içerik zemin son %20'sini alırken girmeye başlıyor, boşluk kapanıyor.
+     ⚠️ Daha da öne çekme: koyu zeminde koyu metin bir an okunmaz oluyor
+        (zaten bu satırın en baştaki gerekçesi buydu). */
+  const icerikOpak = useTransform(ham, [0.19, 0.27, 1], [0, 1, 1]);
+
+  /* ⚠️⚠️ AŞAMA İLERLEMESİ GİRİŞTEN SONRA BAŞLIYOR — bu satır olmadan İLK
+     KİTLE GÖRÜNMÜYOR. ASAMALAR'ın aralıkları 0'dan başlıyor ama pistin ilk
+     çeyreği girişe (koyu bekleme + bloom + içeriğin açılması) gidiyor; ham
+     ilerleme verilirse ilk aşama daha sarmalayıcı opaklaşmadan kendi
+     aralığının sonuna geliyor.
+     ÖLÇÜLDÜ (bu düzeltmeden ÖNCE, aşama başına gerçekten OKUNUR mesafe):
+         310px · 930px · 1018px
+     Yani birinci kitle üçüncünün üçte biri kadar bile duramıyordu; giriş
+     uzatılınca tamamen kaybolacaktı.
+     `icerikP`, girişten sonrasını 0-1'e yeniden yayıyor. Kullanıcının verdiği
+     0-25 / 25-60 / 60-100 oranları AYNEN korunuyor, yalnız pistin geri
+     kalanına oturuyor.
+     ⚠️ Fonksiyonlu dönüşüm bilerek: kare dizisi verilseydi native
+        ViewTimeline yoluna düşme riski vardı, fonksiyon her zaman JS'te
+        çalışıyor.
+     ⚠️ Ok da (çizim + ok başı) BUNU izliyor; `p`ye bağlı bırakılırsa içerik
+        göründüğünde eğri çoktan dörtte bir çizilmiş oluyor. */
+  const ICERIK_BAS = 0.26;
+  const icerikP = useTransform(p, (v) =>
+    Math.min(1, Math.max(0, (v - ICERIK_BAS) / (1 - ICERIK_BAS))),
+  );
 
   /* ——— GİRİŞ BAŞLIĞI — KOYU EKRANDA ———
      Bölüm ekrana KOYU giriyor (yukarıdaki gerekçe: ek yeri görünmesin) ve pin
@@ -269,8 +305,9 @@ export function Buyume() {
      ⚠️ Sabitlenme başlamadan `ham` HEP 0 (offset "start start"), yani başlık
         girişin tamamı boyunca tam opak. Sabit kapta ortalandığı için kap
         yukarı kaydıkça alttan yükselip pin anında tam ekran ortasına oturuyor.
-     ⚠️ BLOOM'DAN HIZLI SÖNMELİ. Zemin 0 → 0,12'de kremleşiyor; başlık
-        0 → 0,03'te gidiyor. Yavaş sönerse AÇIK renkli metin açılmakta olan
+     ⚠️ BLOOM BAŞLARKEN SÖNMÜŞ OLMALI. Zemin 0,10'a kadar KOYU duruyor, orada
+        açılmaya başlıyor; başlık 0,07 → 0,10'da gidiyor, yani devir teslim
+        tam açılmanın başladığı yerde. Yavaş sönerse AÇIK renkli metin açılan
         zeminin üstünde bir an okunmaz kalıyor (krem üstünde --color-t1 AA
         altı — bu dosyanın en üstündeki renk notu).
      ⚠️ Üç noktalı ve açık TUTUŞ'lu: iki nokta yazılırsa native ViewTimeline
@@ -278,31 +315,31 @@ export function Buyume() {
         dosyada aynı tuzağa üç kez düşüldü.
      ⚠️ Gerçek `h2`: bölümün başlığı YOKTU, `h3`ler (aşama başlıkları) h2
         olmadan geliyordu. Sönse de belge planında duruyor, kaldırma. */
-  const girisOpak = useTransform(ham, [0, 0.03, 1], [1, 0, 0]);
+  const girisOpak = useTransform(ham, [0, 0.07, 0.1, 1], [1, 1, 0, 0]);
 
   /* ——— GRAFİK OKU ——— eğri kaydırmayla çiziliyor, ok başı ucu takip ediyor. */
-  const cizim = useTransform(p, [0, 1], [TOPLAM, 0]);
+  const cizim = useTransform(icerikP, [0, 1], [TOPLAM, 0]);
   /* ⚠️ Ok başı x/y/rotate MOTION VALUE olarak veriliyor, `transform` DİZGİSİ
      olarak DEĞİL. Bir ara `style={{ transform: "translate(...) rotate(...)" }}`
      yazıldı ve SESSİZCE ÇALIŞMADI — ölçümde computed transform "none" çıktı,
      ok başı eğrinin başında kalıyordu. Motion SVG dönüşümünü kendi kurucusuyla
      yazıyor; ham dizgi geçmiyor. */
-  const basX = useTransform(p, (v) => ucNokta(v).x);
-  const basY = useTransform(p, (v) => ucNokta(v).y);
-  const basAci = useTransform(p, (v) => ucNokta(v).aci);
-  const basOpak = useTransform(p, [0.02, 0.08], [0, 1], { clamp: true });
+  const basX = useTransform(icerikP, (v) => ucNokta(v).x);
+  const basY = useTransform(icerikP, (v) => ucNokta(v).y);
+  const basAci = useTransform(icerikP, (v) => ucNokta(v).aci);
+  const basOpak = useTransform(icerikP, [0, 0.02, 0.08, 1], [0, 0, 1, 1]);
 
   const [asama, setAsama] = useState(0);
   useEffect(() => {
-    return p.on("change", (v) => {
+    return icerikP.on("change", (v) => {
       setAsama(v < 0.25 ? 0 : v < 0.6 ? 1 : 2);
     });
-  }, [p]);
+  }, [icerikP]);
 
   return (
     <section
       ref={kap}
-      className="relative z-30 h-[250svh] lg:h-[400svh]"
+      className="relative z-30 h-[320svh] lg:h-[460svh]"
       aria-label="Kimlerle çalışıyoruz"
       id="kimler"
     >
@@ -361,7 +398,7 @@ export function Buyume() {
 
               <div className="relative min-h-[16rem] flex-1">
                 {ASAMALAR.map((_, i) => (
-                  <Asama key={i} p={p} i={i} />
+                  <Asama key={i} p={icerikP} i={i} />
                 ))}
               </div>
             </div>
@@ -369,7 +406,7 @@ export function Buyume() {
             {/* binalar */}
             <div className="relative col-span-full h-[clamp(15rem,42vh,26rem)] lg:col-span-6">
               {ASAMALAR.map((_, i) => (
-                <Bina key={i} p={p} i={i} />
+                <Bina key={i} p={icerikP} i={i} />
               ))}
             </div>
           </div>
