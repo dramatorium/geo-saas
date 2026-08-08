@@ -102,14 +102,53 @@ export const metadata: Metadata = {
          koyacaksan önce o iki kaynağı gerçekten eşitle, yoksa sapma geri
          gelir — üstelik bu sefer sessizce, çünkü kimse JSON-LD'ye bakmıyor.
    ⚠️ Zengin sonuçlarda fiyat görünmemesi bilinçli bedel. */
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
+/* ——— SİTE GENELİ YAPISAL VERİ ———
+   ⚠️⚠️ ADRES ASLA GİRMEYECEK. Kayıtlı adres kullanıcının EV adresi; yalnız
+      yasal sayfalarda ve footer'da durur. `Organization`a `address` eklemek
+      onu her sayfaya, oradan da AI cevaplarına ve harita yüzeylerine taşır.
+      Gerekçenin tamamı `lib/kunye.ts`te.
+   ⚠️ Şahıs şirketi: `legalName` YOK, ® / ™ YOK (tescil yok).
+
+   ⚠️ `Organization` 08-09'da EKLENDİ. Öncesinde sitede yalnız
+      `SoftwareApplication` vardı, yani marka bir VARLIK olarak hiç tanımlı
+      değildi — yapay zekâ motorları "Okami kimdir" sorusunu varlık
+      grafiğinden cevaplıyor ve tanım yoksa marka bağlamsız kalıyor.
+   ⚠️ `sameAs` BOŞ BIRAKILDI, UYDURULMADI: doğrulanmış sosyal/dizin profili
+      henüz yok. Sahte profil bağlamak varlık eşleştirmesini bozar. Profil
+      açıldıkça buraya ekle — `sameAs` bu şemanın en değerli alanı. */
+const KURULUS = {
+  "@type": "Organization",
+  "@id": "https://www.okamihub.com/#kurulus",
   name: "Okami",
-  applicationCategory: "BusinessApplication",
-  operatingSystem: "Web",
+  url: "https://www.okamihub.com/",
+  logo: "https://www.okamihub.com/logo.svg",
   inLanguage: "tr-TR",
-};
+} as const;
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    ...KURULUS,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": "https://www.okamihub.com/#site",
+    name: "Okami",
+    url: "https://www.okamihub.com/",
+    inLanguage: "tr-TR",
+    publisher: { "@id": "https://www.okamihub.com/#kurulus" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Okami",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    inLanguage: "tr-TR",
+    publisher: { "@id": "https://www.okamihub.com/#kurulus" },
+  },
+];
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

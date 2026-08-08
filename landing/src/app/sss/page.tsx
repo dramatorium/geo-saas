@@ -55,6 +55,23 @@ const IZ = [
 
 const SITE = "https://www.okamihub.com";
 
+/* ——— YAPISAL VERİ ———
+   ⚠️⚠️ `FAQPage` 08-09'da EKLENDİ ve BU SAYFANIN EN DEĞERLİ PARÇASI.
+      Öncesinde sayfada 35 soru-cevap GÖRSEL olarak vardı ama makine okunur
+      karşılığı yoktu; yalnız `BreadcrumbList` basılıyordu. Yapay zekâ
+      motorları soru-cevap yapısını doğrudan alıntılıyor ve bu şema o
+      eşleşmeyi birebir kolaylaştırıyor.
+      ⚠️ Bunun eksikliği ayrıca TUTARSIZLIKTI: ürünün sattığı şey tam olarak
+         "eksik yapısal sinyalleri üretip yayına almak".
+
+   ⚠️⚠️ CEVAP METNİ `lib/sss.ts`TEN GELİYOR, BURADA YENİDEN YAZILMIYOR.
+      Şemadaki cevap ile ekranda görünen cevap AYNI olmak zorunda — Google
+      "gizli/farklı içerik" saydığı yapısal veriyi yok sayıyor, hatta manuel
+      işlem uygulayabiliyor. `cevap` dizisi paragraflardan oluşuyor, tek
+      metne birleştiriliyor.
+
+   ⚠️ `acceptedAnswer.text` düz metin: HTML gömme, sss.ts'te zaten işaretleme
+      yok ve olsaydı da kaçırılması gerekirdi. */
 const breadcrumbLd = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
@@ -65,6 +82,23 @@ const breadcrumbLd = {
     item: `${SITE}${x.href === "/" ? "" : x.href}`,
   })),
 };
+
+const sssLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": `${SITE}/sss#faq`,
+  inLanguage: "tr-TR",
+  mainEntity: SSS.map((s) => ({
+    "@type": "Question",
+    name: s.soru,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text: s.cevap.join(" "),
+    },
+  })),
+};
+
+const yapisalVeri = [breadcrumbLd, sssLd];
 
 export default function Sss() {
   return (
@@ -133,7 +167,7 @@ export default function Sss() {
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(yapisalVeri) }}
       />
     </AltSayfa>
   );

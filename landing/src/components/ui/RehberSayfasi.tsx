@@ -45,6 +45,28 @@ export function RehberSayfasi({ rehber }: { rehber: Rehber }) {
     })),
   };
 
+  /* ——— ARTICLE ŞEMASI (08-09'da eklendi) ———
+     ⚠️ Blog yazıları bunu 08-08'de almıştı, rehberler ALMAMIŞTI — oysa
+        rehberler daha uzun ve daha kalıcı içerik. Tarihsiz duran içerik
+        motorlar tarafından tazelik sıralamasında geriye düşüyor.
+     ⚠️⚠️ ADRES YOK: `publisher` yalnız marka adı taşıyor. Kayıtlı adres bir
+        EV adresi ve yalnız yasal sayfalarda durur (`lib/kunye.ts`).
+     ⚠️ `datePublished` YOK, YALNIZ `dateModified` VAR — bilerek: `rehberler.ts`
+        yalnız `guncelleme` alanı tutuyor. Uydurma bir yayın tarihi basmaktansa
+        alanı hiç basmamak dürüst. Rehberlere gerçek yayın tarihi eklersen
+        `datePublished`ı da buraya bağla. */
+  const makaleLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: rehber.baslik,
+    description: rehber.ozet,
+    dateModified: rehber.guncelleme,
+    inLanguage: "tr-TR",
+    mainEntityOfPage: `https://www.okamihub.com/${rehber.slug}`,
+    author: { "@type": "Organization", name: "Okami" },
+    publisher: { "@type": "Organization", name: "Okami" },
+  };
+
   return (
     <AltSayfa>
       <main id="main" className="band bg-bg izgara-hafif min-h-svh">
@@ -171,7 +193,7 @@ export function RehberSayfasi({ rehber }: { rehber: Rehber }) {
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(izLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([izLd, makaleLd]) }}
       />
     </AltSayfa>
   );
