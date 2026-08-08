@@ -197,7 +197,15 @@ function Metin({
   return (
     <div
       ref={blokRef}
-      className="font-display text-[clamp(1.15rem,2.05vw,1.8rem)] leading-[1.5] font-semibold tracking-[-0.015em]"
+      /* ⚠️ 08-08: punto bir kademe küçüldü (kullanıcı: "yazıları biraz daha
+         küçük yapsana hızlı geçmek için"). Ölçüm — 1400px'te 28,7px → 25,2px,
+         390px'te 18,4px → 16,4px.
+         ⚠️⚠️ PUNTOYU KÜÇÜLTMEK TEK BAŞINA BÖLÜMÜ HIZLANDIRMAZ. Metnin yolu
+            ÖLÇÜLEN metin yüksekliğinden hesaplanıyor ama kabın yüksekliği
+            (`h-[...svh]`) sabit; yani yazı küçülünce aynı kaydırma boyunca
+            daha yavaş akar. Hız için kap yüksekliği de kısaltıldı — ikisi
+            birlikte değişmeli, birini oynatırsan diğerine bak. */
+      className="font-display text-[clamp(1.02rem,1.8vw,1.58rem)] leading-[1.5] font-semibold tracking-[-0.015em]"
     >
       <div ref={satirlarRef}>
         {CUMLELER.map((satir, i) => (
@@ -385,7 +393,18 @@ export function Odak() {
          ⚠️ BEDELİ: bölüm artık ~9 ekran boyu. Kaydırma yolu uzun; metni
             kısaltmak istersen ilk kesilecek yer tekrar eden orta bölüm
             (platform farkı üç satırda anlatılıyor). */
-      className="relative z-20 h-[820svh] lg:-mt-[100svh] lg:h-[920svh]"
+      /* ⚠️⚠️ 08-08: 820/920svh → 620/700svh (kullanıcı "hızlı geçsin" dedi).
+         ÖLÇÜLDÜ: bu bölüm tek başına sayfanın toplam kaydırmasının %31'ini
+         yiyordu (1400px'te 8280px / 26674px). Yeni oran ~%25.
+         ⚠️ Punto ile BİRLİKTE düşürüldü: metnin yolu ölçülen metin
+            yüksekliğinden geliyor, kap ise sabit. Yalnız kabı kısaltsaydın
+            metin aynı mesafeyi daha az kaydırmada alır ve okunamayacak kadar
+            hızlanırdı; yalnız puntoyu küçültseydin hiç hızlanmazdı.
+         ⚠️ Daha fazla kısaltma: `bitis` hesabı `(pist - vh*0.5) / pist` ve
+            `Math.max(0.5, …)` ile korunuyor, ama pist ekran boyuna yaklaşınca
+            sahnenin son yarım ekranlık duruşu kayboluyor ("bitmeden gitti"
+            hissi). 600svh altına inmeden önce o notu oku. */
+      className="relative z-20 h-[620svh] lg:-mt-[100svh] lg:h-[700svh]"
       id="fark"
       aria-label="Arama ile AI cevabı arasındaki fark"
       data-bolum="fark"

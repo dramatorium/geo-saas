@@ -681,6 +681,13 @@ Yani arama motorlarına ve AI motorlarına, sitede görünenin **5-7 katı düş
 ⚠️ `image:loc` **mutlak URL** ister; `SITE` ile birleştiriliyor. Doğrulandı: namespace `xmlns:image` bildirilmiş, XML geçerli, **6 görselin 6'sı da 200** (sitemap'te 404 görsel bildirmek hiç bildirmemekten kötü).
 ⚠️ Next `image:image` bloklarını `<lastmod>`dan ÖNCE yazıyor. Sitemap XSD'si `loc→lastmod→changefreq→priority` sırası tanımlıyor ve uzantı öğeleri için `xsd:any` içermiyor; yani katı bir doğrulayıcı itiraz edebilir. Yaygın uygulama ve Google'ın ayrıştırıcısı bunu kabul ediyor — kesin teyit GSC'ye gönderildiğinde Sitemaps raporunda görülecek.
 
+**Odak (manifesto) bölümü hızlandırıldı (08-08, kullanıcı: "yazıları biraz daha küçük yapsana hızlı geçmek için").**
+⚠️⚠️ **PUNTOYU KÜÇÜLTMEK TEK BAŞINA HIZLANDIRMAZ** — istek literal alınsaydı hedef karşılanmazdı. Metnin yolu **ölçülen metin yüksekliğinden** hesaplanıyor ama kabın yüksekliği (`h-[...svh]`) sabit; yazı küçülünce metin aynı kaydırma boyunca daha YAVAŞ akıyor, kullanıcı yine aynı kadar kaydırıyor. Hız için **kap yüksekliği de** kısaltılmalı. Tersi de doğru: yalnız kabı kısaltsaydın metin okunamayacak kadar hızlanırdı. **İkisi birlikte değişmeli.**
+Ölçüldü (canlı → yeni): 1400px'te bölüm **8280px/920svh → 6300px/700svh**, punto 28,7 → 25,2px; 390px'te **7380px/772svh → 5580px/584svh**, punto 18,4 → 16,3px. Bu bölüm tek başına sayfanın toplam kaydırmasının **%31'ini** yiyordu, şimdi **%26**. Belge boyu 26674 → 24694px.
+⚠️ 600svh altına inmeden önce `bitis` notunu oku: `(pist - vh*0.5) / pist` ile sahnenin son yarım ekranlık duruşu korunuyor; pist ekran boyuna yaklaşınca o duruş kaybolup "bitmeden gitti" hissi doğuyor.
+
+**⚠️ DEV SUNUCUSU TUZAĞI (bu oturumda iki kez yaşandı).** `npx next build` çalıştırdıktan sonra `next dev` başlatılırsa dev sunucusu `/` için **404** veriyor — üretim build'i `.next`i dev'in beklemediği hâle getiriyor. Belirtisi kafa karıştırıcı: `h1` seçicisi 404 sayfasının başlığını buluyor, ölçüm "bölüm bulunamadı" diyor ve kod hatası sanılıyor. Çözüm: `rm -rf .next` + dev'i yeniden başlat. Ölçüm yapacaksan ya hep build ya hep dev kullan, karıştırma.
+
 **Gözcü:** `scripts/ops/saglik-denetimi.sh` — 24 yol + hangi uygulamanın cevapladığı + rıza kapısı + konteynerler + kaynak + yanıt süresi. Salt okunur (bilerek: otomatik "onaran" gözcü sebebi maskeler). ⚠️ İçerik kontrollerinde `curl | grep -q` **YAZMA**: `grep -q` eşleşince boruyu kapatıyor, `curl` SIGPIPE alıyor, `set -o pipefail` boruyu başarısız sayıyor — kontrol **aradığını bulduğunda** patlıyor. Üstelik kararsız (küçük cevaplarda tesadüfen çalışıyor). Önce değişkene al, sonra `case` ile bak.
 
 ## DOCS
