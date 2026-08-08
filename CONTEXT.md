@@ -609,6 +609,16 @@ Live production infrastructure exists and the WordPress injector has been manual
 
 **Dokunma hedefleri (08-08):** mobil denetiminin açık kalemi kapatıldı. ⚠️ **Footer navigasyonu ZATEN uyumluydu** (`LINK_CLS` → `min-h-11` = 44px); ilk raporda sayfa içi bağlantılarla karıştırılmıştı. Gerçekten 20px olan ve düzeltilenler: `YasalSayfa` kardeş belge şeridi, footer'daki "Çerez tercihlerimi değiştir", `/sss` kırılma izi, dört sayfadaki "Ana sayfaya dön", vaka sayfasındaki "← Başarı hikayeleri" ve müşteri sitesi bağlantısı. Hepsi `inline-flex min-h-11 items-center` ile footer'ın mevcut ölçüsüne eşitlendi. ⚠️ Cümle İÇİNDE akan bağlantılara (yasal metindeki `info@okamihub.com` gibi) DOKUNULMADI — WCAG'in satır içi istisnası ve dolgu paragrafın satır aralığını bozar. ⚠️ `min-h` tek başına `inline` öğede işe yaramaz, `inline-flex items-center` şart.
 
+**Kontrast ölçümü (08-08, beşinci tur) — DÖRT YANLIŞ ALARM, GERÇEK KUSUR YOK.** 11 sayfada metin/zemin oranı tarandı; ana sayfada 4 kusur "bulundu", **dördü de piksel örneklemesiyle çürütüldü**:
+| iddia (computed style) | gerçek (piksel) |
+|---|---|
+| "Marka ve büyüme ekipleri" 1:1 | **16,02:1** — beyaz metin |
+| "01 / 03" 3,26:1 | **16,02:1** — beyaz metin |
+| "ilk 3 ay %10 indirim" 2,97:1 | **5,27:1** — zemin koyu panel değil BEYAZ kart |
+| "AI'ın kimi önerdiğini" 1,75:1 | o konumda metin zaten çizilmiyor (maskeli katman) |
+⚠️⚠️ **BU SİTEDE `getComputedStyle` İLE KONTRAST ÖLÇME.** Üç sebep birden var: (1) `Buyume`/`Odak` bölümlerinde renk ve zemin **kaydırmaya bağlı MotionValue** — okuduğun `color` o anki ara değer, nihai değil; (2) metin **maskeli/ikizlenmiş katmanlarda** duruyor, layout'taki kutu ile boyanan yer aynı değil; (3) ata zinciri yürüyüşü, zemin bir motion `style`den ya da iç içe açık panelden geliyorsa yanlış atada duruyor. Doğru yöntem: öğeyi görünür alana kaydır, animasyonun oturmasını bekle, **ekran görüntüsü alıp piksel örnekle**.
+⚠️ **ÇAPRAZ GEÇİŞ ORTASI EKRAN GÖRÜNTÜSÜNDE HATA GİBİ GÖRÜNÜYOR** — bu da kovalandı ve temiz çıktı. `#kimler` bölümünde üç kitle slaytı çapraz geçiyor; %55 konumunda ikisi de ~0,5 opaklıkta ve krem zeminde ikisi de okunabildiği için kare "iki başlık üst üste binmiş" gibi çıkıyor. 16 konumda ölçüldü: opaklıklar her noktada **toplam 1,0**, hiçbir yerde iki slayt birden >0,5 değil. Kusur yok.
+
 **Gözcü:** `scripts/ops/saglik-denetimi.sh` — 24 yol + hangi uygulamanın cevapladığı + rıza kapısı + konteynerler + kaynak + yanıt süresi. Salt okunur (bilerek: otomatik "onaran" gözcü sebebi maskeler). ⚠️ İçerik kontrollerinde `curl | grep -q` **YAZMA**: `grep -q` eşleşince boruyu kapatıyor, `curl` SIGPIPE alıyor, `set -o pipefail` boruyu başarısız sayıyor — kontrol **aradığını bulduğunda** patlıyor. Üstelik kararsız (küçük cevaplarda tesadüfen çalışıyor). Önce değişkene al, sonra `case` ile bak.
 
 ## DOCS
