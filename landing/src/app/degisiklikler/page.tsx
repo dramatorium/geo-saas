@@ -1,0 +1,58 @@
+import type { Metadata } from "next";
+import { YaziSayfasi } from "@/components/ui/YaziSayfasi";
+
+export const metadata: Metadata = {
+  title: "Değişiklikler · Okami",
+  description: "Okami'de neyin ne zaman değiştiği. Tarihli, kısa, abartısız.",
+};
+
+/* ——— DEĞİŞİKLİKLER ———
+   ⚠️⚠️ LİSTE BİLEREK BOŞ. Buraya örnek/temsili girdi YAZILMADI: sürüm notu
+      uydurmak, ürünün geçmişi hakkında sahte kayıt üretmektir ve "uydurma
+      sonuç üretmiyoruz" diyen bir ürünün changelog'unda bunun yeri yok.
+      İlk girdiyi ekleyen kişi GERÇEKTEN yayına alınmış bir değişikliği yazsın.
+
+   ⚠️ GİRDİ FORMATI — dizide bir nesne yeterli:
+        { tarih: "2026-08-07", baslik: "…", metin: "…" }
+      `tarih` ISO (sıralama ve `<time dateTime>` için), gösterimde Türkçe
+      biçimlendiriliyor. Yeniden eskiye sırala.
+
+   ⚠️ NE YAZILIR, NE YAZILMAZ: müşterinin GÖRDÜĞÜ değişiklik yazılır (yeni
+      özellik, düzeltilen hata, fiyat/kapsam değişikliği). İç refactor, yorum
+      düzeltmesi, bağımlılık yükseltmesi YAZILMAZ — changelog sürüm kaydı
+      değil, müşteriye verilen hesaptır. */
+type Girdi = { tarih: string; baslik: string; metin: string };
+
+const GIRDILER: Girdi[] = [];
+
+const TR = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+
+export default function Degisiklikler() {
+  return (
+    <YaziSayfasi
+      baslik="Değişiklikler"
+      ozet="Okami'de neyin ne zaman değiştiği. Tarihli, kısa, abartısız."
+      bosluk="İlk kayıt henüz yazılmadı. Buraya yalnızca yayına alınmış, müşterinin gördüğü değişiklikler girilecek; iç düzenlemeler değil."
+    >
+      {GIRDILER.length > 0 ? (
+        <ol className="border-line/60 flex flex-col border-t">
+          {GIRDILER.map((g) => (
+            <li key={g.tarih + g.baslik} className="border-line/60 grid12 border-b py-7">
+              <time
+                dateTime={g.tarih}
+                className="lab col-span-full lg:col-span-3"
+                suppressHydrationWarning
+              >
+                {TR.format(new Date(g.tarih))}
+              </time>
+              <div className="col-span-full lg:col-span-9">
+                <h2 className="text-t1 text-[0.95rem] font-medium">{g.baslik}</h2>
+                <p className="text-t2 mt-2 max-w-prose text-sm leading-relaxed">{g.metin}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </YaziSayfasi>
+  );
+}
