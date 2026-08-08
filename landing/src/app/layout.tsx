@@ -60,8 +60,28 @@ export const metadata: Metadata = {
     title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü",
     description:
       "6 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi önce/sonra kanıtlayın.",
+    siteName: "Okami",
     locale: "tr_TR",
     type: "website",
+    /* ⚠️⚠️ `images` HÂLÂ YOK — BAĞLANTI PAYLAŞIMLARINDA ÖNİZLEME GÖRSELİ
+       ÇIKMIYOR. 08-08 SEO denetiminde 11 sayfanın 11'inde de eksik olduğu
+       ölçüldü: WhatsApp, X, LinkedIn, Slack'e atılan her okamihub.com
+       bağlantısı görselsiz, çıplak metin olarak görünüyor.
+       ⚠️ BURAYA RASTGELE BİR GÖRSEL KOYMA. Elde 1200×630 oranında hazır bir
+          varlık yok; `-afis` dosyaları video posterleri (yanlış oran),
+          `panel-overview-dark-v2.webp` panel ekran görüntüsü. Ne görüneceği
+          bir TASARIM kararı, kullanıcıya soruldu — karar gelince ya statik
+          bir dosya ya `opengraph-image.tsx` (ImageResponse) eklenecek.
+       ⚠️ `og:url` BİLEREK YOK: kök layout'a yazılsaydı TÜM alt sayfalar ana
+          sayfanın adresini bildirir, bu hiç olmamasından kötü. Kanonik adres
+          zaten her sayfada `alternates.canonical` ile doğru veriliyor. */
+  },
+  /* Kart tipi: görsel eklendiğinde büyük kart çıksın diye şimdiden ayarlı. */
+  twitter: {
+    card: "summary_large_image",
+    title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü",
+    description:
+      "6 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi önce/sonra kanıtlayın.",
   },
   alternates: { canonical: "/" },
 };

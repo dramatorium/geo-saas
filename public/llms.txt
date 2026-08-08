@@ -64,9 +64,15 @@ Taahhüt yoktur; abonelik panelden istenildiği zaman iptal edilebilir.
 ## Sayfalar
 
 - [Ana sayfa](https://www.okamihub.com/): ürün anlatısı, ücretsiz tarama
-- [Sık sorulan sorular](https://www.okamihub.com/sss.html): GEO ve ürün hakkında ayrıntılı cevaplar
-- [Gizlilik politikası](https://www.okamihub.com/gizlilik.html)
-- [KVKK aydınlatma metni](https://www.okamihub.com/kvkk.html)
+- [Sık sorulan sorular](https://www.okamihub.com/sss): yapay zekâ danışmanlığı, GEO görünürlüğü ve SEO başlıklarında 35 soru-cevap
+- [Başarı hikâyeleri](https://www.okamihub.com/basari-hikayeleri): ölçümle doğrulanmış müşteri vakaları
+- [Kullanım rehberi](https://www.okamihub.com/rehber): hesap açmadan ilk ölçüme kadar adım adım kurulum
+- [Blog](https://www.okamihub.com/blog): AI motorlarında görünürlük üzerine notlar
+- [Değişiklikler](https://www.okamihub.com/degisiklikler): ürün sürüm günlüğü
+- [Gizlilik politikası](https://www.okamihub.com/gizlilik)
+- [KVKK aydınlatma metni](https://www.okamihub.com/kvkk)
+- [Çerez aydınlatma metni](https://www.okamihub.com/cerezler)
+- [Kullanım şartları](https://www.okamihub.com/sozlesme)
 
 ## İletişim
 
