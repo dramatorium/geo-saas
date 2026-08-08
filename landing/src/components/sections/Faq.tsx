@@ -95,9 +95,16 @@ export function Faq() {
                   içinden yönlendirme sıçraması yaptırmanın anlamı yok.
                   ⚠️ Bu bölüm ANA SAYFADAKİ TANITIM (dört soru); tam liste
                      `/sss` bilgi merkezinde. İkisini birleştirme. */}
+              {/* ⚠️ `min-h-11` DOKUNMA HEDEFİ İÇİN, SÜS DEĞİL. 375px denetiminde
+                  ölçüldü: bu bağlantı 127×20px idi, WCAG 2.5.8'in 24px eşiğinin
+                  altında. Satır içi metin bağlantısı olsa muaf olurdu ama bu
+                  `inline-flex`, yani bağımsız bir CTA — muafiyet geçmiyor.
+                  ⚠️ Aynı kalıp `RehberSayfasi.tsx`te zaten `min-h-11` taşıyor;
+                     burası ve `SssMerkezi.tsx` o kuralı atlamıştı. Yeni bir
+                     "devamını gör" bağlantısı eklerken üçüne birden bak. */}
               <a
                 href="/sss"
-                className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-ac transition-colors duration-200 hover:text-ac-dim"
+                className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ac transition-colors duration-200 hover:text-ac-dim"
               >
                 Tüm soruları gör
                 <ArrowRight className="size-4" />

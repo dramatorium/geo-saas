@@ -1,0 +1,133 @@
+import type { NextConfig } from "next";
+import path from "node:path";
+
+/* ——— TEK KAPI: 3100 ———
+   Kullanıcı "ayrı sunucu olmasın, 3000'i kapat, 3100 olsun" dedi. Express
+   tamamen kapatılamaz — `/api/auth/login`, Prisma, oturum, kuyruk hepsi orada.
+   Yapılan şey Express'i KULLANICIYA GÖRÜNMEZ kılmak: tarayıcıda yalnız 3100
+   açılıyor, Next'in karşılamadığı her yol arka planda Express'e düşüyor.
+
+   ⚠️⚠️ `afterFiles` ŞART, `beforeFiles` DEĞİL. Sıra şu:
+     1. Next'in kendi sayfaları ve `public/` dosyaları
+     2. (eşleşme yoksa) buradaki yönlendirmeler → Express
+   Yani `/login` Next'e taşındığında Next kazanıyor, `/dashboard` hâlâ
+   Express'e düşüyor. `beforeFiles` kullanılsaydı Express her şeyi yutardı ve
+   Next'in yeni login sayfası hiç görünmezdi.
+
+   ⚠️⚠️ ASIL SEBEP TEK ORIGIN: giriş başarılı olunca token `localStorage`'a
+   yazılıp `/dashboard`'a gidiliyor. Login 3100'de, panel 3000'de olsaydı iki
+   ayrı origin olurdu, `localStorage` taşınmazdı ve panel kullanıcıyı login'e
+   geri atardı. Bu yönlendirme sayesinde ikisi de 3100 origin'inde.
+
+   ⚠️ ÜRETİMDE BUNUN KARŞILIĞI CADDY. Bugün Caddyfile'da Next için rota YOK,
+      her şey `api:3000`e gidiyor. Cutover'da aynı "Next önce, kalanı Express"
+      sırası Caddy'de kurulmalı; buradaki liste o yapılandırmanın taslağı. */
+const EXPRESS = process.env.EXPRESS_ORIGIN || "http://localhost:3000";
+
+/* Express'in sahiplendiği yollar. ⚠️ Next'e bir sayfa taşıdıkça buradan
+   ÇIKARMAYA gerek yok — `afterFiles` zaten Next'i öne alıyor. */
+const EXPRESS_YOLLARI = [
+  "/api/:path*",
+  // panel SPA rotaları
+  "/dashboard",
+  "/admin",
+  "/billing",
+  "/billing/:path*",
+  "/tenant/:path*",
+  "/profil",
+  "/rehber",
+  "/davet",
+  /* ⚠️ `/sozlesme` BURADAYDI VE ATLANMIŞTI — `server.js`'teki rota dizisinde
+     var ama listeye aktarılırken gözden kaçtı; footer'daki "Kullanım Şartları"
+     3100'de 404 veriyordu (Express'te 200). */
+  "/sozlesme",
+  // auth akışının Next'e HENÜZ taşınmamış adımları
+  /* ⚠️ `/login` BU LİSTEDE KALMALI ta ki Next'te gerçek bir login sayfası
+     olana kadar. Bir ara "nasıl olsa Next'e taşıyacağım" diye çıkarılmıştı ve
+     sayfa 404 verdi: Next'in sayfası yok, Express'e de düşmüyordu. Next
+     sürümü yazıldığı gün buradan çıkar — `afterFiles` zaten Next'i öne alır,
+     yani unutulursa da Next kazanır; ama listede DURDUĞU sürece geçiş
+     güvenli, çıkarıldığı anda arada boşluk oluşuyor. */
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/resend-verification",
+  "/verify-email",
+  // paylaşılabilir rapor (public, token'lı)
+  "/r/:path*",
+  /* SPA'nın ihtiyaç duyduğu statikler.
+     ⚠️ `/img/:path*` BURADA OLMALI ve GÜVENLİ: `afterFiles` önce Next'in
+        `public/img/`ine bakıyor, yalnız orada OLMAYAN dosya Express'e
+        düşüyor. Başta "çakışır" diye listeden çıkarılmıştı ve login'deki
+        logo ile kurt görseli kırık çıktı (`wolf-auth.webp`,
+        `logo-okami-light.svg` Express tarafında duruyor). */
+  "/img/:path*",
+  /* ⚠️⚠️ `public/` ALTINDAKİ .html DOSYALARI — bunları `express.static`
+     yayınlıyor, `server.js`'teki rota dizisinde GÖRÜNMÜYORLAR. Liste o
+     diziden çıkarıldığı için üçü de atlanmıştı ve footer'daki KVKK, Gizlilik,
+     SSS bağlantıları 3100'de 404 veriyordu (Express'te 200).
+     ⚠️ EXPRESS'E YENİ BİR STATİK DOSYA/ROTA EKLERSEN BURAYA DA EKLE. Bu liste
+        elle tutuluyor ve sessizce eskiyor — belirtisi "Express'te 200, 3100'de
+        404".
+     ⚠️ Neden `fallback` ile toptan çözülmedi: `fallback` rewrite'ı Next'in
+        bulamadığı HER yolu Express'e gönderir, o zaman gerçekten var olmayan
+        adresler Express'in düz 404'ünü görür — yeni yazılan üzgün kurtlu
+        `not-found.tsx` devre dışı kalır. Açık liste, o sayfayı korumanın
+        bedeli. */
+  "/kvkk.html",
+  "/gizlilik.html",
+  "/sss.html",
+  "/app.js",
+  "/tailwind.css",
+  "/theme-init.js",
+  "/landing-theme.js",
+  "/anim-gate.js",
+  "/favicon.svg",
+];
+
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  // Depoda birden fazla lockfile var (kök + landing/); kökü açıkça sabitliyoruz.
+  turbopack: { root: path.join(__dirname) },
+  images: { formats: ["image/webp"] },
+
+  /* ⚠️⚠️ YÖNLENDİRMELER, `rewrites`TEN ÖNCE ÇALIŞIR — sıralama böyle olmasaydı
+     bu iki yol `EXPRESS_YOLLARI` üzerinden eski statik dosyalara giderdi.
+     Next'in sırası: headers → redirects → beforeFiles → dosya sistemi →
+     afterFiles. Yani buradaki kayıt hem rewrite'ı hem statik dosyayı geçiyor.
+
+     ⚠️ NEDEN KALICI (308) VE NEDEN SİLİNEMEZ: `public/kvkk.html` ve
+        `public/gizlilik.html` `<meta name="robots" content="index, follow">`
+        taşıyordu ve kendi `.html` adreslerini canonical gösteriyordu — yani
+        arama motorlarında bu adreslerle dizine girmiş olabilirler. Yeni sayfalar
+        `/kvkk` ve `/gizlilik`te; bağlantı kırmamak için eski adres kalıcı
+        olarak yenisine bağlandı. Bu satırları kaldırma.
+     ⚠️ `/sss.html` BİLEREK LİSTEDE YOK — onun Next karşılığı henüz yazılmadı,
+        hâlâ Express serviyor. Next'e taşındığı gün buraya bir satır daha gelir.
+     ⚠️ `EXPRESS_YOLLARI` içinde `/kvkk.html` ve `/gizlilik.html` HÂLÂ duruyor;
+        artık ulaşılmaz ama zararsız. Kaldırmak da güvenli, gerekli değil. */
+  async redirects() {
+    return [
+      { source: "/kvkk.html", destination: "/kvkk", permanent: true },
+      { source: "/gizlilik.html", destination: "/gizlilik", permanent: true },
+    ];
+  },
+
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      afterFiles: EXPRESS_YOLLARI.map((source) => ({
+        source,
+        destination: `${EXPRESS}${source}`,
+      })),
+      fallback: [
+        /* ⚠️ Next'te de Express'te de olmayan her şey Express'in 404'üne
+           değil, NEXT'İN 404'üne düşsün diye burası boş. `not-found.tsx`
+           (üzgün kurt) o yüzden çalışıyor. */
+      ],
+    };
+  },
+};
+
+export default nextConfig;

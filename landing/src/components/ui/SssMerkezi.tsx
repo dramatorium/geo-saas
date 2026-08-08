@@ -217,10 +217,15 @@ export function SssMerkezi() {
                       </p>
                     ))}
 
+                    {/* ⚠️ `min-h-11` DOKUNMA HEDEFİ İÇİN. 375px denetiminde bu
+                        bağlantıların 12'si birden 177×20px ölçüldü — WCAG 2.5.8
+                        eşiği 24px. `inline-flex` olduğu için satır içi bağlantı
+                        muafiyeti geçmiyor; kalıbın `RehberSayfasi.tsx` ve
+                        `Faq.tsx`teki kardeşleri de aynı kuralı taşıyor. */}
                     {rehberVar(g.rehber) && (
                       <Link
                         href={`/${g.rehber}`}
-                        className="text-ac hover:text-ac-dim mt-4 inline-flex items-center gap-2 text-sm font-medium transition-colors duration-200"
+                        className="text-ac hover:text-ac-dim mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium transition-colors duration-200"
                       >
                         {g.rehberEt ?? "Detaylı rehberi inceleyin"}
                         <ArrowRight className="size-4" />
