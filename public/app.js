@@ -1757,7 +1757,9 @@ function mountCheckoutForm(html) {
 
 async function startCheckout(packageId, btn) {
   const form = document.getElementById('billingProfileForm');
-  if (!form?.reportValidity()) return;
+  /* ⚠️ `reportValidity()` DEĞİL: o `noValidate`i dinlemiyor ve tarayıcı
+     baloncuğunu geri getiriyor. Gerekçe `formGecerliMi` tanımında. */
+  if (!formGecerliMi(form)) return;
   const fields = new FormData(form);
   const billingProfile = Object.fromEntries(
     ['contactName', 'identityNumber', 'gsmNumber', 'address', 'city', 'country', 'zipCode']
@@ -1961,6 +1963,25 @@ async function renderBilling() {
         </label>
         <label class="text-xs text-gray-400">Ülke
           <input name="country" required value="Turkey" autocomplete="country-name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <!-- ⚠️⚠️ CAYMA HAKKI AÇIK RIZASI — SÜS DEĞİL, HUKUKİ DAYANAK.
+             Mesafeli Sözleşmeler Yönetmeliği md.15/1-(ğ): elektronik ortamda
+             ANINDA İFA edilen hizmetlerde cayma hakkının kullanılamaması için
+             tüketicinin AÇIK ONAYI gerekiyor. Onay alınmazsa istisnaya
+             dayanılamaz ve 14 günlük cayma hakkı doğar.
+             ⚠️ /iade sayfası "ödeme adımında ayrıca onaylamanız istenir"
+                diye YAZIYOR. Bu kutuyu kaldırırsan o cümle YALAN olur ve
+                dayanak da çöker. İkisi birlikte durmak zorunda.
+             ⚠️ required: onaysız checkout başlamasın. Doğrulama
+                formGecerliMi() üzerinden, sade kırmızı satırla.
+             ⚠️⚠️ BU YORUM BİR TEMPLATE LITERAL'İN İÇİNDE — ters tırnak (backtick)
+                KULLANMA, dizeyi kapatır ve dosya sözdizimi hatası verir.
+                Tam bu hata yapıldı ve node --check yakaladı. -->
+        <label class="text-xs text-gray-400 md:col-span-2 flex items-start gap-3 leading-relaxed">
+          <input name="caymaOnayi" type="checkbox" required class="mt-0.5 shrink-0">
+          <span>Hizmetin <b class="text-white">hemen başlamasını</b> istiyorum ve bu nedenle
+          cayma hakkımın sona ereceğini kabul ediyorum.
+          <a href="/iade" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-white">İptal ve İade Koşulları</a>&rsquo;nı okudum.</span>
         </label>
       </form>
     </section>
@@ -8587,6 +8608,28 @@ function alanHatasiTemizle(kok) {
     x.removeAttribute('aria-invalid');
     x.removeAttribute('aria-describedby');
   });
+}
+
+/**
+ * Bir formu SADE hata satırlarıyla doğrular; geçerliyse true döner.
+ *
+ * ⚠️⚠️ `form.reportValidity()` YERİNE BUNU KULLAN. `reportValidity()`
+ *    `noValidate` bayrağını dinlemez ve TARAYICI BALONCUĞUNU yine gösterir —
+ *    08-08'de fatura formunda tam bu oldu: bütün formlarda baloncuk
+ *    kaldırılmıştı ama checkout yolunda geri geliyordu, çünkü orası submit
+ *    olayından değil doğrudan `reportValidity()`den geçiyor.
+ * ⚠️ Yakalama evresindeki submit dinleyicisi bu yolu GÖRMÜYOR (form hiç
+ *    submit edilmiyor, buton `onclick` ile checkout'u başlatıyor).
+ */
+function formGecerliMi(form) {
+  if (!form) return false;
+  alanHatasiTemizle(form);
+  const hatalilar = Array.from(form.elements).filter((el) => el.willValidate && !el.checkValidity());
+  if (!hatalilar.length) return true;
+  hatalilar.forEach((el) => alanHatasiGoster(el, alanHataMetni(el)));
+  hatalilar[0].focus();
+  hatalilar[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+  return false;
 }
 
 function sadeDogrulamaKur() {

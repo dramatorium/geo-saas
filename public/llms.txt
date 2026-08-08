@@ -73,6 +73,7 @@ Taahhüt yoktur; abonelik panelden istenildiği zaman iptal edilebilir.
 - [KVKK aydınlatma metni](https://www.okamihub.com/kvkk)
 - [Çerez aydınlatma metni](https://www.okamihub.com/cerezler)
 - [Kullanım şartları](https://www.okamihub.com/sozlesme)
+- [İptal ve iade koşulları](https://www.okamihub.com/iade): abonelik iptali, erişim süresi, iade yapılan hâller
 
 ## İletişim
 

@@ -77,8 +77,15 @@ export default function Sozlesme() {
         <p>
           PRO ve AGENCY planları Iyzico üzerinden aylık tekrarlayan abonelik olarak tahsil edilir.
           Her planın site, manuel tarama, rakip ve injector kullanım sınırları vardır. Abonelik
-          tahsilatı başarısız olduğunda ücretli plan erişimi durdurulabilir. İade talepleri
-          yürürlükteki mevzuat ve hizmetin kullanım durumuna göre değerlendirilir.
+          tahsilatı başarısız olduğunda ücretli plan erişimi durdurulabilir.
+        </p>
+        {/* ⚠️ ESKİ CÜMLE ("İade talepleri yürürlükteki mevzuat ve hizmetin
+            kullanım durumuna göre değerlendirilir") KALDIRILDI: hiçbir şey
+            taahhüt etmiyordu ve iyzico üye işyeri koşulu somut iade şartı
+            istiyor. Koşullar artık /iade sayfasında, tek kaynak orası. */}
+        <p>
+          Abonelik iptali, iptalden sonraki erişim süresi ve iade yapılan hâller ayrı bir metinde
+          düzenlenmiştir: <Bag href="/iade">İptal ve İade Koşulları</Bag>.
         </p>
       </Madde>
 

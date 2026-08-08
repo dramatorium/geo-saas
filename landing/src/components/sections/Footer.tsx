@@ -95,6 +95,10 @@ const COLS = [
          içine gömülemez (Çerez Rehberi Temmuz 2025). Bağlantısı da ayrı. */
       { t: "Çerez Aydınlatma", h: "/cerezler" },
       { t: "Kullanım Şartları", h: "/sozlesme" },
+      /* ⚠️ İYZİCO ÜYE İŞYERİ KOŞULU: "iade şartlarınız web sitenizde yer
+         almalıdır." Başvuru incelemesinde siteye bakılıyor; bu bağlantı
+         kaldırılırsa koşul düşer. */
+      { t: "İptal ve İade", h: "/iade" },
     ],
   },
 ];
@@ -306,6 +310,39 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
               {/* ⚠️ `inline-flex min-h-11`: 08-08 mobil denetiminde 147×20 ölçüldü,
                   WCAG 2.5.8 AA eşiği 24×24. Üstteki `LINK_CLS` ile aynı ölçü. */}
               <CerezTercihiButonu className="text-t3 hover:text-t1 mt-2 inline-flex min-h-11 cursor-pointer items-center text-[0.8rem] underline underline-offset-2 transition-colors duration-200" />
+
+              {/* ——— ÖDEME YÖNTEMLERİ BANDI ———
+                  ⚠️⚠️ İYZİCO ÜYE İŞYERİ KOŞULU, SÜS DEĞİL: "Visa ve MasterCard
+                     logolarının web sitenizde yer alması gerekmektedir."
+                     Başvuru incelemesinde siteye bakılıyor; kaldırırsan koşul
+                     düşer.
+                  ⚠️⚠️ DOSYA İYZİCO'NUN RESMİ LOGO PAKETİNDEN, elle çizim DEĞİL.
+                     Kaynak: docs.iyzico.com → "iyzico Logo Paketi" →
+                     `footer_iyzico_ile_ode/White/logo_band_white.svg`.
+                     İçinde iyzico ile Öde · mastercard · VISA · AMERICAN
+                     EXPRESS · troy var. Bunlar TESCİLLİ MARKA — yaklaşık
+                     çizimle değiştirme, marka kılavuzuna aykırı olur ve
+                     inceleme takılır.
+                  ⚠️ BEYAZ SÜRÜM SEÇİLDİ çünkü footer zemini `--color-deep`
+                     (#141416). Renkli sürüm de pakette var ama lacivert Visa
+                     ve iyzico işareti bu zeminde kayboluyor (ikisi de koyu
+                     zemine konup karşılaştırıldı).
+                  ⚠️ `next/image` KULLANILMADI: tek renkli bir SVG, optimize
+                     edilecek bir şey yok ve `_next/image` SVG'yi zaten
+                     dokunmadan geçiriyor — araya girmesi gereksiz.
+                  ⚠️ Yükseklik 32px, bandın kendi viewBox'ıyla (456×32) birebir;
+                     büyütürsen 456px genişliğe ihtiyaç duyar, dar ekranda
+                     taşar. */}
+              <div className="mt-6">
+                <img
+                  src="/img/odeme/iyzico-logo-bandi.svg"
+                  alt="Kabul edilen ödeme yöntemleri: iyzico ile Öde, Mastercard, Visa, American Express, Troy"
+                  width={456}
+                  height={32}
+                  className="h-8 w-auto max-w-full opacity-90"
+                  loading="lazy"
+                />
+              </div>
             </div>
 
             {/* ⚠️ `href="#"` sayfanın tepesine atıyor — nav'daki logo da aynı

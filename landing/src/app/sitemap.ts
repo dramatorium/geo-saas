@@ -33,6 +33,8 @@ const SABIT: { yol: string; oncelik: number; siklik: MetadataRoute.Sitemap[numbe
   { yol: "/gizlilik", oncelik: 0.3, siklik: "yearly" },
   { yol: "/cerezler", oncelik: 0.3, siklik: "yearly" },
   { yol: "/sozlesme", oncelik: 0.3, siklik: "yearly" },
+  /* ⚠️ iyzico üye işyeri koşulu gereği zorunlu sayfa; dizinden düşmesin. */
+  { yol: "/iade", oncelik: 0.3, siklik: "yearly" },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
