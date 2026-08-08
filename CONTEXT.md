@@ -643,6 +643,12 @@ Live production infrastructure exists and the WordPress injector has been manual
 
 **Yanıt süresi taban çizgisi ÖLÇÜLDÜ (08-08).** Gözcü tek `curl` ile 1,34s okuyup alarm gibi göründü; peş peşe 10 ölçüm yapıldı: **ortanca 0,75s, aralık 0,56–1,18s**. Yani sapma değil, normal kuyruk. ⚠️ Değişkenliğin çoğu AĞ, sunucu değil: `/api/health` (render yok) toplam **0,365s** — gidiş-dönüşün kendisi ~0,3s, TLS el sıkışması tek başına 0,135–0,507s arasında oynuyor. Bu yüzden gözcü **üç örnek alıp ortancayı** kullanıyor ve eşik 3sn → **2,5sn** (ortancada 2,5sn üç ölçümün ikisinin bozulması demek). ⚠️ Ortalama DEĞİL ortanca: tek kuyruk değeri ortalamayı kaydırıyor, ortancayı kaydırmıyor. ⚠️ Tek örnek hem yanlış alarm üretiyor hem de gerçek bir yavaşlamayı şanslı bir okumayla gizleyebiliyor — tek örneğe geri dönme.
 
+**Gözcünün kendi kusuru — süre ölçümü 16 dakika asılı kaldı (08-08).** Bir koşuda örnekler `0.535 0.548 956.577` çıktı: üçüncü `curl` **956 saniye** sürdü ve gözcü o kadar bloke oldu. 30 dakikada bir çalışan bir döngüde kabul edilemez.
+⚠️ **`-m 30` TEK BAŞINA YETMİYOR:** makine uykuya girip uyanınca `%{time_total}` duvar saatini sayıyor ve sınırın çok ötesine çıkabiliyor. Üstelik betik **curl'ün çıkış kodunu hiç kontrol etmiyordu**, saçma değer doğrudan ortancaya giriyordu.
+⚠️ **ORTANCA O GÜN İŞE YARADI:** 0,548 raporlandı, TEMIZ çıktı, yanlış alarm olmadı — üç örneğe geçme kararı doğruydu. Ama takılmayı önlemedi; ikisi ayrı sorun.
+**Çözüm:** `olc()` yardımcısı — `--connect-timeout 8 -m 15`, çıkış kodu kontrolü ve `0 < v < 15` makullük testi; sınırı aşan örnek ortancaya HİÇ girmiyor, üçü de başarısızsa "ölçülemedi" diye sorun sayılıyor. Doğrulandı: normal koşu **16,4 sn**, ulaşılamayan adrese yönlendirilen sahte arızada üç deneme de düşüp doğru şekilde SORUN veriyor.
+⚠️ `${degisken:+…}` **"0" için de genişliyor** (boş değil, sıfır) — her turda gereksiz "başarısız: 0" yazdırıyordu. Sayı karşılaştırması (`-gt 0`) şart.
+
 **Gözcü:** `scripts/ops/saglik-denetimi.sh` — 24 yol + hangi uygulamanın cevapladığı + rıza kapısı + konteynerler + kaynak + yanıt süresi. Salt okunur (bilerek: otomatik "onaran" gözcü sebebi maskeler). ⚠️ İçerik kontrollerinde `curl | grep -q` **YAZMA**: `grep -q` eşleşince boruyu kapatıyor, `curl` SIGPIPE alıyor, `set -o pipefail` boruyu başarısız sayıyor — kontrol **aradığını bulduğunda** patlıyor. Üstelik kararsız (küçük cevaplarda tesadüfen çalışıyor). Önce değişkene al, sonra `case` ile bak.
 
 ## DOCS

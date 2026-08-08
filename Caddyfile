@@ -68,6 +68,19 @@
 www.okamihub.com {
 	encode gzip
 
+	# ——— HSTS ———
+	# ⚠️ 08-08 sunucu denetiminde EKSİK bulundu. Site tamamen HTTPS ve Caddy
+	#    sertifikayı kendi yeniliyor; tarayıcıya "bu alan adına bir daha HTTP
+	#    ile gelme" demek ilk isteği de koruyor (SSL-stripping'e karşı).
+	#    Ödeme alınacak bir sitede standart sıkılaştırma.
+	# ⚠️⚠️ `includeSubDomains` BİLEREK YOK. Eklenirse okamihub.com'un TÜM alt
+	#    alan adları da HTTPS'e kilitlenir; ileride HTTP konuşan bir alt alan
+	#    açılırsa (posta arayüzü, statik demo) tarayıcı onu bir yıl boyunca
+	#    reddeder ve geri alması zordur. İhtiyaç olursa bilinçli ekle.
+	# ⚠️⚠️ `preload` DA YOK ve kolayca eklenmemeli: tarayıcı listesine girmek
+	#    kolay, çıkmak aylar sürüyor.
+	header Strict-Transport-Security "max-age=31536000"
+
 	# Next ayakta olmasa da çalışması gereken yollar → doğrudan Express.
 	@express path /api /api/* /dashboard /dashboard/* /admin /admin/* /billing /billing/* /tenant /tenant/* /profil /davet /login /register /forgot-password /reset-password /resend-verification /verify-email /r/* /mcp /.well-known/* /app.js /tailwind.css /theme-init.js
 
@@ -83,5 +96,23 @@ www.okamihub.com {
 }
 
 okamihub.com {
+	redir https://www.okamihub.com{uri} permanent
+}
+
+# ——— HTTP → HTTPS + www, TEK SIÇRAMADA ———
+# ⚠️ 08-08 denetiminde zincir İKİ SIÇRAMAYDI:
+#      http://okamihub.com  →308→  https://okamihub.com  →301→  https://www...
+#    Caddy'nin otomatik HTTP→HTTPS yönlendirmesi 308 veriyor (kalıcı, ama
+#    aynı host'a) ve www'ye geçiş ikinci sıçramada oluyordu. Açık bir HTTP
+#    bloğu tanımlanınca Caddy o hostlar için otomatik yönlendirmeyi bırakıyor
+#    ve doğrudan hedefe 301 atabiliyoruz.
+# ⚠️⚠️ ACME: Caddy, kendi HTTP-01 doğrulama işleyicisini port 80'e SEN kendi
+#    bloğunu tanımlasan da ekliyor; ayrıca TLS-ALPN-01 (port 443) varsayılan
+#    olarak açık ve bu bloktan hiç etkilenmiyor. Yani sertifika yenilemesinin
+#    iki ayrı yolu var. Yine de yenileme penceresinde (sertifika bitiminden
+#    ~30 gün önce) bir kez kontrol et.
+# ⚠️ `permanent` = 301. Kullanıcı açıkça 301 istedi; 308 de kalıcıdır ama
+#    301 klasik SEO beklentisi.
+http://okamihub.com, http://www.okamihub.com {
 	redir https://www.okamihub.com{uri} permanent
 }

@@ -153,15 +153,50 @@ fi
 #    kaydırıyor, ortancayı kaydırmıyor.
 say ""
 say "── yanıt süresi"
-o1=$(curl -s -o /dev/null -m 30 -w '%{time_total}' "$B/" 2>/dev/null)
-o2=$(curl -s -o /dev/null -m 30 -w '%{time_total}' "$B/" 2>/dev/null)
-o3=$(curl -s -o /dev/null -m 30 -w '%{time_total}' "$B/" 2>/dev/null)
-sure=$(printf '%s\n%s\n%s\n' "$o1" "$o2" "$o3" | sort -n | sed -n 2p)
-say "  ana sayfa: ${sure}s (ortanca · örnekler ${o1} ${o2} ${o3})"
+# ⚠️⚠️ CURL'ÜN ÇIKIŞ KODUNU KONTROL ET — `-m` TEK BAŞINA YETMİYOR.
+#    08-08'de bir örnek **956 saniye** okudu ve gözcü 16 dakika asılı kaldı
+#    (`örnekler 0.535 0.548 956.577`). `-m 30` verilmişti ama makine uykuya
+#    girip uyanınca `time_total` duvar saatini sayıyor ve sınırın çok
+#    ötesine çıkabiliyor. 30 dakikada bir çalışan bir döngüde 16 dakikalık
+#    takılma kabul edilemez.
+#    ⚠️ Ortanca o gün YANLIŞ ALARMI önledi (0,548 raporlandı, TEMIZ) — üç
+#       örneğe geçme kararı bu yüzden doğruydu; ama takılmayı önlemedi.
+#    Şimdi: `--connect-timeout` + `-m 15`, çıkış kodu kontrolü ve saçma
+#    değerlerin ortancaya HİÇ girmemesi.
+olc() {
+  local s
+  s=$(curl -s -o /dev/null --connect-timeout 8 -m 15 -w '%{time_total}' "$B/" 2>/dev/null) || return 1
+  # ⚠️ Üst sınır ayrıca elle kontrol ediliyor: uyku/askıya alma sonrası curl
+  #    başarıyla dönüp yine de anlamsız bir süre bildirebiliyor.
+  awk -v v="$s" 'BEGIN{exit !(v>0 && v<15)}' || return 1
+  printf '%s' "$s"
+}
+ornekler=""; basarisiz=0
+for _ in 1 2 3; do
+  if o=$(olc); then ornekler="$ornekler $o"; else basarisiz=$((basarisiz + 1)); fi
+done
+gecerli=$(printf '%s' "$ornekler" | tr ' ' '\n' | sed '/^$/d' | sort -n)
+adet=$(printf '%s\n' "$gecerli" | sed '/^$/d' | wc -l | tr -d ' ')
+if [ "$adet" = "0" ]; then
+  kotu "ana sayfa yanıt süresi ölçülemedi (3 denemenin 3'ü de başarısız)"
+  sure=""
+else
+  # ortanca: 3 geçerli örnekte 2., 2'de 1., 1'de kendisi
+  ort=$(( (adet + 1) / 2 ))
+  sure=$(printf '%s\n' "$gecerli" | sed -n "${ort}p")
+  # ⚠️ `${basarisiz:+…}` KULLANMA: "0" boş DEĞİL, o yüzden hep genişliyor ve
+  #    her turda gereksiz "başarısız: 0" yazıyordu. Sayısal kontrol şart.
+  if [ "$basarisiz" -gt 0 ]; then
+    say "  ana sayfa: ${sure}s (ortanca ·${ornekler} · BAŞARISIZ: $basarisiz/3)"
+  else
+    say "  ana sayfa: ${sure}s (ortanca ·${ornekler})"
+  fi
+  [ "$basarisiz" -gt 0 ] && kotu "$basarisiz/3 süre ölçümü başarısız ya da 15sn sınırını aştı"
+fi
 # ⚠️ 2,5sn eşiği ÖLÇÜLDÜ: ortanca 0,75s, en kötü tek örnek 1,18s. 3sn tek
 #    örnek içindi; ortancada 2,5sn zaten üç ölçümün ikisinin bozulması
 #    demek, yani gerçek bir sorun.
-awk -v s="$sure" 'BEGIN{exit !(s>2.5)}' && kotu "ana sayfa ortanca ${sure}s — ölçülen normal ortanca 0,75s (aralık 0,56-1,18)"
+[ -n "$sure" ] && awk -v s="$sure" 'BEGIN{exit !(s>2.5)}' && kotu "ana sayfa ortanca ${sure}s — ölçülen normal ortanca 0,75s (aralık 0,56-1,18)"
 
 say ""
 if [ "$SORUN" = "0" ]; then say "SONUC: TEMIZ"; else say "SONUC: SORUN $SORUN"; fi
