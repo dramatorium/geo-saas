@@ -63,7 +63,7 @@ export function YaziSayfasi({
 
           <Link
             href="/"
-            className="text-ac hover:text-ac-dim mt-14 inline-flex items-center gap-2 text-sm font-semibold transition-colors duration-200"
+            className="text-ac hover:text-ac-dim mt-14 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
           >
             Ana sayfaya dön
             <ArrowRight className="size-4" />

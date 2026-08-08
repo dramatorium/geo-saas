@@ -57,7 +57,7 @@ export default async function VakaDetay({
         <div className="wrap">
           <Link
             href="/basari-hikayeleri"
-            className="text-t3 hover:text-t1 text-sm transition-colors duration-200"
+            className="text-t3 hover:text-t1 inline-flex min-h-11 items-center text-sm transition-colors duration-200"
           >
             ← Başarı hikayeleri
           </Link>
@@ -94,7 +94,7 @@ export default async function VakaDetay({
               href={`https://${v.site}`}
               target="_blank"
               rel="noopener"
-              className="text-t2 hover:text-ac mt-5 inline-flex items-center gap-2 text-sm transition-colors duration-200"
+              className="text-t2 hover:text-ac mt-5 inline-flex min-h-11 items-center gap-2 text-sm transition-colors duration-200"
             >
               {v.site}
               <ArrowRight className="size-4 -rotate-45" />
@@ -156,7 +156,7 @@ export default async function VakaDetay({
 
           <Link
             href="/"
-            className="text-ac hover:text-ac-dim mt-16 inline-flex items-center gap-2 text-sm font-semibold transition-colors duration-200"
+            className="text-ac hover:text-ac-dim mt-16 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
           >
             Ana sayfaya dön
             <ArrowRight className="size-4" />

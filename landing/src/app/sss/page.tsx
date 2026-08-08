@@ -90,7 +90,7 @@ export default function Sss() {
                       {x.ad}
                     </span>
                   ) : (
-                    <Link href={x.href} className="hover:text-t1 transition-colors duration-200">
+                    <Link href={x.href} className="hover:text-t1 inline-flex min-h-11 items-center transition-colors duration-200">
                       {x.ad}
                     </Link>
                   )}
@@ -123,7 +123,7 @@ export default function Sss() {
               sayfalarıyla aynı desen. */}
           <Link
             href="/"
-            className="text-ac hover:text-ac-dim mt-12 inline-flex items-center gap-2 text-sm font-semibold transition-colors duration-200"
+            className="text-ac hover:text-ac-dim mt-12 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
           >
             Ana sayfaya dön
             <ArrowRight className="size-4" />

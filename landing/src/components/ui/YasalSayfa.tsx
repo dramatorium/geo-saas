@@ -135,6 +135,19 @@ export function Bag({ href, children }: { href: string; children: React.ReactNod
    metni"ne bakın diyor) — bu şerit kaynaktaki alt bağlantı satırının karşılığı.
    Site footer'ında da üçü var ama yasal metinde kardeş belgeye erişimin
    sayfanın kendi içinde olması gerekiyor. */
+/* ——— DOKUNMA HEDEFİ ASGARİSİ ———
+   ⚠️⚠️ 44px (`min-h-11`) — WCAG 2.5.8 AA eşiği 24×24, footer'ın kendi
+      `LINK_CLS`i zaten 44 veriyor ve site içinde TEK bir ölçü olsun diye
+      onunla eşitlendi. 08-08 mobil denetiminde (375px) ölçüldü: bu
+      bağlantılar 20px yüksekliğindeydi, yani parmakla isabet ettirmek zordu.
+   ⚠️ Cümle İÇİNDE akan bağlantılara (ör. yasal metindeki `info@okamihub.com`)
+      UYGULANMAZ — WCAG'in satır içi istisnası oraya giriyor ve dolgu vermek
+      paragrafın satır aralığını bozar. Yalnız navigasyon bağlantıları.
+   ⚠️ `inline-flex items-center` şart: `min-h` tek başına `inline` bir öğede
+      hiçbir şey yapmaz, yükseklik yine satır kutusundan gelir. */
+const DOKUNMA_CLS =
+  "hover:text-t1 inline-flex min-h-11 items-center transition-colors duration-200";
+
 function YasalAlt() {
   const hepsi = [
     { t: "KVKK Aydınlatma", h: "/kvkk" },
@@ -154,7 +167,8 @@ function YasalAlt() {
               ·
             </span>
           )}
-          <Link href={x.h} className="hover:text-t1 transition-colors duration-200">
+          {/* dokunma hedefi notu için `DOKUNMA_CLS` tanımına bak */}
+          <Link href={x.h} className={DOKUNMA_CLS}>
             {x.t}
           </Link>
         </span>

@@ -303,7 +303,9 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
                   istiyor; kalıcı bir erişim noktası olmadan alınan rıza geçerli
                   sayılmıyor. Footer sitenin her sayfasında olduğu için doğru yer
                   burası. Kaldırma. */}
-              <CerezTercihiButonu className="text-t3 hover:text-t1 mt-2 cursor-pointer text-[0.8rem] underline underline-offset-2 transition-colors duration-200" />
+              {/* ⚠️ `inline-flex min-h-11`: 08-08 mobil denetiminde 147×20 ölçüldü,
+                  WCAG 2.5.8 AA eşiği 24×24. Üstteki `LINK_CLS` ile aynı ölçü. */}
+              <CerezTercihiButonu className="text-t3 hover:text-t1 mt-2 inline-flex min-h-11 cursor-pointer items-center text-[0.8rem] underline underline-offset-2 transition-colors duration-200" />
             </div>
 
             {/* ⚠️ `href="#"` sayfanın tepesine atıyor — nav'daki logo da aynı
