@@ -127,7 +127,26 @@
      yükleniyor çünkü yüklenmiş etiket bellekten kaldırılamıyor. */
   function reklamIzleriniSil() {
     var adlar = ['_gcl_au', '_gcl_aw', '_gcl_dc', '_gcl_gb', '_gcl_gf', '_gcl_ha'];
-    var alanlar = ['', '; domain=' + location.hostname, '; domain=.' + location.hostname];
+    /* ⚠️⚠️ ÜST ALAN ADLARI DA DENENMELİ — SİLME BU YÜZDEN ÇALIŞMIYORDU.
+       08-08'de uçtan uca test edildi: rıza geri çekilince kayıt `reklam:false`
+       oluyor ve yeni istek gitmiyordu ama `_gcl_au` CİHAZDA KALIYORDU.
+       Sebep: gtag o çerezi KAYIT EDİLEBİLİR ALAN ADINA yazıyor —
+       `.okamihub.com` — oysa liste yalnız `www.okamihub.com` ve
+       `.www.okamihub.com` deniyordu. Hiçbiri eşleşmediği için silme sessizce
+       başarısız oluyordu; hata da vermiyor, bu yüzden gözden kaçmıştı.
+       ⚠️ KVKK Çerez Rehberi rızanın GERÇEKTEN geri alınabilmesini istiyor;
+          geri çekmeden sonra 90 gün cihazda kalan bir reklam çerezi bunu
+          karşılamıyor. Bu satırları basitleştirme.
+       ⚠️ Son etikete kadar YÜRÜNMÜYOR (`length - 1`): `com` gibi genel ekler
+          için çerez zaten yazılamaz, denemek gereksiz. `.com.tr` gibi iki
+          parçalı eklerde bir tur eksik kalır ama tarayıcı o denemeyi zaten
+          reddederdi — zararsız. */
+    var parcalar = location.hostname.split('.');
+    var alanlar = [''];
+    for (var k = 0; k < parcalar.length - 1; k++) {
+      var alan = parcalar.slice(k).join('.');
+      alanlar.push('; domain=' + alan, '; domain=.' + alan);
+    }
     for (var i = 0; i < adlar.length; i++) {
       for (var j = 0; j < alanlar.length; j++) {
         document.cookie = adlar[i] + '=; path=/; max-age=0' + alanlar[j];
