@@ -1,0 +1,152 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AltSayfa } from "@/components/ui/AltSayfa";
+import { SssMerkezi } from "@/components/ui/SssMerkezi";
+import { ArrowRight } from "@/components/ui/Icons";
+import { SSS, SSS_KATEGORILER } from "@/lib/sss";
+
+export const metadata: Metadata = {
+  title: "Yapay Zekâ, GEO ve SEO Hakkında Merak Edilenler · Okami",
+  description:
+    "GEO nedir, SEO'dan farkı ne, markanız ChatGPT'de neden görünmüyor? Yapay zekâ görünürlüğü hakkında en çok sorulanlar ve kısa, net cevapları.",
+  alternates: { canonical: "/sss" },
+  openGraph: {
+    title: "Yapay Zekâ, GEO ve SEO Hakkında Merak Edilenler · Okami",
+    description:
+      "Aradığınız kısa cevabı burada bulun. GEO, yapay zekâ görünürlüğü ve SEO hakkında en çok sorulan sorular.",
+    url: "/sss",
+    type: "article",
+  },
+};
+
+/* ——— SSS / BİLGİ MERKEZİ ———
+   Kullanıcı isteği (08-08): klasik "yüz soru tek accordion" listesi değil,
+   kategori > kısa cevap > detaylı rehber > hizmet > CTA zinciri kuran bir hub.
+
+   ⚠️⚠️ ROTA `/sss`. Nav ve footer eskiden `/#sss`e (ana sayfadaki SSS bölümü)
+      gidiyordu, ikisi de buraya çevrildi. Ana sayfadaki bölüm DURUYOR ve
+      durmalı: orası dört soruluk bir tanıtım, burası tam liste. İkisini
+      birleştirme, ana sayfanın akışı bozulur.
+      ⚠️ `/sss.html` (eski Express sayfası, 22 soru) `next.config.ts`te KALICI
+         yönlendirmeyle buraya bağlandı. O adres `public/sitemap.xml`de kayıtlı
+         olduğu için bağlantı kırılamazdı.
+
+   ⚠️⚠️ YAPILANDIRILMIŞ VERİ: YALNIZCA BreadcrumbList. FAQPage İŞARETLEMESİ
+      BİLEREK YOK. Google 2023'te FAQ zengin sonuçlarını devlet ve sağlık
+      siteleri dışında kaldırdı; bugün eklemek görünür bir kazanç sağlamıyor,
+      buna karşılık 35 soruyu ikinci kez JSON olarak taşımak sayfa ağırlığı ve
+      iki kopyanın ayrışma riski demek. Breadcrumb ise hâlâ destekleniyor ve
+      gerçekten anlam taşıyor. Karar değişirse ikisini AYNI veriden üret,
+      elle ikinci bir liste yazma.
+
+   ⚠️⚠️ ACCORDION KAPALIYKEN DE İÇERİK HTML'DE. `SssMerkezi` native `<details>`
+      kullanıyor, `AnimatePresence` DEĞİL. Gerekçe o dosyada; sayfanın tüm SEO
+      ve AI görünürlüğü değeri buna bağlı, deseni değiştirme.
+
+   ⚠️ H1 tek: sayfa başlığı. Kategoriler H2, sorular H3 (SssMerkezi içinde).
+      Araya başka bir başlık seviyesi sokma. */
+
+/* ⚠️ Breadcrumb hem görünür gezinti hem yapılandırılmış veri olarak AYNI
+   diziden üretiliyor; ikisi ayrışamaz. */
+const IZ = [
+  { ad: "Ana sayfa", href: "/" },
+  { ad: "SSS", href: "/sss" },
+];
+
+const SITE = "https://www.okamihub.com";
+
+const breadcrumbLd = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: IZ.map((x, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name: x.ad,
+    item: `${SITE}${x.href === "/" ? "" : x.href}`,
+  })),
+};
+
+export default function Sss() {
+  return (
+    <AltSayfa>
+      <main id="main" className="band bg-bg izgara-hafif min-h-svh">
+        <div className="wrap">
+          {/* ——— İZ (breadcrumb) ———
+              ⚠️ `aria-label` şart: sayfada birden fazla `nav` var (kategori
+                 navigasyonu da bir nav), ekran okuyucu ikisini ayırt etmeli.
+              ⚠️ Son öğe bağlantı DEĞİL, `aria-current="page"` taşıyan span:
+                 bulunduğun sayfaya bağlantı vermek gürültü. */}
+          <nav aria-label="Sayfa yolu" className="text-t3 text-sm">
+            <ol className="flex flex-wrap items-center gap-2">
+              {IZ.map((x, i) => (
+                <li key={x.href} className="flex items-center gap-2">
+                  {i > 0 && (
+                    <span aria-hidden className="text-t3/60">
+                      /
+                    </span>
+                  )}
+                  {i === IZ.length - 1 ? (
+                    <span aria-current="page" className="text-t2">
+                      {x.ad}
+                    </span>
+                  ) : (
+                    <Link href={x.href} className="hover:text-t1 transition-colors duration-200">
+                      {x.ad}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </nav>
+
+          <div className="measure-wide mt-8">
+            <h1 className="baslik-duz text-h2 text-t1">
+              Yapay Zekâ, GEO ve SEO Hakkında Merak Edilenler
+            </h1>
+            <p className="text-lead text-t2 mt-4 leading-relaxed">
+              Aradığınız kısa cevabı burada bulun. Daha fazlasını öğrenmek istediğiniz konularda
+              hazırladığımız detaylı rehberlere geçin.
+            </p>
+          </div>
+
+          <SssMerkezi />
+
+          {/* ⚠️ 08-08: KAPANIŞ ÇAĞRISI KARTI KALDIRILDI (kullanıcı isteği).
+              Burada `bg-panel` zeminli bir kart vardı: "Markanız yapay zekâda ne
+              kadar görünür?" + `/#iletisim`e giden "Okami ile görüşün" düğmesi.
+              ⚠️ Geri koyacaksan: sayfanın tek dönüşüm yolu artık aşağıdaki "Ana
+                 sayfaya dön" bağlantısı ve nav/footer — yani 35 soruyu okuyan
+                 kişiye doğrudan bir iletişim çağrısı KALMADI. Bu bilinçli bir
+                 kayıp; başka bir yere CTA eklemeden kaldırma kararını verme. */}
+          {/* ⚠️ Sayfa dibindeki çıkış: uzun bir listenin sonunda okuyucu
+              footer'a inmeden ana sayfaya dönebilmeli. Diğer içerik
+              sayfalarıyla aynı desen. */}
+          <Link
+            href="/"
+            className="text-ac hover:text-ac-dim mt-12 inline-flex items-center gap-2 text-sm font-semibold transition-colors duration-200"
+          >
+            Ana sayfaya dön
+            <ArrowRight className="size-4" />
+          </Link>
+        </div>
+      </main>
+
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
+    </AltSayfa>
+  );
+}
+
+/* ⚠️ Kullanılmayan importu bırakmamak için: `SSS` ve `SSS_KATEGORILER` bu
+   dosyada doğrudan render edilmiyor, `SssMerkezi` içinden okunuyor. Buradaki
+   tek kullanımları aşağıdaki tutarlılık kontrolü. Build sırasında çalışır ve
+   veri ile kategori listesi ayrışırsa derlemeyi DURDURUR: kategori kimliği
+   olmayan bir girdi sessizce sayfadan düşerdi. */
+const GECERLI = new Set(SSS_KATEGORILER.map((k) => k.id));
+for (const s of SSS) {
+  if (!GECERLI.has(s.kategori)) {
+    throw new Error(`SSS girdisi bilinmeyen kategoride: ${s.id} → ${s.kategori}`);
+  }
+}
