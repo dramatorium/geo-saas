@@ -26,8 +26,9 @@ export const metadata: Metadata = {
          BULUNMALI. Rıza alınmadan bu istisnaya dayanılamaz — sayfada yazıyor
          olması tek başına yetmez.
 
-   ⚠️ RAKAMLAR `config/plans.js` İLE BİREBİR: PRO ₺2.990/ay, AGENCY ₺9.990/ay.
-      Fiyat değişirse burası da değişmeli (Pricing.tsx ve llms.txt de öyle).
+   ⚠️⚠️ BU SAYFADA FİYAT YOK VE OLMAMALI — eski not "rakamlar
+      `config/plans.js` ile birebir" diyordu ve YANILTICIYDI: katalog ile
+      SİTEDE GÖRÜNEN fiyatlar aynı şey değil. Ayrıntı 2. maddedeki notta.
 
    ⚠️ SÜRE VAADİ VERİLMEDİ: "3 iş günü içinde hesabınızda" gibi bir cümle
       bankaya bağlı ve tutulamayabilir. Yalnız mevzuattaki üst sınır (14 gün)
@@ -50,10 +51,21 @@ export default function Iade() {
       </Madde>
 
       <Madde baslik="2. Abonelik ve Tahsilat">
+        {/* ⚠️⚠️ BURAYA FİYAT YAZMA. Önce "PRO ₺2.990/ay, Ajans ₺9.990/ay"
+            yazıyordu; rakamlar `config/plans.js`ten alınmıştı ama SİTEDE
+            GÖRÜNEN fiyatlar bambaşkaydı (Pricing.tsx: SEO Danışmanlığı
+            ₺10.000, Yapay Zeka Danışmanlığı ₺15.000, Kurumsal ₺20.000).
+            Yani ticari bir taahhüt sayfası, sayfanın kendisiyle çelişen
+            rakamlar ilan ediyordu.
+            İade politikası tutardan BAĞIMSIZ — hangi plan, ne kadar, fark
+            etmiyor. Fiyatı buraya koymak hiçbir şey kazandırmıyor, kalıcı
+            bir sapma kaynağı yaratıyor. Güncel fiyat tek yerde dursun:
+            fiyat bölümü. */}
         <p>
-          PRO (<V>₺2.990/ay</V>) ve Ajans (<V>₺9.990/ay</V>) planları <V>aylık tekrarlayan</V>{" "}
-          aboneliktir ve ödeme altyapısı olarak <V>iyzico</V> kullanılır. Ücret, her dönem başında
-          kayıtlı kartınızdan otomatik tahsil edilir. <V>Taahhüt yoktur.</V>
+          Ücretli planlar <V>aylık tekrarlayan</V> aboneliktir ve ödeme altyapısı olarak{" "}
+          <V>iyzico</V> kullanılır. Ücret, her dönem başında kayıtlı kartınızdan otomatik tahsil
+          edilir. <V>Taahhüt yoktur.</V> Güncel plan ve tutarlar için{" "}
+          <Bag href="/#fiyat">fiyatlandırma bölümüne</Bag> bakabilirsiniz.
         </p>
       </Madde>
 
