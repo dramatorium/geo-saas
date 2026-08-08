@@ -116,6 +116,31 @@ export function Nav() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
+            {/* ——— MOBİLDE FİYAT YOLU ———
+                ⚠️⚠️ NEDEN VAR: `md` altında tam menü gizli ve "Fiyatlandırma"
+                   yalnız hamburger panelinin İÇİNDE kalıyordu. Dışarıdan bir
+                   ilk-ziyaret testi bunu yakaladı ("paket fiyatları sistemi
+                   olduğunu anlamaz her siteye giren") ve ölçüm doğruladı:
+                   390px'te üst çubukta marka + CTA + hamburgerden başka bir
+                   şey yoktu, fiyat bölümü ise 16. ekranda başlıyor.
+                   Masaüstünde bu sorun YOK — orada `LINKS` sürekli görünür.
+
+                ⚠️⚠️ 360px ALTINDA BİLEREK GİZLİ. Ölçüldü: 320px'te çubuğun iç
+                   genişliği 250px ve marka + CTA + hamburger onu zaten
+                   dolduruyor; bu bağlantıyı oraya sokmak taşırıyordu. Alt
+                   sınırı düşürmeden önce 320px'i ÖLÇ.
+
+                ⚠️ Etiket "Fiyatlar", navdaki "Fiyatlandırma" değil — dar
+                   çubukta 4 karakter fark yer kazandırıyor. Hedef aynı.
+
+                ⚠️ Çapa `/#fiyat`: alt sayfalarda da yaşasın diye mutlak
+                   (aynı kural `LINKS` başındaki notta). */}
+            <a
+              href="/#fiyat"
+              className="hidden rounded-lg px-2.5 py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1 min-[360px]:inline-flex md:hidden"
+            >
+              Fiyatlar
+            </a>
             <a
               href="/login"
               className="hidden rounded-lg px-[11px] py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:text-t1 md:inline-flex"
@@ -160,8 +185,22 @@ export function Nav() {
                    cascade'de sonra geldiği için çalışıyor — hamburger buna
                    kanıt. Gizlemek gerçekten gerekiyorsa saracak bir kap kullan.
                 Ölü sınıflar kaldırıldı; görünüm birebir aynı kaldı. */}
+            {/* ⚠️⚠️ ETİKET DAR EKRANDA KISALIYOR — KULLANICI KARARI (08-09).
+                640px altında "Başla", üstünde "Hesap oluştur". Sebep yer:
+                dar çubukta "Fiyatlar" bağlantısına yer açmak gerekiyordu ve
+                ölçüm 390px'te yalnız 21px boş alan gösterdi. Yan fayda:
+                320px'te "Hesap oluştur" İKİ SATIRA kırılıp hapı şişiriyordu,
+                o da düzeldi.
+                ⚠️ İki span, tek buton: `hidden`/`sm:inline` düz span'de
+                   çalışıyor çünkü span'in başka display yardımcısı yok —
+                   yukarıdaki `Button` tuzağı burada geçerli DEĞİL.
+                ⚠️ HAMBURGER PANELİNDEKİ KOPYA TAM ETİKETİ KORUYOR ("Hesap
+                   oluştur"): orada satır tam genişlikte, yer sorunu yok ve
+                   menüyü açan kullanıcı bağlamı okumaya hazır. İkisinin
+                   AYRIŞMASI bilinçli; panelde kısaltma. */}
             <Button href="/register" arrow size="sm">
-              Hesap oluştur
+              <span className="sm:hidden">Başla</span>
+              <span className="hidden sm:inline">Hesap oluştur</span>
             </Button>
 
             <motion.button
