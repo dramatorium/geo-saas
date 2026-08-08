@@ -756,6 +756,17 @@ Kullanıcının arkadaşı siteye GEO'yu bilmeyen biri gibi bakıp "en alta kada
 **★ 2026-08-09 — TARAYICI DENETİMİ (17 sayfa): KUSUR YOK.** Konsol hatası yok, kırık iç bağlantı yok (19 benzersiz hedef), 4xx/5xx yok.
 **⚠️ TEK BULGU YANLIŞ ALARM ÇIKTI — kaydedildi ki bir daha kovalanmasın:** `/vid/baglanti.webm` `requestfailed` veriyordu. Dosya 200 dönüyor, `readyState 4/4`, süre 5,04s, `video.error` yok. `ERR_ABORTED` medyada NORMAL: tarayıcı yeterli veriyi alınca kalan range isteğini iptal ediyor. Video `paused` görünmesi de doğru — bölüm **scroll-scrub** (3240px boyunca `currentTime` 0,02 → 5,02s doğrusal ilerliyor, ölçüldü).
 
+**★ 2026-08-09 — PERFORMANS TURU: MASKOT HER SAYFADA ERKEN İNİYORDU (düzeltildi).**
+**Ölçüm önce temiz çıktı:** LCP 792-1012ms (eşik 2500), **CLS her sayfada tam 0**, TTFB 258-353ms, büyük varlıkların hepsinde `max-age` önbellek başlığı. Masaüstü ilk yük ~4,7 MB (3,1 MB'ı `/vid/sahne.mp4`, LCP'yi engellemiyor — LCP öğesi poster), mobil ~464 KB.
+
+**⚠️⚠️ BULUNAN GERÇEK KUSUR — `KurtKlip` GÖRÜNÜRLÜĞE BAĞLI DEĞİLDİ.** Footer HER sayfada var ve maskot ekranın ~24 ekran altında; buna rağmen `kurt-isaret-afis.webp` + `kurt-isaret.webm` sayfa açılır açılmaz, HİÇ kaydırmadan iniyordu (`/sozlesme`de scrollY=0'da ölçüldü, 1400px **ve** 390px).
+**ESKİ KORUMA NEDEN YETMEDİ:** tek koşul `offsetParent === null` idi, yani yalnız `display:none`u yakalıyordu. Footer'daki kap `hidden sm:flex` olduğu için MOBİLDE tesadüfen çalışıyordu; 08-09'da kap `flex`e çevrilince koruma sessizce devre dışı kaldı. **Masaüstünde (≥640px) zaten hiç korumuyordu** — yani kusur benim değişikliğimden eskiydi, ben mobile de taşımıştım.
+**DÜZELTME:** `IntersectionObserver` (`rootMargin: 300px`, tek atış).
+⚠️ `poster` DA koşullu olmak zorunda: `<video poster>` erken indiriliyor ve `preload="none"` onu KAPSAMIYOR. Sadece `<source>`ları geciktirirsen kazancın yarısı gider.
+⚠️ Görünürlük ≠ ekranda olmak; `offsetParent` kontrolü tek başına asla yeterli değil.
+
+**Doğrulandı (üç yol birden):** scrollY=0'da hiçbir şey inmiyor (masaüstü + mobil) · footer'a inince iniyor ve oynuyor (`readyState 4`) · **404'teki kurt ekranın üstünde, gecikmesiz oynuyor** · **reduce-motion'da hâlâ yalnız poster iniyor, video inmiyor** (bileşenin eski garantisi korundu).
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.

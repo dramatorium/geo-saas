@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
 
 /* ——— KURT KLİBİ — ortak oynatıcı ———
@@ -93,16 +93,64 @@ export function KurtKlip({
 }) {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLVideoElement>(null);
+  /* Öğe kadraja YAKLAŞANA kadar ne afiş ne video inmesin — ayrıntı aşağıda. */
+  const [yakin, setYakin] = useState(false);
+
+  /* ——— GÖRÜNÜRLÜĞE BAĞLI YÜKLEME (08-09'da eklendi) ———
+     ⚠️⚠️ ÖLÇÜLMÜŞ KUSURUN KARŞILIĞI, ERKEN İYİLEŞTİRME DEĞİL: footer HER
+        sayfada var ve maskot ekranın ~24 ekran altında duruyor. Buna rağmen
+        `kurt-isaret-afis.webp` + `kurt-isaret.webm` sayfa açılır açılmaz,
+        HİÇ kaydırmadan iniyordu (`/sozlesme`de scrollY=0'da ölçüldü, hem
+        1400px hem 390px).
+
+     ⚠️⚠️ ESKİ KORUMA NEDEN YETMEDİ: tek koşul `offsetParent === null` idi,
+        yani yalnız `display:none` durumunu yakalıyordu. Footer'daki kap
+        08-09'a kadar `hidden sm:flex` olduğu için MOBİLDE tesadüfen
+        çalışıyordu; kap `flex`e çevrilince koruma sessizce devre dışı kaldı.
+        Masaüstünde (≥640px) zaten hiç korumuyordu. Görünürlük ≠ ekranda
+        olmak — `offsetParent` kontrolü tek başına yeterli değil.
+
+     ⚠️ `poster` DA KOŞULLU: `<video poster>` tarayıcı tarafından erken
+        indiriliyor ve `preload="none"` onu KAPSAMIYOR. Poster'ı da
+        geciktirmezsen kazancın yarısı gitmiş oluyor.
+     ⚠️ `<source>`lar da koşullu: `preload="none"` indirmeyi geciktiriyor ama
+        aşağıdaki effect `load()`+`play()` çağırdığı anda iniyor.
+
+     ⚠️ `rootMargin: 300px`: kullanıcı oraya varmadan önce başlasın, yoksa
+        kadraja girince siyah bir kare bekliyor.
+     ⚠️ Tek atış (`disconnect`): tekrar tekrar `load()` çağırmak oynatmayı
+        baştan başlatıyor ve döngüyü kırıyor.
+     ⚠️ `IntersectionObserver` yoksa (çok eski tarayıcı) doğrudan `true` —
+        eski davranışa düşer, bozulmaz. */
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setYakin(true);
+      return;
+    }
+    const g = new IntersectionObserver(
+      (girdiler) => {
+        if (girdiler.some((x) => x.isIntersecting)) {
+          setYakin(true);
+          g.disconnect();
+        }
+      },
+      { rootMargin: "300px" },
+    );
+    g.observe(v);
+    return () => g.disconnect();
+  }, []);
 
   useEffect(() => {
     const v = ref.current;
-    if (!v || reduce) return;
+    if (!v || reduce || !yakin) return;
     // `offsetParent === null` → öğe display:none. İndirme de oynatma da olmasın.
     if (v.offsetParent === null) return;
     v.load();
     const s = v.play();
     if (s) s.catch(() => {});
-  }, [reduce]);
+  }, [reduce, yakin]);
 
   return (
     <video
@@ -112,14 +160,18 @@ export function KurtKlip({
       muted
       playsInline
       preload="none"
-      poster={afis}
+      poster={yakin ? afis : undefined}
       width={en}
       height={boy}
       className={`select-none ${className}`}
       style={maskeStil(tuyX, tuyY)}
     >
-      <source src={webm} type="video/webm" />
-      <source src={mp4} type="video/mp4" />
+      {yakin && (
+        <>
+          <source src={webm} type="video/webm" />
+          <source src={mp4} type="video/mp4" />
+        </>
+      )}
     </video>
   );
 }
