@@ -714,7 +714,11 @@ Kullanıcının arkadaşı siteye GEO'yu bilmeyen biri gibi bakıp "en alta kada
 
 **YAPILAN:** `Hero.tsx`e "Fiyatları incele →" **düz metin bağlantısı** (buton DEĞİL — kullanıcı butonu reddetmişti; aksan rengi yok, `Ücretsiz tara` birincil kalıyor). Doğrulandı: 111×44px dokunmatik hedef ✓ · arka plan kontrastı en kötü noktada **8,31:1** (AA 4,5) · canlıda tıklama masaüstü scrollY 20593 / mobil 15318, fiyat bölümü ekranda ✓.
 
-**⏸ MOBİL NAVBAR'A "FİYATLAR" — YAPILMADI, YER YOK.** Kullanıcı onayladı ama ölçüm engel çıkardı: 390px'te üst çubukta boş alan yok, **320px'te "Hesap oluştur" zaten iki satıra kırılıyor.** Yer açmanın her yolu etiket/marka kararı (CTA'yı kısaltmak · oku atmak · kelime markasını mobilde gizlemek) → kullanıcıya soruldu, cevap bekliyor.
+**★ MOBİL NAVBAR'A "FİYATLAR" — YAPILDI (kullanıcı kararı: CTA kısalsın).** Ölçüm önce engel çıkarmıştı: 390px'te üst çubukta yalnız 21px boş alan var, "Fiyatlar" 66px istiyor; **320px'te "Hesap oluştur" zaten İKİ SATIRA kırılıyordu.** Çözüm etiket kısaltma — **640px altında "Başla", üstünde "Hesap oluştur"** (masaüstü hiç değişmedi). İki kusur birden kapandı: fiyat artık `md` altında da üst çubukta ve dar ekrandaki iki-satır kırılması bitti.
+⚠️ **"Fiyatlar" 360px ALTINDA BİLEREK GİZLİ** (`min-[360px]:inline-flex md:hidden`): 320px'te çubuğun iç genişliği 250px ve marka + CTA + hamburger onu dolduruyor. Alt sınırı düşürmeden önce 320px'i ÖLÇ.
+⚠️ **Hamburger panelindeki kopya TAM etiketi koruyor** ("Hesap oluştur"); orada satır tam genişlikte, yer sorunu yok. Ayrışma bilinçli.
+⚠️ Etiket "Fiyatlar", navdaki "Fiyatlandırma" değil — dar çubukta 4 karakter yer kazandırıyor, hedef aynı (`/#fiyat`).
+**Canlı doğrulama (320/360/390/1400px):** çubuk taşması her yerde 0px · CTA her yerde tek satır (30px) · 360/390'da "Fiyatlar" tıklaması fiyat bölümünü ekrana getiriyor ✓ · masaüstünde çoğaltma yok, hamburger yalnız `md` altında.
 
 **⚠️⚠️ TAILWIND TUZAĞI — `Button`a öneksiz `hidden` VERMEK GİZLEMİYOR.** `Nav.tsx`teki CTA'da `hidden sm:inline-flex` vardı ve **hiç çalışmamıştı** (390px'te 135px genişlikte, ölçüldü). Sebep: `Button.tsx`teki `base` dizisi `inline-flex` ile başlıyor; iki display yardımcısı da üretiliyor ve kazananı class attribute sırası değil **çıktı CSS'indeki sıra** belirliyor. Önekli varyantlar (`md:hidden`) etkilenmiyor — hamburger buna kanıt. Ölü sınıflar kaldırıldı, görünüm birebir aynı.
 
