@@ -700,7 +700,25 @@ Temizlendi: kısa ve profesyonel bir başlık kaldı (AI tarayıcılarına biler
 ⚠️ KVKK Çerez Rehberi rızanın **gerçekten** geri alınabilmesini istiyor; geri çekmeden sonra 90 gün cihazda kalan bir reklam çerezi bunu karşılamıyor. Bu döngüyü basitleştirme.
 Düzeltme sonrası canlı doğrulama: geri çekme → `_gcl` çerezi **yok**, yeniden yüklemede Google isteği **0**.
 
-**Gözcü:** `scripts/ops/saglik-denetimi.sh` — 24 yol + hangi uygulamanın cevapladığı + rıza kapısı + konteynerler + kaynak + yanıt süresi. Salt okunur (bilerek: otomatik "onaran" gözcü sebebi maskeler). ⚠️ İçerik kontrollerinde `curl | grep -q` **YAZMA**: `grep -q` eşleşince boruyu kapatıyor, `curl` SIGPIPE alıyor, `set -o pipefail` boruyu başarısız sayıyor — kontrol **aradığını bulduğunda** patlıyor. Üstelik kararsız (küçük cevaplarda tesadüfen çalışıyor). Önce değişkene al, sonra `case` ile bak.
+**Gözcü:** `scripts/ops/saglik-denetimi.sh` — 28 yol + hangi uygulamanın cevapladığı + rıza kapısı + konteynerler + kaynak + yanıt süresi. Salt okunur (bilerek: otomatik "onaran" gözcü sebebi maskeler). ⚠️ İçerik kontrollerinde `curl | grep -q` **YAZMA**: `grep -q` eşleşince boruyu kapatıyor, `curl` SIGPIPE alıyor, `set -o pipefail` boruyu başarısız sayıyor — kontrol **aradığını bulduğunda** patlıyor. Üstelik kararsız (küçük cevaplarda tesadüfen çalışıyor). Önce değişkene al, sonra `case` ile bak.
+
+**★ 2026-08-09 — DIŞARIDAN İLK-ZİYARET GERİ BİLDİRİMİ: FİYAT 23. EKRANDA (hero'ya sessiz kısa yol eklendi).**
+Kullanıcının arkadaşı siteye GEO'yu bilmeyen biri gibi bakıp "en alta kadar kaydırmam, yarısında çıktım, navbara tıklardım" dedi. Tartışma "hero'ya fiyat butonu koy" (arkadaş) ve "heroda çirkin durur, navbarda iyi" (kullanıcı) diye kilitlendi; **ölçüm ikisinin de farklı kırılma noktasında haklı olduğunu gösterdi.**
+
+**ÖLÇÜLDÜ (canlı, tahmin değil):**
+- ana sayfa masaüstünde **24.694px = 27,4 ekran**, mobilde 21.794px = 24,3 ekran
+- **sayfanın %88'i sabitlenen (scroll-scrub) bölüm** (21.796/24.694px) — kaydırma çubuğu neredeyse ilerlemiyor, "bitmiyormuş" hissinin kaynağı uzunluk değil **ilerleme geri bildiriminin yokluğu**
+- fiyat bölümü masaüstünde **23.**, mobilde **16.** ekranda başlıyor
+- **masaüstü navbar:** Nasıl çalışır · Fiyatlandırma · SSS · İletişim · Giriş · Hesap oluştur — hepsi sticky, hiç ekrandan çıkmıyor → **kullanıcı burada haklı**
+- **mobil navbar (390px):** yalnız marka + "Hesap oluştur" + hamburger; "Fiyatlandırma" **hamburgerin arkasında** → **arkadaş burada haklı**
+
+**YAPILAN:** `Hero.tsx`e "Fiyatları incele →" **düz metin bağlantısı** (buton DEĞİL — kullanıcı butonu reddetmişti; aksan rengi yok, `Ücretsiz tara` birincil kalıyor). Doğrulandı: 111×44px dokunmatik hedef ✓ · arka plan kontrastı en kötü noktada **8,31:1** (AA 4,5) · canlıda tıklama masaüstü scrollY 20593 / mobil 15318, fiyat bölümü ekranda ✓.
+
+**⏸ MOBİL NAVBAR'A "FİYATLAR" — YAPILMADI, YER YOK.** Kullanıcı onayladı ama ölçüm engel çıkardı: 390px'te üst çubukta boş alan yok, **320px'te "Hesap oluştur" zaten iki satıra kırılıyor.** Yer açmanın her yolu etiket/marka kararı (CTA'yı kısaltmak · oku atmak · kelime markasını mobilde gizlemek) → kullanıcıya soruldu, cevap bekliyor.
+
+**⚠️⚠️ TAILWIND TUZAĞI — `Button`a öneksiz `hidden` VERMEK GİZLEMİYOR.** `Nav.tsx`teki CTA'da `hidden sm:inline-flex` vardı ve **hiç çalışmamıştı** (390px'te 135px genişlikte, ölçüldü). Sebep: `Button.tsx`teki `base` dizisi `inline-flex` ile başlıyor; iki display yardımcısı da üretiliyor ve kazananı class attribute sırası değil **çıktı CSS'indeki sıra** belirliyor. Önekli varyantlar (`md:hidden`) etkilenmiyor — hamburger buna kanıt. Ölü sınıflar kaldırıldı, görünüm birebir aynı.
+
+**⚠️ BU TURDA ÜÇ YANLIŞ ALARM ELENDİ** (hepsi "ölç, tahmin etme" kuralının karşılığı): (1) `scrollWidth` 24px yatay taşma diyordu — `html{overflow-x:clip}` yüzünden **yalan**, gerçekten kaydırılmıyor (taşan öğeler bilinçli `w-screen` hero fonu ve `overflow-x:auto` içindeki tablo); (2) 320px'te marka 10px kırpık görünüyordu — çerez bandı açıkken ölçülmüştü, kapalıyken **0px**; (3) reduce-motion'da sayfanın kısalmadığını görüp "ölü kaydırma" sandım — Odak bölümü boyunca **7/7 ekran farklı içerik**, akış bozulmuyor.
 
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
