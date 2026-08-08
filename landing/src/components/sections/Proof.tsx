@@ -119,9 +119,21 @@ const KAMERA: Durak[] = [
     cy: 0.5,
     rx: 13,
     ry: -9,
-    lab: "Genel Bakış",
+    /* ⚠️ ETİKET "Genel Bakış" İDİ, 08-07'de "Tek panel her iş" oldu (kullanıcı
+       isteği). Eskisi panelin sekme adını tekrar ediyordu: aynı karede
+       LivePanel'in sahte arayüzünde de "Genel Bakış" yazan bir sekme var, yani
+       etiket ekranda iki kez okunuyordu ve hiçbir şey söylemiyordu.
+       ⚠️ `.lab` sınıfı metni CSS ile versal yapıyor; kaynakta cümle düzeninde
+          kalsın, buraya BÜYÜK HARFLE yazma (diğer duraklar da öyle). */
+    lab: "Tek panel her iş",
+    /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi metrik
+       sayıyordu ("Taranan prompt, aylık atıf, rakip açığı, görünürlük skoru ve
+       öncelikli aksiyonlar, hepsi tek ekranda."); yenisi acıyla açıp faydayla
+       kapıyor. Metrik listesi kaybolmadı, zaten ekranda görünüyor.
+       ⚠️ "yapay zekâ" şapkalı yazıldı: hero ve alt cümle de öyle, aynı karede
+          iki yazım hata gibi duruyor. */
     metin:
-      "Taranan prompt, aylık atıf, rakip açığı, görünürlük skoru ve öncelikli aksiyonlar — hepsi tek ekranda.",
+      "Dağılmış verilere veda edin. Hızlı analizden öncelikli görevlere kadar yapay zekâ arama sıralamalarınızı tek bir kontrol panelinden yönetin.",
   },
   {
     s: 1.75,
@@ -130,8 +142,13 @@ const KAMERA: Durak[] = [
     rx: 6,
     ry: -7,
     lab: "Üç sayı",
+    /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi mekanizmayı
+       anlatıyordu ("her sayının altında son dönemin eğrisi ve bir önceki
+       döneme göre farkı var"); yenisi aynı şeyi okuma biçimi üzerinden
+       söylüyor: anlık fotoğraf değil, trendi olan hikâye.
+       ⚠️ "yapay zekâ" şapkalı: sayfanın geri kalanıyla aynı yazım. */
     metin:
-      "Her sayının altında son dönemin eğrisi ve bir önceki döneme göre farkı var. Tek başına bir rakam değil, yönü belli bir rakam.",
+      "Ekranda öylece duran, dilsiz rakamları unutun. Sitenizin yapay zekâdaki performansını anlık bir fotoğraf gibi değil, geçmişi ve trendi olan bir hikâye gibi okuyun.",
   },
   {
     s: 1.55,
@@ -141,7 +158,12 @@ const KAMERA: Durak[] = [
     ry: 6,
     lab: "Zaman içinde",
     metin:
-      "6 motorun birleşik atıf oranı. Günlük, haftalık, aylık, yıllık — imleci gezdirince her nokta kendi ayını ve değerini veriyor.",
+      /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi arayüzü
+         tarif ediyordu ("imleci gezdirince her nokta kendi ayını ve değerini
+         veriyor"); yenisi ne işe yaradığını söylüyor.
+         ⚠️ "yıllık" ve imleç etkileşimi metinden düştü ama panelde DURUYOR;
+            metin özellik saymayı bıraktı, özellik kaybolmadı. */
+      "Altı motorun ortak nabzı. Sadece genel gidişatı değil; günlük, haftalık ve aylık bazda tam olarak hangi noktada olduğunuzu net verilerle inceleyin.",
   },
   {
     s: 2.2,
@@ -151,7 +173,13 @@ const KAMERA: Durak[] = [
     ry: 8,
     lab: "Tek sayı, üç referans",
     metin:
-      "Görünürlük skoru tek başına bir şey söylemez. Panelde her zaman üç referansla durur: bu dönem, sektör hedefi, geçen dönem.",
+      /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi panelin
+         nasıl gösterdiğini anlatıyordu; yenisi okuyucuya nasıl okuyacağını
+         söylüyor ve üç ekseni açıkça adlandırıyor.
+         ⚠️ İki noktadan sonra KÜÇÜK HARF: devamı bağımsız bir cümle değil,
+            sıralama. TDK kuralı bu yönde; kullanıcının taslağında "Geçen"
+            büyüktü, düzeltildi. */
+      "Çıplak bir rakam kafa karıştırır. Görünürlüğünüzü her zaman üç eksende okuyun: geçen dönemki hâliniz, şu anki konumunuz ve pazarın sizden beklediği sektör hedefi.",
   },
   {
     s: 2.05,
@@ -161,7 +189,11 @@ const KAMERA: Durak[] = [
     ry: 7,
     lab: "Sırada ne var",
     metin:
-      "Öncelikli aksiyonlar: skoru en çok yükseltecek işler, her birinin etkisi ve eforu etiketli.",
+      /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Beş durağın
+         sonuncusu; eskisi ekrandaki alanı tarif ediyordu, yenisi seçim
+         yorgunluğuyla açıp önceliklendirmeyle kapıyor. Turdaki beş metin artık
+         aynı dilde: acı, sonra fayda. */
+      "Yüzlerce olasılık arasında kaybolmayın. En düşük eforla en yüksek etkiyi yaratacak öncelikli görevleriniz her an elinizin altında.",
   },
 ];
 
@@ -284,7 +316,7 @@ export function PanelProof() {
   const d = KAMERA[durak];
 
   return (
-    <section className="band pb-0" id="nasil" aria-label="Panelden görünüm">
+    <section className="band pb-0" id="nasil" data-bolum="nasil" aria-label="Panelden görünüm">
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
       <div ref={kap} className="relative hidden h-[440vh] lg:block">
         <motion.div

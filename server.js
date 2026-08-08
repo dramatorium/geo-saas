@@ -167,6 +167,14 @@ app.use('/mcp', mcpRouter); // durumsuz MCP (geo_audit aracı)
 // silinir ve bu blok da kalkar (o zaman git geçmişinden geri alınır).
 app.use(createPrototypeGate(env.NODE_ENV));
 
+/* ⚠️ ÇEREZ AYDINLATMA METNİ uzantısız adresten servis ediliyor: çerez bandı ve tercih
+   paneli (/cerez.js) `/cerezler` adresine bağlanıyor ve Next tarafındaki karşılığı da
+   `/cerezler`. İki uygulama aynı adresi vermeli, yoksa bant kırık bağlantı gösterir.
+   ⚠️ KONUM ŞART: express.static'ten ÖNCE. Sonra konulursa statik katman devreye girmez
+   çünkü `/cerezler` diye bir dosya yok, istek 404'e düşer. */
+app.get('/cerezler', (req, res) =>
+  res.sendFile(path.join(__dirname, 'public', 'cerezler.html')));
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // API routes (specific mounts first, generic /api last).

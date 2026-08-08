@@ -2,37 +2,43 @@
 <!-- Okami landing (Prototip 1 tasarimi + scrollytelling kurgusu). CSP script-src 'self': govde -> landing.js + scrolly.js (defer), tema -> landing-theme.js (head). Inline <style>/style= korunur (style-src 'unsafe-inline'). -->
 <html lang="tr">
 <head>
-  <!-- Google etiketi (Google Ads · AW-18344712328) — <head> başında, sayfa başına TEK kez.
-       Başlatma bloğu /gtag-init.js'te: CSP script-src 'self' inline script'i blokluyor. -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18344712328"></script>
-  <script src="/gtag-init.js"></script>
+  <!-- ——— ÇEREZ RIZA KAPISI ———
+       ⚠️⚠️ GOOGLE ADS ETİKETİ ARTIK BURADAN YÜKLENMİYOR. Eskiden gtag/js +
+          /gtag-init.js doğrudan buradaydı ve rıza olmadan çalışıyordu (ölçüldü:
+          _gcl_au 90 gün + doubleclick test_cookie + yeniden pazarlama çağrıları).
+          Etiketi artık /cerez.js yüklüyor ve YALNIZCA açık rıza sonrası.
+          `gtag-init.js` bu yüzden silindi.
+       ⚠️⚠️ ASYNC DEĞİL ve <head>'in BAŞINDA: rıza kapısı sayfadaki ilk script
+          olmalı, yoksa `consent default` sırası bozulur ve bant flash eder.
+       ⚠️ Gerekçeler public/cerez.js dosyasının başında. -->
+  <script src="/cerez.js"></script>
 
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <!-- ═══ SEO / GEO katmanı ═══
      Başlık ARAMA için (kategori kelimesi önde: marka henüz aranmıyor, "yapay zekâ görünürlüğü" aranıyor),
      og:title SOSYAL için (marka sesi orada korunur). İkisi bilerek farklı. -->
-<title>Okami — Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu</title>
+<title>Okami · Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu</title>
 <meta name="description" content="Markanız ChatGPT, Gemini ve Perplexity cevaplarında anılıyor mu? Okami ölçer, eksik yapısal sinyalleri üretip sitenize basar ve artışı önce/sonra kanıtlar." />
 <link rel="canonical" href="https://www.okamihub.com/" />
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
 <meta name="author" content="Okami" />
 <meta name="theme-color" content="#f9f5ee" />
-<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt — AI motorları için özet" />
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt · AI motorları için özet" />
 
 <!-- Sosyal paylaşım -->
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Okami" />
 <meta property="og:locale" content="tr_TR" />
 <meta property="og:url" content="https://www.okamihub.com/" />
-<meta property="og:title" content="Okami — AI'da görünür ol, kanıtla" />
+<meta property="og:title" content="Okami · AI'da görünür ol, kanıtla" />
 <meta property="og:description" content="AI cevaplarında markan anılıyor mu? Ücretsiz ölç, eksik yapısal sinyalleri gör. Rakipler ölçer; biz düzeltip kanıtlarız." />
 <meta property="og:image" content="https://www.okamihub.com/img/og-cover.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="Okami — terrakota kil kurt figürü ve “AI'da görünür ol, kanıtla” başlığı" />
+<meta property="og:image:alt" content="Okami: terrakota kil kurt figürü ve “AI'da görünür ol, kanıtla” başlığı" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Okami — AI'da görünür ol, kanıtla" />
+<meta name="twitter:title" content="Okami · AI'da görünür ol, kanıtla" />
 <meta name="twitter:description" content="AI cevaplarında markan anılıyor mu? Ücretsiz ölç, eksik yapısal sinyalleri gör." />
 <meta name="twitter:image" content="https://www.okamihub.com/img/og-cover.png" />
 
@@ -46,7 +52,7 @@
 {"@type":"Offer","name":"Ücretsiz","price":"0","priceCurrency":"TRY","description":"Hesapsız teknik tarama; ücretsiz hesapla 1 site ve ömür boyu 1 manuel tarama.","availability":"https://schema.org/InStock","url":"https://www.okamihub.com/"},
 {"@type":"Offer","name":"PRO","price":"2990","priceCurrency":"TRY","description":"3 site, aylık 30 manuel tarama, zamanlanmış taramalar, site başına 5 rakip, injector erişimi.","availability":"https://schema.org/InStock","url":"https://www.okamihub.com/","priceSpecification":{"@type":"UnitPriceSpecification","price":"2990","priceCurrency":"TRY","referenceQuantity":{"@type":"QuantitativeValue","value":1,"unitCode":"MON"}}},
 {"@type":"Offer","name":"Ajans","price":"9990","priceCurrency":"TRY","description":"25 site, aylık 300 manuel tarama, site başına 10 rakip, white-label rapor.","availability":"https://schema.org/InStock","url":"https://www.okamihub.com/","priceSpecification":{"@type":"UnitPriceSpecification","price":"9990","priceCurrency":"TRY","referenceQuantity":{"@type":"QuantitativeValue","value":1,"unitCode":"MON"}}}]},
-{"@type":"WebPage","@id":"https://www.okamihub.com/#webpage","url":"https://www.okamihub.com/","name":"Okami — Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu","description":"Markanız ChatGPT, Gemini ve Perplexity cevaplarında anılıyor mu? Okami ölçer, eksik yapısal sinyalleri üretip sitenize basar ve artışı önce/sonra kanıtlar.","isPartOf":{"@id":"https://www.okamihub.com/#website"},"about":{"@id":"https://www.okamihub.com/#software"},"inLanguage":"tr-TR","primaryImageOfPage":{"@type":"ImageObject","url":"https://www.okamihub.com/img/og-cover.png"}}
+{"@type":"WebPage","@id":"https://www.okamihub.com/#webpage","url":"https://www.okamihub.com/","name":"Okami · Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu","description":"Markanız ChatGPT, Gemini ve Perplexity cevaplarında anılıyor mu? Okami ölçer, eksik yapısal sinyalleri üretip sitenize basar ve artışı önce/sonra kanıtlar.","isPartOf":{"@id":"https://www.okamihub.com/#website"},"about":{"@id":"https://www.okamihub.com/#software"},"inLanguage":"tr-TR","primaryImageOfPage":{"@type":"ImageObject","url":"https://www.okamihub.com/img/og-cover.png"}}
 ]}
 </script>
 
@@ -3400,7 +3406,7 @@
   <div class="thr thr-b" aria-hidden="true">
     <p class="thr-b-line">
       <span>AI seni anıyor mu?</span>
-      <span>Önce ölçüyoruz — altı motorda, tek tek.</span>
+      <span>Önce ölçüyoruz: altı motorda, tek tek.</span>
       <span>Sonra nedenini buluyoruz.</span>
       <span>Eksik sinyalleri üretip sitene alıyoruz.</span>
       <span>Sonra tekrar ölçüyoruz. Fark buradan görünür.</span>
@@ -3454,7 +3460,7 @@
            espresso). Kalkınca nav'da hiç renk kalmadı; sayfanın sıcaklığı yalnız hero manzarasından
            geliyor. Nav'a renk geri istenirse bilinçli bir karar olmalı, kazara değil. -->
       <!-- (aşağıdaki img: espresso lockup) -->
-      <a class="brand" href="/" aria-label="Okami — ana sayfa"><img class="brand-logo" src="/img/logo-okami-inv.svg" alt="Okami" width="79" height="30"></a>
+      <a class="brand" href="/" aria-label="Okami ana sayfası"><img class="brand-logo" src="/img/logo-okami-inv.svg" alt="Okami" width="79" height="30"></a>
       <nav class="nav-links">
         <!-- "Özellikler" bağlantısı kaldırıldı 08-04 (01-04 destesi landing'den çıktı; bölüm dönerse bağlantı da döner) -->
         <a href="#nasil">Nasıl çalışır</a>
@@ -3746,7 +3752,7 @@
         <!-- Konuşma: sor → ölç → düzelt. Rakamlar ÖRNEK ekran içeriği (orneksite.com placeholder'ı bunu
              açıkça demo yapıyor); gerçek müşteri/vaka iddiası YOK. Etkileşimli öğe de yok. -->
         <div class="prf-thread">
-          <p class="prf-msg prf-me">"en iyi yapı market İstanbul" — bu sorguda görünüyor muyum?</p>
+          <p class="prf-msg prf-me">"en iyi yapı market İstanbul", bu sorguda görünüyor muyum?</p>
 
           <div class="prf-row">
             <img src="/img/logo-okami-mark-inv.svg" alt="Okami" width="26" height="26">
@@ -3763,7 +3769,7 @@
           <div class="prf-row">
             <img src="/img/logo-okami-mark-inv.svg" alt="Okami" width="26" height="26">
             <div class="prf-msg">
-              Hizmet sayfanda <b>FAQPage şeması</b> yok ve <b>llms.txt</b> kapsam satırı eksik — motorlar
+              Hizmet sayfanda <b>FAQPage şeması</b> yok ve <b>llms.txt</b> kapsam satırı eksik; motorlar
               seni bu sorguya bağlayamıyor. 3 yapısal varlık hazır.
               <span class="prf-do">Sitene deploy et</span>
             </div>
@@ -3778,7 +3784,7 @@
               orneksite.com
             </span>
           </div>
-          <p class="prf-ph">Bir sorgu yaz — "en iyi yapı market İstanbul"…</p>
+          <p class="prf-ph">Bir sorgu yaz: "en iyi yapı market İstanbul"…</p>
         </div>
       </div>
 
@@ -3808,11 +3814,11 @@
       <h2 id="pvw2H"><span>Rakip nerede kazanıyor?</span><br>Prompt prompt gör.</h2>
 
       <figure class="pvw-shot">
-        <img src="/img/panel-rakip-live.webp" alt="Okami paneli — Rakipler ekranı: rakip görünürlüğü, pazar payı (SoV) ve seni geçtiği promptlar tablosu" width="2000" height="1550" loading="lazy" decoding="async">
+        <img src="/img/panel-rakip-live.webp" alt="Okami panelinin Rakipler ekranı: rakip görünürlüğü, pazar payı (SoV) ve seni geçtiği promptlar tablosu" width="2000" height="1550" loading="lazy" decoding="async">
       </figure>
 
       <div class="pvw-side">
-        <p class="pvw-claim"><b>Her hedef sorguda kim önde</b> — pazar payı, sıra farkı ve seni geçtiği promptlar, hangi motorda olduğuyla birlikte.</p>
+        <p class="pvw-claim"><b>Her hedef sorguda kim önde</b>: pazar payı, sıra farkı ve seni geçtiği promptlar, hangi motorda olduğuyla birlikte.</p>
         <p class="pvw-lab">Panelde</p>
         <ul class="pvw-list">
           <li>Rakip görünürlüğü karşılaştırması</li>
@@ -3950,14 +3956,14 @@ POST <span class="s">/mcp</span>
                  satır sığmıyordu. Kısası da GEÇERLİ — public/llms.txt express.static ile /llms.txt'ten
                  de servis ediliyor (server.js), yani uydurma bir yol değil. -->
             <pre class="sc-code"><span class="c">$</span> curl orneksite.com/llms.txt
-<span class="s">✓</span> llms.txt <span class="c">— hizmet kapsamı</span>
-<span class="s">✓</span> ai-plugin.json <span class="c">— araç yüzeyi</span>
-<span class="s">✓</span> JSON-LD <span class="c">— Organization</span></pre>
+<span class="s">✓</span> llms.txt <span class="c">: hizmet kapsamı</span>
+<span class="s">✓</span> ai-plugin.json <span class="c">: araç yüzeyi</span>
+<span class="s">✓</span> JSON-LD <span class="c">: Organization</span></pre>
           </div>
         </div>
         <div class="sc-foot">
           <h3 class="sc-t">Keşif dosyaları</h3>
-          <p class="sc-d">Motorların okuduğu yapısal dosyalar üretilir ve sitende yayına alınır — tahmine yer kalmaz.</p>
+          <p class="sc-d">Motorların okuduğu yapısal dosyalar üretilir ve sitende yayına alınır; tahmine yer kalmaz.</p>
         </div>
       </article>
     </div>
@@ -3999,7 +4005,7 @@ POST <span class="s">/mcp</span>
           <ul class="who-get">
             <li>6 AI motorunda hedef sorgu bazlı görünürlük ölçümü</li>
             <li>Eksik yapısal sinyaller üretilip sitenizde yayına alınır</li>
-            <li>Rakip kıyası — pazar payı ve sizi geçtiği promptlar</li>
+            <li>Rakip kıyası: pazar payı ve sizi geçtiği promptlar</li>
             <li>Aylık önce/sonra raporu</li>
           </ul>
         </div>
@@ -4013,10 +4019,10 @@ POST <span class="s">/mcp</span>
         <div>
           <span class="who-lab">Elinize ne geçer</span>
           <ul class="who-get">
-            <li>Çoklu müşteri paneli — her müşteri ayrı çalışma alanı</li>
+            <li>Çoklu müşteri paneli: her müşteri ayrı çalışma alanı</li>
             <li>Müşteriye sunulabilir rapor çıktısı</li>
             <li>Yapısal varlıkların müşteri sitesine deploy'u</li>
-            <li>Ekibinize devir — süreci siz yürütecekseniz kurulum ve eğitim</li>
+            <li>Ekibinize devir: süreci siz yürütecekseniz kurulum ve eğitim</li>
           </ul>
         </div>
       </div>
@@ -4031,7 +4037,7 @@ POST <span class="s">/mcp</span>
           <ul class="who-get">
             <li>Sitenizin AI görünürlük durum tespiti</li>
             <li>Gereken dosyalar üretilip sizin yerinize yayına alınır</li>
-            <li>WordPress eklentisi ya da doğrudan kurulum — hangisi uygunsa</li>
+            <li>WordPress eklentisi ya da doğrudan kurulum (hangisi uygunsa)</li>
             <li>Sade aylık özet: skor arttı mı, nerede</li>
           </ul>
         </div>
@@ -4073,7 +4079,7 @@ POST <span class="s">/mcp</span>
       <div class="engage-step">
         <span class="engage-n">Adım 4</span>
         <h3>Ölçüm ve rapor</h3>
-        <p>Aynı sorgular düzenli aralıkla yeniden ölçülür. Değişimi önce/sonra olarak raporlarız — arttıysa da artmadıysa da.</p>
+        <p>Aynı sorgular düzenli aralıkla yeniden ölçülür. Değişimi önce/sonra olarak raporlarız: arttıysa da artmadıysa da.</p>
         <span class="engage-when">Aylık · sürekli</span>
       </div>
     </div>
@@ -4091,7 +4097,7 @@ POST <span class="s">/mcp</span>
         <h4>Ajans / white-label</h4>
         <p>Müşteri sayısına göre. Panel sizin adınıza çalışır, raporu siz sunarsınız.</p>
       </div>
-      <p class="engage-note">Rakamı görüşmede netleştiriyoruz — kapsamı bilmeden fiyat vermek ikimizi de yanıltır.</p>
+      <p class="engage-note">Rakamı görüşmede netleştiriyoruz; kapsamı bilmeden fiyat vermek ikimizi de yanıltır.</p>
     </div>
   </section>
 
@@ -4262,7 +4268,7 @@ POST <span class="s">/mcp</span>
     <div class="cf-grid">
       <div class="cf-l">
         <h2 id="ctH">Konuşalım</h2>
-        <p class="sec-lede">Sitenizi tarayıp ne çıktığını birlikte okuyalım. Uygun olmadığımızı düşünürsek bunu ilk görüşmede söyleriz — kimsenin vakti boşa gitmesin.</p>
+        <p class="sec-lede">Sitenizi tarayıp ne çıktığını birlikte okuyalım. Uygun olmadığımızı düşünürsek bunu ilk görüşmede söyleriz; kimsenin vakti boşa gitmesin.</p>
 
         <!-- ★ Telefon + konum kullanıcı tarafından verildi (07-31). Sitede daha önce HİÇ yoktu —
              KVKK'daki adres/VKN alanları hâlâ placeholder.
@@ -4323,8 +4329,8 @@ POST <span class="s">/mcp</span>
         <div class="cf-f">
           <label for="cfTopic">Ne konuşmak istiyorsunuz?</label>
           <select id="cfTopic" name="topic">
-            <option value="durum-tespiti">Durum tespiti — tek seferlik denetim</option>
-            <option value="surekli">Sürekli çalışma — aylık ölçüm + yayın</option>
+            <option value="durum-tespiti">Durum tespiti: tek seferlik denetim</option>
+            <option value="surekli">Sürekli çalışma: aylık ölçüm + yayın</option>
             <option value="ajans">Ajans / white-label</option>
             <option value="diger">Diğer</option>
           </select>
@@ -4390,6 +4396,7 @@ POST <span class="s">/mcp</span>
           <a href="mailto:info@okamihub.com">İletişim</a>
           <a href="/kvkk.html">KVKK Aydınlatma</a>
           <a href="/gizlilik.html">Gizlilik</a>
+          <a href="/cerezler">Çerez Aydınlatma</a>
           <a href="/sozlesme">Kullanım Şartları</a>
         </div>
         <div class="ft-cta">
@@ -4422,7 +4429,7 @@ POST <span class="s">/mcp</span>
       <button class="scan-x" id="scanClose" aria-label="Kapat">×</button>
       <form class="scan-form" id="scanForm" novalidate>
         <h3 id="scanTitle">Siteniz AI'a hazır mı?</h3>
-        <label class="scan-form-lbl" for="scanUrl">Adresinizi girin — yapısal AI-hazırlığınızı gerçek zamanlı ölçelim.</label>
+        <label class="scan-form-lbl" for="scanUrl">Adresinizi girin, yapısal AI-hazırlığınızı gerçek zamanlı ölçelim.</label>
         <div class="scan-form-row">
           <input class="scan-in" id="scanUrl" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="siteniz.com" aria-label="Web sitenizin adresi" />
           <button type="submit" class="btn btn-dark scan-go" id="scanGo">Tara</button>
@@ -4435,7 +4442,7 @@ POST <span class="s">/mcp</span>
       </div>
       <div id="scanResult" hidden>
         <p class="sr-note"></p>
-        <a class="btn btn-dark sr-cta" href="#iletisim">Sonucu birlikte okuyalım — görüşme al</a>
+        <a class="btn btn-dark sr-cta" href="#iletisim">Sonucu birlikte okuyalım, görüşme al</a>
       </div>
     </div>
   </div>

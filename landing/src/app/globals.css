@@ -89,6 +89,25 @@
   --gutter: 24px;
   --nav-h: 53px;
   --prose: 39rem;            /* Linear'ın prose-max-width'i 624px; bizde 624 = 39rem */
+  /* ızgara dokusu — bkz. `.izgara-hafif` */
+  --izgara-adim: 64px;
+  /* ⚠️ ÇİZGİ RENGİ `--color-line`DAN TÜRETİLİYOR, bağımsız bir hex DEĞİL:
+     palet değişirse ızgara da birlikte kayıyor.
+     ⚠️⚠️ %40 = PRATİK TABAN, DAHA AŞAĞI İNME — SEBEBİ 8-BİT YUVARLAMA.
+        Kullanıcı iki turda "düşür" dedi (0,05 → 0,0325 → 0,02); üçüncü tur
+        ANLAMSIZ olur çünkü ölçümde şu çıktı (#1b1b1e zemin, DPR 1):
+          %65 → rgb(34,34,37)  Δ7  1,083:1
+          %50 → rgb(32,32,35)  Δ5  1,057:1
+          %40 → rgb(31,31,34)  Δ4  1,045:1   ← şimdiki
+          %30 → rgb(31,31,34)  Δ4  1,045:1   ← %40 İLE AYNI PİKSEL
+          %20 → rgb(29,29,32)  Δ2  1,022:1   ← gözle seçilmiyor
+        Yani %40 ile %30 ekranda BİREBİR aynı; altına inmek ya hiçbir şey
+        değiştirmiyor ya da ızgarayı tamamen yok ediyor. Daha soluk isteniyorsa
+        çözüm opaklık değil: adımı büyüt (`--izgara-adim`) ya da maskeyi
+        genişlet.
+     ⚠️ Yükseltme: %8'de (`--color-line-2`) kart kenarlarıyla eşitleniyor,
+        %11'de (1,36:1) sayfa dokuya değil çizelgeye benziyor. */
+  --izgara-cizgi: color-mix(in srgb, var(--color-line) 40%, transparent);
 
   /* hareket — Linear'ın süreleri: hızlı .1 · normal .18 · geniş .25 */
   --t-quick: 0.1s;
@@ -117,6 +136,27 @@
 }
 @media (max-width: 900px) { .grid12 { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; } }
 @media (max-width: 560px) { .grid12 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+
+/* ——— FOOTER BİNDİRMESİ ———
+   Aşağı kaydırınca footer #iletisim'in ÜZERİNE biniyor: iletişim bölümü
+   `lg:sticky lg:top-0` ile ekrana çakılı kalıyor, footer onun üstünden geçiyor.
+
+   ⚠️⚠️ ÜÇ ÖLÇÜ TEK KAYNAKTAN OKUNUYOR, AYIRMA:
+        page.tsx boş div  : sticky'ye yol açıyor (main'in son çocuğu)
+        footer margin-top(-): o yolu geri kapatıyor, sayfa boyu değişmiyor
+        footer min-height   : footer'ın kapladığı ekran payı
+      Üçü farklı olursa ya sayfa dibinde ölü boşluk kalır ya footer kırpılır.
+   ⚠️⚠️ YOL AÇAN ŞEY BOŞ BİR DİV, `padding` DEĞİL. Önce main'e
+      `padding-bottom` verildi ve HİÇ ÇALIŞMADI: sticky öğe üst öğenin
+      CONTENT BOX'ı ile sınırlı, padding o kutuya girmiyor. Ölçüldü —
+      main pb 920px iken #iletisim dipte top −614px, bindirme 0px.
+   ⚠️ 1024px ALTINDA 0px — etki bilerek KAPALI. Ölçüldü: 390×844'te
+      #iletisim 985px, ekrandan uzun. Orada yapıştırılsaydı formun altı
+      (Gönder butonu) ekran dışında kalır, kullanıcı gönderemezdi.
+   ⚠️ 92svh, 100svh DEĞİL: kullanıcı "tam full değil, hafif boşluk olsun
+      yukarıda" dedi. Tepedeki 8svh'de #iletisim görünüyor. */
+:root { --footer-bindirme: 0px; }
+@media (min-width: 1024px) { :root { --footer-bindirme: 92svh; } }
 
 .band { padding-block: var(--spacing-s6); }
 @media (min-width: 768px) { .band { padding-block: var(--spacing-s7); } }
@@ -194,6 +234,75 @@
   color: var(--color-t3);
 }
 
+/* ——— GEMINI İKONU: GÖKKUŞAĞI PARILTISI ———
+   Kullanıcı isteği (08-08): "mouse imleci oraya gelince parıldasın, rengarenk
+   olsun, gökkuşağı renkleri".
+
+   ⚠️ RENKLER SVG'YE ELLE YAZILMADI, MEVCUT GRADYAN DÖNDÜRÜLÜYOR. İkonun kendi
+      gradyanı zaten mavi → mor → pembe; `hue-rotate` 0'dan 360'a dönünce
+      tayfın tamamından geçiyor. Altı ayrı renk durağı yazmaya gerek yok ve
+      ikon durağan hâlinde kendi kimliğinde kalıyor.
+   ⚠️ SIRA ÖNEMLİ: `saturate` ve `drop-shadow` önce, `hue-rotate` SONRA.
+      Böylece hâle de ikonla birlikte renk değiştiriyor. hue-rotate'i başa
+      alırsan gölge sabit kalır ve parıltı yarım görünür.
+   ⚠️ `will-change` YOK, bilerek: animasyon yalnız hover'da çalışıyor, sürekli
+      bir katman ayırmanın bedeli faydasından büyük.
+   ⚠️ REDUCE-MOTION'DA DÖNGÜ YOK ama tepki var: doygunluk ve hâle kalıyor,
+      yalnız sonsuz dönüş kapanıyor. Hover geri bildirimini tamamen silmek
+      öğeyi ölü gösterir. */
+@keyframes okami-parilti {
+  from {
+    filter: saturate(1.55) drop-shadow(0 0 14px rgba(155, 114, 203, 0.55)) hue-rotate(0deg);
+  }
+  to {
+    filter: saturate(1.55) drop-shadow(0 0 14px rgba(155, 114, 203, 0.55)) hue-rotate(360deg);
+  }
+}
+
+.gemini-parilti {
+  transition: transform 0.25s var(--ease-out-quart, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.gemini-parilti:hover,
+.gemini-parilti:focus-visible {
+  animation: okami-parilti 2.6s linear infinite;
+  transform: scale(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gemini-parilti,
+  .gemini-parilti:hover,
+  .gemini-parilti:focus-visible {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+  .gemini-parilti:hover {
+    filter: saturate(1.55) drop-shadow(0 0 14px rgba(155, 114, 203, 0.55));
+  }
+}
+
+/* ——— TABLO REGİSTRİ (vaka/içerik sayfalarının başlık kesimi) ———
+   Kullanıcı isteği (08-07): "bu kısmın tasarımı şurası gibi olsun, yazı
+   fontları falan" — işaret edilen yer FİYAT KARŞILAŞTIRMA TABLOSU. O tablo
+   ölçüldü: pjs · 590 · ls -0.176px/14px (= -0.0126em). Sayfanın geri kalanı
+   başlıklarda Archivo 680 / -0.028em kullanıyor, yani çok daha gür bir kesim.
+
+   ⚠️ NEDEN SAVUNULABİLİR: vaka sayfaları PAZARLAMA değil KANIT sayfası —
+      Search Console rakamları, kaynak satırları, ekran görüntüleri. Tablo
+      kesimi (sakin, veri gibi) bu içeriğin doğal registri; Archivo'nun
+      manşet kesimi rakamların üstüne bağırıyordu.
+   ⚠️ ÖLÇEK DEĞİŞMEDİ, YALNIZ KESİM: punto ve hiyerarşi aynı kaldı — h1 hâlâ
+      44px. "Tablo gibi olsun" küçült demek değildi.
+   ⚠️ `letter-spacing` TABLODAN BİREBİR (-0.0126em). Daha da sıkarsan
+      Archivo'nun manşet hissine geri dönersin, açarsan dağılır.
+   ⚠️ Ana sayfa bölüm başlıkları BU SINIFI KULLANMIYOR ve kullanmamalı; orası
+      pazarlama anlatısı, kesim ayrımı bilinçli. */
+.baslik-duz {
+  font-family: var(--font-sans);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.0126em;
+}
+
 /* odak — Linear focus-ring-width 2px */
 :focus-visible {
   outline: 2px solid var(--color-ac);
@@ -215,6 +324,76 @@
   transition: top var(--t) var(--ease-out-quart);
 }
 .skip:focus { top: 12px; }
+
+/* ——— HAFİF IZGARA (bilgi/yasal sayfalarının zemini) ———
+   Kullanıcı isteği (08-08): SSS, KVKK, Gizlilik, Çerez Aydınlatma ve Kullanım
+   Şartları sayfalarının zeminine hafif bir grid.
+
+   ⚠️⚠️⚠️ ÜÇÜ BİRLİKTE GEREKLİ: `position:relative` + `isolation:isolate` +
+      `z-index:-1`. Biri eksikse ızgara ya görünmez ya da metnin üstünü örter.
+      İLK SÜRÜMDE `isolation` YOKTU VE IZGARA HİÇ BOYANMADI (tarama: y=400
+      satırında ve x=1350 sütununda tek bir renk değişimi bile yok), üstelik
+      `::before`ın computed `background-image`ı DOĞRU görünüyordu — hata
+      geometride değil boyama sırasındaydı:
+        · Negatif z-index'li bir çocuk, EN YAKIN YIĞIN BAĞLAMININ (stacking
+          context) boyama sırasına giriyor — kendi atasının değil.
+        · `main` yığın bağlamı DEĞİLSE `::before` kök bağlama düşüyor ve
+          `main`in KENDİ `bg-bg` arka planı ondan SONRA boyanıyor; ızgara
+          zeminin altında kalıp tamamen kayboluyor.
+        · `isolation:isolate` `main`i yığın bağlamı yapıyor; artık sıra
+          (1) `main`in arka planı, (2) negatif z-index'li `::before`,
+          (3) akıştaki içerik — yani ızgara zeminin ÜSTÜNDE, metnin ALTINDA.
+      ⚠️ `isolation` yerine `transform`/`filter` ile de yığın bağlamı olur ama
+         ONLARI KULLANMA: ikisi de `position:fixed` ve `sticky` torunlarını
+         kırıyor, bu sayfalarda nav sticky. `isolation` bu yan etkiyi taşımıyor.
+      ⚠️ `z-index` hiç yazılmazsa konumlandırılmış `::before` metnin ÜSTÜNE
+         biner ve sayfayı örter; pozitif değer de aynı sonucu verir.
+   ⚠️ `position: relative` olmadan `inset:0` en yakın konumlandırılmış ataya
+      göre hesaplanır ve ızgara sayfanın tamamına taşar.
+
+   ⚠️⚠️ MASKE OLMADAN IZGARA FOOTER'A ÇARPIYOR. `band` dolgusu bitince çizgiler
+      sayfa dibinde sert kesiliyordu; alttaki %22'lik sönme bunu çözüyor.
+      Üstte de kısa bir sönme var: nav'ın hemen altında tam güçte başlayan
+      çizgiler yüzen menü hapıyla çakışıyordu.
+   ⚠️ `mask-image` İKİ YAZIMLA da veriliyor (`-webkit-` önekli olan Safari 15
+      için); birini silme.
+
+   ⚠️ Renk için `--izgara-cizgi` tanımına bak (ölçülmüş gerekçe orada).
+   ⚠️ Adım 64px: `--gutter` ve `wrap` genişliğiyle hizalanmıyor, BİLEREK —
+      ızgara metnin kolonunu taklit etmeye kalkarsa hizasızlık göze batıyor,
+      nötr bir doku olarak kalması daha sessiz. */
+.izgara-hafif {
+  position: relative;
+  isolation: isolate;
+}
+
+.izgara-hafif::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--izgara-cizgi) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--izgara-cizgi) 1px, transparent 1px);
+  background-size: var(--izgara-adim) var(--izgara-adim);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 90px,
+    #000 78%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to bottom, transparent 0, #000 90px, #000 78%, transparent 100%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  /* Dokuyu tamamen kaldırmak yerine daha da siliyoruz; sayfanın kimliği
+     bozulmadan kontrast artıyor. */
+  .izgara-hafif::before {
+    opacity: 0.5;
+  }
+}
 
 .measure { max-width: var(--prose); }
 .scroll-x { overflow-x: auto; }

@@ -77,6 +77,48 @@ services:
     networks:
       - rendernet
 
+  # ——— ERİŞİM PROBU ÇIKIŞLARI (services/probe) ———
+  # ⚠️ `profiles` ARKASINDA: normal `docker compose up` bunları BAŞLATMAZ.
+  #    Açmak için: docker compose --profile probe up -d
+  #    Prob ayrıca ACCESS_PROBE=true + TOR_EXITS istiyor; ikisi de yoksa
+  #    services/probe kendini kapalı sayar ve tek bayt istek yapmaz.
+  # ⚠️ ÜLKE BAŞINA AYRI KONTEYNER ŞART: `ExitNodes` torrc'de global bir ayar,
+  #    istek başına ülke seçilemiyor. Yeni ülke = yeni servis + TOR_EXITS'e satır.
+  # ⚠️ `IsolateSOCKSAuth` KRİTİK: farklı SOCKS kullanıcı adı = farklı devre =
+  #    farklı çıkış IP'si. Probun tüm değeri ucuz çok-örneklemde; bu bayrak
+  #    olmadan tüm istekler aynı devreden çıkar ve desen ölçülemez.
+  # ⚠️ SADECE 'rendernet': tor konteynerlerinin postgres/redis'e erişmesi için
+  #    hiçbir sebep yok (render servisiyle aynı gerekçe).
+  # ⚠️ TR konteyneri YOK ve olmayacak: Türkiye'de çıkış rölesi yok denecek
+  #    kadar az. Referans ayak `safeGet` ile kendi sunucumuzdan alınıyor.
+  tor-eu:
+    profiles: ["probe"]
+    image: alpine:3.20
+    restart: unless-stopped
+    command: >
+      sh -c "apk add --no-cache tor >/dev/null &&
+             printf 'SocksPort 0.0.0.0:9050 IsolateSOCKSAuth\nExitNodes {de},{nl},{fr}\nStrictNodes 1\nMaxCircuitDirtiness 60\n' > /etc/tor/torrc &&
+             exec tor -f /etc/tor/torrc"
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    networks:
+      - rendernet
+
+  tor-us:
+    profiles: ["probe"]
+    image: alpine:3.20
+    restart: unless-stopped
+    command: >
+      sh -c "apk add --no-cache tor >/dev/null &&
+             printf 'SocksPort 0.0.0.0:9050 IsolateSOCKSAuth\nExitNodes {us}\nStrictNodes 1\nMaxCircuitDirtiness 60\n' > /etc/tor/torrc &&
+             exec tor -f /etc/tor/torrc"
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    networks:
+      - rendernet
+
   postgres:
     image: postgres:16
     restart: unless-stopped

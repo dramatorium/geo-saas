@@ -476,7 +476,7 @@
       form.addEventListener('submit', function(e){
         e.preventDefault(); errEl.hidden=true;
         const n=normalize(urlInput.value);
-        if(!n){ errEl.textContent='Geçerli bir adres girin — ör. siteniz.com'; errEl.hidden=false; try{ urlInput.focus(); }catch(_){ } return; }
+        if(!n){ errEl.textContent='Geçerli bir adres girin, ör. siteniz.com'; errEl.hidden=false; try{ urlInput.focus(); }catch(_){ } return; }
         scan(n);
       });
 
@@ -505,7 +505,7 @@
           .then(function(out){
             clearTimeout(to); if(modal.hidden) return;
             if(!out.ok){
-              errMsg = out.status===429 ? 'Çok fazla istek — birkaç dakika sonra tekrar deneyin.'
+              errMsg = out.status===429 ? 'Çok fazla istek. Birkaç dakika sonra tekrar deneyin.'
                      : (out.status>=400 && out.status<500) ? (out.j.message || 'Bu adres taranamadı. Adresi kontrol edin.')
                      : 'Tarama şu an yapılamadı. Az sonra tekrar deneyin.';
             } else if(!out.j.fetched){
@@ -529,7 +529,7 @@
             const gs=pct(rep.globalScore), gr=rep.grade||'—';
             const sd=document.createElement('div'); sd.className='tl score'; sd.innerHTML='<span class="arw">→</span> AI Hazırlık Skoru <b>'+gs+'/100</b> · not <b>'+esc(gr)+'</b>';
             body.appendChild(sd); body.scrollTop=body.scrollHeight;
-            if(note) note.innerHTML='Bu gerçek bir yapısal tarama — sitenizin canlı sayfası okundu. <b>6 AI motorunda alıntılanma oranını</b>, rakip kıyasını ve before/after kanıtını görmek için ücretsiz hesap açın.';
+            if(note) note.innerHTML='Bu gerçek bir yapısal tarama. Sitenizin canlı sayfası okundu. <b>6 AI motorunda alıntılanma oranını</b>, rakip kıyasını ve before/after kanıtını görmek için ücretsiz hesap açın.';
             if(cta){ try{ cta.href='/register?site='+encodeURIComponent(n.host); }catch(_){ } }
             after(reduce?0:340,function(){ res.hidden=false; });
           });
@@ -564,7 +564,7 @@
         bar.addEventListener('submit',function(e){
           e.preventDefault(); barClear();
           const n=normalize(barUrl.value);
-          if(!n){ barError(barUrl.value.trim() ? 'Geçerli bir adres girin — ör. siteniz.com' : 'Önce sitenizin adresini yazın — ör. siteniz.com'); return; }
+          if(!n){ barError(barUrl.value.trim() ? 'Geçerli bir adres girin, ör. siteniz.com' : 'Önce sitenizin adresini yazın, ör. siteniz.com'); return; }
           urlInput.value=barUrl.value;           // modal formu da dolu kalsın (başka yoldan açılırsa)
           modal.hidden=false; reset(); scan(n);
         });
@@ -627,7 +627,7 @@
       // Ucuz ön kontrol — sunucudakiyle aynı eşikler.
       if(body.name.length<2){ say('Adını yazar mısın?','err'); form.querySelector('#cfName').focus(); return; }
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(body.email)){ say('E-posta adresi geçerli görünmüyor.','err'); form.querySelector('#cfEmail').focus(); return; }
-      if(body.message.length<10){ say('Mesaj çok kısa — birkaç cümle yazabilir misin?','err'); form.querySelector('#cfMsg').focus(); return; }
+      if(body.message.length<10){ say('Mesaj çok kısa, birkaç cümle yazabilir misin?','err'); form.querySelector('#cfMsg').focus(); return; }
       if(!body.consent){ say('Devam etmek için KVKK aydınlatma metnini onaylaman gerekiyor.','err'); form.querySelector('#cfConsent').focus(); return; }
 
       busy=true; if(btn) btn.disabled=true;
@@ -650,7 +650,7 @@
           return;
         }
         form.reset();
-        say('Aldık — en kısa sürede dönüş yapacağız.','ok');
+        say('Aldık, en kısa sürede dönüş yapacağız.','ok');
       }).catch(function(){
         clearTimeout(timer);
         say('Bağlantı kurulamadı. info@okamihub.com adresine doğrudan yazabilirsin.','err');

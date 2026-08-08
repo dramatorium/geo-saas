@@ -6,32 +6,74 @@ import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
 import { ArrowRight, ChevronDown } from "@/components/ui/Icons";
 import { ease } from "@/lib/motion";
 
-/* ⚠️ DÜZEN ÜSTÜNDEKİ KARŞILAŞTIRMA TABLOSUYLA AYNI RİTİMDE — kullanıcı
-   isteği ("sss'in tasarımını yukarıdaki gibi yap"). Eskiden 12'li gridde
-   4+8 iki sütundu: solda sabitlenmiş başlık, sağda sorular. Yani sorular
-   sayfanın üçte birinden başlıyordu ve hemen üstündeki tam genişlik
-   tablosuyla iki ayrı hizada duruyordu.
-   Şimdi: başlık üstte, sorular TAM GENİŞLİK, satır ayracı ve dikey ritim
-   tabloyla aynı (`border-line/60`).
-   ⚠️ `border-line-3` → `border-line/60`: tablo o tonu kullanıyor, iki blok
-      üst üste gelince farklı ayraç rengi göze batıyordu. */
+/* ⚠️ DÜZEN: 12'li gridde 4+8 İKİ SÜTUN — solda sabitlenmiş başlık, sağda
+   sorular. Bir ara tam genişliğe çevrilmişti, kullanıcı geri istedi
+   ("layout eskisi gibi olsun sadece küçülsün").
 
+   ⚠️ TİPOGRAFİ FİYAT BÖLÜMÜNDEKİ KARŞILAŞTIRMA TABLOSUNDAN ALINDI — kullanıcı
+      "yazı tipleri falan üsteki gibi olsun, özellikler kısmındaki gibi" dedi.
+      Tablodaki karşılıkları birebir:
+        tablo `text-sm`                     → cevap `text-sm`, soru `0,95rem`
+          (soru bir tık büyük: kullanıcı önce tabloyla eşitlenmesini, sonra
+           "birazcık büyüt" dedi. 14 → 15,2px. Cevap 14'te KALIYOR, yoksa
+           hiyerarşi yine düzleşiyor.)
+        satır rengi `text-t2`               → soru da `text-t2`
+          (kullanıcı tablo satırlarını gösterip "yazı rengi beyaz değil de
+           şu renkler ile aynı olsun" dedi. Soru ARTIK `text-t1` DEĞİL.
+           ⚠️ Soru ile cevap aynı renkte: ayrım yalnız punto ve ağırlıktan
+              geliyor (15,2/500 vs 14/400). Cevabı `text-t3`e düşürüp ayrımı
+              güçlendirmeyi denemedim çünkü paragraf için o ton fazla sönük.)
+        satır başlığı `font-normal text-t2` → soru `font-medium`, rengi t1
+          (kullanıcı "başlıklar bold olsun biraz" dedi: 400 → 500. Cevap
+           400'de KALIYOR — ikisi de kalınlaşırsa soru/cevap ayrımı yalnız
+           renge kalıyor ve liste okunmuyor.)
+        hücre dolgusu `py-3`                → satır dolgusu `py-3.5`
+      Soru `text-t1`, cevap `text-t2`: tabloda da birincil/ikincil ayrımı
+      renkle yapılıyor, punto ve ağırlıkla değil.
+      ⚠️ Soru eskiden `text-h4 font-semibold` (20px) idi. Büyütmeye kalkma:
+         iki blok arka arkaya geliyor ve punto farkı ikisini ayrı sistemden
+         gelmiş gibi gösteriyordu.
+   ⚠️ Ayraç `border-line/60` — tablo da o tonu kullanıyor. */
+
+/* ⚠️⚠️ DÖRT SORUNUN DÖRDÜ DE 08-08'de DEĞİŞTİ (kullanıcı isteği). Eskiler:
+   "Uydurma sonuç üretiyor musunuz?", "Kod yazmam gerekiyor mu?", "Sonuçları ne
+   kadar sürede görürüm?", "Mevcut SEO çalışmamın yerine mi geçiyor?".
+   Yeni set kategoriyi ÖĞRETİYOR (GEO nedir, neden önemli, SEO'dan farkı);
+   rakip taraması TR alıcısının hâlâ "GEO nedir" katmanında olduğunu gösterdi.
+
+   ⚠️⚠️ İKİ ŞEY SESSİZCE KAYBOLDU, BİLEREK KAYIT ALTINA ALINIYOR:
+     1) DÜRÜSTLÜK TAAHHÜDÜ. "Uydurma sonuç üretiyor musunuz? / Hayır. Tüm
+        skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şeyi
+        kanıt diye göstermeyiz." Aynı cümle Statement bölümünden de 08-07'de
+        çıkarılmıştı. Yani bu cümle artık SİTENİN HİÇBİR YERİNDE YOK, oysa
+        ürünün konumlandırmasının çekirdeği o. Geri koyulacak yer burası.
+     2) OPERASYONEL CEVAPLAR: kod gerekmiyor (WordPress eklentisi / Cloudflare
+        Worker / Edge API) ve süre (~2 dakikada ilk skor). Bunlar satın alma
+        önündeki gerçek engellerdi ve artık sayfada cevapsız.
+   ⚠️ Beşinci ve altıncı soru olarak ikisini geri eklemek en ucuz çözüm; liste
+      dört soruyla sınırlı değil, bölüm uzuyor o kadar.
+
+   ⚠️ EM DASH YOK: kullanıcının açık kuralı (08-07). Cevaplarda tire ile cümle
+      bölme yasak, virgül/noktalı virgül/iki nokta kullan.
+   ⚠️ CEVAPLAR KODDA DOĞRULANDI: yapısal sinyal olarak JSON-LD ve llms.txt
+      üretiliyor (Injector), ölçüm motor bazında ve soru bazında yapılıyor.
+      Yeni cevap yazarken ürünün yapmadığı bir şeyi anlatma. */
 const QA = [
   {
-    q: "Uydurma sonuç üretiyor musunuz?",
-    a: "Hayır. Tüm skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şeyi “kanıt” diye göstermeyiz. Bir iyileştirmenin işe yaradığını söylemeden önce before/after ölçümüyle doğrularız.",
+    q: "GEO nedir?",
+    a: "GEO, Generative Engine Optimization'ın kısaltması; Türkçesi kabaca üretken arama motoru optimizasyonu. İşi şu: birisi ChatGPT'ye, Gemini'ye ya da Perplexity'ye bir soru sorduğunda gelen cevabın içinde sizin markanızın da geçmesini sağlamak. SEO sizi sonuç listesine sokar, GEO cevabın içine sokar.",
   },
   {
-    q: "Kod yazmam gerekiyor mu?",
-    a: "Hayır. Üç yol var: WordPress eklentisi, Cloudflare Worker ya da doğrudan Edge API. İlk ikisi kod gerektirmez.",
+    q: "SEO hâlâ önemli mi?",
+    a: "Evet, ve bunu size GEO satan biri söylüyor. İnsanların çoğu hâlâ Google'da arıyor; üstelik yapay zekâ da cevaplarını büyük ölçüde arama sonuçlarından besliyor. SEO'nuz zayıfsa GEO'nuz da zayıf olur. İkisi rakip değil, üst üste biniyor.",
   },
   {
-    q: "Sonuçları ne kadar sürede görürüm?",
-    a: "İlk görünürlük skorunuzu ~2 dakikada alırsınız. Yapısal iyileştirmelerin etkisi, motorlar sitenizi yeniden taradıkça (genelde günler içinde) before/after ölçümüyle doğrulanır.",
+    q: "GEO neden önemli?",
+    a: "Çünkü yapay zekâ size ikinci sayfa vermiyor. Google'da onuncu sıradaysanız birileri yine de aşağı inip sizi bulabilir; bir AI cevabında geçmiyorsanız kullanıcı sizi hiç görmüyor ve görmediğini de bilmiyor. Üstelik her motor farklı cevap veriyor: birinde anılıyor olmanız hepsinde anıldığınız anlamına gelmiyor.",
   },
   {
-    q: "Mevcut SEO çalışmamın yerine mi geçiyor?",
-    a: "Hayır. Okami sitenizin sıralamasını değiştirmez; AI motorlarının sizi anlayıp alıntılayabilmesi için gereken yapısal sinyalleri üretir. SEO ajansınızla birlikte çalışır.",
+    q: "GEO ile SEO arasındaki fark nedir?",
+    a: "Ölçüleri farklı. SEO bir listede yukarı çıkmaya çalışır, başarısı sıralamayla ölçülür. GEO ise cevabın içinde kaynak gösterilmeye çalışır, başarısı kaç motorda ve hangi sorularda anıldığınızla ölçülür. Yöntemleri de kısmen ayrışıyor: SEO'da içerik ve bağlantı ağırlıklıdır, GEO'da makinenin okuyabileceği yapısal işaretler (schema, llms.txt gibi) belirleyici olur.",
   },
 ];
 
@@ -39,66 +81,74 @@ export function Faq() {
   const [open, setOpen] = useState<number | null>(null);
 
   return (
-    <section className="band bg-deep" id="sss">
-      <div className="wrap">
-        <Reveal>
-          <SectionHead eyebrow="Sık sorulanlar." title="Kısa cevaplar." />
-        </Reveal>
-
-        <Reveal className="mt-10 flex flex-col" stagger={0.05}>
-          {QA.map((item, i) => (
-            <RevealItem
-              key={item.q}
-              className="border-b border-line/60 first:border-t first:border-line/60"
-            >
-              <h3>
-                <button
-                  type="button"
-                  onClick={() => setOpen(open === i ? null : i)}
-                  aria-expanded={open === i}
-                  aria-controls={`faq-a-${i}`}
-                  className="flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left text-h4 font-semibold transition-colors duration-200 hover:text-ac"
-                >
-                  {item.q}
-                  <motion.span
-                    animate={{ rotate: open === i ? 180 : 0 }}
-                    transition={ease}
-                    className="grid shrink-0 text-ac"
-                  >
-                    <ChevronDown />
-                  </motion.span>
-                </button>
-              </h3>
-              <AnimatePresence initial={false}>
-                {open === i && (
-                  <motion.div
-                    id={`faq-a-${i}`}
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={ease}
-                    className="overflow-hidden"
-                  >
-                    <p className="max-w-prose pb-6 leading-relaxed text-t2">{item.a}</p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+    <section className="band bg-deep" id="sss" data-bolum="sss">
+      <div className="wrap grid12 items-start">
+        <div className="col-span-full lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
+          <Reveal>
+            {/* ⚠️ Tek satır: eskiden `eyebrow="Sık sorulanlar." title="Kısa cevaplar."`
+                idi, kullanıcı "sıkça sorulan sorular olsun bu" dedi. `eyebrow`
+                isteğe bağlı, verilmeyince ikinci satır hiç basılmıyor. */}
+            <SectionHead title="Sıkça sorulan sorular" />
+            <RevealItem>
+              {/* ⚠️ `/sss.html` İDİ, `/sss` OLDU (08-08). Eski adres kalıcı
+                  yönlendirmeyle yeni sayfaya bağlı, yani kırılmıyordu; ama site
+                  içinden yönlendirme sıçraması yaptırmanın anlamı yok.
+                  ⚠️ Bu bölüm ANA SAYFADAKİ TANITIM (dört soru); tam liste
+                     `/sss` bilgi merkezinde. İkisini birleştirme. */}
+              <a
+                href="/sss"
+                className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-ac transition-colors duration-200 hover:text-ac-dim"
+              >
+                Tüm soruları gör
+                <ArrowRight className="size-4" />
+              </a>
             </RevealItem>
-          ))}
-        </Reveal>
+          </Reveal>
+        </div>
 
-        {/* ⚠️ "Tüm soruları gör" ARTIK LİSTENİN ALTINDA, başlığın yanında değil:
-            tam genişlik düzeninde sol sütun kalmadı. Yeri de daha doğru —
-            dört soruyu okuyup cevabını bulamayan kişi tam buraya iner. */}
-        <Reveal className="mt-8">
-          <a
-            href="/sss.html"
-            className="inline-flex items-center gap-2 font-semibold text-ac transition-colors duration-200 hover:text-ac-dim"
-          >
-            Tüm soruları gör
-            <ArrowRight className="size-[18px]" />
-          </a>
-        </Reveal>
+        <div className="col-span-full lg:col-span-8">
+          <Reveal className="flex flex-col" stagger={0.05}>
+            {QA.map((item, i) => (
+              <RevealItem
+                key={item.q}
+                className="border-b border-line/60 first:border-t first:border-line/60"
+              >
+                <h3>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(open === i ? null : i)}
+                    aria-expanded={open === i}
+                    aria-controls={`faq-a-${i}`}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 py-3.5 text-left text-[0.95rem] font-medium text-t2 transition-colors duration-200 hover:text-ac"
+                  >
+                    {item.q}
+                    <motion.span
+                      animate={{ rotate: open === i ? 180 : 0 }}
+                      transition={ease}
+                      className="grid shrink-0 text-ac"
+                    >
+                      <ChevronDown className="size-4" />
+                    </motion.span>
+                  </button>
+                </h3>
+                <AnimatePresence initial={false}>
+                  {open === i && (
+                    <motion.div
+                      id={`faq-a-${i}`}
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={ease}
+                      className="overflow-hidden"
+                    >
+                      <p className="max-w-prose pb-4 text-sm leading-relaxed text-t2">{item.a}</p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </RevealItem>
+            ))}
+          </Reveal>
+        </div>
       </div>
     </section>
   );

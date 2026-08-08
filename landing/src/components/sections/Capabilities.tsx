@@ -183,7 +183,7 @@ function Sahne() {
              flex öğesinin varsayılan `min-height:auto` değeri küçülmesini
              engelliyor; metin büyüyünce kalan yer eksiye düşüp taşma
              yerine kutuyu kırpıyordu. */}
-      <div className="sticky top-0 flex h-[100svh] flex-col items-center justify-center gap-[clamp(0.5rem,2vh,1.5rem)] overflow-hidden bg-bg pt-[max(4.5rem,9svh)] pb-[6svh]">
+      <div className="sticky top-0 flex h-[100svh] flex-col items-center justify-center gap-[clamp(0.5rem,2vh,1.5rem)] overflow-hidden bg-[#1c1c1f] pt-[max(4.5rem,9svh)] pb-[6svh]">
         <motion.div
           initial={reduce ? { opacity: 1, y: 0 } : { opacity: 0, y: 26 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -191,8 +191,13 @@ function Sahne() {
           transition={{ duration: reduce ? 0 : 0.6, ease: [0.22, 0.61, 0.36, 1] }}
           className="wrap text-center"
         >
+          {/* ⚠️ ÜST ETİKET 08-08'de "Üç bağlantı · üç çıktı" İDİ, kullanıcı
+              "Bunlarda var" yaptı. Eskisi bölümün YAPISINI sayıyordu (kaç
+              bağlantı, kaç çıktı); yenisi doğrudan alttaki logolara işaret
+              ediyor, yani etiket bir sayım değil bir giriş cümlesi.
+              ⚠️ CSS versal yapıyor; kaynağa BÜYÜK HARFLE yazma. */}
           <p className="font-mono text-[0.7rem] font-bold tracking-[0.32em] text-t3 uppercase sm:text-xs">
-            Üç bağlantı · üç çıktı
+            Bunlarda var
           </p>
           <h2 className="mt-3 font-display text-[clamp(1.75rem,5vw,4.25rem)] leading-[0.95] font-semibold tracking-[-0.035em] text-t1 uppercase">
             Panel sadece başlangıç
@@ -217,12 +222,19 @@ function Sahne() {
               /* ⚠️ YAN KENARLAR ERİTİLİYOR — süs değil, DİKİŞ KAPATIYOR.
                  `object-contain` üst/altta boşluk bıraktığı için orada sayfa
                  zemini görünüyor ve dikiş yok; SOL/SAĞDA ise videonun gerçek
-                 kenarı sayfaya değiyor. Kaynak kare tam #1b1b1e olduğu hâlde
-                 kodlama sonrası içerisi 2 basamak açık kalıyor (29,28,31 vs
-                 27,27,30) ve bu fark koyu düz zeminde DİKEY BİR BANT olarak
-                 okunuyor — kullanıcı bunu bir kırpıntıyla bildirdi.
-                 Yatay maske o 2 basamağı görünmez hâle getiriyor; objeler
-                 ortada olduğu için %10'luk erime hiçbir şeyi kesmiyor.
+                 kenarı sayfaya değiyor.
+                 ⚠️⚠️ ASIL ÇÖZÜM ARTIK MASKE DEĞİL, ZEMİN: kabın rengi `bg-bg`
+                    (#1b1b1e) İDİ ve video kodlama sonrası ondan açık kalıyordu
+                    (ölçüm: içi 28,28,31 · sayfa 27,27,30) — fark koyu düz
+                    zeminde dikey bant olarak okunuyordu. Kap zemini videonun
+                    ÖLÇÜLEN rengine (#1c1c1f) çekildi, fark sıfırlandı.
+                    Footer ve 404'te de aynı yol izlendi: yüzeyi videoya
+                    eşitle, videoyu yüzeye kovalama.
+                 ⚠️ MASKE YİNE DE DURUYOR: kaynakta ±1 basamaklık kodlayıcı
+                    gürültüsü var (ölçüldü, R 27-29) ve tarayıcılar aynı
+                    klibi birebir aynı çözmüyor. Maske o payı da yutuyor,
+                    bedeli yok. Kaldırmadan önce hedef tarayıcılarda ölç.
+                 ⚠️ Zemini değiştirirsen bu hex de yeniden ölçülmeli.
                  ⚠️ Dikey maske EKLEME: gerek yok ve ok/gölge diplerini yer. */
               style={{
                 maskImage:
@@ -268,7 +280,7 @@ function Sahne() {
 
 export function Capabilities() {
   return (
-    <section id="baglanti" aria-label="Bağlantılar ve çıktılar">
+    <section id="baglanti" data-bolum="baglanti" aria-label="Bağlantılar ve çıktılar">
       <Sahne />
     </section>
   );

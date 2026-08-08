@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useInView } from "motion/react";
 import Image from "next/image";
+import { Golge } from "@/components/ui/Golge";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { useScrubSpring } from "@/lib/motion";
 
@@ -59,10 +61,18 @@ const ASAMALAR = [
   {
     ara: [0, 0.25] as [number, number],
     baslik: "Marka ve büyüme ekipleri",
+    /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi ihtiyacı
+       varsayıyordu ("…bilmek, …kapatmak istiyorsunuz"); yenisi doğrudan eylem
+       veriyor ve üç şeyi birden adlandırıyor: kim önerildi, rakip nerede önde,
+       fırsat nerede.
+       ⚠️ AYNI CÜMLE `Audiences.tsx`te de vardı; o dosya sayfada DEĞİL ama iki
+          kopya ayrışmasın diye orası da güncellendi. */
     metin:
-      "Kendi kategorinizde AI'ın kimi andığını bilmek, rakibin önde olduğu yerleri kapatmak istiyorsunuz.",
+      "AI'ın kimi önerdiğini, rakiplerinizin nerede öne çıktığını ve hangi alanlarda fırsat olduğunu keşfedin.",
     gorsel: "/img/buyume-1.webp",
     olcek: 0.52,
+    /* alfa kutusu x %20,6-78,9 · dip y %75,5 → elips dipten YUKARI alındı */
+    golge: { x: 49.8, y: 72.0, w: 68, oran: 0.2 },
   },
   {
     ara: [0.25, 0.6] as [number, number],
@@ -70,18 +80,40 @@ const ASAMALAR = [
        Audiences.tsx'te eski hâli duruyor ama o dosya sayfada DEĞİL; geri
        açarsan başlığı buradakiyle eşitle. */
     baslik: "İçerik ajansları",
+    /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi ajansın
+       ihtiyacını varsayıyordu ("…satmak ve …yönetmek istiyorsunuz"); yenisi
+       doğrudan eylem veriyor.
+       ⚠️ İKİ İDDİANIN DA SAYFADA KARŞILIĞI VAR, kontrol edildi: fiyat
+          karşılaştırma tablosunda "Çok kiracılı panel" ve "White-label rapor"
+          satırları Ajans Ortaklığı sütununda işaretli. Bu bölümün geçmişinde
+          karşılığı olmayan iddialar eleniyordu; bu ikisi elenmedi çünkü
+          gerçekten var. Tabloyu değiştirirsen buraya da bak.
+       ⚠️ Aynı cümle sayfada olmayan `Audiences.tsx`te de vardı, o da güncellendi. */
     metin:
-      "GEO'yu yeni bir hizmet kalemi olarak müşterinize satmak ve birden çok müşteriyi tek yerden yönetmek istiyorsunuz.",
+      "AI görünürlüğünü tek panelden takip edin, fırsatları bulun ve sonuçları kolayca raporlayın.",
     gorsel: "/img/buyume-2.webp",
     olcek: 0.74,
+    /* alfa kutusu x %23,4-76,2 · dip y %86,2 */
+    golge: { x: 49.8, y: 82.8, w: 62, oran: 0.19 },
   },
   {
     ara: [0.6, 1] as [number, number],
     baslik: "Kurucular ve KOBİ'ler",
+    /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Üç kitle metninin
+       sonuncusu; hepsi artık "…istiyorsunuz" varsayımından eylem kipine geçti.
+       ⚠️ "EKSİKLERİ BİZ BULALIM" HER KADEMEDE DOĞRU, kontrol edildi: fiyat
+          karşılaştırma tablosunda "6 AI motorunda ölçüm", "Görünürlük skoru" ve
+          "Tüm rakipler" satırları BEŞ sütunda da işaretli. Bu bölümün
+          geçmişinde "onları sitende biz yayına alıyoruz" iddiası tam da bu
+          yüzden elenmişti: "Yapısal sinyal deploy" satırı Deneme ve SEO
+          sütunlarında BOŞ. Yeni cümle deploy vaat etmiyor, "birlikte atalım"
+          diyor; o yüzden elenmedi. Buraya koşulsuz bir deploy vaadi EKLEME. */
     metin:
-      "Teknik ekibiniz yok; sitenizin AI'a hazır olmasını istiyorsunuz ama bunu kendiniz kurmak istemiyorsunuz.",
+      "Teknik detaylarla uğraşmadan markanızı yapay zekâ çağına hazırlayın. Eksikleri biz bulalım ve doğru adımları birlikte atalım.",
     gorsel: "/img/buyume-3.webp",
     olcek: 1,
+    /* alfa kutusu x %34,7-66,0 · dip y %86,8 (kule + yanındaki küçük bina) */
+    golge: { x: 50.3, y: 83.6, w: 42, oran: 0.22 },
   },
 ];
 
@@ -194,14 +226,39 @@ function Bina({
       style={{ opacity, scale }}
       className="absolute inset-0 flex items-end justify-center will-change-transform"
     >
-      <Image
-        src={a.gorsel}
-        alt=""
-        width={1024}
-        height={1024}
-        className="h-full w-auto object-contain"
-        sizes="(max-width: 1024px) 60vw, 40vw"
-      />
+      {/* ⚠️ KARE SARMALAYICI ŞART: görsel 1024×1024 ve `h-full w-auto` ile
+          basılıyor, yani kapladığı kutu kabın TAMAMI değil, yüksekliği kadar
+          bir kare. Gölge yüzdeyle konumlandığı için o kareye göre
+          hesaplanmalı; doğrudan kaba koyulursa yatayda kayıyor.
+          ⚠️ Gölge görselden ÖNCE: bina onun üstüne binmeli.
+          ⚠️⚠️ GEOMETRİ ALFA KUTUSUNDAN: merkez = kutunun yatay ORTASI,
+             y = kutunun DİBİNDEN BİRAZ YUKARISI, genişlik kutu genişliğinden
+             GENİŞ (~%115). Bu izometrik projeksiyonun gereği: en alçak piksel
+             ön köşe, taban yüzeyi ondan geriye/yukarıya doğru uzanıyor —
+             elipsin merkezi de o yüzden dibin üstünde olmalı ve elips
+             binadan taşacak kadar geniş olmalı. Dibe ve dar konunca gölge
+             binaya "yapışmış bir leke" gibi duruyor, zemine oturmuyor.
+             İKİ YANLIŞ DENEME OLDU, tekrarlama:
+               1) Alt %6'lık bant ölçüldü → merkez 5,5 puan sağa kaydı ve
+                  genişlik yarı yarıya küçük çıktı (izometrik binada en alçak
+                  nokta ÖN KÖŞE, ayak izini temsil etmiyor).
+               2) Siluetin daralan alt kısmı "taban elması" sanıldı → elips
+                  binanın DİBİNE değil, kaidesinin ORTASINA oturdu. O daralma
+                  ayak izi değil, binanın kendi kaidesi.
+          ⚠️ `guc` KREM zemine göre seçildi — bölümün zemini koyudan kreme
+             animasyonlu geçiyor ama binalar ancak krem tarafta görünüyor
+             (`icerikOpak` 0,19-0,27'de açılıyor, zemin 0,21'de krem oluyor). */}
+      <div className="relative h-full aspect-square">
+        <Golge x={a.golge.x} y={a.golge.y} w={a.golge.w} oran={a.golge.oran} guc={0.16} />
+        <Image
+          src={a.gorsel}
+          alt=""
+          width={1024}
+          height={1024}
+          className="h-full w-full object-contain"
+          sizes="(max-width: 1024px) 60vw, 40vw"
+        />
+      </div>
     </motion.div>
   );
 }
@@ -332,21 +389,20 @@ export function Buyume() {
       ref={kap}
       className="relative z-30 h-[320svh] lg:h-[460svh]"
       aria-label="Kimlerle çalışıyoruz"
+      data-bolum="kimler"
       id="kimler"
     >
       <motion.div
         style={{ backgroundColor: zemin }}
         className="sticky top-0 flex h-[100svh] items-center overflow-hidden"
-      >
+      >{/* ⚠️ Başlık bileşeni dosyanın altında — `GirisBasligi` */}
         {/* koyu girişte duran başlık — gerekçe `girisOpak` yanında */}
         <motion.div
           style={{ opacity: girisOpak }}
           className="pointer-events-none absolute inset-0 flex items-center"
         >
           <div className="wrap w-full">
-            <h2 className="max-w-[16ch] font-display text-h1 leading-[1.05] font-semibold tracking-[-0.03em] text-t1">
-              Kimlerle çalışıyoruz
-            </h2>
+            <GirisBasligi reduce={!!reduce} />
           </div>
         </motion.div>
 
@@ -410,5 +466,57 @@ export function Buyume() {
         </p>
       </motion.div>
     </section>
+  );
+}
+
+/* ——— GİRİŞ BAŞLIĞI ANİMASYONU ———
+   Kullanıcı isteği (08-08): koyu ekranda duran "Kimlerle çalışıyoruz" öylece
+   belirmesin, animasyonlu gelsin.
+
+   ⚠️⚠️ TETİK `useInView`, `ham` DEĞİL. `ham` bölüm SABİTLENENE kadar 0 sabit
+      duruyor (offset "start start"), yani giriş boyunca hiçbir bilgi vermiyor
+      — ona bağlanırsa animasyon başlık ekranın ortasına oturduktan çok sonra,
+      tam da sönmeye başladığı anda oynar. `useInView` bölüm ekrana girer
+      girmez tetikleniyor, yani kelimeler yükselirken başlık hâlâ tam opak.
+
+   ⚠️⚠️ `once: true` — kullanıcı yukarı kaydırıp geri dönünce tekrar oynamasın.
+      Bu bölüm 320svh; giriş ekranı gidiş dönüşte birkaç kez görünüyor.
+
+   ⚠️ ATA `opacity` İLE ÇARPIŞMIYOR: dıştaki `motion.div`in opaklığı `style`
+      ile (MotionValue) sürülüyor, buradaki `animate` ise kendi elemanının
+      opaklığı. CSS'te ikisi ÇARPILIYOR (giriş × çıkış), biri diğerini ezmiyor.
+      Ata `animate={{opacity}}` KULLANSAYDI durum tersine dönerdi — motion
+      varyantı çocuklara iner ve buradaki değeri ezerdi.
+
+   ⚠️ `blur` bilerek küçük (6px): büyük değerlerde 96px'lik başlıkta kare
+      düşüyor, filtre her karede yeniden rasterize ediliyor.
+
+   ⚠️ Reduce-motion'da kelimeler yerinde ve opak duruyor; hiçbir şey oynamıyor. */
+function GirisBasligi({ reduce }: { reduce: boolean }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const goruldu = useInView(ref, { once: true, amount: 0.4 });
+  const KELIMELER = ["Kimlerle", "çalışıyoruz"];
+
+  return (
+    <h2
+      ref={ref}
+      className="max-w-[16ch] font-display text-h1 leading-[1.05] font-semibold tracking-[-0.03em] text-t1"
+    >
+      {KELIMELER.map((k, i) => (
+        <motion.span
+          key={k}
+          className="inline-block will-change-transform"
+          initial={reduce ? false : { opacity: 0, y: "0.4em", filter: "blur(6px)" }}
+          animate={
+            reduce || goruldu ? { opacity: 1, y: "0em", filter: "blur(0px)" } : undefined
+          }
+          transition={{ duration: 0.7, delay: i * 0.12, ease: [0.22, 0.61, 0.36, 1] }}
+        >
+          {k}
+          {/* ⚠️ `inline-block` kelimeler arasındaki boşluğu yutuyor; açık yaz. */}
+          {i < KELIMELER.length - 1 ? "\u00A0" : null}
+        </motion.span>
+      ))}
+    </h2>
   );
 }

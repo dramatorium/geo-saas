@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
+import { YumusakKaydirma } from "@/components/ui/YumusakKaydirma";
 import "./globals.css";
 
 /* Fontlar kendi sunucumuzdan (CSP script-src/font-src 'self' ile uyumlu).
@@ -52,11 +53,11 @@ const urbanist = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.okamihub.com"),
-  title: "Okami — Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu",
+  title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu",
   description:
     "AI cevaplarında markanız anılıyor mu? 6 AI motorunda hedef sorgu bazlı görünürlük ölçümü, eksik yapısal sinyallerin üretilip yayına alınması ve before/after kanıt.",
   openGraph: {
-    title: "Okami — Yapay Zekâ Görünürlüğü Ölçümü",
+    title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü",
     description:
       "6 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi önce/sonra kanıtlayın.",
     locale: "tr_TR",
@@ -90,24 +91,33 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip" href="#main">
           İçeriğe geç
         </a>
+        {/* ⚠️ "Yağ gibi" kaydırma — reduce-motion ve dokunmatikte KENDİNİ
+            KURMUYOR, gerekçeler bileşende. Native scrollY korunuyor, yani
+            sticky bölümler ve `useScroll` sürücüleri etkilenmiyor. */}
+        <YumusakKaydirma />
         {children}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
 
-        {/* Google etiketi (Google Ads · AW-18344712328) — her sayfada bir kez.
-            ⚠️ Başlatma bloğu inline DEĞİL, /gtag-init.js: Express tarafındaki
-               CSP `script-src 'self'` inline script'i blokluyor. Landing cutover
-               olunca aynı politikanın arkasına geçeceği için baştan uyumlu yazıldı.
-            ⚠️ afterInteractive: sayfa etkileşime hazır olunca yüklenir, LCP'yi
-               geciktirmez. Google'ın "head'in hemen sonrası" tavsiyesinin
-               Next App Router'daki doğru karşılığı budur. */}
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=AW-18344712328"
-          strategy="afterInteractive"
-        />
-        <Script src="/gtag-init.js" strategy="afterInteractive" />
+        {/* ——— ÇEREZ RIZA KAPISI ———
+            ⚠️⚠️ GOOGLE ADS ETİKETİ ARTIK BURADAN YÜKLENMİYOR. Eskiden iki
+               <Script> vardı (gtag/js + /gtag-init.js) ve ikisi de rıza olmadan
+               çalışıyordu; ölçüldü: sayfa açılır açılmaz _gcl_au (90 gün) ve
+               .doubleclick.net test_cookie yazılıyor, yeniden pazarlama listesi
+               çağrıları gidiyordu. Etiketi artık /cerez.js yüklüyor ve YALNIZCA
+               açık rıza sonrası. `gtag-init.js` bu yüzden SİLİNDİ.
+            ⚠️⚠️ `beforeInteractive` ŞART, `afterInteractive` DEĞİL. Rıza kapısı
+               sayfadaki İLK script olmalı: `consent default denied` bloğu
+               gtag.js'ten önce çalışmazsa Google'ın kendi uyarısıyla
+               "default'lar çalışmaz". Ayrıca tercih çerezi boyamadan önce
+               okunuyor, yani bant flash etmiyor.
+               ⚠️ `beforeInteractive` YALNIZCA root layout'ta çalışır. Bu bileşeni
+                  sayfa seviyesine taşıma.
+            ⚠️ Gerekçelerin tamamı (neden "basic" kip, neden çerez, neden üç eşit
+               buton) public/cerez.js dosyasının başında. Oynatmadan önce oku. */}
+        <Script src="/cerez.js" strategy="beforeInteractive" />
       </body>
     </html>
   );

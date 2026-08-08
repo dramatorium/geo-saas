@@ -374,7 +374,7 @@ export function LivePanel() {
           içindeki odaklanılabilir grafik ekran okuyucuya hiç görünmezdi.
           Özet metni kayboldu diye silinmedi — sr-only olarak aşağıda duruyor. */}
       <p className="sr-only">
-        Okami paneli — Genel Bakış: 24 taranan prompt, 7 aylık atıf, −12 rakip açığı, %38 birleşik
+        Okami paneli, Genel Bakış: 24 taranan prompt, 7 aylık atıf, −12 rakip açığı, %38 birleşik
         atıf oranı, görünürlük skoru %38 (sektör hedefi %45, geçen dönem %28) ve öncelikli
         aksiyonlar.
       </p>

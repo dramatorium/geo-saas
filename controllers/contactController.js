@@ -10,10 +10,28 @@
  * bir kutu olmasın, log üzerinden kurtarılabilsin (geliştirme ortamının hâli).
  *
  * Spam: CAPTCHA yok (üçüncü taraf istemiyoruz). Yerine (a) honeypot alanı,
- * (b) rate limit (routes/api.js writeLimiter, IP başına 20).
+ * (b) rate limit (routes/api.js writeLimiter, IP başına 20),
+ * (c) GEÇİCİ E-POSTA GUARD'I — aşağıda.
+ *
+ * ⚠️ GEÇİCİ/TEK-KULLANIMLIK E-POSTA ENGELİ, KAYIT AKIŞIYLA AYNI GUARD'I
+ *    KULLANIYOR (services/auth/emailGuard.js · validateRegistrationEmail).
+ *    İkinci bir liste YAZILMADI: iki kopya kaçınılmaz olarak ayrışır ve
+ *    kayıtta engellenen domain iletişimden sızar. Katmanlar guard'ın içinde:
+ *    format → otomatik kara liste (BlockedEmailDomain) → offline ~121k
+ *    disposable listesi + EXTRA_BLOCKED_EMAIL_DOMAINS → validator.pizza
+ *    API (fail-open) → opsiyonel MX. Env anahtarları da ortak
+ *    (BLOCK_DISPOSABLE_EMAILS · EMAIL_DISPOSABLE_API · REQUIRE_EMAIL_MX).
+ *    ⚠️ SIRA ÖNEMLİ: guard HONEYPOT'TAN SONRA çağrılıyor. Önce çağrılsaydı
+ *       her bot isteği dış API'yi tetikleyip hem kotayı hem gecikmeyi
+ *       boşa harcardı.
+ *    ⚠️ redisCache STATİK import EDİLMİYOR (dinamik) — paylaşılan bağlantı
+ *       modülleri test alt-sürecini asıyor; authController'da da aynı not var.
  */
 
 import { AppError } from '../middleware/errorHandler.js';
+import { validateRegistrationEmail } from '../services/auth/emailGuard.js';
+import { isDomainBlocked } from '../services/auth/junkCleanup.js';
+import prisma from '../services/db/prisma.js';
 import { sendRawEmail } from '../services/mailer.js';
 import logger from '../services/logger.js';
 import env from '../config/env.js';
@@ -21,6 +39,10 @@ import env from '../config/env.js';
 const LIMITS = {
   name: 80,
   email: 160,
+  // Telefon: landing formunda İSTEĞE BAĞLI alan. Serbest metin olarak
+  // saklanıyor — ülke kodu, boşluk, parantez biçimleri normalize EDİLMİYOR;
+  // insan okuyacak, makine değil.
+  phone: 40,
   company: 120,
   website: 200,
   message: 4000,
@@ -61,6 +83,7 @@ function validateBody(body) {
   const company = str(data.company, LIMITS.company);
   const website = str(data.website, LIMITS.website);
   const message = str(data.message, LIMITS.message);
+  const phone = str(data.phone, LIMITS.phone);
   const topicKey = str(data.topic, 40);
   const consent = data.consent === true || data.consent === 'true' || data.consent === 'on';
 
@@ -83,15 +106,17 @@ function validateBody(body) {
     email,
     company,
     website,
+    phone,
     message,
     topic: TOPICS.get(topicKey) || TOPICS.get('diger'),
   };
 }
 
-function buildMail({ name, email, company, website, message, topic }) {
+function buildMail({ name, email, phone, company, website, message, topic }) {
   const rows = [
     ['Ad', name],
     ['E-posta', email],
+    ['Telefon', phone || '—'],
     ['Şirket', company || '—'],
     ['Site', website || '—'],
     ['Konu', topic],
@@ -133,6 +158,24 @@ export async function contactHandler(req, res) {
     logger.info('[contact] honeypot tetiklendi, mesaj atıldı', { email: data.email });
     return res.status(200).json({ error: false, delivered: false, skipped: true });
   }
+
+  // ——— Geçici e-posta guard'ı (kayıt akışıyla aynı) ———
+  const useApi = env.EMAIL_DISPOSABLE_API === 'true';
+  let emailCache;
+  if (useApi) {
+    const { cacheGet, cacheSet } = await import('../services/cache/redisCache.js');
+    emailCache = { get: (k) => cacheGet(k), set: (k, v) => cacheSet(k, v, 7 * 24 * 3600) };
+  }
+  const emailCheck = await validateRegistrationEmail(data.email, {
+    blockDisposable: env.BLOCK_DISPOSABLE_EMAILS === 'true',
+    extraBlocked: env.EXTRA_BLOCKED_EMAIL_DOMAINS ? env.EXTRA_BLOCKED_EMAIL_DOMAINS.split(',') : [],
+    requireMx: env.REQUIRE_EMAIL_MX === 'true',
+    useApi,
+    apiUrl: env.EMAIL_DISPOSABLE_API_URL || undefined,
+    cache: emailCache,
+    blockedDomainCheck: (d) => isDomainBlocked(d, prisma),
+  });
+  if (!emailCheck.ok) throw new AppError(emailCheck.message, 400, { code: emailCheck.code });
 
   const { text, html } = buildMail(data);
   const result = await sendRawEmail({

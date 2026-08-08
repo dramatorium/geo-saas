@@ -15,14 +15,102 @@ import { spring, snap } from "@/lib/motion";
    · "görünür" italik serif: markanın imza kelimesi, LCP başlığın içinde. Tek kullanımlık
      dördüncü aile olmasına rağmen KORUNDU — Bricolage'dan farkı, burada anlam taşıyor. */
 
-/* Satır kırılmaları BİLEREK sabit — "Her yerde / görünür ol, / ölçerek."
-   Kelime akışına bırakılırsa italik "görünür" birinci satırın kuyruğuna düşüyor
-   ve vurgu kelimesi satır sonunda kayboluyor. */
-const LINES: { t: string; cls?: string }[][] = [
-  [{ t: "Her yerde" }],
-  [{ t: "görünür", cls: "font-accent" }, { t: "ol," }],
-  [{ t: "ölçerek." }],
+/* Satır kırılmaları BİLEREK sabit. Kelime akışına bırakılırsa italik "görünür"
+   birinci satırın kuyruğuna düşüyor ve vurgu kelimesi satır sonunda kayboluyor.
+
+   ⚠️⚠️ BAŞLIK İKİ KEZ DEĞİŞTİ, TARİHÇEYİ OKU:
+      1) "Her yerde / görünür ol, / ölçerek." (özgün hâli)
+      2) "Okami ile / yapay zekâda / görünür ol." (08-07)
+      3) "Yapay zekâ / aramalarını / domine edin." (kullanıcının cümlesi)
+      4) "Yapay zekâda / dominant olun." (YÜRÜRLÜKTEKİ, kullanıcının ikinci
+         önerisi) — çünkü RAKİP TARAMASI "görünür ol"u çürüttü.
+      ⚠️ 3 ile 4 ARASINDAKİ FARK önemsiz değil: 3'te nesne var ("aramaları"),
+         yani ne domine edileceği söyleniyor ve fiil aktif. 4 daha kısa ve
+         daha kurumsal ama nesnesiz, yani vaat bir tık soyut. Geri dönmek
+         istersen LINES'ı 3 satıra çevirmen yeter, vuruş tablosu satır
+         sayısını kendi okuyor.
+
+   ⚠️⚠️ TARAMA SONUCU, TAHMİN DEĞİL (31 global + 17 TR hero'su birebir alındı):
+      · "görünür/görünürlük" TR'de 10/17, globalde 13/31 hero'da geçiyor.
+        Kategorinin dolgu kelimesi, ayırt edici değil. GERİ GETİRME.
+      · Motor adlarını yan yana dizmek (ChatGPT + Gemini + Perplexity) 15/31.
+        Bu yüzden alt cümlede motor listesi YOK, bilerek.
+      · "Türkiye'nin ilk" iddiası üç ayrı firmada (Botfusions, Sheltron,
+        Türk SEM). Sinyal değeri sıfır, bu şeride girme.
+      · Bir rakip alt başlığında "Görünme Garantisi" veriyor; LLM çıktısı
+        olasılıksal olduğu için ölçülemez bir vaat. Buraya asla garanti yazma.
+      ⚠️ "Domine et" GLOBALDE doymuş bir kalıp (Own/dominate/control 5/31:
+         Goodie, Rankscale, Evertune, NoGood, Bluefish) AMA 17 TR sitesinin
+         HİÇBİRİNDE yok. Hedef pazar Türkiye olduğu için kabul edildi;
+         İngilizce bir sayfa açılırsa bu başlık orada ayırt edici DEĞİL.
+
+   ⚠️⚠️ ANAHTAR KELİMELER DAĞITILDI, H1'E YIĞILMADI:
+        ön başlık → "Geleneksel SEO'nun önüne geçin" (kullanıcının cümlesi)
+        H1        → iddia cümlesi, anahtar kelime zorlaması yok
+        alt cümle → "Okami" + "yapay zekâ danışmanlığı" + "GEO" tam ifadeleri
+      Kural: arama motorunun okuduğu yere doymuş kelime, insanın okuduğu yere
+      ayırt edici cümle. "Okami" H1'den çıkınca alt cümlenin BAŞINA alındı,
+      marka şartı orada karşılanıyor.
+      Üçünü birden H1'e koymak "kısa ve vurucu" şartını öldürüyordu; arama
+      motorları ön başlık + H1 + alt cümleyi zaten tek blok olarak okuyor.
+      Anahtar kelimeleri H1'e taşımak istersen alt cümleden ÇIKAR, iki yerde
+      birden tekrarlama.
+
+   ⚠️ "görünür" italik serif KALDI: markanın imza kelimesi ve eski başlıktan
+      taşınan tek süreklilik. Başka bir kelimeyi italik yapma, dördüncü font
+      ailesi yalnız bunun için taşınıyor. */
+/* ⚠️ İKİ SATIR, üç değil: "Yapay zekâda dominant olun." 26 karakter, üçe
+   bölününce son satır tek kelimeye ("olun.") düşüyor ve yığın dengesiz
+   duruyor. İkiye bölünce 12 + 14 karakter, dengeli. */
+type Parca = { t?: string; cls?: string; ikon?: boolean };
+
+const LINES: Parca[][] = [
+  [{ t: "Yapay zekâda" }, { ikon: true }],
+  [{ t: "dominant", cls: "font-accent" }, { t: "olun." }],
 ];
+
+/* ——— GEMINI İKONU (başlığın içinde) ———
+   ⚠️⚠️ GRADYAN KİMLİĞİ BENZERSİZ OLMAK ZORUNDA. `EngineLogos.tsx`teki motor
+      şeridinde AYNI ikon `okami-gem` kimliğiyle duruyor; aynı belgede iki
+      SVG gradyanı aynı id'yi taşırsa tarayıcı ikincisini yok sayar ve iki
+      ikon da BİRİNCİ tanımı kullanır. Buradaki id ayrı: `okami-gem-hero`.
+   ⚠️ `aria-hidden`: ikon başlığın İÇİNDE. Gizlenmezse ekran okuyucu H1'i
+      "Yapay zekâda Gemini dominant olun." diye okur, yani başlığın metni
+      değişir. Görsel bir vurgu, okunacak bir kelime değil.
+   ⚠️ `tabIndex={0}` + `:focus-visible`: parıltı yalnız fareyle erişilebilir
+      olmasın diye. Klavye kullanıcısı da aynı geri bildirimi alıyor.
+   ⚠️ Ölçü `em` cinsinden: başlık `clamp` ile büyüyüp küçülüyor, ikon da
+      onunla birlikte ölçekleniyor. Sabit px verirsen mobilde devleşir. */
+function GeminiIkon() {
+  return (
+    <span
+      className="gemini-parilti inline-block cursor-pointer rounded-full align-[-0.06em] p-[0.06em]"
+      tabIndex={0}
+      aria-hidden
+    >
+      <svg viewBox="0 0 24 24" className="size-[0.62em]">
+        <defs>
+          <linearGradient
+            id="okami-gem-hero"
+            x1="2"
+            y1="2"
+            x2="22"
+            y2="22"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0" stopColor="#4285f4" />
+            <stop offset=".5" stopColor="#9b72cb" />
+            <stop offset="1" stopColor="#d96570" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M12 24A14.304 14.304 0 0 0 0 12 14.304 14.304 0 0 0 12 0a14.305 14.305 0 0 0 12 12 14.305 14.305 0 0 0-12 12"
+          fill="url(#okami-gem-hero)"
+        />
+      </svg>
+    </span>
+  );
+}
 
 export function Hero() {
   const reduce = useReducedMotion();
@@ -46,7 +134,11 @@ export function Hero() {
     : { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: spring } };
 
   return (
-    <section className="relative wrap pt-16 pb-12 md:pt-28 md:pb-20">
+    <section
+      id="hero"
+      data-bolum="hero"
+      className="relative wrap pt-16 pb-12 md:pt-28 md:pb-20"
+    >
       {/* ——— ATMOSFER ———
           ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje
              vardı; kullanıcı "daha profesyonel" diye kaldırttı, sonra teleskop
@@ -105,7 +197,57 @@ export function Hero() {
         />
       </div>
 
+      {/* ——— METİN PERDESİ ———
+          ⚠️⚠️ SÜS DEĞİL, KONTRAST GARANTİSİ. ÖLÇÜLDÜ (1400px, metin gizlenip
+             yalnız arka plan örneklenerek): fonun parlak yerlerinde alt
+             cümlenin arkası 0,1595 luminansa çıkıyor ve `text-t2` ile kontrast
+             3,26:1'e düşüyor. WCAG AA normal metin eşiği 4,5:1. En kötü
+             noktada 1,59:1, yani metin fiilen kayboluyor.
+          ⚠️ RENGİ AÇMAK ÇÖZMÜYOR: `text-t1`e çıkınca parlak noktada 4,67:1
+             oluyor ama mutlak en kötü nokta hâlâ 2,28:1. Sorun metnin rengi
+             değil, ARKASININ değişken olması. Bu yüzden yapısal çözüm: fonun
+             ne yaptığından bağımsız olarak metnin arkasını sabitle.
+          ⚠️ RADYAL ve KENARLARDA SIFIR: dikdörtgen bir kutu ya da düz bir
+             gradyan "üstüne siyah şerit koyulmuş" gibi okunuyor. Merkezden
+             sönen radyal, kenarları görünmeden yalnız metnin arkasını
+             koyulaştırıyor. Sertleştirirsen fotoğrafın üstünde bir leke
+             belirir; ölçmeden oynatma.
+          ⚠️ Perde `-z-10`: fon katmanıyla aynı düzlemde ama DOM'da ondan
+             sonra geldiği için üstünde, metnin ise altında kalıyor. */}
       <div className="relative mx-auto max-w-4xl text-center">
+        {/* ⚠️ PERDE METİN KABININ İÇİNDE, BÖLÜMÜN DEĞİL. Önce bölüm çocuğu
+            olarak `top-0 h-[62%]` ile konmuştu ve İŞE YARAMADI: kutu y=58..446
+            arasına düşüyordu, alt cümle ise y=407..462'de, yani gradyanın
+            sönmüş kuyruğuna denk geliyordu. Ölçüm perde öncesiyle BİREBİR aynı
+            çıktı. Kabın içinde negatif inset ile durunca kopyayı ne kadar
+            uzarsa uzasın kapsıyor.
+            ⚠️ Bu kap `relative` ama `z-index:auto`, yani yığın bağlamı
+               oluşturmuyor; perdenin `-z-10`'u fon katmanıyla aynı düzlemde
+               yarışıyor ve DOM'da sonra geldiği için onun üstünde, metnin
+               altında kalıyor. Kaba `z-*` eklersen bu denge bozulur. */}
+        <div
+          className="pointer-events-none absolute -inset-x-12 -inset-y-10 -z-10"
+          style={{
+            background:
+              "radial-gradient(62% 58% at 50% 46%, rgba(9,9,11,.78) 0%, rgba(9,9,11,.56) 48%, rgba(9,9,11,0) 82%)",
+          }}
+          aria-hidden
+        />
+
+        {/* ⚠️ ÖN BAŞLIK 08-07'de EKLENDİ (kullanıcının birebir cümlesi).
+            `.lab` sınıfı mono + versal + seyrek aralık veriyor, sayfadaki
+            diğer bölüm etiketleriyle aynı ses. RENK BİLEREK `text-t3`, aksan
+            DEĞİL: hero'da zaten turuncu bir CTA var, ön başlığı da aksana
+            boyamak gözü H1'den önce oraya çekiyor. */}
+        <motion.p
+          initial={reduce ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={reduce ? undefined : spring}
+          className="lab mb-5"
+        >
+          Geleneksel SEO&rsquo;nun önüne geçin
+        </motion.p>
+
         <motion.h1
           initial="hidden"
           animate="show"
@@ -120,7 +262,7 @@ export function Hero() {
                   variants={wordVariants}
                   className={`inline-block ${w.cls ?? ""}`}
                 >
-                  {w.t}
+                  {w.ikon ? <GeminiIkon /> : w.t}
                   {wi < line.length - 1 && <span className="inline-block w-[0.26em]" />}
                 </motion.span>
               ))}
@@ -134,7 +276,55 @@ export function Hero() {
           transition={reduce ? undefined : { ...spring, delay: 0.28 }}
           className="mx-auto mt-10 max-w-[36rem] text-lead leading-relaxed text-balance text-t2"
         >
-          AI cevaplarında markan anılıyor mu? Ücretsiz ölç, eksik yapısal sinyalleri gör.
+          {/* ⚠️ CÜMLE KULLANICININ, TALEP TARAFINDAN BAKIYOR: ürünün ne yaptığını
+              değil, alıcının kime ulaşacağını söylüyor. Bu çerçeve ürün-odaklı
+              hâlinden güçlü, bozma.
+
+              ⚠️⚠️ "BİNLERCE" YAZIYOR, "MİLYONLARCA" DEĞİL. İlk taslak
+                 "milyonlarca tüketici" idi ve iki sorunu vardı:
+                 (a) Profound'un hero alt cümlesinin ("Reach millions of
+                     consumers who are using AI to discover new products and
+                     brands") neredeyse birebir çevirisiydi;
+                 (b) hemen altındaki güven şeridi "Lokal markalar Okami'ye
+                     güveniyor" diyor ve kanıtlanmış tek vaka yerel bir boya
+                     firması. Milyon vaadi o vakayla çelişiyordu.
+                 Ölçeği büyütme.
+
+              ⚠️ ÜÇ ANAHTAR KELİME BURADA: "Okami", "yapay zekâ danışmanlığı",
+                 "GEO". H1'de yoklar, bilerek (gerekçe LINES notunda).
+                 Kullanıcının cümlesinde GEO düşmüştü, geri eklendi.
+
+              ⚠️ "ÜCRETSİZ ÖLÇ" KULLANICI İSTEĞİYLE KALDIRILDI. Onu tarama
+                 kutusunu kursun diye koymuştum; kutunun kendi düğmesi zaten
+                 "Ücretsiz tara" diyor ve hemen altındaki iki rozet "Ödeme
+                 gerekmez / 2 dakikada sonuç alın" aynı işi görüyor, yani
+                 kayıp sanıldığı kadar büyük değil. Geri koyarsan cümle bir
+                 satır uzuyor.
+
+              ⚠️ CÜMLE 155 → 122 KARAKTERE İNDİ (kullanıcı "yazıyı kısalt" dedi).
+                 Kesilen üç yer: "optimizasyon" (aşağıdaki tekrar notu),
+                 "hizmeti ile" → "hizmetiyle", ve kuyruk: "yapay zekâyı
+                 kullanarak yeni ürün ve marka keşfeden" → "yapay zekâya
+                 sorarak marka keşfeden". Anlam aynı, masaüstünde 3 satırdan
+                 2'ye, mobilde 4'ten 3'e indi. Uzatırsan satır sayısını ölç:
+                 alt cümlenin işi tarama kutusuna kadar götürmek, uzadıkça
+                 kutu aşağı iniyor.
+
+              ⚠️ "GEO OPTİMİZASYON" TEKRARI KESİLDİ: GEO zaten
+                 "Generative Engine Optimization", yani açılımında optimizasyon
+                 var. Anlamca "optimizasyon optimizasyonu" oluyor. Kullanıcı
+                 iki kez bilerek böyle yazdı; gerekçe arama eşleşmesi olabilir
+                 (insanlar "geo optimizasyon" diye de arıyor). Taramada 17 TR
+                 sitesinin hiçbiri bu ikiliyi kullanmıyor: "GEO Hizmeti",
+                 "GEO Danışmanlığı" ya da "üretken arama motoru optimizasyonu
+                 (GEO)" diyorlar. Sadeleştirmek istersen "GEO hizmeti" yeter.
+
+              ⚠️ MOTOR ADI LİSTESİ YOK (ChatGPT + Gemini + Perplexity üçlüsü
+                 31 global hero'nun 15'inde var, jenerikleşmiş). */}
+          Yapay zekâ danışmanlığı{" "}
+          <strong className="font-semibold text-t1">Okami</strong>&rsquo;nin{" "}
+          <strong className="font-semibold text-t1">GEO</strong> hizmetiyle, yapay zekâya sorarak
+          marka keşfeden binlerce tüketiciye ulaşın.
         </motion.p>
 
         <motion.form
@@ -186,7 +376,7 @@ export function Hero() {
         )}
 
         <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-sm text-t2">
-          {["Kredi kartı gerekmez", "2 dakikada sonuç alın"].map((t) => (
+          {["Ödeme gerekmez", "2 dakikada sonuç alın"].map((t) => (
             <li key={t} className="flex items-center gap-2">
               <Check className="size-4 text-ac" />
               {t}

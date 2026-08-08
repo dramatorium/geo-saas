@@ -147,6 +147,33 @@ const SCHEMA = {
     required: false,
     default: 'https://www.validator.pizza/email',
   },
+  // ——— ERİŞİM PROBU (services/probe) ———
+  // "Site yurtdışı/tanınmayan çıkışlara kapalı mı" teşhisi. VARSAYILAN KAPALI:
+  // ayrı tor konteynerleri gerektiriyor ve normal taramanın parçası değil.
+  ACCESS_PROBE: {
+    type: 'enum',
+    required: false,
+    default: 'false',
+    values: ['true', 'false'],
+  },
+  // Ülke kodu → tor SOCKS adresi. "de=tor-eu:9050,us=tor-us:9050"
+  // ⚠️ Her adres AYRI bir tor örneği olmalı; `ExitNodes` torrc'de global,
+  //    istek başına ülke seçilemiyor. Boşsa prob kendini kapalı sayar.
+  // ⚠️ TR ayağı BURAYA YAZILMAZ: Türkiye'de çıkış rölesi yok denecek kadar az.
+  //    Referans örnek `safeGet` ile kendi sunucumuzdan alınıyor.
+  TOR_EXITS: {
+    type: 'string',
+    required: false,
+    default: '',
+  },
+  // Ülke başına örnek sayısı. ⚠️ 4'ün altına düşürme — karar motoru
+  //    MIN_GECERLI=4 altında o ülkeyi "belirsiz" sayar ve prob hiçbir şey
+  //    söyleyemez. Tor'un tek avantajı ucuz örneklem, azaltarak yok etme.
+  ACCESS_PROBE_SAMPLES: {
+    type: 'number',
+    required: false,
+    default: 8,
+  },
   // Junk-hesap otomatik temizliği (haftalık): doğrulanmamış + disposable + grace'ten eski
   // hesapları sil + domainlerini kara listeye ekle. VARSAYILAN AÇIK.
   JUNK_ACCOUNT_CLEANUP: {

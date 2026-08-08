@@ -26,15 +26,15 @@ import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
 const ROWS = [
   {
     title: "Marka ve büyüme ekipleri",
-    body: "Kendi kategorinizde AI'ın kimi andığını bilmek, rakibin önde olduğu yerleri kapatmak istiyorsunuz.",
+    body: "AI'ın kimi önerdiğini, rakiplerinizin nerede öne çıktığını ve hangi alanlarda fırsat olduğunu keşfedin.",
   },
   {
     title: "SEO ve içerik ajansları",
-    body: "GEO'yu yeni bir hizmet kalemi olarak müşterinize satmak ve birden çok müşteriyi tek yerden yönetmek istiyorsunuz.",
+    body: "AI görünürlüğünü tek panelden takip edin, fırsatları bulun ve sonuçları kolayca raporlayın.",
   },
   {
     title: "Kurucular ve KOBİ'ler",
-    body: "Teknik ekibiniz yok; sitenizin AI'a hazır olmasını istiyorsunuz ama bunu kendiniz kurmak istemiyorsunuz.",
+    body: "Teknik detaylarla uğraşmadan markanızı yapay zekâ çağına hazırlayın. Eksikleri biz bulalım ve doğru adımları birlikte atalım.",
   },
 ];
 

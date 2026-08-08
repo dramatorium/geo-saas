@@ -1,5 +1,7 @@
 "use client";
 
+import { Golge } from "@/components/ui/Golge";
+
 import { useEffect, useRef, useState } from "react";
 import {
   motion,
@@ -75,17 +77,54 @@ import { useScrubSpring } from "@/lib/motion";
       Yani bu satır şu an sayfada kanıtsız duruyor. Ya ScanChat geri açılmalı,
       ya da motor bazında bir kanıt başka bir bölüme konmalı. */
 const CUMLELER: { t: string; v?: boolean }[][] = [
-  [{ t: "Arama " }, { t: "bir liste verir", v: true }, { t: "." }],
-  [{ t: "Onuncu sıradasın, yine de bulunabilirsin." }],
-  [{ t: "AI cevap verir. " }, { t: "Tek bir metin", v: true }, { t: "," }],
-  [{ t: "içinde birkaç kaynak." }],
-  [{ t: "Markan orada yoksa geride değilsin — " }, { t: "yoksun", v: true }, { t: "." }],
-  [{ t: "İkinci sayfa yok", v: true }, { t: ", kaydırılacak sonuç yok." }],
-  [{ t: "Eksik olduğunu kimse görmüyor." }],
-  [{ t: "Soruyu soran görmüyor, " }, { t: "ölçmediğin sürece sen de", v: true }, { t: "." }],
-  [{ t: "Üstelik o tek metin her motorda başka." }],
-  [{ t: "Altı motor, altı ayrı cevap", v: true }, { t: "." }],
-  [{ t: "Birinde anılman, diğerinde de anıldığın anlamına gelmez." }],
+  [{ t: "Google\u2019da görünmek başka, " }, { t: "yapay zekânın cevabında yer almak başka", v: true }, { t: "." }],
+  [{ t: "Google\u2019da arama yaptığınızda önünüze bir liste çıkar." }],
+  [{ t: "Onuncu sıradaysanız bile hâlâ bir şansınız vardır." }],
+  [{ t: "Kullanıcı biraz daha aşağı iner, farklı sonuçlara bakar" }],
+  [{ t: "ve sizi bulabilir." }],
+  [{ t: "Yapay zekâda ise durum farklı", v: true }, { t: "." }],
+  [{ t: "ChatGPT, Gemini veya Perplexity çoğu zaman" }],
+  [{ t: "size uzun bir sonuç listesi sunmaz." }],
+  [{ t: "Bunun yerine " }, { t: "tek bir cevap verir", v: true }, { t: "; o cevabın içinde" }],
+  [{ t: "birkaç marka ya da kaynak öne çıkar." }],
+  [{ t: "Markanız o cevabın içinde değilse," }],
+  [{ t: "aslında sadece geride değilsiniz." }],
+  [{ t: "Görünmüyorsunuz", v: true }, { t: "." }],
+  [{ t: "İkinci sayfa yok", v: true }, { t: "." }],
+  [{ t: "Biraz daha kaydırınca karşınıza çıkacağınız bir alan yok." }],
+  [{ t: "Kullanıcı sizi görmediğini bile bilmiyor." }],
+  [{ t: "Daha da önemlisi, siz de bunu ölçmüyorsanız" }],
+  [{ t: "markanızın hangi yapay zekâ platformlarında" }],
+  [{ t: "görünür olduğunu bilmiyorsunuz." }],
+  [{ t: "Üstelik her platformun cevabı aynı değil." }],
+  [{ t: "ChatGPT sizi önerebilir, Gemini önermeyebilir." }],
+  [{ t: "Perplexity sizi kaynak gösterebilir," }],
+  [{ t: "başka bir yapay zekâ hiç bahsetmeyebilir." }],
+  [{ t: "Yani bir yerde görünür olmak, " }, { t: "her yerde görünür", v: true }],
+  [{ t: "olduğunuz anlamına gelmiyor", v: true }, { t: "." }],
+  [{ t: "Bu yüzden bugün sadece SEO yeterli değil", v: true }, { t: "." }],
+  [{ t: "Markaların Google\u2019da bulunmasının yanında," }],
+  [{ t: "yapay zekâ tarafından üretilen cevaplarda da" }],
+  [{ t: "yer alması gerekiyor." }],
+  /* ⚠️ AEO 08-08'de KULLANICI TARAFINDAN EKLENDİ ve iyi bir hamle: rakip
+     taraması TR'de üç terimin birden dolaştığını gösterdi (GEO baskın, AEO ve
+     AIO da var), oturmuş bir karşılık yok. İkisini birden yazmak hem arama
+     eşleşmesini genişletiyor hem hangi terimin kazanacağına bahis oynamıyor.
+     ⚠️ İKİSİ DE VURGULU (v: true) — biri vurgulu biri düz kalırsa okuyucu
+        birini kısaltma diğerini marka sanıyor. */
+  [{ t: "Tam da burada " }, { t: "GEO", v: true }, { t: ", yani Generative Engine" }],
+  [{ t: "Optimization ve " }, { t: "AEO", v: true }, { t: ", yani Answer Engine" }],
+  [{ t: "Optimization devreye giriyor." }],
+  [{ t: "SEO, arama motorlarında daha görünür olmanıza yardımcı olur." }],
+  [{ t: "GEO ise markanızın yapay zekâ cevaplarında" }],
+  [{ t: "daha görünür ve daha referans verilebilir" }],
+  [{ t: "hâle gelmesini hedefler." }],
+  [{ t: "Artık soru sadece şu değil:" }],
+  [{ t: "\u201cGoogle\u2019da kaçıncı sıradayız?\u201d" }],
+  [{ t: "Asıl soru şu:" }],
+  [{ t: "\u201cYapay zekâ bizi görüyor mu?\u201d", v: true }],
+  [{ t: "Cevabı da şu:" }],
+  [{ t: "\u201cOkami ile evet.\u201d", v: true }],
 ];
 
 /* Netlik bandı — ekranın ortasında. Yüzdeler bilerek geniş: dar bir bant
@@ -222,7 +261,7 @@ export function Odak() {
     return () => window.removeEventListener("resize", olc);
   }, []);
 
-  /* Sabitlenmenin tamamı: kap 350svh, sahne 100svh → pist 250svh. */
+  /* Sabitlenmenin tamamı: kap 920svh, sahne 100svh → pist 820svh. */
   const { scrollYProgress: ham } = useScroll({
     target: kap,
     offset: ["start start", "end end"],
@@ -335,8 +374,21 @@ export function Odak() {
   return (
     <section
       ref={kap}
-      className="relative z-20 h-[250svh] lg:-mt-[100svh] lg:h-[350svh]"
+      /* ⚠️⚠️ YÜKSEKLİK 350svh → 900svh (mobilde 250 → 800). METİN 11 SATIRDAN
+         42 SATIRA ÇIKTI (08-08, kullanıcı tam metni verdi; AEO satırıyla 42) ve
+         bu kap SABİT yükseklikte: pist buradan geliyor, satır sayısından değil.
+         Dokunmasaydım 42 satır aynı 1800px'lik pistten geçecek, yani metin
+         yaklaşık ÜÇ KAT HIZLI akacaktı ve okunmayacaktı.
+         ⚠️ Oran korundu: eski 11 satır / 350svh ≈ yeni 42 satır / 920svh.
+            Satır ekler/çıkarırsan bu oranı yeniden kur, yoksa okuma temposu
+            bozulur. Üstteki `bitis` notundaki çarpım da aynı sebeple duruyor.
+         ⚠️ BEDELİ: bölüm artık ~9 ekran boyu. Kaydırma yolu uzun; metni
+            kısaltmak istersen ilk kesilecek yer tekrar eden orta bölüm
+            (platform farkı üç satırda anlatılıyor). */
+      className="relative z-20 h-[820svh] lg:-mt-[100svh] lg:h-[920svh]"
+      id="fark"
       aria-label="Arama ile AI cevabı arasındaki fark"
+      data-bolum="fark"
     >
       {/* ⚠️ `bg-bg` OPAK KALMALI: bu bölüm PanelProof'un çıkış ekranının üstüne
           biniyor (kendi `-mt-[100svh]`i), saydam olursa alttaki sahne okunur.
@@ -346,7 +398,22 @@ export function Odak() {
       <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden bg-bg">
         {/* ——— KURT ———
             ⚠️ aria-hidden: dekoratif. Metin bağımsız okunuyor. */}
+        {/* ⚠️ SARMALAYICI EKLENDİ (eskiden `<video>` doğrudan konumlanıyordu):
+            gölge yüzdeyle konumlanıyor ve videonun KUTUSUNA göre hesaplanmalı.
+            Kutu geometrisi birebir korundu — `right-[-3%] bottom-0 h-[88%]` +
+            klibin en-boy oranı (828/1108), yani video eskisiyle aynı yerde.
+            ⚠️ Sarmalayıcı yığın bağlamı KURMAMALI: `position:absolute` +
+               `z-index:auto` kurmuyor. Buraya `opacity`, `transform` ya da
+               `filter` eklersen `mix-blend-lighten` sayfa zeminiyle karışmayı
+               bırakır ve kurdun siyah kutusu geri gelir.
+            ⚠️ GÖLGE VİDEODAN ÖNCE basılıyor: `lighten` her kanalda max aldığı
+               için kurdun siyah zemini gölgeyi ezmiyor, gölge görünüyor;
+               figürün kendisi gölgeden açık olduğu için o da bozulmuyor.
+               Gölgeyi videonun İÇİNE gömmek imkânsız — max() koyuyu yutar. */}
         {masaustu && !reduce && (
+          <div className="pointer-events-none absolute right-[-3%] bottom-0 h-[88%] aspect-[828/1108]">
+            {/* taban y %89,6 · ayak x %32,6-66,9 (klipten ölçüldü) */}
+            <Golge x={51.3} y={89.6} w={55} guc={0.55} />
           <video
             ref={video}
             muted
@@ -366,10 +433,11 @@ export function Odak() {
               mesgul.current = false;
               uygula();
             }}
-            className="pointer-events-none absolute right-[-3%] bottom-0 h-[88%] w-auto mix-blend-lighten"
+            className="pointer-events-none absolute inset-0 h-full w-full object-contain mix-blend-lighten"
           >
             <source src={kurtKaynak} type="video/mp4" />
           </video>
+          </div>
         )}
 
         {/* ⚠️ MASKELER EKRAN YÜKSEKLİĞİNDE bir kaba uygulanıyor (absolute inset-0),

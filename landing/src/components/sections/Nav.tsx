@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
+import { usePathname } from "next/navigation";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValueEvent,
+  useScroll,
+} from "motion/react";
 import { Button } from "@/components/ui/Button";
 import { Menu, Close } from "@/components/ui/Icons";
 import { snap, ease } from "@/lib/motion";
@@ -11,24 +17,50 @@ import { snap, ease } from "@/lib/motion";
    hamburger yok) — mevcut müşteri panele girmek için sayfanın en dibindeki
    footer'a inmek zorundaydı. Burada mobil menü var ve "Giriş yap" içinde. */
 
-/* ⚠️ SSS `#sss`e gidiyor, `/sss.html`e DEĞİL. Eskiden öyleydi ve bu landing'de
-   404 veriyordu: o dosya KÖKTEKİ eski statik sitede (`public/sss.html`),
-   Next uygulamasının `public/`inde yok. Landing'in kendi SSS bölümü zaten
-   `id="sss"` ile duruyor.
+/* ⚠️ SSS BAĞLANTISININ TARİHÇESİ (üç kez değişti, tekrar oynatmadan oku):
+     1) `/sss.html` — o dosya KÖKTEKİ eski statik sitede duruyor, Next'in
+        `public/`inde yok; landing'de 404 veriyordu.
+     2) `/#sss` — ana sayfadaki dört soruluk SSS bölümü.
+     3) `/sss` (BUGÜN) — Next'teki bilgi merkezi sayfası, 35 soru + arama +
+        kategori. Ana sayfadaki bölüm DURUYOR, orası tanıtım.
+   ⚠️ `/sss.html` artık `next.config.ts`te kalıcı yönlendirmeyle `/sss`e
+      bağlı, yani eski adres de kırılmadı.
    ⚠️ Footer'daki SSS bağlantısı da aynı yere bakıyor; birini değiştirirsen
       diğerine de bak.
    ⚠️ Mutlak yollu bağlantılar `href^="#"` denetimine GİRMİYOR — kırık çapa
       taraması bunu kaçırmıştı. Dış/mutlak bağlantıları ayrıca kontrol et. */
+
+/* ⚠️⚠️ ÇAPALAR `/#x`, ÇIPLAK `#x` DEĞİL — nav artık alt sayfalarda da var
+   (blog, değişiklikler, vakalar) ve orada `#fiyat` diye bir bölüm yok;
+   çıplak çapa hiçbir yere gitmez, bağlantı sessizce ölür. Footer'daki aynı
+   dört hedef de `/#` biçiminde; birini değiştirirsen diğerine bak.
+   ⚠️ Ana sayfada bunlar YİNE yumuşak kayıyor — `YumusakKaydirma` aynı
+      pathname'e bakan mutlak çapaları da yakalıyor. */
 const LINKS = [
-  { label: "Nasıl çalışır", href: "#nasil" },
-  { label: "Fiyatlandırma", href: "#fiyat" },
-  { label: "SSS", href: "#sss" },
+  { label: "Nasıl çalışır", href: "/#nasil" },
+  { label: "Fiyatlandırma", href: "/#fiyat" },
+  /* ⚠️ 08-08: `/#sss` (ana sayfadaki bölüm) DEĞİL, `/sss` (bilgi merkezi).
+     Ana sayfadaki dört soruluk bölüm duruyor ama nav'ın işi tam listeye
+     götürmek. Footer'daki SSS de aynı yere bakıyor. */
+  { label: "SSS", href: "/sss" },
+  /* ⚠️ İletişim SAYFA İÇİ `#iletisim`e gidiyor, ayrı sayfaya DEĞİL. Bölüm
+     sayfadaki tek gelir yolu: fiyat kartlarındaki dört CTA'nın (üç "Görüşme
+     al" + "Teklif al") hepsi oraya iniyor ve ücretli kademelerde self-servis
+     checkout YOK. Ayrı sayfaya taşınırsa en yüksek niyet anına bir sayfa
+     yüklemesi girer. */
+  { label: "İletişim", href: "/#iletisim" },
 ];
 
 export function Nav() {
   const [open, setOpen] = useState(false);
   const [lifted, setLifted] = useState(false);
   const { scrollY } = useScroll();
+  /* ⚠️ Kelime markasının hedefi sayfaya göre değişiyor. Ana sayfada `#` —
+     `YumusakKaydirma` bunu yakalayıp yağ gibi tepeye çıkarıyor. Alt sayfada
+     `#` YANLIŞ olurdu: blog'un tepesine kaydırır, ana sayfaya götürmez.
+     ⚠️ Sabit `/` de olmazdı: ana sayfada logoya basınca tam sayfa yeniden
+        yükleme yapar, yumuşak dönüş kaybolur. */
+  const anaSayfada = usePathname() === "/";
 
   useMotionValueEvent(scrollY, "change", (y) => setLifted(y > 12));
 
@@ -39,76 +71,106 @@ export function Nav() {
           "böyle uzun olmasın" dedi. Genişlik içeriğe göre (w-fit), dar ekranda
           gutter kadar pay bırakıp kısalıyor. */}
       <motion.div
-        animate={{ backgroundColor: lifted ? "rgba(23,23,26,0.97)" : "rgba(23,23,26,0.9)" }}
+        animate={{
+          backgroundColor: lifted
+            ? "rgba(23,23,26,0.97)"
+            : "rgba(23,23,26,0.9)",
+        }}
         transition={ease}
         className="mx-auto w-[calc(100%-var(--gutter)*2)] rounded-[22px] md:w-fit border border-line-2 bg-raise/90 backdrop-blur-xl"
       >
         <div className="flex items-center gap-4 py-[7px] pr-2 pl-3.5">
-        {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
+          {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
             İşaret ay rozeti (krem daire + koyu kurt), sahnedeki ayla aynı öğe. */}
-        <a
-          href="#"
-          className="flex items-center gap-2 rounded-md"
-          aria-label="Okami — ana sayfa"
-        >
-          <Image
-            src="/img/logo-okami-mark-moon.svg"
-            alt=""
-            width={134}
-            height={134}
-            priority
-            className="size-[30px]"
-          />
-          <span className="font-head text-[15px] font-semibold tracking-[-0.025em] text-t1">
-            Okami
-          </span>
-        </a>
-
-        <nav className="ml-2 hidden items-center gap-1 md:flex" aria-label="Ana menü">
-          {LINKS.map((l) => (
-            <a
-              key={l.href}
-              href={l.href}
-              className="rounded-lg px-[11px] py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1"
-            >
-              {l.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-2">
           <a
-            href="/login"
-            className="hidden rounded-lg px-[11px] py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:text-t1 md:inline-flex"
+            href={anaSayfada ? "#" : "/"}
+            className="flex items-center gap-2 rounded-md"
+            aria-label="Okami ana sayfa"
           >
-            Giriş yap
+            <Image
+              src="/img/logo-okami-mark-moon.svg"
+              alt=""
+              width={134}
+              height={134}
+              priority
+              className="size-[30px]"
+            />
+            <span className="font-head text-[15px] font-semibold tracking-[-0.025em] text-t1">
+              Okami
+            </span>
           </a>
-          {/* ⚠️ "Görüşme al" İDİ ve `#iletisim`e gidiyordu — kullanıcı "ücretsiz
-              başla olsun" dedi. Etiketle birlikte HEDEF de değişti: "başla"
-              diyen bir buton satış formuna değil, hero'daki ücretsiz tarama
-              alanına (`#scan-url`) gitmeli. Yalnız etiketi değiştirseydik
-              buton ücretsiz self-servis vaat edip iletişim formu açıyordu.
+
+          <nav
+            className="ml-2 hidden items-center gap-1 md:flex"
+            aria-label="Ana menü"
+          >
+            {LINKS.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                className="rounded-lg px-[11px] py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1"
+              >
+                {l.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex items-center gap-2">
+            <a
+              href="/login"
+              className="hidden rounded-lg px-[11px] py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:text-t1 md:inline-flex"
+            >
+              Giriş yap
+            </a>
+            {/* ⚠️ HEDEF ÜÇ KEZ DEĞİŞTİ, TARİHÇEYİ OKU:
+                1) `#iletisim` + "Görüşme al" — buton satış formuna gidiyordu.
+                2) `#scan-url` + "Ücretsiz dene" — etiket ücretsiz self-servis
+                   vaat ettiği için hedef hero'daki tarama alanına alındı;
+                   iletişim formu açmak yanlıştı.
+                3) `/register` + "Hesap oluştur" (BUGÜN — kullanıcı önce
+                   "ücretsiz dene hesap açmaya gitsin", sonra "hesap oluştur
+                   olarak değiştir yazıyı" dedi). Hesap açma akışı ücretsiz
+                   kademenin GERÇEK yolu (FREE planı katalogda var,
+                   `/register` çalışıyor); etiket artık ne yaptığını
+                   söylüyor, hedefle tam örtüşüyor.
+              ⚠️ Hero'daki tarama alanı (`#scan-url`) artık nav'dan
+                 çağrılmıyor; oraya tek giriş hero'nun kendi formu. Kaldırmadan
+                 önce bunu düşün.
               ⚠️ Aşağıdaki mobil menü kopyası da AYNI olmak zorunda; birini
                  değiştirirsen diğerine bak.
-              ⚠️ Pricing'deki "Görüşme al" DURUYOR ve doğru: orası hizmet
-                 paketi, gerçekten görüşmeye gidiyor. */}
-          <Button href="#scan-url" arrow size="sm" className="hidden sm:inline-flex">
-            Ücretsiz başla
-          </Button>
+              ⚠️ NAV ARTIK AYRIŞIYOR — bilinçli, ama farkında ol: nav
+                 "Hesap oluştur", footer ve fiyat kartı hâlâ "Ücretsiz dene".
+                 ÜÇÜ DE AYNI YERE (`/register`) gidiyor, yani hedef tutarlı;
+                 ayrışan yalnız çerçeveleme (eylem vs teklif). Bir ara üçü de
+                 "Ücretsiz dene" idi ve o zaman kural "birini değiştirirsen
+                 üçünü birden değiştir" idi; bugün kullanıcı nav'ı ayırmayı
+                 istedi. Diğer ikisini de eylem diline çevirmek istersen
+                 Footer.tsx ve Pricing.tsx'e bak.
+              ⚠️ Pricing'deki ÜCRETLİ CTA'lar ayrı iş: "Hemen başla" ve
+                 `#iletisim`e gidiyor (hizmet paketi, gerçekten görüşme).
+                 Onları bununla eşitleme. */}
+            <Button
+              href="/register"
+              arrow
+              size="sm"
+              className="hidden sm:inline-flex"
+            >
+              Hesap oluştur
+            </Button>
 
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.94 }}
-            transition={snap}
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            aria-controls="mobil-menu"
-            aria-label={open ? "Menüyü kapat" : "Menüyü aç"}
-            className="grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-t1 md:hidden"
-          >
-            {open ? <Close /> : <Menu />}
-          </motion.button>
-        </div>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={snap}
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-controls="mobil-menu"
+              aria-label={open ? "Menüyü kapat" : "Menüyü aç"}
+              className="grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-t1 md:hidden"
+            >
+              {open ? <Close /> : <Menu />}
+            </motion.button>
+          </div>
         </div>
       </motion.div>
 
@@ -134,8 +196,13 @@ export function Nav() {
                 </a>
               ))}
               {/* ⚠️ Masaüstü butonunun kopyası — etiket ve hedef aynı kalmalı. */}
-              <Button href="#scan-url" arrow className="mt-2 w-full" onClick={() => setOpen(false)}>
-                Ücretsiz başla
+              <Button
+                href="/register"
+                arrow
+                className="mt-2 w-full"
+                onClick={() => setOpen(false)}
+              >
+                Hesap oluştur
               </Button>
             </nav>
           </motion.div>

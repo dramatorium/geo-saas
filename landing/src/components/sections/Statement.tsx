@@ -2,9 +2,13 @@
 
 import { useRef } from "react";
 import Image from "next/image";
+import { useEffect, useState } from "react";
 import {
+  animate,
   cubicBezier,
   motion,
+  useMotionValue,
+  useMotionValueEvent,
   useScroll,
   useTransform,
   useReducedMotion,
@@ -41,14 +45,32 @@ import { useScrubSpring } from "@/lib/motion";
  *    bir sahnede video scrub edilemez, ağırdır ve reduce-motion'da durdurmak
  *    gerekir. Tek kare + scroll'a bağlı dönüşüm aynı hissi bedelsiz veriyor.
  *
- * ⚠️ METİN UYDURMA DEĞİL: üç kelime sayfanın kendi yapısı (ölç → düzelt →
- *    kanıtla), alttaki cümle SSS'teki cevabın birebir aynısı.
+ * ⚠️⚠️ METİN 08-07'DE TAMAMEN DEĞİŞTİ, ESKİSİNE DÖNME. Eski hâli:
+ *    üst etiket "ÖLÇMEKLE KALMIYORUZ", başlık "Ölç. Düzelt. Kanıtla.",
+ *    paragraf ise SSS'teki dürüstlük taahhüdünün birebir aynısıydı ("tüm
+ *    skorlar gerçek motor yanıtlarına dayanır, doğrulanmamış hiçbir şeyi
+ *    kanıt diye göstermeyiz"). Kullanıcı üçünü birden değiştirdi: bölüm artık
+ *    ürünün DÖNGÜSÜNÜ değil, PAZARIN DURUMUNU ve vaadi söylüyor.
+ *    ⚠️ Üst etiket KALDIRILDI, geri ekleme; `V.etiket` vuruşu ve `etiketOpacity`
+ *       ile birlikte silindi, vuruş tablosu ona göre öne çekildi.
+ *    ⚠️ BAŞLIK ARTIK İKİ SATIR, üç değil. `SATIRLAR` dizisinin uzunluğu vuruş
+ *       tablosunu besliyor; satır ekler/çıkarırsan tablo kendini ayarlar ama
+ *       `ayrac`/`paragraf` vuruşlarını elle kontrol et, yoksa üst üste biner.
+ *    ⚠️⚠️ PARAGRAFTAKİ "100 milyondan fazla" RAKAMI KAYNAKSIZ ve kullanıcının
+ *       kendi cümlesi. Bu sayfanın geri kalanı "kaynağı olmayan sayı
+ *       yayımlamayız" diyor (vaka sayfasında her metriğin `kaynak` alanı
+ *       ZORUNLU). Rakam değişecekse ya da bir denetimde sorulursa: bu bilinçli
+ *       bir pazarlama cümlesi, ölçüm iddiası değil. Kaynak eklenirse buraya da
+ *       yaz.
  *
  * ⚠️ REDUCE-MOTION: scrub YAŞAR (07-12 kuralı) — zemin geçişi, doku ve ayraç
  *    çalışmaya devam eder. Kapanan tek şey blur ve y kaymaları.
  */
 
-const WORDS = ["Ölç.", "Düzelt.", "Kanıtla."];
+/* ⚠️ İKİ SATIR: tek satırda 44 karakter, `clamp(2.6rem,7.4vw,5.6rem)` puntoda
+   geniş ekranda kaba sarıyor ve satır sonu rastgele yere düşüyor. Virgülden
+   bölmek hem ölçüyü hem cümlenin nefesini koruyor. */
+const SATIRLAR = ["Varlığınızı ölçeklendirin,", "iş yükünüzü değil."];
 
 /* ⚠️ SÜRÜCÜLER YAYLANDIRILIYOR. useScroll ham kaydırma değerini veriyor;
    her şey kaydırmaya BİREBİR yapışık olunca hareket sert ve tekerlek
@@ -83,9 +105,13 @@ const EPS = 0.002;
    Clamp'e güvenme, tutuşu elle yaz. Aralıklar ayrıca MODÜL DÜZEYİNDE sabit:
    her render'da yeni dizi üretmek useTransform'u gereksiz yere yeniliyordu. */
 const TUT = 1;
-const KELIME_ARALIK: [number, number, number][] = [0, 1, 2].map((i) => [
-  0.18 + i * 0.12,
-  0.32 + i * 0.12,
+/* ⚠️ VURUŞLAR ÖNE ÇEKİLDİ (eskiden 0,18 + i·0,12). Üst etiket kalkınca ilk
+   vuruşun beklemesi için sebep kalmadı; 0,18'de bırakılsaydı sahne yapıştıktan
+   sonra ~340px boyunca boş terrakota duruyordu. Satır sayısı `SATIRLAR`dan
+   geliyor, elle 3 yazma. */
+const KELIME_ARALIK: [number, number, number][] = SATIRLAR.map((_, i) => [
+  0.1 + i * 0.14,
+  0.26 + i * 0.14,
   TUT,
 ]);
 
@@ -95,9 +121,11 @@ const V = {
      tanımında yazılı). 0,1'de kalsaydı ~198px'e sıkışırdı — eski notun
      "renk bir anda patlıyor" dediği hâl. 0,24 ≈ 475px, yumuşak açılıyor. */
   girisYikama: [0, 0.24] as [number, number],
-  etiket: [0.08, 0.2, TUT] as [number, number, number],
-  ayrac: [0.56, 0.66, TUT] as [number, number, number],
-  paragraf: [0.64, 0.78, TUT] as [number, number, number],
+  /* ⚠️ `etiket` VURUŞU SİLİNDİ (üst etiket kaldırıldı). Ayraç ve paragraf da
+     öne çekildi: başlık iki satırda 0,40'ta bitiyor, eski 0,56 başlangıcı
+     arada ölü bir boşluk bırakıyordu. */
+  ayrac: [0.44, 0.54, TUT] as [number, number, number],
+  paragraf: [0.52, 0.68, TUT] as [number, number, number],
 };
 const ACIL: [number, number, number] = [0, 1, 1];
 
@@ -174,7 +202,20 @@ export function Statement() {
      ⚠️ "Tırmanışta hiçbir şey olmuyor" diye ara ton EKLEME — tırmanışta hero
         geri çekiliyor (ölçek + opaklık), olan şey o. Ara ton eklersen 1. madde
         birebir geri gelir. */
-  const zemin = useTransform([p, cikis], ([pp, c]: number[]) =>
+  /* ⚠️⚠️ ZEMİN RENGİ HAM SÜRÜCÜDEN (`pHam`/`cikisHam`), YAYDAN DEĞİL.
+     Yay hareketin "pahalı" hissini veriyor ama RENK ondan beslenmemeli:
+     hızlı yukarı kaydırmada konum anında 0'a oturuyor, yay birkaç kare
+     geriden geliyor ve bölüm ekrandan çıktığı hâlde terrakota asılı kalıyor —
+     hero'nun dibi bir an turuncu yanıp sönüyor. Kullanıcı bunu
+     "hızlıca yukarı çıkınca heronun alt kısmı o renk oluyor sonra gidiyor"
+     diye bildirdi; ÖLÇÜLDÜ: kaydırma 0'a ulaştıktan SONRA iki kare daha
+     terrakota (%26 → %5 → %0). Aynı ders HeroSahne'de de yazılı: konumla
+     eşleşmesi gereken şey (maske, zemin rengi) hama bağlanır, yalnız
+     HAREKET yaya bağlanır.
+     ⚠️ Sürücü kimliği mount'tan SONRA değişmiyor — dosyanın başındaki
+        "`reduce ? ham : yay` takası bağı koparıyor" uyarısı bu değişikliği
+        kapsamıyor; burada baştan sona aynı iki MotionValue kullanılıyor. */
+  const zemin = useTransform([pHam, cikisHam], ([pp, c]: number[]) =>
     c > EPS
       ? karistir("#bf4d24", "#1b1b1e", c / 0.85)
       : pp < V.girisYikama[1]
@@ -217,15 +258,46 @@ export function Statement() {
   const blurPx = useTransform(cikis, [0.02, 0.6], [0, 10]);
   const filter = useTransform(blurPx, (v) => `blur(${v}px)`);
 
-  const etiketOpacity = useTransform(p, V.etiket, ACIL, { ease: YUMUSAK });
-  const etiketY = useTransform(p, V.etiket, [18, 0, 0], { ease: YUMUSAK });
+  /* ——— SAYAÇ TETİĞİ ———
+     ⚠️⚠️ BU SCRUB DEĞİL, KENDİ KENDİNE AKAN ANİMASYON. Dosyanın geri kalanı
+        kaydırmaya bağlı; sayaç bir eşiği geçince başlayıp kendi süresinde
+        bitiyor. Kaydırmaya bağlansaydı yukarı aşağı gidip gelirken sürekli
+        yeniden sayardı.
+     ⚠️ Bayrak TEK YÖNLÜ: bir kez true olduktan sonra false'a dönmüyor.
+     ⚠️ EŞİK `V`ye BAĞLI, sabit sayı DEĞİL — paragraf vuruşunu oynatırsan
+        kendiliğinden kayıyor. `V.paragraf` [0,52 → 0,68], eşik ortası.
+     ⚠️ REDUCE-MOTION'DA YOK: sayaç doğrudan 100 yazıyor.
+     ⚠️ 08-08: BURADA BİR DE "gökkuşağı geçişi" VARDI (başlığın üstünden bir
+        kez renk bandı süzülüyordu) — kullanıcı isteğiyle KALDIRILDI. Geri
+        istenirse `globals.css`teki `.gokkusagi-gecis` de silindi, ikisi
+        birlikte yazılmalı; oradaki `background-position` tuzağı için
+        CONTEXT.md'nin 08-08 kaydına bak. */
+  const SAYAC_ESIK = (V.paragraf[0] + V.paragraf[1]) / 2;
+  const [sayacBasla, setSayacBasla] = useState(false);
+  const esikKontrol = (v: number) => {
+    if (!reduce && v > SAYAC_ESIK) setSayacBasla(true);
+  };
+  useMotionValueEvent(p, "change", esikKontrol);
+  /* ⚠️ Sayfa doğrudan bu bölümün ortasına açılırsa (çapa, yenileme, geri
+     tuşu) `change` HİÇ tetiklenmeyebiliyor; ilk karede mevcut değeri de oku.
+     Bu satır olmadan sayaç o senaryoda sessizce hiç oynamıyor. */
+  useEffect(() => {
+    if (!reduce) esikKontrol(p.get());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, reduce]);
 
   const ayracScale = useTransform(p, V.ayrac, ACIL, { ease: YUMUSAK });
   const paraOpacity = useTransform(p, V.paragraf, ACIL, { ease: YUMUSAK });
   const paraY = useTransform(p, V.paragraf, [24, 0, 0], { ease: YUMUSAK });
 
   return (
-    <section ref={kap} className="relative h-[320vh]" aria-label="Okami'nin çalışma döngüsü">
+    <section
+      ref={kap}
+      id="dongu"
+      data-bolum="dongu"
+      className="relative h-[320vh]"
+      aria-label="Okami'nin çalışma döngüsü"
+    >
       <motion.div
         style={{ backgroundColor: zemin }}
         /* ⚠️ PANELİN ÜST KENARINA HİÇBİR ŞEY EKLEME — ne gölge, ne çizgi, ne
@@ -257,15 +329,11 @@ export function Statement() {
           className="wrap relative w-full will-change-transform"
         >
           <div className="mx-auto max-w-4xl text-center">
-            <motion.p
-              style={reduce ? { opacity: etiketOpacity } : { opacity: etiketOpacity, y: etiketY }}
-              className="font-mono text-xs font-bold tracking-[0.14em] text-white/75 uppercase"
-            >
-              Ölçmekle kalmıyoruz
-            </motion.p>
-
-            <h2 className="mt-8 font-display text-[clamp(2.6rem,7.4vw,5.6rem)] leading-[1.02] tracking-[-0.035em] text-white">
-              {WORDS.map((w, i) => (
+            {/* ⚠️ Üst etiket ("ÖLÇMEKLE KALMIYORUZ") kaldırıldı; başlıktaki
+                `mt-8` de onunla birlikte gitti, yoksa sahnenin tepesinde
+                sebepsiz boşluk kalıyor. */}
+            <h2 className="font-display text-[clamp(2.6rem,7.4vw,5.6rem)] leading-[1.02] tracking-[-0.035em] text-white">
+              {SATIRLAR.map((w, i) => (
                 <Kelime key={w} metin={w} i={i} p={p} reduce={!!reduce} />
               ))}
             </h2>
@@ -276,19 +344,92 @@ export function Statement() {
               aria-hidden
             />
 
-            <motion.p
+            {/* ⚠️ `motion.p` DEĞİL `motion.div`: metin iki paragraf, `<p>`
+                içine `<p>` konamaz. Kullanıcının cümlesi de iki blok hâlinde
+                geldi, tek paragrafa sıkıştırmak vurguyu düşürüyor. */}
+            <motion.div
               style={reduce ? { opacity: paraOpacity } : { opacity: paraOpacity, y: paraY }}
-              className="mx-auto mt-8 max-w-[42rem] text-lead leading-relaxed text-balance text-white"
+              className="mx-auto mt-8 flex max-w-[42rem] flex-col gap-3 text-lead leading-relaxed text-balance text-white"
             >
-              Tüm skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şeyi
-              &ldquo;kanıt&rdquo; diye göstermeyiz. Bir iyileştirmenin işe yaradığını söylemeden
-              önce before/after ölçümüyle doğrularız.
-            </motion.p>
+              <p>
+                Her gün <Sayac hedef={100} basla={sayacBasla} reduce={!!reduce} /> milyondan fazla
+                insan yapay zeka ile arama yapıyor. Tavsiye edilmeyen markalar geride kalıyor.
+              </p>
+              <p>Okami, sizin markanızın onlardan biri olmamasını sağlıyor.</p>
+            </motion.div>
           </div>
         </motion.div>
       </motion.div>
 
     </section>
+  );
+}
+
+/* ——— 0'DAN 100'E SAYAN RAKAM ———
+   Kullanıcı isteği (08-08): paragraftaki "100" yerinde dursun ama görünürken
+   0'dan 100'e çıksın.
+
+   ⚠️⚠️ SABİT GENİŞLİK ŞART. Bunlar olmadan metin sayarken SAĞA KAYIYOR: "0"
+      bir karakter, "100" üç karakter ve arkasındaki "milyondan fazla insan…"
+      her basamak değişiminde yeniden diziliyor.
+
+   ⚠️⚠️ AMA GENİŞLİĞİ `ch` İLE VERME — İLK SÜRÜM `w-[3ch]` İDİ VE BOZUKTU.
+      `1ch` CSS'te "0" glifinin ilerleme genişliği, ama bu fontta ölçüldü:
+      `3ch` = 25px iken "100" gerçekte **31,2px** çiziyor. Rakam kutuyu 6,2px
+      TAŞIYORDU; `inline-block` taşmayı kırpmadığı için "100" arkasındaki
+      "milyondan" kelimesine 2,7px kala yapışıyordu — kullanıcı "birleşmiş
+      gibi" diye bunu gösterdi. `w-[3.5ch]` gibi bir yamayla düzeltme, aynı
+      tahmin hatası başka fontta/punto'da geri gelir.
+
+   ⚠️⚠️ ÇÖZÜM: GÖRÜNMEZ NİHAİ DEĞER KUTUYU ÖLÇÜYOR. Dıştaki `inline-block`
+      `visibility:hidden` bir "100" kopyasıyla kendini boyutlandırıyor, sayan
+      rakam onun ÜSTÜNE `absolute` biniyor. Genişlik artık tanım gereği tam
+      doğru (sihirli sayı yok), taban çizgisi de görünmez kopyadan geliyor.
+      Görünmez kopya `aria-hidden` atanın içinde, ekran okuyucuya zaten
+      gitmiyor.
+
+   ⚠️ `mr-[0.2em]` KULLANICI İSTEĞİ ("birleşmiş gibi, biraz boşluk yap").
+      Kutu doğru boyutlandıktan sonra bile "100" ile "milyondan" arasında
+      yalnız normal kelime boşluğu kalıyordu — ölçüldü: **2,7px**, bu punto
+      için gözle "yapışık" okunuyor. 0,2em ≈ 3,6px ekleyip araya ~6,3px
+      koyuyor. `em` bilerek: punto değişirse boşluk da ölçekleniyor.
+
+   ⚠️⚠️ EKRAN OKUYUCUYA ARA DEĞERLER GİTMESİN. Animasyonlu rakam `aria-hidden`,
+      yanındaki `sr-only` kopya sabit "100" diyor. Bu ayrım olmadan ekran
+      okuyucu saniyede onlarca kez değişen bir sayı okumaya çalışır.
+
+   ⚠️ `animate()` DÖNÜŞÜ TEMİZLENİYOR: bölüm DOM'dan çıkarsa çalışan animasyon
+      kapanmış bir bileşene `setState` yapmasın.
+
+   ⚠️ Rakam KAYNAKSIZ — bu dosyanın en üstündeki nota bak. Animasyon eklemek
+      onu doğrulamış olmuyor; kaynak bulunana kadar iddia olduğu gibi duruyor. */
+function Sayac({ hedef, basla, reduce }: { hedef: number; basla: boolean; reduce: boolean }) {
+  const mv = useMotionValue(0);
+  const [n, setN] = useState(() => (reduce ? hedef : 0));
+
+  useEffect(() => {
+    if (reduce) {
+      setN(hedef);
+      return;
+    }
+    if (!basla) return;
+    const kontrol = animate(mv, hedef, { duration: 1.4, ease: [0.22, 0.61, 0.36, 1] });
+    const birak = mv.on("change", (v) => setN(Math.round(v)));
+    return () => {
+      kontrol.stop();
+      birak();
+    };
+  }, [basla, hedef, mv, reduce]);
+
+  return (
+    <>
+      <span aria-hidden className="relative mr-[0.2em] inline-block tabular-nums">
+        {/* kutuyu ölçen görünmez nihai değer — gerekçe yukarıda */}
+        <span className="invisible">{hedef}</span>
+        <span className="absolute top-0 left-0">{n}</span>
+      </span>
+      <span className="sr-only">{hedef}</span>
+    </>
   );
 }
 

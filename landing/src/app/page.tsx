@@ -2,6 +2,7 @@ import { Nav } from "@/components/sections/Nav";
 import { Hero } from "@/components/sections/Hero";
 import { HeroSahne } from "@/components/sections/HeroSahne";
 import { TrustBand, PanelProof } from "@/components/sections/Proof";
+import { BolumSayaci } from "@/components/ui/BolumSayaci";
 import { Odak } from "@/components/sections/Odak";
 import { Buyume } from "@/components/sections/Buyume";
 import { Capabilities } from "@/components/sections/Capabilities";
@@ -96,7 +97,24 @@ export default function Page() {
         <Pricing />
         <Faq />
         <Contact />
+        {/* ⚠️⚠️ BU BOŞ DİV GEREKLİ, SİLME. #iletisim'in `sticky`si buna
+            dayanıyor: footer onun üzerine binerken iletişim ekrana çakılı
+            kalsın diye main'in İÇERİĞİ bölümün dibinden 92svh daha uzun
+            olmak zorunda.
+            ⚠️ ÖNCE `main`'e `padding-bottom` VERİLMİŞTİ VE HİÇ ÇALIŞMADI:
+               sticky öğe üst öğenin CONTENT BOX'ı ile sınırlı, padding o
+               kutuya dahil değil. Ölçüm: main pb 920px iken iletişim
+               yapışmıyordu (dipte top −614px), bindirme 0px. Boşluğun
+               dolgu değil GERÇEK İÇERİK olması şart.
+            ⚠️ Yüksekliği footer'ın negatif marjıyla aynı değişkenden
+               okuyor; footer tam bu alanın üstüne biniyor, sayfa boyu
+               değişmiyor. 1024px altında değişken 0px, div hiç yer
+               kaplamıyor. */}
+        <div aria-hidden className="h-[var(--footer-bindirme)]" />
       </main>
+      {/* ⚠️ `fixed` — akışın dışında, `main` sonrası konumu sadece DOM sırası.
+          Bölümleri `data-bolum` ile buluyor, listesi bileşenin içinde. */}
+      <BolumSayaci />
       <Footer />
     </>
   );

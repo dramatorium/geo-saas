@@ -63,15 +63,21 @@ export function RevealItem({
 
 /** İki satırlı başlık motifi — gri üst satır + koyu alt satır.
  *  Gri satır artık .55 alfa (3,75:1). Eskisi .30 idi → 1,91:1, AA altı. */
+/* ⚠️ `ledeClass` VARSAYILANI `text-lead` (17px) VE SAYFADA YEDİ YERDE
+   KULLANILIYOR (hero, SSS, nasil, kimler, fiyat...). Tek bir bölümün lede'sini
+   küçültmek için `--text-lead` token'ına ya da buradaki varsayılana DOKUNMA:
+   yedisi birden değişir. Sadece o bölüme `ledeClass` geç. */
 export function SectionHead({
   eyebrow,
   title,
   lede,
+  ledeClass = "text-lead",
   className = "",
 }: {
   eyebrow?: string;
   title: string;
   lede?: string;
+  ledeClass?: string;
   className?: string;
 }) {
   return (
@@ -82,7 +88,7 @@ export function SectionHead({
       </RevealItem>
       {lede && (
         <RevealItem as="p">
-          <span className="mt-4 block text-lead leading-relaxed text-t2 measure-wide">{lede}</span>
+          <span className={`mt-4 block leading-relaxed text-t2 measure-wide ${ledeClass}`}>{lede}</span>
         </RevealItem>
       )}
     </div>

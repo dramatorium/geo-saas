@@ -67,7 +67,7 @@ export function ScanChat() {
                 {...msg(0)}
                 className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-elev border border-line-2 px-4 py-3 text-[0.95rem] leading-relaxed text-t1"
               >
-                &ldquo;en iyi yapı market İstanbul&rdquo; — bu sorguda görünüyor muyum?
+                &ldquo;en iyi yapı market İstanbul&rdquo; sorgusunda görünüyor muyum?
               </motion.p>
 
               {/* 2 — Okami */}
@@ -98,7 +98,7 @@ export function ScanChat() {
                           aria-hidden
                         />
                         {e.name}
-                        <span className="sr-only">{e.hit ? " — anılıyor" : " — anılmıyor"}</span>
+                        <span className="sr-only">{e.hit ? ", anılıyor" : ", anılmıyor"}</span>
                       </li>
                     ))}
                   </ul>
@@ -125,7 +125,7 @@ export function ScanChat() {
                 <div className="rounded-2xl rounded-tl-md bg-raise px-4 py-3">
                   <p className="text-[0.95rem] leading-relaxed">
                     Hizmet sayfanda <strong className="font-semibold">FAQPage şeması</strong> yok ve{" "}
-                    <strong className="font-semibold">llms.txt</strong> kapsam satırı eksik —
+                    <strong className="font-semibold">llms.txt</strong> kapsam satırı eksik;
                     motorlar seni bu sorguya bağlayamıyor. 3 yapısal varlık hazır.
                   </p>
                   <Button href="#iletisim" className="mt-4" size="md">
