@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { YasalSayfa, Madde, Liste, Ogr, V, Bag } from "@/components/ui/YasalSayfa";
+import { guncellemeMetni } from "@/lib/sayfa-tarihleri";
 import { CerezTercihiButonu } from "@/components/ui/CerezTercihiButonu";
 
 export const metadata: Metadata = {
@@ -81,7 +82,7 @@ const CEREZLER: Satir[] = [
 
 export default function Cerezler() {
   return (
-    <YasalSayfa baslik="Çerez Aydınlatma Metni" guncelleme="7 Ağustos 2026">
+    <YasalSayfa baslik="Çerez Aydınlatma Metni" guncelleme={guncellemeMetni("/cerezler")}>
       <p className="text-t2 text-sm leading-relaxed">
         Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu&rsquo;nun 10. maddesi ve
         Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ

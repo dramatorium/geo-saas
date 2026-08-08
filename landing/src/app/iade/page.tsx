@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { YasalSayfa, Madde, Liste, Ogr, V, Bag } from "@/components/ui/YasalSayfa";
+import { guncellemeMetni } from "@/lib/sayfa-tarihleri";
 
 export const metadata: Metadata = {
   title: "İptal ve İade Koşulları · Okami",
@@ -36,7 +37,7 @@ export const metadata: Metadata = {
 
 export default function Iade() {
   return (
-    <YasalSayfa baslik="İptal ve İade Koşulları" guncelleme="8 Ağustos 2026">
+    <YasalSayfa baslik="İptal ve İade Koşulları" guncelleme={guncellemeMetni("/iade")}>
       <p>
         Bu metin, <V>Okami</V> aboneliklerinin nasıl iptal edileceğini, iptalden sonra erişimin ne
         kadar süreceğini ve hangi hâllerde ücret iadesi yapılacağını açıklar. Aboneliğe ilişkin

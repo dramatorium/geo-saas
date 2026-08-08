@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { YasalSayfa, Madde, Kimlik, Liste, Ogr, V, Bag } from "@/components/ui/YasalSayfa";
+import { guncellemeMetni } from "@/lib/sayfa-tarihleri";
 
 export const metadata: Metadata = {
   title: "KVKK Aydınlatma Metni · Okami",
@@ -39,7 +40,7 @@ export default function Kvkk() {
   return (
     <YasalSayfa
       baslik="Kişisel Verilerin Korunması Aydınlatma Metni"
-      guncelleme="7 Ağustos 2026"
+      guncelleme={guncellemeMetni("/kvkk")}
     >
       <p className="text-t2 text-sm leading-relaxed">
         Bu aydınlatma metni, 6698 sayılı Kişisel Verilerin Korunması Kanunu (&quot;KVKK&quot;)

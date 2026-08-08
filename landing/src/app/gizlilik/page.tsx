@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { YasalSayfa, Madde, Liste, Ogr, V, Bag } from "@/components/ui/YasalSayfa";
+import { guncellemeMetni } from "@/lib/sayfa-tarihleri";
 
 export const metadata: Metadata = {
   title: "Gizlilik Politikası · Okami",
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
 
 export default function Gizlilik() {
   return (
-    <YasalSayfa baslik="Gizlilik Politikası" guncelleme="7 Ağustos 2026">
+    <YasalSayfa baslik="Gizlilik Politikası" guncelleme={guncellemeMetni("/gizlilik")}>
       <p className="text-t2 text-sm leading-relaxed">
         Okami (&quot;biz&quot;), işletmenizin yapay zeka motorlarındaki görünürlüğünü ölçen ve
         iyileştiren bir hizmettir. Bu politika, hangi verileri neden topladığımızı ve nasıl

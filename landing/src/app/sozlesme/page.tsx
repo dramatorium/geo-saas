@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { YasalSayfa, Madde, Kimlik, V, Bag } from "@/components/ui/YasalSayfa";
+import { guncellemeMetni } from "@/lib/sayfa-tarihleri";
 
 export const metadata: Metadata = {
   title: "Kullanım Şartları · Okami",
@@ -35,7 +36,7 @@ export const metadata: Metadata = {
 
 export default function Sozlesme() {
   return (
-    <YasalSayfa baslik="Kullanım Şartları" guncelleme="7 Ağustos 2026">
+    <YasalSayfa baslik="Kullanım Şartları" guncelleme={guncellemeMetni("/sozlesme")}>
       <Madde baslik="1. Taraflar ve Kabul">
         <p>
           Bu şartlar, <V>Okami</V>{" "}

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { VAKALAR } from "@/app/basari-hikayeleri/vakalar";
+import { SAYFA_TARIHI, type SayfaYolu } from "@/lib/sayfa-tarihleri";
 
 /* ——— SITEMAP ———
    ⚠️ CUTOVER TAMAMLANDI (08-08): üretimde artık YALNIZ bu dosya yayında.
@@ -11,14 +12,14 @@ import { VAKALAR } from "@/app/basari-hikayeleri/vakalar";
       listelemek istenmeyen bir durum, o yüzden burada yalnız nihai adresler
       var.
 
-   ⚠️⚠️ `lastModified` BİLEREK YOK — "her deploy'da bugünün tarihi" YAZMA.
-      Google güvenilmez bulduğu `lastmod` değerlerini tamamen yok sayıyor;
-      her yayında tüm sayfaları "değişti" diye işaretlemek kısa vadede
-      taranma isteği gibi görünüp uzun vadede sinyali değersizleştiriyor.
-      Doğru değer sayfanın GERÇEK son değişim tarihi. Eklenecekse tek
-      kaynaktan gelmeli — yasal sayfaların zaten görünür bir "Son güncelleme"
-      satırı var; o tarihleri ortak bir modüle taşıyıp hem sayfaya hem buraya
-      beslemek gerekir. Elle ikinci bir tarih tablosu tutma, sessizce eskir.
+   ⚠️⚠️ `lastModified` ARTIK VAR VE `src/lib/sayfa-tarihleri.ts`TEN GELİYOR.
+      Aynı dosya yasal sayfaların görünen "Son güncelleme" satırını da
+      besliyor — yani tarih TEK yerde. Buraya ikinci bir tarih listesi açma:
+      biri metni günceller, sayfadaki tarihi değiştirir, buradakini unutur ve
+      Google'a "değişmedi" denir.
+      ⚠️ `new Date()` KOYMA. Google güvenilmez bulduğu `lastmod` değerlerini
+         tamamen yok sayıyor; her yayında tüm sayfaları "değişti" işaretlemek
+         kısa vadede taranma isteği gibi görünüp sinyali değersizleştiriyor.
 
    ⚠️ LİSTE ELLE TUTULUYOR, DOSYA SİSTEMİNDEN TÜRETİLMİYOR. Sebep: `app/`
       altındaki her sayfa indekslenmeli demek değil (ör. panel rotaları
@@ -30,7 +31,10 @@ import { VAKALAR } from "@/app/basari-hikayeleri/vakalar";
 
 const SITE = "https://www.okamihub.com";
 
-const SABIT: { yol: string; oncelik: number; siklik: MetadataRoute.Sitemap[number]["changeFrequency"] }[] = [
+/* ⚠️ `yol` tipi `SayfaYolu`: burada olup `sayfa-tarihleri.ts`te olmayan bir
+   yol yazarsan TypeScript derlemede yakalıyor. İki listenin ayrışması bu
+   sayede sessiz kalamıyor. */
+const SABIT: { yol: SayfaYolu; oncelik: number; siklik: MetadataRoute.Sitemap[number]["changeFrequency"] }[] = [
   { yol: "", oncelik: 1, siklik: "weekly" },
   { yol: "/sss", oncelik: 0.9, siklik: "monthly" },
   { yol: "/rehber", oncelik: 0.7, siklik: "monthly" },
@@ -49,11 +53,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     ...SABIT.map((x) => ({
       url: `${SITE}${x.yol}`,
+      lastModified: SAYFA_TARIHI[x.yol],
       changeFrequency: x.siklik,
       priority: x.oncelik,
     })),
+    /* ⚠️ Vaka detaylarının tarihi de tek kaynaktan. Yeni vaka eklendiğinde
+       `sayfa-tarihleri.ts`e satırı eklemeyi unutursan TypeScript burada
+       patlar — sessizce tarihsiz kalmasındansa build'in kırılması iyi. */
     ...VAKALAR.map((v) => ({
       url: `${SITE}/basari-hikayeleri/${v.dilim}`,
+      lastModified: SAYFA_TARIHI[`/basari-hikayeleri/${v.dilim}` as SayfaYolu],
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),

@@ -90,7 +90,21 @@ export function SssMerkezi() {
         <label htmlFor="sss-ara" className="sr-only">
           Sorularda ara
         </label>
-        <div className="border-line bg-panel focus-within:outline-ac flex items-center gap-3 rounded-[14px] border px-4 py-3 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2">
+        {/* ⚠️⚠️ SARMALAYICI `<div>` DEĞİL `<label>` — GÖRÜNEN KUTU İLE
+            DOKUNULABİLİR ALAN AYNI OLSUN DİYE. 08-08 mobil denetiminde
+            (375px) ölçüldü: kutu ekranda 46px yüksekliğinde ama `<input>`in
+            kendisi 20px; aradaki 26px ÖLÜ ALANDI. Kullanıcı kutunun görünen
+            kenarına dokunuyor, hiçbir şey olmuyor. `<label>` olunca kutunun
+            HER YERİ input'a odaklanıyor.
+            ⚠️ `htmlFor` gerekmiyor (input label'ın İÇİNDE) ama yukarıdaki
+               `sr-only` label ADI veriyor; ikisi farklı iş yapıyor, ikisini
+               de bırak.
+            ⚠️ `cursor-text`: artık tıklanabilir bir etiket, imleç metin
+               kutusu gibi görünmeli. */}
+        <label
+          htmlFor="sss-ara"
+          className="border-line bg-panel focus-within:outline-ac flex cursor-text items-center gap-3 rounded-[14px] border px-4 py-3 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2"
+        >
           {/* ⚠️ İkon bileşeni yalnız `className` alıyor, `aria-hidden`i
               geçiremiyoruz; dekoratif olduğu için span ile gizleniyor. */}
           <span aria-hidden className="flex shrink-0">
@@ -114,7 +128,7 @@ export function SssMerkezi() {
               Temizle
             </button>
           )}
-        </div>
+        </label>
 
         {/* ⚠️ `aria-live="polite"`: arama sonucu sayısı ekran okuyucuya
             bildirilmeli, yoksa klavye kullanıcısı listenin daraldığını
@@ -219,7 +233,10 @@ export function SssMerkezi() {
             {kategori.hizmet && (
               <Link
                 href={kategori.hizmet.href}
-                className="text-t2 hover:text-t1 mt-5 inline-flex items-center gap-2 text-sm transition-colors duration-200"
+                /* ⚠️ `min-h-11`: 08-08 mobil denetiminde 150×20 ölçüldü,
+                   WCAG 2.5.8 AA eşiği 24×24. Cümle İÇİNDE akan bir bağlantı
+                   değil (atası `section`), yani satır içi istisna geçmiyor. */
+                className="text-t2 hover:text-t1 mt-5 inline-flex min-h-11 items-center gap-2 text-sm transition-colors duration-200"
               >
                 {kategori.hizmet.et}
                 <ArrowRight className="size-4" />
