@@ -263,7 +263,33 @@ export function Hero() {
                   className={`inline-block ${w.cls ?? ""}`}
                 >
                   {w.ikon ? <GeminiIkon /> : w.t}
-                  {wi < line.length - 1 && <span className="inline-block w-[0.26em]" />}
+                  {/* ⚠️⚠️ ARALIK SPAN'İ BOŞ OLAMAZ — İÇİNDE GERÇEK BOŞLUK OLMALI.
+                      Eskiden `<span className="inline-block w-[0.26em]" />` idi:
+                      ekranda boşluk görünüyordu ama METİNDE YOKTU. Canlıda
+                      ölçüldü, H1'in metni şuydu:
+                        textContent → "Yapay zekâdadominantolun."
+                      Yani Google, ekran okuyucular ve LLM tarayıcıları başlığı
+                      "dominantolun." diye okuyordu. Yapay zekâ görünürlüğü satan
+                      bir sitede sayfanın en güçlü sinyali bu — kozmetik değil.
+                      ⚠️ Boşluğu span'in DIŞINA (`{" "}` olarak) koyma: iki
+                         `inline-block` arasındaki metin boşluğu da yer kaplar,
+                         aralık ikiye katlanır. Genişlik `w-[0.26em]` ile sabit
+                         kaldığı için içerideki karakter görünümü değiştirmiyor.
+                      ⚠️⚠️ DÜZ BOŞLUK DEĞİL, KIRILMAZ BOŞLUK (\u00A0) — düz
+                         boşluk denendi ve YETMEDİ: `textContent` düzeldi ama
+                         `innerText` hâlâ "dominantolun." veriyordu. Sebep CSS
+                         boşluk sıkıştırması — span `inline-block` olduğu için
+                         kendi biçimlendirme bağlamı, içindeki tek boşluk hem
+                         baştaki hem sondaki boşluk sayılıp siliniyor.
+                         `\u00A0` sıkıştırılmıyor. Erişilebilirlik ağacı ve
+                         tarayıcıların metin çıkarımı `innerText`e yakın
+                         çalıştığı için ölçmen gereken O.
+                      ⚠️ Genişlik `w-[0.26em]` ile SABİT; nbsp daha geniş olsa
+                         da kutu büyümüyor, görünüm birebir aynı kalıyor
+                         (ölçüldü: satır enleri 896px, değişmedi). */}
+                  {wi < line.length - 1 && (
+                    <span className="inline-block w-[0.26em]">{"\u00A0"}</span>
+                  )}
                 </motion.span>
               ))}
             </span>
