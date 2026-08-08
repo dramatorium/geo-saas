@@ -41,6 +41,7 @@ done <<'YOLLAR'
 /gizlilik|200
 /cerezler|200
 /sozlesme|200
+/iade|200
 /rehber|200
 /blog|200
 /degisiklikler|200
@@ -60,7 +61,7 @@ done <<'YOLLAR'
 /sss.html|308
 /bulunmayan-sayfa-testi|404
 YOLLAR
-[ "$SORUN" = "0" ] && say "  ✓ 24 yolun hepsi beklenen kodu döndü"
+[ "$SORUN" = "0" ] && say "  ✓ 25 yolun hepsi beklenen kodu döndü"
 
 # ─────────────────── 2) Doğru uygulama cevaplıyor mu ───────────────────
 # ⚠️ Bu kontrol olmadan sessiz cutover başarısızlığı görünmez: Caddy her şeyi
@@ -98,6 +99,21 @@ cz=$(curl -s -m 20 "$B/cerez.js" 2>/dev/null)
 case "$cz" in
   *AW-18344712328*) say "  ✓ cerez.js ölçüm kimliğiyle yayında" ;;
   *) kotu "cerez.js ulaşılamıyor ya da ölçüm kimliği kayıp" ;;
+esac
+
+# ─────────────────── 3b) iyzico üye işyeri koşulları ───────────────────
+# ⚠️ İkisi de BAŞVURU KOŞULU, süs değil: "iade şartlarınız web sitenizde yer
+#    almalıdır" + "Visa ve MasterCard logolarının web sitenizde yer alması
+#    gerekmektedir". Footer'dan biri düşerse inceleme takılır.
+say ""
+say "── iyzico koşulları"
+case "$govde" in
+  *iyzico-logo-bandi*) say "  ✓ footer ödeme bandı yayında" ;;
+  *) kotu "footer ödeme bandı KAYIP — iyzico üye işyeri koşulu" ;;
+esac
+case "$govde" in
+  *'href="/iade"'*) say "  ✓ footer'da İptal ve İade bağlantısı var" ;;
+  *) kotu "footer'da /iade bağlantısı KAYIP — iyzico üye işyeri koşulu" ;;
 esac
 
 # ─────────────────── 4) Sunucu tarafı ───────────────────
