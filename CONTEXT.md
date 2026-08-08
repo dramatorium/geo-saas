@@ -649,6 +649,18 @@ Live production infrastructure exists and the WordPress injector has been manual
 **Çözüm:** `olc()` yardımcısı — `--connect-timeout 8 -m 15`, çıkış kodu kontrolü ve `0 < v < 15` makullük testi; sınırı aşan örnek ortancaya HİÇ girmiyor, üçü de başarısızsa "ölçülemedi" diye sorun sayılıyor. Doğrulandı: normal koşu **16,4 sn**, ulaşılamayan adrese yönlendirilen sahte arızada üç deneme de düşüp doğru şekilde SORUN veriyor.
 ⚠️ `${degisken:+…}` **"0" için de genişliyor** (boş değil, sıfır) — her turda gereksiz "başarısız: 0" yazdırıyordu. Sayı karşılaştırması (`-gt 0`) şart.
 
+**⚠️⚠️ FİYAT SAPMASI — SİTEDE GÖRÜNEN İLE İLAN EDİLEN AYRIŞMIŞTI (08-08, ölçümle bulundu).**
+| kaynak | ne diyordu |
+|---|---|
+| **Canlı fiyat bölümü** (`Pricing.tsx`) | Deneme ₺0 · SEO Danışmanlığı **₺10.000** · Yapay Zeka Danışmanlığı **₺15.000** · Kurumsal **₺20.000** · Ajans Ortaklığı (teklif) |
+| Ana sayfa JSON-LD | Ücretsiz ₺0 · Pro **₺2.990** · Ajans **₺9.990** |
+| `/iade` | PRO **₺2.990/ay** · Ajans **₺9.990/ay** |
+| `llms.txt` | PRO **₺2.990/ay** · Ajans **₺9.990/ay** |
+Yani arama motorlarına ve AI motorlarına, sitede görünenin **5-7 katı düşük** fiyat bildiriliyordu.
+⚠️⚠️ **KÖK NEDEN — BILLING KATALOĞU İLE İLAN EDİLEN FİYAT AYNI ŞEY DEĞİL.** `config/plans.js` iyzico paketlerini sürüyor (PRO/AGENCY 2990/9990); landing ise **danışmanlık paketleri** satıyor ve ücretli kademelerin CTA'sı `#iletisim`, self-servis checkout YOK. İki dünya meşru biçimde ayrı; hata, kataloğu "ilan edilen fiyat" sanıp üç yere kopyalamaktı.
+⚠️ **BU HATA BU OTURUMDA ÜRETİLDİ:** `/iade` yazılırken rakamlar `config/plans.js`ten alındı ve görünen fiyat bölümüyle karşılaştırılmadı. Ders: **fiyat iddiasını kaynak koddan değil, sayfanın gerçekten bastığı hâlden doğrula.**
+**Çözüm (kullanıcı kararı): fiyat TEK YERDE, `Pricing.tsx`te yaşıyor.** `/iade`den rakamlar kaldırılıp fiyat bölümüne atıf verildi; JSON-LD'den `offers` bloğu tamamen çıkarıldı (zengin sonuçlarda fiyat görünmemesi bilinçli bedel); `llms.txt`in plan listesi site adlarıyla eşitlendi (Deneme · SEO Danışmanlığı · Yapay Zeka Danışmanlığı · Kurumsal Danışmanlık · Ajans Ortaklığı) ve tutar yerine `/#fiyat` ile `/iade` bağlantısı kondu. ⚠️ Yapısal veriye fiyat geri koyacaksan önce iki kaynağı gerçekten eşitle — yoksa sapma **sessizce** geri gelir, çünkü kimse JSON-LD'ye bakmıyor.
+
 **Gözcü:** `scripts/ops/saglik-denetimi.sh` — 24 yol + hangi uygulamanın cevapladığı + rıza kapısı + konteynerler + kaynak + yanıt süresi. Salt okunur (bilerek: otomatik "onaran" gözcü sebebi maskeler). ⚠️ İçerik kontrollerinde `curl | grep -q` **YAZMA**: `grep -q` eşleşince boruyu kapatıyor, `curl` SIGPIPE alıyor, `set -o pipefail` boruyu başarısız sayıyor — kontrol **aradığını bulduğunda** patlıyor. Üstelik kararsız (küçük cevaplarda tesadüfen çalışıyor). Önce değişkene al, sonra `case` ile bak.
 
 ## DOCS

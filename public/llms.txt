@@ -40,9 +40,14 @@ ChatGPT (OpenAI) · Gemini (Google) · Perplexity · Claude (Anthropic) · Grok 
 
 ## Planlar
 
-- **Ücretsiz** — hesapsız teknik tarama; ücretsiz hesapla 1 site ve ömür boyu 1 manuel tarama.
-- **PRO** — ₺2.990/ay. 3 site, aylık 30 manuel tarama, zamanlanmış taramalar, site başına 5 rakip, injector erişimi.
-- **Ajans** — ₺9.990/ay. 25 site, aylık 300 manuel tarama, site başına 10 rakip, white-label rapor.
+- **Deneme** — hesapsız teknik tarama; ücretsiz hesapla 1 site ve ömür boyu 1 manuel tarama.
+- **SEO Danışmanlığı** — genel SEO çalışması, haftalık otomatik tarama, tüm rakipler.
+- **Yapay Zeka Danışmanlığı** — GEO çalışması ve yapısal sinyal deploy'u dâhil.
+- **Kurumsal Danışmanlık** — çok siteli kurumsal kapsam.
+- **Ajans Ortaklığı** — white-label rapor ve çok müşterili yönetim; teklife bağlı.
+
+Güncel tutarlar için: https://www.okamihub.com/#fiyat
+İptal ve iade koşulları: https://www.okamihub.com/iade
 
 Taahhüt yoktur; abonelik panelden istenildiği zaman iptal edilebilir.
 

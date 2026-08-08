@@ -86,7 +86,22 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-/* Rakamlar config/plans.js ile birebir — BILLING_PACKAGES.priceTRY */
+/* ——— YAPISAL VERİ ———
+   ⚠️⚠️ `offers` BLOĞU KALDIRILDI, GERİ EKLEME (kullanıcı kararı, 08-08).
+      Burada "Ücretsiz ₺0 · Pro ₺2.990 · Ajans ₺9.990" yazıyordu ve eski not
+      "rakamlar config/plans.js ile birebir" diyordu. İkisi de doğruydu ama
+      MESELE O DEĞİLDİ: sayfanın kendi fiyat bölümü ₺10.000 / ₺15.000 /
+      ₺20.000 gösteriyor (SEO, Yapay Zeka ve Kurumsal Danışmanlık). Yani
+      arama motorlarına ve AI motorlarına, sitede görünenin 5-7 KATI DÜŞÜK
+      fiyat bildiriliyordu.
+      ⚠️ Billing kataloğu (`config/plans.js`) ile İLAN EDİLEN fiyat AYNI ŞEY
+         DEĞİL: katalog iyzico paketlerini sürüyor, landing danışmanlık
+         paketleri satıyor ve ücretli kademelerin CTA'sı `#iletisim`.
+         Kataloğu buraya yansıtmak bu yüzden yanlış.
+      ⚠️ Fiyat artık TEK YERDE yaşıyor: `Pricing.tsx`. Yapısal veriye fiyat
+         koyacaksan önce o iki kaynağı gerçekten eşitle, yoksa sapma geri
+         gelir — üstelik bu sefer sessizce, çünkü kimse JSON-LD'ye bakmıyor.
+   ⚠️ Zengin sonuçlarda fiyat görünmemesi bilinçli bedel. */
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
@@ -94,11 +109,6 @@ const jsonLd = {
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
   inLanguage: "tr-TR",
-  offers: [
-    { "@type": "Offer", name: "Ücretsiz", price: "0", priceCurrency: "TRY" },
-    { "@type": "Offer", name: "Pro", price: "2990", priceCurrency: "TRY" },
-    { "@type": "Offer", name: "Ajans", price: "9990", priceCurrency: "TRY" },
-  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
