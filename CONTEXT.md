@@ -736,6 +736,26 @@ Kullanıcının arkadaşı siteye GEO'yu bilmeyen biri gibi bakıp "en alta kada
 **Maskot:** `Footer.tsx`teki işaret eden kurt `hidden sm:flex` idi, artık mobilde de var (`flex justify-center sm:justify-end`). **⚠️ ESKİ GEREKÇE HÂLÂ DOĞRU, KULLANICI BİLEREK KABUL ETTİ:** mobilde dev OKAMI markası kurdun ~1000px yukarısında kalıyor (ölçüldü), yani "yukarıyı işaret etme" şakası masaüstündeki gibi denk gelmiyor ve footer uzuyor (mobilde 2025px). Kullanıcı maskotun mobilde de görünmesini istedi.
 **⚠️ Klibin zemini `panel` (#232327) için kalibre — başka yüzeye taşırsan kutu görünür hâle gelir.**
 
+**★ 2026-08-09 — SEO/GEO DENETİMİ + DÖRT YAPISAL VERİ EKSİĞİ KAPATILDI** (`SEO-RAPOR.md` tam rapor).
+17 canlı sayfa tarandı. **Teknik hijyen temizdi**: hepsi 200, tek H1, başlık atlaması yok, `img alt` eksiği yok, canonical + `og:image` her yerde, `robots.txt`te AI tarayıcı engeli yok.
+**Eksik olan yapısal veriydi** — araştırma: şema işaretlemesi olan sayfalarda GPT-4'ün yapısal içerik doğruluğu %16 → %54.
+
+**⚠️⚠️ `FAQPage` (`/sss`) EN BÜYÜK KAYIPTI.** Sayfada **35 soru-cevap görsel olarak vardı ama makine karşılığı YOKTU**; yalnız `BreadcrumbList` basılıyordu. Ürünün sattığı şey tam olarak "eksik yapısal sinyalleri üretip yayına almak" olduğu için ayrıca tutarsızlıktı.
+**⚠️ Cevap metni `lib/sss.ts`ten geliyor, şemada YENİDEN YAZILMIYOR:** şemadaki cevap ile ekrandakinin AYNI olması zorunlu — Google farklı/gizli içerik saydığı yapısal veriyi yok sayıyor, manuel işlem bile uygulayabiliyor.
+
+**`Organization` + `WebSite` (`layout.tsx`, site geneli):** marka daha önce bir VARLIK olarak hiç tanımlı değildi; motorlar "Okami kimdir"i varlık grafiğinden cevaplıyor.
+**⚠️⚠️ `address` ASLA GİRMEYECEK** — kayıtlı adres EV adresi, yalnız yasal sayfalar + footer (`lib/kunye.ts`).
+**⚠️ `sameAs` BİLEREK BOŞ, uydurulmadı:** doğrulanmış profil yok, sahte profil varlık eşleştirmesini bozar. Profil açıldıkça ekle — bu şemanın en değerli alanı orası.
+
+**`Article` rehberlere (`RehberSayfasi.tsx`):** blog yazıları 08-08'de almıştı, rehberler almamıştı. **⚠️ `datePublished` YOK, yalnız `dateModified`:** `rehberler.ts` sadece `guncelleme` tutuyor; uydurma yayın tarihi basmaktansa alanı hiç basmamak dürüst.
+
+**Canlı doğrulama:** `/` → Organization + WebSite + SoftwareApplication · `/sss` → + FAQPage (35 soru) + BreadcrumbList · rehber → + Article. **Üçünde de adres yok ✓.**
+**⏸ RAPORDA BEKLEYEN, ONAY GEREKTİRENLER:** vaka sayfası başlık 80 krk / açıklama 306 krk · `/` açıklaması 169 krk · ince liste sayfaları (`/blog` 129, `/basari-hikayeleri` 143, `/degisiklikler` 86 kelime) · fiyat için `Offer`/`Service` şeması (⚠️ 08-08'deki fiyat sürüklenmesi tuzağı) · site dışı otorite işi.
+**⚠️ `/sss` TTFB 1341ms** — diğer sayfalar 103-166ms. Ölçüldü, sebebi araştırılmadı.
+
+**★ 2026-08-09 — TARAYICI DENETİMİ (17 sayfa): KUSUR YOK.** Konsol hatası yok, kırık iç bağlantı yok (19 benzersiz hedef), 4xx/5xx yok.
+**⚠️ TEK BULGU YANLIŞ ALARM ÇIKTI — kaydedildi ki bir daha kovalanmasın:** `/vid/baglanti.webm` `requestfailed` veriyordu. Dosya 200 dönüyor, `readyState 4/4`, süre 5,04s, `video.error` yok. `ERR_ABORTED` medyada NORMAL: tarayıcı yeterli veriyi alınca kalan range isteğini iptal ediyor. Video `paused` görünmesi de doğru — bölüm **scroll-scrub** (3240px boyunca `currentTime` 0,02 → 5,02s doğrusal ilerliyor, ölçüldü).
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.
