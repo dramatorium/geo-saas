@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <!-- ——— ÇEREZ RIZA KAPISI ———
+       ⚠️⚠️ GOOGLE ADS ETİKETİ ARTIK BURADAN YÜKLENMİYOR. Eskiden gtag/js +
+          /gtag-init.js doğrudan buradaydı ve rıza olmadan çalışıyordu (ölçüldü:
+          _gcl_au 90 gün + doubleclick test_cookie + yeniden pazarlama çağrıları).
+          Etiketi artık /cerez.js yüklüyor ve YALNIZCA açık rıza sonrası.
+          `gtag-init.js` bu yüzden silindi.
+       ⚠️⚠️ ASYNC DEĞİL ve <head>'in BAŞINDA: rıza kapısı sayfadaki ilk script
+          olmalı, yoksa `consent default` sırası bozulur ve bant flash eder.
+       ⚠️ Gerekçeler public/cerez.js dosyasının başında. -->
+  <script src="/cerez.js"></script>
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Çerez Aydınlatma Metni · Okami</title>
+<meta name="description" content="Sitemizde hangi çerezler kullanılıyor, hangi amaçla, ne kadar süreyle ve tercihlerinizi nasıl değiştirebilirsiniz." />
+<link rel="canonical" href="https://www.okamihub.com/cerezler" />
+<meta name="robots" content="index, follow" />
+<meta name="theme-color" content="#f9f5ee" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Okami" />
+<meta property="og:locale" content="tr_TR" />
+<meta property="og:url" content="https://www.okamihub.com/cerezler" />
+<meta property="og:title" content="Çerez Aydınlatma Metni · Okami" />
+<meta property="og:description" content="Hangi çerezler, hangi amaçla, ne kadar süreyle. Tercihlerinizi her zaman değiştirebilirsiniz." />
+<meta property="og:image" content="https://www.okamihub.com/img/og-cover.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://www.okamihub.com/img/og-cover.png" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="manifest" href="/site.webmanifest">
+<style>
+  /* 08-01: eski mor palet (--ac:#9333ea, --line:#ece7f2, mor gradient marka kutusu) markadan kopmuştu.
+     Landing'in gerçek değerlerine hizalandı: krem zemin, terrakota bağlantı, Urbanist başlık, kurt işareti. */
+  @font-face{ font-family:'Urbanist'; font-style:normal; font-weight:100 900; font-display:swap; src:url(/fonts/urbanist-var-latin.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+2122; }
+  @font-face{ font-family:'Urbanist'; font-style:normal; font-weight:100 900; font-display:swap; src:url(/fonts/urbanist-var-latinext.woff2) format('woff2'); unicode-range:U+0100-02BA,U+1E00-1E9F,U+2C60-2C7F; }
+
+  /* --ac  = marka terrakotası (buton/dolgu; üstünde beyaz metin).
+     --ac-t = METİN terrakotası. Marka tonu #BF4D24 krem üstünde 4.49:1 verir → AA (4.5) eşiğinin
+              ALTINDA kalır. Gövde içi bağlantılar bu yüzden bir tık koyu: 5.30:1. */
+  :root{ --bg:#f9f5ee; --ink:#160f22; --head:#241A12; --sub:#6f6a63; --line:#e8ded0; --ac:#BF4D24; --ac-t:#AE441F; }
+  *{ box-sizing:border-box; margin:0; }
+  body{ font:16px/1.7 -apple-system, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap{ max-width:760px; margin:0 auto; padding:48px 24px 80px; }
+  a{ color:var(--ac-t); text-decoration:none; }
+  a:hover{ text-decoration:underline; }
+  .brand{ display:inline-flex; align-items:center; gap:10px; font-family:'Urbanist',sans-serif; font-weight:700; font-size:19px; letter-spacing:-.02em; color:var(--head); margin-bottom:40px; }
+  .brand .mk{ width:28px; height:28px; display:inline-block; }
+  h1{ font-family:'Urbanist',sans-serif; font-weight:600; font-size:30px; letter-spacing:-.025em; color:var(--head); margin-bottom:8px; text-wrap:balance; }
+  .upd{ color:var(--sub); font-size:13.5px; margin-bottom:36px; }
+  h2{ font-family:'Urbanist',sans-serif; font-weight:600; font-size:20px; margin:34px 0 10px; letter-spacing:-.015em; color:var(--head); }
+  p, li{ color:#3f3830; font-size:15px; text-wrap:pretty; }
+  ul{ padding-left:22px; margin:8px 0; }
+  li{ margin:4px 0; }
+  table{ border-collapse:collapse; width:100%; margin:14px 0; font-size:14px; }
+  th,td{ text-align:left; vertical-align:top; padding:9px 10px; border-bottom:1px solid var(--line); }
+  th{ color:var(--head); font-weight:600; }
+  td{ color:#3f3830; }
+  .tbl-kap{ overflow-x:auto; }
+  .cad{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; white-space:nowrap; }
+  .btn-terc{ appearance:none; cursor:pointer; font:inherit; font-size:14px; font-weight:600;
+    padding:9px 14px; border-radius:9px; border:1px solid var(--line); background:#fff;
+    color:var(--head); margin-top:10px; }
+  .btn-terc:hover{ background:#f2ece2; }
+  .foot{ border-top:1px solid var(--line); margin-top:56px; padding-top:20px; font-size:13px; color:var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="brand" href="/"><img class="mk" src="/favicon.svg" alt="" width="28" height="28">Okami</a>
+  <h1>Çerez Aydınlatma Metni</h1>
+  <p class="upd">Son güncelleme: 7 Ağustos 2026</p>
+
+  <!-- ⚠️⚠️ BU SAYFA AYRI OLMAK ZORUNDA, KVKK metninin içine gömülemez. KVKK Çerez Uygulamaları
+       Hakkında Rehber (Yayın No: 69, Temmuz 2025): "Karmaşık ve çok konulu bir Gizlilik
+       Bildirimi'nin varlığı aydınlatma yükümlülüğünün yerine getirildiği anlamına gelmez."
+       Çerez bandındaki ve tercih panelindeki bağlantı buraya bakıyor.
+       ⚠️ AYNI METİN Next tarafında: landing/src/app/cerezler/page.tsx. İKİSİ AYRIŞMAMALI.
+       ⚠️ Tablo sütunları Rehber EK-4'ün dörtlüsü; süre zorunlu ve somut. Değerler ÖLÇÜLDÜ
+          (temiz profilde sayfa açılıp yazılan çerezler okundu), tahmin değil. -->
+  <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun 10. maddesi ve Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca, veri sorumlusu sıfatıyla <b>Kadirhan Aydın</b> (Okami markasıyla faaliyet gösteren şahıs işletmesi) tarafından hazırlanmıştır. Veri sorumlusunun kimlik ve iletişim bilgilerinin tamamı <a href="/kvkk.html">KVKK aydınlatma metninin 1. maddesindedir</a>.</p>
+
+  <h2>1. Bu metnin amacı</h2>
+  <p>Çerezler, ziyaret ettiğiniz internet siteleri tarafından tarayıcınıza kaydedilen küçük metin dosyalarıdır. Bu metin; sitemizde hangi çerezlerin kullanıldığını, hangi amaçla ve ne kadar süreyle saklandığını, kimlerle paylaşıldığını ve tercihlerinizi nasıl yönetebileceğinizi açıklamak için hazırlanmıştır.</p>
+
+  <h2>2. Rızanız ve tercihlerinizi değiştirme</h2>
+  <p>Sitenin çalışması için <b>zorunlu</b> olan kayıtlar, hizmeti sunabilmek amacıyla her hâlükârda kullanılır ve açık rızaya tabi değildir. Bunların dışındaki <b>reklam ve pazarlama</b> çerezleri ise <b>yalnızca açık rızanızla</b> yerleştirilir. Siteye ilk girişinizde gösterilen bilgilendirme bandında tercihinizi belirtmeden bu çerezler cihazınıza kaydedilmez ve ilgili üçüncü taraf hizmetlerine hiçbir istek gönderilmez.</p>
+  <p>Rıza vermemeniz siteyi kullanmanıza engel değildir. Tercihinizi dilediğiniz zaman değiştirebilir, verdiğiniz rızayı geri çekebilirsiniz. Rızanızı geri çektiğinizde daha önce yerleştirilmiş reklam çerezleri tarayıcınızdan silinir.</p>
+  <!-- ⚠️ Kalıcı erişim noktası: Rehber rızanın her zaman ve kolayca geri alınabilmesini istiyor.
+       Paneli /cerez.js kuruyor; burada yalnızca çağrılıyor. -->
+  <button type="button" class="btn-terc" onclick="window.okamiCerez&amp;&amp;window.okamiCerez.ac()">Çerez tercihlerimi değiştir</button>
+
+  <h2>3. Çerez çeşitleri</h2>
+  <ul>
+    <li><b>Saklanma süresine göre:</b> oturum çerezleri tarayıcınızı kapattığınızda silinir; kalıcı çerezler belirlenen süre dolana kadar cihazınızda kalır.</li>
+    <li><b>Tarafına göre:</b> birinci taraf çerezleri doğrudan bu site tarafından, üçüncü taraf çerezleri ise hizmet aldığımız kuruluşlar tarafından yerleştirilir.</li>
+    <li><b>Kullanım amacına göre:</b> sitenin çalışması için zorunlu olanlar ve reklam performansını ölçmeye yarayanlar.</li>
+  </ul>
+  <p>Sitemizde <b>analitik</b> amaçlı üçüncü taraf çerezi (örneğin Google Analytics) kullanılmamaktadır.</p>
+
+  <h2>4. Kullanılan çerezler</h2>
+  <div class="tbl-kap">
+  <table>
+    <thead><tr><th>Çerezin ismi</th><th>Çerezin amacı</th><th>Çerez tipi</th><th>Saklama süresi</th></tr></thead>
+    <tbody>
+    <tr><th class="cad" scope="row">okami_cerez</th><td>Çerez tercihinizi saklar, böylece her ziyarette tekrar sorulmazsınız.</td><td>Zorunlu, birinci taraf</td><td>365 gün</td></tr>
+    <tr><th class="cad" scope="row">geo_theme</th><td>Seçtiğiniz açık veya koyu tema tercihini hatırlar.</td><td>Zorunlu, birinci taraf (yerel depolama)</td><td>Siz silene kadar</td></tr>
+    <tr><th class="cad" scope="row">geo_token, geo_refresh, geo_role</th><td>Panele giriş yaptığınızda oturumunuzu sürdürür ve yetkinizi belirler. Yalnızca giriş yapan kullanıcılarda oluşur.</td><td>Zorunlu, birinci taraf (yerel depolama)</td><td>Çıkış yapana kadar</td></tr>
+    <tr><th class="cad" scope="row">_gcl_au</th><td>Google Ads reklamlarımızın hangi ziyaretle sonuçlandığını ölçer. Yalnızca açık rızanızla yerleştirilir. Sağlayıcı Google Ireland Limited ve Google LLC olup veriler yurt dışına aktarılır.</td><td>Reklam ve pazarlama, birinci taraf</td><td>90 gün</td></tr>
+    <tr><th class="cad" scope="row">test_cookie</th><td>Tarayıcınızın çerez desteklediğini sınar. Yalnızca açık rızanızla yerleştirilir. Sağlayıcı Google, alan adı doubleclick.net.</td><td>Reklam ve pazarlama, üçüncü taraf</td><td>Oturum süresince</td></tr>
+    <tr><th class="cad" scope="row">_gcl_ls</th><td>Google Ads ölçümünün tıklama bilgisini tarayıcınızda tutar. Yalnızca açık rızanızla oluşur.</td><td>Reklam ve pazarlama, birinci taraf (yerel depolama)</td><td>Rızanızı geri çekene kadar</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>5. Tarayıcı ayarlarınız</h2>
+  <p>Sitemizdeki tercih panelinin yanı sıra, tarayıcınızın ayarlarından da çerezleri silebilir veya engelleyebilirsiniz. Zorunlu çerezleri engellemeniz hâlinde sitenin bazı bölümleri düzgün çalışmayabilir.</p>
+
+  <h2>6. Haklarınız ve başvuru</h2>
+  <p>Kişisel verilerinize ilişkin olarak Kanunun 11. maddesinde sayılan haklara sahipsiniz. Bu hakların tam listesi ve başvuru kanalları <a href="/kvkk.html">KVKK aydınlatma metninin 7. maddesindedir</a>. Başvurularınızı <a href="mailto:info@okamihub.com">info@okamihub.com</a> adresine iletebilirsiniz.</p>
+
+  <div class="foot">© 2026 Okami · <a href="/">Ana sayfa</a> · <a href="/kvkk.html">KVKK</a> · <a href="/gizlilik.html">Gizlilik</a> · <a href="/sozlesme">Kullanım Şartları</a></div>
+</div>
+</body>
+</html>

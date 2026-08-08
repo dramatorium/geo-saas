@@ -1,0 +1,193 @@
+import type { Metadata } from "next";
+import { YasalSayfa, Madde, Liste, Ogr, V, Bag } from "@/components/ui/YasalSayfa";
+import { CerezTercihiButonu } from "@/components/ui/CerezTercihiButonu";
+
+export const metadata: Metadata = {
+  title: "Çerez Aydınlatma Metni · Okami",
+  description:
+    "Sitemizde hangi çerezler kullanılıyor, hangi amaçla, ne kadar süreyle ve tercihlerinizi nasıl değiştirebilirsiniz.",
+  alternates: { canonical: "/cerezler" },
+};
+
+/* ——— ÇEREZ AYDINLATMA METNİ ———
+   ⚠️⚠️ BU SAYFA AYRI OLMAK ZORUNDA, KVKK metninin içine gömülemez.
+      KVKK Çerez Uygulamaları Hakkında Rehber (Yayın No: 69, Temmuz 2025):
+      "Karmaşık ve çok konulu bir Gizlilik Bildirimi'nin varlığı aydınlatma
+      yükümlülüğünün yerine getirildiği anlamına gelmez." Çerez bandındaki ve
+      tercih panelindeki bağlantı buraya bakıyor; kaldırırsan rıza akışı
+      aydınlatmasız kalır.
+
+   ⚠️ BÖLÜM SIRASI REHBERİN EK-4 ŞABLONUNDAN: dayanak, amaç, tercih değiştirme,
+      çerez çeşitleri, çerez tablosu, haklar ve başvuru. Sırayı bozma.
+
+   ⚠️⚠️ TABLO SÜTUNLARI EK-4'TEKİ DÖRTLÜ: Çerezin İsmi, Amacı, Tipi, Saklama
+      Süresi. Süre ZORUNLU ve gün cinsinden somut. Rehberin örnek tablosunda
+      "yurt dışına aktarım" ayrı sütun DEĞİL, o yüzden burada da amaç metnine
+      yedirildi; ama yurt dışı unsuru ayrı bir yükümlülük, KVKK metninin 5.
+      maddesinde alıcı grubu olarak duruyor.
+
+   ⚠️⚠️ TABLODAKİ DEĞERLER ÖLÇÜLDÜ, TAHMİN DEĞİL: temiz profilde sayfa açılıp
+      yazılan çerezler ve ömürleri okundu (_gcl_au 90 gün, test_cookie oturum).
+      Çerez seti değişirse ÖNCE yeniden ölç, sonra buraya yaz.
+
+   ⚠️ Depolama anahtarlarının adları koddan alındı: geo_theme (tema),
+      geo_token / geo_refresh / geo_role (oturum, yalnız panelde),
+      okami_cerez (rıza tercihi). Ad değişirse burası da değişmeli. */
+
+type Satir = { ad: string; amac: string; tip: string; sure: string };
+
+const CEREZLER: Satir[] = [
+  {
+    ad: "okami_cerez",
+    amac: "Çerez tercihinizi saklar, böylece her ziyarette tekrar sorulmazsınız.",
+    tip: "Zorunlu, birinci taraf",
+    sure: "365 gün",
+  },
+  {
+    ad: "geo_theme",
+    amac: "Seçtiğiniz açık veya koyu tema tercihini hatırlar.",
+    tip: "Zorunlu, birinci taraf (yerel depolama)",
+    sure: "Siz silene kadar",
+  },
+  {
+    ad: "geo_token, geo_refresh, geo_role",
+    amac:
+      "Panele giriş yaptığınızda oturumunuzu sürdürür ve yetkinizi belirler. Yalnızca giriş yapan kullanıcılarda oluşur.",
+    tip: "Zorunlu, birinci taraf (yerel depolama)",
+    sure: "Çıkış yapana kadar",
+  },
+  {
+    ad: "_gcl_au",
+    amac:
+      "Google Ads reklamlarımızın hangi ziyaretle sonuçlandığını ölçer. Yalnızca açık rızanızla yerleştirilir. Sağlayıcı Google Ireland Limited ve Google LLC olup veriler yurt dışına aktarılır.",
+    tip: "Reklam ve pazarlama, birinci taraf",
+    sure: "90 gün",
+  },
+  {
+    ad: "test_cookie",
+    amac:
+      "Tarayıcınızın çerez desteklediğini sınar. Yalnızca açık rızanızla yerleştirilir. Sağlayıcı Google, alan adı doubleclick.net.",
+    tip: "Reklam ve pazarlama, üçüncü taraf",
+    sure: "Oturum süresince",
+  },
+  {
+    ad: "_gcl_ls",
+    amac:
+      "Google Ads ölçümünün tıklama bilgisini tarayıcınızda tutar. Yalnızca açık rızanızla oluşur.",
+    tip: "Reklam ve pazarlama, birinci taraf (yerel depolama)",
+    sure: "Rızanızı geri çekene kadar",
+  },
+];
+
+export default function Cerezler() {
+  return (
+    <YasalSayfa baslik="Çerez Aydınlatma Metni" guncelleme="7 Ağustos 2026">
+      <p className="text-t2 text-sm leading-relaxed">
+        Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu&rsquo;nun 10. maddesi ve
+        Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ
+        uyarınca, veri sorumlusu sıfatıyla <V>Kadirhan Aydın</V> (Okami markasıyla faaliyet
+        gösteren şahıs işletmesi) tarafından hazırlanmıştır. Veri sorumlusunun kimlik ve iletişim
+        bilgilerinin tamamı <Bag href="/kvkk">KVKK aydınlatma metninin 1. maddesindedir</Bag>.
+      </p>
+
+      <Madde baslik="1. Bu metnin amacı">
+        <p>
+          Çerezler, ziyaret ettiğiniz internet siteleri tarafından tarayıcınıza kaydedilen küçük
+          metin dosyalarıdır. Bu metin; sitemizde hangi çerezlerin kullanıldığını, hangi amaçla ve
+          ne kadar süreyle saklandığını, kimlerle paylaşıldığını ve tercihlerinizi nasıl
+          yönetebileceğinizi açıklamak için hazırlanmıştır.
+        </p>
+      </Madde>
+
+      <Madde baslik="2. Rızanız ve tercihlerinizi değiştirme">
+        {/* ⚠️ BU MADDE RIZA AKIŞININ SÖZLÜ KARŞILIĞI. Kodda gerçekten böyle
+            çalışıyor (public/cerez.js): rıza gelene kadar Google etiketi HİÇ
+            yüklenmiyor. Kodu değiştirirsen bu maddeyi de değiştir, yoksa metin
+            yalan olur. */}
+        <p>
+          Sitenin çalışması için <V>zorunlu</V> olan kayıtlar, hizmeti sunabilmek amacıyla her
+          hâlükârda kullanılır ve açık rızaya tabi değildir. Bunların dışındaki{" "}
+          <V>reklam ve pazarlama</V> çerezleri ise <V>yalnızca açık rızanızla</V> yerleştirilir.
+          Siteye ilk girişinizde gösterilen bilgilendirme bandında tercihinizi belirtmeden bu
+          çerezler cihazınıza kaydedilmez ve ilgili üçüncü taraf hizmetlerine hiçbir istek
+          gönderilmez.
+        </p>
+        <p>
+          Rıza vermemeniz siteyi kullanmanıza engel değildir. Tercihinizi dilediğiniz zaman
+          değiştirebilir, verdiğiniz rızayı geri çekebilirsiniz. Rızanızı geri çektiğinizde daha
+          önce yerleştirilmiş reklam çerezleri tarayıcınızdan silinir.
+        </p>
+        <CerezTercihiButonu />
+      </Madde>
+
+      <Madde baslik="3. Çerez çeşitleri">
+        <p>Çerezler üç açıdan sınıflandırılır:</p>
+        <Liste>
+          <Ogr>
+            <V>Saklanma süresine göre:</V> oturum çerezleri tarayıcınızı kapattığınızda silinir;
+            kalıcı çerezler belirlenen süre dolana kadar cihazınızda kalır.
+          </Ogr>
+          <Ogr>
+            <V>Tarafına göre:</V> birinci taraf çerezleri doğrudan bu site tarafından, üçüncü taraf
+            çerezleri ise hizmet aldığımız kuruluşlar tarafından yerleştirilir.
+          </Ogr>
+          <Ogr>
+            <V>Kullanım amacına göre:</V> sitenin çalışması için zorunlu olanlar ve reklam
+            performansını ölçmeye yarayanlar.
+          </Ogr>
+        </Liste>
+        <p>
+          Sitemizde <V>analitik</V> amaçlı üçüncü taraf çerezi (örneğin Google Analytics)
+          kullanılmamaktadır.
+        </p>
+      </Madde>
+
+      <Madde baslik="4. Kullanılan çerezler">
+        {/* ⚠️ `scroll-x`: tablo dar ekranda kendi içinde kayar, sayfada yatay
+            taşma OLMAMALI. Fiyat karşılaştırma tablosuyla aynı desen. */}
+        <div className="scroll-x -mx-1 mt-2">
+          <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-line border-b">
+                {["Çerezin ismi", "Çerezin amacı", "Çerez tipi", "Saklama süresi"].map((b) => (
+                  <th key={b} scope="col" className="text-t1 px-2 py-3 font-semibold first:pl-1">
+                    {b}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {CEREZLER.map((c) => (
+                <tr key={c.ad} className="border-line/60 border-b align-top">
+                  <th scope="row" className="text-t1 px-2 py-3 pl-1 font-mono text-[0.78rem] font-normal">
+                    {c.ad}
+                  </th>
+                  <td className="text-t2 px-2 py-3">{c.amac}</td>
+                  <td className="text-t2 px-2 py-3 whitespace-nowrap">{c.tip}</td>
+                  <td className="text-t2 px-2 py-3 whitespace-nowrap">{c.sure}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Madde>
+
+      <Madde baslik="5. Tarayıcı ayarlarınız">
+        <p>
+          Sitemizdeki tercih panelinin yanı sıra, tarayıcınızın ayarlarından da çerezleri
+          silebilir veya engelleyebilirsiniz. Zorunlu çerezleri engellemeniz hâlinde sitenin bazı
+          bölümleri düzgün çalışmayabilir.
+        </p>
+      </Madde>
+
+      <Madde baslik="6. Haklarınız ve başvuru">
+        <p>
+          Kişisel verilerinize ilişkin olarak Kanunun 11. maddesinde sayılan haklara sahipsiniz.
+          Bu hakların tam listesi ve başvuru kanalları{" "}
+          <Bag href="/kvkk">KVKK aydınlatma metninin 7. maddesindedir</Bag>. Başvurularınızı{" "}
+          <Bag href="mailto:info@okamihub.com">info@okamihub.com</Bag> adresine iletebilirsiniz.
+        </p>
+      </Madde>
+    </YasalSayfa>
+  );
+}
