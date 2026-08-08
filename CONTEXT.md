@@ -634,6 +634,13 @@ Live production infrastructure exists and the WordPress injector has been manual
 - ⚠️ `public/app.js` içindeki HTML yorumları **template literal'in içinde** — ters tırnak (backtick) yazma, dizeyi kapatır. Bu hata yapıldı, `node --check` yakaladı.
 - `/sozlesme` madde 5'teki muğlak "iade talepleri … değerlendirilir" cümlesi kaldırılıp `/iade`ye atıf verildi; sitemap ve `llms.txt` de güncellendi.
 
+**Performans — ikinci ölçüm (08-08, oturum sonu) ve ÖNCEKİ NOTUN DÜZELTMESİ.** Önbellek başlıkları her yerde tuttu (`/vid`, `/img`, `/fonts` 30 gün; fontlar `immutable`), LCP masaüstünde **900 → 832ms**, CLS hâlâ 0.
+⚠️⚠️ **"ANA SAYFA 4,7 MB" MASAÜSTÜNE ÖZGÜ VE YÜKLEMEDEN SONRA — ilk ölçüm 1400px'te yapıldığı için yanıltıcı yazılmıştı.** Ayrıştırılmış hâli:
+  · **Mobil (390px): 0,39 MB.** Video HİÇ inmiyor — tek `<video>` etiketi `preload="none"`, otomatik oynatma yok, ekranın çok altında. 4G kısıtında (1,6 Mbps · 150ms) FCP **1704ms**, LCP **1712ms**, load **4048ms**.
+  · **Masaüstü: `load` anında da SIFIR video.** Ama ~3 sn sonra, **kaydırma olmadan**, 4 dosya / **4,09 MB** iniyor: sahne bileşenleri kaynaklarını `<video preload>` ile değil kendi kodlarıyla çekiyor (scrub'da darboğaz decode olduğu için bilinçli ön-yükleme).
+  Yani bu yük **FCP/LCP'yi geciktirmiyor**, mobilde hiç oluşmuyor ve artık 30 gün önbellekli — geçen turdaki "her ziyarette yeniden iniyor" tespiti doğruydu, düzeltmesi de doğru yerdeydi; ama "sayfa yükü" değil **yükleme sonrası ön-yükleme**.
+⚠️ **Footer ödeme bandı 43,7 KB ham → 13,7 KB gzip.** Şişkinliğin kaynağı 2.639 adet 5+ ondalıklı sayı (Sketch/Illustrator ihracat hassasiyeti); koordinat yuvarlamayla ~yarıya inerdi. **BİLEREK DOKUNULMADI:** dosya iyzico'nun resmi paketinden ve 6 KB için tescilli marka varlığını değiştirmek kötü takas — "resmi dosyayı değiştirmeden kullandık" cevabı 6 KB'dan değerli. Optimize etmek istersen önce piksel-birebir render doğrulaması yap.
+
 **Gözcü:** `scripts/ops/saglik-denetimi.sh` — 24 yol + hangi uygulamanın cevapladığı + rıza kapısı + konteynerler + kaynak + yanıt süresi. Salt okunur (bilerek: otomatik "onaran" gözcü sebebi maskeler). ⚠️ İçerik kontrollerinde `curl | grep -q` **YAZMA**: `grep -q` eşleşince boruyu kapatıyor, `curl` SIGPIPE alıyor, `set -o pipefail` boruyu başarısız sayıyor — kontrol **aradığını bulduğunda** patlıyor. Üstelik kararsız (küçük cevaplarda tesadüfen çalışıyor). Önce değişkene al, sonra `case` ile bak.
 
 ## DOCS
