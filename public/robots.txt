@@ -1,30 +1,9 @@
 # Okami — https://www.okamihub.com
 #
-# AI motorlarının bu siteyi okumasını ve alıntılamasını BİLEREK açıyoruz.
-# GEO'daki en sinsi hata, yapay zekâ tarayıcılarını farkında olmadan engellemektir:
-# site Google'da görünür kalır ama ChatGPT/Perplexity/Gemini cevaplarından tamamen silinir.
-# Müşterilerimizin robots.txt'inde denetlediğimiz şeyi kendi sitemizde de uyguluyoruz.
-#
-# Kural: hesap/panel/API yüzeyleri hiçbir tarayıcıya açık değil; kamuya açık
-# anlatı sayfaları hem klasik arama hem de AI motorlarına tam açık.
-#
-# ⚠️⚠️ ALLOW SATIRLARI TEKNİK OLARAK GEREKSİZ ama BİLEREK duruyor: dosyada
-#    toptan `Disallow: /` YOK, yani listelenmeyen her yol zaten taranabilir.
-#    Bu satırlar NİYET BELGESİ — hangi sayfaların kamuya açık olduğunu tek
-#    bakışta gösteriyor ve biri ileride toptan yasak eklerse hangi sayfaların
-#    korunması gerektiği burada yazılı olur.
-# ⚠️⚠️ TAM DA BU YÜZDEN BAYATLAMASI TEHLİKELİ. 08-08'e kadar liste `/sss.html`,
-#    `/gizlilik.html`, `/kvkk.html` diyordu — üçü de artık 308 veriyor — ve
-#    Next'e geçen YEDİ yeni sayfanın (`/cerezler`, `/sozlesme`, `/iade`,
-#    `/blog`, `/degisiklikler`, `/basari-hikayeleri`, `/rehber`) hiçbiri
-#    yoktu. Toptan yasak olmadığı için taranıyorlardı, yani sessiz bir
-#    zarar değildi; ama niyet belgesi yanlış sayfaları gösteriyordu.
-# ⚠️ YENİ KAMUYA AÇIK SAYFA EKLERSEN BURAYA VE `landing/src/app/sitemap.ts`E
-#    BİRLİKTE EKLE. İkisi elle tutuluyor ve ayrı ayrı eskiyor.
+# Yapay zekâ tarayıcılarına bilerek açığız: kamuya açık anlatı sayfalarımız
+# hem klasik arama motorlarına hem de AI motorlarına tam erişilebilir.
+# Hesap, panel ve API yüzeyleri hiçbir tarayıcıya açık değildir.
 
-# ─────────────────────────────────────────────
-# Tüm tarayıcılar
-# ─────────────────────────────────────────────
 User-agent: *
 Allow: /$
 Allow: /sss
@@ -63,13 +42,7 @@ Disallow: /hero-font-deneme.html
 Disallow: /_hero-vercel.html
 Disallow: /_video-secim.html
 
-# ─────────────────────────────────────────────
-# Yapay zekâ tarayıcıları — açıkça izinli
-#
-# robots.txt'te adı geçen bir tarayıcı, "*" grubunu MİRAS ALMAZ; kendi grubunu okur.
-# Bu yüzden kurallar burada bilerek tekrarlanıyor. Tek satır "Allow: /" yazmak
-# panel ve API yüzeylerini de açardı.
-# ─────────────────────────────────────────────
+# Yapay zekâ tarayıcıları — aynı kurallar geçerli.
 User-agent: OAI-SearchBot
 User-agent: ChatGPT-User
 User-agent: GPTBot
