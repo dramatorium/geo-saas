@@ -26,8 +26,24 @@ FROM node:24-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# ⚠️ Telemetri kapalı: build sırasında dışarı istek atmasın (VPS'te ağ
-#    kısıtlıysa build'i yavaşlatıyor, üstelik gereksiz).
+
+# ⚠️⚠️⚠️ `EXPRESS_ORIGIN` BUILD ARG OLMAK ZORUNDA — RUNTIME ENV YETMEZ.
+#    Bu tam olarak yaşandı (08-08 cutover, Caddy çevrilmeden önce yakalandı):
+#    compose'da `environment:` altında verilmişti, konteynerde değer DOĞRU
+#    görünüyordu (`EXPRESS_ORIGIN=http://api:3000`) ama Express'e devredilen
+#    HER yol 500 veriyordu — /api/health, /login, /dashboard, /robots.txt,
+#    /app.js… hepsi. Sebep:
+#      Next `next.config.ts`teki `rewrites()`i BUILD ZAMANINDA çalıştırıp
+#      sonucu `.next/routes-manifest.json`a GÖMÜYOR. Build sırasında değişken
+#      tanımsız olduğu için varsayılan `http://localhost:3000` gömüldü ve
+#      konteyner içinde localhost KENDİSİ demek → ECONNREFUSED 127.0.0.1:3000.
+#    ⚠️ Belirtisi kafa karıştırıcı: `docker compose exec landing env` doğru
+#       değeri gösteriyor, yine de çalışmıyor. Doğru yer imajın içindeki
+#       manifest: `grep -o 'http://[a-z0-9.:]*' .next/routes-manifest.json`.
+#    ⚠️ Runtime `environment:` girdisi compose'da DURUYOR ama rewrite'ları o
+#       sürmüyor; ikisini birden değiştir, yoksa build ile runtime ayrışır.
+ARG EXPRESS_ORIGIN=http://api:3000
+ENV EXPRESS_ORIGIN=${EXPRESS_ORIGIN}
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 

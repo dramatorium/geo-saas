@@ -48,6 +48,12 @@ services:
   landing:
     build:
       context: ./landing
+      # ⚠️⚠️ BUILD ARG ŞART — aşağıdaki `environment:` girdisi rewrite'ları
+      #    SÜRMÜYOR. Next `rewrites()`i build zamanında çözüp manifest'e
+      #    gömüyor; gerekçe `landing/Dockerfile`da uzun uzun yazılı.
+      #    İkisi ayrışırsa Express'e giden her yol 500 verir.
+      args:
+        EXPRESS_ORIGIN: http://api:3000
     image: geosaas-landing:latest
     restart: unless-stopped
     security_opt:
