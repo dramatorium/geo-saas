@@ -149,12 +149,18 @@ export function Nav() {
               ⚠️ Pricing'deki ÜCRETLİ CTA'lar ayrı iş: "Hemen başla" ve
                  `#iletisim`e gidiyor (hizmet paketi, gerçekten görüşme).
                  Onları bununla eşitleme. */}
-            <Button
-              href="/register"
-              arrow
-              size="sm"
-              className="hidden sm:inline-flex"
-            >
+            {/* ⚠️⚠️ BURADA `hidden sm:inline-flex` VARDI VE HİÇ ÇALIŞMIYORDU —
+                ÖLÇÜLDÜ: 390px'te buton 135px genişlikte, yani görünür. Sebep
+                `Button.tsx`teki `base` dizisinin `inline-flex` ile başlaması:
+                Tailwind iki display yardımcısını da üretiyor ve kazananı
+                class attribute'undaki SIRA değil, çıktı CSS'indeki sıra
+                belirliyor — orada `inline-flex` sonra geliyor. Yani bir
+                `Button`a öneksiz `hidden` vermek onu GİZLEMEZ.
+                ⚠️ Önekli varyantlar (`md:hidden`) bundan etkilenmiyor, onlar
+                   cascade'de sonra geldiği için çalışıyor — hamburger buna
+                   kanıt. Gizlemek gerçekten gerekiyorsa saracak bir kap kullan.
+                Ölü sınıflar kaldırıldı; görünüm birebir aynı kaldı. */}
+            <Button href="/register" arrow size="sm">
               Hesap oluştur
             </Button>
 

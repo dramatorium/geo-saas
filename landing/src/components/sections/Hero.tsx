@@ -409,6 +409,50 @@ export function Hero() {
             </li>
           ))}
         </ul>
+
+        {/* ——— FİYATA KISA YOL ———
+            ⚠️⚠️ BU BİR BUTON DEĞİL VE OLMAMALI. Kullanıcı hero'ya fiyat BUTONU
+               konmasını reddetti ("heroda çirkin durur, navbarda iyi"); sonra
+               ölçüm yapıldı ve itiraz eden taraf haklı çıktı, o yüzden buraya
+               en sessiz biçimiyle girdi: düz metin bağlantı, aksan rengi yok,
+               `Ücretsiz tara` ile aynı ağırlıkta DEĞİL. Buradaki hiyerarşi
+               bilinçli — birincil eylem tarama, bu ikincil bir kaçış yolu.
+               Butona çevirirsen hero'da iki eşit CTA olur ve kullanıcının
+               reddettiği hâle dönersin.
+
+            ⚠️⚠️ NEDEN GEREKTİ — ÖLÇÜM, TAHMİN DEĞİL:
+               · fiyat bölümü masaüstünde 23., mobilde 16. ekranda başlıyor
+               · masaüstü sayfanın %88'i sabitlenen bölüm (21.796/24.694px),
+                 yani kaydırma çubuğu neredeyse ilerlemiyor ve sayfa
+                 "bitmiyormuş" gibi okunuyor
+               · MOBİL NAVBAR'DA FİYAT BAĞLANTISI YOK: 390px'te üst çubukta
+                 yalnız marka + "Hesap oluştur" + hamburger var, "Fiyatlandırma"
+                 hamburgerin arkasında. Masaüstünde bağlantı hiç ekrandan
+                 çıkmıyor, orada bu sorun YOK.
+               İlk kez giren biri fiyat diye bir bölüm olduğunu göremiyordu.
+
+            ⚠️ ÇAPA `/#fiyat`, ÇIPLAK `#fiyat` DEĞİL — Nav.tsx'teki aynı kural.
+               Hero bugün yalnız ana sayfada ama kural tek: mutlak çapa alt
+               sayfaya taşınırsa da yaşar, çıplak çapa sessizce ölür.
+               `YumusakKaydirma` aynı pathname'deki mutlak çapaları da yakalıyor,
+               yani yumuşak kayma korunuyor.
+
+            ⚠️ `text-t2`, `text-t3` DEĞİL: hero fonu değişken parlaklıkta ve
+               t3 buradaki en kötü noktada AA eşiğinin altına düşüyor. Rozet
+               satırı da t2; ikisi aynı sesle okunuyor. Rengi kısmak istersen
+               ÖLÇ, göz kararıyla düşürme.
+
+            ⚠️ `min-h-11` (44px) dokunmatik hedef kuralı için — mobilde bu
+               bağlantının asıl işi var, küçültme. */}
+        <div className="mt-5 flex justify-center">
+          <a
+            href="/#fiyat"
+            className="group inline-flex min-h-11 items-center gap-1.5 text-sm text-t2 transition-colors duration-200 hover:text-t1"
+          >
+            Fiyatları incele
+            <ArrowRight className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
+          </a>
+        </div>
       </div>
     </section>
   );
