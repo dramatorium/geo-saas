@@ -47,6 +47,9 @@ done <<'YOLLAR'
 /degisiklikler|200
 /basari-hikayeleri|200
 /basari-hikayeleri/lagant-yapi|200
+/geo/chatgptte-nasil-gorunulur|200
+/seo/seo-ve-geo|200
+/blog/llms-txt-nedir-ne-ise-yarar|200
 /sitemap.xml|200
 /robots.txt|200
 /llms.txt|200
@@ -61,7 +64,7 @@ done <<'YOLLAR'
 /sss.html|308
 /bulunmayan-sayfa-testi|404
 YOLLAR
-[ "$SORUN" = "0" ] && say "  ✓ 25 yolun hepsi beklenen kodu döndü"
+[ "$SORUN" = "0" ] && say "  ✓ 28 yolun hepsi beklenen kodu döndü"
 
 # ─────────────────── 2) Doğru uygulama cevaplıyor mu ───────────────────
 # ⚠️ Bu kontrol olmadan sessiz cutover başarısızlığı görünmez: Caddy her şeyi

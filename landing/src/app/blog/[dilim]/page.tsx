@@ -48,6 +48,45 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
     { ad: y.baslik, href: `/blog/${y.dilim}` },
   ];
 
+  const SITE = "https://www.okamihub.com";
+
+  /* ——— YAPISAL VERİ ———
+     ⚠️ İKİ ŞEMA BİRDEN: `BreadcrumbList` (rehber sayfalarında zaten vardı,
+        blogda eksikti — görünen kırılma izinin makine karşılığı) ve
+        `Article` (tarihli içeriğin standart şeması; `datePublished` olmadan
+        yazı tarihsiz sayılıyor).
+     ⚠️⚠️ ADRES YOK VE OLMAYACAK. `kunye.ts`teki kural: kayıtlı adres bir EV
+        adresi, yalnız yasal sayfalarda ve footer'da durur — JSON-LD'ye
+        koymak onu AI cevaplarına ve harita yüzeylerine taşır. `publisher`
+        yalnız marka adı taşıyor.
+     ⚠️ `dateModified` = `datePublished`: yazıların ayrı bir güncelleme alanı
+        yok. Uydurma bir güncelleme tarihi basmaktansa ikisini eşitlemek
+        dürüst; yazı güncellenirse `yazilar.ts`teki `tarih` değişir. */
+  const yapisalVeri = [
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: IZ.map((x, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: x.ad,
+        item: `${SITE}${x.href === "/" ? "" : x.href}`,
+      })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: y.baslik,
+      description: y.ozet,
+      datePublished: y.tarih,
+      dateModified: y.tarih,
+      inLanguage: "tr-TR",
+      mainEntityOfPage: { "@type": "WebPage", "@id": `${SITE}/blog/${y.dilim}` },
+      author: { "@type": "Organization", name: "Okami", url: SITE },
+      publisher: { "@type": "Organization", name: "Okami", url: SITE },
+    },
+  ];
+
   return (
     <AltSayfa>
       <main id="main" className="band bg-bg izgara-hafif min-h-svh">
@@ -148,6 +187,11 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
           </Link>
         </div>
       </main>
+
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(yapisalVeri) }}
+      />
     </AltSayfa>
   );
 }
