@@ -60,7 +60,15 @@ export type SssGirdi = {
    ⚠️ Slug eklerken `landing/src/app/<slug>/page.tsx` dosyasının GERÇEKTEN var
       olduğundan emin ol. Buraya yazıp sayfayı yazmamak 404 üretir. */
 export const REHBER_VAR: ReadonlySet<string> = new Set<string>([
-  // Henüz yayında rehber yok. İlkini yazınca slug'ını buraya ekle.
+  /* ⚠️⚠️ BURASI `src/lib/rehberler.ts`teki `REHBERLER` İLE ELLE EŞLEŞİYOR.
+     Buraya yazıp rehberi yazmazsan 404 bağlantı üretirsin; rehberi yazıp
+     buraya eklemezsen bağlantı hiç görünmez. Aşağıdaki derleme kontrolü
+     birincisini yakalıyor (`sss.ts` sonundaki tutarlılık bloğu).
+     ⚠️ Slug KÖK SEVİYE OLAMAZ, `<kategori>/<ad>` olmalı — gerekçe
+        `rehberler.ts`in başında (kök catch-all route paneli kırıyor). */
+  "geo/chatgptte-nasil-gorunulur",
+  "seo/seo-ve-geo",
+  "seo/topical-authority",
 ]);
 
 export function rehberVar(slug?: string): slug is string {
@@ -104,7 +112,7 @@ export const SSS: SssGirdi[] = [
       "Okami'nin bu addaki paketi işin görünürlük tarafını kapsar: AI cevaplarında anılmayı ölçmek ve yapısal sinyalleri yayına almak.",
     ],
     anahtar: ["ai danışmanlığı", "danışmanlık nedir", "yapay zeka danışmanlığı"],
-    rehber: "yapay-zeka-danismanligi",
+    rehber: "danismanlik/yapay-zeka-danismanligi",
   },
   {
     id: "danismanlik-yapay-zeka-danismanligi-sirketime-ne-kazandi",
@@ -116,7 +124,7 @@ export const SSS: SssGirdi[] = [
       "Okami'nin üstlendiği kısım bu işin tamamı değil, yapay zekâ görünürlüğü: AI cevaplarında anılma ölçümü ve yapısal sinyal yayını.",
     ],
     anahtar: ["faydası", "ne kazandırır", "yapay zeka danışmanlığı"],
-    rehber: "yapay-zeka-danismanligi",
+    rehber: "danismanlik/yapay-zeka-danismanligi",
   },
   {
     id: "danismanlik-sirketimiz-icin-yapay-zeka-stratejisi-nasil-",
@@ -128,7 +136,7 @@ export const SSS: SssGirdi[] = [
       "Okami böyle bir strateji kurgusu üstlenmiyor; odağı markanın AI cevaplarındaki görünürlüğü.",
     ],
     anahtar: ["strateji nasıl oluşturulur", "yapay zeka stratejisi", "yol haritası"],
-    rehber: "yapay-zeka-stratejisi",
+    rehber: "danismanlik/yapay-zeka-stratejisi",
   },
   {
     id: "danismanlik-isletmemizde-yapay-zekayi-nerelerde-kullanab",
@@ -140,7 +148,7 @@ export const SSS: SssGirdi[] = [
       "Okami yalnız bu son maddeyi üstleniyor: Altı motorda anılma ölçümü, schema ve llms.txt gibi yapısal sinyallerin yayını.",
     ],
     anahtar: ["işletmede yapay zeka", "kullanım alanları", "nerelerde kullanılır"],
-    rehber: "yapay-zeka-otomasyonu",
+    rehber: "danismanlik/yapay-zeka-otomasyonu",
   },
   {
     id: "danismanlik-yapay-zeka-donusumune-nereden-baslamaliyiz",
@@ -152,7 +160,7 @@ export const SSS: SssGirdi[] = [
       "Okami'nin alanı dönüşümün kendisi değil, yapay zekâ görünürlüğü: anılmayı ölçmek ve yapısal sinyalleri yayına almak.",
     ],
     anahtar: ["ilk adım", "nereden başlamalı", "yapay zeka dönüşümü"],
-    rehber: "yapay-zeka-stratejisi",
+    rehber: "danismanlik/yapay-zeka-stratejisi",
   },
   {
     id: "danismanlik-chatgptyi-sirket-sureclerimize-entegre-edebi",
@@ -164,7 +172,7 @@ export const SSS: SssGirdi[] = [
       "Okami böyle bir kurulum yapmıyor; işi markanızın AI cevaplarında anılmasını ölçmek ve yapısal sinyalleri yayına almak.",
     ],
     anahtar: ["api entegrasyon", "chatgpt entegrasyonu", "şirket süreçleri"],
-    rehber: "llm-entegrasyonu",
+    rehber: "danismanlik/llm-entegrasyonu",
   },
   {
     id: "danismanlik-sirketimize-ozel-ai-asistani-gelistirmek-mum",
@@ -176,7 +184,7 @@ export const SSS: SssGirdi[] = [
       "Okami böyle bir asistan geliştirmiyor; kapsamı markanın yapay zekâ cevaplarında anılmasını ölçmek ve yapısal sinyalleri yayına almak.",
     ],
     anahtar: ["chatbot geliştirme", "özel ai asistanı", "şirkete özel asistan"],
-    rehber: "ai-agentlari",
+    rehber: "danismanlik/ai-agentlari",
   },
   {
     id: "danismanlik-yapay-zeka-agentlari-isletmelerde-nasil-kull",
@@ -188,7 +196,7 @@ export const SSS: SssGirdi[] = [
       "Okami ajan geliştirmiyor; üstlendiği iş yapay zekâ görünürlüğü, yani anılma ölçümü ve sinyal yayını.",
     ],
     anahtar: ["agent kullanımı", "ai agent", "otonom yapay zeka"],
-    rehber: "ai-agentlari",
+    rehber: "danismanlik/ai-agentlari",
   },
   {
     id: "danismanlik-yapay-zeka-kullanirken-sirket-verilerimiz-gu",
@@ -211,7 +219,7 @@ export const SSS: SssGirdi[] = [
       "Görünürlük tarafında anılma ve gelen talep izlenir; Okami'nin ölçtüğü taraf burası. Sonuçlar zamana yayıldığı için tek ölçüme bakmayın.",
     ],
     anahtar: ["geri dönüş", "roi", "yatırım ölçümü"],
-    rehber: "yapay-zeka-roi",
+    rehber: "danismanlik/yapay-zeka-roi",
   },
   {
     id: "geo-geo-nedir",
@@ -223,7 +231,7 @@ export const SSS: SssGirdi[] = [
       "Klasik aramadan farkı, sıralama değil yanıtın içine girmek üzerine kurulu olması.",
     ],
     anahtar: ["generative engine optimization", "geo", "geo nedir", "yapay zeka optimizasyonu"],
-    rehber: "geo",
+    rehber: "geo/geo-nedir",
   },
   {
     id: "geo-geo-ile-seo-arasindaki-fark-nedir",
@@ -331,7 +339,7 @@ export const SSS: SssGirdi[] = [
       "Etki genelde bir hafta sonraki önce-sonra karşılaştırmasıyla değerlendirilir; yönü garanti edilemez.",
     ],
     anahtar: ["geo süre", "ne kadar sürede sonuç", "sonuç ne zaman"],
-    rehber: "geo",
+    rehber: "geo/geo-nedir",
   },
   {
     id: "geo-geo-icin-backlink-ve-dijital-pr-onemli-mi",

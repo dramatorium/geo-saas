@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { VAKALAR } from "@/app/basari-hikayeleri/vakalar";
 import { SAYFA_TARIHI, type SayfaYolu } from "@/lib/sayfa-tarihleri";
+import { REHBERLER } from "@/lib/rehberler";
+import { YAZILAR } from "@/lib/yazilar";
 
 /* ——— SITEMAP ———
    ⚠️ CUTOVER TAMAMLANDI (08-08): üretimde artık YALNIZ bu dosya yayında.
@@ -83,6 +85,23 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: 0.6,
       images: v.kanit.map((k) => `${SITE}${k.src}`),
+    })),
+    /* ——— REHBERLER ———
+       ⚠️ `REHBER_VAR` (sss.ts) ile bu liste ELLE eşleşiyor: burada olup orada
+          olmayan rehberin sayfası var ama SSS'ten bağlantısı yok; tersi ise
+          404 bağlantı üretir. İkisini birlikte güncelle. */
+    ...REHBERLER.map((r) => ({
+      url: `${SITE}/${r.slug}`,
+      lastModified: r.guncelleme,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    })),
+    /* ——— BLOG YAZILARI ——— tarih içeriğin yanında (`yazilar.ts`). */
+    ...YAZILAR.map((y) => ({
+      url: `${SITE}/blog/${y.dilim}`,
+      lastModified: y.tarih,
+      changeFrequency: "yearly" as const,
+      priority: 0.5,
     })),
   ];
 }

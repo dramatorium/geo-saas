@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { YaziSayfasi } from "@/components/ui/YaziSayfasi";
+import { yazilarSirali } from "@/lib/yazilar";
 
 export const metadata: Metadata = {
   title: "Blog · Okami",
@@ -26,22 +27,23 @@ export const metadata: Metadata = {
    ⚠️ GİRDİ FORMATI: { dilim, baslik, ozet, tarih }. Yazı gövdeleri için ayrı
       bir `blog/[dilim]/page.tsx` gerekecek — bugün yok, ilk yazıyla birlikte
       açılmalı. */
-type Yazi = { dilim: string; baslik: string; ozet: string; tarih: string };
-
-const YAZILAR: Yazi[] = [];
+/* ⚠️ Yazılar artık `src/lib/yazilar.ts`te (gövdeleriyle birlikte) ve gövde
+   rotası `blog/[dilim]/page.tsx` açıldı — bu dosyanın yukarıdaki notunun
+   istediği şey buydu. Liste yeni → eski sıralı geliyor. */
 
 const TR = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 
 export default function Blog() {
+  const yazilar = yazilarSirali();
   return (
     <YaziSayfasi
       baslik="Blog"
       ozet="AI motorlarında görünürlük üzerine notlar: neyi nasıl ölçüyoruz, ne işe yarıyor, ne yaramıyor."
       bosluk="İlk yazı hazırlanıyor. Burada ölçüme dayanan, tekrarlanabilir şeyler yayımlanacak; genel geçer SEO tavsiyesi değil."
     >
-      {YAZILAR.length > 0 ? (
+      {yazilar.length > 0 ? (
         <ul className="border-line/60 flex flex-col border-t">
-          {YAZILAR.map((y) => (
+          {yazilar.map((y) => (
             <li key={y.dilim} className="border-line/60 border-b">
               <Link href={`/blog/${y.dilim}`} className="group block py-7">
                 <time dateTime={y.tarih} className="lab" suppressHydrationWarning>

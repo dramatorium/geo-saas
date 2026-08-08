@@ -40,6 +40,10 @@ export const SAYFA_TARIHI = {
   "/cerezler": "2026-08-07",
   "/sozlesme": "2026-08-08",
   "/iade": "2026-08-08",
+  /* ⚠️ Rehber ve blog yazılarının tarihi KENDİ veri dosyalarında
+     (`rehberler.ts` → `guncelleme`, `yazilar.ts` → `tarih`) çünkü orası
+     içeriğin yanı. Burada YALNIZ sabit sayfalar var; sitemap ikisini de
+     okuyor. İkinci bir tarih tablosu açmamak için bu ayrım korunmalı. */
 } as const satisfies Record<string, string>;
 
 export type SayfaYolu = keyof typeof SAYFA_TARIHI;

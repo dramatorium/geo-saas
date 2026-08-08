@@ -16,6 +16,9 @@ Allow: /rehber
 Allow: /blog
 Allow: /degisiklikler
 Allow: /basari-hikayeleri
+Allow: /geo
+Allow: /seo
+Allow: /danismanlik
 Allow: /llms.txt
 Allow: /llms-full.txt
 Allow: /sitemap.xml
@@ -73,6 +76,9 @@ Allow: /rehber
 Allow: /blog
 Allow: /degisiklikler
 Allow: /basari-hikayeleri
+Allow: /geo
+Allow: /seo
+Allow: /danismanlik
 Allow: /llms.txt
 Allow: /llms-full.txt
 Allow: /sitemap.xml

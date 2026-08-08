@@ -1,0 +1,153 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AltSayfa } from "@/components/ui/AltSayfa";
+import { ArrowRight } from "@/components/ui/Icons";
+import { trTarih } from "@/lib/sayfa-tarihleri";
+import { yaziBul, YAZILAR } from "@/lib/yazilar";
+import { rehberBul } from "@/lib/rehberler";
+
+/* Blog yazısı gövdesi. `blog/page.tsx`in notu bunu istiyordu: "yazı gövdeleri
+   için ayrı bir blog/[dilim]/page.tsx gerekecek — ilk yazıyla birlikte
+   açılmalı." İlk iki yazıyla birlikte açıldı.
+
+   ⚠️ Bölüm biçimi rehberlerle ORTAK (`RehberBolum`); iki içerik türü de aynı
+      kabuktan basılıyor. Fark konum: rehber kalıcı başvuru metni, yazı tarihli
+      gözlem — bu yüzden burada tarih `<time>` ile işaretli. */
+
+export function generateStaticParams() {
+  return YAZILAR.map((y) => ({ dilim: y.dilim }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ dilim: string }>;
+}): Promise<Metadata> {
+  const { dilim } = await params;
+  const y = yaziBul(dilim);
+  if (!y) return {};
+  return {
+    title: `${y.baslik} · Okami`,
+    description: y.ozet,
+    alternates: { canonical: `/blog/${y.dilim}` },
+    openGraph: { type: "article", publishedTime: y.tarih },
+  };
+}
+
+export default async function Yazi({ params }: { params: Promise<{ dilim: string }> }) {
+  const { dilim } = await params;
+  const y = yaziBul(dilim);
+  if (!y) notFound();
+
+  const ilgili = (y.rehberler ?? []).map(rehberBul).filter(Boolean);
+
+  const IZ = [
+    { ad: "Ana sayfa", href: "/" },
+    { ad: "Blog", href: "/blog" },
+    { ad: y.baslik, href: `/blog/${y.dilim}` },
+  ];
+
+  return (
+    <AltSayfa>
+      <main id="main" className="band bg-bg izgara-hafif min-h-svh">
+        <div className="wrap">
+          <nav aria-label="Sayfa yolu" className="text-t3 text-sm">
+            <ol className="flex flex-wrap items-center gap-2">
+              {IZ.map((x, i) => (
+                <li key={x.href} className="flex items-center gap-2">
+                  {i > 0 && (
+                    <span aria-hidden className="text-t3/60">
+                      /
+                    </span>
+                  )}
+                  {i === IZ.length - 1 ? (
+                    <span aria-current="page" className="text-t2">
+                      {x.ad}
+                    </span>
+                  ) : (
+                    <Link
+                      href={x.href}
+                      className="hover:text-t1 inline-flex min-h-11 items-center transition-colors duration-200"
+                    >
+                      {x.ad}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </nav>
+
+          <article className="measure-wide mt-8">
+            <h1 className="baslik-duz text-h2 text-t1">{y.baslik}</h1>
+            <p className="lab mt-4">
+              <time dateTime={y.tarih}>{trTarih(y.tarih)}</time>
+            </p>
+
+            {y.giris.map((p) => (
+              <p key={p} className="text-lead text-t2 mt-5 leading-relaxed">
+                {p}
+              </p>
+            ))}
+
+            {y.bolumler.map((b) => (
+              <section key={b.baslik} className="mt-12">
+                <h2 className="baslik-duz text-h3 text-t1">{b.baslik}</h2>
+                {b.paragraflar?.map((p) => (
+                  <p key={p} className="text-t2 mt-4 leading-relaxed">
+                    {p}
+                  </p>
+                ))}
+                {b.liste && (
+                  <ul className="mt-4 flex flex-col gap-2">
+                    {b.liste.map((o) => (
+                      <li key={o} className="text-t2 flex items-start gap-2.5 leading-relaxed">
+                        <span
+                          aria-hidden
+                          className="bg-ac mt-[0.6em] size-1 shrink-0 rounded-full"
+                        />
+                        <span>{o}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </article>
+
+          {ilgili.length > 0 && (
+            <section
+              aria-labelledby="yazi-ilgili"
+              className="border-line-2 measure-wide mt-16 border-t pt-8"
+            >
+              <h2 id="yazi-ilgili" className="baslik-duz text-h4 text-t1">
+                İlgili rehberler
+              </h2>
+              <ul className="mt-4 flex flex-col gap-2">
+                {ilgili.map((r) => (
+                  <li key={r!.slug}>
+                    <Link
+                      href={`/${r!.slug}`}
+                      className="text-ac hover:text-ac-dim inline-flex min-h-11 items-center gap-2 text-sm font-medium transition-colors duration-200"
+                    >
+                      {r!.baslik}
+                      <ArrowRight className="size-4" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <Link
+            href="/blog"
+            className="text-ac hover:text-ac-dim mt-12 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
+          >
+            Tüm yazılar
+            <ArrowRight className="size-4" />
+          </Link>
+        </div>
+      </main>
+    </AltSayfa>
+  );
+}
