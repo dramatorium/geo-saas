@@ -59,12 +59,30 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
     /* ⚠️ Vaka detaylarının tarihi de tek kaynaktan. Yeni vaka eklendiğinde
        `sayfa-tarihleri.ts`e satırı eklemeyi unutursan TypeScript burada
-       patlar — sessizce tarihsiz kalmasındansa build'in kırılması iyi. */
+       patlar — sessizce tarihsiz kalmasındansa build'in kırılması iyi.
+
+       ——— GÖRSEL SITEMAP UZANTISI ———
+       ⚠️⚠️ YALNIZ VAKA DETAYINDA VAR, BİLEREK. Sitedeki diğer görseller
+          dekoratif (sahne, kurt, kil objeler, panel maketleri); görsel
+          sitemap'i ARANAN içerik için, süs için değil. Vaka kanıtları ise
+          gerçek içerik: Search Console ve AI motoru ekran görüntüleri,
+          hepsi açıklayıcı `alt` metniyle.
+       ⚠️⚠️ VİDEO SITEMAP'İ EKLENMEDİ ve eklenmemeli: `public/vid/` altındaki
+          11 dosya dekoratif sahne döngüsü, izlenecek içerik değil. Video
+          sitemap'i başlık, açıklama, küçük resim ve oynatma sayfası ister;
+          dekoratif döngü için doldurmak gürültü olur.
+       ⚠️ Next yalnız `<image:loc>` üretiyor, `image:title`/`image:caption`
+          ÜRETMİYOR — ve bu DOĞRU: Google 2022'de o etiketlerin desteğini
+          bıraktı, bugün sadece `loc` okunuyor. Alt metinler sayfada zaten
+          `alt` niteliğinde ve asıl oradan işe yarıyor.
+       ⚠️ MUTLAK URL ŞART: `image:loc` göreli yol kabul etmiyor. `SITE` ile
+          birleştiriliyor; `v.kanit[].src` başında `/` ile geliyor. */
     ...VAKALAR.map((v) => ({
       url: `${SITE}/basari-hikayeleri/${v.dilim}`,
       lastModified: SAYFA_TARIHI[`/basari-hikayeleri/${v.dilim}` as SayfaYolu],
       changeFrequency: "monthly" as const,
       priority: 0.6,
+      images: v.kanit.map((k) => `${SITE}${k.src}`),
     })),
   ];
 }
