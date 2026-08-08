@@ -570,6 +570,32 @@ Live production infrastructure exists and the WordPress injector has been manual
 - **Renk kararı (P2) AÇIK:** panel yeşil vs landing mor — kullanıcıda. Karar gelene dek renkleri yüzeyler arası taşıma.
 - Tasarım strateji kaydı: **`PRODUCT.md`** (persona/marka kişiliği/anti-referanslar/ilkeler — impeccable, register: brand). Prototip/arşiv: `Prototype_Design/` (Next.js koyu-teknik PRD — **görsel olarak geçersiz**, anti-ref #2) + `design-backup-v2/`. Eski `/prototype-*.html` CSP gevşemesi securityHeaders'tan kaldırıldı; public'te kalan tek prototip `prototype-panel-demo.html` (kalıntı).
 
+## 2026-08-08 — CUTOVER: ÖN KAPI ARTIK NEXT (üretimde iki uygulama)
+
+Öncesinde üretimde **tek servis** vardı (`api:3000`, Express) ve Caddy her isteği ona veriyordu; `landing/` altındaki Next uygulaması aylardır yazılıyordu ama **hiç yayınlanmamıştı**. Bedeli çift bakımdı: ana sayfa 4.453 satır tek HTML vs bileşenler, SSS 798 satır/22 soru vs veri dosyası/35 soru, KVKK+gizlilik+çerez üçü de iki yerde, `cerez.js` birebir iki kopya. Her içerik değişikliği iki kez yapılıyordu.
+
+**Yeni yapı:** `caddy` → (Express'in sahiplendiği yollar) `api:3000` · (geri kalan) `landing:3100` → Next, tanımadığını `afterFiles` rewrite ile `api:3000`e iletiyor.
+
+- `landing/Dockerfile` — üç aşamalı (deps → build → runner), non-root, konteyner içi healthcheck. `next.config.ts`te `output:"standalone"`; **ikisi birbirine bağlı**, biri olmadan diğeri build eder ama açılmaz (runner yalnız `.next/standalone`ı kopyalıyor). Üç kopya da şart: `public/`, `.next/standalone`, `.next/static` — sonuncusu atlanırsa sayfa stilsiz gelir.
+- `docker-compose.yml` — `landing` servisi, **dışarı port açmıyor** (yalnız Caddy erişiyor).
+- `Caddyfile` — liste **bilerek kısa**: yalnız "Next çökse de çalışmalı" olanlar (`/api/*`, panel, auth, `/r/*`). Tam liste `next.config.ts`teki `EXPRESS_YOLLARI`nda ve iki yerde senkron tutulmuyor. Sonuç iki ağ: Caddy'de unutulan yol Next'e düşüp oradan Express'e iletilir (bir hop, sessiz kırılma yok); asıl bakılacak liste `next.config.ts`.
+
+**⚠️⚠️ CUTOVER'DA YAKALANAN ÜÇ GERÇEK HATA — üçü de Caddy çevrilmeden önce, canlı etkilenmeden bulundu:**
+
+1. **`EXPRESS_YOLLARI` eksikti (11 yol).** Cutover öncesi her istek zaten Express'e gittiği için listede olmamalarının bedeli yoktu; ön kapı Next olunca listede olmayan her şey Next'in 404'üne düşüyor. En kritiği **`/robots.txt`** — Next'te `robots.ts` YOK, 404 verseydi tarayıcı kuralları ve panel/API Disallow'ları tamamen kaybolurdu. Ayrıca `/llms.txt`, `/llms-full.txt`, `/.well-known/*`, `/openapi.json`, `/badge/*`, `/downloads/*`, `/mcp`, `/site.webmanifest`, `/logo.svg`, `/fonts/*`. `/rehber` ve `/sozlesme` ise listeden ÇIKARILDI (Next'te yeniden yazıldılar; listede kalsalardı yeni sayfalar hiç görünmezdi).
+
+2. **⚠️⚠️ `EXPRESS_ORIGIN` BUILD ARG OLMAK ZORUNDA, RUNTIME ENV YETMEZ.** compose'da `environment:` altında verilmişti; konteynerde değer DOĞRU görünüyordu ama Express'e devredilen HER yol 500 veriyordu (`/api/health`, `/login`, `/dashboard`, `/robots.txt`, `/app.js`…). Sebep: Next `rewrites()`i **build zamanında** çözüp `.next/routes-manifest.json`a **gömüyor**; build sırasında değişken tanımsız olduğu için varsayılan `http://localhost:3000` gömüldü ve konteyner içinde localhost KENDİSİ demek → `ECONNREFUSED 127.0.0.1:3000`. **Belirtisi yanıltıcı:** `docker compose exec landing env` doğru değeri gösteriyor. Bakılacak yer imajın içi: `grep -o 'http://[a-z0-9.:]*' .next/routes-manifest.json`.
+
+3. **⚠️⚠️ `Caddyfile` TEK DOSYA BIND MOUNT — `mv` İLE DEĞİŞTİRME.** `./Caddyfile:/etc/caddy/Caddyfile:ro` mount'u **inode**'u izliyor. Yeni dosya `mv` ile konunca host'ta doğru, konteynerde ESKİ dosya kalıyor; `caddy reload` "Valid configuration" + "adapted config to JSON" diyor ve **hiçbir şey değişmiyor**. Çözüm ya yerinde yazmak (`cat yeni > Caddyfile`) ya da `docker compose up -d --force-recreate caddy`.
+
+**⚠️ `Caddyfile` DEPLOY İLE GİTMİYOR** — `deploy.sh` ve `scripts/ops/deploy-local.sh` onu `.env` gibi `--exclude` ile dışarıda bırakıyor. Depodaki kopya canlıyla aynı tutuluyor ama değişiklik **elle** kopyalanmalı.
+
+**⚠️⚠️ SAĞLIK KONTROLÜ ÜÇ NOKTALI OLDU** (her iki deploy betiğinde). Eskisi yalnız `/api/health` bakıyordu ve o adres Caddy'de doğrudan Express'e gidiyor: Next çökse, rota bozulsa, ana sayfa 502 verse bile YEŞİL kalır, "deploy başarılı" der ve **otomatik rollback hiç çalışmazdı**. Artık `/api/health` + `/` + `/sss` birlikte isteniyor. Üçüncüsü şart: Caddy her şeyi Express'e verse ana sayfa yine 200 dönerdi (eski landing) — sessiz cutover başarısızlığı tam olarak böyle görünüyor.
+
+**Hero H1 kusuru (aynı gün, canlıda ölçülerek bulundu):** kelime aralığı gerçek boşluk değil, genişliği olan **boş** bir span'di → `textContent` "Yapay zekâdadominantolun.". Google, ekran okuyucular ve LLM tarayıcıları başlığı birleşik okuyordu. Düz boşluk YETMEDİ (`inline-block` kendi biçimlendirme bağlamı, tek boşluk baş+son sayılıp siliniyor); `\u00A0` gerekti. Ölçülecek olan `innerText`, `textContent` değil.
+
+**Gözcü:** `scripts/ops/saglik-denetimi.sh` — 24 yol + hangi uygulamanın cevapladığı + rıza kapısı + konteynerler + kaynak + yanıt süresi. Salt okunur (bilerek: otomatik "onaran" gözcü sebebi maskeler). ⚠️ İçerik kontrollerinde `curl | grep -q` **YAZMA**: `grep -q` eşleşince boruyu kapatıyor, `curl` SIGPIPE alıyor, `set -o pipefail` boruyu başarısız sayıyor — kontrol **aradığını bulduğunda** patlıyor. Üstelik kararsız (küçük cevaplarda tesadüfen çalışıyor). Önce değişkene al, sonra `case` ile bak.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.
