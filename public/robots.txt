@@ -7,17 +7,39 @@
 #
 # Kural: hesap/panel/API yüzeyleri hiçbir tarayıcıya açık değil; kamuya açık
 # anlatı sayfaları hem klasik arama hem de AI motorlarına tam açık.
+#
+# ⚠️⚠️ ALLOW SATIRLARI TEKNİK OLARAK GEREKSİZ ama BİLEREK duruyor: dosyada
+#    toptan `Disallow: /` YOK, yani listelenmeyen her yol zaten taranabilir.
+#    Bu satırlar NİYET BELGESİ — hangi sayfaların kamuya açık olduğunu tek
+#    bakışta gösteriyor ve biri ileride toptan yasak eklerse hangi sayfaların
+#    korunması gerektiği burada yazılı olur.
+# ⚠️⚠️ TAM DA BU YÜZDEN BAYATLAMASI TEHLİKELİ. 08-08'e kadar liste `/sss.html`,
+#    `/gizlilik.html`, `/kvkk.html` diyordu — üçü de artık 308 veriyor — ve
+#    Next'e geçen YEDİ yeni sayfanın (`/cerezler`, `/sozlesme`, `/iade`,
+#    `/blog`, `/degisiklikler`, `/basari-hikayeleri`, `/rehber`) hiçbiri
+#    yoktu. Toptan yasak olmadığı için taranıyorlardı, yani sessiz bir
+#    zarar değildi; ama niyet belgesi yanlış sayfaları gösteriyordu.
+# ⚠️ YENİ KAMUYA AÇIK SAYFA EKLERSEN BURAYA VE `landing/src/app/sitemap.ts`E
+#    BİRLİKTE EKLE. İkisi elle tutuluyor ve ayrı ayrı eskiyor.
 
 # ─────────────────────────────────────────────
 # Tüm tarayıcılar
 # ─────────────────────────────────────────────
 User-agent: *
 Allow: /$
-Allow: /sss.html
-Allow: /gizlilik.html
-Allow: /kvkk.html
+Allow: /sss
+Allow: /kvkk
+Allow: /gizlilik
+Allow: /cerezler
+Allow: /sozlesme
+Allow: /iade
+Allow: /rehber
+Allow: /blog
+Allow: /degisiklikler
+Allow: /basari-hikayeleri
 Allow: /llms.txt
 Allow: /llms-full.txt
+Allow: /sitemap.xml
 Disallow: /api/
 Disallow: /mcp
 Disallow: /app.html
@@ -68,11 +90,19 @@ User-agent: cohere-ai
 User-agent: YouBot
 User-agent: CCBot
 Allow: /$
-Allow: /sss.html
-Allow: /gizlilik.html
-Allow: /kvkk.html
+Allow: /sss
+Allow: /kvkk
+Allow: /gizlilik
+Allow: /cerezler
+Allow: /sozlesme
+Allow: /iade
+Allow: /rehber
+Allow: /blog
+Allow: /degisiklikler
+Allow: /basari-hikayeleri
 Allow: /llms.txt
 Allow: /llms-full.txt
+Allow: /sitemap.xml
 Disallow: /api/
 Disallow: /mcp
 Disallow: /app.html

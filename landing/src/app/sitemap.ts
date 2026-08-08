@@ -2,15 +2,23 @@ import type { MetadataRoute } from "next";
 import { VAKALAR } from "@/app/basari-hikayeleri/vakalar";
 
 /* ——— SITEMAP ———
-   ⚠️⚠️ BUGÜN İKİ SITEMAP VAR VE BU BİLİNÇLİ BİR GEÇİŞ DURUMU:
-     · `public/sitemap.xml` (Express) — ÜRETİMDE YAYINDA OLAN. Dört adres
-       listeliyor: `/`, `/sss.html`, `/gizlilik.html`, `/kvkk.html`.
-     · Bu dosya (Next) — cutover'da devralacak olan.
-   Caddy'de Next rotası olmadığı sürece üretimde Express'inki geçerli. Cutover
-   günü `public/sitemap.xml` SİLİNMELİ, yoksa iki farklı liste yayınlanır.
-   ⚠️ Express'in listesindeki üç `.html` adresi artık kalıcı yönlendirme;
-      sitemap'te yönlendirme listelemek istenmeyen bir durum, o yüzden burada
-      yalnız nihai adresler var.
+   ⚠️ CUTOVER TAMAMLANDI (08-08): üretimde artık YALNIZ bu dosya yayında.
+      Express'in elle yazılmış `public/sitemap.xml`i (dört adres: `/`,
+      `/sss.html`, `/gizlilik.html`, `/kvkk.html`) o gün SİLİNDİ. Geri
+      gelirse iki farklı liste yayınlanır — gözcü bunu `sitemap Next'in
+      ürettiği sürüm` kontrolüyle izliyor.
+   ⚠️ Eski üç `.html` adresi artık kalıcı yönlendirme; sitemap'te yönlendirme
+      listelemek istenmeyen bir durum, o yüzden burada yalnız nihai adresler
+      var.
+
+   ⚠️⚠️ `lastModified` BİLEREK YOK — "her deploy'da bugünün tarihi" YAZMA.
+      Google güvenilmez bulduğu `lastmod` değerlerini tamamen yok sayıyor;
+      her yayında tüm sayfaları "değişti" diye işaretlemek kısa vadede
+      taranma isteği gibi görünüp uzun vadede sinyali değersizleştiriyor.
+      Doğru değer sayfanın GERÇEK son değişim tarihi. Eklenecekse tek
+      kaynaktan gelmeli — yasal sayfaların zaten görünür bir "Son güncelleme"
+      satırı var; o tarihleri ortak bir modüle taşıyıp hem sayfaya hem buraya
+      beslemek gerekir. Elle ikinci bir tarih tablosu tutma, sessizce eskir.
 
    ⚠️ LİSTE ELLE TUTULUYOR, DOSYA SİSTEMİNDEN TÜRETİLMİYOR. Sebep: `app/`
       altındaki her sayfa indekslenmeli demek değil (ör. panel rotaları
