@@ -142,13 +142,26 @@ else
 fi
 
 # ─────────────────── 5) Yanıt süresi ───────────────────
+# ⚠️⚠️ ÜÇ ÖRNEK + ORTANCA — TEK ÖRNEĞE GERİ DÖNME.
+#    Önce tek `curl` vardı ve 08-08'de 1,34s okuyup alarm gibi göründü;
+#    peş peşe 10 ölçüm yapılınca ortancanın 0,75s, aralığın 0,56–1,18s
+#    olduğu görüldü — yani sapma değil, normal kuyruk. Değişkenliğin çoğu
+#    AĞ: `/api/health` (render yok) toplam 0,365s, yani gidiş-dönüşün
+#    kendisi ~0,3s. Tek örnek hem yanlış alarm üretiyor hem de gerçek bir
+#    yavaşlamayı şanslı bir okumayla gizleyebiliyor.
+# ⚠️ Ortanca seçildi, ortalama DEĞİL: tek bir kuyruk değeri ortalamayı
+#    kaydırıyor, ortancayı kaydırmıyor.
 say ""
 say "── yanıt süresi"
-sure=$(curl -s -o /dev/null -m 30 -w '%{time_total}' "$B/" 2>/dev/null)
-say "  ana sayfa: ${sure}s"
-# ⚠️ 3sn eşiği ölçüme dayanıyor: cutover sonrası normal aralık 0,4–0,8sn.
-#    3sn'yi aşması Next'in soğuk başlangıcına ya da kaynak sıkışmasına işaret.
-awk -v s="$sure" 'BEGIN{exit !(s>3)}' && kotu "ana sayfa ${sure}s — normal aralık 0,4–0,8s"
+o1=$(curl -s -o /dev/null -m 30 -w '%{time_total}' "$B/" 2>/dev/null)
+o2=$(curl -s -o /dev/null -m 30 -w '%{time_total}' "$B/" 2>/dev/null)
+o3=$(curl -s -o /dev/null -m 30 -w '%{time_total}' "$B/" 2>/dev/null)
+sure=$(printf '%s\n%s\n%s\n' "$o1" "$o2" "$o3" | sort -n | sed -n 2p)
+say "  ana sayfa: ${sure}s (ortanca · örnekler ${o1} ${o2} ${o3})"
+# ⚠️ 2,5sn eşiği ÖLÇÜLDÜ: ortanca 0,75s, en kötü tek örnek 1,18s. 3sn tek
+#    örnek içindi; ortancada 2,5sn zaten üç ölçümün ikisinin bozulması
+#    demek, yani gerçek bir sorun.
+awk -v s="$sure" 'BEGIN{exit !(s>2.5)}' && kotu "ana sayfa ortanca ${sure}s — ölçülen normal ortanca 0,75s (aralık 0,56-1,18)"
 
 say ""
 if [ "$SORUN" = "0" ]; then say "SONUC: TEMIZ"; else say "SONUC: SORUN $SORUN"; fi
