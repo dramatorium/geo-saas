@@ -151,6 +151,34 @@ const nextConfig: NextConfig = {
         hâlâ Express serviyor. Next'e taşındığı gün buraya bir satır daha gelir.
      ⚠️ `EXPRESS_YOLLARI` içinde `/kvkk.html` ve `/gizlilik.html` HÂLÂ duruyor;
         artık ulaşılmaz ama zararsız. Kaldırmak da güvenli, gerekli değil. */
+  /* ——— STATİK VARLIK ÖNBELLEĞİ ———
+     ⚠️⚠️ NEXT `public/` ALTINI VARSAYILAN OLARAK `max-age=0` İLE SUNUYOR.
+        Ölçüldü (08-08, canlı): ana sayfa 4,7 MB ve bunun 4,2 MB'ı video —
+        `/vid/sahne.mp4` 3,1 MB · `/vid/kurt.mp4` 732 KB · `/vid/baglanti.webm`
+        302 KB — üstelik ÜÇÜ DE her ziyarette yeniden iniyordu. `_next/static`
+        altındaki paketler ve fontlar zaten `immutable` (Next onları
+        karma-adlandırıyor); önbeleksiz kalan tam olarak `public/` idi.
+     ⚠️ SÜRE 30 GÜN, `immutable` DEĞİL. Bu yollar karma-adlı değil, yani aynı
+        adrese yeni dosya yazılabiliyor. `immutable` + 1 yıl verilseydi
+        değişen bir görsel/video bazı kullanıcılarda bir yıl eski kalırdı.
+        30 gün tekrar indirmelerin neredeyse tamamını keserken en kötü
+        senaryoyu sınırlı tutuyor.
+     ⚠️ Yine de kural geçerli: GÖRSEL/VİDEO DEĞİŞTİĞİNDE DOSYA ADINI DA
+        DEĞİŞTİR. Aynı yola yazmak hem bu önbelleği hem `_next/image`
+        önbelleğini geçersiz kılmıyor; doğrulamayı ham dosyadan değil
+        sayfanın çektiği kaynaktan yap.
+     ⚠️ `headers()` yönlendirmelerden ve rewrite'lardan ÖNCE çalışıyor
+        (sıra: headers → redirects → beforeFiles → dosya sistemi →
+        afterFiles), yani Express'e devredilen yolları etkilemiyor. */
+  async headers() {
+    const uzun = [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }];
+    return [
+      { source: "/vid/:path*", headers: uzun },
+      { source: "/img/:path*", headers: uzun },
+      { source: "/fonts/:path*", headers: uzun },
+    ];
+  },
+
   async redirects() {
     return [
       { source: "/kvkk.html", destination: "/kvkk", permanent: true },
