@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
-import { Mail, Phone, Pin, ArrowRight, Check } from "@/components/ui/Icons";
+import { Mail, Phone, Pin, ArrowRight } from "@/components/ui/Icons";
 import { ease, usePress } from "@/lib/motion";
 
 /* Denetim düzeltmeleri:
@@ -12,28 +12,161 @@ import { ease, usePress } from "@/lib/motion";
    · KVKK onay kutusu 16×16 ve <label for> BAĞI YOKTU — metne tıklayınca işaretlenmiyor,
      ekran okuyucu etiketi okumuyordu. 24×24 ve gerçek label.
    · <select> yerel görünümdeydi (kare köşe + OS oku); diğer alanlarla aynı kabuğa alındı.
-   ⚠️ Form gerçekten POST /api/contact'a gidiyor (controllers/contactController.js). */
+   ⚠️ Form gerçekten POST /api/contact'a gidiyor (controllers/contactController.js).
 
-const TOPICS = [
-  "Durum tespiti — tek seferlik denetim",
-  "Sürekli çalışma — aylık",
-  "Ajans / white-label",
-  "Başka bir konu",
-];
+   ⚠️ "ŞİRKET" VE "SITE" ALANLARI KALDIRILDI (kullanıcı isteği). Backend'de
+      ikisi de ZORUNLU DEĞİL — `company` ve `website` yalnız e-posta gövdesine
+      satır olarak giriyor ve gelmezlerse `|| '—'` ile boş basılıyor; konu
+      satırındaki şirket eki de koşullu. Yani kaldırmak hiçbir doğrulamayı
+      kırmıyor, gelen kutusunda o iki satır artık "—" görünecek.
+      ⚠️ HONEYPOT `website2` DURUYOR ve kalmalı — gerçek `website` alanıyla
+         ilgisi yok, gizli tuzak alanı. Adı "website2" diye kalması sorun
+         değil ama bir gün yeniden adlandırırsan controller'daki
+         `data.website2` okumasını da güncelle.
+      ⚠️ İŞLETME NOTU: site alanı operasyonel olarak işe yarıyordu —
+         görüşmeden ÖNCE müşterinin sitesini tarayabiliyordunuz. Artık o bilgi
+         yalnız serbest mesajdan gelirse gelecek. Geri istenirse bu bloğu
+         git geçmişinden almak yeterli.
 
+   ⚠️ "İLK GÖRÜŞMEDE" LİSTESİ DE KALDIRILDI (kullanıcı isteği). Üç madde şuydu:
+      "Hangi sorgularda anılmak istediğinizi konuşuruz" · "Bugün nerede
+      olduğunuza birlikte bakarız" · "Uygun değilsek bunu ilk görüşmede
+      söyleriz".
+      ⚠️ BUNUNLA BİRLİKTE BİR ŞEY TAMAMEN GİTTİ: "uygun değilsek söyleriz"
+         sözü. Aynı söz `lede`de de vardı ve o kaldırılırken "listede zaten
+         duruyor" diye geçilmişti; şimdi liste de gidince sayfada hiçbir
+         karşılığı kalmadı. Beklenti yönetimi yapan tek cümleydi. Geri
+         istenirse iki blok da git geçmişinde.
+
+   ⚠️⚠️ "NE KONUŞMAK İSTİYORSUNUZ?" SEÇİMİ KALDIRILDI — kullanıcı isteği.
+      Kaldırırken çıkan gerçek: O ALAN ZATEN ÇALIŞMIYORDU. Backend
+      `TOPICS` Map'i ANAHTAR bekliyor ('durum-tespiti' · 'surekli' · 'ajans' ·
+      'diger') ama `<option>`larda `value` YOKTU, yani form etiketin tamamını
+      ("Ajans / white-label") gönderiyordu. `TOPICS.get(etiket)` → undefined →
+      `|| TOPICS.get('diger')`. Sonuç: kullanıcı ne seçerse seçsin gelen
+      e-postada "Konu: Diğer" yazıyordu.
+      Yani bu alanın kaldırılması hiçbir veri kaybettirmiyor; bugünkü
+      davranışın aynısı sürüyor (backend `topic` yokken de 'diger'e düşüyor,
+      alan ZORUNLU DEĞİL — doğrulama yalnız ad, e-posta, mesaj ve KVKK
+      onayını arıyor).
+      ⚠️ Geri getirilecekse `<option value="ajans">Ajans / white-label</option>`
+         biçiminde ANAHTARLI yaz, yoksa aynı sessiz hataya düşer.
+      ⚠️ O seçimin işini artık MESAJ alanının yer tutucusu görüyor:
+         "Ne hakkında konuşmak istersiniz?". Yani konu bilgisi hâlâ isteniyor,
+         yalnız sabit küme yerine serbest metin olarak geliyor. */
+
+/* ⚠️ ÇİZGİ-ALTI ALANLAR — kutu YOK, yalnız alt kural. Sayfanın geri kalanı
+   (fiyat karşılaştırma tablosu, SSS) satır ritmine oturmuş durumda; form
+   kutu-içinde-kutuyken tek başına başka bir sistemden gelmiş gibi duruyordu.
+   ⚠️ KUTU GİDİNCE ODAK GÖSTERGESİ KRİTİK OLUYOR. Kenarlık yokken klavye
+      kullanıcısının nerede olduğunu gösteren tek şey bu; `focus-visible`
+      halkasını SİLME. Alt kural da odakta accent'e dönüp kalınlaşıyor —
+      fare kullanıcısı için de görünür.
+   ⚠️ `bg-transparent` şart: `bg-panel` kalırsa alanın arkası yine kutu gibi
+      okunuyor ve alt çizginin anlamı kalmıyor.
+   ⚠️⚠️ ALT KURALIN TONU ÖLÇÜMLE SEÇİLDİ, TOKEN'DAN DEĞİL. Kutu gidince bu
+      çizgi alanın TEK sınırı oluyor ve WCAG 1.4.11 arayüz sınırları için
+      3:1 istiyor. Önce `border-line-3` (#3f3f47) yazılmıştı ve ÖLÇÜLDÜ:
+      bölüm zeminine (#141416) karşı yalnız 1,76:1 — kaldı. Denenenler:
+        #3f3f47 (line-3) 1,76 ✗ · #5a5a63 2,70 ✗
+        #70707a          3,76 ✓ · #9d988f (t3) 6,41 ✓ ama saç çizgisi için
+                                   fazla güçlü, form tablo gibi okunuyor
+      #70707a seçildi: eşiği payla geçiyor, sessiz kalıyor. Tonu koyultursan
+      yeniden ölç. */
 const field =
-  "w-full min-h-12 rounded-[var(--radius-ctl)] border border-line bg-panel px-4 py-3 text-body text-t1 " +
-  "placeholder:text-t3 transition-colors duration-200 hover:border-line-3";
+  "w-full min-h-11 rounded-none border-0 border-b border-[#70707a] bg-transparent px-0 py-2.5 text-body text-t1 " +
+  "placeholder:text-t3 transition-colors duration-200 hover:border-t2 " +
+  "focus:border-ac focus:border-b-2 focus:outline-none " +
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ac";
+
+/* ——— ALAN HATASI ———
+   ⚠️⚠️ KUTU DEĞİL, ÇIPLAK KIRMIZI SATIR (kullanıcı isteği 08-08). Tarayıcının
+      kendi balonunu `noValidate` ile kapattık; buradaki karşılığı alanın hemen
+      altında duran bir metin. Kutu, çerçeve ya da ikon EKLEME.
+   ⚠️ `role="alert"`: mesaj gönderiye basıldıktan SONRA beliriyor, yani ekran
+      okuyucunun canlı bölge olarak duyurması gerekiyor. `aria-live="polite"`
+      yetmez, hata acil bir bildirim.
+   ⚠️ `text-neg` (#ff6b6b) bölüm zemininde 6,19:1 ÖLÇÜLDÜ (piksel örneklemesi,
+      08-08), AA üstü. Zemin gerçekte #1b1b1e çıktı — bir ara #141416 yazılıydı,
+      o değer ölçülmemiş bir tahmindi. Rengi değiştirirsen yeniden ölç:
+      kırmızının koyu zeminde AA'yı geçmesi kolay değil, panelin giriş
+      ekranında `--neg` açık tema değerini miras alıp 2,76:1'e düşmüştü.
+      Tonu koyultursan yeniden ölç; hata metni okunamazsa hiç yok gibidir. */
+function Hata({ ad, metin }: { ad: string; metin?: string }) {
+  if (!metin) return null;
+  return (
+    <p id={`${ad}-hata`} role="alert" className="text-neg text-sm font-medium">
+      {metin}
+    </p>
+  );
+}
 
 export function Contact() {
   const press = usePress();
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
+  /* ⚠️⚠️ KENDİ DOĞRULAMAMIZ, TARAYICININ BALONU DEĞİL. Form `noValidate`
+     taşıyor; öyle olmasaydı Chrome kendi "Lütfen bu alanı doldurun." kutusunu
+     basıyordu (kullanıcı 08-08'de o kutuyu gösterip "kutucuk içinde değil,
+     kırmızı yazı olsun" dedi). `noValidate` kaldırılırsa balon geri gelir ve
+     aşağıdaki mesajlarla ÇAKIŞIR, iki hata birden görünür.
+     ⚠️ `required` nitelikleri DURUYOR ve durmalı: `noValidate` yalnız tarayıcı
+        arayüzünü kapatıyor, semantiği değil. Ekran okuyucu alanın zorunlu
+        olduğunu oradan öğreniyor. */
+  const [hata, setHata] = useState<Record<string, string>>({});
+
+  /* ⚠️ KULLANICI YAZMAYA BAŞLAYINCA O ALANIN HATASI SİLİNİYOR. Silinmezse
+     kişi alanı düzeltirken kırmızı yazı ekranda kalıyor ve düzeltmenin işe
+     yarayıp yaramadığı anlaşılmıyor. Yeniden doğrulama gönderide yapılıyor,
+     her tuşta değil: yazarken sürekli hata göstermek rahatsız edici. */
+  const temizle = (ad: string) =>
+    setHata((h) => (h[ad] ? { ...h, [ad]: "" } : h));
+
+  /* Alanın hata durumunu işaretleyen ortak nitelikler. `aria-invalid` ekran
+     okuyucuya, `aria-describedby` mesajın kendisine bağlıyor. */
+  const alanProps = (ad: string) => ({
+    "aria-invalid": hata[ad] ? (true as const) : undefined,
+    "aria-describedby": hata[ad] ? `${ad}-hata` : undefined,
+    onInput: () => temizle(ad),
+  });
+
+  /* ⚠️ Hatalı alanın alt kuralı da kırmızıya dönüyor: mesaj tek başına hangi
+     alandan bahsettiğini söylemiyor, özellikle e-posta ve telefon yan yanayken. */
+  const alanCls = (ad: string) => (hata[ad] ? `${field} !border-neg` : field);
+
+  /* ⚠️ Alan adları FormData anahtarlarıyla BİREBİR aynı; `id` ile değil `name`
+     ile eşleşiyorlar çünkü doğrulama FormData üzerinden yürüyor. */
+  function dogrula(d: Record<string, FormDataEntryValue>) {
+    const h: Record<string, string> = {};
+    const al = (k: string) => String(d[k] ?? "").trim();
+    if (!al("name")) h.name = "Adınızı yazın.";
+    const eposta = al("email");
+    if (!eposta) h.email = "E-posta adresinizi yazın.";
+    /* ⚠️ Kasten GEVŞEK desen: katı e-posta regex'leri geçerli adresleri
+       (artı işareti, yeni uzantılar, unicode alan adları) eliyor. Asıl
+       doğrulama backend'de; buradaki iş yalnız gözden kaçan yazım hatasını
+       yakalamak. */
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eposta)) h.email = "Geçerli bir e-posta adresi yazın.";
+    if (!al("message")) h.message = "Mesajınızı yazın.";
+    if (!d.consent) h.consent = "Devam etmek için aydınlatma metnini onaylayın.";
+    return h;
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const data = Object.fromEntries(new FormData(form));
+
+    const h = dogrula(data);
+    setHata(h);
+    if (Object.keys(h).length) {
+      /* ⚠️ İLK HATALI ALANA ODAK: hata mesajı ekranın dışında kalabilir,
+         kullanıcı düğmeye basıp hiçbir şey olmadığını sanır. Odak hem
+         kaydırıyor hem ekran okuyucuya alanı ve mesajını okutuyor. */
+      const ilk = form.querySelector<HTMLElement>(`[name="${Object.keys(h)[0]}"]`);
+      ilk?.focus();
+      return;
+    }
     setState("sending");
     try {
       const res = await fetch("/api/contact", {
@@ -52,14 +185,35 @@ export function Contact() {
   }
 
   return (
-    <section className="band bg-deep" id="iletisim">
+    /* ⚠️ YÜZEY `deep` DEĞİL `bg`: son üçlü artık panel → deep → bg diye üç
+       kademe geziyor (gerekçe Pricing.tsx'te). Zemin OPAK KALMALI.
+       ⚠️ `lg:sticky` — footer bunun üzerine biniyor (globals.css
+       `--footer-bindirme`). `bg-deep` OPAK KALMALI: saydam olsa altındaki
+       SSS bölümü yapışık dururken içinden görünür.
+       ⚠️ `z-0` gerekli: footer `z-10`. İkisi de auto olsaydı DOM sırası
+          kazanır, footer yine üste gelirdi ama iletişimdeki `sticky`
+          kendi yığın bağlamını kurduğu için sıralama kırılgan olurdu. */
+    <section className="band bg-bg lg:sticky lg:top-0 lg:z-0" id="iletisim" data-bolum="iletisim">
       <div className="wrap grid12 items-start">
         <div className="col-span-full lg:sticky lg:top-24 lg:col-span-5 lg:self-start">
           <Reveal>
-            <SectionHead
-              title="Konuşalım"
-              lede="Sitenizi tarayıp ne çıktığını birlikte okuyalım. Uygun olmadığımızı düşünürsek bunu ilk görüşmede söyleriz — kimsenin vakti boşa gitmesin."
-            />
+            {/* ⚠️ "Konuşalım" İDİ, kullanıcı "iletişim yap" dedi. Nav'daki ve
+                footer'daki bağlantı da "İletişim" — üçü artık aynı adı
+                kullanıyor, ziyaretçi nereye geldiğini biliyor.
+                ⚠️ `lede` KALDIRILDI (kullanıcı isteği). Metin şuydu: "Sitenizi
+                   tarayıp ne çıktığını birlikte okuyalım. Uygun olmadığımızı
+                   düşünürsek bunu ilk görüşmede söyleriz — kimsenin vakti
+                   boşa gitmesin." Söylediği şey kaybolmadı: altındaki "İlk
+                   görüşmede" listesinin son maddesi zaten "Uygun değilsek
+                   bunu ilk görüşmede söyleriz" diyor.
+                ⚠️ JSX etiketinin İÇİNDE süslü-parantezli yorum YAZMA — bir kez
+                   denendi ve derleme kırıldı (TS1005). Öznitelikler arasında
+                   yalnız düz blok yorumu geçerli; en temizi yorumu elementin
+                   ÜSTÜNE almak.
+                ⚠️ Yorum metnine blok-yorum KAPATMA dizisi de yazma: bu satırlar
+                   ilk yazıldığında içeride geçiyordu ve yorumu erken kapatıp
+                   ikinci bir derleme hatası doğurdu (TS1381). */}
+            <SectionHead title="İletişim" />
             <RevealItem>
               <ul className="mt-8 flex flex-col gap-4">
                 <li className="flex items-center gap-3">
@@ -86,46 +240,44 @@ export function Contact() {
                 </li>
               </ul>
             </RevealItem>
-            <RevealItem>
-              {/* Sol kolonun boş kalan alt yarısı — uydurma vaat yok, ilk görüşmenin
-                  sayfada zaten anlatılan içeriği. */}
-              <div className="mt-10 border-t border-line-3 pt-6">
-                <p className="lab">İlk görüşmede</p>
-                <ul className="mt-4 flex flex-col gap-3">
-                  {[
-                    "Hangi sorgularda anılmak istediğinizi konuşuruz",
-                    "Bugün nerede olduğunuza birlikte bakarız",
-                    "Uygun değilsek bunu ilk görüşmede söyleriz",
-                  ].map((t) => (
-                    <li key={t} className="flex items-start gap-2.5">
-                      <Check className="mt-1 size-4 shrink-0 text-ac" />
-                      <span className="text-[0.95rem] leading-relaxed text-t2">{t}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </RevealItem>
           </Reveal>
         </div>
 
         <div className="col-span-full lg:col-span-7">
           <motion.form
             onSubmit={onSubmit}
+            noValidate
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
             transition={ease}
-            className="rounded-[var(--radius-surface)] border border-line bg-panel p-6 sm:p-8"
+            /* ⚠️ KART KABUĞU KALDIRILDI (border + bg-panel + radius). Çizgi-altı
+               alanlarla birlikte kutu-içinde-kutu iki kat oluyordu; form artık
+               doğrudan sayfa zeminine gömülü. */
+            className=""
           >
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <label htmlFor="cf-name" className="text-sm font-semibold">
+            {/* ⚠️ Ad tam genişlik, e-posta ve telefon YAN YANA: ikisi de "sana
+                nasıl dönelim" alanı, aynı satırda durunca öyle okunuyorlar.
+                Telefonu tek başına alt satıra koymak sağda boş bir hücre
+                bırakıyordu. */}
+            <div className="grid gap-x-8 gap-y-7 sm:grid-cols-2">
+              <div className="flex flex-col gap-2 sm:col-span-2">
+                <label htmlFor="cf-name" className="text-sm font-medium text-t2">
                   Ad soyad
                 </label>
-                <input id="cf-name" name="name" required autoComplete="name" placeholder="Adınız" className={field} />
+                <input
+                  id="cf-name"
+                  name="name"
+                  required
+                  autoComplete="name"
+                  placeholder="Adınız"
+                  className={alanCls("name")}
+                  {...alanProps("name")}
+                />
+                <Hata ad="name" metin={hata.name} />
               </div>
               <div className="flex flex-col gap-2">
-                <label htmlFor="cf-email" className="text-sm font-semibold">
+                <label htmlFor="cf-email" className="text-sm font-medium text-t2">
                   E-posta
                 </label>
                 <input
@@ -134,44 +286,39 @@ export function Contact() {
                   type="email"
                   required
                   autoComplete="email"
-                  placeholder="siz@sirketiniz.com"
+                  placeholder="adiniz@eposta.com"
+                  className={alanCls("email")}
+                  {...alanProps("email")}
+                />
+                <Hata ad="email" metin={hata.email} />
+              </div>
+              {/* ⚠️ TELEFON İSTEĞE BAĞLI. Zorunlu yapmak dönüşümü düşürür;
+                  zorunlu istenirse `required` eklemek yeterli ama backend
+                  doğrulaması da güncellenmeli (şu an yalnız ad, e-posta,
+                  mesaj ve KVKK onayı zorunlu).
+                  ⚠️ BACKEND'E DE EKLENDİ (controllers/contactController.js):
+                     LIMITS.phone, parse'ta okunuyor ve e-posta gövdesinde
+                     "Telefon" satırı olarak basılıyor. Sadece forma eklemek
+                     YETMEZ — controller tanımadığı alanı sessizce düşürür,
+                     `topic` alanında tam olarak bu olmuştu. */}
+              <div className="flex flex-col gap-2">
+                <label htmlFor="cf-phone" className="text-sm font-medium text-t2">
+                  Telefon <span className="font-normal text-t3">· isteğe bağlı</span>
+                </label>
+                <input
+                  id="cf-phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="+90 5xx xxx xx xx"
                   className={field}
                 />
               </div>
-              <div className="flex flex-col gap-2">
-                <label htmlFor="cf-company" className="text-sm font-semibold">
-                  Şirket <span className="font-normal text-t3">· isteğe bağlı</span>
-                </label>
-                <input id="cf-company" name="company" autoComplete="organization" placeholder="Şirket adı" className={field} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <label htmlFor="cf-site" className="text-sm font-semibold">
-                  Site <span className="font-normal text-t3">· isteğe bağlı</span>
-                </label>
-                <input id="cf-site" name="website" autoComplete="url" placeholder="siteniz.com" className={field} />
-              </div>
             </div>
 
-            <div className="mt-5 flex flex-col gap-2">
-              <label htmlFor="cf-topic" className="text-sm font-semibold">
-                Ne konuşmak istiyorsunuz?
-              </label>
-              <div className="relative">
-                <select id="cf-topic" name="topic" className={`${field} appearance-none pr-11`} defaultValue={TOPICS[0]}>
-                  {TOPICS.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-                <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-t3" aria-hidden>
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-2">
-              <label htmlFor="cf-msg" className="text-sm font-semibold">
+            <div className="mt-7 flex flex-col gap-2">
+              <label htmlFor="cf-msg" className="text-sm font-medium text-t2">
                 Mesaj
               </label>
               <textarea
@@ -179,9 +326,11 @@ export function Contact() {
                 name="message"
                 required
                 rows={4}
-                placeholder="Hangi sorgularda anılmak istiyorsunuz? Bugün nerede olduğunuzu biliyor musunuz?"
-                className={`${field} resize-y`}
+                placeholder="Ne hakkında konuşmak istersiniz?"
+                className={`${alanCls("message")} resize-y`}
+                {...alanProps("message")}
               />
+              <Hata ad="message" metin={hata.message} />
             </div>
 
             {/* bal kabı — Express tarafındaki mevcut alanla aynı ad */}
@@ -194,21 +343,37 @@ export function Contact() {
               className="absolute -left-[9999px] size-0"
             />
 
-            <div className="mt-6 flex items-start gap-3">
+            {/* ⚠️ Onay kutusunun hatası satırın ALTINDA, yanında değil: uzun
+                etiket metniyle aynı hizaya konunca ikisi tek paragraf gibi
+                okunuyor. Bu yüzden sarmalayıcı `flex-col`. */}
+            <div className="mt-6 flex flex-col gap-2">
+              <div className="flex items-start gap-3">
               <input
                 id="cf-consent"
                 name="consent"
                 type="checkbox"
                 required
-                className="mt-0.5 size-6 shrink-0 cursor-pointer accent-[var(--color-ac)]"
+                onChange={() => temizle("consent")}
+                aria-invalid={hata.consent ? true : undefined}
+                aria-describedby={hata.consent ? "consent-hata" : undefined}
+                className={`mt-0.5 size-6 shrink-0 cursor-pointer accent-[var(--color-ac)] ${
+                  hata.consent ? "outline outline-2 outline-offset-2 outline-neg" : ""
+                }`}
               />
               <label htmlFor="cf-consent" className="cursor-pointer text-sm leading-relaxed text-t2">
-                <a href="/kvkk.html" className="font-medium text-ac underline underline-offset-2">
+                {/* ⚠️ `.html` UZANTISI KALKTI — aydınlatma metni Next'e taşındı
+                    (`/kvkk`). Eski adres kalıcı yönlendirmeyle bağlı ama SİTE
+                    İÇİNDEN yeni adres verilmeli: rıza kutusundaki bağlantı
+                    yönlendirme sıçramasıyla açılmamalı, kullanıcı onay
+                    verirken metne en kısa yoldan ulaşmalı. */}
+                <a href="/kvkk" className="font-medium text-ac underline underline-offset-2">
                   KVKK aydınlatma metnini
                 </a>{" "}
                 okudum; mesajımdaki bilgilerin bana dönüş yapılması amacıyla işlenmesini kabul
                 ediyorum.
               </label>
+              </div>
+              <Hata ad="consent" metin={hata.consent} />
             </div>
 
             <motion.button

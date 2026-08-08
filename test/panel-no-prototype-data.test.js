@@ -32,8 +32,14 @@ const APP_JS = readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
 /** Yorumlar hariç: kod yorumları bug'ı ANLATABİLİR, kullanıcıya gösterilmez. */
 const CODE = APP_JS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-/** Meşru e-postalar: kendi iletişim adresimiz + form placeholder'ı. */
-const ALLOWED_EMAILS = new Set(['info@okamihub.com', 'ad@sirket.com']);
+/** Meşru e-postalar: kendi iletişim adresimiz + form placeholder'ları.
+ *  ⚠️ BURAYA EKLEMEDEN ÖNCE DÜŞÜN. Bu nöbetçinin işi GERÇEK kişi verisini
+ *     yakalamak (`kadirhan@lagantyapi.com` tam olarak böyle sızmıştı, bir
+ *     input'un `value`sunda). Listeye yalnız GENERİK, kimseye ait olmayan
+ *     placeholder'lar girer; gerçek bir adres eklemek nöbetçiyi işlevsiz
+ *     kılar. `adiniz@eposta.com` giriş ekranının placeholder'ı (08-08 login
+ *     tasarımıyla geldi) — uydurma alan adı, kimsenin adresi değil. */
+const ALLOWED_EMAILS = new Set(['info@okamihub.com', 'ad@sirket.com', 'adiniz@eposta.com']);
 
 /**
  * 2026-08-01'de sızmış ve temizlenmiş kimlikler — regresyon nöbetçisi.
@@ -41,8 +47,26 @@ const ALLOWED_EMAILS = new Set(['info@okamihub.com', 'ad@sirket.com']);
  */
 const LEAKED_IDENTITIES = ['Kadirhan', 'lagantyapi', 'Lagant Dijital', 'Merve Yılmaz', 'Ahmet Er'];
 
+/**
+ * ⚠️⚠️ KENDİ YASAL ADIMIZ İSTİSNA — SİLME, GEVŞETME.
+ * 08-08'de bu nöbetçi YANLIŞ ALARM verdi: `Kullanım Şartları` ekranına
+ * 6563 s. E-Ticaret Kanunu md.3'ün zorunlu kıldığı künye eklendi
+ * ("Hizmet sağlayıcı: Kadirhan Aydın … VKN … Adres …") ve `Kadirhan`
+ * belirteci ona takıldı.
+ * ⚠️ ÇÖZÜM `Kadirhan`I LİSTEDEN ÇIKARMAK DEĞİLDİ. Asıl sızıntı
+ *    `kadirhan@lagantyapi.com` idi; belirteci silseydik o desen geri
+ *    gelse nöbetçi susardı. Bunun yerine yalnız TAM yasal ad taranan
+ *    metinden düşülüyor — yalın `Kadirhan` (e-posta, müşteri kaydı,
+ *    prototip verisi) HÂLÂ yakalanıyor.
+ * ⚠️ Yasal ad değişirse (unvan tescili, şirketleşme) burayı da güncelle,
+ *    yoksa nöbetçi yine yanlış alarm verir. Tek kaynak:
+ *    `landing/src/lib/kunye.ts` → `ad`.
+ */
+const KENDI_YASAL_AD = 'Kadirhan Aydın';
+
 test('panel şablonunda daha önce sızmış kimlikler geri gelmemiş', () => {
-  const hits = LEAKED_IDENTITIES.filter((needle) => CODE.includes(needle));
+  const taranan = CODE.split(KENDI_YASAL_AD).join('');
+  const hits = LEAKED_IDENTITIES.filter((needle) => taranan.includes(needle));
   assert.deepEqual(
     hits,
     [],

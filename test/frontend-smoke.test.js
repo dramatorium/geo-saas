@@ -135,7 +135,11 @@ test('technical readiness and real AI visibility are presented as separate metri
   assert.match(app, /AI Performans Skoru/, 'dashboard must show the combined performance score');
   assert.match(app, /<details class="performance-details/, 'performance score must expand to reveal its components');
   assert.match(app, /Skoru oluşturan ölçümleri görmek için tıklayın/, 'expand interaction must be discoverable');
-  assert.match(app, /Eksik ölçüm — genel yüzde yayınlanmadı/, 'dashboard must flag incomplete engine coverage');
+  /* ⚠️ NOKTALAMA DEĞİŞTİ, METİN DEĞİL: uzun tire (—) yerine iki nokta.
+     Kullanıcının site geneli kuralı "tüm yazılarda — bu olmasın" (08-08);
+     `app.js` buna uyduruldu, test eski noktalamayı arıyordu ve kırmızı yandı.
+     Uzun tireyi buraya geri yazma — kaynaktaki dizeyi de geri getirmiş olursun. */
+  assert.match(app, /Eksik ölçüm: genel yüzde yayınlanmadı/, 'dashboard must flag incomplete engine coverage');
   assert.match(app, /businessType: tenant\.businessType/, 'tenant readiness audit must include the expected sector schema');
 });
 

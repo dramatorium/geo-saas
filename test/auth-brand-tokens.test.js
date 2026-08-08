@@ -57,13 +57,20 @@ function customProps(body) {
   return out;
 }
 
-const AUTH_LIGHT = ruleBody(APP_HTML, '.okami-auth');
-const ONB_LIGHT = ruleBody(APP_HTML, '.okami-onb');
-const AUTH_DARK = ruleBody(APP_HTML, 'html[data-theme="dark"] .okami-auth');
-const ONB_DARK = ruleBody(APP_HTML, 'html[data-theme="dark"] .okami-onb');
+/* ⚠️⚠️ KOYU TEMA BLOKLARI ARTIK YOK — TESTE GERİ EKLEME.
+   Bu dosya `html[data-theme="dark"] .okami-auth` ve `.okami-onb` bloklarını da
+   okuyordu; ikisi de `public/app.html`ten BİLEREK kaldırıldı. Gerekçe oradaki
+   notta yazılı: giriş ekranı landing ile panel arasındaki köprü ve landing'in
+   tek yüzeyi var (#1b1b1e); auth iki farklı yüzeye açılırsa marka kopuyor.
+   Artık tek palet var ve ekran her zaman koyu.
+   ⚠️ Testi bu yüzden gevşetmedik: aşağıdaki üç kilit (mor sızıntısı, login↔signup
+      token eşitliği, göz ikonu kapsamı) AYNEN duruyor, yalnız taranan blok sayısı
+      dörtten ikiye indi. Koyu tema geri gelirse blokları da kontrolleri de geri ekle. */
+const AUTH = ruleBody(APP_HTML, '.okami-auth');
+const ONB = ruleBody(APP_HTML, '.okami-onb');
 
 test('auth kapsamlarında terk edilmiş MOR sistem kalmadı', () => {
-  const scopes = { '.okami-auth': AUTH_LIGHT, '.okami-onb': ONB_LIGHT, 'auth(dark)': AUTH_DARK, 'onb(dark)': ONB_DARK };
+  const scopes = { '.okami-auth': AUTH, '.okami-onb': ONB };
   const hits = [];
   for (const [name, body] of Object.entries(scopes)) {
     const lower = body.toLowerCase().replace(/\/\*[\s\S]*?\*\//g, '');
@@ -85,15 +92,14 @@ test('login ve signup PAYLAŞTIĞI token\'larda aynı değeri verir (sapma kilid
   // kart → farklı yükseklik/elevation meşru. Diğer tüm ortak token'lar eşit olmalı.
   const EXEMPT = new Set(['--o-shadow']);
 
-  // ⚠️ BİLİNEN, ÇÖZÜLMEMİŞ SAPMA — gizlenmiyor, adıyla duruyor.
-  // Koyu temada --page iki kapsamda farklı: auth #161009 · onb #120d07. İkisi de
-  // 2026-08-01 auth turunda yazıldı ve aradaki farkın hiçbir gerekçesi yok (dikkatsizlik).
-  // Otomatik vardiya `public/app.html`'e dokunamıyor (anayasadaki geçici kilit), o yüzden
-  // düzeltilmedi; günlükte KARAR BEKLİYOR olarak duruyor.
-  // ÇÖZÜM: iki değerden biri seçilip diğerine yazılınca AŞAĞIDAKİ SATIR SİLİNMELİ.
-  const KNOWN_DRIFT = new Set(['koyu tema:--page']);
+  // ⚠️ `KNOWN_DRIFT` BOŞALDI ve boş kalmalı. İçinde tek kayıt vardı
+  // ('koyu tema:--page' — auth #161009 · onb #120d07, gerekçesiz bir dikkatsizlik);
+  // koyu tema blokları kaldırılınca o sapma da ortadan kalktı. Yeni bir kayıt
+  // eklemeden önce sapmayı DÜZELTMEYİ dene: bu liste kalıcılaşırsa gerçek
+  // sapmaları maskelemeye başlar (aşağıdaki çürüme kontrolü tam bunun için var).
+  const KNOWN_DRIFT = new Set();
 
-  for (const [label, a, b] of [['açık tema', AUTH_LIGHT, ONB_LIGHT], ['koyu tema', AUTH_DARK, ONB_DARK]]) {
+  for (const [label, a, b] of [['tek palet', AUTH, ONB]]) {
     const A = customProps(a);
     const B = customProps(b);
     const shared = [...A.keys()].filter((k) => B.has(k) && !EXEMPT.has(k));
@@ -116,9 +122,8 @@ test('login ve signup PAYLAŞTIĞI token\'larda aynı değeri verir (sapma kilid
   // düzeltip satırı silmezse, liste ileride GERÇEK bir sapmayı sessizce maskelerdi.
   const stale = [...KNOWN_DRIFT].filter((entry) => {
     const [label, key] = entry.split(':');
-    const [A, B] = label === 'koyu tema'
-      ? [customProps(AUTH_DARK), customProps(ONB_DARK)]
-      : [customProps(AUTH_LIGHT), customProps(ONB_LIGHT)];
+    void label;
+    const [A, B] = [customProps(AUTH), customProps(ONB)];
     return A.get(key) === B.get(key);
   });
   assert.deepEqual(
