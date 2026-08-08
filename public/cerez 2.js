@@ -1,0 +1,354 @@
+/* ——— ÇEREZ RIZA KAPISI ———
+   Kullanıcı isteği (2026-08-07): "çerezleri yapalım".
+
+   ⚠️⚠️ BU DOSYANIN İKİ KOPYASI VAR: public/cerez.js (Express, bugün yayında olan)
+      ve landing/public/cerez.js (Next). AYRIŞMAMALILAR. Birini değiştirdiğinde
+      diğerini de değiştir. Ayrı tutulma sebebi gtag-init.js ile aynı: iki uygulama
+      ayrı public klasörlerine sahip ve dağıtım topolojisi henüz kararlaşmadı.
+
+   ⚠️⚠️ "BASIC" KİP: RIZA GELENE KADAR gtag.js HİÇ YÜKLENMEZ.
+      Google'ın tavsiyesi "advanced" kiptir (etiketi her zaman yükle, denied ile
+      çalıştır) ve dönüşüm modellemesi açısından daha iyidir. BİLEREK SEÇİLMEDİ:
+        · Advanced kipte etiket yine googletagmanager.com'a istek atar; o istek tek
+          başına IP + User-Agent + tam sayfa URL taşır, yani rıza öncesi yurt dışına
+          kişisel veri aktarımıdır.
+        · KVKK Çerez Rehberi (Yayın No: 69, Temmuz 2025) rıza gerektiren çerezin
+          YERLEŞTİRİLMEDEN ÖNCE rıza alınmasını istiyor; "siteye girmiş olmak rıza
+          sayılmaz" (s.28-29).
+        · Doğru denetim metriği "yazılan çerez sayısı" değil, "rıza öncesi üçüncü
+          taraf isteği sayısı = 0".
+      Bedeli: dönüşüm modellemesi reklamverene özel modelden genel modele düşer.
+      Kabul edildi. Advanced'e geçmek istersen bu notu ve gerekçeleri oku.
+
+   ⚠️ `consent default denied` YİNE DE ÇAĞRILIYOR (etiket yüklenmese bile). Sebep:
+      etiket sonradan yüklendiğinde sıra bozulmasın. Google'ın kendi uyarısı:
+      "kod sırası hayatidir, sıra bozulursa default'lar çalışmaz". Bu blok gtag.js
+      script etiketinden ÖNCE çalışmak zorunda; bu dosya <head>'de ve async DEĞİL.
+
+   ⚠️ TERCİH ÇEREZDE TUTULUYOR, localStorage'da DEĞİL. Hukuken fark yok, teknik
+      olarak belirleyici: çerez sunucuya gider, sayfa boyanmadan senkron okunur,
+      yani bant "flash" etmez ve Next tarafında hydration uyuşmazlığı çıkmaz.
+      ⚠️ Rıza tercihini saklayan çerezin KENDİSİ rıza gerektirmez (Rehber Kriter B,
+         "Zorunlu Çerezler" kategorisi). Ömrü Rehber'in örnek tablosundaki gizlilik
+         tercihi çereziyle aynı: 365 gün.
+
+   ⚠️ EM DASH (—) VE EN DASH (–) KULLANMA. Kullanıcının açık kuralı, arayüz
+      metinlerinin tamamı için geçerli.
+
+   ⚠️ BU DOSYA CSP `script-src 'self'` ALTINDA ÇALIŞIR ve öyle kalmalı: inline
+      script yok, tüm mantık burada. Enjekte edilen <style> `style-src` içindeki
+      'unsafe-inline' sayesinde geçiyor (o zaten vardı). */
+(function () {
+  'use strict';
+
+  var ANAHTAR = 'okami_cerez';
+  var SURUM = 1;
+  var OMUR_GUN = 365;
+  var ADS_KIMLIK = 'AW-18344712328';
+  var METIN_YOLU = '/cerezler';
+
+  /* ——— 1) RIZA KAYDI ——— */
+
+  function kararOku() {
+    var m = document.cookie.match(new RegExp('(?:^|; )' + ANAHTAR + '=([^;]*)'));
+    if (!m) return null;
+    try {
+      var k = JSON.parse(decodeURIComponent(m[1]));
+      /* ⚠️ SÜRÜM KONTROLÜ: çerez politikası ya da kategoriler değişirse SURUM'u
+         artır, eski rızalar geçersiz sayılır ve bant yeniden sorulur. */
+      return k && k.v === SURUM ? k : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function kararYaz(reklam) {
+    var k = { v: SURUM, reklam: !!reklam, t: new Date().toISOString() };
+    var guvenli = location.protocol === 'https:' ? '; secure' : '';
+    document.cookie =
+      ANAHTAR + '=' + encodeURIComponent(JSON.stringify(k)) +
+      '; path=/; max-age=' + OMUR_GUN * 86400 + '; samesite=lax' + guvenli;
+    return k;
+  }
+
+  /* ——— 2) GTAG İSKELETİ + VARSAYILAN RET ———
+     ⚠️ Sıra: dataLayer ve gtag tanımı, sonra consent default, sonra global
+        ayarlar. gtag.js yükleyicisi bunlardan SONRA gelecek. */
+  window.dataLayer = window.dataLayer || [];
+  function gtag() {
+    window.dataLayer.push(arguments);
+  }
+  if (!window.gtag) window.gtag = gtag;
+
+  gtag('consent', 'default', {
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    analytics_storage: 'denied',
+    /* ⚠️ Bu değer, rıza kararı asenkron geldiğinde etiketin ne kadar bekleyeceği.
+       Google'ın CMP kılavuzundaki referans değer 500 ms. */
+    wait_for_update: 500
+  });
+  /* Rıza yokken URL'deki tıklama kimliğinin de kısıtlanması için. */
+  gtag('set', 'ads_data_redaction', true);
+  gtag('set', 'url_passthrough', true);
+
+  var etiketYuklendi = false;
+
+  function etiketiYukle() {
+    if (etiketYuklendi) return;
+    etiketYuklendi = true;
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ADS_KIMLIK;
+    /* ⚠️ `config` ÇAĞRISI onload İÇİNDE. Ayrı bir script bloğuna koyulursa iki
+       script'in yükleme sırası garanti değil ve config kaybolabilir. */
+    s.onload = function () {
+      gtag('js', new Date());
+      gtag('config', ADS_KIMLIK);
+    };
+    document.head.appendChild(s);
+  }
+
+  function rizayiUygula(reklam) {
+    if (!reklam) return;
+    gtag('consent', 'update', {
+      /* ⚠️ Değer BİREBİR 'granted' olmalı. Google'ın API'sinde 'granted' dışındaki
+         her değer (true, 1, 'yes') sessizce 'denied' sayılır. */
+      ad_storage: 'granted',
+      ad_user_data: 'granted',
+      ad_personalization: 'granted'
+    });
+    etiketiYukle();
+  }
+
+  /* ⚠️ RIZA GERİ ÇEKİLİRSE YAZILMIŞ ÇEREZİ TEMİZLE. Sadece etiketi bir daha
+     yüklememek yetmez: yazılmış _gcl_au 90 gün cihazda kalır. Sayfa yeniden
+     yükleniyor çünkü yüklenmiş etiket bellekten kaldırılamıyor. */
+  function reklamIzleriniSil() {
+    var adlar = ['_gcl_au', '_gcl_aw', '_gcl_dc', '_gcl_gb', '_gcl_gf', '_gcl_ha'];
+    var alanlar = ['', '; domain=' + location.hostname, '; domain=.' + location.hostname];
+    for (var i = 0; i < adlar.length; i++) {
+      for (var j = 0; j < alanlar.length; j++) {
+        document.cookie = adlar[i] + '=; path=/; max-age=0' + alanlar[j];
+      }
+    }
+    try {
+      localStorage.removeItem('_gcl_ls');
+    } catch (e) {}
+  }
+
+  /* ——— 3) ARAYÜZ ——— */
+
+  /* ——— ÇEREZ SİMGESİ ———
+     ⚠️ Satır içi SVG, harici dosya DEĞİL: bu script her iki uygulamada da tek
+        başına çalışmalı ve rıza öncesi ağ isteği sayısı sıfır kalmalı.
+     ⚠️ `aria-hidden`: başlık metni zaten "çerez" diyor, ekran okuyucuya iki kez
+        okutmanın anlamı yok.
+     ⚠️ `currentColor` yerine sabit renk verilmedi; bant açık zeminli bir yüzeye
+        taşınırsa simge de kendiliğinden uyar. */
+  var CEREZ_SIMGE =
+    '<svg class="okc-simge" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" ' +
+    'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">' +
+    '<path d="M21 12a9 9 0 1 1-9-9 3.5 3.5 0 0 0 4 4 3.5 3.5 0 0 0 5 5Z"/>' +
+    '<circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/>' +
+    '<circle cx="14" cy="15" r="1" fill="currentColor" stroke="none"/>' +
+    '<circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none"/>' +
+    '</svg>';
+
+  var BICIM =
+    '.okc,.okc *{box-sizing:border-box;margin:0}' +
+    '.okc{position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483000;' +
+    'max-width:760px;margin-inline:auto;background:#1c1c1f;color:#f2efe9;' +
+    'border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;' +
+    'box-shadow:0 18px 44px rgba(0,0,0,.45);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
+    '.okc p{color:#d4d0ca;font-size:14px}' +
+    '.okc h2{font-size:15px;font-weight:650;margin-bottom:8px;display:flex;align-items:center;gap:8px}' +
+    '.okc-simge{flex:none;color:#e8794a}' +
+    '.okc a{color:#e8794a;text-decoration:underline;text-underline-offset:2px}' +
+    /* ⚠️ ÜÇ BUTON EŞİT: aynı zemin, aynı çerçeve, aynı punto, aynı dolgu.
+       Rehber EK-5 "reddet"i soluk/ikincil yapmayı koyu desen sayıyor ve
+       Kurul 2023/1645 bunu ihlal olarak cezalandırdı. Bu kuralı bozma. */
+    '.okc-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}' +
+    '.okc-btn{flex:1 1 180px;appearance:none;cursor:pointer;font:inherit;font-weight:600;' +
+    'font-size:14px;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.22);' +
+    'background:#26262a;color:#f2efe9;transition:background .18s}' +
+    '.okc-btn:hover{background:#313136}' +
+    '.okc-btn:focus-visible{outline:2px solid #e8794a;outline-offset:2px}' +
+        /* ⚠️ `inset:0` + `margin:auto` AÇIKÇA YAZILDI. `<dialog>`ın tarayıcı
+       varsayılanı zaten ortalıyor ama `max-width` geçersiz kılınınca ortalama
+       bozuluyor ve panel sol üste yapışıyor (ölçüldü). İkisini birlikte tut. */
+    '.okc-dlg{border:none;padding:0;background:transparent;inset:0;margin:auto;' +
+    'max-width:620px;width:calc(100% - 32px)}' +
+    '.okc-dlg::backdrop{background:rgba(0,0,0,.62)}' +
+    '.okc-kart{background:#1c1c1f;color:#f2efe9;border:1px solid rgba(255,255,255,.14);' +
+    'border-radius:16px;padding:22px;font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;' +
+    'max-height:82vh;overflow:auto}' +
+    '.okc-kat{border-top:1px solid rgba(255,255,255,.12);padding:14px 0}' +
+    '.okc-kat-ust{display:flex;align-items:center;justify-content:space-between;gap:14px}' +
+    '.okc-kat h3{font-size:14px;font-weight:650}' +
+    '.okc-kat p{font-size:13px;color:#d4d0ca;margin-top:5px}' +
+    '.okc-sure{font-size:12px;color:#9d988f;margin-top:5px}' +
+    '.okc-sabit{font-size:12px;color:#9d988f;white-space:nowrap}' +
+    '.okc-sw{position:relative;display:inline-flex;align-items:center;cursor:pointer}' +
+    '.okc-sw input{position:absolute;opacity:0;width:44px;height:26px;margin:0;cursor:pointer}' +
+    '.okc-sw span{width:44px;height:26px;border-radius:13px;background:#3a3a40;' +
+    'border:1px solid rgba(255,255,255,.18);position:relative;transition:background .18s}' +
+    '.okc-sw span::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;' +
+    'border-radius:50%;background:#f2efe9;transition:transform .18s}' +
+    '.okc-sw input:checked+span{background:#bf4d24}' +
+    '.okc-sw input:checked+span::after{transform:translateX(18px)}' +
+    '.okc-sw input:focus-visible+span{outline:2px solid #e8794a;outline-offset:2px}' +
+    '@media (max-width:520px){.okc-btn{flex:1 1 100%}}' +
+    '@media (prefers-reduced-motion:reduce){.okc-btn,.okc-sw span,.okc-sw span::after{transition:none}}';
+
+  function bicimiEkle() {
+    if (document.getElementById('okc-bicim')) return;
+    var st = document.createElement('style');
+    st.id = 'okc-bicim';
+    st.textContent = BICIM;
+    document.head.appendChild(st);
+  }
+
+  var bant = null;
+  var dlg = null;
+
+  function bandiKapat() {
+    if (bant && bant.parentNode) bant.parentNode.removeChild(bant);
+    bant = null;
+  }
+
+  function karar(reklam) {
+    kararYaz(reklam);
+    bandiKapat();
+    if (dlg && dlg.open) dlg.close();
+    if (reklam) {
+      rizayiUygula(true);
+    } else {
+      reklamIzleriniSil();
+      /* Etiket bu oturumda yüklendiyse bellekten kaldırılamaz; temiz durum için
+         sayfa yenileniyor. Yüklenmediyse yenilemeye gerek yok. */
+      if (etiketYuklendi) location.reload();
+    }
+  }
+
+  function bandiGoster() {
+    bicimiEkle();
+    bant = document.createElement('div');
+    /* ⚠️ `role="dialog"` DEĞİL: bant modal değil, içeriği engellemiyor.
+       Rehber çerez duvarını (rıza vermeden içeriğe erişememe) yasaklıyor. */
+    bant.className = 'okc';
+    bant.setAttribute('role', 'region');
+    bant.setAttribute('aria-label', 'Çerez tercihleri');
+    /* ⚠️⚠️ METİN KISALTILDI AMA BEŞ ZORUNLU UNSUR KORUNDU (Çerez Rehberi, 1. katman
+       bandın asgari içeriği): (a) çerezler yoluyla kişisel veri işlendiği,
+       (b) zorunlu çerezlerin hizmet için kullanıldığı, (c) diğer çerezlerin amacı,
+       (d) bunların açık rızaya tabi olduğu, (e) tercihin sonradan değiştirilebileceği
+       ve aydınlatma metnine bağlantı. Daha fazla kısaltırsan bunlardan biri düşer. */
+    bant.innerHTML =
+      '<h2>' + CEREZ_SIMGE + 'Bu sitede çerez kullanılıyor</h2>' +
+      '<p>Çerezler yoluyla kişisel verileriniz işlenir. Zorunlu çerezler sitenin çalışması ' +
+      'için kullanılır; reklam ve pazarlama çerezleri ise yalnızca açık rızanızla ' +
+      'yerleştirilir ve verileri yurt dışına aktarılır. Tercihinizi sonradan ' +
+      'değiştirebilirsiniz. ' +
+      '<a href="' + METIN_YOLU + '">Çerez Aydınlatma Metni</a></p>' +
+      '<div class="okc-btns">' +
+      '<button type="button" class="okc-btn" data-okc="kabul">Hepsini Kabul Et</button>' +
+      '<button type="button" class="okc-btn" data-okc="ret">Hepsini Reddet</button>' +
+      '<button type="button" class="okc-btn" data-okc="ayar">Çerez Ayarlarını Yapılandır</button>' +
+      '</div>';
+    document.body.appendChild(bant);
+
+    bant.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-okc]') : null;
+      if (!t) return;
+      var a = t.getAttribute('data-okc');
+      if (a === 'kabul') karar(true);
+      else if (a === 'ret') karar(false);
+      else if (a === 'ayar') paneliAc();
+    });
+  }
+
+  function paneliAc() {
+    bicimiEkle();
+    var mevcut = kararOku();
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.className = 'okc-dlg';
+      dlg.setAttribute('aria-labelledby', 'okc-baslik');
+      dlg.innerHTML =
+        '<div class="okc-kart">' +
+        '<h2 id="okc-baslik" style="font-size:17px;font-weight:650">Çerez ayarları</h2>' +
+        '<p style="font-size:13px;color:#d4d0ca;margin-top:6px">' +
+        'Her amaç için ayrı ayrı tercih belirtebilirsiniz. Ayrıntılı liste ' +
+        '<a href="' + METIN_YOLU + '">Çerez Aydınlatma Metni</a> sayfasındadır.</p>' +
+
+        /* ⚠️ ZORUNLU KATEGORİDE TOGGLE YOK. Rehber EK-3'ün iyi örneğinde zorunlu
+           satırda anahtar hiç gösterilmiyor; kilitli açık anahtar da rıza
+           isteniyormuş izlenimi veriyor. Zorunlu çerez için rıza istemek
+           dürüstlük kuralına aykırı sayılıyor. */
+        '<div class="okc-kat"><div class="okc-kat-ust">' +
+        '<h3>Zorunlu çerezler</h3><span class="okc-sabit">Her zaman etkin</span></div>' +
+        '<p>Oturumun sürdürülmesi, güvenlik ve tema tercihi gibi sitenin çalışması için ' +
+        'gereken kayıtlar. Bu kayıtlar olmadan site düzgün çalışmaz, bu nedenle rızaya ' +
+        'tabi değildir.</p>' +
+        '<p class="okc-sure">Birinci taraf. Oturum süresince ya da 365 güne kadar.</p></div>' +
+
+        /* ⚠️ VARSAYILAN KAPALI. Önceden işaretli kutu Rehber EK-5'te açıkça kötü
+           örnek; kullanıcı hiçbir şey yapmadan kaydederse sonuç "kapalı" olmalı. */
+        '<div class="okc-kat"><div class="okc-kat-ust">' +
+        '<h3>Reklam ve pazarlama çerezleri</h3>' +
+        '<label class="okc-sw"><input type="checkbox" id="okc-reklam" ' +
+        'aria-label="Reklam ve pazarlama çerezleri"><span></span></label></div>' +
+        '<p>Google Ads dönüşüm ölçümü ve yeniden pazarlama. Hangi reklamın kayıtla ' +
+        'sonuçlandığını ölçmemizi sağlar. Sağlayıcı Google Ireland Limited ve Google LLC ' +
+        'olup veriler yurt dışına aktarılır.</p>' +
+        '<p class="okc-sure">Birinci ve üçüncü taraf. _gcl_au 90 gün, test_cookie oturum süresince.</p></div>' +
+
+        '<div class="okc-btns">' +
+        '<button type="button" class="okc-btn" data-okc="hepsi">Hepsine İzin Ver</button>' +
+        '<button type="button" class="okc-btn" data-okc="hicbiri">Hepsini Reddet</button>' +
+        '<button type="button" class="okc-btn" data-okc="kaydet">Ayarları Kaydet</button>' +
+        '</div></div>';
+      document.body.appendChild(dlg);
+
+      dlg.addEventListener('click', function (e) {
+        var t = e.target.closest ? e.target.closest('[data-okc]') : null;
+        if (!t) return;
+        var a = t.getAttribute('data-okc');
+        var kutu = dlg.querySelector('#okc-reklam');
+        if (a === 'hepsi') { kutu.checked = true; karar(true); }
+        else if (a === 'hicbiri') { kutu.checked = false; karar(false); }
+        else if (a === 'kaydet') karar(kutu.checked);
+      });
+    }
+    dlg.querySelector('#okc-reklam').checked = !!(mevcut && mevcut.reklam);
+    /* ⚠️ `showModal` odak hapsini, Esc ile kapanmayı ve arka planın inert olmasını
+       tarayıcıdan hazır getiriyor; elle focus trap yazmak hata kaynağı. Panel
+       modal olabilir çünkü bant zaten görünür ve içeriği engellemiyor. */
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+  }
+
+  /* ——— 4) DIŞ ARAYÜZ ———
+     ⚠️ Footer'daki "Çerez tercihleri" bağlantısı bunu çağırıyor. Rehber rızanın
+        her zaman ve kolayca geri alınabilmesini istiyor; kalıcı bir erişim noktası
+        olmadan rıza geçerli sayılmaz. Bağlantıyı kaldırma. */
+  window.okamiCerez = {
+    ac: paneliAc,
+    durum: kararOku
+  };
+
+  /* ——— 5) BAŞLANGIÇ ——— */
+  function basla() {
+    var k = kararOku();
+    if (k) rizayiUygula(k.reklam);
+    else bandiGoster();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', basla);
+  } else {
+    basla();
+  }
+})();

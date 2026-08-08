@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   AnimatePresence,
   motion,
   useMotionValueEvent,
+  useReducedMotion,
   useScroll,
 } from "motion/react";
 import { Button } from "@/components/ui/Button";
@@ -61,8 +62,75 @@ export function Nav() {
      ⚠️ Sabit `/` de olmazdı: ana sayfada logoya basınca tam sayfa yeniden
         yükleme yapar, yumuşak dönüş kaybolur. */
   const anaSayfada = usePathname() === "/";
+  const reduce = useReducedMotion();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const hamburgerRef = useRef<HTMLButtonElement>(null);
 
   useMotionValueEvent(scrollY, "change", (y) => setLifted(y > 12));
+
+  /* ——— TAM EKRAN MENÜNÜN DÖRT ŞARTI ———
+     Panel `fixed inset-0` ile sayfanın üstünü tamamen kapatıyor; bu dördü
+     olmadan görsel olarak modal ama davranış olarak DEĞİL, yani arkadaki
+     sayfa hâlâ kaydırılıyor ve klavye kullanıcısı panelin dışına Tab'lıyor.
+
+     ⚠️ Bunu `AnimatePresence`in içine taşıma: panel DOM'dan çıkarken de
+        temizlik çalışmalı, yoksa menü kapandıktan sonra sayfa kilitli kalır.
+     ⚠️ Kaydırma kilidi `overflow:hidden` ile — `position:fixed` tekniği
+        kaydırma konumunu sıfırlayıp menü kapanınca sayfayı başa atıyor,
+        27 ekranlık bir sayfada bu felaket.
+
+     ⚠️⚠️ KİLİT `documentElement`E KONUYOR, `body`YE DEĞİL — DENENDİ VE
+        BODY ÇALIŞMADI. Ölçüldü: menü açıkken `scrollTo(0,1200)` sayfayı
+        1200px kaydırıyordu. Sebep CSS yayılma kuralı: `body`nin overflow'u
+        görüntü alanına yalnız `html`inki `visible` ise yayılıyor; burada
+        `html{overflow-x:clip}` (yatay taşmayı kırpmak için, `globals.css`)
+        ve `clip` ≠ `visible`, yani yayılma hiç olmuyordu. Bu satırı
+        `body`ye geri taşırsan kilit sessizce ölür.
+     ⚠️ Satır içi stil silinerek geri alınıyor (boş dizeye set), sabit bir
+        değere set edilerek DEĞİL: `overflow-x:clip` stil sayfasından
+        geliyor ve sabit değer onu kalıcı olarak ezerdi. */
+  useEffect(() => {
+    if (!open) return;
+
+    const kok = document.documentElement;
+    const oncekiTasma = kok.style.overflow;
+    kok.style.overflow = "hidden";
+    /* Odağı panele al; ekran okuyucu "Menü" diyaloğunu duyursun. */
+    panelRef.current?.focus();
+
+    const tus = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      /* ——— ODAK TUZAĞI ——— */
+      const p = panelRef.current;
+      if (!p) return;
+      const odaklanabilir = p.querySelectorAll<HTMLElement>(
+        'a[href],button:not([disabled]),input,select,textarea,[tabindex]:not([tabindex="-1"])',
+      );
+      if (!odaklanabilir.length) return;
+      const ilk = odaklanabilir[0];
+      const son = odaklanabilir[odaklanabilir.length - 1];
+      if (e.shiftKey && document.activeElement === ilk) {
+        e.preventDefault();
+        son.focus();
+      } else if (!e.shiftKey && document.activeElement === son) {
+        e.preventDefault();
+        ilk.focus();
+      }
+    };
+
+    document.addEventListener("keydown", tus);
+    return () => {
+      document.removeEventListener("keydown", tus);
+      kok.style.overflow = oncekiTasma;
+      /* Odak menüyü AÇAN düğmeye dönmeli; yoksa klavye kullanıcısı sayfanın
+         başına düşüyor ve nerede kaldığını kaybediyor. */
+      hamburgerRef.current?.focus();
+    };
+  }, [open]);
 
   return (
     <header className="sticky top-0 z-50 pt-1.5">
@@ -203,53 +271,123 @@ export function Nav() {
               <span className="hidden sm:inline">Hesap oluştur</span>
             </Button>
 
+            {/* ⚠️ İKON ARTIK HEP `Menu`: panel açıkken bu düğme zaten tam ekran
+                panelin ALTINDA kalıyor (panel `z-[60]`, başlık `z-50`), yani
+                "kapat" ikonunu kimse görmüyordu. Kapatma panelin kendi × 'i. */}
             <motion.button
+              ref={hamburgerRef}
               type="button"
-              whileTap={{ scale: 0.94 }}
+              whileTap={reduce ? undefined : { scale: 0.94 }}
               transition={snap}
-              onClick={() => setOpen((v) => !v)}
+              onClick={() => setOpen(true)}
               aria-expanded={open}
               aria-controls="mobil-menu"
-              aria-label={open ? "Menüyü kapat" : "Menüyü aç"}
+              aria-label="Menüyü aç"
               className="grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-t1 md:hidden"
             >
-              {open ? <Close /> : <Menu />}
+              <Menu />
             </motion.button>
           </div>
         </div>
       </motion.div>
 
+      {/* ——— MOBİL MENÜ: TAM EKRAN ———
+          ⚠️⚠️ ESKİDEN NAVBAR ALTINDA AÇILAN KÜÇÜK HAPTI (08-09'da değişti,
+             kullanıcı isteği + Retool referansı). Hapın sorunu şuydu: menü
+             sayfanın üstüne düşen 250px'lik bir kutuydu, arkasındaki içerik
+             okunmaya devam ediyordu ve bağlantılar küçük kalıyordu. Tam ekran
+             panel bağlamı tamamen değiştiriyor — "menüdeyim" hissi net.
+          ⚠️ GERİ DÖNME. Küçük hap düzenine dönersen aşağıdaki dört şeyi de
+             kaybedersin: kaydırma kilidi, Escape, odak tuzağı, odağın
+             hamburger'a geri dönmesi.
+
+          ⚠️ `z-[60]`: yapışkan başlık `z-50`. Panel onun ÜSTÜNDE olmalı,
+             yoksa kapatma düğmesi çubuğun altında kalıyor.
+          ⚠️ `h-[100dvh]`, `100vh` DEĞİL: mobil tarayıcılarda adres çubuğu
+             gizlenip açıldıkça `vh` sabit kalıyor ve alttaki CTA şeridi
+             ekranın dışına taşıyor. `dvh` görünür alanı takip ediyor.
+          ⚠️ Bağlantılar `LINKS`ten geliyor — üst çubukla tek kaynak. */}
       <AnimatePresence>
         {open && (
           <motion.div
             id="mobil-menu"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menü"
+            ref={panelRef}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
             transition={ease}
-            className="mx-auto mt-1.5 w-[calc(100%-var(--gutter)*2)] overflow-hidden rounded-[22px] border border-line-2 bg-raise/95 backdrop-blur-xl md:hidden"
+            className="fixed inset-0 z-[60] flex h-[100dvh] flex-col bg-bg md:hidden"
           >
-            <nav className="flex flex-col gap-1 p-3" aria-label="Mobil menü">
-              {[...LINKS, { label: "Giriş yap", href: "/login" }].map((l) => (
-                <a
+            {/* Üst şerit: marka solda, kapat sağda — üst çubuğun aynası. */}
+            <div className="flex items-center justify-between px-[var(--gutter)] pt-4">
+              <span className="flex items-center gap-2">
+                <Image
+                  src="/img/logo-okami-mark-moon.svg"
+                  alt=""
+                  width={134}
+                  height={134}
+                  className="size-[30px]"
+                />
+                <span className="font-head text-[15px] font-semibold tracking-[-0.025em] text-t1">
+                  Okami
+                </span>
+              </span>
+              <motion.button
+                type="button"
+                whileTap={reduce ? undefined : { scale: 0.94 }}
+                transition={snap}
+                onClick={() => setOpen(false)}
+                aria-label="Menüyü kapat"
+                className="grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-t1"
+              >
+                <Close />
+              </motion.button>
+            </div>
+
+            {/* ⚠️ `overflow-y-auto` + `min-h-0`: kısa ekranda (yatay çevrilmiş
+                telefon) bağlantılar CTA şeridinin altına kaçmasın, kendi
+                içinde kaysın. `min-h-0` olmadan flex çocuğu küçülmüyor. */}
+            <nav
+              aria-label="Mobil menü"
+              className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-[var(--gutter)] pt-8 pb-6"
+            >
+              {[...LINKS, { label: "Giriş yap", href: "/login" }].map((l, i) => (
+                <motion.a
                   key={l.href}
                   href={l.href}
                   onClick={() => setOpen(false)}
-                  className="rounded-xl px-3 py-3.5 text-lead text-t1 transition-colors duration-200 hover:bg-raise"
+                  initial={reduce ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={reduce ? undefined : { ...ease, delay: 0.04 + i * 0.045 }}
+                  className="text-h3 font-head flex min-h-14 items-center tracking-[-0.02em] text-t1 transition-colors duration-200 hover:text-ac"
                 >
                   {l.label}
-                </a>
+                </motion.a>
               ))}
-              {/* ⚠️ Masaüstü butonunun kopyası — etiket ve hedef aynı kalmalı. */}
+            </nav>
+
+            {/* ——— ALT CTA ŞERİDİ ———
+                ⚠️ Panelin DİBİNE sabit: Retool referansındaki gibi, birincil
+                   eylem başparmağın durduğu yerde.
+                ⚠️ `pb-[max(...)]`: çentikli telefonlarda ana sayfa çubuğu
+                   butonun üstüne biniyordu; `safe-area-inset-bottom` payı
+                   olmadan buton fiilen tıklanamıyor.
+                ⚠️ Etiket TAM: "Hesap oluştur". Üst çubuktaki "Başla"
+                   kısaltması yalnız yer darlığı yüzündendi, burada satır tam
+                   genişlikte — kısaltma. */}
+            <div className="border-line-2 border-t px-[var(--gutter)] pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <Button
                 href="/register"
                 arrow
-                className="mt-2 w-full"
+                className="w-full"
                 onClick={() => setOpen(false)}
               >
                 Hesap oluştur
               </Button>
-            </nav>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

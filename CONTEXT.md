@@ -724,6 +724,18 @@ Kullanıcının arkadaşı siteye GEO'yu bilmeyen biri gibi bakıp "en alta kada
 
 **⚠️ BU TURDA ÜÇ YANLIŞ ALARM ELENDİ** (hepsi "ölç, tahmin etme" kuralının karşılığı): (1) `scrollWidth` 24px yatay taşma diyordu — `html{overflow-x:clip}` yüzünden **yalan**, gerçekten kaydırılmıyor (taşan öğeler bilinçli `w-screen` hero fonu ve `overflow-x:auto` içindeki tablo); (2) 320px'te marka 10px kırpık görünüyordu — çerez bandı açıkken ölçülmüştü, kapalıyken **0px**; (3) reduce-motion'da sayfanın kısalmadığını görüp "ölü kaydırma" sandım — Odak bölümü boyunca **7/7 ekran farklı içerik**, akış bozulmuyor.
 
+**★ 2026-08-09 — MOBİL MENÜ TAM EKRAN + MASKOT MOBİLDE (kullanıcı isteği, Retool referansı).**
+**Menü:** navbar altında açılan küçük hap → `fixed inset-0` tam ekran panel (`Nav.tsx`). Üstte marka + ×, ortada büyük tipografik bağlantılar, dipte CTA şeridi.
+**⚠️⚠️ DÖRT DAVRANIŞ ŞARTI — küçük hap düzenine dönersen dördü de kaybolur:** kaydırma kilidi · Escape · odak tuzağı · odağın hamburger'a geri dönmesi. Panel görsel olarak modal olduğu için davranışının da modal olması gerekiyor.
+**⚠️⚠️ KAYDIRMA KİLİDİ `documentElement`E KONUYOR, `body`YE DEĞİL — DENENDİ, BODY ÇALIŞMADI.** Ölçüldü: `body`ye konunca menü açıkken sayfa hâlâ kayıyordu. Sebep CSS yayılma kuralı: `body`nin overflow'u görüntü alanına yalnız `html`inki `visible` ise yayılıyor; burada `html{overflow-x:clip}` var ve `clip` ≠ `visible`. **Bu satırı `body`ye taşırsan kilit sessizce ölür.**
+**⚠️ `overflow:hidden` PROGRAMATİK KAYDIRMAYI ENGELLEMEZ** — kilidi `scrollTo()` ile test etmek yanlış sonuç verir (bir tur boşa gitti). Gerçek tekerlek/dokunma jestiyle ölç.
+**⚠️ `h-[100dvh]`, `100vh` DEĞİL:** mobil adres çubuğu açılıp kapandıkça `vh` sabit kalıyor ve alttaki CTA ekran dışına taşıyor. Alt dolgu `env(safe-area-inset-bottom)` ile — çentikli telefonda ana sayfa çubuğu butonun üstüne biniyordu.
+**⚠️ `z-[60]`:** yapışkan başlık `z-50`; panel onun üstünde olmalı. Hamburger ikonu artık hep `Menu` — panel açıkken düğme zaten panelin altında kalıyor, "kapat" ikonunu kimse görmüyordu.
+**Doğrulandı (390px):** panel 390×844 tam ekran ✓ · `role=dialog`/`aria-modal` ✓ · bağlantı dokunma hedefleri 56px ✓ · tekerlek jesti arka sayfayı kaydırmıyor ✓ · Escape kapatıyor, `html` overflow'u `clip visible`a geri dönüyor, odak hamburger'a dönüyor ✓.
+
+**Maskot:** `Footer.tsx`teki işaret eden kurt `hidden sm:flex` idi, artık mobilde de var (`flex justify-center sm:justify-end`). **⚠️ ESKİ GEREKÇE HÂLÂ DOĞRU, KULLANICI BİLEREK KABUL ETTİ:** mobilde dev OKAMI markası kurdun ~1000px yukarısında kalıyor (ölçüldü), yani "yukarıyı işaret etme" şakası masaüstündeki gibi denk gelmiyor ve footer uzuyor (mobilde 2025px). Kullanıcı maskotun mobilde de görünmesini istedi.
+**⚠️ Klibin zemini `panel` (#232327) için kalibre — başka yüzeye taşırsan kutu görünür hâle gelir.**
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.

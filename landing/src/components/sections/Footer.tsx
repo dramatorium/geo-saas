@@ -266,7 +266,7 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
                  kolonlar alt alta diziliyor, kartta bu boşluk hiç oluşmuyor —
                  kurt eklenirse footer'ı 280px daha uzatmaktan başka bir şey
                  yapmıyor. */}
-          <div className="mt-auto hidden justify-end pt-10 sm:flex">
+          <div className="mt-auto flex justify-center pt-10 sm:justify-end">
             <KurtIsaret />
           </div>
 
