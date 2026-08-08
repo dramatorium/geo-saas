@@ -97,3 +97,8 @@ landing/tsconfig.tsbuildinfo
 # Cutover adımında kopyalanır: cp public/img/panel-demo.* landing/public/img/
 landing/public/img/panel-demo.mp4
 landing/public/img/panel-demo.webm
+
+# macOS Finder kopyaları ("dosya 2.uzantı"). 08-09'da `git add -A` bunlardan
+# 68 tanesini repoya soktu ve CI'daki `git ls-files | xargs -n1 node --check`
+# adımını kırdı: boşluklu ad xargs tarafından iki ayrı yola bölünüyor.
+* 2.*
