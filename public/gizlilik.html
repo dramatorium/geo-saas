@@ -1,14 +1,20 @@
 <!doctype html>
 <html lang="tr">
 <head>
-  <!-- Google etiketi (Google Ads · AW-18344712328) — <head> başında, sayfa başına TEK kez.
-       Başlatma bloğu /gtag-init.js'te: CSP script-src 'self' inline script'i blokluyor. -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18344712328"></script>
-  <script src="/gtag-init.js"></script>
+  <!-- ——— ÇEREZ RIZA KAPISI ———
+       ⚠️⚠️ GOOGLE ADS ETİKETİ ARTIK BURADAN YÜKLENMİYOR. Eskiden gtag/js +
+          /gtag-init.js doğrudan buradaydı ve rıza olmadan çalışıyordu (ölçüldü:
+          _gcl_au 90 gün + doubleclick test_cookie + yeniden pazarlama çağrıları).
+          Etiketi artık /cerez.js yüklüyor ve YALNIZCA açık rıza sonrası.
+          `gtag-init.js` bu yüzden silindi.
+       ⚠️⚠️ ASYNC DEĞİL ve <head>'in BAŞINDA: rıza kapısı sayfadaki ilk script
+          olmalı, yoksa `consent default` sırası bozulur ve bant flash eder.
+       ⚠️ Gerekçeler public/cerez.js dosyasının başında. -->
+  <script src="/cerez.js"></script>
 
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Gizlilik Politikası — Okami</title>
+<title>Gizlilik Politikası · Okami</title>
 <meta name="description" content="Okami hangi verileri neden topluyor, nasıl koruyor ve kimlerle paylaşıyor? Kısa ve açık gizlilik politikası." />
 <link rel="canonical" href="https://www.okamihub.com/gizlilik.html" />
 <meta name="robots" content="index, follow" />
@@ -17,7 +23,7 @@
 <meta property="og:site_name" content="Okami" />
 <meta property="og:locale" content="tr_TR" />
 <meta property="og:url" content="https://www.okamihub.com/gizlilik.html" />
-<meta property="og:title" content="Gizlilik Politikası — Okami" />
+<meta property="og:title" content="Gizlilik Politikası · Okami" />
 <meta property="og:description" content="Hangi verileri neden topluyoruz, nasıl koruyoruz. İlkemiz ürünle aynı: gerekmeyeni toplamayız." />
 <meta property="og:image" content="https://www.okamihub.com/img/og-cover.png" />
 <meta name="twitter:card" content="summary_large_image" />
@@ -54,7 +60,7 @@
 <div class="wrap">
   <a class="brand" href="/"><img class="mk" src="/favicon.svg" alt="" width="28" height="28">Okami</a>
   <h1>Gizlilik Politikası</h1>
-  <p class="upd">Son güncelleme: 2 Temmuz 2026</p>
+  <p class="upd">Son güncelleme: 7 Ağustos 2026</p>
 
   <p>Okami ("biz"), işletmenizin yapay zeka motorlarındaki görünürlüğünü ölçen ve iyileştiren bir hizmettir. Bu politika, hangi verileri neden topladığımızı ve nasıl koruduğumuzu açıklar. İlkemiz ürünle aynıdır: <b>ölçemediğimizi söylemeyiz, gerekmeyeni toplamayız.</b></p>
 
@@ -66,7 +72,10 @@
   </ul>
 
   <h2>Ne için kullanıyoruz?</h2>
-  <p>Verilerinizi yalnızca hizmeti sunmak (görünürlük ölçümü, raporlar, optimizasyon önerileri), hesabınızı güvende tutmak ve sizinle hizmete dair iletişim kurmak için kullanırız. Verileriniz üçüncü taraflara satılmaz, reklam amacıyla paylaşılmaz.</p>
+  <!-- ⚠️⚠️ 2026-08-07 denetimi: "reklam amacıyla paylaşılmaz" YANLIŞTI — Google Ads dönüşüm
+       ölçüm etiketi ziyaretçi verisini Google ile paylaşıyor. Ayrım netleştirildi. -->
+  <p>Verilerinizi yalnızca hizmeti sunmak (görünürlük ölçümü, raporlar, optimizasyon önerileri), hesabınızı güvende tutmak ve sizinle hizmete dair iletişim kurmak için kullanırız. <b>Verileriniz üçüncü taraflara satılmaz</b> ve hesap verileriniz reklam amacıyla kullanılmaz.</p>
+  <p>Bunun dışında, sitemizde reklam performansımızı ölçmek amacıyla Google Ads dönüşüm ölçüm etiketi kullanılmaktadır ve bu etiket site ziyaretine ilişkin verileri Google ile paylaşır. <b>Bu yalnızca açık rızanızla olur:</b> rıza vermezseniz etiket hiç yüklenmez. Kullanılan çerezlerin tam listesi ve tercih paneli <a href="/cerezler">Çerez Aydınlatma Metnindedir</a>.</p>
 
   <h2>Nasıl koruyoruz?</h2>
   <ul>
@@ -77,7 +86,13 @@
   </ul>
 
   <h2>Üçüncü taraflar</h2>
-  <p>Hizmetin çalışması için barındırma, e-posta ve ödeme sağlayıcıları kullanıyoruz. Görünürlük ölçümünde yapay zeka motorlarına gönderilen sorgular marka ve sektör bazlıdır; kişisel verileriniz bu sorgulara dahil edilmez.</p>
+  <!-- ⚠️⚠️ 2026-08-07 denetimi: YENİDEN YAZILDI. Eski hâli sağlayıcıları adlandırmıyor, verinin
+       NEREDE durduğunu söylemiyor, "yurt dışı" demiyordu. AI cümlesi de daraltıldı: ölçüm
+       sorguları için doğru ama içerik analizinde sitenin ham metni gidiyor.
+       ⚠️ Ayrıntılı liste public/kvkk.html madde 5'te; ikisi ayrışmamalı. -->
+  <p>Verileriniz (veritabanı, önbellek ve yedekler) <b>Hostinger</b> altyapısında <b>Almanya, Frankfurt</b> veri merkezinde barındırılmaktadır. E-posta gönderimi de aynı sağlayıcı üzerinden yapılır. Ödeme altyapısı <b>iyzico</b>'dur (Türkiye).</p>
+  <p>Görünürlük ölçümü ve içerik analizi için yapay zekâ ile arama veri sağlayıcılarını kullanıyoruz: <b>OpenAI, Google (Gemini, Search Console, Haritalar), Anthropic, Perplexity, xAI</b> ve <b>SerpApi</b>. Motorlara gönderilen ölçüm sorguları marka ve sektör bazlıdır; bu sorgulara kimlik ve iletişim bilgileriniz eklenmez. Buna karşılık içerik analizinde sitenizin kamuya açık metni sağlayıcılara iletilir ve bu metin kişisel veri içerebilir.</p>
+  <p>Bu sağlayıcıların büyük kısmı yurt dışında yerleşiktir; dolayısıyla verileriniz <b>yurt dışına aktarılmaktadır</b>. Alıcı grupları ve aktarım amaçlarının tam listesi <a href="/kvkk.html">KVKK aydınlatma metninin 5. maddesindedir</a>.</p>
 
   <h2>Kontrol sizde</h2>
   <p>E-posta bildirim tercihlerinizi panelden yönetebilir, hesabınızı ve bağlı tüm verileri istediğiniz an kendiniz silebilirsiniz. KVKK kapsamındaki haklarınız için <a href="/kvkk.html">aydınlatma metnine</a> bakın veya <a href="mailto:info@okamihub.com">info@okamihub.com</a>'a yazın.</p>
