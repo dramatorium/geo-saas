@@ -33,12 +33,43 @@ ssh "$VPS" "API='$API' DIR='$DIR' bash -s" <<'REMOTE'
 set -uo pipefail
 cd "$DIR"
 
+# ⚠️⚠️ 08-08 CUTOVER: `landing` (Next) DA BURADA. Ön kapı artık o; build
+#    edilmezse Caddy ayakta olmayan bir servise proxy'ler ve SİTE KOMPLE
+#    502 verir. Express sağlıklı olduğu için eski sağlık kontrolü bunu
+#    göremezdi — aşağıdaki iki kapılı kontrol tam bu yüzden var.
+# ⚠️ SIRA ÖNEMLİ: önce api, sonra landing. Next açılışta Express'e rewrite
+#    yapabildiğini varsayıyor; ters sırada ilk saniyelerde 502 üretiyor.
 restart_app() {
   docker compose build api || return 1
-  docker compose stop worker api || true
-  docker compose rm -f worker api || true
+  docker compose build landing || return 1
+  docker compose stop worker landing api || true
+  docker compose rm -f worker landing api || true
   docker compose up -d --no-deps api || return 1
+  docker compose up -d --no-deps landing || return 1
   docker compose up -d --no-deps worker
+}
+
+# ⚠️⚠️ İKİ KAPILI SAĞLIK KONTROLÜ — TEK KAPIYA GERİ DÖNME.
+#    Cutover'dan önce burada yalnız `$API/api/health` vardı ve o adres
+#    Caddy'de DOĞRUDAN Express'e gidiyor. Yani Next çökse, Caddy rotaları
+#    bozulsa, ana sayfa 502 verse bile bu kontrol YEŞİL kalırdı: deploy
+#    "başarılı" der, otomatik rollback HİÇ ÇALIŞMAZDI ve sitenin çöktüğünü
+#    ancak bir insan fark ederdi.
+#    Artık üç şey birden isteniyor:
+#      1. /api/health  → Express ayakta (panel, API, WP eklentisi)
+#      2. /            → ön kapı 200 (Caddy → landing zinciri sağlam)
+#      3. /sss         → yalnız Next'in üretebildiği bir sayfa; Express'e
+#                        düşülseydi 404 gelirdi, yani rotanın DOĞRU tarafa
+#                        gittiğini kanıtlıyor
+#    ⚠️ 3. adımı silme: 1 ve 2 geçip 3'ün kaldığı gerçek bir senaryo var —
+#       Caddy her şeyi Express'e verirse ana sayfa yine 200 döner (eski
+#       landing), sadece yeni sayfaların hiçbiri olmaz. Sessiz cutover
+#       başarısızlığı tam olarak böyle görünür.
+saglik_ok() {
+  curl -sf -m 8 "$API/api/health" >/dev/null 2>&1 || return 1
+  curl -sf -m 10 "$API/" >/dev/null 2>&1 || return 1
+  curl -sf -m 10 "$API/sss" >/dev/null 2>&1 || return 1
+  return 0
 }
 
 echo "  · mevcut sürüm yedekleniyor (rollback için)..."
@@ -61,15 +92,17 @@ fi
 echo "  · yeni kod açılıyor (.env + Caddyfile korunuyor)..."
 tar --exclude='.env' --exclude='Caddyfile' -xzf incoming.tar.gz && rm -f incoming.tar.gz
 
-echo "  · build + restart (api + worker)..."
+echo "  · build + restart (api + landing + worker)..."
 restart_ok=0
 if restart_app; then restart_ok=1; fi
 
-echo "  · sağlık kontrolü (en fazla ~90sn)..."
+# ⚠️ Süre 90 → 150sn'ye çıkarıldı: artık iki konteyner birden ayağa kalkıyor
+#    ve Next'in ilk isteği (soğuk başlangıç) birkaç saniye sürebiliyor.
+echo "  · sağlık kontrolü — api + ön kapı + /sss (en fazla ~150sn)..."
 ok=0
-for i in $(seq 1 18); do
+for i in $(seq 1 30); do
   sleep 5
-  if [ "$restart_ok" = "1" ] && curl -sf -m 8 "$API/api/health" >/dev/null 2>&1; then ok=1; break; fi
+  if [ "$restart_ok" = "1" ] && saglik_ok; then ok=1; break; fi
 done
 
 if [ "$ok" = "1" ]; then
@@ -88,7 +121,7 @@ echo "  ❌ SAĞLIK BAŞARISIZ — OTOMATİK GERİ ALINIYOR (rollback)..."
 rsync -a --delete --exclude='.env' --exclude='Caddyfile' "$DIR/../geo-saas-prev/" ./
 restart_app || true
 rok=0
-for i in $(seq 1 12); do sleep 5; if curl -sf -m 8 "$API/api/health" >/dev/null 2>&1; then rok=1; break; fi; done
+for i in $(seq 1 20); do sleep 5; if saglik_ok; then rok=1; break; fi; done
 if [ "$rok" = "1" ]; then
   echo "  ↩️  Önceki sürüme DÖNÜLDÜ ve sağlıklı. Yeni kodda sorun var."
 else

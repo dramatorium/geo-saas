@@ -1,0 +1,8 @@
+# ⚠️ Build bağlamını küçük tutar. `.next` ve `node_modules` kopyalanırsa
+#    imaj yüzlerce MB şişer ve build yavaşlar (üstelik Dockerfile ikisini de
+#    kendisi üretiyor, kopyalananlar KULLANILMIYOR).
+node_modules
+.next
+.git
+.env*
+npm-debug.log*

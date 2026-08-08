@@ -40,7 +40,25 @@ fi
 echo "→ [3/4] yeni kod senkronlanıyor (.env + Caddyfile korunuyor)..."
 rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$SRC"/ "$DIR"/
 
-echo "→ [4/4] build (YALNIZ api image) + restart (api + worker)..."
+# ⚠️⚠️ SAĞLIK KONTROLÜ ÜÇ NOKTALI — TEK NOKTAYA GERİ DÖNME (08-08 cutover).
+#    Önceden yalnız `$API/api/health` bakılıyordu ve o adres Caddy'de
+#    DOĞRUDAN Express'e gidiyor. Ön kapı Next'e devredildikten sonra bu tek
+#    kontrol Next çökse, Caddy rotası bozulsa, ana sayfa 502 verse bile
+#    YEŞİL kalırdı: CI "deploy başarılı" der, otomatik rollback hiç çalışmaz.
+#      1. /api/health → Express ayakta (panel, API, WP eklentisi)
+#      2. /           → ön kapı 200 (Caddy → landing zinciri sağlam)
+#      3. /sss        → yalnız Next'in üretebildiği sayfa. Caddy her şeyi
+#                       Express'e verse ana sayfa YİNE 200 dönerdi (eski
+#                       landing) — sessiz cutover başarısızlığı tam olarak
+#                       böyle görünüyor. Bu adım onu yakalıyor.
+saglik_ok() {
+  curl -sf -m 8 "$API/api/health" >/dev/null 2>&1 || return 1
+  curl -sf -m 10 "$API/" >/dev/null 2>&1 || return 1
+  curl -sf -m 10 "$API/sss" >/dev/null 2>&1 || return 1
+  return 0
+}
+
+echo "→ [4/4] build (api + landing image) + restart (api + landing + worker)..."
 # SADECE api image build edilir (worker aynı `geosaas-app:latest` image'ı paylaşır).
 # Eskiden `up -d --build api worker` kullanılıyordu; `--build` başlatılacak TÜM
 # servisleri (worker→depends_on semantic dahil) yeniden derliyordu → her deploy'da
@@ -48,13 +66,20 @@ echo "→ [4/4] build (YALNIZ api image) + restart (api + worker)..."
 # semantic/render NADİREN değişir; güncellemek için manuel:
 #   docker compose up -d --build semantic   /   ... render
 docker compose build api
-docker compose up -d api worker || true
+# ⚠️⚠️ `landing` (Next) BUILD EDİLMEZSE SİTE KOMPLE 502. Caddy ön kapıyı
+#    `landing:3100`e veriyor; servis ayakta değilse hiçbir sayfa açılmaz.
+#    `semantic`/`render` gibi nadiren değişenlerin aksine landing HER
+#    deploy'da yeniden derlenmeli — landing kodu tam da sık değişen kısım.
+docker compose build landing
+docker compose up -d api landing worker || true
 
-echo "  · sağlık kontrolü (en fazla ~90sn)..."
+# ⚠️ 90 → 150sn: artık iki konteyner ayağa kalkıyor, Next'in soğuk başlangıcı
+#    birkaç saniye alıyor.
+echo "  · sağlık kontrolü — api + ön kapı + /sss (en fazla ~150sn)..."
 ok=0
-for i in $(seq 1 18); do
+for i in $(seq 1 30); do
   sleep 5
-  if curl -sf -m 8 "$API/api/health" >/dev/null 2>&1; then ok=1; break; fi
+  if saglik_ok; then ok=1; break; fi
 done
 
 if [ "$ok" = "1" ]; then
@@ -72,9 +97,9 @@ fi
 
 echo "  ❌ SAĞLIK BAŞARISIZ — OTOMATİK GERİ ALINIYOR (rollback)..."
 rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$PREV"/ "$DIR"/
-docker compose up -d --build api worker || true
+docker compose up -d --build api landing worker || true
 rok=0
-for i in $(seq 1 12); do sleep 5; if curl -sf -m 8 "$API/api/health" >/dev/null 2>&1; then rok=1; break; fi; done
+for i in $(seq 1 20); do sleep 5; if saglik_ok; then rok=1; break; fi; done
 if [ "$rok" = "1" ]; then
   echo "  ↩️  Önceki sürüme DÖNÜLDÜ ve sağlıklı."
 else

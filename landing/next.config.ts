@@ -35,7 +35,14 @@ const EXPRESS_YOLLARI = [
   "/billing/:path*",
   "/tenant/:path*",
   "/profil",
-  "/rehber",
+  /* ⚠️ `/rehber` VE `/sozlesme` BU LİSTEDEN ÇIKARILDI (08-08 cutover).
+     İkisinin de Express'te bir karşılığı VAR (`app.js` → `renderGuide()` /
+     `renderTerms()`) ama ikisi de kullanıcı isteğiyle Next'te yeniden
+     yazıldı; listede kalsalardı yeni sayfalar hiç görünmezdi.
+     ⚠️ BİLİNÇLİ KAYIP: panelden `/rehber`e giden kullanıcı artık panel
+        kabuğunu ve "Panele dön" bağlantısını değil, landing nav/footer'ını
+        görüyor. Eski davranış isteniyorsa Express sürümü DURUYOR, tek
+        yapılacak bu iki yolu listeye geri koymak. */
   "/davet",
   /* ⚠️ `/sozlesme` BURADAYDI VE ATLANMIŞTI — `server.js`'teki rota dizisinde
      var ama listeye aktarılırken gözden kaçtı; footer'daki "Kullanım Şartları"
@@ -84,10 +91,47 @@ const EXPRESS_YOLLARI = [
   "/landing-theme.js",
   "/anim-gate.js",
   "/favicon.svg",
+
+  /* ——— 08-08 CUTOVER'DA EKLENENLER ———
+     ⚠️⚠️ BUNLAR OLMADAN GEÇİŞ SESSİZCE KIRIYORDU. Cutover'dan önce ön kapıya
+        gelen HER istek Express'e gidiyordu, o yüzden bu adreslerin listede
+        olmamasının bir bedeli yoktu. Ön kapı Next'e döndüğü an listede
+        olmayan her şey Next'in 404'üne düşüyor — ve bunların Next karşılığı
+        YOK. Ölçüldü, hepsi Express'te 200 veriyor.
+     ⚠️ `/robots.txt` EN KRİTİĞİ: Next'te `robots.ts` yok. 404 verirse
+        tarayıcılara yazdığımız AI motoru kuralları (ve panel/API yüzeylerini
+        kapatan Disallow'lar) tamamen kaybolur.
+     ⚠️ `/llms.txt` + `/llms-full.txt`: GEO konumlandırmamızın kendi sitede
+        uygulanmış hâli. Müşteriye "bunu koy" derken bizde 404 vermesi olmaz.
+     ⚠️ `/.well-known/*` altındaki iki dosyayı `server.js` AÇIKÇA tanımlıyor;
+        dizin adı nokta ile başladığı için statik listeden de kaçıyor. */
+  "/robots.txt",
+  "/llms.txt",
+  "/llms-full.txt",
+  "/.well-known/:path*",
+  "/openapi.json",
+  "/site.webmanifest",
+  "/logo.svg",
+  "/fonts/:path*",
+  "/badge/:path*",
+  "/downloads/:path*",
+  "/mcp",
+  /* ⚠️ `/sitemap.xml` BİLEREK LİSTEDE YOK — Next'in `sitemap.ts`i üretiyor
+     (11 URL) ve Express'in elle yazılmış 4 URL'lik `public/sitemap.xml`i
+     cutover'da SİLİNDİ. Buraya eklersen eski dosya geri kazanır. */
 ];
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+
+  /* ⚠️⚠️ `standalone` ÜRETİM İÇİN ŞART. Next'in varsayılan çıktısı çalışmak
+     için `node_modules`ın tamamına ihtiyaç duyuyor; standalone ise yalnız
+     gerçekten kullanılan bağımlılıkları izleyip tek başına çalışan bir
+     sunucu üretiyor (`.next/standalone/server.js`). Docker imajı bu sayede
+     ~1 GB yerine ~200 MB.
+     ⚠️ Kaldırırsan `landing/Dockerfile` DERLENİR AMA ÇALIŞMAZ: runner
+        aşaması yalnız `.next/standalone`ı kopyalıyor. */
+  output: "standalone",
   // Depoda birden fazla lockfile var (kök + landing/); kökü açıkça sabitliyoruz.
   turbopack: { root: path.join(__dirname) },
   images: { formats: ["image/webp"] },

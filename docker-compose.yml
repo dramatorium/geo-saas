@@ -34,6 +34,32 @@ services:
       - default
       - rendernet
 
+  # ——— Next landing (08-08 cutover) ———
+  # ⚠️⚠️ ÖN KAPI ARTIK BU. Caddy `www.okamihub.com`u buraya veriyor; Express'in
+  #    sahiplendiği yollar (API, panel, /r/*) Caddy'de doğrudan `api`ye
+  #    ayrılıyor. Ayrıca `landing/next.config.ts`in `afterFiles` rewrite'ları
+  #    ikinci bir ağ: Caddy'de gözden kaçan bir Express yolu buraya düşse bile
+  #    Next onu `api:3000`e iletiyor (bir hop maliyetiyle, ama 404 vermeden).
+  # ⚠️ DIŞARI PORT AÇMIYOR. Yalnız Caddy erişiyor; `ports:` eklersen 3100
+  #    doğrudan internete açılır ve HTTPS'i baypas eden ikinci bir kapı olur.
+  # ⚠️ `EXPRESS_ORIGIN` ŞART: varsayılanı `http://localhost:3000` ve konteyner
+  #    içinde localhost KENDİSİ demek — rewrite'lar kendine döner, sonsuz
+  #    döngü ve 502. Compose ağında Express'in adı `api`.
+  landing:
+    build:
+      context: ./landing
+    image: geosaas-landing:latest
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      EXPRESS_ORIGIN: http://api:3000
+      NODE_ENV: production
+    depends_on:
+      - api
+    networks:
+      - default
+
   # BullMQ worker + haftalık cron (services/queue/worker.js).
   worker:
     image: geosaas-app:latest

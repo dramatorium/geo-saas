@@ -1,6 +1,5 @@
 # Okami — HTTPS/reverse proxy.
 # Caddy Let's Encrypt ile sertifikayı OTOMATİK alır — DNS bu sunucuyu göstermeli.
-# Tek app (api:3000) hem landing'i, hem paneli (/app.html), hem JSON API'yi, hem edge endpoint'leri sunar.
 #
 # 2026-07-29 domain geçişi TAMAMLANDI: api.ogrehub.com -> www.okamihub.com.
 #   www.okamihub.com  = ASIL adres (tek uygulama host'u)
@@ -10,14 +9,77 @@
 #    düşürülmüştü). Sonuç: o host'a gelen istekler artık TLS'te düşer. Bilerek
 #    kabul edilen kayıp: e-postayla gönderilmiş /r/<token> rapor linkleri kırıldı.
 #    Tek müşteri kurulumu (Lagant Yapı, WP eklentisi) yeni adrese geçmişti.
+#
+# ⚠️⚠️ BU DOSYA DEPLOY İLE GİTMİYOR. `deploy.sh` arşivi açarken Caddyfile'ı
+#    `--exclude` ile dışarıda bırakıyor (`.env` gibi). Yani buradaki değişiklik
+#    canlıya KENDİLİĞİNDEN uygulanmaz; sunucuya elle kopyalanıp
+#    `docker compose exec caddy caddy reload` gerekiyor. Depodaki kopya
+#    canlıyla aynı kalsın diye tutuluyor — ikisi ayrışırsa bir sonraki kişi
+#    yanlış dosyaya bakar.
 
 {
 	email kadirhanaydin15@gmail.com
 }
 
+# ═══════════════════════════════════════════════════════════════════════
+#  2026-08-08 CUTOVER — ÖN KAPI ARTIK NEXT
+# ═══════════════════════════════════════════════════════════════════════
+# Öncesinde tek satırdı: her istek `api:3000`e (Express) gidiyordu. Artık iki
+# uygulama var ve trafik ikiye ayrılıyor.
+#
+# ⚠️⚠️ TASARIM KARARI — LİSTE NEDEN KISA:
+#    Express'in sahiplendiği yolların TAM listesi `landing/next.config.ts`
+#    içindeki `EXPRESS_YOLLARI`nda ve Next o listeyi `afterFiles` rewrite'ı
+#    olarak zaten uyguluyor. Aynı listeyi buraya da kopyalasaydık İKİ YERDE
+#    elle senkron tutulan bir tablo olurdu — o tuzak `next.config.ts`te adıyla
+#    yazılı ("liste elle tutuluyor ve sessizce eskiyor").
+#    Bu yüzden buradaki liste yalnız ŞUNU içeriyor: Next ayakta olmasa bile
+#    çalışması gereken yollar. Geri kalan her şey Next'e gidiyor ve Next
+#    kendi listesine göre Express'e iletiyor (bir hop maliyetiyle).
+#
+# ⚠️⚠️ SONUÇ — İKİ AĞ BİRDEN:
+#    · Buraya bir yol eklemeyi UNUTURSAN: istek Next'e gider, Next rewrite ile
+#      Express'e iletir. Çalışır, sadece bir hop yavaş. SESSİZ KIRILMA YOK.
+#    · `next.config.ts`teki listeden bir yol eksikse: Next 404 verir (üzgün
+#      kurt). Asıl bakılması gereken liste ORASI.
+#
+# ⚠️ NEDEN API DOĞRUDAN EXPRESS'E: Lagant Yapı'nın WordPress eklentisi
+#    `/api/...`ye konuşuyor ve panel de öyle. Next üzerinden geçseydi Next'in
+#    her yeniden başlatması müşterinin sitesindeki entegrasyonu ve panel
+#    oturumlarını da kesecekti. Ödeme akışı (`/api/v1/billing`) da burada.
+#
+# ⚠️ `/login` VE KARDEŞLERİ DE DOĞRUDAN: giriş, Next çökse bile çalışmalı —
+#    aksi hâlde landing'deki bir hata paneli de erişilemez yapar.
+#
+# ⚠️ PATH DESENİ İKİ SATIR İSTER: Caddy'de `/dashboard/*` yalnız ALTINDAKİLERİ
+#    eşler, `/dashboard`ın kendisini DEĞİL. İkisini birden yazmayı unutursan
+#    `/dashboard` Next'e düşer (oradan rewrite ile yine Express'e gider ama
+#    gereksiz hop). Aynısı `/api` için de geçerli.
+#
+# ⚠️ `/kvkk.html`, `/gizlilik.html`, `/sss.html` BİLEREK BU LİSTEDE YOK.
+#    Onların Next'e gitmesi GEREKİYOR: eski adresleri yeni sayfalara bağlayan
+#    308 yönlendirmeler `next.config.ts`in `redirects()` bloğunda. Buraya
+#    eklenirlerse Express eski HTML'i servis eder ve yönlendirme hiç çalışmaz —
+#    Google'ın dizinindeki eski adresler yeni sayfaya taşınmaz.
+#
+# ⚠️ `/robots.txt`, `/llms.txt`, `/sitemap.xml` DE LİSTEDE YOK, bilerek:
+#    ilk ikisi Next'te olmadığı için rewrite ile Express'e düşüyor (doğru),
+#    `sitemap.xml` ise artık Next'in ürettiği 11 URL'lik sürüm olmalı.
 www.okamihub.com {
 	encode gzip
-	reverse_proxy api:3000
+
+	# Next ayakta olmasa da çalışması gereken yollar → doğrudan Express.
+	@express path /api /api/* /dashboard /dashboard/* /admin /admin/* /billing /billing/* /tenant /tenant/* /profil /davet /login /register /forgot-password /reset-password /resend-verification /verify-email /r/* /mcp /.well-known/* /app.js /tailwind.css /theme-init.js
+
+	handle @express {
+		reverse_proxy api:3000
+	}
+
+	# Geri kalan HER ŞEY → Next. Next kendi `EXPRESS_YOLLARI` listesine göre
+	# tanımadığı yolları `api:3000`e iletiyor.
+	handle {
+		reverse_proxy landing:3100
+	}
 }
 
 okamihub.com {
