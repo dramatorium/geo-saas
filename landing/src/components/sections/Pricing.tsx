@@ -137,7 +137,7 @@ const PAKETLER = [
     populer: true,
     ozet: [
       "Yapısal sinyal deploy (schema · llms.txt)",
-      "Before/after kanıt",
+      "Öncesi ve sonrası",
       "AI motorlarında alıntılanma",
     ],
     yok: null,
@@ -201,7 +201,7 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
   },
   { ad: "Genel SEO çalışması", d: [false, true, true, true, true] },
   { ad: "Yapısal sinyal deploy (schema · llms.txt)", d: [false, false, true, true, true] },
-  { ad: "Before/after kanıt", d: [false, false, true, true, true] },
+  { ad: "Öncesi ve sonrası", d: [false, false, true, true, true] },
   { ad: "AI motorlarında alıntılanma", d: [false, false, true, true, true] },
   { ad: "Daha geniş içerik kapsamı", d: [false, false, false, true, true] },
   { ad: "Öncelikli destek", d: [false, false, false, true, true] },

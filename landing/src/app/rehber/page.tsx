@@ -164,7 +164,7 @@ export default function Rehber() {
             </Terim>
             <Terim ad="Önce / Sonra paneli">
               Kurulumdan önceki taban skorunuzla sonraki skorunuzu, kazanılan ve hâlâ kaybedilen
-              sorgularla birlikte gösterir. <V>Ticari değerin kanıtı budur.</V>
+              sorgularla birlikte gösterir. <V>Ticari değeri budur.</V>
             </Terim>
             {/* ⚠️ BU MADDE ÜRÜNÜN DÜRÜSTLÜK İDDİASI — kısaltma ya da çıkarma.
                 Tek bir yüzde vermek yerine aralık vermek, "uydurma sonuç

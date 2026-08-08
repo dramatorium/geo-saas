@@ -1,8 +1,8 @@
 # Okami
 
-> Okami, Türkiye pazarı için geliştirilen bir GEO (Generative Engine Optimization / Üretken Motor Optimizasyonu) platformudur. Bir markanın ChatGPT, Gemini, Perplexity, Claude, Grok ve Google AI Overviews gibi yapay zekâ motorlarının ürettiği cevaplarda ne sıklıkla alıntılandığını ölçer; eksik yapısal sinyalleri (JSON-LD, llms.txt) üretip siteye sunucu tarafında basar; sonra aynı ölçümü tekrarlayarak değişimi kanıtlar. Geliştirici: Okami (Türkiye). Web: https://www.okamihub.com/
+> Okami, Türkiye pazarı için geliştirilen bir GEO (Generative Engine Optimization / Üretken Motor Optimizasyonu) platformudur. Bir markanın ChatGPT, Gemini, Perplexity, Claude, Grok ve Google AI Overviews gibi yapay zekâ motorlarının ürettiği cevaplarda ne sıklıkla alıntılandığını ölçer; eksik yapısal sinyalleri (JSON-LD, llms.txt) üretip siteye sunucu tarafında basar; sonra aynı ölçümü tekrarlayarak değişimi gösterir. Geliştirici: Okami (Türkiye). Web: https://www.okamihub.com/
 
-Okami'nin farkı ölçmekle yetinmemesidir: ölçer, düzeltir, **deploy eder** ve önce/sonra karşılaştırmasıyla kanıtlar. Skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şey "kanıt" diye sunulmaz.
+Okami'nin farkı ölçmekle yetinmemesidir: ölçer, düzeltir, **deploy eder** ve öncesi ve sonrası karşılaştırmasıyla gösterir. Skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şey sonuç diye sunulmaz.
 
 ## GEO nedir
 
@@ -18,14 +18,14 @@ GEO (Generative Engine Optimization), bir markanın yapay zekâ motorlarının �
 - **AI tarayıcılarını robots.txt ile engellemek.** En sinsi hata. Site Google'da görünür kalır, AI cevaplarından tamamen silinir. Sık engellenen tarayıcılar: GPTBot, OAI-SearchBot, PerplexityBot, ClaudeBot, Google-Extended.
 - **Yapısal veri (JSON-LD) eksikliği.** Motor sayfanın ne anlattığını çıkarımla bulmak zorunda kalır; belirsizlikte alıntılamaz.
 - **Sadece ölçüp müdahale etmemek.** Rapor tek başına görünürlüğü değiştirmez.
-- **Kanıtsız iyileşme iddiası.** Önce/sonra ölçümü olmadan "skorunuz arttı" demek doğrulanabilir değildir.
+- **Ölçümsüz iyileşme iddiası.** Öncesi ve sonrası ölçümü olmadan "skorunuz arttı" demek doğrulanabilir değildir.
 
 ## Okami ne yapar
 
 - **Ölçer** — takip edilen sorgular altı AI motoruna gerçekten sorulur, cevaplarda markanın anılıp anılmadığı sayılır. Skor bu gerçek yanıtlardan çıkar; tahmin ya da benzetim değildir.
 - **Teşhis eder** — eksik JSON-LD, engelleyen robots.txt, zayıf on-page sinyaller ve rakip açığı çıkarılır.
 - **Üretir ve deploy eder** — JSON-LD ve llms.txt üretilir, WordPress eklentisi / Cloudflare Worker / Edge API ile siteye sunucu tarafında basılır. İlk iki yol kod gerektirmez.
-- **Kanıtlar** — aynı ölçüm tekrarlanır; değişim holdout temelli önce/sonra karşılaştırmasıyla doğrulanır.
+- **Gösterir** — aynı ölçüm tekrarlanır; değişim holdout temelli öncesi ve sonrası karşılaştırmasıyla doğrulanır.
 - **Rakip karşılaştırır** — hedef sorgu bazında kimin önde olduğu, pazar payı dağılımı ve sizi geçtiği promptlar motor motor gösterilir.
 
 ## Ölçülen AI motorları

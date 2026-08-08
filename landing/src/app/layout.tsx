@@ -55,11 +55,11 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.okamihub.com"),
   title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu",
   description:
-    "AI cevaplarında markanız anılıyor mu? 6 AI motorunda hedef sorgu bazlı görünürlük ölçümü, eksik yapısal sinyallerin üretilip yayına alınması ve before/after kanıt.",
+    "AI cevaplarında markanız anılıyor mu? 6 AI motorunda hedef sorgu bazlı görünürlük ölçümü, eksik yapısal sinyallerin üretilip yayına alınması ve öncesi ve sonrası ölçümü.",
   openGraph: {
     title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü",
     description:
-      "6 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi önce/sonra kanıtlayın.",
+      "6 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi öncesi ve sonrasıyla ölçün.",
     siteName: "Okami",
     locale: "tr_TR",
     type: "website",
@@ -81,7 +81,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü",
     description:
-      "6 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi önce/sonra kanıtlayın.",
+      "6 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi öncesi ve sonrasıyla ölçün.",
   },
   alternates: { canonical: "/" },
 };

@@ -146,10 +146,10 @@ export default async function VakaDetay({
                  artışı, son kart için alt boşluk. */}
           {v.kanit.length > 0 && (
             <section
-              aria-label="Kanıt"
+              aria-label="Ekran görüntüleri"
               className="border-line/60 mt-16 border-t pt-10"
             >
-              <h2 className="lab">Kanıt</h2>
+              <h2 className="lab">Ekran görüntüleri</h2>
               <KanitDestesi kanit={v.kanit} />
             </section>
           )}

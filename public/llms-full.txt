@@ -2,11 +2,11 @@
 
 > Okami, işletmeleri yapay zekâ motorlarının (ChatGPT, Gemini, Perplexity, Claude, Grok, Google AI Overviews) cevaplarında görünür kılan bir GEO (Generative Engine Optimization) platformudur. Türkiye'de geliştirilir ve işletilir.
 
-## Ne yapar (döngü: Teşhis → Düzelt → Deploy → Kanıtla)
+## Ne yapar (döngü: Teşhis → Düzelt → Deploy → Göster)
 - **Ölç:** İşletmenin gerçek AI cevaplarında alıntılanıp alıntılanmadığını ölçer (çok-motor).
 - **Düzelt:** JSON-LD yapısal verisi + llms.txt üretir.
 - **Deploy:** Bu varlıkları sunucu tarafında siteye basar (WordPress eklentisi / Cloudflare Worker / edge API). Sadece rapor değil, aksiyon.
-- **Kanıtla:** Holdout temelli önce/sonra görünürlük artışını ölçer. Skorları şişirmez; ölçemediği şeyi göstermez.
+- **Göster:** Holdout temelli öncesi ve sonrası görünürlük artışını ölçer. Skorları şişirmez; ölçemediği şeyi göstermez.
 
 ## Ölçülen sinyaller
 - Gerçek AI görünürlüğü (cevaplarda alıntılanma) — birleşik skorun %70'i.
