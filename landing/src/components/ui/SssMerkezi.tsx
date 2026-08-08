@@ -90,21 +90,20 @@ export function SssMerkezi() {
         <label htmlFor="sss-ara" className="sr-only">
           Sorularda ara
         </label>
-        {/* ⚠️⚠️ SARMALAYICI `<div>` DEĞİL `<label>` — GÖRÜNEN KUTU İLE
-            DOKUNULABİLİR ALAN AYNI OLSUN DİYE. 08-08 mobil denetiminde
-            (375px) ölçüldü: kutu ekranda 46px yüksekliğinde ama `<input>`in
-            kendisi 20px; aradaki 26px ÖLÜ ALANDI. Kullanıcı kutunun görünen
-            kenarına dokunuyor, hiçbir şey olmuyor. `<label>` olunca kutunun
-            HER YERİ input'a odaklanıyor.
-            ⚠️ `htmlFor` gerekmiyor (input label'ın İÇİNDE) ama yukarıdaki
-               `sr-only` label ADI veriyor; ikisi farklı iş yapıyor, ikisini
-               de bırak.
-            ⚠️ `cursor-text`: artık tıklanabilir bir etiket, imleç metin
-               kutusu gibi görünmeli. */}
-        <label
-          htmlFor="sss-ara"
-          className="border-line bg-panel focus-within:outline-ac flex cursor-text items-center gap-3 rounded-[14px] border px-4 py-3 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2"
-        >
+        {/* ⚠️⚠️ DİKEY DOLGU SARMALAYICIDA DEĞİL `<input>`TE — GÖRÜNEN KUTU
+            İLE DOKUNULABİLİR ALAN AYNI OLSUN DİYE. 08-08 mobil denetiminde
+            (375px) ölçüldü: kutu ekranda 46px yüksekliğindeydi ama `<input>`in
+            kendisi 20px; aradaki 26px ÖLÜ ALANDI — kullanıcı kutunun görünen
+            kenarına dokunuyor, hiçbir şey olmuyor.
+            ⚠️⚠️ SARMALAYICIYI `<label>` YAPMA — DENENDİ VE YANLIŞTI. Girdi
+               zaten yukarıdaki `sr-only` label ile adlandırılıyor; sarmalayıcı
+               da label olunca AYNI input'a bakan İKİ label oluyor ve
+               erişilebilir ad hesabı belirsizleşiyor (üstelik kutunun içinde
+               "Temizle" butonu var). Dolguyu input'a vermek hem tek label
+               bırakıyor hem de tıklanabilir alanı kutunun tamamına eşitliyor.
+            ⚠️ Yatay dolgu (`px-4`) sarmalayıcıda KALIYOR: ikon ile input
+               arasındaki boşluğu o kuruyor. Dikey olan (`py-3`) input'a taşındı. */}
+        <div className="border-line bg-panel focus-within:outline-ac flex items-center gap-3 rounded-[14px] border px-4 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2">
           {/* ⚠️ İkon bileşeni yalnız `className` alıyor, `aria-hidden`i
               geçiremiyoruz; dekoratif olduğu için span ile gizleniyor. */}
           <span aria-hidden className="flex shrink-0">
@@ -117,7 +116,9 @@ export function SssMerkezi() {
             onChange={(e) => setQ(e.target.value)}
             placeholder="ChatGPT, GEO, SEO, LLM, ROI…"
             autoComplete="off"
-            className="text-t1 placeholder:text-t3 min-w-0 flex-1 bg-transparent text-sm outline-none"
+            /* ⚠️ `py-3` BURADA, sarmalayıcıda DEĞİL: dokunma alanı input'un
+               kendi kutusu olsun. Gerekçe yukarıdaki notta. */
+            className="text-t1 placeholder:text-t3 min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"
           />
           {arama && (
             <button
@@ -128,7 +129,7 @@ export function SssMerkezi() {
               Temizle
             </button>
           )}
-        </label>
+        </div>
 
         {/* ⚠️ `aria-live="polite"`: arama sonucu sayısı ekran okuyucuya
             bildirilmeli, yoksa klavye kullanıcısı listenin daraldığını
