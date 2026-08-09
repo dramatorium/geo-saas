@@ -28,13 +28,13 @@ test('existing active subscription blocks a second checkout', async () => {
     id: 'sub-1',
     workspaceId: WS,
     provider: 'iyzico',
-    packageId: 'plan-pro',
+    packageId: 'yapay-zeka-danismanlik',
     plan: 'PRO',
     status: 'ACTIVE',
     subscriptionReferenceCode: 'ref-1',
   }]);
   await assert.rejects(
-    () => createCheckout({ workspaceId: WS, userId: USER, packageId: 'plan-pro', billingProfile: {} }),
+    () => createCheckout({ workspaceId: WS, userId: USER, packageId: 'yapay-zeka-danismanlik', billingProfile: {} }),
     (err) => err.statusCode === 409
   );
 });

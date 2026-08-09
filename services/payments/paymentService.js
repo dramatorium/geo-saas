@@ -40,10 +40,21 @@ function publicPayment(payment) {
   };
 }
 
+/**
+ * iyzico abonelik planı referansını PAKETTEN çözer.
+ *
+ * ⚠️⚠️ ESKİDEN KADEMEYE (`pkg.plan`) BAKIYORDU VE 08-09'da BU BİR HATAYA
+ *    DÖNÜŞTÜ: yeni katalogda üç paketin de kademesi `PRO` (SEO ₺10.000 ·
+ *    Yapay Zeka ₺15.000 · Kurumsal ₺20.000). Kademeye bakan sürüm üçünü de
+ *    AYNI iyzico planına yollardı, yani ₺15.000 ve ₺20.000 seçen müşteriler
+ *    ₺10.000 ödeyecekti. Çözüm paketin kendi `iyzicoPlanRefEnv` alanı.
+ * ⚠️ Kademeye geri döndürme: kademe bir YETKİ seviyesi, paket ise SATILAN
+ *    ŞEY. İkisi bilerek ayrı; birden çok paket aynı kademeyi paylaşabilir.
+ */
 function pricingPlanReference(pkg) {
-  if (pkg?.plan === 'PRO') return env.IYZICO_PRO_PLAN_REFERENCE || null;
-  if (pkg?.plan === 'AGENCY') return env.IYZICO_AGENCY_PLAN_REFERENCE || null;
-  return null;
+  const anahtar = pkg?.iyzicoPlanRefEnv;
+  if (!anahtar) return null;
+  return env[anahtar] || null;
 }
 
 function dateFromEpoch(value) {

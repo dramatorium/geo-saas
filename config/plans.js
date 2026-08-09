@@ -32,24 +32,78 @@ export const PLAN_LIMITS = Object.freeze({
   }),
 });
 
+/* ——— SATILAN PAKETLER — LANDING İLE BİREBİR ———
+ * ⚠️⚠️ FİYAT SÜRÜKLENMESİ BU PROJEDE İKİ KEZ ISIRDI. Burada `plan-pro` ₺2.990
+ *    ve `plan-agency` ₺9.990 duruyordu; landing ise ₺10.000/15.000/20.000
+ *    satıyordu. Yani self-servis checkout açılsaydı müşteri ekranda ₺10.000
+ *    görüp ₺2.990 ödeyecekti (ya da eşleşen paket olmadığı için hiç
+ *    ödeyemeyecekti). Adlar ve fiyatlar artık `landing/src/components/
+ *    sections/Pricing.tsx`teki `PAKETLER` ile birebir.
+ * ⚠️⚠️ `test/billing-landing-fiyat.test.js` bu eşitliği HER KOŞUDA doğruluyor.
+ *    Fiyatı burada ya da landing'de değiştirirsen test kırılır — ikisini
+ *    birden güncelle. Testi silme; sürüklenmeyi yakalayan tek şey o.
+ *
+ * ⚠️⚠️ `plan` (iç yetki kademesi) İLE `limitler` AYRI ŞEYLER, karıştırma.
+ *    Prisma'daki `Plan` enum'u FREE/PRO/AGENCY ve veritabanında kullanılıyor;
+ *    landing ise 5 basamaklı bir merdiven satıyor. İkisi birebir oturmuyor:
+ *    örneğin "SEO Danışmanlığı" YAPISAL SİNYAL DEPLOY İÇERMİYOR (landing
+ *    matrisinde ✗) ama `PLAN_LIMITS.PRO` `injector: true` veriyor. Paketi
+ *    körlemesine kademeye eşlemek, ₺10.000 ödeyen müşteriye satın almadığı
+ *    injector'ı açardı. Bu yüzden her paket kendi `limitler` övergüsünü
+ *    taşıyor ve `getPaketLimitleri()` onu kademenin ÜSTÜNE biniyor.
+ *    `BillingSubscription.packageId` zaten kayıtlı, yani hangi paketin
+ *    alındığı biliniyor.
+ *
+ * ⚠️ `iyzicoPlanRefEnv`: iyzico panelinde ÜÇ ayrı abonelik planı tanımlanacak
+ *    ve referans kodları bu ortam değişkenlerine girilecek. Kod burada
+ *    tutulmuyor — ortam değişkeni, çünkü sandbox ve canlıda farklı. */
 export const BILLING_PACKAGES = Object.freeze({
-  'plan-pro': Object.freeze({
-    id: 'plan-pro',
-    name: 'PRO Aylık Abonelik',
+  'seo-danismanlik': Object.freeze({
+    id: 'seo-danismanlik',
+    name: 'SEO Danışmanlığı',
     billingType: 'SUBSCRIPTION',
     interval: 'MONTHLY',
     plan: 'PRO',
-    priceTRY: 2990,
+    priceTRY: 10000,
+    iyzicoPlanRefEnv: 'IYZICO_SEO_PLAN_REFERENCE',
+    /* Landing matrisi: genel SEO ✓ · yapısal sinyal deploy ✗ · haftalık tarama */
+    limitler: Object.freeze({ injector: false, taramaSikligi: 'HAFTALIK' }),
   }),
-  'plan-agency': Object.freeze({
-    id: 'plan-agency',
-    name: 'AGENCY Aylık Abonelik',
+  'yapay-zeka-danismanlik': Object.freeze({
+    id: 'yapay-zeka-danismanlik',
+    name: 'Yapay Zeka Danışmanlığı',
     billingType: 'SUBSCRIPTION',
     interval: 'MONTHLY',
-    plan: 'AGENCY',
-    priceTRY: 9990,
+    plan: 'PRO',
+    priceTRY: 15000,
+    iyzicoPlanRefEnv: 'IYZICO_AI_PLAN_REFERENCE',
+    /* Landing matrisi: yapısal sinyal deploy ✓ · öncesi/sonrası ✓ · haftalık */
+    limitler: Object.freeze({ injector: true, taramaSikligi: 'HAFTALIK' }),
+  }),
+  'kurumsal-danismanlik': Object.freeze({
+    id: 'kurumsal-danismanlik',
+    name: 'Kurumsal Danışmanlık',
+    billingType: 'SUBSCRIPTION',
+    interval: 'MONTHLY',
+    plan: 'PRO',
+    priceTRY: 20000,
+    iyzicoPlanRefEnv: 'IYZICO_KURUMSAL_PLAN_REFERENCE',
+    /* Landing matrisi: + geniş içerik kapsamı · öncelikli destek · GÜNLÜK tarama.
+       ⚠️ Kademe yine PRO: çok kiracılı panel / ekip / white-label YALNIZ Ajans
+          Ortaklığı'nda var ve o paket self-servis DEĞİL (teklif usulü). */
+    limitler: Object.freeze({ injector: true, taramaSikligi: 'GUNLUK' }),
   }),
 });
+
+/**
+ * Paketin etkin limitleri: kademe limitleri + paketin kendi övergüleri.
+ * ⚠️ `packageId` yoksa (eski abonelikler) yalnız kademe limitleri döner.
+ */
+export function getPaketLimitleri(plan, packageId) {
+  const taban = PLAN_LIMITS[plan] || PLAN_LIMITS.FREE;
+  const pkg = packageId ? BILLING_PACKAGES[String(packageId).trim()] : null;
+  return pkg && pkg.limitler ? { ...taban, ...pkg.limitler } : { ...taban };
+}
 
 export function getBillingPackage(packageId) {
   return BILLING_PACKAGES[String(packageId || '').trim()] || null;

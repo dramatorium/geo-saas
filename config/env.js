@@ -238,12 +238,21 @@ const SCHEMA = {
     type: 'string',
     required: false,
   },
-  IYZICO_PRO_PLAN_REFERENCE: {
+  /* ⚠️ HER SATILAN PAKET İÇİN AYRI REFERANS. Eskiden kademe başına ikiydi
+     (PRO/AGENCY); 08-09'da katalog landing'e eşitlenince üç paketin de
+     kademesi PRO oldu ve kademe başına referans yanlış tutar çekmeye yol
+     açıyordu. Adlar `config/plans.js`teki `iyzicoPlanRefEnv` ile birebir. */
+  IYZICO_SEO_PLAN_REFERENCE: {
     type: 'string',
     required: false,
     sensitive: true,
   },
-  IYZICO_AGENCY_PLAN_REFERENCE: {
+  IYZICO_AI_PLAN_REFERENCE: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  IYZICO_KURUMSAL_PLAN_REFERENCE: {
     type: 'string',
     required: false,
     sensitive: true,

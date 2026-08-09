@@ -56,7 +56,7 @@ test('cooldownPassed clears after the window elapses', async () => {
 // ───────────── financial anomaly detection (pure) ─────────────
 
 test('detects a failed-payment spike at/above the threshold', () => {
-  const recentPayments = Array.from({ length: 4 }, (_, i) => ({ id: `f${i}`, status: 'FAILED', packageId: 'plan-pro' }));
+  const recentPayments = Array.from({ length: 4 }, (_, i) => ({ id: `f${i}`, status: 'FAILED', packageId: 'yapay-zeka-danismanlik' }));
   const a = detectFinancialAnomalies({ recentPayments, thresholds: { failedPayment: 3 } });
   assert.ok(a.some((x) => x.code === 'FAILED_PAYMENT_SPIKE' && x.context.failedCount === 4));
 });
@@ -68,7 +68,7 @@ test('detects stuck RESERVED reservations', () => {
 
 test('clean financials produce no anomalies', () => {
   const a = detectFinancialAnomalies({
-    recentPayments: [{ id: 'p', status: 'PAID', packageId: 'plan-pro' }],
+    recentPayments: [{ id: 'p', status: 'PAID', packageId: 'yapay-zeka-danismanlik' }],
     stuckReservations: [],
     thresholds: { failedPayment: 5 },
   });

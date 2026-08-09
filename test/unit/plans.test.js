@@ -16,8 +16,8 @@ import {
 } from '../../config/plans.js';
 
 test('getBillingPackage resolves a known id and trims input', () => {
-  assert.equal(getBillingPackage('  plan-pro  ').plan, 'PRO');
-  assert.equal(getBillingPackage('plan-pro').billingType, 'SUBSCRIPTION');
+  assert.equal(getBillingPackage('  yapay-zeka-danismanlik  ').plan, 'PRO');
+  assert.equal(getBillingPackage('yapay-zeka-danismanlik').billingType, 'SUBSCRIPTION');
   assert.equal(getBillingPackage('legacy-one-time-package'), null);
 });
 
@@ -28,7 +28,7 @@ test('getBillingPackage returns null for unknown/empty id', () => {
 });
 
 test('catalog is frozen (cannot be mutated at runtime)', () => {
-  assert.throws(() => { BILLING_PACKAGES['plan-pro'].priceTRY = 1; });
+  assert.throws(() => { BILLING_PACKAGES['yapay-zeka-danismanlik'].priceTRY = 1; });
 });
 
 test('listBillingPackages returns copies, not catalog references', () => {

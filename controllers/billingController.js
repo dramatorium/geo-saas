@@ -18,7 +18,12 @@ function billingPackages() {
   return listBillingPackages().map((pkg) => ({
     ...pkg,
     limits: getPlanLimits(pkg.plan),
-    available: Boolean(pkg.plan === 'PRO' ? env.IYZICO_PRO_PLAN_REFERENCE : env.IYZICO_AGENCY_PLAN_REFERENCE),
+    limitler: getPaketLimitleri(pkg.plan, pkg.id),
+    /* ⚠️ Kademeye DEĞİL pakete bak — üç paketin de kademesi PRO; kademeye
+       bakan sürüm hepsini aynı iyzico planına eşliyordu (bkz. paymentService
+       içindeki not). Referansı girilmemiş paket panelde "satın alınamaz"
+       görünür, sessizce yanlış tutar çekmez. */
+    available: Boolean(pkg.iyzicoPlanRefEnv && env[pkg.iyzicoPlanRefEnv]),
   }));
 }
 

@@ -31,8 +31,10 @@ import { useHoverLift } from "@/lib/motion";
  *       yapıyor, ikisi birlikte gereksiz tekrar.
  *
  * ⚠️⚠️ RAKAMLAR `config/plans.js` İLE EŞLEŞMİYOR VE BU BİLİNÇLİ ARA DURUM.
- *    Katalogda hâlâ eski iki paket var (`plan-pro` ₺2.990 · `plan-agency`
- *    ₺9.990); yeni merdiven backend'e ayrı bir turda taşınacak: Prisma
+ *    ⚠️ 08-09'da ÇÖZÜLDÜ: katalog (`config/plans.js`) artık bu üç paketi
+ *       birebir aynı ad ve fiyatla taşıyor (SEO ₺10.000 · Yapay Zeka ₺15.000 ·
+ *       Kurumsal ₺20.000) ve `test/billing-landing-fiyat.test.js` eşitliği her
+ *       koşuda doğruluyor. Fiyatı burada değiştirirsen katalogda da değiştir.
  *    `enum Plan` migration + `PLAN_LIMITS` + checkout paket kimlikleri.
  *    ⚠️ ETİKET "Hemen başla", HEDEF `#iletisim` — kullanıcı kararı. Etiket
  *       self-servis ima ediyor ama form satış görüşmesine gidiyor; hizmet
