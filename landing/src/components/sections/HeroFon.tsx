@@ -68,9 +68,18 @@ import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
  *    yosun lifi / kaya yüzeyi detayı tam da orada eriyor — yani küçültme bu
  *    işin bütün amacını siliyor. Bedeli ödemeye değer bulundu.
  *
- * ⚠️ MOBİLDE VİDEO YOK, durağan kare var. İki sebep: 1,5MB'lık bir fon
- *    telefonda pahalı, ve iOS Safari duraklatılmış videoda `currentTime`
- *    atamasını takılarak işliyor — sürükleme orada akıcı değil.
+ * ⚠️⚠️ MOBİLDE ARTIK VİDEO VAR (08-09, kullanıcı: "hero hareket etmeli").
+ *    Eskiden durağan kare vardı, iki gerekçeyle:
+ *      1) BOYUT — çözüldü. En küçük masaüstü kodlaması `sahne.mp4` 3,0 MB ve
+ *         mobil sayfanın TOPLAMI 464 KB'dı, yani 6,5 kat. ffmpeg ile 960px
+ *         genişlikte `sahne-mobil.mp4` üretildi: **0,34 MB**. Kare aralığı
+ *         (`-g 12`) bilerek KISA — kare sürmede seek maliyetini belirleyen şey
+ *         çözünürlük değil, en yakın anahtar kareye olan mesafe.
+ *      2) iOS SAFARI — ÇÖZÜLMEDİ, RİSK DURUYOR. Safari duraklatılmış videoda
+ *         `currentTime` atamasını takılarak işliyor. Burada yalnız Chrome test
+ *         edilebiliyor; iOS'ta sürükleme kesik kesik olabilir. Kullanıcıya
+ *         söylendi. Şikâyet gelirse en ucuz geri dönüş: `GENIS_ESIK` altında
+ *         `"mobil"` yerine yine `"yok"` döndür (tek satır).
  *
  * ⚠️ REDUCE-MOTION'DA DA VİDEO YOK. Kaydırmaya bağlı hareket 07-12 kuralına
  *    göre yaşar, ama burada mesele hareket değil: hiç oynatılmayacak 1,5-2,7MB
@@ -82,13 +91,13 @@ import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
 
 /* Kademe eşikleri. GENIS_ESIK css px, diğer ikisi AYGIT pikseli (css × dpr).
    ⚠️ 3840'ı herkese vermek YANLIŞ — ölçüldü, aşağıdaki nota bak. */
-const GENIS_ESIK = 900; // css px — altında hiç video yok
+const GENIS_ESIK = 900; // css px — altında MOBİL kodlama (bkz. Katman notu)
 const ORTA_ESIK = 2200; // aygıt px — üstünde 2560
 const YUKSEK_ESIK = 3400; // aygıt px — üstünde gerçek 3840
 const FPS = 24; // kodlanan kare hızı; kare ayıklaması buna dayanıyor
 const SEEK_TAVAN = 400; // ms — bir seek bu kadar sürerse takılmış say, kilidi aç
 
-type Katman = null | "yok" | "1920" | "2560" | "4k";
+type Katman = null | "yok" | "mobil" | "1920" | "2560" | "4k";
 
 export function HeroFon() {
   const reduce = useReducedMotion();
@@ -111,7 +120,7 @@ export function HeroFon() {
       const aygit = g * dpr;
       setKatman(
         g < GENIS_ESIK
-          ? "yok"
+          ? "mobil"
           : aygit >= YUKSEK_ESIK
             ? "4k"
             : aygit >= ORTA_ESIK
@@ -198,7 +207,9 @@ export function HeroFon() {
             ? "/vid/sahne-4k.mp4"
             : katman === "2560"
               ? "/vid/sahne-2560.mp4"
-              : "/vid/sahne.mp4"
+              : katman === "mobil"
+                ? "/vid/sahne-mobil.mp4"
+                : "/vid/sahne.mp4"
         }
         type="video/mp4"
       />
