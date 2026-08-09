@@ -96,6 +96,38 @@ function Sahne() {
   const reduce = useReducedMotion();
   const [genis, setGenis] = useState(0);
 
+  /* ——— KLİBİ GÖRÜNÜRLÜĞE BAĞLA (08-09) ———
+     ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR: bu video sayfanın **20. ekranında** (y=17614) ama
+        `baglanti.webm` (302 KB) + afişi ana sayfa açılır açılmaz, HİÇ
+        kaydırmadan iniyordu (canlıda scrollY=0'da ölçüldü).
+     ⚠️ Aynı kusur sınıfı sitede ÜÇÜNCÜ kez çıktı — `KurtKlip` ve `Odak`taki
+        kurt da böyleydi. Yeni bir kaydırmayla sürülen video eklerken bunu
+        BAŞTAN kur; `preload` ayarı tek başına yetmiyor.
+     ⚠️ `preload="none"` ÇÖZÜM DEĞİL: kare sürmenin akıcılığı için `auto`
+        şart. Geciken şey `<source>` ve `poster` — ikisi de basılmadan
+        tarayıcının indireceği bir şey yok. `poster`ı unutma: `<video poster>`
+        erken indiriliyor ve `preload` onu kapsamıyor.
+     ⚠️ `rootMargin` bir ekran: kullanıcı bölüme varmadan tamponlansın. */
+  const [yakin, setYakin] = useState(false);
+  useEffect(() => {
+    const el = kap.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setYakin(true);
+      return;
+    }
+    const g = new IntersectionObserver(
+      (girdiler) => {
+        if (girdiler.some((x) => x.isIntersecting)) {
+          setYakin(true);
+          g.disconnect();
+        }
+      },
+      { rootMargin: "100% 0px" },
+    );
+    g.observe(el);
+    return () => g.disconnect();
+  }, []);
+
   useEffect(() => {
     const olc = () => setGenis(window.innerWidth);
     olc();
@@ -212,7 +244,7 @@ function Sahne() {
               muted
               playsInline
               preload="auto"
-              poster="/img/baglanti-afis.webp"
+              poster={yakin ? "/img/baglanti-afis.webp" : undefined}
               aria-hidden
               onLoadedMetadata={ilkKareyiSur}
               onSeeked={() => {
@@ -244,15 +276,27 @@ function Sahne() {
               }}
               className="pointer-events-none absolute inset-0 size-full object-contain"
             >
-              <source src="/vid/baglanti.webm" type="video/webm" />
-              <source src="/vid/baglanti.mp4" type="video/mp4" />
+              {yakin && (
+                <>
+                  <source src="/vid/baglanti.webm" type="video/webm" />
+                  <source src="/vid/baglanti.mp4" type="video/mp4" />
+                </>
+              )}
             </video>
           ) : (
+            /* ⚠️ `loading="lazy"` ŞART — ÖLÇÜLDÜ. Bu düz bir `<img>` (next/image
+               DEĞİL, gerekçe yukarıdaki eslint istisnası) ve öznitelik
+               olmadan tarayıcı onu HEMEN indiriyor. Görsel sayfanın 20.
+               ekranında; mobilde ve reduce-motion'da açılışta iniyordu.
+               ⚠️ Videonun `poster`ı ayrı bir yol: o `preload`dan etkilenmiyor,
+                  yukarıda `yakin` ile geciktiriliyor. İkisini karıştırma. */
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src="/img/baglanti-afis.webp"
               alt=""
               aria-hidden
+              loading="lazy"
+              decoding="async"
               className="absolute inset-0 size-full object-contain"
             />
           )}

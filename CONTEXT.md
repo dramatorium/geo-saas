@@ -805,6 +805,20 @@ Masaüstü durakları `cx≈0,77` ile sağı gösteriyor; mobilde orada hiçbir 
 **⚠️ 9 (`/sss` TTFB 1341ms) YANLIŞ ALARM** — 5 ölçümde 290-383ms, diğer sayfalarla aynı (309-322ms). İlk denetimdeki değer deploy sonrası **soğuk ilk istekti**. Bir daha kovalama.
 **⏸ 10 (site dışı otorite)** — kullanıcı tarafı: dizin/liste/profil kayıtları, `Organization.sameAs`ı besleyecek.
 
+**★ 2026-08-09 — ÜÇÜNCÜ ERKEN İNDİRME KAPANDI (`Capabilities.tsx`) + SAYFA AĞIRLIĞI TABLOSU.**
+**⚠️⚠️ AYNI KUSUR SINIFI SİTEDE ÜÇ KEZ ÇIKTI** — `KurtKlip` (footer maskotu), `Odak` (kurt), `Capabilities` (bağlantı klibi). **Yeni bir kaydırmayla sürülen video eklerken görünürlük kapısını BAŞTAN kur.**
+Ölçüldü: `baglanti.webm` (302 KB) + afişi ana sayfa açılır açılmaz iniyordu, oysa video sayfanın **20. ekranında** (y=17614).
+**⚠️ `preload="none"` HİÇBİRİNDE ÇÖZÜM DEĞİL:** kare sürmenin akıcılığı için `auto` şart. Geciken şey `<source>` ve `poster`ın KENDİSİ.
+**⚠️ `poster`ı UNUTMA:** `<video poster>` tarayıcı tarafından erken indiriliyor ve `preload` onu KAPSAMIYOR. Yalnız `<source>` geciktirilirse kazancın yarısı gider.
+**⚠️ AYRI BİR YOL — düz `<img>`:** mobil/reduce yedeği `next/image` DEĞİL, düz `<img>` idi ve `loading` özniteliği yoktu → tarayıcı hemen indiriyordu. `loading="lazy"` + `decoding="async"` eklendi. Videonun `poster`ı ile bu ikisi AYRI mekanizma, karıştırma.
+
+**SAYFA AĞIRLIĞI (08-09, canlı ölçüm):**
+| | ilk yük (kaydırmasız) | tüm sayfa gezilince |
+|---|---|---|
+| masaüstü | 4719 → **3932 KB** | ≈4761 KB |
+| mobil | 464 → **810 KB** | ≈1612 KB |
+**⚠️ TOPLAM BAYT AZALMADI, ERTELENDİ** — kurt (732 KB) ve maskot artık kadraja yaklaşınca iniyor. Mobildeki artış hero videosunun bilinçli bedeli (0,34 MB).
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.
