@@ -238,7 +238,17 @@ function Sahne() {
 
         {/* ——— OBJE DİZİLİMİ ——— */}
         <div className="relative w-full max-w-[58rem] min-h-0 flex-1">
-          {masaustu && !reduce ? (
+          {/* ⚠️⚠️ `yakin` KOŞULU BURADA, video özniteliklerinde DEĞİL — 08-10'da
+              bildirilen görsel hatanın düzeltmesi. Önce yalnız `poster` ve
+              `<source>` koşulluydu; sonuç, kadraja girene kadar NE POSTERİ NE
+              KAYNAĞI OLAN bir `<video>` öğesiydi ve tarayıcı onu SİYAH
+              DİKDÖRTGEN olarak boyuyordu. Kullanıcı "aşağı kaydırınca
+              düzeliyor" diye bildirdi — çünkü kadraja girince yükleniyordu.
+              Boş öğeyi hiç basmamak tek temiz çözüm.
+              ⚠️ `opacity-0` ile gizleme DENEME: opacity yığın bağlamı kuruyor
+                 ve `mix-blend` kullanan kardeş öğelerde aynı sınıf hataya
+                 yol açıyor (Odak'taki kurt notuna bak). */}
+          {masaustu && !reduce && yakin ? (
             <video
               ref={video}
               muted
