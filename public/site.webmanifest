@@ -1,7 +1,7 @@
 {
   "name": "Okami — Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu",
   "short_name": "Okami",
-  "description": "Markanızın AI cevaplarında ne sıklıkla alıntılandığını ölçer, eksik yapısal sinyalleri üretip sitenize basar ve artışı önce/sonra kanıtlar.",
+  "description": "Markanızın AI cevaplarında ne sıklıkla alıntılandığını ölçer, eksik yapısal sinyalleri üretip sitenize basar ve artışı öncesi ve sonrasıyla gösterir.",
   "lang": "tr-TR",
   "dir": "ltr",
   "start_url": "/",
