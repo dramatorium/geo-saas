@@ -6,6 +6,7 @@ import {
   AnimatePresence,
   cubicBezier,
   motion,
+  useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
@@ -84,9 +85,10 @@ export function TrustBand() {
  * ⚠️ perspective KAPTA durmalı; animate edilen öğenin kendisine verilirse
  *    rotate düz bir ölçekleme gibi görünür, derinlik oluşmaz.
  * ⚠️ reduce-motion: scrub yaşıyor (07-12) ama yay anlık ve açılar yumuşak.
- * ⚠️ MOBİLDE TUR YOK. 390px'te 2,4× yakınlaşma panelin yarısını kadraj dışına
- *    atıyor ve kullanıcı nereye baktığını kaybediyor. Mobilde panel düz,
- *    tam genişlikte ve sabitlemesiz duruyor.
+ * ⚠️⚠️ MOBİLDE DE TUR VAR (08-09, kullanıcı isteği) AMA AYRI RAYLA. Eskiden
+ *    mobilde panel düz duruyordu; gerekçe "390px'te 2,4× yakınlaşma panelin
+ *    yarısını kadraj dışına atıyor" idi ve bu DOĞRU — bu yüzden mobil rayda
+ *    yakınlaşma YOK, dikey pan var. Ayrıntı `MOBIL_KAMERA` notunda.
  */
 
 const YAY_KAMERA = { stiffness: 52, damping: 24, mass: 1.15, restDelta: 0.0003 } as const;
@@ -197,9 +199,49 @@ const KAMERA: Durak[] = [
   },
 ];
 
-/* tx/ty — bkz. yukarıdaki KAMERA MATEMATİĞİ notu */
-function kelepce(v: number, s: number) {
-  return Math.min(0, Math.max(1 - s, v));
+/* ——— MOBİL KAMERA RAYI (08-09'da eklendi) ———
+   ⚠️⚠️ MASAÜSTÜ RAYI MOBİLDE KULLANILAMAZ, ÖLÇÜLDÜ. `LivePanel:404`
+      `lg:grid-cols-[1.55fr_1fr]` taşıyor, yani 1024px altında TEK KOLON:
+        masaüstü panel 1298×605 (en/boy 2,14) — sağda skor + aksiyon
+        mobil    panel  342×938 (en/boy 0,36) — ikisi de ALTA iniyor
+      Masaüstü durakları `cx≈0,77` ile sağı gösteriyor; mobilde orada bir şey
+      YOK. Aşağıdaki `cy` değerleri 390px'te canlıdan ölçüldü.
+
+   ⚠️⚠️ MOBİLDE YAKINLAŞMA YOK (`s: 1`), PAN VAR — ve bu bir eksiklik değil,
+      geometrinin sonucu. Mobil kartlar TAM GENİŞLİK; `s>1` her durakta kartın
+      sağını solunu kırpıyor. Bunun yerine kare (pencere) kısaltıldı ve uzun
+      panelin üstünde aşağı kayıyor: her durakta bir kart tam görünüyor,
+      metin de mobil boyutunda kalıyor (küçültülmüş masaüstü kompozisyonunda
+      etiketler 6-8px'e düşüyordu — okunmuyordu, o yol bu yüzden elendi).
+
+   ⚠️ 3B eğim KORUNDU (`rx`/`ry`) ama masaüstünden küçük: dar kadrajda büyük
+      açı paneli trapeze çeviriyor. */
+/* cy değerleri 390px'te canlıdan ölçüldü (panel 342×938):
+     KPI şeridi 0,158 · grafik 0,396 · skor 0,639 · aksiyon 0,860
+   ⚠️ Etiket ve metin masaüstü durağından KOPYALANIYOR — iki ray aynı anlatıyı
+      anlatmalı. Metni yalnız `KAMERA`da değiştir, buraya elle yazma. */
+const MOBIL_CY = [0.5, 0.158, 0.396, 0.639, 0.86];
+const MOBIL_RX = [8, 4, -3, 3, -3];
+const MOBIL_KAMERA: Durak[] = KAMERA.map((d, i) => ({
+  ...d,
+  s: 1,
+  cx: 0.5,
+  cy: MOBIL_CY[i],
+  rx: MOBIL_RX[i],
+  ry: 0,
+}));
+
+/* tx/ty — bkz. yukarıdaki KAMERA MATEMATİĞİ notu
+   ⚠️⚠️ `oran` = KARENİN panele göre boyu (masaüstünde 1). Masaüstünde kare
+      panelin kendi kutusu — `scale` yerleşimi etkilemediği için dış kutunun
+      boyu panelin ölçeklenmemiş boyuna eşit. MOBİLDE kare bilerek KISA
+      (pencere), yani oran < 1 ve iki yer birden değişiyor:
+        · ortalama:  oran/2 − cy·s   (kareye göre ortala, panele göre değil)
+        · kelepçe :  [oran − s , 0]  (panelin dışı kadraja girmesin)
+      `oran = 1` verilince ikisi de eski formüle indirgeniyor — masaüstü
+      davranışı BİREBİR aynı kalıyor. */
+function kelepce(v: number, s: number, oran = 1) {
+  return Math.min(0, Math.max(oran - s, v));
 }
 
 /* Segment içi yumuşatma: kamera duraktan ayrılırken hızlanıp yaklaşırken
@@ -210,6 +252,59 @@ export function PanelProof() {
   const kap = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const [durak, setDurak] = useState(0);
+
+  /* ——— MOBİL TUR (08-09) ———
+     ⚠️⚠️ SUNUCUDA HEP `false`, YANİ İLK ÇİZİM MASAÜSTÜ RAYIYLA OLUYOR ve
+        hidrasyondan sonra mobile geçiyor. Sorun değil: tur kaydırmayla
+        sürülüyor, sayfa tepesindeyken ikisi de ilk durakta duruyor. `window`u
+        render sırasında okursan hidrasyon uyuşmazlığı alırsın.
+     ⚠️ Eşik 1024 — `LivePanel`in `lg:grid-cols` kırılımıyla AYNI olmak
+        zorunda. Orayı değiştirirsen burayı da değiştir, yoksa tek kolona
+        düşmüş panele masaüstü rayı uygulanır. */
+  const [mobil, setMobil] = useState(false);
+  useEffect(() => {
+    const s = window.matchMedia("(max-width: 1023.98px)");
+    const uygula = () => setMobil(s.matches);
+    uygula();
+    s.addEventListener("change", uygula);
+    return () => s.removeEventListener("change", uygula);
+  }, []);
+
+  /* ⚠️ `oran` = kare boyu / panel boyu. Masaüstünde 1 (kare panelin kendi
+     kutusu). Mobilde kare kısa bir pencere, oran ölçülerek bulunuyor —
+     sabit yazılamaz çünkü panelin boyu içeriğe ve yazı tipine göre değişiyor. */
+  const kare = useRef<HTMLDivElement>(null);
+  const [oran, setOran] = useState(1);
+  /* ⚠️ `useTransform` girdileri MotionValue olmalı — düz state ile birleşince
+     oran değişince transform yeniden hesaplanmıyor (kare ölçüldükten sonra
+     panel yerinde donuyor). */
+  const oranMV = useMotionValue(1);
+  useEffect(() => {
+    oranMV.set(oran);
+  }, [oran, oranMV]);
+  useEffect(() => {
+    if (!mobil) {
+      setOran(1);
+      return;
+    }
+    const olc = () => {
+      const k = kare.current;
+      const panel = k?.firstElementChild as HTMLElement | null;
+      if (!k || !panel) return;
+      const ph = panel.offsetHeight;
+      if (ph > 0) setOran(Math.min(1, k.clientHeight / ph));
+    };
+    olc();
+    const g = new ResizeObserver(olc);
+    if (kare.current) g.observe(kare.current);
+    window.addEventListener("resize", olc);
+    return () => {
+      g.disconnect();
+      window.removeEventListener("resize", olc);
+    };
+  }, [mobil]);
+
+  const RAY = mobil ? MOBIL_KAMERA : KAMERA;
 
   const { scrollYProgress: ham } = useScroll({ target: kap, offset: ["start start", "end end"] });
 
@@ -275,7 +370,19 @@ export function PanelProof() {
         Şimdi kamera yine ~2160px sürüyor.
      ⚠️ MASKE bu değere DEĞİL, ham ilerlemeye bağlı kalmalı: o, bindiren
         bölümün kenarını takip ediyor, kamerayı değil. */
-  const bindirmeBasi = pist > 0 && vh > 0 ? Math.max(0.2, (pist - vh) / pist) : 0.7;
+  /* ⚠️⚠️ MOBİLDE SIKIŞTIRMA YOK (`1`) — ÖLÇÜLDÜ. Sıkıştırmanın tek sebebi
+     üstüne binen Odak bölümüne yer açmak, ama o bindirme `Odak.tsx:407`de
+     `lg:-mt-[100svh]` ile MASAÜSTÜNE ÖZEL. Mobilde bindirme olmadığı için
+     sıkıştırma sadece ölü kaydırma üretiyordu: tur menzilin %51'inde bitip
+     796px (0,9 ekran) boyunca ekranda donuk duruyordu (390px'te ölçüldü —
+     kuyrukta ekranda yalnız `nasil` var, sahne opaklığı 1).
+     ⚠️ `Odak`ın bindirmesini mobile de açarsan burayı da geri al, yoksa tur
+        biterken Odak paneli örtmeye başlar. */
+  const bindirmeBasi = mobil
+    ? 1
+    : pist > 0 && vh > 0
+      ? Math.max(0.2, (pist - vh) / pist)
+      : 0.7;
   const ilerleme = useTransform(ham, (v) => Math.min(1, v / bindirmeBasi));
   const p = useScrubSpring(ilerleme, reduce ? YAY_ANLIK : YAY_KAMERA);
 
@@ -288,11 +395,11 @@ export function PanelProof() {
      bağlı. */
   const ara = (al: (d: Durak) => number) =>
     useTransform(p, (v) => {
-      const n = KAMERA.length - 1;
+      const n = RAY.length - 1;
       const t = Math.min(n - 1e-6, Math.max(0, v * n));
       const i = Math.floor(t);
       const f = SINEMA(t - i);
-      return al(KAMERA[i]) + (al(KAMERA[i + 1] ?? KAMERA[i]) - al(KAMERA[i])) * f;
+      return al(RAY[i]) + (al(RAY[i + 1] ?? RAY[i]) - al(RAY[i])) * f;
     });
 
   const sMV = ara((d) => d.s);
@@ -301,24 +408,29 @@ export function PanelProof() {
   const rotateX = ara((d) => (reduce ? 0 : d.rx));
   const rotateY = ara((d) => (reduce ? 0 : d.ry));
 
+  /* ⚠️ X ekseninde oran HEP 1: kare panelle aynı GENİŞLİKTE (mobilde de).
+     Kısalan yalnız boy. İkisini birden `oran`a bağlarsan mobilde panel yatayda
+     da kayar ve kenarından zemin görünür. */
   const x = useTransform([sMV, cxMV], ([sv, cv]: number[]) =>
     `${kelepce(0.5 - cv * sv, sv) * 100}%`,
   );
-  const y = useTransform([sMV, cyMV], ([sv, cv]: number[]) =>
-    `${kelepce(0.5 - cv * sv, sv) * 100}%`,
+  const y = useTransform([sMV, cyMV, oranMV], ([sv, cv, ov]: number[]) =>
+    `${kelepce(ov / 2 - cv * sv, sv, ov) * 100}%`,
   );
 
   useMotionValueEvent(p, "change", (v) => {
-    const n = KAMERA.length - 1;
+    const n = RAY.length - 1;
     setDurak(Math.min(n, Math.max(0, Math.round(v * n))));
   });
 
-  const d = KAMERA[durak];
+  const d = RAY[durak] ?? RAY[0];
 
   return (
     <section className="band pb-0" id="nasil" data-bolum="nasil" aria-label="Panelden görünüm">
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
-      <div ref={kap} className="relative hidden h-[440vh] lg:block">
+      {/* ⚠️ PİST MOBİLDE KISA (300vh vs 440vh): mobil rayda yakınlaşma yok,
+          yalnız pan var — aynı pisti vermek turu ağır çekim yapıyordu. */}
+      <div ref={kap} className="relative h-[300vh] lg:h-[440vh]">
         <motion.div
           style={{ opacity: sahneOpak, maskImage: sahneMaske, WebkitMaskImage: sahneMaske }}
           className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden"
@@ -345,11 +457,16 @@ export function PanelProof() {
               aşağı büyüyor ve altyazının ÜSTÜNE biniyor (ölçüldü: aralarındaki
               mesafe −6px ile −14px, yani çakışma). Altyazı bloğunun yüksekliğini
               veya bottom değerini oynatırsan burayı da oynat. */}
-          <div className="relative z-10 mx-auto w-full max-w-[1320px] px-[var(--gutter)] pb-[11rem]">
+          <div className="relative z-10 mx-auto w-full max-w-[1320px] px-[var(--gutter)] pb-[13.5rem] lg:pb-[11rem]">
             <div className="[perspective:1600px]">
               <motion.div
                 style={{ rotateX, rotateY }}
-                className="relative overflow-hidden rounded-[var(--radius-big)] will-change-transform"
+                ref={kare}
+                /* ⚠️ MOBİLDE KARE KISA BİR PENCERE (`max-h`), masaüstünde
+                   panelin kendi boyu. Panel mobilde 938px ve sahne 100svh —
+                   sınırlamazsan altyazının üstüne taşıyor. Pencere/panel oranı
+                   `oran` olarak ölçülüp kelepçeye giriyor. */
+                className="relative max-h-[46svh] overflow-hidden rounded-[var(--radius-big)] will-change-transform lg:max-h-none"
               >
                 {/* kamera katmanı — kelepçeli scale + translate, SÜREKLİ */}
                 <motion.div
@@ -375,7 +492,7 @@ export function PanelProof() {
               ⚠️ Panelin pb-[11rem] payıyla birlikte çalışıyor; birini
                  oynatırsan diğerini de oynat, yoksa çakışırlar. */}
           <div className="absolute inset-x-0 bottom-[3.5rem] z-30">
-            <div className="mx-auto flex w-full max-w-[1320px] items-end justify-between gap-8 px-[var(--gutter)]">
+            <div className="mx-auto flex w-full max-w-[1320px] flex-col items-start gap-4 px-[var(--gutter)] lg:flex-row lg:items-end lg:justify-between lg:gap-8">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={d.lab}
@@ -393,7 +510,7 @@ export function PanelProof() {
               {/* durak rayı + sayaç */}
               <div className="flex shrink-0 items-center gap-3 pb-1">
                 <div className="flex items-center gap-1.5">
-                  {KAMERA.map((x, i) => (
+                  {RAY.map((x, i) => (
                     <span
                       key={x.lab}
                       className="h-[3px] rounded-full transition-all duration-500"
@@ -410,7 +527,7 @@ export function PanelProof() {
                   ))}
                 </div>
                 <span className="font-mono text-xs text-t3 tabular-nums">
-                  {String(durak + 1).padStart(2, "0")} / {String(KAMERA.length).padStart(2, "0")}
+                  {String(durak + 1).padStart(2, "0")} / {String(RAY.length).padStart(2, "0")}
                 </span>
               </div>
             </div>
@@ -422,10 +539,11 @@ export function PanelProof() {
         </motion.div>
       </div>
 
-      {/* ——— MOBİL: tur yok, panel düz ——— */}
-      <div className="wrap lg:hidden">
-        <LivePanel />
-      </div>
+      {/* ⚠️ BURADA MOBİL İÇİN AYRI BİR DÜZ `<LivePanel />` VARDI, 08-09'da
+          KALDIRILDI: tur artık mobilde de çalışıyor (yukarıdaki kap `lg`
+          önekini bıraktı). İkisini birden bırakırsan panel sayfada İKİ KEZ
+          render ediliyor — sahte arayüz iki kez sayılıyor ve `Counter`
+          animasyonları iki yerde birden koşuyor. */}
 
       {/* ⚠️ BU BÖLÜMDEN İKİ BLOK KALDIRILDI, geri eklemeden önce oku:
           · "Tek sayı, üç referans" — kamera turunun dördüncü durağı birebir

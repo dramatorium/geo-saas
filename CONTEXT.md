@@ -767,6 +767,27 @@ Kullanıcının arkadaşı siteye GEO'yu bilmeyen biri gibi bakıp "en alta kada
 
 **Doğrulandı (üç yol birden):** scrollY=0'da hiçbir şey inmiyor (masaüstü + mobil) · footer'a inince iniyor ve oynuyor (`readyState 4`) · **404'teki kurt ekranın üstünde, gecikmesiz oynuyor** · **reduce-motion'da hâlâ yalnız poster iniyor, video inmiyor** (bileşenin eski garantisi korundu).
 
+**★ 2026-08-09 — PANEL TURU ARTIK MOBİLDE DE VAR (kullanıcı: "mobildeki deneyim masaüstündeki gibi olsun").**
+Eskiden `Proof.tsx` turu `hidden lg:block` idi, mobilde düz `<LivePanel />` duruyordu.
+
+**⚠️⚠️ MASAÜSTÜ RAYI MOBİLDE KULLANILAMAZ — ÖLÇÜLDÜ, tahmin değil.** `LivePanel:404` `lg:grid-cols-[1.55fr_1fr]` taşıyor, yani 1024px altında TEK KOLON:
+  · masaüstü panel **1298×605** (en/boy 2,14) — skor + aksiyon SAĞDA
+  · mobil panel **342×938** (en/boy 0,36) — ikisi de ALTA iniyor
+Masaüstü durakları `cx≈0,77` ile sağı gösteriyor; mobilde orada hiçbir şey yok. Mobil `cy` değerleri 390px'te canlıdan ölçüldü: KPI 0,158 · grafik 0,396 · skor 0,639 · aksiyon 0,860.
+
+**⚠️⚠️ MOBİLDE YAKINLAŞMA YOK (`s: 1`), DİKEY PAN VAR.** Mobil kartlar tam genişlik; `s>1` her durakta kartın sağını solunu kırpıyor. Bunun yerine kare kısa bir PENCERE (`max-h-[46svh]`) ve uzun panelin üstünde aşağı kayıyor.
+**⚠️ ELENEN YOL — masaüstü kompozisyonunu küçültmek:** 1100px paneli 390px'e sığdırmak 0,35 ölçek demek; en yüksek yakınlaşmada bile etiketler 6-8px'e düşüyor, okunmuyor. Bu yüzden mobil ray dikey kuruldu.
+
+**⚠️⚠️ KELEPÇE GENELLEŞTİRİLDİ (`kelepce(v, s, oran = 1)`).** `oran` = kare boyu / panel boyu. Masaüstünde 1 (kare panelin kendi kutusu, çünkü `scale` yerleşimi etkilemiyor) ve formül eskisine BİREBİR indirgeniyor. Mobilde kare kısa → ortalama `oran/2 − cy·s`, kelepçe `[oran − s, 0]`. Oran ölçülerek bulunuyor (ResizeObserver), sabit yazılamaz — panel boyu içeriğe ve yazı tipine göre değişiyor.
+**⚠️ X ekseninde oran HEP 1:** kare panelle aynı genişlikte, kısalan yalnız boy. İkisini birden bağlarsan mobilde yatayda da kayar ve kenardan zemin görünür.
+
+**⚠️⚠️ MOBİLDE KAMERA SIKIŞTIRMASI KAPATILDI (`bindirmeBasi = 1`) — ÖLÇÜLMÜŞ KUSUR.** Sıkıştırmanın tek sebebi üstüne binen Odak'a yer açmak, ama o bindirme `Odak.tsx:407`de **`lg:-mt-[100svh]`, yani masaüstüne özel**. Mobilde bindirme olmadığı için sıkıştırma sadece ölü kaydırma üretiyordu: tur menzilin %51'inde bitip **796px (0,9 ekran)** donuk duruyordu (kuyrukta ekranda yalnız `nasil`, sahne opaklığı 1 — ölçüldü). Düzeltmeden sonra duraklar %0-90'a yayılıyor. **Odak'ın bindirmesini mobile açarsan burayı geri al.**
+
+**⚠️ Mobil pist 300vh (masaüstü 440vh):** mobil rayda yakınlaşma yok, aynı pist turu ağır çekim yapıyordu.
+**⚠️ Mobildeki ayrı düz `<LivePanel />` KALDIRILDI:** ikisi birden kalırsa panel sayfada iki kez render ediliyor ve `Counter` animasyonları iki yerde koşuyor.
+**Doğrulandı:** 9 kaydırma noktasında kelepçe kaçağı YOK (mobil + masaüstü) · masaüstü durak sırası birebir aynı · altyazı her durakta ekranda, opaklık 1.
+**⚠️ 72%'de altyazı yok sanmıştım — YANLIŞ ALARM:** ekran görüntüsü `AnimatePresence` geçişine denk gelmişti; 1500ms bekleyince her durakta görünüyor.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.
