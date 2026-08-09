@@ -44,6 +44,12 @@ const LINKS = [
      Ana sayfadaki dört soruluk bölüm duruyor ama nav'ın işi tam listeye
      götürmek. Footer'daki SSS de aynı yere bakıyor. */
   { label: "SSS", href: "/sss" },
+  /* ⚠️ 08-10'da EKLENDİ (kullanıcı isteği). Yeri SSS'ten SONRA, İletişim'den
+     ÖNCE: ikisi de içerik yüzeyi, yan yana dursunlar; İletişim en sonda
+     kalmalı çünkü dönüşüm adımı.
+     ⚠️ Bağlantı eklerken hapın taşmadığını ÖLÇ — kap `w-fit`, sessizce
+        büyüyor ve dar masaüstünde (1024-1280px) kenara dayanabiliyor. */
+  { label: "Blog", href: "/blog" },
   /* ⚠️ İletişim SAYFA İÇİ `#iletisim`e gidiyor, ayrı sayfaya DEĞİL. Bölüm
      sayfadaki tek gelir yolu: fiyat kartlarındaki dört CTA'nın (üç "Görüşme
      al" + "Teklif al") hepsi oraya iniyor ve ücretli kademelerde self-servis
