@@ -244,6 +244,36 @@ function Metin({
 
 export function Odak() {
   const kap = useRef<HTMLElement>(null);
+
+  /* ——— KURT KLİBİNİ GÖRÜNÜRLÜĞE BAĞLA (08-09) ———
+     ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR: `kurt.mp4` 0,7 MB ve bu bölüm sayfanın çok
+        aşağısında, ama video ANA SAYFA AÇILIR AÇILMAZ iniyordu (masaüstü ilk
+        yük listesinde ölçüldü). Mobile de açınca aynı erken indirme oraya da
+        taşınacaktı.
+     ⚠️ `preload="none"` ÇÖZÜM DEĞİL: kare sürme akıcı olsun diye `auto`
+        ŞART (aşağıdaki nota bak). Bu yüzden geciken şey `<source>`un
+        KENDİSİ — kaynak basılmadan tarayıcının indirecek bir şeyi yok.
+     ⚠️ `rootMargin` bir ekran: kullanıcı bölüme varmadan tamponlansın,
+        yoksa ilk kareler gelmiyor ve sahne donuk açılıyor. */
+  const [kurtYakin, setKurtYakin] = useState(false);
+  useEffect(() => {
+    const el = kap.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setKurtYakin(true);
+      return;
+    }
+    const g = new IntersectionObserver(
+      (girdiler) => {
+        if (girdiler.some((x) => x.isIntersecting)) {
+          setKurtYakin(true);
+          g.disconnect();
+        }
+      },
+      { rootMargin: "100% 0px" },
+    );
+    g.observe(el);
+    return () => g.disconnect();
+  }, []);
   const metinRef = useRef<HTMLDivElement>(null);
   const satirlarRef = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -374,7 +404,15 @@ export function Odak() {
      kendi başına yukarı kayıp gidiyor, maskesiz. Bir gün bindirmeyi geri
      getirirsen maskeyi `pist` ile yaz, `vh` ile DEĞİL. */
 
-  const masaustu = genis >= 1024;
+  /* ⚠️⚠️ KURT ARTIK MOBİLDE DE VAR (08-09, kullanıcı isteği). Eskiden
+     `masaustu = genis >= 1024` kapısı vardı. Kalan tek koşul `reduce`:
+     kaydırmaya bağlı kare sürme reduce-motion'da kapalı ve o zaman 0,7 MB
+     indirmenin anlamı yok (aynı gerekçe `HeroFon`da da yazılı).
+     ⚠️ KUTU BOYU MOBİLDE KÜÇÜK: masaüstündeki `h-[88%]` mobilde 743px'e denk
+        geliyor ve klibin en-boyuyla (828/1108) 555px genişliyor — 390px'lik
+        ekranda metnin üstünü tamamen örtüyordu. Mobilde `h-[32%]`: kurdun
+        tepesi ekranın %68'inde başlıyor, yani netlik bandının keskin bölgesi
+        (%36-64) BİTTİKTEN sonra. Bu yüzdeyi değiştirirsen bandı da kontrol et. */
   const kurtKaynak = genis * (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1) >= 2200
     ? "/vid/kurt-2x.mp4"
     : "/vid/kurt.mp4";
@@ -429,8 +467,8 @@ export function Odak() {
                için kurdun siyah zemini gölgeyi ezmiyor, gölge görünüyor;
                figürün kendisi gölgeden açık olduğu için o da bozulmuyor.
                Gölgeyi videonun İÇİNE gömmek imkânsız — max() koyuyu yutar. */}
-        {masaustu && !reduce && (
-          <div className="pointer-events-none absolute right-[-3%] bottom-0 h-[88%] aspect-[828/1108]">
+        {!reduce && (
+          <div className="pointer-events-none absolute right-[-3%] bottom-0 h-[32%] aspect-[828/1108] lg:h-[88%]">
             {/* taban y %89,6 · ayak x %32,6-66,9 (klipten ölçüldü) */}
             <Golge x={51.3} y={89.6} w={55} guc={0.55} />
           <video
@@ -454,7 +492,7 @@ export function Odak() {
             }}
             className="pointer-events-none absolute inset-0 h-full w-full object-contain mix-blend-lighten"
           >
-            <source src={kurtKaynak} type="video/mp4" />
+            {kurtYakin && <source src={kurtKaynak} type="video/mp4" />}
           </video>
           </div>
         )}
