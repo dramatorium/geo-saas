@@ -147,6 +147,46 @@ export async function retrieveIyzicoSubscriptionDetail({ subscriptionReferenceCo
   return iyzicoJsonRequest(`${SUBSCRIPTION_DETAIL_PATH}/${cleanReference}`, { method: 'GET' });
 }
 
+/**
+ * Aboneliği BAŞKA BİR FİYAT PLANINA geçirir (indirimli dönem → liste fiyatı).
+ *
+ * ⚠️⚠️ İNDİRİM MODELİNİN KALBİ BURASI. Landing "ilk 3 ay %10 indirim" satıyor
+ *    ama iyzico abonelik planı sabit tutarlı — tek planla yapılamıyor. Kurgu:
+ *      · indirimli plan `recurrenceCount: 3` ile 3 kez çeker ve BİTER
+ *      · 3. ödemeden sonra bu çağrı aboneliği liste planına taşır
+ *    İki plan AYNI ÜRÜNÜN altında olmak zorunda; iyzico ürünler arası
+ *    geçişe izin vermiyor. Fatura aralığı da aynı kalmalı (ikisi de MONTHLY).
+ *
+ * ⚠️⚠️ `resetRecurrenceCount: true` ŞART, VARSAYILANA BIRAKMA. `false` ise
+ *    abonelik indirimli planın BİTİŞ TARİHİNİ devralıyor — yani liste
+ *    planına geçse bile 3 ay sonra `EXPIRED` olup ödeme almayı bırakıyor.
+ *    Sessiz gelir kaybı: panelde abonelik "yükseltildi" görünür, para gelmez.
+ *
+ * ⚠️ `upgradePeriod: 'NEXT_PERIOD'` bilerek: müşteri indirimli dönemin
+ *    hakkını sonuna kadar kullansın. `NOW` dersek 3. ayın ortasında zam
+ *    yapmış oluruz ve ilan ettiğimiz "ilk 3 ay" sözünü bozarız.
+ */
+export async function upgradeIyzicoSubscription({
+  subscriptionReferenceCode,
+  newPricingPlanReferenceCode,
+  upgradePeriod = 'NEXT_PERIOD',
+}) {
+  const cleanReference = encodeURIComponent(String(subscriptionReferenceCode || '').trim());
+  if (!cleanReference) throw new AppError('Abonelik referansı eksik.', 400);
+  const cleanPlan = String(newPricingPlanReferenceCode || '').trim();
+  if (!cleanPlan) throw new AppError('Hedef fiyat planı referansı eksik.', 400);
+
+  return iyzicoJsonRequest(`${SUBSCRIPTION_DETAIL_PATH}/${cleanReference}/upgrade`, {
+    method: 'POST',
+    body: {
+      newPricingPlanReferenceCode: cleanPlan,
+      upgradePeriod,
+      useTrial: false,
+      resetRecurrenceCount: true,
+    },
+  });
+}
+
 export function createSubscriptionWebhookSignature(
   payload,
   merchantId = env.IYZICO_MERCHANT_ID,
@@ -179,6 +219,7 @@ export function verifySubscriptionWebhookSignature(payload, signature) {
 }
 
 export default {
+  upgradeIyzicoSubscription,
   isIyzicoConfigured,
   createIyzicoAuthorization,
   subscriptionCheckoutRequestBody,

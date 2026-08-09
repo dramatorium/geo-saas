@@ -28,9 +28,12 @@ process.env.EMAIL_DISPOSABLE_API = 'false';
 process.env.IYZICO_API_KEY = 'test-iyzico-api-key';
 process.env.IYZICO_SECRET = 'test-iyzico-secret';
 process.env.IYZICO_MERCHANT_ID = 'test-merchant-id';
-process.env.IYZICO_SEO_PLAN_REFERENCE = 'test-seo-plan-reference';
-process.env.IYZICO_AI_PLAN_REFERENCE = 'test-ai-plan-reference';
-process.env.IYZICO_KURUMSAL_PLAN_REFERENCE = 'test-kurumsal-plan-reference';
+process.env.IYZICO_SEO_GIRIS_PLAN_REFERENCE = 'test-seo-giris';
+process.env.IYZICO_SEO_LISTE_PLAN_REFERENCE = 'test-seo-liste';
+process.env.IYZICO_AI_GIRIS_PLAN_REFERENCE = 'test-ai-giris';
+process.env.IYZICO_AI_LISTE_PLAN_REFERENCE = 'test-ai-liste';
+process.env.IYZICO_KURUMSAL_GIRIS_PLAN_REFERENCE = 'test-kurumsal-giris';
+process.env.IYZICO_KURUMSAL_LISTE_PLAN_REFERENCE = 'test-kurumsal-liste';
 
 // Blank out any secrets a local .env carries. We assign '' (not delete) because
 // config/env.js calls dotenv.config(), which would repopulate a deleted key

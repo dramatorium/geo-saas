@@ -52,7 +52,17 @@ function publicPayment(payment) {
  *    ŞEY. İkisi bilerek ayrı; birden çok paket aynı kademeyi paylaşabilir.
  */
 function pricingPlanReference(pkg) {
-  const anahtar = pkg?.iyzicoPlanRefEnv;
+  /* ⚠️ ABONELİK HER ZAMAN **GİRİŞ** PLANINDAN BAŞLAR (indirimli, 3 tekrarlı).
+     Liste planına geçişi `abonelikYukseltme` yapıyor. Buraya liste planını
+     yazarsan müşteri ilan edilen indirimi hiç görmez. */
+  const anahtar = pkg?.iyzicoGirisPlanRefEnv;
+  if (!anahtar) return null;
+  return env[anahtar] || null;
+}
+
+/** Girişten sonra geçilecek liste planı referansı. */
+export function listePlanReference(pkg) {
+  const anahtar = pkg?.iyzicoListePlanRefEnv;
   if (!anahtar) return null;
   return env[anahtar] || null;
 }

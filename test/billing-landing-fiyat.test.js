@@ -97,11 +97,39 @@ test("07-26'nın yanlış rakamları geri sızmadı", () => {
   }
 });
 
-test('her paketin iyzico plan referansı için bir ortam değişkeni adı var', () => {
+test('her paketin İKİ iyzico plan referansı da tanımlı', () => {
   for (const pkg of Object.values(BILLING_PACKAGES)) {
+    /* ⚠️ İKİSİ DE ŞART. Yalnız giriş planı olursa müşteri indirimli abone
+       olur ama 3. aydan sonra taşınacağı plan yoktur; abonelik EXPIRED olup
+       ödeme sessizce kesilir — panelde her şey normal görünür. */
     assert.ok(
-      pkg.iyzicoPlanRefEnv && pkg.iyzicoPlanRefEnv.startsWith('IYZICO_'),
-      `"${pkg.name}" paketinde iyzicoPlanRefEnv eksik — abonelik başlatılamaz.`,
+      pkg.iyzicoGirisPlanRefEnv?.startsWith('IYZICO_'),
+      `"${pkg.name}": iyzicoGirisPlanRefEnv eksik — abonelik başlatılamaz.`,
+    );
+    assert.ok(
+      pkg.iyzicoListePlanRefEnv?.startsWith('IYZICO_'),
+      `"${pkg.name}": iyzicoListePlanRefEnv eksik — indirim bitince abonelik ölür.`,
+    );
+    assert.notEqual(
+      pkg.iyzicoGirisPlanRefEnv,
+      pkg.iyzicoListePlanRefEnv,
+      `"${pkg.name}": giriş ve liste planı aynı değişkene bakıyor — indirim hiç bitmez.`,
+    );
+  }
+});
+
+test('indirimli tutar landing\'deki %10 ile birebir', () => {
+  /* ⚠️ Landing `AY_CARPAN = 0.9` ile hesaplıyor ve kartta o rakam yazıyor.
+     Katalogdaki `indirimliTRY` ondan saparsa müşteri ekranda bir tutar
+     görüp iyzico'da başka tutar öder — bu projede iki kez olan hata. */
+  const kaynak = readFileSync(new URL(`../${TSX}`, import.meta.url), 'utf8');
+  const carpan = Number(kaynak.match(/const AY_CARPAN = ([\d.]+)/)?.[1]);
+  assert.ok(Number.isFinite(carpan), 'AY_CARPAN Pricing.tsx\'te bulunamadı');
+  for (const pkg of Object.values(BILLING_PACKAGES)) {
+    assert.equal(
+      pkg.indirimliTRY,
+      Math.round(pkg.priceTRY * carpan),
+      `"${pkg.name}": katalog indirimli ₺${pkg.indirimliTRY}, landing ₺${Math.round(pkg.priceTRY * carpan)}`,
     );
   }
 });

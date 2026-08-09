@@ -23,7 +23,15 @@ function billingPackages() {
        bakan sürüm hepsini aynı iyzico planına eşliyordu (bkz. paymentService
        içindeki not). Referansı girilmemiş paket panelde "satın alınamaz"
        görünür, sessizce yanlış tutar çekmez. */
-    available: Boolean(pkg.iyzicoPlanRefEnv && env[pkg.iyzicoPlanRefEnv]),
+    /* ⚠️ İKİSİ DE dolu olmalı: yalnız giriş planı varsa müşteri indirimli
+       abone olur ama 3. aydan sonra taşınacağı plan yoktur — abonelik
+       EXPIRED olup ödeme kesilir. Eksikse paket "satın alınamaz" görünür. */
+    available: Boolean(
+      pkg.iyzicoGirisPlanRefEnv &&
+        env[pkg.iyzicoGirisPlanRefEnv] &&
+        pkg.iyzicoListePlanRefEnv &&
+        env[pkg.iyzicoListePlanRefEnv],
+    ),
   }));
 }
 

@@ -24,6 +24,7 @@ import logger from '../logger.js';
 import env from '../../config/env.js';
 import prisma from '../db/prisma.js';
 import { startScheduler } from '../scheduler/agentHeartbeat.js';
+import { startAbonelikYukseltme } from '../payments/abonelikYukseltme.js';
 import { releaseUsageReservation } from '../billing/usageService.js';
 import { initSentry, captureException } from '../observability/sentry.js';
 import { startQueueLagMonitor } from '../observability/queueLagMonitor.js';
@@ -149,6 +150,9 @@ logger.info('🚀 Okami BullMQ worker süreci (circuit-breaker + DLQ aktif).');
 // Redis dağıtık kilidiyle tekilleştirilir (çoklu worker güvenli).
 startScheduler();
 
+/* ⚠️ İndirimli dönemden liste planına geçiş. Bu çağrı kalkarsa her abonelik
+   üçüncü ayın sonunda EXPIRED olup ödeme almayı SESSİZCE bırakır. */
+startAbonelikYukseltme();
 // Gözlemlenebilirlik: kuyruk birikmesi izleme + finansal anomali taraması.
 startQueueLagMonitor();
 if (cron.validate(env.FINANCIAL_ANOMALY_CRON)) {

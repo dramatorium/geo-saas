@@ -54,9 +54,16 @@ export const PLAN_LIMITS = Object.freeze({
  *    `BillingSubscription.packageId` zaten kayıtlı, yani hangi paketin
  *    alındığı biliniyor.
  *
- * ⚠️ `iyzicoPlanRefEnv`: iyzico panelinde ÜÇ ayrı abonelik planı tanımlanacak
- *    ve referans kodları bu ortam değişkenlerine girilecek. Kod burada
- *    tutulmuyor — ortam değişkeni, çünkü sandbox ve canlıda farklı. */
+ * ⚠️⚠️ HER PAKETİN İKİ PLANI VAR — İNDİRİM MODELİ BÖYLE ÇALIŞIYOR. Landing
+ *    "ilk 3 ay %10 indirim" satıyor; iyzico abonelik planı sabit tutarlı
+ *    olduğu için tek planla yapılamıyor. Kurgu:
+ *      GİRİŞ planı  → indirimli tutar, `recurrenceCount: 3` (3 kez çekip biter)
+ *      LİSTE planı  → liste tutarı, tekrar sınırı yok
+ *    3. ödemeden sonra `services/payments/abonelikYukseltme.js` aboneliği
+ *    liste planına taşıyor. İkisi iyzico'da AYNI ÜRÜNÜN altında olmalı.
+ * ⚠️ Referanslar kodda değil ortam değişkeninde: sandbox ve canlıda farklı.
+ * ⚠️ `indirimliTRY` landing'deki `AY_CARPAN` (0,9) ile birebir olmalı;
+ *    `test/billing-landing-fiyat.test.js` bunu da doğruluyor. */
 export const BILLING_PACKAGES = Object.freeze({
   'seo-danismanlik': Object.freeze({
     id: 'seo-danismanlik',
@@ -65,7 +72,10 @@ export const BILLING_PACKAGES = Object.freeze({
     interval: 'MONTHLY',
     plan: 'PRO',
     priceTRY: 10000,
-    iyzicoPlanRefEnv: 'IYZICO_SEO_PLAN_REFERENCE',
+    indirimliTRY: 9000,
+    indirimAySayisi: 3,
+    iyzicoGirisPlanRefEnv: 'IYZICO_SEO_GIRIS_PLAN_REFERENCE',
+    iyzicoListePlanRefEnv: 'IYZICO_SEO_LISTE_PLAN_REFERENCE',
     /* Landing matrisi: genel SEO ✓ · yapısal sinyal deploy ✗ · haftalık tarama */
     limitler: Object.freeze({ injector: false, taramaSikligi: 'HAFTALIK' }),
   }),
@@ -76,7 +86,10 @@ export const BILLING_PACKAGES = Object.freeze({
     interval: 'MONTHLY',
     plan: 'PRO',
     priceTRY: 15000,
-    iyzicoPlanRefEnv: 'IYZICO_AI_PLAN_REFERENCE',
+    indirimliTRY: 13500,
+    indirimAySayisi: 3,
+    iyzicoGirisPlanRefEnv: 'IYZICO_AI_GIRIS_PLAN_REFERENCE',
+    iyzicoListePlanRefEnv: 'IYZICO_AI_LISTE_PLAN_REFERENCE',
     /* Landing matrisi: yapısal sinyal deploy ✓ · öncesi/sonrası ✓ · haftalık */
     limitler: Object.freeze({ injector: true, taramaSikligi: 'HAFTALIK' }),
   }),
@@ -87,7 +100,10 @@ export const BILLING_PACKAGES = Object.freeze({
     interval: 'MONTHLY',
     plan: 'PRO',
     priceTRY: 20000,
-    iyzicoPlanRefEnv: 'IYZICO_KURUMSAL_PLAN_REFERENCE',
+    indirimliTRY: 18000,
+    indirimAySayisi: 3,
+    iyzicoGirisPlanRefEnv: 'IYZICO_KURUMSAL_GIRIS_PLAN_REFERENCE',
+    iyzicoListePlanRefEnv: 'IYZICO_KURUMSAL_LISTE_PLAN_REFERENCE',
     /* Landing matrisi: + geniş içerik kapsamı · öncelikli destek · GÜNLÜK tarama.
        ⚠️ Kademe yine PRO: çok kiracılı panel / ekip / white-label YALNIZ Ajans
           Ortaklığı'nda var ve o paket self-servis DEĞİL (teklif usulü). */
