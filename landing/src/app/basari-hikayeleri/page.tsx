@@ -9,6 +9,12 @@ export const metadata: Metadata = {
   title: "Başarı hikayeleri · Okami",
   description:
     "Ölçülmüş sonuçlar: hangi işletmede ne yapıldı, ne kadar sürdü, hangi araçla doğrulandı.",
+  /* ⚠️⚠️ CANONICAL BURADA OLMAK ZORUNDA. Kök `layout.tsx` `canonical: "/"`
+     taşıyor ve tanımlamayan sayfa onu MİRAS ALIYOR — yani Google'a "bu sayfa
+     ana sayfanın kopyası" deniyor. 08-09'da beş sayfada birden ölçüldü
+     (`/rehber`, `/blog`, `/basari-hikayeleri`, `/degisiklikler`,
+     `/basari-hikayeleri/[dilim]`). Yeni sayfa eklerken ATLAMA. */
+  alternates: { canonical: "/basari-hikayeleri" }
 };
 
 /* ——— VAKA LİSTESİ ———

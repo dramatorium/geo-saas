@@ -4,6 +4,12 @@ import { YaziSayfasi } from "@/components/ui/YaziSayfasi";
 export const metadata: Metadata = {
   title: "Değişiklikler · Okami",
   description: "Okami'de neyin ne zaman değiştiği. Tarihli, kısa, abartısız.",
+  /* ⚠️⚠️ CANONICAL BURADA OLMAK ZORUNDA. Kök `layout.tsx` `canonical: "/"`
+     taşıyor ve tanımlamayan sayfa onu MİRAS ALIYOR — yani Google'a "bu sayfa
+     ana sayfanın kopyası" deniyor. 08-09'da beş sayfada birden ölçüldü
+     (`/rehber`, `/blog`, `/basari-hikayeleri`, `/degisiklikler`,
+     `/basari-hikayeleri/[dilim]`). Yeni sayfa eklerken ATLAMA. */
+  alternates: { canonical: "/degisiklikler" }
 };
 
 /* ——— DEĞİŞİKLİKLER ———

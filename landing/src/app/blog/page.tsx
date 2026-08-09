@@ -7,6 +7,12 @@ export const metadata: Metadata = {
   title: "Blog · Okami",
   description:
     "AI motorlarında görünürlük üzerine notlar: neyi nasıl ölçüyoruz, ne işe yarıyor, ne yaramıyor.",
+  /* ⚠️⚠️ CANONICAL BURADA OLMAK ZORUNDA. Kök `layout.tsx` `canonical: "/"`
+     taşıyor ve tanımlamayan sayfa onu MİRAS ALIYOR — yani Google'a "bu sayfa
+     ana sayfanın kopyası" deniyor. 08-09'da beş sayfada birden ölçüldü
+     (`/rehber`, `/blog`, `/basari-hikayeleri`, `/degisiklikler`,
+     `/basari-hikayeleri/[dilim]`). Yeni sayfa eklerken ATLAMA. */
+  alternates: { canonical: "/blog" }
 };
 
 /* ——— BLOG ———

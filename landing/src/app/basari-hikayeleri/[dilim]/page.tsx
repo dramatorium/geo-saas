@@ -32,6 +32,9 @@ export async function generateMetadata({
   return {
     title: `${v.baslik} · ${v.musteriKisa}`,
     description: v.metaOzet,
+    /* ⚠️ Kök layout'un `canonical: "/"`unu ez — yoksa her vaka sayfası
+       ana sayfanın kopyası sayılıyor (08-09'da ölçüldü). */
+    alternates: { canonical: `/basari-hikayeleri/${v.dilim}` },
   };
 }
 

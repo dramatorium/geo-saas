@@ -119,6 +119,41 @@ case "$govde" in
   *) kotu "footer'da /iade bağlantısı KAYIP — iyzico üye işyeri koşulu" ;;
 esac
 
+# ⚠️⚠️ CANONICAL KENDİNİ GÖSTERMELİ — 08-09'da BEŞ SAYFADA BİRDEN BOZUKTU.
+#    Kök `layout.tsx` `alternates: { canonical: "/" }` taşıyor ve kendi
+#    canonical'ını TANIMLAMAYAN sayfa onu miras alıyor; sonuç Google'a
+#    "bu sayfa ana sayfanın kopyası" demek, yani sayfa dizine girmiyor.
+#    Sessizce olan bir kusur: sayfa ekranda kusursuz görünüyor.
+#    Yeni sayfa eklerken `alternates.canonical` yazmayı atlarsan bu kontrol
+#    yakalar.
+say ""
+say "── canonical (sitemap'teki her sayfa kendini göstermeli)"
+kanon_kotu=0
+kanon_sayac=0
+kanon_liste=""
+for u in $(curl -s -m 20 "$B/sitemap.xml" | sed -n 's|.*<loc>\(.*\)</loc>.*|\1|p'); do
+  kanon_sayac=$((kanon_sayac+1))
+  c=$(curl -s -m 12 "$u" | sed -n 's|.*<link rel="canonical" href="\([^"]*\)".*|\1|p' | head -1)
+  # sondaki eğik çizgiyi yok say
+  a="${u%/}"; b="${c%/}"
+  if [ -z "$c" ]; then
+    kanon_kotu=$((kanon_kotu+1)); kanon_liste="$kanon_liste ${u#$B}(YOK)"
+  elif [ "$a" != "$b" ]; then
+    kanon_kotu=$((kanon_kotu+1)); hedef="${b#$B}"; [ -z "$hedef" ] && hedef="(ana sayfa)"
+    kanon_liste="$kanon_liste ${u#$B}→$hedef"
+  fi
+done
+# ⚠️ BOŞ LİSTE = SAHTE ✓. İlk yazımda `$SITE` diye olmayan bir değişken
+#    kullanmıştım; curl hiç URL alamadı, döngü hiç dönmedi ve kontrol
+#    "✓ hepsi doğru" dedi. Sayaç kontrolü o tuzağı kapatıyor.
+if [ "$kanon_sayac" = "0" ]; then
+  kotu "canonical kontrolü ÇALIŞMADI — sitemap'ten hiç URL okunamadı"
+elif [ "$kanon_kotu" = "0" ]; then
+  say "  ✓ $kanon_sayac sayfanın hepsi kendi canonical'ını gösteriyor"
+else
+  kotu "$kanon_kotu sayfada YANLIŞ canonical:$kanon_liste"
+fi
+
 # ─────────────────── 4) Sunucu tarafı ───────────────────
 say ""
 say "── konteynerler ve kaynaklar"

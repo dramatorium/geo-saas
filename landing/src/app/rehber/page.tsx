@@ -6,6 +6,12 @@ export const metadata: Metadata = {
   title: "Kullanım rehberi · Okami",
   description:
     "Okami'yi en verimli kullanmanız için kısa kılavuz: kavramlar, kurulum ve haftalık döngü.",
+  /* ⚠️⚠️ CANONICAL BURADA OLMAK ZORUNDA. Kök `layout.tsx` `canonical: "/"`
+     taşıyor ve tanımlamayan sayfa onu MİRAS ALIYOR — yani Google'a "bu sayfa
+     ana sayfanın kopyası" deniyor. 08-09'da beş sayfada birden ölçüldü
+     (`/rehber`, `/blog`, `/basari-hikayeleri`, `/degisiklikler`,
+     `/basari-hikayeleri/[dilim]`). Yeni sayfa eklerken ATLAMA. */
+  alternates: { canonical: "/rehber" }
 };
 
 /* ——— KULLANIM REHBERİ ———
