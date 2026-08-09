@@ -93,6 +93,9 @@ export function KurtKlip({
 }) {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLVideoElement>(null);
+  /* ⚠️ Gözlemci SARMALAYICIYI izliyor, videoyu DEĞİL — video artık `yakin`
+     olana kadar hiç basılmıyor, yani izlenecek bir öğe olmuyordu. */
+  const kap = useRef<HTMLDivElement>(null);
   /* Öğe kadraja YAKLAŞANA kadar ne afiş ne video inmesin — ayrıntı aşağıda. */
   const [yakin, setYakin] = useState(false);
 
@@ -123,7 +126,7 @@ export function KurtKlip({
      ⚠️ `IntersectionObserver` yoksa (çok eski tarayıcı) doğrudan `true` —
         eski davranışa düşer, bozulmaz. */
   useEffect(() => {
-    const v = ref.current;
+    const v = kap.current;
     if (!v) return;
     if (typeof IntersectionObserver === "undefined") {
       setYakin(true);
@@ -153,6 +156,15 @@ export function KurtKlip({
   }, [reduce, yakin]);
 
   return (
+    /* ⚠️⚠️ BOŞ `<video>` BASMA — 08-10'da Capabilities'te bildirilen hatanın
+       aynısı: ne posteri ne kaynağı olan bir video öğesini tarayıcı SİYAH
+       DİKDÖRTGEN olarak boyayabiliyor ve kullanıcı "kaydırınca düzeliyor"
+       diye görüyor. Sarmalayıcı yer tutuyor, video yalnız kadraja
+       yaklaşınca basılıyor.
+       ⚠️ Sarmalayıcıya `opacity`/`transform`/`filter` EKLEME: yığın bağlamı
+          kurar ve `mix-blend` kullanan kardeşleri bozar. */
+    <div ref={kap} className={className}>
+      {yakin ? (
     <video
       ref={ref}
       aria-hidden
@@ -160,18 +172,16 @@ export function KurtKlip({
       muted
       playsInline
       preload="none"
-      poster={yakin ? afis : undefined}
+      poster={afis}
       width={en}
       height={boy}
-      className={`select-none ${className}`}
+      className="select-none size-full"
       style={maskeStil(tuyX, tuyY)}
     >
-      {yakin && (
-        <>
-          <source src={webm} type="video/webm" />
-          <source src={mp4} type="video/mp4" />
-        </>
-      )}
+      <source src={webm} type="video/webm" />
+      <source src={mp4} type="video/mp4" />
     </video>
+      ) : null}
+    </div>
   );
 }
