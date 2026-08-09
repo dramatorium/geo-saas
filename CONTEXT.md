@@ -829,6 +829,27 @@ Masaüstü durakları `cx≈0,77` ile sağı gösteriyor; mobilde orada hiçbir 
 **Doğrulandı:** `?q=llms` girdiyi dolduruyor + 3 soruya filtreliyor · elle yazınca URL yazılıyor · geri tuşu tek adımda çıkıyor.
 **Yan fayda:** arama sonucu artık paylaşılabilir/yer imine eklenebilir, iç bağlantı yüzeyi genişledi.
 
+**⛔ 2026-08-09 — İYZİCO ABONELİK: KOD HAZIR, MODÜL KAPALI (BLOKE, kullanıcı tarafında).**
+Ödeme altyapısının tamamı yazıldı, test edildi ve yayında (947 test). **Tek engel iyzico hesabında abonelik modülünün açık olmaması.**
+
+**TEŞHİS — SORUN BİZDE DEĞİL, ölçüldü:**
+| Test | Sonuç | Anlam |
+|---|---|---|
+| `/payment/test` (v1) | 200 success | anahtarlar geçerli, bağlantı var |
+| `GET /v2/subscription/products` (sorgusuz) | **422 "Sistem hatası"** | kimlik doğrulama GEÇTİ, servis hata veriyor |
+| `POST /v2/subscription/products` | 422 "Sistem hatası" | aynı |
+| Panelde "Abonelik" menüsü | **YOK** | modül provizyonlanmamış |
+**⚠️ 401 → 422 dönüşü kritik:** imza ve anahtarlar DOĞRU. Bir daha imza hata ayıklamaya girişme; sorun hesap provizyonu.
+**⚠️ SORGU DİZESİ İMZAYI BOZUYOR:** `GET .../products?page=1&count=10` 401 veriyor, sorgusuz hâli geçiyor. Liste çağrısı yazarken bunu hatırla.
+
+**KULLANICI YAPACAK:** iyzico desteğinden abonelik modülünü **hem sandbox (üye işyeri 3432177) hem canlı** hesap için açtırmak.
+**AÇILINCA (10 dakikalık iş):** `docker compose exec api node scripts/ops/iyzico-plan-kur.js --kur` → 3 ürün + 6 plan oluşur, dönen 6 referansı `.env`e yaz → `docker compose up -d api worker` → uçtan uca test.
+**⚠️ Betik İDEMPOTENT DEĞİL** — iki kez çalıştırma, önce `--liste`.
+
+**⏸ B SEÇENEĞİ BİLEREK ALINMADI (kullanıcı kararı):** tek seferlik ödemeyle (yıllık peşin ₺96.000/144.000/192.000) başlamak mümkündü, kullanıcı "abonelik olayını çözelim" dedi. Modül uzun sürerse bu masada duruyor.
+
+**Sunucudaki `.env` durumu:** `IYZICO_API_KEY`/`SECRET`/`MERCHANT_ID`(3432177)/`BASE_URL`(sandbox) **dolu**; 6 plan referansı **boş** (bilerek — dolu ama geçersiz olsaydı paket "satın alınabilir" görünüp checkout'ta patlardı).
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.
