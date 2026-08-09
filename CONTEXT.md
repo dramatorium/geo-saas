@@ -853,6 +853,17 @@ Masaüstü durakları `cx≈0,77` ile sağı gösteriyor; mobilde orada hiçbir 
 
 **Sunucudaki `.env` durumu:** `IYZICO_API_KEY`/`SECRET`/`MERCHANT_ID`(3432177)/`BASE_URL`(sandbox) **dolu**; 6 plan referansı **boş** (bilerek — dolu ama geçersiz olsaydı paket "satın alınabilir" görünüp checkout'ta patlardı).
 
+**★ 2026-08-10 — 15 EKSİK REHBER YAZILDI (3 → 18).** SSS'teki 22 soru var olmayan rehber slug'larına işaret ediyordu; `rehberVar()` kapısı bağlantıları gizlediği için kırık değildi ama iç bağlantı ağı boştu.
+**Yazılanlar:** GEO 6 (`geo-nedir` · `yapay-zeka-gorunurlugu` · `google-ai-overviews` · `entity-optimization` · `llms-txt` · `ai-share-of-voice`) · SEO 3 (`semantik-seo` · `arama-niyeti` · `entity-based-seo`) · Danışmanlık 6 (`yapay-zeka-danismanligi` · `yapay-zeka-stratejisi` · `ai-agentlari` · `yapay-zeka-otomasyonu` · `llm-entegrasyonu` · `yapay-zeka-roi`).
+**⚠️⚠️ `geo/geo-nedir` İLE `/blog/geo-nedir` AYNI KONUDA — BİLEREK, ÜÇÜNCÜSÜNÜ AÇMA.** Blog konuk yazısı (Alper Batuhan Yılmaz) kavramı geniş anlatan tarihli bir metin; rehber SSS'ten gelen iki somut soruya cevap veriyor ve **"ne kadar sürede sonuç"** kısmı blogda hiç yok. İkisi birbirine bağlı.
+**⚠️ İçerikte uydurma sayı YOK.** Süre aralıkları "garanti değil, beklenti çerçevesi" diye işaretli; ölçülemeyen iddialar açıkça ölçülemez deniyor (sitenin kendi kuralı).
+**Doğrulandı:** SSS'ten eksik rehber kalmadı · `ilgili` bağlantılarının hepsi geçerli · 947 test geçiyor. Sitemap `REHBERLER`i otomatik okuyor, `robots.txt`teki `/geo` `/seo` `/danismanlik` önekleri yenileri de kapsıyor — ikisinde elle iş yok.
+
+**★ 2026-08-10 — BOŞ `<video>` SİYAH KUTU HATASI (kullanıcı bildirdi, 08-09 regresyonu).**
+Tembel yüklemede yalnız `poster` ve `<source>` koşulluydu; sonuç, kadraja girene kadar **ne posteri ne kaynağı olan** bir `<video>` öğesiydi ve tarayıcı onu **siyah dikdörtgen** olarak boyuyordu. Kullanıcı "aşağı kaydırınca düzeliyor" diye bildirdi — kadraja girince yükleniyordu.
+**⚠️ KOŞUL ÖĞENİN KENDİSİNDE OLMALI:** boş `<video>` hiç basılmamalı. `Capabilities` ve `KurtKlip` düzeltildi; `KurtKlip`te gözlemci videodan **sarmalayıcıya** taşındı (video basılmayınca izlenecek öğe kalmıyordu).
+**⚠️ `opacity-0` ile gizleme DENEME:** yığın bağlamı kurar ve `mix-blend` kullanan kardeşleri bozar (Odak'taki kurt notu).
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.
