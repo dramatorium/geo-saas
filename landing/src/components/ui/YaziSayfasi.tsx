@@ -26,11 +26,23 @@ import { AltSayfa } from "@/components/ui/AltSayfa";
 export function YaziSayfasi({
   baslik,
   ozet,
+  giris,
   bosluk,
   children,
 }: {
   baslik: string;
   ozet: string;
+  /* ——— GİRİŞ PARAGRAFI (08-09) ———
+     ⚠️⚠️ `ozet`İN YERİNE DEĞİL, ALTINA. `ozet` tek satırlık vaat cümlesi ve
+        arama sonucu açıklamasıyla aynı ses; bu ise sayfanın ne olduğunu
+        anlatan gövde metni.
+     ⚠️ NEDEN EKLENDİ — ÖLÇÜM: liste sayfaları çok inceydi (`/blog` 129,
+        `/basari-hikayeleri` 143, `/degisiklikler` 86 kelime) ve kendi
+        başlarına sıralanamıyordu; sayfada yalnız başlık + bağlantı listesi
+        vardı. Yeni liste sayfası eklerken `giris` yazmayı atlama.
+     ⚠️ İsteğe bağlı: yazmazsan hiçbir şey basılmıyor, eski sayfalar
+        kırılmıyor. */
+  giris?: string;
   /** İçerik yokken gösterilecek tek cümle — sayfanın ne olacağını söyler. */
   bosluk: string;
   children?: React.ReactNode;
@@ -49,6 +61,9 @@ export function YaziSayfasi({
               {baslik}
             </h1>
             <p className="text-lead mt-4 leading-relaxed text-t2">{ozet}</p>
+            {giris && (
+              <p className="text-t2 measure mt-5 text-sm leading-relaxed">{giris}</p>
+            )}
           </div>
 
           <div className="mt-12">

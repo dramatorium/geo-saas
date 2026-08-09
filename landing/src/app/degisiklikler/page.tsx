@@ -32,6 +32,7 @@ export default function Degisiklikler() {
     <YaziSayfasi
       baslik="Değişiklikler"
       ozet="Okami'de neyin ne zaman değiştiği. Tarihli, kısa, abartısız."
+      giris="Okami'de neyin ne zaman değiştiğinin açık kaydı. Yeni özellikler, düzeltmeler ve kaldırdığımız şeyler — kaldırdıklarımız da dâhil. Bir şeyin çalışmadığını fark edersek onu da buraya yazıyoruz."
       bosluk="İlk kayıt henüz yazılmadı. Buraya yalnızca yayına alınmış, müşterinin gördüğü değişiklikler girilecek; iç düzenlemeler değil."
     >
       {GIRDILER.length > 0 ? (

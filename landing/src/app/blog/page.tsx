@@ -39,6 +39,7 @@ export default function Blog() {
     <YaziSayfasi
       baslik="Blog"
       ozet="AI motorlarında görünürlük üzerine notlar: neyi nasıl ölçüyoruz, ne işe yarıyor, ne yaramıyor."
+      giris="Yapay zekâ görünürlüğü hızlı değişen bir alan ve etrafında çok kesin konuşan var. Burada yalnız ölçtüğümüz, tekrarlayabildiğimiz ve kaynağını gösterebildiğimiz şeyleri yazıyoruz. Bir iddia ölçülmediyse ölçülmediğini söylüyoruz."
       bosluk="İlk yazı hazırlanıyor. Burada ölçüme dayanan, tekrarlanabilir şeyler yayımlanacak; genel geçer SEO tavsiyesi değil."
     >
       {yazilar.length > 0 ? (

@@ -788,6 +788,23 @@ Masaüstü durakları `cx≈0,77` ile sağı gösteriyor; mobilde orada hiçbir 
 **Doğrulandı:** 9 kaydırma noktasında kelepçe kaçağı YOK (mobil + masaüstü) · masaüstü durak sırası birebir aynı · altyazı her durakta ekranda, opaklık 1.
 **⚠️ 72%'de altyazı yok sanmıştım — YANLIŞ ALARM:** ekran görüntüsü `AnimatePresence` geçişine denk gelmişti; 1500ms bekleyince her durakta görünüyor.
 
+**★ 2026-08-09 — MOBİL/MASAÜSTÜ FARKI KAPATILDI: KURT + HERO VİDEOSU.**
+**Odak'taki kurt (`Odak.tsx`):** `masaustu = genis >= 1024` kapısı kalktı, kalan tek koşul `reduce`.
+**⚠️ KUTU MOBİLDE KÜÇÜK:** masaüstündeki `h-[88%]` mobilde 743px'e denk geliyor ve klibin en-boyuyla (828/1108) **555px** genişliyor — 390px ekranda metni tamamen örtüyordu. Mobilde `h-[32%]` (202×270): kurdun tepesi ekranın **%68**'inde, yani netlik bandının keskin bölgesi (%36-64) bittikten sonra. **Bu yüzdeyi değiştirirsen bandı da kontrol et.**
+**⚠️⚠️ YAN FAYDA — 0,7 MB ERKEN İNDİRME DE DÜZELDİ:** `kurt.mp4` ana sayfa açılır açılmaz iniyordu, **masaüstünde de**. `preload="none"` çözüm DEĞİL (kare sürmenin akıcılığı için `auto` şart) — geciken şey `<source>`un KENDİSİ.
+
+**Hero videosu (`HeroFon.tsx`):** `GENIS_ESIK` altında durağan kare vardı, iki gerekçesi vardı:
+1. **BOYUT — ÇÖZÜLDÜ.** En küçük masaüstü kodlaması `sahne.mp4` **3,0 MB**, mobil sayfa toplamı **464 KB** idi (6,5 kat). ffmpeg ile 960px genişlikte `sahne-mobil.mp4` üretildi: **0,34 MB**. **⚠️ Kare aralığı `-g 12` bilerek KISA — kare sürmede seek maliyetini belirleyen çözünürlük değil, en yakın anahtar kareye olan mesafe.**
+2. **⚠️⚠️ iOS SAFARI — ÇÖZÜLMEDİ, RİSK DURUYOR.** Safari duraklatılmış videoda `currentTime` atamasını takılarak işliyor. Burada yalnız Chrome test edilebiliyor. **Geri dönüş tek satır:** `GENIS_ESIK` altında `"mobil"` yerine yine `"yok"` döndür.
+**Ölçüldü:** mobil `currentTime` 0→0,98→1,94→2,85→3,81→4,77 · ilk yük 464 → **814 KB** · masaüstü değişmedi · **mobil+reduce'ta video YOK, 409 KB** (eski garanti korundu).
+
+**★ 2026-08-09 — SEO RAPORU 5-10 KAPATILDI.**
+**5+6 (başlık/açıklama kesilmesi) — GÖRÜNEN METNE DOKUNMADAN.** **⚠️⚠️ `ozet` ÜÇ YERDE KULLANILIYORDU:** meta açıklaması, vaka sayfasının görünen girişi ve liste kartı. Meta için kısaltmak görünen metni de kısaltıyordu → ayrı meta alanları açıldı (`metaOzet`, `musteriKisa`). ana sayfa 169→156 · vaka açıklaması 306→154 · vaka başlığı 80→55 krk. Canlıda doğrulandı, görünen giriş aynı.
+**7 (ince liste sayfaları) — kullanıcı onayıyla giriş metni eklendi.** `YaziSayfasi`ya isteğe bağlı `giris` prop'u. `/blog` 129→156 · `/basari-hikayeleri` 143→169 · `/degisiklikler` 86→112 kelime. **⚠️ Yeni liste sayfası eklerken `giris` yazmayı atlama.**
+**⚠️ 8 (Offer/Service şeması) YAPILMADI VE YAPILMAMALI** — `layout.tsx`teki mevcut not bunun **08-08'de zaten karara bağlandığını** gösteriyor: `offers` bloğu kaldırılmıştı çünkü sitede görünenin **5-7 katı düşük** fiyat bildiriyordu. Fiyat iki kaynakta (`config/plans.js` vs `Pricing.tsx`) hâlâ ayrışık; eşitlenmeden yapısal veriye fiyat koymak sapmayı **sessizce** geri getirir.
+**⚠️ 9 (`/sss` TTFB 1341ms) YANLIŞ ALARM** — 5 ölçümde 290-383ms, diğer sayfalarla aynı (309-322ms). İlk denetimdeki değer deploy sonrası **soğuk ilk istekti**. Bir daha kovalama.
+**⏸ 10 (site dışı otorite)** — kullanıcı tarafı: dizin/liste/profil kayıtları, `Organization.sameAs`ı besleyecek.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.
