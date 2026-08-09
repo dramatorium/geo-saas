@@ -842,7 +842,10 @@ Masaüstü durakları `cx≈0,77` ile sağı gösteriyor; mobilde orada hiçbir 
 **⚠️ 401 → 422 dönüşü kritik:** imza ve anahtarlar DOĞRU. Bir daha imza hata ayıklamaya girişme; sorun hesap provizyonu.
 **⚠️ SORGU DİZESİ İMZAYI BOZUYOR:** `GET .../products?page=1&count=10` 401 veriyor, sorgusuz hâli geçiyor. Liste çağrısı yazarken bunu hatırla.
 
-**KULLANICI YAPACAK:** iyzico desteğinden abonelik modülünü **hem sandbox (üye işyeri 3432177) hem canlı** hesap için açtırmak.
+**KULLANICI YAPACAK — RESMİ YOL (docs.iyzico.com/urunler/abonelik/abonelik-entegrasyonu):**
+  · **Sandbox:** `entegrasyon@iyzico.com`'a e-posta (kayıtlı e-posta ya da üye işyeri no yeterli; bizde 3432177 / admin@okamihub.com)
+  · **Canlı:** panelde **Eklentiler** sayfasından **SATIN ALINIYOR** — ⚠️ ücretli eklenti (ilk 3 ay ücretsiz, sonrası aylık ~199 TL). Görünmüyorsa `destek@iyzico.com`.
+  ⚠️ İkisi ayrı işlem; sandbox açılıp canlı unutulursa yayına alırken tekrar beklenir.
 **AÇILINCA (10 dakikalık iş):** `docker compose exec api node scripts/ops/iyzico-plan-kur.js --kur` → 3 ürün + 6 plan oluşur, dönen 6 referansı `.env`e yaz → `docker compose up -d api worker` → uçtan uca test.
 **⚠️ Betik İDEMPOTENT DEĞİL** — iki kez çalıştırma, önce `--liste`.
 
