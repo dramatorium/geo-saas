@@ -82,7 +82,13 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
       dateModified: y.tarih,
       inLanguage: "tr-TR",
       mainEntityOfPage: { "@type": "WebPage", "@id": `${SITE}/blog/${y.dilim}` },
-      author: { "@type": "Organization", name: "Okami", url: SITE },
+      /* ⚠️⚠️ KONUK YAZIDA YAZAR KURUM DEĞİL KİŞİ. Sabit "Okami" bırakılsaydı
+         şema, sayfada görünen imzayla çelişirdi — Google çelişkili yapısal
+         veriyi yok sayıyor, üstelik başkasının metnini kendimize mal etmiş
+         olurduk. `yazar` boşsa yazı gerçekten Okami'nin. */
+      author: y.yazar
+        ? { "@type": "Person", name: y.yazar }
+        : { "@type": "Organization", name: "Okami", url: SITE },
       publisher: { "@type": "Organization", name: "Okami", url: SITE },
     },
   ];
@@ -121,7 +127,22 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
             <h1 className="baslik-duz text-h2 text-t1">{y.baslik}</h1>
             <p className="lab mt-4">
               <time dateTime={y.tarih}>{trTarih(y.tarih)}</time>
+              {/* ⚠️ DIŞ YAZARIN ADI BASILMAK ZORUNDA. Başkasının metnini
+                  imzasız yayımlamak hem haksızlık hem de aşağıdaki `Article`
+                  şemasındaki `author` alanıyla çelişir. */}
+              {y.yazar && <> · {y.yazar}</>}
             </p>
+
+            {/* ——— YÖNTEM NOTU ———
+                ⚠️ Metin yapay zekâ desteğiyle hazırlandıysa bunu SÖYLEMEK
+                   zorundayız. Sitenin kendi vaadi "doğrulanmamış hiçbir şeyi
+                   sonuç diye göstermeyiz"; nasıl hazırlandığını gizleyen bir
+                   yazı o vaadi çürütür. Kaldırma. */}
+            {y.yontemNotu && (
+              <p className="border-line/60 text-t3 mt-5 border-l-2 pl-4 text-sm leading-relaxed">
+                {y.yontemNotu}
+              </p>
+            )}
 
             {y.giris.map((p) => (
               <p key={p} className="text-lead text-t2 mt-5 leading-relaxed">

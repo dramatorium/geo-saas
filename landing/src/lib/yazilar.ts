@@ -27,9 +27,137 @@ export type Yazi = {
   bolumler: RehberBolum[];
   /** İlgili rehber slug'ları — iç bağlantı ağının bir ucu. */
   rehberler?: string[];
+  /* ——— DIŞ YAZAR ———
+     ⚠️ Konuk yazının altına ADI BASILMALI. Başkasının metnini imzasız
+        yayımlamak hem haksızlık hem de `Article` şemasındaki `author`
+        alanını yalanlar (orada kurum adı yazıyor). Alan boşsa yazı
+        Okami'nin kendi yazısı sayılıyor. */
+  yazar?: string;
+  /* Metnin nasıl hazırlandığına dair not — yazının başında görünür.
+     ⚠️ Yapay zekâ desteğiyle hazırlanmış bir metni bunu söylemeden
+        yayımlamak, sitenin "doğrulanmamış hiçbir şeyi sonuç diye
+        göstermeyiz" duruşuyla çelişir. */
+  yontemNotu?: string;
 };
 
 export const YAZILAR: Yazi[] = [
+  /* ——— KONUK YAZI (Alper Batuhan Yılmaz) ———
+     ⚠️ METİN BAŞKASINA AİT. Kaynağı "GEO NEDİR? (BLOG) — Seri 1, Sürüm v1.0,
+        9.8.2026" başlıklı belge. Yapı ve cümleler korundu; yalnız aşağıdaki
+        DÖRT AÇIK HATA düzeltildi (kaynakta öyleydi, kasıtlı değil):
+          · "Sadece anahtar kelime eklemek değildir" maddesi İKİ KEZ vardı
+          · "…daha konuşkan bir yapıya Bu, markalar için…" — fiil eksikti
+          · "…soruları da Kapsamak" — cümle ortasında büyük harf
+          · "Google AI bakışı" → "Google AI Overviews" (ürün adı)
+        Anlamı değiştiren başka düzenleme YAPILMADI. Metni güncellemek
+        gerekirse önce yazarına sor.
+
+     ⚠️⚠️ İÇERİK ÖRTÜŞMESİ BİLİNÇLİ BİR RİSK (kullanıcı kararı). Bu yazının
+        1-3. bölümleri SSS'teki "GEO nedir?", "GEO ile SEO arasındaki fark
+        nedir?" sorularıyla ve `/seo/seo-ve-geo` rehberiyle aynı konuyu
+        anlatıyor — yani kendi sayfalarımızla aynı sorgu için yarışabilir.
+        Risk `rehberler` alanıyla azaltıldı: yazı rehberlere bağlanıyor, böylece
+        rakip değil giriş kapısı olarak konumlanıyor. Aynı konuda ÜÇÜNCÜ bir
+        sayfa açma. */
+  {
+    dilim: "geo-nedir",
+    baslik: "GEO nedir?",
+    ozet:
+      "Generative Engine Optimization'ın ne olduğu, SEO'dan farkı, yapay zekânın bir markayı nasıl bulduğu ve GEO'nun ne OLMADIĞI.",
+    tarih: "2026-08-09",
+    yazar: "Alper Batuhan Yılmaz",
+    yontemNotu:
+      "Bu yazı hazırlanırken resmî kurumlar, sektör raporları ve güncel web kaynaklarının yanı sıra üretken yapay zekâ araçlarından araştırma desteği alınmıştır. Yapay zekâ tarafından oluşturulan içerikler doğrulanmış, gerekli görülen bölümler düzenlenmiştir.",
+    giris: [
+      "GEO (Generative Engine Optimization), markanızın ve içeriklerinizin ChatGPT, Gemini, Google AI Overviews, Perplexity, Claude, Grok ve Copilot gibi yapay zekâ destekli arama deneyimlerinde bulunma, anılma, kaynak gösterilme veya önerilme ihtimalini artırmaya odaklanan optimizasyon yaklaşımıdır.",
+      "Kısacası eski soru şuydu: \u201CGoogle'da kaçıncı sıradayız?\u201D Yeni sorulardan biri ise: \u201CBir kullanıcı yapay zekâya bizi sorarsa, bizi bulabiliyor mu?\u201D",
+    ],
+    bolumler: [
+      {
+        baslik: "Bu fark neden önemli",
+        paragraflar: [
+          "Fark küçük görünse de aslında arama davranışının değiştiği yere işaret ediyor. Kullanıcı artık on tane sonucu tek tek açmak yerine tek bir soruyla karşısına özetlenmiş bir cevap getirebiliyor.",
+          "Yani mesele artık sadece \u201Carama motoru optimizasyonu\u201D değil. Bir anlamda cevap motoru optimizasyonu da ortaya çıkıyor.",
+        ],
+      },
+      {
+        baslik: "SEO ile GEO arasındaki fark ne?",
+        paragraflar: [
+          "SEO ve GEO birlikte çalışırlar. SEO arama sonuçlarındaki sıralamaya, sayfa ve sorgu eşleşmesine, tıklama kazanmaya odaklanır; anahtar kelime ve teknik altyapı üzerine kuruludur.",
+          "GEO ise yapay zekâ cevaplarında görünürlüğe bakar: konu, bağlam ve kaynak olma önceliklidir. Tıklama değil, anılmak ve güvenilir kaynak sayılmak önemlidir. Anahtar kelimenin yanına varlık, bağlam ve kaynak sinyalleri eklenir.",
+          "Ama önemli bir ayrıntı var: iyi GEO, kötü SEO'nun üstünü örten sihirli bir katman değildir. Teknik olarak erişilemeyen, güven vermeyen veya zayıf içeriklerle yapay zekâ görünürlüğü kurmaya çalışmak pek sağlam bir strateji değil. Daha mantıklı yaklaşım, SEO altyapısını sağlam tutup bunun üzerine AI visibility ve LLM optimization katmanı eklemek olacaktır.",
+        ],
+      },
+      {
+        baslik: "Yapay zekâ bir markayı nasıl buluyor?",
+        paragraflar: [
+          "Bu, keşif ve cevap üretme sürecinde kullanılabilecek kaliteli, anlaşılır ve ilişkilendirilebilir web sinyalleri oluşturmakla ilgili. Basitleştirirsek süreç adım adım şöyle düşünülebilir:",
+        ],
+        liste: [
+          "Kullanıcı soru sorar, örneğin: \u201Cİzmir, Karaburun'daki en iyi restoran hangisidir?\u201D",
+          "Sistem konuyu anlamaya çalışır — sadece kelimeyi değil, niyeti ve bağlamı da değerlendirir.",
+          "Web'den veya mevcut kaynaklardan bilgi toplanabilir; ChatGPT Search gibi sistemler güncel web içeriğini kullanabilir.",
+          "Kaynaklar karşılaştırılır ve cevap özetlenir.",
+          "Bazı markalar cevapta anılabilir, kaynak gösterilebilir veya önerilebilir.",
+        ],
+      },
+      {
+        baslik: "GEO için içerik nasıl yazılmalı?",
+        paragraflar: [
+          "Burada klasik yazı mantığı biraz değişiyor. Sadece arama motoruna kelime doldurmak yerine, hem bir insanın hem de bir yapay zekâ sisteminin konuyu kolayca anlayabileceği içerikler üretmek gerekiyor.",
+        ],
+        liste: [
+          "Net tanımlar: sorulara gerçekten cevap veren bölümler.",
+          "Doğrudan cevaplar: gereksiz dolambaç yerine konunun özünü erken söylemek.",
+          "Bağlam: bir kavramın ne olduğu kadar, ne işe yaradığı ve nerede kullanıldığı.",
+          "Özgün bilgi: kendi verileriniz, deneyimleriniz, örnekleriniz veya gözlemleriniz.",
+          "Konusal derinlik: tek bir anahtar kelime yerine konunun çevresindeki soruları da kapsamak.",
+          "Kaynaklanabilir ifadeler: başka bir içerikte referans gösterilebilecek kadar net bilgi.",
+        ],
+      },
+      {
+        baslik: "GEO çalışmasında neler yapılabilir?",
+        paragraflar: [
+          "Tek bir \u201CGEO hilesi\u201D yok. Daha çok birbirini tamamlayan bir çalışma alanı var.",
+        ],
+        liste: [
+          "Yapay zekâ görünürlük denetimi: markanın ChatGPT, Google'ın AI arama deneyimleri ve diğer sistemlerde nasıl göründüğünü test etmek.",
+          "Prompt haritası: hedef müşterilerin sorabileceği gerçek soruları ve satın alma niyetlerini çıkarmak.",
+          "Marka netliği: markanın ne olduğu, hangi kategoride yer aldığı ve hangi konularla ilişkilendirildiğini netleştirmek.",
+          "İçerik: mevcut sayfaları daha anlaşılır, kaynaklanabilir ve konu açısından daha güçlü hâle getirmek.",
+          "Konu otoritesi: tek tek yazılar yerine bir konu etrafında birbirini destekleyen içerik ağı kurmak.",
+          "Site dışı sinyaller: markanın güvenilir üçüncü taraf kaynaklarda nasıl temsil edildiğini incelemek.",
+          "Ölçüm: AI cevaplarında görünme, anılma, kaynak gösterilme ve yönlendirme gibi sinyalleri takip etmek.",
+        ],
+      },
+      {
+        baslik: "Kritik nokta: ölçüm",
+        paragraflar: [
+          "\u201CGEO yaptık, tamamdır\u201D demek yerine belirli sorular seçilip düzenli olarak test edilmeli. Çünkü yapay zekâ cevapları sabit bir Google sıralama tablosu gibi davranmıyor.",
+        ],
+      },
+      {
+        baslik: "GEO ne değildir?",
+        liste: [
+          "Yapay zekâyı kandırma yöntemi değildir.",
+          "Kalıcı bir stratejiyi tek bir prompt hilesine bağlamak değildir.",
+          "Sadece anahtar kelime eklemek değildir; AI görünürlüğü, kelimenin tekrarından daha geniş bir konu.",
+          "SEO'nun tamamen yerine geçen bir şey değildir. İki alanın ciddi biçimde kesiştiği yerler var.",
+          "Garantili önerilme sistemi değildir. Hiçbir ciddi çalışma her sorguda markanın seçileceğini garanti edemez.",
+          "Sadece içerik üretmek değildir. Teknik erişilebilirlik, marka netliği, kaynaklar ve ölçüm de işin parçası.",
+        ],
+      },
+      {
+        baslik: "Peki neden şimdi önemli?",
+        paragraflar: [
+          "Çünkü arama deneyimi yavaş yavaş \u201C10 mavi link\u201D mantığından daha konuşkan bir yapıya kayıyor. Bu, markalar için yeni bir görünürlük alanı açıyor.",
+          "Kullanıcı sizin sitenize hiç tıklamadan önce markanız hakkında bir yapay zekâ cevabı görebilir. O cevabın içinde olmak, cevabın kaynağı olmak veya en azından doğru şekilde temsil edilmek yeni bir pazarlama problemi hâline geliyor.",
+        ],
+      },
+    ],
+    rehberler: ["seo/seo-ve-geo", "geo/chatgptte-nasil-gorunulur", "seo/topical-authority"],
+  },
+
   {
     dilim: "ai-tarayicilarini-engelliyor-olabilirsiniz",
     baslik: "Farkında olmadan AI tarayıcılarını engelliyor olabilirsiniz",
