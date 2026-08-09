@@ -141,6 +141,20 @@ const jsonLd = [
     url: "https://www.okamihub.com/",
     inLanguage: "tr-TR",
     publisher: { "@id": "https://www.okamihub.com/#kurulus" },
+    /* ⚠️⚠️ BU ŞEMA ANCAK ARAMA GERÇEKTEN ADRESLENEBİLİRSE DOĞRU. `/sss`teki
+       arama 08-09'a kadar tamamen istemci tarafındaydı ve `?q=` hiçbir şey
+       yapmıyordu; o yüzden bu alan bilerek eklenmemişti. `SssMerkezi` artık
+       `?q=` okuyor ve yazıyor. Aramayı istemci tarafına geri alırsan BU
+       ALANI DA KALDIR — çalışmayan bir uca işaret eden şema, hiç şema
+       olmamasından kötü. */
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: "https://www.okamihub.com/sss?q={search_term_string}",
+      },
+      "query-input": "required name=search_term_string",
+    },
   },
   {
     "@context": "https://schema.org",

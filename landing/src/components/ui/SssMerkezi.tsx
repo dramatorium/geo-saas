@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Search } from "@/components/ui/Icons";
 import { SSS, SSS_KATEGORILER, rehberVar, type SssGirdi } from "@/lib/sss";
@@ -65,6 +65,39 @@ const OZET_CLS = "text-t2 text-sm leading-relaxed";
 
 export function SssMerkezi() {
   const [q, setQ] = useState("");
+
+  /* ——— ARAMA ARTIK ADRESLENEBİLİR (08-09) ———
+     ⚠️⚠️ NEDEN: arama tamamen istemci tarafındaydı — `/sss?q=llms` HİÇBİR ŞEY
+        yapmıyordu (ölçüldü: 35 sorunun hepsi duruyordu) ve elle yazınca da
+        URL değişmiyordu. Sonucu üç yerden birden vuruyordu:
+          · bir arama sonucu paylaşılamıyor / yer imine eklenemiyordu
+          · geri tuşu aramayı temizlemiyordu
+          · `WebSite` şemasına `SearchAction` eklenemiyordu — çalışmayan bir
+            uca işaret etmiş olurduk (bu yüzden 4. madde yarım kalmıştı)
+
+     ⚠️ `useSearchParams` YERİNE `window.location` — bilerek. Next App
+        Router'da `useSearchParams` sayfayı bir `<Suspense>` sınırı istemeye
+        zorluyor; burada istemci bileşeni zaten var ve tek ihtiyaç ilk
+        değeri okumak.
+     ⚠️ `replaceState`, `pushState` DEĞİL: her harfte geçmişe kayıt eklerse
+        geri tuşu harf harf geri alıyor. Şimdi tek adım.
+     ⚠️ İlk yüklemede yazma: `ilk` bayrağı olmadan boş `q` açılışta URL'deki
+        parametreyi hemen siliyor. */
+  const ilk = useRef(true);
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get("q");
+    if (p) setQ(p);
+  }, []);
+  useEffect(() => {
+    if (ilk.current) {
+      ilk.current = false;
+      return;
+    }
+    const u = new URL(window.location.href);
+    if (q) u.searchParams.set("q", q);
+    else u.searchParams.delete("q");
+    window.history.replaceState(null, "", u);
+  }, [q]);
   const arama = q.trim();
 
   const gruplar = useMemo(

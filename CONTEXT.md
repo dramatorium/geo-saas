@@ -819,6 +819,16 @@ Masaüstü durakları `cx≈0,77` ile sağı gösteriyor; mobilde orada hiçbir 
 | mobil | 464 → **810 KB** | ≈1612 KB |
 **⚠️ TOPLAM BAYT AZALMADI, ERTELENDİ** — kurt (732 KB) ve maskot artık kadraja yaklaşınca iniyor. Mobildeki artış hero videosunun bilinçli bedeli (0,34 MB).
 
+**★ 2026-08-09 — 4. MADDE TAMAMLANDI: `/sss` ARAMASI ADRESLENEBİLİR OLDU + `SearchAction`.**
+**⚠️⚠️ 4. MADDE YARIM KALMIŞTI VE SEBEBİ GERÇEKTİ.** `WebSite` şeması eklenmişti ama `SearchAction` eklenmemişti — çünkü `/sss`teki arama **tamamen istemci tarafındaydı**: ölçüldü, `/sss?q=llms` HİÇBİR ŞEY yapmıyordu (35 sorunun hepsi duruyordu) ve elle yazınca da URL değişmiyordu. O hâlde `SearchAction` **çalışmayan bir uca işaret ederdi** — o da hiç şema olmamasından kötü.
+**Düzeltme sırası önemliydi:** önce arama `?q=` okuyup yazacak hâle getirildi, SONRA şema eklendi.
+**⚠️ `useSearchParams` YERİNE `window.location`** — Next App Router'da `useSearchParams` sayfayı `<Suspense>` sınırı istemeye zorluyor; burada tek ihtiyaç ilk değeri okumak.
+**⚠️ `replaceState`, `pushState` DEĞİL:** her harfte geçmişe kayıt eklenirse geri tuşu aramayı harf harf geri alıyor.
+**⚠️ İlk yüklemede yazma (`ilk` bayrağı):** olmadan boş `q` açılışta URL'deki parametreyi hemen siliyor.
+**⚠️ ARAMAYI İSTEMCİ TARAFINA GERİ ALIRSAN `SearchAction`I DA KALDIR.**
+**Doğrulandı:** `?q=llms` girdiyi dolduruyor + 3 soruya filtreliyor · elle yazınca URL yazılıyor · geri tuşu tek adımda çıkıyor.
+**Yan fayda:** arama sonucu artık paylaşılabilir/yer imine eklenebilir, iç bağlantı yüzeyi genişledi.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.
