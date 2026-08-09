@@ -30,8 +30,8 @@ export async function generateMetadata({
   const v = vakaBul(dilim);
   if (!v) return {};
   return {
-    title: `${v.baslik} · ${v.musteri} · Okami`,
-    description: v.ozet,
+    title: `${v.baslik} · ${v.musteriKisa}`,
+    description: v.metaOzet,
   };
 }
 

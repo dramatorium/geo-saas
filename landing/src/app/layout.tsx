@@ -55,7 +55,10 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.okamihub.com"),
   title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu",
   description:
-    "AI cevaplarında markanız anılıyor mu? 6 AI motorunda hedef sorgu bazlı görünürlük ölçümü, eksik yapısal sinyallerin üretilip yayına alınması ve öncesi ve sonrası ölçümü.",
+    /* ⚠️ 160 KARAKTER SINIRI — arama sonucunda cümle yarım görünmesin.
+     Eskisi 169 krk idi ve "…öncesi ve sonrası ölçümü." kuyruğu kesiliyordu.
+     Uzatırsan ÖLÇ; göz kararı verme. */
+    "AI cevaplarında markanız anılıyor mu? 6 AI motorunda görünürlük ölçümü, eksik yapısal sinyallerin yayına alınması, değişimin öncesi–sonrası karşılaştırması.",
   openGraph: {
     title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü",
     description:

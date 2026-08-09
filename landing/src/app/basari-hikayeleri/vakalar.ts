@@ -33,7 +33,19 @@ export type Vaka = {
   /** "Şubat 2026 — devam ediyor" gibi. */
   donem: string;
   baslik: string;
+  /** Sayfada GÖRÜNEN giriş paragrafı ve liste kartı özeti. Uzunluk serbest. */
   ozet: string;
+  /* ——— YALNIZ META ALANLARI ———
+     ⚠️⚠️ `ozet` ÜÇ YERDE KULLANILIYOR: meta açıklaması, vaka sayfasının
+        görünen girişi ve liste kartı. Meta için kısaltmak GÖRÜNEN metni de
+        kısaltıyordu — o yüzden ayrı alanlar açıldı. Aşağıdakiler ziyaretçiye
+        hiç görünmüyor, yalnız arama sonucunda ve sekme başlığında çıkıyor.
+     ⚠️ `metaOzet` 160, `musteriKisa`+başlık toplamı 60 karakteri AŞMAMALI;
+        aşarsa arama sonucunda kesiliyor. Vaka eklerken ölç. */
+  /** Arama sonucu açıklaması. ≤160 krk. */
+  metaOzet: string;
+  /** Başlıkta geçen kısa müşteri adı (tam ticari unvan başlığı taşırıyor). */
+  musteriKisa: string;
   site: string;
   /** Müşteri logosu — güven şeridiyle AYNI dosya, ayrı bir varlık üretme. */
   logo?: { src: string; en: number; boy: number };
@@ -47,6 +59,9 @@ export const VAKALAR: Vaka[] = [
   {
     dilim: "lagant-yapi",
     musteri: "Lagant Boya Yapı Dekorasyon",
+    musteriKisa: "Lagant Yapı",
+    metaOzet:
+      "Rize'de boya ve dekorasyon hizmeti veren Lagant Yapı sıfır reklam bütçesiyle yerel pazarda nasıl lider oldu? Site, Google Haritalar, SEO ve GEO çalışması.",
     sektor: "Boya & Dekorasyon",
     donem: "Şubat 2026'dan bu yana",
     baslik: "Sıfır reklam bütçesi ile bölgesel liderlik",
