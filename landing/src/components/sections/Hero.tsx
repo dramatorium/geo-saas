@@ -133,24 +133,18 @@ export function Hero() {
     ? { hidden: { opacity: 1, y: 0 }, show: { opacity: 1, y: 0 } }
     : { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: spring } };
 
-  /* ⚠️⚠️ Bölümdeki `overflow-x-clip` SÜS DEĞİL, ÖLÇÜLMÜŞ TAŞMANIN KARŞILIĞI:
-     aşağıdaki "atmosfer" parıltısı `-inset-x-12` ile kabından 48px taşıyor ve
-     kabın `overflow`u `visible` olduğu için sayfaya kaçıyordu. 375px'te
-     ölçüldü — sayfa GERÇEKTEN 24px yana kayıyordu (`scrollTo(200)` →
-     `scrollX:24`; fare sürüklemesiyle de aynı), yani telefonda o klasik "sayfa
-     sağa sola oynuyor" hissi.
-     ⚠️ `html{overflow-x:clip}` BUNU ENGELLEMİYOR (ölçüldü: kök `overflow-x`
-        hesaplanan değeri `clip` OLMASINA rağmen sayfa kayıyor). Taşmayı
-        kaynağında kesmek gerekiyor.
-     ⚠️ Kırpma BÖLÜM seviyesinde, parıltının kabında DEĞİL: bölüm tam genişlikte
-        olduğu için parıltı ekran kenarına kadar taşmaya devam ediyor, yalnız
-        ekranın DIŞINA çıkamıyor. Parıltının kabına koyarsan bleed tamamen
-        gider. */
+  /* ⚠️⚠️⚠️ BU BÖLÜME `overflow-x-clip`/`overflow-hidden` EKLEME — DENENDİ VE
+     ARKA PLANI BOZDU (08-10, kullanıcı "arkaplan bozuldu" diye bildirdi).
+     Sebep aşağıda satır ~176'da yazılı: fon `left-1/2 w-screen -translate-x-1/2`
+     ile `wrap`ın dışına taşarak TAM GENİŞLİK oluyor. Bölüme kırpma koyarsan fon
+     `wrap` genişliğine hapsoluyor ve iki yanda siyah bant kalıyor.
+     Yatay taşma sorunu (375px'te sayfa 24px yana kayıyordu) parıltının KENDİ
+     negatif inset'i daraltılarak çözüldü — gerekçesi orada. */
   return (
     <section
       id="hero"
       data-bolum="hero"
-      className="relative wrap pt-16 pb-12 md:pt-28 md:pb-20 overflow-x-clip"
+      className="relative wrap pt-16 pb-12 md:pt-28 md:pb-20"
     >
       {/* ——— ATMOSFER ———
           ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje
@@ -238,8 +232,22 @@ export function Hero() {
                oluşturmuyor; perdenin `-z-10`'u fon katmanıyla aynı düzlemde
                yarışıyor ve DOM'da sonra geldiği için onun üstünde, metnin
                altında kalıyor. Kaba `z-*` eklersen bu denge bozulur. */}
+        {/* ⚠️⚠️ YATAY İNSET RESPONSIVE, ve bu ölçülmüş bir kusurun karşılığı:
+            sabit `-inset-x-12` (48px) bu kabın (`max-w-4xl` + `wrap` yan boşluğu)
+            dışına taşıyor ve `wrap` max genişliğine ULAŞMADIĞI her ekranda
+            (~944px altı) sayfayı yana kaydırıyordu. 375px'te ölçüldü: sayfa
+            gerçekten 24px kayıyor (`scrollTo(200)` → `scrollX:24`).
+            ⚠️ `html{overflow-x:clip}` bunu ENGELLEMİYOR (kök hesaplanan değer
+               `clip` olmasına rağmen kayıyordu).
+            ⚠️ ÇÖZÜM BÖLÜME KIRPMA KOYMAK DEĞİL — denendi, arka planı bozdu:
+               fon `w-screen` ile bölümün dışına taşarak tam genişlik oluyor,
+               kırpma onu `wrap` genişliğine hapsedip iki yanda siyah bant
+               bırakıyor (kullanıcı bildirdi). Taşma burada, kaynağında kesildi.
+            ⚠️ `lg:` eşiği tesadüf değil: `wrap` max genişliğine ~944px'te
+               ulaşıyor, ondan sonra 48px zaten ekrana sığıyor. Küçük ekranlarda
+               24px tam ekran kenarına denk geliyor — bleed korunuyor. */}
         <div
-          className="pointer-events-none absolute -inset-x-12 -inset-y-10 -z-10"
+          className="pointer-events-none absolute -inset-x-6 lg:-inset-x-12 -inset-y-10 -z-10"
           style={{
             background:
               "radial-gradient(62% 58% at 50% 46%, rgba(9,9,11,.78) 0%, rgba(9,9,11,.56) 48%, rgba(9,9,11,0) 82%)",
