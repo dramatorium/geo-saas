@@ -2,7 +2,7 @@
  * Otomatik Onboarding Prototipi (v0)
  *
  * Bir URL'den işletme profilini otomatik çıkarır ve üretilecek llms.txt
- * önizlemesini gösterir. Elle config girmeden onboarding'in kanıtı.
+ * önizlemesini gösterir. Elle config girmeden onboarding'in doğrulaması.
  *
  *   npm run poc:onboard -- https://ornek-site.com
  *   (argüman verilmezse Karanfil Çiçekçilik denenir)

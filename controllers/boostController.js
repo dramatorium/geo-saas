@@ -57,7 +57,7 @@ export async function verifyBoostRunHandler(req, res) {
   const existing = await prisma.boostRun.findFirst({ where: { id: runId, tenantId } });
   if (!existing) throw new AppError('Boost çalışması bulunamadı.', 404);
   if (existing.status === 'VERIFIED' || existing.status === 'ROLLED_BACK') {
-    throw new AppError('Bu boost zaten sonuçlandı (kanıtlandı/geri alındı).', 409);
+    throw new AppError('Bu boost zaten sonuçlandı (doğrulandı/geri alındı).', 409);
   }
 
   let deploy = null;

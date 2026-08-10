@@ -218,7 +218,7 @@ test('cloudflare worker template injects SEO meta only on the homepage (no dupli
 test('action score comparison is presented as observational, not causal', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /sonraki ilk tarama farkı/i);
-  assert.match(app, /nedensellik kanıtı değildir/i);
+  assert.match(app, /nedensellik ölçümü değildir/i);
   assert.doesNotMatch(app, /Bu aksiyon sonrası skor/);
 });
 

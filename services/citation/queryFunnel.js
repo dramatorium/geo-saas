@@ -31,7 +31,7 @@ export const FUNNEL_STAGES = {
   evaluation: {
     label: 'Değerlendirme',
     description: 'Sağlayıcı arama/karşılaştırma ("en iyi", "öner", "fiyat") — alıcı niyeti.',
-    advice: 'Müşteri kanıtı (yorum/aggregateRating), hizmet kapsamı ve karar kriterleri (fiyat/hız/güven) sayfalarını güçlendirin: "en iyi X" cevaplarında anılmanın ham maddesi bunlar.',
+    advice: 'Müşteri güven sinyali (yorum/aggregateRating), hizmet kapsamı ve karar kriterleri (fiyat/hız/güven) sayfalarını güçlendirin: "en iyi X" cevaplarında anılmanın ham maddesi bunlar.',
   },
   decision: {
     label: 'Karar',

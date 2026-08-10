@@ -1,10 +1,10 @@
 /**
  * Holdout / kontrol grubu — diff-in-diff nedensellik (MOAT).
  *
- * "Kanıtlı GEO"yu korelasyondan NEDENSELLİĞE taşır. Boost'lanan sorgular (treatment)
+ * "Doğrulanmış GEO"yu korelasyondan NEDENSELLİĞE taşır. Boost'lanan sorgular (treatment)
  * ile boost'lanmayan ama izlenen sorgular (control) arasındaki önce/sonra artış farkı:
  *   diff-in-diff = treatment artışı − control artışı.
- * treatment >> control → artış boost'tan KAYNAKLANIYOR (genel trend değil) → nedensel kanıt.
+ * treatment >> control → artış boost'tan KAYNAKLANIYOR (genel trend değil) → nedensel sonuç.
  * ikisi de eşit arttıysa → DÜRÜSTÇE "genel trend, boost'a izole edilemez".
  *
  * Boost MEKANİZMASINA dokunmaz; mevcut metrik + boost geçmişi üstünde ANALİZ katmanı.

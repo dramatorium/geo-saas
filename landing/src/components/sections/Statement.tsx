@@ -46,10 +46,10 @@ import { useScrubSpring } from "@/lib/motion";
  *    gerekir. Tek kare + scroll'a bağlı dönüşüm aynı hissi bedelsiz veriyor.
  *
  * ⚠️⚠️ METİN 08-07'DE TAMAMEN DEĞİŞTİ, ESKİSİNE DÖNME. Eski hâli:
- *    üst etiket "ÖLÇMEKLE KALMIYORUZ", başlık "Ölç. Düzelt. Kanıtla.",
+ *    üst etiket "ÖLÇMEKLE KALMIYORUZ", başlık "Ölç. Düzelt. Doğrula.",
  *    paragraf ise SSS'teki dürüstlük taahhüdünün birebir aynısıydı ("tüm
  *    skorlar gerçek motor yanıtlarına dayanır, doğrulanmamış hiçbir şeyi
- *    kanıt diye göstermeyiz"). Kullanıcı üçünü birden değiştirdi: bölüm artık
+ *    sonuç diye göstermeyiz"). Kullanıcı üçünü birden değiştirdi: bölüm artık
  *    ürünün DÖNGÜSÜNÜ değil, PAZARIN DURUMUNU ve vaadi söylüyor.
  *    ⚠️ Üst etiket KALDIRILDI, geri ekleme; `V.etiket` vuruşu ve `etiketOpacity`
  *       ile birlikte silindi, vuruş tablosu ona göre öne çekildi.
@@ -252,7 +252,7 @@ export function Statement() {
      ÜSTÜNE yayılıp onları yıkıyordu (kullanıcının karesinde net görülüyor).
      Sert kenar, okunmayan bir CTA'dan iyidir. */
 
-  /* çıkış: içerik bulanıklaşıp küçülerek çekilir, altındaki PanelProof biner */
+  /* çıkış: içerik bulanıklaşıp küçülerek çekilir, altındaki PanelSonuc biner */
   const cikisOpacity = useTransform(cikis, [0.02, 0.6], [1, 0]);
   const cikisScale = useTransform(cikis, [0.02, 0.6], [1, 0.94]);
   const blurPx = useTransform(cikis, [0.02, 0.6], [0, 10]);

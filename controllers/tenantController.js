@@ -11,8 +11,8 @@ import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../se
 import { onboardFromUrl } from '../services/onboarding.js';
 import { sameSite } from '../services/tenantDedup.js';
 import { detectQuerySetDrift, comparableScoreSeries, buildEngineTrends } from '../services/citation/measurement.js';
-import { computeDeployNudge, buildProofLoopProgress } from '../services/boost/deployStatus.js';
-import { summarizeBoostProof } from '../services/boost/boostVerifier.js';
+import { computeDeployNudge, buildVerificationLoopProgress } from '../services/boost/deployStatus.js';
+import { summarizeBoostResult } from '../services/boost/boostVerifier.js';
 import { assessGuarantee } from '../services/growth/guarantee.js';
 import { generateUniqueTenantSlug } from '../services/tenantSlug.js';
 import { recordAudit } from '../services/audit/auditLog.js';
@@ -475,17 +475,17 @@ export async function getTenant(req, res) {
   const querySetDrift = detectQuerySetDrift(recentMetrics, tenant.trackedQueries);
   const comparableScore = comparableScoreSeries(recentMetrics);
   const engineTrends = buildEngineTrends(recentMetrics);
-  // #4 deploy nudge · #7 kanıt · B1 proof-loop ilerleme (saf, yukarıdaki sonuçlardan).
+  // #4 deploy nudge · #7 sonuç · B1 doğrulama döngüsü ilerlemesi (saf, yukarıdaki sonuçlardan).
   const deployNudge = computeDeployNudge(boostRuns);
-  const proof = summarizeBoostProof(verifiedBoost);
-  // #2 — sonuç-bazlı garanti durumu (kanıtlı; rakipler ölçemediği için blöf).
-  const guarantee = proof ? assessGuarantee(proof) : null;
+  const boostResult = summarizeBoostResult(verifiedBoost);
+  // #2 — sonuç-bazlı garanti durumu (ölçülen; rakipler ölçemediği için blöf).
+  const guarantee = boostResult ? assessGuarantee(boostResult) : null;
   // GEO içerik teknikleri (T1.3): en güncel dağıtımda ölçülen kaynak/istatistik/alıntı/SSS.
   const geoTechniques = boostRuns.find((b) => b.deployment?.geoTechniques)?.deployment.geoTechniques || null;
-  const proofLoopProgress = buildProofLoopProgress({
+  const verificationLoopProgress = buildVerificationLoopProgress({
     hasScan: !!latestCompleteMetric(recentMetrics),
     deployStatus: deployNudge.status,
-    hasProof: !!proof,
+    hasResult: !!boostResult,
   });
   // GA4 secret'ı yanıtta ASLA gösterme; yalnız "ayarlı mı" bilgisini ver (prefill için).
   const { ga4ApiSecretEnc, ...tenantSafe } = tenant;
@@ -497,10 +497,10 @@ export async function getTenant(req, res) {
       querySetDrift,
       comparableScore,
       engineTrends,
-      proofLoopProgress,
+      verificationLoopProgress,
       anomalies,
       deployNudge,
-      proof,
+      result: boostResult,
       guarantee,
       geoTechniques,
       seoFirstWarning,

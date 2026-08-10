@@ -82,7 +82,7 @@ test('trend stop-loss kötüleşen boost için rollback uyarısı üretir ve kuy
   assert.equal(logs.some((log) => /worse-run.*rollback/i.test(log.description)), true);
 });
 
-test('trend kanıtlanmış başarılı stratejiyi benzer sorguya bağlamıyla genişletir', async () => {
+test('trend doğrulanmış başarılı stratejiyi benzer sorguya bağlamıyla genişletir', async () => {
   prisma.__seed('boostRun', [{
     id: 'winning-run',
     tenantId: TENANT_ID,

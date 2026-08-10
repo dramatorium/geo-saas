@@ -44,7 +44,7 @@ import { ease } from "@/lib/motion";
    ⚠️⚠️ İKİ ŞEY SESSİZCE KAYBOLDU, BİLEREK KAYIT ALTINA ALINIYOR:
      1) DÜRÜSTLÜK TAAHHÜDÜ. "Uydurma sonuç üretiyor musunuz? / Hayır. Tüm
         skorlar gerçek motor yanıtlarına dayanır; doğrulanmamış hiçbir şeyi
-        kanıt diye göstermeyiz." Aynı cümle Statement bölümünden de 08-07'de
+        sonuç diye göstermeyiz." Aynı cümle Statement bölümünden de 08-07'de
         çıkarılmıştı. Yani bu cümle artık SİTENİN HİÇBİR YERİNDE YOK, oysa
         ürünün konumlandırmasının çekirdeği o. Geri koyulacak yer burası.
      2) OPERASYONEL CEVAPLAR: kod gerekmiyor (WordPress eklentisi / Cloudflare

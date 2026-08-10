@@ -6,7 +6,7 @@
  * tarama → indeksleme → atıf/trafik bu sırayla gelir.
  *
  * DÜRÜSTLÜK:
- *  - User-Agent TAKLİT EDİLEBİLİR → bu bir "beyan", kesin kanıt değil. Sağlamlaştırma
+ *  - User-Agent TAKLİT EDİLEBİLİR → bu bir "beyan", kesin ölçüm değil. Sağlamlaştırma
  *    için IP/reverse-DNS doğrulaması ileride eklenebilir (operatörler CIDR yayınlar).
  *  - Google-Extended ve Applebot-Extended esasen robots.txt TOKEN'larıdır (Googlebot/
  *    Applebot ile taranır), ayrı UA değildir → çoğu zaman UA'dan gözlenemez. Token UA'da

@@ -358,9 +358,9 @@ function authShell(content) {
     <div class="okami-auth">
       <!-- ⚠️⚠️ MARKA PANELİ KALDIRILDI (08-10, kullanıcı bildirdi).
            aside.auth-brand içinde kurt görseli, marka logosu, "%32 → %47"
-           kutusu ve "TARA → DEPLOY → KANITLA" şeridi vardı ama BU
+           kutusu ve "TARA → DEPLOY → DOĞRULA" şeridi vardı ama BU
            SINIFLARIN HİÇBİRİNİN CSS'İ YOKTU (ölçüldü: .auth-brand, .b-wolf,
-           .b-brand, .w-proof, .wp-mantra, .b-loop → 0 kural). Sonuç: 818px
+           .b-brand, .w-result, .wp-mantra, .b-loop → 0 kural). Sonuç: 818px
            genişliğindeki kurt doğal boyutunda basılıyor ve .okami-auth'ın
            dikey flex'inde formu ekranın çok altına itiyordu. 11 auth
            ekranının HEPSİ bozuktu.
@@ -1166,9 +1166,9 @@ function renderAuth(mode = 'login') {
     <div class="okami-auth">
       <!-- ⚠️⚠️ MARKA PANELİ KALDIRILDI (08-10, kullanıcı bildirdi).
            aside.auth-brand içinde kurt görseli, marka logosu, "%32 → %47"
-           kutusu ve "TARA → DEPLOY → KANITLA" şeridi vardı ama BU
+           kutusu ve "TARA → DEPLOY → DOĞRULA" şeridi vardı ama BU
            SINIFLARIN HİÇBİRİNİN CSS'İ YOKTU (ölçüldü: .auth-brand, .b-wolf,
-           .b-brand, .w-proof, .wp-mantra, .b-loop → 0 kural). Sonuç: 818px
+           .b-brand, .w-result, .wp-mantra, .b-loop → 0 kural). Sonuç: 818px
            genişliğindeki kurt doğal boyutunda basılıyor ve .okami-auth'ın
            dikey flex'inde formu ekranın çok altına itiyordu. 11 auth
            ekranının HEPSİ bozuktu.
@@ -2214,7 +2214,7 @@ function renderGuide() {
       `<p><b>AI görünürlük %</b>: Markanızın, test edilen müşteri sorularına verilen AI cevaplarında anılma/atıf oranı. Yüksek = iyi.</p>
        <p><b>Rakip farkı</b>: Sizin görünürlüğünüz ile rakip ortalaması arasındaki fark. Pozitif (+) = öndesiniz.</p>
        <p><b>İçerik örtüşmesi</b>: Rakiplerle anlamsal benzerlik; düşük olması içerik <i>boşluğu</i> (fırsat) demektir.</p>
-       <p><b>📈 Önce / Sonra paneli</b>: Kurulumdan önceki taban skorunuzla sonraki skorunuzu, kazanılan ve hâlâ kaybedilen sorgularla birlikte gösterir. <b>Ticari değerin kanıtı budur.</b></p>
+       <p><b>📈 Önce / Sonra paneli</b>: Kurulumdan önceki taban skorunuzla sonraki skorunuzu, kazanılan ve hâlâ kaybedilen sorgularla birlikte gösterir. <b>Ticari değerin ölçümü budur.</b></p>
        <p><b>Güven aralığı</b>: AI cevapları her seferinde birebir aynı olmaz; skor bir aralıkla verilir ki tek bir yanıltıcı yüzdeye aldanmayın.</p>`),
 
     card('🔄 Haftalık döngü: asıl değer burada',
@@ -3183,13 +3183,13 @@ function sparkline(points, { w = 88, h = 22 } = {}) {
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="overflow:visible"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
-// Proof-loop ilerleme checklist'i (B1).
-function proofLoopWidget(p) {
+// Doğrulama döngüsü ilerleme checklist'i (B1).
+function verificationLoopWidget(p) {
   if (!p || !Array.isArray(p.steps)) return '';
   const dot = (done) => done ? '<span class="text-emerald-400">●</span>' : '<span class="text-gray-600">○</span>';
   return `<div class="card mb-4">
     <div class="flex items-center justify-between mb-3">
-      <div class="text-sm font-semibold text-white">Kanıta giden yol</div>
+      <div class="text-sm font-semibold text-white">Sonuca giden yol</div>
       <div class="text-xs text-gray-400">${esc(p.done)}/${esc(p.total)} adım${p.percent === 100 ? ' · tamamlandı 🎉' : ''}</div>
     </div>
     <div class="h-1.5 bg-white/10 rounded-full overflow-hidden mb-3"><div class="h-full bg-emerald-400" style="width:${esc(p.percent)}%"></div></div>
@@ -3357,22 +3357,22 @@ async function renderTenant(id) {
       </section>
       <div id="sharedReportResult" class="hidden mb-4"></div>
     ${anomalyBanner(tenant.anomalies, id)}
-    ${proofLoopWidget(tenant.proofLoopProgress)}
-    ${tenant.proof ? `<div class="mb-4 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-5 py-4">
-      <div class="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">✓ Kanıtlanmış sonuç</div>
-      <div class="text-2xl font-bold text-white mt-1">AI görünürlüğü %${esc(tenant.proof.beforePct)} → %${esc(tenant.proof.afterPct)}${tenant.proof.deltaPct > 0 ? ` <span class="text-emerald-300">(+${esc(tenant.proof.deltaPct)} puan)</span>` : ''}</div>
-      <div class="text-xs text-emerald-200/80 mt-1">${esc(tenant.proof.measuredQueries)} hedef sorguda${tenant.proof.days ? `, ${esc(tenant.proof.days)} günde` : ''} ölçülen önce/sonra artışı. Paylaşılabilir rapora da yansır.</div>
-      ${tenant.proof.significant === true
-        ? `<div class="text-xs text-emerald-300 mt-2 font-semibold">✓ İstatistiksel olarak anlamlı (%95 Wilson${tenant.proof.sampleRuns ? `, ${esc(tenant.proof.sampleRuns)} koşu` : ''})</div>`
-        : tenant.proof.significant === false
+    ${verificationLoopWidget(tenant.verificationLoopProgress)}
+    ${tenant.result ? `<div class="mb-4 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-5 py-4">
+      <div class="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">✓ Doğrulanmış sonuç</div>
+      <div class="text-2xl font-bold text-white mt-1">AI görünürlüğü %${esc(tenant.result.beforePct)} → %${esc(tenant.result.afterPct)}${tenant.result.deltaPct > 0 ? ` <span class="text-emerald-300">(+${esc(tenant.result.deltaPct)} puan)</span>` : ''}</div>
+      <div class="text-xs text-emerald-200/80 mt-1">${esc(tenant.result.measuredQueries)} hedef sorguda${tenant.result.days ? `, ${esc(tenant.result.days)} günde` : ''} ölçülen önce/sonra artışı. Paylaşılabilir rapora da yansır.</div>
+      ${tenant.result.significant === true
+        ? `<div class="text-xs text-emerald-300 mt-2 font-semibold">✓ İstatistiksel olarak anlamlı (%95 Wilson${tenant.result.sampleRuns ? `, ${esc(tenant.result.sampleRuns)} koşu` : ''})</div>`
+        : tenant.result.significant === false
           ? `<div class="text-xs text-amber-300/90 mt-2">Eğilim olumlu; örneklem küçük olduğundan istatistiksel kesinlik henüz oluşmadı.</div>`
           : ''}
       ${tenant.guarantee ? `<div class="mt-2 text-xs ${tenant.guarantee.status === 'met' ? 'text-emerald-300' : tenant.guarantee.status === 'not_met' ? 'text-amber-300' : 'text-gray-400'}" title="${esc(tenant.guarantee.detail)}">🛡️ ${esc(tenant.guarantee.headline)}</div>` : ''}
-      <button id="caseStudyBtn" class="btn mt-3 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-100 text-xs px-3 py-1.5 rounded-lg" title="Bu kanıttan paylaşılır vaka çalışması (login'siz link) üret">🏅 Vaka çalışması oluştur</button>
+      <button id="caseStudyBtn" class="btn mt-3 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-100 text-xs px-3 py-1.5 rounded-lg" title="Bu sonuçtan paylaşılır vaka çalışması (login'siz link) üret">🏅 Vaka çalışması oluştur</button>
       <div id="caseStudyResult" class="hidden mt-2"></div>
     </div>` : ''}
     ${tenant.querySetDrift?.drifted ? `<div class="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-200">
-      ⚠️ <b>Sorgu seti değişti.</b> Takip sorgularınız ölçülen taramalardan farklı (${esc(tenant.querySetDrift.addedCount)} eklendi, ${esc(tenant.querySetDrift.removedCount)} çıkarıldı${tenant.querySetDrift.seriesChanged ? ', seri içinde de değişmiş' : ''}). Bu nedenle <b>genel skor zaman serisi (önce→sonra) bu noktada doğrudan kıyaslanamaz.</b> Boost önce/sonra kanıtı sabit hedef sorgular kullandığı için bundan etkilenmez.
+      ⚠️ <b>Sorgu seti değişti.</b> Takip sorgularınız ölçülen taramalardan farklı (${esc(tenant.querySetDrift.addedCount)} eklendi, ${esc(tenant.querySetDrift.removedCount)} çıkarıldı${tenant.querySetDrift.seriesChanged ? ', seri içinde de değişmiş' : ''}). Bu nedenle <b>genel skor zaman serisi (önce→sonra) bu noktada doğrudan kıyaslanamaz.</b> Boost önce/sonra ölçümü sabit hedef sorgular kullandığı için bundan etkilenmez.
     </div>` : ''}
     ${tenant.deployNudge?.needed ? `<div class="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-[13px] text-rose-200">
       🚀 <b>Injector henüz canlı değil.</b> ${esc(tenant.deployNudge.reason || '')} AI motorlarının sitenizi görüp atıf ölçümünün başlaması için yapısal sinyalleri (JSON-LD + llms.txt) <b>Kurulum</b> sekmesinden sitenize kurun.
@@ -3409,7 +3409,7 @@ async function renderTenant(id) {
         <div class="tenant-performance-grid">
           ${performanceMetric('Gerçek AI görünürlüğü', pct(visibilityScore), insights?.weightsCustomized && typeof insights?.weightedScore === 'number' ? `Eşit-ağırlıklı oran. Sorgu ağırlıklarınıza göre: %${insights.weightedScore}` : 'AI cevaplarında test edilen sorgularda anılma/atıf oranı')}
           ${performanceMetric('Teknik AI hazırlığı', '<span id="readinessScore">Ölçülüyor…</span>', 'Schema, okunabilirlik ve içerik netliği; görünürlük oranı değildir')}
-          ${performanceMetric('Güven sinyalleri', pct(trustSignalScore), 'Google yorum kanıtı ve bağlı marka profilleri')}
+          ${performanceMetric('Güven sinyalleri', pct(trustSignalScore), 'Google yorum ölçümü ve bağlı marka profilleri')}
           ${performanceMetric('Rakip görünürlüğü', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin AI cevaplarındaki ortalama görünürlüğü')}
           ${performanceMetric('İçerik örtüşmesi', sim !== null ? `%${sim}` : '—', 'Rakiplerle anlamsal örtüşme (düşük = boşluk)')}
         </div>
@@ -3571,7 +3571,7 @@ async function renderTenant(id) {
     btn.disabled = false; btn.textContent = old;
   };
 
-  // Vaka çalışması (C): doğrulanmış boost önce/sonra → paylaşılır kanıt one-pager'ı.
+  // Vaka çalışması (C): doğrulanmış boost önce/sonra → paylaşılır sonuç one-pager'ı.
   const caseBtn = $('#caseStudyBtn');
   if (caseBtn) caseBtn.onclick = async (e) => {
     const btn = e.currentTarget; btn.disabled = true; const old = btn.textContent; btn.textContent = 'Üretiliyor…';
@@ -3581,14 +3581,14 @@ async function renderTenant(id) {
       const embed = res.badgeUrl ? `<a href="${esc(res.url)}" target="_blank" rel="noopener"><img src="${esc(res.badgeUrl)}" alt="AI görünürlüğü doğrulandı" width="360" height="70"></a>` : '';
       box.className = 'mt-2 rounded-xl p-4 border border-emerald-400/20 bg-emerald-500/5';
       box.innerHTML = `<div class="text-sm text-emerald-200 font-semibold mb-1">🏅 Vaka çalışması hazır</div>
-        <div class="text-xs text-gray-400 mb-2">Login'siz, paylaşılır kanıt sayfası (120 gün). Satış/aday görüşmelerinde gönder; "Yazdır → PDF" ile PDF al.</div>
+        <div class="text-xs text-gray-400 mb-2">Login'siz, paylaşılır sonuç sayfası (120 gün). Satış/aday görüşmelerinde gönder; "Yazdır → PDF" ile PDF al.</div>
         <div class="flex items-center gap-2 flex-wrap">
           <input readonly value="${esc(res.url)}" class="flex-1 min-w-0 bg-black/30 border border-white/10 rounded px-2 py-1 text-xs text-gray-200" />
           <button data-copy-value="${esc(res.url)}" class="btn text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1 rounded">Kopyala</button>
           <a href="${esc(res.url)}" target="_blank" rel="noopener" class="btn text-xs bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 border border-emerald-400/20 px-3 py-1 rounded">Aç</a>
         </div>
         ${embed ? `<div class="mt-3 pt-3 border-t border-white/5">
-          <div class="text-xs text-gray-300 mb-2">Siteye gömülebilir rozet (kanıt + tanıtım):</div>
+          <div class="text-xs text-gray-300 mb-2">Siteye gömülebilir rozet (sonuç + tanıtım):</div>
           <div class="mb-2">${embed}</div>
           <div class="flex items-center gap-2 flex-wrap">
             <input readonly value='${esc(embed)}' class="flex-1 min-w-0 bg-black/30 border border-white/10 rounded px-2 py-1 text-[11px] text-gray-200 font-mono" />
@@ -3655,7 +3655,7 @@ function boostSourceLabel(source) {
 const BOOST_STATUS = {
   GENERATED: { t: 'Üretildi', c: 'text-gray-300 bg-white/5 border-white/10' },
   DEPLOYED: { t: 'Canlıda', c: 'text-cyan-300 bg-cyan-500/10 border-cyan-500/30' },
-  VERIFIED: { t: 'Kanıtlandı ✓', c: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30' },
+  VERIFIED: { t: 'Doğrulandı ✓', c: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30' },
   FAILED: { t: 'Dağıtılamadı', c: 'text-red-300 bg-red-500/10 border-red-500/30' },
   ROLLED_BACK: { t: 'Geri alındı', c: 'text-amber-300 bg-amber-500/10 border-amber-500/30' },
 };
@@ -3753,7 +3753,7 @@ function wireBoostHistory(host, id) {
       try {
         const r = await api(`/api/tenants/${encodeURIComponent(id)}/boost-runs/${encodeURIComponent(button.dataset.boostVerify)}/verify`, { method: 'POST' });
         const st = r && r.boostRun && r.boostRun.status;
-        const msg = st === 'VERIFIED' ? 'Etki kanıtlandı ✓'
+        const msg = st === 'VERIFIED' ? 'Etki doğrulandı ✓'
           : st === 'DEPLOYED' ? 'Canlı dağıtım doğrulandı.'
             : st === 'FAILED' ? 'Canlıda bulunamadı. Injector (WP/Cloudflare) kurulu/güncel mi?'
               : 'Doğrulandı.';
@@ -3807,7 +3807,7 @@ const GSC_SEV = {
   info: 'text-gray-300 bg-white/5 border-white/10',
 };
 
-// "AI'dan gelen trafik" paneli (ChatGPT/Perplexity/Gemini… → ziyaret = gelir kanıtı).
+// "AI'dan gelen trafik" paneli (ChatGPT/Perplexity/Gemini… → ziyaret = gelir ölçümü).
 function aiTrafficPanelHtml(s) {
   const total = Number(s?.totalHits) || 0;
   const windowDays = s?.windowDays || 30;  const head = `<div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
@@ -3819,7 +3819,7 @@ function aiTrafficPanelHtml(s) {
     return `<div class="card mb-6 border border-violet-400/20">
       ${head}
       <div class="text-sm text-gray-400">Henüz AI motorlarından (ChatGPT, Perplexity, Gemini…) ölçülen ziyaret yok.</div>
-      <div class="text-[11px] text-gray-600 mt-1">Injector (WordPress eklentisi / Cloudflare Worker) kuruluysa, biri sizi bir AI motorunda bulup sitenize tıkladığında ziyaret burada görünür. Bu, "GEO bana ziyaretçi getiriyor mu?" sorusunun doğrudan kanıtıdır.</div>
+      <div class="text-[11px] text-gray-600 mt-1">Injector (WordPress eklentisi / Cloudflare Worker) kuruluysa, biri sizi bir AI motorunda bulup sitenize tıkladığında ziyaret burada görünür. Bu, "GEO bana ziyaretçi getiriyor mu?" sorusunun doğrudan ölçümüdür.</div>
     </div>`;
   }
 
@@ -3837,7 +3837,7 @@ function aiTrafficPanelHtml(s) {
     ? topPages.map((p) => `<div class="text-[11px] flex justify-between gap-3 bg-white/5 rounded px-2 py-1"><span class="text-gray-300 truncate">${esc(p.path)}</span><span class="text-gray-500 shrink-0">${num(p.count)}</span></div>`).join('')
     : '<div class="text-[11px] text-gray-600">—</div>';
 
-  // A2 — dönüşüm/gelir bloğu: AI ziyaretinin form/arama/satın almaya dönüşmesi (ROI kanıtı).
+  // A2 — dönüşüm/gelir bloğu: AI ziyaretinin form/arama/satın almaya dönüşmesi (ROI ölçümü).
   const conv = s.conversions || {};
   const convTotal = Number(conv.total) || 0;
   const typeLabel = { form: 'Form', call: 'Telefon', email: 'E-posta', purchase: 'Satın alma', signup: 'Kayıt', custom: 'Diğer' };
@@ -3880,7 +3880,7 @@ function aiTrafficPanelHtml(s) {
         <div class="text-[11px] text-gray-500 uppercase tracking-wide">AI motorlarından ziyaret</div>
         <div class="text-3xl font-bold text-violet-200">${num(total)}</div>
       </div>
-      <div class="text-[11px] text-gray-600 mb-1 max-w-xs">Gelir kanıtı: bu ziyaretler bir AI motorunun (ChatGPT/Perplexity/Gemini…) sizi önermesi ve kullanıcının tıklamasıyla geldi.</div>
+      <div class="text-[11px] text-gray-600 mb-1 max-w-xs">Gelir ölçümü: bu ziyaretler bir AI motorunun (ChatGPT/Perplexity/Gemini…) sizi önermesi ve kullanıcının tıklamasıyla geldi.</div>
     </div>
     <div class="grid sm:grid-cols-2 gap-4">
       <div>
@@ -3963,7 +3963,7 @@ function holdoutPanelHtml(s) {
   if (!s || !s.available) return '';
   const v = s.verdict;
   const meta = {
-    causal: ['✓ Nedensel kanıt', 'text-emerald-300', 'border-emerald-400/25'],
+    causal: ['✓ Nedensel sonuç', 'text-emerald-300', 'border-emerald-400/25'],
     trend: ['Genel trend (boost\'a izole edilemiyor)', 'text-amber-300', 'border-amber-400/20'],
     flat: ['Anlamlı fark yok', 'text-gray-400', 'border-white/10'],
     insufficient: ['Yeterli ölçülen sorgu yok', 'text-gray-500', 'border-white/10'],
@@ -4085,7 +4085,7 @@ function aiCrawlersPanelHtml(s) {
     </div>
     ${corrBlock}
     ${advBlock}
-    <div class="text-[10px] text-gray-600 mt-3">Not: bot kimliği User-Agent beyanıdır (taklit edilebilir); kesin kanıt değil, gösterge. Ayrıca bu sayı bir <strong class="text-gray-500">alt sınırdır</strong>: önbellek/CDN PHP'yi atladığında o çekimin beacon'ı çalışmaz, gerçek tarama daha yüksek olabilir.${s.sampleCapped ? ` Yüksek hacim: son ${num(total)} çekim üzerinden özetlendi.` : ''}</div>
+    <div class="text-[10px] text-gray-600 mt-3">Not: bot kimliği User-Agent beyanıdır (taklit edilebilir); kesin ölçüm değil, gösterge. Ayrıca bu sayı bir <strong class="text-gray-500">alt sınırdır</strong>: önbellek/CDN PHP'yi atladığında o çekimin beacon'ı çalışmaz, gerçek tarama daha yüksek olabilir.${s.sampleCapped ? ` Yüksek hacim: son ${num(total)} çekim üzerinden özetlendi.` : ''}</div>
   </div>`;
 }
 
@@ -4587,7 +4587,7 @@ function observationMeta(observation, done) {
     const delta = typeof observation.delta === 'number' ? Math.round(observation.delta) : 0;
     return {
       cls: delta >= 0 ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/20' : 'text-red-300 bg-red-500/10 border-red-400/20',
-      text: `${observation.label || 'İlk tam tarama farkı hesaplandı.'} (${pct(observation.beforeScore)} -> ${pct(observation.afterScore)}${observation.scannedAt ? `, ${dateShortTR(observation.scannedAt)}` : ''}) ${observation.disclaimer || 'Bu fark nedensellik kanıtı değildir.'}`,
+      text: `${observation.label || 'İlk tam tarama farkı hesaplandı.'} (${pct(observation.beforeScore)} -> ${pct(observation.afterScore)}${observation.scannedAt ? `, ${dateShortTR(observation.scannedAt)}` : ''}) ${observation.disclaimer || 'Bu fark nedensellik ölçümü değildir.'}`,
     };
   }
   return {
@@ -5150,7 +5150,7 @@ function coachingPanel(coaching) {
   const completedCards = completedActions.length
     ? `<div class="mt-5 pt-4 border-t border-white/5">
         <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-1">Tamamlanan aksiyonlar ve sonraki ilk tarama farkı</div>
-        <div class="text-[11px] text-gray-600 mb-3">Skor farkı, aksiyonun değişime neden olduğunu kanıtlamaz.</div>
+        <div class="text-[11px] text-gray-600 mb-3">Skor farkı, aksiyonun değişime neden olduğunu doğrulamaz.</div>
         <div class="space-y-3">${completedActions.map((action, index) => renderActionCard(action, actions.length + index)).join('')}</div>
       </div>`
     : '';
@@ -5161,7 +5161,7 @@ function coachingPanel(coaching) {
         <div>
           <div class="kicker"><span class="mk"></span> ${esc(coaching.diagnosis?.title || 'Neden alıntılanmadınız?')}</div>
           <div class="sub" style="margin-top:8px;">${esc(coaching.diagnosis?.summary || '')}</div>
-          ${coaching.proofPower ? `<div class="tiny" style="margin-top:4px;">Ölçüm gücü: n=${num(coaching.proofPower.currentN)}${coaching.proofPower.mdePct != null ? ` · saptanabilir en küçük fark ≈${num(coaching.proofPower.mdePct)} puan` : ''}${coaching.proofPower.requiredN != null ? ` · 15 puan fark için ~${num(coaching.proofPower.requiredN)} koşu` : ''}${coaching.proofPower.sufficient ? ' (yeterli)' : ''}</div>` : ''}
+          ${coaching.measurementPower ? `<div class="tiny" style="margin-top:4px;">Ölçüm gücü: n=${num(coaching.measurementPower.currentN)}${coaching.measurementPower.mdePct != null ? ` · saptanabilir en küçük fark ≈${num(coaching.measurementPower.mdePct)} puan` : ''}${coaching.measurementPower.requiredN != null ? ` · 15 puan fark için ~${num(coaching.measurementPower.requiredN)} koşu` : ''}${coaching.measurementPower.sufficient ? ' (yeterli)' : ''}</div>` : ''}
         </div>
         <span class="badge neutral" style="white-space:nowrap;">${esc(confidenceText)}</span>
       </div>
@@ -6034,9 +6034,9 @@ function renderOverview(){
           </div>
         </div>
 
-        <!-- Önce/Sonra vaka kartı (kanıtlanmış lift) -->
+        <!-- Önce/Sonra vaka kartı (doğrulanmış lift) -->
         <div class="card">
-          <div class="card-h"><div><div class="t">Kanıtlanmış Lift</div><div class="s">Son boost · 7 günlük önce/sonra ölçümü</div></div><span class="badge ok" id="liftBadge"><span class="pt"></span>VERIFIED</span></div>
+          <div class="card-h"><div><div class="t">Doğrulanmış Lift</div><div class="s">Son boost · 7 günlük önce/sonra ölçümü</div></div><span class="badge ok" id="liftBadge"><span class="pt"></span>VERIFIED</span></div>
           <div class="case">
             <div class="cside"><div class="cl">Önce</div><div class="cn">%24</div></div>
             <div class="carrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
@@ -6143,13 +6143,13 @@ function renderOverview(){
           <div id="ovEngBars" style="display:flex;flex-direction:column;gap:11px"></div>
         </div>
 
-        <!-- Yapısal sinyal / kanıt durumu -->
+        <!-- Yapısal sinyal / sonuç durumu -->
         <div class="card">
           <div class="card-h"><div class="t">Yapısal Sinyal</div><span class="badge ok" id="sigBadge"><span class="pt"></span>—</span></div>
           <div style="display:flex; flex-direction:column; gap:11px">
             <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">Injector kanalı</span><b id="sigInjector">—</b></div>
             <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">Son boost verdict'i</span><span id="sigVerdict" style="color:var(--faint)">—</span></div>
-            <button class="btn btn-ink" id="sigProof" data-screen="content" style="justify-content:center; margin-top:4px">Boost geçmişini aç</button>
+            <button class="btn btn-ink" id="sigResult" data-screen="content" style="justify-content:center; margin-top:4px">Boost geçmişini aç</button>
           </div>
         </div>
 
@@ -6483,7 +6483,7 @@ function renderOverview(){
               <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Sınırsız tenant</li>
               <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>White-label rapor</li>
               <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Portföy panosu</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Holdout kanıt</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Holdout ölçümü</li>
               <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>API erişimi</li>
               <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Öncelikli destek</li>
             </ul>
@@ -6817,7 +6817,7 @@ function renderOverview(){
 }</div>
       </div>
       <div class="card">
-        <div class="card-h"><div><div class="t">Canlı Doğrulama</div><div class="s">Varlıklar sitende gerçekten görünüyor mu</div></div><span class="seeall">Kanıt raporu →</span></div>
+        <div class="card-h"><div><div class="t">Canlı Doğrulama</div><div class="s">Varlıklar sitende gerçekten görünüyor mu</div></div><span class="seeall">Sonuç raporu →</span></div>
         <div class="verify-row"><span class="vi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div style="flex:1"><b>JSON-LD enjekte edildi</b>: canlıda birebir eşleşti</div><span class="tiny" style="color:var(--faint)">2 sa önce</span></div>
         <div class="verify-row"><span class="vi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div style="flex:1"><b>llms.txt yayında</b>: /llms.txt 200 OK</div><span class="tiny" style="color:var(--faint)">2 sa önce</span></div>
         <div class="verify-row"><span class="vi" style="background:var(--inset);color:var(--accent)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></span><div style="flex:1"><b>Son AI crawl:</b> GPTBot · llms.txt çekildi</div><span class="tiny" style="color:var(--faint)">2 gün önce</span></div>
@@ -6902,14 +6902,14 @@ function renderOverview(){
       </div>
 
       <div class="card">
-        <div class="card-h"><div><div class="t">Tamamlanan</div><div class="s">Gözlemlenen skor değişimi: nedensellik kanıtı değil, gözlem</div></div></div>
+        <div class="card-h"><div><div class="t">Tamamlanan</div><div class="s">Gözlemlenen skor değişimi: nedensellik ölçümü değil, gözlem</div></div></div>
         <div class="actions-list" id="actDone">
           <div class="action-card done">
             <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
             <div class="abody">
               <div class="atitle2">Organization sameAs (sosyal + dizin) bağlandı</div>
               <div class="atags2"><span class="tag eff">Tamamlandı · 8 Haz</span><span class="tag imp">gözlem +1.8 puan</span></div>
-              <div class="awhy">Tamamlandıktan sonraki ilk tam taramada görünürlük +1.8 değişti. <b style="color:var(--ink)">Not:</b> gözlem, nedensellik kanıtı değil.</div>
+              <div class="awhy">Tamamlandıktan sonraki ilk tam taramada görünürlük +1.8 değişti. <b style="color:var(--ink)">Not:</b> gözlem, nedensellik ölçümü değil.</div>
             </div>
           </div>
           <div class="action-card done">
@@ -6952,7 +6952,7 @@ function renderOverview(){
             <div class="set-field"><label>Soyad</label><input class="input" value="" placeholder="Soyadın" /></div>
           </div>
           <div class="set-field"><label>Kullanıcı adı</label><div class="input-check"><input class="input" value="" placeholder="kullanici-adi" /><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></div></div>
-          <div class="set-field"><label>Biyografi</label><textarea class="input" id="bioField" maxlength="160" rows="3" style="resize:vertical; min-height:78px">İstanbul'da yapı market, boya ve dekorasyon. Kanıtlı GEO ile AI motorlarında görünür.</textarea><div class="char-count" id="bioCount">— karakter kaldı</div></div>
+          <div class="set-field"><label>Biyografi</label><textarea class="input" id="bioField" maxlength="160" rows="3" style="resize:vertical; min-height:78px">İstanbul'da yapı market, boya ve dekorasyon. Doğrulanmış GEO ile AI motorlarında görünür.</textarea><div class="char-count" id="bioCount">— karakter kaldı</div></div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; padding-top:16px; border-top:1px solid var(--hair)">
             <button class="btn btn-danger">Hesabı sil</button>
             <div style="display:flex; gap:10px">
@@ -7061,12 +7061,12 @@ function renderOverview(){
       <div class="vis-content">
        <div class="vis-sub" data-sub="baslangic">
       <div class="card">
-        <div class="card-h"><div><div class="t">Hızlı Başlangıç</div><div class="s">Kanıt döngüsü: 5 adımda AI'da görünür ol</div></div></div>
+        <div class="card-h"><div><div class="t">Hızlı Başlangıç</div><div class="s">Doğrulama döngüsü: 5 adımda AI'da görünür ol</div></div></div>
         <div class="gsteps">
           <div class="gstep"><span class="gn">1</span><div><div class="gt">Teşhis</div><div class="gd">6 AI motorunda hedef sorgularda görünürlüğünü ölç, rakip açığını gör.</div></div></div>
           <div class="gstep"><span class="gn">2</span><div><div class="gt">Düzelt</div><div class="gd">Eksik yapısal sinyalleri (schema, llms.txt, sameAs) ve içerik boşluklarını belirle.</div></div></div>
           <div class="gstep"><span class="gn">3</span><div><div class="gt">Deploy</div><div class="gd">Düzeltmeleri sitende sunucu-tarafı yayınla: WordPress eklentisi ya da kod snippet'i.</div></div></div>
-          <div class="gstep"><span class="gn">4</span><div><div class="gt">Kanıtla</div><div class="gd">Before/after taramayla gerçek lift'i doğrula: şişirilmiş değil, VERIFIED skor.</div></div></div>
+          <div class="gstep"><span class="gn">4</span><div><div class="gt">Doğrula</div><div class="gd">Before/after taramayla gerçek lift'i doğrula: şişirilmiş değil, VERIFIED skor.</div></div></div>
           <div class="gstep"><span class="gn">5</span><div><div class="gt">Kazan</div><div class="gd">Daha fazla AI alıntısı → daha fazla nitelikli trafik ve müşteri.</div></div></div>
         </div>
       </div>
@@ -7096,7 +7096,7 @@ function renderOverview(){
           <div class="gtopic" data-screen="visibility"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="gtt">AI Görünürlük</div><div class="gtd">Skor, motor performansı, atıf ve kaybedilen sorgular.</div></div>
           <div class="gtopic" data-screen="setup"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg></span><div class="gtt">Yapısal Sinyaller</div><div class="gtd">JSON-LD schema, llms.txt ve meta etiketleri.</div></div>
           <div class="gtopic" data-screen="setup"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16l-4-4-4 4M12 12v9"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg></span><div class="gtt">Deploy &amp; Eklenti</div><div class="gtd">WordPress eklentisi, kod snippet'i ve doğrulama.</div></div>
-          <div class="gtopic" data-screen="content"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span><div class="gtt">Before/After Kanıt</div><div class="gtd">Boost, holdout ve VERIFIED lift ölçümü.</div></div>
+          <div class="gtopic" data-screen="content"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span><div class="gtt">Before/After Sonucu</div><div class="gtd">Boost, holdout ve VERIFIED lift ölçümü.</div></div>
           <div class="gtopic" data-screen="seo"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span><div class="gtt">SEO &amp; Entity</div><div class="gtd">Teknik sağlık, sameAs, otorite dizinleri.</div></div>
           <div class="gtopic" data-screen="competitors"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></span><div class="gtt">Rakip Analizi</div><div class="gtd">Rakip açığı, SoV ve kıyaslama.</div></div>
           <div class="gtopic" data-screen="billing"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></span><div class="gtt">Faturalandırma</div><div class="gtd">Plan, kota ve fatura yönetimi.</div></div>
@@ -7106,7 +7106,7 @@ function renderOverview(){
        </div>
        <div class="vis-sub" data-sub="adimlar" hidden>
       <div class="card">
-        <div class="card-h"><div><div class="t">Adım Adım: İlk Skordan İlk Kanıta</div><div class="s">~1 hafta içinde ilk VERIFIED lift</div></div></div>
+        <div class="card-h"><div><div class="t">Adım Adım: İlk Skordan İlk Sonuca</div><div class="s">~1 hafta içinde ilk VERIFIED lift</div></div></div>
         <div class="ghd">1 · Hesabını ve siteni bağla</div>
         <p class="gp">Onboarding'de web siteni gir: sektör/konum otomatik algılanır, doğru schema tipi (LocalBusiness vb.) seçilir. <b>Hedef sorgularını</b> ve 1–2 rakibini ekle.</p>
         <div class="ghd">2 · İlk taramayı çalıştır</div>
@@ -7116,7 +7116,7 @@ function renderOverview(){
         <p class="gp">AI Görünürlük → <b>Kaybedilenler</b> ve <b>Kaynaklar</b>'da neden alıntılanmadığını; SEO → <b>Otorite &amp; Erişim</b>'de yapısal/entity eksiklerini incele.</p>
         <div class="ghd">4 · Düzelt &amp; Deploy</div>
         <p class="gp">Kurulum'dan schema/llms.txt/meta sinyallerini üret, WordPress eklentisi ya da snippet ile <b>sunucu-tarafı yayınla</b>. Onaylamadan hiçbir şey canlıya gitmez.</p>
-        <div class="ghd">5 · Kanıtla (Prove → Earn)</div>
+        <div class="ghd">5 · Doğrula (Prove → Earn)</div>
         <p class="gp">İçerik → <b>Boost Geçmişi</b>'nden öncesi/sonrası taramayı doğrula. Lift yalnızca gerçekse <b>VERIFIED</b> rozeti alır; sonra daha fazla alıntı = daha fazla trafik.</p>
         <div class="gtip warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Skor "düştü" gibi görünürse önce <b>motor seti</b> aynı mı ve <b>kota</b> bitmiş mi bak; çoğu sahte düşüş kotadandır.</div>
       </div>
@@ -7129,7 +7129,7 @@ function renderOverview(){
         <details class="faq"><summary>Kaç AI motorunda ölçüyorsunuz? <span class="fqx">+</span></summary><div class="fqa">6 motor: Gemini, OpenAI (ChatGPT), Perplexity, Claude, Grok, Copilot. Her birinde hedef sorgularında alıntılanıp alıntılanmadığını tarar.</div></details>
         <details class="faq"><summary>Skorum neden düştü? <span class="fqx">+</span></summary><div class="fqa">Önce <b>motor seti</b> değişti mi ve <b>kota</b> bitti mi bak; bir motorun kotası biterse o motor sayılmaz ve skor sahte düşebilir. Gerçek düşüş ise kaybedilen sorgular ve rakip içeriğinde görünür.</div></details>
         <details class="faq"><summary>Deploy sitemi otomatik mi değiştirir? <span class="fqx">+</span></summary><div class="fqa">Hayır. Taslaklar ve sinyaller <b>panel onayın olmadan</b> yayınlanmaz; sen onayladıktan sonra WordPress eklentisi/snippet ile uygulanır. Her zaman önceki sürüme dönebilirsin.</div></details>
-        <details class="faq"><summary>Before/after kanıtı nasıl çalışır? <span class="fqx">+</span></summary><div class="fqa">Bir Boost öncesi ve sonrası aynı sorgu setiyle tarama yapılır; lift yalnızca <b>doğrulanan</b> fark olarak (VERIFIED) gösterilir; vanity metrik yok.</div></details>
+        <details class="faq"><summary>Before/after ölçümü nasıl çalışır? <span class="fqx">+</span></summary><div class="fqa">Bir Boost öncesi ve sonrası aynı sorgu setiyle tarama yapılır; lift yalnızca <b>doğrulanan</b> fark olarak (VERIFIED) gösterilir; vanity metrik yok.</div></details>
         <details class="faq"><summary>Hangi siteler/CMS destekleniyor? <span class="fqx">+</span></summary><div class="fqa">WordPress için tek-tık eklenti var; diğer sistemlerde (özel/headless) küçük bir kod snippet'i ya da edge/DNS ile sunucu-tarafı enjeksiyon yapılır.</div></details>
         <details class="faq"><summary>Tarama kotası nasıl işliyor? <span class="fqx">+</span></summary><div class="fqa">Her plan aylık tarama hakkı içerir (ör. 200). Bir tarama = tüm hedef sorgular × motorlar. Kota bitince yeni tarama yapılmaz; bir motorun kotası biterse o motor o turda sayılmaz (skoru sahte düşürmemek için).</div></details>
         <details class="faq"><summary>Birden fazla site (tenant) ekleyebilir miyim? <span class="fqx">+</span></summary><div class="fqa">Evet, AGENCY planında çok-tenant. Üstteki tenant seçicisinden geçiş yap; her sitenin skoru, rakipleri ve raporları ayrı tutulur.</div></details>
@@ -7175,7 +7175,7 @@ function renderOverview(){
     <div class="foot-grid">
       <div class="foot-brand">
         <div class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></div>
-        <p>Kanıtlı GEO platformu: işletmeni AI motorlarında alıntılanabilir yap; görünürlüğü ölç, yapısal sinyali deploy et, before/after ile kanıtla.</p>
+        <p>Doğrulanmış GEO platformu: işletmeni AI motorlarında alıntılanabilir yap; görünürlüğü ölç, yapısal sinyali deploy et, before/after ile doğrula.</p>
         <div class="fkick">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
       </div>
       <div class="foot-col"><h4>Ürün</h4><a data-screen="overview">Genel Bakış</a><a data-screen="visibility">AI Görünürlük</a><a data-screen="seo">SEO</a><a data-screen="content">İçerik</a><a data-screen="competitors">Rakipler</a><a data-screen="setup">Kurulum</a></div>
@@ -7522,8 +7522,8 @@ async function wireOverviewData(){
     }
   }
   if (!ins){ const aw1=root.querySelector('.areawrap'); if(aw1){ const c=aw1.closest('.card'); if(c) c.style.display='none'; } }
-  const before = (pil && typeof pil.beforePct==='number') ? pil.beforePct : (primary.proof && primary.proof.beforePct);
-  const after = (pil && typeof pil.afterPct==='number') ? pil.afterPct : (primary.proof && primary.proof.afterPct);
+  const before = (pil && typeof pil.beforePct==='number') ? pil.beforePct : (primary.result && primary.result.beforePct);
+  const after = (pil && typeof pil.afterPct==='number') ? pil.afterPct : (primary.result && primary.result.afterPct);
   const caseEl = root.querySelector('.case');
   if (typeof before==='number' && typeof after==='number'){
     if (caseEl){ const card=caseEl.closest('.card'); if(card) card.style.display=''; } // geçişte geri göster
@@ -8242,7 +8242,7 @@ function bindSetup(root, tenant){
     const t = c.querySelector('.t');
     if (t && t.textContent.indexOf('Canlı Doğrulama')>=0){
       c.querySelectorAll('.verify-row').forEach(function(r){ r.remove(); });
-      if (!c.querySelector('.setup-vnote')) c.insertAdjacentHTML('beforeend','<div class="note2 setup-vnote" style="margin-top:0">Injector kurulduktan sonra JSON-LD/llms.txt canlı doğrulaması ve AI-crawl kayıtları burada görünür. Güncel kanıt: Genel Bakış.</div>');
+      if (!c.querySelector('.setup-vnote')) c.insertAdjacentHTML('beforeend','<div class="note2 setup-vnote" style="margin-top:0">Injector kurulduktan sonra JSON-LD/llms.txt canlı doğrulaması ve AI-crawl kayıtları burada görünür. Güncel ölçüm: Genel Bakış.</div>');
     }
   });
   // Yayın kanalı (chan-card) → "Kurulum Kodu" kartı per-kanal snippet. Kartlar
@@ -8359,7 +8359,7 @@ function adminScreenHtml(){
         <div class="vis-sub" data-sub="genel">
           <div class="card"><div class="card-h"><div><div class="t">Özet</div><div class="s">Portföy geneli sayılar</div></div></div><div id="admStats">${spinner('Yükleniyor…')}</div></div>
           <div class="card"><div class="card-h"><div><div class="t">Veri Sağlığı</div><div class="s">Retention/sweep birikimi + tutarlılık sinyalleri</div></div></div><div id="admHealth"></div></div>
-          <div class="card"><div class="card-h"><div><div class="t">🔬 Teknik-bazlı A/B etki (GEO)</div><div class="s">Hangi içerik tekniği AI görünürlüğünü en çok artırdı (portföy kanıtı)</div></div></div><div id="admTech"></div></div>
+          <div class="card"><div class="card-h"><div><div class="t">🔬 Teknik-bazlı A/B etki (GEO)</div><div class="s">Hangi içerik tekniği AI görünürlüğünü en çok artırdı (portföy ölçümü)</div></div></div><div id="admTech"></div></div>
         </div>
         <div class="vis-sub" data-sub="workspace" hidden>
           <div id="admDupWrap"></div>
@@ -8463,7 +8463,7 @@ function admTenantsHtml(tenants){
 function admDupHtml(groups){
   groups = Array.isArray(groups) ? groups : [];
   if (!groups.length) return '';
-  return '<div class="card"><div class="card-h"><div><div class="t">⚠️ Cross-workspace duplicate site</div><div class="s">Aynı site birden fazla workspace\'te onboard; metrik/proof parçalanır</div></div></div><div style="display:flex;flex-direction:column;gap:8px">'
+  return '<div class="card"><div class="card-h"><div><div class="t">⚠️ Cross-workspace duplicate site</div><div class="s">Aynı site birden fazla workspace\'te onboard; metrik/sonuç parçalanır</div></div></div><div style="display:flex;flex-direction:column;gap:8px">'
     + groups.map(function(g){
       return '<div style="border:1px solid var(--warn);border-radius:10px;padding:10px 12px;background:var(--warn-soft)"><div style="display:flex;justify-content:space-between;gap:10px"><div style="font-weight:600;color:var(--warn)">'+esc(g.host)+'</div><div class="tiny" style="color:var(--warn);flex-shrink:0">'+esc(g.count)+' tenant · '+esc(g.workspaceCount)+' workspace</div></div><div style="margin-top:6px;display:flex;flex-direction:column;gap:3px">'
         + (Array.isArray(g.tenants)?g.tenants:[]).map(function(t){ return '<div class="tiny" style="color:var(--sub);display:flex;align-items:center;gap:8px"><a href="/tenant/'+esc(t.id)+'" style="color:var(--accent)">'+esc(t.name||t.id)+'</a><span style="color:var(--faint);font-family:monospace">ws: '+esc(t.workspaceId||'∅')+'</span><button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(t.name||t.id)+'" style="font-size:10px;color:var(--neg);border:1px solid var(--rule);background:var(--card);padding:1px 6px;margin-left:auto">Sil</button></div>'; }).join('')

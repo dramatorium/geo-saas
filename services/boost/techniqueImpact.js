@@ -1,5 +1,5 @@
 /**
- * Tier 4 — Teknik-bazlı A/B etki analizi ("kanıtlı GEO"yu teknik düzeyinde kanıtla).
+ * Tier 4 — Teknik-bazlı A/B etki analizi ("doğrulanmış GEO"yu teknik düzeyinde doğrula).
  *
  * "Hangi GEO tekniği (kaynak/istatistik/alıntı/SSS) AI görünürlüğünü ne kadar
  * artırdı?" sorusunu, boost geçmişindeki GERÇEK önce/sonra ölçümlerinden yanıtlar:

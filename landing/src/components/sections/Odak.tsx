@@ -66,16 +66,16 @@ import { useScrubSpring } from "@/lib/motion";
        otomatik yeniden ölçüm ima ediyor; Ücretsiz'de "1 manuel tarama".
      · "Bir motor yanıt vermediğinde eksik kaldığını söyleriz" — sayfada
        karşılığı YOK, doğrulanmamış ürün davranışı.
-     · "Bu işte iddia çok, kanıt az" — ölçülmemiş pazar iddiası.
+     · "Bu işte iddia çok, ölçüm az" — ölçülmemiş pazar iddiası.
    Kalan metin TEK BİR ürün vaadi vermiyor, yalnız problemi kuruyor. Buraya
    vaat EKLEME.
    ⚠️ TEK SOMUT İDDİASININ SAYFADAKİ KARŞILIĞI ARTIK YOK. "Altı motor, altı
-      ayrı cevap" satırı ScanChat'teki ENGINE_HITS ile birebir kanıtlıydı
+      ayrı cevap" satırı ScanChat'teki ENGINE_HITS ile birebir doğrulanıyordu
       ("6 motordan 2'sinde anılıyorsun", motor motor); ScanChat kullanıcı
       isteğiyle sayfadan çıkarıldı. Kalanların hepsi BİRLEŞİK oran veriyor
       (LivePanel · panel turu) ya da yalnız logo sıralıyor (aşağıdaki şerit).
-      Yani bu satır şu an sayfada kanıtsız duruyor. Ya ScanChat geri açılmalı,
-      ya da motor bazında bir kanıt başka bir bölüme konmalı. */
+      Yani bu satır şu an sayfada doğrulanmamış duruyor. Ya ScanChat geri
+      açılmalı, ya da motor bazında bir ölçüm başka bir bölüme konmalı. */
 const CUMLELER: { t: string; v?: boolean }[][] = [
   [{ t: "Google\u2019da görünmek başka, " }, { t: "yapay zekânın cevabında yer almak başka", v: true }, { t: "." }],
   [{ t: "Google\u2019da arama yaptığınızda önünüze bir liste çıkar." }],
@@ -319,7 +319,7 @@ export function Odak() {
         içeriğin süresi AYNI kaldı. Ölçü — eski: 2700 × 0,667 = 1800px,
         yeni: 2250 × 0,8 = 1800px. Kap'a dokunursan bu çarpımı koru, yoksa
         metnin okuma temposu değişir.
-     ⚠️ PanelProof.tsx'teki `bindirmeBasi` DURUYOR ve DOĞRU: Odak hâlâ onun
+     ⚠️ Sonuc.tsx'teki `bindirmeBasi` DURUYOR ve DOĞRU: Odak hâlâ onun
         üstüne biniyor. Oradaki deseni buradan kopyalayıp silme. */
   const bitis = pist > 0 && vh > 0 ? Math.max(0.5, (pist - vh * 0.5) / pist) : 0.8;
   const ilerleme = useTransform(ham, (v) => Math.min(1, v / bitis));
@@ -393,7 +393,7 @@ export function Odak() {
          kenar = vh × (1 − ham)
      Bu YANLIŞ. Bindiren bölümün kenarı ekranın neresinde olur? Bölüm bu kabın
      DİBİNDEN bir ekran önce başlıyor, yani kenar = `pist × (1 − ham)` —
-     PanelProof.tsx'te doğrusu zaten böyle yazılı. `vh` yazılınca maske,
+     Sonuc.tsx'te doğrusu zaten böyle yazılı. `vh` yazılınca maske,
      gerçek kenardan pist/vh = 3 KAT HIZLI tırmanıyordu.
      ÖLÇÜLDÜ (1512×900): sayfa tepesindeyken bile maske 760px'te kesiyordu;
      ilerleme %58'de kesim 380px'e çıkıyor, kurdun gövdesi yok oluyor, altta
@@ -447,7 +447,7 @@ export function Odak() {
       aria-label="Arama ile AI cevabı arasındaki fark"
       data-bolum="fark"
     >
-      {/* ⚠️ `bg-bg` OPAK KALMALI: bu bölüm PanelProof'un çıkış ekranının üstüne
+      {/* ⚠️ `bg-bg` OPAK KALMALI: bu bölüm PanelSonuc'un çıkış ekranının üstüne
           biniyor (kendi `-mt-[100svh]`i), saydam olursa alttaki sahne okunur.
           ⚠️ `position: sticky` kendi yığın bağlamını kuruyor; kurdun
              `mix-blend-lighten`i tam da bu kabın zeminiyle karışıyor. Buradaki

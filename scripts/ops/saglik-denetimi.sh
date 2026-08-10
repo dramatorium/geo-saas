@@ -69,7 +69,7 @@ YOLLAR
 # ─────────────────── 2) Doğru uygulama cevaplıyor mu ───────────────────
 # ⚠️ Bu kontrol olmadan sessiz cutover başarısızlığı görünmez: Caddy her şeyi
 #    Express'e verse ana sayfa YİNE 200 döner (eski landing), sadece yeni
-#    sayfalar kaybolur. `_next/static` izi, cevabı Next'in ürettiğinin kanıtı.
+#    sayfalar kaybolur. `_next/static` izi, cevabı Next'in ürettiğini doğrular.
 # ⚠️⚠️ İÇERİK KONTROLLERİ ÖNCE DEĞİŞKENE ALINIYOR — `curl | grep -q` YAZMA.
 #    İlk sürüm öyleydi ve YANLIŞ ALARM ÜRETTİ: `grep -q` eşleşmeyi bulunca
 #    boruyu hemen kapatıyor, `curl` SIGPIPE ile ölüyor ve `set -o pipefail`

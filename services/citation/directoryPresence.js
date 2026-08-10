@@ -7,7 +7,7 @@
  * oyun kitabı NEREDE GÖRÜNDÜĞÜNE (tarama sonucu) dayanır; bu katman PROAKTİF bir
  * checklist üretir: "AI'ın sık alıntıladığı dizinlerde profilin VAR MI?".
  *
- * DÜRÜSTLÜK: yokluk KANITLANAMAZ → 'missing' = "tespit edilemedi, kontrol et/oluştur"
+ * DÜRÜSTLÜK: yokluk DOĞRULANAMAZ → 'missing' = "tespit edilemedi, kontrol et/oluştur"
  * (kesin "yoksun" DEMEZ). Tespit yalnız markanın KENDİ sameAs beyanından + AI'ın
  * gerçekten alıntıladığı domainlerden (citedDomains) türetilir — uydurma yok.
  *

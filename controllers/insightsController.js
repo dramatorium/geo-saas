@@ -392,7 +392,7 @@ export function buildActionScoreObservation(record, metrics) {
   const measurement = {
     method: 'first_complete_scan_after_completion',
     causal: false,
-    disclaimer: 'Bu fark, aksiyonun skor değişimine neden olduğunu kanıtlamaz.',
+    disclaimer: 'Bu fark, aksiyonun skor değişimine neden olduğunu doğrulamaz.',
   };
   if (!record?.completedAt) {
     return {
@@ -984,8 +984,8 @@ export async function createCaseStudyHandler(req, res) {
   if (!result) throw new AppError('Tenant bulunamadı.', 404);
   if (result.error) {
     const msg = result.error === 'no_verified_boost'
-      ? 'Henüz doğrulanmış (VERIFIED) boost yok — vaka çalışması için kanıtlanmış önce/sonra gerekir.'
-      : 'Doğrulanmış boost’ta paylaşılır kanıt (önce/sonra) bulunamadı.';
+      ? 'Henüz doğrulanmış (VERIFIED) boost yok — vaka çalışması için doğrulanmış önce/sonra gerekir.'
+      : 'Doğrulanmış boost’ta paylaşılır sonuç (önce/sonra) bulunamadı.';
     throw new AppError(msg, 409);
   }
   const base = String(env.AUTH_PUBLIC_BASE_URL || '').replace(/\/$/, '');

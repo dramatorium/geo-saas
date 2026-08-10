@@ -248,7 +248,7 @@ function kelepce(v: number, s: number, oran = 1) {
    yavaşlıyor. Doğrusal bırakılırsa hareket "motorlu kızak" gibi oluyor. */
 const SINEMA = cubicBezier(0.65, 0, 0.35, 1);
 
-export function PanelProof() {
+export function PanelSonuc() {
   const kap = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const [durak, setDurak] = useState(0);

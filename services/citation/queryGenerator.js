@@ -115,7 +115,7 @@ export function interleave(lists) {
  *
  * NEDEN: regeneration eski sorguları düşürünce, o sorgularla deploy edilmiş
  * boost'un "sonra" taraması hiç oluşmaz → measureBoostImpact daima `pending` →
- * proof döngüsü hiç kapanmaz. (Lagant Yapı self-pilotunda Boost 1, 19 Haz manuel
+ * doğrulama döngüsü hiç kapanmaz. (Lagant Yapı self-pilotunda Boost 1, 19 Haz manuel
  * regenerasyonunda kayboldu → 17 gün ölçülemeden pending kaldı.) Aktif boost
  * sorgularını koruyarak deploy→7g before/after ölçümü mümkün kalır. Benchmark
  * adilliği bozulmaz: boost targetQueries de bu üreteçten gelmiş, marka-nötr.
@@ -194,7 +194,7 @@ export async function refreshTenantTrackedQueries(tenantId, { force = false, gen
     const generated = await generate(tenant);
     if (generated.length) {
       // Ölçüm penceresi açık (DEPLOYED, henüz doğrulanmamış) boost'ların hedef
-      // sorgularını koru → regenerasyon proof döngüsünü kırmasın (boost deploy→7g
+      // sorgularını koru → regenerasyon doğrulama döngüsünü kırmasın (boost deploy→7g
       // before/after ölçülebilir kalır; bkz. mergeActiveBoostQueries). En yeni 3
       // ile sınırlı (trackedQueries şişmesin); VERIFIED boost'lar düşer (ölçüm bitti).
       const activeBoosts = await prisma.boostRun.findMany({

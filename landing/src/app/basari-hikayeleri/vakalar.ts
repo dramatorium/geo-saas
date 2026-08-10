@@ -13,9 +13,9 @@
          alınmış olmalı (17 Haziran dersi: motor seti değişince "düşüş"
          sahte çıkıyor).
 
-   ⚠️ KANIT GÖRSELLERİ EKLENDİ (`landing/public/img/vaka/`, altı adet).
-      Kural: sayı tek başına iddia, ekran görüntüsüyle birlikte kanıt — yeni
-      vaka eklerken metrik yazıp kanıt görselini atlama. */
+   ⚠️ SONUÇ GÖRSELLERİ EKLENDİ (`landing/public/img/vaka/`, altı adet).
+      Kural: sayı tek başına iddia, ekran görüntüsüyle birlikte sonuç — yeni
+      vaka eklerken metrik yazıp sonuç görselini atlama. */
 
 export type Metrik = {
   deger: string;
@@ -24,7 +24,7 @@ export type Metrik = {
   kaynak: string;
 };
 
-export type Kanit = { src: string; alt: string; aciklama: string };
+export type Sonuc = { src: string; alt: string; aciklama: string };
 
 export type Vaka = {
   dilim: string;
@@ -52,7 +52,7 @@ export type Vaka = {
   hizmetler: string[];
   metrikler: Metrik[];
   bolumler: { baslik: string; metin: string }[];
-  kanit: Kanit[];
+  sonuc: Sonuc[];
 };
 
 export const VAKALAR: Vaka[] = [
@@ -68,7 +68,7 @@ export const VAKALAR: Vaka[] = [
     ozet:
       "Rize'de boyacılık ve dekorasyon hizmeti veren Lagant Yapı için WordPress altyapılı, hızlı ve mobil uyumlu bir web sitesi ve Google Haritalar işletmesi kurduk. SEO ve yapay zekâ görünürlüğü (GEO) çalışmalarımızla dijitalde Lagant Yapı'yı hiçbir reklam bütçesi harcamadan yerel pazarda lider konuma getirdik.",
     site: "lagantyapi.com",
-    /* ⚠️ Güven şeridindeki (`Proof.tsx`) dosyanın AYNISI — ikinci bir kopya
+    /* ⚠️ Güven şeridindeki (`Sonuc.tsx`) dosyanın AYNISI — ikinci bir kopya
        üretme, ikisi ayrışır. Boyutlar da oradan. */
     logo: { src: "/img/logos/lagant.webp", en: 720, boy: 271 },
     hizmetler: [
@@ -114,7 +114,7 @@ export const VAKALAR: Vaka[] = [
        (ChatGPT → Gemini → üçüncü asistan). Vakanın argümanı bu sırayla
        kuruluyor — "önce Google'da bulunur oldu, sonra AI da önermeye başladı".
        Karıştırırsan anlatı dağılıyor.
-       ⚠️ Açıklamalar "ekran görüntüsü" demiyor, NE KANITLADIĞINI söylüyor ve
+       ⚠️ Açıklamalar "ekran görüntüsü" demiyor, NE DOĞRULADIĞINI söylüyor ve
           metindeki hangi rakama denk geldiğini gösteriyor. Görselin işi
           süslemek değil, sayıyı doğrulamak.
        ⚠️ Kaynak 2400px; `next/image` yeniden boyutlandırıyor, elle küçültme.
@@ -123,9 +123,9 @@ export const VAKALAR: Vaka[] = [
           dosya koymak onu geçersiz kılmıyor.
        ⚠️ YAYINA ALMADAN ÖNCE BAK: Search Console görüntüsünde hesap avatarı,
           işletme profili görüntüsünün altında Google'ın "₺8.000 reklam
-          kredisi" tanıtımı var — ikincisi kanıtın parçası değil, kırpılabilir.
+          kredisi" tanıtımı var — ikincisi sonucun parçası değil, kırpılabilir.
           Görsellerdeki telefon numarası işletmenin herkese açık bilgisi. */
-    kanit: [
+    sonuc: [
       {
         src: "/img/vaka/lagant-01-google-isletme-profili.webp",
         alt: "Google İşletme Profili performansı: 118 etkileşim, Şubat–Temmuz 2026",

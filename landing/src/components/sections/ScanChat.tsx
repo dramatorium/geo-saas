@@ -7,8 +7,8 @@ import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
 import { Button } from "@/components/ui/Button";
 import { spring, useYuklemedeGorunur } from "@/lib/motion";
 
-/* Arketip B — bölünmüş kanıt, 4/8, İKİSİ DE ÜSTTEN HİZALI.
-   Denetim: eski `prf`de başlık 168px'ten, içerik 310px'ten başlıyordu (142px kaçık)
+/* Arketip B — bölünmüş sonuç, 4/8, İKİSİ DE ÜSTTEN HİZALI.
+   Denetim: eski `snc`de başlık 168px'ten, içerik 310px'ten başlıyordu (142px kaçık)
    ve sol kolonda bilgi taşımayan, mobilde tamamen gizlenen dekoratif bir kart vardı. */
 
 const ENGINE_HITS = [
@@ -44,7 +44,7 @@ export function ScanChat() {
       <div className="wrap grid12 items-start">
         <div className="col-span-full md:col-span-6 lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
           <Reveal>
-            <SectionHead eyebrow="Rakipler ölçer." title="Biz düzeltip kanıtlarız." />
+            <SectionHead eyebrow="Rakipler ölçer." title="Biz düzeltip doğrularız." />
             <RevealItem as="p">
               <span className="mt-5 block text-lead leading-relaxed text-t2">
                 Sorguyu sor, hangi motorda anıldığını gör, eksik yapısal sinyali aynı yerden

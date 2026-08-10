@@ -1,7 +1,7 @@
 /**
  * Tenant tekilleştirme yardımcıları (host bazlı; www / protokol / trailing-slash
  * toleranslı). Aynı site farklı workspace'lerde tekrar onboard edilince metrikler
- * ve "proof" parçalanır (gözlemlendi: lagantyapi.com 6 farklı workspace'te). Bu
+ * ve "sonuç" parçalanır (gözlemlendi: lagantyapi.com 6 farklı workspace'te). Bu
  * saf fonksiyonlar hem onboarding guard'ı hem de admin tespit panelini besler.
  */
 

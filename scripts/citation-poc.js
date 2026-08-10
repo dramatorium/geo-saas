@@ -7,7 +7,7 @@
  *   npm run poc:citation
  *
  * Gereken: .env içinde GEMINI_API_KEY (aistudio.google.com → Get API key).
- * Bu bir KANIT prototipidir: DB yok, UI yok, zamanlayıcı yok.
+ * Bu bir DOĞRULAMA prototipidir: DB yok, UI yok, zamanlayıcı yok.
  */
 
 import 'dotenv/config';

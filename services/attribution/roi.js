@@ -1,5 +1,5 @@
 /**
- * AI dönüşüm değeri / ROI hesaplayıcı (C — kanıt-ürünleştirme).
+ * AI dönüşüm değeri / ROI hesaplayıcı (C — sonuç-ürünleştirme).
  *
  * A2'nin GERÇEK dönüşüm verisini (sayı/tür + gerçek sipariş değeri) satış-dostu bir
  * "₺ değer" tahminine çevirir: "AI'dan gelen dönüşümler ≈ ₺X değerinde, aylık ≈ ₺Y."

@@ -442,7 +442,7 @@ const gapGenerateFn = async () => ({
 });
 const gapExtractFn = async () => ({ text: 'Gerçek website metni: kurumsal, nikah ve uygun fiyatlı çiçek hizmetleri.', documents: [] });
 
-test('konu seçimi rakip-alıntılı boşluğu fail-rate sırasının önüne alır + kanıtı işler', async () => {
+test('konu seçimi rakip-alıntılı boşluğu fail-rate sırasının önüne alır + sonucu işler', async () => {
   seedCompetitorGapScenario();
   // maxDrafts=1: saf fail-rate "rize ucuz çiçek"i seçerdi; rakip-tier "kurumsal"ı öne almalı.
   const top = await generateTenantContentDrafts(TENANT_ID, { extractFn: gapExtractFn, generateFn: gapGenerateFn, maxDrafts: 1 });

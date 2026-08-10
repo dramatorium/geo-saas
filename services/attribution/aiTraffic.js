@@ -163,7 +163,7 @@ export async function getAiTrafficSummary(tenantId, { days } = {}) {
     .map(([date, count]) => ({ date, count }))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 
-  // A2 — dönüşümler: AI ziyaretinin gelire/aksiyona dönüşmesi (ROI kanıtı).
+  // A2 — dönüşümler: AI ziyaretinin gelire/aksiyona dönüşmesi (ROI ölçümü).
   const convEngineMap = new Map();
   const convTypeMap = new Map();
   const convCurrencyMap = new Map();

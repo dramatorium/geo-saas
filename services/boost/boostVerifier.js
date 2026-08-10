@@ -1,7 +1,7 @@
 /**
  * Boost Doğrulama & Etki Ölçüm Motoru.
  *
- * Boost'un GERÇEKTEN işe yarayıp yaramadığını kanıtlar:
+ * Boost'un GERÇEKTEN işe yarayıp yaramadığını doğrular:
  *   GENERATED → (canlı dağıtım doğrulanır) → DEPLOYED → (7g sonra etki) → VERIFIED
  *
  * 1) verifyBoostDeployment: tenant'ın CANLI sitesini (render fallback'li) çeker,
@@ -177,7 +177,7 @@ export function computeQueryImpact(baselineQueries, afterQueries, targetQueries 
       : avgDelta < -IMPACT_THRESHOLD ? 'worse'
         : 'flat';
   // İstatistiksel anlamlılık (A1): önce/sonra agregat oranların Wilson %95 CI'ları
-  // çakışmıyor VE sonra > önce ise "anlamlı" → gürültüden ayrışır (dürüst kanıt).
+  // çakışmıyor VE sonra > önce ise "anlamlı" → gürültüden ayrışır (dürüst ölçüm).
   const beforeCi = wilsonInterval(bV, bT);
   const afterCi = wilsonInterval(aV, aT);
   const aggregate = {
@@ -386,11 +386,11 @@ export async function runTenantBoostVerification(tenantId, { prismaClient = pris
 }
 
 /**
- * VERIFIED boost'un impact'inden satış-dostu KANIT ÖZETİ (#7). VERIFIED yalnız
- * verdict 'improved' iken set edilir → kanıt daima pozitif. null = kanıt yok.
+ * VERIFIED boost'un impact'inden satış-dostu SONUÇ ÖZETİ (#7). VERIFIED yalnız
+ * verdict 'improved' iken set edilir → sonuç daima pozitif. null = sonuç yok.
  * Oranlar 0-1 → yüzdeye çevrilir; gün = deploy→verify aralığı.
  */
-export function summarizeBoostProof(run) {
+export function summarizeBoostResult(run) {
   if (!run || run.status !== 'VERIFIED' || !run.impact) return null;
   const measured = (Array.isArray(run.impact.queries) ? run.impact.queries : [])
     .filter((q) => q && q.measured && typeof q.before === 'number' && typeof q.after === 'number');
@@ -417,7 +417,7 @@ export function summarizeBoostProof(run) {
 
 export default {
   runTenantBoostVerification,
-  summarizeBoostProof,
+  summarizeBoostResult,
   extractJsonLdBlocks,
   jsonLdReferencesTenant,
   parseExpectedJsonLdBlocks,

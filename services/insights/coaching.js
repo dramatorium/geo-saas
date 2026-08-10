@@ -121,7 +121,7 @@ function suggestedSectionsForQueries(tenant, failingQueries) {
     return [
       `${businessType} hizmet kapsamı ve hizmet verilen bölgeler`,
       'Sık sorulan sorular ve net cevaplar',
-      'Müşteri kanıtları, yorumlar ve güven sinyalleri',
+      'Müşteri sonuçları, yorumlar ve güven sinyalleri',
     ];
   }
 
@@ -284,7 +284,7 @@ export function buildCitationCoaching({
       'warning',
       'Rakiplerle anlamsal içerik örtüşmesi düşük',
       `İçerik örtüşmesi %${contentScorePct}; eşik %${Math.round(env.CONTENT_GAP_THRESHOLD * 100)}.`,
-      'Rakiplerin AI tarafından kullanılan konu/kavram alanında daha fazla kanıtı var.'
+      'Rakiplerin AI tarafından kullanılan konu/kavram alanında daha fazla sonucu var.'
     );
   }
 
@@ -349,7 +349,7 @@ export function buildCitationCoaching({
       'high',
       'Görünmediğiniz sorgular için niyet odaklı içerik bloğu ekle',
       'En büyük kayıp, marka-nötr satın alma sorgularında oluşuyor.',
-      'Ana hizmet sayfasına veya ilgili kategori sayfasına bu sorguları doğrudan cevaplayan Türkçe bölümler ekleyin. Her bölümde hizmet alanı, teslimat/uygulama süreci, güven kanıtı ve net iletişim çağrısı olsun.',
+      'Ana hizmet sayfasına veya ilgili kategori sayfasına bu sorguları doğrudan cevaplayan Türkçe bölümler ekleyin. Her bölümde hizmet alanı, teslimat/uygulama süreci, güven sinyali ve net iletişim çağrısı olsun.',
       {
         targetQueries: failingQueries.map((item) => item.query),
         suggestedSections: suggestedSectionsForQueries(tenant, failingQueries),
@@ -363,8 +363,8 @@ export function buildCitationCoaching({
     addAction(
       actions,
       'high',
-      'Rakiplerin geçtiği cevaplara karşı kanıt ekle',
-      'AI cevapları rakipleri tercih ediyorsa sizin sayfanızda karşılaştırılabilir kanıt azdır.',
+      'Rakiplerin geçtiği cevaplara karşı güven sinyali ekle',
+      'AI cevapları rakipleri tercih ediyorsa sizin sayfanızda karşılaştırılabilir güven sinyali azdır.',
       'Sayfaya gerçek müşteri yorumları, hizmet verilen mahalle/ilçe bilgileri, portfolyo örnekleri, garanti/süreç açıklaması ve işletme profillerine bağlantılar ekleyin.',
       {
         suggestedSections: [
@@ -373,7 +373,7 @@ export function buildCitationCoaching({
           'Gerçek müşteri yorumları',
           'İş örnekleri ve süreç',
         ],
-        expectedImpact: 'AI motorlarının cevap gerekçesi olarak kullanabileceği kanıt sayısını artırır.',
+        expectedImpact: 'AI motorlarının cevap gerekçesi olarak kullanabileceği güven sinyali sayısını artırır.',
         effort: 'medium',
       }
     );
@@ -482,7 +482,7 @@ export function buildCitationCoaching({
       'low',
       'Mevcut avantajı koru ve tazelik sinyali ekle',
       'Mevcut ölçümde belirgin teknik veya içerik açığı görünmüyor.',
-      'Ayda bir hizmet sayfalarını, FAQ cevaplarını ve llms.txt içeriğini gerçek yeni kanıtlarla güncelleyin.',
+      'Ayda bir hizmet sayfalarını, FAQ cevaplarını ve llms.txt içeriğini gerçek yeni sonuçlarla güncelleyin.',
       { effort: 'low', expectedImpact: 'Görünürlük korunur ve eskiyen içerik riski azalır.' }
     );
   }
@@ -535,7 +535,7 @@ export function buildCitationCoaching({
     // G2 — persona kapsaması: hangi alıcı-zihniyeti sorgularını izliyor/izlemiyorsun.
     personaCoverage: buildPersonaCoverage(fanOutSector, asArray(tenant?.trackedQueries), { city: tenant?.city || '' }),
     // Ölçüm gücü: mevcut n ile saptanabilir en küçük fark + 15 puan için gereken koşu (dürüst beklenti).
-    proofPower: metric?.selfMentions?.totalRuns
+    measurementPower: metric?.selfMentions?.totalRuns
       ? assessPower((Number(metric.selfMentions.visibilityRate) || 0) * 100, metric.selfMentions.totalRuns, 15)
       : null,
     funnel,

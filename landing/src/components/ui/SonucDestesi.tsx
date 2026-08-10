@@ -13,9 +13,9 @@ import {
   type MotionValue,
 } from "motion/react";
 import { spring, useYuklemedeGorunur } from "@/lib/motion";
-import type { Kanit } from "@/app/basari-hikayeleri/vakalar";
+import type { Sonuc } from "@/app/basari-hikayeleri/vakalar";
 
-/* ——— KANIT DESTESİ (yapışkan kartlar + hareket) ———
+/* ——— SONUÇ DESTESİ (yapışkan kartlar + hareket) ———
    Kullanıcı isteği (08-07): "görsellere animasyon ekle". Deste mekaniğinin
    kendisi (üst üste binen `sticky` kartlar) zaten vardı; buraya iki hareket
    katmanı eklendi:
@@ -36,7 +36,7 @@ import type { Kanit } from "@/app/basari-hikayeleri/vakalar";
       değil; kapatmak sayfayı bozar, rahatsızlık üretmez.
 
    ⚠️ Görseller yapay zekâ ile BÜYÜTÜLMEDİ ve büyütülmeyecek: kartların
-      üstünde "ekran görüntüsü rötuşsuz" iddiası var. Kanıt görseli yeniden
+      üstünde "ekran görüntüsü rötuşsuz" iddiası var. Sonuç görseli yeniden
       üretilmez. */
 
 /** Örtülen kartın ineceği ölçek ve parlaklık. Daha aşağısı desteyi "yamuk"
@@ -44,7 +44,7 @@ import type { Kanit } from "@/app/basari-hikayeleri/vakalar";
 const ORT_OLCEK = 0.94;
 const ORT_PARLAK = 0.62;
 
-export function KanitDestesi({ kanit }: { kanit: Kanit[] }) {
+export function SonucDestesi({ sonuc }: { sonuc: Sonuc[] }) {
   const reduce = useReducedMotion();
   const figurler = useRef<(HTMLElement | null)[]>([]);
   const { scrollY } = useScroll();
@@ -52,11 +52,11 @@ export function KanitDestesi({ kanit }: { kanit: Kanit[] }) {
   /* Kart başına bir "ne kadar örtüldüm" değeri (0..1). Hook'lar döngüde
      çağrılamayacağı için değerler burada bir kez üretiliyor, `Kart` yalnız
      kendisininkini okuyor. */
-  const [ortuler] = useState(() => kanit.map(() => motionValue(0)));
+  const [ortuler] = useState(() => sonuc.map(() => motionValue(0)));
 
   /* ⚠️⚠️ ÖRTÜLME KARTLARIN KENDİ GEOMETRİSİNDEN, GLOBAL KAYDIRMA
      İLERLEMESİNDEN DEĞİL. Önce `useScroll({target: kap})` + kart başına
-     `[i/n, (i+1)/n]` penceresi denendi ve YANLIŞ ÇALIŞTI: kanıt görselleri
+     `[i/n, (i+1)/n]` penceresi denendi ve YANLIŞ ÇALIŞTI: sonuç görselleri
      tembel yükleniyor, yüklendikçe kabın boyu büyüyor ve aynı kaydırma
      konumunda ilerleme GERİ DÜŞÜYOR. Ölçüm: örtülen kart kararıp sonra
      yeniden açılıyordu (parlaklık 0,63 → 0,72 → 0,80 → 0,97), yani en alttaki
@@ -99,7 +99,7 @@ export function KanitDestesi({ kanit }: { kanit: Kanit[] }) {
     /* ⚠️ SON KART İÇİN ALT BOŞLUK (`pb`): olmadan son kart yapışacak yol
        bulamıyor ve efekt son kartta bitmiş gibi duruyor. */
     <div className="mt-8 pb-[40svh]">
-      {kanit.map((k, i) => (
+      {sonuc.map((k, i) => (
         <Kart
           key={k.src}
           k={k}
@@ -120,7 +120,7 @@ function Kart({
   ortu,
   kaydet,
 }: {
-  k: Kanit;
+  k: Sonuc;
   i: number;
   ortu: MotionValue<number>;
   kaydet: (el: HTMLElement | null) => void;

@@ -888,7 +888,7 @@ export const REHBERLER: Rehber[] = [
     kategori: "danismanlik",
     baslik: "Yapay zekâ yatırımının geri dönüşü nasıl ölçülür?",
     ozet:
-      "Hangi sayılar gerçekten ölçülebilir, hangi \u201Ckazanç\u201D iddiası kanıtlanamaz ve ölçümün neden yatırımdan önce kurulması gerektiği.",
+      "Hangi sayılar gerçekten ölçülebilir, hangi \u201Ckazanç\u201D iddiası doğrulanamaz ve ölçümün neden yatırımdan önce kurulması gerektiği.",
     giris: [
       "Yapay zekâ yatırımlarının en zayıf tarafı genelde teknoloji değil, ölçüm. Proje bittikten sonra \u201Cişe yaradı mı\u201D sorusuna cevap verecek veri toplanmamış oluyor.",
       "Ölçüm, yatırımdan önce kurulmak zorunda — sonradan kurulan ölçüm karşılaştırma noktasını kaybediyor.",
@@ -904,7 +904,7 @@ export const REHBERLER: Rehber[] = [
         ],
       },
       {
-        baslik: "Kanıtlanamayan iddialar",
+        baslik: "Doğrulanamayan iddialar",
         paragraflar: [
           "\u201CVerimlilik %40 arttı\u201D türü rakamlar, öncesi ölçülmemişse hiçbir şey söylemiyor. Karşılaştırma noktası yoksa artış da yok.",
           "\u201CMüşteri memnuniyeti yükseldi\u201D iddiası da aynı sınıfta: memnuniyet zaten dalgalanıyor ve yapay zekâ dışında onlarca etken var. Bunu tek bir değişikliğe bağlamak için kontrollü karşılaştırma gerekiyor.",

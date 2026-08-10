@@ -3,7 +3,7 @@
  *
  * AI yanıtlarındaki marka iddialarını, tenant'ın DOĞRULANMIŞ verisiyle karşılaştırır
  * ve çelişkileri işaretler — "AI seni yanlış anlatıyor olabilir". Rakiplerin yapmadığı,
- * "kanıtlı GEO" kamasını OLGUSAL DOĞRULUK boyutuna taşıyan katman.
+ * "doğrulanmış GEO" kamasını OLGUSAL DOĞRULUK boyutuna taşıyan katman.
  *
  * DÜRÜSTLÜK: yalnız doğrulanabilir tenant verisinden (kuruluş yılı, Google puanı,
  * sektör terimleri); UYDURMA yok. Heuristik olduğu için iddialar "kesin hata" değil

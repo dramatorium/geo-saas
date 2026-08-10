@@ -130,7 +130,7 @@ router.post(
   asyncHandler(createSharedReportHandler)
 );
 
-// Vaka çalışması (C): doğrulanmış boost önce/sonra → paylaşılır kanıt one-pager'ı.
+// Vaka çalışması (C): doğrulanmış boost önce/sonra → paylaşılır sonuç one-pager'ı.
 router.post(
   '/:tenantId/case-study',
   authenticate,

@@ -9,7 +9,7 @@
  *
  * ⚠️⚠️ TASARIMIN ÇEKİRDEĞİ: KARAR TEK ÖRNEKTEN DEĞİL, DESENDEN ÇIKAR.
  *    Tor çıkışları kamuya açık engel listelerinde; OpenAI/Anthropic'in tarayıcı
- *    IP'leri DEĞİL. Yani "bir Tor çıkışı 403 yedi" hiçbir şey kanıtlamaz —
+ *    IP'leri DEĞİL. Yani "bir Tor çıkışı 403 yedi" hiçbir şey doğrulamaz —
  *    tek başına kullanılırsa yanlış pozitif üretir. Tor'un buradaki DEĞERİ
  *    ucuz olması: 3 VPS 3 veri noktası verir, Tor 40 tane verir. Ülkeye göre
  *    korelasyon ancak bu örneklemle görülür:

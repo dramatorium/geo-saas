@@ -34,7 +34,7 @@ export function calculateAiPerformanceScore({ visibilityScore, readinessScore, t
 }
 
 /**
- * Güven sinyali, yalnızca tenant'ta ölçülebilen dış kanıtlarla hesaplanır:
+ * Güven sinyali, yalnızca tenant'ta ölçülebilen dış verilerle hesaplanır:
  * Google yorum kalitesi/hacmi ve markayı bağlayan sameAs profilleri.
  */
 export function calculateTrustSignalScore(tenant = {}) {

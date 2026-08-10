@@ -407,7 +407,7 @@
       kick();
     })();
 
-    // ── PANEL VİDEOLARI (07-27) — [data-panel]: hero altındaki kanıt kartı + #demo derinlik sahnesi.
+    // ── PANEL VİDEOLARI (07-27) — [data-panel]: hero altındaki sonuç kartı + #demo derinlik sahnesi.
     //    Üç iş yapar:
     //    1) TEMBEL YÜKLEME — markup'ta preload="none"; görüşe ~%25 kala preload='auto'+load(). Hero zaten
     //       3,0MB scrub videosu çekiyor, panel videoları onunla yarışmasın (ilk ekranda yalnız 68KB poster iner).
@@ -529,7 +529,7 @@
             const gs=pct(rep.globalScore), gr=rep.grade||'—';
             const sd=document.createElement('div'); sd.className='tl score'; sd.innerHTML='<span class="arw">→</span> AI Hazırlık Skoru <b>'+gs+'/100</b> · not <b>'+esc(gr)+'</b>';
             body.appendChild(sd); body.scrollTop=body.scrollHeight;
-            if(note) note.innerHTML='Bu gerçek bir yapısal tarama. Sitenizin canlı sayfası okundu. <b>6 AI motorunda alıntılanma oranını</b>, rakip kıyasını ve before/after kanıtını görmek için ücretsiz hesap açın.';
+            if(note) note.innerHTML='Bu gerçek bir yapısal tarama. Sitenizin canlı sayfası okundu. <b>6 AI motorunda alıntılanma oranını</b>, rakip kıyasını ve before/after sonucunu görmek için ücretsiz hesap açın.';
             if(cta){ try{ cta.href='/register?site='+encodeURIComponent(n.host); }catch(_){ } }
             after(reduce?0:340,function(){ res.hidden=false; });
           });

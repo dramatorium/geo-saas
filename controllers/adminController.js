@@ -175,7 +175,7 @@ export async function getAdminOverview(req, res) {
   ]);
 
   // Cross-workspace duplicate tespiti (#2): aynı site farklı workspace'lerde tekrar
-  // onboard edilince metrik/proof parçalanır (gözlemlendi: lagantyapi.com 6 workspace).
+  // onboard edilince metrik/sonuç parçalanır (gözlemlendi: lagantyapi.com 6 workspace).
   const allTenantHosts = await prisma.tenant.findMany({
     select: { id: true, name: true, url: true, workspaceId: true }, take: 2000,
   });

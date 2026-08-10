@@ -18,7 +18,7 @@ Bu eklenti, sitenizi yapay zeka motorlarında (ChatGPT, Gemini, Perplexity, Goog
 * **/llms.txt** ve **/.well-known/llms.txt** adreslerinden AI-okunur Markdown künyenizi sunar.
 * **AI Site Copilot** panelinde Okami ölçümünü "neden alıntılanmadınız?" teşhisine ve somut içerik aksiyonlarına çevirir.
 * **AI-kaynaklı trafik atfı**: ChatGPT, Perplexity, Gemini, Copilot gibi AI motorlarından sitenize gelen ziyaretleri sunucu tarafında (gelen isteğin Referer'ı) saptayıp Okami panelinize raporlar — "GEO bana ziyaretçi getiriyor mu?" sorusunun cevabı. Gizlilik: yalnız motor + landing sayfası + yönlendiren host gönderilir; IP, tarayıcı bilgisi veya tam referrer (sorgu metni) ASLA gönderilmez. Beacon non-blocking'dir, sayfa hızını etkilemez.
-* **AI tarayıcı izleme**: GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot gibi AI tarayıcılarının sitenizi gerçekten taradığını User-Agent'tan saptayıp Okami paneline raporlar — "AI motorları beni tarıyor mu?" sorusunun öncü göstergesi (tarama → indeksleme → atıf/trafik). Gizlilik: yalnız bot User-Agent'ı + çekilen sayfa path'i gönderilir; IP veya başka başlık gönderilmez. Botu sunucu yetkili olarak belirler; User-Agent beyandır (taklit edilebilir), kesin kanıt olarak sunulmaz.
+* **AI tarayıcı izleme**: GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot gibi AI tarayıcılarının sitenizi gerçekten taradığını User-Agent'tan saptayıp Okami paneline raporlar — "AI motorları beni tarıyor mu?" sorusunun öncü göstergesi (tarama → indeksleme → atıf/trafik). Gizlilik: yalnız bot User-Agent'ı + çekilen sayfa path'i gönderilir; IP veya başka başlık gönderilmez. Botu sunucu yetkili olarak belirler; User-Agent beyandır (taklit edilebilir), kesin ölçüm olarak sunulmaz.
 * Okami panelinde onaylanan grounded H2, kısa cevap, FAQ ve hizmet kapsamı taslaklarını WordPress'te tek tıkla yayınlar.
 * Varlıkları kısa süreli önbelleğe alır; API erişilemezse sitenizi ASLA bozmaz (zarif degrade).
 
@@ -46,7 +46,7 @@ Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça oto
 * Meta AI trafik/dönüşüm atfı: meta.ai'dan gelen ziyaret ve dönüşümler artık AI-kaynaklı olarak tanınır (referrer listesi genişletildi). Grok (grok.com) zaten destekleniyordu.
 
 = 1.10.0 =
-* AI dönüşüm izleme (ROI kanıtı): AI motorundan (ChatGPT/Perplexity/Gemini…) gelen ziyaretçi sonradan form gönderdiğinde, telefon/e-posta bağlantısına tıkladığında veya WooCommerce'te satın alma yaptığında bu dönüşüm AI'a atfedilir. "AI'dan gelen trafik gelir getiriyor mu?" sorusunu kanıtlar.
+* AI dönüşüm izleme (ROI ölçümü): AI motorundan (ChatGPT/Perplexity/Gemini…) gelen ziyaretçi sonradan form gönderdiğinde, telefon/e-posta bağlantısına tıkladığında veya WooCommerce'te satın alma yaptığında bu dönüşüm AI'a atfedilir. "AI'dan gelen trafik gelir getiriyor mu?" sorusunun cevabını ölçer.
 * İlişkilendirme oturum içi first-touch çerezle (geo_ai_ref, 30 gün) yapılır; dönüşüm motoru SUNUCU tarafından belirlenir.
 * GÜVENLİK: edge API anahtarı istemciye (tarayıcıya) ASLA sızmaz — JS dönüşüm olayları admin-ajax üzerinden geçer, beacon'ı sunucu atar. GİZLİLİK: yalnız motor + dönüşüm türü + (varsa sipariş) değeri + sayfa yolu gönderilir; IP/kişisel veri yok.
 * Dönüşüm dinleyici JS yalnız AI-atıflı ziyaretçilere yüklenir (diğer ziyaretçiye sıfır ek yük). Contact Form 7, WPForms, Gravity Forms başarı olayları + tel:/mailto: tıkları + data-geo-conversion ile opt-in formlar desteklenir.
@@ -69,7 +69,7 @@ Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça oto
 * AI tarayıcı izleme eklendi: GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Perplexity-User, Meta-ExternalAgent, Bytespider, CCBot, Amazonbot, YouBot, cohere-ai, Diffbot (+ UA'da görünürse Google-Extended/Applebot-Extended) çekimleri saptanır ve Okami panelindeki "AI tarayıcıları" paneline raporlanır.
 * /llms.txt ve robots.txt çekimleri dahil tüm ön-yüz GET istekleri izlenir (path kayıtta görünür); botu sunucu User-Agent'tan yetkili olarak belirler, genel Googlebot AI tarayıcısı sayılmaz.
 * Gizlilik öncelikli: yalnız bot User-Agent'ı (300 karaktere kısaltılır) + çekilen path gönderilir; IP veya başka başlık gönderilmez. Beacon non-blocking'dir, yanıt hızı etkilenmez.
-* Dürüstlük notu: User-Agent taklit edilebilir — panelde bu veri "beyan" olarak etiketlenir, kesin kanıt olarak sunulmaz.
+* Dürüstlük notu: User-Agent taklit edilebilir — panelde bu veri "beyan" olarak etiketlenir, kesin ölçüm olarak sunulmaz.
 
 = 1.6.0 =
 * AI-kaynaklı trafik atfı eklendi: ChatGPT, Perplexity, Gemini, Claude, Copilot, DeepSeek, Le Chat, Grok, You.com ve Poe yönlendirmeleri sunucu tarafında (Referer host) saptanır ve Okami panelindeki "AI'dan gelen trafik" paneline raporlanır.

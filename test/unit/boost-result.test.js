@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeBoostProof } from '../../services/boost/boostVerifier.js';
+import { summarizeBoostResult } from '../../services/boost/boostVerifier.js';
 
 const verifiedRun = {
   status: 'VERIFIED',
@@ -17,8 +17,8 @@ const verifiedRun = {
   },
 };
 
-test('summarizeBoostProof: VERIFIED impact → önce/sonra yüzde + gün + anlamlılık', () => {
-  const p = summarizeBoostProof(verifiedRun);
+test('summarizeBoostResult: VERIFIED impact → önce/sonra yüzde + gün + anlamlılık', () => {
+  const p = summarizeBoostResult(verifiedRun);
   assert.equal(p.beforePct, 10); // (0.2+0)/2
   assert.equal(p.afterPct, 50);  // (0.6+0.4)/2
   assert.equal(p.deltaPct, 40);
@@ -28,9 +28,9 @@ test('summarizeBoostProof: VERIFIED impact → önce/sonra yüzde + gün + anlam
   assert.equal(p.sampleRuns, 24);     // after.total
 });
 
-test('summarizeBoostProof: VERIFIED değil / impact yok / ölçülen yok → null', () => {
-  assert.equal(summarizeBoostProof(null), null);
-  assert.equal(summarizeBoostProof({ status: 'DEPLOYED', impact: { queries: [{ measured: true, before: 0, after: 1 }] } }), null);
-  assert.equal(summarizeBoostProof({ status: 'VERIFIED', impact: null }), null);
-  assert.equal(summarizeBoostProof({ status: 'VERIFIED', impact: { queries: [{ measured: false }] } }), null);
+test('summarizeBoostResult: VERIFIED değil / impact yok / ölçülen yok → null', () => {
+  assert.equal(summarizeBoostResult(null), null);
+  assert.equal(summarizeBoostResult({ status: 'DEPLOYED', impact: { queries: [{ measured: true, before: 0, after: 1 }] } }), null);
+  assert.equal(summarizeBoostResult({ status: 'VERIFIED', impact: null }), null);
+  assert.equal(summarizeBoostResult({ status: 'VERIFIED', impact: { queries: [{ measured: false }] } }), null);
 });

@@ -256,8 +256,9 @@ export function Nav() {
                 belirliyor — orada `inline-flex` sonra geliyor. Yani bir
                 `Button`a öneksiz `hidden` vermek onu GİZLEMEZ.
                 ⚠️ Önekli varyantlar (`md:hidden`) bundan etkilenmiyor, onlar
-                   cascade'de sonra geldiği için çalışıyor — hamburger buna
-                   kanıt. Gizlemek gerçekten gerekiyorsa saracak bir kap kullan.
+                   cascade'de sonra geldiği için çalışıyor — hamburger bunu
+                   doğruluyor. Gizlemek gerçekten gerekiyorsa saracak bir kap
+                   kullan.
                 Ölü sınıflar kaldırıldı; görünüm birebir aynı kaldı. */}
             {/* ⚠️⚠️ ETİKET DAR EKRANDA KISALIYOR — KULLANICI KARARI (08-09).
                 640px altında "Başla", üstünde "Hesap oluştur". Sebep yer:

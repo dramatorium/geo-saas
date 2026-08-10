@@ -3,14 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "@/components/ui/Icons";
 import { AltSayfa } from "@/components/ui/AltSayfa";
-import { KanitDestesi } from "@/components/ui/KanitDestesi";
+import { SonucDestesi } from "@/components/ui/SonucDestesi";
 import { VAKALAR, vakaBul } from "../vakalar";
 
 /* ——— VAKA DETAYI ———
    ⚠️⚠️ HER METRİĞİN ALTINDA KAYNAĞI YAZIYOR ve bu gizlenemez. Sayfanın işi
       rakam göstermek değil, rakamın NEREDEN geldiğini göstermek: "154 organik
       tıklama" tek başına iddia, "Search Console · son 6 ay" ile birlikte
-      kanıt. Bu ürünün tüm konumlandırması buna dayanıyor; kaynağı tasarım
+      ölçüm. Bu ürünün tüm konumlandırması buna dayanıyor; kaynağı tasarım
       gerekçesiyle küçültme ya da kaldırma.
 
    ⚠️ `generateStaticParams` — vakalar veri dosyasından geliyor, hepsi build'de
@@ -50,7 +50,7 @@ export default async function VakaDetay({
   return (
     /* ⚠️ Nav + footer `AltSayfa` kabuğundan geliyor; footer bindirmesi orada
        KAPALI veriliyor. Gerekçesi kabuk dosyasında.
-       ⚠️⚠️ NAV YAPIŞKAN (`sticky top-0`) VE BU SAYFADA YAPIŞKAN KANIT DESTESİ
+       ⚠️⚠️ NAV YAPIŞKAN (`sticky top-0`) VE BU SAYFADA YAPIŞKAN SONUÇ DESTESİ
           VAR. İkisi çakışmıyor çünkü kartların `top`u zaten `--nav-h`ten
           başlıyor. Ama bu bölümü ya da atalarını `overflow` veya `transform`
           taşıyan bir kaba alırsan deste sessizce ölür — nav'ı eklerken bir kap
@@ -139,21 +139,21 @@ export default async function VakaDetay({
             ))}
           </div>
 
-          {/* ——— KANIT ———
-              ⚠️ Deste `KanitDestesi` bileşenine taşındı: yapışkan kartlara
+          {/* ——— SONUÇ ———
+              ⚠️ Deste `SonucDestesi` bileşenine taşındı: yapışkan kartlara
                  hareket eklendi (giriş + örtülme) ve bu `motion` istiyor,
                  yani istemci bileşeni. Sayfanın geri kalanı sunucuda kalsın
                  diye yalnız o parça ayrıldı.
               ⚠️⚠️ MEKANİĞİN KURALLARI ORADA YAZILI, DEĞİŞTİRMEDEN ÖNCE OKU:
                  opak zemin, atada `overflow`/`transform` yasağı, `top`
                  artışı, son kart için alt boşluk. */}
-          {v.kanit.length > 0 && (
+          {v.sonuc.length > 0 && (
             <section
               aria-label="Ekran görüntüleri"
               className="border-line/60 mt-16 border-t pt-10"
             >
               <h2 className="lab">Ekran görüntüleri</h2>
-              <KanitDestesi kanit={v.kanit} />
+              <SonucDestesi sonuc={v.sonuc} />
             </section>
           )}
 

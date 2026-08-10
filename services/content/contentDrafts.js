@@ -193,7 +193,7 @@ function buildGapIndex(analysis) {
   return index;
 }
 
-/** Taslak kanıtına eklenecek kompakt rakip-boşluk bağlamı (yoksa null). */
+/** Taslak verisine eklenecek kompakt rakip-boşluk bağlamı (yoksa null). */
 function gapEvidence(gap) {
   if (!gap) return null;
   const competitors = [...gap.competitors].slice(0, 5);
@@ -382,15 +382,15 @@ export async function generateTenantContentDrafts(tenantId, {
 
   const site = await extractFn(tenant.url, { priorityPages: requested.map((item) => item.targetPage) });
   const prompt = [
-    'Aşağıdaki GERÇEK WEBSITE KANITINI kullanarak Türkçe website içerik taslakları üret.',
-    'Yalnız verilen kanıta dayan. Fiyat, süre, garanti, bölge, referans veya hizmet uydurma.',
+    'Aşağıdaki GERÇEK WEBSITE VERİSİNİ kullanarak Türkçe website içerik taslakları üret.',
+    'Yalnız verilen veriye dayan. Fiyat, süre, garanti, bölge, referans veya hizmet uydurma.',
     'Her hedef sorgu için kısa ve doğrudan cevap, hizmet kapsamı ve en fazla 5 FAQ üret.',
-    'AI alıntısını artıran teknikler — YALNIZ kanıtta varsa kullan, ASLA UYDURMA: (1) somut sayı/istatistik (yüzde, miktar, süre) ekle; (2) bir iddiayı kanıttaki adlı kaynağa/otoriteye bağla; (3) varsa gerçek müşteri/uzman alıntısı ("...") kullan; (4) net başlık (H2/H3) ve paragraf başına yüksek bilgi yoğunluğu.',
+    'AI alıntısını artıran teknikler — YALNIZ veride varsa kullan, ASLA UYDURMA: (1) somut sayı/istatistik (yüzde, miktar, süre) ekle; (2) bir iddiayı verideki adlı kaynağa/otoriteye bağla; (3) varsa gerçek müşteri/uzman alıntısı ("...") kullan; (4) net başlık (H2/H3) ve paragraf başına yüksek bilgi yoğunluğu.',
     'Çıktı yalnız geçerli JSON olsun: {"drafts":[{"targetQuery":"","targetPage":"","title":"","h2":"","shortAnswer":"","serviceScope":"","faqs":[{"question":"","answer":""}]}]}',
     `İŞLETME: ${tenant.name}`,
     `WEBSITE: ${tenant.url}`,
     `HEDEFLER: ${JSON.stringify(requested)}`,
-    'GERÇEK WEBSITE KANITI:',
+    'GERÇEK WEBSITE VERİSİ:',
     String(site.text || '').slice(0, MAX_SOURCE_TEXT),
   ].join('\n\n');
   const result = await generateFn(prompt, { locale: 'tr', grounding: false, multiline: true });

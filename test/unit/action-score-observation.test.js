@@ -22,7 +22,7 @@ test('action score observation uses only the first scan after completion and rej
   assert.equal(observation.delta, 15);
   assert.match(observation.label, /ilk tam taramada skor farkı/i);
   assert.doesNotMatch(observation.label, /bu aksiyon sonrası/i);
-  assert.match(observation.disclaimer, /neden olduğunu kanıtlamaz/i);
+  assert.match(observation.disclaimer, /neden olduğunu doğrulamaz/i);
 });
 
 test('action score observation clearly reports when the next complete scan is pending', () => {

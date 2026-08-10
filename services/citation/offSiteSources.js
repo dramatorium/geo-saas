@@ -98,7 +98,7 @@ const PLAYBOOK = {
   review: {
     label: 'İnceleme / Değerlendirme',
     priority: 3,
-    why: 'Bağımsız sosyal kanıt; satın-alma niyetli sorgularda ağırlık taşır.',
+    why: 'Bağımsız sosyal sinyal; satın-alma niyetli sorgularda ağırlık taşır.',
     action: 'Trustpilot/Google/sektör inceleme sitelerinde gerçek yorum tabanını büyüt.',
   },
   directory: {

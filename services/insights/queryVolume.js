@@ -5,7 +5,7 @@
  * yerine GSC arama gösterimini (impressions) hacim VEKİLİ olarak kullanırız: bir
  * sorgu Google'da kaç kez gösterildi = talep göstergesi. Aksiyonları
  * ROI = (tahmini hacim × alıntı-boşluğu şiddeti) ile sıralarız. Panelde her zaman
- * "tahmini (GSC proxy)" diye etiketlenir → kanıt/dürüstlük kaması bozulmaz.
+ * "tahmini (GSC proxy)" diye etiketlenir → ölçüm/dürüstlük kaması bozulmaz.
  *
  * SAF: ağsız, DB'siz → kolay test.
  */

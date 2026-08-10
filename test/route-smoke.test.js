@@ -64,7 +64,7 @@ test('çapraz-workspace tenant erişimi 403 (requireTenantAccess izolasyonu — 
 
 test('kimlikli kullanıcı + var olmayan tenant 404 (guard zinciri authed koşuyor; blanket-403 değil)', async () => {
   // Geçerli token + var olmayan tenant → 404 (403 değil): guard'ın authed kullanıcıyı
-  // körlemesine reddetmediğini, 403'ün ÖZELLİKLE sahiplik kontrolü olduğunu kanıtlar.
+  // körlemesine reddetmediğini, 403'ün ÖZELLİKLE sahiplik kontrolü olduğunu doğrular.
   const res = await fetch(`http://127.0.0.1:${port}/api/tenants/tenant-MISSING`, {
     headers: { authorization: `Bearer ${tokenA}` },
   });

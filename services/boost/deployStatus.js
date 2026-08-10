@@ -2,7 +2,7 @@
  * Injektör dağıtım durumu + "nudge" ihtiyacı (saf).
  *
  * Gözlem: çoğu tenant onboarding sonrası injektörü canlıya KURMUYOR (AI-crawl 0) →
- * proof döngüsü daha girişte tıkalı. Bu helper, tenant'ın boost run'larından dağıtım
+ * doğrulama döngüsü daha girişte tıkalı. Bu helper, tenant'ın boost run'larından dağıtım
  * durumunu çıkarır ve kullanıcıyı dürtmek (panel + e-posta) gerekip gerekmediğini söyler.
  *
  * Durumlar:
@@ -43,18 +43,18 @@ export function computeDeployNudge(boostRuns = [], { now = Date.now(), nudgeAfte
 }
 
 /**
- * Proof-loop ilerleme checklist'i (B1): kullanıcıyı kanıta götüren 4 adım.
- * site eklendi → ilk tarama → injector canlı → kanıt (önce/sonra) doğrulandı.
+ * Doğrulama döngüsü ilerleme checklist'i (B1): kullanıcıyı sonuca götüren 4 adım.
+ * site eklendi → ilk tarama → injector canlı → sonuç (önce/sonra) doğrulandı.
  */
-export function buildProofLoopProgress({ hasScan, deployStatus, hasProof } = {}) {
+export function buildVerificationLoopProgress({ hasScan, deployStatus, hasResult } = {}) {
   const steps = [
     { key: 'added', label: 'Site eklendi', done: true },
     { key: 'scanned', label: 'İlk AI taraması', done: Boolean(hasScan) },
     { key: 'deployed', label: 'Injector canlı', done: deployStatus === 'live' },
-    { key: 'verified', label: 'Kanıt doğrulandı (önce/sonra)', done: Boolean(hasProof) },
+    { key: 'verified', label: 'Sonuç doğrulandı (önce/sonra)', done: Boolean(hasResult) },
   ];
   const done = steps.filter((s) => s.done).length;
   return { steps, done, total: steps.length, percent: Math.round((done / steps.length) * 100) };
 }
 
-export default { computeDeployNudge, buildProofLoopProgress };
+export default { computeDeployNudge, buildVerificationLoopProgress };

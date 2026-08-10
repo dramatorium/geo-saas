@@ -41,7 +41,7 @@ import { motion, useMotionValueEvent, useReducedMotion, useScroll } from "motion
 const DURAKLAR = [
   { anahtar: "hero", id: "hero", ad: "Başlangıç" },
   /* ⚠️ ETİKET "Döngü" İDİ, 08-07'de "Neden" oldu. O bölüm eskiden ürünün
-     döngüsünü söylüyordu ("Ölç. Düzelt. Kanıtla."); kullanıcı metni
+     döngüsünü söylüyordu ("Ölç. Düzelt. Doğrula."); kullanıcı metni
      değiştirince bölüm artık pazarın durumunu ve vaadi anlatıyor, "Döngü"
      etiketi hiçbir şeye karşılık gelmiyordu.
      ⚠️ `anahtar` ve `id` BİLEREK "dongu" KALDI: `Statement.tsx`teki

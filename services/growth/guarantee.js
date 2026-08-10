@@ -3,7 +3,7 @@
  *
  * Rakipler (Sheltron vb.) "iyileşme yoksa para iade" diyor ama nedenselliği ÖLÇMÜYOR
  * → garantileri blöf. Biz holdout + Wilson-anlamlı önce/sonra ölçtüğümüz için garantiyi
- * KANITLA destekleyebiliriz. Bu saf fonksiyon, zaten hesaplanan `proof` (summarizeBoostProof)
+ * ÖLÇÜMLE destekleyebiliriz. Bu saf fonksiyon, zaten hesaplanan `boostResult` (summarizeBoostResult)
  * verisinden garanti durumunu türetir — satış kozunu ürün-içi, dürüst bir göstergeye çevirir.
  *
  * DÜRÜSTLÜK: artış yoksa "iade kapsamında" der (gizlemez); yeterli ölçüm yoksa "bekleniyor".
@@ -14,13 +14,13 @@
 const MIN_DELTA = 5;
 
 /**
- * @param {object|null} proof  summarizeBoostProof çıktısı: { beforePct, afterPct, deltaPct,
+ * @param {object|null} boostResult  summarizeBoostResult çıktısı: { beforePct, afterPct, deltaPct,
  *   significant: true|false|undefined, measuredQueries, days, sampleRuns }
  * @returns {{status, headline, detail, eligibleForRefund}}
  *   status: 'met' | 'on_track' | 'not_met' | 'no_data'
  */
-export function assessGuarantee(proof) {
-  if (!proof || typeof proof.deltaPct !== 'number') {
+export function assessGuarantee(boostResult) {
+  if (!boostResult || typeof boostResult.deltaPct !== 'number') {
     return {
       status: 'no_data',
       headline: 'Sonuç garantisi: ölçüm bekleniyor',
@@ -28,15 +28,15 @@ export function assessGuarantee(proof) {
       eligibleForRefund: false,
     };
   }
-  const delta = proof.deltaPct;
-  const significant = proof.significant === true;
-  const queries = Number(proof.measuredQueries) || 0;
+  const delta = boostResult.deltaPct;
+  const significant = boostResult.significant === true;
+  const queries = Number(boostResult.measuredQueries) || 0;
 
   if (significant && delta >= MIN_DELTA) {
     return {
       status: 'met',
       headline: `✓ Sonuç garantisi karşılandı: +${delta} puan AI görünürlük`,
-      detail: `${queries ? `${queries} hedef sorguda ` : ''}istatistiksel anlamlı artış ölçüldü (Wilson/holdout) — kanıtlı sonuç.`,
+      detail: `${queries ? `${queries} hedef sorguda ` : ''}istatistiksel anlamlı artış ölçüldü (Wilson/holdout) — doğrulanmış sonuç.`,
       eligibleForRefund: false,
     };
   }

@@ -1,18 +1,18 @@
 /**
- * Vaka-çalışması üreteci (C — kanıt-ürünleştirme).
+ * Vaka-çalışması üreteci (C — sonuç-ürünleştirme).
  *
- * DOĞRULANMIŞ bir boost'un gerçek önce/sonra alıntı artışını (summarizeBoostProof)
- * paylaşılır, print-dostu bir "kanıt one-pager"ına çevirir. SharedReport tablosunu
+ * DOĞRULANMIŞ bir boost'un gerçek önce/sonra alıntı artışını (summarizeBoostResult)
+ * paylaşılır, print-dostu bir "sonuç one-pager"ına çevirir. SharedReport tablosunu
  * yeniden kullanır (data.kind='case-study'); /r/:token ile login'siz açılır.
  * "0 vaka" darboğazına doğrudan satış kozu.
  *
- * DÜRÜSTLÜK: yalnız VERIFIED + improved + ölçülmüş boost'tan üretir (summarizeBoostProof
+ * DÜRÜSTLÜK: yalnız VERIFIED + improved + ölçülmüş boost'tan üretir (summarizeBoostResult
  * null dönerse vaka YOK); uydurma rakam yok. Anlamlılık (Wilson) açıkça gösterilir.
  */
 
 import crypto from 'crypto';
 import prisma from '../db/prisma.js';
-import { summarizeBoostProof } from '../boost/boostVerifier.js';
+import { summarizeBoostResult } from '../boost/boostVerifier.js';
 
 const TOKEN_BYTES = 24;
 const DEFAULT_TTL_DAYS = 120;
@@ -24,28 +24,28 @@ function esc(value) {
 }
 
 /**
- * Tenant + VERIFIED boost'tan vaka verisi (SAF). Kanıt yoksa null.
+ * Tenant + VERIFIED boost'tan vaka verisi (SAF). Sonuç yoksa null.
  * @returns {{kind, brand, sector, city, beforePct, afterPct, deltaPct, days, significant, sampleRuns, measuredQueries, queries, verifiedAt, headline, generatedAt}|null}
  */
 export function buildCaseStudyData(tenant, boostRun) {
-  const proof = summarizeBoostProof(boostRun);
-  if (!proof) return null;
+  const boostResult = summarizeBoostResult(boostRun);
+  if (!boostResult) return null;
   const brand = tenant?.name || 'Marka';
   return {
     kind: 'case-study',
     brand,
     sector: tenant?.businessType || '',
     city: tenant?.city || '',
-    beforePct: proof.beforePct,
-    afterPct: proof.afterPct,
-    deltaPct: proof.deltaPct,
-    days: proof.days,
-    significant: proof.significant,
-    sampleRuns: proof.sampleRuns,
-    measuredQueries: proof.measuredQueries,
+    beforePct: boostResult.beforePct,
+    afterPct: boostResult.afterPct,
+    deltaPct: boostResult.deltaPct,
+    days: boostResult.days,
+    significant: boostResult.significant,
+    sampleRuns: boostResult.sampleRuns,
+    measuredQueries: boostResult.measuredQueries,
     queries: Array.isArray(boostRun?.targetQueries) ? boostRun.targetQueries.slice(0, 8) : [],
-    verifiedAt: proof.verifiedAt,
-    headline: `${brand}: AI görünürlüğü ${proof.days != null ? `${proof.days} günde ` : ''}%${proof.beforePct} → %${proof.afterPct}`,
+    verifiedAt: boostResult.verifiedAt,
+    headline: `${brand}: AI görünürlüğü ${boostResult.days != null ? `${boostResult.days} günde ` : ''}%${boostResult.beforePct} → %${boostResult.afterPct}`,
     generatedAt: new Date().toISOString(),
   };
 }
@@ -64,7 +64,7 @@ export async function createCaseStudyShare(tenantId, { boostRunId, now = Date.no
     : await prismaClient.boostRun.findFirst({ where: { tenantId, status: 'VERIFIED' }, orderBy: { verifiedAt: 'desc' } });
   if (!boostRun) return { error: 'no_verified_boost' };
   const data = buildCaseStudyData(tenant, boostRun);
-  if (!data) return { error: 'no_proof' };
+  if (!data) return { error: 'no_result' };
   const token = crypto.randomBytes(TOKEN_BYTES).toString('base64url');
   const expiresAt = new Date(now + ttlDays * 24 * 60 * 60 * 1000);
   await prismaClient.sharedReport.create({ data: { token, tenantId, data, expiresAt } });
@@ -96,7 +96,7 @@ export function renderCaseStudyHtml(snapshot, { appUrl = '' } = {}) {
   ul{color:#475569;font-size:14px;} .foot{color:#94a3b8;font-size:11px;margin-top:24px;}
   a{color:#0ea5e9;}
 </style></head><body><div class="card">
-  <div class="tag">GEO vaka çalışması · kanıtlı önce/sonra</div>
+  <div class="tag">GEO vaka çalışması · doğrulanmış önce/sonra</div>
   <h1>${esc(s.headline || s.brand)}</h1>
   <div class="sector">${esc([s.sector, s.city].filter(Boolean).join(' · '))}</div>
   <div class="ba">
@@ -111,7 +111,7 @@ export function renderCaseStudyHtml(snapshot, { appUrl = '' } = {}) {
     Ölçüm: ${esc(s.measuredQueries || 0)} hedef sorgu${s.sampleRuns ? `, ${esc(s.sampleRuns)} tarama` : ''}. Yöntem: aynı marka-nötr sorgularla çoklu-motor AI taraması, deploy öncesi/sonrası.
     ${queries ? `<div style="margin-top:12px;"><div class="tag">Hedef sorgular</div><ul>${queries}</ul></div>` : ''}
   </div>
-  <div class="foot">Kanıtlı GEO — ${appUrl ? `<a href="${esc(appUrl)}">${esc(String(appUrl).replace(/^https?:\/\//, ''))}</a> · ` : ''}uydurma yok, gerçek tarama verisi. ${s.verifiedAt ? `Doğrulanma: ${esc(String(s.verifiedAt).slice(0, 10))}` : ''}</div>
+  <div class="foot">Doğrulanmış GEO — ${appUrl ? `<a href="${esc(appUrl)}">${esc(String(appUrl).replace(/^https?:\/\//, ''))}</a> · ` : ''}uydurma yok, gerçek tarama verisi. ${s.verifiedAt ? `Doğrulanma: ${esc(String(s.verifiedAt).slice(0, 10))}` : ''}</div>
 </div></body></html>`;
 }
 
@@ -127,7 +127,7 @@ export function renderLiftBadgeSvg(snapshot) {
   <text x="16" y="25" font-family="Arial,Segoe UI,sans-serif" font-size="10" fill="#94a3b8" letter-spacing="0.5">✓ AI GÖRÜNÜRLÜĞÜ DOĞRULANDI</text>
   <text x="16" y="50" font-family="Arial,Segoe UI,sans-serif" font-size="20" font-weight="700" fill="#ffffff">%${before} <tspan fill="#10b981">→ %${after}</tspan></text>
   <text x="344" y="24" text-anchor="end" font-family="Arial,Segoe UI,sans-serif" font-size="10" fill="#cbd5e1">${esc(brand)}</text>
-  <text x="344" y="60" text-anchor="end" font-family="Arial,Segoe UI,sans-serif" font-size="9" fill="#64748b">geo-saas · kanıtlı GEO</text>
+  <text x="344" y="60" text-anchor="end" font-family="Arial,Segoe UI,sans-serif" font-size="9" fill="#64748b">geo-saas · doğrulanmış GEO</text>
 </svg>`;
 }
 

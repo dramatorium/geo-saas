@@ -339,7 +339,7 @@ export function Hero() {
                      consumers who are using AI to discover new products and
                      brands") neredeyse birebir çevirisiydi;
                  (b) hemen altındaki güven şeridi "Lokal markalar Okami'ye
-                     güveniyor" diyor ve kanıtlanmış tek vaka yerel bir boya
+                     güveniyor" diyor ve doğrulanmış tek vaka yerel bir boya
                      firması. Milyon vaadi o vakayla çelişiyordu.
                  Ölçeği büyütme.
 

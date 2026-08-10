@@ -1,5 +1,5 @@
 // Case-study kareleri: GERÇEK ekran görüntüsü tek piksel bile değişmeden, marka çerçevesine oturtulur.
-// ⚠️ Ekran görüntüleri KANIT — hiçbir AI modeli üzerinden geçirilmiyor; yalnız çerçeve/zemin/etiket ekleniyor.
+// ⚠️ Ekran görüntüleri ÖLÇÜMÜN KENDİSİ — hiçbir AI modeli üzerinden geçirilmiyor; yalnız çerçeve/zemin/etiket ekleniyor.
 // Zemin higgsfield'de üretildi (yalnız prompt; hiçbir dosya yüklenmedi).
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ const CARDS = [
     title: '118 işletme profili etkileşimi',
     sub: 'Şubat – Temmuz 2026 · Lagant Yapı' },
   // ⚠️ crop = YALNIZ BOŞ SAYFA KENARI kırpılır (Google/Gemini sayfalarının sağı bomboş).
-  // İçerik, rakam, isim, URL hiçbir yerde kırpılmıyor — kanıtın kendisine dokunulmuyor.
+  // İçerik, rakam, isim, URL hiçbir yerde kırpılmıyor — ölçümün kendisine dokunulmuyor.
   { f: 's2.png', w: 1863, h: 934, crop: [0, 0, 1240, 934],
     chip: 'Google · arama sonuçları',
     title: '“rize boyacı” — yerel pakette ilk sırada',

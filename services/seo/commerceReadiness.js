@@ -51,7 +51,7 @@ export function analyzeCommerceReadiness(html) {
     recommendations.push('availability (InStock/OutOfStock) ekleyin — AI stok durumunu yanıta yansıtır.');
   }
   if (!signals.aggregateRating) {
-    recommendations.push('AggregateRating (GERÇEK puan/yorum sayısı) ekleyin — AI önerilerinde sosyal kanıt (uydurma puan yok).');
+    recommendations.push('AggregateRating (GERÇEK puan/yorum sayısı) ekleyin — AI önerilerinde sosyal sinyal (uydurma puan yok).');
   }
   if (!signals.identifier) {
     recommendations.push('GTIN/SKU/MPN ekleyin — ürün eşleştirme + alışveriş yüzeylerinde görünürlük.');

@@ -869,12 +869,12 @@ add_action('template_redirect', function () {
     geo_saas_report_visit($host, $path !== '' ? $path : '/');
 }, 20);
 
-/* ── 4b) AI tarayıcı izleme (GPTBot/ClaudeBot/PerplexityBot… → tarama kanıtı) ── */
+/* ── 4b) AI tarayıcı izleme (GPTBot/ClaudeBot/PerplexityBot… → tarama ölçümü) ── */
 /**
  * User-Agent bilinen bir AI tarayıcısına benziyor mu? Yalnız API'yi gereksiz
  * çağırmamak için ön-kapı; botu SUNUCU yetkili olarak belirler.
  * (services/attribution/aiCrawlers.js listesiyle senkron tutun.)
- * DÜRÜSTLÜK: User-Agent taklit edilebilir — bu bir "beyan", kesin kanıt değil.
+ * DÜRÜSTLÜK: User-Agent taklit edilebilir — bu bir "beyan", kesin ölçüm değil.
  * Genel Googlebot/Applebot AI tarayıcısı SAYILMAZ (yanlış pozitif olmasın).
  *
  * @param string $ua Ham User-Agent başlığı
@@ -948,7 +948,7 @@ add_action('template_redirect', function () {
     geo_saas_report_crawl($ua, $path !== '' ? $path : '/');
 }, 0);
 
-/* ── 4c) AI dönüşüm izleme (A2: "GEO gelir getiriyor mu?" kanıtı) ─────────── */
+/* ── 4c) AI dönüşüm izleme (A2: "GEO gelir getiriyor mu?" ölçümü) ─────────── */
 /**
  * AI-atıflı bir dönüşümü edge API'ye NON-BLOCKING raporlar. Motoru SUNUCU
  * (geo_ai_ref çerezindeki host'tan) belirler. GİZLİLİK: motor + tür + (varsa)
@@ -1426,7 +1426,7 @@ function geo_saas_content_block_specs($payload) {
     ));
 
     $why_content = geo_saas_block_heading('Neden bizi seçmelisiniz?');
-    $why_content .= geo_saas_block_paragraph($tenant_name . ' için bu bölümü gerçek kanıtlarla güçlendirin. AI yanıtları; açık süreç, yerel uzmanlık, güven sinyali ve müşteri kanıtlarını kolayca kullanır.');
+    $why_content .= geo_saas_block_paragraph($tenant_name . ' için bu bölümü gerçek sonuçlarla güçlendirin. AI yanıtları; açık süreç, yerel uzmanlık, güven sinyali ve müşteri sonuçlarını kolayca kullanır.');
     $why_content .= geo_saas_block_list(array(
         'Yerel hizmet odağı ve hızlı iletişim',
         'Net hizmet kapsamı ve şeffaf süreç',
@@ -1445,7 +1445,7 @@ function geo_saas_content_block_specs($payload) {
     ));
 
     $local_content = geo_saas_block_heading('Yerel hizmet açıklaması');
-    $local_content .= geo_saas_block_paragraph($primary_query . ' arayan kullanıcılar için bu sayfada ' . $tenant_name . ' tarafından sunulan ' . $business_type . ' hizmetini net anlatın. Bölge, süreç, güven kanıtı ve iletişim çağrısı aynı blok içinde yer almalı.');
+    $local_content .= geo_saas_block_paragraph($primary_query . ' arayan kullanıcılar için bu sayfada ' . $tenant_name . ' tarafından sunulan ' . $business_type . ' hizmetini net anlatın. Bölge, süreç, güven sinyali ve iletişim çağrısı aynı blok içinde yer almalı.');
     $local_content .= geo_saas_block_list(array_merge(
         array('Hizmet kapsamı ve kime uygun olduğu', 'Hizmet verilen yerel bölgeler'),
         !empty($sections) ? array_slice($sections, 0, 3) : array('Süreç nasıl işler?', 'Nasıl teklif alınır?')
@@ -1470,7 +1470,7 @@ function geo_saas_content_block_specs($payload) {
             'key'         => 'why_us',
             'title'       => 'Neden bizi seçmelisiniz?',
             'description' => 'AI cevaplarında kullanılabilecek güven ve tercih gerekçelerini yapılandırır.',
-            'preview'     => array('Yerel hizmet odağı', 'Net süreç', 'Doğrulanabilir kanıtlar'),
+            'preview'     => array('Yerel hizmet odağı', 'Net süreç', 'Doğrulanabilir sonuçlar'),
             'content'     => $why_content,
         ),
         array(
@@ -1637,7 +1637,7 @@ function geo_saas_render_content_block_generator($payload) {
     ?>
     <div class="geo-saas-copilot-card geo-saas-copilot-card-wide">
         <h3>AI önerili içerik blokları</h3>
-        <p class="geo-saas-copilot-muted">Copilot verisinden hazırlanan blokları WordPress'e taslak sayfa olarak ekleyin. Taslağı açıp gerçek fiyat, bölge, yorum ve marka kanıtlarıyla son haline getirin.</p>
+        <p class="geo-saas-copilot-muted">Copilot verisinden hazırlanan blokları WordPress'e taslak sayfa olarak ekleyin. Taslağı açıp gerçek fiyat, bölge, yorum ve marka sonuçlarıyla son haline getirin.</p>
         <div class="geo-saas-content-block-grid">
             <?php foreach ($blocks as $block) : ?>
                 <div class="geo-saas-content-block">

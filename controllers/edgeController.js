@@ -238,7 +238,7 @@ export async function edgeVisitHandler(req, res) {
  * WP eklentisi/edge, bir AI tarayıcısının (GPTBot/ClaudeBot…) sayfa çekimini raporlar.
  * Gövde: { userAgent, path }. Botu SUNUCU User-Agent'tan kendisi belirler.
  * AI tarayıcısı değilse sessizce yok sayılır → 202. (User-Agent taklit edilebilir:
- * "beyan", kesin kanıt değil.)
+ * "beyan", kesin ölçüm değil.)
  */
 export async function edgeCrawlHandler(req, res) {
   const { tenantId } = req.params;

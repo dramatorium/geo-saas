@@ -11,7 +11,7 @@ import crypto from 'crypto';
 import prisma from '../db/prisma.js';
 import { assemblePilotReport } from './pilotEmail.js';
 import { auditSiteOnPage } from '../seo/competitorAudit.js';
-import { summarizeBoostProof } from '../boost/boostVerifier.js';
+import { summarizeBoostResult } from '../boost/boostVerifier.js';
 
 const TOKEN_BYTES = 18;
 const DEFAULT_TTL_DAYS = 90;
@@ -38,11 +38,11 @@ export async function assembleHealthSnapshot(tenantId, { now = Date.now(), getFn
   const brand = ws && (ws.brandName || ws.brandLogoUrl)
     ? { name: ws.brandName || null, logoUrl: ws.brandLogoUrl || null }
     : null;
-  // Kanıt kartı (#7): en güncel VERIFIED boost'un önce/sonra özeti (satış kozu).
+  // Sonuç kartı (#7): en güncel VERIFIED boost'un önce/sonra özeti (satış kozu).
   const verifiedBoost = await prisma.boostRun
     .findFirst({ where: { tenantId, status: 'VERIFIED' }, orderBy: { verifiedAt: 'desc' } })
     .catch(() => null);
-  const proof = summarizeBoostProof(verifiedBoost);
+  const boostResult = summarizeBoostResult(verifiedBoost);
   // GEO içerik teknikleri (T1.3): en güncel dağıtımda canlı sayfadan ölçülen sinyaller.
   const deployedBoost = await prisma.boostRun
     .findFirst({ where: { tenantId, status: { in: ['DEPLOYED', 'VERIFIED'] } }, orderBy: { deployedAt: 'desc' } })
@@ -51,7 +51,7 @@ export async function assembleHealthSnapshot(tenantId, { now = Date.now(), getFn
   return {
     tenant: { name: tenant.name || '', url: tenant.url || '', businessType: tenant.businessType || null },
     brand,
-    proof,
+    result: boostResult,
     geoTechniques,
     visibility: report.successMetrics?.visibility || null,
     competitorGap: report.successMetrics?.competitorGap || null,
@@ -173,15 +173,22 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
        <ul style="margin:0;padding:0;list-style:none;">${goals.map((g) => `<li style="font-size:14px;color:#334155;margin:0 0 6px;">${goalIcon(g.status)} ${esc(g.title)}<span style="color:#64748b;"> — ${esc(g.detail)}</span></li>`).join('')}</ul>`
     : '';
 
-  const proof = s.proof;
-  const proofHtml = proof ? `
+  /* ⚠️ GERİ UYUM — İKİNCİ ANAHTARI SİLME. Paylaşılan rapor `SharedReport.data`
+     içinde DB'ye DONMUŞ bir snapshot olarak saklanıyor; 08-10'daki terim
+     değişikliğinden (yeni anahtar: `result`) ÖNCE üretilmiş raporlar hâlâ eski
+     anahtarı taşıyor ve bu linkler 120 gün canlı kalıyor. Yalnız `s.result`
+     okunursa o raporlarda sonuç bloğu sessizce kaybolur. Eski snapshot'ların
+     tamamı süresini doldurana kadar (en erken 2026-12) burası iki anahtarı da
+     kabul etmeli. */
+  const boostResult = s.result ?? s.proof;
+  const boostResultHtml = boostResult ? `
     <div style="margin-top:18px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:16px 18px;">
-      <div style="font-size:12px;font-weight:700;color:#047857;text-transform:uppercase;letter-spacing:.04em;">✓ Kanıtlanmış sonuç</div>
-      <div style="font-size:20px;font-weight:800;color:#065f46;margin-top:4px;">AI görünürlüğü %${proof.beforePct} → %${proof.afterPct}${proof.deltaPct > 0 ? ` (+${proof.deltaPct} puan)` : ''}</div>
-      <div style="font-size:12px;color:#047857;margin-top:2px;">${proof.measuredQueries} hedef sorguda${proof.days ? `, ${proof.days} günde` : ''} ölçülen önce/sonra artışı.</div>
-      ${proof.significant === true
-        ? `<div style="font-size:12px;color:#047857;margin-top:6px;font-weight:700;">✓ İstatistiksel olarak anlamlı (%95 Wilson${proof.sampleRuns ? `, ${proof.sampleRuns} koşu` : ''})</div>`
-        : proof.significant === false
+      <div style="font-size:12px;font-weight:700;color:#047857;text-transform:uppercase;letter-spacing:.04em;">✓ Doğrulanmış sonuç</div>
+      <div style="font-size:20px;font-weight:800;color:#065f46;margin-top:4px;">AI görünürlüğü %${boostResult.beforePct} → %${boostResult.afterPct}${boostResult.deltaPct > 0 ? ` (+${boostResult.deltaPct} puan)` : ''}</div>
+      <div style="font-size:12px;color:#047857;margin-top:2px;">${boostResult.measuredQueries} hedef sorguda${boostResult.days ? `, ${boostResult.days} günde` : ''} ölçülen önce/sonra artışı.</div>
+      ${boostResult.significant === true
+        ? `<div style="font-size:12px;color:#047857;margin-top:6px;font-weight:700;">✓ İstatistiksel olarak anlamlı (%95 Wilson${boostResult.sampleRuns ? `, ${boostResult.sampleRuns} koşu` : ''})</div>`
+        : boostResult.significant === false
           ? `<div style="font-size:12px;color:#92400e;margin-top:6px;">Eğilim olumlu; örneklem küçük olduğundan istatistiksel kesinlik henüz oluşmadı.</div>`
           : ''}
     </div>` : '';
@@ -223,7 +230,7 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
     <h1 style="margin:6px 0 2px;font-size:24px;color:#0f172a;">${esc(s.tenant?.name || '')}</h1>
     <div style="font-size:13px;color:#64748b;">${esc(s.tenant?.url || '')}${date ? ` · ${esc(date)}` : ''}</div>
 
-    ${proofHtml}
+    ${boostResultHtml}
 
     ${geoSectionHtml}
 

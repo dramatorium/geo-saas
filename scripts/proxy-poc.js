@@ -2,7 +2,7 @@
  * Proxy Enjeksiyon Prototipi (v0)
  *
  * Bir hedef siteyi çeker, GEO boost varlıklarını (JSON-LD + llms.txt) SUNUCU
- * TARAFINDA enjekte eder ve sunar. "Otomatik dağıtım"ın canlı kanıtı: schema
+ * TARAFINDA enjekte eder ve sunar. "Otomatik dağıtım"ın canlı doğrulaması: schema
  * artık sayfanın ham HTML'inde gömülü, AI botlarının göreceği şekilde.
  *
  *   npm run poc:proxy

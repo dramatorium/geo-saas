@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assessGuarantee } from '../../services/growth/guarantee.js';
 
-test('assessGuarantee: proof yok → no_data', () => {
+test('assessGuarantee: sonuç yok → no_data', () => {
   assert.equal(assessGuarantee(null).status, 'no_data');
   assert.equal(assessGuarantee({}).status, 'no_data');
   assert.equal(assessGuarantee(null).eligibleForRefund, false);

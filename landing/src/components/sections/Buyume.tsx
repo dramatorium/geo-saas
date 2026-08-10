@@ -54,7 +54,7 @@ const KOYU = "#1b1b1e";
          1'e sıçrıyor ve bölüm MOBİLDE TAMAMEN BOŞ bir ekran olarak çiziliyor.
          Mobilde pist daha kısa (250svh) ama SIFIR DEĞİL.
       ⚠️ Bu bölüm zincirin SONUNCUSU, üstüne binen bir şey YOK; o yüzden
-         PanelProof/Odak'taki gibi ilerlemeyi sıkıştırmaya gerek yok, pistin
+         PanelSonuc/Odak'taki gibi ilerlemeyi sıkıştırmaya gerek yok, pistin
          tamamı kullanılabiliyor. Sonradan bir bölüm bindirilirse o desen
          buraya da gerekir. */
 const ASAMALAR = [

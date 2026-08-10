@@ -1,7 +1,7 @@
 import { Nav } from "@/components/sections/Nav";
 import { Hero } from "@/components/sections/Hero";
 import { HeroSahne } from "@/components/sections/HeroSahne";
-import { TrustBand, PanelProof } from "@/components/sections/Proof";
+import { TrustBand, PanelSonuc } from "@/components/sections/Sonuc";
 import { BolumSayaci } from "@/components/ui/BolumSayaci";
 import { Odak } from "@/components/sections/Odak";
 import { Buyume } from "@/components/sections/Buyume";
@@ -12,19 +12,19 @@ import { Faq } from "@/components/sections/Faq";
 import { Contact } from "@/components/sections/Contact";
 import { Footer } from "@/components/sections/Footer";
 
-/* SIRA — denetim notu: eskisinde hero-proof · prf · pvw · ship arka arkaya
+/* SIRA — denetim notu: eskisinde hero-sonuc · snc · pvw · ship arka arkaya
    geliyordu; ziyaretçi kime hitap edildiğini öğrenmeden 3.225px ürün ekranı
    görüyordu. `Audiences` (kimler) yukarı alındı.
 
    `Statement` (tam ekran söz) önce fiyatlandırmadan hemen önceydi; kullanıcı
    "o kısım buradan sonrasına gelmeli" deyince HERO'NUN HEMEN ALTINA taşındı.
-   Akış şimdi: vaat (hero) → güven (logolar) → döngünün adı (Ölç·Düzelt·Kanıtla)
+   Akış şimdi: vaat (hero) → güven (logolar) → döngünün adı (Ölç·Düzelt·Doğrula)
    → ürünün kendisi. Tonal bant ikiye ayrıldı: burada bir kez, fiyattan
    itibaren bir kez daha.
 
    `Process` ("Nasıl çalışıyoruz") de KALDIRILDI (kullanıcı isteği). Panelin
-   nasıl çalıştığını PanelProof'taki kamera turu zaten adım adım anlatıyor;
-   ⚠️ `#nasil` ÇAPASI PanelProof'a TAŞINDI — nav, footer ve panel bölümündeki
+   nasıl çalıştığını PanelSonuc'taki kamera turu zaten adım adım anlatıyor;
+   ⚠️ `#nasil` ÇAPASI PanelSonuc'a TAŞINDI — nav, footer ve panel bölümündeki
       "Nasıl çalışır?" bağlantıları oraya gidiyor, üçü de kırılmasın diye.
    ⚠️ Process'le birlikte ÜÇ ÇALIŞMA BİÇİMİ (durum tespiti / sürekli çalışma /
       ajans-white-label) ve "rakamı görüşmede netleştiriyoruz" satırı da gitti.
@@ -71,7 +71,7 @@ export default function Page() {
                SSS), 3 kurulum yolu (SSS), keşif dosyaları (Capabilities ·
                Pricing) — ve motor logoları Odak'ın metin altı şeridinde.
                Geri getirmeyi düşünürsen önce bu tekrarları kontrol et. */}
-        <PanelProof />
+        <PanelSonuc />
         <Odak />
         {/* ⚠️ `Audiences` KALDIRILDI, YERİNE `Buyume` GELDİ. İkisi AYNI üç
             kitleyi anlatıyordu (Marka ve büyüme ekipleri · SEO ve içerik
@@ -80,18 +80,18 @@ export default function Page() {
             Audiences.tsx dosyası SİLİNMEDİ, yalnız sayfadan çıkarıldı; geri
             istenirse importu ve satırı geri koymak yeterli. */}
         <Buyume />
-        {/* ⚠️ `ScanChat` ("Rakipler ölçer. Biz düzeltip kanıtlarız." + Hızlı
+        {/* ⚠️ `ScanChat` ("Rakipler ölçer. Biz düzeltip doğrularız." + Hızlı
             tarama demosu) KALDIRILDI — kullanıcı isteği. Audiences'taki desen:
             dosya SİLİNMEDİ (ScanChat.tsx duruyor), yalnız sayfadan çıkarıldı;
             geri istenirse importu ve bu satırı geri koymak yeterli. Çapası
             yoktu, hiçbir nav/footer bağlantısı kırılmadı.
-            ⚠️ BUNUNLA BİRLİKTE SAYFADAN GİDEN TEK ŞEY: MOTOR BAZINDA kanıt.
+            ⚠️ BUNUNLA BİRLİKTE SAYFADAN GİDEN TEK ŞEY: MOTOR BAZINDA ölçüm.
                ScanChat'teki ENGINE_HITS "6 motordan 2'sinde anılıyorsun" diye
                motor motor gösteriyordu. Kalanlar yalnız BİRLEŞİK oran veriyor
-               (LivePanel "6 motor birleşik atıf oranı", Proof aynısı) ya da
+               (LivePanel "6 motor birleşik atıf oranı", Sonuc aynısı) ya da
                yalnız logo sıralıyor (Odak). Yani Odak'ın "Altı motor, altı
                ayrı cevap" satırının sayfadaki karşılığı artık YOK; notu
-               Odak.tsx'te de duruyor. Motor bazında bir kanıt geri
+               Odak.tsx'te de duruyor. Motor bazında bir ölçüm geri
                gerekirse en ucuz yol ScanChat'i geri açmak. */}
         <Capabilities />
         <Pricing />
