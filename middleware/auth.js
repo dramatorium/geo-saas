@@ -1,9 +1,10 @@
 /**
  * Middleware — Kimlik doğrulama & RBAC (JWT).
  *
- *  - authenticate         : Bearer JWT + güncel kullanıcı oturum sürümünü doğrular
- *  - checkRole(roles)     : rol yetkilendirme (ADMIN / CLIENT)
- *  - requireTenantAccess  : CLIENT yalnız kendi tenant'ına; ADMIN hepsine
+ *  - authenticate           : Bearer JWT + oturum sürümü + e-posta doğrulanmış olmalı
+ *  - authenticateOnboarding : aynısı, ama e-postası HENÜZ doğrulanmamış kullanıcıyı da geçirir
+ *  - checkRole(roles)       : rol yetkilendirme (ADMIN / CLIENT)
+ *  - requireTenantAccess    : CLIENT yalnız kendi tenant'ına; ADMIN hepsine
  */
 
 import jwt from 'jsonwebtoken';
@@ -29,7 +30,44 @@ export function signToken(user) {
   );
 }
 
+/* ——— E-POSTA DOĞRULAMA KAPISI ———
+   ⚠️⚠️ VARSAYILAN SIKI, GEVŞEK OLAN OPT-IN. Yeni bir rota eklerken hiçbir şey
+      yapmazsan kapalı tarafta kalır; yanlışlıkla açık bırakmak için niyet
+      gerekir. Ters kurgu (varsayılan açık + tek tek kapatma) bir rotayı unutunca
+      sessizce güvenlik açığı bırakırdı.
+
+   ⚠️⚠️ `authenticateOnboarding` KAPRİS DEĞİL, ÖLÇÜLMÜŞ KUSURUN KARŞILIĞI:
+      `register` bilerek otomatik giriş yaptırıyor ("doğrulama NON-BLOCKING"
+      diye kendi notu var) ama kapı global olduğu için 08-10'da canlıda ölçüldü:
+      taze kayıt olan kullanıcı HİÇBİR uca giremiyordu — `/api/auth/me` bile 403.
+      Yani kayıt→ödeme→kurulum sihirbazının tamamı, e-posta bağlantısına
+      tıklanana kadar kilitliydi; kullanıcı "ödeme ekranına gidilmiyor" diye
+      bunu görüyordu. Açılan uçlar YALNIZ sihirbazın yürümesi için gerekenler:
+        POST /api/tenants/validate-url
+        POST /api/tenants/discover-competitors
+        POST /api/tenants            (ilk site)
+        GET  /api/tenants/onboarding/:trackerId
+        GET  /api/v1/billing/status
+        POST /api/v1/billing/checkout
+      Panel verisi, admin, insights, boost vb. doğrulanmış e-posta istemeye
+      devam ediyor.
+
+   ⚠️ `req.user.emailVerified` bilerek dolduruluyor: gevşek uçlarda denetleyici
+      "doğrulanmamış" durumunu görebilsin (gerekirse daraltabilsin) diye. */
+function kimlikDogrula({ dogrulanmamisIzin = false } = {}) {
+  return async function kapi(req, res, next) {
+    return authenticateGovde(req, res, next, dogrulanmamisIzin);
+  };
+}
+
+/** E-postası doğrulanmamış kullanıcıyı da geçirir — yalnız kayıt-sonrası sihirbaz uçlarında. */
+export const authenticateOnboarding = kimlikDogrula({ dogrulanmamisIzin: true });
+
 export async function authenticate(req, res, next) {
+  return authenticateGovde(req, res, next, false);
+}
+
+async function authenticateGovde(req, res, next, dogrulanmamisIzin) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
   if (!token) {
@@ -60,7 +98,7 @@ export async function authenticate(req, res, next) {
     if (!user || user.sessionVersion !== payload.sessionVersion) {
       return next(new AppError('Oturum artık geçerli değil. Tekrar giriş yapın.', 401));
     }
-    if (!user.emailVerifiedAt) {
+    if (!user.emailVerifiedAt && !dogrulanmamisIzin) {
       return next(new AppError('E-posta adresinizi doğrulamanız gerekiyor.', 403, { code: 'EMAIL_NOT_VERIFIED' }));
     }
 
@@ -69,6 +107,7 @@ export async function authenticate(req, res, next) {
       role: user.role,
       workspaceId: user.workspaceId || null,
       email: user.email,
+      emailVerified: Boolean(user.emailVerifiedAt),
     };
     return next();
   } catch (err) {

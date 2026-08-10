@@ -11,7 +11,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
-import { authenticate, checkRole, requireTenantAccess, signToken } from '../middleware/auth.js';
+import { authenticate, authenticateOnboarding, checkRole, requireTenantAccess, signToken } from '../middleware/auth.js';
 import { AUTH_TOKEN_TYPES, issueAuthToken, consumeAuthToken } from '../services/authTokens.js';
 import {
   register,
@@ -87,6 +87,45 @@ test('authenticate rejects a token belonging to an unverified user', async () =>
   );
   assert.equal(err.statusCode, 403);
   assert.equal(err.details?.code, 'EMAIL_NOT_VERIFIED');
+});
+
+/* Kayıt→ödeme→kurulum sihirbazının yaşadığı yer. 08-10'da canlıda ölçülen kusur:
+   global e-posta kapısı taze kayıt olan kullanıcıyı HER uçtan atıyordu, ödeme
+   adımı dahil. Bu iki test o gevşetmeyi ve sınırını kilitliyor. */
+test('authenticateOnboarding lets an unverified user through and flags them', async () => {
+  const user = {
+    id: 'unverified-onboard',
+    role: 'CLIENT',
+    workspaceId: 'ws1',
+    email: 'yeni@b.co',
+    emailVerifiedAt: null,
+    sessionVersion: 0,
+  };
+  prisma.__seed('user', [user]);
+  const req = mockReq({ headers: { authorization: `Bearer ${signToken(user)}` } });
+  const err = await runMiddleware(authenticateOnboarding, req, mockRes());
+  assert.equal(err, undefined);
+  assert.equal(req.user.sub, 'unverified-onboard');
+  assert.equal(req.user.emailVerified, false);
+});
+
+test('authenticateOnboarding still rejects a stale session', async () => {
+  const user = {
+    id: 'eski-oturum',
+    role: 'CLIENT',
+    workspaceId: 'ws1',
+    email: 'eski@b.co',
+    emailVerifiedAt: null,
+    sessionVersion: 0,
+  };
+  const token = signToken(user);
+  prisma.__seed('user', [{ ...user, sessionVersion: 1 }]);
+  const err = await runMiddleware(
+    authenticateOnboarding,
+    mockReq({ headers: { authorization: `Bearer ${token}` } }),
+    mockRes(),
+  );
+  assert.equal(err.statusCode, 401);
 });
 
 test('checkRole enforces allowed roles', async () => {

@@ -5,7 +5,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { onboardingLimiter, tenantWriteLimiter as writeLimiter } from '../middleware/rateLimiters.js';
-import { authenticate, requireTenantAccess } from '../middleware/auth.js';
+import { authenticate, authenticateOnboarding, requireTenantAccess } from '../middleware/auth.js';
 import { usageGuard } from '../middleware/usageGuard.js';
 import { requirePlanFeature } from '../middleware/planAccess.js';
 import { USAGE_OPERATIONS } from '../services/billing/usageService.js';
@@ -36,19 +36,29 @@ import {
 
 const router = Router();
 
-router.use(authenticate);
-
-router.post('/validate-url', writeLimiter, asyncHandler(validateTenantUrl));
-router.post('/discover-competitors', writeLimiter, requirePlanFeature('competitorsPerSite'), asyncHandler(discoverTenantCompetitors));
-router.get('/onboarding/:trackerId', asyncHandler(getOnboardingStatus));
+/* ——— KAYIT-SONRASI SİHİRBAZ UÇLARI ———
+   ⚠️⚠️ BU DÖRDÜ `router.use(authenticate)` SATIRININ ÜSTÜNDE DURMAK ZORUNDA:
+      Express ara katmanları sırayla işliyor, alta koyarsan blanket kapı önce
+      çalışır ve buradaki gevşetme hiç devreye girmez. `authenticateOnboarding`
+      gerekçesi middleware/auth.js'te — özeti: kayıt otomatik giriş yaptırıyor,
+      e-posta doğrulaması bilerek NON-BLOCKING, ama global kapı sihirbazın
+      tamamını kilitliyordu (08-10, canlıda ölçüldü).
+   ⚠️ Limitleyiciler ve plan/kullanım korumaları AYNEN duruyor — gevşetilen tek
+      şey e-posta doğrulama koşulu. */
+router.post('/validate-url', authenticateOnboarding, writeLimiter, asyncHandler(validateTenantUrl));
+router.post('/discover-competitors', authenticateOnboarding, writeLimiter, requirePlanFeature('competitorsPerSite'), asyncHandler(discoverTenantCompetitors));
+router.get('/onboarding/:trackerId', authenticateOnboarding, asyncHandler(getOnboardingStatus));
 
 // Pahalı işlemler abonelik kullanım limitleriyle korunur. Erişim workspace-scoped.
 router.post(
   '/',
+  authenticateOnboarding,
   onboardingLimiter,
   usageGuard(USAGE_OPERATIONS.ONBOARDING, { reason: 'api:onboarding' }),
   asyncHandler(createTenant)
 );
+
+router.use(authenticate);
 router.get('/', asyncHandler(listTenants));
 router.get('/:id/boost-runs', requireTenantAccess((req) => req.params.id), asyncHandler(listBoostRuns));
 router.get('/:id/boost-runs/:runId', requireTenantAccess((req) => req.params.id), asyncHandler(getBoostRun));
