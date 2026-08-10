@@ -320,16 +320,18 @@ function authShell(content) {
   forceLightSurface();
   view().innerHTML = `
     <div class="okami-auth">
-      <aside class="auth-brand">
-        <img class="b-wolf" src="/img/wolf-auth.webp" alt="" width="818" height="693" decoding="async">
-        <div class="b-brand"><img class="b-logo" src="/img/logo-okami-light.svg" alt="Okami" width="89" height="34"></div>
-        <div class="w-proof" aria-hidden="true">
-          <div class="wp-mantra">Sürünün önünde ol</div>
-          <div class="wp-num">%32 <span>→</span> <b>%47</b></div>
-          <div class="wp-cap">self-pilot · ortak-motor ölçümü</div>
-        </div>
-        <div class="b-loop">TARA → DEPLOY → KANITLA</div>
-      </aside>
+      <!-- ⚠️⚠️ MARKA PANELİ KALDIRILDI (08-10, kullanıcı bildirdi).
+           aside.auth-brand içinde kurt görseli, marka logosu, "%32 → %47"
+           kutusu ve "TARA → DEPLOY → KANITLA" şeridi vardı ama BU
+           SINIFLARIN HİÇBİRİNİN CSS'İ YOKTU (ölçüldü: .auth-brand, .b-wolf,
+           .b-brand, .w-proof, .wp-mantra, .b-loop → 0 kural). Sonuç: 818px
+           genişliğindeki kurt doğal boyutunda basılıyor ve .okami-auth'ın
+           dikey flex'inde formu ekranın çok altına itiyordu. 11 auth
+           ekranının HEPSİ bozuktu.
+           ⚠️ Geri getirmek istersen ÖNCE CSS'ini yaz — işaretlemeyi tek
+              başına eklemek bu hatayı aynen geri getirir.
+           ⚠️⚠️ BU YORUM TEMPLATE LITERAL İÇİNDE: ters tırnak KULLANMA,
+              dizeyi kapatır. Tam bu hata yapıldı, node --check yakaladı. -->
       <main class="auth-form">
         
         <div class="fcard">
@@ -643,8 +645,8 @@ function wizardStepContent() {
           ? `${tryPrice(p.indirimliTRY)}/ay · ilk ${p.indirimAySayisi} ay <span style="opacity:.6;text-decoration:line-through">${tryPrice(p.priceTRY)}</span>`
           : `${tryPrice(p.priceTRY)}/ay`
       }</span></div>` : `<div class="sumrow"><span class="k">Paket</span><span class="v">${esc(onboardingWizard.paket)}</span></div>`}
-      <form id="billingProfileForm" class="grid md:grid-cols-2 gap-4" style="margin-top:16px">
-        ${faturaAlanlari()}
+      <form id="billingProfileForm" style="margin-top:16px">
+        ${faturaAlanlariSihirbaz()}
       </form>
       <div class="wnav">
         <button type="button" id="odemeAtla" class="btn btn-ghost">Şimdilik ücretsiz devam et</button>
@@ -960,6 +962,13 @@ function wireOnboardingWizard() {
     };
   });
 
+  /* ⚠️⚠️ CHECKOUT DİNLEYİCİSİ BURADA DA BAĞLANMALI. `data-checkout-package`
+     düğmeleri faturalandırma ekranının render'ında bağlanıyordu; sihirbaz
+     ayrı bir render olduğu için oradaki düğme DİNLEYİCİSİZ kalıyordu ve
+     "Ödemeye geç" hiçbir şey yapmıyordu (kullanıcı bildirdi). */
+  document.querySelectorAll('[data-checkout-package]').forEach((btn) => {
+    btn.onclick = () => startCheckout(btn.dataset.checkoutPackage, btn);
+  });
   document.getElementById('odemeAtla')?.addEventListener('click', odemeyiAtla);
   document.querySelectorAll('[data-wizard-back]').forEach((btn) => {
     btn.onclick = () => {
@@ -1071,16 +1080,18 @@ function renderAuth(mode = 'login') {
   forceLightSurface();
   view().innerHTML = `
     <div class="okami-auth">
-      <aside class="auth-brand">
-        <img class="b-wolf" src="/img/wolf-auth.webp" alt="" width="818" height="693" decoding="async">
-        <div class="b-brand"><img class="b-logo" src="/img/logo-okami-light.svg" alt="Okami" width="89" height="34"></div>
-        <div class="w-proof" aria-hidden="true">
-          <div class="wp-mantra">Sürünün önünde ol</div>
-          <div class="wp-num">%32 <span>→</span> <b>%47</b></div>
-          <div class="wp-cap">self-pilot · ortak-motor ölçümü</div>
-        </div>
-        <div class="b-loop">TARA → DEPLOY → KANITLA</div>
-      </aside>
+      <!-- ⚠️⚠️ MARKA PANELİ KALDIRILDI (08-10, kullanıcı bildirdi).
+           aside.auth-brand içinde kurt görseli, marka logosu, "%32 → %47"
+           kutusu ve "TARA → DEPLOY → KANITLA" şeridi vardı ama BU
+           SINIFLARIN HİÇBİRİNİN CSS'İ YOKTU (ölçüldü: .auth-brand, .b-wolf,
+           .b-brand, .w-proof, .wp-mantra, .b-loop → 0 kural). Sonuç: 818px
+           genişliğindeki kurt doğal boyutunda basılıyor ve .okami-auth'ın
+           dikey flex'inde formu ekranın çok altına itiyordu. 11 auth
+           ekranının HEPSİ bozuktu.
+           ⚠️ Geri getirmek istersen ÖNCE CSS'ini yaz — işaretlemeyi tek
+              başına eklemek bu hatayı aynen geri getirir.
+           ⚠️⚠️ BU YORUM TEMPLATE LITERAL İÇİNDE: ters tırnak KULLANMA,
+              dizeyi kapatır. Tam bu hata yapıldı, node --check yakaladı. -->
       <main class="auth-form">
         
         <div class="fcard">
@@ -1907,6 +1918,43 @@ function faturaAlanlari() {
           cayma hakkımın sona ereceğini kabul ediyorum.
           <a href="/iade" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-white">İptal ve İade Koşulları</a>&rsquo;nı okudum.</span>
         </label>`;
+}
+
+/* ——— FATURA ALANLARI, SİHİRBAZ SÜRÜMÜ ———
+   ⚠️⚠️ AYRI SÜRÜM ŞART, `faturaAlanlari()` BURADA KULLANILAMAZ. O sürüm
+      panelin Tailwind sınıflarını taşıyor (`bg-black/30 border-white/10`);
+      sihirbaz ise kendi CSS'iyle çiziliyor (`.frow` / `.fl` / `.input`).
+      İkisi karışınca alanlar açık gri kutulara dönüşüyor ve yazı
+      okunmuyordu — kullanıcı bunu ekran görüntüsüyle bildirdi.
+   ⚠️⚠️ ALAN ADLARI İKİ SÜRÜMDE DE BİREBİR AYNI OLMAK ZORUNDA:
+      contactName · identityNumber · gsmNumber · address · city · country ·
+      zipCode · caymaOnayi. `startCheckout` bunları isimle okuyor; birinde
+      ad kayarsa checkout sessizce eksik profille başlar.
+   ⚠️ Cayma onayı kutusu burada da VAR — hukuki dayanak, gerekçesi
+      `faturaAlanlari()` içinde yazılı. Kaldırma. */
+function faturaAlanlariSihirbaz() {
+  const alan = (label, name, ek = '') =>
+    `<div class="frow"><label class="fl">${esc(label)}</label>` +
+    `<input class="input" name="${esc(name)}" required ${ek}></div>`;
+  return `
+    <div class="frow two">
+      <div>${alan('Ad soyad', 'contactName', 'autocomplete="name"')}</div>
+      <div>${alan('TCKN / VKN', 'identityNumber', 'inputmode="numeric" pattern="[0-9]{10,11}"')}</div>
+    </div>
+    <div class="frow two">
+      <div>${alan('Telefon', 'gsmNumber', 'type="tel" placeholder="+905551112233" autocomplete="tel"')}</div>
+      <div>${alan('Posta kodu', 'zipCode', 'autocomplete="postal-code"')}</div>
+    </div>
+    ${alan('Fatura adresi', 'address', 'autocomplete="street-address"')}
+    <div class="frow two">
+      <div>${alan('Şehir', 'city', 'autocomplete="address-level2"')}</div>
+      <div><div class="frow"><label class="fl">Ülke</label><input class="input" name="country" required value="Turkey" autocomplete="country-name"></div></div>
+    </div>
+    <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--sub);margin:10px 0 0;line-height:1.5">
+      <input name="caymaOnayi" type="checkbox" required style="margin-top:3px;flex-shrink:0">
+      <span>Hizmetin <b>hemen başlamasını</b> istiyorum ve bu nedenle cayma hakkımın
+      sona ereceğini kabul ediyorum. <a href="/iade" target="_blank" style="text-decoration:underline">İptal ve İade Koşulları</a>'nı okudum.</span>
+    </label>`;
 }
 
 async function startCheckout(packageId, btn) {

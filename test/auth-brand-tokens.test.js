@@ -156,6 +156,13 @@ test('ASCII kurt geri gelmedi (gerçek marka varlığı kullanılıyor)', () => 
   const appjs = readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
   assert.ok(!/initAuthWolf/.test(appjs), 'initAuthWolf geri gelmiş — 3400 noktalık 3B ASCII nokta bulutu, 60fps rAF döngüsü');
   assert.ok(!/id="wolf"/.test(appjs), '<pre id="wolf"> ASCII bloğu geri gelmiş');
-  assert.match(appjs, /class="b-wolf"[^>]*wolf-auth\.webp/, 'auth ekranı gerçek marka kurdunu kullanmalı');
-  assert.match(appjs, /class="b-wolf"[^>]*alt=""/, 'dekoratif görsel alt="" olmalı (logo adı zaten taşıyor)');
+  /* ⚠️⚠️ "MARKA PANELİ VAR MI" İDDİASI 08-10'da KALDIRILDI. Burada
+     `class="b-wolf" … wolf-auth.webp` aranıyordu, yani panelin VARLIĞI şart
+     koşuluyordu. Panel kaldırıldı çünkü SINIFLARININ HİÇBİRİNİN CSS'İ YOKTU
+     (.auth-brand/.b-wolf/.b-loop → 0 kural) ve 818px'lik görsel 11 auth
+     ekranının hepsinde formu ekran dışına itiyordu.
+     ⚠️ ASCII kurt koruması YUKARIDA DURUYOR ve durmalı — o ayrı bir karar
+        (3400 noktalık rAF nokta bulutu geri gelmesin). İkisini karıştırma.
+     ⚠️ Marka panelini geri getirirsen ÖNCE CSS'ini yaz, sonra bu iddiayı
+        geri ekle. */
 });

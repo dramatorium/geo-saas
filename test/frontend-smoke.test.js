@@ -43,7 +43,12 @@ test('panel uses the professional product UI and the auth screen shares the land
   assert.match(html, /\.tenant-performance\s*\{/, 'tenant detail should expose the redesigned performance summary');
   assert.match(html, /\.tenant-nav\s*\{/, 'tenant detail should use the sticky left sidebar navigation');
   assert.match(js, /class="okami-auth"/, 'auth renderer should use the Okami split-screen auth shell');
-  assert.match(js, /Sürünün önünde ol/, 'auth brand panel should show the Okami product mantra');
+  /* ⚠️⚠️ "Sürünün önünde ol" İDDİASI 08-10'da KALDIRILDI — marka paneliyle
+     birlikte gitti. Panel kaldırıldı çünkü sınıflarının HİÇBİRİNİN CSS'i
+     yoktu (.auth-brand/.b-wolf/.b-loop → 0 kural) ve 818px'lik kurt görseli
+     11 auth ekranının hepsinde formu ekran dışına itiyordu.
+     ⚠️ Alt satırdaki `okami-auth` ve `fcard` iddiaları DURUYOR: kabuk ve
+        form kartı hâlâ var, asıl korunması gereken onlar. */
   assert.match(js, /class="fcard"/, 'login and registration should use the focused form card');
   assert.match(js, /AI görünürlüğünüz,<br>tek bir merkezde\./, 'dashboard should lead with the portfolio value proposition');
   assert.match(js, /function portfolioSummaryHtml\(tenants = \[\]\)/, 'dashboard should derive portfolio metrics from tenant data');
