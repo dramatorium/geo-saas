@@ -231,10 +231,46 @@
 
   var bant = null;
   var dlg = null;
+  var olcer = null;
+
+  /* ——— BANDIN KAPLADIĞI KADAR YER AYIR ———
+     ⚠️⚠️ BU BİR VARSAYIM İHLALİNİN KARŞILIĞI: bandın hemen altındaki not
+        "bant modal değil, içeriği engellemiyor" diyor — 08-10'da ölçüm bunun
+        YANLIŞ olduğunu gösterdi. Bant `position:fixed; bottom:16px` ve mobilde
+        372px yüksekliğinde; canlıda ölçülen sonuç:
+          375x812 /login → düğmenin merkezinde `elementFromPoint` BANDIN metnini
+                           döndürüyor ve sayfanın kaydırma payı 0px
+          390x844 /login → aynı
+          1400x900 /register → ilk tık boşa gidiyor, kaydırınca kurtuluyor
+        Yani mobilde ilk kez gelen kullanıcı bandı kapatmadan GİRİŞ YAPAMIYOR.
+        Kaydırma payı sıfır olduğu için "aşağı kaydırıp tıklarım" da yok.
+
+     ⚠️ ÇÖZÜM `z-index` DÜŞÜRMEK DEĞİL: bant görünmeye devam etmeli (rıza
+        alınmadan reklam çerezi yerleşmiyor) ve altına düşerse bu kez bant
+        tıklanamaz olur. Doğru olan, kapladığı alanı belgeden düşmek.
+
+     ⚠️ YÜKSEKLİK SABİT YAZILAMAZ: metin sarması ekran genişliğine göre
+        değişiyor (mobilde butonlar alt alta → 372px, masaüstünde 200px).
+        Bu yüzden ölçülüyor ve `ResizeObserver` ile takip ediliyor.
+
+     ⚠️ `padding-bottom` GÖVDEYE, satır-içi: kaldırması kolay olsun ve hiçbir
+        stil dosyasıyla yarışmasın. Bant kapanınca geri alınıyor — kalıcı
+        boşluk bırakmıyor. */
+  function alaniAyir() {
+    if (!bant) return;
+    var y = Math.ceil(bant.getBoundingClientRect().height) + 24; /* 16px alt boşluk + 8px nefes */
+    document.body.style.setProperty('padding-bottom', y + 'px');
+  }
+
+  function alaniBirak() {
+    document.body.style.removeProperty('padding-bottom');
+  }
 
   function bandiKapat() {
+    if (olcer) { olcer.disconnect(); olcer = null; }
     if (bant && bant.parentNode) bant.parentNode.removeChild(bant);
     bant = null;
+    alaniBirak();
   }
 
   function karar(reklam) {
@@ -277,6 +313,17 @@
       '<button type="button" class="okc-btn" data-okc="ayar">Çerez Ayarlarını Yapılandır</button>' +
       '</div>';
     document.body.appendChild(bant);
+    /* ⚠️ ÖLÇÜM BİR KARE SONRA: `appendChild` anında yükseklik henüz kesin değil
+       (yazı tipi/sarma yerleşmemiş olabiliyor) → erken ölçüm eksik pay bırakır. */
+    if (window.requestAnimationFrame) window.requestAnimationFrame(alaniAyir);
+    else alaniAyir();
+    /* Ekran döndürme / pencere boyutu → bant sarması değişiyor, pay da değişmeli.
+       ResizeObserver yoksa (çok eski tarayıcı) tek seferlik ölçüm kalır: eski
+       davranışa göre yine iyileşme, bozulma yok. */
+    if (window.ResizeObserver) {
+      olcer = new ResizeObserver(alaniAyir);
+      olcer.observe(bant);
+    }
 
     bant.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('[data-okc]') : null;
