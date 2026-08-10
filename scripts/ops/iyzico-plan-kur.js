@@ -60,7 +60,11 @@ async function istek(path, { method = 'POST', body = null } = {}) {
 }
 
 async function listele() {
-  const d = await istek('/v2/subscription/products?page=1&count=100', { method: 'GET' });
+  /* ⚠️⚠️ SORGU DİZESİ KULLANMA — İMZAYI BOZUYOR. Ölçüldü: `?page=1&count=100`
+     ile 401 "Authentication token is not verified", sorgusuz hâliyle 200.
+     iyzico v2 imzası yolu birebir eşleştiriyor. Sayfalama gerekirse önce
+     imzanın sorgu dizesiyle nasıl kurulduğunu doğrula. */
+  const d = await istek('/v2/subscription/products', { method: 'GET' });
   const urunler = d?.data?.items || [];
   if (!urunler.length) return console.log('  (hiç ürün yok)');
   for (const u of urunler) {
