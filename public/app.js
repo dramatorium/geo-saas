@@ -379,8 +379,18 @@ function authShell(content) {
                kullanıyordu, ikisi ayrışmıştı.
                ⚠️ BU YORUMA TERS TIRNAK KOYMA: blok bir şablon dizesinin içinde,
                   ters tırnak dizeyi kapatıp app.js'i bozuyor (iki kez yaşandı). -->
-          <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30"></a>
-          ${content}
+          <!-- ⚠️⚠️ `.fbody` SARMALAYICISI ŞART — kartın iç dolgusu ORADAN geliyor.
+               Bu ekranlar içeriği doğrudan `.fcard`a koyuyordu, yani yatay dolgu
+               YOKTU: kart 460px'e çıkarılınca giriş alanı ve düğme kartın
+               kenarlarına yapıştı (kullanıcı bildirdi: "kart büyüt diğerlerini
+               küçült"). Giriş ekranı bu sarmalayıcıyı zaten kullanıyordu —
+               ikisi ayrışmıştı, hizalandı.
+               ⚠️ İçeriği tekrar doğrudan `.fcard`a koyma; dolguyu `.fcard`a
+                  eklemek de çözüm değil, giriş ekranında çift dolgu yapar. -->
+          <div class="fbody">
+            <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30"></a>
+            ${content}
+          </div>
         </div>
       </main>
     </div>`;
