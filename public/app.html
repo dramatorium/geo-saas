@@ -1406,7 +1406,10 @@
       }
       /* ⚠️ Kart Clerk'teki gibi İKİ PARÇA: gövde + bir tık açık alt şerit.
          Şerit `overflow:hidden` + tek `border` ile tek kart gibi okunuyor. */
-      .okami-auth .fcard{ width:100%; max-width:400px; background:var(--card);
+      /* ⚠️ 400px → 460px (08-10, kullanıcı "kartı büyüt" dedi). Nefes payı
+         `fbody` dolgusundan da geliyor; yalnız genişliği artırırsan kart
+         genişler ama içerik aynı dar sütunda kalır, oransız durur. */
+      .okami-auth .fcard{ width:100%; max-width:460px; background:var(--card);
         border:1px solid var(--rule); border-radius:16px; overflow:hidden;
         box-shadow:0 1px 2px rgba(0,0,0,.35), 0 18px 44px rgba(0,0,0,.35); }
       .okami-auth .fbody{ padding:32px 30px 28px; }

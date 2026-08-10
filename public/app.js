@@ -139,9 +139,19 @@ function dogrulamaUyarisi() {
   const s = document.createElement('div');
   s.id = 'dogrulamaSeridi';
   s.setAttribute('role', 'status');
-  s.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px 16px;background:#3a2c07;border-top:1px solid #a2751b;color:#fde68a;font-size:13px;';
+  /* ⚠️⚠️ ZEMİNSİZ (kullanıcı kararı 08-10: "arkaplanı olmasın sadece kırmızı
+     yazı"). Önce koyu sarı bir şeritti; kullanıcı bandı fazla buldu.
+     ⚠️⚠️ `pointer-events:none` ŞART — ŞERİT ZEMİNSİZ AMA HÂLÂ TAM GENİŞLİKTE
+        VE `position:fixed`: görünmez bir dikdörtgen olarak sayfanın altındaki
+        tıklamaları yutardı. Bu tam olarak aynı gün çerez şeridinde ölçülen
+        kusurun ta kendisi (mobilde giriş düğmesi tıklanamıyordu) — orada
+        şeridin zemini vardı ve en azından görülebiliyordu, burada görünmez
+        bile olurdu. Bağlantı tekrar `auto`ya alınıyor ki tıklanabilsin.
+     ⚠️ #ff6b6b: koyu panel yüzeyinde ölçülmüş güvenli kırmızı (`--neg`);
+        `:root`taki açık tema kırmızısı (#b63d32) burada AA altında kalıyor. */
+  s.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:60;pointer-events:none;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px 16px;color:#ff6b6b;font-size:13px;';
   s.innerHTML = 'E-posta adresin henüz doğrulanmadı — panel verilerini görmek için gelen kutundaki bağlantıya tıkla.'
-    + ' <a href="/resend-verification" style="color:#fff;text-decoration:underline;font-weight:600">Bağlantıyı yeniden gönder</a>';
+    + ' <a href="/resend-verification" style="pointer-events:auto;color:#ff6b6b;text-decoration:underline;font-weight:600">Bağlantıyı yeniden gönder</a>';
   document.body.appendChild(s);
 }
 
@@ -1952,6 +1962,37 @@ function paymentRows(rows = [], packages = []) {
       korumalı, yani host'u silmek `iyziInit`i sıfırlamıyor — aynı sayfada ikinci
       kez bindirme sessizce boş kalırdı. Bu yüzden ikinci kez çağrılırsa sayfa
       yeniden yükleniyor (checkout token'ı sunucuda zaten yeniden üretiliyor). */
+/* ——— İYZİCO "Sandbox" ŞERİDİNİ GİZLE (kullanıcı isteği 08-10) ———
+   ⚠️⚠️ CSS İLE DEĞİL, METİNLE BULUNUYOR — ve bu bilinçli. Şeridin sınıfı
+      `css-17a62y7-Sandbox`, yani derleyici üretimi bir HASH: iyzico sürüm
+      geçtiğinde değişir. Yapısal seçici (`#checkoutform-box > div > div:first-child`)
+      denenebilirdi ama daha tehlikeli: iyzico araya bir kap eklerse o seçici
+      YANLIŞ öğeyi gizler — ödeme formunda sekme çubuğunu ya da kart alanlarını
+      yok edebilir. Metne bakan sürüm en kötü ihtimalle HİÇBİR ŞEY yapmaz
+      (şerit görünür kalır, kozmetik), asla yanlış öğeyi gizlemez.
+   ⚠️ Tam eşleşme (`=== 'Sandbox'`) ve yalnız yaprak düğüm: "Sandbox" kelimesi
+      başka bir cümlenin içinde geçerse o kutuyu gizlemesin.
+   ⚠️ Gecikmeli deneme: form asenkron çiziliyor, tek seferlik arama erken kalıyor.
+      12 x 500ms denenip bırakılıyor — bulunca da duruyor.
+   ⚠️ CANLIDA ZATEN YOK: iyzico bu şeridi yalnız sandbox anahtarlarıyla basıyor,
+      yani canlıya geçince bu kod sessizce hiçbir şey yapmaz. Bu yüzden
+      "sandbox'tayım" uyarısını kaybetmenin bedeli var — env'e bakarak teyit et. */
+function sandboxSeridiniGizle(kap) {
+  let kalan = 12;
+  const dene = () => {
+    const hedef = [...kap.querySelectorAll('div,span')].find(
+      (e) => e.children.length === 0 && (e.textContent || '').trim() === 'Sandbox',
+    );
+    if (hedef) {
+      const kutu = hedef.parentElement && hedef.parentElement !== kap ? hedef.parentElement : hedef;
+      kutu.style.display = 'none';
+      return;
+    }
+    if (--kalan > 0) setTimeout(dene, 500);
+  };
+  dene();
+}
+
 /* ⚠️⚠️ NONCE'U `document.currentScript`TEN OKUMA: app.js `type="module"` ile
    yükleniyor ve modüllerde `currentScript` HER ZAMAN null. Kardeş etiketten
    okunuyor.
@@ -1987,6 +2028,7 @@ function mountCheckoutForm(html) {
        kart bilgilerini girdikten sonra yanlışlıkla basarsa her şeyi kaybediyor.
        ⚠️ "Şimdilik ücretsiz devam et" KALIYOR: vazgeçen kullanıcının çıkışı o. */
     document.querySelectorAll('[data-checkout-package]').forEach((b) => { b.hidden = true; });
+    sandboxSeridiniGizle(kap);
     /* Form kadraja girsin: fatura alanları uzun, kart formu altta kalıyor. */
     if (yuva.scrollIntoView) yuva.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } else {
