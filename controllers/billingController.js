@@ -4,7 +4,7 @@
 
 import prisma from '../services/db/prisma.js';
 import env from '../config/env.js';
-import { getPlanLimits, listBillingPackages } from '../config/plans.js';
+import { getPlanLimits, getPaketLimitleri, listBillingPackages } from '../config/plans.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { getWorkspaceUsage } from '../services/billing/usageService.js';
 import {

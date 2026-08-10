@@ -38,3 +38,21 @@ test('existing active subscription blocks a second checkout', async () => {
     (err) => err.statusCode === 409
   );
 });
+
+/* ⚠️⚠️ BU TEST BİR ÇALIŞMA-ZAMANI KUSURUNUN KARŞILIĞI, süs değil: billingController
+   `getPaketLimitleri`i kullanıyor ama İMPORT ETMİYORDU → `billing/status` her
+   çağrıda ReferenceError ile 500 dönüyordu. `node --check` bunu göremez (sözdizimi
+   geçerli), ve kusur uzun süre e-posta kapısının 403'ü arkasında görünmedi.
+   Denetleyiciyi GERÇEKTEN çağıran tek test bu — paket kataloğuna dokunursan koru. */
+test('getStatus paket kataloğunu hatasız döndürür (import zinciri sağlam)', async () => {
+  const { getStatus } = await import('../controllers/billingController.js');
+  let govde = null;
+  const res = { status: () => res, json: (d) => { govde = d; return res; } };
+  await getStatus({ user: { sub: USER, workspaceId: WS, role: 'CLIENT' } }, res);
+  assert.equal(govde.error, false);
+  assert.ok(Array.isArray(govde.packages) && govde.packages.length >= 3);
+  for (const p of govde.packages) {
+    assert.ok(p.limitler, `paket ${p.id} için limitler hesaplanmalı`);
+    assert.equal(typeof p.available, 'boolean');
+  }
+});

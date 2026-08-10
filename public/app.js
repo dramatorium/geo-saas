@@ -113,10 +113,36 @@ async function api(path, { method = 'GET', body, auth = true, _retry = false } =
   if (!res.ok) {
     const error = new Error(data?.message || `İstek başarısız (HTTP ${res.status})`);
     error.status = res.status;
-    error.code = data?.code || null;
+    /* ⚠️ KOD İKİ YERDE OLABİLİR: errorHandler kodu `trace.details.code` altına
+       yazıyor, düz `data.code` DEĞİL. Yalnız `data.code` okunduğu sürece
+       `err.code` her zaman null kalıyordu ve arayan taraf 403'ün sebebini
+       (doğrulanmamış e-posta mı, yetki reddi mi) ayırt edemiyordu. */
+    error.code = data?.code || data?.trace?.details?.code || null;
+    if (error.code === 'EMAIL_NOT_VERIFIED' && store.token) dogrulamaUyarisi();
     throw error;
   }
   return data;
+}
+
+/* ——— "E-POSTANI DOĞRULA" ŞERİDİ ———
+   ⚠️⚠️ ÖLÇÜLMÜŞ BOŞLUĞUN KARŞILIĞI: kayıt denetleyicisi "doğrulama NON-BLOCKING,
+      nag panelde" diye not düşmüş ama panelde öyle bir uyarı hiç yoktu. Sihirbaz
+      biten doğrulanmamış kullanıcı panele düşünce `/api/dashboard/portfolio`
+      403 dönüyor, ekranda tek kırmızı satır + sonsuza kadar dönen iskeletler
+      kalıyordu; ne sebebi ne çıkışı görünüyordu.
+   ⚠️ `api()` İÇİNDEN çağrılıyor, tek tek ekranlardan değil: hangi uç 403 verirse
+      versin şerit çıksın, yeni ekran eklenince unutulmasın.
+   ⚠️ Tek örnek: kimliğe bakıp erken dönüyor, yoksa her başarısız istek yeni bir
+      şerit basardı. */
+function dogrulamaUyarisi() {
+  if (document.getElementById('dogrulamaSeridi')) return;
+  const s = document.createElement('div');
+  s.id = 'dogrulamaSeridi';
+  s.setAttribute('role', 'status');
+  s.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px 16px;background:#3a2c07;border-top:1px solid #a2751b;color:#fde68a;font-size:13px;';
+  s.innerHTML = 'E-posta adresin henüz doğrulanmadı — panel verilerini görmek için gelen kutundaki bağlantıya tıkla.'
+    + ' <a href="/resend-verification" style="color:#fff;text-decoration:underline;font-weight:600">Bağlantıyı yeniden gönder</a>';
+  document.body.appendChild(s);
 }
 
 // ───────────────────────── UI yardımcıları ─────────────────────────
