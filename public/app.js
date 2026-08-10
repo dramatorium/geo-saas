@@ -458,6 +458,7 @@ const onboardingWizard = {
         "Ödeme" adımı ekleniyor; boşsa akış eskisi gibi panelle bitiyor
         (ücretsiz kademe). Kimlik `config/plans.js`teki paket id'si. */
   paket: '',
+  odemeBekliyor: false,
 };
 
 function installMethodLabel(method) {
@@ -522,8 +523,13 @@ function accountStepContent() {
 function wizardProgress() {
   /* ⚠️ "Ödeme" adımı YALNIZ paket seçilmişse görünür. Ücretsiz kademeden
      gelen kullanıcıya ödeme adımı göstermek akışı yanlış yerde kesiyor. */
+  /* ⚠️⚠️ ÖDEME "HESAP"TAN HEMEN SONRA, "SITE"DEN ÖNCE (kullanıcı kararı,
+     08-10). Ücretsiz akışta bu adım HİÇ YOK — paketle gelen ile ücretsiz
+     kaydolan aynı sihirbazı görmüyor, kullanıcı bunu açıkça istedi. */
   const temel = onboardingWizard.signup ? ['Hesap', ...WIZARD_STEPS] : WIZARD_STEPS;
-  const labels = onboardingWizard.paket ? [...temel, 'Ödeme'] : temel;
+  const labels = onboardingWizard.paket
+    ? ['Hesap', 'Ödeme', ...WIZARD_STEPS]
+    : temel;
   return `<div class="onb-stepper">
     ${labels.map((label, idx) => {
       const stepOfPos = onboardingWizard.signup ? idx : idx + 1;
@@ -553,7 +559,7 @@ function renderSignupOnboarding(prefill = {}) {
   forceLightSurface();
   clearTimeout(onboardingPollTimer);
   Object.assign(onboardingWizard, {
-    signup: true, step: 0, paket: prefill.paket || '', url: prefill.url || '', normalizedUrl: '', reachable: null,
+    signup: true, step: 0, paket: prefill.paket || '', odemeBekliyor: false, url: prefill.url || '', normalizedUrl: '', reachable: null,
     businessName: '', sector: prefill.sector || '', city: '',
     competitors: [], selectedCompetitorUrls: [], installMethod: 'wordpress',
     loading: false, loadingCompetitors: false, trackerId: '', status: null,
@@ -610,6 +616,45 @@ function statusBadge(state) {
 
 function wizardStepContent() {
   if (onboardingWizard.step === 0) return accountStepContent();
+
+  /* ——— ÖDEME ADIMI — HESAPTAN SONRA, SİTEDEN ÖNCE ———
+     ⚠️⚠️ SIRA KULLANICI KARARI (08-10): fiyat kartından gelen müşteri önce
+        hesabını açıyor, HEMEN ARDINDAN ödüyor, sonra site kurulumuna
+        geçiyor. Ücretsiz kaydolan bu adımı hiç görmüyor.
+     ⚠️⚠️ İYZİCO'YA GİDİP DÖNÜNCE SİHİRBAZ DURUMU KAYBOLUYOR — ve bu
+        BİLEREK böyle bırakıldı. Ödeme başarılı olunca kullanıcı
+        `BILLING_RESULT_URL` ile `/dashboard`a düşüyor; orada tenant'ı
+        olmadığı için onboarding paneli zaten açılıyor ve kurulum Site
+        adımından devam ediyor. Yani round-trip'i localStorage ile
+        taşımaya gerek yok — hesap ve abonelik kalıcı, kaybolan tek şey
+        henüz doldurulmamış form alanları.
+        ⚠️ `BILLING_RESULT_URL`i değiştirirsen bu varsayım çöker; dönüşün
+           panele düştüğünden emin ol.
+     ⚠️ Ödeme atlanamaz: bu adımda "İleri" yok. Vazgeçen kullanıcı
+        `/dashboard`a gidip ücretsiz kademede devam edebilir. */
+  if (onboardingWizard.odemeBekliyor) {
+    const p = (billingPaketleri || []).find((x) => x.id === onboardingWizard.paket);
+    return `<div class="whead">
+        <h3>Aboneliğini başlat</h3>
+        <p>Hesabın hazır. Paketi başlatınca kurulum adımlarına geçiyoruz.</p>
+      </div>
+      ${p ? `<div class="sumrow"><span class="k">${esc(p.name)}</span><span class="v">${
+        p.indirimliTRY
+          ? `${tryPrice(p.indirimliTRY)}/ay · ilk ${p.indirimAySayisi} ay <span style="opacity:.6;text-decoration:line-through">${tryPrice(p.priceTRY)}</span>`
+          : `${tryPrice(p.priceTRY)}/ay`
+      }</span></div>` : `<div class="sumrow"><span class="k">Paket</span><span class="v">${esc(onboardingWizard.paket)}</span></div>`}
+      <form id="billingProfileForm" class="grid md:grid-cols-2 gap-4" style="margin-top:16px">
+        ${faturaAlanlari()}
+      </form>
+      <div class="wnav">
+        <button type="button" id="odemeAtla" class="btn btn-ghost">Şimdilik ücretsiz devam et</button>
+        <button type="button" data-checkout-package="${esc(onboardingWizard.paket)}" class="btn btn-ink">Ödemeye geç</button>
+      </div>
+      <p style="margin-top:12px;font-size:12px;color:var(--sub)">
+        Kart bilgilerin bize ulaşmaz; tahsilat iyzico üzerinden yapılır.
+        <a href="/iade" style="text-decoration:underline">İptal ve iade koşulları</a>
+      </p>`;
+  }
   if (onboardingWizard.step === 1) {
     return `<div class="whead"><h3>Hoş geldiniz</h3><p>Başlamak için web sitenizin adresini girin; profilinizi sizin için çıkaralım.</p></div>
     <form id="wizardUrlForm">
@@ -664,40 +709,6 @@ function wizardStepContent() {
   const onbState = status?.onboarding?.state;
   if (scanState === 'completed') {
     const score = status?.latestMetric ? pct(status.latestMetric.score) : '—';
-
-    /* ——— ÖDEME ADIMI — SİHİRBAZIN SONU, PANELDEN ÖNCE ———
-       ⚠️⚠️ SIRA BİLİNÇLİ (kullanıcı kararı): hesap → kurulum → TARAMA → ödeme.
-          Müşteri ilk görünürlük skorunu GÖRDÜKTEN sonra ödüyor; ödemeyi öne
-          almak, henüz değeri görmeden para istemek olurdu.
-       ⚠️⚠️ ÖDEME EN SONDA OLDUĞU İÇİN "para gitti hesap yok" durumu HİÇ
-          DOĞMUYOR — hesap ve tenant zaten hazır, ödeme yalnız planı açıyor.
-          Misafir ödeme (önce öde, sonra hesap) tam da bu güvenceyi kaybettiği
-          için seçilmedi.
-       ⚠️ Yalnız `paket` doluysa çiziliyor; ücretsiz kademeden gelen kullanıcı
-          doğrudan panele gidiyor. */
-    if (onboardingWizard.paket) {
-      const p = (billingPaketleri || []).find((x) => x.id === onboardingWizard.paket);
-      return `<div class="whead">
-          <h3>Aboneliğinizi başlatın</h3>
-          <p>İlk skorunuz hazır: <b>${score}</b>. Paketi başlatınca tüm haklar açılır.</p>
-        </div>
-        ${p ? `<div class="sumrow"><span class="k">${esc(p.name)}</span><span class="v">${
-          p.indirimliTRY
-            ? `${tryPrice(p.indirimliTRY)}/ay · ilk ${p.indirimAySayisi} ay <span style="opacity:.6;text-decoration:line-through">${tryPrice(p.priceTRY)}</span>`
-            : `${tryPrice(p.priceTRY)}/ay`
-        }</span></div>` : ''}
-        <form id="billingProfileForm" class="grid md:grid-cols-2 gap-4" style="margin-top:16px">
-          ${faturaAlanlari()}
-        </form>
-        <div class="wnav">
-          <button type="button" data-wizard-back class="btn btn-ghost">Geri</button>
-          <button type="button" data-checkout-package="${esc(onboardingWizard.paket)}" class="btn btn-ink">Ödemeye geç</button>
-        </div>
-        <p style="margin-top:12px;font-size:12px;color:var(--sub)">
-          Kart bilgileriniz bize ulaşmaz; tahsilat iyzico üzerinden yapılır.
-          <a href="/iade" style="text-decoration:underline">İptal ve iade koşulları</a>
-        </p>`;
-    }
 
     return `<div class="done">
       <span class="badge ok"><span style="width:6px;height:6px;border-radius:50%;background:var(--pos);display:inline-block"></span> Tarama tamamlandı</span>
@@ -816,6 +827,16 @@ async function submitOnboardingWizard() {
   renderOnboardingWizard();
 }
 
+/* ⚠️ Ödemeyi atlayan kullanıcı KAYBEDİLMİYOR: ücretsiz kademede kurulum
+   adımlarına devam ediyor, paketi sonradan panelden başlatabiliyor.
+   Zorunlu ödeme duvarı koymak, hesabı açmış ama tereddüt eden müşteriyi
+   tamamen kaybetmek olurdu. */
+function odemeyiAtla() {
+  onboardingWizard.odemeBekliyor = false;
+  onboardingWizard.paket = '';
+  renderOnboardingWizard();
+}
+
 async function pollOnboardingStatus() {
   clearTimeout(onboardingPollTimer);
   if (!onboardingWizard.trackerId) return;
@@ -825,18 +846,6 @@ async function pollOnboardingStatus() {
     if (onboardingWizard.status?.scan?.state === 'completed') {
       await loadTenants();
       await loadOperations();
-      /* ⚠️ Paketleri BURADA çekiyoruz, sihirbaz açılırken DEĞİL: ödeme adımı
-         yalnız tarama bittikten sonra görünüyor ve paket seçilmemişse hiç
-         görünmüyor. Erken çekmek her kayıtta gereksiz bir istek olurdu.
-         ⚠️ Hata yutuluyor: paket özeti gösterilemese bile ödeme düğmesi
-            çalışmalı — `startCheckout` paketi sunucudan doğruluyor. */
-      if (onboardingWizard.paket && !billingPaketleri.length) {
-        try {
-          const b = await api('/api/v1/billing/status');
-          billingPaketleri = b?.packages || [];
-        } catch { /* özet olmadan da devam */ }
-        renderOnboardingWizard();
-      }
       return;
     }
     if (onboardingWizard.status?.scan?.state !== 'failed') {
@@ -879,7 +888,21 @@ function wireOnboardingWizard() {
     try {
       const result = await api('/api/auth/register', { method: 'POST', auth: false, body: { email: f.email, password: f.password, name: f.name, phone: f.phone, heardFrom: f.heardFrom } });
       store.token = result.token; store.refreshToken = result.refreshToken; store.role = result.role;
-      onboardingWizard.loading = false; onboardingWizard.step = 1;
+      onboardingWizard.loading = false;
+      /* ⚠️ Paketle gelindiyse Site'ye DEĞİL ödemeye git. `odemeBekliyor`
+         ayrı bir bayrak: adım numaralarını kaydırmak `step === 2/3/4`
+         kontrollerinin hepsini bozardı. */
+      onboardingWizard.step = 1;
+      onboardingWizard.odemeBekliyor = Boolean(onboardingWizard.paket);
+      /* ⚠️ Paket özeti için katalog. Hata YUTULUYOR: özet gösterilemese bile
+         ödeme düğmesi çalışmalı — `startCheckout` paketi sunucuda doğruluyor.
+         ⚠️ Fiyat sunucudan; istemcide sabit rakam yazma. */
+      if (onboardingWizard.odemeBekliyor && !billingPaketleri.length) {
+        try {
+          const b = await api('/api/v1/billing/status');
+          billingPaketleri = b?.packages || [];
+        } catch { /* özet olmadan devam */ }
+      }
       renderOnboardingWizard();
     } catch (err) {
       toast(err.message, 'error');
@@ -937,6 +960,7 @@ function wireOnboardingWizard() {
     };
   });
 
+  document.getElementById('odemeAtla')?.addEventListener('click', odemeyiAtla);
   document.querySelectorAll('[data-wizard-back]').forEach((btn) => {
     btn.onclick = () => {
       onboardingWizard.step = Math.max(1, onboardingWizard.step - 1);
