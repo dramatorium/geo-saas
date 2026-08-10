@@ -64,8 +64,14 @@ function Counter({
   duration?: number;
 }) {
   const reduce = useReducedMotion();
-  const mv = useMotionValue(reduce ? to : 0);
-  const [shown, setShown] = useState(reduce ? to : 0);
+  /* ⚠️⚠️ BAŞLANGIÇ DEĞERİ `reduce`'a BAĞLANAMAZ (bkz. `Pricing.tsx`'teki aynı
+     tuzak): `useReducedMotion()` sunucuda HER ZAMAN false (matchMedia yok),
+     reduce açık istemcide true. Sunucu "0" basarken istemci ilk render'da
+     "24"/"38" basıyor ve React 19 hydration metin uyuşmazlığı veriyor.
+     Doğrusu: iki tarafta da 0'dan başla, reduce'ta değeri aşağıdaki effect
+     ata — effect yalnız istemcide çalışır. Bedeli tek karelik "0". */
+  const mv = useMotionValue(0);
+  const [shown, setShown] = useState(0);
 
   useEffect(() => {
     /* ⚠️ reduce'ta ERKEN DÖNME — `to` değişebilir bir değer. Eskiden burada

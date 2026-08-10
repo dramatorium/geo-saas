@@ -94,20 +94,28 @@ export function YumusakKaydirma() {
 
     const tekerlek = (e: WheelEvent) => {
       if (e.ctrlKey || e.defaultPrevented) return; // pinch-zoom
-      // Kendi kaydırma alanı olan bir öğenin içindeysek karışma
-      // (karşılaştırma tablosu `.scroll-x`, modal, kod bloğu…).
+      /* Kendi kaydırma alanı olan bir öğenin içindeysek karışma
+         (karşılaştırma tablosu `.scroll-x`, modal, kod bloğu…).
+         ⚠️⚠️ JESTİN EKSENİNE BAKILIYOR, sadece dikey taşmaya DEĞİL. Önceki hâl
+            yalnız `scrollHeight - clientHeight` denetliyordu; fiyat karşılaştırma
+            tablosu gibi SADECE YATAY taşan kaplarda (`.scroll-x`, `min-w-[46rem]`)
+            koşul hiç sağlanmıyordu ve aşağıdaki `preventDefault` trackpad'in
+            yatay jestini yutuyordu: tablo yatay kaydırılamaz hâle geliyordu
+            (motor `deltaY` taşıdığı için sayfa da kıpırdamıyordu).
+         ⚠️ Dikey jestte tablo MUAF DEĞİL — orada motor devralıp sayfayı kaydırmalı,
+            yoksa tablonun üstünde sayfa sert kayar. O yüzden eksen ayrımı şart. */
+      const yatayJest = Math.abs(e.deltaX) > Math.abs(e.deltaY);
       let n = e.target as HTMLElement | null;
       while (n && n !== document.body) {
-        if (n.scrollHeight - n.clientHeight > 2) {
-          const ov = getComputedStyle(n).overflowY;
-          const ox = getComputedStyle(n).overflowX;
-          if (
-            ov === "auto" ||
-            ov === "scroll" ||
-            ox === "auto" ||
-            ox === "scroll"
-          )
-            return;
+        const bicem = getComputedStyle(n);
+        if (yatayJest) {
+          if (n.scrollWidth - n.clientWidth > 2) {
+            const ox = bicem.overflowX;
+            if (ox === "auto" || ox === "scroll") return;
+          }
+        } else if (n.scrollHeight - n.clientHeight > 2) {
+          const ov = bicem.overflowY;
+          if (ov === "auto" || ov === "scroll") return;
         }
         n = n.parentElement;
       }

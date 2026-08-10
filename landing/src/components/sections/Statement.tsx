@@ -405,7 +405,12 @@ export function Statement() {
       onu doğrulamış olmuyor; kaynak bulunana kadar iddia olduğu gibi duruyor. */
 function Sayac({ hedef, basla, reduce }: { hedef: number; basla: boolean; reduce: boolean }) {
   const mv = useMotionValue(0);
-  const [n, setN] = useState(() => (reduce ? hedef : 0));
+  /* ⚠️⚠️ BAŞLANGIÇ DEĞERİ `reduce`'a BAĞLANAMAZ (bkz. `Pricing.tsx`): `reduce`
+     sunucuda HER ZAMAN false, reduce açık istemcide true → sunucu "0" basarken
+     istemci ilk render'da "100" basıyor ve React 19 hydration metin uyuşmazlığı
+     veriyor. İki tarafta da 0'dan başla; reduce'ta değeri aşağıdaki effect
+     ata — effect yalnız istemcide çalışır. */
+  const [n, setN] = useState(0);
 
   useEffect(() => {
     if (reduce) {

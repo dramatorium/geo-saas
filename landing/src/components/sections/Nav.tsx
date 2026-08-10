@@ -321,6 +321,12 @@ export function Nav() {
             aria-modal="true"
             aria-label="Menü"
             ref={panelRef}
+            /* ⚠️ `tabIndex={-1}` ŞART: yukarıdaki effect `panelRef.current?.focus()`
+               çağırıyor ama odaklanamayan bir `div`de `focus()` SESSİZCE hiçbir şey
+               yapmaz — odak hamburger düğmesinde kalır ve ekran okuyucu "Menü"
+               diyaloğunu duyurmaz. Aşağıdaki odak tuzağı da `document.activeElement`
+               panelin dışındayken ilk Tab'ı yanlış yerden başlatır. Kaldırma. */
+            tabIndex={-1}
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}

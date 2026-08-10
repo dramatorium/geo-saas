@@ -89,6 +89,13 @@
   --gutter: 24px;
   --nav-h: 53px;
   --prose: 39rem;            /* Linear'ın prose-max-width'i 624px; bizde 624 = 39rem */
+  /* ⚠️ `.measure-wide` 10 dosyada kullanılıyordu ama SINIF HİÇ TANIMLI DEĞİLDİ:
+     `max-width:none` ile tüm içerik/yasal sayfalarında metin `--wrap`e (1140px)
+     yayılıyordu. Ölçüldü (08-10, /kvkk, 1280px): satır başına ~163 karakter —
+     okunabilirlik üst sınırının iki katı. 45rem = 720px ≈ 90 karakter: `--prose`
+     ile aynı ailede ama gövde metninden belirgin geniş (lede ve tablo taşıyan
+     bloklar için). Değeri düşürmeden önce /kvkk ve /blog'da satır uzunluğunu ÖLÇ. */
+  --prose-wide: 45rem;
   /* ızgara dokusu — bkz. `.izgara-hafif` */
   --izgara-adim: 64px;
   /* ⚠️ ÇİZGİ RENGİ `--color-line`DAN TÜRETİLİYOR, bağımsız bir hex DEĞİL:
@@ -396,6 +403,7 @@
 }
 
 .measure { max-width: var(--prose); }
+.measure-wide { max-width: var(--prose-wide); }
 .scroll-x { overflow-x: auto; }
 
 /* Sahne bloğunun sayfa siyahına eriyişi — dikiş görünmesin diye.

@@ -77,15 +77,21 @@ const LINES: Parca[][] = [
    ⚠️ `aria-hidden`: ikon başlığın İÇİNDE. Gizlenmezse ekran okuyucu H1'i
       "Yapay zekâda Gemini dominant olun." diye okur, yani başlığın metni
       değişir. Görsel bir vurgu, okunacak bir kelime değil.
-   ⚠️ `tabIndex={0}` + `:focus-visible`: parıltı yalnız fareyle erişilebilir
-      olmasın diye. Klavye kullanıcısı da aynı geri bildirimi alıyor.
+   ⚠️⚠️ `tabIndex` VERME — 08-10'da kaldırıldı. Burada `tabIndex={0}` vardı
+      ("parıltı klavyeyle de tetiklensin" diye) ama `aria-hidden` ile birlikte
+      bu bir WCAG 4.1.2 ihlali (axe kuralı `aria-hidden-focus`, "serious"):
+      erişilebilirlik ağacından gizlenmiş bir öğe odaklanabilir olunca klavye
+      kullanıcısı H1'in ORTASINDA, hiçbir şey duyurmayan isimsiz bir durağa
+      takılıyor. Dekoratif bir süs için sekme durağı yanlış araç; parıltıyı
+      klavyeye açmak isteniyorsa öğenin görünür bir adı olmalı ve `aria-hidden`
+      kalkmalı — ama o zaman da ekran okuyucu başlığı "Yapay zekâda Gemini
+      dominant olun" diye okur (yukarıdaki nota bak). İkisi bir arada olmaz.
    ⚠️ Ölçü `em` cinsinden: başlık `clamp` ile büyüyüp küçülüyor, ikon da
       onunla birlikte ölçekleniyor. Sabit px verirsen mobilde devleşir. */
 function GeminiIkon() {
   return (
     <span
-      className="gemini-parilti inline-block cursor-pointer rounded-full align-[-0.06em] p-[0.06em]"
-      tabIndex={0}
+      className="gemini-parilti inline-block rounded-full align-[-0.06em] p-[0.06em]"
       aria-hidden
     >
       <svg viewBox="0 0 24 24" className="size-[0.62em]">
