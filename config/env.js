@@ -780,6 +780,15 @@ export function reportConfig() {
   Object.keys(env).forEach((key) => {
     console.log(`   ${key.padEnd(22)} = ${reportValue(key)}`);
   });
+  /* ⚠️⚠️ SESSİZ SANDBOX TUZAĞI: `IYZICO_BASE_URL` varsayılanı bilerek sandbox
+     (yanlış tarafa düşmek para çekmekten iyidir), ama üretimde bu varsayılanda
+     kalırsa site tamamen çalışır görünür — checkout 201 döner, form açılır,
+     kart bile girilir — ve HİÇBİR gerçek tahsilat olmaz. 08-10'da canlıda tam
+     olarak bu durumdaydı ("Sandbox Merchant Name" ile). Tek satır uyarı, sessiz
+     gelir kaybından ucuz. */
+  if (env.NODE_ENV === 'production' && /sandbox/i.test(env.IYZICO_BASE_URL || '')) {
+    console.warn('   ⚠️  DİKKAT: IYZICO_BASE_URL sandbox — üretimde GERÇEK TAHSİLAT YAPILMIYOR.');
+  }
   console.log('────────────────────────────────────────────');
   /* eslint-enable no-console */
 }

@@ -1882,17 +1882,50 @@ function paymentRows(rows = [], packages = []) {
   }).join('');
 }
 
+/* ——— İYZİCO CHECKOUT FORMUNU BİNDİR ———
+   ⚠️⚠️ `#iyzipay-checkout-form` KABI ŞART VE İSMİ SABİT: iyzico'nun `bundle.js`i
+      formu YALNIZ bu kimlikteki öğenin içine çiziyor. Kap olmadan betikler
+      sorunsuz çalışıyor, bundle iniyor, hiçbir hata da basılmıyor — sadece
+      ekranda hiçbir şey olmuyor. 08-10'da canlıda tam olarak bu ölçüldü:
+      checkout 201 dönüyor, `#iyzicoCheckoutHost` DOM'da var ama
+      `getBoundingClientRect().height === 0` ve tek bir iframe yok. Kullanıcının
+      gördüğü belirti: "ödemeye geç"e basınca hiçbir şey açılmıyor.
+
+   ⚠️⚠️ KAP BETİKLERDEN ÖNCE DOM'DA OLMALI: bundle çalıştığı anda kabı arıyor;
+      betikleri önce eklersen yarış koşulu doğuyor. Bu yüzden önce host+kap
+      body'ye bağlanıyor, betikler EN SON enjekte ediliyor.
+
+   ⚠️ `class="popup"`: iyzico'nun kendi kaplayan modalı. `responsive` seçersen
+      form kabın DURDUĞU yere, yani sayfanın en altına çizilir — sihirbaz
+      içeriği ekranda kalır ve kullanıcı formu görmez.
+
+   ⚠️ `innerHTML` betikleri ÇALIŞTIRMAZ (HTML5 kuralı); bu yüzden her `<script>`
+      yeniden oluşturulup değiştiriliyor. Kaldırma.
+
+   ⚠️ İKİNCİ TIKLAMA: iyzico betikleri `if (typeof iyziInit == 'undefined')` ile
+      korumalı, yani host'u silmek `iyziInit`i sıfırlamıyor — aynı sayfada ikinci
+      kez bindirme sessizce boş kalırdı. Bu yüzden ikinci kez çağrılırsa sayfa
+      yeniden yükleniyor (checkout token'ı sunucuda zaten yeniden üretiliyor). */
 function mountCheckoutForm(html) {
-  document.getElementById('iyzicoCheckoutHost')?.remove();
+  if (window.iyziInit || document.getElementById('iyzipay-checkout-form')) {
+    window.location.reload();
+    return;
+  }
   const host = document.createElement('div');
   host.id = 'iyzicoCheckoutHost';
-  host.innerHTML = html;
+  const kap = document.createElement('div');
+  kap.id = 'iyzipay-checkout-form';
+  kap.className = 'popup';
+  host.appendChild(kap);
   document.body.appendChild(host);
-  host.querySelectorAll('script').forEach((oldScript) => {
-    const script = document.createElement('script');
-    [...oldScript.attributes].forEach((attr) => script.setAttribute(attr.name, attr.value));
-    script.text = oldScript.textContent || '';
-    oldScript.replaceWith(script);
+
+  const gecici = document.createElement('div');
+  gecici.innerHTML = html;
+  gecici.querySelectorAll('script').forEach((eski) => {
+    const betik = document.createElement('script');
+    [...eski.attributes].forEach((a) => betik.setAttribute(a.name, a.value));
+    betik.text = eski.textContent || '';
+    host.appendChild(betik);
   });
 }
 
