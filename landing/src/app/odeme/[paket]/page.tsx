@@ -19,7 +19,12 @@ import { PAKETLER, AY_CARPAN, AY_INDIRIM_AY } from "@/lib/paketler";
       `req.user.workspaceId` olmadan 403 dönüyor (`billingController.js`).
       Yani anonim ziyaretçi doğrudan ödeyemiyor. Bu sayfanın işi, ödemeden
       ÖNCE ne alındığını net göstermek ve kayıt adımına paketi taşımak.
-      Akış: fiyat kartı → burası → `/register?paket=<id>` → panel → iyzico.
+      ⚠️⚠️ AKIŞ SIRASI KULLANICI KARARI (08-10): fiyat kartı → burası →
+      `/register?paket=<id>` → onboarding sihirbazı → İLK TARAMA → ÖDEME →
+      panel. Ödeme EN SONDA, çünkü müşteri skorunu gördükten sonra ödüyor ve
+      "para gitti hesap yok" durumu hiç doğmuyor (hesap paradan önce var).
+      Misafir ödeme (önce öde, sonra hesap) tam bu güvenceyi kaybettiği için
+      elendi. Ödeme adımı `public/app.js`teki sihirbazın sonunda.
 
    ⚠️⚠️ FİYAT BURADA YENİDEN YAZILMIYOR — `Pricing.tsx`ten import ediliyor.
       Bu projede fiyat sürüklenmesi İKİ KEZ oldu (07-26 ve 08-08) ve ikisi de
@@ -169,12 +174,13 @@ export default async function Odeme({ params }: Props) {
                   aboneliğin bağlanacağı çalışma alanı için gerekli.
                 </li>
                 <li>
-                  <strong className="text-t1">2.</strong> Ödeme adımında iyzico&rsquo;nun
-                  güvenli formu açılır. Kart bilgileriniz bize hiçbir zaman ulaşmaz.
+                  <strong className="text-t1">2.</strong> Sitenizi bağlar, ilk görünürlük
+                  taramanızı çalıştırırsınız — skorunuzu ödemeden önce görürsünüz.
                 </li>
                 <li>
-                  <strong className="text-t1">3.</strong> Ödeme onaylandığı anda paket
-                  hakları panelinizde açılır.
+                  <strong className="text-t1">3.</strong> Son adımda ödeme:
+                  iyzico&rsquo;nun güvenli formu açılır, kart bilgileriniz bize hiçbir
+                  zaman ulaşmaz. Onaylandığı anda paket hakları açılır.
                 </li>
               </ol>
 
@@ -182,7 +188,7 @@ export default async function Odeme({ params }: Props) {
                 href={`/register?paket=${p.id}`}
                 className="bg-ac hover:bg-ac-dim text-bg mt-8 inline-flex min-h-12 items-center gap-2 rounded-[6px] px-6 text-sm font-semibold transition-colors duration-200"
               >
-                Hesap oluştur ve ödemeye geç
+                Hesap oluştur ve devam et
                 <ArrowRight className="size-[18px]" />
               </Link>
 

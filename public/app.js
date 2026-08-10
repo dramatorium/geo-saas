@@ -434,6 +434,10 @@ const BUSINESS_SECTORS = [
 const WIZARD_STEPS = ['Site', 'İşletme', 'Rakipler', 'Kurulum', 'Tarama'];
 
 let onboardingPollTimer = null;
+/* ⚠️ Ödeme adımının paket özeti için. `/billing/status` katalogdan geliyor;
+   fiyat İSTEMCİDE SABİT YAZILMIYOR — sunucu ne diyorsa o gösteriliyor.
+   Buraya elle rakam yazma: bu projede fiyat sürüklenmesi iki kez oldu. */
+let billingPaketleri = [];
 const onboardingWizard = {
   step: 1,
   url: '',
@@ -449,6 +453,11 @@ const onboardingWizard = {
   loadingCompetitors: false,
   trackerId: '',
   status: null,
+  /* ——— SEÇİLEN PAKET (landing'den gelir) ———
+     ⚠️ `/register?paket=<id>` ile taşınıyor. Doluysa sihirbazın SONUNA bir
+        "Ödeme" adımı ekleniyor; boşsa akış eskisi gibi panelle bitiyor
+        (ücretsiz kademe). Kimlik `config/plans.js`teki paket id'si. */
+  paket: '',
 };
 
 function installMethodLabel(method) {
@@ -511,7 +520,10 @@ function accountStepContent() {
 
 // Prototip stepper. Signup mode: "Hesap" + WIZARD_STEPS (hesap=step 0). Tenant mode: WIZARD_STEPS (step 1-5).
 function wizardProgress() {
-  const labels = onboardingWizard.signup ? ['Hesap', ...WIZARD_STEPS] : WIZARD_STEPS;
+  /* ⚠️ "Ödeme" adımı YALNIZ paket seçilmişse görünür. Ücretsiz kademeden
+     gelen kullanıcıya ödeme adımı göstermek akışı yanlış yerde kesiyor. */
+  const temel = onboardingWizard.signup ? ['Hesap', ...WIZARD_STEPS] : WIZARD_STEPS;
+  const labels = onboardingWizard.paket ? [...temel, 'Ödeme'] : temel;
   return `<div class="onb-stepper">
     ${labels.map((label, idx) => {
       const stepOfPos = onboardingWizard.signup ? idx : idx + 1;
@@ -541,7 +553,7 @@ function renderSignupOnboarding(prefill = {}) {
   forceLightSurface();
   clearTimeout(onboardingPollTimer);
   Object.assign(onboardingWizard, {
-    signup: true, step: 0, url: prefill.url || '', normalizedUrl: '', reachable: null,
+    signup: true, step: 0, paket: prefill.paket || '', url: prefill.url || '', normalizedUrl: '', reachable: null,
     businessName: '', sector: prefill.sector || '', city: '',
     competitors: [], selectedCompetitorUrls: [], installMethod: 'wordpress',
     loading: false, loadingCompetitors: false, trackerId: '', status: null,
@@ -652,6 +664,41 @@ function wizardStepContent() {
   const onbState = status?.onboarding?.state;
   if (scanState === 'completed') {
     const score = status?.latestMetric ? pct(status.latestMetric.score) : '—';
+
+    /* ——— ÖDEME ADIMI — SİHİRBAZIN SONU, PANELDEN ÖNCE ———
+       ⚠️⚠️ SIRA BİLİNÇLİ (kullanıcı kararı): hesap → kurulum → TARAMA → ödeme.
+          Müşteri ilk görünürlük skorunu GÖRDÜKTEN sonra ödüyor; ödemeyi öne
+          almak, henüz değeri görmeden para istemek olurdu.
+       ⚠️⚠️ ÖDEME EN SONDA OLDUĞU İÇİN "para gitti hesap yok" durumu HİÇ
+          DOĞMUYOR — hesap ve tenant zaten hazır, ödeme yalnız planı açıyor.
+          Misafir ödeme (önce öde, sonra hesap) tam da bu güvenceyi kaybettiği
+          için seçilmedi.
+       ⚠️ Yalnız `paket` doluysa çiziliyor; ücretsiz kademeden gelen kullanıcı
+          doğrudan panele gidiyor. */
+    if (onboardingWizard.paket) {
+      const p = (billingPaketleri || []).find((x) => x.id === onboardingWizard.paket);
+      return `<div class="whead">
+          <h3>Aboneliğinizi başlatın</h3>
+          <p>İlk skorunuz hazır: <b>${score}</b>. Paketi başlatınca tüm haklar açılır.</p>
+        </div>
+        ${p ? `<div class="sumrow"><span class="k">${esc(p.name)}</span><span class="v">${
+          p.indirimliTRY
+            ? `${tryPrice(p.indirimliTRY)}/ay · ilk ${p.indirimAySayisi} ay <span style="opacity:.6;text-decoration:line-through">${tryPrice(p.priceTRY)}</span>`
+            : `${tryPrice(p.priceTRY)}/ay`
+        }</span></div>` : ''}
+        <form id="billingProfileForm" class="grid md:grid-cols-2 gap-4" style="margin-top:16px">
+          ${faturaAlanlari()}
+        </form>
+        <div class="wnav">
+          <button type="button" data-wizard-back class="btn btn-ghost">Geri</button>
+          <button type="button" data-checkout-package="${esc(onboardingWizard.paket)}" class="btn btn-ink">Ödemeye geç</button>
+        </div>
+        <p style="margin-top:12px;font-size:12px;color:var(--sub)">
+          Kart bilgileriniz bize ulaşmaz; tahsilat iyzico üzerinden yapılır.
+          <a href="/iade" style="text-decoration:underline">İptal ve iade koşulları</a>
+        </p>`;
+    }
+
     return `<div class="done">
       <span class="badge ok"><span style="width:6px;height:6px;border-radius:50%;background:var(--pos);display:inline-block"></span> Tarama tamamlandı</span>
       <div class="bigscore">${score}</div>
@@ -778,6 +825,18 @@ async function pollOnboardingStatus() {
     if (onboardingWizard.status?.scan?.state === 'completed') {
       await loadTenants();
       await loadOperations();
+      /* ⚠️ Paketleri BURADA çekiyoruz, sihirbaz açılırken DEĞİL: ödeme adımı
+         yalnız tarama bittikten sonra görünüyor ve paket seçilmemişse hiç
+         görünmüyor. Erken çekmek her kayıtta gereksiz bir istek olurdu.
+         ⚠️ Hata yutuluyor: paket özeti gösterilemese bile ödeme düğmesi
+            çalışmalı — `startCheckout` paketi sunucudan doğruluyor. */
+      if (onboardingWizard.paket && !billingPaketleri.length) {
+        try {
+          const b = await api('/api/v1/billing/status');
+          billingPaketleri = b?.packages || [];
+        } catch { /* özet olmadan da devam */ }
+        renderOnboardingWizard();
+      }
       return;
     }
     if (onboardingWizard.status?.scan?.state !== 'failed') {
@@ -978,7 +1037,11 @@ function renderLogin() {
 
 function renderAuth(mode = 'login') {
   if (mode === 'login') return renderLogin();
-  if (mode === 'register') return renderSignupOnboarding();
+  if (mode === 'register') {
+    /* ⚠️ Paketi BURADA yakala: kayıt formu gönderilince URL değişiyor ve
+       parametre kayboluyor. Sihirbaz durumuna erken yaz. */
+    return renderSignupOnboarding({ paket: routeParams().get('paket') || '' });
+  }
   const isLogin = mode === 'login';
   chrome(false);
   forceLightSurface();
@@ -1772,6 +1835,56 @@ function mountCheckoutForm(html) {
   });
 }
 
+/* ——— FATURA ALANLARI — TEK KAYNAK ———
+   ⚠️⚠️ İKİ YERDE KULLANILIYOR: faturalandırma ekranı ve onboarding'in ödeme
+      adımı. Kopyalama — `startCheckout` bu alan adlarını (`contactName`,
+      `identityNumber`, `gsmNumber`, `address`, `city`, `country`, `zipCode`)
+      birebir okuyor; ikinci bir kopyada bir alan adı kayarsa checkout
+      sessizce eksik profille başlar.
+   ⚠️ Cayma onayı kutusu da BURADA — hukuki dayanak, gerekçesi içinde yazılı. */
+function faturaAlanlari() {
+  return `        <label class="text-xs text-gray-400">Ad soyad
+          <input name="contactName" required autocomplete="name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400">TCKN / VKN
+          <input name="identityNumber" required inputmode="numeric" pattern="[0-9]{10,11}" autocomplete="off" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400">Telefon
+          <input name="gsmNumber" required type="tel" placeholder="+905551112233" autocomplete="tel" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400">Posta kodu
+          <input name="zipCode" required autocomplete="postal-code" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400 md:col-span-2">Fatura adresi
+          <input name="address" required autocomplete="street-address" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400">Şehir
+          <input name="city" required autocomplete="address-level2" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <label class="text-xs text-gray-400">Ülke
+          <input name="country" required value="Turkey" autocomplete="country-name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+        </label>
+        <!-- ⚠️⚠️ CAYMA HAKKI AÇIK RIZASI — SÜS DEĞİL, HUKUKİ DAYANAK.
+             Mesafeli Sözleşmeler Yönetmeliği md.15/1-(ğ): elektronik ortamda
+             ANINDA İFA edilen hizmetlerde cayma hakkının kullanılamaması için
+             tüketicinin AÇIK ONAYI gerekiyor. Onay alınmazsa istisnaya
+             dayanılamaz ve 14 günlük cayma hakkı doğar.
+             ⚠️ /iade sayfası "ödeme adımında ayrıca onaylamanız istenir"
+                diye YAZIYOR. Bu kutuyu kaldırırsan o cümle YALAN olur ve
+                dayanak da çöker. İkisi birlikte durmak zorunda.
+             ⚠️ required: onaysız checkout başlamasın. Doğrulama
+                formGecerliMi() üzerinden, sade kırmızı satırla.
+             ⚠️⚠️ BU YORUM BİR TEMPLATE LITERAL'İN İÇİNDE — ters tırnak (backtick)
+                KULLANMA, dizeyi kapatır ve dosya sözdizimi hatası verir.
+                Tam bu hata yapıldı ve node --check yakaladı. -->
+        <label class="text-xs text-gray-400 md:col-span-2 flex items-start gap-3 leading-relaxed">
+          <input name="caymaOnayi" type="checkbox" required class="mt-0.5 shrink-0">
+          <span>Hizmetin <b class="text-white">hemen başlamasını</b> istiyorum ve bu nedenle
+          cayma hakkımın sona ereceğini kabul ediyorum.
+          <a href="/iade" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-white">İptal ve İade Koşulları</a>&rsquo;nı okudum.</span>
+        </label>`;
+}
+
 async function startCheckout(packageId, btn) {
   const form = document.getElementById('billingProfileForm');
   /* ⚠️ `reportValidity()` DEĞİL: o `noValidate`i dinlemiyor ve tarayıcı
@@ -1960,46 +2073,7 @@ async function renderBilling() {
         <span class="text-[11px] text-gray-500">Yalnız ödeme sırasında Iyzico'ya iletilir</span>
       </div>
       <form id="billingProfileForm" class="card grid md:grid-cols-2 gap-4">
-        <label class="text-xs text-gray-400">Ad soyad
-          <input name="contactName" required autocomplete="name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400">TCKN / VKN
-          <input name="identityNumber" required inputmode="numeric" pattern="[0-9]{10,11}" autocomplete="off" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400">Telefon
-          <input name="gsmNumber" required type="tel" placeholder="+905551112233" autocomplete="tel" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400">Posta kodu
-          <input name="zipCode" required autocomplete="postal-code" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400 md:col-span-2">Fatura adresi
-          <input name="address" required autocomplete="street-address" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400">Şehir
-          <input name="city" required autocomplete="address-level2" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <label class="text-xs text-gray-400">Ülke
-          <input name="country" required value="Turkey" autocomplete="country-name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
-        </label>
-        <!-- ⚠️⚠️ CAYMA HAKKI AÇIK RIZASI — SÜS DEĞİL, HUKUKİ DAYANAK.
-             Mesafeli Sözleşmeler Yönetmeliği md.15/1-(ğ): elektronik ortamda
-             ANINDA İFA edilen hizmetlerde cayma hakkının kullanılamaması için
-             tüketicinin AÇIK ONAYI gerekiyor. Onay alınmazsa istisnaya
-             dayanılamaz ve 14 günlük cayma hakkı doğar.
-             ⚠️ /iade sayfası "ödeme adımında ayrıca onaylamanız istenir"
-                diye YAZIYOR. Bu kutuyu kaldırırsan o cümle YALAN olur ve
-                dayanak da çöker. İkisi birlikte durmak zorunda.
-             ⚠️ required: onaysız checkout başlamasın. Doğrulama
-                formGecerliMi() üzerinden, sade kırmızı satırla.
-             ⚠️⚠️ BU YORUM BİR TEMPLATE LITERAL'İN İÇİNDE — ters tırnak (backtick)
-                KULLANMA, dizeyi kapatır ve dosya sözdizimi hatası verir.
-                Tam bu hata yapıldı ve node --check yakaladı. -->
-        <label class="text-xs text-gray-400 md:col-span-2 flex items-start gap-3 leading-relaxed">
-          <input name="caymaOnayi" type="checkbox" required class="mt-0.5 shrink-0">
-          <span>Hizmetin <b class="text-white">hemen başlamasını</b> istiyorum ve bu nedenle
-          cayma hakkımın sona ereceğini kabul ediyorum.
-          <a href="/iade" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-white">İptal ve İade Koşulları</a>&rsquo;nı okudum.</span>
-        </label>
+        ${faturaAlanlari()}
       </form>
     </section>
 
