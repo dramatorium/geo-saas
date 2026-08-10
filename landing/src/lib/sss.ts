@@ -1,3 +1,5 @@
+import { REHBERLER } from "./rehberler";
+
 /* ——— SSS / BİLGİ MERKEZİ — VERİ MODELİ ———
    `/sss` sayfasının tek içerik kaynağı. Bileşenin içine gömülü DEĞİL, çünkü
    aynı veri ilerde başka yerlerde de kullanılacak: arama, kategori filtresi,
@@ -7,8 +9,9 @@
       Bir sorunun `rehber` alanı dolu olması bağlantının çıkacağı anlamına
       GELMEZ; `REHBER_VAR` kümesinde de olmak zorunda. Sebebi basit: olmayan
       sayfaya bağlantı 404 üretir ve bu sayfanın tüm işi iç bağlantı ağı kurmak.
-      Rehberi yazdığında slug'ı `REHBER_VAR`a ekle, bağlantı kendiliğinden
-      belirir. Başka hiçbir yeri değiştirmen gerekmez.
+      ⚠️ 08-11: `REHBER_VAR` artık `REHBERLER`den TÜRETİLİYOR (aşağıdaki nota
+         bak). Rehberi `rehberler.ts`e eklemen yeter, bağlantı kendiliğinden
+         belirir — burada ayrıca bir liste tutmuyorsun.
 
    ⚠️ AYNI ARAMA NİYETİ = AYNI REHBER. Altı ayrı "ChatGPT'de nasıl görünürüm"
       varyantı için altı sayfa açmak kanibalizasyon üretir; hepsi tek rehbere
@@ -57,19 +60,27 @@ export type SssGirdi = {
    Yalnızca GERÇEKTEN YAYINDA olan rehberlerin slug'ı burada durur. Boş küme,
    hiçbir rehber bağlantısının render edilmediği anlamına gelir; sayfa yine
    çalışır, sadece "Detaylı rehberi inceleyin" satırları çıkmaz.
-   ⚠️ Slug eklerken `landing/src/app/<slug>/page.tsx` dosyasının GERÇEKTEN var
-      olduğundan emin ol. Buraya yazıp sayfayı yazmamak 404 üretir. */
-export const REHBER_VAR: ReadonlySet<string> = new Set<string>([
-  /* ⚠️⚠️ BURASI `src/lib/rehberler.ts`teki `REHBERLER` İLE ELLE EŞLEŞİYOR.
-     Buraya yazıp rehberi yazmazsan 404 bağlantı üretirsin; rehberi yazıp
-     buraya eklemezsen bağlantı hiç görünmez. Aşağıdaki derleme kontrolü
-     birincisini yakalıyor (`sss.ts` sonundaki tutarlılık bloğu).
-     ⚠️ Slug KÖK SEVİYE OLAMAZ, `<kategori>/<ad>` olmalı — gerekçe
-        `rehberler.ts`in başında (kök catch-all route paneli kırıyor). */
-  "geo/chatgptte-nasil-gorunulur",
-  "seo/seo-ve-geo",
-  "seo/topical-authority",
-]);
+
+   ⚠️⚠️ ARTIK ELLE YAZILMIYOR — `REHBERLER`DEN TÜRETİLİYOR. GERİ ALMA.
+      Önceki hâli elle tutulan 3 slug'lık bir listeydi ve iki liste sessizce
+      ayrıştı: 08-10'da 15 rehber eklendi, bu küme 3'te dondu. Ölçüldü
+      (08-11): `rehberler.ts`te 18 slug, `sss.ts`te 34 `rehber:` referansı,
+      ama `/sss` yalnız 12 bağlantı basıyordu — 22 referans bu kapıda
+      eleniyordu. Ana sayfadan yapılan bağlantı taraması 33 URL'nin yalnız
+      23'üne ulaşıyordu; ulaşılamayan 10 sayfanın 6'sı `/danismanlik`
+      dizininin TAMAMIYDI.
+   ⚠️ Yukarıdaki eski yorum "aşağıdaki derleme kontrolü yakalıyor" diyordu;
+      ÖYLE BİR KONTROL YOKTU (dosyada tek `satisfies`/`never` yok). Türetme
+      artık iki listeyi yapısal olarak tek kaynağa bağlıyor.
+   ⚠️ Sayfa dosyası olmayan bir slug'ı `REHBERLER`e eklersen 404 bağlantı
+      üretirsin — kapı artık onu ayıklamıyor. Rehber eklerken
+      `landing/src/app/<kategori>/[dilim]/page.tsx` rotasının o slug'ı
+      karşıladığından emin ol.
+   ⚠️ Slug KÖK SEVİYE OLAMAZ, `<kategori>/<ad>` olmalı — gerekçe
+      `rehberler.ts`in başında (kök catch-all route paneli kırıyor). */
+export const REHBER_VAR: ReadonlySet<string> = new Set<string>(
+  REHBERLER.map((r) => r.slug),
+);
 
 export function rehberVar(slug?: string): slug is string {
   return !!slug && REHBER_VAR.has(slug);

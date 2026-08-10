@@ -124,8 +124,17 @@ const KURULUS = {
   "@id": "https://www.okamihub.com/#kurulus",
   name: "Okami",
   url: "https://www.okamihub.com/",
-  logo: "https://www.okamihub.com/logo.svg",
-  inLanguage: "tr-TR",
+  /* ⚠️⚠️ `/logo.svg`E GERİ DÖNME — O DOSYA REBRAND ÖNCESİ YER TUTUCU.
+     `public/logo.svg` (Express'ten servis ediliyor, `next.config.ts`teki
+     EXPRESS_YOLLARI listesinde) `aria-label="GEO SaaS"` taşıyan mor-mavi
+     gradyanlı bir kare; sitenin hiçbir yerinde kullanılmıyor. Şema onu marka
+     logosu diye bildirince arama ve AI motorlarına eski kimlik gidiyordu.
+     Buradaki yol Next'in kendi `public/img/`inden geliyor (`/img/*` Express'e
+     proxy'lenmiyor) ve Nav, footer, og-kartı hepsi aynı işareti kullanıyor.
+     ⚠️ `inLanguage` KALDIRILDI: schema.org'da yalnız CreativeWork alt
+        türlerinde tanımlı, Organization'da geçersiz. WebSite ve
+        SoftwareApplication düğümlerindeki kullanım GEÇERLİ, onlara dokunma. */
+  logo: "https://www.okamihub.com/img/logo-okami-mark-moon.svg",
 } as const;
 
 const jsonLd = [

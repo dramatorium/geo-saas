@@ -22,9 +22,12 @@
 - Plugin manifesti: https://www.okamihub.com/.well-known/ai-plugin.json
 
 ## Planlar
-- Ücretsiz: hesapsız teknik hazırlık taraması; ücretsiz hesapla gerçek AI görünürlük ölçümü.
-- PRO: ₺2.990/ay — tarama, teşhis, içerik taslağı, haftalık önce/sonra takibi, rakip karşılaştırması.
-- AGENCY: ₺9.990/ay — çoklu site, white-label paylaşılabilir rapor.
+Güncel fiyatlar: https://www.okamihub.com/#fiyat
+- Deneme: hesapsız teknik hazırlık taraması; ücretsiz hesapla 1 site ve ömür boyu 1 manuel tarama.
+- SEO Danışmanlığı: genel SEO çalışması, haftalık otomatik tarama, tüm rakipler.
+- Yapay Zeka Danışmanlığı: GEO çalışması ve yapısal sinyal deploy'u dâhil.
+- Kurumsal Danışmanlık: çok siteli kurumsal kapsam.
+- Ajans Ortaklığı: white-label rapor ve çok müşterili yönetim; teklife bağlı.
 
 ## Dürüstlük ilkesi
 Uydurma içerik üretmez; yalnız sitenin gerçek verisinden grounded yapısal veri üretir. Gerçek görünürlük ölçülmeden birleşik skor yayınlanmaz.
