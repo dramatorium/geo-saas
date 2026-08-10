@@ -1148,7 +1148,15 @@
       .auth-tabs .authtab.is-active {
         color: var(--ink); background: var(--card); box-shadow: 0 1px 3px rgba(22, 32, 25, .08);
       }
-      .auth-form { display: grid; gap: 14px; }
+      /* ⚠️⚠️ KART GENİŞLİĞİ BURADAN GELİYOR, `.fcard`tan DEĞİL — ölçülerek
+         bulundu. `.okami-auth` `flex-direction:column; align-items:center`, yani
+         çocuklarını ESNETMİYOR; `main.auth-form` içeriği kadar kalıyor ve
+         `.fcard`ın `width:100%`i ona oranlanıyor. Sonuç: `.fcard`ın
+         `max-width`ini büyütmek hiçbir şey değiştirmiyordu (400→460 yapıldı,
+         hesaplanan değer 460 oldu ama kart 383px'te kaldı).
+         ⚠️ İkisi AYNI değeri taşımalı: buradaki tavan kartın gerçek tavanı,
+            `.fcard`taki ise küçük ekranda taşmayı önleyen ikinci emniyet. */
+      .auth-form { display: grid; gap: 14px; width: 100%; max-width: 460px; }
       .auth-field label { display: block; margin-bottom: 6px; color: var(--sub); font-size: 12px; font-weight: 600; }
       .auth-field input, .auth-field select {
         width: 100%; min-height: 44px; padding: 10px 12px; outline: none;
