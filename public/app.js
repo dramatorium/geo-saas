@@ -361,7 +361,15 @@ function authShell(content) {
       <main class="auth-form">
         
         <div class="fcard">
-          <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"></a>
+          <!-- ⚠️⚠️ AÇIK TEMA LOGOSUNU (logo-okami.svg) BASMA, light varyantı kullan:
+               kelime markası koyu renk ve bu kabuk KOŞULSUZ KOYU (.okami-auth
+               notuna bak), o yüzden "Okami" yazısı zemine karışıp kayboluyordu —
+               kurt işareti görünüyor, yazı görünmüyordu. 08-10'da kullanıcı
+               "şifremi unuttum" ekranında bildirdi; giriş ekranı zaten doğrusunu
+               kullanıyordu, ikisi ayrışmıştı.
+               ⚠️ BU YORUMA TERS TIRNAK KOYMA: blok bir şablon dizesinin içinde,
+                  ters tırnak dizeyi kapatıp app.js'i bozuyor (iki kez yaşandı). -->
+          <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30"></a>
           ${content}
         </div>
       </main>
@@ -1151,7 +1159,15 @@ function renderAuth(mode = 'login') {
       <main class="auth-form">
         
         <div class="fcard">
-          <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"></a>
+          <!-- ⚠️⚠️ AÇIK TEMA LOGOSUNU (logo-okami.svg) BASMA, light varyantı kullan:
+               kelime markası koyu renk ve bu kabuk KOŞULSUZ KOYU (.okami-auth
+               notuna bak), o yüzden "Okami" yazısı zemine karışıp kayboluyordu —
+               kurt işareti görünüyor, yazı görünmüyordu. 08-10'da kullanıcı
+               "şifremi unuttum" ekranında bildirdi; giriş ekranı zaten doğrusunu
+               kullanıyordu, ikisi ayrışmıştı.
+               ⚠️ BU YORUMA TERS TIRNAK KOYMA: blok bir şablon dizesinin içinde,
+                  ters tırnak dizeyi kapatıp app.js'i bozuyor (iki kez yaşandı). -->
+          <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30"></a>
           <div class="f-head"><h2>Çalışma alanını oluştur</h2><p>İlk teknik taraman ve AI görünürlük ölçümün için hesabını aç.</p></div>
           <form id="authForm">
             <div class="frow"><label class="fl">Ad Soyad</label><input class="input" name="name" required autocomplete="name" placeholder="Adınız Soyadınız"></div>
