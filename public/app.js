@@ -1965,6 +1965,12 @@ function mountCheckoutForm(html) {
   if (yuva) {
     yuva.hidden = false;
     yuva.appendChild(host);
+    /* ⚠️ GÖMÜLÜ MODDA "Ödemeye geç" ARTIK ANLAMSIZ — gizleniyor. Modal
+       değil gömülü çizildiği için düğme formun ALTINDA duruyordu ve tekrar
+       basmak sayfayı yeniliyor (`iyziInit` sıfırlanamıyor), yani kullanıcı
+       kart bilgilerini girdikten sonra yanlışlıkla basarsa her şeyi kaybediyor.
+       ⚠️ "Şimdilik ücretsiz devam et" KALIYOR: vazgeçen kullanıcının çıkışı o. */
+    document.querySelectorAll('[data-checkout-package]').forEach((b) => { b.hidden = true; });
     /* Form kadraja girsin: fatura alanları uzun, kart formu altta kalıyor. */
     if (yuva.scrollIntoView) yuva.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } else {
