@@ -14,6 +14,11 @@ import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
 import { Button } from "@/components/ui/Button";
 import { Check } from "@/components/ui/Icons";
 import { useHoverLift } from "@/lib/motion";
+/* ⚠️⚠️ PAKET VERİSİ BU DOSYADAN ÇIKARILDI — `lib/paketler.ts` tek kaynak.
+   Sebep: `/odeme/[paket]` sunucu bileşeni ve `"use client"` modülünden
+   import edilen dizi ona gerçek dizi olarak ulaşmıyor (RSC sınırı,
+   `PAKETLER.filter is not a function`). Veriyi buraya geri taşıma. */
+import { PAKETLER, YIL_CARPAN, AY_CARPAN, AY_INDIRIM_AY } from "@/lib/paketler";
 
 /**
  * FİYATLANDIRMA — beş eşit kart + aylık/yıllık anahtarı.
@@ -76,100 +81,14 @@ import { useHoverLift } from "@/lib/motion";
       kırık rakam ucuz duruyor.
    ⚠️ Katalogda (`config/plans.js`) ne yıllık ne de indirim var; ikisi de
       benim koyduğum varsayılan, backend'e taşınırken oraya da geçmeli. */
-const YIL_CARPAN = 9.6;
-const AY_CARPAN = 0.9;
-/* ⚠️ AYLIK İNDİRİM SÜRELİ, YILLIK DEĞİL. 4. aydan itibaren liste fiyatı
-   (₺7.500 / 10.000 / 15.000) işliyor. Yıllık %20 ise dönem boyunca geçerli. */
-const AY_INDIRIM_AY = 3;
+
 
 const TL = (n: number) => "₺" + n.toLocaleString("tr-TR");
 
 /* ⚠️ "TÜM RAKİPLER" HER KADEMEDE — kullanıcı kararı. Bugün kodda
    `competitorsPerSite` 0/5/10 ile kapılı; backend taşınırken o kapı
    kaldırılmalı, yoksa sayfa veremediğimiz bir şey vaat eder. */
-const PAKETLER = [
-  {
-    /* ⚠️ AD "Ücretsiz" İDİ, "Deneme" OLDU (kullanıcı kararı). Kart artık
-       fiyatla (₺0) değil KAPSAMLA adlandırılıyor; "ücretsiz" bilgisi büyük
-       ₺0 rakamında ve CTA'da zaten var, üç yerde tekrar ediyordu.
-       ⚠️ Değiştirirsen ÜÇ YERİ birden değiştir: buradaki `ad`, SEO kartının
-          `devam` metni ("Deneme'deki her şey") ve `SUTUNLAR` başlığı.
-          Tablo başlığı kart adından TÜRETİLMİYOR, elle yazılı. */
-    ad: "Deneme",
-    ayl: 0,
-    ikon: "/img/plan-lego-1.webp",
-    /* ⚠️ Deneme kartının CTA'sı `/register` — o akış GERÇEKTEN çalışıyor (FREE
-       planı katalogda var). Ücretli kademelerinki çalışmıyor, onlar görüşmeye
-       gidiyor; gerekçe dosya başında. */
-    cta: { et: "Ücretsiz dene", href: "/register" },
-    /* ⚠️ TEKLİF SATIRI YALNIZ BU KARTTA (kullanıcı isteği, 08-08). Fiyat notu
-       ile buton arasında duruyor; butonun etiketi kısa kalsın diye cümle
-       butona değil üstüne konuldu ("Ücretsiz AEO ve GEO Raporunuzu bugün alın"
-       41 karakter, dar kartta butonu üç satıra bölüyordu).
-       ⚠️ Alan opsiyonel: diğer kartlarda `undefined`, o yüzden onlarda hiçbir
-          şey render edilmiyor ve buton hizası bozulmuyor (kartlar `flex-col`
-          + butonda `mt-auto` yok ama kart yüksekliği grid'den geliyor;
-          ölçüldü, beş butonun üstü aynı hizada). Yeni bir karta eklersen
-          hizayı YENİDEN ÖLÇ.
-       ⚠️ "AEO ve GEO" ikilisi Odak bölümüyle tutarlı; orada da iki terim
-          birlikte anlatılıyor. Birini kaldırırsan diğerine de bak. */
-    teklif: "Ücretsiz AEO ve GEO Raporunuzu bugün alın",
-    devam: null,
-    ozet: ["6 AI motorunda ölçüm", "Görünürlük skoru", "Tüm rakipler", "Tek seferlik tarama"],
-    yok: "Yapısal sinyal deploy yok",
-  },
-  {
-    ad: "SEO Danışmanlığı",
-    ayl: 10000,
-    ikon: "/img/plan-lego-2.webp",
-    cta: { et: "Hemen başla", href: "#iletisim" },
-    devam: "Deneme'deki her şey",
-    ozet: ["Genel SEO çalışması", "Haftalık otomatik tarama", "Tüm rakipler"],
-    /* ⚠️ DEPLOY YOK — kullanıcı açıkça belirtti. Bu kademe insan işi; yapısal
-       sinyal deploy'u (injector) GEO tarafı ve üst kademelerde.
-       ⚠️ NE OLMADIĞINI DA YAZ: yazmazsak ₺2.500'luk farkın nedeni anlaşılmıyor. */
-    yok: "Yapısal sinyal deploy yok",
-  },
-  {
-    ad: "Yapay Zeka Danışmanlığı",
-    ayl: 15000,
-    ikon: "/img/plan-lego-3.webp",
-    cta: { et: "Hemen başla", href: "#iletisim" },
-    devam: "SEO Danışmanlığı'ndaki her şey",
-    populer: true,
-    ozet: [
-      "Yapısal sinyal deploy (schema · llms.txt)",
-      "Öncesi ve sonrası",
-      "AI motorlarında alıntılanma",
-    ],
-    yok: null,
-  },
-  {
-    /* ⚠️ "Yapay Zeka Danışmanlığı Pro" İDİ. "Pro" bu kademenin ne kattığını
-       söylemiyordu (geniş içerik kapsamı + günlük tarama + öncelikli destek)
-       ve dört kelime kartta iki satıra sarıyordu. "Kurumsal" üçünü birden
-       ima ediyor.
-       ⚠️ 5. KADEMEDEN AYRIMI KORU: Kurumsal = kendi markası için yaptıran
-          şirket, Ajans Ortaklığı = müşterisine satan ajans (çok kiracılı
-          panel + white-label onda). İkisini "kurumsal" diye birleştirme. */
-    ad: "Kurumsal Danışmanlık",
-    ayl: 20000,
-    ikon: "/img/plan-lego-4.webp",
-    cta: { et: "Hemen başla", href: "#iletisim" },
-    devam: "Yapay Zeka Danışmanlığı'ndaki her şey",
-    ozet: ["Daha geniş içerik kapsamı", "Günlük tarama", "Öncelikli destek"],
-    yok: null,
-  },
-  {
-    ad: "Ajans Ortaklığı",
-    ayl: null,
-    ikon: "/img/plan-lego-5.webp",
-    cta: { et: "Teklif al", href: "#iletisim" },
-    devam: "Kurumsal Danışmanlık'taki her şey",
-    ozet: ["Çok kiracılı panel", "Ekip & roller", "White-label rapor", "Müşteri sayısına göre kapsam"],
-    yok: null,
-  },
-];
+
 
 /* ——— DETAYLI KARŞILAŞTIRMA ———
    ⚠️ SATIRLAR KARTLARLA BİREBİR OLMAK ZORUNDA. Otomatik türetmeyi denedim ve

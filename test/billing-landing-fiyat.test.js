@@ -23,7 +23,11 @@ import { BILLING_PACKAGES } from '../config/plans.js';
  *    ayrıştırma başarısız olursa test AÇIKÇA hata veriyor, sessizce geçmiyor.
  */
 
-const TSX = 'landing/src/components/sections/Pricing.tsx';
+/* ⚠️ 08-10'da TAŞINDI: paket verisi `Pricing.tsx`ten `lib/paketler.ts`e
+   çıkarıldı çünkü `/odeme/[paket]` sunucu bileşeni `"use client"` modülünden
+   diziyi okuyamıyor (RSC sınırı). Test de yeni kaynağı okumalı — eski yolda
+   kalsaydı dosya değişmediği için SESSİZCE geçmeye devam ederdi. */
+const TSX = 'landing/src/lib/paketler.ts';
 
 /** `PAKETLER` dizisinden { ad, ayl } çiftlerini çıkarır. */
 function landingPaketleri() {
