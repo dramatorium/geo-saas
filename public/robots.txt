@@ -40,10 +40,6 @@ Disallow: /tenant/
 Disallow: /r/
 Disallow: /badge/
 Disallow: /downloads/
-Disallow: /prototype-panel-demo.html
-Disallow: /hero-font-deneme.html
-Disallow: /_hero-vercel.html
-Disallow: /_video-secim.html
 
 # Yapay zekâ tarayıcıları — aynı kurallar geçerli.
 User-agent: OAI-SearchBot
@@ -100,9 +96,5 @@ Disallow: /tenant/
 Disallow: /r/
 Disallow: /badge/
 Disallow: /downloads/
-Disallow: /prototype-panel-demo.html
-Disallow: /hero-font-deneme.html
-Disallow: /_hero-vercel.html
-Disallow: /_video-secim.html
 
 Sitemap: https://www.okamihub.com/sitemap.xml
