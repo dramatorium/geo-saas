@@ -133,11 +133,24 @@ export function Hero() {
     ? { hidden: { opacity: 1, y: 0 }, show: { opacity: 1, y: 0 } }
     : { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: spring } };
 
+  /* ⚠️⚠️ Bölümdeki `overflow-x-clip` SÜS DEĞİL, ÖLÇÜLMÜŞ TAŞMANIN KARŞILIĞI:
+     aşağıdaki "atmosfer" parıltısı `-inset-x-12` ile kabından 48px taşıyor ve
+     kabın `overflow`u `visible` olduğu için sayfaya kaçıyordu. 375px'te
+     ölçüldü — sayfa GERÇEKTEN 24px yana kayıyordu (`scrollTo(200)` →
+     `scrollX:24`; fare sürüklemesiyle de aynı), yani telefonda o klasik "sayfa
+     sağa sola oynuyor" hissi.
+     ⚠️ `html{overflow-x:clip}` BUNU ENGELLEMİYOR (ölçüldü: kök `overflow-x`
+        hesaplanan değeri `clip` OLMASINA rağmen sayfa kayıyor). Taşmayı
+        kaynağında kesmek gerekiyor.
+     ⚠️ Kırpma BÖLÜM seviyesinde, parıltının kabında DEĞİL: bölüm tam genişlikte
+        olduğu için parıltı ekran kenarına kadar taşmaya devam ediyor, yalnız
+        ekranın DIŞINA çıkamıyor. Parıltının kabına koyarsan bleed tamamen
+        gider. */
   return (
     <section
       id="hero"
       data-bolum="hero"
-      className="relative wrap pt-16 pb-12 md:pt-28 md:pb-20"
+      className="relative wrap pt-16 pb-12 md:pt-28 md:pb-20 overflow-x-clip"
     >
       {/* ——— ATMOSFER ———
           ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje
