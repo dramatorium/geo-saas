@@ -203,15 +203,21 @@ function Metin({
          ⚠️ 08-11: kullanıcı "bu yazıyı küçült" dedi, İKİNCİ kademe indirildi:
             `clamp(1.02rem,1.8vw,1.58rem)` → `clamp(0.95rem,1.6vw,1.4rem)`.
             Ölçüm — 1440px'te 25,3px → 22,4px (%11), 390px'te 16,3px → 15,2px (%7).
-            Mobilde daha az düştü çünkü orada `vw` değil ALT SINIR bağlıyor;
-            alt sınırı 0,95rem'in altına çekme, bu bir anlatı bölümü ve 15px
-            zaten gövde metninin altında.
+         ⚠️⚠️ 08-11 (2): kullanıcı "daha da küçült" dedi, ÜÇÜNCÜ kademe:
+            `clamp(0.9rem,1.42vw,1.25rem)`. Ölçüm — 1440px'te 22,4px → 20,0px,
+            375px'te 15,2px → 14,4px. Başlangıçtan bu yana masaüstünde toplam
+            28,7px → 20,0px (%30 düşüş).
+            ⚠️ ALT SINIR 0,9rem = 14,4px VE DAHA AŞAĞI İNME. Burası dekoratif
+               değil OKUNAN bir anlatı bölümü; 14px altı mobilde gövde
+               metninin belirgin altına düşer. Kullanıcı yine "küçült" derse
+               doğru hamle punto değil: ya satır sayısını azalt (metnin
+               tekrar eden orta bölümü) ya da kap yüksekliğini kısalt.
          ⚠️⚠️ PUNTOYU KÜÇÜLTMEK TEK BAŞINA BÖLÜMÜ HIZLANDIRMAZ. Metnin yolu
             ÖLÇÜLEN metin yüksekliğinden hesaplanıyor ama kabın yüksekliği
             (`h-[...svh]`) sabit; yani yazı küçülünce aynı kaydırma boyunca
             daha yavaş akar. Hız için kap yüksekliği de kısaltıldı — ikisi
             birlikte değişmeli, birini oynatırsan diğerine bak. */
-      className="font-display text-[clamp(0.95rem,1.6vw,1.4rem)] leading-[1.5] font-semibold tracking-[-0.015em]"
+      className="font-display text-[clamp(0.9rem,1.42vw,1.25rem)] leading-[1.5] font-semibold tracking-[-0.015em]"
     >
       <div ref={satirlarRef}>
         {CUMLELER.map((satir, i) => (
@@ -449,12 +455,19 @@ export function Odak() {
             sahnenin son yarım ekranlık duruşu kayboluyor ("bitmeden gitti"
             hissi). 600svh altına inmeden önce o notu oku.
          ⚠️ 08-11: punto ikinci kez küçülünce (bkz. yukarıdaki not) kap da
-            birlikte indirildi — 620/700 → 600/640svh. Punto masaüstünde %11
-            düştüğü için metnin toplam yüksekliği de o kadar kısaldı; kap sabit
-            bırakılsaydı aynı kaydırmada daha az metin akacak, bölüm YAVAŞLAMIŞ
-            hissedilecekti. Mobil yalnız 620→600 çünkü orada punto %7 düştü ve
-            600 bu notun bahsettiği alt sınır. */
-      className="relative z-20 h-[600svh] lg:-mt-[100svh] lg:h-[640svh]"
+            birlikte indirildi — 620/700 → 600/640svh.
+         ⚠️⚠️ 08-11 (2): üçüncü punto kademesiyle birlikte kap 600/640 → TEK
+            DEĞER 570svh oldu. Tesadüf değil, orantı: mobilde punto %5 düştü
+            (600 × 0,95 ≈ 570), masaüstünde %11 düştü (640 × 0,89 ≈ 570); iki
+            breakpoint aynı sayıda buluştu, o yüzden `lg:` kademesi kaldırıldı.
+            Punto masaüstünde daha çok düştüğü için kap da orada daha çok indi.
+         ⚠️ 600svh ALT SINIRI AŞILDI, HESAPLA DOĞRULANDI: bu notun uyardığı
+            şey `bitis = Math.max(0.5, (pist - vh*0.5) / pist)` ifadesinin
+            0,5 tabanına dayanması. 570svh'de pist masaüstünde 4230px
+            (vh 900), mobilde 3816px (vh 812) ve iki durumda da bitis = 0,894;
+            tabana uzak, sahnenin son yarım ekranlık duruşu duruyor. Daha
+            aşağı inersen bu çarpımı YENİDEN hesapla, gözle karar verme. */
+      className="relative z-20 h-[570svh] lg:-mt-[100svh]"
       id="fark"
       aria-label="Arama ile AI cevabı arasındaki fark"
       data-bolum="fark"
