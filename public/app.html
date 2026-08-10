@@ -1643,6 +1643,56 @@
         .okami-onb .odeme-grid{ grid-template-columns:minmax(0,1fr); gap:18px; }
         .okami-onb .odeme-ozet{ position:static; order:-1; }
       }
+      /* ——— İYZİCO FORMUNU KOYU TEMAYA ÇEK (08-10, kullanıcı kararı) ———
+         Form IFRAME DEĞİL — bizim DOM'umuzda çiziliyor (ölçüldü: input#ccname →
+         .iyz-wrapper → #checkoutform-box zinciri bu sayfada), o yüzden CSS'imiz
+         geçiyor. Ama bu iyzico'nun desteklediği bir arayüz değil; aşağıdaki
+         kurallar bilerek SAVUNMACI yazıldı.
+
+         ⚠️⚠️ HASH'Lİ SINIFA KURAL YAZMA. Form içindeki 105 öğenin sınıflarının
+            yaklaşık yarısı `css-tuqoc2-Button-Button` gibi derleyici üretimi
+            hash — iyzico sürüm geçtiğinde DEĞİŞİR. Aşağıdaki her seçici
+            iyzico'nun bıraktığı KARARLI tutamaklara bağlı (ölçülerek çıkarıldı):
+              #checkoutform-box · .iyz-wrapper · .iyz-screens · .iyz-input-holder
+              #iyz-tablist · #iyz-tab-credit-card · #iyz-credit-cards-holder
+              #ucs-permission-box · #ccname #ccnumber #ccexp #cccvc
+
+         ⚠️⚠️ ASIL GÜVENLİK MEKANİZMASI ŞU İKİLİ: kök koyu + torunlarda
+            "zemin şeffaf, renk MİRAS". Böylece iyzico yarın yeni bir kutu
+            eklerse o kutu da şeffaf zemin + açık yazı alır, yani KOYU ÜSTÜNE
+            KOYU YAZI çıkmaz. Tek tek renk atasaydım görmediğim ekranlar
+            (3DS, taksit listesi, hata şeritleri) okunmaz hâle gelirdi.
+         ⚠️ Bu yüzden `background-color:transparent` kuralını daraltma —
+            koruma tam olarak onun genişliğinden geliyor.
+
+         ⚠️ `<button>` ve `<a>` KAPSAM DIŞI: mavi "TL ÖDE" düğmesi gerçek bir
+            <button> (ölçüldü) ve iyzico'nun birincil eylemi — zeminini
+            şeffaflaştırırsan düğme kaybolur. Bağlantıların rengi ayrıca
+            veriliyor: iyzico'nun mavisi (#0f5abf) bu koyu zeminde AA altında.
+
+         ⚠️ `overflow:hidden` EKLEME (köşeleri yuvarlamak için bile): taksit ve
+            açılır listeleri kırpabilir. `border-radius` tek başına yeterli —
+            torunların zemini zaten şeffaf, köşeden taşan beyaz kalmıyor.
+
+         ⚠️ Sandbox şeridi bilerek kapsamda: zemini şeffaflaşıp yazısı açık
+            oluyor, okunur kalıyor. Canlıya geçince şerit zaten kaybolur. */
+      .okami-onb #iyzipay-checkout-form{ background:var(--card) !important; color:var(--ink) !important;
+        border:1px solid var(--hair); border-radius:14px; }
+      .okami-onb #iyzipay-checkout-form :where(div,section,form,ul,ol,li,p,span,label,h1,h2,h3,h4,td,th,small,strong,b){
+        background-color:transparent !important; color:inherit !important; border-color:var(--hair) !important; }
+      .okami-onb #iyzipay-checkout-form :where(.iyz-wrapper,.iyz-screens,#checkoutform-box){ background:transparent !important; }
+      .okami-onb #iyzipay-checkout-form .iyz-input-holder{ background:var(--inset) !important; border-color:var(--rule) !important; }
+      .okami-onb #iyzipay-checkout-form :where(#ccname,#ccnumber,#ccexp,#cccvc,input){
+        background:transparent !important; color:var(--ink) !important; }
+      .okami-onb #iyzipay-checkout-form :where(#ccname,#ccnumber,#ccexp,#cccvc,input)::placeholder{ color:var(--faint) !important; }
+      /* Aktif sekme: şeffaflaşınca seçili durumu kayboluyor, geri veriliyor. */
+      .okami-onb #iyzipay-checkout-form #iyz-tab-credit-card{ background:var(--inset) !important; border-color:var(--rule) !important; }
+      .okami-onb #iyzipay-checkout-form #ucs-permission-box{ background:var(--inset) !important; border-radius:10px; }
+      .okami-onb #iyzipay-checkout-form a{ color:var(--accent) !important; }
+      /* Banka logoları beyaz zemin için çizilmiş gri PNG'ler — koyuda sönük
+         kalıyorlar; ters çevirmek yerine hafifçe açılıyor (ters çevirme
+         renkli logoları bozuyor). */
+      .okami-onb #iyzipay-checkout-form img{ opacity:.75; }
       .okami-onb .done{ text-align:center; padding:10px 0; }
       .okami-onb .done .bigscore{ font-size:54px; font-weight:700; letter-spacing:-.03em; color:var(--accent); line-height:1; margin:10px 0; }
       .okami-onb .badge{ display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; border-radius:999px; padding:4px 11px; }
