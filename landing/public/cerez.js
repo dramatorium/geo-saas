@@ -218,7 +218,25 @@
     '.okc-sw input:checked+span{background:#bf4d24}' +
     '.okc-sw input:checked+span::after{transform:translateX(18px)}' +
     '.okc-sw input:focus-visible+span{outline:2px solid #e8794a;outline-offset:2px}' +
-    '@media (max-width:520px){.okc-btn{flex:1 1 100%}}' +
+    /* ⚠️⚠️ 08-11: MOBİLDE ŞERİT HERO'NUN DÖNÜŞÜM BUTONUNU ÖRTÜYORDU.
+       Eski kural `.okc-btn{flex:1 1 100%}` idi, yani üç buton ALT ALTA
+       diziliyordu. ÖLÇÜLDÜ (375x812): şerit 368px = ekranın %45'i; hero'daki
+       "Ücretsiz tara" butonu 487-535px aralığında, şeridin üst kenarı 428px →
+       buton TAMAMEN şeridin altında kalıyordu. Google kılavuzu md. 9 (araya
+       giren diyalog içeriğe erişimi zorlaştırmasın) ve sayfadaki tek dönüşüm
+       yolu bu.
+       ⚠️ ÜÇ BUTON EŞİT KALDI — yukarıdaki Kurul notu geçerli: aynı zemin,
+          çerçeve, punto, dolgu. Değişen YALNIZ düzen (yan yana) ve ölçü.
+          `flex:1 1 0` üçünü EŞİT genişliğe böler; birini öne çıkarmaz.
+       ⚠️ AYDINLATMA METNİ KISALTILMADI, yalnız punto 14→13px ve satır
+          yüksekliği düşürüldü. Metnin kendisine dokunma (KVKK).
+       ⚠️ Kazanç dökümü: butonlar 153→52px, `.okc` dolgusu 20→16px, metin
+          130→113px. Toplam ~126px → şerit ~242px ve buton görünür kalıyor. */
+    '@media (max-width:520px){' +
+    '.okc{padding:16px}' +
+    '.okc p{font-size:13px;line-height:1.5}' +
+    '.okc-btn{flex:1 1 0;font-size:13px;padding:9px 6px;line-height:1.3}' +
+    '}' +
     '@media (prefers-reduced-motion:reduce){.okc-btn,.okc-sw span,.okc-sw span::after{transition:none}}';
 
   function bicimiEkle() {
