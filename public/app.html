@@ -1390,7 +1390,17 @@
            denenip elendi (eski notlar korundu). */
         position:fixed; inset:0; overflow:auto; z-index:40;
         display:flex; flex-direction:column; align-items:center; justify-content:center;
-        padding:32px 20px;
+        /* ⚠️⚠️ ALT DOLGUDAKİ `--okc-yer` SÜS DEĞİL: çerez şeridi `position:fixed`
+           ve mobilde 372px yüksekliğinde; bu kap da `inset:0` ile ekranı kaplayıp
+           kartı ORTALADIĞI için giriş düğmesi tam şeridin altında kalıyordu.
+           390x844'te ölçüldü: `elementFromPoint` düğme yerine şeridin metnini
+           döndürüyor VE sayfanın kaydırma payı 0px — yani kullanıcı şeridi
+           kapatmadan GİRİŞ YAPAMIYORDU, kaydırma kaçışı da yoktu.
+           ⚠️ GÖVDEYE DOLGU VERMEK BU EKRANI KURTARMAZ (denendi, ölçüldü):
+              `position:fixed` kap gövdenin dolgusunu görmez. Değişkeni
+              `cerez.js` `alaniAyir()` yayıyor, şerit kapanınca siliniyor →
+              `0px` yedeğine düşer. */
+        padding:32px 20px calc(32px + var(--okc-yer, 0px));
         font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
         color:var(--ink); background:var(--page); font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums;
       }

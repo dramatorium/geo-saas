@@ -256,14 +256,23 @@
      ⚠️ `padding-bottom` GÖVDEYE, satır-içi: kaldırması kolay olsun ve hiçbir
         stil dosyasıyla yarışmasın. Bant kapanınca geri alınıyor — kalıcı
         boşluk bırakmıyor. */
+  /* ⚠️⚠️ GÖVDE DOLGUSU TEK BAŞINA YETMİYOR — ölçülerek öğrenildi. Auth ekranı
+     (`.okami-auth`) `position:fixed; inset:0` ile ekranı kaplayıp kartı KENDİ
+     içinde ortalıyor; gövdenin dolgusu onu hiç ilgilendirmiyor. İlk denemede
+     gövdeye 397px dolgu verildi ve `/login` 390x844'te HÂLÂ engelliydi
+     (kaydırma payı yine 0px). Bu yüzden yükseklik ayrıca `--okc-yer` olarak
+     yayılıyor ve ortalayan kap kendi alt dolgusunda kullanıyor (app.html).
+     ⚠️ Gövde dolgusu da KALIYOR: uzun/akan sayfalar için doğru olan o. */
   function alaniAyir() {
     if (!bant) return;
     var y = Math.ceil(bant.getBoundingClientRect().height) + 24; /* 16px alt boşluk + 8px nefes */
     document.body.style.setProperty('padding-bottom', y + 'px');
+    document.documentElement.style.setProperty('--okc-yer', y + 'px');
   }
 
   function alaniBirak() {
     document.body.style.removeProperty('padding-bottom');
+    document.documentElement.style.removeProperty('--okc-yer');
   }
 
   function bandiKapat() {
