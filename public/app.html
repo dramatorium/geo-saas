@@ -1606,6 +1606,43 @@
       .okami-onb .sumrow{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--hair); font-size:13.5px; }
       .okami-onb .sumrow:last-of-type{ border-bottom:0; }
       .okami-onb .sumrow .k{ color:var(--sub); } .okami-onb .sumrow .v{ font-weight:600; color:var(--ink); text-align:right; min-width:0; }
+      /* ——— ÖDEME ADIMI — İKİ SÜTUN (08-10, kullanıcı kararı) ———
+         Solda fatura alanları + iyzico'nun GÖMÜLÜ kart formu, sağda sipariş özeti.
+         ⚠️⚠️ GENİŞLEME YALNIZ BU ADIMDA (`.is-odeme`): `.okami-onb` 760px ve iki
+            sütun + kart formu oraya sığmıyor; ama diğer adımları da genişletirsen
+            tek alanlı formlar 1040px'in ortasında yüzer gibi duruyor. Sınıfı
+            `renderOnboardingWizard()` takıp çıkarıyor.
+         ⚠️⚠️ SAĞ SÜTUN `position:sticky`: fatura alanları + iyzico formu uzun,
+            özet kaydırıldığında ekrandan çıkıyordu; tutar hep görünsün.
+         ⚠️ `.odeme-yuva` ZEMİNSİZ: iyzico formu KENDİ beyaz yüzeyini getiriyor.
+            Altına ikinci bir kart koyarsan çift çerçeve oluyor. Zemin koyu
+            kalıyor (kullanıcı seçimi) — beyaz blok bilinçli.
+         ⚠️ 900px altında tek sütuna iniyor ve özet ÖNE geçiyor (`order:-1`):
+            telefonda önce ne ödeyeceğini görmeli, form sonra. */
+      .okami-onb.is-odeme{ max-width:1040px; }
+      .okami-onb .odeme-grid{ display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:24px; align-items:start; }
+      .okami-onb .odeme-yuva{ margin-top:18px; }
+      .okami-onb .odeme-yuva[hidden]{ display:none; }
+      .okami-onb .odeme-ozet{ position:sticky; top:20px; background:var(--inset); border:1px solid var(--hair);
+        border-radius:14px; padding:18px 18px 16px; }
+      .okami-onb .odeme-ozet h4{ margin:0 0 14px; font-size:12px; font-weight:600; letter-spacing:.04em;
+        text-transform:uppercase; color:var(--faint); }
+      .okami-onb .oz-paket{ display:flex; flex-direction:column; gap:2px; padding-bottom:14px; border-bottom:1px solid var(--hair); }
+      .okami-onb .oz-ad{ font-size:15px; font-weight:600; color:var(--ink); }
+      .okami-onb .oz-alt{ font-size:12.5px; color:var(--faint); }
+      .okami-onb .oz-satir{ display:flex; align-items:center; justify-content:space-between; gap:12px;
+        padding:9px 0; font-size:13.5px; color:var(--sub); }
+      .okami-onb .oz-ustu-cizili{ color:var(--faint); text-decoration:line-through; }
+      .okami-onb .oz-indirim{ color:var(--pos); font-weight:600; }
+      .okami-onb .oz-toplam{ display:flex; align-items:baseline; justify-content:space-between; gap:12px;
+        margin-top:6px; padding-top:14px; border-top:1px solid var(--hair); font-size:14px; color:var(--ink); }
+      .okami-onb .oz-toplam strong{ font-size:22px; font-weight:700; letter-spacing:-.02em; }
+      .okami-onb .oz-not{ margin:12px 0 0; font-size:12px; line-height:1.6; color:var(--faint); }
+      .okami-onb .oz-not a{ color:var(--accent); text-decoration:underline; }
+      @media(max-width:900px){
+        .okami-onb .odeme-grid{ grid-template-columns:minmax(0,1fr); gap:18px; }
+        .okami-onb .odeme-ozet{ position:static; order:-1; }
+      }
       .okami-onb .done{ text-align:center; padding:10px 0; }
       .okami-onb .done .bigscore{ font-size:54px; font-weight:700; letter-spacing:-.03em; color:var(--accent); line-height:1; margin:10px 0; }
       .okami-onb .badge{ display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; border-radius:999px; padding:4px 11px; }

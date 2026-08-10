@@ -662,26 +662,51 @@ function wizardStepContent() {
         `/dashboard`a gidip ücretsiz kademede devam edebilir. */
   if (onboardingWizard.odemeBekliyor) {
     const p = (billingPaketleri || []).find((x) => x.id === onboardingWizard.paket);
+    /* ⚠️⚠️ İKİ SÜTUN — kullanıcı kararı (08-10, Dermalogica checkout'u referans
+       gösterdi). SOL: fatura alanları + iyzico'nun GÖMÜLÜ kart formu. SAĞ:
+       sipariş özeti. Neyin bizde neyin iyzico'da olduğu `mountCheckoutForm`
+       notunda yazılı — özetle sayfa bizim, kart formunun içi onların.
+       ⚠️ Zemin KOYU kalıyor (kullanıcı seçti): iyzico'nun formu beyaz olduğu
+          için sayfanın ortasında beyaz bir blok duruyor, bu bilinçli. */
     return `<div class="whead">
         <h3>Aboneliğini başlat</h3>
         <p>Hesabın hazır. Paketi başlatınca kurulum adımlarına geçiyoruz.</p>
       </div>
-      ${p ? `<div class="sumrow"><span class="k">${esc(p.name)}</span><span class="v">${
-        p.indirimliTRY
-          ? `${tryPrice(p.indirimliTRY)}/ay · ilk ${p.indirimAySayisi} ay <span style="opacity:.6;text-decoration:line-through">${tryPrice(p.priceTRY)}</span>`
-          : `${tryPrice(p.priceTRY)}/ay`
-      }</span></div>` : `<div class="sumrow"><span class="k">Paket</span><span class="v">${esc(onboardingWizard.paket)}</span></div>`}
-      <form id="billingProfileForm" style="margin-top:16px">
-        ${faturaAlanlariSihirbaz()}
-      </form>
-      <div class="wnav">
-        <button type="button" id="odemeAtla" class="btn btn-ghost">Şimdilik ücretsiz devam et</button>
-        <button type="button" data-checkout-package="${esc(onboardingWizard.paket)}" class="btn btn-ink">Ödemeye geç</button>
-      </div>
-      <p style="margin-top:12px;font-size:12px;color:var(--sub)">
-        Kart bilgilerin bize ulaşmaz; tahsilat iyzico üzerinden yapılır.
-        <a href="/iade" style="text-decoration:underline">İptal ve iade koşulları</a>
-      </p>`;
+      <div class="odeme-grid">
+        <div class="odeme-sol">
+          <form id="billingProfileForm">
+            ${faturaAlanlariSihirbaz()}
+          </form>
+          <!-- ⚠️ iyzico formu BURAYA gömülüyor; yuva boşken hiç görünmüyor. -->
+          <div id="iyzicoYuva" class="odeme-yuva" hidden></div>
+          <div class="wnav">
+            <button type="button" id="odemeAtla" class="btn btn-ghost">Şimdilik ücretsiz devam et</button>
+            <button type="button" data-checkout-package="${esc(onboardingWizard.paket)}" class="btn btn-ink">Ödemeye geç</button>
+          </div>
+        </div>
+        <aside class="odeme-ozet">
+          <h4>Sipariş özeti</h4>
+          ${p ? `
+            <div class="oz-paket">
+              <span class="oz-ad">${esc(p.name)}</span>
+              <span class="oz-alt">Aylık abonelik</span>
+            </div>
+            ${p.indirimliTRY ? `
+              <div class="oz-satir"><span>Liste fiyatı</span><span class="oz-ustu-cizili">${tryPrice(p.priceTRY)}</span></div>
+              <div class="oz-satir"><span>İlk ${p.indirimAySayisi} ay indirimi</span><span class="oz-indirim">−${tryPrice(p.priceTRY - p.indirimliTRY)}</span></div>
+              <div class="oz-toplam"><span>Bugün ödenecek</span><strong>${tryPrice(p.indirimliTRY)}</strong></div>
+              <p class="oz-not">${p.indirimAySayisi} ay boyunca ${tryPrice(p.indirimliTRY)}/ay, sonra ${tryPrice(p.priceTRY)}/ay.</p>
+            ` : `
+              <div class="oz-toplam"><span>Bugün ödenecek</span><strong>${tryPrice(p.priceTRY)}</strong></div>
+              <p class="oz-not">Her ay ${tryPrice(p.priceTRY)} tahsil edilir.</p>
+            `}
+          ` : `<div class="oz-paket"><span class="oz-ad">${esc(onboardingWizard.paket)}</span></div>`}
+          <p class="oz-not">
+            Kart bilgilerin bize ulaşmaz; tahsilat iyzico üzerinden yapılır.
+            <a href="/iade">İptal ve iade koşulları</a>
+          </p>
+        </aside>
+      </div>`;
   }
   if (onboardingWizard.step === 1) {
     return `<div class="whead"><h3>Hoş geldiniz</h3><p>Başlamak için web sitenizin adresini girin; profilinizi sizin için çıkaralım.</p></div>
@@ -772,6 +797,11 @@ function renderOnboardingWizard() {
   const el = $('#onboardingWizard');
   if (!el) return;
   el.innerHTML = `${wizardProgress()}<div class="onb-card"><div class="ostep">${wizardStepContent()}</div></div>`;
+  /* ⚠️ Kabuk YALNIZ ödeme adımında genişliyor: `.okami-onb` 760px, iki sütun +
+     iyzico formu için dar. Diğer adımlar dar kalmalı — tek alanlı formlar 1040px
+     içinde ortada yüzer gibi duruyor. Sınıf burada, `wizardStepContent()` içinde
+     değil: o yalnız kabın İÇİNİ döndürüyor, kabuğa erişemiyor. */
+  document.querySelector('.okami-onb')?.classList.toggle('is-odeme', Boolean(onboardingWizard.odemeBekliyor));
   wireOnboardingWizard();
 }
 
@@ -1919,13 +1949,27 @@ function mountCheckoutForm(html) {
     window.location.reload();
     return;
   }
+  /* ⚠️⚠️ `responsive` vs `popup` — TEK FARK BU SINIF, ve düzeni o belirliyor:
+       responsive → form kabın DURDUĞU yere gömülü çizilir (sihirbazın sol sütunu)
+       popup      → iyzico kendi kaplayan modalını açar, `document.body` seviyesine
+     Sihirbazda gömülü istiyoruz (08-10 kullanıcı kararı: Dermalogica-tipi iki
+     sütun). Yuva yoksa — panelin faturalandırma ekranı gibi — eski davranışa,
+     yani modala düşüyoruz; orada iki sütunlu bir sayfa yok. */
+  const yuva = document.getElementById('iyzicoYuva');
   const host = document.createElement('div');
   host.id = 'iyzicoCheckoutHost';
   const kap = document.createElement('div');
   kap.id = 'iyzipay-checkout-form';
-  kap.className = 'popup';
+  kap.className = yuva ? 'responsive' : 'popup';
   host.appendChild(kap);
-  document.body.appendChild(host);
+  if (yuva) {
+    yuva.hidden = false;
+    yuva.appendChild(host);
+    /* Form kadraja girsin: fatura alanları uzun, kart formu altta kalıyor. */
+    if (yuva.scrollIntoView) yuva.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } else {
+    document.body.appendChild(host);
+  }
 
   const gecici = document.createElement('div');
   gecici.innerHTML = html;
