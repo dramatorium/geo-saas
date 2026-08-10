@@ -82,7 +82,10 @@ export const securityHeaders = helmet({
         'https://www.googleadservices.com',
       ],
       'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-      'font-src': ["'self'", 'https://fonts.gstatic.com'],
+      /* ⚠️ `cdn.iyzipay.com`: checkout formu fontlarını (Inter) oradan çekiyor.
+         Bloklanınca ödeme ÇALIŞIR ama yedek fontla çizilir — canlıda üç ihlal
+         ölçüldü. Font kaynağı kod çalıştırmaz; dar ve düşük riskli izin. */
+      'font-src': ["'self'", 'https://fonts.gstatic.com', 'https://cdn.iyzipay.com'],
       'base-uri': ["'self'"],
       'object-src': ["'none'"],
       'frame-ancestors': ["'self'"],

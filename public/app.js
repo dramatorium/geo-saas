@@ -2049,12 +2049,20 @@ async function startCheckout(packageId, btn) {
       window.location.href = result.checkoutUrl;
       return;
     }
+    /* ⚠️ BAŞARIDA DA DÜĞMEYİ GERİ AÇ — eskiden burada `return` vardı ve düğme
+       "Checkout açılıyor…" halinde DEVRE DIŞI kalıyordu. iyzico modalı kendi (×)
+       düğmesiyle kapanabiliyor; kapandığında geriye tıklanamaz bir düğme kalıyor,
+       kullanıcı ödemeyi ne sürdürebiliyor ne yeniden başlatabiliyordu. Modal
+       zaten üstte duruyor, düğmeyi geri açmanın görsel maliyeti yok; ikinci
+       tıklama `mountCheckoutForm` içinde sayfayı yenileyip temiz token alıyor.
+       ⚠️ Hata toast'ı `else`e taşındı: `return` kaldırılıp düz bırakılırsa
+          BAŞARILI bindirmeden sonra da "checkout adresi dönmedi" basılıyor. */
     if (result.checkoutFormContent) {
       mountCheckoutForm(result.checkoutFormContent);
       toast('Checkout formu açıldı.', 'ok');
-      return;
+    } else {
+      toast('Ödeme sağlayıcısı checkout adresi döndürmedi.', 'error');
     }
-    toast('Ödeme sağlayıcısı checkout adresi döndürmedi.', 'error');
   } catch (err) {
     toast(err.message, 'error');
   }
