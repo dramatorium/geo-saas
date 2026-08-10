@@ -1614,6 +1614,17 @@ async function renderAcceptInvite() {
 // ───────────────────────── Görünüm: Billing ─────────────────────────
 const PLAN_ORDER = { FREE: 0, PRO: 1, AGENCY: 2 };
 
+/* ——— KADEME ADLARININ TÜRKÇE KARŞILIĞI ———
+   ⚠️⚠️ PRISMA ENUM'U DEĞİŞMEDİ VE DEĞİŞMEMELİ. `Plan` enum'u (FREE/PRO/
+      AGENCY) veritabanında, middleware'de ve API sözleşmesinde kullanılıyor;
+      yeniden adlandırmak migration + tüm çağrı yerlerinin değişmesi demek ve
+      hiçbir kullanıcı faydası yok. Değişen YALNIZ ekranda görünen etiket.
+   ⚠️ "Deneme" adı landing'deki ücretsiz kartla birebir aynı — iki yüzeyde
+      farklı ad kullanmak müşteride "hangisi bu?" sorusu doğuruyor.
+   ⚠️ Ekrana `plan` değişkenini DOĞRUDAN basma; hep `planAdi()` üzerinden geç. */
+const PLAN_ADI = { FREE: 'Deneme', PRO: 'Profesyonel', AGENCY: 'Ajans' };
+const planAdi = (plan) => PLAN_ADI[plan] || plan || '—';
+
 function tryPrice(value, currency = 'TRY') {
   const amount = Number(value || 0);
   try {
@@ -1650,13 +1661,18 @@ function billingPackageCard(pkg, { currentPlan, subscription = null }) {
   const targetPlan = pkg.plan || null;
   const unavailable = pkg.available === false;
   const subscriptionLocked = targetPlan && ['ACTIVE', 'PENDING', 'UNPAID'].includes(subscription?.status);
-  const alreadyCovered = unavailable || (targetPlan && (subscriptionLocked || (PLAN_ORDER[currentPlan] || 0) >= (PLAN_ORDER[targetPlan] || 0)));
+  /* ⚠️⚠️ "MEVCUT PLAN" KARARI PAKETE BAKAR, KADEMEYE DEĞİL. Üç paketin de
+     kademesi PRO; kademeye bakan sürüm, PRO abonesine ÜÇÜNÜ birden "mevcut
+     plan" diye gösteriyordu ve müşteri üst pakete geçemiyordu.
+     `BillingSubscription.packageId` hangi paketin alındığını zaten saklıyor. */
+  const buPaket = subscription?.packageId === pkg.id;
+  const alreadyCovered = unavailable || buPaket;
   const buttonText = targetPlan
     ? (unavailable
         ? 'Abonelik yapılandırılıyor'
         : subscriptionLocked
         ? 'Abonelik aktif'
-        : (alreadyCovered ? (currentPlan === targetPlan ? 'Mevcut plan' : 'Planınız daha yüksek') : `${targetPlan} aboneliğini başlat`))
+        : (buPaket ? 'Mevcut paketiniz' : 'Aboneliği başlat'))
     : 'Aboneliği başlat';
   return `
     <div class="card flex flex-col min-h-[190px]">
@@ -1665,10 +1681,11 @@ function billingPackageCard(pkg, { currentPlan, subscription = null }) {
           <div class="text-sm font-semibold text-white">${esc(pkg.name)}</div>
           <div class="text-xs text-gray-500 mt-1">${esc(planLimitSummary(pkg.limits))}</div>
         </div>
-        ${targetPlan ? `<span class="text-[11px] rounded px-2 py-1 border ${planTone(targetPlan, currentPlan)}">${esc(targetPlan)}</span>` : ''}
+        ${targetPlan ? `<span class="text-[11px] rounded px-2 py-1 border ${planTone(targetPlan, currentPlan)}">${esc(planAdi(targetPlan))}</span>` : ''}
       </div>
       <div class="text-2xl font-bold text-white mt-1">${tryPrice(pkg.priceTRY)}${pkg.billingType === 'SUBSCRIPTION' ? '<span class="text-xs font-normal text-gray-500"> / ay</span>' : ''}</div>
-      <div class="text-xs text-gray-500 mt-1">Iyzico aboneliği aktif kaldığı sürece plan hakları kullanılabilir.</div>
+      ${pkg.indirimliTRY ? `<div class="text-xs text-cyan-300 mt-1">İlk ${pkg.indirimAySayisi} ay ${tryPrice(pkg.indirimliTRY)} — sonra liste fiyatı</div>` : ''}
+      <div class="text-xs text-gray-500 mt-1">Abonelik aktif kaldığı sürece plan hakları kullanılabilir.</div>
       <button type="button" data-checkout-package="${esc(pkg.id)}" class="btn mt-auto bg-cyan-500 hover:bg-cyan-400 text-black font-semibold px-4 py-2 rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed" ${alreadyCovered ? 'disabled' : ''}>${esc(buttonText)}</button>
     </div>`;
 }
@@ -1679,7 +1696,7 @@ function planCard(plan, currentPlan, packages, subscription) {
       <div class="card min-h-[190px]">
         <div class="flex items-start justify-between gap-3 mb-3">
           <div>
-            <div class="text-sm font-semibold text-white">FREE</div>
+            <div class="text-sm font-semibold text-white">${planAdi('FREE')}</div>
             <div class="text-xs text-gray-500 mt-1">Başlangıç planı</div>
           </div>
           <span class="text-[11px] rounded px-2 py-1 border ${planTone('FREE', currentPlan)}">${currentPlan === 'FREE' ? 'Mevcut' : 'Alt plan'}</span>
@@ -1991,7 +2008,15 @@ async function renderBilling() {
         <h2 class="text-sm font-semibold text-white">Aylık plan abonelikleri</h2>
       </div>
       <div class="grid md:grid-cols-3 gap-4">
-        ${['FREE', 'PRO', 'AGENCY'].map((plan) => planCard(plan, currentPlan, planPackages, subscription)).join('')}
+        <!-- ⚠️⚠️ KADEME BAŞINA DEĞİL, KATALOGDAKİ HER PAKET. Eskiden
+             ['FREE','PRO','AGENCY'] sabit listesi vardı ve her kademe için
+             TEK paket aranıyordu. 08-10'da katalog landing'e eşitlenince üç
+             paketin de kademesi PRO oldu; sonuç: panelde yalnız BİRİ
+             görünüyordu (₺15.000 ve ₺20.000 hiç çizilmiyordu) ve AGENCY
+             slotu boş kalıyordu. Satılabilir paketi gizlemek doğrudan gelir
+             kaybı. Yeni paket eklendiğinde burada iş YOK — katalog tek kaynak. -->
+        ${planCard('FREE', currentPlan, planPackages, subscription)}
+        ${planPackages.map((pkg) => billingPackageCard(pkg, { currentPlan, subscription })).join('')}
       </div>
     </section>
 
@@ -8052,7 +8077,7 @@ function admWsHtml(workspaces){
       const opts = ['FREE','PRO','AGENCY'].map(function(p){ return '<option value="'+p+'"'+(ws.plan===p?' selected':'')+'>'+p+'</option>'; }).join('');
       return '<div style="border:1px solid var(--hair);border-radius:12px;padding:14px">'
         + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div style="min-width:0"><div style="font-weight:600">'+esc(ws.name||'—')+'</div><div class="tiny" style="color:var(--faint);font-family:monospace;word-break:break-all">'+esc(ws.id)+'</div></div>'
-        + '<div style="text-align:right;flex-shrink:0"><div style="font-size:17px;font-weight:700">'+esc(ws.plan)+'</div><div class="tiny" style="color:var(--accent)">'+esc(c.usageEvents||0)+' kullanım</div></div></div>'
+        + '<div style="text-align:right;flex-shrink:0"><div style="font-size:17px;font-weight:700">'+esc(planAdi(ws.plan))+'</div><div class="tiny" style="color:var(--accent)">'+esc(c.usageEvents||0)+' kullanım</div></div></div>'
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px">'
         + '<div style="background:var(--inset);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--sub)">'+esc(c.users||0)+' kullanıcı</div>'
         + '<div style="background:var(--inset);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--sub)">'+esc(c.tenants||0)+' tenant</div>'
