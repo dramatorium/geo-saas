@@ -31,6 +31,7 @@ export const SAYFA_TARIHI = {
   "": "2026-08-08",
   "/sss": "2026-08-08",
   "/rehber": "2026-08-07",
+  "/geo": "2026-08-11",
   "/basari-hikayeleri": "2026-08-07",
   "/basari-hikayeleri/lagant-yapi": "2026-08-07",
   "/blog": "2026-08-06",

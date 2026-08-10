@@ -200,12 +200,18 @@ function Metin({
       /* ⚠️ 08-08: punto bir kademe küçüldü (kullanıcı: "yazıları biraz daha
          küçük yapsana hızlı geçmek için"). Ölçüm — 1400px'te 28,7px → 25,2px,
          390px'te 18,4px → 16,4px.
+         ⚠️ 08-11: kullanıcı "bu yazıyı küçült" dedi, İKİNCİ kademe indirildi:
+            `clamp(1.02rem,1.8vw,1.58rem)` → `clamp(0.95rem,1.6vw,1.4rem)`.
+            Ölçüm — 1440px'te 25,3px → 22,4px (%11), 390px'te 16,3px → 15,2px (%7).
+            Mobilde daha az düştü çünkü orada `vw` değil ALT SINIR bağlıyor;
+            alt sınırı 0,95rem'in altına çekme, bu bir anlatı bölümü ve 15px
+            zaten gövde metninin altında.
          ⚠️⚠️ PUNTOYU KÜÇÜLTMEK TEK BAŞINA BÖLÜMÜ HIZLANDIRMAZ. Metnin yolu
             ÖLÇÜLEN metin yüksekliğinden hesaplanıyor ama kabın yüksekliği
             (`h-[...svh]`) sabit; yani yazı küçülünce aynı kaydırma boyunca
             daha yavaş akar. Hız için kap yüksekliği de kısaltıldı — ikisi
             birlikte değişmeli, birini oynatırsan diğerine bak. */
-      className="font-display text-[clamp(1.02rem,1.8vw,1.58rem)] leading-[1.5] font-semibold tracking-[-0.015em]"
+      className="font-display text-[clamp(0.95rem,1.6vw,1.4rem)] leading-[1.5] font-semibold tracking-[-0.015em]"
     >
       <div ref={satirlarRef}>
         {CUMLELER.map((satir, i) => (
@@ -441,8 +447,14 @@ export function Odak() {
          ⚠️ Daha fazla kısaltma: `bitis` hesabı `(pist - vh*0.5) / pist` ve
             `Math.max(0.5, …)` ile korunuyor, ama pist ekran boyuna yaklaşınca
             sahnenin son yarım ekranlık duruşu kayboluyor ("bitmeden gitti"
-            hissi). 600svh altına inmeden önce o notu oku. */
-      className="relative z-20 h-[620svh] lg:-mt-[100svh] lg:h-[700svh]"
+            hissi). 600svh altına inmeden önce o notu oku.
+         ⚠️ 08-11: punto ikinci kez küçülünce (bkz. yukarıdaki not) kap da
+            birlikte indirildi — 620/700 → 600/640svh. Punto masaüstünde %11
+            düştüğü için metnin toplam yüksekliği de o kadar kısaldı; kap sabit
+            bırakılsaydı aynı kaydırmada daha az metin akacak, bölüm YAVAŞLAMIŞ
+            hissedilecekti. Mobil yalnız 620→600 çünkü orada punto %7 düştü ve
+            600 bu notun bahsettiği alt sınır. */
+      className="relative z-20 h-[600svh] lg:-mt-[100svh] lg:h-[640svh]"
       id="fark"
       aria-label="Arama ile AI cevabı arasındaki fark"
       data-bolum="fark"

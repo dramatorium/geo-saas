@@ -40,6 +40,8 @@ const SABIT: { yol: SayfaYolu; oncelik: number; siklik: MetadataRoute.Sitemap[nu
   { yol: "", oncelik: 1, siklik: "weekly" },
   { yol: "/sss", oncelik: 0.9, siklik: "monthly" },
   { yol: "/rehber", oncelik: 0.7, siklik: "monthly" },
+  /* ⚠️ 08-11 açıldı; `/seo` ve `/danismanlik` HÂLÂ yok, açılınca buraya da ekle. */
+  { yol: "/geo", oncelik: 0.8, siklik: "monthly" },
   { yol: "/basari-hikayeleri", oncelik: 0.7, siklik: "monthly" },
   { yol: "/blog", oncelik: 0.5, siklik: "weekly" },
   { yol: "/degisiklikler", oncelik: 0.4, siklik: "weekly" },
