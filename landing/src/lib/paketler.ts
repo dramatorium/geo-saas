@@ -14,6 +14,12 @@
  *    backend kataloğuyla (`config/plans.js`) karşılaştırıyor; üçüncü bir
  *    kaynak açarsan test onu görmez.
  *
+ * ⚠️⚠️ CTA DOĞRUDAN KAYDA GİDİYOR, ARA ÖZET SAYFASI YOK (kullanıcı kararı,
+ *    08-10). Bir ara `/odeme/<paket>` özet sayfası vardı ve kaldırıldı:
+ *    müşteri fiyat kartında zaten fiyatı ve kapsamı görüyor, aynı bilgiyi
+ *    bir daha göstermek akışa adım ekliyordu. Paket `?paket=` ile kayda
+ *    taşınıyor, ödeme adımı sihirbazın içinde (Hesap'tan hemen sonra).
+ *
  * ⚠️ `id` alanı YALNIZ self-servis satılan üç pakette var. `Deneme` (₺0) ve
  *    `Ajans Ortaklığı` (teklif usulü) kimliksiz — ödeme sayfası kimliği
  *    olanları süzüyor.
@@ -65,7 +71,7 @@ export const PAKETLER = [
     ad: "SEO Danışmanlığı",
     ayl: 10000,
     ikon: "/img/plan-lego-2.webp",
-    cta: { et: "Hemen başla", href: "/odeme/seo-danismanlik" },
+    cta: { et: "Hemen başla", href: "/register?paket=seo-danismanlik" },
     devam: "Deneme'deki her şey",
     ozet: ["Genel SEO çalışması", "Haftalık otomatik tarama", "Tüm rakipler"],
     /* ⚠️ DEPLOY YOK — kullanıcı açıkça belirtti. Bu kademe insan işi; yapısal
@@ -78,7 +84,7 @@ export const PAKETLER = [
     ad: "Yapay Zeka Danışmanlığı",
     ayl: 15000,
     ikon: "/img/plan-lego-3.webp",
-    cta: { et: "Hemen başla", href: "/odeme/yapay-zeka-danismanlik" },
+    cta: { et: "Hemen başla", href: "/register?paket=yapay-zeka-danismanlik" },
     devam: "SEO Danışmanlığı'ndaki her şey",
     populer: true,
     ozet: [
@@ -100,7 +106,7 @@ export const PAKETLER = [
     ad: "Kurumsal Danışmanlık",
     ayl: 20000,
     ikon: "/img/plan-lego-4.webp",
-    cta: { et: "Hemen başla", href: "/odeme/kurumsal-danismanlik" },
+    cta: { et: "Hemen başla", href: "/register?paket=kurumsal-danismanlik" },
     devam: "Yapay Zeka Danışmanlığı'ndaki her şey",
     ozet: ["Daha geniş içerik kapsamı", "Günlük tarama", "Öncelikli destek"],
     yok: null,
