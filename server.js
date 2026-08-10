@@ -34,7 +34,7 @@ import {
   notFoundHandler,
   registerProcessGuards,
 } from './middleware/errorHandler.js';
-import securityHeaders from './middleware/securityHeaders.js';
+import securityHeaders, { cspNonce } from './middleware/securityHeaders.js';
 import { createCorsMiddleware } from './middleware/cors.js';
 import { getSharedReport, renderHealthReportHtml } from './services/growth/sharedReport.js';
 import { renderCaseStudyHtml, renderLiftBadgeSvg } from './services/growth/caseStudy.js';
@@ -60,6 +60,8 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Güvenlik başlıkları (helmet) — clickjacking/nosniff/HSTS vb. EN ÖNCE uygula.
+// ⚠️ `cspNonce` helmet'ten ÖNCE: script-src yönergesi res.locals.cspNonce'u okuyor.
+app.use(cspNonce);
 app.use(securityHeaders);
 
 // CORS allowlist (bilinçli). Varsayılan boş → cross-origin yok (same-origin servis).
@@ -84,12 +86,26 @@ function assetVer(file) {
   __assetVer.set(file, v);
   return v;
 }
+/* ⚠️⚠️ NONCE YER TUTUCUSU AÇILIŞTA, DEĞERİ İSTEK BAŞINA: sürümleme pahalı regex
+   işi ve bir kez yapılıyor; nonce ise her istekte farklı olmak ZORUNDA (sabit
+   nonce, nonce olmamakla aynı şey). Bu yüzden `<script src=…>` etiketlerine
+   açılışta `nonce="__CSP_NONCE__"` yazılıyor, istek anında yalnız ucuz bir
+   `replaceAll` yapılıyor.
+   ⚠️ Bunun tek amacı iyzico DEĞİL: nonce'u istemciye ulaştırmanın güvenli yolu
+      bu. Tarayıcı `nonce` içerik özniteliğini ayrıştırdıktan sonra SİLER
+      (`[nonce]` seçicisi eşleşmez) ama IDL özelliği (`el.nonce`) okunabilir
+      kalır — app.js nonce'u kardeş etiketten böyle alıyor. Meta etikete yazma:
+      HTML enjeksiyonu olan saldırgana nonce'u hediye edersin. */
 function serveVersionedHtml(fileName) {
   let html;
   try { html = fs.readFileSync(path.join(PUBLIC_DIR, fileName), 'utf8'); } catch { html = ''; }
-  const versioned = html.replace(/(src|href)="\/([\w.-]+\.(?:js|css))"/g,
-    (_m, attr, f) => `${attr}="/${f}?v=${assetVer(f)}"`);
-  return (_req, res) => { res.set('Cache-Control', 'no-cache').type('html').send(versioned); };
+  const versioned = html
+    .replace(/(src|href)="\/([\w.-]+\.(?:js|css))"/g, (_m, attr, f) => `${attr}="/${f}?v=${assetVer(f)}"`)
+    .replace(/<script(?=[\s>])/g, '<script nonce="__CSP_NONCE__"');
+  return (_req, res) => {
+    res.set('Cache-Control', 'no-cache').type('html')
+      .send(versioned.replaceAll('__CSP_NONCE__', res.locals.cspNonce || ''));
+  };
 }
 
 const appShell = serveVersionedHtml('app.html');

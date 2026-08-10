@@ -1906,6 +1906,14 @@ function paymentRows(rows = [], packages = []) {
       korumalı, yani host'u silmek `iyziInit`i sıfırlamıyor — aynı sayfada ikinci
       kez bindirme sessizce boş kalırdı. Bu yüzden ikinci kez çağrılırsa sayfa
       yeniden yükleniyor (checkout token'ı sunucuda zaten yeniden üretiliyor). */
+/* ⚠️⚠️ NONCE'U `document.currentScript`TEN OKUMA: app.js `type="module"` ile
+   yükleniyor ve modüllerde `currentScript` HER ZAMAN null. Kardeş etiketten
+   okunuyor.
+   ⚠️ `[nonce]` ÖZNİTELİK SEÇİCİSİ İŞE YARAMAZ: tarayıcı ayrıştırmadan sonra
+      içerik özniteliğini siler (nonce sızmasın diye). IDL özelliği `.nonce`
+      okunabilir kalır — aradaki fark bu satırın çalışıp çalışmamasını belirler. */
+const CSP_NONCE = document.querySelector('script[src*="/app.js"]')?.nonce || '';
+
 function mountCheckoutForm(html) {
   if (window.iyziInit || document.getElementById('iyzipay-checkout-form')) {
     window.location.reload();
@@ -1924,6 +1932,9 @@ function mountCheckoutForm(html) {
   gecici.querySelectorAll('script').forEach((eski) => {
     const betik = document.createElement('script');
     [...eski.attributes].forEach((a) => betik.setAttribute(a.name, a.value));
+    /* ⚠️ `setAttribute('nonce', …)` DEĞİL, IDL özelliği: CSP denetimi `.nonce`
+       özelliğine bakıyor ve tarayıcı özniteliği zaten siliyor. */
+    if (CSP_NONCE) betik.nonce = CSP_NONCE;
     betik.text = eski.textContent || '';
     host.appendChild(betik);
   });

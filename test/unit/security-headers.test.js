@@ -5,12 +5,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import securityHeaders from '../../middleware/securityHeaders.js';
+import securityHeaders, { cspNonce } from '../../middleware/securityHeaders.js';
 
 function mockRes() {
   const headers = {};
   return {
     headers,
+    locals: {},
     setHeader(k, v) { headers[String(k).toLowerCase()] = v; },
     getHeader(k) { return headers[String(k).toLowerCase()]; },
     removeHeader(k) { delete headers[String(k).toLowerCase()]; },
@@ -36,9 +37,26 @@ test('securityHeaders: clickjacking + nosniff + HSTS + referrer; CSP alt-küme; 
   assert.match(csp, /frame-ancestors 'self'/);
   assert.match(csp, /form-action 'self'/);
   assert.match(csp, /script-src 'self'/, 'script-src self ile kısıtlı (inline/eval/dış-origin bloklu)');
+  /* ⚠️ İYZİCO İSTİSNASI KİLİTLİ: gömülü abonelik formu satır-içi `iyziInit`
+     bloğuyla başlıyor ve bundle'ı dış origin'den indiriyor. Bunlar CSP'de
+     karşılanmazsa checkout SESSİZCE açılmaz (08-10'da canlıda ölçüldü) —
+     ama karşılığı `unsafe-inline` DEĞİL, nonce olmalı. */
+  assert.match(csp, /script-src[^;]*'nonce-/, 'script-src nonce taşımalı (iyzico satır-içi init)');
+  assert.match(csp, /script-src[^;]*https:\/\/static\.iyzipay\.com/, 'canlı iyzico bundle origin\'i izinli olmalı');
+  assert.match(csp, /script-src[^;]*https:\/\/sandbox-static\.iyzipay\.com/, 'sandbox iyzico bundle origin\'i izinli olmalı');
   assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/, 'script-src unsafe-inline İÇERMEMELİ (XSS koruması)');
   assert.doesNotMatch(csp, /script-src[^;]*unsafe-eval/, 'script-src unsafe-eval İÇERMEMELİ');
   assert.match(csp, /style-src 'self' 'unsafe-inline'/, 'style-src inline stiller için (düşük risk)');
   assert.match(csp, /font-src 'self'/);
   assert.doesNotMatch(csp, /default-src/, 'default-src konmamalı (img/connect kısıtsız)');
+});
+
+test('cspNonce: her istekte FARKLI nonce üretir (sabit nonce = nonce yok)', () => {
+  const a = { locals: {} };
+  const b = { locals: {} };
+  cspNonce({}, a, () => {});
+  cspNonce({}, b, () => {});
+  assert.ok(a.locals.cspNonce && b.locals.cspNonce, 'nonce üretilmeli');
+  assert.notEqual(a.locals.cspNonce, b.locals.cspNonce, 'nonce istekler arasında tekrarlanmamalı');
+  assert.ok(a.locals.cspNonce.length >= 16, 'nonce yeterince uzun olmalı');
 });

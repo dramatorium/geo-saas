@@ -26,7 +26,26 @@
  * JSON-LD (<script type="application/ld+json">) veri bloğudur → script-src'den muaf.
  */
 
+import crypto from 'node:crypto';
 import helmet from 'helmet';
+
+/* ——— İSTEK BAŞINA CSP NONCE ———
+   ⚠️⚠️ NEDEN VAR: iyzico'nun abonelik checkout formu, sunucudan gelen SATIR-İÇİ
+      `<script>` bloklarıyla başlatılıyor (`iyziInit = {...}`) — `checkoutFormContent`
+      dinamik üretildiği için hash de çıkarılamıyor. Katı `script-src 'self'`
+      altında bu bloklar sessizce bloklanıyordu: hata basılmıyor, form da
+      açılmıyordu. 08-10'da canlıda ölçüldü.
+   ⚠️⚠️ `'unsafe-inline'` ÇÖZÜM DEĞİL: bu dosyanın tüm duruşu onu eklememek
+      üzerine kurulu (Google'ın inline bloğu bile same-origin dosyaya taşındı).
+      Tek bir ödeme ekranı için politikayı HER sayfada delmek olmaz — nonce
+      yalnız bizim bastığımız betiği yetkilendirir.
+   ⚠️ `securityHeaders`ten ÖNCE bağlanmalı: helmet yönerge fonksiyonu
+      `res.locals.cspNonce`u okuyor, boşsa `'nonce-'` üretip her şeyi bloklar.
+   ⚠️ base64 nonce CSP'de tırnak içinde ve OLDUĞU GİBİ geçer; url-safe'e çevirme. */
+export function cspNonce(_req, res, next) {
+  res.locals.cspNonce = crypto.randomBytes(16).toString('base64');
+  next();
+}
 
 export const securityHeaders = helmet({
   contentSecurityPolicy: {
@@ -43,8 +62,21 @@ export const securityHeaders = helmet({
            www.googleadservices.com    → dönüşüm ölçümü (Ads'in ikinci yolu)
          ⚠️ 'unsafe-inline' BİLEREK EKLENMEDİ. Google'ın verdiği inline başlatma
             bloğu same-origin /gtag-init.js'e taşındı; politika katı kalıyor. */
+      /* ⚠️ İYZİCO İKİ AYRI İZİN İSTİYOR, biri diğerinin yerine geçmez:
+           nonce            → sunucudan gelen satır-içi `iyziInit` bloğu
+           *-static.iyzipay → o bloğun `createTag()` ile indirdiği `bundle.js`
+         Bundle'ı YARATAN betik nonce'lu ama YARATILAN betik nonce taşımıyor;
+         bu yüzden origin de açıkça listelenmek zorunda. Sandbox ve canlı ayrı
+         host: env'i canlıya çevirince `static.iyzipay.com` devreye giriyor,
+         ikisi de dursun (sandbox testi bozulmasın). */
       'script-src': [
         "'self'",
+        /* ⚠️ `res.locals?.` — `cspNonce` bağlanmamışsa (ör. middleware'i tek
+           başına çağıran test) fırlatmak yerine eşleşmeyen boş nonce üretir:
+           politika sıkı kalır, sunucu çökmez. */
+        (_req, res) => `'nonce-${res.locals?.cspNonce || ''}'`,
+        'https://static.iyzipay.com',
+        'https://sandbox-static.iyzipay.com',
         'https://www.googletagmanager.com',
         'https://googleads.g.doubleclick.net',
         'https://www.googleadservices.com',
