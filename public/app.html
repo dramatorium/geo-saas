@@ -2443,6 +2443,26 @@
     .okp .greet h1{ font-size:22px; }
     .okp .profile .who{ display:none; }
     .okp .search{ display:none; }
+    /* ⚠️⚠️ 08-11: ÜST ÇUBUK 375px'TE TAŞIYORDU — avatar ve yanındaki ok
+       ekranın DIŞINDA kalıyor, sayfa yatay kayıyordu. ÖLÇÜLDÜ (375×812):
+       `documentElement.scrollWidth` 445 / `clientWidth` 375, yani 70px taşma;
+       `.top-right` tek başına 77px aşıyordu. Mobil tarayıcı bunu sığdırmak
+       için sayfayı ölçekliyor ve tüm panel küçülüyordu.
+       Sebep: `.topbar-inner` mobilde de masaüstü ölçülerini kullanıyordu
+       (`padding:0 26px` + `gap:22px`). 375px'te içerik ~366px, kullanılabilir
+       alan 323px. Yan dolgu 26→14, boşluk 22→10, `.top-right` boşluğu 10→6
+       ile ~72px kazanılıyor.
+       ⚠️ `.who` ve `.search` zaten burada gizleniyor; onları geri açarsan
+          taşma geri gelir, önce ÖLÇ. */
+    .okp .topbar-inner{ padding:0 14px; gap:10px; }
+    .okp .top-right{ gap:6px; }
+    /* ⚠️⚠️ 08-11: TAŞMANIN İKİNCİ KAYNAĞI. `.greet-actions` üç öğeyi (dönem
+       seçici + "Dışa Aktar" + "Yeni Tarama") TEK SATIRDA tutuyordu; ölçüldü
+       (375px): kap 414px, yani 70px taşıyor ve "Yeni Tarama" ekranın dışında
+       kalıyordu. Üst çubuk düzeltildikten SONRA bile sayfa bu yüzden hâlâ
+       yatay kayıyordu — iki ayrı kaynak vardı, birini çözmek yetmedi.
+       `wrap` ile alt satıra iniyor; buton sırası korunuyor. */
+    .okp .greet-actions{ flex-wrap:wrap; gap:8px; }
   }
 
 </style>
