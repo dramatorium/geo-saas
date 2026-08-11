@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   motion,
   useMotionValueEvent,
@@ -9,6 +9,7 @@ import {
   useTransform,
 } from "motion/react";
 import { useScrubSpring } from "@/lib/motion";
+import { useVideoUyandirma } from "@/lib/videoUyandirma";
 
 /**
  * BAĞLANTILAR VE ÇIKTILAR — tipografik sandviç + kaydırmaya bağlı 3B dizilim.
@@ -183,16 +184,34 @@ function Sahne() {
   /* ⚠️ Meta veri gelince ilk kareyi bir kez sür: sayfa bu bölümün ortasında
      yenilenirse ilerleme değişmediği için tek bir seek bile doğmuyor ve video
      0. karede donuyor. */
-  const ilkKareyiSur = () => {
+  /* ⚠️⚠️ iOS SAFARI KAPISI — gerekçenin tamamı `lib/videoUyandirma.ts`te.
+     WebKit oynatılmamış videoda seek edilen kareyi boyamıyor, ama seek
+     `poster`ı kaldırdığı için afiş de gidiyor. Bu bölüm 08-11'de mobile
+     açılmıştı ve ölçüm hâlâ afişi gösteriyordu; sebep buydu. Video bir kez
+     uyandırılmadan `currentTime`e DOKUNULMUYOR. */
+  const { durum, hazir } = useVideoUyandirma(video, !reduce && yakin);
+
+  const ilkKareyiSur = useCallback(() => {
     const el = video.current;
     if (!el || !el.duration || Number.isNaN(el.duration)) return;
+    if (!hazir.current) return;
     const kare = Math.round(Math.min(1, Math.max(0, p.get())) * (el.duration * FPS - 1));
     sonKare.current = kare;
     el.currentTime = (kare + 0.5) / FPS;
-  };
+  }, [hazir, p]);
+
+  /* ⚠️ Uyanma asenkron: `onLoadedMetadata` uyanmadan önce gelirse yukarıdaki
+     kapı dönüyor ve video 0. karede kalıyor. Bağımlılık `durum`, `hazir.current`
+     değil — ref değişimi render tetiklemez. */
+  useEffect(() => {
+    if (durum !== "hazir") return;
+    ilkKareyiSur();
+  }, [ilkKareyiSur, durum]);
+
   useMotionValueEvent(p, "change", (v) => {
     const el = video.current;
     if (!el || !el.duration || Number.isNaN(el.duration)) return;
+    if (!hazir.current) return;
     const kare = Math.round(Math.min(1, Math.max(0, v)) * (el.duration * FPS - 1));
     if (kare === sonKare.current) return;
     sonKare.current = kare;
@@ -258,7 +277,10 @@ function Sahne() {
               ⚠️ `opacity-0` ile gizleme DENEME: opacity yığın bağlamı kuruyor
                  ve `mix-blend` kullanan kardeş öğelerde aynı sınıf hataya
                  yol açıyor (Odak'taki kurt notuna bak). */}
-          {!reduce && yakin ? (
+          {/* ⚠️ `durum === "basarisiz"` DA AFİŞE DÜŞÜYOR: iOS Düşük Güç
+              Modu'nda `play()` reddediliyor, yani video hiç kare basamayacak.
+              Video öğesini bırakmak boş kutu bırakmak demek. */}
+          {!reduce && yakin && durum !== "basarisiz" ? (
             <video
               ref={video}
               muted

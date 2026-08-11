@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
+import { useVideoUyandirma } from "@/lib/videoUyandirma";
 
 /**
  * HERO FONU — KAYDIRMAYA BAĞLI SÜRÜKLENEN video. OTOMATİK OYNAMAZ.
@@ -112,6 +113,15 @@ export function HeroFon() {
   const mesgul = useRef(false); // uçuşta seek var mı
   const basladi = useRef(0); // uçuştaki seek'in başlangıç zamanı
 
+  /* ⚠️⚠️ iOS SAFARI KAPISI — gerekçenin tamamı `lib/videoUyandirma.ts`te.
+     Kısaca: oynatılmamış videoda seek edilen kare boyanmıyor ama seek poster'ı
+     kaldırıyor, yani kaydırma başlar başlamaz hero fonu boşalıyordu. Video bir
+     kez uyandırılmadan `currentTime`e DOKUNULMUYOR. */
+  const { durum, hazir } = useVideoUyandirma(
+    video,
+    !reduce && katman !== null && katman !== "yok",
+  );
+
   useEffect(() => {
     const olc = () => {
       ekranY.current = window.innerHeight;
@@ -162,6 +172,9 @@ export function HeroFon() {
   useMotionValueEvent(scrollY, "change", (y) => {
     const v = video.current;
     if (!v || !v.duration || Number.isNaN(v.duration)) return;
+    /* ⚠️ UYANMADAN SEEK YOK. Bu satır kalkarsa iOS'ta ilk kaydırmada poster
+       gidiyor ve yerine kare gelmiyor; hero fonu tamamen boşalıyor. */
+    if (!hazir.current) return;
     const o = Math.min(1, Math.max(0, y / ekranY.current));
 
     /* Kareye yapıştır. İki kazanç: (1) aynı kareyi tekrar isteyen kaydırma
@@ -174,7 +187,11 @@ export function HeroFon() {
     uygula();
   });
 
-  if (reduce || katman === null || katman === "yok") {
+  /* ⚠️ "basarisiz" DA BURAYA DÜŞÜYOR: iOS Düşük Güç Modu'nda `play()`
+     reddediliyor, yani video hiçbir zaman kare basamayacak. O hâlde durağan
+     kare göstermek tek dürüst seçenek; video öğesini bırakmak boş bir kutu
+     bırakmak demek. */
+  if (reduce || katman === null || katman === "yok" || durum === "basarisiz") {
     return (
       <Image
         src="/img/hero-sahne.webp"

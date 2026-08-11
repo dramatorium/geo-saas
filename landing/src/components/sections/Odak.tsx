@@ -2,7 +2,7 @@
 
 import { Golge } from "@/components/ui/Golge";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   motion,
   useMotionValueEvent,
@@ -13,6 +13,7 @@ import {
 } from "motion/react";
 import { ENGINES } from "@/components/ui/EngineLogos";
 import { useScrubSpring } from "@/lib/motion";
+import { useVideoUyandirma } from "@/lib/videoUyandirma";
 
 /**
  * ODAK — kayan metin + ekranın ortasında SABİT netlik bandı + kurt + motor şeridi.
@@ -381,18 +382,40 @@ export function Odak() {
      doğmuyor, kurt en baştaki pozunda kalıyordu (ölçüldü — 3px kaydırınca
      birden 5,02'ye atlıyordu). Meta veri gelir gelmez mevcut ilerlemeye
      karşılık gelen kareye bir kez atlıyoruz. */
-  const ilkKareyiSur = () => {
+  /* ⚠️⚠️ iOS SAFARI KAPISI — gerekçenin tamamı `lib/videoUyandirma.ts`te.
+     Kullanıcı 08-11'de "kurt videosu mobilde gözükmüyor" diye bildirdi: WebKit
+     oynatılmamış videoda seek edilen kareyi boyamıyor, ama seek `poster`ı
+     kaldırdığı için afiş de gidiyor ve geriye boşluk kalıyor. Video bir kez
+     uyandırılmadan `currentTime`e DOKUNULMUYOR; uyandırma reddedilirse afiş
+     yerinde kalıyor (hareketsiz kurt, boş kutudan iyi). */
+  const { durum, hazir } = useVideoUyandirma(video, !reduce && kurtYakin);
+
+  const ilkKareyiSur = useCallback(() => {
     const el = video.current;
     if (!el || !el.duration || Number.isNaN(el.duration)) return;
+    if (!hazir.current) return;
     const v = ilerleme.get();
     const kare = Math.round(Math.min(1, Math.max(0, v)) * (el.duration * FPS - 1));
     sonKare.current = kare;
     el.currentTime = (kare + 0.5) / FPS;
-  };
+  }, [hazir, ilerleme]);
+
+  /* ⚠️ UYANMA ASENKRON, BU EFEKT ŞART. `onLoadedMetadata` uyanmadan önce
+     gelirse `ilkKareyiSur` kapıdan dönüyor ve kurt 0. karede kalıyor. Uyanma
+     tamamlandığında bir kez daha sürülmezse, kullanıcı yeniden kaydırana kadar
+     poz yanlış kalır.
+     ⚠️ BAĞIMLILIK `durum`, `hazir.current` DEĞİL: ref değişimi render
+        tetiklemiyor, yani `hazir.current` yazılsa efekt hiç yeniden çalışmaz.
+        Aynı bilginin state kopyası tam da bunun için var. */
+  useEffect(() => {
+    if (durum !== "hazir") return;
+    ilkKareyiSur();
+  }, [ilkKareyiSur, durum]);
 
   useMotionValueEvent(ilerleme, "change", (v) => {
     const el = video.current;
     if (!el || !el.duration || Number.isNaN(el.duration)) return;
+    if (!hazir.current) return;
     const kare = Math.round(Math.min(1, Math.max(0, v)) * (el.duration * FPS - 1));
     if (kare === sonKare.current) return;
     sonKare.current = kare;
