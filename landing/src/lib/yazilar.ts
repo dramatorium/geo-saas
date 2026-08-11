@@ -42,6 +42,141 @@ export type Yazi = {
 
 export const YAZILAR: Yazi[] = [
   /* ——— KONUK YAZI (Alper Batuhan Yılmaz) ———
+     ⚠️ METİN BAŞKASINA AİT. Kaynağı "GEO ve SEO Arasındaki Fark Nedir? (BLOG),
+        Seri 1, Sürüm v1.0, 10.8.2026" başlıklı belge. Yapı ve cümleler
+        korundu; yalnız aşağıdaki AÇIK HATALAR düzeltildi:
+          · 9. ve 10. bölüm BİREBİR AYNIYDI (kopyalama hatası); teki alındı
+          · "hemde" → "hem de", "olsada" → "olsa da"
+          · "İyi bir website & performansı için" → cümle düzeltildi
+          · İki sütunlu SEO/GEO tablosu tek listede EŞLEŞTİRİLDİ (tablo
+            yapısı `RehberBolum`da yok; sütunları alt alta basmak
+            karşılaştırmayı okunmaz hâle getiriyordu)
+        Anlamı değiştiren başka düzenleme YAPILMADI.
+
+     ⚠️⚠️ BU, AYNI KONUDAKİ ÜÇÜNCÜ SAYFA — BİLE İSTEYE (kullanıcı kararı,
+        08-11). Altındaki `geo-nedir` yorumunda "aynı konuda üçüncüsünü açma"
+        yazıyordu; kural yanlış değil, kullanıcı riski görerek aştı. Sayfalar
+        şöyle ayrışıyor:
+          · `/seo/seo-ve-geo`  → SSS'ten gelen KISA başvuru cevabı (kalıcı)
+          · `/blog/geo-nedir`  → GEO kavramının kendisi (tarihli yazı)
+          · burası            → iki disiplinin KARŞILAŞTIRMASI (tarihli yazı)
+        Kanibalizasyonu azaltan tek şey iç bağlantı: `rehberler` alanı bu
+        yazıyı rehbere bağlıyor, yani rakip değil giriş kapısı. DÖRDÜNCÜSÜNÜ
+        açma; bu konu artık kapalı. */
+  {
+    dilim: "geo-ve-seo-farki",
+    baslik: "GEO ve SEO arasındaki fark nedir?",
+    ozet:
+      "SEO sizi arama sonuçlarında görünür kılar, GEO yapay zekâ cevaplarının içinde. İkisi rakip değil; birbirini destekleyen iki alan.",
+    tarih: "2026-08-10",
+    yazar: "Alper Batuhan Yılmaz",
+    yontemNotu:
+      "Bu yazı hazırlanırken resmî kurumlar, sektör raporları ve güncel web kaynaklarının yanı sıra üretken yapay zekâ araçlarından araştırma desteği alınmıştır. Yapay zekâ tarafından oluşturulan içerikler doğrulanmış, gerekli görülen bölümler düzenlenmiş ve stratejik yorumlar eklenmiştir. Varsayım içeren değerlendirmeler yazı içerisinde açıkça belirtilmiştir.",
+    giris: [
+      "İnternet üzerindeki arama davranışları değişiyor. Uzun yıllardır bir kullanıcı bir ürün, hizmet veya bilgi aradığında ilk durağı genellikle Google oldu. İşletmeler de buna karşılık web sitelerini arama motorlarında daha görünür hâle getirmek için SEO (Search Engine Optimization) çalışmaları yürüttü.",
+      "Ancak artık kullanıcılar yalnızca arama sonuçlarına bakmıyor. ChatGPT, Gemini, Perplexity ve benzeri yapay zekâ sistemlerine doğrudan sorular soruyor ve karşılığında onlarca bağlantı yerine, sorusuna hazırlanmış bir cevap alıyor. İşte buna GEO (Generative Engine Optimization) deniyor.",
+      "GEO, markaların yapay zekâ destekli arama ve cevap motorları tarafından daha iyi anlaşılmasını, değerlendirilmesini ve uygun durumlarda kullanıcıya önerilmesini hedefleyen optimizasyon yaklaşımıdır.",
+    ],
+    bolumler: [
+      {
+        baslik: "SEO nedir?",
+        paragraflar: [
+          "SEO, bir web sitesinin Google, Bing ve diğer geleneksel arama motorlarındaki organik görünürlüğünü artırmaya yönelik çalışmalardır. Temel amacı, belirli arama sorgularında web sitesinin daha üst sıralarda yer almasını sağlamaktır.",
+          "Örneğin bir kullanıcı “İstanbul'daki en iyi dijital pazarlama ajansları” diye arama yaptığında, SEO çalışması yapan bir şirket bu sorguda web sitesinin daha görünür olmasını hedefler.",
+          "SEO kapsamında teknik site optimizasyonu, içerik üretimi, anahtar kelime araştırması, backlink çalışmaları, site performansı ve kullanıcı deneyimi gibi birçok farklı unsur bulunabilir.",
+          "Kısacası SEO'nun temel sorusu şudur: “Arama motorlarında nasıl daha görünür olurum?”",
+        ],
+      },
+      {
+        baslik: "GEO nedir?",
+        paragraflar: [
+          "GEO ise bu yaklaşımı yapay zekâ destekli cevap motorlarına taşır.",
+          "Bir kullanıcı artık Google'da yalnızca “En iyi CRM yazılımları” aramak yerine ChatGPT'ye “10 kişilik bir teknoloji şirketi için hangi CRM yazılımını önerirsin?” diye sorabilir.",
+          "Burada kullanıcıya klasik bir arama sonuçları sayfası sunulmaz. Yapay zekâ, soruyu yorumlar, farklı kaynaklardan bilgi toplar ve kullanıcıya belirli seçenekler sunabilir.",
+          "Dolayısıyla GEO'nun amacı yalnızca bir web sayfasının sıralamasını yükseltmek değildir. Amaç, markanın yapay zekâ sistemleri tarafından anlaşılabilir, güvenilir ve ilgili bir seçenek olarak algılanmasını desteklemektir.",
+          "GEO'nun temel sorusu ise şudur: “Yapay zekâ kullanıcıya cevap verirken markamı neden dikkate alsın?”",
+        ],
+      },
+      {
+        baslik: "SEO ve GEO arasındaki en önemli fark nedir?",
+        paragraflar: [
+          "SEO'da temel çıktı çoğunlukla bir arama sıralamasıdır. GEO'da ise hedeflenen çıktı bir yapay zekâ cevabındaki görünürlük, bahsedilme veya önerilme olabilir.",
+          "SEO açısından yol şöyle işler: Kullanıcı → Google → Arama sonuçları → Web siteniz.",
+          "GEO açısından ise: Kullanıcı → Yapay zekâ → Kaynakların değerlendirilmesi → Yapay zekâ cevabı → Markanızın bahsedilmesi veya önerilmesi.",
+          "Bu iki süreç tamamen birbirinden bağımsız değildir. Aksine, güçlü bir dijital varlık her ikisinden de faydalanabilir.",
+        ],
+      },
+      {
+        baslik: "SEO mu, GEO mu?",
+        paragraflar: [
+          "Birçok kişinin asıl hata yaptığı kısım aslında burası. Asıl soru “SEO mu, GEO mu?” değildir. Çünkü işletmeler için en güçlü yaklaşım çoğu durumda SEO ve GEO'nun birlikte ele alınmasıdır.",
+          "SEO hâlâ son derece önemlidir. Arama motorlarından gelen organik trafik, marka görünürlüğü ve web sitesi otoritesi açısından güçlü bir SEO altyapısı önemli bir avantaj sağlar.",
+          "GEO ise kullanıcıların bilgiye ulaşma biçiminin değişmesiyle birlikte yeni bir görünürlük alanı oluşturur.",
+          "Bugün bir kullanıcı Google'da markanızı bulabilir. Yarın aynı kullanıcı ChatGPT'ye “Bu hizmet için güvenilir bir şirket önerir misin?” diye sorabilir.",
+          "İki durumda da kullanıcı sizi arıyor olabilir, ancak sizi aradığı yöntem farklıdır. İşte bu yüzden hem SEO hem de GEO oldukça önemlidir ve birbirlerini desteklerler.",
+          "GEO her ne kadar yeni nesil bir yöntem olsa da, kötü SEO'yu örten bir yöntem değildir.",
+        ],
+      },
+      {
+        baslik: "SEO ve GEO arasındaki temel farklar neler?",
+        paragraflar: [
+          "Aşağıdaki karşılaştırma iki disiplin arasındaki farkı özetler. İyi bir web sitesi performansı için bu ikisini birbirine karıştırmamak son derece önemlidir.",
+        ],
+        liste: [
+          "Odak: SEO geleneksel arama motorlarına odaklanır; GEO yapay zekâ destekli cevap motorlarına.",
+          "Hedef: SEO'da arama sıralaması önemlidir; GEO'da yapay zekâ cevabındaki görünürlük.",
+          "Dil: SEO'da anahtar kelimeler önemli bir rol oynar; GEO'da konu, bağlam, varlıklar ve marka ilişkileri önem kazanır.",
+          "Kullanıcı tarafı: SEO'da kullanıcı bir sonuç listesini inceler; GEO'da doğrudan oluşturulmuş bir cevap alabilir.",
+          "Ölçüt: SEO'da web sitesi trafiği önemli ölçütlerden biridir; GEO'da yapay zekâ görünürlüğü ve marka bahsedilmeleri ölçüt olabilir.",
+          "Görünürlük alanı: SEO'da SERP görünürlüğü hedeflenir; GEO'da yapay zekâ cevaplarında görünürlük.",
+          "Otorite: SEO'da backlinkler ve site otoritesi önemlidir; GEO'da güvenilir kaynaklar ve çevrimiçi marka otoritesi.",
+        ],
+      },
+      {
+        baslik: "GEO, SEO'nun yerini alıyor mu?",
+        paragraflar: [
+          "Hayır. GEO'nun ortaya çıkması SEO'nun ortadan kalktığı anlamına gelmez.",
+          "Tam tersine, kaliteli içerik, teknik olarak sağlam bir web sitesi, güvenilir kaynaklar ve güçlü bir marka itibarı hem SEO hem de GEO açısından değer yaratabilir.",
+          "Ancak yalnızca Google sıralamalarına odaklanan bir strateji, kullanıcıların yapay zekâ üzerinden bilgi aramaya başladığı bir dünyada eksik kalabilir.",
+          "Bir markanın dijital görünürlüğünü artık yalnızca “Google'da kaçıncı sıradayız?” sorusuyla değerlendirmek yeterli olmayabilir. Bunun yanında “Yapay zekâ sistemleri markamız hakkında ne biliyor?”, “Markamız hangi soruların cevaplarında ortaya çıkıyor?” ve “Rakiplerimiz önerilirken biz neden önerilmiyoruz?” gibi sorular da önem kazanıyor.",
+        ],
+      },
+      {
+        baslik: "GEO neden önemli hâle geliyor?",
+        paragraflar: [
+          "Arama deneyimi giderek daha fazla konuşma tabanlı ve kişiselleştirilmiş hâle geliyor. Kullanıcılar artık yalnızca anahtar kelimeler yazmak yerine ihtiyaçlarını doğal bir şekilde anlatabiliyor.",
+          "Örneğin “İstanbul'da küçük işletmem için uygun fiyatlı ve güvenilir bir web tasarım ajansı arıyorum” gibi bir sorgu, geleneksel bir aramadan çok daha fazla bağlam içeriyor. Yapay zekâ sistemleri bu bağlamı kullanarak kullanıcıya uygun seçenekler sunmaya çalışıyor.",
+          "Bu nedenle geleceğin dijital görünürlüğü yalnızca arama sonuçlarında yer almakla sınırlı olmayabilir. Markaların aynı zamanda yapay zekâların oluşturduğu cevapların içinde de görünür olması gerekebilir.",
+        ],
+      },
+      {
+        baslik: "GEO ve SEO birlikte nasıl çalışabilir?",
+        paragraflar: [
+          "En güçlü yaklaşım, SEO ve GEO'yu iki rakip strateji olarak görmek yerine aynı dijital altyapının iki farklı kullanım alanı olarak değerlendirmektir. Örneğin:",
+        ],
+        liste: [
+          "SEO web sitenizin bulunabilirliğini artırabilir.",
+          "Kaliteli içerik markanızın uzmanlığını gösterebilir.",
+          "Güvenilir kaynaklar marka otoritesini destekleyebilir.",
+          "Yapısal veri ve teknik optimizasyon web sitenizin içeriğinin daha iyi anlaşılmasına yardımcı olabilir.",
+          "GEO çalışmaları ise tüm bu dijital varlığın yapay zekâ destekli cevap ortamlarında nasıl temsil edildiğine odaklanabilir.",
+        ],
+      },
+      {
+        baslik: "Sonuç",
+        paragraflar: [
+          "SEO, internetin arama motorları döneminde markaların görünürlüğünü şekillendirdi. GEO ise yapay zekâ destekli arama ve cevap deneyimlerinin yükselişiyle birlikte ortaya çıkan yeni bir optimizasyon alanıdır.",
+          "SEO'nun temel hedefi arama sonuçlarında görünür olmaktır. GEO'nun hedefi ise yapay zekâ tarafından oluşturulan cevaplarda markanın doğru bağlamda görünür, güvenilir ve ilgili bir seçenek olmasını desteklemektir.",
+          "Bu nedenle işletmeler için mesele artık yalnızca “Google'da kaçıncı sıradayız?” değil. Aynı zamanda “Kullanıcı yapay zekâya sorduğunda markamız karşısına çıkıyor mu?” sorusudur.",
+          "Sonuç olarak hedef yalnızca Google'da bulunmak değil, kullanıcıların bilgi aradığı farklı ortamlarda doğru şekilde görünür olmaktır.",
+          "Arama davranışları değişirken dijital görünürlük de değişiyor. SEO hâlâ oyunun önemli bir parçası. Ancak oyunun tahtasına artık GEO da eklendi.",
+        ],
+      },
+    ],
+    rehberler: ["seo/seo-ve-geo", "geo/geo-nedir", "geo/chatgptte-nasil-gorunulur"],
+  },
+
+  /* ——— KONUK YAZI (Alper Batuhan Yılmaz) ———
      ⚠️ METİN BAŞKASINA AİT. Kaynağı "GEO NEDİR? (BLOG) — Seri 1, Sürüm v1.0,
         9.8.2026" başlıklı belge. Yapı ve cümleler korundu; yalnız aşağıdaki
         DÖRT AÇIK HATA düzeltildi (kaynakta öyleydi, kasıtlı değil):
@@ -57,8 +192,9 @@ export const YAZILAR: Yazi[] = [
         nedir?" sorularıyla ve `/seo/seo-ve-geo` rehberiyle aynı konuyu
         anlatıyor — yani kendi sayfalarımızla aynı sorgu için yarışabilir.
         Risk `rehberler` alanıyla azaltıldı: yazı rehberlere bağlanıyor, böylece
-        rakip değil giriş kapısı olarak konumlanıyor. Aynı konuda ÜÇÜNCÜ bir
-        sayfa açma. */
+        rakip değil giriş kapısı olarak konumlanıyor.
+        ↑ 08-11 GÜNCELLEME: kullanıcı üçüncü sayfayı (`geo-ve-seo-farki`) yine de
+        açtırdı; ayrım gerekçesi bu dosyanın en üstündeki yorumda. */
   {
     dilim: "geo-nedir",
     baslik: "GEO nedir?",

@@ -109,6 +109,10 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
      ⚠️ Cevap metni bölümün KENDİ paragraflarından geliyor, ayrıca yazılmıyor —
         sayfada görünen ile şemada yazan birebir aynı kalsın diye. Bu ikisi
         ayrışırsa şema "sayfada olmayan içerik" bildirir.
+     ⚠️ LİSTE MADDELERİ DE CEVABA GİRİYOR. Önce yalnız `paragraflar` alınıyordu;
+        `geo-nedir`in "GEO ne değildir?" bölümü SADECE liste olduğu için şemaya
+        BOŞ cevaplı bir soru basılıyordu (geçersiz FAQPage öğesi). Liste de
+        sayfada görünen içerik, dolayısıyla dâhil edilmesi hizayı bozmuyor.
      ⚠️ En az iki soru şartı: tek soruluk FAQPage anlamsız, gürültü üretir. */
   const sorular = y.bolumler.filter((b) => b.baslik.trim().endsWith("?"));
   if (sorular.length >= 2) {
@@ -120,7 +124,7 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
         name: b.baslik,
         acceptedAnswer: {
           "@type": "Answer",
-          text: (b.paragraflar ?? []).join(" "),
+          text: [...(b.paragraflar ?? []), ...(b.liste ?? [])].join(" "),
         },
       })),
     });
