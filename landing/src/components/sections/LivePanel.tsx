@@ -395,32 +395,29 @@ export function LivePanel() {
           Genel Bakış
         </span>
         {["AI Görünürlük", "SEO", "İçerik", "Rakipler"].map((t) => (
-          <span key={t} className="text-xs text-white/55">
+          <span key={t} className="hidden text-xs text-white/55 sm:inline">
             {t}
           </span>
         ))}
         <span className="ml-auto flex items-center gap-2">
-          <span className="h-6 w-32 rounded-md bg-white/[0.05]" />
+          <span className="hidden h-6 w-32 rounded-md bg-white/[0.05] md:block" />
           <span className="grid size-6 place-items-center rounded-full bg-pos text-[10px] font-bold text-black">
             DH
           </span>
         </span>
       </div>
 
-      <div className="grid grid-cols-[1.55fr_1fr] gap-4 p-5">
+      <div className="grid gap-4 p-5 lg:grid-cols-[1.55fr_1fr]">
         {/* SOL */}
         <div className="flex flex-col gap-4">
-          {/* ⚠️⚠️ BU BİLEŞENDE RESPONSIVE PREFİKS (sm:/md:/lg:) YOK, BİLEREK.
-              Panel artık HER genişlikte masaüstü düzeninde render ediliyor ve
-              mobile `Sonuc.tsx` onu bir bütün olarak KÜÇÜLTEREK (minyatür)
-              sığdırıyor — kullanıcı kararı: "masaüstündeki panel görünümünün
-              küçük bir varyasyonunu mobilde kullanalım".
-              ⚠️ Buraya `md:`/`lg:` geri eklersen minyatür bozulur: Tailwind
-                 breakpoint'leri VIEWPORT'a bakar, panelin kendi 1262px'lik
-                 genişliğine değil. Yani 375px'lik ekranda `lg:` kuralları
-                 çalışmaz ve panel mobil düzenine düşer. Düzeni değiştirmek
-                 gerekirse container query (`@container`) kullan. */}
-          <div className="grid grid-cols-3 gap-3">
+          {/* ⚠️⚠️ MOBİLDE 2 SÜTUN, MASAÜSTÜNDE 3. Önce her yerde `grid-cols-3`
+              vardı ve 375px'te ÖLÇÜLDÜ: panel 328px, iç dolgu düşünce sütun
+              başına 88px kalıyor; "TARANAN PROMPT" etiketi iki satıra sarıyor,
+              kartlar okunmuyordu. Kullanıcı bu bölüm için "kötü" dedi.
+              2 sütunda sütun ~144px: etiket tek satır, rakam rahat.
+              ⚠️ Üçüncü kart alta iniyor; bu bilinçli — üç kartı 88px'e sıkmak
+                 yerine ikisini okunur göstermek daha iyi ölçüldü. */}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             {KPI.map((k, i) => (
               <motion.div
                 key={k.label}
@@ -453,7 +450,7 @@ export function LivePanel() {
                 genişliği yiyor, "AI Görünürlük Aktivitesi" üç satıra ve
                 altyazı dört satıra kırılıyordu (390px'te ölçüldü). Sekme
                 sayısı artarsa bu kırılım noktasını yeniden bak. */}
-            <div className="flex flex-row items-start justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-sm font-semibold text-white/90">AI Görünürlük Aktivitesi</p>
                 {/* ⚠️ Altyazı seçili dönemi İZLER. Sabitken "Haftalık ... oranı"
