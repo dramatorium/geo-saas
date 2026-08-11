@@ -410,7 +410,14 @@ export function LivePanel() {
       <div className="grid gap-4 p-5 lg:grid-cols-[1.55fr_1fr]">
         {/* SOL */}
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-3 gap-3">
+          {/* ⚠️⚠️ MOBİLDE 2 SÜTUN, MASAÜSTÜNDE 3. Önce her yerde `grid-cols-3`
+              vardı ve 375px'te ÖLÇÜLDÜ: panel 328px, iç dolgu düşünce sütun
+              başına 88px kalıyor; "TARANAN PROMPT" etiketi iki satıra sarıyor,
+              kartlar okunmuyordu. Kullanıcı bu bölüm için "kötü" dedi.
+              2 sütunda sütun ~144px: etiket tek satır, rakam rahat.
+              ⚠️ Üçüncü kart alta iniyor; bu bilinçli — üç kartı 88px'e sıkmak
+                 yerine ikisini okunur göstermek daha iyi ölçüldü. */}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             {KPI.map((k, i) => (
               <motion.div
                 key={k.label}
