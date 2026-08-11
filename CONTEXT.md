@@ -1142,6 +1142,12 @@ Kullanıcı Google'ın People Also Ask bloğundan ekran görüntüsü getirdi. *
 **⚠️⚠️ "EN İYİ KİMDİR" SORUSUNDA KENDİMİZİ İŞARET ETMEDİK, BUNU BOZMA.** Cevap "tek doğru yok, şuna bakarak seç" diyor ve açıkça şunu ekliyor: piyasada "Türkiye'nin ilki/en iyisi" diyen birden fazla firma var, bu ifadeler doğrulanabilir bir şey anlatmıyor, biz o iddiayı kullanmıyoruz. Gerekçe: sayfanın geri kalanı kaynaksız iddia yayımlamama üzerine kurulu ve o şeritte zaten dört firma var (bkz. SEO-RAPOR bölüm 5). Kendimizi "en iyi" ilan etmek hem yalan hem ayırt edici olmayan bir hamle olurdu.
 **DOĞRULANDI:** `/sss` sayfasında dört soru da render ediliyor ve FAQPage şemasında **39 Question** görünüyor. `tsc --noEmit` exit 0.
 
+**★ 2026-08-11 (19) · ÜÇ BLOG YAZISININ DA YAZARI ARTIK ALPER BATUHAN YILMAZ.**
+Önceden yalnız `geo-nedir`de `yazar` doluydu; diğer ikisi boştu ve kod boş alanı "yazı Okami'nin kendisinin" diye yorumluyordu (`Article.author` kurum olarak basılıyordu). Kullanıcı isteğiyle iki yazıya da aynı isim eklendi.
+**⚠️ ALANIN ANLAMI DEĞİŞTİ:** `yazar` başlangıçta KONUK yazıları işaretlemek için vardı ("boşsa Okami'nin"). Artık üç yazının üçünde de dolu, yani `Article.author` her yazıda **Person** basıyor, hiçbirinde Organization yok. Yeni yazı eklerken bunu bilerek karar ver: alanı boş bırakırsan o yazı kuruma atfedilir ve diğer üçüyle tutarsız görünür.
+**DOĞRULANDI (sunulan HTML):** üç yazıda da `"@type":"Person","name":"Alper Batuhan Yılmaz"` şemada var ve imza sayfada görünüyor. `tsc --noEmit` exit 0.
+**⚠️ Yazım biçimi "Alper Batuhan Yılmaz"** (kullanıcı büyük harfle yazmıştı, sitede normal yazım kullanıldı; `geo-nedir`deki mevcut kayıtla birebir aynı olsun diye).
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.

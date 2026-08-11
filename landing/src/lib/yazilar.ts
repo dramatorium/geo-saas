@@ -163,6 +163,7 @@ export const YAZILAR: Yazi[] = [
     baslik: "Farkında olmadan AI tarayıcılarını engelliyor olabilirsiniz",
     ozet:
       "GEO'daki en sinsi hata: site Google'da görünmeye devam ederken yapay zekâ cevaplarından tamamen siliniyor. Nasıl kontrol edilir?",
+    yazar: "Alper Batuhan Yılmaz",
     tarih: "2026-08-08",
     giris: [
       "Bir markanın yapay zekâ cevaplarında hiç görünmemesinin en sık sebeplerinden biri, kimsenin bilerek almadığı bir karar: robots.txt dosyasının yapay zekâ tarayıcılarını engellemesi.",
@@ -219,6 +220,7 @@ export const YAZILAR: Yazi[] = [
     baslik: "llms.txt nedir, ne işe yarar, ne işe yaramaz",
     ozet:
       "Sitenizin ne olduğunu düz metinle anlatan bir dosya. Faydası gerçek ama sınırlı; abartılan ve atlanan yanlarıyla.",
+    yazar: "Alper Batuhan Yılmaz",
     tarih: "2026-08-06",
     giris: [
       "llms.txt, sitenin köküne konan düz bir metin dosyası. Amacı basit: siteyi okuyan bir dil modeline, bu sitenin ne olduğunu ve hangi sayfaların önemli olduğunu doğrudan söylemek.",
