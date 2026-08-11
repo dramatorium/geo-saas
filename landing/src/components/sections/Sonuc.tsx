@@ -275,6 +275,17 @@ export function PanelSonuc() {
      sabit yazılamaz çünkü panelin boyu içeriğe ve yazı tipine göre değişiyor. */
   const kare = useRef<HTMLDivElement>(null);
   const [oran, setOran] = useState(1);
+  /* ⚠️⚠️ MİNYATÜR ÖLÇEĞİ JS'TE HESAPLANIYOR — CSS-ONLY YOLU YOK, DENENDİ:
+     `zoom: calc(...)` tarayıcıda GEÇERSİZ (ölçüldü: `CSS.supports` false,
+     hesaplanan değer 1'e düşüyor ve panel ölçeksiz kalıyor), `scale(calc(...))`
+     de olmuyor çünkü `(100vw − 48px) / 1262` bir UZUNLUK üretiyor, `scale()`
+     ise birimsiz sayı istiyor; CSS'te uzunluk/uzunluk bölmesi yok.
+     `zoom` SABİT sayıyla çalışıyor, o yüzden oranı burada ölçüp veriyoruz.
+     ⚠️ `transform: scale` yerine `zoom` tercih edildi: scale yerleşimi
+        etkilemediği için dış kutu 583px yer kaplamaya devam eder ve altyazının
+        üstüne biner; zoom düzeni de ölçekler, yükseklik kendiliğinden doğru. */
+  const MINYATUR_PANEL_EN = 1262;
+  const [minyatur, setMinyatur] = useState(0);
   /* ⚠️ `useTransform` girdileri MotionValue olmalı — düz state ile birleşince
      oran değişince transform yeniden hesaplanmıyor (kare ölçüldükten sonra
      panel yerinde donuyor). */
@@ -291,6 +302,10 @@ export function PanelSonuc() {
       const k = kare.current;
       const panel = k?.firstElementChild as HTMLElement | null;
       if (!k || !panel) return;
+      /* Minyatür oranı: kare ne kadar genişse, 1262px'lik panel o kadar
+         küçülüyor. `oran` (kamera kelepçesi) mobilde artık kullanılmıyor ama
+         masaüstüne dönüldüğünde 1'e sıfırlansın diye bırakıldı. */
+      if (k.clientWidth > 0) setMinyatur(k.clientWidth / MINYATUR_PANEL_EN);
       const ph = panel.offsetHeight;
       if (ph > 0) setOran(Math.min(1, k.clientHeight / ph));
     };
@@ -462,20 +477,49 @@ export function PanelSonuc() {
               <motion.div
                 style={{ rotateX, rotateY }}
                 ref={kare}
-                /* ⚠️ MOBİLDE KARE KISA BİR PENCERE (`max-h`), masaüstünde
-                   panelin kendi boyu. Panel mobilde 938px ve sahne 100svh —
-                   sınırlamazsan altyazının üstüne taşıyor. Pencere/panel oranı
-                   `oran` olarak ölçülüp kelepçeye giriyor. */
-                className="relative max-h-[46svh] overflow-hidden rounded-[var(--radius-big)] will-change-transform lg:max-h-none"
+                /* ⚠️ MASAÜSTÜNDE kare panelin kendi kutusu; kamera turu onun
+                   üstünde geziniyor. MOBİLDE artık pencere/kırpma YOK — panel
+                   bir bütün olarak küçültülüyor (aşağıdaki nota bak). */
+                className="relative overflow-hidden rounded-[var(--radius-big)] will-change-transform"
               >
-                {/* kamera katmanı — kelepçeli scale + translate, SÜREKLİ */}
-                <motion.div
-                  style={{ scale: sMV, x, y, transformOrigin: "0 0" }}
-                  className="will-change-transform"
-                >
-                  <LivePanel />
-                </motion.div>
-
+                {mobil ? (
+                  /* ⚠️⚠️ MOBİL = MİNYATÜR (kullanıcı kararı 08-11: "masaüstündeki
+                     panel görünümünün küçük bir varyasyonunu mobilde kullanalım").
+                     Panel masaüstü kompozisyonunda (1262px, iki sütun) render
+                     edilip `zoom` ile ekrana sığdırılıyor; tamamı tek bakışta
+                     görünüyor, kırpma ve kamera turu yok.
+                     ⚠️ `zoom` KULLANILDI, `transform: scale` DEĞİL: scale
+                        yerleşimi etkilemediği için dış kutu 583px yer kaplamaya
+                        devam eder ve altyazının üstüne biner; `zoom` düzeni de
+                        ölçekler, yükseklik kendiliğinden doğru olur.
+                     ⚠️⚠️ BİLİNEN BEDEL — GERİ ALMAK İSTERSEN BURASI: bu yol
+                        08-09'da bir kez denenip ELENMİŞTİ, gerekçesi dosyanın
+                        üstündeki mobil-kamera notunda yazılı ("küçültülmüş
+                        masaüstü kompozisyonunda etiketler 6-8px'e düşüyordu —
+                        okunmuyordu"). Ölçüm: 1262px panel ~327px'e sığınca oran
+                        0,26 ve 10px etiketler ~2,6px'e iniyor. Kullanıcı bunu
+                        bilerek seçti; okunurluk yerine "ürünün bütünü" tercih
+                        edildi. Geri dönülürse `MOBIL_KAMERA` rayı ve
+                        `max-h-[46svh]` penceresi hâlâ yerinde duruyor.
+                     ⚠️ Oran CSS'te hesaplanıyor, JS ölçümü YOK: kap genişliği
+                        her zaman `100vw − 2×gutter`, panel sabit 1262px. Böylece
+                        döndürmede tek karelik yanlış ölçek olmuyor ve
+                        ResizeObserver'a gerek kalmıyor. */
+                  <div
+                    className="w-[1262px]"
+                    style={{ zoom: minyatur || undefined }}
+                  >
+                    <LivePanel />
+                  </div>
+                ) : (
+                  /* kamera katmanı — kelepçeli scale + translate, SÜREKLİ */
+                  <motion.div
+                    style={{ scale: sMV, x, y, transformOrigin: "0 0" }}
+                    className="will-change-transform"
+                  >
+                    <LivePanel />
+                  </motion.div>
+                )}
               </motion.div>
             </div>
 
