@@ -363,7 +363,22 @@ export function PanelSonuc() {
     window.addEventListener("resize", olc);
     return () => window.removeEventListener("resize", olc);
   }, []);
+  /* ⚠️⚠️ MASKE YALNIZ MASAÜSTÜNDE — MOBİLDE KAPALI, AÇMA.
+     Bu maske sahneyi ilerledikçe aşağıdan yukarı SİLİYOR; masaüstünde doğru,
+     çünkü silinen yerin altından `Odak` bölümü giriyor (`lg:-mt-[100svh]`) ve
+     geçiş yumuşak oluyor. MOBİLDE O BİNDİRME YOK (`Odak.tsx` bindirmesi `lg:`
+     ile masaüstüne özel, `bindirmeBasi` de mobilde 1). Maske çalışmaya devam
+     edince sahne siliniyor ama altından hiçbir şey gelmiyor → geriye SİYAH
+     kalıyordu. Kullanıcı bunu iki turda bildirdi: "4'e gelince siyah şey
+     geliyor ve diğer kısım geliyor".
+     ⚠️ Hesap: `kenar = pist·(1−ham)`; mobilde pist 2436px, yani ham 0,7'de
+        (4. durak civarı) görünür alan ~730px'e, ham 0,9'da ~243px'e iniyor —
+        sahne 812px olduğu için son duraklarda ekranın çoğu siliniyordu.
+     ⚠️ `mobil` bir state; `useTransform` girdisi olmadığı için değeri closure'dan
+        okunuyor. Bileşen `mobil` değişince yeniden render olduğundan burada
+        sorun yok, ama maskeyi başka bir değere bağlarsan bunu kontrol et. */
   const sahneMaske = useTransform(ham, (v) => {
+    if (mobil) return "none";
     const kenar = Math.max(0, pist * (1 - v));
     const bant = 140;
     return `linear-gradient(to bottom, #000 ${Math.max(0, kenar - bant)}px, transparent ${kenar}px)`;
@@ -509,7 +524,9 @@ export function PanelSonuc() {
                     className="w-[1262px]"
                     style={{ zoom: minyatur || undefined }}
                   >
-                    <LivePanel />
+                    {/* ⚠️ `hemenOynat` ŞART: `zoom` görünürlük tespitini bozuyor,
+                        onsuz panelin içi boş kalıyor (gerekçe LivePanel'de). */}
+                    <LivePanel hemenOynat />
                   </div>
                 ) : (
                   /* kamera katmanı — kelepçeli scale + translate, SÜREKLİ */

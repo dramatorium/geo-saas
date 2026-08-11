@@ -266,12 +266,19 @@ function hesapla(veri: readonly { et: string; v: number }[]) {
 
 const HESAP = SERILER.map((s) => hesapla(s.veri));
 
-export function LivePanel() {
+export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {}) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.25 });
   /* ⚠️ Yenilemede KPI sayaçları 0'da donuyordu — bkz. useYuklemedeGorunur. */
   const yuklemede = useYuklemedeGorunur(ref);
-  const play = inView || yuklemede;
+  /* ⚠️⚠️ `hemenOynat` MİNYATÜR İÇİN ŞART — KALDIRMA. Mobil minyatürde panel
+     `zoom: ~0.27` ile küçültülüyor ve BU, görünürlük tespitini bozuyor:
+     `useInView` de `useYuklemedeGorunur` de tetiklenmiyor, sonuçta KPI
+     kartları `opacity: 0`da kalıp panel BOŞ görünüyordu (ölçüldü 08-11:
+     dört kartın dördü de opacity 0, sayaçlar 0'da donmuş).
+     Minyatürde zaten tek tek rakam okunmuyor; önemli olan panelin DOLU
+     görünmesi, o yüzden orada animasyon beklemeden başlatılıyor. */
+  const play = hemenOynat || inView || yuklemede;
   const reduce = useReducedMotion();
 
   /* Skor halkası: 38/100 → çevrenin %38'i.
