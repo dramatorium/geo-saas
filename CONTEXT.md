@@ -1067,7 +1067,7 @@ Koyu sarı bant kalktı; `#ff6b6b` (koyu yüzeyde ölçülmüş güvenli kırmı
 · **ŞABLON DİZESİ:** HTML yorumuna ters tırnak koydum, `node --check` anında patladı (bu depoda 4. kez). `app.js` içindeki HTML yorumlarına ASLA ters tırnak yazma.
 · **CSS ÖZGÜLLÜĞÜ:** mobil kuralı `.okp .feat` diye yazdım, asıl tanım `.okp .plan .feat` (üç sınıf) olduğu için HİÇ uygulanmadı. Media query özgüllüğü ARTIRMAZ. Ölçümde sütun hâlâ 83px çıkınca yakalandı.
 · **TÜRKÇE KÜÇÜK HARF:** `'HAFTALIK'.toLowerCase()` → "haftalik" (noktalı i). `toLocaleLowerCase('tr')` şart.
-**⚠️ VERİ NOTU:** `config/plans.js:110` `taramaSikligi: 'GUNLUK'` — Türkçe karaktersiz, panelde "gunluk otomatik tarama" diye çıkıyor. Kaynakta `'GÜNLÜK'` olmalı; dokunmadım çünkü bu alanı okuyan başka yer olabilir, önce grep'le.
+**✔ VERİ NOTU KAPANDI:** `config/plans.js:110` `taramaSikligi: 'GUNLUK'` → **`'GÜNLÜK'`** (panelde "gunluk otomatik tarama" diye çıkıyordu). Değiştirmeden önce grep'lendi: bu alan yalnız iki yerde geçiyor (config tanımı + `app.js`'te görüntüleme), hiçbir yerde string KARŞILAŞTIRMASINA girmiyor, o yüzden güvenli. Kardeşi `'HAFTALIK'` doğru — Türkçe yerelde I → ı olduğu için "haftalık" veriyor. **DOĞRULANDI (uçtan uca, API yanıtı):** üç paket sırasıyla "haftalık / haftalık / **günlük** otomatik tarama".
 **DOĞRULANDI:** üç paket doğru ad+fiyatla · yatay taşma 0 · `.feat` tek sütun (180px) · onay butonu kapalı · `npm test` **949 pass / 0 fail** · `node --check` temiz · şablon-tuzağı testi yeşil.
 
 ## DOCS

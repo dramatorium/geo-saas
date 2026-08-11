@@ -107,7 +107,13 @@ export const BILLING_PACKAGES = Object.freeze({
     /* Landing matrisi: + geniş içerik kapsamı · öncelikli destek · GÜNLÜK tarama.
        ⚠️ Kademe yine PRO: çok kiracılı panel / ekip / white-label YALNIZ Ajans
           Ortaklığı'nda var ve o paket self-servis DEĞİL (teklif usulü). */
-    limitler: Object.freeze({ injector: true, taramaSikligi: 'GUNLUK' }),
+    /* ⚠️ 'GÜNLÜK' TÜRKÇE KARAKTERLİ YAZILIR, 'GUNLUK' DEĞİL. Bu değer panelde
+       ham gösteriliyor (`app.js` → `String(...).toLocaleLowerCase('tr')`) ve
+       ASCII hâli ekranda "gunluk otomatik tarama" diye çıkıyordu. Kardeşi
+       'HAFTALIK' doğru: Türkçe yerelde I → ı olduğu için "haftalık" veriyor.
+       ⚠️ Bu alan hiçbir yerde string KARŞILAŞTIRMASINA girmiyor (yalnız
+          tanım + görüntüleme); değiştirmeden önce yine de grep'le. */
+    limitler: Object.freeze({ injector: true, taramaSikligi: 'GÜNLÜK' }),
   }),
 });
 
