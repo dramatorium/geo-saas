@@ -1136,6 +1136,12 @@ Kullanıcı önce "lokal markalar kısmı gözükmüyor" dedi, sonra "onları yu
 **DOĞRULANDI (ekran görüntüsü):** iki logo da ilk ekranda net görünüyor (LAGANT ve by Karanfil Çiçekçilik), kaydırma gerekmiyor. `tsc --noEmit` exit 0.
 **⚠️ DERS:** bu sayfada Reveal/animasyon kusurunu İLK KAREDE ölçme, en az iki saniye bekle. İlk ölçümde "animasyon ortası" sanıp geçmiştim; donmuş olduğu ancak bekleyince anlaşıldı. Aynı tuzak minyatür panelde de yaşandı (kartlar opaklık 0).
 
+**★ 2026-08-11 (18) · SSS'E GOOGLE "DİĞER SORULAR"DAN 4 GERÇEK SORGU EKLENDİ (36 → 40).**
+Kullanıcı Google'ın People Also Ask bloğundan ekran görüntüsü getirdi. **⚠️ Bu sorular tahmin değil ÖLÇÜLEN arama niyeti; yenilerini eklerken aynı yolu izle.**
+**EKLENENLER:** "GEO ajansı nedir?" (geo) · "GEO'nun açılımı nedir?" (geo) · "SEO ve GEO uzmanı ne yapar?" (seo) · "Türkiye'nin en iyi SEO uzmanı kimdir?" (seo). Hepsi ilgili rehbere bağlandı (`geo/geo-nedir`, `seo/seo-ve-geo`).
+**⚠️⚠️ "EN İYİ KİMDİR" SORUSUNDA KENDİMİZİ İŞARET ETMEDİK, BUNU BOZMA.** Cevap "tek doğru yok, şuna bakarak seç" diyor ve açıkça şunu ekliyor: piyasada "Türkiye'nin ilki/en iyisi" diyen birden fazla firma var, bu ifadeler doğrulanabilir bir şey anlatmıyor, biz o iddiayı kullanmıyoruz. Gerekçe: sayfanın geri kalanı kaynaksız iddia yayımlamama üzerine kurulu ve o şeritte zaten dört firma var (bkz. SEO-RAPOR bölüm 5). Kendimizi "en iyi" ilan etmek hem yalan hem ayırt edici olmayan bir hamle olurdu.
+**DOĞRULANDI:** `/sss` sayfasında dört soru da render ediliyor ve FAQPage şemasında **39 Question** görünüyor. `tsc --noEmit` exit 0.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.

@@ -532,6 +532,64 @@ export const SSS: SssGirdi[] = [
     anahtar: ["geo metrikleri", "görünürlük skoru", "performans nasıl ölçülür", "seo ölçüm"],
     rehber: "geo/ai-share-of-voice",
   },
+  /* ——— GOOGLE "DİĞER SORULAR"DAN ALINAN GERÇEK SORGULAR (08-11) ———
+     ⚠️ Bu dört soru uydurulmadı; kullanıcı Google'ın "Diğer sorular"
+        (People Also Ask) bloğundan ekran görüntüsüyle getirdi. Yani gerçek
+        arama niyeti. Yenilerini eklerken aynı yolu izle: tahmin edilen değil,
+        ÖLÇÜLEN sorgu.
+     ⚠️ "En iyi kimdir" sorusuna kendimizi işaret ETMİYORUZ. Sayfanın geri
+        kalanı kaynaksız iddia yayımlamama üzerine kurulu ve piyasada
+        "Türkiye'nin ilki/en iyisi" diyen en az dört firma var; o şeride
+        girmek hem yalan hem ayırt edici değil. Onun yerine okuyucuya nasıl
+        seçeceğini anlatıyoruz. */
+  {
+    id: "geo-geo-ajansi-nedir",
+    kategori: "geo",
+    soru: "GEO ajansı nedir?",
+    cevap: [
+      "GEO ajansı, bir markanın yapay zekâ cevaplarında anılması için çalışan hizmet sağlayıcıdır.",
+      "İşin kapsamı genelde üç başlıkta toplanır: markanın hangi sorularda görünüp görünmediğini ölçmek, sitedeki yapısal sinyalleri (JSON-LD, llms.txt) düzenlemek ve içeriği alıntılanabilir biçime getirmek.",
+      "Seçerken tek soru yeter: yaptığı işin öncesini ve sonrasını ölçüyor mu, yoksa yalnız içerik mi üretiyor. Ölçüm yoksa iyileşmenin olup olmadığı bilinemez.",
+    ],
+    anahtar: ["geo ajansi", "geo ajansı", "generative engine optimization ajansı", "yapay zeka ajansı"],
+    rehber: "geo/geo-nedir",
+  },
+  {
+    id: "geo-geonun-acilimi-nedir",
+    kategori: "geo",
+    soru: "GEO'nun açılımı nedir?",
+    cevap: [
+      "GEO, Generative Engine Optimization ifadesinin kısaltmasıdır; Türkçesi üretken motor optimizasyonu.",
+      "Buradaki \u201Cgenerative engine\u201D, cevabı bir bağlantı listesi olarak değil metin olarak üreten sistemleri anlatır: ChatGPT, Gemini, Perplexity ve benzerleri.",
+      "Coğrafi anlamdaki \u201Cgeo\u201D ile ilgisi yoktur; yerel SEO ile karıştırılmaması gereken ayrı bir alandır.",
+    ],
+    anahtar: ["geo acilimi", "geo ne demek", "generative engine optimization", "geo kısaltması"],
+    rehber: "geo/geo-nedir",
+  },
+  {
+    id: "seo-geo-uzmani-ne-yapar",
+    kategori: "seo",
+    soru: "SEO ve GEO uzmanı ne yapar?",
+    cevap: [
+      "İki işi birlikte yürütür: sitenin arama sonuçlarındaki sıralamasını ve yapay zekâ cevaplarındaki görünürlüğünü.",
+      "Pratikte gün içinde yaptığı şeyler ayrışır. SEO tarafında teknik hijyen, içerik ve bağlantı; GEO tarafında motorlarda anılma ölçümü, yapısal veri ve içeriğin alıntılanabilirliği.",
+      "İki alan aynı temele yaslanır, bu yüzden ayrı ekip gerekmez: iyi yapılandırılmış ve doğru bilgi veren bir site her ikisinde de kazanır.",
+    ],
+    anahtar: ["seo geo uzmani", "geo uzmanı ne yapar", "seo uzmanı görevleri", "geo specialist"],
+    rehber: "seo/seo-ve-geo",
+  },
+  {
+    id: "seo-turkiyenin-en-iyi-seo-uzmani-kimdir",
+    kategori: "seo",
+    soru: "Türkiye'nin en iyi SEO uzmanı kimdir?",
+    cevap: [
+      "Bu sorunun tek doğru cevabı yok; SEO sonucu sektöre, rekabete ve sitenin başlangıç durumuna göre değiştiği için \u201Cen iyi\u201D diye ölçülebilir bir sıra oluşmuyor.",
+      "Değerlendirirken şuna bakmak daha işe yarar: yaptığı çalışmanın öncesini ve sonrasını sayıyla gösteriyor mu, hangi metriği hangi tarihte ölçtüğünü söylüyor mu, sonuç gelmediğinde bunu da raporluyor mu.",
+      "Kendi adımıza net olalım: piyasada \u201CTürkiye'nin ilki\u201D ya da \u201Cen iyisi\u201D diyen birden fazla firma var ve bu ifadeler doğrulanabilir bir şey anlatmıyor. Biz o iddiayı kullanmıyoruz; yalnız ölçtüğümüz sayıları paylaşıyoruz.",
+    ],
+    anahtar: ["en iyi seo uzmani", "türkiye seo uzmanı", "seo danışmanı seçimi", "iyi seo ajansı"],
+    rehber: "seo/seo-ve-geo",
+  },
 ];
 
 /** Kategorisine göre gruplayıp sayfadaki sırayla döndürür. */
