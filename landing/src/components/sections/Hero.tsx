@@ -150,7 +150,17 @@ export function Hero() {
     <section
       id="hero"
       data-bolum="hero"
-      className="relative wrap pt-16 pb-12 md:pt-28 md:pb-20"
+      /* ⚠️⚠️ MOBİL DOLGULAR KISILDI (08-11), MASAÜSTÜ AYNI. Kullanıcı logo
+         şeridi için "onları yukarı çeksen" dedi. ÖLÇÜLDÜ (375x812): hero
+         66-762 (696px) ve TrustBand hemen 762'de başlıyordu; ekran 812px
+         olduğu için ilk ekranda yalnız metnin bir kısmı görünüyor, logolar
+         (824+) tamamen dışarıda kalıyordu.
+         Mobilde pt 64->48, pb 48->8 ile 56px kazanıldı; şerit yukarı geldi.
+         ⚠️ `md:` değerlerine DOKUNULMADI: masaüstünde hero zaten ekrandan
+            kısa, orada sorun yoktu ve dolguyu kısmak kompozisyonu bozardı.
+         ⚠️ pb'yi 8px'in altına indirme: hero içeriği ile logo şeridi
+            birbirine yapışır, iki blok tek yığın gibi okunur. */
+      className="relative wrap pt-12 pb-2 md:pt-28 md:pb-20"
     >
       {/* ——— ATMOSFER ———
           ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje

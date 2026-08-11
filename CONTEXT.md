@@ -1128,6 +1128,14 @@ Kullanıcı "diğer sayfalarda da h1 olsun" dedi; **ÖLÇÜLDÜ: 17 sayfanın 17
 **YAPILAN:** `pb-4` → **`pb-20 md:pb-16`**. **DOĞRULANDI:** logoların altı ile Statement arası **0 → 64px**, TrustBand yüksekliği 102 → 166px, `tsc --noEmit` exit 0. ⚠️ Görsel teyit alınamadı (scrollTo kaydırma motoru tarafından eziliyor); gerçek cihazda bakılmalı, şerit hâlâ dar geliyorsa `pb` değerini artır.
 **⚠️ Bir sonraki bölümün başlangıcını oynatan herkes bu değeri YENİDEN ÖLÇSÜN;** gözle "yeterli görünüyor" demek yerine iki kutunun absolute konumuna bak.
 
+**★★ 2026-08-11 (17) · LOGOLAR GERÇEKTEN GÖRÜNMÜYORDU: SEBEP YERLEŞİM DEĞİL, DONMUŞ REVEAL KALEMİYDİ.**
+Kullanıcı önce "lokal markalar kısmı gözükmüyor" dedi, sonra "onları yukarı çeksen sadece logolar ile birlikte". İki ayrı kusur çıktı, ikisi de düzeltildi.
+**(1) YERLEŞİM:** hero mobilde 66-762 (696px) ve TrustBand hemen 762'de başlıyordu; ekran 812px olduğu için logolar (824+) ilk ekranın DIŞINDA kalıyordu. Hero'nun mobil dolguları kısıldı (`pt-16 pb-12` → `pt-12 pb-2`, 56px kazanç), `md:` değerlerine DOKUNULMADI. Logolar **824 → 768-808**, yani ilk ekrana girdi.
+**(2) ⚠️⚠️ ASIL KUSUR — REVEAL KALEMİ HİÇ TETİKLENMİYORDU:** kapsayıcı `Reveal` "show"a geçip METİN açılıyordu (opaklık 1), ama logo kalemi "hidden"da DONUYORDU. ÖLÇÜLDÜ: iki saniye sonra bile opaklık **0,0105** ve transform hâlâ `translateY(15,86px)`. Yani stagger o çocuğa hiç ulaşmıyordu; şerit ekranın en altında olduğu için `viewportOnce` eşiği (`amount: 0.2` + alt kenardan `-8%` kısma) sınırda kalıyor ve kalem açılmıyordu.
+**ÇÖZÜM:** logolar `RevealItem`dan çıkarılıp düz `div` içine alındı. Metin `RevealItem` içinde kaldı. Gerekçe: logolar sayfanın güven katmanı, görünmemeleri animasyon kazancından çok daha pahalı.
+**DOĞRULANDI (ekran görüntüsü):** iki logo da ilk ekranda net görünüyor (LAGANT ve by Karanfil Çiçekçilik), kaydırma gerekmiyor. `tsc --noEmit` exit 0.
+**⚠️ DERS:** bu sayfada Reveal/animasyon kusurunu İLK KAREDE ölçme, en az iki saniye bekle. İlk ölçümde "animasyon ortası" sanıp geçmiştim; donmuş olduğu ancak bekleyince anlaşıldı. Aynı tuzak minyatür panelde de yaşandı (kartlar opaklık 0).
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.

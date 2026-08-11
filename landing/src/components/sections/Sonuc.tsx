@@ -41,7 +41,20 @@ export function TrustBand() {
         {/* .ht-cap eskiden rgba(36,26,18,.52) → 3,43:1, AA altıydı. Artık --color-sub (5,99:1). */}
         <span className="text-sm font-medium text-t2">Lokal markalar Okami&rsquo;ye güveniyor.</span>
       </RevealItem>
-      <RevealItem>
+      {/* ⚠️⚠️ LOGOLAR `RevealItem` İÇİNDE DEĞİL, BİLEREK. Kullanıcı 08-11'de
+          "lokal markalar kısmı gözükmüyor" dedi ve sebep buydu: kapsayıcı
+          `Reveal` "show"a geçip METİN açılıyordu (opaklık 1), ama logo kalemi
+          "hidden" durumunda DONUYORDU. ÖLÇÜLDÜ: iki saniye sonra bile
+          opaklık 0,0105 ve transform hâlâ translateY(15,86px), yani stagger
+          bu çocuğa hiç ulaşmıyordu. Şerit ekranın en altında olduğu için
+          `viewportOnce` eşiği (amount 0,2 + alt kenardan %8 kısma) sınırda
+          kalıyor ve kalem tetiklenmiyor.
+          Logolar sayfanın güven katmanı; görünmemeleri animasyon kazancından
+          çok daha pahalı. Bu yüzden animasyondan çıkarıldı, metin `RevealItem`
+          içinde kaldı.
+          ⚠️ Geri sarmak istersen önce eşiği düzelt ve İKİ SANİYE SONRA
+             opaklığı ÖLÇ; ilk karede bakmak yanıltıyor. */}
+      <div>
         <ul className="flex flex-wrap items-center justify-center gap-x-12 gap-y-6">
           {LOGOS.map((l) => (
             <li key={l.src}>
@@ -56,7 +69,7 @@ export function TrustBand() {
             </li>
           ))}
         </ul>
-      </RevealItem>
+      </div>
     </Reveal>
   );
 }
