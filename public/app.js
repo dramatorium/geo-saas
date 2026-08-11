@@ -6469,9 +6469,17 @@ function renderOverview(){
         <div class="col">
           <div class="card">
             <div class="card-h"><div class="t">Ödeme Yöntemi</div></div>
-            <div class="pay sel"><span class="pradio"></span><div><div class="cardno">•••• •••• •••• 4242</div><div class="cardmeta">Visa · son kullanım 08/27</div></div><span style="margin-left:auto; font-weight:800; font-style:italic; color:#1a1f71; font-size:14px">VISA</span></div>
-            <button class="btn" style="border:1px solid var(--rule); width:100%; justify-content:center; color:var(--ink); background:var(--card)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Yeni Kart</button>
-            <div class="disc"><input class="input" placeholder="İndirim kodu" /><button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">Uygula</button></div>
+            <!-- SAHTE KART BLOGU KALDIRILDI (08-12, kullanici istegi).
+                 Burada "4242" numarali sahte bir Visa karti, "Yeni Kart"
+                 dugmesi ve calismayan bir indirim kodu alani vardi. Ucu yoktu:
+                 kart bilgisi Iyzico'nun kendi sayfasinda aliniyor, bizde hicbir
+                 zaman saklanmiyor; indirim kodu icin de bir uc yok.
+                 bindBilling() bunlari her yuklemede JS ile gizliyordu, yani
+                 kullanici oturumsuz iskelette yine de goruyordu. Gizlemek
+                 yerine kaldirildi.
+                 UYARI: buraya sahte kart/indirim geri koyma. Gercek bir kayitli
+                 kart listesi istenirse once uc yazilmali. -->
+            <div class="note2" style="margin-top:0">Kart bilgileri güvenli <b>Iyzico</b> ödeme sayfasında alınır; burada saklanmaz. "Aboneliği Onayla" sizi Iyzico'ya yönlendirir.</div>
           </div>
           <div class="card">
             <div class="card-h"><div class="t">Sipariş Özeti</div></div>
@@ -6931,7 +6939,14 @@ function renderOverview(){
           <div class="set-field"><label>Kullanıcı adı</label><div class="input-check"><input class="input" value="" placeholder="kullanici-adi" /><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></div></div>
           <div class="set-field"><label>Biyografi</label><textarea class="input" id="bioField" maxlength="160" rows="3" style="resize:vertical; min-height:78px">İstanbul'da yapı market, boya ve dekorasyon. Doğrulanmış GEO ile AI motorlarında görünür.</textarea><div class="char-count" id="bioCount">— karakter kaldı</div></div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; padding-top:16px; border-top:1px solid var(--hair)">
-            <button class="btn btn-danger">Hesabı sil</button>
+            <!-- 08-12: silme akisi bindAccount icinde bagli (secici
+                 .btn-danger); buraya kimlik verildi ki secici kazara
+                 degisirse de yakalansin. Uc: DELETE /api/auth/me, parola
+                 zorunlu (authController re-auth istiyor: ele gecen bir
+                 oturum hesabi silemesin).
+                 UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken
+                 kapanir (bu dosyada besinci kez oldu). -->
+            <button class="btn btn-danger" id="hesabiSil">Hesabı sil</button>
             <div style="display:flex; gap:10px">
               <button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">İptal</button>
               <button class="btn btn-ink">Değişiklikleri kaydet</button>
@@ -6983,9 +6998,19 @@ function renderOverview(){
         </div>
         <div class="card">
           <div class="card-h"><div class="t">Aktif Oturumlar</div></div>
-          <div class="team-row"><span class="tav">💻</span><div class="ti"><b>macOS · Chrome</b><span>İstanbul · şu an aktif</span></div><span class="badge ok" style="padding:2px 9px"><span class="pt"></span>Bu cihaz</span></div>
-          <div class="team-row"><span class="tav">📱</span><div class="ti"><b>iPhone · Safari</b><span>İstanbul · 2 gün önce</span></div></div>
-          <button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card); margin-top:12px">Tüm diğer oturumları kapat</button>
+          <!-- SAHTE CIHAZ LISTESI KALDIRILDI (08-12, kullanici: "acik olmayan
+               cihazlar olmamali"). Burada "macOS · Chrome · Istanbul · su an
+               aktif" ve "iPhone · Safari · Istanbul · 2 gun once" diye IKI
+               UYDURMA satir vardi; ikisi de sabit metindi, hicbir veriye
+               bagli degildi. Konum bilgisi de uydurmaydi.
+               UYARI: gercek bir liste icin BACKEND YOK. routes/auth.js
+               yalniz logout ve logout-all sunuyor; oturumlari cihaz cihaz
+               listeleyen bir uc yazilmadan bu bolum doldurulamaz. Uydurma
+               satir geri koyma.
+               UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken
+               kapanir. -->
+          <p style="font-size:13px; color:var(--sub); line-height:1.6; margin:0 0 14px">Şu anda bu cihazda oturum açıksınız. Parolanızın veya bir cihazınızın ele geçtiğini düşünüyorsanız tüm oturumları kapatın; bu cihaz dâhil her yerde yeniden giriş gerekir.</p>
+          <button class="btn" id="oturumlariKapat" style="border:1px solid var(--rule); color:var(--ink); background:var(--card); margin-top:0">Tüm oturumları kapat</button>
         </div>
        </div>
 
@@ -7152,8 +7177,11 @@ function renderOverview(){
     <div class="foot-grid">
       <div class="foot-brand">
         <div class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></div>
-        <p>Doğrulanmış GEO platformu: işletmeni AI motorlarında alıntılanabilir yap; görünürlüğü ölç, yapısal sinyali deploy et, before/after ile doğrula.</p>
-        <div class="fkick">DIAGNOSE → FIX → DEPLOY → SEE THE GROWTH</div>
+        <!-- 08-12: footer tanitim metni ve "DIAGNOSE -> FIX -> DEPLOY -> SEE
+             THE GROWTH" seridi kullanici istegiyle kaldirildi. Panel oturum
+             acmis musterinin calisma alani; orada urunun satis cumlesini
+             tekrarlamanin isi yok. Geri eklemek istersen once neden gerektigini
+             yaz. -->
       </div>
       <div class="foot-col"><h4>Ürün</h4><a data-screen="overview">Genel Bakış</a><a data-screen="visibility">AI Görünürlük</a><a data-screen="seo">SEO</a><a data-screen="content">İçerik</a><a data-screen="competitors">Rakipler</a><a data-screen="setup">Kurulum</a></div>
       <div class="foot-col"><h4>Hesap</h4><a data-screen="portfolio">Portföy</a><a data-screen="billing">Faturalandırma</a><a data-screen="actions">Aksiyonlar</a><a data-screen="profile">Profil</a><a data-screen="settings">Ayarlar</a><a href="#" data-screen="rehber">Rehber</a></div>
@@ -8644,10 +8672,21 @@ function bindAccount(root, me){
       };
     }
     if (cards[2]) bind2fa(cards[2], user);
+    /* ⚠️ 08-12: BURADA SAHTE CİHAZ SATIRLARI JS İLE SİLİNİYORDU
+       (`.team-row` remove + yerine not ekleme). Sorun şuydu: temizlik yalnız
+       OTURUM AÇILDIKTAN sonra çalışıyordu, oturumsuz iskelette uydurma
+       "iPhone · Safari · 2 gün önce" satırı ekranda duruyordu ve kullanıcı
+       onu gördü. Sahte satırlar markup'tan tamamen çıkarıldı, not da statik
+       hâle geldi; burada yalnız düğmeyi bağlamak kaldı.
+       ⚠️ Kural: sahteyi JS ile GİZLEME, markup'a hiç yazma. */
     if (cards[3] && !cards[3].dataset.wired){ cards[3].dataset.wired='1';
-      cards[3].querySelectorAll('.team-row').forEach(function(r){ r.remove(); });
-      if (!cards[3].querySelector('.ses-note')) cards[3].querySelector('.card-h').insertAdjacentHTML('afterend','<div class="note2 ses-note" style="margin-top:0">Oturum listesi gizlilik için saklanmaz. Şüpheli erişimde tüm oturumları kapatabilirsin.</div>');
-      const lo = cards[3].querySelector('.btn'); if (lo) lo.onclick = function(){ document.getElementById('logoutAllBtn')?.click(); };
+      const lo = cards[3].querySelector('#oturumlariKapat') || cards[3].querySelector('.btn');
+      if (lo) lo.onclick = async function(){
+        if (!confirm('Bu hesabın TÜM cihazlardaki oturumları kapatılacak (bu cihaz dâhil).\n\nDevam edilsin mi?')) return;
+        try { await api('/api/auth/logout-all', { method:'POST' }); toast('Tüm oturumlar kapatıldı. Tekrar giriş yapın.','ok'); }
+        catch(err){ toast(err.message,'error'); }
+        store.clear(); navigate('/login', { replace:true });
+      };
     }
   }
   const bilSub = st.querySelector('.vis-sub[data-sub="bildirim"]');
@@ -8736,15 +8775,14 @@ async function bindBilling(root){
   const sub = screen.querySelector('.greet .sub'); if (sub) sub.textContent = 'Planını yönet ve yükselt';
   // yıllık toggle yok (sadece aylık paket) → gizle
   const toggle = screen.querySelector('#billtoggle'); if (toggle){ const yb = toggle.querySelector('[data-period="yearly"]'); if (yb) yb.style.display = 'none'; }
-  // sahte ödeme kartı + indirim (Iyzico hosted) → gizle + dürüst not
-  const payCard = screen.querySelector('.pay');
-  if (payCard){
-    const c = payCard.closest('.card');
-    payCard.style.display = 'none';
-    const disc = c && c.querySelector('.disc'); if (disc) disc.style.display = 'none';
-    c.querySelectorAll('.btn').forEach(function(b){ if (!b.closest('.summary')) b.style.display = 'none'; });
-    if (c && !c.querySelector('.pay-note')) c.querySelector('.card-h').insertAdjacentHTML('afterend','<div class="note2 pay-note" style="margin-top:0">Kart bilgileri güvenli <b>Iyzico</b> ödeme sayfasında alınır; burada saklanmaz. "Aboneliği Onayla" sizi Iyzico\'ya yönlendirir.</div>');
-  }
+  /* ⚠️ 08-12: BURADA SAHTE KART VE İNDİRİM KODU JS İLE GİZLENİYORDU
+     (`.pay` display:none + `.disc` display:none + dinamik Iyzico notu).
+     Aynı kusur `Aktif Oturumlar`daki gibiydi: gizleme yalnız oturum
+     açıldıktan sonra çalışıyor, oturumsuz iskelette "•••• 4242 · Visa"
+     ekranda duruyordu ve kullanıcı onu gördü ("sahte şeyler yani").
+     Sahte blok markup'tan silindi, Iyzico notu statik hâle geldi; burada
+     yapılacak bir şey kalmadı.
+     ⚠️ Kural: sahteyi JS ile GİZLEME, markup'a hiç yazma. */
   /* Plan kartları API'den üretiliyor. Özellik satırları da uydurulmuyor:
      paketin kendi `limitler` alanından türetiliyor, yani panelde yazan şey
      kullanıcının gerçekten alacağı kota. */
