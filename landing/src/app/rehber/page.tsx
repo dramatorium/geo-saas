@@ -119,7 +119,17 @@ const V = ({ children }: { children: React.ReactNode }) => (
 export default function Rehber() {
   return (
     <YaziSayfasi
-      baslik="Kullanım rehberi"
+      /* ⚠️ H1 "Kullanım rehberi" İDİ, 08-11'de marka adı eklendi (kullanıcı
+         kararı). Sebep: tek başına "kullanım rehberi" hiçbir arama niyetini
+         karşılamıyor — kimse öyle aramıyor; "Okami kullanım rehberi" hem
+         marka aramasını hem sayfanın ne olduğunu karşılıyor.
+         ⚠️ Diğer üç liste sayfasının H1'i BİLEREK OLDUĞU GİBİ BIRAKILDI
+            (kullanıcı: "blog blog kalsın, başarı hikayesi başarı hikayesi
+            kalsın", değişiklikler de aynı) — sadece bu sayfa değişti.
+         ⚠️ `<title>` "Kullanım rehberi · Okami" olarak DURUYOR; H1 ile
+            arasında marka tekrarı var ama title zaten şablonun parçası,
+            ikisini eşitlemek gerekmiyor. */
+      baslik="Okami kullanım rehberi"
       ozet="Okami'yi en verimli kullanmanız için kısa kılavuz: kavramlar, kurulum ve haftalık döngü."
       bosluk=""
     >

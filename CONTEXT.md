@@ -1114,6 +1114,12 @@ Koyu sarı bant kalktı; `#ff6b6b` (koyu yüzeyde ölçülmüş güvenli kırmı
 **DOĞRULANDI (sunulan HTML, curl):** `geo-nedir` FAQPage + **7 soru** · `ai-tarayicilarini` **4** · `llms-txt` **3** → toplam **14 soru-cevap** makine okunur. `tsc --noEmit` exit 0.
 **⚠️ SIRADAKİ GERÇEK KAZANÇ BAŞLIK DEĞİL, YAZI SAYISI:** blogda yalnız **3 yazı** var. Aynı konuyu daha çok başlığa bölmek yeni arama niyeti kazandırmaz; yeni yazı kazandırır. Rehber tarafı 18'e çıktı, blog 3'te kaldı.
 
+**★ 2026-08-11 (15) — H1 DENETİMİ: EKSİK H1 YOK, YALNIZ `/rehber`İN BAŞLIĞI GÜÇLENDİRİLDİ.**
+Kullanıcı "diğer sayfalarda da h1 olsun" dedi; **ÖLÇÜLDÜ: 17 sayfanın 17'sinde zaten tam olarak 1 adet H1 var** (curl ile sayıldı). 08-09 denetiminin "tek H1, başlık atlaması yok" bulgusu hâlâ geçerli — eksik H1 sorunu YOK, bir daha araştırma.
+**GERÇEK ZAYIFLIK:** içerik sayfalarının H1'leri güçlü ("SEO ve GEO farkı nedir?", "Sıfır reklam bütçesi ile bölgesel liderlik"), ama dört LİSTE sayfasınınki jenerikti: "Blog", "Kullanım rehberi", "Başarı hikayeleri", "Değişiklikler" — hiçbiri arama niyeti karşılamıyor.
+**KULLANICI KARARI — YALNIZ BİRİ DEĞİŞTİ:** `/rehber` "Kullanım rehberi" → **"Okami kullanım rehberi"**. Diğer üçü BİLEREK olduğu gibi bırakıldı ("blog blog kalsın, başarı hikayesi başarı hikayesi kalsın"; değişiklikler de aynı). ⚠️ Bunları "iyileştirme" diye sonradan değiştirme, açık karar.
+**DOĞRULANDI (curl):** `/rehber` → "Okami kullanım rehberi" · `/blog` → "Blog" · `/basari-hikayeleri` → "Başarı hikayeleri" · `/degisiklikler` → "Değişiklikler" (üçü değişmedi). `tsc --noEmit` exit 0. ⚠️ `<title>` "Kullanım rehberi · Okami" olarak DURUYOR; H1 ile marka tekrarı var ama title şablonun parçası, eşitlenmesi gerekmiyor.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.
