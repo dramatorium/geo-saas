@@ -2463,6 +2463,24 @@
        yatay kayıyordu — iki ayrı kaynak vardı, birini çözmek yetmedi.
        `wrap` ile alt satıra iniyor; buton sırası korunuyor. */
     .okp .greet-actions{ flex-wrap:wrap; gap:8px; }
+    /* ⚠️⚠️ 08-11: KPI KARTLARI MOBİLDE ÇOK YER YİYORDU. ÖLÇÜLDÜ (375×812):
+       her kart 182px ve içinde YALNIZCA bir etiket + bir rakam var; üç kart
+       546px + 40px boşluk ≈ tam bir ekran, sadece üç sayı için. Sayfanın
+       tamamı 3301px, yani 4,1 ekran.
+       Döküm: 18px dolgu (36) + `.top` 41 + `.num` 36 (+12/8 margin) + `.foot`
+       36. Mobilde bunların hepsi masaüstü ölçüsüydü.
+       ⚠️ RAKAM PUNTOSU (30px) KÜÇÜLTÜLMEDİ — kartın tek işi o sayıyı
+          okutmak; küçültmek kullanıcı dostu değil, tam tersi. Kazanç
+          boşluklardan alındı: dolgu 18→13, `.num` margin 12/8→7/5, ikon
+          kutusu 34→30, sparkline 30→24, ızgara boşluğu 20→12.
+       ⚠️ 2 SÜTUNA GEÇİRİLMEDİ: 375px'te kart ~146px kalıyor ve
+          "TARANAN PROMPT" gibi etiketler sarıyor, okunurluk düşüyor. Tek
+          sütun + kompakt yükseklik daha iyi ölçüldü. */
+    .okp .kpis{ gap:12px; }
+    .okp .kpi{ padding:13px; }
+    .okp .kpi .num{ margin:7px 0 5px; }
+    .okp .kpi .ic{ width:30px; height:30px; }
+    .okp .kpi .spark{ height:24px; }
   }
 
 </style>
