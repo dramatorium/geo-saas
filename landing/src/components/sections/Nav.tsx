@@ -273,10 +273,34 @@ export function Nav() {
                    oluştur"): orada satır tam genişlikte, yer sorunu yok ve
                    menüyü açan kullanıcı bağlamı okumaya hazır. İkisinin
                    AYRIŞMASI bilinçli; panelde kısaltma. */}
-            <Button href="/register" arrow size="sm">
-              <span className="sm:hidden">Başla</span>
-              <span className="hidden sm:inline">Hesap oluştur</span>
-            </Button>
+            {/* ⚠️⚠️ MOBİLDE ARTIK "GİRİŞ YAP" (kullanıcı kararı 08-12). Eskiden
+                tek düğme vardı ve iki etiket taşıyordu ("Başla" / "Hesap
+                oluştur"), ikisi de `/register`e gidiyordu.
+                ⚠️ HEDEF DE DEĞİŞTİ (`/login`), etiketle birlikte. Bu dosyanın
+                   kuralı yukarıda yazılı: etiket ne diyorsa oraya gitmeli.
+                   "Giriş yap" yazıp kayıt sayfasına götürmek o kuralı bozardı.
+                ⚠️ MOBİLDE KAYIT YOLU ÜST ÇUBUKTAN KALKTI. Yeni ziyaretçi için
+                   tek yol artık hamburger panelindeki "Hesap oluştur"; yani
+                   kayıt bir dokunuş geride. Bilinçli bir dönüşüm kararı, geri
+                   almak istersen mobil düğmeyi `/register` + "Başla"ya çevir.
+                ⚠️ MASAÜSTÜ DEĞİŞMEDİ: orada zaten ayrı bir "Giriş yap" metin
+                   bağlantısı var (yukarıda), düğme "Hesap oluştur" kalıyor.
+                   İkisini birleştirirsen masaüstünde iki tane "Giriş yap"
+                   yan yana düşer.
+                ⚠️⚠️ SARMALAYICI KAP ŞART, `Button`a doğrudan `hidden` VERME:
+                   sebebi hemen yukarıdaki notta — `Button.tsx`in `base` dizisi
+                   `inline-flex` ile başlıyor ve öneksiz `hidden` cascade'de
+                   yeniliyor. Görünürlük bu yüzden kaplarda. */}
+            <span className="inline-flex sm:hidden">
+              <Button href="/login" arrow size="sm">
+                Giriş yap
+              </Button>
+            </span>
+            <span className="hidden sm:inline-flex">
+              <Button href="/register" arrow size="sm">
+                Hesap oluştur
+              </Button>
+            </span>
 
             {/* ⚠️ İKON ARTIK HEP `Menu`: panel açıkken bu düğme zaten tam ekran
                 panelin ALTINDA kalıyor (panel `z-[60]`, başlık `z-50`), yani
