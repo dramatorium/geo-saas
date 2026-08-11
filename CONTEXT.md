@@ -1120,6 +1120,14 @@ Kullanıcı "diğer sayfalarda da h1 olsun" dedi; **ÖLÇÜLDÜ: 17 sayfanın 17
 **KULLANICI KARARI — YALNIZ BİRİ DEĞİŞTİ:** `/rehber` "Kullanım rehberi" → **"Okami kullanım rehberi"**. Diğer üçü BİLEREK olduğu gibi bırakıldı ("blog blog kalsın, başarı hikayesi başarı hikayesi kalsın"; değişiklikler de aynı). ⚠️ Bunları "iyileştirme" diye sonradan değiştirme, açık karar.
 **DOĞRULANDI (curl):** `/rehber` → "Okami kullanım rehberi" · `/blog` → "Blog" · `/basari-hikayeleri` → "Başarı hikayeleri" · `/degisiklikler` → "Değişiklikler" (üçü değişmedi). `tsc --noEmit` exit 0. ⚠️ `<title>` "Kullanım rehberi · Okami" olarak DURUYOR; H1 ile marka tekrarı var ama title şablonun parçası, eşitlenmesi gerekmiyor.
 
+**★★ 2026-08-11 (16) · LOGO ŞERİDİ GÖRÜNMEDEN GEÇİYORDU (TrustBand ile Statement arasında sıfır boşluk vardı).**
+**KULLANICI:** "lokal markalar kısmı gözükmüyor, kaydırınca terrakota kısmı geliyor."
+**ÖLÇÜLDÜ (375x812):** hero 66-762 · TrustBand 762-864 · Statement (`#dongu`) tam **864**'te başlıyor. Yani logoların ALTI ile bir sonraki sahnenin ÜSTÜ **aynı noktadaydı, boşluk 0**. Statement sticky olduğu için kaydırma 864'ü geçtiği anda sahne ekranı kaplıyor ve şerit görülmeden yukarı kayıyordu.
+**⚠️ YANLIŞ TEŞHİSTEN DÖNÜLDÜ:** ilk ölçümde logolar metnin ÜSTÜNDE (572 vs 800) ve `ul` yalnız 20px çıkmıştı; sebep `ul.flex.flex-wrap` seçicisinin BAŞKA bir listeyi (hero içindeki) yakalamasıydı. TrustBand kökünden gidince gerçek değerler çıktı. Bu sayfada seçici yazıyorsan kökten in, sınıf adına güvenme.
+**LOGOLARDA SORUN YOKTU:** iki dosya da 200 dönüyor, DOM'da yüklü (`naturalWidth` 360 ve 437), `brightness(0) invert(1)` ile beyaza çevrilmiş, opaklık 0,45. Yani görünmeme sebebi görsel değil YERLEŞİMdı.
+**YAPILAN:** `pb-4` → **`pb-20 md:pb-16`**. **DOĞRULANDI:** logoların altı ile Statement arası **0 → 64px**, TrustBand yüksekliği 102 → 166px, `tsc --noEmit` exit 0. ⚠️ Görsel teyit alınamadı (scrollTo kaydırma motoru tarafından eziliyor); gerçek cihazda bakılmalı, şerit hâlâ dar geliyorsa `pb` değerini artır.
+**⚠️ Bir sonraki bölümün başlangıcını oynatan herkes bu değeri YENİDEN ÖLÇSÜN;** gözle "yeterli görünüyor" demek yerine iki kutunun absolute konumuna bak.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.

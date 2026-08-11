@@ -26,7 +26,17 @@ const LOGOS = [
 
 export function TrustBand() {
   return (
-    <Reveal className="wrap flex flex-col items-center gap-5 pb-4">
+    /* ⚠️⚠️ ALT BOŞLUK `pb-4` DEĞİL, KISMAYI DENEME. Kullanıcı 08-11'de
+       "lokal markalar kısmı gözükmüyor, kaydırınca terrakota kısmı geliyor"
+       diye bildirdi. ÖLÇÜLDÜ (375x812): hero 66-762, TrustBand 762-864,
+       Statement (`#dongu`) tam 864'te başlıyor; yani logoların ALTI ile bir
+       sonraki sahnenin ÜSTÜ arasında SIFIR boşluk vardı. Statement sticky
+       olduğu için kaydırma 864'ü geçtiği anda sahne ekranı kaplıyor ve
+       logolar görülmeden yukarı kayıyordu.
+       Alt boşluk o şeridi Statement'ten ayırıyor: logolar ekranda kalıyor.
+       ⚠️ Bir sonraki bölümün başlangıcını oynatırsan bu değeri yeniden ÖLÇ;
+          gözle "yeterli görünüyor" deme, iki kutunun absolute konumuna bak. */
+    <Reveal className="wrap flex flex-col items-center gap-5 pb-20 md:pb-16">
       <RevealItem as="p">
         {/* .ht-cap eskiden rgba(36,26,18,.52) → 3,43:1, AA altıydı. Artık --color-sub (5,99:1). */}
         <span className="text-sm font-medium text-t2">Lokal markalar Okami&rsquo;ye güveniyor.</span>
