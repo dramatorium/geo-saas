@@ -23,10 +23,24 @@ const base =
 
 /* `sm` YALNIZ nav içindir. Eski landing 39px idi; kullanıcı "küçült" deyince
    ~32pxe indi. Bar 53pxte kalsın diye hapın dikey dolgusu 6 → 11px çıkarıldı.
-   min-h-11 (44px) bilerek YOK — 44px kuralı dokunmatik hedefler için; nav CTA.sı
-   masaüstünde imleçle kullanılıyor, mobilde hamburger paneline düşüyor (orada tam boy). */
+
+   ⚠️⚠️ 08-11 DÜZELTMESİ — ESKİ NOT YANLIŞTI. Burada "min-h-11 (44px) bilerek
+      YOK, çünkü nav CTA'sı mobilde hamburger paneline düşüyor" yazıyordu.
+      ÖLÇÜLDÜ (375×812): buton üst çubukta GÖRÜNÜR durumda, 84×30px —
+      hamburger panelindeki kopyaya EK olarak duruyor (`Nav.tsx` mobilde
+      etiketi "Başla"ya kısaltıyor, gizlemiyor). Yani muafiyetin dayandığı
+      varsayım yanlıştı ve sayfanın en önemli dönüşüm hedefi mobilde 30px
+      yükseklikle kalıyordu.
+   ⚠️ ÇÖZÜM GÖRSEL BOYUTU DEĞİŞTİRMİYOR: `min-height` verilseydi 44+14=58px
+      olur ve 53px'lik bar taşardı. Onun yerine görünmez bir `::after`
+      katmanı butonu dikeyde 44px'lik bir dokunma alanına yayıyor (WCAG 2.5.5
+      için kabul edilen teknik). Genişlik zaten 84px, yatayda genişletme
+      gereksiz. Bar yüksekliği ve tipografi AYNI kaldı. */
 const sizes = {
-  sm: "px-3.5 py-[6px] text-[0.8rem] leading-[1.45]",
+  sm:
+    "px-3.5 py-[6px] text-[0.8rem] leading-[1.45] " +
+    "relative after:absolute after:inset-x-0 after:top-1/2 after:h-11 " +
+    "after:-translate-y-1/2 after:content-['']",
   md: "px-5 py-3 text-[0.95rem] min-h-11",
   lg: "px-6 py-3.5 text-base min-h-12",
 } as const;
