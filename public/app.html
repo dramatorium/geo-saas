@@ -2476,6 +2476,21 @@
        ⚠️ 2 SÜTUNA GEÇİRİLMEDİ: 375px'te kart ~146px kalıyor ve
           "TARANAN PROMPT" gibi etiketler sarıyor, okunurluk düşüyor. Tek
           sütun + kompakt yükseklik daha iyi ölçüldü. */
+    /* ⚠️⚠️ 08-11: ÖDEME EKRANI 375px'TE TAŞIYORDU (28px) ve okunmuyordu.
+       Sebep: `.ph` başlık satırı ad + fiyatı YAN YANA tutuyor, `.feat` ise
+       iki sütun. 375px'te fiyat bloğuna 111px, her özellik sütununa 108px
+       kalıyordu; "haftalık otomatik tarama" ÜÇ satıra sarıyor, "₺10.000"
+       fiyat bloğu kartı dışarı itiyordu.
+       Çözüm: fiyat kendi satırına iniyor (tam genişlik), özellikler tek
+       sütuna düşüyor. Rakam puntosu KÜÇÜLTÜLMEDİ — fiyat bu ekranın en
+       önemli bilgisi. */
+    .okp .plan .ph{ flex-wrap:wrap; }
+    .okp .plan .pprice{ width:100%; text-align:left; margin-top:6px; }
+    /* ⚠️ SEÇİCİ `.okp .plan .feat` OLMAK ZORUNDA (üç sınıf). Önce `.okp .feat`
+       yazılmıştı ve HİÇ UYGULANMADI: asıl kural satır 2198'de üç sınıfla
+       tanımlı, media query özgüllüğü ARTIRMIYOR, o yüzden iki sınıflı kural
+       kaybediyor. Ölçümde sütunlar hâlâ 83px çıkınca yakalandı. */
+    .okp .plan .feat{ grid-template-columns:1fr; }
     .okp .kpis{ gap:12px; }
     .okp .kpi{ padding:13px; }
     .okp .kpi .num{ margin:7px 0 5px; }

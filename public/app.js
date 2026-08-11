@@ -6457,37 +6457,14 @@ function renderOverview(){
         <div class="card">
           <div class="card-h"><div class="t">Plan seç</div></div>
           <div class="billtoggle" id="billtoggle"><button class="on" data-period="monthly">Aylık</button><button data-period="yearly">Yıllık<span class="save">2 ay bedava</span></button></div>
-          <div class="plan sel" data-plan data-m="2990" data-y="2490">
-            <div class="ph">
-              <span class="radio"></span>
-              <div><div class="pname">PRO</div><div class="pdesc">Büyüyen işletmeler için</div></div>
-              <div class="pprice"><b>₺<span class="pamt">2.990</span></b><span>/ay + KDV</span></div>
-            </div>
-            <ul class="feat">
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>3 tenant</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>6 motor tarama</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>200 tarama/ay</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>JSON-LD + llms.txt deploy</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Haftalık rapor</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>E-posta destek</li>
-            </ul>
-          </div>
-          <div class="plan" data-plan data-m="9990" data-y="8290">
-            <span class="reco">Önerilen</span>
-            <div class="ph">
-              <span class="radio"></span>
-              <div><div class="pname">AGENCY</div><div class="pdesc">Ajanslar + portföy yönetimi</div></div>
-              <div class="pprice"><b>₺<span class="pamt">9.990</span></b><span>/ay + KDV</span></div>
-            </div>
-            <ul class="feat">
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Sınırsız tenant</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>White-label rapor</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Portföy panosu</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Holdout ölçümü</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>API erişimi</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>Öncelikli destek</li>
-            </ul>
-          </div>
+          <!-- PLAN KARTLARI ARTIK BURADA SABİT DEĞİL: /api/v1/billing/status
+               icindeki packages dizisinden JS ile uretiliyor (bkz. wireBilling).
+               Eskiden burada iki sabit kart vardi (PRO 2.990 / AGENCY 9.990) ve
+               ikisi de gercek katalogla ALAKASIZDI: guncel paketler SEO Danismanligi
+               10.000, Yapay Zeka Danismanligi 15.000, Kurumsal Danismanlik 20.000.
+               Buraya bir daha rakam YAZMA; fiyatin tek kaynagi config/plans.js.
+               UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken kapanir. -->
+          <div id="planList"></div>
         </div>
         <div class="col">
           <div class="card">
@@ -8741,8 +8718,14 @@ async function bindBilling(root){
   try { status = await api('/api/v1/billing/status'); } catch {}
   const curPlan = (status && (status.plan || (status.workspace && status.workspace.plan))) || null;
   const fmt = (n) => '₺' + Number(n||0).toLocaleString('tr-TR');
-  const prices = { 'plan-pro': 2990, 'plan-agency': 9990 };
-  const ids = ['plan-pro', 'plan-agency'];
+  /* ⚠️⚠️ FİYATLAR ARTIK SABİT DEĞİL — TEK KAYNAK config/plans.js.
+     Burada 'plan-pro': 2990 / 'plan-agency': 9990 yazıyordu ve ikisi de
+     GERÇEK KATALOGLA ALAKASIZDI: güncel paketler SEO Danışmanlığı 10.000,
+     Yapay Zeka Danışmanlığı 15.000, Kurumsal Danışmanlık 20.000. Yani panel,
+     müşteriye gerçeğin ~1/4'ü olan bir fiyat gösteriyordu. Aynı sürüklenme
+     08-08'de JSON-LD'de, 08-11'de llms-full.txt'te de yakalandı; üçüncü yer
+     burasıydı. Buraya bir daha rakam YAZMA. */
+  const paketler = (status && Array.isArray(status.packages)) ? status.packages : [];
   // mevcut plan rozeti + alt başlık (sahte tarih kaldırıldı)
   const badge = screen.querySelector('.greet-actions .badge');
   if (badge){
@@ -8762,23 +8745,79 @@ async function bindBilling(root){
     c.querySelectorAll('.btn').forEach(function(b){ if (!b.closest('.summary')) b.style.display = 'none'; });
     if (c && !c.querySelector('.pay-note')) c.querySelector('.card-h').insertAdjacentHTML('afterend','<div class="note2 pay-note" style="margin-top:0">Kart bilgileri güvenli <b>Iyzico</b> ödeme sayfasında alınır; burada saklanmaz. "Aboneliği Onayla" sizi Iyzico\'ya yönlendirir.</div>');
   }
-  // plan seçimi + sipariş özeti
+  /* Plan kartları API'den üretiliyor. Özellik satırları da uydurulmuyor:
+     paketin kendi `limitler` alanından türetiliyor, yani panelde yazan şey
+     kullanıcının gerçekten alacağı kota. */
+  const limitSatirlari = function(p){
+    const L = (p && (p.limitler || p.limits)) || {};
+    const out = [];
+    if (L.sites) out.push(L.sites + ' site');
+    if (L.manualScans) out.push(L.manualScans + ' tarama/' + (L.manualScanPeriod === 'MONTHLY' ? 'ay' : 'dönem'));
+    /* ⚠️ toLocaleLowerCase('tr') ŞART: düz toLowerCase() "HAFTALIK" → "haftalik"
+       veriyor (noktasız ı yerine noktalı i). Türkçe yerelde doğru sonuç
+       "haftalık". Panelde başka yerlerde de bu kural var, bozma. */
+    if (L.taramaSikligi) out.push(String(L.taramaSikligi).toLocaleLowerCase('tr') + ' otomatik tarama');
+    if (L.competitorsPerSite) out.push(L.competitorsPerSite + ' rakip/site');
+    if (L.injector) out.push('Injector (JSON-LD + llms.txt)');
+    return out;
+  };
+  const planKap = screen.querySelector('#planList');
+  if (planKap){
+    planKap.innerHTML = paketler.length ? paketler.map(function(p, i){
+      const indirimVar = p.indirimliTRY && p.indirimliTRY < p.priceTRY;
+      const ind = indirimVar
+        ? '<div class="pnote">ilk ' + esc(p.indirimAySayisi || 3) + ' ay ' + esc(fmt(p.indirimliTRY)) + '</div>'
+        : '';
+      const feats = limitSatirlari(p).map(function(t){
+        return '<li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' + esc(t) + '</li>';
+      }).join('');
+      return '<div class="plan' + (i === 0 ? ' sel' : '') + '" data-plan data-id="' + esc(p.id) + '" data-price="' + esc(p.priceTRY) + '">'
+        + '<div class="ph"><span class="radio"></span>'
+        /* ⚠️ `p.plan` (PRO/AGENCY) BURAYA YAZILMAZ — o iç plan kodumuz, müşteri
+           için anlamsız ve paket adıyla çelişiyor ("SEO Danışmanlığı" ama
+           altında "PRO plan" yazıyordu). Katalogda müşteriye dönük bir
+           açıklama alanı olursa buraya o gelmeli. */
+        + '<div><div class="pname">' + esc(p.name) + '</div></div>'
+        + '<div class="pprice"><b>' + esc(fmt(p.priceTRY)) + '</b><span>/ay + KDV</span>' + ind + '</div>'
+        + '</div><ul class="feat">' + feats + '</ul></div>';
+    }).join('') : '<div class="note2">Paket listesi alınamadı. Sayfayı yenileyin.</div>';
+  }
   const planCards = screen.querySelectorAll('.plan[data-plan]');
   const sumPlan = screen.querySelector('#sumPlan'), sumKdv = screen.querySelector('#sumKdv'), sumTotal = screen.querySelector('#sumTotal');
-  let selected = ids[0];
+  let secili = paketler.length ? paketler[0] : null;
+  const sumPlanEt = sumPlan && sumPlan.parentElement;
   const updateSummary = function(){
-    const p = prices[selected] || 0; const kdv = Math.round(p * 0.2);
+    const p = secili ? Number(secili.priceTRY) || 0 : 0;
+    const kdv = Math.round(p * 0.2);
+    if (sumPlanEt && secili) sumPlanEt.childNodes[0].nodeValue = 'Plan (' + secili.name + ', aylık)';
     if (sumPlan) sumPlan.textContent = fmt(p);
     if (sumKdv) sumKdv.textContent = fmt(kdv);
     if (sumTotal) sumTotal.textContent = fmt(p + kdv);
   };
   planCards.forEach(function(card, i){
-    if (card.classList.contains('sel')) selected = ids[i] || ids[0];
-    card.onclick = function(){ planCards.forEach(function(c){ c.classList.remove('sel'); }); card.classList.add('sel'); selected = ids[i] || ids[0]; updateSummary(); };
+    card.onclick = function(){
+      planCards.forEach(function(c){ c.classList.remove('sel'); });
+      card.classList.add('sel');
+      secili = paketler[i] || paketler[0] || null;
+      updateSummary();
+    };
   });
   updateSummary();
   const confirmBtn = screen.querySelector('.summary .btn-ink');
-  if (confirmBtn && !confirmBtn.dataset.wired){ confirmBtn.dataset.wired = '1'; confirmBtn.onclick = function(){ startCheckout(selected, confirmBtn); }; }
+  if (confirmBtn && !confirmBtn.dataset.wired){
+    confirmBtn.dataset.wired = '1';
+    confirmBtn.onclick = function(){ if (secili) startCheckout(secili.id, confirmBtn); };
+  }
+  /* ⚠️ `available:false` = iyzico plan referansı tanımlı değil (abonelik modülü
+     hesapta kapalıyken tüm paketler böyle gelir). Butonu açık bırakmak
+     kullanıcıyı çalışmayan bir akışa sokar; kapatıp sebebini yazıyoruz. */
+  if (confirmBtn && paketler.length && paketler.every(function(p){ return p.available === false; })){
+    confirmBtn.disabled = true;
+    confirmBtn.style.opacity = '.55';
+    confirmBtn.style.cursor = 'not-allowed';
+    const not = screen.querySelector('.summary .qs-note');
+    if (not) not.textContent = 'Online abonelik şu anda kapalı. Paket için bizimle iletişime geçin.';
+  }
 }
 
 // CSV dışa aktarma (metrik geçmişi) — gerçek /export ucu → indir.
