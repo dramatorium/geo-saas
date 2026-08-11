@@ -62,7 +62,9 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
      ⚠️ `dateModified` = `datePublished`: yazıların ayrı bir güncelleme alanı
         yok. Uydurma bir güncelleme tarihi basmaktansa ikisini eşitlemek
         dürüst; yazı güncellenirse `yazilar.ts`teki `tarih` değişir. */
-  const yapisalVeri = [
+  /* ⚠️ Tip anotasyonu ŞART: aşağıda diziye FAQPage de ekleniyor ve TS,
+     anotasyonsuz diziden yalnız ilk iki şemanın birleşim tipini çıkarıyor. */
+  const yapisalVeri: Record<string, unknown>[] = [
     {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
@@ -92,6 +94,37 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
       publisher: { "@type": "Organization", name: "Okami", url: SITE },
     },
   ];
+
+  /* ——— FAQPage: YAZININ SORU BİÇİMLİ BÖLÜMLERİ ———
+     ⚠️⚠️ SAYI DEĞİL, EŞLEŞME. Kullanıcı 08-11'de "SEO için daha fazla alt
+        başlık" istedi; ölçüm bunun ters teptiğini gösterdi (bölümler zaten
+        45-55 kelime, bölmek içeriği parçalar) ve Google başlık SAYISINI
+        sıralama faktörü saymıyor. Gerçek kazanç burada: soru biçimli
+        bölümleri makine okunur soru-cevap olarak işaretlemek. AI motorları
+        bu eşleşmeyi doğrudan alıntılıyor.
+     ⚠️ YALNIZ "?" İLE BİTEN BÖLÜMLER GİRİYOR. Soru olmayan başlığı
+        (ör. "Kısa hüküm", "En büyük tuzak: eskimesi") soru diye işaretlemek
+        UYDURMA yapısal veri olur; Google alakasız şemayı yok sayıyor, kötü
+        durumda manuel işlem uyguluyor. Filtreyi gevşetme.
+     ⚠️ Cevap metni bölümün KENDİ paragraflarından geliyor, ayrıca yazılmıyor —
+        sayfada görünen ile şemada yazan birebir aynı kalsın diye. Bu ikisi
+        ayrışırsa şema "sayfada olmayan içerik" bildirir.
+     ⚠️ En az iki soru şartı: tek soruluk FAQPage anlamsız, gürültü üretir. */
+  const sorular = y.bolumler.filter((b) => b.baslik.trim().endsWith("?"));
+  if (sorular.length >= 2) {
+    yapisalVeri.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: sorular.map((b) => ({
+        "@type": "Question",
+        name: b.baslik,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: (b.paragraflar ?? []).join(" "),
+        },
+      })),
+    });
+  }
 
   return (
     <AltSayfa>

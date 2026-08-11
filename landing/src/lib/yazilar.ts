@@ -74,7 +74,7 @@ export const YAZILAR: Yazi[] = [
     ],
     bolumler: [
       {
-        baslik: "Bu fark neden önemli",
+        baslik: "Bu fark neden önemli?",
         paragraflar: [
           "Fark küçük görünse de aslında arama davranışının değiştiği yere işaret ediyor. Kullanıcı artık on tane sonucu tek tek açmak yerine tek bir soruyla karşısına özetlenmiş bir cevap getirebiliyor.",
           "Yani mesele artık sadece \u201Carama motoru optimizasyonu\u201D değil. Bir anlamda cevap motoru optimizasyonu da ortaya çıkıyor.",
@@ -170,14 +170,14 @@ export const YAZILAR: Yazi[] = [
     ],
     bolumler: [
       {
-        baslik: "Nasıl oluyor da farkında olunmuyor",
+        baslik: "Nasıl oluyor da farkında olunmuyor?",
         paragraflar: [
           "robots.txt çoğu sitede elle yazılmıyor. Bir eklenti, tema ya da güvenlik katmanı ekliyor ve zamanla kimse dosyaya bakmıyor. Bazı güvenlik eklentileri \"bot trafiğini azalt\" başlığı altında yapay zekâ tarayıcılarını toplu hâlde engelliyor.",
           "Bir dönem bunu bilerek yapan da çok oldu: içeriğin model eğitiminde kullanılmasını istemeyen yayıncılar engelledi. O karar meşru, ama sonucu şu: aynı engel, sizi cevaplarda anılmaktan da çıkarıyor. İkisi ayrı şeyler değil.",
         ],
       },
       {
-        baslik: "Hangi tarayıcı adlarına bakmalı",
+        baslik: "Hangi tarayıcı adlarına bakmalı?",
         paragraflar: [
           "Sitenizin adresinin sonuna /robots.txt ekleyip dosyayı açın ve aşağıdaki adları arayın. Bunlardan biri Disallow satırında geçiyorsa, o motorun tarafında görünmüyorsunuz demektir.",
         ],
@@ -197,14 +197,14 @@ export const YAZILAR: Yazi[] = [
         ],
       },
       {
-        baslik: "Engeli kaldırmak yeterli mi",
+        baslik: "Engeli kaldırmak yeterli mi?",
         paragraflar: [
           "Hayır, sadece ön koşul. Engel kalktıktan sonra sayfalarınızın taranması ve dizine girmesi gerekiyor; ondan sonra da içeriğin bir soruya net cevap veriyor olması.",
           "Ama sıralama şu: engel varken diğer hiçbir çalışmanın etkisi ölçülemez. Önce onu kaldırın, sonra ölçmeye başlayın.",
         ],
       },
       {
-        baslik: "Kaldırdıktan sonra ne olacağını nasıl bilirsiniz",
+        baslik: "Kaldırdıktan sonra ne olacağını nasıl bilirsiniz?",
         paragraflar: [
           "Tek yolu ölçmek. Aynı soruları düzenli aralıklarla farklı motorlara sorup cevapları karşılaştırmak, değişimi doğrulamanın tek yolu. Tek seferlik bir kontrol \"düzeldi\" demeye yetmiyor; modeller aynı soruya farklı zamanlarda farklı cevap verebiliyor.",
           "Bu yüzden önce/sonra ölçümü olmadan yapılan \"görünürlüğünüz arttı\" iddiasına temkinli yaklaşın — bizimki de dâhil.",
@@ -226,14 +226,14 @@ export const YAZILAR: Yazi[] = [
     ],
     bolumler: [
       {
-        baslik: "Ne yapıyor",
+        baslik: "llms.txt ne yapıyor?",
         paragraflar: [
           "Bir model sitenizi okurken menüler, çerez bantları, pazarlama metinleri ve gezinme öğeleri arasından anlamı çıkarmak zorunda kalıyor. llms.txt bu işi kısaltıyor: markanın ne yaptığını, kimlere hizmet ettiğini, hangi sayfaların ne anlattığını ve iletişim bilgisini tek yerde düz metin olarak veriyor.",
           "Yapısal veriye (JSON-LD) benziyor ama okunması daha kolay ve yazması çok daha basit. İkisi birbirinin alternatifi değil; farklı katmanlar.",
         ],
       },
       {
-        baslik: "Ne yapmıyor",
+        baslik: "llms.txt ne yapmıyor?",
         liste: [
           "Zorunlu bir standart değil. Motorların hepsi okumak zorunda değil ve okuyanların ne kadar ağırlık verdiği bilinmiyor.",
           "Sıralama vaadi taşımıyor. Dosyayı koyduğunuz için bir cevapta anılmaya başlamıyorsunuz.",
@@ -242,7 +242,7 @@ export const YAZILAR: Yazi[] = [
         ],
       },
       {
-        baslik: "Nasıl yazılır",
+        baslik: "llms.txt nasıl yazılır?",
         paragraflar: [
           "İyi bir llms.txt kısa ve dürüsttür. Markanın bir paragrafla ne yaptığı, hizmet ya da ürün kapsamı, sık sorulan birkaç sorunun net cevabı ve önemli sayfaların bağlantı listesi yeterli.",
           "En sık yapılan hata, dosyayı pazarlama metniyle doldurmak. Model o dilden bilgi çıkaramıyor; \"sektörün lideri\" cümlesi bir cevaba girmiyor, \"Rize'de boya ve dekorasyon hizmeti veriyor\" giriyor.",
