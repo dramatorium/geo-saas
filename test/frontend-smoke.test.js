@@ -17,7 +17,6 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const htmlPath = path.join(ROOT, 'public', 'app.html');
 const jsPath = path.join(ROOT, 'public', 'app.js');
-const landingPath = path.join(ROOT, 'public', 'index.html');
 const serverPath = path.join(ROOT, 'server.js');
 
 test('dashboard files exist', () => {
@@ -58,18 +57,35 @@ test('panel uses the professional product UI and the auth screen shares the land
   assert.match(js, /id="performanceScoreRing"/, 'tenant performance score should use the visual score ring');
 });
 
+/* ⚠️ 08-12: BU TEST ARTIK YALNIZ PANELİ (`app.html`) DENETLİYOR. Eskiden
+   `index.html`i de okuyordu; o dosya eski landing'di ve silindi. */
 test('Tailwind Play CDN kaldırıldı → statik derleme (CSP script-src self için)', () => {
-  // CSP'yi sıkmak için (middleware/securityHeaders.js script-src 'self') her iki kabuk da
+  // CSP'yi sıkmak için (middleware/securityHeaders.js script-src 'self') panel kabuğu
   // runtime-eval'li Play CDN yerine derlenmiş /tailwind.css yüklemeli; inline script kalmamalı.
-  const html = readFileSync(htmlPath, 'utf8');
-  const landing = readFileSync(landingPath, 'utf8');
-  for (const [name, src] of [['app.html', html], ['index.html', landing]]) {
-    assert.doesNotMatch(src, /cdn\.tailwindcss\.com/, `${name} Tailwind Play CDN yüklememeli`);
-    assert.match(src, /href="\/tailwind\.css"/, `${name} statik derlenmiş CSS'i bağlamalı`);
-    // Çıplak <script> = inline çalıştırılabilir kod (CSP'de bloklu). JSON-LD (<script type=…>)
-    // ve harici (<script src=…>) bunu tetiklemez; yalnız eski inline blok eşleşir.
-    assert.doesNotMatch(src, /<script>/, `${name} çıplak inline <script> içermemeli (CSP script-src 'self')`);
+  const src = readFileSync(htmlPath, 'utf8');
+  assert.doesNotMatch(src, /cdn\.tailwindcss\.com/, 'app.html Tailwind Play CDN yüklememeli');
+  assert.match(src, /href="\/tailwind\.css"/, 'app.html statik derlenmiş CSS\'i bağlamalı');
+  // Çıplak <script> = inline çalıştırılabilir kod (CSP'de bloklu). JSON-LD (<script type=…>)
+  // ve harici (<script src=…>) bunu tetiklemez; yalnız eski inline blok eşleşir.
+  assert.doesNotMatch(src, /<script>/, 'app.html çıplak inline <script> içermemeli (CSP script-src \'self\')');
+});
+
+/* ⚠️⚠️ REGRESYON KİLİDİ (08-12): eski landing geri sızmasın.
+   `public/index.html` 08-08 cutover'ından önceki statik landing'di ve
+   cutover'dan sonra dört gün boyunca Express'in kökünde durmaya devam etti.
+   Canlıda erişilemiyordu ama YEREL geliştirmede `localhost:3000` açan kişiye
+   eski tasarımı gösteriyordu; kullanıcı bunu "eski tasarım bu ne" diye
+   bildirdi. Dosyalar silindi, kök rotası kaldırıldı. Bu test birinin
+   yanlışlıkla geri koymasını yakalar. Landing'in yeri Next (`landing/`). */
+test('eski statik landing geri gelmemeli (ön kapı Next)', () => {
+  for (const olu of ['index.html', 'landing.js', 'landing-theme.js', 'scrolly.js', 'anim-gate.js', 'thread-gate.js', 'sss.html']) {
+    assert.ok(!existsSync(path.join(ROOT, 'public', olu)), `public/${olu} silinmişti, geri eklenmiş`);
   }
+  /* ⚠️ SATIR BAŞINA BAKIYOR, düz metne DEĞİL: kaldırılan rotanın gerekçesi
+     `server.js`te bir yorum bloğunda duruyor ve o yorum ifadenin kendisini
+     alıntılıyor. Düz `doesNotMatch` yorumu da yakalayıp testi kırıyordu. */
+  const server = readFileSync(serverPath, 'utf8');
+  assert.doesNotMatch(server, /^\s*app\.get\('\/',\s*serveVersionedHtml/m, 'Express kökü eski landing\'i sunmamalı');
 });
 
 test('app.js parses without syntax errors (node --check)', () => {
@@ -118,11 +134,12 @@ test('session security: silent refresh on 401 + logout-all kill-switch wired', (
 test('dashboard uses clean URLs and keeps legacy hash links compatible', () => {
   const html = readFileSync(htmlPath, 'utf8');
   const js = readFileSync(jsPath, 'utf8');
-  const landing = readFileSync(landingPath, 'utf8');
   const server = readFileSync(serverPath, 'utf8');
 
   assert.doesNotMatch(html, /href="#\//, 'dashboard shell must not publish hash routes');
-  assert.doesNotMatch(landing, /app\.html#\//, 'landing must not publish legacy panel URLs');
+  /* ⚠️ 08-12: burada bir de `landing` (eski `index.html`) denetimi vardı
+     ("landing must not publish legacy panel URLs"); dosya silindiği için
+     kaldırıldı. Next tarafındaki karşılığı `landing/`de yazılmalı. */
   assert.doesNotMatch(js, /href=["']#\//, 'rendered dashboard links must use clean URLs');
   assert.match(js, /normalizeLegacyRoute/, 'legacy app.html hash links must be upgraded in-browser');
   assert.match(js, /window\.addEventListener\('popstate', route\)/, 'browser back/forward must route clean URLs');
@@ -132,9 +149,11 @@ test('dashboard uses clean URLs and keeps legacy hash links compatible', () => {
 
 test('technical readiness and real AI visibility are presented as separate metrics', () => {
   const app = readFileSync(jsPath, 'utf8');
-  // NOT: landing (index.html) kullanıcı isteğiyle sıfırdan yeniden tasarlanıyor → landing
-  // (Teknik AI Hazırlık / Gerçek AI Görünürlüğü / birleşik-skor / Sektöre uygun schema)
-  // assert'leri GEÇİCİ kaldırıldı; yeni landing gelince geri eklenecek. Panel ayrımı korunur.
+  /* NOT: buradaki landing assert'leri (Teknik AI Hazırlık / Gerçek AI
+     Görünürlüğü / birleşik skor / sektöre uygun schema) eski `index.html`i
+     denetliyordu. Landing 08-08'de Next'e taşındı, eski dosya 08-12'de
+     silindi; o assert'ler geri gelmeyecek, karşılığı Next tarafında yazılmalı.
+     Panelin kendi ayrımı aşağıda korunuyor. */
   assert.match(app, /Gerçek AI görünürlüğü/, 'dashboard must label citation score as real visibility');
   assert.match(app, /Teknik AI hazırlığı/, 'dashboard must show technical readiness separately');
   assert.match(app, /AI Performans Skoru/, 'dashboard must show the combined performance score');
@@ -156,10 +175,11 @@ test('onboarding offers a broad sector catalog while allowing custom sectors', (
   assert.match(app, /Listede yoksa kendi sektörünüzü yazabilirsiniz/, 'custom sectors must remain supported');
 });
 
-// GEÇİCİ: landing (index.html + landing.js) kullanıcı isteğiyle sıfırdan yeniden
-// tasarlanıyor (şu an temiz placeholder). Bu test landing'in SEO-block'unu doğruluyordu
-// → yeni landing gelince geri açılacak.
-test.skip('public audit renders an on-page SEO checklist from the /api/audit seo block (landing yeniden tasarlanıyor)', () => {});
+/* ⚠️ 08-12: BURADA `test.skip` ile bekletilen bir landing testi vardı ("yeni
+   landing gelince geri açılacak"). Yeni landing GELDİ ama Next'te
+   (`landing/`), yani bu dosyanın kapsamı dışında; eski `index.html` de
+   silindi. Boş bir skip'i taşımanın anlamı yok, kaldırıldı. Landing'in
+   denetimi Next tarafında yapılmalı. */
 
 test('paid WordPress injector download serves the tracked, deployed zip (not the gitignored stale copy)', () => {
   const ctrl = readFileSync(path.join(ROOT, 'controllers', 'edgeKeyController.js'), 'utf8');

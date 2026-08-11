@@ -7,6 +7,9 @@
  */
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ['./public/app.js', './public/app.html', './public/index.html', './public/landing.js'],
+  /* ⚠️ 08-12: `index.html` ve `landing.js` çıkarıldı, eski landing silindi.
+     Geriye YALNIZ panel kaldı; `public/tailwind.css` artık sadece onun
+     kullandığı utility'leri taşıyor. */
+  content: ['./public/app.js', './public/app.html'],
   theme: { extend: {} },
 };

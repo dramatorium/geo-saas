@@ -82,14 +82,14 @@ const EXPRESS_YOLLARI = [
         adresler Express'in düz 404'ünü görür — yeni yazılan üzgün kurtlu
         `not-found.tsx` devre dışı kalır. Açık liste, o sayfayı korumanın
         bedeli. */
-  "/kvkk.html",
-  "/gizlilik.html",
-  "/sss.html",
+  /* ⚠️ 08-12'DE BURADAN ALTI GİRİŞ ÇIKARILDI, hepsi ESKİ LANDING'e aitti ve
+     dosyaları silindi: `/kvkk.html`, `/gizlilik.html`, `/sss.html` (üçü de
+     zaten `redirects()` ile Next karşılıklarına 308 gidiyor, yani rewrite'a
+     hiç ulaşmıyorlardı), `/landing-theme.js`, `/anim-gate.js` ve `/logo.svg`.
+     Kalanlar PANELİN ihtiyacı: `app.js`, `tailwind.css`, `theme-init.js`. */
   "/app.js",
   "/tailwind.css",
   "/theme-init.js",
-  "/landing-theme.js",
-  "/anim-gate.js",
   "/favicon.svg",
 
   /* ——— 08-08 CUTOVER'DA EKLENENLER ———
@@ -111,8 +111,12 @@ const EXPRESS_YOLLARI = [
   "/.well-known/:path*",
   "/openapi.json",
   "/site.webmanifest",
-  "/logo.svg",
-  "/fonts/:path*",
+  /* ⚠️ `/fonts/:path*` KALDIRILDI (08-12): Express'teki `public/fonts/` eski
+     landing'in yazı tiplerini taşıyordu ve silindi. Next kendi fontlarını
+     `landing/public/fonts/` altından sunuyor; `afterFiles` dosya sisteminden
+     SONRA çalıştığı için bu giriş zaten yalnız Next'te BULUNMAYAN bir font
+     istendiğinde devreye giriyordu. Panel font dosyası kullanmıyor (sistem
+     fontları: `-apple-system, SF Pro…`), yani kimse etkilenmiyor. */
   "/badge/:path*",
   "/downloads/:path*",
   "/mcp",

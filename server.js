@@ -110,8 +110,16 @@ function serveVersionedHtml(fileName) {
 
 const appShell = serveVersionedHtml('app.html');
 
-// Public landing / free-scan lead magnet at root; dashboard uses clean SPA URLs.
-app.get('/', serveVersionedHtml('index.html'));
+/* ⚠️⚠️ KÖK ROTASI KALDIRILDI (08-12) — ESKİ LANDING SİLİNDİ.
+   Burada `app.get('/', serveVersionedHtml('index.html'))` vardı ve
+   `public/index.html`i, yani 08-08 cutover'ından ÖNCEKİ statik landing'i
+   sunuyordu. Cutover'dan beri ön kapı Next (3100); kök isteği prod'da
+   Nginx üzerinden oraya gidiyor, yani bu rota canlıda hiç çağrılmıyordu.
+   Tek yaptığı YEREL geliştirmede yanıltmaktı: `localhost:3000` açan kişi
+   eski tasarımı görüyor ve yayında sanıyordu (kullanıcı 08-12'de tam olarak
+   bunu bildirdi). Artık kök `express.static`e düşüyor ve `index.html`
+   olmadığı için 404 veriyor; doğru olan da bu.
+   ⚠️ Yeniden landing eklemek istersen Express'e DEĞİL Next'e ekle. */
 app.get([
   '/login',
   '/register',
@@ -174,13 +182,13 @@ app.get('/.well-known/llms.txt', (_req, res) =>
 app.use('/mcp', mcpRouter); // durumsuz MCP (geo_audit aracı)
 
 
-/* ⚠️ ÇEREZ AYDINLATMA METNİ uzantısız adresten servis ediliyor: çerez bandı ve tercih
-   paneli (/cerez.js) `/cerezler` adresine bağlanıyor ve Next tarafındaki karşılığı da
-   `/cerezler`. İki uygulama aynı adresi vermeli, yoksa bant kırık bağlantı gösterir.
-   ⚠️ KONUM ŞART: express.static'ten ÖNCE. Sonra konulursa statik katman devreye girmez
-   çünkü `/cerezler` diye bir dosya yok, istek 404'e düşer. */
-app.get('/cerezler', (req, res) =>
-  res.sendFile(path.join(__dirname, 'public', 'cerezler.html')));
+/* ⚠️ `/cerezler` ROTASI KALDIRILDI (08-12) — `public/cerezler.html` eski
+   landing'in sayfasıydı ve onunla birlikte silindi. Adresin karşılığı artık
+   YALNIZ Next'te (`landing/src/app/cerezler`), ki zaten oraya gidiyordu:
+   `/cerezler` `EXPRESS_YOLLARI` listesinde olmadığı için istek hiç Express'e
+   düşmüyor. Yani bu rota ölü koddu.
+   ⚠️ Çerez bandı (`cerez.js`, panelde de yüklü) hâlâ `/cerezler`e bağlanıyor
+      ve bağlantı çalışıyor; kırılan bir şey yok. */
 
 app.use(express.static(path.join(__dirname, 'public')));
 
