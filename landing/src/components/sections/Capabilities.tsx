@@ -200,11 +200,21 @@ function Sahne() {
     uygula();
   });
 
-  /* ⚠️ 1024px ALTINDA VİDEO YOK, afiş var. Kurt bölümünde ölçüldü: mobilde
-     scrub hem ağır hem de sahne küçülünce okunmuyor. Kap yüksekliği yine de
-     SIFIR OLMAYAN bir pist bırakmalı, yoksa ilerleme tek karede 0'dan 1'e
-     sıçrıyor ve bölüm boş çiziliyor. */
-  const masaustu = genis >= 1024;
+  /* ⚠️⚠️ 08-11: MOBİLDE DE VİDEO AÇILDI (kullanıcı: "mobilde şu kısım var ya
+     onu düzelt, animasyon olsun burada da"). Eskiden 1024px altında yalnız
+     `baglanti-afis.webp` gösteriliyordu.
+     Eski gerekçe "mobilde scrub hem ağır hem okunmuyor" idi; ARTIK GEÇERSİZ:
+       · AĞIRLIK — `baglanti.webm` 302KB, hero'nun mobilde ZATEN indirdiği
+         `sahne-mobil.mp4` 351KB'dan küçük. Yani bu bölüm için kapalı tutmak
+         sayfanın kendi pratiğiyle çelişiyordu.
+       · SCRUB PERFORMANSI — hero mobilde kaydırmayla sürülen videoyu sorunsuz
+         oynatıyor; darboğaz decode ve o video daha büyük.
+     ⚠️ `reduce` koşulu KALDI: otonom hareket erişilebilirlik tercihine tabi,
+        reduce açıkken afiş gösterilmeye devam ediyor.
+     ⚠️ `yakin` koşulu da KALDI ve şart: video sayfanın 20. ekranında, kadraja
+        girmeden `<source>`/`poster` basılmamalı (gerekçe aşağıdaki notta).
+     ⚠️ Kap yüksekliği SIFIR OLMAYAN bir pist bırakmalı, yoksa ilerleme tek
+        karede 0'dan 1'e sıçrıyor ve bölüm boş çiziliyor. */
 
   return (
     <div ref={kap} className="relative h-[250svh] lg:h-[360svh]">
@@ -248,7 +258,7 @@ function Sahne() {
               ⚠️ `opacity-0` ile gizleme DENEME: opacity yığın bağlamı kuruyor
                  ve `mix-blend` kullanan kardeş öğelerde aynı sınıf hataya
                  yol açıyor (Odak'taki kurt notuna bak). */}
-          {masaustu && !reduce && yakin ? (
+          {!reduce && yakin ? (
             <video
               ref={video}
               muted
