@@ -502,6 +502,16 @@ let onboardingPollTimer = null;
    fiyat İSTEMCİDE SABİT YAZILMIYOR — sunucu ne diyorsa o gösteriliyor.
    Buraya elle rakam yazma: bu projede fiyat sürüklenmesi iki kez oldu. */
 let billingPaketleri = [];
+
+/* ⚠️ "Ödemeye geç"e basıldığı andan itibaren sihirbazı dondurur (kullanıcı:
+   "checkout sayfası sabit kalsın"). Donma olmadan durum yoklaması (4 sn'de
+   bir) ve adım geçişleri ekranı sıfırlıyor. Yalnız `odemeyiAtla` açıyor,
+   yani vazgeçen kullanıcı sıkışmıyor.
+   ⚠️ TANIM BURADA, kullanıldığı yerin yanında DEĞİL: `renderOnboardingWizard`
+      bu bayrağı okuyor ve dosyada çok daha yukarıda tanımlı. `let` geçici
+      ölü bölge (TDZ) yarattığı için tanımı kullanımdan sonraya bırakmak,
+      render'ın erken çağrıldığı bir senaryoda ReferenceError üretirdi. */
+let odemeKilidi = false;
 const onboardingWizard = {
   step: 1,
   url: '',
@@ -878,7 +888,15 @@ function wizardStepContent() {
 function renderOnboardingWizard(zorla = false) {
   const el = $('#onboardingWizard');
   if (!el) return;
-  if (!zorla && document.getElementById('iyzipay-checkout-form')) return;
+  /* ⚠️⚠️ İKİ AYRI KOŞUL, İKİSİ DE GEREKLİ (08-12, kullanıcı: "checkout
+     sayfası sabit kalsın"):
+       · `odemeKilidi` → "Ödemeye geç"e basıldığı ANDAN itibaren donuyoruz.
+         Yalnız forma bakmak yetmiyordu: istek uçarken (ya da başarısız
+         olduğunda form hiç gömülmediği için) sihirbaz yeniden çizilip
+         ekranı sıfırlıyordu.
+       · form varlığı → kilit bir şekilde sıfırlanırsa gömülü form yine de
+         korunsun. */
+  if (!zorla && (odemeKilidi || document.getElementById('iyzipay-checkout-form'))) return;
   el.innerHTML = `${wizardProgress()}<div class="onb-card"><div class="ostep">${wizardStepContent()}</div></div>`;
   /* ⚠️ Kabuk YALNIZ ödeme adımında genişliyor: `.okami-onb` 760px, iki sütun +
      iyzico formu için dar. Diğer adımlar dar kalmalı — tek alanlı formlar 1040px
@@ -975,6 +993,7 @@ async function submitOnboardingWizard() {
 function odemeyiAtla() {
   onboardingWizard.odemeBekliyor = false;
   onboardingWizard.paket = '';
+  odemeKilidi = false; // vazgeçildi: sihirbaz yeniden çizilebilsin
   /* ⚠️ `zorla: true` — gömülü checkout formu varken sihirbaz kendini
      çizmiyor (gerekçesi `renderOnboardingWizard` başında). Vazgeçen
      kullanıcının ekranı o korumaya takılıp donuk kalmasın diye tek
@@ -2273,6 +2292,10 @@ async function startCheckout(packageId, btn) {
     ['contactName', 'identityNumber', 'gsmNumber', 'address', 'city', 'country', 'zipCode']
       .map((key) => [key, String(fields.get(key) || '').trim()])
   );
+  /* Sihirbazı DONDUR: buradan sonra hiçbir yeniden çizim ekranı sıfırlamasın
+     (gerekçe `odemeKilidi` tanımında). Durum yoklaması da duruyor. */
+  odemeKilidi = true;
+  clearTimeout(onboardingPollTimer);
   btn.disabled = true;
   const original = btn.textContent;
   btn.textContent = 'Checkout açılıyor…';
