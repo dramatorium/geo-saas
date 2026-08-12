@@ -118,6 +118,14 @@ async function api(path, { method = 'GET', body, auth = true, _retry = false } =
        `err.code` her zaman null kalıyordu ve arayan taraf 403'ün sebebini
        (doğrulanmamış e-posta mı, yetki reddi mi) ayırt edemiyordu. */
     error.code = data?.code || data?.trace?.details?.code || null;
+    /* ⚠️ SAĞLAYICININ KENDİ HATA METNİ (08-12). `iyzicoClient` başarısız
+       istekte `providerMessage` (iyzico'nun `errorMessage`/`errorCode`)
+       taşıyor ve `errorHandler` bunu `trace.details` altında istemciye
+       GÖNDERİYOR — ama burada okunmadığı için ekranda hep genel
+       "Ödeme sağlayıcısı isteği başarısız." yazıyordu ve checkout'un neden
+       açılmadığı görülemiyordu. Artık asıl sebep de mesaja giriyor. */
+    error.providerMessage = data?.trace?.details?.providerMessage || null;
+    if (error.providerMessage) error.message = `${error.message} (${error.providerMessage})`;
     if (error.code === 'EMAIL_NOT_VERIFIED' && store.token) dogrulamaUyarisi();
     throw error;
   }
@@ -2236,6 +2244,25 @@ function faturaAlanlariSihirbaz() {
     </label>`;
 }
 
+/* ⚠️⚠️ ÖDEME HATASINI EKRANDA BIRAK, yalnız toast'a güvenme (08-12).
+   Checkout başarısız olduğunda tek geri bildirim birkaç saniyelik bir
+   toast'tı; kullanıcı "olmadı" diyor ama sebebi göremiyorduk, üstelik
+   sihirbazın periyodik yeniden çizimi mesajı zaten siliyordu. Hata artık
+   iyzico yuvasına kalıcı olarak yazılıyor ve durum yoklaması durduruluyor,
+   yani ekranda ne yazdığı okunabiliyor.
+   ⚠️ `#iyzipay-checkout-form` kimliğini TAŞIYOR: `renderOnboardingWizard`
+      korumasının baktığı seçici bu, yoksa mesaj da silinirdi. */
+function odemeHatasiGoster(mesaj) {
+  clearTimeout(onboardingPollTimer);
+  const yuva = document.getElementById('iyzicoYuva');
+  if (!yuva) return;
+  yuva.hidden = false;
+  yuva.innerHTML =
+    '<div id="iyzipay-checkout-form" class="note2" style="border:1px solid var(--hair); border-radius:12px; padding:14px; line-height:1.55">'
+    + '<b>Ödeme başlatılamadı.</b><br>' + esc(String(mesaj || 'Bilinmeyen hata'))
+    + '<br><span style="opacity:.7">Bu mesajı bize iletirsen sebebini hızlıca bulabiliriz.</span></div>';
+}
+
 async function startCheckout(packageId, btn) {
   const form = document.getElementById('billingProfileForm');
   /* ⚠️ `reportValidity()` DEĞİL: o `noValidate`i dinlemiyor ve tarayıcı
@@ -2270,10 +2297,15 @@ async function startCheckout(packageId, btn) {
       mountCheckoutForm(result.checkoutFormContent);
       toast('Checkout formu açıldı.', 'ok');
     } else {
-      toast('Ödeme sağlayıcısı checkout adresi döndürmedi.', 'error');
+      /* iyzico 'success' döndü ama ne `checkoutUrl` ne `checkoutFormContent`
+         verdi. Bu genelde abonelik planı referansının hesapta tanımsız
+         olduğu durumda görülüyor. */
+      toast('Ödeme sağlayıcısı checkout formu döndürmedi.', 'error');
+      odemeHatasiGoster('Ödeme sağlayıcısı checkout formu döndürmedi (yanıt boş geldi). Abonelik planı referansı iyzico tarafında tanımlı olmayabilir.');
     }
   } catch (err) {
     toast(err.message, 'error');
+    odemeHatasiGoster(err.message);
   }
   btn.disabled = false;
   btn.textContent = original;
