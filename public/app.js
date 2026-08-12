@@ -614,14 +614,26 @@ function renderSignupOnboarding(prefill = {}) {
   chrome(false);
   forceLightSurface();
   clearTimeout(onboardingPollTimer);
+  /* ⚠️ `odemeBekliyor` ARTIK DIŞARIDAN VERİLEBİLİYOR (08-12). Tek çağıranı
+     `route()`: checkout formu sayfayı yenilemek zorunda kaldığında kullanıcıyı
+     hesap adımına değil kaldığı ÖDEME adımına geri koyuyor. Kayıt akışında
+     hâlâ false başlıyor ve kayıt bitince paketten türetiliyor. */
   Object.assign(onboardingWizard, {
-    signup: true, step: 0, paket: prefill.paket || '', odemeBekliyor: false, url: prefill.url || '', normalizedUrl: '', reachable: null,
+    signup: true, step: 0, paket: prefill.paket || '', odemeBekliyor: Boolean(prefill.odemeBekliyor && prefill.paket),
+    url: prefill.url || '', normalizedUrl: '', reachable: null,
     businessName: '', sector: prefill.sector || '', city: '',
     competitors: [], selectedCompetitorUrls: [], installMethod: 'wordpress',
     loading: false, loadingCompetitors: false, trackerId: '', status: null,
   });
   view().innerHTML = onboardingWizardShell();
   renderOnboardingWizard();
+  /* Ödeme adımıyla açıldıysa özet için paket kataloğu şart; kayıt akışında
+     bu yükleme adım geçişinde yapılıyor, burada tekrar ediliyor. */
+  if (onboardingWizard.odemeBekliyor && !billingPaketleri.length) {
+    api('/api/v1/billing/status')
+      .then((b) => { billingPaketleri = b?.packages || []; renderOnboardingWizard(); })
+      .catch(() => { /* özet paket adıyla basılır */ });
+  }
   bindThemeControls(view());
 }
 
@@ -739,7 +751,7 @@ function wizardStepContent() {
               <span class="oz-ad">${esc(p.name)}</span>
               <span class="oz-alt">Aylık abonelik</span>
             </div>
-            ${p.indirimliTRY ? `
+            ${p.indirimliTRY && Number(p.indirimliTRY) < Number(p.priceTRY) ? `
               <div class="oz-satir"><span>Liste fiyatı</span><span class="oz-ustu-cizili">${tryPrice(p.priceTRY)}</span></div>
               <div class="oz-satir"><span>İlk ${p.indirimAySayisi} ay indirimi</span><span class="oz-indirim">−${tryPrice(p.priceTRY - p.indirimliTRY)}</span></div>
               <div class="oz-toplam"><span>Bugün ödenecek</span><strong>${tryPrice(p.indirimliTRY)}</strong></div>
@@ -1267,7 +1279,20 @@ function renderAuth(mode = 'login') {
         // ekranı yerine sihirbaza kesintisiz geç. Doğrulama e-postası yine gitti (nag panelde).
         store.token = result.token; store.refreshToken = result.refreshToken; store.role = result.role;
         toast('Hesabın hazır, kuruluma devam et.', 'ok');
-        renderSignupOnboarding({ url: f.website, sector: f.sector });
+        /* ⚠️⚠️ `paket` BURADA TAŞINMAK ZORUNDA (08-12'de eksikti ve ödeme
+           adımını tamamen atlatıyordu). Akış şu: `/register?paket=<id>`
+           açılırken paket okunuyor (bkz. `routeParams().get('paket')` ile
+           çağrılan diğer `renderSignupOnboarding`), ama hesap oluşturulduktan
+           SONRA sihirbaz yeniden kuruluyor ve burada paket geçilmeyince
+           `paket: prefill.paket || ''` boş kalıyordu. Boş paket demek
+           `odemeBekliyor = Boolean('')` yani FALSE demek: ücretli paket seçen
+           kullanıcı ödeme adımını hiç görmeden kuruluma, oradan panele
+           düşüyordu. Kullanıcı bunu "ödeme yapılmadan hesap açılıyor" diye
+           bildirdi.
+           ⚠️ URL'den okunuyor, `onboardingWizard`dan DEĞİL: bu satır çalışırken
+              sihirbaz durumu yeniden kuruluyor, yani eski değer zaten gitmiş
+              oluyor. Adres çubuğu ise kayıt boyunca değişmiyor. */
+        renderSignupOnboarding({ url: f.website, sector: f.sector, paket: routeParams().get('paket') || '' });
         return;
       }
       navigate('/dashboard', { replace: true });
@@ -2031,8 +2056,35 @@ function sandboxSeridiniGizle(kap) {
       okunabilir kalır — aradaki fark bu satırın çalışıp çalışmamasını belirler. */
 const CSP_NONCE = document.querySelector('script[src*="/app.js"]')?.nonce || '';
 
+/* ⚠️⚠️ SİHİRBAZ DURUMUNU YENİLEMEYE DAYANIKLI KIL.
+   `onboardingWizard` bellekte duruyor; aşağıdaki `location.reload()` onu
+   siliyor ve geriye yalnız token kalıyor, yani `route()` kullanıcıyı PANELE
+   atıyor. Kullanıcı bunu "ödemeye geç diyince oluşmamış hesabın panel kısmına
+   atıyor" diye bildirdi (08-12).
+   Çözüm: yenilemeden önce paketi sessionStorage'a yaz, sihirbaz yeniden
+   kurulurken oradan oku. sessionStorage bilerek (sekme ömrü kadar yaşıyor,
+   localStorage gibi aylarca kalıp bir dahaki kayıtta yanlış paket önermiyor). */
+const ODEME_ANAHTARI = 'okami:odeme-paketi';
+
+function odemePaketiniSakla(paketId) {
+  try { if (paketId) sessionStorage.setItem(ODEME_ANAHTARI, String(paketId)); } catch { /* özel mod */ }
+}
+
+function saklananOdemePaketi() {
+  try {
+    const v = sessionStorage.getItem(ODEME_ANAHTARI);
+    if (v) sessionStorage.removeItem(ODEME_ANAHTARI); // tek kullanımlık
+    return v || '';
+  } catch { return ''; }
+}
+
 function mountCheckoutForm(html) {
   if (window.iyziInit || document.getElementById('iyzipay-checkout-form')) {
+    /* ⚠️ `iyziInit` bir kez tanımlandıktan sonra SIFIRLANAMIYOR, o yüzden
+       ikinci checkout denemesinde tek çıkar yol sayfayı yenilemek. Ama
+       yenilemeden önce paketi saklıyoruz ki kullanıcı ödeme adımına dönsün,
+       panele düşmesin. */
+    odemePaketiniSakla(onboardingWizard && onboardingWizard.paket);
     window.location.reload();
     return;
   }
@@ -8995,6 +9047,21 @@ function route() {
   if (!store.token && path === '/register') return renderAuth('register');
   if (!store.token && path === '/login') return renderAuth('login');
   if (!store.token) { navigate('/login', { replace: true }); return; }
+  /* ⚠️⚠️ ÖDEME ADIMINA GERİ DÖN (08-12). `mountCheckoutForm` ikinci checkout
+     denemesinde sayfayı yenilemek zorunda (`iyziInit` sıfırlanamıyor) ve
+     yenileme bellekteki `onboardingWizard`ı siliyordu; geriye token kaldığı
+     için kullanıcı doğruca PANELE düşüyordu. Kullanıcı bunu "ödemeye geç
+     diyince oluşmamış hesabın panel kısmına atıyor" diye bildirdi.
+     Yenilemeden önce paket sessionStorage'a yazılıyor; burada okunup sihirbaz
+     doğrudan ödeme adımında yeniden kuruluyor.
+     ⚠️ Okuma TEK KULLANIMLIK (`saklananOdemePaketi` okurken siliyor): aksi
+        hâlde kullanıcı ödemeden vazgeçip panele gitse bile her yenilemede
+        ödeme ekranına geri fırlardı. */
+  const bekleyenOdeme = saklananOdemePaketi();
+  if (bekleyenOdeme) {
+    renderSignupOnboarding({ paket: bekleyenOdeme, odemeBekliyor: true });
+    return;
+  }
   // PANEL YENİDEN TASARIM: yeni prototip overview = VARSAYILAN panel ekranı (/, /dashboard, vb.).
   // Henüz placeholder olan spesifik ekranlar (sırayla eklenecek): profil/admin/billing/tenant/queries.
   // deep-link: panel URL'leri yeni overview-içi ekranlara açılır (/tenant/* → overview = tenant görünümü)

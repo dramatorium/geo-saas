@@ -140,7 +140,15 @@ function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
   const gorunur = useInView(ref, { once: true, amount: 0.4 });
 
   const sayi = ayl ?? 0;
-  const hedef = Math.round(yillik ? (sayi * YIL_CARPAN) / 12 : sayi * AY_CARPAN);
+  /* ⚠️ 100 TL ALTINDA İNDİRİM UYGULANMIYOR. Çarpanlar (aylık 0,9 · yıllık
+     9,6/12) binlik fiyatlar için tasarlandı; 1 TL'lik test fiyatında "₺0,90"
+     gibi anlamsız bir rakam ve "indirim" iddiası üretiyorlardı. Kullanıcı
+     08-12'de "tam 1 TL olsun, indirim de olmasın" dedi. Gerçek fiyatlar
+     (7.500 / 10.000 / 15.000 / 20.000) bu eşiğin çok üstünde, yani onlarda
+     davranış birebir aynı kalıyor. */
+  const hedef = sayi > 0 && sayi < 100
+    ? sayi
+    : Math.round(yillik ? (sayi * YIL_CARPAN) / 12 : sayi * AY_CARPAN);
 
   /* ⚠️⚠️ BAŞLANGIÇ DEĞERİ `reduce`'a BAĞLANAMAZ — `useMotionValue(reduce ?
      hedef : 0)` yazılmıştı ve bu SUNUCU/İSTEMCİ UYUŞMAZLIĞI üretiyor:
@@ -160,7 +168,11 @@ function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
      çıkabilir, 50 güvenli taraf.
      ⚠️ ORAN/FİYAT DEĞİŞTİRİRKEN BUNU DOĞRULA: yeni hedeflerin hepsi adıma tam
         bölünmeli, yoksa sayaç sessizce komşu rakamda durur. */
-  const metin = useTransform(mv, (v) => TL(Math.round(v / 50) * 50));
+  /* ⚠️ 100 TL ALTINDA ADIM YOK. 50'lik adım binlik fiyatlar için doğru ama
+     küçük tutarları YUTUYOR: 1 TL'de `Math.round(1/50)*50` = 0, yani kart
+     "₺0" gösteriyordu (08-12, 1 TL'lik test fiyatında görüldü). Küçük
+     değerlerde titreşim zaten olmuyor çünkü sayaç birkaç birim ilerliyor. */
+  const metin = useTransform(mv, (v) => TL(v < 100 ? Math.round(v) : Math.round(v / 50) * 50));
 
   useEffect(() => {
     if (reduce) {
