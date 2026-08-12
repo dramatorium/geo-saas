@@ -690,6 +690,11 @@ function wizardStepContent() {
         `/dashboard`a gidip ücretsiz kademede devam edebilir. */
   if (onboardingWizard.odemeBekliyor) {
     const p = (billingPaketleri || []).find((x) => x.id === onboardingWizard.paket);
+    /* ⚠️ `available === false` = iyzico plan referansi tanimli degil (abonelik
+       modulu hesapta kapaliyken tum paketler boyle geliyor). Panelde de ayni
+       bayrak "Aboneligi Onayla"yi kapatiyor. Paket katalogda hic yoksa da
+       (p yok) odeme baslatilamaz, o yuzden ikisi ayni kefede. */
+    const alinabilir = Boolean(p) && p.available !== false;
     /* ⚠️⚠️ İKİ SÜTUN — kullanıcı kararı (08-10, Dermalogica checkout'u referans
        gösterdi). SOL: fatura alanları + iyzico'nun GÖMÜLÜ kart formu. SAĞ:
        sipariş özeti. Neyin bizde neyin iyzico'da olduğu `mountCheckoutForm`
@@ -707,9 +712,24 @@ function wizardStepContent() {
           </form>
           <!-- ⚠️ iyzico formu BURAYA gömülüyor; yuva boşken hiç görünmüyor. -->
           <div id="iyzicoYuva" class="odeme-yuva" hidden></div>
+          <!-- ⚠️⚠️ ODEME DUVARI (08-12, kullanici: "odeme yapilmadan hesap
+               acilmasin"). Eskiden burada KOSULSUZ bir "Simdilik ucretsiz
+               devam et" dugmesi vardi; ucretli paket secen kisi odemeyi
+               atlayip kuruluma geciyordu.
+               ⚠️ DUVAR KOSULLU, ve bu SART: paket satin alinamiyorken
+                  (available:false, yani iyzico abonelik modulu kapaliyken)
+                  atlama yolunu da kaldirirsak kayit olmus kullanici HICBIR
+                  yere gidemez, panel tamamen kilitlenir. O durumda odeme
+                  zaten teknik olarak mumkun degil, dolayisiyla cikis yolu
+                  aciik kalir ve sebebi yazilir.
+               ⚠️ Hesap her kosulda FREE aciliyor (authController), yani
+                  atlayan kisi ucretli ozelliklere ZATEN erisemiyordu; bu
+                  degisiklik akisi netlestiriyor, bir guvenlik acigini
+                  kapatmiyor. -->
+          ${alinabilir ? '' : `<p class="oz-not" style="margin:0 0 10px">Online abonelik şu anda kapalı. Paketi başlatmak için <a href="/#iletisim">bizimle iletişime geçin</a>; bu arada ücretsiz kademeyle devam edebilirsiniz.</p>`}
           <div class="wnav">
-            <button type="button" id="odemeAtla" class="btn btn-ghost">Şimdilik ücretsiz devam et</button>
-            <button type="button" data-checkout-package="${esc(onboardingWizard.paket)}" class="btn btn-ink">Ödemeye geç</button>
+            ${alinabilir ? '' : `<button type="button" id="odemeAtla" class="btn btn-ghost">Ücretsiz kademeyle devam et</button>`}
+            <button type="button" data-checkout-package="${esc(onboardingWizard.paket)}" class="btn btn-ink"${alinabilir ? '' : ' disabled style="opacity:.55; cursor:not-allowed"'}>Ödemeye geç</button>
           </div>
         </div>
         <aside class="odeme-ozet">
@@ -6485,9 +6505,12 @@ function renderOverview(){
             <div class="card-h"><div class="t">Sipariş Özeti</div></div>
             <div class="summary">
               <div class="srow">Plan (PRO, aylık)<b id="sumPlan">₺2.990</b></div>
-              <div class="srow disc-row">İndirim<b>—</b></div>
+              <div class="srow disc-row">İndirim<b id="sumDisc">—</b></div>
               <div class="srow">KDV %20<b id="sumKdv">₺598</b></div>
               <div class="stotal">Toplam<span id="sumTotal">₺3.588</span></div>
+              <!-- Indirimli pakette "3 ay boyunca X, sonra Y" notu buraya
+                   yaziliyor; indirim yoksa gizli kaliyor. -->
+              <p class="oz-not" id="sumNote" style="margin:8px 0 0" hidden></p>
               <button class="btn btn-ink" style="width:100%; justify-content:center; margin-top:14px">Aboneliği Onayla</button>
               <div class="qs-note" style="text-align:center; margin-top:10px">Güvenli ödeme · Iyzico · istediğin zaman iptal et</div>
             </div>
@@ -8822,15 +8845,39 @@ async function bindBilling(root){
   }
   const planCards = screen.querySelectorAll('.plan[data-plan]');
   const sumPlan = screen.querySelector('#sumPlan'), sumKdv = screen.querySelector('#sumKdv'), sumTotal = screen.querySelector('#sumTotal');
+  const sumDisc = screen.querySelector('#sumDisc'), sumNote = screen.querySelector('#sumNote');
   let secili = paketler.length ? paketler[0] : null;
   const sumPlanEt = sumPlan && sumPlan.parentElement;
+  /* ⚠️⚠️ İNDİRİM ARTIK ÖZETE GİRİYOR (08-12, kullanıcı bildirdi).
+     ESKİ HÂLİ YANLIŞTI ve müşteriye İKİ FARKLI RAKAM gösteriyordu: plan
+     kartında "ilk 3 ay ₺9.000" yazarken özet liste fiyatını alıp
+     "Toplam ₺12.000" diyordu, indirim satırı da sabit "—" idi.
+     ⚠️ DOĞRU MANTIK ONBOARDING SİHİRBAZINDA ZATEN VARDI (`odemeBekliyor`
+        dalı): liste fiyatı, indirim satırı, "bugün ödenecek" ve "N ay
+        boyunca X, sonra Y" notu. Burası ona hizalandı; iki ödeme yüzeyi
+        aynı hesabı göstermek zorunda, yoksa hangisine bakarsa ona
+        inanıyor.
+     ⚠️ KDV İNDİRİMLİ TUTAR ÜZERİNDEN: müşteri bugün indirimli bedeli
+        ödüyor, vergi de onun üzerinden hesaplanır. Liste fiyatından KDV
+        almak müşteriden fazla tahsil ilan etmek olurdu. */
   const updateSummary = function(){
-    const p = secili ? Number(secili.priceTRY) || 0 : 0;
-    const kdv = Math.round(p * 0.2);
+    const liste = secili ? Number(secili.priceTRY) || 0 : 0;
+    const indirimli = secili && secili.indirimliTRY && Number(secili.indirimliTRY) < liste
+      ? Number(secili.indirimliTRY) : null;
+    const odenecek = indirimli !== null ? indirimli : liste;
+    const kdv = Math.round(odenecek * 0.2);
     if (sumPlanEt && secili) sumPlanEt.childNodes[0].nodeValue = 'Plan (' + secili.name + ', aylık)';
-    if (sumPlan) sumPlan.textContent = fmt(p);
+    if (sumPlan) sumPlan.textContent = fmt(liste);
+    if (sumDisc) sumDisc.textContent = indirimli !== null ? '−' + fmt(liste - indirimli) : '—';
     if (sumKdv) sumKdv.textContent = fmt(kdv);
-    if (sumTotal) sumTotal.textContent = fmt(p + kdv);
+    if (sumTotal) sumTotal.textContent = fmt(odenecek + kdv);
+    if (sumNote){
+      if (indirimli !== null){
+        const ay = secili.indirimAySayisi || 3;
+        sumNote.textContent = ay + ' ay boyunca ' + fmt(indirimli) + '/ay, sonra ' + fmt(liste) + '/ay (KDV hariç).';
+        sumNote.hidden = false;
+      } else { sumNote.hidden = true; sumNote.textContent = ''; }
+    }
   };
   planCards.forEach(function(card, i){
     card.onclick = function(){

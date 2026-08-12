@@ -70,6 +70,32 @@ test('Tailwind Play CDN kaldırıldı → statik derleme (CSP script-src self i�
   assert.doesNotMatch(src, /<script>/, 'app.html çıplak inline <script> içermemeli (CSP script-src \'self\')');
 });
 
+/* ⚠️⚠️ 08-12: FİYAT TUTARSIZLIĞI REGRESYON KİLİDİ.
+   Panel `/billing` özeti indirimi yok sayıyordu: plan kartı "ilk 3 ay ₺9.000"
+   derken özet liste fiyatından "Toplam ₺12.000" yazıyor, indirim satırı da
+   sabit "—" duruyordu. Aynı üründe iki ödeme yüzeyi (panel + onboarding
+   sihirbazı) müşteriye FARKLI rakam gösteriyordu. */
+test('billing özeti indirimi hesaba katıyor ve KDV ödenecek tutardan hesaplanıyor', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /secili\.indirimliTRY/, 'özet paketin indirimli tutarını okumalı');
+  assert.match(app, /Math\.round\(odenecek \* 0\.2\)/, 'KDV liste fiyatından değil ödenecek tutardan hesaplanmalı');
+  assert.doesNotMatch(app, /<div class="srow disc-row">İndirim<b>—<\/b><\/div>/, 'indirim satırı sabit "—" olmamalı');
+  assert.match(app, /id="sumDisc"/, 'indirim satırının kimliği olmalı ki güncellenebilsin');
+});
+
+/* ⚠️⚠️ 08-12: ÖDEME DUVARI + KİLİTLENME KORUMASI.
+   Kullanıcı "ödeme yapılmadan hesap açılmasın" dedi; ücretli paket seçen
+   kişi onboarding'de koşulsuz bir "Şimdilik ücretsiz devam et" düğmesiyle
+   ödemeyi atlayabiliyordu. Duvar KOŞULLU olmak zorunda: paket satın
+   alınamıyorken (iyzico abonelik modülü kapalı → available:false) atlama
+   yolu da kapatılırsa kayıt olmuş kullanıcı hiçbir yere gidemez. */
+test('ödeme atlanamaz, ama paket satın alınamıyorsa çıkış yolu açık kalır', () => {
+  const app = readFileSync(jsPath, 'utf8');
+  assert.match(app, /const alinabilir = Boolean\(p\) && p\.available !== false/, 'satın alınabilirlik available bayrağından türetilmeli');
+  assert.match(app, /alinabilir \? '' : [\s\S]{0,200}id="odemeAtla"/, 'atlama düğmesi YALNIZ satın alınamıyorken basılmalı');
+  assert.doesNotMatch(app, /<button type="button" id="odemeAtla" class="btn btn-ghost">Şimdilik ücretsiz devam et<\/button>\s*\n\s*<button/, 'koşulsuz atlama düğmesi geri gelmemeli');
+});
+
 /* ⚠️⚠️ REGRESYON KİLİDİ (08-12): eski landing geri sızmasın.
    `public/index.html` 08-08 cutover'ından önceki statik landing'di ve
    cutover'dan sonra dört gün boyunca Express'in kökünde durmaya devam etti.
