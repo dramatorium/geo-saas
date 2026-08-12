@@ -423,13 +423,21 @@ export function Pricing() {
                     ⚠️ YILLIKTA SÜRE YOK: %20 dönem boyunca geçerli, o yüzden
                        not yıllık toplamı yazıyor. İkisini aynı metne bağlama. */}
                 <p className="mt-1.5 min-h-[1.1rem] text-xs text-t3">
+                  {/* ⚠️ 100 TL ALTINDA İNDİRİM NOTU YOK: fiyat sayacı da o
+                      eşiğin altında indirim uygulamıyor (yukarıdaki `hedef`
+                      notu), dolayısıyla "İlk 3 ay, sonra ₺1/ay" yazmak
+                      olmayan bir indirimi ilan etmek olurdu. 1 TL'lik test
+                      fiyatında görüldü; gerçek kademeler bu eşiğin çok
+                      üstünde, onlarda not aynen duruyor. */}
                   {p.ayl === null
                     ? "Kapsama göre"
                     : p.ayl === 0
                       ? "Ödeme gerekmez"
-                      : yillik
-                        ? `Yıllık ${TL(p.ayl * YIL_CARPAN)}`
-                        : `İlk ${AY_INDIRIM_AY} ay, sonra ${TL(p.ayl)}/ay`}
+                      : p.ayl < 100
+                        ? "Aylık abonelik"
+                        : yillik
+                          ? `Yıllık ${TL(p.ayl * YIL_CARPAN)}`
+                          : `İlk ${AY_INDIRIM_AY} ay, sonra ${TL(p.ayl)}/ay`}
                 </p>
 
                 {/* ⚠️ POPÜLER BUTON YEREL OLARAK GEÇERSİZ KILINIYOR, `variant` ile
