@@ -853,9 +853,24 @@ function wizardStepContent() {
   </div>`;
 }
 
-function renderOnboardingWizard() {
+/* ⚠️⚠️ GÖMÜLÜ CHECKOUT FORMU VARKEN YENİDEN ÇİZME (08-12).
+   Kullanıcı "checkout formu açılıyor sonra kayboluyor" diye bildirdi ve
+   sebebi tam olarak aşağıdaki `innerHTML` ataması: iyzico formu `#iyzicoYuva`
+   içine gömülüyor, o da bu kabın İÇİNDE. Sihirbazı yeniden çizen HER çağrı
+   (20'den fazla var: durum yoklaması, paket kataloğu yüklenmesi, adım
+   geçişleri) formu sessizce siliyordu. Kullanıcı kart bilgilerini girerken
+   ekranın boşalması demek.
+   ⚠️ `zorla` KAPISI ŞART: ödemeden vazgeçen kullanıcı (`odemeyiAtla`)
+      sihirbazı gerçekten yeniden çizmek zorunda, yoksa ekran donuk kalır.
+      Yalnız o yol true geçiyor.
+   ⚠️ Formu silmek `window.iyziInit`i SIFIRLAMIYOR; bu yüzden silinen bir
+      formdan sonra ikinci deneme sayfayı yeniliyor (bkz. `mountCheckoutForm`).
+      Yani bu koruma olmadan kullanıcı hem formu kaybediyor hem de yeniden
+      denediğinde sayfa yenileniyordu. */
+function renderOnboardingWizard(zorla = false) {
   const el = $('#onboardingWizard');
   if (!el) return;
+  if (!zorla && document.getElementById('iyzipay-checkout-form')) return;
   el.innerHTML = `${wizardProgress()}<div class="onb-card"><div class="ostep">${wizardStepContent()}</div></div>`;
   /* ⚠️ Kabuk YALNIZ ödeme adımında genişliyor: `.okami-onb` 760px, iki sütun +
      iyzico formu için dar. Diğer adımlar dar kalmalı — tek alanlı formlar 1040px
@@ -952,7 +967,11 @@ async function submitOnboardingWizard() {
 function odemeyiAtla() {
   onboardingWizard.odemeBekliyor = false;
   onboardingWizard.paket = '';
-  renderOnboardingWizard();
+  /* ⚠️ `zorla: true` — gömülü checkout formu varken sihirbaz kendini
+     çizmiyor (gerekçesi `renderOnboardingWizard` başında). Vazgeçen
+     kullanıcının ekranı o korumaya takılıp donuk kalmasın diye tek
+     bypass burası. */
+  renderOnboardingWizard(true);
 }
 
 async function pollOnboardingStatus() {
