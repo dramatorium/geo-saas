@@ -120,6 +120,11 @@ function formuGom(html) {
      ⚠️ YALNIZ `responsive` kipte: popup kipinde kap boş kalıyor ve ekranda
         beyaz bir dilim asılı kalırdı. */
   if (kip === 'responsive') {
+    /* ⚠️ İKİ KATMAN ŞART: dış çerçeve gölgeyi/ayırıcı halkayı taşıyor ve
+       FİLTRESİZ; filtre yalnız iç kartta. Tek katman olsaydı koyu kipte
+       gölge de ters çevrilip beyaz hâleye dönerdi (gerekçe .sf-cerceve). */
+    const cerceve = document.createElement('div');
+    cerceve.className = 'sf-cerceve';
     const kart = document.createElement('div');
     kart.className = 'sf-kart';
     /* Koyu kaplama VARSAYILAN; `?tema=acik` ile kapanıyor.
@@ -132,7 +137,8 @@ function formuGom(html) {
       }
     } catch { kart.classList.add('tema-koyu'); }
     kart.appendChild(kap);
-    yuva.appendChild(kart);
+    cerceve.appendChild(kart);
+    yuva.appendChild(cerceve);
   } else {
     yuva.appendChild(kap);
   }

@@ -71,8 +71,18 @@
             kırpılabilir. Yuvarlaklık zaten dolgu sayesinde görünüyor.
          ⚠️ Bu sınıf YALNIZ `responsive` kipte ekleniyor (odeme.js); popup
             kipinde kap boş kalır ve beyaz bir dilim asılı kalırdı. */
-      .sf-kart{ background:#fff; border-radius:16px; padding:6px;
-        box-shadow:0 1px 2px rgba(0,0,0,.4), 0 26px 64px rgba(0,0,0,.5); }
+      /* ⚠️⚠️ GÖLGE ÇERÇEVEDE, KARTTA DEĞİL. `filter` öğenin GÖLGESİNİ de
+         çeviriyor: koyu kipte `rgba(0,0,0,.4)` gölge beyaz bir hâleye dönüştü
+         ve kartın etrafında gri bir parlama bıraktı (08-13, ekran görüntüsüyle
+         bildirildi). Çözüm gölgeyi filtrenin DIŞINDAKİ kaba taşımak.
+         ⚠️ Ayırıcı çizgi de burada ve `border` değil `box-shadow` halkası:
+            border 1px yer kaplar ve içerideki kartı kaydırırdı.
+         ⚠️ Koyu kipte iyzico'nun beyazı SAF SİYAHA dönüyor, yani kart sayfa
+            zemininden (#1b1b1e) daha koyu kalıyor. Ayırmayı bu halka yapıyor. */
+      .sf-cerceve{ border-radius:16px;
+        box-shadow:0 0 0 1px rgba(255,255,255,.09), 0 1px 2px rgba(0,0,0,.45), 0 26px 64px rgba(0,0,0,.55); }
+
+      .sf-kart{ background:#fff; border-radius:16px; padding:6px; }
 
       /* ═══════ KOYU KAPLAMA — ARTIK VARSAYILAN (`/odeme?tema=acik` ile kapanır) ═══════
          ⚠️⚠️ ÖNCE BAŞKA BİR YOL DENENDİ VE GERİ ALINDI (`31e56b1`): iyzico'nun
