@@ -1593,6 +1593,17 @@
       .okami-onb .opt .od{ font-size:11.5px; color:var(--faint); font-weight:400; margin-top:1px; }
       .okami-onb .addrow{ display:flex; gap:8px; margin-top:6px; }
       .okami-onb .addrow .input{ flex:1; min-width:0; }
+      /* ⚠️⚠️ `[hidden]` BU KAPSAMDA ÇALIŞMIYORDU, BU KURAL ONU GERİ VERİYOR (08-13).
+         Tarayıcının `[hidden]{display:none}` kuralı UA sayfasında ve özgüllüğü
+         SIFIRA yakın; `.okami-onb .btn{display:inline-flex}` gibi bir sınıf
+         kuralı onu eziyor. Sonuç: `el.hidden = true` yazan JS hiçbir şey
+         yapmıyordu. Ölçülen etkisi: kart formu gömüldükten sonra gizlenmesi
+         gereken "Ödemeye geç" düğmesi ekranda KALIYORDU (kullanıcı ekran
+         görüntüsüyle bildirdi) ve ikinci tıklama `iyziInit` sıfırlanamadığı
+         için sayfayı yeniliyor, yani girilmiş kart bilgisi gidiyordu.
+         ⚠️ Blanket kural bilinçli: `hidden` "gösterme" demektir, istisnası yok.
+            Bir öğeyi `hidden` iken göstermek istiyorsan `hidden`ı kaldır. */
+      .okami-onb [hidden]{ display:none !important; }
       .okami-onb .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; border-radius:12px; padding:11px 18px; border:1px solid transparent; transition:.15s; }
       .okami-onb .btn svg{ width:16px; height:16px; }
       .okami-onb .btn-ink{ background:var(--ink-btn); color:#fff; } .okami-onb .btn-ink:hover{ filter:brightness(1.12); }
@@ -1634,6 +1645,33 @@
       .okami-onb .odeme-grid{ display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:24px; align-items:start; }
       .okami-onb .odeme-yuva{ margin-top:18px; }
       .okami-onb .odeme-yuva[hidden]{ display:none; }
+
+      /* ——— FAZ 2: KART MODU (08-13, kullanıcı: "ödeme ekranı olsun bir yerden
+             çıkmasın") ———
+         Kart formu geldiğinde AYNI ekran tek sütuna iniyor: fatura formu
+         kapanıyor (JS `hidden` veriyor), iyzico formu tam genişlik alıyor,
+         sipariş özeti ALTA geçip ince bir şeride dönüşüyor.
+         ⚠️⚠️ ÖZET KALDIRILMIYOR, yalnız yer değiştiriyor: kullanıcı kart
+            bilgisi girerken ne kadar ödeyeceğini görmeye devam etmeli.
+         ⚠️ Özet artık `sticky` DEĞİL: tek sütunda yapışkan bir kutu kart
+            formunun üstüne biner. `position:static` şart.
+         ⚠️ Bu sınıf yalnız `kartModunaGec()` tarafından ekleniyor ve ekran
+            bir daha çizilmiyor (render koruması); yani geri alma yolu yok,
+            gerek de yok: kart formundan çıkış sayfa yenilemesi. */
+      .okami-onb .odeme-grid.kart-modu{ grid-template-columns:minmax(0,1fr); gap:18px; }
+      .okami-onb .odeme-grid.kart-modu .odeme-yuva{ margin-top:0; }
+      .okami-onb .odeme-grid.kart-modu .odeme-ozet{ position:static; order:2; }
+      .okami-onb .odeme-grid.kart-modu .oz-ozellik{ display:none; }
+      .okami-onb .odeme-grid.kart-modu .oz-satir{ padding:6px 0; }
+      /* Paket özelliklerinin listesi (faz 1): "ne aldığını" söyler. Fiyat
+         zaten aşağıda; bu satırlar sunucudan gelen `limitler`den üretiliyor,
+         istemcide sabit metin YOK. */
+      .okami-onb .oz-ozellik{ list-style:none; margin:12px 0 0; padding:0; display:flex; flex-direction:column; gap:7px; }
+      .okami-onb .oz-ozellik li{ position:relative; padding-left:19px; font-size:12.5px; line-height:1.5; color:var(--sub); }
+      .okami-onb .oz-ozellik li::before{ content:"✓"; position:absolute; left:0; top:0; color:var(--pos); font-weight:700; }
+      /* Hesaptan taşınan alanın kaynağını söyleyen rozet (ad soyad + telefon). */
+      .okami-onb .fl-src{ font-weight:500; font-size:10.5px; letter-spacing:.02em; color:var(--faint); text-transform:none; }
+      .okami-onb .oz-devir{ border-top:1px solid var(--hair); padding-top:12px; }
       .okami-onb .odeme-ozet{ position:sticky; top:20px; background:var(--inset); border:1px solid var(--hair);
         border-radius:14px; padding:18px 18px 16px; }
       .okami-onb .odeme-ozet h4{ margin:0 0 14px; font-size:12px; font-weight:600; letter-spacing:.04em;

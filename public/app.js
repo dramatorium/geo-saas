@@ -533,6 +533,14 @@ const onboardingWizard = {
         (ücretsiz kademe). Kimlik `config/plans.js`teki paket id'si. */
   paket: '',
   odemeBekliyor: false,
+  /* ——— HESAP ADIMINDAN TAŞINAN FATURA ALANLARI ———
+     ⚠️ Hesap adımı zaten ad soyad ve telefon topluyor (User.name / User.phone).
+        Ödeme adımı aynı ikisini boş kutuyla TEKRAR soruyordu; kullanıcı aynı
+        şeyi iki kez yazıyordu. Burada tutulup fatura formuna değer olarak
+        basılıyorlar. Alanlar düzenlenebilir kalıyor: fatura adı hesap adından
+        farklı olabilir (şirket adına kesilen fatura). */
+  hesapAdi: '',
+  hesapTelefonu: '',
 };
 
 function installMethodLabel(method) {
@@ -725,22 +733,49 @@ function wizardStepContent() {
        bayrak "Aboneligi Onayla"yi kapatiyor. Paket katalogda hic yoksa da
        (p yok) odeme baslatilamaz, o yuzden ikisi ayni kefede. */
     const alinabilir = Boolean(p) && p.available !== false;
-    /* ⚠️⚠️ İKİ SÜTUN — kullanıcı kararı (08-10, Dermalogica checkout'u referans
-       gösterdi). SOL: fatura alanları + iyzico'nun GÖMÜLÜ kart formu. SAĞ:
-       sipariş özeti. Neyin bizde neyin iyzico'da olduğu `mountCheckoutForm`
-       notunda yazılı — özetle sayfa bizim, kart formunun içi onların.
-       ⚠️ Zemin KOYU kalıyor (kullanıcı seçti): iyzico'nun formu beyaz olduğu
-          için sayfanın ortasında beyaz bir blok duruyor, bu bilinçli. */
+    /* ⚠️⚠️ ÖDEME KENDİ EKRANI, HİÇBİR ŞEY ÜSTE AÇILMIYOR (08-13, kullanici:
+       "odeme ekrani olsun bir yerden cikmasin"). Ekranin iki fazi var ve
+       IKISI DE AYNI YUZEYDE:
+         faz 1 (fatura) : sol fatura alanlari + sag siparis ozeti
+         faz 2 (kart)   : ayni ekran tek sutuna gecer, fatura formu kapanir,
+                          iyzico kart formu YUVAYA gomulu cizilir
+       Yani kullanici hep ayni sayfada kalir; overlay/modal yok.
+       ⚠️ Faz gecisini `mountCheckoutForm` yapiyor (kartModunaGec).
+
+       ⚠️⚠️ POPUP KIPI DENENDI VE GERI ALINDI. Yuva 08-13'te bir sure
+          kaldirilmisti; yuva yoksa `mountCheckoutForm` "popup" kipine
+          dusuyor ve iyzico KENDI tam ekran modalini aciyor, yani form
+          "bir yerden cikiyor". Kullanici bunu istemedi. Yuvanin
+          kaldirilma gerekcesi olan uc sorunun UCU DE baska turlu cozulu:
+            · yeniden cizim formu siliyordu  -> `odemeKilidi` + render
+              korumasi (#iyzipay-checkout-form varsa cizme) zaten var,
+              ayrica mount aninda durum yoklamasi durduruluyor;
+            · yuva bos kutu gibi duruyordu   -> `hidden`, yalnizca
+              checkout basladiginda aciliyor;
+            · hata gorunmuyordu              -> `odemeHatasiGoster` artik
+              yuvaya bagli degil, ekrana yaziyor.
+          Yani popup kipine donmek icin bir sebep KALMADI.
+
+       ⚠️⚠️ BU YORUM BIR TEMPLATE LITERAL'IN ICINDE: TERS TIRNAK KULLANMA
+          (backtick). Ilk ters tirnak dizeyi kapatir ve app.js'in TAMAMI
+          ayristirilamaz hale gelir; 08-13'te tam olarak bu oldu. */
+    const lim = p && p.limitler ? p.limitler : null;
+    const ozellikler = lim ? [
+      lim.injector ? 'Yapısal sinyaller sitene yayınlanır' : 'Genel SEO danışmanlığı',
+      lim.taramaSikligi ? `${String(lim.taramaSikligi).toLocaleLowerCase('tr')} otomatik tarama, 6 AI motoru` : '',
+      'Öncesi ve sonrası ölçümü',
+    ].filter(Boolean) : [];
     return `<div class="whead">
         <h3>Aboneliğini başlat</h3>
-        <p>Hesabın hazır. Paketi başlatınca kurulum adımlarına geçiyoruz.</p>
+        <p>Hesabın hazır. Fatura bilgilerini gir, kart adımı bu ekranda açılacak.</p>
       </div>
-      <div class="odeme-grid">
+      <div class="odeme-grid" id="odemeGrid">
         <div class="odeme-sol">
           <form id="billingProfileForm">
             ${faturaAlanlariSihirbaz()}
           </form>
-          <!-- ⚠️ iyzico formu BURAYA gömülüyor; yuva boşken hiç görünmüyor. -->
+          <!-- Kart formu BURAYA gömülüyor (iyzico "responsive" kip).
+               Bos kaldiginda gorunmuyor: hidden, mount aninda aciliyor. -->
           <div id="iyzicoYuva" class="odeme-yuva" hidden></div>
           <!-- ⚠️⚠️ ODEME DUVARI (08-12, kullanici: "odeme yapilmadan hesap
                acilmasin"). Eskiden burada KOSULSUZ bir "Simdilik ucretsiz
@@ -757,9 +792,15 @@ function wizardStepContent() {
                   degisiklik akisi netlestiriyor, bir guvenlik acigini
                   kapatmiyor. -->
           ${alinabilir ? '' : `<p class="oz-not" style="margin:0 0 10px">Online abonelik şu anda kapalı. Paketi başlatmak için <a href="/#iletisim">bizimle iletişime geçin</a>; bu arada ücretsiz kademeyle devam edebilirsiniz.</p>`}
+          <!-- ⚠️ Devir uyarisi: iyzico'nun kart formu KENDI beyaz yuzeyini
+               getiriyor ve onu markalayamayiz (bizim DOM'umuzda cizilse de
+               destekledikleri bir arayuz degil). Yapabilecegimiz tek sey
+               kullaniciyi hazirlamak; surpriz olmasin. Dugme metni de bunu
+               soyluyor: "Odemeye gec" degil "Kart bilgilerine gec". -->
+          ${alinabilir ? `<p class="oz-not oz-devir">Devam edince <b>iyzico'nun güvenli kart formu bu ekranda açılır</b>. Kart bilgilerin bize hiç ulaşmaz.</p>` : ''}
           <div class="wnav">
             ${alinabilir ? '' : `<button type="button" id="odemeAtla" class="btn btn-ghost">Ücretsiz kademeyle devam et</button>`}
-            <button type="button" data-checkout-package="${esc(onboardingWizard.paket)}" class="btn btn-ink"${alinabilir ? '' : ' disabled style="opacity:.55; cursor:not-allowed"'}>Ödemeye geç</button>
+            <button type="button" data-checkout-package="${esc(onboardingWizard.paket)}" class="btn btn-ink"${alinabilir ? '' : ' disabled style="opacity:.55; cursor:not-allowed"'}>Kart bilgilerine geç</button>
           </div>
         </div>
         <aside class="odeme-ozet">
@@ -769,6 +810,7 @@ function wizardStepContent() {
               <span class="oz-ad">${esc(p.name)}</span>
               <span class="oz-alt">Aylık abonelik</span>
             </div>
+            ${ozellikler.length ? `<ul class="oz-ozellik">${ozellikler.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}
             ${p.indirimliTRY && Number(p.indirimliTRY) < Number(p.priceTRY) ? `
               <div class="oz-satir"><span>Liste fiyatı</span><span class="oz-ustu-cizili">${tryPrice(p.priceTRY)}</span></div>
               <div class="oz-satir"><span>İlk ${p.indirimAySayisi} ay indirimi</span><span class="oz-indirim">−${tryPrice(p.priceTRY - p.indirimliTRY)}</span></div>
@@ -1053,6 +1095,9 @@ function wireOnboardingWizard() {
       const result = await api('/api/auth/register', { method: 'POST', auth: false, body: { email: f.email, password: f.password, name: f.name, phone: f.phone, heardFrom: f.heardFrom } });
       store.token = result.token; store.refreshToken = result.refreshToken; store.role = result.role;
       onboardingWizard.loading = false;
+      /* Fatura formu bunları prefill eder (aynı bilgiyi iki kez sordurma). */
+      onboardingWizard.hesapAdi = String(f.name || '').trim();
+      onboardingWizard.hesapTelefonu = String(f.phone || '').trim();
       /* ⚠️ Paketle gelindiyse Site'ye DEĞİL ödemeye git. `odemeBekliyor`
          ayrı bir bayrak: adım numaralarını kaydırmak `step === 2/3/4`
          kontrollerinin hepsini bozardı. */
@@ -2124,6 +2169,84 @@ function saklananOdemePaketi() {
   } catch { return ''; }
 }
 
+/* ——— CSP İHLAL TOPLAYICI ———
+   ⚠️⚠️ NEDEN VAR: iyzico'nun `checkoutFormContent`i satır içi bir betik
+   gönderiyor, o betik de kendi `bundle.js`ini DIŞARIDAN indiriyor. Bundle'ın
+   host'u `script-src`te listeli değilse tarayıcı isteği SESSİZCE düşürüyor:
+   konsola bir satır yazıyor ama sayfada hiçbir şey olmuyor, kap boş kalıyor.
+   Kullanıcının gördüğü tek şey "açıklamasız boş kutu" oluyor.
+   Bu dinleyici engellenen adresleri biriktiriyor ve aşağıdaki gözcü onları
+   ekrana yazıyor; yani hangi host'un `securityHeaders.js`e eklenmesi
+   gerektiği tahmin edilmiyor, EKRANDA YAZIYOR.
+   ⚠️ Yalnız toplar, hiçbir şeyi engellemez veya gevşetmez. */
+const cspIhlalleri = [];
+document.addEventListener('securitypolicyviolation', (e) => {
+  const kaynak = e.blockedURI || '';
+  if (!kaynak || cspIhlalleri.includes(kaynak)) return;
+  cspIhlalleri.push(kaynak);
+});
+
+/**
+ * Kart formu gerçekten çizildi mi? iyzico'nun betiği kabın içine DOM üretmezse
+ * ekranda açıklamasız boş bir kutu kalıyor ve kullanıcı "gözükmüyor" diyor
+ * ama sebebini göremiyor (08-13'te tam olarak bu bildirildi).
+ *
+ * Yarım saniyede bir bakıyor; içerik gelirse sessizce çıkıyor. `SURE_MS`
+ * dolduğunda hâlâ boşsa kutuyu okunur bir hata mesajına çeviriyor, varsa
+ * engellenen CSP adreslerini listeliyor ve düğmeyi GERİ AÇIYOR (aksi halde
+ * kullanıcı boş ekranda sıkışıyor; tekrar tıklama sayfayı yenileyip temiz
+ * token alıyor, yani gerçek bir kurtarma yolu).
+ */
+function kartFormuGozcusu(kap) {
+  const SURE_MS = 8000;
+  const ADIM_MS = 500;
+  let gecen = 0;
+  const bak = () => {
+    if (!kap.isConnected) return;              // ekran değişti, gözcüyü bırak
+    if (kap.childElementCount > 0) return;     // form çizildi, işimiz bitti
+    gecen += ADIM_MS;
+    if (gecen < SURE_MS) { setTimeout(bak, ADIM_MS); return; }
+    const engellenen = cspIhlalleri.length
+      ? `<br><br><b>Engellenen adresler:</b><br><span style="font-size:12px;opacity:.85;word-break:break-all">${cspIhlalleri.map((u) => esc(u)).join('<br>')}</span>`
+      : '';
+    kap.innerHTML = `<div style="padding:16px;line-height:1.6">
+      <b>Kart formu yüklenemedi.</b><br>
+      Ödeme sağlayıcısının formu bu ekrana çizilemedi. Aboneliğinden para çekilmedi.
+      ${engellenen}
+      <br><br><span style="opacity:.75">Tekrar dene düğmesi sayfayı yenileyip temiz bir ödeme oturumu açar.</span>
+    </div>`;
+    document.querySelectorAll('[data-checkout-package]').forEach((b) => {
+      b.hidden = false;
+      b.textContent = 'Tekrar dene';
+    });
+    const form = document.getElementById('billingProfileForm');
+    if (form) form.hidden = false;             // bilgileri görebilsin
+    document.getElementById('odemeGrid')?.classList.remove('kart-modu');
+  };
+  setTimeout(bak, ADIM_MS);
+}
+
+/**
+ * Ödeme ekranını faz 2'ye (kart) alır. Sadece SINIF ve `hidden` oynatır, hiçbir
+ * şeyi yeniden çizmez: kart formu DOM'a girdikten sonra bu ekranda `innerHTML`
+ * yazan her şey onu siler.
+ *
+ * ⚠️ `.odeme-grid` iki sütundan tek sütuna geçiyor ve fatura formu kapanıyor;
+ *    özet kalıyor çünkü kullanıcı kart girerken tutarı görmeye devam etmeli.
+ * ⚠️ Durum yoklaması burada da durduruluyor. `odemeKilidi` zaten `startCheckout`
+ *    başında set ediliyor ama bu fonksiyon panelin faturalandırma ekranından da
+ *    çağrılabiliyor; iki kapı bir taneden ucuz.
+ */
+function kartModunaGec() {
+  clearTimeout(onboardingPollTimer);
+  odemeKilidi = true;
+  document.getElementById('odemeGrid')?.classList.add('kart-modu');
+  const form = document.getElementById('billingProfileForm');
+  if (form) form.hidden = true;
+  const devir = document.querySelector('.oz-devir');
+  if (devir) devir.hidden = true;
+}
+
 function mountCheckoutForm(html) {
   if (window.iyziInit || document.getElementById('iyzipay-checkout-form')) {
     /* ⚠️ `iyziInit` bir kez tanımlandıktan sonra SIFIRLANAMIYOR, o yüzden
@@ -2135,11 +2258,12 @@ function mountCheckoutForm(html) {
     return;
   }
   /* ⚠️⚠️ `responsive` vs `popup` — TEK FARK BU SINIF, ve düzeni o belirliyor:
-       responsive → form kabın DURDUĞU yere gömülü çizilir (sihirbazın sol sütunu)
+       responsive → form kabın DURDUĞU yere gömülü çizilir (ödeme ekranının içi)
        popup      → iyzico kendi kaplayan modalını açar, `document.body` seviyesine
-     Sihirbazda gömülü istiyoruz (08-10 kullanıcı kararı: Dermalogica-tipi iki
-     sütun). Yuva yoksa — panelin faturalandırma ekranı gibi — eski davranışa,
-     yani modala düşüyoruz; orada iki sütunlu bir sayfa yok. */
+     Sihirbazda GÖMÜLÜ istiyoruz: kullanıcı "ödeme ekranı olsun bir yerden
+     çıkmasın" dedi (08-13), popup kipi tam da "bir yerden çıkma" demek.
+     Yuva yoksa (panelin faturalandırma ekranı) modala düşüyoruz; orada
+     ödeme ekranı diye bir yüzey yok. */
   const yuva = document.getElementById('iyzicoYuva');
   const host = document.createElement('div');
   host.id = 'iyzicoCheckoutHost';
@@ -2148,20 +2272,29 @@ function mountCheckoutForm(html) {
   kap.className = yuva ? 'responsive' : 'popup';
   host.appendChild(kap);
   if (yuva) {
+    /* ⚠️ FAZ 2'YE GEÇ: fatura formu kapanır, ekran tek sütuna iner, özet
+       tutarı gösteren ince bir şeride dönüşür ve kart formu tam genişlikte
+       çizilir. Aynı yüzey, üste açılan hiçbir şey yok. */
+    kartModunaGec();
     yuva.hidden = false;
     yuva.appendChild(host);
-    /* ⚠️ GÖMÜLÜ MODDA "Ödemeye geç" ARTIK ANLAMSIZ — gizleniyor. Modal
+    /* ⚠️ GÖMÜLÜ MODDA "Kart bilgilerine geç" ARTIK ANLAMSIZ — gizleniyor. Modal
        değil gömülü çizildiği için düğme formun ALTINDA duruyordu ve tekrar
        basmak sayfayı yeniliyor (`iyziInit` sıfırlanamıyor), yani kullanıcı
        kart bilgilerini girdikten sonra yanlışlıkla basarsa her şeyi kaybediyor.
        ⚠️ "Şimdilik ücretsiz devam et" KALIYOR: vazgeçen kullanıcının çıkışı o. */
     document.querySelectorAll('[data-checkout-package]').forEach((b) => { b.hidden = true; });
-    sandboxSeridiniGizle(kap);
     /* Form kadraja girsin: fatura alanları uzun, kart formu altta kalıyor. */
     if (yuva.scrollIntoView) yuva.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } else {
     document.body.appendChild(host);
   }
+  /* ⚠️⚠️ SANDBOX ŞERİDİ HER İKİ KİPTE DE GİZLENMELİ (08-13 düzeltmesi).
+     Bu çağrı `if (yuva)` dalının İÇİNDEYDİ; yuva kaldırılınca popup kipine
+     düşüldü ve iyzico'nun "Sandbox" rozeti müşterinin gördüğü tam ekran
+     modalda görünür oldu. Şerit hangi kapta çizilirse çizilsin `kap`ın
+     altında; dal dışına almanın maliyeti yok. */
+  sandboxSeridiniGizle(kap);
 
   const gecici = document.createElement('div');
   gecici.innerHTML = html;
@@ -2174,6 +2307,11 @@ function mountCheckoutForm(html) {
     betik.text = eski.textContent || '';
     host.appendChild(betik);
   });
+
+  /* ⚠️ Betikler eklendi, ama ÇİZİLDİĞİ ANLAMINA GELMİYOR: iyzico kendi
+     bundle'ını dışarıdan indiriyor ve o istek CSP'ye ya da ağa takılabilir.
+     Gözcü boş kalan kabı okunur bir hataya çeviriyor (gerekçe tanımında). */
+  kartFormuGozcusu(kap);
 }
 
 /* ——— FATURA ALANLARI — TEK KAYNAK ———
@@ -2242,13 +2380,19 @@ function faturaAlanlariSihirbaz() {
   const alan = (label, name, ek = '') =>
     `<div class="frow"><label class="fl">${esc(label)}</label>` +
     `<input class="input" name="${esc(name)}" required ${ek}></div>`;
+  /* Hesap adımından gelen değerle dolu alan. Kilitli DEĞİL, yalnız dolu:
+     fatura adı hesap adından farklı olabilir. Rozet nereden geldiğini söylüyor. */
+  const dolu = (label, name, value, ek = '') =>
+    `<div class="frow"><label class="fl">${esc(label)}` +
+    (value ? ` <span class="fl-src">hesabından</span>` : '') +
+    `</label><input class="input" name="${esc(name)}" required value="${esc(value)}" ${ek}></div>`;
   return `
     <div class="frow two">
-      <div>${alan('Ad soyad', 'contactName', 'autocomplete="name"')}</div>
+      <div>${dolu('Ad soyad', 'contactName', onboardingWizard.hesapAdi, 'autocomplete="name"')}</div>
       <div>${alan('TCKN / VKN', 'identityNumber', 'inputmode="numeric" pattern="[0-9]{10,11}"')}</div>
     </div>
     <div class="frow two">
-      <div>${alan('Telefon', 'gsmNumber', 'type="tel" placeholder="+905551112233" autocomplete="tel"')}</div>
+      <div>${dolu('Telefon', 'gsmNumber', onboardingWizard.hesapTelefonu, 'type="tel" placeholder="+905551112233" autocomplete="tel"')}</div>
       <div>${alan('Posta kodu', 'zipCode', 'autocomplete="postal-code"')}</div>
     </div>
     ${alan('Fatura adresi', 'address', 'autocomplete="street-address"')}
@@ -2273,13 +2417,33 @@ function faturaAlanlariSihirbaz() {
       korumasının baktığı seçici bu, yoksa mesaj da silinirdi. */
 function odemeHatasiGoster(mesaj) {
   clearTimeout(onboardingPollTimer);
-  const yuva = document.getElementById('iyzicoYuva');
-  if (!yuva) return;
-  yuva.hidden = false;
-  yuva.innerHTML =
-    '<div id="iyzipay-checkout-form" class="note2" style="border:1px solid var(--hair); border-radius:12px; padding:14px; line-height:1.55">'
-    + '<b>Ödeme başlatılamadı.</b><br>' + esc(String(mesaj || 'Bilinmeyen hata'))
-    + '<br><span style="opacity:.7">Bu mesajı bize iletirsen sebebini hızlıca bulabiliriz.</span></div>';
+  /* ⚠️⚠️ YUVAYA BAĞLI KALMA (08-13 düzeltmesi). Burada
+     `const yuva = getElementById('iyzicoYuva'); if (!yuva) return;` vardı.
+     Aynı turda yuva sihirbazdan kaldırılınca bu fonksiyon SESSİZCE hiçbir şey
+     yapmaz oldu ve `6085d20`in düzelttiği kusur ("ödeme hatası ekranda kalsın")
+     geri geldi: kullanıcıya yine yalnız birkaç saniyelik toast kalıyordu.
+     Artık hedef önce yuva, yoksa ödeme adımının sol sütunu; o da yoksa
+     (faturalandırma ekranı) sihirbaz kabı. Hiçbiri yoksa çıkıyoruz.
+     ⚠️ `#iyzipay-checkout-form` kimliği KORUNMAK ZORUNDA: renderOnboardingWizard
+        yeniden-çizim koruması tam bu seçiciye bakıyor, yoksa mesajı da siler. */
+  const hedef = document.getElementById('iyzicoYuva')
+    || document.querySelector('.odeme-sol')
+    || document.querySelector('#onboardingWizard .ostep');
+  if (!hedef) return;
+  hedef.hidden = false;
+  const eski = document.getElementById('iyzipay-checkout-form');
+  if (eski) eski.remove(); // ikinci hata öncekinin üstüne yığılmasın
+  const kutu = document.createElement('div');
+  kutu.id = 'iyzipay-checkout-form';
+  kutu.className = 'note2';
+  kutu.style.cssText = 'border:1px solid var(--hair); border-radius:12px; padding:14px; line-height:1.55; margin:14px 0 0';
+  kutu.innerHTML = '<b>Ödeme başlatılamadı.</b><br>' + esc(String(mesaj || 'Bilinmeyen hata'))
+    + '<br><span style="opacity:.7">Bu mesajı bize iletirsen sebebini hızlıca bulabiliriz.</span>';
+  /* Düğmelerin ÜSTÜNE koy: hata mesajı "Ödemeye geç"in altında kalırsa
+     kullanıcı önce düğmeyi görüp tekrar basıyor, sebebi hiç okumuyor. */
+  const nav = hedef.querySelector('.wnav');
+  if (nav) hedef.insertBefore(kutu, nav); else hedef.appendChild(kutu);
+  if (kutu.scrollIntoView) kutu.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 async function startCheckout(packageId, btn) {
