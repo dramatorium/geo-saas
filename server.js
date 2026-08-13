@@ -206,6 +206,20 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/insights', insightsRouter);
 app.use('/api/v1/billing', billingRouter);
+/* ⚠️⚠️ `/api/billing` DE BAĞLI, `/api/edge` ile AYNI GEREKÇE: dış sistemlere
+   verilmiş adresler yanlış sürüm ön ekiyle kaydedilmiş olabiliyor ve bunu
+   fark etmenin tek yolu ödemenin düşmesi oluyor.
+   ÖLÇÜLDÜ (08-13): `.env`deki `BILLING_CALLBACK_URL`
+   `https://www.okamihub.com/api/billing/iyzico/callback` yazıyordu, yani
+   `/v1` YOK. Test kartıyla ödeme iyzico tarafında GEÇTİ, iyzico callback'e
+   POST etti ve bizden `Route not found` aldı; abonelik hiç sağlanmadı ve
+   kullanıcı ham JSON hatası gördü.
+   ⚠️ Güvenlik kaybı yok: callback gövdesindeki token `retrieveIyzico...` ile
+      iyzico'ya SORULARAK doğrulanıyor, yani uç zaten kendi başına güvenilmez
+      girdiyle çalışacak biçimde yazılmış.
+   ⚠️ `.env`i düzeltmek yine de doğru olur; bu ikinci mount emniyet supabı,
+      onun yerine geçmez. */
+app.use('/api/billing', billingRouter);
 app.use('/api/v1/gsc', gscRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/auth', authRouter);
