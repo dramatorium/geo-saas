@@ -4,7 +4,14 @@
 
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { authenticate, checkRole, requireTenantAccess } from '../middleware/auth.js';
+/* ⚠️⚠️ PANEL SEKMELERİNİN TAMAMI BURADAN BESLENİYOR, o yüzden bu dosyadaki
+   `authenticate` adı `authenticateOnboarding`e bağlandı (08-14 kullanıcı
+   kararı): e-postası doğrulanmamış kullanıcı da panelini görebilmeli.
+   ⚠️ Takma ad bilinçli — 25 rotayı tek tek değiştirmek yerine kapı TEK YERDEN
+      seçiliyor, yani ileride sıkılaştırmak da tek satır. `checkRole` ve
+      `requireTenantAccess` kapıları değişmedi.
+   ⚠️ Gerekçenin tamamı `routes/dashboard.js` ve `middleware/auth.js`te. */
+import { authenticateOnboarding as authenticate, checkRole, requireTenantAccess } from '../middleware/auth.js';
 import { dashboardLimiter } from '../middleware/rateLimiters.js';
 import {
   approveContentDraftHandler,

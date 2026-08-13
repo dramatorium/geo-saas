@@ -58,7 +58,11 @@ router.post(
   asyncHandler(createTenant)
 );
 
-router.use(authenticate);
+/* ⚠️⚠️ `authenticate` DEĞİL `authenticateOnboarding` (08-14). Site listesi,
+   site detayı, tarama ve sorgu yönetimi panelin parçası; e-posta doğrulaması
+   artık bunları bloklamıyor. Gerekçenin tamamı `routes/dashboard.js`te ve
+   `middleware/auth.js`te. Plan/kota/tenant-sahipliği kapıları AYNEN duruyor. */
+router.use(authenticateOnboarding);
 router.get('/', asyncHandler(listTenants));
 router.get('/:id/boost-runs', requireTenantAccess((req) => req.params.id), asyncHandler(listBoostRuns));
 router.get('/:id/boost-runs/:runId', requireTenantAccess((req) => req.params.id), asyncHandler(getBoostRun));

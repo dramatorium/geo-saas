@@ -4,7 +4,7 @@
 
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { authenticate, checkRole } from '../middleware/auth.js';
+import { authenticate, authenticateOnboarding, checkRole } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/rateLimiters.js';
 import {
   login,
@@ -46,7 +46,13 @@ router.post('/refresh', authLimiter, asyncHandler(refresh));
 router.post('/logout', authenticate, asyncHandler(logout));
 router.post('/logout-all', authenticate, asyncHandler(logoutAll));
 // Profil: kendi bilgisini getir + parola değiştir (re-auth gövdede). JWT gerekli.
-router.get('/me', authenticate, asyncHandler(getMe));
+/* ⚠️ GEVŞEK (08-14): panel açılışta kimliği buradan alıyor. Sıkı kalsaydı taze
+   kullanıcının topbar'ında ad, plan ve baş harfler hiç görünmezdi. Yanıt zaten
+   `emailVerifiedAt` taşıyor, yani arayüz doğrulanmamış durumu görebiliyor.
+   ⚠️ ALTTAKİLER SIKI KALIYOR ve öyle kalmalı: parola değiştirme, 2FA, davet,
+      hesap silme, tüm oturumları kapatma. Hesabın kontrolünü değiştiren her
+      işlem doğrulanmış e-posta ister. */
+router.get('/me', authenticateOnboarding, asyncHandler(getMe));
 router.patch('/me', authenticate, asyncHandler(updateMe));
 router.patch('/workspace/brand', authenticate, asyncHandler(updateMyWorkspaceBrand));
 router.post('/change-password', authenticate, asyncHandler(changePassword));

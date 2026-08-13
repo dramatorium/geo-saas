@@ -5,7 +5,10 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { edgeLimiter, beaconLimiter } from '../middleware/rateLimiters.js';
-import { authenticate, requireTenantAccess } from '../middleware/auth.js';
+/* ⚠️ Kurulum sekmesi de panelin parçası (08-14): edge anahtarı üretme/listeleme
+   e-posta doğrulaması beklemiyor. PLAN kapısı (`requireTenantInjectorAccess`)
+   ve tenant sahipliği AYNEN duruyor; gevşeyen tek şey doğrulama koşulu. */
+import { authenticateOnboarding as authenticate, requireTenantAccess } from '../middleware/auth.js';
 import { requirePlanFeature, requireTenantInjectorAccess } from '../middleware/planAccess.js';
 import {
   edgeAssetsHandler,
@@ -23,6 +26,10 @@ import {
   revokeTenantEdgeKey,
   downloadWordpressInjector,
 } from '../controllers/edgeKeyController.js';
+import {
+  edgeWordpressConnectorManifestHandler,
+  edgeWordpressDeploymentReceiptHandler,
+} from '../controllers/wordpressConnectorController.js';
 
 const router = Router();
 
@@ -67,5 +74,19 @@ router.post('/crawl/:tenantId', beaconLimiter, asyncHandler(edgeCrawlHandler));
 
 // AI-atıflı dönüşüm (beacon, A2): AI ziyaretinin form/arama/satın almaya dönüşmesi.
 router.post('/conversion/:tenantId', beaconLimiter, asyncHandler(edgeConversionHandler));
+
+// Connector v2: tenant edge key + timestamped HMAC + persistent nonce replay guard.
+// The manifest is private/deterministic; receipts are immutable declarations and
+// never mutate BoostRun deployment/verification state.
+router.get(
+  '/connector/:tenantId/manifest',
+  edgeLimiter,
+  asyncHandler(edgeWordpressConnectorManifestHandler)
+);
+router.post(
+  '/connector/:tenantId/deployments/:boostRunId/receipt',
+  edgeLimiter,
+  asyncHandler(edgeWordpressDeploymentReceiptHandler)
+);
 
 export default router;

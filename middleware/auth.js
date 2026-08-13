@@ -42,15 +42,30 @@ export function signToken(user) {
       taze kayıt olan kullanıcı HİÇBİR uca giremiyordu — `/api/auth/me` bile 403.
       Yani kayıt→ödeme→kurulum sihirbazının tamamı, e-posta bağlantısına
       tıklanana kadar kilitliydi; kullanıcı "ödeme ekranına gidilmiyor" diye
-      bunu görüyordu. Açılan uçlar YALNIZ sihirbazın yürümesi için gerekenler:
-        POST /api/tenants/validate-url
-        POST /api/tenants/discover-competitors
-        POST /api/tenants            (ilk site)
-        GET  /api/tenants/onboarding/:trackerId
-        GET  /api/v1/billing/status
-        POST /api/v1/billing/checkout
-      Panel verisi, admin, insights, boost vb. doğrulanmış e-posta istemeye
-      devam ediyor.
+      bunu görüyordu.
+
+   ⚠️⚠️ 08-14'TE KAPSAM GENİŞLETİLDİ: ARTIK PANELİN TAMAMI GEVŞEK.
+      Önce yalnız sihirbaz uçları açılmıştı ve sonuç TUTARSIZDI: kullanıcı
+      kaydolup ÖDEME YAPIP sitesini kurup taramasını başlatabiliyor, ama
+      sonucu göremiyordu. Ödemesi geçmiş, planı PRO olmuş bir kullanıcı
+      bomboş bir panelle ve "Önce e-postanı doğrula" duvarıyla karşılaştı
+      (08-14, ekran görüntüsüyle bildirildi). Doğrulama kapısı orada bir
+      şey KORUMUYOR, yalnız parasını ödemiş kullanıcıyı ürününden ediyordu.
+      Gevşek olanlar:
+        routes/dashboard.js  (tamamı — portföy, overview, bildirim, operations)
+        routes/tenants.js    (tamamı — liste, detay, tarama, sorgular)
+        routes/insights.js   (tamamı — panel sekmelerinin veri kaynağı)
+        routes/edge.js       (edge anahtar yönetimi — Kurulum sekmesi)
+        routes/billing.js    (status + checkout)
+        GET /api/auth/me     (topbar kimliği)
+
+   ⚠️⚠️ SIKI KALANLAR ve NEDEN: hesabın KONTROLÜNÜ değiştiren her işlem
+      doğrulanmış e-posta ister, çünkü doğrulanmamış adres bir başkasının
+      adresi olabilir:
+        POST   /api/auth/change-password · /2fa/* · /invite · /logout-all
+        DELETE /api/auth/me
+        /api/admin/*  (ayrıca ADMIN rolü)
+      Doğrulama ayrıca panelde kalıcı kırmızı şeritle hatırlatılıyor.
 
    ⚠️ `req.user.emailVerified` bilerek dolduruluyor: gevşek uçlarda denetleyici
       "doğrulanmamış" durumunu görebilsin (gerekirse daraltabilsin) diye. */

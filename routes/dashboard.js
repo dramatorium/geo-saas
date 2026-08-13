@@ -7,13 +7,21 @@
 
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { authenticate, checkRole, requireTenantAccess } from '../middleware/auth.js';
+import { authenticateOnboarding, checkRole, requireTenantAccess } from '../middleware/auth.js';
 import { dashboardLimiter } from '../middleware/rateLimiters.js';
 import { overview, tenantDashboard, operations, getPortfolio, getNotifications, markNotificationsRead } from '../controllers/dashboardController.js';
 
 const router = Router();
 
-router.use(authenticate);
+/* ⚠️⚠️ `authenticate` DEĞİL `authenticateOnboarding` (08-14 kullanıcı kararı).
+   Panel, e-postası HENÜZ doğrulanmamış kullanıcıya da açık. Gerekçe: akış zaten
+   kayıt→ödeme→site→tarama boyunca doğrulama istemiyordu; yalnız SONUCU görmeyi
+   engelliyordu. Kullanıcı para harcayıp sitesini kurup taramasını başlattıktan
+   sonra bomboş bir panel ve "Önce e-postanı doğrula" duvarıyla karşılaşıyordu.
+   ⚠️ Doğrulama KAYBOLMADI: panelde kalıcı kırmızı şerit uyarıyor ve hesap
+      güvenliği işlemleri (parola değiştirme, 2FA, hesap silme, davet, admin)
+      HÂLÂ sıkı `authenticate` altında. */
+router.use(authenticateOnboarding);
 router.use(dashboardLimiter);
 
 // Genel bakış: tüm tenant'lar -> yalnız ADMIN.
