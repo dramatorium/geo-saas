@@ -18,8 +18,30 @@
  */
 
 const ANAHTAR = 'okami:odeme-istegi';
+/* ——— KİP YEDEĞİ (responsive → popup) ———
+   ⚠️⚠️ `responsive` kipte iyzico formu bizim verdiğimiz kaba çiziyor; `popup`
+      kipte kendi tam ekran katmanını açıyor. Panelde popup istenmiyordu
+      ("bir yerden çıkmasın") ama BURASI zaten ödemeye ayrılmış boş bir sayfa:
+      burada popup, ekranın kendisi demek, üstüne bindiği bir içerik yok.
+   ⚠️ Bu yüzden responsive çizilmezse otomatik olarak popup'a düşüyoruz. Tek
+      turda cevap alınsın diye: kullanıcıya "olmadı" deyip beklemek yerine
+      ikinci kipi kendisi deniyor.
+   ⚠️ NEDEN YENİDEN YÜKLEME GEREKİYOR: `window.iyziInit` bir kez tanımlandıktan
+      sonra SIFIRLANAMIYOR, yani aynı sayfada ikinci bir kip denenemiyor.
+      Kip `sessionStorage`da taşınıyor ve yeniden yüklemede okunuyor. */
+const KIP_ANAHTARI = 'okami:odeme-kip';
 const yuva = document.getElementById('odemeYuva');
 const durumEl = document.getElementById('odemeDurum');
+
+function kipOku() {
+  try { return sessionStorage.getItem(KIP_ANAHTARI) === 'popup' ? 'popup' : 'responsive'; }
+  catch { return 'responsive'; }
+}
+function popupaDusVeYenile() {
+  try { sessionStorage.setItem(KIP_ANAHTARI, 'popup'); } catch { return false; }
+  window.location.reload();
+  return true;
+}
 
 /* CSP nonce: iyzico'nun satır içi başlatma betiğini yetkilendirmek için gerekli.
    ⚠️ `document.currentScript` modülde HER ZAMAN null; kardeş etiketten okunuyor.
@@ -88,10 +110,11 @@ function ozetiCiz(pkg) {
  *    verilmeli. Nonce IDL özelliğiyle atanır, `setAttribute` ile değil.
  */
 function formuGom(html) {
+  const kip = kipOku();
   yuva.innerHTML = '';
   const kap = document.createElement('div');
   kap.id = 'iyzipay-checkout-form';
-  kap.className = 'responsive';
+  kap.className = kip; // 'responsive' | 'popup' (yedek yol, gerekçe yukarıda)
   yuva.appendChild(kap);
 
   const gecici = document.createElement('div');
@@ -121,11 +144,18 @@ function gozcu(kap) {
     if (kap.getBoundingClientRect().height > 90) return; // çizildi
     gecen += ADIM;
     if (gecen < SURE) { setTimeout(bak, ADIM); return; }
-    if (kap.childElementCount > 0) return; // çizmiş olabilir, dokunma
+    /* ⚠️⚠️ SIRA ÖNEMLİ: ÖNCE "çizmiş mi" bak, SONRA yedek kipe düş.
+       Ters sırada, kısa da olsa gerçekten çizilmiş bir formu yeniden
+       yükletip kullanıcının girdiği kart bilgisini götürürdük. Kapta çocuk
+       varsa iyzico bir şey çizmiş demektir; dokunmuyoruz. */
+    if (kap.childElementCount > 0) return;
+    /* YEDEK YOL: kap GERÇEKTEN boşsa popup kipini dene (gerekçe kip
+       sabitlerinin yanında). Tek sefer; popup da çizmezse hata basılır. */
+    if (kipOku() !== 'popup' && popupaDusVeYenile()) return;
     const betikKostu = typeof window.iyziInit !== 'undefined';
     hataGoster(
       'Ödeme sağlayıcısının kart formu bu ekrana çizilemedi.',
-      `Başlatma betiği ${betikKostu ? 'çalıştı ama form kaba çizilmedi' : 'hiç çalışmadı'}.`
+      `Her iki kip de denendi. Başlatma betiği ${betikKostu ? 'çalıştı ama form çizilmedi' : 'hiç çalışmadı'}.`
         + (cspIhlalleri.length ? ` Engellenen adresler: ${cspIhlalleri.join(', ')}` : ''),
     );
   };
