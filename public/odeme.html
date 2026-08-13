@@ -79,8 +79,11 @@
             border 1px yer kaplar ve içerideki kartı kaydırırdı.
          ⚠️ Koyu kipte iyzico'nun beyazı SAF SİYAHA dönüyor, yani kart sayfa
             zemininden (#1b1b1e) daha koyu kalıyor. Ayırmayı bu halka yapıyor. */
+      /* ⚠️ Halka biraz belirgin: kart artık sayfa zeminiyle NEREDEYSE AYNI tonda
+         (aşağıdaki `invert(.894)` bilerek öyle ayarlandı), yani kenarı ayıran
+         tek şey bu halka. Zayıflatırsan kart sayfanın içinde erir. */
       .sf-cerceve{ border-radius:16px;
-        box-shadow:0 0 0 1px rgba(255,255,255,.09), 0 1px 2px rgba(0,0,0,.45), 0 26px 64px rgba(0,0,0,.55); }
+        box-shadow:0 0 0 1px rgba(255,255,255,.13), 0 1px 2px rgba(0,0,0,.45), 0 26px 64px rgba(0,0,0,.55); }
 
       .sf-kart{ background:#fff; border-radius:16px; padding:6px; }
 
@@ -106,7 +109,14 @@
             çözüm de tek satır: aşağıdaki kuralı sil.
          ⚠️ İLK GERÇEK ÖDEMEDE ŞUNLARI GÖZLE DOĞRULA: kart markası açılır
             listesi, taksit listesi, 3DS adımı, banka logoları. */
-      .sf-kart.tema-koyu{ filter:invert(1) hue-rotate(180deg); }
+      /* ⚠️⚠️ `invert(1)` DEĞİL `invert(.894)` — RAKAM KEYFİ DEĞİL, HESAPLANDI.
+         Tam ters çevirme iyzico'nun beyazını SAF SİYAHA indiriyordu ve kart
+         sayfadan daha koyu kalıyordu (kullanıcı: "tam siyah değil de bu renk").
+         `invert(a)` beyazı `255*(1-a)` yapar; hedef #1b (27) → a = 1-27/255
+         = 0,894. Siyah metin de `255*a` = 228 (#e4e4e4) oluyor, kontrast ~15:1.
+         ⚠️ Değeri değiştireceksen ikisini birden hesapla: zemin AÇILDIKÇA metin
+            KOYULAŞIR, yani kontrast iki uçtan birden erir. */
+      .sf-kart.tema-koyu{ filter:invert(.894) hue-rotate(180deg); }
 
       .sf-durum{ display:flex; align-items:center; gap:10px; color:var(--faint); font-size:13px; padding:20px 2px; }
       .sf-spin{ width:14px; height:14px; border-radius:50%; border:2px solid var(--rule); border-top-color:var(--ac); animation:sfDon .8s linear infinite; }

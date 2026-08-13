@@ -157,6 +157,41 @@ function formuGom(html) {
 }
 
 /**
+ * iyzico'nun sarı "Sandbox" bandını gizler.
+ *
+ * ⚠️⚠️ BU BİR KEZ FORMU ÖLDÜRDÜ (08-13, `31e56b1` revert edildi). Eski sürüm
+ *    metni bulup DOĞRUDAN EBEVEYNİNİ gizliyordu; sarmalama beklediğinden
+ *    farklıysa o ebeveyn koca bir kap olabiliyor ve formun tamamı kayboluyor.
+ *    Bu sürümde üç koruma var, üçü de KALMALI:
+ *      1. Yukarı EN FAZLA BİR seviye çıkılır.
+ *      2. Çıkılan öğenin görünür metni de tam olarak "Sandbox" olmalı, yani
+ *         içinde bandın dışında bir şey yoksa. Aksi hâlde metnin kendisi
+ *         gizlenir, ebeveyne DOKUNULMAZ.
+ *      3. Hedef `kap`ın kendisiyse hiçbir şey yapılmaz (kabı gizlemek =
+ *         formu gizlemek).
+ * ⚠️ Çizimden SONRA çalışır ve bulamazsa hiçbir şey yapmaz.
+ * ⚠️ CSS ile yapılamaz: bandın kalıcı bir kimliği/sınıfı yok, yalnız
+ *    metninden tanınıyor. Hash'li sınıfa kural yazmak sürüm geçince kırılır.
+ * ⚠️ Canlıya geçince band ZATEN kaybolur; bu sandbox kozmetiği.
+ */
+function sandboxGizle(kap) {
+  let kalan = 12;
+  const dene = () => {
+    const metin = [...kap.querySelectorAll('div,span,p')].find(
+      (e) => e.children.length === 0 && (e.textContent || '').trim() === 'Sandbox',
+    );
+    if (metin) {
+      const ust = metin.parentElement;
+      const bant = ust && ust !== kap && (ust.textContent || '').trim() === 'Sandbox' ? ust : metin;
+      bant.style.display = 'none';
+      return;
+    }
+    if (--kalan > 0) setTimeout(dene, 500);
+  };
+  dene();
+}
+
+/**
  * Form gerçekten çizildi mi? Çizilmediyse sebebi ekrana yazar.
  * ⚠️ KAPTA ÇOCUK VARSA ÜSTÜNE YAZMAZ: 08-13'te gözcünün kendisi görünmez
  *    çizilmiş bir formu silip arızanın parçası olmuştu.
@@ -167,7 +202,7 @@ function gozcu(kap) {
   let gecen = 0;
   const bak = () => {
     if (!kap.isConnected) return;
-    if (kap.getBoundingClientRect().height > 90) return; // çizildi
+    if (kap.getBoundingClientRect().height > 90) { sandboxGizle(kap); return; } // çizildi
     gecen += ADIM;
     if (gecen < SURE) { setTimeout(bak, ADIM); return; }
     /* ⚠️⚠️ SIRA ÖNEMLİ: ÖNCE "çizmiş mi" bak, SONRA yedek kipe düş.
