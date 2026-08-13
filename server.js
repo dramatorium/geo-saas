@@ -110,6 +110,14 @@ function serveVersionedHtml(fileName) {
 
 const appShell = serveVersionedHtml('app.html');
 
+/* ⚠️⚠️ ÖDEME KENDİ BELGESİNDE, PANEL KABUĞUNDA DEĞİL (08-13).
+   iyzico'nun kart formu iframe değil, bizim DOM'umuza çiziliyor; panelin
+   içinde çizilince panel CSS'i onun markup'ına düşüyor ve üç ayrı çakışma
+   ölçüldü (gerekçe `public/odeme.html` başında ve `app.js` startCheckout
+   notunda). `/odeme` ayrı bir HTML: Tailwind ve panel teması yüklenmiyor.
+   ⚠️ `appShell` KULLANMA — kabuğu paylaştığın anda sorun geri gelir. */
+const odemeShell = serveVersionedHtml('odeme.html');
+
 /* ⚠️⚠️ KÖK ROTASI KALDIRILDI (08-12) — ESKİ LANDING SİLİNDİ.
    Burada `app.get('/', serveVersionedHtml('index.html'))` vardı ve
    `public/index.html`i, yani 08-08 cutover'ından ÖNCEKİ statik landing'i
@@ -138,6 +146,8 @@ app.get([
   '/profil',
   '/davet',
 ], appShell);
+// Ödeme: panel kabuğunun DIŞINDA, kendi çıplak belgesinde (gerekçe yukarıda).
+app.get('/odeme', odemeShell);
 // Paylaşılabilir GEO+SEO sağlık raporu (#13) — PUBLIC, login'siz, token'lı (ajans kozu).
 app.get('/r/:token', async (req, res) => {
   try {

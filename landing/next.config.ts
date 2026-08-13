@@ -44,6 +44,9 @@ const EXPRESS_YOLLARI = [
         görüyor. Eski davranış isteniyorsa Express sürümü DURUYOR, tek
         yapılacak bu iki yolu listeye geri koymak. */
   "/davet",
+  // Ödeme kendi çıplak belgesinde (panel kabuğu değil); gerekçe public/odeme.html
+  "/odeme",
+  "/odeme.js",
   /* ⚠️ `/sozlesme` BURADAYDI VE ATLANMIŞTI — `server.js`'teki rota dizisinde
      var ama listeye aktarılırken gözden kaçtı; footer'daki "Kullanım Şartları"
      3100'de 404 veriyordu (Express'te 200). */

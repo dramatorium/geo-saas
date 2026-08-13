@@ -2470,10 +2470,57 @@ function odemeHatasiGoster(mesaj) {
   if (kutu.scrollIntoView) kutu.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+/* ——— CHECKOUT ARTIK BAĞIMSIZ `/odeme` SAYFASINDA ———
+   ⚠️⚠️ NEDEN TAŞINDI (08-13, üç çakışma ölçüldükten sonra): iyzico'nun kart
+      formu IFRAME DEĞİL, bizim DOM'umuza çiziliyor. Panelin içinde çizilince
+      panel CSS'i onun markup'ına düşüyor ve art arda üç ayrı arıza çıktı:
+        1. boş `#iyzipay-checkout-form` kendi kenarlığını çizip ekranda
+           açıklamasız bir kutu bırakıyordu,
+        2. `.okami-onb [hidden]{display:none !important}` iyzico'nun kendi
+           ekran geçişlerini kilitledi: bundle ve tüm chunk'lar YÜKLENDİ,
+           konsolda ölümcül hata YOKTU, form DOM'a çizildi ama görünmez kaldı,
+        3. koyu tema override'ları (`:where(div,section,form,…)`) iyzico'nun
+           renk/zemin kurgusunu eziyordu.
+      Tek tek kural avlamak yerine SEBEP kaldırıldı: `/odeme` ayrı bir belge,
+      Tailwind ve panel teması orada hiç yüklenmiyor.
+   ⚠️ Bu fonksiyon ARTIK İSTEK ATMIYOR; yalnız formu doğrular, bilgileri
+      `sessionStorage`a koyar ve yönlendirir. Checkout isteğini `/odeme` atıyor,
+      böylece uzun `checkoutFormContent` sayfalar arasında taşınmıyor.
+   ⚠️ İKİ EKRANI BİRDEN kapsıyor: sihirbazın ödeme adımı ve panelin
+      faturalandırma ekranı. İkisi de `#billingProfileForm` + aynı alan
+      adlarını kullanıyor, o yüzden tek değişiklik yetiyor. */
+const ODEME_ISTEK_ANAHTARI = 'okami:odeme-istegi';
+
 async function startCheckout(packageId, btn) {
   const form = document.getElementById('billingProfileForm');
   /* ⚠️ `reportValidity()` DEĞİL: o `noValidate`i dinlemiyor ve tarayıcı
      baloncuğunu geri getiriyor. Gerekçe `formGecerliMi` tanımında. */
+  if (!formGecerliMi(form)) return;
+  const fields = new FormData(form);
+  const billingProfile = Object.fromEntries(
+    ['contactName', 'identityNumber', 'gsmNumber', 'address', 'city', 'country', 'zipCode']
+      .map((key) => [key, String(fields.get(key) || '').trim()])
+  );
+  btn.disabled = true;
+  btn.textContent = 'Ödeme sayfası açılıyor…';
+  try {
+    sessionStorage.setItem(ODEME_ISTEK_ANAHTARI, JSON.stringify({
+      packageId,
+      billingProfile,
+      // Özet oradan da çizilsin diye paket katalog kaydı taşınıyor (fiyat
+      // yine SUNUCUDAN geldiği hâliyle; istemcide rakam üretilmiyor).
+      paket: (billingPaketleri || []).find((x) => x.id === packageId) || null,
+    }));
+  } catch { /* sessionStorage kapalıysa /odeme kendi hatasını gösterir */ }
+  window.location.href = '/odeme';
+}
+
+/* ⚠️⚠️ ARTIK ÇAĞRILMIYOR — `/odeme` sayfası devraldı (gerekçe yukarıda).
+   Silinmedi ki taşımanın neden yapıldığı ve gömülü kipin hangi tuzakları
+   taşıdığı kayıtta kalsın. Geri açacaksan önce yukarıdaki üç maddeyi nasıl
+   çözdüğünü yaz. */
+async function eskiGomuluCheckout(packageId, btn) {
+  const form = document.getElementById('billingProfileForm');
   if (!formGecerliMi(form)) return;
   const fields = new FormData(form);
   const billingProfile = Object.fromEntries(

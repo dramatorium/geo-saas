@@ -82,7 +82,7 @@ www.okamihub.com {
 	header Strict-Transport-Security "max-age=31536000"
 
 	# Next ayakta olmasa da çalışması gereken yollar → doğrudan Express.
-	@express path /api /api/* /dashboard /dashboard/* /admin /admin/* /billing /billing/* /tenant /tenant/* /profil /davet /login /register /forgot-password /reset-password /resend-verification /verify-email /r/* /mcp /.well-known/* /app.js /tailwind.css /theme-init.js
+	@express path /api /api/* /dashboard /dashboard/* /admin /admin/* /billing /billing/* /tenant /tenant/* /profil /davet /odeme /login /register /forgot-password /reset-password /resend-verification /verify-email /r/* /mcp /.well-known/* /app.js /odeme.js /tailwind.css /theme-init.js
 
 	handle @express {
 		reverse_proxy api:3000
