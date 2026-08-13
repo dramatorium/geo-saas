@@ -2198,22 +2198,31 @@ document.addEventListener('securitypolicyviolation', (e) => {
  * token alıyor, yani gerçek bir kurtarma yolu).
  */
 function kartFormuGozcusu(kap) {
-  const SURE_MS = 8000;
+  const SURE_MS = 9000;
   const ADIM_MS = 500;
   let gecen = 0;
+  /* ⚠️ `childElementCount` YETMEZ: iyzico bundle'ı önce boş bir sarmalayıcı
+     üretip sonra takılabiliyor; çocuk sayısına bakan gözcü o an susuyordu.
+     Ölçüt GERÇEKTEN ÇİZİLDİ Mİ: kabın yüksekliği veya görünür metni. */
+  const cizildi = () => kap.getBoundingClientRect().height > 90
+    || (kap.innerText || '').trim().length > 0;
   const bak = () => {
     if (!kap.isConnected) return;              // ekran değişti, gözcüyü bırak
-    if (kap.childElementCount > 0) return;     // form çizildi, işimiz bitti
+    if (cizildi()) { kartModunaGec(); return; } // ⚠️ FAZ 2'YE ANCAK BURADA GEÇ
     gecen += ADIM_MS;
     if (gecen < SURE_MS) { setTimeout(bak, ADIM_MS); return; }
     const engellenen = cspIhlalleri.length
       ? `<br><br><b>Engellenen adresler:</b><br><span style="font-size:12px;opacity:.85;word-break:break-all">${cspIhlalleri.map((u) => esc(u)).join('<br>')}</span>`
       : '';
+    /* iyzico'nun satır içi betiği çalıştıysa `window.iyziInit` tanımlanır.
+       Tanımlı değilse sorun CSP/nonce (betik hiç koşmadı), tanımlıysa
+       dışarıdan indirilen bundle takılmış demektir. Teşhisi ikiye ayırır. */
+    const betikKostu = typeof window.iyziInit !== 'undefined';
     kap.innerHTML = `<div style="padding:16px;line-height:1.6">
       <b>Kart formu yüklenemedi.</b><br>
-      Ödeme sağlayıcısının formu bu ekrana çizilemedi. Aboneliğinden para çekilmedi.
+      Ödeme sağlayıcısının formu bu ekrana çizilemedi. Kartından para çekilmedi.
+      <br><br><span style="font-size:12px;opacity:.75">Teknik ayrıntı: başlatma betiği ${betikKostu ? 'çalıştı, kart formu paketi yüklenemedi' : 'HİÇ çalışmadı (içerik güvenlik politikası engellemiş olabilir)'}.</span>
       ${engellenen}
-      <br><br><span style="opacity:.75">Tekrar dene düğmesi sayfayı yenileyip temiz bir ödeme oturumu açar.</span>
     </div>`;
     document.querySelectorAll('[data-checkout-package]').forEach((b) => {
       b.hidden = false;
@@ -2245,6 +2254,7 @@ function kartModunaGec() {
   if (form) form.hidden = true;
   const devir = document.querySelector('.oz-devir');
   if (devir) devir.hidden = true;
+  document.querySelector('.iyz-durum')?.remove(); // "yükleniyor" satırı gitsin
 }
 
 function mountCheckoutForm(html) {
@@ -2272,11 +2282,18 @@ function mountCheckoutForm(html) {
   kap.className = yuva ? 'responsive' : 'popup';
   host.appendChild(kap);
   if (yuva) {
-    /* ⚠️ FAZ 2'YE GEÇ: fatura formu kapanır, ekran tek sütuna iner, özet
-       tutarı gösteren ince bir şeride dönüşür ve kart formu tam genişlikte
-       çizilir. Aynı yüzey, üste açılan hiçbir şey yok. */
-    kartModunaGec();
+    /* ⚠️⚠️ FAZ 2'YE BURADA GEÇME. Burada `kartModunaGec()` çağrılıyordu ve
+       fatura formu, kart formunun GERÇEKTEN çizildiği doğrulanmadan
+       gizleniyordu. iyzico çizemeyince kullanıcı hem boş bir kutu görüyor
+       hem de girdiği fatura bilgilerini kaybediyordu (08-13'te ekran
+       görüntüsüyle bildirildi). Geçişi artık gözcü yapıyor: yalnız kabın
+       içinde gerçek içerik belirdiğinde. */
     yuva.hidden = false;
+    /* Boş kap açıklamasız bir kutu gibi durmasın: ne beklendiğini yaz. */
+    const durum = document.createElement('div');
+    durum.className = 'iyz-durum';
+    durum.textContent = 'Kart formu yükleniyor…';
+    yuva.appendChild(durum);
     yuva.appendChild(host);
     /* ⚠️ GÖMÜLÜ MODDA "Kart bilgilerine geç" ARTIK ANLAMSIZ — gizleniyor. Modal
        değil gömülü çizildiği için düğme formun ALTINDA duruyordu ve tekrar

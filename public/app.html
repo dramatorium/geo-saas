@@ -1645,6 +1645,12 @@
       .okami-onb .odeme-grid{ display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:24px; align-items:start; }
       .okami-onb .odeme-yuva{ margin-top:18px; }
       .okami-onb .odeme-yuva[hidden]{ display:none; }
+      /* ⚠️ BOŞ KAP KENDİ KENARLIĞINI ÇİZİYORDU. `#iyzipay-checkout-form`
+         kuralı zemin + kenarlık + radius veriyor; iyzico içine hiçbir şey
+         çizmediğinde ekranda açıklamasız boş bir kutu kalıyordu ve kullanıcı
+         "gözükmüyor" diye bunu görüyordu. `:empty` iken görünmez olsun. */
+      .okami-onb #iyzipay-checkout-form:empty{ border:0 !important; background:transparent !important; min-height:0; }
+      .okami-onb .iyz-durum{ padding:14px 2px; font-size:13px; color:var(--faint); }
 
       /* ——— FAZ 2: KART MODU (08-13, kullanıcı: "ödeme ekranı olsun bir yerden
              çıkmasın") ———

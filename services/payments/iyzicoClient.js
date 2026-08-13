@@ -9,6 +9,7 @@ import crypto from 'crypto';
 import env from '../../config/env.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { normalizeBillingProfile } from './billingProfile.js';
+import logger from '../logger.js';
 
 const SUBSCRIPTION_INITIALIZE_PATH = '/v2/subscription/checkoutform/initialize';
 const SUBSCRIPTION_CHECKOUT_PATH = '/v2/subscription/checkoutform';
@@ -108,10 +109,34 @@ async function iyzicoJsonRequest(path, { method = 'POST', body = null } = {}) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok || data?.status !== 'success') {
+    /* ⚠️⚠️ İYZİCO'NUN KENDİ HATASINI KAYBETME. Eskiden yalnız genel
+       "Ödeme sağlayıcısı isteği başarısız." fırlatılıyordu; iyzico'nun
+       `errorCode`/`errorMessage`'ı `details`e konuyordu ama HİÇBİR YERE
+       LOGLANMIYORDU. Sonuç: 08-13'te checkout canlıda 502 verdi ve Sentry'de
+       yalnız genel mesaj + yığın göründü, SEBEP görünmedi; sorun günlerce
+       "form gözükmüyor" diye frontend'de arandı. iyzico'nun hata kodu çok
+       spesifiktir (plan referansı yok, abonelik modülü kapalı, TCKN geçersiz
+       hepsi ayrı kod) ve teşhisin tamamı odur.
+       ⚠️ Anahtar/imza LOGLANMIYOR, yalnız hata kodu + mesaj + host + yol. */
+    const providerMessage = [data?.errorCode, data?.errorMessage].filter(Boolean).join(': ') || null;
+    logger.error('[iyzico] istek reddedildi', {
+      path,
+      host: (() => { try { return new URL(baseUrl()).host; } catch { return baseUrl(); } })(),
+      httpStatus: response.status,
+      iyzicoStatus: data?.status || null,
+      errorCode: data?.errorCode || null,
+      errorMessage: data?.errorMessage || null,
+      errorGroup: data?.errorGroup || null,
+      conversationId: data?.conversationId || body?.conversationId || null,
+      /* Gövde YOK (müşteri kişisel verisi); yalnız hangi fiyat planına
+         gidildiği, çünkü yanlış/başka ortamdan plan referansı en sık sebep. */
+      pricingPlanReferenceCode: body?.pricingPlanReferenceCode || null,
+      rawBodyYok: data === null,
+    });
     throw new AppError('Ödeme sağlayıcısı isteği başarısız.', 502, {
       provider: 'iyzico',
       status: response.status,
-      providerMessage: data?.errorMessage || data?.errorCode || null,
+      providerMessage,
     });
   }
   return data;
