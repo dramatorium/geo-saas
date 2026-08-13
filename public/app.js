@@ -925,7 +925,17 @@ function wizardStepContent() {
   // Adım 5 — gerçek onboarding/tarama durumu (poll ile güncellenir); prototip tarama→bitti görünümü
   const status = onboardingWizard.status;
   const scanState = status?.scan?.state;
-  const onbState = status?.onboarding?.state;
+  /* ⚠️⚠️ `status.onboarding.state` DİYE BİR ALAN YOK, `status` VAR. Eski kod
+     `onboarding.state` okuyordu ve HER ZAMAN `undefined` dönüyordu; sonucu
+     aşağıdaki `stage` hep 0 kalıyor, yani ilerleme listesi iş bitmiş olsa
+     bile sonsuza kadar "Site içeriği taranıyor"da duruyordu (08-13, kullanıcı
+     "burada takılıp kaldı" diye bildirdi; sunucuda onboarding COMPLETED,
+     ilk tarama ACTIVE idi, yani takılan tek şey EKRANDI).
+     ⚠️ `scan.state` GERÇEKTEN var (`scanState()` üretiyor), `onboarding` ve
+        `firstScan` ise ham Prisma durumunu (`PENDING/ACTIVE/COMPLETED/...`)
+        taşıyor. İkisini karıştırma; sözleşme `tenantController.getOnboardingStatus`. */
+  const onbStatus = status?.onboarding?.status;
+  const ilkTaramaStatus = status?.firstScan?.status;
   if (scanState === 'completed') {
     const score = status?.latestMetric ? pct(status.latestMetric.score) : '—';
 
@@ -938,7 +948,7 @@ function wizardStepContent() {
       <div style="margin-top:18px;"><button type="button" id="wizardReset" class="btn btn-ghost">Yeni site ekle</button></div>
     </div>`;
   }
-  if (scanState === 'failed' || onbState === 'failed') {
+  if (scanState === 'failed' || onbStatus === 'FAILED' || onbStatus === 'PAUSED') {
     return `<div class="scan">
       <h3>Tarama tamamlanamadı</h3>
       <p>${esc(status?.onboarding?.label || status?.scan?.label || 'Bir hata oluştu.')}</p>
@@ -946,7 +956,16 @@ function wizardStepContent() {
       <div style="margin-top:18px;"><button type="button" id="wizardReset" class="btn btn-ghost">Yeniden dene</button></div>
     </div>`;
   }
-  const stage = onbState === 'completed' ? 2 : (onbState === 'running' ? 1 : 0);
+  /* İlerleme dört satırın hangisinde olduğumuzu GERÇEK iş durumundan türetiyor:
+       0 site içeriği   → onboarding henüz bitmedi (scrape + profil çıkarımı orada)
+       1 sorgular       → onboarding bitti, ilk tarama daha kuyrukta
+       2 motorlar       → ilk tarama çalışıyor (asıl uzun adım, dakikalar sürer)
+       3 skor           → tarama bitti, metrik yazılıyor
+     ⚠️ Metrik gelince `scanState === 'completed'` yukarıda devreye girip
+        "tamamlandı" ekranını çiziyor, buraya hiç düşmüyor. */
+  const stage = ilkTaramaStatus === 'COMPLETED' ? 3
+    : (ilkTaramaStatus === 'ACTIVE' ? 2
+      : (onbStatus === 'COMPLETED' ? 1 : 0));
   const stages = ['Site içeriği taranıyor', 'Türkçe sorgular üretiliyor', 'AI motorlarında atıf aranıyor', 'Görünürlük skoru hesaplanıyor'];
   return `<div class="scan">
     <div class="ring"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--hair)" stroke-width="9"/><circle cx="48" cy="48" r="42" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="${(264 * (1 - (stage + 1) / 4)).toFixed(0)}" style="transition:stroke-dashoffset .4s linear"/></svg><div class="rv"><span class="spin"></span></div></div>
