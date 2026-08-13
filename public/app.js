@@ -9150,7 +9150,55 @@ function bindAccount(root, me){
   if (guv){
     const cards = guv.querySelectorAll('.card');
     const emailInput = guv.querySelector('input[type="email"]'); if (emailInput){ emailInput.value = user.email||''; emailInput.readOnly = true; }
-    if (cards[0] && !cards[0].dataset.wired){ cards[0].dataset.wired='1'; const b = cards[0].querySelector('.btn-ink'); if (b) b.onclick = function(){ toast('E-posta değiştirme yakında.','info'); }; }
+    /* ——— E-POSTA KARTI: DOĞRULAMA DURUMU + GERÇEK AKSİYON ———
+       ⚠️⚠️ BU KART ÖLÜYDÜ: düğme yalnız "E-posta değiştirme yakında." toast'ı
+          basıyordu ve kart doğrulama hakkında hiçbir şey söylemiyordu. Panel
+          08-14'te doğrulama beklemeden açıldığı için (bkz. middleware/auth.js)
+          kullanıcının "doğruladım mı, doğrulamazsam ne olmaz" sorusunun
+          cevabını görebileceği tek yer burası kaldı.
+       ⚠️ E-POSTA DEĞİŞTİRME HÂLÂ YOK ve uydurulmuyor: `updateMe` e-postayı
+          bilerek dışarıda bırakıyor (değişim yeniden doğrulama akışı ister).
+          Alan salt-okunur kalıyor; düğme artık var olan bir uca bağlı.
+       ⚠️ Metin doğrulanmamış hâlde NE OLMADIĞINI somut söylüyor; genel bir
+          "lütfen doğrulayın" cümlesi kullanıcıya hiçbir şey anlatmıyordu. */
+    if (cards[0] && !cards[0].dataset.wired){
+      cards[0].dataset.wired='1';
+      const dogrulandi = Boolean(user.emailVerifiedAt);
+      const bas = cards[0].querySelector('.card-h .t');
+      if (bas && !bas.querySelector('.eposta-rozet')){
+        bas.insertAdjacentHTML('beforeend',
+          '<span class="eposta-rozet" style="margin-left:10px; font-size:11px; font-weight:700; letter-spacing:.02em;'
+          + ' padding:3px 9px; border-radius:999px; vertical-align:middle;'
+          + (dogrulandi
+            ? ' color:var(--pos); background:var(--pos-soft);">Doğrulandı'
+            : ' color:var(--neg); background:var(--neg-soft);">Doğrulanmadı')
+          + '</span>');
+      }
+      const alt = cards[0].querySelector('.card-h .s');
+      if (alt){
+        alt.textContent = dogrulandi
+          ? 'Girişte ve bildirimlerde kullanılır. Adresin doğrulandı.'
+          : 'Girişte ve bildirimlerde kullanılır. Adresin henüz doğrulanmadı: paneli kullanabilirsin ama şifre değiştirme, iki adımlı doğrulama, ekip daveti ve hesap silme doğrulama isteyecek.';
+      }
+      const b = cards[0].querySelector('.btn-ink');
+      if (b){
+        if (dogrulandi){
+          b.style.display = 'none';
+        } else {
+          b.textContent = 'Doğrulama bağlantısını gönder';
+          b.onclick = async function(){
+            b.disabled = true;
+            try {
+              /* ⚠️ `auth:false` — uç public (authLimiter'lı) ve yanıtı bilerek
+                 nötr: adres kayıtlı değilse bile aynı mesajı döner. */
+              await api('/api/auth/resend-verification', { method:'POST', auth:false, body:{ email: user.email } });
+              toast('Doğrulama bağlantısı ' + (user.email||'adresine') + ' gönderildi.', 'ok');
+            } catch(err){ toast(err.message,'error'); }
+            finally { b.disabled = false; }
+          };
+        }
+      }
+    }
     if (cards[1] && !cards[1].dataset.wired){ cards[1].dataset.wired='1';
       const btn = cards[1].querySelector('.btn-ink');
       if (btn) btn.onclick = async function(){
