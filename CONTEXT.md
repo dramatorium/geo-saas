@@ -1270,6 +1270,13 @@ Kullanıcı doğruladı: **form artık çiziliyor.** Günün asıl dersi şu: **
 **⚠️ Gömülü kip kodu `app.js`te `eskiGomuluCheckout` adıyla DURUYOR** (çağrılmıyor): hangi tuzakları taşıdığı kayıtta kalsın diye silinmedi.
 **⚠️ HÂLÂ SANDBOX:** form çiziliyor ama üretim `sandbox-api.iyzipay.com`'da, yani gerçek tahsilat yok (bkz. 08-13 (3)).
 
+**⛔ 2026-08-13 (6) · İYZİCO FORMUNU KARARTMA DENENDİ VE GERİ ALINDI (`31e56b1` → revert). BİR DAHA DENEME.**
+Kullanıcı sarı "Sandbox" bandının kalkmasını ve formun koyulaşmasını istedi. İkisi de yapıldı, **form yine görünmez oldu** (kullanıcı ekran görüntüsüyle bildirdi: yalnız boş koyu bir kutu), anında geri alındı.
+**⚠️⚠️ İKİ KORUMA YAZMIŞTIM VE İKİSİ DE YETMEDİ, GEREKÇE KAYIT İÇİN:** (1) "kurallar yalnız RENK, hiçbir `display`/`visibility` yok, renk bir öğeyi ortadan kaldıramaz" dedim; **yanlış** çıktı: tüm torunlara `background-color:transparent !important` + `color:inherit` verince açık zemin için tasarlanmış form koyu-üstüne-koyu oluyor, yani teknik olarak duruyor ama **fiilen görünmez**. (2) "kaplama çizimden SONRA uygulanıyor, çizimi engelleyemez" dedim; doğruydu ama sorun çizim değil okunabilirlikti.
+**⚠️ İkinci şüpheli `sandboxSeridiniGizle` portu:** şeridi metninden bulup **ebeveynine** `display:none` veriyor. Panelde (08-10) sorunsuz çalışmıştı ama bu sayfadaki DOM sarmalaması farklıysa ebeveyn koca bir kap olabilir ve formun tamamını gizler. Hangisinin öldürdüğü AYRIŞTIRILMADI; ikisi tek commit'teydi, revert ikisini birden geri aldı.
+**KURAL (kesin):** `/odeme` sayfasında **`#iyzipay-checkout-form` veya torunlarını hedefleyen HİÇBİR kural yazılmayacak**, renk dahil. Form beyaz gelir ve öyle kalır. Uyum yalnız ETRAFINDAN kurulur (`.sf-kart`: yuvarlak köşe + 6px beyaz pay + gölge), ki o yürürlükte ve çalışıyor.
+**Sandbox bandı:** canlıya geçince kendiliğinden kaybolacağı için ayrıca uğraşmaya değmez. Gerçekten gerekiyorsa TEK BAŞINA, ayrı bir commit'te ve ebeveyne değil **öğenin kendisine** `display:none` vererek denenmeli.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.

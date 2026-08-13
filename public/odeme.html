@@ -72,41 +72,31 @@
          ⚠️ Bu sınıf YALNIZ `responsive` kipte ekleniyor (odeme.js); popup
             kipinde kap boş kalır ve beyaz bir dilim asılı kalırdı. */
       .sf-kart{ background:#fff; border-radius:16px; padding:6px;
-        box-shadow:0 1px 2px rgba(0,0,0,.4), 0 26px 64px rgba(0,0,0,.5);
-        transition:background-color .2s ease; }
+        box-shadow:0 1px 2px rgba(0,0,0,.4), 0 26px 64px rgba(0,0,0,.5); }
 
-      /* ═══════════ KOYU KAPLAMA — İYZİCO FORMUNU KARARTIR ═══════════
-         ⚠️⚠️⚠️ BU DOSYANIN BAŞINDA "iyzico DOM'una kural yazma" diyor ve o
-            kural HÂLÂ GEÇERLİ. Buradaki blok BİLİNÇLİ, DAR BİR İSTİSNA ve
-            iki koruma olmadan yazılmamalıydı:
+      /* ═══════ KOYU DENEMESİ — OPT-IN, VARSAYILAN DEĞİL (`/odeme?tema=koyu`) ═══════
+         ⚠️⚠️ ÖNCE BAŞKA BİR YOL DENENDİ VE GERİ ALINDI (`31e56b1`): iyzico'nun
+            torunlarına `background-color:transparent` + `color:inherit` verip
+            karartmak. "Renk bir öğeyi yok edemez" diye düşünmüştüm; YANLIŞTI.
+            Açık zemin için tasarlanmış form koyu-üstüne-koyu olunca teknik
+            olarak duruyor ama FİİLEN GÖRÜNMÜYOR. Kullanıcı boş koyu bir kutu
+            gördü. O yüzden ONUN DOM'una kural yazmak kalıcı olarak kapalı.
 
-            1. YALNIZ RENK. Tek bir `display`, `visibility`, `position`,
-               `height`, `overflow` veya `transform` yok. Bugün formu öldüren
-               kural `display:none !important` idi; renk bir öğeyi ASLA
-               ortadan kaldıramaz, en kötü ihtimalle çirkin görünür.
-            2. ÇİZİMDEN SONRA UYGULANIR. `.koyu` sınıfını `odeme.js` yalnız
-               gözcü "form gerçekten çizildi" dedikten SONRA takıyor. Yani
-               ilk çizim her zaman tertemiz beyaz yüzeyde oluyor; bu blok
-               çizimi hiçbir koşulda engelleyemez.
-            ⚠️ Bu iki kuralı bozacaksan blokun tamamını sil, daha iyi.
+         ⚠️ BURADAKİ YOL FARKLI VE BU YÜZDEN DENENEBİLİR: iyzico'nun hiçbir
+            öğesine kural yazmıyor. TEK bir `filter` var ve o da BİZİM
+            kartımızda. `invert` görüntüyü ters çevirir, `hue-rotate(180deg)`
+            renkleri geri düzeltir (mavi mavi kalır). Hiçbir şeyi gizleyemez,
+            taşıyamaz, yeniden konumlandıramaz.
 
-         ⚠️ HASH'Lİ SINIFA KURAL YAZMA: form içindeki sınıfların yarısı
-            `css-tuqoc2-Button` gibi derleyici üretimi ve iyzico sürüm
-            geçince değişir. Aşağıdakiler yalnız ETİKET adı ve iyzico'nun
-            kalıcı kimlikleri üzerinden gidiyor.
-         ⚠️ `button` BİLEREK listede YOK: "1,00 TL ÖDE" düğmesi kendi mavi
-            zeminini taşıyor, şeffaflaştırırsak eylem düğmesi kaybolur. */
-      .sf-kart.koyu{ background:var(--card); }
-      .sf-kart.koyu #iyzipay-checkout-form{ background:transparent !important; color:var(--ink) !important; }
-      .sf-kart.koyu #iyzipay-checkout-form :where(div,section,form,ul,ol,li,p,span,label,h1,h2,h3,h4,td,th,small,strong,b,i){
-        background-color:transparent !important; color:inherit !important; border-color:var(--rule) !important; }
-      .sf-kart.koyu #iyzipay-checkout-form :where(input,select,textarea){
-        background-color:transparent !important; color:var(--ink) !important; }
-      .sf-kart.koyu #iyzipay-checkout-form :where(input,select,textarea)::placeholder{ color:var(--faint) !important; }
-      .sf-kart.koyu #iyzipay-checkout-form a{ color:var(--ac) !important; }
-      /* ⚠️ Banka logoları beyaz zemin için çizilmiş gri PNG'ler. Ters çevirmek
-         (`invert`) renkli logoları bozuyor; sadece hafifçe soluklaştırılıyor. */
-      .sf-kart.koyu #iyzipay-checkout-form img{ opacity:.7; }
+         ⚠️⚠️ YİNE DE VARSAYILAN DEĞİL, ÇÜNKÜ `filter` BEDAVA DEĞİL: filtreli
+            bir ata, içindeki `position:fixed` öğeler için yeni bir kapsayıcı
+            blok yaratır. iyzico'nun açılır listeleri veya 3DS katmanı fixed
+            kullanıyorsa yanlış yere oturabilir. Bugün üç kez kırdıktan sonra
+            çalışan yolu riske atmıyoruz: adres çubuğuna `?tema=koyu`
+            eklenince açılıyor, aksi hâlde form beyaz kalıyor.
+         ⚠️ Varsayılana almadan önce ŞUNLARI ölç: kart markası açılır listesi,
+            taksit listesi, 3DS adımı ve banka logoları. */
+      .sf-kart.tema-koyu{ filter:invert(1) hue-rotate(180deg); }
 
       .sf-durum{ display:flex; align-items:center; gap:10px; color:var(--faint); font-size:13px; padding:20px 2px; }
       .sf-spin{ width:14px; height:14px; border-radius:50%; border:2px solid var(--rule); border-top-color:var(--ac); animation:sfDon .8s linear infinite; }
