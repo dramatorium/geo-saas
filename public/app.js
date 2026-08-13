@@ -495,7 +495,15 @@ const BUSINESS_SECTORS = [
   'Organizasyon ve etkinlik',
 ];
 
-const WIZARD_STEPS = ['Site', 'İşletme', 'Rakipler', 'Kurulum', 'Tarama'];
+/* ⚠️⚠️ 'Tarama' ADIMI KALDIRILDI (08-14, kullanıcı: "kurulumdan sonra tarama
+   gelmesin direkt panele yönlendirsin, panelde ise otomatik tarama olsun").
+   Kurulum bitince `submitOnboardingWizard` panele geçiyor; tarama arka planda
+   koşuyor ve panel onu gösteriyor.
+   ⚠️ Sihirbazın 5. adım ekranı (`wizardStepContent` sonundaki tarama görünümü)
+      ve `pollOnboardingStatus` SİLİNMEDİ: kullanıcı "yeni site ekle" akışında
+      panel içinden sihirbazı tekrar açabiliyor ve orada hâlâ kullanılıyorlar.
+      Kaldırılan tek şey KAYIT akışının sonundaki bekleme ekranı. */
+const WIZARD_STEPS = ['Site', 'İşletme', 'Rakipler', 'Kurulum'];
 
 let onboardingPollTimer = null;
 /* ⚠️ Ödeme adımının paket özeti için. `/billing/status` katalogdan geliyor;
@@ -1079,12 +1087,21 @@ async function submitOnboardingWizard() {
       },
     });
     onboardingWizard.trackerId = result.trackerId || '';
-    onboardingWizard.step = 5;
     onboardingWizard.status = null;
-    toast('Onboarding başlatıldı.', 'ok');
+    /* ⚠️⚠️ ARTIK BEKLEME EKRANI YOK, DOĞRUDAN PANEL (08-14 kullanıcı kararı).
+       Eskiden `step = 5` yapılıp sihirbazın içinde dakikalarca dönen bir
+       tarama ekranı gösteriliyordu. Tarama zaten arka planda koşuyor ve
+       panelde görünüyor; kullanıcıyı orada tutmanın bir kazancı yok.
+       ⚠️ `pollTenants()` KALIYOR ve önemli: panel açıldıktan sonra 5 saniyede
+          bir portföyü tazeliyor, yani tarama bitince skor kendiliğinden
+          beliriyor. Kaldırırsan kullanıcı elle yenilemek zorunda kalır. */
+    toast('Kurulum tamam. Tarama arka planda başladı.', 'ok');
     loadOperations();
     pollTenants();
-    pollOnboardingStatus();
+    onboardingWizard.loading = false;
+    refreshPlan();
+    navigate('/dashboard', { replace: true });
+    return;
   } catch (err) {
     toast(err.message, 'error');
   }
@@ -7846,10 +7863,10 @@ async function wireOverviewData(){
   const _se0=byId('ovSubEmpty'); if(_se0) _se0.hidden=true;  // şablon varsayılanı zaten hidden
   const _tb0=byId('tenantBtn');  if(_tb0) _tb0.style.display='';
   const _ga0=root.querySelector('.greet-actions'); if(_ga0) _ga0.style.display='';
-  let tenants=[], me=null, portfolioFailed=false;
+  let tenants=[], me=null, portfolioFailed=false, portfolioHata=null;
   // portfolio + me paralel (ardışık await yükleme penceresini uzatıyordu)
   const [_rp, _rm] = await Promise.all([
-    api('/api/dashboard/portfolio').catch(function(){ portfolioFailed=true; return null; }),
+    api('/api/dashboard/portfolio').catch(function(e){ portfolioFailed=true; portfolioHata=e; return null; }),
     api('/api/auth/me').catch(function(){ return null; })
   ]);
   tenants = (_rp && _rp.tenants) || [];
@@ -7879,7 +7896,29 @@ async function wireOverviewData(){
     const se=byId('ovSubEmpty'); if(se) se.hidden=true;
     const tb=byId('tenantBtn'); if(tb) tb.style.display='none';
     const ga=root.querySelector('.greet-actions'); if(ga) ga.style.display='none';
-    if(_ev){ _ev.style.display=''; const rb=byId('errRetry'); if(rb) rb.onclick=function(){ wireOverviewData(); }; }
+    /* ⚠️⚠️ "SUNUCUYA ULAŞILAMADI" HER ZAMAN DOĞRU DEĞİL. En sık sebep bu değil:
+       taze kayıt olmuş kullanıcının e-postası doğrulanmamıştır ve panel uçları
+       (`authenticate`) 403 `EMAIL_NOT_VERIFIED` döner. Kullanıcı 08-13'te tam
+       bunu yaşadı: ödemesi geçmiş, planı PRO olmuş, panel "Veriler yüklenemedi,
+       sunucuya ulaşılamadı" diyordu. Sebep ağ değildi ve "Tekrar dene" hiçbir
+       zaman işe yaramayacaktı.
+       ⚠️ Kapıyı GEVŞETMİYORUZ (doğrulama bilinçli bir güvenlik kararı, gerekçe
+          middleware/auth.js'te); yalnız sebebi ve çıkışı dürüstçe söylüyoruz. */
+    if(_ev){
+      _ev.style.display='';
+      const dogrulanmadi = portfolioHata && portfolioHata.code === 'EMAIL_NOT_VERIFIED';
+      const bas = _ev.querySelector('div > div:first-child');
+      const alt = _ev.querySelector('div > div:nth-child(2)');
+      const rb = byId('errRetry');
+      if (dogrulanmadi){
+        if (bas) bas.textContent = 'Önce e-postanı doğrula';
+        if (alt) alt.textContent = 'Panel verilerini görebilmek için sana gönderdiğimiz doğrulama bağlantısına tıklaman gerekiyor. Kurulumun ve ödemen kaydedildi, hiçbir şey kaybolmadı.';
+        if (rb){ rb.textContent = 'Doğrulama bağlantısını yeniden gönder'; rb.onclick = function(){ navigate('/resend-verification'); }; }
+        dogrulamaUyarisi();
+      } else {
+        if (rb) rb.onclick = function(){ wireOverviewData(); };
+      }
+    }
     return;
   }
   const esb=byId('emptyStart'); if(esb) esb.onclick=function(){ renderAddTenant(); };

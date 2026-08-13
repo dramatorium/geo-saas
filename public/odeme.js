@@ -86,7 +86,11 @@ function hataGoster(mesaj, ayrinti) {
  *    faturalandırma ekranından gelen kullanıcının sihirbazı yok; ona 7 adımlık
  *    bir kurulum yolu göstermek yanlış olurdu.
  */
-const SIHIRBAZ_ADIMLARI = ['Hesap', 'Ödeme', 'Site', 'İşletme', 'Rakipler', 'Kurulum', 'Tarama'];
+/* ⚠️ 'Tarama' 08-14'te KALDIRILDI: kurulum bitince kullanıcı doğrudan panele
+   gidiyor, tarama arka planda koşuyor. `app.js`teki `WIZARD_STEPS` ile birebir
+   kalmalı; bu satır o listeden türetilemiyor çünkü iki sayfa hiçbir modülü
+   paylaşmıyor (gerekçe dosya başında). */
+const SIHIRBAZ_ADIMLARI = ['Hesap', 'Ödeme', 'Site', 'İşletme', 'Rakipler', 'Kurulum'];
 const TIK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>';
 
 function adimlariCiz() {
