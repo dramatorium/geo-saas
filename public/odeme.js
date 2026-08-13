@@ -210,18 +210,9 @@ function sandboxGizle(kap) {
 const DUGME_ZEMIN = '#ff8545'; // filtreden sonra ≈ #ba5927 terrakota
 const DUGME_METIN = '#000';    // filtreden sonra ≈ #e4e4e4
 
-/** `rgb(...)` dizesi belirgin biçimde MAVİ mi? (iyzico'nun vurgu rengi) */
-function maviMi(deger) {
-  const m = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(String(deger || ''));
-  if (!m) return false;
-  const [r, g, b] = [+m[1], +m[2], +m[3]];
-  return b > 120 && b - r > 45 && b - g > 45;
-}
-
 function odemeDugmesiniBoya(kap) {
   let kalan = 60; // 60 × 500ms = 30 sn
   const boya = () => {
-    // 1) Ana eylem düğmesi: zemin + metin.
     const adaylar = [...kap.querySelectorAll('button,[role="button"],a')];
     const dugme = adaylar.find((e) => {
       const t = (e.textContent || '').toLocaleUpperCase('tr');
@@ -232,46 +223,6 @@ function odemeDugmesiniBoya(kap) {
       dugme.style.setProperty('background-image', 'none', 'important');
       dugme.style.setProperty('color', DUGME_METIN, 'important');
     }
-
-    /* 2) Seçili ödeme sekmesi ("Kartla Ödeme"): çerçevesi ve ikonu mavi.
-       ⚠️ `#iyz-tab-credit-card` iyzico'nun KALICI kimliklerinden (hash'li
-          değil), o yüzden önce ondan aranıyor; bulunamazsa metinden.
-       ⚠️⚠️ KÖR BOYAMA YOK: yalnız hesaplanan değeri GERÇEKTEN MAVİ olan
-          özellik değiştiriliyor. Sebebi somut: ikon `fill:none` + `stroke`
-          ile çizilmiş olabilir; körlemesine `fill` vermek onu içi dolu bir
-          lekeye çevirir. Aynı koruma `border-color` için de geçerli, pasif
-          sekmenin gri çerçevesine dokunulmuyor. */
-    const sekme = kap.querySelector('#iyz-tab-credit-card')
-      || [...kap.querySelectorAll('div,button,li,a')].find((e) => {
-        const t = (e.textContent || '').trim();
-        return t === 'Kartla Ödeme' || t === 'Kartla ödeme';
-      });
-    if (sekme) {
-      for (const el of [sekme, ...sekme.querySelectorAll('*')]) {
-        const s = getComputedStyle(el);
-        if (maviMi(s.borderTopColor) || maviMi(s.borderLeftColor)) {
-          el.style.setProperty('border-color', DUGME_ZEMIN, 'important');
-        }
-        if (maviMi(s.fill)) el.style.setProperty('fill', DUGME_ZEMIN, 'important');
-        if (maviMi(s.stroke)) el.style.setProperty('stroke', DUGME_ZEMIN, 'important');
-        if (maviMi(s.color)) el.style.setProperty('color', DUGME_ZEMIN, 'important');
-      }
-    }
-
-    /* 3) Bağlantı metinleri ("tıklayın.", "KVKK Aydınlatma Metni",
-       "koşullarını"): iyzico bunları mavi veriyor, marka rengine çekiliyor.
-       ⚠️⚠️ "iyzico" KELİME MARKASI HARİÇ TUTULUYOR. O da mavi ama bir marka
-          adı; onu terrakotaya boyamak sağlayıcının kimliğini değiştirmek
-          olurdu. Metni birebir "iyzico" olan öğe atlanıyor.
-       ⚠️ Yalnız `a` taranıyor, tüm ağaç değil: hem ucuz hem de mavi olabilecek
-          başka metinlere (ör. marka adını taşıyan span) yanlışlıkla dokunmuyor. */
-    for (const bag of kap.querySelectorAll('a')) {
-      if ((bag.textContent || '').trim().toLocaleLowerCase('tr') === 'iyzico') continue;
-      if (maviMi(getComputedStyle(bag).color)) {
-        bag.style.setProperty('color', DUGME_ZEMIN, 'important');
-      }
-    }
-
     if (--kalan > 0) setTimeout(boya, 500);
   };
   boya();
