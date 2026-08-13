@@ -142,6 +142,48 @@ function formuGom(html) {
 }
 
 /**
+ * Form ÇİZİLDİKTEN SONRA çalışan kozmetik adımlar.
+ *
+ * ⚠️⚠️ SIRA HAYATİ: koyu kaplama ve şerit gizleme ancak form gerçekten
+ *    çizildikten SONRA uygulanıyor. Bugün (08-13) formu öldüren şey, çizimden
+ *    ÖNCE devrede olan bir CSS kuralıydı (`[hidden]{display:none !important}`).
+ *    Buradan uygulanan hiçbir şey çizimi engelleyemez, çünkü çizim çoktan oldu.
+ * ⚠️ Koyu kaplamanın kuralları YALNIZ RENK; gerekçesi `odeme.html` içindeki
+ *    ".koyu" bloğunda yazılı. Oraya layout özelliği ekleme.
+ */
+function cizildikSonrasi(kap) {
+  const kart = kap.closest('.sf-kart');
+  if (kart && !kart.classList.contains('koyu')) kart.classList.add('koyu');
+  sandboxSeridiniGizle(kap);
+}
+
+/**
+ * iyzico'nun sarı "Sandbox" şeridini gizler.
+ *
+ * ⚠️ CSS DEĞİL, DOM: şeridin kalıcı bir kimliği/sınıfı yok, yalnız METNİNDEN
+ *    tanınıyor. CSS ile denemek hash'li bir sınıfa kural yazmak demek olurdu
+ *    ve iyzico sürüm geçince sessizce kırılırdı.
+ * ⚠️ Çizimden SONRA çalışıyor ve bulamazsa hiçbir şey yapmıyor; yani formu
+ *    bozma ihtimali yok. Bulana kadar yarım saniyede bir, en fazla 12 kez.
+ * ⚠️ Canlıya geçince şerit ZATEN kaybolur; bu yalnız sandbox kozmetiği.
+ */
+function sandboxSeridiniGizle(kap) {
+  let kalan = 12;
+  const dene = () => {
+    const hedef = [...kap.querySelectorAll('div,span')].find(
+      (e) => e.children.length === 0 && (e.textContent || '').trim() === 'Sandbox',
+    );
+    if (hedef) {
+      const kutu = hedef.parentElement && hedef.parentElement !== kap ? hedef.parentElement : hedef;
+      kutu.style.display = 'none';
+      return;
+    }
+    if (--kalan > 0) setTimeout(dene, 500);
+  };
+  dene();
+}
+
+/**
  * Form gerçekten çizildi mi? Çizilmediyse sebebi ekrana yazar.
  * ⚠️ KAPTA ÇOCUK VARSA ÜSTÜNE YAZMAZ: 08-13'te gözcünün kendisi görünmez
  *    çizilmiş bir formu silip arızanın parçası olmuştu.
@@ -152,7 +194,7 @@ function gozcu(kap) {
   let gecen = 0;
   const bak = () => {
     if (!kap.isConnected) return;
-    if (kap.getBoundingClientRect().height > 90) return; // çizildi
+    if (kap.getBoundingClientRect().height > 90) { cizildikSonrasi(kap); return; }
     gecen += ADIM;
     if (gecen < SURE) { setTimeout(bak, ADIM); return; }
     /* ⚠️⚠️ SIRA ÖNEMLİ: ÖNCE "çizmiş mi" bak, SONRA yedek kipe düş.
