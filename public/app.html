@@ -1593,17 +1593,28 @@
       .okami-onb .opt .od{ font-size:11.5px; color:var(--faint); font-weight:400; margin-top:1px; }
       .okami-onb .addrow{ display:flex; gap:8px; margin-top:6px; }
       .okami-onb .addrow .input{ flex:1; min-width:0; }
-      /* ⚠️⚠️ `[hidden]` BU KAPSAMDA ÇALIŞMIYORDU, BU KURAL ONU GERİ VERİYOR (08-13).
+      /* ⚠️⚠️ `[hidden]` BU KAPSAMDA ÇALIŞMIYORDU, BU KURALLAR ONU GERİ VERİYOR (08-13).
          Tarayıcının `[hidden]{display:none}` kuralı UA sayfasında ve özgüllüğü
          SIFIRA yakın; `.okami-onb .btn{display:inline-flex}` gibi bir sınıf
          kuralı onu eziyor. Sonuç: `el.hidden = true` yazan JS hiçbir şey
          yapmıyordu. Ölçülen etkisi: kart formu gömüldükten sonra gizlenmesi
-         gereken "Ödemeye geç" düğmesi ekranda KALIYORDU (kullanıcı ekran
-         görüntüsüyle bildirdi) ve ikinci tıklama `iyziInit` sıfırlanamadığı
-         için sayfayı yeniliyor, yani girilmiş kart bilgisi gidiyordu.
-         ⚠️ Blanket kural bilinçli: `hidden` "gösterme" demektir, istisnası yok.
-            Bir öğeyi `hidden` iken göstermek istiyorsan `hidden`ı kaldır. */
-      .okami-onb [hidden]{ display:none !important; }
+         gereken "Ödemeye geç" düğmesi ekranda KALIYORDU ve ikinci tıklama
+         `iyziInit` sıfırlanamadığı için sayfayı yeniliyor, yani girilmiş kart
+         bilgisi gidiyordu.
+
+         ⚠️⚠️ ÖNCE BLANKET (`.okami-onb [hidden]`) YAZILDI VE KART FORMUNU ÖLDÜRDÜ.
+            08-13'te ölçüldü: `bundle.js` ve tüm chunk'ları YÜKLENDİ, konsolda
+            ölümcül hata YOK, ama form görünmedi. Sebep tam olarak o blanket
+            kuraldı: iyzico ekranlarını `hidden` öznitelikli çizip `style.display`
+            ile açıyor; yazar `!important`ı satır içi stili EZİYOR, yani form
+            çiziliyor ama görünmez kalıyor. Kural bu yüzden BİZİM öğelerimize
+            daraltıldı; üçüncü taraf DOM'una asla dokunmamalı.
+         ⚠️ Yeni bir öğeyi `hidden` ile gizleyeceksen buraya seçicisini EKLE. */
+      .okami-onb .btn[hidden],
+      .okami-onb form[hidden],
+      .okami-onb .odeme-yuva[hidden],
+      .okami-onb .oz-devir[hidden],
+      .okami-onb .iyz-durum[hidden]{ display:none !important; }
       .okami-onb .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; border-radius:12px; padding:11px 18px; border:1px solid transparent; transition:.15s; }
       .okami-onb .btn svg{ width:16px; height:16px; }
       .okami-onb .btn-ink{ background:var(--ink-btn); color:#fff; } .okami-onb .btn-ink:hover{ filter:brightness(1.12); }

@@ -2201,9 +2201,6 @@ function kartFormuGozcusu(kap) {
   const SURE_MS = 9000;
   const ADIM_MS = 500;
   let gecen = 0;
-  /* ⚠️ `childElementCount` YETMEZ: iyzico bundle'ı önce boş bir sarmalayıcı
-     üretip sonra takılabiliyor; çocuk sayısına bakan gözcü o an susuyordu.
-     Ölçüt GERÇEKTEN ÇİZİLDİ Mİ: kabın yüksekliği veya görünür metni. */
   const cizildi = () => kap.getBoundingClientRect().height > 90
     || (kap.innerText || '').trim().length > 0;
   const bak = () => {
@@ -2211,6 +2208,16 @@ function kartFormuGozcusu(kap) {
     if (cizildi()) { kartModunaGec(); return; } // ⚠️ FAZ 2'YE ANCAK BURADA GEÇ
     gecen += ADIM_MS;
     if (gecen < SURE_MS) { setTimeout(bak, ADIM_MS); return; }
+    /* ⚠️⚠️ KAPTA ÇOCUK VARSA ÜSTÜNE ASLA YAZMA. 08-13'te tam bu oldu: iyzico
+       formu DOM'a çizdi ama bizim bir CSS kuralımız onu görünmez bıraktı;
+       `innerText` boş göründüğü için gözcü "yüklenemedi" deyip ÇALIŞAN FORMU
+       sildi, yani teşhis aracı arızanın kendisi hâline geldi. Artık yalnız
+       kap GERÇEKTEN BOŞSA hata basılıyor; doluysa sessizce çekiliyoruz ve
+       yükleniyor satırını kaldırıp formu olduğu gibi bırakıyoruz. */
+    if (kap.childElementCount > 0) {
+      document.querySelector('.iyz-durum')?.remove();
+      return;
+    }
     const engellenen = cspIhlalleri.length
       ? `<br><br><b>Engellenen adresler:</b><br><span style="font-size:12px;opacity:.85;word-break:break-all">${cspIhlalleri.map((u) => esc(u)).join('<br>')}</span>`
       : '';
@@ -2221,7 +2228,7 @@ function kartFormuGozcusu(kap) {
     kap.innerHTML = `<div style="padding:16px;line-height:1.6">
       <b>Kart formu yüklenemedi.</b><br>
       Ödeme sağlayıcısının formu bu ekrana çizilemedi. Kartından para çekilmedi.
-      <br><br><span style="font-size:12px;opacity:.75">Teknik ayrıntı: başlatma betiği ${betikKostu ? 'çalıştı, kart formu paketi yüklenemedi' : 'HİÇ çalışmadı (içerik güvenlik politikası engellemiş olabilir)'}.</span>
+      <br><br><span style="font-size:12px;opacity:.75">Teknik ayrıntı: başlatma betiği ${betikKostu ? 'çalıştı ama kart formu kaba hiç çizilmedi' : 'HİÇ çalışmadı (içerik güvenlik politikası engellemiş olabilir)'}.</span>
       ${engellenen}
     </div>`;
     document.querySelectorAll('[data-checkout-package]').forEach((b) => {
