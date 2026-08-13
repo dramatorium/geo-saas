@@ -115,7 +115,18 @@ function formuGom(html) {
   const kap = document.createElement('div');
   kap.id = 'iyzipay-checkout-form';
   kap.className = kip; // 'responsive' | 'popup' (yedek yol, gerekçe yukarıda)
-  yuva.appendChild(kap);
+  /* ⚠️ Beyaz formu kendi kartımızın içine al: uyum iyzico'nun markup'ına
+     DOKUNMADAN, etrafını çerçeveleyerek kuruluyor (gerekçe .sf-kart CSS'inde).
+     ⚠️ YALNIZ `responsive` kipte: popup kipinde kap boş kalıyor ve ekranda
+        beyaz bir dilim asılı kalırdı. */
+  if (kip === 'responsive') {
+    const kart = document.createElement('div');
+    kart.className = 'sf-kart';
+    kart.appendChild(kap);
+    yuva.appendChild(kart);
+  } else {
+    yuva.appendChild(kap);
+  }
 
   const gecici = document.createElement('div');
   gecici.innerHTML = html;

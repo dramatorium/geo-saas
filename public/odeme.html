@@ -37,21 +37,42 @@
         font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums;
         -webkit-font-smoothing:antialiased;
       }
-      .sf-wrap{ max-width:1000px; margin:0 auto; padding:26px 20px 70px; }
-      .sf-top{ display:flex; align-items:center; gap:14px; margin-bottom:26px; }
-      .sf-top img{ height:28px; width:auto; display:block; }
-      .sf-geri{ margin-left:auto; font-size:13px; color:var(--sub); text-decoration:none; }
+      /* Üst şerit: ince, kendi hattı olan bir bar. Sayfanın geri kalanı onun
+         altında başlıyor; logo ile içerik aynı sol hizada. */
+      .sf-bar{ border-bottom:1px solid var(--hair); }
+      .sf-bar-ic{ max-width:1020px; margin:0 auto; padding:16px 22px;
+        display:flex; align-items:center; gap:14px; }
+      .sf-bar img{ height:26px; width:auto; display:block; }
+      .sf-geri{ margin-left:auto; font-size:13px; color:var(--faint); text-decoration:none; }
       .sf-geri:hover{ color:var(--ink); }
 
-      .sf-grid{ display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:22px; align-items:start; }
-      @media(max-width:900px){ .sf-grid{ grid-template-columns:minmax(0,1fr); } .oz-kutu{ order:-1; } }
+      .sf-wrap{ max-width:1020px; margin:0 auto; padding:34px 22px 80px; }
+      .sf-grid{ display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:26px; align-items:start; }
+      @media(max-width:900px){ .sf-grid{ grid-template-columns:minmax(0,1fr); } .oz-kutu{ order:-1; position:static; } }
 
-      .sf-baslik h1{ margin:0 0 4px; font-size:22px; font-weight:700; letter-spacing:-.02em; }
-      .sf-baslik p{ margin:0 0 18px; color:var(--sub); font-size:13.5px; }
+      .sf-baslik{ margin-bottom:18px; }
+      .sf-baslik h1{ margin:0; font-size:24px; font-weight:700; letter-spacing:-.022em; }
 
-      /* Kart formunun oturacağı yer. ⚠️ ZEMİN/KENARLIK YOK: iyzico kendi beyaz
-         yüzeyini getiriyor; altına ikinci bir kart koymak çift çerçeve yapıyor. */
+      /* Kart formunun oturacağı yer. ⚠️ ZEMİN/KENARLIK YOK: yükleme ve hata
+         durumları koyu zeminde yaşıyor; beyaz yüzey yalnız form gelince
+         `.sf-kart` ile ekleniyor. */
       .sf-yuva{ min-height:120px; }
+
+      /* ——— BEYAZ FORMU KENDİ KARTIMIZIN İÇİNE AL ———
+         ⚠️⚠️ iyzico'nun formu KENDİ beyaz yüzeyini getiriyor ve ona CSS ile
+            dokunmak yasak (bugün üç kez kırdı, gerekçe dosya başında). Uyum
+            bu yüzden ONUN markup'ını değiştirerek değil, ETRAFINI çerçeveleyerek
+            kuruluyor: beyaz blok artık yuvarlak köşeli, gölgeli, bilinçli bir
+            panel gibi duruyor; sayfanın koyu zemininde kaza eseri açılmış bir
+            pencere gibi değil.
+         ⚠️ `padding` ŞART: iyzico'nun kendi köşeleri köşeli; 6px beyaz pay
+            olmadan o köşeler bizim yuvarlağımızın dışına taşıyor.
+         ⚠️ `overflow:hidden` YOK: formun açılır listeleri (taksit/kart markası)
+            kırpılabilir. Yuvarlaklık zaten dolgu sayesinde görünüyor.
+         ⚠️ Bu sınıf YALNIZ `responsive` kipte ekleniyor (odeme.js); popup
+            kipinde kap boş kalır ve beyaz bir dilim asılı kalırdı. */
+      .sf-kart{ background:#fff; border-radius:16px; padding:6px;
+        box-shadow:0 1px 2px rgba(0,0,0,.4), 0 26px 64px rgba(0,0,0,.5); }
 
       .sf-durum{ display:flex; align-items:center; gap:10px; color:var(--faint); font-size:13px; padding:20px 2px; }
       .sf-spin{ width:14px; height:14px; border-radius:50%; border:2px solid var(--rule); border-top-color:var(--ac); animation:sfDon .8s linear infinite; }
@@ -84,17 +105,21 @@
     </style>
   </head>
   <body>
-    <div class="sf-wrap">
-      <div class="sf-top">
-        <a href="/dashboard" aria-label="Okami"><img src="/img/logo-okami-light.svg" alt="Okami" width="74" height="28" /></a>
+    <header class="sf-bar">
+      <div class="sf-bar-ic">
+        <a href="/dashboard" aria-label="Okami"><img src="/img/logo-okami-light.svg" alt="Okami" width="70" height="26" /></a>
         <a class="sf-geri" href="/dashboard">Vazgeç ve panele dön</a>
       </div>
+    </header>
 
+    <div class="sf-wrap">
       <div class="sf-grid">
         <div>
+          <!-- ⚠️ Alt başlık KALDIRILDI (kullanıcı: "bu yazı olmasın").
+               "Kart bilgilerin bize ulaşmaz" güvencesi kayıp değil: sipariş
+               özetinin dibinde zaten yazıyor, iki kez söylemeye gerek yok. -->
           <div class="sf-baslik">
             <h1>Ödeme</h1>
-            <p>Kart bilgilerin doğrudan iyzico'ya gider, bize hiç ulaşmaz.</p>
           </div>
           <!-- ⚠️ Kart formu BURAYA çiziliyor. `#iyzipay-checkout-form` kabını
                odeme.js yaratıyor; iyzico onu kimliğinden buluyor. -->
@@ -111,7 +136,7 @@
           <div id="ozSatirlar"></div>
           <div class="oz-toplam"><span>Bugün ödenecek</span><strong id="ozToplam"></strong></div>
           <p class="oz-not" id="ozNot"></p>
-          <p class="oz-not">Tahsilat iyzico üzerinden yapılır. <a href="/iade" target="_blank" rel="noopener">İptal ve iade koşulları</a></p>
+          <p class="oz-not">Kart bilgilerin doğrudan iyzico'ya gider, bize hiç ulaşmaz. <a href="/iade" target="_blank" rel="noopener">İptal ve iade koşulları</a></p>
         </aside>
       </div>
     </div>
