@@ -2510,6 +2510,10 @@ async function startCheckout(packageId, btn) {
       // Özet oradan da çizilsin diye paket katalog kaydı taşınıyor (fiyat
       // yine SUNUCUDAN geldiği hâliyle; istemcide rakam üretilmiyor).
       paket: (billingPaketleri || []).find((x) => x.id === packageId) || null,
+      /* ⚠️ Adım çubuğu YALNIZ kayıt sihirbazında gösterilsin diye. Panelin
+         faturalandırma ekranından gelen kullanıcının sihirbazı yok; ona 7
+         adımlık bir kurulum yolu göstermek yanlış olurdu. */
+      sihirbaz: Boolean(onboardingWizard.signup && onboardingWizard.odemeBekliyor),
     }));
   } catch { /* sessionStorage kapalıysa /odeme kendi hatasını gösterir */ }
   window.location.href = '/odeme';

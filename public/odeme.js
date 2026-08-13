@@ -75,6 +75,32 @@ function hataGoster(mesaj, ayrinti) {
   </div>`;
 }
 
+/**
+ * Sihirbazın adım çubuğunu çizer: Hesap bitti, Ödeme aktif, kalanı bekliyor.
+ *
+ * ⚠️⚠️ ETİKETLER `app.js`teki `WIZARD_STEPS` + paketli akışın başındaki
+ *    'Hesap' ve 'Ödeme' ile BİREBİR OLMALI. Orada bir adım eklenir/çıkarılırsa
+ *    burası da güncellenmeli; iki liste ayrışırsa kullanıcı ödeme sayfasında
+ *    farklı, sihirbazda farklı bir yol haritası görür.
+ * ⚠️ Yalnız kayıt sihirbazından gelindiğinde çağrılıyor. Panelin
+ *    faturalandırma ekranından gelen kullanıcının sihirbazı yok; ona 7 adımlık
+ *    bir kurulum yolu göstermek yanlış olurdu.
+ */
+const SIHIRBAZ_ADIMLARI = ['Hesap', 'Ödeme', 'Site', 'İşletme', 'Rakipler', 'Kurulum', 'Tarama'];
+const TIK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>';
+
+function adimlariCiz() {
+  const kap = document.getElementById('sfAdimlar');
+  if (!kap) return;
+  const AKTIF = 1; // 0 tabanlı: 'Ödeme'
+  kap.innerHTML = SIHIRBAZ_ADIMLARI.map((etiket, i) => {
+    const sinif = i < AKTIF ? ' bitti' : (i === AKTIF ? ' aktif' : '');
+    const ic = i < AKTIF ? TIK : String(i + 1);
+    return `<div class="sf-adim${sinif}"><span class="sd">${ic}</span><span class="sl">${esc(etiket)}</span></div>`;
+  }).join('');
+  kap.hidden = false;
+}
+
 function ozetiCiz(pkg) {
   if (!pkg) return;
   const kutu = document.getElementById('ozetKutu');
@@ -280,6 +306,7 @@ async function basla() {
     return;
   }
 
+  if (istek.sihirbaz) adimlariCiz();
   ozetiCiz(istek.paket);
   durumEl.lastChild.textContent = ' Ödeme oturumu açılıyor…';
 
