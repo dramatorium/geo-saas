@@ -191,6 +191,43 @@ function sandboxGizle(kap) {
   dene();
 }
 
+/* ——— ÖDEME DÜĞMESİNİ TERRAKOTAYA BOYA ———
+   ⚠️⚠️ RENK KODU HESAPLANDI, GÖZLE SEÇİLMEDİ. Kart `invert(.894)
+      hue-rotate(180deg)` filtresinden geçtiği için düğmeye doğrudan `#bf4d24`
+      vermek işe YARAMAZ; filtre onu bambaşka bir renge çevirir. Buradaki
+      `#ff8545` filtreden GEÇTİKTEN SONRA `#ba5927`ye düşen girdidir (marka
+      terrakotası `#bf4d24`e kanal başına ~7,7 sapma; filtre zinciri gamut'ta
+      kalmak zorunda olduğu için tam nokta atışı mümkün değil).
+   ⚠️ FİLTREYİ DEĞİŞTİRİRSEN BU RENK DE GEÇERSİZ OLUR. Yeniden hesapla:
+      invert(a) → v*(1-a)+(255-v)*a, sonra hue-rotate(180) matrisi
+      (cos=-1, sin=0). Kaba tarama + ince arama ile en yakın girdiyi bul.
+   ⚠️ Metin `#000` veriliyor çünkü filtreden sonra `#e4e4e4` oluyor; beyaz
+      istemek boşuna, bu filtrede erişilebilir en açık ton o.
+   ⚠️ CSS DEĞİL DOM: düğmenin kalıcı bir sınıfı yok (hash'li), metninden
+      bulunuyor. Yalnız RENK yazıyor, hiçbir şeyi gizleyemez/taşıyamaz.
+   ⚠️ Tekrar tekrar uygulanıyor: iyzico doğrulama hatasında formu yeniden
+      çiziyor ve satır içi stilimiz kayboluyor. 30 saniye boyunca yoklanıyor. */
+const DUGME_ZEMIN = '#ff8545'; // filtreden sonra ≈ #ba5927 terrakota
+const DUGME_METIN = '#000';    // filtreden sonra ≈ #e4e4e4
+
+function odemeDugmesiniBoya(kap) {
+  let kalan = 60; // 60 × 500ms = 30 sn
+  const boya = () => {
+    const adaylar = [...kap.querySelectorAll('button,[role="button"],a')];
+    const dugme = adaylar.find((e) => {
+      const t = (e.textContent || '').toLocaleUpperCase('tr');
+      return t.includes('ÖDE') && e !== kap && e.querySelectorAll('input').length === 0;
+    });
+    if (dugme) {
+      dugme.style.setProperty('background-color', DUGME_ZEMIN, 'important');
+      dugme.style.setProperty('background-image', 'none', 'important');
+      dugme.style.setProperty('color', DUGME_METIN, 'important');
+    }
+    if (--kalan > 0) setTimeout(boya, 500);
+  };
+  boya();
+}
+
 /**
  * Form gerçekten çizildi mi? Çizilmediyse sebebi ekrana yazar.
  * ⚠️ KAPTA ÇOCUK VARSA ÜSTÜNE YAZMAZ: 08-13'te gözcünün kendisi görünmez
@@ -202,7 +239,13 @@ function gozcu(kap) {
   let gecen = 0;
   const bak = () => {
     if (!kap.isConnected) return;
-    if (kap.getBoundingClientRect().height > 90) { sandboxGizle(kap); return; } // çizildi
+    if (kap.getBoundingClientRect().height > 90) { // çizildi
+      sandboxGizle(kap);
+      /* ⚠️ Boyama YALNIZ koyu kipte: `?tema=acik` ile beyaz forma dönüldüğünde
+         filtre yok, `#ff8545` filtresiz uygulanınca parlak turuncu çıkar. */
+      if (kap.closest('.tema-koyu')) odemeDugmesiniBoya(kap);
+      return;
+    }
     gecen += ADIM;
     if (gecen < SURE) { setTimeout(bak, ADIM); return; }
     /* ⚠️⚠️ SIRA ÖNEMLİ: ÖNCE "çizmiş mi" bak, SONRA yedek kipe düş.
