@@ -122,13 +122,15 @@ function formuGom(html) {
   if (kip === 'responsive') {
     const kart = document.createElement('div');
     kart.className = 'sf-kart';
-    /* Koyu DENEMESİ: yalnız `?tema=koyu` ile. Varsayılan beyaz kalıyor;
-       gerekçe ve önce ölçülmesi gerekenler `.sf-kart.tema-koyu` CSS'inde. */
+    /* Koyu kaplama VARSAYILAN; `?tema=acik` ile kapanıyor.
+       ⚠️ Kaçış yolu bilerek duruyor: filtre iyzico'nun açılır listelerini ya da
+          3DS katmanını bozarsa, deploy beklemeden adres çubuğundan beyaza
+          dönülebilsin. Gerekçenin tamamı `.sf-kart.tema-koyu` CSS'inde. */
     try {
-      if (new URLSearchParams(window.location.search).get('tema') === 'koyu') {
+      if (new URLSearchParams(window.location.search).get('tema') !== 'acik') {
         kart.classList.add('tema-koyu');
       }
-    } catch { /* adres ayrıştırılamazsa beyaz kalır */ }
+    } catch { kart.classList.add('tema-koyu'); }
     kart.appendChild(kap);
     yuva.appendChild(kart);
   } else {

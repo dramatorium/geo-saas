@@ -74,7 +74,7 @@
       .sf-kart{ background:#fff; border-radius:16px; padding:6px;
         box-shadow:0 1px 2px rgba(0,0,0,.4), 0 26px 64px rgba(0,0,0,.5); }
 
-      /* ═══════ KOYU DENEMESİ — OPT-IN, VARSAYILAN DEĞİL (`/odeme?tema=koyu`) ═══════
+      /* ═══════ KOYU KAPLAMA — ARTIK VARSAYILAN (`/odeme?tema=acik` ile kapanır) ═══════
          ⚠️⚠️ ÖNCE BAŞKA BİR YOL DENENDİ VE GERİ ALINDI (`31e56b1`): iyzico'nun
             torunlarına `background-color:transparent` + `color:inherit` verip
             karartmak. "Renk bir öğeyi yok edemez" diye düşünmüştüm; YANLIŞTI.
@@ -88,14 +88,14 @@
             renkleri geri düzeltir (mavi mavi kalır). Hiçbir şeyi gizleyemez,
             taşıyamaz, yeniden konumlandıramaz.
 
-         ⚠️⚠️ YİNE DE VARSAYILAN DEĞİL, ÇÜNKÜ `filter` BEDAVA DEĞİL: filtreli
-            bir ata, içindeki `position:fixed` öğeler için yeni bir kapsayıcı
-            blok yaratır. iyzico'nun açılır listeleri veya 3DS katmanı fixed
-            kullanıyorsa yanlış yere oturabilir. Bugün üç kez kırdıktan sonra
-            çalışan yolu riske atmıyoruz: adres çubuğuna `?tema=koyu`
-            eklenince açılıyor, aksi hâlde form beyaz kalıyor.
-         ⚠️ Varsayılana almadan önce ŞUNLARI ölç: kart markası açılır listesi,
-            taksit listesi, 3DS adımı ve banka logoları. */
+         ⚠️⚠️ BİLİNEN TEK BEDELİ: filtreli bir ata, içindeki `position:fixed`
+            öğeler için YENİ BİR KAPSAYICI BLOK yaratır. iyzico'nun açılır
+            listeleri veya 3DS katmanı fixed kullanıyorsa yanlış yere
+            oturabilir. Önce opt-in konuldu, kullanıcı varsayılan istedi.
+            **Bir şey bozulursa `?tema=acik` ile anında beyaza dönülür**, kalıcı
+            çözüm de tek satır: aşağıdaki kuralı sil.
+         ⚠️ İLK GERÇEK ÖDEMEDE ŞUNLARI GÖZLE DOĞRULA: kart markası açılır
+            listesi, taksit listesi, 3DS adımı, banka logoları. */
       .sf-kart.tema-koyu{ filter:invert(1) hue-rotate(180deg); }
 
       .sf-durum{ display:flex; align-items:center; gap:10px; color:var(--faint); font-size:13px; padding:20px 2px; }
