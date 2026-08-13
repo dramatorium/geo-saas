@@ -533,6 +533,9 @@ const onboardingWizard = {
         (ücretsiz kademe). Kimlik `config/plans.js`teki paket id'si. */
   paket: '',
   odemeBekliyor: false,
+  /* Ödeme TAMAMLANDI (dönüşte set edilir). Adım çubuğunda 'Hesap' ve 'Ödeme'
+     tikli görünsün ve içerik SİTE adımından devam etsin diye. */
+  odendi: false,
   /* ——— HESAP ADIMINDAN TAŞINAN FATURA ALANLARI ———
      ⚠️ Hesap adımı zaten ad soyad ve telefon topluyor (User.name / User.phone).
         Ödeme adımı aynı ikisini boş kutuyla TEKRAR soruyordu; kullanıcı aynı
@@ -609,17 +612,57 @@ function wizardProgress() {
      08-10). Ücretsiz akışta bu adım HİÇ YOK — paketle gelen ile ücretsiz
      kaydolan aynı sihirbazı görmüyor, kullanıcı bunu açıkça istedi. */
   const temel = onboardingWizard.signup ? ['Hesap', ...WIZARD_STEPS] : WIZARD_STEPS;
-  const labels = onboardingWizard.paket
-    ? ['Hesap', 'Ödeme', ...WIZARD_STEPS]
-    : temel;
+  const odemeli = Boolean(onboardingWizard.paket) || onboardingWizard.odendi;
+  const labels = odemeli ? ['Hesap', 'Ödeme', ...WIZARD_STEPS] : temel;
+
+  /* ⚠️⚠️ ÖDEMELİ AKIŞTA ÇUBUK İLE İÇERİK ADIMLARI BİR KAYIYOR, ve bu kayma
+     08-13'e kadar HESABA KATILMAMIŞTI. `odemeBekliyor` bilerek ayrı bir bayrak
+     (adım numaralarını kaydırmak `step === 2/3/4` kontrollerinin hepsini
+     bozardı), yani ödeme ekranı da `step === 1`de yaşıyor. Ama çubukta
+     'Ödeme' 1., 'Site' 2. sırada. Naif `step === idx` eşlemesi ödeme
+     alındıktan sonra 'Site' içeriği çizerken çubukta 'Ödeme'yi işaretliyordu.
+     Doğru eşleme: çubuk sırası 2'den itibaren içerik adımı = idx - 1.
+     ⚠️ Ücretsiz akışta (paket yok) eski eşleme AYNEN korunuyor. */
+  const durumHesapla = (idx) => {
+    if (!odemeli) {
+      const pos = onboardingWizard.signup ? idx : idx + 1;
+      return onboardingWizard.step === pos ? 'active' : (onboardingWizard.step > pos ? 'done' : '');
+    }
+    if (idx === 0) return (onboardingWizard.step > 0 || onboardingWizard.odendi) ? 'done' : 'active';
+    if (idx === 1) {
+      if (onboardingWizard.odendi) return 'done';
+      return onboardingWizard.odemeBekliyor ? 'active' : '';
+    }
+    if (onboardingWizard.odemeBekliyor) return ''; // ödeme ekranındayken kurulum adımları pasif
+    const icerikAdim = idx - 1; // 'Site' → step 1
+    return onboardingWizard.step === icerikAdim ? 'active' : (onboardingWizard.step > icerikAdim ? 'done' : '');
+  };
+
   return `<div class="onb-stepper">
     ${labels.map((label, idx) => {
-      const stepOfPos = onboardingWizard.signup ? idx : idx + 1;
-      const cls = onboardingWizard.step === stepOfPos ? ' active' : (onboardingWizard.step > stepOfPos ? ' done' : '');
-      const inner = onboardingWizard.step > stepOfPos ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' : (idx + 1);
+      const durum = durumHesapla(idx);
+      const cls = durum ? ` ${durum}` : '';
+      const inner = durum === 'done' ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' : (idx + 1);
       return `<div class="stp${cls}"><span class="sd">${inner}</span><span class="sl">${esc(label)}</span></div>`;
     }).join('')}
   </div>`;
+}
+
+/**
+ * `/odeme` sayfasının bıraktığı ödeme-dönüş işaretini TEK KULLANIMLIK okur.
+ * ⚠️ Zaman sınırı şart: işaret kalıcı depoda; süresiz kalsaydı aylar sonra
+ *    panele giren kullanıcı yine sihirbaza fırlardı. 45 dakika, 3DS + banka
+ *    yönlendirmesi için fazlasıyla yeterli.
+ */
+function odemeDonusIsareti() {
+  try {
+    const ham = localStorage.getItem('okami:odeme-donus');
+    if (!ham) return null;
+    localStorage.removeItem('okami:odeme-donus');
+    const v = JSON.parse(ham);
+    if (!v || typeof v.t !== 'number' || Date.now() - v.t > 45 * 60 * 1000) return null;
+    return v;
+  } catch { return null; }
 }
 
 function onboardingWizardShell() {
@@ -644,8 +687,11 @@ function renderSignupOnboarding(prefill = {}) {
      `route()`: checkout formu sayfayı yenilemek zorunda kaldığında kullanıcıyı
      hesap adımına değil kaldığı ÖDEME adımına geri koyuyor. Kayıt akışında
      hâlâ false başlıyor ve kayıt bitince paketten türetiliyor. */
+  /* ⚠️ `odendi` ile gelindiğinde hesap adımına DÖNÜLMEZ: hesap zaten var,
+     ödeme de alındı. İçerik SİTE adımından (step 1) başlıyor. */
   Object.assign(onboardingWizard, {
-    signup: true, step: 0, paket: prefill.paket || '', odemeBekliyor: Boolean(prefill.odemeBekliyor && prefill.paket),
+    signup: true, step: prefill.odendi ? 1 : 0, odendi: Boolean(prefill.odendi),
+    paket: prefill.paket || '', odemeBekliyor: Boolean(prefill.odemeBekliyor && prefill.paket),
     url: prefill.url || '', normalizedUrl: '', reachable: null,
     businessName: '', sector: prefill.sector || '', city: '',
     competitors: [], selectedCompetitorUrls: [], installMethod: 'wordpress',
@@ -9370,6 +9416,19 @@ function route() {
      ⚠️ Okuma TEK KULLANIMLIK (`saklananOdemePaketi` okurken siliyor): aksi
         hâlde kullanıcı ödemeden vazgeçip panele gitse bile her yenilemede
         ödeme ekranına geri fırlardı. */
+  /* ⚠️⚠️ ÖDEMEDEN DÖNEN KULLANICIYI PANELE DEĞİL SİHİRBAZA AL (08-13).
+     Ödeme bitince iyzico callback'e, sunucu da `BILLING_RESULT_URL`e
+     (bugün `/dashboard`) yolluyor. Sihirbaz bellekte olmadığı için kullanıcı
+     kurulumun ORTASINDA panele düşüyordu: ne sitesini girmiş ne taraması
+     başlamıştı, üstelik e-postası doğrulanmadığı için panel uçları 403
+     dönüp "Veriler yüklenemedi" yazıyordu. Kullanıcı bunu ekran görüntüsüyle
+     bildirdi ("diğer adımlara gidilmeli direkt panele atılmamalı").
+     İşareti `/odeme` sayfası bırakıyor; gerekçesi orada. */
+  const odemeDonusu = odemeDonusIsareti();
+  if (odemeDonusu) {
+    renderSignupOnboarding({ paket: odemeDonusu.paket || '', odendi: true });
+    return;
+  }
   const bekleyenOdeme = saklananOdemePaketi();
   if (bekleyenOdeme) {
     renderSignupOnboarding({ paket: bekleyenOdeme, odemeBekliyor: true });

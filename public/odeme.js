@@ -306,7 +306,24 @@ async function basla() {
     return;
   }
 
-  if (istek.sihirbaz) adimlariCiz();
+  if (istek.sihirbaz) {
+    adimlariCiz();
+    /* ⚠️⚠️ ÖDEME DÖNÜŞ İŞARETİ. Ödeme bitince iyzico tarayıcıyı callback'e,
+       sunucu da `BILLING_RESULT_URL`e (bugün `/dashboard`) yolluyor. Panel o
+       noktada kullanıcıyı KURULUMUN ORTASINDA bırakıp bırakıyordu: sihirbaz
+       bellekte olmadığı için doğrudan panele düşüyor ve e-postası henüz
+       doğrulanmadığı için panel "Veriler yüklenemedi" diyordu (08-13, ekran
+       görüntüsüyle bildirildi). Bu işaret `route()` tarafından okunuyor ve
+       kullanıcı sihirbazın SİTE adımına döndürülüyor.
+       ⚠️ `sessionStorage` DEĞİL `localStorage`: 3DS akışı bazı bankalarda
+          yeni bir bağlam açıyor ve sessionStorage sekmeye bağlı; dönüşte
+          kaybolabilirdi.
+       ⚠️ Zaman damgalı ve TEK KULLANIMLIK okunuyor (bkz. app.js): aksi hâlde
+          aylar sonra panele giren kullanıcı yine sihirbaza fırlardı. */
+    try {
+      localStorage.setItem('okami:odeme-donus', JSON.stringify({ t: Date.now(), paket: istek.packageId }));
+    } catch { /* depolama kapalıysa dönüşte panele düşer, eski davranış */ }
+  }
   ozetiCiz(istek.paket);
   durumEl.lastChild.textContent = ' Ödeme oturumu açılıyor…';
 
