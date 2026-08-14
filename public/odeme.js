@@ -25,6 +25,12 @@
  */
 
 const ANAHTAR = 'okami:odeme-istegi';
+/* ⚠️ İKİ SAYFA HİÇBİR MODÜL PAYLAŞMIYOR (gerekçe dosya başında): bu iki anahtar
+   adı `public/app.js` içinde de yazılı (`ODEME_ISTEK_ANAHTARI`,
+   `ODEME_DUZELT_ANAHTARI`, `ODEME_ANAHTARI`) ve elle senkron tutuluyor. Birini
+   değiştirirsen diğerini de değiştir. */
+const DUZELT_ANAHTARI = 'okami:odeme-duzelt';
+const PAKET_ANAHTARI = 'okami:odeme-paketi';
 /* ——— KİP YEDEĞİ (responsive → popup) ———
    ⚠️⚠️ `responsive` kipte iyzico formu bizim verdiğimiz kaba çiziyor; `popup`
       kipte kendi tam ekran katmanını açıyor. Panelde popup istenmiyordu
@@ -116,7 +122,33 @@ function tl(n) {
 }
 
 /**
- * @param secenek `{ durum, tekrar }` (HTTP durumu ve "Tekrar dene" gösterilsin mi).
+ * Formu doldurduğu yere geri dönebilmesi için gereken izleri bırakır.
+ *
+ * ⚠️⚠️ 400 = "gönderdiğin veri hatalı". Aynı profili yeniden göndermenin başarı
+ *    ihtimali SIFIR, o yüzden o durumda "Tekrar dene" gösterilmiyor; kullanıcı
+ *    formun olduğu ekrana dönüyor. Sunucunun cümlesi de taşınıyor, yoksa geri
+ *    dönmenin faydası olmaz (hangi alanı düzelteceğini bilemez).
+ * ⚠️ Sihirbazdan gelindiyse `PAKET_ANAHTARI` da yazılıyor: `/dashboard`
+ *    `route()` içinde bu anahtarı okuyup sihirbazı DOĞRUDAN ödeme adımında
+ *    yeniden kuruyor (`saklananOdemePaketi`). Yazmazsak kullanıcı panele düşer
+ *    ve formu bir daha hiç göremez.
+ * ⚠️ İstek anahtarı SİLİNMİYOR: alanları geri dolduran `faturaFormunuDoldur`
+ *    tam onu okuyor. Yeni deneme `startCheckout` içinde taze bir anahtar yazar.
+ */
+function duzeltmeYoluHazirla(istek, mesaj) {
+  try {
+    sessionStorage.setItem(DUZELT_ANAHTARI, JSON.stringify({ mesaj: String(mesaj || ''), t: Date.now() }));
+  } catch { /* depo kapalı: not düşemeyiz, dönüş yolu yine de çalışır */ }
+  if (istek && istek.sihirbaz && istek.packageId) {
+    try { sessionStorage.setItem(PAKET_ANAHTARI, String(istek.packageId)); } catch { /* aynı */ }
+    return '/dashboard';
+  }
+  return '/billing';
+}
+
+/**
+ * @param secenek `{ durum, tekrar, duzeltYolu, duzeltEtiket }` (HTTP durumu,
+ *    "Tekrar dene" gösterilsin mi, forma dönüş adresi ve düğme yazısı).
  *
  * ⚠️⚠️ "KARTINDAN PARA ÇEKİLMEDİ" HER HATADA DOĞRU DEĞİL (08-14 denetim
  *    bulgusu). Bu cümle koşulsuz basılıyordu; ödemesi GEÇMİŞ kullanıcı geri
@@ -125,22 +157,57 @@ function tl(n) {
  *    çekilmiş insana çekilmediğini söylüyorduk.
  * ⚠️ 409 = abonelik zaten var: burada tahsilat YAPILMIŞ olabilir, hüküm
  *    vermiyoruz; kullanıcıyı planını görebileceği yere yolluyoruz.
+ * ⚠️⚠️ 400 = VERİ HATALI, "Tekrar dene" MATEMATİKSEL OLARAK ÇALIŞAMAZ (08-14
+ *    denetim bulgusu). O düğme `sessionStorage`daki AYNI profili yeniden
+ *    gönderiyordu; sunucu telefonu E.164 istediği (ya da ad tek kelime olduğu)
+ *    için aynı 400 sonsuza kadar dönüyordu. Tek çıkış "Panele dön"dü ve form
+ *    saklanmadığı için yedi alan baştan dolduruluyordu. Artık birincil düğme
+ *    "Bilgileri düzelt" ve formun olduğu ekrana götürüyor.
  * ⚠️ Diğer hatalar checkout AÇILMADAN önce oluşuyor (istek reddedildi, plan
- *    referansı yok, form çizilemedi); orada cümle doğru ve kalıyor.
+ *    referansı yok, form çizilemedi); orada cümle doğru ve "Tekrar dene" kalıyor.
+ *
+ * ⚠️⚠️ GENEL "PANELE DÖN" DÜĞMESİ KALDIRILDI (08-14 kullanıcı isteği). Her dal
+ *    artık kendi ANLAMLI devam yolunu gösteriyor; hiçbir dal çıkışsız kalmıyor
+ *    (aşağıdaki `eylemler` listesi boş kalırsa son çare basılıyor). Sayfanın üst
+ *    çubuğundaki "Vazgeç ve panele dön" bağlantısı YERİNDE: kart formu
+ *    açıkken tek koşulsuz çıkış o, kaldırmak kullanıcıyı ekranda kilitlerdi.
  */
 function hataGoster(mesaj, ayrinti, secenek) {
   const durum = secenek && secenek.durum;
   const abonelikVar = durum === 409;
-  const tekrarGoster = !abonelikVar && (!secenek || secenek.tekrar !== false);
+  /* ⚠️ İKİ AYRI SORU: (a) metin 400'e mi ait, (b) forma dönüş düğmesi var mı.
+     "Ödeme bilgileri bulunamadı." dalında düğme VAR ama "girdiğin bilgileri
+     koruduk" cümlesi YANLIŞ olurdu (ortada saklanmış bir şey yok). */
+  const veriHatasi = durum === 400;
+  const duzeltVar = Boolean(secenek && secenek.duzeltYolu);
+  const tekrarGoster = !abonelikVar && !duzeltVar && (!secenek || secenek.tekrar !== false);
   const alt = abonelikVar
     ? 'Bu iş yerinde zaten bir abonelik kaydı var. Ödemen geçtiyse planın panelde görünür, görünmüyorsa bize yaz.'
-    : 'Kartından para çekilmedi.';
+    : veriHatasi
+      ? 'Kartından para çekilmedi. Girdiğin bilgileri koruduk, düzeltmen gereken alanı işaretledik.'
+      : 'Kartından para çekilmedi.';
+  const baslik = abonelikVar
+    ? 'Ödeme yeniden başlatılamadı.'
+    : veriHatasi ? 'Fatura bilgileri kabul edilmedi.' : 'Ödeme başlatılamadı.';
+  const eylemler = [];
+  if (duzeltVar) {
+    const etiket = (secenek && secenek.duzeltEtiket) || 'Bilgileri düzelt';
+    eylemler.push(`<a class="sf-btn" href="${esc(secenek.duzeltYolu)}">${esc(etiket)}</a>`);
+  }
+  if (tekrarGoster) eylemler.push('<a class="sf-btn" href="/odeme?tekrar=1">Tekrar dene</a>');
+  // 409: tahsilat yapılmış OLABİLİR; anlamlı devam "planını gör", genel panel değil.
+  if (abonelikVar) eylemler.push('<a class="sf-btn" href="/billing">Planımı gör</a>');
+  /* ⚠️ SON ÇARE: hiçbir dal eylemsiz kalmasın. Yeni bir çağrı biçimi eklenip
+     buradaki koşullardan hiçbiri tutmazsa kullanıcı ekranda kilitli kalırdı. */
+  if (!eylemler.length) eylemler.push('<a class="sf-btn" href="/billing">Faturalandırmaya git</a>');
   yuva.innerHTML = `<div class="sf-hata">
-    <b>${abonelikVar ? 'Ödeme yeniden başlatılamadı.' : 'Ödeme başlatılamadı.'}</b>
+    <b>${baslik}</b>
     ${esc(mesaj || 'Bilinmeyen hata')}
     <span class="sf-ayrinti">${alt}${ayrinti ? ` ${esc(ayrinti)}` : ''}</span>
-    ${tekrarGoster ? '<a class="sf-btn" href="/odeme?tekrar=1">Tekrar dene</a>' : ''}
-    <a class="sf-btn${tekrarGoster ? ' ghost' : ''}" href="/dashboard"${tekrarGoster ? ' style="margin-left:8px"' : ''}>Panele dön</a>
+    ${/* İlk düğmeden sonrakiler ayrılsın: .sf-btn kendi boşluğunu taşımıyor,
+         bugün her dalda tek eylem var ama iki eylemli bir dal eklenirse
+         düğmeler bitişik çizilirdi. */
+      eylemler.map((h, i) => (i === 0 ? h : h.replace('<a ', '<a style="margin-left:8px" '))).join('')}
   </div>`;
 }
 
@@ -412,13 +479,16 @@ function oturumAcildi(istek) {
  *    veriyor, ekran "Kartından para çekilmedi." yazıyordu.
  * ⚠️ Burada ÖDENDİ Mİ diye hüküm VERMİYORUZ (bu sayfanın elinde o bilgi yok);
  *    yalnız oturumun açıldığını söyleyip planı görebileceği yere yolluyoruz.
+ * ⚠️ "Panele dön" → "Planımı gör" (08-14 kullanıcı isteği): genel panel değil,
+ *    kullanıcının sorusunun cevabının olduğu ekran (`/billing`; plan rozeti,
+ *    kullanım ve ödeme geçmişi orada). İki eylem de kalıyor, dal çıkışsız değil.
  */
 function oturumZatenAcildiEkrani() {
   yuva.innerHTML = `<div class="sf-hata">
     <b>Bu ödeme oturumu zaten açılmıştı.</b>
     Kart formunu bir kez açtık; ödemeni tamamladıysan planın panelde görünür.
     <span class="sf-ayrinti">Tamamlayamadıysan aşağıdan yeniden başlatabilirsin; yeni bir kart formu açılır.</span>
-    <a class="sf-btn" href="/dashboard">Panele dön</a>
+    <a class="sf-btn" href="/billing">Planımı gör</a>
     <a class="sf-btn ghost" href="/odeme?tekrar=1" style="margin-left:8px">Ödemeyi yeniden başlat</a>
   </div>`;
 }
@@ -450,7 +520,15 @@ async function basla() {
   const token = (() => { try { return localStorage.getItem('geo_token') || ''; } catch { return ''; } })();
   if (!token) { window.location.replace('/login'); return; }
   if (!istek?.packageId || !istek?.billingProfile) {
-    hataGoster('Ödeme bilgileri bulunamadı.', 'Ödeme adımını sihirbazdan yeniden başlat.');
+    /* ⚠️⚠️ BURADA "TEKRAR DENE" ÇALIŞAMAZ (08-14): anahtar YOK, `?tekrar=1` yalnız
+       damga kapısını aşıyor, yok olan isteği geri getirmiyor; düğme her tıklamada
+       aynı ekranı basıyordu. Anlamlı devam, formun ve paket kartlarının olduğu
+       Faturalandırma ekranı: kullanıcı oradan checkout'u baştan başlatabiliyor. */
+    hataGoster('Ödeme bilgileri bulunamadı.', 'Ödemeyi Faturalandırma ekranından yeniden başlatabilirsin.', {
+      tekrar: false,
+      duzeltYolu: '/billing',
+      duzeltEtiket: 'Fatura bilgilerini gir',
+    });
     return;
   }
 
@@ -504,7 +582,10 @@ async function basla() {
       throw new Error([sonuc?.message || `İstek başarısız (HTTP ${res.status})`, saglayici].filter(Boolean).join(' · '));
     }
   } catch (err) {
-    hataGoster(err.message, '', { durum: hataDurumu });
+    /* ⚠️ 400'de dönüş yolu ÖNCEDEN hazırlanıyor (not + sihirbaz paketi), çünkü
+       düğme bir bağlantı: tıklandığında çalışacak bir JS kancası yok. */
+    const duzeltYolu = hataDurumu === 400 ? duzeltmeYoluHazirla(istek, err.message) : '';
+    hataGoster(err.message, '', { durum: hataDurumu, duzeltYolu });
     return;
   }
 

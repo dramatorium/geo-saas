@@ -529,22 +529,36 @@ test('ödeme sayfası damgalı anahtarla kendiliğinden yeni checkout atmıyor',
 test('ödeme hatası 409 dalında "para çekilmedi" demiyor', () => {
   const govde = blokGovdesi(ODEME_JS, 'function hataGoster(');
   assert.match(govde, /durum === 409/, '409 ayrı ele alınmıyor');
-  const cumleler = (ODEME_JS.match(/Kartından para çekilmedi\./g) || []).length;
-  assert.equal(cumleler, 1, 'cümle birden çok yerde; koşulsuz basılıyor olabilir');
+  const CUMLE = 'Kartından para çekilmedi.';
   /* ⚠️ NÖBETÇİ MUTASYONLA SINANDI: cümleyi koşulsuz hâle getirmek (ternary'yi
-     düz atamaya çevirmek) bu testi KIRIYOR. Önceki sürüm yalnız "abonelikVar
+     düz atamaya çevirmek) bu testi KIRIYOR. İlk sürüm yalnız "abonelikVar
      cümleden önce geçiyor mu" diye bakıyordu ve mutasyonu kaçırıyordu, çünkü
      `const abonelikVar = durum === 409;` satırı yukarıda duruyor. Şimdi
-     cümlenin BULUNDUĞU İFADE'ye bakılıyor. */
-  const at = govde.indexOf('Kartından para çekilmedi.');
-  const ifadeBas = Math.max(govde.lastIndexOf(';', at), govde.lastIndexOf('{', at)) + 1;
-  const ifadeSon = govde.indexOf(';', at);
-  const ifade = govde.slice(ifadeBas, ifadeSon === -1 ? govde.length : ifadeSon);
-  assert.match(
-    ifade, /abonelikVar/,
-    'cümle koşulsuz basılıyor: ödemesi geçmiş kullanıcıya "para çekilmedi" denir.\n'
-    + `Bulunan ifade: ${ifade.trim()}`
-  );
+     cümlenin BULUNDUĞU İFADE'ye bakılıyor.
+     ⚠️ SAYIYA BAKMAK BIRAKILDI (08-14, ikinci tur). Test "cümle dosyada tam bir
+        kez geçsin" diyordu; 400 dalı eklenince (aynı ternary'nin başka bir
+        kolunda, yine koşullu) YANLIŞ ALARM verdi. Doğru kural sayı değil KOŞUL:
+        cümlenin geçtiği HER ifade bir durum ayrımına dayanmak zorunda. Bu hâli
+        eskisinden dar, çünkü tek bir örneği değil hepsini denetliyor. */
+  const KOSUL = /abonelikVar|veriHatasi/;
+  let at = govde.indexOf(CUMLE);
+  let bulunan = 0;
+  while (at !== -1) {
+    bulunan += 1;
+    const ifadeBas = Math.max(govde.lastIndexOf(';', at), govde.lastIndexOf('{', at)) + 1;
+    const ifadeSon = govde.indexOf(';', at);
+    const ifade = govde.slice(ifadeBas, ifadeSon === -1 ? govde.length : ifadeSon);
+    assert.match(
+      ifade, KOSUL,
+      'cümle koşulsuz basılıyor: ödemesi geçmiş kullanıcıya "para çekilmedi" denir.\n'
+      + `Bulunan ifade: ${ifade.trim()}`
+    );
+    at = govde.indexOf(CUMLE, at + 1);
+  }
+  assert.ok(bulunan >= 1, 'cümle hiç bulunamadı; metin değiştiyse nöbetçi de güncellenmeli');
+  // Fonksiyonun DIŞINDA hiç geçmemeli: orada koşulu denetleyemeyiz.
+  const disarida = (ODEME_JS.split(govde).join('').match(/Kartından para çekilmedi\./g) || []).length;
+  assert.equal(disarida, 0, 'cümle hataGoster dışında da basılıyor; koşulsuz bir yol olabilir');
 });
 
 test('plan rozeti veri yokluğunda FREE demiyor', () => {

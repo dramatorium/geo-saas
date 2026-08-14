@@ -32,12 +32,16 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 const APP_JS = readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
 const APP_HTML = readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+const ODEME_JS = readFileSync(path.join(ROOT, 'public', 'odeme.js'), 'utf8');
+/** Sunucu tarafı sözleşme kaynağı: istemci deseni bununla karşılaştırılıyor. */
+const BILLING_PROFILE_JS = readFileSync(path.join(ROOT, 'services', 'payments', 'billingProfile.js'), 'utf8');
 
 /** Yorumsuz kod: JS blok/satır yorumları + HTML yorumları düşülür. */
 const KOD = APP_JS
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/^\s*\/\/.*$/gm, '')
   .replace(/<!--[\s\S]*?-->/g, '');
+const ODEME_KOD = ODEME_JS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const CSS = APP_HTML.replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** Bir fonksiyonun gövdesi: imzadan sonraki N karakter (kaba ama yeterli). */
@@ -45,6 +49,40 @@ function govde(imza, uzunluk = 4000) {
   const at = KOD.indexOf(imza);
   assert.notEqual(at, -1, `fonksiyon bulunamadı: ${imza}`);
   return KOD.slice(at, at + uzunluk);
+}
+
+/**
+ * Bir fonksiyonun TAM kaynağı: imzadan DENGELİ kapanış parantezine kadar.
+ *
+ * ⚠️⚠️ `govde()` YERİNE BUNU KULLAN, ölçülmüş sebebi var: `govde` imzadan sonra
+ *    sabit N karakter alıyor ve komşu fonksiyona TAŞIYOR. Mutasyon sınamasında
+ *    tam bu oldu; `faturaAlanlariSihirbaz`ın telefon deseni silindiğinde pencere
+ *    bir sonraki fonksiyona (`faturaAlanlariPanel`) sarkıyor, oradaki desen
+ *    eşleşiyor ve nöbetçi YEŞİL kalıyordu.
+ */
+function fonksiyonKaynagi(imza) {
+  const at = KOD.indexOf(imza);
+  assert.notEqual(at, -1, `fonksiyon bulunamadı: ${imza}`);
+  let i = KOD.indexOf('{', at) + 1;
+  let derinlik = 1;
+  while (i < KOD.length && derinlik > 0) {
+    if (KOD[i] === '{') derinlik += 1;
+    else if (KOD[i] === '}') derinlik -= 1;
+    i += 1;
+  }
+  return KOD.slice(at, i);
+}
+
+/**
+ * Saf (yan etkisiz) bir yardımcıyı kaynaktan çıkarıp GERÇEKTEN çalıştırır.
+ *
+ * ⚠️ NEDEN: denetçinin haklı eleştirisi, testlerin `app.js`in birebir METNİNE
+ *    bakması. Metin eşleşmesi zararsız bir biçimlendirmede kırmızı verir, kopan
+ *    bağı da yakalamaz. Davranışa bakan iddia tercih ediliyor.
+ */
+function calistirilabilirFonksiyon(imza) {
+  // eslint-disable-next-line no-new-func
+  return new Function(`return (${fonksiyonKaynagi(imza)});`)();
 }
 
 /** İki `data-screen` işareti arasındaki markup dilimi. */
@@ -290,6 +328,22 @@ test('kalıcı metinler AA altındaki --faint tokenından çıkarıldı', () => 
   for (const desen of kalici) {
     assert.ok(!desen.test(CSS), `Kalıcı bir metin --faint'e geri dönmüş: ${desen}`);
   }
+  /* ⚠️ İKİNCİ TUR (08-14 denetimi): ilk tarama yalnız satır-içi kullanımları
+     kapsamıştı, CSS KURALLARINI kaçırmıştı. Aşağıdakiler süs değil kontrol ya da
+     bilgi taşıyan metin; ölçüm: #9aa1ad → --card 2,60 · --page 2,26 · --inset 2,41. */
+  const kontroller = [
+    /\.okp \.stateseg button\{[^}]*var\(--faint\)/,
+    /\.okp details\.faq summary \.fqx\{[^}]*var\(--faint\)/,
+    /\.okp \.search kbd\{[^}]*var\(--faint\)/,
+    /\.okp \.xbtn\{[^}]*var\(--faint\)/,
+    /\.okp \.kcat\{[^}]*var\(--faint\)/,
+    /\.okp \.kitem \.kk\{[^}]*var\(--faint\)/,
+    /\.okp \.pagefoot\{[^}]*var\(--faint\)/,
+    /\.okp \.aiarrow\{[^}]*var\(--faint\)/,
+  ];
+  for (const desen of kontroller) {
+    assert.ok(!desen.test(CSS), `Bir KONTROL --faint'e geri dönmüş (AA altı): ${desen}`);
+  }
   assert.ok(
     !/color:var\(--faint\)/.test(KOD),
     'app.js içinde satır-içi --faint metni geri gelmiş (54 örnek --sub\'a taşınmıştı).'
@@ -444,6 +498,208 @@ test('zil etiketi ucun YAZDIĞI alanla aynı şeyi söylüyor', () => {
   // artık doğru kelime ve portföy uyarı rozeti YERİNDE kalıyor.
   assert.match(KOD, /Tümünü okundu işaretle/, 'Zil etiketi ucun davranışıyla ayrışmış.');
   assert.ok(!/Tümünü çözüldü işaretle/.test(KOD), 'Etiket "çözüldü" diyor ama uç yalnız okundu işaretliyor.');
+});
+
+// ═══════ Ödeme formu: istemci sözleşmesi SUNUCUNUNKİYLE aynı olmak zorunda ═══════
+
+/**
+ * ⚠️⚠️ ÖLÇÜLEN ÇIKMAZ (08-14): `gsmNumber` alanında `pattern` YOKTU. Türkiye'de
+ *    standart yazım (`05551112233`) istemciden geçiyor, sunucu E.164 istediği
+ *    için 400 dönüyor, ödeme ekranındaki "Tekrar dene" ise AYNI profili yeniden
+ *    gönderdiği için matematiksel olarak asla başarılı olamıyordu. Aynı döngüyü
+ *    tek kelimelik ad da üretiyordu.
+ * ⚠️ Nöbetçi tek yönlü DEĞİL: sunucunun deseni dosyadan okunuyor ve istemcinin
+ *    kabul ettiği her şeyin sunucuca da kabul edildiği DAVRANIŞ olarak
+ *    sınanıyor. Sunucu deseni sıkılaşırsa test kırılır ve istemci de güncellenir.
+ */
+function sunucuTelefonDeseni() {
+  const m = BILLING_PROFILE_JS.match(/if \(!(\/.+?\/)\.test\(gsmNumber\)\)/);
+  assert.ok(m, 'billingProfile.js içindeki telefon deseni bulunamadı (sözleşme değişmiş olabilir)');
+  const govdeM = m[1].slice(1, -1);
+  return new RegExp(govdeM);
+}
+
+function istemciDeseni(ad) {
+  const m = KOD.match(new RegExp(`const ${ad} = '(.+?)';`));
+  assert.ok(m, `${ad} bulunamadı`);
+  return new RegExp(`^(?:${m[1].replace(/\\\\/g, '\\')})$`);
+}
+
+test('fatura alan adları sunucunun okuduğu alanlarla birebir', () => {
+  const sunucuAlanlari = new Set(
+    [...BILLING_PROFILE_JS.matchAll(/clean\(input\.([A-Za-z]+)/g)].map((m) => m[1])
+  );
+  assert.ok(sunucuAlanlari.size >= 7, 'sunucu alanları ayrıştırılamadı');
+  const m = KOD.match(/const FATURA_ALAN_ADLARI = \[(.+?)\];/);
+  assert.ok(m, 'FATURA_ALAN_ADLARI bulunamadı');
+  const istemciAlanlari = new Set(m[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean));
+  for (const ad of sunucuAlanlari) {
+    assert.ok(istemciAlanlari.has(ad), `sunucu \`${ad}\` okuyor ama istemci göndermiyor: checkout eksik profille başlar`);
+  }
+  for (const ad of istemciAlanlari) {
+    assert.ok(sunucuAlanlari.has(ad), `istemci \`${ad}\` gönderiyor ama sunucu okumuyor: sözleşme ayrışmış`);
+  }
+});
+
+test('telefon alanının deseni sunucunun kabul ettiğinden geniş değil', () => {
+  const sunucu = sunucuTelefonDeseni();
+  const istemci = istemciDeseni('FATURA_TEL_DESENI');
+  // İstemcinin geçirdiği her şeyi sunucu da kabul etmeli (aksi = 400 çıkmazı).
+  for (const ornek of ['+905551112233', '+12025550123', '+441234567890']) {
+    assert.ok(istemci.test(ornek), `istemci geçerli bir numarayı reddediyor: ${ornek}`);
+    assert.ok(sunucu.test(ornek), `sunucu reddediyor, istemci geçiriyor: ${ornek}`);
+  }
+  for (const ornek of ['05551112233', '5551112233', '+05551112233', '+90 555 111 22 33', 'abc']) {
+    assert.ok(!sunucu.test(ornek), `test verisi hatalı, sunucu bunu kabul ediyor: ${ornek}`);
+    assert.ok(!istemci.test(ornek), `istemci sunucunun reddettiği bir değeri geçiriyor: ${ornek}`);
+  }
+});
+
+test('telefon normalizasyonu Türkiye yazımını sunucunun istediği biçime çeviriyor', () => {
+  const normalize = calistirilabilirFonksiyon('function telefonNormalize(');
+  const sunucu = sunucuTelefonDeseni();
+  const cevrilenler = ['05551112233', '0555 111 22 33', '(0555) 111-22-33', '905551112233', '00905551112233', '+90 555 111 22 33'];
+  for (const ham of cevrilenler) {
+    const sonuc = normalize(ham);
+    assert.ok(sunucu.test(sonuc), `"${ham}" → "${sonuc}" sunucu desenine uymuyor; 400 çıkmazı geri gelir`);
+  }
+  // Bilinmeyen biçime uydurma ülke kodu EKLENMEZ (yanlış numara üretmek).
+  assert.equal(normalize('12'), '12');
+  assert.equal(normalize(''), '');
+});
+
+test('ad alanı tek kelimeyi reddediyor (sunucu ad+soyad istiyor)', () => {
+  assert.match(
+    BILLING_PROFILE_JS,
+    /contactName\.split\(' '\)\.filter\(Boolean\)\.length < 2/,
+    'sunucudaki ad kuralı değişmiş; istemci deseni de gözden geçirilmeli'
+  );
+  const istemci = istemciDeseni('FATURA_AD_DESENI');
+  assert.ok(!istemci.test('Ahmet'), 'tek kelimelik ad geçiyor: sunucu 400 verir ve kullanıcı sebebini göremez');
+  assert.ok(istemci.test('Ad Soyad'), 'iki kelimelik ad reddediliyor');
+  assert.ok(istemci.test(' Ad Soyad '), 'baştaki/sondaki boşluk reddediliyor (iki taraf da trim ediyor)');
+});
+
+test('üç fatura formu da telefon/ad desenini taşıyor', () => {
+  for (const fn of ['function faturaAlanlariPanel(', 'function faturaAlanlariSihirbaz(', 'function faturaAlanlari(']) {
+    // ⚠️ `fonksiyonKaynagi`: sabit pencere komşu fonksiyona taşıyordu (gerekçe tanımında).
+    const g = fonksiyonKaynagi(fn);
+    assert.match(g, /FATURA_TEL_DESENI/, `${fn} telefon desenini taşımıyor`);
+    assert.match(g, /FATURA_AD_DESENI/, `${fn} ad desenini taşımıyor`);
+    assert.match(g, /name="gsmNumber"|'gsmNumber'/, `${fn} telefon alanını basmıyor`);
+  }
+});
+
+test('/odeme 400 aldığında "Tekrar dene" değil forma dönüş gösteriyor', () => {
+  assert.match(ODEME_KOD, /hataDurumu === 400 \? duzeltmeYoluHazirla\(/,
+    '400 dalı forma dönüş yolunu hazırlamıyor: aynı bozuk profil sonsuza kadar yeniden gönderilir.');
+  assert.match(ODEME_KOD, /const tekrarGoster = !abonelikVar && !duzeltVar/,
+    'forma dönüş varken "Tekrar dene" de basılıyor; ikisi aynı ekranda çelişir.');
+  assert.match(ODEME_KOD, /okami:odeme-duzelt/, 'düzeltme notu paneldeki forma taşınmıyor.');
+  // Panel tarafı: not okunuyor ve alanlar geri dolduruluyor.
+  assert.match(govde('function faturaFormunuDoldur(', 1400), /ODEME_ISTEK_ANAHTARI/,
+    'form değerleri son checkout isteğinden geri yüklenmiyor (yedi alan baştan doldurulur).');
+  assert.ok(
+    !/FATURA_ALAN_ADLARI[\s\S]{0,400}caymaOnayi/.test(govde('function faturaFormunuDoldur(', 1400)),
+    'cayma onayı kutusu geri dolduruluyor: açık rıza her denemede yeniden alınmalı.'
+  );
+  for (const fn of ['async function bindBilling(', 'function wireOnboardingWizard(']) {
+    assert.match(govde(fn, 17000), /faturaFormunuDoldur\(/, `${fn} formu geri doldurmuyor`);
+  }
+});
+
+test('ödeme sayfasında genel "Panele dön" düğmesi yok ama her dalın çıkışı var', () => {
+  assert.ok(
+    !/>Panele dön</.test(ODEME_KOD),
+    'checkout ekranına genel "Panele dön" düğmesi geri gelmiş (08-14 kullanıcı isteğiyle kaldırıldı).'
+  );
+  const g = ODEME_KOD.slice(ODEME_KOD.indexOf('function hataGoster('), ODEME_KOD.indexOf('function adimlariCiz'));
+  assert.match(g, /if \(!eylemler\.length\)/,
+    'eylemsiz dal koruması yok: yeni bir çağrı biçimi kullanıcıyı ekranda kilitleyebilir.');
+  assert.match(g, /Planımı gör/, '409 dalında anlamlı devam yolu yok.');
+  assert.match(ODEME_KOD, /Fatura bilgilerini gir/, '"Ödeme bilgileri bulunamadı" dalı çıkışsız kalmış.');
+});
+
+// ═══════ Teknik tarama: başarısızlığa "tamamlandı" denmiyor ═══════
+
+test('teknik tarama patladığında yeşil "tamamlandı" toast\'ı çıkmıyor', () => {
+  const g = govde('async function runCrawl(', 3200);
+  assert.match(g, /r\.skipped === true/, 'yanıt gövdesindeki `skipped` okunmuyor (sunucu 200 + skipped döndürebiliyordu).');
+  assert.match(g, /r\.error === true/, 'gövdedeki `error` bayrağı okunmuyor.');
+  const kapiAt = g.indexOf('skipped === true');
+  const tamamAt = g.indexOf('Teknik tarama tamamlandı');
+  assert.ok(kapiAt !== -1 && tamamAt > kapiAt,
+    'başarı toast\'ı başarısızlık kapısının ÖNÜNDE: patlayan tarama yine "tamamlandı" der.');
+  const dal = g.slice(kapiAt, tamamAt);
+  assert.match(dal, /return;/, 'başarısızlık dalı erken dönmüyor; akış başarı toast\'ına düşer.');
+  assert.match(dal, /teknikNotu\(/, 'sebep ekranda kalmıyor (toast 4 saniyede kayboluyor).');
+});
+
+// ═══════ Klavye: Escape odağı kaybetmiyor ═══════
+
+test('Escape ile kapanan menü odağı açan düğmeye geri veriyor', () => {
+  const at = KOD.indexOf("document.body.dataset.okpEsc='1'");
+  assert.notEqual(at, -1, 'Escape işleyicisi bulunamadı');
+  const g = KOD.slice(at, at + 1600);
+  assert.match(g, /document\.activeElement/,
+    'Escape odağın nerede olduğuna bakmıyor; kapanan kabın içindeki odak <body>ye düşer.');
+  for (const id of ['hambBtn', 'profileBtn', 'bellBtn', 'tenantBtn']) {
+    assert.ok(g.includes(id), `Escape sonrası odak ${id} düğmesine dönmüyor`);
+  }
+  assert.match(g, /b\.focus\(\)/, 'odak hiçbir düğmeye verilmiyor.');
+});
+
+// ═══════ Sihirbaz yenilemeye dayanıklı ═══════
+
+test('sihirbaz durumu yenilemeye dayanıklı (parola saklanmadan)', () => {
+  const m = KOD.match(/const SIHIRBAZ_SAKLANAN_ALANLAR = \[([\s\S]*?)\];/);
+  assert.ok(m, 'saklanan alan listesi yok: sihirbaz hâlâ saf bellek içi.');
+  const alanlar = m[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean);
+  for (const ad of ['step', 'url', 'businessName', 'sector', 'city', 'competitors']) {
+    assert.ok(alanlar.includes(ad), `yeniden girilmesi zahmetli alan saklanmıyor: ${ad}`);
+  }
+  for (const yasak of ['password', 'sifre', 'token']) {
+    assert.ok(!alanlar.some((a) => a.toLowerCase().includes(yasak)), `hassas alan saklanıyor: ${yasak}`);
+  }
+  const yaz = govde('function sihirbazDurumunuYaz()', 900);
+  assert.match(yaz, /step\) >= 1/, 'hesap adımı (parola formu) da kaydediliyor.');
+  assert.match(yaz, /odemeBekliyor\) return/,
+    'ödeme adımı kaydediliyor: o adımda "İleri" yok, kullanıcı her panel ziyaretinde oraya geri fırlar.');
+  assert.match(govde('function renderOnboardingWizard(', 900), /sihirbazDurumunuYaz\(\)/,
+    'durum tek huniden (render) yazılmıyor; yeni adımda unutulur.');
+  const rota = govde('function route()', 6000);
+  assert.match(rota, /sihirbazDurumunuOku\(\)/, 'route() yarım kalan sihirbazı geri yüklemiyor.');
+  assert.match(rota, /path === '\/register'/, 'geri yükleme yolu daraltılmamış (derin bağlantılar da sihirbaza kilitlenir).');
+  const silSayisi = (KOD.match(/sihirbazDurumunuSil\(\)/g) || []).length;
+  assert.ok(silSayisi >= 4,
+    `kayıt yeterince yerde silinmiyor (${silSayisi}); kurulum bitince, "Panele dön"de ve çıkışta silinmezse kullanıcı panele giremez.`);
+});
+
+// ═══════ Sunucu sözleşmesi değişiklikleri (d0985b1) ═══════
+
+test('zil rozeti gerçek okunmamış sayısına bağlı (liste 12 ile sınırlı)', () => {
+  const g = govde('async function loadNotifications(', 3000);
+  assert.match(g, /r\.unread/, 'rozet hâlâ liste uzunluğundan geliyor; liste en fazla 12 kayıt döndürüyor.');
+  assert.ok(
+    !/dot\.style\.display = list\.length/.test(g),
+    'nokta liste uzunluğuna bağlı: 12\'den fazla okunmamış uyarıda yanlış sayı gösterir.'
+  );
+  assert.match(g, /hasMore/, '"daha eski uyarılar var" bilgisi kullanılmıyor.');
+});
+
+test('içerik taslağı kotasının birimi sunucudan okunuyor', () => {
+  assert.match(govde('async function bindBilling(', 17000), /unitLabel/,
+    'birim kodda sabit: kota ÜRETİM sayıyor, bir üretim 3 taslağa kadar çıkıyor.');
+  assert.match(govde('async function generateDrafts(', 1800), /unitLabel/,
+    '402 mesajı hâlâ "taslak" diyor; kullanıcı kalan hakkını yanlış okur.');
+});
+
+test('plan değişimi tahsilatın sürdüğünü operatöre söylüyor', () => {
+  const g = govde('function wireAdminActions(', 3200);
+  assert.match(g, /activeSubscription/,
+    'plan değişimi yanıtı okunmuyor: iyzico aboneliği canlıyken operatör "kapattım" sanıyor.');
+  assert.match(g, /subscriptionLookupFailed/, 'abonelik okunamadığı durum sessiz geçiliyor.');
+  assert.match(g, /admPlanUyari/, 'uyarı toast ile veriliyor: 4 saniyede kaybolan bir tahsilat uyarısı yetersiz.');
 });
 
 test('site seçici her ekranda erişilebilir (üst çubukta)', () => {

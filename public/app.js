@@ -12,7 +12,11 @@ const store = {
   set role(v) { v ? localStorage.setItem(ROLE_KEY, v) : localStorage.removeItem(ROLE_KEY); },
   get refreshToken() { return localStorage.getItem(REFRESH_KEY); },
   set refreshToken(v) { v ? localStorage.setItem(REFRESH_KEY, v) : localStorage.removeItem(REFRESH_KEY); },
-  clear() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); localStorage.removeItem(REFRESH_KEY); },
+  /* ⚠️ Sihirbaz kaydı da siliniyor: sessionStorage sekmeye bağlı, aynı sekmede
+     çıkış yapıp BAŞKA biri giriş yaparsa öncekinin site/marka bilgisi yarım
+     kalmış bir sihirbaz olarak karşısına çıkardı. Fonksiyon bildirimi olduğu
+     için burada (tanımından önce) çağrılabiliyor. */
+  clear() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); localStorage.removeItem(REFRESH_KEY); sihirbazDurumunuSil(); },
 };
 function currentUserId() {
   const t = store.token;
@@ -611,6 +615,98 @@ const onboardingWizard = {
   hesapTelefonu: '',
 };
 
+/* ─── SİHİRBAZ DURUMU YENİLEMEYE DAYANIKLI ───
+   ⚠️⚠️ KULLANICI BİLDİRİMİ (08-14): "onboarding ekranında refresh atınca panele
+      atıyordu." Ölçüm doğruladı: `onboardingWizard` SAF BELLEK içi bir nesne ve
+      sihirbazın kendi adresi YOK (kayıt akışı `/register` üstünde, "Yeni site"
+      akışı panelin üstünde çiziliyor, ikisi de `navigate` etmiyor). Yani F5,
+      sekme çökmesi, mobilde arka plana atılıp geri gelme ya da oturum yenileme
+      sonrası `step` başa dönüyor, girilen site/marka/rakip bilgisi gidiyor ve
+      `route()` kullanıcıyı panele düşürüyordu. Beş adımlık akışta bu, yeni
+      kullanıcının ürünle ilk temasının koptuğu yer.
+   ⚠️⚠️ HASSAS ALAN SAKLANMIYOR. Hesap adımı (step 0) hiç yazılmıyor: orada
+      PAROLA var ve o adım zaten token'sız, yenilenince kullanıcı `/register`
+      formuna dönüyor (kayıp: yalnız e-posta/ad, parola hiçbir yere yazılmadı).
+      Kayıt yalnız step >= 1 için, yani "yeniden girilmesi zahmetli iş bilgisi"
+      için tutuluyor.
+   ⚠️ SÜRÜM DAMGASI ŞART: alan listesi değişince eski kayıt sessizce yanlış bir
+      ekran açmasın diye sürüm tutmayan kayıt yok sayılıyor.
+   ⚠️ sessionStorage, localStorage DEĞİL: sekme ömrü kadar yaşasın, aylar sonra
+      açılan panelde yarım kalmış bir sihirbaz karşımıza çıkmasın. Ayrıca
+      `store.clear()` (çıkış ve 401) kaydı siliyor: aynı sekmeye başka biri giriş
+      yaparsa öncekinin site/marka bilgisini görmesin.
+   ⚠️ `status`, `loading`, `loadingCompetitors` SAKLANMIYOR: üçü de anlık ve
+      yeniden türetiliyor; saklanan bir `loading:true` ekranı kilitli açardı. */
+const SIHIRBAZ_DURUM_ANAHTARI = 'okami:sihirbaz-durumu';
+const SIHIRBAZ_DURUM_SURUMU = 1;
+const SIHIRBAZ_DURUM_OMRU = 6 * 60 * 60 * 1000; // 6 saat
+const SIHIRBAZ_SAKLANAN_ALANLAR = [
+  'signup', 'step', 'odendi', 'paket', 'odemeBekliyor',
+  'url', 'normalizedUrl', 'reachable', 'businessName', 'sector', 'city',
+  'competitors', 'selectedCompetitorUrls', 'rakipKapali', 'epostaGitmedi',
+  'installMethod', 'trackerId', 'hesapAdi', 'hesapTelefonu',
+];
+
+function sihirbazDurumunuYaz() {
+  // Hesap adımı yazılmıyor (parola + token yok); gerekçe yukarıda.
+  if (!(Number(onboardingWizard.step) >= 1)) return;
+  /* ⚠️⚠️ ÖDEME ADIMI BİLEREK KAYDEDİLMİYOR. O adımda "İleri" YOK (ödeme duvarı,
+     08-12 kullanıcı kararı) ve vazgeçen kullanıcının tek çıkışı `/dashboard`a
+     gitmek. Kaydetseydik `route()` onu her panel ziyaretinde ödeme ekranına geri
+     fırlatırdı: duvar kafese dönerdi. Ödeme adımına dönüş zaten ayrı ve TEK
+     KULLANIMLIK bir yolla yapılıyor (`okami:odeme-paketi`). */
+  if (onboardingWizard.odemeBekliyor) return;
+  const veri = { s: SIHIRBAZ_DURUM_SURUMU, t: Date.now(), d: {} };
+  SIHIRBAZ_SAKLANAN_ALANLAR.forEach((ad) => { veri.d[ad] = onboardingWizard[ad]; });
+  try { sessionStorage.setItem(SIHIRBAZ_DURUM_ANAHTARI, JSON.stringify(veri)); }
+  catch { /* özel mod / kota: yenilemeye dayanıklılık kaybolur, akış çalışır */ }
+}
+
+function sihirbazDurumunuOku() {
+  try {
+    const ham = sessionStorage.getItem(SIHIRBAZ_DURUM_ANAHTARI);
+    if (!ham) return null;
+    const v = JSON.parse(ham);
+    if (!v || v.s !== SIHIRBAZ_DURUM_SURUMU || !v.d) return null;
+    if (typeof v.t === 'number' && Date.now() - v.t > SIHIRBAZ_DURUM_OMRU) {
+      sessionStorage.removeItem(SIHIRBAZ_DURUM_ANAHTARI);
+      return null;
+    }
+    if (!(Number(v.d.step) >= 1)) return null;
+    return v.d;
+  } catch { return null; }
+}
+
+function sihirbazDurumunuSil() {
+  try { sessionStorage.removeItem(SIHIRBAZ_DURUM_ANAHTARI); } catch { /* yok say */ }
+}
+
+/**
+ * Kayıtlı sihirbaz durumunu ekrana geri getirir (yenileme sonrası).
+ *
+ * ⚠️ `renderSignupOnboarding` KULLANILAMAZ: o fonksiyon alanları SIFIRLIYOR
+ *    (url/businessName/competitors), yani tam kaybetmemek istediğimiz veriyi
+ *    siler. Burada kabuk aynı, durum ise kayıttan geliyor.
+ * ⚠️ Anlık alanlar (`loading`, `loadingCompetitors`, `status`) bilerek
+ *    sıfırlanıyor; kayıtta da yoklar.
+ */
+function kayitliSihirbaziAc(kayit) {
+  chrome(false);
+  forceLightSurface();
+  clearTimeout(onboardingPollTimer);
+  Object.assign(onboardingWizard, kayit, { loading: false, loadingCompetitors: false, status: null });
+  view().innerHTML = onboardingWizardShell();
+  renderOnboardingWizard();
+  /* Ödeme adımında açıldıysa özet için paket kataloğu gerekiyor (aynı yükleme
+     `renderSignupOnboarding` içinde de var; oradan kopyalandı). */
+  if (onboardingWizard.odemeBekliyor && !billingPaketleri.length) {
+    billingDurumunuGetir()
+      .then((b) => { billingPaketleri = b?.packages || []; renderOnboardingWizard(); })
+      .catch(() => { /* özet paket adıyla basılır */ });
+  }
+  bindThemeControls(view());
+}
+
 function installMethodLabel(method) {
   return INSTALL_METHODS[method] || INSTALL_METHODS.wordpress;
 }
@@ -812,9 +908,17 @@ function renderSignupOnboarding(prefill = {}) {
      hâlâ false başlıyor ve kayıt bitince paketten türetiliyor. */
   /* ⚠️ `odendi` ile gelindiğinde hesap adımına DÖNÜLMEZ: hesap zaten var,
      ödeme de alındı. İçerik SİTE adımından (step 1) başlıyor. */
+  /* ⚠️⚠️ ÖDEME ADIMIYLA AÇILIRKEN `step` 0 KALAMAZ (08-14 ölçümü). `step === 0`
+     `wizardStepContent` içinde HER ŞEYDEN ÖNCE `accountStepContent()` döndürüyor,
+     yani hesabı ZATEN OLAN kullanıcıya "Hesabını oluştur" formu çıkıyordu ve
+     ödeme adımı hiç görünmüyordu. Bugüne kadar görünmemesinin sebebi bu yolun
+     ölü olmasıydı (`odemePaketiniSakla` hiç çağrılmıyordu); `/odeme` 400 dönüşü
+     onu canlandırdığı için burada düzeltildi. Kayıt akışının kendi geçişi zaten
+     doğruydu: `step = 1` + `odemeBekliyor = true`. */
+  const odemeAdimi = Boolean(prefill.odemeBekliyor && prefill.paket);
   Object.assign(onboardingWizard, {
-    signup: true, step: prefill.odendi ? 1 : 0, odendi: Boolean(prefill.odendi),
-    paket: prefill.paket || '', odemeBekliyor: Boolean(prefill.odemeBekliyor && prefill.paket),
+    signup: true, step: (prefill.odendi || odemeAdimi) ? 1 : 0, odendi: Boolean(prefill.odendi),
+    paket: prefill.paket || '', odemeBekliyor: odemeAdimi,
     url: prefill.url || '', normalizedUrl: '', reachable: null,
     businessName: '', sector: prefill.sector || '', city: '',
     competitors: [], selectedCompetitorUrls: [], rakipKapali: false, epostaGitmedi: false, installMethod: 'wordpress',
@@ -1187,6 +1291,12 @@ function wizardStepContent() {
 function renderOnboardingWizard(zorla = false) {
   const el = $('#onboardingWizard');
   if (!el) return;
+  /* ⚠️ KAYIT BURADA, tek tek adım geçişlerinde DEĞİL: durumu değiştiren her yol
+     (adım ilerletme, URL doğrulama, rakip keşfi, kurulum yöntemi seçimi, ödeme
+     atlama) sonunda bu fonksiyona uğruyor. Tek huni olduğu için yeni bir adım
+     eklendiğinde kaydı yazmayı unutmak mümkün değil. Erken dönüş kapısının
+     ÜSTÜNDE: çizim atlansa bile durum yazılmalı. */
+  sihirbazDurumunuYaz();
   /* ⚠️⚠️ İKİ AYRI KOŞUL, İKİSİ DE GEREKLİ (08-12, kullanıcı: "checkout
      sayfası sabit kalsın"):
        · `odemeKilidi` → "Ödemeye geç"e basıldığı ANDAN itibaren donuyoruz.
@@ -1307,6 +1417,11 @@ async function submitOnboardingWizard() {
     if (onboardingWizard.trackerId) kurulumIzleyicisiniYaz(onboardingWizard.trackerId);
     toast('Kurulum tamam. Tarama arka planda başladı.', 'ok');
     onboardingWizard.loading = false;
+    /* ⚠️⚠️ KAYIT BURADA SİLİNMEK ZORUNDA. Sihirbaz bitti; kayıt kalırsa
+       `route()` bir sonraki `/dashboard` ziyaretinde kullanıcıyı 4. adıma geri
+       fırlatır ve panele HİÇ ulaşamaz (yenilemeye dayanıklılık, panele
+       girememeye dönerdi). */
+    sihirbazDurumunuSil();
     refreshPlan();
     navigate('/dashboard', { replace: true });
     return;
@@ -1424,6 +1539,12 @@ function wireOnboardingWizard() {
     btn.onclick = () => { const inp = btn.parentElement.querySelector('input'); if (inp) inp.type = inp.type === 'password' ? 'text' : 'password'; };
   });
 
+  /* Ödeme adımı her yeniden çizimde formu SIFIRDAN basıyor; son denemedeki
+     değerleri geri koyuyoruz ve `/odeme` bir düzeltme notu bıraktıysa onu
+     gösteriyoruz (gerekçe `faturaFormunuDoldur` / `faturaDuzeltmeNotu`). */
+  const faturaFormu = $('#billingProfileForm');
+  if (faturaFormu) { faturaFormunuDoldur(faturaFormu); faturaDuzeltmeNotu(faturaFormu); }
+
   $('#wizardUrlForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     onboardingWizard.url = new FormData(e.target).get('url');
@@ -1489,7 +1610,10 @@ function wireOnboardingWizard() {
      `history.back()` değil: geri tuşu kullanıcıyı bilinmeyen bir noktaya
      götürebilir (sihirbaza üç farklı yerden giriliyor), panel hedefi kesin. */
   document.querySelectorAll('[data-wizard-iptal]').forEach((btn) => {
-    btn.onclick = () => { navigate('/dashboard'); };
+    /* ⚠️ Kayıt SİLİNİYOR: kullanıcı sihirbazdan bilerek çıkıyor. Silmezsek
+       `route()` onu bir sonraki panel ziyaretinde sihirbaza geri koyar, yani
+       "Panele dön" düğmesi çalışmıyor görünürdü. */
+    btn.onclick = () => { sihirbazDurumunuSil(); navigate('/dashboard'); };
   });
 
   $('#wizardCompetitorNext')?.addEventListener('click', () => {
@@ -2685,15 +2809,62 @@ function mountCheckoutForm(html) {
       Liste tek yerde tutuluyor ki okuyan ile yazan ayrışmasın. */
 const FATURA_ALAN_ADLARI = ['contactName', 'identityNumber', 'gsmNumber', 'address', 'city', 'country', 'zipCode'];
 
+/* ─── BİÇİM SÖZLEŞMESİ: SUNUCUNUN İSTEDİĞİ NEYSE ALAN DA ONU İSTESİN ───
+   ⚠️⚠️ ÖLÇÜLEN ÇIKMAZ (08-14 denetimi): `gsmNumber` alanında hiç `pattern`
+      YOKTU. `formGecerliMi` yalnız `checkValidity()`ye bakıyor ve `type="tel"`
+      tarayıcıda BİÇİM doğrulaması getirmiyor; `required` sağlandığı için
+      Türkiye'de standart yazım olan `05551112233` istemciden geçiyordu. Sunucu
+      (`services/payments/billingProfile.js`) E.164 istediği için 400 dönüyor,
+      ödeme sayfasındaki "Tekrar dene" ise AYNI profili yeniden gönderdiğinden
+      matematiksel olarak asla başarılı olamıyordu. Aynı döngüyü tek kelimelik
+      ad ("Ahmet") "ad ve soyad gerekli" ile üretiyordu.
+      Asimetri de buradaydı: `identityNumber` alanı desenini taşıyordu, telefon
+      ile ad taşımıyordu.
+   ⚠️ Desenler `services/payments/billingProfile.js` ile BİREBİR: telefon
+      `^\+[1-9]\d{9,14}$`, ad ise en az iki parça (`split(' ').length < 2`).
+      Sunucu deseni değişirse burası da değişmeli; nöbetçi test ikisini
+      karşılaştırıyor (test/panel-olu-kontroller.test.js).
+   ⚠️ Adda baştaki/sondaki boşluğa izin var: iki taraf da trim ediyor, kullanıcı
+      sondaki boşluk yüzünden kırmızı satır görmesin. */
+const FATURA_TEL_DESENI = '\\+[1-9][0-9]{9,14}';
+const FATURA_AD_DESENI = '\\s*\\S+(\\s+\\S+)+\\s*';
+const FATURA_TEL_BASLIK = 'Ülke koduyla ve boşluksuz yaz: +905551112233. 0 ile başlayan numaraya otomatik +90 ekliyoruz.';
+const FATURA_AD_BASLIK = 'Ad ve soyadını birlikte yaz; fatura için ikisi de gerekli.';
+const FATURA_TEL_IPUCU = 'Biçim: +905551112233 · 0 ile yazarsan çeviririz';
+
+/**
+ * Telefonu Türkiye'de yazıldığı gibi kabul edip E.164'e çevirir.
+ *
+ * ⚠️⚠️ SADECE REDDETMEK YETMEZ, ÇEVİRİYORUZ. "Ülke kodu ekle" demek teknik
+ *    olarak doğru ama Türkiye'de kimse telefonunu öyle yazmıyor; ölçülen
+ *    davranış `0555 111 22 33`. Alan odaktan çıkınca değer dönüşüyor, yani
+ *    kullanıcı GÖNDERİLECEK hâli ekranda görüyor (sessiz dönüşüm yok) ve
+ *    alanın altında beklenen biçim yazıyor.
+ * ⚠️ BİLİNMEYEN BİÇİME DOKUNMUYORUZ: uydurma bir ülke kodu eklemek yanlış
+ *    numara üretir. O durumda `pattern` reddediyor ve kırmızı satır çıkıyor.
+ * ⚠️ Sunucu yalnız `[\s()-]` siliyor; nokta/eğik çizgiyi de burada temizliyoruz
+ *    ki alanda kalan değer ile gönderilen değer aynı olsun.
+ */
+function telefonNormalize(ham) {
+  let s = String(ham == null ? '' : ham).trim().replace(/[\s()./-]/g, '');
+  if (!s) return '';
+  if (s.startsWith('00')) s = '+' + s.slice(2);       // 00 90 … uluslararası önek
+  if (s.startsWith('+')) return s;
+  if (/^0[1-9][0-9]{9}$/.test(s)) return '+90' + s.slice(1);  // 0555… → +90555…
+  if (/^90[1-9][0-9]{9}$/.test(s)) return '+' + s;            // 90555… → +90555…
+  if (/^[1-9][0-9]{9}$/.test(s)) return '+90' + s;            // 5551112233 → +90…
+  return s;
+}
+
 function faturaAlanlari() {
   return `        <label class="text-xs text-gray-400">Ad soyad
-          <input name="contactName" required autocomplete="name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+          <input name="contactName" required pattern="${FATURA_AD_DESENI}" title="${FATURA_AD_BASLIK}" autocomplete="name" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
         </label>
         <label class="text-xs text-gray-400">TCKN / VKN
           <input name="identityNumber" required inputmode="numeric" pattern="[0-9]{10,11}" autocomplete="off" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
         </label>
         <label class="text-xs text-gray-400">Telefon
-          <input name="gsmNumber" required type="tel" placeholder="+905551112233" autocomplete="tel" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+          <input name="gsmNumber" required type="tel" pattern="${FATURA_TEL_DESENI}" title="${FATURA_TEL_BASLIK}" placeholder="+905551112233" autocomplete="tel" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
         </label>
         <label class="text-xs text-gray-400">Posta kodu
           <input name="zipCode" required autocomplete="postal-code" class="mt-2 w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
@@ -2741,22 +2912,28 @@ function faturaAlanlari() {
    ⚠️ Cayma onayı kutusu burada da VAR — hukuki dayanak, gerekçesi
       `faturaAlanlari()` içinde yazılı. Kaldırma. */
 function faturaAlanlariSihirbaz() {
-  const alan = (label, name, ek = '') =>
+  const alan = (label, name, ek = '', ipucu = '') =>
     `<div class="frow"><label class="fl">${esc(label)}</label>` +
-    `<input class="input" name="${esc(name)}" required ${ek}></div>`;
+    `<input class="input" name="${esc(name)}" required ${ek}>` +
+    (ipucu ? `<div class="hint">${esc(ipucu)}</div>` : '') + `</div>`;
   /* Hesap adımından gelen değerle dolu alan. Kilitli DEĞİL, yalnız dolu:
      fatura adı hesap adından farklı olabilir. Rozet nereden geldiğini söylüyor. */
-  const dolu = (label, name, value, ek = '') =>
+  const dolu = (label, name, value, ek = '', ipucu = '') =>
     `<div class="frow"><label class="fl">${esc(label)}` +
     (value ? ` <span class="fl-src">hesabından</span>` : '') +
-    `</label><input class="input" name="${esc(name)}" required value="${esc(value)}" ${ek}></div>`;
+    `</label><input class="input" name="${esc(name)}" required value="${esc(value)}" ${ek}>` +
+    (ipucu ? `<div class="hint">${esc(ipucu)}</div>` : '') + `</div>`;
   return `
     <div class="frow two">
-      <div>${dolu('Ad soyad', 'contactName', onboardingWizard.hesapAdi, 'autocomplete="name"')}</div>
+      <div>${dolu('Ad soyad', 'contactName', onboardingWizard.hesapAdi, `pattern="${FATURA_AD_DESENI}" title="${FATURA_AD_BASLIK}" autocomplete="name"`)}</div>
       <div>${alan('TCKN / VKN', 'identityNumber', 'inputmode="numeric" pattern="[0-9]{10,11}"')}</div>
     </div>
     <div class="frow two">
-      <div>${dolu('Telefon', 'gsmNumber', onboardingWizard.hesapTelefonu, 'type="tel" placeholder="+905551112233" autocomplete="tel"')}</div>
+      <!-- Hesap adiminda girilen telefon ham geliyor (kayit formunda bicim
+           zorunlulugu yok); E.164'e cevrilmeden basilirsa alan kendi deseniyle
+           celisir ve kullanici hic dokunmadigi bir alanda kirmizi satir gorur.
+           UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken kapanir. -->
+      <div>${dolu('Telefon', 'gsmNumber', telefonNormalize(onboardingWizard.hesapTelefonu), `type="tel" pattern="${FATURA_TEL_DESENI}" title="${FATURA_TEL_BASLIK}" placeholder="+905551112233" autocomplete="tel"`, FATURA_TEL_IPUCU)}</div>
       <div>${alan('Posta kodu', 'zipCode', 'autocomplete="postal-code"')}</div>
     </div>
     ${alan('Fatura adresi', 'address', 'autocomplete="street-address"')}
@@ -2785,16 +2962,17 @@ function faturaAlanlariSihirbaz() {
    ⚠️ Cayma onayı kutusu burada da VAR; hukuki dayanak, gerekçesi
       `faturaAlanlari()` içinde yazılı. Kaldırma. */
 function faturaAlanlariPanel() {
-  const alan = (label, name, ek = '') =>
+  const alan = (label, name, ek = '', ipucu = '') =>
     `<div class="set-field"><label for="fp-${esc(name)}">${esc(label)}</label>`
-    + `<input class="input" id="fp-${esc(name)}" name="${esc(name)}" required ${ek}></div>`;
+    + `<input class="input" id="fp-${esc(name)}" name="${esc(name)}" required ${ek}>`
+    + (ipucu ? `<div class="set-hint">${esc(ipucu)}</div>` : '') + `</div>`;
   return `
     <div class="set-row">
-      ${alan('Ad soyad', 'contactName', 'autocomplete="name"')}
+      ${alan('Ad soyad', 'contactName', `pattern="${FATURA_AD_DESENI}" title="${FATURA_AD_BASLIK}" autocomplete="name"`)}
       ${alan('TCKN / VKN', 'identityNumber', 'inputmode="numeric" pattern="[0-9]{10,11}" autocomplete="off"')}
     </div>
     <div class="set-row">
-      ${alan('Telefon', 'gsmNumber', 'type="tel" placeholder="+905551112233" autocomplete="tel"')}
+      ${alan('Telefon', 'gsmNumber', `type="tel" pattern="${FATURA_TEL_DESENI}" title="${FATURA_TEL_BASLIK}" placeholder="+905551112233" autocomplete="tel"`, FATURA_TEL_IPUCU)}
       ${alan('Posta kodu', 'zipCode', 'autocomplete="postal-code"')}
     </div>
     ${alan('Fatura adresi', 'address', 'autocomplete="street-address"')}
@@ -2868,6 +3046,101 @@ function odemeHatasiGoster(mesaj) {
       faturalandırma ekranı. İkisi de `#billingProfileForm` + aynı alan
       adlarını kullanıyor, o yüzden tek değişiklik yetiyor. */
 const ODEME_ISTEK_ANAHTARI = 'okami:odeme-istegi';
+/* `/odeme` 400 alınca buraya bir düzeltme notu bırakıp kullanıcıyı forma geri
+   yolluyor; gerekçe `faturaDuzeltmeNotu` tanımında. İki sayfa hiçbir modül
+   paylaşmadığı için anahtar adı `public/odeme.js` içinde de yazılı, elle senkron. */
+const ODEME_DUZELT_ANAHTARI = 'okami:odeme-duzelt';
+
+/**
+ * Fatura formunu son checkout denemesindeki değerlerle geri doldurur.
+ *
+ * ⚠️⚠️ ÖLÇÜLEN KUSUR (08-14 denetimi): `/odeme` 400 dönünce tek çıkış "Panele
+ *    dön"dü ve form hiçbir yerde saklanmadığı için kullanıcı YEDİ alanı baştan
+ *    dolduruyordu. Değerler zaten `ODEME_ISTEK_ANAHTARI` içinde duruyordu
+ *    (checkout isteği oradan gidiyor), yalnız geri yazılmıyordu.
+ * ⚠️ CAYMA ONAYI KUTUSU DOLDURULMUYOR, bilerek: açık rıza her denemede yeniden
+ *    alınmak zorunda (Mesafeli Sözleşmeler Yönetmeliği md.15/1-ğ). Kutu zaten
+ *    `FATURA_ALAN_ADLARI` içinde de yok, yani bu döngü ona hiç dokunmuyor.
+ * ⚠️ BOŞ DEĞER YAZMIYORUZ: sihirbaz sürümü ad/telefonu hesaptan prefill ediyor;
+ *    saklanan profildeki boş bir alan o değeri silmemeli.
+ * ⚠️ 45 dakikalık ömür `/odeme` ile aynı; süresi geçmiş kayda dokunmuyoruz.
+ */
+function faturaFormunuDoldur(form) {
+  if (!form) return;
+  let istek = null;
+  try {
+    const ham = sessionStorage.getItem(ODEME_ISTEK_ANAHTARI);
+    if (!ham) return;
+    istek = JSON.parse(ham);
+  } catch { return; }
+  const p = istek && istek.billingProfile;
+  if (!p) return;
+  if (typeof istek.t === 'number' && Date.now() - istek.t > 45 * 60 * 1000) return;
+  FATURA_ALAN_ADLARI.forEach((ad) => {
+    const el = form.elements ? form.elements[ad] : null;
+    const deger = String(p[ad] == null ? '' : p[ad]);
+    if (el && deger) el.value = deger;
+  });
+}
+
+/**
+ * `/odeme` 400 ile döndürdüyse sebebi formun üstüne yazar (tek kullanımlık).
+ *
+ * ⚠️⚠️ NEDEN GEREKLİ: 400 "verin hatalı" demek, yani AYNI veriyle tekrar
+ *    denemenin başarı ihtimali sıfır. Ödeme sayfası artık "Tekrar dene" yerine
+ *    "Bilgileri düzelt" gösterip buraya döndürüyor; kullanıcı hangi alanın
+ *    reddedildiğini görmezse geri dönmenin de faydası olmaz.
+ * ⚠️ ALAN EŞLEŞMESİ YUMUŞAK: sunucunun mesaj metnine bakıyor
+ *    (`services/payments/billingProfile.js`). Metin değişirse eşleşme düşer ve
+ *    yalnız genel not kalır; hiçbir şey kırılmaz, o yüzden metin sözleşmesi
+ *    kurmuyoruz.
+ */
+let _faturaDuzeltNotu = null;   // bellek kopyası (gerekçe aşağıda)
+let _faturaDuzeltOdakVerildi = false;
+
+function faturaDuzeltmeNotu(form) {
+  if (!form) return;
+  /* ⚠️⚠️ SESSIONSTORAGE'DAN BİR KEZ OKUNUP BELLEKTE TUTULUYOR. Sihirbazın ödeme
+     adımı durum yoklamasıyla yeniden çizilebiliyor (`renderOnboardingWizard`)
+     ve form her turda sıfırdan basılıyor; anahtarı okuyup silmekle yetinseydik
+     ilk yeniden çizim mesajı ekrandan silerdi. Anahtar yine tek kullanımlık,
+     mesaj ise sayfa ömrü boyunca yeniden basılabiliyor. */
+  if (!_faturaDuzeltNotu) {
+    try {
+      const ham = sessionStorage.getItem(ODEME_DUZELT_ANAHTARI);
+      if (!ham) return;
+      sessionStorage.removeItem(ODEME_DUZELT_ANAHTARI);
+      const v = JSON.parse(ham);
+      const mesaj = v && String(v.mesaj || '').trim();
+      if (!mesaj) return;
+      if (typeof v.t === 'number' && Date.now() - v.t > 45 * 60 * 1000) return;
+      _faturaDuzeltNotu = mesaj;
+    } catch { return; }
+  }
+  const mesaj = _faturaDuzeltNotu;
+  /* ⚠️ Önce temizle: `bindBilling` panelde AYNI markup üzerinde birden çok kez
+     koşuyor (tenant değişimi, 13 "Tekrar dene", taslak üretimi sonrası). Temizlik
+     olmadan not ve alan satırı her turda bir kez daha üst üste binerdi. */
+  alanHatasiTemizle(form);
+  const kutu = document.createElement('p');
+  kutu.className = 'fhata fatura-duzelt';
+  kutu.setAttribute('role', 'alert');
+  kutu.style.margin = '0 0 14px';
+  kutu.textContent = 'Ödeme başlatılamadı: ' + mesaj;
+  form.insertBefore(kutu, form.firstChild);
+  const eslesme = [
+    ['Telefon', 'gsmNumber'],
+    ['TCKN', 'identityNumber'],
+    ['ad ve soyad', 'contactName'],
+    ['adresi', 'address'],
+  ].find((c) => mesaj.includes(c[0]));
+  const hedef = eslesme && form.elements ? form.elements[eslesme[1]] : null;
+  if (!hedef) return;
+  alanHatasiGoster(hedef, mesaj);
+  /* ⚠️ ODAK YALNIZ İLK TURDA: yeniden çizim her seferinde odağı çalsaydı
+     kullanıcı başka bir alanı doldururken imleç telefona atlardı. */
+  if (!_faturaDuzeltOdakVerildi) { _faturaDuzeltOdakVerildi = true; hedef.focus(); }
+}
 
 async function startCheckout(packageId, btn) {
   const form = document.getElementById('billingProfileForm');
@@ -2885,6 +3158,13 @@ async function startCheckout(packageId, btn) {
     toast('Fatura bilgileri formu yüklenemedi. Sayfayı yenileyip tekrar dene.', 'error');
     return;
   }
+  /* ⚠️⚠️ DOĞRULAMADAN ÖNCE NORMALİZE ET. Blur dinleyicisi (sadeDogrulamaKur)
+     çoğu turda bunu zaten yapıyor ama tek yol o DEĞİL: kullanıcı alandan
+     çıkmadan Enter'a basabilir, otomatik doldurma alanı odaklamadan
+     yazabilir. Burada çevirmezsek `0555…` desene takılıp gereksiz bir kırmızı
+     satır üretir; oysa kabul edebileceğimiz bir girdi. */
+  const telAlan = form.elements ? form.elements.gsmNumber : null;
+  if (telAlan && telAlan.value) telAlan.value = telefonNormalize(telAlan.value);
   /* ⚠️ `reportValidity()` DEĞİL: o `noValidate`i dinlemiyor ve tarayıcı
      baloncuğunu geri getiriyor. Gerekçe `formGecerliMi` tanımında. */
   if (!formGecerliMi(form)) return;
@@ -7986,17 +8266,46 @@ async function loadKpis(tid, days){
     if (p && paths.length>=2){ paths[0].setAttribute('d', p.area); paths[1].setAttribute('d', p.line); const actBig=r.querySelector('#actBig'); if(actBig) actBig.textContent='%'+Math.round(pts[pts.length-1]); }
   }
 }
-// Topbar bildirim zili ← /api/dashboard/notifications (AnomalyLog). Sahte yok → boşsa "yok" + nokta gizli.
+/* Topbar bildirim zili ← /api/dashboard/notifications (AnomalyLog). Sahte yok →
+   boşsa "yok" + nokta gizli.
+   ⚠️⚠️ ROZET ARTIK `unread`E BAĞLI, LİSTE UZUNLUĞUNA DEĞİL (08-14, sunucu
+      sözleşmesi `d0985b1` ile değişti). Liste en fazla 12 kayıt döndürüyor;
+      sayaç ise gerçek toplam. Liste uzunluğuna bakmak, 12'den fazla okunmamış
+      uyarısı olan hesapta "hepsini gördün" demek oluyordu.
+   ⚠️ ESKİ SUNUCUYA DÜŞÜLEBİLİR: `unread` gelmezse liste uzunluğuna geri
+      dönülüyor, yani dağıtım sırası bu ekranı kırmıyor.
+   ⚠️ `hasMore` doluysa listenin altında kaç tanesinin gösterilmediği yazıyor;
+      sessizce kırpmak "toplam bu kadar" demenin başka bir yolu olurdu. */
 async function loadNotifications(){
   const dd = document.getElementById('notifDD'); if(!dd) return;
   let list = [];
-  try { const r = await api('/api/dashboard/notifications'); list = (r && r.notifications) || []; } catch {}
-  const dot = document.querySelector('#bellBtn .dot'); if(dot) dot.style.display = list.length ? '' : 'none';
+  let okunmamis = null;
+  let dahaVar = false;
+  try {
+    const r = await api('/api/dashboard/notifications');
+    list = (r && r.notifications) || [];
+    if (r && typeof r.unread === 'number') okunmamis = r.unread;
+    dahaVar = Boolean(r && r.hasMore);
+  } catch {}
+  const sayi = okunmamis === null ? list.length : okunmamis;
+  const dot = document.querySelector('#bellBtn .dot'); if(dot) dot.style.display = sayi > 0 ? '' : 'none';
+  /* Nokta 7px, içine rakam sığmıyor; sayı ekran okuyucuya ve ipucuna yazılıyor.
+     Görsel sayı istenirse rozetin boyutu da değişmeli, o ayrı bir tasarım işi. */
+  const bell = document.getElementById('bellBtn');
+  if (bell){
+    const etiket = sayi > 0 ? ('Bildirimler · ' + sayi + ' okunmamış') : 'Bildirimler · okunmamış yok';
+    bell.setAttribute('title', etiket);
+    bell.setAttribute('aria-label', etiket);
+  }
   const head = dd.querySelector('.dd-h');
   const rows = list.length
     ? list.map(function(n){ const c = n.tone==='neg'?'var(--neg)':n.tone==='warn'?'var(--warn)':n.tone==='pos'?'var(--pos)':'var(--accent)'; return '<div class="notif"><span class="nd" style="background:'+c+'"></span><div class="nx"><b>'+esc(n.title||'Uyarı')+'</b><span>'+esc([n.tenant, n.at?dateTR(n.at):''].filter(Boolean).join(' · '))+'</span></div></div>'; }).join('')
     : '<div class="notif"><div class="nx"><span style="color:var(--sub)">Yeni bildirim yok.</span></div></div>';
-  dd.innerHTML = (head?head.outerHTML:'') + rows;
+  const kalan = dahaVar && okunmamis !== null ? Math.max(0, okunmamis - list.length) : 0;
+  const dahaSatiri = kalan > 0
+    ? '<div class="notif"><div class="nx"><span style="color:var(--sub)">' + kalan + ' uyarı daha var; en yenileri listeleniyor.</span></div></div>'
+    : '';
+  dd.innerHTML = (head?head.outerHTML:'') + rows + dahaSatiri;
   // "Tümünü okundu işaretle" → POST /notifications/read (head outerHTML tekrar
   // basıldığı için listener her render'da yeniden bağlanır). Boşsa no-op.
   // ⚠️ Metin uçla aynı şeyi söylüyor: uç `AnomalyLog.readAt` yazıyor, `resolved`a
@@ -8004,7 +8313,7 @@ async function loadNotifications(){
   const mark = dd.querySelector('.dd-h span');
   if (mark) mark.onclick = async function(e){
     e.stopPropagation();
-    if (!list.length) return;
+    if (!sayi) return;   // ⚠️ liste boş ama sayaç doluysa da çalışsın
     try { await api('/api/dashboard/notifications/read', { method:'POST' }); toast('Bildirimler okundu işaretlendi.','ok'); await loadNotifications(); }
     catch(err){ toast(err.message,'error'); }
   };
@@ -8080,15 +8389,34 @@ function wireOverview(){
   const hb=document.getElementById('hambBtn'), drw=document.getElementById('drawer'), drwBd=document.getElementById('drawerBd');
   if(hb&&drw&&!hb.dataset.wired){ hb.dataset.wired='1'; hb.setAttribute('aria-expanded','false'); hb.setAttribute('aria-controls','drawer'); hb.addEventListener('click',function(e){ e.stopPropagation(); const open=!drw.classList.contains('open'); drw.classList.toggle('open',open); hb.setAttribute('aria-expanded', open?'true':'false'); if(drwBd) drwBd.style.display=open?'block':'none'; }); }
   if(drwBd&&drw&&!drwBd.dataset.wired){ drwBd.dataset.wired='1'; drwBd.addEventListener('click',function(){ drw.classList.remove('open'); if(hb) hb.setAttribute('aria-expanded','false'); drwBd.style.display='none'; }); }
-  // Escape: açık drawer/dropdown'ları kapat (klavye erişilebilirliği)
+  /* ─── ESCAPE: AÇIK ÇEKMECE/AÇILIR MENÜLERİ KAPAT ───
+     ⚠️⚠️ ODAĞI GERİ VER (08-14 denetim bulgusu). Kapatma ve odak tuzağının
+        olmaması zaten doğruydu, ama menü klavyeyle açıldığında odak MENÜNÜN
+        İÇİNE taşınıyor (`pmAcKapa(true)`); kap `display:none` olunca odaklı
+        bağlantı ekrandan kalkıyor ve odak `<body>`ye düşüyor. Klavye kullanıcısı
+        yerini kaybedip baştan Tab'lıyor. Odak açan düğmeye dönmek zorunda.
+     ⚠️ Odak YALNIZ kapanan kabın İÇİNDEYSE taşınıyor: kullanıcı menüyü açık
+        bırakıp sayfadaki başka bir alana yazıyor olabilir; Escape onun imlecini
+        çalmamalı.
+     ⚠️ Odak verilecek düğme gizliyse (mobil çekmece hamburger'i masaüstünde
+        `display:none`) `focus()` sessizce hiçbir şey yapmaz; o yüzden görünür
+        olan bir yedeğe düşmüyoruz, kapanan kabın kendi tetikleyicisi yeterli. */
   if (!document.body.dataset.okpEsc){ document.body.dataset.okpEsc='1'; document.addEventListener('keydown', function(e){
     if (e.key!=='Escape') return;
+    const odak = document.activeElement;
+    const icindeMi = function(kapId){ const k=document.getElementById(kapId); return Boolean(k && odak && k.contains(odak)); };
+    const geriVer = [];
+    if (icindeMi('drawer')) geriVer.push('hambBtn');
+    if (icindeMi('pmenu')) geriVer.push('profileBtn');
+    if (icindeMi('notifDD')) geriVer.push('bellBtn');
+    if (icindeMi('tenantDD')) geriVer.push('tenantBtn');
     const d=document.getElementById('drawer'); if(d) d.classList.remove('open');
     const db=document.getElementById('drawerBd'); if(db) db.style.display='none';
     const h=document.getElementById('hambBtn'); if(h) h.setAttribute('aria-expanded','false');
     ['pmenu','notifDD','tenantDD'].forEach(function(id){ const el=document.getElementById(id); if(el) el.classList.remove('open'); });
     const pb2=document.getElementById('profileBtn'); if(pb2) pb2.setAttribute('aria-expanded','false');
     const bl2=document.getElementById('bellBtn'); if(bl2) bl2.setAttribute('aria-expanded','false');
+    geriVer.forEach(function(id){ const b=document.getElementById(id); if(b && b.focus) b.focus(); });
   }); }
   /**
    * Ekran (ve istenirse ALT SEKME) değiştir.
@@ -10431,9 +10759,54 @@ function admDupHtml(groups){
 }
 function wireAdminActions(root, q){
   const screen = root.querySelector('.screen[data-screen="admin"]'); if (!screen) return;
+  /* ⚠️⚠️ PLAN DEĞİŞİMİ TAHSİLATI DURDURMUYOR, OPERATÖR BUNU BİLMELİ (08-14,
+     sunucu sözleşmesi `d0985b1`). Uç artık yanıtta `activeSubscription` ve
+     `subscriptionLookupFailed` döndürüyor; panel yanıtı hiç okumadan "Plan
+     güncellendi." basıyordu. Planı elle düşürmek yalnız ERİŞİMİ kapatıyor;
+     iyzico aboneliği canlı kalıyor ve müşteriden para çekilmeye devam ediyor
+     (yerelde CANCELED yazmak iyzico'yu durdurmuyor, bir sonraki webhook üstüne
+     ACTIVE yazar). Uyarı kalıcı olsun diye toast DEĞİL kart içine yazılıyor;
+     tahsilat uyarısı 4 saniyede kaybolmamalı.
+     ⚠️ `subscriptionLookupFailed` ayrı bir cümle: "abonelik yok" ile "abonelik
+        durumunu okuyamadık" aynı şey değil. */
   screen.querySelectorAll('[data-admin-plan-form]').forEach(function(form){
     form.onsubmit = async function(e){ e.preventDefault(); const plan = new FormData(form).get('plan'); const b = form.querySelector('button'); b.disabled = true;
-      try { await api('/api/admin/workspaces/'+form.dataset.workspaceId+'/plan', { method:'PATCH', body:{ plan } }); toast('Plan güncellendi.','ok'); loadAdminOverview(root, q); }
+      /* ⚠️ UYARI EKRANIN KÖKÜNE BASILIYOR, formun yanına DEĞİL: hemen ardından
+         çağrılan `loadAdminOverview` `#admWs` gövdesini komple yeniden yazıyor
+         ve form da onun içinde, yani formun yanındaki uyarı bir saniye sonra
+         silinirdi. Ekran kökü o yenilemede yerinde kalıyor. */
+      const uyar = function(metin, ton){
+        const kok = screen;
+        const eski = kok.querySelector('#admPlanUyari');
+        if (eski) eski.remove();
+        const p = document.createElement('div');
+        p.id = 'admPlanUyari';
+        p.className = 'note2';
+        p.setAttribute('role', 'alert');
+        p.style.cssText = 'margin:0 0 14px;border:1px solid currentColor;border-radius:12px;padding:12px 14px;color:'+(ton === 'neg' ? 'var(--neg)' : 'var(--warn)');
+        p.textContent = metin + ' ';
+        const kapat = document.createElement('button');
+        kapat.type = 'button';
+        kapat.textContent = 'Kapat';
+        kapat.style.cssText = 'background:none;border:0;padding:0 0 0 6px;color:inherit;font:inherit;text-decoration:underline;cursor:pointer';
+        kapat.onclick = function(){ p.remove(); };
+        p.appendChild(kapat);
+        kok.insertBefore(p, kok.firstChild);
+      };
+      try {
+        const r = await api('/api/admin/workspaces/'+form.dataset.workspaceId+'/plan', { method:'PATCH', body:{ plan } });
+        toast('Plan güncellendi.','ok');
+        const ab = r && r.activeSubscription;
+        if (ab){
+          uyar('Plan değişti ama iyzico aboneliği hâlâ canlı, tahsilat sürüyor'
+            + (ab.status ? ' (durum: '+ab.status+')' : '')
+            + (ab.subscriptionReferenceCode ? ' · ref: '+ab.subscriptionReferenceCode : '')
+            + '. Aboneliği iyzico tarafında da iptal etmen gerekiyor.', 'neg');
+        } else if (r && r.subscriptionLookupFailed){
+          uyar('Plan değişti; abonelik durumu okunamadı, tahsilat sürüyor olabilir. iyzico tarafını elle kontrol et.', 'warn');
+        }
+        loadAdminOverview(root, q);
+      }
       catch(err){ toast(err.message,'error'); b.disabled = false; } };
   });
   screen.querySelectorAll('[data-admin-brand-form]').forEach(function(form){
@@ -10887,10 +11260,18 @@ async function bindBilling(root, status, statusHatasi){
          402'yi görmeden önce kalan hakkını burada görebilmeli. */
       const taslakVar = u.contentDrafts && Number(u.contentDrafts.limit) > 0;
       const sikligi = _panelYetki && _panelYetki.limits && _panelYetki.limits.taramaSikligi;
+      /* ⚠️⚠️ BİRİM SUNUCUDAN OKUNUYOR, KODA SABİTLENMİYOR (08-14, sunucu
+         sözleşmesi `d0985b1`). Burada sabit 'taslak' yazıyordu ve YANLIŞTI:
+         kota istek başına sayıyor, bir istek `draftsPerRun` kadar taslak
+         üretiyor. Yani "10 / 30 taslak" gerçekte 30 ÜRETİM (en fazla 90 taslak)
+         demek. Alan gelmeyen eski sunucuda 'taslak'a düşülüyor. */
+      const taslakBirim = (u.contentDrafts && u.contentDrafts.unitLabel) || 'taslak';
+      const taslakBasina = Number(u.contentDrafts && u.contentDrafts.draftsPerRun) || 0;
       usageEl.innerHTML = satir('Site', u.sites || {}, 'site')
         + satir('Manuel tarama (' + per + ')', u.manualScans || {}, 'tarama')
         + (taslakVar
-          ? satir('İçerik taslağı (ay)', u.contentDrafts, 'taslak')
+          ? satir('İçerik taslağı (ay)', u.contentDrafts, taslakBirim)
+            + (taslakBasina > 1 ? '<div class="note2" style="margin:-6px 0 14px">Her üretim en fazla ' + taslakBasina + ' taslak çıkarır.</div>' : '')
           : '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px"><span style="color:var(--sub)">İçerik taslağı</span><b>bu pakette kapalı</b></div>')
         + (sikligi ? '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px"><span style="color:var(--sub)">Otomatik tarama</span><b>' + esc(String(sikligi).toLocaleLowerCase('tr')) + '</b></div>' : '')
         + '<div class="note2" style="margin-top:0">Rezerve edilenler başlamış ama bitmemiş işlerdir; iş düşerse hak geri verilir.</div>';
@@ -11020,6 +11401,12 @@ async function bindBilling(root, status, statusHatasi){
     };
   });
   updateSummary();
+  /* Fatura formu: son denemedeki değerler geri, `/odeme` bir düzeltme notu
+     bıraktıysa o da forma (gerekçe `faturaFormunuDoldur` / `faturaDuzeltmeNotu`).
+     ⚠️ Sıra önemli: önce doldur, sonra notu bas; not hatalı alanı işaretliyor ve
+        doldurma `aria-invalid` işaretini görmezden geliyor. */
+  const faturaFormu = screen.querySelector('#billingProfileForm');
+  if (faturaFormu) { faturaFormunuDoldur(faturaFormu); faturaDuzeltmeNotu(faturaFormu); }
   const confirmBtn = screen.querySelector('.summary .btn-ink');
   const not = screen.querySelector('.summary .qs-note');
   /* ⚠️⚠️ `dataset.wired` KAPISI KALDIRILDI (08-14, bayat kapanış hatası).
@@ -11107,26 +11494,85 @@ async function generateDrafts(tid){
     const kota = err.status === 402 && err.details && err.details.usage && err.details.usage.contentDrafts;
     if (kota){
       const kullanilan = (Number(kota.used)||0) + (Number(kota.reserved)||0);
-      toast('Bu dönemin taslak kotası doldu ('+kullanilan+' / '+(Number(kota.limit)||0)+'). Kota her ay yenilenir.','error');
+      /* ⚠️ Birim yanıttan: sayaç ÜRETİM sayıyor, taslak değil (gerekçe
+         `bindBilling` kullanım satırında). Eski sunucuda alan yoksa 'taslak'. */
+      const birim = kota.unitLabel || 'taslak';
+      toast('Bu dönemin '+birim+' kotası doldu ('+kullanilan+' / '+(Number(kota.limit)||0)+'). Kota her ay yenilenir.','error');
       return;
     }
     toast(err.message,'error');
   }
 }
-// Teknik SEO taramasını şimdi çalıştır (ADMIN) → /technical-crawl/run.
+/* Teknik SEO taramasını şimdi çalıştır → /technical-crawl/run.
+   ⚠️⚠️ BAŞARISIZ TARAMAYA "TAMAMLANDI" DENİYORDU (08-14 denetim bulgusu). Site
+      kapalı / DNS çözülmüyor / TLS bozuk / zaman aşımı olduğunda
+      `services/seo/technicalCrawl.js` hatayı yutup `{skipped:true,
+      reason:'error'}` döndürüyor ve controller 200 basıyor. Bu satır yanıtın
+      GÖVDESİNE hiç bakmadan yeşil toast atıp `bindSeo`yu yeniden çiziyordu:
+      kullanıcı "tamamlandı" görüp DEĞİŞMEMİŞ (bayat) veriye bakıyordu. Uç aynı
+      turda ADMIN'den CLIENT'e açıldığı için bu yanlış "başarılı" ilk kez
+      müşteri ekranındaydı; ürünün ana iddiası dürüst ölçüm.
+   ⚠️⚠️ İKİ YANIT ŞEKLİ DE KARŞILANIYOR ve bu 08-14'te İŞE YARADI: sunucu aynı
+      gün düzeltildi (`d0985b1`), artık 200 dönmüyor. Yeni sözleşme:
+        201 = başarılı (`skipped:false`, `reason:null`, `checkId`)
+        409 `TECHNICAL_CRAWL_NO_URL` · 404 tenant yok · 502
+        `TECHNICAL_CRAWL_FAILED` · 429 `CRAWL_COOLDOWN` (artık BAŞARISIZ
+        denemeden sonra da kuruluyor)
+      Gövdedeki `skipped` kontrolü yine de duruyor: dağıtım sırası garanti değil
+      ve eski sunucuya düşen bir istemci yine yalan söylememeli.
+   ⚠️ BAŞARISIZLIKTA `bindSeo` ÇAĞRILMIYOR: çizilecek yeni bir şey yok ve
+      yeniden çizim "bir şey güncellendi" izlenimi veriyor. Sebep, 4 saniyede
+      kaybolan toast'ın yanında kalıcı olarak teknik kartın alt satırına
+      (`#seoTechMeta`) yazılıyor. */
 async function runCrawl(tid){
   toast('Teknik tarama başlatıldı…','info');
-  /* ⚠️ `bindSeo` AWAIT EDİLMİYOR ve artık reddedebiliyor (eşik 5/5 → 1): kendi
-     `.catch`i olmadan bu satır try/catch'in dışında bir "unhandled rejection"
-     bırakırdı. Ekran zaten bölüm bazında "alınamadı" yazıyor. */
-  try { await api('/api/v1/insights/'+encodeURIComponent(tid)+'/technical-crawl/run',{method:'POST'}); toast('Teknik tarama tamamlandı.','ok'); bindSeo(view(), tid).catch(function(err){ console.error('[panel] SEO yeniden yükleme hatası', err); }); }
+  const teknikNotu = function(metin){ const el = document.getElementById('seoTechMeta'); if (el) el.textContent = metin; };
+  const SEBEPLER = {
+    no_tenant: 'Site kaydı bulunamadı.',
+    // Yeni sunucuda bu iki hâl gövdede değil DURUM KODUNDA geliyor (409/502);
+    // eşleme eski yanıt şekli için duruyor, ikisi de aynı cümleyi kullansın.
+    no_url: 'Bu sitenin adresi tanımlı değil.',
+    error: 'Siteye ulaşılamadı (bağlantı, DNS, sertifika ya da zaman aşımı).',
+  };
+  try {
+    const r = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/technical-crawl/run',{method:'POST'});
+    /* ⚠️ `!r` de başarısızlık sayılıyor: gövdesiz bir 200'de taramanın koştuğunu
+       DOĞRULAYAMIYORUZ, doğrulayamadığımız şeyi tamamlandı diye ilan etmiyoruz. */
+    if (!r || r.skipped === true || r.error === true){
+      const sebep = (r && SEBEPLER[r.reason]) || (r ? 'Tarama tamamlanamadı.' : 'Sunucu tarama sonucunu döndürmedi.');
+      // `error` bugün hata METNİ (string), yarın bayrak (boolean) olabilir; ikisi de okunuyor.
+      const ayrinti = (r && typeof r.error === 'string' && r.error) || (r && r.message) || '';
+      toast('Teknik tarama tamamlanamadı: '+sebep+(ayrinti ? ' ('+ayrinti+')' : ''),'error');
+      teknikNotu('Son deneme başarısız: '+sebep+(ayrinti ? ' · '+ayrinti : ''));
+      return;
+    }
+    const sayfa = Number(r.pagesCrawled);
+    const kirik = Array.isArray(r.brokenLinks) ? r.brokenLinks.length : null;
+    const ozet = Number.isFinite(sayfa)
+      ? ' '+sayfa+' sayfa tarandı'+(kirik === null ? '.' : ', '+kirik+' kırık link.')
+      : '';
+    toast('Teknik tarama tamamlandı.'+ozet,'ok');
+    /* ⚠️ `bindSeo` AWAIT EDİLMİYOR ve artık reddedebiliyor (eşik 5/5 → 1): kendi
+       `.catch`i olmadan bu satır try/catch'in dışında bir "unhandled rejection"
+       bırakırdı. Ekran zaten bölüm bazında "alınamadı" yazıyor. */
+    bindSeo(view(), tid).catch(function(err){ console.error('[panel] SEO yeniden yükleme hatası', err); });
+  }
   catch(err){
     /* ⚠️ 08-14: uç CLIENT'e açıldı ama tenant başına 10 dakikalık bekleme var
        (429 `CRAWL_COOLDOWN`). Sunucu kalan dakikayı `details.retryAfterMinutes`
        ile veriyor; mesajda zaten yazıyor, yine de sayıyı ayrıca gösteriyoruz ki
        kullanıcı "ne zaman" sorusunun cevabını kaçırmasın. */
     const dk = err.code === 'CRAWL_COOLDOWN' && err.details && err.details.retryAfterMinutes;
-    toast(dk ? ('Teknik tarama az önce çalıştı; '+dk+' dakika sonra tekrar deneyebilirsin.') : (err.message||'Tarama başarısız.'), dk ? 'info' : 'error');
+    /* Sunucunun kendi cümlesi zaten Türkçe ve yeterli; kod eşlemesi yalnız
+       kullanıcının NE YAPACAĞINI söylemek için (adres yoksa çözüm tarama değil,
+       site adresini girmek). */
+    const yonlendirme = err.code === 'TECHNICAL_CRAWL_NO_URL'
+      ? ' Site adresini Kurulum ekranından ekleyip tekrar dene.'
+      : (err.code === 'TECHNICAL_CRAWL_FAILED' ? ' Site kapalı, DNS/sertifika bozuk ya da zaman aşımına uğramış olabilir.' : '');
+    toast(dk ? ('Teknik tarama az önce çalıştı; '+dk+' dakika sonra tekrar deneyebilirsin.') : ((err.message||'Tarama başarısız.')+yonlendirme), dk ? 'info' : 'error');
+    /* Bekleme (429) bir ARIZA değil, kartın altına "başarısız" yazmak yanlış
+       olurdu; diğer hatalarda sebep toast'tan sonra da ekranda kalıyor. */
+    if (!dk) teknikNotu('Son deneme başarısız: '+(err.message||'Tarama başarısız.'));
   }
 }
 // AI atıf taramasını yeniden çalıştır → POST /tenants/:id/scan (kota-korumalı, async).
@@ -11281,6 +11727,24 @@ function route() {
     renderSignupOnboarding({ paket: bekleyenOdeme, odemeBekliyor: true });
     return;
   }
+  /* ⚠️⚠️ YARIM KALAN SİHİRBAZI BIRAKTIĞI ADIMDA AÇ (08-14 kullanıcı bildirimi:
+     "onboarding ekranında refresh atınca panele atıyordu"). Gerekçenin tamamı
+     `sihirbazDurumunuYaz` başında.
+     ⚠️ YALNIZ SİHİRBAZIN GERÇEKTEN YAŞADIĞI YOLLARDA: `/register` (kayıt akışı,
+        kaydolduktan sonra adres orada kalıyor) ve panelin kendi adresi ("Yeni
+        site" akışı panelin üstünde çiziliyor). Derin bağlantılarda (`/billing`,
+        `/profil`, `/admin`, `/queries`, `/tenant/:id`) geri YÜKLEMİYORUZ: oraya
+        bilerek giden kullanıcıyı sihirbaza kilitlemek olurdu. Kayıt silinmiyor,
+        yalnız o turda yok sayılıyor; `/dashboard`a dönünce sihirbaz geri geliyor.
+     ⚠️ Kayıt üç yerde siliniyor: kurulum tamamlanınca, "Panele dön" ile bilerek
+        çıkılınca ve `store.clear()` (çıkış / 401). Biri kalkarsa kullanıcı
+        panele giremez hâle gelir. */
+  const sihirbazYolu = path === '/register' || path === '/dashboard' || path === '/';
+  const yarimSihirbaz = sihirbazYolu ? sihirbazDurumunuOku() : null;
+  if (yarimSihirbaz) {
+    kayitliSihirbaziAc(yarimSihirbaz);
+    return;
+  }
   // PANEL YENİDEN TASARIM: yeni prototip overview = VARSAYILAN panel ekranı (/, /dashboard, vb.).
   // deep-link: panel URL'leri yeni overview-içi ekranlara açılır.
   // /admin → yeni tasarım admin ekranı (wireOverview ADMIN ise #screens'e ekler).
@@ -11379,7 +11843,11 @@ function alanHataMetni(el) {
   if (v.typeMismatch && el.type === 'email') return 'Geçerli bir e-posta adresi yazın.';
   if (v.typeMismatch && el.type === 'url') return 'Adres https:// ile başlamalı.';
   if (v.tooShort) return `En az ${el.minLength} karakter olmalı.`;
-  if (v.patternMismatch) return 'Bu alanın biçimi uygun değil.';
+  /* ⚠️ `title` VARSA O KAZANIR (08-14): "Bu alanın biçimi uygun değil." cümlesi
+     hangi biçimin beklendiğini söylemiyor ve fatura formunda tam bu yüzden
+     çıkmaza dönüyordu (telefon/ad desenleri eklendi, kullanıcı neyi
+     düzelteceğini göremiyordu). Alanlar beklenen biçimi `title` ile taşıyor. */
+  if (v.patternMismatch) return String(el.title || '').trim() || 'Bu alanın biçimi uygun değil.';
   // Son çare: tarayıcının kendi metni (balon değil, sadece metin).
   return el.validationMessage || 'Bu alan geçersiz.';
 }
@@ -11452,6 +11920,23 @@ function sadeDogrulamaKur() {
     e.stopPropagation();
     hatalilar.forEach((el) => alanHatasiGoster(el, alanHataMetni(el)));
     hatalilar[0].focus();
+  }, true);
+
+  /* ─── TELEFONU ODAKTAN ÇIKARKEN E.164'E ÇEVİR ───
+     ⚠️⚠️ Gerekçe `telefonNormalize` tanımında: Türkiye'de yazılan `05551112233`
+        sunucunun `^\+[1-9]\d{9,14}$` desenine takılıyor ve 08-14'e kadar bu
+        istemciden geçip 400'e, oradan da kırılmaz bir "Tekrar dene" döngüsüne
+        dönüşüyordu. Dönüşüm GÖRÜNÜR olsun diye alanın kendi değerine yazılıyor.
+     ⚠️ `blur` KABARMAZ, yakalama evresi ŞART (`true`); `focusout` yerine blur
+        seçildi ki dinleyici yalnız alanın kendisinde koşsun.
+     ⚠️ TEK DİNLEYİCİ, BELGE ÜZERİNDE: fatura formu iki yüzeyde (panel +
+        sihirbaz) ve her yeniden çizimde sıfırdan basılıyor; alana tek tek
+        bağlamak hem birikirdi hem yeni yüzeyde unutulurdu. */
+  document.addEventListener('blur', (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || el.name !== 'gsmNumber') return;
+    const yeni = telefonNormalize(el.value);
+    if (yeni !== el.value) el.value = yeni;
   }, true);
 
   // Kullanıcı düzeltmeye başlayınca o alanın satırı hemen gitsin.

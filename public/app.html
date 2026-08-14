@@ -1787,6 +1787,15 @@
      .note2, boş-durum kutuları, 54 satır-içi kullanım). Hepsi --sub'a taşındı
      (4,83 açık / 7,12 koyu). --faint yalnız placeholder, ikon rengi, kbd rozeti
      ve rozet noktası gibi BİLGİ TAŞIMAYAN yerlerde kaldı.
+     ⚠️⚠️ İKİNCİ TUR (08-14 denetimi): o tarama CSS KURALLARINI kaçırmıştı, yalnız
+        satır-içi kullanımları kapsıyordu. Geriye AA altında SEKİZ kural kalmıştı
+        ve içlerinde gerçek kontroller vardı: .stateseg button (durum değiştiren
+        düğme), .xbtn (kapatma), .search kbd, .kcat / .kitem .kk (komut paleti),
+        details.faq .fqx (aç/kapa göstergesi), .pay .cardmeta, .pagefoot.
+        Ölçüm: #9aa1ad → --card 2,60 · --page 2,26 · --inset 2,41.
+        Hepsi --sub-strong (6,11 / 5,31 / 5,66) ya da ikon olanlar --sub (4,83).
+        --faint'te KALANLAR bilerek kaldı: ::placeholder (iki yer), .badge.no .pt
+        (rozet noktası), .kfield svg (arama ikonu, yanında yazı var).
      ⚠️ --sub'un da iki zayıf zemini var ve ölçüldü: --page (#edeff4) üzerinde
         4,20 ve --inset (#f5f6f9) üzerinde 4,47, ikisi de eşiğin ALTINDA. O iki
         zemin için --sub-strong var (#5c6270 → 5,31 / 5,66); koyu temada aynı
@@ -1870,7 +1879,7 @@
   .okp .search:focus-within{ background:var(--card); border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
   .okp .search input{ background:transparent; border:0; outline:0; color:var(--ink); font:inherit; font-size:13px; width:100%; }
   .okp .search input::placeholder{ color:var(--faint); }
-  .okp .search kbd{ font:inherit; font-size:11px; color:var(--faint); border:1px solid var(--rule); border-radius:6px; padding:1px 6px; }
+  .okp .search kbd{ font:inherit; font-size:11px; color:var(--sub-strong); border:1px solid var(--rule); border-radius:6px; padding:1px 6px; }
   .okp .iconbtn{ position:relative; width:38px; height:38px; border-radius:11px; border:1px solid var(--rule); background:var(--card);
     color:var(--sub); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:.15s; }
   .okp .iconbtn:hover{ background:var(--inset); color:var(--ink); }
@@ -1942,7 +1951,13 @@
   .okp .card{ background:var(--card); border:1px solid var(--hair); border-radius:var(--r-card); box-shadow:var(--shadow); padding:20px; }
   .okp .card-h{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
   .okp .card-h .t{ font-size:15px; font-weight:650; letter-spacing:-.01em; }
-  .okp .card-h .s{ font-size:12px; color:var(--sub); margin-top:2px; }
+  /* ⚠️ `overflow-wrap:anywhere`: kart alt başlıkları artık SUNUCU METNİ de
+     taşıyabiliyor (ör. teknik taramanın hata sebebi, içinde alan adı geçebilir).
+     `.card-h` bir flex kabı ve öğeleri varsayılan `min-width:auto` ile
+     büzülmüyor; boşluksuz uzun bir dize 390px'te yatay taşma yapardı.
+     `break-word` DEĞİL `anywhere`: yalnız ikincisi min-content genişliğini de
+     düşürüyor, yani flex kabı gerçekten daralabiliyor. */
+  .okp .card-h .s{ font-size:12px; color:var(--sub); margin-top:2px; overflow-wrap:anywhere; }
   .okp .seeall{ font-size:12.5px; font-weight:600; color:var(--accent); cursor:pointer; }
   .okp .seeall:hover{ text-decoration:underline; }
 
@@ -1981,7 +1996,7 @@
   .okp .nudge .na{ margin-left:auto; display:flex; align-items:center; gap:8px; }
   .okp .lnkbtn{ font:inherit; font-size:12.5px; font-weight:600; color:var(--sub); background:transparent; border:0; padding:6px 10px; border-radius:8px; cursor:pointer; }
   .okp .lnkbtn:hover{ background:var(--inset); color:var(--ink); }
-  .okp .xbtn{ width:30px; height:30px; border-radius:8px; border:0; background:transparent; color:var(--faint); cursor:pointer; }
+  .okp .xbtn{ width:30px; height:30px; border-radius:8px; border:0; background:transparent; color:var(--sub); cursor:pointer; }
   .okp .xbtn:hover{ background:var(--inset); color:var(--ink); }
 
   /* Alan grafiği */
@@ -2059,10 +2074,10 @@
   .okp .kfield{ display:flex; align-items:center; gap:10px; padding:15px 18px; border-bottom:1px solid var(--hair); }
   .okp .kfield svg{ color:var(--faint); flex-shrink:0; } .okp .kfield input{ flex:1; min-width:0; border:0; outline:0; background:transparent; color:var(--ink); font:inherit; font-size:15px; }
   .okp .klist{ max-height:340px; overflow:auto; padding:8px; }
-  .okp .kcat{ font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); padding:8px 10px 4px; }
+  .okp .kcat{ font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--sub-strong); padding:8px 10px 4px; }
   .okp .kitem{ display:flex; align-items:center; gap:11px; padding:10px 11px; border-radius:10px; cursor:pointer; font-size:13.5px; }
   .okp .kitem .ki{ width:28px; height:28px; border-radius:8px; background:var(--inset); color:var(--accent); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
-  .okp .kitem .kk{ margin-left:auto; font-size:11px; color:var(--faint); border:1px solid var(--hair); border-radius:6px; padding:1px 6px; }
+  .okp .kitem .kk{ margin-left:auto; font-size:11px; color:var(--sub-strong); border:1px solid var(--hair); border-radius:6px; padding:1px 6px; }
   .okp .kitem:hover{ background:var(--accent-soft); }
   .okp .kitem.hide{ display:none; }
 
@@ -2144,8 +2159,11 @@
   .okp #emptyView .empty{ margin:0; }
 
   /* State toggle (footer) */
+  /* ⚠️ 08-14 ölçümü: seçili OLMAYAN düğme --faint taşıyordu, yani beyaz kart
+     üstünde 2,60 / sayfa zemininde 2,26 (AA eşiği 4,5). Bu bir SÜS değil,
+     durumu değiştiren bir kontrol; --sub-strong ile 6,11 / 5,31 oluyor. */
   .okp .stateseg{ display:inline-flex; align-items:center; }
-  .okp .stateseg button{ font:inherit; font-size:11.5px; font-weight:600; color:var(--faint); background:transparent; border:1px solid var(--hair); border-radius:var(--r-pill); padding:3px 10px; margin-left:5px; cursor:pointer; }
+  .okp .stateseg button{ font:inherit; font-size:11.5px; font-weight:600; color:var(--sub-strong); background:transparent; border:1px solid var(--hair); border-radius:var(--r-pill); padding:3px 10px; margin-left:5px; cursor:pointer; }
   .okp .stateseg button.on{ color:var(--card); background:var(--ink-btn); border-color:transparent; }
 
   /* Hamburger + mobil drawer */
@@ -2213,7 +2231,7 @@
   .okp .aiflow{ display:grid; grid-template-columns:1fr auto 1fr; gap:22px; align-items:start; }
   @media(max-width:816px){ .okp .aiflow{ grid-template-columns:1fr; } .okp .aiarrow{ display:none; } }
   .okp .aiflow .colh{ font-size:11.5px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--sub); margin-bottom:16px; }
-  .okp .aiarrow{ align-self:center; color:var(--faint); padding-top:18px; }
+  .okp .aiarrow{ align-self:center; color:var(--sub); padding-top:18px; }
   .okp .airow{ display:grid; grid-template-columns:1fr 58px 26px; align-items:center; gap:10px; margin-bottom:13px; }
   .okp .airow:last-child{ margin-bottom:0; }
   .okp .airow .an{ display:flex; align-items:center; gap:8px; font-size:13px; min-width:0; }
@@ -2333,7 +2351,7 @@
   .okp .pay.sel{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
   .okp .pay .pradio{ width:18px; height:18px; border-radius:50%; border:2px solid var(--rule); flex-shrink:0; position:relative; }
   .okp .pay.sel .pradio{ border-color:var(--accent); } .okp .pay.sel .pradio::after{ content:""; position:absolute; inset:3px; border-radius:50%; background:var(--accent); }
-  .okp .pay .cardno{ font-size:13px; font-weight:600; } .okp .pay .cardmeta{ font-size:11px; color:var(--faint); }
+  .okp .pay .cardno{ font-size:13px; font-weight:600; } .okp .pay .cardmeta{ font-size:11px; color:var(--sub-strong); }
   .okp .disc{ display:flex; gap:8px; margin-top:14px; }
   .okp .summary .srow{ display:flex; justify-content:space-between; font-size:13px; padding:7px 0; color:var(--sub); }
   .okp .summary .srow b{ color:var(--ink); font-weight:600; }
@@ -2379,6 +2397,9 @@
   /* Profil & Ayarlar */
   .okp .set-field{ margin-bottom:16px; }
   .okp .set-field label{ display:block; font-size:12.5px; font-weight:600; margin-bottom:6px; }
+  /* Alan altı biçim ipucu (bugün yalnız fatura telefonunda). Renk --sub:
+     beyaz kart üstünde 4,83 (--faint 2,60 ile AA altında kalırdı). */
+  .okp .set-hint{ margin:6px 0 0; font-size:11.5px; line-height:1.4; color:var(--sub); }
   .okp .set-row{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   @media(max-width:672px){ .okp .set-row{ grid-template-columns:1fr; } }
   .okp .switch-row{ display:flex; align-items:center; justify-content:space-between; gap:14px; padding:13px 0; border-bottom:1px solid var(--hair); }
@@ -2415,7 +2436,7 @@
   .okp details.faq:last-child{ border-bottom:0; }
   .okp details.faq summary{ list-style:none; cursor:pointer; padding:14px 0; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .okp details.faq summary::-webkit-details-marker{ display:none; }
-  .okp details.faq summary .fqx{ color:var(--faint); font-size:18px; font-weight:400; transition:.2s; flex-shrink:0; }
+  .okp details.faq summary .fqx{ color:var(--sub-strong); font-size:18px; font-weight:400; transition:.2s; flex-shrink:0; }
   .okp details.faq[open] summary .fqx{ transform:rotate(45deg); color:var(--accent); }
   .okp details.faq .fqa{ font-size:13px; color:var(--sub); line-height:1.65; padding:0 0 14px; }
   .okp .ghd{ font-size:13px; font-weight:700; letter-spacing:.02em; color:var(--ink); margin:18px 0 7px; }
@@ -2566,7 +2587,7 @@
   .okp .fbthanks p{ margin:0; color:var(--sub); font-size:13.5px; line-height:1.6; }
 
   /* Footer + tema */
-  .okp .pagefoot{ max-width:var(--maxw); margin:30px auto 0; padding:18px 26px 0; border-top:1px solid var(--hair); color:var(--faint); font-size:12px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .okp .pagefoot{ max-width:var(--maxw); margin:30px auto 0; padding:18px 26px 0; border-top:1px solid var(--hair); color:var(--sub-strong); font-size:12px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   .okp .themebtn{ position:fixed; right:18px; bottom:18px; z-index:80; width:42px; height:42px; border-radius:50%; border:1px solid var(--rule); background:var(--card); color:var(--ink); box-shadow:var(--shadow); cursor:pointer; }
 
   @media (max-width:1176px){
