@@ -7,7 +7,7 @@ import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { completeMetrics, latestCompleteMetric, comparableScoreSeries, detectQuerySetDrift } from '../services/citation/measurement.js';
 import { computeDeployNudge } from '../services/boost/deployStatus.js';
-import { getPlanLimits, planAllowsInjector } from '../config/plans.js';
+import { getTenantPlanAccess } from '../services/billing/planLimits.js';
 
 /** GET /api/dashboard/overview — genel bakış. */
 export async function overview(req, res) {
@@ -41,7 +41,7 @@ export async function tenantDashboard(req, res) {
     throw new AppError('Tenant bulunamadı.', 404);
   }
 
-  const [metrics, assets, latestReport, openAnomalies, workspace] = await Promise.all([
+  const [metrics, assets, latestReport, openAnomalies, planAccess] = await Promise.all([
     prisma.citationMetric.findMany({
       where: { tenantId: id },
       orderBy: { scannedAt: 'desc' },
@@ -57,11 +57,11 @@ export async function tenantDashboard(req, res) {
       orderBy: { createdAt: 'desc' },
       take: 10,
     }),
-    tenant.workspaceId
-      ? prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
-      : null,
+    // Etkin plan erişimi = kademe + satın alınan paketin övergüsü (workspace'siz
+    // tenant = admin/pilot → adminOwned). Kademeye bakan eski sürüm "SEO
+    // Danışmanlığı" müşterisine injector kurulumunu açıyordu.
+    getTenantPlanAccess(tenant),
   ]);
-  const plan = workspace?.plan || 'FREE';
 
   const validMetrics = completeMetrics(metrics);
   const latest = latestCompleteMetric(validMetrics);
@@ -79,12 +79,13 @@ export async function tenantDashboard(req, res) {
     latestReport,
     openAnomalies,
     planAccess: {
-      plan,
-      limits: getPlanLimits(plan),
-      // Injector tenant'ın workspace planıyla kapılanır (edge runtime rol göremez).
-      // Workspace'siz tenant = admin/pilot → izinli (assertTenantInjectorAccess ile
-      // AYNI kural); aksi halde plan kapısı. Dashboard ile edge tutarlı.
-      injectorAllowed: !tenant.workspaceId || planAllowsInjector(plan),
+      plan: planAccess.plan,
+      packageId: planAccess.packageId,
+      limits: planAccess.limits,
+      // Injector tenant'ın workspace planı + PAKETİYLE kapılanır (edge runtime rol
+      // göremez). Workspace'siz tenant = admin/pilot → izinli
+      // (assertTenantInjectorAccess ile AYNI kural). Dashboard ile edge tutarlı.
+      injectorAllowed: planAccess.adminOwned || Boolean(planAccess.limits.injector),
     },
   });
 }
@@ -193,8 +194,11 @@ export async function getPortfolio(req, res) {
 
 /**
  * GET /api/dashboard/notifications — topbar zili: workspace tenant'larının çözülmemiş
- * uyarıları (AnomalyLog) — rakip geçişi / skor düşüşü / halüsinasyon vb. Sahte YOK.
- * Kapsam getPortfolio ile aynı (ADMIN tümü, CLIENT kendi workspace'i).
+ * ve HENÜZ OKUNMAMIŞ uyarıları (AnomalyLog): rakip geçişi / skor düşüşü /
+ * halüsinasyon vb. Sahte YOK. Kapsam getPortfolio ile aynı (ADMIN tümü, CLIENT
+ * kendi workspace'i).
+ * ⚠️ `readAt: null` filtresi 08-14'te eklendi: "okundu" artık `resolved`'a DEĞİL
+ *    `readAt`e yazılıyor (aşağıdaki markNotificationsRead notu).
  */
 export async function getNotifications(req, res) {
   const where = req.user?.role === 'ADMIN' ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
@@ -203,7 +207,7 @@ export async function getNotifications(req, res) {
   if (!ids.length) return res.status(200).json({ error: false, notifications: [], unread: 0 });
   const nameById = new Map(tenants.map((t) => [t.id, t.name || t.url || '']));
   const anomalies = await prisma.anomalyLog.findMany({
-    where: { tenantId: { in: ids }, resolved: false },
+    where: { tenantId: { in: ids }, resolved: false, readAt: null },
     orderBy: { createdAt: 'desc' },
     take: 12,
   });
@@ -219,9 +223,20 @@ export async function getNotifications(req, res) {
 
 /**
  * POST /api/dashboard/notifications/read — kullanıcının görebildiği (getNotifications
- * ile AYNI kapsam: ADMIN tümü / CLIENT kendi workspace'i) çözülmemiş AnomalyLog'ları
- * resolved=true yapar ("zil → tümünü okundu işaretle"). "Okundu" = uyarıyı kapat;
- * sorun sürerse bir sonraki anomali taraması YENİ kayıt üretir (tekrar görünür).
+ * ile AYNI kapsam: ADMIN tümü / CLIENT kendi workspace'i) uyarıları OKUNDU işaretler:
+ * `readAt` yazar, `resolved`a DOKUNMAZ.
+ *
+ * ⚠️⚠️ 08-14 DÜZELTMESİ, ETİKET İLE DAVRANIŞ AYRIŞMIŞTI. Bu uç eskiden
+ *    `resolved: true` yazıyordu; oysa `resolved:false` koşulu aynı anda ÜÇ yeri
+ *    besliyor: (1) zil, (2) portföy uyarı rozeti (`getPortfolio` → `hasAlert`),
+ *    (3) tenant ekranındaki anomali afişi. Yani "tümünü okundu işaretle"ye basan
+ *    kullanıcı, sorun DEVAM EDERKEN portföydeki uyarı durumunu da siliyordu.
+ *    Üstelik `resolved:false` citationScannerProcessor'da anomali tekrar-üretim
+ *    dedupe penceresi olarak da kullanılıyor (6sa/24sa) → toplu resolve, aynı
+ *    uyarının bir sonraki taramada YENİDEN yazılmasına yol açıyordu.
+ *    Artık "okundu" (kullanıcı gördü) ile "çözüldü" (sorun bitti) ayrı alanlar.
+ * ⚠️ Kapsam bilerek `resolved:false` ile sınırlı: kullanıcının zilde GÖRDÜĞÜ ne ise
+ *    onu işaretler (getNotifications ile birebir aynı koşul).
  * Çapraz-workspace izolasyon: yalnız kullanıcının tenant'larına dokunur.
  */
 export async function markNotificationsRead(req, res) {
@@ -229,7 +244,10 @@ export async function markNotificationsRead(req, res) {
   const tenants = await prisma.tenant.findMany({ where, select: { id: true } });
   const ids = tenants.map((t) => t.id);
   if (!ids.length) return res.status(200).json({ error: false, updated: 0 });
-  const r = await prisma.anomalyLog.updateMany({ where: { tenantId: { in: ids }, resolved: false }, data: { resolved: true } });
+  const r = await prisma.anomalyLog.updateMany({
+    where: { tenantId: { in: ids }, resolved: false, readAt: null },
+    data: { readAt: new Date() },
+  });
   res.status(200).json({ error: false, updated: r.count });
 }
 

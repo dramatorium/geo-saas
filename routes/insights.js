@@ -12,7 +12,12 @@ import { asyncHandler } from '../middleware/errorHandler.js';
       `requireTenantAccess` kapıları değişmedi.
    ⚠️ Gerekçenin tamamı `routes/dashboard.js` ve `middleware/auth.js`te. */
 import { authenticateOnboarding as authenticate, checkRole, requireTenantAccess } from '../middleware/auth.js';
-import { dashboardLimiter } from '../middleware/rateLimiters.js';
+import { dashboardLimiter, tenantWriteLimiter } from '../middleware/rateLimiters.js';
+import { requirePlanFeature } from '../middleware/planAccess.js';
+import { usageGuard } from '../middleware/usageGuard.js';
+import { settleUsage } from '../middleware/usageSettle.js';
+import { requireCrawlCooldown } from '../middleware/crawlCooldown.js';
+import { USAGE_OPERATIONS } from '../services/billing/usageService.js';
 import {
   approveContentDraftHandler,
   connectWordpressHandler,
@@ -237,13 +242,23 @@ router.get(
   asyncHandler(getMetricsCsv)
 );
 
-// Taramayı şimdi çalıştır (ADMIN — siteyi tarar; ücretsiz ama sınırlı).
+/* Teknik taramayı şimdi çalıştır.
+   ⚠️⚠️ 08-14 ÜRÜN KARARI: uç ADMIN-only'den CLIENT'e AÇILDI. Gerekçe: SEO
+      ekranının tek birincil aksiyonu buydu, düğme herkese görünüyordu ve ödeme
+      yapan her müşteride 403 dönüyordu. Üstelik bu taramayı tazeleyen BAŞKA hiçbir
+      yol yok (haftalık ajan `crawlTenantSite` çağırmıyor), yani ADMIN elle
+      koşturmadıkça müşterinin teknik SEO verisi sonsuza kadar bayat kalıyordu.
+   ⚠️ Kota BİLEREK yok: tarama ücretli API/LLM harcamıyor, müşterinin kendi
+      sitesine sınırlı (≤12 sayfa) HTTP atıyor. Satılan "manuel tarama" hakkı AI
+      atıf taramasıdır; ücretsiz bir işlemi ondan düşmek müşteriyi soymak olurdu.
+      Fren iki katmanlı: tenant başına bekleme + JWT başına yazma limitleyicisi. */
 router.post(
   '/:tenantId/technical-crawl/run',
   authenticate,
-  checkRole(['ADMIN']),
+  checkRole(['ADMIN', 'CLIENT']),
   requireTenantAccess((req) => req.params.tenantId),
-  dashboardLimiter,
+  tenantWriteLimiter,
+  requireCrawlCooldown(),
   asyncHandler(runTechnicalCrawl)
 );
 
@@ -276,13 +291,27 @@ router.get(
   asyncHandler(getContentDrafts)
 );
 
+/* İçerik taslağı üretimi, GERÇEK LLM PARASI (site metni çıkarımı + üretim çağrısı).
+   ⚠️⚠️ 08-14'e kadar bu uçta ne plan ne kota kapısı vardı; tek fren
+      `dashboardLimiter` (100/dk) idi. Ömür boyu 1 tarama hakkı olan FREE hesap,
+      panelde bu ucu çağıran ÜÇ düğmeden birine arka arkaya basarak sınırsız
+      üretim tetikleyebiliyordu.
+   ⚠️ Sıra bilinçli: limitleyici → plan kapısı → kota rezervasyonu. Limitleyici en
+      önde ki reddedilen istek plan/kota sorgularını hiç açmasın.
+   ⚠️ `settleUsage`: uç senkron çalışıyor (kuyruk yok) → rezervasyonu başarıda
+      tüketen, hatada bırakan sarmalayıcı. Gerekçesi middleware/usageSettle.js'te. */
 router.post(
   '/:tenantId/content-drafts/generate',
   authenticate,
   checkRole(['ADMIN', 'CLIENT']),
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
-  asyncHandler(generateContentDrafts)
+  requirePlanFeature('contentDrafts'),
+  usageGuard(USAGE_OPERATIONS.CONTENT_DRAFT, {
+    tenantId: (req) => req.params.tenantId,
+    reason: (req) => `api:content-drafts:${req.params.tenantId}`,
+  }),
+  asyncHandler(settleUsage(generateContentDrafts, { reason: 'content-drafts-failed' }))
 );
 
 router.patch(

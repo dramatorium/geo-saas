@@ -5,6 +5,17 @@
  * and provisioning always resolve packageId through this catalog.
  */
 
+/* ⚠️ `contentDrafts` (08-14): içerik taslağı üretimi GERÇEK LLM parası harcıyor
+   (site metni çıkarımı + tek üretim çağrısı, taslak başına). Uç eskiden ne plan
+   ne kota kapısı taşıyordu; ömür boyu 1 tarama hakkı olan FREE hesap "Toplu
+   taslak" düğmesine arka arkaya basarak sınırsız üretim tetikleyebiliyordu.
+   FREE 0 = ücretli özellik (requirePlanFeature falsy'de 403 verir); ücretli
+   kademelerde manuel tarama ile AYNI sayı ama AYRI kova, çünkü müşterinin
+   sattığımız "manuel tarama" hakkını taslak üretimiyle yemesi şikâyet konusu
+   olurdu (COMPARISON'da ortak kova bilinçli, orada ikisi de tarama).
+   ⚠️ `taramaSikligi` kademede HER ZAMAN 'HAFTALIK'; 'GÜNLÜK' yalnız Kurumsal
+   PAKETİNDE var (aşağıdaki `limitler`). Zamanlayıcı bu alana bakıyor
+   (`services/scheduler/dailyScanHeartbeat.js`), yani artık gösterim değil. */
 export const PLAN_LIMITS = Object.freeze({
   FREE: Object.freeze({
     sites: 1,
@@ -13,6 +24,8 @@ export const PLAN_LIMITS = Object.freeze({
     scheduledScans: false,
     competitorsPerSite: 0,
     injector: false,
+    contentDrafts: 0,
+    taramaSikligi: 'HAFTALIK',
   }),
   PRO: Object.freeze({
     sites: 3,
@@ -21,6 +34,8 @@ export const PLAN_LIMITS = Object.freeze({
     scheduledScans: true,
     competitorsPerSite: 5,
     injector: true,
+    contentDrafts: 30,
+    taramaSikligi: 'HAFTALIK',
   }),
   AGENCY: Object.freeze({
     sites: 25,
@@ -29,6 +44,8 @@ export const PLAN_LIMITS = Object.freeze({
     scheduledScans: true,
     competitorsPerSite: 10,
     injector: true,
+    contentDrafts: 300,
+    taramaSikligi: 'HAFTALIK',
   }),
 });
 
@@ -53,6 +70,17 @@ export const PLAN_LIMITS = Object.freeze({
  *    taşıyor ve `getPaketLimitleri()` onu kademenin ÜSTÜNE biniyor.
  *    `BillingSubscription.packageId` zaten kayıtlı, yani hangi paketin
  *    alındığı biliniyor.
+ * ⚠️⚠️ 08-14'E KADAR BU ÖVERGÜ HİÇBİR KAPIDA KULLANILMIYORDU. `getPaketLimitleri`
+ *    yalnız `controllers/billingController.js`te GÖSTERİM için çağrılıyordu;
+ *    yetki kapılarının tamamı `getPlanLimits(plan)` ile kademeye bakıyordu →
+ *    `seo-danismanlik` alan müşteri PRO kademesine geçtiği için injector
+ *    indirmesi ve edge anahtarı üretimi AÇILIYORDU (yukarıdaki uyarının
+ *    gerçekleşmiş hâli). Artık kapılar `services/billing/planLimits.js` →
+ *    `getWorkspacePlanAccess()` üzerinden ETKİN limitleri okuyor: kademe +
+ *    (aboneliği terminal değilse) paketin övergüsü.
+ * ⚠️ `planAllowsInjector(plan)` KASTEN SİLİNDİ: imzası yalnız kademeyi aldığı
+ *    için pakete bakması imkânsızdı ve bu deliği yaratan çağrı oydu. Yeni kod
+ *    workspace-farkında kapıyı kullanmak zorunda (import hatası alır).
  *
  * ⚠️⚠️ HER PAKETİN İKİ PLANI VAR — İNDİRİM MODELİ BÖYLE ÇALIŞIYOR. Landing
  *    "ilk 3 ay %10 indirim" satıyor; iyzico abonelik planı sabit tutarlı
@@ -147,12 +175,14 @@ export function listBillingPackages() {
   return Object.values(BILLING_PACKAGES).map((pkg) => ({ ...pkg }));
 }
 
+/**
+ * YALNIZ kademe limitleri (paket övergüsü YOK).
+ * ⚠️ Yetki kapısı yazarken bunu KULLANMA; `services/billing/planLimits.js` →
+ *    `getWorkspacePlanAccess(workspaceId)` etkin limitleri (kademe + paket)
+ *    döner. Bu fonksiyon katalog/gösterim ve ADMIN tavanı içindir.
+ */
 export function getPlanLimits(plan) {
   return PLAN_LIMITS[plan] || PLAN_LIMITS.FREE;
-}
-
-export function planAllowsInjector(plan) {
-  return getPlanLimits(plan).injector;
 }
 
 export function formatTRY(amount) {
@@ -164,7 +194,7 @@ export default {
   PLAN_LIMITS,
   getBillingPackage,
   listBillingPackages,
+  getPaketLimitleri,
   getPlanLimits,
-  planAllowsInjector,
   formatTRY,
 };

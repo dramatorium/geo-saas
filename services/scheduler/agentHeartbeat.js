@@ -26,6 +26,7 @@ import { refreshTenantSameAs } from '../boost/sameAs.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import { sendPilotWeeklyEmail } from '../growth/pilotEmail.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
+import { runDailyScanHeartbeat } from './dailyScanHeartbeat.js';
 import { syncTenantGscIndex } from '../gsc/sync.js';
 import { runTenantBoostVerification } from '../boost/boostVerifier.js';
 import { autoGenerateContentDrafts } from '../content/contentDrafts.js';
@@ -39,12 +40,21 @@ import logger from '../logger.js';
 import env from '../../config/env.js';
 
 const WEEKLY_CRON = env.AGENT_CRON;
+/* Günlük tarama nöbeti (yalnız paketi GÜNLÜK olan workspace'ler). Haftalık nöbet
+   Pazar 03:00'te başlıyor ve ~4 dakika sürebiliyor; günlük 04:00'e alındı ki iki
+   nöbet çakışmasın. Aynı gün ikinci tarama zaten dedupe penceresine takılır. */
+const DAILY_CRON = env.AGENT_DAILY_CRON;
 const TZ = env.AGENT_TZ;
 const WAIT_TTL_MS = 15 * 60 * 1000; // taramaların bitmesini en fazla 15 dk bekle
 // Çoklu worker tekilleştirme kilidi. Heartbeat WAIT_TTL_MS kadar sürebildiği
 // için TTL bolca üstünde tutulur; kilit ayrıca iş boyunca otomatik yenilenir.
 const HEARTBEAT_LOCK_KEY = 'geo:lock:weekly-heartbeat';
 const HEARTBEAT_LOCK_TTL_MS = WAIT_TTL_MS + 5 * 60 * 1000;
+// Günlük nöbet yalnız kuyruğa alıp çıkıyor (beklemiyor) → kısa TTL yeter.
+const DAILY_LOCK_KEY = 'geo:lock:daily-scan-heartbeat';
+const DAILY_LOCK_TTL_MS = 5 * 60 * 1000;
+// Kurulan günlük cron görevi (startScheduler doldurur).
+let dailyScanTask = null;
 
 async function refreshChangedSiteSignals({ tenantId, content }) {
   const [sameAsLinks, faqs] = await Promise.all([
@@ -188,7 +198,16 @@ export async function runWeeklyHeartbeat() {
   }
 }
 
-/** Cron'u kaydeder (worker sürecinde çağrılır). */
+/**
+ * Günlük nöbeti çalıştırır (paketi GÜNLÜK olan workspace'ler).
+ * ⚠️ Kuyruk bağımlılığı burada bağlanıyor; `dailyScanHeartbeat` Redis'i import
+ *    etmiyor (testte ağsız koşabilsin diye).
+ */
+export async function runDailyScans() {
+  return runDailyScanHeartbeat({ enqueueScan: enqueueCitationScan });
+}
+
+/** Cron'ları kaydeder (worker sürecinde çağrılır). */
 export function startScheduler() {
   if (!cron.validate(WEEKLY_CRON)) {
     logger.error('[agent] geçersiz cron ifadesi, zamanlayıcı başlatılmadı', { WEEKLY_CRON });
@@ -209,7 +228,38 @@ export function startScheduler() {
     { timezone: TZ }
   );
   logger.info(`[agent] zamanlayıcı kuruldu (cron="${WEEKLY_CRON}" tz=${TZ})`);
+
+  /* Günlük nöbet: geçersiz ifade HAFTALIĞI DÜŞÜRMEZ (ayrı doğrulama + null dönüş).
+     Kurumsal paketin sattığı "günlük otomatik tarama" bu cron'la karşılanıyor. */
+  if (!cron.validate(DAILY_CRON)) {
+    logger.error('[agent] geçersiz günlük cron ifadesi, günlük tarama kurulmadı', { DAILY_CRON });
+  } else {
+    dailyScanTask = cron.schedule(
+      DAILY_CRON,
+      () => {
+        withLock(DAILY_LOCK_KEY, { ttlMs: DAILY_LOCK_TTL_MS }, runDailyScans)
+          .then(({ acquired }) => {
+            if (!acquired) {
+              logger.info('[agent] günlük tarama başka bir worker tarafından yürütülüyor; bu instans atladı');
+            }
+          })
+          .catch((err) => logger.error('[agent] günlük cron çalıştırma hata', { error: err.message }));
+      },
+      { timezone: TZ }
+    );
+    logger.info(`[agent] günlük tarama zamanlayıcısı kuruldu (cron="${DAILY_CRON}" tz=${TZ})`);
+  }
+
+  /* Dönüş HAFTALIK görev olarak kalıyor (mevcut sözleşme, worker.js dönüşü
+     kullanmıyor). Günlük görev modül kapsamında; durdurmak/denetlemek gerekirse
+     `getDailyScanTask()`. node-cron nesnesine alan İLİŞTİRMİYORUZ: ileride donmuş
+     bir nesne dönerse ESM strict modda atama fırlatır ve zamanlayıcı hiç kurulmaz. */
   return task;
 }
 
-export default { startScheduler, runWeeklyHeartbeat };
+/** Kurulmuş günlük cron görevi (yoksa null). Operasyon/test görünürlüğü için. */
+export function getDailyScanTask() {
+  return dailyScanTask;
+}
+
+export default { startScheduler, runWeeklyHeartbeat, runDailyScans, getDailyScanTask };

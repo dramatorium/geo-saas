@@ -493,6 +493,16 @@ const SCHEMA = {
     required: false,
     default: '0 3 * * 0',
   },
+  /* Günlük tarama nöbeti (yalnız paketinde `taramaSikligi: 'GÜNLÜK'` yazan
+     workspace'ler; bugün Kurumsal Danışmanlık). Haftalık nöbet Pazar 03:00'te
+     başlayıp dakikalarca sürebildiği için günlük 04:00'e alındı; çakışma olsa
+     bile dedupe penceresi ikinci taramayı açmaz. `.env`e YAZMAK ZORUNLU DEĞİL;
+     varsayılan yeterli, yalnız saati değiştirmek isteyen ekler. */
+  AGENT_DAILY_CRON: {
+    type: 'string',
+    required: false,
+    default: '0 4 * * *',
+  },
   AGENT_TZ: {
     type: 'string',
     required: false,

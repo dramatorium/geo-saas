@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
   BILLING_PACKAGES,
   getPlanLimits,
-  planAllowsInjector,
+  getPaketLimitleri,
   getBillingPackage,
   listBillingPackages,
   formatTRY,
@@ -45,13 +45,33 @@ test('plan limits match the subscription-only product model', () => {
     scheduledScans: false,
     competitorsPerSite: 0,
     injector: false,
+    contentDrafts: 0,
+    taramaSikligi: 'HAFTALIK',
   });
   assert.equal(getPlanLimits('PRO').sites, 3);
   assert.equal(getPlanLimits('PRO').manualScans, 30);
   assert.equal(getPlanLimits('AGENCY').sites, 25);
   assert.equal(getPlanLimits('AGENCY').manualScans, 300);
-  assert.equal(planAllowsInjector('FREE'), false);
-  assert.equal(planAllowsInjector('PRO'), true);
+  // İçerik taslağı üretimi LLM parası harcıyor → FREE'de kapalı, ücretlide kotalı.
+  assert.equal(getPlanLimits('FREE').contentDrafts, 0);
+  assert.equal(getPlanLimits('PRO').contentDrafts, 30);
+  assert.equal(getPlanLimits('AGENCY').contentDrafts, 300);
+  // Kademe HER ZAMAN haftalık; günlük yalnız pakette satılıyor.
+  assert.equal(getPlanLimits('PRO').taramaSikligi, 'HAFTALIK');
+});
+
+/* ⚠️ Paket övergüsü = satılan ile verilen arasındaki tek bağ. Landing matrisinde
+   "SEO Danışmanlığı"nda yapısal sinyal deploy ✗; kademesi PRO olduğu için
+   kademeye bakan kod injector'ı AÇIYORDU (08-14 düzeltmesi). */
+test('paket limitleri kademenin üstüne biner (satılan ile verilen aynı olsun)', () => {
+  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').injector, false);
+  assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').injector, true);
+  assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').taramaSikligi, 'GÜNLÜK');
+  // Kota anahtarları paketten gelmiyor → kademeden aynen geçiyor.
+  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').manualScans, 30);
+  // Bilinmeyen/boş paket → yalnız kademe (eski aboneliklerin geçiş davranışı).
+  assert.equal(getPaketLimitleri('PRO', null).injector, true);
+  assert.equal(getPaketLimitleri('PRO', 'olmayan-paket').injector, true);
 });
 
 test('formatTRY produces a 2-decimal string', () => {

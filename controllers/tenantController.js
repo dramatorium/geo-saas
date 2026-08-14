@@ -24,7 +24,8 @@ import env from '../config/env.js';
 import { generate } from '../services/llm/generate.js';
 import { releaseUsageReservation } from '../services/billing/usageService.js';
 import { latestCompleteMetric } from '../services/citation/measurement.js';
-import { getPlanLimits, planAllowsInjector } from '../config/plans.js';
+import { getPlanLimits } from '../config/plans.js';
+import { getTenantPlanAccess, getWorkspacePlanAccess } from '../services/billing/planLimits.js';
 
 const INSTALL_METHODS = new Set(['wordpress', 'cloudflare', 'manual']);
 
@@ -281,12 +282,13 @@ export async function getOnboardingStatus(req, res) {
 export async function createTenant(req, res) {
   try {
     const input = normalizeOnboardingBody(req.body || {});
-    const workspace = req.user?.workspaceId
-      ? await prisma.workspace.findUnique({ where: { id: req.user.workspaceId }, select: { plan: true } })
-      : null;
+    // Rakip tavanı ETKİN limitten (kademe + paket övergüsü). Bugün hiçbir paket
+    // `competitorsPerSite`i övergülemiyor, yani sayı değişmiyor; kapı tek yerden
+    // aksın diye yine de buradan okunuyor.
+    const planAccess = req.user?.workspaceId ? await getWorkspacePlanAccess(req.user.workspaceId) : null;
     const competitorLimit = req.user?.role === 'ADMIN'
       ? 10
-      : getPlanLimits(workspace?.plan || 'FREE').competitorsPerSite;
+      : (planAccess?.limits || getPlanLimits('FREE')).competitorsPerSite;
     input.competitors = input.competitors.slice(0, competitorLimit);
     input.competitorsReviewed = competitorLimit === 0 ? true : input.competitorsReviewed;
 
@@ -449,10 +451,11 @@ export async function getTenant(req, res) {
   }
   // Tenant-detay zenginleştirmeleri: hepsi tenant.id'ye bağlı, birbirinden bağımsız →
   // tek Promise.all ile paralel (6 ardışık tur yerine 2). Sıralı await DEĞİL.
-  const [workspace, recentMetrics, boostRuns, verifiedBoost, anomalies, latestSerp] = await Promise.all([
-    tenant.workspaceId
-      ? prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
-      : Promise.resolve(null),
+  const [tenantPlanAccess, recentMetrics, boostRuns, verifiedBoost, anomalies, latestSerp] = await Promise.all([
+    // Etkin plan erişimi = kademe + satın alınan paketin övergüsü. Kademeye bakan
+    // eski sürüm "SEO Danışmanlığı" (₺10.000) müşterisine landing matrisinde ✗ olan
+    // injector kurulumunu açıyordu (bkz. services/billing/planLimits.js).
+    getTenantPlanAccess(tenant),
     prisma.citationMetric.findMany({ where: { tenantId: tenant.id }, orderBy: { scannedAt: 'desc' }, take: 8 }),
     prisma.boostRun.findMany({
       where: { tenantId: tenant.id }, orderBy: { createdAt: 'desc' }, take: 10,
@@ -470,7 +473,6 @@ export async function getTenant(req, res) {
   const seoFirstWarning = latestSerp
     ? (latestSerp.avgPosition == null || latestSerp.avgPosition > 20)
     : false;
-  const plan = workspace?.plan || 'FREE';
   // #3 sorgu-seti drift · #5 karşılaştırılabilir skor · A2 motor trendi (saf, recentMetrics'ten).
   const querySetDrift = detectQuerySetDrift(recentMetrics, tenant.trackedQueries);
   const comparableScore = comparableScoreSeries(recentMetrics);
@@ -505,12 +507,13 @@ export async function getTenant(req, res) {
       geoTechniques,
       seoFirstWarning,
       planAccess: {
-        plan,
-        limits: getPlanLimits(plan),
-        // Injector tenant'ın workspace planıyla kapılanır (edge runtime rol göremez).
-        // Workspace'siz tenant = admin/pilot → izinli (assertTenantInjectorAccess ile
-        // AYNI kural); aksi halde plan kapısı. Dashboard ile edge tutarlı.
-        injectorAllowed: !tenant.workspaceId || planAllowsInjector(plan),
+        plan: tenantPlanAccess.plan,
+        packageId: tenantPlanAccess.packageId,
+        limits: tenantPlanAccess.limits,
+        // Injector tenant'ın workspace planı + PAKETİYLE kapılanır (edge runtime rol
+        // göremez). Workspace'siz tenant = admin/pilot → izinli
+        // (assertTenantInjectorAccess ile AYNI kural). Dashboard ile edge tutarlı.
+        injectorAllowed: tenantPlanAccess.adminOwned || Boolean(tenantPlanAccess.limits.injector),
       },
     },
   });
@@ -554,12 +557,12 @@ export async function triggerComparison(req, res) {
       ? req.body.competitors.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim())
       : [];
 
-    const workspace = tenant.workspaceId
-      ? await prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
-      : null;
+    // Rakip tavanı ETKİN limitten (kademe + paket övergüsü); tenant'ın workspace'i
+    // üzerinden, çünkü karşılaştırmayı tetikleyen ADMIN de olabilir.
+    const tenantAccess = await getTenantPlanAccess(tenant);
     const competitorLimit = req.user?.role === 'ADMIN'
       ? 10
-      : getPlanLimits(workspace?.plan || 'FREE').competitorsPerSite;
+      : tenantAccess.limits.competitorsPerSite;
     competitors = competitors.slice(0, competitorLimit);
 
     if (competitors.length) {

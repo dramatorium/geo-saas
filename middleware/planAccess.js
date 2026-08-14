@@ -1,7 +1,14 @@
 import prisma from '../services/db/prisma.js';
-import { getPlanLimits, planAllowsInjector } from '../config/plans.js';
+import { getPlanLimits } from '../config/plans.js';
+import { getTenantPlanAccess, getWorkspacePlanAccess } from '../services/billing/planLimits.js';
 import { AppError } from './errorHandler.js';
 
+/**
+ * Özellik kapısı: ETKİN limitlere bakar (kademe + satın alınan paket övergüsü).
+ * ⚠️ Eskiden `getPlanLimits(workspace.plan)` çağırıyordu; üç paketin de kademesi
+ *    PRO olduğu için "SEO Danışmanlığı" müşterisine satmadığımız injector
+ *    açılıyordu. Gerekçenin tamamı `services/billing/planLimits.js` başlığında.
+ */
 export function requirePlanFeature(feature) {
   return async (req, res, next) => {
     try {
@@ -12,18 +19,19 @@ export function requirePlanFeature(feature) {
       }
       const workspaceId = req.user?.workspaceId;
       if (!workspaceId) return next(new AppError('Workspace bulunamadı.', 403));
-      const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { plan: true } });
-      if (!workspace) return next(new AppError('Workspace bulunamadı.', 404));
-      const limits = getPlanLimits(workspace.plan);
-      if (!limits[feature]) {
+      const access = await getWorkspacePlanAccess(workspaceId);
+      if (!access) return next(new AppError('Workspace bulunamadı.', 404));
+      if (!access.limits[feature]) {
         return next(new AppError('Bu özellik ücretli abonelik gerektirir.', 403, {
           code: 'PLAN_UPGRADE_REQUIRED',
           feature,
-          plan: workspace.plan,
+          plan: access.plan,
+          // Hangi paketin kapattığı destek biletinde ilk sorulan şey; 403'te dursun.
+          packageId: access.packageId,
         }));
       }
-      req.plan = workspace.plan;
-      req.planLimits = limits;
+      req.plan = access.plan;
+      req.planLimits = access.limits;
       return next();
     } catch (err) {
       return next(err);
@@ -62,17 +70,23 @@ export async function assertTenantInjectorAccess(tenantId) {
   // ADMIN workspaceId=null tenant oluşturabilir. Bu yüzden workspace'siz = admin-sahipli
   // → injector açık (manuel PRO friction'ı yok; billing dürüst, sahte plan yok). Edge
   // runtime'ı bu sinyali request rolü olmadan görebilir (tenant verisi).
-  if (!tenant.workspaceId) return 'ADMIN';
-  const workspace = await prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } });
-  const plan = workspace?.plan || 'FREE';
-  if (!planAllowsInjector(plan)) {
-    throw new AppError('Injector yalnız PRO ve AGENCY aboneliklerinde kullanılabilir.', 403, {
+  const access = await getTenantPlanAccess(tenant);
+  if (access.adminOwned) return 'ADMIN';
+  if (!access.limits.injector) {
+    /* ⚠️ Mesaj artık kademeyi değil PAKETİ de anlatıyor: PRO kademesindeki bir
+       "SEO Danışmanlığı" müşterisi "PRO'ya geçin" yazısını görüp haklı olarak
+       destek açardı (zaten ödüyor). */
+    const mesaj = access.packageId
+      ? 'Bu paket yapısal sinyal dağıtımını (injector) içermiyor. Yükseltme için destekle iletişime geçin.'
+      : 'Injector yalnız PRO ve AGENCY aboneliklerinde kullanılabilir.';
+    throw new AppError(mesaj, 403, {
       code: 'PLAN_UPGRADE_REQUIRED',
       feature: 'injector',
-      plan,
+      plan: access.plan,
+      packageId: access.packageId,
     });
   }
-  return plan;
+  return access.plan;
 }
 
 export default { requirePlanFeature, requireTenantInjectorAccess, assertTenantInjectorAccess };

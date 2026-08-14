@@ -15,6 +15,9 @@ export async function enqueueScheduledCitationScan({
   workspaceId,
   competitorId = null,
   enqueueScan,
+  // Rezervasyon gerekçesinin ön eki. Günlük nöbet 'daily-citation-scan' geçiyor;
+  // varsayılan haftalık kalıyor ki kullanım kaydında hangi nöbetin harcadığı okunsun.
+  reasonPrefix = 'weekly-citation-scan',
 } = {}) {
   if (!tenantId || typeof enqueueScan !== 'function') {
     throw new Error('scheduled citation scan: tenantId ve enqueueScan gerekli');
@@ -29,7 +32,7 @@ export async function enqueueScheduledCitationScan({
     workspaceId,
     tenantId,
     operation: USAGE_OPERATIONS.SCHEDULED_SCAN,
-    reason: `weekly-citation-scan:${tenantId}:${target}`,
+    reason: `${reasonPrefix}:${tenantId}:${target}`,
   });
   if (!reservation) {
     logger.warn('[agent] zamanlanmış tarama atlandı: plan izin vermiyor', {

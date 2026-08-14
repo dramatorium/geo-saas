@@ -463,7 +463,12 @@ model AnomalyLog {
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   description String
   severity    Severity @default(INFO)
+  /// Sorun BİTTİ mi (durum). Portföy rozetini, tenant afişini ve anomali
+  /// tekrar-üretim dedupe penceresini besler. Zil OKUMA bunu DEĞİŞTİRMEZ.
   resolved    Boolean  @default(false)
+  /// Kullanıcı zilde GÖRDÜ mü (okundu). null = okunmamış. "Tümünü okundu
+  /// işaretle" yalnız bunu yazar; `resolved` ile karıştırma (08-14 düzeltmesi).
+  readAt      DateTime?
   createdAt   DateTime @default(now())
 
   @@index([tenantId, createdAt])

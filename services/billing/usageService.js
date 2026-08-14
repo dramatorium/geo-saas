@@ -9,12 +9,19 @@
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
 import { getPlanLimits } from '../../config/plans.js';
+import { getWorkspacePlanAccess } from './planLimits.js';
 
+/* ⚠️ `UsageReservation.operation` / `UsageEvent.operation` şemada String (enum
+   DEĞİL) → yeni bir işlem türü eklemek migration GEREKTİRMEZ. Türü buradan
+   silersen eski satırlar öksüz kalır; ekleme serbest, silme değil. */
 export const USAGE_OPERATIONS = Object.freeze({
   ONBOARDING: 'ONBOARDING',
   MANUAL_SCAN: 'MANUAL_SCAN',
   COMPARISON: 'COMPARISON',
   SCHEDULED_SCAN: 'SCHEDULED_SCAN',
+  // İçerik taslağı üretimi (LLM parası). Manuel taramayla AYNI kova DEĞİL:
+  // müşterinin satın aldığı tarama hakkını taslak üretimi yemesin.
+  CONTENT_DRAFT: 'CONTENT_DRAFT',
 });
 
 const MANUAL_OPERATIONS = [USAGE_OPERATIONS.MANUAL_SCAN, USAGE_OPERATIONS.COMPARISON];
@@ -29,12 +36,23 @@ function monthKey(date = new Date()) {
   return date.toISOString().slice(0, 7);
 }
 
-export function usagePeriodKey(plan, operation, date = new Date()) {
+/**
+ * Dönem anahtarını LİMİTLERDEN türetir (kademe + paket övergüsü sonrası).
+ * ⚠️ Rezervasyon ve sayım AYNI limit nesnesinden türemek zorunda: biri kademeye
+ *    diğeri etkin limite bakarsa `lifetime` ile `YYYY-MM` karışır ve kota ya
+ *    sonsuz olur ya hiç açılmaz.
+ */
+function periodKeyFromLimits(limits, operation, date = new Date()) {
   if (operation === USAGE_OPERATIONS.ONBOARDING) return 'sites';
-  if (MANUAL_OPERATIONS.includes(operation) && getPlanLimits(plan).manualScanPeriod === 'LIFETIME') {
+  if (MANUAL_OPERATIONS.includes(operation) && limits.manualScanPeriod === 'LIFETIME') {
     return 'lifetime';
   }
   return monthKey(date);
+}
+
+/** Kademe-bazlı dönem anahtarı (dışarıya açık, geriye dönük uyumlu imza). */
+export function usagePeriodKey(plan, operation, date = new Date()) {
+  return periodKeyFromLimits(getPlanLimits(plan), operation, date);
 }
 
 function cleanReason(reason) {
@@ -68,6 +86,8 @@ function operationQuota(limits, operation) {
   if (operation === USAGE_OPERATIONS.SCHEDULED_SCAN) {
     return limits.scheduledScans ? Number.MAX_SAFE_INTEGER : 0;
   }
+  // FREE'de 0 → plan kapısı zaten 403 verir, buraya düşerse 402 ile kapanır.
+  if (operation === USAGE_OPERATIONS.CONTENT_DRAFT) return limits.contentDrafts || 0;
   return 0;
 }
 
@@ -118,18 +138,19 @@ export async function reserveUsage({
     logger.warn('[usage] stale rezervasyon süpürme atlandı', { workspaceId, error: err.message }));
 
   return serializable(async (tx) => {
-    const workspace = await tx.workspace.findUnique({
-      where: { id: workspaceId },
-      select: { id: true, plan: true },
-    });
-    if (!workspace) return null;
+    // ETKİN limitler (kademe + satın alınan paketin övergüsü) ve okuma İŞLEMİN
+    // İÇİNDE: plan/paket istek sırasında değişirse kota eski değerle açılmasın.
+    const access = await getWorkspacePlanAccess(workspaceId, { db: tx });
+    if (!access) return null;
 
-    const limits = getPlanLimits(workspace.plan);
+    const limits = access.limits;
     const quota = operationQuota(limits, operation);
-    const periodKey = usagePeriodKey(workspace.plan, operation);
+    const periodKey = periodKeyFromLimits(limits, operation);
     const used = await usageCount(tx, { workspaceId, operation, periodKey });
     if (used + amount > quota) {
-      logger.warn('[usage] plan limiti dolu', { workspaceId, plan: workspace.plan, operation, used, quota });
+      logger.warn('[usage] plan limiti dolu', {
+        workspaceId, plan: access.plan, packageId: access.packageId, operation, used, quota,
+      });
       return null;
     }
 
@@ -244,14 +265,12 @@ export async function sweepStaleReservations({ olderThanHours = STALE_RESERVATIO
 }
 
 export async function getWorkspaceUsage(workspaceId) {
-  const workspace = await prisma.workspace.findUnique({
-    where: { id: workspaceId },
-    select: { id: true, plan: true },
-  });
-  if (!workspace) return null;
-  const limits = getPlanLimits(workspace.plan);
-  const manualPeriodKey = usagePeriodKey(workspace.plan, USAGE_OPERATIONS.MANUAL_SCAN);
-  const [sitesUsed, sitesReserved, manualUsed, manualReserved] = await Promise.all([
+  const access = await getWorkspacePlanAccess(workspaceId);
+  if (!access) return null;
+  const limits = access.limits;
+  const manualPeriodKey = periodKeyFromLimits(limits, USAGE_OPERATIONS.MANUAL_SCAN);
+  const draftPeriodKey = periodKeyFromLimits(limits, USAGE_OPERATIONS.CONTENT_DRAFT);
+  const [sitesUsed, sitesReserved, manualUsed, manualReserved, draftUsed, draftReserved] = await Promise.all([
     prisma.tenant.count({ where: { workspaceId, isActive: true } }),
     prisma.usageReservation.count({
       where: { workspaceId, operation: USAGE_OPERATIONS.ONBOARDING, periodKey: 'sites', status: 'RESERVED' },
@@ -262,9 +281,17 @@ export async function getWorkspaceUsage(workspaceId) {
     prisma.usageReservation.count({
       where: { workspaceId, operation: { in: MANUAL_OPERATIONS }, periodKey: manualPeriodKey, status: 'RESERVED' },
     }),
+    prisma.usageEvent.count({
+      where: { workspaceId, operation: USAGE_OPERATIONS.CONTENT_DRAFT, periodKey: draftPeriodKey },
+    }),
+    prisma.usageReservation.count({
+      where: { workspaceId, operation: USAGE_OPERATIONS.CONTENT_DRAFT, periodKey: draftPeriodKey, status: 'RESERVED' },
+    }),
   ]);
+  const draftLimit = limits.contentDrafts || 0;
   return {
-    plan: workspace.plan,
+    plan: access.plan,
+    packageId: access.packageId,
     limits,
     sites: {
       used: sitesUsed,
@@ -279,6 +306,16 @@ export async function getWorkspaceUsage(workspaceId) {
       remaining: Math.max(0, limits.manualScans - manualUsed - manualReserved),
       periodKey: manualPeriodKey,
       period: limits.manualScanPeriod,
+    },
+    // İçerik taslağı üretimi ayrı kova (LLM parası). 402 gövdesinde görünür ki
+    // kullanıcı "neden durdu" sorusunun cevabını panelden okusun.
+    contentDrafts: {
+      used: draftUsed,
+      reserved: draftReserved,
+      limit: draftLimit,
+      remaining: Math.max(0, draftLimit - draftUsed - draftReserved),
+      periodKey: draftPeriodKey,
+      period: 'MONTHLY',
     },
   };
 }
