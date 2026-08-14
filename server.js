@@ -152,14 +152,14 @@ function assetVer(file) {
       (`[nonce]` seçicisi eşleşmez) ama IDL özelliği (`el.nonce`) okunabilir
       kalır — app.js nonce'u kardeş etiketten böyle alıyor. Meta etikete yazma:
       HTML enjeksiyonu olan saldırgana nonce'u hediye edersin. */
-function serveVersionedHtml(fileName) {
+function serveVersionedHtml(fileName, { cacheControl = 'no-cache' } = {}) {
   let html;
   try { html = fs.readFileSync(path.join(PUBLIC_DIR, fileName), 'utf8'); } catch { html = ''; }
   const versioned = html
     .replace(/(src|href)="\/([\w.-]+\.(?:js|css))"/g, (_m, attr, f) => `${attr}="/${f}?v=${assetVer(f)}"`)
     .replace(/<script(?=[\s>])/g, '<script nonce="__CSP_NONCE__"');
   return (_req, res) => {
-    res.set('Cache-Control', 'no-cache').type('html')
+    res.set('Cache-Control', cacheControl).type('html')
       .send(versioned.replaceAll('__CSP_NONCE__', res.locals.cspNonce || ''));
   };
 }
@@ -173,6 +173,39 @@ const appShell = serveVersionedHtml('app.html');
    notunda). `/odeme` ayrı bir HTML: Tailwind ve panel teması yüklenmiyor.
    ⚠️ `appShell` KULLANMA — kabuğu paylaştığın anda sorun geri gelir. */
 const odemeShell = serveVersionedHtml('odeme.html');
+
+/* ⚠️⚠️ TEŞEKKÜR SAYFASI DA KENDİ ÇIPLAK BELGESİNDE (08-14), `appShell` DEĞİL.
+   Google Ads dönüşüm etiketi "onay sayfasının <head>'inde, sayfa yüklenince
+   ateşlenir" diye kuruluyor. Panel kabuğunu paylaşsaydı aynı belge her panel
+   açılışında yüklenir ve dönüşüm defalarca sayılırdı; ayrı sayfa yapmanın
+   sebebi tam olarak bu. `/odeme` ile aynı gerekçe zinciri (bkz. yukarısı).
+   ⚠️ Adres `/tesekkur`: ödeme dönüşü buraya `controllers/billingController.js`
+      → `tesekkurAdresi()` ile geliyor ve tek kullanımlık `?jeton=` taşıyor.
+   ⚠️⚠️ CADDY + NEXT: bu yol `Caddyfile`daki `@express` listesine eklendi, ama
+      O DOSYA DEPLOY İLE GİTMİYOR (`deploy.sh --exclude='Caddyfile'`), VPS'te
+      elle eklenmeli (DEPLOY.md). Gerçekten dağıtılan ağ `landing/next.config.ts`
+      → `EXPRESS_YOLLARI`; orada yoksa istek Next'e düşer ve 404 verir.
+   ⚠️⚠️ `no-store`, `no-cache` DEĞİL: sayfa TEK KULLANIMLIK bir jetonla açılıyor
+      ve tarayıcının geri/ileri önbelleğinden yeniden çalıştırılması dönüşüm
+      betiğini de yeniden çalıştırır. `no-cache` "her seferinde doğrula" demek,
+      "saklama" demek DEĞİL. Sayfanın kendi damgası (localStorage) ikinci
+      savunma; birincisi bu başlık. Belge ödeme verisi taşımıyor (makbuz ayrı
+      bir POST ile alınıyor), yani sebep sır değil, tekrarlanan dönüşüm.
+   ⚠️⚠️ DOSYA YOKSA BOŞ SAYFA BASMA. `serveVersionedHtml` okuyamadığı dosya için
+      BOŞ GÖVDEYLE 200 dönüyor (app.html/odeme.html her zaman var olduğu için bu
+      dal hiç görülmemişti). `public/tesekkur.html` bu işte paralel yazıldı;
+      sunucu tarafı o dosya olmadan commit'lenirse ödeme yapan HER müşteri
+      bembeyaz ekran görürdü, üstelik 200 döndüğü için hiçbir izleme kırmızıya
+      dönmezdi. Yedek belge dönüşüm etiketi TAŞIMIYOR, bilerek: ölçüm eksik
+      kalır, yanlış ölçüm oluşmaz (deponun her yerindeki tercih). */
+const YEDEK_TESEKKUR_HTML = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Ödemen alındı</title></head><body style="font-family:system-ui,Arial,sans-serif;padding:48px;color:#334155;max-width:640px;margin:0 auto;"><h1>Ödemen alındı</h1><p>Aboneliğin başladı ve plan hakların hesabına tanımlandı.</p><p><a href="/dashboard">Panele dön</a></p></body></html>`;
+const tesekkurBelgesiVar = fs.existsSync(path.join(PUBLIC_DIR, 'tesekkur.html'));
+if (!tesekkurBelgesiVar) {
+  logger.warn('[tesekkur] public/tesekkur.html yok, yedek belge sunulacak (dönüşüm etiketi YOK)');
+}
+const tesekkurShell = tesekkurBelgesiVar
+  ? serveVersionedHtml('tesekkur.html', { cacheControl: 'no-store' })
+  : (_req, res) => res.set('Cache-Control', 'no-store').type('html').send(YEDEK_TESEKKUR_HTML);
 
 /* ⚠️⚠️ KÖK ROTASI KALDIRILDI (08-12) — ESKİ LANDING SİLİNDİ.
    Burada `app.get('/', serveVersionedHtml('index.html'))` vardı ve
@@ -204,6 +237,8 @@ app.get([
 ], appShell);
 // Ödeme: panel kabuğunun DIŞINDA, kendi çıplak belgesinde (gerekçe yukarıda).
 app.get('/odeme', odemeShell);
+// Ödeme sonrası onay sayfası: aynı gerekçe, ayrıca dönüşüm etiketinin evi.
+app.get('/tesekkur', tesekkurShell);
 // Paylaşılabilir GEO+SEO sağlık raporu (#13) — PUBLIC, login'siz, token'lı (ajans kozu).
 app.get('/r/:token', async (req, res) => {
   try {

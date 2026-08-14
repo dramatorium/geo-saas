@@ -61,7 +61,15 @@
         etiket gerekiyor. Etiket gelince buraya `kayit: 'AW-.../...'` satırı
         eklenip çağrı yerine `okamiCerez.donusum('kayit')` yazmak yeterli;
         `donusum()` tanımadığı ada sessizce `false` dönüyor, yani yarım
-        bağlanmış bir dönüşüm hata üretmiyor. */
+        bağlanmış bir dönüşüm hata üretmiyor.
+     ⚠️⚠️ `abonelik` DÖNÜŞÜMÜNÜ BUGÜN BU DOSYA GÖNDERMİYOR (2026-08-14). Olay,
+        Google'ın kurulum talimatına birebir uymak için gerçek bir onay
+        sayfasına taşındı: `public/tesekkur.html`, `<head>` içinde, Google
+        etiketinin hemen ardından. O sayfa rıza kapısını BİLEREK atlıyor
+        (gerekçe orada) ve bu yüzden bu dosyayı hiç yüklemiyor.
+        Sonuç: `donusumGonder`in bugün çağıranı yok. Silinmedi çünkü rıza
+        kapılı yol hâlâ doğru yol ve sıradaki dönüşüm (kayıt) buradan
+        gidecek; `send_to` tablosunun tek yeri de burası. */
   var ADS_DONUSUMLERI = {
     abonelik: 'AW-18344712328/uDNLCLuFi9wcEIixuKtE'
   };
@@ -361,12 +369,24 @@
        (b) zorunlu çerezlerin hizmet için kullanıldığı, (c) diğer çerezlerin amacı,
        (d) bunların açık rızaya tabi olduğu, (e) tercihin sonradan değiştirilebileceği
        ve aydınlatma metnine bağlantı. Daha fazla kısaltırsan bunlardan biri düşer. */
+    /* ⚠️⚠️ 2026-08-14: "YALNIZCA AÇIK RIZANIZLA" ARTIK TEK BAŞINA DOĞRU DEĞİL.
+       Ödeme onay sayfası (`/tesekkur`) Google Ads etiketini rıza kapısı olmadan
+       yüklüyor (kullanıcı kararı; gerekçe tesekkur.html başında). Metin bu
+       yüzden istisnayı AÇIKÇA söylüyor: söylemeseydik bandın kendisi yanlış
+       beyan olurdu ve 08-08'de tam olarak bu sınıftan bir yalan temizlenmişti.
+       ⚠️ İstisna cümlesini silmek istiyorsan önce `/tesekkur`daki koşulsuz
+          etiketi kaldır; ikisi birlikte durmak zorunda.
+       ⚠️⚠️ CÜMLE KISA TUTULDU, SÜSLEME DEĞİL BOY MESELESİ: bant `position:fixed`
+          ve mobilde ekranın üçte birini kaplıyor; 08-11'de hero'nun dönüşüm
+          butonunu ÖRTTÜĞÜ ölçülmüştü. Ölçüm (375x812): eski metin 269px, ilk
+          uzun taslak 308px (+39), bu hâli 288px (+19). Uzatacaksan önce
+          `alaniAyir` payını ve hero'yu 375x812'de ÖLÇ. */
     bant.innerHTML =
       '<h2>' + CEREZ_SIMGE + 'Bu sitede çerez kullanılıyor</h2>' +
       '<p>Çerezler yoluyla kişisel verileriniz işlenir. Zorunlu çerezler sitenin çalışması ' +
-      'için kullanılır; reklam ve pazarlama çerezleri ise yalnızca açık rızanızla ' +
-      'yerleştirilir ve verileri yurt dışına aktarılır. Tercihinizi sonradan ' +
-      'değiştirebilirsiniz. ' +
+      'için kullanılır; reklam ve pazarlama çerezleri açık rızanızla yerleştirilir ve ' +
+      'verileri yurt dışına aktarılır. Ödeme onay sayfasında ise ölçüm rızanızdan ' +
+      'bağımsız çalışır. Tercihinizi sonradan değiştirebilirsiniz. ' +
       '<a href="' + METIN_YOLU + '">Çerez Aydınlatma Metni</a></p>' +
       '<div class="okc-btns">' +
       '<button type="button" class="okc-btn" data-okc="kabul">Hepsini Kabul Et</button>' +
@@ -430,6 +450,14 @@
         '<p>Google Ads dönüşüm ölçümü ve yeniden pazarlama. Hangi reklamın kayıtla ' +
         'sonuçlandığını ölçmemizi sağlar. Sağlayıcı Google Ireland Limited ve Google LLC ' +
         'olup veriler yurt dışına aktarılır.</p>' +
+        /* ⚠️ İSTİSNA BURADA DA YAZIYOR (bandda kısa hâli var). Anahtarı kapalı
+           bırakan kullanıcı ödeme onay sayfasında da hiçbir şey olmadığını
+           sanmamalı. İkinci cümle uygulamanın birebir karşılığı: o sayfa
+           reddedilmiş tercihi Consent Mode ile `denied` yazıyor, yani olay
+           çerezsiz gidiyor ve cihaza reklam çerezi yazılmıyor. */
+        '<p>Ödeme onay sayfası bu tercihin dışındadır: satın alma tamamlandığında dönüşüm ' +
+        'etiketi orada rızadan bağımsız çalışır. Bu tercih kapalıysa etiket çerezsiz ' +
+        'çalışır, cihazınıza reklam çerezi yazılmaz.</p>' +
         '<p class="okc-sure">Birinci ve üçüncü taraf. _gcl_au 90 gün, test_cookie oturum süresince.</p></div>' +
 
         '<div class="okc-btns">' +
@@ -467,6 +495,10 @@
         gider.
      ⚠️ TEK KULLANIM ÇAĞIRANDA: hangi işlemin bir kez sayılacağını (ödeme kimliği,
         abonelik başlangıcı) yalnız çağıran bilir. Burada damga tutmuyoruz.
+     ⚠️ BUGÜN ÇAĞIRANI YOK (gerekçe ADS_DONUSUMLERI notunda): abonelik dönüşümü
+        `/tesekkur` sayfasına taşındı. Buraya yeni bir çağıran eklerken damgayı
+        `localStorage['okami:ads-donusum']` listesiyle paylaş, yoksa aynı ödeme
+        iki yerden sayılır.
      @param ad ADS_DONUSUMLERI anahtarı ('abonelik')
      @param secenekler { deger:number, paraBirimi:string, islemKimligi:string }
      @returns true = olay gönderildi */

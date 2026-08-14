@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <!-- ⚠️⚠️ BU SAYFA NEDEN VAR: GOOGLE'IN DÖNÜŞÜM MODELİ "SATIN ALMA ONAY
+         SAYFASI" VARSAYIYOR, BİZDE YOKTU.
+         Ads'in verdiği kurulum "1. adım: Sayfa yükleme (dönüşüm tamamlandıktan
+         SONRA, ör. satın alma onay sayfasında)" diyor. Bugüne kadar ödeme dönüşü
+         BILLING_RESULT_URL ile /dashboard'a düşüyordu, yani onay sayfası PANELİN
+         KENDİSİYDİ. Snippet oraya konsaydı panel her açıldığında (her giriş, her
+         tam yenileme) dönüşüm sayılırdı ve Ads hesabı kullanılamaz veriyle
+         dolardı. Bu yüzden gerçek bir onay sayfası açıldı.
+
+         ⚠️ ÇIPLAK BELGE, PANEL KABUĞU DEĞİL (odeme.html deseni): Tailwind yok,
+            panel teması yok, app.js yok. Sayfa tek amaçlı; panelin 894 KB'lık
+            modülünü yüklemesinin hiçbir karşılığı yok.
+
+         ⚠️⚠️ SAYFA YALNIZ SUNUCUNUN VERDİĞİ TEK KULLANIMLIK JETONLA DÖNÜŞÜM
+            SAYAR. Adres çubuğuna elle yazılarak açılırsa (ya da yenilenirse)
+            makbuz gelmez ve olay hiç gönderilmez. Sözleşme:
+              1. iyzico callback'i abonelik ACTIVE olunca /tesekkur?jeton=... 'a
+                 303 ile yolluyor (controllers/billingController.js).
+              2. Sayfa POST /api/v1/billing/tesekkur/dogrula ile jetonu
+                 TÜKETİYOR; sunucu makbuzu (ödeme kimliği, paket, tutar)
+                 döndürüyor ve jetonu bir daha kabul etmiyor.
+            Tutar adreste TAŞINMIYOR: taşınsaydı Ads'e sahte değer göndermek bir
+            URL yazmak kadar kolay olurdu.
+
+         UYARI: BU DOSYADAKİ YORUMLARDA TERS TIRNAK KULLANMA. app.js kuralı
+         buraya teknik olarak düşmüyor ama iki dosya arasında kopyala/yapıştır
+         yapıldığında tuzak taşınıyor; kod adlarını tırnaksız yaz. -->
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Okami · Ödemen alındı</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Tek kullanımlık, jetona bağlı bir yüzey: dizine girmemeli. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="Okami abonelik ödemesi onay sayfası: ödeme özeti ve panele dönüş." />
+
+    <!-- ══════════ CONSENT MODE VARSAYILANLARI (Google etiketinden ÖNCE) ══════════
+         ⚠️⚠️ ÇEREZ TAAHHÜDÜ BU SAYFADA BİLEREK FARKLI (kullanıcı kararı,
+            2026-08-14): Google etiketi burada KOŞULSUZ yükleniyor, çünkü Ads'in
+            dönüşüm modeli bunu varsayıyor. Sitenin geri kalanında (panel +
+            landing) cerez.js "basic" kipi aynen duruyor: rıza gelene kadar
+            googletagmanager'a tek istek bile gitmiyor. Bu sayfa cerez.js'i
+            BİLEREK YÜKLEMİYOR; yükleseydi rıza kapısı etiketi durdurur ve
+            sayfanın tek işi yapılamazdı.
+         ⚠️ AÇIK REDDİ YİNE DE ONURLANDIRIYORUZ: kullanıcı bandda "Hepsini
+            Reddet" dediyse (okami_cerez çerezi, reklam:false) consent
+            varsayılanı denied yazılıyor. Sonuç: dönüşüm yine ölçülüyor ama
+            çerezsiz (Google tarafında modelleniyor) ve cihaza _gcl_au
+            yazılmıyor. Karar yoksa granted, çünkü bu sayfanın taahhüdü artık
+            "ödeme onay sayfasında ölçüm rızadan bağımsız çalışır" ve çerez
+            bandının metni de bunu söylüyor.
+         ⚠️ Değer BİREBİR granted/denied olmalı; Google'ın API'sinde başka her
+            değer sessizce denied sayılıyor.
+         ⚠️ SIRA HAYATİ: consent blokları gtag.js'ten SONRA çalışırsa yok
+            sayılıyor (Google'ın kendi uyarısı). Bu yüzden satır içi ve etiketin
+            üstünde; harici dosyaya taşıma. -->
+    <script>
+      (function () {
+        'use strict';
+        window.dataLayer = window.dataLayer || [];
+        function okamiGtag() { window.dataLayer.push(arguments); }
+        var reddetti = false;
+        try {
+          var m = document.cookie.match(/(?:^|; )okami_cerez=([^;]*)/);
+          if (m) {
+            var karar = JSON.parse(decodeURIComponent(m[1]));
+            reddetti = Boolean(karar && karar.reklam === false);
+          }
+        } catch (e) {
+          reddetti = false; /* bozuk çerez rıza değildir; ölçüm yine yapılır */
+        }
+        okamiGtag('consent', 'default', {
+          ad_storage: reddetti ? 'denied' : 'granted',
+          ad_user_data: reddetti ? 'denied' : 'granted',
+          ad_personalization: reddetti ? 'denied' : 'granted',
+          /* Analitik ürünü yok; karşılığı olmayan bir izni açmıyoruz. */
+          analytics_storage: 'denied'
+        });
+        /* Reddedenin tıklama kimliği de taşınmasın. */
+        if (reddetti) okamiGtag('set', 'ads_data_redaction', true);
+      })();
+    </script>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18344712328"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'AW-18344712328');
+    </script>
+
+    <!-- Event snippet for Abonelik Başlatıldı - 1 conversion page -->
+    <script>
+      /* ⚠️⚠️ GOOGLE'IN BLOĞU BİREBİR BURADA: head içinde, Google etiketinin
+         HEMEN ARDINDA, sayfa yükleme tetikleyicisiyle. İki bilinçli fark var:
+           1. value: Google'ın verdiği blokta 1.0 yazıyor, o ÖRNEK değer. Gerçek
+              tutarlar ₺10.000 / ₺15.000 / ₺20.000; sabit 1.0 ile Ads teklif
+              optimizasyonu ROAS hesaplayamaz ve üç paket aynı değerde görünür.
+              Tutar sunucudan gelen makbuzdan, gelmezse 1.0 yedeğinden.
+           2. transaction_id: Google'ın bloğunda yok, eklendi ve ZORUNLU.
+              Ads'teki sayım yöntemi "Her" (Every), yani ikinci bir olay
+              kendiliğinden YUTULMUYOR; aynı işlemi tekilleştiren tek Google
+              tarafı güvence bu alan. Değer sunucudan gelen ödeme kimliği;
+              kimlik yoksa tesekkur.js olayı hiç göndermiyor.
+         ⚠️ ÇAĞRI NEDEN HEMEN BURADA DEĞİL: tutar sayfaya adresle gelmiyor
+            (gelseydi uydurulabilirdi), sunucudan tek kullanımlık jetonla
+            alınıyor. Bu yüzden blok yükü tanımlıyor, çağrıyı makbuz elimize
+            geçince tesekkur.js yapıyor. Ads açısından fark yok: gtag.js zaten
+            asenkron yükleniyor ve olay o gelene kadar dataLayer'da bekliyor.
+         ⚠️ send_to ve currency'ye DOKUNMA; ikisi de Ads panelinden geliyor. */
+      window.okamiAbonelikDonusumu = function (deger, islemKimligi) {
+        gtag('event', 'conversion', {
+            'send_to': 'AW-18344712328/uDNLCLuFi9wcEIixuKtE',
+            'value': deger,
+            'currency': 'TRY',
+            'transaction_id': islemKimligi
+        });
+      };
+    </script>
+
+    <style>
+      /* ⚠️ Tokenlar odeme.html ile BİREBİR aynı (kopyalandı, paylaşılmadı):
+         iki sayfa da panel CSS'ini bilerek yüklemiyor. Ödemeden buraya geçen
+         kullanıcı aynı yüzeyde kalmalı; birini değiştirirsen diğerine de taşı. */
+      :root{
+        --page:#1b1b1e; --card:#232327; --inset:#2b2b30;
+        --ink:#f7f7f5; --sub:#d4d0ca; --faint:#9d988f;
+        --hair:rgba(255,255,255,.08); --rule:rgba(255,255,255,.13);
+        --ac:#e8794a; --ac-fill:#bf4d24; --ac-soft:rgba(232,121,74,.16);
+      }
+      *{ box-sizing:border-box; }
+      body{
+        margin:0; background:var(--page); color:var(--ink);
+        font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+        font-size:14px; line-height:1.55; font-variant-numeric:tabular-nums;
+        -webkit-font-smoothing:antialiased;
+      }
+      .tk-bar{ border-bottom:1px solid var(--hair); }
+      .tk-bar-ic{ max-width:1020px; margin:0 auto; padding:16px 22px; display:flex; align-items:center; gap:14px; }
+      .tk-bar img{ height:26px; width:auto; display:block; }
+
+      .tk-wrap{ max-width:620px; margin:0 auto; padding:48px 20px 72px; }
+      /* ⚠️ Seçici DAR: [hidden] için genel bir kural yazmıyoruz. Bu sayfada
+         üçüncü taraf markup'ı yok ama geniş kural alışkanlığı ödeme sayfasında
+         iyzico'nun ekran geçişlerini kilitlemişti (08-13); aynı deseni buraya
+         taşımıyoruz. */
+      .tk-blok[hidden]{ display:none; }
+
+      .tk-kart{ background:var(--card); border:1px solid var(--hair); border-radius:18px; padding:30px 26px; }
+      @media(max-width:420px){ .tk-kart{ padding:24px 18px; } .tk-wrap{ padding:32px 16px 56px; } }
+
+      /* Onay simgesi: halka + tik, ikisi de marka rengi. Çerçeve turuncu, tik
+         nötr olsaydı yarım boyanmış görünürdü. */
+      .tk-simge{ width:52px; height:52px; border-radius:50%; background:var(--ac-soft);
+        border:1px solid rgba(232,121,74,.34); color:var(--ac);
+        display:flex; align-items:center; justify-content:center; margin-bottom:18px; }
+      .tk-simge svg{ display:block; }
+
+      h1{ margin:0 0 8px; font-size:23px; font-weight:700; letter-spacing:-.022em; line-height:1.25; }
+      .tk-alt{ margin:0; color:var(--sub); font-size:14px; }
+
+      .tk-ozet{ margin-top:22px; background:var(--inset); border:1px solid var(--hair); border-radius:12px; padding:4px 16px; }
+      .tk-satir{ display:flex; align-items:baseline; justify-content:space-between; gap:16px;
+        padding:11px 0; border-top:1px solid var(--hair); font-size:13.5px; color:var(--sub); }
+      .tk-satir:first-child{ border-top:0; }
+      /* ⚠️ min-width:0 + kırılma: uzun paket adı 390px'te satırı taşırıyordu. */
+      .tk-deger{ color:var(--ink); font-weight:650; text-align:right; min-width:0; overflow-wrap:anywhere; }
+      .tk-tutar{ font-size:19px; font-weight:700; letter-spacing:-.02em; }
+
+      .tk-btns{ display:flex; flex-wrap:wrap; gap:10px; margin-top:24px; }
+      .tk-btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px;
+        background:var(--ac-fill); color:#fff; border:0; border-radius:10px; padding:11px 18px;
+        font:inherit; font-size:13.5px; font-weight:650; cursor:pointer; text-decoration:none; }
+      .tk-btn:hover{ filter:brightness(1.08); }
+      .tk-btn.ikincil{ background:transparent; color:var(--sub); border:1px solid var(--rule); }
+      .tk-btn.ikincil:hover{ color:var(--ink); filter:none; }
+      .tk-btn:focus-visible{ outline:2px solid var(--ac); outline-offset:2px; }
+      @media(max-width:420px){ .tk-btn{ flex:1 1 100%; } }
+
+      /* Makbuz beklenirken: küçük, kendi hâlinde bir durum satırı. */
+      .tk-durum{ display:flex; align-items:center; gap:10px; color:var(--faint); font-size:13px; }
+      .tk-spin{ width:14px; height:14px; border-radius:50%; border:2px solid var(--rule);
+        border-top-color:var(--ac); animation:tkDon .8s linear infinite; flex:none; }
+      @keyframes tkDon{ to{ transform:rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce){ .tk-spin{ animation:none; } }
+
+      .tk-not{ margin:26px 0 0; font-size:11.5px; line-height:1.65; color:var(--faint); }
+      .tk-not a{ color:var(--ac); }
+    </style>
+    <!-- Gövdeyi dolduran ve makbuzu doğrulayan betik AYRI DOSYADA: satır içi
+         mantık ne kadar azsa CSP o kadar sade kalıyor (same-origin dosya
+         script-src 'self' ile zaten izinli, nonce'a bile gerek yok).
+         ⚠️ defer: DOM hazır olduktan sonra koşsun. Dönüşüm çağrısını da bu
+            dosya yapıyor (gerekçe olay bloğunda). -->
+    <script src="/tesekkur.js" defer></script>
+  </head>
+  <body>
+    <header class="tk-bar">
+      <div class="tk-bar-ic">
+        <a href="/dashboard" aria-label="Okami"><img src="/img/logo-okami-light.svg" alt="Okami" width="70" height="26" /></a>
+      </div>
+    </header>
+
+    <main class="tk-wrap">
+      <!-- ⚠️⚠️ ONAY BLOĞU BAŞLANGIÇTA GİZLİ. Ters kurulsaydı (onay görünür, JS
+           gizler) betik patladığında ya da makbuz doğrulanamadığında ödeme
+           yapmamış birine "Ödemen alındı" yazardık. Yanlış tarafa düşmenin
+           bedeli asimetrik. -->
+      <section class="tk-blok tk-kart" id="tkOnay" hidden>
+        <div class="tk-simge" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5.2 5.2L20 7"/></svg>
+        </div>
+        <h1>Ödemen alındı</h1>
+        <p class="tk-alt">Aboneliğin başladı. Panelden kaldığın yerden devam edebilirsin.</p>
+
+        <div class="tk-ozet">
+          <div class="tk-satir"><span>Paket</span><span class="tk-deger" id="tkPaket">—</span></div>
+          <div class="tk-satir"><span>Ödenen tutar</span><span class="tk-deger tk-tutar" id="tkTutar">—</span></div>
+          <div class="tk-satir" id="tkKimlikSatir" hidden><span>Ödeme kimliği</span><span class="tk-deger" id="tkKimlik">—</span></div>
+        </div>
+
+        <div class="tk-btns">
+          <a class="tk-btn" id="tkPanel" href="/dashboard">Panele dön</a>
+          <a class="tk-btn ikincil" href="/billing">Faturalandırma</a>
+        </div>
+      </section>
+
+      <!-- Makbuz sorulurken görünen ara durum. Jeton yoksa hiç gösterilmiyor
+           (tesekkur.js doğrudan bilgi dalını açıyor), yani boşuna dönen bir
+           çarkıfelek olmuyor. -->
+      <section class="tk-blok tk-kart" id="tkYukleniyor" hidden>
+        <div class="tk-durum"><span class="tk-spin"></span> Ödeme özetin alınıyor…</div>
+      </section>
+
+      <section class="tk-blok tk-kart" id="tkBilgi">
+        <h1 id="tkBilgiBaslik">Bu sayfa ödeme sonrası açılır</h1>
+        <p class="tk-alt" id="tkBilgiMetin">
+          Buraya doğrudan geldiğin ya da sayfayı yenilediğin için ödeme özetini gösteremiyoruz;
+          onay bağlantısı tek kullanımlıktır. Ödemen alındıysa planını Faturalandırma ekranından
+          görebilirsin.
+        </p>
+        <div class="tk-btns">
+          <a class="tk-btn" href="/dashboard">Panele dön</a>
+          <a class="tk-btn ikincil" href="/billing">Faturalandırma</a>
+        </div>
+      </section>
+
+      <!-- ⚠️ AÇIKLAMA HER DALDA GÖRÜNÜR: Google etiketi bu sayfada koşulsuz
+           yükleniyor, yani makbuz olmasa da googletagmanager'a istek gidiyor.
+           Bunu yalnız onay dalında söylemek eksik bilgilendirme olurdu. -->
+      <p class="tk-not">
+        Ödemeni ölçebilmek için bu onay sayfasında Google Ads dönüşüm etiketi rızadan bağımsız
+        çalışır ve verileri yurt dışına aktarılır; sitenin geri kalanında reklam çerezleri
+        yalnızca açık rızanla yerleştirilir.
+        <a href="/cerezler">Çerez Aydınlatma Metni</a>
+      </p>
+    </main>
+  </body>
+</html>

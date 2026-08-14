@@ -989,85 +989,25 @@ function renderSignupOnboarding(prefill = {}) {
  *    adımında bekleyen kullanıcı tekrar deneyip 409 görür ve doğru mesajı alır
  *    (odeme.js), ödemediği hâlde tik görene ise kimse doğruyu söylemiyor.
  */
-/* ══════════ GOOGLE ADS: "ABONELİK BAŞLATILDI" DÖNÜŞÜMÜ ══════════
-   ⚠️⚠️ NEDEN BURADA: kullanıcı "bunu sipariş sonrası sayfasına kur" dedi ve o
-      sayfa AYRI BİR HTML DEĞİL: `controllers/billingController.js` →
-      `billingResultRedirect()` dönüşü `BILLING_RESULT_URL`e (üretimde
-      `/dashboard`) `?status=` ekleyerek yapıyor, `/billing/result/:status` de
-      panel kabuğuna düşüyor. Yani sipariş sonrası sayfası = PANEL.
-   ⚠️⚠️ HÜKÜM `?status=success` DEĞİL, DOĞRULANMIŞ ABONELİK. Parametre adres
-      çubuğuna elle yazılabiliyor; dönüşüm oraya bağlansaydı sahte dönüşüm
-      üretmek bir URL yazmak kadar kolay olurdu. Kapı `abonelikAktifMi()`, yani
-      `/api/v1/billing/status` yanıtındaki gerçek abonelik kaydı.
-   ⚠️⚠️ TEK KULLANIM: dönüş işareti 45 dakika yaşıyor ve panel o pencerede
-      defalarca açılabiliyor; damgasız her açılış yeni bir dönüşüm sayardı
-      (Ads'te şişmiş dönüşüm). Damga ÖDEME KİMLİĞİNE bağlı (`recentPayments[0].id`),
-      yani aynı ödeme bir kez sayılıyor; kimlik yoksa abonelik başlangıç damgası
-      kullanılıyor. Damga olay GÖNDERİLDİKTEN SONRA yazılıyor.
-   ⚠️ DEĞER GERÇEK TUTAR: `recentPayments[0].amount` (müşterinin bugün ödediği
-      tutar), yoksa katalogdaki indirimli tutar, o da yoksa liste fiyatı. Sabit
-      1.0 gönderilseydi üç paket Ads'te aynı değerde görünür ve ROAS
-      hesaplanamazdı. ⚠️ Ads'teki dönüşüm eylemi "her dönüşüm için aynı değer"
-      olarak ayarlıysa buradaki değer zaten yok sayılır; gerçek tutarı
-      göndermenin riski yok.
-   ⚠️ RIZA KAPISI BİZDE DEĞİL: `okamiCerez.donusum()` rızayı kendi okuyor
-      (`cerez.js`). Burada ikinci bir bayrak tutmuyoruz, ayrışırdı. */
-const ADS_DONUSUM_DAMGASI = 'okami:ads-donusum';
-const ADS_DAMGA_TAVANI = 20;
-function adsDamgaVar(anahtar) {
-  try {
-    const ham = localStorage.getItem(ADS_DONUSUM_DAMGASI);
-    const liste = ham ? JSON.parse(ham) : [];
-    return Array.isArray(liste) && liste.indexOf(anahtar) >= 0;
-  } catch { return false; }
-}
-function adsDamgaYaz(anahtar) {
-  try {
-    const ham = localStorage.getItem(ADS_DONUSUM_DAMGASI);
-    const cozulen = ham ? JSON.parse(ham) : [];
-    const liste = Array.isArray(cozulen) ? cozulen : [];
-    liste.push(anahtar);
-    /* Son N damga yeter: liste sınırsız büyürse localStorage kotasını yer. */
-    localStorage.setItem(ADS_DONUSUM_DAMGASI, JSON.stringify(liste.slice(-ADS_DAMGA_TAVANI)));
-  } catch { /* depolama kapalı: dönüşüm yine gider, tekrar riski kalır */ }
-}
-/**
- * @param durum `/api/v1/billing/status` yanıtı (DOĞRULANMIŞ olmalı)
- * @param paketId dönüş işaretinden gelen paket (yedek kaynak)
- * @returns true = olay gönderildi
- */
-function adsAbonelikDonusumu(durum, paketId) {
-  if (!durum) return false;
-  const odemeler = Array.isArray(durum.recentPayments) ? durum.recentPayments : [];
-  const odeme = odemeler.find(function (p) { return p && p.status === 'PAID'; }) || null;
-  const sub = (durum.workspace && durum.workspace.billingSubscription) || null;
-  const paket = (odeme && odeme.packageId) || (sub && sub.packageId) || paketId || '';
-  /* Damga anahtarı: ödeme kimliği > abonelik başlangıcı > paket. Sonuncusu zayıf
-     ama hiç damga olmamasından iyi (aynı paketi ikinci kez alan müşteri nadir ve
-     o durumda ödeme kimliği zaten geliyor). */
-  const anahtar = (odeme && odeme.id) ? ('odeme:' + odeme.id)
-    : (sub && sub.startedAt ? ('abonelik:' + sub.startedAt) : ('paket:' + paket));
-  if (adsDamgaVar(anahtar)) return false;
-  let deger = (odeme && Number(odeme.amount) > 0) ? Number(odeme.amount) : 0;
-  if (!deger && paket) {
-    const katalog = (Array.isArray(durum.packages) ? durum.packages : []).find(function (p) { return p && p.id === paket; });
-    if (katalog) deger = Number(katalog.indirimliTRY) || Number(katalog.priceTRY) || 0;
-  }
-  /* ⚠️ Değişken adı `cerez`, `api` DEĞİL: bu dosyada `api()` global istek
-     yardımcısı ve aynı adı yerel olarak gölgelemek sonraki düzenlemede sessiz
-     bir hataya davetiye. */
-  const cerez = window.okamiCerez;
-  if (!cerez || typeof cerez.donusum !== 'function') return false;
-  const gonderildi = cerez.donusum('abonelik', {
-    deger: deger || undefined,
-    paraBirimi: (odeme && odeme.currency) || 'TRY',
-    islemKimligi: (odeme && odeme.id) || anahtar,
-  });
-  /* ⚠️ DAMGA YALNIZ GÖNDERİLDİYSE: rıza yokken damgalasaydık, kullanıcı sonradan
-     rıza verse bile o dönüşüm bir daha hiç gitmezdi. */
-  if (gonderildi) adsDamgaYaz(anahtar);
-  return gonderildi;
-}
+/* ══════════ GOOGLE ADS DÖNÜŞÜMÜ ARTIK BU DOSYADA DEĞİL ══════════
+   ⚠️⚠️ 2026-08-14 KARARI: "Abonelik Başlatıldı" dönüşümü GERÇEK bir onay
+      sayfasına taşındı (`public/tesekkur.html`). Sebep, Google'ın kurulum
+      talimatının kendisi: olay "dönüşüm tamamlandıktan SONRA açılan satın alma
+      onay sayfasında" tetiklenmeli. Bizde öyle bir sayfa yoktu; ödeme dönüşü
+      `BILLING_RESULT_URL` ile `/dashboard`a düşüyordu, yani onay sayfası PANELDİ.
+      Snippet panele konsaydı panel her açıldığında dönüşüm sayılırdı.
+      Burada duran `adsAbonelikDonusumu()` bunu damga + abonelik doğrulaması ile
+      tolere ediyordu; yeni sayfa devreye girince İKİSİ BİRDEN çalışsaydı aynı
+      ödeme iki kez sayılabilirdi, o yüzden bu taraf KALDIRILDI.
+   ⚠️⚠️ DAMGA BİÇİMİ SÖZLEŞME OLARAK KALDI: `/tesekkur` dönüşümü gönderdikten
+      sonra `localStorage['okami:ads-donusum']` listesine `odeme:<Payment.id>`
+      yazıyor. Bu, ESKİ SÜRÜMÜ AÇIK BIRAKMIŞ bir panel sekmesinin (dağıtım
+      anında olur) aynı ödemeyi ikinci kez saymasını da engelliyor: o sekmedeki
+      eski kod aynı listeyi aynı biçimle okuyor. Biçimi değiştirme.
+   ⚠️ `okamiCerez.donusum()` (cerez.js) YERİNDE DURUYOR ve rıza kapılı; onay
+      sayfası onu BİLEREK kullanmıyor (orada etiket koşulsuz yükleniyor,
+      gerekçesi tesekkur.html başında). Panel bu yüzden hiçbir dönüşüm olayı
+      göndermiyor; buraya yeni bir gönderim eklemeden önce çift sayımı düşün. */
 
 function odemeDonusunuIsle(isaret) {
   const paket = (isaret && isaret.paket) || '';
@@ -1077,17 +1017,11 @@ function odemeDonusunuIsle(isaret) {
   try { if (routeParams().get('status')) history.replaceState(null, '', location.pathname); } catch { /* eski tarayıcı: kalsın */ }
   if (sonuc === 'success') {
     renderSignupOnboarding({ paket, odendi: true });
-    /* ⚠️⚠️ EKRAN HIZLI YOLDA, DÖNÜŞÜM DOĞRULANMIŞ YOLDA. Ekranı `?status`
-       parametresine göre çizmeye devam ediyoruz (kullanıcı beklememeli), ama
-       Ads dönüşümü için sunucuya soruyoruz: parametre adres çubuğuna
-       yazılabiliyor ve dönüşüm ona bağlansaydı sahte dönüşüm üretilebilirdi.
-       ⚠️ Bu dal olmadan GERÇEK dönüşümlerin ÇOĞU hiç sayılmazdı: başarılı
-          ödemelerin normal yolu tam olarak burası (aşağıdaki doğrulama dalına
-          yalnız parametre kaybolduğunda ya da `pending` olduğunda düşülüyor).
-       ⚠️ Hata yutuluyor: ölçüm ekranı bozmaz. */
-    billingDurumunuGetir(true)
-      .then(function (b) { if (abonelikAktifMi(b)) adsAbonelikDonusumu(b, paket); })
-      .catch(function () { /* dönüşüm ölçülemedi; kullanıcı akışı etkilenmiyor */ });
+    /* ⚠️ BURADA ADS DÖNÜŞÜMÜ YOK (2026-08-14). Eskiden bu dal
+       `billingDurumunuGetir(true)` ile aboneliği doğrulayıp dönüşüm
+       gönderiyordu; olay artık ödeme onay sayfasında (`/tesekkur`) ve iki
+       yerden birden gönderilseydi aynı ödeme iki kez sayılabilirdi.
+       Gerekçenin tamamı yukarıdaki blokta. */
     return;
   }
   /* Sunucu 'success' demedi. Doğrulama isteğini ÖNCE başlatıyoruz ki alttaki
@@ -1102,11 +1036,9 @@ function odemeDonusunuIsle(isaret) {
     if (b && Array.isArray(b.packages) && b.packages.length) billingPaketleri = b.packages;
     if (abonelikAktifMi(b)) {
       /* Ödeme gerçekten alınmış (callback gecikmiş ya da parametre kaybolmuş).
-         Şimdi tik hak edilmiş durumda. */
-      /* Ads dönüşümü de tam burada: doğrulama geçti. Tek kullanım damgası
-         `adsAbonelikDonusumu` içinde, yani iki dal aynı ödemeyi iki kez
-         saymıyor. */
-      adsAbonelikDonusumu(b, paket);
+         Şimdi tik hak edilmiş durumda.
+         ⚠️ Ads dönüşümü burada da GÖNDERİLMİYOR: tek kaynak `/tesekkur`
+            (gerekçe bu fonksiyonun üstündeki blokta). */
       renderSignupOnboarding({ paket, odendi: true });
       toast('Ödemen alındı. Kuruluma kaldığın yerden devam edelim.', 'ok');
       return;

@@ -86,6 +86,39 @@ Strict-Transport-Security` satırının üstünde duran uyarı bloğu VPS'te dü
 yapan kişinin gözüne girmiyor; **aynı uyarıyı VPS'teki `/opt/geo-saas/Caddyfile`
 dosyasına da elle yaz** (bu dosya oraya yalnız ilk kurulumda kopyalanıyor).
 
+### 6c) Ödeme sonrası teşekkür sayfası: `/tesekkur` VE `/tesekkur.js` (08-14)
+Başarılı abonelik ödemesi artık panele değil **`/tesekkur`** sayfasına dönüyor
+(Google Ads dönüşüm etiketinin evi). İki dosyanın da Express'ten gelmesi gerekiyor.
+
+```bash
+curl -sI https://www.okamihub.com/tesekkur    | head -3   # 200 + text/html + cache-control: no-store
+curl -sI https://www.okamihub.com/tesekkur.js | head -3   # 200 + application/javascript
+```
+
+| Gördüğün | Anlamı | Ne yapmalı |
+| --- | --- | --- |
+| ikisi de 200 | doğru | bir şey yapma |
+| `/tesekkur.js` 404 | betik Next'in 404'üne düşüyor | sayfa açılır ama makbuz hiç alınamaz: **her ödeme** "bu sayfa ödeme sonrası açılır" ekranıyla biter ve dönüşüm gitmez |
+| ikisi de 404 | yol hiçbir listede yok | aşağıdaki iki listeden en az birine ekle |
+
+İki liste var, **ikisi de elle tutuluyor**:
+1. `landing/next.config.ts` → `EXPRESS_YOLLARI` (deploy ile GİDİYOR, asıl ağ budur).
+2. VPS'teki `/opt/geo-saas/Caddyfile` → `@express path …` (deploy ile **GİTMİYOR**,
+   `deploy.sh --exclude='Caddyfile'`). Depodaki `Caddyfile`a eklendi ama oraya
+   ancak ilk kurulumda kopyalanıyor; **VPS'te elle ekle:**
+   ```
+   @express path … /odeme /tesekkur … /odeme.js /tesekkur.js …
+   ```
+   sonra `docker compose restart caddy`.
+
+⚠️ **`BILLING_RESULT_URL` DEĞİŞTİRİLMEK ZORUNDA DEĞİL.** Üretimde
+`https://www.okamihub.com/dashboard` olarak duruyor ve öyle kalabilir: başarılı
+dalda kod artık o değişkenin **yalnız origin'ini** (host) kullanıyor, yolunu
+atıyor ve `/tesekkur`a gidiyor (`controllers/billingController.js` →
+`tesekkurAdresi`). Başarısız/beklemede dalları hâlâ tam adrese `?status=` ile
+gidiyor, yani değişkeni `/tesekkur` yapmak **yanlış olur**: o zaman kartı
+reddedilen kullanıcı da teşekkür sayfasına düşer. Dokunma.
+
 ## 7) Pilotları yeni adrese bağla
 - WP eklentisi ayarlarında **API Adresi** = `https://api.DOMAIN.com`
 - Her tenant için panelden **Edge Anahtarı** oluştur → eklentiye yapıştır.
@@ -118,6 +151,8 @@ Manuel tar açacaksan **asla** `.env` ve `Caddyfile` ezme.
 ```bash
 curl -s  https://www.okamihub.com/api/health                    # {"status":"ok",...}
 curl -sI https://www.okamihub.com/ | grep -i strict-transport   # TAM OLARAK 1 satır
+curl -sI https://www.okamihub.com/tesekkur    | head -1         # 200 (ödeme dönüş sayfası)
+curl -sI https://www.okamihub.com/tesekkur.js | head -1         # 200 (yoksa dönüşüm hiç gitmez)
 ```
 İkincisi boş dönerse HSTS kaybolmuştur ve **hiçbir test/CI adımı bunu yakalamaz**:
 `Caddyfile` deploy paketinin dışında (yukarıda 6b) ve `npm test` ağa çıkmıyor.

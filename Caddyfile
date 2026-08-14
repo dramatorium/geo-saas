@@ -100,7 +100,13 @@ www.okamihub.com {
 	header Strict-Transport-Security "max-age=31536000"
 
 	# Next ayakta olmasa da çalışması gereken yollar → doğrudan Express.
-	@express path /api /api/* /dashboard /dashboard/* /admin /admin/* /billing /billing/* /tenant /tenant/* /profil /davet /odeme /login /register /forgot-password /reset-password /resend-verification /verify-email /r/* /mcp /.well-known/* /app.js /odeme.js /tailwind.css /theme-init.js
+	# ⚠️⚠️ `/tesekkur` + `/tesekkur.js` (08-14): ödeme sonrası onay sayfası.
+	#    Sayfanın kendisi Express'te (`public/tesekkur.html`) ve betiği ondan
+	#    ayrı bir dosya; İKİSİNİ BİRDEN yazmak zorunludur, yalnız sayfayı
+	#    eklersen belge gelir ama `/tesekkur.js` Next'in 404'üne düşer, makbuz
+	#    hiç alınamaz ve HER ödeme "bu sayfa ödeme sonrası açılır" ekranıyla
+	#    biter (dönüşüm de gitmez). Aynı çift `/odeme` + `/odeme.js`te de var.
+	@express path /api /api/* /dashboard /dashboard/* /admin /admin/* /billing /billing/* /tenant /tenant/* /profil /davet /odeme /tesekkur /login /register /forgot-password /reset-password /resend-verification /verify-email /r/* /mcp /.well-known/* /app.js /odeme.js /tesekkur.js /tailwind.css /theme-init.js
 
 	handle @express {
 		reverse_proxy api:3000

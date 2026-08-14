@@ -61,6 +61,13 @@ const EXPRESS_YOLLARI = [
   // Ödeme kendi çıplak belgesinde (panel kabuğu değil); gerekçe public/odeme.html
   "/odeme",
   "/odeme.js",
+  /* Ödeme onay sayfası da çıplak belge (gerekçe public/tesekkur.html).
+     ⚠️⚠️ İKİSİ BİRLİKTE OLMAK ZORUNDA. Yalnız `/tesekkur` eklenip `/tesekkur.js`
+        unutulursa sayfa açılır ama betik Next'in 404'ünü alır: kullanıcı her
+        ödemede "bu sayfa ödeme sonrası açılır" ekranıyla karşılaşır ve Google
+        Ads dönüşümü HİÇ gitmez. Sessiz kırılma, ödeme akışı sağlıklı görünür. */
+  "/tesekkur",
+  "/tesekkur.js",
   // auth akışının Next'e HENÜZ taşınmamış adımları
   /* ⚠️ `/login` BU LİSTEDE KALMALI ta ki Next'te gerçek bir login sayfası
      olana kadar. Bir ara "nasıl olsa Next'e taşıyacağım" diye çıkarılmıştı ve
