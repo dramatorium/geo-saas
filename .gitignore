@@ -28,6 +28,12 @@ Thumbs.db
 
 # Local assistant/tooling state
 .claude/
+# ⚠️ İSTİSNA: ajan TANIMLARI paylaşılır. `.claude/` yerel durum (izin listesi,
+# kilit dosyaları, 60 KB'lık settings.local.json) taşıdığı için topluca yok
+# sayılıyor; ama `agents/*.md` takımın kendisi ve depoda çalışan herkesin aynı
+# kurallarla çalışması için izlenmesi gerekiyor. Sır içermez.
+!.claude/agents/
+!.claude/agents/*.md
 .deploy-history
 .manual-history
 .auto-history
