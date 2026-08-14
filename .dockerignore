@@ -14,7 +14,3 @@ wp-plugin/*.zip
 *.md
 .DS_Store
 /tmp
-
-# LangGraph oneri ajani: ayri package.json, uygulama onu import etmiyor.
-# Uretim imajina girmesin (bagimliliklari ve boyutu prod ile alakasiz).
-agent
