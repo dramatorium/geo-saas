@@ -364,10 +364,28 @@ test('injector setup offers a paste-ready AI assistant prompt per method without
   assert.doesNotMatch(app, /aiSetupPrompt(?:Box)?\([^)]*latestRawKey/, 'edge key must never be passed into the AI prompt');
 });
 
-test('FREE plan cannot download or configure the injector from the dashboard', () => {
+/**
+ * ⚠️⚠️ BAŞLIK VE İDDİA 08-14'TE GÜNCELLENDİ: kapı artık KADEME değil SATIN
+ *    ALINAN PAKET (`services/billing/planLimits.js`). Üç self-servis paketin de
+ *    kademesi PRO ama `seo-danismanlik` injector'ı kapatıyor; "FREE planda
+ *    kullanılamaz" cümlesi o müşteriye YANLIŞ katmanı gösteriyordu ("zaten
+ *    PRO'yum" diyor). Test artık metni değil SÖZLEŞMEYİ kilitliyor:
+ *    (a) yetki sunucudan geliyor, (b) mesaj kademeyi suçlamıyor, (c) zip
+ *    korumalı uçtan iniyor.
+ */
+test('injector indirme/kurulum yetkisi SUNUCUDAN gelir ve mesaj kademeyi suçlamaz', () => {
   const app = readFileSync(jsPath, 'utf8');
   assert.match(app, /tenant\.planAccess\?\.injectorAllowed/, 'injector UI must use server-provided plan access');
-  assert.match(app, /Injector dosyaları ve edge anahtarları FREE planda kullanılamaz/);
+  assert.match(app, /bu pakette yok/, 'kapalı durum mesajı paket bazlı olmalı');
+  /* ⚠️ YASAK METİN TARAMASI YORUMSUZ GÖVDEDE: kaldırdığımız cümleyi "geri koyma"
+     diye ANLATAN yorum da dosyada duruyor ve ham metinde taranırsa nöbetçi kendi
+     açıklamasına takılıyor (bu testte bir kez oldu). */
+  const gorunen = app.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(
+    gorunen,
+    /FREE planda kullanılamaz/,
+    'kademeyi suçlayan eski metin geri gelmiş; PRO müşterisi de bu kartı görebiliyor'
+  );
   assert.match(app, /data-protected-download="\/api\/v1\/edge\/injector\/wordpress"/);
   assert.doesNotMatch(app, /href="\/downloads\/geo-saas-injector\.zip"/, 'injector zip must not be a public static link');
 });

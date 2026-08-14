@@ -101,21 +101,61 @@ test('şablonda sabit e-posta adresi yok (placeholder ve kendi adresimiz hariç)
   );
 });
 
+/* ⚠️ DESEN 08-14'TE GÜNCELLENDİ: etiketler artık `for` özniteliği taşıyor
+   (aşağıdaki erişilebilirlik testi bunu ZORUNLU kılıyor), o yüzden eski
+   `<label>` birebir eşleşmesi 0 alan buluyordu ve test "parser bozulmuş"
+   diyerek düşüyordu. Öznitelikler yakalanıyor ama görmezden geliniyor;
+   test hâlâ SADECE ön-doldurulmuş `value`ları arıyor. */
+const SET_FIELD_DESENI = /<div class="set-field"><label[^>]*>([^<]*)<\/label><input class="input"([^>]*)>/g;
+
 test('profil alanları BOŞ gönderilir (JS dolduruyor, şablon ön-doldurmaz)', () => {
   // bindAccount() inputs[0..2]'yi user.name/username ile doldurur; şablonda dolu bir
   // value kalırsa o değer başka kullanıcıya AİT görünür ve yanlışlıkla kaydedilebilir.
-  const fields = [...CODE.matchAll(/<div class="set-field"><label>([^<]*)<\/label><input class="input"([^>]*)>/g)];
+  const fields = [...CODE.matchAll(SET_FIELD_DESENI)];
   assert.ok(fields.length >= 4, `beklenenden az .set-field bulundu (${fields.length}) — parser bozulmuş olabilir`);
 
+  /* ⚠️ NÖTR VARSAYILANLAR İSTİSNA, kişi verisi DEĞİL. Bugün tek örnek fatura
+     formundaki `country="Turkey"`: iyzico profili ülke istiyor, hedef pazar
+     Türkiye ve alan yine düzenlenebilir. Bu nöbetçinin işi BAŞKASININ
+     verisini yakalamak (`kadirhan@lagantyapi.com` tam olarak bir `value`da
+     sızmıştı); listeye kimseye ait olmayan sabitler girer.
+     ⚠️ Buraya bir isim, e-posta, telefon ya da alan adı EKLEME. */
+  const NOTR_VARSAYILANLAR = new Set(['Turkey']);
   const prefilled = fields
     .map(([, label, attrs]) => ({ label: label.trim(), value: (attrs.match(/value="([^"]*)"/) || [])[1] }))
-    .filter(({ value }) => value != null && value !== '' && !value.includes('${'));
+    .filter(({ value }) => value != null && value !== '' && !value.includes('${') && !NOTR_VARSAYILANLAR.has(value));
 
   assert.deepEqual(
     prefilled,
     [],
     'Profil/hesap alanı şablonda ÖN-DOLDURULMUŞ. Boş bırak, JS gerçek kullanıcıyla doldursun.\n'
     + `Dolu gelenler: ${JSON.stringify(prefilled, null, 2)}`
+  );
+});
+
+/**
+ * Panelin form alanları PROGRAMATİK olarak etiketli olmalı.
+ *
+ * ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR (08-14): paneldeki `<label>`ların HİÇBİRİ `for` taşımıyor
+ *    ve hiçbiri input'u sarmalamıyordu. Ekran okuyucu 12 alanı adsız okuyordu
+ *    (Ad, Soyad, Kullanıcı adı, Biyografi, E-posta, üç şifre alanı, Marka adı,
+ *    Logo, fatura alanları). Yan etkisi görsel kullanıcıya da vardı:
+ *    `alanHataMetni` etiketi kaptan okuyor, bulamayınca bütün hatalar genel
+ *    "Bu alanı doldurun."a düşüyordu.
+ * ⚠️ Bu nöbetçi SINIFI kilitliyor: yeni bir `.set-field` eklenirken `for`
+ *    unutulursa test düşer.
+ */
+test('paneldeki her .set-field etiketi bir alana bağlı (for özniteliği var)', () => {
+  const etiketler = [...CODE.matchAll(/<div class="set-field"[^>]*><label([^>]*)>([^<]*)<\/label>/g)];
+  assert.ok(etiketler.length >= 8, `beklenenden az .set-field etiketi bulundu (${etiketler.length})`);
+  const bagsiz = etiketler
+    .filter(([, attrs]) => !/\bfor="/.test(attrs))
+    .map(([, , metin]) => metin.trim());
+  assert.deepEqual(
+    bagsiz,
+    [],
+    'Etiketi bir alana BAĞLI OLMAYAN .set-field var. `for="alanId"` ekle (ve input\'a aynı id).\n'
+    + `Bağsız etiketler: ${JSON.stringify(bagsiz)}`
   );
 });
 
