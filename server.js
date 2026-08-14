@@ -99,8 +99,17 @@ app.use((err, req, _res, next) => {
        (LOG_LEVEL) ve prod'da JSON biçimi yalnız logger'dan geçince çalışıyor.
        ⚠️ URL QUERY'SİZ: `req.originalUrl` sorgu dizesini de taşıyor ve depoda
           sorgu içinde SIR taşıyan yollar var (`?token=…`: e-posta doğrulama,
-          şifre sıfırlama, `/davet`, GSC iptali POST ile geliyor). Hata ayıklamak
-          için yol yeter; log'a token yazmanın karşılığı yok.
+          şifre sıfırlama, `/davet`, GSC iptali POST ile geliyor). Gövde ayrıştırma
+          arızasında hangi parametrelerle çağrıldığı zaten bir şey anlatmıyor,
+          o yüzden burada sorgu TAMAMEN atılıyor.
+       ⚠️⚠️ BU SATIR TEK BAŞINA BİR SAVUNMA DEĞİLDİ (08-14 üçüncü tur, ölçüldü):
+          40 satır aşağıdaki `middleware/errorHandler.js` aynı adresi HAM basıyor
+          ve Sentry'ye gönderiyordu; `?token=…` taşıyan her 4xx/5xx'te token yine
+          log'a düşüyordu. Buradaki yorum "log'a token yazmanın karşılığı yok"
+          diyerek olmayan bir güvence anlatıyordu. Delik errorHandler'da kapatıldı;
+          ortak yardımcı services/observability/urlMask.js (o taraf anahtarları
+          tutup DEĞERLERİ maskeliyor, burası sorguyu komple atıyor: farkın gerekçesi
+          bir üstteki not).
        ⚠️ SEVİYE `warn`: bu 4xx istemci hatası, sunucu arızası değil. `error`
           seviyesi uyarı gürültüsü üretir ve gerçek arızaları gölgeler.
           LOG_LEVEL varsayılanı 'info' olduğu için warn üretimde de görünür. */

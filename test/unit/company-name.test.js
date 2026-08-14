@@ -5,12 +5,22 @@
  *   1. `'istanbulticaret'.charAt(0).toUpperCase()` → 'I' (Türkçe'de 'İ' olmalı).
  *   2. `https://blog.acme.com` → 'Blog' (alt alan adı marka sanılıyordu).
  *
- * ⚠️⚠️ İKİNCİ TURDA 2 NUMARANIN DÜZELTMESİ KENDİ REGRESYONUNU ÜRETTİ ve bu dosya
- *    onu görmedi: yalnız listedeki iki soneki (`com.tr`, `co.uk`) deniyordu, oysa
- *    listede OLMAYAN her çok parçalı sonekte soneki marka sanıyorduk
- *    (`acme.co.za` → 'Co', `nhs.gov.uk` → 'Gov'). Aşağıdaki `SONEK_TABLOSU` o
- *    yüzden var: her sonek ailesinden en az bir örnek, ve "eskisinden kötü
- *    olamaz" kuralı ayrı bir testte kilitli.
+ * ⚠️⚠️ İKİNCİ TURDA 2 NUMARANIN DÜZELTMESİ KENDİ REGRESYONUNU ÜRETTİ: listede
+ *    OLMAYAN her çok parçalı sonekte sonek marka sanılıyordu (`acme.co.za` →
+ *    'Co'). `SONEK_TABLOSU` o yüzden var: her sonek ailesinden en az bir örnek.
+ *
+ * ⚠️⚠️ ÜÇÜNCÜ TURDA BU DOSYA SAHTE GÜVENCE VERİRKEN YAKALANDI. Burada
+ *    "hiçbir girdide eski davranıştan kötü sonuç vermez" diye MUTLAK bir kural
+ *    kilitliydi ve yeşil geçiyordu, çünkü tablo o kuralı kıran girdileri
+ *    içermiyordu. Denetim 9 karşı örnek ölçtü (`okulum.tr.gg` → 'Tr',
+ *    `musteri.azurewebsites.net` → 'Azurewebsites', `acme.nsw.edu.au` → 'Nsw' …).
+ *    Şimdi:
+ *      - mutlak kural KALKTI; yerine tablo İLE SINIRLI, ölçülmüş bir karşılaştırma
+ *        var (aşağıdaki "tabloda ölçülen girdilerde" testi),
+ *      - kuralı kıran girdiler tabloya eklendi ve düzeltildi,
+ *      - düzeltilemeyenler `BILINEN_SINIRLAR` içinde TEK TEK yazılı ve o testte
+ *        beklenen çıktı bilerek YANLIŞ olan çıktıdır. Yani bir daha "test yeşil,
+ *        demek ki kural doğru" yanılgısı olmasın.
  *
  * ⚠️ Bu dosya AĞSIZ ve saf: fonksiyon DNS'e/DB'ye dokunmuyor.
  * ⚠️ Türetilen ad JSON-LD Organization'a GİTMEZ (`/api/boost` companyName'i hâlâ
@@ -33,8 +43,9 @@ const SONEK_TABLOSU = [
   ['lagantyapi.com.tr', 'Lagantyapi'],
   ['shop.acme.com.tr', 'Acme'],
   ['ornek.co.uk', 'Ornek'],
-  /* ⚠️ LİSTEDE OLMAYAN çok parçalı sonekler. Denetçinin 08-14 ölçümü tam olarak
-     bu sekiz satırdı; ilk düzeltme hepsinde soneki marka sanıyordu. */
+  /* ⚠️ LİSTEDE OLMAYAN çok parçalı sonekler. Denetçinin ikinci tur ölçümü tam
+     olarak bu sekiz satırdı; ilk düzeltme hepsinde soneki marka sanıyordu.
+     Bunlar GENEL_IKINCI_SEVIYE ağıyla kurtuluyor (sonek genel kategori kelimesi). */
   ['acme.co.za', 'Acme'],
   ['acme.co.kr', 'Acme'],
   ['nhs.gov.uk', 'Nhs'],
@@ -51,6 +62,41 @@ const SONEK_TABLOSU = [
   ['mysite.github.io', 'Mysite'],
   ['acme.myshopify.com', 'Acme'],
   ['kucukisletme.wixsite.com', 'Kucukisletme'],
+  /* ⚠️⚠️ ÜÇÜNCÜ TUR KARŞI ÖRNEKLERİ (denetim `node` ile ölçtü). Bunların HEPSİNDE
+     eski "ilk etiket" davranışı doğruyu veriyordu, ikinci tur kodu ise soneki ya
+     da platform adını marka sanıyordu. Sekizi bu turda düzeltildi; dokuzuncusu
+     (`firma.tokyo.jp`) BILINEN_SINIRLAR'da duruyor. */
+  ['okulum.tr.gg', 'Okulum'],                    // bedava TR site kurucusu; önce 'Tr'
+  ['musteri.azurewebsites.net', 'Musteri'],      // önce 'Azurewebsites'
+  ['kobi.onrender.com', 'Kobi'],                 // önce 'Onrender'
+  ['isletme.pythonanywhere.com', 'Isletme'],     // önce 'Pythonanywhere'
+  ['magaza.blogspot.com.tr', 'Magaza'],          // ÜÇ parçalı private sonek; önce 'Blogspot'
+  ['acme.nsw.edu.au', 'Acme'],                   // önce 'Nsw'
+  ['sirket.act.gov.au', 'Sirket'],               // önce 'Act'
+  ['acme.sa.edu.au', 'Acme'],                    // önce 'Sa'
+  // .au ailesinin kısa biçimleri de bozulmamalı
+  ['acme.edu.au', 'Acme'],
+  ['blog.acme.edu.au', 'Acme'],
+  ['blog.acme.nsw.edu.au', 'Acme'],
+];
+
+/**
+ * ⚠️⚠️ BURADAKİ BEKLENEN ÇIKTILAR **DOĞRU DEĞİL**, ÖLÇÜLEN ÇIKTILAR.
+ * Liste tabanlı çözümün nerede yetmediğini görünür tutuyorlar; testin sahte
+ * güvence vermesinin panzehiri bu blok.
+ * Biri düzelirse bu test KIRILIR: o zaman satırı buradan SONEK_TABLOSU'na taşı
+ * ve services/companyName.js başındaki sınır notunu güncelle.
+ * [host, ölçülen çıktı, doğrusu, neden düzeltilmedi]
+ */
+const BILINEN_SINIRLAR = [
+  ['firma.tokyo.jp', 'Tokyo', 'Firma',
+    '.jp coğrafi sonekleri: 47 vilayet + yüzlerce şehir. Tek başına tokyo.jp eklemek tabloyu yeşile boyar, aileyi çözmez.'],
+  ['acme.yenibirplatform.com', 'Yenibirplatform', 'Acme',
+    'PSL private bölümü binlerce satır; listede olmayan barındırıcı hep yanlış çıkacak.'],
+  ['blog.gen.com', 'Blog', 'Gen',
+    'Genel kategori kelimesi gerçekten markaysa geriye yürüme onu atlıyor. Eski kod da Blog veriyordu, regresyon değil.'],
+  ['acme.schools.nsw.edu.au', 'Schools', 'Acme',
+    'Sonek eşleşmesi üç etikette duruyor; dört parçalı sonekler kapsam dışı.'],
 ];
 
 test('sonek tablosu: marka etiketi doğru, sonek etiketi marka sanılmıyor', () => {
@@ -61,14 +107,32 @@ test('sonek tablosu: marka etiketi doğru, sonek etiketi marka sanılmıyor', ()
   }
 });
 
+test('BİLİNEN SINIRLAR: liste tabanlı çözümün yetmediği girdiler (çıktı bilerek yanlış)', () => {
+  for (const [host, olculen, dogrusu, neden] of BILINEN_SINIRLAR) {
+    assert.notEqual(olculen, dogrusu, `sınır listesinde düzelmiş satır var: ${host}`);
+    assert.equal(
+      deriveCompanyFromUrl(`https://${host}`),
+      olculen,
+      `${host}: bu satır bilinen sınırdı (doğrusu '${dogrusu}', neden: ${neden}). `
+      + 'Davranış değiştiyse satırı SONEK_TABLOSU\'na taşı ve modüldeki sınır notunu güncelle.',
+    );
+  }
+  // Aynı host iki listede birden duramaz; yoksa "sınır" etiketi kaçış kapısına döner.
+  const tabloHostlari = new Set(SONEK_TABLOSU.map(([h]) => h));
+  for (const [host] of BILINEN_SINIRLAR) {
+    assert.ok(!tabloHostlari.has(host), `${host} hem tabloda hem sınırlarda`);
+  }
+});
+
 /**
- * ⚠️⚠️ ASIL REGRESYON KİLİDİ. Kural (modül başında da yazılı): sonek listeleri
- * YALNIZ İYİLEŞTİRİR. Bir girdide eski "ilk etiket" davranışı doğruyu veriyorsa
- * yeni kod da doğruyu vermek ZORUNDA. İlk düzeltme tam burada kırılıyordu:
- * `acme.co.za` için eski 'Acme' (doğru), yeni 'Co' (yanlış).
+ * Eski davranışla karşılaştırma. ⚠️ KAPSAMI SINIRLI, MUTLAK DEĞİL:
+ * "hiçbir girdide eskisinden kötü olamaz" cümlesi ölçülerek çürütüldü
+ * (`firma.tokyo.jp` → 'Tokyo', eski kod 'Firma' veriyordu ve doğru olan oydu).
+ * Bu test yalnız TABLODAKİ girdiler için konuşur ve asıl işi 9 karşı örneği
+ * kilitlemek: onlar bir daha 'Tr'/'Nsw'/'Onrender'a dönerse burada düşer.
  */
-test('hiçbir girdide eski davranıştan (ilk etiket) kötü sonuç vermez', () => {
-  // Bu turdan önceki kod (MCP `deriveName`): ilk etiket + düz toUpperCase.
+test('tabloda ölçülen girdilerde eski davranıştan (ilk etiket) kötü değil', () => {
+  // Yayındaki eski kod (`services/mcp/server.js` @ bfb1e36): ilk etiket + düz toUpperCase.
   const eskiDavranis = (u) => {
     try {
       const h = new URL(u).hostname.replace(/^www\./, '');
@@ -85,7 +149,22 @@ test('hiçbir girdide eski davranıştan (ilk etiket) kötü sonuç vermez', () 
     assert.equal(deriveCompanyFromUrl(url), beklenen, `eski kod doğruyu veriyordu, yeni kod bozmamalı: ${host}`);
   }
   // Tablonun bu ölçüte anlamlı bir kesiti olmalı; yoksa test sessizce boşa döner.
-  assert.ok(eskininDogruSayisi >= 10, `karşılaştırılan girdi sayısı: ${eskininDogruSayisi}`);
+  assert.ok(eskininDogruSayisi >= 18, `karşılaştırılan girdi sayısı: ${eskininDogruSayisi}`);
+
+  // Ve kuralın MUTLAK OLMADIĞI burada da ölçülü dursun: sınır listesindeki
+  // tokyo.jp'de eski kod doğruyu veriyor, yeni kod vermiyor.
+  assert.equal(eskiDavranis('https://firma.tokyo.jp'), 'Firma');
+  assert.equal(deriveCompanyFromUrl('https://firma.tokyo.jp'), 'Tokyo');
+});
+
+test('sonek eşleşmesi UZUNDAN KISAYA: blogspot.com.tr, com.tr\'den önce gelir', () => {
+  /* Üç parçalı private sonek desteği bu turda eklendi. Kısa eşleşme önce
+     denenirse 'com.tr' tutar ve marka 'blogspot' sanılır (ölçülen kusur). */
+  assert.equal(deriveCompanyFromUrl('https://magaza.blogspot.com.tr'), 'Magaza');
+  assert.equal(deriveCompanyFromUrl('https://acme.nsw.edu.au'), 'Acme');
+  // Aynı ailenin iki parçalı biçimi de çalışmaya devam etmeli.
+  assert.equal(deriveCompanyFromUrl('https://magaza.blogspot.com'), 'Magaza');
+  assert.equal(deriveCompanyFromUrl('https://acme.edu.au'), 'Acme');
 });
 
 test('Türkçe büyük harf YALNIZ .tr host: izmirbeton.com.tr → İzmirbeton', () => {
@@ -96,11 +175,13 @@ test('Türkçe büyük harf YALNIZ .tr host: izmirbeton.com.tr → İzmirbeton',
 
 test('.tr DIŞINDA düz büyük harf: intel.com → Intel (İntel DEĞİL)', () => {
   /* ⚠️ Koşulsuz `toLocaleUpperCase('tr')` bunları 'İntel'/'İbm' yapıyordu; bu ad
-     MCP `geo_audit` yüzeyine de gidiyor ve orası küresel. Gerekçe ve kabul edilen
-     bedel services/companyName.js içinde. */
+     MCP `geo_audit` yüzeyine de gidiyor ve orası küresel. */
   assert.equal(deriveCompanyFromUrl('https://intel.com'), 'Intel');
   assert.equal(deriveCompanyFromUrl('https://www.ibm.com'), 'Ibm');
-  // BİLİNÇLİ BEDEL: .com üzerindeki TR işletmesi düz 'I' alıyor (uzantı tek yerel sinyal).
+  /* ⚠️ BU SATIR "bilinçli bedel" DEĞİL (08-14 üçüncü tur düzeltmesi): yayındaki
+     kod düz `toUpperCase()` kullanıyordu, yani `.com` üzerindeki TR işletmesi
+     ZATEN 'Istanbulticaret' alıyordu. Değişen bir şey yok; `.tr` host'lar ise
+     kesin iyileşti. Feda edilen bir davranış olmadığı için "bedel" demek yanlıştı. */
   assert.equal(deriveCompanyFromUrl('https://istanbulticaret.com'), 'Istanbulticaret');
 });
 
@@ -109,6 +190,8 @@ test('sonek etiketi tek başına marka olduğunda eski davranışla aynı kalır
      kuruluşu ve eski kod da 'Co' veriyordu; burada iyileştirme YOK, kötüleşme de yok. */
   assert.equal(deriveCompanyFromUrl('https://co.com'), 'Co');
   assert.equal(deriveCompanyFromUrl('https://gov.uk'), 'Gov');
+  // Sonek listesinde olan bir adres tek başına gelirse de fırlatmaz, ilk etiketi verir.
+  assert.equal(deriveCompanyFromUrl('https://blogspot.com.tr'), 'Blogspot');
 });
 
 test('çözülemeyen girdilerde nötr ad döner, FIRLATMAZ (doğrulama işi değil)', () => {
@@ -134,4 +217,16 @@ test('iki yüzey de AYNI kaynağı kullanıyor (kopya kural geri gelmesin)', asy
        düşsün (host'tan ad türeten satırın imzası: hostname + charAt(0)). */
     assert.doesNotMatch(kaynak, /charAt\(0\)\.toUpperCase\(\)/, `${dosya} içinde yerel kopya kalmamalı`);
   }
+});
+
+test('modül artık "hiçbir girdide kötü olamaz" diye MUTLAK bir garanti yazmıyor', async () => {
+  /* ⚠️ Bu test metin denetimi, davranış denetimi değil, ve bilerek öyle: asıl
+     zarar yanlış ÇIKTI değil, yanlış İDDİA idi (denetim bulgusu). Cümle geri
+     gelirse bir sonraki kişi yine ona güvenip üstüne kod yazar. */
+  const fs = await import('node:fs');
+  const kaynak = fs.readFileSync(new URL('../../services/companyName.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(kaynak, /LİSTE YALNIZ İYİLEŞTİRİR/);
+  assert.doesNotMatch(kaynak, /eklemeyi unutmak KÖTÜLEŞTİRMEZ/);
+  // Takas dili duruyor mu (yerine geçen dürüst ifade).
+  assert.match(kaynak, /TAKAS/);
 });
