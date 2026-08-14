@@ -27,13 +27,16 @@ Thumbs.db
 .idea/
 
 # Local assistant/tooling state
-.claude/
-# ⚠️ İSTİSNA: ajan TANIMLARI paylaşılır. `.claude/` yerel durum (izin listesi,
-# kilit dosyaları, 60 KB'lık settings.local.json) taşıdığı için topluca yok
-# sayılıyor; ama `agents/*.md` takımın kendisi ve depoda çalışan herkesin aynı
-# kurallarla çalışması için izlenmesi gerekiyor. Sır içermez.
+# ⚠️⚠️ `.claude/` DEĞİL `.claude/*` — FARK ÖNEMLİ. git'te bir DİZİN dışlanmışsa
+# içindeki dosya `!` ile geri alınamaz; `.claude/` yazınca `!.claude/agents/`
+# sessizce çalışmıyordu (denendi, ölçüldü). Yıldızlı hâl dizini değil
+# İÇERİĞİNİ dışlıyor, o yüzden istisna tutuyor.
+# ⚠️ İSTİSNA GEREKÇESİ: `.claude/` yerel durum taşıyor (izin listesi, kilit
+# dosyaları, 60 KB'lık settings.local.json) ve izlenmemeli; ama `agents/*.md`
+# takımın kendisi ve depoda çalışan herkesin aynı kurallarla çalışması için
+# paylaşılmalı. Sır içermiyor.
+.claude/*
 !.claude/agents/
-!.claude/agents/*.md
 .deploy-history
 .manual-history
 .auto-history
