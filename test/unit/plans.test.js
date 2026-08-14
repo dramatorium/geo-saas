@@ -52,6 +52,22 @@ test('plan limits match the subscription-only product model', () => {
     injector: false,
     contentDrafts: 0,
     boostRuns: 0,
+    /* 08-14 ürün kararı: FREE'de AI ölçümü AÇIK. Ömür boyu 1 tarama + haftalık
+       nöbet kapalı olduğu için üst sınır TEK SEFER (ölçüm: 5 sorgu × 3 tekrar ×
+       etkin motor + rakip başına 5 × 1 × motor). FREE'nin işlevi "AI'da
+       görünmüyorum" ölçümünü göstermek; bunu kapatmak mıknatısı söker.
+       Gerekçenin tamamı config/plans.js'te. */
+    aiVisibility: true,
+    /* Otonom döngü FREE'de zaten yok (`scheduledScans:false`); bayrak DÜRÜST
+       yazılıyor ki nöbet bir gün FREE'ye açılırsa ücretli atıf taraması sessizce
+       başlamasın. */
+    otomatikAiTaramasi: false,
+    /* ⚠️ FREE'nin tek taraması RAKİPLİ (1 rakip × 40 çağrı, ömürde bir kez):
+       "rakibin %70, sen %20" karşılaştırması dönüşümü sağlayan şey. Aynı satır
+       `seo-danismanlik`te AYLIK TEKRARLAYAN maliyet olurdu, orada kapalı. */
+    rakipAiOlcumu: true,
+    // Motor başına sorgu tekrarı; çağrı sayısı bununla ÇARPILIYOR (fatura kalemi).
+    taramaTekrari: 3,
     taramaSikligi: 'HAFTALIK',
   });
   assert.equal(getPlanLimits('PRO').sites, 3);
@@ -96,8 +112,15 @@ test('paket limitleri kademenin üstüne biner (satılan ile verilen aynı olsun
      rakip sadece", diğer iki pakette kademenin "hepsi"si. */
   assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').competitorsPerSite, 3);
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').competitorsPerSite, getPlanLimits('PRO').competitorsPerSite);
-  // Kota anahtarları paketten gelmiyor → kademeden aynen geçiyor.
-  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').manualScans, 30);
+  /* ⚠️⚠️ 08-14 ÜRÜN KARARI, İKİNCİ TUR: "SEO pakette ai ölçüm olmalı freedeki
+     gibi". Bu satır İKİ KEZ değişti: önce `30` (kademeden aynen), sonra `0`
+     (ölçüm tamamen kapalıyken), şimdi `2` (ölçüm var, AYDA 2 sınırlı).
+     Sayının gerekçesi config/plans.js'te ölçümle birlikte yazılı; özeti:
+     2 × 120 = 240 sağlayıcı çağrısı/ay/site ve kova `COMPARISON` ile paylaşıldığı
+     için 1 yazmak tek rakip kıyasında ayın ölçümünü yerdi. */
+  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').manualScans, 2);
+  assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').manualScans, 30);
+  assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').manualScans, 30);
   // Bilinmeyen/boş paket → yalnız kademe (eski aboneliklerin geçiş davranışı).
   assert.equal(getPaketLimitleri('PRO', null).injector, true);
   assert.equal(getPaketLimitleri('PRO', 'olmayan-paket').injector, true);
@@ -123,21 +146,117 @@ test('paket övergüsü kademeyi GENİŞLETEMEZ (yalnız kısıtlar)', () => {
   assert.equal(getPaketLimitleri('AGENCY', 'kurumsal-danismanlik').manualScans, 300);
 });
 
-/* `boostRuns` bilerek hiçbir paket övergüsünde yok: övergü yalnız kısıtladığı için
-   oraya yazmak bugün verilen hakkı daraltmak olurdu. Bu test iki şeyi kilitliyor:
-   (1) kademe değeri paketten geçerken bozulmuyor, (2) biri sessizce
-   `limitler: { boostRuns: ... }` eklerse (sayı → Math.min) burada görünür olur.
-   ⚠️ Sayı tipinin `Math.min` davranışı ayrı test edilmiyor; `kisitlayiciBirlesim`
-      dışa açık değil ve aynı dal `manualScans` ile zaten kapsanıyor. */
-test('boostRuns paket övergüsünden etkilenmiyor (kademe ne diyorsa o)', () => {
-  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').boostRuns, 30);
+/* ⚠️ 08-14 ÜRÜN KARARI: `boostRuns` ARTIK `seo-danismanlik` övergüsünde 0.
+   Önceki tur onu bilerek açık bırakmıştı ("müşteri llms.txt'i elle kullanabilir");
+   karar değişti çünkü o hak KURULUMDAKİ üretimle karşılanıyor (ONBOARDING kotadan
+   muaf) ve haftalık yeniden üretim deploy edilemediği için karşılıksız LLM parası
+   yakıyordu. Bu test artık üç şeyi kilitliyor: (1) SEO paketinde ÜRETİM KAPALI,
+   (2) diğer iki pakette kademe değeri bozulmadan geçiyor, (3) FREE'ye indirilmiş
+   workspace'te hak geri açılmıyor. */
+test('boostRuns: SEO paketinde kapalı, diğer paketlerde kademe değeri', () => {
+  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').boostRuns, 0);
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').boostRuns, 30);
+  assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').boostRuns, 30);
   assert.equal(getPaketLimitleri('AGENCY', 'yapay-zeka-danismanlik').boostRuns, 300);
   // FREE'ye indirilmiş ama ACTIVE paket satırı duran workspace: hak geri açılmaz.
   assert.equal(getPaketLimitleri('FREE', 'kurumsal-danismanlik').boostRuns, 0);
+  /* Övergü TEK YÖNLÜ: hiçbir paket kademeden BÜYÜK bir sayı yazamaz (yazsa bile
+     `Math.min` keser). Katalog hatasını erken yakalayan nöbetçi. */
   for (const paket of Object.values(BILLING_PACKAGES)) {
-    assert.equal(paket.limitler.boostRuns, undefined, `${paket.id} boostRuns övergüsü eklemiş`);
+    const overgu = paket.limitler?.boostRuns;
+    if (overgu === undefined) continue;
+    assert.ok(
+      overgu <= getPlanLimits(paket.plan).boostRuns,
+      `${paket.id} kademeden büyük boostRuns övergülemiş (övergü hak AÇAMAZ)`,
+    );
   }
+});
+
+/* ⚠️⚠️ 08-14 ÜRÜN KARARI, ÜRÜNÜN OMURGASI (İKİNCİ TUR): "SEO pakette ai ölçüm
+   olmalı freedeki gibi" + ilk turdan devam eden "YZ ve kurumsal danışmanlıkta
+   verilen hizmetler kilitli olmalı". Yani: ÖLÇÜM VAR (sınırlı), DÜZELTME YOK.
+   Aşağıdaki satırlar hem ESKİ KODDA (bayraklar yoktu, SEO her şeyi alıyordu) hem
+   İLK TUR KODUNDA (ölçüm tamamen kapalıydı) DÜŞER. */
+test('SEO Danışmanlığı: AI ölçümü SINIRLI açık, düzeltme araçları kilitli', () => {
+  const seo = getPaketLimitleri('PRO', 'seo-danismanlik');
+  // ÖLÇÜM AÇIK, ama talep üzerine ve aylık sınırlı.
+  assert.equal(seo.aiVisibility, true, 'ölçüm bu pakette VAR (freedeki gibi)');
+  assert.equal(seo.manualScans, 2, 'ayda 2 AI görünürlük ölçümü');
+  assert.equal(seo.manualScanPeriod, 'MONTHLY', 'aylık abonelikte LIFETIME mantıksız');
+  assert.equal(seo.otomatikAiTaramasi, false, 'nöbet atıf taraması AÇMAMALI');
+  /* ⚠️ "seo'da çağrıyı azaltsak" kararı: rakip AI baseline'ı kapalı (rakip başına
+     40 çağrı; 3 rakiple tarama maliyetinin yarısı). Rakip TAKİBİ duruyor. */
+  assert.equal(seo.rakipAiOlcumu, false, 'rakip atıf taraması koşmamalı');
+  /* ⚠️ Tekrar sayısı KISILMADI: kaldıraç ölçüldü (120 → 80 çağrı) ama Wilson
+     bandı %50'de 18 → 21, motor başına 45 → 53 puana genişliyordu. Kalite bedeli
+     seçilmedi; birinci kaldıraç zaten maliyeti yarıya indirdi. */
+  assert.equal(seo.taramaTekrari, 3, 'ölçüm derinliği üst paketle AYNI kalmalı');
+  // DÜZELTME/YAYINLAMA KİLİTLİ (YZ ve Kurumsal'ın hizmetleri).
+  assert.equal(seo.injector, false, 'yapısal sinyal deploy kapalı (landing matrisi ✗)');
+  assert.equal(seo.boostRuns, 0, 'Boost üretimi kapalı (deploy edilemiyor)');
+  assert.equal(seo.contentDrafts, 0, 'içerik taslağı YZ paketinin vaadi');
+  // SEO paketinin SATIN ALDIĞI şeyler AÇIK kalmalı (fazla kısmak da hatadır).
+  assert.equal(seo.scheduledScans, true, 'haftalık otomatik tarama satılıyor');
+  assert.equal(seo.competitorsPerSite, 3, 'üç rakip takibi satılıyor');
+  assert.equal(seo.taramaSikligi, 'HAFTALIK');
+});
+
+test('Yapay Zeka ve Kurumsal paketlerinde ölçüm + otomatik tarama AÇIK (hak kapanmadı)', () => {
+  for (const paketId of ['yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
+    const limitler = getPaketLimitleri('PRO', paketId);
+    assert.equal(limitler.aiVisibility, true, paketId);
+    assert.equal(limitler.otomatikAiTaramasi, true, paketId);
+    assert.equal(limitler.rakipAiOlcumu, true, paketId);
+    assert.equal(limitler.taramaTekrari, 3, paketId);
+    assert.equal(limitler.manualScans, 30, paketId);
+    assert.equal(limitler.injector, true, paketId);
+    assert.equal(limitler.boostRuns, 30, paketId);
+    assert.equal(limitler.contentDrafts, 30, paketId);
+  }
+});
+
+/* ⚠️ Kademede tanımlı olmayan bayrak KAPALI sayılır (`kisitlayiciBirlesim`), yani
+   bir kademede yazmayı unutmak o hakkı sessizce kapatırdı. İki bayrağın da üç
+   kademede BOOLEAN olması şart. */
+test('AI bayrakları üç kademede de tanımlı (yarım eklenen bayrak sessizce kapanmasın)', () => {
+  for (const kademe of ['FREE', 'PRO', 'AGENCY']) {
+    const l = getPlanLimits(kademe);
+    assert.equal(typeof l.aiVisibility, 'boolean', `${kademe}.aiVisibility`);
+    assert.equal(typeof l.otomatikAiTaramasi, 'boolean', `${kademe}.otomatikAiTaramasi`);
+    assert.equal(typeof l.rakipAiOlcumu, 'boolean', `${kademe}.rakipAiOlcumu`);
+    assert.ok(Number(l.taramaTekrari) > 0, `${kademe}.taramaTekrari sayı olmalı`);
+  }
+});
+
+/* ⚠️⚠️ MALİYET ÇARPIMI KİLİTLİ (kullanıcı: "seo'da çağrıyı azaltsak").
+   Bir taramanın sağlayıcı çağrısı = sorgu × tekrar × motor, artı rakip başına
+   sorgu × 1 × motor. Aşağıdaki sayılar sayaç stub'ıyla ÖLÇÜLDÜ (8 motor, 5
+   sorgu): tenant 120, rakip 40. Katalog bu çarpımı bozacak şekilde değişirse
+   test kırmızı verir ve fatura sürprizi olmaz. */
+test('SEO paketinin tarama maliyeti üst paketin YARISI (rakip AI baseline yok)', () => {
+  const MOTOR = 8;
+  const SORGU = 5;
+  // tenant: sorgu × tekrar × motor · rakip: sorgu × 1 × motor (rakip başına)
+  const cagri = (l, rakip) => (SORGU * l.taramaTekrari * MOTOR) + (l.rakipAiOlcumu ? rakip * SORGU * MOTOR : 0);
+  const seo = getPaketLimitleri('PRO', 'seo-danismanlik');
+  const yz = getPaketLimitleri('PRO', 'yapay-zeka-danismanlik');
+  assert.equal(cagri(seo, 3), 120, 'SEO: 5 × 3 × 8, rakip yok');
+  assert.equal(cagri(yz, 3), 240, 'YZ: aynı tarama + 3 rakip × 40');
+  // Aylık: SEO 2 tarama (otomatik yok) vs YZ haftalık otomatik (~4,3 tur).
+  assert.equal(seo.manualScans * cagri(seo, 3), 240, 'SEO aylık çağrı/site');
+  assert.ok(Math.round(4.3 * cagri(yz, 3)) / (seo.manualScans * cagri(seo, 3)) >= 4,
+    'üst paketle fark 4 katın altına inerse yükseltme sebebi kalmaz');
+});
+
+/* ⚠️⚠️ ÜRÜN FARKI SAYIYLA KİLİTLENİYOR: SEO paketinin aylık AI ölçüm hakkı, üst
+   paketin hakkından belirgin biçimde KÜÇÜK kalmalı. Biri bu satırı büyütmek
+   isterse maliyet çarpımını yeniden yapmak zorunda (tarama başına 120 sağlayıcı
+   çağrısı ölçüldü). */
+test('SEO paketinin aylık ölçüm hakkı üst paketin ONDA BİRİNDEN fazla değil', () => {
+  const seo = getPaketLimitleri('PRO', 'seo-danismanlik').manualScans;
+  const yz = getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').manualScans;
+  assert.ok(seo > 0, 'ölçüm hakkı sıfırlanmış (kullanıcı kararı: freedeki gibi VAR)');
+  assert.ok(seo <= yz / 10, `SEO ${seo}, YZ ${yz}: fark satılamaz hâle geldi`);
 });
 
 test('formatTRY produces a 2-decimal string', () => {

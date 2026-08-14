@@ -74,11 +74,18 @@ function adimCiz(durum) {
     signup: false, step: 1, odemeBekliyor: false, odendi: false, paket: '',
     url: 'https://ornek.test', normalizedUrl: 'https://ornek.test', reachable: true,
     businessName: 'Ornek', sector: 'Sektor', city: 'Istanbul',
-    competitors: [], selectedCompetitorUrls: [], rakipKapali: false,
+    competitors: [], selectedCompetitorUrls: [], rakipKapali: false, rakipHakki: null,
     installMethod: 'wordpress', loading: false, loadingCompetitors: false, status: null,
     ...durum,
   };
+  /* ⚠️ RAKİP HAKKI ÜÇLÜSÜ STUB DEĞİL, GERÇEK KAYNAK (08-14): 3. adım artık
+     "kaç rakip girilebilir" sorusunu sunucunun 403 gövdesinden okunan
+     `rakipHakki` üzerinden cevaplıyor. Stub'lasaydık adımın en kritik yeni
+     kararını (form açık mı, sayaç ne yazıyor) test hiç görmezdi. */
   const govde = `${fonksiyonKaynagi('function esc(')}
+${fonksiyonKaynagi('function rakipHakkiSayisi()')}
+${fonksiyonKaynagi('function rakipHakkiDoldu()')}
+${fonksiyonKaynagi('function rakipSayacMetni()')}
 ${fonksiyonKaynagi('function wizardStepContent()')}
 return wizardStepContent;`;
   const fabrika = new Function(

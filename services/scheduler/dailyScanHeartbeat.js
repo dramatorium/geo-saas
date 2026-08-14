@@ -53,8 +53,21 @@ export async function runDailyScanHeartbeat({
   for (const workspaceId of workspaceIds) {
     try {
       const access = await getWorkspacePlanAccess(workspaceId, { db });
-      // Paket övergüsü olmayan (kademe) workspace her zaman HAFTALIK → atlanır.
-      if (access?.limits?.taramaSikligi === 'GÜNLÜK') gunlukWorkspaceIds.add(workspaceId);
+      /* Paket övergüsü olmayan (kademe) workspace her zaman HAFTALIK → atlanır.
+         ⚠️ `otomatikAiTaramasi` KOŞULU DA VAR (08-14 ürün kararı): bu nöbet ATIF
+            taraması kuyruğa alıyor, yani ölçümü TALEP ÜZERİNE satan bir pakette
+            koşmamalı (`seo-danismanlik`: ölçüm var, otomatiği yok). Bugün GÜNLÜK
+            yalnız Kurumsal'da ve orada otomatik tarama da var, yani bu satır
+            BUGÜN hiçbir şeyi değiştirmiyor; ileride "günlük SEO taraması" satan
+            bir paket eklenirse sessizce ücretli atıf taraması açmasın diye
+            duruyor (üçüncü savunma: kapı işlemcide de var).
+            O paket geldiğinde buraya `enqueueSeoCrawl` dalı eklenmeli.
+         ⚠️ `aiVisibility` BURADA YETMEZ: SEO paketinde o bayrak `true` (manuel
+            ölçüm açık) ve tek başına bakan bir kontrol günlük ücretli taramayı
+            açardı. */
+      if (access?.limits?.taramaSikligi === 'GÜNLÜK' && access?.limits?.otomatikAiTaramasi === true) {
+        gunlukWorkspaceIds.add(workspaceId);
+      }
     } catch (err) {
       ozet.hata += 1;
       logger.error('[agent] günlük tarama: plan okunamadı', { workspaceId, error: err.message });

@@ -21,6 +21,15 @@ export const QUEUE_NAMES = {
   CITATION: 'citation-scanner-queue',
   ASSET_GEN: 'asset-generation-queue',
   COMPARISON: 'comparison-queue',
+  /* Teknik SEO taraması (kırık link + yönlendirme zinciri + kopya içerik).
+     ⚠️⚠️ NEDEN YENİ KUYRUK (08-14, AI ölçümü turu): "SEO Danışmanlığı" paketinde
+        haftalık nöbet artık ATIF taraması değil TEKNİK SEO taraması koşturuyor.
+        `crawlTenantSite` bugüne kadar YALNIZ HTTP ucundan, istek içinde senkron
+        çağrılıyordu; nöbetten doğrudan çağırmak tenant başına ≤12 sayfa GET +
+        ≤40 HEAD isteğini haftalık turun içine sıraya dizerdi (25 tenant'ta tur
+        süresi kilit TTL'sini zorlar). Kuyruk ayrıca tekrar denemeyi, devre
+        kesiciyi ve `JobQueueTracker` görünürlüğünü bedava veriyor. */
+  SEO_CRAWL: 'seo-crawl-queue',
   DLQ: 'dead-letter-queue',
 };
 
@@ -105,6 +114,14 @@ export const comparisonQueue = new Queue(QUEUE_NAMES.COMPARISON, {
   connection,
   defaultJobOptions: DEFAULT_JOB_OPTIONS,
 });
+/* ⚠️ SEO taraması MÜŞTERİNİN KENDİ sitesine yük bindiriyor (ücretli API değil).
+   `attempts` bilerek 2: `crawlTenantSite` asla fırlatmıyor (hatayı
+   `{skipped:true,reason:'error'}` olarak döndürüyor), yani 5 denemenin karşılığı
+   yok; kalan iki deneme yalnız kuyruk/altyapı hatası için. */
+export const seoCrawlQueue = new Queue(QUEUE_NAMES.SEO_CRAWL, {
+  connection,
+  defaultJobOptions: { ...DEFAULT_JOB_OPTIONS, attempts: 2 },
+});
 // DLQ: tekrar denenmez (attempts:1); circuit breaker buraya park eder.
 export const dlqQueue = new Queue(QUEUE_NAMES.DLQ, {
   connection,
@@ -177,6 +194,38 @@ export async function enqueueAssetGeneration(data, {
     });
   }
   return persistedJob || addedJob;
+}
+
+/**
+ * Teknik SEO taraması işi (tekilleştirilmiş).
+ *
+ * ⚠️ TEKİLLEŞTİRME GÜN BAZINDA: aynı tenant için aynı gün ikinci bir iş açılmaz.
+ *    Nöbet haftada bir koşuyor ama cron iki worker'da tetiklenebiliyor (dağıtık
+ *    kilit bunu zaten kesiyor) ve operatör elle de tetikleyebilir; müşterinin
+ *    sitesine aynı gün iki kez ≤52 istek atmak gereksiz.
+ * ⚠️ KOTA/REZERVASYON YOK, BİLEREK: tarama ücretli API harcamıyor, müşterinin
+ *    KENDİ sitesine sınırlı HTTP atıyor. Aynı gerekçe HTTP ucunda da yazılı
+ *    (`routes/insights.js` → technical-crawl/run). Fren: bu tekilleştirme +
+ *    işlemcinin tazelik kontrolü.
+ */
+export async function enqueueSeoCrawl(data, {
+  queue = seoCrawlQueue,
+  createTrackerFn = createTracker,
+  now = () => new Date(),
+} = {}) {
+  if (!data?.tenantId) throw new Error('seo crawl: tenantId gerekli.');
+  const gun = now().toISOString().slice(0, 10);
+  const deduplicationId = `seo-crawl-${data.tenantId}-${gun}`;
+  const existingJobId = await queue.getDeduplicationJobId(deduplicationId);
+  if (existingJobId) {
+    const existingJob = await queue.getJob(existingJobId);
+    if (existingJob) return existingJob;
+  }
+  const trackerId = await createTrackerFn('SEO_CRAWL', data.tenantId, {
+    workspaceId: data.workspaceId || null,
+    context: izlemeBaglami(data) || 'SEO_CRAWL',
+  });
+  return queue.add('crawl', { ...data, trackerId }, { deduplication: { id: deduplicationId } });
 }
 
 export async function enqueueComparison(data) {

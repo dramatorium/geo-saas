@@ -39,6 +39,7 @@ import {
   enqueueCitationScan,
   enqueueAssetGeneration,
   enqueueComparison,
+  enqueueSeoCrawl,
 } from './index.js';
 import { enqueueScheduledCitationScan } from '../scheduler/scheduledCitationScan.js';
 import {
@@ -60,6 +61,10 @@ const DEFAULT_DEPS = {
     [QUEUE_NAMES.CITATION]: enqueueCitationScan,
     [QUEUE_NAMES.ASSET_GEN]: enqueueAssetGeneration,
     [QUEUE_NAMES.COMPARISON]: enqueueComparison,
+    /* ⚠️ Kuyruk eklenip BURASI unutulursa park edilmiş iş `DLQ_UNKNOWN_ORIGIN`
+       (422) ile replay edilemez ve DLQ'da sonsuza kadar kalır. SEO taramasının
+       rezervasyonu yok, o yüzden aşağıdaki `operation` merdivenine girmiyor. */
+    [QUEUE_NAMES.SEO_CRAWL]: enqueueSeoCrawl,
   },
   enqueueScheduledScan: enqueueScheduledCitationScan,
   reserveUsage,

@@ -54,11 +54,93 @@ import { buildCompetitorSeoComparison } from '../services/seo/competitorAudit.js
 import { buildDirectoryPresence } from '../services/citation/directoryPresence.js';
 import { sourceDomain } from '../services/citation/sourceGap.js';
 import { suggestSectorQueries } from '../services/citation/sectorQueryPacks.js';
+import { getTenantPlanAccess } from '../services/billing/planLimits.js';
+import { getBillingPackage } from '../config/plans.js';
 import env from '../config/env.js';
 
 const TIMELINE_SCAN_LIMIT = 90;
 const TIMELINE_POINT_LIMIT = 12;
 const ACTION_PROGRESS_LIMIT = 80;
+
+/**
+ * AI GÖRÜNÜRLÜK KİLİDİ (08-14 ürün kararı: "Seo paketinde SEO ölçümü olur ai
+ * ölçüm yerine").
+ *
+ * ⚠️⚠️ UÇ KAPATILMIYOR, ALANLAR BOŞALIYOR. `GET /api/v1/insights/:id` tek uçtan
+ *    HEM SEO hem AI verisi döndürüyor (teknik tarama, GSC hunisi, içerik
+ *    taslakları, aksiyonlar SEO paketinde de var). 403 vermek panelin tamamını
+ *    karartırdı. Bunun yerine AI alanları `null`/boş dönüyor ve yanıt bunu
+ *    KENDİSİ SÖYLÜYOR.
+ *
+ * ⚠️⚠️ PANEL SÖZLEŞMESİ (bu üç uçta aynı): `getInsights`, `getKpis`, `getPilot`
+ *      aiVisibilityLocked : boolean  (true ise AI alanlarına GÜVENME)
+ *      aiVisibilityLock   : { reason, packageId, packageName, message,
+ *                             seoSurfaces[] } · kilit yoksa null
+ *    ⚠️ KİLİTLİYKEN AI ALANLARI `null`, `0` DEĞİL: bu depoda "veri yokluğunu
+ *       ölçüm gibi sunma" hatası üç kez çıktı ve panelin `olculduMu()` süzgeci
+ *       `typeof === 'number'` bakıyor, yani 0 yazsaydık ekranda "%0 görünürlük"
+ *       çıkardı. Kilitli ≠ ölçüldü ve sonuç 0.
+ *    ⚠️ `competitors` DİZİSİ BOŞALTILMIYOR: SEO paketi 3 rakip TAKİBİ satıyor,
+ *       yalnız o rakiplerin ATIF skoru yok. Satırlar `score: null` ile geliyor.
+ *
+ * ⚠️ ADMIN/pilot tenant (workspace'siz) kilitlenmez: `getTenantPlanAccess`
+ *    `adminOwned` döndürüyor, operatörün vitrin hesabı etkilenmesin.
+ * ⚠️ Hata YUTULMUYOR: plan okuması patlarsa yukarı gider. Sessizce "kilit yok"
+ *    demek, satılmamış ölçümü açık göstermek olurdu (bu depoda ölçülmüş sınıf).
+ *
+ * ⚠️⚠️ BUGÜN HİÇBİR PAKET BU KİLİDİ TETİKLEMİYOR (08-14 ikinci tur: kullanıcı
+ *    "SEO pakette ai ölçüm olmalı freedeki gibi" dedi, `aiVisibility` üç kademede
+ *    de açık). ÖLÜ KOD DEĞİL, iki gerçek kullanımı var: (1) ileride ölçümsüz bir
+ *    paket satılırsa tek kapı bu, (2) panel bu sözleşmeye göre yazıldı
+ *    (`aiVisibilityLocked` + `limits.aiVisibility`, bkz. test/panel-rakip-ve-kilit).
+ *    Sözleşmenin çürümemesi için `accessFn` seam'i var: testte kapalı bayrak
+ *    zorlanabiliyor, üretimde VARSAYILAN gerçek çözücü.
+ *
+ * @param {{id:string, workspaceId?:string|null}} tenant
+ * @param {{accessFn?: Function}} [opts] yalnız test seam'i.
+ * @returns {Promise<{kilitli:boolean, packageId:string|null, packageName:string|null,
+ *                    plan:string|null, lock:object|null}>}
+ */
+export async function aiOlcumKilidi(tenant, { accessFn = getTenantPlanAccess } = {}) {
+  const access = await accessFn(tenant);
+  const bos = {
+    kilitli: false,
+    packageId: access?.packageId || null,
+    packageName: null,
+    plan: access?.plan || null,
+    /* ⚠️ Etkin limitler de dönüyor: `getInsights` ölçüm derinliğini
+       (`taramaTekrari`, `rakipAiOlcumu`) yazarken ikinci bir plan okuması
+       açmasın. ADMIN/pilot tenant'ta null (kademe varsayılanları geçerli). */
+    limits: access?.adminOwned ? null : (access?.limits || null),
+    lock: null,
+  };
+  if (!access || access.adminOwned) return bos;
+  if (access.limits?.aiVisibility === true) return bos;
+
+  const paket = access.packageId ? getBillingPackage(access.packageId) : null;
+  const packageName = paket?.name || null;
+  return {
+    kilitli: true,
+    packageId: access.packageId || null,
+    packageName,
+    plan: access.plan || null,
+    limits: access.limits || null,
+    lock: {
+      /* Makine kodu: panel metni kendi kurabilsin. İki farklı sebep var ve
+         ayrımı panelin bilmesi gerekiyor: PAKET (ödeyen müşteri, yükseltme
+         DESTEK üzerinden) ve KADEME (ücretsiz kullanıcı, self-servis yükseltme). */
+      reason: packageName ? 'PACKAGE_WITHOUT_AI_VISIBILITY' : 'PLAN_WITHOUT_AI_VISIBILITY',
+      packageId: access.packageId || null,
+      packageName,
+      message: packageName
+        ? `${packageName} paketi AI motorlarında alıntılanma ölçümü içermiyor; bu ekranda SEO ölçümleri gösteriliyor.`
+        : 'Planınız AI motorlarında alıntılanma ölçümü içermiyor; bu ekranda SEO ölçümleri gösteriliyor.',
+      /* Kilidin karşılığında NE VERİLDİĞİ: panel boş AI kartlarının yerine bu
+         uçları gösterebilsin (hepsi bu pakette AÇIK). */
+      seoSurfaces: ['technical-crawl', 'serp-rank', 'competitor-seo', 'robots-audit', 'entity-audit'],
+    },
+  };
+}
 /**
  * Gemini önerisi için SÜREÇ-İÇİ önbellek + panel yolundaki bekleme tavanı.
  *
@@ -553,7 +635,14 @@ export async function getInsights(req, res) {
   });
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
 
-  const [metrics, competitors, benchmarkHistory, comparisonHistory, actionRecords, contentDrafts, gscConnection] = await Promise.all([
+  /* AI ölçümü bu pakette var mı? Kilitliyse AŞAĞIDAKİ TÜM AI TÜREVLERİ boş
+     kaynaktan hesaplanıyor (ayrı bir "kilitli" kod yolu yazmak yerine): metrik
+     dizisi boşalınca headline/coaching/timeline/engines zaten var olan DÜRÜST
+     "ölçüm yok" dallarına düşüyor. */
+  const aiKilit = await aiOlcumKilidi(tenant);
+  const aiKilitli = aiKilit.kilitli;
+
+  const [metricsRaw, competitors, benchmarkRaw, comparisonRaw, actionRecords, contentDrafts, gscConnection] = await Promise.all([
     prisma.citationMetric.findMany({
       where: { tenantId },
       orderBy: { scannedAt: 'desc' },
@@ -580,6 +669,16 @@ export async function getInsights(req, res) {
     prisma.gscConnection.findUnique({ where: { tenantId } }).catch(() => null),
   ]);
 
+  /* Kilitliyken AI kaynakları BOŞ: eski ölçümü (paket değişmeden önce yazılmış
+     CitationMetric satırları) göstermek, satılmayan ürünü satılıyor gibi
+     göstermek olurdu. Satırlar SİLİNMİYOR, yalnız bu yanıtta okunmuyor. */
+  const metrics = aiKilitli ? [] : metricsRaw;
+  const benchmarkHistory = aiKilitli ? [] : benchmarkRaw;
+  const comparisonHistory = aiKilitli ? [] : comparisonRaw;
+  /* Rakiplerin ATIF skoru bu pakette ölçülüyor mu (08-14, "seo'da çağrıyı
+     azaltsak"). Limit yoksa (pilot/ADMIN tenant) ÖLÇÜLÜYOR sayılır. */
+  const rakipAiOlculdu = aiKilit.limits ? aiKilit.limits.rakipAiOlcumu === true : true;
+
   const latestAttempt = metrics[0] || null;
   const measurement = summarizeMetricCoverage(latestAttempt);
   const completeMetrics = metrics.filter(isCompleteMetric);
@@ -589,10 +688,15 @@ export async function getInsights(req, res) {
   const scanned = competitors.filter(
     (c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number'
   );
-  const avgCompetitorScore = scanned.length
-    ? Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100
-    : 0;
-  const clientGap = clientScore === null
+  /* ⚠️ Kilitliyken 0 DEĞİL null: "%0 rakip ortalaması" ölçülmüş bir sonuç gibi
+     okunuyor. Ölçülmemiş ile ölçülüp 0 çıkmış ayrı şeyler (panelin `olculduMu`
+     süzgeci de tipe bakıyor). */
+  const avgCompetitorScore = aiKilitli
+    ? null
+    : (scanned.length
+      ? Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100
+      : 0);
+  const clientGap = (clientScore === null || avgCompetitorScore === null)
     ? null
     : Math.round((clientScore - avgCompetitorScore) * 100) / 100;
 
@@ -600,17 +704,23 @@ export async function getInsights(req, res) {
     completeMetrics,
     benchmarkHistory,
     comparisonHistory,
-    avgCompetitorScore
+    // Kilitliyken metrik yok → hafta yok; yedek skor yalnız tip güvenliği için.
+    avgCompetitorScore ?? 0
   );
 
   const topRival = scanned.slice().sort((a, b) => b.baselineScore - a.baselineScore)[0];
-  const headline = !measurement.complete && latestAttempt
-    ? `Son tarama eksik kapsamlıydı; ${measurement.failedEngines.join(', ')} ölçülemedi. Genel görünürlük skoru yayınlanmadı.`
-    : topRival && clientScore !== null
-      ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor; ${topRival.name} ise %${topRival.baselineScore}'inde.`
-      : clientScore !== null
-        ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor. Henüz taranmış rakip yok.`
-        : 'Henüz tam kapsamlı bir AI görünürlük taraması tamamlanmadı.';
+  /* ⚠️ Kilitli dal EN BAŞTA: aksi hâlde "Henüz tam kapsamlı bir AI görünürlük
+     taraması tamamlanmadı." cümlesine düşerdi ve o cümle YALAN olurdu (tarama
+     tamamlanmadı değil, bu pakette hiç yapılmayacak). */
+  const headline = aiKilitli
+    ? `${aiKilit.packageName || 'Bu paket'} AI görünürlük ölçümü içermiyor; bu ekranda SEO ölçümleri (teknik tarama, SERP sırası, rakip SEO) gösteriliyor.`
+    : !measurement.complete && latestAttempt
+      ? `Son tarama eksik kapsamlıydı; ${measurement.failedEngines.join(', ')} ölçülemedi. Genel görünürlük skoru yayınlanmadı.`
+      : topRival && clientScore !== null
+        ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor; ${topRival.name} ise %${topRival.baselineScore}'inde.`
+        : clientScore !== null
+          ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor. Henüz taranmış rakip yok.`
+          : 'Henüz tam kapsamlı bir AI görünürlük taraması tamamlanmadı.';
 
   // ── Gemini Türkçe öneri (grounding kapalı; hata -> şablon). ÖNBELLEKLİ + ZAMAN SINIRLI.
   //
@@ -642,7 +752,11 @@ export async function getInsights(req, res) {
     recommendation = await resolveRecommendation(prompt, cacheKey);
   }
   if (!recommendation) {
-    recommendation = clientScore === null
+    /* ⚠️ Kilitli dal önce: "taramayı yeniden çalıştırın" tavsiyesi bu pakette
+       yapılamayacak bir şeyi öneriyordu (uç 403 veriyor). */
+    recommendation = aiKilitli
+      ? 'Bu pakette AI motorlarındaki alıntılanma ölçülmüyor. Teknik SEO taraması, SERP sırası ve rakip SEO karşılaştırması ekranlarını kullanın; AI ölçümü için Yapay Zeka Danışmanlığı paketine geçiş gerekir.'
+      : clientScore === null
       ? 'Aktif AI motorlarının tamamı ölçülemedi. Sistem eksik sonucu yüzde olarak yayınlamadı; taramayı yeniden çalıştırın.'
       : clientGap < 0
       ? `Rakipleriniz AI motorlarında daha baskın. ${tenant.businessType} için schema.org verilerinizi ve llms.txt içeriğinizi güçlendirmeniz alıntılanma oranınızı artıracaktır.`
@@ -654,7 +768,10 @@ export async function getInsights(req, res) {
     metric: latestMetric,
     competitors: scanned,
     clientScore: clientScore ?? 0,
-    avgCompetitorScore,
+    // ⚠️ Koçluk motoruna null GİRMESİN: içeride aritmetiğe giriyor (yanıtta null,
+    //    hesapta 0). Kilitliyken metrik de boş olduğu için üretilen aksiyonlar
+    //    zaten GSC/yapısal kaynaklı, atıf kaynaklı değil.
+    avgCompetitorScore: avgCompetitorScore ?? 0,
     clientGap,
     gscSearchPerformance: gscConnection?.lastResult?.searchPerformance || null,
   }), actionRecords, completeMetrics);
@@ -679,7 +796,42 @@ export async function getInsights(req, res) {
     avgCompetitorScore,
     clientGap,
     measurement,
-    competitors: scanned.map((c) => ({ name: c.name, url: c.url, score: c.baselineScore })),
+    /* ⚠️⚠️ RAKİP ATIF ÖLÇÜMÜ KAPALIYKEN DE SATIRLAR GELİYOR, `score:null` ile.
+       İki hâl var ve ikisi de aynı sonucu vermeli:
+         · `aiVisibilityLocked` (ölçüm hiç yok, bugün hiçbir pakette değil)
+         · `measurementScope.competitorAiMeasured:false` (SEO paketi: kendi ölçümü
+           var, RAKİP ölçümü yok, ölçüldü: rakip başına 40 sağlayıcı çağrısı)
+       Boş dizi döndürmek satılan özelliği (3 rakip takibi) ekrandan silerdi ve
+       panel "rakip yok" derdi; oysa rakipler VAR, ATIF skorları yok. Panel bu
+       satırları SEO karşılaştırma skorlarıyla (`…/competitor-seo`) dolduruyor ve
+       AI sütununa "bu pakette ölçülmüyor" yazıyor. */
+    competitors: (aiKilitli || !rakipAiOlculdu)
+      ? competitors.map((c) => ({ name: c.name, url: c.url, score: null }))
+      : scanned.map((c) => ({ name: c.name, url: c.url, score: c.baselineScore })),
+    /* ⚠️⚠️ PANEL SÖZLEŞMESİ: true ise clientScore/weightedScore/avgCompetitorScore/
+       clientGap/engines/timeline/confidence/competitors[].score alanlarına GÜVENME
+       (hepsi null ya da boş). Gerekçe + alan şekli `aiOlcumKilidi` başlığında. */
+    aiVisibilityLocked: aiKilitli,
+    aiVisibilityLock: aiKilit.lock,
+    /* ⚠️⚠️ PANEL SÖZLEŞMESİ, ÖLÇÜMÜN DERİNLİĞİ (08-14, "seo'da çağrıyı azaltsak"):
+         { runsPerQuery, planRunsPerQuery, narrowedByPlan, competitorAiMeasured }
+       `narrowedByPlan:true` → skor DAHA GÜRÜLTÜLÜ (ölçüldü: tekrar 3 → 2'de
+       Wilson %95 bandı %50 civarında 18 → 21 puana genişliyor). Panel bunu
+       SÖYLEMELİ; daraltılmış ölçümü tam ölçüm gibi göstermek bu depoda dört kez
+       çıkan sınıfın beşincisi olurdu. Bant zaten `confidence` alanında.
+       `competitorAiMeasured:false` → rakiplerin ATIF skoru ölçülmüyor (rakip
+       satırları geliyor, `score:null`); kıyas `…/competitor-seo` ucunda.
+       ⚠️ Ölçüm yoksa `runsPerQuery` null: kilitli/ölçümsüz hâlde uydurma sayı
+          yazmıyoruz. */
+    measurementScope: {
+      runsPerQuery: latestMetric?.selfMentions?.coverage?.runsPerQuery ?? null,
+      planRunsPerQuery: aiKilit.limits?.taramaTekrari ?? null,
+      narrowedByPlan: Boolean(
+        latestMetric?.selfMentions?.coverage?.narrowedByPlan
+        || (aiKilit.limits && Number(aiKilit.limits.taramaTekrari) > 0 && Number(aiKilit.limits.taramaTekrari) < 3),
+      ),
+      competitorAiMeasured: rakipAiOlculdu,
+    },
     headline,
     recommendation,
     confidence: latestMetric?.selfMentions?.confidence || null,
@@ -714,6 +866,32 @@ export async function getKpis(req, res) {
   const { tenantId } = req.params;
   const days = Math.min(365, Math.max(1, Number(req.query?.days) || 7));
   const since = new Date(Date.now() - days * 86400000);
+
+  /* ⚠️ BU UCUN TAMAMI AI ÖLÇÜMÜ (taranan prompt / atıf alınan prompt / rakip
+     açığı). Kilitliyken 403 vermek yerine AYNI ŞEKİL + boş değer dönüyoruz:
+     panel bu ucu Genel Bakış'ın üç kutusu için çağırıyor ve 403 orada kırmızı
+     hata bandı üretirdi. Sayılar 0 DEĞİL: `scans:0` "bu dönem hiç taranmadı"
+     demek, oysa doğru cevap "bu pakette ölçülmüyor". */
+  const tenantRow = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, workspaceId: true },
+  });
+  if (!tenantRow) throw new AppError('Tenant bulunamadı.', 404);
+  const aiKilit = await aiOlcumKilidi(tenantRow);
+  if (aiKilit.kilitli) {
+    res.status(200).json({
+      error: false,
+      days,
+      scans: null,
+      queryCount: null,
+      citedQueryCount: null,
+      gap: null,
+      series: [],
+      aiVisibilityLocked: true,
+      aiVisibilityLock: aiKilit.lock,
+    });
+    return;
+  }
   const [metrics, competitors] = await Promise.all([
     prisma.citationMetric.findMany({
       where: { tenantId, scannedAt: { gte: since } },
@@ -750,7 +928,12 @@ export async function getKpis(req, res) {
   const gap = (avgClient !== null && avgComp !== null) ? Math.round(avgClient - avgComp) : null;
   // Sparkline serisi: kronolojik (eski→yeni), her tarama bir nokta.
   const series = perScan.slice().reverse().map((s) => ({ queryCount: s.queryCount, citedQueryCount: s.citedQueryCount, gap: s.gap }));
-  res.status(200).json({ error: false, days, scans: complete.length, queryCount, citedQueryCount, gap, series });
+  res.status(200).json({
+    error: false, days, scans: complete.length, queryCount, citedQueryCount, gap, series,
+    // Sözleşme her iki dalda da AYNI alanları taşısın; panel tek yerde kontrol etsin.
+    aiVisibilityLocked: false,
+    aiVisibilityLock: null,
+  });
 }
 
 export async function getContentDrafts(req, res) {
@@ -872,10 +1055,17 @@ export async function getPilot(req, res) {
   const { tenantId } = req.params;
   const assembled = await assemblePilotReport(tenantId);
   if (!assembled) throw new AppError('Tenant bulunamadı.', 404);
+  /* "Öncesi ve sonrası" Yapay Zeka Danışmanlığı'nın vaadi; SEO paketinde rapor
+     ÜRETİLMİYOR. ⚠️ Rapor zaten toplandı (DB okuması, sağlayıcı parası yok);
+     kilit yalnız GÖNDERİMİ kesiyor. Toplamadan önce kilide bakmak ikinci bir
+     tenant okuması demekti ve `assemblePilotReport` zaten tenant'ı getiriyor. */
+  const aiKilit = await aiOlcumKilidi(assembled.tenant);
   res.status(200).json({
     error: false,
     tenant: { id: assembled.tenant.id, name: assembled.tenant.name, businessType: assembled.tenant.businessType },
-    pilot: assembled.report,
+    pilot: aiKilit.kilitli ? null : assembled.report,
+    aiVisibilityLocked: aiKilit.kilitli,
+    aiVisibilityLock: aiKilit.lock,
   });
 }
 

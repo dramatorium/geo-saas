@@ -1,0 +1,253 @@
+/**
+ * LANDING PAKET MATRİSİ ↔ KATALOG: SATILAN İLE VERİLEN AYNI OLMAK ZORUNDA.
+ *
+ * ⚠️⚠️ NEDEN VAR (08-14, ölçülmüş kusur): landing dört ayrı yerde kodun
+ *    vermediği bir şeyi satıyordu.
+ *      · `lib/paketler.ts` Deneme kartı  → "Tüm rakipler" (gerçek: 1)
+ *      · `lib/paketler.ts` SEO kartı     → "Tüm rakipler" (gerçek: 3)
+ *      · `Pricing.tsx` matrisi           → "Tüm rakipler" BEŞ sütunda da ✓
+ *      · `Pricing.tsx` bölüm girişi      → "Her pakette tüm rakiplerinizi
+ *                                           görürsünüz"
+ *    Dosyanın kendi yorumu bunu ÖNCEDEN haber vermişti ("backend taşınırken o
+ *    kapı kaldırılmalı, yoksa sayfa veremediğimiz bir şey vaat eder"); kapı
+ *    kaldırılmadı ve uyarı yalnız yorumda kaldığı için kimse görmedi. Bu
+ *    depoda "satılan ama karşılığı olmayan özellik" sınıfı üç kez daha çıktı
+ *    (kapalı injector satılıyordu, "günlük tarama" satılırken zamanlayıcı
+ *    haftalıktı, panelde "Tek tık kurulum" yazıyordu ama tık yoktu).
+ *
+ * ⚠️ FİYAT BU TESTİN İŞİ DEĞİL: onu `test/billing-landing-fiyat.test.js`
+ *    yapıyor (₺1 test fiyatı bilinçli, ona dokunma). Burası LİMİT ve KAPSAM.
+ *
+ * ⚠️ Landing dosyaları AYRIŞTIRILARAK okunuyor, import edilmiyor: ikisi de
+ *    TSX/TS ve React'e bağımlı, ayrıca landing ayrı bir Docker imajında
+ *    derleniyor (`config/` orada yok). Ayrıştırma başarısız olursa test AÇIKÇA
+ *    hata veriyor, sessizce geçmiyor.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { getPaketLimitleri, getPlanLimits } from '../config/plans.js';
+
+const PAKETLER_TS = 'landing/src/lib/paketler.ts';
+const PRICING_TSX = 'landing/src/components/sections/Pricing.tsx';
+
+/** Yorumsuz kaynak: nöbetçi kendi açıklamasına takılmasın.
+ *  ⚠️ ŞART: bu dosyadaki ve landing dosyalarındaki yorumlar eski yanlış
+ *     metinleri ("Tüm rakipler") bilerek anıyor; ham metinde arayan bir kontrol
+ *     kendi kuyruğunu kovalar ve sürekli yanlış alarm verir. */
+function kaynak(gorecelYol) {
+  return readFileSync(new URL(`../${gorecelYol}`, import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+}
+
+/** `MATRIS` içinden bir satırın hücrelerini çıkarır: `["1", "3", …]` / `[true, …]`. */
+function matrisSatiri(ad) {
+  const src = kaynak(PRICING_TSX);
+  const at = src.indexOf(`ad: "${ad}"`);
+  assert.notEqual(at, -1, `Pricing.tsx matrisinde "${ad}" satırı YOK (yeniden adlandırılmış olabilir)`);
+  const dAt = src.indexOf('d: [', at);
+  assert.notEqual(dAt, -1, `"${ad}" satırının hücre dizisi bulunamadı`);
+  const son = src.indexOf(']', dAt);
+  return src
+    .slice(dAt + 4, son)
+    .split(',')
+    .map((h) => h.trim())
+    .filter(Boolean)
+    .map((h) => (h === 'true' ? true : h === 'false' ? false : h.replace(/^"|"$/g, '')));
+}
+
+/** Sütun başlıkları (matris hücre sırasının kaynağı). */
+function sutunlar() {
+  const src = kaynak(PRICING_TSX);
+  const blok = src.match(/const SUTUNLAR = \[([\s\S]*?)\];/);
+  assert.ok(blok, 'Pricing.tsx içinde SUTUNLAR bulunamadı');
+  return blok[1].split(',').map((s) => s.trim().replace(/^"|"$/g, '')).filter(Boolean);
+}
+
+/** `PAKETLER` kartlarını { ad, ozet[], yok[] } olarak çıkarır. */
+function kartlar() {
+  const src = kaynak(PAKETLER_TS);
+  const blok = src.match(/const PAKETLER[^=]*=\s*\[([\s\S]*)\n\];/);
+  assert.ok(blok, `${PAKETLER_TS} içinde PAKETLER dizisi bulunamadı`);
+  const dizeler = (metin) => (metin.match(/"([^"]*)"/g) || []).map((s) => s.slice(1, -1));
+  const out = [];
+  const girdiler = blok[1].split(/\n  \{/);
+  for (const g of girdiler) {
+    const ad = g.match(/ad: "([^"]+)"/);
+    if (!ad) continue;
+    const ozet = g.match(/ozet: \[([\s\S]*?)\]/);
+    const yok = g.match(/yok: (\[[\s\S]*?\]|null)/);
+    out.push({
+      ad: ad[1],
+      ozet: ozet ? dizeler(ozet[1]) : [],
+      yok: yok && yok[1] !== 'null' ? dizeler(yok[1]) : [],
+    });
+  }
+  assert.ok(out.length >= 5, `PAKETLER ayrıştırılamadı (${out.length} kart) — regex güncellenmeli`);
+  return out;
+}
+
+/* Landing sütunu → katalogdaki ETKİN limitler (kademe + paket övergüsü).
+   ⚠️ `getPlanLimits(pkg.plan)` KULLANILMIYOR: üç paketin de kademesi PRO ve
+      kademeye bakmak `seo-danismanlik`in 3'e kısılmasını görmezden gelirdi;
+      tam da landing'in dört ay boyunca yaptığı hata bu. */
+const SUTUN_LIMITLERI = {
+  'Deneme': () => getPlanLimits('FREE'),
+  'SEO Danışmanlığı': () => getPaketLimitleri('PRO', 'seo-danismanlik'),
+  'Yapay Zeka Danışmanlığı': () => getPaketLimitleri('PRO', 'yapay-zeka-danismanlik'),
+  'Kurumsal Danışmanlık': () => getPaketLimitleri('PRO', 'kurumsal-danismanlik'),
+  'Ajans Ortaklığı': () => getPlanLimits('AGENCY'),
+};
+
+test('matris sütunları kart adlarıyla aynı sırada (hücre kayması sessiz olmasın)', () => {
+  const s = sutunlar();
+  assert.deepEqual(s, kartlar().map((k) => k.ad),
+    'SUTUNLAR elle yazılı; kart adı değişince burası sessizce eskiyor ve TÜM satırlar kayar');
+  for (const ad of s) {
+    assert.ok(SUTUN_LIMITLERI[ad], `"${ad}" sütununun katalog karşılığı tanımlı değil`);
+  }
+});
+
+test('matristeki rakip sayısı katalogla BİREBİR (1 · 3 · 25 · 25 · 25)', () => {
+  const hucreler = matrisSatiri('Takip edilen rakip (site başına)');
+  const s = sutunlar();
+  assert.equal(hucreler.length, s.length, 'hücre sayısı sütun sayısından farklı');
+  s.forEach((sutun, i) => {
+    const beklenen = String(SUTUN_LIMITLERI[sutun]().competitorsPerSite);
+    assert.equal(
+      hucreler[i], beklenen,
+      `SATILAN ≠ VERİLEN — "${sutun}" sütunu ${hucreler[i]} diyor, katalog ${beklenen} veriyor `
+      + '(config/plans.js ile Pricing.tsx birlikte güncellenmeli).',
+    );
+  });
+});
+
+test('kart maddelerindeki rakip sayısı da katalogla aynı', () => {
+  const bulunan = [];
+  for (const kart of kartlar()) {
+    const limitler = SUTUN_LIMITLERI[kart.ad];
+    if (!limitler) continue;
+    for (const madde of kart.ozet) {
+      const m = madde.match(/^(\d+) rakip/);
+      if (!m) continue;
+      bulunan.push(kart.ad);
+      assert.equal(
+        Number(m[1]), limitler().competitorsPerSite,
+        `"${kart.ad}" kartı "${madde}" diyor ama katalog ${limitler().competitorsPerSite} veriyor.`,
+      );
+    }
+  }
+  /* ⚠️ En az iki kart sayı taşımalı: madde silinirse test sessizce yeşile
+     dönerdi (hiç eşleşme = hiç iddia). Ölçülen kusurun tam da iki kartta
+     olduğunu hatırla (Deneme ve SEO). */
+  assert.ok(bulunan.length >= 2, `rakip sayısı taşıyan kart bulunamadı (${bulunan.join(', ')})`);
+});
+
+test('"tüm rakipler" vaadi hiçbir görünen metinde kalmadı', () => {
+  for (const yol of [PAKETLER_TS, PRICING_TSX]) {
+    const gorunen = kaynak(yol);
+    assert.ok(
+      !/tüm rakip/i.test(gorunen),
+      `${yol} hâlâ "tüm rakipler" vaat ediyor; kod site başına en fazla `
+      + `${getPlanLimits('AGENCY').competitorsPerSite} rakip takip ediyor.`,
+    );
+  }
+});
+
+test('rakip KEŞFİ satırı `competitorDiscovery` bayrağını yansıtıyor', () => {
+  const hucreler = matrisSatiri('Rakipleri sizin yerinize bulma');
+  sutunlar().forEach((sutun, i) => {
+    assert.equal(
+      hucreler[i], SUTUN_LIMITLERI[sutun]().competitorDiscovery,
+      `"${sutun}": keşif satırı ${hucreler[i]}, katalog ${SUTUN_LIMITLERI[sutun]().competitorDiscovery}`,
+    );
+  });
+});
+
+/* ——— AI ÖLÇÜMÜ: "VAR/YOK" DEĞİL, "KAÇ TANE VE OTOMATİK Mİ" ———
+   ⚠️⚠️ BU KARAR İKİ TURDA DEĞİŞTİ. Birinci tur: "SEO paketinde SEO ölçümü olur
+      AI ölçüm yerine" → katalog `aiVisibility:false`, tablo SEO sütununda ✗.
+      İkinci tur (kullanıcının sözü): "SEO pakette ai ölçüm olmalı freedeki
+      gibi" → ölçüm açıldı ama SINIRLI (ayda 2) ve OTOMATİK DEĞİL.
+      Landing bu ikinci hâli anlatmak zorunda; ilk hâlde kalsaydı satılan
+      (ölçüm yok) ile verilen (ayda 2 ölçüm) yine ayrışırdı, bu kez ters yönde.
+   ⚠️ İDDİA KATALOGA BAĞLI: sayı `manualScans` + `manualScanPeriod`,
+      otomatik olup olmadığı `otomatikAiTaramasi`, sıklık `taramaSikligi`. */
+function kotaMetni(limitler) {
+  return limitler.manualScanPeriod === 'LIFETIME'
+    ? `Ömür boyu ${limitler.manualScans}`
+    : `Ayda ${limitler.manualScans}`;
+}
+
+test('AI ölçümü satırı katalogdaki KOTAYI yazıyor (ömür boyu 1 · ayda 2 · 30 · 300)', () => {
+  const h = matrisSatiri('AI görünürlük ölçümü ve skoru (6 motor)');
+  sutunlar().forEach((sutun, i) => {
+    const beklenen = kotaMetni(SUTUN_LIMITLERI[sutun]());
+    assert.equal(
+      h[i], beklenen,
+      `SATILAN ≠ VERİLEN — "${sutun}" sütunu "${h[i]}" diyor, katalog "${beklenen}" veriyor.`,
+    );
+  });
+  assert.equal(
+    SUTUN_LIMITLERI['SEO Danışmanlığı']().manualScans, 2,
+    'Katalog değişmiş: SEO paketinin AI ölçüm kotası artık 2 değil; kart ve tablo birlikte güncellenmeli.',
+  );
+});
+
+test('otomatik AI taraması satırı `otomatikAiTaramasi` + sıklıkla BİREBİR', () => {
+  const h = matrisSatiri('Otomatik AI taraması');
+  const SIKLIK = { HAFTALIK: 'Haftalık', 'GÜNLÜK': 'Günlük' };
+  sutunlar().forEach((sutun, i) => {
+    const L = SUTUN_LIMITLERI[sutun]();
+    if (L.otomatikAiTaramasi === true) {
+      assert.equal(
+        h[i], SIKLIK[L.taramaSikligi],
+        `"${sutun}": tabloda "${h[i]}", katalog sıklığı "${L.taramaSikligi}".`,
+      );
+    } else {
+      assert.equal(h[i], false, `"${sutun}": otomatik AI taraması satılıyor ama katalogda kapalı.`);
+    }
+  });
+  assert.equal(
+    SUTUN_LIMITLERI['SEO Danışmanlığı']().otomatikAiTaramasi, false,
+    'Katalog değişmiş: SEO paketinde haftalık AI nöbeti açılmış (haftada ~240 sağlayıcı çağrısı).',
+  );
+});
+
+test('SEO kartı NE OLMADIĞINI da yazıyor (otomatik AI taraması + deploy)', () => {
+  const seo = kartlar().find((k) => k.ad === 'SEO Danışmanlığı');
+  assert.ok(seo, 'SEO Danışmanlığı kartı bulunamadı');
+  assert.ok(
+    seo.yok.some((y) => /otomatik AI/i.test(y)),
+    `SEO kartı otomatik AI taramasının olmadığını söylemiyor (yok: ${JSON.stringify(seo.yok)}). `
+    + 'Müşteri haftalık AI takibi satın aldığını sanır; ₺5.000\'lik farkın nedeni de okunmaz.',
+  );
+  assert.ok(
+    seo.yok.some((y) => /deploy/i.test(y)),
+    'SEO kartı yapısal sinyal deploy\'unun olmadığını söylemiyor',
+  );
+  /* ⚠️ TERS YÖNDE DE YANLIŞ OLABİLİR: kart "AI ölçümü yok" derse bu kez
+     VERİLEN (ayda 2 ölçüm) satılandan fazla olur ve müşteri paketini eksik
+     tanır. Birinci turun metni tam olarak buydu. */
+  assert.ok(
+    !seo.yok.some((y) => /AI görünürlük ölçümü yok/i.test(y)),
+    'Kart "AI görünürlük ölçümü yok" diyor ama katalog o pakette ayda 2 ölçüm veriyor.',
+  );
+  assert.ok(
+    seo.ozet.some((m) => /AI görünürlük ölçümü/i.test(m) && /\d/.test(m)),
+    'SEO kartı aldığı AI ölçüm kotasını (ayda 2) hiç söylemiyor.',
+  );
+});
+
+test('ücretsiz kart rakip KEŞFİNİN kapalı olduğunu söylüyor', () => {
+  const deneme = kartlar().find((k) => k.ad === 'Deneme');
+  assert.ok(deneme, 'Deneme kartı bulunamadı');
+  assert.equal(getPlanLimits('FREE').competitorDiscovery, false, 'katalog değişmiş: keşif FREE\'ye açılmış');
+  assert.ok(
+    deneme.yok.some((y) => /bulma yok|keşif/i.test(y)),
+    `Deneme kartı keşfin kapalı olduğunu söylemiyor (yok: ${JSON.stringify(deneme.yok)}). `
+    + 'Kullanıcı rakibini elle yazmak zorunda olduğunu ancak sihirbazda öğrenir.',
+  );
+});

@@ -63,8 +63,25 @@ export const PAKETLER = [
           birlikte anlatılıyor. Birini kaldırırsan diğerine de bak. */
     teklif: "Ücretsiz AEO ve GEO Raporunuzu bugün alın",
     devam: null,
-    ozet: ["6 AI motorunda ölçüm", "Görünürlük skoru", "Tüm rakipler", "Tek seferlik tarama"],
-    yok: "Yapısal sinyal deploy yok",
+    /* ⚠️⚠️ "TÜM RAKİPLER" İDİ VE YALANDI (08-14 ölçümü). Kod ücretsiz kademede
+       site başına 1 rakip takip ediyor (`config/plans.js` → `PLAN_LIMITS.FREE.
+       competitorsPerSite: 1`); kart beş kademede de "Tüm rakipler" diyordu.
+       Bu depoda "satılan ama karşılığı olmayan özellik" sınıfı üç kez çıktı,
+       dördüncüsü bu olacaktı. Sayı yazmak en dürüst yol: "sınırsız" demek
+       karşılığı olmayan ikinci bir vaat kurardı.
+       ⚠️ Sayıyı değiştirirsen ÜÇ YERİ birden değiştir: burası, `Pricing.tsx`
+          matrisindeki "Takip edilen rakip" satırı ve `config/plans.js`.
+          `test/landing-paket-matrisi.test.js` üçünü karşılaştırıyor. */
+    /* ⚠️ "Tek seferlik tarama" İDİ; kotanın gerçeği ÖMÜR BOYU 1
+       (`PLAN_LIMITS.FREE.manualScans:1` + `manualScanPeriod:'LIFETIME'`).
+       "Tek seferlik" ayda bir kez gibi de okunabiliyordu. */
+    ozet: ["6 AI motorunda ölçüm", "AI görünürlük skoru", "1 rakip takibi", "Ömür boyu 1 ölçüm"],
+    /* ⚠️ İKİ MADDE, ÇÜNKÜ İKİ AYRI ŞEY EKSİK. Rakip KEŞFİ (adayları bizim
+       bulmamız) ücretli: istek başına arama-destekli bir LLM çağrısı yakıyor
+       (`config/plans.js` → `competitorDiscovery`, FREE'de false). Ücretsiz
+       kullanıcı rakibinin adresini kurulumda elle yazıyor; panel de tam
+       bunu söylüyor, yani iki yüzey aynı cümleyi kuruyor. */
+    yok: ["Yapısal sinyal deploy yok", "Rakipleri sizin yerinize bulma yok"],
   },
   {
     id: "seo-danismanlik",
@@ -72,12 +89,33 @@ export const PAKETLER = [
     ayl: 10000,
     ikon: "/img/plan-lego-2.webp",
     cta: { et: "Hemen başla", href: "/register?paket=seo-danismanlik" },
+    /* ⚠️⚠️ İKİ TURDA İKİ FARKLI KARAR, BU İKİNCİSİ (kullanıcının birebir sözü:
+       "SEO pakette ai ölçüm olmalı freedeki gibi"). Birinci turda bu kart
+       "AI görünürlük ölçümü yok" diyordu ve `devam` kaldırılmıştı, çünkü
+       katalog o gün `aiVisibility:false` taşıyordu. Karar reddedildi: ₺0
+       Deneme ölçüp ₺10.000'lik paketin hiç ölçmemesi merdiveni ters çeviriyordu.
+       Bugünkü model: ÖLÇÜM VAR, SINIRLI (ayda 2, `config/plans.js` →
+       `seo-danismanlik.limitler.manualScans`) ve OTOMATİK DEĞİL
+       (`otomatikAiTaramasi:false`; haftalık nöbet bu pakette teknik SEO
+       taraması koşturuyor).
+       ⚠️ Bu yüzden "Deneme'deki her şey +" başlığı GERİ GELDİ ve doğru: Deneme
+          ömür boyu 1 ölçüm veriyor, bu paket ayda 2 veriyor. */
     devam: "Deneme'deki her şey",
-    ozet: ["Genel SEO çalışması", "Haftalık otomatik tarama", "Tüm rakipler"],
+    ozet: [
+      "Genel SEO çalışması",
+      "Ayda 2 AI görünürlük ölçümü",
+      "Haftalık otomatik SEO taraması",
+      "3 rakip takibi",
+      "Rakipleri sizin yerinize bulma",
+    ],
     /* ⚠️ DEPLOY YOK — kullanıcı açıkça belirtti. Bu kademe insan işi; yapısal
        sinyal deploy'u (injector) GEO tarafı ve üst kademelerde.
-       ⚠️ NE OLMADIĞINI DA YAZ: yazmazsak ₺2.500'luk farkın nedeni anlaşılmıyor. */
-    yok: "Yapısal sinyal deploy yok",
+       ⚠️ OTOMATİK AI TARAMASI DA YOK: ölçüm talep üzerine çalışıyor. Bunu
+          yazmazsak müşteri haftalık AI takibi satın aldığını sanır; üst pakete
+          geçmenin başlıca sebebi tam olarak bu (haftalık nöbet + trend).
+       ⚠️ NE OLMADIĞINI DA YAZ: yazmazsak ₺5.000'lik farkın nedeni anlaşılmıyor.
+          Fark büyüdükçe bu kural daha da geçerli. */
+    yok: ["Otomatik AI taraması yok, ölçümü siz başlatırsınız", "Yapısal sinyal deploy yok"],
   },
   {
     id: "yapay-zeka-danismanlik",
@@ -96,10 +134,21 @@ export const PAKETLER = [
     cta: { et: "Hemen başla", href: "/register?paket=yapay-zeka-danismanlik" },
     devam: "SEO Danışmanlığı'ndaki her şey",
     populer: true,
+    /* ⚠️⚠️ BU KADEMENİN ASIL FARKI ARTIK "AI ÖLÇÜMÜ VAR" DEĞİL, "OTOMATİK VE
+       BOL": alt kademe de ölçüyor (ayda 2, talep üzerine). Kart bu yüzden
+       otomasyonu ve kotayı yazıyor; "AI motorlarında alıntılanma" maddesi
+       kaldırıldı, çünkü o artık SEO paketinde de var ve fark anlatmıyordu.
+       ⚠️ Rakip sayısı da yazılı: alt kademe 3, bu kademe 25. Kümülatif başlık
+          sayıları taşımıyor, o yüzden büyüyen limit kartta görünür olmalı.
+       ⚠️ Sayılar katalogla eşit olmak zorunda (`config/plans.js` → PRO
+          `manualScans:30`, `RAKIP_HEPSI:25`); nöbetçi test ikisini de
+          karşılaştırıyor. */
     ozet: [
+      "Haftalık otomatik AI taraması",
+      "Ayda 30 AI görünürlük ölçümü",
       "Yapısal sinyal deploy (schema · llms.txt)",
       "Öncesi ve sonrası",
-      "AI motorlarında alıntılanma",
+      "25 rakip takibi",
     ],
     yok: null,
   },
@@ -117,7 +166,9 @@ export const PAKETLER = [
     ikon: "/img/plan-lego-4.webp",
     cta: { et: "Hemen başla", href: "/register?paket=kurumsal-danismanlik" },
     devam: "Yapay Zeka Danışmanlığı'ndaki her şey",
-    ozet: ["Daha geniş içerik kapsamı", "Günlük tarama", "Öncelikli destek"],
+    /* ⚠️ "Günlük tarama" İDİ, neyin günlük olduğu belirsizdi; katalogda karşılığı
+       `taramaSikligi:'GÜNLÜK'` ve o alan ATIF (AI) taramasını sürüyor. */
+    ozet: ["Daha geniş içerik kapsamı", "Günlük otomatik AI taraması", "Öncelikli destek"],
     yok: null,
   },
   {

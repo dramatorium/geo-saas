@@ -392,7 +392,16 @@ function sahteDugum(id) {
   };
 }
 
-function kapsamOrtami() {
+/**
+ * @param yetki `/billing/status` → `usage` yükü (paket limitleri). `null` =
+ *        yanıt gelmedi; AI kilidi o hâlde BİLİNMİYOR ve hiçbir cümle değişmiyor.
+ *
+ * ⚠️ `aiOlcumuKilitli` + `panelLimiti` GERÇEK KAYNAKTAN geliyor, stub değil:
+ *    kilit kararı `motorKapsaminiYaz`ın ilk dalı ve stub'lansaydı bu testler
+ *    kilidin kendi mantığını hiç görmezdi (SEO paketinde AI ekranlarının ne
+ *    diyeceği tam olarak bu karara bağlı).
+ */
+function kapsamOrtami(yetki = null) {
   const dugumler = {
     '#ovEngKapsam': sahteDugum('ovEngKapsam'),
     '#visEngKapsam': sahteDugum('visEngKapsam'),
@@ -405,9 +414,17 @@ function kapsamOrtami() {
   const belge = { createElement: () => sahteDugum('') };
   const fn = calistir(
     'function bindEngineMotors(',
-    { document: belge, engBarHtml: () => '<i></i>', engCardHtml: () => '<i></i>' },
+    {
+      document: belge, engBarHtml: () => '<i></i>', engCardHtml: () => '<i></i>',
+      _panelYetki: yetki, store: { role: 'CLIENT' },
+    },
     [
       fonksiyonKaynagi('function esc('),
+      fonksiyonKaynagi('function panelLimiti('),
+      /* ⚠️ `panelOzellikAcik` DE GEREKLİ: `motorKapsaminiYaz` otomatik AI
+         taraması kapalıysa başlığa "ölçümü sen başlatıyorsun" ekliyor. */
+      fonksiyonKaynagi('function panelOzellikAcik('),
+      fonksiyonKaynagi('function aiOlcumuKilitli('),
       parcaKaynagi('const MOTOR_ADI = {', 'function bindEngineMotors('),
     ].join('\n'),
   );

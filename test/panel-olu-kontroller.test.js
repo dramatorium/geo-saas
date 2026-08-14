@@ -500,12 +500,33 @@ test('pakete bağlı kapılar kademeye DEĞİL limitlere bakıyor', () => {
   );
   assert.match(KOD, /function panelOzellikAcik\(ad\)\{/, 'Ortak yetki kapısı yok.');
   assert.match(KOD, /billingStatus\.usage/, 'Etkin yetki /billing/status → usage yükünden okunmuyor.');
-  for (const ozellik of ['injector', 'competitorsPerSite', 'contentDrafts']) {
+  for (const ozellik of ['injector', 'contentDrafts']) {
     assert.ok(
       new RegExp(`panelOzellikAcik\\('${ozellik}'\\)`).test(KOD),
       `${ozellik} kapısı istemcide kullanılmıyor; kullanıcı ancak 403 alarak öğrenir.`
     );
   }
+  /* ⚠️⚠️ RAKİP TARAFI 08-14'TE İKİYE AYRILDI, KAPI DA AYRILDI.
+     `competitorsPerSite` artık BOOLEAN BİR KAPI DEĞİL, sayı: FREE'de 1 (eskiden
+     0). `panelOzellikAcik('competitorsPerSite') === false` yazan üç yüzey bu
+     yüzden sessizce ölü dala dönmüştü ve ölü dalın yanındaki cümleler ücretsiz
+     kullanıcıya yanlış şey söylüyordu ("rakipler otomatik keşfediliyor" —
+     keşif ücretli). Doğru kapı `competitorDiscovery`; sayı ise ekrana
+     BASILMAK için okunuyor. */
+  assert.ok(
+    !/panelOzellikAcik\('competitorsPerSite'\)/.test(KOD),
+    'Rakip sayısı boolean kapı olarak kullanılıyor; FREE\'de 1 olduğu için o dal '
+    + 'hiç koşmaz ve yanındaki cümle sessizce yanlışa döner. Kapı: competitorDiscovery.'
+  );
+  assert.ok(
+    /panelOzellikAcik\('competitorDiscovery'\)/.test(KOD),
+    'Rakip KEŞFİ kapısı istemcide kullanılmıyor; ücretsiz kullanıcı adayları elle '
+    + 'yazması gerektiğini ancak 403 alarak öğrenir.'
+  );
+  assert.ok(
+    /panelLimiti\('competitorsPerSite'\)/.test(KOD),
+    'Rakip hakkı sayısı hiçbir yerde okunmuyor; ekran kaç rakip izlendiğini söyleyemez.'
+  );
 });
 
 test('kota / yetki reddetmeleri ekranda okunabilir hâle geliyor', () => {

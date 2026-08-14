@@ -584,10 +584,21 @@ const onboardingWizard = {
   city: '',
   competitors: [],
   selectedCompetitorUrls: [],
-  /* Rakip keşfi planla kapalı mı (403 PLAN_UPGRADE_REQUIRED). FREE'de
-     `competitorsPerSite: 0` ve uç 403 dönüyor; bu bayrak 3. adımı dürüstçe
-     "kapalı" gösteriyor, boşuna manuel URL girdirmiyor. */
+  /* ——— KEŞİF KAPALI ≠ ADIM KAPALI (08-14 sunucu değişikliği) ———
+     ⚠️⚠️ BU BAYRAĞIN ANLAMI DARALDI. Eskiden FREE'de `competitorsPerSite: 0`
+        idi ve 403 gerçekten "rakip takibi yok" demekti; adım kapatılıyor,
+        manuel alan hiç basılmıyordu. Artık FREE 1 rakip TAKİP EDEBİLİYOR,
+        yalnız adayları BİZİM bulmamız ücretli (`competitorDiscovery`, istek
+        başına arama destekli LLM çağrısı). Yani 403 bugün şunu söylüyor:
+        "otomatik bulma kapalı", "rakip giremezsin" DEĞİL.
+     ⚠️ Adımı kapalı göstermeye devam etseydik, ücretsiz kullanıcı hakkı olan
+        1 rakibi hiç giremezdi (sunucu elle girileni kabul ediyor). */
   rakipKapali: false,
+  /* Kaç rakip takip edilebilir; 403'ün gövdesinden (`details.limits.
+     competitorsPerSite`) okunuyor, İSTEMCİDE SABİT YAZILMIYOR.
+     ⚠️ null = bilinmiyor (yanıt alan taşımıyor): o hâlde sayı basmıyoruz,
+        uydurmuyoruz. Bu dosyanın her yerindeki kural. */
+  rakipHakki: null,
   /* Kayıt yanıtı "doğrulama e-postası gönderilemedi" dediyse true; sihirbaz
      her adımda kalıcı bir uyarı satırı basıyor. */
   epostaGitmedi: false,
@@ -638,12 +649,16 @@ const onboardingWizard = {
    ⚠️ `status`, `loading`, `loadingCompetitors` SAKLANMIYOR: üçü de anlık ve
       yeniden türetiliyor; saklanan bir `loading:true` ekranı kilitli açardı. */
 const SIHIRBAZ_DURUM_ANAHTARI = 'okami:sihirbaz-durumu';
-const SIHIRBAZ_DURUM_SURUMU = 1;
+/* ⚠️ SÜRÜM 1 → 2 (08-14): alan listesine `rakipHakki` eklendi. Damgayı
+   yükseltmezsek eski sekmede duran kayıt geri yüklenir ve 3. adım "kaç rakip
+   girebilirsin" sorusunu bilmeden açılır (hak bilinmiyor → sayısız metin).
+   Eski kayıt artık yok sayılıyor, kullanıcı adımı baştan görüyor. */
+const SIHIRBAZ_DURUM_SURUMU = 2;
 const SIHIRBAZ_DURUM_OMRU = 6 * 60 * 60 * 1000; // 6 saat
 const SIHIRBAZ_SAKLANAN_ALANLAR = [
   'signup', 'step', 'odendi', 'paket', 'odemeBekliyor',
   'url', 'normalizedUrl', 'reachable', 'businessName', 'sector', 'city',
-  'competitors', 'selectedCompetitorUrls', 'rakipKapali', 'epostaGitmedi',
+  'competitors', 'selectedCompetitorUrls', 'rakipKapali', 'rakipHakki', 'epostaGitmedi',
   'installMethod', 'trackerId', 'hesapAdi', 'hesapTelefonu',
 ];
 
@@ -940,7 +955,8 @@ function renderSignupOnboarding(prefill = {}) {
     paket: prefill.paket || '', odemeBekliyor: odemeAdimi,
     url: prefill.url || '', normalizedUrl: '', reachable: null,
     businessName: '', sector: prefill.sector || '', city: '',
-    competitors: [], selectedCompetitorUrls: [], rakipKapali: false, epostaGitmedi: false, installMethod: 'wordpress',
+    competitors: [], selectedCompetitorUrls: [], rakipKapali: false, rakipHakki: null,
+    epostaGitmedi: false, installMethod: 'wordpress',
     loading: false, loadingCompetitors: false, trackerId: '', status: null,
   });
   view().innerHTML = onboardingWizardShell();
@@ -973,13 +989,107 @@ function renderSignupOnboarding(prefill = {}) {
  *    adımında bekleyen kullanıcı tekrar deneyip 409 görür ve doğru mesajı alır
  *    (odeme.js), ödemediği hâlde tik görene ise kimse doğruyu söylemiyor.
  */
+/* ══════════ GOOGLE ADS: "ABONELİK BAŞLATILDI" DÖNÜŞÜMÜ ══════════
+   ⚠️⚠️ NEDEN BURADA: kullanıcı "bunu sipariş sonrası sayfasına kur" dedi ve o
+      sayfa AYRI BİR HTML DEĞİL: `controllers/billingController.js` →
+      `billingResultRedirect()` dönüşü `BILLING_RESULT_URL`e (üretimde
+      `/dashboard`) `?status=` ekleyerek yapıyor, `/billing/result/:status` de
+      panel kabuğuna düşüyor. Yani sipariş sonrası sayfası = PANEL.
+   ⚠️⚠️ HÜKÜM `?status=success` DEĞİL, DOĞRULANMIŞ ABONELİK. Parametre adres
+      çubuğuna elle yazılabiliyor; dönüşüm oraya bağlansaydı sahte dönüşüm
+      üretmek bir URL yazmak kadar kolay olurdu. Kapı `abonelikAktifMi()`, yani
+      `/api/v1/billing/status` yanıtındaki gerçek abonelik kaydı.
+   ⚠️⚠️ TEK KULLANIM: dönüş işareti 45 dakika yaşıyor ve panel o pencerede
+      defalarca açılabiliyor; damgasız her açılış yeni bir dönüşüm sayardı
+      (Ads'te şişmiş dönüşüm). Damga ÖDEME KİMLİĞİNE bağlı (`recentPayments[0].id`),
+      yani aynı ödeme bir kez sayılıyor; kimlik yoksa abonelik başlangıç damgası
+      kullanılıyor. Damga olay GÖNDERİLDİKTEN SONRA yazılıyor.
+   ⚠️ DEĞER GERÇEK TUTAR: `recentPayments[0].amount` (müşterinin bugün ödediği
+      tutar), yoksa katalogdaki indirimli tutar, o da yoksa liste fiyatı. Sabit
+      1.0 gönderilseydi üç paket Ads'te aynı değerde görünür ve ROAS
+      hesaplanamazdı. ⚠️ Ads'teki dönüşüm eylemi "her dönüşüm için aynı değer"
+      olarak ayarlıysa buradaki değer zaten yok sayılır; gerçek tutarı
+      göndermenin riski yok.
+   ⚠️ RIZA KAPISI BİZDE DEĞİL: `okamiCerez.donusum()` rızayı kendi okuyor
+      (`cerez.js`). Burada ikinci bir bayrak tutmuyoruz, ayrışırdı. */
+const ADS_DONUSUM_DAMGASI = 'okami:ads-donusum';
+const ADS_DAMGA_TAVANI = 20;
+function adsDamgaVar(anahtar) {
+  try {
+    const ham = localStorage.getItem(ADS_DONUSUM_DAMGASI);
+    const liste = ham ? JSON.parse(ham) : [];
+    return Array.isArray(liste) && liste.indexOf(anahtar) >= 0;
+  } catch { return false; }
+}
+function adsDamgaYaz(anahtar) {
+  try {
+    const ham = localStorage.getItem(ADS_DONUSUM_DAMGASI);
+    const cozulen = ham ? JSON.parse(ham) : [];
+    const liste = Array.isArray(cozulen) ? cozulen : [];
+    liste.push(anahtar);
+    /* Son N damga yeter: liste sınırsız büyürse localStorage kotasını yer. */
+    localStorage.setItem(ADS_DONUSUM_DAMGASI, JSON.stringify(liste.slice(-ADS_DAMGA_TAVANI)));
+  } catch { /* depolama kapalı: dönüşüm yine gider, tekrar riski kalır */ }
+}
+/**
+ * @param durum `/api/v1/billing/status` yanıtı (DOĞRULANMIŞ olmalı)
+ * @param paketId dönüş işaretinden gelen paket (yedek kaynak)
+ * @returns true = olay gönderildi
+ */
+function adsAbonelikDonusumu(durum, paketId) {
+  if (!durum) return false;
+  const odemeler = Array.isArray(durum.recentPayments) ? durum.recentPayments : [];
+  const odeme = odemeler.find(function (p) { return p && p.status === 'PAID'; }) || null;
+  const sub = (durum.workspace && durum.workspace.billingSubscription) || null;
+  const paket = (odeme && odeme.packageId) || (sub && sub.packageId) || paketId || '';
+  /* Damga anahtarı: ödeme kimliği > abonelik başlangıcı > paket. Sonuncusu zayıf
+     ama hiç damga olmamasından iyi (aynı paketi ikinci kez alan müşteri nadir ve
+     o durumda ödeme kimliği zaten geliyor). */
+  const anahtar = (odeme && odeme.id) ? ('odeme:' + odeme.id)
+    : (sub && sub.startedAt ? ('abonelik:' + sub.startedAt) : ('paket:' + paket));
+  if (adsDamgaVar(anahtar)) return false;
+  let deger = (odeme && Number(odeme.amount) > 0) ? Number(odeme.amount) : 0;
+  if (!deger && paket) {
+    const katalog = (Array.isArray(durum.packages) ? durum.packages : []).find(function (p) { return p && p.id === paket; });
+    if (katalog) deger = Number(katalog.indirimliTRY) || Number(katalog.priceTRY) || 0;
+  }
+  /* ⚠️ Değişken adı `cerez`, `api` DEĞİL: bu dosyada `api()` global istek
+     yardımcısı ve aynı adı yerel olarak gölgelemek sonraki düzenlemede sessiz
+     bir hataya davetiye. */
+  const cerez = window.okamiCerez;
+  if (!cerez || typeof cerez.donusum !== 'function') return false;
+  const gonderildi = cerez.donusum('abonelik', {
+    deger: deger || undefined,
+    paraBirimi: (odeme && odeme.currency) || 'TRY',
+    islemKimligi: (odeme && odeme.id) || anahtar,
+  });
+  /* ⚠️ DAMGA YALNIZ GÖNDERİLDİYSE: rıza yokken damgalasaydık, kullanıcı sonradan
+     rıza verse bile o dönüşüm bir daha hiç gitmezdi. */
+  if (gonderildi) adsDamgaYaz(anahtar);
+  return gonderildi;
+}
+
 function odemeDonusunuIsle(isaret) {
   const paket = (isaret && isaret.paket) || '';
   const sonuc = odemeSonucParametresi();
   /* Adres çubuğu temizleniyor: `?status` tek seferlik bir bildirim, sayfa
      yenilenince ya da paylaşılınca anlamı kalmıyor. */
   try { if (routeParams().get('status')) history.replaceState(null, '', location.pathname); } catch { /* eski tarayıcı: kalsın */ }
-  if (sonuc === 'success') { renderSignupOnboarding({ paket, odendi: true }); return; }
+  if (sonuc === 'success') {
+    renderSignupOnboarding({ paket, odendi: true });
+    /* ⚠️⚠️ EKRAN HIZLI YOLDA, DÖNÜŞÜM DOĞRULANMIŞ YOLDA. Ekranı `?status`
+       parametresine göre çizmeye devam ediyoruz (kullanıcı beklememeli), ama
+       Ads dönüşümü için sunucuya soruyoruz: parametre adres çubuğuna
+       yazılabiliyor ve dönüşüm ona bağlansaydı sahte dönüşüm üretilebilirdi.
+       ⚠️ Bu dal olmadan GERÇEK dönüşümlerin ÇOĞU hiç sayılmazdı: başarılı
+          ödemelerin normal yolu tam olarak burası (aşağıdaki doğrulama dalına
+          yalnız parametre kaybolduğunda ya da `pending` olduğunda düşülüyor).
+       ⚠️ Hata yutuluyor: ölçüm ekranı bozmaz. */
+    billingDurumunuGetir(true)
+      .then(function (b) { if (abonelikAktifMi(b)) adsAbonelikDonusumu(b, paket); })
+      .catch(function () { /* dönüşüm ölçülemedi; kullanıcı akışı etkilenmiyor */ });
+    return;
+  }
   /* Sunucu 'success' demedi. Doğrulama isteğini ÖNCE başlatıyoruz ki alttaki
      render aynı uçuştaki sözü paylaşsın (tek ağ isteği). */
   const dogrulama = billingDurumunuGetir(true);
@@ -993,6 +1103,10 @@ function odemeDonusunuIsle(isaret) {
     if (abonelikAktifMi(b)) {
       /* Ödeme gerçekten alınmış (callback gecikmiş ya da parametre kaybolmuş).
          Şimdi tik hak edilmiş durumda. */
+      /* Ads dönüşümü de tam burada: doğrulama geçti. Tek kullanım damgası
+         `adsAbonelikDonusumu` içinde, yani iki dal aynı ödemeyi iki kez
+         saymıyor. */
+      adsAbonelikDonusumu(b, paket);
       renderSignupOnboarding({ paket, odendi: true });
       toast('Ödemen alındı. Kuruluma kaldığın yerden devam edelim.', 'ok');
       return;
@@ -1037,18 +1151,50 @@ function selectedCompetitors() {
   return onboardingWizard.competitors.filter((c) => selected.has(c.url));
 }
 
+/** Kaç rakip GİRİLEBİLİR: sunucunun 403 gövdesinden gelen hak; bilinmiyorsa null. */
+function rakipHakkiSayisi() {
+  const h = onboardingWizard.rakipHakki;
+  return typeof h === 'number' && Number.isFinite(h) ? h : null;
+}
+/** Hak dolduysa true (bilinmiyorsa asla true: bilmediğimiz için kapatmıyoruz). */
+function rakipHakkiDoldu() {
+  const hak = rakipHakkiSayisi();
+  return hak !== null && selectedCompetitors().length >= hak;
+}
+/** 3. adımın sayaç cümlesi ("1 / 1 rakip seçili…"). */
+function rakipSayacMetni() {
+  const hak = rakipHakkiSayisi();
+  if (hak === null || hak === 0) return '';
+  return `${selectedCompetitors().length} / ${hak} rakip seçili.`
+    + (rakipHakkiDoldu() ? ' Bu paketin hakkı doldu; birinin işaretini kaldırırsanız yerine başkasını ekleyebilirsiniz.' : '');
+}
+/* Sayaç + manuel form durumunu YERİNDE günceller (sihirbazı yeniden çizmeden).
+   ⚠️ Kutucuk dinleyicisinden çağrılıyor; yeniden çizim odağı kaybettiriyor. */
+function rakipSayaciniTazele() {
+  const sayac = document.getElementById('rakipSayaci');
+  if (sayac) sayac.textContent = rakipSayacMetni();
+  const form = document.getElementById('manualCompetitorForm');
+  if (form) form.style.display = rakipHakkiDoldu() ? 'none' : '';
+}
+
 function competitorRows() {
   if (onboardingWizard.loadingCompetitors) return `<div class="onb-note">Rakipler bulunuyor…</div>`;
-  if (onboardingWizard.rakipKapali) {
-    /* ⚠️⚠️ CÜMLE DARALTILDI (08-14 ürün kararı): "Ücretsiz kademede rakip takibi
-       YOK" diyordu. FREE'nin rakip hakkı 0'dan 1'e çıkıyor, yani o cümle yalan
-       olacak. Bayrağın gerçekte söylediği tek şey ŞU: otomatik keşif ucu bu
-       pakete 403 döndü. Cümle artık tam onu söylüyor, fazlasını değil.
-       ⚠️ AÇIK KALAN KARAR: keşif ücretsiz pakete açılacak mı yoksa yalnız elle
-          ekleme mi serbest olacak (sunucu tarafında ölçülüyor). Elle ekleme
-          serbest kalırsa aşağıdaki manuel form gizlemesi de kalkmalı; ikisi
-          birlikte gözden geçirilecek. */
-    return `<div class="onb-note">Otomatik rakip keşfi bu pakette kapalı, bu adımı atlıyoruz. Kurulumun geri kalanı aynen çalışıyor.</div>`;
+  /* ——— KEŞİF KAPALI: ADIM AÇIK KALIYOR ———
+     ⚠️⚠️ 08-14: BURASI "bu adımı atlıyoruz" DİYORDU ve manuel alan hiç
+        basılmıyordu. Sunucu artık ücretsiz pakette 1 rakibi kabul ediyor
+        (`competitorsPerSite: 1`), yani o cümle kullanıcının SAHİP OLDUĞU bir
+        hakkı kapatıyordu. Cümle şimdi iki şeyi ayrı ayrı söylüyor: kaç rakip
+        girebilirsin (hak) ve neyin ücretli olduğu (keşif).
+     ⚠️ Hak BİLİNMİYORSA sayı yazmıyoruz; alan yine açık kalıyor, sunucu
+        kesmek zorunda kalırsa kesileni yine söylüyor (`competitorLimit`). */
+  if (onboardingWizard.rakipKapali && !onboardingWizard.competitors.length) {
+    const hak = rakipHakkiSayisi();
+    const hakMetni = hak === null
+      ? 'Rakip adreslerini aşağıya elle yazabilirsiniz.'
+      : (hak === 0
+        ? 'Bu pakette rakip takibi yok; bu adımı atlayabilirsiniz.'
+        : `Bu pakette ${hak} rakibi takip edebilirsiniz, adresini aşağıya yazın.`);
+    return `<div class="onb-note">${hakMetni} Rakipleri sizin yerinize bulmamız ücretli paketlerde.</div>`;
   }
   if (!onboardingWizard.competitors.length) {
     return `<div class="onb-note">Otomatik rakip bulunamadı. Aşağıdan manuel URL ekleyebilirsiniz.</div>`;
@@ -1221,12 +1367,32 @@ function wizardStepContent() {
   }
 
   if (onboardingWizard.step === 3) {
-    /* ⚠️ Manuel ekleme alanı plan kapalıysa BASILMIYOR: girilen URL'ler
-       sunucuda `slice(0, competitorLimit)` ile (FREE'de 0) sessizce siliniyor,
-       yani kullanıcı boşuna veri giriyordu. */
-    return `<div class="whead"><h1>Rakiplerinizi inceleyin</h1><p>${onboardingWizard.rakipKapali ? 'Otomatik keşif bu pakette kapalı; devam edebilirsin.' : 'Bu rakipler pazar konumunuzu analiz etmemize yardımcı olur. İnceleyip düzenleyebilirsiniz.'}</p></div>
+    /* ——— MANUEL ALAN ARTIK PLAN KAPALIYKEN DE BASILIYOR (08-14) ———
+       ⚠️⚠️ Eski kural "plan kapalıysa alanı hiç basma" idi ve o gün DOĞRUYDU:
+          FREE'nin hakkı 0'dı, girilen URL'ler sunucuda `slice(0, 0)` ile
+          sessizce siliniyordu. Sunucu değişti (FREE 1 rakip takip ediyor,
+          yalnız KEŞİF ücretli); aynı kural bugün kullanıcının hakkını
+          elinden alıyor. Alan artık HAK BİTİNCE kapanıyor, plan yüzünden
+          değil.
+       ⚠️ Hak bilinmiyorsa (yanıt alan taşımadı) alan AÇIK kalıyor: bilmediğimiz
+          için kapatmak, olmayan bir sınırı ilan etmek olurdu. Fazlası girilirse
+          sunucu keser ve kesileni yanıtta söyler (`competitorLimit.detail`),
+          panel de o cümleyi basar. */
+    const rakipHak = rakipHakkiSayisi();
+    const alanAcik = !rakipHakkiDoldu();
+    /* ⚠️⚠️ SAYAÇ VE FORM YENİDEN ÇİZİMLE DEĞİL, YERİNDE GÜNCELLENİYOR
+       (`rakipSayaciniTazele`). Kutucuk işaretlemesi sihirbazı yeniden
+       çizmiyor (bilerek: yeniden çizim odağı kaybediyor, klavye kullanıcısı
+       her tıkta listenin başına düşerdi). O yüzden sayaç bir kimlik taşıyor
+       ve form hak dolunca SİLİNMİYOR, yalnız gizleniyor: silinseydi kullanıcı
+       bir rakibin işaretini kaldırdığında geri gelmezdi. */
+    const sayacMetni = rakipHak === null || rakipHak === 0
+      ? ''
+      : `<div class="onb-note" id="rakipSayaci" style="margin-top:10px">${rakipSayacMetni()}</div>`;
+    return `<div class="whead"><h1>Rakiplerinizi inceleyin</h1><p>${onboardingWizard.rakipKapali ? 'Rakipleri sizin yerinize bulmamız ücretli paketlerde; adreslerini kendiniz yazabilirsiniz.' : 'Bu rakipler pazar konumunuzu analiz etmemize yardımcı olur. İnceleyip düzenleyebilirsiniz.'}</p></div>
     ${competitorRows()}
-    ${onboardingWizard.rakipKapali ? '' : `<form id="manualCompetitorForm" class="addrow">
+    ${sayacMetni}
+    ${rakipHak === 0 ? '' : `<form id="manualCompetitorForm" class="addrow"${alanAcik ? '' : ' style="display:none"'}>
       <input name="url" type="url" placeholder="https://rakip-site.com" class="input">
       <button class="btn btn-ghost">Ekle</button>
     </form>`}
@@ -1246,7 +1412,11 @@ function wizardStepContent() {
       <div class="sumrow"><span class="k">Site</span><span class="v">${esc(domainLabel(onboardingWizard.normalizedUrl || onboardingWizard.url))}</span></div>
       <div class="sumrow"><span class="k">Marka</span><span class="v">${esc(onboardingWizard.businessName) || '—'}</span></div>
       <div class="sumrow"><span class="k">Sektör · konum</span><span class="v">${esc([onboardingWizard.sector, onboardingWizard.city].filter(Boolean).join(' · ')) || '—'}</span></div>
-      <div class="sumrow"><span class="k">Rakip</span><span class="v">${onboardingWizard.rakipKapali ? 'otomatik keşif kapalı' : `${selectedCompetitors().length || 0} seçili`}</span></div>
+      ${/* ⚠️ ÖZET ARTIK SEÇİLENİ SAYIYOR. "otomatik keşif kapalı" yazıyordu ve
+            elle rakip giren ücretsiz kullanıcıya girdiği rakip HİÇ görünmüyordu
+            (adım kapalı sanılıyordu, bkz. competitorRows notu). Hak biliniyorsa
+            "1 / 1" biçiminde, bilinmiyorsa yalnız sayı. */''}
+      <div class="sumrow"><span class="k">Rakip</span><span class="v">${rakipHakkiSayisi() === null ? `${selectedCompetitors().length || 0} seçili` : `${selectedCompetitors().length || 0} / ${rakipHakkiSayisi()} seçili`}</span></div>
     </div>
     <div class="wnav"><button type="button" data-wizard-back class="btn btn-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Geri</button><button type="button" id="wizardSubmit" class="btn btn-accent" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Başlatılıyor…' : 'İlk taramayı başlat'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-14 9V3z"/></svg></button></div>`;
   }
@@ -1398,15 +1568,23 @@ async function discoverWizardCompetitors() {
     onboardingWizard.competitors = [];
     onboardingWizard.selectedCompetitorUrls = [];
     /* ⚠️⚠️ 403 "PLAN_UPGRADE_REQUIRED" BAŞARISIZ KEŞİF DEĞİL, KAPALI ÖZELLİK.
-       FREE planda `competitorsPerSite: 0` ve uç 403 dönüyor; istemci bunu
-       "Otomatik rakip bulunamadı, aşağıdan manuel URL ekleyebilirsiniz."
-       diye gösteriyordu. Kullanıcı elle rakip giriyor, sunucu onları
-       `slice(0, 0)` ile SESSİZCE siliyor, 4. adım özeti hâlâ "N seçili"
-       diyordu. Boşuna veri girdirmek yerine adımın kapalı olduğunu
-       söylüyoruz ve manuel alanı gizliyoruz.
-       ⚠️ Toast da basmıyoruz: bu bir hata değil, plan sınırı. */
+       İstemci bunu bir ara "Otomatik rakip bulunamadı, aşağıdan manuel URL
+       ekleyebilirsiniz." diye gösteriyordu; o gün FREE'nin hakkı 0'dı, yani
+       kullanıcı veri giriyor ve sunucu `slice(0, 0)` ile sessizce siliyordu.
+       ⚠️⚠️ 08-14: SUNUCU DEĞİŞTİ, SEBEP DE DEĞİŞTİ. Reddedilen özellik artık
+          `competitorDiscovery` (adayları BİZİM bulmamız, arama destekli LLM
+          çağrısı) ve aynı yanıt kalan hakkı da söylüyor:
+          `details.limits.competitorsPerSite` (FREE'de 1). Adımı komple kapalı
+          göstermek bu yüzden ARTIK YANLIŞ: kullanıcının hakkı olan rakibi
+          girmesini engellerdi.
+       ⚠️ Hakkı yanıttan okuyoruz, istemcide sabit yazmıyoruz: paket bazında
+          değişiyor (`seo-danismanlik` 3) ve iki kaynak ayrışırsa ekran yanlış
+          sayı basar.
+       ⚠️ Toast basmıyoruz: bu bir hata değil, plan sınırı. */
     if (err && err.code === 'PLAN_UPGRADE_REQUIRED') {
       onboardingWizard.rakipKapali = true;
+      const hak = err.details && err.details.limits && err.details.limits.competitorsPerSite;
+      onboardingWizard.rakipHakki = typeof hak === 'number' && hak >= 0 ? hak : null;
     } else {
       onboardingWizard.rakipKapali = false;
       toast(err.message, 'error');
@@ -1434,6 +1612,19 @@ async function submitOnboardingWizard() {
     });
     onboardingWizard.trackerId = result.trackerId || '';
     onboardingWizard.status = null;
+    /* ——— KESİLEN RAKİP SESSİZCE DÜŞMÜYOR (08-14 sunucu sözleşmesi) ———
+       ⚠️⚠️ `competitorLimit` yanıtta HER ZAMAN var:
+            { plan, packageId, limit, accepted, dropped, droppedDomains, reason, detail }
+          `dropped > 0` ise sunucunun hazır Türkçe cümlesi (`detail`) basılıyor;
+          panel kendi cümlesini KURMUYOR (iki yüzey ayrışmasın).
+       ⚠️ TOAST DEĞİL: bu satırdan hemen sonra `/dashboard`a gidiyoruz ve toast
+          4 saniyede kayboluyor; kullanıcı ekran değişirken onu okuyamaz.
+          Bilgi kurulum izleyicisiyle birlikte taşınıyor ve panelde "Kurulumun
+          hazırlanıyor" kutusunun altında KALICI olarak duruyor.
+       ⚠️ `dropped === 0` iken satır hiç basılmıyor: kesme yokken "3 rakipten
+          3'ü alındı" demek gürültü. */
+    const kesme = result && result.competitorLimit;
+    const kesmeNotu = (kesme && Number(kesme.dropped) > 0 && kesme.detail) ? String(kesme.detail) : '';
     /* ⚠️⚠️ ARTIK BEKLEME EKRANI YOK, DOĞRUDAN PANEL (08-14 kullanıcı kararı).
        Eskiden `step = 5` yapılıp sihirbazın içinde dakikalarca dönen bir
        tarama ekranı gösteriliyordu. Tarama zaten arka planda koşuyor ve
@@ -1447,8 +1638,11 @@ async function submitOnboardingWizard() {
           okuyup `GET /api/tenants/onboarding/:trackerId` ile yokluyor ve
           "kurulumun hazırlanıyor" durumunu gösteriyor (gerekçe:
           kurulumIzleyicisiniIsle). */
-    if (onboardingWizard.trackerId) kurulumIzleyicisiniYaz(onboardingWizard.trackerId);
-    toast('Kurulum tamam. Tarama arka planda başladı.', 'ok');
+    if (onboardingWizard.trackerId) kurulumIzleyicisiniYaz(onboardingWizard.trackerId, kesmeNotu);
+    /* ⚠️ İzleyici yoksa (uç `trackerId` döndürmedi) kalıcı satırın yeri de yok;
+       bilgiyi büsbütün kaybetmemek için toast'a düşüyoruz. Kısa ömürlü, ama
+       sessizce yutmaktan iyi. */
+    toast(kesmeNotu || 'Kurulum tamam. Tarama arka planda başladı.', kesmeNotu ? 'info' : 'ok');
     onboardingWizard.loading = false;
     /* ⚠️⚠️ KAYIT BURADA SİLİNMEK ZORUNDA. Sihirbaz bitti; kayıt kalırsa
        `route()` bir sonraki `/dashboard` ziyaretinde kullanıcıyı 4. adıma geri
@@ -1514,6 +1708,7 @@ function resetOnboardingWizard() {
     competitors: [],
     selectedCompetitorUrls: [],
     rakipKapali: false,
+    rakipHakki: null,
     epostaGitmedi: false,
     installMethod: 'wordpress',
     loading: false,
@@ -1599,12 +1794,23 @@ function wireOnboardingWizard() {
     e.preventDefault();
     const url = normalizeWizardUrl(new FormData(e.target).get('url'));
     if (!url) return;
+    /* ⚠️⚠️ HAK DOLUYSA EKLEME (08-14). Sunucu fazlasını zaten kesiyor ve
+       kestiğini söylüyor, ama kullanıcının 5 rakip girip 4'ünün "eklenmedi"
+       cümlesiyle karşılaşması kötü bir sıra: sınırı ekleme ANINDA söylemek
+       daha dürüst. Zaten seçiliyse (tekrar) sessizce geçiyoruz, o bir kesme
+       değil yinelenen kayıt.
+       ⚠️ Hak bilinmiyorsa ENGELLEMİYORUZ (bkz. rakipHakkiDoldu): olmayan bir
+          sınırı ilan etmektense sunucunun kesme cümlesine güveniyoruz. */
+    const zatenVar = onboardingWizard.selectedCompetitorUrls.includes(url);
+    if (!zatenVar && rakipHakkiDoldu()) {
+      const hak = rakipHakkiSayisi();
+      toast(`Bu pakette site başına ${hak} rakip takip edilebiliyor; fazlası eklenmiyor.`, 'info');
+      return;
+    }
     if (!onboardingWizard.competitors.some((c) => c.url === url)) {
       onboardingWizard.competitors.push({ name: domainLabel(url), url });
     }
-    if (!onboardingWizard.selectedCompetitorUrls.includes(url)) {
-      onboardingWizard.selectedCompetitorUrls.push(url);
-    }
+    if (!zatenVar) onboardingWizard.selectedCompetitorUrls.push(url);
     renderOnboardingWizard();
   });
 
@@ -1612,9 +1818,22 @@ function wireOnboardingWizard() {
     input.addEventListener('change', () => {
       const url = input.dataset.competitorUrl;
       const selected = new Set(onboardingWizard.selectedCompetitorUrls);
+      /* ⚠️ HAK DOLUYKEN YENİ İŞARET ALINMIYOR: sunucu fazlasını keserdi ve
+         kullanıcı ancak kurulumdan SONRA öğrenirdi. İşaret geri alınıyor
+         (kutucuk kendi durumunu değiştirdi, DOM'u da geri çeviriyoruz). */
+      if (input.checked && !selected.has(url) && rakipHakkiDoldu()) {
+        input.checked = false;
+        toast(`Bu pakette site başına ${rakipHakkiSayisi()} rakip takip edilebiliyor.`, 'info');
+        return;
+      }
       if (input.checked) selected.add(url);
       else selected.delete(url);
       onboardingWizard.selectedCompetitorUrls = [...selected];
+      /* ⚠️ Durum yazımı burada ELLE: bu yol `renderOnboardingWizard`a
+         uğramıyor (odak kaybı), yani tek huni kuralının bilinçli istisnası.
+         Yazmazsak yenilemeden sonra seçim geri gelmez. */
+      sihirbazDurumunuYaz();
+      rakipSayaciniTazele();
     });
   });
 
@@ -3609,12 +3828,20 @@ function portfolioSummaryHtml(tenants = []) {
 }
 
 function operationLabel(operation) {
+  /* ⚠️ Bu eşleme İKİ ayrı sözlüğe hizmet ediyor: kullanım kayıtlarının
+     `operation` alanı (MANUAL_SCAN…) ve admin iş listesinin `jobType` alanı
+     (JobType enum). İkisinin de değerleri burada olmalı; eksik değer ham
+     sabitle ekrana düşüyor (admin ekranı da olsa Türkçe konuşuyoruz).
+     ⚠️ `SEO_CRAWL` + `ASSET_GEN` eklendi (08-14): ilki yeni JobType değeri,
+        ikincisi zaten vardı ve bu listede unutulmuştu. */
   const labels = {
     ONBOARDING: 'Site ekleme',
     MANUAL_SCAN: 'Manuel atıf taraması',
     SCHEDULED_SCAN: 'Zamanlanmış atıf taraması',
     CITATION_SCAN: 'Atıf taraması',
     COMPARISON: 'Rakip karşılaştırma',
+    ASSET_GEN: 'Varlık üretimi',
+    SEO_CRAWL: 'Teknik SEO taraması',
   };
   return labels[operation] || operation || 'İşlem';
 }
@@ -3625,11 +3852,20 @@ function reservationStatus(status) {
   return { text: 'Kuyrukta', cls: 'text-cyan-300 bg-cyan-500/10' };
 }
 
+/* ⚠️⚠️ ENUM'UN TAMAMI OLMAK ZORUNDA (`prisma/schema.prisma` → JobType).
+   Eşleme eksik kalırsa `jobStatusBadge`in kardeşi olan `jobTypeLabel` ham
+   sabiti ekrana basıyor: bu dosyada aynı sınıf Boost durum rozetinde bir kez
+   yaşandı (`GENERATED` çevrilmeden çıkıyordu).
+   ⚠️ `SEO_CRAWL` 08-14'te eklendi: "SEO Danışmanlığı" paketinde haftalık nöbet
+      atıf taraması yerine teknik SEO taraması kuyruğa alıyor. Bu satır olmadan
+      o paketin müşterisi "Son işlemler" listesinde HER HAFTA `SEO_CRAWL`
+      görürdü, yani panelin İngilizce sistem sabiti bastığı tek yer olurdu. */
 const JOB_TYPE_LABEL = {
   ONBOARDING: 'Site ekleme',
   CITATION_SCAN: 'Atıf taraması',
   ASSET_GEN: 'Varlık üretimi',
   COMPARISON: 'Rakip karşılaştırma',
+  SEO_CRAWL: 'Teknik SEO taraması',
 };
 function jobTypeLabel(t) { return JOB_TYPE_LABEL[t] || t; }
 function jobStatusBadge(s) {
@@ -6383,8 +6619,17 @@ function valueRow(label, value, tone = 'text-gray-200', copyable = true) {
   </div>`;
 }
 
+/* ⚠️ TÜRKÇE HARFLER ÖNCE LATİNLEŞTİRİLİYOR (08-14, tarayıcıda görüldü).
+   Eski hâli `[^a-z0-9-]` ile hepsini siliyordu ve "Örnek Yapı" → "rnek-yap"
+   çıkıyordu; bu ad hem indirilen dosyada hem kurulum snippet'indeki
+   `wrangler deploy --config` satırında GÖRÜNÜYOR, yani müşteriye bozuk bir
+   marka adı gösteriyorduk. `toLowerCase()` yerine `toLocaleLowerCase('tr')`
+   kullanılmıyor: o "I" harfini noktasız "ı"ya çeviriyor ve tablo onu yine
+   eleyecekti; önce harf harf eşleyip sonra düz küçültmek doğru sonucu veriyor. */
+const SLUG_TR = { ç: 'c', ğ: 'g', ı: 'i', İ: 'i', ö: 'o', ş: 's', ü: 'u', Ç: 'c', Ğ: 'g', Ö: 'o', Ş: 's', Ü: 'u' };
 function fileSlug(value) {
   return String(value || 'tenant')
+    .replace(/[çğıİöşüÇĞÖŞÜ]/g, (c) => SLUG_TR[c] || c)
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, '-')
     .replace(/^-+|-+$/g, '')
@@ -6541,10 +6786,25 @@ export default {
 `;
 }
 
+/* Worker dosyasının ADI TEK YERDE.
+   ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR (08-14): indirilen worker `geo-saas-cloudflare-worker-
+      <slug>.js` adıyla iniyordu ama `wrangler.toml` `main = "geo-saas-
+      cloudflare-worker.js"` diyordu. Yani iki dosyayı da indirip `wrangler
+      deploy` diyen kullanıcı "main module not found" alıyordu; kurulum
+      talimatının kendisi çalışmıyordu. Slug'ı atmak yerine tek kaynağa
+      bağladık: aynı kullanıcı birden çok site kurabiliyor ve iki tenant'ın
+      worker'ı aynı klasöre inince biri diğerini ezerdi. */
+function cloudflareWorkerDosyaAdi(tenant) {
+  return `geo-saas-cloudflare-worker-${fileSlug(tenant.name || tenant.id)}.js`;
+}
+function wranglerTomlDosyaAdi(tenant) {
+  return `wrangler-${fileSlug(tenant.name || tenant.id)}.toml`;
+}
+
 function wranglerTomlTemplate(tenant, apiBase) {
   const name = `geo-saas-${fileSlug(tenant.name || tenant.id)}`;
   return `name = "${name}"
-main = "geo-saas-cloudflare-worker.js"
+main = "${cloudflareWorkerDosyaAdi(tenant)}"
 compatibility_date = "2026-06-05"
 
 [vars]
@@ -6668,14 +6928,17 @@ function registerInstallDownloads(tab, tenant, latestRawKey) {
     items.push({
       key: `cloudflare-worker-${tenant.id}`,
       label: 'Worker indir (.js)',
-      filename: `geo-saas-cloudflare-worker-${slug}.js`,
+      /* ⚠️ Ad `cloudflareWorkerDosyaAdi`dan: `wrangler.toml` içindeki `main`
+         alanı da aynı fonksiyondan besleniyor. İkisi ayrı yazıldığı sürece
+         `wrangler deploy` "main module not found" veriyordu. */
+      filename: cloudflareWorkerDosyaAdi(tenant),
       mime: 'text/javascript;charset=utf-8',
       content: cloudflareWorkerTemplate(),
     });
     items.push({
       key: `cloudflare-wrangler-${tenant.id}`,
       label: 'wrangler.toml indir',
-      filename: `wrangler-${slug}.toml`,
+      filename: wranglerTomlDosyaAdi(tenant),
       mime: 'text/plain;charset=utf-8',
       content: wranglerTomlTemplate(tenant, apiBase),
     });
@@ -6706,11 +6969,29 @@ function installSnippet(tab, tenant, latestRawKey) {
   const apiBase = location.origin;
   const edgeKey = latestRawKey || '<panelden-olusturulan-edge-anahtari>';
   if (tab === 'cloudflare') {
+    /* ⚠️⚠️ SNIPPET TEK BAŞINA ÇALIŞMIYORDU (08-14 ölçümü). Eski hâli dört satırdı
+       (`ASSETS_API=…`, `TENANT_ID=…`, `wrangler secret put EDGE_KEY`,
+       `wrangler deploy`) ve DEPLOY EDİLECEK ŞEYİ hiç vermiyordu: worker kaynağı
+       ve `wrangler.toml` yalnız artık çağrılmayan `installPanel` ekranında
+       üretiliyordu. Üstelik ilk iki satır kabuk değişkeni gibi görünüyor ama
+       gerçekte `wrangler.toml` içindeki `[vars]` alanları, yani kopyalayıp
+       terminale yapıştıran kullanıcı hiçbir şey yapılandırmıyordu.
+       Artık iki dosya da kartın altından indiriliyor ve komutlar o dosyaların
+       ADLARINI söylüyor.
+       ⚠️ `--config` ŞART: dosya adı tenant slug'ı taşıyor (aynı klasöre iki
+          sitenin dosyası inebilir), wrangler varsayılan olarak `wrangler.toml`
+          arıyor ve bulamıyor. */
     return [
-      `ASSETS_API=${apiBase}`,
-      `TENANT_ID=${tenant.id}`,
-      'wrangler secret put EDGE_KEY',
-      'wrangler deploy',
+      '# 1) Kartın altındaki iki dosyayı aynı klasöre indirin:',
+      `#    ${cloudflareWorkerDosyaAdi(tenant)}`,
+      `#    ${wranglerTomlDosyaAdi(tenant)}`,
+      '#    (ASSETS_API ve TENANT_ID değerleri .toml içine yazılı geliyor)',
+      '',
+      '# 2) Edge anahtarını secret olarak girin (panelde üretilen anahtar):',
+      `wrangler secret put EDGE_KEY --config ${wranglerTomlDosyaAdi(tenant)}`,
+      '',
+      '# 3) Yayına alın:',
+      `wrangler deploy --config ${wranglerTomlDosyaAdi(tenant)}`,
     ].join('\n');
   }
   if (tab === 'manual') {
@@ -8324,6 +8605,49 @@ function panelOzellikAcik(ad){
   if (v === null) return null;
   return typeof v === 'number' ? v > 0 : Boolean(v);
 }
+/* ——— RAKİP KAPSAMI: ÜÇ AYRI GERÇEK, TEK CÜMLE KURUCU ———
+   ⚠️⚠️ NİYE TEK YERDE (08-14): panelin üç yüzeyi (Rakipler ekranı, Görünürlük
+      SoV kartı, "Rakip ekle" düğmesi) rakip kapsamını AYRI AYRI anlatıyordu ve
+      hepsi tek bir sayıya (`competitorsPerSite`) bakıyordu. Sunucu o sayıyı
+      FREE'de 0'dan 1'e çıkarınca üçü birden yanlış cevap verdi: "rakip takibi
+      bu pakette kapalı" dalı artık HİÇ koşmuyor (1 > 0) ve geriye kalan
+      cümleler kullanıcının gerçekte ne alabildiğini söylemiyordu.
+   ⚠️ ÜÇ GERÇEK AYRI ANAHTARDA, KARIŞTIRMA:
+        competitorsPerSite  → kaç rakip TAKİP edilebiliyor (FREE 1 · seo 3 · 25)
+        competitorDiscovery → adayları BİZ mi buluyoruz (FREE'de kapalı, LLM parası)
+        otomatikAiTaramasi  → rakip ATIF skoru nöbette tazeleniyor mu
+      Üçüncüsü olmadan cümle eksik kalıyor: ücretsiz kullanıcının rakip skoru
+      kurulumda BİR KEZ ölçülüyor ve bir daha değişmiyor; "haftalık takip"
+      izlenimi vermek bu depoda dört kez çıkan "veri yokluğunu ölçüm gibi
+      sunma" sınıfının kardeşi olurdu.
+   ⚠️⚠️ ÜÇÜNCÜ ANAHTAR `scheduledScans` DEĞİL `otomatikAiTaramasi` (08-14 ikinci
+      tur). `seo-danismanlik` paketinde `scheduledScans` AÇIK (haftalık nöbet
+      koşuyor) ama nöbet ATIF taraması yerine teknik SEO taraması yapıyor, yani
+      RAKİP SKORU orada da tazelenmiyor. Yalnız `scheduledScans`e baksaydık o
+      paketin müşterisine sessizce "rakiplerin haftalık takip ediliyor" demiş
+      olurduk. Alan gelmeyen (eski) sunucuda `scheduledScans`e düşülüyor.
+   ⚠️ Bilinmeyen (`null`) alan hakkında cümle KURULMUYOR: `/billing/status`
+      gelmediyse hüküm yok. Boş dize dönerse çağıran kendi nötr metnini basıyor.
+   ⚠️ Paket adı GEÇMİYOR ("Ücretsiz pakette…" demiyoruz): aynı kapanma paket
+      övergüsüyle ücretli bir pakette de olabilir (`seo-danismanlik` 3 rakip).
+      Sunucunun kendi cümlesi (`competitorLimit.detail`) plan adını biliyor ve
+      onu OLDUĞU GİBİ basıyoruz; panelin kendi ürettiği cümle plan adı uydurmuyor. */
+/** Rakip ATIF skoru nöbette tazeleniyor mu: `true` / `false` / `null`. */
+function rakipSkoruTazeleniyorMu(){
+  const ozel = panelOzellikAcik('otomatikAiTaramasi');
+  return ozel === null ? panelOzellikAcik('scheduledScans') : ozel;
+}
+function rakipKapsamCumlesi(){
+  const hak = panelLimiti('competitorsPerSite');
+  const kesif = panelOzellikAcik('competitorDiscovery');
+  const nobet = rakipSkoruTazeleniyorMu();
+  const parcalar = [];
+  if (typeof hak === 'number' && hak > 0) parcalar.push('Bu pakette site başına ' + hak + ' rakip takip edilebiliyor.');
+  else if (hak === 0) parcalar.push('Bu pakette rakip takibi yok.');
+  if (kesif === false) parcalar.push('Rakipleri senin yerine bulmamız ücretli paketlerde; adreslerini kurulumda kendin yazıyorsun.');
+  if (nobet === false) parcalar.push('Rakip skoru otomatik tazelenmiyor; yeni ölçümü sen başlatıyorsun.');
+  return parcalar.join(' ');
+}
 // Seçili trafik penceresi (gün). Kart etiketi bundan türetiliyor; markup'ta
 // sabit "Son 30 gün" yazıyordu ve Günlük seçilince yalan söylüyordu.
 let _visPencere = 7;
@@ -8889,8 +9213,21 @@ let _kurulumPollTimer = null;
       hiçbir şey yapmadan dönüyor. `clearTimeout` yine duruyor, bekleyen
       zamanlayıcıyı boşuna çalıştırmamak için. */
 let _kurulumNesil = 0;
-function kurulumIzleyicisiniYaz(trackerId){
-  try { sessionStorage.setItem(KURULUM_IZLEYICI_ANAHTARI, JSON.stringify({ id: trackerId, t: Date.now() })); }
+/**
+ * @param not Kuruluma ait KALICI bir bilgi satırı (bugün: plan yüzünden kesilen
+ *        rakipler, sunucunun `competitorLimit.detail` cümlesi).
+ *
+ * ⚠️⚠️ NİYE İZLEYİCİYLE BİRLİKTE: cümle `submitOnboardingWizard` içinde eline
+ *    geçiyor ama okunacağı yer PANEL (sihirbaz o an kapanıyor ve `/dashboard`a
+ *    gidiliyor). Toast 4 saniyede kayboluyor ve tam o anda ekran değişiyor,
+ *    yani kullanıcı okuyamıyor. İzleyici zaten sessionStorage'da ve panelde
+ *    okunuyor; bilgi onunla birlikte taşınırsa kutunun altında KALICI duruyor.
+ * ⚠️ Kesme yoksa alan boş: satır hiç basılmıyor.
+ */
+function kurulumIzleyicisiniYaz(trackerId, not){
+  const veri = { id: trackerId, t: Date.now() };
+  if (not) veri.not = String(not).slice(0, 400);
+  try { sessionStorage.setItem(KURULUM_IZLEYICI_ANAHTARI, JSON.stringify(veri)); }
   catch { /* depolama kapalı: eski davranış (boş durum) */ }
 }
 function kurulumIzleyicisiniSil(){
@@ -8971,6 +9308,16 @@ function kurulumIzleyicisiniIsle(root, byId, secenekler){
       kalin.textContent = baslik;
       m.appendChild(kalin);
       m.appendChild(document.createTextNode(' ' + metin));
+      /* ⚠️ KESİLEN RAKİP SATIRI (08-14): sunucunun cümlesi olduğu gibi, AYRI
+         satırda. `textContent` ile yazılıyor, `innerHTML` ile değil: metin
+         sunucudan geliyor ve bir gün kullanıcının girdiği alan adını taşıyabilir
+         (`droppedDomains`). Ton nötr: bu bir arıza değil, paketin kapsamı. */
+      if (izleyici.not){
+        const ek = document.createElement('div');
+        ek.style.cssText = 'margin-top:4px;color:var(--sub)';
+        ek.textContent = izleyici.not;
+        m.appendChild(ek);
+      }
     }
     /* ⚠️ YOKLAMA BİTTİYSE KAPATMA YOLU ŞART: dönen halka durunca bant "bekliyor"
        gibi görünmeye devam ederdi ve kullanıcının onu kaldıracak bir yolu
@@ -8993,6 +9340,9 @@ function kurulumIzleyicisiniIsle(root, byId, secenekler){
         ? '<span class="spin" style="display:inline-block;width:20px;height:20px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%"></span>'
         : '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>')
       + '</span><h3>' + esc(baslik) + '</h3><p>' + esc(metin) + '</p>'
+      /* ⚠️ Kesilen rakip satırı burada da: kullanıcıların çoğu bu kutuyu görüyor
+         (ilk site = boş dal). `esc` şart, metin sunucudan geliyor. */
+      + (izleyici.not ? '<p style="color:var(--sub)">' + esc(izleyici.not) + '</p>' : '')
       + '<button class="btn btn-ink" id="emptyStart2">Yeni site ekle</button>';
     const b = byId('emptyStart2');
     if (b) b.onclick = function(){ kurulumIzleyicisiniSil(); renderAddTenant(); };
@@ -9519,7 +9869,16 @@ async function wireOverviewData(){
   // ── per-engine motor (gerçek veri: ins.engines) — overview bar listesi + visibility eng-grid
   /* ⚠️ `measurement` DE GEÇİYOR: motor listesi "kim koştu"yu söylüyor, kapsam
      "kim koşamadı"yı. İkisi ayrı verilmezse eksik tarama tam görünüyor. */
-  _bind('engineMotors', function(){ bindEngineMotors(root, ins && Array.isArray(ins.engines) ? ins.engines : [], ins && ins.measurement); });
+  _bind('engineMotors', function(){ bindEngineMotors(root, ins && Array.isArray(ins.engines) ? ins.engines : [], ins && ins.measurement, ins); });
+  /* ⚠️ AI ölçümü pakette kapalıysa Genel Bakış'ın AI kartları (halka, motor
+     barları, atıf KPI'ları) kalıcı olarak boş kalıyor. Sebebi ekranın en üstünde
+     söylüyoruz; kilit bilinmiyorsa hiçbir şey basılmıyor (bkz. aiOlcumuKilitli). */
+  /* ⚠️⚠️ HEDEF `#fullView`, `.screen-body` DEĞİL (tarayıcıda ölçüldü, 08-14):
+     Genel Bakış ekranının `.screen-body` kabı YOK; diğer 12 ekranın aksine
+     içeriği doğrudan `.cols#fullView` içinde. İlk sürüm `.screen-body`
+     arıyordu ve seçici hiçbir şey bulamadığı için not SESSİZCE BASILMIYORDU
+     (başlık değişiyordu, yani kusur ekranda yarım görünüyordu). */
+  _bind('aiKilit',      function(){ aiKilitNotunuYaz(root.querySelector('.screen[data-screen="overview"] #fullView'), ins); });
   _bind('islemler',     function(){ return bindPanelIslemleri(root); });
   // ── Görünürlük ekranı alt-sekmeleri (gerçek veri: ins.coaching.* + AI trafik uçları — yukarıda paralel çekildi)
   _bind('visibility', function(){ bindVisibility(root, ins, traf, crawl, _visPencere, trafikHatasi); });
@@ -9656,6 +10015,44 @@ function engCardHtml(e){
       kendiliğinden yenileniyor, 'TEKRAR' zaten kullanıcı hatası değil. */
 const IS_DURUM_ARA = { PENDING: 'Kuyrukta', ACTIVE: 'İşleniyor' };
 
+/* ——— İŞİN NEDEN AÇILDIĞI: HAM SABİT EKRANA ÇIKMASIN ———
+   ⚠️⚠️ `GET /api/dashboard/operations` → `context` alanı SÖZLÜK DEĞİL, karma bir
+      dize: bir kısmı bizim büyük harfli sabitlerimiz (ONBOARDING, FIRST_SCAN,
+      MANUAL_SCAN…), bir kısmı `izlemeBaglami` tarafından NESNEDEN türetilmiş
+      tire-ayrık sebepler ('website-content-changed', 'content-gap',
+      'visibility-gap-widening'), bir kısmı da `data.source` ('CONTENT_CHANGE',
+      'AUTO_REBOOST'). Ham basılsaydı kullanıcı ekranında İngilizce sistem
+      sabitleri görünürdü; bu dosyada aynı sınıf Boost durum rozetinde bir kez
+      yaşandı (`GENERATED` çevrilmeden ve kırmızıyla basılıyordu).
+   ⚠️⚠️ TANIMADIĞIMIZI HAM BASMIYORUZ, HİÇ BASMIYORUZ. Bilinmeyen bir bağlam
+      geldiğinde satırın alt bilgisi yalnız zamanı gösteriyor. Motor hata
+      sebeplerinde tam tersi kural var (orada ham kod bilgi taşıyor ve
+      operatöre lazım); burada bağlam bir SÜS bilgi, yanlış çevirmektense
+      susmak doğru.
+   ⚠️ Sözlük büyüdükçe sunucu tarafıyla senkron tutulmalı: yeni bir bağlam
+      `services/queue/index.js` (sabitler) ya da `izlemeBaglami` (nesne
+      `reason`ları) üzerinden geliyor. */
+const IS_BAGLAM_ETIKETI = {
+  ONBOARDING: 'kurulum',
+  FIRST_SCAN: 'ilk tarama',
+  MANUAL_SCAN: 'elle başlatıldı',
+  SCHEDULED_SCAN: 'zamanlanmış tarama',
+  SCHEDULED_COMPETITOR_SCAN: 'zamanlanmış rakip taraması',
+  COMPETITOR_BASELINE: 'rakip başlangıç ölçümü',
+  SEO_CRAWL: 'SEO taraması',
+  SEO_CRAWL_WEEKLY: 'haftalık SEO taraması',
+  ASSET_GENERATION: 'varlık üretimi',
+  CONTENT_CHANGE: 'site içeriği değişti',
+  'website-content-changed': 'site içeriği değişti',
+  AUTO_REBOOST: 'otomatik yeniden üretim',
+  'content-gap': 'içerik açığı',
+  'visibility-gap-widening': 'rakip açığı büyüyor',
+};
+function isBaglamEtiketi(ham){
+  const k = String(ham || '').trim();
+  return k ? (IS_BAGLAM_ETIKETI[k] || '') : '';
+}
+
 /* ⚠️⚠️ BAŞARISIZ ROZETİ KIRMIZI PİLLE DEĞİL KIRMIZI NOKTAYLA. Ölçüldü: panelin
    kırmızı rozet deseni (`--neg` #d2493d üstünde `--neg-soft` #fbe9e7) 3,75,
    AA eşiğinin (4,5) altında; `.badge.mid` de 4,09. Yeni bir AA-altı yüzey
@@ -9667,7 +10064,13 @@ function islemRozeti(o){
   // Bitmemiş iş: sonuç henüz yok, durumu söyle (nötr).
   const ara = IS_DURUM_ARA[o && o.status];
   if (ara) return '<span class="badge no"><span class="pt"></span>'+esc(ara)+'</span>';
-  if (o && o.outcome === 'SKIPPED'){
+  /* ⚠️⚠️ `status:'SKIPPED'` DE ATLANDI DEMEK (08-14 sunucu değişikliği: JobStatus
+     enum'una SKIPPED eklendi). Sunucu bugün hem `outcome` hem `status`
+     gönderiyor ve normalde ikisi birlikte geliyor; ama alt satırdaki varsayılan
+     dal YEŞİL "Tamamlandı" basıyor, yani `outcome` bir gün gelmezse atlanan iş
+     "senin için şunu ürettim" diye görünürdü. İki alandan HANGİSİ atlandı
+     diyorsa atlanmış sayıyoruz (iyimser tarafa yuvarlamıyoruz). */
+  if (o && (o.outcome === 'SKIPPED' || o.status === 'SKIPPED')){
     /* ⚠️ ATLANDI NÖTR: iş başarıyla bitti, plan/kota kararıyla üretim yapılmadı.
        Kırmızı basmak "sistemin bozuldu" demek olurdu; sunucu da aynı gerekçeyle
        `hasError:false` gönderiyor. */
@@ -9710,6 +10113,11 @@ async function bindPanelIslemleri(root){
   rozetYaz(calisan ? 'Çalışıyor' : 'Güncel', calisan);
   kap.innerHTML = liste.slice(0, 6).map(function(o){
     const baslik = jobTypeLabel(o.jobType) + (o.tenantName ? ' · ' + o.tenantName : '');
+    /* ⚠️ İşin NEDEN açıldığı zaman satırının yanında: "Varlık üretimi" tek
+       başına, nöbetin kendiliğinden açtığı işi kullanıcının tetiklediğinden
+       ayırt ettirmiyordu. Tanınmayan bağlamda boş dize dönüyor (ham sabit
+       ekrana çıkmaz, bkz. IS_BAGLAM_ETIKETI). */
+    const baglam = isBaglamEtiketi(o.context);
     /* ⚠️ İKİ AYRI ALT SATIR, KARIŞTIRMA: atlanan işin gerekçesi `skipReason`,
        patlayan işin sebebi `error` (yalnız `hasError` doğruysa). Sunucu atlanan
        işte `error`u zaten null veriyor; yine de bayrağa bakıyoruz. */
@@ -9726,7 +10134,7 @@ async function bindPanelIslemleri(root){
     return '<div style="display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--hair)">'
       + '<div style="flex:1;min-width:0">'
       + '<div style="font-size:13px;font-weight:600">'+esc(baslik)+'</div>'
-      + '<div class="tiny" style="color:var(--sub);margin-top:2px">'+esc(timeAgo(o.updatedAt))+'</div>'
+      + '<div class="tiny" style="color:var(--sub);margin-top:2px">'+esc(timeAgo(o.updatedAt))+(baglam ? ' · '+esc(baglam) : '')+'</div>'
       + (alt ? '<div style="font-size:12.5px;color:var(--sub);margin-top:3px">'+alt+'</div>' : '')
       + '</div>'+islemRozeti(o)+'</div>';
   }).join('');
@@ -9849,21 +10257,54 @@ function kapsamNotunuYaz(hedef, kimlik, kapsam){
  * ⚠️ Şablondaki sabit metin ürünün kendisini anlatıyor (6 motorda ölçüyoruz) ve
  *    ölçüm bilgisi YOKKEN doğru; yalnız ölçüm geldiğinde ve EKSİKSE değişiyor.
  */
-function motorKapsaminiYaz(root, measurement){
+function motorKapsaminiYaz(root, measurement, ins){
   const kapsam = olcumKapsami(measurement);
   const ovBaslik = root.querySelector('#ovEngKapsam');
   const visBaslik = root.querySelector('#visEngKapsam');
+  /* ⚠️⚠️ KİLİT ÖNCE: AI ölçümü pakette kapalıysa `measurement` hiç gelmiyor ve
+     alt daldaki "ilk tarama bekleniyor" cümlesi kullanıcıyı olmayan bir taramayı
+     beklemeye itiyor. Kilit BİLİNMİYORSA (null) bu dal atlanıyor ve eski
+     davranış aynen sürüyor. */
+  if (aiOlcumuKilitli(ins) === true){
+    if (ovBaslik) ovBaslik.textContent = 'AI görünürlük ölçümü bu pakette kapalı';
+    if (visBaslik) visBaslik.textContent = 'AI görünürlük ölçümü bu pakette kapalı';
+    kapsamNotunuYaz(root.querySelector('#ovEngBars'), 'ovEngKapsamNot', null);
+    kapsamNotunuYaz(root.querySelector('#visEngGrid'), 'visEngKapsamNot', null);
+    return kapsam;
+  }
+  /* ⚠️⚠️ "HAFTALIK" SÖZÜ PAKETE BAĞLI (08-14 ikinci tur, tarayıcıda görüldü).
+     Şablon "Haftalık birleşik atıf oranı" diyor; `seo-danismanlik` paketinde
+     otomatik AI taraması YOK (`otomatikAiTaramasi:false`), yani orada haftalık
+     diye bir şey koşmuyor ve ekrandaki oran kullanıcının en son BAŞLATTIĞI
+     taramadan geliyor. Kelime pakete göre seçiliyor; bilinmiyorsa (null) eski
+     metin aynen kalıyor. */
+  const otomatikYok = panelOzellikAcik('otomatikAiTaramasi') === false;
+  const ovOnEk = otomatikYok ? 'Son ölçümüne göre birleşik atıf oranı' : 'Haftalık birleşik atıf oranı';
   if (kapsam && kapsam.olcumYok){
     /* Hiç tamamlanmış tarama yok: motor sayısı iddiası ölçüme değil ürüne ait
        olurdu ve bu ekran ölçüm ekranı. Sayı yerine durumu söylüyoruz. */
-    if (ovBaslik) ovBaslik.textContent = 'Haftalık birleşik atıf oranı · ilk tarama bekleniyor';
+    if (ovBaslik) ovBaslik.textContent = ovOnEk+' · ilk tarama bekleniyor';
     if (visBaslik) visBaslik.textContent = 'Hedef sorgu görünürlüğü, ilk tarama bekleniyor';
   } else if (kapsam && !kapsam.tam){
-    if (ovBaslik) ovBaslik.textContent = 'Haftalık birleşik atıf oranı · '+kapsam.olculen+' / '+kapsam.toplam+' motor ölçüldü';
+    if (ovBaslik) ovBaslik.textContent = ovOnEk+' · '+kapsam.olculen+' / '+kapsam.toplam+' motor ölçüldü';
     if (visBaslik) visBaslik.textContent = kapsam.olculen+' / '+kapsam.toplam+' motorda ölçülen hedef sorgu görünürlüğü';
   } else if (kapsam){
-    if (ovBaslik) ovBaslik.textContent = 'Haftalık birleşik atıf oranı · '+kapsam.toplam+' motor';
+    if (ovBaslik) ovBaslik.textContent = ovOnEk+' · '+kapsam.toplam+' motor';
     if (visBaslik) visBaslik.textContent = kapsam.toplam+' motorda hedef sorgu görünürlüğü';
+  }
+  /* ——— OTOMATİK TARAMA YOKSA BUNU SÖYLE (08-14 ikinci tur) ———
+     ⚠️⚠️ `seo-danismanlik` paketinde AI ölçümü VAR ama nöbet onu koşturmuyor
+        (`otomatikAiTaramasi:false`): ekrandaki skor, kullanıcının EN SON
+        BAŞLATTIĞI taramanın sonucu ve kendiliğinden tazelenmiyor. Bunu
+        söylemezsek müşteri bayat bir sayıyı güncel sanıyor; bu depoda
+        "veri yokluğunu / bayatlığı ölçüm gibi sunma" sınıfı beş kez çıktı.
+     ⚠️ Yalnız AI Görünürlük ekranının başlığına ekleniyor: Genel Bakış'ın
+        başlığı zaten "haftalık birleşik atıf oranı" diyor ve orada dönem
+        seçici var; iki yerde aynı cümle gürültü olurdu.
+     ⚠️ Kilitli dalda buraya HİÇ gelinmiyor (yukarıda erken dönüş): kilit varken
+        "ölçümü sen başlat" demek olmayan bir düğmeyi tarif etmek olurdu. */
+  if (visBaslik && panelOzellikAcik('otomatikAiTaramasi') === false){
+    visBaslik.textContent += ' · otomatik tarama yok, ölçümü sen başlatıyorsun';
   }
   kapsamNotunuYaz(root.querySelector('#ovEngBars'), 'ovEngKapsamNot', kapsam);
   kapsamNotunuYaz(root.querySelector('#visEngGrid'), 'visEngKapsamNot', kapsam);
@@ -9874,8 +10315,8 @@ function motorKapsaminiYaz(root, measurement){
 /* ⚠️ `measurement` İKİNCİ PARAMETRE OLARAK GELİYOR: motor listesi "kim koştu"yu,
    measurement "kim koşamadı"yı söylüyor. Kart gizlense bile (liste boş) kapsam
    cümlesi başlıklarda kalmalı, o yüzden kapsam yazımı listeden önce. */
-function bindEngineMotors(root, engines, measurement){
-  const kapsam = motorKapsaminiYaz(root, measurement);
+function bindEngineMotors(root, engines, measurement, ins){
+  const kapsam = motorKapsaminiYaz(root, measurement, ins);
   /* ⚠️⚠️ HİÇBİR MOTOR ÖLÇÜLEMEDİYSE KARTI GİZLEME. Liste boşken kart dürüstçe
      gizleniyordu ("veri yoksa gösterme"), ama TÜM motorlar düştüğünde de liste
      boş geliyor; gizlemek o durumda sebebi de gizliyordu ve geriye yalnız
@@ -9900,6 +10341,105 @@ function bindEngineMotors(root, engines, measurement){
     else if (eksikVar){ grid.innerHTML = ''; showCard(grid); }
     else { hideCard(grid); }
   }
+}
+
+/* ══════════ AI ÖLÇÜMÜ PAKETTE KİLİTLİ Mİ ══════════
+   ⚠️⚠️ NEDEN VAR: ürün kararı (08-14) "SEO paketinde SEO ölçümü olur AI ölçüm
+      yerine". O paketi alan müşteride AI görünürlük verisi HİÇ üretilmeyecek.
+      Panelin bugünkü boş-durum cümleleri ise beklemeyi anlatıyor ("İlk tam
+      tarama tamamlanınca burada görünür"), yani müşteriye ASLA GELMEYECEK bir
+      şeyi bekletirdi. Bu depoda "veri yokluğunu ölçüm gibi sunma" sınıfı dört
+      kez çıktı; beşincisi "kilitliyi boş gibi gösterme" olmasın.
+   ⚠️⚠️ İKİ KAYNAK, İKİSİ DE OKUNUYOR (sunucu sözleşmesi 08-14'te geldi):
+        1) `GET /api/v1/insights/:id` → `aiVisibilityLocked` (boolean) +
+           `aiVisibilityLock` { reason, packageId, packageName, message,
+           seoSurfaces[] }. TENANT bazında doğru cevap bu.
+        2) `/api/v1/billing/status` → `usage.limits.aiVisibility` (boolean;
+           false = kilitli). Insights gelmediğinde (ya da tenant yokken) tek
+           bilgi kaynağı bu.
+      İkisi de yoksa `null` döner ve HİÇBİR CÜMLE DEĞİŞMEZ: bilmediğimiz için
+      kilit ilan etmiyoruz (bu dosyanın her yerindeki kural).
+   ⚠️ SIRA ÖNEMLİ: insights alanı önce okunuyor. ADMIN/pilot tenant'lar
+      (workspace'siz) sunucuda kilitlenmiyor; kademe limitine bakmak onlara
+      yanlış cevap verirdi.
+   @returns true (kilitli) | false (açık) | null (bilinmiyor) */
+function aiOlcumuKilitli(ins){
+  if (ins && typeof ins.aiVisibilityLocked === 'boolean') return ins.aiVisibilityLocked;
+  const limit = panelLimiti('aiVisibility');
+  if (typeof limit === 'boolean') return !limit;
+  return null;
+}
+/* Kilit cümlesi: ÖNCE SUNUCUNUN CÜMLESİ.
+   ⚠️⚠️ `aiVisibilityLock.message` paket ADIYLA kuruluyor ("SEO Danışmanlığı
+      paketi AI motorlarında alıntılanma ölçümü içermiyor…"). Panelin kendi
+      genel cümlesi doğru ama paket adını bilmiyor; iki yüzey aynı olayı iki
+      farklı cümleyle anlatmasın diye sunucununki tercih ediliyor (bu dosyada
+      429 bekleme mesajında ve kesilen rakip cümlesinde de aynı kural).
+   ⚠️ Yedek cümle DURUYOR: `/billing/status` limitinden gelen kilitte (insights
+      hiç gelmediyse) `message` de yok. */
+const AI_KILIT_CUMLESI = 'AI görünürlük ölçümü bu pakette kapalı; bu paket SEO ölçümü içeriyor.';
+function aiKilitMesaji(ins){
+  const kilit = ins && ins.aiVisibilityLock;
+  const m = kilit && typeof kilit.message === 'string' ? kilit.message.trim() : '';
+  return m || AI_KILIT_CUMLESI;
+}
+function aiKilitliBeklemeCumlesi(ins, varsayilan){
+  return aiOlcumuKilitli(ins) === true ? aiKilitMesaji(ins) : varsayilan;
+}
+/* Kilidin KARŞILIĞINDA ne verildiği: sunucu `seoSurfaces` ile hangi SEO
+   ölçümlerinin açık olduğunu söylüyor (uç adları). Ham slug ekrana çıkmasın.
+   ⚠️ Tanımadığımız slug SESSİZCE DÜŞÜYOR: yeni bir uç eklenirse ekranda
+      'robots-audit' gibi bir sistem adı görünmesin. */
+const AI_KILIT_SEO_ETIKETI = {
+  'technical-crawl': 'teknik tarama',
+  'serp-rank': 'sıra takibi',
+  'competitor-seo': 'rakip SEO karşılaştırması',
+  'robots-audit': 'robots denetimi',
+  'entity-audit': 'varlık ve otorite denetimi',
+};
+function aiKilitSeoMetni(ins){
+  const kilit = ins && ins.aiVisibilityLock;
+  const liste = kilit && Array.isArray(kilit.seoSurfaces) ? kilit.seoSurfaces : [];
+  const etiketler = liste.map(function(s){ return AI_KILIT_SEO_ETIKETI[s] || ''; }).filter(Boolean);
+  return etiketler.length ? etiketler.join(', ') : '';
+}
+/** AI ekranlarının başına kilit notunu koyar (idempotent); kilitli değilse siler. */
+function aiKilitNotunuYaz(kap, ins){
+  if (!kap) return;
+  const mevcut = kap.querySelector('#aiKilitNot');
+  if (aiOlcumuKilitli(ins) !== true){ if (mevcut) mevcut.remove(); return; }
+  const kilit = (ins && ins.aiVisibilityLock) || null;
+  const seo = aiKilitSeoMetni(ins);
+  /* ⚠️⚠️ ÇIKIŞ YOLU SEBEBE GÖRE DEĞİŞİYOR (sunucu `reason` ile ayırıyor):
+       PACKAGE_WITHOUT_AI_VISIBILITY → ÖDEYEN müşteri. Panelde paket DEĞİŞTİRME
+         akışı YOK (yalnız yeni abonelik başlatma var), yani "Paketleri gör"
+         demek onu ölü bir yola sokardı; doğru yol destek.
+       PLAN_WITHOUT_AI_VISIBILITY  → ücretsiz kademe, self-servis yükseltme
+         gerçekten çalışıyor.
+     ⚠️ Bilinmeyen `reason` geldiğinde yol GÖSTERMİYORUZ: yanlış yol, yol
+        göstermemekten kötü. */
+  const paketKilidi = kilit && kilit.reason === 'PACKAGE_WITHOUT_AI_VISIBILITY';
+  const kademeKilidi = kilit && kilit.reason === 'PLAN_WITHOUT_AI_VISIBILITY';
+  const yol = paketKilidi
+    ? 'Paketini AI ölçümü içeren bir pakete taşımak için <a href="mailto:info@okamihub.com" style="color:var(--accent)">info@okamihub.com</a> adresine yazabilirsin.'
+    : (kademeKilidi ? '<span class="seeall" data-screen="billing">Paketleri gör →</span>' : '');
+  /* ⚠️ `grid-column:1/-1`: Genel Bakış'ta kap bir CSS grid (`.cols`) ve not tek
+     sütuna sıkışıp yanındaki kartı aşağı itiyordu. Grid olmayan kapta (
+     Görünürlük ekranının `.screen-body`si) bu özellik yok sayılıyor, yani tek
+     satır iki yüzeye de yetiyor. */
+  const html = '<div id="aiKilitNot" class="card" style="grid-column:1/-1;display:flex;gap:11px;align-items:flex-start">'
+    + '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none;margin-top:2px;color:var(--sub)"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>'
+    + '<div style="font-size:13px;line-height:1.55;min-width:0">'
+    + '<div style="color:var(--ink);font-weight:600">' + esc(aiKilitMesaji(ins)) + '</div>'
+    /* ⚠️ İkinci satır BOŞ EKRANIN sebebini söylüyor: kart ve tablolar boş
+       kalacak, bu bir arıza değil. Kullanıcı "veri gelmiyor" diye destek
+       yazmasın. Ardından KARŞILIĞINDA ne aldığı: SEO ekranı gerçekten dolu. */
+    + '<div style="color:var(--sub);margin-top:3px">Bu ekrandaki AI kartları veri almıyor; bu bir arıza değil.'
+    + (seo ? ' Paketindeki SEO ölçümleri açık (' + esc(seo) + '): <span class="seeall" data-screen="seo">SEO ekranı →</span>' : '')
+    + (yol ? ' ' + yol : '')
+    + '</div></div></div>';
+  if (mevcut) mevcut.outerHTML = html;
+  else kap.insertAdjacentHTML('afterbegin', html);
 }
 
 /* ——— BOOST DURUMU: ENUM'UN TAMAMI, TEK EŞLEME ———
@@ -10038,6 +10578,11 @@ function buildChartPaths(pts, X0, X1, Y0, Y1){
 // Görünürlük ekranı alt-sekmelerini ins.coaching.* + AI trafik uçları ile doldur (sahte yok → veri yoksa boş-durum).
 function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
   const coaching = (ins && ins.coaching) ? ins.coaching : null;
+  /* ⚠️ KİLİT NOTU EN ÜSTTE: AI ölçümü pakette kapalıysa bu ekranın kartları
+     kalıcı olarak boş kalıyor ve altındaki cümleler "ilk tarama tamamlanınca"
+     diyor. Sebep söylenmezse kullanıcı olmayan bir taramayı bekler. Kilit
+     bilinmiyorsa (sözleşme alanı gelmediyse) hiçbir şey basılmıyor. */
+  aiKilitNotunuYaz(root.querySelector('.screen[data-screen="visibility"] .screen-body'), ins);
   // ── Motorlar alt-sekmesi: timeline + SoV + Sinyaller (gerçek veri)
   /* ⚠️⚠️ ÖLÇÜM YOKKEN SAYI BASMA (08-14 denetim bulgusu). Burada koşulsuz
      `Number(ins && ins.clientScore)||0` vardı: `ins` yokken (sıfır siteli
@@ -10077,7 +10622,11 @@ function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
        burası "Marka %0 · rakip ortalaması %0" yazıyordu. */
     let h = olculdu
       ? '<div class="tl-sub">Görünürlük özeti</div><div class="tl-note">Marka <b style="color:var(--ink)">%'+cs+'</b>'+(acs!==null?' · rakip ortalaması %'+acs:'')+(acs?' · fark <b style="color:var(--accent)">'+(gap>=0?'+':'')+gap+' puan</b>':'')+'</div>'
-      : '<div class="tl-sub">Görünürlük özeti</div><div class="tl-note">İlk tam tarama tamamlanınca marka görünürlüğün ve rakip ortalaması burada görünür.</div>';
+      /* ⚠️ KİLİTLİ PAKETTE "ilk tam tarama tamamlanınca" YALAN OLUR: o tarama
+         hiç koşmayacak. Cümle sebebi söylüyor (bkz. aiKilitliBeklemeCumlesi). */
+      : '<div class="tl-sub">Görünürlük özeti</div><div class="tl-note">'
+        + esc(aiKilitliBeklemeCumlesi(ins, 'İlk tam tarama tamamlanınca marka görünürlüğün ve rakip ortalaması burada görünür.'))
+        + '</div>';
     if (win.length) h += '<div class="tl-sub" style="margin-top:16px">Güçlü sorgular</div>'+win.map(function(q){ return '<div class="tl-row"><span class="tq2">'+esc(q.query)+'</span><span class="tl-badge up">%'+Math.round(q.score)+'</span></div>'; }).join('');
     if (fail.length) h += '<div class="tl-sub" style="margin-top:16px">Zayıf sorgular</div>'+fail.map(function(q){ return '<div class="tl-row"><span class="tq2">'+esc(q.query)+'</span><span class="tl-badge dn">%'+Math.round(q.score)+'</span></div>'; }).join('');
     tln.innerHTML = h;
@@ -10095,11 +10644,15 @@ function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
     msov.innerHTML = (olculdu && rows.length>1)
       ? rows.map(function(r){ const ahead=!r.you&&r.score>cs; return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+Math.round(r.score/max*100)+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>'; }).join('')
       /* ⚠️ Rakip takibi KAPALIYSA "ilk tam taramadan sonra görünür" YANLIŞ:
-         beklemekle gelmiyor. Kapı KADEME değil PAKET (competitorsPerSite). */
+         beklemekle gelmiyor. Kapı KADEME değil PAKET (competitorsPerSite).
+         ⚠️⚠️ 08-14: `competitorsPerSite === false` dalı ARTIK KOŞMUYOR (FREE 1
+            rakip alıyor) ve tek başına kaldığında yanlış cevap veriyordu:
+            ücretsiz kullanıcıya "beklersen gelir" deniyordu, oysa rakibini
+            kendisi girmediyse hiç gelmeyecek. Cümle ortak kaynaktan
+            (`rakipKapsamCumlesi`) ve durum cümlesinin ARDINA ekleniyor. */
       : '<div class="tiny" style="color:var(--sub);padding:8px 2px">'
-        + (panelOzellikAcik('competitorsPerSite') === false
-          ? 'Rakip karşılaştırması bu pakette kapalı.'
-          : (olculdu ? 'Henüz taranmış rakip yok.' : 'Karşılaştırma ilk tam taramadan sonra görünür.'))
+        + (olculdu ? 'Henüz taranmış rakip yok.' : 'Karşılaştırma ilk tam taramadan sonra görünür.')
+        + (rakipKapsamCumlesi() ? ' '+esc(rakipKapsamCumlesi()) : '')
         + '</div>';
   }
   const sig = root.querySelector('#visSignals');
@@ -10329,7 +10882,7 @@ function bindPortfolio(root, tenants){
          ⚠️ `<span>` DEĞİL `<button>`: satır seviyesinde gerçek bir gezinme
             eylemi, klavyeyle de erişilebilmeli. */
       const acId = esc(t.slug || t.id);
-      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span></div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td style="white-space:nowrap"><button type="button" class="seeall" data-tenant-ac="'+acId+'" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;color:var(--accent)">Aç →</button> <button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(dom)+'" title="Siteyi sil" style="font-size:11.5px;color:var(--neg);border:1px solid var(--rule);background:var(--card);margin-left:8px;padding:4px 10px">Sil</button></td></tr>';
+      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span>'+icerikBlokRozeti(t.contentBlock)+'</div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td style="white-space:nowrap"><button type="button" class="seeall" data-tenant-ac="'+acId+'" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;color:var(--accent)">Aç →</button> <button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(dom)+'" title="Siteyi sil" style="font-size:11.5px;color:var(--neg);border:1px solid var(--rule);background:var(--card);margin-left:8px;padding:4px 10px">Sil</button></td></tr>';
     }).join('');
     rowsEl.querySelectorAll('[data-tenant-del]').forEach(function(b){ b.onclick = async function(e){
       e.stopPropagation();
@@ -10388,6 +10941,14 @@ function bindActions(root, ins, tid){
 function bindCompetitors(root, ins){
   const cards = root.querySelector('#compCards');
   if (!cards) return;
+  /* ——— KART ALT BAŞLIĞI PAKETİN GERÇEĞİNİ SÖYLÜYOR ———
+     ⚠️ Şablonda sabit "Hedef sorgularda rakip görünürlüğü" yazıyor ve bu, kaç
+        rakip izlendiğini de skorun tazelenip tazelenmediğini de söylemiyordu.
+        Cümle biliniyorsa (billing yanıtı geldiyse) onun ARDINA ekleniyor;
+        bilinmiyorsa şablon metni aynen kalıyor (uydurmuyoruz). */
+  const kapsamCumlesi = rakipKapsamCumlesi();
+  const hdr = root.querySelector('#compHdr');
+  if (hdr && kapsamCumlesi) hdr.textContent = 'Hedef sorgularda rakip görünürlüğü · ' + kapsamCumlesi;
   /* ⚠️⚠️ ÖLÇÜM YOKKEN SAYI BASMA; AYNI SINIFIN İKİNCİ YÜZEYİ (08-14, üçüncü
      tur). Burada `Math.round(Number(ins && ins.clientScore)||0)` vardı: `ins`
      yokken (sıfır siteli kullanıcı → boş dal `bindCompetitors(root, null)`,
@@ -10424,23 +10985,19 @@ function bindCompetitors(root, ins){
        ekranında rakip arayüzü zaten HİÇ YOK, rakipler yalnız kayıt
        sihirbazında keşfediliyor. Sihirbaz aynı durumu doğru anlatıyordu; iki
        yüzey ayrışmıştı. */
-    /* ⚠️⚠️ 08-14 (ikinci tur): CÜMLE ARTIK LİMİTTEN TÜRETİLİYOR. FREE'nin rakip
-       hakkı 0'dan 1'e çıkıyor (ürün kararı); "rakip takibi bu pakette kapalı"
-       o an yalan olur, "5 rakip" de her pakette doğru değil. Sayı
-       `/billing/status` → `usage.limits.competitorsPerSite`ten geliyor.
-       ⚠️ RAKİBİN NASIL EKLENDİĞİNİ SÖYLEMİYORUZ (eski cümle "kurulum
-          sihirbazında keşfediliyor" diyordu): keşfin ücretsiz pakete açılıp
-          açılmayacağı sunucu tarafında henüz karara bağlanmadı. Karar gelince
-          buraya "otomatik keşif" ya da "elle ekleme" cümlesi eklenecek; o güne
-          kadar yanlış bir yol tarif etmiyoruz.
+    /* ⚠️⚠️ 08-14 (üçüncü tur): CÜMLE ARTIK ÜÇ ANAHTARDAN TÜRETİLİYOR ve tek
+       kaynaktan geliyor (`rakipKapsamCumlesi`). Ara sürümde yalnız SAYI
+       yazılıyordu ve iki şey eksikti: (a) ücretsiz pakette rakibi kullanıcının
+       ELLE girdiği, (b) rakip skorunun haftalık TAZELENMEDİĞİ. İkincisi
+       özellikle önemli: ekranda duran skor kurulum günündeki ölçüm ve
+       kullanıcı onu güncel sanıyordu.
+       ⚠️ "Rakip takibi bu pakette kapalı" dalı KALDIRILDI: `competitorsPerSite`
+          artık FREE'de 1, yani o dal hiç koşmuyordu; hakkı 0 olan bir paket
+          çıkarsa cümleyi `rakipKapsamCumlesi` zaten kuruyor.
        ⚠️ Limit BİLİNMİYORSA (yanıt gelmedi) sayı basmıyoruz. */
-    const rakipHakki = panelLimiti('competitorsPerSite');
-    const hakMetni = typeof rakipHakki === 'number' && rakipHakki > 0
-      ? ' Bu pakette site başına '+rakipHakki+' rakip takip edilebiliyor.'
-      : '';
-    cards.innerHTML = panelOzellikAcik('competitorsPerSite') === false
-      ? '<div class="s" style="padding:14px 2px;color:var(--sub)">Rakip takibi bu pakette kapalı; rakip analizi içeren bir pakete geçince açılıyor. <span class="seeall" data-screen="billing">Paketleri gör →</span></div>'
-      : '<div class="s" style="padding:14px 2px;color:var(--sub)">Henüz taranmış rakip yok.'+hakMetni+' İlk tam taramadan sonra burada görünür.</div>';
+    cards.innerHTML = '<div class="s" style="padding:14px 2px;color:var(--sub)">Henüz taranmış rakip yok.'
+      + (kapsamCumlesi ? ' '+esc(kapsamCumlesi) : '')
+      + ' İlk tam taramadan sonra burada görünür.</div>';
   }
   const sov = root.querySelector('#compSov');
   if (sov){
@@ -10712,6 +11269,32 @@ async function bindSeo(root, tid){
  * ⚠️ Ayrı fonksiyon çünkü `bindContent` DOM'a ve uçlara bağlı; buranın tek
  *    girdisi kap + sözleşme nesnesi, davranışı doğrudan sınanabiliyor.
  */
+/**
+ * Portföy satırının içerik-bloğu rozeti (aynı sözleşme, tek satırlık yüzey).
+ *
+ * ⚠️⚠️ SUNUCU 08-14'TE `contentBlock`U PORTFÖY LİSTESİNE DE EKLEDİ
+ *    (`GET /api/dashboard/portfolio` → satır başına, `insights`takiyle BİREBİR
+ *    aynı şekil ve aynı eşleyici). Öncesinde bilgi yalnız tenant detayındaydı,
+ *    yani 5 siteli bir ajans hangi sitenin plan yüzünden beklediğini ancak
+ *    siteleri tek tek açarak görebiliyordu.
+ * ⚠️⚠️ KIRMIZI OLMAYACAK. Bu bir arıza değil PLAN KARARI; sunucu da aynı
+ *    gerekçeyle `errorLog`a yazmıyor ve `hasError:false` gönderiyor. Satırdaki
+ *    "Uyarı" sütunu (anomali) ayrı bir şey, oraya karıştırma.
+ * ⚠️ Sunucunun cümlesi `title`da: tabloda tam cümleye yer yok, ama bilgi
+ *    kaybolmasın. Ayrıntının tamamı sitenin İçerik ekranında zaten basılıyor
+ *    (`icerikBlokNotunuYaz`).
+ * @returns '' (bekleyen yok / bilgi yok) | rozet HTML
+ */
+function icerikBlokRozeti(blok){
+  if (!blok || !blok.reason) return '';
+  const ipucu = String(blok.detail || 'Sitede algılanan değişiklik henüz işlenmedi.');
+  /* ⚠️ `display:inline-flex` SATIR İÇİ STİLLE: `.okp .qcell span` KURALI TÜM
+     torun span'leri `display:block` yapıyor (yalnız doğrudan çocukları değil),
+     rozet o yüzden kendi satırına düşüp hücreyi üç satıra çıkarıyordu. */
+  return '<span class="badge no" style="display:inline-flex;margin-top:4px;padding:2px 8px"'
+    + ' title="'+esc(ipucu)+'"><span class="pt"></span>değişiklik bekliyor</span>';
+}
+
 function icerikBlokNotunuYaz(kap, blok){
   if (!kap) return;
   const reason = blok && blok.reason;
@@ -10919,7 +11502,13 @@ function renderSetupCode(card, channel, tenant){
   const titles = { wordpress:'WordPress eklentisi', cloudflare:'Cloudflare Worker', manual:'Edge API (manuel)' };
   const snippet = installSnippet(channel, tenant, null); // rawKey yok → güvenli placeholder (anahtar ayrı kartta)
   const sub = card.querySelector('.card-h .s');
-  if (sub) sub.textContent = (titles[channel] || 'Kurulum') + ': kopyala & yapıştır';
+  /* ⚠️ PAKET KAPALIYKEN "kopyala & yapıştır" DEMİYORUZ: kodun ilk satırı
+     "kartın altındaki iki dosyayı indirin" diyor ama o pakette dosyalar
+     verilmiyor (gerekçe `setupIndirmeleriniYaz`). Kod yine gösteriliyor
+     (müşteri neyi satın alacağını görsün), yalnız ne olduğu doğru
+     adlandırılıyor. Yetki bilinmiyorsa eski metin kalıyor. */
+  const kapali = panelOzellikAcik('injector') === false && channel !== 'wordpress';
+  if (sub) sub.textContent = (titles[channel] || 'Kurulum') + (kapali ? ': paketinde kapalı, önizleme' : ': kopyala & yapıştır');
   const block = card.querySelector('.codeblock');
   if (!block) return;
   block.innerHTML = '<button class="copybtn" type="button">Kopyala</button>'
@@ -10930,6 +11519,62 @@ function renderSetupCode(card, channel, tenant){
      "Kopyalandı." basılıyordu. Doğru yardımcı dosyada zaten vardı
      (`copyText`: execCommand yedeği + tek toast). */
   if (cb) cb.onclick = function(){ copyText(snippet); };
+  setupIndirmeleriniYaz(card, channel, tenant);
+}
+
+/* ——— KANALA ÖZEL DOSYA İNDİRMELERİ ———
+ * ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR (08-14): Cloudflare snippet'i "wrangler deploy" diyordu
+ *    ama DEPLOY EDİLECEK DOSYALARI hiçbir yerde vermiyordu; manuel kanal da
+ *    curl komutlarını gösterip PHP örneğini vermiyordu. Üreticiler (
+ *    `cloudflareWorkerTemplate`, `wranglerTomlTemplate`, `manualPhpTemplate`,
+ *    `manualEndpointsTemplate`) ÇALIŞIYORDU ama tek yüzeyleri artık
+ *    `route()`tan çağrılmayan `renderTenant → installPanel` zinciriydi. Bu,
+ *    WordPress .zip'inde yaşananın aynısı: uç ve üretici hazır, düğme ölü
+ *    ekranda.
+ * ⚠️ MEKANİZMA KORUNDU: dosyalar sunucudan çekilmiyor, istemcide üretilip
+ *    `installDownloadPayloads` haritasına yazılıyor ve `data-install-download`
+ *    ile indiriliyor (`data-protected-download` yalnız WordPress .zip'i için;
+ *    o gerçekten sunucudan geliyor ve plan kapısı orada).
+ * ⚠️⚠️ PLAN KAPISI: bu dosyalar edge anahtarı olmadan işe yaramıyor ve anahtar
+ *    üretimi injector'a bağlı (`POST /edge/tenants/:id/keys`). Paket injector
+ *    içermiyorsa (ör. `seo-danismanlik`) dosyayı verip kullanıcıyı boşuna
+ *    uğraştırmak yerine sebebi yazıyoruz. Cümle PAKETİ suçluyor, kademeyi
+ *    değil: üç self-servis paketin de kademesi PRO.
+ * ⚠️ Yetki BİLİNMİYORSA (`/billing/status` gelmedi) düğmeler basılıyor: veri
+ *    yokluğunu "paketin yetmiyor" diye sunmak bu dosyanın yasak listesinde.
+ * ⚠️ WordPress kanalında bu kart BOŞ kalıyor, bilerek: onun indirmesi kendi
+ *    kartında (`#setupWpCard`) ve sunucudan geliyor. İkinci bir düğme aynı
+ *    dosyayı iki yerden vaat ederdi.
+ */
+function setupIndirmeleriniYaz(card, channel, tenant){
+  if (!card) return;
+  let kap = card.querySelector('#setupDownloads');
+  if (!kap){
+    kap = document.createElement('div');
+    kap.id = 'setupDownloads';
+    kap.style.cssText = 'margin-top:14px';
+    card.appendChild(kap);
+  }
+  const items = registerInstallDownloads(channel, tenant, null);
+  if (!items.length){ kap.innerHTML = ''; return; }
+  if (panelOzellikAcik('injector') === false){
+    kap.innerHTML = '<div class="note2" style="margin-top:0">Bu kanalın dosyaları yapısal sinyal dağıtımı (injector) içeren paketlerde indirilebiliyor; '
+      + 'bu pakette edge anahtarı üretilemediği için dosyalar çalışmaz. '
+      + '<span class="seeall" data-screen="billing">Paketleri gör →</span></div>';
+    return;
+  }
+  kap.innerHTML = '<div class="tiny" style="color:var(--sub);margin-bottom:8px">Deploy edilecek dosyalar</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    + items.map(function(item){
+      return '<button type="button" class="btn" data-install-download="'+esc(item.key)+'" style="border:1px solid var(--rule);background:var(--card);font-size:12.5px">'
+        + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> '
+        + esc(item.label) + '</button>';
+    }).join('')
+    + '</div>';
+  /* ⚠️ BAĞLAMA HER ÇİZİMDEN SONRA: `bindSetup` başındaki tek çağrı yalnız o
+     andaki düğmeleri bağlıyor; bu kart kanal değiştikçe yeniden yazılıyor ve
+     yeni düğmeler bağsız kalırdı (bu dosyanın klasik tuzağı). */
+  bindInstallDownloadButtons(kap);
 }
 
 function bindSetup(root, tenant){
@@ -11319,14 +11964,32 @@ function wireAdminActions(root, q){
 }
 // TUR-3: Operasyon + Güvenlik yardımcıları (yeni tasarım).
 function admStatusBadge(status){
+  /* ⚠️ SKIPPED BİLEREK LİSTEDE YOK → varsayılan `--sub` (nötr). Atlanan iş bir
+     arıza değil, plan/kota kararı; kırmızı ya da amber vermek operatörü de
+     yanlış yönlendirirdi (`services/queue/jobSkip.js` aynı gerekçeyle
+     `errorLog` yazmıyor). */
   const m = { FAILED:'var(--neg)', PAUSED:'var(--warn)', PENDING:'var(--warn)', PAID:'var(--pos)', ACTIVE:'var(--accent)', COMPLETED:'var(--pos)' };
   return m[status] || 'var(--sub)';
+}
+/* Ham iş durumunun Türkçe karşılığı; bilinmeyen değer OLDUĞU GİBİ basılıyor.
+   ⚠️ Burada ham basmak BİLİNÇLİ (panelin geri kalanındaki kuralın tersi): bu
+      liste ADMIN ekranında ve operatörün gördüğü sabit, veritabanındaki değerle
+      birebir eşleşmeli. Yeni bir enum değeri eklendiğinde ekranda görünsün,
+      sessizce "Bilinmiyor"a düşmesin.
+   ⚠️ `SKIPPED` 08-14'te eklendi (`prisma/schema.prisma` → JobStatus). */
+const ADM_DURUM_ETIKETI = {
+  PENDING: 'Kuyrukta', ACTIVE: 'İşleniyor', COMPLETED: 'Tamamlandı',
+  FAILED: 'Başarısız', PAUSED: 'Duraklatıldı', SKIPPED: 'Atlandı', PAID: 'Ödendi',
+};
+function admDurumEtiketi(status){
+  const k = String(status || '').trim();
+  return ADM_DURUM_ETIKETI[k] || k || '—';
 }
 function admJobsHtml(jobs){
   jobs = Array.isArray(jobs) ? jobs : [];
   if (!jobs.length) return '<div class="note2" style="margin-top:0">Hatalı/duraklatılmış job yok.</div>';
   return '<div style="display:flex;flex-direction:column;gap:8px">'+jobs.map(function(j){
-    return '<div style="border:1px solid var(--hair);border-radius:10px;padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-size:13px">'+esc(operationLabel(j.jobType))+'</div><div class="tiny" style="color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((j.tenant&&j.tenant.name)||j.context||j.tenantId||'—')+' · '+esc((j.workspace&&j.workspace.name)||'—')+'</div></div><span style="font-size:11px;color:'+admStatusBadge(j.status)+';flex-shrink:0">'+esc(j.status)+'</span></div>'+(j.errorLog?'<div style="margin-top:6px;font-size:12px;color:var(--neg);background:var(--inset);border-radius:8px;padding:6px 10px;word-break:break-word">'+esc(String(j.errorLog).slice(0,400))+'</div>':'')+'<div class="tiny" style="color:var(--sub);margin-top:6px">'+dateTR(j.updatedAt)+'</div></div>';
+    return '<div style="border:1px solid var(--hair);border-radius:10px;padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-size:13px">'+esc(operationLabel(j.jobType))+'</div><div class="tiny" style="color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((j.tenant&&j.tenant.name)||isBaglamEtiketi(j.context)||j.tenantId||'—')+' · '+esc((j.workspace&&j.workspace.name)||'—')+'</div></div><span style="font-size:11px;color:'+admStatusBadge(j.status)+';flex-shrink:0" title="'+esc(j.status||'')+'">'+esc(admDurumEtiketi(j.status))+'</span></div>'+(j.errorLog?'<div style="margin-top:6px;font-size:12px;color:var(--neg);background:var(--inset);border-radius:8px;padding:6px 10px;word-break:break-word">'+esc(String(j.errorLog).slice(0,400))+'</div>':'')+'<div class="tiny" style="color:var(--sub);margin-top:6px">'+dateTR(j.updatedAt)+'</div></div>';
   }).join('')+'</div>';
 }
 function admPaymentsHtml(payments){
@@ -11372,7 +12035,14 @@ async function loadAdminDlqNew(root){
   try {
     const data = await api('/api/admin/dlq'); const jobs = data.jobs||[]; const count = data.count ?? jobs.length;
     host.innerHTML = '<div class="tiny" style="color:var(--sub);margin-bottom:8px">'+esc(String(count))+' park edilmiş iş</div>'+admDlqRowsHtml(jobs);
-    host.querySelectorAll('[data-dlq-replay]').forEach(function(b){ b.onclick = async function(){ b.disabled=true; try { const r = await api('/api/admin/dlq/'+encodeURIComponent(b.dataset.dlqReplay)+'/replay', { method:'POST' }); toast('İş yeniden kuyruğa alındı'+(r.newJobId?' (#'+r.newJobId+')':'')+'.','ok'); loadAdminDlqNew(root); } catch(err){ toast(err.message,'error'); b.disabled=false; } }; });
+    /* ⚠️⚠️ 409 = REPLAY ATLANDI, HATA DEĞİL (08-14 sunucu değişikliği). `services/
+       queue/dlq.js` replay'i plan/kota kapısından geçiriyor ve kapı kapalıysa
+       `DLQ_REPLAY_SKIPPED` + 409 dönüyor; İŞ DLQ'DA KALIYOR. Kırmızı "error"
+       toast'ı operatöre "sistem patladı" dedirtiyordu ve daha kötüsü, iş
+       listeden düşmediği hâlde ne olduğu söylenmiyordu. Sebep sunucunun
+       cümlesinden geliyor (panel kendi metnini uydurmuyor) ve liste yeniden
+       yükleniyor: kayıt hâlâ orada, operatör bunu görüyor. */
+    host.querySelectorAll('[data-dlq-replay]').forEach(function(b){ b.onclick = async function(){ b.disabled=true; try { const r = await api('/api/admin/dlq/'+encodeURIComponent(b.dataset.dlqReplay)+'/replay', { method:'POST' }); toast('İş yeniden kuyruğa alındı'+(r.newJobId?' (#'+r.newJobId+')':'')+'.','ok'); loadAdminDlqNew(root); } catch(err){ const atlandi = err.code === 'DLQ_REPLAY_SKIPPED' || err.status === 409; toast(atlandi ? (err.message||'Replay atlandı.')+' İş DLQ\'da kaldı.' : err.message, atlandi ? 'info' : 'error'); if (atlandi) loadAdminDlqNew(root); else b.disabled=false; } }; });
     host.querySelectorAll('[data-dlq-discard]').forEach(function(b){ b.onclick = async function(){ if(!confirm('Bu park edilmiş iş kalıcı silinsin mi? (replay yapılmaz)')) return; b.disabled=true; try { await api('/api/admin/dlq/'+encodeURIComponent(b.dataset.dlqDiscard), { method:'DELETE' }); toast('İş silindi.','ok'); loadAdminDlqNew(root); } catch(err){ toast(err.message,'error'); b.disabled=false; } }; });
   } catch(err){ host.innerHTML = '<div class="note2" style="margin-top:0;color:var(--warn)">DLQ yüklenemedi: '+esc(err.message)+'</div>'; }
 }
@@ -12322,11 +12992,22 @@ function wirePanelActions(root, tid){
     else if (eylem === 'crawl') b.onclick = function(){ runCrawl(tid); };
     else if (eylem === 'scan') b.onclick = function(){ runScan(tid, b); };
     else if (eylem === 'competitor') b.onclick = function(){
-      /* ⚠️ Dürüst placeholder: tekil rakip ekleme ucu YOK. Rakip takibi kapalı
-         pakette ise sebep bambaşka, o yüzden iki farklı cümle. */
-      toast(panelOzellikAcik('competitorsPerSite') === false
-        ? 'Rakip takibi bu pakette kapalı; rakip analizi içeren bir pakete geçince açılıyor.'
-        : 'Rakipler kurulum sihirbazında otomatik keşfediliyor; panelden tekil rakip ekleme henüz yok.', 'info');
+      /* ⚠️⚠️ İKİ CÜMLE DE ESKİMİŞTİ (08-14). (a) "Rakip takibi bu pakette
+         kapalı" dalı `competitorsPerSite === false`a bakıyordu ve o değer
+         FREE'de artık 1, yani dal hiç koşmuyor. (b) Kalan cümle "rakipler
+         kurulum sihirbazında OTOMATİK KEŞFEDİLİYOR" diyordu; keşif ücretli
+         (`competitorDiscovery`), ücretsiz kullanıcı adresi kendisi yazıyor.
+         Yani düğme, paketinde olmayan bir mekanizmayı tarif ediyordu.
+         ⚠️ Dürüst placeholder KALIYOR: panelden tekil rakip ekleme ucu GERÇEKTEN
+            yok (`POST /:id/compare` var ama tenant'ın listesini komple
+            değiştiriyor, "ekle" değil). Düğme kaldırılmadı çünkü rakip
+            eklemenin bir yolu var (kurulum); düğme onu tarif ediyor. */
+      const kesif = panelOzellikAcik('competitorDiscovery');
+      const kapsam = rakipKapsamCumlesi();
+      const yol = kesif === false
+        ? 'Rakip adreslerini kurulum sihirbazında kendin yazıyorsun; panelden tekil rakip ekleme henüz yok.'
+        : 'Rakipler kurulum sihirbazında keşfediliyor; panelden tekil rakip ekleme henüz yok.';
+      toast(kapsam ? kapsam + ' ' + yol : yol, 'info');
     };
   });
   /* ——— İÇERİK TASLAĞI DÜĞMELERİ PAKETE BAĞLI (08-14 sunucu değişikliği) ———

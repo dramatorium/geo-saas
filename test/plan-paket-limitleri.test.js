@@ -61,13 +61,19 @@ beforeEach(() => {
 
 // ───────────── etkin limit çözümü ─────────────
 
-test('SEO Danışmanlığı (PRO kademe) injector VERMEZ, tarama kotasını korur', async () => {
+test('SEO Danışmanlığı (PRO kademe) injector VERMEZ, AI ölçümünü SINIRLI verir', async () => {
   abonelikEkle('seo-danismanlik');
   const access = await getWorkspacePlanAccess(WS);
   assert.equal(access.plan, 'PRO');
   assert.equal(access.packageId, 'seo-danismanlik');
   assert.equal(access.limits.injector, false, 'satılmayan özellik açılmamalı');
-  assert.equal(access.limits.manualScans, 30, 'kademe kotaları aynen durmalı');
+  /* ⚠️⚠️ 08-14 ürün kararı İKİ KEZ değişti; bugünkü hâli: "SEO pakette ai ölçüm
+     olmalı freedeki gibi". Yani ölçüm AÇIK (`aiVisibility`), otomatiği KAPALI
+     (`otomatikAiTaramasi`), hak AYDA 2. Kademe kotası (30) bu satırla kısılıyor. */
+  assert.equal(access.limits.aiVisibility, true, 'ölçüm bu pakette VAR');
+  assert.equal(access.limits.manualScans, 2, 'ayda 2 ölçüm hakkı');
+  assert.equal(access.limits.otomatikAiTaramasi, false, 'nöbet atıf taraması açmamalı');
+  assert.equal(access.limits.scheduledScans, true, 'haftalık otomatik tarama satılıyor');
 });
 
 test('Yapay Zeka Danışmanlığı injector VERİR (ödeme yapan müşterinin hakkı kapanmıyor)', async () => {

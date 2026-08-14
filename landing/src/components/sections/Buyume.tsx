@@ -101,13 +101,15 @@ const ASAMALAR = [
     baslik: "Kurucular ve KOBİ'ler",
     /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Üç kitle metninin
        sonuncusu; hepsi artık "…istiyorsunuz" varsayımından eylem kipine geçti.
-       ⚠️ "EKSİKLERİ BİZ BULALIM" HER KADEMEDE DOĞRU, kontrol edildi: fiyat
-          karşılaştırma tablosunda "6 AI motorunda ölçüm", "Görünürlük skoru" ve
-          "Tüm rakipler" satırları BEŞ sütunda da işaretli. Bu bölümün
-          geçmişinde "onları sitende biz yayına alıyoruz" iddiası tam da bu
-          yüzden elenmişti: "Yapısal sinyal deploy" satırı Deneme ve SEO
-          sütunlarında BOŞ. Yeni cümle deploy vaat etmiyor, "birlikte atalım"
-          diyor; o yüzden elenmedi. Buraya koşulsuz bir deploy vaadi EKLEME. */
+       ⚠️ "EKSİKLERİ BİZ BULALIM" HER KADEMEDE DOĞRU KALIYOR ama gerekçesi
+          08-14'te DEĞİŞTİ: eskiden "her sütunda AI ölçümü var" diye
+          dayanıyordu, artık öyle değil. Fiyat matrisinde "AI görünürlük
+          ölçümü" satırı SEO Danışmanlığı sütununda ✗ (o kademe SEO ölçümü
+          satıyor) ve "Takip edilen rakip" satırı sayı taşıyor (1/3/25).
+          Cümle yine de geçerli: eksiği bulma işi her kademede var, DEĞİŞEN
+          hangi ölçümle bulunduğu. Buraya "her pakette AI ölçümü" ya da
+          koşulsuz bir deploy vaadi EKLEME; "Yapısal sinyal deploy" satırı
+          Deneme ve SEO sütunlarında hâlâ boş. */
     metin:
       "Teknik detaylarla uğraşmadan markanızı yapay zekâ çağına hazırlayın. Eksikleri biz bulalım ve doğru adımları birlikte atalım.",
     gorsel: "/img/buyume-3.webp",

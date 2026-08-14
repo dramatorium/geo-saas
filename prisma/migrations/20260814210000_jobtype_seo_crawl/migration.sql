@@ -1,0 +1,20 @@
+-- HAFTALIK NÖBET ARTIK PAKETE GÖRE FARKLI ÖLÇÜM KUYRUĞA ALIYOR.
+--
+-- NEDEN: 08-14 ürün kararı, "SEO Danışmanlığı paketinde AI ölçümü yerine SEO
+-- ölçümü". O pakette haftalık nöbet atıf taraması (CITATION_SCAN) yerine teknik
+-- SEO taraması kuyruğa alıyor; işin izlenebilmesi için JobType'a yeni bir değer
+-- gerekiyor (JobQueueTracker.jobType bu enum).
+--
+-- MALİYET NOTU: bu iş ücretli API harcamaz. Müşterinin KENDİ sitesine <=12 sayfa
+-- GET + <=40 HEAD isteği (tavanlar services/seo/technicalCrawl.js).
+--
+-- GERİ UYUMLULUK: enum'a YALNIZ DEĞER EKLENİYOR, mevcut satırlar değişmiyor.
+-- Eski sürüm kod bu değeri hiç yazmaz; yeni değer yazılmadan önce migration
+-- deploy ediliyor (docker-compose: `migrate deploy && node`).
+--
+-- ⚠️ PG 12+ gerekli (prod postgres:16): `ALTER TYPE ... ADD VALUE` transaction
+--    içinde çalışır, YENİ DEĞER aynı transaction'da KULLANILAMAZ. Bu dosya değeri
+--    yalnız ekliyor, hiçbir satıra yazmıyor. Aynı desen daha önce
+--    20260814180000_job_status_skipped ve 20260612120000_add_meta_tags_asset
+--    ile prod'da koştu.
+ALTER TYPE "JobType" ADD VALUE IF NOT EXISTS 'SEO_CRAWL';

@@ -19,8 +19,11 @@ import { detectLocation } from '../../analytics/discoveryEngine.js';
 import { persistCitationMeasurement } from '../../analytics/benchmarking.js';
 import {
   consumeUsageReservation,
+  releaseUsageReservation,
   USAGE_OPERATIONS,
 } from '../../billing/usageService.js';
+import { getWorkspacePlanAccess } from '../../billing/planLimits.js';
+import { ATLAMA_KODLARI } from '../jobSkip.js';
 import logger from '../../logger.js';
 
 function domainOf(url) {
@@ -30,6 +33,11 @@ function domainOf(url) {
     return String(url || '');
   }
 }
+
+/* Motor başına sorgu tekrarı: ürünün TAM ölçüm tanımı. Paket bunu KISABİLİR
+   (`config/plans.js` → `taramaTekrari`); `narrowedByPlan` damgası o hâli
+   panele taşıyor ki daraltılmış ölçüm tam ölçüm gibi sunulmasın. */
+export const VARSAYILAN_TEKRAR = 3;
 
 /**
  * Marka-NÖTR kategori sorguları (ADİL benchmark). Tenant VE rakipler AYNI
@@ -215,8 +223,111 @@ async function scanCompetitor(competitorId) {
   return { competitorId, score };
 }
 
+/**
+ * AI GÖRÜNÜRLÜK ÖLÇÜMÜ BU PLANDA VAR MI (kapı ÜRETENİN içinde).
+ *
+ * ⚠️⚠️ NEDEN İŞLEMCİDE, ÇAĞIRANDA DEĞİL (08-14 ürün kararı): atıf taramasını
+ *    kuyruğa alan DÖRT yol var ve üçü HTTP ucundan geçmiyor:
+ *      1. `POST /api/tenants/:id/scan`        → rota kapısı (`aiVisibility`) + kota
+ *      2. haftalık nöbet                      → `olcumModu` dallanması
+ *      3. günlük nöbet                        → plan okuması
+ *      4. ONBOARDING İŞLEMCİSİ                → HİÇ KAPI YOKTU
+ *      (+ DLQ replay, elle kuyruğa basma)
+ *
+ * ⚠️⚠️ İKİ AYRI SORU SORUYOR (ikinci tur, kullanıcı: "SEO pakette ai ölçüm olmalı
+ *    freedeki gibi"):
+ *      `aiVisibility`       → ölçüm bu planda VAR MI (bugün üç kademede de var;
+ *                             ileride ölçümsüz bir paket satılırsa tek kapı bu).
+ *      `otomatikAiTaramasi` → YALNIZ `scheduled:true` işlerde ek koşul. SEO
+ *                             paketinde ölçüm TALEP ÜZERİNE: manuel tarama ve
+ *                             kurulum taraması GEÇER, nöbetin açtığı iş GEÇMEZ.
+ *    Bu ayrım olmadan ya kurulum ölçümü kapanırdı (müşteri ilk gün AI verisi
+ *    görmezdi) ya da nöbet haftada 240 ücretli çağrı yakardı.
+ *
+ * ⚠️ FIRLATMIYOR: plan kararı hata değil ve `attempts:5` ile beş kez
+ *    tekrarlanmasının anlamı yok (`services/queue/jobSkip.js` sözleşmesi).
+ * ⚠️ Workspace'siz tenant = operatör/pilot → kapı yok (usageGuard ADMIN
+ *    bypass'ının aynısı).
+ * ⚠️ Rakip işinde `tenantId` boş gelirse rakip satırından çözülüyor: kapı
+ *    "tenantId yoksa geç" derse en pahalı yol açık kalırdı.
+ */
+async function aiOlcumKapisi({ tenantId, competitorId, scheduled = false }, { db = prisma } = {}) {
+  let sahipTenantId = tenantId || null;
+  if (!sahipTenantId && competitorId) {
+    const competitor = await db.competitor.findUnique({
+      where: { id: competitorId },
+      select: { tenantId: true },
+    });
+    sahipTenantId = competitor?.tenantId || null;
+  }
+  if (!sahipTenantId) return { izinli: true, sebep: null, limits: null };
+
+  const tenant = await db.tenant.findUnique({
+    where: { id: sahipTenantId },
+    select: { id: true, workspaceId: true },
+  });
+  // Tenant yoksa karar bu kapının işi değil; aşağıdaki gövde dürüst hata versin.
+  if (!tenant) return { izinli: true, sebep: null, limits: null };
+  // Workspace'siz tenant = operatör/pilot: kademe tavanı geçerli (varsayılanlar).
+  if (!tenant.workspaceId) return { izinli: true, sebep: null, limits: null };
+
+  const access = await getWorkspacePlanAccess(tenant.workspaceId, { db });
+  if (!access) return { izinli: false, sebep: 'workspace bulunamadı', limits: null };
+  const limits = access.limits || {};
+  if (limits.aiVisibility !== true) {
+    return { izinli: false, sebep: 'plan AI görünürlük ölçümünü kapsamıyor', limits };
+  }
+  /* ZAMANLANMIŞ iş ek koşul istiyor: ölçümü talep üzerine satan pakette
+     (`otomatikAiTaramasi:false`) nöbetin/DLQ tekrarının açtığı tarama koşmamalı.
+     Manuel ve kurulum taramaları bu koşula GİRMİYOR. */
+  if (scheduled && limits.otomatikAiTaramasi !== true) {
+    return { izinli: false, sebep: 'plan otomatik AI taramasını kapsamıyor (ölçüm talep üzerine)', limits };
+  }
+  /* ⚠️ RAKİP ATIF TARAMASI AYRI HAK (08-14, "seo'da çağrıyı azaltsak"): rakip
+     başına 40 sağlayıcı çağrısı, 3 rakiple tarama maliyetinin YARISI. Kapalıysa
+     rakip satırı taranmıyor (PENDING kalıyor) ve kıyas SEO tarafından geliyor
+     (`…/competitor-seo`, rakip başına 1 HTTP çekimi, LLM yok). */
+  if (competitorId && limits.rakipAiOlcumu !== true) {
+    return { izinli: false, sebep: 'plan rakip AI ölçümünü kapsamıyor', limits };
+  }
+  return { izinli: true, sebep: null, limits };
+}
+
+/**
+ * Bu tarama motor başına kaç tekrar koşacak (plan TAVANI uygulanır).
+ *
+ * ⚠️ `Math.min`: çağıran açıkça `runsPerQuery` geçse bile plan tavanını aşamaz
+ *    (`config/plans.js` → kademe tavan, paket yalnız kısar kuralının ikizi).
+ *    Aksi hâlde tek satırlık bir iş verisi paket sınırını delerdi.
+ * @returns {{runsPerQuery:number, planTavani:number, daraltildi:boolean}}
+ */
+export function tekrarSayisi(limits, istenen) {
+  const taban = Number(istenen) > 0 ? Number(istenen) : VARSAYILAN_TEKRAR;
+  const planTavani = Number(limits?.taramaTekrari) > 0 ? Number(limits.taramaTekrari) : VARSAYILAN_TEKRAR;
+  const runsPerQuery = Math.max(1, Math.min(taban, planTavani));
+  return { runsPerQuery, planTavani, daraltildi: planTavani < VARSAYILAN_TEKRAR };
+}
+
 export async function processCitationScan(job) {
   const { tenantId, competitorId } = job.data;
+
+  /* ⚠️ KAPI HER ŞEYDEN ÖNCE, rezervasyon doğrulamasından da önce: aşağıdaki
+     gövde doğrudan sağlayıcı çağırıyor. */
+  const kapi = await aiOlcumKapisi(job.data);
+  if (!kapi.izinli) {
+    /* Rezervasyon varsa GERİ VER: zamanlanmış tarama rezervasyonu enqueue'dan
+       ÖNCE açılıyor, atlanan iş müşterinin kotasını 6 saat tutmasın (süpürme
+       zaten bırakırdı, biz hemen bırakıyoruz). Bırakma patlarsa iş yine atlanır. */
+    if (job.data.usageReservationId) {
+      await releaseUsageReservation(job.data.usageReservationId, `plan-skip:citation:${kapi.sebep}`)
+        .catch((err) => logger.warn('[citation] atlanan taramanın rezervasyonu bırakılamadı', {
+          tenantId, reservationId: job.data.usageReservationId, error: err.message,
+        }));
+    }
+    logger.info('[citation] tarama atlandı (plan/paket)', { tenantId, competitorId, sebep: kapi.sebep });
+    return { tenantId, competitorId: competitorId || null, skipped: kapi.sebep, skipKod: ATLAMA_KODLARI.PLAN };
+  }
+
   await assertScheduledReservation(job);
 
   // Rakip baseline modu (onboarding keşfi veya zamanlanmış tarama).
@@ -243,7 +354,13 @@ export async function processCitationScan(job) {
     competitors: job.data.competitors || [],
   };
   const queries = job.data.queries || (await resolveQueries(tenant, { allowGenerate: true }));
-  const runsPerQuery = job.data.runsPerQuery || 3;
+  /* ⚠️ TEKRAR SAYISI PLANDAN (08-14, "seo'da çağrıyı azaltsak"): kademe 3,
+     `seo-danismanlik` 2. Çağrı sayısı doğrudan bununla çarpılıyor
+     (sorgu × tekrar × motor), yani bu satır faturanın kendisi. Daraltma
+     `narrowedByPlan` ile metriğe yazılıyor; sessizce daraltmak, bu depoda dört
+     kez çıkan "veri yokluğunu/eksikliğini ölçüm gibi sunma" sınıfının beşincisi
+     olurdu. */
+  const { runsPerQuery, planTavani, daraltildi } = tekrarSayisi(kapi.limits, job.data.runsPerQuery);
 
   // Çoklu motor taraması (Gemini + varsa OpenAI/Perplexity). Motor-kırılımlı.
   // D1 — olgusal doğruluk için tenant gerçekleri (kuruluş yılı/puan/sektör) geçilir.
@@ -344,6 +461,17 @@ export async function processCitationScan(job) {
         expectedRunsPerEngine,
         completedEngines: completedEngineIds,
         totalEngines: completedEngineIds.length,
+        /* ⚠️ SÖZLEŞME (panel + rapor okuyor): ölçümün DERİNLİĞİ. `runsPerQuery`
+           motor başına tekrar, `narrowedByPlan` paketin bunu kademe tavanının
+           (3) altına çektiğini söyler. Ölçülen bedel: tekrar 3 → 2'de Wilson
+           %95 bandı %50 civarında 18 → 21 puana genişliyor, yani skor DAHA
+           GÜRÜLTÜLÜ; kullanıcıya "daha dar ölçüm" olduğu söylenmeli.
+           ⚠️ Bu alan aynı zamanda KIYASLANABİLİRLİK sinyali: farklı
+           `runsPerQuery` ile alınmış iki skoru yan yana koyarken güven bantları
+           kullanılmalı (motor-seti tuzağının kardeşi). */
+        runsPerQuery,
+        planRunsPerQuery: planTavani,
+        narrowedByPlan: daraltildi,
       },
     },
     score,
@@ -374,10 +502,14 @@ export async function processCitationScan(job) {
     logger.warn('[citation] görünürlük alarmı yazılamadı (atlandı)', { tenantId, error: err.message });
   }
 
-  logger.info(`[citation] tarama bitti — skor %${score}`, {
+  logger.info(`[citation] tarama bitti, skor %${score}`, {
     tenantId,
     score,
     engines: enabledEngineIds,
+    // Fatura kalemi: sorgu × tekrar × motor. Daraltma olduysa logdan da okunsun.
+    runsPerQuery,
+    narrowedByPlan: daraltildi,
+    saglayiciCagrisi: queries.length * runsPerQuery * enabledEngineIds.length,
     byEngine: Object.fromEntries(Object.entries(byEngine).map(([k, v]) => [k, v.score])),
   });
   return { tenantId, score, byEngine };

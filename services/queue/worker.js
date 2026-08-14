@@ -20,6 +20,7 @@ import { processOnboarding } from './processors/onboardingProcessor.js';
 import { processCitationScan } from './processors/citationScannerProcessor.js';
 import { processAssetGeneration } from './processors/assetGenerationProcessor.js';
 import { processComparison } from './processors/comparisonProcessor.js';
+import { processSeoCrawl } from './processors/seoCrawlProcessor.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
 import prisma from '../db/prisma.js';
@@ -158,6 +159,10 @@ const workers = [
   startWorker({ name: QUEUE_NAMES.CITATION, jobType: 'CITATION_SCAN', processor: processCitationScan, concurrency: 2 }),
   startWorker({ name: QUEUE_NAMES.ASSET_GEN, jobType: 'ASSET_GEN', processor: processAssetGeneration, concurrency: 5 }),
   startWorker({ name: QUEUE_NAMES.COMPARISON, jobType: 'COMPARISON', processor: processComparison, concurrency: 2 }),
+  /* SEO Danışmanlığı paketinin haftalık ölçümü. Eşzamanlılık 2: iş ücretli API
+     harcamıyor ama MÜŞTERİNİN sitesine ≤52 istek atıyor; 5'e çıkarmak aynı anda
+     beş müşteri sitesine yüklenmek demek, kazancı da yok (nöbet haftada bir). */
+  startWorker({ name: QUEUE_NAMES.SEO_CRAWL, jobType: 'SEO_CRAWL', processor: processSeoCrawl, concurrency: 2 }),
 ];
 
 logger.info('🚀 Okami BullMQ worker süreci (circuit-breaker + DLQ aktif).');
