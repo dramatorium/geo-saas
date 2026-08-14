@@ -217,6 +217,82 @@ test('talep alan istek damgayı yazar; ikinci istek bekleme dolunca yeniden alab
   assert.equal(await runMiddleware(kapi, req3, mockRes()), undefined);
 });
 
+/* ───────── KAPANIŞ DENETİMİ (08-14): BEKLEMEYİ BOŞA YAKAN İKİ HÂL ─────────
+   ⚠️ Bulgu 1: kapı damgayı handler'dan ÖNCE atomik olarak TALEP EDİYOR, handler
+      ise "adres yok" diye 409 fırlatıyordu; damga yerinde kalıyordu. Panel
+      "Site adresini Kurulum ekranından ekleyip tekrar dene." diyor, kullanıcı
+      adresi ekleyip basınca 429 "10 dakika sonra" yiyordu: ekran önce bir şey
+      yapmasını söylüyor, sonra yapmasını engelliyordu.
+   ⚠️ Bulgu 2: kapı ADMIN'i atlıyor ama `crawlTenantSite` damgayı KOŞULSUZ
+      yazıyordu; destek sırasında operatörün koşturduğu tarama müşteriyi 10 dakika
+      kilitliyordu. Aşağıdaki üç test ESKİ KODDA DÜŞER. */
+
+test('adresi olmayan tenant damga TALEP ETMİYOR (adres eklenince duvar yok)', async () => {
+  prisma.__seed('tenant', [{ id: 'tnt-adressiz', name: 'A', url: '', workspaceId: 'ws-crawl' }]);
+  const kapi = requireCrawlCooldown();
+  const istek = () => mockReq({
+    user: { role: 'CLIENT', workspaceId: 'ws-crawl' },
+    params: { tenantId: 'tnt-adressiz' },
+  });
+
+  assert.equal(await runMiddleware(kapi, istek(), mockRes()), undefined, 'kapı karar vermemeli');
+  const damga = (await prisma.tenant.findUnique({ where: { id: 'tnt-adressiz' } })).technicalCrawlAttemptAt;
+  assert.equal(damga ?? null, null, 'ESKİ KODDA DAMGA YAZILIYORDU: 409 alan kullanıcı 10 dakikayı boşa yakıyordu');
+
+  // Sözleşme bozulmadı: handler hâlâ 409 veriyor.
+  await assert.rejects(
+    () => runTechnicalCrawl(istek(), mockRes()),
+    (err) => err.statusCode === 409 && err.details?.code === 'TECHNICAL_CRAWL_NO_URL',
+  );
+
+  // Kullanıcı panelin dediğini yapıyor (adresi ekliyor) ve HEMEN tekrar deniyor.
+  await prisma.tenant.update({ where: { id: 'tnt-adressiz' }, data: { url: 'https://a.example/' } });
+  const err = await runMiddleware(kapi, istek(), mockRes());
+  assert.equal(err, undefined, 'ESKİ KODDA 429 CRAWL_COOLDOWN GELİYORDU (panel önce yap deyip sonra engelliyordu)');
+});
+
+test('BAŞARISIZ ADMIN taraması müşterinin bekleme penceresini yemiyor', async () => {
+  prisma.__seed('tenant', [{ id: 'tnt-destek', name: 'D', url: 'https://t.example/', workspaceId: 'ws-crawl' }]);
+  // Destek sırasında operatörün koşturduğu tarama (damgaYaz:false) ve o tarama
+  // sonucu YAZAMIYOR: ne TechnicalCrawl satırı ne damga kalmalı.
+  const sonuc = await dbPatlatarak('technicalCrawl', 'create', () =>
+    crawlTenantSite('tnt-destek', { ...taramaSecenekleri, damgaYaz: false }));
+  assert.equal(sonuc.skipped, true);
+  const damga = (await prisma.tenant.findUnique({ where: { id: 'tnt-destek' } })).technicalCrawlAttemptAt;
+  assert.equal(damga ?? null, null, 'ESKİ KODDA DAMGA KOŞULSUZ YAZILIYORDU');
+
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: 'ws-crawl' }, params: { tenantId: 'tnt-destek' } });
+  assert.equal(
+    await runMiddleware(requireCrawlCooldown(), req, mockRes()),
+    undefined,
+    'ESKİ KODDA müşteri hiçbir şey yapmadan 429 alıyordu ("az önce çalıştı" ama o çalıştırmadı)',
+  );
+});
+
+test('bekleme mesajı KİŞİSİZ: pencere siteye ait, kullanıcıya değil', async () => {
+  prisma.__seed('technicalCrawl', [{
+    id: 'c1', tenantId: TENANT, competitorId: null, results: {}, checkedAt: new Date(Date.now() - 60 * 1000),
+  }]);
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: 'ws-crawl' }, params: { tenantId: TENANT } });
+  const err = await runMiddleware(requireCrawlCooldown(), req, mockRes());
+  assert.equal(err?.statusCode, 429);
+  assert.match(err.message, /Bu site için/, 'ESKİ METİN pencerenin siteye ait olduğunu söylemiyordu');
+  assert.match(err.message, /ekipten biri ya da destek/);
+  assert.ok(!/çalıştırdınız/.test(err.message), 'kullanıcıya "sen çalıştırdın" denmemeli');
+});
+
+test('uç ADMIN tetiklemesinde damga yazdırmıyor (kaynak nöbetçisi)', () => {
+  const source = readFileSync(path.join(ROOT, 'controllers', 'insightsController.js'), 'utf8');
+  const start = source.indexOf('export async function runTechnicalCrawl');
+  assert.ok(start > -1, 'handler bulunamadı');
+  const block = source.slice(start, source.indexOf('\nexport ', start + 10));
+  assert.match(
+    block,
+    /crawlTenantSite\(tenantId, \{ damgaYaz: req\.user\?\.role !== 'ADMIN' \}\)/,
+    'ESKİ KODDA `crawlTenantSite(tenantId)` idi: operatörün taraması müşteriyi kilitliyordu',
+  );
+});
+
 test('uç sözleşmesi: skipped artık 200 değil (kaynak nöbetçisi)', () => {
   const source = readFileSync(path.join(ROOT, 'controllers', 'insightsController.js'), 'utf8');
   const start = source.indexOf('export async function runTechnicalCrawl');

@@ -238,15 +238,30 @@ async function persistCrawl({ tenantId, competitorId = null, results }) {
  *    ilk tarama sürerken gelen istekler de kapıdan geçiyordu (30/dk limitleyiciyle
  *    dakikada ~1500 dış istek). Damga yazılamazsa tarama yine de koşuyor: bekleme
  *    bir fren, taramanın ön koşulu değil.
+ *
+ * ⚠️⚠️ `damgaYaz:false` = DAMGAYI YAZMA (08-14 kapanış denetimi). Bekleme kapısı
+ *    ADMIN'i muaf tutuyor (`middleware/crawlCooldown.js`) ama damga koşulsuz
+ *    yazıldığı için destek sırasında operatörün koşturduğu tarama MÜŞTERİNİN kendi
+ *    "Yeniden tara" düğmesini 10 dakika kilitliyordu; müşteri hiçbir şey yapmadan
+ *    429 alıyordu. Damga müşteri kaynaklı yükün freni, operatör onu tüketmemeli.
+ *    ⚠️ Bu, ADMIN taramasının müşteriyi HİÇ etkilemediği anlamına GELMEZ: BAŞARILI
+ *       bir ADMIN taraması `TechnicalCrawl` satırı yazar ve kapı o satırı da
+ *       görür, yani müşteri yine 429 alır. Orada bekleme DOĞRU: taze veri zaten
+ *       yazıldı, hemen yeniden taramak müşterinin sitesine ikinci kez yüklenmek
+ *       olurdu. Kapatılan tek şey, BAŞARISIZ destek taramasının müşteriden 10
+ *       dakika çalması.
  */
 export async function crawlTenantSite(tenantId, opts = {}) {
+  const { damgaYaz = true } = opts;
   try {
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) return { skipped: true, reason: 'no_tenant' };
     if (!tenant.url) return { skipped: true, reason: 'no_url' };
-    await prisma.tenant
-      .update({ where: { id: tenantId }, data: { technicalCrawlAttemptAt: new Date() } })
-      .catch((err) => logger.warn('[tech-crawl] deneme damgası yazılamadı', { tenantId, error: err.message }));
+    if (damgaYaz) {
+      await prisma.tenant
+        .update({ where: { id: tenantId }, data: { technicalCrawlAttemptAt: new Date() } })
+        .catch((err) => logger.warn('[tech-crawl] deneme damgası yazılamadı', { tenantId, error: err.message }));
+    }
     const results = await runSiteCrawl(tenant.url, opts);
     const check = await persistCrawl({ tenantId, competitorId: null, results });
     return { skipped: false, checkId: check.id, ...results };

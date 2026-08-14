@@ -89,17 +89,31 @@ function publicReservation(reservation) {
   };
 }
 
+/* Kota SAYI olmak zorunda; sayı değilse 0 (fail-closed).
+   ⚠️ NEDEN (08-14 kapanış denetimi): eski `limits.boostRuns || 0` boolean'ı AYNEN
+      geçiriyordu. `PLAN_LIMITS`te tek harflik bir yazım hatası (`boostRuns: true`)
+      `used + 1 > true` karşılaştırmasını üretir; JS'te `1 > true` false, `2 > true`
+      true, yani aylık kota SESSİZCE 1'e düşer ve bunu ancak müşteri "Boost neden
+      bir kez çalıştı" diye sorunca fark ederiz. Paket övergüsü tarafı artık
+      açılışta fırlatıyor (`config/plans.js` → `kisitlayiciBirlesim`); bu, kademe
+      tablosunun kendisinde aynı hata olursa diye ikinci kapı. Yönü fail-closed
+      seçtim: 402 "kotanız dolu" gürültülü ve hemen bildirilir, sessizce 1'e düşen
+      kota günlerce görünmez. */
+function sayisalKota(deger) {
+  return typeof deger === 'number' && Number.isFinite(deger) && deger > 0 ? deger : 0;
+}
+
 function operationQuota(limits, operation) {
-  if (operation === USAGE_OPERATIONS.ONBOARDING) return limits.sites;
-  if (MANUAL_OPERATIONS.includes(operation)) return limits.manualScans;
+  if (operation === USAGE_OPERATIONS.ONBOARDING) return sayisalKota(limits.sites);
+  if (MANUAL_OPERATIONS.includes(operation)) return sayisalKota(limits.manualScans);
   if (operation === USAGE_OPERATIONS.SCHEDULED_SCAN) {
-    return limits.scheduledScans ? Number.MAX_SAFE_INTEGER : 0;
+    return limits.scheduledScans === true ? Number.MAX_SAFE_INTEGER : 0;
   }
   // FREE'de 0 → plan kapısı zaten 403 verir, buraya düşerse 402 ile kapanır.
-  if (operation === USAGE_OPERATIONS.CONTENT_DRAFT) return limits.contentDrafts || 0;
+  if (operation === USAGE_OPERATIONS.CONTENT_DRAFT) return sayisalKota(limits.contentDrafts);
   /* Kademede tanımlı DEĞİLSE 0: yeni bir hakkı yalnız `PLAN_LIMITS`e yazarak
      açabilirsin (config/plans.js'teki tek yönlü birleşim kuralının ikizi). */
-  if (operation === USAGE_OPERATIONS.BOOST_RUN) return limits.boostRuns || 0;
+  if (operation === USAGE_OPERATIONS.BOOST_RUN) return sayisalKota(limits.boostRuns);
   return 0;
 }
 
@@ -309,8 +323,9 @@ export async function getWorkspaceUsage(workspaceId) {
       where: { workspaceId, operation: USAGE_OPERATIONS.BOOST_RUN, periodKey: boostPeriodKey, status: 'RESERVED' },
     }),
   ]);
-  const draftLimit = limits.contentDrafts || 0;
-  const boostLimit = limits.boostRuns || 0;
+  // Kapıyla AYNI süzgeç: panel de rezervasyonla aynı sayıyı görsün (boolean sızarsa 0).
+  const draftLimit = sayisalKota(limits.contentDrafts);
+  const boostLimit = sayisalKota(limits.boostRuns);
   return {
     plan: access.plan,
     packageId: access.packageId,

@@ -31,6 +31,19 @@
  *    (≤12 sayfa, saniyeler). Kuyruğa taşımak yanıtı 202 + iş kimliğine çevirir,
  *    yani panel sözleşmesini değiştirir; ayrı iş olarak duruyor.
  * ⚠️ ADMIN muaf: destek sırasında operatörün arka arkaya tarama koşturması gerekir.
+ *    ⚠️⚠️ Muafiyet TEK BAŞINA yetmiyordu (08-14 kapanış denetimi): kapı ADMIN'i
+ *       atlıyor ama `crawlTenantSite` damgayı koşulsuz yazıyordu, yani destek
+ *       sırasında koşturulan tarama MÜŞTERİYİ 10 dakika kilitliyordu. Damga artık
+ *       tetikleyene bağlı (`crawlTenantSite(..., { damgaYaz })`).
+ * ⚠️⚠️ ADRESİ OLMAYAN TENANT DAMGA TALEP ETMEZ (08-14 kapanış denetimi). Eskiden
+ *    kapı damgayı handler'dan ÖNCE atomik olarak alıyordu, handler ise "adres yok"
+ *    diye 409 fırlatıyordu ve damga yerinde kalıyordu: panel "Site adresini Kurulum
+ *    ekranından ekleyip tekrar dene." diyor, kullanıcı adresi ekleyip basınca
+ *    429 "10 dakika sonra" yiyordu. Panel önce bir şey yapmasını söyleyip sonra
+ *    engelliyordu. Adres boşken beklemeyi HİÇ değerlendirmiyoruz (429 yerine dürüst
+ *    409): o yolda dış istek yok, `crawlTenantSite` HTTP'ye çıkmadan önce adrese
+ *    bakıp dönüyor; kalan maliyet 1-2 DB okuması ve onu rota limitleyicisi (30/dk)
+ *    zaten frenliyor.
  */
 
 import prisma from '../services/db/prisma.js';
@@ -47,7 +60,9 @@ export function requireCrawlCooldown({ minutes = CRAWL_COOLDOWN_MINUTES, db = pr
       const [tenant, last] = await Promise.all([
         db.tenant.findUnique({
           where: { id: tenantId },
-          select: { id: true, technicalCrawlAttemptAt: true },
+          // ⚠️ `url` bilerek çekiliyor: adres boşsa damga TALEP EDİLMEYECEK (yukarıdaki not).
+          //    Alan şemada `String` (nullable değil), yani tek gerçek hâl boş dize.
+          select: { id: true, url: true, technicalCrawlAttemptAt: true },
         }),
         // competitorId: null → yalnız tenant'ın KENDİ taraması (rakip crawl'ı ayrı uç).
         db.technicalCrawl.findFirst({
@@ -55,17 +70,27 @@ export function requireCrawlCooldown({ minutes = CRAWL_COOLDOWN_MINUTES, db = pr
           orderBy: { checkedAt: 'desc' },
         }),
       ]);
+      /* Adres yok: kapı hiç karar vermiyor, handler 409 TECHNICAL_CRAWL_NO_URL versin.
+         Bekleme kontrolünden de ÖNCE, çünkü "adresi ekle" diyen ekrana 429 döndürmek
+         kullanıcıyı yapması söylenen şeyi yaparken engelliyor. */
+      if (tenant && !String(tenant.url || '').trim()) return next();
       const zamanlar = [tenant?.technicalCrawlAttemptAt, last?.checkedAt]
         .map((value) => (value ? new Date(value).getTime() : 0))
         .filter((value) => Number.isFinite(value) && value > 0);
       const lastAt = zamanlar.length ? Math.max(...zamanlar) : 0;
       const windowMs = minutes * 60 * 1000;
       const simdi = Date.now();
+      /* ⚠️ MESAJ KİŞİSİZ: pencere KULLANICIYA değil SİTEYE ait. Taramayı aynı
+         workspace'teki başka bir kullanıcı ya da destek sırasında operatör de
+         tetiklemiş olabilir; "az önce çalıştırdınız" demek destek konuşmasında
+         müşteriyi yanıltıyordu (08-14 kapanış denetimi). */
       const reddet = (kalanMs) => {
         const kalanDk = Math.max(1, Math.ceil(kalanMs / 60000));
         res.setHeader('Retry-After', String(Math.max(1, Math.ceil(kalanMs / 1000))));
         return next(new AppError(
-          `Teknik tarama en fazla ${minutes} dakikada bir çalıştırılabilir. ${kalanDk} dakika sonra tekrar deneyin.`,
+          `Bu site için teknik tarama en fazla ${minutes} dakikada bir çalıştırılabilir; `
+          + `son tarama ekipten biri ya da destek tarafından da başlatılmış olabilir. `
+          + `${kalanDk} dakika sonra tekrar deneyin.`,
           429,
           { code: 'CRAWL_COOLDOWN', retryAfterMinutes: kalanDk },
         ));

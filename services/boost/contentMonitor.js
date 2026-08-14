@@ -126,6 +126,86 @@ function previousPages(state) {
   );
 }
 
+/* ───────── "değişti ama işlenmedi" kaydı (panelin okuduğu tek yer) ─────────
+   ⚠️ NEDEN VAR (08-14 kapanış denetimi): plan Boost üretimini kapsamıyorsa monitör
+      kararı YALNIZ `logger.info`a yazıyordu. Panel Boost/Kurulum kartına "son
+      değişiklik planın kapsamadığı için işlenmedi" satırını koyacak ama okuyacağı
+      veri hiçbir uçta yoktu.
+   ⚠️⚠️ `JobQueueTracker.errorLog`a YAZILMIYOR: o alan panelde KIRMIZI HATA olarak
+      basılıyor (`controllers/dashboardController.js` → `hasError`/`shortError`) ve
+      plan kararı bir arıza değil, satılmamış bir özelliğin kapalı olması.
+   ⚠️⚠️ Kayıt TEK BİR `Json?` kolonu DEĞİL, dört nullable skaler (gerekçe
+      `prisma/schema.prisma`da): temizleme yolu `null` yazıyor ve Prisma `Json?`
+      alanlarda düz `null`u reddediyor (DbNull/JsonNull sentineli ister, yoksa
+      500). Bu depoda aynı tuzağa bir kez düşüldü (`controllers/authController.js`
+      → notificationPrefs) ve sahte Prisma onu YAKALAMIYOR. */
+export const BLOK_KODU_PLAN = 'PLAN_BLOCKED';
+
+/** Bekleyen "işlenmedi" durumunu silen yama (dört kolon birden). */
+export const BLOK_TEMIZ = Object.freeze({
+  siteContentBlockReason: null,
+  siteContentBlockDetail: null,
+  siteContentBlockAt: null,
+  siteContentBlockHash: null,
+});
+
+/**
+ * Plan kapalı kaydını üretir. Dönen nesne DOĞRUDAN `prisma.tenant.update` data'sına
+ * konabilir (anahtarlar kolon adlarıyla birebir; ikinci bir sözlük yok).
+ * ⚠️ `siteContentBlockAt` AYNI değişiklikte TAZELENMEZ: bloklanan içerik hash'i
+ *    değişmediyse ilk tespit zamanı korunur (panel "3 haftadır bekliyor" diyebilsin
+ *    ve JSON-LD tazelik damgası şişmesin).
+ */
+export function planBloklamaKaydi({ tenant, sebep, hash, scannedAt }) {
+  const ayniDegisiklik = Boolean(tenant?.siteContentBlockHash)
+    && tenant.siteContentBlockHash === hash;
+  const oncekiTespit = ayniDegisiklik && tenant?.siteContentBlockAt
+    ? new Date(tenant.siteContentBlockAt)
+    : null;
+  return {
+    // Makine-okur kod (panel buna göre dallanır); metin değişse bile sabit kalır.
+    siteContentBlockReason: BLOK_KODU_PLAN,
+    // İnsan-okur sebep, sunucunun kendi cümlesi (plan kapısından geliyor).
+    siteContentBlockDetail: String(sebep || 'plan Boost üretimini kapsamıyor').slice(0, 240),
+    // Bozuk/eksik damga bugünkü taramayla onarılır (kolon elle de düzenlenebilir).
+    siteContentBlockAt: oncekiTespit && Number.isFinite(oncekiTespit.getTime())
+      ? oncekiTespit
+      : scannedAt,
+    // Hangi içerik sürümü bloklandı: tekrar damgalamayı önleyen tek ayırt edici alan.
+    siteContentBlockHash: hash,
+  };
+}
+
+/* Hangi plan limiti yüzünden bloklandı (panel "planını yükselt" bağlantısını buna
+   göre kuracak). Bugün tek sebep var; yeni bir kod eklenirse KARŞILIĞINI da buraya
+   yaz, yoksa panel `limit: null` görür ve genel cümleye düşer. */
+const BLOK_LIMITLERI = Object.freeze({ [BLOK_KODU_PLAN]: 'boostRuns' });
+
+/**
+ * Tenant satırındaki dört kolonu API yüzeyinin okuyacağı TEK nesneye çevirir.
+ * Bekleyen durum yoksa `null`.
+ *
+ * ⚠️ NEDEN AYRI FONKSİYON: kolonlar dört tane ama panel sözleşmesi tek alan
+ *    (`contentBlock`). Her uç kendi eşlemesini yazsaydı alan adları uçtan uca
+ *    ayrışırdı; tek eşleyici var ve `controllers/insightsController.js` onu
+ *    kullanıyor. `GET /api/tenants/:id` ise tenant satırını olduğu gibi yaydığı
+ *    için HAM kolonları da taşımaya devam ediyor (ikisi de ölçüldü, testli).
+ * ⚠️ `detectedAt` ISO DİZE olarak veriliyor: HTTP'de zaten JSON'a dönüşecek,
+ *    panelin iki farklı tip (Date/dize) görmemesi için burada sabitlendi.
+ */
+export function tenantIcerikBloku(tenant) {
+  const reason = tenant?.siteContentBlockReason || null;
+  if (!reason) return null;
+  const at = tenant?.siteContentBlockAt ? new Date(tenant.siteContentBlockAt) : null;
+  return {
+    reason,
+    detail: tenant?.siteContentBlockDetail || null,
+    detectedAt: at && Number.isFinite(at.getTime()) ? at.toISOString() : null,
+    limit: BLOK_LIMITLERI[reason] || null,
+    contentHash: tenant?.siteContentBlockHash || null,
+  };
+}
+
 export function diffSiteContent(previousState, currentState) {
   const before = previousPages(previousState);
   const after = previousPages(currentState);
@@ -169,6 +249,10 @@ export async function saveTenantContentState(tenantId, content, {
       siteContentHash: state.aggregateHash,
       siteContentState: state,
       siteContentScannedAt: scannedAt,
+      // Baz çizgi ilerledi = bekleyen değişiklik İŞLENDİ. Kayıt burada
+      // temizlenmezse panel, üretim bittikten sonra da "işlenmedi" satırını
+      // göstermeye devam ederdi (kayıt artık baz çizginin kendisini işaret eder).
+      ...BLOK_TEMIZ,
       ...(markChanged ? { siteContentChangedAt: scannedAt } : {}),
     },
   });
@@ -202,6 +286,11 @@ export async function monitorTenantContent(tenantId, {
         workspaceId: true,
         siteContentHash: true,
         siteContentState: true,
+        // ⚠️ Üçü de plan-blocked dalı için: aynı değişikliği her hafta "yeni
+        //    değişiklik" gibi damgalamamak için gerekli (aşağıdaki not).
+        siteContentChangedAt: true,
+        siteContentBlockAt: true,
+        siteContentBlockHash: true,
       },
     });
     if (!tenant?.url) return { status: 'skipped', changed: false };
@@ -233,6 +322,8 @@ export async function monitorTenantContent(tenantId, {
           siteContentHash: state.aggregateHash,
           siteContentState: state,
           siteContentScannedAt: scannedAt,
+          // Yeni baz çizgi: bekleyen "işlenmedi" kaydı artık geçersiz.
+          ...BLOK_TEMIZ,
         },
       });
       logger.info('[content-monitor] baz çizgi kaydedildi', {
@@ -246,7 +337,13 @@ export async function monitorTenantContent(tenantId, {
     if (previousHash === state.aggregateHash) {
       await prisma.tenant.update({
         where: { id: tenant.id },
-        data: { siteContentState: state, siteContentScannedAt: scannedAt },
+        data: {
+          siteContentState: state,
+          siteContentScannedAt: scannedAt,
+          /* İçerik baz çizgiye eşit: bloklanmış değişiklik ya işlendi ya da site
+             eski hâline döndü. İki hâlde de "işlenmedi" satırı yanlış olur. */
+          ...BLOK_TEMIZ,
+        },
       });
       return { status: 'unchanged', changed: false, hash: state.aggregateHash, diff };
     }
@@ -265,11 +362,38 @@ export async function monitorTenantContent(tenantId, {
       logger.info('[content-monitor] website değişti fakat plan Boost üretimini kapsamıyor', {
         tenantId, sebep: planKapisi.sebep,
       });
+      /* ⚠️⚠️ `siteContentChangedAt` HER HAFTA İLERLETİLMİYOR (08-14 kapanış
+         denetimi). Bu dalda hash bilerek ilerlemiyor, yani AYNI değişiklik plan
+         kapalı kaldığı sürece her nöbette yeniden görülüyor; eski kod her seferinde
+         `siteContentChangedAt = scannedAt` yazdığı için site bir kez değişip
+         sabitlense bile damga haftalık taze görünüyordu. Tüketicisi
+         `services/queue/processors/assetGenerationProcessor.js` → JSON-LD
+         `dateModified`: müşteri sonradan yükseltince ilk Boost, gerçek değişiklik
+         tarihini değil son TARAMA tarihini motorlara tazelik sinyali olarak
+         veriyordu, yani ölçmediğimiz bir şeyi iddia ediyorduk.
+         Kural: aynı içerik hash'i tekrar görülüyorsa damgaya DOKUNMA; içerik
+         gerçekten yeniden değiştiyse (hash farklı) ilk tespit olarak yaz. */
+      const blokKaydi = planBloklamaKaydi({
+        tenant,
+        sebep: planKapisi.sebep,
+        hash: state.aggregateHash,
+        scannedAt,
+      });
+      /* "Aynı değişiklik mi" kararı TEK YERDE (`planBloklamaKaydi`): kayıt önceki
+         tespit zamanını koruduysa bu hafta yeni bir şey olmamıştır, damga da
+         durmalı. İki ayrı yerde hesaplasaydık ikisi zamanla ayrışırdı. */
+      const yeniTespit = blokKaydi.siteContentBlockAt.getTime() === scannedAt.getTime();
+      const damgaGerekli = yeniTespit || !tenant.siteContentChangedAt;
       // Tarama gerçekten yapıldı; "en son kontrol" zamanı ilerlesin (hash ilerlemez).
       await prisma.tenant
         .update({
           where: { id: tenant.id },
-          data: { siteContentScannedAt: scannedAt, siteContentChangedAt: scannedAt },
+          data: {
+            siteContentScannedAt: scannedAt,
+            ...(damgaGerekli ? { siteContentChangedAt: scannedAt } : {}),
+            // Panelin okuyacağı yer (sözleşme: prisma/schema.prisma → siteContentBlock*).
+            ...blokKaydi,
+          },
         })
         .catch((err) => {
           logger.warn('[content-monitor] plan kapalı, tarama zamanı yazılamadı', {
@@ -286,6 +410,9 @@ export async function monitorTenantContent(tenantId, {
         hash: state.aggregateHash,
         diff,
         skipped: planKapisi.sebep,
+        // Tenant'a yazılan kaydın aynısı: çağıran (nöbet/DLQ) tekrar okumak
+        // zorunda kalmasın, test de yazılanı doğrudan doğrulayabilsin.
+        block: blokKaydi,
       };
     }
 
@@ -319,10 +446,18 @@ export async function monitorTenantContent(tenantId, {
     // Yeni hash burada ilerletilmez. Asset worker başarıyla tamamlandığında
     // saveTenantContentState() baz çizgiyi günceller; worker başarısızsa sonraki
     // heartbeat aynı değişikliği yeniden deneyebilir.
+    // ⚠️ Bu dalda `siteContentChangedAt = scannedAt` DOĞRU: değişiklik bu taramada
+    //    tespit edildi ve işlenmek üzere kuyruğa alındı (plan-blocked dalındaki
+    //    haftalık tazeleme sorunu burada yok, dal her değişiklik için bir kez koşar).
     await prisma.tenant
       .update({
         where: { id: tenant.id },
-        data: { siteContentScannedAt: scannedAt, siteContentChangedAt: scannedAt },
+        data: {
+          siteContentScannedAt: scannedAt,
+          siteContentChangedAt: scannedAt,
+          // Plan açıldı ve değişiklik işleniyor: "işlenmedi" kaydı kalkar.
+          ...BLOK_TEMIZ,
+        },
       })
       .catch((err) => {
         logger.warn('[content-monitor] Boost kuyruğa alındı fakat tarama zamanı yazılamadı', {
@@ -343,4 +478,13 @@ export async function monitorTenantContent(tenantId, {
   }
 }
 
-export default { buildSiteContentState, diffSiteContent, saveTenantContentState, monitorTenantContent };
+export default {
+  BLOK_KODU_PLAN,
+  BLOK_TEMIZ,
+  buildSiteContentState,
+  diffSiteContent,
+  planBloklamaKaydi,
+  tenantIcerikBloku,
+  saveTenantContentState,
+  monitorTenantContent,
+};

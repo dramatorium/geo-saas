@@ -127,6 +127,23 @@ model Tenant {
   siteContentState        Json?        // ham içerik değil: sayfa URL/hash/boyut özeti
   siteContentScannedAt    DateTime?
   siteContentChangedAt    DateTime?
+  // ───── Site değişti ama Boost İŞLENMEDİ (panelin okuduğu tek yer) ─────
+  // `services/boost/contentMonitor.js` plan kapalıyken (FREE/kota) kararı yalnız
+  // `logger.info`a yazıyordu, yani panel "son değişiklik planın kapsamadığı için
+  // işlenmedi" satırını basacak veriyi hiçbir uçtan alamıyordu.
+  // ⚠️ `JobQueueTracker.errorLog` KULLANILMADI: o alan panelde KIRMIZI HATA olarak
+  //    basılıyor ve plan kararı bir arıza değil.
+  // ⚠️⚠️ TEK BİR `Json?` KOLONU BİLEREK SEÇİLMEDİ: Prisma'da `Json?` alana düz JS
+  //    `null` yazmak `DbNull`/`JsonNull` sentineli ister, yoksa
+  //    PrismaClientValidationError (500) verir (bu depoda ölçüldü, bkz.
+  //    `controllers/authController.js` notificationPrefs notu). Bu kayıt her
+  //    işlenmede TEMİZLENİYOR, yani null yazımı sıcak yolda; nullable skaler
+  //    kolonlar o tuzağı tamamen ortadan kaldırıyor ve sahte Prisma ile gerçek
+  //    Prisma aynı davranıyor.
+  siteContentBlockReason  String?   // makine-okur kod: 'PLAN_BLOCKED' (null = bekleyen yok)
+  siteContentBlockDetail  String?   // insan-okur sebep (sunucunun Türkçe cümlesi)
+  siteContentBlockAt      DateTime? // bekleyen değişikliğin İLK tespit zamanı
+  siteContentBlockHash    String?   // hangi içerik sürümü bloklandı (tekrar damgalamayı önler)
   // Teknik SEO taramasının SON DENEME damgası (sonucundan bağımsız; tarama
   // BAŞLARKEN yazılır). Bekleme (`middleware/crawlCooldown.js`) eskiden yalnız
   // TechnicalCrawl satırına bakıyordu: satır tarama BİTİNCE yazıldığı için

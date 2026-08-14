@@ -239,19 +239,50 @@ const TARAMA_SIKLIGI_SIRASI = Object.freeze({ HAFTALIK: 1, 'GÜNLÜK': 2 });
  *    `seo-danismanlik` deploy satmıyor ama müşteri üretilen llms.txt'i elle de
  *    kullanabiliyor, o kapıyı sessizce kapatmıyoruz. Daraltma kararı verilirse
  *    `limitler: { boostRuns: N }` yeter (sayı → Math.min).
+ *
+ * ⚠️⚠️ TİP UYUŞMAZLIĞI ARTIK FIRLATIYOR, SESSİZCE ZORLAMIYOR (08-14 kapanış
+ *    denetimi). Eski kod "taraflardan HERHANGİ BİRİ boolean ise boolean dalı"
+ *    diyordu; bugün hiçbir paket sayı övergüsü tanımlamadığı için `Math.min` dalı
+ *    canlıda hiç koşmuyor, yani kural yalnız yorumla ve katalogla ayakta duruyordu.
+ *    Tek harflik bir katalog hatası (`boostRuns: true`) sayı beklenen yere boolean
+ *    koyar; eski birleşim `Boolean(30) && Boolean(true)` = `true` üretir,
+ *    `services/billing/usageService.js` → `operationQuota` onu `limits.boostRuns || 0`
+ *    ile aynen geçirir ve `used + 1 > true` karşılaştırması AYLIK KOTAYI 1'E
+ *    DÜŞÜRÜR (JS `1 > true` = false, `2 > true` = true). Sessiz ve tam olarak
+ *    ödeme yapan müşteride patlayan cinsten. Artık `TypeError` fırlıyor ve aşağıdaki
+ *    açılış öz-denetimi kataloğu MODÜL YÜKLENİRKEN gezdiği için hata deploy'da
+ *    (ve `npm test`te) çıkar, istekte değil.
+ * ⚠️ Kademede KARŞILIĞI OLMAYAN anahtar fırlatmaz: bayrak `false`, sayı `0` olur
+ *    (satılmamış hak açılmasın kuralının aynısı). Fırlatmak için kademede aynı adlı
+ *    ama BAŞKA TİPTE bir değer olması gerekir; o hâl daima yazım hatasıdır.
  */
-function kisitlayiciBirlesim(taban, overgu) {
+export function kisitlayiciBirlesim(taban, overgu, kaynak = 'paket') {
   const sonuc = { ...taban };
   for (const [anahtar, deger] of Object.entries(overgu || {})) {
     if (deger === undefined) continue;
     const tabanDeger = taban[anahtar];
+    const tabanTipi = typeof tabanDeger;
+    const degerTipi = typeof deger;
 
-    if (typeof deger === 'boolean' || typeof tabanDeger === 'boolean') {
-      sonuc[anahtar] = Boolean(tabanDeger) && Boolean(deger);
+    /* Kademede yok: hak açılamaz. Bayrak kapalı, sayı 0; başka tip yok sayılır. */
+    if (tabanDeger === undefined) {
+      if (degerTipi === 'boolean') sonuc[anahtar] = false;
+      else if (degerTipi === 'number') sonuc[anahtar] = 0;
       continue;
     }
-    if (typeof deger === 'number') {
-      sonuc[anahtar] = typeof tabanDeger === 'number' ? Math.min(tabanDeger, deger) : 0;
+    if (tabanTipi !== degerTipi) {
+      throw new TypeError(
+        `plans: ${kaynak} övergüsünde "${anahtar}" tipi uyuşmuyor `
+        + `(kademe ${tabanTipi}, övergü ${degerTipi}). Sessiz zorlama kotayı bozar.`,
+      );
+    }
+
+    if (degerTipi === 'boolean') {
+      sonuc[anahtar] = tabanDeger && deger; // paket yalnız KAPATIR
+      continue;
+    }
+    if (degerTipi === 'number') {
+      sonuc[anahtar] = Math.min(tabanDeger, deger); // paket yalnız DARALTIR
       continue;
     }
     if (anahtar === 'taramaSikligi') {
@@ -270,6 +301,19 @@ function kisitlayiciBirlesim(taban, overgu) {
   return sonuc;
 }
 
+/* AÇILIŞ ÖZ-DENETİMİ: katalogtaki her paket × her kademe birleşimi modül
+   yüklenirken bir kez koşuyor. Tek amacı, yukarıdaki `TypeError`ı ödeme yapan
+   müşterinin isteğinde değil AÇILIŞTA patlatmak; sonuç kullanılmıyor.
+   ⚠️ Bu döngü patlarsa süreç HİÇ kalkmaz (bilinçli): `npm test` de bu modülü
+      import ettiği için bozuk katalog CI'da kırmızı verir, prod'a gidemez.
+   ⚠️ Maliyet: bugünkü katalogda 3 kademe × 3 paket = 9 sığ nesne birleşimi,
+      süreç ömründe TEK SEFER. */
+for (const [plan, taban] of Object.entries(PLAN_LIMITS)) {
+  for (const pkg of Object.values(BILLING_PACKAGES)) {
+    if (pkg?.limitler) kisitlayiciBirlesim(taban, pkg.limitler, `${pkg.id}@${plan}`);
+  }
+}
+
 /**
  * Paketin etkin limitleri: kademe limitleri + paketin (yalnız kısıtlayan) övergüsü.
  * ⚠️ `packageId` yoksa (eski abonelikler) yalnız kademe limitleri döner.
@@ -277,7 +321,9 @@ function kisitlayiciBirlesim(taban, overgu) {
 export function getPaketLimitleri(plan, packageId) {
   const taban = PLAN_LIMITS[plan] || PLAN_LIMITS.FREE;
   const pkg = packageId ? BILLING_PACKAGES[String(packageId).trim()] : null;
-  return pkg && pkg.limitler ? kisitlayiciBirlesim(taban, pkg.limitler) : { ...taban };
+  return pkg && pkg.limitler
+    ? kisitlayiciBirlesim(taban, pkg.limitler, `${pkg.id}@${plan}`)
+    : { ...taban };
 }
 
 export function getBillingPackage(packageId) {
@@ -310,5 +356,6 @@ export default {
   listBillingPackages,
   getPaketLimitleri,
   getPlanLimits,
+  kisitlayiciBirlesim,
   formatTRY,
 };

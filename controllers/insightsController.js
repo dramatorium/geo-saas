@@ -33,6 +33,9 @@ import {
   listTenantContentDrafts,
 } from '../services/content/contentDrafts.js';
 import { buildFreshnessAlerts } from '../services/content/freshness.js';
+/* "Site değişti ama Boost işlenmedi" kaydını API şekline çeviren TEK eşleyici
+   (kolonlar `Tenant.siteContentBlock*`, sözleşme `prisma/schema.prisma`da). */
+import { tenantIcerikBloku } from '../services/boost/contentMonitor.js';
 import {
   getWordpressConnection,
   connectWordpress,
@@ -686,6 +689,17 @@ export async function getInsights(req, res) {
     contentDrafts,
     // B3 — içerik tazelik çürümesi: yayınlanmış ama bayatlamış sayfalar (yenile uyarısı).
     freshnessAlerts: buildFreshnessAlerts({ contentDrafts }),
+    /* ⚠️ SÖZLEŞME (panel bunu okuyor): site değişti fakat Boost üretimi planın
+       dışında kaldıysa dolu, aksi hâlde `null`.
+         { reason:'PLAN_BLOCKED', detail:<sunucunun Türkçe cümlesi>,
+           detectedAt:<ISO, İLK tespit>, limit:'boostRuns', contentHash:<string> }
+       ⚠️ HATA DEĞİL: kırmızı hata satırı olarak basılmamalı, plan kararı bir arıza
+          değil (aynı sebeple `JobQueueTracker.errorLog`a da yazılmıyor).
+       ⚠️ `detectedAt` aynı değişiklik haftalarca beklese bile TAZELENMEZ; panel
+          "N gün önce" derken bunu kullanabilir.
+       Kaynak: `Tenant.siteContentBlock*` kolonları, yazan
+       `services/boost/contentMonitor.js` → plan-blocked dalı. */
+    contentBlock: tenantIcerikBloku(tenant),
     timeline,
   });
 }
@@ -1150,13 +1164,21 @@ export async function publishTechnicalFix(req, res) {
  *   502 { error:true,  ... }  → tarama/kayıt patladı; details.code =
  *                               'TECHNICAL_CRAWL_FAILED'. Hiçbir satır yazılmadı,
  *                               ekranda "tamamlandı" YAZILMAMALI.
- * ⚠️ Sağlayıcı/istisna mesajı istemciye KOYULMUYOR (prod'da `clientMessage`
- *    5xx'te zaten genel mesaja çeviriyor); gerçek sebep `[tech-crawl]` log
- *    satırında ve Sentry'de duruyor.
+ * ⚠️⚠️ Sağlayıcı/istisna mesajı istemciye KOYULMUYOR ve bunun sebebi "prod filtresi
+ *    nasılsa keser" DEĞİL. Doğrulandı (08-14 kapanış denetimi, kaynak okunarak):
+ *    `middleware/errorHandler.js` → `clientMessage()` ilk satırında
+ *    `if (err?.isOperational && err.message) return err.message;` diyor, yani
+ *    `AppError` mesajı 5xx'te de, prod'da da AYNEN istemciye gider. Buradaki 502
+ *    metninin prod'da görünmesi İSTENEN davranış; ama bu satıra iç ayrıntı (Prisma
+ *    kolon adı, iç servis adresi, sağlayıcı istisnası) koyarsan doğrudan sızar.
+ *    Gerçek sebep `[tech-crawl]` log satırında ve Sentry'de duruyor.
+ * ⚠️ ADMIN tetiklerse bekleme damgası YAZILMIYOR (`damgaYaz:false`): kapı ADMIN'i
+ *    zaten muaf tutuyor, damga da müşterinin penceresini yemesin (gerekçe ve
+ *    sınırı `services/seo/technicalCrawl.js` başlığında).
  */
 export async function runTechnicalCrawl(req, res) {
   const { tenantId } = req.params;
-  const result = await crawlTenantSite(tenantId);
+  const result = await crawlTenantSite(tenantId, { damgaYaz: req.user?.role !== 'ADMIN' });
   if (result.skipped) {
     if (result.reason === 'no_tenant') throw new AppError('Tenant bulunamadı.', 404);
     if (result.reason === 'no_url') {

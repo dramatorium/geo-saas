@@ -156,6 +156,11 @@ Off-site başarısızsa yerel yedek yine geçerli sayılır; uyarı log'lanır v
 `HEALTHCHECK_FAIL_URL` varsa ping atılır.
 
 ## Notlar
+- **Yerelde gerçek DB'ye bağlanacaksan** şema değişikliğinden sonra
+  `npm run prisma:generate` ZORUNLU: Prisma Client üretiliyor, repoda durmuyor ve
+  bayat client yeni kolonda `Unknown field` ile patlar (`npm test` sahte Prisma ile
+  koştuğu için bunu yakalamaz). Ayrıntı ve ölçüm: `MIGRATIONS.md` → "Günlük akış".
+  Prod bu tuzağa kapalı: image açılışta `npx prisma generate` + `migrate deploy`.
 - **Veri** Docker volume'lerinde (`pgdata`, `redisdata`) — `down` veri silmez.
 - **Iyzico/SMTP** boşken kapalı (zarif degrade); gerçek değer gelince `.env`'e
   ekle + `docker compose up -d`.

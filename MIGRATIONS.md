@@ -36,6 +36,31 @@ tekrarlanabilir uygular.
 3. Migration dosyalarını **commit et** (`prisma/migrations/...`).
 4. Deploy et (`./deploy.sh`). Prod, container açılışında `migrate deploy` ile bekleyenleri uygular.
 
+> ### ⚠️ Şema değişikliğini çektiysen: `npx prisma generate` (yerelde ZORUNLU)
+> Prisma Client **repoda değil, üretiliyor** (`node_modules/.prisma`). Yeni bir kolon
+> eklenmiş bir dalı çekip client'ı yeniden üretmezsen, o kolona dokunan her sorgu
+> gerçek DB'de patlar; tipik hata `Unknown field/argument`. Bugün bu sınıfa giren
+> alanlar: `Tenant.technicalCrawlAttemptAt` (`middleware/crawlCooldown.js`
+> `select`i) ve `Tenant.siteContentBlock` (`services/boost/contentMonitor.js`).
+>
+> ```bash
+> npm run prisma:generate   # = npx prisma generate
+> npm run migrate:deploy    # bekleyen migration'ları yerel DB'ye uygula
+> ```
+>
+> ⚠️ `npm test` bu tuzağı YAKALAMAZ: testler sahte Prisma ile koşuyor
+> (`test/helpers/fakePrisma.js`), yani client bayat/üretilmemiş bir ağaçta bile
+> yeşil kalır. ÖLÇÜM (08-14 kapanış denetimi): üretilmiş client 11 Ağustos tarihli
+> ve `grep -c technicalCrawlAttemptAt node_modules/.prisma/client/schema.prisma`
+> **0** veriyor, `siteContentBlock` de yok. Yani iki kolon da gerçek client ile bir
+> kez bile koşmadı. **Prod yolu kapalı** (`Dockerfile:19` `npx prisma generate`,
+> `docker-compose.yml:29` `migrate deploy`); açık kalan tek yol yerel geliştirici.
+>
+> Şemanın kendisi ayrıca doğrulanabilir (DB'ye bağlanmaz, hiçbir şey yazmaz):
+> ```bash
+> DATABASE_URL="postgresql://x:x@localhost:5432/x" npx prisma validate
+> ```
+
 ---
 
 ## PROD AKTİVASYON RUNBOOK (✅ TAMAMLANDI — tarihsel referans)
