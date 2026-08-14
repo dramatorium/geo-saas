@@ -10,6 +10,7 @@
 import crypto from 'node:crypto';
 import prisma from '../db/prisma.js';
 import { extractSiteContent } from './semanticExtractor.js';
+import { boostPlanKapisi } from './boostQuota.js';
 import logger from '../logger.js';
 
 const STATE_VERSION = 2;
@@ -177,10 +178,19 @@ export async function saveTenantContentState(tenantId, content, {
 /**
  * @returns {Promise<{status:string,changed:boolean,hash?:string,diff?:object,error?:string}>}
  */
+/**
+ * ⚠️ `planKapisiFn`: değişiklik bulunduğunda Boost'un plan tarafından kabul
+ *    edileceğini ÖNCEDEN sorar. Rezervasyon YAPMAZ; asıl kapı üretenin içinde
+ *    (`assetGenerationProcessor` → `boostUretimKapisi`). Buradaki kontrolün tek
+ *    işi, nasılsa reddedilecek bir Boost için `refreshSignals`ın harcadığı LLM
+ *    parasını (ölçüm: `refreshTenantFaqs` = 1 `generate` çağrısı) baştan
+ *    yakmamak ve gereksiz kuyruk işi + izleyici satırı açmamak.
+ */
 export async function monitorTenantContent(tenantId, {
   extractFn = extractSiteContent,
   refreshSignals,
   enqueueBoost,
+  planKapisiFn = boostPlanKapisi,
   now = () => new Date(),
 } = {}) {
   try {
@@ -244,6 +254,41 @@ export async function monitorTenantContent(tenantId, {
     if (typeof enqueueBoost !== 'function') {
       throw new Error('content monitor: değişiklik için enqueueBoost gerekli.');
     }
+
+    /* Plan Boost üretimini kapsamıyorsa: sinyal tazeleme (LLM) ve kuyruk işi YOK.
+       ⚠️ Hash İLERLETİLMİYOR (mevcut davranışla aynı): müşteri yükseltirse aynı
+          değişiklik bir sonraki nöbette Boost'u tetiklesin. Bedeli, plan kapalı
+          kaldığı sürece haftada bir kez tekrarlanan sayfa taraması; o tarama
+          zaten LLM'siz ve değişikliği tespit etmenin tek yolu. */
+    const planKapisi = await planKapisiFn(tenantId);
+    if (!planKapisi.izinli) {
+      logger.info('[content-monitor] website değişti fakat plan Boost üretimini kapsamıyor', {
+        tenantId, sebep: planKapisi.sebep,
+      });
+      // Tarama gerçekten yapıldı; "en son kontrol" zamanı ilerlesin (hash ilerlemez).
+      await prisma.tenant
+        .update({
+          where: { id: tenant.id },
+          data: { siteContentScannedAt: scannedAt, siteContentChangedAt: scannedAt },
+        })
+        .catch((err) => {
+          logger.warn('[content-monitor] plan kapalı, tarama zamanı yazılamadı', {
+            tenantId, error: err.message,
+          });
+        });
+      return {
+        // ⚠️ `changed` bu sözleşmede "Boost kuyruğa alındı mı" demek (çağıran onu
+        //    `suppressReboost` için okuyor), "site değişti mi" değil. Sitenin
+        //    değiştiği ayrı alanda duruyor ki rapor/panel yanlış okumasın.
+        status: 'plan-blocked',
+        changed: false,
+        contentChanged: true,
+        hash: state.aggregateHash,
+        diff,
+        skipped: planKapisi.sebep,
+      };
+    }
+
     let signalRefresh = null;
     if (typeof refreshSignals === 'function') {
       try {

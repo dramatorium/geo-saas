@@ -178,6 +178,45 @@ test('başarılı tarama 201 gövdesini + damgayı birlikte üretiyor', async ()
   assert.ok(damga, 'başarı yolunda da damga var (bekleme tek kaynaktan okunuyor)');
 });
 
+/* ───────── EŞZAMANLI İSTEK YARIŞI (08-14 üçüncü tur) ─────────
+   ⚠️ Bulgu: kapı "oku → karar ver" idi; damga yazılmadan okuyan iki istek de
+      geçiyordu (ikinci tur bunu DARALTTI, kapatmadı). Aşağıdaki iki test ESKİ
+      KODDA DÜŞER: eskiden 2 istek de geçiyordu. Kapı artık damgayı koşullu
+      `updateMany` ile TALEP EDİYOR ve yalnız `count === 1` geçiyor. */
+
+test('aynı anda gelen iki istekten YALNIZ BİRİ tarayabilir (atomik talep)', async () => {
+  const kapi = requireCrawlCooldown();
+  const istek = () => {
+    const req = mockReq({ user: { role: 'CLIENT', workspaceId: 'ws-crawl' }, params: { tenantId: TENANT } });
+    return runMiddleware(kapi, req, mockRes());
+  };
+  const [a, b] = await Promise.all([istek(), istek()]);
+  const gecen = [a, b].filter((err) => err === undefined).length;
+  const reddedilen = [a, b].filter((err) => err?.statusCode === 429).length;
+
+  assert.equal(gecen, 1, 'ESKİ KODDA İKİSİ DE GEÇİYORDU (2× tarama, 2× ≤12 sayfa isteği)');
+  assert.equal(reddedilen, 1);
+  const damga = (await prisma.tenant.findUnique({ where: { id: TENANT } })).technicalCrawlAttemptAt;
+  assert.ok(damga, 'geçen istek damgayı taramadan ÖNCE almalı');
+});
+
+test('talep alan istek damgayı yazar; ikinci istek bekleme dolunca yeniden alabilir', async () => {
+  const kapi = requireCrawlCooldown({ minutes: CRAWL_COOLDOWN_MINUTES });
+  const req1 = mockReq({ user: { role: 'CLIENT', workspaceId: 'ws-crawl' }, params: { tenantId: TENANT } });
+  assert.equal(await runMiddleware(kapi, req1, mockRes()), undefined);
+
+  const req2 = mockReq({ user: { role: 'CLIENT', workspaceId: 'ws-crawl' }, params: { tenantId: TENANT } });
+  assert.equal((await runMiddleware(kapi, req2, mockRes()))?.statusCode, 429);
+
+  // Damgayı geriye al: bekleme dolmuş sayılır.
+  await prisma.tenant.update({
+    where: { id: TENANT },
+    data: { technicalCrawlAttemptAt: new Date(Date.now() - (CRAWL_COOLDOWN_MINUTES + 1) * 60 * 1000) },
+  });
+  const req3 = mockReq({ user: { role: 'CLIENT', workspaceId: 'ws-crawl' }, params: { tenantId: TENANT } });
+  assert.equal(await runMiddleware(kapi, req3, mockRes()), undefined);
+});
+
 test('uç sözleşmesi: skipped artık 200 değil (kaynak nöbetçisi)', () => {
   const source = readFileSync(path.join(ROOT, 'controllers', 'insightsController.js'), 'utf8');
   const start = source.indexOf('export async function runTechnicalCrawl');

@@ -24,6 +24,13 @@ export const USAGE_OPERATIONS = Object.freeze({
   // ⚠️ Birim ÜRETİM ÇAĞRISI, taslak değil: bir çağrı `TASLAK_URETIM_BASINA_TAVAN`
   //    kadar taslak yaratır ve para da çağrı başına yanar (1 site çıkarımı + 1 LLM).
   CONTENT_DRAFT: 'CONTENT_DRAFT',
+  /* Boost/varlık ÜRETİM KOŞUSU (asset-generation-queue işi). Ölçülen maliyet:
+     koşu başına 1 LLM çağrısı (llms.txt) + 9 sayfa çekimi, varyasyonlu re-boost'ta
+     2 LLM. AYRI KOVA olmasının nedeni taslakla aynı: müşteri "içerik taslağı"
+     hakkını haftalık otomatik Boost'a yedirmesin, faturalandırma ekranında iki
+     harcama ayrı okunsun. Tarama kovalarıyla da karışmaz; Boost bir ÖLÇÜM değil,
+     ÜRETİM. Kotasız kaynak: ONBOARDING (site slotuyla ölçülüyor). */
+  BOOST_RUN: 'BOOST_RUN',
 });
 
 const MANUAL_OPERATIONS = [USAGE_OPERATIONS.MANUAL_SCAN, USAGE_OPERATIONS.COMPARISON];
@@ -90,6 +97,9 @@ function operationQuota(limits, operation) {
   }
   // FREE'de 0 → plan kapısı zaten 403 verir, buraya düşerse 402 ile kapanır.
   if (operation === USAGE_OPERATIONS.CONTENT_DRAFT) return limits.contentDrafts || 0;
+  /* Kademede tanımlı DEĞİLSE 0: yeni bir hakkı yalnız `PLAN_LIMITS`e yazarak
+     açabilirsin (config/plans.js'teki tek yönlü birleşim kuralının ikizi). */
+  if (operation === USAGE_OPERATIONS.BOOST_RUN) return limits.boostRuns || 0;
   return 0;
 }
 
@@ -272,7 +282,10 @@ export async function getWorkspaceUsage(workspaceId) {
   const limits = access.limits;
   const manualPeriodKey = periodKeyFromLimits(limits, USAGE_OPERATIONS.MANUAL_SCAN);
   const draftPeriodKey = periodKeyFromLimits(limits, USAGE_OPERATIONS.CONTENT_DRAFT);
-  const [sitesUsed, sitesReserved, manualUsed, manualReserved, draftUsed, draftReserved] = await Promise.all([
+  const boostPeriodKey = periodKeyFromLimits(limits, USAGE_OPERATIONS.BOOST_RUN);
+  const [
+    sitesUsed, sitesReserved, manualUsed, manualReserved, draftUsed, draftReserved, boostUsed, boostReserved,
+  ] = await Promise.all([
     prisma.tenant.count({ where: { workspaceId, isActive: true } }),
     prisma.usageReservation.count({
       where: { workspaceId, operation: USAGE_OPERATIONS.ONBOARDING, periodKey: 'sites', status: 'RESERVED' },
@@ -289,8 +302,15 @@ export async function getWorkspaceUsage(workspaceId) {
     prisma.usageReservation.count({
       where: { workspaceId, operation: USAGE_OPERATIONS.CONTENT_DRAFT, periodKey: draftPeriodKey, status: 'RESERVED' },
     }),
+    prisma.usageEvent.count({
+      where: { workspaceId, operation: USAGE_OPERATIONS.BOOST_RUN, periodKey: boostPeriodKey },
+    }),
+    prisma.usageReservation.count({
+      where: { workspaceId, operation: USAGE_OPERATIONS.BOOST_RUN, periodKey: boostPeriodKey, status: 'RESERVED' },
+    }),
   ]);
   const draftLimit = limits.contentDrafts || 0;
+  const boostLimit = limits.boostRuns || 0;
   return {
     plan: access.plan,
     packageId: access.packageId,
@@ -325,6 +345,20 @@ export async function getWorkspaceUsage(workspaceId) {
       period: 'MONTHLY',
       unitLabel: 'üretim',
       draftsPerRun: TASLAK_URETIM_BASINA_TAVAN,
+    },
+    /* Boost/varlık üretim koşusu (JSON-LD + llms.txt + meta yeniden üretimi).
+       ⚠️ Birim KOŞU: bir koşu üç varlığı birlikte yazar, para koşu başına yanar.
+          Panel "3 varlık" diye çarpmasın; etiket yine yanıttan gelsin.
+       ⚠️ Kurulumda (ONBOARDING) üretilen ilk varlık seti bu sayaca GİRMEZ, site
+          slotuyla ölçülüyor; yani yeni kullanıcı "1/0 kullandım" görmez. */
+    boostRuns: {
+      used: boostUsed,
+      reserved: boostReserved,
+      limit: boostLimit,
+      remaining: Math.max(0, boostLimit - boostUsed - boostReserved),
+      periodKey: boostPeriodKey,
+      period: 'MONTHLY',
+      unitLabel: 'üretim koşusu',
     },
   };
 }

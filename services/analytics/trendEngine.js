@@ -11,6 +11,7 @@ import prisma from '../db/prisma.js';
 import { enqueueAssetGeneration } from '../queue/index.js';
 import { boostReadyTargetPages, decideStrategy } from './aiStrategist.js';
 import { evaluateBoostPolicy, expansionCandidates } from '../boost/boostPolicy.js';
+import { boostPlanKapisi } from '../boost/boostQuota.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
 
@@ -64,8 +65,24 @@ export async function strategicReboost(tenantId, reason, extra = {}, {
   prismaClient = prisma,
   strategist = decideStrategy,
   enqueueBoost = enqueueAssetGeneration,
+  planKapisiFn = boostPlanKapisi,
   now = () => new Date(),
 } = {}) {
+  /* ⚠️ PLAN ÖN KONTROLÜ, STRATEJİSTTEN ÖNCE (08-14 üçüncü tur). `decideStrategy`
+     bir LLM çağrısı (ölçüldü: 1 `generate`) ve arkasından açılan asset işi 1-2
+     çağrı daha harcıyor. Plan Boost üretimini kapsamıyorsa bu paranın tamamı
+     boşa yanıyordu: nöbet TÜM aktif tenant'ları dolaşıyor ve FREE hesap da bu
+     yoldan geçiyordu. REZERVASYON BURADA YOK; kotanın tek sahibi üreten
+     (`assetGenerationProcessor` → `boostUretimKapisi`), yoksa çift rezervasyon
+     ve çift bırakma çıkar. */
+  const planKapisi = await planKapisiFn(tenantId);
+  if (!planKapisi.izinli) {
+    logger.info('[trend] re-boost atlandı (plan Boost üretimini kapsamıyor)', {
+      tenantId, sebep: planKapisi.sebep,
+    });
+    return { skipped: true, reason: 'plan', sebep: planKapisi.sebep, cooldownUntil: null, suggestRollback: null };
+  }
+
   let strategy = null;
   try {
     strategy = await strategist(tenantId);

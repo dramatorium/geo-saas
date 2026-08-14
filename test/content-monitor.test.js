@@ -30,6 +30,13 @@ const initialContent = content([
 
 beforeEach(() => {
   prisma.__reset();
+  /* ⚠️ Workspace satırı 08-14 üçüncü turda ZORUNLU oldu: içerik değişikliği artık
+     Boost'u kuyruğa almadan önce plana bakıyor (`boostPlanKapisi`) ve workspace
+     kaydı bulunamayan tenant en kısıtlı davranışı alıyor (`getTenantPlanAccess`
+     ile aynı yön: sessizce PRO davranmak satılmamış özelliği açardı). PRO
+     seçildi çünkü bu dosyanın konusu hash/diff mantığı, plan değil; plan kapısının
+     kendisi `test/boost-uretim-kotasi.test.js`te ölçülüyor. */
+  prisma.__seed('workspace', [{ id: 'ws-content', name: 'Content Monitor WS', plan: 'PRO' }]);
   prisma.__seed('tenant', [{
     id: TENANT_ID,
     name: 'Content Monitor',

@@ -29,6 +29,31 @@
    import (döngü) kurmamak için tek ev bu katalog. */
 export const TASLAK_URETIM_BASINA_TAVAN = 3;
 
+/* ⚠️ `boostRuns` (08-14 üçüncü tur): Boost/varlık ÜRETİMİ de gerçek LLM parası
+   harcıyor ve taslak üretiminde kapatılan sınıf burada AÇIK kalmıştı.
+   ÖLÇÜM (enstrümante koşum, sahte sağlayıcı + sahte site; tahmin değil):
+     - asset-gen işi (variation YOK) : 1 LLM `generate` (llms.txt) + 9 HTTP çekim
+       (robots.txt + 2 sitemap adayı + 6 sayfa; `MAX_SITEMAP_PAGES=6`).
+     - asset-gen işi (variation VAR) : 2 LLM çağrısı (varyant anahtar kelime +
+       llms.txt) + aynı 9 çekim.
+     - haftalık nöbette içerik değiştiyse ek 1 LLM (`refreshTenantFaqs`) + 9 çekim
+       (`monitorTenantContent` kendi taramasını yapıyor, asset işi bir daha tarıyor).
+     - trend yolu re-boost açarsa ek 1 LLM (`aiStrategist.decideStrategy`).
+   Yani tek bir haftalık tur, tenant başına 2-3 LLM çağrısı + ~19 sayfa çekimi
+   demek ve bu, ömür boyu 1 tarama hakkı olan FREE hesapta da HER HAFTA dönüyordu.
+   ⚠️ BİRİM "ÜRETİM KOŞUSU" (asset-gen işi), varlık sayısı değil: para koşu
+      başına yanıyor (bir koşu JSON_LD + LLMS_TXT + META_TAGS'i birlikte yazar).
+   ⚠️ FREE 0 = ücretli özellik. FREE'de `scheduledScans:false` ve `injector:false`
+      zaten var, yani FREE hesabın haftalık yeniden üretilen varlığı dağıtması
+      mümkün değil; üretmek saf maliyetti. Kurulumda üretilen İLK varlık seti
+      etkilenmez: `source:'ONBOARDING'` bu kotadan MUAF, çünkü o koşu site
+      slotuyla (ONBOARDING kovası) zaten ölçülüyor ve yeni kullanıcı ilk günden
+      JSON-LD + llms.txt'siz kalmamalı (bkz. services/boost/boostQuota.js).
+   ⚠️ PRO 30 / AGENCY 300 tavanları ölçülen tüketimin üstünde: nöbet tenant
+      başına haftada en fazla 1 koşu açıyor (içerik değiştiyse trend re-boost'u
+      `suppressReboost` ile susuyor), yani PRO 3 site × ~4,3 hafta ≈ 13,
+      AGENCY 25 site × ~4,3 ≈ 108. Tavan normal kullanımı kesmez, kaçak döngüyü
+      (retry fırtınası, elle kuyruğa basma) keser. */
 export const PLAN_LIMITS = Object.freeze({
   FREE: Object.freeze({
     sites: 1,
@@ -38,6 +63,7 @@ export const PLAN_LIMITS = Object.freeze({
     competitorsPerSite: 0,
     injector: false,
     contentDrafts: 0,
+    boostRuns: 0,
     taramaSikligi: 'HAFTALIK',
   }),
   PRO: Object.freeze({
@@ -48,6 +74,7 @@ export const PLAN_LIMITS = Object.freeze({
     competitorsPerSite: 5,
     injector: true,
     contentDrafts: 30,
+    boostRuns: 30,
     taramaSikligi: 'HAFTALIK',
   }),
   AGENCY: Object.freeze({
@@ -58,6 +85,7 @@ export const PLAN_LIMITS = Object.freeze({
     competitorsPerSite: 10,
     injector: true,
     contentDrafts: 300,
+    boostRuns: 300,
     taramaSikligi: 'HAFTALIK',
   }),
 });
@@ -206,6 +234,11 @@ const TARAMA_SIKLIGI_SIRASI = Object.freeze({ HAFTALIK: 1, 'GÜNLÜK': 2 });
  * ⚠️ HAK KAPATMIYOR: üç paketin de kademesi PRO ve övergüleri PRO tabanında
  *    aynen çıkıyor (seo → injector false, yapay-zeka → true, kurumsal → GÜNLÜK).
  *    Değişen tek şey FREE/eksik kademe altındaki davranış.
+ * ⚠️ `boostRuns` BİLEREK hiçbir paket övergüsünde yok. Övergü yalnız kısıtladığı
+ *    için oraya yazmak "bugün verdiğimiz hakkı daraltmak" demek olurdu;
+ *    `seo-danismanlik` deploy satmıyor ama müşteri üretilen llms.txt'i elle de
+ *    kullanabiliyor, o kapıyı sessizce kapatmıyoruz. Daraltma kararı verilirse
+ *    `limitler: { boostRuns: N }` yeter (sayı → Math.min).
  */
 function kisitlayiciBirlesim(taban, overgu) {
   const sonuc = { ...taban };

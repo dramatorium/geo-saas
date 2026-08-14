@@ -120,6 +120,12 @@ export async function runWeeklyHeartbeat() {
       await syncTenantGscIndex(tenant.id);
       // Sitemap destekli içerik hash'i değiştiyse asset Boost kuyruğa alınır.
       // İlk tarama yalnız baz çizgi oluşturur; değişiklik yoksa LLM/Boost çağrısı yoktur.
+      // ⚠️⚠️ BOOST'UN PLAN + KOTA KAPISI BURADA DEĞİL (08-14 üçüncü tur): sert kapı
+      //    üreten fonksiyonun içinde (`assetGenerationProcessor` → `boostUretimKapisi`),
+      //    böylece yeni bir çağıran atlayamıyor. `monitorTenantContent` ve
+      //    `strategicReboost` yalnız REZERVASYONSUZ ön kontrol yapıyor (nasılsa
+      //    reddedilecek Boost için SSS/stratejist LLM parası yanmasın). Bu döngüye
+      //    ÜÇÜNCÜ bir kapı EKLEME: rezervasyonun tek sahibi üretendir.
       const contentChange = await monitorTenantContent(tenant.id, {
         refreshSignals: refreshChangedSiteSignals,
         enqueueBoost: enqueueAssetGeneration,

@@ -46,6 +46,7 @@ test('plan limits match the subscription-only product model', () => {
     competitorsPerSite: 0,
     injector: false,
     contentDrafts: 0,
+    boostRuns: 0,
     taramaSikligi: 'HAFTALIK',
   });
   assert.equal(getPlanLimits('PRO').sites, 3);
@@ -58,6 +59,25 @@ test('plan limits match the subscription-only product model', () => {
   assert.equal(getPlanLimits('AGENCY').contentDrafts, 300);
   // Kademe HER ZAMAN haftalık; günlük yalnız pakette satılıyor.
   assert.equal(getPlanLimits('PRO').taramaSikligi, 'HAFTALIK');
+  /* Boost/varlık üretimi de LLM parası (ölçüm: koşu başına 1-2 `generate` + 9
+     sayfa çekimi) → FREE'de kapalı, ücretlide aylık kotalı. Kurulumdaki ilk
+     üretim bu kotadan muaf (site slotuyla ölçülüyor, bkz. boostQuota.js). */
+  assert.equal(getPlanLimits('FREE').boostRuns, 0);
+  assert.equal(getPlanLimits('PRO').boostRuns, 30);
+  assert.equal(getPlanLimits('AGENCY').boostRuns, 300);
+});
+
+/* ⚠️ "Kademede tanımlı olmayan yeni bir bayrak KAPALI sayılır" kuralının ikinci
+   yarısı: bir hakkı SATMADAN önce `PLAN_LIMITS`e yazmak zorunlu. Bu test, yeni
+   bir limit eklenirken üç kademenin birden güncellenmesini şart koşuyor; biri
+   unutulursa (undefined) burada kırılır, canlıda "sessizce sınırsız" olmaz. */
+test('her kota anahtarı ÜÇ kademede de tanımlı (yarım eklenen limit sınırsız olmasın)', () => {
+  const anahtarlar = ['sites', 'manualScans', 'competitorsPerSite', 'contentDrafts', 'boostRuns'];
+  for (const kademe of ['FREE', 'PRO', 'AGENCY']) {
+    for (const anahtar of anahtarlar) {
+      assert.equal(typeof getPlanLimits(kademe)[anahtar], 'number', `${kademe}.${anahtar} sayı olmalı`);
+    }
+  }
 });
 
 /* ⚠️ Paket övergüsü = satılan ile verilen arasındaki tek bağ. Landing matrisinde
@@ -89,6 +109,23 @@ test('paket övergüsü kademeyi GENİŞLETEMEZ (yalnız kısıtlar)', () => {
   // Üst kademede satılan hak aynen duruyor (kimsenin hakkı kapanmadı).
   assert.equal(getPaketLimitleri('AGENCY', 'kurumsal-danismanlik').taramaSikligi, 'GÜNLÜK');
   assert.equal(getPaketLimitleri('AGENCY', 'kurumsal-danismanlik').manualScans, 300);
+});
+
+/* `boostRuns` bilerek hiçbir paket övergüsünde yok: övergü yalnız kısıtladığı için
+   oraya yazmak bugün verilen hakkı daraltmak olurdu. Bu test iki şeyi kilitliyor:
+   (1) kademe değeri paketten geçerken bozulmuyor, (2) biri sessizce
+   `limitler: { boostRuns: ... }` eklerse (sayı → Math.min) burada görünür olur.
+   ⚠️ Sayı tipinin `Math.min` davranışı ayrı test edilmiyor; `kisitlayiciBirlesim`
+      dışa açık değil ve aynı dal `manualScans` ile zaten kapsanıyor. */
+test('boostRuns paket övergüsünden etkilenmiyor (kademe ne diyorsa o)', () => {
+  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').boostRuns, 30);
+  assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').boostRuns, 30);
+  assert.equal(getPaketLimitleri('AGENCY', 'yapay-zeka-danismanlik').boostRuns, 300);
+  // FREE'ye indirilmiş ama ACTIVE paket satırı duran workspace: hak geri açılmaz.
+  assert.equal(getPaketLimitleri('FREE', 'kurumsal-danismanlik').boostRuns, 0);
+  for (const paket of Object.values(BILLING_PACKAGES)) {
+    assert.equal(paket.limitler.boostRuns, undefined, `${paket.id} boostRuns övergüsü eklemiş`);
+  }
 });
 
 test('formatTRY produces a 2-decimal string', () => {
