@@ -145,8 +145,22 @@ export default function Cerezler() {
 
       <Madde baslik="4. Kullanılan çerezler">
         {/* ⚠️ `scroll-x`: tablo dar ekranda kendi içinde kayar, sayfada yatay
-            taşma OLMAMALI. Fiyat karşılaştırma tablosuyla aynı desen. */}
-        <div className="scroll-x -mx-1 mt-2">
+            taşma OLMAMALI. Fiyat karşılaştırma tablosuyla aynı desen.
+            ⚠️ 08-14 DENETİMİ: 390px'te tablo (min-w 42rem = 672px) kabın
+               dışına taşıyor ama BELGE kaymıyor, yani sarmalayıcı gerçekten
+               kendi içinde kaydırılabiliyor. Eksik olan tek şey KLAVYE
+               erişimiydi: Chrome kaydırılabilir bir div'i kendiliğinden
+               odaklanabilir yapmıyor, yani fare/dokunmatik olmayan kullanıcı
+               tablonun sağını göremiyordu. `tabIndex` + `role=region` +
+               isim bunu kapatıyor (WCAG 2.1.1).
+            ⚠️ `role="region"` isimSİZ kullanılmaz; `aria-label` ile birlikte
+               durmak zorunda. */}
+        <div
+          className="scroll-x -mx-1 mt-2"
+          tabIndex={0}
+          role="region"
+          aria-label="Kullanılan çerezler tablosu (yatay kaydırılabilir)"
+        >
           <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
             <thead>
               <tr className="border-line border-b">

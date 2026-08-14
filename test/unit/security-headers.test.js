@@ -1,6 +1,23 @@
 /**
- * Güvenlik başlıkları (helmet) — clickjacking/nosniff/HSTS aktif + CSP güvenli alt-küme.
+ * Güvenlik başlıkları (helmet): clickjacking/nosniff aktif + EXPRESS'İN SIKI CSP'si.
  * Server'ı boot etmeden middleware'i mock res ile çağırıp başlıkları doğrular.
+ *
+ * ⚠️⚠️ İKİ AYRI CSP VAR, KARIŞTIRMA (bu dosya YALNIZ birincisini ölçer):
+ *    1) EXPRESS (middleware/securityHeaders.js) = SIKI politika. Panel, /login,
+ *       /odeme, /api/*, /r/* bu başlığı alır. İçinde `script-src 'self'` +
+ *       İSTEK BAŞINA NONCE + iyzico ve Google Ads origin'leri, ayrıca
+ *       `style-src 'self' 'unsafe-inline'` ve `font-src` var.
+ *    2) LANDING (landing/next.config.ts `headers()`) = DÖRT YÖNERGELİK ALT-KÜME:
+ *       `base-uri 'self'; object-src 'none'; frame-ancestors 'self';
+ *       form-action 'self'`. script-src/style-src BİLEREK YOK (Next kendi
+ *       inline bootstrap'ını basıyor; nonce'suz script-src sayfayı kırardı).
+ *    "Güvenli alt-küme" tanımı LANDING'e aittir; Express'inki için kullanma.
+ *    Bir sonraki okuyucu "Express'te script-src yok" sanırsa yanlış karar verir.
+ *
+ * ⚠️ HSTS BURADA ARTIK BEKLENMİYOR (08-14): TLS'i Caddy sonlandırıyor ve HSTS'i
+ *    o yazıyor. İkisi birden yazınca canlıda ÇAKIŞAN çift başlık ölçüldü
+ *    (Caddy `max-age=31536000`, helmet `...; includeSubDomains`); Caddyfile
+ *    `includeSubDomains`i bilerek koymuyor. Gerekçe securityHeaders.js başında.
  */
 
 import { test } from 'node:test';
@@ -18,7 +35,7 @@ function mockRes() {
   };
 }
 
-test('securityHeaders: clickjacking + nosniff + HSTS + referrer; CSP alt-küme; next çağrılır', () => {
+test('securityHeaders: clickjacking + nosniff + referrer; HSTS YOK (tek kaynak Caddy); Express CSP\'si SIKI', () => {
   const res = mockRes();
   let nexted = false;
   securityHeaders({ method: 'GET', headers: {}, secure: true }, res, () => { nexted = true; });
@@ -26,10 +43,16 @@ test('securityHeaders: clickjacking + nosniff + HSTS + referrer; CSP alt-küme; 
   assert.equal(nexted, true);
   assert.equal(res.getHeader('x-frame-options'), 'SAMEORIGIN');     // clickjacking
   assert.equal(res.getHeader('x-content-type-options'), 'nosniff'); // MIME sniffing
-  assert.ok(res.getHeader('strict-transport-security'), 'HSTS set olmalı');
+  /* ⚠️⚠️ HSTS'i helmet YAZMAMALI. Canlıda iki başlık birden ölçüldü ve
+     değerleri çelişiyordu; RFC 6797 gereği tarayıcı yalnız İLKİNİ işler, yani
+     hangi politikanın geçerli olduğu proxy sırasına kalıyordu. Tek kaynak:
+     Caddyfile. Bu satırı "eksik" sanıp geri çevirme. */
+  assert.equal(res.getHeader('strict-transport-security'), undefined, 'HSTS Express tarafından yazılmamalı (Caddy yazıyor)');
   assert.match(String(res.getHeader('referrer-policy') || ''), /no-referrer/);
-  // CSP — SIKILAŞTIRILMIŞ: Tailwind statik derlemeye + inline script'ler harici dosyalara
-  // taşındı → katı script-src 'self' (inline/eval/dış-origin bloklu) mümkün.
+  /* CSP (EXPRESS TARAFI, SIKILAŞTIRILMIŞ): Tailwind statik derlemeye + inline
+     script'ler harici dosyalara taşındı → katı `script-src 'self'` (inline/eval/
+     dış-origin bloklu) mümkün oldu. Landing'in dört yönergelik alt-kümesiyle
+     karıştırma; ayrımı dosya başında yazdım. */
   const csp = String(res.getHeader('content-security-policy') || '');
   assert.ok(csp, 'CSP başlığı set olmalı');
   assert.match(csp, /base-uri 'self'/);
@@ -39,7 +62,7 @@ test('securityHeaders: clickjacking + nosniff + HSTS + referrer; CSP alt-küme; 
   assert.match(csp, /script-src 'self'/, 'script-src self ile kısıtlı (inline/eval/dış-origin bloklu)');
   /* ⚠️ İYZİCO İSTİSNASI KİLİTLİ: gömülü abonelik formu satır-içi `iyziInit`
      bloğuyla başlıyor ve bundle'ı dış origin'den indiriyor. Bunlar CSP'de
-     karşılanmazsa checkout SESSİZCE açılmaz (08-10'da canlıda ölçüldü) —
+     karşılanmazsa checkout SESSİZCE açılmaz (08-10'da canlıda ölçüldü);
      ama karşılığı `unsafe-inline` DEĞİL, nonce olmalı. */
   assert.match(csp, /script-src[^;]*'nonce-/, 'script-src nonce taşımalı (iyzico satır-içi init)');
   assert.match(csp, /script-src[^;]*https:\/\/static\.iyzipay\.com/, 'canlı iyzico bundle origin\'i izinli olmalı');

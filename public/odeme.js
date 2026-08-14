@@ -13,8 +13,15 @@
  *    `checkoutFormContent` sayfalar arası taşınmıyor (uzun HTML'i
  *    sessionStorage'a koymak hem kırılgan hem gereksiz).
  *
- * ⚠️ Anahtar TEK KULLANIMLIK okunuyor: kullanıcı ödemeden vazgeçip panele
- *    dönerse her yenilemede ödeme sayfasına düşmesin.
+ * ⚠️⚠️ ANAHTARIN ÖMRÜ (08-14, iki kez düzeltildi): eskiden okur okumaz
+ *    siliniyordu ve "Tekrar dene" ile kip yedeği çalışmıyordu. Sonra 45 dakika
+ *    yaşar hâle geldi ama bu sefer HER ziyarette yeni bir checkout isteği
+ *    atılıyordu: ödemesi geçmiş kullanıcı geri tuşuna basınca sunucu 409
+ *    "mevcut abonelik var" diyor, ekran da "Kartından para çekilmedi." yazıyordu.
+ *    Bugünkü kural: anahtar 45 dakika yaşıyor AMA checkout oturumu açılınca
+ *    `kullanildi` damgası alıyor. Damgalı anahtarla yeniden istek YALNIZ iki
+ *    yolda atılıyor: adres `?tekrar=1` ile açıldıysa (hata kutusundaki düğme)
+ *    ya da kip yedeği sayfayı kendi yenilediyse (tek kullanımlık bayrak).
  */
 
 const ANAHTAR = 'okami:odeme-istegi';
@@ -30,6 +37,11 @@ const ANAHTAR = 'okami:odeme-istegi';
       sonra SIFIRLANAMIYOR, yani aynı sayfada ikinci bir kip denenemiyor.
       Kip `sessionStorage`da taşınıyor ve yeniden yüklemede okunuyor. */
 const KIP_ANAHTARI = 'okami:odeme-kip';
+/* ⚠️ TEK KULLANIMLIK YEDEK BAYRAĞI: `KIP_ANAHTARI` sekme boyunca 'popup'
+   kalıyor, yani "kip popup mu" sorusu "bu yükleme yedek tur mu" sorusunun
+   yerine GEÇMEZ. Geçseydi, popup'a düşmüş bir sekmede her `/odeme` ziyareti
+   yeniden checkout isteği atardı ve 409 yalanı geri gelirdi. */
+const YEDEK_TUR_ANAHTARI = 'okami:odeme-yedek-tur';
 const yuva = document.getElementById('odemeYuva');
 const durumEl = document.getElementById('odemeDurum');
 
@@ -38,9 +50,47 @@ function kipOku() {
   catch { return 'responsive'; }
 }
 function popupaDusVeYenile() {
-  try { sessionStorage.setItem(KIP_ANAHTARI, 'popup'); } catch { return false; }
+  try {
+    sessionStorage.setItem(KIP_ANAHTARI, 'popup');
+    sessionStorage.setItem(YEDEK_TUR_ANAHTARI, '1');
+  } catch { return false; }
   window.location.reload();
   return true;
+}
+/** Bu yükleme kip yedeğinin kendi yenilemesi mi? Okurken siliniyor. */
+function yedekTurMu() {
+  try {
+    const v = sessionStorage.getItem(YEDEK_TUR_ANAHTARI);
+    if (v) sessionStorage.removeItem(YEDEK_TUR_ANAHTARI);
+    return v === '1';
+  } catch { return false; }
+}
+/** Hata kutusundaki "Tekrar dene" bağlantısı `?tekrar=1` ile geliyor. */
+function tekrarIstendiMi() {
+  try { return new URLSearchParams(window.location.search).get('tekrar') === '1'; }
+  catch { return false; }
+}
+/**
+ * `?tekrar=1`i adres çubuğundan siler (okunduktan HEMEN sonra çağrılır).
+ *
+ * ⚠️⚠️ ÖLÇÜLEN KUSUR (08-14, üçüncü tur): parametre adreste kalıyordu, yani
+ *    geçmiş kaydına her geri dönüş/yenileme damga kapısını ATLAYIP yeni bir
+ *    checkout POST'u atıyordu. Ödeme geçmişse sunucu 409 veriyor ve mesaj
+ *    doğru çıkıyor (yani yalan yok), ama istek gereksiz ve kapının tek
+ *    kullanımlık olması gerekiyordu; bir URL parametresiyle süresiz
+ *    aşılabiliyordu.
+ * ⚠️ `replaceState`, `pushState` DEĞİL: yeni bir geçmiş kaydı yaratmak geri
+ *    tuşunu kırar. Diğer parametreler korunuyor (bugün başkası yok, ileride
+ *    eklenirse sessizce düşmesin).
+ */
+function tekrarBayraginiSil() {
+  try {
+    const u = new URL(window.location.href);
+    if (!u.searchParams.has('tekrar')) return;
+    u.searchParams.delete('tekrar');
+    const qs = u.searchParams.toString();
+    window.history.replaceState(null, '', u.pathname + (qs ? `?${qs}` : '') + u.hash);
+  } catch { /* history kapalı/eski tarayıcı: parametre kalır, davranış eski hâline döner */ }
 }
 
 /* CSP nonce: iyzico'nun satır içi başlatma betiğini yetkilendirmek için gerekli.
@@ -65,13 +115,32 @@ function tl(n) {
   return Number.isFinite(s) ? `₺${s.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
 }
 
-function hataGoster(mesaj, ayrinti) {
+/**
+ * @param secenek `{ durum, tekrar }` (HTTP durumu ve "Tekrar dene" gösterilsin mi).
+ *
+ * ⚠️⚠️ "KARTINDAN PARA ÇEKİLMEDİ" HER HATADA DOĞRU DEĞİL (08-14 denetim
+ *    bulgusu). Bu cümle koşulsuz basılıyordu; ödemesi GEÇMİŞ kullanıcı geri
+ *    tuşuyla dönünce sunucu 409 "Bu workspace için mevcut bir abonelik var."
+ *    diyor ve ekran onun üstüne "para çekilmedi" yazıyordu. Yani parası
+ *    çekilmiş insana çekilmediğini söylüyorduk.
+ * ⚠️ 409 = abonelik zaten var: burada tahsilat YAPILMIŞ olabilir, hüküm
+ *    vermiyoruz; kullanıcıyı planını görebileceği yere yolluyoruz.
+ * ⚠️ Diğer hatalar checkout AÇILMADAN önce oluşuyor (istek reddedildi, plan
+ *    referansı yok, form çizilemedi); orada cümle doğru ve kalıyor.
+ */
+function hataGoster(mesaj, ayrinti, secenek) {
+  const durum = secenek && secenek.durum;
+  const abonelikVar = durum === 409;
+  const tekrarGoster = !abonelikVar && (!secenek || secenek.tekrar !== false);
+  const alt = abonelikVar
+    ? 'Bu iş yerinde zaten bir abonelik kaydı var. Ödemen geçtiyse planın panelde görünür, görünmüyorsa bize yaz.'
+    : 'Kartından para çekilmedi.';
   yuva.innerHTML = `<div class="sf-hata">
-    <b>Ödeme başlatılamadı.</b>
+    <b>${abonelikVar ? 'Ödeme yeniden başlatılamadı.' : 'Ödeme başlatılamadı.'}</b>
     ${esc(mesaj || 'Bilinmeyen hata')}
-    <span class="sf-ayrinti">Kartından para çekilmedi.${ayrinti ? ` ${esc(ayrinti)}` : ''}</span>
-    <a class="sf-btn" href="/odeme">Tekrar dene</a>
-    <a class="sf-btn ghost" href="/dashboard" style="margin-left:8px">Panele dön</a>
+    <span class="sf-ayrinti">${alt}${ayrinti ? ` ${esc(ayrinti)}` : ''}</span>
+    ${tekrarGoster ? '<a class="sf-btn" href="/odeme?tekrar=1">Tekrar dene</a>' : ''}
+    <a class="sf-btn${tekrarGoster ? ' ghost' : ''}" href="/dashboard"${tekrarGoster ? ' style="margin-left:8px"' : ''}>Panele dön</a>
   </div>`;
 }
 
@@ -296,11 +365,86 @@ function gozcu(kap) {
   setTimeout(bak, ADIM);
 }
 
-async function basla() {
-  let istek = null;
+/**
+ * Checkout oturumu açıldı: İKİ kayıt birlikte güncelleniyor.
+ *   1. dönüş işareti (localStorage)  → panel kullanıcıyı sihirbaza geri alır;
+ *   2. istek anahtarına `kullanildi`  → aynı anahtarla ikinci bir checkout
+ *      isteği kendiliğinden atılmaz.
+ *
+ * ⚠️⚠️ İŞARET "ÖDENDİ" DEMEK DEĞİL, "ÖDEME OTURUMU AÇILDI" DEMEK. 08-14
+ *    denetiminde ölçülen kusur buydu: panel bu işareti görünce sihirbaza
+ *    `odendi:true` veriyordu, yani kartı reddedilen kullanıcı da adım
+ *    çubuğunda 'Ödeme ✓' görüyordu. İşaretin buradan daha erken yazılamayacağı
+ *    da doğru (checkout formu elimize geçmeden dönüş diye bir şey yok), ama
+ *    ÖDENDİ hükmü artık panelde ve sunucu gerçeğine dayanıyor:
+ *    `?status=success` (billingController.billingResultRedirect) ya da
+ *    `/api/v1/billing/status` abonelik kaydı. Bkz. app.js odemeDonusunuIsle.
+ * ⚠️ İşaret `localStorage`, sessionStorage DEĞİL: 3DS bazı bankalarda yeni bir
+ *    bağlam açıyor ve sekmeye bağlı depo dönüşte kayboluyor.
+ * ⚠️ Zaman damgalı + tek kullanımlık okunuyor (app.js odemeDonusIsareti).
+ * ⚠️ Damga anahtarın KENDİSİNE yazılıyor (ayrı bir bayrak değil): ikisi
+ *    ayrışırsa "istek var ama damgası yok" gibi bir ara durum oluşur ve
+ *    yeniden istek atılırdı.
+ */
+function oturumAcildi(istek) {
+  if (istek && istek.sihirbaz) {
+    try {
+      localStorage.setItem('okami:odeme-donus', JSON.stringify({ t: Date.now(), paket: istek.packageId }));
+    } catch { /* depolama kapalıysa dönüşte panele düşer, eski davranış */ }
+  }
   try {
     const ham = sessionStorage.getItem(ANAHTAR);
-    if (ham) { sessionStorage.removeItem(ANAHTAR); istek = JSON.parse(ham); }
+    if (!ham) return;
+    const v = JSON.parse(ham);
+    if (!v) return;
+    v.kullanildi = true;
+    sessionStorage.setItem(ANAHTAR, JSON.stringify(v));
+  } catch { /* depo kapalı: eski davranışa düşer, en kötü ihtimalle 409 mesajı */ }
+}
+
+/**
+ * Damgalı anahtarla gelen kullanıcıya sessizce yeni istek atmak yerine ne
+ * olduğunu söyler.
+ *
+ * ⚠️ ÖLÇÜLMÜŞ SENARYO: ödeme başarılı → sunucu `/dashboard`a yolluyor →
+ *    kullanıcı GERİ tuşuna basıyor → `/odeme` yeniden açılıyordu. Anahtar 45
+ *    dakika yaşadığı için sayfa yeni bir checkout isteği atıyor, sunucu 409
+ *    veriyor, ekran "Kartından para çekilmedi." yazıyordu.
+ * ⚠️ Burada ÖDENDİ Mİ diye hüküm VERMİYORUZ (bu sayfanın elinde o bilgi yok);
+ *    yalnız oturumun açıldığını söyleyip planı görebileceği yere yolluyoruz.
+ */
+function oturumZatenAcildiEkrani() {
+  yuva.innerHTML = `<div class="sf-hata">
+    <b>Bu ödeme oturumu zaten açılmıştı.</b>
+    Kart formunu bir kez açtık; ödemeni tamamladıysan planın panelde görünür.
+    <span class="sf-ayrinti">Tamamlayamadıysan aşağıdan yeniden başlatabilirsin; yeni bir kart formu açılır.</span>
+    <a class="sf-btn" href="/dashboard">Panele dön</a>
+    <a class="sf-btn ghost" href="/odeme?tekrar=1" style="margin-left:8px">Ödemeyi yeniden başlat</a>
+  </div>`;
+}
+
+async function basla() {
+  let istek = null;
+  /* ⚠️⚠️ ANAHTAR OKURKEN SİLİNMİYOR (08-14 düzeltmesi). Eskiden ilk okumada
+     `removeItem` yapılıyordu ve bunun İKİ ölçülmüş bedeli vardı:
+       1. Hata kutusundaki "Tekrar dene" bağlantısı (href="/odeme") her
+          seferinde "Ödeme bilgileri bulunamadı." veriyordu;
+       2. Kip yedeği (responsive → popup) sayfayı YENİDEN YÜKLÜYOR, yeniden
+          yüklenen sayfa da anahtarı bulamıyordu, yani yedek yol hiç
+          çalışmıyordu.
+     Anahtar artık 45 dakika yaşıyor ve süresi dolunca yok sayılıyor; bu,
+     "aylar sonra panele giren kullanıcı ödeme ekranına fırlamasın" gerekçesini
+     de karşılıyor (zaten oraya yalnız /odeme adresi açılırsa düşülüyor).
+     ⚠️ AMA SERBEST DEĞİL: okunabilir olmak yeniden istek atılabilir demek
+        değil; damga kontrolü birkaç satır aşağıda. */
+  try {
+    const ham = sessionStorage.getItem(ANAHTAR);
+    if (ham) {
+      const v = JSON.parse(ham);
+      const yas = v && typeof v.t === 'number' ? Date.now() - v.t : 0;
+      if (yas > 45 * 60 * 1000) sessionStorage.removeItem(ANAHTAR);
+      else istek = v;
+    }
   } catch { /* bozuk kayıt: aşağıda yakalanır */ }
 
   const token = (() => { try { return localStorage.getItem('geo_token') || ''; } catch { return ''; } })();
@@ -310,28 +454,41 @@ async function basla() {
     return;
   }
 
-  if (istek.sihirbaz) {
-    adimlariCiz();
-    /* ⚠️⚠️ ÖDEME DÖNÜŞ İŞARETİ. Ödeme bitince iyzico tarayıcıyı callback'e,
-       sunucu da `BILLING_RESULT_URL`e (bugün `/dashboard`) yolluyor. Panel o
-       noktada kullanıcıyı KURULUMUN ORTASINDA bırakıp bırakıyordu: sihirbaz
-       bellekte olmadığı için doğrudan panele düşüyor ve e-postası henüz
-       doğrulanmadığı için panel "Veriler yüklenemedi" diyordu (08-13, ekran
-       görüntüsüyle bildirildi). Bu işaret `route()` tarafından okunuyor ve
-       kullanıcı sihirbazın SİTE adımına döndürülüyor.
-       ⚠️ `sessionStorage` DEĞİL `localStorage`: 3DS akışı bazı bankalarda
-          yeni bir bağlam açıyor ve sessionStorage sekmeye bağlı; dönüşte
-          kaybolabilirdi.
-       ⚠️ Zaman damgalı ve TEK KULLANIMLIK okunuyor (bkz. app.js): aksi hâlde
-          aylar sonra panele giren kullanıcı yine sihirbaza fırlardı. */
-    try {
-      localStorage.setItem('okami:odeme-donus', JSON.stringify({ t: Date.now(), paket: istek.packageId }));
-    } catch { /* depolama kapalıysa dönüşte panele düşer, eski davranış */ }
-  }
+  /* ⚠️⚠️ DAMGALI ANAHTARLA KENDİLİĞİNDEN İSTEK ATMA (08-14 denetim bulgusu).
+     Anahtar 45 dakika yaşadığı için ödemesi geçmiş kullanıcı GERİ tuşuyla
+     buraya dönünce sayfa yeni bir checkout isteği atıyordu; sunucu 409 "mevcut
+     abonelik var" veriyor, ekran da "Kartından para çekilmedi." yazıyordu.
+     İki meşru istisna var, ikisi de tek kullanımlık:
+       · kullanıcının kendi "Tekrar dene" tıklaması (`?tekrar=1`),
+       · kip yedeğinin kendi yenilemesi (yedekTurMu). */
+  /* ⚠️ KISA DEVREYE BIRAKMA: `yedekTurMu()` bayrağı OKURKEN SİLİYOR. Koşulun
+     sağında kalsaydı, adres `?tekrar=1` iken hiç çağrılmaz ve bayrak sonraki
+     ziyarete sarkardı; o ziyaret de bir checkout isteği hakkı kazanırdı.
+     ⚠️ Aynı gerekçe `?tekrar=1` için de geçerli: okunur okunmaz adresten
+     siliniyor, yoksa geri tuşu/yenileme kapıyı süresiz aşardı (gerekçe
+     `tekrarBayraginiSil` başında). */
+  const yedekTur = yedekTurMu();
+  const tekrarIstendi = tekrarIstendiMi();
+  if (tekrarIstendi) tekrarBayraginiSil();
+  const yenidenIzinli = tekrarIstendi || yedekTur;
+  if (istek.kullanildi && !yenidenIzinli) { oturumZatenAcildiEkrani(); return; }
+
+  /* ⚠️⚠️ DÖNÜŞ İŞARETİ ARTIK BURADA YAZILMIYOR. Ödeme bitince iyzico tarayıcıyı
+     callback'e, sunucu da `BILLING_RESULT_URL`e (bugün `/dashboard`) yolluyor;
+     panel oradaki işareti okuyup kullanıcıyı sihirbazın SİTE adımına
+     döndürüyor. Ama işaret checkout isteğinden ÖNCE yazılıyordu ve hata
+     dalında silinmiyordu: istek patlasa bile panel adım çubuğunda 'Ödeme'yi
+     TİK gösteriyordu. Artık `oturumAcildi` yalnız checkout oturumu açıldığında
+     (checkoutUrl / checkoutFormContent elimize geçtiğinde) çağrılıyor, ve
+     işaretin kendisi de "ödendi" anlamına GELMİYOR (gerekçe orada). */
+  if (istek.sihirbaz) adimlariCiz();
   ozetiCiz(istek.paket);
   durumEl.lastChild.textContent = ' Ödeme oturumu açılıyor…';
 
   let sonuc;
+  /* HTTP durumu hata metnine sığmıyor; `hataGoster` 409'u ayırt edebilsin diye
+     ayrı taşınıyor (gerekçe hataGoster başında). */
+  let hataDurumu = 0;
   try {
     const res = await fetch('/api/v1/billing/checkout', {
       method: 'POST',
@@ -340,18 +497,21 @@ async function basla() {
     });
     sonuc = await res.json().catch(() => null);
     if (!res.ok) {
+      hataDurumu = res.status;
       /* Sağlayıcının kendi mesajı `trace.details.providerMessage` altında gelir;
          onsuz ekranda hep genel metin kalıyordu (bkz. iyzicoClient notu). */
       const saglayici = sonuc?.trace?.details?.providerMessage;
       throw new Error([sonuc?.message || `İstek başarısız (HTTP ${res.status})`, saglayici].filter(Boolean).join(' · '));
     }
   } catch (err) {
-    hataGoster(err.message);
+    hataGoster(err.message, '', { durum: hataDurumu });
     return;
   }
 
-  if (sonuc?.checkoutUrl) { window.location.href = sonuc.checkoutUrl; return; }
-  if (sonuc?.checkoutFormContent) { formuGom(sonuc.checkoutFormContent); return; }
+  /* Buradan itibaren ödeme oturumu GERÇEKTEN açıldı: dönüş işareti ve anahtar
+     damgası ancak şimdi yazılıyor (gerekçe oturumAcildi notunda). */
+  if (sonuc?.checkoutUrl) { oturumAcildi(istek); window.location.href = sonuc.checkoutUrl; return; }
+  if (sonuc?.checkoutFormContent) { oturumAcildi(istek); formuGom(sonuc.checkoutFormContent); return; }
   hataGoster(
     'Ödeme sağlayıcısı checkout formu döndürmedi.',
     'Abonelik planı referansı iyzico tarafında tanımlı olmayabilir.',

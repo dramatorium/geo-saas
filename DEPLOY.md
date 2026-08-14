@@ -61,6 +61,31 @@ docker compose exec api id && docker compose exec worker id && docker compose ex
 ```
 Tarayıcı: **https://api.DOMAIN.com/dashboard** → panel açılmalı.
 
+### 6b) HSTS: TAM OLARAK BİR SATIR (zorunlu, her deploy sonrası)
+```bash
+# canlı adres; başka domain'de kuruyorsan kendi adresinle çalıştır
+curl -sI https://www.okamihub.com/ | grep -i strict-transport
+```
+Beklenen çıktı **tek satır**:
+```
+strict-transport-security: max-age=31536000
+```
+| Gördüğün | Anlamı | Ne yapmalı |
+| --- | --- | --- |
+| hiç satır yok | HSTS tamamen kayıp | VPS'teki `Caddyfile`da `header Strict-Transport-Security "max-age=31536000"` satırını geri koy + `docker compose restart caddy` |
+| iki satır | ikinci bir kaynak da yazıyor | RFC 6797 gereği tarayıcı İLK başlığı işler, hangisinin kazandığı proxy sırasına kalır; ikinci kaynağı kapat |
+| `includeSubDomains` var | istenmeyen kapsam | gerekçe `Caddyfile`da: HTTP konuşan bir alt alan açılırsa tarayıcı onu bir yıl reddeder |
+
+⚠️⚠️ **NEDEN BU KONTROL ELLE YAPILMAK ZORUNDA:** `deploy.sh` `Caddyfile`ı **bilerek göndermiyor**
+(satır 77 ve 93, rollback'te 121: `--exclude='Caddyfile'`), çünkü o dosya makineye özel.
+Sonuç: **depodaki `Caddyfile` üretime hiç gitmiyor**, yani HSTS artık CI/deploy'un
+yönetmediği tek bir dosyaya bağlı. **Express telafi etmiyor**
+(`middleware/securityHeaders.js` içinde `hsts:false`; iki kaynak birden yazınca
+canlıda çift başlık ölçüldü, 08-14). Depodaki `Caddyfile`da `header
+Strict-Transport-Security` satırının üstünde duran uyarı bloğu VPS'te düzenleme
+yapan kişinin gözüne girmiyor; **aynı uyarıyı VPS'teki `/opt/geo-saas/Caddyfile`
+dosyasına da elle yaz** (bu dosya oraya yalnız ilk kurulumda kopyalanıyor).
+
 ## 7) Pilotları yeni adrese bağla
 - WP eklentisi ayarlarında **API Adresi** = `https://api.DOMAIN.com`
 - Her tenant için panelden **Edge Anahtarı** oluştur → eklentiye yapıştır.
@@ -88,6 +113,16 @@ Bu script:
 - `/api/health` sağlıksızsa eski koda otomatik rollback yapar.
 
 Manuel tar açacaksan **asla** `.env` ve `Caddyfile` ezme.
+
+**Deploy sonrası zorunlu kontrol listesi:**
+```bash
+curl -s  https://www.okamihub.com/api/health                    # {"status":"ok",...}
+curl -sI https://www.okamihub.com/ | grep -i strict-transport   # TAM OLARAK 1 satır
+```
+İkincisi boş dönerse HSTS kaybolmuştur ve **hiçbir test/CI adımı bunu yakalamaz**:
+`Caddyfile` deploy paketinin dışında (yukarıda 6b) ve `npm test` ağa çıkmıyor.
+Bir satırdan fazlaysa ikinci bir kaynak eklenmiştir (helmet ya da Next `headers()`),
+o kaynağı kapat; iki başlıktan hangisinin geçerli olduğu garanti değil.
 
 ## Yedek ve Sağlık Kontrolü
 VPS üzerinde:

@@ -35,22 +35,32 @@ const EXPRESS_YOLLARI = [
   "/billing/:path*",
   "/tenant/:path*",
   "/profil",
-  /* ⚠️ `/rehber` VE `/sozlesme` BU LİSTEDEN ÇIKARILDI (08-08 cutover).
-     İkisinin de Express'te bir karşılığı VAR (`app.js` → `renderGuide()` /
-     `renderTerms()`) ama ikisi de kullanıcı isteğiyle Next'te yeniden
-     yazıldı; listede kalsalardı yeni sayfalar hiç görünmezdi.
-     ⚠️ BİLİNÇLİ KAYIP: panelden `/rehber`e giden kullanıcı artık panel
+  /* ⚠️⚠️ `/rehber` VE `/sozlesme` BU LİSTEDE YOK, BİLEREK. İkisinin de Express'te
+     bir karşılığı VAR (`public/app.js` → `renderGuide()` / `renderTerms()`) ve
+     ikisi de Next'te yeniden yazıldı (`landing/src/app/rehber/page.tsx`,
+     `landing/src/app/sozlesme/page.tsx`).
+     ⚠️ ESKİ GEREKÇE YANLIŞTI, DÜZELTİLDİ (08-14): burada "listede kalsalardı yeni
+        sayfalar hiç görünmezdi" yazıyordu, sonra da `/sozlesme` birkaç satır
+        aşağıda listeye GERİ konuyordu, yani yorum kendi kendisiyle çelişiyordu.
+        Doğrusu: `afterFiles` dosya sisteminden SONRA çalışıyor, Next'in sayfası
+        her hâlükârda kazanır (aynı kural 20 satır yukarıda da yazılı). Bu iki yol
+        için liste bugün davranışı HİÇ değiştirmiyor.
+     ⚠️⚠️ ASIL GEREKÇE, SESSİZ AYRIŞMA: `/sozlesme` 08-08'de "3100'de 404 veriyor"
+        diye listeye alınmıştı ve o gün haklıydı, Next sayfası HENÜZ yoktu. Sayfa
+        yazıldıktan sonra girdi ölü ama zararsız değil: Next sayfası bir gün
+        silinirse istek SESSİZCE Express'in `renderTerms()` metnine düşer ve aynı
+        adres iki farklı Kullanım Şartları gösterir. 08-14 denetiminde tam olarak
+        bu ayrışma ölçüldü (panel tarafı `public/app.js`te kapatıldı). Listede
+        olmadığı için o senaryoda Next'in 404'ü çıkıyor; yasal metnin sessizce
+        eskisine dönmesindense GÖRÜNÜR hata tercih edildi.
+     ⚠️ BİLİNÇLİ KAYIP (değişmedi): panelden `/rehber`e giden kullanıcı panel
         kabuğunu ve "Panele dön" bağlantısını değil, landing nav/footer'ını
-        görüyor. Eski davranış isteniyorsa Express sürümü DURUYOR, tek
-        yapılacak bu iki yolu listeye geri koymak. */
+        görüyor. Eski davranış isteniyorsa Express sürümü DURUYOR, tek yapılacak
+        bu iki yolu listeye geri koymak. */
   "/davet",
   // Ödeme kendi çıplak belgesinde (panel kabuğu değil); gerekçe public/odeme.html
   "/odeme",
   "/odeme.js",
-  /* ⚠️ `/sozlesme` BURADAYDI VE ATLANMIŞTI — `server.js`'teki rota dizisinde
-     var ama listeye aktarılırken gözden kaçtı; footer'daki "Kullanım Şartları"
-     3100'de 404 veriyordu (Express'te 200). */
-  "/sozlesme",
   // auth akışının Next'e HENÜZ taşınmamış adımları
   /* ⚠️ `/login` BU LİSTEDE KALMALI ta ki Next'te gerçek bir login sayfası
      olana kadar. Bir ara "nasıl olsa Next'e taşıyacağım" diye çıkarılmıştı ve
@@ -177,9 +187,69 @@ const nextConfig: NextConfig = {
      ⚠️ `headers()` yönlendirmelerden ve rewrite'lardan ÖNCE çalışıyor
         (sıra: headers → redirects → beforeFiles → dosya sistemi →
         afterFiles), yani Express'e devredilen yolları etkilemiyor. */
+  /* ═══ GÜVENLİK BAŞLIKLARI (08-14, cutover regresyonu kapatıldı) ═══
+     ⚠️⚠️ 08-08 CUTOVER'DA SESSİZCE KAYBOLDULAR. Ön kapı Express'ken ana sayfa
+        ve tüm pazarlama/içerik sayfaları helmet'ten geçiyordu
+        (`middleware/securityHeaders.js`). Ön kapı Next olunca yalnız Express'e
+        DEVREDİLEN yollar (`/login`, `/odeme`, `/api/*`) korumalı kaldı; Next'in
+        kendi sunduğu ~35 sayfa çıplak kaldı. Canlıda ölçüldü (08-14):
+          curl -sD - -o /dev/null https://www.okamihub.com/ → x-frame-options YOK,
+          content-security-policy YOK, x-content-type-options YOK,
+          referrer-policy YOK. `/login` (Express) ise dördünü de veriyordu.
+        Sonuç: ana sayfa ve içerik sayfaları iframe'e gömülebiliyordu.
+
+     ⚠️⚠️ CSP BİLEREK "GÜVENLİ ALT-KÜME", `script-src` YOK. Next'in hidrasyon
+        verisi satır-içi `<script>self.__next_f.push(...)` bloklarıyla geliyor;
+        `script-src 'self'` yazsaydık HER sayfanın hidrasyonu kırılırdı ve
+        karşılığı `'unsafe-inline'` olurdu (Express tarafında bilerek
+        reddedilen şey). Doğru karşılık nonce, o da `middleware.ts` ister
+        (istek başına nonce üretip Next'e geçirmek), ayrı iş ve ayrı ölçüm.
+        Buradaki dört yönerge script'e dokunmadan gerçek saldırıları kapatıyor:
+          frame-ancestors 'self' → clickjacking (asıl bulgu)
+          base-uri 'self'        → enjekte <base href> ile XSS eskalasyonu
+          object-src 'none'      → <object>/<embed> vektörü
+          form-action 'self'     → enjekte <form> ile dış-origin veri sızıntısı
+        `default-src` YOK: koyulsaydı belirtilmeyen her şey (img/connect/media)
+        kısıtlanır, GA4 köprüsü ve dış görseller kırılırdı. Express tarafındaki
+        gerekçenin aynısı.
+
+     ⚠️⚠️ HSTS BURADA YOK VE OLMAYACAK. TLS'i Caddy sonlandırıyor ve HSTS'i O
+        yazıyor (`Caddyfile`, bilinçli olarak `includeSubDomains`siz). İkinci
+        bir kaynaktan yazmak tam olarak 08-14'te ölçülen çift-başlık hatasını
+        üretir; RFC 6797 gereği tarayıcı İLK başlığı işler, yani hangisinin
+        kazandığı proxy sırasına kalır.
+
+     ⚠️⚠️ KAPSAM TÜM YOLLAR (`/:path*`) VE BU ÇİFT BAŞLIK ÜRETMİYOR; ÖLÇÜLDÜ,
+        varsayım değil. Korku şuydu: `headers()` rewrite'tan ÖNCE çalışıyor,
+        yani Express'e devredilen yollara da yazar ve helmet'inkiyle çakışır
+        (tam olarak 08-14'te bulunan çift-HSTS hatasının aynısı). Yerelde
+        ölçüldü (Next 16.2.10, `next start` + Express taklidi bir stub):
+          curl -sD - .../login → content-security-policy TEK ve değeri
+          Express'in (`script-src 'self'; …`); x-frame-options TEK.
+        Sebep: rewrite proxy'si yukarı akış başlıklarını AYNI isimle
+        `setHeader` ile yazıyor, yani Next'in yazdığını eziyor (eklemiyor).
+        Bu yüzden dar bir dışlama listesi (EXPRESS_YOLLARI'ndan türetilmiş
+        negatif ileri-bakış) denendi ve KALDIRILDI: gereksiz karmaşıklıktı ve
+        `/img/*` gibi ÇOĞU ZAMAN NEXT'İN sunduğu yolları da kapsam dışı
+        bırakıyordu.
+     ⚠️ Aynı yola birden çok kural uyarsa Next hepsini BİRLEŞTİRİYOR (ölçüldü):
+        `/img/x.webp` hem güvenlik başlıklarını hem 30 günlük Cache-Control'ü
+        alıyor, `/_next/static/*.js` güvenlik başlıklarını alırken kendi
+        `immutable` cache'ini koruyor.
+     ⚠️ Bu blok yalnız NEXT'İN yanıtları için garanti. Express yüzeyini
+        (panel, `/login`, `/api/*`) helmet koruyor; iki tarafı da değiştirirken
+        değerleri tutarlı tut, yoksa aynı adres tarayıcıya iki farklı politika
+        gösterir. */
   async headers() {
     const uzun = [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }];
+    const guvenlik = [
+      { key: "Content-Security-Policy", value: "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'" },
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+    ];
     return [
+      { source: "/:path*", headers: guvenlik },
       { source: "/vid/:path*", headers: uzun },
       { source: "/img/:path*", headers: uzun },
       { source: "/fonts/:path*", headers: uzun },

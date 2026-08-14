@@ -26,7 +26,23 @@ function currentUserId() {
 }
 const actionPayloads = new Map();
 const installDownloadPayloads = new Map();
-const APP_ROUTE_PATTERN = /^\/(?:login|register|forgot-password|resend-verification|verify-email|reset-password|dashboard|admin|billing|tenant|sozlesme|rehber)(?:\/|$)/;
+/* ⚠️⚠️ `sozlesme` VE `rehber` BU DESENDEN ÇIKARILDI (08-14 denetim bulgusu).
+   İkisi de listedeydi ve aşağıdaki tıklama yakalayıcısı onları SPA rotası
+   sanıp `navigate()` ile yakalıyordu; `route()` de Express'teki eski
+   `renderTerms()` / `renderGuide()` metnini basıyordu. Sonuç ölçüldü: aynı
+   `/sozlesme` adresinde İKİ FARKLI Kullanım Şartları metni vardı, hangisini
+   göreceğin giriş yoluna bağlıydı (panelden tıklarsan eski Express metni,
+   adres çubuğuna yazarsan Next sürümü). Yasal metinde bu ayrışma kabul
+   edilemez.
+   ⚠️ Tek gerçek NEXT sürümü: üretimde Caddy bu iki yolu `@express` eşleyicisine
+      KOYMUYOR, yani istek `landing:3100`e gidiyor ve `landing/src/app/sozlesme`
+      + `landing/src/app/rehber` sayfaları basılıyor. Desenden çıkınca panel
+      içindeki bağlantılar da tam sayfa gezinme yapıyor ve oraya düşüyor.
+   ⚠️ Express'teki `renderTerms()` / `renderGuide()` artık ÖLÜ KOD: yalnız
+      doğrudan `localhost:3000/sozlesme` açılırsa çalışır (yerel geliştirme).
+      Silmedim çünkü Next tarafı düşerse tek yedek onlar; ama metni onlarda
+      DEĞİL Next'te güncelle, yoksa ayrışma geri gelir. */
+const APP_ROUTE_PATTERN = /^\/(?:login|register|forgot-password|resend-verification|verify-email|reset-password|dashboard|admin|billing|tenant)(?:\/|$)/;
 
 function isAppRoutePath(pathname) {
   return APP_ROUTE_PATTERN.test(pathname);
@@ -530,6 +546,13 @@ const onboardingWizard = {
   city: '',
   competitors: [],
   selectedCompetitorUrls: [],
+  /* Rakip keşfi planla kapalı mı (403 PLAN_UPGRADE_REQUIRED). FREE'de
+     `competitorsPerSite: 0` ve uç 403 dönüyor; bu bayrak 3. adımı dürüstçe
+     "kapalı" gösteriyor, boşuna manuel URL girdirmiyor. */
+  rakipKapali: false,
+  /* Kayıt yanıtı "doğrulama e-postası gönderilemedi" dediyse true; sihirbaz
+     her adımda kalıcı bir uyarı satırı basıyor. */
+  epostaGitmedi: false,
   installMethod: 'wordpress',
   loading: false,
   loadingCompetitors: false,
@@ -593,7 +616,7 @@ function wizardSectorField() {
 
 // Hesap adımı (signup mode — register = onboarding'in 1. adımı, step 0). prototype-onboarding step 1.
 function accountStepContent() {
-  return `<div class="whead"><h3>Hesabını oluştur</h3><p>2 dakikada işletmenin AI motorlarındaki görünürlüğünü ölçmeye başla.</p></div>
+  return `<div class="whead"><h1>Hesabını oluştur</h1><p>2 dakikada işletmenin AI motorlarındaki görünürlüğünü ölçmeye başla.</p></div>
   <form id="wizardAccountForm">
     <div class="frow two">
       <div><label class="fl">Ad Soyad</label><input class="input" name="name" required placeholder="Adınız Soyadınız"></div>
@@ -658,6 +681,17 @@ function wizardProgress() {
 
 /**
  * `/odeme` sayfasının bıraktığı ödeme-dönüş işaretini TEK KULLANIMLIK okur.
+ *
+ * ⚠️⚠️ BU İŞARET "ÖDENDİ" DEMEK DEĞİL, "BU KULLANICI ÖDEME OTURUMUNA GİRDİ"
+ *    DEMEK. 08-14 denetiminde ölçülen kusur tam buradaydı: işaret checkout
+ *    oturumu açılınca bırakılıyor (yani iyzico kart formu çizilince), ama
+ *    `route()` onu görünce sihirbaza `odendi:true` veriyordu. Kart reddedilen,
+ *    3DS'te düşen ya da sekmeyi kapatan kullanıcı 45 dakika içinde panele
+ *    dönünce çubukta 'Ödeme' TİKLİ görünüyordu, planı hâlâ FREE'yken.
+ *    Eski pencere (checkout API'sinin patlaması) nadirdi; bu yeni pencere
+ *    (kart reddi / vazgeçme) günlük.
+ * ⚠️ Ödendi hükmünü artık `odemeDonusunuIsle` veriyor: sunucunun `?status`
+ *    parametresi ya da `/api/v1/billing/status` abonelik durumu.
  * ⚠️ Zaman sınırı şart: işaret kalıcı depoda; süresiz kalsaydı aylar sonra
  *    panele giren kullanıcı yine sihirbaza fırlardı. 45 dakika, 3DS + banka
  *    yönlendirmesi için fazlasıyla yeterli.
@@ -671,6 +705,53 @@ function odemeDonusIsareti() {
     if (!v || typeof v.t !== 'number' || Date.now() - v.t > 45 * 60 * 1000) return null;
     return v;
   } catch { return null; }
+}
+
+/**
+ * Sunucunun ödeme sonucu parametresi.
+ * ⚠️ Kaynağı `controllers/billingController.js` → `billingResultRedirect()`:
+ *    `BILLING_RESULT_URL`e (bugün `/dashboard`) `?status=success|failure|pending`
+ *    ekliyor. `success` YALNIZ `processIyzicoCallback` `paymentStatus==='ACTIVE'`
+ *    döndüğünde yazılıyor, yani sunucunun "abonelik açıldı" hükmü.
+ * ⚠️ Beklenmeyen bir değer gelirse boş dönüyoruz: bilinmeyen durum "ödendi"
+ *    sayılmaz.
+ */
+function odemeSonucParametresi() {
+  const v = routeParams().get('status') || '';
+  return (v === 'success' || v === 'failure' || v === 'pending') ? v : '';
+}
+
+/**
+ * `/api/v1/billing/status` yanıtından "abonelik gerçekten açıldı mı".
+ *
+ * ⚠️ İKİ SİNYAL: `workspace.billingSubscription.status === 'ACTIVE'` (asıl
+ *    kayıt, `provisionSubscriptionCheckout` yazıyor) ve workspace planının
+ *    FREE'den çıkmış olması (aynı işlem `workspace.plan`i de güncelliyor).
+ *    Biri yeterli; ikisi de yoksa ödenmemiş sayılıyor.
+ * ⚠️ Yanıt yoksa (uç patladı / 403) FALSE: veri yokluğu ölçüm değil, ödendi
+ *    hükmü verilmez. Bu dosyanın her yerinde aynı kural.
+ */
+function abonelikAktifMi(durum) {
+  if (!durum) return false;
+  const ws = durum.workspace || null;
+  const sub = ws && ws.billingSubscription;
+  if (sub && sub.status === 'ACTIVE') return true;
+  const plan = String(durum.plan || (ws && ws.plan) || '').toUpperCase();
+  return Boolean(plan) && plan !== 'FREE';
+}
+
+/* Paylaşılan `/billing/status` isteği.
+   ⚠️ NEDEN: ödeme dönüşünde iki ayrı yer aynı ucu istiyor (doğrulama +
+      sihirbazın sipariş özeti için paket kataloğu). İkisi de kendi isteğini
+      atsaydı aynı yükleme anında iki özdeş çağrı giderdi. Uçuştaki söz
+      paylaşılıyor; hata önbelleğe ALINMIYOR ki sonraki deneme yeniden istesin. */
+let _billingDurumSozu = null;
+function billingDurumunuGetir(taze) {
+  if (taze || !_billingDurumSozu) {
+    _billingDurumSozu = api('/api/v1/billing/status');
+    _billingDurumSozu.catch(() => { _billingDurumSozu = null; });
+  }
+  return _billingDurumSozu;
 }
 
 function onboardingWizardShell() {
@@ -702,7 +783,7 @@ function renderSignupOnboarding(prefill = {}) {
     paket: prefill.paket || '', odemeBekliyor: Boolean(prefill.odemeBekliyor && prefill.paket),
     url: prefill.url || '', normalizedUrl: '', reachable: null,
     businessName: '', sector: prefill.sector || '', city: '',
-    competitors: [], selectedCompetitorUrls: [], installMethod: 'wordpress',
+    competitors: [], selectedCompetitorUrls: [], rakipKapali: false, epostaGitmedi: false, installMethod: 'wordpress',
     loading: false, loadingCompetitors: false, trackerId: '', status: null,
   });
   view().innerHTML = onboardingWizardShell();
@@ -710,11 +791,65 @@ function renderSignupOnboarding(prefill = {}) {
   /* Ödeme adımıyla açıldıysa özet için paket kataloğu şart; kayıt akışında
      bu yükleme adım geçişinde yapılıyor, burada tekrar ediliyor. */
   if (onboardingWizard.odemeBekliyor && !billingPaketleri.length) {
-    api('/api/v1/billing/status')
+    billingDurumunuGetir()
       .then((b) => { billingPaketleri = b?.packages || []; renderOnboardingWizard(); })
       .catch(() => { /* özet paket adıyla basılır */ });
   }
   bindThemeControls(view());
+}
+
+/**
+ * Ödeme dönüşünü karara bağlar: kullanıcı ÖDEDİ Mİ?
+ *
+ * ⚠️⚠️ 08-14 DENETİM BULGUSU (kritik): eskiden `route()` yalnız dönüş
+ *    işaretine bakıp `renderSignupOnboarding({odendi:true})` çağırıyordu.
+ *    İşaret ise checkout OTURUMU açılınca bırakılıyor, ödeme başarılı olunca
+ *    değil (bkz. odeme.js oturumAcildi). Yani kartı reddedilen kullanıcı da
+ *    çubukta 'Ödeme ✓' görüyordu. Hüküm artık burada ve iki kaynağı var:
+ *      1. HIZLI YOL: sunucunun `?status=success` parametresi. iyzico
+ *         callback'i yalnız abonelik ACTIVE olduğunda bunu yazıyor.
+ *      2. DOĞRULAYICI: `/api/v1/billing/status` abonelik kaydı. Parametre
+ *         kaybolduysa (kullanıcı adres çubuğundan geldi, sekme kapandı) ya da
+ *         `pending` ise tek gerçek bu.
+ * ⚠️ VARSAYILAN "ÖDENMEDİ": doğrulama isteği patlarsa kullanıcı ödeme adımında
+ *    kalıyor. Yanlış tarafa düşmenin bedeli asimetrik; ödediği hâlde ödeme
+ *    adımında bekleyen kullanıcı tekrar deneyip 409 görür ve doğru mesajı alır
+ *    (odeme.js), ödemediği hâlde tik görene ise kimse doğruyu söylemiyor.
+ */
+function odemeDonusunuIsle(isaret) {
+  const paket = (isaret && isaret.paket) || '';
+  const sonuc = odemeSonucParametresi();
+  /* Adres çubuğu temizleniyor: `?status` tek seferlik bir bildirim, sayfa
+     yenilenince ya da paylaşılınca anlamı kalmıyor. */
+  try { if (routeParams().get('status')) history.replaceState(null, '', location.pathname); } catch { /* eski tarayıcı: kalsın */ }
+  if (sonuc === 'success') { renderSignupOnboarding({ paket, odendi: true }); return; }
+  /* Sunucu 'success' demedi. Doğrulama isteğini ÖNCE başlatıyoruz ki alttaki
+     render aynı uçuştaki sözü paylaşsın (tek ağ isteği). */
+  const dogrulama = billingDurumunuGetir(true);
+  /* Paket bilinmiyorsa ödeme adımı çizilemez (`renderSignupOnboarding`
+     `odemeBekliyor`u pakete bağlıyor); kullanıcıyı panele alıp doğrulamanın
+     sonucunu bekliyoruz. */
+  if (paket) renderSignupOnboarding({ paket, odemeBekliyor: true });
+  else renderOverview();
+  dogrulama.then((b) => {
+    if (b && Array.isArray(b.packages) && b.packages.length) billingPaketleri = b.packages;
+    if (abonelikAktifMi(b)) {
+      /* Ödeme gerçekten alınmış (callback gecikmiş ya da parametre kaybolmuş).
+         Şimdi tik hak edilmiş durumda. */
+      renderSignupOnboarding({ paket, odendi: true });
+      toast('Ödemen alındı. Kuruluma kaldığın yerden devam edelim.', 'ok');
+      return;
+    }
+    if (paket) renderOnboardingWizard(); // katalog geldi, sipariş özeti tazelensin
+    toast(
+      sonuc === 'failure'
+        ? 'Ödeme tamamlanamadı, aboneliğin başlatılmadı. Dilersen tekrar deneyebilirsin.'
+        : 'Ödemen henüz doğrulanmadı. Banka onayı gecikmiş olabilir; birkaç dakika sonra bu ekranı yenile.',
+      sonuc === 'failure' ? 'error' : 'info',
+    );
+  }).catch(() => {
+    toast('Ödeme durumun şu an doğrulanamadı. Panelin Faturalandırma ekranından planını kontrol edebilirsin.', 'info');
+  });
 }
 
 // Giriş-yapmış kullanıcı "Yeni tenant ekle" → onboarding sihirbazı (signup'sız, adım 1'den).
@@ -741,6 +876,9 @@ function selectedCompetitors() {
 
 function competitorRows() {
   if (onboardingWizard.loadingCompetitors) return `<div class="onb-note">Rakipler bulunuyor…</div>`;
+  if (onboardingWizard.rakipKapali) {
+    return `<div class="onb-note">Ücretsiz kademede rakip takibi yok, bu adımı atlıyoruz. Kurulumun geri kalanı aynen çalışıyor; rakip analizi ücretli bir pakete geçince açılıyor.</div>`;
+  }
   if (!onboardingWizard.competitors.length) {
     return `<div class="onb-note">Otomatik rakip bulunamadı. Aşağıdan manuel URL ekleyebilirsiniz.</div>`;
   }
@@ -820,7 +958,7 @@ function wizardStepContent() {
       'Öncesi ve sonrası ölçümü',
     ].filter(Boolean) : [];
     return `<div class="whead">
-        <h3>Aboneliğini başlat</h3>
+        <h1>Aboneliğini başlat</h1>
         <p>Hesabın hazır. Fatura bilgilerini gir, kart adımı bu ekranda açılacak.</p>
       </div>
       <div class="odeme-grid" id="odemeGrid">
@@ -883,7 +1021,7 @@ function wizardStepContent() {
       </div>`;
   }
   if (onboardingWizard.step === 1) {
-    return `<div class="whead"><h3>Hoş geldiniz</h3><p>Başlamak için web sitenizin adresini girin; profilinizi sizin için çıkaralım.</p></div>
+    return `<div class="whead"><h1>Hoş geldiniz</h1><p>Başlamak için web sitenizin adresini girin; profilinizi sizin için çıkaralım.</p></div>
     <form id="wizardUrlForm">
       ${wizardField({ label: 'Web siteniz', name: 'url', type: 'url', value: onboardingWizard.url || onboardingWizard.normalizedUrl, placeholder: 'https://siteniz.com', required: true })}
       ${validationNote()}
@@ -892,7 +1030,7 @@ function wizardStepContent() {
   }
 
   if (onboardingWizard.step === 2) {
-    return `<div class="whead"><h3>Marka profilinizi inceleyin</h3><p>Web sitenize dayalı bir marka profili oluşturduk. İnceleyip düzenleyebilirsiniz.</p></div>
+    return `<div class="whead"><h1>Marka profilinizi inceleyin</h1><p>Web sitenize dayalı bir marka profili oluşturduk. İnceleyip düzenleyebilirsiniz.</p></div>
     <form id="wizardBusinessForm">
       <div class="onb-note">Bilgiler markanızı tam yansıtmıyorsa düzenleyin. Cloudflare gibi bot koruması erişimimizi kısıtlamış olabilir.</div>
       ${wizardField({ label: 'Marka adı', name: 'businessName', value: onboardingWizard.businessName, placeholder: 'Acme Diş Kliniği', required: true })}
@@ -903,17 +1041,20 @@ function wizardStepContent() {
   }
 
   if (onboardingWizard.step === 3) {
-    return `<div class="whead"><h3>Rakiplerinizi inceleyin</h3><p>Bu rakipler pazar konumunuzu analiz etmemize yardımcı olur. İnceleyip düzenleyebilirsiniz.</p></div>
+    /* ⚠️ Manuel ekleme alanı plan kapalıysa BASILMIYOR: girilen URL'ler
+       sunucuda `slice(0, competitorLimit)` ile (FREE'de 0) sessizce siliniyor,
+       yani kullanıcı boşuna veri giriyordu. */
+    return `<div class="whead"><h1>Rakiplerinizi inceleyin</h1><p>${onboardingWizard.rakipKapali ? 'Bu adım planında kapalı; devam edebilirsin.' : 'Bu rakipler pazar konumunuzu analiz etmemize yardımcı olur. İnceleyip düzenleyebilirsiniz.'}</p></div>
     ${competitorRows()}
-    <form id="manualCompetitorForm" class="addrow">
+    ${onboardingWizard.rakipKapali ? '' : `<form id="manualCompetitorForm" class="addrow">
       <input name="url" type="url" placeholder="https://rakip-site.com" class="input">
       <button class="btn btn-ghost">Ekle</button>
-    </form>
+    </form>`}
     <div class="wnav"><button type="button" data-wizard-back class="btn btn-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Geri</button><button type="button" id="wizardCompetitorNext" class="btn btn-ink">Devam et <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`;
   }
 
   if (onboardingWizard.step === 4) {
-    return `<div class="whead"><h3>Kurulumu tamamlayın</h3><p>Sitenizi nasıl bağlayacağınızı seçin ve ilk taramayı başlatın.</p></div>
+    return `<div class="whead"><h1>Kurulumu tamamlayın</h1><p>Sitenizi nasıl bağlayacağınızı seçin ve ilk taramayı başlatın.</p></div>
     <div id="installMethodChoices">
       ${Object.entries(INSTALL_METHODS).map(([key, label]) => {
         const active = onboardingWizard.installMethod === key;
@@ -925,7 +1066,7 @@ function wizardStepContent() {
       <div class="sumrow"><span class="k">Site</span><span class="v">${esc(domainLabel(onboardingWizard.normalizedUrl || onboardingWizard.url))}</span></div>
       <div class="sumrow"><span class="k">Marka</span><span class="v">${esc(onboardingWizard.businessName) || '—'}</span></div>
       <div class="sumrow"><span class="k">Sektör · konum</span><span class="v">${esc([onboardingWizard.sector, onboardingWizard.city].filter(Boolean).join(' · ')) || '—'}</span></div>
-      <div class="sumrow"><span class="k">Rakip</span><span class="v">${selectedCompetitors().length || 0} seçili</span></div>
+      <div class="sumrow"><span class="k">Rakip</span><span class="v">${onboardingWizard.rakipKapali ? 'planında kapalı' : `${selectedCompetitors().length || 0} seçili`}</span></div>
     </div>
     <div class="wnav"><button type="button" data-wizard-back class="btn btn-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Geri</button><button type="button" id="wizardSubmit" class="btn btn-accent" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Başlatılıyor…' : 'İlk taramayı başlat'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-14 9V3z"/></svg></button></div>`;
   }
@@ -950,7 +1091,7 @@ function wizardStepContent() {
     return `<div class="done">
       <span class="badge ok"><span style="width:6px;height:6px;border-radius:50%;background:var(--pos);display:inline-block"></span> Tarama tamamlandı</span>
       <div class="bigscore">${score}</div>
-      <h3 style="margin:0 0 6px;font-size:20px;letter-spacing:-.02em;color:var(--ink);">Panelin hazır 🎉</h3>
+      <h1 style="margin:0 0 6px;font-size:20px;letter-spacing:-.02em;color:var(--ink);">Panelin hazır 🎉</h1>
       <p style="color:var(--sub);margin:0 0 22px;font-size:14px;">İlk görünürlük skorun <b style="color:var(--ink);">${score}</b>. Şimdi yapısal sinyalleri yayınlayıp yükseltebilirsin.</p>
       ${status?.tenant ? `<a class="btn btn-ink" href="/tenant/${status.tenant.id}" style="text-decoration:none;">${esc(domainLabel(onboardingWizard.normalizedUrl || onboardingWizard.url))} paneline git <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>` : ''}
       <div style="margin-top:18px;"><button type="button" id="wizardReset" class="btn btn-ghost">Yeni site ekle</button></div>
@@ -958,7 +1099,7 @@ function wizardStepContent() {
   }
   if (scanState === 'failed' || onbStatus === 'FAILED' || onbStatus === 'PAUSED') {
     return `<div class="scan">
-      <h3>Tarama tamamlanamadı</h3>
+      <h1>Tarama tamamlanamadı</h1>
       <p>${esc(status?.onboarding?.label || status?.scan?.label || 'Bir hata oluştu.')}</p>
       ${status?.onboarding?.errorLog ? `<div class="onb-note" style="margin-top:14px;text-align:left;white-space:pre-wrap;">${esc(status.onboarding.errorLog)}</div>` : ''}
       <div style="margin-top:18px;"><button type="button" id="wizardReset" class="btn btn-ghost">Yeniden dene</button></div>
@@ -977,7 +1118,7 @@ function wizardStepContent() {
   const stages = ['Site içeriği taranıyor', 'Türkçe sorgular üretiliyor', 'AI motorlarında atıf aranıyor', 'Görünürlük skoru hesaplanıyor'];
   return `<div class="scan">
     <div class="ring"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--hair)" stroke-width="9"/><circle cx="48" cy="48" r="42" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="${(264 * (1 - (stage + 1) / 4)).toFixed(0)}" style="transition:stroke-dashoffset .4s linear"/></svg><div class="rv"><span class="spin"></span></div></div>
-    <h3>Görünürlüğün ölçülüyor…</h3>
+    <h1>Görünürlüğün ölçülüyor…</h1>
     <p>Bu birkaç dakika sürebilir, sayfada kalman gerekmez.</p>
     <div class="slog">
       ${stages.map((s, i) => `<div class="si ${i < stage ? 'ok' : (i === stage ? 'on' : '')}"><span class="ic">${i < stage ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' : (i === stage ? '<span class="spin"></span>' : '')}</span> ${esc(s)}</div>`).join('')}
@@ -1012,7 +1153,13 @@ function renderOnboardingWizard(zorla = false) {
        · form varlığı → kilit bir şekilde sıfırlanırsa gömülü form yine de
          korunsun. */
   if (!zorla && (odemeKilidi || document.getElementById('iyzipay-checkout-form'))) return;
-  el.innerHTML = `${wizardProgress()}<div class="onb-card"><div class="ostep">${wizardStepContent()}</div></div>`;
+  /* E-posta gönderilemediyse KALICI satır (gerekçe: kayıt akışındaki
+     `epostaGitmedi` atamasında). Adım içeriğinin ÜSTÜNDE duruyor ki
+     kullanıcı gelmeyen e-postayı beklemesin. */
+  const epostaUyarisi = onboardingWizard.epostaGitmedi
+    ? `<div class="onb-note" style="color:var(--warn)">Doğrulama e-postası şu anda gönderilemedi (posta servisimiz yanıt vermedi). Kurulumun etkilenmez; adresini sonra <a href="/resend-verification" class="flink">yeniden gönder</a> ile doğrulayabilirsin.</div>`
+    : '';
+  el.innerHTML = `${wizardProgress()}<div class="onb-card"><div class="ostep">${epostaUyarisi}${wizardStepContent()}</div></div>`;
   /* ⚠️ Kabuk YALNIZ ödeme adımında genişliyor: `.okami-onb` 760px, iki sütun +
      iyzico formu için dar. Diğer adımlar dar kalmalı — tek alanlı formlar 1040px
      içinde ortada yüzer gibi duruyor. Sınıf burada, `wizardStepContent()` içinde
@@ -1064,7 +1211,20 @@ async function discoverWizardCompetitors() {
   } catch (err) {
     onboardingWizard.competitors = [];
     onboardingWizard.selectedCompetitorUrls = [];
-    toast(err.message, 'error');
+    /* ⚠️⚠️ 403 "PLAN_UPGRADE_REQUIRED" BAŞARISIZ KEŞİF DEĞİL, KAPALI ÖZELLİK.
+       FREE planda `competitorsPerSite: 0` ve uç 403 dönüyor; istemci bunu
+       "Otomatik rakip bulunamadı, aşağıdan manuel URL ekleyebilirsiniz."
+       diye gösteriyordu. Kullanıcı elle rakip giriyor, sunucu onları
+       `slice(0, 0)` ile SESSİZCE siliyor, 4. adım özeti hâlâ "N seçili"
+       diyordu. Boşuna veri girdirmek yerine adımın kapalı olduğunu
+       söylüyoruz ve manuel alanı gizliyoruz.
+       ⚠️ Toast da basmıyoruz: bu bir hata değil, plan sınırı. */
+    if (err && err.code === 'PLAN_UPGRADE_REQUIRED') {
+      onboardingWizard.rakipKapali = true;
+    } else {
+      onboardingWizard.rakipKapali = false;
+      toast(err.message, 'error');
+    }
   }
   onboardingWizard.loadingCompetitors = false;
   renderOnboardingWizard();
@@ -1092,12 +1252,17 @@ async function submitOnboardingWizard() {
        Eskiden `step = 5` yapılıp sihirbazın içinde dakikalarca dönen bir
        tarama ekranı gösteriliyordu. Tarama zaten arka planda koşuyor ve
        panelde görünüyor; kullanıcıyı orada tutmanın bir kazancı yok.
-       ⚠️ `pollTenants()` KALIYOR ve önemli: panel açıldıktan sonra 5 saniyede
-          bir portföyü tazeliyor, yani tarama bitince skor kendiliğinden
-          beliriyor. Kaldırırsan kullanıcı elle yenilemek zorunda kalır. */
+       ⚠️⚠️ BURADA `loadOperations()` + `pollTenants()` ÇAĞRILIYORDU VE İKİSİ DE
+          SESSİZ NO-OP: ikisi de `#operationList` / `#tenantList` arıyor, o
+          kimlikler yalnız artık çağrılmayan `renderDashboard()` içinde. Yani
+          "panel kendini tazeler" varsayımı YANLIŞTI ve kullanıcı 202'nin
+          ardından boş panele düşüyordu (uç Tenant'ı asenkron yaratıyor).
+       ⚠️ Yerine `trackerId` sessionStorage'a yazılıyor; panelin boş dalı onu
+          okuyup `GET /api/tenants/onboarding/:trackerId` ile yokluyor ve
+          "kurulumun hazırlanıyor" durumunu gösteriyor (gerekçe:
+          kurulumIzleyicisiniIsle). */
+    if (onboardingWizard.trackerId) kurulumIzleyicisiniYaz(onboardingWizard.trackerId);
     toast('Kurulum tamam. Tarama arka planda başladı.', 'ok');
-    loadOperations();
-    pollTenants();
     onboardingWizard.loading = false;
     refreshPlan();
     navigate('/dashboard', { replace: true });
@@ -1157,6 +1322,8 @@ function resetOnboardingWizard() {
     city: '',
     competitors: [],
     selectedCompetitorUrls: [],
+    rakipKapali: false,
+    epostaGitmedi: false,
     installMethod: 'wordpress',
     loading: false,
     loadingCompetitors: false,
@@ -1185,6 +1352,16 @@ function wireOnboardingWizard() {
          kontrollerinin hepsini bozardı. */
       onboardingWizard.step = 1;
       onboardingWizard.odemeBekliyor = Boolean(onboardingWizard.paket);
+      /* ⚠️⚠️ DOĞRULAMA E-POSTASI GİDEMEDİYSE SÖYLE (08-14). Sunucu bunu ZATEN
+         raporluyor (`verificationEmailSent` + `emailDelivery.sent/configured`)
+         ama istemci yanıtın yalnız token alanlarını okuyordu: SMTP düşükse
+         kullanıcı hiç gelmeyecek bir e-postayı bekliyordu.
+         ⚠️ Toast DEĞİL kalıcı satır: toast 4 saniyede kayboluyor ve sihirbaz
+            zaten yeniden çiziliyor. Satır `renderOnboardingWizard` içinde
+            basılıyor ki adım değişse de kalsın.
+         ⚠️ `=== false` KONTROLÜ ŞART: alan hiç gelmeyen bir sürümde
+            `undefined` olur ve o zaman uyarı basmak yanlış olurdu. */
+      onboardingWizard.epostaGitmedi = (result && result.verificationEmailSent === false);
       /* ⚠️ Paket özeti için katalog. Hata YUTULUYOR: özet gösterilemese bile
          ödeme düğmesi çalışmalı — `startCheckout` paketi sunucuda doğruluyor.
          ⚠️ Fiyat sunucudan; istemcide sabit rakam yazma. */
@@ -1299,7 +1476,7 @@ function renderLogin() {
       <div class="fcard">
         <div class="fbody">
           <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30"></a>
-          <div class="f-head"><h2>Tekrar hoş geldin</h2><p>Hesabına giriş yap ve panele dön.</p></div>
+          <div class="f-head"><h1>Tekrar hoş geldin</h1><p>Hesabına giriş yap ve panele dön.</p></div>
           <form id="authForm">
             <div class="frow"><label class="fl" for="lgEmail">E-posta</label><input id="lgEmail" class="input" name="email" type="email" required autocomplete="email" placeholder="adiniz@eposta.com"></div>
             <div class="frow"><label class="fl" for="lgPass">Şifre</label>
@@ -1393,7 +1570,7 @@ function renderAuth(mode = 'login') {
                ⚠️ BU YORUMA TERS TIRNAK KOYMA: blok bir şablon dizesinin içinde,
                   ters tırnak dizeyi kapatıp app.js'i bozuyor (iki kez yaşandı). -->
           <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30"></a>
-          <div class="f-head"><h2>Çalışma alanını oluştur</h2><p>İlk teknik taraman ve AI görünürlük ölçümün için hesabını aç.</p></div>
+          <div class="f-head"><h1>Çalışma alanını oluştur</h1><p>İlk teknik taraman ve AI görünürlük ölçümün için hesabını aç.</p></div>
           <form id="authForm">
             <div class="frow"><label class="fl">Ad Soyad</label><input class="input" name="name" required autocomplete="name" placeholder="Adınız Soyadınız"></div>
             <div class="frow"><label class="fl">Şirket / çalışma alanı</label><input class="input" name="workspaceName" required autocomplete="organization" placeholder="Acme Ajans"></div>
@@ -1514,7 +1691,7 @@ function wireSectorAutofill() {
 
 function render2faPrompt(email, password) {
   authShell(`
-      <div class="f-head"><h2>İki adımlı doğrulama</h2><p>Authenticator uygulamandaki 6 haneli kodu gir.</p></div>
+      <div class="f-head"><h1>İki adımlı doğrulama</h1><p>Authenticator uygulamandaki 6 haneli kodu gir.</p></div>
       <form id="totpForm">
         <div class="frow"><input class="input" id="totpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="32" placeholder="123456" style="text-align:center;letter-spacing:.3em;font-size:18px"></div>
         <label class="rem" style="font-size:12px"><input type="checkbox" id="useBackup"><span class="box"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span> Telefonum yok, yedek kurtarma kodu kullanacağım</label>
@@ -1610,7 +1787,7 @@ function render2faCard(enabled) {
 
 function renderEmailSent({ title, message, email, devLink = '', devLinkLabel = 'Bağlantıyı aç' } = {}) {
   authShell(`
-    <div class="f-head"><h2>${esc(title || 'E-posta gönderildi')}</h2><p>${esc(message || 'İşlem bağlantısı e-posta adresinize gönderildi.')}</p></div>
+    <div class="f-head"><h1>${esc(title || 'E-posta gönderildi')}</h1><p>${esc(message || 'İşlem bağlantısı e-posta adresinize gönderildi.')}</p></div>
     ${email ? `<div class="frow"><span class="input" style="display:block;opacity:.8">${esc(email)}</span></div>` : ''}
     ${devLink ? `<a href="${esc(devLink)}" class="btn btn-ink" style="text-align:center;margin-bottom:12px">${esc(devLinkLabel)}</a>` : ''}
     <div class="foot"><a href="/login" class="flink">← Girişe dön</a> · <a href="/forgot-password" class="flink">Şifre sıfırla</a></div>`);
@@ -1618,7 +1795,7 @@ function renderEmailSent({ title, message, email, devLink = '', devLinkLabel = '
 
 function renderResendVerification() {
   authShell(`
-    <div class="f-head"><h2>Doğrulama e-postasını yeniden gönder</h2><p>Hesabınız doğrulanmamışsa yeni doğrulama bağlantısı e-postanıza gönderilir.</p></div>
+    <div class="f-head"><h1>Doğrulama e-postasını yeniden gönder</h1><p>Hesabınız doğrulanmamışsa yeni doğrulama bağlantısı e-postanıza gönderilir.</p></div>
     <form id="resendVerificationForm">
       <div class="frow"><label class="fl">E-posta</label><input class="input" name="email" type="email" required placeholder="ad@sirket.com"></div>
       <button type="submit" class="btn btn-ink">Doğrulama e-postası gönder</button>
@@ -1655,7 +1832,7 @@ function renderResendVerification() {
 
 function renderForgotPassword() {
   authShell(`
-    <div class="f-head"><h2>Şifremi unuttum</h2><p>Hesabınız kayıtlıysa sıfırlama bağlantısı e-postanıza gönderilir.</p></div>
+    <div class="f-head"><h1>Şifremi unuttum</h1><p>Hesabınız kayıtlıysa sıfırlama bağlantısı e-postanıza gönderilir.</p></div>
     <form id="forgotForm">
       <div class="frow"><label class="fl">E-posta</label><input class="input" name="email" type="email" required placeholder="ad@sirket.com"></div>
       <button type="submit" class="btn btn-ink">Sıfırlama e-postası gönder</button>
@@ -1694,7 +1871,7 @@ function renderForgotPassword() {
 function renderResetPassword() {
   const token = routeParams().get('token') || '';
   authShell(`
-    <div class="f-head"><h2>Şifre sıfırla</h2><p>${token ? 'Yeni parolanızı belirleyin.' : 'Sıfırlama bağlantısı eksik veya hatalı.'}</p></div>
+    <div class="f-head"><h1>Şifre sıfırla</h1><p>${token ? 'Yeni parolanızı belirleyin.' : 'Sıfırlama bağlantısı eksik veya hatalı.'}</p></div>
     ${token ? `<form id="resetForm">
       <div class="frow"><label class="fl">Yeni parola</label><input class="input" name="password" type="password" required minlength="8" placeholder="En az 8 karakter"></div>
       <div class="frow"><label class="fl">Yeni parola tekrar</label><input class="input" name="confirmPassword" type="password" required minlength="8" placeholder="Tekrar"></div>
@@ -1721,7 +1898,7 @@ function renderResetPassword() {
         body: { token, password: data.password },
       });
       authShell(`
-        <div class="f-head"><h2>Şifre sıfırlandı</h2><p>Yeni parolanızla giriş yapabilirsiniz.</p></div>
+        <div class="f-head"><h1>Şifre sıfırlandı</h1><p>Yeni parolanızla giriş yapabilirsiniz.</p></div>
         <a href="/login" class="btn btn-ink" style="text-align:center">Giriş yap</a>`);
     } catch (err) {
       toast(err.message, 'error');
@@ -1735,7 +1912,7 @@ async function renderVerifyEmail() {
   const token = routeParams().get('token') || '';
   if (!token) {
     authShell(`
-      <div class="f-head"><h2>E-posta doğrulama</h2><p style="color:#d2493d">Doğrulama bağlantısı eksik veya hatalı.</p></div>
+      <div class="f-head"><h1>E-posta doğrulama</h1><p style="color:#d2493d">Doğrulama bağlantısı eksik veya hatalı.</p></div>
       <a href="/login" class="btn btn-ink" style="text-align:center">← Girişe dön</a>`);
     return;
   }
@@ -1748,12 +1925,36 @@ async function renderVerifyEmail() {
       body: { token },
     });
     authShell(`
-      <div class="f-head"><h2>E-posta doğrulandı ✓</h2><p>Hesabınız doğrulandı. Panelde oturum açabilirsiniz.</p></div>
+      <div class="f-head"><h1>E-posta doğrulandı ✓</h1><p>Hesabınız doğrulandı. Panelde oturum açabilirsiniz.</p></div>
       <a href="/login" class="btn btn-ink" style="text-align:center">Giriş yap</a>`);
   } catch (err) {
-    authShell(`
-      <div class="f-head"><h2>Doğrulama başarısız</h2><p style="color:#d2493d">${esc(err.message)}</p></div>
-      <a href="/login" class="btn btn-ink" style="text-align:center">← Girişe dön</a>`);
+    /* ⚠️⚠️ İKİNCİ TIKLAMA "BAŞARISIZLIK" DEĞİL. Kurumsal e-posta tarayıcıları
+       (Outlook Safe Links, antivirüs) linkleri kendiliğinden AÇIYOR; token tek
+       kullanımlık olduğu için kullanıcının kendi tıkladığı ikinci istek
+       "Token daha önce kullanılmış." diyordu ve ekranda tek çıkış "← Girişe
+       dön"dü. Yani e-postası ASLINDA doğrulanmış kullanıcı kırmızı bir
+       "Doğrulama başarısız" görüyordu.
+       ⚠️ Mesaj metni sözleşme: `services/authTokens.js` "Token daha önce
+          kullanılmış." / "Token süresi dolmuş." döndürüyor. Metin değişirse
+          buradaki ayrıştırma da güncellenmeli (kod alanı yok, o yüzden
+          metne bakıyoruz).
+       ⚠️⚠️ İKİNCİ METİN DE AYNI OLAY (08-14, üçüncü tur): `authTokens.js`
+          "Token artık geçerli değil." de dönebiliyor. Bu, aynı token'ın YARIŞ
+          hâli: `updateMany` count 0, yani iki istek aynı anda tüketmeye
+          çalışmış. Outlook Safe Links taraması ile kullanıcının tıklaması
+          eşzamanlı olursa tam bu mesaj geliyordu ve kullanıcı kırmızı
+          "Doğrulama tamamlanamadı" ekranına düşüyordu. Desende ikisi de var.
+       ⚠️ Her koşulda /resend-verification çıkışı var: süresi dolan token'ın
+          tek çözümü yeni bağlantı ve kullanıcı onu göremiyordu. */
+    const mesaj = String((err && err.message) || '');
+    const zatenKullanildi = /daha önce kullan|artık geçerli değil/i.test(mesaj);
+    authShell(zatenKullanildi
+      ? `<div class="f-head"><h1>Bu bağlantı zaten kullanılmış</h1><p>Adresin büyük olasılıkla doğrulandı: doğrulama bağlantısı tek kullanımlıktır ve e-posta tarayıcıları bazen bağlantıyı kendiliğinden açar. Giriş yapıp devam edebilirsin.</p></div>
+      <a href="/login" class="btn btn-ink" style="text-align:center">Giriş yap</a>
+      <div class="foot">Hâlâ doğrulanmadı uyarısı görüyorsan <a href="/resend-verification" class="flink">yeni bağlantı iste</a>.</div>`
+      : `<div class="f-head"><h1>Doğrulama tamamlanamadı</h1><p style="color:#d2493d">${esc(mesaj)}</p></div>
+      <a href="/resend-verification" class="btn btn-ink" style="text-align:center">Yeni doğrulama bağlantısı gönder</a>
+      <div class="foot"><a href="/login" class="flink">← Girişe dön</a></div>`);
   }
 }
 
@@ -2575,6 +2776,18 @@ const ODEME_ISTEK_ANAHTARI = 'okami:odeme-istegi';
 
 async function startCheckout(packageId, btn) {
   const form = document.getElementById('billingProfileForm');
+  /* ⚠️ FORM HİÇ YOKSA SESSİZ KALMA (08-14). `formGecerliMi(null)` false
+     döndürüyor, yani düğme hiçbir şey yapmadan susuyordu. Yeni panelin
+     Faturalandırma ekranında fatura alanları YOK (yalnız sihirbazın ödeme
+     adımında var); yukarıdaki yorumun "iki ekran da aynı formu kullanıyor"
+     cümlesi o ekran için geçerliliğini yitirmiş. Alanları oraya taşımak ayrı
+     bir iş; şimdilik kullanıcı en azından neden bir şey olmadığını görüyor.
+     ⚠️ Geçersiz form ile YOK form ayrı: geçersizde alan altı kırmızı satır
+        zaten çıkıyor, üstüne toast basmak gürültü olur. */
+  if (!form) {
+    toast('Ödeme fatura bilgileriyle başlıyor; paketi kayıt akışındaki ödeme adımından başlatabilirsin.', 'info');
+    return;
+  }
   /* ⚠️ `reportValidity()` DEĞİL: o `noValidate`i dinlemiyor ve tarayıcı
      baloncuğunu geri getiriyor. Gerekçe `formGecerliMi` tanımında. */
   if (!formGecerliMi(form)) return;
@@ -2589,6 +2802,11 @@ async function startCheckout(packageId, btn) {
     sessionStorage.setItem(ODEME_ISTEK_ANAHTARI, JSON.stringify({
       packageId,
       billingProfile,
+      /* ⚠️ ZAMAN DAMGASI ŞART: `/odeme` anahtarı artık okur okumaz SİLMİYOR
+         ("Tekrar dene" ve popup kip yedeği onu tekrar okuyabilsin diye), o
+         yüzden tazeliği buradan gelen damgayla ölçüyor. Damga yoksa istek
+         süresiz taze sayılır. */
+      t: Date.now(),
       // Özet oradan da çizilsin diye paket katalog kaydı taşınıyor (fiyat
       // yine SUNUCUDAN geldiği hâliyle; istemcide rakam üretilmiyor).
       paket: (billingPaketleri || []).find((x) => x.id === packageId) || null,
@@ -2655,7 +2873,10 @@ async function eskiGomuluCheckout(packageId, btn) {
   btn.textContent = original;
 }
 
-// Kullanım Rehberi — kavramlar, kurulum ve haftalık döngü (giriş gerektirmez).
+/* Kullanım Rehberi: kavramlar, kurulum ve haftalık döngü (giriş gerektirmez).
+   ⚠️⚠️ ÖLÜ KOD (08-14), `renderTerms` ile aynı gerekçe: `/rehber` üretimde
+      Next'e gidiyor, panel içindeki bağlantı da artık yakalanmıyor. Panelin
+      KENDİ rehber ekranı ayrı ve yaşıyor (data-screen="rehber"). */
 function renderGuide() {
   chrome(Boolean(store.token));
   const back = store.token
@@ -2748,6 +2969,12 @@ function renderKvkk() {
   ].join(''));
 }
 
+/* ⚠️⚠️ ÖLÜ KOD (08-14): üretimde bu fonksiyona ULAŞILMIYOR. Caddy `/sozlesme`yi
+   Next'e yolluyor ve `landing/src/app/sozlesme` sayfası basılıyor; panel içi
+   bağlantılar da artık yakalanmıyor (gerekçe APP_ROUTE_PATTERN tanımında).
+   Yalnız doğrudan Express'e (localhost:3000) gidilirse çalışır.
+   ⚠️ METNİ BURADA GÜNCELLEME: tek gerçek Next sürümü. İki kopya ayrışırsa
+      yasal metin giriş yoluna göre değişir, 08-14'te tam bu ölçüldü. */
 function renderTerms() {
   legalShell('Kullanım Şartları', '7 Ağustos 2026', [
     // ⚠️⚠️ 2026-08-07: KİMLİK BİLGİSİ EKLENDİ, üstteki cümleye DOKUNULMADI.
@@ -3050,7 +3277,14 @@ async function loadOperations() {
   }
 }
 
-// Onboarding asenkron: yeni tenant görünene kadar birkaç kez yokla.
+/* Onboarding asenkron: yeni tenant görünene kadar birkaç kez yokla.
+   ⚠️⚠️ BU YOKLAYICI YALNIZ ESKİ `renderDashboard()` EKRANINDA İŞE YARAR.
+      `loadTenants` → `#tenantList`, `loadOperations` → `#operationList`; iki
+      kimlik de YENİ panelde YOK, ikisi de `if (!el) return` ile sessizce
+      no-op ediyor. 08-14'e kadar `submitOnboardingWizard` buna güveniyordu
+      ("panel 5 saniyede bir tazelenir") ve kullanıcı kurulumdan sonra boş
+      panele düşüyordu. Yeni panelin karşılığı: `kurulumIzleyicisiniIsle`.
+      Buraya yeni bir çağrı eklemeden önce hedef DOM'un var olduğunu doğrula. */
 function pollTenants() {
   let n = 0;
   const tick = async () => {
@@ -6323,6 +6557,7 @@ function wireInjectorSetup(tenant) {
 // .okp altinda scoped CSS app.html'de. Statik veri (sonra canli veriye baglanacak). #screens + .okp kapatilir.
 function renderOverview(){
   chrome(false);
+  _visPencere = 7; // taze markup: seçici Haftalık'ta açılıyor, etiket de onunla uyumlu kalsın
   // Panel kendi zeminini boyar ve ortalamayı iç kapları yapar → `#view`'in
   // max-width/mx-auto/padding sınırını kaldır, yoksa iki yanda body zemini şerit olarak
   // görünür (farklı --page yüzünden dikiş olarak). Ayrıntı: app.html `#view.view-bleed`.
@@ -6423,10 +6658,17 @@ function renderOverview(){
               <span class="lbl">Taranan Prompt</span>
               <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>
             </div>
-            <div class="num"><span class="count" id="kpiPrompt" data-to="24">0</span></div>
+            <!-- 08-14: SAHTE BAŞLANGIÇ DEĞERLERİ MARKUP'TAN ÇIKARILDI.
+                 Burada 24 promptluk bir sayaç, yukarı tırmanan bir sparkline ve
+                 +6 deltasi vardi; hicbiri veriye bagli degildi. loadKpis()
+                 gercek seriyi bastigi icin mutlu yolda gorunmuyorlardi ama
+                 sifir siteli kullanicida ve /kpis patladiginda ekranda
+                 kaliyorlardi. Kural: sahteyi JS ile gizleme, markup'a yazma.
+                 UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken kapanir. -->
+            <div class="num"><span class="count" id="kpiPrompt">—</span></div>
             <div class="foot">
-              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkPrompt" points="0,22 14,20 28,18 42,16 56,15 70,13 82,11 96,9" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span class="delta up" id="dlPrompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>6</span>
+              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkPrompt" points="0,15 96,15" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="delta up" id="dlPrompt" style="display:none"></span>
             </div>
           </div>
           <div class="kpi">
@@ -6434,10 +6676,10 @@ function renderOverview(){
               <span class="lbl">Aylık Atıf</span>
               <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg></span>
             </div>
-            <div class="num"><span class="count" id="kpiAtif" data-to="7">0</span></div>
+            <div class="num"><span class="count" id="kpiAtif">—</span></div>
             <div class="foot">
-              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkAtif" points="0,26 14,24 28,25 42,20 56,18 70,16 82,12 96,9" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span class="delta up" id="dlAtif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span>
+              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkAtif" points="0,15 96,15" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="delta up" id="dlAtif" style="display:none"></span>
             </div>
           </div>
           <div class="kpi">
@@ -6445,24 +6687,21 @@ function renderOverview(){
               <span class="lbl">Rakip Açığı</span>
               <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5"/><path d="M21 3 9 15"/><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/></svg></span>
             </div>
-            <div class="num">−<span class="count" id="kpiGap" data-to="12">0</span></div>
+            <div class="num"><span class="count" id="kpiGap">—</span></div>
             <div class="foot">
-              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkGap" points="0,8 14,11 28,10 42,14 56,16 70,19 82,18 96,22" stroke="var(--neg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span class="delta down" id="dlGap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>3</span>
+              <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkGap" points="0,15 96,15" stroke="var(--neg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="delta down" id="dlGap" style="display:none"></span>
             </div>
           </div>
         </div>
 
-        <!-- Uyarı / nudge -->
-        <div class="nudge" id="nudge">
-          <span class="ni"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
-          <div class="nt" id="nudgeText"><b>Rakip "Northwind" 3 promptta seni geçti.</b> <span>Perplexity + AI Overviews'ta görünürlük düştü.</span></div>
-          <div class="na">
-            <button class="lnkbtn">Sonra hatırlat</button>
-            <button class="lnkbtn">İncele →</button>
-            <button class="xbtn" onclick="document.getElementById('nudge').remove()">✕</button>
-          </div>
-        </div>
+        <!-- 08-14: UYDURMA NUDGE BLOĞU KALDIRILDI.
+             Burada sabit bir uyari vardi (bir rakibin adiyla, "3 promptta seni
+             gecti"). Hicbir veriye bagli degildi; wireOverviewData onu her
+             yuklemede JS ile siliyordu, yani yalniz gizleniyordu. Gercek
+             uyarilarin iki yeri var: topbar bildirim zili (loadNotifications)
+             ve anomalyBanner. Buraya sabit metin geri koyma.
+             UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken kapanir. -->
 
         <!-- Alan grafiği: AI Görünürlük Aktivitesi -->
         <div class="card">
@@ -6473,7 +6712,7 @@ function renderOverview(){
             </div>
           </div>
           <div class="areawrap">
-            <div class="tip" id="chartTip">12 Haz · 7 atıf <span class="d">%38</span></div>
+            <div class="tip" id="chartTip" style="display:none"></div>
             <svg viewBox="0 0 760 280" preserveAspectRatio="none" role="img" aria-label="Görünürlük trendi">
               <defs>
                 <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
@@ -6486,14 +6725,17 @@ function renderOverview(){
                 <line x1="40" y1="60" x2="720" y2="60"/><line x1="40" y1="110" x2="720" y2="110"/>
                 <line x1="40" y1="160" x2="720" y2="160"/><line x1="40" y1="210" x2="720" y2="210"/>
               </g>
-              <path d="M40,190 C78,190 78,170 116,170 C154,170 154,196 192,196 C230,196 230,150 268,150 C306,150 306,96 344,96 C382,96 382,150 420,150 C458,150 458,176 496,176 C534,176 534,130 572,130 C610,130 610,150 648,150 C686,150 682,108 720,108 L720,230 L40,230 Z" fill="url(#ag)"/>
-              <path d="M40,190 C78,190 78,170 116,170 C154,170 154,196 192,196 C230,196 230,150 268,150 C306,150 306,96 344,96 C382,96 382,150 420,150 C458,150 458,176 496,176 C534,176 534,130 572,130 C610,130 610,150 648,150 C686,150 682,108 720,108" fill="none" stroke="var(--accent-line)" stroke-width="2.5" stroke-linecap="round"/>
-              <line x1="344" y1="96" x2="344" y2="230" stroke="var(--accent-line)" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>
-              <circle cx="344" cy="96" r="5.5" fill="var(--card)" stroke="var(--accent-line)" stroke-width="3"/>
-              <g fill="var(--faint)" font-size="11" font-family="inherit">
-                <text x="40" y="252">Oca</text><text x="190" y="252">Mar</text><text x="340" y="252">May</text>
-                <text x="490" y="252">Tem</text><text x="630" y="252">Eyl</text>
-              </g>
+              <!-- 08-14: iki path BOŞ geliyor. Eskiden burada uydurma bir
+                   yukselis egrisi (ve onun uzerinde bir isaret noktasi + ay
+                   etiketleri) vardi; veri yokken ekranda "yukseliyorsun" diyen
+                   sahte bir grafik kaliyordu. Gercek yol: wireOverviewData ve
+                   loadKpis timeline.weeks'ten d ozniteligini yaziyor, iki
+                   noktadan az veri varsa kartin tamami gizleniyor.
+                   UYARI: bu yoruma TERS TIRNAK koyma. -->
+              <path d="" fill="url(#ag)"/>
+              <path d="" fill="none" stroke="var(--accent-line)" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="344" y1="96" x2="344" y2="230" stroke="var(--accent-line)" stroke-width="1" stroke-dasharray="4 4" opacity="0"/>
+              <circle cx="344" cy="96" r="5.5" fill="var(--card)" stroke="var(--accent-line)" stroke-width="3" opacity="0"/>
               <line id="chartCross" x1="344" y1="40" x2="344" y2="230" stroke="var(--accent-line)" stroke-width="1" stroke-dasharray="4 4" opacity="0"/>
               <circle id="chartHot" cx="344" cy="96" r="5.5" fill="var(--card)" stroke="var(--accent-line)" stroke-width="3" opacity="0"/>
               <rect id="chartHit" x="40" y="40" width="680" height="190" fill="transparent" style="cursor:crosshair"/>
@@ -6503,70 +6745,38 @@ function renderOverview(){
 
         <!-- Önce/Sonra vaka kartı (doğrulanmış lift) -->
         <div class="card">
-          <div class="card-h"><div><div class="t">Doğrulanmış Lift</div><div class="s">Son boost · 7 günlük önce/sonra ölçümü</div></div><span class="badge ok" id="liftBadge"><span class="pt"></span>VERIFIED</span></div>
+          <div class="card-h"><div><div class="t">Doğrulanmış Lift</div><div class="s">Son boost · 7 günlük önce/sonra ölçümü</div></div><span class="badge" id="liftBadge"><span class="pt"></span>—</span></div>
+          <!-- 08-14: onceki/sonraki yuzdeler BOS. Sabit %24 → %32 ve
+               "5 motorda dogrulandi · +8 puan" yaziyordu; kart yalniz gercek
+               olcum varken aciliyor (wireOverviewData before/after dalinda),
+               veri yoksa gizleniyor. Rakam yazma. -->
           <div class="case">
-            <div class="cside"><div class="cl">Önce</div><div class="cn">%24</div></div>
+            <div class="cside"><div class="cl">Önce</div><div class="cn">—</div></div>
             <div class="carrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-            <div class="cside after"><div class="cl">Sonra</div><div class="cn">%32</div></div>
+            <div class="cside after"><div class="cl">Sonra</div><div class="cn">—</div></div>
           </div>
           <div style="display:flex; align-items:center; justify-content:space-between; margin-top:14px; font-size:12.5px; color:var(--sub)">
-            <span id="liftSummary">5 motorda doğrulandı · <b style="color:var(--pos)">+8 puan</b></span><span class="seeall" data-screen="content">Vaka raporu →</span>
+            <span id="liftSummary"></span><span class="seeall" data-screen="content">Vaka raporu →</span>
           </div>
         </div>
 
         <!-- Pazar Payı (SoV) -->
         <div class="card">
-          <div class="card-h"><div><div class="t">Pazar Payı (SoV)</div><div class="s">Hedef sorgularda sen vs rakipler</div></div><span class="badge no" id="sovGap"><span class="pt"></span>−12 açık</span></div>
-          <div class="sov" id="sovBody">
-            <div class="sovrow"><span class="sl you">siteniz</span><div class="sovbar you"><i data-w="32"></i></div><span class="sv">%32</span></div>
-            <div class="sovrow"><span class="sl">Northwind Yapı</span><div class="sovbar"><i data-w="44"></i></div><span class="sv">%44<small>▲ önde</small></span></div>
-            <div class="sovrow"><span class="sl">XYZ Dekorasyon</span><div class="sovbar"><i data-w="24"></i></div><span class="sv">%24</span></div>
-            <div class="sovrow"><span class="sl">Usta Boya</span><div class="sovbar"><i data-w="18"></i></div><span class="sv">%18</span></div>
-          </div>
+          <div class="card-h"><div><div class="t">Pazar Payı (SoV)</div><div class="s">Hedef sorgularda sen vs rakipler</div></div><span class="badge" id="sovGap"><span class="pt"></span>—</span></div>
+          <!-- 08-14: uydurma rakip satirlari (bir marka adiyla, %44 "onde")
+               kaldirildi. Kart yalniz ins.competitors doluysa aciliyor;
+               bos kalirsa wireOverviewData onu gizliyor. -->
+          <div class="sov" id="sovBody"></div>
         </div>
 
-        <!-- Tablo: Son Atıflar -->
-        <div class="card">
-          <div class="card-h">
-            <div><div class="t">Son Atıflar</div><div class="s">Hangi promptta, hangi motor seni kaynak gösterdi</div></div>
-            <span class="seeall">Tümünü gör →</span>
-          </div>
-          <div class="tblwrap"><table>
-            <thead><tr><th>Prompt</th><th>Motor</th><th>Durum</th><th>Pozisyon</th><th>Tarih</th><th class="right-num">Skor katkısı</th></tr></thead>
-            <tbody id="citeBody">
-              <tr>
-                <td><div class="qcell"><span class="qi">💬</span><div><b>en iyi yapı market İstanbul</b><span>Değerlendirme</span></div></div></td>
-                <td><span class="eng"><span class="b" style="background:#10a37f">A</span>OpenAI</span></td>
-                <td><span class="badge ok"><span class="pt"></span>Atıf var</span></td>
-                <td>#2</td><td>12 Haz 2026</td><td class="right-num" style="color:var(--pos)">+3.1</td>
-              </tr>
-              <tr>
-                <td><div class="qcell"><span class="qi">💬</span><div><b>boya ve dekorasyon önerisi</b><span>Karar</span></div></div></td>
-                <td><span class="eng"><span class="b" style="background:#4285f4">G</span>Gemini</span></td>
-                <td><span class="badge ok"><span class="pt"></span>Atıf var</span></td>
-                <td>#1</td><td>12 Haz 2026</td><td class="right-num" style="color:var(--pos)">+4.0</td>
-              </tr>
-              <tr>
-                <td><div class="qcell"><span class="qi">💬</span><div><b>laminat parke fiyatları</b><span>Keşif</span></div></div></td>
-                <td><span class="eng"><span class="b" style="background:#20808d">P</span>Perplexity</span></td>
-                <td><span class="badge mid"><span class="pt"></span>Kısmi</span></td>
-                <td>#6</td><td>11 Haz 2026</td><td class="right-num" style="color:var(--warn)">+0.8</td>
-              </tr>
-              <tr>
-                <td><div class="qcell"><span class="qi">💬</span><div><b>İstanbul tadilat firması</b><span>Karar</span></div></div></td>
-                <td><span class="eng"><span class="b" style="background:#6e6e73">AI</span>AI Overview</span></td>
-                <td><span class="badge no"><span class="pt"></span>Yok</span></td>
-                <td>—</td><td>11 Haz 2026</td><td class="right-num" style="color:var(--faint)">0</td>
-              </tr>
-              <tr>
-                <td><div class="qcell"><span class="qi">💬</span><div><b>ev boyama maliyeti 2026</b><span>Keşif</span></div></div></td>
-                <td><span class="eng"><span class="b" style="background:#d97757">C</span>Claude</span></td>
-                <td><span class="badge ok"><span class="pt"></span>Atıf var</span></td>
-                <td>#3</td><td>10 Haz 2026</td><td class="right-num" style="color:var(--pos)">+2.4</td>
-              </tr>
-            </tbody>
-          </table></div>
-        </div>
+        <!-- 08-14: "SON ATIFLAR" KARTI KALDIRILDI (markup + JS gizlemesi).
+             Besi uydurma satir vardi (prompt, motor, pozisyon, tarih, skor
+             katkisi) ve wireOverviewData karti HER yuklemede JS ile
+             gizliyordu, yani hicbir kullanici veri goremiyordu ama sahte
+             satirlar dosyada duruyordu. Bu tabloyu besleyecek bir uc yok:
+             atif kirilimi bugun AI Gorunurluk ekraninda (kaybedilen/kazanan
+             sorgular). Geri getirmek istersen once ucu yaz.
+             UYARI: bu yoruma TERS TIRNAK koyma. -->
       </div>
 
       <!-- SAĞ KOLON -->
@@ -6574,7 +6784,7 @@ function renderOverview(){
 
         <!-- Skor halkası (donut) -->
         <div class="card">
-          <div class="card-h"><div class="t">Görünürlük Skoru</div><span class="delta up" id="scoreDelta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>4.2</span></div>
+          <div class="card-h"><div class="t">Görünürlük Skoru</div><span class="delta up" id="scoreDelta" style="display:none"></span></div>
           <div class="gauge">
             <div class="ring">
               <svg viewBox="0 0 118 118">
@@ -6582,12 +6792,16 @@ function renderOverview(){
                 <circle id="gaugeArc" cx="59" cy="59" r="52" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
               </svg>
               <span class="gtarget"></span>
-              <div class="gv"><b><span class="count" id="tnScore" data-to="32">0</span>%</b><span>görünürlük</span></div>
+              <div class="gv"><b><span class="count" id="tnScore">—</span></b><span>görünürlük</span></div>
             </div>
+            <!-- 08-14: sabit %32 / %45 / %28 degerleri kaldirildi. Skor ve
+                 onceki donem gercek metrikten yaziliyor; "Sektor hedefi"
+                 satirinin arkasinda HICBIR olcum yok, o yuzden markup'ta bos
+                 ve wireOverviewData satiri gizliyor. Sayi uydurma. -->
             <div class="gmeta">
-              <div class="gline"><span><span class="gdot" style="background:var(--accent)"></span>Bu dönem</span><b id="gCur">%32</b></div>
-              <div class="gline"><span><span class="gdot" style="background:var(--ink)"></span>Sektör hedefi</span><b id="gTarget">%45</b></div>
-              <div class="gline"><span><span class="gdot" style="background:var(--rule)"></span>Geçen dönem</span><b id="gPrev">%28</b></div>
+              <div class="gline"><span><span class="gdot" style="background:var(--accent)"></span>Bu dönem</span><b id="gCur">—</b></div>
+              <div class="gline" style="display:none"><span><span class="gdot" style="background:var(--ink)"></span>Sektör hedefi</span><b id="gTarget">—</b></div>
+              <div class="gline"><span><span class="gdot" style="background:var(--rule)"></span>Geçen dönem</span><b id="gPrev">—</b></div>
             </div>
           </div>
         </div>
@@ -6596,10 +6810,14 @@ function renderOverview(){
         <!-- Öncelikli Aksiyonlar (koçing) -->
         <div class="card">
           <div class="card-h"><div><div class="t">Öncelikli Aksiyonlar</div><div class="s">Skoru en çok yükseltecek işler</div></div><span class="seeall" data-screen="actions">Tümü</span></div>
-          <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">FAQPage schema ekle (hizmet sayfaları)</div><div class="atags"><span class="tag imp">Etki: yüksek</span><span class="tag eff">Efor: düşük</span></div></div></div>
-          <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">"laminat parke" promptuna içerik üret</div><div class="atags"><span class="tag imp">Etki: yüksek</span><span class="tag eff">Efor: orta</span></div></div></div>
-          <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">llms.txt'e hizmet kapsamı satırı ekle</div><div class="atags"><span class="tag imp">Etki: orta</span><span class="tag eff">Efor: düşük</span></div></div></div>
-          <div class="act done"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">Organization schema sameAs bağla</div><div class="atags"><span class="tag eff">Tamamlandı · +1.8 puan</span></div></div></div>
+          <!-- 08-14: dort uydurma aksiyon satiri kaldirildi ("+1.8 puan"
+               gozlemi dahil). wireOverviewData bu karti YALNIZ
+               coaching.actions varsa dolduruyordu, yani coaching gelmeyen
+               tenant'ta sahte satirlar ekranda kaliyordu.
+               UYARI: doldurucu artik #ovActList kimligine yaziyor; eskiden
+               ilk .act ogesini bulup ebeveynine yaziyordu ve satirlar
+               silinince o secici bos donuyordu. Kimligi degistirme. -->
+          <div id="ovActList"><div class="s" style="padding:10px 2px">Aksiyonlar ilk tam taramadan sonra burada listelenir.</div></div>
         </div>
 
         <!-- Motor Performansı (gerçek veri: insights.engines; veri yoksa gizlenir) -->
@@ -6652,13 +6870,21 @@ function renderOverview(){
       </div>
     </div>
 
-    <!-- Boş durum (ilk tenant) -->
+    <!-- Boş durum (henüz hiç site yok)
+         ⚠️ 08-14 METİN DÜZELTMESİ: burada "Bu tenant için ilk taramayı başlat"
+            yazıyordu; oysa bu ekran tam olarak HİÇ tenant'ı olmayan kullanıcıya
+            çıkıyor. Cümle kullanıcının olmayan bir şeyine atıf yapıyordu ve
+            düğme onu sihirbaza atıyordu (ikinci kez tamamlarsa aynı site için
+            ikinci onboarding işi kuyruğa giriyordu).
+         ⚠️ Kurulumu yeni bitmiş kullanıcı bu kutuyu GÖRMEZ: wireOverviewData
+            izleyici (trackerId) varsa yerine "kurulumun hazırlanıyor" durumunu
+            basıyor. -->
     <div id="emptyView" style="display:none">
-      <div class="empty">
+      <div class="empty" id="emptyBox">
         <span class="ei"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span>
-        <h3>Henüz veri yok</h3>
-        <p>Bu tenant için ilk taramayı başlat: 6 AI motorunda görünürlüğünü ölçelim. İlk skorun ~2 dakikada hazır.</p>
-        <button class="btn btn-ink" id="emptyStart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> İlk taramayı başlat</button>
+        <h3>Henüz siten yok</h3>
+        <p>İlk siteni ekle: 6 AI motorunda görünürlüğünü ölçelim. Kurulum 2 dakika, ilk skor birkaç dakika sonra hazır.</p>
+        <button class="btn btn-ink" id="emptyStart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Siteni ekle</button>
       </div>
     </div>
 
@@ -6697,12 +6923,15 @@ function renderOverview(){
             <svg viewBox="0 0 420 150" preserveAspectRatio="none" style="width:100%; height:auto">
               <defs><linearGradient id="tlg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent-bright)" stop-opacity=".25"/><stop offset="1" stop-color="var(--accent-bright)" stop-opacity="0"/></linearGradient></defs>
               <g stroke="var(--hair)" stroke-width="1"><line x1="0" y1="40" x2="420" y2="40"/><line x1="0" y1="80" x2="420" y2="80"/><line x1="0" y1="120" x2="420" y2="120"/></g>
-              <path id="visTlArea" d="M10,110 C60,110 60,92 110,92 C160,92 160,74 210,74 C260,74 260,56 310,56 C360,56 365,42 410,40 L410,140 L10,140 Z" fill="url(#tlg)"/>
-              <path id="visTlLine" d="M10,110 C60,110 60,92 110,92 C160,92 160,74 210,74 C260,74 260,56 310,56 C360,56 365,42 410,40" fill="none" stroke="var(--accent-line)" stroke-width="2.5" stroke-linecap="round"/>
-              <path d="M10,98 L410,96" fill="none" stroke="var(--sub)" stroke-width="1.5" stroke-dasharray="5 5" opacity=".5"/>
-              <circle cx="410" cy="40" r="4" fill="var(--card)" stroke="var(--accent-line)" stroke-width="3"/>
+              <!-- 08-14: iki path BOS. Burada uydurma bir yukselis egrisi ve
+                   onun ustunde bir "rakip ortalamasi" cizgisi vardi; timeline
+                   verisi olmayan tenant grafikte tirmanis goruyordu.
+                   bindVisibility gercek weeks dizisinden d ozniteligini yaziyor,
+                   veri yoksa bos birakiyor. -->
+              <path id="visTlArea" d="" fill="url(#tlg)"/>
+              <path id="visTlLine" d="" fill="none" stroke="var(--accent-line)" stroke-width="2.5" stroke-linecap="round"/>
             </svg>
-            <div style="display:flex; gap:16px; font-size:11.5px; color:var(--sub); margin-top:8px"><span><span style="display:inline-block; width:10px; height:3px; background:var(--accent-line); vertical-align:middle; margin-right:5px"></span>Marka görünürlüğü</span><span><span style="display:inline-block; width:10px; border-top:2px dashed var(--sub); vertical-align:middle; margin-right:5px"></span>Rakip ortalaması</span></div>
+            <div style="display:flex; gap:16px; font-size:11.5px; color:var(--sub); margin-top:8px"><span><span style="display:inline-block; width:10px; height:3px; background:var(--accent-line); vertical-align:middle; margin-right:5px"></span>Marka görünürlüğü</span></div>
           </div>
           <div id="visTlNotes">
             <div class="tl-sub">Bu hafta ne değişti?</div>
@@ -6711,14 +6940,10 @@ function renderOverview(){
       </div>
       <div class="card">
         <div class="card-h"><div><div class="t">Motor Performansı</div><div class="s">Her motorda birleşik görünürlük</div></div></div>
-        <div class="eng-grid" id="visEngGrid">
-          <div class="eng-card"><div class="eh"><span class="eb" style="background:#4285f4">G</span><span class="en">Gemini</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>3</span></div><div class="es">%41</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,24 16,20 32,21 48,15 64,16 80,11 96,8" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="eng-card"><div class="eh"><span class="eb" style="background:#10a37f">A</span><span class="en">OpenAI</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span></div><div class="es">%38</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,22 16,21 32,18 48,19 64,14 80,15 96,11" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="eng-card"><div class="eh"><span class="eb" style="background:#20808d">P</span><span class="en">Perplexity</span><span class="ed delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>1</span></div><div class="es">%29</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,12 16,14 32,13 48,17 64,16 80,19 96,20" stroke="var(--neg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="eng-card"><div class="eh"><span class="eb" style="background:#d97757">C</span><span class="en">Claude</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>4</span></div><div class="es">%33</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,25 16,22 32,20 48,16 64,14 80,12 96,7" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="eng-card"><div class="eh"><span class="eb" style="background:#1d1d1f">X</span><span class="en">Grok (xAI)</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>1</span></div><div class="es">%22</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,24 16,23 32,24 48,21 64,22 80,20 96,19" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="eng-card"><div class="eh"><span class="eb" style="background:#6e6e73">Co</span><span class="en">Copilot</span><span class="ed delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span></div><div class="es">%26</div><svg class="spark" viewBox="0 0 96 30" fill="none" style="width:100%"><polyline points="0,22 16,20 32,21 48,18 64,17 80,16 96,14" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        </div>
+        <div class="eng-grid" id="visEngGrid"></div>
+        <!-- 08-14: alti sahte motor karti (Gemini %41, OpenAI %38 …) markup'tan
+             cikarildi. bindEngineMotors gercek ins.engines listesiyle
+             dolduruyor, liste bossa karti gizliyor. Rakam yazma. -->
       </div>
       <div class="card">
         <div class="card-h"><div><div class="t">Prompt × Motor Görünürlük Isı Haritası</div><div class="s">Koyuluk = o promptta o motordaki görünürlük yoğunluğu</div></div></div>
@@ -6735,171 +6960,44 @@ function renderOverview(){
       </div>
        </div>
        <div class="vis-sub" data-sub="kaybedilen" id="visLost" hidden>
-      <div class="card">
-        <div class="card-h"><div><div class="t" style="color:var(--neg)">Hâlâ Kaybedilen Sorgular (4)</div><div class="s">Boost'a rağmen iyileşmeyen / rakibe kaptırılan sorgular</div></div><span class="seeall" data-screen="actions">Aksiyon öner →</span></div>
-        <div class="lost-row"><span class="lq">İstanbul'da profesyonel dekorasyon hizmeti veren firmalar</span><span class="lp">%8 <span class="ar">→</span> %8</span></div>
-        <div class="lost-row"><span class="lq">kaliteli boya badana işi yapan yerler İstanbul</span><span class="lp">%13 <span class="ar">→</span> %13</span></div>
-        <div class="lost-row"><span class="lq">ev tadilatında yardımcı olacak güvenilir ekip</span><span class="lp">%15 <span class="ar">→</span> <span class="dn">%12</span></span></div>
-        <div class="lost-row"><span class="lq">İstanbul parke döşeme ustası önerisi</span><span class="lp">%25 <span class="ar">→</span> %25</span></div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><div><div class="t">Neden Alıntılanmadınız?</div><div class="s">AI yanıtlarında marka görünürlüğü düşük + bazı satın alma niyetlerinde hiç görünmüyorsunuz</div></div><span class="badge no"><span class="pt"></span>Güven aralığı %17–%32 · n=120</span></div>
-        <div class="reason-item">
-          <div class="rh"><div class="rt">AI yanıtlarında marka görünürlüğü düşük</div><span class="tag high">Kritik</span></div>
-          <div class="rd">Mevcut görünürlük %32; rakip ortalaması %20. AI cevap üretirken markayı yeterince güçlü bir kaynak/varlık olarak seçmiyor.</div>
-        </div>
-        <div class="reason-item">
-          <div class="rh"><div class="rt">Bazı satın alma niyetlerinde hiç görünmüyorsunuz</div><span class="tag high">Kritik</span></div>
-          <div class="rd">%8: profesyonel dekorasyon hizmeti · %13: ev dekorasyonu uzman ekip · %13: kaliteli boya badana. Bu sorgular doğrudan hizmet talebine yakın; sayfa içeriği ve llms.txt net cevaplamalı.</div>
-        </div>
-        <div class="reason-item">
-          <div class="rh"><div class="rt">AI motorları başka kaynakları seçiyor</div><span class="tag high">Kritik</span></div>
-          <div class="rd">Gemini, "en iyi yapı market İstanbul" sorgusunda koctas.com.tr ve northwindyapi.com gösteriyor; sizi göstermiyor. Otorite ve kaynak erişimi boşluğu var.</div>
-        </div>
-      </div>
+      <!-- 08-14: dort uydurma "kaybedilen sorgu" satiri ve uc uydurma teshis
+           kutusu (rakip alan adlariyla, "Guven araligi %17-%32 · n=120")
+           markup'tan cikarildi. bindVisibility burayi coaching.failingQueries
+           + diagnosis.reasons ile dolduruyor; veri yoksa durust bos-durum
+           basiyor. Buraya sabit sorgu/oran yazma.
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+   
        </div>
        <div class="vis-sub" data-sub="gorevler" id="visTasks" hidden>
-      <div class="card">
-        <div class="card-h"><div><div class="t">Görev Listesi</div><div class="s">3 görev · 2 acil · 0 tamamlandı</div></div><span class="seeall" data-screen="actions">Tümü →</span></div>
-        <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">Görünmediğin sorgular için niyet-odaklı içerik bloğu ekle</div><div class="atags"><span class="tag high">Acil</span><span class="tag eff">Orta efor</span></div></div></div>
-        <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">FAQPage schema ekle (hizmet sayfaları)</div><div class="atags"><span class="tag high">Acil</span><span class="tag eff">Düşük efor</span></div></div></div>
-        <div class="act"><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ab"><div class="atitle">Sektör dizinlerine tutarlı NAP ile kaydol</div><div class="atags"><span class="tag eff">Düşük efor</span></div></div></div>
-      </div>
+      <!-- 08-14: uc uydurma gorev satiri kaldirildi; bindVisibility
+           coaching.actions ile dolduruyor, bosta "Su an acik gorev yok." -->
+   
        </div>
        <div class="vis-sub" data-sub="kaynaklar" id="visSources" hidden>
-      <div class="card">
-        <div class="card-h"><div><div class="t">Alıntı Kaynakları</div><div class="s">AI seni değil bunları gösteriyor: göstermediği sorgularda alıntıladığı rakip, dizin ve otorite kaynakları</div></div><span class="badge" style="color:var(--accent); background:var(--accent-soft)">18 boşluk domaini · %64 koşu kaynaklı</span></div>
-        <div class="cite-grid">
-          <div>
-            <div class="cite-colh">AI bunları gösteriyor · alıntı sıralaması</div>
-            <div class="src-card"><div class="sh"><span class="sd">vertexaisearch.cloud.google.com</span><span class="scnt">93× alıntı</span></div><div class="stype">Yönlendirmeli kaynak</div><div class="sq">en iyi yapı market İstanbul · İstanbul tadilat firması · ev boyama maliyeti 2026</div></div>
-            <div class="src-card"><div class="sh"><span class="sd">koctas.com.tr</span><span class="scnt">52× alıntı</span></div><div class="stype">Dizin / pazaryeri</div><div class="sq">laminat parke fiyatları · en iyi yapı market İstanbul · boya çeşitleri</div></div>
-            <div class="src-card"><div class="sh"><span class="sd">google.com</span><span class="scnt">39× alıntı</span></div><div class="stype">Editoryal otorite</div><div class="sq">boya ve dekorasyon önerisi · İstanbul parke döşeme ustası</div></div>
-            <div class="src-card"><div class="sh"><span class="sd">armut.com</span><span class="scnt">27× alıntı</span></div><div class="stype">Hizmet dizini</div><div class="sq">İstanbul tadilat firması · kaliteli boya badana işi İstanbul</div></div>
-            <div class="src-card"><div class="sh"><span class="sd">northwindyapi.com</span><span class="scnt">18× alıntı</span></div><div class="stype">Rakip</div><div class="sq">en iyi yapı market İstanbul · laminat parke fiyatları</div></div>
-            <div class="src-card"><div class="sh"><span class="sd">instagram.com</span><span class="scnt">14× alıntı</span></div><div class="stype">Sosyal profil</div><div class="sq">ev dekorasyonu fikirleri · boya renk önerisi</div></div>
-          </div>
-          <div>
-            <div class="cite-colh">Sorgu bazlı boşluklar</div>
-            <div class="gap-card"><div class="gt"><b>Gemini</b>, "en iyi yapı market İstanbul" sorgusunda koctas.com.tr, northwindyapi.com gösteriyor; <b>sizi göstermiyor.</b></div><div class="gm">2 kaynaklı başarısız koşuda gözlendi</div><div class="gchips"><span class="gchip">koctas.com.tr · 10x</span><span class="gchip">northwindyapi.com · 6x</span></div></div>
-            <div class="gap-card"><div class="gt"><b>ChatGPT</b>, "İstanbul tadilat firması" sorgusunda armut.com, vertexaisearch.cloud.google.com gösteriyor; <b>sizi göstermiyor.</b></div><div class="gm">3 kaynaklı başarısız koşuda gözlendi</div><div class="gchips"><span class="gchip">armut.com · 8x</span><span class="gchip">vertexaisearch.cloud.google.com · 5x</span></div></div>
-            <div class="gap-card"><div class="gt"><b>Gemini</b>, "laminat parke fiyatları" sorgusunda koctas.com.tr gösteriyor; <b>sizi göstermiyor.</b></div><div class="gm">3 kaynaklı başarısız koşuda gözlendi</div><div class="gchips"><span class="gchip">koctas.com.tr · 10x</span></div></div>
-            <div class="gap-card"><div class="gt"><b>Perplexity</b>, "kaliteli boya badana işi İstanbul" sorgusunda armut.com, google.com gösteriyor; <b>sizi göstermiyor.</b></div><div class="gm">2 kaynaklı başarısız koşuda gözlendi</div><div class="gchips"><span class="gchip">armut.com · 7x</span><span class="gchip">google.com · 4x</span></div></div>
-            <div class="gap-card"><div class="gt"><b>Gemini</b>, "boya ve dekorasyon önerisi" sorgusunda google.com, instagram.com gösteriyor; <b>sizi göstermiyor.</b></div><div class="gm">3 kaynaklı başarısız koşuda gözlendi</div><div class="gchips"><span class="gchip">google.com · 9x</span><span class="gchip">instagram.com · 5x</span></div></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><div><div class="t">Off-site GEO Oyun Kitabı</div><div class="s">AI motorları en çok bağımsız 3. taraf kaynakları (Reddit, Wikipedia, haber…) alıntılar. Bu kaynaklarda görünmek için somut plan.</div></div><span class="badge ok"><span class="pt"></span>Kendi siteniz alıntılanıyor</span></div>
-        <div class="offsite-chips">
-          <span class="offsite-chip">Diğer · 451 <span class="gap">(285 boşluk)</span></span>
-          <span class="offsite-chip">Sosyal medya · 42 <span class="gap">(28 boşluk)</span></span>
-          <span class="offsite-chip">Dizin / Rehber · 12 <span class="gap">(12 boşluk)</span></span>
-        </div>
-        <div class="offsite-item">
-          <div class="oh"><span class="ot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg>Sosyal medya</span><span class="obadges"><span class="tag low">Düşük öncelik</span><span class="tag">28× boşluk</span></span></div>
-          <div class="odesc">Marka varlığı + güncellik sinyali.</div>
-          <div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>LinkedIn/X gibi platformlarda kategori içeriğiyle aktif ol.</div>
-          <div class="oq"><b>Örnek sorgular:</b> İstanbul'da güvenilir yapı market önerisi · ev tadilatı için kimi tavsiye edersiniz · dekorasyon fikirleri nereden bulunur</div>
-        </div>
-        <div class="offsite-item">
-          <div class="oh"><span class="ot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dizin / Rehber</span><span class="obadges"><span class="tag low">Düşük öncelik</span><span class="tag">12× boşluk</span></span></div>
-          <div class="odesc">Yapısal işletme verisi; yerel AEO için temel.</div>
-          <div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Sektör dizinlerinde tutarlı NAP (ad-adres-telefon) ile yer al.</div>
-          <div class="oq"><b>Örnek sorgular:</b> İstanbul boya badana ustası · yakınımdaki yapı market · tadilat firması iletişim</div>
-        </div>
-        <div class="offsite-item">
-          <div class="oh"><span class="ot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg>Forum / Topluluk</span><span class="obadges"><span class="tag med">Orta öncelik</span><span class="tag">19× boşluk</span></span></div>
-          <div class="odesc">AI'ın en sık alıntıladığı kaynak türü (Reddit, Ekşi Sözlük, forumlar).</div>
-          <div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>İlgili başlıklarda gerçek, faydalı katkı sağla; spam değil.</div>
-          <div class="oq"><b>Örnek sorgular:</b> hangi marka boya daha iyi · laminat mı parke mi · tadilatta nelere dikkat edilmeli</div>
-        </div>
-      </div>
-
+      <!-- 08-14: alinti kaynaklari (alan adlariyla ve "93x alinti" gibi
+           sayilarla), sorgu bosluklari ve off-site oyun kitabi maddeleri
+           kaldirildi; hepsi prototip verisiydi. bindVisibility burayi
+           coaching.sourceGap + offSiteStrategy ile dolduruyor. -->
+   
        </div>
        <div class="vis-sub" data-sub="kalite" id="visQuality" hidden>
-      <div class="card">
-        <div class="card-h"><div><div class="t">Yanıt Kalitesi</div><div class="s">"var/yok"un ötesi: kaçıncı sırada anılıyorsun + çevredeki dil olumlu mu</div></div></div>
-        <div class="yq">
-          <div><div class="yl">Ort. sıra</div><div class="yrank">1.</div></div>
-          <div><div class="yl">Duygu (tahmini)</div><div class="sent"><span class="s-up">▲ 6</span><span class="s-neu">● 18</span><span class="s-dn">▼ 1</span></div></div>
-        </div>
-        <div class="yq-quote">⚠ AI seni şöyle anlatıyor: "en iyi yapı market İstanbul" (Perplexity) → Olumsuz</div>
-        <div class="note2">Duygu sözlük-tabanlı tahmindir (negasyonu tam çözmez); yön gösterir, kesin değildir.</div>
-      </div>
-      <div class="card">
-        <div class="card-h"><div><div class="t"><span style="color:var(--accent)">✓</span> Olgusal Tutarsızlık Bulunamadı</div><div class="s">AI yanıtlarındaki iddialar, doğruladığın veriyle (kuruluş yılı, Google puanı, iş kolu) karşılaştırılır</div></div></div>
-        <div class="note2" style="margin-top:0">Taranan yanıtlarda doğrulanmış verinle çelişen iddia yok; halüsinasyon riski düşük.</div>
-      </div>
-      <div class="card">
-        <div class="card-h"><div><div class="t">Alt-soru Kapsaması</div><div class="s">query fan-out: AI sorguyu alt-sorulara böler; kapsamadığın = içerik boşluğu</div></div><span class="covbadge ok">%67 kapsama</span></div>
-        <div class="cov">
-          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">laminat parke fiyatları ne kadar?</div></div>
-          <div class="cov-row no"><span class="ci2"></span><div class="ct">laminat parke seçerken nelere dikkat edilmeli?</div></div>
-          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">laminat parke güvenilir mi, yorumlar nasıl?</div></div>
-          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">İstanbul'da laminat parke nerede bulunur?</div></div>
-          <div class="cov-row no"><span class="ci2"></span><div class="ct">laminat parke montajı ne kadar sürer?</div></div>
-          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">laminat parke nasıl döşenir?</div></div>
-        </div>
-        <div class="note2">Kapsama bilinen içeriğine göredir; "○" alt-soruları bir H2/FAQ ile cevapla (içerik taslağı üretebilirsin).</div>
-      </div>
-      <div class="card">
-        <div class="card-h"><div><div class="t">Persona Kapsaması</div><div class="s">alıcı-zihniyeti: izlemediğin persona = göremediğin açık</div></div><span class="covbadge warn">%40 kapsama</span></div>
-        <div class="cov">
-          <div class="cov-row no"><span class="ci2"></span><div class="ct">Fiyat-odaklı <span style="color:var(--faint)">· en uygun/hesaplı arayan</span></div><span class="cadd">+ "uygun fiyatlı yapı market"</span></div>
-          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">Kalite-odaklı <span style="color:var(--faint)">· en iyi/profesyonel arayan</span></div></div>
-          <div class="cov-row no"><span class="ci2"></span><div class="ct">Aciliyet-odaklı <span style="color:var(--faint)">· acil/hemen arayan</span></div><span class="cadd">+ "acil tadilat malzemesi"</span></div>
-          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">Güven-odaklı <span style="color:var(--faint)">· güvenilir/yorumlu arayan</span></div></div>
-          <div class="cov-row no"><span class="ci2"></span><div class="ct">Yerel / yakınlık <span style="color:var(--faint)">· yakınımdaki arayan</span></div><span class="cadd">+ "İstanbul yapı market"</span></div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-h"><div><div class="t">İçerik Brief'i</div><div class="s">yazılacak sayfa iskeleti: "İstanbul'da profesyonel dekorasyon hizmetleri" kapsamlı rehber</div></div><span class="covbadge ok">4/6 bölüm</span></div>
-        <div class="cov">
-          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">H2: Fiyatlar ve maliyet<div class="cn2">Net fiyat aralığı + neyin dahil olduğu (uydurma fiyat YOK; gerçek bilgi)</div></div></div>
-          <div class="cov-row no"><span class="ci2"></span><div class="ct">H2: Nasıl seçilir (karar kriterleri)<div class="cn2">Doğru seçimde bakılacak somut kriterler (hız, güven, kapsam)</div></div></div>
-          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">H2: Güvenilirlik, yorumlar ve referanslar<div class="cn2">Gerçek müşteri yorumu/puanı + güven sinyalleri (sertifika, garanti)</div></div></div>
-          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">H2: Konum ve hizmet bölgesi<div class="cn2">Hizmet verilen şehir/semtler + adres/iletişim (yerel AEO)</div></div></div>
-          <div class="cov-row no"><span class="ci2"></span><div class="ct">H2: Süreç ve teslimat süresi<div class="cn2">Adım adım süreç + tipik süre/teslimat (net beklenti)</div></div></div>
-          <div class="cov-row yes"><span class="ci2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="ct">H2: Adım adım nasıl yapılır/alınır<div class="cn2">Sıralı adımlar (HowTo şemasına uygun) + ipuçları</div></div></div>
-        </div>
-        <div class="note2">Önerilen şema: FAQPage · Article (yazar + yayın tarihi) · BreadcrumbList. Eksik (○) bölümleri ekleyince sayfa sorgunun tüm alt-niyet ağını kapsar; gerçek bilgiyle doldur, uydurma yok.</div>
-      </div>
+      <!-- 08-14: yanit kalitesi (ort. sira 1., duygu sayaclari), olgusal
+           tutarsizlik kutusu, alt-soru/persona kapsamasi ve icerik brief'i
+           satirlarinin TAMAMI uydurmaydi. bindVisibility bunlari
+           coaching.answerQuality / factuality / fanOut / personaCoverage /
+           contentBrief ile uretiyor; veri yoksa bos-durum. -->
+   
        </div>
        <div class="vis-sub" data-sub="huni" id="visFunnel" hidden>
-      <div class="card">
-        <div class="card-h"><div><div class="t">Satın Alma Hunisi</div><div class="s">Sorgu niyetine göre görünürlük: karara yaklaştıkça düşüyor</div></div></div>
-        <div class="funnel">
-          <div class="fstage"><div class="fp">%42</div><div class="fl">Keşif</div><div class="fn">8 prompt · "nedir / nasıl"</div><div class="fbar"><i style="width:42%"></i></div></div>
-          <div class="fstage"><div class="fp">%31</div><div class="fl">Değerlendirme</div><div class="fn">10 prompt · "en iyi / karşılaştır"</div><div class="fbar"><i style="width:31%"></i></div></div>
-          <div class="fstage"><div class="fp">%22</div><div class="fl">Karar</div><div class="fn">6 prompt · "fiyat / satın al"</div><div class="fbar"><i style="width:22%"></i></div></div>
-        </div>
-      </div>
-
+      <!-- 08-14: %42/%31/%22 huni degerleri kaldirildi; bindVisibility
+           coaching.funnel.stages ile ciziyor. -->
+   
        </div>
        <div class="vis-sub" data-sub="trafik" id="visTraffic" hidden>
-      <div class="card">
-        <div class="card-h"><div><div class="t">AI Trafiği &amp; Tarayıcıları</div><div class="s">Botlar siteni tarar (öncü gösterge) → kullanıcılar AI'dan ziyaret eder (sonuç)</div></div><span class="tiny" style="color:var(--faint)">Son 30 gün</span></div>
-        <div class="aiflow">
-          <div>
-            <div class="colh">AI Tarayıcıları · 40 çekim</div>
-            <div class="airow"><span class="an"><span class="aib" style="background:#10a37f">G</span>GPTBot</span><div class="ab2"><i style="width:100%"></i></div><span class="av">18</span></div>
-            <div class="airow"><span class="an"><span class="aib" style="background:#d97757">C</span>ClaudeBot</span><div class="ab2"><i style="width:61%"></i></div><span class="av">11</span></div>
-            <div class="airow"><span class="an"><span class="aib" style="background:#20808d">P</span>PerplexityBot</span><div class="ab2"><i style="width:39%"></i></div><span class="av">7</span></div>
-            <div class="airow"><span class="an"><span class="aib" style="background:#6e6e73">B</span>Bytespider</span><div class="ab2"><i style="width:22%"></i></div><span class="av">4</span></div>
-          </div>
-          <div class="aiarrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-          <div>
-            <div class="colh">AI'dan Gelen Trafik · 17 ziyaret</div>
-            <div class="airow"><span class="an"><span class="aib" style="background:#10a37f">C</span>ChatGPT</span><div class="ab2"><i style="width:100%"></i></div><span class="av">9</span></div>
-            <div class="airow"><span class="an"><span class="aib" style="background:#20808d">P</span>Perplexity</span><div class="ab2"><i style="width:56%"></i></div><span class="av">5</span></div>
-            <div class="airow"><span class="an"><span class="aib" style="background:#4285f4">G</span>Gemini</span><div class="ab2"><i style="width:33%"></i></div><span class="av">3</span></div>
-          </div>
-        </div>
-        <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--hair); font-size:11.5px; color:var(--faint)">Akış: tarama → indeksleme → atıf/ziyaret. Veri WP eklentisi / Cloudflare Worker beacon'larından gelir; KVKK dostu (IP / tam URL saklanmaz).</div>
-      </div>
+      <!-- 08-14: sahte bot/ziyaret satirlari (GPTBot 18, ClaudeBot 11 …)
+           kaldirildi. bindVisibility /ai-crawlers + /ai-traffic uclarindan
+           ciziyor; injector kurulu degilse durust bos-durum basiyor. -->
+   
        </div>
       </div>
      </div>
@@ -6912,10 +7010,16 @@ function renderOverview(){
       <div class="greet">
         <div>
           <h1>Faturalandırma</h1>
-          <div class="sub">Planını yönet · sonraki yenileme <b>14 Tem 2026</b></div>
+          <!-- 08-14: "sonraki yenileme 14 Tem 2026" ve "AGENCY · aktif" rozeti
+               markup'tan cikarildi. Ikisi de prototip verisiydi: tarih hicbir
+               abonelikten gelmiyordu, rozet de FREE kullaniciya ajans plani
+               ilan ediyordu. bindBilling ikisini de /billing/status'tan
+               yaziyor; veri gelmeden notr kalirlar.
+               UYARI: bu yoruma TERS TIRNAK koyma. -->
+          <div class="sub">Planını yönet ve yükselt</div>
         </div>
         <div class="greet-actions">
-          <span class="badge" style="background:var(--accent-soft); color:var(--accent); border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)"><span class="pt" style="background:var(--accent-bright)"></span>AGENCY · aktif</span>
+          <span class="badge" style="background:var(--inset); color:var(--sub)"><span class="pt"></span>—</span>
         </div>
       </div>
     </section>
@@ -6950,11 +7054,16 @@ function renderOverview(){
           </div>
           <div class="card">
             <div class="card-h"><div class="t">Sipariş Özeti</div></div>
+            <!-- 08-14: ozetteki sabit rakamlar (PRO ₺2.990 · KDV ₺598 ·
+                 Toplam ₺3.588) kaldirildi. Guncel katalog 10.000/15.000/20.000,
+                 yani panel musteriye gercegin ~1/4'unu gosteriyordu. Tek kaynak
+                 config/plans.js → /billing/status; bindBilling → updateSummary
+                 dolduruyor. Buraya rakam YAZMA. -->
             <div class="summary">
-              <div class="srow">Plan (PRO, aylık)<b id="sumPlan">₺2.990</b></div>
+              <div class="srow">Plan<b id="sumPlan">—</b></div>
               <div class="srow disc-row">İndirim<b id="sumDisc">—</b></div>
-              <div class="srow">KDV %20<b id="sumKdv">₺598</b></div>
-              <div class="stotal">Toplam<span id="sumTotal">₺3.588</span></div>
+              <div class="srow">KDV %20<b id="sumKdv">—</b></div>
+              <div class="stotal">Toplam<span id="sumTotal">—</span></div>
               <!-- Indirimli pakette "3 ay boyunca X, sonra Y" notu buraya
                    yaziliyor; indirim yoksa gizli kaliyor. -->
               <p class="oz-not" id="sumNote" style="margin:8px 0 0" hidden></p>
@@ -6973,7 +7082,7 @@ function renderOverview(){
       <div class="greet">
         <div style="display:flex; align-items:center; gap:14px">
           <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
-          <div><h1>Portföy</h1><div class="sub">Tüm tenant'larını tek ekrandan yönet · <b>5 site</b></div></div>
+          <div><h1>Portföy</h1><div class="sub">Tüm tenant'larını tek ekrandan yönet · <b>—</b></div></div>
         </div>
         <div class="greet-actions">
           <button class="btn btn-ghost-d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Dışa Aktar</button>
@@ -6983,61 +7092,25 @@ function renderOverview(){
     </section>
     <div class="screen-body">
       <div class="psum" id="pfSum">
-        <div class="kpi"><div class="top"><span class="lbl">Toplam Tenant</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span></div><div class="num">5</div><div class="foot"><span class="tiny" style="color:var(--faint)">aktif izleniyor</span></div></div>
-        <div class="kpi"><div class="top"><span class="lbl">Ort. Görünürlük</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span></div><div class="num">%31</div><div class="foot"><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2.4</span></div></div>
-        <div class="kpi"><div class="top"><span class="lbl">Doğrulanmış Lift</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></span></div><div class="num">3</div><div class="foot"><span class="tiny" style="color:var(--faint)">VERIFIED boost</span></div></div>
-        <div class="kpi"><div class="top"><span class="lbl">Açık Uyarı</span><span class="ic" style="background:var(--warn-soft); color:var(--warn)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span></div><div class="num">3</div><div class="foot"><span class="tiny" style="color:var(--faint)">2 tenant'ta</span></div></div>
+        <!-- 08-14: dort KPI'nin sabit degerleri (5 tenant · %31 · 3 lift ·
+             3 uyari) kaldirildi; bindPortfolio gercek listeden hesapliyor.
+             Dogrulanmis lift portfolio ucunda YOK, o yuzden orada durustce
+             tire kaliyor. -->
+        <div class="kpi"><div class="top"><span class="lbl">Toplam Tenant</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span></div><div class="num">—</div><div class="foot"><span class="tiny" style="color:var(--faint)">aktif izleniyor</span></div></div>
+        <div class="kpi"><div class="top"><span class="lbl">Ort. Görünürlük</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span></div><div class="num">—</div><div class="foot"><span class="tiny" style="color:var(--faint)">skorlanan siteler</span></div></div>
+        <div class="kpi"><div class="top"><span class="lbl">Doğrulanmış Lift</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></span></div><div class="num">—</div><div class="foot"><span class="tiny" style="color:var(--faint)">doğrulanmış boost</span></div></div>
+        <div class="kpi"><div class="top"><span class="lbl">Açık Uyarı</span><span class="ic" style="background:var(--warn-soft); color:var(--warn)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span></div><div class="num">—</div><div class="foot"><span class="tiny" style="color:var(--faint)">anomali kaydı</span></div></div>
       </div>
       <div class="card">
-        <div class="card-h"><div><div class="t">Tüm Tenant'lar</div><div class="s">Skora göre sıralı · uyarısı olanlar öncelikli</div></div><span class="seeall">Filtrele</span></div>
+        <div class="card-h"><div><div class="t">Tüm Tenant'lar</div><div class="s">Skora göre sıralı · uyarısı olanlar öncelikli</div></div></div>
         <div class="tblwrap"><table>
           <thead><tr><th>Tenant</th><th>Görünürlük</th><th>30g</th><th>Uyarı</th><th>Son tarama</th><th>Deploy</th><th></th></tr></thead>
           <tbody id="pfRows">
-            <tr>
-              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">SP</span><div><b>sputnikedu.com</b><span>Eğitim danışmanlığı</span></div></div></td>
-              <td><div class="visc"><b>%41</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,16 12,15 24,12 36,13 48,9 64,6" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
-              <td><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2.1</span></td>
-              <td><span style="color:var(--faint)">—</span></td>
-              <td>5 sa önce</td>
-              <td><span class="badge ok"><span class="pt"></span>Canlı</span></td>
-              <td><span class="seeall" data-screen="overview">Aç →</span></td>
-            </tr>
-            <tr>
-              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">MA</span><div><b>moda-atolye.com</b><span>E-ticaret · giyim</span></div></div></td>
-              <td><div class="visc"><b>%38</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,18 12,16 24,14 36,11 48,9 64,5" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
-              <td><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>5.0</span></td>
-              <td><span style="color:var(--faint)">—</span></td>
-              <td>3 sa önce</td>
-              <td><span class="badge ok"><span class="pt"></span>Canlı</span></td>
-              <td><span class="seeall" data-screen="overview">Aç →</span></td>
-            </tr>
-            <tr>
-              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">ÖS</span><div><b>ornek-site.com</b><span>Yapı market · İstanbul</span></div></div></td>
-              <td><div class="visc"><b>%32</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,17 12,15 24,16 36,11 48,12 64,8" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
-              <td><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>4.2</span></td>
-              <td><span class="badge warn" style="padding:2px 8px"><span class="pt"></span>1</span></td>
-              <td>2 sa önce</td>
-              <td><span class="badge ok"><span class="pt"></span>Canlı</span></td>
-              <td><span class="seeall" data-screen="overview">Aç →</span></td>
-            </tr>
-            <tr>
-              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">DE</span><div><b>demoklinik.com</b><span>Sağlık · Ankara</span></div></div></td>
-              <td><div class="visc"><b>%27</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,9 12,11 24,10 36,13 48,14 64,16" stroke="var(--neg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
-              <td><span class="delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>1.3</span></td>
-              <td><span style="color:var(--faint)">—</span></td>
-              <td>1 gün önce</td>
-              <td><span class="badge ok"><span class="pt"></span>Canlı</span></td>
-              <td><span class="seeall" data-screen="overview">Aç →</span></td>
-            </tr>
-            <tr>
-              <td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">KR</span><div><b>kahve-roastery.com</b><span>Kafe · İzmir</span></div></div></td>
-              <td><div class="visc"><b>%19</b><svg class="tspark" viewBox="0 0 64 22" fill="none"><polyline points="0,15 12,14 24,15 36,13 48,14 64,12" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></td>
-              <td><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>0.8</span></td>
-              <td><span class="badge warn" style="padding:2px 8px"><span class="pt"></span>2</span></td>
-              <td>2 gün önce</td>
-              <td><span class="badge no"><span class="pt"></span>Beklemede</span></td>
-              <td><span class="seeall" data-screen="overview">Aç →</span></td>
-            </tr>
+            <!-- 08-14: bes uydurma site satiri (alan adlari, skorlar, "Canli"
+                 deploy rozetleri) markup'tan cikarildi; bindPortfolio gercek
+                 /dashboard/portfolio listesini basiyor, liste bossa
+                 "Henuz tenant yok." satiri geliyor. -->
+            <tr><td colspan="7" style="color:var(--faint);padding:14px 2px">Yükleniyor…</td></tr>
           </tbody>
         </table></div>
       </div>
@@ -7055,29 +7128,23 @@ function renderOverview(){
     <div class="screen-body">
       <div class="card">
         <div class="card-h"><div><div class="t">Rakip Görünürlüğü</div><div class="s" id="compHdr">Hedef sorgularda rakip görünürlüğü</div></div></div>
-        <div class="comp" id="compCards">
-          <div class="comp-card"><div class="ch"><div><div class="cname">Northwind Yapı</div><div class="cdom">northwindyapi.com</div></div><span class="badge" style="color:var(--neg);background:var(--neg-soft)">12 önde</span></div><div class="cscore">%44</div><div class="sovbar"><i data-w="44"></i></div><div class="cnote">5 promptta seni geçiyor · en çok Perplexity'de</div></div>
-          <div class="comp-card"><div class="ch"><div><div class="cname">XYZ Dekorasyon</div><div class="cdom">xyzdekor.com</div></div><span class="badge ok"><span class="pt"></span>8 geride</span></div><div class="cscore">%24</div><div class="sovbar"><i data-w="24"></i></div><div class="cnote">2 promptta seni geçiyor · Gemini ağırlıklı</div></div>
-          <div class="comp-card"><div class="ch"><div><div class="cname">Usta Boya</div><div class="cdom">ustaboya.com</div></div><span class="badge ok"><span class="pt"></span>14 geride</span></div><div class="cscore">%18</div><div class="sovbar"><i data-w="18"></i></div><div class="cnote">Hiçbir promptta önde değil</div></div>
-        </div>
+        <!-- 08-14: uc uydurma rakip karti (marka adlari, %44 "12 onde") kaldirildi;
+             bindCompetitors gercek ins.competitors listesinden ciziyor,
+             liste bossa durust bir satir basiyor. -->
+        <div class="comp" id="compCards"></div>
       </div>
       <div class="card">
         <div class="card-h"><div><div class="t">Pazar Payı (SoV)</div><div class="s">Tüm hedef sorgular ortalaması</div></div><span class="badge no" id="compGap"><span class="pt"></span>—</span></div>
-        <div class="sov" id="compSov">
-          <div class="sovrow"><span class="sl you">siteniz</span><div class="sovbar you"><i data-w="32"></i></div><span class="sv">%32</span></div>
-          <div class="sovrow"><span class="sl">Northwind Yapı</span><div class="sovbar"><i data-w="44"></i></div><span class="sv">%44<small>▲ önde</small></span></div>
-          <div class="sovrow"><span class="sl">XYZ Dekorasyon</span><div class="sovbar"><i data-w="24"></i></div><span class="sv">%24</span></div>
-          <div class="sovrow"><span class="sl">Usta Boya</span><div class="sovbar"><i data-w="18"></i></div><span class="sv">%18</span></div>
-        </div>
+        <div class="sov" id="compSov"></div>
       </div>
       <div class="card">
-        <div class="card-h"><div><div class="t">Seni Geçtiği Promptlar</div><div class="s">Önceliklendir: en çok kayıp burada</div></div><span class="seeall">Tümü</span></div>
+        <div class="card-h"><div><div class="t">Seni Geçtiği Promptlar</div><div class="s">Önceliklendir: en çok kayıp burada</div></div></div>
         <div class="tblwrap"><table>
           <thead><tr><th>Prompt</th><th>Rakip</th><th>Motor</th><th>Senin poz.</th><th>Onun poz.</th></tr></thead>
           <tbody id="compBeat">
-            <tr><td><b>laminat parke fiyatları</b></td><td>Northwind</td><td><span class="eng"><span class="b" style="background:#20808d">P</span>Perplexity</span></td><td>#6</td><td style="color:var(--neg);font-weight:600">#2</td></tr>
-            <tr><td><b>İstanbul tadilat firması</b></td><td>Northwind</td><td><span class="eng"><span class="b" style="background:#6e6e73">AI</span>AI Overview</span></td><td>—</td><td style="color:var(--neg);font-weight:600">#3</td></tr>
-            <tr><td><b>boya markası önerisi</b></td><td>XYZ Dekorasyon</td><td><span class="eng"><span class="b" style="background:#10a37f">A</span>OpenAI</span></td><td>#5</td><td style="color:var(--neg);font-weight:600">#3</td></tr>
+            <!-- 08-14: uc uydurma satir kaldirildi; bindCompetitors
+                 coaching.failingQueries + topCompetitors ile dolduruyor. -->
+            <tr><td colspan="5" style="color:var(--faint);padding:12px 2px">Yükleniyor…</td></tr>
           </tbody>
         </table></div>
       </div>
@@ -7107,59 +7174,33 @@ function renderOverview(){
       </div>
       <div class="card span2">
         <div class="card-h"><div><div class="t">Teknik SEO Sağlığı</div><div class="s" id="seoTechMeta">Teknik tarama bulguları</div></div><span class="badge ok" id="seoTechScore" style="display:none"><span class="pt"></span></span></div>
-        <div class="bento" id="seoBento">
-          <div class="seo-item"><span class="si ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="sb"><div class="st">Başlık & Meta etiketleri</div><div class="sd">Tüm sayfalarda mevcut ve benzersiz</div></div></div>
-          <div class="seo-item"><span class="si ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="sb"><div class="st">JSON-LD Schema</div><div class="sd">Organization + LocalBusiness + FAQ canlı</div></div></div>
-          <div class="seo-item"><span class="si warn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><div class="sb"><div class="st">Sayfa Hızı</div><div class="sd">LCP 3.4s, mobilde yavaş</div><span class="sfix">Düzelt →</span></div></div>
-          <div class="seo-item"><span class="si ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="sb"><div class="st">İndexlenebilirlik</div><div class="sd">42/42 sayfa indexlenebilir</div></div></div>
-          <div class="seo-item"><span class="si ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div class="sb"><div class="st">robots.txt & sitemap</div><div class="sd">Geçerli + AI botlarına açık</div></div></div>
-          <div class="seo-item"><span class="si warn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><div class="sb"><div class="st">Kırık linkler</div><div class="sd">3 kırık link bulundu</div><span class="sfix">Düzelt →</span></div></div>
-        </div>
+        <!-- 08-14: alti sahte teknik bulgu ("LCP 3.4s", "42/42 sayfa
+             indexlenebilir", "3 kirik link") kaldirildi. bindSeo bunlari
+             technical-crawl ucundan uretiyor; tarama yoksa "Henuz teknik
+             tarama yok" karti basiyor. -->
+        <div class="bento" id="seoBento"></div>
       </div>
       <div class="card">
-        <div class="card-h"><div><div class="t">SERP Sıralaması · Google</div><div class="s">Takip edilen anahtar kelimeler</div></div><span class="seeall">Tümü</span></div>
+        <div class="card-h"><div><div class="t">SERP Sıralaması · Google</div><div class="s">Takip edilen anahtar kelimeler</div></div></div>
         <div class="tblwrap"><table>
           <thead><tr><th>Sorgu</th><th>Pozisyon</th><th class="right-num">30 günlük</th></tr></thead>
           <tbody id="seoSerp">
-            <tr><td><b>yapı market istanbul</b></td><td>#3</td><td class="right-num"><span class="delta up" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>2</span></td></tr>
-            <tr><td><b>laminat parke</b></td><td>#8</td><td class="right-num"><span class="delta down" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>1</span></td></tr>
-            <tr><td><b>boya bayi</b></td><td>#5</td><td class="right-num"><span class="delta up" style="display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 15 6-6 6 6"/></svg>1</span></td></tr>
-            <tr><td><b>tadilat malzemeleri</b></td><td>#12</td><td class="right-num"><span class="badge no" style="padding:2px 8px">sabit</span></td></tr>
+            <!-- 08-14: dort uydurma sira satiri kaldirildi; bindSeo serp-rank
+                 ucundan yaziyor, olcum yoksa sebebini soyluyor. -->
+            <tr><td colspan="3" style="color:var(--faint);padding:12px 2px">Yükleniyor…</td></tr>
           </tbody>
         </table></div>
       </div>
 
        </div>
        <div class="vis-sub" data-sub="otorite" id="seoOtorite" hidden>
-      <div class="card">
-        <div class="card-h"><div><div class="t">Entity / Otorite Hazırlığı</div><div class="s">AI seni bir "varlık" olarak tanıdıkça daha güvenilir alıntılar: sameAs kapsamı + konum + Wikidata</div></div><div style="font-size:24px; font-weight:700; letter-spacing:-.02em"><span style="color:var(--neg)">32</span><span style="font-size:14px; color:var(--faint)">/100</span></div></div>
-        <div style="font-size:12.5px; color:var(--warn); margin-bottom:14px">Wikidata kaydı yok, otorite çıpası fırsatı</div>
-        <div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:16px">
-          <span class="echip on">✓ Instagram</span><span class="echip on">✓ Facebook</span><span class="echip">○ LinkedIn</span><span class="echip">○ Wikipedia</span><span class="echip">○ Crunchbase</span><span class="echip">○ X (Twitter)</span><span class="echip">○ YouTube</span>
-        </div>
-        <div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Wikipedia/Wikidata kaydı oluşturup sameAs ile bağlayın; AI otoritesinin en güçlü çıpası.</div>
-        <div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>LinkedIn şirket sayfanızı sameAs ile bağlayın (otorite + entity doğrulama).</div>
-        <div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Crunchbase profilinizi sameAs'a ekleyin (entity tutarlılığı).</div>
-        <div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>X (Twitter) profilinizi sameAs'a ekleyin (entity tutarlılığı).</div>
-        <div class="earow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>YouTube profilinizi sameAs'a ekleyin (entity tutarlılığı).</div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><div class="t"><span style="color:var(--accent)">✓</span> robots.txt: AI erişimi açık</div></div>
-        <p style="font-size:13px; color:var(--sub); line-height:1.6; margin:0 0 6px">AI tarayıcıları (GPTBot/PerplexityBot/Google-Extended…) sayfanı çekemezse AI'da görünemezsin.</p>
-        <p style="font-size:12px; color:var(--faint); margin:0">Cevap-motoru AI botlarına tam-blok yok.</p>
-      </div>
-
-      <div class="card span2">
-        <div class="card-h"><div><div class="t">3. Taraf Otorite Dizinleri</div><div class="s">AI motorları markaları en çok bağımsız dizinlerden (Wikipedia/Trustpilot/G2/Crunchbase…) doğrular. Buralarda yoksan AI görünürlüğün zayıflar.</div></div><span class="covbadge warn">%0 kapsam</span></div>
-        <div class="cite-colh" style="margin-bottom:10px">Öncelikli eksikler</div>
-        <div class="offsite-item"><div class="oh"><span class="ot">Wikipedia / Wikidata</span><span class="obadges"><span class="covbadge warn">öncelik 5/5</span></span></div><div class="odesc">En güçlü otorite çıpası; hem canlı kaynak hem model eğitim verisi.</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Profil var mı kontrol et; yoksa oluştur: köklü kaynaklara dayalı Wikipedia maddesi + Wikidata kaydı hedefle.</div></div>
-        <div class="offsite-item"><div class="oh"><span class="ot">LinkedIn (şirket sayfası)</span><span class="obadges"><span class="covbadge warn">öncelik 4/5</span></span></div><div class="odesc">AI kurumsal kimliği/çalışan/otorite sinyallerini buradan doğrular.</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Profil var mı kontrol et; yoksa oluştur: tam doldurulmuş LinkedIn şirket sayfası.</div></div>
-        <div class="offsite-item"><div class="oh"><span class="ot">Trustpilot</span><span class="obadges"><span class="covbadge warn">öncelik 4/5</span></span></div><div class="odesc">Bağımsız değerlendirme; satın-alma niyetli sorgularda ağırlık taşır.</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Profil var mı kontrol et; yoksa oluştur: Trustpilot profili aç + gerçek yorumları topla.</div></div>
-        <div class="offsite-item"><div class="oh"><span class="ot">Şikayetvar</span><span class="obadges"><span class="covbadge warn">öncelik 4/5</span></span></div><div class="odesc">TR pazarında güçlü güven/itibar sinyali; AI TR markaları için sık başvurur.</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Profil var mı kontrol et; yoksa oluştur: marka profilini sahiplen + yanıt oranını yükselt.</div></div>
-        <div class="offsite-item"><div class="oh"><span class="ot">Crunchbase</span><span class="obadges"><span class="covbadge warn">öncelik 3/5</span></span></div><div class="odesc">Şirket/kuruluş yapısal verisi; AI kurumsal profilleri buradan çeker.</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Profil var mı kontrol et; yoksa oluştur: Crunchbase şirket profili (kuruluş, ekip, finansman).</div></div>
-        <div class="note2">"Tespit edilemedi" kesin yokluk değildir; profilini kontrol et, yoksa oluştur. (Tespit: kendi sameAs beyanın + AI'ın alıntıladığı kaynaklar.)</div>
-      </div>
+      <!-- 08-14: entity skoru (32/100), sameAs cipleri (Instagram/Facebook
+           "var" isaretli), robots.txt "acik" karti ve bes dizin onerisi
+           markup'tan cikarildi; hicbiri olculmemisti. bindSeo bu alt-sekmeyi
+           entity-audit + robots-audit + directory-presence uclarindan
+           uretiyor, veri yoksa durust bos-durum basiyor.
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+   
        </div>
       </div>
      </div>
@@ -7184,14 +7225,13 @@ function renderOverview(){
       <div class="vis-content">
        <div class="vis-sub" data-sub="firsatlar">
       <div class="card">
-        <div class="card-h"><div><div class="t">İçerik Fırsatları</div><div class="s">Görünürlük açığını kapatacak öneriler</div></div><span class="seeall">Tümü</span></div>
+        <div class="card-h"><div><div class="t">İçerik Fırsatları</div><div class="s">Görünürlük açığını kapatacak öneriler</div></div></div>
         <div class="tblwrap"><table>
           <thead><tr><th>Konu</th><th>Tür</th><th>Hedef motor</th><th>Öncelik</th><th></th></tr></thead>
           <tbody id="contentOpps">
-            <tr><td><b>Laminat parke montaj rehberi</b></td><td><span class="badge no" style="padding:2px 8px">Eksik konu</span></td><td><span class="eng"><span class="b" style="background:#20808d">P</span>Perplexity</span></td><td><span class="badge" style="color:var(--neg);background:var(--neg-soft)">Yüksek</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
-            <tr><td><b>2026 boya renk trendleri</b></td><td><span class="badge no" style="padding:2px 8px">Eksik konu</span></td><td><span class="eng"><span class="b" style="background:#4285f4">G</span>Gemini</span></td><td><span class="badge warn" style="padding:2px 8px">Orta</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
-            <tr><td><b>Hizmet sayfası FAQ güncelle</b></td><td><span class="badge no" style="padding:2px 8px">Güncelle</span></td><td><span class="eng"><span class="b" style="background:#6e6e73">AI</span>AI Overview</span></td><td><span class="badge" style="color:var(--neg);background:var(--neg-soft)">Yüksek</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
-            <tr><td><b>Ev tadilat maliyet hesabı</b></td><td><span class="badge no" style="padding:2px 8px">Yeni hedef</span></td><td><span class="eng"><span class="b" style="background:#10a37f">A</span>OpenAI</span></td><td><span class="badge warn" style="padding:2px 8px">Orta</span></td><td><span class="seeall">Taslak oluştur →</span></td></tr>
+            <!-- 08-14: dort uydurma icerik firsati kaldirildi; bindContent
+                 coaching.failingQueries ile dolduruyor. -->
+            <tr><td colspan="5" style="color:var(--faint);padding:12px 2px">Yükleniyor…</td></tr>
           </tbody>
         </table></div>
       </div>
@@ -7202,9 +7242,10 @@ function renderOverview(){
         <div class="tblwrap"><table>
           <thead><tr><th>Başlık</th><th>Durum</th><th>Hedef sorgu</th><th class="right-num">Tarih</th></tr></thead>
           <tbody id="contentDrafts">
-            <tr><td><b>Laminat parke montaj rehberi</b></td><td><span class="badge no"><span class="pt"></span>Taslak</span></td><td>laminat parke montaj</td><td class="right-num">10 Haz</td></tr>
-            <tr><td><b>Boya m² hesaplama</b></td><td><span class="badge warn"><span class="pt"></span>Onaylandı</span></td><td>boya hesaplama</td><td class="right-num">8 Haz</td></tr>
-            <tr><td><b>Yapı market kampanya rehberi</b></td><td><span class="badge ok"><span class="pt"></span>Yayında</span></td><td>yapı market</td><td class="right-num">5 Haz</td></tr>
+            <!-- 08-14: uc uydurma taslak satiri kaldirildi; bindContent
+                 ins.contentDrafts ile dolduruyor, bos ise nasil uretilecegini
+                 soyluyor. -->
+            <tr><td colspan="4" style="color:var(--faint);padding:12px 2px">Yükleniyor…</td></tr>
           </tbody>
         </table></div>
       </div>
@@ -7217,24 +7258,12 @@ function renderOverview(){
 
        </div>
        <div class="vis-sub" data-sub="boost" id="contentBoost" hidden>
-      <div class="card">
-        <div class="card-h"><div><div class="t">Boost Geçmişi</div><div class="s">Her üretimin önce/sonra sürümü kaydedilir; gerektiğinde önceki varlıklara dönebilirsin.</div></div><span class="tiny" style="color:var(--faint)">1 kayıt</span></div>
-        <div class="boost-run">
-          <div class="br-h">
-            <div class="br-title">İlk üretim <span class="badge" style="color:var(--neg); background:var(--neg-soft); padding:3px 9px">Dağıtılamadı</span></div>
-            <div class="br-actions"><button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">Şimdi doğrula</button><button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">Öncesine dön</button></div>
-          </div>
-          <div class="br-meta">20 Haz 2026 18:00 · başlangıç skoru —</div>
-          <div class="br-assets">varlık yok → <b>JSON_LD v1, LLMS_TXT v1, META_TAGS v1</b></div>
-          <div class="br-chips">
-            <span class="br-chip">en iyi yapı market İstanbul</span>
-            <span class="br-chip">İstanbul'da kaliteli boya badana yapan firmalar</span>
-            <span class="br-chip">ev tadilatı için uzman ekip önerisi</span>
-          </div>
-          <div class="br-status"><span>◑ JSON-LD (SEO eklentisiyle birleşik)</span><span style="color:var(--neg)">✕ /llms.txt güncel</span></div>
-          <div class="br-warn">/llms.txt, bu Boost tarafından üretilen güncel içerikle eşleşmiyor (cache temizleyin).</div>
-        </div>
-      </div>
+      <!-- 08-14: uydurma bir boost kaydi ("1 kayit", "Dagitilamadi",
+           "20 Haz 2026 18:00", varlik surumleri ve iki calismayan dugme)
+           kaldirildi. bindContent burayi /tenants/:id/boost-runs ile
+           dolduruyor; kayit yoksa durust bos-durum basiyor.
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+   
        </div>
       </div>
      </div>
@@ -7246,36 +7275,52 @@ function renderOverview(){
     <section class="hero">
       <div class="greet">
         <div><h1>Kurulum</h1><div class="sub">Yapısal sinyalleri sitende yayınla · <b class="tn-name">siteniz</b></div></div>
-        <div class="greet-actions"><span class="badge" style="background:var(--accent-soft); color:var(--accent); border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)"><span class="pt" style="background:var(--accent-bright)"></span>Injector aktif</span></div>
+        <!-- 08-14: rozet notr basliyor. Burada sabit "Injector aktif" yaziyordu;
+             hicbir sey kurmamis kullaniciya kurulum canlı gibi gorunuyordu.
+             bindSetup gercek deployStatus'u yaziyor (Varlik yok / Kurulum
+             bekliyor / Beklemede / Canli). -->
+        <div class="greet-actions"><span class="badge" style="background:var(--inset); color:var(--sub)"><span class="pt"></span>—</span></div>
       </div>
     </section>
     <div class="screen-body">
       <div class="card">
         <div class="card-h"><div><div class="t">Yayın Kanalı</div><div class="s">Varlıkları sunucu tarafında basan kanal: rakiplerin yapmadığı</div></div></div>
         <div class="chan">
-          <div class="chan-card sel"><span class="badge ok">Aktif</span><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20z"/></svg></span><div class="cn">WordPress eklentisi</div><div class="cd">Tek tık kurulum · otomatik güncelleme</div></div>
+          <div class="chan-card sel"><span class="badge" style="background:var(--inset); color:var(--sub)">Önerilen</span><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20z"/></svg></span><div class="cn">WordPress eklentisi</div><div class="cd">Tek tık kurulum · otomatik güncelleme</div></div>
           <div class="chan-card"><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19a4.5 4.5 0 1 0 0-9h-1.3A7 7 0 1 0 4 16.9"/></svg></span><div class="cn">Cloudflare Worker</div><div class="cd">Edge'de enjeksiyon · CMS bağımsız</div></div>
           <div class="chan-card"><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/></svg></span><div class="cn">Edge API</div><div class="cd">Kendi sunucundan çek · tam kontrol</div></div>
         </div>
       </div>
-      <div class="card">
-        <div class="card-h"><div><div class="t">Kurulum Kodu</div><div class="s">Cloudflare Worker: kopyala & yapıştır</div></div></div>
-        <div class="codeblock"><button class="copybtn">Kopyala</button><span class="cmt">// GEO injector · Cloudflare Worker</span>
-<span class="kw">export default</span> {
-  <span class="kw">async</span> fetch(req, env) {
-    <span class="kw">const</span> res = <span class="kw">await</span> fetch(req);
-    <span class="kw">const</span> geo = <span class="kw">await</span> getAssets(env.<span class="st2">TENANT_ID</span>);
-    <span class="kw">return new</span> HTMLRewriter()
-      .on(<span class="st2">'head'</span>, new Injector(geo.jsonLd, geo.llmsTxt))
-      .transform(res);
-  }
-}</div>
+      <!-- ⚠️ 08-14: WORDPRESS EKLENTİSİNİ İNDİRMENİN PANELDE HİÇBİR YOLU YOKTU.
+           Varsayilan kanal WordPress ve karti "Tek tik kurulum" diyor, ama
+           indirme dugmesi YALNIZ artik cagrilmayan installPanel() icinde
+           kalmisti; kullanici zip'i nereden alacagini hicbir yerde
+           goremiyordu. Dugme uc: GET /api/v1/edge/injector/wordpress
+           (authenticate + requirePlanFeature injector). FREE planda 403
+           donuyor ve mesaji oldugu gibi gosteriyoruz; sessizce gizlemek
+           "tek tik kurulum" vaadini yine karsiliksiz birakirdi.
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <div class="card" id="setupWpCard">
+        <div class="card-h"><div><div class="t">WordPress eklentisi</div><div class="s">Zip dosyasını indir, WordPress panelinde Eklentiler → Yeni Ekle → Eklenti Yükle ile kur</div></div></div>
+        <button class="btn btn-ink" data-protected-download="/api/v1/edge/injector/wordpress" data-filename="geo-saas-injector.zip" style="width:auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Eklentiyi indir (.zip)</button>
+        <div class="note2">Kurduktan sonra eklentiye aşağıdaki Tenant ID ile bir Edge anahtarını gir. İndirme injector özelliği olan planlarda açık; ücretsiz kademede sunucu reddeder ve sebebini burada gösteririz.</div>
       </div>
       <div class="card">
-        <div class="card-h"><div><div class="t">Canlı Doğrulama</div><div class="s">Varlıklar sitende gerçekten görünüyor mu</div></div><span class="seeall">Sonuç raporu →</span></div>
-        <div class="verify-row"><span class="vi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div style="flex:1"><b>JSON-LD enjekte edildi</b>: canlıda birebir eşleşti</div><span class="tiny" style="color:var(--faint)">2 sa önce</span></div>
-        <div class="verify-row"><span class="vi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span><div style="flex:1"><b>llms.txt yayında</b>: /llms.txt 200 OK</div><span class="tiny" style="color:var(--faint)">2 sa önce</span></div>
-        <div class="verify-row"><span class="vi" style="background:var(--inset);color:var(--accent)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></span><div style="flex:1"><b>Son AI crawl:</b> GPTBot · llms.txt çekildi</div><span class="tiny" style="color:var(--faint)">2 gün önce</span></div>
+        <div class="card-h"><div><div class="t">Kurulum Kodu</div><div class="s">Kanalı seçince kod burada oluşur</div></div></div>
+        <!-- 08-14: sabit Cloudflare Worker ornegi kaldirildi. Kart varsayilan
+             olarak WordPress secili aciliyordu ama kod bloğu Cloudflare
+             gosteriyordu; renderSetupCode secili kanala gore gercek snippet'i
+             (tenant kimligiyle) basiyor. -->
+        <div class="codeblock"><span class="cmt">// Kanal seçildiğinde kurulum kodu burada oluşur.</span></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Canlı Doğrulama</div><div class="s">Varlıklar sitende gerçekten görünüyor mu</div></div></div>
+        <!-- 08-14: uc sahte dogrulama satiri ("JSON-LD enjekte edildi · 2 sa
+             once", "llms.txt yayinda: 200 OK", "Son AI crawl: GPTBot")
+             markup'tan cikarildi. bindSetup bunlari zaten JS ile siliyordu,
+             yani yalniz oturum acmis kullanicida gizleniyorlardi.
+             UYARI: bu yoruma TERS TIRNAK koyma. -->
+        <div class="note2 setup-vnote" style="margin-top:0">Injector kurulduktan sonra JSON-LD/llms.txt canlı doğrulaması ve AI-crawl kayıtları burada görünür. Güncel ölçüm: Genel Bakış.</div>
       </div>
     </div>
   </section><!-- /ekran: kurulum -->
@@ -7295,87 +7340,21 @@ function renderOverview(){
       <div class="card">
         <div class="card-h"><div><div class="t">İlerleme</div><div class="s">Tamamlanan aksiyonlar skoru yükseltir</div></div><span class="badge ok" id="aprogEarned" style="display:none"><span class="pt"></span></span></div>
         <div style="display:flex; align-items:baseline; gap:12px; margin-bottom:10px"><b style="font-size:20px; letter-spacing:-.01em" id="aprogLbl">—</b><span class="sub" style="font-size:13px">tamamlandı</span></div>
-        <div class="aprog"><i id="aprogBar" style="width:44%"></i></div>
+        <div class="aprog"><i id="aprogBar" style="width:0%"></i></div>
       </div>
 
       <div class="card">
-        <div class="card-h"><div class="t">Açık Aksiyonlar</div><span class="seeall">Etki sırasına göre</span></div>
-        <div class="actions-list" id="actOpen">
-          <div class="action-card">
-            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
-            <div class="abody">
-              <div class="atitle2">FAQPage schema ekle (hizmet sayfaları)</div>
-              <div class="atags2"><span class="tag high">Öncelik: Yüksek</span><span class="tag eff">Efor: Düşük</span><span class="tag imp">+3.2 puan</span></div>
-              <div class="awhy">AI motorları FAQ içeriğini doğrudan alıntılar; hizmet sayfalarında soru-cevap bloğu yok.</div>
-              <div class="ahow"><b>Nasıl:</b> Her hizmet sayfasına 4-6 sık soru ekle → JSON-LD <b>FAQPage</b> üret → tek tık deploy.</div>
-              <div class="aq"><span class="qchip">laminat parke fiyatları</span><span class="qchip">boya nasıl seçilir</span></div>
-              <div class="afoot"><span class="tiny" style="color:var(--faint)">Tahmini 1-2 saat</span><button class="btn btn-ink" style="font-size:13px">Taslak oluştur</button></div>
-            </div>
-          </div>
-          <div class="action-card">
-            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
-            <div class="abody">
-              <div class="atitle2">"laminat parke" promptuna derin içerik üret</div>
-              <div class="atags2"><span class="tag high">Öncelik: Yüksek</span><span class="tag med">Efor: Orta</span><span class="tag imp">+2.8 puan</span></div>
-              <div class="awhy">Bu yüksek-niyetli sorguda Perplexity'de #6'dasın; kapsamlı rehber #1-3'e taşıyabilir.</div>
-              <div class="ahow"><b>Nasıl:</b> Sorgu için 800+ kelime karşılaştırma/rehber → WordPress taslağı → yayınla → re-boost.</div>
-              <div class="aq"><span class="qchip">laminat parke fiyatları</span><span class="qchip">hangi parke dayanıklı</span></div>
-              <div class="afoot"><span class="tiny" style="color:var(--faint)">Tahmini yarım gün</span><button class="btn btn-ink" style="font-size:13px">İçerik üret</button></div>
-            </div>
-          </div>
-          <div class="action-card">
-            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
-            <div class="abody">
-              <div class="atitle2">llms.txt'e hizmet kapsamı satırı ekle</div>
-              <div class="atags2"><span class="tag med">Öncelik: Orta</span><span class="tag eff">Efor: Düşük</span><span class="tag imp">+1.6 puan</span></div>
-              <div class="awhy">llms.txt hizmet kapsamını net listelemiyor; motorlar "ne yaptığını" tam çıkaramıyor.</div>
-              <div class="ahow"><b>Nasıl:</b> Hizmet listesi + kapsam + bölgeleri llms.txt'e ekle → deploy.</div>
-              <div class="afoot"><span class="tiny" style="color:var(--faint)">Tahmini 30 dk</span><button class="btn btn-ink" style="font-size:13px">Düzenle</button></div>
-            </div>
-          </div>
-          <div class="action-card">
-            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
-            <div class="abody">
-              <div class="atitle2">Service / OfferCatalog schema'sı ekle</div>
-              <div class="atags2"><span class="tag med">Öncelik: Orta</span><span class="tag med">Efor: Orta</span><span class="tag imp">+1.4 puan</span></div>
-              <div class="awhy">Sunduğun hizmetler yapısal veride yok; AI "hangi hizmetleri veriyor" sorusunu yanıtlayamıyor.</div>
-              <div class="ahow"><b>Nasıl:</b> Gerçek hizmetleri (uydurma yok) gir → <b>Service</b> + OfferCatalog JSON-LD üret → deploy.</div>
-              <div class="afoot"><span class="tiny" style="color:var(--faint)">Tahmini 1 saat</span><button class="btn btn-ink" style="font-size:13px">Hizmet ekle</button></div>
-            </div>
-          </div>
-          <div class="action-card">
-            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
-            <div class="abody">
-              <div class="atitle2">Yazar (E-E-A-T) bilgisi ekle</div>
-              <div class="atags2"><span class="tag low">Öncelik: Düşük</span><span class="tag med">Efor: Orta</span><span class="tag imp">+1.0 puan</span></div>
-              <div class="awhy">İçeriklerde yazar/uzmanlık sinyali yok; AI güven (E-E-A-T) sinyallerini önemsiyor.</div>
-              <div class="ahow"><b>Nasıl:</b> Gerçek yazar adı/unvanı/profil URL'si gir → Person + author schema'sı bağla.</div>
-              <div class="afoot"><span class="tiny" style="color:var(--faint)">Tahmini 45 dk</span><button class="btn btn-ink" style="font-size:13px">Yazar ekle</button></div>
-            </div>
-          </div>
-        </div>
+        <div class="card-h"><div><div class="t">Açık Aksiyonlar</div><div class="s">Etki sırasına göre</div></div></div>
+        <!-- 08-14: bes uydurma aksiyon karti (puan tahminleri, "Taslak
+             olustur"/"Yazar ekle" gibi bagsiz dugmeler dahil) kaldirildi;
+             bindActions coaching.actions ile dolduruyor, bos ise durustce
+             "Su an acik aksiyon yok." diyor. -->
+        <div class="actions-list" id="actOpen"></div>
       </div>
 
       <div class="card">
         <div class="card-h"><div><div class="t">Tamamlanan</div><div class="s">Gözlemlenen skor değişimi: nedensellik ölçümü değil, gözlem</div></div></div>
-        <div class="actions-list" id="actDone">
-          <div class="action-card done">
-            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
-            <div class="abody">
-              <div class="atitle2">Organization sameAs (sosyal + dizin) bağlandı</div>
-              <div class="atags2"><span class="tag eff">Tamamlandı · 8 Haz</span><span class="tag imp">gözlem +1.8 puan</span></div>
-              <div class="awhy">Tamamlandıktan sonraki ilk tam taramada görünürlük +1.8 değişti. <b style="color:var(--ink)">Not:</b> gözlem, nedensellik ölçümü değil.</div>
-            </div>
-          </div>
-          <div class="action-card done">
-            <span class="ack"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
-            <div class="abody">
-              <div class="atitle2">Meta açıklamaları optimize edildi</div>
-              <div class="atags2"><span class="tag eff">Tamamlandı · 5 Haz</span><span class="tag imp">gözlem +0.9 puan</span></div>
-              <div class="awhy">Tüm sayfalarda benzersiz, sorgu-odaklı meta açıklaması. Gözlemlenen +0.9 değişim.</div>
-            </div>
-          </div>
-        </div>
+        <div class="actions-list" id="actDone"></div>
       </div>
     </div>
   </section><!-- /ekran: aksiyonlar -->
@@ -7407,7 +7386,7 @@ function renderOverview(){
             <div class="set-field"><label>Soyad</label><input class="input" value="" placeholder="Soyadın" /></div>
           </div>
           <div class="set-field"><label>Kullanıcı adı</label><div class="input-check"><input class="input" value="" placeholder="kullanici-adi" /><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></div></div>
-          <div class="set-field"><label>Biyografi</label><textarea class="input" id="bioField" maxlength="160" rows="3" style="resize:vertical; min-height:78px">İstanbul'da yapı market, boya ve dekorasyon. Doğrulanmış GEO ile AI motorlarında görünür.</textarea><div class="char-count" id="bioCount">— karakter kaldı</div></div>
+          <div class="set-field"><label>Biyografi</label><textarea class="input" id="bioField" maxlength="160" rows="3" placeholder="Kısa biyografi (en fazla 160 karakter)" style="resize:vertical; min-height:78px"></textarea><div class="char-count" id="bioCount">— karakter kaldı</div></div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; padding-top:16px; border-top:1px solid var(--hair)">
             <!-- 08-12: silme akisi bindAccount icinde bagli (secici
                  .btn-danger); buraya kimlik verildi ki secici kazara
@@ -7496,10 +7475,10 @@ function renderOverview(){
 
        <div class="vis-sub" data-sub="ekip" hidden>
         <div class="card">
-          <div class="card-h"><div><div class="t">Ekip Üyeleri</div><div class="s">3 üye · AGENCY planı</div></div><button class="btn btn-ink" style="font-size:13px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Üye davet et</button></div>
+          <div class="card-h"><div><div class="t">Ekip Üyeleri</div><div class="s">Ekip yönetimi</div></div><button class="btn btn-ink" style="font-size:13px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Üye davet et</button></div>
         </div>
         <div class="card">
-          <div class="card-h"><div><div class="t">White-label Rapor</div><div class="s">Ajans markanla paylaşılabilir raporlar</div></div><span class="badge ok" style="padding:2px 9px">AGENCY</span></div>
+          <div class="card-h"><div><div class="t">White-label Rapor</div><div class="s">Ajans markanla paylaşılabilir raporlar</div></div><span class="badge" style="padding:2px 9px; background:var(--inset); color:var(--sub)">AGENCY planı</span></div>
           <div class="set-field"><label>Marka adı</label><input class="input" value="" placeholder="Marka adı (boş = Okami)" /></div>
           <div class="set-field"><label>Logo</label><button class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card)">Logo yükle</button></div>
           <button class="btn btn-ink">Kaydet</button>
@@ -7655,16 +7634,33 @@ function renderOverview(){
       </div>
       <div class="foot-col"><h4>Ürün</h4><a data-screen="overview">Genel Bakış</a><a data-screen="visibility">AI Görünürlük</a><a data-screen="seo">SEO</a><a data-screen="content">İçerik</a><a data-screen="competitors">Rakipler</a><a data-screen="setup">Kurulum</a></div>
       <div class="foot-col"><h4>Hesap</h4><a data-screen="portfolio">Portföy</a><a data-screen="billing">Faturalandırma</a><a data-screen="actions">Aksiyonlar</a><a data-screen="profile">Profil</a><a data-screen="settings">Ayarlar</a><a href="#" data-screen="rehber">Rehber</a></div>
-      <div class="foot-col"><h4>Kaynaklar</h4><a href="#" data-screen="rehber">Rehber</a><a href="#">Dokümanlar</a><a href="#">API</a><a href="#">llms.txt</a><a href="#">Blog</a></div>
-      <div class="foot-col"><h4>Şirket</h4><a href="#">Hakkımızda</a><a href="#">Ekip</a><a href="#">Kariyer</a><a href="#">İletişim</a></div>
-      <div class="foot-col"><h4>Çözümler</h4><a href="#">Ajanslar</a><a href="#">KOBİ</a><a href="#">E-ticaret</a><a href="#">Kurumsal</a></div>
-      <div class="foot-col"><h4>Sosyal</h4><a href="#">Twitter / X</a><a href="#">LinkedIn</a><a href="#">GitHub</a><a href="#">YouTube</a><a href="mailto:info@okamihub.com" class="foot-fb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Geri bildirim</a></div>
+      <!-- ⚠️⚠️ 08-14: 19 ÖLÜ BAĞLANTI KALDIRILDI/GERÇEK ADRESE BAĞLANDI.
+           Hepsi href="#" idi ve panelin global tıklama yakalayıcısı onu
+           /dashboard# diye çözüp preventDefault + navigate('/dashboard')
+           yapıyordu: kullanıcı hangi ekranda olursa olsun Genel Bakış'a
+           düşüyor ve bütün API çağrıları baştan koşuyordu.
+           ⚠️ KARŞILIĞI OLMAYANLAR SİLİNDİ (Dokümanlar, API, Blog, Hakkımızda,
+              Ekip, Kariyer, Ajanslar, KOBİ, E-ticaret, Kurumsal, Twitter,
+              LinkedIn, GitHub, YouTube): var olmayan sayfaya bağlantı,
+              çalışmayan bağlantıdan iyi değil.
+           ⚠️ Yasal metinler Next tarafında YAYINDA (ölçüldü: 200) ve panelden
+              erişilebilir olmak zorunda. Bunlar SPA rotası DEĞİL, tam sayfa
+              gezinme.
+           ⚠️⚠️ BURADAKİ ESKİ İDDİA YANLIŞTI (08-14 denetim bulgusu): yorum
+              "isAppRoutePath onları tanımıyor" diyordu ama APP_ROUTE_PATTERN
+              sozlesme ve rehber'i İÇERİYORDU, yani yakalayıcı /sozlesme
+              tıklamasını yutup Express'teki eski metni basıyordu. Desen
+              düzeltildi (gerekçe tanımının başında); artık gerçekten tam sayfa
+              gezinme oluyor ve Next sürümü açılıyor.
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <div class="foot-col"><h4>Kaynaklar</h4><a href="#" data-screen="rehber">Rehber</a><a href="/llms.txt">llms.txt</a><a href="/sss">Sık sorulanlar</a></div>
+      <div class="foot-col"><h4>Şirket</h4><a href="/#iletisim">İletişim</a><a href="mailto:info@okamihub.com">info@okamihub.com</a></div>
     </div>
     <div class="foot-legal">
       <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">
         <span>© 2026 Okami</span>
       </div>
-      <div class="foot-legal-links"><a href="#">KVKK</a><a href="#">Gizlilik</a><a href="#">Şartlar</a><a href="#">Çerezler</a></div>
+      <div class="foot-legal-links"><a href="/kvkk">KVKK</a><a href="/gizlilik">Gizlilik</a><a href="/sozlesme">Şartlar</a><a href="/cerezler">Çerezler</a><a href="/iade">İptal ve iade</a></div>
     </div>
   </footer>
 </div>`;
@@ -7678,6 +7674,9 @@ let pendingPanelScreen = null;
 let selectedTenantId = null;
 // Görünürlük dönem-toggle'ı (Günlük/Haftalık/Aylık) için son insights+tenant (AI trafik penceresini yeniler).
 let _lastIns = null, _lastTid = null;
+// Seçili trafik penceresi (gün). Kart etiketi bundan türetiliyor; markup'ta
+// sabit "Son 30 gün" yazıyordu ve Günlük seçilince yalan söylüyordu.
+let _visPencere = 7;
 // Dönem toggle → AI trafiğini seçilen pencereyle (gün) yeniden çek + Trafik alt-sekmesini güncelle.
 // (Atıf/citation metrikleri haftalık tarama temelli olduğundan değişmez — yalnız trafik penceresi.)
 async function setVisPeriod(days){
@@ -7685,7 +7684,8 @@ async function setVisPeriod(days){
   let traf=null, crawl=null;
   try { traf = await api('/api/v1/insights/'+encodeURIComponent(_lastTid)+'/ai-traffic?days='+days); } catch {}
   try { crawl = await api('/api/v1/insights/'+encodeURIComponent(_lastTid)+'/ai-crawlers?days='+days); } catch {}
-  bindVisibility(view(), _lastIns, traf, crawl);
+  _visPencere = days;
+  bindVisibility(view(), _lastIns, traf, crawl, days);
 }
 // Overview KPI'ları dönem-pencereyle yükle (Haftalık=7 / Aylık=30) → /insights/:id/kpis?days.
 // Taranan prompt + atıf = pencere içi tüm taramaların toplamı; gap = pencere-ort skor − rakip ort.
@@ -7697,7 +7697,10 @@ async function loadKpis(tid, days){
   const kp = r.querySelector('#kpiPrompt'); if (kp) kp.textContent = (k && typeof k.queryCount==='number') ? String(k.queryCount) : '—';
   const ka = r.querySelector('#kpiAtif'); if (ka) ka.textContent = (k && typeof k.citedQueryCount==='number') ? String(k.citedQueryCount) : '—';
   const kg = r.querySelector('#kpiGap');
-  if (kg){ const num=kg.closest('.num'); if(num){ if(k && typeof k.gap==='number'){ num.innerHTML = (k.gap<0?'−':'+')+'<span class="count">'+Math.abs(k.gap)+'</span>'; } else { num.textContent='—'; } } }
+  /* ⚠️ #kpiGap KİMLİĞİ KORUNUYOR: eskiden `.num` kabının innerHTML'i kimliksiz
+     bir span ile eziliyordu, yani ikinci çağrı (Haftalık/Aylık geçişi) öğeyi
+     bulamıyor ve KPI ilk değerinde donuyordu. */
+  if (kg) kg.textContent = (k && typeof k.gap==='number') ? ((k.gap<0?'−':'+')+Math.abs(k.gap)) : '—';
   // ── KPI sparkline + delta (per-tarama serisinden; tek nokta → düz çizgi, delta gizli)
   const series = (k && Array.isArray(k.series)) ? k.series : [];
   const spark = function(polyId, field){
@@ -7840,6 +7843,393 @@ function wireOverview(){
   if (pendingPanelScreen){ ovSwitch(pendingPanelScreen); pendingPanelScreen = null; }
 }
 
+/* ——— ÖLÇÜM VAR MI? ÜÇ YÜZEYİN ORTAK KAPISI ———
+   ⚠️⚠️ ÖLÇÜLMÜŞ SINIF (08-14 denetimi): "hiç ölçüm yok" hâli `Number(x)||0`
+      ile SIFIRA düşürülüp ekrana "%0" diye basılıyordu. Hiç taranmamış
+      kullanıcıya "görünürlüğün %0" demek, ölçülmüş bir düşüşü ilan etmekle
+      aynı şey; markup'tan sildiğimiz sahte veriyi JS'e taşımak olurdu.
+   ⚠️ SUNUCU SÖZLEŞMESİ: ölçüm yoksa alan gerçekten null geliyor
+      (insightsController → clientScore = latestMetric?.score ?? null;
+      dashboardController → score: latest?.score ?? null). Yani "sayı mı"
+      kontrolü ölçümün var/yok testidir.
+   ⚠️⚠️ NEDEN ORTAK YARDIMCI: ilk düzeltmede yalnız bindVisibility kapatılmıştı
+      ve sınıf açık kaldı, Rakipler ekranı ile Genel Bakış halkası aynı "%0"ı
+      basmaya devam etti. Dört yüzey de (Genel Bakış halkası + SoV kartı,
+      tenant seçicisi, Görünürlük, Rakipler) buradan geçiyor ki biri düzelip
+      diğeri yalan söylemesin. */
+function olculduMu(ins){ return Boolean(ins) && typeof ins.clientScore === 'number'; }
+/** Sayıysa yüzde metni, değilse tire. Ölçülmemiş bir skoru ASLA 0 yapmaz. */
+function yuzdeYazi(v){ return (typeof v === 'number' && Number.isFinite(v)) ? '%' + Math.round(v) : '—'; }
+
+/* ——— EKRAN-BAĞIMSIZ BANT ŞERİDİ ———
+   ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR (08-14, üçüncü tur): üç bandın üçü de (#insErr,
+      #bindErr, #kurulumBandi) #fullView içine çiziliyordu, o da yalnız
+      section[data-screen=overview] altında. Kullanıcı Görünürlük/Rakipler/SEO
+      ekranına geçtiğinde ekranda HİÇBİR arıza işareti kalmıyordu: insights
+      ucu patlamış ÖLÇÜLMÜŞ bir tenant "hiç taranmamış" gibi görünüyordu.
+   ⚠️ Şerit #screens'in ilk çocuğu ve `.screen` DEĞİL, yani ovSwitch'in
+      display kapatması ona düşmüyor; hangi ekran açıksa onun üstünde duruyor.
+   ⚠️ Ölçüler `.greet` ile birebir (max-width var(--maxw) + padding 0 26px);
+      başka bir hizaya koymak bandı hero'dan kaydırırdı. */
+function bantSeridi(root){
+  const scr = root.querySelector('#screens');
+  if (!scr) return null;
+  let s = scr.querySelector('#panelBantlari');
+  if (!s){
+    /* ⚠️ DİKEY BOŞLUK ŞERİTTE DEĞİL, BANTLARDA (margin-top:16px). Şeride
+       padding vermek, bantlar kaldırıldıktan sonra (prolog temizliği ya da
+       kullanıcının "Kapat"ı) hero'nun üstünde KALICI 16px'lik boş bir bant
+       bırakıyordu; şerit DOM'da kalıyor çünkü sonraki tur onu yeniden
+       kullanıyor. Boş flex kabın yüksekliği bu hâliyle 0. */
+    scr.insertAdjacentHTML('afterbegin',
+      '<div id="panelBantlari" style="max-width:var(--maxw);margin:0 auto;padding:0 26px;display:flex;flex-direction:column"></div>');
+    s = scr.querySelector('#panelBantlari');
+  }
+  return s;
+}
+
+/* Bağlayıcı anahtarı → kullanıcının gördüğü ekran adı.
+   ⚠️ Band eskiden ham anahtarları basıyordu (billing, seo, engineMotors,
+      panelActions); müşteriye gösterilecek bir dil değil. */
+const BAGLAYICI_EKRAN_ADI = {
+  account: 'Profil ve Ayarlar', billing: 'Faturalandırma', engineMotors: 'Motor kırılımı',
+  visibility: 'AI Görünürlük', actions: 'Aksiyonlar', competitors: 'Rakipler',
+  portfolio: 'Portföy', seo: 'SEO', content: 'İçerik', setup: 'Kurulum',
+  admin: 'Yönetim', panelActions: 'Panel aksiyonları',
+};
+
+/* ——— "Bazı bölümler yüklenemedi" bandı ———
+   ⚠️ Tek yerde: hem tenant'lı hem boş dal aynı bandı kullanıyor, üstelik geç
+      gelen async reddetmelerde metni GÜNCELLİYOR (yeniden basmıyor). Eskiden
+      band yalnız senkron `throw`larda ve yalnız `#fullView` içinde çıkıyordu;
+      boş durumda hiç çıkmıyordu.
+   ⚠️⚠️ ARTIK ŞERİTTE: #fullView içindeyken band yalnız Genel Bakış'ta
+      görünüyordu, oysa adını söylediği ekranlar (SEO, Faturalandırma…)
+      başkaydı; kullanıcı o ekranlara geçince arıza işareti kayboluyordu.
+   ⚠️ BAYAT BAND: bu yardımcı mevcut bandı yalnız GÜNCELLİYOR, kaldırmıyor.
+      Temizlik wireOverviewData prologunda (tam başarılı bir turdan sonra
+      band ekranda kalmasın). */
+function bindBandiBas(root, byId, adlar){
+  const ekranAdlari = (Array.isArray(adlar) ? adlar : []).map(function(a){ return BAGLAYICI_EKRAN_ADI[a] || a; });
+  const metin = '<b style="color:var(--ink)">Bazı bölümler yüklenemedi.</b> '
+    + esc(ekranAdlari.join(', ')) + '. Panelin geri kalanı çalışıyor; "Tekrar dene" ile yeniden yükleyebilirsin. Sorun sürerse bize yaz.';
+  const mevcut = byId('bindErr');
+  if (mevcut){ const sp = mevcut.querySelector('span'); if (sp) sp.innerHTML = metin; return; }
+  const gorunur = (el) => el && el.style.display !== 'none' && !el.hidden;
+  const kap = bantSeridi(root)
+    || (gorunur(byId('fullView')) && byId('fullView'))
+    || (gorunur(byId('emptyView')) && byId('emptyView'))
+    || root.querySelector('.screen[data-screen="overview"] main')
+    || root.querySelector('main');
+  if (!kap) return;
+  kap.insertAdjacentHTML('beforeend',
+    '<div id="bindErr" class="card" style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; margin-top:16px">'
+    + '<span style="font-size:13px; color:var(--sub)">' + metin + '</span>'
+    + '<button class="btn btn-ink" id="bindRetry" style="flex:none">Tekrar dene</button></div>');
+  const br = byId('bindRetry');
+  if (br) br.onclick = function(){ const b = byId('bindErr'); if (b) b.remove(); wireOverviewData(); };
+}
+
+/* ——— HATA DALI: HER EKRANA DÜRÜST "VERİ ALINAMADI" BAS ———
+   ⚠️⚠️ ÖLÇÜLMÜŞ REGRESYON (08-14 denetimi): portföy ucu patladığında
+      `wireOverviewData` hata kutusunu basıp HİÇBİR bağlayıcı çalıştırmadan
+      dönüyordu. Uydurma markup temizlendiği için geriye kalıcı yarım ekran
+      kaldı: pfRows / compBeat / seoSerp / contentOpps / contentDrafts sonsuza
+      kadar "Yükleniyor…", visLost · visTasks · visSources · visQuality ·
+      visFunnel · visTraffic · seoOtorite · contentBoost ise bomboş.
+      Tetikleyici: 5xx, ağ kesintisi ya da dashboardLimiter 100/dk aşımı.
+   ⚠️⚠️ BOŞ-DURUM BAĞLAYICILARINI BURADA ÇAĞIRMIYORUZ, BİLEREK. Onlar "Henüz
+      siten yok", "Henüz teknik tarama yok", "Henüz taranmış rakip yok" gibi
+      cümleler basıyor; portföy gelmediğinde bu cümlelerin DOĞRU OLUP
+      OLMADIĞINI BİLMİYORUZ. Veri yokluğunu ölçüm gibi sunmak bu dosyanın
+      yasak listesinde (aynı kural bindAccount'ta ve plan rozetinde de var).
+      Sitesi olan kullanıcıya "henüz siten yok" demek, sahte veriden farksız.
+   ⚠️ İki ayrı biçim şart: tablo gövdesine colspan'lı SATIR, alt-sekmeye KART.
+      Tek innerHTML deseni tablo düzenini bozardı (tbody içine div girmez).
+   ⚠️ Düğme ölü değil: `tekrarDene` gerçekten `wireOverviewData`yı çağırıyor,
+      yani kullanıcı hangi ekrandaysa oradan yenileyebiliyor.
+   ⚠️⚠️ RENK `--sub`, `--faint` DEĞİL, ve bu ÖLÇÜLDÜ: komşu "Yükleniyor…"
+      satırları `--faint` kullanıyor ama o token beyaz kart üstünde 2,60
+      kontrast veriyor (#9aa1ad/#ffffff), yani AA'nın 4,5 eşiğinin altında.
+      Geçici bir yükleme metninde tartışılabilir, KALICI bir hata metninde
+      değil. `--sub` ölçümü: açık temada 4,83 (#6b7280/#ffffff), koyu temada
+      7,12 (#9aa3b5/#121622). Bağlantı rengi `--accent` de ölçüldü: 6,51 açık
+      (#2b6a3a/#ffffff), 5,31 koyu (#3f9d5a/#121622).
+      ⚠️ Koyu temada `--faint` de sınıfta kalıyor (3,85); aynı tuzak orada. */
+function hataKaplariniDoldur(root, tekrarDene, kume){
+  const MESAJ = (kume && kume.mesaj) || 'Veriler alınamadı.';
+  const BAG = 'background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline';
+  const DUGME = '<button type="button" class="hata-tekrar" style="'+BAG+';margin-top:10px">Tekrar dene</button>';
+  const satir = function(sutun){
+    return '<tr><td colspan="'+sutun+'" style="color:var(--sub);padding:14px 2px">'+MESAJ
+      + ' <button type="button" class="hata-tekrar" style="'+BAG+'">Tekrar dene</button></td></tr>';
+  };
+  // tbody kimliği → colspan (thead sütun sayısıyla birebir; ayrışırsa tablo kayar)
+  (kume.tablolar || []).forEach(function(t){
+    const el = root.querySelector('#'+t[0]);
+    if (el) el.innerHTML = satir(t[1]);
+  });
+  // Alt-sekmeler: içleri kart barındırıyor, emptyVis ile aynı görünüm.
+  (kume.kartlar || []).forEach(function(id){
+    const el = root.querySelector('#'+id);
+    if (el) el.innerHTML = '<div class="card"><div class="s" style="padding:18px 4px;text-align:center;color:var(--sub)">'+MESAJ+'<br>'+DUGME+'</div></div>';
+  });
+  // Kart İÇİ boş kaplar: kart başlığı duruyor ama gövde boş kalıyordu.
+  (kume.kaplar || []).forEach(function(id){
+    const el = root.querySelector('#'+id);
+    if (!el) return;
+    el.innerHTML = '<div class="s" style="padding:12px 2px;color:var(--sub)">'+MESAJ+'</div>';
+    /* ⚠️ KARTI GERİ AÇ: bindEngineMotors ve overview SoV bloğu veri yokken
+       kabın `.card` atasını display:none yapıyor. Hata mesajını gizli bir
+       karta yazmak sessizlikten farksız olurdu. */
+    if (kume.kartiAc){ const c = el.closest && el.closest('.card'); if (c) c.style.display=''; }
+  });
+  root.querySelectorAll('.hata-tekrar').forEach(function(b){ b.onclick = tekrarDene; });
+}
+
+/** Portföy ucu patladı: hiçbir bağlayıcı koşmadı, 16 kap yarım kalıyordu. */
+function ekranlariHataylaDoldur(root, tekrarDene){
+  hataKaplariniDoldur(root, tekrarDene, {
+    mesaj: 'Veriler alınamadı.',
+    tablolar: [['pfRows',7], ['compBeat',5], ['seoSerp',3], ['contentOpps',5], ['contentDrafts',4]],
+    kartlar: ['visLost','visTasks','visSources','visQuality','visFunnel','visTraffic','seoOtorite','contentBoost'],
+    kaplar: ['seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','heatgrid','actOpen','actDone','sovBody','ovEngBars'],
+    kartiAc: true,
+  });
+}
+
+/* ——— INSIGHTS UCU PATLARSA: O UCA BAĞLI YÜZEYLER "ALINAMADI" DESİN ———
+   ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR (08-14, üçüncü tur): hata dalı düzeltmesi TEK TARAFLIYDI,
+      yalnız portföy ucu için koşuyordu. Portföy 200 ama
+      GET /api/v1/insights/:tid patlarsa bağlayıcılar `ins=null` ile koşuyor ve
+      DÜRÜST GÖRÜNEN AMA YANLIŞ cümleler basıyordu:
+        · Görünürlük  → "Henüz ölçüm yok" + "İlk tam tarama tamamlanınca…"
+        · Rakipler    → "Karşılaştırma ilk tam taramadan sonra görünür"
+        · İçerik      → "Tam tarama sonrası içerik fırsatları burada listelenir"
+        · Aksiyonlar  → "Şu an açık aksiyon yok" / "…ilk tam taramadan sonra"
+      Yani ölçülmüş tenant "hiç taranmamış" gibi görünüyordu.
+   ⚠️⚠️ NEDEN TAM SET DEĞİL: SEO bento/SERP/otorite, boost geçmişi ve AI trafiği
+      AYRI uçlardan geliyor (bindSeo · /boost-runs · /ai-traffic · /ai-crawlers).
+      Onları da "alınamadı" yapmak, çalışan bir bölümü bozuk göstermek olurdu.
+   ⚠️ Bağlayıcılardan SONRA çağrılıyor: hepsi senkron yazıyor, önce çağrılsa
+      kendi "henüz yok" metinleriyle ezilirdi. */
+function gorunurlukEkranlariniHataylaDoldur(root, tekrarDene){
+  hataKaplariniDoldur(root, tekrarDene, {
+    mesaj: 'Görünürlük verileri alınamadı.',
+    tablolar: [['compBeat',5], ['contentOpps',5], ['contentDrafts',4]],
+    kartlar: ['visLost','visTasks','visSources','visQuality','visFunnel'],
+    kaplar: ['compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars'],
+    kartiAc: true,
+  });
+  /* Zaman çizelgesi rozeti ayrı: içi badge dizisi, düz metin kutusu oraya
+     uymuyor. "Henüz ölçüm yok" rozeti burada YALAN olurdu. */
+  const tlb = root.querySelector('#visTlBadges');
+  if (tlb) tlb.innerHTML = '<span class="badge no" style="padding:3px 10px"><span class="pt"></span>Veri alınamadı</span>';
+}
+
+/* ——— DOĞRULAMA ŞERİDİ: PANELE GİREN HERKESE ———
+   ⚠️⚠️ ÖLÇÜLMÜŞ BOŞLUK (08-14): panel uçları doğrulama zorunluluğundan
+      gevşetildi (doğru karardı) ama hatırlatmanın TEK kaynağı o 403'tü. Şerit
+      yalnız `EMAIL_NOT_VERIFIED` hatasında, ikinci tetikleyici yalnız portföy
+      hata dalında, Ayarlar rozeti de `bindAccount` içindeydi ve o da sıfır
+      siteli kullanıcıda hiç koşmuyordu. Üç yüzey birden kapalıydı: yeni
+      kullanıcı doğrulama gerektiğini HİÇ görmüyordu.
+   ⚠️ Veri zaten elde: `GET /api/auth/me` `emailVerifiedAt` döndürüyor.
+   ⚠️ `me` NULL ise şerit BASILMAZ: veri yokluğu ile "doğrulanmamış" aynı şey
+      değil (aynı hata Ayarlar rozetinde de vardı). */
+function dogrulamaSeridiGerekiyorsa(me){
+  const user = me && (me.user || me);
+  if (!user || !user.email) return;      // /me gelmedi → hüküm verme
+  if (user.emailVerifiedAt) return;      // doğrulanmış
+  dogrulamaUyarisi();
+}
+
+/* ——— KURULUM SONRASI "HAZIRLANIYOR" DURUMU ———
+   ⚠️⚠️ ÖLÇÜLMÜŞ HATA (08-14): `POST /api/tenants` 202 dönüyor ve Tenant'ı worker
+      ASENKRON yaratıyor; sihirbaz cevabı alır almaz panele gidiyordu, portföy o
+      an boş oluyordu ve kullanıcı "Henüz veri yok" kutusunu görüyordu. Kodun
+      kendi yorumu "pollTenants() 5 saniyede bir portföyü tazeliyor" diyordu,
+      TAZELEMİYORDU: pollTenants → loadTenants → #tenantList, o kimlik yalnız
+      artık çağrılmayan renderDashboard içinde, yani sessiz no-op.
+   ⚠️ Uç `authenticateOnboarding` altında ve `scan.state` + `onboarding.status`
+      veriyor; tenant yaratılınca yanıtta `tenant` alanı doluyor.
+   ⚠️ İzleyici `sessionStorage`da: sekme ömrü kadar yaşasın, aylar sonra başka
+      bir kayıtta "hazırlanıyor" gösterip kullanıcıyı kilitlemesin. 30 dakika
+      sonra da yok sayılıyor. */
+const KURULUM_IZLEYICI_ANAHTARI = 'okami:kurulum-izleyici';
+let _kurulumPollTimer = null;
+/* ——— YOKLAMA NESLİ: ÇİFT DÖNGÜ YARIŞINI KAPATAN SAYAÇ ———
+   ⚠️⚠️ ÖLÇÜLMÜŞ YARIŞ (08-14, üçüncü tur): `clearTimeout(_kurulumPollTimer)`
+      UÇUŞTAKİ bir `yokla()`yı durduramıyor. O yokla bittiğinde kendi
+      `setTimeout`unu kuruyor, sonra dolu daldaki ikinci
+      `kurulumIzleyicisiniIsle` çağrısı handle'ı EZİYOR: ilk döngü artık
+      durdurulamaz hâle geliyordu.
+      Tetikleyici: ikinci site eklenirken kullanıcının "Tekrar dene"ye basması
+      ya da tenant değiştirmesi, tıklama yoklama isteğinin uçuşta olduğu
+      ~50-300 ms penceresine denk gelirse.
+      Sonucu üç kat: (a) yoklama iki katı, (b) tenant hazır olunca
+      `wireOverviewData()` İKİ KEZ koşuyor ve kullanıcının baktığı ekran
+      sıfırlanıyor, (c) yetim döngü 60. tura ulaşırsa sağlıklı panele
+      "Kurulum beklenenden uzun sürüyor" bandı çiziyor.
+   ⚠️ Çözüm zamanlayıcı handle'ı değil, NESİL: her yokla kendi neslini
+      biliyor ve her adımda (await'ten önce ve sonra) doğruluyor; eskiyse
+      hiçbir şey yapmadan dönüyor. `clearTimeout` yine duruyor, bekleyen
+      zamanlayıcıyı boşuna çalıştırmamak için. */
+let _kurulumNesil = 0;
+function kurulumIzleyicisiniYaz(trackerId){
+  try { sessionStorage.setItem(KURULUM_IZLEYICI_ANAHTARI, JSON.stringify({ id: trackerId, t: Date.now() })); }
+  catch { /* depolama kapalı: eski davranış (boş durum) */ }
+}
+function kurulumIzleyicisiniSil(){
+  try { sessionStorage.removeItem(KURULUM_IZLEYICI_ANAHTARI); } catch { /* yok say */ }
+}
+function kurulumIzleyicisi(){
+  try {
+    const ham = sessionStorage.getItem(KURULUM_IZLEYICI_ANAHTARI);
+    if (!ham) return null;
+    const v = JSON.parse(ham);
+    if (!v || !v.id || typeof v.t !== 'number') { kurulumIzleyicisiniSil(); return null; }
+    if (Date.now() - v.t > 30 * 60 * 1000) { kurulumIzleyicisiniSil(); return null; }
+    return v;
+  } catch { return null; }
+}
+/**
+ * @param secenekler `{ tenants }` verilirse DOLU dal: boş-durum kutusu yerine
+ *        panelin üstüne bant çiziliyor.
+ *
+ * ⚠️⚠️ 08-14 DENETİM BULGUSU: bu yardımcı YALNIZ `if (!tenants.length)` dalında
+ *    çağrılıyordu, oysa `renderAddTenant()` (Portföy → "Yeni tenant") aynı
+ *    sihirbazı ve aynı `submitOnboardingWizard`ı kullanıyor. Bir sitesi olan
+ *    kullanıcı ikinci siteyi eklediğinde uç 202 dönüyor, panel DOLU dala
+ *    giriyordu ve yeni site listede yoktu, kendiliğinden de gelmiyordu:
+ *    izleyici yazılıyor ama hiç okunmuyordu.
+ * ⚠️ Dolu dalda boş-durum kutusuna çizmek işe yaramaz: `#emptyBox` DOM'da var
+ *    ama `#emptyView` gizli, yani mesaj görünmez bir yere yazılırdı.
+ * ⚠️ Tenant zaten listedeyse yoklama biter ve panel YENİDEN YÜKLENMEZ: gereksiz
+ *    tam tazeleme kullanıcının baktığı ekranı sıfırlar.
+ */
+function kurulumIzleyicisiniIsle(root, byId, secenekler){
+  const izleyici = kurulumIzleyicisi();
+  if (!izleyici) return;
+  /* Bu çağrının nesli. Bundan sonra kurulan her yokla bu sayıyı taşıyor;
+     yeni bir tur (ya da wireOverviewData prologu) sayacı artırınca eski
+     döngü kendini susturuyor. Gerekçe sayacın tanımında. */
+  const nesil = ++_kurulumNesil;
+  const guncelMi = function(){ return nesil === _kurulumNesil; };
+  const mevcutTenantlar = (secenekler && Array.isArray(secenekler.tenants)) ? secenekler.tenants : [];
+  const doluDal = mevcutTenantlar.length > 0;
+  const listedeVar = function(tid){
+    return Boolean(tid) && mevcutTenantlar.some(function(t){ return t && (t.id === tid || t.slug === tid); });
+  };
+  const kutu = byId('emptyBox');
+  if (!doluDal && !kutu) return;
+  /* DOLU DAL: panelin üstünde ince bir bant. Ekranı kaplamıyor, kullanıcı
+     mevcut sitesiyle çalışmaya devam edebiliyor. */
+  const bantCiz = function(baslik, metin, calisiyor){
+    /* ⚠️ ŞERİTTE, #fullView'de DEĞİL: bant Genel Bakış'ın içine çizilince
+       kullanıcı başka bir ekrana geçtiğinde "kurulumun hazırlanıyor" bilgisi
+       kayboluyordu (aynı kusur #insErr ve #bindErr'de de vardı). */
+    const kap = bantSeridi(root) || byId('fullView');
+    if (!kap) return;
+    let el = byId('kurulumBandi');
+    if (!el){
+      kap.insertAdjacentHTML('beforeend',
+        '<div id="kurulumBandi" class="card" style="grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:14px 18px;margin-top:16px">'
+        + '<span class="kb-ikon" style="flex:none;display:flex"></span><span class="kb-metin" style="font-size:13px;color:var(--sub)"></span></div>');
+      el = byId('kurulumBandi');
+    }
+    if (!el) return;
+    const ikon = el.querySelector('.kb-ikon');
+    /* ⚠️ prefers-reduced-motion: `.okp *{animation:none}` dönmeyi zaten
+       durduruyor, halka statik kalıyor (bilgi kaybı yok). */
+    if (ikon) ikon.innerHTML = calisiyor
+      ? '<span class="spin" style="display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%"></span>'
+      : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
+    const m = el.querySelector('.kb-metin');
+    /* ⚠️ innerHTML DEĞİL, DOM düğümü: başlık kalın olsun diye dizeye `<b>`
+       gömmek kaçış sorusunu geri getirirdi. Böyle yazınca metin hiç
+       ayrıştırılmıyor. Üç bant da aynı düzende (kalın giriş + açıklama);
+       tarayıcıda "Kurulumun hazırlanıyor Siteni kaydettik" diye yapışık
+       görünüyordu. */
+    if (m){
+      m.textContent = '';
+      const kalin = document.createElement('b');
+      kalin.style.color = 'var(--ink)';
+      kalin.textContent = baslik;
+      m.appendChild(kalin);
+      m.appendChild(document.createTextNode(' ' + metin));
+    }
+    /* ⚠️ YOKLAMA BİTTİYSE KAPATMA YOLU ŞART: dönen halka durunca bant "bekliyor"
+       gibi görünmeye devam ederdi ve kullanıcının onu kaldıracak bir yolu
+       olmazdı (boş-durum sürümünde çıkış "Yeni site ekle" düğmesi). */
+    let kapat = el.querySelector('.kb-kapat');
+    if (!calisiyor && !kapat){
+      el.insertAdjacentHTML('beforeend', '<button type="button" class="btn btn-ghost-d kb-kapat" style="margin-left:auto;flex:none">Kapat</button>');
+      kapat = el.querySelector('.kb-kapat');
+      if (kapat) kapat.onclick = function(){ el.remove(); };
+    }
+  };
+  const bandiKaldir = function(){ const el = byId('kurulumBandi'); if (el) el.remove(); };
+  const ciz = doluDal ? bantCiz : function(baslik, metin, calisiyor){
+    /* ⚠️ Dönen halka satır içi stille çiziliyor: paneldeki `.spin` yalnız
+       animasyonu taşıyor, görünümü (kenarlık/yarıçap) `.okami-onb` altında.
+       ⚠️ prefers-reduced-motion: `.okp *{animation:none}` kuralı zaten
+          dönmeyi durduruyor, halka statik kalıyor (bilgi kaybı yok). */
+    kutu.innerHTML = '<span class="ei">'
+      + (calisiyor
+        ? '<span class="spin" style="display:inline-block;width:20px;height:20px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%"></span>'
+        : '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>')
+      + '</span><h3>' + esc(baslik) + '</h3><p>' + esc(metin) + '</p>'
+      + '<button class="btn btn-ink" id="emptyStart2">Yeni site ekle</button>';
+    const b = byId('emptyStart2');
+    if (b) b.onclick = function(){ kurulumIzleyicisiniSil(); renderAddTenant(); };
+  };
+  ciz('Kurulumun hazırlanıyor', 'Siteni kaydettik; profil çıkarımı ve ilk tarama arka planda çalışıyor. Bu ekran kendiliğinden güncellenir, beklemek zorunda değilsin.', true);
+  let tur = 0;
+  const yokla = async function(){
+    if (!guncelMi()) return;           // eski nesil: yeni bir tur başlamış
+    tur += 1;
+    let durum = null;
+    try { durum = await api('/api/tenants/onboarding/' + encodeURIComponent(izleyici.id)); }
+    catch { /* geçici hata: bir sonraki turda tekrar dener */ }
+    /* ⚠️ AWAIT'TEN SONRA TEKRAR: yarışın tam yeri burası. İstek uçarken
+       kullanıcı "Tekrar dene"ye basarsa yeni tur başlıyor; bu satır olmadan
+       eski yokla yeni bir zamanlayıcı kurup yetim bir döngü yaratıyordu. */
+    if (!guncelMi()) return;
+    if (durum && durum.tenant){
+      // Tenant yaratıldı: izleyiciyi bırak, paneli gerçek veriyle yeniden kur.
+      kurulumIzleyicisiniSil();
+      /* ⚠️ Dolu dalda ve tenant ZATEN listedeyse yeniden kurmuyoruz: kullanıcı
+         onu görüyor, tam tazeleme yalnız baktığı ekranı sıfırlardı. */
+      if (doluDal && listedeVar(durum.tenant.id)){ bandiKaldir(); return; }
+      if (doluDal) toast('Yeni siten hazır, panele eklendi.', 'ok');
+      /* ⚠️ Bant burada da kaldırılıyor: `wireOverviewData` yeniden koşarken
+         izleyici artık silinmiş olacağı için bu yardımcı erken dönüyor ve
+         bandı kimse toplamıyordu (prologdaki temizlik ikinci güvence). */
+      bandiKaldir();
+      wireOverviewData();
+      return;
+    }
+    const st = durum && durum.onboarding && durum.onboarding.status;
+    if (st === 'FAILED' || st === 'PAUSED'){
+      kurulumIzleyicisiniSil();
+      ciz('Kurulum tamamlanamadı', (durum.onboarding.errorLog || durum.onboarding.label || 'Bir hata oluştu.') + ' Siteni yeniden ekleyebilirsin.', false);
+      return;
+    }
+    if (tur >= 60){ // 60 × 5 sn = 5 dakika
+      kurulumIzleyicisiniSil();
+      ciz('Kurulum beklenenden uzun sürüyor', 'İş hâlâ kuyrukta olabilir. Sayfayı birazdan yenile; sorun sürerse bize yaz.', false);
+      return;
+    }
+    _kurulumPollTimer = setTimeout(yokla, 5000);
+  };
+  _kurulumPollTimer = setTimeout(yokla, 3000);
+}
+
+/* Panel kurulum turu sayacı: geç gelen async reddetmelerin hangi tura ait
+   olduğunu ayırt etmek için (tenant değiştirme / "Tekrar dene" turları
+   birbirinin üstüne biniyor). */
+let _wireNesil = 0;
 async function wireOverviewData(){
   const root = view();
   const byId = (id) => root.querySelector('#'+id);
@@ -7851,6 +8241,17 @@ async function wireOverviewData(){
   if(_ev) _ev.style.display='none';
   if(_sk) _sk.style.display='';
   const _ie=byId('insErr'); if(_ie) _ie.remove(); // tenant-switch/retry'da bayat banner kalmasın
+  /* Kurulum bandı da bayatlayabilir (izleyici bitmiş ama bant DOM'da kalmış);
+     hâlâ gerekliyse bu turun sonunda yeniden çiziliyor. */
+  const _kb=byId('kurulumBandi'); if(_kb) _kb.remove();
+  /* ⚠️⚠️ #bindErr TEMİZLİĞİ (08-14, üçüncü tur bulgusu): prolog diğer iki bandı
+     topluyordu ama bunu ATLIYORDU ve `bindBandiBas` mevcut bandı yalnız
+     GÜNCELLİYOR, kaldırmıyor. Sonuç ölçüldü: 1. turda billing patlıyor → band
+     çıkıyor; 2. tur (tenant değiştir / dönem toggle / 13 `.hata-tekrar`
+     düğmesinden biri) TAMAMEN başarılı → `_bindFails` boş → band güncellenmiyor
+     ve ekranda kalıyor. Bu turda 13 yeni tekrar-deneme girişi eklendiği için
+     olasılık da arttı. */
+  const _be=byId('bindErr'); if(_be) _be.remove();
   // ★ 08-01 — "Tekrar dene" ONARIMI. Aşağıdaki hata ve boş dalları başlık altını gizliyor
   // (ovSubFull · ovSubEmpty · tenantBtn · .greet-actions). "Tekrar dene" bu fonksiyonu BAŞTAN
   // çağırdığı için, gizlenenler burada geri açılmazsa BAŞARILI bir tekrar denemeden sonra
@@ -7862,8 +8263,49 @@ async function wireOverviewData(){
   const _sf0=byId('ovSubFull');  if(_sf0) _sf0.hidden=false;
   const _se0=byId('ovSubEmpty'); if(_se0) _se0.hidden=true;  // şablon varsayılanı zaten hidden
   const _tb0=byId('tenantBtn');  if(_tb0) _tb0.style.display='';
-  const _ga0=root.querySelector('.greet-actions'); if(_ga0) _ga0.style.display='';
+  /* ⚠️ HEPSİ geri açılıyor, yalnız ilki değil: boş-durum dalı artık BÜTÜN
+     ekranların hero aksiyonlarını gizliyor (tenant'sız hiçbiri çalışmıyor),
+     tek öğeyi geri açmak "tekrar dene"den sonra diğerlerini kaybettirirdi. */
+  root.querySelectorAll('.greet-actions').forEach(function(g){ g.style.display=''; });
+  /* ⚠️ İKİ ADIM ŞART: `clearTimeout` yalnız BEKLEYEN zamanlayıcıyı iptal eder,
+     UÇUŞTAKİ bir `yokla()`yı durduramaz (gerekçe `_kurulumNesil` tanımında).
+     Nesli artırmak o yoklayı da susturuyor. */
+  clearTimeout(_kurulumPollTimer); _kurulumNesil += 1;
+  /* Bu turun nesli: geç gelen async bind reddetmeleri BİR ÖNCEKİ tura aitse
+     bandı yeniden çizmesin (tenant değişince eski tenant'ın hatası yeni
+     ekranda bant olarak asılı kalıyordu). */
+  const _turNesli = ++_wireNesil;
   let tenants=[], me=null, portfolioFailed=false, portfolioHata=null;
+  /* ——— BAĞLAYICI KOŞUCUSU (her dal kullanabilsin diye YUKARIDA) ———
+     ⚠️ Boş-durum dalı da bağlayıcıları çalıştırmak zorunda: markup'ta artık
+        prototip verisi yok, yani bağlayıcı koşmazsa ekranlar yarım kalır
+        ("Yükleniyor…" satırları). Eskiden bu dal `return` ediyordu ve 11
+        bind'in hiçbiri koşmuyordu.
+     ⚠️ ASYNC REDDETME DE BANDA GİRİYOR (08-14): eskiden yalnız `console.error`
+        vardı, yani geç reddeden bağlayıcılar sessizce ölüyordu. Geç gelen
+        reddetmeler için bandı yeniden çizen `_bandGoster` var.
+     ⚠️⚠️ AMA SARMALAMAK TEK BAŞINA YETMİYOR (08-14 denetim bulgusu): `bindSeo`
+        ve `bindBilling` hatalarını KENDİ İÇLERİNDE yutuyordu, yani hiç
+        reddetmiyorlardı ve band bu ikisi için pratikte hiç çıkmıyordu. İkisi
+        de düzeltildi: ekranı dürüst boş hâliyle çizip sonunda reddediyorlar
+        (bindBilling → `statusHatasi`, bindSeo → beş ucun beşi de patlarsa).
+     ⚠️ `bindAdmin` BİLEREK reddetmiyor: hatasını kendi ekranına (`#admStats`)
+        yazıyor ve orada "Tekrar dene" yerine arama formu var; band onu
+        adlandırmaz. */
+  const _bindFails = [];
+  let _bandGoster = null;
+  const _bindHata = function(ad, err){
+    console.error('[panel] bind hatası: '+ad, err);
+    if (_turNesli !== _wireNesil) return;   // bu reddetme önceki tura ait: yeni ekranda bant asma
+    if (_bindFails.indexOf(ad) < 0) _bindFails.push(ad);
+    if (_bandGoster) _bandGoster();
+  };
+  const _bind = function(name, fn){
+    try {
+      const r = fn();
+      if (r && typeof r.catch === 'function') r.catch(function(err){ _bindHata(name, err); });
+    } catch (err) { _bindHata(name, err); }
+  };
   // portfolio + me paralel (ardışık await yükleme penceresini uzatıyordu)
   const [_rp, _rm] = await Promise.all([
     api('/api/dashboard/portfolio').catch(function(e){ portfolioFailed=true; portfolioHata=e; return null; }),
@@ -7895,7 +8337,18 @@ async function wireOverviewData(){
     const sf=byId('ovSubFull'); if(sf) sf.hidden=true;
     const se=byId('ovSubEmpty'); if(se) se.hidden=true;
     const tb=byId('tenantBtn'); if(tb) tb.style.display='none';
-    const ga=root.querySelector('.greet-actions'); if(ga) ga.style.display='none';
+    /* ⚠️ ÇOĞUL (08-14 denetim bulgusu): burada tekil `querySelector` vardı,
+       yani yalnız Genel Bakış'ın hero aksiyonları gizleniyordu. Kullanıcı hata
+       ekranındayken Portföy/SEO/İçerik ekranlarına geçebiliyor ve orada
+       "Dışa Aktar", "Yeni tenant", "Yeniden tara" düğmelerini görüyordu; hepsi
+       tenant kimliği istiyor, yani ölü düğmelerdi. Boş-durum dalı ve prolog
+       çoğul kullanıyor, bu dal da aynı kuralda. */
+    root.querySelectorAll('.greet-actions').forEach(function(g){ if (g.querySelector('button')) g.style.display='none'; });
+    /* ⚠️⚠️ DİĞER EKRANLAR BOŞ/YARIM KALMASIN (08-14 regresyonu). Bu dal hiçbir
+       bağlayıcı çalıştırmadan dönüyordu; uydurma markup silindiği için geriye
+       KALICI yarım ekran kalıyordu: 5 tablo "Yükleniyor…"da donuyor, 8
+       alt-sekme bomboş açılıyordu. */
+    ekranlariHataylaDoldur(root, function(){ wireOverviewData(); });
     /* ⚠️⚠️ "SUNUCUYA ULAŞILAMADI" HER ZAMAN DOĞRU DEĞİL. En sık sebep bu değil:
        taze kayıt olmuş kullanıcının e-postası doğrulanmamıştır ve panel uçları
        (`authenticate`) 403 `EMAIL_NOT_VERIFIED` döner. Kullanıcı 08-13'te tam
@@ -7929,6 +8382,38 @@ async function wireOverviewData(){
     const sf=byId('ovSubFull'); if(sf) sf.hidden=true;
     const se=byId('ovSubEmpty'); if(se) se.hidden=false;
     const tp0=byId('tnPill'); if(tp0) tp0.textContent='site ekle';
+    const tbz=byId('tenantBtn'); if(tbz) tbz.style.display='none'; // seçilecek tenant yok
+    /* ⚠️ HERO AKSİYONLARI GİZLENİYOR (bulgu 10): "Yeni Tarama", "Dışa Aktar",
+       "Yeniden tara", "Rakip ekle" ve Haftalık/Aylık seçicisi tenant olmadan
+       çalışamaz; bağlayıcıları da tenant kimliği ister. Ölü düğme bırakmak
+       yerine gizleniyorlar, tek çıkış yolu boş-durumdaki "Siteni ekle".
+       Faturalandırma ve Kurulum ekranlarındaki rozetler (düğme değil) kalıyor. */
+    root.querySelectorAll('.greet-actions').forEach(function(g){ if (g.querySelector('button')) g.style.display='none'; });
+    /* ⚠️⚠️ BAĞLAYICILAR BOŞ DURUMDA DA KOŞUYOR (08-14). Eskiden bu dal doğrudan
+       `return` ediyordu: 11 bind'in hiçbiri çalışmıyor, prototipten kopyalanmış
+       sahte veri 9 ekranda ekranda kalıyordu (AGENCY rozeti, "Injector aktif",
+       uydurma sorgular/rakipler/siteler, ₺2.990'lık plan özeti). Sahte markup
+       da temizlendi, ama bağlayıcılar yine koşmalı ki her ekran kendi dürüst
+       boş-durumunu bassın.
+       ⚠️ İkisi tenant'a BAĞLI DEĞİL, gerçekten veri getiriyor: bindAccount
+          (/auth/me) ve bindBilling (/billing/status). Diğerleri boş girdiyle
+          çağrılıyor. */
+    _bind('account',      function(){ bindAccount(root, me); });
+    _bind('billing',      function(){ return bindBilling(root); });
+    _bind('engineMotors', function(){ bindEngineMotors(root, []); });
+    _bind('visibility',   function(){ bindVisibility(root, null, null, null, _visPencere); });
+    _bind('actions',      function(){ bindActions(root, null); });
+    _bind('competitors',  function(){ bindCompetitors(root, null); });
+    _bind('portfolio',    function(){ bindPortfolio(root, []); });
+    _bind('seo',          function(){ return bindSeo(root, ''); });
+    _bind('content',      function(){ bindContent(root, null, ''); });
+    _bind('setup',        function(){ bindSetup(root, null); });
+    _bind('admin',        function(){ return bindAdmin(root); });
+    const ovAct = byId('ovActList'); if (ovAct) ovAct.innerHTML = '<div class="s" style="padding:10px 2px">Aksiyonlar ilk tam taramadan sonra burada listelenir.</div>';
+    dogrulamaSeridiGerekiyorsa(me);
+    kurulumIzleyicisiniIsle(root, byId);
+    _bandGoster = function(){ bindBandiBas(root, byId, _bindFails); };
+    if (_bindFails.length) _bandGoster();
     loadNotifications();
     return;
   }
@@ -7938,21 +8423,35 @@ async function wireOverviewData(){
   setTxt('tnGreet', dom); setTxt('tnPill', dom);
   // 6 ekranın hero alt-başlığındaki sabit ".tn-name" → aktif tenant alan adı (sabit "lagantyapi.com" değil)
   root.querySelectorAll('.tn-name').forEach(function(el){ el.textContent = dom; });
-  // Portföy hero alt-başlığı: gerçek tenant sayısı (sabit "5 site" yerine)
-  const pfSubB = root.querySelector('[data-screen="portfolio"] .greet .sub b'); if (pfSubB) pfSubB.textContent = tenants.length + ' site';
-  // Uydurma "rakip Northwind seni geçti" nudge'ı kaldır (gerçek uyarı: bildirim zili + anomalyBanner)
-  const nudgeEl = byId('nudge'); if (nudgeEl) nudgeEl.remove();
-  // Sektör hedefi gauge satırı: gerçek değer yok → gizle (sahte %45 gösterme)
-  const gtEl = byId('gTarget'); if (gtEl){ const gl=gtEl.closest('.gline'); if(gl) gl.style.display='none'; }
+  // Portföy hero alt-başlığı artık bindPortfolio içinde (boş durumda da doğru olsun diye).
+  // 08-14: uydurma nudge bloğu ve "Sektör hedefi %45" satırı artık markup'ta
+  // yok (ikisi de burada JS ile gizleniyordu, yani oturumsuz/sıfır siteli
+  // kullanıcı onları görüyordu). Gizleme satırlarına gerek kalmadı.
   // Hedefi olmayan ölü "seeall" linklerini kaldır (Filtrele/Tümü/Etki sırasına göre…); nav olanlar data-screen taşır
   root.querySelectorAll('.seeall:not([data-screen])').forEach(function(el){ el.remove(); });
-  const score = Math.round(Math.max(0, Math.min(100, Number(primary.score)||0)));
-  const arc = byId('gaugeArc'); if (arc) arc.setAttribute('stroke-dashoffset', (326.7*(1-score/100)).toFixed(1));
-  const ts = byId('tnScore'); if (ts){ ts.setAttribute('data-to', String(score)); ts.textContent = String(score); }
-  setTxt('gCur', '%'+score);
-  const delta = typeof primary.comparableDelta==='number' ? Math.round(primary.comparableDelta) : null;
+  /* ⚠️⚠️ ÖLÇÜM YOKKEN HALKA "%0" DİYORDU (08-14, üçüncü tur; canlı tarayıcıda
+     ölçüldü: sitesi olan ama taraması tamamlanmamış kullanıcıda halka "%0",
+     "Bu dönem %0", komşu KPI'ların hepsi dürüstçe tire). Burada
+     `Number(primary.score)||0` vardı; sunucu ölçüm yokken `score: null`
+     gönderiyor (dashboardController → `latest?.score ?? null`) ve `||0` onu
+     sıfıra çeviriyordu. Sınıf `bindVisibility`/`bindCompetitors` ile aynı,
+     kapısı da aynı: sayı değilse hüküm yok. */
+  const score = (typeof primary.score === 'number' && Number.isFinite(primary.score))
+    ? Math.round(Math.max(0, Math.min(100, primary.score)))
+    : null;
+  /* ⚠️ Yay da çizilmiyor: dolu bir halka "ölçtük ve sıfır çıktı" demektir.
+     326,7 = tam çevre, yani stroke-dashoffset'i çevreye eşitlemek yayı
+     tamamen gizler (markup varsayılanı da bu). */
+  const arc = byId('gaugeArc'); if (arc) arc.setAttribute('stroke-dashoffset', (score===null ? 326.7 : 326.7*(1-score/100)).toFixed(1));
+  /* ⚠️ Yüzde işareti artık SPAN'in içinde: markup'ta sabit "32" + dışarıda "%"
+     duruyordu, veri gelmeden ekranda "—%" gibi yarım bir değer kalıyordu.
+     data-to özniteliği kaldırıldı; prototipin sayaç animasyonu porte
+     edilmemişti, yani onu okuyan hiçbir kod yok. */
+  const ts = byId('tnScore'); if (ts){ ts.textContent = yuzdeYazi(score); }
+  setTxt('gCur', yuzdeYazi(score));
+  const delta = (score !== null && typeof primary.comparableDelta==='number') ? Math.round(primary.comparableDelta) : null;
   if (delta!=null){
-    setTxt('gPrev', '%'+Math.max(0, score-delta));
+    setTxt('gPrev', yuzdeYazi(Math.max(0, score-delta)));
     const sd=byId('scoreDelta'); if(sd){ sd.style.display=''; sd.textContent = (delta>=0?'▲ ':'▼ ')+Math.abs(delta); } // tenant-switch'te geri göster
   } else {
     // karşılaştırılabilir delta yok → prototipin statik "4.2"/"%28" değerlerini GÖSTERME
@@ -7964,7 +8463,11 @@ async function wireOverviewData(){
     const head = dd.querySelector('.dd-h');
     const add = dd.querySelector('.tadd');
     const curId = primary.slug || primary.id;
-    const rows = tenants.map(function(t){ const d=domainLabel(t.url)||t.name||'?'; const ini=String(t.name||d).slice(0,2).toUpperCase(); const sc=Math.round(Number(t.score)||0); const cur=((t.slug||t.id)===curId); return '<div class="trow'+(cur?' on':'')+'" data-tid="'+esc(t.slug||t.id)+'"><span class="tg">'+esc(ini)+'</span><div class="tn"><b>'+esc(d)+'</b><span>'+esc(sectorLabelTR(t.businessType)||t.city||'')+'</span></div><span class="ts"'+(cur?' style="color:var(--accent)"':'')+'>%'+sc+'</span></div>'; }).join('');
+    /* ⚠️ Seçicideki skor da `yuzdeYazi`den geçiyor: burada `Number(t.score)||0`
+       vardı ve taraması bitmemiş site listede "%0" görünüyordu, oysa Portföy
+       tablosu AYNI alan için dürüstçe tire basıyor (bindPortfolio). İki yüzey
+       aynı veriyi farklı anlatıyordu. */
+    const rows = tenants.map(function(t){ const d=domainLabel(t.url)||t.name||'?'; const ini=String(t.name||d).slice(0,2).toUpperCase(); const sc=yuzdeYazi(t.score); const cur=((t.slug||t.id)===curId); return '<div class="trow'+(cur?' on':'')+'" data-tid="'+esc(t.slug||t.id)+'"><span class="tg">'+esc(ini)+'</span><div class="tn"><b>'+esc(d)+'</b><span>'+esc(sectorLabelTR(t.businessType)||t.city||'')+'</span></div><span class="ts"'+(cur?' style="color:var(--accent)"':'')+'>'+sc+'</span></div>'; }).join('');
     dd.innerHTML = (head?head.outerHTML:'') + rows + (add?add.outerHTML:'');
     // tenant satırına tıkla → aktif tenant değiştir + paneli o tenant için yeniden yükle
     dd.querySelectorAll('.trow[data-tid]').forEach(function(row){
@@ -7978,21 +8481,30 @@ async function wireOverviewData(){
   if (tb && dd && !tb.dataset.wired){ tb.dataset.wired='1'; const tgl=function(){ dd.classList.toggle('open'); tb.setAttribute('aria-expanded', dd.classList.contains('open')?'true':'false'); }; tb.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('#tenantDD')) return; e.stopPropagation(); tgl(); }); tb.addEventListener('keydown', function(e){ if (e.key==='Enter' || e.key===' '){ e.preventDefault(); tgl(); } }); document.addEventListener('click', function(){ const d=byId('tenantDD'); if(d) d.classList.remove('open'); tb.setAttribute('aria-expanded','false'); }); }
   const kp=byId('kpiPrompt'); if(kp) kp.textContent='—';
   const ka=byId('kpiAtif'); if(ka) ka.textContent='—';
-  const kg=byId('kpiGap'); if(kg){ const num=kg.closest('.num'); if(num) num.textContent='—'; }
+  /* ⚠️ SPAN'İ SİLME: burada `num.textContent='—'` vardı ve #kpiGap düğümünü
+     yok ediyordu; hemen ardından çalışan loadKpis onu bulamadığı için Rakip
+     Açığı KPI'ı gerçek veri gelse bile sonsuza kadar "—" kalıyordu. */
+  const kg=byId('kpiGap'); if(kg) kg.textContent='—';
   // ── chunk 2: insights + pilot + AI trafik — 4 uç PARALEL (ardışık await'ler yükleme penceresini katlıyordu)
   const tid = primary.slug || primary.id;
   let ins=null, pil=null, insFailed=false;
   const _tidUrl = '/api/v1/insights/'+encodeURIComponent(tid);
+  /* ⚠️ PENCERE AÇIKÇA GÖNDERİLİYOR. Eskiden days'siz çağrılıyordu ve sunucu
+     varsayılanı 30 gün; oysa Görünürlük ekranındaki seçici "Haftalık" seçili
+     açılıyor. Yani kart 7 gün diyor, veri 30 günlüktü. */
   const [_ri, _rpil, traf, crawl] = await Promise.all([
     api(_tidUrl).catch(function(){ insFailed=true; return null; }),
     api(_tidUrl+'/pilot').catch(function(){ return null; }),
-    api(_tidUrl+'/ai-traffic').catch(function(){ return null; }),
-    api(_tidUrl+'/ai-crawlers').catch(function(){ return null; })
+    api(_tidUrl+'/ai-traffic?days='+_visPencere).catch(function(){ return null; }),
+    api(_tidUrl+'/ai-crawlers?days='+_visPencere).catch(function(){ return null; })
   ]);
   ins = _ri; pil = _rpil && _rpil.pilot;
   _lastIns = ins; _lastTid = tid; // dönem-toggle (loadKpis/setVisPeriod) için erkenden sakla
   if (ins){
-    const cs = typeof ins.clientScore==='number' ? ins.clientScore : score;
+    /* 08-14: burada okunmayan bir `cs` değişkeni vardı (clientScore yoksa
+       tenant skoruna düşüyordu). Hiçbir yerde kullanılmıyordu; ölçüm-yokluğu
+       düzeltmesinde yanlışlıkla "sıfıra düşür" desenine örnek olmasın diye
+       silindi. */
     // KPI'lar (taranan prompt / atıf / rakip açığı) dönem-pencereli → /kpis (varsayılan Haftalık=7).
     // Overview "Haftalık/Aylık" toggle'ı (ovSeg) bu pencereyi değiştirir.
     loadKpis(tid, 7);
@@ -8035,23 +8547,24 @@ async function wireOverviewData(){
     const lb = byId('liftBadge');
     if (lb){ if(liftDelta>=0){ lb.className='badge ok'; lb.innerHTML='<span class="pt"></span>Doğrulandı'; } else { lb.className='badge warn'; lb.innerHTML='<span class="pt"></span>Ölçüldü · düşüş'; } }
   } else if (caseEl){ const card=caseEl.closest('.card'); if(card) card.style.display='none'; }
-  // ── chunk 2b: Öncelikli Aksiyonlar (coaching.actions)
-  if (ins && ins.coaching && Array.isArray(ins.coaching.actions)){
-    const firstAct = root.querySelector('.act');
-    const actCard = firstAct ? firstAct.closest('.card') : null;
-    if (actCard){
-      const acts = ins.coaching.actions.slice();
-      acts.sort(function(a,b){ return ((a.done?1:0)-(b.done?1:0)) || (taskPriorityMeta(a).rank - taskPriorityMeta(b).rank); });
-      const impW = function(p){ return p==='high'?'yüksek':p==='medium'?'orta':'düşük'; };
-      const effW = function(e){ return e==='high'?'yüksek':e==='low'?'düşük':'orta'; };
-      const chk = '<span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>';
-      const itemsHtml = acts.slice(0,4).map(function(a){
-        const tags = a.done ? '<span class="tag eff">Tamamlandı</span>' : '<span class="tag imp">Etki: '+impW(a.priority)+'</span><span class="tag eff">Efor: '+effW(a.effort)+'</span>';
-        return '<div class="act'+(a.done?' done':'')+'">'+chk+'<div class="ab"><div class="atitle">'+esc(a.title||'')+'</div><div class="atags">'+tags+'</div></div></div>';
-      }).join('');
-      actCard.querySelectorAll('.act').forEach(function(el){ el.remove(); });
-      actCard.insertAdjacentHTML('beforeend', itemsHtml || '<div class="s" style="padding:10px 2px">Şu an açık aksiyon yok.</div>');
-    }
+  /* ── chunk 2b: Öncelikli Aksiyonlar (coaching.actions)
+     ⚠️ 08-14: HEDEF ARTIK #ovActList. Eskiden ilk `.act` öğesi bulunup
+        ebeveyn kart doldruluyordu; prototipin sahte `.act` satırları
+        markup'tan çıkınca o seçici hiçbir şey bulamaz olurdu. Ayrıca
+        `if (ins && …)` dışında bir else yoktu, yani coaching gelmeyen
+        tenant'ta sahte satırlar olduğu gibi kalıyordu. */
+  const ovActList = byId('ovActList');
+  if (ovActList){
+    const acts = (ins && ins.coaching && Array.isArray(ins.coaching.actions)) ? ins.coaching.actions.slice() : [];
+    acts.sort(function(a,b){ return ((a.done?1:0)-(b.done?1:0)) || (taskPriorityMeta(a).rank - taskPriorityMeta(b).rank); });
+    const impW = function(p){ return p==='high'?'yüksek':p==='medium'?'orta':'düşük'; };
+    const effW = function(e){ return e==='high'?'yüksek':e==='low'?'düşük':'orta'; };
+    const chk = '<span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>';
+    const itemsHtml = acts.slice(0,4).map(function(a){
+      const tags = a.done ? '<span class="tag eff">Tamamlandı</span>' : '<span class="tag imp">Etki: '+impW(a.priority)+'</span><span class="tag eff">Efor: '+effW(a.effort)+'</span>';
+      return '<div class="act'+(a.done?' done':'')+'">'+chk+'<div class="ab"><div class="atitle">'+esc(a.title||'')+'</div><div class="atags">'+tags+'</div></div></div>';
+    }).join('');
+    ovActList.innerHTML = itemsHtml || '<div class="s" style="padding:10px 2px">Aksiyonlar ilk tam taramadan sonra burada listelenir.</div>';
   }
   // ── chunk 3: Pazar Payı (SoV, competitors'tan). Rakip verisi yoksa (ör. insights hatası → ins=null)
   // prototipin sahte satırlarını ("Northwind %44 ▲önde") GÖSTERME → kartı gizle (dürüst ölçüm).
@@ -8059,17 +8572,30 @@ async function wireOverviewData(){
   const sovCard = sov ? sov.closest('.card') : null;
   if (ins && Array.isArray(ins.competitors) && ins.competitors.length){
     if (sovCard) sovCard.style.display='';
-    const clientScoreV = Math.round(typeof ins.clientScore==='number'?ins.clientScore:score);
+    /* ⚠️⚠️ "SİZ %0" BURADA DA VARDI (08-14, üçüncü tur). `clientScore` null
+       gelince `score`a düşülüyordu, o da `Number(primary.score)||0` ile zaten
+       sıfıra çekilmişti; sonuç, hiç ölçülmemiş kullanıcının SoV kartında
+       "Siz %0" satırıydı. Ortak kapı `olculduMu`; ölçüm yoksa kendi satırımızı
+       çizmiyoruz (rakip skorları gerçek, onlar kalıyor). */
+    const olcum = olculduMu(ins);
+    const clientScoreV = olcum ? Math.round(ins.clientScore) : null;
     if (sov){
       const clientDom = domainLabel(primary.url) || primary.name || 'Siz';
-      const rows = [{name:clientDom, score:clientScoreV, you:true}].concat(ins.competitors.map(function(c){ return {name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false}; }));
+      const rivals = ins.competitors.map(function(c){ return {name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false}; });
+      const rows = (olcum ? [{name:clientDom, score:clientScoreV, you:true}] : []).concat(rivals);
       rows.sort(function(a,b){ return b.score-a.score; });
       const max = Math.max.apply(null, [1].concat(rows.map(function(r){ return r.score; })));
+      /* ⚠️ RENK `--sub`, `--faint` DEĞİL ve bu TARAYICIDA ÖLÇÜLDÜ: komşu `.tiny`
+         notlar `--faint` kullanıyor ama o token beyaz kart üstünde 2,60 veriyor
+         (AA eşiği 4,5). `--sub` aynı zeminde 4,83. Kalıcı bir açıklama metni
+         okunabilir olmak zorunda; komşularıyla birebir aynı tonda olmak
+         zorunda değil. */
+      const notu = olcum ? '' : '<div class="tiny" style="color:var(--sub);padding:8px 2px">Kendi skorun ilk tam tarama tamamlanınca bu listeye eklenir.</div>';
       sov.innerHTML = rows.map(function(r){
-        const ahead = !r.you && r.score>clientScoreV;
+        const ahead = !r.you && clientScoreV!==null && r.score>clientScoreV;
         const w = Math.round(r.score/max*100);
         return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+w+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>';
-      }).join('');
+      }).join('') + notu;
     }
     const gapEl = byId('sovGap');
     if (gapEl && typeof ins.clientGap==='number'){
@@ -8078,7 +8604,9 @@ async function wireOverviewData(){
       gapEl.innerHTML = '<span class="pt"></span>'+(g>=0?('+'+g+' önde'):(g+' açık'));
     }
   } else if (sovCard){ sovCard.style.display='none'; }
-  const citeB = byId('citeBody'); if (citeB){ const c=citeB.closest('.card'); if(c) c.style.display='none'; }
+  // 08-14: burada "Son Atıflar" kartını gizleyen satır vardı; kartın kendisi
+  // markup'tan kaldırıldı (uydurma 5 satır + besleyen uç yok), gizlemeye de
+  // gerek kalmadı.
   // ── Ekran bağlayıcıları. HER BİRİ BAĞIMSIZ İZOLE.
   //
   // ⚠️ NEDEN: bu 12 çağrı eskiden korumasız, arka arkaya yapılıyordu ve iskeleti kapatan
@@ -8090,23 +8618,12 @@ async function wireOverviewData(){
   // Aynı ilke edge worker'da da uygulandı (bkz. workers/geo-inject-worker.js): bizim
   // eklediğimiz hiçbir şey kullanıcının gördüğü şeyi komple düşürmesin.
   //
-  // Hata YUTULMUYOR: konsola tam hata nesnesiyle yazılır ve aşağıda görünür banner çıkar.
-  // async bind'lerde (bindSeo/bindBilling/bindAdmin) fırlatma reddedilmiş promise'e döner —
-  // REVEAL'i zaten bloklamaz, ama sessiz kalmasın diye onlar da yakalanıp loglanır.
-  const _bindFails = [];
-  const _bind = function(name, fn){
-    try {
-      const r = fn();
-      if (r && typeof r.catch === 'function') r.catch(function(err){ console.error('[panel] bind hatası (async): '+name, err); });
-    } catch (err) {
-      _bindFails.push(name);
-      console.error('[panel] bind hatası: '+name, err);
-    }
-  };
+  // Hata YUTULMUYOR: konsola tam hata nesnesiyle yazılır ve görünür banner çıkar
+  // (async reddetmeler dâhil; koşucu fonksiyonun başında tanımlı).
   // ── per-engine motor (gerçek veri: ins.engines) — overview bar listesi + visibility eng-grid
   _bind('engineMotors', function(){ bindEngineMotors(root, ins && Array.isArray(ins.engines) ? ins.engines : []); });
   // ── Görünürlük ekranı alt-sekmeleri (gerçek veri: ins.coaching.* + AI trafik uçları — yukarıda paralel çekildi)
-  _bind('visibility', function(){ bindVisibility(root, ins, traf, crawl); });
+  _bind('visibility', function(){ bindVisibility(root, ins, traf, crawl, _visPencere); });
   _lastIns = ins; _lastTid = tid; // dönem-toggle için sakla
   // ── Aksiyonlar + Rakipler + Portföy ekranları (gerçek veri: ins.coaching / ins.competitors / tenants)
   _bind('actions',     function(){ bindActions(root, ins); });
@@ -8129,28 +8646,50 @@ async function wireOverviewData(){
   if(_sk) _sk.style.display='none';
   if(_fv) _fv.style.display='';
   // Bind patladıysa SESSİZ KALMA: hangi ekranın bozulduğunu adıyla söyle.
-  if (_bindFails.length && _fv && !byId('bindErr')){
-    _fv.insertAdjacentHTML('afterbegin',
-      '<div id="bindErr" class="card" style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px">'
-      + '<span style="font-size:13px; color:var(--sub)"><b style="color:var(--ink)">Bazı bölümler yüklenemedi.</b> '
-      + esc(_bindFails.join(', ')) + '. Panelin geri kalanı çalışıyor. Ayrıntı için tarayıcı konsolu.</span>'
-      + '<button class="btn btn-ink" id="bindRetry" style="flex:none">Tekrar dene</button></div>');
-    const br=byId('bindRetry'); if(br) br.onclick=function(){ const b=byId('bindErr'); if(b) b.remove(); wireOverviewData(); };
+  // ⚠️ `_bandGoster` REVEAL'den SONRA atanıyor: async bind'ler saniyeler sonra
+  //    reddedebiliyor ve bandın o zaman da çıkması gerekiyor.
+  _bandGoster = function(){ bindBandiBas(root, byId, _bindFails); };
+  if (_bindFails.length) _bandGoster();
+  /* ── insights çekilemedi (API hatası).
+     ⚠️⚠️ İKİ İŞ BİRDEN, ve ikincisi 08-14'ün üçüncü turunda eklendi: bant TEK
+        BAŞINA yetmiyordu. Bağlayıcılar `ins=null` ile koşup "Henüz ölçüm yok",
+        "Karşılaştırma ilk tam taramadan sonra görünür", "Şu an açık aksiyon
+        yok" basıyordu; kullanıcı Genel Bakış'tan çıkınca bandı da göremediği
+        için ölçülmüş tenant "hiç taranmamış" görünüyordu. Gerekçenin tamamı
+        `gorunurlukEkranlariniHataylaDoldur` başında.
+     ⚠️ Bağlayıcılardan SONRA: hepsi senkron yazıyor. */
+  if (insFailed){
+    gorunurlukEkranlariniHataylaDoldur(root, function(){ wireOverviewData(); });
+    const _serit = bantSeridi(root);
+    if (_serit && !byId('insErr')){
+      _serit.insertAdjacentHTML('beforeend',
+        '<div id="insErr" class="card" style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; margin-top:16px">'
+        + '<span style="font-size:13px; color:var(--sub)"><b style="color:var(--ink)">Görünürlük verileri yüklenemedi.</b> Bu ekranlardaki ölçümler eksik görünüyor; geçici bir sorun olabilir.</span>'
+        + '<button class="btn btn-ink" id="insRetry" style="flex:none">Tekrar dene</button></div>');
+      const ir=byId('insRetry'); if(ir) ir.onclick=function(){ const b=byId('insErr'); if(b) b.remove(); wireOverviewData(); };
+    }
   }
-  // insights çekilemedi (API hatası) → sessizce kart gizlemek yerine görünür banner + tekrar dene.
-  if (insFailed && _fv && !byId('insErr')){
-    _fv.insertAdjacentHTML('afterbegin',
-      '<div id="insErr" class="card" style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px">'
-      + '<span style="font-size:13px; color:var(--sub)"><b style="color:var(--ink)">Görünürlük verileri yüklenemedi.</b> Bazı kartlar eksik görünebilir; geçici bir sorun olabilir.</span>'
-      + '<button class="btn btn-ink" id="insRetry" style="flex:none">Tekrar dene</button></div>');
-    const ir=byId('insRetry'); if(ir) ir.onclick=function(){ const b=byId('insErr'); if(b) b.remove(); wireOverviewData(); };
-  }
+  /* ── "Kurulum hazırlanıyor" izleyicisi DOLU DALDA DA çalışıyor (08-14).
+     ⚠️ Portföy → "Yeni tenant" ile ikinci siteyi ekleyen kullanıcı buraya
+        düşüyor; izleyici yalnız boş dalda okunduğu için yeni site listede
+        görünmüyor ve kendiliğinden de gelmiyordu. Gerekçenin tamamı
+        yardımcının başında.
+     ⚠️ REVEAL'den SONRA: bant ekran-bağımsız şeride giriyor (`bantSeridi`),
+        panelin görünür hâle gelmesini bekliyor. */
+  kurulumIzleyicisiniIsle(root, byId, { tenants: tenants });
   // ── Topbar bildirim zili (gerçek uyarılar)
   loadNotifications();
+  /* ── Doğrulama şeridi: SİTESİ OLAN kullanıcı için de geçerli.
+     Panel uçları 08-14'te doğrulama zorunluluğundan gevşetildi; hatırlatmanın
+     tek kaynağı olan 403 artık gelmiyor, yani şerit hiç çıkmıyordu. Şart
+     `me.user.emailVerifiedAt`, gerekçesi yardımcının başında. */
+  dogrulamaSeridiGerekiyorsa(me);
   // ── Yapısal Sinyal kartı (overview): gerçek injector durumu + son boost verdict
-  const sigActive = primary && !primary.deployNeeded;
-  const sigBadge = byId('sigBadge'); if (sigBadge){ sigBadge.className='badge '+(sigActive?'ok':'no'); sigBadge.innerHTML='<span class="pt"></span>'+(sigActive?'Canlı':'Beklemede'); }
-  const sigInj = byId('sigInjector'); if (sigInj) sigInj.textContent = sigActive ? 'Kurulu · canlı' : 'Kurulmadı';
+  // ⚠️ Üç durumlu okuma (deployDurumu); boolean `deployNeeded` "varlık yok"u
+  //    "canlı" diye gösteriyordu, gerekçe yardımcının başında.
+  const sigD = deployDurumu(primary);
+  const sigBadge = byId('sigBadge'); if (sigBadge){ sigBadge.className='badge '+(sigD.ton||''); sigBadge.innerHTML='<span class="pt"></span>'+esc(sigD.etiket); }
+  const sigInj = byId('sigInjector'); if (sigInj) sigInj.textContent = sigD.kisa;
   (async function(){
     const vEl = byId('sigVerdict'); if (!vEl) return;
     try {
@@ -8218,6 +8757,34 @@ function bindEngineMotors(root, engines){
   }
 }
 
+/* ——— DAĞITIM DURUMU: ÜÇ DURUMLU ALANI ÜÇ DURUMLU OKU ———
+   ⚠️⚠️ ÖLÇÜLMÜŞ HATA (08-14): panelin üç yeri `deployNeeded` boolean'ına
+      bakıyordu ve "hiç varlık yok" durumu (`needed:false`, `status:'no_assets'`)
+      "Canlı" diye okunuyordu. Sonuç: hiçbir şey kurmamış FREE kullanıcıya
+      "Injector kanalı: Kurulu · canlı" deniyor, hemen altında "Son boost
+      verdict'i: Henüz boost yok" yazıyordu; kart kendi içinde çelişiyordu.
+      FREE planda injector zaten kapalı (config/plans.js), yani imkânsız bir
+      durum canlı gösteriliyordu.
+   ⚠️ API `deployStatus` dizesini ZATEN döndürüyor (dashboardController portföy
+      yanıtı); yapılan iş yalnız onu tüketmek. Üç yüzey (Genel Bakış Yapısal
+      Sinyal · Kurulum rozeti · Portföy Deploy sütunu) aynı eşlemeyi
+      paylaşıyor ki biri düzelip diğeri yalan söylemesin.
+   ⚠️ Eski kayıtlarda alan olmayabilir: dize yoksa boolean'a düşülüyor. */
+function deployDurumu(t){
+  const s = t && t.deployStatus;
+  const m = {
+    live:          { etiket:'Canlı',            kisa:'Kurulu · canlı',    ton:'ok' },
+    no_assets:     { etiket:'Varlık yok',       kisa:'Henüz varlık yok',  ton:'' },
+    pending_install:{ etiket:'Kurulum bekliyor', kisa:'Kurulum bekliyor',  ton:'warn' },
+    not_deployed:  { etiket:'Beklemede',        kisa:'Kurulmadı',         ton:'warn' },
+    deploy_failed: { etiket:'Dağıtılamadı',     kisa:'Doğrulanamadı',     ton:'no' },
+    unknown:       { etiket:'Bilinmiyor',       kisa:'Bilinmiyor',        ton:'' },
+  };
+  if (s && m[s]) return m[s];
+  if (!t) return m.unknown;
+  return t.deployNeeded ? m.not_deployed : m.unknown;
+}
+
 // Boş-durum kartı (sahte veri yerine dürüst mesaj).
 function emptyVis(msg){
   return '<div class="card"><div class="s" style="padding:18px 4px;text-align:center;color:var(--faint)">'+esc(msg)+'</div></div>';
@@ -8246,14 +8813,35 @@ function buildChartPaths(pts, X0, X1, Y0, Y1){
   return { line: line, area: line+' L'+xf(a.length-1).toFixed(1)+','+Y1+' L'+xf(0).toFixed(1)+','+Y1+' Z' };
 }
 // Görünürlük ekranı alt-sekmelerini ins.coaching.* + AI trafik uçları ile doldur (sahte yok → veri yoksa boş-durum).
-function bindVisibility(root, ins, traf, crawl){
+function bindVisibility(root, ins, traf, crawl, pencereGun){
   const coaching = (ins && ins.coaching) ? ins.coaching : null;
   // ── Motorlar alt-sekmesi: timeline + SoV + Sinyaller (gerçek veri); heatgrid veri yok → gizle
-  const cs = Math.round(Number(ins && ins.clientScore)||0);
-  const acs = Math.round(Number(ins && ins.avgCompetitorScore)||0);
-  const gap = (ins && typeof ins.clientGap==='number') ? Math.round(ins.clientGap) : (cs-acs);
+  /* ⚠️⚠️ ÖLÇÜM YOKKEN SAYI BASMA (08-14 denetim bulgusu). Burada koşulsuz
+     `Number(ins && ins.clientScore)||0` vardı: `ins` yokken (sıfır siteli
+     kullanıcı ya da anlık patlayan insights ucu) rozetlere "Marka %0 · Rakip
+     %0" yazılıyordu. Markup nötr açılıyor (tire), JS onu sıfırla EZİYORDU;
+     yani sahte veri markup'tan çıkarılıp JS'e taşınmış oluyordu. Hiç ölçüm
+     yapılmamış kullanıcıya "görünürlüğün %0" demek, ölçülmüş bir düşüşü ilan
+     etmekle aynı şey.
+     ⚠️ `clientScore` SUNUCUDA null geliyor (insightsController: latestMetric
+        yoksa `?? null`), yani "sayı mı" kontrolü ölçümün var/yok testi.
+     ⚠️⚠️ KARAR ARTIK ORTAK YARDIMCIDA (`olculduMu`): ilk düzeltme yalnız bu
+        fonksiyonu kapatmıştı ve sınıf açık kaldı, Rakipler ekranı ile Genel
+        Bakış halkası aynı "%0"ı basmaya devam etti. Dördü de aynı kapıdan
+        geçiyor. */
+  const olculdu = olculduMu(ins);
+  const cs = olculdu ? Math.round(ins.clientScore) : null;
+  const acs = (ins && typeof ins.avgCompetitorScore === 'number') ? Math.round(ins.avgCompetitorScore) : null;
+  const gap = (ins && typeof ins.clientGap==='number') ? Math.round(ins.clientGap)
+    : ((cs!==null && acs!==null) ? (cs-acs) : null);
   const tlb = root.querySelector('#visTlBadges');
-  if (tlb) tlb.innerHTML = '<span class="badge ok" style="padding:3px 10px"><span class="pt"></span>Marka %'+cs+'</span><span class="badge no" style="padding:3px 10px"><span class="pt"></span>Rakip %'+acs+'</span>'+(acs?'<span class="badge" style="color:var(--accent); background:var(--accent-soft)">Fark '+(gap>=0?'+':'')+gap+' puan</span>':'');
+  if (tlb){
+    tlb.innerHTML = olculdu
+      ? '<span class="badge ok" style="padding:3px 10px"><span class="pt"></span>Marka %'+cs+'</span>'
+        + (acs!==null ? '<span class="badge no" style="padding:3px 10px"><span class="pt"></span>Rakip %'+acs+'</span>' : '')
+        + (acs ? '<span class="badge" style="color:var(--accent); background:var(--accent-soft)">Fark '+(gap>=0?'+':'')+gap+' puan</span>' : '')
+      : '<span class="badge" style="padding:3px 10px;color:var(--sub);background:var(--inset)"><span class="pt"></span>Henüz ölçüm yok</span>';
+  }
   const weeks = ins && ins.timeline && Array.isArray(ins.timeline.weeks) ? ins.timeline.weeks : [];
   const tlPts = weeks.map(function(w){ return typeof w.clientScore==='number'?w.clientScore:null; });
   const tlArea = root.querySelector('#visTlArea'), tlLine = root.querySelector('#visTlLine');
@@ -8262,7 +8850,11 @@ function bindVisibility(root, ins, traf, crawl){
   if (tln){
     const win = coaching && Array.isArray(coaching.winningQueries) ? coaching.winningQueries.slice(0,3) : [];
     const fail = coaching && Array.isArray(coaching.failingQueries) ? coaching.failingQueries.slice(0,3) : [];
-    let h = '<div class="tl-sub">Görünürlük özeti</div><div class="tl-note">Marka <b style="color:var(--ink)">%'+cs+'</b> · rakip ortalaması %'+acs+(acs?' · fark <b style="color:var(--accent)">'+(gap>=0?'+':'')+gap+' puan</b>':'')+'</div>';
+    /* ⚠️ Aynı kural rozetlerde de var: ölçüm yoksa cümle KURULMUYOR. Eskiden
+       burası "Marka %0 · rakip ortalaması %0" yazıyordu. */
+    let h = olculdu
+      ? '<div class="tl-sub">Görünürlük özeti</div><div class="tl-note">Marka <b style="color:var(--ink)">%'+cs+'</b>'+(acs!==null?' · rakip ortalaması %'+acs:'')+(acs?' · fark <b style="color:var(--accent)">'+(gap>=0?'+':'')+gap+' puan</b>':'')+'</div>'
+      : '<div class="tl-sub">Görünürlük özeti</div><div class="tl-note">İlk tam tarama tamamlanınca marka görünürlüğün ve rakip ortalaması burada görünür.</div>';
     if (win.length) h += '<div class="tl-sub" style="margin-top:16px">Güçlü sorgular</div>'+win.map(function(q){ return '<div class="tl-row"><span class="tq2">'+esc(q.query)+'</span><span class="tl-badge up">%'+Math.round(q.score)+'</span></div>'; }).join('');
     if (fail.length) h += '<div class="tl-sub" style="margin-top:16px">Zayıf sorgular</div>'+fail.map(function(q){ return '<div class="tl-row"><span class="tq2">'+esc(q.query)+'</span><span class="tl-badge dn">%'+Math.round(q.score)+'</span></div>'; }).join('');
     tln.innerHTML = h;
@@ -8274,7 +8866,12 @@ function bindVisibility(root, ins, traf, crawl){
     const rows = [{name:clientDom, score:cs, you:true}].concat(comps.map(function(c){ return {name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false}; }));
     rows.sort(function(a,b){ return b.score-a.score; });
     const max = Math.max.apply(null,[1].concat(rows.map(function(r){return r.score;})));
-    msov.innerHTML = rows.length>1 ? rows.map(function(r){ const ahead=!r.you&&r.score>cs; return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+Math.round(r.score/max*100)+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>'; }).join('') : '<div class="tiny" style="color:var(--faint);padding:8px 2px">Henüz taranmış rakip yok.</div>';
+    /* ⚠️ `olculdu` ŞARTI EKLENDİ: ölçüm yokken kendi satırımız `score:null` ile
+       çiziliyordu ve ekrana "%null" düşüyordu (cs artık sayı değil). Kıyas
+       zaten anlamsız: karşılaştıracak bir skorumuz yok. */
+    msov.innerHTML = (olculdu && rows.length>1)
+      ? rows.map(function(r){ const ahead=!r.you&&r.score>cs; return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+Math.round(r.score/max*100)+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>'; }).join('')
+      : '<div class="tiny" style="color:var(--faint);padding:8px 2px">'+(olculdu ? 'Henüz taranmış rakip yok.' : 'Karşılaştırma ilk tam taramadan sonra görünür.')+'</div>';
   }
   const sig = root.querySelector('#visSignals');
   if (sig){
@@ -8432,7 +9029,12 @@ function bindVisibility(root, ins, traf, crawl){
       };
       const crawlRows = bots.map(function(b){ return flowRow(b.bot, b.label, b.count, cmax); }).join('') || '<div class="tiny" style="color:var(--faint);padding:8px 2px">Henüz tarayıcı çekimi yok.</div>';
       const visitRows = visits.map(function(e){ return flowRow(e.engine, e.label, e.count, vmax); }).join('') || '<div class="tiny" style="color:var(--faint);padding:8px 2px">Henüz AI ziyareti yok.</div>';
-      trf.innerHTML = '<div class="card"><div class="card-h"><div><div class="t">AI Trafiği &amp; Tarayıcıları</div><div class="s">Botlar siteni tarar (öncü gösterge) → kullanıcılar AI\'dan ziyaret eder (sonuç)</div></div><span class="tiny" style="color:var(--faint)">Son 30 gün</span></div><div class="aiflow"><div><div class="colh">AI Tarayıcıları · '+cTotal+' çekim</div>'+crawlRows+'</div><div class="aiarrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div><div><div class="colh">AI\'dan Gelen Trafik · '+vTotal+' ziyaret</div>'+visitRows+'</div></div><div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hair);font-size:11.5px;color:var(--faint)">Akış: tarama → indeksleme → atıf/ziyaret. Veri WP eklentisi / Cloudflare Worker beacon\'larından gelir; KVKK dostu (IP / tam URL saklanmaz).</div></div>';
+      /* ⚠️ Etiket SEÇİLİ PENCEREDEN türetiliyor. Sabit "Son 30 gün" yazıyordu
+         ama veri setVisPeriod ile 1/7/30 güne göre çekiliyor: kullanıcı
+         Günlük seçtiğinde kart hâlâ 30 gün diyordu. */
+      const pgun = Number(pencereGun) || 7;
+      const pencereEtiketi = pgun === 1 ? 'Son 24 saat' : ('Son ' + pgun + ' gün');
+      trf.innerHTML = '<div class="card"><div class="card-h"><div><div class="t">AI Trafiği &amp; Tarayıcıları</div><div class="s">Botlar siteni tarar (öncü gösterge) → kullanıcılar AI\'dan ziyaret eder (sonuç)</div></div><span class="tiny" style="color:var(--faint)">'+esc(pencereEtiketi)+'</span></div><div class="aiflow"><div><div class="colh">AI Tarayıcıları · '+cTotal+' çekim</div>'+crawlRows+'</div><div class="aiarrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div><div><div class="colh">AI\'dan Gelen Trafik · '+vTotal+' ziyaret</div>'+visitRows+'</div></div><div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hair);font-size:11.5px;color:var(--faint)">Akış: tarama → indeksleme → atıf/ziyaret. Veri WP eklentisi / Cloudflare Worker beacon\'larından gelir; KVKK dostu (IP / tam URL saklanmaz).</div></div>';
     } else {
       trf.innerHTML = emptyVis('Henüz AI tarayıcı/ziyaret verisi yok. Injector (WP/Cloudflare) kuruluysa AI motorları siteni tarayıp ziyaret geldiğinde burada görünür.');
     }
@@ -8445,6 +9047,11 @@ function bindPortfolio(root, tenants){
   const rowsEl = root.querySelector('#pfRows');
   if (!sum && !rowsEl) return;
   const list = Array.isArray(tenants) ? tenants : [];
+  /* Hero alt başlığı ("· 5 site") burada yazılıyor: eskiden wireOverviewData'nın
+     tenant DOLU dalındaydı, yani sıfır siteli kullanıcıda prototipin sabit
+     "5 site" metni ekranda kalıyordu. */
+  const heroB = root.querySelector('[data-screen="portfolio"] .greet .sub b');
+  if (heroB) heroB.textContent = list.length ? (list.length + ' site') : 'henüz site yok';
   if (sum){
     const scored = list.filter(function(t){ return typeof t.score==='number'; });
     const avg = scored.length ? Math.round(scored.reduce(function(a,t){ return a+t.score; },0)/scored.length) : 0;
@@ -8468,7 +9075,8 @@ function bindPortfolio(root, tenants){
             : '<span class="delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>'+dv+'</span>')
         : '<span style="color:var(--faint)">—</span>';
       const al = t.hasAlert ? '<span class="badge warn" style="padding:2px 8px"><span class="pt"></span>!</span>' : '<span style="color:var(--faint)">—</span>';
-      const dep = t.deployNeeded ? '<span class="badge no"><span class="pt"></span>Beklemede</span>' : '<span class="badge ok"><span class="pt"></span>Canlı</span>';
+      const dd0 = deployDurumu(t); // üç durumlu (deployStatus), boolean değil
+      const dep = '<span class="badge '+(dd0.ton||'')+'"><span class="pt"></span>'+esc(dd0.etiket)+'</span>';
       const last = t.lastScanAt ? dateTR(t.lastScanAt) : '—';
       return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span></div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td style="white-space:nowrap"><span class="seeall" data-screen="overview">Aç →</span> <button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(dom)+'" title="Siteyi sil" style="font-size:11px;color:var(--neg);border:1px solid var(--rule);background:var(--card);margin-left:8px;padding:2px 8px">Sil</button></td></tr>';
     }).join('');
@@ -8523,29 +9131,56 @@ function bindActions(root, ins){
 function bindCompetitors(root, ins){
   const cards = root.querySelector('#compCards');
   if (!cards) return;
-  const clientScore = Math.round(Number(ins && ins.clientScore)||0);
+  /* ⚠️⚠️ ÖLÇÜM YOKKEN SAYI BASMA; AYNI SINIFIN İKİNCİ YÜZEYİ (08-14, üçüncü
+     tur). Burada `Math.round(Number(ins && ins.clientScore)||0)` vardı: `ins`
+     yokken (sıfır siteli kullanıcı → boş dal `bindCompetitors(root, null)`,
+     ya da insights ucu patlamış ölçülmüş tenant) Pazar Payı kartında "Siz %0"
+     satırı çiziliyor, rakip kartlarındaki "N önde/geride" farkı da o sıfıra
+     göre hesaplanıyordu. Ortak kapı `olculduMu` (gerekçe orada). */
+  const olcum = olculduMu(ins);
+  const clientScore = olcum ? Math.round(ins.clientScore) : null;
   const comps = (ins && Array.isArray(ins.competitors) ? ins.competitors.slice() : [])
     .sort(function(a,b){ return (Number(b.score)||0)-(Number(a.score)||0); });
   if (comps.length){
     cards.innerHTML = comps.map(function(c){
       const sc = Math.round(Number(c.score)||0);
-      const diff = sc - clientScore;
-      const badge = diff>0
-        ? '<span class="badge" style="color:var(--neg);background:var(--neg-soft)">'+diff+' önde</span>'
-        : '<span class="badge ok"><span class="pt"></span>'+Math.abs(diff)+' geride</span>';
+      const diff = clientScore===null ? null : (sc - clientScore);
+      /* Kıyas rozeti yalnız kıyaslanacak bir skorumuz varken: ölçümsüz
+         "N önde" demek, olmayan bir farkı ilan etmek olurdu. */
+      const badge = diff===null
+        /* ⚠️ `.badge.no` (color --sub / background --inset) KULLANILMADI: o
+           bileşim tarayıcıda 4,47 ölçtü, yani AA'nın 4,5 eşiğinin hemen
+           altında. Panelin her yerinde duran bu değeri değiştirmek ayrı bir
+           iş; ama YENİ bir sub-AA örneği de eklemiyoruz. Kart zemininde aynı
+           metin 4,83 veriyor, çerçeve de rozeti komşularından ayırıyor. */
+        ? '<span class="badge" style="color:var(--sub);background:transparent;border:1px solid var(--rule)">kıyas için tarama gerekiyor</span>'
+        : (diff>0
+          ? '<span class="badge" style="color:var(--neg);background:var(--neg-soft)">'+diff+' önde</span>'
+          : '<span class="badge ok"><span class="pt"></span>'+Math.abs(diff)+' geride</span>');
       return '<div class="comp-card"><div class="ch"><div><div class="cname">'+esc(c.name||domainLabel(c.url)||'?')+'</div><div class="cdom">'+esc(domainLabel(c.url)||'')+'</div></div>'+badge+'</div><div class="cscore">%'+sc+'</div><div class="sovbar"><i style="width:'+Math.max(2,sc)+'%"></i></div></div>';
     }).join('');
   } else cards.innerHTML = '<div class="s" style="padding:14px 2px;color:var(--faint)">Henüz taranmış rakip yok. Kurulum/Onboarding\'dan rakip ekleyebilirsin.</div>';
   const sov = root.querySelector('#compSov');
   if (sov){
     const clientDom = (ins && ins.tenant && ins.tenant.name) || 'Siz';
-    const rows = [{ name:clientDom, score:clientScore, you:true }].concat(comps.map(function(c){ return { name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false }; }));
+    /* ⚠️ Kendi satırımız yalnız ölçüm varken. Eskiden koşulsuz çiziliyordu ve
+       `you:true` satırı "%0" gösteriyordu. */
+    const rows = (olcum ? [{ name:clientDom, score:clientScore, you:true }] : [])
+      .concat(comps.map(function(c){ return { name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false }; }));
     rows.sort(function(a,b){ return b.score-a.score; });
     const max = Math.max.apply(null, [1].concat(rows.map(function(r){ return r.score; })));
-    sov.innerHTML = rows.map(function(r){
-      const ahead = !r.you && r.score>clientScore;
+    const govde = rows.map(function(r){
+      const ahead = !r.you && clientScore!==null && r.score>clientScore;
       return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+Math.round(r.score/max*100)+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>';
     }).join('');
+    /* ⚠️ Üç ayrı hâl, üçü de farklı cümle: (1) hiç satır yok → kartın kendi boş
+       durumu (tarayıcıda ölçüldü: yalnız "kendi skorun eklenir" notu kalıyordu
+       ve kart neden boş olduğunu söylemiyordu), (2) rakip var ölçüm yok → rakip
+       satırları + not, (3) ikisi de var → düz liste. */
+    // ⚠️ Renk gerekçesi Genel Bakış SoV notundakiyle aynı (ölçüm: --faint 2,60 · --sub 4,83).
+    sov.innerHTML = rows.length
+      ? govde + (olcum ? '' : '<div class="tiny" style="color:var(--sub);padding:8px 2px">Kendi skorun ilk tam tarama tamamlanınca bu listeye eklenir.</div>')
+      : '<div class="tiny" style="color:var(--sub);padding:8px 2px">Henüz taranmış rakip yok; pazar payı kıyası ilk taramadan sonra görünür.</div>';
   }
   const gapEl = root.querySelector('#compGap');
   if (gapEl && ins && typeof ins.clientGap==='number'){
@@ -8570,10 +9205,40 @@ function bindCompetitors(root, ins){
 // Async, kendi fetch'li, fire-and-forget (overview yükünü bloklamaz). Sahte yok → veri yoksa boş-durum.
 async function bindSeo(root, tid){
   if (!root.querySelector('#seoBento') && !root.querySelector('#seoOtorite')) return;
-  const get = async (p) => { try { return await api('/api/v1/insights/'+encodeURIComponent(tid)+'/'+p); } catch { return null; } };
+  /* ⚠️ TENANT YOKKEN DE ÇAĞRILIYOR (sıfır siteli kullanıcı). Uçlara boş kimlikle
+     gitmek yerine dürüst boş-durum basılıyor; ekranda prototip kalıntısı
+     kalmasın diye üç kap da elle temizleniyor. */
+  if (!tid){
+    const b0 = root.querySelector('#seoBento');
+    if (b0) b0.innerHTML = '<div class="seo-item"><span class="si warn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><div class="sb"><div class="st">Henüz site eklenmedi</div><div class="sd">Teknik SEO taraması ilk site eklendikten sonra çalışır.</div></div></div>';
+    const s0 = root.querySelector('#seoSerp');
+    if (s0) s0.innerHTML = '<tr><td colspan="3" style="color:var(--faint);padding:12px 2px">Henüz site eklenmedi.</td></tr>';
+    const o0 = root.querySelector('#seoOtorite');
+    if (o0) o0.innerHTML = emptyVis('Otorite ve dizin denetimi ilk site eklendikten sonra çalışır.');
+    const m0 = root.querySelector('#seoTechMeta'); if (m0) m0.textContent = 'Teknik tarama bulguları';
+    return;
+  }
+  /* ⚠️ TEK UÇ PATLARSA EKRAN AYAKTA KALSIN: her istek kendi içinde yutuluyor,
+     böylece dördü çalışırken beşincisi bütün SEO ekranını düşürmüyor.
+     ⚠️⚠️ AMA "YUTMAK" SUSMAK DEĞİL (08-14, üçüncü tur bulgusu). Eşik 5/5 iken
+        yalnız `technical-crawl` 500 verdiğinde bant çıkmıyordu ve bento
+        "Henüz teknik tarama yok · Yeniden tara ile başlat" diyordu. Bu cümle
+        TARAMASI OLAN tenant'a söyleniyordu ve düğmesi PARA yakıyor: manuel
+        tarama plan kotasından düşüyor (FREE'de ömür boyu tek hak). Geçici bir
+        okuma hatası kullanıcının tek hakkını yakabilirdi.
+        Bu yüzden iki şey değişti: (1) hangi ucun patladığı bölüm bazında
+        biliniyor ve o bölüm "veri alınamadı" diyor, (2) eşik 1'e indi, yani
+        bir uç bile patlasa band bölümün adını söylüyor. */
+  let _ucHatasi = 0;
+  const ucHatalari = Object.create(null);
+  const get = async (p) => {
+    try { return await api('/api/v1/insights/'+encodeURIComponent(tid)+'/'+p); }
+    catch { ucHatalari[p] = true; _ucHatasi += 1; return null; }
+  };
   const [serp, crawl, entity, robots, dir] = await Promise.all([
     get('serp-rank'), get('technical-crawl'), get('entity-audit'), get('robots-audit'), get('directory-presence'),
   ]);
+  const TEKRAR = '<button type="button" class="hata-tekrar" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Tekrar dene</button>';
   const WARN = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
   const OK = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>';
   // ── Teknik bento ← technical-crawl latest
@@ -8590,9 +9255,15 @@ async function bindSeo(root, tid){
         + item(nr===0, 'Yönlendirme zincirleri', nr===0?'Zincirleme yönlendirme yok':nr+' zincir bulundu')
         + item(nd===0, 'Yinelenen içerik', nd===0?'Yinelenen içerik yok':nd+' yinelenen bulundu');
       const meta = root.querySelector('#seoTechMeta'); if(meta) meta.textContent = 'Son tarama: '+(L.checkedAt?dateTR(L.checkedAt):'—')+' · '+(L.pagesCrawled||0)+' sayfa';
+    } else if (ucHatalari['technical-crawl']){
+      /* ⚠️ "Henüz tarama yok" DEĞİL: veri gelmedi, yokluğunu ölçmedik. Eski
+         metin kullanıcıyı manuel taramaya (kota harcamaya) yolluyordu. */
+      bento.innerHTML = '<div class="seo-item"><span class="si warn">'+WARN+'</span><div class="sb"><div class="st">Teknik tarama verisi alınamadı</div><div class="sd">Mevcut bulguları çekemedik; yeni bir tarama başlatman gerekmiyor. '+TEKRAR+'</div></div></div>';
     } else {
       bento.innerHTML = '<div class="seo-item"><span class="si warn">'+WARN+'</span><div class="sb"><div class="st">Henüz teknik tarama yok</div><div class="sd">"Yeniden tara" ile teknik SEO taramasını başlat.</div></div></div>';
     }
+    const meta0 = root.querySelector('#seoTechMeta');
+    if (meta0 && !(crawl && crawl.latest)) meta0.textContent = ucHatalari['technical-crawl'] ? 'Teknik tarama verisi alınamadı' : 'Teknik tarama bulguları';
   }
   // ── SERP tablosu ← serp-rank latest.results (+ önceki tarama trendi)
   const serpEl = root.querySelector('#seoSerp');
@@ -8613,6 +9284,8 @@ async function bindSeo(root, tid){
         }
         return '<tr><td><b>'+esc(r.query)+'</b></td><td>'+pos+'</td><td class="right-num">'+trend+'</td></tr>';
       }).join('');
+    } else if (ucHatalari['serp-rank']){
+      serpEl.innerHTML = '<tr><td colspan="3" style="color:var(--sub);padding:12px 2px">SERP verisi alınamadı. '+TEKRAR+'</td></tr>';
     } else {
       serpEl.innerHTML = '<tr><td colspan="3" style="color:var(--faint);padding:12px 2px">'+((serp && serp.configured===false)?'SERP takibi için SerpApi anahtarı gerekli.':'Henüz SERP ölçümü yok.')+'</td></tr>';
     }
@@ -8643,8 +9316,28 @@ async function bindSeo(root, tid){
       const recs = (dir.recommendations||[]).map(function(r){ return '<div class="offsite-item"><div class="oh"><span class="ot">'+esc(r.label)+'</span><span class="obadges"><span class="covbadge warn">öncelik '+(Number(r.importance)||0)+'/5</span></span></div><div class="odesc">'+esc(r.why||'')+'</div><div class="oaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'+esc(r.action||'')+'</div></div>'; }).join('');
       html += '<div class="card span2"><div class="card-h"><div><div class="t">3. Taraf Otorite Dizinleri</div><div class="s">AI markaları en çok bağımsız dizinlerden (Wikipedia/Trustpilot/G2…) doğrular.</div></div><span class="covbadge '+(cov>=50?'ok':'warn')+'">%'+cov+' kapsam</span></div>'+(recs?'<div class="cite-colh" style="margin-bottom:10px">Öncelikli eksikler</div>'+recs:'<div class="note2" style="margin-top:0">Tüm öncelikli dizinlerde tespit edildin.</div>')+'<div class="note2">"Tespit edilemedi" kesin yokluk değildir; profilini kontrol et.</div></div>';
     }
-    ot.innerHTML = html || emptyVis('Otorite / dizin verisi için tarama gerekiyor.');
+    /* ⚠️ Üç ucun (entity/robots/directory) hepsi patladıysa bu bölüm hakkında
+       hiçbir şey bilmiyoruz; "tarama gerekiyor" demek veri yokluğunu ölçüm
+       gibi sunmak olurdu. */
+    const otoriteHatasi = ucHatalari['entity-audit'] && ucHatalari['robots-audit'] && ucHatalari['directory-presence'];
+    ot.innerHTML = html
+      || (otoriteHatasi
+        ? '<div class="card"><div class="s" style="padding:18px 4px;text-align:center;color:var(--sub)">Otorite / dizin verisi alınamadı.<br>'+TEKRAR+'</div></div>'
+        : emptyVis('Otorite / dizin verisi için tarama gerekiyor.'));
   }
+  /* Bu bölümdeki her "Tekrar dene" SEO ekranını yeniden çeker (tam panel turu
+     değil): kullanıcı baktığı yerde kalsın. */
+  root.querySelectorAll('#seoBento .hata-tekrar, #seoSerp .hata-tekrar, #seoOtorite .hata-tekrar')
+    /* ⚠️ `.catch` ŞART: bindSeo artık TEK uç patlasa bile reddediyor (eşik 1).
+       Yakalanmazsa her başarısız tekrar denemesi bir "unhandled rejection"
+       üretirdi; ekranın kendisi zaten "alınamadı" yazıyor. */
+    .forEach(function(b){ b.onclick = function(){ bindSeo(root, tid).catch(function(err){ console.error('[panel] SEO yeniden yükleme hatası', err); }); }; });
+  /* Bir uç bile patladıysa bandın bölümün adını söylemesi için reddediyoruz
+     (gerekçe `_ucHatasi` tanımında). Eşik eskiden 5/5 idi ve tek uçluk
+     arızalar sessizce "henüz yok" diye görünüyordu.
+     ⚠️ Ekran bu noktada zaten çizilmiş durumda: hangi bölüm gelmediyse orada
+        "alınamadı" yazıyor, gelenler gerçek verisini gösteriyor. */
+  if (_ucHatasi >= 1) throw new Error('SEO uçlarından '+_ucHatasi+' tanesi yanıt vermedi');
 }
 
 // İçerik ekranı ← coaching.failingQueries (fırsatlar) + ins.contentDrafts (taslaklar) + boost-runs.
@@ -8669,7 +9362,10 @@ function bindContent(root, ins, tid){
     }).join('') : '<tr><td colspan="4" style="color:var(--faint);padding:12px 2px">Henüz taslak yok. "Grounded taslak üret" ile başarısız sorgulardan üret.</td></tr>';
   }
   const boostEl = root.querySelector('#contentBoost');
-  if (boostEl){
+  if (boostEl && !tid){
+    // Tenant yokken uca boş kimlikle gitme; dürüst boş-durum yeter.
+    boostEl.innerHTML = emptyVis('Boost geçmişi ilk site eklendikten sonra burada görünür.');
+  } else if (boostEl){
     (async function(){
       let runs = [];
       try { const r = await api('/api/tenants/'+encodeURIComponent(tid)+'/boost-runs'); runs = (r && r.boostRuns) || []; } catch {}
@@ -8712,14 +9408,27 @@ function renderSetupCode(card, channel, tenant){
 
 function bindSetup(root, tenant){
   const screen = root.querySelector('.screen[data-screen="setup"]');
-  if (!screen || !tenant || !tenant.id) return;
-  const tid = tenant.id;
-  // injector durum rozeti (gerçek)
+  if (!screen) return;
+  /* ⚠️ İNDİRME DÜĞMESİ TENANT'TAN BAĞIMSIZ BAĞLANIR. Eklenti zip'i workspace
+     planına bağlı (uç: /api/v1/edge/injector/wordpress), tenant'a değil; sıfır
+     siteli kullanıcı da indirip önceden kurabilmeli. Bu satır aşağıdaki erken
+     dönüşün ÜSTÜNDE durmak zorunda. */
+  bindInstallDownloadButtons(screen);
   const stBadge = screen.querySelector('.greet-actions .badge');
+  if (!tenant || !tenant.id){
+    // Sıfır siteli kullanıcı: rozet "kurulacak bir şey yok" desin, sahte "aktif" değil.
+    if (stBadge){ stBadge.style.cssText = 'background:var(--inset);color:var(--sub)'; stBadge.innerHTML = '<span class="pt"></span>Önce site ekle'; }
+    return;
+  }
+  const tid = tenant.id;
+  // injector durum rozeti (gerçek, üç durumlu: bkz. deployDurumu)
   if (stBadge){
-    const active = !tenant.deployNeeded;
-    stBadge.style.cssText = active ? 'background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)' : 'background:var(--warn-soft);color:var(--warn)';
-    stBadge.innerHTML = '<span class="pt"'+(active?' style="background:var(--accent-bright)"':'')+'></span>'+(active?'Injector aktif':'Injector pasif');
+    const d = deployDurumu(tenant);
+    const canli = d.ton === 'ok';
+    stBadge.style.cssText = canli
+      ? 'background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)'
+      : (d.ton === 'no' ? 'background:var(--neg-soft);color:var(--neg)' : (d.ton === 'warn' ? 'background:var(--warn-soft);color:var(--warn)' : 'background:var(--inset);color:var(--sub)'));
+    stBadge.innerHTML = '<span class="pt"'+(canli?' style="background:var(--accent-bright)"':'')+'></span>Injector: '+esc(d.etiket);
   }
   // bağlantı + edge anahtarı kartı (idempotent → en üste)
   const body = screen.querySelector('.screen-body');
@@ -9089,6 +9798,17 @@ async function loadAdminOverview(root, q){
 }
 
 function bindAccount(root, me){
+  /* ⚠️⚠️ VERİ YOKLUĞU ≠ "DOĞRULANMAMIŞ" (08-14 düzeltmesi). `wireOverviewData`
+     `/api/auth/me` çağrısını `.catch(()=>null)` ile yutuyor; `me` null gelince
+     burada `user = {}` oluyordu ve aşağıdaki `Boolean(user.emailVerifiedAt)`
+     false çıkıyordu → doğrulanmış kullanıcıya KIRMIZI "Doğrulanmadı" rozeti.
+     Aynı boşluk profil alanlarını da boş "kaydedilebilir" hâlde bırakıyordu.
+     Çözüm: `me` yoksa Profil/Ayarlar kartlarına HİÇ dokunma. */
+  if (!me){
+    const st0 = root.querySelector('.screen[data-screen="settings"] .greet .sub');
+    if (st0) st0.textContent = 'Güvenlik, bildirim ve ekip tercihleri';
+    return;
+  }
   const user = (me && me.user) || me || {};
   // ===== PROFİL =====
   const pf = root.querySelector('.screen[data-screen="profile"]');
@@ -9294,7 +10014,15 @@ async function bindBilling(root){
   const screen = root.querySelector('.screen[data-screen="billing"]');
   if (!screen) return;
   let status = null;
-  try { status = await api('/api/v1/billing/status'); } catch {}
+  /* ⚠️ HATA SAKLANMIYOR, SONA ERTELENİYOR (08-14 denetim bulgusu). Burada
+     `catch {}` vardı: `bindBilling` ASLA reddetmiyordu, dolayısıyla
+     `_bind('billing', …)` sarmalayıcısının bağladığı "Bazı bölümler
+     yüklenemedi" bandı bu bölüm için hiç çıkmıyordu (kodun kendi yorumu
+     çıktığını söylüyordu). Ekran önce dürüst boş hâliyle çiziliyor, sonra
+     fonksiyonun sonunda hata yeniden fırlatılıyor; band böylece bölümün adını
+     söylüyor ve "Tekrar dene" gerçekten çalışıyor. */
+  let statusHatasi = null;
+  try { status = await api('/api/v1/billing/status'); } catch (err) { statusHatasi = err; }
   const curPlan = (status && (status.plan || (status.workspace && status.workspace.plan))) || null;
   const fmt = (n) => '₺' + Number(n||0).toLocaleString('tr-TR');
   /* ⚠️⚠️ FİYATLAR ARTIK SABİT DEĞİL — TEK KAYNAK config/plans.js.
@@ -9310,7 +10038,12 @@ async function bindBilling(root){
   if (badge){
     const active = curPlan && curPlan !== 'FREE';
     badge.style.cssText = active ? 'background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)' : 'background:var(--inset);color:var(--sub)';
-    badge.innerHTML = '<span class="pt"'+(active?' style="background:var(--accent-bright)"':'')+'></span>'+esc(curPlan||'FREE')+(active?' · aktif':'');
+    /* ⚠️⚠️ VERİ YOKLUĞU ≠ FREE (08-14 denetim bulgusu). Burada
+       `esc(curPlan||'FREE')` vardı: `/billing/status` bir an patladığında PRO
+       müşteriye rozette "FREE" yazıyordu, yani ölçmediğimiz bir şeyi ilan
+       ediyorduk. Aynı kural `bindAccount`ta ve doğrulama şeridinde de var.
+       Plan bilinmiyorsa tire basıyoruz; gerçek plan yanıt gelince yazılıyor. */
+    badge.innerHTML = '<span class="pt"'+(active?' style="background:var(--accent-bright)"':'')+'></span>'+esc(curPlan || (status ? 'FREE' : '—'))+(active?' · aktif':'');
   }
   const sub = screen.querySelector('.greet .sub'); if (sub) sub.textContent = 'Planını yönet ve yükselt';
   // yıllık toggle yok (sadece aylık paket) → gizle
@@ -9378,6 +10111,21 @@ async function bindBilling(root){
         ödüyor, vergi de onun üzerinden hesaplanır. Liste fiyatından KDV
         almak müşteriden fazla tahsil ilan etmek olurdu. */
   const updateSummary = function(){
+    /* ⚠️⚠️ SEÇİLİ PAKET YOKSA HESAP YOK (08-14, üçüncü tur bulgusu). Markup'taki
+       sabit ₺3.588 tireye çevrilmişti ama bu fonksiyon KOŞULSUZ çağrılıyor ve
+       `secili` null iken ₺0 basıyordu: `/billing/status` 5xx/429/ağ kesintisi
+       → `paketler=[]` → ekranda yan yana "Paket listesi alınamadı. Sayfayı
+       yenileyin." ve "Plan ₺0 · KDV %20 ₺0 · Toplam ₺0". Rozet düzeltilirken
+       özet unutulmuştu; veri yokluğu burada da ölçüm gibi görünüyordu. */
+    if (!secili){
+      if (sumPlanEt && sumPlanEt.childNodes[0]) sumPlanEt.childNodes[0].nodeValue = 'Plan';
+      if (sumPlan) sumPlan.textContent = '—';
+      if (sumDisc) sumDisc.textContent = '—';
+      if (sumKdv) sumKdv.textContent = '—';
+      if (sumTotal) sumTotal.textContent = '—';
+      if (sumNote){ sumNote.hidden = true; sumNote.textContent = ''; }
+      return;
+    }
     const liste = secili ? Number(secili.priceTRY) || 0 : 0;
     const indirimli = secili && secili.indirimliTRY && Number(secili.indirimliTRY) < liste
       ? Number(secili.indirimliTRY) : null;
@@ -9420,6 +10168,10 @@ async function bindBilling(root){
     const not = screen.querySelector('.summary .qs-note');
     if (not) not.textContent = 'Online abonelik şu anda kapalı. Paket için bizimle iletişime geçin.';
   }
+  /* ⚠️ EKRAN ÇİZİLDİKTEN SONRA fırlatıyoruz: kullanıcı dürüst boş hâli görsün,
+     band da bölümün adını söylesin. Sıra ters olsaydı Faturalandırma ekranı
+     bayat markup'la kalırdı. Gerekçenin tamamı `statusHatasi` tanımında. */
+  if (statusHatasi) throw statusHatasi;
 }
 
 // CSV dışa aktarma (metrik geçmişi) — gerçek /export ucu → indir.
@@ -9448,7 +10200,10 @@ async function generateDrafts(tid){
 // Teknik SEO taramasını şimdi çalıştır (ADMIN) → /technical-crawl/run.
 async function runCrawl(tid){
   toast('Teknik tarama başlatıldı…','info');
-  try { await api('/api/v1/insights/'+encodeURIComponent(tid)+'/technical-crawl/run',{method:'POST'}); toast('Teknik tarama tamamlandı.','ok'); bindSeo(view(), tid); }
+  /* ⚠️ `bindSeo` AWAIT EDİLMİYOR ve artık reddedebiliyor (eşik 5/5 → 1): kendi
+     `.catch`i olmadan bu satır try/catch'in dışında bir "unhandled rejection"
+     bırakırdı. Ekran zaten bölüm bazında "alınamadı" yazıyor. */
+  try { await api('/api/v1/insights/'+encodeURIComponent(tid)+'/technical-crawl/run',{method:'POST'}); toast('Teknik tarama tamamlandı.','ok'); bindSeo(view(), tid).catch(function(err){ console.error('[panel] SEO yeniden yükleme hatası', err); }); }
   catch(err){ toast(err.message||'Tarama başarısız.','error'); }
 }
 // AI atıf taramasını yeniden çalıştır → POST /tenants/:id/scan (kota-korumalı, async).
@@ -9529,10 +10284,14 @@ function route() {
      başlamıştı, üstelik e-postası doğrulanmadığı için panel uçları 403
      dönüp "Veriler yüklenemedi" yazıyordu. Kullanıcı bunu ekran görüntüsüyle
      bildirdi ("diğer adımlara gidilmeli direkt panele atılmamalı").
-     İşareti `/odeme` sayfası bırakıyor; gerekçesi orada. */
+     İşareti `/odeme` sayfası bırakıyor; gerekçesi orada.
+     ⚠️⚠️ İŞARET "ÖDENDİ" DEMEK DEĞİL (08-14 düzeltmesi): burada doğrudan
+        `odendi:true` veriliyordu ve kartı reddedilen kullanıcı da 'Ödeme ✓'
+        görüyordu. Hüküm `odemeDonusunuIsle`ye taşındı; orası `?status`
+        parametresini ve `/billing/status` abonelik kaydını okuyor. */
   const odemeDonusu = odemeDonusIsareti();
   if (odemeDonusu) {
-    renderSignupOnboarding({ paket: odemeDonusu.paket || '', odendi: true });
+    odemeDonusunuIsle(odemeDonusu);
     return;
   }
   const bekleyenOdeme = saklananOdemePaketi();

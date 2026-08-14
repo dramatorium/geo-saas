@@ -1,5 +1,5 @@
 /**
- * Controllers Layer — GEO route handlers
+ * Controllers Layer: GEO route handlers
  *
  * Extracts and validates request parameters, orchestrates the services, and
  * returns strictly formatted JSON. All handlers are wrapped with asyncHandler
@@ -18,12 +18,17 @@ import { assertPublicHttpUrl, safeGet, FETCH_LIMITS } from '../services/ssrfGuar
 import env from '../config/env.js';
 import { createAuditLeadReport } from '../services/growth/sharedReport.js';
 import { cacheGet, cacheSet } from '../services/cache/redisCache.js';
+/* ⚠️ companyName gönderilmediğinde ad host'tan türetiliyor. Kural ORTAK dosyada:
+   MCP aracı da (services/mcp/server.js) aynı işi yapıyor ve iki kopya 08-14
+   denetiminde aynı iki kusurla (Türkçe büyük harf + alt alan adı) yakalandı. */
+import { deriveCompanyFromUrl } from '../services/companyName.js';
 
 /**
  * Validate and normalize the shared request body parameters.
  * @param {object} body
  * @param {object} [opts]
  * @param {boolean} [opts.requireUrl=true]
+ * @param {boolean} [opts.requireCompany=true] false → companyName yoksa host'tan türetilir
  * @returns {{
  *   companyName:string,
  *   industryKeywords:string[],
@@ -34,6 +39,7 @@ import { cacheGet, cacheSet } from '../services/cache/redisCache.js';
  */
 function validateBody(body, opts = {}) {
   const requireUrl = opts.requireUrl !== false;
+  const requireCompany = opts.requireCompany !== false;
   const data = body && typeof body === 'object' ? body : {};
 
   const companyName = typeof data.companyName === 'string' ? data.companyName.trim() : '';
@@ -52,10 +58,9 @@ function validateBody(body, opts = {}) {
     industryKeywords = [];
   }
 
-  if (!companyName) {
-    throw new AppError('Field "companyName" is required and must be a non-empty string.', 400);
-  }
-
+  /* ⚠️⚠️ SIRA ÖNEMLİ: companyName kontrolü URL kontrolünden SONRA. Eskiden
+     önceydi ve yalnız `websiteUrl` gönderen çağıran "companyName gerekli"
+     hatası alıyordu, yani asıl eksiğini hiç öğrenemiyordu. */
   if (requireUrl) {
     if (!websiteUrl) {
       throw new AppError('Field "websiteUrl" is required and must be a non-empty string.', 400);
@@ -71,7 +76,30 @@ function validateBody(body, opts = {}) {
     }
   }
 
-  return { companyName, industryKeywords, websiteUrl, businessType, sector };
+  /* ⚠️⚠️ `/api/audit` İÇİN companyName ARTIK OPSİYONEL (08-14 sözleşme düzeltmesi).
+     ÖLÇÜLDÜ: `public/openapi.json` `required: ["websiteUrl"]` diyordu ama uç
+     companyName'i de zorunlu tutuyordu; şemaya uyan bir Custom GPT Action
+     yalnız `websiteUrl` gönderip 400 alıyordu. Aracı asıl AI ajanlarına
+     sunuyoruz, yani kırık olan taraf sözleşmeydi.
+     İki seçenekten (şemaya `required` eklemek / kodu opsiyonel yapmak) ikincisi
+     seçildi: (1) ajan için daha az sürtünme, (2) MCP zaten host'tan türetiyordu
+     (davranış orada doğrulanmıştı, iki yüzey artık aynı), (3) geriye dönük
+     UYUMLU: companyName gönderen mevcut çağıranlar (panel, curl) etkilenmiyor.
+     ⚠️ `/api/boost` HÂLÂ ZORUNLU TUTUYOR ve tutmalı: orada ad JSON-LD
+        Organization'a yazılıyor, host'tan uydurulmuş bir marka adını canlı
+        siteye gömmek yanlış veri üretir. */
+  if (!companyName && requireCompany) {
+    throw new AppError('Field "companyName" is required and must be a non-empty string.', 400);
+  }
+
+  // Buraya boş companyName ile ancak requireCompany=false iken gelinir (üstte fırlatıldı).
+  return {
+    companyName: companyName || deriveCompanyFromUrl(websiteUrl),
+    industryKeywords,
+    websiteUrl,
+    businessType,
+    sector,
+  };
 }
 
 /**
@@ -129,7 +157,9 @@ export async function auditHandler(req, res) {
     websiteUrl,
     businessType,
     sector,
-  } = validateBody(req.body);
+    // companyName opsiyonel: yoksa host'tan türetilir (gerekçe validateBody içinde;
+    // `public/openapi.json` ile birebir aynı sözleşme).
+  } = validateBody(req.body, { requireCompany: false });
 
   // Cache (D): aynı URL kısa sürede tekrar taranırsa canlı fetch + skorlama tekrarlanmaz.
   // Yalnız başarılı taramayı 10dk cache'le; Redis yoksa cacheGet null → normal akış.
@@ -155,11 +185,11 @@ export async function auditHandler(req, res) {
     const seoComputed = analyzeOnPageSeo(html, { url: websiteUrl });
     // GEO içerik teknikleri (Princeton): kaynak/istatistik/alıntı/SSS sinyalleri + öneri.
     const geoTech = analyzeGeoTechniques(html);
-    // E3 — multimodal hazırlık (görsel/video/Speakable); aynı HTML, ek ağ maliyeti yok.
+    // E3: multimodal hazırlık (görsel/video/Speakable); aynı HTML, ek ağ maliyeti yok.
     const multimodalComputed = analyzeMultimodal(html);
-    // E2 — AI-shopping hazırlığı (yalnız ticaret sayfalarında applicable); aynı HTML.
+    // E2: AI-shopping hazırlığı (yalnız ticaret sayfalarında applicable); aynı HTML.
     const commerceComputed = analyzeCommerceReadiness(html);
-    // F4 — i18n/hreflang uluslararası hazırlık (aynı HTML).
+    // F4: i18n/hreflang uluslararası hazırlık (aynı HTML).
     const internationalComputed = analyzeInternationalReadiness(html);
     computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, international: internationalComputed, fetched: live, note: fetchNote || null };
     if (live) await cacheSet(cacheKey, computed, 600);

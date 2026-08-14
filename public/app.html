@@ -15,6 +15,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Okami · Panel</title>
+    <!-- ⚠️ META AÇIKLAMA (08-14): bu kabuk /login, /register, /forgot-password,
+         /dashboard, /sozlesme gibi TÜM Express sayfalarını basıyor ve
+         hiçbirinde açıklama yoktu (ölçüldü: meta[name=description] null).
+         Tek bir kabuk olduğu için metin de tek ve genel; sayfaya özel
+         açıklama gerekiyorsa Next tarafında karşılığı yazılmalı.
+         ⚠️ robots: panel içeriği kişiye özel, dizine girmemeli. robots.txt
+            zaten kapatıyor; burada da açıkça yazıyoruz ki doğrudan bağlantı
+            paylaşıldığında da geçerli olsun. -->
+    <meta name="description" content="Okami paneli: sitenin yapay zekâ motorlarındaki görünürlüğünü ölç, yapısal sinyalleri yayınla ve öncesi/sonrası sonucunu izle." />
+    <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1424,7 +1434,11 @@
       .okami-auth .f-brand{ display:flex; justify-content:center; margin-bottom:18px; }
       .okami-auth .f-logo{ height:30px; width:auto; display:block; }
       .okami-auth .f-head{ text-align:center; }
-      .okami-auth .f-head h2{ margin:0; font-size:20px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      /* ⚠️ h1: ekran başlıkları 08-14'te h2/h3'ten h1'e çevrildi (bu sayfalarda
+         hiç h1 YOKTU, ölçüldü: /login /register /forgot-password → h1 sayısı 0).
+         Seçici de birlikte taşındı; yalnız birini değiştirirsen başlık
+         tarayıcı varsayılanı boyutunda kalır. */
+      .okami-auth .f-head h1{ margin:0; font-size:20px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
       .okami-auth .f-head p{ margin:6px 0 24px; color:var(--faint); font-size:13.5px; }
       .okami-auth .frow{ margin-bottom:14px; }
       .okami-auth label.fl{ display:block; font-size:12.5px; font-weight:600; margin-bottom:6px; color:var(--sub); }
@@ -1571,7 +1585,7 @@
       .okami-onb .ostep{ animation:onbFade .25s ease; }
       @keyframes onbFade{ from{ opacity:0; transform:translateY(8px);} to{ opacity:1; transform:none;} }
       .okami-onb .whead{ margin-bottom:22px; }
-      .okami-onb .whead h3{ margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      .okami-onb .whead h1{ margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
       .okami-onb .whead p{ margin:6px 0 0; color:var(--sub); font-size:14px; }
       .okami-onb .frow{ margin-bottom:16px; }
       .okami-onb .frow.two{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -1627,7 +1641,7 @@
       .okami-onb .ring{ width:96px; height:96px; margin:6px auto 18px; position:relative; }
       .okami-onb .ring svg{ width:96px; height:96px; transform:rotate(-90deg); }
       .okami-onb .ring .rv{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:700; color:var(--ink); }
-      .okami-onb .scan h3{ margin:0 0 6px; font-size:20px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      .okami-onb .scan h1{ margin:0 0 6px; font-size:20px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
       .okami-onb .scan p{ margin:0; color:var(--sub); font-size:13.5px; }
       .okami-onb .slog{ max-width:360px; margin:22px auto 0; text-align:left; }
       .okami-onb .slog .si{ display:flex; align-items:center; gap:11px; padding:9px 0; font-size:13px; color:var(--faint); transition:.2s; }

@@ -30,11 +30,13 @@ import mcpRouter from './routes/mcp.js';
 import prisma from './services/db/prisma.js';
 import { connection, cacheConnection } from './services/queue/connection.js';
 import {
+  AppError,
   errorHandler,
   notFoundHandler,
   registerProcessGuards,
 } from './middleware/errorHandler.js';
 import securityHeaders, { cspNonce } from './middleware/securityHeaders.js';
+import logger from './services/logger.js';
 import { createCorsMiddleware } from './middleware/cors.js';
 import { getSharedReport, renderHealthReportHtml } from './services/growth/sharedReport.js';
 import { renderCaseStudyHtml, renderLiftBadgeSvg } from './services/growth/caseStudy.js';
@@ -59,7 +61,9 @@ const app = express();
 // (login/audit brute-force) tüm istekleri tek anahtara toplar (bozuk/bypass).
 app.set('trust proxy', 1);
 
-// Güvenlik başlıkları (helmet) — clickjacking/nosniff/HSTS vb. EN ÖNCE uygula.
+// Güvenlik başlıkları (helmet): clickjacking/nosniff/CSP vb. EN ÖNCE uygula.
+// ⚠️ HSTS BURADAN GELMİYOR (08-14): TLS'i Caddy sonlandırıyor, HSTS'i o yazıyor;
+//    ikisi birden yazınca çakışan çift başlık oluyordu (securityHeaders.js'te not).
 // ⚠️ `cspNonce` helmet'ten ÖNCE: script-src yönergesi res.locals.cspNonce'u okuyor.
 app.use(cspNonce);
 app.use(securityHeaders);
@@ -71,6 +75,49 @@ app.use(createCorsMiddleware(env.CORS_ALLOWED_ORIGINS));
 // 3. Core middleware.
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+/* ⚠️⚠️ GÖVDE AYRIŞTIRMA HATALARI TÜRKÇEYE ÇEVRİLİYOR (08-14 ölçümü).
+   `curl -d '{bozuk'` gönderince istemci body-parser'ın İngilizce SyntaxError'ını
+   AYNEN görüyordu: "Expected property name or '}' in JSON at position 1".
+   Üründeki diğer tüm doğrulama mesajları Türkçe; tek sızıntı buydu.
+   ⚠️ `errorHandler`daki "operasyonel olmayan 4xx mesajı korunur" kuralı
+      BOZULMADI: o kural iç bilgi sızmasın diye var ve doğru; burada mesajı
+      kaynağında değiştiriyoruz, aşağı akış aynı kalıyor.
+   ⚠️ HATAYI YUTMUYORUZ: özgün metin sunucu log'una yazılıyor (hangi konumda
+      bozuk olduğu hata ayıklamada tek ipucu; Sentry'ye de AppError olarak
+      gitmez çünkü operasyonel 4xx, o yüzden log şart).
+   ⚠️ KONUM ÖNEMLİ: Express hata middleware'i yalnız KENDİNDEN ÖNCE oluşan
+      hataları görür. Gövde parse'ının hemen ardında olmalı; aşağı taşırsan
+      sessizce devre dışı kalır. */
+app.use((err, req, _res, next) => {
+  if (err?.type === 'entity.parse.failed' || err?.type === 'entity.too.large') {
+    /* ⚠️ MESAJDA SAYI YOK, BİLEREK: iki ayrı ayrıştırıcının iki ayrı tavanı var
+       (`json` 1 MB, `urlencoded` body-parser varsayılanı 100 KB). "En fazla
+       1 MB" yazmak isteklerin bir kısmında YANLIŞ bilgi olurdu; gerçek tavan
+       log'da (`err.limit`) duruyor. */
+    /* ⚠️ `logger`, `console.error` DEĞİL (08-14 denetim bulgusu): seviye kontrolü
+       (LOG_LEVEL) ve prod'da JSON biçimi yalnız logger'dan geçince çalışıyor.
+       ⚠️ URL QUERY'SİZ: `req.originalUrl` sorgu dizesini de taşıyor ve depoda
+          sorgu içinde SIR taşıyan yollar var (`?token=…`: e-posta doğrulama,
+          şifre sıfırlama, `/davet`, GSC iptali POST ile geliyor). Hata ayıklamak
+          için yol yeter; log'a token yazmanın karşılığı yok.
+       ⚠️ SEVİYE `warn`: bu 4xx istemci hatası, sunucu arızası değil. `error`
+          seviyesi uyarı gürültüsü üretir ve gerçek arızaları gölgeler.
+          LOG_LEVEL varsayılanı 'info' olduğu için warn üretimde de görünür. */
+    logger.warn('[body-parser] gövde ayrıştırılamadı', {
+      method: req.method,
+      path: String(req.originalUrl || '').split('?')[0],
+      type: err.type,
+      limit: err.limit ?? null,
+      length: err.length ?? null,
+      error: String(err.message || '').slice(0, 200),
+    });
+    return next(err.type === 'entity.too.large'
+      ? new AppError('İstek gövdesi çok büyük.', 413)
+      : new AppError('İstek gövdesi geçerli JSON değil.', 400));
+  }
+  return next(err);
+});
 
 // Statik asset cache-busting ("F5'te eski ekran" fix): first-party script/style
 // src'lerine içerik-hash'li ?v= eklenir → app.js değişince URL değişir, tarayıcı
@@ -200,7 +247,22 @@ app.use('/mcp', mcpRouter); // durumsuz MCP (geo_audit aracı)
    ⚠️ Çerez bandı (`cerez.js`, panelde de yüklü) hâlâ `/cerezler`e bağlanıyor
       ve bağlantı çalışıyor; kırılan bir şey yok. */
 
-app.use(express.static(path.join(__dirname, 'public')));
+/* ⚠️⚠️ `redirect: false`: ÇIPLAK DİZİN YOLLARINDA SONSUZ YÖNLENDİRME DÖNGÜSÜ
+   (08-14, canlıda ölçüldü). serve-static varsayılan olarak bir DİZİN adına
+   gelen isteği sonuna eğik çizgi ekleyerek 301'liyordu; Next ise
+   `trailingSlash: false` ile eğik çizgiyi 308 ile geri söküyordu:
+     GET /img       → 301 /img/   (Express serve-static)
+     GET /img/      → 308 /img    (Next)
+   yani tarayıcıda ERR_TOO_MANY_REDIRECTS. Aynısı `/downloads` için de
+   geçerliydi. Gerçek dosyalar (`/img/logo-okami-mark-moon.svg`) hiç
+   etkilenmiyordu, yalnız çıplak dizin adı; bu yüzden fark edilmedi.
+   Kapatınca dizin isteği statik katmandan DÜŞÜYOR ve `notFoundHandler`a
+   gidiyor (404), doğrusu da bu: dizin listelemesi zaten hiç sunulmuyordu.
+   ⚠️ Tek yola özel 404 yazmak yerine kaynağını kapattık; `/img` ve
+      `/downloads` dışında ileride eklenecek her dizin de aynı tuzağa
+      düşerdi (ana çalışma ağacında yalnız `/downloads` için 404 ekleyen bir
+      yama vardı, `/img`i kapsamıyordu). */
+app.use(express.static(path.join(__dirname, 'public'), { redirect: false }));
 
 // API routes (specific mounts first, generic /api last).
 app.use('/api/v1/health', healthRouter);

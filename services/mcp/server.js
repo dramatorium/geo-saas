@@ -1,5 +1,5 @@
 /**
- * Minimal, stateless MCP (Model Context Protocol) sunucusu — "agentic web" (Web 4.0)
+ * Minimal, stateless MCP (Model Context Protocol) sunucusu: "agentic web" (Web 4.0)
  * yüzeyi. AI asistanları (ChatGPT/Claude bağlayıcıları) Okami'yi bir ARAÇ olarak
  * çağırabilir: `geo_audit` bir web sitesinin yapay zekâ-hazırlığını tarar.
  *
@@ -9,6 +9,7 @@
  */
 
 import env from '../../config/env.js';
+import { deriveCompanyFromUrl } from '../companyName.js';
 
 const PROTOCOL_VERSION = '2025-06-18';
 const SERVER = { name: 'geo-saas', title: 'Okami', version: '1.0.0' };
@@ -32,20 +33,16 @@ const TOOLS = [
 const rpcResult = (id, result) => ({ jsonrpc: '2.0', id, result });
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
-function deriveName(u) {
-  try {
-    const h = new URL(u).hostname.replace(/^www\./, '');
-    const b = h.split('.')[0] || h;
-    return b ? b.charAt(0).toUpperCase() + b.slice(1) : 'Site';
-  } catch { return 'Site'; }
-}
-
 async function callAudit(args) {
   const raw = String(args?.url || '').trim();
   if (!raw) throw new Error('`url` parametresi gerekli.');
   const websiteUrl = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
-  // /api/audit boş olmayan companyName ister → verilmezse host'tan türet.
-  const companyName = (args?.companyName && String(args.companyName).trim()) || deriveName(websiteUrl);
+  /* companyName verilmezse host'tan türet. ⚠️ KURAL ORTAK DOSYADA: burada ve
+     `controllers/geoController.js`te birebir aynı kopya vardı ve ikisi de aynı
+     iki kusuru taşıyordu (Türkçe büyük harf: 'istanbul' → 'Istanbul'; alt alan
+     adı: 'blog.acme.com' → 'Blog'). Kopyayı yorumla senkron tutmak tutmadı,
+     bu yüzden tek kaynağa taşındı; saf fonksiyon, MCP'nin bağımsızlığı bozulmuyor. */
+  const companyName = (args?.companyName && String(args.companyName).trim()) || deriveCompanyFromUrl(websiteUrl);
   const res = await fetch(`http://127.0.0.1:${env.PORT}/api/audit`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

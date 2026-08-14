@@ -105,14 +105,41 @@ function collect(scope, propRe) {
   return out;
 }
 
+/**
+ * TOPLU BİÇİM: `root.querySelectorAll('.x').forEach(function(el){ el.style.display='none'; })`
+ *
+ * ⚠️ 2026-08-14'te EKLENDİ ve testi GÜÇLENDİRİR, gevşetmez. O tarihte boş-durum
+ * dalı BÜTÜN hero aksiyonlarını gizlemeye başladı; prolog da hepsini toplu
+ * biçimde geri açıyor. Parser yalnız "değişkene ata, sonra özelliği set et"
+ * biçimini tanıdığı için toplu geri-açmayı GÖREMİYORDU ve doğru kodu kırık
+ * sanıp kırmızı yanıyordu. Artık iki biçim de görülüyor; yani bir dal toplu
+ * gizleyip geri açmayı unutursa test bunu da yakalar.
+ * ⚠️ Pencere 220 karakter: `forEach` gövdesi tek satırda yazılıyor, daha
+ *    genişletmek komşu ifadeleri yanlışlıkla eşleştirir.
+ */
+function collectAll(scope, propRe) {
+  const out = new Set();
+  for (const m of scope.matchAll(/querySelectorAll\('(\.[a-zA-Z-]+)'\)/g)) {
+    const pencere = scope.slice(m.index, m.index + 220);
+    if (new RegExp(`\\.(?:style\\.)?${propRe}`).test(pencere)) out.add(m[1]);
+  }
+  return out;
+}
+
 /** Gizlenen hedefler: `X.hidden=true` ya da `X.style.display='none'`. */
 function hiddenTargets(src) {
-  return new Set([...collect(src, "hidden\\s*=\\s*true"), ...collect(src, "display\\s*=\\s*'none'")]);
+  return new Set([
+    ...collect(src, "hidden\\s*=\\s*true"), ...collect(src, "display\\s*=\\s*'none'"),
+    ...collectAll(src, "hidden\\s*=\\s*true"), ...collectAll(src, "display\\s*=\\s*'none'"),
+  ]);
 }
 
 /** Geri açılan hedefler: `X.hidden=false` ya da `X.style.display=''`. */
 function restoredTargets(src) {
-  return new Set([...collect(src, "hidden\\s*=\\s*false"), ...collect(src, "display\\s*=\\s*''")]);
+  return new Set([
+    ...collect(src, "hidden\\s*=\\s*false"), ...collect(src, "display\\s*=\\s*''"),
+    ...collectAll(src, "hidden\\s*=\\s*false"), ...collectAll(src, "display\\s*=\\s*''"),
+  ]);
 }
 
 /**

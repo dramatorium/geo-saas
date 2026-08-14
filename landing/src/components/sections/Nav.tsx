@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
@@ -62,17 +62,32 @@ export function Nav() {
   const [open, setOpen] = useState(false);
   const [lifted, setLifted] = useState(false);
   const { scrollY } = useScroll();
-  /* ⚠️ Kelime markasının hedefi sayfaya göre değişiyor. Ana sayfada `#` —
-     `YumusakKaydirma` bunu yakalayıp yağ gibi tepeye çıkarıyor. Alt sayfada
-     `#` YANLIŞ olurdu: blog'un tepesine kaydırır, ana sayfaya götürmez.
-     ⚠️ Sabit `/` de olmazdı: ana sayfada logoya basınca tam sayfa yeniden
-        yükleme yapar, yumuşak dönüş kaybolur. */
+  /* ⚠️⚠️ LOGONUN `href`İ ARTIK HER SAYFADA `/` (08-14 düzeltmesi).
+     Ana sayfada `href="#"` idi ve ölçümde tek ölü bağlantı olarak çıktı:
+     adres çubuğuna `#` bırakıyor, geçmişe boş bir kayıt atıyor ve
+     `YumusakKaydirma` kurulmadığı hâllerde (reduce-motion, dokunmatik) sert
+     zıplıyordu.
+     ⚠️ Yumuşak dönüş KAYBOLMADI: ana sayfadayken tıklama `basaDon` ile
+        yakalanıp `preventDefault` ediliyor ve sayfa tepeye kaydırılıyor;
+        yani tam sayfa yeniden yükleme de olmuyor.
+     ⚠️ Gerçek bir `href` durmak zorunda: orta tık/yeni sekme, sağ tık ve
+        ekran okuyucu için "#" bir hedef değil. */
   const anaSayfada = usePathname() === "/";
   const reduce = useReducedMotion();
   const panelRef = useRef<HTMLDivElement>(null);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
 
   useMotionValueEvent(scrollY, "change", (y) => setLifted(y > 12));
+
+  /* Ana sayfada logoya tıklama: gezinme yerine tepeye kaydır.
+     ⚠️ `reduce` true ise anlık atlama; kaydırmayı ele geçirmek tam da
+        reduce-motion'ın koruduğu şey. */
+  const basaDon = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!anaSayfada) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  };
 
   /* ——— TAM EKRAN MENÜNÜN DÖRT ŞARTI ———
      Panel `fixed inset-0` ile sayfanın üstünü tamamen kapatıyor; bu dördü
@@ -157,7 +172,8 @@ export function Nav() {
           {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
             İşaret ay rozeti (krem daire + koyu kurt), sahnedeki ayla aynı öğe. */}
           <a
-            href={anaSayfada ? "#" : "/"}
+            href="/"
+            onClick={basaDon}
             className="flex items-center gap-2 rounded-md"
             aria-label="Okami ana sayfa"
           >
