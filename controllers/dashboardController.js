@@ -7,7 +7,11 @@ import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { completeMetrics, latestCompleteMetric, comparableScoreSeries, detectQuerySetDrift } from '../services/citation/measurement.js';
 import { computeDeployNudge } from '../services/boost/deployStatus.js';
+/* "Site değişti ama Boost işlenmedi" kaydını API şekline çeviren TEK eşleyici;
+   insights ucu da aynısını kullanıyor (iki uç tek sözleşme). */
+import { tenantIcerikBloku } from '../services/boost/contentMonitor.js';
 import { getTenantPlanAccess } from '../services/billing/planLimits.js';
+import { atlamaCoz } from '../services/queue/jobSkip.js';
 
 /** GET /api/dashboard/overview — genel bakış. */
 export async function overview(req, res) {
@@ -102,6 +106,10 @@ function shortError(errorLog) {
   return firstLine.slice(0, 240) || null;
 }
 
+/* İşin BİTİŞ SONUCU (durumdan ayrı): 'OK' üretti · 'SKIPPED' plan/kota kararıyla
+   hiç üretmedi · 'FAILED' patladı/duraklatıldı. */
+const IS_SONUCU = Object.freeze({ OK: 'OK', SKIPPED: 'SKIPPED', FAILED: 'FAILED' });
+
 export async function operations(req, res) {
   const isAdmin = req.user?.role === 'ADMIN';
   const where = isAdmin ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
@@ -115,18 +123,37 @@ export async function operations(req, res) {
 
   res.status(200).json({
     error: false,
-    operations: jobs.map((j) => ({
-      id: j.id,
-      jobType: j.jobType,
-      status: j.status,
-      context: j.context || null,
-      tenantId: j.tenantId,
-      tenantName: j.tenant?.name || null,
-      hasError: Boolean(j.errorLog),
-      error: shortError(j.errorLog),
-      createdAt: j.createdAt,
-      updatedAt: j.updatedAt,
-    })),
+    operations: jobs.map((j) => {
+      /* ⚠️⚠️ ATLANDI ≠ HATA. Plan/kota kapısı kapalıyken iş başarıyla bitiyor
+         (fırlatmıyor, `attempts:5` beş kez tekrarlamasın) ve izleyiciye COMPLETED
+         yazılıyordu: izlemede hiç üretim yapılmamış hafta üretilmiş haftadan
+         ayırt edilemiyordu. `hasError` false kalır, panel kırmızı hata satırı
+         BASMAMALI.
+         ⚠️ SATIRIN TAMAMI GEÇİLİYOR, `errorLog` DEĞİL: `atlamaCoz` artık önce
+            kalıcı kolonlara (`status:'SKIPPED'` + `skipCode`/`skipReason`) bakıyor,
+            yoksa eski `ATLANDI::` damgasına düşüyor. Yalnız damgayı geçen eski
+            çağrı, damga bir gün kaldırıldığında paneli SESSİZCE "OK"a çevirirdi. */
+      const atlama = atlamaCoz(j);
+      const bozuk = j.status === 'FAILED' || j.status === 'PAUSED';
+      return {
+        id: j.id,
+        jobType: j.jobType,
+        status: j.status,
+        // eslint-disable-next-line no-nested-ternary
+        outcome: atlama ? IS_SONUCU.SKIPPED : (bozuk ? IS_SONUCU.FAILED : IS_SONUCU.OK),
+        skipped: Boolean(atlama),
+        skipCode: atlama?.kod || null,
+        skipReason: atlama?.sebep || null,
+        skipLabel: atlama?.etiket || null,
+        context: j.context || null,
+        tenantId: j.tenantId,
+        tenantName: j.tenant?.name || null,
+        hasError: Boolean(j.errorLog) && !atlama,
+        error: atlama ? null : shortError(j.errorLog),
+        createdAt: j.createdAt,
+        updatedAt: j.updatedAt,
+      };
+    }),
   });
 }
 
@@ -148,7 +175,19 @@ export async function getPortfolio(req, res) {
   const where = req.user?.role === 'ADMIN' ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
   const tenants = await prisma.tenant.findMany({
     where, orderBy: { createdAt: 'desc' }, take: 200,
-    select: { id: true, slug: true, name: true, url: true, businessType: true, trackedQueries: true },
+    select: {
+      id: true, slug: true, name: true, url: true, businessType: true, trackedQueries: true,
+      /* ⚠️ AÇIK `select` TUZAĞI (08-14): "site değişti ama Boost işlenmedi" kaydı
+         yalnız tenant detayında (`GET /insights/:id`) taşınıyordu; portföy LİSTESİ
+         bu dört kolonu seçmediği için satır bazında rozet basılamıyordu. Yani
+         5 siteli ajans, hangi sitenin plan yüzünden beklediğini ancak siteleri
+         tek tek açarak görebiliyordu. Alanlar `tenantIcerikBloku` ile AYNI
+         eşleyiciden geçiyor: iki uç aynı sözleşmeyi konuşsun. */
+      siteContentBlockReason: true,
+      siteContentBlockDetail: true,
+      siteContentBlockAt: true,
+      siteContentBlockHash: true,
+    },
   });
   if (!tenants.length) return res.status(200).json({ error: false, tenants: [], count: 0 });
 
@@ -186,6 +225,11 @@ export async function getPortfolio(req, res) {
       deployStatus: nudge.status,
       driftWarning: drift.drifted,
       hasAlert: alertSet.has(t.id),
+      /* SÖZLEŞME (panel): `GET /api/v1/insights/:tenantId` içindeki `contentBlock`
+         ile BİREBİR AYNI şekil, aynı eşleyici (`tenantIcerikBloku`):
+           null · ya da { reason:'PLAN_BLOCKED', detail, detectedAt, limit, contentHash }
+         ⚠️ HATA DEĞİL: plan kararı, kırmızı hata satırı olarak basılmamalı. */
+      contentBlock: tenantIcerikBloku(t),
     };
   });
 

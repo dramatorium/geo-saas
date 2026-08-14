@@ -31,6 +31,11 @@ const ANAHTAR = 'okami:odeme-istegi';
    değiştirirsen diğerini de değiştir. */
 const DUZELT_ANAHTARI = 'okami:odeme-duzelt';
 const PAKET_ANAHTARI = 'okami:odeme-paketi';
+/* ⚠️ DÖNÜŞ İŞARETİ: checkout oturumu açılınca `oturumAcildi` bırakıyor, panel
+   (`app.js` → `odemeDonusIsareti`) okuyup tek kullanımlık siliyor. Adı orada da
+   yazılı, elle senkron. `localStorage`, sessionStorage DEĞİL (gerekçe
+   `oturumAcildi` başında: 3DS bazı bankalarda yeni bağlam açıyor). */
+const DONUS_ANAHTARI = 'okami:odeme-donus';
 /* ——— KİP YEDEĞİ (responsive → popup) ———
    ⚠️⚠️ `responsive` kipte iyzico formu bizim verdiğimiz kaba çiziyor; `popup`
       kipte kendi tam ekran katmanını açıyor. Panelde popup istenmiyordu
@@ -122,16 +127,90 @@ function tl(n) {
 }
 
 /**
+ * ÖDEME SAYFASINDAN ÇIKIŞ HEDEFİ, TEK KAYNAK.
+ *
+ * Kullanıcı ödemeden vazgeçtiğinde (üst çubuk) ya da fatura verisi reddedildiğinde
+ * (400 dalı) aynı soruya cevap veriyoruz: bu kişi nereden geldi?
+ *   · sihirbazdan (kayıt akışı) → `/dashboard` + `PAKET_ANAHTARI`; `route()` o
+ *     anahtarı okuyup sihirbazı DOĞRUDAN fatura/ödeme adımında yeniden kuruyor
+ *     (`saklananOdemePaketi`). Anahtar yazılmazsa kullanıcı panele düşer ve
+ *     formu bir daha göremez.
+ *   · panelden (mevcut müşteri, Faturalandırma ekranından checkout) → `/billing`;
+ *     fatura formu ve paket kartları orada.
+ *
+ * ⚠️⚠️ 08-14 KULLANICI DÜZELTMESİ: üst çubuktaki bağlantı "Vazgeç ve panele dön"
+ *    diyip koşulsuz `/dashboard`a gidiyordu. Ödemeden vazgeçen kullanıcı panelin
+ *    genel bakışına düşünce akış bitmiş gibi görünüyordu ("bu kısım panele dön
+ *    olmamalı hesap kısmına geri atmalı"). Artık geldiği yere dönüyor.
+ * ⚠️ İKİ ÇAĞIRAN TEK MANTIK PAYLAŞIYOR: ayrı ayrı yazılsaydı biri düzeltilip
+ *    diğeri unutulurdu (bu dosyada aynı sınıftan hata daha önce yaşandı).
+ * ⚠️ ETİKET İKİ BAĞLAMDA DA DOĞRU: her iki hedefte de kullanıcıyı karşılayan
+ *    şey fatura bilgileri formu.
+ */
+function donusHedefi(istek) {
+  if (istek && istek.sihirbaz && istek.packageId) {
+    return { yol: '/dashboard', etiket: 'Vazgeç, fatura bilgilerine dön', sihirbaz: true, packageId: String(istek.packageId) };
+  }
+  return { yol: '/billing', etiket: 'Vazgeç, fatura bilgilerine dön', sihirbaz: false, packageId: '' };
+}
+
+/**
+ * Hedefe gitmeden HEMEN ÖNCE bırakılması gereken iz (yalnız sihirbaz bağlamı).
+ *
+ * ⚠️⚠️ NEDEN AYRI FONKSİYON, NEDEN SAYFA AÇILIŞINDA YAZILMIYOR: `PAKET_ANAHTARI`
+ *    tek kullanımlık ama YAZILDIĞI andan itibaren yaşıyor; sayfa açılır açılmaz
+ *    yazsaydık ödemesini TAMAMLAYAN kullanıcı bile bir sonraki panel ziyaretinde
+ *    ödeme adımına fırlatılırdı (dönüş işareti okunduktan sonraki ilk ziyaret).
+ *    Bu yüzden yalnız kullanıcı gerçekten vazgeçtiğinde (tıklama anında) yazılıyor.
+ *
+ * ⚠️⚠️ DÖNÜŞ İŞARETİ DE BURADA SİLİNİYOR (08-14, tarayıcıda ölçüldü). Kart formu
+ *    çizilince `oturumAcildi` `DONUS_ANAHTARI`nı bırakıyor ("ödeme oturumu
+ *    açıldı"). Kullanıcı VAZGEÇİP panele dönünce `route()` o işareti okuyup
+ *    `odemeDonusunuIsle`ye giriyor ve ekrana *"Ödemen henüz doğrulanmadı. Banka
+ *    onayı gecikmiş olabilir; birkaç dakika sonra bu ekranı yenile."* yazıyordu.
+ *    Ortada bir ödeme YOK: kullanıcı kart bilgisi girmeden çıktı. Bu, bu turda
+ *    ödeme işareti etrafında düzelttiğimiz sınıfın aynısı (işareti "ödendi"
+ *    sanmak); burada da "ödeme denendi" sanılıyordu.
+ * ⚠️ SİLME KOŞULSUZ: paket izi yalnız sihirbaz bağlamında yazılıyor ama dönüş
+ *    işareti panelden gelen kullanıcıda da bırakılabiliyor (`oturumAcildi`
+ *    `istek.sihirbaz` bakıyor, yine de gelecekte değişirse iz kalmasın).
+ *    Vazgeçmek her bağlamda "bu turda ödeme yok" demek.
+ * ⚠️ TAHSİLAT HÜKMÜ VERMİYORUZ: işaretin silinmesi "ödenmedi" demek değil,
+ *    "bu ziyaret bir ödeme dönüşü değil" demek. Gerçek hüküm sunucuda
+ *    (`?status=success` / `/billing/status` abonelik kaydı) ve o yol açık kalıyor.
+ */
+function donusIzleriniBirak(hedef) {
+  try { localStorage.removeItem(DONUS_ANAHTARI); } catch { /* depo kapalı: eski davranış */ }
+  if (!hedef || !hedef.sihirbaz || !hedef.packageId) return;
+  try { sessionStorage.setItem(PAKET_ANAHTARI, hedef.packageId); } catch { /* depo kapalı: panele düşer, eski davranış */ }
+}
+
+/**
+ * Üst çubuktaki "Vazgeç" bağlantısını bağlama göre yeniden yazar.
+ *
+ * ⚠️ Bağlantı KALDIRILMIYOR: kart formu çizilmişken koşulsuz tek çıkış o
+ *    (08-14 kararı); kaldırmak kullanıcıyı ekranda kilitlerdi.
+ * ⚠️ `href` yine de doğru adresi taşıyor (tıklama işleyicisi yalnız izi
+ *    bırakıyor, gezinmeyi engellemiyor): JS hatası olsa bile bağlantı çalışır.
+ */
+function vazgecBaglantisiniKur(istek) {
+  const a = document.getElementById('sfVazgec');
+  if (!a) return;
+  const hedef = donusHedefi(istek);
+  a.setAttribute('href', hedef.yol);
+  a.textContent = hedef.etiket;
+  a.addEventListener('click', () => { donusIzleriniBirak(hedef); });
+}
+
+/**
  * Formu doldurduğu yere geri dönebilmesi için gereken izleri bırakır.
  *
  * ⚠️⚠️ 400 = "gönderdiğin veri hatalı". Aynı profili yeniden göndermenin başarı
  *    ihtimali SIFIR, o yüzden o durumda "Tekrar dene" gösterilmiyor; kullanıcı
  *    formun olduğu ekrana dönüyor. Sunucunun cümlesi de taşınıyor, yoksa geri
  *    dönmenin faydası olmaz (hangi alanı düzelteceğini bilemez).
- * ⚠️ Sihirbazdan gelindiyse `PAKET_ANAHTARI` da yazılıyor: `/dashboard`
- *    `route()` içinde bu anahtarı okuyup sihirbazı DOĞRUDAN ödeme adımında
- *    yeniden kuruyor (`saklananOdemePaketi`). Yazmazsak kullanıcı panele düşer
- *    ve formu bir daha hiç göremez.
+ * ⚠️ Hedef `donusHedefi` ile ORTAK (gerekçe orada); burada iz HEMEN bırakılıyor
+ *    çünkü ekrandaki tek anlamlı eylem o düğme ve düğme düz bir bağlantı.
  * ⚠️ İstek anahtarı SİLİNMİYOR: alanları geri dolduran `faturaFormunuDoldur`
  *    tam onu okuyor. Yeni deneme `startCheckout` içinde taze bir anahtar yazar.
  */
@@ -139,11 +218,9 @@ function duzeltmeYoluHazirla(istek, mesaj) {
   try {
     sessionStorage.setItem(DUZELT_ANAHTARI, JSON.stringify({ mesaj: String(mesaj || ''), t: Date.now() }));
   } catch { /* depo kapalı: not düşemeyiz, dönüş yolu yine de çalışır */ }
-  if (istek && istek.sihirbaz && istek.packageId) {
-    try { sessionStorage.setItem(PAKET_ANAHTARI, String(istek.packageId)); } catch { /* aynı */ }
-    return '/dashboard';
-  }
-  return '/billing';
+  const hedef = donusHedefi(istek);
+  donusIzleriniBirak(hedef);
+  return hedef.yol;
 }
 
 /**
@@ -169,8 +246,10 @@ function duzeltmeYoluHazirla(istek, mesaj) {
  * ⚠️⚠️ GENEL "PANELE DÖN" DÜĞMESİ KALDIRILDI (08-14 kullanıcı isteği). Her dal
  *    artık kendi ANLAMLI devam yolunu gösteriyor; hiçbir dal çıkışsız kalmıyor
  *    (aşağıdaki `eylemler` listesi boş kalırsa son çare basılıyor). Sayfanın üst
- *    çubuğundaki "Vazgeç ve panele dön" bağlantısı YERİNDE: kart formu
- *    açıkken tek koşulsuz çıkış o, kaldırmak kullanıcıyı ekranda kilitlerdi.
+ *    çubuğundaki vazgeçme bağlantısı YERİNDE: kart formu açıkken tek koşulsuz
+ *    çıkış o, kaldırmak kullanıcıyı ekranda kilitlerdi. Metni ve hedefi 08-14'te
+ *    bağlama bağlandı (bkz. `donusHedefi`): panele değil, geldiği fatura
+ *    ekranına götürüyor.
  */
 function hataGoster(mesaj, ayrinti, secenek) {
   const durum = secenek && secenek.durum;
@@ -456,7 +535,9 @@ function gozcu(kap) {
 function oturumAcildi(istek) {
   if (istek && istek.sihirbaz) {
     try {
-      localStorage.setItem('okami:odeme-donus', JSON.stringify({ t: Date.now(), paket: istek.packageId }));
+      // ⚠️ Anahtar adı sabitten: vazgeçme yolu (`donusIzleriniBirak`) AYNI anahtarı
+      //    siliyor; iki yerde ayrı dize tutmak o ikiliyi sessizce ayırırdı.
+      localStorage.setItem(DONUS_ANAHTARI, JSON.stringify({ t: Date.now(), paket: istek.packageId }));
     } catch { /* depolama kapalıysa dönüşte panele düşer, eski davranış */ }
   }
   try {
@@ -516,6 +597,12 @@ async function basla() {
       else istek = v;
     }
   } catch { /* bozuk kayıt: aşağıda yakalanır */ }
+
+  /* ⚠️ ÜST ÇUBUKTAKİ VAZGEÇME BAĞLANTISI EN ERKEN BURADA KURULUYOR: aşağıdaki
+     erken dönüşler (token yok, istek yok, damgalı anahtar) de dâhil HER dalda
+     doğru hedefi göstersin. İstek yoksa `donusHedefi` zaten Faturalandırma'ya
+     düşüyor. */
+  vazgecBaglantisiniKur(istek);
 
   const token = (() => { try { return localStorage.getItem('geo_token') || ''; } catch { return ''; } })();
   if (!token) { window.location.replace('/login'); return; }

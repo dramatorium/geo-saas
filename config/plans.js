@@ -29,6 +29,35 @@
    import (döngü) kurmamak için tek ev bu katalog. */
 export const TASLAK_URETIM_BASINA_TAVAN = 3;
 
+/* ───── "HEPSİ" = SONLU BİR SAYI (08-14, rakip kararı) ─────
+   Ürün kararı: `yapay-zeka-danismanlik` ve `kurumsal-danismanlik` paketlerinde
+   rakip sayısı "hepsi". Kodda BUNU SONSUZ YAPMADIK; gerekçeler ölçüldü:
+     ⚠️ `Infinity` JSON'da `null`a dönüyor (`JSON.stringify(Infinity) === 'null'`).
+        Limitler panele `/api/tenants/:id` → `planAccess.limits` ve
+        `/api/billing/status` → `usage.limits` ile aynen gidiyor; panel aynı alanı
+        bazen sayı bazen null görürdü.
+     ⚠️ `Number.MAX_SAFE_INTEGER` (usageService'in zamanlanmış tarama için
+        kullandığı gösterim) JSON'da sağlam ama `slice(0, MAX)` demek "istekte ne
+        gelirse hepsini al" demek: 10.000 satırlık bir gövde 10.000 Competitor
+        kaydı + 10.000 tarama işi açardı.
+     ⚠️ `0`ı "sınırsız" yapmak İMKÂNSIZ: bu depoda 0 = "hak yok" ve kapılar
+        (`middleware/planAccess.js`, `services/billing/usageService.js` →
+        `sayisalKota`) 0'ı kapalı sayıyor.
+   ÖLÇÜLEN GERÇEK TAVANLAR (bugünkü kod, tahmin değil):
+     - otomatik keşif           : en fazla 3 aday (`services/analytics/discoveryEngine.js`)
+     - karşılaştırma işi        : yalnız İLK 3 rakibi skorluyor
+                                  (`services/analytics/competitorEngine.js` → `slice(0, 3)`)
+     - Rakipler ekranı / insights: TAVANSIZ (tarama bitmiş her Competitor satırı)
+     - haftalık nöbet           : her Competitor satırı için ayrı atıf taraması
+   MALİYET (rakip BAŞINA, haftalık nöbette): 5 sorgu × etkin motor sayısı sağlayıcı
+   çağrısı. Prod'da 8 motor tanımlı (Gemini, OpenAI, Perplexity, Claude, AI
+   Overview, AI Mode, Copilot, Grok) → rakip başına ~40 çağrı/hafta. 25 rakip =
+   ~1.000 çağrı/hafta/site. Sayıyı büyütmeden önce bu çarpımı yeniden yap.
+   ⚠️ FREE'de haftalık nöbet zaten kapalı (`scheduledScans:false` →
+      `enqueueScheduledCitationScan` rezervasyon alamıyor), yani FREE'nin 1 rakibi
+      YALNIZ kurulumda bir kez taranıyor, her hafta değil. */
+export const RAKIP_HEPSI = 25;
+
 /* ⚠️ `boostRuns` (08-14 üçüncü tur): Boost/varlık ÜRETİMİ de gerçek LLM parası
    harcıyor ve taslak üretiminde kapatılan sınıf burada AÇIK kalmıştı.
    ÖLÇÜM (enstrümante koşum, sahte sağlayıcı + sahte site; tahmin değil):
@@ -54,13 +83,33 @@ export const TASLAK_URETIM_BASINA_TAVAN = 3;
       `suppressReboost` ile susuyor), yani PRO 3 site × ~4,3 hafta ≈ 13,
       AGENCY 25 site × ~4,3 ≈ 108. Tavan normal kullanımı kesmez, kaçak döngüyü
       (retry fırtınası, elle kuyruğa basma) keser. */
+/* ⚠️⚠️ RAKİP TAKİBİ İKİ AYRI ANAHTAR (08-14, ürün kararı + maliyet ölçümü):
+     `competitorsPerSite` (SAYI)      : kaç rakip TAKİP edilebilir.
+     `competitorDiscovery` (BAYRAK)   : rakipleri BİZ mi buluyoruz (LLM parası).
+   Neden ayrıldı: karar "FREE pakette sadece ilk 1 rakip görünmeli" idi. Sayıyı
+   1 yapmak tek başına `POST /api/tenants/discover-competitors` ucunu da FREE'ye
+   AÇARDI, çünkü o uç `competitorsPerSite`e bakıyordu ve falsy kontrolü (0)
+   kapıyı tutan tek şeydi.
+   ÖLÇÜM (enstrümante koşum, sahte sağlayıcı; gerçek motora çıkılmadı): keşif ucu
+   istek başına 1 `generate(..., { grounding:true })` = Google Search grounding'li
+   1 Gemini çağrısı; Gemini 429/5xx verirse OpenAI `gpt-4o-search-preview`
+   (arama fiyatlı) ile 1 çağrı daha. Uçta KOTA YOK, yalnız 30/dk'lık JWT hız
+   sınırı var → tek FREE hesap teoride 43.200 aramalı çağrı/gün açabilirdi.
+   Bu, `contentDrafts` ve `boostRuns`ta üç turdur kapatılan kaçağın aynısı, o
+   yüzden keşif FREE'de KAPALI; elle eklenen 1 rakip AÇIK (o bedava).
+   ⚠️ Elle eklenen rakip de bedava DEĞİL, sadece FIRSAT MALİYETİ farklı: kurulumda
+      rakip başına bir baseline atıf taraması kuyruğa giriyor (5 sorgu × etkin
+      motor). FREE'de bu ömür boyu bir kez olur (1 site + zamanlanmış tarama yok).
+   ⚠️ Kademede "hepsi" = `RAKIP_HEPSI`; paket daraltması `BILLING_PACKAGES`te
+      (`seo-danismanlik` → 3). Kademeyi düşürürsen paket onu geri açamaz. */
 export const PLAN_LIMITS = Object.freeze({
   FREE: Object.freeze({
     sites: 1,
     manualScans: 1,
     manualScanPeriod: 'LIFETIME',
     scheduledScans: false,
-    competitorsPerSite: 0,
+    competitorsPerSite: 1,
+    competitorDiscovery: false,
     injector: false,
     contentDrafts: 0,
     boostRuns: 0,
@@ -71,7 +120,12 @@ export const PLAN_LIMITS = Object.freeze({
     manualScans: 30,
     manualScanPeriod: 'MONTHLY',
     scheduledScans: true,
-    competitorsPerSite: 5,
+    /* "Hepsi" burada; `seo-danismanlik` bunu paket övergüsüyle 3'e KISIYOR.
+       Tersi mümkün değil (`kisitlayiciBirlesim` sayı dalı `Math.min`), yani
+       yeni bir paketle 3'ten fazlasını satmak istersen kademe tavanı yeterli
+       olmalı, paket satırına büyük sayı yazmak işe yaramaz. */
+    competitorsPerSite: RAKIP_HEPSI,
+    competitorDiscovery: true,
     injector: true,
     contentDrafts: 30,
     boostRuns: 30,
@@ -82,7 +136,12 @@ export const PLAN_LIMITS = Object.freeze({
     manualScans: 300,
     manualScanPeriod: 'MONTHLY',
     scheduledScans: true,
-    competitorsPerSite: 10,
+    /* ⚠️ Eskiden 10'du; PRO "hepsi"ye çıkınca AGENCY'nin 10'da kalması ÜST
+       KADEMEYİ ALT KADEMEDEN KÖTÜ yapardı (ajans 25 sitede site başına 10 rakip,
+       PRO 3 sitede 25). Ajans paketi self-servis değil (teklif usulü), tavanı
+       kademede eşitledik. */
+    competitorsPerSite: RAKIP_HEPSI,
+    competitorDiscovery: true,
     injector: true,
     contentDrafts: 300,
     boostRuns: 300,
@@ -149,8 +208,13 @@ export const BILLING_PACKAGES = Object.freeze({
     indirimAySayisi: 3,
     iyzicoGirisPlanRefEnv: 'IYZICO_SEO_GIRIS_PLAN_REFERENCE',
     iyzicoListePlanRefEnv: 'IYZICO_SEO_LISTE_PLAN_REFERENCE',
-    /* Landing matrisi: genel SEO ✓ · yapısal sinyal deploy ✗ · haftalık tarama */
-    limitler: Object.freeze({ injector: false, taramaSikligi: 'HAFTALIK' }),
+    /* Landing matrisi: genel SEO ✓ · yapısal sinyal deploy ✗ · haftalık tarama.
+       ⚠️ RAKİP 3 (08-14 ürün kararı: "seoda 3 rakip sadece"). Kademe (PRO)
+          `RAKIP_HEPSI` veriyor, bu satır onu 3'e kısıyor (`Math.min`). Övergü
+          TEK YÖNLÜ olduğu için burayı büyütmek hak AÇMAZ; büyütmek istersen
+          kademeyi yükselt. Bu, sayı dalının canlıda İLK kullanımı: 08-14'e
+          kadar hiçbir paket sayı övergülemiyordu ve `Math.min` dalı ölü koddu. */
+    limitler: Object.freeze({ injector: false, taramaSikligi: 'HAFTALIK', competitorsPerSite: 3 }),
   }),
   'yapay-zeka-danismanlik': Object.freeze({
     id: 'yapay-zeka-danismanlik',
@@ -175,7 +239,10 @@ export const BILLING_PACKAGES = Object.freeze({
     indirimAySayisi: 3,
     iyzicoGirisPlanRefEnv: 'IYZICO_AI_GIRIS_PLAN_REFERENCE',
     iyzicoListePlanRefEnv: 'IYZICO_AI_LISTE_PLAN_REFERENCE',
-    /* Landing matrisi: yapısal sinyal deploy ✓ · öncesi/sonrası ✓ · haftalık */
+    /* Landing matrisi: yapısal sinyal deploy ✓ · öncesi/sonrası ✓ · haftalık.
+       ⚠️ RAKİP ÖVERGÜSÜ YOK, BİLEREK: karar "yapay zeka danışmanlığında hepsi".
+          "Hepsi" kademeden (`RAKIP_HEPSI`) geliyor; buraya sayı yazmak yalnız
+          KISITLAR. */
     limitler: Object.freeze({ injector: true, taramaSikligi: 'HAFTALIK' }),
   }),
   'kurumsal-danismanlik': Object.freeze({
@@ -191,7 +258,8 @@ export const BILLING_PACKAGES = Object.freeze({
     iyzicoListePlanRefEnv: 'IYZICO_KURUMSAL_LISTE_PLAN_REFERENCE',
     /* Landing matrisi: + geniş içerik kapsamı · öncelikli destek · GÜNLÜK tarama.
        ⚠️ Kademe yine PRO: çok kiracılı panel / ekip / white-label YALNIZ Ajans
-          Ortaklığı'nda var ve o paket self-servis DEĞİL (teklif usulü). */
+          Ortaklığı'nda var ve o paket self-servis DEĞİL (teklif usulü).
+       ⚠️ RAKİP ÖVERGÜSÜ YOK, BİLEREK: karar "kurumsalda da aynı" (= hepsi). */
     /* ⚠️ 'GÜNLÜK' TÜRKÇE KARAKTERLİ YAZILIR, 'GUNLUK' DEĞİL. Bu değer panelde
        ham gösteriliyor (`app.js` → `String(...).toLocaleLowerCase('tr')`) ve
        ASCII hâli ekranda "gunluk otomatik tarama" diye çıkıyordu. Kardeşi
@@ -242,8 +310,10 @@ const TARAMA_SIKLIGI_SIRASI = Object.freeze({ HAFTALIK: 1, 'GÜNLÜK': 2 });
  *
  * ⚠️⚠️ TİP UYUŞMAZLIĞI ARTIK FIRLATIYOR, SESSİZCE ZORLAMIYOR (08-14 kapanış
  *    denetimi). Eski kod "taraflardan HERHANGİ BİRİ boolean ise boolean dalı"
- *    diyordu; bugün hiçbir paket sayı övergüsü tanımlamadığı için `Math.min` dalı
- *    canlıda hiç koşmuyor, yani kural yalnız yorumla ve katalogla ayakta duruyordu.
+ *    diyordu; o gün hiçbir paket sayı övergüsü tanımlamadığı için `Math.min` dalı
+ *    canlıda hiç koşmuyordu, yani kural yalnız yorumla ve katalogla ayakta
+ *    duruyordu. (Aynı günün rakip turunda `seo-danismanlik` →
+ *    `competitorsPerSite: 3` ile sayı dalı ARTIK CANLIDA KOŞUYOR.)
  *    Tek harflik bir katalog hatası (`boostRuns: true`) sayı beklenen yere boolean
  *    koyar; eski birleşim `Boolean(30) && Boolean(true)` = `true` üretir,
  *    `services/billing/usageService.js` → `operationQuota` onu `limits.boostRuns || 0`
@@ -351,6 +421,7 @@ export function formatTRY(amount) {
 export default {
   BILLING_PACKAGES,
   PLAN_LIMITS,
+  RAKIP_HEPSI,
   TASLAK_URETIM_BASINA_TAVAN,
   getBillingPackage,
   listBillingPackages,

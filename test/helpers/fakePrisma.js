@@ -248,7 +248,12 @@ const TABLES = {
   workspaceInvite: { unique: ['id', 'tokenHash'], defaults: { email: null, acceptedAt: null, invitedById: null, role: 'CLIENT' } },
   user: { unique: ['id', 'email'], defaults: { emailVerifiedAt: null, sessionVersion: 0 } },
   tenant: { unique: ['id'], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null, siteContentBlockReason: null, siteContentBlockDetail: null, siteContentBlockAt: null, siteContentBlockHash: null } },
-  usageReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null } },
+  /* ⚠️ `consumeFailedAt`/`consumeFailReason` VARSAYILANI ŞART: bekleyen borç
+     taraması `where: { consumeFailedAt: { not: null } }` ile süzüyor ve bu sahte
+     istemcide `not` operatörü ham karşılaştırma yapıyor (`undefined !== null` =
+     TRUE). Varsayılan olmasa damgasız her rezervasyon "borçlu" görünür ve
+     süpürme onları yanlışlıkla CONSUMED yazardı. */
+  usageReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null, consumeFailedAt: null, consumeFailReason: null } },
   usageEvent: { unique: ['id', 'reservationId'] },
   payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', planGranted: null, paidAt: null } },
   billingSubscription: { unique: ['id', 'workspaceId', 'subscriptionReferenceCode'] },
@@ -272,7 +277,7 @@ const TABLES = {
   actionProgress: { unique: ['id'] },
   weeklyReport: { unique: ['id'] },
   anomalyLog: { unique: ['id'] },
-  jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null } },
+  jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null, skipCode: null, skipReason: null } },
   gscConnection: { unique: ['id', 'tenantId'], defaults: { status: 'CONNECTED', scope: null, propertyUrl: '', lastSyncedAt: null, lastResult: null, lastError: null } },
   wpConnection: { unique: ['id', 'tenantId'], defaults: { status: 'CONNECTED', lastPublishedAt: null, lastError: null } },
 };

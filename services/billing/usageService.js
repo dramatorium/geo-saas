@@ -4,6 +4,15 @@
  * Expensive jobs reserve one unit before enqueue, consume it on success, and
  * release it on failure. FREE has one lifetime manual scan; paid plans reset
  * their manual scan allowance monthly.
+ *
+ * ⚠️⚠️ DÖRDÜNCÜ DURUM VAR: "ürün çıktı ama tüketim yazılamadı" (08-14 ölçümü).
+ *    Tüketim üretimden SONRA koşuyor ve fırlatabiliyor; çağıranlar hatayı
+ *    yutuyor (fırlatmak BullMQ `attempts:5` ile aynı LLM'i yeniden yakardı).
+ *    Bu durum artık rezervasyonda damgalı (`consumeFailedAt`) ve borç taraması
+ *    (`settlePendingConsumptions`) onu RELEASED değil CONSUMED yapıyor.
+ *    Yön: üretim tamamlandıysa müşteri ürününü ALIR, kaybedilmemesi gereken şey
+ *    MUHASEBE. Tersi ("para alındı ürün yok") daha kötü olurdu; bu yüzden
+ *    kapatılamayan borç 72 saat sonra müşteri lehine bırakılıyor.
  */
 
 import prisma from '../db/prisma.js';
@@ -40,6 +49,22 @@ const MANUAL_OPERATIONS = [USAGE_OPERATIONS.MANUAL_SCAN, USAGE_OPERATIONS.COMPAR
 // dolan RESERVED, worker job'u consume/release'siz kaybettiğinde kotayı kalıcı
 // yememesi için RELEASED'e çekilir.
 const STALE_RESERVATION_HOURS = 6;
+
+/* Damgalı (tüketimi patlamış) bir rezervasyon bu kadar saat boyunca hâlâ
+   kapatılamadıysa VAZGEÇİLİR ve müşteri lehine bırakılır.
+   ⚠️ NEDEN VALF VAR: damgalı satır toplu bırakma sorgusundan çıkarıldı, yani
+      kapatılamayan bir borç sonsuza dek RESERVED kalıp müşterinin kotasından bir
+      birim yerdi. "Para alındı ürün yok" yönü, "ürün verildi para alınmadı"
+      yönünden daha kötü; 72 saat sonra hata bizim tarafımızdadır. */
+const SETTLE_GIVEUP_HOURS = 72;
+
+/* Tek turda kapatılacak en fazla borç.
+   ⚠️ İKİ AYRI SINIR: tembel iyileşme HER `reserveUsage` çağrısında koşuyor, yani
+      SICAK YOL; her borç ayrı bir Serializable işlem demek ve sınırsız döngü
+      isteği bekletirdi. Tek workspace'te 25'ten fazla açık borç zaten patolojik
+      (aylık en yüksek kota 300); kalanı haftalık backstop toplar. */
+const SETTLE_BATCH = 100;
+const SETTLE_HOT_LIMIT = 25;
 
 function monthKey(date = new Date()) {
   return date.toISOString().slice(0, 7);
@@ -158,8 +183,12 @@ export async function reserveUsage({
 } = {}) {
   if (!workspaceId || !Object.values(USAGE_OPERATIONS).includes(operation) || amount !== 1) return null;
 
-  // Lazy self-heal: bu workspace'in sızmış (orphan) RESERVED rezervasyonlarını önce
-  // bırak → kota yanlış "dolu" görünmesin. Best-effort; rezervasyonu bloklamaz.
+  /* Lazy self-heal: bu workspace'in sızmış (orphan) RESERVED rezervasyonlarını önce
+     bırak → kota yanlış "dolu" görünmesin. Best-effort; rezervasyonu bloklamaz.
+     ⚠️ AYNI ÇAĞRI BEKLEYEN MUHASEBE BORCUNU DA KAPATIYOR ve SAYIMDAN ÖNCE
+        koşması ŞART: kapatılmamış borç sayılmazsa, tüketimi patlayan her koşu
+        kotayı hiç düşürmeden yenisini açar (ölçüm: 5 ardışık olay = 5 bedava
+        üretim, üst sınır yok). Sıra bozulursa o delik geri gelir. */
   await sweepStaleReservations({ workspaceId }).catch((err) =>
     logger.warn('[usage] stale rezervasyon süpürme atlandı', { workspaceId, error: err.message }));
 
@@ -209,8 +238,59 @@ export async function attachUsageReservation(reservationId, data = {}) {
   }
 }
 
+/**
+ * MUHASEBE BORCU DAMGASI: "ürün çıktı ama tüketim yazılamadı".
+ *
+ * ⚠️⚠️ NEDEN GEREKLİ (ölçüldü, test/kota-tuketim-kaybi.test.js): tüketim üretimden
+ *    SONRA koşuyor ve `serializable()` yalnız P2034 için 3 kez deniyor, üçüncüde
+ *    fırlatıyor. Çağıranlar (boostKotasiniTuket, middleware/usageSettle.js) hatayı
+ *    BİLEREK yutuyor. Damgasız hâlde rezervasyon RESERVED kalıyor, 6 saatlik
+ *    süpürme RELEASED yazıyor ve üretim BEDAVA oluyordu; üst sınır da yoktu.
+ * ⚠️ İLK HATADA yazılır (`consumeFailedAt: null` koşulu), sonrakiler EZMEZ:
+ *    vazgeçme valfinin saati bu damgadan işliyor, her denemede tazelenirse valf
+ *    hiç dolmaz ve borç sonsuza dek asılı kalır.
+ * ⚠️ Kendi hatası YUTULUR: damga atılamadıysa da asıl (tüketim) hatası yukarı
+ *    gitmeli, ikinci hata onu gölgelememeli.
+ */
+async function damgalaTuketimHatasi(reservationId, err) {
+  try {
+    const sonuc = await prisma.usageReservation.updateMany({
+      where: { id: reservationId, status: 'RESERVED', consumeFailedAt: null },
+      data: {
+        consumeFailedAt: new Date(),
+        consumeFailReason: cleanReason(`${err?.code || 'ERR'}: ${err?.message || 'bilinmeyen'}`),
+      },
+    });
+    /* Sağlayıcı/DB hatasını yutma: kodu ve mesajı olduğu gibi taşı. Tek arama
+       terimi: "tüketim borcu". */
+    logger.error('[usage] tüketim borcu damgalandı: üretim yapıldı, kullanım YAZILAMADI', {
+      reservationId,
+      damgalandi: sonuc.count === 1,
+      hataKodu: err?.code || null,
+      hata: err?.message || null,
+      sonrasi: 'borç taraması (settlePendingConsumptions) rezervasyonu CONSUMED yazacak',
+    });
+  } catch (damgaErr) {
+    logger.error('[usage] tüketim borcu damgalanamadı (üretim bedava sayılabilir)', {
+      reservationId, hataKodu: damgaErr?.code || null, hata: damgaErr.message,
+    });
+  }
+}
+
 export async function consumeUsageReservation(reservationId, details = {}) {
   if (!reservationId) return { ok: true, skipped: true };
+  try {
+    return await tuketimIslemi(reservationId, details);
+  } catch (err) {
+    /* ⚠️ SIRA: önce damga, sonra fırlat. Çağıranların çoğu bu hatayı yutuyor
+       (bilerek: `attempts:5` ile aynı LLM'i yeniden yakmamak için), yani borç
+       burada kaydedilmezse hiçbir yerde kaydedilmez. */
+    await damgalaTuketimHatasi(reservationId, err);
+    throw err;
+  }
+}
+
+async function tuketimIslemi(reservationId, details = {}) {
   return serializable(async (tx) => {
     const reservation = await tx.usageReservation.findUnique({ where: { id: reservationId } });
     if (!reservation) return { ok: false, missing: true };
@@ -248,7 +328,13 @@ export async function consumeUsageReservation(reservationId, details = {}) {
   });
 }
 
-export async function releaseUsageReservation(reservationId, releaseReason = 'job-failed') {
+/**
+ * Rezervasyonu bırakır (kotayı geri verir).
+ * @param {string|null} reservationId
+ * @param {string} [releaseReason]
+ * @param {{force?: boolean}} [opts] `force` yalnız vazgeçme valfi içindir.
+ */
+export async function releaseUsageReservation(reservationId, releaseReason = 'job-failed', { force = false } = {}) {
   if (!reservationId) return { ok: true, skipped: true };
   return serializable(async (tx) => {
     const reservation = await tx.usageReservation.findUnique({ where: { id: reservationId } });
@@ -258,6 +344,18 @@ export async function releaseUsageReservation(reservationId, releaseReason = 'jo
     }
     if (reservation.status === 'CONSUMED') {
       return { ok: true, reservation: publicReservation(reservation), alreadyConsumed: true };
+    }
+    /* ⚠️⚠️ DAMGALI REZERVASYON BIRAKILMAZ. Damga "ürün ORTAYA ÇIKTI ama tüketim
+       yazılamadı" demek; bırakmak, teslim edilmiş bir üretimi bedavaya çevirir.
+       Gerçekçi sıra: tüketim P2034 ile patlar (damga), sonra işin geri kalanı
+       fırlatır ve worker `releaseJobReservation` çağırır. Borç taraması bunu
+       CONSUMED'a çekecek; 72 saat kapatılamazsa valf zaten müşteri lehine
+       bırakıyor (aşağıdaki `settlePendingConsumptions`). */
+    if (reservation.consumeFailedAt && !force) {
+      logger.warn('[usage] bırakma reddedildi: tüketim borcu damgalı (üretim teslim edilmiş)', {
+        reservationId, releaseReason: cleanReason(releaseReason),
+      });
+      return { ok: true, reservation: publicReservation(reservation), settlePending: true };
     }
     const updated = await tx.usageReservation.update({
       where: { id: reservationId },
@@ -272,16 +370,107 @@ export async function releaseUsageReservation(reservationId, releaseReason = 'jo
 }
 
 /**
+ * BEKLEYEN MUHASEBE BORÇLARINI KAPATIR: tüketimi patlamış (damgalı) ama hâlâ
+ * RESERVED duran rezervasyonları CONSUMED'a çeker ve `UsageEvent`i yazar.
+ *
+ * ⚠️⚠️ NEDEN YAŞ EŞİĞİ YOK: damga, işin BİTTİĞİ anda atılıyor (üretim tamamlandı,
+ *    yalnız muhasebe yazılamadı). Beklemenin bir faydası yok; tersine, `reserveUsage`
+ *    bunu ÇAĞIRMADAN ÖNCE saymaya başlarsa "üst sınırsız bedava üretim" sınıfı
+ *    kapanmıyordu (ölçüm: 5 ardışık olay = 5 bedava üretim).
+ * ⚠️ Tekrar GÜVENLİ: `consumeUsageReservation` idempotent (CONSUMED satırda ikinci
+ *    çağrı `idempotentReplay` döner) ve `UsageEvent.reservationId` unique.
+ * ⚠️ VAZGEÇME VALFİ: `SETTLE_GIVEUP_HOURS` boyunca kapatılamayan borç müşteri
+ *    lehine bırakılır. Damgalı satır toplu bırakmadan muaf olduğu için bu valf
+ *    olmasa kapatılamayan bir borç kotayı süresiz yerdi.
+ * ⚠️ `db` yalnız LİSTELEME için; kapatma `consumeUsageReservation` üzerinden
+ *    singleton istemciyle yapılıyor (tüketim mantığı tek yerde kalsın, kopyası
+ *    çıkmasın). Bugün `db` geçen bir çağıran yok; eklenirse bu ayrımı bil.
+ *
+ * @returns {Promise<{settled:number, giveUp:number, pending:number}>}
+ */
+export async function settlePendingConsumptions({
+  workspaceId = null, now = Date.now(), limit = SETTLE_BATCH, giveUpHours = SETTLE_GIVEUP_HOURS, db = prisma,
+} = {}) {
+  const where = { status: 'RESERVED', consumeFailedAt: { not: null } };
+  if (workspaceId) where.workspaceId = workspaceId;
+  const bekleyen = await db.usageReservation.findMany({
+    where, orderBy: { consumeFailedAt: 'asc' }, take: limit,
+  });
+  const ozet = { settled: 0, giveUp: 0, pending: bekleyen.length };
+  for (const rez of bekleyen) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const sonuc = await consumeUsageReservation(rez.id, { tenantId: rez.tenantId });
+      if (sonuc?.ok) {
+        ozet.settled += 1;
+        logger.warn('[usage] tüketim borcu kapatıldı (üretim geç faturalandı)', {
+          reservationId: rez.id,
+          workspaceId: rez.workspaceId,
+          operation: rez.operation,
+          periodKey: rez.periodKey,
+          tekrar: Boolean(sonuc.idempotentReplay),
+        });
+      }
+    } catch (err) {
+      const yas = now - new Date(rez.consumeFailedAt).getTime();
+      if (yas <= giveUpHours * 60 * 60 * 1000) {
+        logger.error('[usage] tüketim borcu kapatılamadı, bir sonraki turda tekrar denenecek', {
+          reservationId: rez.id, hataKodu: err?.code || null, hata: err.message,
+        });
+        // eslint-disable-next-line no-continue
+        continue;
+      }
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await releaseUsageReservation(rez.id, 'settle-giveup', { force: true });
+        ozet.giveUp += 1;
+        // ⚠️ Log YALNIZ bırakma gerçekten olduysa: "vazgeçildi" satırı yanlış
+        //    yazılırsa operatör kapanmamış bir borcu kapanmış sanar.
+        logger.error('[usage] tüketim borcundan VAZGEÇİLDİ: üretim bedava sayıldı', {
+          reservationId: rez.id, workspaceId: rez.workspaceId, saat: Math.round(yas / 3600000),
+        });
+      } catch (birakErr) {
+        logger.error('[usage] vazgeçme valfi de bırakamadı (borç asılı kalıyor)', {
+          reservationId: rez.id, hataKodu: birakErr?.code || null, hata: birakErr.message,
+        });
+      }
+    }
+  }
+  return ozet;
+}
+
+/**
  * Sızan (orphan) RESERVED rezervasyonları RELEASED'e çeker. `workspaceId` verilirse
  * yalnız o workspace (lazy self-heal); verilmezse GLOBAL (haftalık backstop).
  * Yalnız `olderThanHours`'tan eski RESERVED'leri etkiler (canlı job'a dokunmaz).
- * `olderThanHours`/`now` test için enjekte edilebilir. @returns {Promise<number>} released
+ * `olderThanHours`/`now` test için enjekte edilebilir.
+ *
+ * ⚠️⚠️ ÖNCE BORÇ KAPATMA, SONRA BIRAKMA. Süpürme eskiden damgalı satırları da
+ *    RELEASED yazıyordu; ölçülen sonuç buydu: üretim tamamlanmış (BoostRun yazılmış,
+ *    LLM parası yanmış) ama aylık kotadan 0 düşülmüş. Toplu bırakma sorgusundan
+ *    damgalı satırlar (`consumeFailedAt: null` koşulu) bilerek çıkarıldı.
+ * ⚠️ DÖNÜŞ TİPİ DEĞİŞMEDİ (sayı = bırakılan): `services/scheduler/agentHeartbeat.js`
+ *    ve mevcut testler bu sayıyı okuyor. Kapatılan borç sayısı log'a yazılıyor.
+ *
+ * @returns {Promise<number>} released
  */
 export async function sweepStaleReservations({ olderThanHours = STALE_RESERVATION_HOURS, now = Date.now(), workspaceId = null, db = prisma } = {}) {
+  const borc = await settlePendingConsumptions({
+    workspaceId, now, db, limit: workspaceId ? SETTLE_HOT_LIMIT : SETTLE_BATCH,
+  })
+    .catch((err) => {
+      logger.error('[usage] bekleyen tüketim borçları taranamadı', { workspaceId, hata: err.message });
+      return { settled: 0, giveUp: 0, pending: 0 };
+    });
+  if (borc.pending) {
+    logger.warn('[usage] tüketim borcu taraması', { workspaceId, ...borc });
+  }
+
   const parsed = Number(olderThanHours);
   const hours = Number.isFinite(parsed) && parsed > 0 ? parsed : STALE_RESERVATION_HOURS;
   const cutoff = new Date(now - hours * 60 * 60 * 1000);
-  const where = { status: 'RESERVED', createdAt: { lt: cutoff } };
+  // ⚠️ `consumeFailedAt: null`: damgalı borç bırakılmaz, yukarıda kapatılır.
+  const where = { status: 'RESERVED', createdAt: { lt: cutoff }, consumeFailedAt: null };
   if (workspaceId) where.workspaceId = workspaceId;
   const res = await db.usageReservation.updateMany({
     where,
@@ -385,6 +574,7 @@ export default {
   attachUsageReservation,
   consumeUsageReservation,
   releaseUsageReservation,
+  settlePendingConsumptions,
   sweepStaleReservations,
   getWorkspaceUsage,
 };

@@ -24,10 +24,19 @@ import env from '../config/env.js';
 import { generate } from '../services/llm/generate.js';
 import { releaseUsageReservation } from '../services/billing/usageService.js';
 import { latestCompleteMetric } from '../services/citation/measurement.js';
-import { getPlanLimits } from '../config/plans.js';
+import { getPlanLimits, RAKIP_HEPSI } from '../config/plans.js';
 import { getTenantPlanAccess, getWorkspacePlanAccess } from '../services/billing/planLimits.js';
 
 const INSTALL_METHODS = new Set(['wordpress', 'cloudflare', 'manual']);
+
+/* Karşılaştırma İŞİNİN kendi tavanı: `services/analytics/competitorEngine.js` →
+   `runComparison` listeyi `slice(0, 3)` ile kesiyor, yani ComparisonMetric
+   (Görünürlük Açığı) en fazla 3 rakiple hesaplanıyor. Rakipler ekranı ve haftalık
+   atıf taraması bu tavana TABİ DEĞİL (her Competitor satırı ayrı taranıyor).
+   ⚠️ Sayı orada düz literal; burada tekrarlanması bilinçli ve `test/rakip-limiti.test.js`
+      iki dosyayı karşılaştırıp sürüklenirse kırılıyor. O dosya başka bir ajanın
+      kapsamında olduğu için ortak sabite taşınmadı; taşınırsa bu satır silinsin. */
+export const KARSILASTIRMA_MOTOR_TAVANI = 3;
 
 async function releaseRequestReservation(req, reason) {
   const reservationId = req.usageReservation?.id;
@@ -85,9 +94,77 @@ function normalizeCompetitors(value) {
       name: cleanText(typeof item === 'string' ? '' : item?.name, 120) || domain,
       url,
     });
-    if (out.length >= 10) break;
+    /* Gövde tavanı = en cömert kademenin tavanı. Eskiden düz 10'du ve AGENCY de
+       10 olduğu için fark etmiyordu; kademe "hepsi"ye çıkınca burası sessiz bir
+       ikinci tavan hâline gelirdi (25 hakkı olan müşteri 11.'yi ekleyemezdi).
+       ⚠️ TAVAN KALMAK ZORUNDA: buradan geçen her rakip bir Competitor satırı ve
+          kurulumda rakip başına bir atıf taraması demek. Sınırsız bir gövde,
+          tek istekle binlerce sağlayıcı çağrısı kuyruğa alırdı. */
+    if (out.length >= RAKIP_HEPSI) break;
   }
   return out;
+}
+
+/** Rakip listesindeki bir öğenin insan-okur adı (dize ya da {name,url} olabilir). */
+function rakipEtiketi(item) {
+  if (typeof item === 'string') return hostnameName(item);
+  return hostnameName(item?.url) || cleanText(item?.name, 120);
+}
+
+/* Yanıtta gösterilecek EN FAZLA kesilen alan adı. Sayı (`dropped`) tam, liste
+   örneklem. Gerekçe: `POST /:id/compare` gövdesindeki dizi normalize edilmeden
+   geliyor (ham dize listesi), yani 10.000 satırlık bir gövde 10.000 `new URL()`
+   ayrıştırması + aynı boyda bir yanıt üretirdi. Kullanıcıya 10 alan adı zaten
+   yeter, sayı gerçeği söylüyor. */
+const KESILEN_ORNEK_TAVANI = 10;
+
+/**
+ * Plan tavanını rakip listesine uygular ve KESİLENİ SÖYLER.
+ *
+ * ⚠️⚠️ NEDEN VAR (08-14, ölçülmüş kusur): üç ayrı yerde `slice(0, limit)` vardı ve
+ *    kesilen rakipler SESSİZCE düşüyordu. FREE'de limit 0 olduğu için kullanıcının
+ *    sihirbazda tek tek girdiği rakiplerin HEPSİ siliniyor, 4. adım özeti hâlâ
+ *    "N rakip seçili" diyordu. Karar FREE'ye 1 rakip verince kesme artık NORMAL
+ *    bir durum (2 girdi, 1 alındı), yani sessizlik daha da yanlış olurdu.
+ *    Yanıt sözleşmesi: `competitorLimit` (her zaman var) →
+ *      { plan, packageId, limit, accepted, dropped, droppedDomains, reason, detail }
+ *    `reason`/`detail` yalnız kesme olduğunda dolu; panel satırı ona bakarak basar.
+ * ⚠️ `dropped` YALNIZ PLAN KESMESİNİ sayar. Geçersiz/tekrarlı URL'ler daha önce
+ *    `normalizeCompetitors`ta düşüyor; onları buraya katsaydık kullanıcının yazım
+ *    hatasını "paketin yetmedi" diye suçlardık.
+ */
+export function rakipTavaniUygula(rakipler, limit, { plan = null, packageId = null } = {}) {
+  const gelen = Array.isArray(rakipler) ? rakipler : [];
+  // Sonlu olmayan / negatif / sayı olmayan limit = hak yok (fail-closed).
+  const tavan = typeof limit === 'number' && Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
+  const alinan = gelen.slice(0, tavan);
+  const kesilen = gelen.slice(tavan);
+  return {
+    competitors: alinan,
+    competitorLimit: {
+      plan,
+      packageId,
+      limit: tavan,
+      accepted: alinan.length,
+      dropped: kesilen.length,
+      // Örneklem (en fazla 10); tam sayı için `dropped`a bak.
+      droppedDomains: kesilen.slice(0, KESILEN_ORNEK_TAVANI).map(rakipEtiketi).filter(Boolean),
+      reason: kesilen.length ? 'PLAN_LIMIT' : null,
+      detail: kesilen.length
+        ? rakipKesmeCumlesi({ plan, tavan, gonderilen: gelen.length, alinan: alinan.length, kesilen: kesilen.length })
+        : null,
+    },
+  };
+}
+
+/** Sunucunun önerdiği Türkçe cümle; panel isterse kendi metnini kurar. */
+function rakipKesmeCumlesi({ plan, tavan, gonderilen, alinan, kesilen }) {
+  const onEk = plan === 'FREE' ? 'Ücretsiz pakette' : 'Paketinde';
+  if (tavan <= 0) {
+    return `${onEk} rakip takibi yok; gönderdiğin ${gonderilen} rakip eklenmedi.`;
+  }
+  return `${onEk} site başına ${tavan} rakip takip edilebiliyor. `
+    + `Gönderdiğin ${gonderilen} rakipten ${alinan} tanesi alındı, ${kesilen} tanesi eklenmedi.`;
 }
 
 function normalizeOnboardingBody(body = {}) {
@@ -201,17 +278,28 @@ export async function inferSiteProfile(req, res) {
   }
 }
 
-/** POST /api/tenants/discover-competitors -> otomatik rakip adayları. */
+/**
+ * POST /api/tenants/discover-competitors -> otomatik rakip adayları.
+ * ⚠️ Kapı `competitorDiscovery` (bayrak), `competitorsPerSite` değil: bu uç LLM
+ *    parası harcıyor (gerekçe routes/tenants.js'te). FREE buraya HİÇ ulaşmıyor.
+ * ⚠️ Keşif motorunun kendi tavanı 3 aday; yani PRO/AGENCY'de (tavan 25) `dropped`
+ *    pratikte hep 0 çıkar. Alan yine de dönüyor ki üç uç aynı sözleşmeyi konuşsun.
+ */
 export async function discoverTenantCompetitors(req, res) {
   const input = normalizeOnboardingBody(req.body || {});
   const keywords = [input.sector, input.city, input.businessName].filter(Boolean);
-  const competitors = await discoverCompetitors({
+  const bulunan = await discoverCompetitors({
     keywords: keywords.length ? keywords : ['genel iş'],
     location: input.city || detectLocation(keywords),
     clientUrl: input.url,
   });
-  const limit = req.planLimits?.competitorsPerSite || 0;
-  res.status(200).json({ error: false, competitors: competitors.slice(0, limit), limit });
+  const { competitors, competitorLimit } = rakipTavaniUygula(
+    bulunan,
+    req.planLimits?.competitorsPerSite,
+    { plan: req.plan || null, packageId: req.planPackageId || null },
+  );
+  // `limit` alanı eski istemciler için duruyor; yeni sözleşme `competitorLimit`.
+  res.status(200).json({ error: false, competitors, limit: competitorLimit.limit, competitorLimit });
 }
 
 /** GET /api/tenants/onboarding/:trackerId -> onboarding + ilk tarama durumu. */
@@ -282,15 +370,29 @@ export async function getOnboardingStatus(req, res) {
 export async function createTenant(req, res) {
   try {
     const input = normalizeOnboardingBody(req.body || {});
-    // Rakip tavanı ETKİN limitten (kademe + paket övergüsü). Bugün hiçbir paket
-    // `competitorsPerSite`i övergülemiyor, yani sayı değişmiyor; kapı tek yerden
-    // aksın diye yine de buradan okunuyor.
+    /* Rakip tavanı ETKİN limitten (kademe + paket övergüsü). Artık gösterim değil:
+       `seo-danismanlik` paketi PRO kademesinin "hepsi"sini 3'e kısıyor. */
     const planAccess = req.user?.workspaceId ? await getWorkspacePlanAccess(req.user.workspaceId) : null;
-    const competitorLimit = req.user?.role === 'ADMIN'
-      ? 10
-      : (planAccess?.limits || getPlanLimits('FREE')).competitorsPerSite;
-    input.competitors = input.competitors.slice(0, competitorLimit);
-    input.competitorsReviewed = competitorLimit === 0 ? true : input.competitorsReviewed;
+    /* ADMIN'de sabit 10 yazıyordu ve AGENCY de 10 olduğu için eşitlik tesadüfen
+       tutuyordu; kademe değişince ADMIN sessizce geride kalırdı. Tek kaynak: AGENCY. */
+    const etkinLimitler = req.user?.role === 'ADMIN'
+      ? getPlanLimits('AGENCY')
+      : (planAccess?.limits || getPlanLimits('FREE'));
+    const rakipSonuc = rakipTavaniUygula(input.competitors, etkinLimitler.competitorsPerSite, {
+      plan: req.user?.role === 'ADMIN' ? 'ADMIN' : (planAccess?.plan || 'FREE'),
+      packageId: planAccess?.packageId || null,
+    });
+    input.competitors = rakipSonuc.competitors;
+    /* ⚠️⚠️ KEŞİF KAPALIYSA "İNCELENDİ" DAMGASI ŞART (08-14 rakip turu).
+       `services/queue/processors/onboardingProcessor.js` şunu yapıyor:
+         selectedRivals.length || job.data.competitorsReviewed ? selectedRivals : await discoverCompetitors(...)
+       Yani kullanıcı hiç rakip seçmediyse ve bu bayrak false ise WORKER otomatik
+       keşfe düşüyor = grounding'li LLM çağrısı. Eskiden bu satır `limit === 0`a
+       bakıyordu ve FREE'yi tesadüfen koruyordu; limit 1 olunca o koruma düşerdi.
+       Kapı artık doğru soruyu soruyor: "bu planda keşif satın alındı mı".
+       ⚠️ Panel sihirbazı zaten her zaman `competitorsReviewed: true` gönderiyor;
+          bu satır API'yi doğrudan çağıran (ya da alanı unutan) istemciler için. */
+    if (!etkinLimitler.competitorDiscovery) input.competitorsReviewed = true;
 
     // Bilgilendirme (#2): site zaten bu workspace'te mi? Aynı workspace+url onboarding
     // YENİ KOPYA yaratmaz (processor upsert eder); kullanıcıyı şaşırtmamak için bildir.
@@ -313,6 +415,9 @@ export async function createTenant(req, res) {
       jobId: job.id,
       workspaceId: req.user?.workspaceId,
       usageReservationId: req.usageReservation?.id || null,
+      /* Kesilen rakip bir arıza değil ama destek biletinde ("3 rakip girdim, 1'i
+         var") ilk bakılacak yer burası olsun. */
+      rakipKesildi: rakipSonuc.competitorLimit.dropped || undefined,
     });
 
     res.status(202).json({
@@ -325,6 +430,8 @@ export async function createTenant(req, res) {
       trackerId: job.data?.trackerId || null,
       usageReservationId: req.usageReservation?.id || null,
       url: input.url,
+      // Panel sözleşmesi: `dropped > 0` ise `detail` cümlesini bas (bkz. rakipTavaniUygula).
+      competitorLimit: rakipSonuc.competitorLimit,
     });
   } catch (err) {
     await releaseRequestReservation(req, `enqueue-failed:onboarding:${err.message}`);
@@ -553,25 +660,39 @@ export async function triggerComparison(req, res) {
       throw new AppError('Tenant bulunamadı.', 404);
     }
 
-    let competitors = Array.isArray(req.body?.competitors)
+    const gonderilen = Array.isArray(req.body?.competitors)
       ? req.body.competitors.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim())
       : [];
 
     // Rakip tavanı ETKİN limitten (kademe + paket övergüsü); tenant'ın workspace'i
     // üzerinden, çünkü karşılaştırmayı tetikleyen ADMIN de olabilir.
     const tenantAccess = await getTenantPlanAccess(tenant);
-    const competitorLimit = req.user?.role === 'ADMIN'
-      ? 10
+    const admin = req.user?.role === 'ADMIN';
+    const limit = admin
+      ? getPlanLimits('AGENCY').competitorsPerSite
       : tenantAccess.limits.competitorsPerSite;
-    competitors = competitors.slice(0, competitorLimit);
+    const istekSonucu = rakipTavaniUygula(gonderilen, limit, {
+      plan: admin ? 'ADMIN' : tenantAccess.plan,
+      packageId: tenantAccess.packageId || null,
+    });
 
+    let competitors = istekSonucu.competitors;
+    let competitorLimit = istekSonucu.competitorLimit;
     if (competitors.length) {
       // Verilen rakipleri tenant'a kalıcı yaz.
       await prisma.tenant.update({ where: { id: tenant.id }, data: { competitors } });
     } else {
-      competitors = tenant.competitors;
+      /* İstek rakip taşımıyorsa kayıtlı liste kullanılıyor. O liste plan
+         düşürülmeden ÖNCE yazılmış olabilir (PRO'da 8 rakip, sonra FREE'ye
+         iniş), yani tavan burada da uygulanmak zorunda; sonucu da aynı alandan
+         bildiriyoruz ki panel "kayıtlı 8 rakibimden 1'i tarandı"yı yazabilsin. */
+      const kayitliSonuc = rakipTavaniUygula(tenant.competitors, limit, {
+        plan: admin ? 'ADMIN' : tenantAccess.plan,
+        packageId: tenantAccess.packageId || null,
+      });
+      competitors = kayitliSonuc.competitors;
+      competitorLimit = kayitliSonuc.competitorLimit;
     }
-    competitors = competitors.slice(0, competitorLimit);
 
     const job = await enqueueComparison({
       tenantId: tenant.id,
@@ -585,6 +706,12 @@ export async function triggerComparison(req, res) {
       jobId: job.id,
       usageReservationId: req.usageReservation?.id || null,
       competitors,
+      competitorLimit,
+      /* ⚠️ İKİNCİ TAVAN, PLANDAN BAĞIMSIZ: karşılaştırma motoru yalnız ilk 3
+         rakibi skorluyor. 25 rakip hakkı olan müşteriye "hepsi karşılaştırıldı"
+         dedirtmemek için sayıyı yanıta koyuyoruz (bu depoda satılan ama
+         karşılığı olmayan özellik sınıfı iki kez çıktı). */
+      scoredInComparison: Math.min(competitors.length, KARSILASTIRMA_MOTOR_TAVANI),
     });
   } catch (err) {
     await releaseRequestReservation(req, `enqueue-failed:comparison:${err.message}`);

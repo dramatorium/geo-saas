@@ -70,6 +70,21 @@
         -webkit-font-smoothing: antialiased;
       }
 
+      /* ⚠️⚠️ TOAST ÜST ÇUBUĞUN ALTINDA KALIYORDU (08-14, tarayıcıda ölçüldü).
+         `#toast` Tailwind'in `z-50` sınıfını taşıyor (z-index:50) ama panelin
+         yapışkan üst çubuğu `.okp .topbar` 60'ta; `elementFromPoint` toast'ın
+         sol-üst köşesinde `topbar-inner` döndürdü, yani çubuk toast'ın ÜSTÜNE
+         boyanıyordu. Tek satırlık mesajlarda görünmüyordu; üç satırlık bir mesaj
+         (ör. sunucunun 429 bekleme cümlesi, 106px yükseklik) ilk satırını
+         tamamen kaybediyordu ve kullanıcı yarım cümle okuyordu.
+         ⚠️ Konum DEĞİŞTİRİLMEDİ (hâlâ `top-4`): toast'ı çubuğun altına indirmek
+            üst çubuğu olmayan ekranlarda (giriş, sihirbaz) boşlukta asılı
+            bırakıyordu. Düzeltme yalnız yığın sırası.
+         ⚠️ Sayı 200: `.okp .topbar` 60, `.okp .undo-toast` 120; ikisinin de
+            üstünde kalmalı. Kimlik seçicisi (1-0-0) Tailwind sınıfını (0-1-0)
+            zaten eziyor, `!important` gerekmedi. */
+      #toast { z-index: 200; }
+
       /* ── Yüzeyler ── */
       .glass { background: var(--card); border: 1px solid var(--hair); box-shadow: var(--shadow); }
       .card { background: var(--card); border: 1px solid var(--hair); border-radius: 18px; box-shadow: var(--shadow); padding: 22px; }
@@ -1637,6 +1652,11 @@
       .okami-onb .btn:disabled{ opacity:.5; cursor:not-allowed; }
       .okami-onb .wnav{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:24px; }
       .okami-onb .wnav .sp{ font-size:12.5px; color:var(--faint); }
+      /* 08-14: burada kısa süre `.wexit` (sihirbazdan çıkış satırı) kuralları
+         durdu ve kullanıcı kararıyla kaldırıldı ("o kısmı kaldır komple").
+         Sınıf artık hiçbir yerde üretilmiyor; ölü kural bırakmamak için CSS de
+         silindi. Adımlarda çıkış düğmesi yok; panele ulaşma yolu doğrudan panel
+         adresi (geri yükleme yalnız /register yolunda, bkz. app.js route). */
       .okami-onb .scan{ text-align:center; padding:14px 0; }
       .okami-onb .ring{ width:96px; height:96px; margin:6px auto 18px; position:relative; }
       .okami-onb .ring svg{ width:96px; height:96px; transform:rotate(-90deg); }
@@ -2679,6 +2699,11 @@
     .okp .seg button, .okp .billtoggle button{ min-height:var(--tap); }
     .okp .subnav-item{ min-height:var(--tap); }
     .okp .iconbtn, .okp .hamb, .okp .backbtn{ width:var(--tap); height:var(--tap); }
+    /* ⚠️ SİTE SEÇİCİ ATLANMIŞTI (08-14 tarayıcı turu, 390px'te ölçüldü): üst
+       çubukta 60×36 kalıyordu, yanındaki `.iconbtn` kardeşleri 44×44. Hem WCAG
+       2.5.5 hedefinin altında hem de hizası bozuk duruyordu. `.tenant` bir
+       düğme gibi davranıyor (role="button", Enter ile açılıyor). */
+    .okp .tenant{ min-height:var(--tap); }
     .okp .copybtn{ min-height:var(--tap); display:inline-flex; align-items:center; padding:4px 12px; }
     /* Footer bağlantıları: satır aralığı yerine gerçek yükseklik. */
     .okp .foot-col a{ display:flex; align-items:center; min-height:var(--tap); margin-bottom:2px; }

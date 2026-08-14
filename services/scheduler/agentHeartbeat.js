@@ -27,11 +27,12 @@ import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import { sendPilotWeeklyEmail } from '../growth/pilotEmail.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
 import { runDailyScanHeartbeat } from './dailyScanHeartbeat.js';
+import { NOBET_ADIMLARI } from './nobetKapisi.js';
 import { syncTenantGscIndex } from '../gsc/sync.js';
 import { runTenantBoostVerification } from '../boost/boostVerifier.js';
 import { autoGenerateContentDrafts } from '../content/contentDrafts.js';
 import { autoPublishApprovedDrafts } from '../content/wordpressPublisher.js';
-import { trackTenantSerpRank } from '../seo/serpRank.js';
+import { otonomSerpRankTakibi } from '../seo/serpRank.js';
 import { runRetention } from '../maintenance/retention.js';
 import { cleanupJunkAccounts } from '../auth/junkCleanup.js';
 import { sweepStaleReservations } from '../billing/usageService.js';
@@ -56,6 +57,73 @@ const DAILY_LOCK_TTL_MS = 5 * 60 * 1000;
 // Kurulan günlük cron görevi (startScheduler doldurur).
 let dailyScanTask = null;
 
+/**
+ * Nöbetin bu turda ATLADIĞI otomatik üretimleri toplar.
+ *
+ * ⚠️⚠️ NEDEN VAR: plan/kota kapıları doğru çalıştığında nöbet HİÇBİR ŞEY
+ *    söylemiyordu; FREE plana düşmüş (ya da workspace'e bağlanmış pilot) bir
+ *    tenant'ın otomatik üretimi SESSİZCE duruyordu. Bu depoda tekrarlayan hata
+ *    sınıfı bu. Kuyruğa giden işler için ayrım `JobQueueTracker`da
+ *    (`services/queue/jobSkip.js`), nöbetin İSTEK İÇİNDE koşan adımları için de
+ *    burada: tur sonunda tek bir WARN satırı + `runWeeklyHeartbeat`in dönüşü.
+ */
+function atlamaToplayici() {
+  const kayitlar = [];
+  return {
+    ekle(tenantId, adim, kod, sebep, { sessizDurus = false } = {}) {
+      kayitlar.push({ tenantId, adim, kod: kod || null, sebep: sebep || null, sessizDurus });
+    },
+    get kayitlar() { return kayitlar; },
+    ozet() {
+      const adimBasina = {};
+      for (const k of kayitlar) adimBasina[k.adim] = (adimBasina[k.adim] || 0) + 1;
+      return {
+        toplam: kayitlar.length,
+        adimBasina,
+        // Otomatik üretimi plan yüzünden tamamen duran tenant'lar (tekrarsız).
+        durduranTenantlar: [...new Set(kayitlar.filter((k) => k.sessizDurus).map((k) => k.tenantId))],
+      };
+    },
+  };
+}
+
+/**
+ * Sağlayıcı parası harcayan bir nöbet adımını çalıştırır ve ATLAMASINI toplar.
+ *
+ * ⚠️⚠️ KAPI ARTIK BURADA DEĞİL (08-14, bir sonraki tur). Önceki tur plan kapısını
+ *    bu sarmalayıcının içinde tutuyordu; deponun kuralı kapının ÜRETENİN İÇİNDE
+ *    olması, ki yeni bir çağıran atlayamasın. Kapı taşındı:
+ *      `generateWeeklyReport`      → kendi içinde (tek çağıranı nöbet)
+ *      `otonomSerpRankTakibi`      → otonom giriş noktası (`trackTenantSerpRank`
+ *                                    ADMIN ucu için kapısız kalıyor)
+ *    Bu fonksiyonun kalan işi: (1) üretenin döndürdüğü atlama raporunu nöbet
+ *    özetine yazmak, (2) adım patlarsa turu düşürmemek. İkisi de nöbetin kendi
+ *    sorumluluğu, üretenin değil.
+ *
+ * @param {{id:string, workspaceId?:string|null}} tenant
+ * @param {{adim:string, calistir:Function, atlamalar?:object}} opts
+ * @returns {Promise<{calisti:boolean, atlama:object|null}>}
+ */
+export async function nobetAdimiCalistir(tenant, { adim, calistir, atlamalar = null } = {}) {
+  let sonuc = null;
+  try {
+    sonuc = await calistir(tenant);
+  } catch (err) {
+    /* Üretenler zaten kendi içinde yutuyor; bu ikinci emniyet. Tur içinde 25
+       tenant dolaşılıyor, tek tenant'ın sağlayıcı hatası kalan 24'ü iptal edemez. */
+    logger.error('[agent] nöbet adımı hata', { tenantId: tenant.id, adim, error: err.message });
+    return { calisti: true, atlama: null };
+  }
+  if (sonuc?.atlandi) {
+    if (atlamalar) atlamalar.ekle(tenant.id, adim, sonuc.kod, sonuc.sebep, sonuc);
+    logger.info('[agent] ücretli nöbet adımı atlandı (plan)', {
+      tenantId: tenant.id, adim, sebep: sonuc.sebep,
+    });
+    return { calisti: false, atlama: sonuc };
+  }
+  return { calisti: true, atlama: null };
+}
+
 async function refreshChangedSiteSignals({ tenantId, content }) {
   const [sameAsLinks, faqs] = await Promise.all([
     refreshTenantSameAs(tenantId),
@@ -76,9 +144,12 @@ export async function runWeeklyHeartbeat() {
     where: { isActive: true },
     include: { competitorRecords: true },
   });
+  const atlamalar = atlamaToplayici();
   if (!tenants.length) {
     logger.info('[agent] aktif tenant yok, heartbeat atlandı');
-    return;
+    /* ⚠️ Dönüş şekli her dalda AYNI olmalı: `undefined` dönen bir dal, özeti
+       okuyan çağıranı (test/ops) sessizce patlatır. */
+    return { tenants: 0, atlanan: atlamalar.ozet() };
   }
 
   const queueEvents = new QueueEvents(QUEUE_NAMES.CITATION, { connection });
@@ -130,6 +201,11 @@ export async function runWeeklyHeartbeat() {
         refreshSignals: refreshChangedSiteSignals,
         enqueueBoost: enqueueAssetGeneration,
       });
+      if (contentChange?.status === 'plan-blocked') {
+        // Sitesi değişti ama planı Boost'u kapsamıyor: tenant satırına zaten
+        // yazılıyor (`siteContentBlock*`), nöbet özetinde de görünsün.
+        atlamalar.ekle(tenant.id, 'BOOST_URETIMI', null, contentChange.skipped, { sessizDurus: true });
+      }
       await refreshTenantSemantics(tenant.id);
       // Önce önceki Boost'un etkisini taze taramayla ölç. Böylece stop-loss ve
       // başarılı strateji genişletmesi aynı heartbeat'te trend kararına girer.
@@ -148,18 +224,47 @@ export async function runWeeklyHeartbeat() {
       //    yeni bir çağıran (başka bir cron, elle tetikleme) onu atlayamasın.
       //    Buraya tenant döngüsü içinde ikinci bir kapı EKLEME: rezervasyonun tek
       //    sahibi olmalı, yoksa çift rezervasyon/çift bırakma çıkar.
-      await autoGenerateContentDrafts(tenant.id);
+      const taslakSonucu = await autoGenerateContentDrafts(tenant.id);
+      if (taslakSonucu?.skipped) {
+        /* Taslak kapısı üretenin içinde (yukarıdaki not) ama SONUCU buraya kadar
+           gelmiyordu: FREE'ye düşen hesabın autopilot'u sessizce duruyordu. */
+        atlamalar.ekle(tenant.id, 'ICERIK_TASLAGI', null, taslakSonucu.skipped, {
+          sessizDurus: /plan|kota/i.test(String(taslakSonucu.skipped)),
+        });
+      }
       // Autopilot yayın: panelde onaylanmış taslakları tenant'ın WP'sine DRAFT
       // olarak bas (WP bağlantısı varsa). İnsan son onayı WP draft'ında verir;
       // bağlantı yoksa sessizce atlanır. Asla fırlatmaz.
       await autoPublishApprovedDrafts(tenant.id);
-      // SERP rank takibi (#Faz 3) — VARSAYILAN KAPALI (SerpApi ücretli + AI
+      // SERP rank takibi (#Faz 3): VARSAYILAN KAPALI (SerpApi ücretli + AI
       // Overviews kotasını paylaşır). Yalnız SERP_RANK_WEEKLY='true' iken ölçer;
-      // trackTenantSerpRank zaten env-gated + asla fırlatmaz.
+      // `otonomSerpRankTakibi` bayrağa da plana da kendisi bakar, asla fırlatmaz.
+      /* ⚠️⚠️ ENV BAYRAĞI PLAN KAPISI DEĞİL (08-14 dördüncü tur ölçümü): bayrak
+         açıkken bu satır FREE tenant için de izlenen sorgu başına 1 ÜCRETLİ
+         SerpApi araması yapıyordu (ölçüldü: 2 sorgu = 2 GET, tavan 8; SerpApi
+         free katmanı ayda 100 ve AI Overviews ile aynı kotayı paylaşıyor).
+         ⚠️ PLAN KAPISI ARTIK `otonomSerpRankTakibi`NİN İÇİNDE; buradaki `if`
+            yalnız gereksiz DB okumasını önlüyor, kapı DEĞİL (fonksiyon bayrağa
+            kendisi de bakıyor). */
       if (env.SERP_RANK_WEEKLY === 'true') {
-        await trackTenantSerpRank(tenant.id);
+        await nobetAdimiCalistir(tenant, {
+          adim: NOBET_ADIMLARI.SERP_RANK,
+          calistir: (t) => otonomSerpRankTakibi(t.id),
+          atlamalar,
+        });
       }
-      await generateWeeklyReport(tenant.id);
+      /* ⚠️⚠️ HAFTALIK RAPOR = 1 LLM ÇAĞRISI, KAPISIZDI (aynı ölçüm):
+         `reportGenerator.js` her aktif tenant için, HER HAFTA, FREE dahil
+         `generate()` çağırıyordu. Kapı ARTIK `generateWeeklyReport`in İÇİNDE
+         (yeni bir çağıran atlayamasın); reddedilince rapor ÜRETİLMİYOR (şablon
+         özet de yazılmıyor: FREE'de o hafta yeni ölçüm olmadığı için "bu hafta 0
+         tarama yapıldı" satırı ürün değil gürültü) ve fonksiyon atlama raporu
+         döndürüyor, nöbet özeti onu topluyor. */
+      await nobetAdimiCalistir(tenant, {
+        adim: NOBET_ADIMLARI.HAFTALIK_RAPOR,
+        calistir: (t) => generateWeeklyReport(t.id),
+        atlamalar,
+      });
       // Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
       // Asla fırlatmaz (mailer fallback + iç try/catch).
       await sendPilotWeeklyEmail(tenant.id);
@@ -210,6 +315,25 @@ export async function runWeeklyHeartbeat() {
   } finally {
     await queueEvents.close().catch(() => {});
   }
+
+  /* ⚠️ ÖZET `finally`DEN SONRA VE HATA DALINDA DA BASILIYOR: yukarıdaki catch
+     nöbeti yutuyor (bilerek), yani atlamalar hata olsa da raporlanmalı. WARN
+     seviyesi bilinçli: plan kararı hata değil ama "otomatik üretimin sessizce
+     durduğu tenant" operatörün GÖRMESİ gereken bir şey (bu depoda tekrarlayan
+     hata sınıfı). Sessiz kalmak istenirse seviye düşürülür, satır SİLİNMEZ. */
+  const ozet = atlamalar.ozet();
+  if (ozet.durduranTenantlar.length) {
+    /* ⚠️ WARN YALNIZ "PLAN YÜZÜNDEN DURDU" SINIFI İÇİN. "Aktif taslaklar onay
+       bekliyor" gibi sağlıklı atlamalar da toplanıyor ama onlar WARN değil:
+       her hafta kırmızı satır basan bir log kimsenin okumadığı bir log olur. */
+    logger.warn('[agent] otomatik üretim plan yüzünden durdu (pilot hesabınız bu listedeyse varsayım kırık)', {
+      ...ozet,
+      ornekler: atlamalar.kayitlar.filter((k) => k.sessizDurus).slice(0, 10),
+    });
+  } else if (ozet.toplam) {
+    logger.info('[agent] atlanan otomatik üretim (beklenen hâller)', ozet);
+  }
+  return { tenants: tenants.length, atlanan: ozet };
 }
 
 /**

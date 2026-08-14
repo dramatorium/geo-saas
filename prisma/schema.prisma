@@ -64,6 +64,12 @@ enum JobStatus {
   COMPLETED
   FAILED
   PAUSED
+  /// İş BAŞARIYLA bitti ama plan/kota (ya da tekilleştirme) kararıyla HİÇ ÜRETİM
+  /// yapmadı. COMPLETED ile aynı kovaya konamaz: izlemede "bu hafta senin için
+  /// şunu ürettim" satırı, hiçbir şey üretilmemiş haftada da yeşil görünüyordu.
+  /// ⚠️ HATA DEĞİL: admin'in "Hatalı job" listesi `status IN (FAILED, PAUSED)`
+  ///    ile süzüyor, SKIPPED oraya DÜŞMEZ (test/is-atlama-kaydi.test.js).
+  SKIPPED
 }
 
 enum Role {
@@ -339,6 +345,19 @@ model JobQueueTracker {
   status    JobStatus @default(PENDING)
   context   String?
   errorLog  String?
+  /// ATLAMA GEREKÇESİ (status = SKIPPED). İki ayrı skaler, tek serbest metin
+  /// değil: `skipCode` panelin çevirdiği makine kodu (PLAN/KOTA/TEKRAR),
+  /// `skipReason` kapının insan-okur cümlesi.
+  /// ⚠️ NEDEN AYRI KOLON: bu ayrım önce `errorLog`a `ATLANDI::KOD::sebep`
+  ///    damgası yazılarak kuruldu (şema o turda kapalıydı). Damga çalışıyordu
+  ///    ama `errorLog` HATA KANALI: `getOnboardingStatus` o kolonu HAM
+  ///    döndürüyor ve panel kırmızı kutuda basıyor, yani plan kararı arıza gibi
+  ///    görünme riski taşıyordu. Kolon = tek doğruluk kaynağı.
+  /// ⚠️ Json DEĞİL, iki nullable skaler: `Json?` kolona düz `null` yazmak gerçek
+  ///    Prisma'da PrismaClientValidationError (500) veriyor (bu depoda ölçüldü),
+  ///    temizleme sıcak yolda ve skalerde o tuzak yok.
+  skipCode   String?
+  skipReason String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
@@ -757,12 +776,29 @@ model UsageReservation {
   consumedAt    DateTime?
   releasedAt    DateTime?
   releaseReason String?
+  /// MUHASEBE BORCU DAMGASI: "ürün çıktı ama tüketim yazılamadı".
+  /// ⚠️ NEDEN VAR (ölçüldü, test/kota-tuketim-kaybi.test.js): tüketim üretimden
+  ///    SONRA ve `serializable()` içinde koşuyor; yalnız P2034 için 3 kez
+  ///    deniyor, üçüncüde fırlatıyor ve çağıranlar (boostKotasiniTuket,
+  ///    middleware/usageSettle.js) hatayı bilerek yutuyor (fırlatmak `attempts:5`
+  ///    ile aynı LLM'i yeniden yakardı). Damgasız hâlde rezervasyon RESERVED
+  ///    kalıyor, 6 saatlik süpürme RELEASED yazıyor ve üretim BEDAVA oluyordu;
+  ///    üst sınır yoktu (5 ardışık olay = 5 bedava üretim).
+  /// ⚠️ İLK HATADA yazılır, sonraki denemelerde EZİLMEZ: vazgeçme valfinin
+  ///    (72 saat) saati bu damgadan işliyor, her denemede tazelenirse valf hiç
+  ///    dolmaz.
+  consumeFailedAt    DateTime?
+  consumeFailReason  String?
 
   @@index([workspaceId, createdAt])
   @@index([workspaceId, operation, periodKey, status])
   @@index([status, createdAt])
   @@index([tenantId])
   @@index([queueJobId])
+  /// Bekleyen borç taraması (`settlePendingConsumptions`) HER `reserveUsage`
+  /// çağrısında koşuyor (tembel iyileşme), yani sıcak yol. Kısmi index Prisma'da
+  /// yazılamadığı için bileşik index.
+  @@index([status, consumeFailedAt])
 }
 
 /// Başarıyla tüketilmiş plan kullanımı. Aylık/toplam kota denetiminin audit kaydı.

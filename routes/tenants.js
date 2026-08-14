@@ -46,7 +46,14 @@ const router = Router();
    ⚠️ Limitleyiciler ve plan/kullanım korumaları AYNEN duruyor — gevşetilen tek
       şey e-posta doğrulama koşulu. */
 router.post('/validate-url', authenticateOnboarding, writeLimiter, asyncHandler(validateTenantUrl));
-router.post('/discover-competitors', authenticateOnboarding, writeLimiter, requirePlanFeature('competitorsPerSite'), asyncHandler(discoverTenantCompetitors));
+/* ⚠️⚠️ KAPI `competitorsPerSite` DEĞİL `competitorDiscovery` (08-14 rakip turu).
+   FREE artık 1 rakip takip edebiliyor (`competitorsPerSite: 1`), ama bu uç
+   RAKİBİ BİZİM BULMAMIZ demek: istek başına Google Search grounding'li 1 Gemini
+   çağrısı, Gemini 429 verirse OpenAI'ın arama fiyatlı modeliyle 1 çağrı daha.
+   Uçta kota yok, yalnız 30/dk hız sınırı var. Sayıya bakan kapı bıraksaydık FREE
+   hesap bunu sınırsız çağırabilirdi (contentDrafts/boostRuns'ta üç turdur
+   kapatılan kaçağın aynısı). Elle rakip eklemek AÇIK, keşif ücretli. */
+router.post('/discover-competitors', authenticateOnboarding, writeLimiter, requirePlanFeature('competitorDiscovery'), asyncHandler(discoverTenantCompetitors));
 router.get('/onboarding/:trackerId', authenticateOnboarding, asyncHandler(getOnboardingStatus));
 
 // Pahalı işlemler abonelik kullanım limitleriyle korunur. Erişim workspace-scoped.
@@ -96,6 +103,11 @@ router.post(
   '/:id/compare',
   writeLimiter,
   requireTenantAccess((req) => req.params.id),
+  /* Karşılaştırma SAYIYA bakıyor (FREE 1 → geçer). Ölçüm: bu iş LLM çağırmıyor,
+     `services/analytics/competitorEngine.js` sayfayı çekip deterministik GEO
+     skoru hesaplıyor (istek başına 1 + rakip sayısı kadar HTTP çekimi) ve
+     zaten `usageGuard(COMPARISON)` ile manuel tarama kovasından düşüyor
+     (FREE: ömür boyu 1). Yani FREE'ye açmak yeni bir maliyet kalemi açmıyor. */
   requirePlanFeature('competitorsPerSite'),
   usageGuard(USAGE_OPERATIONS.COMPARISON, {
     tenantId: (req) => req.params.id,

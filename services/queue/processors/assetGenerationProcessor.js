@@ -13,6 +13,7 @@ import { recordGeneratedBoost } from '../../boost/runService.js';
 import { saveTenantContentState } from '../../boost/contentMonitor.js';
 import { withTenantBoostLock } from '../../boost/tenantBoostLock.js';
 import { boostKotasiniBirak, boostKotasiniTuket, boostUretimKapisi } from '../../boost/boostQuota.js';
+import { atlamaKodu } from '../jobSkip.js';
 import logger from '../../logger.js';
 
 export function filterAvoidedStrategyKeywords(values, context = {}) {
@@ -74,7 +75,17 @@ async function generateTenantAssets(job, { llmsTxtFn = generateLlmsTxtWithMetada
   const kapi = await boostUretimKapisi(tenantId, { source, reason: `boost:${source}:${tenantId}` });
   if (!kapi.izinli) {
     logger.info('[asset-gen] Boost üretimi atlandı (plan/kota)', { tenantId, source, sebep: kapi.sebep });
-    return { tenantId, boostRunId: null, assets: [], semantic: false, skipped: kapi.sebep };
+    /* ⚠️ `skipKod` worker'ın izleyiciye "atlandı" yazması için (COMPLETED tek
+       başına yalan söylüyordu). `skipped` DİZE kalıyor: mevcut testler sebebi
+       üzerinde regex kuruyor ve panel de sebebi gösteriyor. */
+    return {
+      tenantId,
+      boostRunId: null,
+      assets: [],
+      semantic: false,
+      skipped: kapi.sebep,
+      skipKod: atlamaKodu(kapi.sebep),
+    };
   }
 
   try {

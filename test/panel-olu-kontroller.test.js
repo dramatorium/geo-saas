@@ -63,7 +63,16 @@ function govde(imza, uzunluk = 4000) {
 function fonksiyonKaynagi(imza) {
   const at = KOD.indexOf(imza);
   assert.notEqual(at, -1, `fonksiyon bulunamadı: ${imza}`);
-  let i = KOD.indexOf('{', at) + 1;
+  /* ⚠️ ÖNCE PARAMETRE LİSTESİ GEÇİLİYOR (08-14 ölçümü): naif "imzadan sonraki
+     ilk süslü parantez" kestirmesi VARSAYILAN DEĞERLİ parametreyi gövde sanıyor
+     (`renderSignupOnboarding(prefill = {})`) ve fonksiyon gövdesi boş dönüyor. */
+  let i = KOD.indexOf('(', at);
+  let pd = 0;
+  for (; i < KOD.length; i += 1) {
+    if (KOD[i] === '(') pd += 1;
+    else if (KOD[i] === ')') { pd -= 1; if (pd === 0) { i += 1; break; } }
+  }
+  i = KOD.indexOf('{', i) + 1;
   let derinlik = 1;
   while (i < KOD.length && derinlik > 0) {
     if (KOD[i] === '{') derinlik += 1;
@@ -73,16 +82,28 @@ function fonksiyonKaynagi(imza) {
   return KOD.slice(at, i);
 }
 
+/** Kaynaktaki bir üst-düzey `const` bildirimi (bildirimden sonraki bilinen
+ *  sınıra kadar). Çalıştırılabilir yardımcıya bağımlılık taşımak için. */
+function bildirimKaynagi(bas, son) {
+  const a = KOD.indexOf(bas);
+  const b = KOD.indexOf(son, a + 1);
+  assert.ok(a !== -1 && b > a, `bildirim bulunamadı: ${bas}`);
+  return KOD.slice(a, b);
+}
+
 /**
  * Saf (yan etkisiz) bir yardımcıyı kaynaktan çıkarıp GERÇEKTEN çalıştırır.
  *
  * ⚠️ NEDEN: denetçinin haklı eleştirisi, testlerin `app.js`in birebir METNİNE
  *    bakması. Metin eşleşmesi zararsız bir biçimlendirmede kırmızı verir, kopan
  *    bağı da yakalamaz. Davranışa bakan iddia tercih ediliyor.
+ * @param onEk fonksiyonun ihtiyaç duyduğu üst-düzey bildirimlerin kaynağı
+ *        (ör. telefon normalizasyonunun alan kodu listesi). Yine GERÇEK kaynak;
+ *        testte ikinci bir kopya tutmuyoruz.
  */
-function calistirilabilirFonksiyon(imza) {
+function calistirilabilirFonksiyon(imza, onEk = '') {
   // eslint-disable-next-line no-new-func
-  return new Function(`return (${fonksiyonKaynagi(imza)});`)();
+  return new Function(`${onEk}\nreturn (${fonksiyonKaynagi(imza)});`)();
 }
 
 /** İki `data-screen` işareti arasındaki markup dilimi. */
@@ -401,6 +422,9 @@ function sablonGovdesi(imza) {
 const HATA_DALINDA_BAGLANANLAR = new Set([
   'billPayments',                              // bindBilling (tenant'a bağlı değil)
   'admStats', 'admWs', 'admDlq', 'admAudit',   // bindAdmin (tenant'a bağlı değil)
+  // bindPanelIslemleri → /api/dashboard/operations workspace bazlı, portföye
+  // bağlı değil; portföy patlasa bile hata dalında koşuyor ve kendi cümlesini basıyor.
+  'ovOpsList',
 ]);
 
 test('hata dalında hiçbir kap kalıcı "Yükleniyor" metninde donmuyor', () => {
@@ -555,10 +579,18 @@ test('telefon alanının deseni sunucunun kabul ettiğinden geniş değil', () =
   }
 });
 
+/** Telefon normalizasyonu, alan kodu listesiyle birlikte gerçek kaynaktan. */
+function telefonNormalizeGetir() {
+  const onEk = bildirimKaynagi('const TR_ALAN_KODLARI', 'function trAboneNumarasiMi(')
+    + fonksiyonKaynagi('function trAboneNumarasiMi(');
+  return calistirilabilirFonksiyon('function telefonNormalize(', onEk);
+}
+
 test('telefon normalizasyonu Türkiye yazımını sunucunun istediği biçime çeviriyor', () => {
-  const normalize = calistirilabilirFonksiyon('function telefonNormalize(');
+  const normalize = telefonNormalizeGetir();
   const sunucu = sunucuTelefonDeseni();
-  const cevrilenler = ['05551112233', '0555 111 22 33', '(0555) 111-22-33', '905551112233', '00905551112233', '+90 555 111 22 33'];
+  const cevrilenler = ['05551112233', '0555 111 22 33', '(0555) 111-22-33', '905551112233', '00905551112233', '+90 555 111 22 33',
+    '0212 555 12 34', '0850 123 45 67'];
   for (const ham of cevrilenler) {
     const sonuc = normalize(ham);
     assert.ok(sunucu.test(sonuc), `"${ham}" → "${sonuc}" sunucu desenine uymuyor; 400 çıkmazı geri gelir`);
@@ -566,6 +598,31 @@ test('telefon normalizasyonu Türkiye yazımını sunucunun istediği biçime ç
   // Bilinmeyen biçime uydurma ülke kodu EKLENMEZ (yanlış numara üretmek).
   assert.equal(normalize('12'), '12');
   assert.equal(normalize(''), '');
+});
+
+/* ⚠️⚠️ 08-14 DENETİM ÖLÇÜMÜ: fonksiyonun yorumu "bilinmeyen biçime dokunmaz"
+   diyordu ama ÜÇ yaygın yabancı ulusal yazım +90 alıp sunucudan GEÇİYORDU
+   (UK 07911…, DE 0170…, US 2025550123). Sonuç, var olabilecek bir Türk
+   numarası: fatura ve 3-D Secure SMS'i yanlış kişiye gidebilirdi. */
+test('yabancı ulusal yazımlara uydurma +90 EKLENMİYOR', () => {
+  const normalize = telefonNormalizeGetir();
+  const sunucu = sunucuTelefonDeseni();
+  const yabanci = {
+    '07911 123456': 'UK mobil',
+    '0170 1234567': 'DE mobil',
+    2025550123: 'US 10 hane',
+    '8 916 123 45 67': 'RU',
+    '06 12 34 56 78': 'FR',
+    3331234567: 'IT mobil',
+  };
+  for (const [ham, nereden] of Object.entries(yabanci)) {
+    const sonuc = normalize(ham);
+    assert.ok(
+      !sunucu.test(sonuc),
+      `${nereden} yazımı ("${ham}") → "${sonuc}" sunucudan geçiyor: uydurma ülke kodu YANLIŞ numara üretir.`,
+    );
+    assert.ok(!String(sonuc).startsWith('+90'), `${nereden} numarasına +90 eklenmiş: "${sonuc}"`);
+  }
 });
 
 test('ad alanı tek kelimeyi reddediyor (sunucu ad+soyad istiyor)', () => {
@@ -620,6 +677,120 @@ test('ödeme sayfasında genel "Panele dön" düğmesi yok ama her dalın çık�
   assert.match(ODEME_KOD, /Fatura bilgilerini gir/, '"Ödeme bilgileri bulunamadı" dalı çıkışsız kalmış.');
 });
 
+/* ═══════ Vazgeçme bağlantısı: geldiği yere dönüyor ═══════
+   ⚠️⚠️ 08-14 KULLANICI DÜZELTMESİ: üst çubuktaki bağlantı "Vazgeç ve panele dön"
+      diyip koşulsuz `/dashboard`a gidiyordu ("bu kısım panele dön olmamalı hesap
+      kısmına geri atmalı"). Ödemeden vazgeçen kullanıcı panelin genel bakışına
+      düşünce akış bitmiş gibi görünüyordu. İddia METİN DEĞİL DAVRANIŞ:
+      `donusHedefi` ve `vazgecBaglantisiniKur` gerçek kaynaktan koşuyor. */
+function odemeFonksiyonu(imza, ekBaglam = {}) {
+  const at = ODEME_KOD.indexOf(imza);
+  assert.notEqual(at, -1, `odeme.js fonksiyonu bulunamadı: ${imza}`);
+  let i = ODEME_KOD.indexOf('{', ODEME_KOD.indexOf(')', at));
+  i += 1;
+  let derinlik = 1;
+  while (i < ODEME_KOD.length && derinlik > 0) {
+    if (ODEME_KOD[i] === '{') derinlik += 1;
+    else if (ODEME_KOD[i] === '}') derinlik -= 1;
+    i += 1;
+  }
+  const adlar = Object.keys(ekBaglam);
+  // eslint-disable-next-line no-new-func
+  return new Function(...adlar, `${ODEME_KOD.slice(at, i)}\nreturn ${imza.replace(/^function\s+/, '').replace(/\(.*$/, '')};`)(
+    ...adlar.map((k) => ekBaglam[k]),
+  );
+}
+
+test('ödemeden vazgeçen kullanıcı PANELE değil geldiği fatura ekranına dönüyor', () => {
+  const donusHedefi = odemeFonksiyonu('function donusHedefi(');
+
+  const sihirbaz = donusHedefi({ sihirbaz: true, packageId: 'plan-pro' });
+  assert.equal(sihirbaz.yol, '/dashboard',
+    'sihirbazdan gelen kullanıcı fatura adımına dönmüyor. /dashboard + paket anahtarı, route() içinde\n'
+    + 'sihirbazı DOĞRUDAN fatura/ödeme adımında yeniden kuruyor (saklananOdemePaketi).');
+  assert.equal(sihirbaz.packageId, 'plan-pro', 'paket taşınmıyor: kullanıcı sihirbaza değil boş panele düşer.');
+
+  for (const baglam of [{ sihirbaz: false, packageId: 'plan-pro' }, { sihirbaz: true }, null]) {
+    assert.equal(donusHedefi(baglam).yol, '/billing',
+      `panelden gelen (ya da bağlamı bilinmeyen) kullanıcı Faturalandırma'ya dönmüyor: ${JSON.stringify(baglam)}`);
+  }
+
+  for (const h of [sihirbaz, donusHedefi(null)]) {
+    assert.ok(!/panele/i.test(h.etiket),
+      `bağlantı hâlâ "panele dön" diyor: "${h.etiket}". Kullanıcı bu metni değiştirtti.`);
+    assert.ok(h.etiket.length >= 8, 'vazgeçme bağlantısının metni yok.');
+  }
+});
+
+test('vazgeçme bağlantısı hedefi ve izi TIKLAMA anında bırakıyor (sayfa açılışında değil)', () => {
+  const yazilanlar = new Map();
+  const depo = {
+    getItem: (k) => (yazilanlar.has(k) ? yazilanlar.get(k) : null),
+    setItem: (k, v) => { yazilanlar.set(k, String(v)); },
+    removeItem: (k) => { yazilanlar.delete(k); },
+  };
+  const baglanti = {
+    _oz: {}, _metin: '', _dinleyici: null,
+    setAttribute(k, v) { this._oz[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._oz, k) ? this._oz[k] : null; },
+    set textContent(v) { this._metin = String(v); },
+    get textContent() { return this._metin; },
+    addEventListener(tur, fn) { if (tur === 'click') this._dinleyici = fn; },
+  };
+  /* Dönüş işareti `localStorage`da yaşıyor (3DS yeni bağlam açabiliyor), paket
+     izi `sessionStorage`da. İkisi ayrı depo, testte de ayrı. */
+  const kalici = new Map();
+  const kaliciDepo = {
+    getItem: (k) => (kalici.has(k) ? kalici.get(k) : null),
+    setItem: (k, v) => { kalici.set(k, String(v)); },
+    removeItem: (k) => { kalici.delete(k); },
+  };
+  const izBirak = odemeFonksiyonu('function donusIzleriniBirak(', {
+    sessionStorage: depo, localStorage: kaliciDepo,
+    PAKET_ANAHTARI: 'okami:odeme-paketi', DONUS_ANAHTARI: 'okami:odeme-donus',
+  });
+  const kur = odemeFonksiyonu('function vazgecBaglantisiniKur(', {
+    document: { getElementById: (id) => (id === 'sfVazgec' ? baglanti : null) },
+    sessionStorage: depo,
+    PAKET_ANAHTARI: 'okami:odeme-paketi',
+    donusHedefi: odemeFonksiyonu('function donusHedefi('),
+    donusIzleriniBirak: izBirak,
+  });
+
+  // Checkout oturumu açılmış gibi: dönüş işareti duruyor (oturumAcildi bırakır).
+  kalici.set('okami:odeme-donus', JSON.stringify({ t: Date.now(), paket: 'plan-pro' }));
+
+  kur({ sihirbaz: true, packageId: 'plan-pro' });
+  assert.equal(baglanti.getAttribute('href'), '/dashboard', 'bağlantının adresi bağlama göre yazılmıyor.');
+  assert.ok(!/panele/i.test(baglanti.textContent), `bağlantı metni hâlâ panele yolluyor: "${baglanti.textContent}"`);
+  assert.equal(yazilanlar.size, 0,
+    'paket anahtarı SAYFA AÇILIŞINDA yazılmış. O anahtar yazıldığı andan itibaren yaşıyor: ödemesini\n'
+    + 'TAMAMLAYAN kullanıcı bile bir sonraki panel ziyaretinde ödeme adımına fırlatılırdı.');
+  assert.ok(kalici.has('okami:odeme-donus'), 'dönüş işareti sayfa açılışında silinmiş; silme YALNIZ vazgeçme anında olmalı.');
+
+  assert.equal(typeof baglanti._dinleyici, 'function', 'tıklama işleyicisi bağlanmamış: paket anahtarı hiç yazılmaz.');
+  baglanti._dinleyici();
+  assert.equal(yazilanlar.get('okami:odeme-paketi'), 'plan-pro', 'vazgeçince paket izi bırakılmıyor: kullanıcı boş panele düşer.');
+  /* ⚠️⚠️ TARAYICIDA ÖLÇÜLDÜ (08-14): işaret kalınca panel `odemeDonusunuIsle`ye
+     giriyor ve vazgeçen kullanıcıya "Ödemen henüz doğrulanmadı. Banka onayı
+     gecikmiş olabilir…" diyordu. Ortada ödeme yok; kullanıcı kart bilgisi bile
+     girmeden çıktı. */
+  assert.ok(!kalici.has('okami:odeme-donus'),
+    'vazgeçince ödeme DÖNÜŞ İŞARETİ silinmiyor: panel bu ziyareti ödeme dönüşü sanıp\n'
+    + '"Ödemen henüz doğrulanmadı, banka onayı gecikmiş olabilir" diyor. Ödeme hiç denenmedi.');
+
+  // Panelden gelen (sihirbazsız) kullanıcıda da işaret temizlenmeli, paket izi yazılmamalı.
+  kalici.set('okami:odeme-donus', '{"t":1}');
+  izBirak({ sihirbaz: false, packageId: '', yol: '/billing' });
+  assert.ok(!kalici.has('okami:odeme-donus'), 'panel bağlamında dönüş işareti kalıyor.');
+});
+
+test('400 dalı ile vazgeçme bağlantısı AYNI hedef mantığını paylaşıyor', () => {
+  assert.match(ODEME_KOD, /function duzeltmeYoluHazirla\([\s\S]{0,600}donusHedefi\(istek\)/,
+    '400 dalı kendi yol mantığını taşıyor: iki yer ayrışırsa biri düzeltilip diğeri unutulur (bu dosyada yaşandı).');
+  assert.match(ODEME_KOD, /vazgecBaglantisiniKur\(istek\)/, 'vazgeçme bağlantısı hiç kurulmuyor (statik yedek metin kalır).');
+});
+
 // ═══════ Teknik tarama: başarısızlığa "tamamlandı" denmiyor ═══════
 
 test('teknik tarama patladığında yeşil "tamamlandı" toast\'ı çıkmıyor', () => {
@@ -669,10 +840,13 @@ test('sihirbaz durumu yenilemeye dayanıklı (parola saklanmadan)', () => {
     'durum tek huniden (render) yazılmıyor; yeni adımda unutulur.');
   const rota = govde('function route()', 6000);
   assert.match(rota, /sihirbazDurumunuOku\(\)/, 'route() yarım kalan sihirbazı geri yüklemiyor.');
-  assert.match(rota, /path === '\/register'/, 'geri yükleme yolu daraltılmamış (derin bağlantılar da sihirbaza kilitlenir).');
+  /* ⚠️ HANGİ YOLLARIN geri yüklediği burada değil, DAVRANIŞSAL olarak
+     `test/panel-sihirbaz-kalicilik.test.js` içinde ölçülüyor (gerçek karar bloğu
+     çıkarılıp çalıştırılıyor). Burada yalnız kaydın var olduğu doğrulanıyor. */
   const silSayisi = (KOD.match(/sihirbazDurumunuSil\(\)/g) || []).length;
-  assert.ok(silSayisi >= 4,
-    `kayıt yeterince yerde silinmiyor (${silSayisi}); kurulum bitince, "Panele dön"de ve çıkışta silinmezse kullanıcı panele giremez.`);
+  assert.ok(silSayisi >= 3,
+    `kayıt yeterince yerde silinmiyor (${silSayisi}); kurulum bitince ve çıkışta silinmezse bitmiş bir kurulum\n`
+    + '/register ziyaretinde yeniden açılır. (Adımlardaki "bilerek çıkış" düğmesi 08-14 kullanıcı kararıyla kaldırıldı.)');
 });
 
 // ═══════ Sunucu sözleşmesi değişiklikleri (d0985b1) ═══════
@@ -692,6 +866,106 @@ test('içerik taslağı kotasının birimi sunucudan okunuyor', () => {
     'birim kodda sabit: kota ÜRETİM sayıyor, bir üretim 3 taslağa kadar çıkıyor.');
   assert.match(govde('async function generateDrafts(', 1800), /unitLabel/,
     '402 mesajı hâlâ "taslak" diyor; kullanıcı kalan hakkını yanlış okur.');
+});
+
+/* ═══════ Kullanım & kota listesi: GERÇEK kaynak, gerçek yük ═══════
+   ⚠️ Bu blok `bindBilling` içindeki kullanım listesini kaynaktan çıkarıp
+      ÇALIŞTIRIYOR. İddialar üretilen HTML üzerinde ve tamamı yükten geliyor
+      (sayılar + `unitLabel`), yani panelin kopyası değişse de test doğru
+      kalıyor; kopan tek şey sözleşme olursa kırmızı veriyor. */
+function kullanimListesiCiz(usage) {
+  const bas = KOD.indexOf("const donem = { MONTHLY:'ay'");
+  const isaret = KOD.indexOf('Rezerve edilenler başlamış', bas);
+  /* ⚠️ Bitişi ilk noktalı virgülden ARAMA: o cümlenin İÇİNDE noktalı virgül var
+     ve dilim dizenin ortasından kesiliyordu (SyntaxError). Kapanış dizenin
+     kendi sonu. */
+  const kapanis = KOD.indexOf("</div>';", isaret);
+  const son = kapanis + "</div>';".length;
+  assert.ok(bas !== -1 && isaret > bas && kapanis > isaret, 'kullanım listesi bloğu bulunamadı (bindBilling yeniden yazılmış olabilir).');
+  // eslint-disable-next-line no-new-func
+  return new Function('u', '_panelYetki', 'usageEl',
+    `${fonksiyonKaynagi('function esc(')}\n${KOD.slice(bas, son)}\nreturn usageEl.innerHTML;`)(usage, null, {});
+}
+
+const TEMEL_KULLANIM = {
+  sites: { used: 1, reserved: 0, limit: 3 },
+  manualScans: { used: 0, reserved: 0, limit: 5, period: 'MONTHLY' },
+  contentDrafts: { used: 2, reserved: 0, limit: 30, unitLabel: 'üretim', draftsPerRun: 3 },
+};
+
+/* ⚠️⚠️ 08-14 DENETİM BULGUSU: sunucu `usage.boostRuns` kovasını ekledi ve Boost
+   üretimini plan + kota kapısının arkasına aldı; panel bu alanı SIFIR kez
+   okuyordu. Kapı kapandığında kullanıcıya giden tek işaret sunucu logu idi:
+   ürünün ana vaadi (site değişince yapısal sinyaller yeniden üretilir) sessizce
+   duruyor, panel eski varlıkları güncelmiş gibi göstermeye devam ediyordu. */
+test('Boost üretim kotası Faturalandırma ekranında basılıyor (birim sunucudan)', () => {
+  const html = kullanimListesiCiz({
+    ...TEMEL_KULLANIM,
+    boostRuns: { used: 3, reserved: 1, limit: 30, unitLabel: 'üretim koşusu', period: 'MONTHLY' },
+  });
+  assert.match(html, /4 \/ 30 üretim koşusu/,
+    'Boost kotası basılmıyor (ya da kullanılan+rezerve toplanmıyor). Kapı kapandığında kullanıcı sebebi göremez.');
+  assert.ok(!/\/ 90 /.test(html) && !/12 \/ /.test(html),
+    'koşu sayısı varlıkla ÇARPILMIŞ: bir koşu üç varlık yazıyor ama kota KOŞU sayıyor.');
+});
+
+test('Boost kotası kapalı planda "kapalı", alan hiç yokken SESSİZ', () => {
+  const kapali = kullanimListesiCiz({
+    ...TEMEL_KULLANIM,
+    boostRuns: { used: 0, reserved: 0, limit: 0, unitLabel: 'üretim koşusu', period: 'MONTHLY' },
+  });
+  assert.equal((kapali.match(/bu pakette kapalı/g) || []).length, 1,
+    'limit 0 iken "bu pakette kapalı" satırı yok (ya da fazladan var): FREE kullanıcı üretimin neden durduğunu göremiyor.');
+
+  const yok = kullanimListesiCiz({ ...TEMEL_KULLANIM });
+  assert.equal((yok.match(/bu pakette kapalı/g) || []).length, 0,
+    'alan hiç gelmediğinde "kapalı" deniyor: veri yokluğunu ölçüm gibi sunmak bu deponun kapattığı hata sınıfı.');
+  assert.ok(!/üretim koşusu/.test(yok), 'alan yokken Boost satırı yine de basılıyor.');
+});
+
+test('sunucunun kullanım sözleşmesi panelin okuduğu alanları hâlâ veriyor', () => {
+  const usageService = readFileSync(path.join(ROOT, 'services', 'billing', 'usageService.js'), 'utf8');
+  /* ⚠️ ALAN ADLARINA bakılıyor, etiket METNİNE değil: birim yazısı sunucunun
+     kararı ve panel onu yükten okuyor. Metni kilitlemek iki tarafı gereksiz
+     yere birbirine bağlardı. */
+  for (const alan of ['boostRuns:', 'contentDrafts:', 'unitLabel:', 'draftsPerRun:']) {
+    assert.ok(usageService.includes(alan), `sunucu sözleşmesi kaymış, panel bu alanı okuyor: ${alan}`);
+  }
+  const boostBlok = usageService.slice(usageService.indexOf('boostRuns: {'));
+  assert.match(boostBlok.slice(0, 400), /unitLabel:/,
+    'boostRuns kovası birim etiketi göndermiyor; panel birimi koda sabitlemek zorunda kalır (koşu ≠ varlık).');
+});
+
+/* ═══════ Teknik tarama sebebi GERÇEKTEN kalıcı ═══════
+   ⚠️ Kod "kalıcı" diyordu ama kalıcılık yalnız toast'a göreydi: `bindSeo` her
+      koştuğunda (tenant değiştirip dönmek, "Tekrar dene", ekran geçişi) aynı
+      düğümün üzerine yazıyordu ve sebep kayboluyordu. */
+test('teknik tarama hata sebebi yeniden çizimde kayboluyor mu (hayır) ve tenant\'a sızıyor mu (hayır)', () => {
+  const yap = (sonHata) => {
+    // eslint-disable-next-line no-new-func
+    const fn = new Function('_teknikSonHata', `${fonksiyonKaynagi('function seoTeknikNotuYaz(')}\nreturn seoTeknikNotuYaz;`)(sonHata);
+    const el = { textContent: '' };
+    const root = { querySelector: (s) => (s === '#seoTechMeta' ? el : null) };
+    return { fn, el, root };
+  };
+  const hata = { tid: 't1', metin: 'Son deneme başarısız: Siteye ulaşılamadı.' };
+
+  const a = yap(hata);
+  a.fn(a.root, 't1', 'Son tarama: dün · 12 sayfa');
+  assert.ok(a.el.textContent.includes('Son deneme başarısız'),
+    'yeniden çizim sebebi siliyor: kullanıcı taramanın neden başarısız olduğunu bir daha göremez.');
+  assert.ok(a.el.textContent.includes('Son tarama'), 'temel bilgi (son tarama damgası) kayboluyor.');
+
+  const b = yap(hata);
+  b.fn(b.root, 't2', 'Son tarama: dün · 4 sayfa');
+  assert.ok(!b.el.textContent.includes('Son deneme başarısız'),
+    'bir sitenin hatası BAŞKA sitenin kartında görünüyor: panel yalan söylüyor.');
+
+  const bind = fonksiyonKaynagi('async function bindSeo(');
+  assert.ok((bind.match(/seoTeknikNotuYaz\(root, tid,/g) || []).length >= 2,
+    'bindSeo teknik satırı doğrudan yazıyor: sebep ilk yeniden çizimde kaybolur.');
+  assert.match(fonksiyonKaynagi('async function runCrawl('), /_teknikSonHata = \{/,
+    'runCrawl sebebi saklamıyor; kalıcılık iddiası yine yalnız toast\'a göre olur.');
 });
 
 test('plan değişimi tahsilatın sürdüğünü operatöre söylüyor', () => {

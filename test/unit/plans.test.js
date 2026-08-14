@@ -43,7 +43,12 @@ test('plan limits match the subscription-only product model', () => {
     manualScans: 1,
     manualScanPeriod: 'LIFETIME',
     scheduledScans: false,
-    competitorsPerSite: 0,
+    /* 08-14 ürün kararı: "free pakette sadece ilk 1 rakip görünmeli". Eskiden 0
+       ve kapılar falsy kontrolüyle 403 veriyordu. Rakip takibi (sayı) ile rakip
+       KEŞFİ (bayrak) ayrıldı: keşif LLM parası harcıyor, FREE'de kapalı kaldı.
+       Ayrıntı ve maliyet ölçümü: test/rakip-limiti.test.js. */
+    competitorsPerSite: 1,
+    competitorDiscovery: false,
     injector: false,
     contentDrafts: 0,
     boostRuns: 0,
@@ -87,6 +92,10 @@ test('paket limitleri kademenin üstüne biner (satılan ile verilen aynı olsun
   assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').injector, false);
   assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').injector, true);
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').taramaSikligi, 'GÜNLÜK');
+  /* SAYI övergüsünün canlıdaki ilk kullanımı (08-14 rakip kararı): "seoda 3
+     rakip sadece", diğer iki pakette kademenin "hepsi"si. */
+  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').competitorsPerSite, 3);
+  assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').competitorsPerSite, getPlanLimits('PRO').competitorsPerSite);
   // Kota anahtarları paketten gelmiyor → kademeden aynen geçiyor.
   assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').manualScans, 30);
   // Bilinmeyen/boş paket → yalnız kademe (eski aboneliklerin geçiş davranışı).
@@ -106,6 +115,9 @@ test('paket övergüsü kademeyi GENİŞLETEMEZ (yalnız kısıtlar)', () => {
   // FREE'nin kendi kotaları paketten etkilenmiyor.
   assert.equal(getPaketLimitleri('FREE', 'kurumsal-danismanlik').manualScans, 1);
   assert.equal(getPaketLimitleri('FREE', 'kurumsal-danismanlik').contentDrafts, 0);
+  /* Sayı dalının ters yönü: `seo-danismanlik` 3 rakip veriyor ama kademe 1;
+     FREE'ye düşmüş müşteride 3 DEĞİL 1 çıkmalı (Math.min). */
+  assert.equal(getPaketLimitleri('FREE', 'seo-danismanlik').competitorsPerSite, 1);
   // Üst kademede satılan hak aynen duruyor (kimsenin hakkı kapanmadı).
   assert.equal(getPaketLimitleri('AGENCY', 'kurumsal-danismanlik').taramaSikligi, 'GÜNLÜK');
   assert.equal(getPaketLimitleri('AGENCY', 'kurumsal-danismanlik').manualScans, 300);

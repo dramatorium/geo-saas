@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import { Queue } from 'bullmq';
 import connection from './connection.js';
 import { createTracker, setTrackerStatus } from './jobTracker.js';
+import { ATLAMA_KODLARI, atlamaNotu } from './jobSkip.js';
 import { attachUsageReservation } from '../billing/usageService.js';
 
 export const QUEUE_NAMES = {
@@ -30,6 +31,40 @@ export const DEFAULT_JOB_OPTIONS = {
   removeOnComplete: { count: 1000 },
   removeOnFail: { count: 5000 },
 };
+
+/**
+ * `JobQueueTracker.context` için güvenli DİZE üretir.
+ *
+ * ⚠️⚠️ ÖLÇÜLMÜŞ BUG (08-14, yeni tur). Kolon `String?`; `enqueueAssetGeneration`
+ *    ise çağıranın verdiği `data.context`i OLDUĞU GİBİ geçiriyordu ve iki gerçek
+ *    çağıran oraya NESNE veriyor:
+ *      - `services/boost/contentMonitor.js` → {reason:'website-content-changed', …}
+ *      - `services/analytics/trendEngine.js` → {reason:'content-gap', boostPolicy:{…}}
+ *    Yerel Postgres + gerçek istemciyle ölçüldü (ölçüm betiği kalıcı değil):
+ *      PrismaClientValidationError · "Argument `context`: Invalid value provided.
+ *      Expected String or Null, provided Object."
+ *    `createTracker` bu hatayı YUTUYOR ve `null` dönüyor, yani izleme kaydı HİÇ
+ *    OLUŞMUYORDU: nöbetin açtığı Boost işleri panelin "Son işlemler" listesinde
+ *    hiç görünmedi ve iş plan/kota yüzünden atlandığında `ATLANDI::` damgası da
+ *    yazılamadı (damga trackerId'ye yazılıyor, o da null).
+ * ⚠️ NEDEN JSON.stringify DEĞİL: kolon indeksli ve eşitlikle sorgulanıyor
+ *    (`getOnboardingStatus` → `context:'ONBOARDING'`). Mevcut sözlük kısa
+ *    etiketlerden oluşuyor (ONBOARDING/FIRST_SCAN/MANUAL_SCAN…); oraya 400
+ *    karakterlik JSON yazmak hem indeksi hem paneli bozardı.
+ * ⚠️ SIRA: dize → nesnenin `reason` alanı → `data.source`. `reason` "iş neden
+ *    açıldı" sorusunun zaten var olan cevabı; ayrıntı (hedef sorgular, politika)
+ *    `BoostRun.context` (Json?) kolonunda duruyor, burada tekrarlanmıyor.
+ */
+export function izlemeBaglami(data = {}) {
+  const aday = data?.context;
+  if (typeof aday === 'string' && aday.trim()) return aday.trim().slice(0, 120);
+  if (aday && typeof aday === 'object' && !Array.isArray(aday)
+      && typeof aday.reason === 'string' && aday.reason.trim()) {
+    return aday.reason.trim().slice(0, 120);
+  }
+  if (typeof data?.source === 'string' && data.source.trim()) return data.source.trim().slice(0, 120);
+  return null;
+}
 
 function stableValue(value) {
   if (Array.isArray(value)) return value.map(stableValue);
@@ -122,7 +157,7 @@ export async function enqueueAssetGeneration(data, {
 
   const trackerId = await createTrackerFn('ASSET_GEN', data.tenantId || null, {
     workspaceId: data.workspaceId || null,
-    context: data.context || null,
+    context: izlemeBaglami(data),
   });
   const addedJob = await queue.add(
     'generate',
@@ -131,17 +166,25 @@ export async function enqueueAssetGeneration(data, {
   );
   const persistedJob = await queue.getJob(addedJob.id);
   if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
+    /* Tekilleştirme kararı da HATA DEĞİL, atlamadır: not damgalı yazılıyor ki
+       panel bunu kırmızı hata satırı olarak basmasın (eski hâli düz metindi ve
+       `hasError` alanını true'ya çeviriyordu). */
     await setTrackerStatusFn(trackerId, 'COMPLETED', {
-      errorLog: `Aynı Boost işi zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
+      errorLog: atlamaNotu(
+        `Aynı Boost işi zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
+        ATLAMA_KODLARI.TEKRAR,
+      ),
     });
   }
   return persistedJob || addedJob;
 }
 
 export async function enqueueComparison(data) {
+  // Aynı tuzak (bkz. `izlemeBaglami`): bugünkü tek çağıran `context` vermiyor ama
+  // yarın veren biri olursa izleme kaydı sessizce kaybolurdu.
   const trackerId = await createTracker('COMPARISON', data.tenantId || null, {
     workspaceId: data.workspaceId || null,
-    context: data.context || null,
+    context: izlemeBaglami(data),
   });
   const job = await comparisonQueue.add('compare', { ...data, trackerId });
   if (data.usageReservationId) {

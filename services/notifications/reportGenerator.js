@@ -8,6 +8,7 @@
 
 import prisma from '../db/prisma.js';
 import { generate } from '../llm/generate.js';
+import { NOBET_ADIMLARI, adimAtlamaRaporu, otonomAdimKapisi } from '../scheduler/nobetKapisi.js';
 import logger from '../logger.js';
 
 const SYSTEM_PROMPT =
@@ -16,7 +17,23 @@ const SYSTEM_PROMPT =
   'otonom yeniden-optimizasyon yapıldığını mutlaka belirt. ' +
   'Eğer "citationByEngine" birden fazla motor içeriyorsa (ör. Gemini, ChatGPT, Perplexity), hangi AI motorunda daha görünür/zayıf olunduğunu kısaca belirt.';
 
-export async function generateWeeklyReport(tenantId) {
+/**
+ * Haftalık Türkçe yönetici özeti üretir (1 LLM çağrısı) ve WeeklyReport'a yazar.
+ *
+ * ⚠️⚠️ PLAN KAPISI BU FONKSİYONUN İÇİNDE (08-14). Önceki tur kapıyı çağırana
+ *    (nöbet döngüsüne) koymuştu; bu depoda kural kapının ÜRETENİN İÇİNDE olması,
+ *    ki yeni bir çağıran (ikinci cron, elle tetikleme, admin ucu) onu atlayamasın.
+ *    Ölçülen sebep: bu satır her aktif tenant için, HER HAFTA, FREE dahil
+ *    `generate()` çağırıyordu.
+ * ⚠️ Reddedilen çağrı ŞABLON ÖZET DE YAZMIYOR: FREE'de o hafta yeni ölçüm
+ *    olmadığı için "bu hafta 0 tarama yapıldı" satırı ürün değil gürültü olurdu.
+ * ⚠️ FIRLATMIYOR, `{atlandi:true,…}` DÖNÜYOR: nöbet turu bir tenant yüzünden
+ *    düşmemeli ve "sessiz duruş" özetine yazılabilmeli (`adimAtlamaRaporu`).
+ * @param {string} tenantId
+ * @param {{kapiFn?: Function}} [opts] kapı yalnız test seam'i; VARSAYILAN gerçek kapı.
+ * @returns {Promise<object|null>} WeeklyReport satırı · atlama raporu · null (hata)
+ */
+export async function generateWeeklyReport(tenantId, { kapiFn = otonomAdimKapisi } = {}) {
   try {
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
@@ -37,6 +54,15 @@ export async function generateWeeklyReport(tenantId) {
     ]);
 
     if (!tenant) throw new Error(`reportGenerator: tenant bulunamadı (${tenantId})`);
+
+    /* Kapı, LLM çağrısından ÖNCE. Yukarıdaki dört okuma ucuz DB sorgusu (sağlayıcı
+       parası değil) ve tenant satırı kapının ihtiyacı olan `workspaceId`i zaten
+       taşıyor, yani kapı için ikinci bir sorgu açmıyoruz. */
+    const kapi = await kapiFn(tenant, { adim: NOBET_ADIMLARI.HAFTALIK_RAPOR });
+    if (!kapi.izinli) {
+      logger.info('[report] haftalık rapor atlandı (plan)', { tenantId, sebep: kapi.sebep });
+      return adimAtlamaRaporu(kapi);
+    }
 
     // İçerik-boşluğu (cosine), duygu ve öne çıkan varlıklar — onboarding/heartbeat günceller.
     const entities = Array.isArray(tenant.extractedEntities) ? tenant.extractedEntities : [];

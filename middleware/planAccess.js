@@ -1,37 +1,84 @@
 import prisma from '../services/db/prisma.js';
 import { getPlanLimits } from '../config/plans.js';
 import { getTenantPlanAccess, getWorkspacePlanAccess } from '../services/billing/planLimits.js';
+import logger from '../services/logger.js';
 import { AppError } from './errorHandler.js';
+
+/**
+ * Limit değeri kapıdan geçmeye yetiyor mu?
+ *
+ * ⚠️⚠️ ESKİ HÂLİ `!limits[feature]` İDİ, YANİ SAF FALSY (08-14 rakip turu).
+ *    O gün FREE `competitorsPerSite: 0` olduğu için doğru cevabı KAZAYLA
+ *    veriyordu: kapıyı tutan şey "0 falsy"ydi, "sayı yetersiz" değil. Karar
+ *    FREE'ye 1 rakip verince aynı satır keşif ucunu da (LLM parası) açacaktı.
+ *    Kapı artık tipe bakıyor ve "kaç tane" sorusunu sorabiliyor.
+ * ⚠️ Bilinmeyen tip (dize vb.) KAPALI sayılır: `requirePlanFeature('taramaSikligi')`
+ *    gibi bir kullanım eski kodda 'HAFTALIK' truthy olduğu için HERKESE açık,
+ *    yani hiçbir şeyi kapatmayan sahte bir kapı olurdu. Sessiz delik yerine
+ *    gürültülü 403 + error log: yanlış kullanım ilk istekte fark edilir.
+ * ⚠️ `NaN`/`Infinity` de kapalı: sonlu olmayan bir kota her karşılaştırmayı
+ *    bozar (`services/billing/usageService.js` → `sayisalKota` ile aynı duruş).
+ */
+function limitYeterli(deger, enAz, feature) {
+  if (typeof deger === 'boolean') return deger;
+  if (typeof deger === 'number') return Number.isFinite(deger) && deger >= enAz;
+  if (deger === undefined || deger === null) return false;
+  logger.error('[plan] kapıya bilinmeyen tipte limit verildi, kapalı sayıldı', {
+    feature, tip: typeof deger,
+  });
+  return false;
+}
 
 /**
  * Özellik kapısı: ETKİN limitlere bakar (kademe + satın alınan paket övergüsü).
  * ⚠️ Eskiden `getPlanLimits(workspace.plan)` çağırıyordu; üç paketin de kademesi
  *    PRO olduğu için "SEO Danışmanlığı" müşterisine satmadığımız injector
  *    açılıyordu. Gerekçenin tamamı `services/billing/planLimits.js` başlığında.
+ *
+ * @param {string} feature  `PLAN_LIMITS` anahtarı (bayrak ya da sayı).
+ * @param {{enAz?: number}} [opts]  Sayısal limitler için gereken en küçük değer
+ *        (varsayılan 1 = "en az bir hak olsun"). Bayraklarda kullanılmaz.
  */
-export function requirePlanFeature(feature) {
+export function requirePlanFeature(feature, { enAz = 1 } = {}) {
   return async (req, res, next) => {
     try {
       if (req.user?.role === 'ADMIN') {
         req.plan = 'ADMIN';
         req.planLimits = getPlanLimits('AGENCY');
+        req.planPackageId = null;
         return next();
       }
       const workspaceId = req.user?.workspaceId;
       if (!workspaceId) return next(new AppError('Workspace bulunamadı.', 403));
       const access = await getWorkspacePlanAccess(workspaceId);
       if (!access) return next(new AppError('Workspace bulunamadı.', 404));
-      if (!access.limits[feature]) {
+      const deger = access.limits[feature];
+      if (!limitYeterli(deger, enAz, feature)) {
         return next(new AppError('Bu özellik ücretli abonelik gerektirir.', 403, {
           code: 'PLAN_UPGRADE_REQUIRED',
           feature,
           plan: access.plan,
           // Hangi paketin kapattığı destek biletinde ilk sorulan şey; 403'te dursun.
           packageId: access.packageId,
+          /* Sayısal limitlerde "kaç hakkın var / kaç gerekiyor" panelde
+             yazılabilsin diye 403 gövdesinde: "ücretli abonelik gerektirir"
+             cümlesi 0 ile 3 arasındaki farkı anlatamıyor. */
+          limit: typeof deger === 'number' ? deger : undefined,
+          required: typeof deger === 'number' ? enAz : undefined,
+          /* ⚠️ ETKİN LİMİTLERİN TAMAMI DA BURADA (08-14 rakip turu): reddedilen
+             özellik ile kullanıcıya KALAN hak farklı olabiliyor. Somut hâli:
+             sihirbazın 3. adımında FREE'ye "otomatik keşif kapalı" 403'ü
+             dönüyor ama kullanıcının 1 rakip ekleme hakkı VAR. Panel bunu
+             öğrenmek için ikinci bir istek atmak zorunda kalmasın; bu gövde
+             zaten kullanıcının kendi planı (`/api/billing/status`ta da var). */
+          limits: access.limits,
         }));
       }
       req.plan = access.plan;
       req.planLimits = access.limits;
+      /* Handler'ın "hangi paket bu sayıyı verdi" diyebilmesi için: aynı
+         workspace'i ikinci kez okumasın (kapı zaten okudu). */
+      req.planPackageId = access.packageId;
       return next();
     } catch (err) {
       return next(err);

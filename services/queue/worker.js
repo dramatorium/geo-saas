@@ -14,7 +14,7 @@ import cron from 'node-cron';
 import { Worker, UnrecoverableError } from 'bullmq';
 import connection from './connection.js';
 import { QUEUE_NAMES, enqueueDLQ } from './index.js';
-import { setTrackerStatus } from './jobTracker.js';
+import { markTrackerFinished, setTrackerStatus } from './jobTracker.js';
 import * as circuit from './circuitBreaker.js';
 import { processOnboarding } from './processors/onboardingProcessor.js';
 import { processCitationScan } from './processors/citationScannerProcessor.js';
@@ -104,8 +104,24 @@ function startWorker({ name, jobType, processor, concurrency }) {
 
   worker.on('completed', (job, result) => {
     const tenantId = result?.tenantId || job.data.tenantId || null;
-    setTrackerStatus(job.data.trackerId, 'COMPLETED', tenantId ? { tenantId } : {});
-    logger.info(`[${name}] iş ${job.id} tamamlandı`, { jobId: job.id, tenantId });
+    /* ⚠️ ATLANAN İŞ "TAMAMLANDI" DEĞİLDİR. Plan/kota kapısı kapalıyken işlemci
+       fırlatmıyor (bilerek: `attempts:5`), yani buraya BAŞARIYLA düşüyor ve eski
+       kod izleyiciye düz COMPLETED yazıyordu: izlemede hiç üretilmemiş bir hafta,
+       üretilmiş bir haftadan ayırt edilemiyordu. Artık izleyiciye `JobStatus.SKIPPED`
+       + `skipCode`/`skipReason` yazılıyor; ayrımın kendisi
+       `jobTracker.markTrackerFinished` içinde (bu dosya testte import edilemiyor:
+       modül yüklenince Redis'e bağlanıp worker açıyor). */
+    markTrackerFinished(job.data.trackerId, { tenantId, result })
+      .then((atlama) => {
+        if (atlama) {
+          logger.info(`[${name}] iş ${job.id} ATLANDI (üretim yok)`, {
+            jobId: job.id, tenantId, kod: atlama.kod, sebep: atlama.sebep,
+          });
+          return;
+        }
+        logger.info(`[${name}] iş ${job.id} tamamlandı`, { jobId: job.id, tenantId });
+      })
+      .catch((err) => logger.error(`[${name}] izleyici kapatılamadı`, { jobId: job.id, error: err.message }));
   });
 
   worker.on('failed', async (job, err) => {

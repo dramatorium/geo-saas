@@ -523,7 +523,16 @@ test('ödeme sayfası damgalı anahtarla kendiliğinden yeni checkout atmıyor',
   assert.match(basla, /yedekTurMu\(\)/, 'kip yedeği istisnası yok (yedek yol ölür)');
   const oturum = blokGovdesi(ODEME_JS, 'function oturumAcildi(');
   assert.match(oturum, /kullanildi = true/, 'checkout oturumu açılınca anahtar damgalanmıyor');
-  assert.match(oturum, /okami:odeme-donus/, 'dönüş işareti anahtarla birlikte yönetilmiyor');
+  /* ⚠️ Anahtar adı ARTIK SABİTTE (`DONUS_ANAHTARI`): vazgeçme yolu aynı anahtarı
+     SİLİYOR ve iki yerde ayrı dize tutmak o ikiliyi sessizce ayırırdı. Bu yüzden
+     iddia ham dizeyi değil, aynı sabitin kullanıldığını arıyor. */
+  assert.match(ODEME_JS, /const DONUS_ANAHTARI = 'okami:odeme-donus';/, 'dönüş işareti anahtarı tanımlı değil');
+  assert.match(oturum, /localStorage\.setItem\(DONUS_ANAHTARI/, 'dönüş işareti anahtarla birlikte yönetilmiyor');
+  assert.match(
+    blokGovdesi(ODEME_JS, 'function donusIzleriniBirak('),
+    /localStorage\.removeItem\(DONUS_ANAHTARI\)/,
+    'vazgeçme yolu aynı işareti silmiyor: panel vazgeçen kullanıcıya "ödemen doğrulanmadı" der',
+  );
 });
 
 test('ödeme hatası 409 dalında "para çekilmedi" demiyor', () => {

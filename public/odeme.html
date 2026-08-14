@@ -179,7 +179,17 @@
     <header class="sf-bar">
       <div class="sf-bar-ic">
         <a href="/dashboard" aria-label="Okami"><img src="/img/logo-okami-light.svg" alt="Okami" width="70" height="26" /></a>
-        <a class="sf-geri" href="/dashboard">Vazgeç ve panele dön</a>
+        <!-- ⚠️⚠️ VAZGEÇME BAĞLANTISI: metin ve hedef odeme.js tarafından bağlama
+             göre yeniden yazılıyor (sihirbazdan gelindiyse sihirbazın fatura
+             adımı, panelden gelindiyse Faturalandırma). 08-14 kullanıcı
+             düzeltmesi: burada "Vazgeç ve panele dön" yazıyordu ve kullanıcıyı
+             panelin genel bakışına atıyordu; ödemeden vazgeçen kişi akış
+             bitmiş sanıyordu ("bu kısım panele dön olmamalı hesap kısmına
+             geri atmalı").
+             ⚠️ Buradaki değer JS çalışmazsa geçerli olan YEDEK: Faturalandırma
+                ekranı her iki bağlam için de doğru bir dönüş noktası (fatura
+                formu ve paket kartları orada). -->
+        <a class="sf-geri" id="sfVazgec" href="/billing">Vazgeç, fatura bilgilerine dön</a>
       </div>
     </header>
 
