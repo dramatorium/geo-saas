@@ -220,11 +220,33 @@ async function persistCrawl({ tenantId, competitorId = null, results }) {
   });
 }
 
-/** Tenant sitesini tarar. ASLA fırlatmaz. */
+/**
+ * Tenant sitesini tarar. ASLA fırlatmaz; sonucu `skipped` + `reason` ile anlatır.
+ *
+ * ⚠️ SÖZLEŞME (çağıranın HTTP durumunu buna göre seçmesi gerekir, bkz.
+ *    `controllers/insightsController.js` → `runTechnicalCrawl`):
+ *      { skipped:false, checkId, ...sonuçlar }     → tarama koştu ve YAZILDI
+ *      { skipped:true, reason:'no_tenant' }        → tenant kaydı yok
+ *      { skipped:true, reason:'no_url' }           → tenant var, site adresi boş
+ *      { skipped:true, reason:'error', error }     → tarama/kayıt patladı, satır YOK
+ *    Bu üç `skipped` hâli AYNI ŞEY DEĞİL; hepsini 200 diye göstermek panelde
+ *    "Teknik tarama tamamlandı" yalanı üretiyordu (08-14 ikinci tur bulgusu).
+ *
+ * ⚠️ SON DENEME DAMGASI TARAMADAN ÖNCE yazılıyor (`Tenant.technicalCrawlAttemptAt`).
+ *    Bekleme kapısı eskiden yalnız yazılmış TechnicalCrawl satırına bakıyordu;
+ *    satır tarama BİTİNCE yazıldığı için hata yolunda bekleme HİÇ kurulmuyordu ve
+ *    ilk tarama sürerken gelen istekler de kapıdan geçiyordu (30/dk limitleyiciyle
+ *    dakikada ~1500 dış istek). Damga yazılamazsa tarama yine de koşuyor: bekleme
+ *    bir fren, taramanın ön koşulu değil.
+ */
 export async function crawlTenantSite(tenantId, opts = {}) {
   try {
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
-    if (!tenant?.url) return { skipped: true, reason: 'no_tenant' };
+    if (!tenant) return { skipped: true, reason: 'no_tenant' };
+    if (!tenant.url) return { skipped: true, reason: 'no_url' };
+    await prisma.tenant
+      .update({ where: { id: tenantId }, data: { technicalCrawlAttemptAt: new Date() } })
+      .catch((err) => logger.warn('[tech-crawl] deneme damgası yazılamadı', { tenantId, error: err.message }));
     const results = await runSiteCrawl(tenant.url, opts);
     const check = await persistCrawl({ tenantId, competitorId: null, results });
     return { skipped: false, checkId: check.id, ...results };

@@ -192,6 +192,10 @@ export async function getPortfolio(req, res) {
   res.status(200).json({ error: false, tenants: rows, count: rows.length });
 }
 
+/* Zil listesinin uzunluğu. Sayaç (`unread`) bu sınırdan BAĞIMSIZ: gerçek toplamı
+   verir, yoksa "tümünü okundu işaretle" rozette görünmeyen kayıtları da temizler. */
+const NOTIFICATION_LIST_LIMIT = 12;
+
 /**
  * GET /api/dashboard/notifications — topbar zili: workspace tenant'larının çözülmemiş
  * ve HENÜZ OKUNMAMIŞ uyarıları (AnomalyLog): rakip geçişi / skor düşüşü /
@@ -204,13 +208,19 @@ export async function getNotifications(req, res) {
   const where = req.user?.role === 'ADMIN' ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
   const tenants = await prisma.tenant.findMany({ where, select: { id: true, name: true, url: true } });
   const ids = tenants.map((t) => t.id);
-  if (!ids.length) return res.status(200).json({ error: false, notifications: [], unread: 0 });
+  if (!ids.length) {
+    return res.status(200).json({ error: false, notifications: [], unread: 0, listed: 0, hasMore: false });
+  }
   const nameById = new Map(tenants.map((t) => [t.id, t.name || t.url || '']));
-  const anomalies = await prisma.anomalyLog.findMany({
-    where: { tenantId: { in: ids }, resolved: false, readAt: null },
-    orderBy: { createdAt: 'desc' },
-    take: 12,
-  });
+  const okunmamisKosul = { tenantId: { in: ids }, resolved: false, readAt: null };
+  const [anomalies, unread] = await Promise.all([
+    prisma.anomalyLog.findMany({
+      where: okunmamisKosul,
+      orderBy: { createdAt: 'desc' },
+      take: NOTIFICATION_LIST_LIMIT,
+    }),
+    prisma.anomalyLog.count({ where: okunmamisKosul }),
+  ]);
   const tone = { CRITICAL: 'neg', WARNING: 'warn', INFO: 'pos' };
   const notifications = anomalies.map((a) => ({
     title: a.description || 'Uyarı',
@@ -218,7 +228,17 @@ export async function getNotifications(req, res) {
     tone: tone[a.severity] || 'accent',
     at: a.createdAt,
   }));
-  res.status(200).json({ error: false, notifications, unread: notifications.length });
+  /* ⚠️ `unread` LİSTE UZUNLUĞU DEĞİL, GERÇEK TOPLAM (08-14 ikinci tur düzeltmesi).
+     Liste 12 ile sınırlı; sayaç da 12'de kilitlenince "tümünü okundu işaretle"
+     kullanıcının hiç görmediği kayıtları da temizliyordu ve rozet bunu hiç
+     söylemiyordu. Artık rozet 40 diyorsa işaretleme de 40 kaydı kapsıyor. */
+  res.status(200).json({
+    error: false,
+    notifications,
+    unread,
+    listed: notifications.length,
+    hasMore: unread > notifications.length,
+  });
 }
 
 /**
@@ -235,8 +255,16 @@ export async function getNotifications(req, res) {
  *    dedupe penceresi olarak da kullanılıyor (6sa/24sa) → toplu resolve, aynı
  *    uyarının bir sonraki taramada YENİDEN yazılmasına yol açıyordu.
  *    Artık "okundu" (kullanıcı gördü) ile "çözüldü" (sorun bitti) ayrı alanlar.
- * ⚠️ Kapsam bilerek `resolved:false` ile sınırlı: kullanıcının zilde GÖRDÜĞÜ ne ise
- *    onu işaretler (getNotifications ile birebir aynı koşul).
+ * ⚠️ Kapsam bilerek `resolved:false` ile sınırlı: çözülmüş uyarı zaten zilde yok.
+ * ⚠️⚠️ "BİREBİR AYNI KOŞUL" DEĞİLDİ (08-14 ikinci tur bulgusu): zil `take: 12`
+ *    ile listeliyor, buradaki `updateMany`de limit yok. 12'den fazla okunmamış
+ *    uyarısı olan hesapta kullanıcının HİÇ GÖRMEDİĞİ kayıtlar da `readAt`
+ *    alıyordu ve rozet 12'de kilitli olduğu için bunu söylemiyordu bile.
+ *    Çözüm işaretlemeyi 12'ye kısmak DEĞİL (düğmenin adı "tümünü"), zilin
+ *    sayacını dürüst yapmak oldu: `getNotifications.unread` artık gerçek toplam,
+ *    liste ise ilk `NOTIFICATION_LIST_LIMIT` kayıt (`hasMore` ile işaretli).
+ *    Yani rozet ne diyorsa bu uç onu işaretliyor. Kaybolan bilgi yok: uyarılar
+ *    `resolved` kalmaya devam ediyor (portföy rozeti + tenant afişi sürüyor).
  * Çapraz-workspace izolasyon: yalnız kullanıcının tenant'larına dokunur.
  */
 export async function markNotificationsRead(req, res) {

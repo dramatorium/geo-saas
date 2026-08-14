@@ -7,8 +7,19 @@
  *    Tarama ücretli API kullanmıyor ama müşterinin KENDİ sitesine ≤12 sayfa +
  *    ≤40 link isteği atıyor. Rota limitleyicisi (30/dk) tek başına dakikada
  *    yüzlerce dış isteğe izin verirdi; asıl fren tenant başına bu bekleme.
- * ⚠️ Başarısız tarama satır YAZMAZ (`crawlTenantSite` hata yolunda persist
- *    etmiyor) → hatadan sonra kullanıcı hemen yeniden deneyebilir. Bilinçli.
+ *
+ * ⚠️⚠️ BEKLEME ARTIK TARAMANIN SONUCUNDAN BAĞIMSIZ (08-14 ikinci tur bulgusu).
+ *    Eskiden yalnız `TechnicalCrawl` satırına bakıyordu ve o satır tarama
+ *    BİTİNCE yazılıyor:
+ *      (a) hata yolunda satır hiç yazılmadığı için bekleme HİÇ kurulmuyordu,
+ *      (b) ilk tarama sürerken (saniyeler) gelen istekler de kapıdan geçiyordu,
+ *          yani 30/dk limitleyicisiyle dakikada ~1500 dış istek mümkündü.
+ *    `crawlTenantSite` artık taramaya BAŞLARKEN `Tenant.technicalCrawlAttemptAt`
+ *    damgasını yazıyor; kapı iki kaynağın DAHA YENİSİNE bakıyor (damga + son
+ *    yazılmış tarama), böylece damgadan önceki eski taramalar da sayılıyor.
+ * ⚠️ Yarış penceresi kapanmadı, DARALDI: damga yazılana kadar (birkaç ms)
+ *    aynı anda gelen istekler hâlâ geçebilir. Tam tekilleştirme taramayı kuyruğa
+ *    almayı gerektirir (uç şu an istek içinde senkron koşuyor); yapılmadı.
  * ⚠️ ADMIN muaf: destek sırasında operatörün arka arkaya tarama koşturması gerekir.
  */
 
@@ -23,12 +34,21 @@ export function requireCrawlCooldown({ minutes = CRAWL_COOLDOWN_MINUTES, db = pr
       if (req.user?.role === 'ADMIN') return next();
       const tenantId = req.params?.tenantId;
       if (!tenantId) return next();
-      // competitorId: null → yalnız tenant'ın KENDİ taraması (rakip crawl'ı ayrı uç).
-      const last = await db.technicalCrawl.findFirst({
-        where: { tenantId, competitorId: null },
-        orderBy: { checkedAt: 'desc' },
-      });
-      const lastAt = last?.checkedAt ? new Date(last.checkedAt).getTime() : 0;
+      const [tenant, last] = await Promise.all([
+        db.tenant.findUnique({
+          where: { id: tenantId },
+          select: { id: true, technicalCrawlAttemptAt: true },
+        }),
+        // competitorId: null → yalnız tenant'ın KENDİ taraması (rakip crawl'ı ayrı uç).
+        db.technicalCrawl.findFirst({
+          where: { tenantId, competitorId: null },
+          orderBy: { checkedAt: 'desc' },
+        }),
+      ]);
+      const zamanlar = [tenant?.technicalCrawlAttemptAt, last?.checkedAt]
+        .map((value) => (value ? new Date(value).getTime() : 0))
+        .filter((value) => Number.isFinite(value) && value > 0);
+      const lastAt = zamanlar.length ? Math.max(...zamanlar) : 0;
       const elapsedMs = Date.now() - lastAt;
       const windowMs = minutes * 60 * 1000;
       if (lastAt && elapsedMs < windowMs) {

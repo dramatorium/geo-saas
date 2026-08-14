@@ -74,6 +74,23 @@ test('paket limitleri kademenin üstüne biner (satılan ile verilen aynı olsun
   assert.equal(getPaketLimitleri('PRO', 'olmayan-paket').injector, true);
 });
 
+/* ⚠️ ÖVERGÜ TEK YÖNLÜ: yalnız kısıtlar. Eski birleşim `{...taban, ...limitler}`
+   simetrikti ve FREE'ye indirilmiş bir workspace'te ACTIVE paket satırı injector'ı
+   ve GÜNLÜK taramayı geri AÇIYORDU (08-14 ikinci tur ölçümü). Aşağıdaki üç satır
+   ESKİ KODDA DÜŞER. */
+test('paket övergüsü kademeyi GENİŞLETEMEZ (yalnız kısıtlar)', () => {
+  assert.equal(getPaketLimitleri('FREE', 'kurumsal-danismanlik').injector, false);
+  assert.equal(getPaketLimitleri('FREE', 'yapay-zeka-danismanlik').injector, false);
+  // Sıklık yükseltmesi kademe zamanlanmış tarama vermiyorsa uygulanmaz.
+  assert.equal(getPaketLimitleri('FREE', 'kurumsal-danismanlik').taramaSikligi, 'HAFTALIK');
+  // FREE'nin kendi kotaları paketten etkilenmiyor.
+  assert.equal(getPaketLimitleri('FREE', 'kurumsal-danismanlik').manualScans, 1);
+  assert.equal(getPaketLimitleri('FREE', 'kurumsal-danismanlik').contentDrafts, 0);
+  // Üst kademede satılan hak aynen duruyor (kimsenin hakkı kapanmadı).
+  assert.equal(getPaketLimitleri('AGENCY', 'kurumsal-danismanlik').taramaSikligi, 'GÜNLÜK');
+  assert.equal(getPaketLimitleri('AGENCY', 'kurumsal-danismanlik').manualScans, 300);
+});
+
 test('formatTRY produces a 2-decimal string', () => {
   assert.equal(formatTRY(990), '990.00');
   assert.equal(formatTRY('3990'), '3990.00');

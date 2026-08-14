@@ -71,6 +71,35 @@ test('markNotificationsRead: ikinci çağrı aynı uyarıyı tekrar saymaz (idem
   assert.equal(ikinci.body.updated, 0);
 });
 
+/* ⚠️ 08-14 ikinci tur bulgusu: zil `take: 12` ile listeliyor ama `updateMany`de
+   limit yok. Sayaç da liste uzunluğuydu, yani 15 okunmamış uyarısı olan hesapta
+   rozet "12" diyor, düğme 15 kaydı işaretliyordu: kullanıcının HİÇ GÖRMEDİĞİ üç
+   uyarı sessizce okundu sayılıyordu. Sayaç artık gerçek toplam; aşağıdaki
+   `unread === 15` ve `hasMore` satırları ESKİ KODDA DÜŞER. */
+test('zil sayacı GERÇEK toplamı veriyor; işaretleme rozetle birebir aynı kapsamda', async () => {
+  prisma.__reset();
+  prisma.__seed('tenant', [{ id: 'tA', workspaceId: 'wsA', name: 'A' }]);
+  prisma.__seed('anomalyLog', Array.from({ length: 15 }, (_, i) => ({
+    id: `a${i}`, tenantId: 'tA', description: `uyarı ${i}`, severity: 'WARNING', resolved: false,
+  })));
+
+  const zil = mockRes();
+  await getNotifications(mockReq({ role: 'CLIENT', workspaceId: 'wsA' }), zil);
+  assert.equal(zil.body.notifications.length, 12, 'liste sınırı korunuyor');
+  assert.equal(zil.body.unread, 15, 'ESKİ KODDA 12 DÖNÜYORDU (liste uzunluğu)');
+  assert.equal(zil.body.listed, 12);
+  assert.equal(zil.body.hasMore, true);
+
+  const okundu = mockRes();
+  await markNotificationsRead(mockReq({ role: 'CLIENT', workspaceId: 'wsA' }), okundu);
+  assert.equal(okundu.body.updated, 15, 'rozet ne diyorsa o kadar kayıt işaretlenmeli');
+
+  const sonra = mockRes();
+  await getNotifications(mockReq({ role: 'CLIENT', workspaceId: 'wsA' }), sonra);
+  assert.equal(sonra.body.unread, 0);
+  assert.equal(sonra.body.hasMore, false);
+});
+
 test('zil okunduktan sonra boşalır ama PORTFÖY UYARI ROZETİ korunur (sorun sürüyor)', async () => {
   prisma.__reset();
   prisma.__seed('tenant', [{ id:'tA', workspaceId:'wsA', name:'A', url:'https://a.example' }]);

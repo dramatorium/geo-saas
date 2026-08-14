@@ -8,7 +8,7 @@
 
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
-import { getPlanLimits } from '../../config/plans.js';
+import { getPlanLimits, TASLAK_URETIM_BASINA_TAVAN } from '../../config/plans.js';
 import { getWorkspacePlanAccess } from './planLimits.js';
 
 /* ⚠️ `UsageReservation.operation` / `UsageEvent.operation` şemada String (enum
@@ -19,8 +19,10 @@ export const USAGE_OPERATIONS = Object.freeze({
   MANUAL_SCAN: 'MANUAL_SCAN',
   COMPARISON: 'COMPARISON',
   SCHEDULED_SCAN: 'SCHEDULED_SCAN',
-  // İçerik taslağı üretimi (LLM parası). Manuel taramayla AYNI kova DEĞİL:
+  // İçerik taslağı ÜRETİMİ (LLM parası). Manuel taramayla AYNI kova DEĞİL:
   // müşterinin satın aldığı tarama hakkını taslak üretimi yemesin.
+  // ⚠️ Birim ÜRETİM ÇAĞRISI, taslak değil: bir çağrı `TASLAK_URETIM_BASINA_TAVAN`
+  //    kadar taslak yaratır ve para da çağrı başına yanar (1 site çıkarımı + 1 LLM).
   CONTENT_DRAFT: 'CONTENT_DRAFT',
 });
 
@@ -307,8 +309,13 @@ export async function getWorkspaceUsage(workspaceId) {
       periodKey: manualPeriodKey,
       period: limits.manualScanPeriod,
     },
-    // İçerik taslağı üretimi ayrı kova (LLM parası). 402 gövdesinde görünür ki
-    // kullanıcı "neden durdu" sorusunun cevabını panelden okusun.
+    /* İçerik taslağı üretimi ayrı kova (LLM parası). 402 gövdesinde görünür ki
+       kullanıcı "neden durdu" sorusunun cevabını panelden okusun.
+       ⚠️ BİRİM "ÜRETİM", "TASLAK" DEĞİL (08-14 ikinci tur denetim bulgusu):
+          sayaç istek başına 1 artıyor, bir istek ise `draftsPerRun` kadar taslak
+          yaratıyor. Panel "10 / 30 taslak" yazıyordu, gerçekte 30 üretim = en
+          fazla 90 taslak. Etiketi kodda sabitlemek yerine yanıta koyduk;
+          `unitLabel`/`draftsPerRun` sözleşmenin parçası, panel oradan yazsın. */
     contentDrafts: {
       used: draftUsed,
       reserved: draftReserved,
@@ -316,6 +323,8 @@ export async function getWorkspaceUsage(workspaceId) {
       remaining: Math.max(0, draftLimit - draftUsed - draftReserved),
       periodKey: draftPeriodKey,
       period: 'MONTHLY',
+      unitLabel: 'üretim',
+      draftsPerRun: TASLAK_URETIM_BASINA_TAVAN,
     },
   };
 }

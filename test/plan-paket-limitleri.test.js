@@ -10,16 +10,32 @@
  *    hiç hata döndürmezdi). "yapay-zeka/kurumsal → geçer" ve "abonelik yok →
  *    kademe" testleri ise ödeme yapan mevcut müşterinin hakkının kapanmadığını
  *    doğrular (regresyon kapanı).
+ *
+ * ⚠️⚠️ İKİNCİ TUR (08-14): övergü SİMETRİKTİ, yani ters yönde de eziyordu.
+ *    Ölçüm: plan FREE'ye indirilmiş ama ACTIVE `kurumsal-danismanlik` satırı
+ *    duran workspace'te `limits.injector = true`, `taramaSikligi = 'GÜNLÜK'`,
+ *    `injectorAllowed = true`. Yani ters ibraz/tahsilat sorunu yüzünden FREE'ye
+ *    düşürülen müşteri injector .zip'i indirmeye ve edge anahtarı üretmeye devam
+ *    ediyordu. Aşağıdaki "FREE taban + ACTIVE paket" testleri ESKİ KODDA DÜŞER.
  */
 
-import { beforeEach, test } from 'node:test';
+import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
 import { requirePlanFeature, assertTenantInjectorAccess } from '../middleware/planAccess.js';
 import { getWorkspacePlanAccess, TERMINAL_ABONELIK_DURUMLARI } from '../services/billing/planLimits.js';
 import { TERMINAL_SUBSCRIPTION_STATUSES } from '../services/payments/paymentService.js';
 import { tenantDashboard } from '../controllers/dashboardController.js';
+import { updateWorkspacePlan } from '../controllers/adminController.js';
 import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
+/* ⚠️ adminController → dlq.js → Redis bağlantısı açılıyor; kapatılmazsa alt-süreç
+   test bitince ASILI KALIR (admin-data-health.test.js ile aynı desen, aynı ders). */
+import { cacheConnection, connection } from '../services/queue/connection.js';
+
+after(() => {
+  connection.disconnect();
+  cacheConnection.disconnect();
+});
 
 const WS = 'ws-paket';
 const TENANT = 'tnt-paket';
@@ -80,6 +96,61 @@ test('iptal/ödenmemiş abonelik övergüsü UYGULANMAZ (bayat satır özellik a
   const access = await getWorkspacePlanAccess(WS);
   assert.equal(access.packageId, null, 'terminal abonelik paket övergüsü vermez');
   assert.equal(access.limits.injector, false, 'iptal sonrası injector kapalı');
+});
+
+// ───────── TERS YÖN: kademe TAVAN, paket genişletemez (08-14 ikinci tur) ─────────
+
+test('FREE kademe + ACTIVE kurumsal-danismanlik: injector KAPALI, sıklık HAFTALIK', async () => {
+  // Ters ibraz/tahsilat sorunu senaryosu: operatör planı FREE'ye çekti, abonelik
+  // satırı ACTIVE kaldı (iyzico tarafı henüz iptal edilmedi).
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'FREE' } });
+  abonelikEkle('kurumsal-danismanlik');
+  const access = await getWorkspacePlanAccess(WS);
+  assert.equal(access.plan, 'FREE');
+  assert.equal(access.packageId, 'kurumsal-danismanlik', 'abonelik terminal değil, paket okunuyor');
+  assert.equal(access.limits.injector, false, 'ESKİ KODDA true DÖNÜYORDU: paket kademeyi eziyordu');
+  assert.equal(access.limits.taramaSikligi, 'HAFTALIK', 'ESKİ KODDA GÜNLÜK DÖNÜYORDU');
+  assert.equal(access.limits.contentDrafts, 0, 'FREE kotaları aynen duruyor');
+});
+
+test('FREE kademe + ACTIVE yapay-zeka-danismanlik: injector kapıları 403 veriyor', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'FREE' } });
+  abonelikEkle('yapay-zeka-danismanlik');
+
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
+  const err = await runMiddleware(requirePlanFeature('injector'), req, mockRes());
+  assert.equal(err?.statusCode, 403, 'ESKİ KODDA GEÇİYORDU: FREE müşteri .zip indirebiliyordu');
+
+  await assert.rejects(
+    () => assertTenantInjectorAccess(TENANT),
+    (hata) => hata.statusCode === 403 && hata.details.feature === 'injector',
+    'edge anahtarı üretimi de kapanmalı',
+  );
+});
+
+test('dashboard tenant detayı: FREE + ACTIVE kurumsal → injectorAllowed false', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'FREE' } });
+  abonelikEkle('kurumsal-danismanlik');
+  const res = mockRes();
+  await tenantDashboard(mockReq({ user: { role: 'CLIENT', workspaceId: WS }, params: { id: TENANT } }), res);
+  assert.equal(res.body.planAccess.injectorAllowed, false, 'ESKİ KODDA true DÖNÜYORDU');
+});
+
+test('admin planı FREE\'ye indirince erişim GERÇEKTEN kapanıyor + canlı abonelik raporlanıyor', async () => {
+  abonelikEkle('yapay-zeka-danismanlik');
+  const res = mockRes();
+  await updateWorkspacePlan(
+    mockReq({ user: { role: 'ADMIN', sub: 'admin-1' }, params: { workspaceId: WS }, body: { plan: 'FREE' } }),
+    res,
+  );
+  assert.equal(res.body.workspace.plan, 'FREE');
+  // Operatör "Plan güncellendi." görüp geçmesin: tahsilat sürüyor, iyzico'da da iptal şart.
+  assert.equal(res.body.activeSubscription?.packageId, 'yapay-zeka-danismanlik');
+  assert.equal(res.body.activeSubscription?.status, 'ACTIVE');
+  assert.equal(res.body.subscriptionLookupFailed, false);
+
+  const access = await getWorkspacePlanAccess(WS);
+  assert.equal(access.limits.injector, false, 'ESKİ KODDA plan düşse de injector AÇIK kalıyordu');
 });
 
 test('terminal abonelik durumları paymentService ile aynı kümede (drift kapanı)', () => {

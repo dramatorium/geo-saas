@@ -18,6 +18,8 @@ import { requirePlanFeature } from '../middleware/planAccess.js';
 import { usageGuard } from '../middleware/usageGuard.js';
 import { settleUsage } from '../middleware/usageSettle.js';
 import { USAGE_OPERATIONS, getWorkspaceUsage } from '../services/billing/usageService.js';
+import { autoGenerateContentDrafts } from '../services/content/contentDrafts.js';
+import { TASLAK_URETIM_BASINA_TAVAN } from '../config/plans.js';
 import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -111,6 +113,104 @@ test('settleUsage: rezervasyonsuz (ADMIN) çağrıda kullanım kaydı yazılmaz'
   assert.equal(res.statusCode, 201);
   assert.equal(await prisma.usageEvent.count(), 0);
   assert.equal(await prisma.usageReservation.count(), 0);
+});
+
+/* ⚠️ BİRİM SÖZLEŞMESİ (08-14 ikinci tur): kota İSTEK sayıyor, panel ise "taslak"
+   yazıyordu; bir istek `TASLAK_URETIM_BASINA_TAVAN` kadar taslak üretiyor, yani
+   PRO'nun 30'u en fazla 90 taslak demek. Birimi kotaya değil ETİKETE taşıdık
+   (para üretim başına yanıyor) ve etiketi API söylüyor; panel oradan yazacak. */
+test('kullanım yanıtı birimi "üretim" olarak bildiriyor (panel "taslak" yazmasın)', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
+  const usage = await getWorkspaceUsage(WS);
+  assert.equal(usage.contentDrafts.unitLabel, 'üretim');
+  assert.equal(usage.contentDrafts.draftsPerRun, TASLAK_URETIM_BASINA_TAVAN);
+  assert.equal(usage.contentDrafts.limit, 30, 'limit üretim sayısı (taslak değil)');
+});
+
+/* ───────── HAFTALIK NÖBET (autopilot) — aynı kapı, ikinci yüzey ─────────
+   ⚠️⚠️ Bulgu (08-14 ikinci tur): plan+kota kapısı YALNIZ HTTP ucuna kondu.
+      Pazar 03:00 nöbeti `findMany({isActive:true})` ile tüm tenant'ları dolaşıp
+      `autoGenerateContentDrafts` çağırıyordu; plana bakmıyor, kota rezerve
+      etmiyordu. FREE hesap ömür boyu 1 taramasını kullandıktan sonra bile her
+      hafta LLM üretimi tetikliyor, ücretli hesapta da sayaç hiç düşmüyordu.
+      Aşağıdaki testlerin tamamı ESKİ KODDA DÜŞER. */
+
+/** Autopilot testleri için: üretimin tetiklendiğini ölçen sahte üretici. */
+function sahteUretici(kayit) {
+  return async (tenantId) => {
+    kayit.cagrildi = true;
+    kayit.tenantId = tenantId;
+    return [{ id: 'd1' }, { id: 'd2' }];
+  };
+}
+
+test('autopilot FREE hesapta ÜRETMEZ (nöbet plan kapısını atlayamıyor)', async () => {
+  const kayit = { cagrildi: false };
+  const sonuc = await autoGenerateContentDrafts(TENANT, { generateFn: sahteUretici(kayit) });
+  assert.equal(kayit.cagrildi, false, 'ESKİ KODDA ÜRETİM KOŞUYORDU (LLM parası)');
+  assert.equal(sonuc.generated, 0);
+  assert.match(sonuc.skipped, /plan içerik taslağı üretimini kapsamıyor/);
+  assert.equal(await prisma.usageReservation.count(), 0);
+  assert.equal(await prisma.usageEvent.count(), 0);
+});
+
+test('autopilot PRO hesapta üretir ve TAM OLARAK BİR kullanım kaydı yazar', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
+  const kayit = { cagrildi: false };
+  const sonuc = await autoGenerateContentDrafts(TENANT, { generateFn: sahteUretici(kayit) });
+  assert.equal(kayit.cagrildi, true);
+  assert.equal(kayit.tenantId, TENANT);
+  assert.equal(sonuc.generated, 2);
+
+  // ESKİ KODDA 0 kayıt yazılıyordu: Faturalandırma ekranı gerçek harcamayı göstermiyordu.
+  assert.equal(await prisma.usageEvent.count({ where: { workspaceId: WS } }), 1);
+  const usage = await getWorkspaceUsage(WS);
+  assert.equal(usage.contentDrafts.used, 1);
+  assert.equal(usage.contentDrafts.reserved, 0, 'rezervasyon tüketildi, açık kalmadı');
+  assert.equal(usage.contentDrafts.remaining, 29);
+  // Kova ayrı: satılan manuel tarama hakkı autopilot'tan etkilenmiyor.
+  assert.equal(usage.manualScans.used, 0);
+});
+
+test('autopilot kota dolunca sessizce atlar (sınırsız haftalık üretim kapandı)', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
+  const periodKey = new Date().toISOString().slice(0, 7);
+  for (let i = 0; i < 30; i += 1) {
+    await prisma.usageEvent.create({
+      data: {
+        workspaceId: WS, operation: USAGE_OPERATIONS.CONTENT_DRAFT, periodKey,
+        amount: 1, reason: 'used', reservationId: `r${i}`,
+      },
+    });
+  }
+  const kayit = { cagrildi: false };
+  const sonuc = await autoGenerateContentDrafts(TENANT, { generateFn: sahteUretici(kayit) });
+  assert.equal(kayit.cagrildi, false);
+  assert.match(sonuc.skipped, /kotası dolu/);
+});
+
+test('autopilot üretimi patlarsa rezervasyon BIRAKILIR (kota yanmaz)', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
+  const sonuc = await autoGenerateContentDrafts(TENANT, {
+    generateFn: async () => { throw new Error('LLM sağlayıcısı kapalı'); },
+  });
+  assert.equal(sonuc.generated, 0);
+  assert.match(sonuc.skipped, /LLM sağlayıcısı kapalı/);
+  assert.equal(await prisma.usageEvent.count(), 0, 'başarısız üretim kullanım yazmamalı');
+  const rezervasyonlar = await prisma.usageReservation.findMany({ where: { workspaceId: WS } });
+  assert.equal(rezervasyonlar.length, 1);
+  assert.equal(rezervasyonlar[0].status, 'RELEASED');
+  const usage = await getWorkspaceUsage(WS);
+  assert.equal(usage.contentDrafts.remaining, 30);
+});
+
+test('autopilot workspace\'siz tenant\'ta (pilot/ADMIN) kotasız çalışmaya devam eder', async () => {
+  prisma.__seed('tenant', [{ id: 'tnt-pilot', name: 'Pilot', url: 'https://p.example', workspaceId: null }]);
+  const kayit = { cagrildi: false };
+  const sonuc = await autoGenerateContentDrafts('tnt-pilot', { generateFn: sahteUretici(kayit) });
+  assert.equal(kayit.cagrildi, true, 'pilot hesapların autopilot\'u kapanmamalı');
+  assert.equal(sonuc.generated, 2);
+  assert.equal(await prisma.usageReservation.count(), 0, 'workspace yok → rezervasyon da yok');
 });
 
 /* Kapılar rota dosyasından silinirse yukarıdaki birim testleri yine geçerdi

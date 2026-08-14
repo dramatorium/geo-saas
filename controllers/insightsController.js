@@ -1134,11 +1134,41 @@ export async function publishTechnicalFix(req, res) {
   res.status(201).json({ error: false, wpPostId, wpUrl, count: assembled.suggestions.length });
 }
 
-/** POST /api/v1/insights/:tenantId/technical-crawl/run — taramayı şimdi çalıştır (ADMIN). */
+/**
+ * POST /api/v1/insights/:tenantId/technical-crawl/run — taramayı şimdi çalıştır.
+ *
+ * ⚠️⚠️ 08-14 ikinci tur bulgusu: `crawlTenantSite` hatayı yutup
+ *    `{skipped:true, reason:'error'}` döndürüyor ve SATIR YAZMIYOR; buradaki
+ *    `res.status(result.skipped ? 200 : 201)` bunu 200 diye gösterince panel
+ *    yeşil "Teknik tarama tamamlandı." basıyordu. Uç aynı gün CLIENT'e açıldığı
+ *    için bu yanlış "başarılı" ilk kez müşteri ekranına düşüyordu.
+ *
+ * SÖZLEŞME (panel buna göre yazacak):
+ *   201 { error:false, skipped:false, reason:null, checkId, brokenLinks, ... }
+ *   409 { error:true,  ... }  → tenant'ın site adresi yok (reason 'no_url')
+ *   404 { error:true,  ... }  → tenant kaydı yok (reason 'no_tenant')
+ *   502 { error:true,  ... }  → tarama/kayıt patladı; details.code =
+ *                               'TECHNICAL_CRAWL_FAILED'. Hiçbir satır yazılmadı,
+ *                               ekranda "tamamlandı" YAZILMAMALI.
+ * ⚠️ Sağlayıcı/istisna mesajı istemciye KOYULMUYOR (prod'da `clientMessage`
+ *    5xx'te zaten genel mesaja çeviriyor); gerçek sebep `[tech-crawl]` log
+ *    satırında ve Sentry'de duruyor.
+ */
 export async function runTechnicalCrawl(req, res) {
   const { tenantId } = req.params;
   const result = await crawlTenantSite(tenantId);
-  res.status(result.skipped ? 200 : 201).json({ error: false, ...result });
+  if (result.skipped) {
+    if (result.reason === 'no_tenant') throw new AppError('Tenant bulunamadı.', 404);
+    if (result.reason === 'no_url') {
+      throw new AppError('Bu sitenin adresi tanımlı değil, teknik tarama çalıştırılamıyor.', 409, {
+        code: 'TECHNICAL_CRAWL_NO_URL',
+      });
+    }
+    throw new AppError('Teknik tarama tamamlanamadı, sonuç kaydedilmedi. Bir süre sonra tekrar deneyin.', 502, {
+      code: 'TECHNICAL_CRAWL_FAILED',
+    });
+  }
+  res.status(201).json({ error: false, reason: null, ...result });
 }
 
 /** POST /api/v1/insights/:tenantId/pilot/email — pilot raporunu şimdi e-postala (ADMIN). */

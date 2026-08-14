@@ -299,7 +299,15 @@ router.get(
    ⚠️ Sıra bilinçli: limitleyici → plan kapısı → kota rezervasyonu. Limitleyici en
       önde ki reddedilen istek plan/kota sorgularını hiç açmasın.
    ⚠️ `settleUsage`: uç senkron çalışıyor (kuyruk yok) → rezervasyonu başarıda
-      tüketen, hatada bırakan sarmalayıcı. Gerekçesi middleware/usageSettle.js'te. */
+      tüketen, hatada bırakan sarmalayıcı. Gerekçesi middleware/usageSettle.js'te.
+   ⚠️⚠️ KOTA BİRİMİ "ÜRETİM", TASLAK DEĞİL: `usageGuard` istek başına 1 rezerve
+      eder, tek istek ise en fazla `TASLAK_URETIM_BASINA_TAVAN` (3) taslak yaratır.
+      PRO'nun 30'u = ayda 30 üretim (≤90 taslak). Taslak birimine ÇEVİRMEDİK
+      çünkü para üretim başına yanıyor (1 site çıkarımı + 1 LLM çağrısı, taslak
+      sayısı aynı çağrının içinde) ve rezervasyon üretimden ÖNCE açılıyor, yani
+      gerçek taslak sayısı henüz bilinmiyor; üst sınırı rezerve edip sonra
+      düşürmek kullanıcıya "3 hakkım gitti, 1 taslak aldım" olarak yansırdı.
+      Panel etiketi API'den geliyor (`usage.contentDrafts.unitLabel`). */
 router.post(
   '/:tenantId/content-drafts/generate',
   authenticate,
@@ -314,6 +322,13 @@ router.post(
   asyncHandler(settleUsage(generateContentDrafts, { reason: 'content-drafts-failed' }))
 );
 
+/* Onay ve yayın uçlarında plan kapısı BİLEREK YOK (08-14 ikinci turda soruldu,
+   ölçülerek karar verildi): ikisi de sağlayıcı parası harcamıyor (onay tek satır
+   status güncellemesi, yayın müşterinin KENDİ WordPress'ine kendi kimliğiyle
+   yazıyor). Kapı koymak, ücretliyken üretilmiş bir taslağı sonradan FREE'ye düşen
+   müşterinin elinden almak olurdu; üretim kapısı zaten üretimin kendisinde.
+   ⚠️ FREE bir hesapta taslak OLUŞMASININ tek yolu geçmişte ücretli olmak: manuel
+      uç 403, autopilot da artık plan kapısının arkasında. */
 router.patch(
   '/:tenantId/content-drafts/:draftId/approve',
   authenticate,

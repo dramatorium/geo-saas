@@ -134,6 +134,14 @@ export async function runWeeklyHeartbeat() {
       // "Autopilot" içerik hattı: onay kuyruğu boşsa taze taramadaki en zayıf
       // sorgular için yeni grounded taslaklar üret — yayın her zaman insan
       // onayından geçer (panel/WP'de tek tık onayla-yayınla). Asla fırlatmaz.
+      // ⚠️⚠️ PLAN + KOTA KAPISI `autoGenerateContentDrafts`İN İÇİNDE (08-14 ikinci
+      //    tur): bu döngü `findMany({isActive:true})` ile TÜM tenant'ları dolaşıyor
+      //    ve buradaki çağrı eskiden ne plana bakıyor ne kota rezerve ediyordu, yani
+      //    HTTP ucunda kapatılan "FREE hesap sınırsız LLM üretimi tetikliyor" deliği
+      //    nöbet tarafından açık kalmıştı. Kapıyı servise koyduk (buraya değil) ki
+      //    yeni bir çağıran (başka bir cron, elle tetikleme) onu atlayamasın.
+      //    Buraya tenant döngüsü içinde ikinci bir kapı EKLEME: rezervasyonun tek
+      //    sahibi olmalı, yoksa çift rezervasyon/çift bırakma çıkar.
       await autoGenerateContentDrafts(tenant.id);
       // Autopilot yayın: panelde onaylanmış taslakları tenant'ın WP'sine DRAFT
       // olarak bas (WP bağlantısı varsa). İnsan son onayı WP draft'ında verir;

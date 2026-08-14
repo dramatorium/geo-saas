@@ -127,6 +127,14 @@ model Tenant {
   siteContentState        Json?        // ham içerik değil: sayfa URL/hash/boyut özeti
   siteContentScannedAt    DateTime?
   siteContentChangedAt    DateTime?
+  // Teknik SEO taramasının SON DENEME damgası (sonucundan bağımsız; tarama
+  // BAŞLARKEN yazılır). Bekleme (`middleware/crawlCooldown.js`) eskiden yalnız
+  // TechnicalCrawl satırına bakıyordu: satır tarama BİTİNCE yazıldığı için
+  // (a) hata yolunda hiç bekleme kurulmuyordu, (b) ilk tarama sürerken gelen
+  // istekler de kapıdan geçiyordu. Damga TechnicalCrawl'a yazılmıyor çünkü o
+  // tablo panel/pilot raporlarının veri kaynağı; başarısız/yarım satır oraya
+  // "0 kırık link" diye yansırdı.
+  technicalCrawlAttemptAt DateTime?
   isActive                Boolean      @default(true)
   workspaceId             String?
   createdAt               DateTime     @default(now())

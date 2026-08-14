@@ -6,9 +6,16 @@
  */
 
 /* ⚠️ `contentDrafts` (08-14): içerik taslağı üretimi GERÇEK LLM parası harcıyor
-   (site metni çıkarımı + tek üretim çağrısı, taslak başına). Uç eskiden ne plan
-   ne kota kapısı taşıyordu; ömür boyu 1 tarama hakkı olan FREE hesap "Toplu
-   taslak" düğmesine arka arkaya basarak sınırsız üretim tetikleyebiliyordu.
+   (site metni çıkarımı + tek üretim çağrısı). Uç eskiden ne plan ne kota kapısı
+   taşıyordu; ömür boyu 1 tarama hakkı olan FREE hesap "Toplu taslak" düğmesine
+   arka arkaya basarak sınırsız üretim tetikleyebiliyordu.
+   ⚠️⚠️ BİRİMİ "ÜRETİM", "TASLAK" DEĞİL (08-14 ikinci tur, denetim bulgusu).
+   Bir üretim çağrısı `TASLAK_URETIM_BASINA_TAVAN` kadar taslak yaratır, yani
+   PRO'nun 30'u = ayda 30 üretim = en fazla 90 taslak. Sayacı taslağa çevirmedik
+   çünkü PARA ÜRETİM BAŞINA yanıyor (üretim başına 1 site çıkarımı + 1 LLM
+   çağrısı; taslak sayısı aynı çağrının içinde). Panelde "10 / 30 taslak" yazan
+   etiket yanlıştı; kullanım yanıtı artık birimi kendisi söylüyor
+   (`services/billing/usageService.js` → `getWorkspaceUsage().contentDrafts.unitLabel`).
    FREE 0 = ücretli özellik (requirePlanFeature falsy'de 403 verir); ücretli
    kademelerde manuel tarama ile AYNI sayı ama AYRI kova, çünkü müşterinin
    sattığımız "manuel tarama" hakkını taslak üretimiyle yemesi şikâyet konusu
@@ -16,6 +23,12 @@
    ⚠️ `taramaSikligi` kademede HER ZAMAN 'HAFTALIK'; 'GÜNLÜK' yalnız Kurumsal
    PAKETİNDE var (aşağıdaki `limitler`). Zamanlayıcı bu alana bakıyor
    (`services/scheduler/dailyScanHeartbeat.js`), yani artık gösterim değil. */
+/* Bir içerik-taslağı ÜRETİMİNİN yaratabileceği en fazla taslak sayısı.
+   Burada duruyor (services/content/contentDrafts.js'te değil) çünkü hem üretici
+   hem kullanım/kota yanıtı okuyor; contentDrafts ↔ usageService arasında karşılıklı
+   import (döngü) kurmamak için tek ev bu katalog. */
+export const TASLAK_URETIM_BASINA_TAVAN = 3;
+
 export const PLAN_LIMITS = Object.freeze({
   FREE: Object.freeze({
     sites: 1,
@@ -70,6 +83,10 @@ export const PLAN_LIMITS = Object.freeze({
  *    taşıyor ve `getPaketLimitleri()` onu kademenin ÜSTÜNE biniyor.
  *    `BillingSubscription.packageId` zaten kayıtlı, yani hangi paketin
  *    alındığı biliniyor.
+ * ⚠️⚠️ ÖVERGÜ TEK YÖNLÜ: YALNIZ KISITLAR. `limitler` içine `injector:true`
+ *    yazmak o hakkı AÇMAZ; kademe zaten vermiyorsa kapalı kalır (gerekçe ve
+ *    ölçüm `kisitlayiciBirlesim` başlığında). Bir paketle yeni bir hak satmak
+ *    istiyorsan önce kademeyi (`PLAN_LIMITS`) yükselt.
  * ⚠️⚠️ 08-14'E KADAR BU ÖVERGÜ HİÇBİR KAPIDA KULLANILMIYORDU. `getPaketLimitleri`
  *    yalnız `controllers/billingController.js`te GÖSTERİM için çağrılıyordu;
  *    yetki kapılarının tamamı `getPlanLimits(plan)` ile kademeye bakıyordu →
@@ -157,14 +174,77 @@ export const BILLING_PACKAGES = Object.freeze({
   }),
 });
 
+/* Tarama sıklığı merdiveni: büyük sayı = daha çok hak. Tanınmayan bir değer
+   (yazım hatası) 0 alır ve kademeye düşer, sessizce hak açmasın. */
+const TARAMA_SIKLIGI_SIRASI = Object.freeze({ HAFTALIK: 1, 'GÜNLÜK': 2 });
+
 /**
- * Paketin etkin limitleri: kademe limitleri + paketin kendi övergüleri.
+ * Paket övergüsünü kademe limitlerinin üstüne TEK YÖNLÜ uygular: paket bir hakkı
+ * yalnız KAPATABİLİR/DARALTABİLİR, asla açamaz. Kademe (`Workspace.plan`) TAVAN.
+ *
+ * ⚠️⚠️ NEDEN TEK YÖNLÜ (08-14 ikinci tur, denetimde ÖLÇÜLDÜ): birleşim
+ *    `{...taban, ...pkg.limitler}` idi ve simetrikti, yani paket kademeyi iki
+ *    yönde de eziyordu. Ters ibraz / kötüye kullanım / tahsilat sorunu yüzünden
+ *    FREE'ye indirilen bir müşteride ACTIVE `kurumsal-danismanlik` satırı
+ *    duruyorsa ölçüm şuydu: plan=FREE → `limits.injector = true`,
+ *    `taramaSikligi = 'GÜNLÜK'`, `injectorAllowed = true`. Yani injector .zip
+ *    indirmesi + edge anahtarı üretimi plan düşürüldüğü hâlde AÇIK kalıyordu.
+ *    (`planAllowsInjector('FREE')` döneminde bu delik YOKTU; simetrik birleşim
+ *    onu ayna görüntüsüyle geri getirmişti.)
+ * ⚠️ Kurallar tip bazında:
+ *    - bayrak (boolean): `taban && paket` → paket yalnız kapatır.
+ *      Kademede HİÇ tanımlı olmayan bir bayrak KAPALI sayılır: yeni bir yetki
+ *      anahtarını önce `PLAN_LIMITS`e yazmak zorunludur, yoksa paket tek başına
+ *      açamaz (sessiz hak açılmasını imkânsız kılan taraf bu).
+ *    - sayı: `Math.min` → paket yalnız daraltır.
+ *    - `taramaSikligi`: yükseltme (HAFTALIK → GÜNLÜK) YALNIZ kademe zamanlanmış
+ *      taramayı zaten veriyorsa geçer. FREE'de `scheduledScans:false`, yani
+ *      satmadığımız günlük tarama açılmaz ve panel de "günlük" yazmaz.
+ *    - `manualScanPeriod`: LIFETIME, MONTHLY'den daha kısıtlıdır; hangisi
+ *      LIFETIME ise o kazanır.
+ *    - tanınmayan anahtar: kademe kazanır; kademede karşılığı yoksa hiç eklenmez.
+ * ⚠️ HAK KAPATMIYOR: üç paketin de kademesi PRO ve övergüleri PRO tabanında
+ *    aynen çıkıyor (seo → injector false, yapay-zeka → true, kurumsal → GÜNLÜK).
+ *    Değişen tek şey FREE/eksik kademe altındaki davranış.
+ */
+function kisitlayiciBirlesim(taban, overgu) {
+  const sonuc = { ...taban };
+  for (const [anahtar, deger] of Object.entries(overgu || {})) {
+    if (deger === undefined) continue;
+    const tabanDeger = taban[anahtar];
+
+    if (typeof deger === 'boolean' || typeof tabanDeger === 'boolean') {
+      sonuc[anahtar] = Boolean(tabanDeger) && Boolean(deger);
+      continue;
+    }
+    if (typeof deger === 'number') {
+      sonuc[anahtar] = typeof tabanDeger === 'number' ? Math.min(tabanDeger, deger) : 0;
+      continue;
+    }
+    if (anahtar === 'taramaSikligi') {
+      const paketSira = TARAMA_SIKLIGI_SIRASI[deger] || 0;
+      const tabanSira = TARAMA_SIKLIGI_SIRASI[tabanDeger] || 0;
+      if (!paketSira) continue; // tanınmayan sıklık → kademe değeri kalsın
+      sonuc[anahtar] = (paketSira > tabanSira && !taban.scheduledScans) ? tabanDeger : deger;
+      continue;
+    }
+    if (anahtar === 'manualScanPeriod') {
+      sonuc[anahtar] = (tabanDeger === 'LIFETIME' || deger === 'LIFETIME') ? 'LIFETIME' : tabanDeger;
+      continue;
+    }
+    // Tanınmayan anahtar: bilinçli olarak yok sayılır (kademe ne diyorsa o).
+  }
+  return sonuc;
+}
+
+/**
+ * Paketin etkin limitleri: kademe limitleri + paketin (yalnız kısıtlayan) övergüsü.
  * ⚠️ `packageId` yoksa (eski abonelikler) yalnız kademe limitleri döner.
  */
 export function getPaketLimitleri(plan, packageId) {
   const taban = PLAN_LIMITS[plan] || PLAN_LIMITS.FREE;
   const pkg = packageId ? BILLING_PACKAGES[String(packageId).trim()] : null;
-  return pkg && pkg.limitler ? { ...taban, ...pkg.limitler } : { ...taban };
+  return pkg && pkg.limitler ? kisitlayiciBirlesim(taban, pkg.limitler) : { ...taban };
 }
 
 export function getBillingPackage(packageId) {
@@ -192,6 +272,7 @@ export function formatTRY(amount) {
 export default {
   BILLING_PACKAGES,
   PLAN_LIMITS,
+  TASLAK_URETIM_BASINA_TAVAN,
   getBillingPackage,
   listBillingPackages,
   getPaketLimitleri,

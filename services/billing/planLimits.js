@@ -13,15 +13,28 @@
  *    Terminal durumda (CANCELED/UNPAID/EXPIRED) övergüyü uygulasaydık, iptal etmiş
  *    bir `yapay-zeka-danismanlik` müşterisi FREE'ye düştükten sonra bile
  *    `injector:true` övergüsüyle injector'ı AÇIK tutardı. Terminal → yalnız kademe.
+ *    ⚠️ Bu artık TEK BAŞINA savunma değil, ikinci katman: `getPaketLimitleri`
+ *       övergüyü tek yönlü (yalnız kısıtlayan) uyguluyor, yani ACTIVE kalmış bayat
+ *       bir satır bile kademeyi genişletemez (bkz. `config/plans.js`).
  *
  * ⚠️ GEÇİŞ DAVRANIŞI (bilinçli): `packageId` boş / abonelik satırı hiç yok
  *    (operatörün elle PRO yaptığı workspace'ler, eski kayıtlar) → yalnız kademe
  *    limitleri. Yani bu değişiklik hiçbir mevcut müşterinin hakkını kapatmıyor;
  *    kapanan tek şey, paketin kendisinin "yok" dediği özellik.
- * ⚠️ OPERATÖR NOTU: paket övergüsü kademeyi EZER. Bir müşteriye elle yetki
- *    açarken yalnız `Workspace.plan`ı yükseltmek YETMEZ; ACTIVE bir
- *    `seo-danismanlik` satırı duruyorsa injector yine kapalı kalır. Ya abonelik
- *    satırının `packageId`sini yeni pakete taşı ya da satırı terminal duruma çek.
+ *
+ * ⚠️⚠️ OPERATÖR NOTU, İKİ YÖN DE BURADA:
+ *    VERME yönü: paket övergüsü kademeyi DARALTIR. Bir müşteriye elle yetki
+ *      açarken yalnız `Workspace.plan`ı yükseltmek YETMEZ; ACTIVE bir
+ *      `seo-danismanlik` satırı duruyorsa injector yine kapalı kalır. Ya abonelik
+ *      satırının `packageId`sini yeni pakete taşı ya da satırı terminal duruma çek.
+ *    GERİ ALMA yönü: planı FREE'ye çekmek YETER, çünkü kademe tavandır; bayat
+ *      ACTIVE paket satırı injector'ı geri AÇAMAZ (08-14 ikinci turda ölçülen ve
+ *      kapatılan delik tam buydu). Ama plan düşürmek TAHSİLATI DURDURMAZ:
+ *      `PATCH /api/admin/workspaces/:id/plan` yalnız `Workspace.plan` yazar,
+ *      iyzico aboneliği çalışmaya devam eder. Erişimi kapattığın müşterinin
+ *      parasını da çekmeye devam etmemek için aboneliği iyzico tarafında da
+ *      iptal et; uç bu durumda uyarı logluyor ve yanıtında `activeSubscription`
+ *      döndürüyor (`controllers/adminController.js` → `updateWorkspacePlan`).
  *
  * ⚠️ HATA YUTMUYORUZ: `billingSubscription` okuması workspace okumasıyla AYNI
  *    veritabanında. Yakalayıp sessizce kademeye düşmek, DB titrediğinde satılmamış

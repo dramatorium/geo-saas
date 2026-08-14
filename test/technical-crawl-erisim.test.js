@@ -16,7 +16,31 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import prisma from '../services/db/prisma.js';
 import { requireCrawlCooldown, CRAWL_COOLDOWN_MINUTES } from '../middleware/crawlCooldown.js';
+import { crawlTenantSite } from '../services/seo/technicalCrawl.js';
+import { runTechnicalCrawl } from '../controllers/insightsController.js';
 import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
+
+/** Ağa çıkmadan tarama koşturmak için: sabit gövde döndüren enjeksiyonlar. */
+const SAYFA = '<html><head><title>S</title></head><body><a href="/ic"></a></body></html>';
+const taramaSecenekleri = {
+  getFn: async (url) => ({ status: 200, finalUrl: url, body: SAYFA }),
+  headFn: async () => ({ status: 200, location: null }),
+  pageUrls: ['https://t.example/'],
+};
+
+/**
+ * Bir fakePrisma tablo metodunu geçici olarak patlatır (DB arızası taklidi).
+ * ⚠️ `delete` ile geri alınıyor: atama yapılırsa prototip metodu gölgede kalır ve
+ *    sızıntı sonraki testlere taşınır (`__reset` yalnız satırları siliyor).
+ */
+async function dbPatlatarak(tablo, metod, calistir) {
+  prisma[tablo][metod] = async () => { throw new Error('DB düştü'); };
+  try {
+    return await calistir();
+  } finally {
+    delete prisma[tablo][metod];
+  }
+}
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TENANT = 'tnt-crawl';
@@ -83,4 +107,83 @@ test('ADMIN beklemeden muaf (destek sırasında arka arkaya koşturur)', async (
   const req = mockReq({ user: { role: 'ADMIN' }, params: { tenantId: TENANT } });
   const err = await runMiddleware(requireCrawlCooldown(), req, mockRes());
   assert.equal(err, undefined);
+});
+
+/* ───────── SONUÇ DÜRÜSTLÜĞÜ + SONUÇTAN BAĞIMSIZ BEKLEME (08-14 ikinci tur) ─────────
+   ⚠️ Bulgu A: `crawlTenantSite` hatayı yutup `{skipped:true, reason:'error'}`
+      döndürüyor ve satır YAZMIYOR; controller `result.skipped ? 200 : 201` dediği
+      için istemciye 200 + `error:false` gidiyordu → panel yeşil "Teknik tarama
+      tamamlandı." basıyordu. Uç aynı gün CLIENT'e açıldı, yani yalan ilk kez
+      müşteri ekranındaydı.
+   ⚠️ Bulgu B: satır yazılmadığı için bekleme de HİÇ kurulmuyordu; her istek
+      ≤12 sayfa + ≤40 bağlantı isteği demek. Bekleme artık taramanın SONUCUNDAN
+      bağımsız (`Tenant.technicalCrawlAttemptAt`, tarama BAŞLARKEN yazılıyor).
+   Aşağıdaki dört test ESKİ KODDA DÜŞER. */
+
+test('tarama patlarsa uç 502 veriyor (200 + "tamamlandı" yalanı bitti)', async () => {
+  const res = mockRes();
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: 'ws-crawl' }, params: { tenantId: TENANT } });
+  await dbPatlatarak('tenant', 'findUnique', async () => {
+    await assert.rejects(
+      () => runTechnicalCrawl(req, res),
+      (err) => err.statusCode === 502 && err.details?.code === 'TECHNICAL_CRAWL_FAILED',
+      'ESKİ KODDA 200 + error:false DÖNÜYORDU',
+    );
+  });
+  assert.equal(res.finished, false, 'hata yolunda gövde gönderilmemeli');
+});
+
+test('site adresi olmayan tenant 409 alıyor (skipped\'ı 200 saymak yanlıştı)', async () => {
+  prisma.__seed('tenant', [{ id: 'tnt-adressiz', name: 'A', url: '', workspaceId: 'ws-crawl' }]);
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: 'ws-crawl' }, params: { tenantId: 'tnt-adressiz' } });
+  await assert.rejects(
+    () => runTechnicalCrawl(req, mockRes()),
+    (err) => err.statusCode === 409 && err.details?.code === 'TECHNICAL_CRAWL_NO_URL',
+  );
+});
+
+test('tenant kaydı yoksa 404 (aynı skipped kovasında değil)', async () => {
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: 'ws-crawl' }, params: { tenantId: 'yok' } });
+  await assert.rejects(
+    () => runTechnicalCrawl(req, mockRes()),
+    (err) => err.statusCode === 404,
+  );
+});
+
+test('BAŞARISIZ tarama da beklemeyi kuruyor (sitesi patlayan müşteri arka arkaya basamaz)', async () => {
+  prisma.__seed('tenant', [{ id: 'tnt-hata', name: 'H', url: 'https://t.example/', workspaceId: 'ws-crawl' }]);
+  // Tarama koşuyor ama SONUÇ YAZILAMIYOR (DB arızası): eskiden ne satır ne damga
+  // kalıyordu, yani bekleme hiç kurulmuyordu.
+  const sonuc = await dbPatlatarak('technicalCrawl', 'create', () =>
+    crawlTenantSite('tnt-hata', taramaSecenekleri));
+  assert.equal(sonuc.skipped, true);
+  assert.equal(sonuc.reason, 'error');
+  assert.equal(prisma.technicalCrawl.rows.length, 0, 'başarısız tarama satır yazmamalı (panel/pilot raporu kirlenmesin)');
+
+  const damga = (await prisma.tenant.findUnique({ where: { id: 'tnt-hata' } })).technicalCrawlAttemptAt;
+  assert.ok(damga, 'deneme damgası taramadan ÖNCE yazılmalı');
+
+  const res = mockRes();
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: 'ws-crawl' }, params: { tenantId: 'tnt-hata' } });
+  const err = await runMiddleware(requireCrawlCooldown(), req, res);
+  assert.equal(err?.statusCode, 429, 'ESKİ KODDA BEKLEME HİÇ KURULMUYORDU');
+  assert.equal(err.details.code, 'CRAWL_COOLDOWN');
+});
+
+test('başarılı tarama 201 gövdesini + damgayı birlikte üretiyor', async () => {
+  const sonuc = await crawlTenantSite(TENANT, taramaSecenekleri);
+  assert.equal(sonuc.skipped, false);
+  assert.ok(sonuc.checkId, 'satır yazılmalı');
+  const damga = (await prisma.tenant.findUnique({ where: { id: TENANT } })).technicalCrawlAttemptAt;
+  assert.ok(damga, 'başarı yolunda da damga var (bekleme tek kaynaktan okunuyor)');
+});
+
+test('uç sözleşmesi: skipped artık 200 değil (kaynak nöbetçisi)', () => {
+  const source = readFileSync(path.join(ROOT, 'controllers', 'insightsController.js'), 'utf8');
+  const start = source.indexOf('export async function runTechnicalCrawl');
+  assert.ok(start > -1, 'handler bulunamadı');
+  const block = source.slice(start, source.indexOf('\nexport ', start + 10));
+  assert.ok(!/result\.skipped \? 200/.test(block), 'ESKİ DESEN GERİ GELMİŞ: skipped 200 dönüyor');
+  assert.match(block, /TECHNICAL_CRAWL_FAILED/);
+  assert.match(block, /res\.status\(201\)/);
 });

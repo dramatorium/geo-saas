@@ -13,6 +13,7 @@ import { findCrossWorkspaceDuplicates } from '../services/tenantDedup.js';
 import { listDLQJobs, replayDLQJob, discardDLQJob } from '../services/queue/dlq.js';
 import { analyzeTechniqueImpact } from '../services/boost/techniqueImpact.js';
 import { recordAudit, listAuditLogs } from '../services/audit/auditLog.js';
+import { TERMINAL_ABONELIK_DURUMLARI } from '../services/billing/planLimits.js';
 
 const PLANS = new Set(['FREE', 'PRO', 'AGENCY']);
 function toInt(value) {
@@ -236,6 +237,21 @@ export async function getAdminOverview(req, res) {
   });
 }
 
+/**
+ * PATCH /api/admin/workspaces/:workspaceId/plan — kademeyi elle değiştirir.
+ *
+ * ⚠️⚠️ BU UÇ YALNIZ `Workspace.plan` YAZAR, ABONELİĞE DOKUNMAZ (bilinçli).
+ *    Erişim tarafı güvende: `config/plans.js` → paket övergüsü artık tek yönlü,
+ *    yani FREE'ye indirilen müşteride bayat ACTIVE bir `kurumsal-danismanlik`
+ *    satırı injector'ı geri AÇAMAZ (08-14 ikinci turda ölçülen delik).
+ * ⚠️ Abonelik satırını burada terminal duruma ÇEKMİYORUZ: o satır iyzico'nun
+ *    aynası (`services/payments/paymentService.js` yazıyor). Yerelde CANCELED
+ *    yazmak iyzico'daki çekimi durdurmaz, yalnız "ödeyen ama erişimi olmayan
+ *    müşteri" üretir ve bir sonraki webhook zaten üstüne ACTIVE yazar. Doğru
+ *    sıra: önce iyzico'da iptal → webhook satırı terminale çeker → burada plan.
+ *    Bu yüzden canlı abonelik varsa operatöre GÖRÜNÜR biçimde söylüyoruz
+ *    (log + denetim kaydı + yanıt alanı), sessizce geçmiyoruz.
+ */
 export async function updateWorkspacePlan(req, res) {
   const { workspaceId } = req.params;
   const plan = String(req.body?.plan || '').toUpperCase();
@@ -247,14 +263,45 @@ export async function updateWorkspacePlan(req, res) {
     select: { id: true, name: true, plan: true },
   });
 
-  await recordAudit({ action: 'admin_plan_change', userId: req.user?.sub, ip: req.ip, workspaceId, targetType: 'workspace', targetId: workspaceId, meta: { plan } });
+  /* Abonelik okuması plan yazmasından SONRA ve hatası isteği düşürmüyor: plan
+     zaten değişti, operatöre 500 dönmek "değişti mi değişmedi mi" belirsizliği
+     yaratır. Ama sessiz de kalmıyor; hata loglanıyor ve yanıtta işaretleniyor. */
+  let activeSubscription = null;
+  let subscriptionLookupFailed = false;
+  try {
+    const subscription = await prisma.billingSubscription.findUnique({ where: { workspaceId } });
+    const durum = String(subscription?.status || '').toUpperCase();
+    if (subscription && !TERMINAL_ABONELIK_DURUMLARI.includes(durum)) {
+      activeSubscription = {
+        packageId: subscription.packageId || null,
+        status: subscription.status || null,
+        subscriptionReferenceCode: subscription.subscriptionReferenceCode || null,
+      };
+    }
+  } catch (err) {
+    subscriptionLookupFailed = true;
+    logger.error('[admin] plan değişiminde abonelik durumu okunamadı', {
+      workspaceId, error: err.message,
+    });
+  }
+
+  await recordAudit({
+    action: 'admin_plan_change', userId: req.user?.sub, ip: req.ip, workspaceId,
+    targetType: 'workspace', targetId: workspaceId,
+    meta: { plan, activeSubscription, subscriptionLookupFailed },
+  });
   logger.info('[admin] plan değiştirildi', {
     adminId: req.user?.sub,
     workspaceId,
     plan,
   });
+  if (activeSubscription) {
+    logger.warn('[admin] plan elle değiştirildi ama iyzico aboneliği hâlâ canlı (tahsilat sürüyor)', {
+      adminId: req.user?.sub, workspaceId, plan, ...activeSubscription,
+    });
+  }
 
-  res.status(200).json({ error: false, workspace });
+  res.status(200).json({ error: false, workspace, activeSubscription, subscriptionLookupFailed });
 }
 
 /**
