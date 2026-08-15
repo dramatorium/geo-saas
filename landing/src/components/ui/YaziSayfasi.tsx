@@ -51,8 +51,8 @@ export function YaziSayfasi({
   giris?: string;
   /** İçerik yokken gösterilecek tek cümle — sayfanın ne olacağını söyler. */
   bosluk: string;
-  /* Başlığın SAĞINDA duran küçük alan (08-15). Bugün tek kullananı blog
-     sayfasındaki panel girişi.
+  /* Başlığın SAĞINDA duran küçük alan (08-15). Kullananlar: `/blog` ve
+     `/degisiklikler` sayfalarındaki yazı paneli girişi.
      ⚠️ Buraya birincil bir eylem KOYMA: başlıkla aynı hizada duruyor ve
         sayfanın vaadiyle yarışır. Küçük, ikincil bağlantılar için. */
   sagUst?: React.ReactNode;

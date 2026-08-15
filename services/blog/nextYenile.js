@@ -22,7 +22,16 @@ import logger from '../logger.js';
 /* Next'in yenileme ucu. Aynı ağdaki landing konteyneri; dışarı açık değil. */
 const TABAN = process.env.NEXT_ORIGIN || 'http://landing:3100';
 
-export async function yeniden(dilimler = []) {
+/**
+ * @param {string[]} dilimler Blog yazısı adresleri (`/blog/<dilim>` üretiliyor).
+ * @param {string[]} ekYollar Doğrudan verilen yollar (örn. `/degisiklikler`).
+ *
+ * ⚠️ İKİNCİ PARAMETRE 08-16'DA EKLENDİ: güncellemeler (changelog) de panelden
+ *    yazılmaya başlayınca `/degisiklikler` sayfasının da tazelenmesi gerekti.
+ *    Blog dilimleriyle aynı listeye koymak yanlış olurdu, o liste `/blog/`
+ *    öneki alıyor.
+ */
+export async function yeniden(dilimler = [], ekYollar = []) {
   const gizli = env.REVALIDATE_SECRET || process.env.REVALIDATE_SECRET;
   if (!gizli) {
     /* ⚠️ Anahtar yoksa tazeleme YAPILMIYOR ve bu bir hata değil: yerel
@@ -31,7 +40,13 @@ export async function yeniden(dilimler = []) {
     logger.warn('[blog] REVALIDATE_SECRET yok, Next tazelemesi atlandı', { dilimler });
     return false;
   }
-  const yollar = ['/blog', ...dilimler.filter(Boolean).map((d) => `/blog/${d}`)];
+  /* Blog dilimi verilmediyse `/blog` listesini de tazelemeye gerek yok:
+     changelog yayınlarken blogun önbelleğini boşuna düşürmeyelim. */
+  const blogYollari = dilimler.filter(Boolean).length
+    ? ['/blog', ...dilimler.filter(Boolean).map((d) => `/blog/${d}`)]
+    : [];
+  const yollar = [...blogYollari, ...ekYollar.filter(Boolean)];
+  if (!yollar.length) return false;
   try {
     const yanit = await fetch(`${TABAN}/api/yenile`, {
       method: 'POST',

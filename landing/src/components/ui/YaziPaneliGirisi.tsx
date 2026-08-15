@@ -1,12 +1,16 @@
 import Link from "next/link";
 
-/* ——— BLOG PANELİNE GİRİŞ ———
+/* ——— YAZI PANELİNE GİRİŞ ———
    08-15 kullanıcı kararı: "navbarda gözükmesin, sadece blog kısmında blog
    yazısının en sağında giriş olacak, oradan girilebilecek".
+   08-16 kullanıcı isteği: aynısı Güncellemeler sayfasında da olacak. Panelin
+   iki sekmesi var (Blog · Güncellemeler), o yüzden giriş de o iki sayfada
+   duruyor ve bileşenin adı artık bloga bağlı değil.
 
-   ⚠️⚠️ NAVBARA EKLEME. Bu bağlantı bilerek yalnız blog yüzeyinde duruyor.
-      Menüye taşınırsa her ziyaretçi, müşteri dâhil, bir yönetim kapısı görür;
-      ürünün kendi yüzeyi değil, arka oda kapısı.
+   ⚠️⚠️ NAVBARA EKLEME. Bu bağlantı bilerek yalnız yazı yüzeylerinde duruyor
+      (`/blog`, `/degisiklikler`). Menüye taşınırsa her ziyaretçi, müşteri
+      dâhil, bir yönetim kapısı görür; ürünün kendi yüzeyi değil, arka oda
+      kapısı.
 
    ⚠️ GİZLİ DEĞİL, SESSİZ. Bağlantının görünür olması bir güvenlik sorunu
       DEĞİL: gerçek kapı sunucuda, `/api/blog/panel/*` ADMIN rolü istiyor.
@@ -15,7 +19,7 @@ import Link from "next/link";
 
    ⚠️ `prefetch={false}`: panel adresini her blog ziyaretinde önceden çekmenin
       anlamı yok, ziyaretçilerin ezici çoğunluğu oraya gitmeyecek. */
-export function BlogPanelGirisi() {
+export function YaziPaneliGirisi() {
   return (
     <Link
       href="/yazipaneli"

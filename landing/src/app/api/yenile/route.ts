@@ -42,12 +42,15 @@ export async function POST(istek: Request) {
     return NextResponse.json({ error: true, message: "Yol listesi boş." }, { status: 400 });
   }
 
-  /* ⚠️ YALNIZ /blog ALTINDAKİ YOLLAR. Uç ele geçse bile tüm siteyi
-     tazeletemesin; yetki genişliğini gerektiği kadar tutuyoruz. */
+  /* ⚠️ İZİN VERİLEN YOL LİSTESİ DAR TUTULUYOR. Uç ele geçse bile tüm siteyi
+     tazeletemesin; yetki genişliğini gerektiği kadar veriyoruz.
+     ⚠️ `/degisiklikler` 08-16'da eklendi: güncellemeler de panelden yazılmaya
+        başladı. Yeni bir panel yüzeyi eklersen yolunu BURAYA DA ekle, yoksa
+        yayınlanan kayıt sitede geç görünür ve belirtisi sessiz olur. */
   const temiz = yollar
     .filter((y): y is string => typeof y === "string")
     .map((y) => y.trim())
-    .filter((y) => y === "/blog" || /^\/blog\/[a-z0-9-]+$/.test(y));
+    .filter((y) => y === "/blog" || y === "/degisiklikler" || /^\/blog\/[a-z0-9-]+$/.test(y));
 
   if (!temiz.length) {
     return NextResponse.json({ error: true, message: "Geçerli yol yok." }, { status: 400 });

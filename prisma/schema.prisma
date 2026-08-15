@@ -875,3 +875,39 @@ enum BlogDurum {
   TASLAK
   YAYINDA
 }
+
+/// ——— GÜNCELLEME KAYDI (changelog) ———
+/// 08-16 kullanıcı isteği: "aynı yazı olayını güncellemeler kısmı içinde yap,
+/// elle yazmak istiyorum". Blogla aynı gerekçe: kayıt eklemek deploy
+/// gerektirmemeli. `/degisiklikler` sayfasındaki liste bugüne kadar koddaki
+/// boş bir diziydi.
+///
+/// ⚠️ BLOGDAN DAHA BASİT, BİLEREK: bölüm yapısı YOK. Sayfanın kendi kuralı
+///    "tarihli, kısa, abartısız" ve girdi biçimi { tarih, baslik, metin }.
+///    Buraya bölüm/paragraf yapısı eklemek changelog'u ikinci bir bloga
+///    çevirir; o zaten var.
+///
+/// ⚠️ `BlogDurum` YENİDEN KULLANILIYOR, ikinci bir enum açılmadı: taslak/yayında
+///    anlamı birebir aynı. Adı "Blog" ile başlıyor ama iki kaynak da aynı yayın
+///    sözleşmesini paylaşıyor; yeni bir enum yalnız migration maliyeti olurdu.
+model GuncellemeKaydi {
+  id     String @id @default(cuid())
+  baslik String
+  /// Tek paragraflık açıklama. Sayfa bunu olduğu gibi basıyor.
+  metin  String
+
+  /// Girdinin tarihi. Sayfada `<time>` ile işaretleniyor ve liste buna göre
+  /// yeniden eskiye sıralanıyor.
+  /// ⚠️ Blogdaki `yayinTarihi`nden FARKLI: burada tarihi KULLANICI yazıyor,
+  ///    çünkü changelog girdisi "şu değişiklik şu gün yayına alındı" diyor ve o
+  ///    gün, kaydın panele girildiği günden farklı olabilir.
+  tarih DateTime
+
+  durum BlogDurum @default(TASLAK)
+
+  olusturan String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([durum, tarih])
+}
