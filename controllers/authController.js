@@ -20,6 +20,9 @@ import { issueWorkspaceInvite, findValidInvite, claimInvite } from '../services/
 import { validateRegistrationEmail } from '../services/auth/emailGuard.js';
 import { isDomainBlocked } from '../services/auth/junkCleanup.js';
 import { recordAudit, countRecentAuthFailures } from '../services/audit/auditLog.js';
+/* Paket adı için katalog. Panelde iç kademe (PRO) yerine satılan paketin adı
+   gösteriliyor; gerekçe `kunyeliWorkspace` üstünde. */
+import { getBillingPackage } from '../config/plans.js';
 import { encryptSecret, decryptSecret, isEncryptionConfigured } from '../services/crypto/secretBox.js';
 import { generateTotpSecret, buildOtpAuthUrl, verifyTotp, generateBackupCodes, consumeBackupCode } from '../services/auth/totp.js';
 import QRCode from 'qrcode';
@@ -208,14 +211,52 @@ export async function getMe(req, res) {
   // dönsün — aksi halde sayfa yenilenince kayıtlı tercihler varsayılana dönmüş görünür.
   const user = await prisma.user.findUnique({ where: { id: userId }, select: PROFILE_SELECT });
   if (!user) throw new AppError('Oturum geçersiz.', 401);
-  res.status(200).json({ error: false, user });
+  res.status(200).json({ error: false, user: kunyeliKullanici(user) });
 }
 
 const PROFILE_SELECT = {
   id: true, email: true, role: true, emailVerifiedAt: true, createdAt: true, workspaceId: true,
   totpEnabled: true, name: true, phone: true, username: true, bio: true, avatarUrl: true, notificationPrefs: true,
-  workspace: { select: { name: true, plan: true, brandName: true, brandLogoUrl: true } },
+  workspace: {
+    select: {
+      name: true,
+      plan: true,
+      brandName: true,
+      brandLogoUrl: true,
+      /* Abonelik paketini de çekiyoruz; gerekçe `kunyeliWorkspace` üstünde. */
+      billingSubscription: { select: { packageId: true, status: true } },
+    },
+  },
 };
+
+/* ——— PANELE PLAN DEĞİL PAKET ADI GİT ———
+   ⚠️⚠️ KULLANICI BİLDİRİMİ (08-15): profil çipinde "PRO" yazıyordu ve
+      "burada pro kısmı gözükmemeli" dedi. Haklı, çünkü ürünün iki ayrı plan
+      kavramı var ve panel yanlış olanı basıyordu:
+        · `Workspace.plan` = İÇ KADEME (FREE / PRO / AGENCY). Yetki tavanı.
+        · `BILLING_PACKAGES` = SATILAN PAKET (SEO Danışmanlığı, Yapay Zeka
+          Danışmanlığı, Kurumsal Danışmanlık).
+      Müşteri "Yapay Zeka Danışmanlığı" satın alıyor, "PRO" diye bir şey satın
+      almıyor. Üstelik üç paketin ikisi de kademe olarak PRO, yani kod
+      müşterinin hangi paketi aldığını SÖYLEMİYOR bile; sadece iç bir
+      uygulama ayrıntısını sızdırıyor.
+   ⚠️ Ham `billingSubscription` panele GÖNDERİLMİYOR: panelin ihtiyacı olan tek
+      şey görünen ad. Abonelik ayrıntısı (referans kodları, tarihler) zaten
+      `/api/v1/billing/status` işi.
+   ⚠️ AKTİF DEĞİLSE AD YOK: iptal edilmiş ya da ödemesi düşmüş bir aboneliğin
+      adını basmak, sahip olunmayan bir hakkı ilan etmek olurdu. */
+export function kunyeliWorkspace(workspace) {
+  if (!workspace) return workspace;
+  const { billingSubscription, ...kalan } = workspace;
+  const aktif = billingSubscription && billingSubscription.status === 'ACTIVE';
+  const paket = aktif ? getBillingPackage(billingSubscription.packageId) : null;
+  return { ...kalan, paketAdi: paket ? paket.name : null };
+}
+
+function kunyeliKullanici(user) {
+  if (!user) return user;
+  return { ...user, workspace: kunyeliWorkspace(user.workspace) };
+}
 
 // Bildirim tercihi anahtarları (settings ekranındaki 4 toggle ile birebir). productUpdates
 // varsayılan KAPALI; diğerleri açık (mevcut e-posta davranışını korur). updateMe + sender gate kullanır.
@@ -300,7 +341,10 @@ export async function updateMe(req, res) {
     throw err;
   }
   await recordAudit({ action: 'profile_update', userId, ip: req.ip, meta: { fields: Object.keys(data) } });
-  res.status(200).json({ error: false, user });
+  /* ⚠️ `getMe` ile AYNI ŞEKİL DÖNMEK ZORUNDA (PROFILE_SELECT'in kendi notu).
+     Panel bu yanıtı doğrudan `store`a yazıyor; `paketAdi` burada eklenmezse
+     profil kaydeden kullanıcının çipindeki paket adı kayboluyordu. */
+  res.status(200).json({ error: false, user: kunyeliKullanici(user) });
 }
 
 /**

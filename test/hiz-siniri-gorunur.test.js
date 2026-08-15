@@ -1,0 +1,111 @@
+/**
+ * Hız sınırı (429) sessiz kalmasın + panel açılış maliyetine göre ayarlı olsun.
+ *
+ * 08-15 soruşturması: kullanıcı "Bazı bölümler yüklenemedi. Faturalandırma."
+ * bandını bildirdi ve loglarda o uca ait TEK BİR hata satırı yoktu. Sebep,
+ * `express-rate-limit`in varsayılan işleyicisinin `next(err)` ÇAĞIRMAMASI:
+ * doğrudan düz metin yazıyor, dolayısıyla 429 ne `errorHandler`a uğruyor ne
+ * log üretiyor. Yani en olası arıza biçimi yapısal olarak GÖRÜNMEZDİ ve
+ * teşhis buna takıldı.
+ *
+ * İkinci ölçüm: panelin tek açılışı bu kovada 15 istek harcıyor (gerçek
+ * `public/app.js`, headless Chrome, tek tenant, boş veri). Eski 100/dk sınırı
+ * dakikada 6,7 panel kurulumunda doluyordu; band çıkınca kullanıcı
+ * "Tekrar dene"ye basıyor, o da 15 istek daha yakıyordu.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { AppError } from '../middleware/errorHandler.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const oku = (p) => readFileSync(path.join(root, p), 'utf8');
+
+/* ⚠️ `middleware/rateLimiters.js` İÇE AKTARILAMAZ: modül yüklenirken Redis
+   bağlantısı açıyor ve test süreci asla kapanmıyor (ölçüldü, 10 dakika
+   asıldı). Depodaki hiçbir test de onu import etmiyor. Bu yüzden işleyicinin
+   GERÇEK gövdesi kaynaktan çıkarılıp çalıştırılıyor; yöntem depodaki diğer
+   davranış testleriyle aynı. */
+function isleyiciyiKostur(res) {
+  const kaynak = oku('middleware/rateLimiters.js');
+  const imza = 'export function hizSinirIsleyicisi(req, res, next) {';
+  const bas = kaynak.indexOf(imza);
+  assert.ok(bas !== -1, 'hizSinirIsleyicisi bulunamadı');
+  const sonrasi = kaynak.slice(bas + 'export '.length);
+  const govde = sonrasi.slice(0, sonrasi.indexOf('\n}\n') + 2);
+  let yakalanan = null;
+  new Function('AppError', `${govde}\nreturn hizSinirIsleyicisi;`)(AppError)(
+    {}, res, (err) => { yakalanan = err; },
+  );
+  return yakalanan;
+}
+
+function sahteRes(resetSaniye) {
+  const basliklar = {};
+  return {
+    basliklar,
+    getHeader: (ad) => (ad === 'RateLimit-Reset' ? resetSaniye : undefined),
+    set: (ad, deger) => { basliklar[ad] = deger; },
+  };
+}
+
+test('429 ortak hata yoluna giriyor (loglanabilir + JSON)', () => {
+  const res = sahteRes(42);
+  const yakalanan = isleyiciyiKostur(res);
+
+  assert.ok(yakalanan, 'işleyici next(err) çağırmıyor: 429 errorHandler\'a uğramaz ve HİÇ loglanmaz.');
+  assert.equal(yakalanan.statusCode, 429);
+  assert.equal(yakalanan.name, 'AppError');
+  assert.ok(String(yakalanan.message).length > 10, 'kullanıcıya gösterilecek bir mesaj yok.');
+  assert.equal(yakalanan.details?.retryAfterSeconds, 42,
+    'ne kadar bekleneceği gönderilmiyor; panel "İstek başarısız (HTTP 429)" demekle kalır.');
+  assert.equal(res.basliklar['Retry-After'], '42', 'Retry-After başlığı yazılmıyor.');
+});
+
+test('RateLimit-Reset okunamazsa makul bir varsayılan', () => {
+  const yakalanan = isleyiciyiKostur(sahteRes(undefined));
+  assert.equal(yakalanan.details.retryAfterSeconds, 60, 'varsayılan pencere 60 sn olmalı.');
+});
+
+test('işleyici tüm limitleyicilerin ortak tabanında', () => {
+  const kaynak = oku('middleware/rateLimiters.js');
+  const taban = kaynak.slice(kaynak.indexOf('const base = {'), kaynak.indexOf('export const edgeLimiter'));
+  assert.match(taban, /handler: hizSinirIsleyicisi/,
+    'ortak tabana bağlanmamış: bir limitleyici eklenince 429 yine sessiz olur.');
+});
+
+test('dashboardLimiter panel maliyetine göre ayarlı', () => {
+  const kaynak = oku('middleware/rateLimiters.js');
+  const blok = kaynak.slice(kaynak.indexOf('export const dashboardLimiter'), kaynak.indexOf('export const onboardingLimiter'));
+  const m = blok.match(/max:\s*(\d+)/);
+  assert.ok(m, 'dashboardLimiter max bulunamadı');
+  const max = Number(m[1]);
+  /* Panel açılışı ÖLÇÜLDÜ: bu kovada 15 istek. En az 10 kurulumluk pay
+     bırakmayan bir sınır, normal kullanan kişiyi cezalandırır. */
+  assert.ok(max >= 150,
+    `dashboardLimiter ${max}/dk: panelin bir açılışı bu kovada 15 istek harcıyor, yani sınır ${Math.floor(max / 15)} kurulumda doluyor.`);
+  /* Üst sınır da lazım: kova tamamen anlamsızlaşmasın. */
+  assert.ok(max <= 1000, 'sınır kötüye kullanımı artık bağlamıyor.');
+});
+
+test('band "Tekrar dene" düğmesi kısılıyor', () => {
+  const appjs = oku('public/app.js');
+  const blok = appjs.slice(appjs.indexOf("const br = byId('bindRetry')"), appjs.indexOf("const br = byId('bindRetry')") + 900);
+  assert.match(blok, /br\.disabled = true/,
+    'düğme basılınca kilitlenmiyor: her basış 15 istek daha yakıyor ve bandın sebebi olan kovayı daha da dolduruyor.');
+  assert.match(blok, /if \(br\.disabled\) return/, 'çift tıklama korunmuyor.');
+});
+
+test('GSC status okuma ucu panelin diğer okuma uçlarıyla hizalı', () => {
+  const gsc = oku('routes/gsc.js');
+  assert.match(gsc, /router\.get\('\/:tenantId\/status', authenticateOnboarding/,
+    'status hâlâ sıkı kapıda: e-postası doğrulanmamış her yeni kullanıcıda Kurulum ekranının GSC kartı garantili 403 alır (canlı logda tek oturumda 9 kez ölçüldü).');
+  /* Yazma uçları SIKI kalmalı: dış hesap bağlama ve veri değiştirme. */
+  const sikiAt = gsc.indexOf('router.use(authenticate)');
+  assert.ok(sikiAt !== -1, 'sıkı kapı tamamen kaldırılmış.');
+  for (const yol of ['/:tenantId/connect', '/:tenantId/sync']) {
+    assert.ok(gsc.indexOf(yol) > sikiAt, `${yol} sıkı kapının ÜSTÜNE çıkmış; yazma ucu doğrulanmamış e-postayla açılmamalı.`);
+  }
+});
