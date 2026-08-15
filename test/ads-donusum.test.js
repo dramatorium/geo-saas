@@ -547,7 +547,11 @@ for (const dosya of ['public/cerez.js', 'landing/public/cerez.js']) {
 
   test(`${dosya}: çerez ayarları panelinde de istisna yazıyor`, () => {
     const kaynak = oku(...dosya.split('/'));
-    const panel = metinBirlestir(parcaKaynagi(kaynak, 'Reklam ve pazarlama çerezleri', 'okc-btns'));
+    /* ⚠️ Kesme işareti KATEGORİ BAŞLIĞI. 08-15'te başlık "Reklam ve pazarlama
+       çerezleri"nden "Reklam, pazarlama ve ölçüm çerezleri"ne genişledi (GA4
+       eklendi); işaret güncellenmeyince dilim boş kalıyor ve test yanlış
+       sebeple kırılıyordu. Başlığı bir daha değiştirirsen burayı da değiştir. */
+    const panel = metinBirlestir(parcaKaynagi(kaynak, 'pazarlama ve ölçüm çerezleri', 'okc-btns'));
     assert.match(panel, /Ödeme onay sayfası bu tercihin dışındadır/);
     assert.match(panel, /çerezsiz/, 'Reddedene ne olduğu (çerezsiz ölçüm) yazılmalı.');
   });

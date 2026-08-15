@@ -167,7 +167,8 @@ export default function Kvkk() {
             (SerpApi, Google Search Console, Google Haritalar). <V>(Yurt dışı)</V>
           </Ogr>
           <Ogr>
-            <V>Reklam ölçümü</V>: reklam performansının ölçülmesi (Google Ads dönüşüm ölçümü).{" "}
+            <V>Reklam ve site kullanım ölçümü</V>: reklam performansının ölçülmesi (Google Ads
+            dönüşüm ölçümü) ve site kullanımının ölçülmesi (Google Analytics 4).{" "}
             <V>(Yurt dışı)</V>
           </Ogr>
           <Ogr>
@@ -308,8 +309,9 @@ export default function Kvkk() {
             istisnayı taşımak zorunda. */}
         <p>
           Bunun yanında, reklam performansımızı ölçmek amacıyla sitemizde{" "}
-          <V>Google Ads dönüşüm ölçüm etiketi</V> kullanılmaktadır. Bu etiketin yerleştirdiği
-          çerezler (örneğin <V>_gcl_au</V>) <V>yalnızca açık rızanızla</V> cihazınıza kaydedilir;
+          <V>Google Ads dönüşüm ölçüm etiketi</V>, site kullanımını ölçmek amacıyla da{" "}
+          <V>Google Analytics 4</V> kullanılmaktadır. Bu etiketlerin yerleştirdiği
+          çerezler (örneğin <V>_gcl_au</V> ve <V>_ga</V>) <V>yalnızca açık rızanızla</V> cihazınıza kaydedilir;
           siteye ilk girişinizde gösterilen bilgilendirme bandında tercihinizi belirtmeden ne
           çerez yazılır ne de Google&rsquo;a herhangi bir istek gönderilir. Tek istisna{" "}
           <V>ödeme onay sayfasıdır</V>: satın alma tamamlandığında Google Ads dönüşüm etiketi orada

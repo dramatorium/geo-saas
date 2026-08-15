@@ -67,7 +67,8 @@ export default function Gizlilik() {
             Bağı `test/yasal-cerez-istisnasi.test.js` tutuyor. */}
         <p>
           Bunun dışında, sitemizde reklam performansımızı ölçmek amacıyla Google Ads dönüşüm ölçüm
-          etiketi kullanılmaktadır ve bu etiket site ziyaretine ilişkin verileri Google ile
+          etiketi ve site kullanımını ölçmek amacıyla Google Analytics 4 kullanılmaktadır; bu
+          etiketler site ziyaretine ilişkin verileri Google ile
           paylaşır. <V>Bu yalnızca açık rızanızla olur:</V> rıza vermezseniz etiket hiç yüklenmez.
           Tek istisna <V>ödeme onay sayfasıdır</V>: satın alma tamamlandığında Google Ads dönüşüm
           etiketi orada rızadan bağımsız yüklenir. Reklam tercihiniz kapalıysa etiket çerezsiz

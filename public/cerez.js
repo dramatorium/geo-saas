@@ -42,9 +42,27 @@
   'use strict';
 
   var ANAHTAR = 'okami_cerez';
-  var SURUM = 1;
+  /* ⚠️ SÜRÜM 1 -> 2 (08-15): kategoriye Google Analytics 4 ölçümü eklendi.
+     Damga yükseltilmezse 1. sürümde "reklam" için rıza vermiş kullanıcıya
+     ANLATILMAMIŞ bir amaç (site içi ölçüm) için de rıza verilmiş sayılırdı.
+     Şimdi eski rızalar geçersiz ve bant yeniden soruyor. */
+  var SURUM = 2;
   var OMUR_GUN = 365;
   var ADS_KIMLIK = 'AW-18344712328';
+  /* ——— GOOGLE ANALYTICS 4 ———
+     ⚠️⚠️ AYNI YÜKLEYİCİ, İKİNCİ `config`. Google'ın arayüzü "etiketi her
+        sayfanın <head>'ine yapıştırın" diyor; O BLOK BURAYA YAPIŞTIRILMADI ve
+        yapıştırılmamalı. İki sebep:
+          1. O blok `gtag.js`i KOŞULSUZ yüklüyor. Bu sitenin kipi "basic":
+             rıza gelene kadar googletagmanager.com'a HİÇBİR istek gitmiyor
+             (gerekçe dosyanın başında, KVKK Çerez Rehberi). Ham blok o kararı
+             sessizce iptal ederdi.
+          2. Google'ın kendi uyarısı: "sayfa başına birden fazla Google etiketi
+             eklemeyin". Ads etiketi zaten var; doğru desen tek yükleyici ve
+             ürün başına bir `config`, ki burada yapılan bu.
+     ⚠️ GA4 bir ANALİZ çerezi, reklam çerezi değil: `analytics_storage` sinyaline
+        bağlı ve o sinyal varsayılanda `denied`. */
+  var GA_KIMLIK = 'G-CE74RCJY83';
   var METIN_YOLU = '/cerezler';
 
   /* ——— DÖNÜŞÜM ETİKETLERİ (Google Ads) ———
@@ -136,19 +154,37 @@
   gtag('set', 'url_passthrough', true);
 
   var etiketYuklendi = false;
+  var yapilandirilan = {};
 
-  function etiketiYukle() {
-    if (etiketYuklendi) return;
+  /* Verilen kimlikleri yapılandırır. Yükleyici SAYFA BAŞINA BİR KEZ ekleniyor
+     (Google'ın "birden fazla Google etiketi ekleme" uyarısı), sonraki çağrılar
+     yalnız yeni `config` gönderiyor.
+     ⚠️ Sonraki çağrı ŞART: kullanıcı önce yalnız birini onaylayıp sonra
+        ayarlardan diğerini açabiliyor. `etiketYuklendi` bayrağı tek başına
+        kullanılsaydı ikinci ürün hiç yapılandırılmazdı. */
+  function etiketiYukle(kimlikler) {
+    var liste = [];
+    for (var i = 0; i < kimlikler.length; i++) {
+      if (kimlikler[i] && !yapilandirilan[kimlikler[i]]) liste.push(kimlikler[i]);
+    }
+    if (!liste.length) return;
+
+    function yapilandir() {
+      gtag('js', new Date());
+      for (var j = 0; j < liste.length; j++) {
+        yapilandirilan[liste[j]] = true;
+        gtag('config', liste[j]);
+      }
+    }
+
+    if (etiketYuklendi) { yapilandir(); return; }
     etiketYuklendi = true;
     var s = document.createElement('script');
     s.async = true;
-    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ADS_KIMLIK;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + liste[0];
     /* ⚠️ `config` ÇAĞRISI onload İÇİNDE. Ayrı bir script bloğuna koyulursa iki
        script'in yükleme sırası garanti değil ve config kaybolabilir. */
-    s.onload = function () {
-      gtag('js', new Date());
-      gtag('config', ADS_KIMLIK);
-    };
+    s.onload = yapilandir;
     document.head.appendChild(s);
   }
 
@@ -159,16 +195,29 @@
          her değer (true, 1, 'yes') sessizce 'denied' sayılır. */
       ad_storage: 'granted',
       ad_user_data: 'granted',
-      ad_personalization: 'granted'
+      ad_personalization: 'granted',
+      /* ⚠️⚠️ ANALİZ AYNI ANAHTARA BAĞLI (08-15, GA4 eklendi). Ayrı bir üçüncü
+         kategori yerine mevcut anahtar GENİŞLETİLDİ ve etiketi de,
+         banttaki/ayarlardaki metni de bunu söylüyor: "reklam, pazarlama ve
+         ölçüm". Rıza toplulaştırılmış olabilir ama GİZLİ DEĞİL, ve reddetmek
+         hâlâ tek tıklık. Metin ile davranış ayrışırsa yasal metin yalan olur,
+         bu yüzden birini değiştiren diğerini de değiştirmek zorunda. */
+      analytics_storage: 'granted'
     });
-    etiketiYukle();
+    etiketiYukle([ADS_KIMLIK, GA_KIMLIK]);
   }
 
   /* ⚠️ RIZA GERİ ÇEKİLİRSE YAZILMIŞ ÇEREZİ TEMİZLE. Sadece etiketi bir daha
      yüklememek yetmez: yazılmış _gcl_au 90 gün cihazda kalır. Sayfa yeniden
      yükleniyor çünkü yüklenmiş etiket bellekten kaldırılamıyor. */
   function reklamIzleriniSil() {
-    var adlar = ['_gcl_au', '_gcl_aw', '_gcl_dc', '_gcl_gb', '_gcl_gf', '_gcl_ha'];
+    /* ⚠️ GA4 ÇEREZLERİ DE LİSTEDE (08-15). `_ga` iki yıl, `_ga_<ölçüm kimliği>`
+       de öyle. Analiz aynı anahtara bağlandığı için geri çekme onları da
+       düşürmek zorunda; yoksa "rıza geri alınabilir" iddiası reklam tarafında
+       doğru, analiz tarafında yalan olurdu. `_ga_` biçimi kimliğin `G-` önekini
+       düşürüyor, o yüzden elle kuruluyor. */
+    var adlar = ['_gcl_au', '_gcl_aw', '_gcl_dc', '_gcl_gb', '_gcl_gf', '_gcl_ha',
+      '_ga', '_ga_' + String(GA_KIMLIK).replace(/^G-/, ''), '_gid'];
     /* ⚠️⚠️ ÜST ALAN ADLARI DA DENENMELİ — SİLME BU YÜZDEN ÇALIŞMIYORDU.
        08-08'de uçtan uca test edildi: rıza geri çekilince kayıt `reklam:false`
        oluyor ve yeni istek gitmiyordu ama `_gcl_au` CİHAZDA KALIYORDU.
@@ -384,8 +433,8 @@
     bant.innerHTML =
       '<h2>' + CEREZ_SIMGE + 'Bu sitede çerez kullanılıyor</h2>' +
       '<p>Çerezler yoluyla kişisel verileriniz işlenir. Zorunlu çerezler sitenin çalışması ' +
-      'için kullanılır; reklam ve pazarlama çerezleri açık rızanızla yerleştirilir ve ' +
-      'verileri yurt dışına aktarılır. Ödeme onay sayfasında ise ölçüm rızanızdan ' +
+      'için kullanılır; reklam, pazarlama ve site kullanım ölçümü çerezleri açık rızanızla ' +
+      'yerleştirilir ve verileri yurt dışına aktarılır. Ödeme onay sayfasında ise ölçüm rızanızdan ' +
       'bağımsız çalışır. Tercihinizi sonradan değiştirebilirsiniz. ' +
       '<a href="' + METIN_YOLU + '">Çerez Aydınlatma Metni</a></p>' +
       '<div class="okc-btns">' +
@@ -444,12 +493,14 @@
         /* ⚠️ VARSAYILAN KAPALI. Önceden işaretli kutu Rehber EK-5'te açıkça kötü
            örnek; kullanıcı hiçbir şey yapmadan kaydederse sonuç "kapalı" olmalı. */
         '<div class="okc-kat"><div class="okc-kat-ust">' +
-        '<h3>Reklam ve pazarlama çerezleri</h3>' +
+        '<h3>Reklam, pazarlama ve ölçüm çerezleri</h3>' +
         '<label class="okc-sw"><input type="checkbox" id="okc-reklam" ' +
-        'aria-label="Reklam ve pazarlama çerezleri"><span></span></label></div>' +
-        '<p>Google Ads dönüşüm ölçümü ve yeniden pazarlama. Hangi reklamın kayıtla ' +
-        'sonuçlandığını ölçmemizi sağlar. Sağlayıcı Google Ireland Limited ve Google LLC ' +
-        'olup veriler yurt dışına aktarılır.</p>' +
+        'aria-label="Reklam, pazarlama ve ölçüm çerezleri"><span></span></label></div>' +
+        '<p>Google Ads dönüşüm ölçümü ve yeniden pazarlama; Google Analytics 4 ile site ' +
+        'kullanım ölçümü (hangi sayfaların görüntülendiği, ziyaretin nereden geldiği). ' +
+        'Hangi reklamın kayıtla sonuçlandığını ve sitenin nasıl kullanıldığını ölçmemizi ' +
+        'sağlar. Sağlayıcı Google Ireland Limited ve Google LLC olup veriler yurt dışına ' +
+        'aktarılır.</p>' +
         /* ⚠️ İSTİSNA BURADA DA YAZIYOR (bandda kısa hâli var). Anahtarı kapalı
            bırakan kullanıcı ödeme onay sayfasında da hiçbir şey olmadığını
            sanmamalı. İkinci cümle uygulamanın birebir karşılığı: o sayfa
