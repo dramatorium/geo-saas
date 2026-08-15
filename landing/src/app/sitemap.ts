@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { VAKALAR } from "@/app/basari-hikayeleri/vakalar";
 import { SAYFA_TARIHI, type SayfaYolu } from "@/lib/sayfa-tarihleri";
 import { REHBERLER } from "@/lib/rehberler";
-import { YAZILAR } from "@/lib/yazilar";
+import { blogListesi } from "@/lib/blogVerisi";
 
 /* ——— SITEMAP ———
    ⚠️ CUTOVER TAMAMLANDI (08-08): üretimde artık YALNIZ bu dosya yayında.
@@ -53,7 +53,14 @@ const SABIT: { yol: SayfaYolu; oncelik: number; siklik: MetadataRoute.Sitemap[nu
   { yol: "/iade", oncelik: 0.3, siklik: "yearly" },
 ];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+/* ⚠️⚠️ ASENKRON OLDU (08-15): blog yazıları artık veritabanından geliyor.
+   `blogListesi()` derleme anında API ayakta olmadığı için BOŞ dönebilir ve
+   throw ETMEZ; site haritası o turda blog yazılarını atlar, sonraki
+   yenilemede geri gelir. Sayfanın komple kırılmasındansa eksik girdi. */
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const yazilar = await blogListesi();
   return [
     ...SABIT.map((x) => ({
       url: `${SITE}${x.yol}`,
@@ -98,10 +105,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),
-    /* ——— BLOG YAZILARI ——— tarih içeriğin yanında (`yazilar.ts`). */
-    ...YAZILAR.map((y) => ({
+    /* ——— BLOG YAZILARI ——— tarih artık veritabanından. */
+    ...yazilar.map((y) => ({
       url: `${SITE}/blog/${y.dilim}`,
-      lastModified: y.tarih,
+      lastModified: y.yayinTarihi ?? undefined,
       changeFrequency: "yearly" as const,
       priority: 0.5,
     })),

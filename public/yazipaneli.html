@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <!-- ——— YAZI PANELİ ———
+         08-15 kullanıcı isteği: "blog için ayrı panel sistemi, o panelde blog
+         yazılıp paylaşılabilir olsun; navbarda gözükmesin, sadece blog
+         kısmında giriş olacak".
+
+         ⚠️ ÇIPLAK BELGE, ANA PANEL KABUĞU DEĞİL (odeme.html / tesekkur.html
+            deseni): Tailwind yok, app.js yok. Bu sayfanın işi tek: yazı yazmak.
+            894 KB'lık panel modülünü yüklemesinin hiçbir karşılığı yok.
+
+         ⚠️⚠️ GERÇEK YETKİ KAPISI SUNUCUDA. Buradaki her kontrol yalnız görünüm;
+            `/api/blog/panel/*` uçları `authenticate` + ADMIN rolü istiyor.
+            Bu dosyayı açan biri hiçbir şey yapamaz, yalnız giriş ekranı görür.
+
+         ⚠️ NONCE: betik `serveVersionedHtml` tarafından nonce ile işaretleniyor
+            (CSP `script-src 'self' + nonce`). Satır içi script YAZMA, hepsi
+            `yazipaneli.js` içinde. -->
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Arama motorlarına kapalı: bu bir yönetim yüzeyi, içerik değil. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Yazı Paneli · Okami</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root {
+        --bg: #0b0e16;
+        --kart: #12161f;
+        --cizgi: #222836;
+        --ink: #e8ebf2;
+        --sub: #9aa3b2;
+        --faint: #6b7484;
+        --accent: #3fb27f;
+        --accent-koyu: #2f8c63;
+        --uyari: #e8a33f;
+        --hata: #ff6b6b;
+        --alan: #0e1219;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Helvetica Neue", Arial, sans-serif;
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      a { color: var(--accent); }
+      .kap { max-width: 980px; margin: 0 auto; padding: 28px 20px 80px; }
+      .ust {
+        display: flex; align-items: center; gap: 14px;
+        padding-bottom: 18px; border-bottom: 1px solid var(--cizgi); margin-bottom: 24px;
+      }
+      .ust h1 { font-size: 17px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+      .ust .bosluk { margin-left: auto; }
+      .kart {
+        background: var(--kart); border: 1px solid var(--cizgi);
+        border-radius: 14px; padding: 18px; margin-bottom: 16px;
+      }
+      label { display: block; font-size: 12px; color: var(--sub); margin-bottom: 6px; }
+      input, textarea, select {
+        width: 100%; background: var(--alan); color: var(--ink);
+        border: 1px solid var(--cizgi); border-radius: 10px;
+        padding: 10px 12px; font: inherit; outline: 0;
+        transition: border-color 0.15s;
+      }
+      input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+      textarea { resize: vertical; min-height: 84px; }
+      .satir { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+      @media (max-width: 720px) { .satir { grid-template-columns: 1fr; } }
+      .alan { margin-bottom: 14px; }
+      .btn {
+        background: var(--accent); color: #06210f; border: 0; border-radius: 10px;
+        padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer;
+        transition: background 0.15s, opacity 0.15s;
+      }
+      .btn:hover { background: var(--accent-koyu); }
+      .btn:disabled { opacity: 0.5; cursor: default; }
+      .btn.ikincil { background: transparent; color: var(--ink); border: 1px solid var(--cizgi); }
+      .btn.ikincil:hover { background: #182030; }
+      .btn.tehlike { background: transparent; color: var(--hata); border: 1px solid #40232a; }
+      .btn.kucuk { padding: 6px 10px; font-size: 12px; }
+      .btnler { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+      .bolum {
+        border: 1px solid var(--cizgi); border-radius: 12px;
+        padding: 14px; margin-bottom: 12px; background: #0f1420;
+      }
+      .bolum-ust { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+      .bolum-ust .no { font-size: 12px; color: var(--faint); }
+      .bolum-ust .bosluk { margin-left: auto; }
+      .liste-satir { display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-start; }
+      .liste-satir .btn { flex: none; }
+      .rozet {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 11px; padding: 3px 9px; border-radius: 999px;
+        border: 1px solid var(--cizgi); color: var(--sub);
+      }
+      .rozet.yayinda { color: var(--accent); border-color: #1e4433; background: #10241b; }
+      .rozet.taslak { color: var(--uyari); border-color: #40361e; background: #211b10; }
+      .yazi-satir {
+        display: flex; align-items: center; gap: 12px;
+        padding: 12px 0; border-bottom: 1px solid var(--cizgi);
+      }
+      .yazi-satir:last-child { border-bottom: 0; }
+      .yazi-satir .ad { font-weight: 600; }
+      .yazi-satir .yol { font-size: 12px; color: var(--faint); }
+      .yazi-satir .bosluk { margin-left: auto; }
+      .not { font-size: 12px; color: var(--faint); margin-top: 6px; }
+      .uyari-kutu {
+        border: 1px solid #40361e; background: #211b10; color: var(--uyari);
+        border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px;
+      }
+      .hata-kutu {
+        border: 1px solid #40232a; background: #21121a; color: var(--hata);
+        border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px;
+      }
+      .ok-kutu {
+        border: 1px solid #1e4433; background: #10241b; color: var(--accent);
+        border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px;
+      }
+      .gizle { display: none !important; }
+      .sayac { font-size: 11px; color: var(--faint); text-align: right; margin-top: 4px; }
+      .sayac.tasti { color: var(--hata); }
+    </style>
+  </head>
+  <body>
+    <div class="kap">
+      <div class="ust">
+        <a href="/blog" aria-label="Bloga dön" style="display:flex;align-items:center">
+          <img src="/img/logo-okami-light.svg" alt="Okami" width="70" height="26" />
+        </a>
+        <h1>Yazı Paneli</h1>
+        <div class="bosluk"></div>
+        <span id="kimlik" class="rozet gizle"></span>
+        <button type="button" id="cikisBtn" class="btn ikincil kucuk gizle">Çıkış</button>
+      </div>
+
+      <div id="ekran"></div>
+    </div>
+
+    <script src="/yazipaneli.js" type="module"></script>
+  </body>
+</html>

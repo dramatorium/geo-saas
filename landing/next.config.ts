@@ -72,6 +72,12 @@ const EXPRESS_YOLLARI = [
         Ads dönüşümü HİÇ gitmez. Sessiz kırılma, ödeme akışı sağlıklı görünür. */
   "/tesekkur",
   "/tesekkur.js",
+  /* Yazı paneli (08-15). Blog yazma yüzeyi; Express'te kendi çıplak belgesi var.
+     ⚠️⚠️ İKİSİ BİRLİKTE OLMAK ZORUNDA, `/tesekkur` ile aynı tuzak: yalnız
+        `/yazipaneli` eklenirse sayfa açılır ama betik Next'in 404'ünü alır ve
+        panel bomboş görünür. Belirtisi sessiz. */
+  "/yazipaneli",
+  "/yazipaneli.js",
   // auth akışının Next'e HENÜZ taşınmamış adımları
   /* ⚠️ `/login` BU LİSTEDE KALMALI ta ki Next'te gerçek bir login sayfası
      olana kadar. Bir ara "nasıl olsa Next'e taşıyacağım" diye çıkarılmıştı ve

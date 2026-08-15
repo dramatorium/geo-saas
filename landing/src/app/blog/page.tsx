@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { YaziSayfasi } from "@/components/ui/YaziSayfasi";
-import { yazilarSirali } from "@/lib/yazilar";
+import { BlogPanelGirisi } from "@/components/ui/BlogPanelGirisi";
+import { blogListesi, tarihYaz } from "@/lib/blogVerisi";
 
 export const metadata: Metadata = {
   title: "Blog · Okami",
@@ -33,17 +34,24 @@ export const metadata: Metadata = {
    ⚠️ GİRDİ FORMATI: { dilim, baslik, ozet, tarih }. Yazı gövdeleri için ayrı
       bir `blog/[dilim]/page.tsx` gerekecek — bugün yok, ilk yazıyla birlikte
       açılmalı. */
-/* ⚠️ Yazılar artık `src/lib/yazilar.ts`te (gövdeleriyle birlikte) ve gövde
-   rotası `blog/[dilim]/page.tsx` açıldı — bu dosyanın yukarıdaki notunun
-   istediği şey buydu. Liste yeni → eski sıralı geliyor. */
+/* ⚠️ Yazılar artık VERİTABANINDA (`BlogYazisi`) ve panelden yazılıyor
+   (`/yazipaneli`). Liste yeni -> eski sıralı geliyor; sıralamayı sunucu
+   yapıyor, burada tekrar sıralama. */
 
-const TR = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+/* ⚠️⚠️ VERİ ARTIK VERİTABANINDAN (08-15). Sabit dizi yerine Express'ten
+   çekiliyor; gerekçe ve derleme-anı tuzağı `lib/blogVerisi.ts` başında.
+   ⚠️ `revalidate`: sayfa statik kalmaya devam ediyor, panelden yayınlanınca
+      Express `/api/yenile` ile önbelleği anında düşürüyor. */
+export const revalidate = 300;
 
-export default function Blog() {
-  const yazilar = yazilarSirali();
+export default async function Blog() {
+  const yazilar = await blogListesi();
   return (
     <YaziSayfasi
       baslik="Blog"
+      /* Panele giriş: navbarda YOK, bilerek (kullanıcı kararı). Yalnız blog
+         yüzeyinde ve sağ üstte duruyor. */
+      sagUst={<BlogPanelGirisi />}
       ozet="AI motorlarında görünürlük üzerine notlar: neyi nasıl ölçüyoruz, ne işe yarıyor, ne yaramıyor."
       giris="Yapay zekâ görünürlüğü hızlı değişen bir alan ve etrafında çok kesin konuşan var. Burada yalnız ölçtüğümüz, tekrarlayabildiğimiz ve kaynağını gösterebildiğimiz şeyleri yazıyoruz. Bir iddia ölçülmediyse ölçülmediğini söylüyoruz."
       bosluk="İlk yazı hazırlanıyor. Burada ölçüme dayanan, tekrarlanabilir şeyler yayımlanacak; genel geçer SEO tavsiyesi değil."
@@ -53,8 +61,8 @@ export default function Blog() {
           {yazilar.map((y) => (
             <li key={y.dilim} className="border-line/60 border-b">
               <Link href={`/blog/${y.dilim}`} className="group block py-7">
-                <time dateTime={y.tarih} className="lab" suppressHydrationWarning>
-                  {TR.format(new Date(y.tarih))}
+                <time dateTime={y.yayinTarihi ?? undefined} className="lab" suppressHydrationWarning>
+                  {tarihYaz(y.yayinTarihi)}
                 </time>
                 <h2 className="text-t1 group-hover:text-ac mt-2 text-h4 transition-colors duration-200">
                   {y.baslik}

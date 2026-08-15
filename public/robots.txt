@@ -50,6 +50,7 @@ Disallow: /verify-email
 Disallow: /reset-password
 Disallow: /dashboard
 Disallow: /kurulum
+Disallow: /yazipaneli
 Disallow: /admin
 Disallow: /billing
 Disallow: /profil
@@ -124,6 +125,7 @@ Disallow: /verify-email
 Disallow: /reset-password
 Disallow: /dashboard
 Disallow: /kurulum
+Disallow: /yazipaneli
 Disallow: /admin
 Disallow: /billing
 Disallow: /profil
