@@ -78,6 +78,23 @@ const CEREZLER: Satir[] = [
     tip: "Reklam ve pazarlama, birinci taraf (yerel depolama)",
     sure: "Rızanızı geri çekene kadar",
   },
+  /* ⚠️ GA4 (08-15). Bu iki satır eklenmeden Google Analytics kurulamaz: 3. madde
+     "analitik çerez kullanılmamaktadır" diyordu ve tablo da onu doğruluyordu.
+     Etiket eklenip metin güncellenmezse yasal metin yalan olur. */
+  {
+    ad: "_ga",
+    amac:
+      "Google Analytics 4 ile site kullanımını ölçer: ziyaretçiyi ayırt eden rastgele bir kimlik tutar, hangi sayfaların görüntülendiğini ve ziyaretin nereden geldiğini anlamamızı sağlar. Yalnızca açık rızanızla yerleştirilir; reklam ve ölçüm tercihi tek anahtarda toplanmıştır.",
+    tip: "Ölçüm ve analiz, birinci taraf",
+    sure: "2 yıl",
+  },
+  {
+    ad: "_ga_CE74RCJY83",
+    amac:
+      "Google Analytics 4 oturum durumunu tutar (ölçüm kimliğine özel). Yalnızca açık rızanızla yerleştirilir.",
+    tip: "Ölçüm ve analiz, birinci taraf",
+    sure: "2 yıl",
+  },
 ];
 
 export default function Cerezler() {
@@ -143,9 +160,18 @@ export default function Cerezler() {
             performansını ölçmeye yarayanlar.
           </Ogr>
         </Liste>
+        {/* ⚠️⚠️ BU CÜMLE 08-15'TE TERSİNE DÖNDÜ. Eskiden "analitik amaçlı üçüncü
+            taraf çerezi (örneğin Google Analytics) kullanılmamaktadır" yazıyordu;
+            GA4 kurulduğu gün o cümle YALAN oldu. Metni etiketle birlikte
+            değiştirmek zorunlu, ikisi ayrı zamanlarda değişirse sayfa gerçeği
+            söylemez. Aynı bağ 4. maddedeki tabloda da var (`_ga`, `_ga_...`). */}
         <p>
-          Sitemizde <V>analitik</V> amaçlı üçüncü taraf çerezi (örneğin Google Analytics)
-          kullanılmamaktadır.
+          Sitemizde <V>analitik</V> amaçlı çerez kullanılmaktadır: Google Analytics 4
+          (ölçüm kimliği <V>G-CE74RCJY83</V>) ile hangi sayfaların görüntülendiğini ve
+          ziyaretin nereden geldiğini ölçüyoruz. Bu çerezler yalnızca açık rızanızla
+          yerleştirilir; rıza vermezseniz Google&apos;a hiçbir istek gitmez. Ölçüm tercihi
+          reklam tercihiyle aynı anahtarda toplanmıştır, yani ikisini birlikte kabul eder
+          ya da birlikte reddedersiniz.
         </p>
       </Madde>
 
