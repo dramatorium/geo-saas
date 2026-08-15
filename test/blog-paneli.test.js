@@ -118,13 +118,18 @@ test('panel arama motorlarına kapalı', () => {
   assert.match(html, /name="robots" content="noindex, nofollow"/, 'panel sayfasında noindex yok.');
 });
 
-test('panel girişi navbarda DEĞİL, yalnız blog sayfasında', () => {
+test('panel girişi navbarda DEĞİL, yalnız yazı sayfalarında', () => {
+  /* 08-16: panelin iki sekmesi var, giriş de iki yazı sayfasında duruyor.
+     Sayfalardan biri unutulursa o sekmeye ulaşacak görünür yol kalmıyor. */
   const nav = oku('landing/src/components/sections/Nav.tsx');
   assert.ok(!nav.includes('yazipaneli'), 'panel bağlantısı navbara girmiş (kullanıcı kararına aykırı).');
   const footer = oku('landing/src/components/sections/Footer.tsx');
   assert.ok(!footer.includes('yazipaneli'), 'panel bağlantısı footer\'a girmiş.');
-  const blog = oku('landing/src/app/blog/page.tsx');
-  assert.match(blog, /sagUst=\{<BlogPanelGirisi \/>\}/, 'blog sayfasında panel girişi yok.');
+  for (const [ad, yol] of [['blog', 'landing/src/app/blog/page.tsx'], ['güncellemeler', 'landing/src/app/degisiklikler/page.tsx']]) {
+    const sayfa = oku(yol);
+    assert.match(sayfa, /sagUst=\{<YaziPaneliGirisi \/>\}/, `${ad} sayfasında panel girişi yok.`);
+    assert.match(sayfa, /import \{ YaziPaneliGirisi \}/, `${ad} sayfası bileşeni içe aktarmıyor.`);
+  }
 });
 
 /* ——— TAŞIMA ——— */

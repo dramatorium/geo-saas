@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { YaziSayfasi } from "@/components/ui/YaziSayfasi";
+import { YaziPaneliGirisi } from "@/components/ui/YaziPaneliGirisi";
 import { guncellemeListesi } from "@/lib/guncellemeVerisi";
 
 export const metadata: Metadata = {
@@ -49,6 +50,9 @@ export default async function Degisiklikler() {
           Sayfayı açıklamasız bırakmak SEO tarafında kayıp olurdu. */
     <YaziSayfasi
       baslik="Güncellemeler"
+      /* Panele giriş: blog sayfasındakinin aynısı, başlığın en sağında.
+         Navbarda YOK, bilerek (kullanıcı kararı). */
+      sagUst={<YaziPaneliGirisi />}
       bosluk="İlk kayıt henüz yazılmadı. Buraya yalnızca yayına alınmış, müşterinin gördüğü değişiklikler girilecek; iç düzenlemeler değil."
     >
       {GIRDILER.length > 0 ? (
