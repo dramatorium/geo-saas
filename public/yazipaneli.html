@@ -6,138 +6,211 @@
          yazılıp paylaşılabilir olsun; navbarda gözükmesin, sadece blog
          kısmında giriş olacak".
 
+         ⚠️⚠️ TASARIM GİRİŞ EKRANINDAN GELİYOR (08-16 kullanıcı isteği: "yazı
+            panelinin tasarımı bunun gibi olsun", ekran görüntüsü `/login`).
+            Renkler ve ölçüler GÖZ KARARI DEĞİL, `public/app.html` içindeki
+            `.okami-auth` bloğundan birebir alındı: --page/--card/--inset,
+            terrakota dolgu #bf4d24, kart 460px + 16px yarıçap, gövde dolgusu
+            32/30/28, başlık 20px/700.
+            ⚠️ Dolgu `--accent-fill` (#bf4d24), `--accent` (#e8794a) DEĞİL:
+               orada ölçülmüş, #e8794a üstünde beyaz metin AA'nın altına
+               düşüyor. Bu ikisini karıştırma.
+
+         ⚠️ GİRİŞTE YALNIZ E-POSTA VE ŞİFRE (08-16 kullanıcı kararı: "şifre
+            sıfırlama olmayacak tabii ki, sadece password ve email o kadar").
+            "Beni hatırla", "Şifremi unuttum" ve "Hesabın yok mu" şeridi
+            BİLEREK YOK. Buraya kayıt akışı ekleme: bu bir yönetim yüzeyi,
+            hesap zaten var.
+
          ⚠️ ÇIPLAK BELGE, ANA PANEL KABUĞU DEĞİL (odeme.html / tesekkur.html
             deseni): Tailwind yok, app.js yok. Bu sayfanın işi tek: yazı yazmak.
-            894 KB'lık panel modülünü yüklemesinin hiçbir karşılığı yok.
 
          ⚠️⚠️ GERÇEK YETKİ KAPISI SUNUCUDA. Buradaki her kontrol yalnız görünüm;
             `/api/blog/panel/*` uçları `authenticate` + ADMIN rolü istiyor.
-            Bu dosyayı açan biri hiçbir şey yapamaz, yalnız giriş ekranı görür.
 
          ⚠️ NONCE: betik `serveVersionedHtml` tarafından nonce ile işaretleniyor
-            (CSP `script-src 'self' + nonce`). Satır içi script YAZMA, hepsi
-            `yazipaneli.js` içinde. -->
+            (CSP `script-src 'self' + nonce`). Satır içi script YAZMA. -->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- Arama motorlarına kapalı: bu bir yönetim yüzeyi, içerik değil. -->
+    <!-- Arama motorlarına kapalı: yönetim yüzeyi, içerik değil. -->
     <meta name="robots" content="noindex, nofollow" />
     <title>Yazı Paneli · Okami</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
       :root {
-        --bg: #0b0e16;
-        --kart: #12161f;
-        --cizgi: #222836;
-        --ink: #e8ebf2;
-        --sub: #9aa3b2;
-        --faint: #6b7484;
-        --accent: #3fb27f;
-        --accent-koyu: #2f8c63;
-        --uyari: #e8a33f;
-        --hata: #ff6b6b;
-        --alan: #0e1219;
+        /* `.okami-auth` ile BİREBİR aynı jetonlar (gerekçe yukarıda). */
+        --page: #1b1b1e;
+        --card: #232327;
+        --inset: #2b2b30;
+        --ink: #f7f7f5;
+        --sub: #d4d0ca;
+        --faint: #9d988f;
+        --hair: rgba(255, 255, 255, 0.08);
+        --rule: rgba(255, 255, 255, 0.13);
+        --accent: #e8794a;
+        --accent-fill: #bf4d24;
+        --accent-soft: rgba(232, 121, 74, 0.16);
+        --neg: #ff6b6b;
+        --neg-soft: rgba(255, 107, 107, 0.14);
+        --ok: #3fb27f;
       }
       * { box-sizing: border-box; }
       body {
         margin: 0;
-        background: var(--bg);
+        background: var(--page);
         color: var(--ink);
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Helvetica Neue", Arial, sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         font-size: 14px;
-        line-height: 1.55;
+        line-height: 1.5;
+        font-variant-numeric: tabular-nums;
       }
-      a { color: var(--accent); }
-      .kap { max-width: 980px; margin: 0 auto; padding: 28px 20px 80px; }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+
+      /* ——— GİRİŞ EKRANI (kart ortada) ——— */
+      .giris-kap {
+        min-height: 100svh;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        /* ⚠️ Alt dolgudaki `--okc-yer` süs değil: çerez şeridi `position:fixed`
+           ve mobilde kartın altını örtebiliyor. Aynı gerekçe `.okami-auth`ta
+           uzun uzun yazılı; şerit kapanınca değişken siliniyor ve 0px'e düşer. */
+        padding: 32px 20px calc(32px + var(--okc-yer, 0px));
+      }
+      .fcard {
+        width: 100%; max-width: 460px; background: var(--card);
+        border: 1px solid var(--rule); border-radius: 16px; overflow: hidden;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 44px rgba(0, 0, 0, 0.35);
+      }
+      .fbody { padding: 32px 30px 28px; }
+      .f-brand { display: flex; justify-content: center; margin-bottom: 18px; }
+      .f-logo { height: 30px; width: auto; display: block; }
+      .f-head { text-align: center; }
+      .f-head h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+      .f-head p { margin: 6px 0 24px; color: var(--faint); font-size: 13.5px; }
+      .frow { margin-bottom: 14px; }
+      label.fl { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 6px; color: var(--sub); }
+      .fmeta {
+        margin-top: 22px; display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center;
+        font-size: 12.5px; color: var(--faint);
+      }
+      .fmeta a { color: var(--faint); }
+      .fmeta a:hover { color: var(--sub); }
+      .fhata { margin: 10px 0 0; font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--neg); }
+
+      /* Şifre alanı + göster/gizle. Alan sayısını artırmıyor, aynı alanın
+         okunabilirlik yardımcısı. */
+      .sifre-kap { position: relative; }
+      .sifre-kap .input { padding-right: 44px; }
+      .goz {
+        position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+        background: none; border: 0; color: var(--faint); cursor: pointer;
+        padding: 8px; display: inline-flex; border-radius: 8px;
+      }
+      .goz:hover { color: var(--sub); }
+
+      /* ——— ORTAK ALAN VE DÜĞMELER ——— */
+      /* ⚠️ Hem `.input` sınıfı hem sade `<input>`: giriş kartı sınıfı
+         kullanıyor, editör formundaki onlarca alan ise sade etiket. Sadeleri
+         tek tek etiketlemek yerine seçici genişletildi; onay/radyo kutusu bu
+         sayfada YOK, olursa bu satır onları da ezer, o zaman ayır. */
+      .input, input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+        width: 100%; border: 1px solid var(--rule); background: var(--inset); color: var(--ink);
+        font: inherit; font-size: 14px; border-radius: 10px; padding: 11px 13px; outline: 0;
+        transition: 0.15s;
+      }
+      textarea { resize: vertical; min-height: 84px; line-height: 1.55; }
+      .input:focus, input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+      .input::placeholder, input::placeholder, textarea::placeholder { color: var(--faint); }
+
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer;
+        border-radius: 10px; padding: 12px 18px; border: 1px solid transparent; transition: 0.15s;
+        background: var(--accent-fill); color: #fff;
+      }
+      .btn:hover { filter: brightness(1.1); }
+      .btn:disabled { opacity: 0.6; cursor: default; filter: none; }
+      .btn.tam { width: 100%; }
+      .btn.ikincil { background: transparent; color: var(--ink); border-color: var(--rule); }
+      .btn.ikincil:hover { background: rgba(255, 255, 255, 0.05); filter: none; }
+      .btn.tehlike { background: transparent; color: var(--neg); border-color: rgba(255, 107, 107, 0.28); }
+      .btn.tehlike:hover { background: var(--neg-soft); filter: none; }
+      .btn.kucuk { padding: 7px 11px; font-size: 12.5px; border-radius: 9px; }
+      .btnler { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+      /* ——— PANEL (liste + editör) ——— */
+      .kap { max-width: 980px; margin: 0 auto; padding: 26px 20px 80px; }
       .ust {
         display: flex; align-items: center; gap: 14px;
-        padding-bottom: 18px; border-bottom: 1px solid var(--cizgi); margin-bottom: 24px;
+        padding-bottom: 18px; border-bottom: 1px solid var(--hair); margin-bottom: 24px;
       }
-      .ust h1 { font-size: 17px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
-      .ust .bosluk { margin-left: auto; }
+      .ust h1 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+      .bosluk { margin-left: auto; }
       .kart {
-        background: var(--kart); border: 1px solid var(--cizgi);
-        border-radius: 14px; padding: 18px; margin-bottom: 16px;
+        background: var(--card); border: 1px solid var(--rule);
+        border-radius: 16px; padding: 20px; margin-bottom: 16px;
       }
-      label { display: block; font-size: 12px; color: var(--sub); margin-bottom: 6px; }
-      input, textarea, select {
-        width: 100%; background: var(--alan); color: var(--ink);
-        border: 1px solid var(--cizgi); border-radius: 10px;
-        padding: 10px 12px; font: inherit; outline: 0;
-        transition: border-color 0.15s;
-      }
-      input:focus, textarea:focus, select:focus { border-color: var(--accent); }
-      textarea { resize: vertical; min-height: 84px; }
+      .alan { margin-bottom: 14px; }
       .satir { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
       @media (max-width: 720px) { .satir { grid-template-columns: 1fr; } }
-      .alan { margin-bottom: 14px; }
-      .btn {
-        background: var(--accent); color: #06210f; border: 0; border-radius: 10px;
-        padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer;
-        transition: background 0.15s, opacity 0.15s;
-      }
-      .btn:hover { background: var(--accent-koyu); }
-      .btn:disabled { opacity: 0.5; cursor: default; }
-      .btn.ikincil { background: transparent; color: var(--ink); border: 1px solid var(--cizgi); }
-      .btn.ikincil:hover { background: #182030; }
-      .btn.tehlike { background: transparent; color: var(--hata); border: 1px solid #40232a; }
-      .btn.kucuk { padding: 6px 10px; font-size: 12px; }
-      .btnler { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
       .bolum {
-        border: 1px solid var(--cizgi); border-radius: 12px;
-        padding: 14px; margin-bottom: 12px; background: #0f1420;
+        border: 1px solid var(--rule); border-radius: 14px;
+        padding: 16px; margin-bottom: 12px; background: rgba(255, 255, 255, 0.02);
       }
-      .bolum-ust { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-      .bolum-ust .no { font-size: 12px; color: var(--faint); }
-      .bolum-ust .bosluk { margin-left: auto; }
+      .bolum-ust { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+      .bolum-ust .no { font-size: 12.5px; font-weight: 600; color: var(--faint); }
       .liste-satir { display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-start; }
       .liste-satir .btn { flex: none; }
+
       .rozet {
         display: inline-flex; align-items: center; gap: 6px;
-        font-size: 11px; padding: 3px 9px; border-radius: 999px;
-        border: 1px solid var(--cizgi); color: var(--sub);
+        font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+        border: 1px solid var(--rule); color: var(--sub);
       }
-      .rozet.yayinda { color: var(--accent); border-color: #1e4433; background: #10241b; }
-      .rozet.taslak { color: var(--uyari); border-color: #40361e; background: #211b10; }
+      .rozet.yayinda { color: var(--accent); border-color: rgba(232, 121, 74, 0.32); background: var(--accent-soft); }
+      .rozet.taslak { color: var(--faint); }
+
       .yazi-satir {
         display: flex; align-items: center; gap: 12px;
-        padding: 12px 0; border-bottom: 1px solid var(--cizgi);
+        padding: 14px 0; border-bottom: 1px solid var(--hair);
       }
       .yazi-satir:last-child { border-bottom: 0; }
       .yazi-satir .ad { font-weight: 600; }
-      .yazi-satir .yol { font-size: 12px; color: var(--faint); }
-      .yazi-satir .bosluk { margin-left: auto; }
-      .not { font-size: 12px; color: var(--faint); margin-top: 6px; }
-      .uyari-kutu {
-        border: 1px solid #40361e; background: #211b10; color: var(--uyari);
-        border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px;
+      .yazi-satir .yol { font-size: 12.5px; color: var(--faint); margin-top: 2px; }
+      .not { font-size: 12.5px; color: var(--faint); margin-top: 6px; }
+      .sayac { font-size: 11.5px; color: var(--faint); text-align: right; margin-top: 4px; }
+      .sayac.tasti { color: var(--neg); }
+
+      .uyari-kutu, .hata-kutu, .ok-kutu {
+        border-radius: 10px; padding: 11px 13px; font-size: 13px; margin-bottom: 14px;
+        border: 1px solid var(--rule);
       }
-      .hata-kutu {
-        border: 1px solid #40232a; background: #21121a; color: var(--hata);
-        border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px;
-      }
-      .ok-kutu {
-        border: 1px solid #1e4433; background: #10241b; color: var(--accent);
-        border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px;
-      }
+      .hata-kutu { border-color: rgba(255, 107, 107, 0.28); background: var(--neg-soft); color: var(--neg); }
+      .ok-kutu { border-color: rgba(63, 178, 127, 0.3); background: rgba(63, 178, 127, 0.12); color: var(--ok); }
+      .uyari-kutu { border-color: rgba(232, 121, 74, 0.32); background: var(--accent-soft); color: var(--accent); }
+
       .gizle { display: none !important; }
-      .sayac { font-size: 11px; color: var(--faint); text-align: right; margin-top: 4px; }
-      .sayac.tasti { color: var(--hata); }
+      @media (max-width: 420px) { .fbody { padding: 26px 20px 24px; } }
     </style>
   </head>
   <body>
-    <div class="kap">
+    <!-- Üst çubuk yalnız oturum açıkken görünüyor; giriş ekranı kendi kartını
+         ortalıyor ve üstünde bir şerit istemiyor (referans tasarımda da yok). -->
+    <div id="kabuk" class="kap gizle">
       <div class="ust">
         <a href="/blog" aria-label="Bloga dön" style="display:flex;align-items:center">
-          <img src="/img/logo-okami-light.svg" alt="Okami" width="70" height="26" />
+          <img class="f-logo" src="/img/logo-okami-light.svg" alt="Okami" width="70" height="26" />
         </a>
-        <h1>Yazı Paneli</h1>
+        <h1>Yazı paneli</h1>
         <div class="bosluk"></div>
         <span id="kimlik" class="rozet gizle"></span>
         <button type="button" id="cikisBtn" class="btn ikincil kucuk gizle">Çıkış</button>
       </div>
-
       <div id="ekran"></div>
     </div>
+
+    <div id="girisKap" class="giris-kap gizle"></div>
 
     <script src="/yazipaneli.js" type="module"></script>
   </body>
