@@ -1364,6 +1364,24 @@ Kullanıcı sarı "Sandbox" bandının kalkmasını ve formun koyulaşmasını i
 6. Ulaşılamayan `renderKvkk()` **silindi**: hiçbir rotası yoktu ve metni doldurulmamış yasal yer tutucular taşıyordu.
 **⚠️ AÇIK KALAN:** kod düzeltmesi geçmişi geri almıyor. Künye 08-15 öncesinde botlara açıktı; Common Crawl / arama motoru önbelleğinde kopya olabilir.
 
+## 2026-08-15 (2) — SERVİS EDİLEN BETİKLERDEN YORUMLAR SİLİNİYOR (`build:js`)
+
+**SORUN.** Panelin ve çerez bandının derleme adımı YOKTU: `public/app.js` diske yazıldığı hâliyle servis ediliyordu. Ölçüm (canlı): `/app.js` **kimlik doğrulaması istemeden 200**, 911.934 bayt, 13.598 satır, **1.066'sı yorum**. `cerez.js` 553 satır, başında 40 satırlık gerekçe bloğu. Yorumlar kodun NE yaptığını değil **NEDEN** öyle yaptığını anlatıyor: ölçülen hatalar, alınan tavizler, bilinen zayıf noktalar. Kullanıcı bunu iki kez bildirdi.
+
+**ÇÖZÜM.** `scripts/build-js.mjs` (kök) + `landing/scripts/build-js.mjs` (landing), esbuild ile. Ölçülen sonuç: **996 KB → 626 KB (-%37)**, `app.js` -%34, `cerez.js` -%63.
+
+**⚠️⚠️ YALNIZ İMAJIN İÇİNDE ÇALIŞIR, DEPODAKİ KAYNAK OKUNAKLI KALIR.** Bu ŞART, süs değil: depodaki `public/app.js`i **düz metin olarak okuyan onlarca nöbetçi test** var (fonksiyon tanımlı mı, rota listede mi) ve ajanlar da o dosyayı okuyor. `pretest`/`prebuild`e ya da CI verify adımına bağlanırsa testler toplu hâlde kırılır. Nöbetçi bunu da doğruluyor (`test/servis-edilen-yorumlar.test.js`).
+
+**⚠️ AD KISALTMA (`minifyIdentifiers`) BİLEREK KAPALI.** `cerez.js` ve `theme-init.js` klasik betik ve global sözleşmeleri var (`window.okamiCerez`); ad kısaltma orada sessiz kırılma üretir, belirtisi "sayfa açılıyor ama bir şey çalışmıyor" olur. Silinen şey yorumlardı, o hedef tutturuldu; kalan risk alınmadı.
+
+**⚠️ `?v=` DAMGASINA DOKUNULMADI:** `server.js` → `assetVer()` SHA1'i **sunucu açılışında** hesaplıyor, yani sıkıştırılmış dosyayı görüyor. Sıkıştırmayı açılıştan sonraya taşırsan bu kırılır ve tarayıcılar eski dosyada takılı kalır.
+
+**⚠️⚠️ ŞABLON DİZGİSİ İÇİNDEKİ HTML YORUMLARI AYRI BİR SINIF.** esbuild onlara dokunamaz, çünkü `<!-- -->` bir JS yorumu değil, dizginin İÇERİĞİ. `app.js` içinde **121 tane** var ve hepsi DOM'a basılıyor (yani "öğeyi incele"de de görünüyorlar). **Toptan silmek ÜRÜNÜ KIRAR:** `<!-- Okami -->` ve `<!-- /Okami -->` müşterinin sitesine giren snippet'in sınır işaretleri, enjektör kendi bloğunu onlara bakarak buluyor. Ayrım ölçümle kuruldu: 37'si kısa+tek satır (düzen etiketleri + iki ürün işaretçisi, hiçbir şey açık etmiyor), 84'ü uzun ya da çok satırlı (asıl iç muhakeme). Kural: **çok satırlı VEYA 40 karakterden uzun olanı sil.** Üstüne `KORUNAN` allowlist'i uzunluktan bağımsız koruyor, çünkü ileride uzun bir ürün işaretçisi eklenirse uzunluk kuralı onu sessizce silerdi.
+
+**⚠️⚠️ ÜRETİMDE SERVİS EDİLEN `cerez.js` LANDING'İNKİ.** `/cerez.js` `Caddyfile` `@express` listesinde YOK, yani istek Next'e gidiyor ve Next kendi `public/`inden veriyor. Panelin `app.html`i de `/cerez.js` yüklüyor ve o istek de aynı yere düşüyor. Yani **kökteki `public/cerez.js`i sıkıştırmak tek başına hiçbir şey değiştirmez**; landing imajına da adım eklendi. İki kopya senkron tutulmalı.
+
+**Doğrulandı (Chrome, sıkıştırılmış derleme üzerinde):** 11 panel ekranı çiziliyor, **sıfır JS hatası, sıfır konsol hatası**; kafes testi, F5 testi ve fatura sızıntısı testi hepsi doğru sonuç veriyor. Ürün işaretçileri sağ çıkıyor (2/2), iç muhakeme sıfırlanıyor.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.
