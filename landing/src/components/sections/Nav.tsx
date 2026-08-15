@@ -185,7 +185,9 @@ export function Nav() {
               priority
               className="size-[30px]"
             />
-            <span className="font-head text-[15px] font-semibold tracking-[-0.025em] text-t1">
+            {/* Marka kelimesi Outfit + bold (08-15 kullanıcı kararı).
+                Gerekçe ve maliyet notu layout.tsx içindeki Outfit kaydında. */}
+            <span className="font-marka text-[15px] font-bold tracking-[-0.025em] text-t1">
               Okami
             </span>
           </a>
@@ -384,7 +386,9 @@ export function Nav() {
                   height={134}
                   className="size-[30px]"
                 />
-                <span className="font-head text-[15px] font-semibold tracking-[-0.025em] text-t1">
+                {/* Marka kelimesi Outfit + bold (08-15 kullanıcı kararı).
+                    Gerekçe ve maliyet notu layout.tsx içindeki Outfit kaydında. */}
+                <span className="font-marka text-[15px] font-bold tracking-[-0.025em] text-t1">
                   Okami
                 </span>
               </span>

@@ -43,6 +43,10 @@
   /* — tipografi — */
   --font-display: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
   --font-head: var(--font-urbanist), var(--font-pjs), system-ui, sans-serif;
+  /* Marka kelimesi ("Okami") — 08-15 kullanıcı kararı. YALNIZ marka için;
+     başlıklara ya da gövdeye uygulama, beşinci aile tek kelime için taşınıyor
+     (gerekçe layout.tsx içindeki Outfit kaydında). */
+  --font-marka: var(--font-outfit), var(--font-urbanist), system-ui, sans-serif;
   --font-sans: var(--font-pjs), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
