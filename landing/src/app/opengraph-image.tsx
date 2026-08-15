@@ -4,8 +4,8 @@ import { ogKarti, OG_BOYUT, OG_TIP } from "@/lib/og-kart";
 
 export const size = OG_BOYUT;
 export const contentType = OG_TIP;
-export const alt = "Okami — Yapay zekâda dominant olun.";
+export const alt = "Okami — Yapay zekâda lider olun.";
 
 export default function Image() {
-  return ogKarti("Yapay zekâda dominant olun.", "Yapay zekâ görünürlüğü ölçümü ve GEO");
+  return ogKarti("Yapay zekâda lider olun.", "Yapay zekâ görünürlüğü ölçümü ve GEO");
 }
