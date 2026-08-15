@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { YaziSayfasi } from "@/components/ui/YaziSayfasi";
 
 export const metadata: Metadata = {
-  title: "Değişiklikler · Okami",
+  title: "Güncellemeler · Okami",
   description: "Okami'de neyin ne zaman değiştiği. Tarihli, kısa, abartısız.",
   /* ⚠️⚠️ CANONICAL BURADA OLMAK ZORUNDA. Kök `layout.tsx` `canonical: "/"`
      taşıyor ve tanımlamayan sayfa onu MİRAS ALIYOR — yani Google'a "bu sayfa
@@ -35,10 +35,13 @@ const TR = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", yea
 
 export default function Degisiklikler() {
   return (
+    /* ⚠️ `ozet` ve `giris` BİLEREK YOK (08-15 kullanıcı isteği: "şuradaki
+       yazılar kalksın"). Başlığın altında iki paragraf vardı, ikisi de
+       kaldırıldı; sayfa doğrudan listeye (bugün boş durum cümlesine) giriyor.
+       ⚠️ Meta açıklaması DURUYOR: o arama sonucunda görünüyor, sayfada değil.
+          Sayfayı açıklamasız bırakmak SEO tarafında kayıp olurdu. */
     <YaziSayfasi
-      baslik="Değişiklikler"
-      ozet="Okami'de neyin ne zaman değiştiği. Tarihli, kısa, abartısız."
-      giris="Okami'de neyin ne zaman değiştiğinin açık kaydı. Yeni özellikler, düzeltmeler ve kaldırdığımız şeyler — kaldırdıklarımız da dâhil. Bir şeyin çalışmadığını fark edersek onu da buraya yazıyoruz."
+      baslik="Güncellemeler"
       bosluk="İlk kayıt henüz yazılmadı. Buraya yalnızca yayına alınmış, müşterinin gördüğü değişiklikler girilecek; iç düzenlemeler değil."
     >
       {GIRDILER.length > 0 ? (
