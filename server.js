@@ -343,7 +343,10 @@ app.get(['/tesekkur.html', '/odeme.html', '/app.html'], (_req, res) => res.statu
    kopya girebilirdi.
    UYARI: bu `express.static`ten ÖNCE olmak zorunda, sonra gelirse dosya çoktan
    gönderilmiş olur. */
-app.get(['/app.js', '/cerez.js', '/odeme.js', '/tesekkur.js', '/theme-init.js'], (_req, res, next) => {
+/* `/cerez.js` BU LİSTEDE YOK: o dosya landing'in her sayfasında yükleniyor ve
+   üretimde Next kendi kopyasını serviyor, yani buradaki başlık ona zaten
+   ulaşmazdı. Gerekçenin tamamı `public/robots.txt` içinde. */
+app.get(['/app.js', '/odeme.js', '/tesekkur.js', '/theme-init.js'], (_req, res, next) => {
   res.set('X-Robots-Tag', 'noindex, nofollow');
   next();
 });

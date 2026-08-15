@@ -33,6 +33,51 @@ test('sihirbazın kendi adresi tanımlı ve /kurulum', () => {
     'SIHIRBAZ_ADRESI tanımlı olmalı; adres değişecekse server.js ve next.config.ts ile birlikte değişmeli');
 });
 
+/* DAVRANIŞ TESTİ, metin taraması değil (08-15 denetim bulgusu).
+   İlk sürümde bu dosya yalnız kaynak metnine bakıyordu ve denetçi şunu ölçtü:
+   `sihirbazAdresiniKoru()` gövdesinin başına `return;` eklenince kullanıcının
+   iki kez bildirdiği bug birebir geri geliyor ama 67 test yeşil kalıyordu.
+   Fonksiyonun gerçek gövdesi çıkarılıp sahte `location`/`history` ile
+   koşturuluyor; yöntem `test/panel-sihirbaz-kalicilik.test.js` ile aynı. */
+function adresKorumasiniKostur(baslangicYolu) {
+  const imza = 'function sihirbazAdresiniKoru()';
+  const bas = appjs.indexOf(imza);
+  assert.ok(bas !== -1, 'sihirbazAdresiniKoru bulunamadı');
+  const sonrasi = appjs.slice(bas);
+  const son = sonrasi.indexOf('\n}\n');
+  assert.ok(son !== -1, 'sihirbazAdresiniKoru gövdesi ayrıştırılamadı');
+  const kaynak = sonrasi.slice(0, son + 2);
+
+  const cagrilar = [];
+  const sahteLocation = { pathname: baslangicYolu };
+  const sahteHistory = {
+    pushState(_a, _b, yol) { cagrilar.push(['push', yol]); sahteLocation.pathname = yol; },
+    replaceState(_a, _b, yol) { cagrilar.push(['replace', yol]); sahteLocation.pathname = yol; },
+  };
+  new Function('location', 'history', 'SIHIRBAZ_ADRESI',
+    `${kaynak}\nreturn sihirbazAdresiniKoru();`)(sahteLocation, sahteHistory, '/kurulum');
+  return { sonYol: sahteLocation.pathname, cagrilar };
+}
+
+test('DAVRANIŞ: panel adresinden açılan sihirbaz kendi adresine taşınıyor', () => {
+  const r = adresKorumasiniKostur('/dashboard');
+  assert.equal(r.sonYol, '/kurulum',
+    '/dashboard üstünde açılan sihirbaz adresini taşımıyor: F5 kullanıcıyı panele düşürür (iki kez bildirilen bug).');
+  assert.equal(r.cagrilar.length, 1, 'tam bir geçmiş işlemi bekleniyordu');
+  assert.equal(r.cagrilar[0][0], 'push',
+    'replaceState kullanılıyor: geldiğimiz panel geçmiş girdisini siler ve geri tuşu kullanıcıyı uygulamanın dışına atar (ölçüldü).');
+});
+
+test('DAVRANIŞ: kayıt akışının adresi korunuyor, sihirbaz adresi tekrar itilmiyor', () => {
+  const kayit = adresKorumasiniKostur('/register');
+  assert.equal(kayit.sonYol, '/register', '/register taşınmamalı: hesap adımında token yok.');
+  assert.equal(kayit.cagrilar.length, 0, '/register için geçmişe dokunulmamalı.');
+
+  const kurulum = adresKorumasiniKostur('/kurulum');
+  assert.equal(kurulum.cagrilar.length, 0,
+    'zaten /kurulum iken tekrar push ediliyor: her çizimde bir geçmiş girdisi birikir ve geri tuşu işe yaramaz.');
+});
+
 test('sihirbaz çizilirken adres kendi adresine taşınıyor', () => {
   assert.match(appjs, /function sihirbazAdresiniKoru\(\)/, 'sihirbazAdresiniKoru tanımlı olmalı');
   /* Çağrı TEK HUNİDE (`renderOnboardingWizard`) olmak zorunda: sihirbazın üç
@@ -74,6 +119,41 @@ test('ödeme adımı da kaydediliyor (F5 orada da çalışsın)', () => {
   const govde = yaz.slice(0, yaz.indexOf('\nfunction '));
   assert.ok(!/if \(onboardingWizard\.odemeBekliyor\) return;/.test(govde),
     'odemeBekliyor kaydı atlayan kapı geri konmamalı: sihirbaz kendi adresine taşındığı için o kapının gerekçesi (panel ziyaretinde ödeme ekranına fırlatma) geçersiz');
+});
+
+test('KAFES KORUMASI 2: sihirbazın her iki akışında da panele çıkış var', () => {
+  /* 08-15 denetim bulgusu. Üst çubuk (dolayısıyla logo) yalnız `signup` akışında
+     basılıyordu; panelden "Siteni ekle" ile açılan sihirbazda (`signup=false`)
+     hiçbir çıkış yoktu. Adımlarda çıkış düğmesi zaten bilerek yok, yani F5 tek
+     kaçıştı ve sihirbaz kendi adresine taşınınca o da kapandı. */
+  const kabuk = appjs.slice(appjs.indexOf('function onboardingWizardShell()'));
+  const govde = kabuk.slice(0, kabuk.indexOf('\n}\n'));
+  assert.ok(!/const top = onboardingWizard\.signup\s*\n?\s*\?/.test(govde),
+    'üst çubuk yine signup koşuluna bağlanmış: "Siteni ekle" akışında panele çıkış kalmaz.');
+  assert.ok(govde.includes('id="onbLogo"'), 'logo kabukta yok.');
+  const logoAt = govde.indexOf('id="onbLogo"');
+  const kosulAt = govde.indexOf('onboardingWizard.signup ?');
+  assert.ok(kosulAt === -1 || logoAt < kosulAt,
+    'logo signup koşulunun içine alınmış; koşullu olan yalnız giriş bağlantısı olmalı.');
+});
+
+test('KAFES KORUMASI 3: "Siteni ekle" ödeme ekranını açmıyor', () => {
+  /* `wizardStepContent` ödeme adımını `step`ten ÖNCE kontrol ediyor, yani
+     `odemeBekliyor` sıfırlanmazsa ödeme ekranını bir kez görmüş kullanıcının
+     "Siteni ekle"si o ekranı açıyor. Orada "İleri" yok. */
+  const sifirla = appjs.slice(appjs.indexOf('function resetOnboardingWizard()'));
+  const govde = sifirla.slice(0, sifirla.indexOf('\n}\n'));
+  for (const alan of ['odemeBekliyor: false', "paket: ''", 'odendi: false']) {
+    assert.ok(govde.includes(alan),
+      `resetOnboardingWizard ${alan} sıfırlamıyor: "Siteni ekle" ödeme ekranını açar ve o ekranda ileri yok.`);
+  }
+});
+
+test('çıkış ödeme dönüş işaretini de siliyor', () => {
+  const clear = appjs.slice(appjs.indexOf('clear() {'));
+  const govde = clear.slice(0, clear.indexOf('\n  },'));
+  assert.ok(govde.includes('okami:odeme-donus'),
+    'çıkışta ödeme dönüş işareti kalıyor: aynı tarayıcıda giriş yapan sonraki kullanıcı öncekinin seçtiği paketin ödeme ekranını görür.');
 });
 
 test('/kurulum SPA rota deseninde', () => {

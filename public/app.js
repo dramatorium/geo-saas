@@ -41,6 +41,15 @@ const store = {
        yeniden giriş yapan kullanıcı dönüşümü çift saydırabilirdi. İçinde
        yalnız opak ödeme kimlikleri var, kişisel veri yok. */
     try {
+      /* ÖDEME DÖNÜŞ İŞARETİ DE SİLİNİYOR (08-15 denetim bulgusu). 45 dakika
+         ömürlü ve `{t, paket}` tutuyor; `route()` onu okuyup sihirbazın ödeme
+         adımını açıyor. Çıkışta kalınca ölçülen sonuç: A ödeme oturumu açıp
+         vazgeçer ve çıkar, aynı tarayıcıda giriş yapan B panel yerine A'nın
+         seçtiği paketin "Aboneliğini başlat" ekranını görüyordu. Kişisel veri
+         taşımıyor ama B'ye hiç seçmediği bir paketi ve fiyatı gösteriyor.
+         Ads damgasının bilerek kalma gerekçesi buraya UYMUYOR: bu işaret çift
+         sayımı değil akış yönlendirmesini besliyor. */
+      localStorage.removeItem('okami:odeme-donus');
       for (const anahtar of Object.keys(localStorage)) {
         if (anahtar.startsWith('geo_anomaly_dismiss_')) localStorage.removeItem(anahtar);
       }
@@ -732,10 +741,17 @@ function sihirbazAdresiniKoru() {
   /* `/register` DOKUNULMUYOR: kayıt akışının hesap adımında token yok ve o adım
      kendi adresinde doğru çalışıyor. `/kurulum` token istiyor (aşağıda). */
   if (location.pathname === SIHIRBAZ_ADRESI || location.pathname === '/register') return;
-  /* `replaceState`, `navigate` DEĞİL: `route()` yeniden koşarsa ekranı yeni
-     baştan çizer ve yazmakta olduğun formu sıfırlar. Burada yalnız adres
-     çubuğunu düzeltiyoruz, ekran zaten doğru. */
-  try { history.replaceState(null, '', SIHIRBAZ_ADRESI); } catch { /* eski tarayıcı: F5 dayanıklılığı kaybolur, akış çalışır */ }
+  /* `pushState`, `navigate` DEĞİL: `navigate` `route()`u yeniden koşturur, o da
+     ekranı baştan çizip yazmakta olduğun formu sıfırlar. Burada yalnız adres
+     çubuğunu düzeltiyoruz, ekran zaten doğru.
+     `replaceState` DEĞİL, `pushState` (08-15 denetim bulgusu): `replaceState`
+     geldiğimiz `/dashboard` geçmiş girdisini SİLİYORDU, yani geri tuşu panele
+     değil uygulamanın dışına çıkarıyordu (ölçüldü: "blank"). `pushState` panel
+     girdisini geçmişte bırakıyor, `popstate` dinleyicisi de `route()` çağırdığı
+     için geri tuşu paneli açıyor.
+     Fonksiyon `/kurulum`dayken zaten erken dönüyor, yani giriş başına TEK push
+     oluyor; geçmiş şişmiyor. */
+  try { history.pushState(null, '', SIHIRBAZ_ADRESI); } catch { /* eski tarayıcı: F5 dayanıklılığı kaybolur, akış çalışır */ }
 }
 
 function sihirbazDurumunuYaz() {
@@ -991,13 +1007,23 @@ function onboardingWizardShell() {
         doğru; her turda tazeleyen kod wireOnboardingWizard içinde. Kimlik
         (onbLogo) o yüzden var. */
   const hesapVar = Number(onboardingWizard.step) >= 1;
-  const top = onboardingWizard.signup
-    ? `<div style="display:flex;align-items:center;gap:14px;margin-bottom:26px;">
-        <a id="onbLogo" href="${hesapVar ? '/dashboard' : '/'}" aria-label="Okami" style="display:flex;align-items:center;"><img src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30" style="height:30px;width:auto;display:block;"></a>
-        <a href="/login" style="margin-left:auto;font-size:13px;color:var(--sub);">Zaten hesabın var mı? <b style="color:var(--ink);">Giriş yap</b></a>
-        
-      </div>`
-    : '';
+  /* ÜST ÇUBUK ARTIK HER İKİ AKIŞTA DA BASILIYOR (08-15 denetim bulgusu, KAFES).
+     Eskiden yalnız `signup` akışında basılıyordu; panelden "Siteni ekle" ile
+     açılan sihirbaz (`renderAddTenant` -> `signup = false`) logosuz kalıyordu.
+     Adımlarda çıkış düğmesi de yok (kullanıcı kaldırttı), yani o akışta panele
+     dönmenin TEK yolu F5'ti. Sihirbaz kendi adresine taşınınca F5 de sihirbazda
+     tuttuğu için çıkış tamamen kapandı ve kafes geri geldi.
+     LOGO "PANELE DÖN" DÜĞMESİ DEĞİL: kullanıcının kaldırttığı şey adımların
+     içindeki düğmeydi. Logo marka işareti ve depodaki nöbetçi test onu zaten
+     "sihirbazda kalan kullanıcının panele ulaşma yolu" diye tanımlıyor; eksik
+     olan yalnız ikinci akışta basılmamasıydı.
+     GİRİŞ BAĞLANTISI yalnız kayıt akışında: giriş yapmış kullanıcıya
+     "Zaten hesabın var mı" sormak anlamsız. */
+  const logo = `<a id="onbLogo" href="${hesapVar || !onboardingWizard.signup ? '/dashboard' : '/'}" aria-label="Okami" style="display:flex;align-items:center;"><img src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30" style="height:30px;width:auto;display:block;"></a>`;
+  const top = `<div style="display:flex;align-items:center;gap:14px;margin-bottom:26px;">
+        ${logo}
+        ${onboardingWizard.signup ? '<a href="/login" style="margin-left:auto;font-size:13px;color:var(--sub);">Zaten hesabın var mı? <b style="color:var(--ink);">Giriş yap</b></a>' : ''}
+      </div>`;
   return `<section class="okami-onb">${top}<div id="onboardingWizard"></div></section>`;
 }
 
@@ -1703,9 +1729,20 @@ async function pollOnboardingStatus() {
 
 function resetOnboardingWizard() {
   clearTimeout(onboardingPollTimer);
+  /* ÖDEME ALANLARI DA SIFIRLANIYOR (08-15 denetim bulgusu). Üçü listede yoktu
+     ve `wizardStepContent` ödeme adımını `step`ten ÖNCE kontrol ettiği için,
+     ödeme ekranını bir kez görmüş kullanıcının "Siteni ekle"si site formunu
+     değil ÖDEME ekranını açıyordu. O ekranda "İleri" yok; üst çubuk da
+     basılmadığı için (o da bu sette düzeltildi) hiçbir çıkış kalmıyordu.
+     Eskiden zararsızdı çünkü adres `/dashboard`ta kalıyor ve ödeme adımı
+     kaydedilmiyordu, yani F5 kullanıcıyı panele çıkarıp durumu temizliyordu;
+     sihirbaz kendi adresine taşınınca o iki emniyet de kalktı. */
   Object.assign(onboardingWizard, {
     signup: false,
     step: 1,
+    odemeBekliyor: false,
+    paket: '',
+    odendi: false,
     url: '',
     normalizedUrl: '',
     reachable: null,
