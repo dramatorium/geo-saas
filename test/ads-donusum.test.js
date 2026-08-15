@@ -1,0 +1,607 @@
+/**
+ * GOOGLE ADS "ABONELİK BAŞLATILDI" DÖNÜŞÜMÜ: ONAY SAYFASI + TEK KULLANIM + RIZA.
+ *
+ * ⚠️⚠️ 2026-08-14: DÖNÜŞÜM PANELDEN ÇIKTI, GERÇEK BİR ONAY SAYFASINA TAŞINDI
+ *    (`public/tesekkur.html`). Google'ın kurulum talimatı olayı "dönüşüm
+ *    tamamlandıktan SONRA açılan satın alma onay sayfasında" istiyor; bizde öyle
+ *    bir sayfa yoktu ve ödeme dönüşü panele düşüyordu. Snippet panele konsaydı
+ *    panel her açıldığında dönüşüm sayılırdı.
+ *
+ * ⚠️⚠️ DÖRT AYRI YANLIŞ YOL VAR, DÖRDÜ DE SESSİZ:
+ *   1. ÇİFT SAYIM. Yeni sayfa devreye girerken paneldeki gönderim kalsaydı aynı
+ *      ödeme iki kez sayılırdı.
+ *   2. JETONSUZ SAYIM. Sayfa adres çubuğundan açılabiliyor; dönüşüm yalnız
+ *      sunucunun tek kullanımlık jetonuna bağlı olmalı.
+ *   3. YENİLEME. Aynı belge tekrar çalışırsa olay ikinci kez gider; ilk savunma
+ *      sunucunun jetonu yakması, ikincisi `okami:ads-donusum` damgası.
+ *   4. YER TUTUCU. Sunucu JSON'u tek argümanlı `replace()` ile basıyor; yer
+ *      tutucu belgede iki kez geçerse yorum doldurulur, veri bloğu boş kalır ve
+ *      dönüşüm SESSİZCE hiç gitmez (ilk sürümde tarayıcıda ölçüldü).
+ *
+ * ⚠️ İDDİALAR DAVRANIŞSAL: `tesekkur.html`in satır içi blokları, `tesekkur.js`
+ *    ve `app.js`in ilgili fonksiyonu kaynaktan çıkarılıp sahte ortamda GERÇEKTEN
+ *    çalıştırılıyor. Metin araması yalnız iki yerde: `<head>` sırası (Google'ın
+ *    şartı zaten sıra) ve rıza metninin doğruluğu.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
+const yorumsuz = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const oku = (...p) => readFileSync(path.join(ROOT, ...p), 'utf8');
+const CEREZ_HAM = oku('public', 'cerez.js');
+const CEREZ = yorumsuz(CEREZ_HAM);
+const APP = yorumsuz(oku('public', 'app.js'));
+const ODEME_HTML = oku('public', 'odeme.html');
+const TESEKKUR_HTML = oku('public', 'tesekkur.html');
+const TESEKKUR_JS = oku('public', 'tesekkur.js');
+
+function fonksiyonKaynagi(kaynak, imza) {
+  const at = kaynak.indexOf(imza);
+  assert.notEqual(at, -1, `fonksiyon bulunamadı: ${imza}`);
+  let i = kaynak.indexOf('(', at);
+  let pd = 0;
+  for (; i < kaynak.length; i += 1) {
+    if (kaynak[i] === '(') pd += 1;
+    else if (kaynak[i] === ')') { pd -= 1; if (pd === 0) { i += 1; break; } }
+  }
+  i = kaynak.indexOf('{', i) + 1;
+  let derinlik = 1;
+  while (i < kaynak.length && derinlik > 0) {
+    if (kaynak[i] === '{') derinlik += 1;
+    else if (kaynak[i] === '}') derinlik -= 1;
+    i += 1;
+  }
+  return kaynak.slice(at, i);
+}
+function parcaKaynagi(kaynak, bas, son) {
+  const a = kaynak.indexOf(bas);
+  assert.notEqual(a, -1, `blok bulunamadı: ${bas}`);
+  const b = kaynak.indexOf(son, a + 1);
+  assert.ok(b > a, `blok sonu bulunamadı: ${son}`);
+  return kaynak.slice(a, b);
+}
+
+/* ═════ 1. ONAY SAYFASININ <head> SIRASI (Google'ın şartı) ═════ */
+
+const ETIKET_YUKLEYICI = '<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18344712328"></script>';
+
+test('Google etiketi <head> içinde ve dönüşüm bloğu HEMEN ARDINDA', () => {
+  const head = TESEKKUR_HTML.slice(0, TESEKKUR_HTML.indexOf('</head>'));
+  assert.ok(head.includes(ETIKET_YUKLEYICI), 'gtag.js yükleyicisi Google\'ın verdiği biçimde değil.');
+
+  const yukleyiciSon = head.indexOf(ETIKET_YUKLEYICI) + ETIKET_YUKLEYICI.length;
+  const configAt = head.indexOf("gtag('config', 'AW-18344712328')");
+  const olayAt = head.indexOf("'send_to': 'AW-18344712328/uDNLCLuFi9wcEIixuKtE'");
+  assert.ok(configAt > yukleyiciSon, 'gtag config yükleyiciden önce geliyor.');
+  assert.ok(olayAt > configAt, 'Dönüşüm bloğu Google etiketinden ÖNCE; Google sıranın bozulmamasını şart koşuyor.');
+
+  /* Etiket bloğu ile olay bloğu arasında BAŞKA script olmamalı: Google'ın
+     talimatı "hemen sonrasına yapıştırın". */
+  const arada = head.slice(head.indexOf('</script>', configAt), olayAt);
+  assert.equal(
+    (arada.match(/<script/g) || []).length, 1,
+    'Google etiketi ile dönüşüm bloğu arasına başka bir script girmiş.',
+  );
+  assert.match(arada, /<!-- Event snippet for Abonelik Başlatıldı/, 'Google\'ın yorum satırı korunmalı.');
+
+  /* Olay bloğu para birimini değiştirmemeli. */
+  assert.match(head.slice(olayAt), /'currency': 'TRY'/);
+});
+
+/* ═════ 2. BAŞTAKİ SATIR İÇİ BLOKLAR GERÇEKTEN KOŞUYOR ═════ */
+
+/** `<script>` (özniteliksiz) bloklarını belgedeki sırayla döndürür. */
+function satirIciBloklar(html) {
+  return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+}
+
+/**
+ * Sayfanın başındaki dört bloğu (jeton temizliği + consent + Google etiketi +
+ * olay tanımı) tek bir küresel kapsamda, BELGEDEKİ SIRAYLA çalıştırır;
+ * tarayıcıdaki durum budur.
+ *
+ * KRİTİK: DÖRDÜNCÜ BLOK 08-15'te EKLENDİ (jetonu adresten silen blok) ve sırası
+ *    ölçümün konusu: gtag config satırı belge ayrıştırılırken koşuyor, yani
+ *    jeton o an adreste duruyorsa Google'a sayfa adresi olarak bildiriliyor.
+ *    `dataLayer.push` sarmalanıp her çağrıda adresin o anki hâli kaydediliyor;
+ *    aşağıdaki test bunun üstünde.
+ */
+function basOrtami({ cookie = '', jeton = '' } = {}) {
+  const bloklar = satirIciBloklar(TESEKKUR_HTML);
+  assert.equal(bloklar.length, 4,
+    'Beklenen dört satır içi blok yok (jeton temizliği + consent + etiket + olay).');
+  const adres = { search: jeton ? `?jeton=${jeton}` : '', pathname: '/tesekkur' };
+  const gecmis = {
+    cagrildi: 0,
+    replaceState: (_a, _b, yol) => { gecmis.cagrildi += 1; adres.search = ''; adres.yeniYol = yol; },
+  };
+  const dataLayer = [];
+  /** Her dataLayer çağrısında adresin o anki hâli (jeton sızıntısı ölçümü). */
+  const adresIzi = [];
+  dataLayer.push = function (...a) {
+    adresIzi.push(adres.search);
+    return Array.prototype.push.apply(this, a);
+  };
+  const win = { dataLayer };
+  const doc = { cookie };
+  // eslint-disable-next-line no-new-func
+  new Function('window', 'document', 'dataLayer', 'location', 'history', 'URLSearchParams', bloklar.join('\n'))(
+    win, doc, dataLayer, adres, gecmis, URLSearchParams,
+  );
+  const oku = () => {
+    const cagrilar = dataLayer.map((a) => Array.from(a));
+    return {
+      donusumler: cagrilar.filter((a) => a[0] === 'event' && a[1] === 'conversion').map((a) => a[2]),
+      consent: cagrilar.filter((a) => a[0] === 'consent').map((a) => a[2]),
+      config: cagrilar.filter((a) => a[0] === 'config').map((a) => a[1]),
+    };
+  };
+  return { win, oku, adres, gecmis, adresIzi };
+}
+
+test('jeton adresten Google etiketi çalışmadan ÖNCE siliniyor (üçüncü tarafa gitmiyor)', () => {
+  const jeton = 'a'.repeat(43);
+  const o = basOrtami({ jeton });
+  assert.equal(o.adres.search, '',
+    'ÖLÇÜLMÜŞ SIZINTI: gtag config satırı head\'de koşuyor ve tesekkur.js defer olduğu için '
+    + 'adres o an hâlâ ?jeton=<43 karakter> taşıyordu; jeton Google\'a page_location olarak gidiyordu.');
+  assert.equal(o.win.okamiOdemeJetonu, jeton,
+    'Jeton silinirken değişkene taşınmazsa makbuz hiç sorulmaz ve dönüşüm sessizce sıfırlanır.');
+  assert.ok(o.adresIzi.length > 0, 'Head blokları dataLayer\'a hiç yazmamış (kurulum bozuk).');
+  assert.deepEqual([...new Set(o.adresIzi)], [''],
+    'Adres HÂLÂ jetonlu iken Google veri katmanına yazılıyor.');
+  assert.equal(o.gecmis.cagrildi, 1, 'Adres temizliği replaceState ile bir kez yapılmalı.');
+});
+
+test('jeton yoksa adres kurcalanmıyor (gereksiz replaceState yok)', () => {
+  const o = basOrtami({ jeton: '' });
+  assert.equal(o.gecmis.cagrildi, 0);
+  assert.equal(o.win.okamiOdemeJetonu, '');
+});
+
+test('sayfa yüklenince Google etiketi KOŞULSUZ yapılandırılıyor, olay kendiliğinden GİTMİYOR', () => {
+  const { oku } = basOrtami();
+  const { config, donusumler } = oku();
+  assert.deepEqual(config, ['AW-18344712328'], 'Ads etiketi bu sayfada rıza kapısı olmadan çalışmalı.');
+  assert.deepEqual(donusumler, [],
+    'Olay makbuz doğrulanmadan gitmemeli; adresi bilen herkes dönüşüm üretebilirdi.');
+});
+
+test('olay bloğu Google\'ın yükünü birebir kuruyor (send_to + TRY + gerçek tutar)', () => {
+  const { win, oku } = basOrtami();
+  assert.equal(typeof win.okamiAbonelikDonusumu, 'function',
+    'Dönüşüm yükü head\'deki olay bloğunda olmalı; tesekkur.js yalnız çağırıyor.');
+  win.okamiAbonelikDonusumu(10000, 'pay-42');
+  const { donusumler } = oku();
+  assert.equal(donusumler.length, 1);
+  assert.equal(donusumler[0].send_to, 'AW-18344712328/uDNLCLuFi9wcEIixuKtE');
+  assert.equal(donusumler[0].value, 10000, 'Sabit 1.0 ile Ads ROAS hesaplayamaz, üç paket aynı görünür.');
+  assert.equal(donusumler[0].currency, 'TRY');
+  assert.equal(donusumler[0].transaction_id, 'pay-42');
+});
+
+test('açık ret kayıtlıysa consent denied yazılıyor (çerez yazılmaz, ölçüm modellenir)', () => {
+  const cookie = 'okami_cerez=' + encodeURIComponent(JSON.stringify({ v: 1, reklam: false }));
+  const { consent } = basOrtami({ cookie }).oku();
+  assert.equal(consent.length, 1);
+  assert.equal(consent[0].ad_storage, 'denied', 'Bandda "Hepsini Reddet" diyene çerez yazılmamalı.');
+  assert.equal(consent[0].ad_user_data, 'denied');
+  assert.equal(consent[0].ad_personalization, 'denied');
+});
+
+test('kayıtlı karar yoksa/kabulse consent granted (bu sayfanın taahhüdü)', () => {
+  for (const cookie of ['', 'okami_cerez=' + encodeURIComponent(JSON.stringify({ v: 1, reklam: true }))]) {
+    const { consent } = basOrtami({ cookie }).oku();
+    assert.equal(consent[0].ad_storage, 'granted');
+  }
+});
+
+test('bozuk rıza çerezi consent kararını çökertmiyor', () => {
+  const { consent, config } = basOrtami({ cookie: 'okami_cerez=%7Bbozuk' }).oku();
+  assert.equal(consent.length, 1);
+  assert.deepEqual(config, ['AW-18344712328']);
+});
+
+/* ═════ 3. MAKBUZ DOĞRULAMA + DÖNÜŞÜM ÇAĞRISI (tesekkur.js) ═════ */
+
+/**
+ * `tesekkur.js`i sahte DOM + sahte `fetch` ile çalıştırır.
+ * @param jeton   adresteki jeton (boş = doğrudan gelinmiş)
+ * @param yanit   sunucunun JSON gövdesi
+ * @param httpOk  false → uç 4xx/5xx döndü
+ * @param agHatasi true → fetch reddetti
+ */
+function sayfaOrtami({ jeton = '', yanit = null, httpOk = true, agHatasi = false, damgalar = null } = {}) {
+  const yap = (ekstra = {}) => ({ textContent: '—', hidden: false, ...ekstra });
+  const dugumler = {
+    tkOnay: yap({ hidden: true }),
+    tkBilgi: yap({ hidden: false }),
+    tkYukleniyor: yap({ hidden: true }),
+    tkPaket: yap(),
+    tkTutar: yap(),
+    tkKimlik: yap(),
+    tkKimlikSatir: yap({ hidden: true }),
+    tkPanel: yap({ href: '/dashboard' }),
+    tkBilgiBaslik: yap({ textContent: 'Bu sayfa ödeme sonrası açılır' }),
+    tkBilgiMetin: yap({ textContent: 'ilk metin' }),
+  };
+  const donusumler = [];
+  const win = {
+    okamiAbonelikDonusumu: (deger, islemKimligi) => donusumler.push({ deger, islemKimligi }),
+  };
+  const depo = new Map();
+  if (damgalar) depo.set('okami:ads-donusum', JSON.stringify(damgalar));
+  const localStorage = {
+    getItem: (k) => (depo.has(k) ? depo.get(k) : null),
+    setItem: (k, v) => depo.set(k, String(v)),
+    removeItem: (k) => depo.delete(k),
+  };
+  const istekler = [];
+  const fetchSahte = (url, secenek) => {
+    istekler.push({ url, secenek });
+    if (agHatasi) return Promise.reject(new Error('ağ'));
+    return Promise.resolve({
+      ok: httpOk,
+      status: httpOk ? 200 : 500,
+      json: () => Promise.resolve(yanit),
+    });
+  };
+  const adres = { search: jeton ? `?jeton=${jeton}` : '', pathname: '/tesekkur' };
+  const gecmis = { replaceState: (_a, _b, yol) => { adres.search = ''; adres.yeniYol = yol; } };
+  // eslint-disable-next-line no-new-func
+  new Function('window', 'document', 'location', 'history', 'localStorage', 'fetch', TESEKKUR_JS)(
+    win, { getElementById: (id) => dugumler[id] || null }, adres, gecmis, localStorage, fetchSahte,
+  );
+  const bekle = () => new Promise((r) => setTimeout(r, 0)).then(() => new Promise((r) => setTimeout(r, 0)));
+  return { dugumler, donusumler, istekler, depo, adres, bekle };
+}
+
+const MAKBUZ = {
+  odemeKimligi: 'pay-42', paket: 'SEO Danışmanlığı', paketKimligi: 'seo-danismanlik',
+  tutar: 10000, paraBirimi: 'TRY',
+};
+const GECERLI_YANIT = { error: false, dogrulandi: true, makbuz: MAKBUZ };
+
+test('jeton yoksa uca İSTEK BİLE gitmiyor ve dönüşüm sayılmıyor', async () => {
+  const o = sayfaOrtami({ jeton: '' });
+  await o.bekle();
+  assert.deepEqual(o.istekler, []);
+  assert.deepEqual(o.donusumler, []);
+  assert.equal(o.dugumler.tkBilgi.hidden, false);
+  assert.equal(o.dugumler.tkOnay.hidden, true, 'Ödeme yapmamış birine "Ödemen alındı" gösterilemez.');
+  assert.equal(
+    o.dugumler.tkPanel.href, '/dashboard',
+    'Sabit ?status=success, sayfayı adresten açan birine sihirbazda "Ödeme ✓" gösterirdi.',
+  );
+});
+
+test('geçerli jeton: jeton POST ile tüketiliyor, dönüşüm BİR kez gidiyor', async () => {
+  const o = sayfaOrtami({ jeton: 'jt-1', yanit: GECERLI_YANIT });
+  await o.bekle();
+  assert.equal(o.istekler.length, 1);
+  assert.equal(o.istekler[0].url, '/api/v1/billing/tesekkur/dogrula');
+  assert.equal(o.istekler[0].secenek.method, 'POST', 'GET jetonu ön-yükleme/bot tarafından yakılabilir kılar.');
+  assert.deepEqual(JSON.parse(o.istekler[0].secenek.body), { jeton: 'jt-1' });
+  assert.deepEqual(o.donusumler, [{ deger: 10000, islemKimligi: 'pay-42' }]);
+});
+
+test('geçerli jeton: özet gerçek değerlerle doluyor, panel bağlantısı hızlı yola geçiyor', async () => {
+  const o = sayfaOrtami({ jeton: 'jt-1', yanit: GECERLI_YANIT });
+  await o.bekle();
+  assert.equal(o.dugumler.tkOnay.hidden, false);
+  assert.equal(o.dugumler.tkBilgi.hidden, true);
+  assert.equal(o.dugumler.tkYukleniyor.hidden, true);
+  assert.equal(o.dugumler.tkPaket.textContent, 'SEO Danışmanlığı');
+  assert.match(o.dugumler.tkTutar.textContent, /10\.000,00/);
+  assert.equal(o.dugumler.tkKimlik.textContent, 'pay-42');
+  assert.equal(o.dugumler.tkKimlikSatir.hidden, false);
+  assert.equal(o.dugumler.tkPanel.href, '/dashboard?status=success');
+});
+
+test('jeton adresten siliniyor (yenilemede yakılmış jetonla ikinci istek atılmasın)', async () => {
+  const o = sayfaOrtami({ jeton: 'jt-1', yanit: GECERLI_YANIT });
+  await o.bekle();
+  assert.equal(o.adres.search, '');
+  assert.equal(o.adres.yeniYol, '/tesekkur');
+});
+
+test('damga zaten varsa dönüşüm İKİNCİ kez gitmiyor (sunucu iki kez GECERLI dönse bile)', async () => {
+  const o = sayfaOrtami({ jeton: 'jt-1', yanit: GECERLI_YANIT, damgalar: ['odeme:pay-42'] });
+  await o.bekle();
+  assert.deepEqual(o.donusumler, [], 'ŞİŞMİŞ DÖNÜŞÜM: aynı ödeme iki kez sayılıyor.');
+  assert.equal(o.dugumler.tkOnay.hidden, false, 'Makbuz yine gösterilmeli; engellenen yalnız ikinci olay.');
+});
+
+test('damga biçimi `odeme:<ödeme kimliği>` (eski panel sekmesiyle ortak defter)', async () => {
+  const o = sayfaOrtami({ jeton: 'jt-1', yanit: GECERLI_YANIT });
+  await o.bekle();
+  assert.deepEqual(
+    JSON.parse(o.depo.get('okami:ads-donusum')), ['odeme:pay-42'],
+    'Biçim değişirse dağıtım anında açık kalmış eski panel sekmesi aynı ödemeyi ikinci kez sayar.',
+  );
+});
+
+test('tutar gelmezse 1.0 yedeği (olay kaybolmuyor), ekranda tutar uydurulmuyor', async () => {
+  const o = sayfaOrtami({
+    jeton: 'jt-1',
+    yanit: { error: false, dogrulandi: true, makbuz: { odemeKimligi: 'pay-9', paket: 'X', tutar: null, paraBirimi: 'TRY' } },
+  });
+  await o.bekle();
+  assert.deepEqual(o.donusumler, [{ deger: 1.0, islemKimligi: 'pay-9' }]);
+  assert.equal(o.dugumler.tkTutar.textContent, '—', 'Veri yokluğu ölçüm gibi sunulamaz.');
+});
+
+test('ödeme kimliği yoksa olay HİÇ gitmiyor (Ads sayımı "Her": tekilleştirme kapanamaz)', async () => {
+  const o = sayfaOrtami({
+    jeton: 'jt-1',
+    yanit: { dogrulandi: true, makbuz: { odemeKimligi: '', paket: 'X', tutar: 500 } },
+  });
+  await o.bekle();
+  assert.deepEqual(o.donusumler, [],
+    'Uydurma transaction_id, "Her" sayımında yinelenen elemeyi kapatır: sahte dönüşüm teklifi bozar.');
+  assert.equal(o.dugumler.tkOnay.hidden, false, 'Makbuz yine gösterilmeli; gönderilmeyen yalnız olay.');
+});
+
+test('gönderilen transaction_id ödeme kimliğinin KENDİSİ (Ads tekilleştirmesi buna bağlı)', async () => {
+  const o = sayfaOrtami({ jeton: 'jt-1', yanit: GECERLI_YANIT });
+  await o.bekle();
+  assert.equal(o.donusumler.length, 1);
+  assert.equal(o.donusumler[0].islemKimligi, MAKBUZ.odemeKimligi);
+});
+
+test('paket adı gelmezse paket kimliğine düşüyor, o da yoksa uydurulmuyor', async () => {
+  const a = sayfaOrtami({
+    jeton: 'j', yanit: { dogrulandi: true, makbuz: { odemeKimligi: 'p', paket: null, paketKimligi: 'seo-danismanlik', tutar: 1 } },
+  });
+  await a.bekle();
+  assert.equal(a.dugumler.tkPaket.textContent, 'seo-danismanlik');
+  const b = sayfaOrtami({ jeton: 'j', yanit: { dogrulandi: true, makbuz: { odemeKimligi: 'p', tutar: 1 } } });
+  await b.bekle();
+  assert.equal(b.dugumler.tkPaket.textContent, '—');
+});
+
+test('jeton geçersizse (yenileme / elle yazma) dönüşüm yok ve onay dalı açılmıyor', async () => {
+  const o = sayfaOrtami({ jeton: 'jt-1', yanit: { error: false, dogrulandi: false, kod: 'JETON_GECERSIZ' } });
+  await o.bekle();
+  assert.deepEqual(o.donusumler, []);
+  assert.equal(o.dugumler.tkOnay.hidden, true);
+  assert.equal(o.dugumler.tkBilgi.hidden, false);
+  assert.equal(o.dugumler.tkBilgiBaslik.textContent, 'Bu sayfa ödeme sonrası açılır',
+    'Geçersiz jeton normal akış; metin değişmemeli.');
+  assert.equal(o.dugumler.tkPanel.href, '/dashboard');
+});
+
+test('sunucu doğrulayamadıysa (Redis kesintisi) ödeme yapmış kullanıcıya AYRI cümle', async () => {
+  const o = sayfaOrtami({ jeton: 'jt-1', yanit: { error: false, dogrulandi: false, kod: 'DOGRULANAMADI' } });
+  await o.bekle();
+  assert.deepEqual(o.donusumler, []);
+  assert.equal(o.dugumler.tkBilgi.hidden, false);
+  assert.match(o.dugumler.tkBilgiBaslik.textContent, /gösteremiyoruz/,
+    'Ödemiş kullanıcıya "buraya doğrudan geldin" demek yanlış bilgi olurdu.');
+  assert.match(o.dugumler.tkBilgiMetin.textContent, /Faturalandırma/);
+});
+
+test('uç patlarsa (5xx) ve ağ giderse dönüşüm yok, ekran çıkışsız kalmıyor', async () => {
+  for (const durum of [{ httpOk: false, yanit: null }, { agHatasi: true }]) {
+    const o = sayfaOrtami({ jeton: 'jt-1', ...durum });
+    await o.bekle();
+    assert.deepEqual(o.donusumler, []);
+    assert.equal(o.dugumler.tkYukleniyor.hidden, true, 'Bekleme durumu asılı kalmamalı.');
+    assert.equal(o.dugumler.tkBilgi.hidden, false);
+    assert.match(o.dugumler.tkBilgiMetin.textContent, /Faturalandırma/);
+  }
+});
+
+/* ═════ 4. PANEL ARTIK DÖNÜŞÜM GÖNDERMİYOR (çift sayım kapısı) ═════ */
+
+/**
+ * `odemeDonusunuIsle` sahte ortamda koşuyor. Sandbox'ta `adsAbonelikDonusumu`
+ * TANIMLI DEĞİL: geri eklenirse ReferenceError ile bu test düşer. `gtag` ve
+ * `okamiCerez.donusum` casusları da doğrudan bir gönderimi yakalar.
+ */
+function donusIsleOrtami({ status, durum }) {
+  const gonderimler = [];
+  const win = {
+    gtag: (...a) => gonderimler.push(['gtag', ...a]),
+    okamiCerez: { donusum: (...a) => { gonderimler.push(['cerez', ...a]); return true; } },
+    dataLayer: [],
+  };
+  const govde = [
+    fonksiyonKaynagi(APP, 'function odemeDonusunuIsle(isaret)'),
+    'return odemeDonusunuIsle;',
+  ].join('\n');
+  // eslint-disable-next-line no-new-func
+  const fn = new Function(
+    'window', 'odemeSonucParametresi', 'routeParams', 'history', 'location',
+    'renderSignupOnboarding', 'renderOverview', 'renderOnboardingWizard',
+    'billingDurumunuGetir', 'abonelikAktifMi', 'toast', 'billingPaketleri',
+    govde,
+  )(
+    win,
+    () => status,
+    () => new Map([['status', status]]),
+    { replaceState: () => {} },
+    { pathname: '/dashboard' },
+    () => {}, () => {}, () => {},
+    () => Promise.resolve(durum),
+    (b) => Boolean(b && b.workspace && b.workspace.billingSubscription
+      && b.workspace.billingSubscription.status === 'ACTIVE'),
+    () => {},
+    [],
+  );
+  return { fn, gonderimler };
+}
+
+const DURUM_ODENDI = {
+  workspace: { plan: 'PRO', billingSubscription: { packageId: 'seo-danismanlik', status: 'ACTIVE', startedAt: '2026-08-14T10:00:00.000Z' } },
+  recentPayments: [{ id: 'pay-42', packageId: 'seo-danismanlik', amount: 10000, currency: 'TRY', status: 'PAID' }],
+  packages: [{ id: 'seo-danismanlik', priceTRY: 10000, indirimliTRY: 9000 }],
+};
+
+test('panel ?status=success + aktif abonelikte dönüşüm GÖNDERMİYOR (tek kaynak /tesekkur)', async () => {
+  const { fn, gonderimler } = donusIsleOrtami({ status: 'success', durum: DURUM_ODENDI });
+  fn({ paket: 'seo-danismanlik' });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(gonderimler, [],
+    'ÇİFT SAYIM: onay sayfası da panel de aynı ödemeyi sayarsa Ads iki dönüşüm görür.');
+});
+
+test('panel doğrulama dalında da (parametre yok, abonelik aktif) dönüşüm göndermiyor', async () => {
+  const { fn, gonderimler } = donusIsleOrtami({ status: '', durum: DURUM_ODENDI });
+  fn({ paket: 'seo-danismanlik' });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(gonderimler, []);
+});
+
+test('app.js içinde Ads dönüşüm gönderimi kalmadı', () => {
+  assert.equal(APP.includes("donusum('abonelik'"), false, 'Panelde rıza kapılı gönderim geri gelmiş.');
+  assert.equal(APP.includes("'send_to'"), false);
+  assert.equal(APP.includes('send_to:'), false, 'Panelde doğrudan gtag dönüşümü yazılmış.');
+});
+
+/* ═════ 5. cerez.js → donusumGonder: rıza kapısı çağıranda değil BURADA ═════
+   ⚠️ Bu API'nin bugün çağıranı YOK (abonelik dönüşümü onay sayfasına taşındı),
+      ama rıza kapılı yol hâlâ doğru yol ve sıradaki dönüşüm (kayıt) buradan
+      gidecek. Kapının davranışı bu yüzden kilitli kalıyor. */
+
+/** @param riza `null` (karar yok) | true (pazarlama açık) | false (reddedildi) */
+function donusumOrtami(riza) {
+  const olaylar = [];
+  const win = { gtag: (...a) => olaylar.push(a), dataLayer: [] };
+  const govde = [
+    parcaKaynagi(CEREZ, 'var ADS_DONUSUMLERI = {', 'var _betik'),
+    fonksiyonKaynagi(CEREZ, 'function donusumGonder(ad, secenekler)'),
+    'return donusumGonder;',
+  ].join('\n');
+  // eslint-disable-next-line no-new-func
+  const fn = new Function('window', 'kararOku', govde)(
+    win,
+    () => (riza === null ? null : { v: 1, reklam: riza }),
+  );
+  return { fn, olaylar };
+}
+
+test('rıza YOKKEN dönüşüm olayı HİÇ gönderilmiyor', () => {
+  for (const riza of [null, false]) {
+    const { fn, olaylar } = donusumOrtami(riza);
+    assert.equal(fn('abonelik', { deger: 10000 }), false);
+    assert.deepEqual(olaylar, [],
+      'gtag kuyruğa itiliyor; etiket sonradan yüklenince olay GEÇ DE OLSA gider.');
+  }
+});
+
+test('rıza varken olay bir kez gidiyor: send_to + gerçek tutar + TRY', () => {
+  const { fn, olaylar } = donusumOrtami(true);
+  assert.equal(fn('abonelik', { deger: 10000, islemKimligi: 'pay-1' }), true);
+  assert.equal(olaylar.length, 1);
+  const [tip, ad, yuk] = olaylar[0];
+  assert.equal(tip, 'event');
+  assert.equal(ad, 'conversion');
+  assert.match(yuk.send_to, /^AW-\d+\/[A-Za-z0-9_-]+$/, 'send_to biçimi Ads etiketi değil.');
+  assert.equal(yuk.value, 10000, 'Sabit 1.0 gönderilirse üç paket Ads\'te aynı değerde görünür.');
+  assert.equal(yuk.currency, 'TRY');
+  assert.equal(yuk.transaction_id, 'pay-1', 'Google tarafında yinelenen eleme yapılamaz.');
+});
+
+test('tutar bilinmiyorsa 1.0 yedeğine düşüyor (olay kaybolmuyor)', () => {
+  const { fn, olaylar } = donusumOrtami(true);
+  fn('abonelik', {});
+  assert.equal(olaylar[0][2].value, 1.0);
+});
+
+test('tanımsız dönüşüm adı sessizce false (kayıt etiketi gelmeden çağrı patlamasın)', () => {
+  const { fn, olaylar } = donusumOrtami(true);
+  assert.equal(fn('kayit', { deger: 1 }), false);
+  assert.deepEqual(olaylar, []);
+});
+
+/* ═════ 6. RIZA METNİ GERÇEĞİ ANLATIYOR MU ═════
+   ⚠️ Onay sayfası etiketi rızasız yüklüyor. Bandda hâlâ koşulsuz "yalnızca açık
+      rızanızla yerleştirilir" yazsaydı bandın kendisi yanlış beyan olurdu. */
+
+/* ⚠️ METİN KAYNAKTA PARÇALI: `'...' + '...'` biçiminde yazıldığı için ham
+   kaynakta cümleler bölünüyor ve düz bir arama yanlış negatif veriyor (ölçüldü:
+   "rızanızdan ' + 'bağımsız"). Bitişik dize sabitleri birleştirilerek KULLANICININ
+   GÖRDÜĞÜ metne yaklaşılıyor. */
+const metinBirlestir = (s) => s.replace(/'\s*\+\s*'/g, '');
+
+for (const dosya of ['public/cerez.js', 'landing/public/cerez.js']) {
+  test(`${dosya}: çerez bandı ödeme onay sayfası istisnasını söylüyor`, () => {
+    const kaynak = oku(...dosya.split('/'));
+    const bant = metinBirlestir(parcaKaynagi(kaynak, 'bant.innerHTML =', 'document.body.appendChild(bant)'));
+    assert.equal(
+      /çerezleri ise yalnızca açık rızanızla/.test(bant), false,
+      'Koşulsuz "yalnızca açık rızanızla" iddiası ödeme onay sayfası için artık doğru değil.',
+    );
+    assert.match(bant, /ödeme onay sayfas/i, 'İstisna bandda geçmiyor.');
+    /* ⚠️ `\S*`, `\w*` DEĞİL: `\w` Türkçe harfleri (ı, ş, ğ) kapsamıyor ve
+       "rızanızdan" ilk denemede eşleşmedi (ölçüldü). */
+    assert.match(bant, /rıza\S* bağımsız/i);
+    assert.match(bant, /yurt dışına aktarılır/, 'Yurt dışı aktarım bilgisi düşmüş.');
+  });
+
+  test(`${dosya}: çerez ayarları panelinde de istisna yazıyor`, () => {
+    const kaynak = oku(...dosya.split('/'));
+    const panel = metinBirlestir(parcaKaynagi(kaynak, 'Reklam ve pazarlama çerezleri', 'okc-btns'));
+    assert.match(panel, /Ödeme onay sayfası bu tercihin dışındadır/);
+    assert.match(panel, /çerezsiz/, 'Reddedene ne olduğu (çerezsiz ölçüm) yazılmalı.');
+  });
+}
+
+test('onay sayfası kullanıcıya da söylüyor (sayfanın kendi dipnotu)', () => {
+  assert.match(TESEKKUR_HTML, /Google Ads dönüşüm etiketi rızadan bağımsız/);
+  assert.match(TESEKKUR_HTML, /href="\/cerezler"/);
+});
+
+test('onay sayfası cerez.js YÜKLEMİYOR (rıza kapısı etiketi durdururdu)', () => {
+  assert.equal(
+    /<script[^>]*src="\/cerez\.js"/.test(TESEKKUR_HTML), false,
+    'cerez.js "basic" kipte: rıza gelene kadar etiketi hiç yüklemez ve bu sayfanın tek işi yapılamaz.',
+  );
+});
+
+/* ═════ 7. Ödeme sayfası: etiket var, bant ödemeyi bölmüyor ═════ */
+
+test('/odeme sayfası çerez/etiket dosyasını yüklüyor', () => {
+  assert.match(ODEME_HTML, /<script src="\/cerez\.js"/,
+    'Google Ads için en kritik sayfada (ödeme) etiket hiç yoktu.');
+});
+
+test('/odeme sayfasında bant KAPALI kipte (kart formunun üstüne binmesin)', () => {
+  assert.match(ODEME_HTML, /<script src="\/cerez\.js" data-bant="kapali"><\/script>/);
+  assert.ok(
+    !/<script src="\/cerez\.js"[^>]*(async|defer)/.test(ODEME_HTML),
+    'async/defer, consent varsayılanlarını gtag.js\'ten sonraya düşürür ve '
+    + 'document.currentScript okumasını (data-bant) null yapar.',
+  );
+});
+
+test('bant kapalı kipte KAYITLI rıza yine uygulanıyor (etiket yüklenebiliyor)', () => {
+  const govde = [
+    fonksiyonKaynagi(CEREZ, 'function basla()'),
+    'return basla;',
+  ].join('\n');
+  const cagri = { riza: [], bant: 0 };
+  const kur = (BANT_KAPALI, karar) => {
+    // eslint-disable-next-line no-new-func
+    const fn = new Function('kararOku', 'rizayiUygula', 'bandiGoster', 'BANT_KAPALI', govde)(
+      () => karar,
+      (r) => cagri.riza.push(r),
+      () => { cagri.bant += 1; },
+      BANT_KAPALI,
+    );
+    fn();
+  };
+  kur(true, { v: 1, reklam: true });
+  assert.deepEqual(cagri.riza, [true], 'Kayıtlı rıza ödeme sayfasında uygulanmıyor.');
+  assert.equal(cagri.bant, 0);
+  kur(true, null);
+  assert.equal(cagri.bant, 0, 'Bant kapalı kipte karar yokken bant gösteriliyor.');
+  kur(false, null);
+  assert.equal(cagri.bant, 1, 'Diğer sayfalarda bant hâlâ çıkmalı (rıza sorulacak yer orası).');
+});

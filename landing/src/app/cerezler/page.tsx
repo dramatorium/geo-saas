@@ -60,21 +60,21 @@ const CEREZLER: Satir[] = [
   {
     ad: "_gcl_au",
     amac:
-      "Google Ads reklamlarımızın hangi ziyaretle sonuçlandığını ölçer. Yalnızca açık rızanızla yerleştirilir. Sağlayıcı Google Ireland Limited ve Google LLC olup veriler yurt dışına aktarılır.",
+      "Google Ads reklamlarımızın hangi ziyaretle sonuçlandığını ölçer. Yalnızca açık rızanızla yerleştirilir. Ödeme onay sayfasında dönüşüm ölçümü rızadan bağımsız çalışır; bu tercih kapalıysa etiket çerezsiz çalışır ve cihazınıza çerez yazılmaz. Sağlayıcı Google Ireland Limited ve Google LLC olup veriler yurt dışına aktarılır.",
     tip: "Reklam ve pazarlama, birinci taraf",
     sure: "90 gün",
   },
   {
     ad: "test_cookie",
     amac:
-      "Tarayıcınızın çerez desteklediğini sınar. Yalnızca açık rızanızla yerleştirilir. Sağlayıcı Google, alan adı doubleclick.net.",
+      "Tarayıcınızın çerez desteklediğini sınar. Yalnızca açık rızanızla yerleştirilir. Ödeme onay sayfasında dönüşüm ölçümü rızadan bağımsız çalışır; bu tercih kapalıysa etiket çerezsiz çalışır ve cihazınıza çerez yazılmaz. Sağlayıcı Google, alan adı doubleclick.net.",
     tip: "Reklam ve pazarlama, üçüncü taraf",
     sure: "Oturum süresince",
   },
   {
     ad: "_gcl_ls",
     amac:
-      "Google Ads ölçümünün tıklama bilgisini tarayıcınızda tutar. Yalnızca açık rızanızla oluşur.",
+      "Google Ads ölçümünün tıklama bilgisini tarayıcınızda tutar. Yalnızca açık rızanızla oluşur. Ödeme onay sayfasında dönüşüm ölçümü rızadan bağımsız çalışır; bu tercih kapalıysa etiket çerezsiz çalışır ve cihazınıza kayıt yazılmaz.",
     tip: "Reklam ve pazarlama, birinci taraf (yerel depolama)",
     sure: "Rızanızı geri çekene kadar",
   },
@@ -104,14 +104,20 @@ export default function Cerezler() {
         {/* ⚠️ BU MADDE RIZA AKIŞININ SÖZLÜ KARŞILIĞI. Kodda gerçekten böyle
             çalışıyor (public/cerez.js): rıza gelene kadar Google etiketi HİÇ
             yüklenmiyor. Kodu değiştirirsen bu maddeyi de değiştir, yoksa metin
-            yalan olur. */}
+            yalan olur.
+            ⚠️⚠️ 08-14 İSTİSNASI: ödeme onay sayfası (`public/tesekkur.html`)
+            Google etiketini rızadan BAĞIMSIZ yüklüyor (kullanıcı kararı).
+            Aşağıdaki istisna cümlesi onun karşılığı; sayfayı değiştirirsen
+            cümleyi de değiştir. */}
         <p>
           Sitenin çalışması için <V>zorunlu</V> olan kayıtlar, hizmeti sunabilmek amacıyla her
           hâlükârda kullanılır ve açık rızaya tabi değildir. Bunların dışındaki{" "}
           <V>reklam ve pazarlama</V> çerezleri ise <V>yalnızca açık rızanızla</V> yerleştirilir.
           Siteye ilk girişinizde gösterilen bilgilendirme bandında tercihinizi belirtmeden bu
           çerezler cihazınıza kaydedilmez ve ilgili üçüncü taraf hizmetlerine hiçbir istek
-          gönderilmez.
+          gönderilmez. Tek istisna <V>ödeme onay sayfasıdır</V>: satın alma tamamlandığında
+          Google Ads dönüşüm etiketi orada rızadan bağımsız yüklenir. Reklam tercihiniz kapalıysa
+          etiket çerezsiz çalışır ve cihazınıza reklam çerezi yazılmaz.
         </p>
         <p>
           Rıza vermemeniz siteyi kullanmanıza engel değildir. Tercihinizi dilediğiniz zaman
@@ -145,8 +151,22 @@ export default function Cerezler() {
 
       <Madde baslik="4. Kullanılan çerezler">
         {/* ⚠️ `scroll-x`: tablo dar ekranda kendi içinde kayar, sayfada yatay
-            taşma OLMAMALI. Fiyat karşılaştırma tablosuyla aynı desen. */}
-        <div className="scroll-x -mx-1 mt-2">
+            taşma OLMAMALI. Fiyat karşılaştırma tablosuyla aynı desen.
+            ⚠️ 08-14 DENETİMİ: 390px'te tablo (min-w 42rem = 672px) kabın
+               dışına taşıyor ama BELGE kaymıyor, yani sarmalayıcı gerçekten
+               kendi içinde kaydırılabiliyor. Eksik olan tek şey KLAVYE
+               erişimiydi: Chrome kaydırılabilir bir div'i kendiliğinden
+               odaklanabilir yapmıyor, yani fare/dokunmatik olmayan kullanıcı
+               tablonun sağını göremiyordu. `tabIndex` + `role=region` +
+               isim bunu kapatıyor (WCAG 2.1.1).
+            ⚠️ `role="region"` isimSİZ kullanılmaz; `aria-label` ile birlikte
+               durmak zorunda. */}
+        <div
+          className="scroll-x -mx-1 mt-2"
+          tabIndex={0}
+          role="region"
+          aria-label="Kullanılan çerezler tablosu (yatay kaydırılabilir)"
+        >
           <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
             <thead>
               <tr className="border-line border-b">

@@ -231,6 +231,117 @@ test('replay: olmayan iş 404 atar', async () => {
   );
 });
 
+/* ─────────── DLQ ↔ "ATLANDI" SÖZLEŞMESİ (08-14, yeni tur incelemesi) ───────────
+   Üç soru vardı: (a) plan yüzünden atlanan iş DLQ'ya düşüyor mu, (b) replay
+   edilirse ne oluyor, (c) kota rezervasyonu ne oluyor. Ölçümler aşağıda. */
+
+test('replay: plan Boost üretimini kapsamıyorsa 409 ve park edilmiş iş KORUNUR', async () => {
+  prisma.__seed('workspace', [{ id: 'w-free', name: 'Free WS', plan: 'FREE' }]);
+  prisma.__seed('tenant', [{ id: 't-free', name: 'T', url: 'https://t.example', workspaceId: 'w-free' }]);
+  const job = fakeJob('j7', parked(QUEUE_NAMES.ASSET_GEN, {
+    tenantId: 't-free', workspaceId: 'w-free', source: 'CONTENT_CHANGE',
+  }));
+  const { queue, map } = makeFakeQueue([job]);
+  const { calls, enqueuers, enqueueScheduledScan } = makeEnqueuers();
+
+  await assert.rejects(
+    replayDLQJob('j7', { queue, enqueuers, enqueueScheduledScan }),
+    (err) => err.code === 'DLQ_REPLAY_SKIPPED' && err.statusCode === 409,
+  );
+  assert.equal(calls.asset.length, 0, 'ESKİ KODDA KUYRUĞA GİRİYORDU: üreten sessizce atlıyor, DLQ kaydı siliniyordu');
+  assert.equal(map.has('j7'), true, 'plan düzeltilince tekrar denenebilsin diye park KORUNMALI');
+});
+
+test('replay: plan açıkken Boost işi kuyruğa girer ve DLQ’dan silinir', async () => {
+  prisma.__seed('tenant', [{ id: 't-pro', name: 'T', url: 'https://t2.example', workspaceId: 'w1' }]);
+  const job = fakeJob('j8', parked(QUEUE_NAMES.ASSET_GEN, {
+    tenantId: 't-pro', workspaceId: 'w1', source: 'CONTENT_CHANGE',
+  }));
+  const { queue, map } = makeFakeQueue([job]);
+  const { calls, enqueuers, enqueueScheduledScan } = makeEnqueuers();
+
+  const result = await replayDLQJob('j8', { queue, enqueuers, enqueueScheduledScan });
+  assert.equal(calls.asset.length, 1);
+  assert.equal(result.newJobId, 'new-ast');
+  assert.equal(map.has('j8'), false);
+});
+
+test('replay: Boost işi REZERVASYON ALMAZ (kotanın tek sahibi üreten)', async () => {
+  prisma.__seed('tenant', [{ id: 't-pro2', name: 'T', url: 'https://t3.example', workspaceId: 'w1' }]);
+  const job = fakeJob('j9', parked(QUEUE_NAMES.ASSET_GEN, { tenantId: 't-pro2', workspaceId: 'w1' }));
+  const { queue } = makeFakeQueue([job]);
+  const { calls, enqueuers, enqueueScheduledScan } = makeEnqueuers();
+  const rezervasyonlar = [];
+
+  await replayDLQJob('j9', {
+    queue,
+    enqueuers,
+    enqueueScheduledScan,
+    reserveUsage: async (args) => { rezervasyonlar.push(args); return { id: 'rez-1' }; },
+  });
+
+  assert.equal(rezervasyonlar.length, 0, 'ÇİFT REZERVASYON UYARISI: kota `boostUretimKapisi`de rezerve ediliyor');
+  assert.equal(calls.asset[0].usageReservationId, undefined);
+  assert.equal(await prisma.usageReservation.count(), 0);
+});
+
+test('replay: park edilmiş içerik-değişikliği işi İZLEME KAYDI oluşturur', async () => {
+  prisma.__seed('tenant', [{ id: 't-ctx', name: 'T', url: 'https://t4.example', workspaceId: 'w1' }]);
+  /* Park edilmiş yük, `contentMonitor`ün gerçekten gönderdiği NESNE bağlamı
+     taşıyor. Gerçek `enqueueAssetGeneration` ile replay ediliyor; eski kodda
+     `createTracker` bu nesnede sessizce null dönüyordu (bkz.
+     `test/izleme-baglami-tip-kapisi.test.js`), yani replay edilen iş izlemede
+     hiç görünmüyordu. */
+  const job = fakeJob('j10', parked(QUEUE_NAMES.ASSET_GEN, {
+    tenantId: 't-ctx',
+    workspaceId: 'w1',
+    source: 'CONTENT_CHANGE',
+    trackerId: 'eski-tracker',
+    context: { reason: 'website-content-changed', changedPages: ['/'] },
+  }));
+  const { queue } = makeFakeQueue([job]);
+  const eklenen = [];
+  const assetQueue = {
+    getDeduplicationJobId: async () => null,
+    add: async (_ad, data) => ({ id: `ast-${eklenen.push(data)}`, data }),
+    getJob: async (id) => ({ id, data: eklenen[eklenen.length - 1] }),
+  };
+  const { enqueuers, enqueueScheduledScan } = makeEnqueuers();
+  enqueuers[QUEUE_NAMES.ASSET_GEN] = (data) => enqueueAssetGeneration(data, { queue: assetQueue });
+
+  await replayDLQJob('j10', { queue, enqueuers, enqueueScheduledScan });
+
+  const izleyiciler = prisma.jobQueueTracker.rows;
+  assert.equal(izleyiciler.length, 1, 'ESKİ KODDA 0: replay edilen iş "Son işlemler"de hiç görünmüyordu');
+  assert.equal(izleyiciler[0].context, 'website-content-changed');
+  assert.equal(eklenen[0].trackerId, izleyiciler[0].id, 'yeni izleyici işe bağlanmalı');
+  assert.notEqual(eklenen[0].trackerId, 'eski-tracker', 'eski tracker temizlenmeli (PAUSED kalır)');
+});
+
+test('ÖLÇÜM: plan yüzünden atlanan Boost işi FIRLATMIYOR → DLQ yoluna hiç girmiyor', async () => {
+  /* DLQ'ya park eden TEK yol `worker.js`in devre-kesici dalları ve ikisi de
+     işlemcinin FIRLATMASINA bağlı. Atlama fırlatmıyorsa park da yok, yani
+     "atlandı" ile "park edildi" kümeleri kesişmiyor. Ölçüm: gerçek işlemci,
+     FREE workspace, sahte LLM. */
+  const { processAssetGeneration } = await import('../../services/queue/processors/assetGenerationProcessor.js');
+  prisma.__seed('workspace', [{ id: 'w-free2', name: 'Free', plan: 'FREE' }]);
+  prisma.__seed('tenant', [{
+    id: 't-free2', name: 'T', url: 'https://t5.example', workspaceId: 'w-free2',
+    industryKeywords: ['geo'], trackedQueries: ['geo ajansı'], isActive: true,
+  }]);
+
+  const sonuc = await processAssetGeneration(
+    { data: { tenantId: 't-free2', source: 'CONTENT_CHANGE' } },
+    { tenantLock: async (_t, fn) => fn(), llmsTxtFn: async () => ({ markdown: '# x', content: null }) },
+  );
+
+  assert.match(sonuc.skipped, /plan/i, 'atlama sebebi dize olarak dönmeli');
+  assert.equal(sonuc.skipKod, 'PLAN');
+  assert.equal(sonuc.boostRunId, null, 'üretim YAPILMAMALI');
+  assert.equal(await prisma.boostRun.count(), 0);
+  assert.equal(await prisma.usageReservation.count(), 0, 'reddedilen iş rezervasyon bırakmamalı');
+});
+
 test('discard: işi siler; olmayan iş 404 atar', async () => {
   const job = fakeJob('j6', parked(QUEUE_NAMES.COMPARISON, { tenantId: 't1' }));
   const { queue, map } = makeFakeQueue([job]);

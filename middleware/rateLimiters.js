@@ -136,6 +136,21 @@ export const apiReadLimiter = rateLimit({
   store: makeStore('rl:apir:'),
 });
 
+/* Teşekkür sayfasının makbuz doğrulaması (public, tek kullanımlık jeton).
+   ⚠️ KENDİ ÖN EKİ VAR, `apiWriteLimiter`a BİNDİRİLMEDİ: o kova landing'in
+      public audit/boost uçlarıyla paylaşılıyor ve IP başına 20/dk. Aynı
+      IP'den birkaç kez tarama yapmış bir ziyaretçi ödeme dönüşünde 429
+      yiyebilirdi; ödeme dönüşü kaybedilecek en son istek (sayfa 429'u ağ
+      hatası sayıyor ve dönüşümü hiç göndermiyor). Ayrı kova = başka bir ucun
+      trafiği bunu aç bırakamaz.
+   ⚠️ 60/dk gerçek kullanıcı için fazlasıyla yeterli (sayfa ucu bir kez
+      çağırıyor); jetonu kaba kuvvetle bulmak zaten konu dışı (256 bit). */
+export const makbuzLimiter = rateLimit({
+  ...base,
+  max: 60,
+  store: makeStore('rl:makbuz:'),
+});
+
 // Tenant yazma uçları (profil/scan/queries…). authenticate'ten sonra çalışır →
 // JWT konusuna göre anahtar (paylaşılan IP/NAT bir kullanıcıyı cezalandırmasın).
 export const tenantWriteLimiter = rateLimit({
@@ -153,5 +168,6 @@ export default {
   authLimiter,
   apiWriteLimiter,
   apiReadLimiter,
+  makbuzLimiter,
   tenantWriteLimiter,
 };

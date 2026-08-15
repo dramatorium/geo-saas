@@ -77,9 +77,29 @@ function matchWhere(row, where = {}) {
   });
 }
 
+/**
+ * Prisma'nın JSON null sentinelleri (`Prisma.DbNull` / `JsonNull` / `AnyNull`).
+ *
+ * ⚠️ NEDEN BURADA: `Json?` kolonuna düz `null` yazmak GERÇEK Prisma'da
+ *    PrismaClientValidationError (500) veriyor, doğru yazım `Prisma.DbNull`.
+ *    Sahte istemci sentineli tanımasaydı o nesneyi satıra AYNEN yazardı ve testler
+ *    `queryWeights === null` beklerken bir sentinel nesnesi görürdü, yani doğru
+ *    yazılmış kodu cezalandırırdık. Sentinel = NULL kabul ediliyor.
+ * ⚠️ Kimlik yerine `String(value)` ile tanınıyor: bu yardımcı bilerek
+ *    `@prisma/client`e bağlanmıyor (üretilmiş istemci olmadan da koşabilmeli) ve
+ *    `String(Prisma.DbNull)` her sürümde 'Prisma.DbNull' veriyor (ölçüldü).
+ *    Düz nesnede `String({})` = '[object Object]', yani yanlış eşleşme yok.
+ */
+function prismaNullSentineliMi(value) {
+  return Boolean(value)
+    && typeof value === 'object'
+    && /^Prisma\.(Db|Json|Any)Null$/.test(String(value));
+}
+
 /** Apply a Prisma `data` object to a stored row in place. */
 function applyData(row, data) {
   for (const [field, value] of Object.entries(data)) {
+    if (prismaNullSentineliMi(value)) { row[field] = null; continue; }
     if (value && typeof value === 'object' && !(value instanceof Date)) {
       if ('increment' in value) { row[field] = (row[field] || 0) + value.increment; continue; }
       if ('decrement' in value) { row[field] = (row[field] || 0) - value.decrement; continue; }
@@ -126,6 +146,10 @@ class Table {
 
   async create({ data }) {
     const row = { ...data };
+    // create yolu applyData'dan geçmiyor; JSON null sentineli burada da NULL olmalı.
+    for (const [field, value] of Object.entries(row)) {
+      if (prismaNullSentineliMi(value)) row[field] = null;
+    }
     for (const [field, value] of Object.entries(this.defaults)) {
       if (row[field] === undefined) row[field] = value;
     }
@@ -223,8 +247,13 @@ const TABLES = {
   workspace: { unique: ['id'] },
   workspaceInvite: { unique: ['id', 'tokenHash'], defaults: { email: null, acceptedAt: null, invitedById: null, role: 'CLIENT' } },
   user: { unique: ['id', 'email'], defaults: { emailVerifiedAt: null, sessionVersion: 0 } },
-  tenant: { unique: ['id'], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null } },
-  usageReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null } },
+  tenant: { unique: ['id'], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null, siteContentBlockReason: null, siteContentBlockDetail: null, siteContentBlockAt: null, siteContentBlockHash: null } },
+  /* ⚠️ `consumeFailedAt`/`consumeFailReason` VARSAYILANI ŞART: bekleyen borç
+     taraması `where: { consumeFailedAt: { not: null } }` ile süzüyor ve bu sahte
+     istemcide `not` operatörü ham karşılaştırma yapıyor (`undefined !== null` =
+     TRUE). Varsayılan olmasa damgasız her rezervasyon "borçlu" görünür ve
+     süpürme onları yanlışlıkla CONSUMED yazardı. */
+  usageReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null, consumeFailedAt: null, consumeFailReason: null } },
   usageEvent: { unique: ['id', 'reservationId'] },
   payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', planGranted: null, paidAt: null } },
   billingSubscription: { unique: ['id', 'workspaceId', 'subscriptionReferenceCode'] },
@@ -248,7 +277,7 @@ const TABLES = {
   actionProgress: { unique: ['id'] },
   weeklyReport: { unique: ['id'] },
   anomalyLog: { unique: ['id'] },
-  jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null } },
+  jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null, skipCode: null, skipReason: null } },
   gscConnection: { unique: ['id', 'tenantId'], defaults: { status: 'CONNECTED', scope: null, propertyUrl: '', lastSyncedAt: null, lastResult: null, lastError: null } },
   wpConnection: { unique: ['id', 'tenantId'], defaults: { status: 'CONNECTED', lastPublishedAt: null, lastError: null } },
 };

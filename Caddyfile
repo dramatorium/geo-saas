@@ -79,10 +79,34 @@ www.okamihub.com {
 	#    reddeder ve geri alması zordur. İhtiyaç olursa bilinçli ekle.
 	# ⚠️⚠️ `preload` DA YOK ve kolayca eklenmemeli: tarayıcı listesine girmek
 	#    kolay, çıkmak aylar sürüyor.
+	# ⚠️⚠️ 08-14: BU SATIR ARTIK HSTS'İN TEK KAYNAĞI. Express'teki helmet de
+	#    HSTS yazıyordu ve canlıda ÇİFT başlık ölçüldü:
+	#      strict-transport-security: max-age=31536000                     (burası)
+	#      strict-transport-security: max-age=31536000; includeSubDomains  (helmet)
+	#    yani yukarıdaki "includeSubDomains BİLEREK YOK" kararı sessizce
+	#    ihlal ediliyordu. RFC 6797 gereği tarayıcı İLK başlığı işler; sıra
+	#    proxy davranışına bağlı olduğu için garanti yoktu.
+	#    Çözüm: `middleware/securityHeaders.js` içinde `hsts: false`.
+	#    SONUÇ: bu satırı silersen HSTS TAMAMEN kaybolur, Express telafi etmez.
+	# ⚠️⚠️ BU DOSYA ÜRETİME GİTMİYOR (08-14 denetim bulgusu). `deploy.sh` onu
+	#    bilerek dışlıyor (satır 77/93/121: `--exclude='Caddyfile'`), çünkü
+	#    makineye özel. Yani buradaki uyarıları VPS'te düzenleme yapan kişi
+	#    GÖRMÜYOR; bu blok yalnız ilk kurulumda (DEPLOY.md adım 4, repo'dan
+	#    kopyalanan dosya) taşınıyor. VPS'teki /opt/geo-saas/Caddyfile'a aynı
+	#    uyarıyı elle yaz ve her deploy sonrası doğrula (DEPLOY.md 6b):
+	#      curl -sI https://www.okamihub.com/ | grep -i strict-transport
+	#    Beklenen: TAM OLARAK bir satır. Sıfır satır = HSTS yok. İki satır =
+	#    ikinci bir kaynak da yazıyor, hangisi geçerli garanti değil.
 	header Strict-Transport-Security "max-age=31536000"
 
 	# Next ayakta olmasa da çalışması gereken yollar → doğrudan Express.
-	@express path /api /api/* /dashboard /dashboard/* /admin /admin/* /billing /billing/* /tenant /tenant/* /profil /davet /odeme /login /register /forgot-password /reset-password /resend-verification /verify-email /r/* /mcp /.well-known/* /app.js /odeme.js /tailwind.css /theme-init.js
+	# ⚠️⚠️ `/tesekkur` + `/tesekkur.js` (08-14): ödeme sonrası onay sayfası.
+	#    Sayfanın kendisi Express'te (`public/tesekkur.html`) ve betiği ondan
+	#    ayrı bir dosya; İKİSİNİ BİRDEN yazmak zorunludur, yalnız sayfayı
+	#    eklersen belge gelir ama `/tesekkur.js` Next'in 404'üne düşer, makbuz
+	#    hiç alınamaz ve HER ödeme "bu sayfa ödeme sonrası açılır" ekranıyla
+	#    biter (dönüşüm de gitmez). Aynı çift `/odeme` + `/odeme.js`te de var.
+	@express path /api /api/* /dashboard /dashboard/* /admin /admin/* /billing /billing/* /tenant /tenant/* /profil /davet /odeme /tesekkur /login /register /forgot-password /reset-password /resend-verification /verify-email /r/* /mcp /.well-known/* /app.js /odeme.js /tesekkur.js /tailwind.css /theme-init.js
 
 	handle @express {
 		reverse_proxy api:3000

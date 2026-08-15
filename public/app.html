@@ -15,6 +15,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Okami · Panel</title>
+    <!-- ⚠️ META AÇIKLAMA (08-14): bu kabuk /login, /register, /forgot-password,
+         /dashboard, /sozlesme gibi TÜM Express sayfalarını basıyor ve
+         hiçbirinde açıklama yoktu (ölçüldü: meta[name=description] null).
+         Tek bir kabuk olduğu için metin de tek ve genel; sayfaya özel
+         açıklama gerekiyorsa Next tarafında karşılığı yazılmalı.
+         ⚠️ robots: panel içeriği kişiye özel, dizine girmemeli. robots.txt
+            zaten kapatıyor; burada da açıkça yazıyoruz ki doğrudan bağlantı
+            paylaşıldığında da geçerli olsun. -->
+    <meta name="description" content="Okami paneli: sitenin yapay zekâ motorlarındaki görünürlüğünü ölç, yapısal sinyalleri yayınla ve öncesi/sonrası sonucunu izle." />
+    <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -59,6 +69,21 @@
         font-variant-numeric: tabular-nums;
         -webkit-font-smoothing: antialiased;
       }
+
+      /* ⚠️⚠️ TOAST ÜST ÇUBUĞUN ALTINDA KALIYORDU (08-14, tarayıcıda ölçüldü).
+         `#toast` Tailwind'in `z-50` sınıfını taşıyor (z-index:50) ama panelin
+         yapışkan üst çubuğu `.okp .topbar` 60'ta; `elementFromPoint` toast'ın
+         sol-üst köşesinde `topbar-inner` döndürdü, yani çubuk toast'ın ÜSTÜNE
+         boyanıyordu. Tek satırlık mesajlarda görünmüyordu; üç satırlık bir mesaj
+         (ör. sunucunun 429 bekleme cümlesi, 106px yükseklik) ilk satırını
+         tamamen kaybediyordu ve kullanıcı yarım cümle okuyordu.
+         ⚠️ Konum DEĞİŞTİRİLMEDİ (hâlâ `top-4`): toast'ı çubuğun altına indirmek
+            üst çubuğu olmayan ekranlarda (giriş, sihirbaz) boşlukta asılı
+            bırakıyordu. Düzeltme yalnız yığın sırası.
+         ⚠️ Sayı 200: `.okp .topbar` 60, `.okp .undo-toast` 120; ikisinin de
+            üstünde kalmalı. Kimlik seçicisi (1-0-0) Tailwind sınıfını (0-1-0)
+            zaten eziyor, `!important` gerekmedi. */
+      #toast { z-index: 200; }
 
       /* ── Yüzeyler ── */
       .glass { background: var(--card); border: 1px solid var(--hair); box-shadow: var(--shadow); }
@@ -1424,7 +1449,11 @@
       .okami-auth .f-brand{ display:flex; justify-content:center; margin-bottom:18px; }
       .okami-auth .f-logo{ height:30px; width:auto; display:block; }
       .okami-auth .f-head{ text-align:center; }
-      .okami-auth .f-head h2{ margin:0; font-size:20px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      /* ⚠️ h1: ekran başlıkları 08-14'te h2/h3'ten h1'e çevrildi (bu sayfalarda
+         hiç h1 YOKTU, ölçüldü: /login /register /forgot-password → h1 sayısı 0).
+         Seçici de birlikte taşındı; yalnız birini değiştirirsen başlık
+         tarayıcı varsayılanı boyutunda kalır. */
+      .okami-auth .f-head h1{ margin:0; font-size:20px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
       .okami-auth .f-head p{ margin:6px 0 24px; color:var(--faint); font-size:13.5px; }
       .okami-auth .frow{ margin-bottom:14px; }
       .okami-auth label.fl{ display:block; font-size:12.5px; font-weight:600; margin-bottom:6px; color:var(--sub); }
@@ -1571,7 +1600,7 @@
       .okami-onb .ostep{ animation:onbFade .25s ease; }
       @keyframes onbFade{ from{ opacity:0; transform:translateY(8px);} to{ opacity:1; transform:none;} }
       .okami-onb .whead{ margin-bottom:22px; }
-      .okami-onb .whead h3{ margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      .okami-onb .whead h1{ margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
       .okami-onb .whead p{ margin:6px 0 0; color:var(--sub); font-size:14px; }
       .okami-onb .frow{ margin-bottom:16px; }
       .okami-onb .frow.two{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -1623,11 +1652,16 @@
       .okami-onb .btn:disabled{ opacity:.5; cursor:not-allowed; }
       .okami-onb .wnav{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:24px; }
       .okami-onb .wnav .sp{ font-size:12.5px; color:var(--faint); }
+      /* 08-14: burada kısa süre `.wexit` (sihirbazdan çıkış satırı) kuralları
+         durdu ve kullanıcı kararıyla kaldırıldı ("o kısmı kaldır komple").
+         Sınıf artık hiçbir yerde üretilmiyor; ölü kural bırakmamak için CSS de
+         silindi. Adımlarda çıkış düğmesi yok; panele ulaşma yolu doğrudan panel
+         adresi (geri yükleme yalnız /register yolunda, bkz. app.js route). */
       .okami-onb .scan{ text-align:center; padding:14px 0; }
       .okami-onb .ring{ width:96px; height:96px; margin:6px auto 18px; position:relative; }
       .okami-onb .ring svg{ width:96px; height:96px; transform:rotate(-90deg); }
       .okami-onb .ring .rv{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:700; color:var(--ink); }
-      .okami-onb .scan h3{ margin:0 0 6px; font-size:20px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      .okami-onb .scan h1{ margin:0 0 6px; font-size:20px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
       .okami-onb .scan p{ margin:0; color:var(--sub); font-size:13.5px; }
       .okami-onb .slog{ max-width:360px; margin:22px auto 0; text-align:left; }
       .okami-onb .slog .si{ display:flex; align-items:center; gap:11px; padding:9px 0; font-size:13px; color:var(--faint); transition:.2s; }
@@ -1767,8 +1801,27 @@
       /* ═══════════ OKP PANEL (prototype-panel-topnav birebir kopya, .okp altında scoped) ═══════════ */
 
   /* ───────── TOKEN ───────── */
+  /* ⚠️⚠️ --faint ARTIK YALNIZ SÜS İÇİN (08-14 ölçümü). Tarayıcıda ölçüldü:
+     #9aa1ad / #ffffff = 2,60 · koyu temada #6b7488 / #121622 = 3,85; AA eşiği
+     4,5. Bu token kalıcı METİNLERİN çoğunda duruyordu (tüm tablo başlıkları,
+     .note2, boş-durum kutuları, 54 satır-içi kullanım). Hepsi --sub'a taşındı
+     (4,83 açık / 7,12 koyu). --faint yalnız placeholder, ikon rengi, kbd rozeti
+     ve rozet noktası gibi BİLGİ TAŞIMAYAN yerlerde kaldı.
+     ⚠️⚠️ İKİNCİ TUR (08-14 denetimi): o tarama CSS KURALLARINI kaçırmıştı, yalnız
+        satır-içi kullanımları kapsıyordu. Geriye AA altında SEKİZ kural kalmıştı
+        ve içlerinde gerçek kontroller vardı: .stateseg button (durum değiştiren
+        düğme), .xbtn (kapatma), .search kbd, .kcat / .kitem .kk (komut paleti),
+        details.faq .fqx (aç/kapa göstergesi), .pay .cardmeta, .pagefoot.
+        Ölçüm: #9aa1ad → --card 2,60 · --page 2,26 · --inset 2,41.
+        Hepsi --sub-strong (6,11 / 5,31 / 5,66) ya da ikon olanlar --sub (4,83).
+        --faint'te KALANLAR bilerek kaldı: ::placeholder (iki yer), .badge.no .pt
+        (rozet noktası), .kfield svg (arama ikonu, yanında yazı var).
+     ⚠️ --sub'un da iki zayıf zemini var ve ölçüldü: --page (#edeff4) üzerinde
+        4,20 ve --inset (#f5f6f9) üzerinde 4,47, ikisi de eşiğin ALTINDA. O iki
+        zemin için --sub-strong var (#5c6270 → 5,31 / 5,66); koyu temada aynı
+        renk zaten 7,61 / 6,70 verdiği için --sub ile eşit. */
   .okp{
-    --page:#edeff4; --card:#ffffff; --ink:#10131a; --sub:#6b7280; --faint:#9aa1ad;
+    --page:#edeff4; --card:#ffffff; --ink:#10131a; --sub:#6b7280; --sub-strong:#5c6270; --faint:#9aa1ad;
     --hair:#eef0f4; --rule:#e2e5ec; --inset:#f5f6f9;
     --accent:#2b6a3a; --accent-bright:#3f9d5a; --accent-soft:#e8f2ea; --accent-line:#2f7d43;
     --ink-btn:#14171f;
@@ -1783,9 +1836,17 @@
    ekranda 2 kolonlu düzenin okunmaz derecede gerilmesini önlüyor (tavan hâlâ var,
    sadece doğru yerde). Bu token 9 yerde kullanılıyor → tek değişiklik her yeri hizalar. */
 --maxw:1600px;
+    /* ⚠️⚠️ DOKUNMA HEDEFİ VE `zoom:1.2` (08-14 ölçümü). `.okp` kökü zoom:1.2
+       uyguluyor, yani buraya yazdığımız her px ekranda 1,2 katı çiziliyor.
+       Ölçülen değerler (footer linki 148×23, "Sil" 37×27, dönem çipi ~37,
+       genel .btn ~37) ZATEN çizilmiş boyutlar; 44'e çıkmak için CSS değerinin
+       44/1,2 olması gerekiyor. Bölmeyi calc'a bırakıyoruz ki okuyan kişi
+       "neden 36,67" diye sormasın ve zoom değişirse hedef kendiliğinden
+       düzelsin. */
+    --tap:calc(44px / 1.2);
   }
   html[data-theme="dark"] .okp{
-    --page:#0b0e16; --card:#121622; --ink:#eef1f8; --sub:#9aa3b5;
+    --page:#0b0e16; --card:#121622; --ink:#eef1f8; --sub:#9aa3b5; --sub-strong:#9aa3b5;
     --hair:rgba(255,255,255,.07); --rule:rgba(255,255,255,.12); --inset:rgba(255,255,255,.04);
     --faint:#6b7488;
     --accent:#3f9d5a; --accent-bright:#56c074; --accent-soft:rgba(63,157,90,.16); --accent-line:#4fb168;
@@ -1838,7 +1899,7 @@
   .okp .search:focus-within{ background:var(--card); border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
   .okp .search input{ background:transparent; border:0; outline:0; color:var(--ink); font:inherit; font-size:13px; width:100%; }
   .okp .search input::placeholder{ color:var(--faint); }
-  .okp .search kbd{ font:inherit; font-size:11px; color:var(--faint); border:1px solid var(--rule); border-radius:6px; padding:1px 6px; }
+  .okp .search kbd{ font:inherit; font-size:11px; color:var(--sub-strong); border:1px solid var(--rule); border-radius:6px; padding:1px 6px; }
   .okp .iconbtn{ position:relative; width:38px; height:38px; border-radius:11px; border:1px solid var(--rule); background:var(--card);
     color:var(--sub); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:.15s; }
   .okp .iconbtn:hover{ background:var(--inset); color:var(--ink); }
@@ -1847,6 +1908,9 @@
   .okp .profile{ display:flex; align-items:center; gap:9px; padding:5px 9px 5px 6px; border-radius:var(--r-pill);
     border:1px solid var(--rule); background:var(--card); cursor:pointer; transition:.15s; position:relative; }
   .okp .profile:hover{ background:var(--inset); }
+  /* ⚠️ Odak halkası ŞART: bu öğe artık tabindex="0" taşıyor (klavyeyle çıkış
+     yapmanın tek yolu bu menü). Görünmez odak, erişilebilir olmayan odaktır. */
+  .okp .profile:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   .okp .profile .av{ width:30px; height:30px; border-radius:50%; background:linear-gradient(140deg,#3f9d5a,#1f6f3a); color:#fff; font-weight:700; font-size:12px;
     display:inline-flex; align-items:center; justify-content:center; }
   .okp .profile .who{ line-height:1.15; }
@@ -1866,12 +1930,27 @@
   .okp .hero{ background:transparent; padding:26px 0 22px; }
   .okp .greet{ max-width:var(--maxw); margin:0 auto; padding:0 26px; display:flex; align-items:flex-end; justify-content:space-between; gap:18px; flex-wrap:wrap; }
   .okp .greet h1{ margin:0; font-size:27px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
-  .okp .greet .sub{ margin-top:5px; color:var(--sub); font-size:13.5px; }
+  /* ⚠️ Hero alt başlığı KART üstünde değil --page üstünde duruyor; --sub orada
+     4,20 ölçtü (kartta 4,83). --sub-strong 5,31. */
+  .okp .greet .sub{ margin-top:5px; color:var(--sub-strong); font-size:13.5px; }
   .okp .greet .sub b{ color:var(--accent); font-weight:600; }
   .okp .tenant{ display:inline-flex; align-items:center; gap:8px; margin-top:10px; padding:7px 12px; border-radius:var(--r-pill);
     background:var(--card); border:1px solid var(--rule); color:var(--ink); font-size:13px; font-weight:600; cursor:pointer; box-shadow:var(--shadow); }
   .okp .tenant .g{ width:8px; height:8px; border-radius:2px; background:var(--accent-bright); }
   .okp .tenant .cv{ color:var(--sub); }
+  /* ⚠️⚠️ TENANT SEÇİCİ ARTIK ÜST ÇUBUKTA (08-14). Hero'nun içindeyken YALNIZ
+     Genel Bakış'ta görünüyordu; Görünürlük/SEO/İçerik/Rakipler/Kurulum
+     ekranlarında alt başlık "· siteniz" diyor ama site DEĞİŞTİRİLEMİYORDU.
+     Üst çubuk her ekranda duruyor, yani tek bir öğe altı ekranı birden
+     çözüyor (ikinci bir açılır liste kopyalamak yerine).
+     ⚠️ margin-top sıfırlanıyor: hero'da alt başlıktan ayrılmak için 10px vardı,
+        çubukta dikey ortalamayı bozuyordu. */
+  .okp .topbar .tenant{ margin-top:0; box-shadow:none; max-width:220px; }
+  .okp .topbar .tenant #tnPill{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .okp .topbar .tenant:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  /* Dar ekranda ad gizleniyor, nokta + ok kalıyor: üst çubuk 375px'te zaten
+     sınırda (ölçüm gerekçesi mobil media query'de). */
+  @media (max-width:672px){ .okp .topbar .tenant #tnPill{ display:none; } .okp .topbar .tenant{ padding:7px 9px; } }
   .okp .greet-actions{ display:flex; align-items:center; gap:10px; }
   .okp .seg{ display:inline-flex; background:var(--inset); border:1px solid var(--rule); border-radius:var(--r-pill); padding:3px; }
   .okp .seg button{ font:inherit; font-size:12.5px; font-weight:600; color:var(--sub); background:transparent; border:0; padding:6px 13px; border-radius:var(--r-pill); cursor:pointer; transition:.15s; }
@@ -1892,7 +1971,13 @@
   .okp .card{ background:var(--card); border:1px solid var(--hair); border-radius:var(--r-card); box-shadow:var(--shadow); padding:20px; }
   .okp .card-h{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
   .okp .card-h .t{ font-size:15px; font-weight:650; letter-spacing:-.01em; }
-  .okp .card-h .s{ font-size:12px; color:var(--sub); margin-top:2px; }
+  /* ⚠️ `overflow-wrap:anywhere`: kart alt başlıkları artık SUNUCU METNİ de
+     taşıyabiliyor (ör. teknik taramanın hata sebebi, içinde alan adı geçebilir).
+     `.card-h` bir flex kabı ve öğeleri varsayılan `min-width:auto` ile
+     büzülmüyor; boşluksuz uzun bir dize 390px'te yatay taşma yapardı.
+     `break-word` DEĞİL `anywhere`: yalnız ikincisi min-content genişliğini de
+     düşürüyor, yani flex kabı gerçekten daralabiliyor. */
+  .okp .card-h .s{ font-size:12px; color:var(--sub); margin-top:2px; overflow-wrap:anywhere; }
   .okp .seeall{ font-size:12.5px; font-weight:600; color:var(--accent); cursor:pointer; }
   .okp .seeall:hover{ text-decoration:underline; }
 
@@ -1911,6 +1996,13 @@
   .okp .kpi .foot{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .okp .kpi .spark{ width:96px; height:30px; opacity:.9; }
   .okp .delta{ display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; border-radius:var(--r-pill); padding:3px 9px; }
+  /* ⚠️ [hidden] BU KURALDAN SONRA GELMEK ZORUNDA. Tarayıcının kendi
+     `[hidden]{display:none}` kuralı 0-1-0 özgüllüğünde; yukarıdaki `.okp .delta`
+     0-2-0 ve onu yeniyordu. Sonuç: #actDelta'nın `hidden` özniteliği hiç
+     çalışmıyor, veri gelmeden boş bir rozet duruyordu (kardeşleri #scoreDelta ve
+     #dlPrompt satır-içi display:none kullandığı için sorun yalnız burada
+     görünüyordu). */
+  .okp .delta[hidden]{ display:none; }
   .okp .delta.up{ color:var(--pos); background:var(--pos-soft); }
   .okp .delta.down{ color:var(--neg); background:var(--neg-soft); }
   .okp .delta svg{ width:12px; height:12px; }
@@ -1924,7 +2016,7 @@
   .okp .nudge .na{ margin-left:auto; display:flex; align-items:center; gap:8px; }
   .okp .lnkbtn{ font:inherit; font-size:12.5px; font-weight:600; color:var(--sub); background:transparent; border:0; padding:6px 10px; border-radius:8px; cursor:pointer; }
   .okp .lnkbtn:hover{ background:var(--inset); color:var(--ink); }
-  .okp .xbtn{ width:30px; height:30px; border-radius:8px; border:0; background:transparent; color:var(--faint); cursor:pointer; }
+  .okp .xbtn{ width:30px; height:30px; border-radius:8px; border:0; background:transparent; color:var(--sub); cursor:pointer; }
   .okp .xbtn:hover{ background:var(--inset); color:var(--ink); }
 
   /* Alan grafiği */
@@ -1944,7 +2036,7 @@
   .okp .qs-field{ display:flex; gap:9px; }
   .okp .input{ flex:1; min-width:0; width:100%; border:1px solid var(--rule); background:var(--card); color:var(--ink); font:inherit; font-size:13px; border-radius:12px; padding:11px 14px; outline:0; transition:.15s; }
   .okp .input:focus{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
-  .okp .qs-note{ font-size:11.5px; color:var(--faint); margin-top:10px; }
+  .okp .qs-note{ font-size:11.5px; color:var(--sub); margin-top:10px; }
 
   /* Bar grafiği */
   .okp .legend{ display:flex; align-items:center; gap:14px; font-size:12px; color:var(--sub); }
@@ -1953,18 +2045,22 @@
 
   /* Tablo */
   .okp table{ width:100%; border-collapse:collapse; }
-  .okp thead th{ text-align:left; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); padding:0 12px 11px; border-bottom:1px solid var(--hair); }
+  .okp thead th{ text-align:left; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--sub); padding:0 12px 11px; border-bottom:1px solid var(--hair); }
   .okp tbody td{ padding:13px 12px; border-bottom:1px solid var(--hair); font-size:13px; vertical-align:middle; }
   .okp tbody tr:last-child td{ border-bottom:0; }
   .okp tbody tr:hover{ background:var(--inset); }
   .okp .qcell{ display:flex; align-items:center; gap:11px; }
   .okp .qcell .qi{ width:32px; height:32px; border-radius:9px; background:var(--inset); display:inline-flex; align-items:center; justify-content:center; color:var(--sub); flex-shrink:0; }
-  .okp .qcell b{ font-weight:600; } .okp .qcell span{ display:block; font-size:11.5px; color:var(--faint); }
+  .okp .qcell b{ font-weight:600; } .okp .qcell span{ display:block; font-size:11.5px; color:var(--sub); }
   .okp .badge{ display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; border-radius:var(--r-pill); padding:4px 11px; }
   .okp .badge .pt{ width:6px; height:6px; border-radius:50%; }
   .okp .badge.ok{ color:var(--pos); background:var(--pos-soft); } .okp .badge.ok .pt{ background:var(--pos); }
   .okp .badge.mid{ color:var(--warn); background:var(--warn-soft); } .okp .badge.mid .pt{ background:var(--warn); }
-  .okp .badge.no{ color:var(--sub); background:var(--inset); } .okp .badge.no .pt{ background:var(--faint); }
+  /* ⚠️ ROZET METNİ --sub-strong: --sub bu zeminde (--inset #f5f6f9) 4,47 ölçtü,
+     eşiğin (4,5) hemen altı. --sub-strong aynı zeminde 5,66; koyu temada iki
+     token aynı renk olduğu için orada davranış değişmiyor (6,70). Nokta hâlâ
+     --faint, o bir işaret değil süs. */
+  .okp .badge.no{ color:var(--sub-strong); background:var(--inset); } .okp .badge.no .pt{ background:var(--faint); }
   .okp .emoji{ font-size:15px; }
   .okp .right-num{ text-align:right; font-weight:600; }
 
@@ -1982,12 +2078,12 @@
   .okp .notif{ display:flex; gap:10px; padding:9px 8px; border-radius:9px; }
   .okp .notif:hover{ background:var(--inset); }
   .okp .notif .nd{ width:8px; height:8px; border-radius:50%; margin-top:5px; flex-shrink:0; }
-  .okp .notif .nx b{ font-weight:600; font-size:12.5px; } .okp .notif .nx span{ display:block; font-size:11.5px; color:var(--faint); margin-top:1px; }
+  .okp .notif .nx b{ font-weight:600; font-size:12.5px; } .okp .notif .nx span{ display:block; font-size:11.5px; color:var(--sub); margin-top:1px; }
   .okp .tenant-dd{ left:0; right:auto; top:44px; width:272px; }
   .okp .trow{ display:flex; align-items:center; gap:10px; padding:9px 8px; border-radius:9px; cursor:pointer; }
   .okp .trow:hover{ background:var(--inset); }
   .okp .trow .tg{ width:28px; height:28px; border-radius:8px; background:var(--inset); display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--accent); flex-shrink:0; }
-  .okp .trow .tn{ flex:1; min-width:0; } .okp .trow .tn b{ font-size:12.5px; font-weight:600; } .okp .trow .tn span{ display:block; font-size:11px; color:var(--faint); }
+  .okp .trow .tn{ flex:1; min-width:0; } .okp .trow .tn b{ font-size:12.5px; font-weight:600; } .okp .trow .tn span{ display:block; font-size:11px; color:var(--sub); }
   .okp .trow .ts{ font-size:12.5px; font-weight:700; }
   .okp .tadd{ display:flex; align-items:center; gap:8px; padding:10px 8px 4px; border-top:1px solid var(--hair); margin-top:4px; color:var(--accent); font-size:12.5px; font-weight:600; cursor:pointer; }
 
@@ -1998,10 +2094,10 @@
   .okp .kfield{ display:flex; align-items:center; gap:10px; padding:15px 18px; border-bottom:1px solid var(--hair); }
   .okp .kfield svg{ color:var(--faint); flex-shrink:0; } .okp .kfield input{ flex:1; min-width:0; border:0; outline:0; background:transparent; color:var(--ink); font:inherit; font-size:15px; }
   .okp .klist{ max-height:340px; overflow:auto; padding:8px; }
-  .okp .kcat{ font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); padding:8px 10px 4px; }
+  .okp .kcat{ font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--sub-strong); padding:8px 10px 4px; }
   .okp .kitem{ display:flex; align-items:center; gap:11px; padding:10px 11px; border-radius:10px; cursor:pointer; font-size:13.5px; }
   .okp .kitem .ki{ width:28px; height:28px; border-radius:8px; background:var(--inset); color:var(--accent); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
-  .okp .kitem .kk{ margin-left:auto; font-size:11px; color:var(--faint); border:1px solid var(--hair); border-radius:6px; padding:1px 6px; }
+  .okp .kitem .kk{ margin-left:auto; font-size:11px; color:var(--sub-strong); border:1px solid var(--hair); border-radius:6px; padding:1px 6px; }
   .okp .kitem:hover{ background:var(--accent-soft); }
   .okp .kitem.hide{ display:none; }
 
@@ -2033,11 +2129,16 @@
   /* Öncelikli Aksiyonlar */
   .okp .act{ display:flex; gap:11px; padding:12px 0; border-bottom:1px solid var(--hair); }
   .okp .act:last-child{ border-bottom:0; }
-  .okp .act .chk{ width:20px; height:20px; border-radius:6px; border:1.6px solid var(--rule); flex-shrink:0; margin-top:1px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:.15s; }
+  /* ⚠️ `button` olarak basılıyor (eskiden `span`): kutucuk gerçekten tıklanabilir
+     ve uca bağlı olduğu için klavyeyle de erişilebilmeli. `background`/`padding`
+     sıfırlaması tarayıcının kendi buton stilini siliyor. */
+  .okp .act .chk{ width:20px; height:20px; border-radius:6px; border:1.6px solid var(--rule); flex-shrink:0; margin-top:1px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:.15s; background:transparent; padding:0; font:inherit; }
+  .okp .act .chk:disabled, .okp .action-card .ack:disabled{ opacity:.5; cursor:progress; }
+  .okp .act .chk:focus-visible, .okp .action-card .ack:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   .okp .act .chk svg{ display:none; }
   .okp .act.done .chk{ background:var(--accent); border-color:var(--accent); }
   .okp .act.done .chk svg{ display:block; }
-  .okp .act.done .atitle{ text-decoration:line-through; color:var(--faint); }
+  .okp .act.done .atitle{ text-decoration:line-through; color:var(--sub); }
   .okp .act .ab{ flex:1; min-width:0; }
   .okp .atitle{ font-size:13px; font-weight:600; }
   .okp .atags{ display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
@@ -2078,16 +2179,28 @@
   .okp #emptyView .empty{ margin:0; }
 
   /* State toggle (footer) */
+  /* ⚠️ 08-14 ölçümü: seçili OLMAYAN düğme --faint taşıyordu, yani beyaz kart
+     üstünde 2,60 / sayfa zemininde 2,26 (AA eşiği 4,5). Bu bir SÜS değil,
+     durumu değiştiren bir kontrol; --sub-strong ile 6,11 / 5,31 oluyor. */
   .okp .stateseg{ display:inline-flex; align-items:center; }
-  .okp .stateseg button{ font:inherit; font-size:11.5px; font-weight:600; color:var(--faint); background:transparent; border:1px solid var(--hair); border-radius:var(--r-pill); padding:3px 10px; margin-left:5px; cursor:pointer; }
+  .okp .stateseg button{ font:inherit; font-size:11.5px; font-weight:600; color:var(--sub-strong); background:transparent; border:1px solid var(--hair); border-radius:var(--r-pill); padding:3px 10px; margin-left:5px; cursor:pointer; }
   .okp .stateseg button.on{ color:var(--card); background:var(--ink-btn); border-color:transparent; }
 
   /* Hamburger + mobil drawer */
   .okp .hamb{ display:none; width:38px; height:38px; border-radius:11px; border:1px solid var(--rule); background:var(--card); color:var(--ink); cursor:pointer; align-items:center; justify-content:center; }
   .okp .drawer-bd{ position:fixed; inset:0; background:rgba(8,12,22,.5); z-index:85; display:none; }
   .okp .drawer-bd.open{ display:block; animation:fade .15s ease; }
-  .okp .drawer{ position:fixed; top:0; left:0; bottom:0; width:264px; background:var(--card); z-index:86; transform:translateX(-100%); transition:transform .22s ease; padding:18px; box-shadow:var(--shadow); }
-  .okp .drawer.open{ transform:none; }
+  /* ⚠️⚠️ KAPALI ÇEKMECE ODAK SIRASINDAN DA ÇIKMALI (08-14 ölçümü). Burada yalnız
+     `transform:translateX(-100%)` vardı: altı bağlantı ekranın dışına kayıyor
+     ama DOM'da görünür kalıyordu. Masaüstünde (>1176px, hamburger display:none)
+     Tab'a basan kullanıcının odağı hiç göremediği altı linkte geziniyordu.
+     `visibility:hidden` odak sırasından çıkarıyor; geçiş süresi kadar gecikmeli
+     verildiği için açılma/kapanma animasyonu bozulmuyor.
+     ⚠️ `display:none` KULLANILMADI: o, transform geçişini tamamen öldürür
+        (çekmece kayarak değil, birden belirir). */
+  .okp .drawer{ position:fixed; top:0; left:0; bottom:0; width:264px; background:var(--card); z-index:86; transform:translateX(-100%); visibility:hidden;
+    transition:transform .22s ease, visibility 0s linear .22s; padding:18px; box-shadow:var(--shadow); }
+  .okp .drawer.open{ transform:none; visibility:visible; transition:transform .22s ease, visibility 0s; }
   .okp .drawer .dbrand{ display:flex; align-items:center; margin-bottom:18px; } /* 07-27: kare işaret+metin → .logo-swap çifti */
   .okp .drawer a{ display:block; padding:11px 12px; border-radius:10px; font-size:14px; font-weight:500; color:var(--ink); }
   .okp .drawer a.active{ background:var(--accent-soft); color:var(--accent); }
@@ -2109,10 +2222,10 @@
 
   /* Isı haritası */
   .okp .heatgrid{ display:grid; grid-template-columns:160px repeat(6,1fr); gap:6px; align-items:center; }
-  .okp .heatgrid .hh{ font-size:11px; color:var(--faint); font-weight:600; text-align:center; }
+  .okp .heatgrid .hh{ font-size:11px; color:var(--sub); font-weight:600; text-align:center; }
   .okp .heatgrid .hq{ font-size:12.5px; font-weight:500; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .okp .heatgrid .cell{ height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
-  .okp .heatleg{ display:flex; align-items:center; gap:8px; font-size:11px; color:var(--faint); margin-top:14px; }
+  .okp .heatleg{ display:flex; align-items:center; gap:8px; font-size:11px; color:var(--sub); margin-top:14px; }
   .okp .heatleg .gbar{ width:160px; height:8px; border-radius:999px; background:linear-gradient(90deg, var(--inset), var(--accent)); }
   @media(max-width:912px){ .okp .heatgrid{ grid-template-columns:92px repeat(6,1fr); gap:4px; } .okp .heatgrid .hq{ font-size:11px; } .okp .heatgrid .cell{ height:30px; font-size:10px; } }
 
@@ -2121,7 +2234,7 @@
   .okp .fstage{ background:var(--inset); border:1px solid var(--hair); border-radius:14px; padding:20px; text-align:center; }
   .okp .fstage .fp{ font-size:32px; font-weight:700; letter-spacing:-.02em; }
   .okp .fstage .fl{ font-size:13px; font-weight:600; margin-top:6px; }
-  .okp .fstage .fn{ font-size:11.5px; color:var(--faint); margin-top:5px; }
+  .okp .fstage .fn{ font-size:11.5px; color:var(--sub); margin-top:5px; }
   .okp .fstage .fbar{ height:6px; border-radius:999px; background:var(--card); overflow:hidden; margin-top:12px; }
   .okp .fstage .fbar > i{ display:block; height:100%; background:var(--accent); border-radius:999px; }
   @media(max-width:816px){ .okp .funnel{ grid-template-columns:1fr; } }
@@ -2131,14 +2244,14 @@
   .okp .lost-row:last-child{ border-bottom:0; }
   .okp .lost-row .lq{ font-size:13.5px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0; }
   .okp .lost-row .lp{ font-size:13px; color:var(--sub); font-weight:600; white-space:nowrap; flex-shrink:0; }
-  .okp .lost-row .lp .ar{ color:var(--faint); margin:0 5px; }
+  .okp .lost-row .lp .ar{ color:var(--sub); margin:0 5px; }
   .okp .lost-row .lp .dn{ color:var(--neg); }
 
   /* AI trafiği & tarayıcıları (birleşik) */
   .okp .aiflow{ display:grid; grid-template-columns:1fr auto 1fr; gap:22px; align-items:start; }
   @media(max-width:816px){ .okp .aiflow{ grid-template-columns:1fr; } .okp .aiarrow{ display:none; } }
-  .okp .aiflow .colh{ font-size:11.5px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); margin-bottom:16px; }
-  .okp .aiarrow{ align-self:center; color:var(--faint); padding-top:18px; }
+  .okp .aiflow .colh{ font-size:11.5px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--sub); margin-bottom:16px; }
+  .okp .aiarrow{ align-self:center; color:var(--sub); padding-top:18px; }
   .okp .airow{ display:grid; grid-template-columns:1fr 58px 26px; align-items:center; gap:10px; margin-bottom:13px; }
   .okp .airow:last-child{ margin-bottom:0; }
   .okp .airow .an{ display:flex; align-items:center; gap:8px; font-size:13px; min-width:0; }
@@ -2150,7 +2263,7 @@
   /* Alıntı kaynakları (source gap) */
   .okp .cite-grid{ display:grid; grid-template-columns:1fr 1fr; gap:22px; }
   @media(max-width:1056px){ .okp .cite-grid{ grid-template-columns:1fr; } }
-  .okp .cite-colh{ font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); margin-bottom:12px; }
+  .okp .cite-colh{ font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--sub); margin-bottom:12px; }
   .okp .src-card, .okp .gap-card{ background:var(--inset); border:1px solid var(--hair); border-radius:12px; padding:14px; margin-bottom:10px; }
   .okp .src-card:last-child, .okp .gap-card:last-child{ margin-bottom:0; }
   .okp .src-card .sh{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
@@ -2160,7 +2273,7 @@
   .okp .src-card .sq{ font-size:12px; color:var(--sub); line-height:1.55; }
   .okp .gap-card .gt{ font-size:13px; color:var(--ink); line-height:1.55; }
   .okp .gap-card .gt b{ font-weight:600; }
-  .okp .gap-card .gm{ font-size:11.5px; color:var(--faint); margin:8px 0 9px; }
+  .okp .gap-card .gm{ font-size:11.5px; color:var(--sub); margin:8px 0 9px; }
   .okp .gap-card .gchips{ display:flex; gap:7px; flex-wrap:wrap; }
   .okp .gchip{ font-size:11px; color:var(--accent); background:var(--accent-soft); border-radius:999px; padding:3px 9px; }
 
@@ -2177,7 +2290,7 @@
   .okp .offsite-item .odesc{ font-size:13px; color:var(--sub); margin:11px 0 8px; }
   .okp .offsite-item .oaction{ font-size:13px; font-weight:600; color:var(--accent); display:flex; align-items:flex-start; gap:7px; margin-bottom:10px; }
   .okp .offsite-item .oaction svg{ width:14px; height:14px; flex-shrink:0; margin-top:2px; }
-  .okp .offsite-item .oq{ font-size:12px; color:var(--faint); line-height:1.55; }
+  .okp .offsite-item .oq{ font-size:12px; color:var(--sub); line-height:1.55; }
   .okp .offsite-item .oq b{ color:var(--sub); font-weight:600; }
 
   /* AI Görünürlük alt-sidebar */
@@ -2203,13 +2316,13 @@
   .okp .cov-row.no .ci2{ border:1.5px solid var(--rule); }
   .okp .cov-row .ct{ flex:1; min-width:0; }
   .okp .cov-row .cadd{ font-size:11.5px; color:var(--accent); white-space:nowrap; flex-shrink:0; }
-  .okp .cov-row .cn2{ font-size:11.5px; color:var(--faint); margin-top:3px; line-height:1.5; }
+  .okp .cov-row .cn2{ font-size:11.5px; color:var(--sub); margin-top:3px; line-height:1.5; }
   .okp .covbadge{ font-size:11px; font-weight:700; border-radius:999px; padding:3px 10px; white-space:nowrap; }
   .okp .covbadge.warn{ color:var(--warn); background:var(--warn-soft); }
   .okp .covbadge.ok{ color:var(--accent); background:var(--accent-soft); }
-  .okp .note2{ font-size:11.5px; color:var(--faint); margin-top:12px; line-height:1.5; }
+  .okp .note2{ font-size:11.5px; color:var(--sub); margin-top:12px; line-height:1.5; }
   .okp .yq{ display:flex; gap:40px; align-items:flex-start; flex-wrap:wrap; margin-bottom:14px; }
-  .okp .yq .yl{ font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); margin-bottom:7px; }
+  .okp .yq .yl{ font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--sub); margin-bottom:7px; }
   .okp .yq .yrank{ font-size:30px; font-weight:700; letter-spacing:-.02em; line-height:1; }
   .okp .yq .sent{ display:flex; gap:16px; font-size:15px; font-weight:700; }
   .okp .yq .sent .s-up{ color:var(--pos); } .okp .yq .sent .s-neu{ color:var(--sub); } .okp .yq .sent .s-dn{ color:var(--neg); }
@@ -2249,7 +2362,7 @@
   .okp .plan .pdesc{ font-size:12.5px; color:var(--sub); margin-top:2px; }
   .okp .plan .pprice{ margin-left:auto; text-align:right; }
   .okp .plan .pprice b{ font-size:23px; font-weight:700; letter-spacing:-.02em; }
-  .okp .plan .pprice span{ display:block; font-size:11px; color:var(--faint); }
+  .okp .plan .pprice span{ display:block; font-size:11px; color:var(--sub); }
   .okp .plan .feat{ list-style:none; margin:14px 0 0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; }
   .okp .plan .feat li{ font-size:12.5px; color:var(--sub); display:flex; align-items:center; gap:7px; }
   .okp .plan .feat li svg{ color:var(--accent); flex-shrink:0; }
@@ -2258,7 +2371,7 @@
   .okp .pay.sel{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
   .okp .pay .pradio{ width:18px; height:18px; border-radius:50%; border:2px solid var(--rule); flex-shrink:0; position:relative; }
   .okp .pay.sel .pradio{ border-color:var(--accent); } .okp .pay.sel .pradio::after{ content:""; position:absolute; inset:3px; border-radius:50%; background:var(--accent); }
-  .okp .pay .cardno{ font-size:13px; font-weight:600; } .okp .pay .cardmeta{ font-size:11px; color:var(--faint); }
+  .okp .pay .cardno{ font-size:13px; font-weight:600; } .okp .pay .cardmeta{ font-size:11px; color:var(--sub-strong); }
   .okp .disc{ display:flex; gap:8px; margin-top:14px; }
   .okp .summary .srow{ display:flex; justify-content:space-between; font-size:13px; padding:7px 0; color:var(--sub); }
   .okp .summary .srow b{ color:var(--ink); font-weight:600; }
@@ -2270,7 +2383,7 @@
   @media(max-width:912px){ .okp .comp{ grid-template-columns:1fr; } }
   .okp .comp-card{ border:1px solid var(--hair); border-radius:14px; padding:16px; }
   .okp .comp-card .ch{ display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
-  .okp .comp-card .cname{ font-size:14px; font-weight:600; } .okp .comp-card .cdom{ font-size:11.5px; color:var(--faint); margin-top:2px; }
+  .okp .comp-card .cname{ font-size:14px; font-weight:600; } .okp .comp-card .cdom{ font-size:11.5px; color:var(--sub); margin-top:2px; }
   .okp .comp-card .cscore{ font-size:26px; font-weight:700; letter-spacing:-.02em; margin:12px 0 8px; }
   .okp .comp-card .cnote{ font-size:11.5px; color:var(--sub); margin-top:9px; }
 
@@ -2293,7 +2406,7 @@
   .okp .boost-run .br-h{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   .okp .boost-run .br-title{ font-size:14.5px; font-weight:650; display:flex; align-items:center; gap:10px; }
   .okp .boost-run .br-actions{ display:flex; gap:8px; flex-wrap:wrap; }
-  .okp .boost-run .br-meta{ font-size:12px; color:var(--faint); margin-top:8px; }
+  .okp .boost-run .br-meta{ font-size:12px; color:var(--sub); margin-top:8px; }
   .okp .boost-run .br-assets{ font-size:13px; color:var(--sub); margin-top:11px; }
   .okp .boost-run .br-assets b{ color:var(--ink); font-weight:600; }
   .okp .boost-run .br-chips{ display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
@@ -2304,18 +2417,21 @@
   /* Profil & Ayarlar */
   .okp .set-field{ margin-bottom:16px; }
   .okp .set-field label{ display:block; font-size:12.5px; font-weight:600; margin-bottom:6px; }
+  /* Alan altı biçim ipucu (bugün yalnız fatura telefonunda). Renk --sub:
+     beyaz kart üstünde 4,83 (--faint 2,60 ile AA altında kalırdı). */
+  .okp .set-hint{ margin:6px 0 0; font-size:11.5px; line-height:1.4; color:var(--sub); }
   .okp .set-row{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   @media(max-width:672px){ .okp .set-row{ grid-template-columns:1fr; } }
   .okp .switch-row{ display:flex; align-items:center; justify-content:space-between; gap:14px; padding:13px 0; border-bottom:1px solid var(--hair); }
   .okp .switch-row:last-child{ border-bottom:0; }
-  .okp .switch-row .sw-t{ font-size:13.5px; font-weight:500; } .okp .switch-row .sw-d{ font-size:12px; color:var(--faint); margin-top:2px; }
+  .okp .switch-row .sw-t{ font-size:13.5px; font-weight:500; } .okp .switch-row .sw-d{ font-size:12px; color:var(--sub); margin-top:2px; }
   .okp .switch{ width:42px; height:24px; border-radius:999px; background:var(--rule); position:relative; cursor:pointer; flex-shrink:0; transition:.18s; border:0; padding:0; }
   .okp .switch::after{ content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:.18s; box-shadow:0 1px 2px rgba(0,0,0,.2); }
   .okp .switch.on{ background:var(--accent); } .okp .switch.on::after{ transform:translateX(18px); }
   .okp .team-row{ display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--hair); }
   .okp .team-row:last-child{ border-bottom:0; }
   .okp .team-row .tav{ width:36px; height:36px; border-radius:50%; background:linear-gradient(140deg,#3f9d5a,#1f6f3a); color:#fff; font-weight:700; font-size:13px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
-  .okp .team-row .ti{ flex:1; min-width:0; } .okp .team-row .ti b{ font-size:13.5px; } .okp .team-row .ti span{ display:block; font-size:12px; color:var(--faint); }
+  .okp .team-row .ti{ flex:1; min-width:0; } .okp .team-row .ti b{ font-size:13.5px; } .okp .team-row .ti span{ display:block; font-size:12px; color:var(--sub); }
   .okp .btn-danger{ border:1px solid var(--neg); color:var(--neg); background:transparent; }
   .okp .btn-danger:hover{ background:var(--neg); color:#fff; }
 
@@ -2326,7 +2442,11 @@
   .okp .gstep .gn{ width:30px; height:30px; border-radius:9px; background:var(--accent-soft); color:var(--accent); font-weight:700; font-size:13px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
   .okp .gstep .gt{ font-size:14px; font-weight:650; } .okp .gstep .gd{ font-size:13px; color:var(--sub); margin-top:3px; line-height:1.55; }
   .okp .guide-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(238px,1fr)); gap:14px; }
-  .okp .gtopic{ border:1px solid var(--hair); border-radius:14px; padding:16px; transition:.15s; cursor:pointer; background:var(--card); }
+  /* ⚠️ `button` olarak basılıyor (eskiden tıklanabilir `div`): klavyeyle
+     erişilebilir olsun. `text-align:left` + `font:inherit` tarayıcının buton
+     varsayılanlarını siliyor, `width:100%` ızgara hücresini dolduruyor. */
+  .okp .gtopic{ border:1px solid var(--hair); border-radius:14px; padding:16px; transition:.15s; cursor:pointer; background:var(--card); text-align:left; font:inherit; color:inherit; width:100%; display:block; }
+  .okp .gtopic:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   .okp .gtopic:hover{ border-color:var(--rule); background:var(--inset); transform:translateY(-1px); }
   .okp .gtopic .gi{ width:38px; height:38px; border-radius:11px; background:var(--inset); color:var(--accent); display:inline-flex; align-items:center; justify-content:center; margin-bottom:12px; }
   .okp .gtopic .gi svg{ width:18px; height:18px; }
@@ -2336,7 +2456,7 @@
   .okp details.faq:last-child{ border-bottom:0; }
   .okp details.faq summary{ list-style:none; cursor:pointer; padding:14px 0; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .okp details.faq summary::-webkit-details-marker{ display:none; }
-  .okp details.faq summary .fqx{ color:var(--faint); font-size:18px; font-weight:400; transition:.2s; flex-shrink:0; }
+  .okp details.faq summary .fqx{ color:var(--sub-strong); font-size:18px; font-weight:400; transition:.2s; flex-shrink:0; }
   .okp details.faq[open] summary .fqx{ transform:rotate(45deg); color:var(--accent); }
   .okp details.faq .fqa{ font-size:13px; color:var(--sub); line-height:1.65; padding:0 0 14px; }
   .okp .ghd{ font-size:13px; font-weight:700; letter-spacing:.02em; color:var(--ink); margin:18px 0 7px; }
@@ -2393,7 +2513,7 @@
   .okp .input-check{ position:relative; }
   .okp .input-check .input{ padding-right:38px; }
   .okp .input-check .ic-check{ position:absolute; right:14px; top:50%; transform:translateY(-50%); color:var(--accent); width:16px; height:16px; }
-  .okp .char-count{ font-size:11.5px; color:var(--faint); text-align:right; margin-top:6px; }
+  .okp .char-count{ font-size:11.5px; color:var(--sub); text-align:right; margin-top:6px; }
 
   .okp .chan{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
   @media(max-width:912px){ .okp .chan{ grid-template-columns:1fr; } }
@@ -2425,7 +2545,7 @@
   .okp .action-card{ border:1px solid var(--hair); border-radius:14px; padding:16px; display:flex; gap:13px; transition:.15s; }
   .okp .action-card:hover{ border-color:var(--rule); }
   .okp .action-card.done{ background:var(--inset); }
-  .okp .action-card .ack{ width:22px; height:22px; border-radius:6px; border:1.8px solid var(--rule); flex-shrink:0; margin-top:1px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:.15s; }
+  .okp .action-card .ack{ width:22px; height:22px; border-radius:6px; border:1.8px solid var(--rule); flex-shrink:0; margin-top:1px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:.15s; background:transparent; padding:0; font:inherit; }
   .okp .action-card .ack svg{ display:none; }
   .okp .action-card.done .ack{ background:var(--accent); border-color:var(--accent); }
   .okp .action-card.done .ack svg{ display:block; }
@@ -2455,8 +2575,10 @@
   .okp .foot-col h4{ font-size:13.5px; font-weight:700; margin:0 0 15px; color:var(--ink); }
   .okp .foot-col a{ display:block; font-size:13px; color:var(--sub); margin-bottom:11px; cursor:pointer; transition:color .15s; text-decoration:none; }
   .okp .foot-col a:hover{ color:var(--ink); }
-  .okp .foot-legal{ max-width:var(--maxw); margin:0 auto; padding:18px 26px 28px; border-top:1px solid var(--rule); display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--faint); }
-  .okp .foot-legal a{ color:var(--faint); text-decoration:none; transition:color .15s; } .okp .foot-legal a:hover{ color:var(--ink); }
+  /* ⚠️ Footer da --page üstünde: --faint burada 2,60 idi, yasal metin
+     bağlantıları (KVKK/Gizlilik/Şartlar) okunmuyordu. --sub-strong 5,31. */
+  .okp .foot-legal{ max-width:var(--maxw); margin:0 auto; padding:18px 26px 28px; border-top:1px solid var(--rule); display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--sub-strong); }
+  .okp .foot-legal a{ color:var(--sub-strong); text-decoration:none; transition:color .15s; } .okp .foot-legal a:hover{ color:var(--ink); }
   .okp .foot-legal-links{ display:flex; gap:22px; flex-wrap:wrap; }
   @media(max-width:1176px){ .okp .foot-grid{ grid-template-columns:repeat(3,1fr); } .okp .foot-brand{ grid-column:1 / -1; max-width:none; } }
   @media(max-width:672px){ .okp .foot-grid{ grid-template-columns:repeat(2,1fr); } }
@@ -2485,7 +2607,7 @@
   .okp .fbthanks p{ margin:0; color:var(--sub); font-size:13.5px; line-height:1.6; }
 
   /* Footer + tema */
-  .okp .pagefoot{ max-width:var(--maxw); margin:30px auto 0; padding:18px 26px 0; border-top:1px solid var(--hair); color:var(--faint); font-size:12px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .okp .pagefoot{ max-width:var(--maxw); margin:30px auto 0; padding:18px 26px 0; border-top:1px solid var(--hair); color:var(--sub-strong); font-size:12px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   .okp .themebtn{ position:fixed; right:18px; bottom:18px; z-index:80; width:42px; height:42px; border-radius:50%; border:1px solid var(--rule); background:var(--card); color:var(--ink); box-shadow:var(--shadow); cursor:pointer; }
 
   @media (max-width:1176px){
@@ -2509,7 +2631,16 @@
        ile ~72px kazanılıyor.
        ⚠️ `.who` ve `.search` zaten burada gizleniyor; onları geri açarsan
           taşma geri gelir, önce ÖLÇ. */
-    .okp .topbar-inner{ padding:0 14px; gap:10px; }
+    /* ⚠️⚠️ 08-14 ÖLÇÜMÜ: site seçici üst çubuğa taşınınca 390px'te taşma GERİ
+       GELDİ (scrollWidth 409 / clientWidth 390 → 19px). Bileşen genişlikleri
+       ölçüldü (device px): hamburger 26 · marka 82 · seçici 60 · sağ blok 189,
+       artı 3 boşluk ve iki yan dolgu. Seçici parmakla en çok kullanılacak
+       kontrol, o yüzden kaldırılmadı; yer marka logosunun boyundan ve
+       boşluklardan alındı (26px → 20px ≈ 19 device px kazanç).
+       ⚠️ `.okp` zoom:1.2 uyguluyor: buraya yazılan her px ekranda 1,2 katı.
+       ⚠️ Bu blokta bir şey büyütmeden önce ÖLÇ; iki kez taşma buradan çıktı. */
+    .okp .topbar-inner{ padding:0 12px; gap:9px; }
+    .okp .brand .logo-swap{ height:20px; }
     .okp .top-right{ gap:6px; }
     /* ⚠️⚠️ 08-11: TAŞMANIN İKİNCİ KAYNAĞI. `.greet-actions` üç öğeyi (dönem
        seçici + "Dışa Aktar" + "Yeni Tarama") TEK SATIRDA tutuyordu; ölçüldü
@@ -2551,6 +2682,44 @@
     .okp .kpi .num{ margin:7px 0 5px; }
     .okp .kpi .ic{ width:30px; height:30px; }
     .okp .kpi .spark{ height:24px; }
+  }
+
+  /* ═══════════ DOKUNMA HEDEFLERİ (08-14) ═══════════
+     ⚠️⚠️ ÖLÇÜLMÜŞ BOŞLUK: `.okp` kapsamında HİÇ `@media (pointer:coarse)` kuralı
+        ve hiç `min-height:44px` yoktu. Ölçülenler: footer sütun linki 148×23,
+        portföydeki "Sil" 37×27, dönem çipleri ~37, genel `.btn` ~37, "Kopyala"
+        ~24. WCAG 2.5.5 hedefi 44×44.
+     ⚠️ NEDEN `pointer:coarse`, `max-width` DEĞİL: kriter ekran genişliği değil
+        işaretleme aracı. Tablet yatayda 1024px ama parmakla kullanılıyor;
+        dar pencereli masaüstünde ise fare var ve 44px gereksiz yer yiyor.
+     ⚠️ Görsel dolgular BÜYÜTÜLMÜYOR, yalnız min-height veriliyor: metin
+        hizası (`align-items:center`) korunuyor, tasarım oranları bozulmuyor. */
+  @media (pointer:coarse){
+    .okp .btn{ min-height:var(--tap); }
+    .okp .seg button, .okp .billtoggle button{ min-height:var(--tap); }
+    .okp .subnav-item{ min-height:var(--tap); }
+    .okp .iconbtn, .okp .hamb, .okp .backbtn{ width:var(--tap); height:var(--tap); }
+    /* ⚠️ SİTE SEÇİCİ ATLANMIŞTI (08-14 tarayıcı turu, 390px'te ölçüldü): üst
+       çubukta 60×36 kalıyordu, yanındaki `.iconbtn` kardeşleri 44×44. Hem WCAG
+       2.5.5 hedefinin altında hem de hizası bozuk duruyordu. `.tenant` bir
+       düğme gibi davranıyor (role="button", Enter ile açılıyor). */
+    .okp .tenant{ min-height:var(--tap); }
+    .okp .copybtn{ min-height:var(--tap); display:inline-flex; align-items:center; padding:4px 12px; }
+    /* Footer bağlantıları: satır aralığı yerine gerçek yükseklik. */
+    .okp .foot-col a{ display:flex; align-items:center; min-height:var(--tap); margin-bottom:2px; }
+    .okp .foot-legal a{ display:inline-flex; align-items:center; min-height:var(--tap); }
+    .okp .pmenu a, .okp .trow, .okp .tadd, .okp .notif{ min-height:var(--tap); }
+    .okp .seeall{ display:inline-flex; align-items:center; min-height:var(--tap); }
+    /* ⚠️ Anahtar (switch) GÖRSEL olarak büyümüyor: 42×24 pil tasarımın parçası.
+       Hit alanı görünmez bir ::before ile yukarı/aşağı taşıyor; 24px'lik öğede
+       (24 - 36,67)/2 = −6,33px, yani iki yana 6,33px taşma. */
+    .okp .switch::before{ content:""; position:absolute; left:0; right:0;
+      top:calc((24px - var(--tap)) / 2); bottom:calc((24px - var(--tap)) / 2); }
+    /* Aksiyon kutucukları (20/22px): aynı desen, kutu büyümeden hedef büyüyor. */
+    .okp .act .chk::before, .okp .action-card .ack::before{ content:""; position:absolute;
+      left:calc((20px - var(--tap)) / 2); right:calc((20px - var(--tap)) / 2);
+      top:calc((20px - var(--tap)) / 2); bottom:calc((20px - var(--tap)) / 2); }
+    .okp .act .chk, .okp .action-card .ack{ position:relative; }
   }
 
 </style>

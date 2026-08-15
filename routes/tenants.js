@@ -46,7 +46,14 @@ const router = Router();
    ⚠️ Limitleyiciler ve plan/kullanım korumaları AYNEN duruyor — gevşetilen tek
       şey e-posta doğrulama koşulu. */
 router.post('/validate-url', authenticateOnboarding, writeLimiter, asyncHandler(validateTenantUrl));
-router.post('/discover-competitors', authenticateOnboarding, writeLimiter, requirePlanFeature('competitorsPerSite'), asyncHandler(discoverTenantCompetitors));
+/* ⚠️⚠️ KAPI `competitorsPerSite` DEĞİL `competitorDiscovery` (08-14 rakip turu).
+   FREE artık 1 rakip takip edebiliyor (`competitorsPerSite: 1`), ama bu uç
+   RAKİBİ BİZİM BULMAMIZ demek: istek başına Google Search grounding'li 1 Gemini
+   çağrısı, Gemini 429 verirse OpenAI'ın arama fiyatlı modeliyle 1 çağrı daha.
+   Uçta kota yok, yalnız 30/dk hız sınırı var. Sayıya bakan kapı bıraksaydık FREE
+   hesap bunu sınırsız çağırabilirdi (contentDrafts/boostRuns'ta üç turdur
+   kapatılan kaçağın aynısı). Elle rakip eklemek AÇIK, keşif ücretli. */
+router.post('/discover-competitors', authenticateOnboarding, writeLimiter, requirePlanFeature('competitorDiscovery'), asyncHandler(discoverTenantCompetitors));
 router.get('/onboarding/:trackerId', authenticateOnboarding, asyncHandler(getOnboardingStatus));
 
 // Pahalı işlemler abonelik kullanım limitleriyle korunur. Erişim workspace-scoped.
@@ -72,20 +79,40 @@ router.post(
   requireTenantAccess((req) => req.params.id),
   asyncHandler(rollbackBoostRunHandler)
 );
+/* "Öncesi ve sonrası" = Yapay Zeka Danışmanlığı'nın vaadi (landing matrisi).
+   ⚠️ 08-14 ÜRÜN KARARI: SEO Danışmanlığı'nda KAPALI. Uç iki şey yapıyor ve
+      ikisi de bu pakette satılmıyor: canlı dağıtımı doğrulamak (injector yok)
+      ve atıf ölçümüyle etki hesaplamak (AI ölçümü yok).
+   ⚠️ Kapı `aiVisibility` üzerinden: 403 gövdesi `kapatan:'PAKET'` + paket adını
+      taşıyor, yani panel "planınızı yükseltin" demiyor (müşteri zaten ödüyor).
+   ⚠️ Nöbetin otonom doğrulaması AYRI kapıda (`services/scheduler/otonomAdimlar.js`);
+      bu rota kapısı yalnız elle tetiklemeyi kesiyor. */
 router.post(
   '/:id/boost-runs/:runId/verify',
   writeLimiter,
   requireTenantAccess((req) => req.params.id),
+  requirePlanFeature('aiVisibility'),
   asyncHandler(verifyBoostRunHandler)
 );
 router.get('/:id', requireTenantAccess((req) => req.params.id), asyncHandler(getTenant));
 router.delete('/:id', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(deleteTenant));
 // Zengin schema için marka/otorite profili (author/hizmet/kuruluş). Kota-bağımsız, workspace-scoped.
 router.put('/:id/profile', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(updateTenantProfile));
+/* Manuel ATIF taraması = AI görünürlük ölçümü.
+   ⚠️⚠️ 08-14 ÜRÜN KARARI ("Seo paketinde SEO ölçümü olur ai ölçüm yerine"):
+      SEO Danışmanlığı'nda kapalı. Kapı SIRASI önemli: `requirePlanFeature`
+      `usageGuard`tan ÖNCE, çünkü aynı pakette `manualScans` kotası da 0 ve
+      kota kapısı 402 "kotanız dolu" derdi. Doğru cümle "bu paket AI ölçümü
+      içermiyor" (403, `kapatan:'PAKET'`), çünkü kullanıcının dolduracağı bir
+      kota yok, satın aldığı ürün farklı.
+   ⚠️ Kota 0 ikinci katman olarak DURUYOR: yarın bu satır silinirse ölçüm yine
+      açılmaz (bu depoda "tek kapı yeter sanmak" iki kez para kaybettirdi).
+   ⚠️ ADMIN muaf (`requirePlanFeature` içinde): destek taraması kapanmamalı. */
 router.post(
   '/:id/scan',
   writeLimiter,
   requireTenantAccess((req) => req.params.id),
+  requirePlanFeature('aiVisibility'),
   usageGuard(USAGE_OPERATIONS.MANUAL_SCAN, {
     tenantId: (req) => req.params.id,
     reason: (req) => `api:citation-scan:${req.params.id}`,
@@ -96,6 +123,21 @@ router.post(
   '/:id/compare',
   writeLimiter,
   requireTenantAccess((req) => req.params.id),
+  /* ⚠️ 08-14 ÜRÜN KARARI: rakip GÖRÜNÜRLÜK karşılaştırması da AI ölçümünün
+     parçası, SEO Danışmanlığı'nda kapalı. Gerekçe ölçüldü, tahmin değil:
+     `ComparisonMetric`in tek tüketicisi AI görünürlük zaman çizgisinin RAKİP
+     çizgisi (`controllers/insightsController.js` → `buildVisibilityTimeline`).
+     AI alanları boşaltılmış bir pakette bu iş yalnız kimsenin bakmadığı satır
+     üretirdi. SEO paketinin rakip kıyası ayrı uçta ve AÇIK:
+     `GET /api/v1/insights/:id/competitor-seo` (on-page + SERP + teknik crawl).
+     ⚠️ İkinci etki: `COMPARISON` kotası `manualScans` kovasını paylaşıyor ve o
+        kova bu pakette 0; kapı olmasaydı kullanıcı 402 "kotanız dolu" görürdü. */
+  requirePlanFeature('aiVisibility'),
+  /* Karşılaştırma SAYIYA bakıyor (FREE 1 → geçer). Ölçüm: bu iş LLM çağırmıyor,
+     `services/analytics/competitorEngine.js` sayfayı çekip deterministik GEO
+     skoru hesaplıyor (istek başına 1 + rakip sayısı kadar HTTP çekimi) ve
+     zaten `usageGuard(COMPARISON)` ile manuel tarama kovasından düşüyor
+     (FREE: ömür boyu 1). Yani FREE'ye açmak yeni bir maliyet kalemi açmıyor. */
   requirePlanFeature('competitorsPerSite'),
   usageGuard(USAGE_OPERATIONS.COMPARISON, {
     tenantId: (req) => req.params.id,

@@ -85,9 +85,18 @@ import { PAKETLER, YIL_CARPAN, AY_CARPAN, AY_INDIRIM_AY } from "@/lib/paketler";
 
 const TL = (n: number) => "₺" + n.toLocaleString("tr-TR");
 
-/* ⚠️ "TÜM RAKİPLER" HER KADEMEDE — kullanıcı kararı. Bugün kodda
-   `competitorsPerSite` 0/5/10 ile kapılı; backend taşınırken o kapı
-   kaldırılmalı, yoksa sayfa veremediğimiz bir şey vaat eder. */
+/* ——— RAKİP SAYILARI KODLA EŞİT (08-14) ———
+   ⚠️⚠️ BURADA "TÜM RAKİPLER HER KADEMEDE" YAZIYORDU ve o not kendi uyarısını
+      gerçekleştirdi: "backend taşınırken o kapı kaldırılmalı, yoksa sayfa
+      veremediğimiz bir şey vaat eder" deniyordu, kapı kaldırılmadı, sayfa
+      aylarca veremediğimiz bir şey vaat etti. Ölçülen gerçek (`config/plans.js`):
+      FREE 1 · seo-danismanlik 3 · yapay-zeka 25 · kurumsal 25 · AGENCY 25.
+   ⚠️ "Hepsi"nin sonlu karşılığı 25 (`RAKIP_HEPSI`) ve sayfada SAYI yazıyor:
+      "sınırsız" demek, kodda karşılığı olmayan ikinci bir vaat kurmak olurdu
+      (25'in gerekçesi katalogda: rakip başına haftalık ~40 sağlayıcı çağrısı).
+   ⚠️ Değiştirirken üç yer birlikte: aşağıdaki `MATRIS`, `lib/paketler.ts`
+      kart maddeleri ve `config/plans.js`. `test/landing-paket-matrisi.test.js`
+      üçünün ayrışmasını her koşuda yakalıyor. */
 
 
 /* ——— DETAYLI KARŞILAŞTIRMA ———
@@ -113,17 +122,36 @@ const SUTUNLAR = [
 ];
 type Hucre = boolean | string;
 const MATRIS: { ad: string; d: Hucre[] }[] = [
-  { ad: "6 AI motorunda ölçüm", d: [true, true, true, true, true] },
-  { ad: "Görünürlük skoru", d: [true, true, true, true, true] },
-  { ad: "Tüm rakipler", d: [true, true, true, true, true] },
-  {
-    ad: "Tarama sıklığı",
-    d: ["Tek seferlik", "Haftalık", "Haftalık", "Günlük", "Kapsama göre"],
-  },
+  /* ⚠️⚠️ AI ÖLÇÜMÜ ARTIK "VAR/YOK" DEĞİL, "KAÇ TANE VE OTOMATİK Mİ" (08-14,
+     ikinci tur; kullanıcının sözü: "SEO pakette ai ölçüm olmalı freedeki gibi").
+     Birinci turda bu satır SEO sütununda ✗ idi ve katalog da öyleydi
+     (`aiVisibility:false`); karar reddedildi, çünkü ₺0 Deneme ölçerken
+     ₺10.000'lik paketin hiç ölçmemesi merdiveni ters çeviriyordu.
+     Sayılar `config/plans.js`ten: FREE `manualScans:1` + `LIFETIME`,
+     `seo-danismanlik` övergüsü `manualScans:2`, PRO 30, AGENCY 300.
+     ⚠️ "AI görünürlük skoru" AYRI SATIRDI ve beş sütunda da ✓ olduğu için hiçbir
+        şey ayırt etmiyordu; bu satırın adına katıldı. */
+  { ad: "AI görünürlük ölçümü ve skoru (6 motor)", d: ["Ömür boyu 1", "Ayda 2", "Ayda 30", "Ayda 30", "Ayda 300"] },
+  /* ⚠️⚠️ ASIL KADEME FARKI BU SATIR: ölçüm her pakette var, OTOMATİĞİ yok.
+     `otomatikAiTaramasi` bayrağı (`seo-danismanlik` false); değeri de sıklık
+     (`taramaSikligi`: Kurumsal GÜNLÜK, diğerleri HAFTALIK). SEO paketinde
+     haftalık nöbet AI yerine teknik SEO taraması koşturuyor, o da alt satırda. */
+  { ad: "Otomatik AI taraması", d: [false, false, "Haftalık", "Günlük", "Haftalık"] },
+  /* ⚠️ YALNIZ SEO SÜTUNUNDA ✓, ve bu bir eksiklik değil: üst paketlerin haftalık
+     nöbeti AI taraması koşturuyor (ikisi aynı nöbette birlikte koşmuyor,
+     `services/scheduler/agentHeartbeat.js` → mod SEO ya da AI). */
+  { ad: "Otomatik SEO taraması (haftalık)", d: [false, true, false, false, false] },
+  /* ⚠️ SAYI, ✓ DEĞİL: bu satır "var/yok" değil KAÇ TANE sorusunun cevabı ve
+     kademeler arasındaki en somut fark. Gerekçe ve senkron kuralı yukarıda. */
+  { ad: "Takip edilen rakip (site başına)", d: ["1", "3", "25", "25", "25"] },
+  /* ⚠️ Rakip TAKİBİ ile rakip KEŞFİ ayrı satır: ücretsiz kademede 1 rakip
+     takip edilebiliyor ama adayları biz bulmuyoruz (arama destekli LLM
+     çağrısı = ücretli). Tek satırda birleştirilirse ücretsiz kullanıcı ya
+     hakkını ya da elle girmesi gerektiğini öğrenemiyor. */
+  { ad: "Rakipleri sizin yerinize bulma", d: [false, true, true, true, true] },
   { ad: "Genel SEO çalışması", d: [false, true, true, true, true] },
   { ad: "Yapısal sinyal deploy (schema · llms.txt)", d: [false, false, true, true, true] },
   { ad: "Öncesi ve sonrası", d: [false, false, true, true, true] },
-  { ad: "AI motorlarında alıntılanma", d: [false, false, true, true, true] },
   { ad: "Daha geniş içerik kapsamı", d: [false, false, false, true, true] },
   { ad: "Öncelikli destek", d: [false, false, false, true, true] },
   { ad: "Çok kiracılı panel", d: [false, false, false, false, true] },
@@ -242,7 +270,11 @@ export function Pricing() {
                değiştirme — aynı bileşen yedi bölümde lede basıyor, hepsi
                birden küçülür. */
             ledeClass="text-[0.9375rem]"
-            lede="Ücretsiz ölçün, sonra kapsamınıza göre paket seçin. Her pakette tüm rakiplerinizi görürsünüz."
+            /* ⚠️⚠️ "Her pakette tüm rakiplerinizi görürsünüz" İDİ VE YANLIŞTI:
+               kodda rakip sayısı pakete göre 1/3/25 (`config/plans.js`). Cümle
+               artık bir vaat değil, tabloya yönlendirme; sayıyı tek yerde
+               (matriste) tutmak sürüklenme yüzeyini de daraltıyor. */
+            lede="Ücretsiz ölçün, sonra kapsamınıza göre paket seçin. Takip edilen rakip sayısı ve tarama sıklığı pakete göre değişir."
           />
         </Reveal>
 
@@ -506,15 +538,27 @@ export function Pricing() {
                       <span>{f}</span>
                     </li>
                   ))}
-                  {p.yok && (
-                    <li className="flex items-start gap-2 text-[0.9rem] leading-relaxed text-t3">
+                  {/* ⚠️⚠️ `yok` ARTIK DİZİ, TEK DİZE DEĞİL (08-14). SEO kartının
+                      iki şeyi birden söylemesi gerekiyor (AI ölçümü yok +
+                      yapısal sinyal deploy yok) ve ikisini tek cümleye
+                      sıkıştırmak ("… ve …") kartın en kritik satırını
+                      okunmaz yapıyordu. Deneme kartı da aynı sebeple iki
+                      madde taşıyor.
+                      ⚠️ Ton `text-t3` ve nokta yarı saydam KALIYOR: bu satırlar
+                         uyarı değil kapsam bilgisi; kırmızıya çekmek kartı
+                         savunmacı gösterirdi. */}
+                  {(p.yok ?? []).map((y) => (
+                    <li
+                      key={y}
+                      className="flex items-start gap-2 text-[0.9rem] leading-relaxed text-t3"
+                    >
                       <span
                         className="mt-[0.55em] size-1 shrink-0 rounded-full bg-t3/50"
                         aria-hidden
                       />
-                      <span>{p.yok}</span>
+                      <span>{y}</span>
                     </li>
-                  )}
+                  ))}
                 </ul>
               </motion.div>
             </RevealItem>

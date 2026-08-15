@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import { Queue } from 'bullmq';
 import connection from './connection.js';
 import { createTracker, setTrackerStatus } from './jobTracker.js';
+import { ATLAMA_KODLARI, atlamaNotu } from './jobSkip.js';
 import { attachUsageReservation } from '../billing/usageService.js';
 
 export const QUEUE_NAMES = {
@@ -20,6 +21,15 @@ export const QUEUE_NAMES = {
   CITATION: 'citation-scanner-queue',
   ASSET_GEN: 'asset-generation-queue',
   COMPARISON: 'comparison-queue',
+  /* Teknik SEO taraması (kırık link + yönlendirme zinciri + kopya içerik).
+     ⚠️⚠️ NEDEN YENİ KUYRUK (08-14, AI ölçümü turu): "SEO Danışmanlığı" paketinde
+        haftalık nöbet artık ATIF taraması değil TEKNİK SEO taraması koşturuyor.
+        `crawlTenantSite` bugüne kadar YALNIZ HTTP ucundan, istek içinde senkron
+        çağrılıyordu; nöbetten doğrudan çağırmak tenant başına ≤12 sayfa GET +
+        ≤40 HEAD isteğini haftalık turun içine sıraya dizerdi (25 tenant'ta tur
+        süresi kilit TTL'sini zorlar). Kuyruk ayrıca tekrar denemeyi, devre
+        kesiciyi ve `JobQueueTracker` görünürlüğünü bedava veriyor. */
+  SEO_CRAWL: 'seo-crawl-queue',
   DLQ: 'dead-letter-queue',
 };
 
@@ -30,6 +40,40 @@ export const DEFAULT_JOB_OPTIONS = {
   removeOnComplete: { count: 1000 },
   removeOnFail: { count: 5000 },
 };
+
+/**
+ * `JobQueueTracker.context` için güvenli DİZE üretir.
+ *
+ * ⚠️⚠️ ÖLÇÜLMÜŞ BUG (08-14, yeni tur). Kolon `String?`; `enqueueAssetGeneration`
+ *    ise çağıranın verdiği `data.context`i OLDUĞU GİBİ geçiriyordu ve iki gerçek
+ *    çağıran oraya NESNE veriyor:
+ *      - `services/boost/contentMonitor.js` → {reason:'website-content-changed', …}
+ *      - `services/analytics/trendEngine.js` → {reason:'content-gap', boostPolicy:{…}}
+ *    Yerel Postgres + gerçek istemciyle ölçüldü (ölçüm betiği kalıcı değil):
+ *      PrismaClientValidationError · "Argument `context`: Invalid value provided.
+ *      Expected String or Null, provided Object."
+ *    `createTracker` bu hatayı YUTUYOR ve `null` dönüyor, yani izleme kaydı HİÇ
+ *    OLUŞMUYORDU: nöbetin açtığı Boost işleri panelin "Son işlemler" listesinde
+ *    hiç görünmedi ve iş plan/kota yüzünden atlandığında `ATLANDI::` damgası da
+ *    yazılamadı (damga trackerId'ye yazılıyor, o da null).
+ * ⚠️ NEDEN JSON.stringify DEĞİL: kolon indeksli ve eşitlikle sorgulanıyor
+ *    (`getOnboardingStatus` → `context:'ONBOARDING'`). Mevcut sözlük kısa
+ *    etiketlerden oluşuyor (ONBOARDING/FIRST_SCAN/MANUAL_SCAN…); oraya 400
+ *    karakterlik JSON yazmak hem indeksi hem paneli bozardı.
+ * ⚠️ SIRA: dize → nesnenin `reason` alanı → `data.source`. `reason` "iş neden
+ *    açıldı" sorusunun zaten var olan cevabı; ayrıntı (hedef sorgular, politika)
+ *    `BoostRun.context` (Json?) kolonunda duruyor, burada tekrarlanmıyor.
+ */
+export function izlemeBaglami(data = {}) {
+  const aday = data?.context;
+  if (typeof aday === 'string' && aday.trim()) return aday.trim().slice(0, 120);
+  if (aday && typeof aday === 'object' && !Array.isArray(aday)
+      && typeof aday.reason === 'string' && aday.reason.trim()) {
+    return aday.reason.trim().slice(0, 120);
+  }
+  if (typeof data?.source === 'string' && data.source.trim()) return data.source.trim().slice(0, 120);
+  return null;
+}
 
 function stableValue(value) {
   if (Array.isArray(value)) return value.map(stableValue);
@@ -69,6 +113,14 @@ export const assetQueue = new Queue(QUEUE_NAMES.ASSET_GEN, {
 export const comparisonQueue = new Queue(QUEUE_NAMES.COMPARISON, {
   connection,
   defaultJobOptions: DEFAULT_JOB_OPTIONS,
+});
+/* ⚠️ SEO taraması MÜŞTERİNİN KENDİ sitesine yük bindiriyor (ücretli API değil).
+   `attempts` bilerek 2: `crawlTenantSite` asla fırlatmıyor (hatayı
+   `{skipped:true,reason:'error'}` olarak döndürüyor), yani 5 denemenin karşılığı
+   yok; kalan iki deneme yalnız kuyruk/altyapı hatası için. */
+export const seoCrawlQueue = new Queue(QUEUE_NAMES.SEO_CRAWL, {
+  connection,
+  defaultJobOptions: { ...DEFAULT_JOB_OPTIONS, attempts: 2 },
 });
 // DLQ: tekrar denenmez (attempts:1); circuit breaker buraya park eder.
 export const dlqQueue = new Queue(QUEUE_NAMES.DLQ, {
@@ -122,7 +174,7 @@ export async function enqueueAssetGeneration(data, {
 
   const trackerId = await createTrackerFn('ASSET_GEN', data.tenantId || null, {
     workspaceId: data.workspaceId || null,
-    context: data.context || null,
+    context: izlemeBaglami(data),
   });
   const addedJob = await queue.add(
     'generate',
@@ -131,17 +183,81 @@ export async function enqueueAssetGeneration(data, {
   );
   const persistedJob = await queue.getJob(addedJob.id);
   if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
+    /* Tekilleştirme kararı da HATA DEĞİL, atlamadır: not damgalı yazılıyor ki
+       panel bunu kırmızı hata satırı olarak basmasın (eski hâli düz metindi ve
+       `hasError` alanını true'ya çeviriyordu). */
     await setTrackerStatusFn(trackerId, 'COMPLETED', {
-      errorLog: `Aynı Boost işi zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
+      errorLog: atlamaNotu(
+        `Aynı Boost işi zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
+        ATLAMA_KODLARI.TEKRAR,
+      ),
+    });
+  }
+  return persistedJob || addedJob;
+}
+
+/**
+ * Teknik SEO taraması işi (tekilleştirilmiş).
+ *
+ * ⚠️ TEKİLLEŞTİRME GÜN BAZINDA: aynı tenant için aynı gün ikinci bir iş açılmaz.
+ *    Nöbet haftada bir koşuyor ama cron iki worker'da tetiklenebiliyor (dağıtık
+ *    kilit bunu zaten kesiyor) ve operatör elle de tetikleyebilir; müşterinin
+ *    sitesine aynı gün iki kez ≤52 istek atmak gereksiz.
+ * ⚠️ KOTA/REZERVASYON YOK, BİLEREK: tarama ücretli API harcamıyor, müşterinin
+ *    KENDİ sitesine sınırlı HTTP atıyor. Aynı gerekçe HTTP ucunda da yazılı
+ *    (`routes/insights.js` → technical-crawl/run). Fren: bu tekilleştirme +
+ *    işlemcinin tazelik kontrolü.
+ *
+ * ⚠️⚠️ İKİ AYRI TEKİLLEŞTİRME KONTROLÜ VAR VE İKİSİ DE GEREKLİ (08-15 denetimi):
+ *    1. Baştaki `getDeduplicationJobId` + `getJob`: iş HÂLÂ duruyorsa izleyici
+ *       hiç açılmadan mevcut iş dönüyor (ucuz yol).
+ *    2. `add`den SONRAKİ karşılaştırma: dedupe ANAHTARI Redis'te duruyor ama iş
+ *       silinmişse (DLQ replay, elle `job.remove()`, removeOnComplete penceresi)
+ *       1. adım "iş yok" der, biz izleyiciyi açarız, `add` ise BullMQ tarafında
+ *       mevcut işi geri döndürür. O hâlde açtığımız `JobQueueTracker` satırını
+ *       hiçbir worker tüketmez: panelin "Son işlemler" listesinde SONSUZA DEK
+ *       PENDING duran sahte bir bekleyen iş kalır. Kardeşi
+ *       `enqueueAssetGeneration` bu kontrolü yapıyordu, burada eksikti.
+ *    ⚠️ ATLAMA, HATA DEĞİL: `ATLAMA_KODLARI.TEKRAR` damgasıyla yazılıyor ki panel
+ *       kırmızı hata satırı basmasın (aynı gerekçe Boost tarafında yazılı).
+ */
+export async function enqueueSeoCrawl(data, {
+  queue = seoCrawlQueue,
+  createTrackerFn = createTracker,
+  setTrackerStatusFn = setTrackerStatus,
+  now = () => new Date(),
+} = {}) {
+  if (!data?.tenantId) throw new Error('seo crawl: tenantId gerekli.');
+  const gun = now().toISOString().slice(0, 10);
+  const deduplicationId = `seo-crawl-${data.tenantId}-${gun}`;
+  const existingJobId = await queue.getDeduplicationJobId(deduplicationId);
+  if (existingJobId) {
+    const existingJob = await queue.getJob(existingJobId);
+    if (existingJob) return existingJob;
+  }
+  const trackerId = await createTrackerFn('SEO_CRAWL', data.tenantId, {
+    workspaceId: data.workspaceId || null,
+    context: izlemeBaglami(data) || 'SEO_CRAWL',
+  });
+  const addedJob = await queue.add('crawl', { ...data, trackerId }, { deduplication: { id: deduplicationId } });
+  const persistedJob = await queue.getJob(addedJob.id);
+  if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
+    await setTrackerStatusFn(trackerId, 'COMPLETED', {
+      errorLog: atlamaNotu(
+        `Aynı teknik SEO taraması zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
+        ATLAMA_KODLARI.TEKRAR,
+      ),
     });
   }
   return persistedJob || addedJob;
 }
 
 export async function enqueueComparison(data) {
+  // Aynı tuzak (bkz. `izlemeBaglami`): bugünkü tek çağıran `context` vermiyor ama
+  // yarın veren biri olursa izleme kaydı sessizce kaybolurdu.
   const trackerId = await createTracker('COMPARISON', data.tenantId || null, {
     workspaceId: data.workspaceId || null,
-    context: data.context || null,
+    context: izlemeBaglami(data),
   });
   const job = await comparisonQueue.add('compare', { ...data, trackerId });
   if (data.usageReservationId) {

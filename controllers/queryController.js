@@ -11,6 +11,7 @@
  * sorgu setiyle ölçülür, o yüzden marka/domain geçen sorgular elenir.
  */
 
+import { Prisma } from '@prisma/client';
 import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { sanitizeQueries, refreshTenantTrackedQueries } from '../services/citation/queryGenerator.js';
@@ -19,6 +20,20 @@ import logger from '../services/logger.js';
 
 const MAX_USER_QUERIES = 8; // tarama maliyeti sorgu sayısıyla artar (maliyet kontrolü)
 const MAX_VERSIONS = 10;    // saklanan snapshot sayısı
+
+/* ⚠️⚠️ `Tenant.queryWeights` bir `Json?` KOLONU: düz JS `null` yazmak Prisma'da
+   PrismaClientValidationError (HTTP 500) veriyor, `Prisma.DbNull` sentineli
+   gerekiyor. Bu dosyada ÜÇ yerde düz `null` vardı (ağırlıkları sıfırlayan üç yol:
+   elle düzenleme, yeniden üretme, versiyon geri yükleme), yani "Sorguları yeniden
+   üret" ucu gerçek istemciyle patlıyordu. Sahte Prisma (test/helpers/fakePrisma.js)
+   düz null'u kabul ettiği için testler yeşildi ve sınıf görünmüyordu; aynı sınıf
+   bu depoda üçüncü kez çıktı (`controllers/authController.js` notificationPrefs,
+   `services/boost/contentMonitor.js` blok kolonları) ve artık statik nöbetçisi var
+   (`test/prisma-json-null.test.js`).
+   ⚠️ ANLAM: `DbNull` = kolon gerçekten BOŞALIR (SQL NULL). Okuyucular
+      (`weightMap`, `hasCustomWeights`) `null` bekliyor; boş nesne `{}` yazmak
+      "ağırlık yok" ile "ağırlıklar boş" ayrımını bozardı. */
+const AGIRLIK_YOK = Prisma.DbNull;
 
 const SELECT = {
   id: true, name: true, url: true,
@@ -116,7 +131,7 @@ export async function saveQueries(req, res) {
     where: { id },
     data: {
       trackedQueries: clean,
-      queryWeights: Object.keys(weights).length ? weights : null,
+      queryWeights: Object.keys(weights).length ? weights : AGIRLIK_YOK,
       queryVersions: snapshot(tenant, 'manuel düzenleme'),
     },
     select: SELECT,
@@ -133,7 +148,7 @@ export async function regenerateQueries(req, res) {
   // Yeniden üretmeden önce mevcut seti snapshot'la + ağırlıkları sıfırla.
   await prisma.tenant.update({
     where: { id },
-    data: { queryVersions: snapshot(tenant, 'yeniden üretim öncesi'), queryWeights: null },
+    data: { queryVersions: snapshot(tenant, 'yeniden üretim öncesi'), queryWeights: AGIRLIK_YOK },
   });
   const queries = await refreshTenantTrackedQueries(id, { force: true });
   const updated = await loadTenant(id);
@@ -163,7 +178,7 @@ export async function restoreQueries(req, res) {
     where: { id },
     data: {
       trackedQueries: Array.isArray(target.queries) ? target.queries : [],
-      queryWeights: Object.keys(restoredWeights).length ? restoredWeights : null,
+      queryWeights: Object.keys(restoredWeights).length ? restoredWeights : AGIRLIK_YOK,
       queryVersions: snapshot(tenant, `v${version} geri yüklenmeden önce`),
     },
     select: SELECT,

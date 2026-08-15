@@ -58,12 +58,21 @@ export default function Gizlilik() {
             verisini Google ile paylaşıyor. Ayrım netleştirildi: HESAP verileri
             reklamda kullanılmıyor (bu doğru), ama SİTE ZİYARETİ ölçülüyor.
             ⚠️ İhlal sürüyor (rıza yok) — gerekçe KVKK sayfasının 8. maddesinde. */}
+        {/* KRİTİK: 08-15 DENETİMİ: BU PARAGRAF GERÇEĞE AYKIRIYDI. "Rıza vermezseniz
+            etiket hiç yüklenmez" cümlesi ödeme onay sayfası (`public/tesekkur.html`)
+            eklendikten sonra yanlış hâle geldi: o sayfa cerez.js'i bilerek
+            yüklemiyor ve Google etiketini koşulsuz çağırıyor. İstisna cümlesi
+            /cerezler sayfasındakiyle (2. madde) AYNI OLGUYU anlatıyor; birini
+            değiştirirsen üçünü birden değiştir (gizlilik + kvkk + cerezler).
+            Bağı `test/yasal-cerez-istisnasi.test.js` tutuyor. */}
         <p>
           Bunun dışında, sitemizde reklam performansımızı ölçmek amacıyla Google Ads dönüşüm ölçüm
           etiketi kullanılmaktadır ve bu etiket site ziyaretine ilişkin verileri Google ile
           paylaşır. <V>Bu yalnızca açık rızanızla olur:</V> rıza vermezseniz etiket hiç yüklenmez.
-          Kullanılan çerezlerin tam listesi ve tercih paneli{" "}
-          <Bag href="/cerezler">Çerez Aydınlatma Metnindedir</Bag>.
+          Tek istisna <V>ödeme onay sayfasıdır</V>: satın alma tamamlandığında Google Ads dönüşüm
+          etiketi orada rızadan bağımsız yüklenir. Reklam tercihiniz kapalıysa etiket çerezsiz
+          çalışır ve cihazınıza reklam çerezi yazılmaz. Kullanılan çerezlerin tam listesi ve tercih
+          paneli <Bag href="/cerezler">Çerez Aydınlatma Metnindedir</Bag>.
         </p>
       </Madde>
 

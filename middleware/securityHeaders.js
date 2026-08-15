@@ -1,12 +1,31 @@
 /**
- * Güvenlik başlıkları (helmet). Tüm yanıtlara uygulanır.
+ * Güvenlik başlıkları (helmet). TÜM EXPRESS yanıtlarına uygulanır.
+ *
+ * ⚠️⚠️ KAPSAM SINIRI (08-08 cutover'ından beri): ön kapı Next. Bu middleware
+ *    yalnız Express'in sunduğu yüzeyi kapsıyor (panel, `/login`, `/odeme`,
+ *    `/api/*`, `/r/*`); ana sayfa ve ~35 pazarlama/içerik sayfası Next'ten
+ *    çıkıyor ve buraya HİÇ uğramıyor. 08-14'e kadar o sayfalarda tek bir
+ *    güvenlik başlığı yoktu (ölçüldü); karşılığı `landing/next.config.ts`
+ *    içindeki `headers()`. İki taraftaki değerleri birlikte güncelle.
  *
  * Aktif (helmet varsayılanları):
  *   - X-Frame-Options: SAMEORIGIN  → clickjacking (panel iframe'e gömülemez)
  *   - X-Content-Type-Options: nosniff → MIME sniffing
- *   - Strict-Transport-Security (HSTS) → https zorlaması (Caddy TLS sonlandırır)
  *   - Referrer-Policy: no-referrer
  *   - X-Powered-By kaldırılır (bilgi sızıntısı), COOP/CORP same-origin, vb.
+ *
+ * ⚠️⚠️ HSTS BURADA KAPALI (`hsts: false`, 08-14). TLS'i Caddy sonlandırıyor ve
+ *    HSTS'i O yazıyor. İkisi birden yazınca canlıda ÇİFT başlık ölçüldü:
+ *      strict-transport-security: max-age=31536000                      (Caddy)
+ *      strict-transport-security: max-age=31536000; includeSubDomains   (helmet)
+ *    ve ikisi ÇELİŞİYORDU: `Caddyfile` `includeSubDomains`i BİLEREK koymuyor
+ *    (ileride HTTP konuşan bir alt alan açılırsa tarayıcı onu bir yıl reddeder,
+ *    geri alması aylar sürer; gerekçesi Caddyfile'da uzun uzun yazılı).
+ *    RFC 6797: tarayıcı İLK başlığı işler, gerisini yok sayar. Bugün ilk sırada
+ *    Caddy'ninki geliyor, yani felaket yok, ama hangisinin önce geldiği proxy
+ *    davranışına bağlı ve garanti değil. HSTS artık TEK kaynaktan (Caddy).
+ * ⚠️ Sonuç: Express'i Caddy'siz/TLS'siz bir yere koyarsan HSTS hiç yazılmaz.
+ *    Doğru yer yine ön uçtaki TLS sonlandırıcı; helmet'i geri açma, oradan ver.
  *
  * CSP — SIKILAŞTIRILMIŞ (useDefaults:false). Tailwind Play CDN STATİK derlemeye
  * taşındı (npm run build:css → /tailwind.css) ve TÜM inline <script>'ler harici
@@ -48,6 +67,8 @@ export function cspNonce(_req, res, next) {
 }
 
 export const securityHeaders = helmet({
+  // HSTS'i Caddy yazıyor; iki kaynak = çakışan çift başlık (gerekçe dosya başında).
+  hsts: false,
   contentSecurityPolicy: {
     useDefaults: false,
     directives: {

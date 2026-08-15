@@ -13,6 +13,23 @@
  * Zamanlanmış tarama istisnadır: sağlayıcı çağrısından önce TAZE rezervasyon
  * şarttır, bu yüzden replay enqueueScheduledCitationScan'den geçer (yetersiz
  * planda izin yoksa null → DLQ işi SİLİNMEZ, admin planı düzeltip tekrar dener).
+ *
+ * ─────────── "ATLANDI" SÖZLEŞMESİYLE İLİŞKİSİ (08-14, incelendi + ölçüldü) ───────────
+ * ⚠️ PLAN/KOTA YÜZÜNDEN ATLANAN İŞ DLQ'YA DÜŞMEZ. Kapı kapalıyken işlemci
+ *    FIRLATMIYOR (bilerek: `attempts:5`), iş BullMQ'da BAŞARIYLA biter; DLQ'ya
+ *    park yalnız `worker.js`in devre-kesici dallarından (fırlatma + circuit)
+ *    geçiyor. Yani "atlandı" ile "park edildi" ayrı kümeler, karışmıyor
+ *    (`test/unit/dlq.test.js` → atlama sonucu fırlatmıyor testi).
+ * ⚠️⚠️ ASSET_GEN REPLAY'İ REZERVASYON ALMAZ, ALMAMALI. Boost kotasının tek sahibi
+ *    ÜRETEN (`assetGenerationProcessor` → `boostUretimKapisi`). Aşağıdaki
+ *    `operation` eşlemesine `BOOST_RUN` eklemek tek koşu için ÇİFT rezervasyon
+ *    (biri asla tüketilmez, 6 saat kotayı tutar) demek olurdu; test bunu kilitliyor.
+ * ⚠️ AMA PLAN ÖN KONTROLÜ VAR: plan Boost üretimini kapsamıyorsa replay 409 ile
+ *    reddedilir ve park edilmiş iş KORUNUR. Yoksa admin "yeniden çalıştır"a
+ *    basıyor, iş kuyruğa giriyor, üreten onu sessizce atlıyor (fırlatmadığı için
+ *    izlemede COMPLETED+ATLANDI görünüyor) ve DLQ kaydı SİLİNMİŞ oluyordu:
+ *    park edilmiş iş, hiç üretilmeden kayboluyordu. Bu ön kontrol PARA KAPISI
+ *    DEĞİL (o üretende); "kaydı silmeye değer mi" kararı, ve o karar çağıranın.
  */
 
 import {
@@ -22,6 +39,7 @@ import {
   enqueueCitationScan,
   enqueueAssetGeneration,
   enqueueComparison,
+  enqueueSeoCrawl,
 } from './index.js';
 import { enqueueScheduledCitationScan } from '../scheduler/scheduledCitationScan.js';
 import {
@@ -29,6 +47,7 @@ import {
   releaseUsageReservation,
   USAGE_OPERATIONS,
 } from '../billing/usageService.js';
+import { boostPlanKapisi } from '../boost/boostQuota.js';
 import logger from '../logger.js';
 
 // Worker tüketmediği için park edilen işler 'waiting'te bekler; diğer durumlar
@@ -42,10 +61,15 @@ const DEFAULT_DEPS = {
     [QUEUE_NAMES.CITATION]: enqueueCitationScan,
     [QUEUE_NAMES.ASSET_GEN]: enqueueAssetGeneration,
     [QUEUE_NAMES.COMPARISON]: enqueueComparison,
+    /* ⚠️ Kuyruk eklenip BURASI unutulursa park edilmiş iş `DLQ_UNKNOWN_ORIGIN`
+       (422) ile replay edilemez ve DLQ'da sonsuza kadar kalır. SEO taramasının
+       rezervasyonu yok, o yüzden aşağıdaki `operation` merdivenine girmiyor. */
+    [QUEUE_NAMES.SEO_CRAWL]: enqueueSeoCrawl,
   },
   enqueueScheduledScan: enqueueScheduledCitationScan,
   reserveUsage,
   releaseUsageReservation,
+  planKapisiFn: boostPlanKapisi,
 };
 
 function dlqError(message, code, statusCode) {
@@ -104,6 +128,7 @@ export async function replayDLQJob(jobId, deps = {}) {
     enqueueScheduledScan,
     reserveUsage: reserveUsageFn,
     releaseUsageReservation: releaseUsageReservationFn,
+    planKapisiFn,
   } = { ...DEFAULT_DEPS, ...deps };
 
   const job = await queue.getJob(jobId);
@@ -125,6 +150,18 @@ export async function replayDLQJob(jobId, deps = {}) {
     const enqueuer = enqueuers[originQueue];
     if (!enqueuer) {
       throw dlqError(`Bilinmeyen origin kuyruğu, replay yapılamadı (${originQueue || '—'})`, 'DLQ_UNKNOWN_ORIGIN', 422);
+    }
+    /* Boost işi: plan ön kontrolü (rezervasyonsuz). Kapalıysa kuyruğa HİÇ
+       basmıyoruz, çünkü üreten onu sessizce atlar ve aşağıdaki `job.remove()`
+       park edilmiş işi yok ederdi (yukarıdaki nota bak). Kota DOLU hâli burada
+       ölçülmüyor: rezervasyonun sahibi üreten, iki yerde ölçmek çift rezervasyon
+       riski demek. Kotası dolu tenant'ta iş kuyruğa girer ve "ATLANDI::KOTA"
+       damgasıyla izlemede görünür. */
+    if (originQueue === QUEUE_NAMES.ASSET_GEN && typeof planKapisiFn === 'function') {
+      const kapi = await planKapisiFn(payload.tenantId, { source: payload.source || null });
+      if (!kapi.izinli) {
+        throw dlqError(`Replay atlandı: ${kapi.sebep || 'plan Boost üretimini kapsamıyor'}.`, 'DLQ_REPLAY_SKIPPED', 409);
+      }
     }
     const operation = originQueue === QUEUE_NAMES.ONBOARDING
       ? USAGE_OPERATIONS.ONBOARDING

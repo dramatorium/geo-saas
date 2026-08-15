@@ -61,6 +61,64 @@ docker compose exec api id && docker compose exec worker id && docker compose ex
 ```
 Tarayıcı: **https://api.DOMAIN.com/dashboard** → panel açılmalı.
 
+### 6b) HSTS: TAM OLARAK BİR SATIR (zorunlu, her deploy sonrası)
+```bash
+# canlı adres; başka domain'de kuruyorsan kendi adresinle çalıştır
+curl -sI https://www.okamihub.com/ | grep -i strict-transport
+```
+Beklenen çıktı **tek satır**:
+```
+strict-transport-security: max-age=31536000
+```
+| Gördüğün | Anlamı | Ne yapmalı |
+| --- | --- | --- |
+| hiç satır yok | HSTS tamamen kayıp | VPS'teki `Caddyfile`da `header Strict-Transport-Security "max-age=31536000"` satırını geri koy + `docker compose restart caddy` |
+| iki satır | ikinci bir kaynak da yazıyor | RFC 6797 gereği tarayıcı İLK başlığı işler, hangisinin kazandığı proxy sırasına kalır; ikinci kaynağı kapat |
+| `includeSubDomains` var | istenmeyen kapsam | gerekçe `Caddyfile`da: HTTP konuşan bir alt alan açılırsa tarayıcı onu bir yıl reddeder |
+
+⚠️⚠️ **NEDEN BU KONTROL ELLE YAPILMAK ZORUNDA:** `deploy.sh` `Caddyfile`ı **bilerek göndermiyor**
+(satır 77 ve 93, rollback'te 121: `--exclude='Caddyfile'`), çünkü o dosya makineye özel.
+Sonuç: **depodaki `Caddyfile` üretime hiç gitmiyor**, yani HSTS artık CI/deploy'un
+yönetmediği tek bir dosyaya bağlı. **Express telafi etmiyor**
+(`middleware/securityHeaders.js` içinde `hsts:false`; iki kaynak birden yazınca
+canlıda çift başlık ölçüldü, 08-14). Depodaki `Caddyfile`da `header
+Strict-Transport-Security` satırının üstünde duran uyarı bloğu VPS'te düzenleme
+yapan kişinin gözüne girmiyor; **aynı uyarıyı VPS'teki `/opt/geo-saas/Caddyfile`
+dosyasına da elle yaz** (bu dosya oraya yalnız ilk kurulumda kopyalanıyor).
+
+### 6c) Ödeme sonrası teşekkür sayfası: `/tesekkur` VE `/tesekkur.js` (08-14)
+Başarılı abonelik ödemesi artık panele değil **`/tesekkur`** sayfasına dönüyor
+(Google Ads dönüşüm etiketinin evi). İki dosyanın da Express'ten gelmesi gerekiyor.
+
+```bash
+curl -sI https://www.okamihub.com/tesekkur    | head -3   # 200 + text/html + cache-control: no-store
+curl -sI https://www.okamihub.com/tesekkur.js | head -3   # 200 + application/javascript
+```
+
+| Gördüğün | Anlamı | Ne yapmalı |
+| --- | --- | --- |
+| ikisi de 200 | doğru | bir şey yapma |
+| `/tesekkur.js` 404 | betik Next'in 404'üne düşüyor | sayfa açılır ama makbuz hiç alınamaz: **her ödeme** "bu sayfa ödeme sonrası açılır" ekranıyla biter ve dönüşüm gitmez |
+| ikisi de 404 | yol hiçbir listede yok | aşağıdaki iki listeden en az birine ekle |
+
+İki liste var, **ikisi de elle tutuluyor**:
+1. `landing/next.config.ts` → `EXPRESS_YOLLARI` (deploy ile GİDİYOR, asıl ağ budur).
+2. VPS'teki `/opt/geo-saas/Caddyfile` → `@express path …` (deploy ile **GİTMİYOR**,
+   `deploy.sh --exclude='Caddyfile'`). Depodaki `Caddyfile`a eklendi ama oraya
+   ancak ilk kurulumda kopyalanıyor; **VPS'te elle ekle:**
+   ```
+   @express path … /odeme /tesekkur … /odeme.js /tesekkur.js …
+   ```
+   sonra `docker compose restart caddy`.
+
+⚠️ **`BILLING_RESULT_URL` DEĞİŞTİRİLMEK ZORUNDA DEĞİL.** Üretimde
+`https://www.okamihub.com/dashboard` olarak duruyor ve öyle kalabilir: başarılı
+dalda kod artık o değişkenin **yalnız origin'ini** (host) kullanıyor, yolunu
+atıyor ve `/tesekkur`a gidiyor (`controllers/billingController.js` →
+`tesekkurAdresi`). Başarısız/beklemede dalları hâlâ tam adrese `?status=` ile
+gidiyor, yani değişkeni `/tesekkur` yapmak **yanlış olur**: o zaman kartı
+reddedilen kullanıcı da teşekkür sayfasına düşer. Dokunma.
+
 ## 7) Pilotları yeni adrese bağla
 - WP eklentisi ayarlarında **API Adresi** = `https://api.DOMAIN.com`
 - Her tenant için panelden **Edge Anahtarı** oluştur → eklentiye yapıştır.
@@ -88,6 +146,18 @@ Bu script:
 - `/api/health` sağlıksızsa eski koda otomatik rollback yapar.
 
 Manuel tar açacaksan **asla** `.env` ve `Caddyfile` ezme.
+
+**Deploy sonrası zorunlu kontrol listesi:**
+```bash
+curl -s  https://www.okamihub.com/api/health                    # {"status":"ok",...}
+curl -sI https://www.okamihub.com/ | grep -i strict-transport   # TAM OLARAK 1 satır
+curl -sI https://www.okamihub.com/tesekkur    | head -1         # 200 (ödeme dönüş sayfası)
+curl -sI https://www.okamihub.com/tesekkur.js | head -1         # 200 (yoksa dönüşüm hiç gitmez)
+```
+İkincisi boş dönerse HSTS kaybolmuştur ve **hiçbir test/CI adımı bunu yakalamaz**:
+`Caddyfile` deploy paketinin dışında (yukarıda 6b) ve `npm test` ağa çıkmıyor.
+Bir satırdan fazlaysa ikinci bir kaynak eklenmiştir (helmet ya da Next `headers()`),
+o kaynağı kapat; iki başlıktan hangisinin geçerli olduğu garanti değil.
 
 ## Yedek ve Sağlık Kontrolü
 VPS üzerinde:
@@ -121,6 +191,11 @@ Off-site başarısızsa yerel yedek yine geçerli sayılır; uyarı log'lanır v
 `HEALTHCHECK_FAIL_URL` varsa ping atılır.
 
 ## Notlar
+- **Yerelde gerçek DB'ye bağlanacaksan** şema değişikliğinden sonra
+  `npm run prisma:generate` ZORUNLU: Prisma Client üretiliyor, repoda durmuyor ve
+  bayat client yeni kolonda `Unknown field` ile patlar (`npm test` sahte Prisma ile
+  koştuğu için bunu yakalamaz). Ayrıntı ve ölçüm: `MIGRATIONS.md` → "Günlük akış".
+  Prod bu tuzağa kapalı: image açılışta `npx prisma generate` + `migrate deploy`.
 - **Veri** Docker volume'lerinde (`pgdata`, `redisdata`) — `down` veri silmez.
 - **Iyzico/SMTP** boşken kapalı (zarif degrade); gerçek değer gelince `.env`'e
   ekle + `docker compose up -d`.

@@ -1,0 +1,230 @@
+/**
+ * NÖBETÇİ: `Json?` kolonuna düz `null` YAZILMASIN.
+ *
+ * ⚠️⚠️ SINIF (bu depoda ÜÇÜNCÜ kez çıktı): Prisma'da opsiyonel bir `Json` alanına
+ *    düz JS `null` yazmak `PrismaClientValidationError` (HTTP 500) veriyor; doğru
+ *    yazım `Prisma.DbNull` (kolonu SQL NULL yapar) ya da `Prisma.JsonNull` (JSON
+ *    'null' değerini yazar). Görülen üç örnek:
+ *      1. `controllers/authController.js` → notificationPrefs (düzeltilmiş, yorumu duruyor)
+ *      2. `services/boost/contentMonitor.js` → "işlenmedi" kaydı (08-14; kolonlar
+ *         bu yüzden Json? DEĞİL, dört nullable skaler yapıldı)
+ *      3. `controllers/queryController.js` → queryWeights, ÜÇ ayrı yol
+ *         ("Sorguları yeniden üret" ucu gerçek istemciyle patlıyordu)
+ *
+ * ⚠️⚠️ NEDEN STATİK NÖBETÇİ: sahte Prisma (`test/helpers/fakePrisma.js`) düz `null`u
+ *    sorunsuz kabul ediyor, yani DAVRANIŞSAL bir test bu sınıfı ASLA yakalayamaz;
+ *    testler yeşilken canlı 500 verir. Ağa/DB'ye çıkmadan yakalamanın tek yolu
+ *    kaynağı taramak.
+ *
+ * ⚠️ TARAMA MODEL-FARKINDA: alan adına bakmak yetmiyor. `JobQueueTracker.context`
+ *    `String?` ama `BoostRun.context` `Json?`; yalnız ada bakan bir tarayıcı her
+ *    `createTracker` çağrısını yanlışlıkla işaretliyordu. Bu yüzden önce
+ *    `prisma|tx|db.<model>.<create|update|...>` çağrısı bulunuyor, sonra YALNIZ o
+ *    modelin `Json?` alanları aranıyor.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TARANAN_DIZINLER = ['controllers', 'services', 'middleware', 'routes', 'workers'];
+const YAZMA_METOTLARI = ['create', 'createMany', 'update', 'updateMany', 'upsert'];
+
+/**
+ * Gerekçeli muafiyet listesi. Boş bırakılıyor: bugün hiçbir yazım muaf değil.
+ * Buraya bir satır eklemek "bu yazım gerçekten güvenli" demektir, gerekçesini yaz.
+ * Biçim: `<dosya>:<alan>`.
+ */
+const MUAF = new Map();
+
+/** schema.prisma → { modelAdı: Set(Json? alanları) } */
+function jsonAlanlari() {
+  const schema = readFileSync(path.join(ROOT, 'prisma', 'schema.prisma'), 'utf8');
+  const modeller = new Map();
+  let aktif = null;
+  for (const rawLine of schema.split('\n')) {
+    const line = rawLine.replace(/\/\/.*$/, '');
+    const model = line.match(/^\s*model\s+(\w+)\s*\{/);
+    if (model) { aktif = model[1]; modeller.set(aktif, new Set()); continue; }
+    if (!aktif) continue;
+    if (/^\s*\}/.test(line)) { aktif = null; continue; }
+    const alan = line.match(/^\s*(\w+)\s+Json\?/);
+    if (alan) modeller.get(aktif).add(alan[1]);
+  }
+  return modeller;
+}
+
+/** Prisma istemci anahtarı (`tenant`) → model adı (`Tenant`). */
+function istemciAnahtari(model) {
+  return model.charAt(0).toLowerCase() + model.slice(1);
+}
+
+function* jsDosyalari(dir) {
+  let girisler;
+  try { girisler = readdirSync(dir); } catch { return; }
+  for (const ad of girisler) {
+    const p = path.join(dir, ad);
+    if (statSync(p).isDirectory()) yield* jsDosyalari(p);
+    else if (p.endsWith('.js')) yield p;
+  }
+}
+
+/** Yorumları BOŞLUKLA doldurur (satır/sütun numaraları korunsun; nöbetçi kendi
+    açıklamasına takılmasın, `panel-no-prototype-data` dersinin aynısı). */
+function yorumsuz(kaynak) {
+  return kaynak
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+    .replace(/(^|\s)\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
+}
+
+/** `start` konumundan itibaren dengeli parantez içeriğini döndürür. */
+function cagriArgumani(kod, start) {
+  let derinlik = 0;
+  for (let i = start; i < kod.length; i += 1) {
+    const c = kod[i];
+    if ('([{'.includes(c)) derinlik += 1;
+    else if (')]}'.includes(c)) {
+      derinlik -= 1;
+      if (derinlik === 0) return kod.slice(start, i + 1);
+    }
+  }
+  return kod.slice(start);
+}
+
+/** `alan:` sonrasındaki değer ifadesi (aynı seviyedeki virgüle/kapanışa kadar). */
+function degerIfadesi(kod, start) {
+  let derinlik = 0;
+  let i = start;
+  for (; i < kod.length; i += 1) {
+    const c = kod[i];
+    if ('([{'.includes(c)) derinlik += 1;
+    else if (')]}'.includes(c)) {
+      if (derinlik === 0) break;
+      derinlik -= 1;
+    } else if (c === ',' && derinlik === 0) break;
+  }
+  return kod.slice(start, i);
+}
+
+/** Değer ifadesi düz `null` yazıyor mu (karşılaştırmalar sayılmaz). */
+function nullYaziyorMu(ifade) {
+  const temiz = ifade.replace(/[=!]==?\s*null|null\s*[=!]==?/g, ' ');
+  return /(^|[^.\w$])null\b/.test(temiz);
+}
+
+function bulgular() {
+  const modeller = jsonAlanlari();
+  const anahtarToModel = new Map(
+    [...modeller.keys()].map((model) => [istemciAnahtari(model), model]),
+  );
+  const cikti = [];
+
+  for (const dizin of TARANAN_DIZINLER) {
+    for (const dosya of jsDosyalari(path.join(ROOT, dizin))) {
+      const kod = yorumsuz(readFileSync(dosya, 'utf8'));
+      const goreli = path.relative(ROOT, dosya);
+      const cagri = /\b(?:prisma|tx|db|client)\.(\w+)\.(\w+)\s*\(/g;
+      let m;
+      while ((m = cagri.exec(kod))) {
+        const model = anahtarToModel.get(m[1]);
+        if (!model || !YAZMA_METOTLARI.includes(m[2])) continue;
+        const alanlar = modeller.get(model);
+        if (!alanlar.size) continue;
+
+        const argBaslangic = kod.indexOf('(', m.index + m[0].length - 1);
+        const arg = cagriArgumani(kod, argBaslangic);
+        for (const alan of alanlar) {
+          const alanRe = new RegExp(`\\b${alan}\\s*:`, 'g');
+          let a;
+          while ((a = alanRe.exec(arg))) {
+            if (!nullYaziyorMu(degerIfadesi(arg, a.index + a[0].length))) continue;
+            if (MUAF.has(`${goreli}:${alan}`)) continue;
+            const satir = kod.slice(0, argBaslangic + a.index).split('\n').length;
+            cikti.push(`${goreli}:~${satir} → ${model}.${alan}`);
+          }
+        }
+      }
+    }
+  }
+  return cikti;
+}
+
+test('hiçbir Json? kolonuna düz null yazılmıyor (Prisma.DbNull kullanılmalı)', () => {
+  const liste = bulgular();
+  assert.deepEqual(
+    liste,
+    [],
+    'Json? kolonuna düz `null` yazan çağrı(lar) var; gerçek Prisma bunlara 500 verir:\n'
+    + liste.join('\n')
+    + '\nDüzeltme: `Prisma.DbNull` (kolonu boşaltır) ya da `Prisma.JsonNull` (JSON null yazar).',
+  );
+});
+
+/* Nöbetçinin KENDİSİ çalışıyor mu (mutasyon sınaması): sentetik bir kaynakta
+   yakalaması gereken ve yakalamaması gereken satırlar. Bu test olmadan
+   `bulgular()` sessizce hiçbir şey aramaz hâle gelebilir ve yukarıdaki test
+   sonsuza kadar yeşil kalırdı. */
+test('nöbetçi gerçekten arıyor: model-farkında, karşılaştırmayı ayırıyor', () => {
+  const modeller = jsonAlanlari();
+  assert.ok(modeller.get('Tenant')?.has('queryWeights'), 'şema okuması bozuk');
+  assert.ok(!modeller.get('JobQueueTracker')?.has('context'), 'JobQueueTracker.context String?, Json? değil');
+  assert.ok(modeller.get('BoostRun')?.has('context'), 'BoostRun.context Json?');
+
+  assert.equal(nullYaziyorMu(' null'), true);
+  assert.equal(nullYaziyorMu(' Object.keys(w).length ? w : null'), true, 'üçlü operatörün null dalı da yazımdır');
+  assert.equal(nullYaziyorMu(' data.context ?? null'), true);
+  assert.equal(nullYaziyorMu(' Prisma.DbNull'), false, 'doğru yazım işaretlenmemeli');
+  assert.equal(nullYaziyorMu(' row.x !== null ? row.x : {}'), false, 'karşılaştırma yazım değildir');
+});
+
+/* Sahte Prisma sentineli NULL sayıyor mu: doğru yazılmış kod testte de
+   `null` görsün, yoksa `Prisma.DbNull` kullanan kodu cezalandırırdık. */
+test('sahte Prisma `Prisma.DbNull`u NULL olarak saklıyor', async () => {
+  const { Prisma } = await import('@prisma/client');
+  const { default: prisma } = await import('../services/db/prisma.js');
+  prisma.__reset();
+  prisma.__seed('tenant', [{ id: 'tnt-json', name: 'T', url: 'https://j.example', queryWeights: { a: 2 } }]);
+
+  await prisma.tenant.update({ where: { id: 'tnt-json' }, data: { queryWeights: Prisma.DbNull } });
+  const guncel = await prisma.tenant.findUnique({ where: { id: 'tnt-json' } });
+  assert.equal(guncel.queryWeights, null, 'sentinel satıra nesne olarak yazılmamalı');
+
+  const yeni = await prisma.tenant.create({
+    data: { id: 'tnt-json-2', name: 'T2', url: 'https://j2.example', queryWeights: Prisma.JsonNull },
+  });
+  assert.equal(yeni.queryWeights, null, 'create yolu da sentineli çözmeli');
+});
+
+/* Düzeltilen üç yoldan LLM'siz olanı (PUT /queries) uçtan uca koşuyor: anlamın
+   korunduğunu (kolon gerçekten BOŞALIYOR, boş nesne yazılmıyor) gösteriyor.
+   ⚠️ `regenerateQueries` ve `restoreQueries` burada koşturulmuyor: ilki
+   `refreshTenantTrackedQueries` ile LLM'e çıkıyor, bu takımda ağ yok. Onları
+   koruyan tek şey yukarıdaki statik nöbetçi. */
+test('PUT /queries: özel ağırlık kalmayınca kolon BOŞALIYOR (boş nesne değil)', async () => {
+  const { default: prisma } = await import('../services/db/prisma.js');
+  const { saveQueries } = await import('../controllers/queryController.js');
+  const { mockReq, mockRes } = await import('./helpers/http.js');
+
+  prisma.__reset();
+  prisma.__seed('tenant', [{
+    id: 'tnt-w', name: 'Örnek', url: 'https://ornek.example',
+    trackedQueries: ['istanbul geo danışmanlık'],
+    queryWeights: { 'istanbul geo danışmanlık': 2 },
+    queryVersions: null,
+  }]);
+
+  await saveQueries(
+    mockReq({
+      params: { id: 'tnt-w' },
+      body: { queries: [{ text: 'istanbul geo danışmanlık', weight: 1 }] },
+    }),
+    mockRes(),
+  );
+
+  const tenant = await prisma.tenant.findUnique({ where: { id: 'tnt-w' } });
+  assert.equal(tenant.queryWeights, null, 'ağırlık kalmadıysa kolon NULL olmalı');
+  assert.deepEqual(tenant.trackedQueries, ['istanbul geo danışmanlık'], 'sorgu seti korunmalı');
+});

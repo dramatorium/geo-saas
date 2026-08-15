@@ -11,6 +11,20 @@
  *   pending_install→ varlık üretildi ama daha yeni (eşik altı) → nudge yok (sabırlı ol)
  *   not_deployed   → varlık hazır, eşik aşıldı, hâlâ canlı değil → NUDGE
  *   deploy_failed  → son dağıtım doğrulaması başarısız → NUDGE (sebep verifyNote)
+ *
+ * ⚠️⚠️ `needed` BOOLEAN'I "CANLI MI" DEMEK DEĞİL, "kullanıcıyı dürtelim mi" demek.
+ *    Beş durumdan ÜÇÜ `needed:false` üretiyor (live · no_assets · pending_install)
+ *    ve bunları tek bir boolean'a indirgeyen tüketici "hiç varlık yok"u "canlı"
+ *    diye okur. 08-14'te panelde tam olarak bu ölçüldü: hiçbir şey kurmamış
+ *    kullanıcıya "Injector: Kurulu · canlı" yazıyordu. Doğru okuma HER ZAMAN
+ *    `status` dizesi üzerinden.
+ * ⚠️ Boolean'ın ANLAMI DEĞİŞMEDİ (bilerek): `needed`i "canlı değil" diye yeniden
+ *    tanımlamak e-posta dürtme akışını (services/growth/pilotEmail.js) sessizce
+ *    bozardı, orada niyet gerçekten "dürtelim mi".
+ * ⚠️ API yüzeyleri `status`u DIŞARI VERİYOR (08-14'te doğrulandı, ikisi de):
+ *      GET /api/dashboard/portfolio → satır başına `deployStatus` (dashboardController)
+ *      GET /api/tenants/:id         → `tenant.deployNudge` nesnesinin tamamı
+ *    Yeni bir tüketici eklerken dizeyi taşı; boolean'ı yeniden türetme.
  */
 
 const NUDGE_AFTER_DAYS = 1;

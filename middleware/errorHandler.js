@@ -12,6 +12,7 @@
 
 import env from '../config/env.js';
 import { captureException } from '../services/observability/sentry.js';
+import { maskeliUrl } from '../services/observability/urlMask.js';
 
 /**
  * Application-aware error with an attached HTTP status code.
@@ -46,9 +47,15 @@ export function asyncHandler(fn) {
 
 /**
  * Terminal handler for requests that matched no route.
+ *
+ * ⚠️ ADRES MASKELİ (08-14 üçüncü tur): burada üretilen metin üç yere birden
+ *    gidiyordu, log satırına, istemciye dönen JSON'a ve (operasyonel olmayan
+ *    hatalarda) Sentry'ye. Ham `req.originalUrl` yazılınca `/dogrula?token=…`
+ *    isteyen bir 404'te token üçüne de düşüyordu. Yol duruyor, sorgu DEĞERLERİ
+ *    maskeleniyor; gerekçe services/observability/urlMask.js içinde.
  */
 export function notFoundHandler(req, res, next) {
-  next(new AppError(`Route not found: ${req.method} ${req.originalUrl}`, 404));
+  next(new AppError(`Route not found: ${req.method} ${maskeliUrl(req.originalUrl)}`, 404));
 }
 
 /**
@@ -105,6 +112,17 @@ export function clientMessage(err, statusCode, nodeEnv = env.NODE_ENV) {
 }
 
 /**
+ * Log ve Sentry'ye giden istek bağlamı. Ayrı fonksiyon, çünkü maskelemenin
+ * gerçekten uygulandığı testte doğrulanabilsin: `captureException` doğrudan
+ * import edilmiş bir bağ olduğu için çağrısını dışarıdan gözlemek zor.
+ * @param {object} req
+ * @param {number} statusCode
+ */
+export function hataBaglami(req, statusCode) {
+  return { method: req?.method, url: maskeliUrl(req?.originalUrl), statusCode };
+}
+
+/**
  * Global error-handling middleware. Must be registered LAST in the stack.
  * Express identifies it by its four-argument signature.
  */
@@ -117,14 +135,22 @@ export function errorHandler(err, req, res, next) {
   // Loglanan ve Sentry'ye giden mesaj HER ZAMAN gerçek olanıdır (aşağıda).
   const message = err.message || 'Internal Server Error';
 
+  /* ⚠️⚠️ ADRES MASKELİ (08-14 üçüncü tur denetim bulgusu): burası `originalUrl`i
+     HAM basıyordu, yani `?token=…` taşıyan her 4xx/5xx'te token log'a yazılıyordu.
+     `server.js`teki body-parser log'u sorguyu soymasına rağmen savunma buradan
+     deliniyordu; iki yer de aynı yardımcıdan geçiyor artık.
+     ⚠️ `console.error` bilerek duruyor (logger değil): `test/error-message-leak.test.js`
+        çıktıyı susturmak için tam olarak `console.error`u mock'luyor. Logger'a
+        geçirmek ayrı bir iş, bu turda kapsam dışı. */
+  const baglam = hataBaglami(req, statusCode);
   /* eslint-disable no-console */
-  console.error(`[ERROR] ${req.method} ${req.originalUrl} -> ${statusCode}: ${message}`);
+  console.error(`[ERROR] ${baglam.method} ${baglam.url} -> ${statusCode}: ${message}`);
   /* eslint-enable no-console */
 
   // Beklenmeyen (operasyonel olmayan) hataları + sunucu hatalarını Sentry'ye gönder.
   // Operasyonel 4xx (AppError) gürültüsünü dışarıda bırak.
   if (!err.isOperational || statusCode >= 500) {
-    captureException(err, { method: req.method, url: req.originalUrl, statusCode });
+    captureException(err, baglam);
   }
 
   const payload = {

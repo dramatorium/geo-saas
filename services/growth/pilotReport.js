@@ -30,6 +30,16 @@ function round(value) {
   return Math.round(value * 100) / 100;
 }
 
+/* ⚠️ `round` SAYI OLMAYANI 0 YAPIYOR ve bu rakip kıyasında yalana dönüyor
+   (08-15): rakip ATIF ölçümü koşmayan pakette çağıran null geçiyor, `round`
+   onu 0'a çevirince "rakip ortalaması %0, fark +42" çıkıyordu. Kıyas alanları
+   bundan böyle null'u KORUYOR; e-posta ve paylaşılan rapor `fmtScore` ile zaten
+   tire basıyor. Diğer alanlarda (skor, lift) 0 doğru varsayılan, orası değişmedi. */
+function nullableRound(value) {
+  if (typeof value !== 'number' || Number.isNaN(value)) return null;
+  return Math.round(value * 100) / 100;
+}
+
 /** Bir metrikten sorgu→görünürlük oranı haritası (mention veya citation). */
 function visibilityRateByQuery(metric) {
   const byQuery = new Map();
@@ -247,7 +257,8 @@ export function buildPilotReport({
     },
     successMetrics: {
       visibility: { baseline: baselineScore, current: currentScore, lift },
-      competitorGap: { current: round(clientGap), avgCompetitor: round(avgCompetitorScore) },
+      // ⚠️ null KORUNUYOR (gerekçe `nullableRound` başında): ölçülmemiş kıyas 0 değil.
+      competitorGap: { current: nullableRound(clientGap), avgCompetitor: nullableRound(avgCompetitorScore) },
       queryWins: { count: queryWins.length, queries: queryWins.slice(0, 8) },
       queryLosses: { count: queryLosses.length, queries: queryLosses.slice(0, 8) },
       scans: scanCount,

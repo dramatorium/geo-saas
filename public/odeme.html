@@ -23,6 +23,26 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- Arama motorlarına kapalı: token'lı, tek kullanımlık bir ödeme yüzeyi. -->
     <meta name="robots" content="noindex, nofollow" />
+    <!-- Açıklama dizin için değil (sayfa noindex); paylaşım/erişilebilirlik
+         araçları belgeyi adlandırabilsin diye duruyor. -->
+    <meta name="description" content="Okami abonelik ödemesi: fatura bilgileri ve iyzico güvenli kart formu." />
+    <!-- CEREZ RIZA KAPISI (08-14): bu sayfada etiket HIC yoktu, oysa Google Ads
+         icin en kritik yuzey burasi (odeme). Dosya panelin ve landing'in
+         kullandiginin AYNISI (/cerez.js).
+         data-bant="kapali": rizasi olmayan kullaniciya BANT GOSTERMIYOR.
+         Gerekce olculdu: iyzico kart formu bizim DOM'umuza ciziliyor ve bu
+         sayfa tek amacli; bandin ilk kez burada cikmasi odeme akisinin
+         ortasina giriyor. Kapali kipte varsayilan (denied) yururlukte kalir,
+         yani pazarlama etiketi yuklenmez; rizayi sormanin yeri diger sayfalar
+         ve footer'daki "Cerez tercihleri" baglantisi.
+         ⚠️ async/defer EKLEME: consent varsayilanlari gtag.js'ten ONCE
+            calismak zorunda ve data-bant okumasi document.currentScript'e
+            dayaniyor (gerekcesi cerez.js icinde).
+         ⚠️ CSP dogrulandi (middleware/securityHeaders.js): script-src zaten
+            googletagmanager + googleads.g.doubleclick.net +
+            www.googleadservices.com tasiyor, bu sayfa icin ek izin gerekmiyor.
+         UYARI: bu yoruma TERS TIRNAK koyma. -->
+    <script src="/cerez.js" data-bant="kapali"></script>
     <style>
       :root{
         --page:#1b1b1e; --card:#232327; --inset:#2b2b30;
@@ -176,7 +196,17 @@
     <header class="sf-bar">
       <div class="sf-bar-ic">
         <a href="/dashboard" aria-label="Okami"><img src="/img/logo-okami-light.svg" alt="Okami" width="70" height="26" /></a>
-        <a class="sf-geri" href="/dashboard">Vazgeç ve panele dön</a>
+        <!-- ⚠️⚠️ VAZGEÇME BAĞLANTISI: metin ve hedef odeme.js tarafından bağlama
+             göre yeniden yazılıyor (sihirbazdan gelindiyse sihirbazın fatura
+             adımı, panelden gelindiyse Faturalandırma). 08-14 kullanıcı
+             düzeltmesi: burada "Vazgeç ve panele dön" yazıyordu ve kullanıcıyı
+             panelin genel bakışına atıyordu; ödemeden vazgeçen kişi akış
+             bitmiş sanıyordu ("bu kısım panele dön olmamalı hesap kısmına
+             geri atmalı").
+             ⚠️ Buradaki değer JS çalışmazsa geçerli olan YEDEK: Faturalandırma
+                ekranı her iki bağlam için de doğru bir dönüş noktası (fatura
+                formu ve paket kartları orada). -->
+        <a class="sf-geri" id="sfVazgec" href="/billing">Vazgeç, fatura bilgilerine dön</a>
       </div>
     </header>
 

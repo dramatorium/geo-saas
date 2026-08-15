@@ -17,20 +17,30 @@ import cron from 'node-cron';
 import { QueueEvents } from 'bullmq';
 import prisma from '../db/prisma.js';
 import connection from '../queue/connection.js';
-import { QUEUE_NAMES, enqueueAssetGeneration, enqueueCitationScan } from '../queue/index.js';
+import {
+  QUEUE_NAMES,
+  enqueueAssetGeneration,
+  enqueueCitationScan,
+  enqueueSeoCrawl,
+} from '../queue/index.js';
 import { detectAndAct } from '../analytics/trendEngine.js';
 import { refreshTenantSemantics } from '../analytics/pythonBridge.js';
 import { monitorTenantContent } from '../boost/contentMonitor.js';
 import { refreshTenantFaqs } from '../boost/faqGenerator.js';
 import { refreshTenantSameAs } from '../boost/sameAs.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
-import { sendPilotWeeklyEmail } from '../growth/pilotEmail.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
+import { runDailyScanHeartbeat } from './dailyScanHeartbeat.js';
+import { NOBET_ADIMLARI, OLCUM_MODLARI, olcumModu } from './nobetKapisi.js';
 import { syncTenantGscIndex } from '../gsc/sync.js';
-import { runTenantBoostVerification } from '../boost/boostVerifier.js';
+/* ⚠️ HAM `runTenantBoostVerification` / `sendPilotWeeklyEmail` ÇAĞRILMIYOR,
+   BİLEREK: plan/paket kapısı bu sarmalayıcıların içinde ("öncesi ve sonrası"
+   Yapay Zeka paketinin vaadi, SEO paketinde kapalı). Statik nöbetçi bu dosyada
+   ham çağrıyı yakalar (`test/seo-paketi-olcum.test.js`). */
+import { otonomBoostDogrulama, otonomPilotEpostasi } from './otonomAdimlar.js';
 import { autoGenerateContentDrafts } from '../content/contentDrafts.js';
 import { autoPublishApprovedDrafts } from '../content/wordpressPublisher.js';
-import { trackTenantSerpRank } from '../seo/serpRank.js';
+import { otonomSerpRankTakibi } from '../seo/serpRank.js';
 import { runRetention } from '../maintenance/retention.js';
 import { cleanupJunkAccounts } from '../auth/junkCleanup.js';
 import { sweepStaleReservations } from '../billing/usageService.js';
@@ -39,12 +49,88 @@ import logger from '../logger.js';
 import env from '../../config/env.js';
 
 const WEEKLY_CRON = env.AGENT_CRON;
+/* Günlük tarama nöbeti (yalnız paketi GÜNLÜK olan workspace'ler). Haftalık nöbet
+   Pazar 03:00'te başlıyor ve ~4 dakika sürebiliyor; günlük 04:00'e alındı ki iki
+   nöbet çakışmasın. Aynı gün ikinci tarama zaten dedupe penceresine takılır. */
+const DAILY_CRON = env.AGENT_DAILY_CRON;
 const TZ = env.AGENT_TZ;
 const WAIT_TTL_MS = 15 * 60 * 1000; // taramaların bitmesini en fazla 15 dk bekle
 // Çoklu worker tekilleştirme kilidi. Heartbeat WAIT_TTL_MS kadar sürebildiği
 // için TTL bolca üstünde tutulur; kilit ayrıca iş boyunca otomatik yenilenir.
 const HEARTBEAT_LOCK_KEY = 'geo:lock:weekly-heartbeat';
 const HEARTBEAT_LOCK_TTL_MS = WAIT_TTL_MS + 5 * 60 * 1000;
+// Günlük nöbet yalnız kuyruğa alıp çıkıyor (beklemiyor) → kısa TTL yeter.
+const DAILY_LOCK_KEY = 'geo:lock:daily-scan-heartbeat';
+const DAILY_LOCK_TTL_MS = 5 * 60 * 1000;
+// Kurulan günlük cron görevi (startScheduler doldurur).
+let dailyScanTask = null;
+
+/**
+ * Nöbetin bu turda ATLADIĞI otomatik üretimleri toplar.
+ *
+ * ⚠️⚠️ NEDEN VAR: plan/kota kapıları doğru çalıştığında nöbet HİÇBİR ŞEY
+ *    söylemiyordu; FREE plana düşmüş (ya da workspace'e bağlanmış pilot) bir
+ *    tenant'ın otomatik üretimi SESSİZCE duruyordu. Bu depoda tekrarlayan hata
+ *    sınıfı bu. Kuyruğa giden işler için ayrım `JobQueueTracker`da
+ *    (`services/queue/jobSkip.js`), nöbetin İSTEK İÇİNDE koşan adımları için de
+ *    burada: tur sonunda tek bir WARN satırı + `runWeeklyHeartbeat`in dönüşü.
+ */
+function atlamaToplayici() {
+  const kayitlar = [];
+  return {
+    ekle(tenantId, adim, kod, sebep, { sessizDurus = false } = {}) {
+      kayitlar.push({ tenantId, adim, kod: kod || null, sebep: sebep || null, sessizDurus });
+    },
+    get kayitlar() { return kayitlar; },
+    ozet() {
+      const adimBasina = {};
+      for (const k of kayitlar) adimBasina[k.adim] = (adimBasina[k.adim] || 0) + 1;
+      return {
+        toplam: kayitlar.length,
+        adimBasina,
+        // Otomatik üretimi plan yüzünden tamamen duran tenant'lar (tekrarsız).
+        durduranTenantlar: [...new Set(kayitlar.filter((k) => k.sessizDurus).map((k) => k.tenantId))],
+      };
+    },
+  };
+}
+
+/**
+ * Sağlayıcı parası harcayan bir nöbet adımını çalıştırır ve ATLAMASINI toplar.
+ *
+ * ⚠️⚠️ KAPI ARTIK BURADA DEĞİL (08-14, bir sonraki tur). Önceki tur plan kapısını
+ *    bu sarmalayıcının içinde tutuyordu; deponun kuralı kapının ÜRETENİN İÇİNDE
+ *    olması, ki yeni bir çağıran atlayamasın. Kapı taşındı:
+ *      `generateWeeklyReport`      → kendi içinde (tek çağıranı nöbet)
+ *      `otonomSerpRankTakibi`      → otonom giriş noktası (`trackTenantSerpRank`
+ *                                    ADMIN ucu için kapısız kalıyor)
+ *    Bu fonksiyonun kalan işi: (1) üretenin döndürdüğü atlama raporunu nöbet
+ *    özetine yazmak, (2) adım patlarsa turu düşürmemek. İkisi de nöbetin kendi
+ *    sorumluluğu, üretenin değil.
+ *
+ * @param {{id:string, workspaceId?:string|null}} tenant
+ * @param {{adim:string, calistir:Function, atlamalar?:object}} opts
+ * @returns {Promise<{calisti:boolean, atlama:object|null}>}
+ */
+export async function nobetAdimiCalistir(tenant, { adim, calistir, atlamalar = null } = {}) {
+  let sonuc = null;
+  try {
+    sonuc = await calistir(tenant);
+  } catch (err) {
+    /* Üretenler zaten kendi içinde yutuyor; bu ikinci emniyet. Tur içinde 25
+       tenant dolaşılıyor, tek tenant'ın sağlayıcı hatası kalan 24'ü iptal edemez. */
+    logger.error('[agent] nöbet adımı hata', { tenantId: tenant.id, adim, error: err.message });
+    return { calisti: true, atlama: null };
+  }
+  if (sonuc?.atlandi) {
+    if (atlamalar) atlamalar.ekle(tenant.id, adim, sonuc.kod, sonuc.sebep, sonuc);
+    logger.info('[agent] ücretli nöbet adımı atlandı (plan)', {
+      tenantId: tenant.id, adim, sebep: sonuc.sebep,
+    });
+    return { calisti: false, atlama: sonuc };
+  }
+  return { calisti: true, atlama: null };
+}
 
 async function refreshChangedSiteSignals({ tenantId, content }) {
   const [sameAsLinks, faqs] = await Promise.all([
@@ -59,6 +145,99 @@ async function refreshChangedSiteSignals({ tenantId, content }) {
   };
 }
 
+/**
+ * HAFTALIK ÖLÇÜMÜ KUYRUĞA ALIR. Hangi ölçümün koştuğu PAKETE bağlı (08-14 ürün
+ * kararı: "Seo paketinde SEO ölçümü olur ai ölçüm yerine"):
+ *   AI  → atıf taraması (tenant + HER rakip), kullanım rezervasyonuyla
+ *   SEO → teknik SEO taraması (tenant'ın kendi sitesi), rezervasyonsuz
+ *   YOK → otonom döngü yok (FREE) ya da workspace okunamadı
+ *
+ * ⚠️⚠️ AYRI FONKSİYON ÇÜNKÜ TESTTE KOŞUYOR: `runWeeklyHeartbeat` açılışta
+ *    `QueueEvents.waitUntilReady()` ile GERÇEK Redis istiyor, yani ağsız testte
+ *    çağrılamıyor. Dallanmayı yalnız kaynak metnini okuyan bir nöbetçiyle
+ *    doğrulamak bu depoda zayıf bulundu (43. turun denetçi eleştirisi); bu yüzden
+ *    karar mantığı enjekte edilebilir bağımlılıklarla ölçülüyor.
+ * ⚠️ SEO işleri `jobs` dizisine GİRMİYOR: çağıranın beklemesi trend/rapor
+ *    adımlarının TAZE ATIF METRİĞİ görmesi içindir. Teknik taramanın çıktısını bu
+ *    turda kimse okumuyor; beklemek turu uzatır, kilit TTL'sini zorlar.
+ * ⚠️ Mod TENANT BAŞINA BİR KEZ çözülüyor (N+1 plan okuması olmasın).
+ *
+ * @param {Array<{id:string, workspaceId:string|null, competitorRecords?:Array}>} tenants
+ * @param {{atlamalar?:object, modFn?:Function, enqueueAiFn?:Function, enqueueSeoFn?:Function}} [deps]
+ * @returns {Promise<{jobs:Array, seoTaramaSayisi:number, modlar:Map}>}
+ */
+export async function haftalikOlcumuKuyrugaAl(tenants, {
+  atlamalar = null,
+  modFn = olcumModu,
+  enqueueAiFn = enqueueScheduledCitationScan,
+  enqueueSeoFn = enqueueSeoCrawl,
+} = {}) {
+  const jobs = [];
+  const modlar = new Map();
+  let seoTaramaSayisi = 0;
+
+  for (const tenant of tenants) {
+    let mod;
+    try {
+      mod = await modFn(tenant);
+    } catch (err) {
+      /* Plan okunamadı: ÖLÇÜM YAPMA (fail-closed). Sessizce AI'a düşmek,
+         satılmamış ölçümü sağlayıcı parasıyla koşturmak olurdu. */
+      logger.error('[agent] ölçüm modu çözülemedi, tenant atlandı', {
+        tenantId: tenant.id, error: err.message,
+      });
+      mod = { mod: OLCUM_MODLARI.YOK, sebep: 'plan okunamadı' };
+    }
+    modlar.set(tenant.id, mod);
+
+    if (mod.mod === OLCUM_MODLARI.YOK) {
+      atlamalar?.ekle(tenant.id, 'HAFTALIK_OLCUM', null, mod.sebep, { sessizDurus: true });
+      continue;
+    }
+
+    if (mod.mod === OLCUM_MODLARI.SEO) {
+      try {
+        await enqueueSeoFn({
+          tenantId: tenant.id,
+          workspaceId: tenant.workspaceId,
+          source: 'WEEKLY_HEARTBEAT',
+          context: 'SEO_CRAWL_WEEKLY',
+        });
+        seoTaramaSayisi += 1;
+      } catch (err) {
+        logger.error('[agent] teknik SEO taraması kuyruğa alınamadı', {
+          tenantId: tenant.id, error: err.message,
+        });
+      }
+      /* ⚠️ ATIF TARAMASI BU DALDA HİÇ AÇILMIYOR (para yakmasın): ölçülen tavan
+         tenant için 5 sorgu × 3 tekrar × motor (prod'da 8 → 120 çağrı), her
+         rakip için 5 × 1 × motor (40 çağrı). */
+      continue;
+    }
+
+    const targets = [null, ...(tenant.competitorRecords || []).map((competitor) => competitor.id)];
+    for (const competitorId of targets) {
+      try {
+        const job = await enqueueAiFn({
+          tenantId: tenant.id,
+          workspaceId: tenant.workspaceId,
+          competitorId,
+          enqueueScan: enqueueCitationScan,
+        });
+        if (job) jobs.push(job);
+      } catch (err) {
+        logger.error('[agent] tarama kuyruğa alınamadı', {
+          tenantId: tenant.id,
+          competitorId,
+          error: err.message,
+        });
+      }
+    }
+  }
+
+  return { jobs, seoTaramaSayisi, modlar };
+}
+
 export async function runWeeklyHeartbeat() {
   logger.info('[agent] haftalık heartbeat başladı');
 
@@ -66,38 +245,24 @@ export async function runWeeklyHeartbeat() {
     where: { isActive: true },
     include: { competitorRecords: true },
   });
+  const atlamalar = atlamaToplayici();
   if (!tenants.length) {
     logger.info('[agent] aktif tenant yok, heartbeat atlandı');
-    return;
+    /* ⚠️ Dönüş şekli her dalda AYNI olmalı: `undefined` dönen bir dal, özeti
+       okuyan çağıranı (test/ops) sessizce patlatır. */
+    return { tenants: 0, atlanan: atlamalar.ozet() };
   }
 
   const queueEvents = new QueueEvents(QUEUE_NAMES.CITATION, { connection });
   try {
     await queueEvents.waitUntilReady();
 
-    // 1) Taramaları kullanım rezervasyonuyla kuyruğa al (tenant + rakipler).
-    const jobs = [];
-    for (const tenant of tenants) {
-      const targets = [null, ...tenant.competitorRecords.map((competitor) => competitor.id)];
-      for (const competitorId of targets) {
-        try {
-          const job = await enqueueScheduledCitationScan({
-            tenantId: tenant.id,
-            workspaceId: tenant.workspaceId,
-            competitorId,
-            enqueueScan: enqueueCitationScan,
-          });
-          if (job) jobs.push(job);
-        } catch (err) {
-          logger.error('[agent] tarama kuyruğa alınamadı', {
-            tenantId: tenant.id,
-            competitorId,
-            error: err.message,
-          });
-        }
-      }
-    }
-    logger.info(`[agent] ${jobs.length} tarama kuyruğa alındı, tamamlanması bekleniyor`);
+    // 1) Haftalık ölçümü kuyruğa al (hangi ölçüm olduğu PAKETE bağlı).
+    const { jobs, seoTaramaSayisi } = await haftalikOlcumuKuyrugaAl(tenants, { atlamalar });
+    logger.info(
+      `[agent] ${jobs.length} atıf taraması + ${seoTaramaSayisi} teknik SEO taraması kuyruğa alındı`,
+      { beklenen: jobs.length },
+    );
 
     // 2) Taramaların bitmesini bekle (sınırlı süre; hata/timeout tolere edilir).
     await Promise.allSettled(jobs.map((j) => j.waitUntilFinished(queueEvents, WAIT_TTL_MS)));
@@ -110,35 +275,102 @@ export async function runWeeklyHeartbeat() {
       await syncTenantGscIndex(tenant.id);
       // Sitemap destekli içerik hash'i değiştiyse asset Boost kuyruğa alınır.
       // İlk tarama yalnız baz çizgi oluşturur; değişiklik yoksa LLM/Boost çağrısı yoktur.
+      // ⚠️⚠️ BOOST'UN PLAN + KOTA KAPISI BURADA DEĞİL (08-14 üçüncü tur): sert kapı
+      //    üreten fonksiyonun içinde (`assetGenerationProcessor` → `boostUretimKapisi`),
+      //    böylece yeni bir çağıran atlayamıyor. `monitorTenantContent` ve
+      //    `strategicReboost` yalnız REZERVASYONSUZ ön kontrol yapıyor (nasılsa
+      //    reddedilecek Boost için SSS/stratejist LLM parası yanmasın). Bu döngüye
+      //    ÜÇÜNCÜ bir kapı EKLEME: rezervasyonun tek sahibi üretendir.
       const contentChange = await monitorTenantContent(tenant.id, {
         refreshSignals: refreshChangedSiteSignals,
         enqueueBoost: enqueueAssetGeneration,
       });
+      if (contentChange?.status === 'plan-blocked') {
+        // Sitesi değişti ama planı Boost'u kapsamıyor: tenant satırına zaten
+        // yazılıyor (`siteContentBlock*`), nöbet özetinde de görünsün.
+        atlamalar.ekle(tenant.id, 'BOOST_URETIMI', null, contentChange.skipped, { sessizDurus: true });
+      }
       await refreshTenantSemantics(tenant.id);
       // Önce önceki Boost'un etkisini taze taramayla ölç. Böylece stop-loss ve
       // başarılı strateji genişletmesi aynı heartbeat'te trend kararına girer.
-      await runTenantBoostVerification(tenant.id);
+      /* ⚠️⚠️ "ÖNCESİ VE SONRASI" YAPAY ZEKA PAKETİNİN VAADİ (08-14 ürün kararı):
+         SEO Danışmanlığı'nda kapalı. Kapı `otonomBoostDogrulama`nın içinde, bu
+         satırda değil (yeni bir çağıran atlayamasın). SEO paketinde neyi
+         kapattığı ölçüldü: kurulumda üretilen tek Boost (ONBOARDING kotadan muaf)
+         GENERATED kalıyor ve doğrulama her hafta canlı siteyi çekip "Dağıtılamadı
+         · Injector canlıda görünmüyor" yazıyordu; müşterinin satın almadığı bir
+         eklenti için kırmızı arıza satırı. */
+      await nobetAdimiCalistir(tenant, {
+        adim: NOBET_ADIMLARI.BOOST_DOGRULAMA,
+        calistir: (t) => otonomBoostDogrulama(t.id),
+        atlamalar,
+      });
       // İçerik değişikliği zaten Boost kuyruğa aldıysa aynı heartbeat'te trend
       // motorundan ikinci bir asset işi açma; anomali/rapor hesapları devam eder.
       await detectAndAct(tenant.id, { suppressReboost: contentChange.changed });
       // "Autopilot" içerik hattı: onay kuyruğu boşsa taze taramadaki en zayıf
       // sorgular için yeni grounded taslaklar üret — yayın her zaman insan
       // onayından geçer (panel/WP'de tek tık onayla-yayınla). Asla fırlatmaz.
-      await autoGenerateContentDrafts(tenant.id);
+      // ⚠️⚠️ PLAN + KOTA KAPISI `autoGenerateContentDrafts`İN İÇİNDE (08-14 ikinci
+      //    tur): bu döngü `findMany({isActive:true})` ile TÜM tenant'ları dolaşıyor
+      //    ve buradaki çağrı eskiden ne plana bakıyor ne kota rezerve ediyordu, yani
+      //    HTTP ucunda kapatılan "FREE hesap sınırsız LLM üretimi tetikliyor" deliği
+      //    nöbet tarafından açık kalmıştı. Kapıyı servise koyduk (buraya değil) ki
+      //    yeni bir çağıran (başka bir cron, elle tetikleme) onu atlayamasın.
+      //    Buraya tenant döngüsü içinde ikinci bir kapı EKLEME: rezervasyonun tek
+      //    sahibi olmalı, yoksa çift rezervasyon/çift bırakma çıkar.
+      const taslakSonucu = await autoGenerateContentDrafts(tenant.id);
+      if (taslakSonucu?.skipped) {
+        /* Taslak kapısı üretenin içinde (yukarıdaki not) ama SONUCU buraya kadar
+           gelmiyordu: FREE'ye düşen hesabın autopilot'u sessizce duruyordu. */
+        atlamalar.ekle(tenant.id, 'ICERIK_TASLAGI', null, taslakSonucu.skipped, {
+          sessizDurus: /plan|kota/i.test(String(taslakSonucu.skipped)),
+        });
+      }
       // Autopilot yayın: panelde onaylanmış taslakları tenant'ın WP'sine DRAFT
       // olarak bas (WP bağlantısı varsa). İnsan son onayı WP draft'ında verir;
       // bağlantı yoksa sessizce atlanır. Asla fırlatmaz.
       await autoPublishApprovedDrafts(tenant.id);
-      // SERP rank takibi (#Faz 3) — VARSAYILAN KAPALI (SerpApi ücretli + AI
+      // SERP rank takibi (#Faz 3): VARSAYILAN KAPALI (SerpApi ücretli + AI
       // Overviews kotasını paylaşır). Yalnız SERP_RANK_WEEKLY='true' iken ölçer;
-      // trackTenantSerpRank zaten env-gated + asla fırlatmaz.
+      // `otonomSerpRankTakibi` bayrağa da plana da kendisi bakar, asla fırlatmaz.
+      /* ⚠️⚠️ ENV BAYRAĞI PLAN KAPISI DEĞİL (08-14 dördüncü tur ölçümü): bayrak
+         açıkken bu satır FREE tenant için de izlenen sorgu başına 1 ÜCRETLİ
+         SerpApi araması yapıyordu (ölçüldü: 2 sorgu = 2 GET, tavan 8; SerpApi
+         free katmanı ayda 100 ve AI Overviews ile aynı kotayı paylaşıyor).
+         ⚠️ PLAN KAPISI ARTIK `otonomSerpRankTakibi`NİN İÇİNDE; buradaki `if`
+            yalnız gereksiz DB okumasını önlüyor, kapı DEĞİL (fonksiyon bayrağa
+            kendisi de bakıyor). */
       if (env.SERP_RANK_WEEKLY === 'true') {
-        await trackTenantSerpRank(tenant.id);
+        await nobetAdimiCalistir(tenant, {
+          adim: NOBET_ADIMLARI.SERP_RANK,
+          calistir: (t) => otonomSerpRankTakibi(t.id),
+          atlamalar,
+        });
       }
-      await generateWeeklyReport(tenant.id);
-      // Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
-      // Asla fırlatmaz (mailer fallback + iç try/catch).
-      await sendPilotWeeklyEmail(tenant.id);
+      /* ⚠️⚠️ HAFTALIK RAPOR = 1 LLM ÇAĞRISI, KAPISIZDI (aynı ölçüm):
+         `reportGenerator.js` her aktif tenant için, HER HAFTA, FREE dahil
+         `generate()` çağırıyordu. Kapı ARTIK `generateWeeklyReport`in İÇİNDE
+         (yeni bir çağıran atlayamasın); reddedilince rapor ÜRETİLMİYOR (şablon
+         özet de yazılmıyor: FREE'de o hafta yeni ölçüm olmadığı için "bu hafta 0
+         tarama yapıldı" satırı ürün değil gürültü) ve fonksiyon atlama raporu
+         döndürüyor, nöbet özeti onu topluyor. */
+      await nobetAdimiCalistir(tenant, {
+        adim: NOBET_ADIMLARI.HAFTALIK_RAPOR,
+        calistir: (t) => generateWeeklyReport(t.id),
+        atlamalar,
+      });
+      /* Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
+         Asla fırlatmaz (mailer fallback + iç try/catch).
+         ⚠️ PLAN KAPISI `otonomPilotEpostasi`NİN İÇİNDE: `PILOT_EMAILS_ENABLED`
+            VARSAYILAN 'true', yani AI ölçümü satın almamış (SEO Danışmanlığı)
+            müşteriye her hafta "AI görünürlüğünüz / önce-sonra" e-postası
+            gidiyordu. Env bayrağı üretenin içinde, plan kararı sarmalayıcıda. */
+      await nobetAdimiCalistir(tenant, {
+        adim: NOBET_ADIMLARI.PILOT_EPOSTA,
+        calistir: (t) => otonomPilotEpostasi(t.id),
+        atlamalar,
+      });
     }
 
     // Retention: zamanla sınırsız büyüyen tabloları kırp (global iş, tenant
@@ -186,9 +418,37 @@ export async function runWeeklyHeartbeat() {
   } finally {
     await queueEvents.close().catch(() => {});
   }
+
+  /* ⚠️ ÖZET `finally`DEN SONRA VE HATA DALINDA DA BASILIYOR: yukarıdaki catch
+     nöbeti yutuyor (bilerek), yani atlamalar hata olsa da raporlanmalı. WARN
+     seviyesi bilinçli: plan kararı hata değil ama "otomatik üretimin sessizce
+     durduğu tenant" operatörün GÖRMESİ gereken bir şey (bu depoda tekrarlayan
+     hata sınıfı). Sessiz kalmak istenirse seviye düşürülür, satır SİLİNMEZ. */
+  const ozet = atlamalar.ozet();
+  if (ozet.durduranTenantlar.length) {
+    /* ⚠️ WARN YALNIZ "PLAN YÜZÜNDEN DURDU" SINIFI İÇİN. "Aktif taslaklar onay
+       bekliyor" gibi sağlıklı atlamalar da toplanıyor ama onlar WARN değil:
+       her hafta kırmızı satır basan bir log kimsenin okumadığı bir log olur. */
+    logger.warn('[agent] otomatik üretim plan yüzünden durdu (pilot hesabınız bu listedeyse varsayım kırık)', {
+      ...ozet,
+      ornekler: atlamalar.kayitlar.filter((k) => k.sessizDurus).slice(0, 10),
+    });
+  } else if (ozet.toplam) {
+    logger.info('[agent] atlanan otomatik üretim (beklenen hâller)', ozet);
+  }
+  return { tenants: tenants.length, atlanan: ozet };
 }
 
-/** Cron'u kaydeder (worker sürecinde çağrılır). */
+/**
+ * Günlük nöbeti çalıştırır (paketi GÜNLÜK olan workspace'ler).
+ * ⚠️ Kuyruk bağımlılığı burada bağlanıyor; `dailyScanHeartbeat` Redis'i import
+ *    etmiyor (testte ağsız koşabilsin diye).
+ */
+export async function runDailyScans() {
+  return runDailyScanHeartbeat({ enqueueScan: enqueueCitationScan });
+}
+
+/** Cron'ları kaydeder (worker sürecinde çağrılır). */
 export function startScheduler() {
   if (!cron.validate(WEEKLY_CRON)) {
     logger.error('[agent] geçersiz cron ifadesi, zamanlayıcı başlatılmadı', { WEEKLY_CRON });
@@ -209,7 +469,44 @@ export function startScheduler() {
     { timezone: TZ }
   );
   logger.info(`[agent] zamanlayıcı kuruldu (cron="${WEEKLY_CRON}" tz=${TZ})`);
+
+  /* Günlük nöbet: geçersiz ifade HAFTALIĞI DÜŞÜRMEZ (ayrı doğrulama + null dönüş).
+     Kurumsal paketin sattığı "günlük otomatik tarama" bu cron'la karşılanıyor. */
+  if (!cron.validate(DAILY_CRON)) {
+    logger.error('[agent] geçersiz günlük cron ifadesi, günlük tarama kurulmadı', { DAILY_CRON });
+  } else {
+    dailyScanTask = cron.schedule(
+      DAILY_CRON,
+      () => {
+        withLock(DAILY_LOCK_KEY, { ttlMs: DAILY_LOCK_TTL_MS }, runDailyScans)
+          .then(({ acquired }) => {
+            if (!acquired) {
+              logger.info('[agent] günlük tarama başka bir worker tarafından yürütülüyor; bu instans atladı');
+            }
+          })
+          .catch((err) => logger.error('[agent] günlük cron çalıştırma hata', { error: err.message }));
+      },
+      { timezone: TZ }
+    );
+    logger.info(`[agent] günlük tarama zamanlayıcısı kuruldu (cron="${DAILY_CRON}" tz=${TZ})`);
+  }
+
+  /* Dönüş HAFTALIK görev olarak kalıyor (mevcut sözleşme, worker.js dönüşü
+     kullanmıyor). Günlük görev modül kapsamında; durdurmak/denetlemek gerekirse
+     `getDailyScanTask()`. node-cron nesnesine alan İLİŞTİRMİYORUZ: ileride donmuş
+     bir nesne dönerse ESM strict modda atama fırlatır ve zamanlayıcı hiç kurulmaz. */
   return task;
 }
 
-export default { startScheduler, runWeeklyHeartbeat };
+/** Kurulmuş günlük cron görevi (yoksa null). Operasyon/test görünürlüğü için. */
+export function getDailyScanTask() {
+  return dailyScanTask;
+}
+
+export default {
+  startScheduler,
+  runWeeklyHeartbeat,
+  runDailyScans,
+  getDailyScanTask,
+  haftalikOlcumuKuyrugaAl,
+};

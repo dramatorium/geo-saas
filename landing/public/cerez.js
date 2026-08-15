@@ -47,6 +47,48 @@
   var ADS_KIMLIK = 'AW-18344712328';
   var METIN_YOLU = '/cerezler';
 
+  /* ——— DÖNÜŞÜM ETİKETLERİ (Google Ads) ———
+     ⚠️⚠️ TEK YER. Etiketi çağıran koda ("panel", "ödeme sayfası") serpiştirme:
+        `send_to` değerleri Ads panelinden geliyor ve değiştiğinde tek satır
+        değişmeli. Değer biçimi `AW-<hesap>/<etiket>`.
+     ⚠️ `abonelik` = Ads'teki "Abonelik Başlatıldı" dönüşüm eylemi. Kullanıcının
+        verdiği blok `value: 1.0` diyordu; o Google'ın ÖRNEK değeri, gerçek
+        tutarlar ₺10.000 / ₺20.000 (ve bugün ₺1'lik test paketi). Sabit 1.0 ile
+        Ads teklif optimizasyonu ROAS hesaplayamaz, üç paket aynı değerde
+        görünür. Bu yüzden çağıran gerçek tutarı geçiyor; 1.0 yalnız tutar
+        BİLİNMİYORSA yedek.
+     ⚠️ KAYIT DÖNÜŞÜMÜ HENÜZ YOK: Ads'te ayrı bir dönüşüm eylemi ve ayrı bir
+        etiket gerekiyor. Etiket gelince buraya `kayit: 'AW-.../...'` satırı
+        eklenip çağrı yerine `okamiCerez.donusum('kayit')` yazmak yeterli;
+        `donusum()` tanımadığı ada sessizce `false` dönüyor, yani yarım
+        bağlanmış bir dönüşüm hata üretmiyor.
+     ⚠️⚠️ `abonelik` DÖNÜŞÜMÜNÜ BUGÜN BU DOSYA GÖNDERMİYOR (2026-08-14). Olay,
+        Google'ın kurulum talimatına birebir uymak için gerçek bir onay
+        sayfasına taşındı: `public/tesekkur.html`, `<head>` içinde, Google
+        etiketinin hemen ardından. O sayfa rıza kapısını BİLEREK atlıyor
+        (gerekçe orada) ve bu yüzden bu dosyayı hiç yüklemiyor.
+        Sonuç: `donusumGonder`in bugün çağıranı yok. Silinmedi çünkü rıza
+        kapılı yol hâlâ doğru yol ve sıradaki dönüşüm (kayıt) buradan
+        gidecek; `send_to` tablosunun tek yeri de burası. */
+  var ADS_DONUSUMLERI = {
+    abonelik: 'AW-18344712328/uDNLCLuFi9wcEIixuKtE'
+  };
+  var ADS_PARA_BIRIMI = 'TRY';
+
+  /* ——— BANT KAPALI KİPİ ———
+     ⚠️⚠️ `/odeme` SAYFASI İÇİN (08-14). Orada iyzico kart formu BİZİM DOM'umuza
+        çiziliyor ve sayfa tek amaçlı: hiç rıza vermemiş bir kullanıcı doğrudan
+        oraya düşerse bant ödeme akışının ortasına giriyor. Bu kipte bant HİÇ
+        gösterilmiyor, yalnız KAYITLI karar uygulanıyor; rıza yoksa varsayılan
+        (denied) geçerli kalır ve pazarlama etiketi hiç yüklenmez, yani hukuken
+        de doğru taraf. Rızayı sormanın yeri diğer sayfalar ve footer'daki
+        "Çerez tercihleri" bağlantısı.
+     ⚠️ `document.currentScript` BURADA GEÇERLİ: dosya `<head>`de senkron
+        yükleniyor (async DEĞİL, gerekçesi dosya başındaki consent-sıra notu).
+        async yapılırsa bu satır null döner ve bant ödeme sayfasında geri gelir. */
+  var _betik = document.currentScript;
+  var BANT_KAPALI = !!(_betik && _betik.getAttribute('data-bant') === 'kapali');
+
   /* ——— 1) RIZA KAYDI ——— */
 
   function kararOku() {
@@ -327,12 +369,24 @@
        (b) zorunlu çerezlerin hizmet için kullanıldığı, (c) diğer çerezlerin amacı,
        (d) bunların açık rızaya tabi olduğu, (e) tercihin sonradan değiştirilebileceği
        ve aydınlatma metnine bağlantı. Daha fazla kısaltırsan bunlardan biri düşer. */
+    /* ⚠️⚠️ 2026-08-14: "YALNIZCA AÇIK RIZANIZLA" ARTIK TEK BAŞINA DOĞRU DEĞİL.
+       Ödeme onay sayfası (`/tesekkur`) Google Ads etiketini rıza kapısı olmadan
+       yüklüyor (kullanıcı kararı; gerekçe tesekkur.html başında). Metin bu
+       yüzden istisnayı AÇIKÇA söylüyor: söylemeseydik bandın kendisi yanlış
+       beyan olurdu ve 08-08'de tam olarak bu sınıftan bir yalan temizlenmişti.
+       ⚠️ İstisna cümlesini silmek istiyorsan önce `/tesekkur`daki koşulsuz
+          etiketi kaldır; ikisi birlikte durmak zorunda.
+       ⚠️⚠️ CÜMLE KISA TUTULDU, SÜSLEME DEĞİL BOY MESELESİ: bant `position:fixed`
+          ve mobilde ekranın üçte birini kaplıyor; 08-11'de hero'nun dönüşüm
+          butonunu ÖRTTÜĞÜ ölçülmüştü. Ölçüm (375x812): eski metin 269px, ilk
+          uzun taslak 308px (+39), bu hâli 288px (+19). Uzatacaksan önce
+          `alaniAyir` payını ve hero'yu 375x812'de ÖLÇ. */
     bant.innerHTML =
       '<h2>' + CEREZ_SIMGE + 'Bu sitede çerez kullanılıyor</h2>' +
       '<p>Çerezler yoluyla kişisel verileriniz işlenir. Zorunlu çerezler sitenin çalışması ' +
-      'için kullanılır; reklam ve pazarlama çerezleri ise yalnızca açık rızanızla ' +
-      'yerleştirilir ve verileri yurt dışına aktarılır. Tercihinizi sonradan ' +
-      'değiştirebilirsiniz. ' +
+      'için kullanılır; reklam ve pazarlama çerezleri açık rızanızla yerleştirilir ve ' +
+      'verileri yurt dışına aktarılır. Ödeme onay sayfasında ise ölçüm rızanızdan ' +
+      'bağımsız çalışır. Tercihinizi sonradan değiştirebilirsiniz. ' +
       '<a href="' + METIN_YOLU + '">Çerez Aydınlatma Metni</a></p>' +
       '<div class="okc-btns">' +
       '<button type="button" class="okc-btn" data-okc="kabul">Hepsini Kabul Et</button>' +
@@ -396,6 +450,14 @@
         '<p>Google Ads dönüşüm ölçümü ve yeniden pazarlama. Hangi reklamın kayıtla ' +
         'sonuçlandığını ölçmemizi sağlar. Sağlayıcı Google Ireland Limited ve Google LLC ' +
         'olup veriler yurt dışına aktarılır.</p>' +
+        /* ⚠️ İSTİSNA BURADA DA YAZIYOR (bandda kısa hâli var). Anahtarı kapalı
+           bırakan kullanıcı ödeme onay sayfasında da hiçbir şey olmadığını
+           sanmamalı. İkinci cümle uygulamanın birebir karşılığı: o sayfa
+           reddedilmiş tercihi Consent Mode ile `denied` yazıyor, yani olay
+           çerezsiz gidiyor ve cihaza reklam çerezi yazılmıyor. */
+        '<p>Ödeme onay sayfası bu tercihin dışındadır: satın alma tamamlandığında dönüşüm ' +
+        'etiketi orada rızadan bağımsız çalışır. Bu tercih kapalıysa etiket çerezsiz ' +
+        'çalışır, cihazınıza reklam çerezi yazılmaz.</p>' +
         '<p class="okc-sure">Birinci ve üçüncü taraf. _gcl_au 90 gün, test_cookie oturum süresince.</p></div>' +
 
         '<div class="okc-btns">' +
@@ -423,20 +485,64 @@
     else dlg.setAttribute('open', '');
   }
 
-  /* ——— 4) DIŞ ARAYÜZ ———
+  /* ——— 4) DÖNÜŞÜM OLAYI ———
+     ⚠️⚠️ RIZA KAPISI BURADA, ÇAĞIRANDA DEĞİL. Çağıran taraf (panel) kendi
+        bayrağını tutmaya kalkarsa iki kaynak ayrışır ve rıza geri çekilmiş bir
+        kullanıcıya olay gönderilir. Tek soru şu: kayıtlı kararda `reklam` true mu.
+     ⚠️ `window.gtag` rıza olmasa da tanımlı (dataLayer kuyruğu), yani "gtag var"
+        kontrolü rıza kontrolünün YERİNE GEÇMEZ. Rıza yoksa olay kuyruğa bile
+        girmemeli: etiket sonradan yüklenirse kuyruk boşalır ve olay geç de olsa
+        gider.
+     ⚠️ TEK KULLANIM ÇAĞIRANDA: hangi işlemin bir kez sayılacağını (ödeme kimliği,
+        abonelik başlangıcı) yalnız çağıran bilir. Burada damga tutmuyoruz.
+     ⚠️ BUGÜN ÇAĞIRANI YOK (gerekçe ADS_DONUSUMLERI notunda): abonelik dönüşümü
+        `/tesekkur` sayfasına taşındı. Buraya yeni bir çağıran eklerken damgayı
+        `localStorage['okami:ads-donusum']` listesiyle paylaş, yoksa aynı ödeme
+        iki yerden sayılır.
+     @param ad ADS_DONUSUMLERI anahtarı ('abonelik')
+     @param secenekler { deger:number, paraBirimi:string, islemKimligi:string }
+     @returns true = olay gönderildi */
+  function donusumGonder(ad, secenekler) {
+    var hedef = ADS_DONUSUMLERI[ad];
+    if (!hedef) return false;
+    var k = kararOku();
+    if (!k || !k.reklam) return false;
+    if (typeof window.gtag !== 'function') return false;
+    var s = secenekler || {};
+    var deger = (typeof s.deger === 'number' && isFinite(s.deger) && s.deger > 0) ? s.deger : 1.0;
+    var yuk = {
+      send_to: hedef,
+      value: deger,
+      currency: s.paraBirimi || ADS_PARA_BIRIMI
+    };
+    /* Google tarafında da yinelenen dönüşümü elemek için (aynı işlem kimliği
+       iki kez gelirse Ads ikincisini saymaz). Çağıranın damgası birinci savunma,
+       bu ikincisi. */
+    if (s.islemKimligi) yuk.transaction_id = String(s.islemKimligi);
+    window.gtag('event', 'conversion', yuk);
+    return true;
+  }
+
+  /* ——— 5) DIŞ ARAYÜZ ———
      ⚠️ Footer'daki "Çerez tercihleri" bağlantısı bunu çağırıyor. Rehber rızanın
         her zaman ve kolayca geri alınabilmesini istiyor; kalıcı bir erişim noktası
         olmadan rıza geçerli sayılmaz. Bağlantıyı kaldırma. */
   window.okamiCerez = {
     ac: paneliAc,
-    durum: kararOku
+    durum: kararOku,
+    /* Pazarlama rızası var mı (çağıranın okuması gereken TEK bayrak). */
+    rizaVar: function () { var k = kararOku(); return !!(k && k.reklam); },
+    donusum: donusumGonder
   };
 
-  /* ——— 5) BAŞLANGIÇ ——— */
+  /* ——— 6) BAŞLANGIÇ ——— */
   function basla() {
     var k = kararOku();
-    if (k) rizayiUygula(k.reklam);
-    else bandiGoster();
+    if (k) { rizayiUygula(k.reklam); return; }
+    /* ⚠️ Karar YOKSA ve bant kapalı kipteysek (bkz. BANT_KAPALI) hiçbir şey
+       yapmıyoruz: varsayılan `denied` yürürlükte kalır, etiket yüklenmez.
+       Sessizce "kabul" saymak KVKK Rehberi'ne aykırı olurdu (s.28-29). */
+    if (!BANT_KAPALI) bandiGoster();
   }
 
   if (document.readyState === 'loading') {

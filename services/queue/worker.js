@@ -14,12 +14,13 @@ import cron from 'node-cron';
 import { Worker, UnrecoverableError } from 'bullmq';
 import connection from './connection.js';
 import { QUEUE_NAMES, enqueueDLQ } from './index.js';
-import { setTrackerStatus } from './jobTracker.js';
+import { markTrackerFinished, setTrackerStatus } from './jobTracker.js';
 import * as circuit from './circuitBreaker.js';
 import { processOnboarding } from './processors/onboardingProcessor.js';
 import { processCitationScan } from './processors/citationScannerProcessor.js';
 import { processAssetGeneration } from './processors/assetGenerationProcessor.js';
 import { processComparison } from './processors/comparisonProcessor.js';
+import { processSeoCrawl } from './processors/seoCrawlProcessor.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
 import prisma from '../db/prisma.js';
@@ -104,8 +105,24 @@ function startWorker({ name, jobType, processor, concurrency }) {
 
   worker.on('completed', (job, result) => {
     const tenantId = result?.tenantId || job.data.tenantId || null;
-    setTrackerStatus(job.data.trackerId, 'COMPLETED', tenantId ? { tenantId } : {});
-    logger.info(`[${name}] iş ${job.id} tamamlandı`, { jobId: job.id, tenantId });
+    /* ⚠️ ATLANAN İŞ "TAMAMLANDI" DEĞİLDİR. Plan/kota kapısı kapalıyken işlemci
+       fırlatmıyor (bilerek: `attempts:5`), yani buraya BAŞARIYLA düşüyor ve eski
+       kod izleyiciye düz COMPLETED yazıyordu: izlemede hiç üretilmemiş bir hafta,
+       üretilmiş bir haftadan ayırt edilemiyordu. Artık izleyiciye `JobStatus.SKIPPED`
+       + `skipCode`/`skipReason` yazılıyor; ayrımın kendisi
+       `jobTracker.markTrackerFinished` içinde (bu dosya testte import edilemiyor:
+       modül yüklenince Redis'e bağlanıp worker açıyor). */
+    markTrackerFinished(job.data.trackerId, { tenantId, result })
+      .then((atlama) => {
+        if (atlama) {
+          logger.info(`[${name}] iş ${job.id} ATLANDI (üretim yok)`, {
+            jobId: job.id, tenantId, kod: atlama.kod, sebep: atlama.sebep,
+          });
+          return;
+        }
+        logger.info(`[${name}] iş ${job.id} tamamlandı`, { jobId: job.id, tenantId });
+      })
+      .catch((err) => logger.error(`[${name}] izleyici kapatılamadı`, { jobId: job.id, error: err.message }));
   });
 
   worker.on('failed', async (job, err) => {
@@ -142,6 +159,10 @@ const workers = [
   startWorker({ name: QUEUE_NAMES.CITATION, jobType: 'CITATION_SCAN', processor: processCitationScan, concurrency: 2 }),
   startWorker({ name: QUEUE_NAMES.ASSET_GEN, jobType: 'ASSET_GEN', processor: processAssetGeneration, concurrency: 5 }),
   startWorker({ name: QUEUE_NAMES.COMPARISON, jobType: 'COMPARISON', processor: processComparison, concurrency: 2 }),
+  /* SEO Danışmanlığı paketinin haftalık ölçümü. Eşzamanlılık 2: iş ücretli API
+     harcamıyor ama MÜŞTERİNİN sitesine ≤52 istek atıyor; 5'e çıkarmak aynı anda
+     beş müşteri sitesine yüklenmek demek, kazancı da yok (nöbet haftada bir). */
+  startWorker({ name: QUEUE_NAMES.SEO_CRAWL, jobType: 'SEO_CRAWL', processor: processSeoCrawl, concurrency: 2 }),
 ];
 
 logger.info('🚀 Okami BullMQ worker süreci (circuit-breaker + DLQ aktif).');

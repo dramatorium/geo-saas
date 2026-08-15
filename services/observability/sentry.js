@@ -9,6 +9,7 @@
 
 import env from '../../config/env.js';
 import logger from '../logger.js';
+import { sentryOlayiniTemizle, sentryIziniTemizle } from './urlMask.js';
 
 let sentry = null;
 let initPromise = null;
@@ -28,6 +29,18 @@ export function initSentry(context = 'app') {
         environment: env.NODE_ENV,
         tracesSampleRate: env.SENTRY_TRACES_SAMPLE_RATE,
         serverName: `geo-saas-${context}`,
+        /* ⚠️⚠️ SIR TEMİZLİĞİ (08-14 üçüncü tur): SDK, çağıran hiçbir şey vermese
+           bile olaya isteğin TAM adresini (sorgu dahil), çerezleri ve
+           `Authorization` başlığını kendi ekliyor; giden çağrıların iz kayıtlarına
+           da ham sorgu dizesini koyuyor (`?key=GEMINI_API_KEY`). Ölçüm ve dosya
+           satırları services/observability/urlMask.js içinde.
+           ⚠️ Entegrasyon ayarıyla (`requestDataIntegration({ include: … })`)
+              denendi, YETMİYOR: `query_string`i kapatsan bile sorgu
+              `request.url` içinde duruyor. O yüzden olayın kendisi temizleniyor.
+           ⚠️ İkisi de olayı ASLA düşürmez (null dönmez); temizlik patlarsa
+              bağlam silinir, hata yine gider. */
+        beforeSend: sentryOlayiniTemizle,
+        beforeBreadcrumb: sentryIziniTemizle,
       });
       Sentry.setTag('process', context);
       sentry = Sentry;
