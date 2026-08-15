@@ -32,12 +32,22 @@ const archivo = localFont({
 
 /* Hero'daki tek italik kelime ("görünür"). Dördüncü aile ama markanın imza
    öğesi ve LCP başlığın içinde — tek kullanımlık dekoratif font değil. */
+/* ⚠️⚠️ `preload: true` -> `false` (08-15). Bu aile YALNIZ hero'nun italik imza
+   kelimesi için taşınıyordu ve o kelime aynı gün düz fonta çevrildi (kullanıcı:
+   "lider kelimesini 'olun' kelimesi gibi yap, aynı font"). Yani `.font-accent`
+   sınıfının site genelinde KULLANANI KALMADI.
+   `preload: true` kaldığı sürece Next her sayfaya bir `<link rel=preload>`
+   koyuyordu ve dosya HİÇBİR ŞEY KULLANMADIĞI HÂLDE indiriliyordu; ölçüldü,
+   kaldırmadan önce canlı derlemede gerçekten iniyordu.
+   `false` ile: hiçbir öğe sınıfı taşımadığı sürece tarayıcı dosyayı hiç
+   istemiyor, yani maliyet sıfır; ama kayıt duruyor, imza kelimesi geri
+   istenirse `cls: "font-accent"` tek satırla geri konuyor. */
 const garamond = localFont({
   src: [{ path: "../../public/fonts/ebgaramond-it-latinext.woff2", style: "italic" }],
   weight: "400",
   variable: "--font-garamond",
   display: "swap",
-  preload: true,
+  preload: false,
 });
 
 const urbanist = localFont({

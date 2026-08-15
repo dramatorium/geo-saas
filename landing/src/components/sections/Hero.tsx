@@ -61,9 +61,13 @@ import { spring, snap } from "@/lib/motion";
       Anahtar kelimeleri H1'e taşımak istersen alt cümleden ÇIKAR, iki yerde
       birden tekrarlama.
 
-   ⚠️ "görünür" italik serif KALDI: markanın imza kelimesi ve eski başlıktan
-      taşınan tek süreklilik. Başka bir kelimeyi italik yapma, dördüncü font
-      ailesi yalnız bunun için taşınıyor. */
+   ⚠️⚠️ İTALİK SERİF ARTIK YOK (08-15). Vurgu kelimesi krem sürümden beri italik
+      serifti ("görünür" -> "dominant" -> "lider") ve markanın imza kelimesi diye
+      korunmuştu. Kullanıcı 08-15'te kaldırttı: "lider kelimesini 'olun' kelimesi
+      gibi yap, aynı font". Başlık artık tek font, tek stil.
+      Sonucu: `.font-accent` ve EB Garamond'un site genelinde başka kullananı
+      yok. Kural ve font kaydı silinmedi, geri dönüş tek satır (gerekçe
+      globals.css'teki kuralın başında). */
 /* ⚠️ İKİ SATIR, üç değil: "Yapay zekâda lider olun." 24 karakter, üçe
    bölününce son satır tek kelimeye ("olun.") düşüyor ve yığın dengesiz
    duruyor. İkiye bölünce 12 + 11 karakter, dengeli.
@@ -74,7 +78,11 @@ type Parca = { t?: string; cls?: string; ikon?: boolean };
 
 const LINES: Parca[][] = [
   [{ t: "Yapay zekâda" }, { ikon: true }],
-  [{ t: "lider", cls: "font-accent" }, { t: "olun." }],
+  /* ⚠️ İTALİK SERİF KALDIRILDI (08-15 kullanıcı isteği: "lider kelimesini
+     'olun' kelimesi gibi yap, aynı font"). Artık başlığın tamamı tek font ve
+     tek stil. Sonucu: `.font-accent` sınıfının SİTEDE BAŞKA KULLANANI YOK,
+     yani EB Garamond fiilen ölü (gerekçe globals.css'teki kuralın başında). */
+  [{ t: "lider" }, { t: "olun." }],
 ];
 
 /* ——— GEMINI İKONU (başlığın içinde) ———
