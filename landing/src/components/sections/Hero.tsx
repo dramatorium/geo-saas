@@ -18,17 +18,22 @@ import { spring, snap } from "@/lib/motion";
 /* Satır kırılmaları BİLEREK sabit. Kelime akışına bırakılırsa italik "görünür"
    birinci satırın kuyruğuna düşüyor ve vurgu kelimesi satır sonunda kayboluyor.
 
-   ⚠️⚠️ BAŞLIK İKİ KEZ DEĞİŞTİ, TARİHÇEYİ OKU:
+   ⚠️⚠️ BAŞLIK ÜÇ KEZ DEĞİŞTİ, TARİHÇEYİ OKU:
       1) "Her yerde / görünür ol, / ölçerek." (özgün hâli)
       2) "Okami ile / yapay zekâda / görünür ol." (08-07)
       3) "Yapay zekâ / aramalarını / domine edin." (kullanıcının cümlesi)
-      4) "Yapay zekâda / dominant olun." (YÜRÜRLÜKTEKİ, kullanıcının ikinci
-         önerisi) — çünkü RAKİP TARAMASI "görünür ol"u çürüttü.
+      4) "Yapay zekâda / dominant olun." (kullanıcının ikinci önerisi)
+         — çünkü RAKİP TARAMASI "görünür ol"u çürüttü.
+      5) "Yapay zekâda / lider olun." (YÜRÜRLÜKTEKİ, 08-15 kullanıcı kararı:
+         "dominant yerine lider olsun")
       ⚠️ 3 ile 4 ARASINDAKİ FARK önemsiz değil: 3'te nesne var ("aramaları"),
          yani ne domine edileceği söyleniyor ve fiil aktif. 4 daha kısa ve
          daha kurumsal ama nesnesiz, yani vaat bir tık soyut. Geri dönmek
          istersen LINES'ı 3 satıra çevirmen yeter, vuruş tablosu satır
          sayısını kendi okuyor.
+      ⚠️ 5'in 4'ten farkı yalnız TON: "dominant" bir yabancı sıfat ve iddiayı
+         saldırgan kuruyor, "lider" aynı vaadi Türkçe ve kurumsal söylüyor.
+         Uzunluk da düştü (8 -> 5 karakter), satır dengesi aşağıda güncellendi.
 
    ⚠️⚠️ TARAMA SONUCU, TAHMİN DEĞİL (31 global + 17 TR hero'su birebir alındı):
       · "görünür/görünürlük" TR'de 10/17, globalde 13/31 hero'da geçiyor.
@@ -59,14 +64,17 @@ import { spring, snap } from "@/lib/motion";
    ⚠️ "görünür" italik serif KALDI: markanın imza kelimesi ve eski başlıktan
       taşınan tek süreklilik. Başka bir kelimeyi italik yapma, dördüncü font
       ailesi yalnız bunun için taşınıyor. */
-/* ⚠️ İKİ SATIR, üç değil: "Yapay zekâda dominant olun." 26 karakter, üçe
+/* ⚠️ İKİ SATIR, üç değil: "Yapay zekâda lider olun." 24 karakter, üçe
    bölününce son satır tek kelimeye ("olun.") düşüyor ve yığın dengesiz
-   duruyor. İkiye bölünce 12 + 14 karakter, dengeli. */
+   duruyor. İkiye bölünce 12 + 11 karakter, dengeli.
+   ⚠️ Rakamlar 08-15'te güncellendi ("dominant" -> "lider"); ikinci satır 14'ten
+      11 karaktere indi, ilk satır artık bir tık uzun ama fark tek karakter,
+      yığın hâlâ dengeli duruyor. */
 type Parca = { t?: string; cls?: string; ikon?: boolean };
 
 const LINES: Parca[][] = [
   [{ t: "Yapay zekâda" }, { ikon: true }],
-  [{ t: "dominant", cls: "font-accent" }, { t: "olun." }],
+  [{ t: "lider", cls: "font-accent" }, { t: "olun." }],
 ];
 
 /* ——— GEMINI İKONU (başlığın içinde) ———
@@ -75,7 +83,7 @@ const LINES: Parca[][] = [
       SVG gradyanı aynı id'yi taşırsa tarayıcı ikincisini yok sayar ve iki
       ikon da BİRİNCİ tanımı kullanır. Buradaki id ayrı: `okami-gem-hero`.
    ⚠️ `aria-hidden`: ikon başlığın İÇİNDE. Gizlenmezse ekran okuyucu H1'i
-      "Yapay zekâda Gemini dominant olun." diye okur, yani başlığın metni
+      "Yapay zekâda Gemini lider olun." diye okur, yani başlığın metni
       değişir. Görsel bir vurgu, okunacak bir kelime değil.
    ⚠️⚠️ `tabIndex` VERME — 08-10'da kaldırıldı. Burada `tabIndex={0}` vardı
       ("parıltı klavyeyle de tetiklensin" diye) ama `aria-hidden` ile birlikte
@@ -85,7 +93,7 @@ const LINES: Parca[][] = [
       takılıyor. Dekoratif bir süs için sekme durağı yanlış araç; parıltıyı
       klavyeye açmak isteniyorsa öğenin görünür bir adı olmalı ve `aria-hidden`
       kalkmalı — ama o zaman da ekran okuyucu başlığı "Yapay zekâda Gemini
-      dominant olun" diye okur (yukarıdaki nota bak). İkisi bir arada olmaz.
+      lider olun" diye okur (yukarıdaki nota bak). İkisi bir arada olmaz.
    ⚠️ Ölçü `em` cinsinden: başlık `clamp` ile büyüyüp küçülüyor, ikon da
       onunla birlikte ölçekleniyor. Sabit px verirsen mobilde devleşir. */
 function GeminiIkon() {
@@ -305,6 +313,9 @@ export function Hero() {
                       ekranda boşluk görünüyordu ama METİNDE YOKTU. Canlıda
                       ölçüldü, H1'in metni şuydu:
                         textContent → "Yapay zekâdadominantolun."
+                      (ölçüm 08-10 tarihli, o gün başlıkta "dominant" vardı;
+                       08-15'te "lider" oldu ama tuzak kelimeden bağımsız,
+                       boşluk span'i yine boşaltılırsa aynı şey olur)
                       Yani Google, ekran okuyucular ve LLM tarayıcıları başlığı
                       "dominantolun." diye okuyordu. Yapay zekâ görünürlüğü satan
                       bir sitede sayfanın en güçlü sinyali bu — kozmetik değil.
