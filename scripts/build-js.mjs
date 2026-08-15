@@ -1,0 +1,154 @@
+/**
+ * Tarayıcıya servis edilen betiklerden YORUMLARI siler.
+ *
+ * NEDEN VAR
+ * Panelin ve çerez bandının derleme adımı yoktu: `public/app.js` ve
+ * `public/cerez.js` diske yazıldığı hâliyle, yorumları dâhil servis ediliyordu.
+ * Ölçüm (08-15, canlı): `/app.js` kimlik doğrulaması istemeden 200 dönüyor,
+ * 911.934 bayt, 13.598 satır, bunun 1.066 satırı yorum. O yorumlar kodun ne
+ * yaptığını değil NEDEN öyle yaptığını anlatıyor: hangi hatanın ölçüldüğünü,
+ * hangi kararın neye rağmen alındığını, nerede bilerek taviz verildiğini.
+ * Kullanıcı bunu iki kez bildirdi ("çerezde gözükmesin çünkü internette
+ * inceleyince gözüküyor").
+ *
+ * ⚠️⚠️ SADECE YORUM VE BOŞLUK SİLİNİYOR, DEĞİŞKEN ADLARI KISALTILMIYOR.
+ *    Bu bilinçli bir tercih, tembellik değil. `cerez.js` ve `theme-init.js`
+ *    KLASİK betik (modül değil) ve global isim tanımlıyorlar
+ *    (`window.okamiCerez` gibi); ad kısaltma bu sınıfta sessiz kırılma üretir
+ *    ve belirtisi "sayfa açılıyor ama bir şey çalışmıyor" olur. Kullanıcının
+ *    kapatmak istediği şey yorumlardı; onlar tamamen gidiyor, geri kalan risk
+ *    alınmıyor. Ad kısaltma istenirse `minifyIdentifiers` açılır, ama önce her
+ *    dosyanın global sözleşmesi çıkarılmalı.
+ *
+ * ⚠️ DEPODAKİ DOSYAYA DOKUNULMUYOR. Bu betik yalnız Docker imajı derlenirken
+ *    çalışıyor (`Dockerfile`), yani çalışma ağacındaki ve CI checkout'undaki
+ *    kopyalar okunaklı kalıyor. Bu ŞART: depodaki `public/app.js`i düz metin
+ *    olarak okuyan onlarca nöbetçi test var, ayrıca ajanlar da o dosyayı
+ *    okuyor. Bunu bir `prebuild`e ya da CI'nın verify adımına bağlama.
+ *
+ * ⚠️ `?v=` DAMGASINA DOKUNMAK GEREKMİYOR. `server.js` -> `assetVer()` dosyanın
+ *    SHA1'ini SUNUCU AÇILIŞINDA hesaplıyor, yani sıkıştırılmış dosyayı görüyor
+ *    ve damga kendiliğinden doğru çıkıyor. Sıkıştırmayı açılıştan sonraya
+ *    taşırsan bu kırılır ve tarayıcılar eski dosyada takılı kalır.
+ *
+ * ⚠️ MODÜL/BETİK AYRIMI KORUNUYOR: `transform` kullanılıyor, `build` değil.
+ *    `build` sarmalayıcı ekleyebilir; `app.js` `type="module"`, `cerez.js` ise
+ *    klasik betik ve `<head>`de async DEĞİL (sırası kritik, gtag'den önce
+ *    çalışmak zorunda).
+ */
+import { transform } from 'esbuild';
+import { readFile, writeFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/* ─── ŞABLON DİZGİSİ İÇİNDEKİ HTML YORUMLARI ───
+   esbuild bunlara DOKUNAMAZ ve dokunmaması da doğru: `<!-- ... -->` bir JS
+   yorumu değil, şablon dizgisinin İÇERİĞİ, yani veri. Ölçüm (08-15):
+   `public/app.js` içinde 121 tane var ve hepsi DOM'a basılıyor, yani hem
+   servis edilen dosyada hem "öğeyi incele"de görünüyorlar.
+
+   ⚠️⚠️ TOPTAN SİLMEK ÜRÜNÜ KIRAR. İkisi ürün çıktısı: `<!-- Okami -->` ve
+      `<!-- /Okami -->` müşterinin sitesine giren snippet'in sınır işaretleri.
+      Enjektör bu işaretlere göre kendi bloğunu buluyor ve güncelliyor.
+
+   AYRIM: 121'in 37'si kısa ve tek satır (düzen etiketleri: "SOL KOLON",
+   "/ekran: seo", ve iki ürün işaretçisi) ve hiçbir şey açık etmiyorlar.
+   Kalan 84'ü çok satırlı ya da uzun, ve asıl iç muhakeme onlarda. Kural bu
+   ölçüme dayanıyor: ÇOK SATIRLI VEYA UZUN olanı sil, kısa tek satırlığı bırak.
+
+   ⚠️ İkinci emniyet: `KORUNAN` listesi uzunluktan BAĞIMSIZ olarak korur.
+      İleride 40 karakterden uzun bir ürün işaretçisi eklenirse uzunluk kuralı
+      onu sessizce silerdi; belirtisi "müşterinin snippet'i güncellenmiyor"
+      olurdu ve sebebini bulmak çok zor olurdu. Nöbetçi:
+      `test/servis-edilen-yorumlar.test.js`. */
+const KORUNAN = ['Okami', '/Okami'];
+const UZUNLUK_ESIGI = 40;
+
+export function htmlYorumlariniAyikla(kod) {
+  let silinen = 0;
+  const cikti = kod.replace(/<!--([\s\S]*?)-->/g, (tam, govde) => {
+    const sade = govde.trim();
+    if (KORUNAN.includes(sade)) return tam;
+    if (!govde.includes('\n') && sade.length < UZUNLUK_ESIGI) return tam;
+    silinen += 1;
+    return '';
+  });
+  return { kod: cikti, silinen };
+}
+
+/* Servis edilen betikler. `landing/public/cerez.js` de burada: Next `public/`
+   altını olduğu gibi kopyalıyor, yani o kopya da yorumlarıyla yayınlanıyor.
+   İki kopya ayrışmamalı (gerekçe dosyanın kendi başında). */
+const HEDEFLER = [
+  'public/app.js',
+  'public/cerez.js',
+  'public/odeme.js',
+  'public/tesekkur.js',
+  'public/theme-init.js',
+  'landing/public/cerez.js',
+];
+
+function kb(n) { return `${(n / 1024).toFixed(1)} KB`; }
+
+/* Doğrudan çalıştırılmadıysa (testten içe aktarıldıysa) dosya yazma. */
+const dogrudanCalisiyor = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (!dogrudanCalisiyor) {
+  // Test yalnız `htmlYorumlariniAyikla`yı istiyor; aşağısı çalışmasın.
+} else {
+
+let toplamOnce = 0;
+let toplamSonra = 0;
+let islenen = 0;
+let toplamHtmlYorum = 0;
+
+for (const bagil of HEDEFLER) {
+  const yol = path.join(KOK, bagil);
+  let kaynak;
+  try {
+    kaynak = await readFile(yol, 'utf8');
+  } catch {
+    /* Dosya yoksa sessizce geç: landing ayrı imajda derleniyor ve o bağlamda
+       `public/` altı bulunmuyor. Eksik dosya hata değil. */
+    continue;
+  }
+  const oncekiBoyut = (await stat(yol)).size;
+
+  const sonuc = await transform(kaynak, {
+    /* Yorumları ve boşlukları siler. `minifySyntax` ve `minifyIdentifiers`
+       BİLEREK kapalı (gerekçe dosyanın başında). */
+    minifyWhitespace: true,
+    minifySyntax: false,
+    minifyIdentifiers: false,
+    /* `/*! ... *\/` ve @license taşıyan bloklar da dâhil HİÇBİR yorum kalmasın.
+       Varsayılan bunları koruyor; bizim yorumlarımızın bir kısmı uzun blok
+       yorumu ve burada istisna istemiyoruz. */
+    legalComments: 'none',
+    /* Hedef, tarayıcıda çalışan sürümle aynı kalsın; esbuild'in daha eskiye
+       çevirmesini istemiyoruz (çeviri = davranış değişikliği riski). */
+    target: 'es2022',
+    loader: 'js',
+    sourcefile: bagil,
+  });
+
+  const ayiklanan = htmlYorumlariniAyikla(sonuc.code);
+  toplamHtmlYorum += ayiklanan.silinen;
+
+  await writeFile(yol, ayiklanan.kod, 'utf8');
+  const sonrakiBoyut = (await stat(yol)).size;
+  toplamOnce += oncekiBoyut;
+  toplamSonra += sonrakiBoyut;
+  islenen += 1;
+  const kazanc = oncekiBoyut ? Math.round((1 - sonrakiBoyut / oncekiBoyut) * 100) : 0;
+  console.log(`  ${bagil.padEnd(26)} ${kb(oncekiBoyut).padStart(10)} -> ${kb(sonrakiBoyut).padStart(10)}  (-%${kazanc}, ${ayiklanan.silinen} html yorumu)`);
+}
+
+if (!islenen) {
+  console.log('build:js — servis edilen betik bulunamadı, atlandı.');
+} else {
+  const kazanc = toplamOnce ? Math.round((1 - toplamSonra / toplamOnce) * 100) : 0;
+  console.log(`build:js — ${islenen} dosya, ${kb(toplamOnce)} -> ${kb(toplamSonra)} (-%${kazanc}); js yorumları ve ${toplamHtmlYorum} html yorumu silindi.`);
+}
+
+}

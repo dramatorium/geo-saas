@@ -22,6 +22,18 @@ RUN npx prisma generate
 # devDependency, npm ci ile (NODE_ENV=production'dan ÖNCE) kuruldu → burada erişilebilir.
 RUN npm run build:css
 
+# Servis edilen betiklerden yorumları sil (esbuild devDependency, npm ci ile kuruldu).
+# ⚠️⚠️ BU ADIM YALNIZ İMAJIN İÇİNDE ÇALIŞIR ve öyle kalmalı. Depodaki ve CI
+#    checkout'undaki `public/app.js` okunaklı kalıyor; onlarca nöbetçi test o
+#    dosyayı DÜZ METİN olarak okuyor (fonksiyon var mı, rota listede mi diye) ve
+#    ajanlar da onu okuyor. Bunu `prebuild`e ya da CI verify adımına bağlarsan
+#    testler sıkıştırılmış dosyayı okumaya başlar ve toplu hâlde kırılır.
+# ⚠️ `build:css`ten SONRA: sıra önemli değil ama ikisi de `chown`dan ve
+#    NODE_ENV=production'dan ÖNCE olmak zorunda (devDependency'ler gerekiyor).
+# ⚠️ `?v=` damgasına dokunmaya gerek yok: `server.js` -> `assetVer()` SHA1'i
+#    sunucu açılışında hesaplıyor, yani sıkıştırılmış dosyayı görüyor.
+RUN npm run build:js
+
 # Non-root çalıştırma: node:24-slim'de hazır 'node' (uid 1000) kullanıcısı var.
 # /app sahipliğini ona devret — runtime'da config/mockStore.json yazımı ve
 # açılışta `npx prisma migrate deploy` (node_modules/.bin) için gerekli.

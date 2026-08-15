@@ -45,6 +45,15 @@ COPY . .
 ARG EXPRESS_ORIGIN=http://api:3000
 ENV EXPRESS_ORIGIN=${EXPRESS_ORIGIN}
 ENV NEXT_TELEMETRY_DISABLED=1
+
+# `public/` altındaki ham betiklerden yorumları sil (Next `public/`i olduğu gibi
+# kopyalar, yani oradaki her yorum yayınlanır).
+# ⚠️⚠️ `next build`ten ÖNCE olmak zorunda değil ama runner aşamasının `public/`i
+#    kopyalamasından ÖNCE olmak zorunda; builder aşamasında burası doğru yer.
+# ⚠️ `prebuild`e BAĞLANMADI, bilerek: çalışma ağacındaki dosyayı değiştiriyor ve
+#    yerelde `npm run build` çalıştıran kişi sıkıştırılmış kopyayı depoya işler.
+RUN npm run build:js
+
 RUN npm run build
 
 # ───────────────────────── 3) runner ─────────────────────────
