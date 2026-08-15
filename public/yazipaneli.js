@@ -62,26 +62,71 @@ function bilgi(tur, metin) {
 
 /* ——— GİRİŞ ——— */
 
+/* ——— GİRİŞ EKRANI ———
+   ⚠️ TASARIM `/login` EKRANININ AYNISI (08-16 kullanıcı isteği). Kart ölçüleri,
+      renkleri ve tipografisi `public/app.html` -> `.okami-auth` bloğundan
+      alındı; jetonlar `yazipaneli.html` içinde.
+   ⚠️⚠️ YALNIZ E-POSTA VE ŞİFRE (kullanıcı kararı: "şifre sıfırlama olmayacak
+      tabii ki, sadece password ve email o kadar"). "Beni hatırla", "Şifremi
+      unuttum" ve kayıt şeridi BİLEREK YOK. Buraya kayıt akışı ekleme.
+   ⚠️ `noValidate`: tarayıcının kendi baloncuğu yerine alanın altında düz
+      kırmızı satır gösteriyoruz; aynı karar giriş ekranında da alınmıştı.
+      Kaldırırsan `submit` hiç ateşlenmez ve hata satırı HİÇ yazılmaz. */
 function girisEkrani(mesaj) {
-  ekran().innerHTML = `
-    <div class="kart" style="max-width:420px;margin:40px auto">
-      <h2 style="margin:0 0 4px;font-size:16px">Giriş</h2>
-      <p class="not" style="margin-bottom:16px">Yazı paneline yalnız yönetici hesabı girebilir.</p>
-      ${mesaj ? bilgi('hata', mesaj) : ''}
-      <form id="girisForm">
-        <div class="alan">
-          <label for="gEposta">E-posta</label>
-          <input id="gEposta" type="email" autocomplete="username" required />
+  document.getElementById('kabuk').classList.add('gizle');
+  const kap = document.getElementById('girisKap');
+  kap.classList.remove('gizle');
+  kap.innerHTML = `
+    <div class="fcard">
+      <div class="fbody">
+        <div class="f-brand">
+          <img class="f-logo" src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30" />
         </div>
-        <div class="alan">
-          <label for="gParola">Parola</label>
-          <input id="gParola" type="password" autocomplete="current-password" required />
+        <div class="f-head">
+          <h1>Yazı paneli</h1>
+          <p>Yazı yazmak için hesabına giriş yap.</p>
         </div>
-        <button class="btn" type="submit" id="girisBtn">Giriş yap</button>
-      </form>
+        <form id="girisForm" novalidate>
+          <div class="frow">
+            <label class="fl" for="gEposta">E-posta</label>
+            <input class="input" id="gEposta" type="email" autocomplete="username"
+                   placeholder="adiniz@eposta.com" required />
+          </div>
+          <div class="frow">
+            <label class="fl" for="gParola">Şifre</label>
+            <div class="sifre-kap">
+              <input class="input" id="gParola" type="password" autocomplete="current-password"
+                     placeholder="Şifren" required />
+              <button type="button" class="goz" id="gozBtn" aria-label="Şifreyi göster">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          ${mesaj ? `<p class="fhata">${esc(mesaj)}</p>` : ''}
+          <button class="btn tam" type="submit" id="girisBtn" style="margin-top:18px">Giriş yap</button>
+        </form>
+      </div>
+    </div>
+    <div class="fmeta">
+      <span>© ${new Date().getFullYear()} Okami</span>
+      <a href="/kvkk">KVKK</a>
+      <a href="/gizlilik">Gizlilik</a>
+      <a href="/sozlesme">Kullanım Şartları</a>
     </div>`;
 
-  $('#girisForm').addEventListener('submit', async (e) => {
+  const goz = kap.querySelector('#gozBtn');
+  goz.addEventListener('click', () => {
+    const alan = kap.querySelector('#gParola');
+    const gizliMi = alan.type === 'password';
+    alan.type = gizliMi ? 'text' : 'password';
+    goz.setAttribute('aria-label', gizliMi ? 'Şifreyi gizle' : 'Şifreyi göster');
+    alan.focus();
+  });
+
+  kap.querySelector('#girisForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = $('#girisBtn');
     btn.disabled = true;
@@ -491,22 +536,28 @@ async function formEkrani(id) {
 
 /* ——— AÇILIŞ ——— */
 
+/* ⚠️ İKİ KABUK VAR VE AYNI ANDA GÖRÜNMEMELİ: `#girisKap` kartı ekranın
+   ortasına alıyor (referans tasarım), `#kabuk` ise üst çubuklu panel düzeni.
+   Biri açılırken diğeri kapanmak zorunda, yoksa giriş kartının üstünde boş bir
+   panel şeridi kalıyor. */
 function basla() {
+  const kabuk = document.getElementById('kabuk');
+  const girisKap = document.getElementById('girisKap');
   const kimlikEl = document.getElementById('kimlik');
   const cikisBtn = document.getElementById('cikisBtn');
-  if (!jeton()) {
-    kimlikEl.classList.add('gizle');
-    cikisBtn.classList.add('gizle');
-    return girisEkrani();
-  }
+
+  if (!jeton()) return girisEkrani();
+
+  girisKap.classList.add('gizle');
+  girisKap.innerHTML = '';
+  kabuk.classList.remove('gizle');
+
   const rol = (() => { try { return localStorage.getItem(ROL_ANAHTARI); } catch { return null; } })();
   kimlikEl.textContent = rol || 'Oturum açık';
   kimlikEl.classList.remove('gizle');
   cikisBtn.classList.remove('gizle');
   cikisBtn.onclick = () => {
     try { localStorage.removeItem(JETON_ANAHTARI); localStorage.removeItem(ROL_ANAHTARI); } catch { /* özel mod */ }
-    kimlikEl.classList.add('gizle');
-    cikisBtn.classList.add('gizle');
     girisEkrani();
   };
   listeEkrani();
