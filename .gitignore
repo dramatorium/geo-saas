@@ -112,3 +112,31 @@ landing/public/img/panel-demo.webm
 # adımını kırdı: boşluklu ad xargs tarafından iki ayrı yola bölünüyor.
 * [0-9].*
 * [0-9][0-9].*
+
+# ─── DOKÜMANTASYON ARTIK `brain/` KASASINDA (08-15 kullanıcı kararı) ───
+# 14 markdown dokümanı `brain/10-docs/` altına taşındı ve git'ten çıkarıldı;
+# kullanıcının kararı: "gitignore işte, tüm bu markdownları görünmesine gerek
+# yok". `brain/` zaten yukarıda yok sayılıyor, bu satırlar kök dizine yanlışlıkla
+# geri konmalarını engelliyor.
+#
+# ⚠️⚠️ İÇERİK SİLİNMEDİ, TAŞINDI. Kopyalar taşımadan önce SHA-256 ile birebir
+#    doğrulandı (14/14). Tek nüsha artık `brain/10-docs/` altında ve GİT DIŞINDA:
+#    yedeği yok, CI göremez, yeni klonda bulunmaz, ikinci ajan (Codex) okuyamaz.
+#    `CONTEXT.md` güncellemeleri artık O YOLA yapılır.
+# ⚠️ Kod içindeki atıflar (server.js, Caddyfile, docker-compose.yml,
+#    landing/.../Statement.tsx) YORUM; işlevsel bağımlılık yok, hiçbir test bu
+#    dosyaları okumuyor (taşımadan önce tarandı).
+/BACKEND.md
+/BOOST_GELISTIRME.md
+/CHANGELOG.md
+/claude_task.md
+/CONTEXT.md
+/DEPLOY.md
+/GELISTIRILECEKLER.md
+/GELISTIRILECEKLER_V2.md
+/MIGRATIONS.md
+/PANEL-ENVANTER.md
+/PRD.md
+/PRODUCT.md
+/ROADMAP-SORO.md
+/SEO-RAPOR.md
