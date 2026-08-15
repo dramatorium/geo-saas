@@ -25,6 +25,7 @@ import healthRouter from './routes/health.js';
 import insightsRouter from './routes/insights.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
+import blogRouter from './routes/blog.js';
 import gscRouter from './routes/gsc.js';
 import mcpRouter from './routes/mcp.js';
 import prisma from './services/db/prisma.js';
@@ -241,6 +242,15 @@ app.get([
   '/profil',
   '/davet',
 ], appShell);
+/* Yazı paneli: blog yazma/yayınlama yüzeyi, kendi çıplak belgesinde.
+   ⚠️ NAVBARDA YOK, BİLEREK (kullanıcı kararı): girişi yalnız `/blog`
+      sayfasının sağ üstünde. Adresi saklamak güvenlik sağlamıyor, gerçek kapı
+      `/api/blog/panel/*` üzerindeki ADMIN rolü.
+   ⚠️ Rotanın ikizleri: `landing/next.config.ts` -> EXPRESS_YOLLARI (`/yazipaneli`
+      VE `/yazipaneli.js`). Yalnız biri eklenirse sayfa açılır ama betik Next'in
+      404'ünü alır ve panel bomboş görünür; aynı tuzak `/tesekkur`ta yaşandı. */
+app.get('/yazipaneli', serveVersionedHtml('yazipaneli.html', { cacheControl: 'no-store' }));
+
 // Ödeme: panel kabuğunun DIŞINDA, kendi çıplak belgesinde (gerekçe yukarıda).
 app.get('/odeme', odemeShell);
 // Ödeme sonrası onay sayfası: aynı gerekçe, ayrıca dönüşüm etiketinin evi.
@@ -346,7 +356,7 @@ app.get(['/tesekkur.html', '/odeme.html', '/app.html'], (_req, res) => res.statu
 /* `/cerez.js` BU LİSTEDE YOK: o dosya landing'in her sayfasında yükleniyor ve
    üretimde Next kendi kopyasını serviyor, yani buradaki başlık ona zaten
    ulaşmazdı. Gerekçenin tamamı `public/robots.txt` içinde. */
-app.get(['/app.js', '/odeme.js', '/tesekkur.js', '/theme-init.js'], (_req, res, next) => {
+app.get(['/app.js', '/odeme.js', '/tesekkur.js', '/theme-init.js', '/yazipaneli.js'], (_req, res, next) => {
   res.set('X-Robots-Tag', 'noindex, nofollow');
   next();
 });
@@ -373,6 +383,8 @@ app.use('/api/v1/billing', billingRouter);
 app.use('/api/billing', billingRouter);
 app.use('/api/v1/gsc', gscRouter);
 app.use('/api/admin', adminRouter);
+/* Blog: panel uçları ADMIN korumalı, genel okuma uçları açık (gerekçe routes/blog.js). */
+app.use('/api/blog', blogRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/edge', edgeRouter);
 app.use('/api/v1/edge', edgeRouter);

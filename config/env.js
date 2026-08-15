@@ -521,6 +521,19 @@ const SCHEMA = {
     default: 'info',
     values: ['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly'],
   },
+  /* Blog yayınlandığında Next'in sayfa önbelleğini tazelemek için paylaşılan
+     anahtar. YOKSA tazeleme atlanıyor (hata değil): yerelde Next ayakta
+     olmayabilir. Üretimde eksikse belirtisi "yazıyı yayınladım ama sitede
+     görünmüyor" olur ve önbellek süresi dolana kadar sürer; bu yüzden
+     `services/blog/nextYenile.js` eksikliği UYARI olarak logluyor.
+     ⚠️ Aynı değer landing tarafında da tanımlı olmalı (`REVALIDATE_SECRET`),
+        yoksa Next isteği reddeder. */
+  REVALIDATE_SECRET: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+
   // --- Observability (#9) — hepsi opsiyonel; yoksa zarif degrade (sadece log) ---
   // Sentry hata izleme. DSN yoksa SDK init edilmez (no-op).
   SENTRY_DSN: {

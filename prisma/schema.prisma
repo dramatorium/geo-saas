@@ -822,3 +822,56 @@ model UsageEvent {
   @@index([workspaceId, operation, periodKey, createdAt])
   @@index([tenantId, createdAt])
 }
+
+/// ——— BLOG YAZISI ———
+/// Blog artık koddan değil veritabanından geliyor (08-15 kullanıcı isteği:
+/// "blog için ayrı panel sistemi, o panelde blog yazılıp paylaşılabilsin").
+/// Öncesinde yazılar `landing/src/lib/yazilar.ts` içinde sabit bir diziydi ve
+/// yeni yazı yayınlamak DEPLOY gerektiriyordu.
+///
+/// ⚠️⚠️ JSON ALANLARI NULL OLAMAZ, `@default("[]")` TAŞIYOR. Bu depoda ölçülmüş
+///    bir tuzak: `Json?` sütuna düz `null` yazmak PrismaClientValidationError
+///    ile 500 üretiyor (`Prisma.DbNull` gerekiyor). Alanları zorunlu yapıp boş
+///    diziyle başlatmak o tuzağı tamamen kapatıyor.
+///
+/// ⚠️ `bolumler` biçimi `landing/src/lib/rehberler.ts` -> `RehberBolum` ile
+///    BİREBİR AYNI olmak zorunda: [{ baslik, paragraflar?: string[],
+///    liste?: string[] }]. Blog ve rehber aynı kabuktan basılıyor; biçim
+///    ayrışırsa yazı sayfası sessizce boş bölüm çizer.
+model BlogYazisi {
+  id     String @id @default(cuid())
+  /// URL parçası. `/blog/<dilim>` adresinin kendisi.
+  dilim  String @unique
+  baslik String
+  /// Liste kartı ve meta açıklaması. 160 karakteri aşmamalı (panel uyarıyor).
+  ozet   String
+
+  /// Giriş paragrafları: string[]
+  giris     Json @default("[]")
+  /// Bölümler: [{ baslik, paragraflar?, liste? }]
+  bolumler  Json @default("[]")
+  /// İlgili rehber slug'ları: string[]
+  rehberler Json @default("[]")
+
+  /// Konuk yazar adı. Boşsa yazı Okami'nin kendi yazısı sayılıyor.
+  yazar      String?
+  /// Metnin nasıl hazırlandığına dair not (yapay zekâ desteği vb.).
+  yontemNotu String?
+
+  durum BlogDurum @default(TASLAK)
+  /// Yayın tarihi. Liste bu alana göre sıralanıyor (yeni -> eski).
+  /// ⚠️ İlk yayında dolduruluyor; sonraki düzenlemeler TARİHİ DEĞİŞTİRMİYOR,
+  ///    yoksa eski bir yazıyı düzeltmek onu listenin başına fırlatırdı.
+  yayinTarihi DateTime?
+
+  olusturan String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([durum, yayinTarihi])
+}
+
+enum BlogDurum {
+  TASLAK
+  YAYINDA
+}

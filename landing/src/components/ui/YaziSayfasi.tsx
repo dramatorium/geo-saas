@@ -28,6 +28,7 @@ export function YaziSayfasi({
   ozet,
   giris,
   bosluk,
+  sagUst,
   children,
 }: {
   baslik: string;
@@ -50,6 +51,11 @@ export function YaziSayfasi({
   giris?: string;
   /** İçerik yokken gösterilecek tek cümle — sayfanın ne olacağını söyler. */
   bosluk: string;
+  /* Başlığın SAĞINDA duran küçük alan (08-15). Bugün tek kullananı blog
+     sayfasındaki panel girişi.
+     ⚠️ Buraya birincil bir eylem KOYMA: başlıkla aynı hizada duruyor ve
+        sayfanın vaadiyle yarışır. Küçük, ikincil bağlantılar için. */
+  sagUst?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const bos = !children;
@@ -62,9 +68,14 @@ export function YaziSayfasi({
       <main id="main" className="band bg-bg izgara-hafif min-h-svh">
         <div className="wrap">
           <div className="measure-wide">
-            <h1 className="baslik-duz text-h2 text-t1">
-              {baslik}
-            </h1>
+            {/* `items-baseline`: küçük bağlantı başlığın taban çizgisine
+                otursun, ortalanınca dev başlığın yanında yüzüyor gibi duruyor. */}
+            <div className="flex items-baseline justify-between gap-4">
+              <h1 className="baslik-duz text-h2 text-t1">
+                {baslik}
+              </h1>
+              {sagUst}
+            </div>
             {ozet && (
               <p className="text-lead mt-4 leading-relaxed text-t2">{ozet}</p>
             )}
