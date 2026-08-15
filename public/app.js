@@ -970,6 +970,26 @@ function odemeSonucParametresi() {
  * ⚠️ Yanıt yoksa (uç patladı / 403) FALSE: veri yokluğu ölçüm değil, ödendi
  *    hükmü verilmez. Bu dosyanın her yerinde aynı kural.
  */
+/* ——— KULLANICIYA GÖSTERİLEN PAKET ETİKETİ ———
+   ⚠️⚠️ KULLANICI BİLDİRİMİ (08-15): profil çipinde "PRO" yazıyordu, "burada
+      pro kısmı gözükmemeli" dedi. Panel `workspace.plan`i ham basıyordu ve o
+      alan İÇ KADEME: FREE / PRO / AGENCY. Müşteri "PRO" satın almıyor, "Yapay
+      Zeka Danışmanlığı" satın alıyor. Üstelik üç paketin ikisi de kademe
+      olarak PRO, yani o kod müşterinin hangi paketi aldığını söylemiyor bile.
+   ⚠️ Ad SUNUCUDAN geliyor (`/api/auth/me` -> `workspace.paketAdi`) ve yalnız
+      abonelik AKTİFKEN dolu. İstemcide paket adı türetmiyoruz: `packageId`den
+      ada eşleme katalogda ve katalog tek kaynak olmalı.
+   ⚠️ FREE'de ve paket yokken BOŞ dönüyor, "FREE" yazmıyor. Çipte ücretsiz
+      kullanıcıya kademe adı basmanın bir faydası yok, üstelik aynı yerde bir
+      gün "PRO" yazma hatasına geri dönmenin yolu bu olurdu.
+   ⚠️ Veri gelmemişken de BOŞ: ölçülmemiş bir şeyi ilan etmiyoruz (panelin
+      genel kuralı). */
+function paketEtiketi(user) {
+  const ws = (user && user.workspace) || null;
+  const ad = ws && ws.paketAdi;
+  return ad ? String(ad) : '';
+}
+
 function abonelikAktifMi(durum) {
   if (!durum) return false;
   const ws = durum.workspace || null;
@@ -1496,7 +1516,7 @@ function wizardStepContent() {
       : (onbStatus === 'COMPLETED' ? 1 : 0));
   const stages = ['Site içeriği taranıyor', 'Türkçe sorgular üretiliyor', 'AI motorlarında atıf aranıyor', 'Görünürlük skoru hesaplanıyor'];
   return `<div class="scan">
-    <div class="ring"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--hair)" stroke-width="9"/><circle cx="48" cy="48" r="42" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="${(264 * (1 - (stage + 1) / 4)).toFixed(0)}" style="transition:stroke-dashoffset .4s linear"/></svg><div class="rv"><span class="spin"></span></div></div>
+    <div class="halka"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--hair)" stroke-width="9"/><circle cx="48" cy="48" r="42" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="${(264 * (1 - (stage + 1) / 4)).toFixed(0)}" style="transition:stroke-dashoffset .4s linear"/></svg><div class="rv"><span class="spin"></span></div></div>
     <h1>Görünürlüğün ölçülüyor…</h1>
     <p>Bu birkaç dakika sürebilir, sayfada kalman gerekmez.</p>
     <div class="slog">
@@ -7645,7 +7665,7 @@ function renderOverview(){
         <div class="card">
           <div class="card-h"><div class="t">Görünürlük Skoru</div><span class="delta up" id="scoreDelta" style="display:none"></span></div>
           <div class="gauge">
-            <div class="ring">
+            <div class="halka">
               <svg viewBox="0 0 118 118">
                 <circle cx="59" cy="59" r="52" fill="none" stroke="var(--hair)" stroke-width="12"/>
                 <circle id="gaugeArc" cx="59" cy="59" r="52" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
@@ -9233,8 +9253,31 @@ function bindBandiBas(root, byId, adlar){
     '<div id="bindErr" class="card" style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; margin-top:16px">'
     + '<span style="font-size:13px; color:var(--sub)">' + metin + '</span>'
     + '<button class="btn btn-ink" id="bindRetry" style="flex:none">Tekrar dene</button></div>');
+  /* ⚠️⚠️ "TEKRAR DENE" ARTIK KISILIYOR (08-15). Bu düğme `wireOverviewData()`
+     çağırıyor ve o da ÖLÇÜLDÜĞÜ üzere 15 hız-sınırlı istek atıyor. Bandın en
+     sık sebebi zaten hız sınırının dolması; kullanıcı bandı görüp düğmeye üst
+     üste bastığında her basış kovayı biraz daha dolduruyor ve band kalıcı hâle
+     geliyordu. Canlı kayıtta ölçüldü: 11 saniyede 5 panel kurulumu, yani
+     kullanıcı bu döngünün içindeydi.
+     Düğme basılır basılmaz kilitleniyor ve geri sayım gösteriyor; erken basma
+     mümkün değil, ama kullanıcı ne kadar bekleyeceğini görüyor. */
   const br = byId('bindRetry');
-  if (br) br.onclick = function(){ const b = byId('bindErr'); if (b) b.remove(); wireOverviewData(); };
+  if (br) br.onclick = function(){
+    if (br.disabled) return;
+    br.disabled = true;
+    const b = byId('bindErr'); if (b) b.remove();
+    wireOverviewData();
+    let kalan = 5;
+    const eskiMetin = br.textContent;
+    br.textContent = 'Tekrar dene (' + kalan + ')';
+    const sayac = setInterval(function(){
+      kalan -= 1;
+      const guncel = document.getElementById('bindRetry');
+      if (!guncel) { clearInterval(sayac); return; }
+      if (kalan <= 0){ clearInterval(sayac); guncel.disabled = false; guncel.textContent = eskiMetin || 'Tekrar dene'; return; }
+      guncel.textContent = 'Tekrar dene (' + kalan + ')';
+    }, 1000);
+  };
 }
 
 /* ——— HATA DALI: HER EKRANA DÜRÜST "VERİ ALINAMADI" BAS ———
@@ -9702,7 +9745,8 @@ async function wireOverviewData(){
   // Topbar profil çipi (gerçek kullanıcı): ad + plan · rol + baş harfler
   const u = (me && me.user) || me || {};
   const who = byId('topWho');
-  if (who){ who.innerHTML = '<b>'+esc(u.name||u.email||'Hesap')+'</b><span>'+esc((u.workspace&&u.workspace.plan)||'')+'</span>'; }  // 07-27 kullanici: cipte ROL (ADMIN/USER) gosterilmiyor, yalniz plan
+  // 07-27 kullanici: cipte ROL (ADMIN/USER) gosterilmiyor. 08-15: PLAN da gosterilmiyor, PAKET ADI gosteriliyor.
+  if (who){ who.innerHTML = '<b>'+esc(u.name||u.email||'Hesap')+'</b><span>'+esc(paketEtiketi(u))+'</span>'; }
   const avEl = root.querySelector('#profileBtn .av'); if (avEl){ if(u.avatarUrl){ avEl.textContent=''; avEl.style.backgroundImage='url("'+String(u.avatarUrl).replace(/["')]/g,'')+'")'; avEl.style.backgroundSize='cover'; avEl.style.backgroundPosition='center'; } else { avEl.style.backgroundImage=''; avEl.textContent = personInitials(u.name||u.email); } }
 
   // API hatası ≠ "hiç siten yok": portföy çekilemediyse hata ekranı + tekrar dene.
@@ -12458,7 +12502,8 @@ function bindAccount(root, me){
   const st = root.querySelector('.screen[data-screen="settings"]');
   if (!st) return;
   const sub = st.querySelector('.greet .sub');
-  if (sub) sub.innerHTML = 'Güvenlik, bildirim ve ekip tercihleri · <b>'+esc(user.name||user.email||'Hesap')+(user.workspace&&user.workspace.plan?' · '+esc(user.workspace.plan):'')+'</b>';
+  // 08-15: iç kademe (PRO) değil paket adı; gerekçe `paketEtiketi` tanımında.
+  if (sub) { const pe = paketEtiketi(user); sub.innerHTML = 'Güvenlik, bildirim ve ekip tercihleri · <b>'+esc(user.name||user.email||'Hesap')+(pe?' · '+esc(pe):'')+'</b>'; }
   const guv = st.querySelector('.vis-sub[data-sub="guvenlik"]');
   if (guv){
     const cards = guv.querySelectorAll('.card');
@@ -12570,7 +12615,8 @@ function bindAccount(root, me){
       if (inv) inv.onclick = async function(){ const email = prompt('Davet edilecek e-posta adresi:'); if (!email) return; try { await api('/api/auth/invite', { method:'POST', body:{ email } }); toast('Davet gönderildi.','ok'); } catch(err){ toast(err.message,'error'); } };
       // sahte üye satırları → gerçek "siz" + dürüst not (ekip-liste ucu henüz yok)
       teamCard.querySelectorAll('.team-row').forEach(function(r){ r.remove(); });
-      const tsub = teamCard.querySelector('.card-h .s'); if (tsub) tsub.textContent = (user.workspace&&user.workspace.plan) ? (user.workspace.plan+' planı') : 'Ekip yönetimi';
+      // 08-15: iç kademe (PRO) değil paket adı; gerekçe `paketEtiketi` tanımında.
+      const tsub = teamCard.querySelector('.card-h .s'); if (tsub) { const pe = paketEtiketi(user); tsub.textContent = pe ? (pe+' paketi') : 'Ekip yönetimi'; }
       const ini = personInitials(user.name||user.email);
       teamCard.querySelector('.card-h').insertAdjacentHTML('afterend', '<div class="team-row"><span class="tav">'+esc(ini)+'</span><div class="ti"><b>'+esc(user.name||'Sen')+' (sen)</b><span>'+esc(user.email||'')+'</span></div><span class="badge no" style="padding:2px 9px">Sahip</span></div><div class="note2" style="margin-top:6px">Ekip üyesi listesi yakında; şimdilik e-posta ile davet gönderebilirsin.</div>');
     }
@@ -12656,6 +12702,21 @@ async function bindBilling(root, status, statusHatasi){
      ⚠️ Boş listede EZMİYORUZ: `/billing/status` bir tur patlarsa sihirbazın
         doldurduğu katalog silinmemeli. */
   if (paketler.length) billingPaketleri = paketler;
+  /* ROZETTE İÇ KADEME DEĞİL PAKET ADI (08-15). `curPlan` hâlâ gerekli, çünkü
+     rozetin AKTİF görünüp görünmeyeceğini o belirliyor (FREE ise sönük); ama
+     yazının kendisi paket adı olmalı, müşteri "PRO" değil "Yapay Zeka
+     Danışmanlığı" satın alıyor. Gerekçenin tamamı `paketEtiketi` tanımında.
+     ⚠️ Ad burada `/billing/status`tan türetiliyor (katalog + aboneliğin
+        `packageId`si), `/auth/me`den değil: bu ekran zaten o yanıtı elinde
+        tutuyor ve aynı bilgiyi iki kaynaktan okumak ayrışma üretir.
+     ⚠️ `paketler`den SONRA olmak zorunda: yukarıda dursaydı `const` erişim
+        sırası yüzünden çalışma zamanında patlardı. */
+  const aktifPaketAdi = (function(){
+    const sub = status && status.workspace && status.workspace.billingSubscription;
+    if (!sub || sub.status !== 'ACTIVE' || !sub.packageId) return null;
+    const kayit = paketler.find(function(p){ return p && p.id === sub.packageId; });
+    return kayit && kayit.name ? kayit.name : null;
+  })();
   // mevcut plan rozeti + alt başlık (sahte tarih kaldırıldı)
   const badge = screen.querySelector('.greet-actions .badge');
   if (badge){
@@ -12666,7 +12727,11 @@ async function bindBilling(root, status, statusHatasi){
        müşteriye rozette "FREE" yazıyordu, yani ölçmediğimiz bir şeyi ilan
        ediyorduk. Aynı kural `bindAccount`ta ve doğrulama şeridinde de var.
        Plan bilinmiyorsa tire basıyoruz; gerçek plan yanıt gelince yazılıyor. */
-    badge.innerHTML = '<span class="pt"'+(active?' style="background:var(--accent-bright)"':'')+'></span>'+esc(curPlan || (status ? 'FREE' : '—'))+(active?' · aktif':'');
+    /* Sıra: paket adı > "Ücretsiz" > tire. Ham kademe kodu (PRO/AGENCY) hiçbir
+       koşulda basılmıyor. Tire hâlâ gerekli: veri gelmemişken "Ücretsiz"
+       yazmak ölçmediğimiz bir şeyi ilan etmek olur (bir üstteki notun kuralı). */
+    const rozetYazi = aktifPaketAdi || (status ? (curPlan === 'FREE' || !curPlan ? 'Ücretsiz' : 'Aktif plan') : '—');
+    badge.innerHTML = '<span class="pt"'+(active?' style="background:var(--accent-bright)"':'')+'></span>'+esc(rozetYazi)+(active?' · aktif':'');
   }
   const sub = screen.querySelector('.greet .sub'); if (sub) sub.textContent = 'Planını yönet ve yükselt';
   /* ⚠️ "Yıllık toggle'ı gizle" satırı KALDIRILDI: anahtar markup'tan çıktı.
