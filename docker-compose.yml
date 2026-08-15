@@ -61,6 +61,17 @@ services:
     environment:
       EXPRESS_ORIGIN: http://api:3000
       NODE_ENV: production
+      # ⚠️⚠️ BLOG YAYINLAMA BUNA BAĞLI (08-15). Express yazı yayınlanınca
+      #    Next'in `/api/yenile` ucunu bu anahtarla çağırıyor; landing'de
+      #    tanımlı değilse uç 503 döner ve yazı önbellek süresi dolana kadar
+      #    sitede GÖRÜNMEZ. Belirtisi tam olarak sessiz: panel "yayınlandı" der,
+      #    site göstermez. Canlıda ölçüldü, eklenmeden önce api'de 64 karakter,
+      #    landing'de 0 idi.
+      # ⚠️ `env_file: .env` KULLANMA: o, veritabanı bağlantısını, iyzico
+      #    anahtarlarını ve tüm motor API anahtarlarını landing konteynerine
+      #    taşır. Landing'in bunların hiçbirine ihtiyacı yok; tek değişken
+      #    açıkça geçiriliyor.
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
     depends_on:
       - api
     networks:

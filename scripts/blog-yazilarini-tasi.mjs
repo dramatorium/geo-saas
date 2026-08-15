@@ -55,15 +55,30 @@ for (const y of yazilar) {
 }
 
 /* ——— DOĞRULAMA: metinler birebir mi? ———
-   ⚠️ Taşımanın "çalıştı" demesi yetmez. Bölüm/paragraf/madde sayıları ve
-      başlıklar tohumla karşılaştırılıyor; biri tutmazsa taşıma sessizce
-      içerik kaybetmiş olurdu. */
+   ⚠️ Taşımanın "çalıştı" demesi yetmez. Bölüm/paragraf/madde içeriği tohumla
+      karşılaştırılıyor; biri tutmazsa taşıma sessizce içerik kaybetmiş olurdu.
+
+   ⚠️⚠️ ANAHTAR SIRASINI NORMALLEŞTİRİYORUZ, ham `JSON.stringify` KARŞILAŞTIRMA.
+      İlk sürüm ham karşılaştırıyordu ve 08-15'te üretimde BEŞ YAZININ BEŞİNDE
+      DE yanlış alarm verdi, çıkış kodu 1 döndü. Sebep: Postgres `jsonb` anahtar
+      sırasını KORUMUYOR (uzunluğa ve bayta göre yeniden diziyor), yani
+      `{baslik, paragraflar, liste}` geri gelirken sırası değişiyor. Veri
+      birebir doğruydu; yanlış olan kontroldü. Bağımsız doğrulama sonradan
+      canlı API üzerinden yapıldı ve beşi de AYNI çıktı. */
+function normalize(bolumler) {
+  return (bolumler || []).map((b) => ({
+    baslik: b?.baslik || '',
+    paragraflar: b?.paragraflar || [],
+    liste: b?.liste || [],
+  }));
+}
+
 let hata = 0;
 for (const y of yazilar) {
   const db = await prisma.blogYazisi.findUnique({ where: { dilim: y.dilim } });
   if (!db) { console.log(`  DOĞRULAMA HATASI: ${y.dilim} veritabanında yok`); hata += 1; continue; }
-  const a = JSON.stringify(y.bolumler);
-  const b = JSON.stringify(db.bolumler);
+  const a = JSON.stringify(normalize(y.bolumler));
+  const b = JSON.stringify(normalize(db.bolumler));
   if (a !== b) { console.log(`  DOĞRULAMA HATASI: ${y.dilim} bölümleri ayrışmış`); hata += 1; }
   if (db.baslik !== y.baslik || db.ozet !== y.ozet) {
     console.log(`  DOĞRULAMA HATASI: ${y.dilim} başlık/özet ayrışmış`);
