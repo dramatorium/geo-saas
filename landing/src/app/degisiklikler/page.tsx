@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { YaziSayfasi } from "@/components/ui/YaziSayfasi";
+import { guncellemeListesi } from "@/lib/guncellemeVerisi";
 
 export const metadata: Metadata = {
   title: "Güncellemeler · Okami",
@@ -27,13 +28,19 @@ export const metadata: Metadata = {
       özellik, düzeltilen hata, fiyat/kapsam değişikliği). İç refactor, yorum
       düzeltmesi, bağımlılık yükseltmesi YAZILMAZ — changelog sürüm kaydı
       değil, müşteriye verilen hesaptır. */
-type Girdi = { tarih: string; baslik: string; metin: string };
-
-const GIRDILER: Girdi[] = [];
-
+/* ⚠️⚠️ VERİ ARTIK VERİTABANINDAN (08-16 kullanıcı isteği: "aynı yazı olayını
+   güncellemeler kısmı içinde yap, elle yazmak istiyorum"). Girdiler
+   `/yazipaneli` içindeki Güncellemeler sekmesinden yazılıyor.
+   ⚠️ Derleme anında API ayakta değil; veri katmanı hata verirse BOŞ dönüyor ve
+      throw ETMİYOR, gerekçe `lib/guncellemeVerisi.ts` başında. */
 const TR = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 
-export default function Degisiklikler() {
+/* ⚠️ ISR: sayfa statik kalıyor, panelden yayınlanınca `/api/yenile`
+   önbelleği anında düşürüyor. */
+export const revalidate = 300;
+
+export default async function Degisiklikler() {
+  const GIRDILER = await guncellemeListesi();
   return (
     /* ⚠️ `ozet` ve `giris` BİLEREK YOK (08-15 kullanıcı isteği: "şuradaki
        yazılar kalksın"). Başlığın altında iki paragraf vardı, ikisi de
@@ -47,7 +54,7 @@ export default function Degisiklikler() {
       {GIRDILER.length > 0 ? (
         <ol className="border-line/60 flex flex-col border-t">
           {GIRDILER.map((g) => (
-            <li key={g.tarih + g.baslik} className="border-line/60 grid12 border-b py-7">
+            <li key={g.id} className="border-line/60 grid12 border-b py-7">
               <time
                 dateTime={g.tarih}
                 className="lab col-span-full lg:col-span-3"

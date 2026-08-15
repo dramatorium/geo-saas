@@ -32,9 +32,18 @@ function esc(s) {
   ));
 }
 
-async function api(yol, secenek = {}) {
+/* ——— İKİ KAYNAK, TEK PANEL ———
+   ⚠️ 08-16: panele Güncellemeler (changelog) sekmesi eklendi. İki kaynak da
+      aynı yayın sözleşmesini paylaşıyor (taslak/yayında, yayınla, geri al, sil)
+      ama uçları AYRI: `/api/blog/panel` ve `/api/guncellemeler/panel`.
+      `api()` artık taban yolu parametre alıyor; sabit yazılırsa ikinci sekme
+      sessizce blog uçlarına gider. */
+const BLOG_TABANI = '/api/blog/panel';
+const GUNCELLEME_TABANI = '/api/guncellemeler/panel';
+
+async function api(yol, secenek = {}, taban = BLOG_TABANI) {
   const t = jeton();
-  const yanit = await fetch(`/api/blog/panel${yol}`, {
+  const yanit = await fetch(`${taban}${yol}`, {
     ...secenek,
     headers: {
       'Content-Type': 'application/json',
@@ -183,6 +192,7 @@ async function listeEkrani(mesaj) {
     </div>`).join('');
 
   ekran().innerHTML = `
+    ${sekmeler('blog')}
     ${mesaj ? bilgi('ok', mesaj) : ''}
     <div class="btnler" style="margin-bottom:16px">
       <button type="button" class="btn" id="yeniBtn">Yeni yazı</button>
@@ -192,10 +202,213 @@ async function listeEkrani(mesaj) {
       ${yazilar.length ? satirlar : '<p class="not" style="margin:0">Henüz yazı yok. "Yeni yazı" ile başla.</p>'}
     </div>`;
 
+  sekmeleriBagla();
   $('#yeniBtn').addEventListener('click', () => formEkrani(null));
   ekran().querySelectorAll('[data-duzenle]').forEach((b) => {
     b.addEventListener('click', () => formEkrani(b.getAttribute('data-duzenle')));
   });
+}
+
+/* ——— SEKMELER ——— */
+
+function sekmeler(aktif) {
+  const yap = (ad, etiket) => `<button type="button" class="btn ${aktif === ad ? '' : 'ikincil'} kucuk" data-sekme="${ad}">${etiket}</button>`;
+  return `<div class="btnler" style="margin-bottom:18px">
+    ${yap('blog', 'Blog yazıları')}
+    ${yap('guncelleme', 'Güncellemeler')}
+  </div>`;
+}
+
+function sekmeleriBagla() {
+  ekran().querySelectorAll('[data-sekme]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const ad = b.getAttribute('data-sekme');
+      if (ad === 'blog') listeEkrani();
+      else guncellemeListesiEkrani();
+    });
+  });
+}
+
+/* ——— GÜNCELLEMELER (changelog) ———
+   ⚠️ Blogdan DAHA BASİT, bilerek: bölüm yapısı yok, girdi tarih + başlık +
+      tek paragraf. Sayfanın kendi kuralı "tarihli, kısa, abartısız".
+      Buraya bölüm/paragraf yapısı ekleme; o zaten blogun işi. */
+
+function bugununTarihi() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function isoGun(iso) {
+  if (!iso) return bugununTarihi();
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return bugununTarihi();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+async function guncellemeListesiEkrani(mesaj) {
+  ekran().innerHTML = '<div class="kart">Yükleniyor…</div>';
+  let kayitlar = [];
+  try {
+    const govde = await api('/', {}, GUNCELLEME_TABANI);
+    kayitlar = govde.kayitlar || [];
+  } catch (err) {
+    if (err.yetki) return girisEkrani(err.message);
+    ekran().innerHTML = sekmeler('guncelleme') + bilgi('hata', err.message);
+    return sekmeleriBagla();
+  }
+
+  const satirlar = kayitlar.map((k) => `
+    <div class="yazi-satir">
+      <div>
+        <div class="ad">${esc(k.baslik)}</div>
+        <div class="yol">${esc(tarihYaz(k.tarih))}</div>
+      </div>
+      <div class="bosluk"></div>
+      <span class="rozet ${k.durum === 'YAYINDA' ? 'yayinda' : 'taslak'}">${k.durum === 'YAYINDA' ? 'Yayında' : 'Taslak'}</span>
+      <button type="button" class="btn ikincil kucuk" data-gduzenle="${esc(k.id)}">Düzenle</button>
+    </div>`).join('');
+
+  ekran().innerHTML = `
+    ${sekmeler('guncelleme')}
+    ${mesaj ? bilgi('ok', mesaj) : ''}
+    <div class="btnler" style="margin-bottom:16px">
+      <button type="button" class="btn" id="gYeniBtn">Yeni kayıt</button>
+      <a class="btn ikincil" href="/degisiklikler" style="text-decoration:none">Sayfayı gör</a>
+    </div>
+    <div class="kart">
+      ${kayitlar.length ? satirlar : '<p class="not" style="margin:0">Henüz kayıt yok. "Yeni kayıt" ile başla.</p>'}
+    </div>`;
+
+  sekmeleriBagla();
+  $('#gYeniBtn').addEventListener('click', () => guncellemeFormu(null));
+  ekran().querySelectorAll('[data-gduzenle]').forEach((b) => {
+    b.addEventListener('click', () => guncellemeFormu(b.getAttribute('data-gduzenle')));
+  });
+}
+
+let gTaslak = null;
+
+function guncellemeFormCiz(mesaj, tur) {
+  const k = gTaslak;
+  const yayinda = k.durum === 'YAYINDA';
+  ekran().innerHTML = `
+    ${mesaj ? bilgi(tur || 'ok', mesaj) : ''}
+    <div class="btnler" style="margin-bottom:16px">
+      <button type="button" class="btn ikincil" id="gGeriBtn">Listeye dön</button>
+      <div class="bosluk"></div>
+      <span class="rozet ${yayinda ? 'yayinda' : 'taslak'}">${yayinda ? 'Yayında' : 'Taslak'}</span>
+    </div>
+    <div class="kart">
+      <div class="satir">
+        <div class="alan">
+          <label for="gTarih">Tarih</label>
+          <input id="gTarih" type="date" value="${esc(k.tarih)}" />
+          <div class="not">Değişikliğin yayına alındığı gün.</div>
+        </div>
+        <div class="alan">
+          <label for="gBaslik">Başlık</label>
+          <input id="gBaslik" value="${esc(k.baslik)}" placeholder="Ne değişti?" />
+        </div>
+      </div>
+      <div class="alan">
+        <label for="gMetin">Metin</label>
+        <textarea id="gMetin" rows="4">${esc(k.metin)}</textarea>
+        <div class="not">Kısa tut. Müşterinin gördüğü değişiklik yazılır; iç düzenleme, yorum düzeltmesi ya da bağımlılık yükseltmesi yazılmaz.</div>
+      </div>
+    </div>
+    <div class="kart">
+      <div class="btnler">
+        <button type="button" class="btn ikincil" id="gKaydetBtn">Taslak kaydet</button>
+        <button type="button" class="btn" id="gYayinlaBtn">${yayinda ? 'Kaydet ve yayında tut' : 'Yayınla'}</button>
+        ${k.id && yayinda ? '<button type="button" class="btn ikincil" id="gGeriAlBtn">Yayından kaldır</button>' : ''}
+        ${k.id ? '<button type="button" class="btn tehlike" id="gSilBtn">Sil</button>' : ''}
+      </div>
+      <div class="not">Yayınladığında kayıt Güncellemeler sayfasında anında görünür.</div>
+    </div>`;
+
+  $('#gGeriBtn').addEventListener('click', () => guncellemeListesiEkrani());
+  $('#gKaydetBtn').addEventListener('click', () => guncellemeKaydet(false));
+  $('#gYayinlaBtn').addEventListener('click', () => guncellemeKaydet(true));
+  $('#gGeriAlBtn')?.addEventListener('click', async () => {
+    try {
+      await api(`/${gTaslak.id}/geri-al`, { method: 'POST' }, GUNCELLEME_TABANI);
+      guncellemeListesiEkrani('Kayıt yayından kaldırıldı.');
+    } catch (err) {
+      if (err.yetki) return girisEkrani(err.message);
+      guncellemeFormCiz(err.message, 'hata');
+    }
+  });
+  $('#gSilBtn')?.addEventListener('click', async () => {
+    /* ⚠️ Changelog girdisi kısa ve tek paragraf; blogdaki adres yazdırma
+       onayı burada fazla ağır kalıyor. Yine de tek tıkla silinmesin diye
+       düğme onay moduna geçiyor. */
+    const btn = $('#gSilBtn');
+    if (btn.dataset.onay !== '1') {
+      btn.dataset.onay = '1';
+      btn.textContent = 'Silmek için tekrar bas';
+      return;
+    }
+    try {
+      await api(`/${gTaslak.id}`, { method: 'DELETE' }, GUNCELLEME_TABANI);
+      guncellemeListesiEkrani('Kayıt silindi.');
+    } catch (err) {
+      if (err.yetki) return girisEkrani(err.message);
+      guncellemeFormCiz(err.message, 'hata');
+    }
+  });
+}
+
+function guncellemeFormuOku() {
+  gTaslak.tarih = $('#gTarih')?.value || gTaslak.tarih;
+  gTaslak.baslik = $('#gBaslik')?.value ?? gTaslak.baslik;
+  gTaslak.metin = $('#gMetin')?.value ?? gTaslak.metin;
+}
+
+async function guncellemeKaydet(yayinlaSonra) {
+  guncellemeFormuOku();
+  const btn = yayinlaSonra ? $('#gYayinlaBtn') : $('#gKaydetBtn');
+  btn.disabled = true;
+  const eski = btn.textContent;
+  btn.textContent = 'Kaydediliyor…';
+  try {
+    const veri = { tarih: gTaslak.tarih, baslik: gTaslak.baslik, metin: gTaslak.metin };
+    const yanit = gTaslak.id
+      ? await api(`/${gTaslak.id}`, { method: 'PATCH', body: JSON.stringify(veri) }, GUNCELLEME_TABANI)
+      : await api('/', { method: 'POST', body: JSON.stringify(veri) }, GUNCELLEME_TABANI);
+    gTaslak.id = yanit.kayit.id;
+    gTaslak.durum = yanit.kayit.durum;
+    if (yayinlaSonra) {
+      const y = await api(`/${gTaslak.id}/yayinla`, { method: 'POST' }, GUNCELLEME_TABANI);
+      gTaslak.durum = y.kayit.durum;
+      return guncellemeListesiEkrani('Kayıt yayınlandı ve sayfada görünüyor.');
+    }
+    guncellemeFormCiz('Taslak kaydedildi.', 'ok');
+  } catch (err) {
+    if (err.yetki) return girisEkrani(err.message);
+    btn.disabled = false;
+    btn.textContent = eski;
+    guncellemeFormCiz(err.message, 'hata');
+  }
+}
+
+async function guncellemeFormu(id) {
+  if (!id) {
+    gTaslak = { id: null, tarih: bugununTarihi(), baslik: '', metin: '', durum: 'TASLAK' };
+    return guncellemeFormCiz();
+  }
+  ekran().innerHTML = '<div class="kart">Yükleniyor…</div>';
+  try {
+    const govde = await api(`/${id}`, {}, GUNCELLEME_TABANI);
+    const k = govde.kayit;
+    gTaslak = { id: k.id, tarih: isoGun(k.tarih), baslik: k.baslik, metin: k.metin, durum: k.durum };
+    guncellemeFormCiz();
+  } catch (err) {
+    if (err.yetki) return girisEkrani(err.message);
+    ekran().innerHTML = bilgi('hata', err.message);
+  }
 }
 
 /* ——— FORM ———

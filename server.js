@@ -26,6 +26,7 @@ import insightsRouter from './routes/insights.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
 import blogRouter from './routes/blog.js';
+import guncellemeRouter from './routes/guncellemeler.js';
 import gscRouter from './routes/gsc.js';
 import mcpRouter from './routes/mcp.js';
 import prisma from './services/db/prisma.js';
@@ -385,6 +386,8 @@ app.use('/api/v1/gsc', gscRouter);
 app.use('/api/admin', adminRouter);
 /* Blog: panel uçları ADMIN korumalı, genel okuma uçları açık (gerekçe routes/blog.js). */
 app.use('/api/blog', blogRouter);
+/* Güncellemeler (changelog): aynı desen, gerekçe routes/guncellemeler.js. */
+app.use('/api/guncellemeler', guncellemeRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/edge', edgeRouter);
 app.use('/api/v1/edge', edgeRouter);
