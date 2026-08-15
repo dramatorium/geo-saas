@@ -225,6 +225,12 @@ app.get([
   '/verify-email',
   '/reset-password',
   '/dashboard',
+  /* Kurulum sihirbazının kendi adresi (08-15). Panel kabuğunun aynısını
+     serviyor; ayrımı `public/app.js` içindeki `route()` yapıyor. Gerekçe:
+     sihirbaz `/dashboard` üstünde çizilirken F5 kullanıcıyı panele düşürüyordu.
+     UYARI: bu satırın ikizi `landing/next.config.ts` -> EXPRESS_YOLLARI. Yalnız
+     biri eklenirse yol Next'e düşer ve kullanıcı 404 görür. */
+  '/kurulum',
   '/admin',
   '/billing',
   '/billing/result/:status',

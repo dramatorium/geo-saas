@@ -30,6 +30,10 @@ const EXPRESS_YOLLARI = [
   "/api/:path*",
   // panel SPA rotaları
   "/dashboard",
+  /* Kurulum sihirbazının kendi adresi (08-15); panel kabuğunu Express serviyor.
+     UYARI: ikizi `server.js` içindeki appShell listesi. Yalnız biri eklenirse
+     istek Next'e düşer ve kullanıcı yenileme sonrası 404 görür. */
+  "/kurulum",
   "/admin",
   "/billing",
   "/billing/:path*",

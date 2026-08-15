@@ -137,16 +137,21 @@ function kalicilikOrtami(onboardingWizard) {
  * `route()` içindeki geri yükleme bloğunu olduğu gibi koşturur.
  * Dönen: sihirbaz açıldı mı, yoksa akış panele mi devam etti.
  */
+/* Sihirbazın adresi kaynaktan okunuyor, teste elle yazılmıyor: adres değişirse
+   test yanlış bir sabiti doğrulamasın. */
+const SIHIRBAZ_ADRESI = (KOD.match(/const SIHIRBAZ_ADRESI = '([^']+)'/) || [])[1];
+
 function geriYuklemeKarari(yol, kayit) {
   const bas = KOD.indexOf('const sihirbazYolu =');
   const ifAt = KOD.indexOf('if (yarimSihirbaz) {', bas);
   const son = KOD.indexOf('}', ifAt) + 1;
   assert.ok(bas !== -1 && ifAt > bas && son > ifAt, 'geri yükleme bloğu bulunamadı (route yeniden yazılmış olabilir).');
+  assert.ok(SIHIRBAZ_ADRESI, 'SIHIRBAZ_ADRESI kaynakta bulunamadı.');
   let acilan = null;
   const sonuc = new Function(
-    'path', 'sihirbazDurumunuOku', 'kayitliSihirbaziAc',
+    'path', 'sihirbazDurumunuOku', 'kayitliSihirbaziAc', 'SIHIRBAZ_ADRESI',
     `${KOD.slice(bas, son)}\nreturn 'PANEL';`,
-  )(yol, () => kayit, (k) => { acilan = k; });
+  )(yol, () => kayit, (k) => { acilan = k; }, SIHIRBAZ_ADRESI);
   return { sihirbazAcildi: acilan !== null, paneleDevam: sonuc === 'PANEL' };
 }
 
@@ -193,13 +198,19 @@ test('sihirbaz adımlarında ÇIKIŞ DÜĞMESİ YOK (kullanıcı kararı)', () =
   }
 });
 
-test('yarım kalan sihirbaz YALNIZ /register yolunda geri yükleniyor', () => {
+test('yarım kalan sihirbaz YALNIZ sihirbaz adreslerinde geri yükleniyor', () => {
   const kayit = { step: 3, signup: false, url: 'https://ornek.test' };
 
-  const kayitYolu = geriYuklemeKarari('/register', kayit);
-  assert.equal(kayitYolu.sihirbazAcildi, true,
-    '/register geri yüklemiyor: kullanıcının bildirdiği asıl bug (kayıt akışında F5 → ilerleme gidiyor) geri gelir.');
-  assert.equal(kayitYolu.paneleDevam, false, '/register hem sihirbazı açıp hem panele devam ediyor.');
+  /* İki sihirbaz adresi var: `/register` kayıt akışının evi, `/kurulum` diğer
+     iki girişin (panelden "Siteni ekle", ödeme dönüşü). 08-14'te yalnız
+     birincisi vardı ve kullanıcı bugu ikinci kez bildirdi: sihirbaz
+     `/dashboard` üstünde çizildiği için orada F5 panele düşürüyordu. */
+  for (const yol of ['/register', SIHIRBAZ_ADRESI]) {
+    const k = geriYuklemeKarari(yol, kayit);
+    assert.equal(k.sihirbazAcildi, true,
+      `${yol} geri yüklemiyor: F5 sonrası kullanıcı ilerlemesini kaybeder (iki kez bildirilen bug).`);
+    assert.equal(k.paneleDevam, false, `${yol} hem sihirbazı açıp hem panele devam ediyor.`);
+  }
 
   for (const yol of ['/dashboard', '/', '/billing', '/profil', '/admin', '/tenant/abc']) {
     const k = geriYuklemeKarari(yol, kayit);

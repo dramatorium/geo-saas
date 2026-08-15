@@ -46,7 +46,10 @@ const installDownloadPayloads = new Map();
       doğrudan `localhost:3000/sozlesme` açılırsa çalışır (yerel geliştirme).
       Silmedim çünkü Next tarafı düşerse tek yedek onlar; ama metni onlarda
       DEĞİL Next'te güncelle, yoksa ayrışma geri gelir. */
-const APP_ROUTE_PATTERN = /^\/(?:login|register|forgot-password|resend-verification|verify-email|reset-password|dashboard|admin|billing|tenant)(?:\/|$)/;
+/* `kurulum` EKLENDİ (08-15): sihirbazın kendi adresi. Gerekçenin tamamı
+   `sihirbazAdresiniKoru()` üstünde; burada olmak zorunda, yoksa panel içinden
+   `/kurulum`a giden bağlantı SPA rotası sayılmaz ve tam sayfa gezinme yapar. */
+const APP_ROUTE_PATTERN = /^\/(?:login|register|forgot-password|resend-verification|verify-email|reset-password|dashboard|admin|billing|tenant|kurulum)(?:\/|$)/;
 
 function isAppRoutePath(pathname) {
   return APP_ROUTE_PATTERN.test(pathname);
@@ -669,15 +672,50 @@ const SIHIRBAZ_SAKLANAN_ALANLAR = [
       böylece sihirbazda kalan kullanıcı `/dashboard`a giderek her zaman panele
       ulaşabiliyor. Bu kuralı gevşetmeden önce adımlara görünür bir çıkış geri
       koy, yoksa kullanıcı 6 saat panele giremez (ölçülmüş kafes). */
+const SIHIRBAZ_ADRESI = '/kurulum';
+
+/* SİHİRBAZIN KENDİ ADRESİ (08-15).
+
+   KULLANICI BİLDİRİMİ: "onboarding'de sayfaya F5 yapınca yine panele atıyor."
+   Ölçüldü ve doğrulandı: kayıt akışı `/register` üstünde çizildiği için orada
+   F5 çalışıyordu, ama sihirbazın diğer iki girişi (panelden "yeni site ekle" ve
+   ödeme dönüşü) `/dashboard` üstünde çiziliyordu ve `route()` kaydı O YOLDA
+   bilerek yok sayıyordu. Yani ödemesini yapmış müşteri kurulumun ortasında
+   yenileme yapınca boş panele düşüyordu.
+
+   NEDEN "BİLEREK YOK SAYIYORDU": sihirbazda görünür bir çıkış düğmesi yok
+   (08-14 kullanıcı kararı, "Panele dön" komple kaldırıldı). Kayıt `/dashboard`da
+   da geri yüklenseydi, 2. adımda bırakan kullanıcı her panel ziyaretinde
+   sihirbaza geri fırlar ve panele HİÇ ulaşamazdı. Denetimde bu kafes ölçülmüştü.
+
+   ÇÖZÜM İKİSİNİ BİRDEN VERİYOR: sihirbaz kendi adresine taşındı. `/kurulum`
+   sihirbazın evi, `/dashboard` HER KOŞULDA panel. Yenileme sihirbazda kalıyor
+   çünkü adres sihirbazın; kafes kurulamıyor çünkü panelin adresi ayrı ve kayda
+   hiç bakmıyor. İki kararı birbirine bağlayan kırılgan denge ortadan kalktı.
+
+   BU ADRESİ KALDIRIRSAN İKİSİNDEN BİRİNİ FEDA EDERSİN. Önce hangisini
+   kaybettiğini ölç. */
+function sihirbazAdresiniKoru() {
+  /* `/register` DOKUNULMUYOR: kayıt akışının hesap adımında token yok ve o adım
+     kendi adresinde doğru çalışıyor. `/kurulum` token istiyor (aşağıda). */
+  if (location.pathname === SIHIRBAZ_ADRESI || location.pathname === '/register') return;
+  /* `replaceState`, `navigate` DEĞİL: `route()` yeniden koşarsa ekranı yeni
+     baştan çizer ve yazmakta olduğun formu sıfırlar. Burada yalnız adres
+     çubuğunu düzeltiyoruz, ekran zaten doğru. */
+  try { history.replaceState(null, '', SIHIRBAZ_ADRESI); } catch { /* eski tarayıcı: F5 dayanıklılığı kaybolur, akış çalışır */ }
+}
+
 function sihirbazDurumunuYaz() {
   // Hesap adımı yazılmıyor (parola + token yok); gerekçe yukarıda.
   if (!(Number(onboardingWizard.step) >= 1)) return;
-  /* ⚠️⚠️ ÖDEME ADIMI BİLEREK KAYDEDİLMİYOR. O adımda "İleri" YOK (ödeme duvarı,
-     08-12 kullanıcı kararı) ve vazgeçen kullanıcının tek çıkışı `/dashboard`a
-     gitmek. Kaydetseydik `route()` onu her panel ziyaretinde ödeme ekranına geri
-     fırlatırdı: duvar kafese dönerdi. Ödeme adımına dönüş zaten ayrı ve TEK
-     KULLANIMLIK bir yolla yapılıyor (`okami:odeme-paketi`). */
-  if (onboardingWizard.odemeBekliyor) return;
+  /* ÖDEME ADIMI DA KAYDEDİLİYOR (08-15 değişikliği). Burada `odemeBekliyor`
+     kaydı atlayan bir kapı vardı; gerekçesi "kaydedersek `route()` kullanıcıyı
+     her panel ziyaretinde ödeme ekranına geri fırlatır, duvar kafese döner"di.
+     O gerekçe sihirbaz kendi adresine taşınınca geçersiz kaldı: `/dashboard`
+     artık kaydı hiç okumuyor, yani panel ziyareti sihirbazı açamıyor. Kapı
+     dururken ödeme adımında F5 yapan kullanıcı sihirbazı kaybediyordu.
+     Ödeme adımına tek kullanımlık dönüş yolu (`okami:odeme-paketi`) YERİNDE
+     duruyor; o `/odeme` sayfasının kendini yenilemesi için, bu ise F5 için. */
   const veri = { s: SIHIRBAZ_DURUM_SURUMU, t: Date.now(), d: {} };
   SIHIRBAZ_SAKLANAN_ALANLAR.forEach((ad) => { veri.d[ad] = onboardingWizard[ad]; });
   try { sessionStorage.setItem(SIHIRBAZ_DURUM_ANAHTARI, JSON.stringify(veri)); }
@@ -1432,6 +1470,10 @@ function renderOnboardingWizard(zorla = false) {
      eklendiğinde kaydı yazmayı unutmak mümkün değil. Erken dönüş kapısının
      ÜSTÜNDE: çizim atlansa bile durum yazılmalı. */
   sihirbazDurumunuYaz();
+  /* Adres düzeltmesi de aynı huniden geçiyor (08-15). Sihirbazın üç girişi var
+     (kayıt, panelden yeni site, ödeme dönüşü) ve hepsi buraya uğruyor; girişlerin
+     her birine tek tek koysaydık yeni bir giriş eklendiğinde unutulurdu. */
+  sihirbazAdresiniKoru();
   /* ⚠️⚠️ İKİ AYRI KOŞUL, İKİSİ DE GEREKLİ (08-12, kullanıcı: "checkout
      sayfası sabit kalsın"):
        · `odemeKilidi` → "Ödemeye geç"e basıldığı ANDAN itibaren donuyoruz.
@@ -3566,15 +3608,20 @@ function renderKvkk() {
       yasal metin giriş yoluna göre değişir, 08-14'te tam bu ölçüldü. */
 function renderTerms() {
   legalShell('Kullanım Şartları', '7 Ağustos 2026', [
-    // ⚠️⚠️ 2026-08-07: KİMLİK BİLGİSİ EKLENDİ, üstteki cümleye DOKUNULMADI.
-    //    6563 s. E-Ticaret K. md.3 hizmet sağlayıcının adı/adresi/VKN/iletişimini sitede
-    //    kolayca ulaşılabilir kılmayı zorunlu tutuyor; belgede bu bilgiler hiç yoktu.
-    // ⚠️ ŞAHIS ŞİRKETİ: "Ltd. Şti."/"A.Ş." YAZMA, MERSİS yok, isim tescili yok (® / ™ yok).
-    // ⚠️ ADRES SAHİBİN EV ADRESİ — JSON-LD/llms.txt/sitemap'e KOYMA.
-    // ⚠️⚠️ AYNI BİLGİ üç yerde daha: public/kvkk.html + landing/src/lib/kunye.ts (Next tarafı,
-    //    KVKK + Şartlar + footer künyesi oradan okuyor). Ayrışırsa yasal metin yanlış olur.
+    /* KİMLİK BİLGİSİ BURADA YAZILI DEĞİL, KASITLI (08-15).
+       6563 s. E-Ticaret K. md.3 hizmet sağlayıcının adı/adresi/VKN/iletişimini
+       sitede kolayca ulaşılabilir kılmayı zorunlu tutuyor. O yükümlülüğü
+       ÜRETİMDEKİ tek gerçek sürüm karşılıyor: `landing/src/app/sozlesme`,
+       künyeyi `landing/src/lib/kunye.ts`ten okuyor. 08-15'te canlıda ölçüldü,
+       ad + VKN + adres orada basılıyor.
+       NEDEN BURADAN ÇIKARILDI: kayıtlı adres sahibin EV adresi ve bu dosya
+       derlenmeden servis ediliyor. Metin burada dururken panele giren herkes
+       "kaynağı görüntüle" ile adresi okuyabiliyordu, yasal sayfaya hiç
+       uğramadan; arama motoru ve tarayıcı botları için de tek bir JS isteği
+       yetiyordu. Ölçüm 08-15: canlı /app.js içinde VKN 1 kez geçiyordu.
+       BURAYA GERİ YAZMA. Künye güncellenecekse `kunye.ts`te güncelle. */
     legalSec('1. Taraflar ve Kabul', `<p>Bu şartlar, <b>Okami</b> ("Hizmet Sağlayıcı") ile hizmeti kullanan siz ("Kullanıcı") arasındadır. Hesap oluşturarak bu şartları kabul etmiş olursunuz.</p>
-      <p>Hizmet sağlayıcı: <b>Kadirhan Aydın</b> (Okami markasıyla faaliyet gösteren şahıs işletmesi) · VKN: <b>1130913574</b> · Adres: İslampaşa Mah. Kıyı Sk. Ekmeller Sitesi No: 8 D: 6, Merkez/Rize · E-posta: <b>info@okamihub.com</b>.</p>`),
+      <p>Hizmet sağlayıcının yasal künyesi (ad, VKN, adres, iletişim) yayımlanan sözleşme metninde yer alır: <a href="/sozlesme" class="underline">okamihub.com/sozlesme</a>. İletişim: <b>info@okamihub.com</b>.</p>`),
     legalSec('2. Hizmet Tanımı', `<p>Okami, işletmenizin yapay zekâ motorlarındaki görünürlüğünü ölçen, JSON-LD/llms.txt gibi varlıklar üreten ve içerik önerileri sunan bir yazılım hizmetidir.</p>`),
     legalSec('3. Hesap ve Güvenlik', `<p>Doğru ve güncel bilgi vermekle ve hesap/parola güvenliğinizden yükümlüsünüz. Hesabınız altındaki etkinliklerden siz sorumlusunuz.</p>`),
     legalSec('4. Kabul Edilebilir Kullanım', `<p>Yalnızca sahibi olduğunuz veya analiz için yetkili olduğunuz siteleri tarayın. Hizmeti yasa dışı amaçlarla, başkalarının haklarını ihlal edecek veya sistemi kötüye kullanacak şekilde kullanmak yasaktır.</p>`),
@@ -13215,27 +13262,38 @@ function route() {
     renderSignupOnboarding({ paket: bekleyenOdeme, odemeBekliyor: true });
     return;
   }
-  /* ⚠️⚠️ YARIM KALAN SİHİRBAZI BIRAKTIĞI ADIMDA AÇ — AMA YALNIZ `/register`DE.
-     Kullanıcının bildirdiği asıl bug buydu: "onboarding ekranında refresh atınca
-     panele atıyordu"; kayıt akışında adres `/register`de kaldığı için yenileme
-     artık kullanıcıyı bıraktığı adımda buluyor.
-     ⚠️⚠️ `/dashboard` VE KÖK BİLEREK ÇIKARILDI (08-14 kullanıcı kararı:
-        sihirbazdaki "Panele dön" düğmesi "komple" kaldırıldı). O düğme
-        kaldırıldıktan sonra geri yükleme geniş bırakılsaydı KAFES geri gelirdi:
-        2.-4. adımda bırakılan sihirbaz her panel ziyaretinde yeniden açılıyor ve
-        kullanıcının panele ulaşacak hiçbir yolu kalmıyordu (ölçüldü, denetim
-        bulgusu). Şimdi `/dashboard` her koşulda PANELİ açıyor; kayıt silinmiyor,
-        yalnız o yolda yok sayılıyor, yani `/register`e dönen kullanıcı kaldığı
-        yerden devam edebiliyor.
-     ⚠️ Bu iki karar BİRLİKTE durmak zorunda: adımlara çıkış düğmesi geri
-        eklenmeden `/dashboard`ı bu listeye geri koyma.
-     ⚠️ Kayıt iki yerde siliniyor: kurulum tamamlanınca ve `store.clear()`
-        (çıkış / 401). Bunun dışında 6 saatlik ömrüyle ya da sekme kapanınca
-        sönümleniyor (`sessionStorage`). */
-  const sihirbazYolu = path === '/register';
+  /* YARIM KALAN SİHİRBAZI BIRAKTIĞI ADIMDA AÇ — SİHİRBAZIN KENDİ ADRESLERİNDE.
+     Kullanıcının iki kez bildirdiği bug: "onboarding'de F5 yapınca panele
+     atıyor". Liste 08-14'te yalnız `/register`di ve o gün eksikti: sihirbaz
+     panelden "yeni site ekle" ile ve ödeme dönüşünde `/dashboard` üstünde de
+     çiziliyor, orada F5 kullanıcıyı panele düşürüyordu (08-15'te ölçüldü).
+     ARTIK `/kurulum` VAR ve sihirbaz oraya taşınıyor; gerekçesi
+     `sihirbazAdresiniKoru()` üstünde.
+
+     `/dashboard` VE KÖK LİSTEDE YOK, DEĞİŞMEDİ. Sihirbazda görünür çıkış
+     düğmesi yok (08-14 kullanıcı kararı, "Panele dön" komple kaldırıldı); panel
+     adresleri kaydı geri yükleseydi 2.-4. adımda bırakan kullanıcı her panel
+     ziyaretinde sihirbaza fırlar ve panele hiç ulaşamazdı (denetimde ölçülen
+     kafes). Panelin adresi kayda bakmıyor, sihirbazın adresi bakıyor: ikisi
+     ayrı olduğu için artık birinden feragat etmek gerekmiyor.
+
+     Kayıt iki yerde siliniyor: kurulum tamamlanınca ve `store.clear()` (çıkış /
+     401). Bunun dışında 6 saatlik ömrüyle ya da sekme kapanınca sönümleniyor
+     (`sessionStorage`). */
+  const sihirbazYolu = path === '/register' || path === SIHIRBAZ_ADRESI;
   const yarimSihirbaz = sihirbazYolu ? sihirbazDurumunuOku() : null;
   if (yarimSihirbaz) {
     kayitliSihirbaziAc(yarimSihirbaz);
+    return;
+  }
+  /* KAYITSIZ `/kurulum` PANELE GİDER (08-15). Bu adrese üç yoldan gelinebilir:
+     yenileme (kayıt var, yukarıda yakalandı), adres çubuğuna elle yazma ve
+     ödeme onay sayfasından dönüş. Son ikisinde kurulacak bir şey yoksa boş
+     sihirbaz açmak yanlış olurdu: aboneliğini YENİLEYEN mevcut müşteri de
+     ödeme sonrası buraya düşebiliyor ve ona "yeni site ekle" formu çıkardı.
+     Kayıt yoksa hüküm net: kurulum yok, panele git. */
+  if (path === SIHIRBAZ_ADRESI) {
+    navigate('/dashboard', { replace: true });
     return;
   }
   // PANEL YENİDEN TASARIM: yeni prototip overview = VARSAYILAN panel ekranı (/, /dashboard, vb.).
