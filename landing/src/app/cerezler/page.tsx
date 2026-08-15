@@ -129,11 +129,13 @@ export default function Cerezler() {
         <p>
           Sitenin çalışması için <V>zorunlu</V> olan kayıtlar, hizmeti sunabilmek amacıyla her
           hâlükârda kullanılır ve açık rızaya tabi değildir. Bunların dışındaki{" "}
-          <V>reklam ve pazarlama</V> çerezleri ise <V>yalnızca açık rızanızla</V> yerleştirilir.
-          Siteye ilk girişinizde gösterilen bilgilendirme bandında tercihinizi belirtmeden bu
-          çerezler cihazınıza kaydedilmez ve ilgili üçüncü taraf hizmetlerine hiçbir istek
-          gönderilmez. Tek istisna <V>ödeme onay sayfasıdır</V>: satın alma tamamlandığında
-          Google Ads dönüşüm etiketi orada rızadan bağımsız yüklenir. Reklam tercihiniz kapalıysa
+          <V>reklam, pazarlama ve ölçüm</V> çerezleri ise <V>yalnızca açık rızanızla</V>{" "}
+          yerleştirilir: tercihinizi belirtmeden bu çerezler cihazınıza kaydedilmez, reklam
+          kimliğiniz ve kullanım veriniz işlenmez. Google etiketi ise sayfa açılırken{" "}
+          <V>her hâlükârda yüklenir</V> ve bu sırada Google&rsquo;a bir istek gider; bu istek
+          IP adresinizi, tarayıcı bilginizi ve görüntülediğiniz sayfanın adresini içerir.
+          Rıza vermediğiniz sürece etiket <V>çerezsiz</V> çalışır. Ödeme onay sayfasında ise
+          dönüşüm ölçümü tercihinizden bağımsız çalışır; reklam tercihiniz kapalıysa orada da
           etiket çerezsiz çalışır ve cihazınıza reklam çerezi yazılmaz.
         </p>
         <p>
@@ -169,9 +171,9 @@ export default function Cerezler() {
           Sitemizde <V>analitik</V> amaçlı çerez kullanılmaktadır: Google Analytics 4
           (ölçüm kimliği <V>G-CE74RCJY83</V>) ile hangi sayfaların görüntülendiğini ve
           ziyaretin nereden geldiğini ölçüyoruz. Bu çerezler yalnızca açık rızanızla
-          yerleştirilir; rıza vermezseniz Google&apos;a hiçbir istek gitmez. Ölçüm tercihi
-          reklam tercihiyle aynı anahtarda toplanmıştır, yani ikisini birlikte kabul eder
-          ya da birlikte reddedersiniz.
+          yerleştirilir; rıza vermediğiniz sürece cihazınıza analitik çerez yazılmaz ve
+          ziyaretiniz bir kimliğe bağlanmaz. Ölçüm tercihi reklam tercihiyle aynı anahtarda
+          toplanmıştır, yani ikisini birlikte kabul eder ya da birlikte reddedersiniz.
         </p>
       </Madde>
 

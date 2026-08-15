@@ -1,12 +1,20 @@
 /**
- * Google Analytics 4, rıza kapısının ARKASINDA olsun ve metinler onu anlatsın.
+ * Google Analytics 4 kurulumu: etiket her sayfada, çerez yalnız rızayla.
  *
- * Google'ın arayüzü "etiketi her sayfanın <head>'ine yapıştırın" diyor. O blok
- * BURAYA YAPIŞTIRILMADI, bilerek: `gtag.js`i koşulsuz yüklüyor ve sitenin
- * "basic" kipini (rıza gelene kadar googletagmanager.com'a hiçbir istek yok)
- * sessizce iptal ederdi. Google'ın kendi uyarısı da "sayfa başına birden fazla
- * Google etiketi eklemeyin" diyor; Ads etiketi zaten var, doğru desen tek
- * yükleyici ve ürün başına bir `config`.
+ * ⚠️⚠️ KİP 08-15'TE DEĞİŞTİ, İKİ AŞAMALI OLDU:
+ *    1. Önce "basic": etiket ancak rıza verilince yükleniyordu. Google'ın
+ *       kurulum talimatındaki ham blok bilerek yapıştırılmamıştı.
+ *    2. Sonra "advanced" (kullanıcı talimatı iki kez iletip "düzgün bir şekilde
+ *       ekle, Google'ın dediği gibi" dedi): etiket artık KOŞULSUZ yükleniyor.
+ *       Sebep pratik: basic kipte GA4 paneli rıza verilene kadar "veri yok"
+ *       gösteriyor ve Google'ın etiket doğrulaması etiketi hiç bulamıyor.
+ *
+ * BUGÜNKÜ SÖZLEŞME, üç madde ve üçü de burada korunuyor:
+ *    · Etiket her sayfada yükleniyor (Google'ın talimatı).
+ *    · Yükleyici SAYFA BAŞINA BİR TANE (Google'ın "birden fazla Google etiketi
+ *      eklemeyin" uyarısı); iki ürün tek yükleyiciye `config` ile bağlanıyor.
+ *    · Rıza gelene kadar dört sinyal de `denied`, yani çerez yazılmıyor ve
+ *      kullanıcı kimliğe bağlanmıyor.
  *
  * ⚠️ İKİ KOPYA: `public/cerez.js` (Express) ve `landing/public/cerez.js` (Next).
  *    Üretimde servis edilen LANDING kopyası, ama ikisi ayrışmamalı.
@@ -27,15 +35,23 @@ for (const dosya of KOPYALAR) {
     assert.ok(oku(dosya).includes(OLCUM_KIMLIGI), 'ölçüm kimliği yok.');
   });
 
-  test(`${dosya}: etiket rızadan ÖNCE yüklenmiyor`, () => {
+  test(`${dosya}: etiket her sayfada, ama TEK yükleyici`, () => {
     const kaynak = oku(dosya);
-    /* Yükleyici tek bir yerde ve yalnız `rizayiUygula` içinden çağrılıyor.
-       Modül gövdesinde koşulsuz bir `gtag.js` script'i OLMAMALI. */
     const yukleyiciSayisi = (kaynak.match(/googletagmanager\.com\/gtag\/js/g) || []).length;
     assert.equal(yukleyiciSayisi, 1,
       'birden fazla gtag.js yükleyicisi var; Google "sayfa başına tek Google etiketi" diyor.');
     assert.ok(!/<script[^>]*googletagmanager/i.test(kaynak),
-      'ham Google bloğu yapıştırılmış: rıza kapısı devre dışı kalır.');
+      'ham Google bloğu yapıştırılmış: yükleyici iki kez eklenir ve consent sırası bozulur.');
+
+    /* ADVANCED KİP: yükleme `basla()` içinden KOŞULSUZ yapılıyor, yani rıza
+       kararından bağımsız. Bu çağrı kaldırılırsa GA4 rıza verilene kadar hiç
+       veri görmez ve Google etiketi doğrulayamaz. */
+    const basla = kaynak.slice(kaynak.indexOf('function basla()'));
+    const govde = basla.slice(0, basla.indexOf('\n  }'));
+    assert.match(govde, /etiketiYukle\(\[ADS_KIMLIK, GA_KIMLIK\]\)/,
+      'basla() etiketi koşulsuz yüklemiyor: Google talimatı "her sayfa" diyor.');
+    assert.ok(govde.indexOf('etiketiYukle') < govde.indexOf('kararOku'),
+      'yükleme karar okumaya bağlanmış; koşulsuz olmalı.');
   });
 
   test(`${dosya}: analytics_storage varsayılanda denied, rızayla granted`, () => {
@@ -78,6 +94,30 @@ for (const dosya of KOPYALAR) {
 test('iki kopya ayrışmamış', () => {
   assert.equal(oku(KOPYALAR[0]), oku(KOPYALAR[1]),
     'cerez.js kopyaları farklı; üretimde landing kopyası servis ediliyor, panel ise Express kopyasını referans alıyor.');
+});
+
+test('yasal metinler "rıza öncesi istek gitmez" DEMİYOR (advanced kip)', () => {
+  /* ⚠️⚠️ EN KRİTİK NÖBETÇİ. Basic kipte üç metin de "rıza vermezseniz Google'a
+     hiçbir istek gitmez" diyordu ve o gün DOĞRUYDU. Advanced kipe geçince o
+     cümle yalan oldu; üçü birden düzeltildi. Kipi geri alan biri metinleri de
+     geri almazsa bu test kırmızıya döner ve sebebini söyler. */
+  const iddialar = [
+    ['landing/src/app/cerezler/page.tsx', /hiçbir istek\s*\n?\s*gönderilmez/],
+    ['landing/src/app/cerezler/page.tsx', /Google&apos;a hiçbir istek gitmez/],
+    ['landing/src/app/gizlilik/page.tsx', /rıza vermezseniz etiket hiç yüklenmez/],
+    ['landing/src/app/kvkk/page.tsx', /ne\s*\n?\s*çerez yazılır ne de Google&rsquo;a herhangi bir istek gönderilir/],
+  ];
+  for (const [sayfa, desen] of iddialar) {
+    assert.ok(!desen.test(oku(sayfa)),
+      `${sayfa} hâlâ "rıza öncesi istek gitmez" diyor; etiket artık koşulsuz yükleniyor, bu cümle yalan.`);
+  }
+  /* Ve yerine gerçeği söylüyor olmalı. */
+  assert.match(oku('landing/src/app/cerezler/page.tsx'), /her hâlükârda yüklenir/,
+    'çerez metni etiketin koşulsuz yüklendiğini söylemiyor.');
+  assert.match(oku('landing/src/app/kvkk/page.tsx'), /rızadan bağımsız yüklenir/,
+    'KVKK metni etiketin koşulsuz yüklendiğini söylemiyor.');
+  assert.match(oku('landing/src/app/gizlilik/page.tsx'), /her hâlükârda yüklenir/,
+    'gizlilik metni etiketin koşulsuz yüklendiğini söylemiyor.');
 });
 
 test('yasal metinler GA4ü anlatıyor', () => {

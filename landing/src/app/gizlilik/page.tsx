@@ -69,7 +69,11 @@ export default function Gizlilik() {
           Bunun dışında, sitemizde reklam performansımızı ölçmek amacıyla Google Ads dönüşüm ölçüm
           etiketi ve site kullanımını ölçmek amacıyla Google Analytics 4 kullanılmaktadır; bu
           etiketler site ziyaretine ilişkin verileri Google ile
-          paylaşır. <V>Bu yalnızca açık rızanızla olur:</V> rıza vermezseniz etiket hiç yüklenmez.
+          paylaşır. <V>Çerez ve kimliğe bağlı işleme yalnızca açık rızanızla olur:</V> rıza
+          vermediğiniz sürece cihazınıza çerez yazılmaz ve ziyaretiniz bir kimliğe bağlanmaz.
+          Etiketin kendisi ise sayfa açılırken her hâlükârda yüklenir ve bu sırada
+          Google&rsquo;a IP adresinizi, tarayıcı bilginizi ve sayfa adresini içeren bir istek
+          gider.
           Tek istisna <V>ödeme onay sayfasıdır</V>: satın alma tamamlandığında Google Ads dönüşüm
           etiketi orada rızadan bağımsız yüklenir. Reklam tercihiniz kapalıysa etiket çerezsiz
           çalışır ve cihazınıza reklam çerezi yazılmaz. Kullanılan çerezlerin tam listesi ve tercih
