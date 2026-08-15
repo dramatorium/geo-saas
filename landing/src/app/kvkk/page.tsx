@@ -296,13 +296,26 @@ export default function Kvkk() {
           Hizmetin çalışması için zorunlu yerel depolama kayıtları tutulur (tema tercihi, oturum
           anahtarı).
         </p>
+        {/* KRİTİK: 08-15 DENETİMİ: "tercihinizi belirtmeden ne çerez yazılır ne de
+            Google'a herhangi bir istek gönderilir" cümlesi ödeme onay sayfası
+            eklendikten sonra gerçeğe aykırı hâle geldi. `public/tesekkur.html`
+            cerez.js'i bilerek yüklemiyor; kararı olmayan kullanıcı oraya
+            düştüğünde consent varsayılanı granted yazılıyor, yani hem
+            googletagmanager'a istek gidiyor hem _gcl_au yazılabiliyor.
+            İstisna cümlesi /cerezler ve /gizlilik ile AYNI olguyu anlatıyor;
+            üçü birlikte güncellenmeli. Bağı `test/yasal-cerez-istisnasi.test.js`
+            tutuyor: tesekkur.html cerez.js yüklemediği sürece üç sayfa da bu
+            istisnayı taşımak zorunda. */}
         <p>
           Bunun yanında, reklam performansımızı ölçmek amacıyla sitemizde{" "}
           <V>Google Ads dönüşüm ölçüm etiketi</V> kullanılmaktadır. Bu etiketin yerleştirdiği
           çerezler (örneğin <V>_gcl_au</V>) <V>yalnızca açık rızanızla</V> cihazınıza kaydedilir;
           siteye ilk girişinizde gösterilen bilgilendirme bandında tercihinizi belirtmeden ne
-          çerez yazılır ne de Google&rsquo;a herhangi bir istek gönderilir. Sağlayıcı Google
-          Ireland Limited ve Google LLC olup, bu kapsamdaki veriler yurt dışına aktarılmaktadır.
+          çerez yazılır ne de Google&rsquo;a herhangi bir istek gönderilir. Tek istisna{" "}
+          <V>ödeme onay sayfasıdır</V>: satın alma tamamlandığında Google Ads dönüşüm etiketi orada
+          rızadan bağımsız yüklenir. Reklam tercihiniz kapalıysa etiket çerezsiz çalışır ve
+          cihazınıza reklam çerezi yazılmaz. Sağlayıcı Google Ireland Limited ve Google LLC olup,
+          bu kapsamdaki veriler yurt dışına aktarılmaktadır.
         </p>
         <p>
           Rıza vermemeniz siteyi kullanmanıza engel değildir. Tercihinizi dilediğiniz zaman

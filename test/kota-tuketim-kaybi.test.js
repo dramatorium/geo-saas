@@ -38,6 +38,7 @@ import { processAssetGeneration } from '../services/queue/processors/assetGenera
 import { boostKotasiniBirak, boostKotasiniTuket, boostUretimKapisi } from '../services/boost/boostQuota.js';
 import {
   USAGE_OPERATIONS,
+  __settleGeriCekilmeSifirla,
   getWorkspaceUsage,
   settlePendingConsumptions,
   sweepStaleReservations,
@@ -53,6 +54,9 @@ const sahteLlmsTxt = async (tenant) => ({ markdown: `# ${tenant.name}`, content:
 
 beforeEach(() => {
   prisma.__reset();
+  /* Geri çekilme SÜREÇ-İÇİ bir Map: aynı dosyadaki bir test onu kurarsa sonraki
+     testler borç taramasını hiç koşturmaz ve sebebi görünmez. */
+  __settleGeriCekilmeSifirla();
   prisma.__seed('workspace', [{ id: WS, name: 'Tüketim WS', plan: 'PRO' }]);
   prisma.__seed('tenant', [{
     id: TENANT,
@@ -366,6 +370,224 @@ test('kontrol: tüketim çalıştığında kota normal düşüyor, damga yok', a
   const rez = await prisma.usageReservation.findMany({ where: { workspaceId: WS } });
   assert.equal(rez[0].status, 'CONSUMED');
   assert.equal(rez[0].consumeFailedAt, null, 'sağlıklı yolda borç damgası olmamalı');
+});
+
+/* ─────── 4. SIRA: BORÇ KAPATMA → SIZMIŞI BIRAKMA → SAYIM → REZERVASYON ───────
+   ⚠️⚠️ 08-15 DENETİM BULGUSU: "sıra doğru ama DAVRANIŞSAL bir sıra testi yok,
+      sıra bozulursa hiçbir test kırmızı vermez". Aşağıdaki iki test o boşluğu
+      kapatıyor; biri sonucu (sıra bozulunca müşteri yanlış yere 402 yer), biri
+      işlem sırasının kendisini ölçüyor. */
+
+/**
+ * Rezervasyon yolundaki DB işlemlerini SIRAYLA kaydeder.
+ * ⚠️ Sahte istemcide `$transaction` fake'in KENDİSİNİ tx olarak veriyor, yani
+ *    işlemin İÇİNDEKİ çağrılar da bu sarmalayıcılardan geçiyor (gerçek Prisma'da
+ *    tx ayrı bir istemci olurdu; ölçtüğümüz şey sıra, o fark burada önemsiz).
+ */
+function islemGunlugu() {
+  const rez = prisma.usageReservation;
+  const olay = prisma.usageEvent;
+  const gunluk = [];
+  const gercek = {
+    findMany: rez.findMany.bind(rez),
+    updateMany: rez.updateMany.bind(rez),
+    count: rez.count.bind(rez),
+    create: rez.create.bind(rez),
+    olayCount: olay.count.bind(olay),
+  };
+  rez.findMany = async (args) => {
+    if (args?.where?.consumeFailedAt) gunluk.push('borc-listesi');
+    return gercek.findMany(args);
+  };
+  rez.updateMany = async (args) => {
+    if (args?.data?.status === 'CONSUMED') gunluk.push('borc-kapatma');
+    if (args?.data?.releaseReason === 'stale-sweep') gunluk.push('sizmis-birakma');
+    return gercek.updateMany(args);
+  };
+  rez.count = async (args) => { gunluk.push('sayim'); return gercek.count(args); };
+  olay.count = async (args) => { gunluk.push('sayim'); return gercek.olayCount(args); };
+  rez.create = async (args) => { gunluk.push('yeni-rezervasyon'); return gercek.create(args); };
+  return {
+    gunluk,
+    geriAl() {
+      rez.findMany = gercek.findMany;
+      rez.updateMany = gercek.updateMany;
+      rez.count = gercek.count;
+      rez.create = gercek.create;
+      olay.count = gercek.olayCount;
+    },
+  };
+}
+
+test('SIRA (davranış): sızmış rezervasyon AYNI istekte bırakılıyor, kota o istekte açılıyor', async () => {
+  // 29/30 gerçekten kullanılmış + son slotu SIZMIŞ (damgasız, 8 saatlik) bir satır tutuyor.
+  for (let i = 0; i < 29; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await prisma.usageEvent.create({
+      data: {
+        workspaceId: WS, operation: USAGE_OPERATIONS.BOOST_RUN, periodKey: AY,
+        amount: 1, reason: 'kullanıldı', reservationId: `dolgu-${i}`,
+      },
+    });
+  }
+  prisma.__seed('usageReservation', [{
+    id: 'sizmis-son-slot', workspaceId: WS, operation: USAGE_OPERATIONS.BOOST_RUN,
+    periodKey: AY, amount: 1, reason: 'worker job kaybetti', status: 'RESERVED',
+    createdAt: new Date(Date.now() - 8 * SAAT),
+  }]);
+
+  const kapi = await boostUretimKapisi(TENANT, { source: 'CONTENT_CHANGE' });
+  assert.equal(
+    kapi.izinli, true,
+    'süpürme SAYIMDAN SONRA koşarsa (ya da `await` düşerse) sızmış satır kotayı doldurur ve müşteri HAK ETTİĞİ üretim için 402 yer',
+  );
+  assert.equal(
+    (await prisma.usageReservation.findUnique({ where: { id: 'sizmis-son-slot' } })).status,
+    'RELEASED',
+  );
+});
+
+test('SIRA (işlem günlüğü): borç kapatma → bırakma → sayım → rezervasyon', async () => {
+  /* Damgalı borç: üretim yapıldı, tüketim yazılamadı. Bu satır AYNI çağrıda
+     kapanmalı ki bir sonraki adım onu `UsageEvent` olarak saysın. */
+  prisma.__seed('usageReservation', [{
+    id: 'borc-1', workspaceId: WS, tenantId: TENANT, operation: USAGE_OPERATIONS.BOOST_RUN,
+    periodKey: AY, amount: 1, reason: 'boost', status: 'RESERVED',
+    createdAt: new Date(Date.now() - 1 * SAAT),
+    consumeFailedAt: new Date(Date.now() - 30 * 60 * 1000),
+    consumeFailReason: 'P2034: write conflict',
+  }]);
+
+  const izleyici = islemGunlugu();
+  try {
+    const kapi = await boostUretimKapisi(TENANT, { source: 'CONTENT_CHANGE' });
+    assert.equal(kapi.izinli, true);
+  } finally {
+    izleyici.geriAl();
+  }
+
+  const ilk = (ad) => izleyici.gunluk.indexOf(ad);
+  assert.ok(ilk('borc-listesi') >= 0, 'borç taraması rezervasyon yolunda HİÇ koşmadı');
+  assert.ok(
+    ilk('borc-kapatma') > ilk('borc-listesi') && ilk('borc-kapatma') >= 0,
+    `borç kapatılmadı, günlük: ${izleyici.gunluk.join(' > ')}`,
+  );
+  assert.ok(
+    ilk('sizmis-birakma') > ilk('borc-kapatma'),
+    'ÖNCE KAPAT SONRA BIRAK: ters sıra, damgalı borcu RELEASED yazma sınıfını (bedava üretim) geri açar',
+  );
+  assert.ok(
+    ilk('sayim') > ilk('sizmis-birakma'),
+    'süpürme SAYIMDAN ÖNCE bitmeli; sonra koşarsa kapatılmamış borç kotadan düşmez',
+  );
+  assert.ok(
+    ilk('yeni-rezervasyon') > ilk('sayim'),
+    'yeni rezervasyon sayımdan SONRA yazılmalı (kendi kendini sayardı)',
+  );
+
+  // Sonuç: borç `UsageEvent`e döndü, yeni rezervasyon da açıldı.
+  assert.equal((await prisma.usageReservation.findUnique({ where: { id: 'borc-1' } })).status, 'CONSUMED');
+  assert.equal(await prisma.usageEvent.count(), 1);
+});
+
+/* ─────────── 5. SICAK YOL GERİ ÇEKİLMESİ (yük valfi, doğruluk kapısı DEĞİL) ───────────
+   ⚠️ Ölçülen amplifikasyon: bozuk durumda rezervasyon başına 25 borç × 3 deneme
+      = 75 Serializable işlem, üstelik borçların sebebi ZATEN çakışma. */
+
+/** Kaç kez CONSUMED yazımı denendi (borç kapatma girişimi sayacı). */
+function kapatmaDenemeSayaci() {
+  const tablo = prisma.usageReservation;
+  const gercek = tablo.updateMany.bind(tablo);
+  const sayac = { deneme: 0 };
+  tablo.updateMany = async (args) => {
+    if (args?.data?.status === 'CONSUMED') {
+      sayac.deneme += 1;
+      throw p2034(); // kalıcı arıza: kapatma ilerlemiyor
+    }
+    return gercek(args);
+  };
+  sayac.geriAl = () => { tablo.updateMany = gercek; };
+  return sayac;
+}
+
+function borcuEk(id = 'borc-kalici') {
+  prisma.__seed('usageReservation', [{
+    id, workspaceId: WS, tenantId: TENANT, operation: USAGE_OPERATIONS.BOOST_RUN,
+    periodKey: AY, amount: 1, reason: 'boost', status: 'RESERVED',
+    createdAt: new Date(Date.now() - 1 * SAAT),
+    consumeFailedAt: new Date(Date.now() - 30 * 60 * 1000),
+    consumeFailReason: 'P2034: write conflict',
+  }]);
+}
+
+test('GERİ ÇEKİLME: kapatılamayan borç sıcak yolu arka arkaya yakmıyor', async () => {
+  borcuEk();
+  const sayac = kapatmaDenemeSayaci();
+  try {
+    const simdi = Date.now();
+    await sweepStaleReservations({ workspaceId: WS, now: simdi });
+    const ilkTur = sayac.deneme;
+    assert.ok(ilkTur >= 1, 'ilk turda kapatma denenmeliydi');
+
+    await sweepStaleReservations({ workspaceId: WS, now: simdi + 1000 });
+    assert.equal(
+      sayac.deneme, ilkTur,
+      'ESKİ KODDA HER İSTEK YENİDEN DENİYORDU: DB sıkışıkken sistem kendi üstüne yük biniyordu',
+    );
+
+    // Pencere dolunca yeniden deniyor (borç asılı kalmasın).
+    await sweepStaleReservations({ workspaceId: WS, now: simdi + 61 * 1000 });
+    assert.ok(sayac.deneme > ilkTur, 'geri çekilme kalıcı olmamalı');
+  } finally {
+    sayac.geriAl();
+  }
+});
+
+test('GERİ ÇEKİLME kotayı BOZMUYOR: borç RESERVED kalıyor, üretim bedavaya dönmüyor', async () => {
+  borcuEk();
+  const sayac = kapatmaDenemeSayaci();
+  try {
+    const simdi = Date.now();
+    await sweepStaleReservations({ workspaceId: WS, now: simdi });
+    await sweepStaleReservations({ workspaceId: WS, now: simdi + 1000 }); // atlanan tur
+  } finally {
+    sayac.geriAl();
+  }
+
+  const rez = await prisma.usageReservation.findUnique({ where: { id: 'borc-kalici' } });
+  assert.equal(rez.status, 'RESERVED', 'damgalı borç geri çekilmede BIRAKILMAMALI');
+  const usage = await getWorkspaceUsage(WS);
+  assert.equal(usage.boostRuns.reserved, 1);
+  assert.equal(usage.boostRuns.remaining, 29, 'kota tutuluyor: erteleme bedava üretim açmıyor');
+});
+
+test('GERİ ÇEKİLME haftalık backstop\'u ASLA atlamıyor (workspaceId yok)', async () => {
+  borcuEk();
+  const sayac = kapatmaDenemeSayaci();
+  try {
+    const simdi = Date.now();
+    await sweepStaleReservations({ workspaceId: WS, now: simdi }); // geri çekilmeyi kurar
+    const sicakTur = sayac.deneme;
+    await sweepStaleReservations({ now: simdi + 1000 }); // GLOBAL tur
+    assert.ok(
+      sayac.deneme > sicakTur,
+      'global backstop atlanırsa kalıcı arızada borç sonsuza dek asılı kalır',
+    );
+  } finally {
+    sayac.geriAl();
+  }
+});
+
+test('İLERLEME VARSA geri çekilme YOK (sağlıklı yol yavaşlamıyor)', async () => {
+  await tuketimiPatlayanKosu(); // bir borç var, kapatma çalışıyor
+  const simdi = Date.now();
+  await sweepStaleReservations({ workspaceId: WS, now: simdi });
+  assert.equal(await prisma.usageEvent.count(), 1, 'borç kapanmalıydı');
+
+  // İkinci borç: geri çekilme kurulmadıysa bu da AYNI turda kapanır.
+  await tuketimiPatlayanKosu();
+  await sweepStaleReservations({ workspaceId: WS, now: simdi + 1000 });
+  assert.equal(await prisma.usageEvent.count(), 2, 'ilerleme varken tarama atlanmamalı');
 });
 
 /* Süpürmenin ESKİ görevi duruyor: damgasız sızmış (orphan) rezervasyon hâlâ

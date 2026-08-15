@@ -374,6 +374,75 @@ test('tekilleştirilen Boost işi hata değil, ATLANDI olarak raporlanıyor', as
   assert.equal(op.hasError, false, 'ESKİ KODDA true İDİ (ölçüldü)');
 });
 
+/* ⚠️⚠️ AYNI YARIŞ SEO TARAMASINDA AÇIKTI (08-15 denetimi, DÜŞÜK ama sessiz).
+   `enqueueSeoCrawl` izleyiciyi `queue.add`den ÖNCE açıyordu ve kardeşinin
+   ("aynı iş zaten kuyrukta mı") ikinci kontrolünü YAPMIYORDU. Tetikleyici
+   gerçekçi: dedupe anahtarı Redis'te duruyor ama işin kendisi silinmiş (DLQ
+   replay, elle `job.remove()`, removeOnComplete penceresi) → ilk kontrol "iş
+   yok" der, izleyici açılır, `add` BullMQ tarafında MEVCUT işi döndürür. Sonuç:
+   hiçbir worker'ın tüketmeyeceği bir `JobQueueTracker` satırı sonsuza dek
+   PENDING kalır ve panelin "Son işlemler" listesine kalıcı sahte bir bekleyen iş
+   yazar (müşteri ekranı). */
+test('tekilleştirilen SEO taraması ÖKSÜZ izleyici bırakmıyor', async () => {
+  const { enqueueSeoCrawl } = await import('../services/queue/index.js');
+  const yazilan = {};
+  let eklendi = 0;
+  const sahteKuyruk = {
+    // Anahtar duruyor…
+    async getDeduplicationJobId() { return 'seo-onceki'; },
+    // …ama iş silinmiş: ilk sorguda null, `add` sonrası BullMQ eskisini veriyor.
+    async getJob(id) {
+      return eklendi === 0 ? null : { id, data: { trackerId: 'baska-izleyici' } };
+    },
+    async add() { eklendi += 1; return { id: 'seo-onceki' }; },
+  };
+
+  const job = await enqueueSeoCrawl({ tenantId: TENANT, workspaceId: WS, context: 'SEO_CRAWL_WEEKLY' }, {
+    queue: sahteKuyruk,
+    createTrackerFn: async () => 'trk-seo-dedupe',
+    setTrackerStatusFn: async (id, status, extra) => { yazilan[id] = { status, ...extra }; },
+  });
+
+  assert.equal(job.data.trackerId, 'baska-izleyici', 'çağırana KALICI iş dönmeli, yeni açılan kabuk değil');
+  assert.ok(
+    yazilan['trk-seo-dedupe'],
+    'ESKİ KODDA HİÇ YAZILMIYORDU: izleyici PENDING kalıyor, panelde sahte bekleyen iş',
+  );
+  const cozum = atlamaCoz(yazilan['trk-seo-dedupe']);
+  assert.equal(cozum.kod, ATLAMA_KODLARI.TEKRAR);
+  assert.match(cozum.sebep, /zaten kuyrukta/);
+
+  // Panel sınırı: bu bir ATLAMA, hata değil (kırmızı satır basılmamalı).
+  prisma.__seed('jobQueueTracker', [{
+    id: 'op-seo-dedupe', jobType: 'SEO_CRAWL', workspaceId: WS, tenantId: TENANT,
+    ...yazilan['trk-seo-dedupe'],
+  }]);
+  const res = mockRes();
+  await operations(mockReq({ user: { role: 'CLIENT', workspaceId: WS }, method: 'GET' }), res);
+  const op = res.body.operations.find((o) => o.id === 'op-seo-dedupe');
+  assert.equal(op.outcome, 'SKIPPED');
+  assert.equal(op.hasError, false);
+});
+
+/* Karşı ölçüm: tekilleştirme ÇARPMADIYSA izleyici kapatılmıyor (iş gerçekten
+   kuyrukta, worker onu ACTIVE/COMPLETED yapacak). Aksi hâlde her SEO taraması
+   daha başlamadan "atlandı" görünürdü. */
+test('normal SEO taraması izleyicisi AÇIK kalıyor (atlama damgası yok)', async () => {
+  const { enqueueSeoCrawl } = await import('../services/queue/index.js');
+  const yazilan = {};
+  const sahteKuyruk = {
+    async getDeduplicationJobId() { return null; },
+    async add(_ad, veri) { return { id: 'seo-yeni', data: veri }; },
+    async getJob() { return { id: 'seo-yeni', data: { trackerId: 'trk-seo-yeni' } }; },
+  };
+  await enqueueSeoCrawl({ tenantId: TENANT, workspaceId: WS }, {
+    queue: sahteKuyruk,
+    createTrackerFn: async () => 'trk-seo-yeni',
+    setTrackerStatusFn: async (id, status, extra) => { yazilan[id] = { status, ...extra }; },
+  });
+  assert.equal(Object.keys(yazilan).length, 0, 'çarpışma yokken izleyiciye dokunulmamalı');
+});
+
 test('normal tamamlanan iş OK verir', async () => {
   prisma.__seed('jobQueueTracker', [{
     id: 'op-ok', jobType: 'ONBOARDING', status: 'COMPLETED', workspaceId: WS, tenantId: TENANT,

@@ -306,6 +306,26 @@ app.use('/mcp', mcpRouter); // durumsuz MCP (geo_audit aracı)
       `/downloads` dışında ileride eklenecek her dizin de aynı tuzağa
       düşerdi (ana çalışma ağacında yalnız `/downloads` için 404 ekleyen bir
       yama vardı, `/img`i kapsamıyordu). */
+/* ⚠️⚠️ HAM .html YOLLARI KAPALI (08-15 sağlamlaştırma). `express.static` altındaki
+   üç belge (`app.html`, `odeme.html`, `tesekkur.html`) KENDİ ADLARIYLA da
+   isteniyordu ve o yol `serveVersionedHtml`i ATLIYOR: ne `?v=` sürümlemesi ne de
+   NONCE enjeksiyonu uygulanıyor. Sonuç sessiz ve pahalı: `middleware/
+   securityHeaders.js` `script-src`i `'self' + nonce` ile kısıtladığı için
+   `/tesekkur.html` üzerinden açılan sayfada satır içi bloklar bloklanır, makbuz
+   görünür ama JETON YANAR ve dönüşüm hiç gitmez.
+   ⚠️ ÜRETİMDE BUGÜN TETİKLENEMİYOR: bu üç yol ne `landing/next.config.ts`
+      `EXPRESS_YOLLARI`nda ne `Caddyfile` `@express` listesinde, yani istek Next'e
+      düşüp 404 alıyor. Açık kalan tek yüzey doğrudan `api:3000`e erişebilen
+      (dışarı kapalı). Yine de kaynağı burada kapatıyoruz: o listelere ileride
+      bir `.html` eklenmesi tek satırlık bir iş ve bu tuzağın belirtisi
+      "sunucuda hiçbir hata yok, dönüşüm sıfır".
+   ⚠️ SÜRÜMLÜ SERVİS YOLLARI ETKİLENMİYOR: panel `/dashboard` vb., ödeme `/odeme`,
+      onay `/tesekkur` (hepsi yukarıda `serveVersionedHtml` ile bağlı). Yerelde
+      `localhost:3000/app.html` açma alışkanlığı varsa `/dashboard` kullan;
+      `public/app.js` → `normalizeLegacyRoute` zaten o adresi yeniden yazıyordu.
+   ⚠️ YENİ BİR NONCE'LU HTML EKLERSEN ADINI BU LİSTEYE DE EKLE. */
+app.get(['/tesekkur.html', '/odeme.html', '/app.html'], (_req, res) => res.status(404).end());
+
 app.use(express.static(path.join(__dirname, 'public'), { redirect: false }));
 
 // API routes (specific mounts first, generic /api last).

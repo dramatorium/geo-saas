@@ -3981,7 +3981,11 @@ function trendBadge(item) {
   return { label: '0 puan', cls: 'text-gray-400 bg-white/5 border-white/10' };
 }
 
-function visibilityTimelineChart(weeks) {
+/* UYARI: `rakipCizgisi` (08-15): rakip serisi sunucuda ölçüm yokken 0'a düşüyor ve
+   grafikte tabana yapışık turuncu bir çizgi olarak çiziliyordu; bu, ölçülmüş
+   bir "rakipler sıfır" sonucu gibi okunuyor. Ölçüm yoksa çizgi de nokta da
+   çizilmiyor (efsane satırı çağıran tarafta zaten koşullu). */
+function visibilityTimelineChart(weeks, rakipCizgisi) {
   const points = Array.isArray(weeks) ? weeks : [];
   if (!points.length) {
     return `<div class="h-[260px] rounded-xl border border-white/5 bg-white/[0.03] flex items-center justify-center text-sm text-gray-500">İlk tarama tamamlandığında haftalık grafik burada görünecek.</div>`;
@@ -4010,13 +4014,13 @@ function visibilityTimelineChart(weeks) {
   }).join('');
   const clientDots = points.map((point, index) =>
     `<circle cx="${xFor(index).toFixed(1)}" cy="${yFor(point.clientScore).toFixed(1)}" r="4" fill="#22d3ee" stroke="#071014" stroke-width="2"><title>${esc(point.label || '')}: ${pct(point.clientScore)}</title></circle>`).join('');
-  const competitorDots = points.map((point, index) =>
-    `<circle cx="${xFor(index).toFixed(1)}" cy="${yFor(point.avgCompetitorScore).toFixed(1)}" r="3.5" fill="#f59e0b" stroke="#071014" stroke-width="2"><title>${esc(point.label || '')}: ${pct(point.avgCompetitorScore)}</title></circle>`).join('');
+  const competitorDots = rakipCizgisi ? points.map((point, index) =>
+    `<circle cx="${xFor(index).toFixed(1)}" cy="${yFor(point.avgCompetitorScore).toFixed(1)}" r="3.5" fill="#f59e0b" stroke="#071014" stroke-width="2"><title>${esc(point.label || '')}: ${pct(point.avgCompetitorScore)}</title></circle>`).join('') : '';
 
   return `<div class="rounded-xl border border-white/5 bg-white/[0.03] p-3 overflow-x-auto">
     <svg class="min-w-[620px] w-full h-[260px]" viewBox="0 0 ${width} ${height}" role="img" aria-label="Haftalık AI görünürlük grafiği">
       ${grid}
-      <polyline points="${pathFor('avgCompetitorScore')}" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".9" />
+      ${rakipCizgisi ? `<polyline points="${pathFor('avgCompetitorScore')}" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".9" />` : ''}
       <polyline points="${pathFor('clientScore')}" fill="none" stroke="#22d3ee" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
       ${competitorDots}
       ${clientDots}
@@ -4056,12 +4060,17 @@ function queryChangeRows(items) {
   </div>`;
 }
 
-function visibilityTimelinePanel(timeline) {
+/* UYARI: İKİNCİ PARAMETRE (08-15): haftalık serideki rakip alanları sunucuda
+   "hiç taranmış rakip yoksa 0" varsayımıyla dolduruluyor, yani seriye bakarak
+   ölçülmüş sıfır ile ölçülmemiş ayırt edilemiyor. Hükmü insights yükü veriyor
+   (`rakipOrtalamasiVar`); ölçüm yoksa rakip ve fark rozetleri tire basıyor. */
+function visibilityTimelinePanel(timeline, insights) {
   const weeks = Array.isArray(timeline?.weeks) ? timeline.weeks : [];
   const latest = weeks[weeks.length - 1] || null;
   const previous = weeks.length > 1 ? weeks[weeks.length - 2] : null;
   const scoreDelta = latest && previous ? latest.clientScore - previous.clientScore : null;
-  const gap = latest ? latest.clientGap : null;
+  const rakipOlculdu = rakipOrtalamasiVar(insights);
+  const gap = (latest && rakipOlculdu) ? latest.clientGap : null;
 
   return `<section class="card mb-6">
     <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 mb-4">
@@ -4071,17 +4080,17 @@ function visibilityTimelinePanel(timeline) {
       </div>
       <div class="flex flex-wrap gap-2 text-[11px]">
         <span class="rounded bg-cyan-500/10 text-cyan-300 px-2 py-1">Marka ${latest ? pct(latest.clientScore) : '—'}</span>
-        <span class="rounded bg-amber-500/10 text-amber-300 px-2 py-1">Rakip ${latest ? pct(latest.avgCompetitorScore) : '—'}</span>
+        <span class="rounded bg-amber-500/10 text-amber-300 px-2 py-1">Rakip ${(latest && rakipOlculdu) ? pct(latest.avgCompetitorScore) : '—'}</span>
         <span class="rounded bg-white/5 text-gray-300 px-2 py-1">Fark ${typeof gap === 'number' ? signedPoints(gap) : '—'} puan</span>
         <span class="rounded bg-white/5 text-gray-300 px-2 py-1">Hafta ${typeof scoreDelta === 'number' ? signedPoints(scoreDelta) : '—'} puan</span>
       </div>
     </div>
     <div class="grid xl:grid-cols-[1.35fr_.65fr] gap-5">
       <div>
-        ${visibilityTimelineChart(weeks)}
+        ${visibilityTimelineChart(weeks, rakipOlculdu)}
         <div class="flex flex-wrap gap-4 text-[11px] text-gray-400 mt-3">
           <span class="inline-flex items-center gap-2"><span class="w-3 h-1 rounded bg-cyan-400"></span> Marka görünürlüğü</span>
-          <span class="inline-flex items-center gap-2"><span class="w-3 h-1 rounded bg-amber-500"></span> Rakip ortalaması</span>
+          ${rakipOlculdu ? '<span class="inline-flex items-center gap-2"><span class="w-3 h-1 rounded bg-amber-500"></span> Rakip ortalaması</span>' : ''}
         </div>
       </div>
       <div class="space-y-5">
@@ -4622,10 +4631,16 @@ async function renderTenant(id) {
     : visibilityScore === null
       ? { label: 'Tarama bekliyor', cls: 'waiting' }
       : { label: 'Aktif izleme', cls: 'active' };
-  const competitorScore = typeof insights?.avgCompetitorScore === 'number' ? insights.avgCompetitorScore : null;
-  const competitorGap = visibilityScore !== null && competitorScore !== null
-    ? Math.round(visibilityScore - competitorScore)
-    : null;
+  /* KRİTİK: 08-15: RAKİP ORTALAMASI VE FARKI ORTAK KAPIDAN. Sunucu hiç taranmış
+     rakip yokken ortalamayı 0 gönderiyordu ve bu ekran "Rakip görünürlüğü %0" +
+     kenar çubuğunda yeşil "+42" basıyordu; hiç yapılmamış bir ölçüme dayanan
+     üstünlük iddiası. `rakipOrtalamasi` ölçülmüş rakip yoksa (ya da paket rakip
+     AI ölçümü içermiyorsa) null döndürüyor.
+     UYARI: Bu ekran bugün route()tan çağrılmıyor (eski tenant detayı); yine de
+        düzeltildi, çünkü aynı yalanı iki katmanda birden bırakmak istemiyoruz. */
+  const rakipOlcumuAcik = rakipAiOlculuyorMu(insights);
+  const competitorScore = rakipOrtalamasi(insights);
+  const competitorGap = rakipFarki(insights);
 
   const compRows = (insights?.competitors || []).map((c) =>
     `<div class="flex justify-between text-sm py-1.5 border-b border-white/5"><span class="text-gray-300 truncate">${esc(c.name)}</span><span class="text-gray-400">${pct(c.score)}</span></div>`).join('') || '<div class="text-gray-500 text-sm">Rakip verisi yok</div>';
@@ -4717,7 +4732,9 @@ async function renderTenant(id) {
           ${performanceMetric('Gerçek AI görünürlüğü', pct(visibilityScore), insights?.weightsCustomized && typeof insights?.weightedScore === 'number' ? `Eşit-ağırlıklı oran. Sorgu ağırlıklarınıza göre: %${insights.weightedScore}` : 'AI cevaplarında test edilen sorgularda anılma/atıf oranı')}
           ${performanceMetric('Teknik AI hazırlığı', '<span id="readinessScore">Ölçülüyor…</span>', 'Schema, okunabilirlik ve içerik netliği; görünürlük oranı değildir')}
           ${performanceMetric('Güven sinyalleri', pct(trustSignalScore), 'Google yorum ölçümü ve bağlı marka profilleri')}
-          ${performanceMetric('Rakip görünürlüğü', insights ? pct(insights.avgCompetitorScore) : '—', 'Rakiplerin AI cevaplarındaki ortalama görünürlüğü')}
+          ${performanceMetric('Rakip görünürlüğü', pct(competitorScore), rakipOlcumuAcik === false
+            ? 'Rakiplerin AI skoru bu pakette ölçülmüyor'
+            : 'Rakiplerin AI cevaplarındaki ortalama görünürlüğü')}
           ${performanceMetric('İçerik örtüşmesi', sim !== null ? `%${sim}` : '—', 'Rakiplerle anlamsal örtüşme (düşük = boşluk)')}
         </div>
         <div class="tenant-performance-note">AI Performans Skoru genel yönü gösterir. Karar verirken gerçek görünürlük, teknik hazırlık ve güven sinyallerini ayrı ayrı inceleyin.</div>
@@ -4763,7 +4780,7 @@ async function renderTenant(id) {
       <div id="holdoutPanel"></div>
       <div id="aiTrafficPanel"></div>
       <div id="aiCrawlersPanel"></div>
-      ${visibilityTimelinePanel(insights?.timeline)}
+      ${visibilityTimelinePanel(insights?.timeline, insights)}
       ${insights?.headline ? `<div class="card mb-6"><div class="text-sm font-semibold text-white mb-1">${esc(insights.headline)}</div><div class="text-sm text-gray-400">${esc(insights.recommendation || '')}</div></div>` : ''}
       ${coachingPanel(insights?.coaching)}
       <div class="grid sm:grid-cols-2 gap-4">
@@ -8572,12 +8589,24 @@ function rakipSkoruTazeleniyorMu(){
 function rakipKapsamCumlesi(){
   const hak = panelLimiti('competitorsPerSite');
   const kesif = panelOzellikAcik('competitorDiscovery');
+  /* KRİTİK: DÖRDÜNCÜ ANAHTAR, ÖLÇÜLMÜŞ (08-15): rakipAiOlcumu. SEO paketinde bu
+     bayrak kapalı ve kullanıcı rakip skorunu KENDİ DE BAŞLATAMIYOR: atıf
+     işlemcisi competitorId taşıyan her işi reddediyor, /scan ucu competitorId
+     almıyor, manuel yol yok. Panel buna rağmen "yeni ölçümü sen başlatıyorsun"
+     diyordu, yani kullanıcıya yapamayacağı bir eylem tarif ediliyordu.
+     "Tazelenmiyor" cümlesi artık YALNIZ ölçüm açık + nöbet kapalı hâlinde.
+     UYARI: İkinci cümlede EKRAN ADRESİ VERİLMİYOR: rakip SEO kıyasını çizen tek
+        yüzey (competitorSeoPanelHtml) route()tan çağrılmayan eski tenant
+        ekranında; yeni SEO ekranı beş ucu çekiyor ve competitor-seo onlarda
+        yok. Olmayan bir ekrana yol göstermek ölü düğmeden farksız olurdu. */
+  const aiOlcum = panelOzellikAcik('rakipAiOlcumu');
   const nobet = rakipSkoruTazeleniyorMu();
   const parcalar = [];
   if (typeof hak === 'number' && hak > 0) parcalar.push('Bu pakette site başına ' + hak + ' rakip takip edilebiliyor.');
   else if (hak === 0) parcalar.push('Bu pakette rakip takibi yok.');
   if (kesif === false) parcalar.push('Rakipleri senin yerine bulmamız ücretli paketlerde; adreslerini kurulumda kendin yazıyorsun.');
-  if (nobet === false) parcalar.push('Rakip skoru otomatik tazelenmiyor; yeni ölçümü sen başlatıyorsun.');
+  if (aiOlcum === false) parcalar.push('Rakiplerin AI skoru bu pakette ölçülmüyor; listede takip ediliyorlar, atıf skorları üretilmiyor.');
+  else if (nobet === false) parcalar.push('Rakip skoru otomatik tazelenmiyor; yeni ölçümü sen başlatıyorsun.');
   return parcalar.join(' ');
 }
 // Seçili trafik penceresi (gün). Kart etiketi bundan türetiliyor; markup'ta
@@ -8901,6 +8930,98 @@ function wireOverview(){
 function olculduMu(ins){ return Boolean(ins) && typeof ins.clientScore === 'number'; }
 /** Sayıysa yüzde metni, değilse tire. Ölçülmemiş bir skoru ASLA 0 yapmaz. */
 function yuzdeYazi(v){ return (typeof v === 'number' && Number.isFinite(v)) ? '%' + Math.round(v) : '—'; }
+
+/* ——— RAKİBİN AI SKORU: ÖLÇÜLDÜ MÜ, ÖLÇÜLECEK Mİ, HİÇ ÖLÇÜLMEYECEK Mİ ———
+   KRİTİK: AYNI SINIFIN ALTINCISI (08-15 denetimi, ölçüldü). SEO paketinde rakip
+      atıf taraması HİÇ koşmuyor: işlemci kapısı competitorId taşıyan işi
+      ATLANDI ile döndürüyor, Competitor satırı PENDING kalıyor ve sunucu
+      rakipleri score:null ile gönderiyor. Panel bunu Number(c.score)||0 ile
+      sıfıra çeviriyordu; sonuç, hiç yapılmamış bir ölçüme dayanarak ekranda
+      "%0" ve yeşil "42 geride" / "+42 önde" rozetleri. Ölçülmemiş rakibi
+      ölçülmüş sıfır gibi göstermek, uydurma veri basmakla aynı şey.
+   UYARI: SÖZLEŞME (controllers/insightsController.js):
+        measurementScope = { runsPerQuery, planRunsPerQuery, narrowedByPlan,
+                             competitorAiMeasured }
+      Alan yoksa (eski sunucu) paket limitine düşülüyor: limits.rakipAiOlcumu.
+      İkisi de yoksa null döner ve HİÇBİR HÜKÜM KURULMAZ, bu dosyanın kuralı.
+   UYARI: SIRA: önce insights, sonra paket limiti. Insights TENANT bazında doğru
+      cevabı biliyor (ADMIN/pilot tenant'ın workspace'i yok, orada ölçüm açık).
+   @returns true (ölçülüyor) | false (ölçülmüyor) | null (bilinmiyor) */
+function rakipAiOlculuyorMu(ins){
+  const kapsam = ins && ins.measurementScope;
+  if (kapsam && typeof kapsam.competitorAiMeasured === 'boolean') return kapsam.competitorAiMeasured;
+  return panelOzellikAcik('rakipAiOlcumu');
+}
+/** Rakibin ÖLÇÜLMÜŞ skoru; ölçülmemişse null. Number(x)||0 tuzağının kapısı. */
+function rakipSkoru(c){
+  const v = c && c.score;
+  return (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+}
+/** Yalnız skoru ölçülmüş rakipler: yüzde ve çubuk sadece bunlar için çizilir. */
+function olculenRakipler(ins){
+  const liste = (ins && Array.isArray(ins.competitors)) ? ins.competitors : [];
+  return liste.filter(function(c){ return rakipSkoru(c) !== null; });
+}
+/* ——— RAKİP ORTALAMASI VE FARKI: İKİ TARAF DA ÖLÇÜLDÜYSE ———
+   KRİTİK: SUNUCUNUN SAYISINA KÖRÜ KÖRÜNE GÜVENMİYORUZ. insightsController rakip
+      ortalamasını "hiç taranmış rakip yoksa 0" diye kuruyordu ve clientGap onun
+      üstünden hesaplanıyordu: 42 - 0 = +42. Yani hem SEO paketinde (ölçüm
+      kapalı) hem de taraması henüz bitmemiş AI paketinde ekranda "+42 önde"
+      çıkıyordu. Sunucu tarafı ayrıca düzeltiliyor; panel de kendi başına
+      dayanıklı olsun diye ortalama ÖLÇÜLMÜŞ rakip listesinden doğrulanıyor.
+   UYARI: Ölçülmüş 0 ile ölçülmemiş AYRI: tipe bakılıyor, truthy'ye değil. */
+function rakipOrtalamasiVar(ins){
+  return rakipAiOlculuyorMu(ins) !== false && olculenRakipler(ins).length > 0;
+}
+/** Ekrana basılabilir rakip ortalaması; ölçüm yoksa null. */
+function rakipOrtalamasi(ins){
+  if (!rakipOrtalamasiVar(ins)) return null;
+  const v = ins && ins.avgCompetitorScore;
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  // Sunucu alanı vermediyse ölçülmüş rakiplerden türetiliyor (uydurma yok).
+  const skorlar = olculenRakipler(ins).map(rakipSkoru);
+  return skorlar.length ? skorlar.reduce(function(a,b){ return a+b; }, 0) / skorlar.length : null;
+}
+/** Ekrana basılabilir rakip farkı (puan); iki taraftan biri ölçülmemişse null. */
+function rakipFarki(ins){
+  if (!olculduMu(ins) || !rakipOrtalamasiVar(ins)) return null;
+  const ort = rakipOrtalamasi(ins);
+  if (ort === null) return null;
+  return (typeof ins.clientGap === 'number' && Number.isFinite(ins.clientGap))
+    ? Math.round(ins.clientGap)
+    : Math.round(ins.clientScore - ort);
+}
+/* Farkın basılamadığı hâlde rozetin ne diyeceği. Rozet ESKİ DEĞERDE
+   BIRAKILMIYOR: wireOverviewData tenant değişiminde yeniden koşuyor ama markup
+   yeniden çizilmiyor, yani A sitesinin farkı B sitesinin kartında kalıyordu. */
+function rakipFarkRozetiniNotrle(el, ins){
+  if (!el) return;
+  el.className = 'badge';
+  /* UYARI: Renk gerekçesi comp-card rozetiyle aynı: --sub üstüne --inset tarayıcıda
+     4,47 ölçtü (AA eşiği 4,5). Kart zemininde aynı metin 4,83 ölçüyor. */
+  el.setAttribute('style', 'color:var(--sub);background:transparent;border:1px solid var(--rule)');
+  /* KRİTİK: VERİ YOKLUĞU ≠ HÜKÜM. `ins` hiç yoksa (insights ucu patladı ya da
+     kullanıcının sitesi yok) rozet SEBEP YAZMIYOR, nötr tire kalıyor: tarayıcıda
+     ölçüldü, uç 500 verirken kartın gövdesi "Görünürlük verileri alınamadı."
+     derken rozet "kıyas için ölçüm gerekiyor" diyordu, yani arıza ölçüm durumu
+     gibi sunuluyordu (düzelttiğimiz sınıfın küçük kardeşi). */
+  el.textContent = !ins ? '—'
+    : (rakipAiOlculuyorMu(ins) === false ? 'rakip ölçümü kapalı' : 'kıyas için ölçüm gerekiyor');
+}
+/* Pazar Payı kartlarının boş-durum cümlesi (iki ekran da aynı kaynaktan).
+   UYARI: SEBEP CÜMLESİ TEK YERDE: paketin gerçeğini `rakipKapsamCumlesi` anlatıyor,
+      burada yalnız kartın NEDEN boş olduğu yazıyor. İkisi ayrı yazılsaydı aynı
+      olay iki farklı cümleyle anlatılırdı (bu dosyada üç kez oldu).
+   UYARI: "İlk taramadan sonra görünür" cümlesi ölçüm KAPALIYKEN yalan olur: o
+      tarama hiç koşmayacak. */
+function rakipSovBosCumlesi(ins, olcum){
+  const kapsam = rakipKapsamCumlesi();
+  const rakipVar = ((ins && Array.isArray(ins.competitors)) ? ins.competitors.length : 0) > 0;
+  const bas = (rakipAiOlculuyorMu(ins) === false && rakipVar)
+    ? 'Pazar payı kıyası çizilmedi.'
+    : (olcum ? 'Henüz taranmış rakip yok.' : 'Karşılaştırma ilk tam taramadan sonra görünür.');
+  return kapsam ? bas + ' ' + kapsam : bas;
+}
 
 /* ——— EKRAN-BAĞIMSIZ BANT ŞERİDİ ———
    ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR (08-14, üçüncü tur): üç bandın üçü de (#insErr,
@@ -9759,7 +9880,11 @@ async function wireOverviewData(){
     const clientScoreV = olcum ? Math.round(ins.clientScore) : null;
     if (sov){
       const clientDom = domainLabel(primary.url) || primary.name || 'Siz';
-      const rivals = ins.competitors.map(function(c){ return {name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false}; });
+      /* KRİTİK: 08-15: RAKİP SATIRLARI DA ÖLÇÜM SÜZGECİNDEN GEÇİYOR. `Number(c.score)
+         ||0` yüzünden SEO paketinde (rakip atıf taraması hiç koşmuyor, sunucu
+         score:null gönderiyor) üç rakip de "%0" çubuğuyla çiziliyordu. Kendi
+         satırımız için kapatılan kapı rakip satırları için AÇIK kalmıştı. */
+      const rivals = olculenRakipler(ins).map(function(c){ return {name:c.name||domainLabel(c.url)||'?', score:Math.round(rakipSkoru(c)), you:false}; });
       const rows = (olcum ? [{name:clientDom, score:clientScoreV, you:true}] : []).concat(rivals);
       rows.sort(function(a,b){ return b.score-a.score; });
       const max = Math.max.apply(null, [1].concat(rows.map(function(r){ return r.score; })));
@@ -9768,18 +9893,34 @@ async function wireOverviewData(){
          (AA eşiği 4,5). `--sub` aynı zeminde 4,83. Kalıcı bir açıklama metni
          okunabilir olmak zorunda; komşularıyla birebir aynı tonda olmak
          zorunda değil. */
-      const notu = olcum ? '' : '<div class="tiny" style="color:var(--sub);padding:8px 2px">Kendi skorun ilk tam tarama tamamlanınca bu listeye eklenir.</div>';
+      const notSatirlari = [];
+      if (!olcum) notSatirlari.push('Kendi skorun ilk tam tarama tamamlanınca bu listeye eklenir.');
+      const olculmeyenSayisi = ins.competitors.length - rivals.length;
+      if (olculmeyenSayisi > 0) notSatirlari.push(rakipAiOlculuyorMu(ins) === false
+        ? olculmeyenSayisi + ' rakip listede takip ediliyor; AI skorları bu pakette ölçülmüyor.'
+        : olculmeyenSayisi + ' rakibin ilk ölçümü henüz tamamlanmadı.');
+      const notu = notSatirlari.length
+        ? '<div class="tiny" style="color:var(--sub);padding:8px 2px">'+esc(notSatirlari.join(' '))+'</div>'
+        : '';
       sov.innerHTML = rows.map(function(r){
         const ahead = !r.you && clientScoreV!==null && r.score>clientScoreV;
         const w = Math.round(r.score/max*100);
         return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+w+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>';
       }).join('') + notu;
     }
+    /* KRİTİK: "+42 ÖNDE" ROZETİ ÖLÇÜLMEMİŞ RAKİBE KARŞI BASILIYORDU (08-15). Sunucu
+       hiç taranmış rakip yokken ortalamayı 0 kabul ediyor, clientGap de
+       42 - 0 = 42 geliyordu; ekranda ölçülmüş bir üstünlük gibi duruyordu.
+       Rozet artık iki taraf da ölçüldüyse çiziliyor, değilse sebebiyle
+       nötrleniyor (tenant değişiminde eski değerde de kalmıyor). */
     const gapEl = byId('sovGap');
-    if (gapEl && typeof ins.clientGap==='number'){
-      const g = Math.round(ins.clientGap);
-      gapEl.className = 'badge ' + (g>=0?'ok':'no');
-      gapEl.innerHTML = '<span class="pt"></span>'+(g>=0?('+'+g+' önde'):(g+' açık'));
+    const fark = rakipFarki(ins);
+    if (gapEl && fark !== null){
+      gapEl.className = 'badge ' + (fark>=0?'ok':'no');
+      gapEl.removeAttribute('style');
+      gapEl.innerHTML = '<span class="pt"></span>'+(fark>=0?('+'+fark+' önde'):(fark+' açık'));
+    } else {
+      rakipFarkRozetiniNotrle(gapEl, ins);
     }
   } else if (sovCard){ sovCard.style.display='none'; }
   // 08-14: burada "Son Atıflar" kartını gizleyen satır vardı; kartın kendisi
@@ -10529,17 +10670,24 @@ function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
         fonksiyonu kapatmıştı ve sınıf açık kaldı, Rakipler ekranı ile Genel
         Bakış halkası aynı "%0"ı basmaya devam etti. Dördü de aynı kapıdan
         geçiyor. */
+  /* KRİTİK: 08-15: `avgCompetitorScore` DOĞRUDAN OKUNUYORDU ve sunucu hiç taranmış
+     rakip yokken oraya 0 yazıyordu; rozet "Rakip %0", not "rakip ortalaması %0"
+     ve fark "+42 puan" diyordu. Ortak kapı `rakipOrtalamasi`/`rakipFarki`: ikisi
+     de ölçülmüş rakip yoksa (ya da paket rakip AI ölçümü içermiyorsa) null
+     döndürüyor, yani bu ekranda rakip tarafı komple susuyor. */
   const olculdu = olculduMu(ins);
   const cs = olculdu ? Math.round(ins.clientScore) : null;
-  const acs = (ins && typeof ins.avgCompetitorScore === 'number') ? Math.round(ins.avgCompetitorScore) : null;
-  const gap = (ins && typeof ins.clientGap==='number') ? Math.round(ins.clientGap)
-    : ((cs!==null && acs!==null) ? (cs-acs) : null);
+  const acsHam = rakipOrtalamasi(ins);
+  const acs = acsHam === null ? null : Math.round(acsHam);
+  const gap = rakipFarki(ins);
   const tlb = root.querySelector('#visTlBadges');
   if (tlb){
+    /* UYARI: `acs ? …` DEĞİL `acs !== null`: ölçülüp 0 çıkan rakip ortalaması da bir
+       sonuç, truthy kontrolü onu ölçülmemiş sayıp fark rozetini yutuyordu. */
     tlb.innerHTML = olculdu
       ? '<span class="badge ok" style="padding:3px 10px"><span class="pt"></span>Marka %'+cs+'</span>'
         + (acs!==null ? '<span class="badge no" style="padding:3px 10px"><span class="pt"></span>Rakip %'+acs+'</span>' : '')
-        + (acs ? '<span class="badge" style="color:var(--accent); background:var(--accent-soft)">Fark '+(gap>=0?'+':'')+gap+' puan</span>' : '')
+        + (gap!==null ? '<span class="badge" style="color:var(--accent); background:var(--accent-soft)">Fark '+(gap>=0?'+':'')+gap+' puan</span>' : '')
       : '<span class="badge" style="padding:3px 10px;color:var(--sub);background:var(--inset)"><span class="pt"></span>Henüz ölçüm yok</span>';
   }
   const weeks = ins && ins.timeline && Array.isArray(ins.timeline.weeks) ? ins.timeline.weeks : [];
@@ -10553,7 +10701,7 @@ function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
     /* ⚠️ Aynı kural rozetlerde de var: ölçüm yoksa cümle KURULMUYOR. Eskiden
        burası "Marka %0 · rakip ortalaması %0" yazıyordu. */
     let h = olculdu
-      ? '<div class="tl-sub">Görünürlük özeti</div><div class="tl-note">Marka <b style="color:var(--ink)">%'+cs+'</b>'+(acs!==null?' · rakip ortalaması %'+acs:'')+(acs?' · fark <b style="color:var(--accent)">'+(gap>=0?'+':'')+gap+' puan</b>':'')+'</div>'
+      ? '<div class="tl-sub">Görünürlük özeti</div><div class="tl-note">Marka <b style="color:var(--ink)">%'+cs+'</b>'+(acs!==null?' · rakip ortalaması %'+acs:'')+(gap!==null?' · fark <b style="color:var(--accent)">'+(gap>=0?'+':'')+gap+' puan</b>':'')+'</div>'
       /* ⚠️ KİLİTLİ PAKETTE "ilk tam tarama tamamlanınca" YALAN OLUR: o tarama
          hiç koşmayacak. Cümle sebebi söylüyor (bkz. aiKilitliBeklemeCumlesi). */
       : '<div class="tl-sub">Görünürlük özeti</div><div class="tl-note">'
@@ -10565,9 +10713,11 @@ function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
   }
   const msov = root.querySelector('#visMotorSov');
   if (msov){
-    const comps = ins && Array.isArray(ins.competitors) ? ins.competitors : [];
     const clientDom = (ins && ins.tenant && ins.tenant.name) || 'Siz';
-    const rows = [{name:clientDom, score:cs, you:true}].concat(comps.map(function(c){ return {name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false}; }));
+    /* KRİTİK: 08-15: RAKİP SATIRLARI ÖLÇÜM SÜZGECİNDEN GEÇİYOR. `Number(c.score)||0`
+       yüzünden ölçülmemiş rakip "%0" çubuğuyla çiziliyor, üstelik `rows.length>1`
+       şartını da doldurup kartı "veri var" hâline getiriyordu. */
+    const rows = [{name:clientDom, score:cs, you:true}].concat(olculenRakipler(ins).map(function(c){ return {name:c.name||domainLabel(c.url)||'?', score:Math.round(rakipSkoru(c)), you:false}; }));
     rows.sort(function(a,b){ return b.score-a.score; });
     const max = Math.max.apply(null,[1].concat(rows.map(function(r){return r.score;})));
     /* ⚠️ `olculdu` ŞARTI EKLENDİ: ölçüm yokken kendi satırımız `score:null` ile
@@ -10581,11 +10731,10 @@ function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
             rakip alıyor) ve tek başına kaldığında yanlış cevap veriyordu:
             ücretsiz kullanıcıya "beklersen gelir" deniyordu, oysa rakibini
             kendisi girmediyse hiç gelmeyecek. Cümle ortak kaynaktan
-            (`rakipKapsamCumlesi`) ve durum cümlesinin ARDINA ekleniyor. */
-      : '<div class="tiny" style="color:var(--sub);padding:8px 2px">'
-        + (olculdu ? 'Henüz taranmış rakip yok.' : 'Karşılaştırma ilk tam taramadan sonra görünür.')
-        + (rakipKapsamCumlesi() ? ' '+esc(rakipKapsamCumlesi()) : '')
-        + '</div>';
+            (`rakipSovBosCumlesi` → `rakipKapsamCumlesi`) geliyor; rakip AI
+            ölçümü kapalı olan pakette "ilk taramadan sonra görünür" cümlesi
+            hiç kurulmuyor (o tarama koşmayacak). */
+      : '<div class="tiny" style="color:var(--sub);padding:8px 2px">'+esc(rakipSovBosCumlesi(ins, olculdu))+'</div>';
   }
   const sig = root.querySelector('#visSignals');
   if (sig){
@@ -10889,25 +11038,54 @@ function bindCompetitors(root, ins){
      göre hesaplanıyordu. Ortak kapı `olculduMu` (gerekçe orada). */
   const olcum = olculduMu(ins);
   const clientScore = olcum ? Math.round(ins.clientScore) : null;
+  /* KRİTİK: ÖLÇÜLMEMİŞ RAKİBİ ÖLÇÜLMÜŞ SIFIR GİBİ GÖSTERME (08-15, aynı sınıfın
+     altıncısı). Burada `Number(c.score)||0` vardı; SEO paketinde rakip atıf
+     taraması hiç koşmadığı için sunucu score:null gönderiyor ve kart "%0" +
+     yeşil "42 geride" basıyordu. Sıralama da aynı tuzağı taşıyordu: ölçülmemiş
+     rakip "sıfır alan rakip" gibi en alta iniyordu. Ölçülmemişler artık listenin
+     sonunda ama SEBEBİYLE. */
+  const rakipOlcumu = rakipAiOlculuyorMu(ins);
   const comps = (ins && Array.isArray(ins.competitors) ? ins.competitors.slice() : [])
-    .sort(function(a,b){ return (Number(b.score)||0)-(Number(a.score)||0); });
+    .sort(function(a,b){
+      const sa = rakipSkoru(a), sb = rakipSkoru(b);
+      if (sa === null && sb === null) return 0;
+      if (sa === null) return 1;
+      if (sb === null) return -1;
+      return sb - sa;
+    });
   if (comps.length){
     cards.innerHTML = comps.map(function(c){
-      const sc = Math.round(Number(c.score)||0);
-      const diff = clientScore===null ? null : (sc - clientScore);
-      /* Kıyas rozeti yalnız kıyaslanacak bir skorumuz varken: ölçümsüz
-         "N önde" demek, olmayan bir farkı ilan etmek olurdu. */
+      const ham = rakipSkoru(c);
+      const sc = ham === null ? null : Math.round(ham);
+      const diff = (sc===null || clientScore===null) ? null : (sc - clientScore);
+      /* Kıyas rozeti yalnız kıyaslanacak İKİ skor varken: ölçümsüz "N önde"
+         demek, olmayan bir farkı ilan etmek olurdu. Ölçüm hiç yapılmayacaksa
+         (paket kapalı) "tarama gerekiyor" da yanlış olur, o tarama gelmeyecek. */
+      /* UYARI: ÜÇ AYRI SEBEP, ÜÇ AYRI CÜMLE (tarayıcıda okundu): rakibin skoru hiç
+         ölçülmeyecek / henüz ölçülmedi / ölçüldü ama BİZİM skorumuz yok. Üçüne
+         aynı metni basmak kullanıcıyı yanlış beklentiye sokuyordu. */
       const badge = diff===null
         /* ⚠️ `.badge.no` (color --sub / background --inset) KULLANILMADI: o
            bileşim tarayıcıda 4,47 ölçtü, yani AA'nın 4,5 eşiğinin hemen
            altında. Panelin her yerinde duran bu değeri değiştirmek ayrı bir
            iş; ama YENİ bir sub-AA örneği de eklemiyoruz. Kart zemininde aynı
-           metin 4,83 veriyor, çerçeve de rozeti komşularından ayırıyor. */
-        ? '<span class="badge" style="color:var(--sub);background:transparent;border:1px solid var(--rule)">kıyas için tarama gerekiyor</span>'
+           metin 4,83 ölçüyor (ölçüldü, 08-15), çerçeve de rozeti komşularından
+           ayırıyor. */
+        ? '<span class="badge" style="color:var(--sub);background:transparent;border:1px solid var(--rule)">'
+          + (sc!==null ? 'kıyas için tarama gerekiyor'
+            : (rakipOlcumu===false ? 'bu pakette ölçülmüyor' : 'ölçüm bekliyor'))
+          + '</span>'
         : (diff>0
           ? '<span class="badge" style="color:var(--neg);background:var(--neg-soft)">'+diff+' önde</span>'
           : '<span class="badge ok"><span class="pt"></span>'+Math.abs(diff)+' geride</span>');
-      return '<div class="comp-card"><div class="ch"><div><div class="cname">'+esc(c.name||domainLabel(c.url)||'?')+'</div><div class="cdom">'+esc(domainLabel(c.url)||'')+'</div></div>'+badge+'</div><div class="cscore">%'+sc+'</div><div class="sovbar"><i style="width:'+Math.max(2,sc)+'%"></i></div></div>';
+      /* UYARI: Çubuk ÇİZİLMİYOR: boş bir yuva (width:0) ekranda "ölçtük, sıfır çıktı"
+         diye okunuyor. Sebep zaten iki kez yazılı (kart rozeti + kartın üst
+         başlığındaki kapsam cümlesi); üçüncü bir not satırı aynı cümleyi tek
+         ekranda üç kez tekrar ediyordu (tarayıcıda görüldü, 08-15). */
+      const govde = sc===null
+        ? '<div class="cscore">—</div>'
+        : '<div class="cscore">%'+sc+'</div><div class="sovbar"><i style="width:'+Math.max(2,sc)+'%"></i></div>';
+      return '<div class="comp-card"><div class="ch"><div><div class="cname">'+esc(c.name||domainLabel(c.url)||'?')+'</div><div class="cdom">'+esc(domainLabel(c.url)||'')+'</div></div>'+badge+'</div>'+govde+'</div>';
     }).join('');
   } else {
     /* ⚠️⚠️ 08-14: BU CÜMLE FREE KULLANICIYA PLANINDA OLMAYAN BİR EYLEM TARİF
@@ -10927,37 +11105,58 @@ function bindCompetitors(root, ins){
           artık FREE'de 1, yani o dal hiç koşmuyordu; hakkı 0 olan bir paket
           çıkarsa cümleyi `rakipKapsamCumlesi` zaten kuruyor.
        ⚠️ Limit BİLİNMİYORSA (yanıt gelmedi) sayı basmıyoruz. */
+    /* UYARI: 08-15: KUYRUK CÜMLESİ ÖLÇÜM KAPALIYKEN BASILMIYOR. "İlk tam taramadan
+       sonra burada görünür" o pakette yalan: rakip atıf taraması hiç
+       koşmayacak, kullanıcı olmayan bir taramayı bekler. */
     cards.innerHTML = '<div class="s" style="padding:14px 2px;color:var(--sub)">Henüz taranmış rakip yok.'
       + (kapsamCumlesi ? ' '+esc(kapsamCumlesi) : '')
-      + ' İlk tam taramadan sonra burada görünür.</div>';
+      + (rakipOlcumu === false ? '' : ' İlk tam taramadan sonra burada görünür.')
+      + '</div>';
   }
   const sov = root.querySelector('#compSov');
   if (sov){
     const clientDom = (ins && ins.tenant && ins.tenant.name) || 'Siz';
     /* ⚠️ Kendi satırımız yalnız ölçüm varken. Eskiden koşulsuz çiziliyordu ve
-       `you:true` satırı "%0" gösteriyordu. */
+       `you:true` satırı "%0" gösteriyordu.
+       KRİTİK: 08-15: RAKİP SATIRLARI DA AYNI KAPIDAN GEÇİYOR. `Number(c.score)||0`
+          yüzünden ölçülmemiş üç rakip de "%0" çubuğuyla çiziliyordu; pazar payı
+          kartı, hiç yapılmamış bir ölçümü grafik hâline getiriyordu. */
     const rows = (olcum ? [{ name:clientDom, score:clientScore, you:true }] : [])
-      .concat(comps.map(function(c){ return { name:c.name||domainLabel(c.url)||'?', score:Math.round(Number(c.score)||0), you:false }; }));
+      .concat(olculenRakipler(ins).map(function(c){ return { name:c.name||domainLabel(c.url)||'?', score:Math.round(rakipSkoru(c)), you:false }; }));
     rows.sort(function(a,b){ return b.score-a.score; });
     const max = Math.max.apply(null, [1].concat(rows.map(function(r){ return r.score; })));
     const govde = rows.map(function(r){
       const ahead = !r.you && clientScore!==null && r.score>clientScore;
       return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+Math.round(r.score/max*100)+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>';
     }).join('');
-    /* ⚠️ Üç ayrı hâl, üçü de farklı cümle: (1) hiç satır yok → kartın kendi boş
-       durumu (tarayıcıda ölçüldü: yalnız "kendi skorun eklenir" notu kalıyordu
-       ve kart neden boş olduğunu söylemiyordu), (2) rakip var ölçüm yok → rakip
-       satırları + not, (3) ikisi de var → düz liste. */
+    /* UYARI: Dört ayrı hâl: (1) hiç ölçülmüş satır yok → kartın kendi boş durumu
+       (tarayıcıda ölçüldü: yalnız "kendi skorun eklenir" notu kalıyordu ve kart
+       neden boş olduğunu söylemiyordu), (2) rakip var ölçüm yok → rakip
+       satırları + not, (3) ikisi de var → düz liste, (4) yalnız BİZ ölçüldük,
+       rakip ölçümü pakette kapalı → tek satır + sebep. */
     // ⚠️ Renk gerekçesi Genel Bakış SoV notundakiyle aynı (ölçüm: --faint 2,60 · --sub 4,83).
+    const notlar = [];
+    if (rows.length && !olcum) notlar.push('Kendi skorun ilk tam tarama tamamlanınca bu listeye eklenir.');
+    const olculmeyen = comps.length - olculenRakipler(ins).length;
+    if (olculmeyen > 0) notlar.push(rakipAiOlculuyorMu(ins) === false
+      ? olculmeyen + ' rakip listede takip ediliyor; AI skorları bu pakette ölçülmüyor.'
+      : olculmeyen + ' rakibin ilk ölçümü henüz tamamlanmadı.');
     sov.innerHTML = rows.length
-      ? govde + (olcum ? '' : '<div class="tiny" style="color:var(--sub);padding:8px 2px">Kendi skorun ilk tam tarama tamamlanınca bu listeye eklenir.</div>')
-      : '<div class="tiny" style="color:var(--sub);padding:8px 2px">Henüz taranmış rakip yok; pazar payı kıyası ilk taramadan sonra görünür.</div>';
+      ? govde + (notlar.length ? '<div class="tiny" style="color:var(--sub);padding:8px 2px">'+esc(notlar.join(' '))+'</div>' : '')
+      : '<div class="tiny" style="color:var(--sub);padding:8px 2px">'+esc(rakipSovBosCumlesi(ins, olcum))+'</div>';
   }
+  /* KRİTİK: AÇIK FARKI: "+42 önde" ROZETİ ÖLÇÜLMEMİŞ RAKİBE KARŞI BASILIYORDU
+     (08-15). Sunucu rakip ortalamasını hiç taranmış rakip yokken 0 kabul ediyor
+     ve clientGap = 42 - 0 = 42 geliyordu. Rozet artık iki taraf da ölçüldüyse
+     çiziliyor; değilse sebebiyle nötrleniyor (eski değerde de kalmıyor). */
   const gapEl = root.querySelector('#compGap');
-  if (gapEl && ins && typeof ins.clientGap==='number'){
-    const g = Math.round(ins.clientGap);
-    gapEl.className = 'badge ' + (g>=0?'ok':'no');
-    gapEl.innerHTML = '<span class="pt"></span>'+(g>=0?('+'+g+' önde'):(g+' açık'));
+  const fark = rakipFarki(ins);
+  if (gapEl && fark !== null){
+    gapEl.className = 'badge ' + (fark>=0?'ok':'no');
+    gapEl.removeAttribute('style');
+    gapEl.innerHTML = '<span class="pt"></span>'+(fark>=0?('+'+fark+' önde'):(fark+' açık'));
+  } else {
+    rakipFarkRozetiniNotrle(gapEl, ins);
   }
   const beat = root.querySelector('#compBeat');
   if (beat){

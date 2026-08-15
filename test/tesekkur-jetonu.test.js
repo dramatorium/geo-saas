@@ -353,6 +353,30 @@ test('/tesekkur Express\'ten çıplak belge olarak geliyor ve önbelleğe yazıl
   assert.ok(!govde.includes('/app.js'), 'onay sayfası panel kabuğunu yüklememeli');
 });
 
+/* ⚠️⚠️ NONCE'SUZ HAM BELGE YOLU KAPALI (08-15). `express.static` bu üç dosyayı
+   kendi adlarıyla da sunuyordu ve o yol `serveVersionedHtml`i atlıyor: satır içi
+   bloklar NONCE ALMIYOR, CSP onları bloklıyor. `/tesekkur.html` üzerinden açılan
+   sayfada makbuz görünür (fetch CSP'ye takılmaz) ama dönüşüm betikleri koşmaz:
+   JETON YANAR, dönüşüm HİÇ GİTMEZ ve sunucuda tek satır hata olmaz.
+   ⚠️ Üretimde bugün Next'in 404'ü araya giriyordu (yollar `EXPRESS_YOLLARI`da
+      yok); bu test kaynağın kendisini kilitliyor. */
+test('ham .html yolları 404: nonce\'suz belge servis edilmiyor', async () => {
+  const yollar = ['/tesekkur.html', '/odeme.html', '/app.html'];
+  const yanitlar = await Promise.all(yollar.map((yol) => fetch(`http://127.0.0.1:${port}${yol}`)));
+  for (const [i, res] of yanitlar.entries()) {
+    assert.equal(res.status, 404, `${yollar[i]} ESKİ KODDA 200 + NONCE'SUZ BELGE DÖNÜYORDU`);
+    assert.doesNotMatch(await res.text(), /<script/i, 'ham belge gövdesi sızmamalı');
+  }
+});
+
+test('sürümlü servis yolları KIRILMADI (ham .html 404\'ünün yan hasarı yok)', async () => {
+  const yanitlar = await Promise.all(['/tesekkur', '/odeme'].map((yol) => fetch(`http://127.0.0.1:${port}${yol}`)));
+  for (const res of yanitlar) {
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /<script[^>]*nonce="/, 'sürümlü yol nonce enjekte etmeli');
+  }
+});
+
 test('satır içi dönüşüm betikleri nonce alıyor ve nonce CSP başlığındakiyle aynı', async () => {
   /* ⚠️⚠️ BU TEST SIFIR DÖNÜŞÜM SINIFINI KAPATIYOR: `script-src 'self'` altında
      nonce'suz satır içi blok SESSİZCE bloklanır (konsolda hata var, sunucuda

@@ -33,11 +33,25 @@
  *    sekmeyi kapatırsa olay gitmez. Bu, yanlış saymaktansa eksik sayma
  *    tarafında kalmak demek; deponun her yerindeki tercihle aynı.
  *
- * ⚠️ Jeton adreste taşındığı için log sızıntısı riski `services/observability/
- *    urlMask.js` tarafından zaten kapalı: o yardımcı SORGU DEĞERLERİNİN
- *    TAMAMINI maskeliyor (izin listesi tutmuyor), yani `?jeton=…` da
- *    `?jeton=***` olarak yazılıyor. `test/tesekkur-jetonu.test.js` bunu
- *    ölçüyor; maskeleme kaldırılırsa test kırılır.
+ * ⚠️⚠️ JETON ADRESTE TAŞINIYOR VE BU TAM OLARAK KAPATILMIŞ DEĞİL. Buradaki eski
+ *    not "log sızıntısı riski `urlMask` tarafından zaten kapalı" diyordu; YANLIŞ
+ *    ve düzeltildi (08-15 denetimi). `services/observability/urlMask.js` YALNIZ
+ *    BİZİM ÇIKTIMIZI maskeliyor (logger + Sentry olayı/izi; sorgu değerlerinin
+ *    tamamını `***` yapıyor, izin listesi tutmuyor, `test/tesekkur-jetonu.test.js`
+ *    bunu ölçüyor). Kapsamadığı, bizim kodumuzun DIŞINDA kalan üç yol var:
+ *      · gtag `page_location` olarak SAYFANIN TAM ADRESİNİ Google'a gönderiyor,
+ *        yani jeton üçüncü tarafa gidiyor,
+ *      · ters vekil erişim kaydı (Caddy/Nginx) istek satırını ham yazıyor,
+ *      · tarayıcı geçmişi, yer imi, ekran görüntüsü ve dış bağlantılarda Referer.
+ *    Kalan riskin BÜYÜKLÜĞÜ küçük ve bilinçli kabul edildi: jeton tek kullanımlık,
+ *    15 dakika yaşıyor ve karşılığındaki makbuz kişisel veri taşımıyor (bkz.
+ *    `makbuzNormalize`); ele geçiren birinin yapabileceği en kötü şey bir
+ *    dönüşümü YAKMAK, yani ölçümü eksiltmek.
+ * ⚠️ Daraltma SUNUCUDA DEĞİL, SAYFADA: `public/tesekkur.html`in satır içi bloğu
+ *    jetonu gtag `config` çalışmadan ÖNCE adresten söküyor ve `public/tesekkur.js`
+ *    (`jetonuOku` + `history.replaceState`) adresi temizliyor. Yani Google'a ve
+ *    tarayıcı geçmişine gitme yolu kapanıyor; ters vekil erişim kaydındaki İLK
+ *    istek satırı yine jetonu taşıyor (o kaydın saklama süresi ayrı bir konu).
  *
  * DEPOLAMA: Redis (`cacheConnection`), yoksa süreç-içi Map.
  * ⚠️ Tablo AÇMADIM, bilinçli: jeton dakikalarla yaşayan geçici bir kayıt,

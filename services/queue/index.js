@@ -207,10 +207,24 @@ export async function enqueueAssetGeneration(data, {
  *    KENDİ sitesine sınırlı HTTP atıyor. Aynı gerekçe HTTP ucunda da yazılı
  *    (`routes/insights.js` → technical-crawl/run). Fren: bu tekilleştirme +
  *    işlemcinin tazelik kontrolü.
+ *
+ * ⚠️⚠️ İKİ AYRI TEKİLLEŞTİRME KONTROLÜ VAR VE İKİSİ DE GEREKLİ (08-15 denetimi):
+ *    1. Baştaki `getDeduplicationJobId` + `getJob`: iş HÂLÂ duruyorsa izleyici
+ *       hiç açılmadan mevcut iş dönüyor (ucuz yol).
+ *    2. `add`den SONRAKİ karşılaştırma: dedupe ANAHTARI Redis'te duruyor ama iş
+ *       silinmişse (DLQ replay, elle `job.remove()`, removeOnComplete penceresi)
+ *       1. adım "iş yok" der, biz izleyiciyi açarız, `add` ise BullMQ tarafında
+ *       mevcut işi geri döndürür. O hâlde açtığımız `JobQueueTracker` satırını
+ *       hiçbir worker tüketmez: panelin "Son işlemler" listesinde SONSUZA DEK
+ *       PENDING duran sahte bir bekleyen iş kalır. Kardeşi
+ *       `enqueueAssetGeneration` bu kontrolü yapıyordu, burada eksikti.
+ *    ⚠️ ATLAMA, HATA DEĞİL: `ATLAMA_KODLARI.TEKRAR` damgasıyla yazılıyor ki panel
+ *       kırmızı hata satırı basmasın (aynı gerekçe Boost tarafında yazılı).
  */
 export async function enqueueSeoCrawl(data, {
   queue = seoCrawlQueue,
   createTrackerFn = createTracker,
+  setTrackerStatusFn = setTrackerStatus,
   now = () => new Date(),
 } = {}) {
   if (!data?.tenantId) throw new Error('seo crawl: tenantId gerekli.');
@@ -225,7 +239,17 @@ export async function enqueueSeoCrawl(data, {
     workspaceId: data.workspaceId || null,
     context: izlemeBaglami(data) || 'SEO_CRAWL',
   });
-  return queue.add('crawl', { ...data, trackerId }, { deduplication: { id: deduplicationId } });
+  const addedJob = await queue.add('crawl', { ...data, trackerId }, { deduplication: { id: deduplicationId } });
+  const persistedJob = await queue.getJob(addedJob.id);
+  if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
+    await setTrackerStatusFn(trackerId, 'COMPLETED', {
+      errorLog: atlamaNotu(
+        `Aynı teknik SEO taraması zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
+        ATLAMA_KODLARI.TEKRAR,
+      ),
+    });
+  }
+  return persistedJob || addedJob;
 }
 
 export async function enqueueComparison(data) {

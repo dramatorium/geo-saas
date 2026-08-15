@@ -66,6 +66,58 @@ const SETTLE_GIVEUP_HOURS = 72;
 const SETTLE_BATCH = 100;
 const SETTLE_HOT_LIMIT = 25;
 
+/* ⚠️⚠️ SICAK YOL GERİ ÇEKİLMESİ (08-15 denetim bulgusu: "borç kapatma sıcak
+   yolda, geri çekilme yok").
+   ÖLÇÜLEBİLİR AMPLİFİKASYON: `reserveUsage` her çağrıda borç taramasını koşuyor.
+   Sağlıklı durumda maliyeti rezervasyon başına BİR `findMany`. Bozuk durumda
+   `SETTLE_HOT_LIMIT` (25) borç × `serializable()`ın 3 denemesi = rezervasyon
+   başına 75'e kadar Serializable işlem. Bu borçların TİPİK SEBEBİ zaten P2034
+   çakışması, yani DB sıkışıkken sistem kendi üstüne yük biniyordu; üst sınır
+   vardı ama geri çekilme yoktu.
+   TETİK "İLERLEME YOK": tarama bekleyen borç BULDU ama hiçbirini kapatamadı
+   (settled=0 ve giveUp=0), ya da listeleme fırlattı. Bir tanesi bile kapandıysa
+   geri çekilme YOK; sistem ilerlerken frene basmanın anlamı yok.
+   ⚠️ KOTA DOĞRULUĞU BOZULMUYOR (asıl soru buydu): kapatılamayan borç RESERVED
+      kalıyor ve RESERVED satırlar `usageCount` içinde kotayı ZATEN tutuyor;
+      6 saatlik toplu bırakma da damgalı satırları dışlıyor. Yani geri çekilme
+      "bedava üretim" açmıyor, yalnız `UsageEvent` yazımını 60 saniye erteliyor.
+      72 saatlik vazgeçme valfi de saat bazlı, bu gecikmeden etkilenmiyor.
+   ⚠️ HAFTALIK BACKSTOP (workspaceId YOK) ASLA ATLANMIYOR: geri çekilme yalnız
+      istek yolundaki tembel iyileşme için. Aksi hâlde kalıcı bir arıza borçları
+      süresiz asılı bırakırdı.
+   ⚠️ SÜREÇ-İÇİ: bu bir YÜK valfi, doğruluk kapısı değil; her instance kendi
+      adına geri çekilir, dağıtık kilide gerek yok. Aynı tercih
+      `controllers/insightsController.js` öneri önbelleğinde de yazılı (Redis'i
+      import etmek bu modülü test grafiğinde ioredis'e bağlardı). */
+const SETTLE_COOLDOWN_MS = 60 * 1000;
+const SETTLE_COOLDOWN_MAX = 500;
+const settleGeriCekilme = new Map(); // workspaceId -> ne zamana kadar (ms)
+
+function geriCekilmedeMi(workspaceId, now) {
+  const sonu = settleGeriCekilme.get(workspaceId);
+  if (sonu === undefined) return false;
+  if (sonu <= now) { settleGeriCekilme.delete(workspaceId); return false; }
+  return true;
+}
+
+/** Geri çekilmeyi kurar; süresi geçenleri atar, tavanı aşarsa en eskiyi düşürür. */
+function geriCekil(workspaceId, now) {
+  for (const [anahtar, sonu] of settleGeriCekilme) {
+    if (sonu <= now) settleGeriCekilme.delete(anahtar);
+  }
+  while (settleGeriCekilme.size >= SETTLE_COOLDOWN_MAX) {
+    const ilk = settleGeriCekilme.keys().next();
+    if (ilk.done) break;
+    settleGeriCekilme.delete(ilk.value);
+  }
+  settleGeriCekilme.set(workspaceId, now + SETTLE_COOLDOWN_MS);
+}
+
+/** Testler için: süreç-içi geri çekilme durumunu sıfırlar (dosyalar arası sızardı). */
+export function __settleGeriCekilmeSifirla() {
+  settleGeriCekilme.clear();
+}
+
 function monthKey(date = new Date()) {
   return date.toISOString().slice(0, 7);
 }
@@ -451,19 +503,47 @@ export async function settlePendingConsumptions({
  *    damgalı satırlar (`consumeFailedAt: null` koşulu) bilerek çıkarıldı.
  * ⚠️ DÖNÜŞ TİPİ DEĞİŞMEDİ (sayı = bırakılan): `services/scheduler/agentHeartbeat.js`
  *    ve mevcut testler bu sayıyı okuyor. Kapatılan borç sayısı log'a yazılıyor.
+ * ⚠️ SICAK YOLDA GERİ ÇEKİLME VAR (`SETTLE_COOLDOWN_MS` bloğu): borç kapatma
+ *    ilerlemiyorsa 60 saniye atlanıyor. Bırakma süpürmesi atlanmıyor, global
+ *    (haftalık) tur hiç atlanmıyor.
  *
  * @returns {Promise<number>} released
  */
 export async function sweepStaleReservations({ olderThanHours = STALE_RESERVATION_HOURS, now = Date.now(), workspaceId = null, db = prisma } = {}) {
-  const borc = await settlePendingConsumptions({
-    workspaceId, now, db, limit: workspaceId ? SETTLE_HOT_LIMIT : SETTLE_BATCH,
-  })
-    .catch((err) => {
-      logger.error('[usage] bekleyen tüketim borçları taranamadı', { workspaceId, hata: err.message });
-      return { settled: 0, giveUp: 0, pending: 0 };
+  /* ⚠️ SIRA DEĞİŞMEDİ: borç kapatma ÖNCE, toplu bırakma SONRA (gerekçe hemen
+     aşağıdaki blokta). Araya yalnız sıcak yol geri çekilmesi girdi. */
+  const sicakYol = Boolean(workspaceId);
+  if (sicakYol && geriCekilmedeMi(workspaceId, now)) {
+    /* Geri çekilme AÇIK: borç taraması bu turda atlanıyor. Bırakma süpürmesi
+       (tek UPDATE, ucuz ve müşteri lehine) yine koşuyor. */
+    logger.warn('[usage] borç taraması geri çekilmede, bu tur atlandı', {
+      workspaceId,
+      sonrasi: 'borç RESERVED kalıyor (kotayı tutmaya devam ediyor), bir sonraki turda ya da haftalık backstop\'ta kapatılacak',
     });
-  if (borc.pending) {
-    logger.warn('[usage] tüketim borcu taraması', { workspaceId, ...borc });
+  } else {
+    const borc = await settlePendingConsumptions({
+      workspaceId, now, db, limit: sicakYol ? SETTLE_HOT_LIMIT : SETTLE_BATCH,
+    })
+      .catch((err) => {
+        logger.error('[usage] bekleyen tüketim borçları taranamadı', { workspaceId, hataKodu: err?.code || null, hata: err.message });
+        return { settled: 0, giveUp: 0, pending: 0, taramaHatasi: true };
+      });
+    if (borc.pending) {
+      logger.warn('[usage] tüketim borcu taraması', { workspaceId, ...borc });
+    }
+    if (sicakYol) {
+      // İlerleme yok = borç bulundu ama hiçbiri kapanmadı (ya da listeleme patladı).
+      const ilerlemeYok = Boolean(borc.taramaHatasi)
+        || (borc.pending > 0 && borc.settled === 0 && borc.giveUp === 0);
+      if (ilerlemeYok) {
+        geriCekil(workspaceId, now);
+        logger.warn('[usage] borç kapatma ilerlemedi, sıcak yol geri çekiliyor', {
+          workspaceId, pending: borc.pending, saniye: SETTLE_COOLDOWN_MS / 1000,
+        });
+      } else {
+        settleGeriCekilme.delete(workspaceId);
+      }
+    }
   }
 
   const parsed = Number(olderThanHours);
@@ -570,6 +650,7 @@ export async function getWorkspaceUsage(workspaceId) {
 export default {
   USAGE_OPERATIONS,
   usagePeriodKey,
+  __settleGeriCekilmeSifirla,
   reserveUsage,
   attachUsageReservation,
   consumeUsageReservation,

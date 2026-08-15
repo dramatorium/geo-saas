@@ -239,7 +239,14 @@ export function buildCitationCoaching({
       'low_visibility',
       'critical',
       'AI yanıtlarında marka görünürlüğü düşük',
-      `Mevcut görünürlük %${pct(clientScore) ?? 0}; rakip ortalaması %${pct(avgCompetitorScore) ?? 0}.`,
+      /* ⚠️ `avgCompetitorScore` NULL GELEBİLİR (08-15): rakip ATIF ölçümü koşmayan
+         pakette (SEO Danışmanlığı) kıyas yok. Eski satır `?? 0` ile "rakip
+         ortalaması %0" yazıyordu, yani hiç yapılmamış bir ölçümü sayıya
+         çeviriyordu. Varsayılan hâlâ 0 (parametre imzası): sayı veren çağıranlar
+         için davranış aynı. */
+      avgCompetitorScore === null
+        ? `Mevcut görünürlük %${pct(clientScore) ?? 0}. Rakip ortalaması bu ölçümde yok.`
+        : `Mevcut görünürlük %${pct(clientScore) ?? 0}; rakip ortalaması %${pct(avgCompetitorScore) ?? 0}.`,
       'AI motorları cevap üretirken markayı yeterince güçlü bir kaynak/varlık olarak seçmiyor.'
     );
   }

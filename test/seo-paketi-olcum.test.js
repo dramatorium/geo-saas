@@ -33,7 +33,7 @@ import { haftalikOlcumuKuyrugaAl } from '../services/scheduler/agentHeartbeat.js
 import { processSeoCrawl } from '../services/queue/processors/seoCrawlProcessor.js';
 import { processCitationScan, tekrarSayisi } from '../services/queue/processors/citationScannerProcessor.js';
 import { runDailyScanHeartbeat } from '../services/scheduler/dailyScanHeartbeat.js';
-import { getInsights, getKpis, aiOlcumKilidi } from '../controllers/insightsController.js';
+import { getInsights, getKpis, getPilot, aiOlcumKilidi } from '../controllers/insightsController.js';
 import { ATLAMA_KODLARI } from '../services/queue/jobSkip.js';
 import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
 /* ⚠️ agentHeartbeat → services/queue/index.js → Redis bağlantısı açılıyor;
@@ -625,8 +625,38 @@ test('insights: SEO paketinde ÖLÇÜM GÖRÜNÜYOR (kilit yok) ama kapsam daral
   assert.equal(res.body.competitors.length, 1);
   assert.equal(res.body.competitors[0].name, 'Rakip 1');
   assert.equal(res.body.competitors[0].score, null, 'atıf skoru YOK ama satır duruyor');
-  assert.equal(res.body.avgCompetitorScore, 0,
-    'taranmış rakip olmadığı için ortalama hesaplanmıyor');
+
+  /* ⚠️⚠️ BU İDDİA 08-15'TE TERSİNE DÖNDÜ. Eski hâli `avgCompetitorScore === 0`
+     bekliyordu ve YANLIŞ DAVRANIŞI KİLİTLİYORDU: rakip ATIF taraması bu pakette
+     hiç koşmuyor (citationScannerProcessor kapısı, satırlar PENDING), yani 0 bir
+     ölçüm sonucu değil ölçümün YOKLUĞU. Yanıt `competitors[].score:null` ile
+     doğruyu söylerken aynı yanıtta `avgCompetitorScore:0` + `clientGap:42`
+     gidiyordu; panel bunu "rakiplerinin 42 puan öndesin" diye yazıyordu. Ayda
+     10.000 TL ödeyen müşteriye hiç yapılmamış bir ölçümden çıkarılmış cümle. */
+  assert.equal(res.body.avgCompetitorScore, null,
+    'ESKİ KODDA 0 İDİ: ölçülmemiş kıyas sayı olarak sunuluyordu');
+  assert.equal(res.body.clientGap, null,
+    'ESKİ KODDA 42 İDİ (clientScore - 0): hiç koşmamış ölçümden türetilmiş fark');
+
+  /* Aynı yalanın ikinci yüzeyi: grafik. `timeline.weeks[]` rakip serisini
+     `roundScore(null) === 0` üzerinden çiziyordu, yani üstteki alan düzeltilse
+     bile panel %0'lık bir rakip çizgisi ve pozitif fark gösterirdi. */
+  const hafta = res.body.timeline.weeks.at(-1);
+  assert.ok(hafta, 'kendi ölçümü koştuğu için haftalık nokta olmalı');
+  assert.equal(hafta.clientScore, 42, 'kendi skoru grafikte DURUYOR');
+  assert.equal(hafta.avgCompetitorScore, null, 'ESKİ KODDA 0 İDİ');
+  assert.equal(hafta.clientGap, null, 'ESKİ KODDA 42 İDİ');
+  assert.ok(
+    !res.body.timeline.weeklySummary.bullets.some((c) => /Rakip ortalaması/.test(c)),
+    'haftalık özet ölçülmemiş rakip ortalamasını cümleye çevirmemeli',
+  );
+
+  // Metin katmanı: kıyas sayısı yokken kıyas CÜMLESİ de kurulmuyor.
+  assert.match(res.body.headline, /bu pakette ölçülmüyor/, 'başlık "taranmış rakip yok" dememeli');
+  assert.doesNotMatch(
+    res.body.recommendation, /rakip ortalamasının üzerinde/,
+    'ESKİ KODDA BU CÜMLE ÇIKIYORDU: `null < 0` false → "rakiplerin üzerindesiniz" şablonu',
+  );
 });
 
 test('insights: YZ paketinde rakip AI ölçümü VAR (measurementScope bunu söylüyor)', async () => {
@@ -643,6 +673,13 @@ test('insights: YZ paketinde rakip AI ölçümü VAR (measurementScope bunu söy
   assert.equal(res.body.measurementScope.competitorAiMeasured, true);
   assert.equal(res.body.competitors[0].score, 70);
   assert.equal(res.body.avgCompetitorScore, 70);
+
+  /* ⚠️ AŞIRI NULL'LAMA KAPANI: yukarıdaki düzeltme ölçüm KOŞAN pakette kıyası
+     susturmamalı. Ölçüm varsa sayı da grafik de DOLU gelmeli. */
+  assert.equal(res.body.clientGap, -28, 'ölçüm koşuyorsa fark gerçek bir sayı');
+  const hafta = res.body.timeline.weeks.at(-1);
+  assert.equal(hafta.avgCompetitorScore, 70, 'rakip serisi ölçüm varken çizilmeli');
+  assert.equal(hafta.clientGap, -28);
 });
 
 /* ⚠️ KİLİT SÖZLEŞMESİ ÖLÜ KOD DEĞİL: bugün hiçbir paket `aiVisibility:false`
@@ -686,6 +723,53 @@ test('insights: Yapay Zeka paketinde ölçüm AYNEN dönüyor (regresyon kapanı
   assert.equal(res.body.competitors[0].score, 70);
 });
 
+/* ⚠️⚠️ ÜÇÜNCÜ YÜZEY, AYNI YALAN (08-15): pilot raporu `/insights`ten AYRI bir
+   toplayıcı kullanıyor (`services/growth/pilotEmail.js` → `assemblePilotReport`)
+   ve orada da `scanned.length ? … : 0` vardı. Rapor iki yerde görünüyor: panelin
+   pilot kartı ve PAYLAŞILABİLİR PUBLIC rapor (müşterinin kendi müşterisine
+   gönderdiği bağlantı). Haftalık e-posta bu pakette zaten gitmiyor (nöbet kapısı
+   `otomatikAiTaramasi` istiyor), kapanan yüzey diğer ikisi. */
+test('pilot raporu: SEO paketinde rakip farkı UYDURULMUYOR (null)', async () => {
+  abonelikEkle('seo-danismanlik');
+  prisma.__seed('citationMetric', [{
+    id: 'cm-1', tenantId: TENANT, score: 42, scannedAt: new Date(),
+    selfMentions: {
+      runs: [{ query: 'rize inşaat', cited: true, visible: true }],
+      totalRuns: 40,
+      coverage: { complete: true, runsPerQuery: 3, narrowedByPlan: false },
+    },
+  }]);
+  prisma.__seed('competitor', [
+    { id: 'c1', tenantId: TENANT, url: 'https://rakip1.test', name: 'Rakip 1', status: 'PENDING' },
+  ]);
+
+  const res = mockRes();
+  await getPilot(mockReq({ params: { tenantId: TENANT }, user: { role: 'CLIENT', workspaceId: WS } }), res);
+  assert.equal(res.body.aiVisibilityLocked, false, 'kilit yok: kendi ölçümü bu pakette VAR');
+  const kiyas = res.body.pilot.successMetrics.competitorGap;
+  assert.equal(kiyas.avgCompetitor, null, 'ESKİ KODDA 0 İDİ');
+  assert.equal(kiyas.current, null, 'ESKİ KODDA 42 İDİ (clientScore - 0)');
+  // Karşı ölçüm: kendi skoru raporda DURUYOR (aşırı susturma yok).
+  assert.equal(res.body.pilot.successMetrics.visibility.current, 42);
+});
+
+test('pilot raporu: YZ paketinde rakip farkı GERÇEK sayı (regresyon kapanı)', async () => {
+  abonelikEkle('yapay-zeka-danismanlik');
+  prisma.__seed('citationMetric', [{
+    id: 'cm-1', tenantId: TENANT, score: 42, scannedAt: new Date(),
+    selfMentions: { runs: [], totalRuns: 120, coverage: { complete: true, runsPerQuery: 3 } },
+  }]);
+  prisma.__seed('competitor', [
+    { id: 'c1', tenantId: TENANT, url: 'https://rakip1.test', name: 'Rakip 1', status: 'SCANNED', baselineScore: 70 },
+  ]);
+
+  const res = mockRes();
+  await getPilot(mockReq({ params: { tenantId: TENANT }, user: { role: 'CLIENT', workspaceId: WS } }), res);
+  const kiyas = res.body.pilot.successMetrics.competitorGap;
+  assert.equal(kiyas.avgCompetitor, 70);
+  assert.equal(kiyas.current, -28);
+});
+
 test('insights: workspace\'siz (pilot) tenant kilitlenmiyor', async () => {
   prisma.__seed('tenant', [{
     id: 'tnt-pilot', name: 'Pilot', url: 'https://pilot.test', workspaceId: null, isActive: true, businessType: 'Organization',
@@ -703,6 +787,30 @@ test('KPI ucu: SEO paketinde sayılar GERÇEK (kilit yok), sözleşme alanları 
   assert.equal(res.body.aiVisibilityLocked, false, 'İLK TUR KODUNDA true DÖNÜYORDU');
   assert.equal(res.body.aiVisibilityLock, null);
   assert.equal(typeof res.body.scans, 'number', 'ölçüm açık: sayı dönmeli');
+});
+
+/* ⚠️ PAKET DÜŞÜREN TENANT: eski (AI paketinde ölçülmüş) SCANNED rakip satırları
+   duruyor. Rakip ölçümü artık koşmadığı için o skorlar BAYAT; kıyas kutusu onları
+   güncel bir ölçüm gibi göstermemeli. `/insights` ve `/kpis` aynı şeyi demeli. */
+test('KPI ucu: SEO paketinde BAYAT rakip skorundan gap üretilmiyor', async () => {
+  abonelikEkle('seo-danismanlik');
+  prisma.__seed('citationMetric', [{
+    id: 'cm-1', tenantId: TENANT, score: 42, scannedAt: new Date(),
+    selfMentions: {
+      runs: [{ query: 'rize inşaat', cited: true, visible: true }],
+      totalRuns: 40,
+      coverage: { complete: true, runsPerQuery: 3 },
+    },
+  }]);
+  prisma.__seed('competitor', [
+    // Eski pakette ölçülmüş satır (bugün tazelenmiyor).
+    { id: 'c1', tenantId: TENANT, url: 'https://rakip1.test', name: 'Rakip 1', status: 'SCANNED', baselineScore: 70 },
+  ]);
+  const res = mockRes();
+  await getKpis(mockReq({ params: { tenantId: TENANT }, query: { days: '7' } }), res);
+  assert.equal(res.body.gap, null, 'ESKİ KODDA -28 DÖNÜYORDU (bayat rakip skorundan türetilmiş)');
+  assert.equal(res.body.scans, 1, 'kendi ölçümü sayılmaya devam etmeli');
+  assert.equal(res.body.series[0].gap, null, 'sparkline noktası da uydurmamalı');
 });
 
 test('KPI ucu: YZ paketinde sözleşme alanları var ama kilit KAPALI', async () => {

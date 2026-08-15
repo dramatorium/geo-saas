@@ -417,12 +417,16 @@ function buildWeeklySummary(weeks, queryChanges) {
   const current = weeks[weeks.length - 1];
   const previous = weeks.length > 1 ? weeks[weeks.length - 2] : null;
 
+  /* ⚠️ Rakip cümlesi ancak ÖLÇÜM VARSA kuruluyor (08-15). `Math.round(null)` 0
+     döndürüyor, yani ölçüm koşmayan pakette özet "Rakip ortalaması %0 olarak
+     izleniyor." diyordu: hem sayı uydurma hem "izleniyor" yalanı. */
+  const rakipOlculdu = typeof current.avgCompetitorScore === 'number';
   if (!previous) {
     return {
       title: 'Bu hafta ne değişti?',
       bullets: [
         `İlk ölçümde görünürlük %${Math.round(current.clientScore)} seviyesinde.`,
-        `Rakip ortalaması %${Math.round(current.avgCompetitorScore)} olarak izleniyor.`,
+        ...(rakipOlculdu ? [`Rakip ortalaması %${Math.round(current.avgCompetitorScore)} olarak izleniyor.`] : []),
         'İkinci haftalık ölçüm geldiğinde yükselen ve düşen sorgular karşılaştırılacak.',
       ],
       scoreDelta: null,
@@ -431,7 +435,9 @@ function buildWeeklySummary(weeks, queryChanges) {
   }
 
   const scoreDelta = roundScore(current.clientScore - previous.clientScore);
-  const competitorDelta = roundScore(current.avgCompetitorScore - previous.avgCompetitorScore);
+  const competitorDelta = (rakipOlculdu && typeof previous.avgCompetitorScore === 'number')
+    ? roundScore(current.avgCompetitorScore - previous.avgCompetitorScore)
+    : null;
   const rising = queryChanges
     .filter((item) => item.direction === 'up' || item.direction === 'new')
     .sort((a, b) => b.delta - a.delta)[0];
@@ -441,7 +447,10 @@ function buildWeeklySummary(weeks, queryChanges) {
 
   const bullets = [
     `${deltaText(scoreDelta, 'AI görünürlük')} (%${Math.round(previous.clientScore)} -> %${Math.round(current.clientScore)})`,
-    `${deltaText(competitorDelta, 'Rakip ortalaması')} (%${Math.round(previous.avgCompetitorScore)} -> %${Math.round(current.avgCompetitorScore)})`,
+    // Rakip satırı yalnız iki haftanın da ölçümü varsa; yoksa "%0 -> %0" yazardı.
+    ...(competitorDelta === null
+      ? []
+      : [`${deltaText(competitorDelta, 'Rakip ortalaması')} (%${Math.round(previous.avgCompetitorScore)} -> %${Math.round(current.avgCompetitorScore)})`]),
   ];
 
   if (rising && rising.delta > 0) {
@@ -607,14 +616,18 @@ function buildVisibilityTimeline(metrics, benchmarks, comparisons, fallbackCompe
     .slice(-TIMELINE_POINT_LIMIT)
     .map(([weekStart, metric]) => {
       const clientScore = roundScore(metric.score);
-      const avgCompetitorScore = roundScore(scoreAt(competitorPoints, metric.scannedAt, fallbackCompetitorScore));
+      /* ⚠️ `nullableScore`, `roundScore` DEĞİL: `roundScore(null)` 0 döndürüyor ve
+         rakip ölçümü koşmayan pakette grafikte %0'lık bir rakip çizgisi + pozitif
+         `clientGap` çiziyordu (üstteki alan null'a çevrilse bile). Ölçülmemişi
+         null taşımak zorundayız; panel `typeof === 'number'` süzüyor. */
+      const avgCompetitorScore = nullableScore(scoreAt(competitorPoints, metric.scannedAt, fallbackCompetitorScore));
       return {
         weekStart,
         label: weekLabel(weekStart),
         scannedAt: metric.scannedAt,
         clientScore,
         avgCompetitorScore,
-        clientGap: roundScore(clientScore - avgCompetitorScore),
+        clientGap: avgCompetitorScore === null ? null : roundScore(clientScore - avgCompetitorScore),
       };
     });
 
@@ -673,11 +686,26 @@ export async function getInsights(req, res) {
      CitationMetric satırları) göstermek, satılmayan ürünü satılıyor gibi
      göstermek olurdu. Satırlar SİLİNMİYOR, yalnız bu yanıtta okunmuyor. */
   const metrics = aiKilitli ? [] : metricsRaw;
-  const benchmarkHistory = aiKilitli ? [] : benchmarkRaw;
-  const comparisonHistory = aiKilitli ? [] : comparisonRaw;
   /* Rakiplerin ATIF skoru bu pakette ölçülüyor mu (08-14, "seo'da çağrıyı
      azaltsak"). Limit yoksa (pilot/ADMIN tenant) ÖLÇÜLÜYOR sayılır. */
   const rakipAiOlculdu = aiKilit.limits ? aiKilit.limits.rakipAiOlcumu === true : true;
+  /* ⚠️⚠️ RAKİP KIYASI İÇİN TEK KAPI (08-15 kapanış denetimi). "Rakiple kıyas
+     ölçüldü mü" sorusunun cevabı İKİ ayrı sebeple HAYIR olabiliyor:
+       · `aiKilitli`        → pakette AI ölçümü hiç yok
+       · `!rakipAiOlculdu`  → kendi ölçümü var, RAKİP ölçümü yok (SEO paketi)
+     İkisinin sonucu AYNI olmak zorunda ve ayrı ayrı yazıldığı için ikincisi
+     `avgCompetitorScore`ta ATLANMIŞTI: `competitors[].score` doğru şekilde null
+     giderken ortalama 0, `clientGap` +42 gidiyordu. Yani hiç koşmamış bir ölçüm
+     (kapı: services/queue/processors/citationScannerProcessor.js, rakip satırları
+     PENDING kalıyor) panelde sayı olarak sunuluyordu, üstelik ayda 10.000 TL
+     ödeyen müşteriye "rakiplerinin 42 puan öndesin" diye. */
+  const rakipKiyasiOlculdu = !aiKilitli && rakipAiOlculdu;
+  /* Zaman çizgisinin rakip serisi de aynı kapıdan geçiyor: `BenchmarkingResult`/
+     `ComparisonMetric` satırları rakip AI ölçümünün ÜRÜNÜ. Ölçüm koşmuyorken
+     eski satırları taşımak, `scoreAt` son noktayı bugüne kadar taşıdığı için
+     donmuş bir rakip çizgisi çizerdi (aynı sınıf, başka yüzey). */
+  const benchmarkHistory = rakipKiyasiOlculdu ? benchmarkRaw : [];
+  const comparisonHistory = rakipKiyasiOlculdu ? comparisonRaw : [];
 
   const latestAttempt = metrics[0] || null;
   const measurement = summarizeMetricCoverage(latestAttempt);
@@ -688,10 +716,12 @@ export async function getInsights(req, res) {
   const scanned = competitors.filter(
     (c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number'
   );
-  /* ⚠️ Kilitliyken 0 DEĞİL null: "%0 rakip ortalaması" ölçülmüş bir sonuç gibi
-     okunuyor. Ölçülmemiş ile ölçülüp 0 çıkmış ayrı şeyler (panelin `olculduMu`
-     süzgeci de tipe bakıyor). */
-  const avgCompetitorScore = aiKilitli
+  /* ⚠️ Ölçüm koşmuyorken 0 DEĞİL null: "%0 rakip ortalaması" ölçülmüş bir sonuç
+     gibi okunuyor. Ölçülmemiş ile ölçülüp 0 çıkmış ayrı şeyler (panelin
+     `olculduMu` süzgeci de tipe bakıyor).
+     ⚠️ `scanned.length ? … : 0` DALI DURUYOR: ölçüm KOŞAN pakette rakip
+        tanımlanmamışsa 0 doğru cevap (ölçülecek rakip yok, kıyas sıfır). */
+  const avgCompetitorScore = !rakipKiyasiOlculdu
     ? null
     : (scanned.length
       ? Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100
@@ -704,11 +734,18 @@ export async function getInsights(req, res) {
     completeMetrics,
     benchmarkHistory,
     comparisonHistory,
-    // Kilitliyken metrik yok → hafta yok; yedek skor yalnız tip güvenliği için.
-    avgCompetitorScore ?? 0
+    /* ⚠️ Yedek skor NULL OLABİLİR ve öyle kalmalı: haftalık noktaların rakip
+       değeri buradan türüyor, 0'a çevirirsek üstteki alanı düzeltip aynı yalanı
+       grafikte bırakmış oluruz (panel `timeline.weeks[].clientGap` okuyor). */
+    avgCompetitorScore
   );
 
-  const topRival = scanned.slice().sort((a, b) => b.baselineScore - a.baselineScore)[0];
+  const topRival = rakipKiyasiOlculdu
+    ? scanned.slice().sort((a, b) => b.baselineScore - a.baselineScore)[0]
+    /* ⚠️ Ölçüm yokken rakip ADI da anılmıyor: paket düşürülmüş bir tenant'ta eski
+       SCANNED satırlar duruyor ve başlık "rakip %70'inde anılıyor" derken aynı
+       yanıt `competitors[].score:null` gönderiyordu (kendi içinde çelişen ekran). */
+    : null;
   /* ⚠️ Kilitli dal EN BAŞTA: aksi hâlde "Henüz tam kapsamlı bir AI görünürlük
      taraması tamamlanmadı." cümlesine düşerdi ve o cümle YALAN olurdu (tarama
      tamamlanmadı değil, bu pakette hiç yapılmayacak). */
@@ -719,7 +756,11 @@ export async function getInsights(req, res) {
       : topRival && clientScore !== null
         ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor; ${topRival.name} ise %${topRival.baselineScore}'inde.`
         : clientScore !== null
-          ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor. Henüz taranmış rakip yok.`
+          /* ⚠️ "Henüz taranmış rakip yok" cümlesi rakip ölçümü KOŞMAYAN pakette
+             yalan: bekleyen bir tarama varmış gibi okunuyor, oysa hiç olmayacak. */
+          ? (rakipKiyasiOlculdu
+            ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor. Henüz taranmış rakip yok.`
+            : `Markanız AI yanıtlarının %${clientScore}'inde anılıyor. Rakiplerin AI görünürlüğü bu pakette ölçülmüyor; rakip karşılaştırması SEO ekranlarında.`)
           : 'Henüz tam kapsamlı bir AI görünürlük taraması tamamlanmadı.';
 
   // ── Gemini Türkçe öneri (grounding kapalı; hata -> şablon). ÖNBELLEKLİ + ZAMAN SINIRLI.
@@ -745,7 +786,13 @@ export async function getInsights(req, res) {
   if (clientScore !== null) {
     const prompt = [
       'Bir GEO (yapay zeka görünürlüğü) danışmanısın. Aşağıdaki durumu 2-3 cümlede Türkçe özetle ve SOMUT bir öneri ver.',
-      `Müşteri AI yanıtlarında %${clientScore} anılıyor; rakip ortalaması %${avgCompetitorScore}.`,
+      /* ⚠️ null'u prompt'a BASMA: eski satır "rakip ortalaması %null" yazıyordu ve
+         model o boşluğu kendi uydurduğu bir kıyasla doldurabilirdi. Anahtar
+         prompt'tan türediği için iki dal ayrı önbellek satırına düşüyor, yani
+         paket değişince bayat metin gelmiyor. */
+      avgCompetitorScore === null
+        ? `Müşteri AI yanıtlarında %${clientScore} anılıyor. Rakip ortalaması BU PAKETTE ÖLÇÜLMÜYOR: rakiple kıyas cümlesi kurma, sayı uydurma.`
+        : `Müşteri AI yanıtlarında %${clientScore} anılıyor; rakip ortalaması %${avgCompetitorScore}.`,
       `Sektör: ${tenant.businessType}. Öneri schema.org verisi, llms.txt ve içerik güçlendirmeye odaklansın.`,
     ].join(' ');
     const cacheKey = `${tenantId}:${createHash('sha1').update(prompt).digest('hex').slice(0, 16)}`;
@@ -758,6 +805,11 @@ export async function getInsights(req, res) {
       ? 'Bu pakette AI motorlarındaki alıntılanma ölçülmüyor. Teknik SEO taraması, SERP sırası ve rakip SEO karşılaştırması ekranlarını kullanın; AI ölçümü için Yapay Zeka Danışmanlığı paketine geçiş gerekir.'
       : clientScore === null
       ? 'Aktif AI motorlarının tamamı ölçülemedi. Sistem eksik sonucu yüzde olarak yayınlamadı; taramayı yeniden çalıştırın.'
+      /* ⚠️ RAKİP KIYASI YOKKEN KIYAS CÜMLESİ KURMA. `clientGap` null olduğu için
+         `null < 0` false döner ve şablon "rakip ortalamasının üzerindesiniz"
+         cümlesine düşerdi: hiç yapılmamış bir ölçümden çıkarılmış bir iddia. */
+      : avgCompetitorScore === null
+      ? `Rakiplerin AI motorlarındaki görünürlüğü bu pakette ölçülmüyor, o yüzden kıyas sayısı yok. ${tenant.businessType} için schema.org verilerinizi ve llms.txt içeriğinizi güncel tutun; rakip karşılaştırmasını SEO ekranlarından (rakip SEO, SERP sırası) okuyun.`
       : clientGap < 0
       ? `Rakipleriniz AI motorlarında daha baskın. ${tenant.businessType} için schema.org verilerinizi ve llms.txt içeriğinizi güçlendirmeniz alıntılanma oranınızı artıracaktır.`
       : 'AI görünürlüğünüz rakip ortalamasının üzerinde. Mevcut schema/llms.txt avantajınızı koruyun ve içerik tazeliğini sürdürün.';
@@ -768,10 +820,15 @@ export async function getInsights(req, res) {
     metric: latestMetric,
     competitors: scanned,
     clientScore: clientScore ?? 0,
-    // ⚠️ Koçluk motoruna null GİRMESİN: içeride aritmetiğe giriyor (yanıtta null,
-    //    hesapta 0). Kilitliyken metrik de boş olduğu için üretilen aksiyonlar
-    //    zaten GSC/yapısal kaynaklı, atıf kaynaklı değil.
-    avgCompetitorScore: avgCompetitorScore ?? 0,
+    /* ⚠️ BURASI ESKİDEN `?? 0` İDİ ve gerekçesi "içeride aritmetiğe giriyor"
+       diyordu; ÖLÇÜLDÜ (08-15, coaching.js taraması): tek kullanım yeri
+       `low_visibility` gerekçesinin METNİ, aritmetik yok. `?? 0` yüzünden o metin
+       rakip ölçümü koşmayan pakette "rakip ortalaması %0" yazıyordu, yani üstteki
+       alanı null'a çevirip aynı uydurma sayıyı koçluk metninde bırakıyorduk.
+       Artık null geçiyor ve coaching o cümleyi kurmuyor.
+       ⚠️ `clientScore` hâlâ `?? 0`: o gerçekten aritmetiğe giriyor (eşik
+          karşılaştırması) ve kilitliyken metrik zaten boş. */
+    avgCompetitorScore,
     clientGap,
     gscSearchPerformance: gscConnection?.lastResult?.searchPerformance || null,
   }), actionRecords, completeMetrics);
@@ -793,6 +850,11 @@ export async function getInsights(req, res) {
       requiresCompleteVisibilityScan: true,
       requiresLiveReadinessAudit: true,
     },
+    /* ⚠️⚠️ PANEL SÖZLEŞMESİ (08-15'te DEĞİŞTİ): rakip ATIF ölçümü koşmuyorsa bu
+       iki alan `null`, `0`/pozitif sayı DEĞİL. Tetikleyen iki hâl:
+       `aiVisibilityLocked:true` ya da `measurementScope.competitorAiMeasured:false`.
+       Aynı kural `timeline.weeks[].avgCompetitorScore` ve `…clientGap` için de
+       geçerli; panel üçünü de `typeof === 'number'` ile süzmeli. */
     avgCompetitorScore,
     clientGap,
     measurement,
@@ -805,9 +867,9 @@ export async function getInsights(req, res) {
        panel "rakip yok" derdi; oysa rakipler VAR, ATIF skorları yok. Panel bu
        satırları SEO karşılaştırma skorlarıyla (`…/competitor-seo`) dolduruyor ve
        AI sütununa "bu pakette ölçülmüyor" yazıyor. */
-    competitors: (aiKilitli || !rakipAiOlculdu)
-      ? competitors.map((c) => ({ name: c.name, url: c.url, score: null }))
-      : scanned.map((c) => ({ name: c.name, url: c.url, score: c.baselineScore })),
+    competitors: rakipKiyasiOlculdu
+      ? scanned.map((c) => ({ name: c.name, url: c.url, score: c.baselineScore }))
+      : competitors.map((c) => ({ name: c.name, url: c.url, score: null })),
     /* ⚠️⚠️ PANEL SÖZLEŞMESİ: true ise clientScore/weightedScore/avgCompetitorScore/
        clientGap/engines/timeline/confidence/competitors[].score alanlarına GÜVENME
        (hepsi null ya da boş). Gerekçe + alan şekli `aiOlcumKilidi` başlığında. */
@@ -822,7 +884,13 @@ export async function getInsights(req, res) {
        `competitorAiMeasured:false` → rakiplerin ATIF skoru ölçülmüyor (rakip
        satırları geliyor, `score:null`); kıyas `…/competitor-seo` ucunda.
        ⚠️ Ölçüm yoksa `runsPerQuery` null: kilitli/ölçümsüz hâlde uydurma sayı
-          yazmıyoruz. */
+          yazmıyoruz.
+       ⚠️⚠️ `competitorAiMeasured:false` iken KIYAS TÜREVLERİNİN TAMAMI null:
+          `avgCompetitorScore`, `clientGap`, `timeline.weeks[].avgCompetitorScore`,
+          `timeline.weeks[].clientGap`, `competitors[].score`. 08-15 öncesi ilk
+          ikisi 0/pozitif sayı gidiyordu ve panel bunu "42 puan öndesin" diye
+          yazıyordu (hiç koşmamış ölçüm). Panel bu alanların birine sayı gelirse
+          gerçekten ölçülmüştür. */
     measurementScope: {
       runsPerQuery: latestMetric?.selfMentions?.coverage?.runsPerQuery ?? null,
       planRunsPerQuery: aiKilit.limits?.taramaTekrari ?? null,
@@ -902,7 +970,16 @@ export async function getKpis(req, res) {
   ]);
   const complete = metrics.filter(isCompleteMetric);
   const scanned = competitors.filter((c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number');
-  const avgComp = scanned.length ? scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length : null;
+  /* ⚠️ `gap` KUTUSU DA PAKETE BAĞLI (08-15, `getInsights` ile aynı kural). Bu uçta
+     ortalama zaten "taranmış rakip yoksa null" diyordu, yani SEO paketinin normal
+     hâli (rakip satırları PENDING) doğruydu. Açık kalan yer PAKET DÜŞÜREN tenant:
+     eski SCANNED satırlar duruyor ve ölçüm koşmadığı hâlde bayat bir kıyas
+     üretiyorlardı. Aynı yanıtın `/insights` kardeşi bu satırları null'a çeviriyor;
+     iki uç aynı şeyi söylemek zorunda. */
+  const rakipAiOlculdu = aiKilit.limits ? aiKilit.limits.rakipAiOlcumu === true : true;
+  const avgComp = (rakipAiOlculdu && scanned.length)
+    ? scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length
+    : null;
   // Per-tarama (en yeni→en eski sırada geldi); her tarama bir nokta.
   const perScan = complete.map((m) => {
     const byQuery = new Map();

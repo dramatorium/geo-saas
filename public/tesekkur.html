@@ -36,6 +36,42 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta name="description" content="Okami abonelik ödemesi onay sayfası: ödeme özeti ve panele dönüş." />
 
+    <!-- ══════════ JETONU ADRESTEN SİL (Google etiketinden ÖNCE) ══════════
+         KRİTİK: ÖLÇÜLMÜŞ SIZINTI (08-15 denetimi): gtag config satırı head'de, yani
+            belge ayrıştırılırken koşuyor; tesekkur.js ise defer ve adresi ancak
+            makbuz cevabı geldikten SONRA temizliyordu. Aradaki pencerede
+            ?jeton=<43 karakter> Google'a sayfa adresi olarak bildiriliyordu.
+            Jeton tek kullanımlık ama tüketilmeden önce üçüncü tarafa gitmesi
+            için hiçbir sebep yok.
+         UYARI: send_page_view:false SEÇİLMEDİ: o alan GA4 (G-) etiketinin sayfa
+            görüntüleme olayını kapatıyor; buradaki etiket AW- ve adres,
+            gönderdiği isteklerde taşınmaya devam ediyor. Adresi kaynağında
+            temizlemek her istek için birden çözüyor.
+         UYARI: JETON DEĞİŞKENDE TAŞINIYOR (window.okamiOdemeJetonu): tesekkur.js
+            önce onu okuyor, yoksa adrese düşüyor (replaceState desteklemeyen
+            eski tarayıcıda akış kırılmasın).
+         UYARI: replaceState geçmişe kayıt EKLEMİYOR, yani geri tuşu ödeme
+            sağlayıcısına dönmüyor; aynı gerekçe tesekkur.js icindeki
+            adresiTemizle notunda da yazıyor.
+         UYARI: bu yorumda ters tırnak kullanma (odeme.html ve app.js kuralı).
+         UYARI: Yoruma "app.js" yazarken eğik çizgiyle yazma: test/tesekkur-jetonu
+            nöbetçisi belgede panel kabuğunun yüklenip yüklenmediğini o dizeyle
+            arıyor ve yorum onu yanlış tetikliyor (bu satır bir kez düştü). -->
+    <script>
+      (function () {
+        'use strict';
+        var jeton = '';
+        try { jeton = new URLSearchParams(location.search).get('jeton') || ''; } catch (e) { jeton = ''; }
+        window.okamiOdemeJetonu = jeton;
+        if (!jeton) return;
+        try {
+          if (location.search) history.replaceState(null, '', location.pathname);
+        } catch (e) {
+          /* Eski tarayıcı: adres kalıyor. Ölçüm yine çalışsın, akış kırılmasın. */
+        }
+      })();
+    </script>
+
     <!-- ══════════ CONSENT MODE VARSAYILANLARI (Google etiketinden ÖNCE) ══════════
          ⚠️⚠️ ÇEREZ TAAHHÜDÜ BU SAYFADA BİLEREK FARKLI (kullanıcı kararı,
             2026-08-14): Google etiketi burada KOŞULSUZ yükleniyor, çünkü Ads'in

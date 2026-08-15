@@ -139,7 +139,18 @@
     if (m) m.textContent = metin;
   }
 
+  /* KRİTİK: JETON ARTIK ÖNCE DEĞİŞKENDEN OKUNUYOR (08-15). tesekkur.html'in ilk
+     satır içi bloğu jetonu adresten SİLİYOR ve buraya değişkenle veriyor;
+     sebep: gtag config satırı head'de koşuyor ve o an adres hâlâ ?jeton=...
+     taşıyorsa jeton Google'a sayfa adresi olarak gidiyordu. Bu betik defer,
+     yani o pencereyi buradan kapatmak mümkün değildi.
+     UYARI: Adres yedeği DURUYOR: replaceState desteklemeyen (ya da fırlatan)
+        tarayıcıda blok jetonu değişkene yazamamış olabilir. */
   function jetonuOku() {
+    try {
+      var tasinan = window.okamiOdemeJetonu;
+      if (typeof tasinan === 'string' && tasinan) return tasinan;
+    } catch (e) { /* değişken yok: adrese düşülüyor */ }
     try {
       return new URLSearchParams(location.search).get('jeton') || '';
     } catch (e) { return ''; }

@@ -101,17 +101,38 @@ function satirIciBloklar(html) {
 }
 
 /**
- * Sayfanın başındaki üç bloğu (consent + Google etiketi + olay tanımı) tek bir
- * küresel kapsamda çalıştırır; tarayıcıdaki durum budur.
+ * Sayfanın başındaki dört bloğu (jeton temizliği + consent + Google etiketi +
+ * olay tanımı) tek bir küresel kapsamda, BELGEDEKİ SIRAYLA çalıştırır;
+ * tarayıcıdaki durum budur.
+ *
+ * KRİTİK: DÖRDÜNCÜ BLOK 08-15'te EKLENDİ (jetonu adresten silen blok) ve sırası
+ *    ölçümün konusu: gtag config satırı belge ayrıştırılırken koşuyor, yani
+ *    jeton o an adreste duruyorsa Google'a sayfa adresi olarak bildiriliyor.
+ *    `dataLayer.push` sarmalanıp her çağrıda adresin o anki hâli kaydediliyor;
+ *    aşağıdaki test bunun üstünde.
  */
-function basOrtami({ cookie = '' } = {}) {
+function basOrtami({ cookie = '', jeton = '' } = {}) {
   const bloklar = satirIciBloklar(TESEKKUR_HTML);
-  assert.equal(bloklar.length, 3, 'Beklenen üç satır içi blok yok (consent + etiket + olay).');
+  assert.equal(bloklar.length, 4,
+    'Beklenen dört satır içi blok yok (jeton temizliği + consent + etiket + olay).');
+  const adres = { search: jeton ? `?jeton=${jeton}` : '', pathname: '/tesekkur' };
+  const gecmis = {
+    cagrildi: 0,
+    replaceState: (_a, _b, yol) => { gecmis.cagrildi += 1; adres.search = ''; adres.yeniYol = yol; },
+  };
   const dataLayer = [];
+  /** Her dataLayer çağrısında adresin o anki hâli (jeton sızıntısı ölçümü). */
+  const adresIzi = [];
+  dataLayer.push = function (...a) {
+    adresIzi.push(adres.search);
+    return Array.prototype.push.apply(this, a);
+  };
   const win = { dataLayer };
   const doc = { cookie };
   // eslint-disable-next-line no-new-func
-  new Function('window', 'document', 'dataLayer', bloklar.join('\n'))(win, doc, dataLayer);
+  new Function('window', 'document', 'dataLayer', 'location', 'history', 'URLSearchParams', bloklar.join('\n'))(
+    win, doc, dataLayer, adres, gecmis, URLSearchParams,
+  );
   const oku = () => {
     const cagrilar = dataLayer.map((a) => Array.from(a));
     return {
@@ -120,8 +141,28 @@ function basOrtami({ cookie = '' } = {}) {
       config: cagrilar.filter((a) => a[0] === 'config').map((a) => a[1]),
     };
   };
-  return { win, oku };
+  return { win, oku, adres, gecmis, adresIzi };
 }
+
+test('jeton adresten Google etiketi çalışmadan ÖNCE siliniyor (üçüncü tarafa gitmiyor)', () => {
+  const jeton = 'a'.repeat(43);
+  const o = basOrtami({ jeton });
+  assert.equal(o.adres.search, '',
+    'ÖLÇÜLMÜŞ SIZINTI: gtag config satırı head\'de koşuyor ve tesekkur.js defer olduğu için '
+    + 'adres o an hâlâ ?jeton=<43 karakter> taşıyordu; jeton Google\'a page_location olarak gidiyordu.');
+  assert.equal(o.win.okamiOdemeJetonu, jeton,
+    'Jeton silinirken değişkene taşınmazsa makbuz hiç sorulmaz ve dönüşüm sessizce sıfırlanır.');
+  assert.ok(o.adresIzi.length > 0, 'Head blokları dataLayer\'a hiç yazmamış (kurulum bozuk).');
+  assert.deepEqual([...new Set(o.adresIzi)], [''],
+    'Adres HÂLÂ jetonlu iken Google veri katmanına yazılıyor.');
+  assert.equal(o.gecmis.cagrildi, 1, 'Adres temizliği replaceState ile bir kez yapılmalı.');
+});
+
+test('jeton yoksa adres kurcalanmıyor (gereksiz replaceState yok)', () => {
+  const o = basOrtami({ jeton: '' });
+  assert.equal(o.gecmis.cagrildi, 0);
+  assert.equal(o.win.okamiOdemeJetonu, '');
+});
 
 test('sayfa yüklenince Google etiketi KOŞULSUZ yapılandırılıyor, olay kendiliğinden GİTMİYOR', () => {
   const { oku } = basOrtami();
