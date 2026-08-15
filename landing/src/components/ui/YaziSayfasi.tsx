@@ -31,7 +31,12 @@ export function YaziSayfasi({
   children,
 }: {
   baslik: string;
-  ozet: string;
+  /* ⚠️ İSTEĞE BAĞLI OLDU (08-15). Önce zorunluydu ve her sayfada bir `<p>`
+     basılıyordu. `/degisiklikler` kullanıcı isteğiyle başlığın altındaki iki
+     metni de kaldırdı; boş string geçmek boş bir paragraf bırakıp aradaki
+     boşluğu bozardı, o yüzden alan isteğe bağlı ve yokken hiç basılmıyor.
+     ⚠️ Blog ve Başarı hikayeleri hâlâ yazıyor, onlar etkilenmiyor. */
+  ozet?: string;
   /* ——— GİRİŞ PARAGRAFI (08-09) ———
      ⚠️⚠️ `ozet`İN YERİNE DEĞİL, ALTINA. `ozet` tek satırlık vaat cümlesi ve
         arama sonucu açıklamasıyla aynı ses; bu ise sayfanın ne olduğunu
@@ -60,7 +65,9 @@ export function YaziSayfasi({
             <h1 className="baslik-duz text-h2 text-t1">
               {baslik}
             </h1>
-            <p className="text-lead mt-4 leading-relaxed text-t2">{ozet}</p>
+            {ozet && (
+              <p className="text-lead mt-4 leading-relaxed text-t2">{ozet}</p>
+            )}
             {giris && (
               <p className="text-t2 measure mt-5 text-sm leading-relaxed">{giris}</p>
             )}

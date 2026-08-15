@@ -75,7 +75,7 @@ const COLS = [
     links: [
       { t: "Rehber", h: "/rehber" },
       { t: "Blog", h: "/blog" },
-      { t: "Değişiklikler", h: "/degisiklikler" },
+      { t: "Güncellemeler", h: "/degisiklikler" },
       /* ⚠️ Vaka sayfası bu kolonda, "Şirket"te DEĞİL: ziyaretçi için bu bir
          kaynak (karar verirken okunur), kurumsal bilgi değil. */
       { t: "Başarı hikayeleri", h: "/basari-hikayeleri" },

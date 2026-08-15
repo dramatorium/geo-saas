@@ -4,8 +4,8 @@ import { ogKarti, OG_BOYUT, OG_TIP } from "@/lib/og-kart";
 
 export const size = OG_BOYUT;
 export const contentType = OG_TIP;
-export const alt = "Okami — Değişiklikler";
+export const alt = "Okami — Güncellemeler";
 
 export default function Image() {
-  return ogKarti("Değişiklikler", "Ürün sürüm günlüğü");
+  return ogKarti("Güncellemeler", "Ürün sürüm günlüğü");
 }
