@@ -312,11 +312,13 @@ export default function Kvkk() {
           <V>Google Ads dönüşüm ölçüm etiketi</V>, site kullanımını ölçmek amacıyla da{" "}
           <V>Google Analytics 4</V> kullanılmaktadır. Bu etiketlerin yerleştirdiği
           çerezler (örneğin <V>_gcl_au</V> ve <V>_ga</V>) <V>yalnızca açık rızanızla</V> cihazınıza kaydedilir;
-          siteye ilk girişinizde gösterilen bilgilendirme bandında tercihinizi belirtmeden ne
-          çerez yazılır ne de Google&rsquo;a herhangi bir istek gönderilir. Tek istisna{" "}
-          <V>ödeme onay sayfasıdır</V>: satın alma tamamlandığında Google Ads dönüşüm etiketi orada
-          rızadan bağımsız yüklenir. Reklam tercihiniz kapalıysa etiket çerezsiz çalışır ve
-          cihazınıza reklam çerezi yazılmaz. Sağlayıcı Google Ireland Limited ve Google LLC olup,
+          tercihinizi belirtmediğiniz sürece çerez yazılmaz, reklam kimliğiniz ve kullanım
+          veriniz işlenmez. Etiketler ise sayfa açılırken <V>rızadan bağımsız yüklenir</V> ve bu
+          sırada Google&rsquo;a IP adresinizi, tarayıcı bilginizi ve görüntülediğiniz sayfanın
+          adresini içeren bir istek gider; bu, açık rızanız olmadan gerçekleşen bir yurt dışı
+          aktarımıdır. Ödeme onay sayfasında ayrıca dönüşüm ölçümü tercihinizden bağımsız
+          çalışır. Reklam tercihiniz kapalıysa etiket çerezsiz çalışır ve cihazınıza reklam
+          çerezi yazılmaz. Sağlayıcı Google Ireland Limited ve Google LLC olup,
           bu kapsamdaki veriler yurt dışına aktarılmaktadır.
         </p>
         <p>

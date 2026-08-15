@@ -6,19 +6,25 @@
       diğerini de değiştir. Ayrı tutulma sebebi gtag-init.js ile aynı: iki uygulama
       ayrı public klasörlerine sahip ve dağıtım topolojisi henüz kararlaşmadı.
 
-   ⚠️⚠️ "BASIC" KİP: RIZA GELENE KADAR gtag.js HİÇ YÜKLENMEZ.
-      Google'ın tavsiyesi "advanced" kiptir (etiketi her zaman yükle, denied ile
-      çalıştır) ve dönüşüm modellemesi açısından daha iyidir. BİLEREK SEÇİLMEDİ:
-        · Advanced kipte etiket yine googletagmanager.com'a istek atar; o istek tek
-          başına IP + User-Agent + tam sayfa URL taşır, yani rıza öncesi yurt dışına
+   ⚠️⚠️ "ADVANCED" KİP (08-15 kullanıcı kararı): ETİKET HER SAYFADA YÜKLENİR,
+      RIZADAN BAĞIMSIZ; rıza yalnız `consent` sinyallerini çevirir.
+      Varsayılan dört sinyalde de `denied`, yani rıza yokken çerez YAZILMAZ ve
+      reklam kimliği/kullanıcı verisi işlenmez; çerezsiz sinyal gider.
+
+      BU KİP ÖNCE BİLEREK SEÇİLMEMİŞTİ, itiraz hâlâ teknik olarak geçerli:
+        · Etiket googletagmanager.com'a istek atar; o istek tek başına IP +
+          User-Agent + tam sayfa URL taşır, yani rıza öncesi yurt dışına
           kişisel veri aktarımıdır.
         · KVKK Çerez Rehberi (Yayın No: 69, Temmuz 2025) rıza gerektiren çerezin
           YERLEŞTİRİLMEDEN ÖNCE rıza alınmasını istiyor; "siteye girmiş olmak rıza
           sayılmaz" (s.28-29).
-        · Doğru denetim metriği "yazılan çerez sayısı" değil, "rıza öncesi üçüncü
-          taraf isteği sayısı = 0".
-      Bedeli: dönüşüm modellemesi reklamverene özel modelden genel modele düşer.
-      Kabul edildi. Advanced'e geçmek istersen bu notu ve gerekçeleri oku.
+      NEDEN YİNE DE GEÇİLDİ: kullanıcı Google'ın kurulum talimatını iki kez
+      iletip "düzgün bir şekilde ekle, Google'ın dediği gibi" dedi. Basic kipte
+      GA4 paneli rıza verilene kadar "veri yok" gösteriyor ve Google'ın etiket
+      doğrulaması etiketi hiç bulamıyor. Hukuki risk bilerek alındı.
+      ⚠️ Geri dönmek istersen: `basla()` içindeki koşulsuz `etiketiYukle`
+         çağrısını kaldırmak yeterli, ama ÜÇ YASAL METNİ de geri al (aşağıdaki
+         nota bak), yoksa metin yalan olur.
 
    ⚠️ `consent default denied` YİNE DE ÇAĞRILIYOR (etiket yüklenmese bile). Sebep:
       etiket sonradan yüklendiğinde sıra bozulmasın. Google'ın kendi uyarısı:
@@ -588,11 +594,33 @@
 
   /* ——— 6) BAŞLANGIÇ ——— */
   function basla() {
+    /* ——— ETİKET HER SAYFADA YÜKLENİYOR ("advanced" kip, 08-15) ———
+       ⚠️⚠️ BU BİR KULLANICI KARARI VE ÖNCEKİNİN TERSİ. Dosyanın başındaki nota
+          bak: kip önce "basic"ti, yani rıza gelene kadar googletagmanager.com'a
+          HİÇBİR istek gitmiyordu. Kullanıcı Google'ın kurulum talimatını iki kez
+          iletip "düzgün bir şekilde ekle, Google'ın dediği gibi" dedi.
+       NE DEĞİŞTİ: etiket artık rızadan bağımsız, her sayfada yükleniyor.
+       NE DEĞİŞMEDİ: `consent default` hâlâ dört sinyalde de `denied`. Yani rıza
+          yokken Google çerez YAZMIYOR, reklam kimliği ve kullanıcı verisi
+          işlenmiyor; yalnız çerezsiz (cookieless) sinyal gidiyor.
+       BEDELİ, AÇIKÇA: rıza vermeyen ziyaretçi için de Google'a bir istek gidiyor
+          ve o istek tek başına IP, User-Agent ve tam sayfa adresi taşıyor, yani
+          rıza öncesi yurt dışına aktarım anlamına geliyor. Eski notun bu kipe
+          itirazı buydu ve itiraz teknik olarak hâlâ geçerli; karar hukuki riski
+          bilerek almak yönünde verildi.
+       ⚠️⚠️ YASAL METİNLER BUNA GÖRE DÜZELTİLDİ. `/cerezler`, `/gizlilik` ve
+          `/kvkk` "rıza vermezseniz Google'a hiçbir istek gönderilmez" diyordu;
+          bu kipte o cümle YALAN olurdu. Üçü birden değiştirildi. Kipi geri
+          alırsan metinleri de geri al, ayrışmasınlar.
+       ⚠️ `BANT_KAPALI` (yani `/odeme`) DAHİL: Google "her sayfa" diyor ve o sayfa
+          da bir sayfa. Orada yalnız BANT gösterilmiyor, etiket yükleniyor. */
+    etiketiYukle([ADS_KIMLIK, GA_KIMLIK]);
+
     var k = kararOku();
     if (k) { rizayiUygula(k.reklam); return; }
-    /* ⚠️ Karar YOKSA ve bant kapalı kipteysek (bkz. BANT_KAPALI) hiçbir şey
-       yapmıyoruz: varsayılan `denied` yürürlükte kalır, etiket yüklenmez.
-       Sessizce "kabul" saymak KVKK Rehberi'ne aykırı olurdu (s.28-29). */
+    /* Karar YOKSA: varsayılan `denied` yürürlükte kalır. Sessizce "kabul"
+       saymak KVKK Rehberi'ne aykırı olurdu (s.28-29); bandı göstermek de
+       bant kapalı kipte bilerek atlanıyor. */
     if (!BANT_KAPALI) bandiGoster();
   }
 

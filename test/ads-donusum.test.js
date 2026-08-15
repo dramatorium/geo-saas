@@ -590,14 +590,23 @@ test('bant kapalı kipte KAYITLI rıza yine uygulanıyor (etiket yüklenebiliyor
     fonksiyonKaynagi(CEREZ, 'function basla()'),
     'return basla;',
   ].join('\n');
-  const cagri = { riza: [], bant: 0 };
+  /* ⚠️ `etiketiYukle` + kimlikler de enjekte ediliyor: 08-15'te "advanced" kipe
+     geçildi ve `basla()` etiketi KOŞULSUZ yüklüyor. Enjekte edilmezse test
+     ReferenceError ile patlıyordu. */
+  const cagri = { riza: [], bant: 0, yuklenen: [] };
   const kur = (BANT_KAPALI, karar) => {
     // eslint-disable-next-line no-new-func
-    const fn = new Function('kararOku', 'rizayiUygula', 'bandiGoster', 'BANT_KAPALI', govde)(
+    const fn = new Function(
+      'kararOku', 'rizayiUygula', 'bandiGoster', 'BANT_KAPALI',
+      'etiketiYukle', 'ADS_KIMLIK', 'GA_KIMLIK', govde,
+    )(
       () => karar,
       (r) => cagri.riza.push(r),
       () => { cagri.bant += 1; },
       BANT_KAPALI,
+      (liste) => cagri.yuklenen.push(liste),
+      'AW-TEST',
+      'G-TEST',
     );
     fn();
   };
@@ -608,4 +617,13 @@ test('bant kapalı kipte KAYITLI rıza yine uygulanıyor (etiket yüklenebiliyor
   assert.equal(cagri.bant, 0, 'Bant kapalı kipte karar yokken bant gösteriliyor.');
   kur(false, null);
   assert.equal(cagri.bant, 1, 'Diğer sayfalarda bant hâlâ çıkmalı (rıza sorulacak yer orası).');
+
+  /* ADVANCED KİP: etiket ÜÇ turda da yüklenmiş olmalı, karar olsun olmasın ve
+     bant kapalı olsun olmasın. Google'ın kurulum talimatı "her sayfa" diyor;
+     kullanıcı kararı bu (gerekçe ve bedeli cerez.js başında). */
+  assert.equal(cagri.yuklenen.length, 3,
+    'etiket koşulsuz yüklenmiyor: rıza vermemiş ziyaretçide GA4 hiç veri görmez ve Google etiketi doğrulayamaz.');
+  for (const liste of cagri.yuklenen) {
+    assert.deepEqual(liste, ['AW-TEST', 'G-TEST'], 'iki ürün birden yapılandırılmıyor.');
+  }
 });
