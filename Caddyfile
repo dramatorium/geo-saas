@@ -106,7 +106,17 @@ www.okamihub.com {
 	#    eklersen belge gelir ama `/tesekkur.js` Next'in 404'üne düşer, makbuz
 	#    hiç alınamaz ve HER ödeme "bu sayfa ödeme sonrası açılır" ekranıyla
 	#    biter (dönüşüm de gitmez). Aynı çift `/odeme` + `/odeme.js`te de var.
-	@express path /api /api/* /dashboard /dashboard/* /admin /admin/* /billing /billing/* /tenant /tenant/* /profil /davet /odeme /tesekkur /login /register /forgot-password /reset-password /resend-verification /verify-email /r/* /mcp /.well-known/* /app.js /odeme.js /tesekkur.js /tailwind.css /theme-init.js
+	# ⚠️ `/kurulum` (08-15): kurulum sihirbazının kendi adresi. Buraya konması
+	#    ZORUNLU DEĞİL, çünkü listede olmayan yol Next'e düşüyor ve
+	#    `landing/next.config.ts` -> EXPRESS_YOLLARI rewrite'ı Express'e taşıyor.
+	#    Bu 08-15'te ÖLÇÜLDÜ: `/llms.txt` ve `/openapi.json` bu listede YOK,
+	#    EXPRESS_YOLLARI'nda VAR ve canlıda 200 dönüyorlar.
+	#    Yine de buraya konuyor: aksi hâlde `/kurulum` landing konteynerine
+	#    bağımlı kalır ve deploy sırasında landing yeniden başlarken kurulumun
+	#    ortasındaki kullanıcının yenilemesi 502 alır (`/dashboard` ayakta kalır).
+	#    ⚠️ BU DOSYA DEPLOY'DAN HARİÇ: VPS'te elle eklenmezse yukarıdaki yedek yol
+	#       devreye girer, yani kırılma değil yalnız o bağımlılık sürer.
+	@express path /api /api/* /dashboard /dashboard/* /kurulum /admin /admin/* /billing /billing/* /tenant /tenant/* /profil /davet /odeme /tesekkur /login /register /forgot-password /reset-password /resend-verification /verify-email /r/* /mcp /.well-known/* /app.js /odeme.js /tesekkur.js /tailwind.css /theme-init.js
 
 	handle @express {
 		reverse_proxy api:3000

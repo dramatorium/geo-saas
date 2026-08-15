@@ -25,6 +25,23 @@ Allow: /sitemap.xml
 Disallow: /api/
 Disallow: /mcp
 Disallow: /app.html
+Disallow: /odeme.html
+Disallow: /tesekkur.html
+# Panel ve ödeme betikleri (08-15 denetim bulgusu). Bu dört dosya DERLENMEDEN
+# servis ediliyor, yani yorumları dâhil tamamı okunabiliyor; /app.js tek başına
+# 904 KB. Yolları disallow edilmemişti, yani robots kuralına göre serbestlerdi
+# ve CCBot (Common Crawl) dâhil listedeki her bota açıktılar. Üstteki başlık
+# "panel yüzeyleri hiçbir tarayıcıya açık değildir" derken bu dosyalar açıktı.
+#
+# /cerez.js BİLEREK LİSTEDE YOK. Panel dosyası değil: Next landing onu HER
+# sayfada yüklüyor (layout.tsx, strategy="beforeInteractive") ve kendi
+# kopyasını serviyor. Disallow edilseydi Googlebot ve AI tarayıcıları
+# pazarlama sayfalarını render ederken gereken bir kaynağı çekemezdi. İçinde
+# panel sırrı da yok, çerez bandı ve rıza mantığı var.
+Disallow: /app.js
+Disallow: /odeme.js
+Disallow: /tesekkur.js
+Disallow: /theme-init.js
 Disallow: /login
 Disallow: /register
 Disallow: /forgot-password
@@ -32,6 +49,7 @@ Disallow: /resend-verification
 Disallow: /verify-email
 Disallow: /reset-password
 Disallow: /dashboard
+Disallow: /kurulum
 Disallow: /admin
 Disallow: /billing
 Disallow: /profil
@@ -81,6 +99,23 @@ Allow: /sitemap.xml
 Disallow: /api/
 Disallow: /mcp
 Disallow: /app.html
+Disallow: /odeme.html
+Disallow: /tesekkur.html
+# Panel ve ödeme betikleri (08-15 denetim bulgusu). Bu dört dosya DERLENMEDEN
+# servis ediliyor, yani yorumları dâhil tamamı okunabiliyor; /app.js tek başına
+# 904 KB. Yolları disallow edilmemişti, yani robots kuralına göre serbestlerdi
+# ve CCBot (Common Crawl) dâhil listedeki her bota açıktılar. Üstteki başlık
+# "panel yüzeyleri hiçbir tarayıcıya açık değildir" derken bu dosyalar açıktı.
+#
+# /cerez.js BİLEREK LİSTEDE YOK. Panel dosyası değil: Next landing onu HER
+# sayfada yüklüyor (layout.tsx, strategy="beforeInteractive") ve kendi
+# kopyasını serviyor. Disallow edilseydi Googlebot ve AI tarayıcıları
+# pazarlama sayfalarını render ederken gereken bir kaynağı çekemezdi. İçinde
+# panel sırrı da yok, çerez bandı ve rıza mantığı var.
+Disallow: /app.js
+Disallow: /odeme.js
+Disallow: /tesekkur.js
+Disallow: /theme-init.js
 Disallow: /login
 Disallow: /register
 Disallow: /forgot-password
@@ -88,6 +123,7 @@ Disallow: /resend-verification
 Disallow: /verify-email
 Disallow: /reset-password
 Disallow: /dashboard
+Disallow: /kurulum
 Disallow: /admin
 Disallow: /billing
 Disallow: /profil

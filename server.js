@@ -225,6 +225,12 @@ app.get([
   '/verify-email',
   '/reset-password',
   '/dashboard',
+  /* Kurulum sihirbazının kendi adresi (08-15). Panel kabuğunun aynısını
+     serviyor; ayrımı `public/app.js` içindeki `route()` yapıyor. Gerekçe:
+     sihirbaz `/dashboard` üstünde çizilirken F5 kullanıcıyı panele düşürüyordu.
+     UYARI: bu satırın ikizi `landing/next.config.ts` -> EXPRESS_YOLLARI. Yalnız
+     biri eklenirse yol Next'e düşer ve kullanıcı 404 görür. */
+  '/kurulum',
   '/admin',
   '/billing',
   '/billing/result/:status',
@@ -325,6 +331,25 @@ app.use('/mcp', mcpRouter); // durumsuz MCP (geo_audit aracı)
       `public/app.js` → `normalizeLegacyRoute` zaten o adresi yeniden yazıyordu.
    ⚠️ YENİ BİR NONCE'LU HTML EKLERSEN ADINI BU LİSTEYE DE EKLE. */
 app.get(['/tesekkur.html', '/odeme.html', '/app.html'], (_req, res) => res.status(404).end());
+
+/* PANEL BETİKLERİ DİZİNE GİRMESİN (08-15 denetim bulgusu).
+   Bu dört dosya derlenmeden servis ediliyor: yorumları, ölü kod blokları ve iç
+   mimari notları dâhil tamamı okunabiliyor (`app.js` tek başına 904 KB).
+   `robots.txt` artık yollarını disallow ediyor ama robots yalnız bir RİCA:
+   uymayan tarayıcı yine indirir ve dizine koyabilir. Başlık yanıtın kendisinde
+   olduğu için o tarayıcılarda da geçerli.
+   ÖLÇÜM (08-15, düzeltmeden önce): GPTBot ajanıyla `/app.js` -> 200, 903.853
+   bayt, `X-Robots-Tag` yok. CCBot da listedeydi, yani Common Crawl'a kalıcı
+   kopya girebilirdi.
+   UYARI: bu `express.static`ten ÖNCE olmak zorunda, sonra gelirse dosya çoktan
+   gönderilmiş olur. */
+/* `/cerez.js` BU LİSTEDE YOK: o dosya landing'in her sayfasında yükleniyor ve
+   üretimde Next kendi kopyasını serviyor, yani buradaki başlık ona zaten
+   ulaşmazdı. Gerekçenin tamamı `public/robots.txt` içinde. */
+app.get(['/app.js', '/odeme.js', '/tesekkur.js', '/theme-init.js'], (_req, res, next) => {
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
 
 app.use(express.static(path.join(__dirname, 'public'), { redirect: false }));
 

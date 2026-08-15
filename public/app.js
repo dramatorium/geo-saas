@@ -12,11 +12,49 @@ const store = {
   set role(v) { v ? localStorage.setItem(ROLE_KEY, v) : localStorage.removeItem(ROLE_KEY); },
   get refreshToken() { return localStorage.getItem(REFRESH_KEY); },
   set refreshToken(v) { v ? localStorage.setItem(REFRESH_KEY, v) : localStorage.removeItem(REFRESH_KEY); },
-  /* ⚠️ Sihirbaz kaydı da siliniyor: sessionStorage sekmeye bağlı, aynı sekmede
+  /* Sihirbaz kaydı da siliniyor: sessionStorage sekmeye bağlı, aynı sekmede
      çıkış yapıp BAŞKA biri giriş yaparsa öncekinin site/marka bilgisi yarım
      kalmış bir sihirbaz olarak karşısına çıkardı. Fonksiyon bildirimi olduğu
-     için burada (tanımından önce) çağrılabiliyor. */
-  clear() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); localStorage.removeItem(REFRESH_KEY); sihirbazDurumunuSil(); },
+     için burada (tanımından önce) çağrılabiliyor.
+
+     FATURA İSTEĞİ DE SİLİNİYOR (08-15 denetim bulgusu, AĞIR). Aynı gerekçe
+     buraya yazılmıştı ama yalnız sihirbaz kaydına uygulanmıştı; asıl hassas
+     kayıt kapsam dışında kalmıştı. `okami:odeme-istegi` içinde fatura profili
+     duruyor: TCKN/VKN, ad soyad, AÇIK ADRES, telefon. Çıkışta silinmediği ve
+     `faturaFormunuDoldur` yalnız 45 dakikalık tazeliğe baktığı için ölçülen
+     senaryo şuydu: A ödeme başlatır, çıkış yapar (aynı sekme, aynı belge,
+     `navigate` pushState); 45 dakika içinde B aynı sekmede giriş yapıp
+     Faturalandırma ekranını açar ve formda A'nın TCKN'sini, adını, açık
+     adresini ve telefonunu görür. Devtools gerekmiyor.
+     Paylaşılan iş istasyonu, ajans, demo dizüstü ve ekran paylaşımı gerçek
+     ortamlar. TCKN üçüncü kişiye hiçbir koşulda gösterilmemeli. */
+  clear() {
+    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); localStorage.removeItem(REFRESH_KEY);
+    sihirbazDurumunuSil();
+    odemeIsteginiSil();
+    /* Kapatılmış uyarı işaretleri kullanıcıya değil TARAYICIYA bağlıydı ve
+       anahtarın içinde tenant kimliği yazıyor (`geo_anomaly_dismiss_<id>`).
+       Aynı sekmede giriş yapan sonraki kişi öncekinin tenant kimliklerini
+       görüyordu. Bedeli yalnız bir kez daha kapatılacak bir bant.
+       ADS DAMGASI (`okami:ads-donusum`) BİLEREK DURUYOR: o liste aynı ödemenin
+       Google'a ikinci kez sayılmasını engelliyor ve çıkışta silinseydi
+       yeniden giriş yapan kullanıcı dönüşümü çift saydırabilirdi. İçinde
+       yalnız opak ödeme kimlikleri var, kişisel veri yok. */
+    try {
+      /* ÖDEME DÖNÜŞ İŞARETİ DE SİLİNİYOR (08-15 denetim bulgusu). 45 dakika
+         ömürlü ve `{t, paket}` tutuyor; `route()` onu okuyup sihirbazın ödeme
+         adımını açıyor. Çıkışta kalınca ölçülen sonuç: A ödeme oturumu açıp
+         vazgeçer ve çıkar, aynı tarayıcıda giriş yapan B panel yerine A'nın
+         seçtiği paketin "Aboneliğini başlat" ekranını görüyordu. Kişisel veri
+         taşımıyor ama B'ye hiç seçmediği bir paketi ve fiyatı gösteriyor.
+         Ads damgasının bilerek kalma gerekçesi buraya UYMUYOR: bu işaret çift
+         sayımı değil akış yönlendirmesini besliyor. */
+      localStorage.removeItem('okami:odeme-donus');
+      for (const anahtar of Object.keys(localStorage)) {
+        if (anahtar.startsWith('geo_anomaly_dismiss_')) localStorage.removeItem(anahtar);
+      }
+    } catch { /* özel mod: zaten yazılamamıştır */ }
+  },
 };
 function currentUserId() {
   const t = store.token;
@@ -46,7 +84,10 @@ const installDownloadPayloads = new Map();
       doğrudan `localhost:3000/sozlesme` açılırsa çalışır (yerel geliştirme).
       Silmedim çünkü Next tarafı düşerse tek yedek onlar; ama metni onlarda
       DEĞİL Next'te güncelle, yoksa ayrışma geri gelir. */
-const APP_ROUTE_PATTERN = /^\/(?:login|register|forgot-password|resend-verification|verify-email|reset-password|dashboard|admin|billing|tenant)(?:\/|$)/;
+/* `kurulum` EKLENDİ (08-15): sihirbazın kendi adresi. Gerekçenin tamamı
+   `sihirbazAdresiniKoru()` üstünde; burada olmak zorunda, yoksa panel içinden
+   `/kurulum`a giden bağlantı SPA rotası sayılmaz ve tam sayfa gezinme yapar. */
+const APP_ROUTE_PATTERN = /^\/(?:login|register|forgot-password|resend-verification|verify-email|reset-password|dashboard|admin|billing|tenant|kurulum)(?:\/|$)/;
 
 function isAppRoutePath(pathname) {
   return APP_ROUTE_PATTERN.test(pathname);
@@ -185,15 +226,19 @@ function dogrulamaUyarisi() {
      ⚠️ #ff6b6b: koyu panel yüzeyinde ölçülmüş güvenli kırmızı (`--neg`);
         `:root`taki açık tema kırmızısı (#b63d32) burada AA altında kalıyor. */
   s.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:60;pointer-events:none;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px 16px;color:#ff6b6b;font-size:13px;';
-  /* ⚠️⚠️ METİN 08-14'TE YANLIŞLAŞTI, DÜZELTİLDİ. Şerit "panel verilerini görmek
-     için gelen kutundaki bağlantıya tıkla" diyordu; oysa aynı gün panel uçları
-     doğrulama zorunluluğundan BİLEREK gevşetildi (middleware/auth.js: gevşek
-     olanlar dashboard/tenants/insights/edge/billing/me). Doğrulanmamış kullanıcı
+  /* METİN 08-14'TE YANLIŞLAŞTI, DÜZELTİLDİ. Şerit "panel verilerini görmek için
+     gelen kutundaki bağlantıya tıkla" diyordu; oysa aynı gün panel uçlarının bir
+     kısmı doğrulama zorunluluğundan bilerek gevşetildi. Doğrulanmamış kullanıcı
      paneli zaten görüyor, yani şerit olmayan bir engeli ilan ediyordu ve
      "tıkladım, hâlâ göremiyorum" sanısı üretiyordu.
-     ⚠️ Doğru sözleşme SIKI kalan işlemler: parola değiştirme, 2FA, ekip daveti,
-        tüm oturumları kapatma, hesap silme. Aynı cümle Ayarlar > E-posta
-        kartında da var; ikisi ayrışırsa hangisine bakarsa ona inanıyor. */
+     HANGİ UCUN GEVŞEK OLDUĞU BURAYA YAZILMIYOR (08-15 denetim bulgusu). Bu dosya
+     derlenmeden servis ediliyor, yani liste kaydolan herkes için okunabilir bir
+     keşif haritasıydı. Sunucu kapıyı gerçekten uyguluyor (atlatma değil), ama
+     hiç deneme yapmadan öğrenilebilmesi gereksiz. Politikanın tamamı
+     `middleware/auth.js` içinde ve orası tarayıcıya inmiyor.
+     Aşağıdaki kullanıcıya basılan cümle sıkı işlemleri zaten sayıyor; aynı cümle
+     Ayarlar > E-posta kartında da var, ikisi ayrışırsa kullanıcı hangisine
+     bakarsa ona inanıyor. */
   s.innerHTML = 'E-posta adresin henüz doğrulanmadı; paneli kullanabilirsin ama şifre değiştirme, 2FA, ekip daveti ve hesap silme doğrulama isteyecek.'
     + ' <a href="/resend-verification" style="pointer-events:auto;color:#ff6b6b;text-decoration:underline;font-weight:600">Bağlantıyı yeniden gönder</a>';
   document.body.appendChild(s);
@@ -210,7 +255,7 @@ function num(v) { return Math.round(Number(v) || 0).toLocaleString('tr-TR'); }
  *
  * ⚠️ 08-01 HATA DÜZELTMESİ: eskiden `String(name).slice(0,2)` kullanılıyordu — bu adın
  * ilk İKİ KARAKTERİNİ alır, baş harflerini DEĞİL. "Mehmet Demir" → "ME" (olması gereken
- * "MD"), "Ali Veli" → "AL" ("AV" olmalı). Yalnızca "Kadirhan Aydın" için TESADÜFEN doğru
+ * "MD"), "Ali Veli" → "AL" ("AV" olmalı). Yalnızca bazı iki kelimeli adlarda TESADÜFEN doğru
  * çıkıyordu (K-a ile K.A. çakışıyor), o yüzden gözden kaçmıştı.
  *
  * Tek isimde ilk iki harf, e-postada yerel kısım kullanılır.
@@ -669,15 +714,57 @@ const SIHIRBAZ_SAKLANAN_ALANLAR = [
       böylece sihirbazda kalan kullanıcı `/dashboard`a giderek her zaman panele
       ulaşabiliyor. Bu kuralı gevşetmeden önce adımlara görünür bir çıkış geri
       koy, yoksa kullanıcı 6 saat panele giremez (ölçülmüş kafes). */
+const SIHIRBAZ_ADRESI = '/kurulum';
+
+/* SİHİRBAZIN KENDİ ADRESİ (08-15).
+
+   KULLANICI BİLDİRİMİ: "onboarding'de sayfaya F5 yapınca yine panele atıyor."
+   Ölçüldü ve doğrulandı: kayıt akışı `/register` üstünde çizildiği için orada
+   F5 çalışıyordu, ama sihirbazın diğer iki girişi (panelden "yeni site ekle" ve
+   ödeme dönüşü) `/dashboard` üstünde çiziliyordu ve `route()` kaydı O YOLDA
+   bilerek yok sayıyordu. Yani ödemesini yapmış müşteri kurulumun ortasında
+   yenileme yapınca boş panele düşüyordu.
+
+   NEDEN "BİLEREK YOK SAYIYORDU": sihirbazda görünür bir çıkış düğmesi yok
+   (08-14 kullanıcı kararı, "Panele dön" komple kaldırıldı). Kayıt `/dashboard`da
+   da geri yüklenseydi, 2. adımda bırakan kullanıcı her panel ziyaretinde
+   sihirbaza geri fırlar ve panele HİÇ ulaşamazdı. Denetimde bu kafes ölçülmüştü.
+
+   ÇÖZÜM İKİSİNİ BİRDEN VERİYOR: sihirbaz kendi adresine taşındı. `/kurulum`
+   sihirbazın evi, `/dashboard` HER KOŞULDA panel. Yenileme sihirbazda kalıyor
+   çünkü adres sihirbazın; kafes kurulamıyor çünkü panelin adresi ayrı ve kayda
+   hiç bakmıyor. İki kararı birbirine bağlayan kırılgan denge ortadan kalktı.
+
+   BU ADRESİ KALDIRIRSAN İKİSİNDEN BİRİNİ FEDA EDERSİN. Önce hangisini
+   kaybettiğini ölç. */
+function sihirbazAdresiniKoru() {
+  /* `/register` DOKUNULMUYOR: kayıt akışının hesap adımında token yok ve o adım
+     kendi adresinde doğru çalışıyor. `/kurulum` token istiyor (aşağıda). */
+  if (location.pathname === SIHIRBAZ_ADRESI || location.pathname === '/register') return;
+  /* `pushState`, `navigate` DEĞİL: `navigate` `route()`u yeniden koşturur, o da
+     ekranı baştan çizip yazmakta olduğun formu sıfırlar. Burada yalnız adres
+     çubuğunu düzeltiyoruz, ekran zaten doğru.
+     `replaceState` DEĞİL, `pushState` (08-15 denetim bulgusu): `replaceState`
+     geldiğimiz `/dashboard` geçmiş girdisini SİLİYORDU, yani geri tuşu panele
+     değil uygulamanın dışına çıkarıyordu (ölçüldü: "blank"). `pushState` panel
+     girdisini geçmişte bırakıyor, `popstate` dinleyicisi de `route()` çağırdığı
+     için geri tuşu paneli açıyor.
+     Fonksiyon `/kurulum`dayken zaten erken dönüyor, yani giriş başına TEK push
+     oluyor; geçmiş şişmiyor. */
+  try { history.pushState(null, '', SIHIRBAZ_ADRESI); } catch { /* eski tarayıcı: F5 dayanıklılığı kaybolur, akış çalışır */ }
+}
+
 function sihirbazDurumunuYaz() {
   // Hesap adımı yazılmıyor (parola + token yok); gerekçe yukarıda.
   if (!(Number(onboardingWizard.step) >= 1)) return;
-  /* ⚠️⚠️ ÖDEME ADIMI BİLEREK KAYDEDİLMİYOR. O adımda "İleri" YOK (ödeme duvarı,
-     08-12 kullanıcı kararı) ve vazgeçen kullanıcının tek çıkışı `/dashboard`a
-     gitmek. Kaydetseydik `route()` onu her panel ziyaretinde ödeme ekranına geri
-     fırlatırdı: duvar kafese dönerdi. Ödeme adımına dönüş zaten ayrı ve TEK
-     KULLANIMLIK bir yolla yapılıyor (`okami:odeme-paketi`). */
-  if (onboardingWizard.odemeBekliyor) return;
+  /* ÖDEME ADIMI DA KAYDEDİLİYOR (08-15 değişikliği). Burada `odemeBekliyor`
+     kaydı atlayan bir kapı vardı; gerekçesi "kaydedersek `route()` kullanıcıyı
+     her panel ziyaretinde ödeme ekranına geri fırlatır, duvar kafese döner"di.
+     O gerekçe sihirbaz kendi adresine taşınınca geçersiz kaldı: `/dashboard`
+     artık kaydı hiç okumuyor, yani panel ziyareti sihirbazı açamıyor. Kapı
+     dururken ödeme adımında F5 yapan kullanıcı sihirbazı kaybediyordu.
+     Ödeme adımına tek kullanımlık dönüş yolu (`okami:odeme-paketi`) YERİNDE
+     duruyor; o `/odeme` sayfasının kendini yenilemesi için, bu ise F5 için. */
   const veri = { s: SIHIRBAZ_DURUM_SURUMU, t: Date.now(), d: {} };
   SIHIRBAZ_SAKLANAN_ALANLAR.forEach((ad) => { veri.d[ad] = onboardingWizard[ad]; });
   try { sessionStorage.setItem(SIHIRBAZ_DURUM_ANAHTARI, JSON.stringify(veri)); }
@@ -920,13 +1007,23 @@ function onboardingWizardShell() {
         doğru; her turda tazeleyen kod wireOnboardingWizard içinde. Kimlik
         (onbLogo) o yüzden var. */
   const hesapVar = Number(onboardingWizard.step) >= 1;
-  const top = onboardingWizard.signup
-    ? `<div style="display:flex;align-items:center;gap:14px;margin-bottom:26px;">
-        <a id="onbLogo" href="${hesapVar ? '/dashboard' : '/'}" aria-label="Okami" style="display:flex;align-items:center;"><img src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30" style="height:30px;width:auto;display:block;"></a>
-        <a href="/login" style="margin-left:auto;font-size:13px;color:var(--sub);">Zaten hesabın var mı? <b style="color:var(--ink);">Giriş yap</b></a>
-        
-      </div>`
-    : '';
+  /* ÜST ÇUBUK ARTIK HER İKİ AKIŞTA DA BASILIYOR (08-15 denetim bulgusu, KAFES).
+     Eskiden yalnız `signup` akışında basılıyordu; panelden "Siteni ekle" ile
+     açılan sihirbaz (`renderAddTenant` -> `signup = false`) logosuz kalıyordu.
+     Adımlarda çıkış düğmesi de yok (kullanıcı kaldırttı), yani o akışta panele
+     dönmenin TEK yolu F5'ti. Sihirbaz kendi adresine taşınınca F5 de sihirbazda
+     tuttuğu için çıkış tamamen kapandı ve kafes geri geldi.
+     LOGO "PANELE DÖN" DÜĞMESİ DEĞİL: kullanıcının kaldırttığı şey adımların
+     içindeki düğmeydi. Logo marka işareti ve depodaki nöbetçi test onu zaten
+     "sihirbazda kalan kullanıcının panele ulaşma yolu" diye tanımlıyor; eksik
+     olan yalnız ikinci akışta basılmamasıydı.
+     GİRİŞ BAĞLANTISI yalnız kayıt akışında: giriş yapmış kullanıcıya
+     "Zaten hesabın var mı" sormak anlamsız. */
+  const logo = `<a id="onbLogo" href="${hesapVar || !onboardingWizard.signup ? '/dashboard' : '/'}" aria-label="Okami" style="display:flex;align-items:center;"><img src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30" style="height:30px;width:auto;display:block;"></a>`;
+  const top = `<div style="display:flex;align-items:center;gap:14px;margin-bottom:26px;">
+        ${logo}
+        ${onboardingWizard.signup ? '<a href="/login" style="margin-left:auto;font-size:13px;color:var(--sub);">Zaten hesabın var mı? <b style="color:var(--ink);">Giriş yap</b></a>' : ''}
+      </div>`;
   return `<section class="okami-onb">${top}<div id="onboardingWizard"></div></section>`;
 }
 
@@ -1432,6 +1529,10 @@ function renderOnboardingWizard(zorla = false) {
      eklendiğinde kaydı yazmayı unutmak mümkün değil. Erken dönüş kapısının
      ÜSTÜNDE: çizim atlansa bile durum yazılmalı. */
   sihirbazDurumunuYaz();
+  /* Adres düzeltmesi de aynı huniden geçiyor (08-15). Sihirbazın üç girişi var
+     (kayıt, panelden yeni site, ödeme dönüşü) ve hepsi buraya uğruyor; girişlerin
+     her birine tek tek koysaydık yeni bir giriş eklendiğinde unutulurdu. */
+  sihirbazAdresiniKoru();
   /* ⚠️⚠️ İKİ AYRI KOŞUL, İKİSİ DE GEREKLİ (08-12, kullanıcı: "checkout
      sayfası sabit kalsın"):
        · `odemeKilidi` → "Ödemeye geç"e basıldığı ANDAN itibaren donuyoruz.
@@ -1628,9 +1729,20 @@ async function pollOnboardingStatus() {
 
 function resetOnboardingWizard() {
   clearTimeout(onboardingPollTimer);
+  /* ÖDEME ALANLARI DA SIFIRLANIYOR (08-15 denetim bulgusu). Üçü listede yoktu
+     ve `wizardStepContent` ödeme adımını `step`ten ÖNCE kontrol ettiği için,
+     ödeme ekranını bir kez görmüş kullanıcının "Siteni ekle"si site formunu
+     değil ÖDEME ekranını açıyordu. O ekranda "İleri" yok; üst çubuk da
+     basılmadığı için (o da bu sette düzeltildi) hiçbir çıkış kalmıyordu.
+     Eskiden zararsızdı çünkü adres `/dashboard`ta kalıyor ve ödeme adımı
+     kaydedilmiyordu, yani F5 kullanıcıyı panele çıkarıp durumu temizliyordu;
+     sihirbaz kendi adresine taşınınca o iki emniyet de kalktı. */
   Object.assign(onboardingWizard, {
     signup: false,
     step: 1,
+    odemeBekliyor: false,
+    paket: '',
+    odendi: false,
     url: '',
     normalizedUrl: '',
     reachable: null,
@@ -3265,6 +3377,15 @@ const ODEME_ISTEK_ANAHTARI = 'okami:odeme-istegi';
    paylaşmadığı için anahtar adı `public/odeme.js` içinde de yazılı, elle senkron. */
 const ODEME_DUZELT_ANAHTARI = 'okami:odeme-duzelt';
 
+/* Fatura isteğini düşürür. `store.clear()` (çıkış ve 401) buradan geçiyor;
+   gerekçesi orada. Fonksiyon bildirimi, çünkü `store` tanımından önce çağrılıyor. */
+function odemeIsteginiSil() {
+  try {
+    sessionStorage.removeItem(ODEME_ISTEK_ANAHTARI);
+    sessionStorage.removeItem(ODEME_DUZELT_ANAHTARI);
+  } catch { /* özel mod: zaten yazılamamıştır */ }
+}
+
 /**
  * Fatura formunu son checkout denemesindeki değerlerle geri doldurur.
  *
@@ -3289,6 +3410,14 @@ function faturaFormunuDoldur(form) {
   } catch { return; }
   const p = istek && istek.billingProfile;
   if (!p) return;
+  /* SAHİPLİK KAPISI (08-15 denetim bulgusu). Kayıt yalnız yazan kullanıcıya
+     geri doldurulur. `store.clear()` kaydı zaten siliyor, bu ikinci savunma:
+     çıkış yapılmadan oturum el değiştiren yollar (token yenileme, aynı sekmede
+     ikinci hesap) için tek koruma bu. Sahipsiz eski kayıt da doldurulmuyor;
+     bedeli yalnız formu bir kez elle doldurmak, karşılığı başkasının TCKN'sini
+     görmemek. */
+  const sahip = currentUserId();
+  if (!sahip || istek.sahip !== sahip) return;
   if (typeof istek.t === 'number' && Date.now() - istek.t > 45 * 60 * 1000) return;
   FATURA_ALAN_ADLARI.forEach((ad) => {
     const el = form.elements ? form.elements[ad] : null;
@@ -3392,6 +3521,11 @@ async function startCheckout(packageId, btn) {
     sessionStorage.setItem(ODEME_ISTEK_ANAHTARI, JSON.stringify({
       packageId,
       billingProfile,
+      /* Kaydın sahibi. Geri doldurma bunu kendi kullanıcısıyla karşılaştırıyor;
+         gerekçe `faturaFormunuDoldur` içindeki sahiplik kapısında.
+         UYARI: `/odeme` bu alanı OKUMUYOR, yalnız panel tarafı kullanıyor.
+         Ödeme isteğinin kendisi sunucuda token'dan kimliklendiriliyor. */
+      sahip: currentUserId(),
       /* ⚠️ ZAMAN DAMGASI ŞART: `/odeme` anahtarı artık okur okumaz SİLMİYOR
          ("Tekrar dene" ve popup kip yedeği onu tekrar okuyabilsin diye), o
          yüzden tazeliği buradan gelen damgayla ölçüyor. Damga yoksa istek
@@ -3545,18 +3679,15 @@ function legalSec(title, html) {
   return `<div><div class="text-base font-semibold text-white mb-2">${title}</div><div class="space-y-2">${html}</div></div>`;
 }
 
-function renderKvkk() {
-  legalShell('KVKK Aydınlatma Metni', 'Haziran 2026', [
-    legalSec('1. Veri Sorumlusu', `<p>6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca veri sorumlusu: <b>Okami</b>, adres: <b>[kayıtlı adres eklenecek]</b>, VKN: <b>[vergi kimlik no eklenecek]</b>. İletişim: <b>info@okamihub.com</b>.</p>`),
-    legalSec('2. İşlenen Kişisel Veriler', `<p>Kimlik/işletme bilgisi (ad, işletme adı), iletişim verisi (e-posta), hesap güvenliği (parola yalnızca geri döndürülemez özet/hash olarak), hedef site verileri (URL, sektör, şehir, kamuya açık site içeriği), kullanım ve işlem kayıtları, manuel ödeme/tahsilat kayıtları.</p>`),
-    legalSec('3. İşleme Amaçları', `<p>Hesabın oluşturulması ve yönetimi; hizmetin sunulması (AI görünürlük analizi, içerik önerileri); bilgilendirme ve iletişim; faturalama ve tahsilat takibi; güvenlik ve kötüye kullanımın önlenmesi; yasal yükümlülüklerin yerine getirilmesi.</p>`),
-    legalSec('4. Hukuki Sebepler (KVKK md. 5)', `<p>Sözleşmenin kurulması/ifası; veri sorumlusunun meşru menfaati; bir hakkın tesisi ve korunması; hukuki yükümlülük; gereken hâllerde açık rızanız.</p>`),
-    legalSec('5. Aktarım ve Yurt Dışına Aktarım (md. 8–9)', `<p>Hizmetin sunulması için sınırlı veriler tedarikçilere aktarılabilir: yapay zekâ motorları (Google/Gemini, OpenAI: <b>yurt dışı</b>), Google Places, e-posta altyapısı ve sunucu barındırma. Yurt dışı aktarımlar KVKK md. 9 kapsamında gerekli güvenceler/rıza ile yapılır. Başlıca tedarikçiler: <b>Google</b> (Gemini, Places), <b>OpenAI</b> ve <b>Hostinger</b> (e-posta + sunucu barındırma).</p>`),
-    legalSec('6. Saklama Süresi', `<p>Kişisel veriler işleme amacı sürdükçe ve ilgili mevzuatın öngördüğü süreler boyunca saklanır; sürenin sonunda silinir, yok edilir veya anonim hâle getirilir.</p>`),
-    legalSec('7. Haklarınız (KVKK md. 11)', `<p>İşlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini veya silinmesini isteme, işlemeye itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz. Başvurularınızı <b>info@okamihub.com</b> adresine iletebilirsiniz.</p>`),
-    legalSec('8. Değişiklikler', `<p>Bu metin güncellenebilir; güncel sürüm her zaman bu sayfada yayımlanır.</p>`),
-  ].join(''));
-}
+/* `renderKvkk()` SİLİNDİ (08-15 denetim bulgusu). Fonksiyon hiçbir yerden
+   çağrılmıyordu (`route()` yalnız `/sozlesme` ve `/rehber` bağlıyor), yani
+   `renderTerms`/`renderGuide`in aksine YEREL GELİŞTİRMEDE BİLE ulaşılamıyordu:
+   yedek değil, ölü ağırlıktı. Üstelik metni yarımdı: veri sorumlusu bölümünde
+   adres ve VKN doldurulmamış yer tutucu olarak duruyordu. Bir gün birisi bu
+   fonksiyona rota bağlasa hukuken yanlış bir KVKK metni yayımlanırdı.
+   Gerçek metin Next tarafında: `landing/src/app/kvkk`, künyeyi
+   `landing/src/lib/kunye.ts`ten okuyor. Yer tutucuları DOLDURMA yoluna gitme;
+   kayıtlı adres ev adresi ve bu dosya derlenmeden servis ediliyor. */
 
 /* ⚠️⚠️ ÖLÜ KOD (08-14): üretimde bu fonksiyona ULAŞILMIYOR. Caddy `/sozlesme`yi
    Next'e yolluyor ve `landing/src/app/sozlesme` sayfası basılıyor; panel içi
@@ -3566,15 +3697,20 @@ function renderKvkk() {
       yasal metin giriş yoluna göre değişir, 08-14'te tam bu ölçüldü. */
 function renderTerms() {
   legalShell('Kullanım Şartları', '7 Ağustos 2026', [
-    // ⚠️⚠️ 2026-08-07: KİMLİK BİLGİSİ EKLENDİ, üstteki cümleye DOKUNULMADI.
-    //    6563 s. E-Ticaret K. md.3 hizmet sağlayıcının adı/adresi/VKN/iletişimini sitede
-    //    kolayca ulaşılabilir kılmayı zorunlu tutuyor; belgede bu bilgiler hiç yoktu.
-    // ⚠️ ŞAHIS ŞİRKETİ: "Ltd. Şti."/"A.Ş." YAZMA, MERSİS yok, isim tescili yok (® / ™ yok).
-    // ⚠️ ADRES SAHİBİN EV ADRESİ — JSON-LD/llms.txt/sitemap'e KOYMA.
-    // ⚠️⚠️ AYNI BİLGİ üç yerde daha: public/kvkk.html + landing/src/lib/kunye.ts (Next tarafı,
-    //    KVKK + Şartlar + footer künyesi oradan okuyor). Ayrışırsa yasal metin yanlış olur.
+    /* KİMLİK BİLGİSİ BURADA YAZILI DEĞİL, KASITLI (08-15).
+       6563 s. E-Ticaret K. md.3 hizmet sağlayıcının adı/adresi/VKN/iletişimini
+       sitede kolayca ulaşılabilir kılmayı zorunlu tutuyor. O yükümlülüğü
+       ÜRETİMDEKİ tek gerçek sürüm karşılıyor: `landing/src/app/sozlesme`,
+       künyeyi `landing/src/lib/kunye.ts`ten okuyor. 08-15'te canlıda ölçüldü,
+       ad + VKN + adres orada basılıyor.
+       NEDEN BURADAN ÇIKARILDI: kayıtlı adres sahibin EV adresi ve bu dosya
+       derlenmeden servis ediliyor. Metin burada dururken panele giren herkes
+       "kaynağı görüntüle" ile adresi okuyabiliyordu, yasal sayfaya hiç
+       uğramadan; arama motoru ve tarayıcı botları için de tek bir JS isteği
+       yetiyordu. Ölçüm 08-15: canlı /app.js içinde VKN 1 kez geçiyordu.
+       BURAYA GERİ YAZMA. Künye güncellenecekse `kunye.ts`te güncelle. */
     legalSec('1. Taraflar ve Kabul', `<p>Bu şartlar, <b>Okami</b> ("Hizmet Sağlayıcı") ile hizmeti kullanan siz ("Kullanıcı") arasındadır. Hesap oluşturarak bu şartları kabul etmiş olursunuz.</p>
-      <p>Hizmet sağlayıcı: <b>Kadirhan Aydın</b> (Okami markasıyla faaliyet gösteren şahıs işletmesi) · VKN: <b>1130913574</b> · Adres: İslampaşa Mah. Kıyı Sk. Ekmeller Sitesi No: 8 D: 6, Merkez/Rize · E-posta: <b>info@okamihub.com</b>.</p>`),
+      <p>Hizmet sağlayıcının yasal künyesi (ad, VKN, adres, iletişim) yayımlanan sözleşme metninde yer alır: <a href="/sozlesme" class="underline">okamihub.com/sozlesme</a>. İletişim: <b>info@okamihub.com</b>.</p>`),
     legalSec('2. Hizmet Tanımı', `<p>Okami, işletmenizin yapay zekâ motorlarındaki görünürlüğünü ölçen, JSON-LD/llms.txt gibi varlıklar üreten ve içerik önerileri sunan bir yazılım hizmetidir.</p>`),
     legalSec('3. Hesap ve Güvenlik', `<p>Doğru ve güncel bilgi vermekle ve hesap/parola güvenliğinizden yükümlüsünüz. Hesabınız altındaki etkinliklerden siz sorumlusunuz.</p>`),
     legalSec('4. Kabul Edilebilir Kullanım', `<p>Yalnızca sahibi olduğunuz veya analiz için yetkili olduğunuz siteleri tarayın. Hizmeti yasa dışı amaçlarla, başkalarının haklarını ihlal edecek veya sistemi kötüye kullanacak şekilde kullanmak yasaktır.</p>`),
@@ -4320,7 +4456,7 @@ async function renderQueryManager(id) {
   paint();
 }
 
-// Ses Payı (SoV) tablosu (Visby fikri): tenant + rakipler AYNI marka-nötr
+// Ses Payı (SoV) tablosu (rakip incelemesinden): tenant + rakipler AYNI marka-nötr
 // sorgularda skorlanır (fair benchmark). YALNIZ mevcut son benchmark'ı kullanır —
 // YENİ tarama tetiklemez. Veri eksikse (tenant skoru yok / skorlu rakip yok) gizli.
 function sovPanel(insights) {
@@ -5870,7 +6006,7 @@ function severityMeta(severity) {
   return { label: 'Bilgi', cls: 'text-cyan-300 bg-cyan-500/10 border-cyan-400/20' };
 }
 
-// Görev önceliği (Visby fikri): payload'daki MEVCUT etki (action.priority) + efor
+// Görev önceliği (rakip incelemesinden): payload'daki MEVCUT etki (action.priority) + efor
 // (action.effort) sinyallerinden türetilir — yeni alan UYDURULMAZ.
 //  Acil   = yüksek etki + düşük/orta efor (hızlı yüksek-değer kazanım).
 //  Yüksek = yüksek etki (yüksek efor) VEYA orta etki + düşük efor.
@@ -5952,7 +6088,7 @@ async function wireActionProgress(tenantId) {
 
 function sourceGapPanel(sourceGap) {
   const gaps = Array.isArray(sourceGap?.gaps) ? sourceGap.gaps.slice(0, 6) : [];
-  // Vitrin (Visby fikri): AI'ın sizi göstermediği sorgularda alıntıladığı
+  // Vitrin (rakip incelemesinden): AI'ın sizi göstermediği sorgularda alıntıladığı
   // domainlerin birleşik sıralaması — RAKİPLER DAHİL (yalnız fırsat değil).
   const showcase = (Array.isArray(sourceGap?.sourceDomains) ? sourceGap.sourceDomains : [])
     .filter((item) => (item.gapCount || 0) > 0)
@@ -6350,7 +6486,7 @@ function funnelPanelHtml(funnel) {
   </div>`;
 }
 
-// CTR fırsat radarı (#6, RoiGeo fikri): GSC'de zaten ilk sayfada sıradayken
+// CTR fırsat radarı (#6, rakip incelemesinden): GSC'de zaten ilk sayfada sıradayken
 // beklenenin altında tıklanan "hızlı kazanım" sorguları. GSC bağlı değilse boş → gizli.
 function googleOpportunityPanel(opp) {
   const items = Array.isArray(opp?.opportunities) ? opp.opportunities.slice(0, 5) : [];
@@ -6961,7 +7097,7 @@ function installSnippet(tab, tenant, latestRawKey) {
 // (Claude/Cursor/ChatGPT) sır sızdırmamak için yer tutucu bırakılır.
 const AI_PROMPT_EDGE_KEY_PLACEHOLDER = '<panelden-aldığın-edge-anahtarı>';
 
-// "AI asistanına kurdur" (RoiGeo fikri): kullanıcının Claude/Cursor/ChatGPT'ye
+// "AI asistanına kurdur" (rakip incelemesinden): kullanıcının Claude/Cursor/ChatGPT'ye
 // yapıştırıp injector kurulumunu yaptırabileceği, yönteme özel hazır Türkçe prompt.
 function aiSetupPrompt(tab, tenant) {
   const apiBase = location.origin;
@@ -9714,7 +9850,7 @@ async function wireOverviewData(){
     || tenants.find(t=>typeof t.score==='number') || tenants[0];
   const dom = domainLabel(primary.url) || primary.name || 'site';
   setTxt('tnGreet', dom); setTxt('tnPill', dom);
-  // 6 ekranın hero alt-başlığındaki sabit ".tn-name" → aktif tenant alan adı (sabit "lagantyapi.com" değil)
+  // 6 ekranın hero alt-başlığındaki sabit ".tn-name" → aktif tenant alan adı (sabit bir örnek alan adı değil)
   root.querySelectorAll('.tn-name').forEach(function(el){ el.textContent = dom; });
   // Portföy hero alt-başlığı artık bindPortfolio içinde (boş durumda da doğru olsun diye).
   // 08-14: uydurma nudge bloğu ve "Sektör hedefi %45" satırı artık markup'ta
@@ -13215,27 +13351,38 @@ function route() {
     renderSignupOnboarding({ paket: bekleyenOdeme, odemeBekliyor: true });
     return;
   }
-  /* ⚠️⚠️ YARIM KALAN SİHİRBAZI BIRAKTIĞI ADIMDA AÇ — AMA YALNIZ `/register`DE.
-     Kullanıcının bildirdiği asıl bug buydu: "onboarding ekranında refresh atınca
-     panele atıyordu"; kayıt akışında adres `/register`de kaldığı için yenileme
-     artık kullanıcıyı bıraktığı adımda buluyor.
-     ⚠️⚠️ `/dashboard` VE KÖK BİLEREK ÇIKARILDI (08-14 kullanıcı kararı:
-        sihirbazdaki "Panele dön" düğmesi "komple" kaldırıldı). O düğme
-        kaldırıldıktan sonra geri yükleme geniş bırakılsaydı KAFES geri gelirdi:
-        2.-4. adımda bırakılan sihirbaz her panel ziyaretinde yeniden açılıyor ve
-        kullanıcının panele ulaşacak hiçbir yolu kalmıyordu (ölçüldü, denetim
-        bulgusu). Şimdi `/dashboard` her koşulda PANELİ açıyor; kayıt silinmiyor,
-        yalnız o yolda yok sayılıyor, yani `/register`e dönen kullanıcı kaldığı
-        yerden devam edebiliyor.
-     ⚠️ Bu iki karar BİRLİKTE durmak zorunda: adımlara çıkış düğmesi geri
-        eklenmeden `/dashboard`ı bu listeye geri koyma.
-     ⚠️ Kayıt iki yerde siliniyor: kurulum tamamlanınca ve `store.clear()`
-        (çıkış / 401). Bunun dışında 6 saatlik ömrüyle ya da sekme kapanınca
-        sönümleniyor (`sessionStorage`). */
-  const sihirbazYolu = path === '/register';
+  /* YARIM KALAN SİHİRBAZI BIRAKTIĞI ADIMDA AÇ — SİHİRBAZIN KENDİ ADRESLERİNDE.
+     Kullanıcının iki kez bildirdiği bug: "onboarding'de F5 yapınca panele
+     atıyor". Liste 08-14'te yalnız `/register`di ve o gün eksikti: sihirbaz
+     panelden "yeni site ekle" ile ve ödeme dönüşünde `/dashboard` üstünde de
+     çiziliyor, orada F5 kullanıcıyı panele düşürüyordu (08-15'te ölçüldü).
+     ARTIK `/kurulum` VAR ve sihirbaz oraya taşınıyor; gerekçesi
+     `sihirbazAdresiniKoru()` üstünde.
+
+     `/dashboard` VE KÖK LİSTEDE YOK, DEĞİŞMEDİ. Sihirbazda görünür çıkış
+     düğmesi yok (08-14 kullanıcı kararı, "Panele dön" komple kaldırıldı); panel
+     adresleri kaydı geri yükleseydi 2.-4. adımda bırakan kullanıcı her panel
+     ziyaretinde sihirbaza fırlar ve panele hiç ulaşamazdı (denetimde ölçülen
+     kafes). Panelin adresi kayda bakmıyor, sihirbazın adresi bakıyor: ikisi
+     ayrı olduğu için artık birinden feragat etmek gerekmiyor.
+
+     Kayıt iki yerde siliniyor: kurulum tamamlanınca ve `store.clear()` (çıkış /
+     401). Bunun dışında 6 saatlik ömrüyle ya da sekme kapanınca sönümleniyor
+     (`sessionStorage`). */
+  const sihirbazYolu = path === '/register' || path === SIHIRBAZ_ADRESI;
   const yarimSihirbaz = sihirbazYolu ? sihirbazDurumunuOku() : null;
   if (yarimSihirbaz) {
     kayitliSihirbaziAc(yarimSihirbaz);
+    return;
+  }
+  /* KAYITSIZ `/kurulum` PANELE GİDER (08-15). Bu adrese üç yoldan gelinebilir:
+     yenileme (kayıt var, yukarıda yakalandı), adres çubuğuna elle yazma ve
+     ödeme onay sayfasından dönüş. Son ikisinde kurulacak bir şey yoksa boş
+     sihirbaz açmak yanlış olurdu: aboneliğini YENİLEYEN mevcut müşteri de
+     ödeme sonrası buraya düşebiliyor ve ona "yeni site ekle" formu çıkardı.
+     Kayıt yoksa hüküm net: kurulum yok, panele git. */
+  if (path === SIHIRBAZ_ADRESI) {
+    navigate('/dashboard', { replace: true });
     return;
   }
   // PANEL YENİDEN TASARIM: yeni prototip overview = VARSAYILAN panel ekranı (/, /dashboard, vb.).

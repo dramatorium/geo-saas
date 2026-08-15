@@ -855,8 +855,15 @@ test('sihirbaz durumu yenilemeye dayanıklı (parola saklanmadan)', () => {
   }
   const yaz = govde('function sihirbazDurumunuYaz()', 900);
   assert.match(yaz, /step\) >= 1/, 'hesap adımı (parola formu) da kaydediliyor.');
-  assert.match(yaz, /odemeBekliyor\) return/,
-    'ödeme adımı kaydediliyor: o adımda "İleri" yok, kullanıcı her panel ziyaretinde oraya geri fırlar.');
+  /* ÖDEME ADIMI ARTIK KAYDEDİLİYOR (08-15). Burada tersi doğrulanıyordu: kayıt
+     atlansın, yoksa "kullanıcı her panel ziyaretinde ödeme ekranına geri fırlar"
+     deniyordu. O gerekçe sihirbaz kendi adresine (`/kurulum`) taşınınca
+     geçersiz kaldı; panel adresleri kaydı hiç okumuyor, yani panel ziyareti
+     sihirbazı açamıyor. Kapı dururken ödeme adımında F5 yapan kullanıcı
+     ilerlemesini kaybediyordu. Yerini `test/sihirbaz-kendi-adresi.test.js`
+     içindeki nöbetçi aldı. */
+  assert.doesNotMatch(yaz, /odemeBekliyor\) return/,
+    'ödeme adımını kaydetmeyen kapı geri konmuş: o adımda F5 yapan kullanıcı sihirbazı kaybeder.');
   assert.match(govde('function renderOnboardingWizard(', 900), /sihirbazDurumunuYaz\(\)/,
     'durum tek huniden (render) yazılmıyor; yeni adımda unutulur.');
   const rota = govde('function route()', 6000);
