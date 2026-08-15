@@ -383,20 +383,23 @@ export const BILLING_PACKAGES = Object.freeze({
     billingType: 'SUBSCRIPTION',
     interval: 'MONTHLY',
     plan: 'PRO',
-    /* ⚠️⚠️⚠️ GEÇİCİ TEST FİYATI (08-12) — GERÇEK FİYAT ₺15.000, İNDİRİMLİ
-       ₺13.500. Kullanıcı ödeme akışını gerçek bir tahsilatla denemek için
-       "bu paketi 1 lira yap" dedi. Landing kartı da (`landing/src/lib/
-       paketler.ts` → `ayl`) aynı anda 1'e çekildi, çünkü
-       `test/billing-landing-fiyat.test.js` ikisinin eşit olmasını
-       şart koşuyor.
-       ⚠️ BU CANLIDA GÖRÜNÜYOR: siteye giren herkes Yapay Zeka
-          Danışmanlığı'nı ₺1 olarak görür. Test biter bitmez geri al.
-       ⚠️ `indirimliTRY` de 1: indirim mantığı `indirimliTRY < priceTRY`
-          koşuluna bakıyor, eşit olunca indirim satırı hiç görünmüyor.
-          1 TL'lik pakette "₺13.500 indirim" yazması saçma olurdu.
-       GERİ ALIRKEN: priceTRY 15000, indirimliTRY 13500, landing ayl 15000. */
-    priceTRY: 1,
-    indirimliTRY: 1,
+    /* 08-15: GEÇİCİ TEST FİYATI GERİ ALINDI. 08-12'de kullanıcı ödeme akışını
+       gerçek bir tahsilatla denemek için bu paketi ₺1 yapmıştı; test bitti,
+       liste fiyatına dönüldü (priceTRY 15000, indirimliTRY 13500, landing
+       `ayl` 15000).
+       ⚠️ GERİ ALMAYI TETİKLEYEN ŞEY: 08-14'te Google Ads dönüşümü bağlandı ve
+          dönüşüm değeri katalogtan okunuyor (`makbuzHazirla` → `indirimliTRY`).
+          Fiyat ₺1 kalsaydı o paketin her satışı Ads'e `value: 1` olarak
+          giderdi; teklif optimizasyonu ROAS'ı yanlış öğrenir ve sonradan
+          fiyat düzeltilse bile GEÇMİŞ dönüşümler düzelmezdi.
+       ⚠️ Landing kartı (`landing/src/lib/paketler.ts` → `ayl`) bu değerle EŞİT
+          olmak zorunda; `test/billing-landing-fiyat.test.js` şart koşuyor,
+          tek taraflı değiştirilemez.
+       ⚠️ Bir daha geçici fiyat konacaksa: iyzico plan referansları da
+          (`IYZICO_AI_GIRIS_PLAN_REFERENCE`, `IYZICO_AI_LISTE_PLAN_REFERENCE`)
+          o tutarla kurulmuş olmalı, yoksa abonelik yanlış tutarla çekilir. */
+    priceTRY: 15000,
+    indirimliTRY: 13500,
     indirimAySayisi: 3,
     iyzicoGirisPlanRefEnv: 'IYZICO_AI_GIRIS_PLAN_REFERENCE',
     iyzicoListePlanRefEnv: 'IYZICO_AI_LISTE_PLAN_REFERENCE',

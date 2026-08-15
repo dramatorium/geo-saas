@@ -120,16 +120,15 @@ export const PAKETLER = [
   {
     id: "yapay-zeka-danismanlik",
     ad: "Yapay Zeka Danışmanlığı",
-    /* ⚠️⚠️⚠️ GEÇİCİ TEST FİYATI (08-12) — GERÇEK FİYAT ₺15.000.
-       Kullanıcı ödeme akışını gerçek bir tahsilatla denemek istedi.
-       Katalog tarafı da (`config/plans.js` → `priceTRY`/`indirimliTRY`)
-       aynı anda 1'e çekildi; `test/billing-landing-fiyat.test.js` ikisinin
-       eşit olmasını şart koşuyor, tek taraflı değiştirilemez.
-       ⚠️ BU HERKESE AÇIK: fiyat kartında ₺1 görünüyor. `AY_CARPAN` (0,9)
-          bunun üstüne inince rakam daha da anlamsızlaşıyor; test biter
-          bitmez geri al.
-       GERİ ALIRKEN: burada 15000, katalogda 15000 / 13500. */
-    ayl: 1,
+    /* 08-15: 08-12'de konan geçici ₺1 test fiyatı geri alındı, liste fiyatı.
+       ⚠️ Katalogla (`config/plans.js` → `priceTRY`/`indirimliTRY`) EŞİT olmak
+          zorunda; `test/billing-landing-fiyat.test.js` şart koşuyor, tek
+          taraflı değiştirilemez.
+       ⚠️ Geri almayı tetikleyen şey Google Ads dönüşümüydü: değer katalogtan
+          okunuyor, ₺1 kalsaydı her satış Ads'e `value: 1` gider ve teklif
+          optimizasyonu ROAS'ı yanlış öğrenirdi. Gerekçenin tamamı
+          `config/plans.js`teki aynı pakette yazılı. */
+    ayl: 15000,
     ikon: "/img/plan-lego-3.webp",
     cta: { et: "Hemen başla", href: "/register?paket=yapay-zeka-danismanlik" },
     devam: "SEO Danışmanlığı'ndaki her şey",
