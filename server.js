@@ -332,6 +332,22 @@ app.use('/mcp', mcpRouter); // durumsuz MCP (geo_audit aracı)
    ⚠️ YENİ BİR NONCE'LU HTML EKLERSEN ADINI BU LİSTEYE DE EKLE. */
 app.get(['/tesekkur.html', '/odeme.html', '/app.html'], (_req, res) => res.status(404).end());
 
+/* PANEL BETİKLERİ DİZİNE GİRMESİN (08-15 denetim bulgusu).
+   Bu dört dosya derlenmeden servis ediliyor: yorumları, ölü kod blokları ve iç
+   mimari notları dâhil tamamı okunabiliyor (`app.js` tek başına 904 KB).
+   `robots.txt` artık yollarını disallow ediyor ama robots yalnız bir RİCA:
+   uymayan tarayıcı yine indirir ve dizine koyabilir. Başlık yanıtın kendisinde
+   olduğu için o tarayıcılarda da geçerli.
+   ÖLÇÜM (08-15, düzeltmeden önce): GPTBot ajanıyla `/app.js` -> 200, 903.853
+   bayt, `X-Robots-Tag` yok. CCBot da listedeydi, yani Common Crawl'a kalıcı
+   kopya girebilirdi.
+   UYARI: bu `express.static`ten ÖNCE olmak zorunda, sonra gelirse dosya çoktan
+   gönderilmiş olur. */
+app.get(['/app.js', '/cerez.js', '/odeme.js', '/tesekkur.js', '/theme-init.js'], (_req, res, next) => {
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
+
 app.use(express.static(path.join(__dirname, 'public'), { redirect: false }));
 
 // API routes (specific mounts first, generic /api last).

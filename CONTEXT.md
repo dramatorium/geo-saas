@@ -1338,6 +1338,25 @@ Kullanıcı sarı "Sandbox" bandının kalkmasını ve formun koyulaşmasını i
 **KURAL (kesin):** `/odeme` sayfasında **`#iyzipay-checkout-form` veya torunlarını hedefleyen HİÇBİR kural yazılmayacak**, renk dahil. Form beyaz gelir ve öyle kalır. Uyum yalnız ETRAFINDAN kurulur (`.sf-kart`: yuvarlak köşe + 6px beyaz pay + gölge), ki o yürürlükte ve çalışıyor.
 **Sandbox bandı:** canlıya geçince kendiliğinden kaybolacağı için ayrıca uğraşmaya değmez. Gerçekten gerekiyorsa TEK BAŞINA, ayrı bir commit'te ve ebeveyne değil **öğenin kendisine** `display:none` vererek denenmeli.
 
+## 2026-08-15 — SİHİRBAZIN KENDİ ADRESİ (`/kurulum`) + SERVİS EDİLEN KAYNAK TEMİZLİĞİ
+
+**YENİ ROTA: `/kurulum`.** Kurulum sihirbazının evi. **ÜÇ yerde birden açılmalı** (`/odeme` ile aynı kural): `server.js` `appShell` listesi + `landing/next.config.ts` `EXPRESS_YOLLARI`. Caddy'ye elle dokunmak GEREKMEDİ; yeni bir yol Caddy'nin `@express` eşleyicisinde olmadığı için Next'e düşüyor ve `afterFiles` rewrite'ı Express'e taşıyor. Bu 08-14'te `/tesekkur` ile kanıtlandı, 08-15'te tekrar doğrulandı.
+
+**NEDEN.** Kullanıcı bugu iki kez bildirdi: "onboarding'de F5 yapınca panele atıyor". Sihirbazın üç girişi var (kayıt akışı `/register`, panelden "Siteni ekle", ödeme dönüşü) ve son ikisi `/dashboard` üstünde çiziliyordu; `route()` kaydı o yolda **bilerek** yok sayıyordu. Gerekçe geçerliydi: sihirbazda görünür çıkış düğmesi yok (08-14 kullanıcı kararı), panel de kaydı okusaydı yarım bırakan kullanıcı panele hiç ulaşamazdı (**ölçülmüş kafes**). Yani "yenilemeye dayanmak" ile "panele ulaşabilmek" birbirini kesiyordu. Adres ayrımı ikisini birden veriyor: `/kurulum` kaydı okur, `/dashboard` hiç okumaz.
+**⚠️ Adres düzeltmesi TEK HUNİDEN** (`renderOnboardingWizard` içinde `sihirbazAdresiniKoru()`), giriş başına değil: dördüncü bir giriş eklendiğinde unutulmasın.
+**⚠️ `navigate` DEĞİL `replaceState`:** `route()` yeniden koşarsa yazılmakta olan formu sıfırlar.
+**⚠️ Kayıtsız `/kurulum` panele yönleniyor:** aboneliğini YENİLEYEN mevcut müşteri de ödeme sonrası oraya düşebiliyor, ona "yeni site ekle" formu çıkmamalı.
+**⚠️ Ödeme adımı ARTIK kaydediliyor.** Kaydı atlayan kapının gerekçesi ("panel ziyaretinde ödeme ekranına fırlatır") adres ayrımıyla geçersiz kaldı. Nöbetçi: `test/sihirbaz-kendi-adresi.test.js`.
+
+**SERVİS EDİLEN KAYNAK — 8 BULGULUK DENETİM.** `public/app.js` (904 KB), `cerez.js`, `odeme.js`, `tesekkur.js` **derlenmeden** gidiyor: her yorum, her ölü kod bloğu tarayıcıdan okunabiliyor.
+1. **AĞIR — fatura profili çıkıştan sonra kalıyordu.** `okami:odeme-istegi` içinde TCKN/VKN + ad + AÇIK ADRES + telefon; `store.clear()` silmiyordu, `faturaFormunuDoldur` yalnız 45 dk tazeliğe bakıyordu. Ölçülen (mutasyonla üretilen) senaryo: A çıkış yapar, B aynı sekmede giriş yapar, Faturalandırma formunda A'nın TCKN'sini görür. **İki savunma birden:** çıkış siliyor + kayıt sahibine bağlı (`sahip: currentUserId()`). Nöbetçi: `test/oturum-kalintisi.test.js`.
+2. **Ev adresi + VKN + tam ad** ölü `renderTerms()` içindeydi. Künye yalnız Next tarafında (`landing/src/lib/kunye.ts` + `/sozlesme`). Nöbetçi: `test/servis-edilen-kaynak-kunye.test.js` (aranan değerleri `kunye.ts`ten okuyor, elle yazmıyor).
+3. **`robots.txt` panel betiklerini kapatmıyordu.** Ölçüm: GPTBot ajanıyla `/app.js` → 200, 903.853 bayt, `X-Robots-Tag` yok; CCBot da listedeydi (Common Crawl'a kalıcı kopya). Artık hem `Disallow` hem `X-Robots-Tag: noindex, nofollow`. **⚠️ Başlık `express.static`ten ÖNCE**, sonra olsa dosya çoktan gitmiş olur.
+4. Gerçek pilot müşterinin alan adı, iki TR rakibin adı ve sahibin adı yorumlardan çıkarıldı.
+5. E-posta doğrulama kapısının **gevşek uç listesi** yorumdan çıkarıldı (sunucu kapıyı uyguluyor, atlatma değil; ama keşif maliyetini sıfırlıyordu).
+6. Ulaşılamayan `renderKvkk()` **silindi**: hiçbir rotası yoktu ve metni doldurulmamış yasal yer tutucular taşıyordu.
+**⚠️ AÇIK KALAN:** kod düzeltmesi geçmişi geri almıyor. Künye 08-15 öncesinde botlara açıktı; Common Crawl / arama motoru önbelleğinde kopya olabilir.
+
 ## DOCS
 `PRD.md` (strategy/market), `BACKEND.md` (architecture + run guide), `MIGRATIONS.md` (DB migration workflow + prod baseline rollout), this file.
 Ayrıca: **`claude_task.md`** (soğuk-başlangıç devir notu + oturum logları §0-21 — yeni oturumda ÖNCE onu oku) · **`PRODUCT.md`** (tasarım/marka strateji kaydı — impeccable) · **`brain/`** (Obsidian ikinci beyin, untracked — kod-seviyesi harita; giriş `brain/HOME.md`; `CONTEXT.md`+`claude_task.md` haritaları: `brain/00-meta/doc-context.md` + `doc-claude-task.md`) · `CHANGELOG.md` · `ROADMAP-SORO.md`. **Kural:** her özellik ekleme/kaldırmada ÜÇ doküman birlikte güncellenir: `CONTEXT.md` + `claude_task.md` + `brain/`.

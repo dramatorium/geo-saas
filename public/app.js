@@ -12,11 +12,40 @@ const store = {
   set role(v) { v ? localStorage.setItem(ROLE_KEY, v) : localStorage.removeItem(ROLE_KEY); },
   get refreshToken() { return localStorage.getItem(REFRESH_KEY); },
   set refreshToken(v) { v ? localStorage.setItem(REFRESH_KEY, v) : localStorage.removeItem(REFRESH_KEY); },
-  /* ⚠️ Sihirbaz kaydı da siliniyor: sessionStorage sekmeye bağlı, aynı sekmede
+  /* Sihirbaz kaydı da siliniyor: sessionStorage sekmeye bağlı, aynı sekmede
      çıkış yapıp BAŞKA biri giriş yaparsa öncekinin site/marka bilgisi yarım
      kalmış bir sihirbaz olarak karşısına çıkardı. Fonksiyon bildirimi olduğu
-     için burada (tanımından önce) çağrılabiliyor. */
-  clear() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); localStorage.removeItem(REFRESH_KEY); sihirbazDurumunuSil(); },
+     için burada (tanımından önce) çağrılabiliyor.
+
+     FATURA İSTEĞİ DE SİLİNİYOR (08-15 denetim bulgusu, AĞIR). Aynı gerekçe
+     buraya yazılmıştı ama yalnız sihirbaz kaydına uygulanmıştı; asıl hassas
+     kayıt kapsam dışında kalmıştı. `okami:odeme-istegi` içinde fatura profili
+     duruyor: TCKN/VKN, ad soyad, AÇIK ADRES, telefon. Çıkışta silinmediği ve
+     `faturaFormunuDoldur` yalnız 45 dakikalık tazeliğe baktığı için ölçülen
+     senaryo şuydu: A ödeme başlatır, çıkış yapar (aynı sekme, aynı belge,
+     `navigate` pushState); 45 dakika içinde B aynı sekmede giriş yapıp
+     Faturalandırma ekranını açar ve formda A'nın TCKN'sini, adını, açık
+     adresini ve telefonunu görür. Devtools gerekmiyor.
+     Paylaşılan iş istasyonu, ajans, demo dizüstü ve ekran paylaşımı gerçek
+     ortamlar. TCKN üçüncü kişiye hiçbir koşulda gösterilmemeli. */
+  clear() {
+    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ROLE_KEY); localStorage.removeItem(REFRESH_KEY);
+    sihirbazDurumunuSil();
+    odemeIsteginiSil();
+    /* Kapatılmış uyarı işaretleri kullanıcıya değil TARAYICIYA bağlıydı ve
+       anahtarın içinde tenant kimliği yazıyor (`geo_anomaly_dismiss_<id>`).
+       Aynı sekmede giriş yapan sonraki kişi öncekinin tenant kimliklerini
+       görüyordu. Bedeli yalnız bir kez daha kapatılacak bir bant.
+       ADS DAMGASI (`okami:ads-donusum`) BİLEREK DURUYOR: o liste aynı ödemenin
+       Google'a ikinci kez sayılmasını engelliyor ve çıkışta silinseydi
+       yeniden giriş yapan kullanıcı dönüşümü çift saydırabilirdi. İçinde
+       yalnız opak ödeme kimlikleri var, kişisel veri yok. */
+    try {
+      for (const anahtar of Object.keys(localStorage)) {
+        if (anahtar.startsWith('geo_anomaly_dismiss_')) localStorage.removeItem(anahtar);
+      }
+    } catch { /* özel mod: zaten yazılamamıştır */ }
+  },
 };
 function currentUserId() {
   const t = store.token;
@@ -188,15 +217,19 @@ function dogrulamaUyarisi() {
      ⚠️ #ff6b6b: koyu panel yüzeyinde ölçülmüş güvenli kırmızı (`--neg`);
         `:root`taki açık tema kırmızısı (#b63d32) burada AA altında kalıyor. */
   s.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:60;pointer-events:none;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px 16px;color:#ff6b6b;font-size:13px;';
-  /* ⚠️⚠️ METİN 08-14'TE YANLIŞLAŞTI, DÜZELTİLDİ. Şerit "panel verilerini görmek
-     için gelen kutundaki bağlantıya tıkla" diyordu; oysa aynı gün panel uçları
-     doğrulama zorunluluğundan BİLEREK gevşetildi (middleware/auth.js: gevşek
-     olanlar dashboard/tenants/insights/edge/billing/me). Doğrulanmamış kullanıcı
+  /* METİN 08-14'TE YANLIŞLAŞTI, DÜZELTİLDİ. Şerit "panel verilerini görmek için
+     gelen kutundaki bağlantıya tıkla" diyordu; oysa aynı gün panel uçlarının bir
+     kısmı doğrulama zorunluluğundan bilerek gevşetildi. Doğrulanmamış kullanıcı
      paneli zaten görüyor, yani şerit olmayan bir engeli ilan ediyordu ve
      "tıkladım, hâlâ göremiyorum" sanısı üretiyordu.
-     ⚠️ Doğru sözleşme SIKI kalan işlemler: parola değiştirme, 2FA, ekip daveti,
-        tüm oturumları kapatma, hesap silme. Aynı cümle Ayarlar > E-posta
-        kartında da var; ikisi ayrışırsa hangisine bakarsa ona inanıyor. */
+     HANGİ UCUN GEVŞEK OLDUĞU BURAYA YAZILMIYOR (08-15 denetim bulgusu). Bu dosya
+     derlenmeden servis ediliyor, yani liste kaydolan herkes için okunabilir bir
+     keşif haritasıydı. Sunucu kapıyı gerçekten uyguluyor (atlatma değil), ama
+     hiç deneme yapmadan öğrenilebilmesi gereksiz. Politikanın tamamı
+     `middleware/auth.js` içinde ve orası tarayıcıya inmiyor.
+     Aşağıdaki kullanıcıya basılan cümle sıkı işlemleri zaten sayıyor; aynı cümle
+     Ayarlar > E-posta kartında da var, ikisi ayrışırsa kullanıcı hangisine
+     bakarsa ona inanıyor. */
   s.innerHTML = 'E-posta adresin henüz doğrulanmadı; paneli kullanabilirsin ama şifre değiştirme, 2FA, ekip daveti ve hesap silme doğrulama isteyecek.'
     + ' <a href="/resend-verification" style="pointer-events:auto;color:#ff6b6b;text-decoration:underline;font-weight:600">Bağlantıyı yeniden gönder</a>';
   document.body.appendChild(s);
@@ -213,7 +246,7 @@ function num(v) { return Math.round(Number(v) || 0).toLocaleString('tr-TR'); }
  *
  * ⚠️ 08-01 HATA DÜZELTMESİ: eskiden `String(name).slice(0,2)` kullanılıyordu — bu adın
  * ilk İKİ KARAKTERİNİ alır, baş harflerini DEĞİL. "Mehmet Demir" → "ME" (olması gereken
- * "MD"), "Ali Veli" → "AL" ("AV" olmalı). Yalnızca "Kadirhan Aydın" için TESADÜFEN doğru
+ * "MD"), "Ali Veli" → "AL" ("AV" olmalı). Yalnızca bazı iki kelimeli adlarda TESADÜFEN doğru
  * çıkıyordu (K-a ile K.A. çakışıyor), o yüzden gözden kaçmıştı.
  *
  * Tek isimde ilk iki harf, e-postada yerel kısım kullanılır.
@@ -3307,6 +3340,15 @@ const ODEME_ISTEK_ANAHTARI = 'okami:odeme-istegi';
    paylaşmadığı için anahtar adı `public/odeme.js` içinde de yazılı, elle senkron. */
 const ODEME_DUZELT_ANAHTARI = 'okami:odeme-duzelt';
 
+/* Fatura isteğini düşürür. `store.clear()` (çıkış ve 401) buradan geçiyor;
+   gerekçesi orada. Fonksiyon bildirimi, çünkü `store` tanımından önce çağrılıyor. */
+function odemeIsteginiSil() {
+  try {
+    sessionStorage.removeItem(ODEME_ISTEK_ANAHTARI);
+    sessionStorage.removeItem(ODEME_DUZELT_ANAHTARI);
+  } catch { /* özel mod: zaten yazılamamıştır */ }
+}
+
 /**
  * Fatura formunu son checkout denemesindeki değerlerle geri doldurur.
  *
@@ -3331,6 +3373,14 @@ function faturaFormunuDoldur(form) {
   } catch { return; }
   const p = istek && istek.billingProfile;
   if (!p) return;
+  /* SAHİPLİK KAPISI (08-15 denetim bulgusu). Kayıt yalnız yazan kullanıcıya
+     geri doldurulur. `store.clear()` kaydı zaten siliyor, bu ikinci savunma:
+     çıkış yapılmadan oturum el değiştiren yollar (token yenileme, aynı sekmede
+     ikinci hesap) için tek koruma bu. Sahipsiz eski kayıt da doldurulmuyor;
+     bedeli yalnız formu bir kez elle doldurmak, karşılığı başkasının TCKN'sini
+     görmemek. */
+  const sahip = currentUserId();
+  if (!sahip || istek.sahip !== sahip) return;
   if (typeof istek.t === 'number' && Date.now() - istek.t > 45 * 60 * 1000) return;
   FATURA_ALAN_ADLARI.forEach((ad) => {
     const el = form.elements ? form.elements[ad] : null;
@@ -3434,6 +3484,11 @@ async function startCheckout(packageId, btn) {
     sessionStorage.setItem(ODEME_ISTEK_ANAHTARI, JSON.stringify({
       packageId,
       billingProfile,
+      /* Kaydın sahibi. Geri doldurma bunu kendi kullanıcısıyla karşılaştırıyor;
+         gerekçe `faturaFormunuDoldur` içindeki sahiplik kapısında.
+         UYARI: `/odeme` bu alanı OKUMUYOR, yalnız panel tarafı kullanıyor.
+         Ödeme isteğinin kendisi sunucuda token'dan kimliklendiriliyor. */
+      sahip: currentUserId(),
       /* ⚠️ ZAMAN DAMGASI ŞART: `/odeme` anahtarı artık okur okumaz SİLMİYOR
          ("Tekrar dene" ve popup kip yedeği onu tekrar okuyabilsin diye), o
          yüzden tazeliği buradan gelen damgayla ölçüyor. Damga yoksa istek
@@ -3587,18 +3642,15 @@ function legalSec(title, html) {
   return `<div><div class="text-base font-semibold text-white mb-2">${title}</div><div class="space-y-2">${html}</div></div>`;
 }
 
-function renderKvkk() {
-  legalShell('KVKK Aydınlatma Metni', 'Haziran 2026', [
-    legalSec('1. Veri Sorumlusu', `<p>6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca veri sorumlusu: <b>Okami</b>, adres: <b>[kayıtlı adres eklenecek]</b>, VKN: <b>[vergi kimlik no eklenecek]</b>. İletişim: <b>info@okamihub.com</b>.</p>`),
-    legalSec('2. İşlenen Kişisel Veriler', `<p>Kimlik/işletme bilgisi (ad, işletme adı), iletişim verisi (e-posta), hesap güvenliği (parola yalnızca geri döndürülemez özet/hash olarak), hedef site verileri (URL, sektör, şehir, kamuya açık site içeriği), kullanım ve işlem kayıtları, manuel ödeme/tahsilat kayıtları.</p>`),
-    legalSec('3. İşleme Amaçları', `<p>Hesabın oluşturulması ve yönetimi; hizmetin sunulması (AI görünürlük analizi, içerik önerileri); bilgilendirme ve iletişim; faturalama ve tahsilat takibi; güvenlik ve kötüye kullanımın önlenmesi; yasal yükümlülüklerin yerine getirilmesi.</p>`),
-    legalSec('4. Hukuki Sebepler (KVKK md. 5)', `<p>Sözleşmenin kurulması/ifası; veri sorumlusunun meşru menfaati; bir hakkın tesisi ve korunması; hukuki yükümlülük; gereken hâllerde açık rızanız.</p>`),
-    legalSec('5. Aktarım ve Yurt Dışına Aktarım (md. 8–9)', `<p>Hizmetin sunulması için sınırlı veriler tedarikçilere aktarılabilir: yapay zekâ motorları (Google/Gemini, OpenAI: <b>yurt dışı</b>), Google Places, e-posta altyapısı ve sunucu barındırma. Yurt dışı aktarımlar KVKK md. 9 kapsamında gerekli güvenceler/rıza ile yapılır. Başlıca tedarikçiler: <b>Google</b> (Gemini, Places), <b>OpenAI</b> ve <b>Hostinger</b> (e-posta + sunucu barındırma).</p>`),
-    legalSec('6. Saklama Süresi', `<p>Kişisel veriler işleme amacı sürdükçe ve ilgili mevzuatın öngördüğü süreler boyunca saklanır; sürenin sonunda silinir, yok edilir veya anonim hâle getirilir.</p>`),
-    legalSec('7. Haklarınız (KVKK md. 11)', `<p>İşlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini veya silinmesini isteme, işlemeye itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz. Başvurularınızı <b>info@okamihub.com</b> adresine iletebilirsiniz.</p>`),
-    legalSec('8. Değişiklikler', `<p>Bu metin güncellenebilir; güncel sürüm her zaman bu sayfada yayımlanır.</p>`),
-  ].join(''));
-}
+/* `renderKvkk()` SİLİNDİ (08-15 denetim bulgusu). Fonksiyon hiçbir yerden
+   çağrılmıyordu (`route()` yalnız `/sozlesme` ve `/rehber` bağlıyor), yani
+   `renderTerms`/`renderGuide`in aksine YEREL GELİŞTİRMEDE BİLE ulaşılamıyordu:
+   yedek değil, ölü ağırlıktı. Üstelik metni yarımdı: veri sorumlusu bölümünde
+   adres ve VKN doldurulmamış yer tutucu olarak duruyordu. Bir gün birisi bu
+   fonksiyona rota bağlasa hukuken yanlış bir KVKK metni yayımlanırdı.
+   Gerçek metin Next tarafında: `landing/src/app/kvkk`, künyeyi
+   `landing/src/lib/kunye.ts`ten okuyor. Yer tutucuları DOLDURMA yoluna gitme;
+   kayıtlı adres ev adresi ve bu dosya derlenmeden servis ediliyor. */
 
 /* ⚠️⚠️ ÖLÜ KOD (08-14): üretimde bu fonksiyona ULAŞILMIYOR. Caddy `/sozlesme`yi
    Next'e yolluyor ve `landing/src/app/sozlesme` sayfası basılıyor; panel içi
@@ -4367,7 +4419,7 @@ async function renderQueryManager(id) {
   paint();
 }
 
-// Ses Payı (SoV) tablosu (Visby fikri): tenant + rakipler AYNI marka-nötr
+// Ses Payı (SoV) tablosu (rakip incelemesinden): tenant + rakipler AYNI marka-nötr
 // sorgularda skorlanır (fair benchmark). YALNIZ mevcut son benchmark'ı kullanır —
 // YENİ tarama tetiklemez. Veri eksikse (tenant skoru yok / skorlu rakip yok) gizli.
 function sovPanel(insights) {
@@ -5917,7 +5969,7 @@ function severityMeta(severity) {
   return { label: 'Bilgi', cls: 'text-cyan-300 bg-cyan-500/10 border-cyan-400/20' };
 }
 
-// Görev önceliği (Visby fikri): payload'daki MEVCUT etki (action.priority) + efor
+// Görev önceliği (rakip incelemesinden): payload'daki MEVCUT etki (action.priority) + efor
 // (action.effort) sinyallerinden türetilir — yeni alan UYDURULMAZ.
 //  Acil   = yüksek etki + düşük/orta efor (hızlı yüksek-değer kazanım).
 //  Yüksek = yüksek etki (yüksek efor) VEYA orta etki + düşük efor.
@@ -5999,7 +6051,7 @@ async function wireActionProgress(tenantId) {
 
 function sourceGapPanel(sourceGap) {
   const gaps = Array.isArray(sourceGap?.gaps) ? sourceGap.gaps.slice(0, 6) : [];
-  // Vitrin (Visby fikri): AI'ın sizi göstermediği sorgularda alıntıladığı
+  // Vitrin (rakip incelemesinden): AI'ın sizi göstermediği sorgularda alıntıladığı
   // domainlerin birleşik sıralaması — RAKİPLER DAHİL (yalnız fırsat değil).
   const showcase = (Array.isArray(sourceGap?.sourceDomains) ? sourceGap.sourceDomains : [])
     .filter((item) => (item.gapCount || 0) > 0)
@@ -6397,7 +6449,7 @@ function funnelPanelHtml(funnel) {
   </div>`;
 }
 
-// CTR fırsat radarı (#6, RoiGeo fikri): GSC'de zaten ilk sayfada sıradayken
+// CTR fırsat radarı (#6, rakip incelemesinden): GSC'de zaten ilk sayfada sıradayken
 // beklenenin altında tıklanan "hızlı kazanım" sorguları. GSC bağlı değilse boş → gizli.
 function googleOpportunityPanel(opp) {
   const items = Array.isArray(opp?.opportunities) ? opp.opportunities.slice(0, 5) : [];
@@ -7008,7 +7060,7 @@ function installSnippet(tab, tenant, latestRawKey) {
 // (Claude/Cursor/ChatGPT) sır sızdırmamak için yer tutucu bırakılır.
 const AI_PROMPT_EDGE_KEY_PLACEHOLDER = '<panelden-aldığın-edge-anahtarı>';
 
-// "AI asistanına kurdur" (RoiGeo fikri): kullanıcının Claude/Cursor/ChatGPT'ye
+// "AI asistanına kurdur" (rakip incelemesinden): kullanıcının Claude/Cursor/ChatGPT'ye
 // yapıştırıp injector kurulumunu yaptırabileceği, yönteme özel hazır Türkçe prompt.
 function aiSetupPrompt(tab, tenant) {
   const apiBase = location.origin;
@@ -9761,7 +9813,7 @@ async function wireOverviewData(){
     || tenants.find(t=>typeof t.score==='number') || tenants[0];
   const dom = domainLabel(primary.url) || primary.name || 'site';
   setTxt('tnGreet', dom); setTxt('tnPill', dom);
-  // 6 ekranın hero alt-başlığındaki sabit ".tn-name" → aktif tenant alan adı (sabit "lagantyapi.com" değil)
+  // 6 ekranın hero alt-başlığındaki sabit ".tn-name" → aktif tenant alan adı (sabit bir örnek alan adı değil)
   root.querySelectorAll('.tn-name').forEach(function(el){ el.textContent = dom; });
   // Portföy hero alt-başlığı artık bindPortfolio içinde (boş durumda da doğru olsun diye).
   // 08-14: uydurma nudge bloğu ve "Sektör hedefi %45" satırı artık markup'ta
