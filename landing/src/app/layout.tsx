@@ -51,6 +51,31 @@ const urbanist = localFont({
   preload: false,
 });
 
+/* ——— OUTFIT: YALNIZ MARKA KELİMESİ ———
+   08-15 kullanıcı isteği: üst çubuktaki "Okami" yazısı Outfit olsun ve biraz
+   kalınlaşsın. Outfit sitede YOKTU, bu yüzden beşinci aile olarak eklendi.
+   ⚠️ MALİYETİ BİLEREK KABUL EDİLDİ: 47 KB (32 KB latin + 15 KB latin-ext) ve
+      tek bir kelime için. Kullanıcıya alternatif sunuldu (zaten yüklü olan
+      Urbanist aynı geometrik sans ailesinden) ve Outfit tercih edildi.
+   ⚠️ `preload: false`: marka kelimesi LCP değil, ilk boyamayı bloklamamalı.
+      `display: swap` ile yazı önce yedek fontla çıkıp sonra yerine oturuyor.
+   ⚠️ LATIN-EXT DE YÜKLENİYOR, gereksiz görünse de bilerek: "Okami" saf ASCII
+      ama bu jeton ileride Türkçe bir metne uygulanırsa ı/ş/ğ karakterleri
+      yedek fonta düşer ve kelime İKİ FARKLI FONTLA çizilir. Sessiz ve çirkin
+      bir kırılma; 15 KB ona karşı ucuz.
+   ⚠️ Lisans: SIL Open Font License, ticari kullanıma uygun (deponun varlık
+      kuralı: yalnız CC0 veya açık-ticari lisanslı dış varlık). */
+const outfit = localFont({
+  src: [
+    { path: "../../public/fonts/outfit-var-latin.woff2", style: "normal" },
+    { path: "../../public/fonts/outfit-var-latinext.woff2", style: "normal" },
+  ],
+  weight: "100 900",
+  variable: "--font-outfit",
+  display: "swap",
+  preload: false,
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.okamihub.com"),
   title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu",
@@ -180,7 +205,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="tr"
-      className={`${pjs.variable} ${archivo.variable} ${urbanist.variable} ${garamond.variable}`}
+      className={`${pjs.variable} ${archivo.variable} ${urbanist.variable} ${garamond.variable} ${outfit.variable}`}
     >
       <body>
         <a className="skip" href="#main">
