@@ -157,6 +157,18 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
     },
   });
 
+  /* ⚠️⚠️ KESME SESSIZ KALMIYOR (08-17 hata düzeltmesi). `MAX_SNAPSHOT_PAGES`
+     (5000) sınırı en eskilerden alıyor ve `idByUrlKey` yalnız o kümeden
+     kuruluyor; 5001+'e giden her iç bağlantı "site dışı" sayılıp atılıyordu.
+     Sonuç: yalnız kesilen bölümden bağlantı alan sayfalar motora YETİM olarak
+     gidiyor ve rapor "N sayfaya hiçbir yerden iç bağlantı verilmemiş" diyerek
+     kullanıcıya VAR OLMAYAN bir sorunu düzelttiriyordu. Kesme bilgisi hiçbir
+     yere yazılmadığı için sonuç "yanlış" değil, "yanlış olduğu görünmez"di. */
+  const kesildi = snapshot.pages.length >= MAX_SNAPSHOT_PAGES;
+  if (kesildi) {
+    logger.warn('[site-graph] snapshot kesildi', { tenantId, limit: MAX_SNAPSHOT_PAGES });
+  }
+
   const outcome = await runSiteGraph(snapshot, { timeoutMs, enginePath });
 
   if (!outcome.ok) {

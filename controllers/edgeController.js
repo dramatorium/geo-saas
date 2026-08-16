@@ -24,7 +24,7 @@ import {
 } from '../services/content/contentDrafts.js';
 import { recordAiReferralHit, recordAiCrawlHit, recordAiConversion } from '../services/attribution/aiTraffic.js';
 import { resolveEdgeContent } from '../services/connectors/edgeConnector.js';
-import { canonicalUrlKey } from '../services/studio/urlKey.js';
+import { canonicalUrlKey, edgePageCacheKey } from '../services/studio/urlKey.js';
 import { maybeForwardGa4 } from '../services/attribution/ga4Forward.js';
 import { assertTenantInjectorAccess } from '../middleware/planAccess.js';
 
@@ -157,7 +157,7 @@ export async function edgePageHandler(req, res) {
     throw new AppError('Geçersiz yol.', 400);
   }
 
-  const cacheKey = `edge:page:${tenantId}:${canonicalUrlKey(absoluteUrl) || rawPath}`;
+  const cacheKey = edgePageCacheKey(tenantId, absoluteUrl, rawPath);
   const cached = await cacheGet(cacheKey);
   if (cached) {
     res.setHeader('X-Cache', 'HIT');

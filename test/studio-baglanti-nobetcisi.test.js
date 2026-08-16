@@ -201,3 +201,131 @@ test("HER YONLENDIRICI server.js'te MONTE edilmis olmali", () => {
     'su yonlendiriciler servis edilmiyor:\n  ' + monteEdilmemis.join('\n  '),
   );
 });
+
+/* ═══════════ 08-17 ALTYAPI DUZELTMELERI (karsit inceleme turu) ═══════════
+   Hepsi "calisiyor gorunup calismayan" siniftan; statik olarak kilitleniyorlar
+   cunku hicbiri birim testinde gorunmuyordu. */
+
+const okuKok = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
+
+test('ETKI NOBETI: filtre sorguda, take"ten SONRA degil', () => {
+  /* ⚠️ `take: 100` uygulanip SONRA `impactBaseline` filtresi JS'te kosuyordu.
+     En eski 100 LIVE dagitimin baseline'i yoksa fonksiyon bos donuyor ve o
+     satirlar hicbir zaman LIVE'dan cikmiyor: kuyrugun basinda KALICI tikanma,
+     nobet her gun `examined: 0` yaziyor, 101. dagitimin etkisi HIC olculmuyordu.
+     Sinir HER ZAMAN filtreden SONRA uygulanmali. */
+  const src = okuKok('services/studio/impactService.js');
+  const govde = src.slice(src.indexOf('export async function findDeploymentsReadyForImpact'));
+  const sorgu = govde.slice(0, govde.indexOf('});'));
+  assert.match(sorgu, /impactBaseline/, 'baseline filtresi SORGUDA degil');
+});
+
+test('DAGITIM idempotency: UC DURUMDAKI kayit yeniden kullanilmiyor', () => {
+  /* ⚠️ Idempotency kaydi DURUMUNA BAKILMADAN donuluyordu. FAILED/CANCELLED/
+     ROLLED_BACK uc durum oldugu icin tek bir GECICI ariza (revision, hedef)
+     ciftini KALICI kilitliyordu: kullanici "Yayinla"ya basiyor, hicbir sey
+     olmuyor, hata da almiyor. */
+  const src = okuKok('services/studio/deploymentService.js');
+  const govde = src.slice(src.indexOf('const idempotencyKey = deploymentIdempotencyKey'));
+  assert.match(govde.slice(0, 500), /CANLI_DURUMLAR|PENDING'.*DELIVERED/s, 'durum suzgeci yok');
+  assert.ok(
+    !/if \(existing\) return existing;/.test(govde.slice(0, 500)),
+    'uc durumdaki kayit hala kosulsuz donuluyor',
+  );
+});
+
+test('EDGE worker GERCEK robots etiketi basiyor', () => {
+  /* ⚠️ `okami-robots` diye bir ad hicbir arama motoru tarafindan okunmuyor:
+     kullanici "dizine alma" dedigi halde sayfa dizine acik kaliyordu. Uc
+     connector iki davranis: WP eklentisi ve manuel export gercek `robots`
+     basarken yalniz EDGE basmiyordu. */
+  const src = okuKok('workers/geo-inject-worker.js');
+  // ⚠️ Yorumlar eleniyor: duzeltmeyi ACIKLAYAN yorum eski adi ANMAK zorunda.
+  //    Kod tarayan bir nobetci yorumu de tararsa kendi aciklamasini hata sanar.
+  const kod = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/[^\n]*/g, ' ');
+  assert.ok(!kod.includes('okami-robots'), 'sahte robots adi hala BASILIYOR (kodda)');
+  assert.match(src, /meta name="robots"/, 'gercek robots etiketi yok');
+  assert.match(src, /rewriter\.on\('meta\[name="robots"\]'/, 'mevcut robots etiketi guncellenmiyor (ikili etiket riski)');
+});
+
+test('EDGE sayfa onbellegi gecersiz kilinabiliyor', () => {
+  /* ⚠️ `edge:page:*` hicbir yerde dusurulmuyordu; kardeslerinin hepsinin yolu
+     var. Geri alma bir EMNIYET ozelligi ve 5-10 dakika gecikmeli calisiyordu. */
+  const url = okuKok('services/studio/urlKey.js');
+  assert.match(url, /export function edgePageCacheKey\(/, 'anahtar yardimcisi yok');
+  const ctrl = okuKok('controllers/studioController.js');
+  assert.match(ctrl, /cacheDel\(edgePageCacheKey\(/, 'onbellek hicbir yerde dusurulmuyor');
+  assert.ok(
+    (ctrl.match(/edgeOnbelleginiDusur\(/g) || []).length >= 4,
+    'teslim, dogrulama ve geri alma yollarinin hepsinde dusurulmeli',
+  );
+  const edge = okuKok('controllers/edgeController.js');
+  assert.match(edge, /edgePageCacheKey\(/, 'yazan taraf ayni yardimciyi kullanmiyor (bicim ayrisir)');
+});
+
+test('AI TASLAK ucunda plan kapisi var', () => {
+  /* ⚠️ Kota kontrolu yalniz kuyruk iscisindeydi: FREE planda uc 202 diyor, is
+     `{skipped}` olarak BASARIYLA bitiyor, panel 60 sn yoklayip "Uretim hala
+     suruyor" yaziyordu. Asla gorunmeyecek. FREE kademesinin tamami icin AI
+     Writer sessizce oluydu. */
+  const rt = okuKok('routes/studio.js');
+  const satir = rt.split('\n').find((l) => l.includes("ai-draft'"));
+  assert.ok(satir, 'ai-draft rotasi bulunamadi');
+  assert.match(satir, /requirePlanFeature\('contentDrafts'\)/, 'plan kapisi yok');
+});
+
+test('STUDIO okumalari JWT anahtarli kovada', () => {
+  /* ⚠️ `apiReadLimiter` dakikada 60 ve anahtar IP (keyGenerator verilmemis).
+     Studio ekranini acmak 6 okuma, bir dokuman 2, bir AI gorevi 1+20 yoklama:
+     tek kullanici tek dakikada ~29 istek. Ayni ofis IP'sinden iki kisi (hedef
+     segment AJANS) kovayi kesin dolduruyordu. Kova ayrica public bir ucla
+     PAYLASILIYORDU. */
+  const rt = okuKok('routes/studio.js');
+  assert.match(rt, /dashboardLimiter as apiReadLimiter/, 'okuma kovasi hala IP anahtarli');
+  const rl = okuKok('middleware/rateLimiters.js');
+  const dash = rl.slice(rl.indexOf('export const dashboardLimiter'));
+  assert.match(dash.slice(0, 400), /keyGenerator/, 'dashboardLimiter JWT anahtarli degil');
+});
+
+test('WP connector isteklerinde YANIT BOYUTU tavani var', () => {
+  /* ⚠️ axios varsayilani `maxContentLength: -1`, yani SINIRSIZ. Tenant siteUrl'unu
+     kendi sunucusuna ayarlayip bitmeyen govde akitirsa surec OOM olur. Bu,
+     `ssrfGuard` icinde belgelenmis ve duzeltilmis hatanin AYNISI; `safeRequest`
+     yeni bir fetch yolu actigi icin o duzeltmenin disinda kalmisti. */
+  const src = okuKok('services/connectors/wordpressConnector.js');
+  const govde = src.slice(src.indexOf('async function safeRequest'));
+  assert.match(govde.slice(0, 2000), /maxContentLength/, 'yanit boyutu sinirsiz');
+  assert.match(govde.slice(0, 2000), /maxRedirects: 0/, 'yonlendirme imzali basliklari yabanci host"a tasiyabilir');
+});
+
+test('WP eklentisi AYNI manifesti ikinci kez uygularsa geri donus noktasini korur', () => {
+  /* ⚠️ Teslim yolunda dagitik kilit yok: iki eszamanli istek connector'in
+     `apply` ucunu IKI KEZ cagirabiliyor ve her cagri `last_known_good`u
+     guncelledigi icin ikinci cagrida o deger BIRINCI cagrinin yazdigi YENI hal
+     oluyordu. Site ustundeki geri donus noktasi yok oluyor ve "geri al"
+     kullaniciyi kotu icerige goturuyordu. */
+  const php = okuKok('wp-plugin/geo-saas-injector/includes/okami-studio.php');
+  const govde = php.slice(php.indexOf('function okami_apply_seo('));
+  assert.match(govde.slice(0, 1800), /applied_hash/, 'uygulanan manifest ozeti saklanmiyor');
+  assert.match(govde.slice(0, 1800), /if \(!\$ayni_manifest\)/, 'ayni manifest tekrarinda LKG korunmuyor');
+});
+
+test('URL anahtari UNICODE normalize ediliyor', () => {
+  /* ⚠️ NFC/NFD ayrimi cozulmuyordu: macOS'tan yapistirilan "catı" ile
+     sitemap'ten gelen "catı" FARKLI anahtar uretiyor ve ayni sayfa icin IKI
+     ContentDocument aciliyordu. */
+  const src = okuKok('services/studio/urlKey.js');
+  assert.match(src, /normalize\('NFC'\)/, 'unicode normalizasyonu yok');
+});
+
+test('DOCKERFILE C++ katmani COPY . . USTUNDE', () => {
+  /* ⚠️ Asagida oldugunda HERHANGI bir kaynak degisikligi katmani gecersiz
+     kiliyor ve 3.048 satirlik cekirdek + 8 CTest paketi HER deploy'da bastan
+     kosuyordu. Motorun girdisi yalnizca `site-graph-core/`. */
+  const df = okuKok('Dockerfile');
+  const cpp = df.indexOf('npm run sitegraph:configure');
+  const kopya = df.indexOf('\nCOPY . .');
+  assert.ok(cpp > -1 && kopya > -1, 'Dockerfile adimlari bulunamadi');
+  assert.ok(cpp < kopya, 'C++ derlemesi COPY . . ALTINDA; her deploy bastan derliyor');
+  assert.match(df, /COPY site-graph-core\//, 'motor kaynagi ayri kopyalanmiyor');
+});

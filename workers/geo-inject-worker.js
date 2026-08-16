@@ -62,8 +62,26 @@ async function getAssets(env) {
 }
 
 /**
+ * "Bu tenant icin llms.txt icerigi YOK" isareti.
+ *
+ * ⚠️⚠️ 404 ile AG HATASI AYRI SEYLER (08-17 hata duzeltmesi). Eskiden ikisi de
+ *    `null` donuyordu ve cagiran ikisine de 502 basiyordu. Iki sonucu birden
+ *    kiriyordu:
+ *      • Musterinin KENDI elle yazdigi /llms.txt dosyasi erisilemez hale
+ *        geliyordu (bu yol router'in en ustunde, origin'e hic gidilmiyor).
+ *      • Icerigi henuz uretilmemis yeni musteride ziyaretci/bot 404 yerine 502
+ *        goruyordu: "bu sitede yok" degil "bu sitede ARIZA var" sinyali.
+ *    Bu dosyanin her yerinde tekrarlanan soz "asset yoksa orijinali ASLA bozma";
+ *    bu yolda tutulmuyordu. `getPageSeo`'nun aciklamasi zaten dogru kurali
+ *    yaziyor: "404 HATA DEGIL, bu sayfa icin icerik yok demek."
+ *    502 yalnizca "bizim API'miz VAR ama bozuk" icin anlamli.
+ */
+const LLMS_ICERIK_YOK = Symbol('llms-icerik-yok');
+
+/**
  * Semantik llms.txt'i (Markdown) çekirdek API'den çeker; edge cache'inde tutar.
- * ASLA FIRLATMAZ (bkz. getAssets gerekçesi) — hata `null` döner, çağıran 502 verir.
+ * ASLA FIRLATMAZ (bkz. getAssets gerekçesi).
+ * Donus: markdown metni | LLMS_ICERIK_YOK (404) | null (ariza -> 502).
  */
 async function getLlmsTxt(env) {
   try {
@@ -75,6 +93,8 @@ async function getLlmsTxt(env) {
     if (cached) return await cached.text();
 
     const res = await fetch(llmsUrl, { headers: edgeAuthHeaders(env) });
+    // ⚠️ 404 = "icerik yok" (origin'e devret); diger hatalar = ariza (502).
+    if (res.status === 404) return LLMS_ICERIK_YOK;
     if (!res.ok) return null;
 
     const body = await res.text();
@@ -147,11 +167,22 @@ function esc(value) {
  *    etiketi güncelliyoruz, görmediğimizi `</head>` kapanırken bir kez ekliyoruz.
  */
 function applyPageSeo(rewriter, seo) {
-  const seen = { title: false, description: false, canonical: false, ogTitle: false, ogDescription: false, ogImage: false, twitterCard: false };
+  const seen = { title: false, description: false, canonical: false, ogTitle: false, ogDescription: false, ogImage: false, twitterCard: false, robots: false };
 
   if (seo.title) {
     rewriter.on('title', {
       element(el) { seen.title = true; el.setInnerContent(seo.title); },
+    });
+  }
+  /* ⚠️⚠️ MEVCUT `robots` ETIKETI DE GUNCELLENIYOR (08-17 duzeltmesi). Yalnizca
+     `onEndTag`te yeni etiket basmak yetmez: origin sayfasinin kendi
+     `<meta name="robots">` etiketi oldugu gibi kaliyor ve sayfada IKI TANE
+     robots etiketi olusuyordu. Diger alanlarda zaten "gordugunu guncelle,
+     gormedigini bir kez ekle" kalibi var; robots atlanmisti. */
+  if (seo.robotsIndex === false || seo.robotsFollow === false) {
+    const robotsDegeri = `${seo.robotsIndex === false ? 'noindex' : 'index'}, ${seo.robotsFollow === false ? 'nofollow' : 'follow'}`;
+    rewriter.on('meta[name="robots"]', {
+      element(el) { seen.robots = true; el.setAttribute('content', robotsDegeri); },
     });
   }
   if (seo.metaDescription) {
@@ -200,9 +231,19 @@ function applyPageSeo(rewriter, seo) {
         if (seo.ogImageUrl && !seen.ogImage) parts.push(`<meta property="og:image" content="${esc(seo.ogImageUrl)}">`);
         if (seo.twitterCard && !seen.twitterCard) parts.push(`<meta name="twitter:card" content="${esc(seo.twitterCard)}">`);
 
-        if (seo.robotsIndex === false || seo.robotsFollow === false) {
+        /* ⚠️⚠️ GERÇEK `robots` ADI (08-17 hata düzeltmesi). Eskiden
+           `okami-robots` basılıyordu ve bunu HİÇBİR arama motoru okumuyor:
+           kullanıcı Studio'da "dizine alma" dediği hâlde sayfası dizine açık
+           kalıyordu. Üç connector, iki davranış: WordPress eklentisi ve manuel
+           export gerçek `robots` basarken yalnız EDGE basmıyordu, yani aynı
+           ürün vaadi hedefe göre farklı sonuç veriyordu.
+           ⚠️ Ayrıca `liveVerifier` canlı sayfadan `meta[name="robots"]` okuyor
+              ve `robotsIndex` her zaman karşılaştırılıyor (normalizeSeo bu alanı
+              hiç null bırakmıyor). Yanlış adla basıldığı sürece EDGE dağıtımları
+              kalıcı olarak `robotsIndex: mismatch` raporluyordu. */
+        if ((seo.robotsIndex === false || seo.robotsFollow === false) && !seen.robots) {
           const robots = `${seo.robotsIndex === false ? 'noindex' : 'index'}, ${seo.robotsFollow === false ? 'nofollow' : 'follow'}`;
-          parts.push(`<meta name="okami-robots" content="${esc(robots)}">`);
+          parts.push(`<meta name="robots" content="${esc(robots)}">`);
         }
 
         if (seo.schemaJson) {
@@ -279,6 +320,8 @@ export default {
     //   markdown doğrudan döndürülür; orijinal site İŞLENMEZ.
     if (url.pathname === '/llms.txt' || url.pathname === '/.well-known/llms.txt') {
       const markdown = await getLlmsTxt(env);
+      // Icerik yoksa origin ne diyorsa o: musterinin kendi dosyasi olabilir.
+      if (markdown === LLMS_ICERIK_YOK) return fetch(request);
       if (markdown == null) {
         return new Response('llms.txt not configured', { status: 502 });
       }

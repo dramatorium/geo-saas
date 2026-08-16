@@ -24,7 +24,7 @@ import axios from 'axios';
 import prisma from '../db/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { decryptSecret } from '../crypto/secretBox.js';
-import { assertPublicHttpUrl, assertRedirectAllowed, safeHttpAgents } from '../ssrfGuard.js';
+import { assertPublicHttpUrl, assertRedirectAllowed, safeHttpAgents, FETCH_LIMITS } from '../ssrfGuard.js';
 import { normalizeSeo } from '../studio/seoShape.js';
 import { FAILURE_REASONS } from './contract.js';
 
@@ -72,7 +72,26 @@ async function safeRequest(method, rawUrl, { body, headers = {} } = {}) {
     url,
     ...(body !== undefined ? { data: body } : {}),
     timeout: REST_TIMEOUT_MS,
-    maxRedirects: 2,
+    /* ⚠️⚠️ YANIT BOYUTU TAVANI (08-17 hata düzeltmesi). axios varsayılanı
+       `maxContentLength: -1`, yani SINIRSIZ. Tenant `wpConnection.siteUrl`ünü
+       kendi sunucusuna ayarlayıp bitmeyen bir gövde akıtırsa (chunked) 15
+       saniyelik pencerede gigabaytlarca veri Node belleğine iner ve süreç OOM
+       olur; `discoverDocuments` iki istek attığı için etki katlanır.
+       Bu, `services/ssrfGuard.js` içinde uzun uzun belgelenmiş ve düzeltilmiş
+       hatanın AYNISI: `safeRequest`, `safeGet`i kullanmayan YENİ bir fetch yolu
+       açtığı için o düzeltmenin dışında kalmıştı. */
+    maxContentLength: FETCH_LIMITS.JSON_API,
+    maxBodyLength: FETCH_LIMITS.JSON_API,
+    /* ⚠️⚠️ YÖNLENDİRME KAPALI (08-17). `assertRedirectAllowed` yalnız protokolü
+       ve özel ağ biçimini denetliyor, ORİJİN HOST'a eşitlik aramıyordu.
+       `follow-redirects` çapraz host yönlendirmede yalnız Authorization, Cookie
+       ve Proxy-Authorization başlıklarını düşürüyor; `x-okami-signature`,
+       `x-okami-nonce`, `x-okami-hash` ve POST gövdesindeki TAM MANİFEST
+       iletiliyordu. Yani ele geçirilmiş (ya da yönlendirmeye ayarlanmış) bir
+       site, geçerli HMAC imzası + tenant'ın tüm içerik manifestini üçüncü bir
+       host'a taşıtabiliyordu.
+       WordPress REST ucunun yönlendirme yapması için meşru bir sebep yok. */
+    maxRedirects: 0,
     httpAgent,
     httpsAgent,
     beforeRedirect: (options) => assertRedirectAllowed(options),

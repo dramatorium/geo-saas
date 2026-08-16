@@ -19,7 +19,21 @@ import { Router } from 'express';
 
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateOnboarding as authenticate, requireTenantAccess } from '../middleware/auth.js';
-import { apiReadLimiter, tenantWriteLimiter } from '../middleware/rateLimiters.js';
+/* ⚠️⚠️ OKUMALARDA `dashboardLimiter` (08-17 hata düzeltmesi). Eskiden
+   `apiReadLimiter` kullanılıyordu: dakikada 60 ve anahtar JWT DEĞİL IP
+   (`keyGenerator` verilmemiş, express-rate-limit varsayılanı `req.ip`).
+   Ölçüm: Studio ekranını açmak 6 okuma, bir doküman açmak 2, bir AI görevi
+   1 + 20 yoklama = tek kullanıcı tek dakikada ~29 istek. İki kişi aynı ofis
+   IP'sinden girince (hedef segment AJANS) kova kesin doluyordu. Dolduğunda
+   panel bölümleri "Yuklenemedi" gösteriyor, AI yoklaması 429'u `catch`le
+   yutup "üretim hâlâ sürüyor" diyordu.
+   Kova ayrıca public `GET /api/deployments` ile PAYLAŞILIYORDU.
+   `dashboardLimiter` panelin ölçülmüş maliyetine göre ayarlanmış (300/dk) ve
+   JWT konusuna göre anahtarlanıyor; panelin geri kalanı zaten onu kullanıyor.
+   ⚠️ `apiReadLimiter` yerinde DEĞİŞTİRİLMEDİ: onu public `routes/api.js` de
+      kullanıyor, sınırını büyütmek orayı da gevşetirdi. */
+import { dashboardLimiter as apiReadLimiter, tenantWriteLimiter } from '../middleware/rateLimiters.js';
+import { requirePlanFeature } from '../middleware/planAccess.js';
 import {
   analyzeStudioDocument,
   approveStudioRevision,
@@ -101,7 +115,17 @@ router.post('/:tenantId/documents/:documentId/revisions', authenticate, tenantAc
       önce açılıp başarıda tüketiliyor, hatada bırakılıyor. Middleware katmanında
       rezerve etmek, model çağrısı hiç yapılmadan hata verilen yollarda (bozuk
       görev adı, doküman yok) kotayı gereksiz meşgul ederdi. */
-router.post('/:tenantId/documents/:documentId/ai-draft', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(generateStudioDraft));
+/* ⚠️⚠️ PLAN KAPISI (08-17 hata düzeltmesi). Bu uçta plan denetimi YOKTU: kota
+   kontrolü yalnız kuyruk işçisinde (`writerService`) koşuyordu. FREE planda
+   `contentDrafts: 0` olduğu için uç 202 + "kuyruğa alındı" diyor, işçi 429 alıp
+   işi `{skipped}` olarak BAŞARIYLA bitiriyor, panel 20 tur × 3 sn yoklayıp
+   "Uretim hala suruyor" yazıyordu. Asla görünmeyecek. Kullanıcı kotasının
+   dolduğunu Studio ekranında hiç öğrenemiyordu: FREE kademesinin tamamı için
+   AI Writer sessizce ölüydü.
+   ⚠️ Kardeş uç `routes/insights.js` bu kapıyı zaten taşıyor ve oradaki yorum
+      aynı olayın 08-14'te yaşandığını yazıyor. Panel `PLAN_UPGRADE_REQUIRED`
+      403'ünü zaten işliyor, yani kullanıcı artık NEDEN olmadığını görüyor. */
+router.post('/:tenantId/documents/:documentId/ai-draft', authenticate, tenantAccess, tenantWriteLimiter, requirePlanFeature('contentDrafts'), asyncHandler(generateStudioDraft));
 
 // ── Revision yaşam döngüsü ─────────────────────────────────────────────
 router.get('/:tenantId/revisions/:revisionId', authenticate, tenantAccess, apiReadLimiter, asyncHandler(getStudioRevision));

@@ -25,6 +25,33 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 
+# Okami Site Graph & Similarity Core (C++20).
+#
+# ⚠️⚠️ `COPY . .` ÜSTÜNDE, BİLEREK (08-17'de taşındı). Aşağıya konulduğunda
+#    HERHANGİ bir kaynak değişikliği (bir panel satırı, bir test) katmanı
+#    geçersiz kılıyor ve 3.048 satırlık C++20 çekirdeği + cmake configure +
+#    8 CTest paketi HER DEPLOY'da baştan koşuyordu. Motorun girdisi yalnız
+#    `site-graph-core/`; başka hiçbir dosyayla ilgisi yok. Bu sırayla katman
+#    yalnız motorun KENDİ kaynağı değişince yeniden kuruluyor.
+#    (`deploy-local.sh` npm katmanını korumak için `docker builder prune
+#     --keep-storage` kullanıyor; C++ katmanı eski sırada zaten hiç isabet
+#     etmiyordu, yani o önlem bu adımı hiç kurtaramıyordu.)
+#
+# ⚠️⚠️ DERLEME BAŞARISIZ OLURSA İMAJ YAPILMAZ (`&&` zinciri, `|| true` YOK).
+#    Sessizce atlamak, motoru olmayan bir imajın üretime gitmesi ve her site
+#    graph koşusunun `engine_unavailable` ile degraded dönmesi demekti; belirtisi
+#    "özellik çalışmıyor ama hata da vermiyor" olurdu. Derleme kırıldıysa
+#    öğrenmenin doğru yeri CI, canlı değil.
+# ⚠️ TESTLER DE KOŞUYOR: motor determinizm sözü veriyor ve o söz derleyiciye
+#    bağlı (farklı optimizasyon, farklı kayan nokta davranışı). İmajda koşan
+#    ikilinin golden vektörü geçtiğini burada doğruluyoruz.
+# ⚠️ `services/sitegraph/engineClient.js` ikiliyi bu yolda arıyor; ikisi
+#    birlikte değişmek zorunda.
+COPY site-graph-core/ ./site-graph-core/
+RUN npm run sitegraph:configure \
+    && npm run sitegraph:build \
+    && npm run sitegraph:test
+
 # Kaynak + Prisma client üret
 COPY . .
 RUN npx prisma generate
@@ -48,22 +75,6 @@ RUN npm run build:css
 # ⚠️ `?v=` damgasına dokunmaya gerek yok: `server.js` -> `assetVer()` SHA1'i
 #    sunucu açılışında hesaplıyor, yani sıkıştırılmış dosyayı görüyor.
 RUN npm run build:js
-
-# Okami Site Graph & Similarity Core (C++20).
-#
-# ⚠️⚠️ DERLEME BAŞARISIZ OLURSA İMAJ YAPILMAZ (`&&` zinciri, `|| true` YOK).
-#    Sessizce atlamak, motoru olmayan bir imajın üretime gitmesi ve her site
-#    graph koşusunun `engine_unavailable` ile degraded dönmesi demekti; belirtisi
-#    "özellik çalışmıyor ama hata da vermiyor" olurdu. Derleme kırıldıysa
-#    öğrenmenin doğru yeri CI, canlı değil.
-# ⚠️ TESTLER DE KOŞUYOR: motor determinizm sözü veriyor ve o söz derleyiciye
-#    bağlı (farklı optimizasyon, farklı kayan nokta davranışı). İmajda koşan
-#    ikilinin golden vektörü geçtiğini burada doğruluyoruz.
-# ⚠️ `services/sitegraph/engineClient.js` ikiliyi bu yolda arıyor; ikisi
-#    birlikte değişmek zorunda.
-RUN npm run sitegraph:configure \
-    && npm run sitegraph:build \
-    && npm run sitegraph:test
 
 # Non-root çalıştırma: node:24-slim'de hazır 'node' (uid 1000) kullanıcısı var.
 # /app sahipliğini ona devret — runtime'da config/mockStore.json yazımı ve

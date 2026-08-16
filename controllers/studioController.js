@@ -11,6 +11,8 @@
 
 import { AppError } from '../middleware/errorHandler.js';
 import prisma from '../services/db/prisma.js';
+import { cacheDel } from '../services/cache/redisCache.js';
+import { edgePageCacheKey } from '../services/studio/urlKey.js';
 import logger from '../services/logger.js';
 import { getBrandProfile, profileCompleteness, setLockedFields, upsertBrandProfile } from '../services/brand/brandProfile.js';
 import { LOCKABLE_FIELDS } from '../services/brand/placeholders.js';
@@ -650,6 +652,39 @@ export async function previewStudioDelivery(req, res) {
  * ⚠️ Onaylanmamış revision burada 409 alır (guard servis katmanında).
  *    "Yayınla" diye tek bir uç AÇMIYORUZ: onay ve teslim ayrı fiiller.
  */
+/**
+ * EDGE sayfa onbellegini dusurur.
+ *
+ * ⚠️⚠️ HICBIR YERDE GECERSIZ KILINMIYORDU (08-17 hata duzeltmesi).
+ *    `grep -rn "edge:page"` tum depoda TEK isabet veriyordu: onu YAZAN satir.
+ *    Kardeslerinin (`edge:assets`, `edge:llmstxt`, `edge:coaching`,
+ *    `edge:content-drafts`) hepsinin dusurme yolu var, yalniz bu atlanmisti.
+ *    Sonuc: kullanici "Geri al"a basiyor, panel geri alindi diyor, ama uc 300
+ *    saniye boyunca ESKI manifesti servis etmeye devam ediyordu. Worker'in kendi
+ *    Cloudflare onbellegi de 300 sn ve iki katman hizali degil, yani en kotu
+ *    halde ~10 dakika. Geri alma bir EMNIYET ozelligi; gecikmeli calisan geri
+ *    alma, calismayan geri almadir. Ayni gecikme ters yonde de vardi: yeni
+ *    teslim, daha once 404 onbellege girdiyse ayni sure gorunmuyordu.
+ * ⚠️ DENETLEYICI KATMANINDA, servis katmaninda DEGIL: `redisCache` import
+ *    edildigi anda BullMQ baglantisini aciyor ve altyapisiz kosan birim
+ *    testleri askida birakiyor (bu deneyle olculdu). Servisleri altyapiya
+ *    bagimsiz tutmak zaten dogru katmanlama; Redis bu denetleyicide hazir.
+ * ⚠️ Anahtar `edgePageCacheKey` ile uretiliyor: bicimi ikinci kez ELLE kurmak,
+ *    iki tarafin sessizce ayrismasi demekti.
+ */
+async function edgeOnbelleginiDusur(tenantId, documentId) {
+  if (!documentId) return;
+  try {
+    const dokuman = await prisma.contentDocument.findFirst({
+      where: { id: documentId, tenantId },
+      select: { canonicalUrl: true },
+    });
+    if (dokuman?.canonicalUrl) await cacheDel(edgePageCacheKey(tenantId, dokuman.canonicalUrl));
+  } catch (err) {
+    logger.warn('[studio] edge sayfa onbellegi dusurulemedi', { tenantId, documentId, message: err?.message });
+  }
+}
+
 export async function deliverStudioRevision(req, res) {
   const tenantId = tenantIdOf(req);
   const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -674,6 +709,8 @@ export async function deliverStudioRevision(req, res) {
     targetId: body.targetId,
     impactBaseline,
   });
+
+  await edgeOnbelleginiDusur(tenantId, result.deployment?.documentId);
 
   return res.status(200).json({
     error: false,
@@ -702,6 +739,7 @@ export async function listStudioDeployments(req, res) {
 export async function verifyStudioDeployment(req, res) {
   const tenantId = tenantIdOf(req);
   const result = await verifyDeploymentLive({ tenantId, deploymentId: req.params.deploymentId });
+  await edgeOnbelleginiDusur(tenantId, result.deployment?.documentId);
   return res.status(200).json({
     error: false,
     deployment: result.deployment,
@@ -736,6 +774,8 @@ export async function rollbackStudioDeployment(req, res) {
     deploymentId: req.params.deploymentId,
     reason: typeof body.reason === 'string' ? body.reason : null,
   });
+  await edgeOnbelleginiDusur(tenantId, result.rollback?.documentId || result.original?.documentId);
+
   return res.status(200).json({ error: false, rollback: result.rollback, original: result.original });
 }
 

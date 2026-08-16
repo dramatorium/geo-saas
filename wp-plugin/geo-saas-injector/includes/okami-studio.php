@@ -244,9 +244,24 @@ function okami_get_seo($post_id) {
  *    sunucudan gelen manifestle çalışıyor ama site yöneticisi Okami'ye
  *    erişemediğinde de elinde bir geri dönüş noktası olmalı.
  */
-function okami_apply_seo($post_id, $seo, $revision_id = null) {
-    $previous = okami_get_seo($post_id);
-    update_post_meta($post_id, OKAMI_META_PREFIX . 'last_known_good', wp_json_encode($previous));
+function okami_apply_seo($post_id, $seo, $revision_id = null, $manifest_hash = null) {
+    /* ⚠️⚠️ AYNI MANİFEST İKİNCİ KEZ GELİRSE GERİ DÖNÜŞ NOKTASI KORUNUYOR
+       (08-17 hata düzeltmesi). Teslim yolunda dağıtık kilit yok: aynı
+       (revision, hedef) için iki eşzamanlı istek TEK dağıtım kaydı açıyor
+       (iyi) ama connector'ın `apply` ucunu İKİ KEZ çağırabiliyor. Her çağrı
+       `last_known_good`u güncellediği için ikinci çağrıda o değer BİRİNCİ
+       çağrının yazdığı YENİ hâl oluyordu: site üstündeki geri dönüş noktası
+       yok oluyor ve "geri al" kullanıcıyı kötü içeriğe geri götürüyordu.
+       Aynı şey ağ tekrarlarında ve kullanıcının çift tıklamasında da olur.
+       ⚠️ Sunucu tarafına kilit koymak da mümkündü ama eklentiyi idempotent
+          yapmak daha dayanıklı: hangi sebeple gelirse gelsin tekrar zararsız. */
+    $onceki_hash = (string) get_post_meta($post_id, OKAMI_META_PREFIX . 'applied_hash', true);
+    $ayni_manifest = $manifest_hash !== null && $manifest_hash !== '' && $onceki_hash === $manifest_hash;
+
+    if (!$ayni_manifest) {
+        $previous = okami_get_seo($post_id);
+        update_post_meta($post_id, OKAMI_META_PREFIX . 'last_known_good', wp_json_encode($previous));
+    }
 
     $map = array(
         'title'         => 'title',
@@ -302,6 +317,9 @@ function okami_apply_seo($post_id, $seo, $revision_id = null) {
         update_post_meta($post_id, OKAMI_META_PREFIX . 'revision_id', sanitize_text_field((string) $revision_id));
     }
     update_post_meta($post_id, OKAMI_META_PREFIX . 'applied_at', gmdate('c'));
+    if ($manifest_hash !== null && $manifest_hash !== '') {
+        update_post_meta($post_id, OKAMI_META_PREFIX . 'applied_hash', sanitize_text_field((string) $manifest_hash));
+    }
 }
 
 /* ═══════════════════════ REST uçları (Okami sunucusu çağırır) ═══════════════════════ */
@@ -370,7 +388,7 @@ function okami_rest_apply($request) {
         return $verified;
     }
 
-    okami_apply_seo($post_id, $seo, $request->get_param('revisionId'));
+    okami_apply_seo($post_id, $seo, $request->get_param('revisionId'), $manifest_hash);
     geo_saas_purge_page_cache();
 
     return new WP_REST_Response(array(

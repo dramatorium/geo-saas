@@ -91,6 +91,14 @@ export function canonicalUrlKey(raw) {
   } catch {
     path = url.pathname; // bozuk kodlama: ham yol
   }
+  /* ⚠️⚠️ UNICODE NORMALIZASYONU (08-17 hata düzeltmesi). `decodeURI` yüzde
+     kodlamayı çözüyor ama NFC/NFD ayrımını çözmüyor: macOS'tan yapıştırılan ya
+     da bazı araçlardan gelen "çatı" (NFD, c + birleştirici) ile sitemap'ten
+     gelen "çatı" (NFC) FARKLI anahtar üretiyordu. Ölçüldü: aynı sayfa için
+     `@@unique([tenantId, canonicalUrlKey])` İKİ ayrı ContentDocument açıyor,
+     analiz/revision/dağıtım aynı sayfa için ikiye bölünüyordu. Bu dosyanın
+     kendi başlığındaki senaryonun tam olarak kendisi. */
+  path = path.normalize('NFC');
   path = path.replace(/\/{2,}/g, '/');
   if (path.length > 1 && path.endsWith('/')) path = path.replace(/\/+$/, '');
   if (!path) path = '/';
@@ -127,4 +135,25 @@ export function belongsToOrigin(rawUrl, rawOrigin) {
   return stripWww(url.hostname) === stripWww(origin.hostname);
 }
 
-export default { parseUrlLoose, canonicalUrlKey, sameDocument, belongsToOrigin };
+/**
+ * Edge sayfa onbelleginin anahtari.
+ *
+ * ⚠️⚠️ TEK YERDEN URETILIYOR (08-17 hata duzeltmesi). Anahtar bicimi yalnizca
+ *    `edgeController` icinde yaziliydi ve HICBIR YERDE gecersiz kilinmiyordu:
+ *    `grep -rn "edge:page"` tum depoda tek isabet veriyordu. Kardeslerinin
+ *    (`edge:assets`, `edge:llmstxt`, `edge:coaching`, `edge:content-drafts`)
+ *    hepsinin gecersiz kilma yolu var, yalniz bu atlanmisti.
+ *    Sonuc: kullanici "Geri al"a basiyor, panel geri alindi diyor, ama uc 5
+ *    dakika boyunca ESKI manifesti servis etmeye devam ediyordu. Worker'in
+ *    kendi Cloudflare onbellegi de 300 sn, iki katman hizali degil: en kotu
+ *    halde ~10 dakika. Geri alma bir emniyet ozelligi; gecikmeli calisan geri
+ *    alma calismayan geri almadir. Ayni gecikme ters yonde de var: yeni teslim,
+ *    daha once 404 onbellege girdiyse 5 dakika gorunmuyor.
+ * ⚠️ Anahtari gecersiz kilan taraf onu IKINCI KEZ elle kurarsa iki bicim
+ *    ayrisir; bu yuzden uretim tek fonksiyonda.
+ */
+export function edgePageCacheKey(tenantId, rawUrl, fallback = null) {
+  return `edge:page:${tenantId}:${canonicalUrlKey(rawUrl) || fallback || ''}`;
+}
+
+export default { parseUrlLoose, canonicalUrlKey, sameDocument, belongsToOrigin, edgePageCacheKey };

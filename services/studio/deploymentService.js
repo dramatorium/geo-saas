@@ -155,9 +155,20 @@ export async function createDeployment({ tenantId, revisionId, targetId, impactB
     );
   }
 
+  /* ⚠️⚠️ UÇ DURUMDAKİ KAYIT YENİDEN KULLANILMIYOR (08-17 hata düzeltmesi).
+     Eskiden idempotency kaydı DURUMUNA BAKILMADAN dönülüyordu. FAILED,
+     CANCELLED ve ROLLED_BACK uç durum olduğu için o kayıt bir daha ilerleyemez:
+     tek bir GEÇİCİ arıza (ağ koptu, hedef 500 verdi, makbuz gecikti) o
+     (revision, hedef) çiftini KALICI olarak kilitliyordu. Kullanıcı "Yayınla"ya
+     basıyor, hiçbir şey olmuyor, hata da almıyor (`deliverRevision` sessizce
+     `skipped: true` dönüyor, controller 200 basıyor). Çıkış yolu yalnız yeni
+     bir revision açıp yeniden onaylatmaktı ve bunu kullanıcı bilemezdi.
+     ⚠️ Canlı durumlarda (PENDING/DELIVERED/LIVE/VERIFIED) idempotency AYNEN
+        korunuyor: çift tıklama hâlâ ikinci dağıtım açmıyor. */
+  const CANLI_DURUMLAR = ['PENDING', 'DELIVERED', 'LIVE', 'VERIFIED'];
   const idempotencyKey = deploymentIdempotencyKey(revisionId, targetId);
   const existing = await prisma.contentDeployment.findFirst({ where: { tenantId, idempotencyKey } });
-  if (existing) return existing;
+  if (existing && CANLI_DURUMLAR.includes(existing.state)) return existing;
 
   const manifest = buildDeploymentManifest({ document, revision, connectorType: target.connectorType });
   const manifestHash = manifestHashOf(manifest);
@@ -282,6 +293,7 @@ export async function recordLiveVerification({ tenantId, deploymentId, passed, o
  * `lastKnownGood` olarak saklar (rollback kaynağı).
  */
 async function projectLiveConfiguration({ tenantId, deployment, at }) {
+
   const revision = await prisma.contentRevision.findFirst({
     where: { id: deployment.revisionId, tenantId },
   });

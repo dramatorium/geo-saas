@@ -187,12 +187,22 @@ export async function measureDeploymentImpact({ tenantId, deploymentId, now = Da
  */
 export async function findDeploymentsReadyForImpact({ now = Date.now(), followUpDays = FOLLOW_UP_DAYS, take = 100 } = {}) {
   const cutoff = new Date(now - followUpDays * 86_400_000);
+  /* ⚠️⚠️ FİLTRE SORGUDA, `take`ten SONRA DEĞİL (08-17 hata düzeltmesi).
+     Eskiden `take: 100` uygulanıp SONRA `impactBaseline` filtresi JS'te
+     koşuyordu. En eski 100 LIVE dağıtımın baseline'ı yoksa fonksiyon boş dizi
+     dönüyor; o satırlar da hiçbir zaman LIVE'dan çıkmıyor (yalnız MEASURED
+     olunca VERIFIED'a taşınıyorlar). Yani kuyruğun başında KALICI tıkanma:
+     nöbet her gün `examined: 0` yazıyor, ölçülebilir olan 101. dağıtımın etkisi
+     HİÇ ölçülmüyordu. Belirti tam olarak sessiz: nöbet çalışıyor, log yazıyor,
+     hata vermiyor, sonuç sıfır.
+     ⚠️ Sınır her zaman filtreden SONRA uygulanmalı; tersi bir pencereyi
+        ölçülemez satırlarla doldurmaya izin verir. */
   const rows = await prisma.contentDeployment.findMany({
-    where: { state: 'LIVE', liveAt: { lte: cutoff } },
+    where: { state: 'LIVE', liveAt: { lte: cutoff }, NOT: { impactBaseline: null } },
     orderBy: { liveAt: 'asc' },
     take,
   });
-  // impactBaseline null olanlar ölçülemez; boşuna tur harcamıyoruz.
+  // Sahte istemci `NOT` desteklemeyebilir; ikinci savunma olarak yine süzüyoruz.
   return rows.filter((row) => Boolean(row.impactBaseline));
 }
 
