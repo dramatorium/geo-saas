@@ -65,12 +65,29 @@ echo "→ [4/4] build (api + landing image) + restart (api + landing + worker)..
 # Python NLP semantic'i (pip install ~76s) + render gereksiz rebuild = deploy ~5dk.
 # semantic/render NADİREN değişir; güncellemek için manuel:
 #   docker compose up -d --build semantic   /   ... render
-docker compose build api
+# ⚠️⚠️ BUILD HATASI SESSİZ GEÇMEZ (08-16'da eklendi). Bu betikte `set -e` YOK
+#    (`set -uo pipefail`), yani `docker compose build` başarısız olsa bile betik
+#    devam ediyordu: aşağıdaki `up -d` ESKİ imajla konteyneri ayağa kaldırıyor,
+#    sağlık kontrolü YEŞİL geçiyor ve CI "deploy başarılı" diyordu. Sonuç: kod
+#    hiç değişmemiş oluyor ama kimse fark etmiyor. En kötü hata türü bu, çünkü
+#    başarısızlık başarı gibi görünüyor.
+#    ⚠️ `set -e` EKLENMEDİ bilerek: betiğin geri kalanı hata kodlarına dayanıyor
+#       (sağlık kontrolü, `|| true`lu temizlik adımları) ve global `-e` onları
+#       yarıda keserdi. Kapı yalnız build adımlarına konuldu.
+#    ⚠️ Burada çıkmak GÜVENLİ: konteynerler HENÜZ yeniden başlatılmadı, yani
+#       üretim eski (çalışan) sürümde kalıyor.
+if ! docker compose build api; then
+  echo "  ❌ BUILD BASARISIZ (api) — deploy DURDURULDU, üretim eski sürümde kaldı."
+  exit 1
+fi
 # ⚠️⚠️ `landing` (Next) BUILD EDİLMEZSE SİTE KOMPLE 502. Caddy ön kapıyı
 #    `landing:3100`e veriyor; servis ayakta değilse hiçbir sayfa açılmaz.
 #    `semantic`/`render` gibi nadiren değişenlerin aksine landing HER
 #    deploy'da yeniden derlenmeli — landing kodu tam da sık değişen kısım.
-docker compose build landing
+if ! docker compose build landing; then
+  echo "  ❌ BUILD BASARISIZ (landing) — deploy DURDURULDU, üretim eski sürümde kaldı."
+  exit 1
+fi
 docker compose up -d api landing worker || true
 
 # ⚠️ 90 → 150sn: artık iki konteyner ayağa kalkıyor, Next'in soğuk başlangıcı
