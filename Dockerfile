@@ -24,10 +24,14 @@ RUN npm run build:css
 
 # Servis edilen betiklerden yorumları sil (esbuild devDependency, npm ci ile kuruldu).
 # ⚠️⚠️ BU ADIM YALNIZ İMAJIN İÇİNDE ÇALIŞIR ve öyle kalmalı. Depodaki ve CI
-#    checkout'undaki `public/app.js` okunaklı kalıyor; onlarca nöbetçi test o
-#    dosyayı DÜZ METİN olarak okuyor (fonksiyon var mı, rota listede mi diye) ve
-#    ajanlar da onu okuyor. Bunu `prebuild`e ya da CI verify adımına bağlarsan
-#    testler sıkıştırılmış dosyayı okumaya başlar ve toplu hâlde kırılır.
+#    checkout'undaki panel kaynağı okunaklı kalıyor; onlarca nöbetçi test onu
+#    DÜZ METİN olarak okuyor (fonksiyon var mı, rota listede mi diye) ve
+#    ajanlar da okuyor. Bunu `prebuild`e ya da CI verify adımına bağlarsan
+#    testler sıkıştırılmış kaynağı okumaya başlar ve toplu hâlde kırılır.
+# ⚠️ Panel kaynağı 08-16'da `panel/` altında dokuz parçaya bölündü; bu adım
+#    parçaların HER BİRİNİ ayrı ayrı temizliyor (`scripts/build-js.mjs`
+#    HEDEFLER listesi). Sunucu açılışta birleştirip `/app.js` olarak veriyor,
+#    yani birleşim de yorumsuz çıkıyor. Parça eklersen listeye de ekle.
 # ⚠️ `build:css`ten SONRA: sıra önemli değil ama ikisi de `chown`dan ve
 #    NODE_ENV=production'dan ÖNCE olmak zorunda (devDependency'ler gerekiyor).
 # ⚠️ `?v=` damgasına dokunmaya gerek yok: `server.js` -> `assetVer()` SHA1'i

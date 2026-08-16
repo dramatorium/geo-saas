@@ -27,9 +27,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
-const APP_JS = readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+const APP_JS = panelKaynagi();
 
 /** Yorumsuz kaynak: nöbetçi kendi açıklamasına takılmasın (mutasyonda yeşil kalırdı). */
 const KOD = APP_JS

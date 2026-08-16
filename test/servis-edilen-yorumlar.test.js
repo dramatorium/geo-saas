@@ -23,6 +23,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { htmlYorumlariniAyikla } from '../scripts/build-js.mjs';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = (p) => readFileSync(path.join(root, p), 'utf8');
@@ -53,7 +54,7 @@ test('kısa düzen etiketleri korunuyor (aşırı silme yok)', () => {
 test('app.js içindeki ürün işaretçileri hâlâ duruyor', () => {
   /* Kaynak taraf: işaretçiler kaldırılırsa ayıklama kuralı da anlamsızlaşır ve
      enjektör sessizce bozulur. */
-  const appjs = oku('public/app.js');
+  const appjs = panelKaynagi();
   assert.ok(appjs.includes('<!-- Okami -->'), 'snippet başlangıç işaretçisi kaynakta yok.');
   assert.ok(appjs.includes('<!-- /Okami -->'), 'snippet bitiş işaretçisi kaynakta yok.');
 });

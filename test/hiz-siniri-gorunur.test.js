@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { AppError } from '../middleware/errorHandler.js';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = (p) => readFileSync(path.join(root, p), 'utf8');
@@ -91,7 +92,7 @@ test('dashboardLimiter panel maliyetine göre ayarlı', () => {
 });
 
 test('band "Tekrar dene" düğmesi kısılıyor', () => {
-  const appjs = oku('public/app.js');
+  const appjs = panelKaynagi();
   const blok = appjs.slice(appjs.indexOf("const br = byId('bindRetry')"), appjs.indexOf("const br = byId('bindRetry')") + 900);
   assert.match(blok, /br\.disabled = true/,
     'düğme basılınca kilitlenmiyor: her basış 15 istek daha yakıyor ve bandın sebebi olan kovayı daha da dolduruyor.');
