@@ -35,6 +35,7 @@ import {
   resolveInstallationSecret,
   touchInstallation,
 } from './installations.js';
+import { ensureFreshValidation } from '../studio/validationRunner.js';
 import { verifyLiveOutput } from './liveVerifier.js';
 import { buildSignedEnvelope, verifyReceipt } from './manifest.js';
 import { getConnector } from './registry.js';
@@ -110,6 +111,18 @@ export async function previewDelivery({ tenantId, revisionId, targetId } = {}) {
  * @param {string} [p.secret] Ham paylaşılan sır (yoksa kurulum sırasında üretilen kullanılır)
  */
 export async function deliverRevision({ tenantId, revisionId, targetId, secret = null, impactBaseline = null, connectorOverrides = {} } = {}) {
+  /* ⚠️⚠️ TESLİMDEN ÖNCE DOĞRULAMA TAZELENİYOR (08-17 hata düzeltmesi).
+     `createDeployment` yalnız `validationState === 'PASSED'` diye bakıyordu ve o
+     damgayı HİÇBİR ŞEY bayatlatmıyordu: `upsertBrandProfile` mevcut revision'ların
+     damgasına dokunmuyor, `ensureFreshValidation` ise yazılmış ve TESTLİ olduğu
+     hâlde hiçbir yerden çağrılmıyordu (bu depoda altıncı kez aynı sınıf: yazılıp
+     bağlanmamış alt sistem). Sonuç: taslak doğrulanıp onaylandıktan SONRA müşteri
+     marka profiline bir yasaklı iddia eklese ya da bir hizmeti silse bile, bayat
+     PASSED damgası teslimi geçiriyordu; artık ihlal olan içerik yayınlanıyordu.
+     `deploymentService.js` içindeki kapının kendi yorumu zaten bunu vaat ediyordu:
+     "bir zamanlar onaylanmıştı bugün teslim etmek için yeterli değil". */
+  await ensureFreshValidation({ tenantId, revisionId });
+
   const deployment = await createDeployment({ tenantId, revisionId, targetId, impactBaseline });
 
   // Zaten teslim edilmişse tekrar gönderme (idempotent).
@@ -224,10 +237,24 @@ export async function verifyDeploymentLive({ tenantId, deploymentId, fetchFn = n
   const connector = getConnector(deployment.connectorType);
   assertCapability(connector, 'verify');
 
+  /* ⚠️⚠️ BEKLENTİ MANİFESTTEN OKUNUYOR, REVISION'DAN DEĞİL (08-17 düzeltmesi).
+     Geri alma kaydı `revisionId` olarak GERİ ALINAN (kötü) revision'ı işaret
+     ediyor; manifest ise doğru içeriği (last-known-good) taşıyor. Beklenti
+     revision'dan okununca iki yanlış aynı anda oluyordu:
+       • Gerçekten uygulanmış bir geri alma "canlıda göremedik" diye DELIVERED'da
+         kalıyor, yani başarılı geri alma asla LIVE olamıyordu.
+       • Uygulanmamış bir geri alma (site eski sayfayı önbellekten veriyor)
+         "canlıda doğrulandı" damgası alıyordu; üstelik `lastKnownGood` kötü
+         hâlle eziliyor ve geri dönüş noktası KURTARILAMAZ şekilde kayboluyordu.
+     Manifest her dağıtım için "ne teslim edildi" sorusunun tek doğru kaynağı. */
+  const beklenenRevision = deployment.manifest && typeof deployment.manifest === 'object' && deployment.manifest.seo
+    ? { ...revision, seo: deployment.manifest.seo }
+    : revision;
+
   const result = await connector.verify({
     tenantId,
     document,
-    revision,
+    revision: beklenenRevision,
     verifyLive: (args) => verifyLiveOutput({ ...args, fetchFn }),
   });
 

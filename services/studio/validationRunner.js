@@ -12,6 +12,7 @@
  *    aykırı içeriği yayınlamak demekti.
  */
 
+import { normalizeSeo, seoContentHash } from './seoShape.js';
 import prisma from '../db/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { getBrandProfile } from '../brand/brandProfile.js';
@@ -92,6 +93,8 @@ export async function validateRevision({ tenantId, revisionId, applyFixes = true
 
   let fixesApplied = [];
 
+  let duzeltilmisIcerik = null;
+
   // Deterministik düzeltme turu: anlamı değiştirmeyen dönüşümler.
   // ⚠️ TEK TUR. Düzeltmeler sabit noktaya yakınsıyor (temizlenmiş HTML yeniden
   //    temizlenince değişmez), yani ikinci tur yeni bilgi getirmez. Döngüye
@@ -113,6 +116,17 @@ export async function validateRevision({ tenantId, revisionId, applyFixes = true
         claims,
         siteFacts,
       });
+      /* ⚠️⚠️ DÜZELTİLMİŞ HÂL KAYDEDİLİYOR (08-17). Bunu yazmadan doğrulamak,
+         "doğrulanan içerik" ile "saklanan/teslim edilen içerik" arasında sessiz
+         bir ayrışma üretiyordu: damga PASSED, gövde ham. `normalizeSeo` +
+         `seoContentHash` ile geçiyoruz ki kaydedilen şekil `createRevision`
+         ile aynı olsun ve hash gövdeyi tarif etmeye devam etsin. */
+      const duzeltilmisSeo = normalizeSeo(fix.seo);
+      duzeltilmisIcerik = {
+        seo: duzeltilmisSeo,
+        bodyHtml: fix.bodyHtml,
+        contentHash: seoContentHash(duzeltilmisSeo, fix.bodyHtml),
+      };
     }
   }
 
@@ -129,6 +143,7 @@ export async function validateRevision({ tenantId, revisionId, applyFixes = true
     revisionId,
     passed: validation.passed,
     report,
+    fixedContent: duzeltilmisIcerik,
   });
 
   return { revision: updated, validation, fixesApplied };

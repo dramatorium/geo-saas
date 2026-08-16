@@ -301,3 +301,23 @@ test('hiç değişmemiş revision diff"i BOŞ döner (sahte fark yok)', async ()
   const diff = await buildRevisionDiff(TENANT, revision.id);
   assert.deepEqual(diff.changes, []);
 });
+
+test('YABANCI ALAN ADI kesifte reddedilir, tur devam eder', async () => {
+  /* ⚠️ `belongsToOrigin` yazilmis ve "tenant sinirinda kullanilir" diyordu ama
+     hicbir yerden cagrilmiyordu. Kapi olmayinca herhangi bir hesap rakip bir
+     siteyi dokuman diye ekleyip analiz ettirebiliyordu: sunucumuz ucuncu tarafin
+     sayfasini cekiyor, gerekirse headless tarayiciya veriyordu.
+     ⚠️ Kapi ILKELDE degil TOPLU KESIFTE: ilkel, katmanli savunma testlerinin
+        kasten sinir disi kayit uretmesine izin vermeli. */
+  const sonuc = await discoverDocuments(TENANT, [
+    { canonicalUrl: 'https://a.example/kendi-sayfam' },
+    { canonicalUrl: 'https://rakip-site.example/fiyatlar' },
+  ]);
+  assert.equal(sonuc.created, 1, 'kendi adresi eklenmeliydi');
+  assert.equal(sonuc.skipped, 1, 'yabanci adres atlanmaliydi');
+  assert.match(sonuc.errors[0].message, /sitenize ait değil/);
+
+  // Tek yabanci adres TUM turu dusurmemeli.
+  const kayitlar = await prisma.contentDocument.findMany({ where: { tenantId: TENANT } });
+  assert.equal(kayitlar.length, 1);
+});

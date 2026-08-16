@@ -16,7 +16,7 @@ import { Prisma } from '@prisma/client';
 
 import prisma from '../db/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
-import { canonicalUrlKey } from './urlKey.js';
+import { belongsToOrigin, canonicalUrlKey } from './urlKey.js';
 
 /** Bir istekte keşfedilebilecek en fazla doküman (bellek/DB koruması). */
 export const MAX_DISCOVERY_BATCH = 500;
@@ -60,6 +60,7 @@ export async function upsertDocument({
   if (connectorType !== null && !CONNECTOR_TYPES.has(connectorType)) {
     throw new AppError(`Bilinmeyen connectorType: ${connectorType}`, 400);
   }
+
 
   const existing = await prisma.contentDocument.findFirst({ where: { tenantId, canonicalUrlKey: urlKey } });
 
@@ -120,9 +121,33 @@ export async function discoverDocuments(tenantId, entries = []) {
   if (!tenantId) throw new AppError('tenantId zorunlu.', 400);
   const list = Array.isArray(entries) ? entries.slice(0, MAX_DISCOVERY_BATCH) : [];
 
+  /* ⚠️⚠️ ADRES TENANT'IN KENDİ ALAN ADINA AİT OLMALI (08-17 hata düzeltmesi).
+     `belongsToOrigin` tam bu iş için yazılmış, açıklamasında "tenant sınırı
+     kontrolünde kullanılır" diyor, ama HİÇBİR YERDEN çağrılmıyordu. Kapı
+     olmayınca herhangi bir hesap (FREE dahil) rakip bir siteyi doküman diye
+     ekleyip analiz ettirebiliyordu: sunucumuz üçüncü tarafın sayfasını çekiyor,
+     JS gerektiriyorsa headless tarayıcıya veriyor; yani kimliği bizim IP'mize
+     bağlı, kotasız bir tarayıcı hizmeti açılmış oluyordu. Ayrıca tenant'ın genel
+     puanı ve bulgu sayıları müşteriye ait olmayan sayfalarla kirleniyordu.
+     ⚠️ Kapı `upsertDocument` İLKELİNE DEĞİL buraya konuldu: ilkel, testlerin ve
+        iç akışların kasten sınır dışı kayıt üretmesine izin vermeli (edge
+        connector'ın kendi origin kapısı böyle sınanıyor, katmanlı savunma).
+        Kullanıcıya bakan üç keşif yolunun (elle ekleme, sitemap, connector)
+        üçü de buradan geçiyor.
+     ⚠️ Tenant adresi tanımsızsa kapı uygulanmıyor: kurulumun ilk anında adres
+        boş olabilir ve o hâlde her ekleme reddedilirse ürün kullanılamaz olurdu.
+     ⚠️ Reddedilen satır TÜM turu düşürmüyor, `skipped` + hata olarak raporlanıyor;
+        30 adreslik bir sitemap turunda tek yabancı adres yüzünden hiçbir şey
+        eklenmemesi daha kötü bir sonuç olurdu. */
+  const sahip = await prisma.tenant.findFirst({ where: { id: tenantId }, select: { url: true } });
+  const sahipAdresi = sahip?.url || null;
+
   const result = { created: 0, updated: 0, skipped: 0, errors: [], documents: [] };
   for (const entry of list) {
     try {
+      if (sahipAdresi && !belongsToOrigin(entry?.canonicalUrl, sahipAdresi)) {
+        throw new AppError(`Bu adres sitenize ait değil: ${String(entry?.canonicalUrl || '').slice(0, 200)}`, 400);
+      }
       const { document, created } = await upsertDocument({ tenantId, ...entry });
       result.documents.push(document);
       if (created) result.created += 1;

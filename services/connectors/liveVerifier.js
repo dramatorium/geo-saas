@@ -121,12 +121,28 @@ export function compareLive(expectedSeo, liveSeo) {
     if (!matched && CRITICAL_FIELDS.includes(field)) criticalMismatches.push(field);
   }
 
+  const karsilastirilanAdlar = Object.entries(fields)
+    .filter(([, f]) => f.state !== 'not_expected')
+    .map(([ad]) => ad);
   const compared = Object.values(fields).filter((f) => f.state !== 'not_expected');
   const matchedCount = compared.filter((f) => f.state === 'match').length;
 
+  /* ⚠️⚠️ YALNIZ ROBOTS KARŞILAŞTIRILDIYSA "CANLI" DENMİYOR (08-17 düzeltmesi).
+     `normalizeSeo` eksik alanları `null` ile dolduruyor ve `compareLive` `null`
+     beklentiyi `not_expected` sayıp atlıyor; ama `robotsIndex`/`robotsFollow`
+     hiçbir zaman null olmuyor (varsayılan true). Sonuç: içerik alanı BOŞ olan
+     bir revision (ör. yalnız gövde üreten FAQ görevi) teslim edilince canlıda
+     KARŞILAŞTIRILAN TEK ŞEY robots oluyor, kritik uyuşmazlık çıkmıyor ve
+     dağıtım LIVE damgalanıyordu. Canlı sayfa hiç değişmemiş olsa bile.
+     "Canlıda doğrulandı" demek için en az bir İÇERİK alanı görülmüş olmalı. */
+  const ROBOTS_ALANLARI = ['robotsIndex', 'robotsFollow'];
+  const icerikAlaniGoruldu = karsilastirilanAdlar.some((ad) => !ROBOTS_ALANLARI.includes(ad));
+
   return {
     // KARAR KURALI: kritik alanların HEPSİ eşleşmeli. Diğerleri rapor edilir.
-    passed: criticalMismatches.length === 0 && compared.length > 0,
+    passed: criticalMismatches.length === 0 && compared.length > 0 && icerikAlaniGoruldu,
+    comparedFields: karsilastirilanAdlar,
+    contentFieldSeen: icerikAlaniGoruldu,
     fields,
     matchedCount,
     comparedCount: compared.length,

@@ -40,14 +40,31 @@ export const ALLOWED_ATTRS = Object.freeze({
 });
 
 /**
- * `h1` BİLEREK YOK: sayfa başlığı tema tarafından basılıyor; içeriğe ikinci bir
- * h1 koymak belge anahatını bozar. AI"ın ürettiği en üst başlık h2"dir.
+ * İÇERİĞİYLE BİRLİKTE silinenler: yalnız GÜVENLİK gerekçeliler.
+ *
+ * ⚠️⚠️ `h1` BU LİSTEDEN ÇIKARILDI (08-17 hata düzeltmesi). Kural editoryaldi
+ *    (sayfa başlığı tema tarafından basılıyor, içerikte ikinci bir h1 belge
+ *    anahatını bozar) ama güvenlik listesine konmuştu. Sonuç: `h1` içindeki
+ *    GÖRÜNÜR METİN içeriğiyle birlikte siliniyordu ve doğrulayıcı
+ *    (`validator.js` metni `htmlToText(safeHtml)` üzerinde okuyor) sayfanın EN
+ *    GÖRÜNÜR satırını hiç görmüyordu. Ölçüldü:
+ *    `<h1>Sadece 49.999 TL - Kesin sonuc garantisi</h1><p>Detay.</p>` metni
+ *    yalnızca "Detay." oluyor; fiyat, garanti, telefon ve yasaklı ifade
+ *    denetimlerinin HİÇBİRİ o cümleyi görmüyor ve doğrulama YEŞİL geçiyordu.
+ *    Editoryal kural artık DEMOTED_TAGS ile uygulanıyor: etiket h2"ye iniyor,
+ *    METİN KORUNUYOR. Anahat da bozulmuyor, doğrulayıcı da kör kalmıyor.
  */
 export const REMOVED_WITH_CONTENT = new Set([
   'script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button',
   'select', 'textarea', 'link', 'meta', 'base', 'noscript', 'svg', 'math',
-  'template', 'slot', 'canvas', 'audio', 'video', 'source', 'track', 'h1',
+  'template', 'slot', 'canvas', 'audio', 'video', 'source', 'track',
 ]);
+
+/**
+ * EDİTORYAL indirgeme: etiket değişir, metin korunur. Güvenlik değil politika.
+ * `hadUnsafeContent` bunlara BAKMAZ, yani tek başına doğrulamayı düşürmezler.
+ */
+export const DEMOTED_TAGS = new Map([['h1', 'h2']]);
 
 /** Güvenli URL şemaları. `javascript:`, `data:`, `vbscript:` KABUL EDİLMEZ. */
 const SAFE_URL = /^(https?:\/\/|\/|#|mailto:|tel:)/i;
@@ -97,9 +114,19 @@ export function sanitizeHtml(input) {
   // 1) Tehlikeli elementler İÇERİĞİYLE birlikte silinir.
   for (const tag of REMOVED_WITH_CONTENT) {
     $(tag).each((_, el) => {
-      removed.push({ type: 'element', detail: tag });
+      removed.push({ type: 'element', reason: 'security', detail: tag });
     });
     $(tag).remove();
+  }
+
+  // 1b) Editoryal indirgeme: etiket iner, METİN KORUNUR (bkz. DEMOTED_TAGS).
+  for (const [kaynak, hedef] of DEMOTED_TAGS) {
+    $(kaynak).each((_, el) => {
+      const yeni = $(`<${hedef}></${hedef}>`);
+      yeni.append($(el).contents());
+      $(el).replaceWith(yeni);
+      removed.push({ type: 'demoted', reason: 'policy', detail: `${kaynak}->${hedef}` });
+    });
   }
 
   // 2) Yorumlar silinir (koşullu yorumlar ve gizli yük taşıyabilir).
@@ -122,7 +149,7 @@ export function sanitizeHtml(input) {
     $('*').each((_, el) => {
       const tag = (el.tagName || '').toLowerCase();
       if (!tag || ALLOWED_TAGS.has(tag)) return;
-      removed.push({ type: 'unwrapped', detail: tag });
+      removed.push({ type: 'unwrapped', reason: 'policy', detail: tag });
       $(el).replaceWith($(el).contents());
       changed = true;
     });
@@ -138,8 +165,16 @@ export function sanitizeHtml(input) {
 
       // `on*` işleyicileri ve `style` her koşulda düşer (style: CSS ile veri
       // sızdırma ve tıklama-kaçırma yüzeyi).
+      /* ⚠️⚠️ GÜVENLİK ile POLİTİKA AYRILDI (08-17). Eskiden her öznitelik
+         düşüşü "güvenli olmayan işaretleme" sayılıyordu: `<p class="lead">`
+         bile bloklayıcı `HTML_UNSAFE_CONTENT` üretiyordu. Bu, elle yapıştırılan
+         HEMEN HER gövdeyi "düzelt ve doğrula" yoluna sokuyor ve o yolun kendi
+         hatasını (düzeltilmiş içeriğin kaydedilmemesi) her seferinde
+         tetikliyordu. `on*` ve `style` gerçek saldırı yüzeyi; izin listesinde
+         olmayan düz bir öznitelik değil. */
       if (lower.startsWith('on') || lower === 'style' || !allowed.has(lower)) {
-        removed.push({ type: 'attribute', detail: `${tag}[${attr}]` });
+        const gerekce = lower.startsWith('on') || lower === 'style' ? 'security' : 'policy';
+        removed.push({ type: 'attribute', reason: gerekce, detail: `${tag}[${attr}]` });
         $(el).removeAttr(attr);
         continue;
       }
@@ -147,7 +182,7 @@ export function sanitizeHtml(input) {
       const value = el.attribs[attr];
       if ((tag === 'a' && lower === 'href') || (tag === 'img' && lower === 'src')) {
         if (!isSafeUrl(value, { allowDataImage: tag === 'img' })) {
-          removed.push({ type: 'unsafe-url', detail: `${tag}[${attr}]` });
+          removed.push({ type: 'unsafe-url', reason: 'security', detail: `${tag}[${attr}]` });
           $(el).removeAttr(attr);
         }
       }
@@ -214,15 +249,29 @@ export function htmlToText(input) {
   return parts.join('').replace(/\s+/g, ' ').trim();
 }
 
-/** Temizlik sırasında GÜVENLİK gerekçesiyle bir şey düştü mü? */
+/**
+ * Temizlik sırasında GÜVENLİK gerekçesiyle bir şey düştü mü?
+ *
+ * ⚠️⚠️ YALNIZ `reason: 'security'` (08-17 düzeltmesi). Eskiden her `attribute`
+ *    düşüşü de sayılıyordu, yani `<p class="lead">` gibi tamamen zararsız bir
+ *    işaretleme bloklayıcı bulgu üretiyordu. Kullanıcıya yanlış bilgi vermenin
+ *    ötesinde asıl zararı şuydu: elle yapıştırılan neredeyse her gövdeyi
+ *    "otomatik düzelt" yoluna sokuyordu.
+ * ⚠️ Gerekçesiz eski kayıtlar (reason alanı olmayan) güvenlik sayılıyor:
+ *    belirsizlikte KAPALI tarafa düşmek doğru varsayılan.
+ */
 export function hadUnsafeContent(removed = []) {
-  return removed.some((r) => r.type === 'element' || r.type === 'unsafe-url' || r.type === 'attribute');
+  return removed.some((r) => {
+    if (r.reason) return r.reason === 'security';
+    return r.type === 'element' || r.type === 'unsafe-url';
+  });
 }
 
 export default {
   ALLOWED_TAGS,
   ALLOWED_ATTRS,
   REMOVED_WITH_CONTENT,
+  DEMOTED_TAGS,
   MAX_HTML_BYTES,
   isSafeUrl,
   sanitizeHtml,

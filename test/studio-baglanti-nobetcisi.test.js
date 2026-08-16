@@ -99,6 +99,14 @@ const BAGLI_OLMASI_GEREKENLER = [
   ['createTarget', 'services/connectors/deliveryService.js', 'hedef oluşturulabilmeli'],
   ['runDocumentAnalysis', 'services/studio/analysisService.js', 'sayfa analizi tetiklenmeli'],
   ['validateRevision', 'services/studio/validationRunner.js', 'doğrulama çalışmalı'],
+  /* ⚠️ 08-17'de eklendi: ikisi de YAZILMIŞ, TESTLİ ve HİÇBİR YERDEN
+     ÇAĞRILMIYORDU (bu depoda aynı sınıfın altıncı ve yedinci örneği).
+     `ensureFreshValidation` olmadan teslim kapısı bayat PASSED damgasını
+     okuyordu: taslak onaylandıktan SONRA marka profiline yasaklı bir iddia
+     eklense bile teslim geçiyordu. `belongsToOrigin` olmadan herhangi bir
+     hesap rakip bir siteyi doküman diye ekleyip analiz ettirebiliyordu. */
+  ['ensureFreshValidation', 'services/studio/validationRunner.js', 'teslimden önce doğrulama tazelenmeli'],
+  ['belongsToOrigin', 'services/studio/urlKey.js', 'doküman adresi tenant sınırında kalmalı'],
   ['approveRevision', 'services/studio/revisionService.js', 'onay ucu olmalı'],
   ['discoverDocuments', 'services/studio/documentService.js', 'doküman keşfi kullanılmalı'],
   ['upsertBrandProfile', 'services/brand/brandProfile.js', 'marka profili yazılabilmeli'],
@@ -160,4 +168,36 @@ test('Studio uçlarının HEPSİ rotaya bağlı', () => {
       `${handler} controller"da var ama HİÇBİR ROTAYA bağlı değil (erişilemez uç)`
     );
   }
+});
+
+test("HER YONLENDIRICI server.js'te MONTE edilmis olmali", () => {
+  /* ⚠️⚠️ NOBETCININ KENDI KOR NOKTASI (08-17'de kapatildi). `CAGIRAN_DIZINLER`
+     kok seviyesindeki `server.js`'i icermiyor, dolayisiyla bu dosya bir
+     router'in MONTE EDILIP edilmedigini asla goremiyordu. "Studio uclarinin
+     hepsi rotaya bagli" testi de yalnizca handler adinin `routes/studio.js`
+     METNINDE gectigine bakiyor: `app.use('/api/v1/studio', studioRouter)`
+     satiri silinse butun Studio API'si olur ve nobetci YESIL kalirdi.
+     Yazilip baglanmamis alt sistem sinifinin bir ust katmani bu. */
+  const server = readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  const rotaDosyalari = [];
+  for (const dosya of jsDosyalari(path.join(ROOT, 'routes'))) {
+    rotaDosyalari.push(path.basename(dosya, '.js'));
+  }
+  assert.ok(rotaDosyalari.length >= 5, `routes/ okunamadi (${rotaDosyalari.length} dosya)`);
+
+  // server.js'te `import xRouter from './routes/x.js'` -> `app.use(..., xRouter)`
+  const monteEdilmemis = [];
+  for (const ad of rotaDosyalari) {
+    const importDeseni = new RegExp(`import\\s+(\\w+)\\s+from\\s+'\\./routes/${ad}\\.js'`);
+    const m = server.match(importDeseni);
+    if (!m) { monteEdilmemis.push(`${ad} (server.js'e import edilmemis)`); continue; }
+    const degisken = m[1];
+    const useDeseni = new RegExp(`app\\.use\\([^)]*\\b${degisken}\\b`);
+    if (!useDeseni.test(server)) monteEdilmemis.push(`${ad} (import edilmis ama app.use yok)`);
+  }
+  assert.deepEqual(
+    monteEdilmemis,
+    [],
+    'su yonlendiriciler servis edilmiyor:\n  ' + monteEdilmemis.join('\n  '),
+  );
 });

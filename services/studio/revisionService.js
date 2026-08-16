@@ -122,7 +122,7 @@ export async function createRevision({
  * sayacı artar). Aynı içerik + aynı profil her zaman aynı sonucu verdiği için
  * tekrar koşum güvenlidir.
  */
-export async function recordValidation({ tenantId, revisionId, passed, report = null } = {}) {
+export async function recordValidation({ tenantId, revisionId, passed, report = null, fixedContent = null } = {}) {
   const revision = await getRevision(tenantId, revisionId);
 
   if (revision.state === 'SUPERSEDED') {
@@ -146,9 +146,30 @@ export async function recordValidation({ tenantId, revisionId, passed, report = 
 
   validationMachine.assertTransition(from, target);
 
+  /* ⚠️⚠️ DOĞRULANAN İÇERİK KAYDEDİLİYOR (08-17 hata düzeltmesi).
+     Eskiden `applyDeterministicFixes` bellekte düzeltilmiş bir gövde üretiyor,
+     doğrulama O DÜZELTİLMİŞ HÂL üzerinde koşup PASSED yazıyor, ama düzeltilmiş
+     değer HİÇBİR YERE yazılmıyordu. Yani kapı A nesnesini onaylıyor, sistem B
+     nesnesini yayınlıyordu: uydurma telefon, uydurma fiyat, garanti iddiası ya
+     da `<script>` gövdede DURUYOR, panelde "Doğrulama geçildi" yazıyor,
+     manifest'e giriyor ve müşterinin sitesine basılıyordu. Ürünün kapalı dünya
+     sözü tam olarak burada çöküyordu.
+     ⚠️ Aynı `updateMany` içinde yazılıyor: durum damgası ile içerik AYRI
+        işlemlerde yazılsaydı arada bir hata "PASSED ama eski gövde" bırakırdı,
+        yani düzeltmek istediğimiz durumun aynısı.
+     ⚠️ `contentHash` de güncelleniyor; yoksa hash artık gövdeyi tarif etmiyor
+        ve tekilleştirme yanlış eşleşme yapardı. */
+  const icerikYamasi = {};
+  if (fixedContent && typeof fixedContent === 'object') {
+    if (fixedContent.seo && typeof fixedContent.seo === 'object') icerikYamasi.seo = fixedContent.seo;
+    if (typeof fixedContent.bodyHtml === 'string') icerikYamasi.bodyHtml = fixedContent.bodyHtml;
+    if (typeof fixedContent.contentHash === 'string') icerikYamasi.contentHash = fixedContent.contentHash;
+  }
+
   const { count } = await prisma.contentRevision.updateMany({
     where: { id: revisionId, tenantId, validationState: 'PENDING' },
     data: {
+      ...icerikYamasi,
       validationState: target,
       // ⚠️ Json? kolonu: düz `null` gerçek Prisma'da 500 (test/prisma-json-null.test.js).
       validationReport: report && typeof report === 'object' ? report : Prisma.DbNull,

@@ -287,7 +287,16 @@ async function projectLiveConfiguration({ tenantId, deployment, at }) {
   });
   if (!revision) return;
 
-  const seo = normalizeSeo(revision.seo);
+  /* ⚠️⚠️ AYNI SEBEP (08-17): geri alma kaydinin `revisionId`si geri ALINAN
+     revision'i gosteriyor. Canli yapilandirmayi ondan yansitmak, geri almanin
+     sonucunu kotu icerikle yazmak demekti; `lastKnownGood` da onunla eziliyor
+     ve geri donus noktasi kayboluyordu. Manifest ne teslim edildiginin tek
+     dogru kaynagi. */
+  const seo = normalizeSeo(
+    deployment.manifest && typeof deployment.manifest === 'object' && deployment.manifest.seo
+      ? deployment.manifest.seo
+      : revision.seo,
+  );
   const existing = await prisma.seoConfiguration.findFirst({
     where: { tenantId, documentId: deployment.documentId },
   });

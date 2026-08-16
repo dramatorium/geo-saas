@@ -18,6 +18,7 @@ import {
   upsertBrandProfile,
 } from '../services/brand/brandProfile.js';
 import { MAX_AI_FIX_ROUNDS, applyDeterministicFixes, canRequestAiFix } from '../services/brand/autoFix.js';
+import { hadUnsafeContent, sanitizeHtml } from '../services/brand/htmlSanitizer.js';
 import { upsertDocument } from '../services/studio/documentService.js';
 import { approveRevision, createRevision, submitForReview } from '../services/studio/revisionService.js';
 import { createDeployment } from '../services/studio/deploymentService.js';
@@ -300,4 +301,113 @@ test('profil doğrulamadan SONRA değişirse damga BAYAT sayılır', async () =>
   const ikinci = await validateRevision({ tenantId: TENANT, revisionId: revision.id });
   assert.equal(ikinci.validation.passed, false);
   assert.equal(ikinci.revision.validationState, 'FAILED');
+});
+
+/* ═══════════ 08-17: DOGRULANAN ILE SAKLANAN AYNI SEY OLMALI ═══════════
+   Karsit inceleme turunda olculdu: `applyDeterministicFixes` bellekte
+   duzeltilmis bir govde uretiyor, dogrulama O DUZELTILMIS HAL uzerinde kosup
+   PASSED yaziyor, ama duzeltilmis deger HICBIR YERE yazilmiyordu. Yani kapi A
+   nesnesini onayliyor, sistem B nesnesini yayinliyordu: uydurma telefon,
+   uydurma fiyat ya da `<script>` govdede DURUYOR, panelde "Dogrulama gecildi"
+   yaziyor, manifest'e giriyor ve musterinin sitesine basiliyordu.
+   Urunun kapali dunya sozu tam olarak burada cokuyordu. */
+
+test('DOGRULANAN icerik ile SAKLANAN icerik ayni olmali (otomatik duzeltme kaydediliyor)', async () => {
+  await profilKur();
+  await setLockedFields(TENANT, ['phone']);
+  const { document } = await upsertDocument({ tenantId: TENANT, canonicalUrl: 'https://a.example/kayit' });
+
+  const revision = await createRevision({
+    tenantId: TENANT,
+    documentId: document.id,
+    origin: 'GENERATED_DRAFT',
+    claims: { services: [] },
+    seo: { metaDescription: 'Bizi +90 212 000 00 00 numarasindan arayin.' },
+  });
+  assert.match(revision.seo.metaDescription, /\+90 212/, 'kurulum: ham deger yazilmis olmali');
+
+  const { validation, fixesApplied, revision: sonrasi } = await validateRevision({
+    tenantId: TENANT,
+    revisionId: revision.id,
+  });
+  assert.ok(fixesApplied.length > 0, 'kurulum: deterministik duzeltme uygulanmaliydi');
+  assert.equal(validation.passed, true, JSON.stringify(validation.issues));
+
+  // ⚠️ ASIL IDDIA: dogrulamanin gordugu hal veritabanina da yazilmis olmali.
+  assert.ok(
+    !/\+90 212 000 00 00/.test(JSON.stringify(sonrasi.seo)),
+    'duz telefon HALA kayitli: dogrulanan icerik ile saklanan icerik ayrismis',
+  );
+  assert.match(
+    JSON.stringify(sonrasi.seo),
+    /\[TELEFON\]/,
+    'duzeltilmis yer tutucu kaydedilmemis',
+  );
+
+  // Veritabanindan taze okuma da ayni seyi soylemeli (donen nesne degil, KAYIT).
+  const taze = await prisma.contentRevision.findFirst({ where: { id: revision.id, tenantId: TENANT } });
+  assert.ok(
+    !/\+90 212 000 00 00/.test(JSON.stringify(taze.seo)),
+    'kayittaki seo hala ham: teslim edilen icerik dogrulanmamis olur',
+  );
+});
+
+test('otomatik duzeltme GOVDEYI de kaydediyor (guvensiz isaretleme kalmiyor)', async () => {
+  await profilKur();
+  const { document } = await upsertDocument({ tenantId: TENANT, canonicalUrl: 'https://a.example/govde' });
+
+  const revision = await createRevision({
+    tenantId: TENANT,
+    documentId: document.id,
+    origin: 'GENERATED_DRAFT',
+    claims: { services: [] },
+    seo: { title: 'Deneme' },
+    bodyHtml: '<p>Merhaba</p><script>alert(1)</script>',
+  });
+  assert.match(revision.bodyHtml, /<script>/, 'kurulum: ham govde yazilmis olmali');
+
+  const { revision: sonrasi } = await validateRevision({ tenantId: TENANT, revisionId: revision.id });
+
+  const taze = await prisma.contentRevision.findFirst({ where: { id: revision.id, tenantId: TENANT } });
+  assert.ok(!/<script>/.test(sonrasi.bodyHtml || ''), 'donen govdede script kalmis');
+  assert.ok(!/<script>/.test(taze.bodyHtml || ''), 'KAYITTAKI govdede script kalmis: teslim edilecek olan bu');
+});
+
+test('h1 icindeki GORUNUR metin dogrulayiciya ulasiyor', async () => {
+  /* ⚠️ `h1` guvenlik listesindeydi ve ICERIGIYLE siliniyordu; dogrulayici metni
+     temizlenmis HTML uzerinden okudugu icin sayfanin EN GORUNUR satirini hic
+     gormuyordu. Uydurma fiyat ve garanti iddiasi oradayken dogrulama YESIL
+     geciyordu. Artik h1 h2'ye INIYOR, metin korunuyor. */
+  await profilKur();
+  const { document } = await upsertDocument({ tenantId: TENANT, canonicalUrl: 'https://a.example/h1' });
+
+  const revision = await createRevision({
+    tenantId: TENANT,
+    documentId: document.id,
+    origin: 'GENERATED_DRAFT',
+    claims: { services: [] },
+    seo: { title: 'Deneme' },
+    bodyHtml: '<h1>Kesin sonuc garantisi veriyoruz</h1><p>Detay.</p>',
+  });
+
+  const { validation } = await validateRevision({ tenantId: TENANT, revisionId: revision.id });
+  assert.ok(
+    validation.issues.some((i) => i.code === 'BRAND_GUARANTEE_UNSUPPORTED'),
+    'h1 icindeki garanti iddiasi gorulmedi; dogrulayici en gorunur satira kor:\n' +
+      JSON.stringify(validation.issues, null, 2),
+  );
+});
+
+test('zararsiz oznitelik dusmesi GUVENLIK bulgusu sayilmiyor', () => {
+  /* ⚠️ `hadUnsafeContent` her oznitelik dusmesini guvenlik sayiyordu:
+     `<p class="lead">` bile bloklayici HTML_UNSAFE_CONTENT uretiyordu. Bu,
+     elle yapistirilan hemen her govdeyi "otomatik duzelt" yoluna sokuyordu. */
+  const zararsiz = sanitizeHtml('<p class="lead" id="giris">Merhaba</p>');
+  assert.equal(hadUnsafeContent(zararsiz.removed), false, 'class/id guvenlik bulgusu sayiliyor');
+
+  const gercek = sanitizeHtml('<p>Merhaba</p><script>alert(1)</script>');
+  assert.equal(hadUnsafeContent(gercek.removed), true, 'script guvenlik bulgusu sayilmiyor');
+
+  const olay = sanitizeHtml('<img src="https://a.example/a.png" onerror="alert(1)">');
+  assert.equal(hadUnsafeContent(olay.removed), true, 'onerror guvenlik bulgusu sayilmiyor');
 });
