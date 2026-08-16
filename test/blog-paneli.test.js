@@ -119,17 +119,36 @@ test('panel arama motorlarına kapalı', () => {
 });
 
 test('panel girişi navbarda DEĞİL, yalnız yazı sayfalarında', () => {
-  /* 08-16: panelin iki sekmesi var, giriş de iki yazı sayfasında duruyor.
-     Sayfalardan biri unutulursa o sekmeye ulaşacak görünür yol kalmıyor. */
+  /* 08-16: iki ayrı panel var, giriş de iki yazı sayfasında duruyor.
+     Sayfalardan biri unutulursa o panele ulaşacak görünür yol kalmıyor. */
   const nav = oku('landing/src/components/sections/Nav.tsx');
   assert.ok(!nav.includes('yazipaneli'), 'panel bağlantısı navbara girmiş (kullanıcı kararına aykırı).');
   const footer = oku('landing/src/components/sections/Footer.tsx');
   assert.ok(!footer.includes('yazipaneli'), 'panel bağlantısı footer\'a girmiş.');
   for (const [ad, yol] of [['blog', 'landing/src/app/blog/page.tsx'], ['güncellemeler', 'landing/src/app/degisiklikler/page.tsx']]) {
     const sayfa = oku(yol);
-    assert.match(sayfa, /sagUst=\{<YaziPaneliGirisi \/>\}/, `${ad} sayfasında panel girişi yok.`);
+    assert.match(sayfa, /sagUst=\{<YaziPaneliGirisi /, `${ad} sayfasında panel girişi yok.`);
     assert.match(sayfa, /import \{ YaziPaneliGirisi \}/, `${ad} sayfası bileşeni içe aktarmıyor.`);
   }
+});
+
+test('⚠️ HER SAYFA KENDİ PANELİNE gidiyor, çapraz bağlanmıyor', () => {
+  /* 08-16 kullanıcı kararı: "güncellemeler paneli blog panelinden ayrı olmalı,
+     birbirleri ile karışmamalılar". Çapraz bağlanırsa kullanıcı changelog
+     yazmaya giderken blog paneline düşer; sessiz ve kafa karıştırıcı. */
+  const blog = oku('landing/src/app/blog/page.tsx');
+  const gunc = oku('landing/src/app/degisiklikler/page.tsx');
+  assert.match(blog, /hedef="\/yazipaneli"/, 'blog sayfası blog paneline bağlanmıyor.');
+  assert.ok(!blog.includes('/guncellemepaneli'), 'blog sayfası güncelleme paneline bağlanmış.');
+  assert.match(gunc, /hedef="\/guncellemepaneli"/, 'güncellemeler sayfası kendi paneline bağlanmıyor.');
+  assert.ok(!gunc.includes('"/yazipaneli"'), 'güncellemeler sayfası blog paneline bağlanmış.');
+
+  /* Bileşen varsayılan hedef VERMEMELİ: varsayılan olsaydı yeni bir sayfa
+     eklenirken sessizce yanlış panele bağlanırdı. */
+  const bilesen = oku('landing/src/components/ui/YaziPaneliGirisi.tsx');
+  assert.match(bilesen, /\{ hedef, etiket \}: \{ hedef: string; etiket: string \}/,
+    'hedef zorunlu alan değil; varsayılan hedef sessiz yanlış bağlantı üretir.');
+  assert.ok(!/hedef = ["']/.test(bilesen), 'hedef için varsayılan değer konmuş.');
 });
 
 /* ——— TAŞIMA ——— */

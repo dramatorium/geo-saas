@@ -251,6 +251,13 @@ app.get([
       VE `/yazipaneli.js`). Yalnız biri eklenirse sayfa açılır ama betik Next'in
       404'ünü alır ve panel bomboş görünür; aynı tuzak `/tesekkur`ta yaşandı. */
 app.get('/yazipaneli', serveVersionedHtml('yazipaneli.html', { cacheControl: 'no-store' }));
+/* Güncellemeler paneli: changelog yazma yüzeyi, blog panelinden AYRI belge.
+   ⚠️ 08-16 kullanıcı kararı: "güncellemeler paneli blog panelinden ayrı olmalı,
+      birbirleri ile karışmamalılar". Önce tek panelde iki sekmeydi. Buraya blog
+      işlevi taşıma, o `/yazipaneli`de.
+   ⚠️ Bunun da ikizleri var: `landing/next.config.ts` -> EXPRESS_YOLLARI
+      (`/guncellemepaneli` VE `/guncellemepaneli.js`) ve `public/robots.txt`. */
+app.get('/guncellemepaneli', serveVersionedHtml('guncellemepaneli.html', { cacheControl: 'no-store' }));
 
 // Ödeme: panel kabuğunun DIŞINDA, kendi çıplak belgesinde (gerekçe yukarıda).
 app.get('/odeme', odemeShell);
@@ -357,7 +364,7 @@ app.get(['/tesekkur.html', '/odeme.html', '/app.html'], (_req, res) => res.statu
 /* `/cerez.js` BU LİSTEDE YOK: o dosya landing'in her sayfasında yükleniyor ve
    üretimde Next kendi kopyasını serviyor, yani buradaki başlık ona zaten
    ulaşmazdı. Gerekçenin tamamı `public/robots.txt` içinde. */
-app.get(['/app.js', '/odeme.js', '/tesekkur.js', '/theme-init.js', '/yazipaneli.js'], (_req, res, next) => {
+app.get(['/app.js', '/odeme.js', '/tesekkur.js', '/theme-init.js', '/yazipaneli.js', '/guncellemepaneli.js'], (_req, res, next) => {
   res.set('X-Robots-Tag', 'noindex, nofollow');
   next();
 });

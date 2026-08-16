@@ -9625,6 +9625,43 @@ function kurulumIzleyicisiniIsle(root, byId, secenekler){
    olduğunu ayırt etmek için (tenant değiştirme / "Tekrar dene" turları
    birbirinin üstüne biniyor). */
 let _wireNesil = 0;
+/* ——— VERİ YOKKEN KART GİZLENMİYOR, SEBEBİNİ SÖYLÜYOR (08-16) ———
+   ⚠️⚠️ ÖNCE ÜÇÜ DE `display:none` OLUYORDU (trend grafiği, Doğrulanmış Lift,
+      Pazar Payı) ve sol kolon komple boşalıyordu. Sağ kolon uzun olduğu için
+      ekranda kocaman bir delik kalıyordu; kullanıcı bunu "buranın altı neden
+      boş" diye bildirdi. Ölçüm (Lagant Yapı): 3 tarama vardı ama üçü de aynı
+      ISO haftasındaydı, `buildVisibilityTimeline` haftaya göre grupladığı için
+      tek nokta çıkıyordu ve grafik iki nokta istiyor.
+   ⚠️ SAHTE VERİ ÇÖZÜM DEĞİL (08-14 temizliğinin tamamı bunun içindi). Üçüncü
+      yol: kart duruyor, gövdesi yerine TEK CÜMLE neyin eksik olduğunu ve ne
+      zaman dolacağını yazıyor. Buraya tahmin ya da örnek rakam YAZMA.
+   ⚠️ Not öğesi kartın SONUNA ekleniyor ve `data-bos-durum` ile işaretli:
+      veri gelince silinmiyor, gizleniyor — tenant değiştirince tekrar
+      kullanılabilsin diye. */
+function kartBosDurum(govdeEl, metin){
+  const kart = govdeEl && govdeEl.closest ? govdeEl.closest('.card') : null;
+  if (!kart) return;
+  kart.style.display = '';
+  govdeEl.style.display = 'none';
+  let not = kart.querySelector('[data-bos-durum]');
+  if (!not){
+    not = document.createElement('div');
+    not.setAttribute('data-bos-durum','1');
+    not.className = 'note2';
+    kart.appendChild(not);
+  }
+  not.textContent = metin;
+  not.style.display = '';
+}
+function kartVeriDurumu(govdeEl){
+  const kart = govdeEl && govdeEl.closest ? govdeEl.closest('.card') : null;
+  if (!kart) return;
+  kart.style.display = '';
+  govdeEl.style.display = '';
+  const not = kart.querySelector('[data-bos-durum]');
+  if (not) not.style.display = 'none';
+}
+
 async function wireOverviewData(){
   const root = view();
   const byId = (id) => root.querySelector('#'+id);
@@ -9993,7 +10030,7 @@ async function wireOverviewData(){
     const weeks = ins.timeline && Array.isArray(ins.timeline.weeks) ? ins.timeline.weeks : [];
     const pts = weeks.map(function(w){ return typeof w.clientScore==='number'?w.clientScore:null; }).filter(function(v){ return v!=null; });
     if (pts.length>=2){
-      const awShow=root.querySelector('.areawrap'); if(awShow){ const c=awShow.closest('.card'); if(c) c.style.display=''; } // veri-fakiri tenant'tan geçişte kartı geri göster
+      kartVeriDurumu(root.querySelector('.areawrap')); // veri-fakiri tenant'tan geçişte gövdeyi geri getir
       const X0=40,X1=720,Y0=40,Y1=230;
       const xf=function(i){ return X0+(i/(pts.length-1))*(X1-X0); };
       const yf=function(v){ return Y1-(Math.max(0,Math.min(100,v))/100)*(Y1-Y0); };
@@ -10009,15 +10046,22 @@ async function wireOverviewData(){
       root.querySelectorAll('.areawrap svg line[stroke-dasharray]').forEach(function(l){ l.style.display='none'; });
       const tip=byId('chartTip'); if(tip) tip.style.display='none';
     } else {
-      const aw0=root.querySelector('.areawrap'); if(aw0){ const c=aw0.closest('.card'); if(c) c.style.display='none'; }
+      /* ⚠️ İki ayrı sebep, iki ayrı cümle: hiç tarama yok mu, yoksa taramalar
+         tek haftaya mı sıkışmış? İkincisi kafa karıştırıcı olan: kullanıcı üç
+         tarama yaptığı hâlde grafik gelmiyor ve sebebi görünmüyor. */
+      setTxt('actBig','—');
+      const adEl0=byId('actDelta'); if(adEl0) adEl0.hidden=true;
+      kartBosDurum(root.querySelector('.areawrap'), weeks.length
+        ? 'Trend çizgisi için en az iki FARKLI hafta gerekiyor; şu ana kadar tek hafta ölçüldü. Aynı hafta içinde tekrar taramak yeni nokta üretmiyor, ikinci nokta gelecek haftanın taramasıyla geliyor.'
+        : 'İlk tarama tamamlanınca görünürlük trendi burada çizilmeye başlıyor.');
     }
   }
-  if (!ins){ const aw1=root.querySelector('.areawrap'); if(aw1){ const c=aw1.closest('.card'); if(c) c.style.display='none'; } }
+  if (!ins){ kartBosDurum(root.querySelector('.areawrap'), 'Görünürlük verisi şu an alınamadı. Bağlantı düzelince trend burada çizilir.'); }
   const before = (pil && typeof pil.beforePct==='number') ? pil.beforePct : (primary.result && primary.result.beforePct);
   const after = (pil && typeof pil.afterPct==='number') ? pil.afterPct : (primary.result && primary.result.afterPct);
   const caseEl = root.querySelector('.case');
   if (typeof before==='number' && typeof after==='number'){
-    if (caseEl){ const card=caseEl.closest('.card'); if(card) card.style.display=''; } // geçişte geri göster
+    kartVeriDurumu(caseEl); // geçişte gövdeyi geri getir
     const cns = root.querySelectorAll('.case .cside .cn');
     if(cns[0]) cns[0].textContent='%'+Math.round(before);
     if(cns[1]) cns[1].textContent='%'+Math.round(after);
@@ -10028,7 +10072,9 @@ async function wireOverviewData(){
     // Rozet: statik "VERIFIED" yerine gerçek ölçüm yönü (pozitif=Doğrulandı, negatif=düşüş)
     const lb = byId('liftBadge');
     if (lb){ if(liftDelta>=0){ lb.className='badge ok'; lb.innerHTML='<span class="pt"></span>Doğrulandı'; } else { lb.className='badge warn'; lb.innerHTML='<span class="pt"></span>Ölçüldü · düşüş'; } }
-  } else if (caseEl){ const card=caseEl.closest('.card'); if(card) card.style.display='none'; }
+  } else if (caseEl){
+    kartBosDurum(caseEl, 'Doğrulanmış lift, bir boost yayına alındıktan 7 gün sonra önce/sonra ölçümü tamamlanınca burada çıkıyor.');
+  }
   /* ── chunk 2b: Öncelikli Aksiyonlar (coaching.actions)
      ⚠️ 08-14: HEDEF ARTIK #ovActList. Eskiden ilk `.act` öğesi bulunup
         ebeveyn kart doldruluyordu; prototipin sahte `.act` satırları
@@ -10048,9 +10094,11 @@ async function wireOverviewData(){
   // ── chunk 3: Pazar Payı (SoV, competitors'tan). Rakip verisi yoksa (ör. insights hatası → ins=null)
   // prototipin sahte satırlarını ("Northwind %44 ▲önde") GÖSTERME → kartı gizle (dürüst ölçüm).
   const sov = byId('sovBody');
-  const sovCard = sov ? sov.closest('.card') : null;
+  /* ⚠️ 08-16: burada bir `sovCard` değişkeni vardı ve kartı `display:none`
+     yapıyordu; artık kart duruyor, gövdesi `kartBosDurum` ile açıklamaya
+     dönüyor. Kartı komple gizleyen deseni geri getirme, ekranda delik açar. */
   if (ins && Array.isArray(ins.competitors) && ins.competitors.length){
-    if (sovCard) sovCard.style.display='';
+    kartVeriDurumu(sov);
     /* ⚠️⚠️ "SİZ %0" BURADA DA VARDI (08-14, üçüncü tur). `clientScore` null
        gelince `score`a düşülüyordu, o da `Number(primary.score)||0` ile zaten
        sıfıra çekilmişti; sonuç, hiç ölçülmemiş kullanıcının SoV kartında
@@ -10102,7 +10150,9 @@ async function wireOverviewData(){
     } else {
       rakipFarkRozetiniNotrle(gapEl, ins);
     }
-  } else if (sovCard){ sovCard.style.display='none'; }
+  } else if (sov){
+    kartBosDurum(sov, 'Pazar payı için rakip gerekiyor; bu siteye henüz rakip eklenmemiş. Rakip ekleyince aynı sorgularda sen ve rakiplerin yan yana ölçülür.');
+  }
   // 08-14: burada "Son Atıflar" kartını gizleyen satır vardı; kartın kendisi
   // markup'tan kaldırıldı (uydurma 5 satır + besleyen uç yok), gizlemeye de
   // gerek kalmadı.
@@ -12146,7 +12196,12 @@ function admWsHtml(workspaces){
   return '<div style="display:flex;flex-direction:column;gap:12px">'
     + workspaces.map(function(ws){
       const c = ws._count || {};
-      const opts = ['FREE','PRO','AGENCY'].map(function(p){ return '<option value="'+p+'"'+(ws.plan===p?' selected':'')+'>'+p+'</option>'; }).join('');
+      /* ⚠️ Etiket `planAdi()`den, DEĞER ham kademe kodundan. İkisi ayrı: uç
+         (`PATCH /api/admin/workspaces/:id/plan`) FREE/PRO/AGENCY bekliyor ama
+         ekrana iç kademe kodu basılmaz — kural `PLAN_ADI` tanımında yazılı ve
+         bu satır 08-16'ya kadar onu deliyordu (yanındaki `planAdi(ws.plan)`
+         "Profesyonel" derken açılır liste "PRO" diyordu). */
+      const opts = ['FREE','PRO','AGENCY'].map(function(p){ return '<option value="'+p+'"'+(ws.plan===p?' selected':'')+'>'+esc(planAdi(p))+'</option>'; }).join('');
       return '<div style="border:1px solid var(--hair);border-radius:12px;padding:14px">'
         + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div style="min-width:0"><div style="font-weight:600">'+esc(ws.name||'—')+'</div><div class="tiny" style="color:var(--sub);font-family:monospace;word-break:break-all">'+esc(ws.id)+'</div></div>'
         + '<div style="text-align:right;flex-shrink:0"><div style="font-size:17px;font-weight:700">'+esc(planAdi(ws.plan))+'</div><div class="tiny" style="color:var(--accent)">'+esc(c.usageEvents||0)+' kullanım</div></div></div>'

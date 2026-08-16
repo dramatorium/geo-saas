@@ -51,6 +51,7 @@ Disallow: /reset-password
 Disallow: /dashboard
 Disallow: /kurulum
 Disallow: /yazipaneli
+Disallow: /guncellemepaneli
 Disallow: /admin
 Disallow: /billing
 Disallow: /profil
@@ -126,6 +127,7 @@ Disallow: /reset-password
 Disallow: /dashboard
 Disallow: /kurulum
 Disallow: /yazipaneli
+Disallow: /guncellemepaneli
 Disallow: /admin
 Disallow: /billing
 Disallow: /profil
