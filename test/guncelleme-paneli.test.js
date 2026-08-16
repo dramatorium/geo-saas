@@ -69,25 +69,59 @@ test('changelog sayfası derleme anında API çağırmıyor', () => {
     'changelog tek sayfa, generateStaticParams gereksiz ve derleme riski.');
 });
 
-test('panel iki sekmeli ve uçları ayrı', () => {
-  const js = oku('public/yazipaneli.js');
-  assert.match(js, /const BLOG_TABANI = '\/api\/blog\/panel'/, 'blog taban yolu yok.');
-  assert.match(js, /const GUNCELLEME_TABANI = '\/api\/guncellemeler\/panel'/, 'güncelleme taban yolu yok.');
-  /* ⚠️ Sekmeler şablonla üretiliyor (`data-sekme="${ad}"`), düz metin arama
-     yanlış sebeple kırılıyordu. Üretim çağrısına ve bağlayıcıya bakılıyor. */
-  assert.match(js, /yap\('guncelleme', 'Güncellemeler'\)/, 'Güncellemeler sekmesi üretilmiyor.');
-  assert.match(js, /data-sekme="\$\{ad\}"/, 'sekme düğmeleri işaretlenmiyor.');
-  assert.match(js, /guncellemeListesiEkrani\(\)/, 'sekme tıklaması güncelleme listesine bağlanmamış.');
-  /* ⚠️ `api()` taban parametresi almazsa ikinci sekme sessizce blog uçlarına
-     gider ve kayıtlar yanlış tabloya yazılır. */
-  assert.match(js, /async function api\(yol, secenek = \{\}, taban = BLOG_TABANI\)/,
-    'api() taban yolu parametresi almıyor.');
+/* ——— İKİ PANEL AYRI ———
+   08-16 kullanıcı kararı: "güncellemeler paneli blog panelinden ayrı olmalı,
+   birbirleri ile karışmamalılar". Önce tek panelde iki sekmeydi ve `api()`
+   taban yolunu parametre alıyordu; taban yanlış geçilirse changelog kayıtları
+   sessizce blog ucuna gidiyordu. Aşağıdaki nöbetçiler o yüzeyin geri
+   gelmediğini kolluyor. */
+
+test('⚠️ changelog paneli KENDİ dosyasında, blog paneliyle karışmıyor', () => {
+  const gunc = oku('public/guncellemepaneli.js');
+  const blog = oku('public/yazipaneli.js');
+
+  assert.match(gunc, /const TABAN = '\/api\/guncellemeler\/panel'/, 'güncelleme taban yolu yok.');
+  assert.ok(!gunc.includes('/api/blog/panel'),
+    'güncelleme paneli blog ucunu tanıyor: kayıtlar yanlış tabloya gidebilir.');
+
+  assert.match(blog, /const BLOG_TABANI = '\/api\/blog\/panel'/, 'blog taban yolu yok.');
+  assert.ok(!blog.includes('/api/guncellemeler'),
+    'blog paneli changelog ucunu tanıyor: iki içerik türü yine karışır.');
+
+  /* ⚠️ `api()` artık taban parametresi ALMAMALI: parametre geri gelirse yanlış
+     uca istek atmanın yolu da geri gelir. */
+  assert.match(gunc, /async function api\(yol, secenek = \{\}\)/, 'güncelleme api() fazladan parametre alıyor.');
+  assert.match(blog, /async function api\(yol, secenek = \{\}\)/, 'blog api() fazladan parametre alıyor.');
+
+  /* Sekme yüzeyi tamamen gitmiş olmalı. */
+  assert.ok(!blog.includes('data-sekme') && !blog.includes('function sekmeler'),
+    'blog panelinde sekme yüzeyi duruyor.');
+  assert.ok(!gunc.includes('data-sekme'), 'güncelleme panelinde sekme yüzeyi var.');
+  assert.ok(!blog.includes('guncellemeListesiEkrani') && !blog.includes('guncellemeFormCiz'),
+    'changelog işlevi hâlâ blog panelinde.');
+});
+
+test('/guncellemepaneli üç yerde birden tanımlı', () => {
+  /* Aynı tuzak `/yazipaneli`, `/tesekkur` ve `/kurulum`da yaşandı: sayfa
+     Express'te açılır ama betik Next'in 404'ünü alır ve panel bomboş görünür. */
+  const sunucu = oku('server.js');
+  const nextConfig = oku('landing/next.config.ts');
+  const robots = oku('public/robots.txt');
+  assert.match(sunucu, /app\.get\('\/guncellemepaneli'/, "server.js '/guncellemepaneli' rotasını açmıyor.");
+  assert.ok(nextConfig.includes('"/guncellemepaneli"'), 'next.config EXPRESS_YOLLARI içinde /guncellemepaneli yok.');
+  assert.ok(nextConfig.includes('"/guncellemepaneli.js"'),
+    'next.config içinde /guncellemepaneli.js yok: sayfa açılır ama betik 404 alır.');
+  assert.ok(robots.includes('Disallow: /guncellemepaneli'), 'robots.txt paneli disallow etmiyor.');
+  const html = oku('public/guncellemepaneli.html');
+  assert.match(html, /name="robots" content="noindex, nofollow"/, 'panel sayfasında noindex yok.');
+  assert.match(html, /src="\/guncellemepaneli\.js"/, 'panel kendi betiğini yüklemiyor.');
+  assert.ok(!html.includes('/yazipaneli.js'), 'güncelleme paneli blog betiğini yüklüyor.');
 });
 
 test('changelog formu blogun bölüm yapısını taşımıyor', () => {
   /* Sayfanın kuralı: kısa girdi. Bölüm/paragraf yapısı eklenirse changelog
      ikinci bir bloga döner. */
-  const js = oku('public/yazipaneli.js');
+  const js = oku('public/guncellemepaneli.js');
   const form = js.slice(js.indexOf('function guncellemeFormCiz'), js.indexOf('function guncellemeFormuOku'));
   assert.ok(!form.includes('bolumEkleBtn') && !form.includes('data-ekle-paragraf'),
     'changelog formuna bölüm yapısı sızmış.');

@@ -78,6 +78,10 @@ const EXPRESS_YOLLARI = [
         panel bomboş görünür. Belirtisi sessiz. */
   "/yazipaneli",
   "/yazipaneli.js",
+  /* Güncellemeler paneli (08-16). Changelog yazma yüzeyi; kullanıcı isteğiyle
+     blog panelinden AYRI bir sayfa. Aynı ikili kural burada da geçerli. */
+  "/guncellemepaneli",
+  "/guncellemepaneli.js",
   // auth akışının Next'e HENÜZ taşınmamış adımları
   /* ⚠️ `/login` BU LİSTEDE KALMALI ta ki Next'te gerçek bir login sayfası
      olana kadar. Bir ara "nasıl olsa Next'e taşıyacağım" diye çıkarılmıştı ve

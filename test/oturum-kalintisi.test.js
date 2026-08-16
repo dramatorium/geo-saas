@@ -21,9 +21,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const appjs = readFileSync(path.join(root, 'public/app.js'), 'utf8');
+const appjs = panelKaynagi();
 const serverjs = readFileSync(path.join(root, 'server.js'), 'utf8');
 const robots = readFileSync(path.join(root, 'public/robots.txt'), 'utf8');
 

@@ -8,10 +8,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const worker = readFileSync(path.join(root, 'workers/geo-inject-worker.js'), 'utf8');
-const appjs = readFileSync(path.join(root, 'public/app.js'), 'utf8');
+const appjs = panelKaynagi();
 
 test('kanonik CF worker: crawl + visit beacon + ön-filtre + non-blocking', () => {
   // URL `${kind}` ile kurulur; kind argümanları 'crawl'/'visit' literal.

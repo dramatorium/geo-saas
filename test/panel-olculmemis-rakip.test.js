@@ -27,9 +27,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getPaketLimitleri } from '../config/plans.js';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
-const APP_JS = readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+const APP_JS = panelKaynagi();
 
 /** Yorumsuz kaynak: nöbetçi kendi açıklamasına takılmasın. */
 const KOD = APP_JS
@@ -78,7 +79,23 @@ function sahteOge(id) {
     setAttribute(ad, deger) { this.ozellikler[ad] = String(deger); },
     removeAttribute(ad) { delete this.ozellikler[ad]; },
     getAttribute(ad) { return Object.prototype.hasOwnProperty.call(this.ozellikler, ad) ? this.ozellikler[ad] : null; },
-    closest() { return { style: {} }; },
+    /* ⚠️ 08-16: `closest()` eskiden çıplak `{ style: {} }` döndürüyordu. Panel
+       artık veri yokken kartı gizlemek yerine içine açıklama basıyor
+       (`kartBosDurum`), yani karta `querySelector` + `appendChild` gerekiyor.
+       Sahteyi gerçeğe yaklaştırmak, yardımcıyı stub'lamaktan iyi: boş-durum
+       yolu da bu testlerde gerçekten koşuyor. */
+    closest() {
+      if (!this._kart) {
+        const cocuklar = [];
+        this._kart = {
+          style: {},
+          cocuklar,
+          querySelector: (sec) => cocuklar.find((c) => c.getAttribute && c.getAttribute(String(sec).replace(/[[\]]/g, ''))) || null,
+          appendChild: (c) => { cocuklar.push(c); return c; },
+        };
+      }
+      return this._kart;
+    },
     style: {},
   };
 }
@@ -86,6 +103,7 @@ function sahteOge(id) {
 /** Seçici/kimlik ne olursa olsun aynı öğeyi döndüren küçük bir belge. */
 function sahteBelge() {
   const ogeler = new Map();
+  let sayac = 0;
   const al = (anahtar) => {
     const k = String(anahtar).replace(/^#/, '');
     if (!ogeler.has(k)) ogeler.set(k, sahteOge(k));
@@ -94,6 +112,10 @@ function sahteBelge() {
   return {
     ogeler,
     al,
+    /* ⚠️ Kodun `document.createElement` ile ürettiği öğeler de haritaya
+       giriyor: yoksa boş-durum cümlesi `tumMetin()`e HİÇ girmez ve "hiçbir
+       yüzeyde %0 yok" iddiası o metni denetlemeden geçer. */
+    belge: { createElement: () => { const o = sahteOge('olusturulan-' + (++sayac)); ogeler.set(o.id, o); return o; } },
     kok: { querySelector: (sec) => al(sec), querySelectorAll: () => [] },
     /** Tüm öğelerin yazdığı metin: "hiçbir yüzeyde" iddiası bunun üstünde. */
     tumMetin() {
@@ -120,6 +142,9 @@ const ORTAK_KAPILAR = [
   fonksiyonKaynagi('function rakipFarki(ins)'),
   fonksiyonKaynagi('function rakipFarkRozetiniNotrle(el, ins)'),
   fonksiyonKaynagi('function rakipSovBosCumlesi(ins, olcum)'),
+  /* Veri yokken kartı gizlemek yerine sebebini yazan yardımcılar (08-16). */
+  fonksiyonKaynagi('function kartBosDurum(govdeEl, metin)'),
+  fonksiyonKaynagi('function kartVeriDurumu(govdeEl)'),
 ].join('\n');
 
 /* ═════════════ ÜÇ YÜZEYİ DE GERÇEK KODLA ÇİZ ═════════════ */
@@ -142,7 +167,7 @@ function genelBakisSov(ins, yetki) {
   const blok = parcaKaynagi("const sov = byId('sovBody');", "_bind('engineMotors'");
   // eslint-disable-next-line no-new-func
   const fn = new Function(
-    'ins', 'primary', 'byId', '_panelYetki', 'store', 'domainLabel',
+    'ins', 'primary', 'byId', '_panelYetki', 'store', 'domainLabel', 'document',
     `${ORTAK_KAPILAR}\n${blok}`,
   );
   fn(
@@ -152,6 +177,7 @@ function genelBakisSov(ins, yetki) {
     yetki || null,
     { role: 'CLIENT' },
     (u) => String(u || '').replace(/^https?:\/\//, ''),
+    belge.belge,
   );
   return belge;
 }

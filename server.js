@@ -136,7 +136,50 @@ app.use((err, req, _res, next) => {
 // ile hep revalidate olur ve yeni ?v='yi taşır. Hash + dönüştürülmüş HTML boot'ta bir
 // kez hesaplanır (deploy = container restart → taze hash). Dış (https://) src dokunulmaz.
 const PUBLIC_DIR = path.join(__dirname, 'public');
+
+/* ══════════ PANEL KAYNAĞI: DOKUZ PARÇA, TEK ADRES ══════════
+   Panel 13.719 satırlık tek bir `public/app.js`ti; okunması ve üzerinde
+   çalışılması zordu (kullanıcı isteği: "app.js dosyasını daha sağlıklı olması
+   için birkaç şeye bölelim"). Kaynak `panel/` altında dokuz parçaya bölündü,
+   SERVİS EDİLEN ADRES DEĞİŞMEDİ: burada sırayla birleştirilip `/app.js`
+   olarak veriliyor. Birleşim, bölmeden önceki dosyayla BAYT BAYT aynı.
+
+   ⚠️⚠️ NEDEN AYRI DOSYA OLARAK SERVİS EDİLMİYOR: `/app.js` beş ayrı listede
+      geçiyor (`public/robots.txt`, `landing/next.config.ts` EXPRESS_YOLLARI,
+      `Caddyfile` @express, `scripts/build-js.mjs`, aşağıdaki noindex listesi).
+      Dokuz dosyayı ayrı ayrı yayınlamak bu beş listeyi dokuza katlardı ve bu
+      depo tam olarak o tuzağa tekrar tekrar düştü (`/tesekkur`, `/kurulum`,
+      `/yazipaneli`). Tek adres = tek liste girdisi.
+   ⚠️⚠️ SIRA ANLAMLI. Parçalar tek küresel kapsamı paylaşıyor (import/export
+      yok) ve son parçadaki açılış bloğu her şeyin tanımlı olmasına güveniyor.
+      Liste alfabetik SIRALANMIYOR, elle yazılı; dosya adlarındaki numara da
+      aynı sırayı taşıyor. Nöbetçi test bu listeyle klasörün eşleştiğini
+      kolluyor — yeni parça ekleyip listeye yazmazsan panel sessizce eksik
+      çalışırdı.
+   ⚠️ Birleştirme AÇILIŞTA bir kez: deploy = konteyner yeniden başlatma, yani
+      taze içerik + taze hash. Dosya değişince sunucuyu yeniden başlat. */
+const PANEL_DIR = path.join(__dirname, 'panel');
+const PANEL_PARCALARI = [
+  '00-cekirdek.js',
+  '01-sihirbaz.js',
+  '02-hesap.js',
+  '03-tenant.js',
+  '04-injector.js',
+  '05-genel-bakis.js',
+  '06-veri.js',
+  '07-admin.js',
+  '08-yonlendirme.js',
+];
+const PANEL_KAYNAGI = PANEL_PARCALARI
+  .map((f) => fs.readFileSync(path.join(PANEL_DIR, f), 'utf8'))
+  .join('');
+
 const __assetVer = new Map();
+/* ⚠️ `app.js` artık diskte yok; damgası birleşimin hash'i. Bu satır
+   `serveVersionedHtml('app.html')` çağrısından ÖNCE çalışmak zorunda, çünkü o
+   damgayı boot'ta bir kez okuyup HTML'e gömüyor. */
+__assetVer.set('app.js', crypto.createHash('sha1').update(PANEL_KAYNAGI).digest('hex').slice(0, 8));
+
 function assetVer(file) {
   if (__assetVer.has(file)) return __assetVer.get(file);
   let v = '0';
@@ -251,6 +294,13 @@ app.get([
       VE `/yazipaneli.js`). Yalnız biri eklenirse sayfa açılır ama betik Next'in
       404'ünü alır ve panel bomboş görünür; aynı tuzak `/tesekkur`ta yaşandı. */
 app.get('/yazipaneli', serveVersionedHtml('yazipaneli.html', { cacheControl: 'no-store' }));
+/* Güncellemeler paneli: changelog yazma yüzeyi, blog panelinden AYRI belge.
+   ⚠️ 08-16 kullanıcı kararı: "güncellemeler paneli blog panelinden ayrı olmalı,
+      birbirleri ile karışmamalılar". Önce tek panelde iki sekmeydi. Buraya blog
+      işlevi taşıma, o `/yazipaneli`de.
+   ⚠️ Bunun da ikizleri var: `landing/next.config.ts` -> EXPRESS_YOLLARI
+      (`/guncellemepaneli` VE `/guncellemepaneli.js`) ve `public/robots.txt`. */
+app.get('/guncellemepaneli', serveVersionedHtml('guncellemepaneli.html', { cacheControl: 'no-store' }));
 
 // Ödeme: panel kabuğunun DIŞINDA, kendi çıplak belgesinde (gerekçe yukarıda).
 app.get('/odeme', odemeShell);
@@ -357,9 +407,19 @@ app.get(['/tesekkur.html', '/odeme.html', '/app.html'], (_req, res) => res.statu
 /* `/cerez.js` BU LİSTEDE YOK: o dosya landing'in her sayfasında yükleniyor ve
    üretimde Next kendi kopyasını serviyor, yani buradaki başlık ona zaten
    ulaşmazdı. Gerekçenin tamamı `public/robots.txt` içinde. */
-app.get(['/app.js', '/odeme.js', '/tesekkur.js', '/theme-init.js', '/yazipaneli.js'], (_req, res, next) => {
+app.get(['/app.js', '/odeme.js', '/tesekkur.js', '/theme-init.js', '/yazipaneli.js', '/guncellemepaneli.js'], (_req, res, next) => {
   res.set('X-Robots-Tag', 'noindex, nofollow');
   next();
+});
+
+/* Panel betiği: diskte tek dosya olarak YOK, `panel/` parçalarının açılışta
+   alınmış birleşimi (gerekçe `PANEL_PARCALARI` tanımında).
+   ⚠️ `express.static`ten ÖNCE olmak zorunda; sonra gelseydi statik katman
+      `public/app.js` bulamayıp 404 verirdi.
+   ⚠️ `no-cache`: HTML zaten içerik-hash'li `?v=` taşıyor, ama betiğin kendisi
+      de her istekte doğrulansın — ETag eşleşirse 304 döner, bayt inmez. */
+app.get('/app.js', (_req, res) => {
+  res.set('Cache-Control', 'no-cache').type('js').send(PANEL_KAYNAGI);
 });
 
 app.use(express.static(path.join(__dirname, 'public'), { redirect: false }));

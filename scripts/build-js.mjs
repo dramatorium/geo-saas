@@ -22,9 +22,16 @@
  *
  * ⚠️ DEPODAKİ DOSYAYA DOKUNULMUYOR. Bu betik yalnız Docker imajı derlenirken
  *    çalışıyor (`Dockerfile`), yani çalışma ağacındaki ve CI checkout'undaki
- *    kopyalar okunaklı kalıyor. Bu ŞART: depodaki `public/app.js`i düz metin
- *    olarak okuyan onlarca nöbetçi test var, ayrıca ajanlar da o dosyayı
- *    okuyor. Bunu bir `prebuild`e ya da CI'nın verify adımına bağlama.
+ *    kopyalar okunaklı kalıyor. Bu ŞART: panel kaynağını düz metin olarak
+ *    okuyan onlarca nöbetçi test var, ayrıca ajanlar da okuyor. Bunu bir
+ *    `prebuild`e ya da CI'nın verify adımına bağlama.
+ *
+ * ⚠️⚠️ PANEL ARTIK TEK DOSYA DEĞİL (08-16). `public/app.js` `panel/` altında
+ *    dokuz parçaya bölündü; burada parçalar TEK TEK temizleniyor ve sunucu
+ *    açılışta birleştirip `/app.js` olarak veriyor (`server.js` ->
+ *    `PANEL_PARCALARI`). Tarayıcıya giden metin yine tek ve yine yorumsuz.
+ *    Parça eklenirse aşağıdaki HEDEFLER listesine de eklenmeli; nöbetçi
+ *    `test/panel-parca-butunlugu.test.js` bunu kolluyor.
  *
  * ⚠️ `?v=` DAMGASINA DOKUNMAK GEREKMİYOR. `server.js` -> `assetVer()` dosyanın
  *    SHA1'ini SUNUCU AÇILIŞINDA hesaplıyor, yani sıkıştırılmış dosyayı görüyor
@@ -82,7 +89,21 @@ export function htmlYorumlariniAyikla(kod) {
    altını olduğu gibi kopyalıyor, yani o kopya da yorumlarıyla yayınlanıyor.
    İki kopya ayrışmamalı (gerekçe dosyanın kendi başında). */
 const HEDEFLER = [
-  'public/app.js',
+  /* ⚠️ Panel artık tek dosya değil: kaynak `panel/` altında dokuz parça,
+     sunucu açılışta birleştirip `/app.js` olarak veriyor (gerekçe
+     `server.js` -> `PANEL_PARCALARI`). Yorumları burada, parça parça
+     siliyoruz; birleşim de doğal olarak yorumsuz çıkıyor.
+     ⚠️ Parça eklenirse buraya da yazılacak, yoksa o parçanın yorumları
+        canlıda okunabilir kalır. Nöbetçi test listeyi kolluyor. */
+  'panel/00-cekirdek.js',
+  'panel/01-sihirbaz.js',
+  'panel/02-hesap.js',
+  'panel/03-tenant.js',
+  'panel/04-injector.js',
+  'panel/05-genel-bakis.js',
+  'panel/06-veri.js',
+  'panel/07-admin.js',
+  'panel/08-yonlendirme.js',
   'public/cerez.js',
   'public/odeme.js',
   'public/tesekkur.js',

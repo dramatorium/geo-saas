@@ -51,8 +51,10 @@ export default async function Degisiklikler() {
     <YaziSayfasi
       baslik="Güncellemeler"
       /* Panele giriş: blog sayfasındakinin aynısı, başlığın en sağında.
-         Navbarda YOK, bilerek (kullanıcı kararı). */
-      sagUst={<YaziPaneliGirisi />}
+         Navbarda YOK, bilerek (kullanıcı kararı).
+         ⚠️ Hedef GÜNCELLEMELER paneli, blog paneli DEĞİL (08-16 kullanıcı
+            kararı: ikisi ayrı olacak, birbirine karışmayacak). */
+      sagUst={<YaziPaneliGirisi hedef="/guncellemepaneli" etiket="Güncellemeler paneline giriş" />}
       bosluk="İlk kayıt henüz yazılmadı. Buraya yalnızca yayına alınmış, müşterinin gördüğü değişiklikler girilecek; iç düzenlemeler değil."
     >
       {GIRDILER.length > 0 ? (
