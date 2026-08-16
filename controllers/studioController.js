@@ -11,6 +11,7 @@
 
 import { AppError } from '../middleware/errorHandler.js';
 import prisma from '../services/db/prisma.js';
+import logger from '../services/logger.js';
 import { getBrandProfile, profileCompleteness, setLockedFields, upsertBrandProfile } from '../services/brand/brandProfile.js';
 import { LOCKABLE_FIELDS } from '../services/brand/placeholders.js';
 import {
@@ -192,6 +193,15 @@ export async function discoverStudioDocuments(req, res) {
     connectorMetadata: entry?.connectorMetadata ?? null,
   })));
 
+  /* ⚠️⚠️ HİÇBİR ŞEY OLUŞMADIYSA 201 DEĞİL (08-17 düzeltmesi). `discoverDocuments`
+     hataları satır bazında yutuyor; denetleyici sonucu okumadan 201 basınca panel
+     2xx"i başarı sayıp yeşil "Sayfa eklendi." bildirimi gösteriyordu. Adres elle
+     yazıldığı için yazım hatası kural, istisna değil: kullanıcı hiçbir şey
+     eklenmediği hâlde eklendiğini sanıyordu. */
+  const olusan = (result?.created || 0) + (result?.updated || 0);
+  if (olusan === 0 && (result?.errors || []).length) {
+    throw new AppError(result.errors[0]?.message || 'Hiçbir doküman eklenemedi.', 400, { result });
+  }
   return res.status(201).json({ error: false, result });
 }
 
@@ -273,6 +283,12 @@ export async function discoverViaSitemap(req, res) {
   } catch (err) {
     // ⚠️ Sitemap YOKLUĞU bir arıza değil: çoğu küçük sitede yok. 409 ile
     //    "bulunamadı" diyoruz, 500 ile "bizde hata var" demiyoruz.
+    /* ⚠️⚠️ İZ BIRAKIYORUZ (08-17). Bu dal HER istisnayı aynı 409'a çeviriyor:
+       zaman aşımı, DNS hatası ve BİZİM kodumuzdaki bir TypeError da dahil.
+       `errorHandler` operasyonel 4xx'i Sentry'ye göndermediği ve burada log
+       olmadığı için kendi arızamız "sizin sitenizde sitemap yok" diye görünüyor
+       ve hiçbir yerde iz bırakmıyordu. */
+    logger.warn('[studio] sitemap keşfi başarısız', { tenantId, message: err?.message });
     throw new AppError('Site haritası bulunamadı ya da okunamadı.', 409, { detail: err?.message ? 'fetch_failed' : null });
   }
 
@@ -324,7 +340,14 @@ export async function createStudioRevision(req, res) {
     bodyHtml: typeof body.bodyHtml === 'string' ? body.bodyHtml : null,
     origin: 'HUMAN',
     rationale: typeof body.rationale === 'string' ? body.rationale : null,
-    createdById: req.user?.id || null,
+    /* ⚠️⚠️ `sub`, `id` DEĞİL (08-17 düzeltmesi). JWT gövdesinde kullanıcı
+       kimliği `sub` alanında (`middleware/auth.js` `signToken`); `req.user` o
+       gövdeden kuruluyor ve `id` diye bir anahtar HİÇ oluşmuyor. `req.user?.id`
+       yazıldığı sürece her revision"ın "oluşturan" ve "onaylayan" alanı sessizce
+       null yazılıyordu: "bu içeriği canlıya çıkmaya kim onayladı" sorusu çok
+       kullanıcılı workspace"te sonsuza dek cevapsız kalıyor ve geriye dönük
+       üretilemiyor. Deponun geri kalanındaki 27 çağrının hepsi `sub` kullanıyor. */
+    createdById: req.user?.sub || null,
   });
 
   const { revision: validated, validation } = await validateRevision({ tenantId, revisionId: revision.id });
@@ -368,7 +391,7 @@ export async function generateStudioDraft(req, res) {
     // ⚠️ Workspace TENANT'tan okunuyor, istek gövdesinden DEĞİL: gövdeden almak
     //    başka bir hesabın kotasından harcama yapmanın yolu olurdu.
     workspaceId: tenant?.workspaceId || null,
-    createdById: req.user?.id || null,
+    createdById: req.user?.sub || null,
   });
 
   return res.status(202).json({
@@ -475,7 +498,7 @@ export async function approveStudioRevision(req, res) {
   const { revisionId } = req.params;
 
   await validateRevision({ tenantId, revisionId });
-  const revision = await approveRevision({ tenantId, revisionId, approvedById: req.user?.id || null });
+  const revision = await approveRevision({ tenantId, revisionId, approvedById: req.user?.sub || null });
   return res.status(200).json({ error: false, revision });
 }
 
@@ -522,7 +545,20 @@ export async function createStudioInstallation(req, res) {
 /** DELETE /api/v1/studio/:tenantId/installations/:installationId */
 export async function revokeStudioInstallation(req, res) {
   const tenantId = tenantIdOf(req);
-  const installation = await revokeInstallation(tenantId, req.params.installationId);
+  /* ⚠️ İKİNCİ İPTAL DE BAŞARILI SAYILIYOR (08-17). Eskiden ikinci çağrı 404
+     dönüyordu ve panel kırmızı "Iptal edilemedi." basıyordu: kullanıcı anahtarın
+     HÂLÂ GEÇERLİ olduğunu sanıyordu, oysa çoktan iptal edilmişti. İptal
+     idempotent bir fiil; "zaten iptal" ile "senin değil" aynı cevaba düşmemeli. */
+  let installation;
+  try {
+    installation = await revokeInstallation(tenantId, req.params.installationId);
+  } catch (err) {
+    const mevcut = await prisma.connectorInstallation.findFirst({
+      where: { id: req.params.installationId, tenantId },
+    });
+    if (!mevcut) throw err;
+    installation = mevcut;
+  }
   return res.status(200).json({ error: false, installation: publicInstallation(installation) });
 }
 
@@ -550,7 +586,16 @@ export async function updateStudioBrandProfile(req, res) {
 export async function updateStudioBrandLocks(req, res) {
   const tenantId = tenantIdOf(req);
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const profile = await setLockedFields(tenantId, Array.isArray(body.lockedFields) ? body.lockedFields : []);
+  /* ⚠️⚠️ YANLIŞ TİP "HEPSİNİ SİL"E ÇEVRİLMİYOR (08-17 düzeltmesi). Eskiden
+     `Array.isArray(...) ? ... : []` yazıyordu: `{"lockedFields":"phone"}` gibi
+     tek bir yazım hatası ya da alanı hiç göndermeyen bir istek, TÜM marka
+     kilitlerini sessizce kaldırıp 200 dönüyordu. Kilit kaldırmak sonuç doğuran
+     ayrı bir fiil: kilit kalkınca AI Writer o alanlara yer tutucu yerine gerçek
+     değer yazabiliyor. Yanlış tipli girdi artık reddediliyor. */
+  if (!Array.isArray(body.lockedFields)) {
+    throw new AppError('lockedFields bir dizi olmalı (kilitleri temizlemek için boş dizi gönderin).', 400);
+  }
+  const profile = await setLockedFields(tenantId, body.lockedFields);
   return res.status(200).json({ error: false, profile });
 }
 
@@ -615,7 +660,13 @@ export async function deliverStudioRevision(req, res) {
      canlıya çıktıktan sonra "önce ne kadardı" sorusunun cevabı geriye dönük
      üretilemez. Baseline yoksa (hiç tamamlanmış tarama yok) `null` kalıyor ve
      etki durumu dürüstçe UNMEASURED oluyor; sahte bir baseline uydurulmuyor. */
-  const impactBaseline = body.impactBaseline ?? (await captureBaseline(tenantId));
+  /* ⚠️⚠️ İSTEMCİDEN BASELINE KABUL EDİLMİYOR (08-17 düzeltmesi). Eskiden
+     `body.impactBaseline ?? captureBaseline(...)` yazıyordu, yani teslim isteğine
+     uydurma bir başlangıç noktası koyan biri 7 gün sonraki "etki ölçüldü: +N puan"
+     cümlesini istediği gibi belirleyebiliyordu. Ürünün sattığı şey dürüst ölçüm;
+     ölçümün sıfır noktası dışarıdan dikte edilebiliyorsa ölçüm diye bir şey yok.
+     Baseline HER ZAMAN sunucuda, teslim anında alınır. */
+  const impactBaseline = await captureBaseline(tenantId);
 
   const result = await deliverRevision({
     tenantId,

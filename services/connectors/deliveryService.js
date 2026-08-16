@@ -158,10 +158,22 @@ export async function deliverRevision({ tenantId, revisionId, targetId, secret =
   }
 
   if (!result?.ok) {
+    /* ⚠️⚠️ SAĞLAYICININ KENDİ MESAJI ARTIK KAYBOLMUYOR (08-17). Connector
+       `{ok:false, reason, detail}` döndürüyor ama `detail` hiçbir yere
+       yazılmıyordu ve bu dalda log da yoktu (log yalnız istisna dalındaydı).
+       Destek elinde sadece "auth_failed" kalıyor, sebebini göremiyordu: yanlış
+       uygulama parolası mı, eski eklenti mi, paylaşılan sır uyuşmazlığı mı?
+       Arıza yanlış katmanda aranıyordu. `detail` sır içermiyor. */
+    const ayrinti = String(result?.detail || '').slice(0, 300);
+    logger.warn('[connector] teslim reddedildi', {
+      connectorType: deployment.connectorType,
+      reason: result?.reason || 'bilinmeyen',
+      detail: ayrinti || null,
+    });
     await failDeployment({
       tenantId,
       deploymentId: deployment.id,
-      reason: `Teslim reddedildi (${result?.reason || 'bilinmeyen'}).`,
+      reason: `Teslim reddedildi (${result?.reason || 'bilinmeyen'}).${ayrinti ? ` Hedefin yanıtı: ${ayrinti}` : ''}`,
     });
     return { deployment: await getDeployment(tenantId, deployment.id), skipped: false, failure: result?.reason || null };
   }

@@ -149,7 +149,12 @@ export function observedHash(liveSeo) {
  * @param {Function} [fetchFn] Test seam"i.
  */
 export async function verifyLiveOutput({ document, revision, fetchFn = null, renderFn = null }) {
-  const getter = fetchFn || ((url) => safeGet(url, { maxContentLength: FETCH_LIMITS.maxContentLength }));
+  /* ⚠️ `FETCH_LIMITS.maxContentLength` diye bir alan YOK (08-17 düzeltmesi).
+     Anahtarlar: ROBOTS_TXT, LLMS_TXT, JSON_API, PAGE_HTML. Var olmayan alan
+     `undefined` dönüyor, `safeGet` de 8 MB"lık emniyet supabına düşüyordu; yani
+     kod "en-az-yetki limiti veriyorum" derken aslında TAVANI veriyordu, üstelik
+     sessizce. Alan adı sözleşmeden doğrulanmadan tahmin edilmişti. */
+  const getter = fetchFn || ((url) => safeGet(url, { maxContentLength: FETCH_LIMITS.PAGE_HTML }));
 
   let html;
   try {

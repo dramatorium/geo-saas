@@ -421,3 +421,176 @@ test("api() govdesi CIFT stringlenmemeli (panelin tamami)", () => {
     "api() govdeyi kendisi stringliyor; nesne verilmeli. Ihlaller:\n" + ihlaller.join("\n"),
   );
 });
+
+test("OKUNAN her eklenti secenegi YAZILABILIR de olmali", () => {
+  /* CANLIDA OLCULDU (08-17). `includes/okami-studio.php` paylasilan sirri
+     `okami_connector_secret` secenegindEN OKUYORDU ama o secenegi YAZAN hicbir
+     yer, ayar ekraninda da karsiligi yoktu. `okami_shared_secret()` her zaman
+     bos donuyor, `okami_verify_signature` 403 `okami_not_configured` veriyordu:
+     Studio'nun WordPress'e icerik basma yolu HIC yapilandirilamiyordu.
+     Kod kendi aciklamasinda "panelden kopyalanip ayarlara yapistiriliyor"
+     diyordu; yapistirilacak alan yoktu.
+     Bu nobetci sinifi kapatiyor: eklentinin OKUDUGU her kendi secenegi, bir
+     yerde YAZILABILIR olmali. Yazilamayan secenek = hic calismayan ozellik. */
+  const dosyalar = [
+    "wp-plugin/geo-saas-injector/geo-saas-injector.php",
+    "wp-plugin/geo-saas-injector/includes/okami-studio.php",
+    "wp-plugin/geo-saas-injector/includes/connector-v2/functions.php",
+    "wp-plugin/geo-saas-injector/includes/connector-v2/class-okami-connector-client.php",
+    "wp-plugin/geo-saas-injector/includes/connector-v2/class-okami-connector-manifest.php",
+  ].filter((f) => existsSync(path.join(ROOT, f)));
+  const tumu = dosyalar.map(oku).join("\n");
+
+  // Sabit adlarin degerlerini coz: const AD = 'deger';  /  const AD = 'deger';
+  const sabit = new Map();
+  for (const m of tumu.matchAll(/(?:^|\s)const\s+([A-Z_][A-Z0-9_]*)\s*=\s*'([a-z0-9_]+)'\s*;/gm)) {
+    sabit.set(m[1], m[2]);
+  }
+  for (const m of tumu.matchAll(/const\s+([A-Z_][A-Z0-9_]*)\s*=\s*'([a-z0-9_]+)'\s*;/g)) {
+    sabit.set(m[1], m[2]);
+  }
+
+  const cozumle = (ham) => {
+    const t = ham.trim();
+    const duz = t.match(/^'([^']+)'$/);
+    if (duz) return duz[1];
+    const nitelikli = t.match(/^(?:self::|static::)?([A-Z_][A-Z0-9_]*)$/);
+    if (nitelikli) return sabit.get(nitelikli[1]) || null;
+    return null;
+  };
+
+  const topla = (re) => {
+    const kume = new Set();
+    for (const m of tumu.matchAll(re)) {
+      const ad = cozumle(m[1]);
+      if (ad) kume.add(ad);
+    }
+    return kume;
+  };
+
+  const okunan = topla(/get_option\(\s*([^,)]+)/g);
+  const yazilan = new Set([
+    ...topla(/update_option\(\s*([^,)]+)/g),
+    ...topla(/add_option\(\s*([^,)]+)/g),
+    ...topla(/delete_option\(\s*([^,)]+)/g),
+  ]);
+
+  // WordPress cekirdek secenekleri eklenti tarafindan yazilmaz, dogal olarak muaf.
+  const CEKIRDEK = new Set([
+    "blogname", "blogdescription", "siteurl", "home", "admin_email", "timezone_string",
+    "date_format", "time_format", "start_of_week", "permalink_structure", "template",
+    "stylesheet", "gmt_offset", "page_on_front", "show_on_front", "posts_per_page",
+    "users_can_register", "default_role", "active_plugins",
+  ]);
+
+  const yazilamayan = [...okunan].filter((ad) => !CEKIRDEK.has(ad) && !yazilan.has(ad)).sort();
+
+  assert.deepEqual(
+    yazilamayan,
+    [],
+    "Eklenti bu secenekleri OKUYOR ama hicbir yerde YAZMIYOR; yapilandirilamayan ozellik demek:\n  " +
+      yazilamayan.join("\n  "),
+  );
+});
+
+test("Studio baglanti anahtari ayar ekranindan girilebiliyor", () => {
+  /* Yukaridaki yapisal nobetcinin somut karsiligi: alan gercekten formda mi,
+     sir ekrana BASILMIYOR mu, bos gonderim yanlislikla SILMIYOR mu. */
+  const ana = oku("wp-plugin/geo-saas-injector/geo-saas-injector.php");
+
+  assert.match(ana, /name="okami_studio_secret"/, "ayar alani formda yok");
+  assert.match(ana, /update_option\(OKAMI_SECRET_OPTION/, "girilen anahtar kaydedilmiyor");
+
+  // Sir ekrana basilmamali: alanin value"su SABIT bos olmali.
+  const alan = ana.slice(ana.indexOf('name="okami_studio_secret"'));
+  const ilkSatirlar = alan.slice(0, 400);
+  assert.ok(
+    !/value="<\?php[^>]*okami_shared_secret/.test(ilkSatirlar),
+    "HMAC sirri sayfa kaynagina basiliyor; yalniz kayitli mi bilgisi gosterilmeli",
+  );
+
+  // Bos gonderim silmemeli: silme AYRI onay kutusuna bagli olmali.
+  assert.match(ana, /okami_studio_secret_clear/, "silme icin ayri onay kutusu yok");
+  const kayit = ana.slice(ana.indexOf("okami_studio_secret_clear"));
+  assert.match(
+    kayit.slice(0, 2000),
+    /\$okami_secret_in !== ''/,
+    "bos gonderim anahtari siliyor olabilir; yalniz dolu deger yazmali",
+  );
+
+  // Bicim denetimi olmali, yoksa sessizce budanmis sir imzayi hic tutturmaz.
+  assert.match(kayit.slice(0, 2000), /preg_match\(/, "anahtar bicimi denetlenmiyor");
+});
+
+/* ═══════════ IMZA SOZLESMESI: NODE <-> PHP ═══════════
+   Ayni sozlesme IKI DILDE iki kez yazilmis. Metin olarak esleyen bir test
+   olmadan ayrisma sessizdir: her teslim 401 alir, belirti yalniz "auth_failed"
+   olur ve arizanin imza dizisinde oldugu hicbir yerden anlasilmaz.
+   08-17'de tam bu oldu: teslim govdesi tenantId/documentId/revisionId'yi
+   MANIFEST ICINDE gonderiyordu, PHP ise UST DUZEY parametre okuyordu
+   (`WP_REST_Request::get_param` ic ice bakmaz), ucu de bos dize sanildi ve
+   WordPress teslim yolunun tamami olu kaldi. */
+
+test("IMZA SOZLESMESI iki dilde ayni alan sirasini kullaniyor", () => {
+  const js = oku("services/connectors/manifest.js");
+  const php = oku(WP_STUDIO);
+
+  // Node tarafi: canonicalString'in dondurdugu dizi.
+  const jsBlok = js.slice(js.indexOf("export function canonicalString"));
+  const jsDizi = jsBlok.slice(jsBlok.indexOf("return ["), jsBlok.indexOf("].join("));
+  const jsAlanlar = [...jsDizi.matchAll(/String\((\w+)\s*\|\||`v\$\{(\w+)\}`/g)]
+    .map((m) => m[1] || m[2])
+    .filter(Boolean);
+
+  // PHP tarafi: okami_verify_signature icindeki implode("\n", array(...)).
+  const phpBlok = php.slice(php.indexOf("function okami_verify_signature"));
+  // ⚠️ Kapanisi implode KONUMUNDAN SONRA ara: `));` bu bloktan ONCE de geciyor
+  //    ve bastan aranirsa dilim bos kaliyor (once bu hataya dustum).
+  const phpBas = phpBlok.indexOf('implode("\\n", array(');
+  assert.notEqual(phpBas, -1, "php kanonik blogu bulunamadi (implode deseni degismis olabilir)");
+  const phpDizi = phpBlok.slice(phpBas, phpBlok.indexOf("));", phpBas));
+  const phpAlanlar = [...phpDizi.matchAll(/get_param\('(\w+)'\)|\$(\w+)|'(WORDPRESS)'|'(v1)'/g)]
+    .map((m) => m[1] || m[2] || m[3] || m[4])
+    .filter((a) => a !== "request");
+
+  assert.equal(
+    jsAlanlar.length,
+    phpAlanlar.length,
+    `kanonik dize alan SAYISI ayrismis: node=${jsAlanlar.length} php=${phpAlanlar.length}\n` +
+      `  node: ${jsAlanlar.join(", ")}\n  php : ${phpAlanlar.join(", ")}`,
+  );
+
+  // Adlar birebir ayni yazilmiyor (MANIFEST_VERSION <-> 'v1', connectorType <-> 'WORDPRESS'),
+  // ama SIRA ve KONUM ayni olmali. Ortak adlari konumlariyla kilitliyoruz.
+  const ORTAK = ["tenantId", "documentId", "revisionId", "manifestHash", "timestamp", "nonce"];
+  for (const ad of ORTAK) {
+    const i = jsAlanlar.indexOf(ad);
+    const j = phpAlanlar.findIndex((a) => a === ad || a === ad.replace(/([A-Z])/g, "_$1").toLowerCase());
+    assert.notEqual(i, -1, `node kanonik dizesinde ${ad} yok`);
+    assert.notEqual(j, -1, `php kanonik dizesinde ${ad} yok`);
+    assert.equal(i, j, `${ad} iki dilde FARKLI konumda (node=${i}, php=${j}); imza asla tutmaz`);
+  }
+});
+
+test("WP teslim ve geri alma govdeleri PHP'nin OKUDUGU alanlari UST DUZEYDE tasiyor", () => {
+  /* `WP_REST_Request::get_param` IC ICE BAKMAZ. Bu alanlar yalniz `manifest`
+     nesnesinin icinde giderse PHP bos dize imzalar ve her istek 401 alir. */
+  const php = oku(WP_STUDIO);
+  const conn = oku("services/connectors/wordpressConnector.js");
+
+  const phpBlok = php.slice(php.indexOf("function okami_verify_signature"));
+  const okunanlar = [...phpBlok.slice(0, 1600).matchAll(/\$request->get_param\('(\w+)'\)/g)].map((m) => m[1]);
+  assert.ok(okunanlar.length >= 3, "php imza dogrulamasi parametre okumuyor gorunuyor");
+
+  for (const uc of ["deliver", "rollback"]) {
+    const bas = conn.indexOf(`async ${uc}(`);
+    assert.ok(bas > -1, `${uc} bulunamadi`);
+    const govde = conn.slice(bas, bas + 2200);
+    const eksik = okunanlar.filter((ad) => !new RegExp(`\\b${ad}[,:]`).test(govde));
+    assert.deepEqual(
+      eksik,
+      [],
+      `${uc} govdesi PHP'nin imza icin okudugu su alanlari UST DUZEYDE gondermiyor: ${eksik.join(", ")}`,
+    );
+  }
+});

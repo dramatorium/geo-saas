@@ -7,6 +7,9 @@
 // burada efemeral portta dinletiriz. server.js'in eager Redis bağlantıları (queue/connection)
 // test ortamında Redis'siz → after()'da disconnect ile event-loop serbest bırakılır (CI-hang yok).
 import { before, after, test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import app from '../server.js';
 import prisma from '../services/db/prisma.js';
@@ -69,4 +72,69 @@ test('kimlikli kullanıcı + var olmayan tenant 404 (guard zinciri authed koşuy
     headers: { authorization: `Bearer ${tokenA}` },
   });
   assert.equal(res.status, 404);
+});
+
+/* ═══════════ STUDIO ROTALARININ TAMAMI (08-17'de eklendi) ═══════════
+   Bu smoke dosyasi tam da "bir rota koruma zinciri olmadan monte edilirse hicbir
+   test kirilmaz" bosluguna karsi var. Studio ile birlikte 32 yeni rota geldi ve
+   HICBIRI buraya girmemisti: hepsi yalnizca SERVIS seviyesinde test ediliyordu,
+   yani `authenticate` + `requireTenantAccess` zinciri hic yuklenmiyordu.
+
+   Rotalar KAYNAKTAN okunuyor, elle listelenmiyor: yarin eklenen bir rota da
+   otomatik kapsansin. Elle liste, tam korumak istedigi seyi (yeni rotanin
+   unutulmasi) kacirirdi.
+
+   Iki yol da hiz sinirlayiciya ULASMIYOR, cunku sira: authenticate -> tenantAccess
+   -> limiter. Kimliksiz istek 401'de, capraz-workspace istegi 403'te kesiliyor. */
+
+const STUDIO_ROTA_KAYNAGI = path.join(
+  path.dirname(fileURLToPath(import.meta.url)), '..', 'routes', 'studio.js',
+);
+
+function studioRotalari() {
+  const src = readFileSync(STUDIO_ROTA_KAYNAGI, 'utf8');
+  const liste = [];
+  for (const m of src.matchAll(/router\.(get|post|put|patch|delete)\(\s*'([^']+)'/g)) {
+    liste.push({ metod: m[1].toUpperCase(), desen: m[2] });
+  }
+  return liste;
+}
+
+/** `:tenantId` hedef tenant"a, diger parametreler zararsiz sahte kimlige baglanir. */
+function yolYap(desen, tenantId) {
+  return '/api/v1/studio' + desen
+    .replace(':tenantId', tenantId)
+    .replace(/:[A-Za-z]+/g, 'yok-boyle-bir-kayit');
+}
+
+test('STUDIO ROTALARININ TAMAMI token olmadan 401 döner', async () => {
+  const rotalar = studioRotalari();
+  assert.ok(rotalar.length >= 25, `Studio rotaları okunamadı (${rotalar.length} bulundu); desen değişmiş olabilir`);
+
+  const kacaklar = [];
+  for (const { metod, desen } of rotalar) {
+    const res = await fetch(`http://127.0.0.1:${port}${yolYap(desen, 'tenant-B')}`, {
+      method: metod,
+      headers: { 'content-type': 'application/json' },
+      body: metod === 'GET' || metod === 'DELETE' ? undefined : '{}',
+    });
+    if (res.status !== 401) kacaklar.push(`${metod} ${desen} -> ${res.status}`);
+  }
+  assert.deepEqual(kacaklar, [], 'kimlik kapısı olmayan Studio rotası:\n  ' + kacaklar.join('\n  '));
+});
+
+test('STUDIO ROTALARININ TAMAMI çapraz-workspace erişimde 403 döner (IDOR)', async () => {
+  /* A workspace"indeki kullanıcı, B workspace"ine ait tenant"ın Studio uçlarına
+     GEÇERLİ token"la giriyor. Sahiplik kapısı yoksa 200/404/500 döner ve bir
+     müşteri diğerinin içeriğini okur ya da yazar. */
+  const kacaklar = [];
+  for (const { metod, desen } of studioRotalari()) {
+    const res = await fetch(`http://127.0.0.1:${port}${yolYap(desen, 'tenant-B')}`, {
+      method: metod,
+      headers: { authorization: `Bearer ${tokenA}`, 'content-type': 'application/json' },
+      body: metod === 'GET' || metod === 'DELETE' ? undefined : '{}',
+    });
+    if (res.status !== 403) kacaklar.push(`${metod} ${desen} -> ${res.status}`);
+  }
+  assert.deepEqual(kacaklar, [], 'sahiplik kapısı olmayan Studio rotası (IDOR):\n  ' + kacaklar.join('\n  '));
 });

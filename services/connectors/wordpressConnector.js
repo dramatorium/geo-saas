@@ -204,6 +204,20 @@ export const wordpressConnector = {
       {
         body: {
           postId: Number(document.externalDocumentId),
+          /* ⚠️⚠️ BU ÜÇÜ ÜST DÜZEYDE OLMAK ZORUNDA (08-17 hata düzeltmesi).
+             İmzanın kanonik dizesi (`manifest.js` `canonicalString`) tenantId +
+             documentId + revisionId içeriyor. PHP tarafı bunları
+             `$request->get_param(...)` ile okuyor ve o fonksiyon İÇ İÇE BAKMAZ:
+             değerler yalnız `manifest` nesnesinin içindeyken PHP üçünü de boş
+             dize sanıyordu. Sonuç: Node gerçek değerlerle, PHP boş dizelerle
+             imzalıyor, imza HİÇBİR ZAMAN tutmuyor ve her teslim 401
+             `okami_bad_signature` alıyordu. WordPress teslim yolunun TAMAMI bu
+             yüzden ölüydü ve belirti yalnızca "auth_failed" idi.
+             ⚠️ Tekrar maliyetsiz: aynı değerler manifest'in içinde de duruyor,
+                buradaki kopya yalnız imza sözleşmesini karşılıyor. */
+          tenantId,
+          documentId: document.id,
+          revisionId: revision?.id || null,
           manifest: envelope?.manifest || null,
           manifestHash,
           seo: buildOkamiMeta(revision),
@@ -242,7 +256,17 @@ export const wordpressConnector = {
       'POST',
       restUrl(connection.siteUrl, 'okami/v1/rollback'),
       {
-        body: { postId: Number(document.externalDocumentId), manifestHash },
+        /* ⚠️ Teslimle AYNI imza sözleşmesi: PHP `okami_rest_rollback` da
+           `okami_verify_signature`i çağırıyor, o da üst düzey tenantId /
+           documentId / revisionId okuyor. Bunlar eksikken geri alma da 401
+           alıyordu; yani emniyet kolunun kendisi çalışmıyordu. */
+        body: {
+          postId: Number(document.externalDocumentId),
+          tenantId,
+          documentId: document.id,
+          revisionId: envelope?.manifest?.revisionId || null,
+          manifestHash,
+        },
         headers: {
           Authorization: authHeader(connection.username, password),
           ...(envelope?.headers || {}),

@@ -2,7 +2,7 @@
  /**
   * Plugin Name: Okami Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. Okami hesabınıza bağlanır.
- * Version:     1.14.0
+ * Version:     1.14.1
  * Author:      Okami
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -1248,6 +1248,34 @@ function geo_saas_settings_page() {
             'apply_meta'           => isset($_POST['apply_meta']) ? '1' : '0',
         );
         update_option(GEO_SAAS_OPTION, $new_settings);
+
+        /* STUDIO BAĞLANTI ANAHTARI AYRI SEÇENEKTE TUTULUYOR.
+           Ana ayar dizisine (`geo_saas_settings`) DEĞİL: o dizi destek ve hata
+           ayıklama çıktılarında bütün olarak dökülüyor, bir HMAC sırrının orada
+           dolaşması istenmez. `autoload=false` çünkü her istekte gerekmiyor,
+           yalnız REST teslim ucunda okunuyor.
+           BOŞ GÖNDERİM SİLMEZ: alan maskeli olduğundan kullanıcı başka bir ayarı
+           değiştirip kaydettiğinde bu alan boş gider. Boşu "sil" saymak, ilgisiz
+           bir kaydın Studio bağlantısını sessizce koparması demekti. Silme ayrı
+           ve açık bir onay kutusuyla yapılıyor.
+           BİÇİM AÇIKÇA DENETLENİYOR: `sanitize_text_field` bir sırrı sessizce
+           budayabilir, sonuçta imza hiç tutmaz ve kullanıcı nedenini anlayamaz.
+           Panel `base64url` üretiyor (43 karakter, [A-Za-z0-9_-]); uymayan değer
+           sessizce kaydedilmek yerine REDDEDİLİYOR. */
+        if (!empty($_POST['okami_studio_secret_clear'])) {
+            delete_option(OKAMI_SECRET_OPTION);
+            echo '<div class="notice notice-warning"><p><b>Studio bağlantı anahtarı silindi.</b> Studio teslimleri artık 403 ile reddedilecek.</p></div>';
+        } else {
+            $okami_secret_in = trim((string) wp_unslash($_POST['okami_studio_secret'] ?? ''));
+            if ($okami_secret_in !== '') {
+                if (!preg_match('/^[A-Za-z0-9+\/_=-]{32,128}$/', $okami_secret_in)) {
+                    echo '<div class="notice notice-error"><p><b>Studio bağlantı anahtarı KAYDEDİLMEDİ.</b> Biçim tanınmadı: en az 32 karakter olmalı ve yalnız harf, rakam, <code>-</code>, <code>_</code> içermeli. Panelden kopyalarken başta veya sonda boşluk kalmadığından emin olun.</p></div>';
+                } else {
+                    update_option(OKAMI_SECRET_OPTION, $okami_secret_in, false);
+                    echo '<div class="notice notice-success"><p><b>Studio bağlantı anahtarı kaydedildi.</b> Panelden <i>Bağlantıyı doğrula</i> ile sınayabilirsiniz.</p></div>';
+                }
+            }
+        }
         if (geo_saas_connector_credentials_changed($old_settings, $new_settings)) {
             // A manifest/receipt is bound to one tenant + key + API origin. Never
             // carry credential-bound LKG data or queued receipts across rotation.
@@ -1315,6 +1343,40 @@ function geo_saas_settings_page() {
                     <td>
                         <input type="password" name="api_key" id="api_key" class="regular-text" value="<?php echo esc_attr($s['api_key']); ?>">
                         <p class="description">Okami panelinden bu tenant için oluşturduğunuz <code>edge</code> anahtarı (<code>x-edge-key</code> olarak gönderilir).</p>
+                    </td>
+                </tr>
+                <tr>
+                    <?php
+                    /* STUDIO BAĞLANTI ANAHTARI (08-17'de eklendi).
+                       `includes/okami-studio.php` paylaşılan sırrı `okami_connector_secret`
+                       seçeneğinden OKUYORDU ama o seçeneği YAZAN hiçbir yer, ayar
+                       ekranında da karşılığı yoktu. Sonuç: `okami_shared_secret()` her
+                       zaman boş dönüyor, `okami_verify_signature` 403
+                       `okami_not_configured` veriyordu; Studio'nun bu siteye içerik
+                       basma yolu HİÇ yapılandırılamıyordu. Kod kendi açıklamasında
+                       "panelden kopyalanıp ayarlara yapıştırılıyor" diyordu, oysa
+                       yapıştırılacak alan yoktu.
+                       Değer EKRANA BASILMIYOR: bu bir HMAC sırrı, sayfa kaynağına
+                       (ekran paylaşımı, tarayıcı uzantısı, kaynağı görüntüle) düşmemeli.
+                       Edge anahtarının aksine yalnız "kayıtlı mı" bilgisi gösterilir. */
+                    $okami_secret_var = strlen(okami_shared_secret()) >= 32;
+                    ?>
+                    <th scope="row"><label for="okami_studio_secret">Studio Bağlantı Anahtarı</label></th>
+                    <td>
+                        <input type="password" name="okami_studio_secret" id="okami_studio_secret" class="regular-text" value="" autocomplete="new-password"
+                               placeholder="<?php echo $okami_secret_var ? esc_attr('Kayıtlı - değiştirmek için yeni anahtarı yapıştırın') : esc_attr('Okami panelinden kopyalayın'); ?>">
+                        <?php if ($okami_secret_var) : ?>
+                            <p><label><input type="checkbox" name="okami_studio_secret_clear" value="1"> Kayıtlı anahtarı sil (Studio teslimlerini kapat)</label></p>
+                        <?php endif; ?>
+                        <p class="description">
+                            Okami panelinde <b>Studio &rarr; Bağlantılar</b> altında bu site için oluşturulan anahtar.
+                            Studio'nun bu siteye içerik basabilmesi <b>yalnız buna</b> bağlı.
+                            <?php if ($okami_secret_var) : ?>
+                                <br><b style="color:#1a7f37;">Şu an kayıtlı.</b> Güvenlik gereği değeri burada gösterilmiyor; boş bırakıp kaydetmek anahtarı SİLMEZ.
+                            <?php else : ?>
+                                <br><b style="color:#b32d2e;">Şu an boş - Studio teslimleri <code>403</code> ile reddedilir.</b>
+                            <?php endif; ?>
+                        </p>
                     </td>
                 </tr>
                 <tr>
