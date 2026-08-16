@@ -336,3 +336,88 @@ test('LAST-KNOWN-GOOD saklanıyor ve rollback onu kullanıyor', () => {
   assert.match(rollback, /last_known_good/);
   assert.match(rollback, /okami_no_lkg/, 'geri dönüş noktası yokken sessizce boş içerik basılabilir');
 });
+
+/* ═══════════ 08-17 CANLI HATA DUZELTMELERI ═══════════
+   Uc hata da "hic calismadigi icin gorunmeyen" siniftandi: birim testleri
+   geciyordu, lint temizdi, kod okununca dogru duruyordu. Kullanici panelde
+   acinca ciktilar. Asagidakiler ucunu de kilitliyor. */
+
+test("selectedTenantId ilk yuklemede atanmali (yan etkiye birakilmamali)", () => {
+  /* ⚠️ CANLIDA OLCULDU: `primary` yalniz `wireOverviewData` icinde hesaplanip
+     ekrana basiliyordu; `selectedTenantId` ise kullanici site secicisini ELLE
+     degistirene kadar null kaliyordu. Ust cubukta site gorunurken Studio
+     "Once bir site secin" basiyordu. */
+  const veri = oku("panel/06-veri.js");
+  assert.match(
+    veri,
+    /selectedTenantId = primary\.id/,
+    "primary cozuldukten sonra selectedTenantId yazilmiyor; baska ekranlar site secilmedi sanir",
+  );
+});
+
+test("wireStudio tenant kimligini kendisi cozebilmeli (sira bagimliligi yok)", () => {
+  /* ⚠️ `selectedTenantId` baska bir ekranin ASENKRON yan etkisiyle doluyor.
+     Derin baglantiyla /studio acilirsa ya da portfolyo henuz yuklenmemisse
+     null gelir. Studio, baska ekranin ne zaman bittigine bagimli olmamali. */
+  const app = panelKaynagi();
+  assert.match(app, /async function wireStudio\(/, "wireStudio async olmali (portfolyo cekiyor)");
+  const govde = app.slice(app.indexOf("async function wireStudio("), app.indexOf("async function wireStudio(") + 1500);
+  assert.match(
+    govde,
+    /api\('\/api\/dashboard\/portfolio'\)/,
+    "wireStudio, tid null geldiginde tenant kimligini kendisi cozmuyor",
+  );
+});
+
+test("fark kutusu AI yolunda da acilmali ve blok ust uste binmemeli", () => {
+  /* ⚠️ `#st-diff` varsayilan olarak `hidden`; onu kaldiran tek yer
+     `studioDogrulamaGoster`di. AI Writer yolunda dogrulama GECTIGINDE o
+     cagrilmiyordu; fark ve "Onayla" dugmesi DOM'a giriyor ama gorunmuyordu.
+     ⚠️ Ayrica `insertAdjacentHTML` ust uste ekledigi icin ikinci calistirmada
+        iki "Onayla" dugmesi olusuyordu. */
+  const app = panelKaynagi();
+  const bas = app.indexOf("async function studioIncelemeAkisi(");
+  assert.ok(bas > -1, "studioIncelemeAkisi bulunamadi");
+  const govde = app.slice(bas, bas + 1600);
+  assert.match(
+    govde,
+    /classList\.remove\('hidden'\)/,
+    "studioIncelemeAkisi fark kutusunu acmiyor; icerik DOM'da ama gorunmez",
+  );
+  assert.match(
+    govde,
+    /\[data-st-diff-blok\]'\)\?\.remove\(\)/,
+    "onceki fark blogu silinmiyor; ikinci calistirmada dugmeler ikileniyor",
+  );
+  assert.match(app, /data-st-diff-blok/, "fark blogu isaretlenmemis");
+});
+
+test("api() govdesi CIFT stringlenmemeli (panelin tamami)", () => {
+  /* ⚠️⚠️ CANLIDA OLCULDU (08-17). `api()` govdeyi KENDISI JSON.stringify ediyor.
+     `panel/08-studio.js` ona zaten stringlenmis govde veriyordu; sunucuya nesne
+     yerine JSON METNI gidiyor, `express.json()` strict kipte ust duzey string
+     kabul etmedigi icin HTTP 400 `entity.parse.failed` donuyordu. Studio'nun
+     TUM yazma yuzeyi (12 cagri) bu yuzden sessizce oluydu.
+     ⚠️ Kural yalniz `api()` icin: duz `fetch(...)` cagrilarinda JSON.stringify
+        DOGRUDUR, cunku fetch ham govde bekler. Nobetci ikisini ayirt ediyor. */
+  const app = panelKaynagi();
+  const ihlaller = [];
+  const isaret = "body: JSON.stringify";
+  let i = app.indexOf(isaret);
+  while (i !== -1) {
+    // Geriye dogru bakip bu govdenin hangi cagriya ait oldugunu bul.
+    const onceki = app.slice(Math.max(0, i - 600), i);
+    const sonApi = onceki.search(/\bapi\((?![\s\S]*\bapi\()/);
+    const sonFetch = onceki.search(/\bfetch\((?![\s\S]*\bfetch\()/);
+    if (sonApi > sonFetch) {
+      const satir = app.slice(0, i).split("\n").length;
+      ihlaller.push(`app.js:${satir} -> ${app.slice(i, i + 70).split("\n")[0]}`);
+    }
+    i = app.indexOf(isaret, i + 1);
+  }
+  assert.deepEqual(
+    ihlaller,
+    [],
+    "api() govdeyi kendisi stringliyor; nesne verilmeli. Ihlaller:\n" + ihlaller.join("\n"),
+  );
+});

@@ -284,6 +284,17 @@ async function wireOverviewData(){
   }
   const primary = (selectedTenantId && tenants.find(function(t){ return t.id===selectedTenantId || t.slug===selectedTenantId; }))
     || tenants.find(t=>typeof t.score==='number') || tenants[0];
+  /* ⚠️⚠️ SECILI TENANT KIMLIGI BURADA YAZILIYOR (08-17 hata duzeltmesi).
+     Eskiden `primary` YALNIZ bu fonksiyonun icinde hesaplanip ekrana
+     basiliyordu; `selectedTenantId` ise kullanici site secicisini ELLE
+     degistirene kadar `null` kaliyordu. Sonuc: ust cubukta site GORUNUYOR ama
+     o degiskeni okuyan baska bir ekran "site secilmedi" saniyordu.
+     Canlida olculdu: ust cubukta site secili gorunurken Studio ekrani
+     "Once bir site secin" bos durumunu basiyordu.
+     ⚠️ Bu satir davranisi DEGISTIRMIYOR, yalnizca degiskeni GERCEGE
+        esitliyor: `primary` zaten ayni tenant, asagidaki tum ekranlar da onu
+        kullaniyor. */
+  selectedTenantId = primary.id;
   const dom = domainLabel(primary.url) || primary.name || 'site';
   setTxt('tnGreet', dom); setTxt('tnPill', dom);
   // 6 ekranın hero alt-başlığındaki sabit ".tn-name" → aktif tenant alan adı (sabit bir örnek alan adı değil)

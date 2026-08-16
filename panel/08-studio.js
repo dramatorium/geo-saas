@@ -18,6 +18,20 @@
    ⚠️ YORUMLARDA EMOJI YOK, BILEREK: bu kaynak tarayiciya gidiyor.
 */
 
+/* ⚠️⚠️⚠️ GOVDE `api()`YE NESNE OLARAK VERILIR, STRING OLARAK DEGIL (08-17).
+   `api()` (panel/00-cekirdek.js) govdeyi KENDISI `JSON.stringify` ediyor.
+   Bu dosyadaki 12 yazma cagrisi ona ZATEN stringlenmis govde veriyordu, yani
+   sunucuya nesne yerine JSON METNI gidiyordu. `express.json()` varsayilan
+   `strict` kipte ust duzey string kabul etmedigi icin sonuc HTTP 400
+   `entity.parse.failed` oluyordu: Studio'nun TUM yazma yuzeyi (dokuman ekleme,
+   kesif, schema dogrulama, revision, AI taslak, onizleme, teslim, geri alma,
+   marka profili, kilitler, hedef, kurulum) sessizce oluydu.
+   ⚠️ Panelin geri kalani zaten `body: { ... }` yaziyor; yalniz bu dosya
+      ayrilmisti. `test/studio-arayuz-wp.test.js` icindeki nobetci bunu
+      tekrar etmeyi engelliyor.
+   ⚠️ Duz `fetch(...)` cagrilarinda `JSON.stringify` DOGRUDUR; kural yalniz
+      `api()` yardimcisi icin gecerli. */
+
 // ───────────────────────── Studio durumu ─────────────────────────
 
 /* Acik dokumanin duzenlenmemis hali: "kaydedilmemis degisiklik" uyarisi bunun
@@ -324,7 +338,7 @@ async function studioKesif(tid, kaynak) {
   try {
     const yanit = await api(`/api/v1/studio/${encodeURIComponent(tid)}/${uc}`, {
       method: 'POST',
-      body: JSON.stringify(kaynak === 'connector' ? { connectorType: 'WORDPRESS' } : {}),
+      body: kaynak === 'connector' ? { connectorType: 'WORDPRESS' } : {},
     });
     const r = yanit.result || {};
     if (kutu) {
@@ -384,7 +398,7 @@ async function studioDokumanEkle(tid) {
   try {
     await api(`/api/v1/studio/${encodeURIComponent(tid)}/documents`, {
       method: 'POST',
-      body: JSON.stringify({ documents: [{ canonicalUrl: adres }] }),
+      body: { documents: [{ canonicalUrl: adres }] },
     });
     toast('Sayfa eklendi.', 'ok');
     studioDokumanlar(tid);
@@ -779,7 +793,7 @@ async function studioSchemaDogrula(tid) {
 
   try {
     const sonuc = await api(`/api/v1/studio/${encodeURIComponent(tid)}/schema/validate`, {
-      method: 'POST', body: JSON.stringify({ schemaJson: govde }),
+      method: 'POST', body: { schemaJson: govde },
     });
     const engelleyen = (sonuc.issues || []).filter((i) => i.severity === 'error');
     const uyarilar = (sonuc.issues || []).filter((i) => i.severity !== 'error');
@@ -810,7 +824,7 @@ async function studioRevisionOlustur(tid, documentId) {
   try {
     const { revision, validation } = await api(
       `/api/v1/studio/${encodeURIComponent(tid)}/documents/${encodeURIComponent(documentId)}/revisions`,
-      { method: 'POST', body: JSON.stringify({ seo: { ...form, schemaJson } }) }
+      { method: 'POST', body: { seo: { ...form, schemaJson } } }
     );
     studioDurum.temizForm = JSON.stringify(studioFormOku());
     studioKirliGoster();
@@ -855,6 +869,16 @@ async function studioIncelemeAkisi(tid, revisionId) {
     const kap = document.getElementById('st-diff');
     if (!kap) return;
 
+    /* ⚠️⚠️ KUTUYU BURADA ACIYORUZ (08-17 hata duzeltmesi). `#st-diff` varsayilan
+       olarak `hidden`; onu kaldiran tek yer `studioDogrulamaGoster`di. AI Writer
+       yolunda dogrulama GECTIGINDE o fonksiyon cagrilmiyordu, dolayisiyla fark
+       ve "Onayla" dugmesi DOM'a giriyor ama GORUNMUYORDU. Iceriği ekleyen
+       fonksiyon gorunurlugu de garanti etmeli.
+       ⚠️ Onceki blok da siliniyor: `insertAdjacentHTML` ust uste eklediginden
+          ikinci calistirmada iki tane "Onayla" dugmesi olusuyordu. */
+    kap.classList.remove('hidden');
+    kap.querySelector('[data-st-diff-blok]')?.remove();
+
     const temel = { live: 'canli sayfa', previous_revision: 'onceki revision', empty: 'bos' }[diff.baseline] || diff.baseline;
     const satirlar = (diff.changes || []).map((c) => `
       <div class="rounded-lg border border-white/5 bg-white/5 p-2">
@@ -866,7 +890,7 @@ async function studioIncelemeAkisi(tid, revisionId) {
       </div>`).join('');
 
     kap.insertAdjacentHTML('beforeend', `
-      <div class="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
+      <div data-st-diff-blok class="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="text-xs font-semibold text-white">Once/sonra farki <span class="text-gray-500 font-normal">· karsilastirma temeli: ${esc(temel)}</span></div>
           ${typeof scorePreview?.scoreDelta === 'number'
@@ -943,7 +967,7 @@ async function studioAiUret(tid, documentId, task) {
   try {
     await api(
       `/api/v1/studio/${encodeURIComponent(tid)}/documents/${encodeURIComponent(documentId)}/ai-draft`,
-      { method: 'POST', body: JSON.stringify({ task }) }
+      { method: 'POST', body: { task } }
     );
   } catch (err) {
     if (kap) kap.innerHTML = '';
@@ -1004,7 +1028,7 @@ async function studioOnizle(tid) {
   if (!targetId) { toast('Dagitim hedefi secin.', 'info'); return; }
   try {
     const { preview } = await api(`/api/v1/studio/${encodeURIComponent(tid)}/revisions/${encodeURIComponent(revisionId)}/preview`,
-      { method: 'POST', body: JSON.stringify({ targetId }) });
+      { method: 'POST', body: { targetId } });
     const dosyalar = Object.keys(preview.artifacts || {});
     toast(dosyalar.length ? `Onizleme hazir: ${dosyalar.join(', ')}` : 'Onizleme hazir.', 'ok');
   } catch (err) {
@@ -1020,7 +1044,7 @@ async function studioTeslimEt(tid) {
 
   try {
     const sonuc = await api(`/api/v1/studio/${encodeURIComponent(tid)}/revisions/${encodeURIComponent(revisionId)}/deliver`,
-      { method: 'POST', body: JSON.stringify({ targetId }) });
+      { method: 'POST', body: { targetId } });
     if (sonuc.deployment.state === 'FAILED') {
       toast(`Teslim basarisiz: ${sonuc.deployment.failureReason || 'bilinmeyen'}`, 'err');
     } else {
@@ -1069,7 +1093,7 @@ async function studioGeriAl(tid, deploymentId) {
   if (!confirm('Bu dagitim geri alinacak ve onceki bilinen iyi hal hedefe yeniden teslim edilecek. Devam edilsin mi?')) return;
   try {
     await api(`/api/v1/studio/${encodeURIComponent(tid)}/deployments/${encodeURIComponent(deploymentId)}/rollback`,
-      { method: 'POST', body: JSON.stringify({ reason: 'Panelden geri alindi' }) });
+      { method: 'POST', body: { reason: 'Panelden geri alindi' } });
     toast('Geri alma teslim edildi. Canlida dogrulamayi unutmayin.', 'ok');
     studioDokumanAc(tid, studioDurum.documentId);
   } catch (err) {
@@ -1238,7 +1262,7 @@ async function studioMarkaKaydet(tid) {
   };
 
   try {
-    await api(`/api/v1/studio/${encodeURIComponent(tid)}/brand-profile`, { method: 'PUT', body: JSON.stringify(govde) });
+    await api(`/api/v1/studio/${encodeURIComponent(tid)}/brand-profile`, { method: 'PUT', body: govde });
     toast('Marka profili kaydedildi.', 'ok');
     studioMarkaProfili(tid);
     studioGenelBakis(tid);
@@ -1253,7 +1277,7 @@ async function studioKilitKaydet(tid) {
     .map((el) => el.getAttribute('data-bp-lock'));
   try {
     await api(`/api/v1/studio/${encodeURIComponent(tid)}/brand-profile/locks`, {
-      method: 'PUT', body: JSON.stringify({ lockedFields: secili }),
+      method: 'PUT', body: { lockedFields: secili },
     });
     toast(`${secili.length} alan kilitlendi.`, 'ok');
     studioGenelBakis(tid);
@@ -1346,7 +1370,7 @@ async function studioHedefEkle(tid) {
   const label = document.getElementById('ins-etiket')?.value.trim() || connectorType;
   try {
     await api(`/api/v1/studio/${encodeURIComponent(tid)}/targets`, {
-      method: 'POST', body: JSON.stringify({ connectorType, label }),
+      method: 'POST', body: { connectorType, label },
     });
     toast('Hedef eklendi.', 'ok');
     studioKurulumlar(tid);
@@ -1359,7 +1383,7 @@ async function studioSirUret(tid) {
   const connectorType = document.getElementById('ins-tur')?.value;
   try {
     const { secret, note } = await api(`/api/v1/studio/${encodeURIComponent(tid)}/installations`, {
-      method: 'POST', body: JSON.stringify({ connectorType }),
+      method: 'POST', body: { connectorType },
     });
     const kutu = document.getElementById('ins-sir-kutu');
     if (kutu) {
@@ -1420,7 +1444,27 @@ async function studioHedefSina(tid, targetId) {
  *    yaziyordu; o durumda kullanici bos bir ekran gorup neyin eksik oldugunu
  *    anlayamazdi. Bos durum bir HATA degil, bir YONLENDIRME.
  */
-function wireStudio(tid) {
+async function wireStudio(tid) {
+  /* ⚠️⚠️ SIRA BAGIMLILIGI KIRILDI (08-17). `selectedTenantId` BASKA bir
+     ekranin (`wireOverviewData`) yan etkisiyle doluyor ve o istek ASENKRON.
+     Studio'ya derin baglantiyla girildiginde ya da portfolyo daha yuklenmemisken
+     sekme degistirildiginde tid `null` geliyor ve kullanici, site secili
+     olmasina ragmen "once bir site secin" goruyordu.
+     Cozum: Studio kendi tenant'ini KENDI cozebiliyor. Baska bir ekranin ne
+     zaman bittigine bagimli kalmiyor. */
+  if (!tid) {
+    try {
+      const { tenants } = await api('/api/dashboard/portfolio');
+      const liste = Array.isArray(tenants) ? tenants : [];
+      const secili = liste.find((t) => typeof t.score === 'number') || liste[0];
+      if (secili) {
+        tid = secili.id;
+        // Ust cubuk ve diger ekranlar da ayni tenant'i gorsun.
+        if (typeof selectedTenantId !== 'undefined') selectedTenantId = secili.id;
+      }
+    } catch { /* portfolyo alinamadi: asagidaki bos durum dogru cevap */ }
+  }
+
   studioDurum.tenantId = tid || null;
 
   if (!tid) {
