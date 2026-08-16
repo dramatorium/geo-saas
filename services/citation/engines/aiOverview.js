@@ -78,6 +78,10 @@ export async function requestWithRetry(requestFn, params, sleepFn = sleep) {
 
 export default {
   id: 'ai_overview',
+  /* ⚠️ SerpApi ÜÇ motorda ORTAK (ai_overview, ai_mode, copilot). Tarama
+     sağlayıcı bazında paralelleştiği için bu etiket üçünü aynı şeride
+     koyuyor: tek ve ücretli sağlayıcıya üç kat eşzamanlı yük binmesin. */
+  provider: 'serpapi',
   label: 'Google AI Overviews',
   providesSources: true,
   isAvailable() {
