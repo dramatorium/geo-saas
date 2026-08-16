@@ -21,11 +21,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('public/app.js: HTML yorumlarının içinde ters tırnak olmamalı', () => {
-  const kaynak = readFileSync(path.join(KOK, 'public', 'app.js'), 'utf8');
+  const kaynak = panelKaynagi();
   const suclular = [...kaynak.matchAll(/<!--[\s\S]*?-->/g)]
     .filter((m) => m[0].includes('`'))
     .map((m) => {

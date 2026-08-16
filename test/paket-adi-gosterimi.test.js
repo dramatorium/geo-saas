@@ -17,9 +17,10 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { kunyeliWorkspace } from '../controllers/authController.js';
 import { BILLING_PACKAGES } from '../config/plans.js';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const appjs = readFileSync(path.join(root, 'public/app.js'), 'utf8');
+const appjs = panelKaynagi();
 
 /* ─── SUNUCU: paketAdi eşlemesi ─── */
 

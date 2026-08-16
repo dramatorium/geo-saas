@@ -29,13 +29,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 const yorumsuz = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const oku = (...p) => readFileSync(path.join(ROOT, ...p), 'utf8');
 const CEREZ_HAM = oku('public', 'cerez.js');
 const CEREZ = yorumsuz(CEREZ_HAM);
-const APP = yorumsuz(oku('public', 'app.js'));
+const APP = yorumsuz(panelKaynagi());
 const ODEME_HTML = oku('public', 'odeme.html');
 const TESEKKUR_HTML = oku('public', 'tesekkur.html');
 const TESEKKUR_JS = oku('public', 'tesekkur.js');

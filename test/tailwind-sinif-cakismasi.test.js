@@ -21,13 +21,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = (p) => readFileSync(path.join(root, p), 'utf8');
 
 const tailwind = oku('public/tailwind.css');
 const appHtml = oku('public/app.html');
-const appJs = oku('public/app.js');
+const appJs = panelKaynagi();
 
 /** Tailwind'de tanımlı sade sınıf adları (tek segment, değiştiricisiz). */
 function tailwindSiniflari() {
