@@ -39,7 +39,7 @@ after(() => {
 
 test('deleteUser: CLIENT hesabı silinir → 200 + DB\'den kaldırılır', async () => {
   seedUsers([
-    { id: ADMIN_A, email: 'admin@ogreweb.com', role: 'ADMIN' },
+    { id: ADMIN_A, email: 'admin@okamihub.com', role: 'ADMIN' },
     { id: CLIENT, email: 'musteri@firma.com', role: 'CLIENT' },
   ]);
 
@@ -56,7 +56,7 @@ test('deleteUser: CLIENT hesabı silinir → 200 + DB\'den kaldırılır', async
 
 test('deleteUser: kendi hesabını silemez → 400', async () => {
   seedUsers([
-    { id: ADMIN_A, email: 'admin@ogreweb.com', role: 'ADMIN' },
+    { id: ADMIN_A, email: 'admin@okamihub.com', role: 'ADMIN' },
     { id: ADMIN_B, email: 'admin@okamihub.com', role: 'ADMIN' },
   ]);
 
@@ -69,7 +69,7 @@ test('deleteUser: kendi hesabını silemez → 400', async () => {
 });
 
 test('deleteUser: bulunamayan kullanıcı → 404', async () => {
-  seedUsers([{ id: ADMIN_A, email: 'admin@ogreweb.com', role: 'ADMIN' }]);
+  seedUsers([{ id: ADMIN_A, email: 'admin@okamihub.com', role: 'ADMIN' }]);
   await assert.rejects(
     () => deleteUser({ params: { userId: 'yok' }, user: { sub: ADMIN_A } }, makeRes()),
     (err) => err.statusCode === 404,
@@ -78,7 +78,7 @@ test('deleteUser: bulunamayan kullanıcı → 404', async () => {
 
 test('deleteUser: son ADMIN silinemez → 400', async () => {
   seedUsers([
-    { id: ADMIN_A, email: 'admin@ogreweb.com', role: 'ADMIN' },
+    { id: ADMIN_A, email: 'admin@okamihub.com', role: 'ADMIN' },
     { id: CLIENT, email: 'musteri@firma.com', role: 'CLIENT' },
   ]);
   // Tek ADMIN var; başka bir admin (kendisi değil) onu silmeye çalışırsa da bloklanır.
@@ -91,7 +91,7 @@ test('deleteUser: son ADMIN silinemez → 400', async () => {
 
 test('deleteUser: iki ADMIN varken biri silinebilir → 200 (son-admin guard tetiklenmez)', async () => {
   seedUsers([
-    { id: ADMIN_A, email: 'admin@ogreweb.com', role: 'ADMIN' },
+    { id: ADMIN_A, email: 'admin@okamihub.com', role: 'ADMIN' },
     { id: ADMIN_B, email: 'admin@okamihub.com', role: 'ADMIN' },
   ]);
 
@@ -101,5 +101,5 @@ test('deleteUser: iki ADMIN varken biri silinebilir → 200 (son-admin guard tet
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.deleted.email, 'admin@okamihub.com');
   assert.equal(await prisma.user.count({ where: { role: 'ADMIN' } }), 1);
-  assert.equal((await prisma.user.findUnique({ where: { id: ADMIN_A } })).email, 'admin@ogreweb.com');
+  assert.equal((await prisma.user.findUnique({ where: { id: ADMIN_A } })).email, 'admin@okamihub.com');
 });

@@ -8,7 +8,7 @@
 
 ## A) ONE-PAGER (tek sayfa — PDF olarak gönder/ekle)
 
-### [LOGO · OgreWeb] — Kanıtlı GEO
+### [LOGO · Okami] — Kanıtlı GEO
 **Müşterilerinizi AI cevaplarında görünür yapın — ve bunu kanıtlayın.**
 
 **Sorun**
@@ -31,7 +31,7 @@ görünürlük kaybediyor.
 
 **Farkımız**
 
-| | Sadece ölçen araçlar | İçerik/backlink araçları | **OgreWeb** |
+| | Sadece ölçen araçlar | İçerik/backlink araçları | **Okami** |
 |---|:---:|:---:|:---:|
 | AI görünürlüğünü ölçer | ✅ | ❌ | ✅ |
 | Düzeltmeyi canlıya basar | ❌ | kısmi | ✅ |
@@ -75,7 +75,7 @@ basıyor ve önce/sonra artışı kanıtlıyoruz** — Türkçe-öncelikli ve wh
 İlgilenirseniz **1 müşteriniz için ücretsiz bir GEO sağlık raporu** çıkarayım;
 15 dakikada üzerinden geçelim. Bu hafta uygun bir vaktiniz olur mu?
 
-[İmza · OgreWeb · okamihub.com]
+[İmza · Okami · okamihub.com]
 
 ### B2) LinkedIn / DM (daha kısa)
 Merhaba [İsim] — [Ajans] için: aramalar AI cevaplarına kayıyor, klasik SEO bunu
@@ -90,7 +90,7 @@ raporu çıkarayım mı?
 ---
 
 ## C) KULLANIM NOTLARI
-- **Marka:** `OgreWeb` / `okamihub.com` / `info@okamihub.com` yer tutucularını teyit et
+- **Marka:** `Okami` / `okamihub.com` / `info@okamihub.com` yer tutucularını teyit et
   veya değiştir; logoyu ekle.
 - **Kanıt bloğu (A → "Kanıt"):** ~21 Haz self-pilot verdict'i POZİTİFSE rakamı +
   #13 paylaşılabilir rapor linkini koy. **Düz/negatifse** outreach'i ertele, mesajı
