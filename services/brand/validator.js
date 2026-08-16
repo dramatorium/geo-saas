@@ -349,7 +349,15 @@ export function checkLockedFields({ profile, rawText, origin }) {
     }
   }
 
-  if (isLocked(profile, 'foundingYear') && extractFoundingYears(text).length && !placeholdersUsed.has('[KURULUS_YILI]')) {
+  /* ⚠️⚠️ `!placeholdersUsed.has(...)` MUAFİYETİ KALDIRILDI (08-17 düzeltmesi).
+     Telefon ve e-posta kontrollerinde böyle bir muafiyet yok ve yukarıdaki
+     yorum açıkça "ham metinde hem yer tutucu hem de ayrıca düz bir değer varsa
+     YİNE İHLAL" diyor. Üç kilitli alandan biri kendi belgelenmiş kuralını
+     uygulamıyordu: metnin bir yerinde [KURULUS_YILI] geçiyorsa, başka bir
+     yerdeki YANLIŞ düz yıl serbest kalıyordu. Ölçüldü:
+       "Kurulus: [KURULUS_YILI]. Ayrica 1990'dan beri hizmette." → sıfır bulgu
+     Kilit tam olarak bunu engellemek için var. */
+  if (isLocked(profile, 'foundingYear') && extractFoundingYears(text).length) {
     issues.push(issue(
       'BRAND_LOCKED_FIELD_LITERAL', 'foundingYear',
       'Kuruluş yılı kilitli. Üretilen metinde yıl doğrudan yazılamaz; [KURULUS_YILI] yer tutucusu kullanılmalı.'
@@ -385,7 +393,13 @@ export function checkDeclaredClaims({ profile, claims, origin }) {
   for (const raw of Array.isArray(claims.services) ? claims.services : []) {
     const name = String(raw || '').toLocaleLowerCase('tr').trim();
     if (!name) continue;
-    const known = knownServices.some((k) => k === name || k.includes(name) || name.includes(k));
+    /* ⚠️⚠️ `name.includes(k)` KALDIRILDI (08-17 düzeltmesi). Beyan edilen ad,
+       bilinen adın ALT dizesi olabilir ("temizlik" ⊂ "asbest sökümü ve
+       temizlik": daha DAR bir iddia, kabul); ama ÜST dizesi olamaz. Eski hâlde
+       profilde yalnız "temizlik" varken "asbest sökümü ve temizlik" iddiası
+       geçiyordu; beyan zorunluluğunun kapatmak için var olduğu kaçak tam da bu
+       yöndeydi. */
+    const known = knownServices.some((k) => k === name || k.includes(name));
     if (!known) {
       issues.push(issue(
         'BRAND_SERVICE_UNKNOWN', 'offerings',
@@ -398,7 +412,9 @@ export function checkDeclaredClaims({ profile, claims, origin }) {
   for (const raw of Array.isArray(claims.certifications) ? claims.certifications : []) {
     const name = String(raw || '').toLocaleLowerCase('tr').trim();
     if (!name) continue;
-    if (!knownCerts.some((k) => k === name || k.includes(name) || name.includes(k))) {
+    // ⚠️ Aynı gerekçe: profilde "ISO 9001" varken "ISO 9001 ve ISO 14001"
+    //    iddiası geçiyordu. Üst-dize yönü kapatıldı.
+    if (!knownCerts.some((k) => k === name || k.includes(name))) {
       issues.push(issue(
         'BRAND_CERTIFICATION_UNKNOWN', 'certifications',
         `İçerik "${raw}" sertifikasını iddia ediyor ama bu sertifika Marka Profili"nde tanımlı değil.`
@@ -415,6 +431,37 @@ export function checkDeclaredClaims({ profile, claims, origin }) {
       issues.push(issue(
         'BRAND_PERSON_UNKNOWN', 'claims',
         `İçerik "${raw}" kişisinden söz ediyor ama bu kişi Marka Profili"nde tanımlı değil.`
+      ));
+    }
+  }
+
+  /* ⚠️⚠️ MARKA ADLARI DENETLENİYOR (08-17 hata düzeltmesi). Bu fonksiyonun
+     sözleşmesi `{ services, certifications, people, brands }` diyor ve yukarıdaki
+     yorum "kişi ve marka adları: profilde bir karşılığı yoksa kapalı dünya
+     ihlali" diye yazıyordu; ama `brands` için hiçbir döngü YOKTU. "Siemens
+     yetkili servisi", "Bosch bayii" gibi iddialar sıfır bulguyla geçiyordu.
+     Kapalı dünyanın en zayıf kapısı, hiç olmayan kapıdır; üstelik yetkisiz
+     marka kullanımı doğrudan hukuki risk.
+     ⚠️ KAÇIŞ YOLU BIRAKILDI: profilde ayrı bir "yetkili markalar" alanı yok, o
+        yüzden bilinen küme yasal ad + sertifikalar + hizmet adlarından
+        kuruluyor. Gerçekten yetkili bir bayi yetkisini zaten sertifika ya da
+        hizmet olarak beyan edebiliyor. Kapıyı kaçış yolu olmadan kapatmak
+        meşru içeriği kalıcı olarak bloke ederdi.
+        (Ayrı bir `authorizedBrands` kolonu daha temiz olurdu; migration
+         gerektirdiği için ürün kararına bırakıldı.) */
+  const knownBrands = [
+    String(profile?.legalName || ''),
+    ...profileCertificationNames(profile),
+    ...profileOfferingNames(profile),
+  ].filter(Boolean).map((v) => String(v).toLocaleLowerCase('tr'));
+
+  for (const raw of Array.isArray(claims.brands) ? claims.brands : []) {
+    const name = String(raw || '').toLocaleLowerCase('tr').trim();
+    if (!name) continue;
+    if (!knownBrands.some((k) => k === name || k.includes(name))) {
+      issues.push(issue(
+        'BRAND_NAME_UNKNOWN', 'claims',
+        `İçerik "${raw}" markasından söz ediyor ama bu marka Marka Profili"nde (yasal ad, sertifika ya da hizmet olarak) tanımlı değil.`
       ));
     }
   }

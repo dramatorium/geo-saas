@@ -14,7 +14,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { summarizeValidation, validateDraft } from '../services/brand/validator.js';
+import { extractMoney, extractGuaranteeClaims, extractFoundingYears, extractPhones } from '../services/brand/factExtractors.js';
+
+import { summarizeValidation, validateDraft, checkDeclaredClaims, checkLockedFields } from '../services/brand/validator.js';
 
 const PROFIL = Object.freeze({
   legalName: 'Örnek Yapı Ltd. Şti.',
@@ -408,4 +410,126 @@ test('doğrulama raporu DENETLENEBİLİR (sürüm + zaman + kod listesi)', () =>
   assert.equal(typeof sonuc.validatorVersion, 'number');
   assert.match(sonuc.checkedAt, /^\d{4}-\d{2}-\d{2}T/);
   assert.ok(Array.isArray(sonuc.issues));
+});
+
+/* ═══════════ 08-17: TURKCE YAZIM VARYANTLARI ═══════════
+   Karsit inceleme turunda olculdu. Cikaricilar Turkce pazarin en yaygin
+   yazimlarini kaciriyordu; kural en cok tetiklenmesi gereken bicimde hic
+   tetiklenmiyordu. Yanlis NEGATIF, yani sessiz kacak: en tehlikeli tur.
+   Tablo halinde yaziliyor cunku asil deger tek tek orneklerde degil,
+   varyantlarin KAPSAMINDA. */
+
+test('PARA: son-ek simge de cikariliyor (1.500₺ ile 1.500 TL ayni kapida)', () => {
+  const varyantlar = ['1500₺', '1.500 ₺', '4.999,90₺', '250€', '250 $', '49.999 TL', '₺1.500'];
+  const kacanlar = varyantlar.filter((v) => extractMoney(v).length === 0);
+  assert.deepEqual(
+    kacanlar,
+    [],
+    'su para yazimlari hic cikarilmiyor, yani uydurma fiyat kapali dunya kuralina takilmadan gecer: ' +
+      kacanlar.join(' | '),
+  );
+});
+
+test('GARANTI: BUYUK HARFLI Turkce iddialar da yakalaniyor (İ tuzagi)', () => {
+  /* JS'in Unicode basit harf katlamasinda `İ` (U+0130) `i`ye KATLANMAZ, yani
+     `/garanti/i` "GARANTİ" ile eslesmiyordu. Turkce pazarlama metinlerinde
+     baslik ve hero satiri cogunlukla BUYUK HARF yazilir. */
+  const varyantlar = [
+    'KESİN SONUÇ GARANTİSİ',
+    'PARA İADE GARANTİSİ VERİYORUZ',
+    'GARANTI VERIYORUZ',
+    '%100 BAŞARI GARANTİSİ',
+    'kesin sonuç garantisi',
+  ];
+  const kacanlar = varyantlar.filter((v) => extractGuaranteeClaims(v).length === 0);
+  assert.deepEqual(kacanlar, [], 'su garanti iddialari yakalanmiyor: ' + kacanlar.join(' | '));
+});
+
+test('KURULUS YILI: yaygin Turkce yazimlarin hepsi yakalaniyor', () => {
+  const beklenen = [
+    ["1998'den beri", 1998],
+    ['1998 yılında kurulduk', 1998],
+    ['2010 yılından itibaren hizmet veriyoruz', 2010],
+    ["1998'de kurulduk", 1998],
+    ['2001 senesinden bu yana', 2001],
+    ['Kuruluş yılımız 1998', 1998],
+    ['1998 YILINDA KURULDUK', 1998],
+    ['KURULUŞ YILIMIZ 1998', 1998],
+  ];
+  const kacanlar = beklenen.filter(([metin, yil]) => !extractFoundingYears(metin).includes(yil));
+  assert.deepEqual(
+    kacanlar.map(([m]) => m),
+    [],
+    'su yazimlarda kurulus yili cikarilmiyor, yani yanlis yil sessizce geciyor',
+  );
+});
+
+test('TELEFON: tarih araligi ve siparis numarasi telefon sayilmiyor', () => {
+  /* PHONE_RE sinifi nokta ve tireyi ayirt etmeden yutuyordu. Profilde telefon
+     varsa BRAND_PHONE_MISMATCH, yoksa BRAND_PHONE_UNSUPPORTED cikiyordu;
+     ikisi de BLOKLAYICI. Yani tarih araligi iceren tamamen durust bir sayfa
+     onaylanamiyor ve kullanici anlamsiz bir hata goruyordu. */
+  const telefonDegil = [
+    'Sözleşme 01.01.2020 - 31.12.2024 arası geçerlidir',
+    '2020 2021 2022 2023 yılları',
+    'Sipariş no: 1234567890123',
+  ];
+  const yanlisPozitif = telefonDegil.filter((v) => extractPhones(v).length > 0);
+  assert.deepEqual(yanlisPozitif, [], 'telefon olmayan diziler telefon sayiliyor: ' + yanlisPozitif.join(' | '));
+
+  // ⚠️ Gercek numaralar HALA calismali: dar bir duzeltme genis bir kor nokta acmasin.
+  const telefon = ['0216 123 45 67', '+90 212 000 00 00', '02161234567', '(0216) 123 45 67'];
+  const kacanlar = telefon.filter((v) => extractPhones(v).length === 0);
+  assert.deepEqual(kacanlar, [], 'gercek numaralar artik cikarilmiyor: ' + kacanlar.join(' | '));
+});
+
+test('BEYAN: marka adlari denetleniyor ve UST-DIZE kacagi kapali', () => {
+  /* `claims.brands` sozlesmede ve yorumda vardi, kodda YOKTU: "Siemens yetkili
+     servisi" sifir bulguyla geciyordu. Ayrica alt-dize eslesmesi iki yonlu
+     oldugu icin profilde "temizlik" varken "asbest sokumu ve temizlik" iddiasi
+     da geciyordu (daha GENIS bir iddia). */
+  const profil = {
+    legalName: 'Örnek Yapı',
+    offerings: [{ name: 'temizlik' }],
+    certifications: [{ name: 'ISO 9001' }],
+  };
+  const cagir = (claims) => checkDeclaredClaims({ profile: profil, claims, origin: 'GENERATED_DRAFT' });
+
+  assert.ok(
+    cagir({ services: [], certifications: [], people: [], brands: ['Siemens yetkili servisi'] })
+      .some((i) => i.code === 'BRAND_NAME_UNKNOWN'),
+    'yetkisiz marka iddiasi bulgu uretmiyor',
+  );
+  assert.ok(
+    cagir({ services: ['asbest sokumu ve temizlik'], certifications: [], people: [], brands: [] })
+      .some((i) => i.code === 'BRAND_SERVICE_UNKNOWN'),
+    'profildekinden GENIS hizmet iddiasi geciyor (ust-dize kacagi)',
+  );
+  assert.ok(
+    cagir({ services: [], certifications: ['ISO 9001 ve ISO 14001'], people: [], brands: [] })
+      .some((i) => i.code === 'BRAND_CERTIFICATION_UNKNOWN'),
+    'profildekinden GENIS sertifika iddiasi geciyor',
+  );
+
+  // ⚠️ Kacis yolu duruyor: sertifika/hizmet olarak beyan edilmis marka gecmeli.
+  assert.deepEqual(
+    cagir({ services: [], certifications: [], people: [], brands: ['ISO 9001'] }),
+    [],
+    'profilde tanimli bir ad marka olarak beyan edilince de gecmeli',
+  );
+});
+
+test('KILITLI KURULUS YILI: metinde yer tutucu olsa BILE duz yil ihlal', () => {
+  /* Telefon ve e-postada boyle bir muafiyet yok; uc kilitli alandan biri kendi
+     belgelenmis kuralini uygulamiyordu. */
+  const profil = { foundingYear: 2010, lockedFields: ['foundingYear'] };
+  const bulgular = checkLockedFields({
+    profile: profil,
+    rawText: "Kurulus: [KURULUS_YILI]. Ayrica 1990'dan beri hizmette.",
+    origin: 'GENERATED_DRAFT',
+  });
+  assert.ok(
+    bulgular.some((i) => i.code === 'BRAND_LOCKED_FIELD_LITERAL'),
+    'yer tutucu varken duz yil serbest kaliyor; kilit tam bunu engellemek icin var',
+  );
 });
