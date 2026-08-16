@@ -45,6 +45,7 @@ import { runRetention } from '../maintenance/retention.js';
 import { cleanupJunkAccounts } from '../auth/junkCleanup.js';
 import { sweepStaleReservations } from '../billing/usageService.js';
 import { withLock } from '../queue/distributedLock.js';
+import { runStudioHeartbeat } from './studioNobet.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
 
@@ -64,6 +65,18 @@ const DAILY_LOCK_KEY = 'geo:lock:daily-scan-heartbeat';
 const DAILY_LOCK_TTL_MS = 5 * 60 * 1000;
 // Kurulan günlük cron görevi (startScheduler doldurur).
 let dailyScanTask = null;
+
+/* Studio nöbeti: etki ölçümü + connector nonce bakımı.
+   ⚠️ SAAT 05:00 SEÇİLDİ, bilerek: haftalık nöbet 03:00, günlük tarama 04:00.
+      Etki ölçümü TAKİP TARAMASININ SONUCUNU okuyor, yani taramalardan SONRA
+      koşmak zorunda; önce koşarsa "takip ölçümü yok" der ve bir gün daha
+      bekler.
+   ⚠️ Ücretli API harcamıyor, kuyruğa dokunmuyor: yalnız kendi veritabanımız.
+      Bu yüzden kilit TTL'si kısa. */
+const STUDIO_CRON = '0 5 * * *';
+const STUDIO_LOCK_KEY = 'geo:lock:studio-heartbeat';
+const STUDIO_LOCK_TTL_MS = 10 * 60 * 1000;
+let studioTask = null;
 
 /**
  * Nöbetin bu turda ATLADIĞI otomatik üretimleri toplar.
@@ -491,6 +504,26 @@ export function startScheduler() {
     logger.info(`[agent] günlük tarama zamanlayıcısı kuruldu (cron="${DAILY_CRON}" tz=${TZ})`);
   }
 
+  /* Studio nöbeti: geçersiz ifade diğer ikisini DÜŞÜRMEZ (ayrı doğrulama). */
+  if (!cron.validate(STUDIO_CRON)) {
+    logger.error('[agent] geçersiz studio cron ifadesi, studio nöbeti kurulmadı', { STUDIO_CRON });
+  } else {
+    studioTask = cron.schedule(
+      STUDIO_CRON,
+      () => {
+        withLock(STUDIO_LOCK_KEY, { ttlMs: STUDIO_LOCK_TTL_MS }, runStudioHeartbeat)
+          .then(({ acquired }) => {
+            if (!acquired) {
+              logger.info('[agent] studio nöbeti başka bir worker tarafından yürütülüyor; bu instans atladı');
+            }
+          })
+          .catch((err) => logger.error('[agent] studio cron çalıştırma hata', { error: err.message }));
+      },
+      { timezone: TZ }
+    );
+    logger.info(`[agent] studio nöbeti kuruldu (cron="${STUDIO_CRON}" tz=${TZ})`);
+  }
+
   /* Dönüş HAFTALIK görev olarak kalıyor (mevcut sözleşme, worker.js dönüşü
      kullanmıyor). Günlük görev modül kapsamında; durdurmak/denetlemek gerekirse
      `getDailyScanTask()`. node-cron nesnesine alan İLİŞTİRMİYORUZ: ileride donmuş
@@ -503,10 +536,16 @@ export function getDailyScanTask() {
   return dailyScanTask;
 }
 
+/** Kurulmuş studio nöbeti (yoksa null). */
+export function getStudioTask() {
+  return studioTask;
+}
+
 export default {
   startScheduler,
   runWeeklyHeartbeat,
   runDailyScans,
   getDailyScanTask,
+  getStudioTask,
   haftalikOlcumuKuyrugaAl,
 };

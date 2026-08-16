@@ -1947,6 +1947,7 @@ const JOB_TYPE_LABEL = {
   ASSET_GEN: 'Varlık üretimi',
   COMPARISON: 'Rakip karşılaştırma',
   SEO_CRAWL: 'Teknik SEO taraması',
+  STUDIO_AI_WRITE: 'Studio icerik uretimi',
 };
 function jobTypeLabel(t) { return JOB_TYPE_LABEL[t] || t; }
 function jobStatusBadge(s) {

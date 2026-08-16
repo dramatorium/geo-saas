@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "tenantId": "tenant-golden",
+  "siteOrigin": "https://ornek.example",
+  "rootDocumentIds": ["doc-home"],
+  "pages": [
+    {
+      "documentId": "doc-home",
+      "canonicalUrl": "https://ornek.example/",
+      "normalizedText": "ana sayfa cati yalitimi ve isi yalitimi hizmetleri istanbul bolgesinde profesyonel ekip",
+      "outgoingInternalLinks": ["doc-service", "doc-contact"],
+      "topicIds": ["yalitim"],
+      "queryIds": ["cati-yalitimi"]
+    },
+    {
+      "documentId": "doc-service",
+      "canonicalUrl": "https://ornek.example/hizmetler",
+      "normalizedText": "cati yalitimi hizmeti detaylari uygulama sureci malzeme secimi ve garanti kosullari hakkinda bilgi",
+      "outgoingInternalLinks": ["doc-contact"],
+      "topicIds": ["yalitim", "hizmet"],
+      "queryIds": ["cati-yalitimi"]
+    },
+    {
+      "documentId": "doc-service-copy",
+      "canonicalUrl": "https://ornek.example/hizmetlerimiz",
+      "normalizedText": "cati yalitimi hizmeti detaylari uygulama sureci malzeme secimi ve garanti kosullari hakkinda bilgi",
+      "outgoingInternalLinks": [],
+      "topicIds": ["yalitim", "hizmet"],
+      "queryIds": ["cati-yalitimi"]
+    },
+    {
+      "documentId": "doc-contact",
+      "canonicalUrl": "https://ornek.example/iletisim",
+      "normalizedText": "iletisim sayfasi adres telefon calisma saatleri ve harita bilgileri burada yer aliyor",
+      "outgoingInternalLinks": [],
+      "topicIds": ["iletisim"],
+      "queryIds": ["iletisim"]
+    },
+    {
+      "documentId": "doc-orphan",
+      "canonicalUrl": "https://ornek.example/gizli",
+      "normalizedText": "bu sayfaya hicbir ic baglanti verilmemis durumda ve arama motorlari zor bulur",
+      "outgoingInternalLinks": [],
+      "topicIds": ["yalitim"],
+      "queryIds": []
+    }
+  ]
+}

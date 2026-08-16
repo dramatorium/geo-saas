@@ -106,7 +106,10 @@ const installDownloadPayloads = new Map();
 /* `kurulum` EKLENDİ (08-15): sihirbazın kendi adresi. Gerekçenin tamamı
    `sihirbazAdresiniKoru()` üstünde; burada olmak zorunda, yoksa panel içinden
    `/kurulum`a giden bağlantı SPA rotası sayılmaz ve tam sayfa gezinme yapar. */
-const APP_ROUTE_PATTERN = /^\/(?:login|register|forgot-password|resend-verification|verify-email|reset-password|dashboard|admin|billing|tenant|kurulum)(?:\/|$)/;
+/* `studio` EKLENDİ: Content Studio'nun derin bağlantısı. Desende olmazsa panel
+   içinden `/studio`ya giden bağlantı SPA rotası sayılmaz ve tam sayfa gezinme
+   yapar; ikizleri `server.js` appShell listesi ve `landing/next.config.ts`. */
+const APP_ROUTE_PATTERN = /^\/(?:login|register|forgot-password|resend-verification|verify-email|reset-password|dashboard|admin|billing|tenant|kurulum|studio)(?:\/|$)/;
 
 function isAppRoutePath(pathname) {
   return APP_ROUTE_PATTERN.test(pathname);

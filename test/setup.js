@@ -50,4 +50,13 @@ for (const key of [
 }
 process.env.CITATION_ENGINES = 'auto';
 
+/* Sır şifreleme anahtarı (services/crypto/secretBox.js).
+   ⚠️ BOŞ BIRAKILAMAZ, yukarıdaki listeden bilerek AYRI: bu anahtar bir DIŞ
+      SERVİSE erişim vermiyor, yalnız yerel AES-256-GCM anahtarını türetiyor.
+      Boş kalırsa `isEncryptionConfigured()` false döner ve connector kurulumu
+      (services/connectors/installations.js) sırrı düz saklamak yerine bilerek
+      REDDEDER — yani şifreleme yolunu test eden her senaryo, gerçek bir hatayı
+      değil eksik test yapılandırmasını ölçerdi. Değer testlere özgü ve sahte. */
+process.env.GSC_TOKEN_ENC_KEY = 'test-secret-box-key-please-change-32chars';
+
 globalThis.__geoPrisma__ = createFakePrisma();

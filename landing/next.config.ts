@@ -35,6 +35,9 @@ const EXPRESS_YOLLARI = [
      istek Next'e düşer ve kullanıcı yenileme sonrası 404 görür. */
   "/kurulum",
   "/admin",
+  /* Content Studio derin bağlantısı; panel kabuğunu Express serviyor.
+     UYARI: ikizi `server.js` içindeki appShell listesi. */
+  "/studio",
   "/billing",
   "/billing/:path*",
   "/tenant/:path*",

@@ -23,6 +23,8 @@ import {
   markContentDraftPublished,
 } from '../services/content/contentDrafts.js';
 import { recordAiReferralHit, recordAiCrawlHit, recordAiConversion } from '../services/attribution/aiTraffic.js';
+import { resolveEdgeContent } from '../services/connectors/edgeConnector.js';
+import { canonicalUrlKey } from '../services/studio/urlKey.js';
 import { maybeForwardGa4 } from '../services/attribution/ga4Forward.js';
 import { assertTenantInjectorAccess } from '../middleware/planAccess.js';
 
@@ -119,6 +121,63 @@ export async function edgeLlmsTxtHandler(req, res) {
   await cacheSet(cacheKey, { markdown }, EDGE_CACHE_TTL);
   res.setHeader('X-Cache', 'MISS');
   return res.type('text/markdown; charset=utf-8').send(markdown);
+}
+
+/**
+ * GET /api/edge/page/:tenantId?path=/hizmetler
+ *
+ * SAYFA seviyesinde Studio içeriği — Worker"ın per-page yeniden yazma yolu.
+ *
+ * ⚠️⚠️ SERVİS KAYNAĞI DAĞITIM KAYDININ KENDİSİ. Ayrı bir "yayın tablosu"
+ *    tutmuyoruz: edge, o doküman için DELIVERED/LIVE/VERIFIED durumundaki EDGE
+ *    dağıtımının manifestini okuyor. Böylece "teslim edildi" ile "servis edilen
+ *    içerik" arasında sapma İMKÂNSIZ; ikisi aynı satır.
+ *
+ * ⚠️ PENDING SERVİS EDİLMEZ: henüz makbuzu doğrulanmamış bir içerik canlıya
+ *    çıkmamalı.
+ *
+ * ⚠️ 404 NORMAL BİR CEVAP. Worker bunu "bu sayfa için Studio içeriği yok" diye
+ *    okur ve orijinal sayfaya DOKUNMAZ. Hata gibi davranmak, içeriği olmayan
+ *    her sayfada gereksiz alarm üretirdi.
+ */
+export async function edgePageHandler(req, res) {
+  const { tenantId } = req.params;
+  await assertEdgeAccess(req, tenantId);
+
+  const rawPath = typeof req.query.path === 'string' ? req.query.path : '/';
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { url: true } });
+  if (!tenant?.url) throw new AppError('Tenant adresi tanımlı değil.', 404);
+
+  // Yol → tam adres. Tenant origin"i ile birleştiriyoruz; istemcinin gönderdiği
+  // host DEĞİL (başka bir siteye ait içerik servis edilmesin).
+  let absoluteUrl;
+  try {
+    absoluteUrl = new URL(rawPath, tenant.url).toString();
+  } catch {
+    throw new AppError('Geçersiz yol.', 400);
+  }
+
+  const cacheKey = `edge:page:${tenantId}:${canonicalUrlKey(absoluteUrl) || rawPath}`;
+  const cached = await cacheGet(cacheKey);
+  if (cached) {
+    res.setHeader('X-Cache', 'HIT');
+    return res.status(cached.found ? 200 : 404).json(cached);
+  }
+
+  const resolved = await resolveEdgeContent(tenantId, absoluteUrl);
+  const payload = resolved.found
+    ? {
+      found: true,
+      seo: resolved.seo,
+      revisionId: resolved.revisionId,
+      deploymentId: resolved.deploymentId,
+      state: resolved.state,
+    }
+    : { found: false };
+
+  await cacheSet(cacheKey, payload, EDGE_CACHE_TTL);
+  res.setHeader('X-Cache', 'MISS');
+  return res.status(payload.found ? 200 : 404).json(payload);
 }
 
 /**
@@ -273,6 +332,7 @@ export async function edgeConversionHandler(req, res) {
 export default {
   edgeAssetsHandler,
   edgeLlmsTxtHandler,
+  edgePageHandler,
   edgeCoachingHandler,
   edgeContentDraftsHandler,
   edgeContentDraftPublishedHandler,

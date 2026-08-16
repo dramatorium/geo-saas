@@ -1,4 +1,4 @@
-/* ═══════════ PANEL KAYNAĞI · PARÇA 8/9 · YÖNLENDİRME ═══════════
+/* ═══════════ PANEL KAYNAĞI · PARÇA 9/10 · YÖNLENDİRME ═══════════
    Taslak/tarama aksiyonları, paylaşılabilir rapor, route(), form doğrulama ve AÇILIŞ bloğu.
 
    ⚠️⚠️ BU DOSYA TEK BAŞINA SERVİS EDİLMİYOR. `panel/` altındaki dokuz parça
@@ -378,7 +378,7 @@ function route() {
     pendingPanelScreen = 'overview';
     return renderOverview();
   }
-  const deepMap = { '/profil': 'profile', '/billing': 'billing', '/queries': 'visibility', '/admin': 'admin' };
+  const deepMap = { '/profil': 'profile', '/billing': 'billing', '/queries': 'visibility', '/admin': 'admin', '/studio': 'studio' };
   if (deepMap[path]) pendingPanelScreen = deepMap[path];
   return renderOverview();
 }

@@ -21,6 +21,7 @@ import { processCitationScan } from './processors/citationScannerProcessor.js';
 import { processAssetGeneration } from './processors/assetGenerationProcessor.js';
 import { processComparison } from './processors/comparisonProcessor.js';
 import { processSeoCrawl } from './processors/seoCrawlProcessor.js';
+import { processStudioWrite } from './processors/studioWriterProcessor.js';
 import logger from '../logger.js';
 import env from '../../config/env.js';
 import prisma from '../db/prisma.js';
@@ -163,6 +164,11 @@ const workers = [
      harcamıyor ama MÜŞTERİNİN sitesine ≤52 istek atıyor; 5'e çıkarmak aynı anda
      beş müşteri sitesine yüklenmek demek, kazancı da yok (nöbet haftada bir). */
   startWorker({ name: QUEUE_NAMES.SEO_CRAWL, jobType: 'SEO_CRAWL', processor: processSeoCrawl, concurrency: 2 }),
+  /* Studio AI Writer. Eşzamanlılık 2: iş başına 1 LLM çağrısı ve sağlayıcı
+     tarafında 429 riski var; ASSET_GEN'in 5'i burada uygun değil çünkü o iş
+     tenant başına günde bir kez koşuyor, bu iş kullanıcı isteğiyle tetikleniyor
+     ve ani yığılma yapabiliyor. */
+  startWorker({ name: QUEUE_NAMES.STUDIO_WRITE, jobType: 'STUDIO_AI_WRITE', processor: processStudioWrite, concurrency: 2 }),
 ];
 
 logger.info('🚀 Okami BullMQ worker süreci (circuit-breaker + DLQ aktif).');

@@ -105,6 +105,7 @@ function renderOverview(){
         <a href="#" data-screen="visibility">AI Görünürlük</a>
         <a href="#" data-screen="seo">SEO</a>
         <a href="#" data-screen="content">İçerik</a>
+        <a href="#" data-screen="studio">Studio</a>
         <a href="#" data-screen="competitors">Rakipler</a>
         <a href="#" data-screen="setup">Kurulum</a>
       </nav>
@@ -173,6 +174,7 @@ function renderOverview(){
     <a href="#" data-screen="visibility">AI Görünürlük</a>
     <a href="#" data-screen="seo">SEO</a>
     <a href="#" data-screen="content">İçerik</a>
+    <a href="#" data-screen="studio">Studio</a>
     <a href="#" data-screen="competitors">Rakipler</a>
     <a href="#" data-screen="setup">Kurulum</a>
   </aside>
@@ -484,6 +486,34 @@ function renderOverview(){
 
   </main>
   </section><!-- /ekran: genel bakış -->
+
+  <!-- ═══════════ EKRAN: CONTENT STUDIO ═══════════
+       Sayfa seviyesinde icerik: kesif, analiz, revision, onay, teslim,
+       canli dogrulama, etki. Icerigi panel/08-studio.js dolduruyor.
+       Bu bolumde SAHTE VERI YOK: her kap bos durumla aciliyor ve gercek veri
+       geldiginde doluyor. Statik ornek satirlar koymak, kullaniciya hic
+       olmayan sayfalari varmis gibi gosterirdi.
+       NOT: bu yorum bir JS sablon dizesinin ICINDE; ters tirnak KULLANILAMAZ
+       (kullanilirsa sablon erken kapanir ve panel komple bozulur). -->
+  <section class="screen" data-screen="studio" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div>
+          <h1>Content Studio</h1>
+          <p class="sub">Sayfalarinizin baslik, aciklama, sosyal ve schema alanlarini duzenleyin;
+             onaylayin ve hedefe teslim edin. Onaylamadiginiz hicbir sey yayinlanmaz.</p>
+        </div>
+      </div>
+    </section>
+    <main class="wrap" style="display:grid; gap:16px">
+      <div id="studio-overview" class="space-y-3"></div>
+      <div id="studio-brand"></div>
+      <div id="studio-install"></div>
+      <div id="studio-docs" class="rounded-2xl border border-white/10 bg-white/5 p-4"></div>
+      <div id="studio-detail"></div>
+    </main>
+  </section><!-- /ekran: studio -->
+
   <section class="screen" data-screen="visibility" style="display:none">
     <section class="hero">
       <div class="greet">
@@ -1700,6 +1730,14 @@ function wireOverview(){
     if(!found){ r.querySelectorAll('.screen').forEach(function(s){ s.style.display=(s.getAttribute('data-screen')==='soon')?'':'none'; }); }
     r.querySelectorAll('.nav a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===key); });
     r.querySelectorAll('.drawer a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===key); });
+    /* ⚠️ STUDIO VERISI EKRAN ACILINCA YUKLENIYOR, PANEL ACILISINDA DEGIL.
+       Genel Bakis her acilista beklerken Studio'nun dokuman listesini ve
+       analiz ozetini de cekmek, o ekrani hic kullanmayan musteride her
+       oturumda iki gereksiz istek demekti. `wireStudio` kendi bos/hata
+       durumlarini yonetiyor (panel/08-studio.js). */
+    if (key === 'studio' && found && typeof wireStudio === 'function'){
+      wireStudio(selectedTenantId);
+    }
     if (sub && found){
       const ekran = r.querySelector('.screen[data-screen="'+key+'"]');
       const dugme = ekran && ekran.querySelector('.subnav-item[data-sub="'+sub+'"]');

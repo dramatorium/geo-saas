@@ -16,6 +16,7 @@ import {
   edgeContentDraftPublishedHandler,
   edgeContentDraftsHandler,
   edgeLlmsTxtHandler,
+  edgePageHandler,
   edgeVisitHandler,
   edgeCrawlHandler,
   edgeConversionHandler,
@@ -57,6 +58,10 @@ router.delete(
 
 router.get('/assets/:tenantId', edgeLimiter, asyncHandler(edgeAssetsHandler));
 router.get('/llms-txt/:tenantId', edgeLimiter, asyncHandler(edgeLlmsTxtHandler));
+/* SAYFA seviyesinde Studio içeriği (Worker per-page yeniden yazma yolu).
+   ⚠️ Koruma handler İÇİNDE (`assertEdgeAccess`), kardeş edge uçlarıyla aynı
+      kalıp: bu yüzey JWT değil tenant-scoped x-edge-key ile korunuyor. */
+router.get('/page/:tenantId', edgeLimiter, asyncHandler(edgePageHandler));
 router.get('/coaching/:tenantId', edgeLimiter, asyncHandler(edgeCoachingHandler));
 router.get('/content-drafts/:tenantId', edgeLimiter, asyncHandler(edgeContentDraftsHandler));
 router.post('/content-drafts/:tenantId/:draftId/published', edgeLimiter, asyncHandler(edgeContentDraftPublishedHandler));

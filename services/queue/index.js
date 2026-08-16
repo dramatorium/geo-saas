@@ -30,6 +30,16 @@ export const QUEUE_NAMES = {
         süresi kilit TTL'sini zorlar). Kuyruk ayrıca tekrar denemeyi, devre
         kesiciyi ve `JobQueueTracker` görünürlüğünü bedava veriyor. */
   SEO_CRAWL: 'seo-crawl-queue',
+  /* Okami Studio AI Writer (sayfa seviyesinde içerik üretimi).
+     ⚠️ NEDEN AYRI KUYRUK: ASSET_GEN tenant seviyesinde site-geneli GEO varlığı
+        üretiyor ve `assetDeduplicationId` tenant başına tekilleştiriyor. Studio
+        işleri DOKÜMAN + GÖREV başına tekilleşmek zorunda (aynı sayfaya hem
+        başlık hem SSS istenebilir, ikisi ayrı iş). Aynı kuyruğa koymak ya
+        tekilleştirmeyi bozardı ya da iki farklı dedupe stratejisini tek kuyruğa
+        sıkıştırırdı.
+     ⚠️ MALİYET: iş başına 1 LLM çağrısı; kota CONTENT_DRAFT kovasından yanıyor
+        (services/studio/writerService.js). */
+  STUDIO_WRITE: 'studio-writer-queue',
   DLQ: 'dead-letter-queue',
 };
 
@@ -121,6 +131,18 @@ export const comparisonQueue = new Queue(QUEUE_NAMES.COMPARISON, {
 export const seoCrawlQueue = new Queue(QUEUE_NAMES.SEO_CRAWL, {
   connection,
   defaultJobOptions: { ...DEFAULT_JOB_OPTIONS, attempts: 2 },
+});
+/* ⚠️⚠️ `attempts: 1` — STUDIO YAZARI TEKRAR DENENMEZ, BİLEREK.
+   Varsayılan 5 deneme burada felaket olurdu: her deneme YENİ bir LLM çağrısı
+   demek, yani tek bir kullanıcı isteği beş kez faturalanır. Daha kötüsü, üretim
+   BAŞARILI olup kalıcılaştırma hata verirse tekrar denemeler aynı sayfa için
+   birbirinden hafifçe farklı beş taslak yaratır (model deterministik değil) ve
+   kullanıcı hangisinin "gerçek" olduğunu bilemez.
+   Geçici altyapı hatalarında doğru davranış kullanıcının tekrar istemesi;
+   kota rezervasyonu hata yolunda zaten geri bırakılıyor. */
+export const studioWriteQueue = new Queue(QUEUE_NAMES.STUDIO_WRITE, {
+  connection,
+  defaultJobOptions: { ...DEFAULT_JOB_OPTIONS, attempts: 1 },
 });
 // DLQ: tekrar denenmez (attempts:1); circuit breaker buraya park eder.
 export const dlqQueue = new Queue(QUEUE_NAMES.DLQ, {
@@ -245,6 +267,51 @@ export async function enqueueSeoCrawl(data, {
     await setTrackerStatusFn(trackerId, 'COMPLETED', {
       errorLog: atlamaNotu(
         `Aynı teknik SEO taraması zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
+        ATLAMA_KODLARI.TEKRAR,
+      ),
+    });
+  }
+  return persistedJob || addedJob;
+}
+
+/**
+ * Studio AI Writer işi (tekilleştirilmiş).
+ *
+ * ⚠️ TEKİLLEŞTİRME (doküman + görev) ÇİFTİNDE: aynı sayfaya aynı görevi iki kez
+ *    istemek ikinci bir LLM faturası yazmamalı. Farklı görevler (başlık vs SSS)
+ *    ayrı işlerdir, bu yüzden anahtar göreve de bağlı.
+ * ⚠️ İKİ AYRI KONTROL, kardeş kuyruklardaki ile aynı gerekçe: dedupe anahtarı
+ *    Redis'te dururken iş silinmişse (DLQ replay, elle remove) ilk kontrol "iş
+ *    yok" der, izleyici açılır, `add` ise mevcut işi döndürür ve açtığımız
+ *    JobQueueTracker satırını kimse tüketmez. O satır panelde SONSUZA DEK
+ *    PENDING durur.
+ */
+export async function enqueueStudioWrite(data, {
+  queue = studioWriteQueue,
+  createTrackerFn = createTracker,
+  setTrackerStatusFn = setTrackerStatus,
+} = {}) {
+  if (!data?.tenantId) throw new Error('studio-write: tenantId gerekli.');
+  if (!data?.documentId) throw new Error('studio-write: documentId gerekli.');
+  if (!data?.task) throw new Error('studio-write: task gerekli.');
+
+  const deduplicationId = `studio-write-${data.tenantId}-${data.documentId}-${data.task}`;
+  const existingJobId = await queue.getDeduplicationJobId(deduplicationId);
+  if (existingJobId) {
+    const existingJob = await queue.getJob(existingJobId);
+    if (existingJob) return existingJob;
+  }
+
+  const trackerId = await createTrackerFn('STUDIO_AI_WRITE', data.tenantId, {
+    workspaceId: data.workspaceId || null,
+    context: izlemeBaglami(data) || `STUDIO_AI_WRITE:${data.task}`,
+  });
+  const addedJob = await queue.add('write', { ...data, trackerId }, { deduplication: { id: deduplicationId } });
+  const persistedJob = await queue.getJob(addedJob.id);
+  if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
+    await setTrackerStatusFn(trackerId, 'COMPLETED', {
+      errorLog: atlamaNotu(
+        `Aynı içerik üretim işi zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
         ATLAMA_KODLARI.TEKRAR,
       ),
     });

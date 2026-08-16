@@ -77,6 +77,13 @@ temp/
 # WP plugin build artifacts (regenerable from source)
 wp-plugin/*.zip
 
+# C++ site graph motoru — derleme çıktıları (kaynaktan yeniden üretilir).
+# ⚠️ `build/` zaten yukarıda genel olarak yok sayılıyor; sanitizer dizini AYRI
+#    bir ad taşıdığı için ayrıca yazılmak zorunda. Golden fixture'lar
+#    (tests/fixtures/*.json) BİLEREK İZLENİYOR: onlar çıktı değil SÖZLEŞME.
+site-graph-core/build-asan/
+site-graph-core/build-*/
+
 # Yerel araç/arşiv klasörleri — deploy'a girmez
 # Prototype_Design: 556MB Next.js prototip arşivi (node_modules dahil)
 Prototype_Design/

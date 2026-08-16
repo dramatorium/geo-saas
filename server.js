@@ -23,6 +23,7 @@ import dashboardRouter from './routes/dashboard.js';
 import authRouter from './routes/auth.js';
 import healthRouter from './routes/health.js';
 import insightsRouter from './routes/insights.js';
+import studioRouter from './routes/studio.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
 import blogRouter from './routes/blog.js';
@@ -168,7 +169,11 @@ const PANEL_PARCALARI = [
   '05-genel-bakis.js',
   '06-veri.js',
   '07-admin.js',
-  '08-yonlendirme.js',
+  /* ⚠️ STUDIO YÖNLENDİRMEDEN ÖNCE. `09-yonlendirme.js` sonunda `route()`
+     çağrılıyor ve o an Studio fonksiyonlarının tanımlı olması gerekiyor.
+     Bu yüzden eski `08-yonlendirme.js` 09'a kaydırıldı; numara süs değil. */
+  '08-studio.js',
+  '09-yonlendirme.js',
 ];
 const PANEL_KAYNAGI = PANEL_PARCALARI
   .map((f) => fs.readFileSync(path.join(PANEL_DIR, f), 'utf8'))
@@ -277,6 +282,11 @@ app.get([
      biri eklenirse yol Next'e düşer ve kullanıcı 404 görür. */
   '/kurulum',
   '/admin',
+  /* Content Studio'nun derin bağlantısı. Panel kabuğunun aynısını serviyor;
+     ayrımı `route()` içindeki `deepMap` yapıyor.
+     ⚠️ İKİZİ `landing/next.config.ts` -> EXPRESS_YOLLARI. Yalnız biri
+        eklenirse istek Next'e düşer ve kullanıcı yenilemede 404 görür. */
+  '/studio',
   '/billing',
   '/billing/result/:status',
   '/tenant/:tenantId',
@@ -427,6 +437,10 @@ app.use(express.static(path.join(__dirname, 'public'), { redirect: false }));
 // API routes (specific mounts first, generic /api last).
 app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/insights', insightsRouter);
+/* Okami Cloud Content Studio (sayfa seviyesinde içerik + revision + dağıtım).
+   ⚠️ `/api` catch-all"undan ÖNCE mount ediliyor: aşağıdaki `app.use('/api', …)`
+      daha genel ve önce eşleşseydi Studio rotaları hiç çalışmazdı. */
+app.use('/api/v1/studio', studioRouter);
 app.use('/api/v1/billing', billingRouter);
 /* ⚠️⚠️ `/api/billing` DE BAĞLI, `/api/edge` ile AYNI GEREKÇE: dış sistemlere
    verilmiş adresler yanlış sürüm ön ekiyle kaydedilmiş olabiliyor ve bunu
