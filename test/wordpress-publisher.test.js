@@ -96,6 +96,33 @@ test('connectWordpress farklı alan adındaki siteUrl’i reddeder (kendi sitesi
   assert.equal(requestFn.calls.length, 0); // doğrulama isteği bile atılmaz
 });
 
+test('connectWordpress public HTTP üzerinde Application Password göndermez', async () => {
+  prisma.__seed('tenant', [{ id: 'wp_http', name: 'HTTP Site', url: 'http://plain.example.com/' }]);
+  const requestFn = fakeRequest(() => ({ status: 200, data: { capabilities: { edit_posts: true } } }));
+  await assert.rejects(
+    () => connectWordpress(
+      'wp_http',
+      { username: 'editor', applicationPassword: APP_PASSWORD },
+      { requestFn },
+    ),
+    /HTTPS/,
+  );
+  assert.equal(requestFn.calls.length, 0);
+});
+
+test('connectWordpress yetenek bilgisi eksik kullanıcıyı yazabilir varsaymaz', async () => {
+  const requestFn = fakeRequest(() => ({ status: 200, data: {} }));
+  await assert.rejects(
+    () => connectWordpress(
+      TENANT_ID,
+      { username: 'subscriber', applicationPassword: APP_PASSWORD },
+      { requestFn },
+    ),
+    /içerik oluşturma yetkisi yok/,
+  );
+  assert.equal(await getWordpressConnection(TENANT_ID), null);
+});
+
 test('connectWordpress yanlış kimlikte (401) 400 fırlatır ve sır saklanmaz', async () => {
   const requestFn = fakeRequest(() => ({ status: 401, data: { message: 'reddedildi' } }));
   await assert.rejects(

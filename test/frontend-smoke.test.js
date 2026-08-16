@@ -209,11 +209,14 @@ test('onboarding offers a broad sector catalog while allowing custom sectors', (
 
 test('paid WordPress injector download serves the tracked, deployed zip (not the gitignored stale copy)', () => {
   const ctrl = readFileSync(path.join(ROOT, 'controllers', 'edgeKeyController.js'), 'utf8');
+  const server = readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   // Servis edilen zip git-tracked + deploy edilen public/downloads olmalı.
   assert.match(ctrl, /'public',\s*'downloads',\s*'geo-saas-injector\.zip'/);
   assert.doesNotMatch(ctrl, /'wp-plugin',\s*'geo-saas-injector\.zip'/, 'must not serve the gitignored wp-plugin zip');
   // Dosya gerçekten depoda var (deploy git archive ile taşır).
   assert.ok(existsSync(path.join(ROOT, 'public', 'downloads', 'geo-saas-injector.zip')), 'served zip must exist in repo');
+  assert.match(server, /app\.use\('\/downloads'/, 'entire static download tree must be denied before express.static');
+  assert.doesNotMatch(server, /app\.get\('\/downloads\/geo-saas-injector\.zip'/, 'exact-only deny is encoding-bypass prone');
 });
 
 test('tenant dashboard shows a SERP rank panel with trend + admin track button (cost-gated)', () => {

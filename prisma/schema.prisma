@@ -153,6 +153,9 @@ model Tenant {
   sharedReports     SharedReport[]
   gscConnection     GscConnection?
   wpConnection      WpConnection?
+  wordpressInstallations WordPressInstallation[]
+  wpDeploymentReceipts   WpDeploymentReceipt[]
+  wpConnectorNonces      WpConnectorNonce[]
 
   @@index([isActive])
   @@index([workspaceId])
@@ -283,11 +286,82 @@ model BoostRun {
   rolledBackFromId String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
+  wpDeploymentReceipt WpDeploymentReceipt?
 
   @@index([tenantId, createdAt])
   @@index([tenantId, status])
   @@index([status, deployedAt])
   @@index([rolledBackFromId])
+}
+
+/// Connector v2'yi çalıştıran tekil WordPress kurulumu. instanceId, eklentinin
+/// ilk aktivasyonda üretip WP options içinde sakladığı, sır olmayan sabit kimliktir.
+/// Edge anahtarı veya başka bir credential bu tabloda ASLA tutulmaz.
+model WordPressInstallation {
+  id               String   @id @default(cuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  instanceId       String   @unique
+  origin           String
+  pluginVersion    String?
+  wordpressVersion String?
+  phpVersion       String?
+  lastSeenAt       DateTime @default(now())
+  lastReceiptAt    DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  receipts         WpDeploymentReceipt[]
+
+  @@index([tenantId])
+  @@index([tenantId, lastSeenAt])
+}
+
+/// WordPress'in belirli bir Boost snapshot'ını doğrulayıp yerel LKG olarak
+/// sakladığına dair değişmez makbuz.
+/// Bu kayıt dağıtımı BEYAN eder; BoostRun'ı DEPLOYED/VERIFIED yapmaz. Canlı sayfa
+/// doğrulaması ayrı boostVerifier akışının sorumluluğudur.
+model WpDeploymentReceipt {
+  id               String                @id @default(cuid())
+  tenantId         String
+  tenant           Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  installationId   String
+  installation     WordPressInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  boostRunId       String                @unique
+  boostRun         BoostRun              @relation(fields: [boostRunId], references: [id], onDelete: Cascade)
+  idempotencyKey   String                @unique
+  protocolVersion  Int                   @default(2)
+  revision         String
+  origin           String
+  status           String
+  assets           Json
+  capabilities     Json
+  diagnostics      Json
+  requestHash      String
+  storedAt         DateTime?
+  receivedAt       DateTime              @default(now())
+
+  @@index([tenantId, receivedAt])
+  @@index([installationId, receivedAt])
+  @@index([requestHash])
+}
+
+/// İmzalı connector isteklerinin kalıcı replay koruması. Ham nonce yerine
+/// tenant-salted SHA-256 tutulur; süresi dolan satırlar örneklemeli istek-içi GC ile temizlenir.
+model WpConnectorNonce {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  edgeKeyId String
+  edgeKey   EdgeApiKey @relation(fields: [edgeKeyId], references: [id], onDelete: Cascade)
+  nonceHash String   @unique
+  method    String
+  path      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([edgeKeyId])
+  @@index([expiresAt])
 }
 
 /// Atıf takibi sonucu (zaman serisi).
@@ -628,6 +702,7 @@ model EdgeApiKey {
   createdAt  DateTime  @default(now())
   revokedAt  DateTime?
   lastUsedAt DateTime?
+  connectorNonces WpConnectorNonce[]
 
   @@index([tenantId])
   @@index([revokedAt])

@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.13.0
+Stable tag: 1.14.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,13 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.14.0 =
+* Connector v2: tenant anahtarı yalnız HTTPS kimlik başlığında taşınır; manifest istekleri ve STORED receipt'leri ayrıca HMAC-SHA256 ile imzalanır. Timestamp + nonce replay koruması eklendi.
+* Manifest asset'leri site origin'i, protokol, izinli tip, byte boyutu ve SHA-256 özeti doğrulanmadan uygulanmaz.
+* API hatasında son doğrulanmış manifest korunur; o da yoksa mevcut legacy asset uçlarıyla geriye uyumlu çalışma devam eder.
+* ETag/If-None-Match desteği, kalıcı installation UUID'si, capability/SEO eklentisi envanteri ve idempotent receipt tekrar kuyruğu eklendi.
+* HowTo meta-kutusu kaydetme düzeltildi; AI botlarının /llms.txt çekimleri yanıt sonlanmadan raporlanır.
 
 = 1.11.0 =
 * Meta AI trafik/dönüşüm atfı: meta.ai'dan gelen ziyaret ve dönüşümler artık AI-kaynaklı olarak tanınır (referrer listesi genişletildi). Grok (grok.com) zaten destekleniyordu.

@@ -2,7 +2,7 @@
  /**
   * Plugin Name: Okami Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. Okami hesabınıza bağlanır.
- * Version:     1.13.0
+ * Version:     1.14.0
  * Author:      Okami
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -12,6 +12,7 @@ defined('ABSPATH') || exit;
 
 define('GEO_SAAS_OPTION', 'geo_saas_settings');
 define('GEO_SAAS_CACHE_TTL', 5 * MINUTE_IN_SECONDS);
+define('GEO_SAAS_VERSION', '1.14.0');
 
 /** Sayfa/CDN cache'lerini temizlemeyi dener ve sonucu tanı paneli için saklar. */
 function geo_saas_purge_page_cache() {
@@ -134,7 +135,33 @@ function geo_saas_get_settings() {
 /** Yapılandırılmış + etkin mi? */
 function geo_saas_is_active() {
     $s = geo_saas_get_settings();
-    return $s['enabled'] === '1' && $s['tenant_id'] !== '' && $s['api_key'] !== '' && $s['api_base'] !== '';
+    if ($s['enabled'] !== '1' || $s['tenant_id'] === '' || $s['api_key'] === '' || $s['api_base'] === '') {
+        return false;
+    }
+    return !is_wp_error(Okami_Connector_Client::canonical_api_origin($s['api_base']));
+}
+
+// Connector v2: signed manifest + last-known-good cache + idempotent receipts.
+require_once __DIR__ . '/includes/connector-v2/functions.php';
+
+/**
+ * Build a credential-safe API URL. Public plaintext HTTP and redirects are
+ * deliberately unsupported because every edge request carries the tenant key.
+ *
+ * @param string $path Absolute or relative API path.
+ * @return string|WP_Error
+ */
+function geo_saas_api_url($path) {
+    $s = geo_saas_get_settings();
+    $origin = Okami_Connector_Client::canonical_api_origin($s['api_base']);
+    if (is_wp_error($origin)) {
+        return $origin;
+    }
+    $request_path = '/' . ltrim((string) $path, '/');
+    if (strpos($request_path, "\n") !== false || strpos($request_path, "\r") !== false) {
+        return new WP_Error('geo_saas_api_path', 'Okami API istek yolu geçersiz.');
+    }
+    return $origin . $request_path;
 }
 
 /**
@@ -151,13 +178,20 @@ function geo_saas_fetch($path, $cache_key) {
         return $cached === '' ? null : $cached;
     }
 
-    $s   = geo_saas_get_settings();
-    $url = trailingslashit($s['api_base']) . ltrim($path, '/');
+    $s = geo_saas_get_settings();
+    $url = geo_saas_api_url($path);
+    if (is_wp_error($url)) {
+        // Never downgrade the legacy fallback bearer to plaintext HTTP.
+        set_transient($cache_key, '', MINUTE_IN_SECONDS);
+        return null;
+    }
 
     // Tenant'a özel, döndürülebilir edge anahtarı (x-edge-key).
     $res = wp_remote_get($url, array(
-        'timeout' => 5,
-        'headers' => array('x-edge-key' => $s['api_key']),
+        'timeout'            => 5,
+        'redirection'        => 0,
+        'reject_unsafe_urls' => true,
+        'headers'            => array('x-edge-key' => $s['api_key']),
     ));
 
     if (is_wp_error($res) || (int) wp_remote_retrieve_response_code($res) !== 200) {
@@ -176,11 +210,16 @@ function geo_saas_post($path, $payload) {
     if (!geo_saas_is_active()) {
         return new WP_Error('geo_saas_not_active', 'Okami bağlantısı etkin değil.');
     }
-    $s   = geo_saas_get_settings();
-    $url = trailingslashit($s['api_base']) . ltrim($path, '/');
+    $s = geo_saas_get_settings();
+    $url = geo_saas_api_url($path);
+    if (is_wp_error($url)) {
+        return $url;
+    }
     $res = wp_remote_post($url, array(
-        'timeout' => 10,
-        'headers' => array(
+        'timeout'            => 10,
+        'redirection'        => 0,
+        'reject_unsafe_urls' => true,
+        'headers'            => array(
             'x-edge-key'   => $s['api_key'],
             'Content-Type' => 'application/json',
         ),
@@ -202,6 +241,16 @@ function geo_saas_get_jsonld() {
     if (!geo_saas_is_active()) {
         return '';
     }
+    $connector_manifest = geo_saas_connector_manifest();
+    $connector_asset = geo_saas_connector_asset_from_manifest($connector_manifest, 'JSON_LD');
+    if (is_array($connector_asset) && isset($connector_asset['content'])) {
+        return (string) $connector_asset['content'];
+    }
+    if (is_array($connector_manifest)) {
+        // A valid v2 manifest is authoritative. An intentionally empty
+        // rollback must remove the old asset, never revive the legacy cache.
+        return '';
+    }
     $s    = geo_saas_get_settings();
     $body = geo_saas_fetch('/api/v1/edge/assets/' . rawurlencode($s['tenant_id']), 'geo_saas_jsonld');
     if (!$body) {
@@ -219,6 +268,17 @@ function geo_saas_get_meta() {
     if (!geo_saas_is_active()) {
         return null;
     }
+    $connector_manifest = geo_saas_connector_manifest();
+    $connector_asset = geo_saas_connector_asset_from_manifest($connector_manifest, 'META_TAGS');
+    if (is_array($connector_asset) && isset($connector_asset['content'])) {
+        $connector_meta = json_decode((string) $connector_asset['content'], true);
+        if (is_array($connector_meta)) {
+            return $connector_meta;
+        }
+    }
+    if (is_array($connector_manifest)) {
+        return null;
+    }
     $s    = geo_saas_get_settings();
     $body = geo_saas_fetch('/api/v1/edge/assets/' . rawurlencode($s['tenant_id']), 'geo_saas_jsonld');
     if (!$body) {
@@ -231,6 +291,14 @@ function geo_saas_get_meta() {
 /** llms.txt markdown içeriğini getirir. */
 function geo_saas_get_llmstxt() {
     if (!geo_saas_is_active()) {
+        return null;
+    }
+    $connector_manifest = geo_saas_connector_manifest();
+    $connector_asset = geo_saas_connector_asset_from_manifest($connector_manifest, 'LLMS_TXT');
+    if (is_array($connector_asset) && isset($connector_asset['content'])) {
+        return (string) $connector_asset['content'];
+    }
+    if (is_array($connector_manifest)) {
         return null;
     }
     $s = geo_saas_get_settings();
@@ -757,9 +825,23 @@ add_action('init', function () {
         exit;
     }
 
+    // `init` runs before `template_redirect`; report this important crawler
+    // request here before the llms.txt response exits the WordPress lifecycle.
+    $llms_user_agent = isset($_SERVER['HTTP_USER_AGENT'])
+        ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT']))
+        : '';
+    if (function_exists('geo_saas_is_ai_crawler_ua')
+        && function_exists('geo_saas_report_crawl')
+        && geo_saas_is_ai_crawler_ua($llms_user_agent)) {
+        geo_saas_report_crawl($llms_user_agent, $path);
+    }
+
+    $connector_manifest = geo_saas_connector_manifest();
     $md = geo_saas_get_llmstxt();
     if ($md === null || $md === '') {
-        status_header(502);
+        // A validated v2 tombstone is an intentional removal (404). With no
+        // trusted manifest, absence means the upstream could not be reached.
+        status_header(is_array($connector_manifest) ? 404 : 502);
         header('Content-Type: text/plain; charset=utf-8');
         echo 'llms.txt not available';
         exit;
@@ -814,10 +896,15 @@ function geo_saas_ai_referrer_host($referrer) {
 /** AI-kaynaklı ziyareti edge API'ye NON-BLOCKING raporlar (siteyi yavaşlatmaz). */
 function geo_saas_report_visit($referrer_host, $path) {
     $s   = geo_saas_get_settings();
-    $url = trailingslashit($s['api_base']) . 'api/v1/edge/visit/' . rawurlencode($s['tenant_id']);
+    $url = geo_saas_api_url('/api/v1/edge/visit/' . rawurlencode($s['tenant_id']));
+    if (is_wp_error($url)) {
+        return;
+    }
     wp_remote_post($url, array(
         'blocking' => false, // fire-and-forget: yanıtı bekleme, sayfayı bloklama
         'timeout'  => 0.5,
+        'redirection'        => 0,
+        'reject_unsafe_urls' => true,
         'headers'  => array(
             'x-edge-key'   => $s['api_key'],
             'Content-Type' => 'application/json',
@@ -905,10 +992,15 @@ function geo_saas_is_ai_crawler_ua($ua) {
 /** AI tarayıcı çekimini edge API'ye NON-BLOCKING raporlar (yanıtı yavaşlatmaz). */
 function geo_saas_report_crawl($user_agent, $path) {
     $s   = geo_saas_get_settings();
-    $url = trailingslashit($s['api_base']) . 'api/v1/edge/crawl/' . rawurlencode($s['tenant_id']);
+    $url = geo_saas_api_url('/api/v1/edge/crawl/' . rawurlencode($s['tenant_id']));
+    if (is_wp_error($url)) {
+        return;
+    }
     wp_remote_post($url, array(
         'blocking' => false, // fire-and-forget: yanıtı bekleme, isteği bloklama
         'timeout'  => 0.5,
+        'redirection'        => 0,
+        'reject_unsafe_urls' => true,
         'headers'  => array(
             'x-edge-key'   => $s['api_key'],
             'Content-Type' => 'application/json',
@@ -921,9 +1013,9 @@ function geo_saas_report_crawl($user_agent, $path) {
     ));
 }
 
-// Öncelik 0: /llms.txt servisi (öncelik 1'de exit eder) dahil TÜM ön-yüz GET
-// çekimlerini görür. robots.txt/feed bilinçli HARİÇ TUTULMAZ — bir AI botunun
-// robots.txt veya llms.txt çekmesi de "seni tarıyor" sinyalidir (path kayıtta).
+// Diğer tüm ön-yüz GET çekimlerini görür. /llms.txt, `init` içinde yanıt
+// sonlandırılmadan hemen önce ayrıca raporlanır. robots.txt/feed bilinçli hariç
+// tutulmaz; bunlar da bir AI botunun siteyi taradığına dair yararlı sinyallerdir.
 add_action('template_redirect', function () {
     if (!geo_saas_is_active()) {
         return;
@@ -956,7 +1048,10 @@ add_action('template_redirect', function () {
  */
 function geo_saas_report_conversion($engine_host, $type, $value, $currency, $path) {
     $s   = geo_saas_get_settings();
-    $url = trailingslashit($s['api_base']) . 'api/v1/edge/conversion/' . rawurlencode($s['tenant_id']);
+    $url = geo_saas_api_url('/api/v1/edge/conversion/' . rawurlencode($s['tenant_id']));
+    if (is_wp_error($url)) {
+        return;
+    }
     $body = array('referrer' => $engine_host, 'type' => $type, 'path' => $path);
     if ($value !== null && $value !== '') {
         $body['value'] = $value;
@@ -967,6 +1062,8 @@ function geo_saas_report_conversion($engine_host, $type, $value, $currency, $pat
     wp_remote_post($url, array(
         'blocking' => false,
         'timeout'  => 0.5,
+        'redirection'        => 0,
+        'reject_unsafe_urls' => true,
         'headers'  => array(
             'x-edge-key'   => $s['api_key'],
             'Content-Type' => 'application/json',
@@ -1118,7 +1215,8 @@ function geo_saas_settings_page() {
     }
 
     if (isset($_POST['geo_saas_save']) && check_admin_referer('geo_saas_save_action', 'geo_saas_nonce')) {
-        update_option(GEO_SAAS_OPTION, array(
+        $old_settings = geo_saas_get_settings();
+        $new_settings = array(
             'api_base'    => esc_url_raw(trim(wp_unslash($_POST['api_base'] ?? ''))),
             'tenant_id'   => sanitize_text_field(wp_unslash($_POST['tenant_id'] ?? '')),
             'api_key'     => sanitize_text_field(wp_unslash($_POST['api_key'] ?? '')),
@@ -1134,7 +1232,16 @@ function geo_saas_settings_page() {
             'cloudflare_zone_id'   => sanitize_text_field(wp_unslash($_POST['cloudflare_zone_id'] ?? '')),
             'cloudflare_api_token' => sanitize_text_field(wp_unslash($_POST['cloudflare_api_token'] ?? '')),
             'apply_meta'           => isset($_POST['apply_meta']) ? '1' : '0',
-        ));
+        );
+        update_option(GEO_SAAS_OPTION, $new_settings);
+        if (geo_saas_connector_credentials_changed($old_settings, $new_settings)) {
+            // A manifest/receipt is bound to one tenant + key + API origin. Never
+            // carry credential-bound LKG data or queued receipts across rotation.
+            geo_saas_connector_clear_cache();
+        }
+        // A settings save should revalidate promptly while preserving the LKG
+        // when credentials themselves did not change.
+        delete_transient('geo_saas_connector_manifest_checked');
         delete_transient('geo_saas_jsonld');
         delete_transient('geo_saas_llmstxt');
         delete_transient('geo_saas_coaching');
@@ -1910,7 +2017,10 @@ function geo_saas_run_diagnostics() {
     $checks = array();
 
     // 1) API bağlantısı
-    $health = geo_saas_check_remote(trailingslashit($s['api_base']) . 'api/health', array('timeout' => 5));
+    $health_url = geo_saas_api_url('/api/health');
+    $health = is_wp_error($health_url)
+        ? array('code' => 0, 'body' => '', 'error' => $health_url->get_error_message())
+        : geo_saas_check_remote($health_url, array('timeout' => 5, 'redirection' => 0, 'reject_unsafe_urls' => true));
     if ($health['error']) {
         $checks[] = array('label' => 'API bağlantısı', 'tone' => 'critical', 'detail' => 'API adresine ulaşılamadı: ' . $health['error']);
     } elseif ($health['code'] === 200) {
@@ -1920,10 +2030,15 @@ function geo_saas_run_diagnostics() {
     }
 
     // 2) Edge anahtarı
-    $assets = geo_saas_check_remote(
-        trailingslashit($s['api_base']) . 'api/v1/edge/assets/' . rawurlencode($s['tenant_id']),
-        array('timeout' => 5, 'headers' => array('x-edge-key' => $s['api_key']))
-    );
+    $assets_url = geo_saas_api_url('/api/v1/edge/assets/' . rawurlencode($s['tenant_id']));
+    $assets = is_wp_error($assets_url)
+        ? array('code' => 0, 'body' => '', 'error' => $assets_url->get_error_message())
+        : geo_saas_check_remote($assets_url, array(
+            'timeout'            => 5,
+            'redirection'        => 0,
+            'reject_unsafe_urls' => true,
+            'headers'            => array('x-edge-key' => $s['api_key']),
+        ));
     if ($assets['error']) {
         $checks[] = array('label' => 'Edge anahtarı', 'tone' => 'critical', 'detail' => 'Doğrulanamadı: ' . $assets['error']);
     } elseif ($assets['code'] === 200) {
@@ -2331,7 +2446,7 @@ add_action('save_post', function ($post_id) {
         return;
     }
     $val     = isset($_POST['geo_saas_schema_type']) ? sanitize_text_field(wp_unslash($_POST['geo_saas_schema_type'])) : 'auto';
-    $allowed = array('auto', 'home', 'article', 'faq', 'service', 'contact', 'product', 'none');
+    $allowed = array('auto', 'home', 'article', 'faq', 'service', 'howto', 'contact', 'product', 'none');
     if (!in_array($val, $allowed, true)) {
         $val = 'auto';
     }
@@ -2344,5 +2459,8 @@ register_deactivation_hook(__FILE__, function () {
     delete_transient('geo_saas_llmstxt');
     delete_transient('geo_saas_coaching');
     delete_transient('geo_saas_content_drafts');
+    delete_transient('geo_saas_connector_manifest_checked');
+    delete_transient('geo_saas_connector_receipt_lock');
+    wp_clear_scheduled_hook('geo_saas_connector_retry_receipts');
     geo_saas_purge_page_cache();
 });

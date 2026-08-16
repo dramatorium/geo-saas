@@ -158,16 +158,25 @@ export function computeQueryImpact(baselineQueries, afterQueries, targetQueries 
     const key = normalizeQuery(q);
     const before = baselineQueries?.[key];
     const after = afterQueries?.[key];
-    if (!after) {
-      queries.push({ query: q, before: before ? round2(before.rate) : null, after: null, delta: null, measured: false });
+    // Etki yalnız AYNI sorgunun deploy öncesi ve sonrası ölçümü varsa hesaplanır.
+    // Baseline yokken 0 varsaymak yeni bir sorguyu sahte 0→X iyileşmesi yapar ve
+    // kanıt olmadan VERIFIED durumuna taşıyabilir.
+    if (!before || !after) {
+      queries.push({
+        query: q,
+        before: before ? round2(before.rate) : null,
+        after: after ? round2(after.rate) : null,
+        delta: null,
+        measured: false,
+      });
       continue;
     }
-    const beforeRate = before ? before.rate : 0;
+    const beforeRate = before.rate;
     const delta = after.rate - beforeRate;
     queries.push({ query: q, before: round2(beforeRate), after: round2(after.rate), delta: round2(delta), measured: true });
     sumDelta += delta;
     measured += 1;
-    if (before && before.total) { bV += before.visible || 0; bT += before.total; }
+    if (before.total) { bV += before.visible || 0; bT += before.total; }
     aV += after.visible || 0; aT += after.total || 0;
   }
   const avgDelta = measured ? sumDelta / measured : 0;

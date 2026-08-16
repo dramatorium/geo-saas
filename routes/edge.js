@@ -26,6 +26,10 @@ import {
   revokeTenantEdgeKey,
   downloadWordpressInjector,
 } from '../controllers/edgeKeyController.js';
+import {
+  edgeWordpressConnectorManifestHandler,
+  edgeWordpressDeploymentReceiptHandler,
+} from '../controllers/wordpressConnectorController.js';
 
 const router = Router();
 
@@ -70,5 +74,19 @@ router.post('/crawl/:tenantId', beaconLimiter, asyncHandler(edgeCrawlHandler));
 
 // AI-atıflı dönüşüm (beacon, A2): AI ziyaretinin form/arama/satın almaya dönüşmesi.
 router.post('/conversion/:tenantId', beaconLimiter, asyncHandler(edgeConversionHandler));
+
+// Connector v2: tenant edge key + timestamped HMAC + persistent nonce replay guard.
+// The manifest is private/deterministic; receipts are immutable declarations and
+// never mutate BoostRun deployment/verification state.
+router.get(
+  '/connector/:tenantId/manifest',
+  edgeLimiter,
+  asyncHandler(edgeWordpressConnectorManifestHandler)
+);
+router.post(
+  '/connector/:tenantId/deployments/:boostRunId/receipt',
+  edgeLimiter,
+  asyncHandler(edgeWordpressDeploymentReceiptHandler)
+);
 
 export default router;

@@ -181,8 +181,11 @@ app.get('/badge/:file', async (req, res) => {
   }
 });
 
-// Injector ZIP yalnız ücretli planlarda authenticated API üzerinden indirilir.
-app.get('/downloads/geo-saas-injector.zip', (_req, res) => res.status(404).end());
+// Injector paketleri yalnız ücretli planlarda authenticated API üzerinden
+// indirilir. Tüm /downloads ağacını statik middleware'den ÖNCE kapatmak,
+// dosya adındaki karakterlerin URL-encode edilerek exact rota korumasının
+// aşılmasını da engeller.
+app.use('/downloads', (_req, res) => res.status(404).end());
 
 // Agentic web (Web 4.0): AI ajanları için keşif + araç yüzeyi.
 app.get('/.well-known/ai-plugin.json', (_req, res) =>

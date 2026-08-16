@@ -91,3 +91,15 @@ test('computeQueryImpact: sonraki taramada yoksa → pending (measured 0)', () =
   assert.equal(r.verdict, 'pending');
   assert.equal(r.measured, 0);
 });
+
+test('computeQueryImpact: baseline yoksa sonraki görünürlüğü sahte 0→X iyileşmesi saymaz', () => {
+  const r = computeQueryImpact({}, {
+    q1: { query: 'q1', visible: 3, total: 3, rate: 1 },
+  }, ['q1']);
+  assert.equal(r.verdict, 'pending');
+  assert.equal(r.measured, 0);
+  assert.deepEqual(r.queries[0], {
+    query: 'q1', before: null, after: 1, delta: null, measured: false,
+  });
+  assert.equal(r.aggregate.significant, false);
+});

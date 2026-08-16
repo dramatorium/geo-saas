@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node server.js",
     "build:css": "tailwindcss -c tailwind.config.cjs -i styles/tailwind-input.css -o public/tailwind.css --minify",
+    "build:wp-plugin": "./scripts/package-wordpress-plugin.sh",
     "poc:citation": "node scripts/citation-poc.js",
     "poc:proxy": "node scripts/proxy-poc.js",
     "poc:onboard": "node scripts/onboard-poc.js",

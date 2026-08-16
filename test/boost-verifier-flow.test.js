@@ -123,6 +123,27 @@ test('measureBoostImpact: 7g sonrası görünürlük arttı → VERIFIED', async
   assert.equal(run.impact.queries[0].after, 1);
 });
 
+test('measureBoostImpact: deploy baseline yoksa sonraki görünürlük VERIFIED yapmaz', async () => {
+  const deployedAt = new Date(Date.now() - 8 * 86_400_000);
+  prisma.__seed('boostRun', [{
+    id: 'b-no-baseline', tenantId: 't1', status: 'DEPLOYED', source: 'ASSET_GENERATION',
+    targetQueries: [Q], focusTopics: [], beforeAssets: [], afterAssets: [],
+    deployedAt, baselineQueries: null,
+  }]);
+  prisma.__seed('citationMetric', [{
+    id: 'm-no-baseline', tenantId: 't1', score: 100, scannedAt: new Date(),
+    competitorMentions: {}, selfMentions: { runs: runs(Q, 3, 3) },
+  }]);
+
+  const out = await measureBoostImpact('b-no-baseline');
+  assert.equal(out.status, 'DEPLOYED');
+  assert.equal(out.impact.verdict, 'pending');
+  assert.equal(out.impact.measured, 0);
+  const run = await prisma.boostRun.findUnique({ where: { id: 'b-no-baseline' } });
+  assert.equal(run.status, 'DEPLOYED');
+  assert.match(run.verifyNote, /ölçülemedi/);
+});
+
 test('measureBoostImpact: motor seti değişince yanlış "worse" → rollback ÖNERİLMEZ (kompozisyon guard)', async () => {
   const deployedAt = new Date(Date.now() - 8 * 86_400_000);
   prisma.__seed('boostRun', [{

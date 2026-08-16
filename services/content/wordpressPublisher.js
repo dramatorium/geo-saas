@@ -64,6 +64,11 @@ function resolveSiteUrl(candidate, tenantUrl) {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new AppError('WordPress adresi http/https olmalı.', 400);
   }
+  // Application Password, HTTP Basic ile taşınır. Public HTTP üzerinde sır
+  // ağda açık metin sayılır; bu aktüatör yalnız TLS ile bağlanır.
+  if (parsed.protocol !== 'https:') {
+    throw new AppError('WordPress bağlantısı HTTPS kullanmalıdır.', 400);
+  }
   if (!sameHost(parsed.toString(), tenantUrl)) {
     throw new AppError('WordPress adresi tenant websitesiyle aynı alan adında olmalı.', 400);
   }
@@ -164,7 +169,7 @@ export async function connectWordpress(tenantId, { username, applicationPassword
     throw new AppError(wpErrorMessage(response, `WordPress REST beklenmedik yanıt: ${response.status}.`), 502);
   }
   const caps = response.data?.capabilities || {};
-  if (caps.publish_posts === false && caps.edit_posts === false) {
+  if (caps.edit_posts !== true && caps.publish_posts !== true) {
     throw new AppError('Bu WordPress kullanıcısının içerik oluşturma yetkisi yok.', 400);
   }
 
