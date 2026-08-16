@@ -36,6 +36,31 @@
 
 /* Acik dokumanin duzenlenmemis hali: "kaydedilmemis degisiklik" uyarisi bunun
    uzerinden hesaplaniyor. Kullanici sekme degistirdiginde kaybolmamali. */
+/**
+ * `background-image` ozniteligini GUVENLI uretir.
+ *
+ * ⚠️⚠️ `esc()` BU BAGLAMDA KORUMAZ (08-17 hata duzeltmesi). `esc` tek tirnagi
+ *    `&#39;` yapiyor, ama HTML cozucusu onu oznitelik degerine yazarken GERI
+ *    `'` haline getiriyor; yani deger CSS `url()` icinden KACABILIYORDU.
+ *    Olculdu: "https://x/a');position:fixed;inset:0;z-index:99;background:%23000;--x:url('b"
+ *    girdisi onizleme kutusunu tum ekrani kaplayan bir katmana ceviriyordu.
+ *    Sunucu tarafi da bu adresi geciriyor (`seoShape` yalnizca `new URL()` ve
+ *    http/https denetliyor, tek tirnagi yuzde-kodlamiyor).
+ *    JS calistirma yok, yani XSS degil; ama ayni workspace'teki bir uye
+ *    baskasinin ekranini bozabiliyor ve `background-image` ile disariya
+ *    "bu kullanici bu dokumani acti" sinyali gonderebiliyordu.
+ * ⚠️ Asil ders: `esc()` HER YERDE yetmez. HTML metni icin yeterli, CSS `url()`
+ *    ve JS baglami icin DEGIL.
+ */
+function studioArkaplanStili(url) {
+  const ham = String(url || '').trim();
+  if (!ham) return '';
+  // Yalniz http/https ve CSS/oznitelik kacisina yarayan karakter YOK.
+  if (!/^https?:\/\//i.test(ham)) return '';
+  if (/["'()\\;<>\s]/.test(ham)) return '';
+  return ` style="background-image:url(&quot;${esc(encodeURI(ham))}&quot;)"`;
+}
+
 const studioDurum = {
   tenantId: null,
   documentId: null,
@@ -43,6 +68,78 @@ const studioDurum = {
   hedefler: [],
   sonRevision: null,
 };
+
+/**
+ * AI uretim yoklamasi icin NESIL sayaci.
+ *
+ * ⚠️⚠️ 08-17'de olculdu: yoklama dongusu 60 saniye boyunca (20 tur x 3 sn)
+ *    caliisiyor ve bittiginde `#st-diff` kabini TAZE arayip iceriye "Onayla"
+ *    dugmesi basiyordu. Kullanici bu sure icinde BASKA bir dokumana gecerse o
+ *    kap artik YENI dokumanin kabi oluyor: A sayfasinin farki ve onay dugmesi
+ *    B sayfasinin ekranina basiliyor, dinleyici de A'nin revision'ini
+ *    onayliyordu. Yani kullanici B'ye bakarken A'yi dagitim kapisindan
+ *    geciriyordu. Panelin baska yerindeki tarama dongusu (`runScan`) bu kaliba
+ *    zaten sahip; Studio'ya kopyalanmamisti.
+ */
+let studioAiNesil = 0;
+
+/**
+ * Ust cubuktan SITE DEGISTIRILDIGINDE cagrilir.
+ *
+ * ⚠️⚠️ CAGRILMAK ZORUNDA (08-17 hata duzeltmesi). Site degistirmek yalnizca
+ *    `wireOverviewData()` cagiriyordu ve o fonksiyonun yeniden bagladigi
+ *    ekranlar listesinde STUDIO YOKTU. `wireStudio` ise SADECE
+ *    `ovSwitch('studio')` icinden cagriliyor, tenant degisiminde kosmuyordu.
+ *    Sonuc iki katmanliydi:
+ *      • Bes kutu da ONCEKI musterinin verisiyle ekranda kaliyor, ust cubukta
+ *        YENI site yaziyordu. Studio ekraninda site adini gosteren baska bir
+ *        isaret yok, yani ekrandaki tek referans ust cubuk ve o yalan
+ *        soyluyordu: bir musterinin sayfa basliklari, meta metinleri, analiz
+ *        bulgulari ve dagitim gecmisi digerinin adi altinda gorunuyordu.
+ *      • Daha agiri: acik dokumanin dugmeleri closure'daki ESKI tenant kimligine
+ *        bagliydi. Kullanici B'de oldugunu sanip "Hedefe teslim et"e basinca
+ *        istek A'ya gidiyor, A musterisinin WordPress'ine icerik basiliyordu.
+ *
+ * ⚠️ Ekran GORUNUR DEGILSE yeniden cekmiyoruz: dort gereksiz istek olurdu.
+ *    Sifirlama yine de yapiliyor, boylece Studio'ya sonradan girildiginde bayat
+ *    veri bir an bile gorunmuyor; `tenantId` null birakildigi icin `ovSwitch`
+ *    ekrani yeniden kuruyor.
+ */
+function studioTenantDegisti(yeniTenantId) {
+  studioSifirla();
+  studioDurum.tenantId = null;
+
+  const ekran = document.querySelector('.screen[data-screen="studio"]');
+  const gorunur = ekran && ekran.style.display !== 'none';
+  if (gorunur && yeniTenantId) wireStudio(yeniTenantId);
+}
+
+/**
+ * Studio ekranini KOKTEN sifirlar.
+ *
+ * ⚠️⚠️ TENANT DEGISINCE CAGRILMAK ZORUNDA (08-17 hata duzeltmesi). Ust cubuktan
+ *    site degistirmek yalnizca `wireOverviewData()` cagiriyordu ve o fonksiyonun
+ *    yeniden bagladigi ekranlar listesinde STUDIO YOKTU. Sonuc:
+ *      • Bes kutunun (`overview`, `docs`, `brand`, `install`, `detail`) hepsi
+ *        ONCEKI musterinin verisiyle ekranda kaliyor, ust cubukta YENI site
+ *        yaziyordu. Bir musterinin sayfa basliklari, meta metinleri, analiz
+ *        bulgulari ve dagitim gecmisi digerinin adi altinda gosteriliyordu.
+ *      • Daha agiri: acik dokumanin dugmeleri closure'daki ESKI tenant kimligine
+ *        bagliydi. Kullanici B'de oldugunu sanip "Hedefe teslim et"e basinca
+ *        istek A'ya gidiyor, yani A musterisinin WordPress'ine icerik
+ *        basiliyordu.
+ */
+function studioSifirla() {
+  studioDurum.documentId = null;
+  studioDurum.temizForm = null;
+  studioDurum.hedefler = [];
+  studioDurum.sonRevision = null;
+  studioAiNesil += 1;   // ucusan yoklama donguleri kendini iptal etsin
+  for (const id of ['studio-overview', 'studio-docs', 'studio-brand', 'studio-install', 'studio-detail']) {
+    const kap = document.getElementById(id);
+    if (kap) kap.innerHTML = '';
+  }
+}
 
 /** Formun su anki hali (karsilastirilabilir, kararli anahtar sirasi). */
 function studioFormOku() {
@@ -64,6 +161,21 @@ function studioFormOku() {
 
 function studioKirliMi() {
   if (!studioDurum.temizForm) return false;
+  /* ⚠️⚠️ FORM DOM'DA MI (08-17 hata duzeltmesi). Panel yeniden cizilince
+     (tarayici GERI dugmesi -> `renderOverview()`, ya da "Yeni site ekle" ->
+     `onboardingWizardShell()`) `#st-title` ve kardesleri yok oluyor ama
+     `studioDurum.temizForm` eski JSON'u tutmaya devam ediyordu. `studioFormOku`
+     artik tumu bos bir nesne donduruyor, karsilastirma hep FARKLI cikiyor ve
+     bayrak KALICI olarak takili kaliyordu:
+       • Sekme kapatilirken/yenilenirken tarayici "degisiklikleriniz kaybolabilir"
+         uyarisi cikariyordu, kullanici hicbir sey degistirmemisken.
+       • Sonraki her "Ac" tiklamasinda yanlis "Kaydedilmemis degisiklikleriniz
+         var" onayi cikiyor, Iptal denirse dokuman HIC acilmiyordu.
+     Form yoksa karsilastiracak bir sey de yok: bayrak temizleniyor. */
+  if (!document.getElementById('st-title')) {
+    studioDurum.temizForm = null;
+    return false;
+  }
   try { return JSON.stringify(studioFormOku()) !== studioDurum.temizForm; }
   catch { return false; }
 }
@@ -260,27 +372,45 @@ async function studioDokumanlar(tid) {
 
   try {
     const { documents } = await api(`/api/v1/studio/${encodeURIComponent(tid)}/documents`);
-    if (!documents.length) {
-      kap.innerHTML = studioBosDurum(
-        'Henuz dokuman yok',
-        'Studio sayfa bazinda calisir. Once sitenizden sayfa ekleyin ya da WordPress baglantinizdan kesfedin.',
-        '<button id="studio-doc-ekle" class="rounded-lg bg-emerald-500/90 px-3 py-1.5 text-xs font-semibold text-black hover:bg-emerald-400">Sayfa ekle</button>'
-      );
-      document.getElementById('studio-doc-ekle')?.addEventListener('click', () => studioDokumanEkle(tid));
-      return;
-    }
 
-    kap.innerHTML = `
+    /* ⚠️⚠️ KESIF ARAC CUBUGU LISTEDEN BAGIMSIZ (08-17 hata duzeltmesi).
+       Eskiden "Site haritasindan bul", "WordPress'ten bul" ve "Site grafigini
+       cikar" dugmeleri YALNIZ dolu listenin baslik satirinda basiliyordu; bos
+       durumda tek dugme "Sayfa ekle" (elle bir adres soran prompt) idi. Oysa
+       bos durum metni aynen "WordPress baglantinizdan kesfedin" diyordu:
+       kullaniciya YAPAMAYACAGI bir is tarif ediliyordu. Studio'nun toplu
+       kurulum yolu, kullanici en az bir sayfayi ELLE yazana kadar erisilemez
+       durumdaydi ve bu her musterinin ILK gordugu ekran. */
+    const aracCubugu = `
       <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div class="text-xs text-gray-400">${documents.length} sayfa</div>
         <div class="flex flex-wrap gap-2">
           <button id="studio-kesif-sitemap" class="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:bg-white/10">Site haritasindan bul</button>
           <button id="studio-kesif-connector" class="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:bg-white/10">WordPress"ten bul</button>
           <button id="studio-sitegraph" class="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:bg-white/10">Site grafigini cikar</button>
-          <button id="studio-doc-ekle" class="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:bg-white/10">Sayfa ekle</button>
+          <button id="studio-doc-ekle" class="rounded-lg bg-emerald-500/90 px-3 py-1.5 text-xs font-semibold text-black hover:bg-emerald-400">Sayfa ekle</button>
         </div>
       </div>
-      <div id="studio-kesif-sonuc" class="mb-3"></div>
+      <div id="studio-kesif-sonuc" class="mb-3"></div>`;
+
+    /** Arac cubugu her iki dalda da ayni; dinleyiciler tek yerden baglaniyor. */
+    const araclariBagla = () => {
+      document.getElementById('studio-doc-ekle')?.addEventListener('click', () => studioDokumanEkle(tid));
+      document.getElementById('studio-kesif-sitemap')?.addEventListener('click', () => studioKesif(tid, 'sitemap'));
+      document.getElementById('studio-kesif-connector')?.addEventListener('click', () => studioKesif(tid, 'connector'));
+      document.getElementById('studio-sitegraph')?.addEventListener('click', () => studioSiteGrafik(tid));
+    };
+
+    if (!documents.length) {
+      kap.innerHTML = aracCubugu + studioBosDurum(
+        'Henuz dokuman yok',
+        'Studio sayfa bazinda calisir. Yukaridaki dugmelerle site haritanizdan ya da WordPress baglantinizdan toplu kesif yapabilir, tek bir adresi elle de ekleyebilirsiniz.'
+      );
+      araclariBagla();
+      return;
+    }
+
+    kap.innerHTML = aracCubugu + `
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs">
           <thead class="text-gray-500">
@@ -316,10 +446,7 @@ async function studioDokumanlar(tid) {
         </table>
       </div>`;
 
-    document.getElementById('studio-doc-ekle')?.addEventListener('click', () => studioDokumanEkle(tid));
-    document.getElementById('studio-kesif-sitemap')?.addEventListener('click', () => studioKesif(tid, 'sitemap'));
-    document.getElementById('studio-kesif-connector')?.addEventListener('click', () => studioKesif(tid, 'connector'));
-    document.getElementById('studio-sitegraph')?.addEventListener('click', () => studioSiteGrafik(tid));
+    araclariBagla();
     kap.querySelectorAll('[data-studio-ac]').forEach((btn) => {
       btn.addEventListener('click', () => studioDokumanAc(tid, btn.getAttribute('data-studio-ac')));
     });
@@ -341,14 +468,22 @@ async function studioKesif(tid, kaynak) {
       body: kaynak === 'connector' ? { connectorType: 'WORDPRESS' } : {},
     });
     const r = yanit.result || {};
-    if (kutu) {
-      kutu.innerHTML = `<div class="rounded-lg border border-white/10 bg-white/5 p-2.5 text-[11px] text-gray-300">
+    /* ⚠️⚠️ OZET LISTEDEN SONRA BASILIYOR (08-17 hata duzeltmesi). Eskiden ozet
+       once yaziliyor, hemen ardindan `studioDokumanlar(tid)` ILK `await`inden
+       ONCE, senkron olarak `#studio-docs`u komple eziyordu. `#studio-kesif-sonuc`
+       o kabin cocugu oldugu icin ozet TEK KARE BILE boyanmadan yok oluyordu:
+       sunucu "Site haritasinda sayfa bulunamadi" dese bile kullanici HICBIR SEY
+       gormuyor ve dugmenin bozuk oldugunu dusunuyordu. Hata dali `studioDokumanlar`
+       cagirmadigi icin gorunuyordu, yani basari sessiz hata gorunur: tam tersi. */
+    await studioDokumanlar(tid);
+    const tazeKutu = document.getElementById('studio-kesif-sonuc');
+    if (tazeKutu) {
+      tazeKutu.innerHTML = `<div class="rounded-lg border border-white/10 bg-white/5 p-2.5 text-[11px] text-gray-300">
         ${r.created || 0} yeni sayfa, ${r.updated || 0} guncellendi${r.skipped ? `, ${r.skipped} atlandi` : ''}.
         ${yanit.note ? `<div class="mt-1 text-gray-500">${esc(yanit.note)}</div>` : ''}
         ${(r.errors || []).length ? `<div class="mt-1 text-amber-300">${esc(r.errors[0].message || '')}</div>` : ''}
       </div>`;
     }
-    studioDokumanlar(tid);
   } catch (err) {
     if (kutu) {
       /* ⚠️ "Bulunamadi" ile "hata" AYRI: site haritasi olmayan site normaldir,
@@ -403,7 +538,7 @@ async function studioDokumanEkle(tid) {
     toast('Sayfa eklendi.', 'ok');
     studioDokumanlar(tid);
   } catch (err) {
-    toast(err.message || 'Sayfa eklenemedi.', 'err');
+    toast(err.message || 'Sayfa eklenemedi.', 'error');
   }
 }
 
@@ -580,7 +715,7 @@ function studioSosyalFormu(live) {
       <div>
         <div class="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Paylasim onizlemesi</div>
         <div class="overflow-hidden rounded-xl border border-white/10 bg-black/30">
-          <div id="st-og-preview-img" class="aspect-[1.91/1] bg-white/5 bg-cover bg-center"${live.ogImageUrl ? ` style="background-image:url('${esc(live.ogImageUrl)}')"` : ''}></div>
+          <div id="st-og-preview-img" class="aspect-[1.91/1] bg-white/5 bg-cover bg-center"${studioArkaplanStili(live.ogImageUrl)}></div>
           <div class="p-3">
             <div id="st-og-preview-title" class="text-sm text-white truncate">${esc(live.ogTitle || 'Baslik yok')}</div>
             <div id="st-og-preview-desc" class="text-[11px] text-gray-400 line-clamp-2">${esc(live.ogDescription || '')}</div>
@@ -737,7 +872,7 @@ function studioOlaylariBagla(tid, documentId) {
         studioKirliGoster();
         studioSchemaDogrula(tid);
       } catch (err) {
-        toast(err.message || 'Sablon alinamadi.', 'err');
+        toast(err.message || 'Sablon alinamadi.', 'error');
       }
     });
   });
@@ -818,7 +953,7 @@ async function studioRevisionOlustur(tid, documentId) {
   let schemaJson = null;
   if (form.schemaJson) {
     try { schemaJson = JSON.parse(form.schemaJson); }
-    catch { toast('Schema gecerli JSON degil.', 'err'); return; }
+    catch { toast('Schema gecerli JSON degil.', 'error'); return; }
   }
 
   try {
@@ -836,7 +971,7 @@ async function studioRevisionOlustur(tid, documentId) {
       toast('Revision olusturuldu ama dogrulamayi GECEMEDI.', 'info');
     }
   } catch (err) {
-    toast(err.message || 'Revision olusturulamadi.', 'err');
+    toast(err.message || 'Revision olusturulamadi.', 'error');
   }
 }
 
@@ -884,8 +1019,8 @@ async function studioIncelemeAkisi(tid, revisionId) {
       <div class="rounded-lg border border-white/5 bg-white/5 p-2">
         <div class="text-[10px] uppercase tracking-wide text-gray-500">${esc(c.field)}</div>
         <div class="mt-1 grid gap-1 sm:grid-cols-2">
-          <div class="rounded bg-red-500/10 px-2 py-1 text-[11px] text-red-200 break-words"><span class="text-red-400/70">once:</span> ${esc(String(c.before ?? '(bos)')).slice(0, 300)}</div>
-          <div class="rounded bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-200 break-words"><span class="text-emerald-400/70">sonra:</span> ${esc(String(c.after ?? '(bos)')).slice(0, 300)}</div>
+          <div class="rounded bg-red-500/10 px-2 py-1 text-[11px] text-red-200 break-words"><span class="text-red-400/70">once:</span> ${esc(String(c.before ?? '(bos)').slice(0, 300))}</div>
+          <div class="rounded bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-200 break-words"><span class="text-emerald-400/70">sonra:</span> ${esc(String(c.after ?? '(bos)').slice(0, 300))}</div>
         </div>
       </div>`).join('');
 
@@ -911,17 +1046,17 @@ async function studioIncelemeAkisi(tid, revisionId) {
       try {
         await api(`/api/v1/studio/${encodeURIComponent(tid)}/revisions/${encodeURIComponent(revisionId)}/submit`, { method: 'POST' });
         toast('Revision incelemeye gonderildi.', 'ok');
-      } catch (err) { toast(err.message || 'Gonderilemedi.', 'err'); }
+      } catch (err) { toast(err.message || 'Gonderilemedi.', 'error'); }
     });
     document.getElementById('st-onayla')?.addEventListener('click', async () => {
       try {
         await api(`/api/v1/studio/${encodeURIComponent(tid)}/revisions/${encodeURIComponent(revisionId)}/approve`, { method: 'POST' });
         toast('Revision onaylandi. Dagitim icin hedef secin.', 'ok');
         studioDokumanAc(tid, studioDurum.documentId);
-      } catch (err) { toast(err.message || 'Onaylanamadi.', 'err'); }
+      } catch (err) { toast(err.message || 'Onaylanamadi.', 'error'); }
     });
   } catch (err) {
-    toast(err.message || 'Fark alinamadi.', 'err');
+    toast(err.message || 'Fark alinamadi.', 'error');
   }
 }
 
@@ -936,7 +1071,7 @@ async function studioAnalizEt(tid, documentId) {
     else toast(`Analiz tamamlandi. Puan: ${analysis.score}`, 'ok');
     studioDokumanAc(tid, documentId);
   } catch (err) {
-    toast(err.message || 'Analiz basarisiz.', 'err');
+    toast(err.message || 'Analiz basarisiz.', 'error');
   }
 }
 
@@ -954,6 +1089,21 @@ async function studioAnalizEt(tid, documentId) {
  *    oldugunda listede gorunecek" diyoruz; is kuyrukta yasamaya devam ediyor.
  */
 async function studioAiUret(tid, documentId, task) {
+  /* ⚠️⚠️ NESIL KORUMASI (08-17 hata duzeltmesi). Bu dongu 60 saniye boyunca
+     (20 tur x 3 sn) calisiyor ve bittiginde `#st-diff` kabini TAZE arayip
+     iceriye "Onayla" dugmesi basiyor. Kullanici bu sure icinde BASKA bir
+     dokumana gecerse o kap artik YENI dokumanin kabi oluyordu: A sayfasinin
+     farki ve onay dugmesi B sayfasinin ekranina basiliyor, dinleyici de A'nin
+     revision'ini onayliyordu. Yani kullanici B'ye bakarken A'yi dagitim
+     kapisindan geciriyordu; yanlis sayfa yayina aliniyordu.
+     Ayrica `kap` yeniden cizim sonrasi DOM'dan kopmus bir dugum oldugu icin
+     "Uretilen taslak" kutusu hicbir yere yazilmiyor, uretim kullanici icin
+     sessizce kayboluyordu.
+     Cozum, panelin tarama dongusunde (`runScan`) zaten kullanilan kalip:
+     her turda neslin ve acik dokumanin hala ayni oldugunu dogrula. */
+  const nesil = ++studioAiNesil;
+  const gecerliMi = () => nesil === studioAiNesil && studioDurum.documentId === documentId;
+
   const kap = document.getElementById('st-writer-sonuc');
   if (kap) kap.innerHTML = studioYukleniyor(2);
 
@@ -971,7 +1121,7 @@ async function studioAiUret(tid, documentId, task) {
     );
   } catch (err) {
     if (kap) kap.innerHTML = '';
-    toast(err.message || 'Uretim kuyruga alinamadi.', 'err');
+    toast(err.message || 'Uretim kuyruga alinamadi.', 'error');
     return;
   }
 
@@ -983,6 +1133,8 @@ async function studioAiUret(tid, documentId, task) {
 
   for (let tur = 0; tur < 20; tur += 1) {
     await new Promise((r) => setTimeout(r, 3000));
+    // ⚠️ Kullanici baska bir dokumana ya da siteye gectiyse SESSIZCE cik.
+    if (!gecerliMi()) return;
     let detay;
     try {
       detay = await api(`/api/v1/studio/${encodeURIComponent(tid)}/documents/${encodeURIComponent(documentId)}`);
@@ -1004,6 +1156,9 @@ async function studioAiUret(tid, documentId, task) {
         </div>`;
     }
 
+    // ⚠️ Yaziya BASMADAN once son bir kez dogrula: iki `await` arasinda
+    //    kullanici dokuman degistirmis olabilir.
+    if (!gecerliMi()) return;
     if (yeni.validationState === 'PASSED') {
       studioIncelemeAkisi(tid, yeni.id);
     } else {
@@ -1032,7 +1187,7 @@ async function studioOnizle(tid) {
     const dosyalar = Object.keys(preview.artifacts || {});
     toast(dosyalar.length ? `Onizleme hazir: ${dosyalar.join(', ')}` : 'Onizleme hazir.', 'ok');
   } catch (err) {
-    toast(err.message || 'Onizlenemedi.', 'err');
+    toast(err.message || 'Onizlenemedi.', 'error');
   }
 }
 
@@ -1046,7 +1201,7 @@ async function studioTeslimEt(tid) {
     const sonuc = await api(`/api/v1/studio/${encodeURIComponent(tid)}/revisions/${encodeURIComponent(revisionId)}/deliver`,
       { method: 'POST', body: { targetId } });
     if (sonuc.deployment.state === 'FAILED') {
-      toast(`Teslim basarisiz: ${sonuc.deployment.failureReason || 'bilinmeyen'}`, 'err');
+      toast(`Teslim basarisiz: ${sonuc.deployment.failureReason || 'bilinmeyen'}`, 'error');
     } else {
       /* ⚠️ "Yayinlandi" DEMIYORUZ. Teslim edilmis olmak canlida gorunmek degil. */
       toast('Teslim edildi. Canlida gorundugunu dogrulamak icin "Canlida dogrula" adimini calistirin.', 'ok');
@@ -1056,7 +1211,7 @@ async function studioTeslimEt(tid) {
     }
     studioDokumanAc(tid, studioDurum.documentId);
   } catch (err) {
-    toast(err.message || 'Teslim edilemedi.', 'err');
+    toast(err.message || 'Teslim edilemedi.', 'error');
   }
 }
 
@@ -1069,7 +1224,7 @@ async function studioCanliDogrula(tid, deploymentId) {
     else toast(verification?.note || 'Canlida dogrulanamadi.', 'info');
     studioDokumanAc(tid, studioDurum.documentId);
   } catch (err) {
-    toast(err.message || 'Dogrulanamadi.', 'err');
+    toast(err.message || 'Dogrulanamadi.', 'error');
   }
 }
 
@@ -1085,7 +1240,7 @@ async function studioEtkiOlc(tid, deploymentId) {
     }
     studioDokumanAc(tid, studioDurum.documentId);
   } catch (err) {
-    toast(err.message || 'Olculemedi.', 'err');
+    toast(err.message || 'Olculemedi.', 'error');
   }
 }
 
@@ -1097,7 +1252,7 @@ async function studioGeriAl(tid, deploymentId) {
     toast('Geri alma teslim edildi. Canlida dogrulamayi unutmayin.', 'ok');
     studioDokumanAc(tid, studioDurum.documentId);
   } catch (err) {
-    toast(err.message || 'Geri alinamadi.', 'err');
+    toast(err.message || 'Geri alinamadi.', 'error');
   }
 }
 
@@ -1267,7 +1422,7 @@ async function studioMarkaKaydet(tid) {
     studioMarkaProfili(tid);
     studioGenelBakis(tid);
   } catch (err) {
-    toast(err.message || 'Kaydedilemedi.', 'err');
+    toast(err.message || 'Kaydedilemedi.', 'error');
   }
 }
 
@@ -1282,7 +1437,7 @@ async function studioKilitKaydet(tid) {
     toast(`${secili.length} alan kilitlendi.`, 'ok');
     studioGenelBakis(tid);
   } catch (err) {
-    toast(err.message || 'Kilitler kaydedilemedi.', 'err');
+    toast(err.message || 'Kilitler kaydedilemedi.', 'error');
   }
 }
 
@@ -1374,8 +1529,17 @@ async function studioHedefEkle(tid) {
     });
     toast('Hedef eklendi.', 'ok');
     studioKurulumlar(tid);
+    /* ⚠️⚠️ ACIK DOKUMAN TAZELENIYOR (08-17 hata duzeltmesi). `studioDurum.hedefler`
+       YALNIZ `studioDokumanAc` icinde dolduruluyor ve teslim secicisini
+       (`#st-hedef`) o besliyor. Hedef ekledikten sonra yalnizca kurulum listesi
+       tazeleniyordu: hedef orada beliriyor ama secici bos kaliyor, "Hedefe teslim
+       et" her seferinde "Dagitim hedefi secin." diyordu. Kullanici hedefi
+       ekledigi halde teslim edemiyor ve cikis yolu (dokumani kapatip yeniden
+       acmak) hicbir yerde yazmiyordu. Bu, ilk kurulumun DOGAL sirasi: teslime
+       calisana kadar hedefe ihtiyacin oldugunu ogrenmiyorsun. */
+    if (studioDurum.documentId) studioDokumanAc(tid, studioDurum.documentId);
   } catch (err) {
-    toast(err.message || 'Hedef eklenemedi.', 'err');
+    toast(err.message || 'Hedef eklenemedi.', 'error');
   }
 }
 
@@ -1406,7 +1570,7 @@ async function studioSirUret(tid) {
     }
     studioKurulumlar(tid);
   } catch (err) {
-    toast(err.message || 'Anahtar uretilemedi.', 'err');
+    toast(err.message || 'Anahtar uretilemedi.', 'error');
   }
 }
 
@@ -1417,7 +1581,7 @@ async function studioSirIptal(tid, installationId) {
     toast('Anahtar iptal edildi.', 'ok');
     studioKurulumlar(tid);
   } catch (err) {
-    toast(err.message || 'Iptal edilemedi.', 'err');
+    toast(err.message || 'Iptal edilemedi.', 'error');
   }
 }
 
@@ -1465,6 +1629,10 @@ async function wireStudio(tid) {
     } catch { /* portfolyo alinamadi: asagidaki bos durum dogru cevap */ }
   }
 
+  /* ⚠️ Tenant DEGISTIYSE her sey sifirlaniyor. Ilk kurulumda da zararsiz
+     (kutular zaten bos), ama site degisiminde ZORUNLU: aksi halde onceki
+     musterinin verisi ekranda kalir ve dugmeler eski tenant'a bagli olur. */
+  if (studioDurum.tenantId !== (tid || null)) studioSifirla();
   studioDurum.tenantId = tid || null;
 
   if (!tid) {

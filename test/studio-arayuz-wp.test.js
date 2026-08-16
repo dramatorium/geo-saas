@@ -594,3 +594,133 @@ test("WP teslim ve geri alma govdeleri PHP'nin OKUDUGU alanlari UST DUZEYDE tasi
     );
   }
 });
+
+/* ═══════════ 08-17 PANEL DUZELTMELERI (karsit inceleme turu) ═══════════ */
+
+test("SITE DEGISINCE Studio sifirlaniyor ve yeniden baglaniyor", () => {
+  /* ⚠️ Site degistirmek yalniz `wireOverviewData()` cagiriyordu ve o
+     fonksiyonun yeniden bagladigi ekranlar listesinde STUDIO YOKTU. Bes kutu da
+     ONCEKI musterinin verisiyle ekranda kaliyor, ust cubukta YENI site
+     yaziyordu; acik dokumanin dugmeleri de closure'daki ESKI tenant kimligine
+     bagliydi, yani "Hedefe teslim et" onceki musterinin sitesine basiyordu. */
+  const app = panelKaynagi();
+  assert.match(app, /function studioTenantDegisti\(/, "tenant degisimi yardimcisi yok");
+  assert.match(app, /function studioSifirla\(/, "sifirlayici yok");
+
+  // Iki tenant degisim noktasinin IKISI de haber vermeli.
+  const veri = oku("panel/06-veri.js");
+  const genel = oku("panel/05-genel-bakis.js");
+  assert.match(veri, /studioTenantDegisti\(id\)/, "portfolyo satirindan haber verilmiyor");
+  assert.match(genel, /studioTenantDegisti\(yeni\)/, "site secicisinden haber verilmiyor");
+
+  // Sifirlayici bes kabin HEPSINI temizlemeli; biri unutulursa bayat veri kalir.
+  const govde = app.slice(app.indexOf("function studioSifirla("), app.indexOf("function studioSifirla(") + 900);
+  for (const id of ["studio-overview", "studio-docs", "studio-brand", "studio-install", "studio-detail"]) {
+    assert.ok(govde.includes(id), `sifirlayici ${id} kabini temizlemiyor`);
+  }
+});
+
+test("AI yoklamasi NESIL kontrollu (yanlis dokumana onay dugmesi basmiyor)", () => {
+  /* ⚠️ Dongu 60 saniye boyunca calisip bittiginde `#st-diff` kabini TAZE ariyor.
+     Kullanici bu sure icinde baska bir dokumana gecerse A'nin farki ve onay
+     dugmesi B'nin ekranina basiliyor, dinleyici de A'nin revision'ini
+     onayliyordu: kullanici B'ye bakarken A'yi dagitim kapisindan geciriyordu. */
+  const app = panelKaynagi();
+  const bas = app.indexOf("async function studioAiUret(");
+  assert.ok(bas > -1, "studioAiUret bulunamadi");
+  const govde = app.slice(bas, bas + 3500);
+  assert.match(govde, /studioAiNesil/, "nesil sayaci kullanilmiyor");
+  assert.match(govde, /studioDurum\.documentId === documentId/, "acik dokuman kontrolu yok");
+  assert.ok(
+    (govde.match(/gecerliMi\(\)/g) || []).length >= 2,
+    "gecerlilik en az iki yerde (tur basinda ve yazimdan once) sorulmali",
+  );
+});
+
+test("KESIF dugmeleri BOS DURUMDA da basiliyor", () => {
+  /* ⚠️ Kesif dugmeleri yalniz DOLU listenin baslik satirinda basiliyordu; bos
+     durumda tek secenek elle adres yazmakti. Oysa bos durum metni "WordPress
+     baglantinizdan kesfedin" diyordu: kullaniciya yapamayacagi is tarif
+     ediliyordu. Ustelik bu her musterinin ILK gordugu ekran. */
+  const app = panelKaynagi();
+  const bas = app.indexOf("async function studioDokumanlar(");
+  const govde = app.slice(bas, app.indexOf("async function studioKesif("));
+  const bosDal = govde.slice(govde.indexOf("if (!documents.length)"));
+  assert.match(bosDal.slice(0, 600), /aracCubugu/, "bos durumda kesif arac cubugu basilmiyor");
+  assert.match(govde, /const aracCubugu = /, "arac cubugu tek yerden uretilmiyor");
+  assert.match(govde, /studio-kesif-sitemap/, "sitemap kesif dugmesi yok");
+});
+
+test("KESIF ozeti liste cizildikten SONRA basiliyor", () => {
+  /* ⚠️ Ozet once yaziliyor, hemen ardindan `studioDokumanlar` ilk `await`inden
+     ONCE senkron olarak kabin tamamini eziyordu. Ozet tek kare boyanmadan yok
+     oluyor, kullanici hicbir sey gormuyor ve dugmenin bozuk oldugunu
+     dusunuyordu. Basari sessiz, hata gorunur: tam tersi. */
+  const app = panelKaynagi();
+  const bas = app.indexOf("async function studioKesif(");
+  const govde = app.slice(bas, bas + 2000);
+  assert.match(govde, /await studioDokumanlar\(tid\)/, "liste beklenmeden ozet basiliyor");
+  const sira = govde.indexOf("await studioDokumanlar(tid)") < govde.indexOf("tazeKutu");
+  assert.ok(sira, "ozet listeden ONCE basiliyor; tek kare bile gorunmez");
+});
+
+test("YENI HEDEF acik dokumanin teslim secicisine dusuyor", () => {
+  /* ⚠️ `studioDurum.hedefler` yalniz `studioDokumanAc` icinde doluyor. Hedef
+     eklendikten sonra sadece kurulum listesi tazeleniyordu: secici bos kaliyor
+     ve "Hedefe teslim et" her seferinde "Dagitim hedefi secin." diyordu. */
+  const app = panelKaynagi();
+  const bas = app.indexOf("async function studioHedefEkle(");
+  const govde = app.slice(bas, bas + 1400);
+  assert.match(govde, /studioDokumanAc\(tid, studioDurum\.documentId\)/, "acik dokuman tazelenmiyor");
+});
+
+test("HATA bildirimleri toast'in BILDIGI turu kullaniyor", () => {
+  /* ⚠️ `toast()` yalniz 'error' ve 'ok' biliyor; Studio 20 yerde 'err'
+     yaziyordu ve hepsi notr griye dusuyordu. Yani Studio'da kirmizi hata
+     sinyali diye bir sey yoktu: "teslim edilemedi" ile "kuyruga alindi" ayni
+     renkte gorunuyordu. */
+  const app = panelKaynagi();
+  const cekirdek = oku("panel/00-cekirdek.js");
+  const bilinen = [...cekirdek.matchAll(/kind === '(\w+)'/g)].map((m) => m[1]);
+  assert.ok(bilinen.length >= 2, "toast() tur listesi okunamadi");
+
+  const kullanilan = new Set();
+  for (const m of app.matchAll(/toast\([^;]*?,\s*'(\w+)'\s*\)/g)) kullanilan.add(m[1]);
+  const tanimsiz = [...kullanilan].filter((t) => t !== "info" && !bilinen.includes(t));
+  assert.deepEqual(
+    tanimsiz,
+    [],
+    `toast() bu turleri BILMIYOR, sessizce notr griye duserler: ${tanimsiz.join(", ")}`,
+  );
+});
+
+test("KIRLI FORM bayragi panel yeniden cizilince takilmiyor", () => {
+  /* ⚠️ Panel yeniden cizilince (`Geri` dugmesi, "Yeni site ekle") form dugumleri
+     yok oluyor ama `temizForm` eski JSON'u tutuyordu: karsilastirma hep FARKLI
+     cikip bayrak KALICI takiliyordu. Sonuc: hicbir sey degistirmemis kullaniciya
+     "degisiklikleriniz kaybolabilir" uyarisi ve her "Ac" tiklamasinda yanlis
+     onay istemi (Iptal denirse dokuman hic acilmiyor). */
+  const app = panelKaynagi();
+  const bas = app.indexOf("function studioKirliMi(");
+  const govde = app.slice(bas, bas + 1400);
+  assert.match(govde, /getElementById\('st-title'\)/, "form DOM'da mi diye bakilmiyor");
+  assert.match(govde, /studioDurum\.temizForm = null/, "bayrak temizlenmiyor");
+});
+
+test("OG GORSEL adresi CSS url() icine ham gitmiyor", () => {
+  /* ⚠️ `esc()` bu baglamda KORUMAZ: tek tirnagi `&#39;` yapiyor, HTML cozucusu
+     onu geri `'` haline getiriyor ve deger CSS `url()` icinden kacabiliyor.
+     Olculdu: hazirlanmis bir adres onizleme kutusunu tum ekrani kaplayan bir
+     katmana ceviriyordu. XSS degil ama ayni workspace'teki bir uye baskasinin
+     ekranini bozabiliyor ve disariya "bu kullanici bu dokumani acti" sinyali
+     gonderebiliyordu. Ders: esc() HER YERDE yetmez. */
+  const app = panelKaynagi();
+  assert.ok(
+    !/background-image:url\('\$\{esc\(/.test(app),
+    "og gorsel adresi yalniz esc() ile CSS url() icine yaziliyor",
+  );
+  assert.match(app, /function studioArkaplanStili\(/, "guvenli arkaplan yardimcisi yok");
+  const govde = app.slice(app.indexOf("function studioArkaplanStili("), app.indexOf("function studioArkaplanStili(") + 900);
+  assert.match(govde, /\^https\?:/, "protokol beyaz listesi yok");
+  assert.match(govde, /encodeURI\(/, "adres kodlanmiyor");
+});

@@ -351,7 +351,7 @@ async function wireOverviewData(){
     dd.innerHTML = (head?head.outerHTML:'') + rows + (add?add.outerHTML:'');
     // tenant satırına tıkla → aktif tenant değiştir + paneli o tenant için yeniden yükle
     dd.querySelectorAll('.trow[data-tid]').forEach(function(row){
-      row.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.remove('open'); const id=row.getAttribute('data-tid'); if(id && id!==curId){ selectedTenantId=id; wireOverviewData(); } });
+      row.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.remove('open'); const id=row.getAttribute('data-tid'); if(id && id!==curId){ selectedTenantId=id; wireOverviewData(); /* ⚠️ Studio, wireOverviewData'nin yeniden bagladigi ekranlar arasinda DEGIL; ayrica haber vermek sart (08-17). Cagri wireOverviewData'DAN SONRA: `selectedTenantId = yeni; wireOverviewData()` bitisikligini bir nobetci kilitliyor (test/panel-olu-kontroller.test.js). */ if (typeof studioTenantDegisti === 'function') studioTenantDegisti(id); } });
     });
     const addRow = dd.querySelector('.tadd');
     if (addRow) addRow.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.remove('open'); renderAddTenant(); });

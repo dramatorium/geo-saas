@@ -1785,7 +1785,7 @@ function wireOverview(){
       if (tAc && _v.contains(tAc)){
         e.preventDefault();
         const yeni = tAc.getAttribute('data-tenant-ac');
-        if (yeni && yeni !== selectedTenantId){ selectedTenantId = yeni; wireOverviewData(); }
+        if (yeni && yeni !== selectedTenantId){ selectedTenantId = yeni; wireOverviewData(); /* ⚠️ Studio, wireOverviewData'nin yeniden bagladigi ekranlar arasinda DEGIL; ayrica haber vermek sart (08-17). Cagri wireOverviewData'DAN SONRA: `selectedTenantId = yeni; wireOverviewData()` bitisikligini bir nobetci kilitliyor (test/panel-olu-kontroller.test.js). */ if (typeof studioTenantDegisti === 'function') studioTenantDegisti(yeni); }
         ovSwitch('overview');
         return;
       }
