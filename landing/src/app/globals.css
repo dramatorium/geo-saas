@@ -43,6 +43,10 @@
   /* — tipografi — */
   --font-display: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
   --font-head: var(--font-urbanist), var(--font-pjs), system-ui, sans-serif;
+  /* Marka kelimesi ("Okami") — 08-15 kullanıcı kararı. YALNIZ marka için;
+     başlıklara ya da gövdeye uygulama, beşinci aile tek kelime için taşınıyor
+     (gerekçe layout.tsx içindeki Outfit kaydında). */
+  --font-marka: var(--font-outfit), var(--font-urbanist), system-ui, sans-serif;
   --font-sans: var(--font-pjs), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -222,7 +226,19 @@
   p  { margin: 0; text-wrap: pretty; }
 }
 
-/* hero'nun imza kelimesi — italik serif. Krem sürümden taşındı. */
+/* Hero'nun imza kelimesi, italik serif. Krem sürümden taşınmıştı.
+   ⚠️⚠️ 08-15: ARTIK KULLANILMIYOR. Tek kullananı hero başlığındaki vurgu
+      kelimesiydi ("görünür", sonra "dominant", sonra "lider"); kullanıcı
+      "lider kelimesini 'olun' gibi yap, aynı font" dedi ve italik kalktı.
+   ⚠️ KURAL SİLİNMEDİ, BİLEREK: sınıf ve EB Garamond kaydı duruyor ki imza
+      kelimesi geri istenirse tek satırla dönülebilsin.
+   ⚠️⚠️ AMA `preload` KAPATILDI, çünkü ilk ölçüm beni yanılttı: sınıfın kullananı
+      kalmadığı hâlde dosya HÂLÂ iniyordu. Sebep `layout.tsx`teki
+      `preload: true` idi, Next her sayfaya `<link rel=preload>` koyuyordu.
+      Kapatıldı; artık hiçbir öğe sınıfı taşımadığı sürece dosya istenmiyor.
+      Sınıfı bir yere geri koyarsan font yine inecek, bu doğru davranış.
+   ⚠️ Başka bir kelimeye uygulama: dördüncü font ailesi yalnız bunun için
+      taşınıyordu ve bugün taşınmıyor bile. */
 .font-accent {
   font-family: var(--font-garamond), Georgia, serif;
   font-style: italic;

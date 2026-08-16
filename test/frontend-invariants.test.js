@@ -8,9 +8,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const appjs = readFileSync(path.join(root, 'public/app.js'), 'utf8');
+const appjs = panelKaynagi();
 const appHtml = readFileSync(path.join(root, 'public/app.html'), 'utf8');
 
 test('app.js: kritik render/yardımcı fonksiyonları tanımlı', () => {

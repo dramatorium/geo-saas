@@ -1,7 +1,8 @@
-import { ArrowRight, Mail, Phone, Pin } from "@/components/ui/Icons";
+import { Mail, Phone, Pin } from "@/components/ui/Icons";
 import { KurtIsaret } from "@/components/sections/KurtIsaret";
 import { KUNYE } from "@/lib/kunye";
 import { CerezTercihiButonu } from "@/components/ui/CerezTercihiButonu";
+import { BasaDon } from "@/components/ui/BasaDon";
 
 /* ——— FOOTER ———
    Referans: Nortera'nın alt bilgisi (kullanıcı gösterdi) — tepede kabı boydan
@@ -74,7 +75,7 @@ const COLS = [
     links: [
       { t: "Rehber", h: "/rehber" },
       { t: "Blog", h: "/blog" },
-      { t: "Değişiklikler", h: "/degisiklikler" },
+      { t: "Güncellemeler", h: "/degisiklikler" },
       /* ⚠️ Vaka sayfası bu kolonda, "Şirket"te DEĞİL: ziyaretçi için bu bir
          kaynak (karar verirken okunur), kurumsal bilgi değil. */
       { t: "Başarı hikayeleri", h: "/basari-hikayeleri" },
@@ -345,15 +346,10 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
               </div>
             </div>
 
-            {/* ⚠️ `href="#"` sayfanın tepesine atıyor — nav'daki logo da aynı
-                hedefi kullanıyor. Ayrı bir JS scroll'a gerek yok. */}
-            <a
-              href="#"
-              aria-label="Sayfanın başına dön"
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-line-2 text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1"
-            >
-              <ArrowRight className="size-4 -rotate-90" />
-            </a>
+            {/* ⚠️ 08-14: `<a href="#">` idi, `<button>` oldu. Gerekçenin tamamı
+                BasaDon bileşeninin başında: `#` adres çubuğunu ve tarayıcı
+                geçmişini kirletiyordu, üstelik 38 sayfanın hepsinde. */}
+            <BasaDon />
           </div>
         </div>
       </div>

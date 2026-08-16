@@ -7,7 +7,11 @@ import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { completeMetrics, latestCompleteMetric, comparableScoreSeries, detectQuerySetDrift } from '../services/citation/measurement.js';
 import { computeDeployNudge } from '../services/boost/deployStatus.js';
-import { getPlanLimits, planAllowsInjector } from '../config/plans.js';
+/* "Site değişti ama Boost işlenmedi" kaydını API şekline çeviren TEK eşleyici;
+   insights ucu da aynısını kullanıyor (iki uç tek sözleşme). */
+import { tenantIcerikBloku } from '../services/boost/contentMonitor.js';
+import { getTenantPlanAccess } from '../services/billing/planLimits.js';
+import { atlamaCoz } from '../services/queue/jobSkip.js';
 
 /** GET /api/dashboard/overview — genel bakış. */
 export async function overview(req, res) {
@@ -41,7 +45,7 @@ export async function tenantDashboard(req, res) {
     throw new AppError('Tenant bulunamadı.', 404);
   }
 
-  const [metrics, assets, latestReport, openAnomalies, workspace] = await Promise.all([
+  const [metrics, assets, latestReport, openAnomalies, planAccess] = await Promise.all([
     prisma.citationMetric.findMany({
       where: { tenantId: id },
       orderBy: { scannedAt: 'desc' },
@@ -57,11 +61,11 @@ export async function tenantDashboard(req, res) {
       orderBy: { createdAt: 'desc' },
       take: 10,
     }),
-    tenant.workspaceId
-      ? prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plan: true } })
-      : null,
+    // Etkin plan erişimi = kademe + satın alınan paketin övergüsü (workspace'siz
+    // tenant = admin/pilot → adminOwned). Kademeye bakan eski sürüm "SEO
+    // Danışmanlığı" müşterisine injector kurulumunu açıyordu.
+    getTenantPlanAccess(tenant),
   ]);
-  const plan = workspace?.plan || 'FREE';
 
   const validMetrics = completeMetrics(metrics);
   const latest = latestCompleteMetric(validMetrics);
@@ -79,12 +83,13 @@ export async function tenantDashboard(req, res) {
     latestReport,
     openAnomalies,
     planAccess: {
-      plan,
-      limits: getPlanLimits(plan),
-      // Injector tenant'ın workspace planıyla kapılanır (edge runtime rol göremez).
-      // Workspace'siz tenant = admin/pilot → izinli (assertTenantInjectorAccess ile
-      // AYNI kural); aksi halde plan kapısı. Dashboard ile edge tutarlı.
-      injectorAllowed: !tenant.workspaceId || planAllowsInjector(plan),
+      plan: planAccess.plan,
+      packageId: planAccess.packageId,
+      limits: planAccess.limits,
+      // Injector tenant'ın workspace planı + PAKETİYLE kapılanır (edge runtime rol
+      // göremez). Workspace'siz tenant = admin/pilot → izinli
+      // (assertTenantInjectorAccess ile AYNI kural). Dashboard ile edge tutarlı.
+      injectorAllowed: planAccess.adminOwned || Boolean(planAccess.limits.injector),
     },
   });
 }
@@ -101,6 +106,10 @@ function shortError(errorLog) {
   return firstLine.slice(0, 240) || null;
 }
 
+/* İşin BİTİŞ SONUCU (durumdan ayrı): 'OK' üretti · 'SKIPPED' plan/kota kararıyla
+   hiç üretmedi · 'FAILED' patladı/duraklatıldı. */
+const IS_SONUCU = Object.freeze({ OK: 'OK', SKIPPED: 'SKIPPED', FAILED: 'FAILED' });
+
 export async function operations(req, res) {
   const isAdmin = req.user?.role === 'ADMIN';
   const where = isAdmin ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
@@ -114,18 +123,37 @@ export async function operations(req, res) {
 
   res.status(200).json({
     error: false,
-    operations: jobs.map((j) => ({
-      id: j.id,
-      jobType: j.jobType,
-      status: j.status,
-      context: j.context || null,
-      tenantId: j.tenantId,
-      tenantName: j.tenant?.name || null,
-      hasError: Boolean(j.errorLog),
-      error: shortError(j.errorLog),
-      createdAt: j.createdAt,
-      updatedAt: j.updatedAt,
-    })),
+    operations: jobs.map((j) => {
+      /* ⚠️⚠️ ATLANDI ≠ HATA. Plan/kota kapısı kapalıyken iş başarıyla bitiyor
+         (fırlatmıyor, `attempts:5` beş kez tekrarlamasın) ve izleyiciye COMPLETED
+         yazılıyordu: izlemede hiç üretim yapılmamış hafta üretilmiş haftadan
+         ayırt edilemiyordu. `hasError` false kalır, panel kırmızı hata satırı
+         BASMAMALI.
+         ⚠️ SATIRIN TAMAMI GEÇİLİYOR, `errorLog` DEĞİL: `atlamaCoz` artık önce
+            kalıcı kolonlara (`status:'SKIPPED'` + `skipCode`/`skipReason`) bakıyor,
+            yoksa eski `ATLANDI::` damgasına düşüyor. Yalnız damgayı geçen eski
+            çağrı, damga bir gün kaldırıldığında paneli SESSİZCE "OK"a çevirirdi. */
+      const atlama = atlamaCoz(j);
+      const bozuk = j.status === 'FAILED' || j.status === 'PAUSED';
+      return {
+        id: j.id,
+        jobType: j.jobType,
+        status: j.status,
+        // eslint-disable-next-line no-nested-ternary
+        outcome: atlama ? IS_SONUCU.SKIPPED : (bozuk ? IS_SONUCU.FAILED : IS_SONUCU.OK),
+        skipped: Boolean(atlama),
+        skipCode: atlama?.kod || null,
+        skipReason: atlama?.sebep || null,
+        skipLabel: atlama?.etiket || null,
+        context: j.context || null,
+        tenantId: j.tenantId,
+        tenantName: j.tenant?.name || null,
+        hasError: Boolean(j.errorLog) && !atlama,
+        error: atlama ? null : shortError(j.errorLog),
+        createdAt: j.createdAt,
+        updatedAt: j.updatedAt,
+      };
+    }),
   });
 }
 
@@ -147,7 +175,19 @@ export async function getPortfolio(req, res) {
   const where = req.user?.role === 'ADMIN' ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
   const tenants = await prisma.tenant.findMany({
     where, orderBy: { createdAt: 'desc' }, take: 200,
-    select: { id: true, slug: true, name: true, url: true, businessType: true, trackedQueries: true },
+    select: {
+      id: true, slug: true, name: true, url: true, businessType: true, trackedQueries: true,
+      /* ⚠️ AÇIK `select` TUZAĞI (08-14): "site değişti ama Boost işlenmedi" kaydı
+         yalnız tenant detayında (`GET /insights/:id`) taşınıyordu; portföy LİSTESİ
+         bu dört kolonu seçmediği için satır bazında rozet basılamıyordu. Yani
+         5 siteli ajans, hangi sitenin plan yüzünden beklediğini ancak siteleri
+         tek tek açarak görebiliyordu. Alanlar `tenantIcerikBloku` ile AYNI
+         eşleyiciden geçiyor: iki uç aynı sözleşmeyi konuşsun. */
+      siteContentBlockReason: true,
+      siteContentBlockDetail: true,
+      siteContentBlockAt: true,
+      siteContentBlockHash: true,
+    },
   });
   if (!tenants.length) return res.status(200).json({ error: false, tenants: [], count: 0 });
 
@@ -185,28 +225,46 @@ export async function getPortfolio(req, res) {
       deployStatus: nudge.status,
       driftWarning: drift.drifted,
       hasAlert: alertSet.has(t.id),
+      /* SÖZLEŞME (panel): `GET /api/v1/insights/:tenantId` içindeki `contentBlock`
+         ile BİREBİR AYNI şekil, aynı eşleyici (`tenantIcerikBloku`):
+           null · ya da { reason:'PLAN_BLOCKED', detail, detectedAt, limit, contentHash }
+         ⚠️ HATA DEĞİL: plan kararı, kırmızı hata satırı olarak basılmamalı. */
+      contentBlock: tenantIcerikBloku(t),
     };
   });
 
   res.status(200).json({ error: false, tenants: rows, count: rows.length });
 }
 
+/* Zil listesinin uzunluğu. Sayaç (`unread`) bu sınırdan BAĞIMSIZ: gerçek toplamı
+   verir, yoksa "tümünü okundu işaretle" rozette görünmeyen kayıtları da temizler. */
+const NOTIFICATION_LIST_LIMIT = 12;
+
 /**
  * GET /api/dashboard/notifications — topbar zili: workspace tenant'larının çözülmemiş
- * uyarıları (AnomalyLog) — rakip geçişi / skor düşüşü / halüsinasyon vb. Sahte YOK.
- * Kapsam getPortfolio ile aynı (ADMIN tümü, CLIENT kendi workspace'i).
+ * ve HENÜZ OKUNMAMIŞ uyarıları (AnomalyLog): rakip geçişi / skor düşüşü /
+ * halüsinasyon vb. Sahte YOK. Kapsam getPortfolio ile aynı (ADMIN tümü, CLIENT
+ * kendi workspace'i).
+ * ⚠️ `readAt: null` filtresi 08-14'te eklendi: "okundu" artık `resolved`'a DEĞİL
+ *    `readAt`e yazılıyor (aşağıdaki markNotificationsRead notu).
  */
 export async function getNotifications(req, res) {
   const where = req.user?.role === 'ADMIN' ? {} : { workspaceId: req.user?.workspaceId || '__none__' };
   const tenants = await prisma.tenant.findMany({ where, select: { id: true, name: true, url: true } });
   const ids = tenants.map((t) => t.id);
-  if (!ids.length) return res.status(200).json({ error: false, notifications: [], unread: 0 });
+  if (!ids.length) {
+    return res.status(200).json({ error: false, notifications: [], unread: 0, listed: 0, hasMore: false });
+  }
   const nameById = new Map(tenants.map((t) => [t.id, t.name || t.url || '']));
-  const anomalies = await prisma.anomalyLog.findMany({
-    where: { tenantId: { in: ids }, resolved: false },
-    orderBy: { createdAt: 'desc' },
-    take: 12,
-  });
+  const okunmamisKosul = { tenantId: { in: ids }, resolved: false, readAt: null };
+  const [anomalies, unread] = await Promise.all([
+    prisma.anomalyLog.findMany({
+      where: okunmamisKosul,
+      orderBy: { createdAt: 'desc' },
+      take: NOTIFICATION_LIST_LIMIT,
+    }),
+    prisma.anomalyLog.count({ where: okunmamisKosul }),
+  ]);
   const tone = { CRITICAL: 'neg', WARNING: 'warn', INFO: 'pos' };
   const notifications = anomalies.map((a) => ({
     title: a.description || 'Uyarı',
@@ -214,14 +272,43 @@ export async function getNotifications(req, res) {
     tone: tone[a.severity] || 'accent',
     at: a.createdAt,
   }));
-  res.status(200).json({ error: false, notifications, unread: notifications.length });
+  /* ⚠️ `unread` LİSTE UZUNLUĞU DEĞİL, GERÇEK TOPLAM (08-14 ikinci tur düzeltmesi).
+     Liste 12 ile sınırlı; sayaç da 12'de kilitlenince "tümünü okundu işaretle"
+     kullanıcının hiç görmediği kayıtları da temizliyordu ve rozet bunu hiç
+     söylemiyordu. Artık rozet 40 diyorsa işaretleme de 40 kaydı kapsıyor. */
+  res.status(200).json({
+    error: false,
+    notifications,
+    unread,
+    listed: notifications.length,
+    hasMore: unread > notifications.length,
+  });
 }
 
 /**
  * POST /api/dashboard/notifications/read — kullanıcının görebildiği (getNotifications
- * ile AYNI kapsam: ADMIN tümü / CLIENT kendi workspace'i) çözülmemiş AnomalyLog'ları
- * resolved=true yapar ("zil → tümünü okundu işaretle"). "Okundu" = uyarıyı kapat;
- * sorun sürerse bir sonraki anomali taraması YENİ kayıt üretir (tekrar görünür).
+ * ile AYNI kapsam: ADMIN tümü / CLIENT kendi workspace'i) uyarıları OKUNDU işaretler:
+ * `readAt` yazar, `resolved`a DOKUNMAZ.
+ *
+ * ⚠️⚠️ 08-14 DÜZELTMESİ, ETİKET İLE DAVRANIŞ AYRIŞMIŞTI. Bu uç eskiden
+ *    `resolved: true` yazıyordu; oysa `resolved:false` koşulu aynı anda ÜÇ yeri
+ *    besliyor: (1) zil, (2) portföy uyarı rozeti (`getPortfolio` → `hasAlert`),
+ *    (3) tenant ekranındaki anomali afişi. Yani "tümünü okundu işaretle"ye basan
+ *    kullanıcı, sorun DEVAM EDERKEN portföydeki uyarı durumunu da siliyordu.
+ *    Üstelik `resolved:false` citationScannerProcessor'da anomali tekrar-üretim
+ *    dedupe penceresi olarak da kullanılıyor (6sa/24sa) → toplu resolve, aynı
+ *    uyarının bir sonraki taramada YENİDEN yazılmasına yol açıyordu.
+ *    Artık "okundu" (kullanıcı gördü) ile "çözüldü" (sorun bitti) ayrı alanlar.
+ * ⚠️ Kapsam bilerek `resolved:false` ile sınırlı: çözülmüş uyarı zaten zilde yok.
+ * ⚠️⚠️ "BİREBİR AYNI KOŞUL" DEĞİLDİ (08-14 ikinci tur bulgusu): zil `take: 12`
+ *    ile listeliyor, buradaki `updateMany`de limit yok. 12'den fazla okunmamış
+ *    uyarısı olan hesapta kullanıcının HİÇ GÖRMEDİĞİ kayıtlar da `readAt`
+ *    alıyordu ve rozet 12'de kilitli olduğu için bunu söylemiyordu bile.
+ *    Çözüm işaretlemeyi 12'ye kısmak DEĞİL (düğmenin adı "tümünü"), zilin
+ *    sayacını dürüst yapmak oldu: `getNotifications.unread` artık gerçek toplam,
+ *    liste ise ilk `NOTIFICATION_LIST_LIMIT` kayıt (`hasMore` ile işaretli).
+ *    Yani rozet ne diyorsa bu uç onu işaretliyor. Kaybolan bilgi yok: uyarılar
+ *    `resolved` kalmaya devam ediyor (portföy rozeti + tenant afişi sürüyor).
  * Çapraz-workspace izolasyon: yalnız kullanıcının tenant'larına dokunur.
  */
 export async function markNotificationsRead(req, res) {
@@ -229,7 +316,10 @@ export async function markNotificationsRead(req, res) {
   const tenants = await prisma.tenant.findMany({ where, select: { id: true } });
   const ids = tenants.map((t) => t.id);
   if (!ids.length) return res.status(200).json({ error: false, updated: 0 });
-  const r = await prisma.anomalyLog.updateMany({ where: { tenantId: { in: ids }, resolved: false }, data: { resolved: true } });
+  const r = await prisma.anomalyLog.updateMany({
+    where: { tenantId: { in: ids }, resolved: false, readAt: null },
+    data: { readAt: new Date() },
+  });
   res.status(200).json({ error: false, updated: r.count });
 }
 

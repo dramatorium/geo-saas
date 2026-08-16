@@ -4,7 +4,18 @@
 
 import prisma from '../services/db/prisma.js';
 import env from '../config/env.js';
-import { getPlanLimits, getPaketLimitleri, listBillingPackages } from '../config/plans.js';
+/* ⚠️ `getBillingPackage` DE BURADA: teşekkür makbuzu paket adını ve gerçek
+   çekim tutarını katalogdan okuyor. (İmport unutmanın bedeli bu dosyada bir
+   kez ödendi: `getPaketLimitleri` import edilmeden kullanılıyordu ve
+   `billing/status` her çağrıda 500 dönüyordu, bkz. test/billing-checkout.test.js.)
+   ⚠️ Bu eksik import bu turda DA oldu ve `iyzicoCallback`i "pending" dalına
+      düşürdü; testte yakalandı, ödeme dönüşü sessizce bozulacaktı. */
+import {
+  getPlanLimits,
+  getPaketLimitleri,
+  listBillingPackages,
+  getBillingPackage,
+} from '../config/plans.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { getWorkspaceUsage } from '../services/billing/usageService.js';
 import {
@@ -12,6 +23,7 @@ import {
   processIyzicoCallback,
   processIyzicoSubscriptionWebhook,
 } from '../services/payments/paymentService.js';
+import { tesekkurJetonuUret, tesekkurJetonuTuket } from '../services/payments/tesekkurJetonu.js';
 import logger from '../services/logger.js';
 
 function billingPackages() {
@@ -47,6 +59,78 @@ function billingResultRedirect(status) {
     logger.warn('[billing] BILLING_RESULT_URL geçersiz, yerel sonuç sayfası gösterilecek');
     return null;
   }
+}
+
+/* ══════════ BAŞARILI ÖDEME → TEŞEKKÜR SAYFASI (08-14) ══════════
+   ⚠️⚠️ BAŞARILI DAL ARTIK `BILLING_RESULT_URL`in YOLUNU KULLANMIYOR. O değişken
+      üretimde `https://www.okamihub.com/dashboard`, yani sipariş sonrası sayfası
+      panelin kendisiydi ve Google Ads dönüşüm etiketi orada yaşıyordu. Google'ın
+      tarifi "snippet onay sayfasının <head>'inde, sayfa yüklenince ateşlensin";
+      panel her açılışta yüklendiği için orada koşulsuz ateşlemek Ads hesabını
+      kullanılamaz veriyle doldururdu.
+   ⚠️⚠️ ENV'E RAĞMEN: değişkeni değiştiremeyen bir ortamda da doğru çalışsın diye
+      `BILLING_RESULT_URL`den YALNIZ ORIGIN alınıyor, yol atılıyor. Yani env
+      "hangi host" sorusunu cevaplamaya devam ediyor (canlıda www'li adres),
+      "hangi sayfa" sorusunu artık kod cevaplıyor.
+   ⚠️⚠️ ENV'İ `/tesekkur`A ÇEVİRME. Gerekmiyor (başarılı dal zaten oraya
+      gidiyor) ve ZARARLI: aşağıdaki başarısız/beklemede dalları env'in TAM
+      adresini kullanıyor, yani kartı reddedilen kullanıcı da "Ödemen alındı"
+      sayfasına düşerdi.
+   ⚠️ BAŞARISIZ ve BEKLEMEDE dalları DEĞİŞMEDİ: onlar hâlâ tam
+      `BILLING_RESULT_URL`e `?status=` ile gidiyor (panel o parametreyi okuyup
+      kullanıcıyı ödeme adımında tutuyor, `public/app.js` → odemeSonucParametresi).
+   ⚠️ Son çare GÖRELİ adres: iki env de bozuksa `/tesekkur` döner ve tarayıcı onu
+      isteğin geldiği host'a göre çözer. Mutlak adres uydurmaktansa kesin doğru
+      olan host'ta kalmak yeğ; iyzico callback'i zaten kendi host'umuza geliyor. */
+const TESEKKUR_YOLU = '/tesekkur';
+
+function tesekkurOrigin() {
+  for (const aday of [env.BILLING_RESULT_URL, env.AUTH_PUBLIC_BASE_URL]) {
+    if (!aday) continue;
+    try {
+      return new URL(aday).origin; // origin sonunda eğik çizgi taşımaz
+    } catch {
+      logger.warn('[billing] teşekkür adresi için geçersiz taban', { anahtar: aday === env.BILLING_RESULT_URL ? 'BILLING_RESULT_URL' : 'AUTH_PUBLIC_BASE_URL' });
+    }
+  }
+  return '';
+}
+
+export function tesekkurAdresi(jeton) {
+  const yol = jeton ? `${TESEKKUR_YOLU}?jeton=${encodeURIComponent(jeton)}` : TESEKKUR_YOLU;
+  return `${tesekkurOrigin()}${yol}`;
+}
+
+/**
+ * Ödeme kaydından sayfanın göstereceği makbuz.
+ *
+ * ⚠️⚠️ TUTAR `payment.amount` DEĞİL. O alan checkout anında `formatTRY(pkg.priceTRY)`
+ *    ile, yani LİSTE fiyatıyla yazılıyor (`paymentService.createCheckout`). Oysa
+ *    abonelik her zaman GİRİŞ planından başlıyor ve o plan iyzico'da tam olarak
+ *    `indirimliTRY` tutarıyla kuruluyor (`scripts/ops/iyzico-plan-kur.js`:
+ *    `price: pkg.indirimliTRY`). Müşterinin bugün kartından çekilen tutar bu,
+ *    ödeme ekranındaki "Bugün ödenecek" satırı da aynı sayıyı gösteriyor.
+ *    Liste fiyatını göndermek Ads'e olduğundan yüksek gelir bildirmek olurdu.
+ * ⚠️ KDV EKLENMİYOR: iyzico planının fiyatı KDV'siz kuruluyor, çekilen tutar bu.
+ *    (Panelin Faturalandırma özeti KDV'li bir "Toplam" gösteriyor; o satır
+ *    tahsil edilen tutarla ayrışıyor, ayrı bir iş.)
+ * ⚠️ Katalog tutarı yoksa son çare `payment.amount`: hiç tutar göndermemektense
+ *    kayıttaki değer, ama sırası bilerek en sonda.
+ */
+function makbuzHazirla(payment) {
+  if (!payment?.id) return null;
+  const pkg = getBillingPackage(payment.packageId);
+  const indirimli = Number(pkg?.indirimliTRY);
+  const liste = Number(pkg?.priceTRY);
+  const kayitli = Number(payment.amount);
+  const tutar = [indirimli, liste, kayitli].find((deger) => Number.isFinite(deger) && deger > 0) ?? null;
+  return {
+    odemeKimligi: payment.id,
+    paket: pkg?.name || null,
+    paketKimligi: payment.packageId || null,
+    tutar,
+    paraBirimi: payment.currency || 'TRY',
+  };
 }
 
 function renderBillingResult(res, { status, title, message }) {
@@ -144,11 +228,26 @@ export async function iyzicoCallback(req, res) {
   try {
     const result = await processIyzicoCallback({ token: req.body?.token || req.query?.token });
     if (result.paymentStatus === 'ACTIVE') {
-      return renderBillingResult(res, {
-        status: 'success',
-        title: 'Abonelik aktif',
-        message: 'Plan haklarınız hesabınıza tanımlandı.',
+      /* ⚠️ JETON ÜRETİMİ ÖDEMEYİ BLOKLAMAZ. Para çekildi ve plan açıldı; jeton
+         yalnız dönüşüm ölçümü için. Redis kesintisinde kullanıcıya hata
+         göstermek yerine jetonsuz yönlendiriyoruz: sayfa açılır, dönüşüm
+         sayılmaz. Hata YUTULMUYOR, `tesekkurJetonuUret` içinde loglanıyor;
+         buradaki catch yalnız beklenmeyen bir fırlatmaya karşı. */
+      let jeton = null;
+      const makbuz = makbuzHazirla(result.payment);
+      try {
+        jeton = await tesekkurJetonuUret(makbuz);
+      } catch (err) {
+        logger.warn('[billing] teşekkür jetonu üretilemedi, jetonsuz yönlendiriliyor', {
+          odemeKimligi: makbuz?.odemeKimligi || null,
+          error: err.message,
+        });
+      }
+      logger.info('[billing] abonelik aktif, teşekkür sayfasına yönlendiriliyor', {
+        odemeKimligi: makbuz?.odemeKimligi || null,
+        jetonVar: Boolean(jeton),
       });
+      return res.redirect(303, tesekkurAdresi(jeton));
     }
     return renderBillingResult(res, {
       status: 'failure',
@@ -163,6 +262,45 @@ export async function iyzicoCallback(req, res) {
       message: 'Başarılı abonelik bildirimi ulaştığında planınız otomatik etkinleşir.',
     });
   }
+}
+
+/**
+ * Teşekkür sayfasının makbuz doğrulaması (PUBLIC, tek kullanımlık jeton).
+ *
+ * ⚠️⚠️ POST, GET DEĞİL. Bu çağrı jetonu TÜKETİYOR, yani durum değiştiriyor.
+ *    GET olsaydı (ya da veri sayfanın kendi GET'ine gömülseydi) tarayıcı
+ *    ön-yüklemesi, bağlantı tarayan güvenlik yazılımı ya da bir önizleme botu
+ *    jetonu kullanıcı adına yakabilir ve dönüşüm sessizce kaybolurdu. Sorgu
+ *    parametresi de okunuyor (`req.query`) çünkü sayfa adresteki jetonu
+ *    doğrudan iletebilsin; ama yöntem POST.
+ * ⚠️⚠️ HATA DALLARINDA DA HTTP 200. "Jeton yok/kullanılmış" bu sayfa için
+ *    NORMAL bir akış (kullanıcı sayfayı yeniledi ya da adresi elle yazdı),
+ *    istemci hatası değil. Sayfa `y.ok` olmayan yanıtı AĞ HATASI dalına
+ *    düşürüyor (`public/tesekkur.js`) ve orada başka bir cümle yazıyor; 4xx
+ *    dönersek meşru "jeton yanmış" hâli ağ arızası gibi görünür.
+ * ⚠️ İKİ AYRI KOD: `JETON_GECERSIZ` (soruldu, yok/yanmış) ile `DOGRULANAMADI`
+ *    (Redis'e sorulamadı) ayrı. Sayfa ikincisinde "ödemen alınmış olabilir"
+ *    diyor; tek koda indirirsen altyapı kesintisi, ödemiş kullanıcıya "buraya
+ *    doğrudan geldin" dedirtir.
+ * ⚠️ Kimlik doğrulama YOK, bilerek: kullanıcı iyzico'dan dönüyor, panel oturumu
+ *    o sekmede olmayabilir. Kapı jetonun kendisi.
+ */
+export async function tesekkurDogrula(req, res) {
+  const jeton = String(req.body?.jeton || req.query?.jeton || '').trim();
+  const sonuc = await tesekkurJetonuTuket(jeton);
+  if (sonuc.durum !== 'GECERLI' || !sonuc.makbuz) {
+    logger.info('[tesekkur] jeton geçerli değil, dönüşüm gönderilmeyecek', { durum: sonuc.durum });
+    return res.status(200).json({
+      error: false,
+      dogrulandi: false,
+      kod: sonuc.durum === 'DOGRULANAMADI' ? 'DOGRULANAMADI' : 'JETON_GECERSIZ',
+    });
+  }
+  return res.status(200).json({
+    error: false,
+    dogrulandi: true,
+    makbuz: sonuc.makbuz,
+  });
 }
 
 export async function subscriptionWebhook(req, res) {
@@ -180,4 +318,11 @@ export async function subscriptionWebhook(req, res) {
   });
 }
 
-export default { getStatus, checkout, iyzicoCallback, subscriptionWebhook };
+export default {
+  getStatus,
+  checkout,
+  iyzicoCallback,
+  tesekkurAdresi,
+  tesekkurDogrula,
+  subscriptionWebhook,
+};

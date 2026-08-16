@@ -12,7 +12,12 @@ import { asyncHandler } from '../middleware/errorHandler.js';
       `requireTenantAccess` kapıları değişmedi.
    ⚠️ Gerekçenin tamamı `routes/dashboard.js` ve `middleware/auth.js`te. */
 import { authenticateOnboarding as authenticate, checkRole, requireTenantAccess } from '../middleware/auth.js';
-import { dashboardLimiter } from '../middleware/rateLimiters.js';
+import { dashboardLimiter, tenantWriteLimiter } from '../middleware/rateLimiters.js';
+import { requirePlanFeature } from '../middleware/planAccess.js';
+import { usageGuard } from '../middleware/usageGuard.js';
+import { settleUsage } from '../middleware/usageSettle.js';
+import { requireCrawlCooldown } from '../middleware/crawlCooldown.js';
+import { USAGE_OPERATIONS } from '../services/billing/usageService.js';
 import {
   approveContentDraftHandler,
   connectWordpressHandler,
@@ -237,13 +242,23 @@ router.get(
   asyncHandler(getMetricsCsv)
 );
 
-// Taramayı şimdi çalıştır (ADMIN — siteyi tarar; ücretsiz ama sınırlı).
+/* Teknik taramayı şimdi çalıştır.
+   ⚠️⚠️ 08-14 ÜRÜN KARARI: uç ADMIN-only'den CLIENT'e AÇILDI. Gerekçe: SEO
+      ekranının tek birincil aksiyonu buydu, düğme herkese görünüyordu ve ödeme
+      yapan her müşteride 403 dönüyordu. Üstelik bu taramayı tazeleyen BAŞKA hiçbir
+      yol yok (haftalık ajan `crawlTenantSite` çağırmıyor), yani ADMIN elle
+      koşturmadıkça müşterinin teknik SEO verisi sonsuza kadar bayat kalıyordu.
+   ⚠️ Kota BİLEREK yok: tarama ücretli API/LLM harcamıyor, müşterinin kendi
+      sitesine sınırlı (≤12 sayfa) HTTP atıyor. Satılan "manuel tarama" hakkı AI
+      atıf taramasıdır; ücretsiz bir işlemi ondan düşmek müşteriyi soymak olurdu.
+      Fren iki katmanlı: tenant başına bekleme + JWT başına yazma limitleyicisi. */
 router.post(
   '/:tenantId/technical-crawl/run',
   authenticate,
-  checkRole(['ADMIN']),
+  checkRole(['ADMIN', 'CLIENT']),
   requireTenantAccess((req) => req.params.tenantId),
-  dashboardLimiter,
+  tenantWriteLimiter,
+  requireCrawlCooldown(),
   asyncHandler(runTechnicalCrawl)
 );
 
@@ -276,15 +291,44 @@ router.get(
   asyncHandler(getContentDrafts)
 );
 
+/* İçerik taslağı üretimi, GERÇEK LLM PARASI (site metni çıkarımı + üretim çağrısı).
+   ⚠️⚠️ 08-14'e kadar bu uçta ne plan ne kota kapısı vardı; tek fren
+      `dashboardLimiter` (100/dk) idi. Ömür boyu 1 tarama hakkı olan FREE hesap,
+      panelde bu ucu çağıran ÜÇ düğmeden birine arka arkaya basarak sınırsız
+      üretim tetikleyebiliyordu.
+   ⚠️ Sıra bilinçli: limitleyici → plan kapısı → kota rezervasyonu. Limitleyici en
+      önde ki reddedilen istek plan/kota sorgularını hiç açmasın.
+   ⚠️ `settleUsage`: uç senkron çalışıyor (kuyruk yok) → rezervasyonu başarıda
+      tüketen, hatada bırakan sarmalayıcı. Gerekçesi middleware/usageSettle.js'te.
+   ⚠️⚠️ KOTA BİRİMİ "ÜRETİM", TASLAK DEĞİL: `usageGuard` istek başına 1 rezerve
+      eder, tek istek ise en fazla `TASLAK_URETIM_BASINA_TAVAN` (3) taslak yaratır.
+      PRO'nun 30'u = ayda 30 üretim (≤90 taslak). Taslak birimine ÇEVİRMEDİK
+      çünkü para üretim başına yanıyor (1 site çıkarımı + 1 LLM çağrısı, taslak
+      sayısı aynı çağrının içinde) ve rezervasyon üretimden ÖNCE açılıyor, yani
+      gerçek taslak sayısı henüz bilinmiyor; üst sınırı rezerve edip sonra
+      düşürmek kullanıcıya "3 hakkım gitti, 1 taslak aldım" olarak yansırdı.
+      Panel etiketi API'den geliyor (`usage.contentDrafts.unitLabel`). */
 router.post(
   '/:tenantId/content-drafts/generate',
   authenticate,
   checkRole(['ADMIN', 'CLIENT']),
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
-  asyncHandler(generateContentDrafts)
+  requirePlanFeature('contentDrafts'),
+  usageGuard(USAGE_OPERATIONS.CONTENT_DRAFT, {
+    tenantId: (req) => req.params.tenantId,
+    reason: (req) => `api:content-drafts:${req.params.tenantId}`,
+  }),
+  asyncHandler(settleUsage(generateContentDrafts, { reason: 'content-drafts-failed' }))
 );
 
+/* Onay ve yayın uçlarında plan kapısı BİLEREK YOK (08-14 ikinci turda soruldu,
+   ölçülerek karar verildi): ikisi de sağlayıcı parası harcamıyor (onay tek satır
+   status güncellemesi, yayın müşterinin KENDİ WordPress'ine kendi kimliğiyle
+   yazıyor). Kapı koymak, ücretliyken üretilmiş bir taslağı sonradan FREE'ye düşen
+   müşterinin elinden almak olurdu; üretim kapısı zaten üretimin kendisinde.
+   ⚠️ FREE bir hesapta taslak OLUŞMASININ tek yolu geçmişte ücretli olmak: manuel
+      uç 403, autopilot da artık plan kapısının arkasında. */
 router.patch(
   '/:tenantId/content-drafts/:draftId/approve',
   authenticate,

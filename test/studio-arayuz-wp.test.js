@@ -1,0 +1,338 @@
+/**
+ * Kapı 7 — Studio paneli + WordPress yardımcı editörü (yapısal testler).
+ *
+ * ⚠️ NEDEN METİN ÜZERİNDEN: WordPress çalıştıramıyoruz ve panel tarayıcıda
+ *    koşuyor. Bu depodaki yerleşik kalıp da bu (bkz. test/frontend-smoke.test.js,
+ *    test/tenant-route-guard.test.js): kaynağı okuyup SÖZLEŞMEYİ kilitliyoruz.
+ *
+ * ⚠️⚠️ EN KRİTİK İKİ SÖZ:
+ *    1) Panelde "teslim edildi" ile "canlida" AYRI cümleler.
+ *    2) Eklenti, başka bir SEO eklentisi aktifken YİNELENEN etiket üretmiyor
+ *       ve onların verisine DOKUNMUYOR.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { panelKaynagi } from './helpers/panelKaynak.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const oku = (p) => readFileSync(path.join(ROOT, p), 'utf8');
+
+const WP_STUDIO = 'wp-plugin/geo-saas-injector/includes/okami-studio.php';
+const WP_MAIN = 'wp-plugin/geo-saas-injector/geo-saas-injector.php';
+
+// ───────────────────────── Panel ─────────────────────────
+
+test('Studio ekranı panele bağlı (nav + ekran + wire)', () => {
+  const app = panelKaynagi();
+  assert.match(app, /data-screen="studio"/, 'gezinme bağlantısı yok');
+  assert.match(app, /class="screen" data-screen="studio"/, 'ekran bölümü yok');
+  assert.match(app, /function wireStudio\(/, 'kurulum fonksiyonu yok');
+  assert.match(app, /wireStudio\(selectedTenantId\)/, 'ekran açılınca veri yüklenmiyor');
+});
+
+test('Studio uçları panelden çağrılıyor', () => {
+  const app = panelKaynagi();
+  for (const uc of [
+    '/overview', '/documents', '/analyze', '/revisions', '/ai-draft',
+    '/validate', '/submit', '/approve', '/deliver', '/verify', '/rollback', '/measure-impact',
+  ]) {
+    assert.ok(app.includes(uc), `Studio ucu panelde yok: ${uc}`);
+  }
+});
+
+test('PANEL "TESLIM EDILDI" ile "CANLIDA"yı AYRI gösteriyor', () => {
+  const app = panelKaynagi();
+  assert.match(app, /Teslim edildi/, 'teslim durumu etiketi yok');
+  assert.match(app, /Canlida/, 'canlı durumu etiketi yok');
+  // Teslim rozetinin açıklaması, canlı olmadığını AÇIKÇA söylemeli.
+  assert.match(app, /Canlida gorundugu HENUZ dogrulanmadi/,
+    'teslim ile canlı arasındaki fark kullanıcıya açıklanmıyor');
+  // Teslim sonrası mesajda "yayınlandı" DENMEMELİ.
+  assert.ok(!/Teslim edildi[^`'"]{0,40}yayinlandi/i.test(app), '"teslim = yayınlandı" ifadesi var');
+});
+
+test('PANEL etki durumunu dağıtım durumundan AYRI gösteriyor', () => {
+  const app = panelKaynagi();
+  assert.match(app, /Etki olculmedi/, 'ölçülmemiş etki rozeti yok');
+  assert.match(app, /Etki bekliyor/);
+  assert.match(app, /Etki olculdu/);
+  // "Canlı = işe yaradı" yanılgısına karşı açıklama.
+  assert.match(app, /nedensellik iddiasi/i, 'nedensellik reddi panelde görünmüyor');
+});
+
+test('PANEL AI çıktısının onaysız yayınlanmadığını söylüyor', () => {
+  const app = panelKaynagi();
+  assert.match(app, /siz onaylamadan hicbir yere yayinlanmaz/i);
+  assert.match(app, /AI uretimi/, 'AI kaynaklı revision rozeti yok');
+});
+
+test('PANEL ölçülmemiş skoru "0" diye göstermiyor', () => {
+  const app = panelKaynagi();
+  assert.match(app, /Henuz olculmedi/, 'null skor için dürüst metin yok');
+});
+
+test('PANEL analiz motorunun bozuk olduğunu SESSİZCE geçmiyor', () => {
+  const app = panelKaynagi();
+  assert.match(app, /function studioMotorSagligi/);
+  assert.match(app, /Sonuc guvenilir degil|guvenilir degil/i);
+  assert.match(app, /analizi EKSIK tamamlandi/i);
+});
+
+test('PANEL kaydedilmemiş değişikliği uyarıyor', () => {
+  const app = panelKaynagi();
+  assert.match(app, /beforeunload/);
+  assert.match(app, /Kaydedilmemis degisiklik/);
+});
+
+test('PANEL boş ve hata durumlarını ayrı ele alıyor', () => {
+  const app = panelKaynagi();
+  assert.match(app, /function studioBosDurum/);
+  assert.match(app, /function studioHataDurumu/);
+  assert.match(app, /Tekrar dene/);
+});
+
+test('PANEL erişilebilirlik: sekmeler role/aria taşıyor', () => {
+  const app = panelKaynagi();
+  assert.match(app, /role="tablist"/);
+  assert.match(app, /role="tabpanel"/);
+  assert.match(app, /aria-selected=/);
+  assert.match(app, /aria-busy="true"/, 'yükleniyor durumu okuyucuya bildirilmiyor');
+});
+
+test('PANEL kaynağında SÜS EMOJİSİ yok (tarayıcıya gidiyor)', () => {
+  /* Kullanıcının kuralı: panel kaynağındaki yorumlar tarayıcıdan okunabiliyor,
+     oraya emoji koyulmasın.
+     ⚠️ KURAL "SÜS" EMOJİSİNE UYGULANIYOR, uyarı işaretine DEĞİL. `⚠` (U+26A0)
+        bu depoda yerleşik bir işaret: mevcut panel parçalarında 237 kez
+        geçiyor (00-cekirdek 79, 05-genel-bakis 113, 09-yonlendirme 45) ve
+        backend dosyalarında da aynı kalıp var. Onu da yasaklayan bir nöbetçi,
+        yeni dosyayı deponun geri kalanıyla ÇELİŞKİLİ bir kurala tabi tutar ve
+        ilk çarptığında devre dışı bırakılır. Yakalamak istediğimiz şey
+        kutlama/dekorasyon emojileri. */
+  const kaynak = oku('panel/08-studio.js');
+  const susEmoji = kaynak.match(/[\u{1F300}-\u{1FAFF}\u{1F900}-\u{1F9FF}\u{2705}\u{274C}\u{2728}]/gu);
+  assert.equal(susEmoji, null, `panel kaynağında süs emojisi var: ${susEmoji && susEmoji.join(' ')}`);
+});
+
+// ───────────────────────── WordPress eklentisi ─────────────────────────
+
+test('Studio yüzeyi ayrı dosyada ve ana dosyadan yükleniyor', () => {
+  assert.ok(existsSync(path.join(ROOT, WP_STUDIO)), 'Studio dosyası yok');
+  const main = oku(WP_MAIN);
+  assert.match(main, /require_once plugin_dir_path\(__FILE__\) \. 'includes\/okami-studio\.php'/);
+});
+
+test('eklenti sürümü semver ile ARTTI', () => {
+  const main = oku(WP_MAIN);
+  const m = main.match(/Version:\s*([0-9]+)\.([0-9]+)\.([0-9]+)/);
+  assert.ok(m, 'sürüm okunamadı');
+  const [, major, minor] = m.map(Number);
+  assert.equal(major, 1);
+  assert.ok(minor >= 14, `minor sürüm artmamış: ${m[1]}.${m[2]}.${m[3]}`);
+});
+
+test('REST uçları PERMISSION CALLBACK taşıyor (public değil)', () => {
+  const php = oku(WP_STUDIO);
+  const rotalar = [...php.matchAll(/register_rest_route\('okami\/v1',\s*'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(rotalar.sort(), ['/apply', '/health', '/rollback']);
+
+  // Her register_rest_route bloğunda permission_callback olmalı ve
+  // __return_true OLMAMALI.
+  assert.equal((php.match(/'permission_callback'/g) || []).length, rotalar.length);
+  assert.ok(!php.includes('__return_true'), 'permission_callback açık bırakılmış');
+});
+
+test('YAZMA uçları HMAC İMZASI doğruluyor', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /function okami_verify_signature/);
+  // apply ve rollback imzayı doğrulamalı.
+  for (const fn of ['okami_rest_apply', 'okami_rest_rollback']) {
+    const govde = php.slice(php.indexOf(`function ${fn}`), php.indexOf(`function ${fn}`) + 2000);
+    assert.match(govde, /okami_verify_signature/, `${fn} imza doğrulamıyor`);
+  }
+});
+
+test('İMZA karşılaştırması SABİT ZAMANLI', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /hash_equals\(\$expected, \$signature\)/, 'imza === ile karşılaştırılıyor olabilir');
+  assert.match(php, /hash_equals\(\$manifest_hash, \$hash\)/);
+});
+
+test('REPLAY koruması var ve nonce EN SONDA tüketiliyor', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /function okami_consume_nonce/);
+  assert.match(php, /add_option\(\$key/, 'nonce tüketimi atomik değil');
+
+  // Sıra denetimi: imza doğrulaması nonce tüketiminden ÖNCE gelmeli.
+  const govde = php.slice(php.indexOf('function okami_verify_signature'));
+  const imzaKonum = govde.indexOf('hash_equals($expected, $signature)');
+  const nonceKonum = govde.indexOf('okami_consume_nonce($nonce)');
+  assert.ok(imzaKonum > -1 && nonceKonum > -1);
+  assert.ok(imzaKonum < nonceKonum,
+    'nonce imzadan ÖNCE tüketiliyor; geçersiz istek meşru nonce yakabilir');
+});
+
+test('ZAMAN PENCERESİ uygulanıyor', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /OKAMI_TIMESTAMP_WINDOW/);
+  assert.match(php, /abs\(time\(\) - \$timestamp\) > OKAMI_TIMESTAMP_WINDOW/);
+});
+
+test('ÇAKIŞMA: başka SEO eklentisi aktifken YİNELENEN etiket üretilmiyor', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /function okami_detect_seo_conflicts/);
+  // wp_head çıktısı çakışmada erken dönmeli.
+  const head = php.slice(php.indexOf("add_action('wp_head'"));
+  // Çakışma kapısı ile `return;` arasında yorum + iz bırakan echo satırı var;
+  // pencere ona göre.
+  assert.match(head.slice(0, 1200), /if \(okami_detect_seo_conflicts\(\)\) \{[\s\S]{0,400}return;/,
+    'çakışmada çıktı durdurulmuyor');
+  // Başlık filtresi de aynı kapıyı uygulamalı.
+  assert.match(php, /pre_get_document_title[\s\S]{0,300}okami_detect_seo_conflicts/);
+});
+
+test('ÇAKIŞMA: diğer eklentinin verisi SİLİNMİYOR/DEĞİŞTİRİLMİYOR', () => {
+  const php = oku(WP_STUDIO);
+  // Yalnız kendi `_okami_` önekli alanlarımıza yazıyoruz.
+  const yazmalar = [...php.matchAll(/update_post_meta\([^,]+,\s*([^,]+),/g)].map((m) => m[1].trim());
+  for (const hedef in yazmalar) {
+    void hedef;
+  }
+  for (const hedef of yazmalar) {
+    assert.ok(
+      hedef.includes('OKAMI_META_PREFIX'),
+      `Okami dışı post meta yazılıyor: ${hedef}`
+    );
+  }
+  // Başka eklentinin seçeneklerine dokunulmamalı.
+  assert.ok(!/delete_option\('(wpseo|rank_math|aioseo|seopress)/.test(php));
+  assert.ok(!/deactivate_plugins\(/.test(php), 'başka eklentiyi devre dışı bırakma girişimi');
+});
+
+test('ÇAKIŞMA durumu kullanıcıya AÇIKÇA bildiriliyor', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /Baska bir SEO eklentisi aktif/);
+  assert.match(php, /Okami su ciktilari DURDURDU/);
+  assert.match(php, /Diger eklentinin verisine dokunulmadi/);
+  assert.match(php, /function okami_suppressed_outputs/);
+});
+
+test('EDİTÖR PANELİ: nonce + yetki + autosave kapıları birlikte', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /wp_nonce_field\('okami_studio_save', 'okami_studio_nonce'\)/);
+  const kaydet = php.slice(php.indexOf("add_action('save_post'"));
+  assert.match(kaydet, /wp_verify_nonce/);
+  assert.match(kaydet, /DOING_AUTOSAVE/);
+  assert.match(kaydet, /current_user_can\('edit_post', \$post_id\)/);
+});
+
+test('EDİTÖR PANELİ Gutenberg ve klasik editörde görünür', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /add_meta_box\(\s*'okami_studio_box'/);
+  assert.match(php, /array\('post', 'page'\)/);
+});
+
+test('ÇIKTI KAÇIŞLANIYOR (XSS)', () => {
+  const php = oku(WP_STUDIO);
+  // Ham echo edilen kullanıcı verisi olmamalı: esc_* kullanımı bekleniyor.
+  assert.match(php, /esc_attr\(/);
+  assert.match(php, /esc_html\(/);
+  assert.match(php, /esc_url\(/);
+  assert.match(php, /esc_textarea\(/);
+  // JSON-LD çıktısında </script> kırılması ŞART.
+  assert.match(php, /JSON_HEX_TAG/, 'JSON-LD içindeki </script> kırılmıyor');
+});
+
+test('GEÇERSİZ JSON-LD yazılmıyor', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /json_decode\(\$seo\['schema'\][\s\S]{0,200}is_array\(\$decoded\)/,
+    'schema JSON doğrulanmadan yazılıyor');
+});
+
+test('YAZI GÖVDESİNE dokunulmuyor', () => {
+  const php = oku(WP_STUDIO);
+  // wp_update_post / wp_insert_post ile içerik değiştirme YOK.
+  assert.ok(!/wp_update_post\(/.test(php), 'connector yazı gövdesini değiştiriyor');
+  assert.ok(!/wp_insert_post\(/.test(php));
+});
+
+test('SIR loga ya da çıktıya yazılmıyor', () => {
+  const php = oku(WP_STUDIO);
+  assert.ok(!/error_log\(/.test(php), 'connector loga yazıyor; sır sızma yüzeyi');
+
+  /* ⚠️ SIRRIN DEĞERİ çıktıya girmemeli. Sırrın VAR OLUP OLMADIĞINI söylemek
+     (yapılandırıldı / yapılandırılmadı) güvenli ve gerekli; sızdıran şey
+     değerin kendisini basmaktır. Bu yüzden yasak kalıp "sırrı bir dizeye
+     BİRLEŞTİRMEK" ya da "kaçışlayıp basmak". */
+  assert.ok(!/\.\s*okami_shared_secret\(\)/.test(php), 'sır çıktıya birleştiriliyor');
+  assert.ok(!/esc_(html|attr)\(\s*okami_shared_secret\(\)/.test(php), 'sır ekrana basılıyor');
+  assert.ok(!/okami_shared_secret\(\)\s*\./.test(php), 'sır çıktıya birleştiriliyor');
+
+  // Sağlık yanıtı yalnız BOOLEAN veriyor olmalı.
+  assert.match(php, /'configured'\s*=>\s*okami_shared_secret\(\) !== ''/,
+    'sağlık yanıtı sırrın kendisini taşıyor olabilir');
+});
+
+test('EDİTÖR EYLEMLERİ: diff ve geri alma düğmeleri var', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /data-okami-action="diff"/);
+  assert.match(php, /data-okami-action="rollback"/);
+  assert.match(php, /id="okami-studio-sonuc"/, 'sonuç kabı yok');
+});
+
+test('EDİTÖR AJAX ucu nonce + yetki denetliyor', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /add_action\('wp_ajax_okami_studio_action'/);
+  const govde = php.slice(php.indexOf('function okami_ajax_studio_action'));
+  assert.match(govde, /check_ajax_referer\('okami_studio_action', 'nonce'\)/);
+  assert.match(govde, /current_user_can\('edit_post', \$post_id\)/);
+  // `wp_ajax_nopriv_` KAYDI OLMAMALI: bu uç oturum açmamış kullanıcıya kapalı.
+  assert.ok(!php.includes('wp_ajax_nopriv_okami_studio_action'),
+    'editör eylemi oturumsuz kullanıcıya açık');
+});
+
+test('EDİTÖRDE ÇALIŞMAYAN DÜĞME YOK (Okami tarafı işler panele yönlendiriliyor)', () => {
+  /* ⚠️ Eklentinin Okami'ye giden bir yolu yok; analiz/AI/onay burada taklit
+     edilirse kullanıcı basar ve hiçbir şey olmaz. Çalışmayan düğme,
+     olmayan düğmeden kötüdür. */
+  const php = oku(WP_STUDIO);
+  const eylemler = [...php.matchAll(/data-okami-action="([^"]+)"/g)].map((m) => m[1]);
+  const yerelUygulanan = ['diff', 'rollback'];
+  for (const eylem of eylemler) {
+    assert.ok(yerelUygulanan.includes(eylem), `yerel karşılığı olmayan eylem düğmesi: ${eylem}`);
+  }
+  // Okami tarafı işler için panele bağlantı olmalı.
+  assert.match(php, /Okami Studio panelini ac/);
+  assert.match(php, /Bu ekranda taklit edilmiyor/);
+});
+
+test('EDİTÖR BETİĞİ yalnız yazı ekranlarında yükleniyor', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /admin_enqueue_scripts/);
+  assert.match(php, /\$hook !== 'post\.php' && \$hook !== 'post-new\.php'/,
+    'betik her admin sayfasında yükleniyor');
+});
+
+test('EDİTÖR BETİĞİ çıktıyı KAÇIŞLIYOR (AJAX yanıtı innerHTML"e gidiyor)', () => {
+  const php = oku(WP_STUDIO);
+  const js = php.slice(php.indexOf('function okami_editor_script'));
+  assert.match(js, /function kacis\(/, 'istemci tarafı kaçış yok');
+  // Alan adları ve değerler kaçışlanarak basılmalı.
+  assert.match(js, /kacis\(x\.field\)/);
+  assert.match(js, /kacis\(x\.before/);
+  assert.match(js, /kacis\(x\.after/);
+  assert.match(js, /kacis\(\(res && res\.data && res\.data\.message\)/);
+});
+
+test('LAST-KNOWN-GOOD saklanıyor ve rollback onu kullanıyor', () => {
+  const php = oku(WP_STUDIO);
+  assert.match(php, /last_known_good/);
+  const rollback = php.slice(php.indexOf('function okami_rest_rollback'));
+  assert.match(rollback, /last_known_good/);
+  assert.match(rollback, /okami_no_lkg/, 'geri dönüş noktası yokken sessizce boş içerik basılabilir');
+});

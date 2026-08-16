@@ -56,6 +56,18 @@ enum JobType {
   CITATION_SCAN
   ASSET_GEN
   COMPARISON
+  /// Teknik SEO taraması (kırık link + yönlendirme zinciri + kopya içerik).
+  /// ⚠️ "SEO Danışmanlığı" paketinde haftalık nöbet ATIF taraması yerine bunu
+  ///    kuyruğa alıyor (08-14 ürün kararı: o pakette AI ölçümü yerine SEO
+  ///    ölçümü). Ücretli API harcamaz; müşterinin KENDİ sitesine sınırlı HTTP.
+  SEO_CRAWL
+  /// Okami Studio AI Writer üretimi (sayfa başına başlık/meta/bölüm/SSS).
+  /// ⚠️ ASSET_GEN İLE AYNI KOVA DEĞİL: ASSET_GEN tenant seviyesinde site-geneli
+  ///    GEO varlığı (JSON-LD + llms.txt) üretiyor; bu iş SAYFA seviyesinde
+  ///    içerik üretiyor ve kotası CONTENT_DRAFT kovasından yanıyor. İkisini
+  ///    birleştirmek panelde "bu hafta senin için ne ürettim" satırını
+  ///    okunamaz hâle getirirdi.
+  STUDIO_AI_WRITE
 }
 
 enum JobStatus {
@@ -64,6 +76,12 @@ enum JobStatus {
   COMPLETED
   FAILED
   PAUSED
+  /// İş BAŞARIYLA bitti ama plan/kota (ya da tekilleştirme) kararıyla HİÇ ÜRETİM
+  /// yapmadı. COMPLETED ile aynı kovaya konamaz: izlemede "bu hafta senin için
+  /// şunu ürettim" satırı, hiçbir şey üretilmemiş haftada da yeşil görünüyordu.
+  /// ⚠️ HATA DEĞİL: admin'in "Hatalı job" listesi `status IN (FAILED, PAUSED)`
+  ///    ile süzüyor, SKIPPED oraya DÜŞMEZ (test/is-atlama-kaydi.test.js).
+  SKIPPED
 }
 
 enum Role {
@@ -127,6 +145,31 @@ model Tenant {
   siteContentState        Json?        // ham içerik değil: sayfa URL/hash/boyut özeti
   siteContentScannedAt    DateTime?
   siteContentChangedAt    DateTime?
+  // ───── Site değişti ama Boost İŞLENMEDİ (panelin okuduğu tek yer) ─────
+  // `services/boost/contentMonitor.js` plan kapalıyken (FREE/kota) kararı yalnız
+  // `logger.info`a yazıyordu, yani panel "son değişiklik planın kapsamadığı için
+  // işlenmedi" satırını basacak veriyi hiçbir uçtan alamıyordu.
+  // ⚠️ `JobQueueTracker.errorLog` KULLANILMADI: o alan panelde KIRMIZI HATA olarak
+  //    basılıyor ve plan kararı bir arıza değil.
+  // ⚠️⚠️ TEK BİR `Json?` KOLONU BİLEREK SEÇİLMEDİ: Prisma'da `Json?` alana düz JS
+  //    `null` yazmak `DbNull`/`JsonNull` sentineli ister, yoksa
+  //    PrismaClientValidationError (500) verir (bu depoda ölçüldü, bkz.
+  //    `controllers/authController.js` notificationPrefs notu). Bu kayıt her
+  //    işlenmede TEMİZLENİYOR, yani null yazımı sıcak yolda; nullable skaler
+  //    kolonlar o tuzağı tamamen ortadan kaldırıyor ve sahte Prisma ile gerçek
+  //    Prisma aynı davranıyor.
+  siteContentBlockReason  String?   // makine-okur kod: 'PLAN_BLOCKED' (null = bekleyen yok)
+  siteContentBlockDetail  String?   // insan-okur sebep (sunucunun Türkçe cümlesi)
+  siteContentBlockAt      DateTime? // bekleyen değişikliğin İLK tespit zamanı
+  siteContentBlockHash    String?   // hangi içerik sürümü bloklandı (tekrar damgalamayı önler)
+  // Teknik SEO taramasının SON DENEME damgası (sonucundan bağımsız; tarama
+  // BAŞLARKEN yazılır). Bekleme (`middleware/crawlCooldown.js`) eskiden yalnız
+  // TechnicalCrawl satırına bakıyordu: satır tarama BİTİNCE yazıldığı için
+  // (a) hata yolunda hiç bekleme kurulmuyordu, (b) ilk tarama sürerken gelen
+  // istekler de kapıdan geçiyordu. Damga TechnicalCrawl'a yazılmıyor çünkü o
+  // tablo panel/pilot raporlarının veri kaynağı; başarısız/yarım satır oraya
+  // "0 kırık link" diye yansırdı.
+  technicalCrawlAttemptAt DateTime?
   isActive                Boolean      @default(true)
   workspaceId             String?
   createdAt               DateTime     @default(now())
@@ -153,9 +196,20 @@ model Tenant {
   sharedReports     SharedReport[]
   gscConnection     GscConnection?
   wpConnection      WpConnection?
+  // ——— WordPress Connector v2 ———
   wordpressInstallations WordPressInstallation[]
   wpDeploymentReceipts   WpDeploymentReceipt[]
   wpConnectorNonces      WpConnectorNonce[]
+  // ——— Okami Studio (platformdan bağımsız içerik katmanı) ———
+  // ⚠️ ConnectorInstallation / ConnectorNonce ile yukarıdaki WordPress
+  //    karşılıkları KAVRAMSAL OLARAK ÖRTÜŞÜYOR (ikisi de HMAC kurulumu +
+  //    replay koruması). Birleştirme kararı verilmedi; ikisi de bugün ayakta
+  //    ve birbirine dokunmuyor. Karar verilince biri kaldırılmalı.
+  brandProfile      BrandProfile?
+  contentDocuments  ContentDocument[]
+  analysisRuns      AnalysisRun[]
+  deploymentTargets DeploymentTarget[]
+  connectorInstalls ConnectorInstallation[]
 
   @@index([isActive])
   @@index([workspaceId])
@@ -388,6 +442,19 @@ model JobQueueTracker {
   status    JobStatus @default(PENDING)
   context   String?
   errorLog  String?
+  /// ATLAMA GEREKÇESİ (status = SKIPPED). İki ayrı skaler, tek serbest metin
+  /// değil: `skipCode` panelin çevirdiği makine kodu (PLAN/KOTA/TEKRAR),
+  /// `skipReason` kapının insan-okur cümlesi.
+  /// ⚠️ NEDEN AYRI KOLON: bu ayrım önce `errorLog`a `ATLANDI::KOD::sebep`
+  ///    damgası yazılarak kuruldu (şema o turda kapalıydı). Damga çalışıyordu
+  ///    ama `errorLog` HATA KANALI: `getOnboardingStatus` o kolonu HAM
+  ///    döndürüyor ve panel kırmızı kutuda basıyor, yani plan kararı arıza gibi
+  ///    görünme riski taşıyordu. Kolon = tek doğruluk kaynağı.
+  /// ⚠️ Json DEĞİL, iki nullable skaler: `Json?` kolona düz `null` yazmak gerçek
+  ///    Prisma'da PrismaClientValidationError (500) veriyor (bu depoda ölçüldü),
+  ///    temizleme sıcak yolda ve skalerde o tuzak yok.
+  skipCode   String?
+  skipReason String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
@@ -537,7 +604,12 @@ model AnomalyLog {
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   description String
   severity    Severity @default(INFO)
+  /// Sorun BİTTİ mi (durum). Portföy rozetini, tenant afişini ve anomali
+  /// tekrar-üretim dedupe penceresini besler. Zil OKUMA bunu DEĞİŞTİRMEZ.
   resolved    Boolean  @default(false)
+  /// Kullanıcı zilde GÖRDÜ mü (okundu). null = okunmamış. "Tümünü okundu
+  /// işaretle" yalnız bunu yazar; `resolved` ile karıştırma (08-14 düzeltmesi).
+  readAt      DateTime?
   createdAt   DateTime @default(now())
 
   @@index([tenantId, createdAt])
@@ -802,12 +874,29 @@ model UsageReservation {
   consumedAt    DateTime?
   releasedAt    DateTime?
   releaseReason String?
+  /// MUHASEBE BORCU DAMGASI: "ürün çıktı ama tüketim yazılamadı".
+  /// ⚠️ NEDEN VAR (ölçüldü, test/kota-tuketim-kaybi.test.js): tüketim üretimden
+  ///    SONRA ve `serializable()` içinde koşuyor; yalnız P2034 için 3 kez
+  ///    deniyor, üçüncüde fırlatıyor ve çağıranlar (boostKotasiniTuket,
+  ///    middleware/usageSettle.js) hatayı bilerek yutuyor (fırlatmak `attempts:5`
+  ///    ile aynı LLM'i yeniden yakardı). Damgasız hâlde rezervasyon RESERVED
+  ///    kalıyor, 6 saatlik süpürme RELEASED yazıyor ve üretim BEDAVA oluyordu;
+  ///    üst sınır yoktu (5 ardışık olay = 5 bedava üretim).
+  /// ⚠️ İLK HATADA yazılır, sonraki denemelerde EZİLMEZ: vazgeçme valfinin
+  ///    (72 saat) saati bu damgadan işliyor, her denemede tazelenirse valf hiç
+  ///    dolmaz.
+  consumeFailedAt    DateTime?
+  consumeFailReason  String?
 
   @@index([workspaceId, createdAt])
   @@index([workspaceId, operation, periodKey, status])
   @@index([status, createdAt])
   @@index([tenantId])
   @@index([queueJobId])
+  /// Bekleyen borç taraması (`settlePendingConsumptions`) HER `reserveUsage`
+  /// çağrısında koşuyor (tembel iyileşme), yani sıcak yol. Kısmi index Prisma'da
+  /// yazılamadığı için bileşik index.
+  @@index([status, consumeFailedAt])
 }
 
 /// Başarıyla tüketilmiş plan kullanımı. Aylık/toplam kota denetiminin audit kaydı.
@@ -825,4 +914,526 @@ model UsageEvent {
 
   @@index([workspaceId, operation, periodKey, createdAt])
   @@index([tenantId, createdAt])
+}
+
+/// ——— BLOG YAZISI ———
+/// Blog artık koddan değil veritabanından geliyor (08-15 kullanıcı isteği:
+/// "blog için ayrı panel sistemi, o panelde blog yazılıp paylaşılabilsin").
+/// Öncesinde yazılar `landing/src/lib/yazilar.ts` içinde sabit bir diziydi ve
+/// yeni yazı yayınlamak DEPLOY gerektiriyordu.
+///
+/// ⚠️⚠️ JSON ALANLARI NULL OLAMAZ, `@default("[]")` TAŞIYOR. Bu depoda ölçülmüş
+///    bir tuzak: `Json?` sütuna düz `null` yazmak PrismaClientValidationError
+///    ile 500 üretiyor (`Prisma.DbNull` gerekiyor). Alanları zorunlu yapıp boş
+///    diziyle başlatmak o tuzağı tamamen kapatıyor.
+///
+/// ⚠️ `bolumler` biçimi `landing/src/lib/rehberler.ts` -> `RehberBolum` ile
+///    BİREBİR AYNI olmak zorunda: [{ baslik, paragraflar?: string[],
+///    liste?: string[] }]. Blog ve rehber aynı kabuktan basılıyor; biçim
+///    ayrışırsa yazı sayfası sessizce boş bölüm çizer.
+model BlogYazisi {
+  id     String @id @default(cuid())
+  /// URL parçası. `/blog/<dilim>` adresinin kendisi.
+  dilim  String @unique
+  baslik String
+  /// Liste kartı ve meta açıklaması. 160 karakteri aşmamalı (panel uyarıyor).
+  ozet   String
+
+  /// Giriş paragrafları: string[]
+  giris     Json @default("[]")
+  /// Bölümler: [{ baslik, paragraflar?, liste? }]
+  bolumler  Json @default("[]")
+  /// İlgili rehber slug'ları: string[]
+  rehberler Json @default("[]")
+
+  /// Konuk yazar adı. Boşsa yazı Okami'nin kendi yazısı sayılıyor.
+  yazar      String?
+  /// Metnin nasıl hazırlandığına dair not (yapay zekâ desteği vb.).
+  yontemNotu String?
+
+  durum BlogDurum @default(TASLAK)
+  /// Yayın tarihi. Liste bu alana göre sıralanıyor (yeni -> eski).
+  /// ⚠️ İlk yayında dolduruluyor; sonraki düzenlemeler TARİHİ DEĞİŞTİRMİYOR,
+  ///    yoksa eski bir yazıyı düzeltmek onu listenin başına fırlatırdı.
+  yayinTarihi DateTime?
+
+  olusturan String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([durum, yayinTarihi])
+}
+
+enum BlogDurum {
+  TASLAK
+  YAYINDA
+}
+
+/// ——— GÜNCELLEME KAYDI (changelog) ———
+/// 08-16 kullanıcı isteği: "aynı yazı olayını güncellemeler kısmı içinde yap,
+/// elle yazmak istiyorum". Blogla aynı gerekçe: kayıt eklemek deploy
+/// gerektirmemeli. `/degisiklikler` sayfasındaki liste bugüne kadar koddaki
+/// boş bir diziydi.
+///
+/// ⚠️ BLOGDAN DAHA BASİT, BİLEREK: bölüm yapısı YOK. Sayfanın kendi kuralı
+///    "tarihli, kısa, abartısız" ve girdi biçimi { tarih, baslik, metin }.
+///    Buraya bölüm/paragraf yapısı eklemek changelog'u ikinci bir bloga
+///    çevirir; o zaten var.
+///
+/// ⚠️ `BlogDurum` YENİDEN KULLANILIYOR, ikinci bir enum açılmadı: taslak/yayında
+///    anlamı birebir aynı. Adı "Blog" ile başlıyor ama iki kaynak da aynı yayın
+///    sözleşmesini paylaşıyor; yeni bir enum yalnız migration maliyeti olurdu.
+model GuncellemeKaydi {
+  id     String @id @default(cuid())
+  baslik String
+  /// Tek paragraflık açıklama. Sayfa bunu olduğu gibi basıyor.
+  metin  String
+
+  /// Girdinin tarihi. Sayfada `<time>` ile işaretleniyor ve liste buna göre
+  /// yeniden eskiye sıralanıyor.
+  /// ⚠️ Blogdaki `yayinTarihi`nden FARKLI: burada tarihi KULLANICI yazıyor,
+  ///    çünkü changelog girdisi "şu değişiklik şu gün yayına alındı" diyor ve o
+  ///    gün, kaydın panele girildiği günden farklı olabilir.
+  tarih DateTime
+
+  durum BlogDurum @default(TASLAK)
+
+  olusturan String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([durum, tarih])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  OKAMI STUDIO — platformdan BAĞIMSIZ içerik/dağıtım katmanı
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// Tasarım kuralı (ürün kararı, 08-16): bu bloktaki HİÇBİR modelde WordPress'e
+// özgü bir alan ZORUNLU değildir. `wpPostId` benzeri kimlikler yalnız
+// `externalDocumentId` (String?) + `connectorMetadata` (Json?) içinde, nullable
+// adapter verisi olarak yaşar. WordPress kullanmayan bir tenant tüm akışı
+// (keşif → analiz → revision → onay → teslim → doğrulama → rollback) aynı
+// modellerle koşabilir.
+//
+// ⚠️ MEVCUT `BoostRun`/`AssetCache`/`ContentDraft` YERİNE GEÇMEZ. Onlar
+//    site-geneli GEO varlık akışını (JSON-LD + llms.txt TENANT seviyesinde)
+//    yürütüyor ve canlıda çalışıyor. Bu blok SAYFA seviyesinde çalışır
+//    (doküman başına başlık/meta/schema). İki akış connector'ları paylaşır,
+//    veri modelleri ayrıdır.
+
+/// Bir dokümanın nereden keşfedildiği. Merkezî model bu değerlerin hiçbirine
+/// bağımlı değildir; yalnız hangi adapter'ın metadata yazdığını söyler.
+enum ContentSourceType {
+  /// Connector bir CMS'ten keşfetti (WordPress; ileride Shopify/Webflow).
+  CONNECTOR
+  /// Yalnız canonical URL'den keşfedildi (crawl/sitemap) — CMS bağlantısı yok.
+  URL
+  /// Kullanıcı Studio içinde elle açtı.
+  MANUAL
+}
+
+/// Merkezî revision yaşam döngüsü. DELIVERED/LIVE/VERIFIED BU ENUM'DA YOKTUR:
+/// onlar deployment'a aittir (bkz. DeploymentState). Bir revision "teslim
+/// edilmiş" olmaz; bir revision'ın BİR HEDEFE yapılan dağıtımı teslim edilir.
+enum RevisionState {
+  DRAFT
+  REVIEW_REQUIRED
+  APPROVED
+  SUPERSEDED
+}
+
+/// Revision'ın KAYNAĞI — state'ten ayrı tutulur. AI taslağı persistence'ta
+/// DRAFT'tır; ürün yüzeyindeki "üretilmiş taslak" rozetini bu alan taşır.
+enum RevisionOrigin {
+  HUMAN
+  GENERATED_DRAFT
+  IMPORTED
+}
+
+/// Marka/güvenlik doğrulaması. FAILED bir revision APPROVED olamaz ve onun için
+/// ContentDeployment açılamaz (services/studio/revisionService.js guard'ları).
+enum ValidationState {
+  PENDING
+  PASSED
+  FAILED
+}
+
+/// Merkezî dağıtım yaşam döngüsü. Hedefin WordPress mi Edge mi manuel mi olduğu
+/// `connectorType` alanındadır; durum adı hedefi ASLA taşımaz (DELIVERED_TO_WP
+/// gibi bir değer bilerek yoktur).
+enum DeploymentState {
+  PENDING
+  DELIVERED
+  LIVE
+  VERIFIED
+  FAILED
+  ROLLED_BACK
+  CANCELLED
+}
+
+/// Kayıtlı connector türleri. Yeni bir hedef eklemek = burada bir değer +
+/// services/connectors/ altında sözleşmeyi uygulayan bir modül.
+enum ConnectorType {
+  WORDPRESS
+  EDGE
+  MANUAL
+}
+
+/// Görünürlük ETKİSİ — deployment state'inden AYRI. Bir dağıtım LIVE olabilir
+/// ama baseline ya da takip ölçümü yoksa etkisi UNMEASURED kalır. İkisini tek
+/// alana indirgemek "canlı = işe yaradı" yalanını üretir.
+enum ImpactState {
+  UNMEASURED
+  PENDING
+  MEASURED
+}
+
+/// Analiz koşusu durumu. DEGRADED gerçek bir sonuçtur: motor kısmen çalıştı,
+/// sonuç EKSİK. Asla COMPLETED gibi raporlanmaz.
+enum AnalysisState {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  DEGRADED
+}
+
+/// Tenant'ın doğrulanmış marka gerçeği — AI çıktısının kapalı-dünya kaynağı.
+/// `lockedFields` içindeki alanları LLM YENİDEN YAZAMAZ; değerler üretimden
+/// SONRA deterministik olarak yerleştirilir (services/brand/placeholders.js).
+model BrandProfile {
+  id               String   @id @default(cuid())
+  tenantId         String   @unique
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  legalName        String?
+  phone            String?
+  email            String?
+  address          String?
+  serviceAreas     String[] @default([])
+  /// [{ name, description?, price?, currency?, unit? }] — gerçek hizmet/ürünler.
+  offerings        Json?
+  warrantyTerms    String?  @db.Text
+  deliveryTerms    String?  @db.Text
+  foundingYear     Int?
+  /// [{ name, issuer?, year? }] — belgelenebilir sertifikalar.
+  certifications   Json?
+  /// Kullanılması YASAK ifadeler (küçük harfe normalize edilerek aranır).
+  bannedPhrases    String[] @default([])
+  /// Onaylanmayan iddia kalıpları (regex DEĞİL, düz ifade; validator normalize eder).
+  disallowedClaims String[] @default([])
+  /// Marka dili / ton notu — üretim promptuna girer, doğrulamaya girmez.
+  toneOfVoice      String?  @db.Text
+  /// Kilitli kritik alan adları: 'phone' | 'email' | 'address' | 'legalName'
+  /// | 'foundingYear' | 'offerings' | 'warrantyTerms' | 'deliveryTerms' | 'certifications'
+  lockedFields     String[] @default([])
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+/// Platform bağımsız içerik birimi. WordPress'siz de oluşturulabilir: zorunlu
+/// olan tek dış kimlik `canonicalUrl`dir.
+model ContentDocument {
+  id                 String            @id @default(cuid())
+  tenantId           String
+  tenant             Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  canonicalUrl       String
+  /// Normalize edilmiş adres (şema+www+sondaki slash+varsayılan port düşer,
+  /// sorgu anahtarları sıralanır). Tekillik BUNUN üzerinden kurulur; ham
+  /// `canonicalUrl` iki farklı yazımla aynı sayfayı iki kez keşfetmeye izin verirdi.
+  canonicalUrlKey    String
+  title              String?
+  sourceType         ContentSourceType @default(URL)
+  /// CMS'e özgü kimlik (WordPress post ID, Shopify handle…). NULLABLE ve
+  /// merkezî akışın hiçbir yerinde ZORUNLU DEĞİL.
+  externalDocumentId String?
+  externalSiteId     String?
+  connectorType      ConnectorType?
+  /// Adapter'a özel serbest metadata (postType, status, editUrl…).
+  connectorMetadata  Json?
+  /// Son APPROVED revision. FK DEĞİL (bilerek): ContentRevision zaten documentId
+  /// ile buraya bağlı; iki yönlü zorunlu FK circular insert gerektirirdi.
+  /// Tutarlılık revisionService içinde tek transaction'da kurulur.
+  currentRevisionId  String?
+  /// Canlı içeriğin son görülen parmak izi (sha256, hex). Değişirse yeniden
+  /// analiz gerekir.
+  contentFingerprint String?
+  analysisVersion    Int               @default(0)
+  discoveredAt       DateTime          @default(now())
+  lastSeenAt         DateTime?
+  isActive           Boolean           @default(true)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  revisions    ContentRevision[]
+  seoConfig    SeoConfiguration?
+  deployments  ContentDeployment[]
+  analysisRuns AnalysisRun[]
+
+  @@unique([tenantId, canonicalUrlKey])
+  @@index([tenantId, isActive])
+  @@index([tenantId, connectorType])
+}
+
+/// Bir dokümanın ÖNERİLEN durumu. Onaylanana kadar hiçbir yere basılmaz.
+model ContentRevision {
+  id                 String          @id @default(cuid())
+  tenantId           String
+  documentId         String
+  document           ContentDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  state              RevisionState   @default(DRAFT)
+  origin             RevisionOrigin  @default(HUMAN)
+  /// Doküman içinde 1'den artan sıra. `@@unique([documentId, revisionNumber])`
+  /// yarış durumunda ikinci yazıcıyı P2002 ile düşürür (sessiz üzerine yazma yok).
+  revisionNumber     Int
+  /// Önerilen SEO alanları — SeoConfiguration ile AYNI şekil (services/studio/seoShape.js).
+  seo                Json
+  /// Önerilen gövde HTML'i (yalnız AI Writer/editör akışında dolu).
+  bodyHtml           String?         @db.Text
+  /// Kullanıcıya gösterilen "neden" açıklaması (önerinin gerekçesi).
+  rationale          String?         @db.Text
+  /// Üreticinin BEYAN ETTİĞİ yapılandırılmış iddialar:
+  /// { services:[], certifications:[], people:[], brands:[] }
+  ///
+  /// ⚠️ AYRI KOLON ŞART, `seo` içine gömülemez: `normalizeSeo` yalnız kanonik
+  ///    SEO alanlarını korur ve tanımadığı anahtarları DÜŞÜRÜR (hash
+  ///    determinizmi bunu gerektiriyor). Beyanı oraya koymak, doğrulayıcının
+  ///    onu hiç görmemesine ve her AI taslağının "beyan yok" diye düşmesine
+  ///    yol açardı.
+  /// ⚠️ Beyan HASH'E GİRMEZ: aynı metin aynı içerik parmak izini vermeli.
+  claims             Json?
+  /// seo + bodyHtml üzerinden deterministik sha256 — idempotency ve manifest
+  /// bütünlüğü buna dayanır.
+  contentHash        String
+  validationState    ValidationState @default(PENDING)
+  /// Denetlenebilir doğrulama raporu:
+  /// { issues:[{code,field,severity,message}], checkedAt, validatorVersion }
+  validationReport   Json?
+  validatedAt        DateTime?
+  /// Kaç kez doğrulandı — sınırsız AI düzeltme döngüsünü kesmek için.
+  validationAttempts Int             @default(0)
+  /// Otomatik düzeltme kaç tur koştu (üst sınır services/brand/autoFix.js).
+  autoFixRounds      Int             @default(0)
+  createdById        String?
+  approvedAt         DateTime?
+  approvedById       String?
+  supersededAt       DateTime?
+  supersededById     String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  deployments ContentDeployment[]
+
+  @@unique([documentId, revisionNumber])
+  @@index([tenantId, state])
+  @@index([documentId, createdAt])
+  @@index([tenantId, validationState])
+}
+
+/// Dokümanın CANLI (yürürlükteki) SEO yapılandırması — onaylanmış bir revision
+/// LIVE olduğunda buraya yansır. `lastKnownGood` bir önceki canlı hali tutar:
+/// rollback bunu geri basar.
+model SeoConfiguration {
+  id               String          @id @default(cuid())
+  tenantId         String
+  documentId       String          @unique
+  document         ContentDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  title            String?
+  metaDescription  String?         @db.Text
+  canonicalUrl     String?
+  robotsIndex      Boolean         @default(true)
+  robotsFollow     Boolean         @default(true)
+  ogTitle          String?
+  ogDescription    String?         @db.Text
+  ogImageUrl       String?
+  twitterCard      String?
+  /// Doğrulanmış JSON-LD (tek nesne ya da @graph dizisi).
+  schemaJson       Json?
+  llmsTxt          String?         @db.Text
+  /// Bu canlı hali üreten revision.
+  sourceRevisionId String?
+  contentHash      String?
+  liveAt           DateTime?
+  /// Bir önceki canlı yapılandırmanın tamamı (rollback kaynağı).
+  lastKnownGood    Json?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([tenantId])
+}
+
+/// Bir analiz koşusu. `documentId` null ise site-geneli koşu (C++ site graph).
+model AnalysisRun {
+  id              String           @id @default(cuid())
+  tenantId        String
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  documentId      String?
+  document        ContentDocument? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  /// 'DOCUMENT' | 'SITE'
+  scope           String
+  state           AnalysisState    @default(PENDING)
+  /// Kural setinin sürümü — eski koşular yeni kurallarla kıyaslanmasın diye.
+  analysisVersion Int              @default(1)
+  /// 'okami-page-analyzer' | 'okami-site-graph'
+  engine          String
+  engineVersion   String?
+  /// TRUE ise sonuç EKSİK. Panel bunu açıkça gösterir, skor "kesin" sayılmaz.
+  degraded        Boolean          @default(false)
+  /// Makine-okur sebep: 'engine_unavailable' | 'timeout' | 'output_too_large' | ...
+  degradedReason  String?
+  /// [{ code, severity, field?, message, suggestion? }]
+  findings        Json?
+  /// Motor çıktısının ham metrik bloğu (site graph için pageRank/derinlik özeti).
+  metrics         Json?
+  score           Float?
+  startedAt       DateTime         @default(now())
+  completedAt     DateTime?
+
+  @@index([tenantId, startedAt])
+  @@index([documentId, startedAt])
+  @@index([tenantId, scope, state])
+}
+
+/// Bir tenant'ın yapılandırılmış dağıtım hedefi (WordPress sitesi / Edge / manuel).
+model DeploymentTarget {
+  id            String        @id @default(cuid())
+  tenantId      String
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connectorType ConnectorType
+  label         String
+  /// SIR İÇERMEZ. Sırlar WpConnection/EdgeApiKey/ConnectorInstallation içinde,
+  /// şifreli ya da hash'li durur.
+  config        Json?
+  /// Hedef oluşturulurken connector'ın BEYAN ettiği yetenekler (dondurulmuş).
+  capabilities  Json
+  isDefault     Boolean       @default(false)
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  deployments ContentDeployment[]
+
+  @@unique([tenantId, connectorType, label])
+  @@index([tenantId, isActive])
+}
+
+/// APPROVED bir revision'ın BİR hedefe dağıtımı. Her hedef için AYRI kayıt.
+model ContentDeployment {
+  id             String           @id @default(cuid())
+  tenantId       String
+  documentId     String
+  document       ContentDocument  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  revisionId     String
+  revision       ContentRevision  @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  targetId       String
+  target         DeploymentTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  connectorType  ConnectorType
+  state          DeploymentState  @default(PENDING)
+  /// İmzalı manifest gövdesi (services/connectors/manifest.js üretir).
+  manifest       Json
+  /// Manifest'in kanonik sha256'sı — receipt bununla eşleşmezse DELIVERED olmaz.
+  manifestHash   String
+  /// Aynı (revision, target) için tekrar çağrı YENİ kayıt açmaz.
+  idempotencyKey String           @unique
+  /// Connector makbuzu: { installationId, appliedHash, appliedAt, connectorVersion, signature }
+  receipt        Json?
+  deliveredAt    DateTime?
+  liveAt         DateTime?
+  verifiedAt     DateTime?
+  failedAt       DateTime?
+  failureReason  String?
+  /// Bu kayıt bir ROLLBACK ise, geri alınan dağıtımın kimliği. Rollback ASLA
+  /// eski kaydı düzenlemez; yeni ve izlenebilir bir kayıt üretir.
+  rollbackOfId   String?
+  impactState    ImpactState      @default(UNMEASURED)
+  /// Dağıtım anındaki görünürlük "önce" fotoğrafı (yoksa etki ölçülemez).
+  impactBaseline Json?
+  impact         Json?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  verifications DeploymentVerification[]
+
+  @@index([tenantId, state])
+  @@index([documentId, createdAt])
+  @@index([targetId, state])
+  @@index([rollbackOfId])
+}
+
+/// Dağıtımın canlıda GERÇEKTEN göründüğünün (ya da etkisinin) denetim kaydı.
+/// Makbuz tek başına LIVE yapmaz; LIVE için burada kind='LIVE_OUTPUT' + passed
+/// bir satır gerekir. VERIFIED için ayrıca kind='IMPACT' + passed gerekir.
+model DeploymentVerification {
+  id           String            @id @default(cuid())
+  tenantId     String
+  deploymentId String
+  deployment   ContentDeployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  /// 'LIVE_OUTPUT' | 'IMPACT'
+  kind         String
+  passed       Boolean
+  /// Canlıdan gözlenen özet (ham HTML DEĞİL — alan bazında eşleşme raporu).
+  observed     Json?
+  expectedHash String?
+  observedHash String?
+  note         String?           @db.Text
+  checkedAt    DateTime          @default(now())
+
+  @@index([deploymentId, checkedAt])
+  @@index([tenantId, kind, checkedAt])
+}
+
+/// Bir connector'ın tenant'a kurulmuş örneği. HMAC paylaşılan sırrı YALNIZ hash
+/// olarak durur (EdgeApiKey ile aynı kalıp).
+model ConnectorInstallation {
+  id             String        @id @default(cuid())
+  tenantId       String
+  tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connectorType  ConnectorType
+  externalSiteId String?
+  /// sha256(secret) — TEKİLLİK ve ARAMA için. Sunulan bir sırdan kurulumu
+  /// bulmak bu kolonla yapılır (EdgeApiKey ile aynı kalıp).
+  secretHash     String        @unique
+  /// AES-256-GCM ile ŞİFRELİ paylaşılan sır (services/crypto/secretBox.js).
+  ///
+  /// ⚠️⚠️ NEDEN HASH YETMİYOR: HMAC bir API anahtarı değil, PAYLAŞILAN SIRDIR.
+  ///    API anahtarında istemci anahtarı sunar, biz hash'ini karşılaştırırız ve
+  ///    ham değere hiç ihtiyacımız olmaz. HMAC'te ise imzayı YENİDEN HESAPLAMAK
+  ///    zorundayız (hem manifest imzalarken hem makbuz doğrularken), bu da ham
+  ///    sırrı geri elde etmeyi gerektirir. Yalnız hash saklasaydık Edge ve
+  ///    manuel hedefe İKİNCİ bir teslim hiç yapılamaz, WordPress makbuzu da
+  ///    doğrulanamazdı.
+  /// ⚠️ Aynı gerekçe WpConnection.appPasswordEnc ve GscConnection için de
+  ///    geçerli; bu depoda kullanılan kalıbın aynısı.
+  secretEnc      String        @db.Text
+  /// Sırrın son 4 hanesi (kullanıcı hangi anahtarı gördüğünü ayırt etsin).
+  secretHint     String?
+  version        String?
+  /// 'ACTIVE' | 'REVOKED' | 'ERROR'
+  status         String        @default("ACTIVE")
+  capabilities   Json?
+  /// Son healthCheck çıktısı: { ok, checkedAt, conflicts:[...], notes }
+  lastHealth     Json?
+  lastSeenAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  nonces ConnectorNonce[]
+
+  @@index([tenantId, connectorType])
+  @@index([tenantId, status])
+}
+
+/// Replay koruması: bir (installation, nonce) çifti yalnız BİR kez kabul edilir.
+/// Süresi geçenler bakım işiyle temizlenir.
+model ConnectorNonce {
+  id             String                @id @default(cuid())
+  installationId String
+  installation   ConnectorInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  nonce          String
+  expiresAt      DateTime
+  createdAt      DateTime              @default(now())
+
+  @@unique([installationId, nonce])
+  @@index([expiresAt])
 }

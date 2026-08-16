@@ -32,12 +32,22 @@ const archivo = localFont({
 
 /* Hero'daki tek italik kelime ("görünür"). Dördüncü aile ama markanın imza
    öğesi ve LCP başlığın içinde — tek kullanımlık dekoratif font değil. */
+/* ⚠️⚠️ `preload: true` -> `false` (08-15). Bu aile YALNIZ hero'nun italik imza
+   kelimesi için taşınıyordu ve o kelime aynı gün düz fonta çevrildi (kullanıcı:
+   "lider kelimesini 'olun' kelimesi gibi yap, aynı font"). Yani `.font-accent`
+   sınıfının site genelinde KULLANANI KALMADI.
+   `preload: true` kaldığı sürece Next her sayfaya bir `<link rel=preload>`
+   koyuyordu ve dosya HİÇBİR ŞEY KULLANMADIĞI HÂLDE indiriliyordu; ölçüldü,
+   kaldırmadan önce canlı derlemede gerçekten iniyordu.
+   `false` ile: hiçbir öğe sınıfı taşımadığı sürece tarayıcı dosyayı hiç
+   istemiyor, yani maliyet sıfır; ama kayıt duruyor, imza kelimesi geri
+   istenirse `cls: "font-accent"` tek satırla geri konuyor. */
 const garamond = localFont({
   src: [{ path: "../../public/fonts/ebgaramond-it-latinext.woff2", style: "italic" }],
   weight: "400",
   variable: "--font-garamond",
   display: "swap",
-  preload: true,
+  preload: false,
 });
 
 const urbanist = localFont({
@@ -47,6 +57,31 @@ const urbanist = localFont({
   ],
   weight: "100 900",
   variable: "--font-urbanist",
+  display: "swap",
+  preload: false,
+});
+
+/* ——— OUTFIT: YALNIZ MARKA KELİMESİ ———
+   08-15 kullanıcı isteği: üst çubuktaki "Okami" yazısı Outfit olsun ve biraz
+   kalınlaşsın. Outfit sitede YOKTU, bu yüzden beşinci aile olarak eklendi.
+   ⚠️ MALİYETİ BİLEREK KABUL EDİLDİ: 47 KB (32 KB latin + 15 KB latin-ext) ve
+      tek bir kelime için. Kullanıcıya alternatif sunuldu (zaten yüklü olan
+      Urbanist aynı geometrik sans ailesinden) ve Outfit tercih edildi.
+   ⚠️ `preload: false`: marka kelimesi LCP değil, ilk boyamayı bloklamamalı.
+      `display: swap` ile yazı önce yedek fontla çıkıp sonra yerine oturuyor.
+   ⚠️ LATIN-EXT DE YÜKLENİYOR, gereksiz görünse de bilerek: "Okami" saf ASCII
+      ama bu jeton ileride Türkçe bir metne uygulanırsa ı/ş/ğ karakterleri
+      yedek fonta düşer ve kelime İKİ FARKLI FONTLA çizilir. Sessiz ve çirkin
+      bir kırılma; 15 KB ona karşı ucuz.
+   ⚠️ Lisans: SIL Open Font License, ticari kullanıma uygun (deponun varlık
+      kuralı: yalnız CC0 veya açık-ticari lisanslı dış varlık). */
+const outfit = localFont({
+  src: [
+    { path: "../../public/fonts/outfit-var-latin.woff2", style: "normal" },
+    { path: "../../public/fonts/outfit-var-latinext.woff2", style: "normal" },
+  ],
+  weight: "100 900",
+  variable: "--font-outfit",
   display: "swap",
   preload: false,
 });
@@ -180,7 +215,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="tr"
-      className={`${pjs.variable} ${archivo.variable} ${urbanist.variable} ${garamond.variable}`}
+      className={`${pjs.variable} ${archivo.variable} ${urbanist.variable} ${garamond.variable} ${outfit.variable}`}
     >
       <body>
         <a className="skip" href="#main">

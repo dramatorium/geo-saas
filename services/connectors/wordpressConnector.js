@@ -1,0 +1,330 @@
+/**
+ * WORDPRESS CONNECTOR v2 — ilk execution adapter"ı.
+ *
+ * ⚠️⚠️ WORDPRESS BİR CONNECTOR"DUR, ÜRÜNÜN KENDİSİ DEĞİL. Bu dosyadaki hiçbir
+ *    kavram merkezî modele sızmaz: `wpPostId` burada `externalDocumentId`
+ *    olarak taşınır, WordPress"e özgü her şey `connectorMetadata` içinde kalır.
+ *
+ * ⚠️⚠️ YAZI GÖVDESİ WP"DE KALIR. `wp_posts` içeriğini merkezî veritabanında
+ *    ÇOĞALTMIYORUZ. Okami"nin sakladığı şey ÖNERİ (revision) ve ONAYLANMIŞ
+ *    ALANLAR; canlı gövdenin sahibi WordPress"tir. Çoğaltmak iki kaynağı
+ *    ayrıştırmak zorunda bırakır ve er ya da geç biri diğerini ezer.
+ *
+ * ⚠️⚠️ CANLI SEO ALANLARI `_okami_` ÖNEKLİ POST META"DA. Diğer eklentilerin
+ *    alanlarına DOKUNULMUYOR, silinmiyor, okunmuyor bile (çakışma tespiti
+ *    hariç, o da yalnız "hangi eklenti aktif" seviyesinde).
+ *
+ * ⚠️ SIR: application password AES-256-GCM ile şifreli duruyor
+ *    (services/crypto/secretBox.js) ve yalnız çağrı anında çözülüyor. Hiçbir
+ *    hata mesajına, loga ya da makbuza yazılmıyor.
+ */
+
+import axios from 'axios';
+
+import prisma from '../db/prisma.js';
+import { AppError } from '../../middleware/errorHandler.js';
+import { decryptSecret } from '../crypto/secretBox.js';
+import { assertPublicHttpUrl, assertRedirectAllowed, safeHttpAgents } from '../ssrfGuard.js';
+import { normalizeSeo } from '../studio/seoShape.js';
+import { FAILURE_REASONS } from './contract.js';
+
+export const CONNECTOR_VERSION = '2.0.0';
+
+const REST_TIMEOUT_MS = 15_000;
+const USER_AGENT = 'OkamiConnector/2.0';
+const MAX_DISCOVER_PER_TYPE = 100;
+
+/**
+ * Diğer SEO eklentilerinin KAMUYA AÇIK wordpress.org dizin slug"ları.
+ *
+ * ⚠️ Bunlar herkese açık kayıt bilgisidir (eklenti dizini adresleri); hiçbir
+ *    ürünün iç sabiti, özel tanımlayıcısı ya da veri modeli DEĞİL. Yalnız
+ *    "başka bir SEO katmanı aktif mi" sorusunu yanıtlamak için kullanılıyor.
+ * ⚠️ TESPİT EDİYORUZ, MÜDAHALE ETMİYORUZ: başka eklentinin verisi silinmez,
+ *    ayarı değiştirilmez. Yaptığımız tek şey KENDİ çıktımızı durdurup durumu
+ *    kullanıcıya bildirmek.
+ */
+export const KNOWN_SEO_PLUGIN_SLUGS = Object.freeze([
+  'wordpress-seo',
+  'seo-by-rank-math',
+  'all-in-one-seo-pack',
+  'wp-seopress',
+  'autodescription',
+  'squirrly-seo',
+  'slim-seo',
+]);
+
+function restUrl(siteUrl, path) {
+  return `${siteUrl.replace(/\/+$/, '')}/wp-json/${path.replace(/^\/+/, '')}`;
+}
+
+function authHeader(username, applicationPassword) {
+  const token = Buffer.from(`${username}:${applicationPassword}`, 'utf8').toString('base64');
+  return `Basic ${token}`;
+}
+
+/** SSRF"e karşı sertleştirilmiş istek (mevcut katmanın aynısı). */
+async function safeRequest(method, rawUrl, { body, headers = {} } = {}) {
+  const url = await assertPublicHttpUrl(rawUrl);
+  const { httpAgent, httpsAgent } = safeHttpAgents();
+  return axios({
+    method,
+    url,
+    ...(body !== undefined ? { data: body } : {}),
+    timeout: REST_TIMEOUT_MS,
+    maxRedirects: 2,
+    httpAgent,
+    httpsAgent,
+    beforeRedirect: (options) => assertRedirectAllowed(options),
+    validateStatus: () => true,
+    headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/json', ...headers },
+  });
+}
+
+/** Bağlantıyı çözer; sır yalnız burada bellekte. */
+async function resolveConnection(tenantId) {
+  const connection = await prisma.wpConnection.findUnique({ where: { tenantId } });
+  if (!connection) return null;
+  let password;
+  try {
+    password = decryptSecret(connection.appPasswordEnc);
+  } catch {
+    // ⚠️ Çözülemeyen sır bir YAPILANDIRMA hatasıdır; sebebi dışarı verilmez.
+    return null;
+  }
+  return { connection, password };
+}
+
+/** WP yanıtından kullanıcıya gösterilebilir kısa hata. */
+function wpError(response) {
+  const message = response?.data?.message;
+  return typeof message === 'string' ? message.slice(0, 300) : `HTTP ${response?.status || 0}`;
+}
+
+export const wordpressConnector = {
+  connectorType: 'WORDPRESS',
+  version: CONNECTOR_VERSION,
+  capabilities: {
+    discoverDocuments: true,
+    fetchDocument: true,
+    preview: true,
+    deliver: true,
+    rollback: true,
+    verify: true,
+    healthCheck: true,
+  },
+
+  /**
+   * Sitedeki yazı ve sayfaları listeler.
+   * Merkezî modele WordPress terimi TAŞIMAZ: her kayıt `canonicalUrl` +
+   * `externalDocumentId` + `connectorMetadata` olarak döner.
+   */
+  async discoverDocuments({ tenantId, requestFn = safeRequest }) {
+    const resolved = await resolveConnection(tenantId);
+    if (!resolved) return { ok: false, reason: FAILURE_REASONS.NOT_CONNECTED, documents: [] };
+    const { connection, password } = resolved;
+
+    const documents = [];
+    for (const postType of ['posts', 'pages']) {
+      const response = await requestFn(
+        'GET',
+        restUrl(connection.siteUrl, `wp/v2/${postType}?per_page=${MAX_DISCOVER_PER_TYPE}&status=publish&_fields=id,link,title,type,modified`),
+        { headers: { Authorization: authHeader(connection.username, password) } }
+      );
+      if (response.status !== 200 || !Array.isArray(response.data)) continue;
+
+      for (const item of response.data) {
+        if (!item?.link) continue;
+        documents.push({
+          canonicalUrl: item.link,
+          title: typeof item?.title?.rendered === 'string' ? item.title.rendered : null,
+          sourceType: 'CONNECTOR',
+          connectorType: 'WORDPRESS',
+          // ⚠️ WordPress kimliği STRING olarak, nullable bir adapter alanında.
+          externalDocumentId: String(item.id),
+          externalSiteId: connection.siteUrl,
+          connectorMetadata: { postType: item.type || postType, modified: item.modified || null },
+        });
+      }
+    }
+
+    return { ok: true, documents };
+  },
+
+  async fetchDocument({ tenantId, document, requestFn = safeRequest }) {
+    const resolved = await resolveConnection(tenantId);
+    if (!resolved) return { ok: false, reason: FAILURE_REASONS.NOT_CONNECTED };
+    if (!document?.externalDocumentId) return { ok: false, reason: FAILURE_REASONS.TARGET_NOT_FOUND };
+
+    const { connection, password } = resolved;
+    const postType = document?.connectorMetadata?.postType === 'page' ? 'pages' : 'posts';
+    const response = await requestFn(
+      'GET',
+      restUrl(connection.siteUrl, `wp/v2/${postType}/${encodeURIComponent(document.externalDocumentId)}?context=edit`),
+      { headers: { Authorization: authHeader(connection.username, password) } }
+    );
+    if (response.status !== 200) return { ok: false, reason: FAILURE_REASONS.TARGET_NOT_FOUND, detail: wpError(response) };
+
+    return {
+      ok: true,
+      document: {
+        externalDocumentId: String(response.data?.id ?? document.externalDocumentId),
+        title: response.data?.title?.raw ?? response.data?.title?.rendered ?? null,
+        bodyHtml: response.data?.content?.raw ?? null,
+        status: response.data?.status ?? null,
+        link: response.data?.link ?? null,
+      },
+    };
+  },
+
+  async preview({ revision }) {
+    return { ok: true, artifacts: { meta: buildOkamiMeta(revision) } };
+  },
+
+  /**
+   * Onaylanmış revision"ı `_okami_` önekli post meta olarak yazar.
+   *
+   * ⚠️ YAZI GÖVDESİNE DOKUNULMUYOR (bodyHtml gönderilse bile): gövde
+   *    değişikliği ayrı ve daha tehlikeli bir işlemdir, kullanıcı bunu
+   *    WordPress editöründe görerek onaylamalı. Bu connector SEO ALANLARINI
+   *    dağıtır.
+   * ⚠️ MAKBUZ EKLENTİDEN GELİR. Okami burada kendi makbuzunu ÜRETMEZ; üretseydi
+   *    "gönderdim" ile "uygulandı" aynı şey sayılırdı. Eklenti kaydı yazdıktan
+   *    sonra imzalı makbuzu döndürür.
+   */
+  async deliver({ tenantId, document, revision, manifestHash, envelope, requestFn = safeRequest }) {
+    const resolved = await resolveConnection(tenantId);
+    if (!resolved) return { ok: false, reason: FAILURE_REASONS.NOT_CONNECTED };
+    if (!document?.externalDocumentId) return { ok: false, reason: FAILURE_REASONS.TARGET_NOT_FOUND };
+
+    const { connection, password } = resolved;
+    const response = await requestFn(
+      'POST',
+      restUrl(connection.siteUrl, 'okami/v1/apply'),
+      {
+        body: {
+          postId: Number(document.externalDocumentId),
+          manifest: envelope?.manifest || null,
+          manifestHash,
+          seo: buildOkamiMeta(revision),
+        },
+        headers: {
+          Authorization: authHeader(connection.username, password),
+          ...(envelope?.headers || {}),
+        },
+      }
+    );
+
+    if (response.status === 401 || response.status === 403) {
+      return { ok: false, reason: FAILURE_REASONS.AUTH_FAILED, detail: wpError(response) };
+    }
+    if (response.status === 409) {
+      return { ok: false, reason: FAILURE_REASONS.CONFLICT, detail: wpError(response) };
+    }
+    if (response.status === 404) {
+      // Eklenti kurulu değil (rota yok) ya da yazı yok. İkisi de "teslim
+      // edilemedi"; kullanıcıya eklentiyi kurması söylenecek.
+      return { ok: false, reason: FAILURE_REASONS.TARGET_NOT_FOUND, detail: wpError(response) };
+    }
+    if (response.status !== 200 || !response.data?.receipt) {
+      return { ok: false, reason: FAILURE_REASONS.REJECTED, detail: wpError(response) };
+    }
+
+    return { ok: true, receipt: response.data.receipt, conflicts: response.data.conflicts || [] };
+  },
+
+  async rollback({ tenantId, document, envelope, manifestHash, requestFn = safeRequest }) {
+    const resolved = await resolveConnection(tenantId);
+    if (!resolved) return { ok: false, reason: FAILURE_REASONS.NOT_CONNECTED };
+    const { connection, password } = resolved;
+
+    const response = await requestFn(
+      'POST',
+      restUrl(connection.siteUrl, 'okami/v1/rollback'),
+      {
+        body: { postId: Number(document.externalDocumentId), manifestHash },
+        headers: {
+          Authorization: authHeader(connection.username, password),
+          ...(envelope?.headers || {}),
+        },
+      }
+    );
+    if (response.status !== 200 || !response.data?.receipt) {
+      return { ok: false, reason: FAILURE_REASONS.REJECTED, detail: wpError(response) };
+    }
+    return { ok: true, receipt: response.data.receipt };
+  },
+
+  async verify({ document, revision, verifyLive }) {
+    if (typeof verifyLive !== 'function') throw new AppError('Canlı doğrulayıcı verilmedi.', 500);
+    return verifyLive({ document, revision });
+  },
+
+  /**
+   * Bağlantı + ÇAKIŞMA denetimi.
+   *
+   * ⚠️ Çakışan eklenti bulunması bir HATA DEĞİL, bir DURUMDUR: kullanıcı iki
+   *    ürünü bilerek yan yana çalıştırıyor olabilir. Yaptığımız şey durumu
+   *    raporlamak ve KENDİ çıktımızın hangi kısmının durdurulduğunu söylemek.
+   */
+  async healthCheck({ tenantId, requestFn = safeRequest }) {
+    const resolved = await resolveConnection(tenantId);
+    if (!resolved) {
+      return { ok: false, reason: FAILURE_REASONS.NOT_CONNECTED, checkedAt: new Date().toISOString(), conflicts: [] };
+    }
+    const { connection, password } = resolved;
+
+    const response = await requestFn(
+      'GET',
+      restUrl(connection.siteUrl, 'okami/v1/health'),
+      { headers: { Authorization: authHeader(connection.username, password) } }
+    );
+
+    if (response.status === 404) {
+      return {
+        ok: false,
+        reason: FAILURE_REASONS.NOT_CONNECTED,
+        checkedAt: new Date().toISOString(),
+        conflicts: [],
+        notes: 'Okami eklentisi sitede bulunamadı. Eklentiyi kurup etkinleştirin.',
+      };
+    }
+    if (response.status !== 200) {
+      return { ok: false, reason: FAILURE_REASONS.NETWORK, checkedAt: new Date().toISOString(), conflicts: [], notes: wpError(response) };
+    }
+
+    const conflicts = Array.isArray(response.data?.conflicts) ? response.data.conflicts : [];
+    return {
+      ok: true,
+      checkedAt: new Date().toISOString(),
+      pluginVersion: response.data?.version || null,
+      conflicts,
+      suppressedOutputs: Array.isArray(response.data?.suppressed) ? response.data.suppressed : [],
+      notes: conflicts.length
+        ? `Sitede başka bir SEO eklentisi aktif (${conflicts.join(', ')}). Okami yinelenen etiket üretmiyor.`
+        : null,
+    };
+  },
+};
+
+/** Revision"dan eklentinin yazacağı alan seti. */
+export function buildOkamiMeta(revision) {
+  const seo = normalizeSeo(revision?.seo);
+  return {
+    title: seo.title,
+    description: seo.metaDescription,
+    canonical: seo.canonicalUrl,
+    robotsIndex: seo.robotsIndex,
+    robotsFollow: seo.robotsFollow,
+    ogTitle: seo.ogTitle,
+    ogDescription: seo.ogDescription,
+    ogImage: seo.ogImageUrl,
+    twitterCard: seo.twitterCard,
+    schema: seo.schemaJson,
+    llmsTxt: seo.llmsTxt,
+    revisionId: revision?.id || null,
+    contentHash: revision?.contentHash || null,
+  };
+}
+
+export default wordpressConnector;

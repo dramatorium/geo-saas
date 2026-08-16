@@ -13,6 +13,7 @@
 
 import axios from 'axios';
 import prisma from '../db/prisma.js';
+import { NOBET_ADIMLARI, adimAtlamaRaporu, otonomAdimKapisi } from '../scheduler/nobetKapisi.js';
 import env from '../../config/env.js';
 import logger from '../logger.js';
 
@@ -175,6 +176,51 @@ export async function trackTenantSerpRank(tenantId, {
   }
 }
 
+/**
+ * OTONOM (nöbet) giriş noktası: plan kapısı + env bayrağı BURADA, çağıranda değil.
+ *
+ * ⚠️⚠️ NEDEN AYRI FONKSİYON (08-14): `trackTenantSerpRank`in iki çağıranı var ve
+ *    ikisi AYNI kuralı istemiyor:
+ *      - haftalık nöbet  → plan kapsamıyorsa ÇALIŞMAMALI (ölçüldü: bayrak açıkken
+ *        FREE tenant için izlenen sorgu başına 1 ÜCRETLİ SerpApi araması; SerpApi
+ *        free katmanı ayda 100 ve AI Overviews ile aynı kotayı paylaşıyor),
+ *      - `POST /insights/:tid/serp-rank/track` → `checkRole(['ADMIN'])` arkasında,
+ *        operatörün bilerek harcadığı düğme; plan onu KAPATMAMALI.
+ *    Bu yüzden kapı çekirdeğe değil OTONOM GİRİŞE kondu; desen `contentDrafts.js`
+ *    ile aynı (`autoGenerateContentDrafts` kapılı, çekirdek rota kapılı).
+ * ⚠️ Env bayrağı da burada: yeni bir cron yazan kişi `SERP_RANK_WEEKLY`i unutsa
+ *    bile ücretli çağrı çıkmaz. Nöbet ayrıca kendi tarafında da bakıyor
+ *    (o kontrol yalnız gereksiz DB okumasını önlüyor, kapı burası).
+ * @returns {Promise<object>} `trackTenantSerpRank` sonucu ya da atlama raporu
+ */
+export async function otonomSerpRankTakibi(tenantId, {
+  kapiFn = otonomAdimKapisi,
+  // ⚠️ `env` nesnesi yüklemede DONDURULUYOR (config/env.js → Object.freeze), yani
+  //    testte `process.env`i değiştirmek bu değeri DEĞİŞTİRMEZ. Bayrak bu yüzden
+  //    parametre olarak da alınıyor; VARSAYILAN gerçek ayardır.
+  bayrak = env.SERP_RANK_WEEKLY,
+  ...opts
+} = {}) {
+  if (bayrak !== 'true') {
+    /* Operatör ayarı; plan kararı DEĞİL. `atlandi` YOK: nöbet özetinde her hafta
+       her tenant için "SERP kapalı" satırı üretmesin (özet o zaman okunmaz olur). */
+    return { skipped: true, reason: 'serp_rank_weekly_off' };
+  }
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, workspaceId: true },
+  });
+  if (!tenant) return { skipped: true, reason: 'no_tenant' };
+
+  const kapi = await kapiFn(tenant, { adim: NOBET_ADIMLARI.SERP_RANK });
+  if (!kapi.izinli) {
+    logger.info('[serp-rank] otonom takip atlandı (plan)', { tenantId, sebep: kapi.sebep });
+    // Hem eski sözleşme (`skipped/reason`) hem nöbet özeti şekli tek nesnede.
+    return { skipped: true, reason: 'plan', ...adimAtlamaRaporu(kapi) };
+  }
+  return trackTenantSerpRank(tenantId, opts);
+}
+
 /** Son N rank koşusunu döndürür (panel/geçmiş). */
 export async function getSerpRankHistory(tenantId, { limit = 8 } = {}) {
   return prisma.serpRankCheck.findMany({
@@ -184,4 +230,11 @@ export async function getSerpRankHistory(tenantId, { limit = 8 } = {}) {
   });
 }
 
-export default { rankDomain, parseOrganicRank, buildRankSnapshot, trackTenantSerpRank, getSerpRankHistory };
+export default {
+  rankDomain,
+  parseOrganicRank,
+  buildRankSnapshot,
+  trackTenantSerpRank,
+  otonomSerpRankTakibi,
+  getSerpRankHistory,
+};

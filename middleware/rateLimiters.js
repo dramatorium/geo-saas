@@ -15,6 +15,8 @@ import { RedisStore } from 'rate-limit-redis';
 import { cacheConnection as connection } from '../services/queue/connection.js';
 import logger from '../services/logger.js';
 import env from '../config/env.js';
+/* 429'u ortak hata yoluna sokmak için; gerekçe `hizSinirIsleyicisi` üstünde. */
+import { AppError } from './errorHandler.js';
 
 const SCRIPT_RETRY_SHA = '0'.repeat(40);
 
@@ -81,8 +83,37 @@ function makeStore(prefix) {
   return store;
 }
 
+/* ——— 429 ARTIK SESSİZ DEĞİL (08-15) ———
+   ⚠️⚠️ ÖLÇÜLEN KUSUR: `express-rate-limit`in VARSAYILAN işleyicisi `next(err)`
+      ÇAĞIRMIYOR, doğrudan `response.send(message)` ile DÜZ METİN yazıyor.
+      İki sonucu birden vardı ve ikisi de canımızı yaktı:
+        1. 429 `middleware/errorHandler.js`e HİÇ uğramıyor, yani HİÇBİR LOG
+           SATIRI üretmiyor. Kullanıcı "Bazı bölümler yüklenemedi" bandını
+           bildirdiğinde loglarda o uca ait tek bir hata yoktu; 429 yapısal
+           olarak görünmezdi ve teşhis buna takıldı.
+        2. Gövde düz metin olduğu için panelin `api()` istemcisi JSON
+           ayrıştırmasını yutuyor ve kullanıcıya "İstek başarısız (HTTP 429)"
+           diyor. Oysa `api()` `trace.details.retryAfterMinutes` okuyacak
+           şekilde YAZILMIŞ; sunucu JSON dönmediği için o yol hiç çalışmıyordu.
+   ⚠️ `AppError` üzerinden gidiyoruz ki hem log hem JSON şekli tüm API ile aynı
+      olsun; `Retry-After` başlığı da yanıtta duruyor. */
+export function hizSinirIsleyicisi(req, res, next) {
+  const kalanMs = res.getHeader('RateLimit-Reset');
+  const saniye = Number.isFinite(Number(kalanMs)) ? Number(kalanMs) : 60;
+  res.set('Retry-After', String(saniye));
+  next(new AppError('Çok fazla istek gönderildi. Kısa bir süre sonra tekrar dene.', 429, {
+    retryAfterSeconds: saniye,
+  }));
+}
+
 // passOnStoreError: Redis düşerse limiter fail-open olur (istek geçer), API'yi kilitlemez.
-const base = { windowMs: 60_000, standardHeaders: true, legacyHeaders: false, passOnStoreError: true };
+const base = {
+  windowMs: 60_000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  passOnStoreError: true,
+  handler: hizSinirIsleyicisi,
+};
 
 export const edgeLimiter = rateLimit({
   ...base,
@@ -102,9 +133,24 @@ export const beaconLimiter = rateLimit({
   keyGenerator: (req) => req.params?.tenantId || 'beacon-no-tenant',
 });
 
+/* ⚠️⚠️ SINIR PANELİN GERÇEK MALİYETİNE GÖRE AYARLANDI (08-15). Eskiden 100/dk
+   idi ve bu rakam panelin bir açılışta kaç istek attığı ÖLÇÜLMEDEN konmuştu.
+   Ölçüm (gerçek `public/app.js`, headless Chrome, TEK tenant ve BOŞ veri):
+   bir panel açılışı 20 istek atıyor ve bunların 15'i bu kovada. Yani eski
+   sınır dakikada 6,7 panel kurulumunda doluyordu.
+   Sonuç kullanıcıya şöyle dönüyordu: paneli birkaç kez yenileyen ya da
+   ekranlar arasında hızlı gezinen kişi "Bazı bölümler yüklenemedi" bandını
+   görüyor, banddaki "Tekrar dene" düğmesine basıyor, o düğme 15 istek daha
+   yakıyor ve kova daha da doluyordu. Kendi kendini besleyen bir ceza döngüsü.
+   ⚠️ Bu bir "limiti kaldıralım" kararı DEĞİL: kova hâlâ kullanıcı başına ve
+      dakikalık. 300, ölçülen maliyetin 20 panel kurulumuna denk geliyor;
+      kötüye kullanımı hâlâ sınırlıyor ama normal kullanımı cezalandırmıyor.
+   ⚠️ PANELİN İSTEK SAYISI DÜŞERSE BU RAKAMI DA DÜŞÜR. Doğru çözüm sınırı
+      büyütmek değil, açılış başına 15 isteği azaltmak; bu ayar o iş yapılana
+      kadarki dürüst ara adım. */
 export const dashboardLimiter = rateLimit({
   ...base,
-  max: 100,
+  max: 300,
   store: makeStore('rl:dash:'),
   // authenticate'ten sonra çalışır; JWT konusuna göre anahtar.
   keyGenerator: (req) => req.user?.sub || 'anonymous',
@@ -136,6 +182,21 @@ export const apiReadLimiter = rateLimit({
   store: makeStore('rl:apir:'),
 });
 
+/* Teşekkür sayfasının makbuz doğrulaması (public, tek kullanımlık jeton).
+   ⚠️ KENDİ ÖN EKİ VAR, `apiWriteLimiter`a BİNDİRİLMEDİ: o kova landing'in
+      public audit/boost uçlarıyla paylaşılıyor ve IP başına 20/dk. Aynı
+      IP'den birkaç kez tarama yapmış bir ziyaretçi ödeme dönüşünde 429
+      yiyebilirdi; ödeme dönüşü kaybedilecek en son istek (sayfa 429'u ağ
+      hatası sayıyor ve dönüşümü hiç göndermiyor). Ayrı kova = başka bir ucun
+      trafiği bunu aç bırakamaz.
+   ⚠️ 60/dk gerçek kullanıcı için fazlasıyla yeterli (sayfa ucu bir kez
+      çağırıyor); jetonu kaba kuvvetle bulmak zaten konu dışı (256 bit). */
+export const makbuzLimiter = rateLimit({
+  ...base,
+  max: 60,
+  store: makeStore('rl:makbuz:'),
+});
+
 // Tenant yazma uçları (profil/scan/queries…). authenticate'ten sonra çalışır →
 // JWT konusuna göre anahtar (paylaşılan IP/NAT bir kullanıcıyı cezalandırmasın).
 export const tenantWriteLimiter = rateLimit({
@@ -153,5 +214,6 @@ export default {
   authLimiter,
   apiWriteLimiter,
   apiReadLimiter,
+  makbuzLimiter,
   tenantWriteLimiter,
 };

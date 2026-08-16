@@ -167,7 +167,8 @@ export default function Kvkk() {
             (SerpApi, Google Search Console, Google Haritalar). <V>(Yurt dışı)</V>
           </Ogr>
           <Ogr>
-            <V>Reklam ölçümü</V>: reklam performansının ölçülmesi (Google Ads dönüşüm ölçümü).{" "}
+            <V>Reklam ve site kullanım ölçümü</V>: reklam performansının ölçülmesi (Google Ads
+            dönüşüm ölçümü) ve site kullanımının ölçülmesi (Google Analytics 4).{" "}
             <V>(Yurt dışı)</V>
           </Ogr>
           <Ogr>
@@ -296,13 +297,29 @@ export default function Kvkk() {
           Hizmetin çalışması için zorunlu yerel depolama kayıtları tutulur (tema tercihi, oturum
           anahtarı).
         </p>
+        {/* KRİTİK: 08-15 DENETİMİ: "tercihinizi belirtmeden ne çerez yazılır ne de
+            Google'a herhangi bir istek gönderilir" cümlesi ödeme onay sayfası
+            eklendikten sonra gerçeğe aykırı hâle geldi. `public/tesekkur.html`
+            cerez.js'i bilerek yüklemiyor; kararı olmayan kullanıcı oraya
+            düştüğünde consent varsayılanı granted yazılıyor, yani hem
+            googletagmanager'a istek gidiyor hem _gcl_au yazılabiliyor.
+            İstisna cümlesi /cerezler ve /gizlilik ile AYNI olguyu anlatıyor;
+            üçü birlikte güncellenmeli. Bağı `test/yasal-cerez-istisnasi.test.js`
+            tutuyor: tesekkur.html cerez.js yüklemediği sürece üç sayfa da bu
+            istisnayı taşımak zorunda. */}
         <p>
           Bunun yanında, reklam performansımızı ölçmek amacıyla sitemizde{" "}
-          <V>Google Ads dönüşüm ölçüm etiketi</V> kullanılmaktadır. Bu etiketin yerleştirdiği
-          çerezler (örneğin <V>_gcl_au</V>) <V>yalnızca açık rızanızla</V> cihazınıza kaydedilir;
-          siteye ilk girişinizde gösterilen bilgilendirme bandında tercihinizi belirtmeden ne
-          çerez yazılır ne de Google&rsquo;a herhangi bir istek gönderilir. Sağlayıcı Google
-          Ireland Limited ve Google LLC olup, bu kapsamdaki veriler yurt dışına aktarılmaktadır.
+          <V>Google Ads dönüşüm ölçüm etiketi</V>, site kullanımını ölçmek amacıyla da{" "}
+          <V>Google Analytics 4</V> kullanılmaktadır. Bu etiketlerin yerleştirdiği
+          çerezler (örneğin <V>_gcl_au</V> ve <V>_ga</V>) <V>yalnızca açık rızanızla</V> cihazınıza kaydedilir;
+          tercihinizi belirtmediğiniz sürece çerez yazılmaz, reklam kimliğiniz ve kullanım
+          veriniz işlenmez. Etiketler ise sayfa açılırken <V>rızadan bağımsız yüklenir</V> ve bu
+          sırada Google&rsquo;a IP adresinizi, tarayıcı bilginizi ve görüntülediğiniz sayfanın
+          adresini içeren bir istek gider; bu, açık rızanız olmadan gerçekleşen bir yurt dışı
+          aktarımıdır. Ödeme onay sayfasında ayrıca dönüşüm ölçümü tercihinizden bağımsız
+          çalışır. Reklam tercihiniz kapalıysa etiket çerezsiz çalışır ve cihazınıza reklam
+          çerezi yazılmaz. Sağlayıcı Google Ireland Limited ve Google LLC olup,
+          bu kapsamdaki veriler yurt dışına aktarılmaktadır.
         </p>
         <p>
           Rıza vermemeniz siteyi kullanmanıza engel değildir. Tercihinizi dilediğiniz zaman

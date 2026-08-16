@@ -12,6 +12,8 @@ import { generateLlmsTxtWithMetadata } from '../../boost/semanticExtractor.js';
 import { recordGeneratedBoost } from '../../boost/runService.js';
 import { saveTenantContentState } from '../../boost/contentMonitor.js';
 import { withTenantBoostLock } from '../../boost/tenantBoostLock.js';
+import { boostKotasiniBirak, boostKotasiniTuket, boostUretimKapisi } from '../../boost/boostQuota.js';
+import { atlamaKodu } from '../jobSkip.js';
 import logger from '../../logger.js';
 
 export function filterAvoidedStrategyKeywords(values, context = {}) {
@@ -37,17 +39,68 @@ export function resolveTargetQueries(ctxTargetQueries, tenantTrackedQueries) {
   return Array.isArray(tenantTrackedQueries) ? tenantTrackedQueries : [];
 }
 
-export async function processAssetGeneration(job, { tenantLock = withTenantBoostLock } = {}) {
+/**
+ * @param {object} job                       BullMQ işi.
+ * @param {object} [deps]
+ * @param {Function} [deps.tenantLock]       Tenant başına Boost kilidi.
+ * @param {Function} [deps.llmsTxtFn]        Semantik llms.txt üreticisi (ağ ucu; test seam'i).
+ * ⚠️ Plan/kota kapısı BİLEREK enjekte edilemiyor: kapının atlanabilir olması,
+ *    kapatmaya çalıştığımız deliğin ta kendisi olurdu.
+ */
+export async function processAssetGeneration(job, {
+  tenantLock = withTenantBoostLock,
+  llmsTxtFn = generateLlmsTxtWithMetadata,
+} = {}) {
   const { tenantId } = job.data;
   if (!tenantId) throw new Error('asset-gen: "tenantId" gerekli.');
-  return tenantLock(tenantId, () => generateTenantAssets(job));
+  return tenantLock(tenantId, () => generateTenantAssets(job, { llmsTxtFn }));
 }
 
-async function generateTenantAssets(job) {
+async function generateTenantAssets(job, { llmsTxtFn = generateLlmsTxtWithMetadata } = {}) {
   const { tenantId } = job.data;
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
   if (!tenant) throw new Error(`asset-gen: tenant bulunamadı (${tenantId})`);
   const ctx = job.data.context || {};
+  // Kaynak tek yerde çözülüyor: hem kota gerekçesi hem BoostRun.source aynı değeri
+  // görsün (ikisi ayrı hesaplanınca kullanım kaydı "hangi yol" sorusuna yanlış
+  // cevap verir).
+  const source = job.data.source || (job.data.variation ? 'AUTO_REBOOST' : 'ASSET_GENERATION');
+
+  /* ⚠️⚠️ PLAN + KOTA KAPISI: HER ŞEYDEN ÖNCE. Aşağıdaki gövde ölçülmüş biçimde
+     1-2 LLM çağrısı + 9 sayfa çekimi harcıyor; kapı gövdenin başında olmazsa
+     para yandıktan sonra "izin yokmuş" demenin anlamı yok. Kapı bu dosyada değil
+     `services/boost/boostQuota.js`te: nöbet, trend motoru ve DLQ tekrarı aynı
+     kuralı görsün. Reddedilen iş FIRLATMIYOR: plan kararı hata değil ve
+     `attempts:5` ile beş kez tekrarlanmasının anlamı yok. */
+  const kapi = await boostUretimKapisi(tenantId, { source, reason: `boost:${source}:${tenantId}` });
+  if (!kapi.izinli) {
+    logger.info('[asset-gen] Boost üretimi atlandı (plan/kota)', { tenantId, source, sebep: kapi.sebep });
+    /* ⚠️ `skipKod` worker'ın izleyiciye "atlandı" yazması için (COMPLETED tek
+       başına yalan söylüyordu). `skipped` DİZE kalıyor: mevcut testler sebebi
+       üzerinde regex kuruyor ve panel de sebebi gösteriyor. */
+    return {
+      tenantId,
+      boostRunId: null,
+      assets: [],
+      semantic: false,
+      skipped: kapi.sebep,
+      skipKod: atlamaKodu(kapi.sebep),
+    };
+  }
+
+  try {
+    return await uretimGovdesi(job, { tenant, ctx, source, llmsTxtFn, rezervasyon: kapi.rezervasyon });
+  } catch (err) {
+    /* Üretim patladı: kotayı geri ver. Bu şart, çünkü BullMQ işi 5 kez deniyor ve
+       her deneme yeni bir rezervasyon açıyor; bırakmasaydık tek bir arızalı iş
+       aylık kotanın 5 birimini yerdi. */
+    await boostKotasiniBirak(kapi.rezervasyon, `asset-gen-failed:${err.message}`);
+    throw err;
+  }
+}
+
+async function uretimGovdesi(job, { tenant, ctx, source, llmsTxtFn, rezervasyon }) {
+  const { tenantId } = job.data;
 
   let business = {
     companyName: tenant.name,
@@ -101,7 +154,7 @@ async function generateTenantAssets(job) {
   let semanticMd = null;
   let siteContent = null;
   try {
-    const generated = await generateLlmsTxtWithMetadata(tenant, {
+    const generated = await llmsTxtFn(tenant, {
       targetRoutes: ctx.targetPages || [],
     });
     llmsTxt = generated.markdown;
@@ -121,7 +174,7 @@ async function generateTenantAssets(job) {
   const boostRun = await recordGeneratedBoost({
     tenantId,
     assets,
-    source: job.data.source || (job.data.variation ? 'AUTO_REBOOST' : 'ASSET_GENERATION'),
+    source,
     reason: ctx.reason || null,
     context: ctx,
     // Hedef sorgu yoksa tenant'ın takip sorgularına düş (bkz. resolveTargetQueries).
@@ -129,6 +182,12 @@ async function generateTenantAssets(job) {
     focusTopics: ctx.focusTopics || [],
     semanticLlmsTxt: llmsTxt,
   });
+
+  /* Kotayı ürün ORTAYA ÇIKTIKTAN sonra tüket: BoostRun yazıldıysa müşteri
+     karşılığını aldı. Tüketim patlarsa rezervasyon RESERVED kalır ve 6 saatlik
+     süpürme onu bırakır (kullanıcı lehine, bilinçli); burada fırlatmıyoruz çünkü
+     fırlatmak `attempts:5` ile aynı LLM'i baştan yaktırırdı. */
+  await boostKotasiniTuket(rezervasyon, tenantId);
 
   logger.info('[asset-gen] varlıklar + BoostRun yazıldı (JSON_LD + LLMS_TXT)', {
     tenantId,

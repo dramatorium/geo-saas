@@ -139,7 +139,11 @@ export function YumusakKaydirma() {
     };
 
     /* ⚠️ ÇAPALARI BİZ TAŞIYORUZ (native smooth kapalı).
-       ⚠️ `href="#"` DE ELE ALINIYOR — footer'daki "başa dön" butonu o. Eski
+       ⚠️ `href="#"` DALI DURUYOR AMA ARTIK KULLANAN YOK (08-14): footer'daki
+          "başa dön" gerçek bir `<button>` oldu (adres çubuğunu ve geçmişi
+          kirletmesin diye), nav'daki logo da `href="/"` + kendi tıklama
+          işleyicisine geçti. Dal emniyet payı olarak kalıyor; yeni bir
+          `href="#"` eklenirse sert zıplamasın. Eski
           prototip sürümü `id === '#'` ise ERKEN ÇIKIYORDU, yani başa dön
           butonu bu motorun altında sert zıplardı.
        ⚠️ NAV PAYI DÜŞÜLÜYOR: globals.css'te `scroll-padding-top` var ve native

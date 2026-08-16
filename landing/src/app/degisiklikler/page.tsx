@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { YaziSayfasi } from "@/components/ui/YaziSayfasi";
+import { YaziPaneliGirisi } from "@/components/ui/YaziPaneliGirisi";
+import { guncellemeListesi } from "@/lib/guncellemeVerisi";
 
 export const metadata: Metadata = {
-  title: "Değişiklikler · Okami",
+  title: "Güncellemeler · Okami",
   description: "Okami'de neyin ne zaman değiştiği. Tarihli, kısa, abartısız.",
   /* ⚠️⚠️ CANONICAL BURADA OLMAK ZORUNDA. Kök `layout.tsx` `canonical: "/"`
      taşıyor ve tanımlamayan sayfa onu MİRAS ALIYOR — yani Google'a "bu sayfa
@@ -27,24 +29,38 @@ export const metadata: Metadata = {
       özellik, düzeltilen hata, fiyat/kapsam değişikliği). İç refactor, yorum
       düzeltmesi, bağımlılık yükseltmesi YAZILMAZ — changelog sürüm kaydı
       değil, müşteriye verilen hesaptır. */
-type Girdi = { tarih: string; baslik: string; metin: string };
-
-const GIRDILER: Girdi[] = [];
-
+/* ⚠️⚠️ VERİ ARTIK VERİTABANINDAN (08-16 kullanıcı isteği: "aynı yazı olayını
+   güncellemeler kısmı içinde yap, elle yazmak istiyorum"). Girdiler
+   `/yazipaneli` içindeki Güncellemeler sekmesinden yazılıyor.
+   ⚠️ Derleme anında API ayakta değil; veri katmanı hata verirse BOŞ dönüyor ve
+      throw ETMİYOR, gerekçe `lib/guncellemeVerisi.ts` başında. */
 const TR = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 
-export default function Degisiklikler() {
+/* ⚠️ ISR: sayfa statik kalıyor, panelden yayınlanınca `/api/yenile`
+   önbelleği anında düşürüyor. */
+export const revalidate = 300;
+
+export default async function Degisiklikler() {
+  const GIRDILER = await guncellemeListesi();
   return (
+    /* ⚠️ `ozet` ve `giris` BİLEREK YOK (08-15 kullanıcı isteği: "şuradaki
+       yazılar kalksın"). Başlığın altında iki paragraf vardı, ikisi de
+       kaldırıldı; sayfa doğrudan listeye (bugün boş durum cümlesine) giriyor.
+       ⚠️ Meta açıklaması DURUYOR: o arama sonucunda görünüyor, sayfada değil.
+          Sayfayı açıklamasız bırakmak SEO tarafında kayıp olurdu. */
     <YaziSayfasi
-      baslik="Değişiklikler"
-      ozet="Okami'de neyin ne zaman değiştiği. Tarihli, kısa, abartısız."
-      giris="Okami'de neyin ne zaman değiştiğinin açık kaydı. Yeni özellikler, düzeltmeler ve kaldırdığımız şeyler — kaldırdıklarımız da dâhil. Bir şeyin çalışmadığını fark edersek onu da buraya yazıyoruz."
+      baslik="Güncellemeler"
+      /* Panele giriş: blog sayfasındakinin aynısı, başlığın en sağında.
+         Navbarda YOK, bilerek (kullanıcı kararı).
+         ⚠️ Hedef GÜNCELLEMELER paneli, blog paneli DEĞİL (08-16 kullanıcı
+            kararı: ikisi ayrı olacak, birbirine karışmayacak). */
+      sagUst={<YaziPaneliGirisi hedef="/guncellemepaneli" etiket="Güncellemeler paneline giriş" />}
       bosluk="İlk kayıt henüz yazılmadı. Buraya yalnızca yayına alınmış, müşterinin gördüğü değişiklikler girilecek; iç düzenlemeler değil."
     >
       {GIRDILER.length > 0 ? (
         <ol className="border-line/60 flex flex-col border-t">
           {GIRDILER.map((g) => (
-            <li key={g.tarih + g.baslik} className="border-line/60 grid12 border-b py-7">
+            <li key={g.id} className="border-line/60 grid12 border-b py-7">
               <time
                 dateTime={g.tarih}
                 className="lab col-span-full lg:col-span-3"

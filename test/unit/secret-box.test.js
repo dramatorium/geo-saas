@@ -48,6 +48,25 @@ test('anahtar yoksa şifreleme hata verir', () => {
   assert.throws(() => encryptSecret('x', ''), /anahtar/);
 });
 
-test('isEncryptionConfigured testte false (GSC_TOKEN_ENC_KEY ayarlı değil)', () => {
-  assert.equal(isEncryptionConfigured(), false);
+/**
+ * ⚠️ BU TEST 08-16'da DEĞİŞTİ ve NEDENİ ÖNEMLİ.
+ *
+ * Eskiden `isEncryptionConfigured() === false` bekliyordu; bu, bir DAVRANIŞ
+ * kuralı değil, o günkü test ortamının fotoğrafıydı (anahtar hiç ayarlanmıyordu).
+ * Connector kurulumları (services/connectors/installations.js) paylaşılan sırrı
+ * AES-256-GCM ile saklamak zorunda olduğu için `test/setup.js` artık SAHTE bir
+ * anahtar veriyor; aksi hâlde o kod yolu hiç test edilemezdi.
+ *
+ * Testin ASIL koruduğu değer kayboldu mu? Hayır, GÜÇLENDİ: eski hâli yalnız
+ * "anahtar yok" diyordu, yeni hâli "anahtar VAR ve TEST ANAHTARI" diyor. Böylece
+ * geliştiricinin yerel `.env` dosyasındaki GERÇEK anahtarın test koşusuna
+ * sızması hâlâ yakalanıyor — ki asıl istenmeyen şey buydu.
+ */
+test('test ortamında şifreleme AÇIK ve anahtar SAHTE (gerçek .env anahtarı sızmıyor)', () => {
+  assert.equal(isEncryptionConfigured(), true, 'connector kurulumları şifreleme olmadan test edilemez');
+  assert.match(
+    process.env.GSC_TOKEN_ENC_KEY,
+    /^test-/,
+    'test koşusu test-* önekli sahte anahtar kullanmalı; gerçek anahtar sızmış olabilir'
+  );
 });

@@ -396,7 +396,9 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
       <div className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-3.5">
         <span className="flex items-center gap-2">
           <Image src="/img/logo-okami-mark-moon.svg" alt="" width={134} height={134} className="size-5" />
-          <span className="text-sm font-semibold text-white/90">Okami</span>
+          {/* Marka kelimesi Outfit + bold (08-15 kullanıcı kararı, ekran
+              görüntüsü tam bu yüzeydendi). Gerekçe layout.tsx Outfit kaydında. */}
+          <span className="font-marka text-sm font-bold text-white/90">Okami</span>
         </span>
         <span className="rounded-lg bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-white/85">
           Genel Bakış

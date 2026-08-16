@@ -77,9 +77,29 @@ function matchWhere(row, where = {}) {
   });
 }
 
+/**
+ * Prisma'nın JSON null sentinelleri (`Prisma.DbNull` / `JsonNull` / `AnyNull`).
+ *
+ * ⚠️ NEDEN BURADA: `Json?` kolonuna düz `null` yazmak GERÇEK Prisma'da
+ *    PrismaClientValidationError (500) veriyor, doğru yazım `Prisma.DbNull`.
+ *    Sahte istemci sentineli tanımasaydı o nesneyi satıra AYNEN yazardı ve testler
+ *    `queryWeights === null` beklerken bir sentinel nesnesi görürdü, yani doğru
+ *    yazılmış kodu cezalandırırdık. Sentinel = NULL kabul ediliyor.
+ * ⚠️ Kimlik yerine `String(value)` ile tanınıyor: bu yardımcı bilerek
+ *    `@prisma/client`e bağlanmıyor (üretilmiş istemci olmadan da koşabilmeli) ve
+ *    `String(Prisma.DbNull)` her sürümde 'Prisma.DbNull' veriyor (ölçüldü).
+ *    Düz nesnede `String({})` = '[object Object]', yani yanlış eşleşme yok.
+ */
+function prismaNullSentineliMi(value) {
+  return Boolean(value)
+    && typeof value === 'object'
+    && /^Prisma\.(Db|Json|Any)Null$/.test(String(value));
+}
+
 /** Apply a Prisma `data` object to a stored row in place. */
 function applyData(row, data) {
   for (const [field, value] of Object.entries(data)) {
+    if (prismaNullSentineliMi(value)) { row[field] = null; continue; }
     if (value && typeof value === 'object' && !(value instanceof Date)) {
       if ('increment' in value) { row[field] = (row[field] || 0) + value.increment; continue; }
       if ('decrement' in value) { row[field] = (row[field] || 0) - value.decrement; continue; }
@@ -90,9 +110,18 @@ function applyData(row, data) {
 }
 
 class Table {
-  constructor(name, { unique = [], defaults = {} } = {}) {
+  constructor(name, { unique = [], composite = [], defaults = {} } = {}) {
     this.name = name;
     this.unique = unique; // list of field names that must be globally unique
+    /* Prisma'daki `@@unique([a, b])` kısıtları: alan adı DİZİLERİ listesi.
+       ⚠️ ŞART, süs değil: bu depoda iki güvenlik garantisi doğrudan bileşik
+          tekilliğe dayanıyor —
+            ConnectorNonce  @@unique([installationId, nonce])  → replay koruması
+            ContentRevision @@unique([documentId, revisionNumber]) → yarış guard'ı
+          Sahte istemci bunları uygulamasaydı "ikinci yazıcı P2002 alır" diyen
+          test YEŞİL geçemez, daha kötüsü "aynı nonce iki kez kabul edilmez"
+          testi sahte bir başarı üretirdi. */
+    this.composite = composite;
     this.defaults = defaults; // schema-level @default values Prisma would apply
     this.rows = [];
   }
@@ -105,6 +134,21 @@ class Table {
         const err = new Error(`Unique constraint failed on ${this.name}.${field}`);
         err.code = 'P2002';
         err.meta = { target: [field] };
+        throw err;
+      }
+    }
+    for (const fields of this.composite) {
+      // Postgres'te NULL içeren satır bileşik kısıtı ihlal ETMEZ (NULL kendine
+      // eşit değildir). Aynı davranışı taklit ediyoruz, yoksa nullable bir
+      // bileşenin iki kez boş kalması yanlışlıkla çakışma sayılırdı.
+      if (fields.some((field) => candidate[field] === undefined || candidate[field] === null)) continue;
+      const clash = this.rows.some(
+        (r) => r !== ignoreRow && fields.every((field) => r[field] === candidate[field])
+      );
+      if (clash) {
+        const err = new Error(`Unique constraint failed on ${this.name}.(${fields.join(',')})`);
+        err.code = 'P2002';
+        err.meta = { target: [...fields] };
         throw err;
       }
     }
@@ -126,6 +170,10 @@ class Table {
 
   async create({ data }) {
     const row = { ...data };
+    // create yolu applyData'dan geçmiyor; JSON null sentineli burada da NULL olmalı.
+    for (const [field, value] of Object.entries(row)) {
+      if (prismaNullSentineliMi(value)) row[field] = null;
+    }
     for (const [field, value] of Object.entries(this.defaults)) {
       if (row[field] === undefined) row[field] = value;
     }
@@ -223,8 +271,13 @@ const TABLES = {
   workspace: { unique: ['id'] },
   workspaceInvite: { unique: ['id', 'tokenHash'], defaults: { email: null, acceptedAt: null, invitedById: null, role: 'CLIENT' } },
   user: { unique: ['id', 'email'], defaults: { emailVerifiedAt: null, sessionVersion: 0 } },
-  tenant: { unique: ['id'], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null } },
-  usageReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null } },
+  tenant: { unique: ['id'], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null, siteContentBlockReason: null, siteContentBlockDetail: null, siteContentBlockAt: null, siteContentBlockHash: null } },
+  /* ⚠️ `consumeFailedAt`/`consumeFailReason` VARSAYILANI ŞART: bekleyen borç
+     taraması `where: { consumeFailedAt: { not: null } }` ile süzüyor ve bu sahte
+     istemcide `not` operatörü ham karşılaştırma yapıyor (`undefined !== null` =
+     TRUE). Varsayılan olmasa damgasız her rezervasyon "borçlu" görünür ve
+     süpürme onları yanlışlıkla CONSUMED yazardı. */
+  usageReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null, consumeFailedAt: null, consumeFailReason: null } },
   usageEvent: { unique: ['id', 'reservationId'] },
   payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', planGranted: null, paidAt: null } },
   billingSubscription: { unique: ['id', 'workspaceId', 'subscriptionReferenceCode'] },
@@ -262,9 +315,27 @@ const TABLES = {
   actionProgress: { unique: ['id'] },
   weeklyReport: { unique: ['id'] },
   anomalyLog: { unique: ['id'] },
-  jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null } },
+  jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null, skipCode: null, skipReason: null } },
   gscConnection: { unique: ['id', 'tenantId'], defaults: { status: 'CONNECTED', scope: null, propertyUrl: '', lastSyncedAt: null, lastResult: null, lastError: null } },
   wpConnection: { unique: ['id', 'tenantId'], defaults: { status: 'CONNECTED', lastPublishedAt: null, lastError: null } },
+
+  /* ───── Okami Studio (platformdan bağımsız içerik/dağıtım katmanı) ─────
+     ⚠️ VARSAYILANLAR EKSİKSİZ YAZILDI, kısaltılmadı. Bu tablolardaki sorgular
+        `{ not: null }` ve `{ in: [...] }` ile SÜZÜYOR; bu sahte istemcide `not`
+        ham karşılaştırma yapıyor (`undefined !== null` = TRUE). Varsayılanı
+        yazılmayan her nullable alan, hiç dokunulmamış satırları da eşleştirip
+        testi YEŞİL gösterirken üretimde farklı davranırdı — usageReservation
+        satırındaki notta anlatılan tuzağın aynısı. */
+  brandProfile: { unique: ['id', 'tenantId'], defaults: { legalName: null, phone: null, email: null, address: null, serviceAreas: [], offerings: null, warrantyTerms: null, deliveryTerms: null, foundingYear: null, certifications: null, bannedPhrases: [], disallowedClaims: [], toneOfVoice: null, lockedFields: [] } },
+  contentDocument: { unique: ['id'], composite: [['tenantId', 'canonicalUrlKey']], defaults: { title: null, sourceType: 'URL', externalDocumentId: null, externalSiteId: null, connectorType: null, connectorMetadata: null, currentRevisionId: null, contentFingerprint: null, analysisVersion: 0, lastSeenAt: null, isActive: true } },
+  contentRevision: { unique: ['id'], composite: [['documentId', 'revisionNumber']], defaults: { state: 'DRAFT', origin: 'HUMAN', bodyHtml: null, rationale: null, claims: null, validationState: 'PENDING', validationReport: null, validatedAt: null, validationAttempts: 0, autoFixRounds: 0, createdById: null, approvedAt: null, approvedById: null, supersededAt: null, supersededById: null } },
+  seoConfiguration: { unique: ['id', 'documentId'], defaults: { title: null, metaDescription: null, canonicalUrl: null, robotsIndex: true, robotsFollow: true, ogTitle: null, ogDescription: null, ogImageUrl: null, twitterCard: null, schemaJson: null, llmsTxt: null, sourceRevisionId: null, contentHash: null, liveAt: null, lastKnownGood: null } },
+  analysisRun: { unique: ['id'], defaults: { documentId: null, state: 'PENDING', analysisVersion: 1, engineVersion: null, degraded: false, degradedReason: null, findings: null, metrics: null, score: null, completedAt: null } },
+  deploymentTarget: { unique: ['id'], composite: [['tenantId', 'connectorType', 'label']], defaults: { config: null, isDefault: false, isActive: true } },
+  contentDeployment: { unique: ['id', 'idempotencyKey'], defaults: { state: 'PENDING', receipt: null, deliveredAt: null, liveAt: null, verifiedAt: null, failedAt: null, failureReason: null, rollbackOfId: null, impactState: 'UNMEASURED', impactBaseline: null, impact: null } },
+  deploymentVerification: { unique: ['id'], defaults: { observed: null, expectedHash: null, observedHash: null, note: null } },
+  connectorInstallation: { unique: ['id', 'secretHash'], defaults: { externalSiteId: null, secretEnc: '', secretHint: null, version: null, status: 'ACTIVE', capabilities: null, lastHealth: null, lastSeenAt: null, revokedAt: null } },
+  connectorNonce: { unique: ['id'], composite: [['installationId', 'nonce']], defaults: {} },
 };
 
 export function createFakePrisma() {

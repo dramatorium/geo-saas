@@ -37,6 +37,25 @@ test('CLIENT is blocked with 402 when plan allowance is full', async () => {
   assert.equal(err.statusCode, 402);
 });
 
+/* ⚠️ `reason` VERİTABANINA yazılıyor. Varsayılan `req.originalUrl`di, yani
+   `reason` vermeyi unutan bir uç sorgu dizesini (token/e-posta) kalıcı kayda
+   düşürebilirdi. Bugün dört çağıranın dördü de açık `reason` veriyor, yani etki
+   sıfırdı; kapı yine de kalıp-bazlı hâle getirildi. Bu test ESKİ KODDA DÜŞER. */
+test('varsayılan gerekçe sorgu dizesi taşımıyor (rota kalıbı yazılıyor)', async () => {
+  const req = mockReq({
+    user: { role: 'CLIENT', workspaceId: WS },
+    method: 'POST',
+    originalUrl: '/api/v1/insights/tnt-1/technical-crawl/run?token=gizli-deger',
+  });
+  req.baseUrl = '/api/v1/insights';
+  req.route = { path: '/:tenantId/technical-crawl/run' };
+  const err = await runMiddleware(usageGuard(USAGE_OPERATIONS.MANUAL_SCAN), req, mockRes());
+  assert.equal(err, undefined);
+  const kayit = await prisma.usageReservation.findUnique({ where: { id: req.usageReservation.id } });
+  assert.ok(!kayit.reason.includes('gizli-deger'), 'ESKİ KODDA SORGU DİZESİ DB\'YE YAZILIYORDU');
+  assert.equal(kayit.reason, 'MANUAL_SCAN:POST:/api/v1/insights/:tenantId/technical-crawl/run');
+});
+
 test('CLIENT without a workspace is blocked with 403', async () => {
   const req = mockReq({ user: { role: 'CLIENT' } });
   const err = await runMiddleware(usageGuard(USAGE_OPERATIONS.MANUAL_SCAN), req, mockRes());

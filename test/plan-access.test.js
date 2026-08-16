@@ -2,6 +2,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
 import { requirePlanFeature, requireTenantInjectorAccess } from '../middleware/planAccess.js';
+import { RAKIP_HEPSI, getPlanLimits } from '../config/plans.js';
 import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
 
 const WS = 'ws-plan-access';
@@ -34,7 +35,11 @@ test('global ADMIN bypasses plan feature checks', async () => {
   const err = await runMiddleware(requirePlanFeature('injector'), req, mockRes());
   assert.equal(err, undefined);
   assert.equal(req.plan, 'ADMIN');
-  assert.equal(req.planLimits.competitorsPerSite, 10);
+  /* ADMIN tavanı = AGENCY kademesi. Sabit sayı yazmıyoruz: 08-14'te AGENCY
+     rakip tavanı 10'dan `RAKIP_HEPSI`ye çıktı ve kopyalanmış 10'lar (bu satır +
+     tenantController) sessizce geride kalmıştı. */
+  assert.equal(req.planLimits.competitorsPerSite, getPlanLimits('AGENCY').competitorsPerSite);
+  assert.equal(req.planLimits.competitorsPerSite, RAKIP_HEPSI);
 });
 
 // requireTenantInjectorAccess: injector TENANT'ın workspace planıyla kapılanır;

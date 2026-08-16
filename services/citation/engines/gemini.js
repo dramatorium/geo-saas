@@ -11,6 +11,7 @@ import { runQuery as geminiRunQuery } from '../gemini.js';
 
 export default {
   id: 'gemini',
+  provider: 'google',
   label: 'Gemini',
   // Google Search grounding kaynak (uri/title) döndürür -> `cited` ölçülebilir.
   providesSources: true,

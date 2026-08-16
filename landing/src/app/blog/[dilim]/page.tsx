@@ -3,8 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AltSayfa } from "@/components/ui/AltSayfa";
 import { ArrowRight } from "@/components/ui/Icons";
-import { trTarih } from "@/lib/sayfa-tarihleri";
-import { yaziBul, YAZILAR } from "@/lib/yazilar";
+import { blogYazisi, tarihYaz } from "@/lib/blogVerisi";
 import { rehberBul } from "@/lib/rehberler";
 
 /* Blog yazısı gövdesi. `blog/page.tsx`in notu bunu istiyordu: "yazı gövdeleri
@@ -15,9 +14,18 @@ import { rehberBul } from "@/lib/rehberler";
       kabuktan basılıyor. Fark konum: rehber kalıcı başvuru metni, yazı tarihli
       gözlem — bu yüzden burada tarih `<time>` ile işaretli. */
 
+/* ⚠️⚠️ BOŞ DÖNÜYOR, BİLEREK. Yazılar artık veritabanında ve landing imajı
+   derlenirken `api:3000` AYAKTA DEĞİL; burada veri çekmek `next build`i
+   ECONNREFUSED ile kırar ve deploy komple durur (08-08'de aynı sınıf hata
+   yaşandı). Sayfalar ilk istekte üretilip önbelleğe alınıyor, panelden
+   yayınlanınca da `/api/yenile` önbelleği düşürüyor. */
 export function generateStaticParams() {
-  return YAZILAR.map((y) => ({ dilim: y.dilim }));
+  return [];
 }
+
+/* ⚠️ ISR: sayfa statik kalıyor, panelden yayınlanınca `/api/yenile` önbelleği
+   anında düşürüyor. Gerekçe `lib/blogVerisi.ts` başında. */
+export const revalidate = 300;
 
 export async function generateMetadata({
   params,
@@ -25,19 +33,19 @@ export async function generateMetadata({
   params: Promise<{ dilim: string }>;
 }): Promise<Metadata> {
   const { dilim } = await params;
-  const y = yaziBul(dilim);
+  const y = await blogYazisi(dilim);
   if (!y) return {};
   return {
     title: `${y.baslik} · Okami`,
     description: y.ozet,
     alternates: { canonical: `/blog/${y.dilim}` },
-    openGraph: { type: "article", publishedTime: y.tarih },
+    openGraph: { type: "article", publishedTime: y.yayinTarihi ?? undefined },
   };
 }
 
 export default async function Yazi({ params }: { params: Promise<{ dilim: string }> }) {
   const { dilim } = await params;
-  const y = yaziBul(dilim);
+  const y = await blogYazisi(dilim);
   if (!y) notFound();
 
   const ilgili = (y.rehberler ?? []).map(rehberBul).filter(Boolean);
@@ -80,8 +88,8 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
       "@type": "Article",
       headline: y.baslik,
       description: y.ozet,
-      datePublished: y.tarih,
-      dateModified: y.tarih,
+      datePublished: y.yayinTarihi ?? undefined,
+      dateModified: y.yayinTarihi ?? undefined,
       inLanguage: "tr-TR",
       mainEntityOfPage: { "@type": "WebPage", "@id": `${SITE}/blog/${y.dilim}` },
       /* ⚠️⚠️ KONUK YAZIDA YAZAR KURUM DEĞİL KİŞİ. Sabit "Okami" bırakılsaydı
@@ -163,7 +171,7 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
           <article className="measure-wide mt-8">
             <h1 className="baslik-duz text-h2 text-t1">{y.baslik}</h1>
             <p className="lab mt-4">
-              <time dateTime={y.tarih}>{trTarih(y.tarih)}</time>
+              <time dateTime={y.yayinTarihi ?? undefined}>{tarihYaz(y.yayinTarihi)}</time>
               {/* ⚠️ DIŞ YAZARIN ADI BASILMAK ZORUNDA. Başkasının metnini
                   imzasız yayımlamak hem haksızlık hem de aşağıdaki `Article`
                   şemasındaki `author` alanıyla çelişir. */}

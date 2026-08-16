@@ -14,3 +14,8 @@ wp-plugin/*.zip
 *.md
 .DS_Store
 /tmp
+# C++ motorunun YEREL derleme ciktilari imaja girmesin: imaj kendi icinde
+# yeniden derliyor. Yerel `build/` macOS ikilisi tasiyor ve Linux imajinda
+# calismaz; kopyalanirsa `engineClient` onu bulur ve "Exec format error" verir.
+site-graph-core/build
+site-graph-core/build-*

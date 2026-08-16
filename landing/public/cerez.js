@@ -6,19 +6,25 @@
       diğerini de değiştir. Ayrı tutulma sebebi gtag-init.js ile aynı: iki uygulama
       ayrı public klasörlerine sahip ve dağıtım topolojisi henüz kararlaşmadı.
 
-   ⚠️⚠️ "BASIC" KİP: RIZA GELENE KADAR gtag.js HİÇ YÜKLENMEZ.
-      Google'ın tavsiyesi "advanced" kiptir (etiketi her zaman yükle, denied ile
-      çalıştır) ve dönüşüm modellemesi açısından daha iyidir. BİLEREK SEÇİLMEDİ:
-        · Advanced kipte etiket yine googletagmanager.com'a istek atar; o istek tek
-          başına IP + User-Agent + tam sayfa URL taşır, yani rıza öncesi yurt dışına
+   ⚠️⚠️ "ADVANCED" KİP (08-15 kullanıcı kararı): ETİKET HER SAYFADA YÜKLENİR,
+      RIZADAN BAĞIMSIZ; rıza yalnız `consent` sinyallerini çevirir.
+      Varsayılan dört sinyalde de `denied`, yani rıza yokken çerez YAZILMAZ ve
+      reklam kimliği/kullanıcı verisi işlenmez; çerezsiz sinyal gider.
+
+      BU KİP ÖNCE BİLEREK SEÇİLMEMİŞTİ, itiraz hâlâ teknik olarak geçerli:
+        · Etiket googletagmanager.com'a istek atar; o istek tek başına IP +
+          User-Agent + tam sayfa URL taşır, yani rıza öncesi yurt dışına
           kişisel veri aktarımıdır.
         · KVKK Çerez Rehberi (Yayın No: 69, Temmuz 2025) rıza gerektiren çerezin
           YERLEŞTİRİLMEDEN ÖNCE rıza alınmasını istiyor; "siteye girmiş olmak rıza
           sayılmaz" (s.28-29).
-        · Doğru denetim metriği "yazılan çerez sayısı" değil, "rıza öncesi üçüncü
-          taraf isteği sayısı = 0".
-      Bedeli: dönüşüm modellemesi reklamverene özel modelden genel modele düşer.
-      Kabul edildi. Advanced'e geçmek istersen bu notu ve gerekçeleri oku.
+      NEDEN YİNE DE GEÇİLDİ: kullanıcı Google'ın kurulum talimatını iki kez
+      iletip "düzgün bir şekilde ekle, Google'ın dediği gibi" dedi. Basic kipte
+      GA4 paneli rıza verilene kadar "veri yok" gösteriyor ve Google'ın etiket
+      doğrulaması etiketi hiç bulamıyor. Hukuki risk bilerek alındı.
+      ⚠️ Geri dönmek istersen: `basla()` içindeki koşulsuz `etiketiYukle`
+         çağrısını kaldırmak yeterli, ama ÜÇ YASAL METNİ de geri al (aşağıdaki
+         nota bak), yoksa metin yalan olur.
 
    ⚠️ `consent default denied` YİNE DE ÇAĞRILIYOR (etiket yüklenmese bile). Sebep:
       etiket sonradan yüklendiğinde sıra bozulmasın. Google'ın kendi uyarısı:
@@ -42,10 +48,70 @@
   'use strict';
 
   var ANAHTAR = 'okami_cerez';
-  var SURUM = 1;
+  /* ⚠️ SÜRÜM 1 -> 2 (08-15): kategoriye Google Analytics 4 ölçümü eklendi.
+     Damga yükseltilmezse 1. sürümde "reklam" için rıza vermiş kullanıcıya
+     ANLATILMAMIŞ bir amaç (site içi ölçüm) için de rıza verilmiş sayılırdı.
+     Şimdi eski rızalar geçersiz ve bant yeniden soruyor. */
+  var SURUM = 2;
   var OMUR_GUN = 365;
   var ADS_KIMLIK = 'AW-18344712328';
+  /* ——— GOOGLE ANALYTICS 4 ———
+     ⚠️⚠️ AYNI YÜKLEYİCİ, İKİNCİ `config`. Google'ın arayüzü "etiketi her
+        sayfanın <head>'ine yapıştırın" diyor; O BLOK BURAYA YAPIŞTIRILMADI ve
+        yapıştırılmamalı. İki sebep:
+          1. O blok `gtag.js`i KOŞULSUZ yüklüyor. Bu sitenin kipi "basic":
+             rıza gelene kadar googletagmanager.com'a HİÇBİR istek gitmiyor
+             (gerekçe dosyanın başında, KVKK Çerez Rehberi). Ham blok o kararı
+             sessizce iptal ederdi.
+          2. Google'ın kendi uyarısı: "sayfa başına birden fazla Google etiketi
+             eklemeyin". Ads etiketi zaten var; doğru desen tek yükleyici ve
+             ürün başına bir `config`, ki burada yapılan bu.
+     ⚠️ GA4 bir ANALİZ çerezi, reklam çerezi değil: `analytics_storage` sinyaline
+        bağlı ve o sinyal varsayılanda `denied`. */
+  var GA_KIMLIK = 'G-CE74RCJY83';
   var METIN_YOLU = '/cerezler';
+
+  /* ——— DÖNÜŞÜM ETİKETLERİ (Google Ads) ———
+     ⚠️⚠️ TEK YER. Etiketi çağıran koda ("panel", "ödeme sayfası") serpiştirme:
+        `send_to` değerleri Ads panelinden geliyor ve değiştiğinde tek satır
+        değişmeli. Değer biçimi `AW-<hesap>/<etiket>`.
+     ⚠️ `abonelik` = Ads'teki "Abonelik Başlatıldı" dönüşüm eylemi. Kullanıcının
+        verdiği blok `value: 1.0` diyordu; o Google'ın ÖRNEK değeri, gerçek
+        tutarlar ₺10.000 / ₺20.000 (ve bugün ₺1'lik test paketi). Sabit 1.0 ile
+        Ads teklif optimizasyonu ROAS hesaplayamaz, üç paket aynı değerde
+        görünür. Bu yüzden çağıran gerçek tutarı geçiyor; 1.0 yalnız tutar
+        BİLİNMİYORSA yedek.
+     ⚠️ KAYIT DÖNÜŞÜMÜ HENÜZ YOK: Ads'te ayrı bir dönüşüm eylemi ve ayrı bir
+        etiket gerekiyor. Etiket gelince buraya `kayit: 'AW-.../...'` satırı
+        eklenip çağrı yerine `okamiCerez.donusum('kayit')` yazmak yeterli;
+        `donusum()` tanımadığı ada sessizce `false` dönüyor, yani yarım
+        bağlanmış bir dönüşüm hata üretmiyor.
+     ⚠️⚠️ `abonelik` DÖNÜŞÜMÜNÜ BUGÜN BU DOSYA GÖNDERMİYOR (2026-08-14). Olay,
+        Google'ın kurulum talimatına birebir uymak için gerçek bir onay
+        sayfasına taşındı: `public/tesekkur.html`, `<head>` içinde, Google
+        etiketinin hemen ardından. O sayfa rıza kapısını BİLEREK atlıyor
+        (gerekçe orada) ve bu yüzden bu dosyayı hiç yüklemiyor.
+        Sonuç: `donusumGonder`in bugün çağıranı yok. Silinmedi çünkü rıza
+        kapılı yol hâlâ doğru yol ve sıradaki dönüşüm (kayıt) buradan
+        gidecek; `send_to` tablosunun tek yeri de burası. */
+  var ADS_DONUSUMLERI = {
+    abonelik: 'AW-18344712328/uDNLCLuFi9wcEIixuKtE'
+  };
+  var ADS_PARA_BIRIMI = 'TRY';
+
+  /* ——— BANT KAPALI KİPİ ———
+     ⚠️⚠️ `/odeme` SAYFASI İÇİN (08-14). Orada iyzico kart formu BİZİM DOM'umuza
+        çiziliyor ve sayfa tek amaçlı: hiç rıza vermemiş bir kullanıcı doğrudan
+        oraya düşerse bant ödeme akışının ortasına giriyor. Bu kipte bant HİÇ
+        gösterilmiyor, yalnız KAYITLI karar uygulanıyor; rıza yoksa varsayılan
+        (denied) geçerli kalır ve pazarlama etiketi hiç yüklenmez, yani hukuken
+        de doğru taraf. Rızayı sormanın yeri diğer sayfalar ve footer'daki
+        "Çerez tercihleri" bağlantısı.
+     ⚠️ `document.currentScript` BURADA GEÇERLİ: dosya `<head>`de senkron
+        yükleniyor (async DEĞİL, gerekçesi dosya başındaki consent-sıra notu).
+        async yapılırsa bu satır null döner ve bant ödeme sayfasında geri gelir. */
+  var _betik = document.currentScript;
+  var BANT_KAPALI = !!(_betik && _betik.getAttribute('data-bant') === 'kapali');
 
   /* ——— 1) RIZA KAYDI ——— */
 
@@ -94,19 +160,37 @@
   gtag('set', 'url_passthrough', true);
 
   var etiketYuklendi = false;
+  var yapilandirilan = {};
 
-  function etiketiYukle() {
-    if (etiketYuklendi) return;
+  /* Verilen kimlikleri yapılandırır. Yükleyici SAYFA BAŞINA BİR KEZ ekleniyor
+     (Google'ın "birden fazla Google etiketi ekleme" uyarısı), sonraki çağrılar
+     yalnız yeni `config` gönderiyor.
+     ⚠️ Sonraki çağrı ŞART: kullanıcı önce yalnız birini onaylayıp sonra
+        ayarlardan diğerini açabiliyor. `etiketYuklendi` bayrağı tek başına
+        kullanılsaydı ikinci ürün hiç yapılandırılmazdı. */
+  function etiketiYukle(kimlikler) {
+    var liste = [];
+    for (var i = 0; i < kimlikler.length; i++) {
+      if (kimlikler[i] && !yapilandirilan[kimlikler[i]]) liste.push(kimlikler[i]);
+    }
+    if (!liste.length) return;
+
+    function yapilandir() {
+      gtag('js', new Date());
+      for (var j = 0; j < liste.length; j++) {
+        yapilandirilan[liste[j]] = true;
+        gtag('config', liste[j]);
+      }
+    }
+
+    if (etiketYuklendi) { yapilandir(); return; }
     etiketYuklendi = true;
     var s = document.createElement('script');
     s.async = true;
-    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ADS_KIMLIK;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + liste[0];
     /* ⚠️ `config` ÇAĞRISI onload İÇİNDE. Ayrı bir script bloğuna koyulursa iki
        script'in yükleme sırası garanti değil ve config kaybolabilir. */
-    s.onload = function () {
-      gtag('js', new Date());
-      gtag('config', ADS_KIMLIK);
-    };
+    s.onload = yapilandir;
     document.head.appendChild(s);
   }
 
@@ -117,16 +201,29 @@
          her değer (true, 1, 'yes') sessizce 'denied' sayılır. */
       ad_storage: 'granted',
       ad_user_data: 'granted',
-      ad_personalization: 'granted'
+      ad_personalization: 'granted',
+      /* ⚠️⚠️ ANALİZ AYNI ANAHTARA BAĞLI (08-15, GA4 eklendi). Ayrı bir üçüncü
+         kategori yerine mevcut anahtar GENİŞLETİLDİ ve etiketi de,
+         banttaki/ayarlardaki metni de bunu söylüyor: "reklam, pazarlama ve
+         ölçüm". Rıza toplulaştırılmış olabilir ama GİZLİ DEĞİL, ve reddetmek
+         hâlâ tek tıklık. Metin ile davranış ayrışırsa yasal metin yalan olur,
+         bu yüzden birini değiştiren diğerini de değiştirmek zorunda. */
+      analytics_storage: 'granted'
     });
-    etiketiYukle();
+    etiketiYukle([ADS_KIMLIK, GA_KIMLIK]);
   }
 
   /* ⚠️ RIZA GERİ ÇEKİLİRSE YAZILMIŞ ÇEREZİ TEMİZLE. Sadece etiketi bir daha
      yüklememek yetmez: yazılmış _gcl_au 90 gün cihazda kalır. Sayfa yeniden
      yükleniyor çünkü yüklenmiş etiket bellekten kaldırılamıyor. */
   function reklamIzleriniSil() {
-    var adlar = ['_gcl_au', '_gcl_aw', '_gcl_dc', '_gcl_gb', '_gcl_gf', '_gcl_ha'];
+    /* ⚠️ GA4 ÇEREZLERİ DE LİSTEDE (08-15). `_ga` iki yıl, `_ga_<ölçüm kimliği>`
+       de öyle. Analiz aynı anahtara bağlandığı için geri çekme onları da
+       düşürmek zorunda; yoksa "rıza geri alınabilir" iddiası reklam tarafında
+       doğru, analiz tarafında yalan olurdu. `_ga_` biçimi kimliğin `G-` önekini
+       düşürüyor, o yüzden elle kuruluyor. */
+    var adlar = ['_gcl_au', '_gcl_aw', '_gcl_dc', '_gcl_gb', '_gcl_gf', '_gcl_ha',
+      '_ga', '_ga_' + String(GA_KIMLIK).replace(/^G-/, ''), '_gid'];
     /* ⚠️⚠️ ÜST ALAN ADLARI DA DENENMELİ — SİLME BU YÜZDEN ÇALIŞMIYORDU.
        08-08'de uçtan uca test edildi: rıza geri çekilince kayıt `reklam:false`
        oluyor ve yeni istek gitmiyordu ama `_gcl_au` CİHAZDA KALIYORDU.
@@ -327,12 +424,24 @@
        (b) zorunlu çerezlerin hizmet için kullanıldığı, (c) diğer çerezlerin amacı,
        (d) bunların açık rızaya tabi olduğu, (e) tercihin sonradan değiştirilebileceği
        ve aydınlatma metnine bağlantı. Daha fazla kısaltırsan bunlardan biri düşer. */
+    /* ⚠️⚠️ 2026-08-14: "YALNIZCA AÇIK RIZANIZLA" ARTIK TEK BAŞINA DOĞRU DEĞİL.
+       Ödeme onay sayfası (`/tesekkur`) Google Ads etiketini rıza kapısı olmadan
+       yüklüyor (kullanıcı kararı; gerekçe tesekkur.html başında). Metin bu
+       yüzden istisnayı AÇIKÇA söylüyor: söylemeseydik bandın kendisi yanlış
+       beyan olurdu ve 08-08'de tam olarak bu sınıftan bir yalan temizlenmişti.
+       ⚠️ İstisna cümlesini silmek istiyorsan önce `/tesekkur`daki koşulsuz
+          etiketi kaldır; ikisi birlikte durmak zorunda.
+       ⚠️⚠️ CÜMLE KISA TUTULDU, SÜSLEME DEĞİL BOY MESELESİ: bant `position:fixed`
+          ve mobilde ekranın üçte birini kaplıyor; 08-11'de hero'nun dönüşüm
+          butonunu ÖRTTÜĞÜ ölçülmüştü. Ölçüm (375x812): eski metin 269px, ilk
+          uzun taslak 308px (+39), bu hâli 288px (+19). Uzatacaksan önce
+          `alaniAyir` payını ve hero'yu 375x812'de ÖLÇ. */
     bant.innerHTML =
       '<h2>' + CEREZ_SIMGE + 'Bu sitede çerez kullanılıyor</h2>' +
       '<p>Çerezler yoluyla kişisel verileriniz işlenir. Zorunlu çerezler sitenin çalışması ' +
-      'için kullanılır; reklam ve pazarlama çerezleri ise yalnızca açık rızanızla ' +
-      'yerleştirilir ve verileri yurt dışına aktarılır. Tercihinizi sonradan ' +
-      'değiştirebilirsiniz. ' +
+      'için kullanılır; reklam, pazarlama ve site kullanım ölçümü çerezleri açık rızanızla ' +
+      'yerleştirilir ve verileri yurt dışına aktarılır. Ödeme onay sayfasında ise ölçüm rızanızdan ' +
+      'bağımsız çalışır. Tercihinizi sonradan değiştirebilirsiniz. ' +
       '<a href="' + METIN_YOLU + '">Çerez Aydınlatma Metni</a></p>' +
       '<div class="okc-btns">' +
       '<button type="button" class="okc-btn" data-okc="kabul">Hepsini Kabul Et</button>' +
@@ -390,12 +499,22 @@
         /* ⚠️ VARSAYILAN KAPALI. Önceden işaretli kutu Rehber EK-5'te açıkça kötü
            örnek; kullanıcı hiçbir şey yapmadan kaydederse sonuç "kapalı" olmalı. */
         '<div class="okc-kat"><div class="okc-kat-ust">' +
-        '<h3>Reklam ve pazarlama çerezleri</h3>' +
+        '<h3>Reklam, pazarlama ve ölçüm çerezleri</h3>' +
         '<label class="okc-sw"><input type="checkbox" id="okc-reklam" ' +
-        'aria-label="Reklam ve pazarlama çerezleri"><span></span></label></div>' +
-        '<p>Google Ads dönüşüm ölçümü ve yeniden pazarlama. Hangi reklamın kayıtla ' +
-        'sonuçlandığını ölçmemizi sağlar. Sağlayıcı Google Ireland Limited ve Google LLC ' +
-        'olup veriler yurt dışına aktarılır.</p>' +
+        'aria-label="Reklam, pazarlama ve ölçüm çerezleri"><span></span></label></div>' +
+        '<p>Google Ads dönüşüm ölçümü ve yeniden pazarlama; Google Analytics 4 ile site ' +
+        'kullanım ölçümü (hangi sayfaların görüntülendiği, ziyaretin nereden geldiği). ' +
+        'Hangi reklamın kayıtla sonuçlandığını ve sitenin nasıl kullanıldığını ölçmemizi ' +
+        'sağlar. Sağlayıcı Google Ireland Limited ve Google LLC olup veriler yurt dışına ' +
+        'aktarılır.</p>' +
+        /* ⚠️ İSTİSNA BURADA DA YAZIYOR (bandda kısa hâli var). Anahtarı kapalı
+           bırakan kullanıcı ödeme onay sayfasında da hiçbir şey olmadığını
+           sanmamalı. İkinci cümle uygulamanın birebir karşılığı: o sayfa
+           reddedilmiş tercihi Consent Mode ile `denied` yazıyor, yani olay
+           çerezsiz gidiyor ve cihaza reklam çerezi yazılmıyor. */
+        '<p>Ödeme onay sayfası bu tercihin dışındadır: satın alma tamamlandığında dönüşüm ' +
+        'etiketi orada rızadan bağımsız çalışır. Bu tercih kapalıysa etiket çerezsiz ' +
+        'çalışır, cihazınıza reklam çerezi yazılmaz.</p>' +
         '<p class="okc-sure">Birinci ve üçüncü taraf. _gcl_au 90 gün, test_cookie oturum süresince.</p></div>' +
 
         '<div class="okc-btns">' +
@@ -423,20 +542,86 @@
     else dlg.setAttribute('open', '');
   }
 
-  /* ——— 4) DIŞ ARAYÜZ ———
+  /* ——— 4) DÖNÜŞÜM OLAYI ———
+     ⚠️⚠️ RIZA KAPISI BURADA, ÇAĞIRANDA DEĞİL. Çağıran taraf (panel) kendi
+        bayrağını tutmaya kalkarsa iki kaynak ayrışır ve rıza geri çekilmiş bir
+        kullanıcıya olay gönderilir. Tek soru şu: kayıtlı kararda `reklam` true mu.
+     ⚠️ `window.gtag` rıza olmasa da tanımlı (dataLayer kuyruğu), yani "gtag var"
+        kontrolü rıza kontrolünün YERİNE GEÇMEZ. Rıza yoksa olay kuyruğa bile
+        girmemeli: etiket sonradan yüklenirse kuyruk boşalır ve olay geç de olsa
+        gider.
+     ⚠️ TEK KULLANIM ÇAĞIRANDA: hangi işlemin bir kez sayılacağını (ödeme kimliği,
+        abonelik başlangıcı) yalnız çağıran bilir. Burada damga tutmuyoruz.
+     ⚠️ BUGÜN ÇAĞIRANI YOK (gerekçe ADS_DONUSUMLERI notunda): abonelik dönüşümü
+        `/tesekkur` sayfasına taşındı. Buraya yeni bir çağıran eklerken damgayı
+        `localStorage['okami:ads-donusum']` listesiyle paylaş, yoksa aynı ödeme
+        iki yerden sayılır.
+     @param ad ADS_DONUSUMLERI anahtarı ('abonelik')
+     @param secenekler { deger:number, paraBirimi:string, islemKimligi:string }
+     @returns true = olay gönderildi */
+  function donusumGonder(ad, secenekler) {
+    var hedef = ADS_DONUSUMLERI[ad];
+    if (!hedef) return false;
+    var k = kararOku();
+    if (!k || !k.reklam) return false;
+    if (typeof window.gtag !== 'function') return false;
+    var s = secenekler || {};
+    var deger = (typeof s.deger === 'number' && isFinite(s.deger) && s.deger > 0) ? s.deger : 1.0;
+    var yuk = {
+      send_to: hedef,
+      value: deger,
+      currency: s.paraBirimi || ADS_PARA_BIRIMI
+    };
+    /* Google tarafında da yinelenen dönüşümü elemek için (aynı işlem kimliği
+       iki kez gelirse Ads ikincisini saymaz). Çağıranın damgası birinci savunma,
+       bu ikincisi. */
+    if (s.islemKimligi) yuk.transaction_id = String(s.islemKimligi);
+    window.gtag('event', 'conversion', yuk);
+    return true;
+  }
+
+  /* ——— 5) DIŞ ARAYÜZ ———
      ⚠️ Footer'daki "Çerez tercihleri" bağlantısı bunu çağırıyor. Rehber rızanın
         her zaman ve kolayca geri alınabilmesini istiyor; kalıcı bir erişim noktası
         olmadan rıza geçerli sayılmaz. Bağlantıyı kaldırma. */
   window.okamiCerez = {
     ac: paneliAc,
-    durum: kararOku
+    durum: kararOku,
+    /* Pazarlama rızası var mı (çağıranın okuması gereken TEK bayrak). */
+    rizaVar: function () { var k = kararOku(); return !!(k && k.reklam); },
+    donusum: donusumGonder
   };
 
-  /* ——— 5) BAŞLANGIÇ ——— */
+  /* ——— 6) BAŞLANGIÇ ——— */
   function basla() {
+    /* ——— ETİKET HER SAYFADA YÜKLENİYOR ("advanced" kip, 08-15) ———
+       ⚠️⚠️ BU BİR KULLANICI KARARI VE ÖNCEKİNİN TERSİ. Dosyanın başındaki nota
+          bak: kip önce "basic"ti, yani rıza gelene kadar googletagmanager.com'a
+          HİÇBİR istek gitmiyordu. Kullanıcı Google'ın kurulum talimatını iki kez
+          iletip "düzgün bir şekilde ekle, Google'ın dediği gibi" dedi.
+       NE DEĞİŞTİ: etiket artık rızadan bağımsız, her sayfada yükleniyor.
+       NE DEĞİŞMEDİ: `consent default` hâlâ dört sinyalde de `denied`. Yani rıza
+          yokken Google çerez YAZMIYOR, reklam kimliği ve kullanıcı verisi
+          işlenmiyor; yalnız çerezsiz (cookieless) sinyal gidiyor.
+       BEDELİ, AÇIKÇA: rıza vermeyen ziyaretçi için de Google'a bir istek gidiyor
+          ve o istek tek başına IP, User-Agent ve tam sayfa adresi taşıyor, yani
+          rıza öncesi yurt dışına aktarım anlamına geliyor. Eski notun bu kipe
+          itirazı buydu ve itiraz teknik olarak hâlâ geçerli; karar hukuki riski
+          bilerek almak yönünde verildi.
+       ⚠️⚠️ YASAL METİNLER BUNA GÖRE DÜZELTİLDİ. `/cerezler`, `/gizlilik` ve
+          `/kvkk` "rıza vermezseniz Google'a hiçbir istek gönderilmez" diyordu;
+          bu kipte o cümle YALAN olurdu. Üçü birden değiştirildi. Kipi geri
+          alırsan metinleri de geri al, ayrışmasınlar.
+       ⚠️ `BANT_KAPALI` (yani `/odeme`) DAHİL: Google "her sayfa" diyor ve o sayfa
+          da bir sayfa. Orada yalnız BANT gösterilmiyor, etiket yükleniyor. */
+    etiketiYukle([ADS_KIMLIK, GA_KIMLIK]);
+
     var k = kararOku();
-    if (k) rizayiUygula(k.reklam);
-    else bandiGoster();
+    if (k) { rizayiUygula(k.reklam); return; }
+    /* Karar YOKSA: varsayılan `denied` yürürlükte kalır. Sessizce "kabul"
+       saymak KVKK Rehberi'ne aykırı olurdu (s.28-29); bandı göstermek de
+       bant kapalı kipte bilerek atlanıyor. */
+    if (!BANT_KAPALI) bandiGoster();
   }
 
   if (document.readyState === 'loading') {

@@ -15,6 +15,10 @@ import { buildCitationCoaching } from '../insights/coaching.js';
 import { isCompleteMetric } from '../citation/measurement.js';
 import { buildPilotReport } from './pilotReport.js';
 import { computeDeployNudge } from '../boost/deployStatus.js';
+/* ⚠️ DOĞRUDAN PLAN OKUMASI, `insightsController.aiOlcumKilidi` DEĞİL: o dosya bu
+   modülü import ediyor, tersi döngü olurdu (ölçüldü, ESM'de sessiz `undefined`
+   ile patlıyor). Kapsam sorusu burada tek satır. */
+import { getTenantPlanAccess } from '../billing/planLimits.js';
 
 const BRAND = 'Okami';
 
@@ -214,10 +218,33 @@ export async function assemblePilotReport(tenantId) {
   const latestMetric = completeMetricsDesc[0] || null;
   const clientScore = latestMetric?.score ?? 0;
   const scanned = competitors.filter((c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number');
-  const avgCompetitorScore = scanned.length
-    ? Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100
-    : 0;
-  const clientGap = Math.round((clientScore - avgCompetitorScore) * 100) / 100;
+  /* ⚠️⚠️ RAKİP KIYASI PAKETE BAĞLI (08-15, `/insights` ile AYNI KURAL). SEO
+     Danışmanlığı'nda rakiplerin ATIF taraması hiç koşmuyor (`rakipAiOlcumu:false`,
+     kapı: citationScannerProcessor). Eski satır `scanned.length ? … : 0` ile
+     ortalamayı 0 yazıyor, fark da `clientScore - 0` çıkıyordu: hiç yapılmamış bir
+     ölçüm "rakiplerinin 42 puan öndesin" cümlesine dönüşüyordu. Bu rapor İKİ
+     yerde görünüyor: panelin pilot kartı (`GET …/pilot`) ve PAYLAŞILABİLİR
+     PUBLIC rapor (`services/growth/sharedReport.js`), yani sayı müşterinin kendi
+     müşterisine de gidiyor.
+     ⚠️ Haftalık e-POSTA bu paketde zaten gitmiyor (`nobetKapisi` → PILOT_EPOSTA
+        `otomatikAiTaramasi` istiyor); kapanan yüzey panel + paylaşılan rapor.
+     ⚠️ Plan okunamazsa ÖLÇÜLÜYOR sayılıyor (mevcut davranış korunur): geçici bir
+        DB hatası yüzünden AI paketindeki gerçek kıyası silmek daha kötü. */
+  const erisim = await getTenantPlanAccess(tenant).catch((err) => {
+    logger.warn('[pilot] plan okunamadı, rakip kıyası ölçülüyor sayıldı', { tenantId, error: err.message });
+    return null;
+  });
+  const rakipAiOlculdu = (erisim && !erisim.adminOwned && erisim.limits)
+    ? erisim.limits.rakipAiOlcumu === true
+    : true;
+  const avgCompetitorScore = !rakipAiOlculdu
+    ? null
+    : (scanned.length
+      ? Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100
+      : 0);
+  const clientGap = avgCompetitorScore === null
+    ? null
+    : Math.round((clientScore - avgCompetitorScore) * 100) / 100;
 
   const coaching = buildCitationCoaching({
     tenant, metric: latestMetric, competitors: scanned, clientScore, avgCompetitorScore, clientGap,

@@ -74,6 +74,8 @@ async function requestWithRetry(requestFn, params, sleepFn = sleep) {
 
 export default {
   id: 'ai_mode',
+  /* ⚠️ SerpApi ortak sağlayıcı; gerekçe `aiOverview.js` içinde. */
+  provider: 'serpapi',
   label: 'Google AI Mode',
   providesSources: true,
   isAvailable() {

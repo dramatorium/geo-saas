@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "GEO SaaS — Public GEO Audit API",
+    "title": "Okami · Public GEO Audit API",
     "description": "Bir web sitesinin yapay zekâ motorlarına (GEO / Generative Engine Optimization) teknik hazırlığını tarar. Yalnız herkese açık sayfayı analiz eder; kimlik doğrulama gerekmez, hiçbir şey kaydedilmez.",
     "version": "1.0.0",
     "contact": { "email": "info@okamihub.com" }
@@ -22,7 +22,7 @@
                 "required": ["websiteUrl"],
                 "properties": {
                   "websiteUrl": { "type": "string", "description": "Taranacak web sitesi adresi (https:// önerilir)." },
-                  "companyName": { "type": "string", "description": "İşletme adı (opsiyonel)." },
+                  "companyName": { "type": "string", "description": "İşletme adı (opsiyonel; verilmezse alan adından türetilir)." },
                   "industryKeywords": { "type": "array", "items": { "type": "string" }, "description": "Sektör anahtar kelimeleri (opsiyonel)." }
                 }
               }

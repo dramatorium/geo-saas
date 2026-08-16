@@ -1,0 +1,320 @@
+/**
+ * DAĞITIM ORKESTRASYONU — merkezî durum makinesi ile connector"lar arasındaki köprü.
+ *
+ * ⚠️⚠️ DURUM GEÇİŞLERİNİ BU DOSYA YAZMAZ. Her geçiş
+ *    services/studio/deploymentService.js üzerinden gider ve oradaki guard"lara
+ *    tabidir. Burada yapılan tek şey connector"ı çağırmak ve dönen sonucu o
+ *    fonksiyonlara TAŞIMAK. Böylece "connector başarılı dedi" ile "durum
+ *    ilerledi" arasında tek bir kapı kalır; iki ayrı yerden durum yazan bir
+ *    tasarımda o kapı er ya da geç atlanır.
+ *
+ * ⚠️⚠️ HER CONNECTOR AYNI KURALLARA TABİ. WordPress"e özel bir kısayol, Edge"e
+ *    özel bir "zaten bizim sistemimiz, doğrulamaya gerek yok" istisnası YOK.
+ *    Edge"de uygulayan taraf Okami"nin kendisi olsa bile LIVE için halka açık
+ *    sayfa çekilir.
+ */
+
+import prisma from '../db/prisma.js';
+import { AppError } from '../../middleware/errorHandler.js';
+import logger from '../logger.js';
+import { getDocument } from '../studio/documentService.js';
+import { getRevision } from '../studio/revisionService.js';
+import {
+  createDeployment,
+  failDeployment,
+  getDeployment,
+  recordLiveVerification,
+  recordReceipt,
+  rollbackDeployment,
+} from '../studio/deploymentService.js';
+import { assertCapability, capabilitySnapshot } from './contract.js';
+import {
+  activeInstallation,
+  consumeNonce,
+  createInstallation,
+  resolveInstallationSecret,
+  touchInstallation,
+} from './installations.js';
+import { verifyLiveOutput } from './liveVerifier.js';
+import { buildSignedEnvelope, verifyReceipt } from './manifest.js';
+import { getConnector } from './registry.js';
+
+/**
+ * Hedef oluşturur ve connector"ın YETENEKLERİNİ DONDURUR.
+ *
+ * ⚠️ Yetenek fotoğrafı hedefe yazılıyor: connector sürümü değişip bir yetenek
+ *    kaybolursa, o hedefe yapılmış eski dağıtımların hangi güvenceyle yapıldığı
+ *    kayıtta kalır.
+ */
+export async function createTarget({ tenantId, connectorType, label, config = null, isDefault = false } = {}) {
+  if (!tenantId) throw new AppError('tenantId zorunlu.', 400);
+  const connector = getConnector(connectorType);
+  const cleanLabel = String(label || connectorType).trim().slice(0, 120) || connectorType;
+
+  const existing = await prisma.deploymentTarget.findFirst({
+    where: { tenantId, connectorType, label: cleanLabel },
+  });
+  if (existing) return existing;
+
+  return prisma.deploymentTarget.create({
+    data: {
+      tenantId,
+      connectorType,
+      label: cleanLabel,
+      config: config && typeof config === 'object' ? config : undefined,
+      capabilities: capabilitySnapshot(connector),
+      isDefault: Boolean(isDefault),
+    },
+  });
+}
+
+export async function listTargets(tenantId) {
+  if (!tenantId) throw new AppError('tenantId zorunlu.', 400);
+  return prisma.deploymentTarget.findMany({ where: { tenantId }, orderBy: { createdAt: 'asc' } });
+}
+
+/**
+ * Hedef için kurulumu ve HAM paylaşılan sırrı hazırlar (yoksa kurulum açar).
+ *
+ * ⚠️ Sır şifreli saklandığı için var olan kurulumda da geri elde edilebiliyor.
+ *    Yalnız hash saklasaydık ikinci bir teslim İMKÂNSIZ olurdu (bkz.
+ *    prisma/schema.prisma → ConnectorInstallation.secretEnc notu).
+ */
+async function ensureInstallation(tenantId, connectorType) {
+  const existing = await activeInstallation(tenantId, connectorType);
+  if (existing) {
+    const secret = await resolveInstallationSecret(tenantId, existing.id);
+    return { installation: existing, secret };
+  }
+  return createInstallation({ tenantId, connectorType });
+}
+
+/**
+ * Önizleme — hiçbir şey teslim edilmez, hiçbir durum değişmez.
+ */
+export async function previewDelivery({ tenantId, revisionId, targetId } = {}) {
+  const revision = await getRevision(tenantId, revisionId);
+  const document = await getDocument(tenantId, revision.documentId);
+  const target = await prisma.deploymentTarget.findFirst({ where: { id: targetId, tenantId } });
+  if (!target) throw new AppError('Dağıtım hedefi bulunamadı.', 404);
+
+  const connector = getConnector(target.connectorType);
+  assertCapability(connector, 'preview');
+  return connector.preview({ tenantId, document, revision });
+}
+
+/**
+ * TESLİM: hedefe uygula, makbuzu doğrula, DELIVERED"a taşı.
+ *
+ * @param {object} p
+ * @param {string} [p.secret] Ham paylaşılan sır (yoksa kurulum sırasında üretilen kullanılır)
+ */
+export async function deliverRevision({ tenantId, revisionId, targetId, secret = null, impactBaseline = null, connectorOverrides = {} } = {}) {
+  const deployment = await createDeployment({ tenantId, revisionId, targetId, impactBaseline });
+
+  // Zaten teslim edilmişse tekrar gönderme (idempotent).
+  if (deployment.state !== 'PENDING') return { deployment, skipped: true };
+
+  const revision = await getRevision(tenantId, revisionId);
+  const document = await getDocument(tenantId, revision.documentId);
+  const connector = getConnector(deployment.connectorType);
+  assertCapability(connector, 'deliver');
+
+  const { installation, secret: freshSecret } = await ensureInstallation(tenantId, deployment.connectorType);
+  const sharedSecret = secret || freshSecret;
+  if (!sharedSecret) {
+    // ⚠️ Sır sunucuda TUTULMUYOR (yalnız hash"i var). Kurulum varsa ama ham sır
+    //    elimizde yoksa teslim yapamayız; kullanıcı yeni sır üretmeli.
+    await failDeployment({
+      tenantId,
+      deploymentId: deployment.id,
+      reason: 'Connector paylaşılan sırrı elde yok. Kurulum anahtarını yeniden üretin.',
+    });
+    return { deployment: await getDeployment(tenantId, deployment.id), skipped: false };
+  }
+
+  const envelope = buildSignedEnvelope({
+    manifest: deployment.manifest,
+    manifestHash: deployment.manifestHash,
+    secret: sharedSecret,
+  });
+
+  let result;
+  try {
+    result = await connector.deliver({
+      tenantId,
+      document,
+      revision,
+      manifest: deployment.manifest,
+      manifestHash: deployment.manifestHash,
+      envelope,
+      secret: sharedSecret,
+      ...connectorOverrides,
+    });
+  } catch (err) {
+    logger.warn('[connector] teslim hatası', { connectorType: deployment.connectorType, message: err?.message });
+    await failDeployment({ tenantId, deploymentId: deployment.id, reason: 'Hedefe bağlanılamadı.' });
+    return { deployment: await getDeployment(tenantId, deployment.id), skipped: false };
+  }
+
+  if (!result?.ok) {
+    await failDeployment({
+      tenantId,
+      deploymentId: deployment.id,
+      reason: `Teslim reddedildi (${result?.reason || 'bilinmeyen'}).`,
+    });
+    return { deployment: await getDeployment(tenantId, deployment.id), skipped: false, failure: result?.reason || null };
+  }
+
+  // ⚠️⚠️ MAKBUZ İMZASI DOĞRULANMADAN DELIVERED YAZILMAZ. İmzasız bir makbuz
+  //    "uyguladım" diyen herhangi biri tarafından üretilebilirdi.
+  const receiptCheck = verifyReceipt({
+    receipt: result.receipt,
+    manifestHash: deployment.manifestHash,
+    secret: sharedSecret,
+  });
+  if (!receiptCheck.ok) {
+    await failDeployment({
+      tenantId,
+      deploymentId: deployment.id,
+      reason: `Makbuz doğrulanamadı (${receiptCheck.reason}).`,
+    });
+    return { deployment: await getDeployment(tenantId, deployment.id), skipped: false, failure: receiptCheck.reason };
+  }
+
+  // Replay: aynı makbuz nonce"u ikinci kez kabul edilmez.
+  const fresh = await consumeNonce(installation.id, result.receipt.nonce);
+  if (!fresh) {
+    await failDeployment({ tenantId, deploymentId: deployment.id, reason: 'Makbuz tekrar oynatıldı (replay).' });
+    return { deployment: await getDeployment(tenantId, deployment.id), skipped: false, failure: 'replay_detected' };
+  }
+
+  await touchInstallation(tenantId, installation.id, result.conflicts?.length ? { conflicts: result.conflicts } : null);
+
+  const updated = await recordReceipt({
+    tenantId,
+    deploymentId: deployment.id,
+    receipt: { ...result.receipt, installationId: installation.id },
+  });
+
+  return { deployment: updated, skipped: false, artifacts: result.artifacts || null, conflicts: result.conflicts || [] };
+}
+
+/**
+ * CANLI DOĞRULAMA: sayfayı bağımsız çek, alanları karşılaştır, LIVE"a taşı.
+ *
+ * ⚠️ Makbuz burada HİÇ KULLANILMIYOR, bilerek.
+ */
+export async function verifyDeploymentLive({ tenantId, deploymentId, fetchFn = null } = {}) {
+  const deployment = await getDeployment(tenantId, deploymentId);
+  const revision = await getRevision(tenantId, deployment.revisionId);
+  const document = await getDocument(tenantId, deployment.documentId);
+  const connector = getConnector(deployment.connectorType);
+  assertCapability(connector, 'verify');
+
+  const result = await connector.verify({
+    tenantId,
+    document,
+    revision,
+    verifyLive: (args) => verifyLiveOutput({ ...args, fetchFn }),
+  });
+
+  const updated = await recordLiveVerification({
+    tenantId,
+    deploymentId,
+    passed: Boolean(result?.passed),
+    observed: result?.observed || null,
+    observedHash: result?.observedHash || null,
+    note: result?.note || null,
+  });
+
+  return { deployment: updated, verification: result };
+}
+
+/**
+ * GERİ ALMA: yeni dağıtım kaydı açar ve last-known-good"u hedefe uygular.
+ *
+ * ⚠️ Yeni kayıt PENDING doğar ve buradan teslim edilir; "geri aldık" demek
+ *    geri alındığının ölçümü değildir.
+ */
+export async function rollbackToLastKnownGood({ tenantId, deploymentId, reason = null, secret = null } = {}) {
+  const { rollback, original } = await rollbackDeployment({ tenantId, deploymentId, reason });
+
+  const connector = getConnector(rollback.connectorType);
+  assertCapability(connector, 'rollback');
+
+  const document = await getDocument(tenantId, rollback.documentId);
+  const { installation, secret: freshSecret } = await ensureInstallation(tenantId, rollback.connectorType);
+  const sharedSecret = secret || freshSecret;
+  if (!sharedSecret) {
+    await failDeployment({ tenantId, deploymentId: rollback.id, reason: 'Connector paylaşılan sırrı elde yok.' });
+    return { rollback: await getDeployment(tenantId, rollback.id), original };
+  }
+
+  const envelope = buildSignedEnvelope({
+    manifest: rollback.manifest,
+    manifestHash: rollback.manifestHash,
+    secret: sharedSecret,
+  });
+
+  let result;
+  try {
+    result = await connector.rollback({
+      tenantId,
+      document,
+      manifest: rollback.manifest,
+      manifestHash: rollback.manifestHash,
+      envelope,
+      secret: sharedSecret,
+      revision: { seo: rollback.manifest?.seo || {}, id: rollback.revisionId },
+    });
+  } catch (err) {
+    logger.warn('[connector] rollback hatası', { message: err?.message });
+    await failDeployment({ tenantId, deploymentId: rollback.id, reason: 'Hedefe bağlanılamadı.' });
+    return { rollback: await getDeployment(tenantId, rollback.id), original };
+  }
+
+  if (!result?.ok) {
+    await failDeployment({ tenantId, deploymentId: rollback.id, reason: `Geri alma reddedildi (${result?.reason || 'bilinmeyen'}).` });
+    return { rollback: await getDeployment(tenantId, rollback.id), original };
+  }
+
+  const receiptCheck = verifyReceipt({ receipt: result.receipt, manifestHash: rollback.manifestHash, secret: sharedSecret });
+  if (!receiptCheck.ok) {
+    await failDeployment({ tenantId, deploymentId: rollback.id, reason: `Makbuz doğrulanamadı (${receiptCheck.reason}).` });
+    return { rollback: await getDeployment(tenantId, rollback.id), original };
+  }
+
+  const fresh = await consumeNonce(installation.id, result.receipt.nonce);
+  if (!fresh) {
+    await failDeployment({ tenantId, deploymentId: rollback.id, reason: 'Makbuz tekrar oynatıldı (replay).' });
+    return { rollback: await getDeployment(tenantId, rollback.id), original };
+  }
+
+  const updated = await recordReceipt({
+    tenantId,
+    deploymentId: rollback.id,
+    receipt: { ...result.receipt, installationId: installation.id },
+  });
+
+  return { rollback: updated, original, artifacts: result.artifacts || null };
+}
+
+/** Hedefin sağlık + çakışma durumu. */
+export async function checkTargetHealth({ tenantId, targetId } = {}) {
+  const target = await prisma.deploymentTarget.findFirst({ where: { id: targetId, tenantId } });
+  if (!target) throw new AppError('Dağıtım hedefi bulunamadı.', 404);
+  const connector = getConnector(target.connectorType);
+  assertCapability(connector, 'healthCheck');
+  return connector.healthCheck({ tenantId, target });
+}
+
+export default {
+  createTarget,
+  listTargets,
+  previewDelivery,
+  deliverRevision,
+  verifyDeploymentLive,
+  rollbackToLastKnownGood,
+  checkTargetHealth,
+};

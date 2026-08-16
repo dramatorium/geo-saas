@@ -5,11 +5,12 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateOnboarding } from '../middleware/auth.js';
-import { dashboardLimiter } from '../middleware/rateLimiters.js';
+import { dashboardLimiter, makbuzLimiter } from '../middleware/rateLimiters.js';
 import {
   getStatus,
   checkout,
   iyzicoCallback,
+  tesekkurDogrula,
   subscriptionWebhook,
 } from '../controllers/billingController.js';
 
@@ -18,6 +19,17 @@ const router = Router();
 // Iyzico webhook public kalır; imza doğrulaması controller/service içinde zorunlu.
 router.post('/iyzico/callback', asyncHandler(iyzicoCallback));
 router.post('/subscription/webhook', asyncHandler(subscriptionWebhook));
+
+/* ⚠️⚠️ TEŞEKKÜR MAKBUZU DA PUBLIC VE BU SATIRIN YERİ KRİTİK: aşağıdaki
+   `router.use(authenticateOnboarding)`den ÖNCE olmak ZORUNDA. Kullanıcı
+   iyzico'dan dönüyor ve o sekmede panel oturumu (localStorage'daki JWT)
+   olmayabiliyor; kapının arkasına düşerse uç 401 döner, sayfa makbuzu alamaz
+   ve dönüşüm sessizce kaybolur. Sessiz kaybın belirtisi yok, o yüzden sırayı
+   `test/tesekkur-jetonu.test.js` HTTP seviyesinde kilitliyor.
+   ⚠️ Kimlik yerine kapı JETON: tek kullanımlık, 15 dk, sunucu üretimi.
+   ⚠️ Çağıran `public/tesekkur.js`; adres orada sabit yazılı, değiştirirsen
+      ikisini birlikte değiştir (nöbetçi test iki dosyayı karşılaştırıyor). */
+router.post('/tesekkur/dogrula', makbuzLimiter, asyncHandler(tesekkurDogrula));
 
 /* ⚠️⚠️ `authenticate` DEĞİL `authenticateOnboarding`: sihirbazda ödeme adımı
    kayıttan HEMEN sonra geliyor, yani kullanıcı daha e-posta bağlantısına

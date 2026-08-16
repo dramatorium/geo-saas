@@ -1,0 +1,524 @@
+/**
+ * ContentDeployment yaşam döngüsü — TESLİM, CANLI ve ETKİ kapıları.
+ *
+ * Bu dosya ürünün dürüstlük sözünü kod olarak taşıyor. Üç kapı, üç ayrı kanıt:
+ *
+ *   PENDING → DELIVERED : GEÇERLİ MAKBUZ (appliedHash === manifestHash)
+ *   DELIVERED → LIVE    : BAĞIMSIZ canlı çıktı doğrulaması (passed=true)
+ *   LIVE → VERIFIED     : baseline + AYNI motor setiyle takip ölçümü
+ *
+ * ⚠️⚠️ MAKBUZ DELIVERED"DA DURUR. Makbuz connector"ın "aldım, uyguladım" DİYEN
+ *    beyanıdır; canlıda göründüğünün ölçümü DEĞİLDİR. Eklenti kaydı yazıp cache
+ *    yüzünden hiç yayınlamamış olabilir. Bu yüzden `recordReceipt` asla LIVE ya
+ *    da VERIFIED yazmaz, yazamaz.
+ *
+ * ⚠️⚠️ ETKİ DURUMU AYRI EKSEN. Bir dağıtım LIVE olup etkisi UNMEASURED
+ *    kalabilir. `state` ile `impactState` bilerek iki ayrı kolon; birleştirmek
+ *    "canlı = işe yaradı" yalanını üretirdi.
+ *
+ * ⚠️ ROLLBACK ESKİ KAYDI DÜZENLEMEZ. Yeni bir ContentDeployment açar
+ *    (`rollbackOfId` eskiyi işaret eder). "Ne zaman neyi geri aldık" izi
+ *    silinmez.
+ */
+
+import crypto from 'crypto';
+
+import { Prisma } from '@prisma/client';
+
+import prisma from '../db/prisma.js';
+import { AppError } from '../../middleware/errorHandler.js';
+import {
+  acceptsImpactVerification,
+  acceptsLiveVerification,
+  computeImpactState,
+  deploymentMachine,
+  isRollbackable,
+} from './deploymentState.js';
+import { canonicalSeoJson, normalizeSeo } from './seoShape.js';
+import { getRevision } from './revisionService.js';
+import { getDocument } from './documentService.js';
+
+export const MANIFEST_SCHEMA_VERSION = 1;
+
+/** SeoConfiguration"a yansıyan alanlar (canlı projeksiyon). */
+const LIVE_FIELDS = [
+  'title', 'metaDescription', 'canonicalUrl', 'robotsIndex', 'robotsFollow',
+  'ogTitle', 'ogDescription', 'ogImageUrl', 'twitterCard', 'schemaJson', 'llmsTxt',
+];
+
+/**
+ * LIVE_FIELDS içinde `Json?` olan alanlar.
+ *
+ * ⚠️⚠️ BU LİSTE HAYATİ. Canlı projeksiyon `...liveData` SPREAD"i ile yazılıyor,
+ *    yani statik nöbetçi (test/prisma-json-null.test.js) çağrının içinde
+ *    `schemaJson:` metnini GÖREMİYOR ve bu yolu denetleyemiyor. Boş schema"lı
+ *    ilk canlı dağıtımda düz `null` gerçek Prisma"da 500 verirdi; sahte istemci
+ *    kabul ettiği için testler yeşil kalırdı. Sentinel dönüşümü elle yapılıyor.
+ */
+const LIVE_JSON_FIELDS = new Set(['schemaJson']);
+
+/** Canlı projeksiyon gövdesi — Json? alanlar sentinel"e çevrilir. */
+function toLiveData(seo) {
+  const data = {};
+  for (const field of LIVE_FIELDS) {
+    const value = seo[field] ?? null;
+    data[field] = value === null && LIVE_JSON_FIELDS.has(field) ? Prisma.DbNull : value;
+  }
+  return data;
+}
+
+/**
+ * Teslim manifesti — DETERMİNİSTİK.
+ *
+ * ⚠️ ZAMAN DAMGASI YOK, bilerek. Manifest"e `issuedAt` koysaydık aynı revision
+ *    her çağrıda farklı hash üretir, idempotency çöker ve makbuz karşılaştırması
+ *    imkânsızlaşırdı. Zaman bilgisi kaydın kendi `createdAt` alanında duruyor.
+ */
+export function buildDeploymentManifest({ document, revision, connectorType }) {
+  return {
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
+    tenantId: revision.tenantId,
+    documentId: document.id,
+    canonicalUrl: document.canonicalUrl,
+    externalDocumentId: document.externalDocumentId || null,
+    connectorType,
+    revisionId: revision.id,
+    revisionNumber: revision.revisionNumber,
+    contentHash: revision.contentHash,
+    seo: normalizeSeo(revision.seo),
+    bodyHtml: revision.bodyHtml || null,
+  };
+}
+
+/** Manifestin kanonik sha256"sı. Makbuz bununla eşleşmezse teslim sayılmaz. */
+export function manifestHashOf(manifest) {
+  const core = [
+    `v${MANIFEST_SCHEMA_VERSION}`,
+    manifest.tenantId,
+    manifest.documentId,
+    manifest.revisionId,
+    String(manifest.revisionNumber),
+    manifest.connectorType,
+    manifest.canonicalUrl,
+    canonicalSeoJson(manifest.seo),
+    manifest.bodyHtml || '',
+  ].join('\n');
+  return crypto.createHash('sha256').update(core).digest('hex');
+}
+
+/** (revision, target) çiftine sabitlenmiş idempotency anahtarı. */
+export function deploymentIdempotencyKey(revisionId, targetId) {
+  return crypto.createHash('sha256').update(`${revisionId}:${targetId}`).digest('hex');
+}
+
+async function getTarget(tenantId, targetId) {
+  const target = await prisma.deploymentTarget.findFirst({ where: { id: targetId, tenantId } });
+  if (!target) throw new AppError('Dağıtım hedefi bulunamadı.', 404);
+  if (!target.isActive) throw new AppError('Dağıtım hedefi pasif.', 409);
+  return target;
+}
+
+export async function getDeployment(tenantId, deploymentId) {
+  if (!tenantId || !deploymentId) throw new AppError('tenantId ve deploymentId zorunlu.', 400);
+  const deployment = await prisma.contentDeployment.findFirst({ where: { id: deploymentId, tenantId } });
+  if (!deployment) throw new AppError('Dağıtım bulunamadı.', 404);
+  return deployment;
+}
+
+/**
+ * APPROVED bir revision için hedefe dağıtım kaydı açar (PENDING).
+ *
+ * ⚠️⚠️ İKİ KAPI: revision APPROVED olmalı **VE** validationState PASSED olmalı.
+ *    İkincisi ayrıca kontrol ediliyor çünkü doğrulama, onaydan SONRA da
+ *    yeniden koşabilir (marka profili değişti); "bir zamanlar onaylanmıştı"
+ *    bugün teslim etmek için yeterli değil.
+ *
+ * İDEMPOTENT: aynı (revision, target) için ikinci çağrı VAR OLAN kaydı döner.
+ */
+export async function createDeployment({ tenantId, revisionId, targetId, impactBaseline = null } = {}) {
+  const revision = await getRevision(tenantId, revisionId);
+  const target = await getTarget(tenantId, targetId);
+  const document = await getDocument(tenantId, revision.documentId);
+
+  if (revision.state !== 'APPROVED') {
+    throw new AppError(
+      `Yalnız onaylanmış revision dağıtılabilir (mevcut durum: ${revision.state}).`,
+      409,
+      { revisionState: revision.state }
+    );
+  }
+  if (revision.validationState !== 'PASSED') {
+    throw new AppError(
+      `Doğrulaması ${revision.validationState} olan revision için dağıtım açılamaz.`,
+      409,
+      { validationState: revision.validationState }
+    );
+  }
+
+  const idempotencyKey = deploymentIdempotencyKey(revisionId, targetId);
+  const existing = await prisma.contentDeployment.findFirst({ where: { tenantId, idempotencyKey } });
+  if (existing) return existing;
+
+  const manifest = buildDeploymentManifest({ document, revision, connectorType: target.connectorType });
+  const manifestHash = manifestHashOf(manifest);
+
+  try {
+    return await prisma.contentDeployment.create({
+      data: {
+        tenantId,
+        documentId: revision.documentId,
+        revisionId,
+        targetId,
+        connectorType: target.connectorType,
+        state: 'PENDING',
+        manifest,
+        manifestHash,
+        idempotencyKey,
+        impactBaseline: impactBaseline && typeof impactBaseline === 'object' ? impactBaseline : Prisma.DbNull,
+      },
+    });
+  } catch (err) {
+    if (err?.code === 'P2002') {
+      const raced = await prisma.contentDeployment.findFirst({ where: { tenantId, idempotencyKey } });
+      if (raced) return raced;
+    }
+    throw err;
+  }
+}
+
+/**
+ * MAKBUZ → DELIVERED (ve YALNIZ DELIVERED).
+ *
+ * @param {object} p
+ * @param {object} p.receipt  { installationId, appliedHash, appliedAt?, connectorVersion? }
+ */
+export async function recordReceipt({ tenantId, deploymentId, receipt } = {}) {
+  const deployment = await getDeployment(tenantId, deploymentId);
+
+  if (deployment.state === 'DELIVERED') return deployment; // idempotent makbuz
+
+  const appliedHash = typeof receipt?.appliedHash === 'string' ? receipt.appliedHash : '';
+  if (!appliedHash) throw new AppError('Makbuzda appliedHash yok.', 400);
+
+  // Sabit-zamanlı karşılaştırma: hash sızıntısını zamanlamayla ölçmeyi kapatır.
+  const expected = Buffer.from(deployment.manifestHash, 'utf8');
+  const actual = Buffer.from(appliedHash, 'utf8');
+  const matches = expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  if (!matches) {
+    await failDeployment({ tenantId, deploymentId, reason: 'Makbuzdaki içerik özeti manifest ile eşleşmiyor.' });
+    throw new AppError('Makbuz manifest ile eşleşmiyor; teslim kabul edilmedi.', 409);
+  }
+
+  deploymentMachine.assertTransition(deployment.state, 'DELIVERED');
+
+  // ⚠️ Makbuz gövdesinde BOŞ ANAHTAR YAZMIYORUZ, anahtarı hiç koymuyoruz.
+  //    İki nedenle: (a) `{installationId: null}` yazmak "kurulum bilinmiyor" ile
+  //    "kurulum yok"u aynı görünüme sokardı, (b) Json? kolonuna yazılan gövdedeki
+  //    düz null'lar statik nöbetçiyi (test/prisma-json-null.test.js) tetikliyor
+  //    ve o nöbetçiyi muafiyetle zayıflatmak istemiyoruz.
+  const receiptBody = { appliedHash, appliedAt: receipt.appliedAt || new Date().toISOString() };
+  if (receipt.installationId) receiptBody.installationId = String(receipt.installationId).slice(0, 200);
+  if (receipt.connectorVersion) receiptBody.connectorVersion = String(receipt.connectorVersion).slice(0, 50);
+  /* ⚠️ NONCE VE İMZA SAKLANIYOR, atılmıyor. Makbuz bu ürünün DENETİM
+     ARTEFAKTI: "bu içeriği gerçekten sizin sisteminiz mi uyguladı" sorusu
+     aylar sonra sorulabilir ve imza atılmışsa cevaplanamaz. İkisi de SIR
+     DEĞİL (imza, elimizde zaten olan verinin HMAC'i; nonce tek kullanımlık ve
+     zaten tüketilmiş), yani saklamak yeni bir sızıntı yüzeyi açmıyor. */
+  if (receipt.nonce) receiptBody.nonce = String(receipt.nonce).slice(0, 128);
+  if (receipt.signature) receiptBody.signature = String(receipt.signature).slice(0, 256);
+
+  const { count } = await prisma.contentDeployment.updateMany({
+    where: { id: deploymentId, tenantId, state: 'PENDING' },
+    data: { state: 'DELIVERED', receipt: receiptBody, deliveredAt: new Date() },
+  });
+  if (count !== 1) throw new AppError('Dağıtım durumu değişti, makbuz uygulanamadı.', 409);
+
+  return getDeployment(tenantId, deploymentId);
+}
+
+/**
+ * CANLI ÇIKTI DOĞRULAMASI → LIVE.
+ *
+ * `passed=false` gelirse durum DEĞİŞMEZ (DELIVERED"da kalır) ama denetim kaydı
+ * yine de yazılır: "canlıda göremedik" bilgisi kaybolmamalı.
+ */
+export async function recordLiveVerification({ tenantId, deploymentId, passed, observed = null, observedHash = null, note = null } = {}) {
+  const deployment = await getDeployment(tenantId, deploymentId);
+
+  if (!acceptsLiveVerification(deployment.state)) {
+    if (deployment.state === 'LIVE' || deployment.state === 'VERIFIED') return deployment; // idempotent
+    throw new AppError(`Canlı doğrulama ${deployment.state} durumundaki dağıtıma uygulanamaz.`, 409);
+  }
+
+  await prisma.deploymentVerification.create({
+    data: {
+      tenantId,
+      deploymentId,
+      kind: 'LIVE_OUTPUT',
+      passed: Boolean(passed),
+      observed: observed && typeof observed === 'object' ? observed : Prisma.DbNull,
+      expectedHash: deployment.manifestHash,
+      observedHash: observedHash || null,
+      note: typeof note === 'string' ? note.slice(0, 2000) : null,
+    },
+  });
+
+  if (!passed) return getDeployment(tenantId, deploymentId);
+
+  deploymentMachine.assertTransition(deployment.state, 'LIVE');
+  const now = new Date();
+  const { count } = await prisma.contentDeployment.updateMany({
+    where: { id: deploymentId, tenantId, state: 'DELIVERED' },
+    data: { state: 'LIVE', liveAt: now },
+  });
+  if (count !== 1) throw new AppError('Dağıtım durumu değişti.', 409);
+
+  await projectLiveConfiguration({ tenantId, deployment, at: now });
+  return getDeployment(tenantId, deploymentId);
+}
+
+/**
+ * Canlı olan revision"ı SeoConfiguration"a yansıtır ve bir öncekini
+ * `lastKnownGood` olarak saklar (rollback kaynağı).
+ */
+async function projectLiveConfiguration({ tenantId, deployment, at }) {
+  const revision = await prisma.contentRevision.findFirst({
+    where: { id: deployment.revisionId, tenantId },
+  });
+  if (!revision) return;
+
+  const seo = normalizeSeo(revision.seo);
+  const existing = await prisma.seoConfiguration.findFirst({
+    where: { tenantId, documentId: deployment.documentId },
+  });
+
+  const liveData = toLiveData(seo);
+
+  if (!existing) {
+    await prisma.seoConfiguration.create({
+      data: {
+        tenantId,
+        documentId: deployment.documentId,
+        ...liveData,
+        sourceRevisionId: revision.id,
+        contentHash: revision.contentHash,
+        liveAt: at,
+        // İlk canlı hal: geri dönülecek bir "iyi hal" YOK. Json? kolonu olduğu
+        // için düz null değil sentinel yazılıyor (gerçek Prisma 500 verirdi).
+        lastKnownGood: Prisma.DbNull,
+      },
+    });
+    return;
+  }
+
+  const snapshot = {};
+  for (const field of LIVE_FIELDS) snapshot[field] = existing[field] ?? null;
+  snapshot.sourceRevisionId = existing.sourceRevisionId || null;
+  snapshot.contentHash = existing.contentHash || null;
+
+  await prisma.seoConfiguration.updateMany({
+    where: { id: existing.id, tenantId },
+    data: { ...liveData, sourceRevisionId: revision.id, contentHash: revision.contentHash, liveAt: at, lastKnownGood: snapshot },
+  });
+}
+
+/**
+ * ETKİ ÖLÇÜMÜ → VERIFIED.
+ *
+ * ⚠️ VERIFIED "işe yaradı" DEMEK DEĞİL, "ÖLÇÜLDÜ" demek. Etkinin yönü
+ *    `impact` alanında ayrı durur ve nedensellik iddiası taşımaz.
+ * ⚠️ Baseline yoksa ya da motor seti kıyaslanamazsa VERIFIED"a GEÇİLMEZ;
+ *    dağıtım LIVE kalır ve etki UNMEASURED olarak damgalanır.
+ */
+export async function recordImpactVerification({
+  tenantId,
+  deploymentId,
+  hasFollowUp,
+  engineSetMatches = true,
+  impact = null,
+  note = null,
+} = {}) {
+  const deployment = await getDeployment(tenantId, deploymentId);
+
+  if (!acceptsImpactVerification(deployment.state)) {
+    if (deployment.state === 'VERIFIED') return deployment; // idempotent
+    throw new AppError(`Etki ölçümü ${deployment.state} durumundaki dağıtıma uygulanamaz.`, 409);
+  }
+
+  const hasBaseline = Boolean(deployment.impactBaseline);
+  const verdict = computeImpactState({ hasBaseline, hasFollowUp: Boolean(hasFollowUp), engineSetMatches });
+
+  await prisma.deploymentVerification.create({
+    data: {
+      tenantId,
+      deploymentId,
+      kind: 'IMPACT',
+      passed: verdict.state === 'MEASURED',
+      observed: impact && typeof impact === 'object' ? impact : Prisma.DbNull,
+      note: verdict.reason || (typeof note === 'string' ? note.slice(0, 2000) : null),
+    },
+  });
+
+  if (verdict.state !== 'MEASURED') {
+    // Ölçülemedi: durum LIVE kalır, etki damgası dürüstçe yazılır.
+    await prisma.contentDeployment.updateMany({
+      where: { id: deploymentId, tenantId, state: 'LIVE' },
+      data: { impactState: verdict.state },
+    });
+    return getDeployment(tenantId, deploymentId);
+  }
+
+  deploymentMachine.assertTransition(deployment.state, 'VERIFIED');
+  const { count } = await prisma.contentDeployment.updateMany({
+    where: { id: deploymentId, tenantId, state: 'LIVE' },
+    data: {
+      state: 'VERIFIED',
+      verifiedAt: new Date(),
+      impactState: 'MEASURED',
+      impact: impact && typeof impact === 'object' ? impact : Prisma.DbNull,
+    },
+  });
+  if (count !== 1) throw new AppError('Dağıtım durumu değişti.', 409);
+  return getDeployment(tenantId, deploymentId);
+}
+
+export async function failDeployment({ tenantId, deploymentId, reason } = {}) {
+  const deployment = await getDeployment(tenantId, deploymentId);
+  if (deployment.state === 'FAILED') return deployment;
+  deploymentMachine.assertTransition(deployment.state, 'FAILED');
+
+  const { count } = await prisma.contentDeployment.updateMany({
+    where: { id: deploymentId, tenantId, state: deployment.state },
+    data: {
+      state: 'FAILED',
+      failedAt: new Date(),
+      failureReason: typeof reason === 'string' ? reason.slice(0, 1000) : 'Bilinmeyen hata.',
+    },
+  });
+  if (count !== 1) throw new AppError('Dağıtım durumu değişti.', 409);
+  return getDeployment(tenantId, deploymentId);
+}
+
+export async function cancelDeployment({ tenantId, deploymentId, reason = null } = {}) {
+  const deployment = await getDeployment(tenantId, deploymentId);
+  if (deployment.state === 'CANCELLED') return deployment;
+  // Teslim edilmiş bir şey iptal EDİLEMEZ; doğru fiil rollback.
+  deploymentMachine.assertTransition(deployment.state, 'CANCELLED');
+
+  const { count } = await prisma.contentDeployment.updateMany({
+    where: { id: deploymentId, tenantId, state: 'PENDING' },
+    data: { state: 'CANCELLED', failureReason: typeof reason === 'string' ? reason.slice(0, 1000) : null },
+  });
+  if (count !== 1) throw new AppError('Dağıtım durumu değişti.', 409);
+  return getDeployment(tenantId, deploymentId);
+}
+
+/**
+ * GERİ ALMA — yeni ve izlenebilir bir dağıtım kaydı üretir.
+ *
+ * ⚠️ Eski kayıt DÜZENLENMEZ, yalnız ROLLED_BACK"e taşınır. Yeni kayıt
+ *    `rollbackOfId` ile eskiyi işaret eder ve manifestinde last-known-good
+ *    içerik taşınır.
+ * ⚠️ Yeni kayıt PENDING doğar: geri alma da bir TESLİMDİR, connector"ın onu
+ *    gerçekten uyguladığı makbuzla, canlıda göründüğü doğrulamayla kanıtlanır.
+ *    "Geri aldık" demek geri alındığının ölçümü değildir.
+ */
+export async function rollbackDeployment({ tenantId, deploymentId, reason = null } = {}) {
+  const deployment = await getDeployment(tenantId, deploymentId);
+
+  // ⚠️ İDEMPOTENCY KONTROLÜ GUARD"DAN ÖNCE GELMEK ZORUNDA. İlk geri alma
+  //    orijinali ROLLED_BACK"e taşıyor; sıra ters olsaydı ikinci çağrı
+  //    "ROLLED_BACK geri alınamaz" diye 409 atardı. Yani tekrar denenen
+  //    (ağ koptu, kullanıcı iki kez bastı) bir geri alma HATA gibi görünürdü.
+  const existing = await prisma.contentDeployment.findFirst({
+    where: { tenantId, rollbackOfId: deploymentId },
+  });
+  if (existing) return { rollback: existing, original: deployment };
+
+  if (!isRollbackable(deployment.state)) {
+    throw new AppError(`${deployment.state} durumundaki dağıtım geri alınamaz.`, 409);
+  }
+
+  const config = await prisma.seoConfiguration.findFirst({
+    where: { tenantId, documentId: deployment.documentId },
+  });
+  const lastKnownGood = config?.lastKnownGood || null;
+  if (!lastKnownGood) {
+    throw new AppError(
+      'Geri dönülecek bilinen iyi bir yapılandırma yok (bu doküman için ilk canlı dağıtım).',
+      409
+    );
+  }
+
+  const document = await getDocument(tenantId, deployment.documentId);
+  const manifest = {
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
+    tenantId,
+    documentId: deployment.documentId,
+    canonicalUrl: document.canonicalUrl,
+    externalDocumentId: document.externalDocumentId || null,
+    connectorType: deployment.connectorType,
+    revisionId: deployment.revisionId,
+    revisionNumber: -1, // geri alma: yeni bir revision değil, eski halin kendisi
+    contentHash: lastKnownGood.contentHash || null,
+    seo: normalizeSeo(lastKnownGood),
+    bodyHtml: null,
+  };
+  const manifestHash = manifestHashOf(manifest);
+
+  return prisma.$transaction(async (tx) => {
+    const moved = await tx.contentDeployment.updateMany({
+      where: { id: deploymentId, tenantId, state: deployment.state },
+      data: {
+        state: 'ROLLED_BACK',
+        failureReason: typeof reason === 'string' ? reason.slice(0, 1000) : null,
+      },
+    });
+    if (moved.count !== 1) throw new AppError('Dağıtım durumu değişti, geri alma uygulanmadı.', 409);
+
+    const rollback = await tx.contentDeployment.create({
+      data: {
+        tenantId,
+        documentId: deployment.documentId,
+        revisionId: deployment.revisionId,
+        targetId: deployment.targetId,
+        connectorType: deployment.connectorType,
+        state: 'PENDING',
+        manifest,
+        manifestHash,
+        idempotencyKey: crypto.createHash('sha256').update(`rollback:${deploymentId}`).digest('hex'),
+        rollbackOfId: deploymentId,
+      },
+    });
+
+    return { rollback, original: await tx.contentDeployment.findFirst({ where: { id: deploymentId, tenantId } }) };
+  });
+}
+
+export async function listDeployments(tenantId, { documentId = null, state = null, take = 50 } = {}) {
+  if (!tenantId) throw new AppError('tenantId zorunlu.', 400);
+  const where = { tenantId };
+  if (documentId) where.documentId = documentId;
+  if (state) where.state = state;
+  return prisma.contentDeployment.findMany({
+    where,
+    orderBy: { createdAt: 'desc' },
+    take: Math.min(Math.max(Number(take) || 50, 1), 200),
+  });
+}
+
+export default {
+  MANIFEST_SCHEMA_VERSION,
+  buildDeploymentManifest,
+  manifestHashOf,
+  deploymentIdempotencyKey,
+  getDeployment,
+  createDeployment,
+  recordReceipt,
+  recordLiveVerification,
+  recordImpactVerification,
+  failDeployment,
+  cancelDeployment,
+  rollbackDeployment,
+  listDeployments,
+};

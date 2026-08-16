@@ -61,6 +61,17 @@ services:
     environment:
       EXPRESS_ORIGIN: http://api:3000
       NODE_ENV: production
+      # ⚠️⚠️ BLOG YAYINLAMA BUNA BAĞLI (08-15). Express yazı yayınlanınca
+      #    Next'in `/api/yenile` ucunu bu anahtarla çağırıyor; landing'de
+      #    tanımlı değilse uç 503 döner ve yazı önbellek süresi dolana kadar
+      #    sitede GÖRÜNMEZ. Belirtisi tam olarak sessiz: panel "yayınlandı" der,
+      #    site göstermez. Canlıda ölçüldü, eklenmeden önce api'de 64 karakter,
+      #    landing'de 0 idi.
+      # ⚠️ `env_file: .env` KULLANMA: o, veritabanı bağlantısını, iyzico
+      #    anahtarlarını ve tüm motor API anahtarlarını landing konteynerine
+      #    taşır. Landing'in bunların hiçbirine ihtiyacı yok; tek değişken
+      #    açıkça geçiriliyor.
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
     depends_on:
       - api
     networks:
@@ -91,6 +102,25 @@ services:
     # Image non-root 'appuser' (uid 1000) olarak çalışır.
     security_opt:
       - no-new-privileges:true
+    # ⚠️⚠️ BELLEK TAVANI (08-16). Bu servis TAVANSIZDI ve üretimde ÖLÇÜLEN
+    #    kullanımı 1,93 GB (torch + gömme + duygu + NER modelleri bellekte).
+    #    Aynı dosyada `render` 1536m, tor'lar 256m ile sınırlı; burası atlanmış.
+    #    2 çekirdek / 8 GB'lık kutuda tavansız bir servis, sızıntı hâlinde OOM
+    #    killer'ı postgres ya da api'ye yöneltebilir — yani tek servisin kusuru
+    #    tüm ürünü düşürür. 2560m = ölçülen tepe + pay.
+    mem_limit: 2560m
+    # ⚠️ Sağlık kontrolü `/ready` yokluyor, `/health`i DEĞİL: `/health` model
+    #    yüklemeden 357 ms'de 200 dönüyor, yani modeller soğukken de servis
+    #    "yeşil" görünüyordu. `/ready` modeller BELLEĞE alınana kadar 503 döner
+    #    (`main.py` açılışta arka planda ısıtıyor). `start_period` ilk yüklemeye
+    #    (ölçülen 5-20 sn) bol pay bırakıyor; o süre içindeki başarısızlıklar
+    #    konteyneri sağlıksız saymıyor.
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=10).status==200 else 1)\""]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 180s
     env_file: .env
 
   # İzole headless render servisi (Playwright/Chromium). SADECE 'rendernet'te →

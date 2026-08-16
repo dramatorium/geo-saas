@@ -25,6 +25,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 const APP_HTML = readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
@@ -153,7 +154,7 @@ test('şifre göz ikonu kuralları HER İKİ auth kapsamını da kapsar', () => 
 });
 
 test('ASCII kurt geri gelmedi (gerçek marka varlığı kullanılıyor)', () => {
-  const appjs = readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+  const appjs = panelKaynagi();
   assert.ok(!/initAuthWolf/.test(appjs), 'initAuthWolf geri gelmiş — 3400 noktalık 3B ASCII nokta bulutu, 60fps rAF döngüsü');
   assert.ok(!/id="wolf"/.test(appjs), '<pre id="wolf"> ASCII bloğu geri gelmiş');
   /* ⚠️⚠️ "MARKA PANELİ VAR MI" İDDİASI 08-10'da KALDIRILDI. Burada

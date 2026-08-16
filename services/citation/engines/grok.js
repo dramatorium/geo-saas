@@ -35,6 +35,7 @@ function extractSources(data, message) {
 
 export default {
   id: 'grok',
+  provider: 'xai',
   label: 'Grok',
   providesSources: true, // canlı arama açıkken citations döner
   isAvailable() {

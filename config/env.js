@@ -458,10 +458,17 @@ const SCHEMA = {
     required: false,
     default: 'http://localhost:8000',
   },
+  /* ⚠️ 5000 -> 20000 (08-16). Eski varsayılan, servisin SOĞUK başlangıcından
+     kısaydı: modeller lazy yükleniyordu (`nlp.py`) ve ilk istek torch + iki
+     BERT'i diskten yüklemeyi bekliyordu (ölçülen tipik 5-20 sn), yani ilk çağrı
+     zaman aşımına düşüp `pythonBridge.js` üzerinden SESSİZCE boş skora
+     dönebiliyordu. Servis artık açılışta ısınıyor, bu değer de ikinci emniyet.
+     ⚠️ Sıcak yolda tipik maliyet ~1 sn (baskın kısım NER); 20 sn cömert ama
+        bedeli yok, çünkü normalde hiç beklenmiyor. */
   SEMANTIC_TIMEOUT_MS: {
     type: 'number',
     required: false,
-    default: 5000,
+    default: 20000,
     min: 500,
     max: 120000,
   },
@@ -493,6 +500,16 @@ const SCHEMA = {
     required: false,
     default: '0 3 * * 0',
   },
+  /* Günlük tarama nöbeti (yalnız paketinde `taramaSikligi: 'GÜNLÜK'` yazan
+     workspace'ler; bugün Kurumsal Danışmanlık). Haftalık nöbet Pazar 03:00'te
+     başlayıp dakikalarca sürebildiği için günlük 04:00'e alındı; çakışma olsa
+     bile dedupe penceresi ikinci taramayı açmaz. `.env`e YAZMAK ZORUNLU DEĞİL;
+     varsayılan yeterli, yalnız saati değiştirmek isteyen ekler. */
+  AGENT_DAILY_CRON: {
+    type: 'string',
+    required: false,
+    default: '0 4 * * *',
+  },
   AGENT_TZ: {
     type: 'string',
     required: false,
@@ -511,6 +528,19 @@ const SCHEMA = {
     default: 'info',
     values: ['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly'],
   },
+  /* Blog yayınlandığında Next'in sayfa önbelleğini tazelemek için paylaşılan
+     anahtar. YOKSA tazeleme atlanıyor (hata değil): yerelde Next ayakta
+     olmayabilir. Üretimde eksikse belirtisi "yazıyı yayınladım ama sitede
+     görünmüyor" olur ve önbellek süresi dolana kadar sürer; bu yüzden
+     `services/blog/nextYenile.js` eksikliği UYARI olarak logluyor.
+     ⚠️ Aynı değer landing tarafında da tanımlı olmalı (`REVALIDATE_SECRET`),
+        yoksa Next isteği reddeder. */
+  REVALIDATE_SECRET: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+
   // --- Observability (#9) — hepsi opsiyonel; yoksa zarif degrade (sadece log) ---
   // Sentry hata izleme. DSN yoksa SDK init edilmez (no-op).
   SENTRY_DSN: {

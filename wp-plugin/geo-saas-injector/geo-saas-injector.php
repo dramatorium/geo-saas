@@ -14,6 +14,20 @@ define('GEO_SAAS_OPTION', 'geo_saas_settings');
 define('GEO_SAAS_CACHE_TTL', 5 * MINUTE_IN_SECONDS);
 define('GEO_SAAS_VERSION', '1.14.0');
 
+/* ── Okami Content Studio connector yüzeyi (1.14.0) ────────────────────────
+   Sayfa seviyesinde SEO alanları, imzalı REST uçları (okami/v1/*), editör
+   paneli ve çakışma tespiti.
+
+   ⚠️ AYRI DOSYADA, BİLEREK: bu dosya zaten 2.300+ satır ve Studio yüzeyi
+      BAŞKA bir güvenlik modeli kullanıyor (HMAC imzası, WordPress oturumu
+      değil). İkisini aynı dosyaya karıştırmak, hangi kapının hangi isteği
+      koruduğunu okunamaz hâle getirirdi.
+
+   ⚠️ `require_once` KOŞULLU DEĞİL: dosya paketin parçası. Koşullu yüklemek,
+      eksik dosyayı sessiz bir "özellik yok" hâline çevirirdi; oysa doğru
+      belirti açık bir hata. */
+require_once plugin_dir_path(__FILE__) . 'includes/okami-studio.php';
+
 /** Sayfa/CDN cache'lerini temizlemeyi dener ve sonucu tanı paneli için saklar. */
 function geo_saas_purge_page_cache() {
     $result = array(

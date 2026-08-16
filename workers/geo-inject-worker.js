@@ -88,6 +88,136 @@ async function getLlmsTxt(env) {
   }
 }
 
+/**
+ * SAYFA seviyesinde Studio içeriği (Okami Cloud Content Studio).
+ *
+ * ⚠️ ASLA FIRLATMAZ — `getAssets` ile aynı gerekçe: bu Worker müşterinin
+ *    edge'inde HER isteği karşılıyor, fırlatan bir istisna Cloudflare 1101
+ *    hata sayfasına dönüşür ve MÜŞTERİNİN SİTESİ KOMPLE ÇÖKER.
+ * ⚠️ 404 HATA DEĞİL, "bu sayfa için içerik yok" demek. O durumda orijinal
+ *    sayfaya hiç dokunmuyoruz.
+ */
+async function getPageSeo(env, pathname) {
+  try {
+    const pageUrl = `${env.ASSETS_API}/api/v1/edge/page/${env.TENANT_ID}?path=${encodeURIComponent(pathname)}`;
+    const cacheKey = new Request(pageUrl);
+    const cache = caches.default;
+
+    const cached = await cache.match(cacheKey);
+    if (cached) return await cached.json();
+
+    const res = await fetch(pageUrl, { headers: edgeAuthHeaders(env) });
+    if (res.status === 404) {
+      // Negatif sonucu da önbelleğe alıyoruz: Studio içeriği olmayan sayfalar
+      // (çoğunluk) her istekte API'ye gitmesin.
+      const empty = new Response(JSON.stringify({ found: false }), {
+        headers: { 'content-type': 'application/json', 'Cache-Control': `max-age=${ASSET_TTL_SECONDS}` },
+      });
+      await cache.put(cacheKey, empty.clone());
+      return { found: false };
+    }
+    if (!res.ok) return null;
+
+    const body = await res.text();
+    const toCache = new Response(body, {
+      headers: { 'content-type': 'application/json', 'Cache-Control': `max-age=${ASSET_TTL_SECONDS}` },
+    });
+    await cache.put(cacheKey, toCache.clone());
+    return JSON.parse(body);
+  } catch {
+    return null;
+  }
+}
+
+/** HTML özniteliği için kaçış (Worker tarafında ayrı bir bağımlılık yok). */
+function esc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Studio SEO alanlarını sayfaya uygular.
+ *
+ * ⚠️⚠️ VAR OLAN ETİKET DEĞİŞTİRİLİR, İKİNCİSİ EKLENMEZ. İki `<title>` ya da iki
+ *    canonical bırakmak, hiç dokunmamaktan KÖTÜDÜR: arama motorları hangisini
+ *    okuyacağını kendi seçer ve sonuç öngörülemez olur. Bu yüzden gördüğümüz
+ *    etiketi güncelliyoruz, görmediğimizi `</head>` kapanırken bir kez ekliyoruz.
+ */
+function applyPageSeo(rewriter, seo) {
+  const seen = { title: false, description: false, canonical: false, ogTitle: false, ogDescription: false, ogImage: false, twitterCard: false };
+
+  if (seo.title) {
+    rewriter.on('title', {
+      element(el) { seen.title = true; el.setInnerContent(seo.title); },
+    });
+  }
+  if (seo.metaDescription) {
+    rewriter.on('meta[name="description"]', {
+      element(el) { seen.description = true; el.setAttribute('content', seo.metaDescription); },
+    });
+  }
+  if (seo.canonicalUrl) {
+    rewriter.on('link[rel="canonical"]', {
+      element(el) { seen.canonical = true; el.setAttribute('href', seo.canonicalUrl); },
+    });
+  }
+  if (seo.ogTitle) {
+    rewriter.on('meta[property="og:title"]', {
+      element(el) { seen.ogTitle = true; el.setAttribute('content', seo.ogTitle); },
+    });
+  }
+  if (seo.ogDescription) {
+    rewriter.on('meta[property="og:description"]', {
+      element(el) { seen.ogDescription = true; el.setAttribute('content', seo.ogDescription); },
+    });
+  }
+  if (seo.ogImageUrl) {
+    rewriter.on('meta[property="og:image"]', {
+      element(el) { seen.ogImage = true; el.setAttribute('content', seo.ogImageUrl); },
+    });
+  }
+  if (seo.twitterCard) {
+    rewriter.on('meta[name="twitter:card"]', {
+      element(el) { seen.twitterCard = true; el.setAttribute('content', seo.twitterCard); },
+    });
+  }
+
+  rewriter.on('head', {
+    element(head) {
+      // `</head>` kapanırken: gördüğümüz etiketler zaten güncellendi, YALNIZ
+      // eksik olanlar ekleniyor. onEndTag kullanılıyor çünkü bir etiketin
+      // olmadığına ancak head bittiğinde emin olabiliriz.
+      head.onEndTag((end) => {
+        const parts = [];
+        if (seo.title && !seen.title) parts.push(`<title>${esc(seo.title)}</title>`);
+        if (seo.metaDescription && !seen.description) parts.push(`<meta name="description" content="${esc(seo.metaDescription)}">`);
+        if (seo.canonicalUrl && !seen.canonical) parts.push(`<link rel="canonical" href="${esc(seo.canonicalUrl)}">`);
+        if (seo.ogTitle && !seen.ogTitle) parts.push(`<meta property="og:title" content="${esc(seo.ogTitle)}">`);
+        if (seo.ogDescription && !seen.ogDescription) parts.push(`<meta property="og:description" content="${esc(seo.ogDescription)}">`);
+        if (seo.ogImageUrl && !seen.ogImage) parts.push(`<meta property="og:image" content="${esc(seo.ogImageUrl)}">`);
+        if (seo.twitterCard && !seen.twitterCard) parts.push(`<meta name="twitter:card" content="${esc(seo.twitterCard)}">`);
+
+        if (seo.robotsIndex === false || seo.robotsFollow === false) {
+          const robots = `${seo.robotsIndex === false ? 'noindex' : 'index'}, ${seo.robotsFollow === false ? 'nofollow' : 'follow'}`;
+          parts.push(`<meta name="okami-robots" content="${esc(robots)}">`);
+        }
+
+        if (seo.schemaJson) {
+          // `</script>` kırılıyor: kırılmazsa script erken kapanır ve kalan JSON
+          // sayfaya HTML olarak düşer (JSON-LD üzerinden XSS'in klasik yolu).
+          const json = JSON.stringify(seo.schemaJson).replace(/<\/(script)/gi, '<\\/$1');
+          parts.push(`<script type="application/ld+json">${json}</script>`);
+        }
+
+        if (parts.length) end.before(parts.join(''), { html: true });
+      });
+    },
+  });
+}
+
 // ── AI trafiği beacon'ları (WP eklentisiyle parite: crawl izleme + ziyaret atfı) ──
 // UA/Referer ÖN-FİLTRESİ gereksiz beacon volume'unu önler; sunucu KESİN sınıflandırır
 // (worker yalnız aday gönderir). Tümü non-blocking (ctx.waitUntil) → yanıtı geciktirmez.
@@ -165,17 +295,26 @@ export default {
       return originResponse;
     }
 
-    const assets = await getAssets(env);
-    if (!assets || !assets.scriptBlock) {
-      return originResponse; // asset yoksa orijinali ASLA bozma
+    // İKİ KATMAN, İKİSİ DE OPSİYONEL:
+    //   site-geneli varlıklar (JSON-LD + llms.txt bağlantısı)  → getAssets
+    //   SAYFA seviyesinde Studio SEO alanları                  → getPageSeo
+    // İkisi de yoksa orijinal yanıt DOKUNULMADAN döner.
+    const [assets, page] = await Promise.all([getAssets(env), getPageSeo(env, url.pathname)]);
+
+    const hasSiteAssets = Boolean(assets && assets.scriptBlock);
+    const hasPageSeo = Boolean(page && page.found && page.seo);
+    if (!hasSiteAssets && !hasPageSeo) {
+      return originResponse; // içerik yoksa orijinali ASLA bozma
     }
 
-    // 3) HTMLRewriter ile <head>'e akış halinde enjekte et.
-    // try/catch: enjeksiyon kurulumu patlasa bile ziyaretçi orijinal sayfayı görür.
+    // 3) HTMLRewriter ile akış halinde uygula.
+    // try/catch: kurulum patlasa bile ziyaretçi orijinal sayfayı görür.
     // Aynı ilke: bizim eklediğimiz hiçbir şey müşterinin sitesini düşüremez.
     try {
-      return new HTMLRewriter()
-        .on('head', {
+      const rewriter = new HTMLRewriter();
+
+      if (hasSiteAssets) {
+        rewriter.on('head', {
           element(head) {
             head.append(assets.scriptBlock, { html: true });
             head.append(
@@ -183,8 +322,16 @@ export default {
               { html: true }
             );
           },
-        })
-        .transform(originResponse);
+        });
+      }
+
+      // ⚠️ SAYFA ALANLARI SİTE VARLIKLARINDAN SONRA uygulanıyor: sayfa
+      //    seviyesindeki onaylanmış revision, site geneli varsayılanı EZER.
+      //    Ters sıra, tek tek onaylanmış sayfa başlıklarının site geneli
+      //    şablonla geri alınmasına yol açardı.
+      if (hasPageSeo) applyPageSeo(rewriter, page.seo);
+
+      return rewriter.transform(originResponse);
     } catch {
       return originResponse;
     }

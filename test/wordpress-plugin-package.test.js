@@ -51,3 +51,41 @@ test('eklenti header sürümü ile readme Stable tag aynıdır', () => {
   assert.ok(version, 'plugin Version header gerekli');
   assert.equal(stable, version, 'readme Stable tag plugin sürümüyle aynı olmalı');
 });
+
+/* ─── Aşağıdaki üç kontrol `test/wp-paket-parity.test.js`ten TAŞINDI (08-16
+   birleştirmesi). O dosya bu testin neredeyse birebir ikiziydi; iki paketleme
+   betiği tek betiğe indirilince ikinci test de gereksiz kaldı ve silindi.
+   Silinirken KAYBOLMASINI istemediğimiz üç kontrol buraya alındı. ─── */
+
+test('ZIP kökünde eklenti KLASÖRÜ var (WordPress yükleyicisi klasör bekler)', () => {
+  const entries = execFileSync('unzip', ['-Z1', ZIP], { encoding: 'utf8' })
+    .split(/\r?\n/)
+    .filter(Boolean);
+  assert.ok(entries.length > 0, 'ZIP boş');
+  for (const entry of entries) {
+    assert.ok(
+      entry.startsWith(PREFIX),
+      `ZIP kökünde klasörsüz girdi var: ${entry}. WordPress bunu plugins/ köküne saçar.`
+    );
+  }
+});
+
+test('PAKETTE SIR YOK', () => {
+  const listing = execFileSync('unzip', ['-Z1', ZIP], { encoding: 'utf8' });
+  assert.ok(!/\.env|\.pem|\.key|id_rsa/.test(listing), `pakette sır dosyası var:\n${listing}`);
+
+  for (const relative of sourceFiles()) {
+    const content = readFileSync(path.join(SOURCE, relative), 'utf8');
+    assert.ok(!/sk-[A-Za-z0-9]{20,}/.test(content), `${relative} içinde API anahtarı kalıbı var`);
+    assert.ok(!/AIza[0-9A-Za-z_-]{30,}/.test(content), `${relative} içinde Google anahtarı kalıbı var`);
+  }
+});
+
+test('Studio yüzeyi PAKETE GİRMİŞ (yeni connector uçları müşteriye ulaşıyor)', () => {
+  const listing = execFileSync('unzip', ['-Z1', ZIP], { encoding: 'utf8' });
+  assert.match(
+    listing,
+    /geo-saas-injector\/includes\//,
+    'eklenti includes/ dizini pakete girmemiş; connector uçları müşteride çalışmaz'
+  );
+});

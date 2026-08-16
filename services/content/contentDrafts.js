@@ -6,9 +6,20 @@ import { buildSourceGapAnalysis } from '../citation/sourceGap.js';
 import { classifyQueryFunnel } from '../citation/queryFunnel.js';
 import { analyzeGeoTechniques } from '../seo/geoTechniques.js';
 import { generate } from '../llm/generate.js';
+import { TASLAK_URETIM_BASINA_TAVAN } from '../../config/plans.js';
+import { getWorkspacePlanAccess } from '../billing/planLimits.js';
+import {
+  USAGE_OPERATIONS,
+  consumeUsageReservation,
+  releaseUsageReservation,
+  reserveUsage,
+} from '../billing/usageService.js';
 import logger from '../logger.js';
 
-const MAX_DRAFTS = 3;
+/* Tek üretim çağrısının yaratabileceği en fazla taslak. Tanım katalogda
+   (`config/plans.js`), çünkü kota yanıtı da aynı sayıyı raporluyor ve
+   contentDrafts ↔ usageService arasında import döngüsü istemiyoruz. */
+const MAX_DRAFTS = TASLAK_URETIM_BASINA_TAVAN;
 const MAX_SOURCE_TEXT = 16_000;
 const FAIL_RATE = 0.34;
 const ACTIVE_STATUSES = new Set(['DRAFT', 'APPROVED']);
@@ -432,26 +443,96 @@ export async function generateTenantContentDrafts(tenantId, {
 }
 
 /**
+ * Autopilot üretiminin plan + kota kapısı (HTTP ucundaki `requirePlanFeature` +
+ * `usageGuard` çiftinin nöbet karşılığı).
+ *
+ * ⚠️⚠️ NEDEN VAR (08-14 ikinci tur, denetim bulgusu): Pazar 03:00 nöbeti
+ *    `findMany({isActive:true})` ile TÜM tenant'ları dolaşıp `autoGenerate...`
+ *    çağırıyordu; ne plana bakıyor ne kota rezerve ediyordu. Yani HTTP ucunda
+ *    kapatılan "FREE hesap sınırsız LLM üretimi tetikliyor" deliği nöbet
+ *    tarafından açık kalmıştı: FREE hesap ömür boyu 1 taramasını kullanıp
+ *    bıraksa bile her hafta taslak üretiliyordu (taslaklar onaylanıp yayınlanınca
+ *    ya da arşivlenince `ACTIVE_STATUSES` dışına çıkıyor ve ertesi hafta yeniden
+ *    üretiliyordu). Ücretli hesapta da sayaç hiç düşmediği için Faturalandırma
+ *    ekranındaki rakam gerçek harcamayı göstermiyordu; İçerik ekranı
+ *    "bu pakette kapalı" denen taslakları listeliyordu.
+ * ⚠️ Workspace'siz tenant = operatör/pilot (ADMIN-onboard). `usageGuard`ın ADMIN
+ *    bypass'ının aynısı uygulanıyor: kapı yok, rezervasyon yok. Pilot hesabın
+ *    autopilot'u kapanmasın.
+ * @returns {Promise<{izinli: boolean, sebep: string|null, rezervasyon: object|null}>}
+ */
+async function autopilotKotaKapisi(tenantId) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, workspaceId: true },
+  });
+  if (!tenant) return { izinli: false, sebep: 'tenant bulunamadı', rezervasyon: null };
+  if (!tenant.workspaceId) return { izinli: true, sebep: null, rezervasyon: null };
+
+  const access = await getWorkspacePlanAccess(tenant.workspaceId);
+  if (!access) return { izinli: false, sebep: 'workspace bulunamadı', rezervasyon: null };
+  if (!(Number(access.limits.contentDrafts) > 0)) {
+    return { izinli: false, sebep: 'plan içerik taslağı üretimini kapsamıyor', rezervasyon: null };
+  }
+
+  const rezervasyon = await reserveUsage({
+    workspaceId: tenant.workspaceId,
+    tenantId,
+    operation: USAGE_OPERATIONS.CONTENT_DRAFT,
+    // Gerekçe ön eki nöbeti işaret ediyor: kullanım kaydında harcamanın autopilot'tan
+    // mı panelden mi geldiği okunabilsin (`api:content-drafts:` manuel uç).
+    reason: `weekly-autopilot-drafts:${tenantId}`,
+  });
+  if (!rezervasyon) return { izinli: false, sebep: 'aylık taslak üretim kotası dolu', rezervasyon: null };
+  return { izinli: true, sebep: null, rezervasyon };
+}
+
+/**
  * Haftalık ajan için "autopilot" taslak üretimi — onay kapısı korunarak.
  *
  * Yalnız aktif (DRAFT/APPROVED) taslak KALMAMIŞSA üretir: onay bekleyen kuyruğu
- * asla ezmez.
+ * asla ezmez. Plan/kota kapısı `autopilotKotaKapisi`de; kapı kapalıysa SESSİZ
+ * atlanır (nöbetin görevi satış yapmak değil).
  * Tamamlanmış tarama / başarısız sorgu yokluğu (409) sessiz beklenen durumdur;
  * hiçbir hata fırlatılmaz — heartbeat'i durduramaz.
+ *
+ * ⚠️ Rezervasyon sırası `enqueueScheduledCitationScan` deseniyle aynı: önce
+ *    rezerve et, üretim başarılıysa TÜKET, hata varsa BIRAK. Üretim
+ *    hiç başlamadıysa (kuyruk dolu/plan kapalı) hiçbir yan etki yok.
  */
 export async function autoGenerateContentDrafts(tenantId, {
   generateFn = generateTenantContentDrafts,
 } = {}) {
+  let rezervasyon = null;
   try {
     const existing = await prisma.contentDraft.findMany({ where: { tenantId } });
     const activeCount = existing.filter((draft) => ACTIVE_STATUSES.has(draft.status)).length;
     if (activeCount > 0) {
       return { generated: 0, skipped: 'aktif taslaklar onay bekliyor' };
     }
+
+    const kapi = await autopilotKotaKapisi(tenantId);
+    if (!kapi.izinli) {
+      logger.info('[drafts] haftalık autopilot atlandı (plan/kota)', { tenantId, sebep: kapi.sebep });
+      return { generated: 0, skipped: kapi.sebep };
+    }
+    rezervasyon = kapi.rezervasyon;
+
     const drafts = await generateFn(tenantId);
+    if (rezervasyon) {
+      // Tüketim üretimden SONRA: başarısız üretim kotayı yemesin. Tüketim
+      // patlarsa rezervasyon RESERVED kalır ve 6 saatlik süpürme bırakır
+      // (kullanıcı lehine; `middleware/usageSettle.js` ile aynı yön).
+      await consumeUsageReservation(rezervasyon.id, { tenantId }).catch((err) =>
+        logger.warn('[drafts] autopilot rezervasyonu tüketilemedi', { tenantId, error: err.message }));
+    }
     logger.info('[drafts] haftalık autopilot taslakları üretildi', { tenantId, count: drafts.length });
     return { generated: drafts.length, skipped: null };
   } catch (err) {
+    if (rezervasyon) {
+      await releaseUsageReservation(rezervasyon.id, `autopilot-drafts-failed:${err.message}`).catch((releaseErr) =>
+        logger.warn('[drafts] autopilot rezervasyonu bırakılamadı', { tenantId, error: releaseErr.message }));
+    }
     const expectedSkip = err instanceof AppError && err.statusCode === 409;
     if (!expectedSkip) {
       logger.warn('[drafts] haftalık autopilot taslak üretimi atlandı', { tenantId, error: err.message });
