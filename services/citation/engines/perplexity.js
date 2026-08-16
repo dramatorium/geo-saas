@@ -33,6 +33,7 @@ function extractSources(data) {
 
 export default {
   id: 'perplexity',
+  provider: 'perplexity',
   label: 'Perplexity',
   providesSources: true, // sonar her zaman citations döndürür
   isAvailable() {

@@ -30,6 +30,7 @@ function extractSources(message) {
 
 export default {
   id: 'openai',
+  provider: 'openai',
   label: 'ChatGPT',
   providesSources: true, // arama modeli url_citation döndürür
   isAvailable() {

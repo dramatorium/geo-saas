@@ -458,10 +458,17 @@ const SCHEMA = {
     required: false,
     default: 'http://localhost:8000',
   },
+  /* ⚠️ 5000 -> 20000 (08-16). Eski varsayılan, servisin SOĞUK başlangıcından
+     kısaydı: modeller lazy yükleniyordu (`nlp.py`) ve ilk istek torch + iki
+     BERT'i diskten yüklemeyi bekliyordu (ölçülen tipik 5-20 sn), yani ilk çağrı
+     zaman aşımına düşüp `pythonBridge.js` üzerinden SESSİZCE boş skora
+     dönebiliyordu. Servis artık açılışta ısınıyor, bu değer de ikinci emniyet.
+     ⚠️ Sıcak yolda tipik maliyet ~1 sn (baskın kısım NER); 20 sn cömert ama
+        bedeli yok, çünkü normalde hiç beklenmiyor. */
   SEMANTIC_TIMEOUT_MS: {
     type: 'number',
     required: false,
-    default: 5000,
+    default: 20000,
     min: 500,
     max: 120000,
   },

@@ -82,6 +82,7 @@ function extractAnswer(content) {
 
 export default {
   id: 'claude',
+  provider: 'anthropic',
   label: 'Claude',
   providesSources: true, // web_search atıf/kaynak döndürür -> `cited` ölçülebilir
   isAvailable() {

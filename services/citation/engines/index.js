@@ -41,7 +41,103 @@ export function getEnabledEngines() {
 }
 
 /**
+ * Tek motorun bütün sorgu × tekrar turunu koşar.
+ *
+ * ⚠️ SORGU VE TEKRAR DÖNGÜSÜ BİLEREK SIRALI. Paralellik motor değil SAĞLAYICI
+ *    düzeyinde (aşağıda); böylece tek bir sağlayıcıya aynı anda birden fazla
+ *    istek gitmiyor ve hız limiti yeme riski artmıyor.
+ * ⚠️ Hata yalıtımı burada: bir motor yarıda kesilirse kısmi cevapları skora
+ *    KATILMIYOR (aksi hâlde ilk başarılı cevap %100 görünür, kalan 429/503 ise
+ *    yanıltıcı skor üretir) ve diğer motorlar etkilenmiyor.
+ */
+async function motorTara({ engine, brand, queries, runsPerQuery, factSet }) {
+  const stat = { label: engine.label, totalRuns: 0, cited: 0, mentioned: 0, visible: 0 };
+  const engineRuns = [];
+  let tamamlandi = false;
+  try {
+    for (const query of queries) {
+      for (let i = 0; i < runsPerQuery; i += 1) {
+        // Dayanıklılık: geçici hatada (429/5xx/timeout) üstel backoff'la 2 kez daha dene
+        // → daha az "incomplete" metrik. Kalıcı hatada (kötü anahtar) hemen düşer.
+        const { answer, sources } = await withRetry(
+          () => engine.runQuery(query, { locale: 'tr' }),
+          { retries: 2, baseDelayMs: 400 },
+        );
+        const storedSources = sanitizeSources(sources);
+        const r = detectBrand({ answer, sources: storedSources, brand });
+        const visible = Boolean(r.mentioned || r.cited);
+        // D1 — olgusal doğruluk: yanıttaki iddiaları tenant gerçekleriyle kıyasla.
+        const factFlags = factSet ? checkAnswerFactuality(answer, factSet, { mentioned: r.mentioned }) : [];
+        stat.totalRuns += 1;
+        if (r.cited) stat.cited += 1;
+        if (r.mentioned) stat.mentioned += 1;
+        if (visible) stat.visible += 1;
+        engineRuns.push({
+          engineId: engine.id,
+          engineLabel: engine.label,
+          query,
+          cited: r.cited,
+          mentioned: r.mentioned,
+          visible,
+          competitorsFound: r.competitorsFound,
+          position: r.position ?? null,   // C2 — yanıttaki sıra (rakiplere göre)
+          sentiment: r.sentiment ?? null, // C2 — marka çevresi duygusu (heuristik)
+          competitorSentiment: Array.isArray(r.competitorSentiment) ? r.competitorSentiment : [], // G1
+          factFlags,                      // D1 — olgusal tutarsızlık bayrakları
+          sources: storedSources,
+        });
+      }
+    }
+    tamamlandi = true;
+  } catch (err) {
+    // Bir motor yarıda kesildiyse kısmi cevaplarını genel skora katma.
+    // Aksi halde ilk başarılı cevap %100, kalan 429/503 ise yanıltıcı skor üretir.
+    stat.totalRuns = 0;
+    stat.cited = 0;
+    stat.mentioned = 0;
+    stat.visible = 0;
+    stat.error = err.message;
+    logger.warn('[citation] motor hatası -> atlandı (diğerleri devam)', {
+      engine: engine.id,
+      error: err.message,
+    });
+  }
+  stat.citationRate = stat.totalRuns ? stat.cited / stat.totalRuns : 0;
+  stat.mentionRate = stat.totalRuns ? stat.mentioned / stat.totalRuns : 0;
+  stat.visibilityRate = stat.totalRuns ? stat.visible / stat.totalRuns : 0;
+  stat.score = Math.round(stat.visibilityRate * 100);
+  // Motor başına Wilson %95 güven aralığı (skor bandı) — non-determinizm görünür.
+  stat.confidence = confidenceFromRuns(stat.visible, stat.totalRuns);
+  /* Hata hâlinde kısmi koşular DÜŞÜYOR — bölmeden önceki davranışın aynısı:
+     `runs.push(...)` try bloğunun son satırıydı, hata olunca hiç çalışmıyordu. */
+  return { engineRuns: tamamlandi ? engineRuns : [], stat };
+}
+
+/**
  * Bir markayı etkin motorlarda tarar.
+ *
+ * ⚠️⚠️ SAĞLAYICI BAZINDA PARALEL (08-16). Önce üç iç içe döngüyle TAMAMEN
+ *    SIRALIYDI: 5 sorgu × 3 tekrar × 8 motor = 120 ardışık sağlayıcı çağrısı.
+ *    Üretimde ölçüldü: `CITATION_SCAN` medyanı 602 sn, en uzunu 2584 sn (138 iş)
+ *    ve o süre boyunca CPU %0 — yani süre hesapta değil, beklemede geçiyordu.
+ *
+ * ⚠️⚠️ PARALELLİK MOTOR DEĞİL SAĞLAYICI DÜZEYİNDE, ve bu bir ayrıntı değil:
+ *    `ai_overview`, `ai_mode` ve `copilot` ÜÇÜ DE SerpApi kullanıyor (tek ve
+ *    ücretli sağlayıcı). Sekiz motoru körlemesine paralel açmak SerpApi'ye üç
+ *    kat eşzamanlı yük bindirir, hız limiti yeme ve boşa maliyet riski doğurur.
+ *    Motorlar `provider` etiketine göre şeritlere ayrılıyor; şeritler paralel,
+ *    şerit İÇİ sıralı. Böylece hiçbir sağlayıcıya aynı anda ikinci istek gitmiyor.
+ *    ⚠️ `provider` yazmayan motor kendi `id`'siyle tek başına şerit olur, yani
+ *       etiket unutulursa davranış GÜVENLİ tarafta kalır (yalnız hızlanmaz).
+ *
+ * ⚠️ ÇIKTI SIRASI DEĞİŞMİYOR: `runs` ve `byEngine`, şeritler bitince `active`
+ *    sırasına göre birleştiriliyor. Panelde ve metriklerde motor sırası
+ *    paralelleştirmeden ETKİLENMEMELİ; nöbetçi test bunu kolluyor.
+ *
+ * ⚠️ İkinci kat eşzamanlılık: worker aynı anda 2 iş koşuyor
+ *    (`services/queue/worker.js`), yani en kötü hâlde şerit sayısının iki katı
+ *    eşzamanlı çağrı olur. Sağlayıcı hataları artarsa önce buraya bak.
+ *
  * @param {object} args
  * @param {object} args.brand           detectBrand marka nesnesi
  * @param {string[]} args.queries       Türkçe sorgular
@@ -51,67 +147,33 @@ export function getEnabledEngines() {
  */
 export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines, factSet = null } = {}) {
   const active = engines || getEnabledEngines();
+
+  /* Şeritler: sağlayıcı -> o sağlayıcının motorlarının INDEKSLERİ.
+     İndeks tutuluyor (motor nesnesi değil) ki aynı motor iki kez verilse bile
+     sonuçlar karışmasın ve `active` sırası birebir korunabilsin. */
+  const seritler = new Map();
+  active.forEach((engine, i) => {
+    const anahtar = engine.provider || engine.id;
+    if (!seritler.has(anahtar)) seritler.set(anahtar, []);
+    seritler.get(anahtar).push(i);
+  });
+
+  const sonuclar = new Array(active.length);
+  /* `motorTara` kendi hatasını yutuyor, yani buradaki Promise.all reddedemez;
+     bir şerit patlasa bile diğerleri tamamlanır. */
+  await Promise.all(
+    [...seritler.values()].map(async (indeksler) => {
+      for (const i of indeksler) {
+        sonuclar[i] = await motorTara({ engine: active[i], brand, queries, runsPerQuery, factSet });
+      }
+    }),
+  );
+
   const runs = [];
   const byEngine = {};
-
-  for (const engine of active) {
-    const stat = { label: engine.label, totalRuns: 0, cited: 0, mentioned: 0, visible: 0 };
-    const engineRuns = [];
-    try {
-      for (const query of queries) {
-        for (let i = 0; i < runsPerQuery; i += 1) {
-          // Dayanıklılık: geçici hatada (429/5xx/timeout) üstel backoff'la 2 kez daha dene
-          // → daha az "incomplete" metrik. Kalıcı hatada (kötü anahtar) hemen düşer.
-          const { answer, sources } = await withRetry(
-            () => engine.runQuery(query, { locale: 'tr' }),
-            { retries: 2, baseDelayMs: 400 },
-          );
-          const storedSources = sanitizeSources(sources);
-          const r = detectBrand({ answer, sources: storedSources, brand });
-          const visible = Boolean(r.mentioned || r.cited);
-          // D1 — olgusal doğruluk: yanıttaki iddiaları tenant gerçekleriyle kıyasla.
-          const factFlags = factSet ? checkAnswerFactuality(answer, factSet, { mentioned: r.mentioned }) : [];
-          stat.totalRuns += 1;
-          if (r.cited) stat.cited += 1;
-          if (r.mentioned) stat.mentioned += 1;
-          if (visible) stat.visible += 1;
-          engineRuns.push({
-            engineId: engine.id,
-            engineLabel: engine.label,
-            query,
-            cited: r.cited,
-            mentioned: r.mentioned,
-            visible,
-            competitorsFound: r.competitorsFound,
-            position: r.position ?? null,   // C2 — yanıttaki sıra (rakiplere göre)
-            sentiment: r.sentiment ?? null, // C2 — marka çevresi duygusu (heuristik)
-            competitorSentiment: Array.isArray(r.competitorSentiment) ? r.competitorSentiment : [], // G1
-            factFlags,                      // D1 — olgusal tutarsızlık bayrakları
-            sources: storedSources,
-          });
-        }
-      }
-      runs.push(...engineRuns);
-    } catch (err) {
-      // Bir motor yarıda kesildiyse kısmi cevaplarını genel skora katma.
-      // Aksi halde ilk başarılı cevap %100, kalan 429/503 ise yanıltıcı skor üretir.
-      stat.totalRuns = 0;
-      stat.cited = 0;
-      stat.mentioned = 0;
-      stat.visible = 0;
-      stat.error = err.message;
-      logger.warn('[citation] motor hatası -> atlandı (diğerleri devam)', {
-        engine: engine.id,
-        error: err.message,
-      });
-    }
-    stat.citationRate = stat.totalRuns ? stat.cited / stat.totalRuns : 0;
-    stat.mentionRate = stat.totalRuns ? stat.mentioned / stat.totalRuns : 0;
-    stat.visibilityRate = stat.totalRuns ? stat.visible / stat.totalRuns : 0;
-    stat.score = Math.round(stat.visibilityRate * 100);
-    // Motor başına Wilson %95 güven aralığı (skor bandı) — non-determinizm görünür.
-    stat.confidence = confidenceFromRuns(stat.visible, stat.totalRuns);
-    byEngine[engine.id] = stat;
+  for (let i = 0; i < active.length; i += 1) {
+    runs.push(...sonuclar[i].engineRuns);
+    byEngine[active[i].id] = sonuclar[i].stat;
   }
 
   return { enabledEngineIds: active.map((e) => e.id), runs, byEngine };

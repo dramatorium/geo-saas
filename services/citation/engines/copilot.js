@@ -90,6 +90,8 @@ export async function requestWithRetry(requestFn, params, sleepFn = sleep) {
 
 export default {
   id: 'copilot',
+  /* ⚠️ SerpApi ortak sağlayıcı; gerekçe `aiOverview.js` içinde. */
+  provider: 'serpapi',
   label: 'Microsoft Copilot (Bing)',
   providesSources: true,
   isAvailable() {
