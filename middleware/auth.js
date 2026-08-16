@@ -58,6 +58,20 @@ export function signToken(user) {
         routes/edge.js       (edge anahtar yönetimi — Kurulum sekmesi)
         routes/billing.js    (status + checkout)
         GET /api/auth/me     (topbar kimliği)
+        routes/studio.js     (tamamı — Content Studio ekranı)
+
+   ⚠️ `routes/studio.js` 08-17'de bu listeye EKLENDİ. Kod zaten gevşek kapıyı
+      kullanıyordu ama liste güncellenmemişti; liste bu politikanın TEK doğru
+      kaynağı, güncel değilse daraltma yapan biri Studio'yu göremez.
+      Gerekçesi diğerleriyle aynı: Studio panelin bir SEKMESİ, doğrulanmamış
+      kullanıcı da panelini görebilmeli. Sahiplik kapısı (`requireTenantAccess`)
+      32 rotanın hepsinde ayrıca duruyor, yani hesap-arası sızıntı yok.
+      ⚠️ AÇIK SORU (ürün kararı): bu gevşek kapının arkasında sır BASAN
+         (`POST /installations`) ve müşterinin canlı sitesine YAZAN
+         (`/deliver`, `/rollback`) uçlar da var. Aynı dosyanın sıkı taraf
+         ölçütü "hesabın KONTROLÜNÜ değiştiren her işlem"; bu üçü o tarife
+         yakın. Doğrulanmamış hesabın canlı siteye yazmasını istemiyorsan
+         yalnız o üçünü sıkı `authenticate`e al.
 
    ⚠️⚠️ SIKI KALANLAR ve NEDEN: hesabın KONTROLÜNÜ değiştiren her işlem
       doğrulanmış e-posta ister, çünkü doğrulanmamış adres bir başkasının

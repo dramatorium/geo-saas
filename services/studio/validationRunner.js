@@ -32,8 +32,17 @@ const MAX_SIBLING_FACTS = 40;
  *    zaten ikisini de gözden geçirecek.
  */
 export async function collectSiteFacts(tenantId, { excludeDocumentId = null } = {}) {
+  /* ⚠️⚠️ `orderBy` ŞART (08-17 hata düzeltmesi). `take: MAX_SIBLING_FACTS`
+     var ama sıralama yoktu: 40'tan fazla sayfası olan tenant'ta HANGİ kardeş
+     sayfaların denetleneceği turdan tura değişebiliyordu. `validationState.js`
+     "validator SAF: aynı taslak + aynı profil → aynı issue listesi" diye söz
+     veriyor; sıralamasız bir `take` o sözü sessizce bozuyordu. Bulgular WARNING
+     seviyesinde olduğu için kapıyı çevirmiyordu, ama "aynı girdi aynı çıktı"
+     iddiası tam tutmuyordu ve bu, hata ayıklamayı imkânsızlaştıran türden bir
+     belirsizlik. */
   const configs = await prisma.seoConfiguration.findMany({
     where: { tenantId },
+    orderBy: { documentId: 'asc' },
     take: MAX_SIBLING_FACTS,
   });
   if (!configs.length) return [];

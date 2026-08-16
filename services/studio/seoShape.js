@@ -86,6 +86,12 @@ function cleanBool(value, fallback) {
   if (value === true || value === false) return value;
   if (value === 'true') return true;
   if (value === 'false') return false;
+  /* ⚠️⚠️ SAYISAL 0/1 DE KABUL EDİLİYOR (08-17 hata düzeltmesi). Eskiden
+     `robotsIndex: 0` gönderen bir istemci sessizce `fallback`e (true) düşüyordu,
+     yani "dizine alma" talimatı "dizine al"a çevriliyordu. JSON'da 0/1 ile
+     boolean ifade etmek yaygın; sessizce TERSİNE çevirmek en kötü cevap.
+     Tanınmayan değer hâlâ `fallback`e düşüyor, ama artık 0 ve 1 tanınıyor. */
+  if (value === 0 || value === 1) return value === 1;
   return fallback;
 }
 

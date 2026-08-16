@@ -369,14 +369,36 @@ export async function recordImpactVerification({
   const hasBaseline = Boolean(deployment.impactBaseline);
   const verdict = computeImpactState({ hasBaseline, hasFollowUp: Boolean(hasFollowUp), engineSetMatches });
 
+  /* ⚠️⚠️ AYNI SONUÇ İKİNCİ KEZ SATIR AÇMIYOR (08-17 hata düzeltmesi).
+     `findDeploymentsReadyForImpact` "daha önce denendi" filtrelemesi yapmıyor:
+     takip taraması olmayan HER canlı dağıtım için nöbet, her turda yeni bir
+     `DeploymentVerification` satırı yazıyordu. Günlük cron + 100 canlı dağıtım
+     = günde 100 satır, süresiz ve hepsi AYNI bilgiyi taşıyor (`impactState`
+     zaten PENDING yazılıyor, ikinci satırın hiçbir katkısı yok).
+     Denetim kaydı bilgi taşımalı; aynı cümleyi her gün tekrarlayan bir kayıt,
+     gerçek bir değişikliği bulmayı zorlaştırmaktan başka bir şey yapmıyor. */
+  const yazilacakPassed = verdict.state === 'MEASURED';
+  const yazilacakNot = verdict.reason || (typeof note === 'string' ? note.slice(0, 2000) : null);
+  const sonKayit = await prisma.deploymentVerification.findFirst({
+    where: { tenantId, deploymentId, kind: 'IMPACT' },
+    orderBy: { createdAt: 'desc' },
+  });
+  // ⚠️ Karşılaştırma AŞAĞIDA YAZILAN değerlerin BİREBİR aynısı olmalı; ayrışırsa
+  //    tekilleştirme ya hiç çalışmaz ya da gerçek bir değişikliği yutar.
+  const ayniSonuc = Boolean(sonKayit)
+    && sonKayit.passed === yazilacakPassed
+    && (sonKayit.note || null) === (yazilacakNot || null);
+  // Ölçülemeyen durumda erken çıkıyoruz: `impactState` zaten aynı değeri taşıyor.
+  if (ayniSonuc && verdict.state !== 'MEASURED') return deployment;
+
   await prisma.deploymentVerification.create({
     data: {
       tenantId,
       deploymentId,
       kind: 'IMPACT',
-      passed: verdict.state === 'MEASURED',
+      passed: yazilacakPassed,
       observed: impact && typeof impact === 'object' ? impact : Prisma.DbNull,
-      note: verdict.reason || (typeof note === 'string' ? note.slice(0, 2000) : null),
+      note: yazilacakNot,
     },
   });
 
