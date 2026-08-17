@@ -32,9 +32,14 @@ function nextSeq() {
 function clone(row) {
   if (row === null || row === undefined) return row;
   return JSON.parse(JSON.stringify(row, (key, value) => value), (key, value) => {
-    // Revive ISO date strings on known date-ish keys back into Date objects so
-    // callers comparing `expiresAt <= new Date()` keep working.
-    if (typeof value === 'string' && /At$/.test(key) && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    /* Revive ISO date strings on known date-ish keys back into Date objects so
+       callers comparing `expiresAt <= new Date()` keep working.
+       ⚠️ `Until$` DE DAHİL (08-17): desen yalnız `At$` iken `planPaidUntil`
+          DİZE olarak dönüyordu ve `instanceof Date` kontrolü sessizce false
+          veriyordu. Ürün kodu doğruydu (gerçek Prisma Date döndürür); kusur
+          düzenekteydi ve testi yanlış yere baktırıyordu. Yeni tarih alanı
+          eklerken adı bu desene uymuyorsa BURAYI da genişlet. */
+    if (typeof value === 'string' && /(At|Until)$/.test(key) && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
       return new Date(value);
     }
     return value;
@@ -276,7 +281,7 @@ const TABLES = {
   trackedPrompt: { unique: ['id'], defaults: { clusterId: null, sourceDetail: null, funnelStage: null, commercialIntent: null, provenance: 'SYNTHETIC', trackingState: 'TRACKED' } },
   promptIntentClassification: { unique: ['id'], defaults: { evidence: null, version: 1 } },
   promptMeasurement: { unique: ['id'], defaults: { competitorHits: {}, engineIds: [] } },
-  workspace: { unique: ['id'] },
+  workspace: { unique: ['id'], defaults: { plan: 'FREE', planPaidUntil: null, planSource: 'MANUAL' } },
   workspaceInvite: { unique: ['id', 'tokenHash'], defaults: { email: null, acceptedAt: null, invitedById: null, role: 'CLIENT' } },
   user: { unique: ['id', 'email'], defaults: { emailVerifiedAt: null, sessionVersion: 0 } },
   tenant: { unique: ['id'], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null, siteContentBlockReason: null, siteContentBlockDetail: null, siteContentBlockAt: null, siteContentBlockHash: null } },

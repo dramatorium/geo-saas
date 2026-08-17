@@ -12,6 +12,7 @@ import {
   iyzicoCallback,
   tesekkurDogrula,
   subscriptionWebhook,
+  oneTimeCheckout,
 } from '../controllers/billingController.js';
 
 const router = Router();
@@ -40,5 +41,11 @@ router.use(authenticateOnboarding);
 
 router.get('/status', dashboardLimiter, asyncHandler(getStatus));
 router.post('/checkout', dashboardLimiter, asyncHandler(checkout));
+/* ⚠️ TEK ÇEKİM AYRI UÇ (banka kartı yolu). Aynı uçta bayrakla ayırmak, iki
+   farklı iyzico ürününü tek gövdede karıştırmak olurdu; paket kataloğu,
+   tutarın nereden geldiği ve aktif abonelik kontrolü hepsi farklı.
+   ⚠️ Callback AYRI DEĞİL: iki ürün de `/iyzico/callback`e dönüyor ve orada
+      `Payment.billingType`e göre dallanıyor (bkz. billingController). */
+router.post('/one-time/checkout', dashboardLimiter, asyncHandler(oneTimeCheckout));
 
 export default router;

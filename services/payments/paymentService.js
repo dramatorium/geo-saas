@@ -8,15 +8,22 @@
 import crypto from 'crypto';
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
-import { getBillingPackage, formatTRY } from '../../config/plans.js';
+import { getBillingPackage, getOneTimePackage, formatTRY } from '../../config/plans.js';
 import env from '../../config/env.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import {
   initializeIyzicoSubscriptionCheckout,
+  initializeIyzicoOneTimeCheckout,
   retrieveIyzicoSubscriptionCheckout,
+  retrieveIyzicoOneTimeCheckout,
   retrieveIyzicoSubscriptionDetail,
   verifySubscriptionWebhookSignature,
 } from './iyzicoClient.js';
+/* ⚠️ `TERMINAL_ABONELIK_DURUMLARI` planLimits'ten geliyor, burada yeniden
+   TANIMLANMIYOR: aynı iş kuralı iki yerde yaşarsa biri güncellenip diğeri
+   unutulur ve iptal etmiş müşteri tek çekim yapamaz hâle gelir. */
+import { TERMINAL_ABONELIK_DURUMLARI } from '../billing/planLimits.js';
+import { tekCekimSuresiniUzat } from '../billing/planExpiry.js';
 
 const PROVIDER = 'iyzico';
 
@@ -123,6 +130,146 @@ export async function createCheckout({ workspaceId, userId, packageId, billingPr
     checkoutUrl: checkout.checkoutUrl,
     checkoutFormContent: checkout.checkoutFormContent,
   };
+}
+
+/* ═══════════ TEK ÇEKİM ÖDEMESİ (banka kartı yolu, 08-17) ═══════════
+ *
+ * Abonelik yolundan üç yapısal farkı var ve üçü de sessiz hata üretebilir:
+ *
+ *   1) TUTARI BİZ BİLDİRİYORUZ. Abonelikte tutar iyzico'daki plan
+ *      referansından geliyordu; burada `basketItems`/`price` ile biz
+ *      gönderiyoruz. Bu yüzden tutar TEK YERDEN (`config/plans.js`) okunuyor,
+ *      çağıranda hesaplanmıyor: sapması doğrudan yanlış tahsilat demek.
+ *
+ *   2) YİNELENME YOK, SÜREYİ BİZ TUTUYORUZ. Sağlayıcı bir daha aramıyor.
+ *      Ödeme onaylanınca `tekCekimSuresiniUzat` planı veriyor ve bitiş
+ *      tarihini yazıyor; `planExpiry` süresi dolanı FREE'ye çekiyor.
+ *
+ *   3) MEVCUT ABONELİĞİ BOZMUYOR. Aboneliği olan workspace tek çekimle
+ *      ödeyemez: iki yetki kaynağı aynı anda çalışsaydı hangisinin geçerli
+ *      olduğu belirsizleşir ve iptal akışı sessizce delinirdi.
+ */
+
+/** Tek çekim ödemesini başlatır ve iyzico form içeriğini döner. */
+export async function createOneTimeCheckout({ workspaceId, userId, packageId, billingProfile }) {
+  const pkg = getOneTimePackage(packageId);
+  if (!pkg || pkg.billingType !== 'ONE_TIME' || !pkg.plan) {
+    throw new AppError('Geçersiz tek çekim paketi.', 400);
+  }
+  if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
+
+  const [workspace, user] = await Promise.all([
+    prisma.workspace.findUnique({ where: { id: workspaceId }, select: { id: true, name: true, plan: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, workspaceId: true } }),
+  ]);
+  if (!workspace) throw new AppError('Workspace bulunamadı.', 404);
+  if (!user || user.workspaceId !== workspaceId) throw new AppError('Kullanıcı workspace ile eşleşmiyor.', 403);
+
+  /* ⚠️⚠️ AKTİF ABONELİĞİ OLAN TEK ÇEKİMLE ÖDEYEMEZ. İki yetki kaynağı aynı anda
+     çalışsaydı: abonelik iptal edilince plan düşer ama `planPaidUntil` hâlâ
+     ileri bir tarih gösterir, ya da tersi. Hangisinin geçerli olduğu
+     belirsizleşir ve iptal akışı sessizce delinir. */
+  const abonelik = await prisma.billingSubscription.findUnique({ where: { workspaceId } });
+  if (abonelik && !TERMINAL_ABONELIK_DURUMLARI.includes(String(abonelik.status || '').toUpperCase())) {
+    throw new AppError('Bu workspace için aktif bir abonelik var; tek çekim ödeme yapılamaz.', 409);
+  }
+
+  const paymentId = newPaymentId();
+  const checkout = await initializeIyzicoOneTimeCheckout({ paymentId, user, billingProfile, paket: pkg });
+
+  const payment = await prisma.payment.create({
+    data: {
+      id: paymentId,
+      workspaceId,
+      provider: PROVIDER,
+      providerRef: checkout.providerRef,
+      packageId: pkg.id,
+      billingType: 'ONE_TIME',
+      amount: formatTRY(pkg.priceTRY),
+      currency: 'TRY',
+      status: 'PENDING',
+      rawPayload: checkout.raw,
+    },
+  });
+
+  logger.info('[billing] tek çekim checkout başlatıldı', { paymentId, workspaceId, packageId: pkg.id });
+  return {
+    payment: publicPayment(payment),
+    package: { ...pkg },
+    checkoutToken: checkout.checkoutToken,
+    checkoutFormContent: checkout.checkoutFormContent,
+  };
+}
+
+/**
+ * Tek çekim callback'ini işler: sonucu SAĞLAYICIDAN doğrular, planı verir.
+ *
+ * ⚠️⚠️ CALLBACK GÖVDESİNE GÜVENİLMİYOR. Tarayıcıdan dönen veri kullanıcının
+ *    elinde; "ödendi" bilgisini oradan okumak, ödemeden plan almanın yolu
+ *    olurdu. Durum daima `retrieveIyzicoOneTimeCheckout` ile sorulur.
+ *
+ * ⚠️⚠️ İDEMPOTENT. Kullanıcı callback sayfasını yenilerse ya da sağlayıcı aynı
+ *    bildirimi tekrar gönderirse süre İKİ KEZ uzamamalı. Kapı `Payment.status`:
+ *    zaten `PAID` olan kayıt için hiçbir şey yapılmıyor. `providerRef` benzersiz
+ *    olduğu için yarış hâlinde de tek satır var.
+ */
+export async function processOneTimeCallback({ token }) {
+  const providerRef = String(token || '').trim();
+  if (!providerRef) throw new AppError('Ödeme tokenı eksik.', 400);
+
+  const payment = await prisma.payment.findUnique({ where: { providerRef } });
+  if (!payment) throw new AppError('Ödeme kaydı bulunamadı.', 404);
+  if (payment.billingType !== 'ONE_TIME') throw new AppError('Bu ödeme tek çekim değil.', 409);
+
+  /* İdempotency kapısı: ikinci çağrı hiçbir şey değiştirmiyor. */
+  if (payment.status === 'PAID') {
+    return { payment: publicPayment(payment), alreadyProcessed: true };
+  }
+
+  const sonuc = await retrieveIyzicoOneTimeCheckout({ token: providerRef });
+  const basarili = String(sonuc?.paymentStatus || '').toUpperCase() === 'SUCCESS'
+    && String(sonuc?.status || '').toLowerCase() === 'success';
+
+  if (!basarili) {
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: { status: 'FAILED', rawPayload: sonuc },
+    });
+    logger.warn('[billing] tek çekim başarısız', {
+      paymentId: payment.id, paymentStatus: sonuc?.paymentStatus, errorCode: sonuc?.errorCode,
+    });
+    return { payment: null, failed: true, reason: sonuc?.errorMessage || null };
+  }
+
+  const pkg = getOneTimePackage(payment.packageId);
+  if (!pkg) throw new AppError('Ödeme paketi katalogda yok.', 409, { packageId: payment.packageId });
+
+  /* ⚠️ TAHSİL EDİLEN TUTAR KATALOGLA KARŞILAŞTIRILIYOR. Sağlayıcıdan dönen
+     `paidPrice` beklenenden düşükse plan VERİLMİYOR: tutarı istemci tarafından
+     değiştirilebilen bir akışta bu tek savunma. */
+  const beklenen = Number(pkg.priceTRY);
+  const odenen = Number(sonuc?.paidPrice ?? sonuc?.price ?? NaN);
+  if (!Number.isFinite(odenen) || odenen + 0.01 < beklenen) {
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: { status: 'FAILED', rawPayload: sonuc },
+    });
+    logger.error('[billing] tek çekim TUTAR UYUŞMUYOR, plan verilmedi', {
+      paymentId: payment.id, beklenen, odenen,
+    });
+    throw new AppError('Ödeme tutarı beklenenle uyuşmuyor.', 409);
+  }
+
+  const guncel = await prisma.payment.update({
+    where: { id: payment.id },
+    data: { status: 'PAID', paidAt: new Date(), planGranted: pkg.plan, rawPayload: sonuc },
+  });
+  await tekCekimSuresiniUzat(payment.workspaceId, { plan: pkg.plan, ayAdedi: pkg.ayAdedi });
+
+  logger.info('[billing] tek çekim tamamlandı, plan verildi', {
+    paymentId: payment.id, workspaceId: payment.workspaceId, plan: pkg.plan, ayAdedi: pkg.ayAdedi,
+  });
+  return { payment: publicPayment(guncel), alreadyProcessed: false };
 }
 
 async function provisionSubscriptionCheckout(providerRef, result) {

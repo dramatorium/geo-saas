@@ -15,12 +15,15 @@ import {
   getPaketLimitleri,
   listBillingPackages,
   getBillingPackage,
+  getAnyPackage,
 } from '../config/plans.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { getWorkspaceUsage } from '../services/billing/usageService.js';
 import {
   createCheckout,
+  createOneTimeCheckout,
   processIyzicoCallback,
+  processOneTimeCallback,
   processIyzicoSubscriptionWebhook,
 } from '../services/payments/paymentService.js';
 import { tesekkurJetonuUret, tesekkurJetonuTuket } from '../services/payments/tesekkurJetonu.js';
@@ -119,7 +122,11 @@ export function tesekkurAdresi(jeton) {
  */
 function makbuzHazirla(payment) {
   if (!payment?.id) return null;
-  const pkg = getBillingPackage(payment.packageId);
+  /* ⚠️ İKİ KATALOGDA DA ARANIYOR: tek çekim paketi `BILLING_PACKAGES`te yok,
+     yalnız oraya bakarsak makbuzda paket adı boş ve tutar `payment.amount`a
+     düşerdi. Tek çekimde `indirimliTRY` YOK, o yüzden liste fiyatı doğru
+     tutardır (giriş indirimi aboneliğin ilk 3 ay kurgusuna bağlı). */
+  const pkg = getAnyPackage(payment.packageId);
   const indirimli = Number(pkg?.indirimliTRY);
   const liste = Number(pkg?.priceTRY);
   const kayitli = Number(payment.amount);
@@ -224,9 +231,87 @@ export async function checkout(req, res) {
   });
 }
 
-export async function iyzicoCallback(req, res) {
+/**
+ * Tek çekim (banka kartı) ödemesini başlatır.
+ *
+ * ⚠️ Abonelik ucundan AYRI: paket kataloğu ayrı, tutar bizden gidiyor ve
+ *    aktif aboneliği olan bu uçtan geçemiyor. Ayrımı tek uçta bayrakla
+ *    yapmak, iki farklı sağlayıcı ürününü tek gövdede karıştırmak olurdu.
+ */
+export async function oneTimeCheckout(req, res) {
+  const workspaceId = req.user?.workspaceId;
+  if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
+  const result = await createOneTimeCheckout({
+    workspaceId,
+    userId: req.user.sub,
+    packageId: req.body?.packageId,
+    billingProfile: req.body?.billingProfile,
+  });
+  res.status(201).json({
+    error: false,
+    message: 'Ödeme başlatıldı.',
+    ...result,
+  });
+}
+
+/**
+ * Tek çekim callback'i. `iyzicoCallback` içinden `billingType`e göre çağrılıyor.
+ *
+ * ⚠️ Abonelik dalıyla AYNI kullanıcı deneyimi: başarıda teşekkür sayfası,
+ *    başarısızlıkta aynı sonuç ekranı. Jeton üretimi ödemeyi bloklamıyor.
+ */
+async function tekCekimCallback(req, res, token) {
   try {
-    const result = await processIyzicoCallback({ token: req.body?.token || req.query?.token });
+    const result = await processOneTimeCallback({ token });
+    if (result.failed) {
+      return renderBillingResult(res, {
+        status: 'failure',
+        title: 'Ödeme tamamlanamadı',
+        message: result.reason || 'Ödeme sağlayıcısı işlemi onaylamadı.',
+      });
+    }
+
+    /* ⚠️ Jeton yalnız dönüşüm ölçümü için; üretilemezse ödeme yine geçerli.
+       Aynı gerekçe abonelik dalında da yazılı. */
+    let jeton = null;
+    const makbuz = makbuzHazirla(result.payment);
+    try {
+      jeton = await tesekkurJetonuUret(makbuz);
+    } catch (err) {
+      logger.warn('[billing] teşekkür jetonu üretilemedi, jetonsuz yönlendiriliyor', {
+        odemeKimligi: makbuz?.odemeKimligi || null, error: err.message,
+      });
+    }
+    logger.info('[billing] tek çekim tamamlandı, teşekkür sayfasına yönlendiriliyor', {
+      odemeKimligi: makbuz?.odemeKimligi || null,
+      tekrarMi: Boolean(result.alreadyProcessed),
+    });
+    return res.redirect(303, tesekkurAdresi(jeton));
+  } catch (err) {
+    logger.warn('[billing] tek çekim callback doğrulanamadı', { statusCode: err.statusCode, error: err.message });
+    return renderBillingResult(res, {
+      status: 'pending',
+      title: 'Ödeme doğrulanıyor',
+      message: 'Ödeme onayı ulaştığında planınız otomatik etkinleşir.',
+    });
+  }
+}
+
+export async function iyzicoCallback(req, res) {
+  const token = req.body?.token || req.query?.token;
+
+  /* ⚠️⚠️ İKİ ÖDEME ÜRÜNÜ DE AYNI CALLBACK ADRESİNE DÖNÜYOR (`callbackUrl()`
+     paylaşımlı). Hangi akış olduğunu tokendan değil, KENDİ KAYDIMIZDAN
+     çözüyoruz: `Payment.providerRef` benzersiz ve `billingType` taşıyor.
+     Sağlayıcının gönderdiği alanlara bakarak ayırmak, kullanıcının elindeki
+     veriye göre akış seçmek olurdu. */
+  const kayit = token
+    ? await prisma.payment.findUnique({ where: { providerRef: String(token).trim() }, select: { billingType: true } })
+    : null;
+  if (kayit?.billingType === 'ONE_TIME') return tekCekimCallback(req, res, token);
+
+  try {
+    const result = await processIyzicoCallback({ token });
     if (result.paymentStatus === 'ACTIVE') {
       /* ⚠️ JETON ÜRETİMİ ÖDEMEYİ BLOKLAMAZ. Para çekildi ve plan açıldı; jeton
          yalnız dönüşüm ölçümü için. Redis kesintisinde kullanıcıya hata

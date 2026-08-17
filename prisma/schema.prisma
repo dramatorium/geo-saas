@@ -737,6 +737,15 @@ model Workspace {
   id        String   @id @default(cuid())
   name      String
   plan      Plan     @default(FREE)
+  /// ⚠️⚠️ TEK ÇEKİM ÖDEMESİNİN SÜRE SONU (08-17). Abonelikte durumu iyzico
+  /// webhook'u yürütüyor; tek çekimde BİZE KİMSE HABER VERMİYOR. Bu alan
+  /// olmadan bir kez ödeyen müşteri süresiz erişirdi.
+  /// ⚠️ `null` = süre kısıtı yok (abonelik ya da operatörün elle verdiği plan).
+  ///    Süre dolduğunda `services/billing/planExpiry.js` planı FREE'ye çekiyor.
+  planPaidUntil DateTime?
+  /// Planın NEREDEN geldiği. Süre bitirici YALNIZ `ONE_TIME` satırlara dokunur;
+  /// abonelik ve elle atanmış planlar bu işten muaf.
+  planSource    PlanSource @default(MANUAL)
   // White-label paylaşılabilir rapor (#13): ajans raporu kendi markasıyla paylaşır.
   // Boş → varsayılan 'GEO SaaS'. brandLogoUrl rapor başlığında logo olarak basılır.
   brandName    String?
@@ -1617,4 +1626,11 @@ model PromptMeasurement {
   @@unique([metricId, promptId])
   @@index([tenantId, promptId, scannedAt])
   @@index([tenantId, scannedAt])
+}
+
+/// Workspace planının kaynağı. Süre bitirici yalnız `ONE_TIME`a dokunur.
+enum PlanSource {
+  MANUAL       /// operatörün elle atadığı plan (varsayılan; eski kayıtlar da bu)
+  SUBSCRIPTION /// iyzico aboneliği (durumu webhook yürütüyor)
+  ONE_TIME     /// tek çekim ödeme; `planPaidUntil` dolunca FREE'ye düşer
 }

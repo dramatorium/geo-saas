@@ -556,7 +556,15 @@ for (const [plan, taban] of Object.entries(PLAN_LIMITS)) {
  */
 export function getPaketLimitleri(plan, packageId) {
   const taban = PLAN_LIMITS[plan] || PLAN_LIMITS.FREE;
-  const pkg = packageId ? BILLING_PACKAGES[String(packageId).trim()] : null;
+  /* ⚠️⚠️ İKİ KATALOGDA DA ARANIYOR (08-17). Eskiden yalnız `BILLING_PACKAGES`e
+     bakıyordu; tek çekim paketleri eklenince o katalogda bulunamayacakları için
+     övergü ÇÖZÜLEMEZ ve müşteri kademenin TAMAMINI alırdı. Yani banka kartıyla
+     ödeyen bir SEO Danışmanlığı müşterisi, kredi kartıyla ödeyenin alamadığı
+     injector'ı açardı: 08-14'te ölçülerek kapatılan deliğin birebir aynısı,
+     bu sefer ödeme yöntemine göre.
+     ⚠️ Tek çekim paketleri `limitler`i abonelik kardeşinden AYNEN devralıyor
+        (`tekCekimTuret`), yani aynı hizmet aynı yetkiyi veriyor. */
+  const pkg = packageId ? getAnyPackage(packageId) : null;
   return pkg && pkg.limitler
     ? kisitlayiciBirlesim(taban, pkg.limitler, `${pkg.id}@${plan}`)
     : { ...taban };
@@ -584,8 +592,82 @@ export function formatTRY(amount) {
   return Number(amount).toFixed(2);
 }
 
+/* ═══════════ TEK ÇEKİM PAKETLERİ (banka kartı yolu, 08-17) ═══════════
+ *
+ * ⚠️⚠️ NEDEN AYRI PAKETLER, NEDEN BİR BAYRAK DEĞİL. Kartın tipini BİZİM kodumuz
+ *    seçmiyor: kart formu iyzico'nun kendi formu ve hangi kartı kabul ettiğini
+ *    KULLANILAN İYZİCO ÜRÜNÜ belirliyor. Yukarıdaki üç paket
+ *    `/v2/subscription/checkoutform` (Abonelik) ürününü kullanıyor; yinelenen
+ *    çekim saklanabilir kart istediği için banka kartı o formda kabul
+ *    edilmiyor. Banka kartı kabul etmek bir ayar değil, İKİNCİ BİR ÖDEME ÜRÜNÜ
+ *    eklemek demek: `/payment/iyzipos/checkoutform` (tek çekim).
+ *
+ * ⚠️⚠️ TEK ÇEKİMDE OTOMATİK YENİLEME YOK. Sağlayıcı bir daha aramıyor; süreyi
+ *    biz takip ediyoruz (`Workspace.planPaidUntil`) ve süre bitince planı biz
+ *    düşürüyoruz (`services/billing/planExpiry.js`). O dosya olmadan tek çekim
+ *    "bir kez öde, sonsuza kullan" demek.
+ *
+ * ⚠️ FİYAT ABONELİKLE AYNI, İNDİRİM YOK. `YILLIK_AY_CARPANI` bilerek 12:
+ *    yıllık peşin indirimi bir FİYAT KARARI ve uydurulmadı. İndirim vermek
+ *    isteyen tek sayıyı değiştirir; burada sessizce %10 vermek, landing'deki
+ *    fiyatla yapısal veriyi ayrıştıran eski hatanın aynısı olurdu.
+ *
+ * ⚠️ `plan` alanı abonelik kardeşiyle AYNI kademeyi vermek zorunda: aynı
+ *    hizmeti farklı kartla alan müşteri farklı yetki almasın.
+ */
+export const YILLIK_AY_CARPANI = 12;
+
+/** Tek çekim paketleri, abonelik kardeşlerinden türetiliyor: fiyat/limit sapmasın. */
+function tekCekimTuret(kaynakId, { donem, ayAdedi }) {
+  const kaynak = BILLING_PACKAGES[kaynakId];
+  if (!kaynak) throw new Error(`plans: tek çekim kaynağı yok (${kaynakId})`);
+  const carpan = donem === 'YILLIK' ? YILLIK_AY_CARPANI : 1;
+  return Object.freeze({
+    id: `${kaynakId}-tek-${donem === 'YILLIK' ? 'yillik' : 'aylik'}`,
+    name: `${kaynak.name} (${donem === 'YILLIK' ? 'yıllık peşin' : 'aylık tek çekim'})`,
+    billingType: 'ONE_TIME',
+    interval: donem,
+    ayAdedi,
+    plan: kaynak.plan,
+    priceTRY: kaynak.priceTRY * carpan,
+    /* ⚠️ Tek çekimde giriş indirimi YOK: o indirim aboneliğin ilk 3 ay
+       kurgusuna bağlı (`recurrenceCount: 3`) ve tek çekimde karşılığı yok. */
+    kaynakPaketId: kaynakId,
+    limitler: kaynak.limitler,
+  });
+}
+
+export const ONE_TIME_PACKAGES = Object.freeze({
+  ...Object.fromEntries(
+    ['seo-danismanlik', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik'].flatMap((id) => [
+      [`${id}-tek-aylik`, tekCekimTuret(id, { donem: 'AYLIK', ayAdedi: 1 })],
+      [`${id}-tek-yillik`, tekCekimTuret(id, { donem: 'YILLIK', ayAdedi: 12 })],
+    ]),
+  ),
+});
+
+/** Tek çekim paketini id ile getirir; yoksa `null`. */
+export function getOneTimePackage(packageId) {
+  return ONE_TIME_PACKAGES[String(packageId || '').trim()] || null;
+}
+
+/**
+ * Hem abonelik hem tek çekim kataloğunda arar.
+ *
+ * ⚠️ Yetki kapıları bunu kullanmalı: iki katalog ayrı tutulup tek yerden
+ *    çözülmezse, tek çekimle ödeyen müşteri paket övergüsünden kaçar ve
+ *    kademenin TAMAMINI alır — 08-14'te kapatılan deliğin aynısı.
+ */
+export function getAnyPackage(packageId) {
+  return getBillingPackage(packageId) || getOneTimePackage(packageId);
+}
+
 export default {
   BILLING_PACKAGES,
+  ONE_TIME_PACKAGES,
+  YILLIK_AY_CARPANI,
+  getOneTimePackage,
+  getAnyPackage,
   PLAN_LIMITS,
   RAKIP_HEPSI,
   TASLAK_URETIM_BASINA_TAVAN,
