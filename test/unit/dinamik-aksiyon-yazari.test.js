@@ -203,6 +203,25 @@ test('secilebilir aksiyon yoksa LLM HIC CAGRILMIYOR (bosuna maliyet)', async () 
 
 /* ─────────────── Önbellek anahtarı ─────────────── */
 
+test('MALIYET KAPISI: kullanicinin duzenledigi alanlar anahtari DEGISTIRMIYOR', () => {
+  /* ⚠️⚠️ `sektor` ve `marka` panelden serbestce degistirilebiliyor. Anahtara
+     girselerdi bunlari arka arkaya duzenleyen biri her duzenlemede yeni bir
+     ucretli LLM uretimi tetiklerdi. Deponun 08-14'te kapattigi sinif bu:
+     "omur boyu 1 tarama hakki olan FREE hesap sinirsiz LLM uretimi
+     tetikleyebiliyor" (bkz. services/boost/boostQuota.js). */
+  const temel = {
+    clientScore: 38, avgCompetitorScore: 52, aiKilitli: false,
+    coaching: { failingQueries: [], reasons: [], actions: [{ code: 'sss_genislet', priority: 'medium' }] },
+  };
+  const a = olgulariTopla({ ...temel, tenant: { name: 'Lagant Yapı', businessType: 'asbest sökümü' } });
+  const b = olgulariTopla({ ...temel, tenant: { name: 'Baska Ad', businessType: 'diş kliniği' } });
+
+  assert.equal(olguOzeti(a), olguOzeti(b), 'kullanici duzenlemesi ucretli uretim tetikliyor');
+  // ⚠️ Ama iki alan PROMPT'ta durmali: sektore ozgu metnin tek kaynagi onlar.
+  assert.equal(a.sektor, 'asbest sökümü');
+  assert.equal(b.sektor, 'diş kliniği');
+});
+
 test('olguOzeti OLCUM degisince degisiyor, istek tekrarinda AYNI kaliyor', () => {
   /* Anahtar istekten turese her panel acilisi ucretli bir LLM cagrisi olurdu. */
   assert.equal(olguOzeti(olgular()), olguOzeti(olgular()));

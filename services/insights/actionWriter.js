@@ -136,9 +136,34 @@ export function olgulariTopla({ tenant, coaching, clientScore, avgCompetitorScor
   };
 }
 
-/** Önbellek anahtarı: olgular değişmedikçe aynı kalır (prompt metnine bağlı değil). */
+/**
+ * Önbellek anahtarı: yalnız ÖLÇÜLEN alanlardan türer.
+ *
+ * ⚠️⚠️ KULLANICININ DÜZENLEYEBİLDİĞİ ALANLAR ANAHTARA GİRMEZ. `sektor` ve
+ *    `marka` panelden serbestçe değiştirilebiliyor; anahtara girseydi bunları
+ *    arka arkaya düzenleyen biri her düzenlemede yeni bir ücretli üretim
+ *    tetiklerdi. Bu tam olarak deponun 08-14'te kapattığı sınıf:
+ *    "ömür boyu 1 tarama hakkı olan FREE hesap sınırsız LLM üretimi
+ *    tetikleyebiliyor" (bkz. `services/boost/boostQuota.js` başı).
+ *
+ * ⚠️ İki alan PROMPT'ta duruyor (sektöre özgü metnin tek kaynağı onlar), yalnız
+ *    ANAHTARDAN çıkarıldı. Bedeli: sektörünü düzelten kullanıcı yeni metni
+ *    24 saat sonra ya da bir sonraki taramada görür. Ölçülmeyen maliyet
+ *    kapısının karşılığında kabul edilebilir.
+ *
+ * ⚠️ Anahtara giren her alan ölçümden geliyor ve ölçüm zaten kotalı
+ *    (`usageService` → tarama hakkı), yani üretim sayısı da kotalı.
+ */
 export function olguOzeti(olgular) {
-  return createHash('sha1').update(JSON.stringify(olgular ?? {})).digest('hex').slice(0, 16);
+  const olculen = {
+    aiOlcumuKilitli: olgular?.aiOlcumuKilitli ?? null,
+    gorunurlukYuzdesi: olgular?.gorunurlukYuzdesi ?? null,
+    rakipOrtalamasi: olgular?.rakipOrtalamasi ?? null,
+    gorunmedigiSorgular: olgular?.gorunmedigiSorgular ?? [],
+    gerekceler: olgular?.gerekceler ?? [],
+    secilebilirAksiyonlar: olgular?.secilebilirAksiyonlar ?? [],
+  };
+  return createHash('sha1').update(JSON.stringify(olculen)).digest('hex').slice(0, 16);
 }
 
 function promptKur(olgular) {
