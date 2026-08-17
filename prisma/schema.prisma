@@ -768,6 +768,10 @@ model Workspace {
   users      User[]
   payments   Payment[]
   billingSubscription BillingSubscription?
+  /// ⚠️ `billingSubscription` ile AYNI ANDA dolu olmamalı: iki plan kaynağı
+  ///    çakışırsa iptal akışı sessizce delinir. Kapı servis katmanında.
+  recurringMandate RecurringMandate?
+  storedCards StoredCard[]
   usageReservations UsageReservation[]
   usageEvents UsageEvent[]
   jobs        JobQueueTracker[]
@@ -850,6 +854,9 @@ model Payment {
   createdAt      DateTime      @default(now())
   paidAt         DateTime?
 
+  /// Kendi yürüttüğümüz yinelenen çekimin dönem kaydı (varsa).
+  recurringCharge RecurringCharge?
+
   @@index([workspaceId, createdAt])
   @@index([status])
 }
@@ -875,6 +882,135 @@ model BillingSubscription {
 
   @@index([status])
   @@index([customerReferenceCode])
+}
+
+/// KENDİ YÜRÜTTÜĞÜMÜZ YİNELENEN ÇEKİM (08-18). Aşağıdaki üç tablo, iyzico'nun
+/// hazır abonelik ürününün YERİNE geçen ikinci bir motor.
+///
+/// ⚠️⚠️ NEDEN VAR. iyzico'nun abonelik formu banka kartını reddediyor ("Bu
+///    işlemde banka kartı ile ödeme yapılamaz"). Sebep, o ürünün sonraki
+///    çekimleri 3DS'siz yapması ve Türkiye'de banka kartının her işlemde 3DS
+///    istemesi. Kart şemaları bu duruma bir çıkış tanıyor: ilk ödeme müşteri
+///    ekranın başındayken 3DS ile geçer, kart saklanır, sonraki çekimler
+///    "yinelenen, tüccar başlattı" işaretiyle muafiyet alır. Bu motor o yolu
+///    kuruyor, çünkü banka kartlı müşteri bugün hiçbir şey satın alamıyor.
+///
+/// ⚠️ İKİ MOTOR AYNI ANDA ÇALIŞMAMALI. Bir workspace ya `BillingSubscription`
+///    ya `RecurringMandate` taşır; ikisi birden olursa hangisinin planı verdiği
+///    belirsizleşir ve iptal akışı sessizce delinir. Kapı servis katmanında.
+
+/// Sağlayıcıda saklanan kart. ⚠️ KART NUMARASI BURAYA HİÇ GELMİYOR: iyzico
+/// jeton veriyor, biz yalnız jetonu ve gösterim için son dört haneyi tutuyoruz.
+model StoredCard {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider    String    @default("iyzico")
+  /// iyzico kart saklama ikilisi. İkisi birlikte anlamlı, tek başına çekim yapmaz.
+  cardUserKey String
+  cardToken   String
+  lastFour    String?
+  association String?   /// VISA / MASTER_CARD
+  /// ⚠️ CREDIT_CARD / DEBIT_CARD. Bu motorun VAR OLMA SEBEBİ bu alan: banka
+  ///    kartıyla yinelenen çekimin gerçekten yürüyüp yürümediğini ancak buna
+  ///    bakarak ölçebiliriz.
+  cardType    String?
+  createdAt   DateTime  @default(now())
+  /// ⚠️ SİLME İZ BIRAKIYOR (satır düşmüyor): hangi kartla çekim yapıldığı
+  ///    geçmiş `RecurringCharge` satırlarından okunabilir kalmalı.
+  deletedAt   DateTime?
+
+  mandates RecurringMandate[]
+
+  @@unique([workspaceId, cardToken])
+  @@index([workspaceId, deletedAt])
+}
+
+/// Müşterinin "her ay bu paketi bu karttan çek" yetkisi.
+model RecurringMandate {
+  id           String     @id @default(cuid())
+  /// ⚠️ Workspace başına TEK yetki (`BillingSubscription` ile aynı kural).
+  workspaceId  String     @unique
+  workspace    Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  storedCardId String
+  storedCard   StoredCard @relation(fields: [storedCardId], references: [id])
+  /// Hangi paket tekrarlanıyor. TEK ÇEKİM paketi (`ONE_TIME_PACKAGES`), çünkü
+  /// tutarı bizde duruyor ve sağlayıcıda plan tanımı gerektirmiyor.
+  packageId    String
+  plan         Plan
+  /// ⚠️⚠️ ONAY ANINDAKİ TUTAR, DONDURULMUŞ. Çekim anında katalogdan okusaydık
+  ///    bir zam, müşterinin onaylamadığı bir tutarı sessizce çekerdi. Fiyat
+  ///    değişimi YENİ ONAY ister; bu alan onun sözleşmesi.
+  amountTRY    Decimal    @db.Decimal(10, 2)
+  status       MandateStatus @default(ACTIVE)
+  /// Yinelenen çekim onayının kaydı. Uyuşmazlıkta sorulacak ilk şey bu.
+  consentAt    DateTime
+  consentIp    String?
+  nextChargeAt DateTime
+  lastChargedAt DateTime?
+  /// Üst üste başarısız çekim sayacı. Başarılı çekimde sıfırlanır.
+  failureCount Int        @default(0)
+  lastFailureAt DateTime?
+  lastFailureCode String?
+  canceledAt   DateTime?
+  /// 'CUSTOMER' | 'OPERATOR' | 'SYSTEM' (üst üste başarısızlıktan düşen)
+  canceledBy   String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  charges RecurringCharge[]
+
+  /// Çekim işçisinin tek sorgusu: vakti gelmiş aktif yetkiler.
+  @@index([status, nextChargeAt])
+}
+
+/// Tek bir dönemin çekim denemesi.
+///
+/// ⚠️⚠️ BU TABLONUN ASIL İŞİ ÇİFT ÇEKİMİ ENGELLEMEK, kayıt tutmak değil.
+///    `@@unique([mandateId, periodStart])` sayesinde bir dönem için ikinci satır
+///    açılamıyor. Satır sağlayıcı çağrısından ÖNCE açılıyor (talep kapması):
+///    iş iki kez koşarsa ikinci koşu ekleme hatası alıp atlıyor. Sıra tersine
+///    dönseydi (önce çek, sonra kaydet) çakışan iki koşu müşteriden iki kez
+///    para çekerdi ve bu, üründeki en kötü hata türü.
+///
+/// ⚠️ TEKRAR DENEME AYNI SATIRI KULLANIYOR. Anahtar takvim ayı değil dönem
+///    BAŞLANGICI: müşteri ayın 15'inde başlarsa dönemleri de 15'inden başlar.
+model RecurringCharge {
+  id          String           @id @default(cuid())
+  mandateId   String
+  mandate     RecurringMandate @relation(fields: [mandateId], references: [id], onDelete: Cascade)
+  /// Dönemin başlangıcı = talep kapıldığı andaki `nextChargeAt`.
+  periodStart DateTime
+  /// Başarılı çekimin `Payment` satırı. Denenmemiş/başarısız dönemde boş.
+  /// ⚠️ Gerçek ilişki, düz kolon değil: para kaydının bütünlüğünü veritabanı
+  ///    da korusun, yalnız uygulama katmanı değil.
+  paymentId   String?          @unique
+  payment     Payment?         @relation(fields: [paymentId], references: [id])
+  status      ChargeStatus     @default(CLAIMED)
+  attemptCount Int             @default(0)
+  lastAttemptAt DateTime?
+  failureCode String?
+  failureMessage String?
+  succeededAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([mandateId, periodStart])
+  @@index([status, lastAttemptAt])
+}
+
+enum MandateStatus {
+  ACTIVE   /// çekim sürüyor
+  PAST_DUE /// çekim başarısız, tekrar deneme takviminde
+  CANCELED /// müşteri/operatör durdurdu ya da üst üste başarısızlıktan düştü
+  EXPIRED  /// kart silinmiş ya da paket katalogdan kalkmış; çekim denenmiyor
+}
+
+enum ChargeStatus {
+  CLAIMED   /// dönem kapıldı, sağlayıcı çağrısı henüz sonuçlanmadı
+  SUCCEEDED
+  FAILED    /// tekrar denenebilir
+  ABANDONED /// tekrar deneme hakkı bitti
 }
 
 enum UsageReservationStatus {

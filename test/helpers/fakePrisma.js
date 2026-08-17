@@ -131,10 +131,26 @@ class Table {
     this.rows = [];
   }
 
+  /**
+   * Tekillik karşılaştırması.
+   *
+   * ⚠️⚠️ TARİHLER DEĞERE GÖRE KARŞILAŞTIRILIYOR (08-18). Düz `===` iki `Date`
+   *    nesnesini KİMLİĞE göre karşılaştırır: aynı anı gösteren iki nesne eşit
+   *    çıkmaz. Postgres ise değere bakar. Fark önemsiz görünüyor ama tarih
+   *    bileşenli bir kısıtı ölçen her test SAHTE GEÇERDİ; ilk kurbanı
+   *    `RecurringCharge(mandateId, periodStart)`, yani çift çekimi engelleyen
+   *    kapının ta kendisi olacaktı.
+   */
+  static _esit(a, b) {
+    if (a instanceof Date && b instanceof Date) return a.valueOf() === b.valueOf();
+    return a === b;
+  }
+
   _checkUnique(candidate, ignoreRow = null) {
+    const esit = Table._esit;
     for (const field of this.unique) {
       if (candidate[field] === undefined || candidate[field] === null) continue;
-      const clash = this.rows.some((r) => r !== ignoreRow && r[field] === candidate[field]);
+      const clash = this.rows.some((r) => r !== ignoreRow && esit(r[field], candidate[field]));
       if (clash) {
         const err = new Error(`Unique constraint failed on ${this.name}.${field}`);
         err.code = 'P2002';
@@ -148,7 +164,7 @@ class Table {
       // bileşenin iki kez boş kalması yanlışlıkla çakışma sayılırdı.
       if (fields.some((field) => candidate[field] === undefined || candidate[field] === null)) continue;
       const clash = this.rows.some(
-        (r) => r !== ignoreRow && fields.every((field) => r[field] === candidate[field])
+        (r) => r !== ignoreRow && fields.every((field) => esit(r[field], candidate[field]))
       );
       if (clash) {
         const err = new Error(`Unique constraint failed on ${this.name}.(${fields.join(',')})`);
@@ -281,7 +297,7 @@ const TABLES = {
   trackedPrompt: { unique: ['id'], defaults: { clusterId: null, sourceDetail: null, funnelStage: null, commercialIntent: null, provenance: 'SYNTHETIC', trackingState: 'TRACKED' } },
   promptIntentClassification: { unique: ['id'], defaults: { evidence: null, version: 1 } },
   promptMeasurement: { unique: ['id'], defaults: { competitorHits: {}, engineIds: [] } },
-  workspace: { unique: ['id'], defaults: { plan: 'FREE', planPaidUntil: null, planSource: 'MANUAL' } },
+  workspace: { unique: ['id'], defaults: { plan: 'FREE', planPaidUntil: null, planSource: 'MANUAL', planPackageId: null } },
   workspaceInvite: { unique: ['id', 'tokenHash'], defaults: { email: null, acceptedAt: null, invitedById: null, role: 'CLIENT' } },
   user: { unique: ['id', 'email'], defaults: { emailVerifiedAt: null, sessionVersion: 0 } },
   tenant: { unique: ['id'], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null, siteContentBlockReason: null, siteContentBlockDetail: null, siteContentBlockAt: null, siteContentBlockHash: null } },
@@ -294,6 +310,29 @@ const TABLES = {
   usageEvent: { unique: ['id', 'reservationId'] },
   payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', planGranted: null, paidAt: null } },
   billingSubscription: { unique: ['id', 'workspaceId', 'subscriptionReferenceCode'] },
+  /* ⚠️⚠️ Kendi yürüttüğümüz yinelenen çekim. `recurringCharge`in BİLEŞİK tekil
+     anahtarı (mandateId, periodStart) ÇİFT ÇEKİMİ engelleyen tek mekanizma;
+     burada kaydedilmezse o kapıyı ölçen testler SAHTE GEÇER. */
+  storedCard: {
+    unique: ['id'],
+    composite: [['workspaceId', 'cardToken']],
+    defaults: { provider: 'iyzico', lastFour: null, association: null, cardType: null, deletedAt: null },
+  },
+  recurringMandate: {
+    unique: ['id', 'workspaceId'],
+    defaults: {
+      status: 'ACTIVE', consentIp: null, lastChargedAt: null, failureCount: 0,
+      lastFailureAt: null, lastFailureCode: null, canceledAt: null, canceledBy: null,
+    },
+  },
+  recurringCharge: {
+    unique: ['id', 'paymentId'],
+    composite: [['mandateId', 'periodStart']],
+    defaults: {
+      status: 'CLAIMED', paymentId: null, attemptCount: 0, lastAttemptAt: null,
+      failureCode: null, failureMessage: null, succeededAt: null,
+    },
+  },
   edgeApiKey: { unique: ['id', 'keyHash'], defaults: { label: null, revokedAt: null, lastUsedAt: null } },
   wordpressInstallation: {
     unique: ['id', 'instanceId'],
