@@ -212,8 +212,22 @@ function bind2fa(card, user){
   const badge = card.querySelector('.badge');
   if (badge){ badge.className = 'badge '+(enabled?'ok':'no'); badge.innerHTML = '<span class="pt"></span>'+(enabled?'Açık':'Kapalı'); }
   const btn = card.querySelector('.btn-ink');
-  if (!btn || btn.dataset.wired) return;
-  btn.dataset.wired = '1';
+  if (!btn) return;
+  /* ⚠️⚠️ `dataset.wired` KAPISI KALDIRILDI (08-17 hata düzeltmesi). Kapı, düğme
+     METNİNİ ve `onclick`i de kilitliyordu: ilk bağlamadan sonra ikisi de bir
+     daha güncellenmiyordu.
+     Ölçüldü: 2FA açıkken kapatınca rozet "Kapalı" oluyor ama düğme hâlâ
+     "2FA'yı devre dışı bırak" yazıyor ve hâlâ `/2fa/disable` çağırıyor; sunucu
+     açık/kapalı ayrımı yapmadığı için 200 dönüyor ve panel ikinci kez
+     "2FA kapatıldı." diyor. Kullanıcı OTURUM BOYUNCA 2FA'yı yeniden AÇAMIYOR.
+     Ters yönde de bozuk: 2FA açıldıktan sonra kart tazelenmediği için rozet
+     "Kapalı" kalıyor ve aynı düğme `/2fa/setup`tan 400 "2FA zaten etkin"
+     alıyor: aynı kartın rozeti "kapalı", hatası "zaten açık" diyor.
+     Kaçış yolu yok: panelin tüm bağlantıları `href="#"` + `data-screen`, yani
+     `route()` yeniden koşmuyor ve `dataset.wired` sıfırlanmıyor. Tek çare F5.
+     ⚠️ Kapı `addEventListener` birikmesini önlemek içindi; burada `onclick`
+        ATAMASI zaten eziyor, yani birikme riski yok. Aynı gerekçe `bindBilling`
+        için 08-14'te uygulanmıştı, bu karta taşınmamıştı. */
   btn.textContent = enabled ? "2FA'yı devre dışı bırak" : "2FA'yı etkinleştir";
   btn.onclick = async function(){
     if (btn.dataset.busy) return;
@@ -228,7 +242,7 @@ function bind2fa(card, user){
       const s = await api('/api/auth/2fa/setup', { method:'POST' });
       btn.disabled = false; btn.dataset.busy = '';
       if (card.querySelector('#twoFaSetup')) return;
-      card.insertAdjacentHTML('beforeend', '<div id="twoFaSetup" style="margin-top:14px;border-top:1px solid var(--hair);padding-top:14px"><img src="'+s.qr+'" alt="2FA QR" style="width:160px;height:160px;border-radius:8px;background:#fff;padding:6px"/><div class="tiny" style="color:var(--sub);margin:8px 0">Authenticator ile QR\'ı tara, sonra 6 haneli kodu gir.</div><div style="display:flex;gap:8px;max-width:320px"><input id="twoFaToken" inputmode="numeric" maxlength="6" placeholder="123456" style="flex:1;background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:8px 11px;color:var(--ink)"><button class="btn btn-ink" id="twoFaVerify" type="button">Doğrula</button></div></div>');
+      card.insertAdjacentHTML('beforeend', '<div id="twoFaSetup" style="margin-top:14px;border-top:1px solid var(--hair);padding-top:14px"><img src="'+esc(s.qr)+'" alt="2FA QR" style="width:160px;height:160px;border-radius:8px;background:#fff;padding:6px"/><div class="tiny" style="color:var(--sub);margin:8px 0">Authenticator ile QR\'ı tara, sonra 6 haneli kodu gir.</div><div style="display:flex;gap:8px;max-width:320px"><input id="twoFaToken" inputmode="numeric" maxlength="6" placeholder="123456" style="flex:1;background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:8px 11px;color:var(--ink)"><button class="btn btn-ink" id="twoFaVerify" type="button">Doğrula</button></div></div>');
       const v = card.querySelector('#twoFaVerify');
       v.onclick = async function(){
         const token = (card.querySelector('#twoFaToken').value||'').trim();
@@ -238,6 +252,9 @@ function bind2fa(card, user){
           const r = await api('/api/auth/2fa/enable', { method:'POST', body:{ token } });
           const codes = (r.backupCodes||[]).map(function(c){ return '<code style="background:var(--inset);padding:2px 7px;border-radius:5px">'+esc(c)+'</code>'; }).join(' ');
           card.querySelector('#twoFaSetup').innerHTML = '<div class="br-warn"><b>2FA açıldı.</b> Yedek kodlarını güvenli sakla (tekrar gösterilmez):<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px">'+codes+'</div></div>';
+          /* ⚠️ Kart yeni duruma göre TAZELENİYOR: aksi hâlde rozet "Kapalı"
+             kalıyor ve düğme hâlâ "2FA'yı etkinleştir" diyor. */
+          bind2fa(card, { totpEnabled: true });
           toast('2FA etkinleştirildi.','ok');
         } catch(err){ toast(err.message,'error'); v.disabled = false; }
       };
@@ -664,6 +681,14 @@ function bindAccount(root, me){
       try { await api('/api/auth/me', { method:'DELETE', body:{ password: pw } }); toast('Hesabınız silindi.','ok'); store.clear(); navigate('/login',{ replace:true }); }
       catch(err){ toast(err.message,'error'); }
     }; }
+    /* ⚠️⚠️ "İptal" BAYAT KAPANIŞA BAĞLIYDI (08-17 hata düzeltmesi). `parts`
+       ekran açılışındaki addan türetiliyor ve kayıt yanıtında GÜNCELLENMİYORDU;
+       `cancelBtn` de `dataset.wired` yüzünden tazelenmiyordu. Sonuç: kullanıcı
+       adı değiştirip kaydediyor, sonra "İptal"e basınca alan KAYDEDİLMİŞ ada
+       değil sayfa açılışındaki eski ada dönüyordu. Fark edilmeden tekrar
+       "Kaydet"e basılırsa sunucudaki yeni ad sessizce ESKİSİYLE eziliyordu.
+       Aynı işleyicide `bio` ve `username` doğru davranıyor (`user.bio` /
+       `user.username` okunuyor); yalnız ad/soyad bayat kapanışa bağlıydı. */
     const saveBtn = pf.querySelector('.btn-ink');
     if (saveBtn && !saveBtn.dataset.wired){ saveBtn.dataset.wired='1'; saveBtn.onclick = async function(){
       const nm = [inputs[0]&&inputs[0].value, inputs[1]&&inputs[1].value].map(function(s){ return (s||'').trim(); }).filter(Boolean).join(' ');
@@ -680,8 +705,18 @@ function bindAccount(root, me){
     }; }
     const cancelBtn = Array.prototype.find.call(pf.querySelectorAll('.btn'), function(b){ return b.textContent.trim()==='İptal'; });
     if (cancelBtn && !cancelBtn.dataset.wired){ cancelBtn.dataset.wired='1'; cancelBtn.onclick = function(){
-      if (inputs[0]) inputs[0].value = parts[0]||'';
-      if (inputs[1]) inputs[1].value = parts.slice(1).join(' ');
+      /* ⚠️⚠️ AD `user.name`DEN CANLI TÜRETİLİYOR (08-17 hata düzeltmesi).
+         Eskiden ekran açılışında hesaplanan `parts` kapanışı kullanılıyordu ve
+         kayıt yanıtında güncellenmiyordu; `cancelBtn` de `dataset.wired`
+         yüzünden tazelenmiyordu. Sonuç: adı değiştirip kaydeden kullanıcı
+         "İptal"e basınca KAYDEDİLMİŞ ada değil sayfa açılışındaki eski ada
+         dönüyordu; fark edilmeden tekrar "Kaydet"e basılırsa sunucudaki yeni ad
+         sessizce eskisiyle eziliyordu.
+         Aynı işleyicide `bio` ve `username` zaten `user.*`ten okuyor; yalnız
+         ad/soyad bayat kapanışa bağlıydı. */
+      const guncelParcalar = String(user.name || '').trim().split(/\s+/).filter(Boolean);
+      if (inputs[0]) inputs[0].value = guncelParcalar[0]||'';
+      if (inputs[1]) inputs[1].value = guncelParcalar.slice(1).join(' ');
       if (inputs[2]) inputs[2].value = user.username||'';
       if (bio){ bio.value = user.bio||''; updBio(); }
       avatarState = user.avatarUrl||''; paintAvatar();
@@ -708,11 +743,20 @@ function bindAccount(root, me){
           Alan salt-okunur kalıyor; düğme artık var olan bir uca bağlı.
        ⚠️ Metin doğrulanmamış hâlde NE OLMADIĞINI somut söylüyor; genel bir
           "lütfen doğrulayın" cümlesi kullanıcıya hiçbir şey anlatmıyordu. */
-    if (cards[0] && !cards[0].dataset.wired){
+    if (cards[0]){
+      /* ⚠️⚠️ `dataset.wired` KAPISI ROZETİ DE DONDURUYORDU (08-17). E-postasını
+         BAŞKA SEKMEDE doğrulayıp panele dönen kullanıcı, `/api/auth/me` yeniden
+         çekilse bile kırmızı "Doğrulanmadı" rozetini görmeye devam ediyordu.
+         2FA kartındaki hatanın hafif hâli: kapı yalnız DİNLEYİCİ bağlamayı
+         sarmalı, DURUM YAZIMINI değil. */
       cards[0].dataset.wired='1';
       const dogrulandi = Boolean(user.emailVerifiedAt);
       const bas = cards[0].querySelector('.card-h .t');
-      if (bas && !bas.querySelector('.eposta-rozet')){
+      /* ⚠️ ESKİ ROZET SİLİNİYOR: "zaten varsa ekleme" koşulu tek başına yetmiyordu,
+         çünkü var olan rozet ESKİ durumu gösteriyor. Durum yazımı her turda
+         GERÇEĞE göre yeniden kurulmalı. */
+      bas?.querySelector('.eposta-rozet')?.remove();
+      if (bas){
         bas.insertAdjacentHTML('beforeend',
           '<span class="eposta-rozet" style="margin-left:10px; font-size:11px; font-weight:700; letter-spacing:.02em;'
           + ' padding:3px 9px; border-radius:999px; vertical-align:middle;'

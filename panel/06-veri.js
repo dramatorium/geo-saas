@@ -63,7 +63,17 @@ async function wireOverviewData(){
      kardeşini gizliyor (gerekçe orada). Bu satır olmadan sıfır siteli
      kullanıcı ilk sitesini ekleyince "Dışa Aktar" kalıcı olarak kaybolurdu;
      dosyanın kuralı: gizleyen her dal, sonraki turda burada geri açılır. */
-  root.querySelectorAll('.greet-actions button').forEach(function(b){ b.style.display=''; });
+  /* ⚠️⚠️ `disabled` DA SIFIRLANIYOR (08-17 hata düzeltmesi). Buradaki prolog
+     yalnız `style.display`i geri açıyordu; `runScan` düğmeyi `disabled = true`
+     + "Tarama başladı…" yapıyor ve tenant değişimi o kilidi çözmüyordu.
+     Sonuç: A sitesinde tarama başlatıp B'ye geçen kullanıcı, B'de "Yeni Tarama"
+     düğmesini KİLİTLİ ve üzerinde "Tarama başladı…" yazarken buluyor; B için
+     tarama başlatamıyor (en fazla ~3 dakika). */
+  root.querySelectorAll('.greet-actions button').forEach(function(b){
+    b.style.display='';
+    // ⚠️ `innerHTML`: `runScan` da onu saklıyor (düğmede ikon işaretlemesi var).
+    if (b.disabled && b.dataset.scanOld) { b.disabled = false; b.innerHTML = b.dataset.scanOld; b.dataset.scanOld = ''; }
+  });
   /* ⚠️ İKİ ADIM ŞART: `clearTimeout` yalnız BEKLEYEN zamanlayıcıyı iptal eder,
      UÇUŞTAKİ bir `yokla()`yı durduramaz (gerekçe `_kurulumNesil` tanımında).
      Nesli artırmak o yoklayı da susturuyor. */
@@ -972,8 +982,29 @@ function motorKapsaminiYaz(root, measurement, ins){
         seçici var; iki yerde aynı cümle gürültü olurdu.
      ⚠️ Kilitli dalda buraya HİÇ gelinmiyor (yukarıda erken dönüş): kilit varken
         "ölçümü sen başlat" demek olmayan bir düğmeyi tarif etmek olurdu. */
-  if (visBaslik && panelOzellikAcik('otomatikAiTaramasi') === false){
-    visBaslik.textContent += ' · otomatik tarama yok, ölçümü sen başlatıyorsun';
+  /* ⚠️⚠️ `+=` DEĞİL, TEK YAZIM (08-17 hata düzeltmesi). Üstteki üç dal
+     (`olcumYok` / `!tam` / `tam`) `textContent`i ATIYOR, ama `olcumKapsami()`
+     NULL döndüğünde hiçbiri koşmuyor ve bu satır her turda BİR KEZ DAHA
+     ekleniyordu. `kapsam === null` iki hâlde oluyor: insights ucu patladı
+     (429 en sık sebep) ya da eski metrikte per-engine kırılımı yok.
+     Ölçüldü: dördüncü turda başlık şuna dönüyordu:
+       "... · otomatik tarama yok ... · otomatik tarama yok ... · (×4)"
+     Her `wireOverviewData()` turunda tekrarlanıyor: tenant değiştirme, aksiyon
+     işaretleme, "Tekrar dene" düğmesi.
+     ⚠️ `otomatikAiTaramasi: false` FREE planın KENDİSİNDE ve seo-danismanlik
+        paketinde, yani en kalabalık segment.
+     ⚠️ Temel metin null-kapsam dalında da AÇIKÇA atanıyor: birikme, "bazen
+        atanır bazen eklenir" belirsizliğinden doğuyordu. */
+  if (visBaslik) {
+    /* ⚠️ ÖNBELLEK DEĞİL, SOY-VE-EKLE. Üstteki üç dal başlığı HER TURDA yeniden
+       atıyor; ilk turda önbelleğe alınan bir "temel metin" onların yazdığını
+       ezerdi (ilk denememde tam bu oldu, beş test yakaladı). Doğru kural: o an
+       ne yazıyorsa onu al, varsa eski eki SOY, gerekiyorsa bir kez ekle.
+       Böylece hem birikme bitiyor hem dalların yazdığı korunuyor. */
+    const EK = ' · otomatik tarama yok, ölçümü sen başlatıyorsun';
+    let temel = visBaslik.textContent || '';
+    while (temel.endsWith(EK)) temel = temel.slice(0, -EK.length);
+    visBaslik.textContent = panelOzellikAcik('otomatikAiTaramasi') === false ? temel + EK : temel;
   }
   kapsamNotunuYaz(root.querySelector('#ovEngBars'), 'ovEngKapsamNot', kapsam);
   kapsamNotunuYaz(root.querySelector('#visEngGrid'), 'visEngKapsamNot', kapsam);

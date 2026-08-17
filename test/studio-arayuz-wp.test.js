@@ -769,3 +769,22 @@ test("ATLANAN IS kullaniciya bildiriliyor (sonsuz 'uretim suruyor' yok)", () => 
     "errorLog istemciye veriliyor; o kolon hata kanali, dahili ayrinti tasiyabilir",
   );
 });
+
+test("BASLIGA AYNI CUMLE ust uste eklenmiyor (textContent += yasak)", () => {
+  /* ⚠️ Olculdu: `olcumKapsami()` NULL dondugunde ust dallarin hicbiri
+     `textContent`i ATMIYOR ve `+=` her turda bir kez daha ekliyordu. Dorduncu
+     turda baslik "... · otomatik tarama yok ... (×4)" oluyordu. `kapsam === null`
+     iki halde: insights ucu patladi (429 en sik sebep) ya da eski metrikte
+     per-engine kirilimi yok. `otomatikAiTaramasi: false` FREE planin KENDISINDE,
+     yani en kalabalik segment.
+     ⚠️ Panelin TAMAMINDA `textContent +=` / `innerHTML +=` yasak: bu desen
+        idempotan degil ve her yeniden cizimde birikiyor. */
+  const app = panelKaynagi();
+  const kod = yorumsuz(app);
+  const birikenler = [...kod.matchAll(/(\w+(?:\.\w+)*)\.(textContent|innerHTML)\s*\+=/g)].map((m) => m[0]);
+  assert.deepEqual(
+    birikenler,
+    [],
+    'bu yazimlar her yeniden cizimde birikiyor, tek yazima cevrilmeli:\n  ' + birikenler.join('\n  '),
+  );
+});
