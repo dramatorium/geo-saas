@@ -60,9 +60,9 @@ test('Studio uçları panelden çağrılıyor', () => {
 test('PANEL "TESLIM EDILDI" ile "CANLIDA"yı AYRI gösteriyor', () => {
   const app = panelKaynagi();
   assert.match(app, /Teslim edildi/, 'teslim durumu etiketi yok');
-  assert.match(app, /Canlida/, 'canlı durumu etiketi yok');
+  assert.match(app, /Canlıda/, 'canlı durumu etiketi yok');
   // Teslim rozetinin açıklaması, canlı olmadığını AÇIKÇA söylemeli.
-  assert.match(app, /Canlida gorundugu HENUZ dogrulanmadi/,
+  assert.match(app, /Canlıda göründüğü HENÜZ doğrulanmadı/,
     'teslim ile canlı arasındaki fark kullanıcıya açıklanmıyor');
   // Teslim sonrası mesajda "yayınlandı" DENMEMELİ.
   assert.ok(!/Teslim edildi[^`'"]{0,40}yayinlandi/i.test(app), '"teslim = yayınlandı" ifadesi var');
@@ -70,35 +70,35 @@ test('PANEL "TESLIM EDILDI" ile "CANLIDA"yı AYRI gösteriyor', () => {
 
 test('PANEL etki durumunu dağıtım durumundan AYRI gösteriyor', () => {
   const app = panelKaynagi();
-  assert.match(app, /Etki olculmedi/, 'ölçülmemiş etki rozeti yok');
+  assert.match(app, /Etki ölçülmedi/, 'ölçülmemiş etki rozeti yok');
   assert.match(app, /Etki bekliyor/);
-  assert.match(app, /Etki olculdu/);
+  assert.match(app, /Etki ölçüldü/);
   // "Canlı = işe yaradı" yanılgısına karşı açıklama.
-  assert.match(app, /nedensellik iddiasi/i, 'nedensellik reddi panelde görünmüyor');
+  assert.match(app, /nedensellik iddiası/i, 'nedensellik reddi panelde görünmüyor');
 });
 
 test('PANEL AI çıktısının onaysız yayınlanmadığını söylüyor', () => {
   const app = panelKaynagi();
-  assert.match(app, /siz onaylamadan hicbir yere yayinlanmaz/i);
+  assert.match(app, /siz onaylamadan hiçbir yere yayınlanmaz/i);
   assert.match(app, /AI uretimi/, 'AI kaynaklı revision rozeti yok');
 });
 
 test('PANEL ölçülmemiş skoru "0" diye göstermiyor', () => {
   const app = panelKaynagi();
-  assert.match(app, /Henuz olculmedi/, 'null skor için dürüst metin yok');
+  assert.match(app, /Henüz ölçülmedi/, 'null skor için dürüst metin yok');
 });
 
 test('PANEL analiz motorunun bozuk olduğunu SESSİZCE geçmiyor', () => {
   const app = panelKaynagi();
   assert.match(app, /function studioMotorSagligi/);
-  assert.match(app, /Sonuc guvenilir degil|guvenilir degil/i);
-  assert.match(app, /analizi EKSIK tamamlandi/i);
+  assert.match(app, /güvenilir değil/i);
+  assert.match(app, /EKSİK tamamlandı/i);
 });
 
 test('PANEL kaydedilmemiş değişikliği uyarıyor', () => {
   const app = panelKaynagi();
   assert.match(app, /beforeunload/);
-  assert.match(app, /Kaydedilmemis degisiklik/);
+  assert.match(app, /Kaydedilmemiş değişiklik/);
 });
 
 test('PANEL boş ve hata durumlarını ayrı ele alıyor', () => {
@@ -790,5 +790,78 @@ test("BASLIGA AYNI CUMLE ust uste eklenmiyor (textContent += yasak)", () => {
     birikenler,
     [],
     'bu yazimlar her yeniden cizimde birikiyor, tek yazima cevrilmeli:\n  ' + birikenler.join('\n  '),
+  );
+});
+
+test("STUDIO panelin TASARIM DILINI kullaniyor (sol menu + sistem siniflari)", () => {
+  /* ⚠️⚠️ 08-17'de kullanici bildirdi: "Studio layoutu cok kotu, panelin tasarim
+     dili ile uyusmuyor". Olculdu ve haklıydi: ekranin 1333 sinifindan yalniz
+     2'si panelin 191 sinifllik bilesen sistemindendi (%0), oysa Ayarlar ekrani
+     %41 kullaniyor. Ustelik Studio KOYU tema icin sabit renklerle yazilmisti
+     (`text-white`, `bg-white/5`) ama panelin VARSAYILAN temasi ACIK: 53 renk
+     sinifindan 36'sinin acik tema karsiligi yoktu.
+     Bu nobetci uc seyi kilitliyor: yapinin AI Gorunurluk ile ayni olmasi,
+     sistem sinifi oraninin dusmemesi ve karsiligi olmayan renk eklenmemesi. */
+  const genel = oku("panel/05-genel-bakis.js");
+
+  // 1) Yapi: sol menu + sag icerik, AI Gorunurluk ile AYNI sozlesme.
+  /* ⚠️ Capa EKRAN BOLUMU olmali: `data-screen="studio"` once NAV baglantilarinda
+     geciyor (ust cubuk ve kenar cubugu), yani duz `indexOf` yanlis yerden
+     kesiyor ve nobetci dogru kodu "eksik" saniyor. */
+  const studioBas = genel.indexOf('<section class="screen" data-screen="studio"');
+  assert.notEqual(studioBas, -1, "Studio ekran bolumu bulunamadi");
+  const studioEkran = genel.slice(studioBas, genel.indexOf('<section class="screen" data-screen="visibility"'));
+  assert.match(studioEkran, /vis-layout/, "Studio sol menu duzenini kullanmiyor");
+  assert.match(studioEkran, /aside class="subnav"/, "sol menu yok");
+  assert.ok(
+    (studioEkran.match(/class="vis-sub"/g) || []).length >= 3,
+    "sag icerik panellere ayrilmamis",
+  );
+  // Ilk panel acik, kalanlar hidden olmali; aksi halde ekran bos acilir.
+  const ilkPanel = studioEkran.slice(studioEkran.indexOf('class="vis-sub"'), studioEkran.indexOf('class="vis-sub"') + 60);
+  assert.ok(!/hidden/.test(ilkPanel), "ilk vis-sub hidden; ekran bos acilir");
+
+  // 2) Sistem sinifi orani dusmesin.
+  const app = panelKaynagi();
+  const bas = app.indexOf("async function wireStudio(");
+  const studioKaynak = oku("panel/08-studio.js");
+  const SISTEM = ["card", "card-h", "badge", "chip", "field", "btn", "tiny", "sub"];
+  const sistemKullanimi = SISTEM.reduce(
+    (t, k) => t + (studioKaynak.match(new RegExp(`class="[^"]*\\b${k}\\b`, "g")) || []).length, 0);
+  assert.ok(
+    sistemKullanimi >= 60,
+    `Studio sistem siniflarini yeterince kullanmiyor (${sistemKullanimi} kullanim); tasarim dili yeniden ayrisiyor`,
+  );
+
+  // 3) Acik tema karsiligi OLMAYAN sabit renk eklenmesin.
+  const kabuk = oku("public/app.html");
+  const tanimli = new Set(
+    [...kabuk.matchAll(/\.([a-z0-9\\[\]/.-]+)\s*\{[^}]*\}/g)].map((m) => m[1].replace(/\\/g, "")),
+  );
+  /* ⚠️ Studio-kapsamli DESEN kurallari da kapsam sayilir. `app.html` icinde
+     `.screen[data-screen="studio"] [class*="bg-amber-500/"]` gibi kurallar,
+     sablon dizesi icinde kosullu kurulan ve tam-dize degisimiyle sokulemeyen
+     renkleri tema jetonuna BAGLIYOR. Onlari "kapsamsiz" saymak, gercekte dogru
+     calisan kodu hata gostermek olurdu.
+     ⚠️ Ama bu bir MUAFIYET degil kapsam tanimi: yeni bir renk AILESI eklenirse
+        (ornegin `bg-lime-500/10`) desen kurali olmadigi icin test yine kirilir. */
+  const desenKapsami = [...kabuk.matchAll(/\[class\*="([a-z-]+-(?:\d+\/)?)"\]/g)].map((m) => m[1]);
+  const desenliMi = (k) => desenKapsami.some((d) => k.startsWith(d))
+    || /^(border|divide|bg)-(white|black)\//.test(k)
+    || k === "bg-white";
+  const RENK = /^(text|bg|border|divide|ring)-(white|black|gray|slate|emerald|amber|red|sky|violet|cyan)(\b|[-/])/;
+  const kapsamsiz = new Set();
+  for (const m of studioKaynak.matchAll(/class="([^"]*)"/g)) {
+    for (const k of m[1].split(/\s+/)) {
+      if (!k || k.includes("$") || k.includes("{")) continue;
+      const temiz = k.replace(/['"`]+$/, "");
+      if (RENK.test(temiz) && !tanimli.has(temiz) && !desenliMi(temiz)) kapsamsiz.add(temiz);
+    }
+  }
+  assert.deepEqual(
+    [...kapsamsiz].sort(),
+    [],
+    "acik tema karsiligi OLMAYAN sabit renk sinifi:\n  " + [...kapsamsiz].sort().join("\n  ")
+      + "\nTema jetonu kullan (--ink/--sub/--pos/--neg/--warn) ya da app.html'e tanim ekle.",
   );
 });

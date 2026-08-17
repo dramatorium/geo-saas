@@ -2735,7 +2735,65 @@
     .okp .act .chk, .okp .action-card .ack{ position:relative; }
   }
 
-</style>
+
+      /* ═══════════ STUDIO EKRANI — sistem sinif tanimlari (08-17) ═══════════
+         Studio, panelin 191 sinifllik bilesen sistemini hic kullanmiyordu
+         (1333 sinifta 2). Asagidaki siniflar o ekranin ihtiyaci olan ve
+         sistemde KARSILIGI OLMAYAN bilesenleri tanimliyor.
+         KURAL: hepsi TEMA JETONUYLA yaziliyor, sabit renkle degil. Boylece
+         [data-theme=light] icin ayri bir kurtarma satiri gerekmiyor; iki temada
+         da dogru cikiyor. Studio'nun eski hatasi tam olarak buydu: koyu tema
+         icin sabit renk yazip acik temayi kurtarma katmanina birakmak. */
+      .badge.wr  { color: var(--warn); background: var(--warn-soft); }
+      .badge.ng  { color: var(--neg);  background: var(--neg-soft); }
+      .badge.inf { color: var(--sub-strong); background: var(--inset); }
+      .badge.ai  { color: var(--accent); background: var(--accent-soft); }
+
+      /* Bildirim seridi: karttan ayrisan, durum tasiyan blok. */
+      .st-not {
+        border: 1px solid var(--hair); background: var(--inset); color: var(--ink);
+        border-radius: 12px; padding: 12px 14px; font-size: 13px;
+      }
+      .st-not-ok { border-color: color-mix(in srgb, var(--pos) 30%, transparent);  background: var(--pos-soft);  color: var(--pos); }
+      .st-not-wr { border-color: color-mix(in srgb, var(--warn) 30%, transparent); background: var(--warn-soft); color: var(--warn); }
+      .st-not-ng { border-color: color-mix(in srgb, var(--neg) 30%, transparent);  background: var(--neg-soft);  color: var(--neg); }
+
+      .st-etiket { text-transform: uppercase; letter-spacing: .06em; font-weight: 640; }
+      .st-baslik { font-size: 14px; font-weight: 650; color: var(--ink); letter-spacing: -.01em; }
+      .chip.st-uyar { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+
+      /* Studio icinde kalan ham Tailwind renkleri jetona baglaniyor (her iki tema).
+         ⚠️ Bunlar GECICI: sinif donusumunun ikinci turunda kaynaktan kalkacak.
+            Burada durmalarinin sebebi, sablon dizesi icinde kosullu kurulduklari
+            icin tam-dize degisimiyle yakalanamamalari. */
+      /* ⚠️ TEK TEK DEGIL DESENLE: acik liste, opaklik varyanti (text-amber-200/80)
+         eklenince sessizce kapsam disinda kalıyordu. Desen tum aileyi baglar. */
+      .screen[data-screen="studio"] [class*="text-amber-"] { color: var(--warn) !important; }
+      .screen[data-screen="studio"] [class*="text-emerald-"] { color: var(--pos) !important; }
+      .screen[data-screen="studio"] [class*="text-red-"] { color: var(--neg) !important; }
+      .screen[data-screen="studio"] [class*="text-sky-"],
+      .screen[data-screen="studio"] [class*="text-violet-"],
+      .screen[data-screen="studio"] [class*="text-cyan-"] { color: var(--accent) !important; }
+      .screen[data-screen="studio"] [class*="bg-amber-500/"] { background-color: var(--warn-soft) !important; }
+      .screen[data-screen="studio"] [class*="bg-emerald-500/"] { background-color: var(--pos-soft) !important; }
+      .screen[data-screen="studio"] [class*="bg-red-500/"] { background-color: var(--neg-soft) !important; }
+      .screen[data-screen="studio"] [class*="bg-violet-500/"],
+      .screen[data-screen="studio"] [class*="bg-sky-500/"] { background-color: var(--accent-soft) !important; }
+      .screen[data-screen="studio"] [class*="border-amber-500/"] { border-color: color-mix(in srgb, var(--warn) 30%, transparent) !important; }
+      .screen[data-screen="studio"] [class*="border-emerald-500/"] { border-color: color-mix(in srgb, var(--pos) 30%, transparent) !important; }
+      .screen[data-screen="studio"] [class*="border-red-500/"] { border-color: color-mix(in srgb, var(--neg) 30%, transparent) !important; }
+      .screen[data-screen="studio"] [class*="border-violet-500/"],
+      .screen[data-screen="studio"] [class*="border-sky-500/"] { border-color: color-mix(in srgb, var(--accent) 30%, transparent) !important; }
+      .screen[data-screen="studio"] .border-white\/10,
+      .screen[data-screen="studio"] .border-white\/20 { border-color: var(--hair) !important; }
+      .screen[data-screen="studio"] .divide-white\/5 > * + * { border-color: var(--hair) !important; }
+      .screen[data-screen="studio"] .bg-black\/30,
+      .screen[data-screen="studio"] .bg-black\/40 { background-color: var(--field) !important; }
+
+      /* Studio kartlari arasinda AI Gorunurluk ile ayni ritim. */
+      .screen[data-screen="studio"] .vis-sub > div > * + * { margin-top: 20px; }
+
+    </style>
   </head>
   <body class="min-h-screen font-sans antialiased">
     <!-- Üst bar -->

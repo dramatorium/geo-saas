@@ -495,23 +495,53 @@ function renderOverview(){
        olmayan sayfalari varmis gibi gosterirdi.
        NOT: bu yorum bir JS sablon dizesinin ICINDE; ters tirnak KULLANILAMAZ
        (kullanilirsa sablon erken kapanir ve panel komple bozulur). -->
+  <!-- ═══════════ EKRAN: CONTENT STUDIO ═══════════
+       UYARI: bu yoruma TERS TIRNAK koyma (sablon dizesini bitirir).
+       08-17'de YENIDEN KURULDU. Eskiden dort kutu alt alta duran tek bir
+       main.wrap idi: ne sol menu vardi ne panelin kart dili. Olculdu: ekranin
+       1333 sinifindan yalniz 2'si panelin tasarim sistemindendi (%0), oysa
+       Ayarlar ekrani %41 kullaniyor. Sonuc, kullanicinin bildirdigi hal:
+       gri ustune gri, kartlar zeminden ayrismiyor.
+       Yapi AI GORUNURLUK ekranindan KOPYALANMADI, AYNISI KULLANILDI:
+       vis-layout + aside.subnav + vis-sub. ovSwitch ve tiklama delegasyonu bu
+       sozlesmeyi zaten genel olarak yonetiyor, yani yeni hicbir JS gerekmedi.
+       Ilk panel hidden DEGIL, kalanlar hidden: delegasyon ilk tiklamada
+       devraliyor. Sira bozulursa ekran bos acilir. -->
   <section class="screen" data-screen="studio" style="display:none">
     <section class="hero">
       <div class="greet">
         <div>
           <h1>Content Studio</h1>
-          <p class="sub">Sayfalarinizin baslik, aciklama, sosyal ve schema alanlarini duzenleyin;
-             onaylayin ve hedefe teslim edin. Onaylamadiginiz hicbir sey yayinlanmaz.</p>
+          <p class="sub">Sayfalarınızın başlık, açıklama, sosyal ve schema alanlarını düzenleyin;
+             onaylayın ve hedefe teslim edin · <b class="tn-name">siteniz</b></p>
         </div>
       </div>
     </section>
-    <main class="wrap" style="display:grid; gap:16px">
-      <div id="studio-overview" class="space-y-3"></div>
-      <div id="studio-brand"></div>
-      <div id="studio-install"></div>
-      <div id="studio-docs" class="rounded-2xl border border-white/10 bg-white/5 p-4"></div>
-      <div id="studio-detail"></div>
-    </main>
+    <div class="screen-body">
+     <div class="vis-layout">
+      <aside class="subnav">
+        <button class="subnav-item active" data-sub="genel"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>Genel Bakış</button>
+        <button class="subnav-item" data-sub="sayfalar"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span>Sayfalar</button>
+        <button class="subnav-item" data-sub="marka"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 4.4 3.2 8.2 8 9 4.8-.8 8-4.6 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>Marka Profili</button>
+        <button class="subnav-item" data-sub="baglanti"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg></span>Bağlantılar</button>
+      </aside>
+      <div class="vis-content">
+        <div class="vis-sub" data-sub="genel">
+          <div id="studio-overview"></div>
+        </div>
+        <div class="vis-sub" data-sub="sayfalar" hidden>
+          <div id="studio-docs"></div>
+          <div id="studio-detail"></div>
+        </div>
+        <div class="vis-sub" data-sub="marka" hidden>
+          <div id="studio-brand"></div>
+        </div>
+        <div class="vis-sub" data-sub="baglanti" hidden>
+          <div id="studio-install"></div>
+        </div>
+      </div>
+     </div>
+    </div>
   </section><!-- /ekran: studio -->
 
   <section class="screen" data-screen="visibility" style="display:none">
