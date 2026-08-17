@@ -101,8 +101,20 @@ function addReason(reasons, code, severity, title, evidence, explanation) {
   reasons.push({ code, severity, title, evidence, explanation });
 }
 
-function addAction(actions, priority, title, why, how, options = {}) {
+/**
+ * ⚠️⚠️ `code` AKSIYONUN KALICI KIMLIGI, metin degil. Iki yer ona bagli:
+ *    1) `controllers/insightsController.js` → `createActionKey` ilerlemeyi
+ *       (yapildi/yapilmadi) bu koda gore esliyor. Eskiden anahtar
+ *       title+how+targetQueries HASH'iydi; metin LLM ile uretilir hale gelince
+ *       her uretimde anahtar degisir ve kullanicinin "yapildi" isareti silinirdi.
+ *    2) `services/insights/actionWriter.js` LLM'in SECEBILECEGI aksiyonlari bu
+ *       kod kumesiyle sinirliyor, yani model yeni bir is TURU uyduramiyor.
+ * ⚠️ Kod bir kez yayina cikinca DEGISTIRILEMEZ: degistirmek o aksiyonun tum
+ *    `ActionProgress` gecmisini kopartir.
+ */
+function addAction(actions, code, priority, title, why, how, options = {}) {
   actions.push({
+    code,
     priority,
     title,
     why,
@@ -225,6 +237,7 @@ export function buildCitationCoaching({
     );
     addAction(
       actions,
+      'ilk_tarama',
       'high',
       'İlk atıf taramasını çalıştır',
       'Koçluk katmanı gerçek tarama verisi olmadan güvenilir öneri üretemez.',
@@ -353,6 +366,7 @@ export function buildCitationCoaching({
   if (failingQueries.length) {
     addAction(
       actions,
+      'niyet_icerik_blogu',
       'high',
       'Görünmediğiniz sorgular için niyet odaklı içerik bloğu ekle',
       'En büyük kayıp, marka-nötr satın alma sorgularında oluşuyor.',
@@ -369,6 +383,7 @@ export function buildCitationCoaching({
   if (topCompetitors.length && clientGap < 0) {
     addAction(
       actions,
+      'guven_sinyali',
       'high',
       'Rakiplerin geçtiği cevaplara karşı güven sinyali ekle',
       'AI cevapları rakipleri tercih ediyorsa sizin sayfanızda karşılaştırılabilir güven sinyali azdır.',
@@ -391,6 +406,7 @@ export function buildCitationCoaching({
       `${item.domain} (${item.gapCount} kaynak seçimi)`);
     addAction(
       actions,
+      'otorite_kaynaklari',
       'high',
       'AI’ın kullandığı otorite ve dizin kaynaklarında yer alın',
       `AI cevaplarında sizi göstermeyen sorgularda şu bağımsız kaynaklar seçiliyor: ${domains.join(', ')}.`,
@@ -409,6 +425,7 @@ export function buildCitationCoaching({
     const top = googleOpportunity.opportunities.slice(0, 5);
     addAction(
       actions,
+      'google_ctr_firsati',
       'high',
       'Google fırsatı: hazır sıralamada tıklama kazan',
       `Şu sorgularda zaten ilk sayfada sıradasınız ama beklenenin altında tıklanıyorsunuz (toplam ~${Math.round(googleOpportunity.summary.totalPotentialClicks)} potansiyel ek tıklama): ${top.map((o) => `"${o.query}" (poz. ${Math.round(o.position)}, %${(o.ctr * 100).toFixed(1)} CTR)`).join(', ')}.`,
@@ -424,6 +441,7 @@ export function buildCitationCoaching({
   if (faqCount < 6) {
     addAction(
       actions,
+      'sss_genislet',
       'medium',
       'SSS bölümünü AI cevap formatına göre genişlet',
       'FAQPage ve kısa cevaplar AI özetlerine kolay girer.',
@@ -439,6 +457,7 @@ export function buildCitationCoaching({
   if (sameAsCount < 3) {
     addAction(
       actions,
+      'entity_baglari',
       'medium',
       'Marka/entity bağlarını güçlendir',
       'AI motorları işletmenin aynı varlık olduğunu farklı profillerden doğrular.',
@@ -450,6 +469,7 @@ export function buildCitationCoaching({
   if (contentScore !== null && contentScore < env.CONTENT_GAP_THRESHOLD) {
     addAction(
       actions,
+      'konu_ortusmesi',
       'medium',
       'Rakiplerle düşük örtüşen konu alanlarını tamamla',
       'Semantik skor, rakiplerin kapsadığı bazı kavramların sizin içerikte zayıf kaldığını gösteriyor.',
@@ -464,6 +484,7 @@ export function buildCitationCoaching({
   if (!hasJsonLd || !hasLlmsTxt) {
     addAction(
       actions,
+      'injector_dogrula',
       'high',
       'Injector ve varlık yayınını doğrula',
       'AI motorlarının göreceği JSON-LD ve llms.txt yayında değilse içerik gücü tam taşınmaz.',
@@ -475,6 +496,7 @@ export function buildCitationCoaching({
   if (confidenceBand !== null && (confidence?.n < 12 || confidenceBand >= 35)) {
     addAction(
       actions,
+      'ikinci_olcum',
       'low',
       'Karar vermeden önce ikinci ölçümü al',
       'AI cevapları oynaktır; tek ölçüm bazen yanıltıcı olabilir.',
@@ -486,6 +508,7 @@ export function buildCitationCoaching({
   if (!actions.length) {
     addAction(
       actions,
+      'avantaji_koru',
       'low',
       'Mevcut avantajı koru ve tazelik sinyali ekle',
       'Mevcut ölçümde belirgin teknik veya içerik açığı görünmüyor.',
