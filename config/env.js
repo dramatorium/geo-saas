@@ -234,6 +234,18 @@ const SCHEMA = {
     type: 'string',
     required: false,
   },
+  /* ⚠️⚠️ SEMBOLİK TEST PAKETİ ANAHTARI. 'true' iken katalogda ₺100'e PRO veren
+     bir tek çekim paketi beliriyor. Amacı ödeme hattının GERÇEKTEN para alıp
+     almadığını düşük tutarla denemek.
+     ⚠️ VARSAYILAN KAPALI ve kapalıyken paket HİÇ VAR OLMUYOR (katalogda satır
+        yok), yani uç bilinen bir id ile çağrılsa bile 400 döner. "Gizli ama
+        var" bir paket, kaynağı gören herkes için ₺100'e PRO demek olurdu.
+     ⚠️ Test bitince KAPAT. Açık kaldığını açılış logundaki uyarıdan görürsün. */
+  BILLING_TEST_PAKETI: {
+    type: 'string',
+    required: false,
+    default: 'false',
+  },
   BILLING_RESULT_URL: {
     type: 'string',
     required: false,
@@ -818,6 +830,11 @@ export function reportConfig() {
      gelir kaybından ucuz. */
   if (env.NODE_ENV === 'production' && /sandbox/i.test(env.IYZICO_BASE_URL || '')) {
     console.warn('   ⚠️  DİKKAT: IYZICO_BASE_URL sandbox — üretimde GERÇEK TAHSİLAT YAPILMIYOR.');
+  }
+  /* ⚠️⚠️ AÇIK KALMIŞ TEST PAKETİ = ₺100'E PRO. Sandbox uyarısıyla aynı sınıf:
+     sistem tamamen çalışır görünür ve kimse fark etmez. */
+  if (String(env.BILLING_TEST_PAKETI) === 'true') {
+    console.warn('   ⚠️  DİKKAT: BILLING_TEST_PAKETI AÇIK — ₺100 sembolik paket satın alınabilir. Test bitince kapat.');
   }
   console.log('────────────────────────────────────────────');
   /* eslint-enable no-console */

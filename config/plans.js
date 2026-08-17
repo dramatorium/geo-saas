@@ -637,6 +637,40 @@ function tekCekimTuret(kaynakId, { donem, ayAdedi }) {
   });
 }
 
+/**
+ * ⚠️⚠️ SEMBOLİK TEST PAKETİ — ₺100'e PRO. YALNIZ `BILLING_TEST_PAKETI=true` iken.
+ *
+ * NİYE VAR: ödeme hattının gerçekten para alıp almadığını düşük tutarla
+ * denemek. Banka kartı yolunun sağlayıcı tarafında çalışıp çalışmadığı ancak
+ * GERÇEK bir tahsilatla kesinleşir; sandbox bunu tam göstermiyor.
+ *
+ * ⚠️ KAPALIYKEN KATALOGDA HİÇ YOK. Bayrak kapalıysa bu id ile uç çağrılsa bile
+ *    `getOneTimePackage` null döner ve 400 alınır. "Gizli ama var" bırakmak,
+ *    kaynağı gören herkes için ₺100'e PRO demek olurdu.
+ * ⚠️ Limitleri `yapay-zeka-danismanlik`ten AYNEN geliyor: test paketi gerçek
+ *    paketten farklı yetki verirse test ettiğin şey ürün olmaz.
+ * ⚠️ SÜRESİ 1 AY. Tek çekim yolu süre bitiriciye bağlı olduğu için yanlışlıkla
+ *    satılsa bile erişim bir ay sonra kendiliğinden kapanır.
+ * ⚠️ TEST BİTİNCE BAYRAĞI KAPAT. Açık kaldığını açılış logu söylüyor.
+ */
+export const TEST_PAKETI_ID = 'yapay-zeka-danismanlik-test-100';
+
+function testPaketi() {
+  const kaynak = BILLING_PACKAGES['yapay-zeka-danismanlik'];
+  return Object.freeze({
+    id: TEST_PAKETI_ID,
+    name: 'Yapay Zeka Danışmanlığı (₺100 sembolik test)',
+    billingType: 'ONE_TIME',
+    interval: 'AYLIK',
+    ayAdedi: 1,
+    plan: kaynak.plan,
+    priceTRY: 100,
+    kaynakPaketId: 'yapay-zeka-danismanlik',
+    testPaketi: true,
+    limitler: kaynak.limitler,
+  });
+}
+
 export const ONE_TIME_PACKAGES = Object.freeze({
   ...Object.fromEntries(
     ['seo-danismanlik', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik'].flatMap((id) => [
@@ -644,6 +678,13 @@ export const ONE_TIME_PACKAGES = Object.freeze({
       [`${id}-tek-yillik`, tekCekimTuret(id, { donem: 'YILLIK', ayAdedi: 12 })],
     ]),
   ),
+  /* Bayrak kapalıyken bu anahtar HİÇ eklenmiyor (yayılan nesne boş). */
+  /* ⚠️ `process.env` DOĞRUDAN OKUNUYOR, `config/env.js` üzerinden DEĞİL. İki
+     sebep: (1) bu dosya başka hiçbir şey import etmiyor ve o özelliği korumak
+     istiyoruz; (2) `env.js` modül önbelleğinde bir kez değerleniyor, yani
+     bayrağı test içinde değiştirip katalogu yeniden yüklemek işe yaramıyordu.
+     Davranış aynı: tanımsızken de 'false'ken de kapalı. */
+  ...(String(process.env.BILLING_TEST_PAKETI) === 'true' ? { [TEST_PAKETI_ID]: testPaketi() } : {}),
 });
 
 /** Tek çekim paketini id ile getirir; yoksa `null`. */
