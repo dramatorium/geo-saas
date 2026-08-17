@@ -60,3 +60,44 @@ test('eski denemeler (pencere dışı) sayılmaz → kilit yok', async () => {
     'pencere dışı eski denemeler kilit tetiklememeli'
   );
 });
+
+test('kilit MESRU SAHIBI disarida birakmiyor (dogru parola gecmeli)', async () => {
+  /* ⚠️⚠️ Kontrol parola dogrulamadan ONCE kosuyor ve e-postayi TUM IP'ler
+     boyunca sayiyordu: saldirgan 5 farkli IP'den 5 yanlis deneme yapinca
+     hesabin MESRU SAHIBI, DOGRU parolayla, 429 aliyordu. Pencere 15 dakika ve
+     her 15 dakikada 5 istek tekrarlanirsa kilit SURESIZ suruyor; maliyeti gunde
+     ~480 istek. Yani kilit, korumak istedigi hesabi kilitlemenin araci
+     oluyordu.
+     ⚠️ Kilit KALDIRILMADI: bir sonraki iddia yanlis parolayla gelenin hala 429
+        aldigini kilitliyor. */
+  const bcrypt = (await import('bcryptjs')).default;
+  const hash = await bcrypt.hash('dogru-parola', 4);
+  prisma.__seed('workspace', [{ id: 'ws-lock', name: 'W', plan: 'FREE' }]);
+  prisma.__seed('user', [{
+    id: 'u-lock', email: EMAIL, password: hash, role: 'CLIENT',
+    workspaceId: 'ws-lock', sessionVersion: 0, emailVerifiedAt: new Date(),
+  }]);
+  seedFailures(5); // saldirgan esigi doldurdu
+
+  const res = mockRes();
+  await login(mockReq({ body: { email: EMAIL, password: 'dogru-parola' }, ip: IP }), res);
+  assert.equal(res.statusCode, 200, 'dogru parolayla gelen mesru sahip 429 aliyor');
+  assert.ok(res.body?.token, 'giris basarili olmali');
+});
+
+test('kilit YANLIS parolada hala uygulaniyor (gercek tahmin denemeleri durur)', async () => {
+  const bcrypt = (await import('bcryptjs')).default;
+  const hash = await bcrypt.hash('dogru-parola', 4);
+  prisma.__seed('workspace', [{ id: 'ws-lock2', name: 'W', plan: 'FREE' }]);
+  prisma.__seed('user', [{
+    id: 'u-lock2', email: EMAIL, password: hash, role: 'CLIENT',
+    workspaceId: 'ws-lock2', sessionVersion: 0, emailVerifiedAt: new Date(),
+  }]);
+  seedFailures(5);
+
+  await assert.rejects(
+    login(mockReq({ body: { email: EMAIL, password: 'yanlis' }, ip: IP }), mockRes()),
+    (err) => /başarısız giriş/i.test(err.message),
+    'yanlis parolayla gelen hala kilitlenmeli',
+  );
+});

@@ -68,7 +68,13 @@ export async function verifyBoostRunHandler(req, res) {
     try {
       deploy = await verifyBoostDeployment(runId);
     } catch (err) {
-      deploy = { error: err.message };
+      /* ⚠️⚠️ HAM MESAJ GÖVDEYE GİTMİYOR (08-17 hata düzeltmesi). `err.message`
+         axios iç adresini ya da Prisma metnini taşıyabiliyor ve bu yanıt 200
+         `error:false` olduğu için `errorHandler.clientMessage()` bu yolu HİÇ
+         görmüyordu, yani prod maskesi devreye girmiyordu. Gövdede yalnız
+         makine-okur kod var; mesaj loga ve Sentry'ye gidiyor. */
+      logger.warn('[boost] dağıtım doğrulaması patladı', { runId, error: err?.message });
+      deploy = { error: true, code: 'DEPLOY_VERIFY_FAILED' };
     }
   }
   const afterDeploy = await prisma.boostRun.findFirst({ where: { id: runId, tenantId } });
@@ -76,7 +82,9 @@ export async function verifyBoostRunHandler(req, res) {
     try {
       impact = await measureBoostImpact(runId);
     } catch (err) {
-      impact = { error: err.message };
+      // ⚠️ Aynı gerekçe (bkz. yukarı): ham mesaj yerine makine-okur kod.
+      logger.warn('[boost] etki ölçümü patladı', { runId, error: err?.message });
+      impact = { error: true, code: 'IMPACT_MEASURE_FAILED' };
     }
   }
 

@@ -86,12 +86,36 @@ const AUTH_FAIL_ACTIONS = ['login_failed', 'login_2fa_failed'];
  * başarısız giriş hacmi düşük + audit 365g'e budanır → ucuz). Defansif: model yoksa 0/0.
  * @returns {Promise<{ byEmail:number, byIp:number }>}
  */
+/**
+ * Sayım için taranacak EN FAZLA satır. Kilit eşiklerinin (e-posta 5, IP 20)
+ * çok üstünde tutuluyor: kararı etkilemez, patolojik hacmi keser.
+ */
+const AUTH_FAIL_SCAN_CAP = 1000;
+
 export async function countRecentAuthFailures({ email, ip, withinMs = 15 * 60 * 1000, now = Date.now(), db = prisma } = {}) {
   if (!db?.auditLog?.findMany) return { byEmail: 0, byIp: 0 };
   const cutoff = now - withinMs;
   let rows;
   try {
-    rows = await db.auditLog.findMany({ where: { action: { in: AUTH_FAIL_ACTIONS } } });
+    /* ⚠️⚠️ PENCERE SORGUYA TAŞINDI + TAVAN KONDU (08-17 hata düzeltmesi).
+       Eskiden 365 GÜNLÜK tablonun TAMAMI belleğe çekilip JS'te süzülüyordu ve
+       gerekçesi "başarısız giriş hacmi düşük" idi. Ama hacim SALDIRGANIN
+       kontrolünde: kilit e-posta başına 5, IP başına 20 / 15 dk olduğu için IP
+       döndüren biri satır yazmaya sınırsız devam eder ve yazdığı her satır
+       BUNDAN SONRAKİ HER GİRİŞİ yavaşlatır. Kaba hesap: 100 IP ≈ günde 192 bin
+       satır, 30 günde ~5,7 milyon satır ve hepsi her girişte ağdan geçiyor.
+       `authLimiter` `passOnStoreError: true` olduğu için Redis düşerse
+       10/dk tavanı da kalkıyor.
+       Ölçüldü: 100.000 satır, hepsi pencere dışı, sonuç `{byEmail:0, byIp:0}`.
+       ⚠️ `gte` desteklemeyen sahte istemci için JS süzgeci AYNEN duruyor; sorgu
+          süzgeci onu değiştirmiyor, yalnız ağdan gelen satırı sınırlıyor.
+       ⚠️ Tavan eşiklerin çok üstünde (20 × 50): kilit kararını etkilemez ama
+          patolojik hacmi keser. */
+    rows = await db.auditLog.findMany({
+      where: { action: { in: AUTH_FAIL_ACTIONS }, createdAt: { gte: new Date(cutoff) } },
+      orderBy: { createdAt: 'desc' },
+      take: AUTH_FAIL_SCAN_CAP,
+    });
   } catch (err) {
     logger.warn('[audit] başarısız-giriş sayımı hatası (fail-open)', { error: err.message });
     return { byEmail: 0, byIp: 0 };

@@ -55,16 +55,28 @@ router.post('/logout-all', authenticate, asyncHandler(logoutAll));
 router.get('/me', authenticateOnboarding, asyncHandler(getMe));
 router.patch('/me', authenticate, asyncHandler(updateMe));
 router.patch('/workspace/brand', authenticate, asyncHandler(updateMyWorkspaceBrand));
-router.post('/change-password', authenticate, asyncHandler(changePassword));
+/* ⚠️⚠️ PAROLA İSTEYEN KİMLİKLİ UÇLARDA DA HIZ SINIRI (08-17 hata düzeltmesi).
+   `authLimiter` yalnız PUBLIC uçlarda vardı (register, login, forgot/reset,
+   refresh, accept-invite). Oysa `change-password`, `2fa/disable` ve `DELETE /me`
+   gövdede PAROLA alıyor ve ayırt edilebilir 401 dönüyor: erişim jetonu ele
+   geçmiş bir hesapta parola sürekli denenebiliyordu ve İKİ savunma katmanının
+   İKİSİ DE bunu görmüyordu (ne limitleyici ne denetim kaydı, dolayısıyla
+   `AUTH_FAIL_ACTIONS` sayımına da girmiyordu).
+   `authController`ın kendi notu hesap kilidini "IP-bazlı authLimiter'a EK
+   katman" diye tanımlıyor; bu uçlarda ikisi de yoktu ve tek doğal fren bcrypt
+   maliyetiydi (~4 deneme/sn).
+   ⚠️ `2fa/setup` ve `2fa/enable` de aynı kovaya alındı: ikisi de 2FA kurulum
+      akışının parçası ve kaba kuvvetle denenmelerinin meşru bir sebebi yok. */
+router.post('/change-password', authenticate, authLimiter, asyncHandler(changePassword));
 // 2FA / TOTP (#4): kurulum (QR) → etkinleştir (kod doğrula + yedek kodlar) → devre dışı (parola).
-router.post('/2fa/setup', authenticate, asyncHandler(setup2fa));
-router.post('/2fa/enable', authenticate, asyncHandler(enable2fa));
-router.post('/2fa/disable', authenticate, asyncHandler(disable2fa));
+router.post('/2fa/setup', authenticate, authLimiter, asyncHandler(setup2fa));
+router.post('/2fa/enable', authenticate, authLimiter, asyncHandler(enable2fa));
+router.post('/2fa/disable', authenticate, authLimiter, asyncHandler(disable2fa));
 // Workspace daveti: oluştur (JWT, kendi workspace'i) + kabul et (public, kayıt akışı).
 router.post('/invite', authenticate, asyncHandler(createWorkspaceInvite));
 router.post('/accept-invite', authLimiter, asyncHandler(acceptWorkspaceInvite));
 // Kendi hesabını sil (self-servis, KVKK). Parola re-auth gövdede.
-router.delete('/me', authenticate, asyncHandler(deleteOwnAccount));
+router.delete('/me', authenticate, authLimiter, asyncHandler(deleteOwnAccount));
 // Yeni kullanıcı oluşturma yalnız ADMIN.
 router.post('/users', authenticate, checkRole(['ADMIN']), asyncHandler(createUser));
 

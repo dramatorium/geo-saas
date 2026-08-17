@@ -1203,6 +1203,18 @@ export async function getSerpRank(req, res) {
 export async function trackSerpRank(req, res) {
   const { tenantId } = req.params;
   const result = await trackTenantSerpRank(tenantId);
+  /* ⚠️⚠️ ARIZA 200 DÖNMÜYOR (08-17 hata düzeltmesi). Servis hatayı yutup
+     `{skipped:true, reason:'error', error: err.message}` döndürüyor ve uç
+     `result.skipped ? 200 : 201` yazdığı için ARIZA `200 error:false` olarak
+     çıkıyordu: `errorHandler`a hiç uğramıyor, tek satır log ve tek Sentry olayı
+     üretmiyor, ve sağlayıcı/DB metni doğrudan gövdede gidiyordu.
+     Bu tam olarak 08-14'te AYNI DOSYADA düzeltilmiş sınıf: `runTechnicalCrawl`
+     artık no_tenant→404, no_url→409, error→502 ayrımını yapıyor ve başlığında
+     "hepsini 200 diye göstermek panelde yeşil 'tamamlandı' basıyordu" yazıyor.
+     İki kardeş uç eski sözleşmede kalmıştı. */
+  if (result.skipped && result.reason === 'error') {
+    throw new AppError('Sıralama ölçümü tamamlanamadı, sonuç kaydedilmedi. Bir süre sonra tekrar deneyin.', 502, { code: 'SERP_RANK_FAILED' });
+  }
   res.status(result.skipped ? 200 : 201).json({ error: false, ...result });
 }
 
@@ -1288,6 +1300,18 @@ export async function runCompetitorCrawl(req, res) {
   const competitor = await prisma.competitor.findUnique({ where: { id: competitorId }, select: { id: true, tenantId: true } });
   if (!competitor || competitor.tenantId !== tenantId) throw new AppError('Rakip bulunamadı.', 404);
   const result = await crawlCompetitorSite(competitorId);
+  /* ⚠️⚠️ ARIZA 200 DÖNMÜYOR (08-17 hata düzeltmesi). Servis hatayı yutup
+     `{skipped:true, reason:'error', error: err.message}` döndürüyor ve uç
+     `result.skipped ? 200 : 201` yazdığı için ARIZA `200 error:false` olarak
+     çıkıyordu: `errorHandler`a hiç uğramıyor, tek satır log ve tek Sentry olayı
+     üretmiyor, ve sağlayıcı/DB metni doğrudan gövdede gidiyordu.
+     Bu tam olarak 08-14'te AYNI DOSYADA düzeltilmiş sınıf: `runTechnicalCrawl`
+     artık no_tenant→404, no_url→409, error→502 ayrımını yapıyor ve başlığında
+     "hepsini 200 diye göstermek panelde yeşil 'tamamlandı' basıyordu" yazıyor.
+     İki kardeş uç eski sözleşmede kalmıştı. */
+  if (result.skipped && result.reason === 'error') {
+    throw new AppError('Rakip taraması tamamlanamadı, sonuç kaydedilmedi. Bir süre sonra tekrar deneyin.', 502, { code: 'COMPETITOR_CRAWL_FAILED' });
+  }
   res.status(result.skipped ? 200 : 201).json({ error: false, ...result });
 }
 

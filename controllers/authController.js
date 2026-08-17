@@ -67,15 +67,30 @@ export async function login(req, res) {
   // deneme + Redis düşse bile çalışan DB-temelli ikinci katman. Sayım hatası = fail-open
   // (kullanılabilirlik > katılık; recordAudit zaten asla fırlatmaz).
   const fails = await countRecentAuthFailures({ email, ip: req.ip, withinMs: AUTH_LOCK_WINDOW_MS });
-  if (fails.byEmail >= AUTH_LOCK_EMAIL_MAX || fails.byIp >= AUTH_LOCK_IP_MAX) {
+  const kilitli = fails.byEmail >= AUTH_LOCK_EMAIL_MAX || fails.byIp >= AUTH_LOCK_IP_MAX;
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  const parolaDogru = Boolean(user) && await bcrypt.compare(password, user.password);
+
+  /* ⚠️⚠️ PAROLA DOĞRUYSA KİLİT UYGULANMIYOR (08-17 hata düzeltmesi). Kontrol
+     parola doğrulamadan ÖNCE koşuyor ve e-postayı TÜM IP'ler boyunca sayıyordu:
+     saldırgan 5 farklı IP'den 5 yanlış deneme yapınca hesabın MEŞRU SAHİBİ,
+     DOĞRU parolayla, 429 alıyordu. Pencere 15 dakika ve her 15 dakikada 5 istek
+     tekrarlanırsa kilit SÜRESİZ sürüyor; maliyeti günde ~480 istek. Yani kilit,
+     korumak istediği hesabı kilitlemenin aracı oluyordu.
+     ⚠️ Kilit KALDIRILMIYOR: yanlış parolayla gelen istek hâlâ 429 alıyor, yani
+        gerçek tahmin denemeleri aynen duruyor. Değişen tek şey, doğru parolayı
+        bilenin dışarıda kalmaması.
+     ⚠️ Bu, zamanlama farkını da azaltıyor: `bcrypt.compare` artık her iki dalda
+        da koşuyor. */
+  if (kilitli && !parolaDogru) {
     await recordAudit({ action: 'login_locked', ip: req.ip, meta: { email, byEmail: fails.byEmail, byIp: fails.byIp } });
     throw new AppError('Çok fazla başarısız giriş denemesi. Lütfen birkaç dakika sonra tekrar deneyin.', 429, {
       code: 'TOO_MANY_ATTEMPTS',
     });
   }
 
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !(await bcrypt.compare(password, user.password))) {
+  if (!parolaDogru) {
     await recordAudit({ action: 'login_failed', userId: user?.id || null, ip: req.ip, meta: { email } });
     throw new AppError('Geçersiz kimlik bilgileri.', 401);
   }
