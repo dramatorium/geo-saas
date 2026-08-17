@@ -660,6 +660,25 @@ function actionFromRecord(record, metrics) {
  *      aksiyondan çıkarıyor (metni LLM değiştirmeden önceki hâli), yani eşleme
  *      LLM üretimi devredeyken de doğru kalıyor.
  */
+/**
+ * Tamamlanan bir aksiyonun kaç TAM TARAMA sonra listeden düşeceği.
+ *
+ * ⚠️ 1 olamaz: `buildActionScoreObservation` tamamlamadan sonraki İLK taramayı
+ *    kullanıyor, yani kullanıcı "yaptığım iş skoru oynattı mı" gözlemini
+ *    görmeden aksiyon kaybolurdu.
+ */
+const TAMAMLANAN_DUSME_TARAMASI = 2;
+
+/** Tamamlama anından SONRA koşmuş tam tarama sayısı. */
+function tamamlanmaSonrasiTaramaSayisi(record, metrics) {
+  const bitis = toDate(record?.completedAt);
+  if (!bitis) return 0;
+  return asArray(metrics).filter((metric) => {
+    const t = toDate(metric?.scannedAt);
+    return t && t.getTime() > bitis.getTime();
+  }).length;
+}
+
 export function attachActionProgress(coaching, records, metrics, eskiAnahtarlar = new Map()) {
   const recordsByKey = new Map(records.map((record) => [record.actionKey, record]));
   const currentKeys = new Set();
@@ -675,6 +694,22 @@ export function attachActionProgress(coaching, records, metrics, eskiAnahtarlar 
       record = recordsByKey.get(eskiAnahtar);
       eskiKullanilan.add(eskiAnahtar);
     }
+
+    /* ⚠️⚠️ TAMAMLANAN İŞ SONSUZA KADAR LİSTEDE KALMIYOR (08-17). Ölçüm hâlâ
+       aynı sinyali verdiği sürece aksiyon tetiklenmeye devam ediyor, yani
+       kullanıcı bitirdiği işi her açılışta tekrar görüyordu. İki tam taramadan
+       sonra listeden düşüyor ve "Tamamlananlar" geçmişine geçiyor.
+       ⚠️ NEDEN 2, 1 DEĞİL: `buildActionScoreObservation` tamamlamadan SONRAKİ
+          İLK taramayı kullanıyor. Bir taramada düşürseydik kullanıcı "yaptığım
+          iş skoru oynattı mı" gözlemini hiç göremeden aksiyon kaybolurdu.
+       ⚠️ Listeden düşen kaydın anahtarı `currentKeys`e GİRMİYOR, bu yüzden
+          aşağıdaki `completedActions` süzgeci onu kendiliğinden geçmişe alıyor;
+          ayrı bir taşıma koduna gerek yok. */
+    if (record?.completedAt
+      && tamamlanmaSonrasiTaramaSayisi(record, metrics) >= TAMAMLANAN_DUSME_TARAMASI) {
+      return null;
+    }
+
     currentKeys.add(actionKey);
     return {
       ...action,
@@ -686,7 +721,7 @@ export function attachActionProgress(coaching, records, metrics, eskiAnahtarlar 
       scoreObservation: buildActionScoreObservation(record, metrics),
       source: 'current',
     };
-  });
+  }).filter(Boolean);
 
   /* ⚠️⚠️ SIRALAMA SUNUCUDA (08-17). Sırayı artık model belirliyor ve model
      neyin YAPILDIĞINI bilmiyor, yani tamamlanmış bir işi başa koyabilir.

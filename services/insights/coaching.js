@@ -206,6 +206,20 @@ export function buildCitationCoaching({
   const contentBrief = fanOut
     ? buildContentBrief(failingQueries[0].query, { sector: fanOutSector, city: tenant?.city || '', coverage: fanOut })
     : null;
+  /* ⚠️⚠️ AKSİYON BLOĞUNUN ÜSTÜNE TAŞINDI (08-17). Bu iki ölçüm eskiden yalnız
+     dönüş nesnesinin İÇİNDE hesaplanıyordu, yani panele gidiyor ama hiçbir
+     aksiyona dönüşmüyordu: ölçüyorduk, söylemiyorduk. Aksiyon havuzu 11'den
+     15'e çıkarılırken buradaki dördü de MEVCUT ama kullanılmayan sinyallerden
+     türetildi; hiçbiri yeni bir ölçüm uydurmuyor. */
+  const factuality = summarizeFactuality(
+    Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : [],
+  );
+  const personaCoverage = buildPersonaCoverage(
+    fanOutSector,
+    asArray(tenant?.trackedQueries),
+    { city: tenant?.city || '' },
+  );
+
   const reasons = [];
   const actions = [];
 
@@ -505,6 +519,81 @@ export function buildCitationCoaching({
     );
   }
 
+  /* ══════ 08-17'de eklenen dört aksiyon ══════
+     Hepsi ZATEN ÖLÇÜLEN ama bugüne kadar aksiyona çevrilmemiş sinyallerden
+     türüyor. Havuz 11 -> 15. Yeni ölçüm uydurulmadı; kapalı dünya bozulmuyor.
+     Gerekçe: havuz küçük olduğu için model taramadan taramaya benzer liste
+     üretiyordu (kullanıcı: "aynı şeyleri tekrarlamıyor değil mi?"). */
+
+  /* ⚠️⚠️ EN SERT AKSİYON, EN UZUN SÜRE SESSİZ KALMIŞ OLANI. `factuality` her
+     taramada hesaplanıp panele gidiyordu ama hiçbir aksiyona dönmüyordu: AI
+     motorları işletme hakkında YANLIŞ BİLGİ veriyorsa kullanıcıya "şunu düzelt"
+     denmiyordu. Görünürlüğü artırmaktan önce gelir; yanlış bilgiyle görünmek
+     görünmemekten kötüdür. */
+  if (factuality.alarm && factuality.flaggedRuns > 0) {
+    const ornek = factuality.sample;
+    addAction(
+      actions,
+      'yanlis_bilgi_duzelt',
+      'high',
+      'AI cevaplarındaki yanlış bilgiyi düzelt',
+      `Ölçülen ${factuality.measuredRuns} cevabın ${factuality.flaggedRuns} tanesinde işletmeniz hakkında hatalı bilgi işareti var${ornek?.message ? `: ${ornek.message}` : '.'}`,
+      'Doğru bilgiyi sitenizde tek ve net bir yerde yazın (iletişim, hizmet kapsamı, çalışma saatleri, kuruluş yılı), JSON-LD ile işaretleyin ve llms.txt içine alın. AI motorları çelişkili kaynak bulduğunda eskisini tekrarlamaya devam eder.',
+      {
+        effort: 'medium',
+        expectedImpact: 'Yanlış bilginin tekrarlanma ihtimalini düşürür; motorların ne zaman güncelleyeceği garanti edilemez.',
+        suggestedSections: factuality.flagTypes.slice(0, 4).map((f) => f.label),
+      },
+    );
+  }
+
+  /* Google puan/yorum sinyali: `missing_reviews` GEREKÇESİ vardı, aksiyonu yoktu. */
+  if (typeof tenant?.googleRating !== 'number') {
+    addAction(
+      actions,
+      'yorum_sinyali',
+      'medium',
+      'Google yorum ve puan sinyalini bağla',
+      'Google puanı veya yorum sayısı ölçümde görünmüyor; AI cevapları tercih gerekçesi ararken bu sinyale bakıyor.',
+      'Google İşletme Profilinizi doğrulayın, panelde bağlayın ve müşterilerden yorum isteyin. Puanı ve yorum sayısını sitenizde de yapısal veriyle (AggregateRating) yayınlayın.',
+      { effort: 'low', expectedImpact: 'Güven sinyalini ölçülebilir hale getirir; skoru doğrudan yükselteceği garanti edilmez.' },
+    );
+  }
+
+  /* Persona kapsaması: izlemediğin persona = göremediğin görünürlük açığı. */
+  if (personaCoverage.missing.length) {
+    addAction(
+      actions,
+      'persona_kapsami',
+      'medium',
+      'İzlenmeyen alıcı profillerinin sorgularını ekle',
+      `${personaCoverage.total} alıcı profilinden ${personaCoverage.missing.length} tanesi hiç izlenmiyor, yani o kesimdeki görünürlüğünüz ölçülmüyor bile.`,
+      `Şu profillerin sorgularını izleme listenize ekleyin: ${personaCoverage.missing.slice(0, 3).map((p) => `${p.label} (örn. "${p.suggestedQuery}")`).join('; ')}. Eklediğiniz sorgular bir sonraki taramada ölçülmeye başlar.`,
+      {
+        effort: 'low',
+        expectedImpact: 'Ölçüm kapsamını genişletir; mevcut skoru doğrudan değiştirmez.',
+        suggestedSections: personaCoverage.missing.slice(0, 4).map((p) => p.label),
+      },
+    );
+  }
+
+  /* Huni aşaması: hangi satın alma aşamasında görünmüyorsun. */
+  const zayifAsama = asArray(funnel?.stages).find((s) => s.advice && s.queryCount > 0);
+  if (zayifAsama) {
+    addAction(
+      actions,
+      'huni_asamasi',
+      'medium',
+      `Satın alma hunisinde "${zayifAsama.label}" aşamasını güçlendir`,
+      `${zayifAsama.label} aşamasında ${zayifAsama.queryCount} sorgudan ${zayifAsama.failingCount} tanesinde görünmüyorsunuz. ${zayifAsama.description}`,
+      zayifAsama.advice,
+      {
+        effort: 'medium',
+        targetQueries: asArray(zayifAsama.queries).map((q) => (typeof q === 'string' ? q : q?.query)).filter(Boolean).slice(0, 3),
+      },
+    );
+  }
+
   if (!actions.length) {
     addAction(
       actions,
@@ -557,13 +646,13 @@ export function buildCitationCoaching({
     // C2 — yanıt-içi sıra + duygu (heuristik): "var/yok"un ötesinde nasıl anlatıldığın.
     answerQuality: summarizeAnswerQuality(Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : []),
     // D1 — olgusal doğruluk: AI seni yanlış mı anlatıyor (doğrulanmış veriyle çelişki).
-    factuality: summarizeFactuality(Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : []),
+    factuality,
     // D2 — en zayıf sorgunun fan-out alt-soru kapsaması (içerik boşluğu).
     fanOut,
     // G3 — fan-out'tan üretilmiş içerik brief'i (yazılacak sayfa iskeleti).
     contentBrief,
     // G2 — persona kapsaması: hangi alıcı-zihniyeti sorgularını izliyor/izlemiyorsun.
-    personaCoverage: buildPersonaCoverage(fanOutSector, asArray(tenant?.trackedQueries), { city: tenant?.city || '' }),
+    personaCoverage,
     // Ölçüm gücü: mevcut n ile saptanabilir en küçük fark + 15 puan için gereken koşu (dürüst beklenti).
     measurementPower: metric?.selfMentions?.totalRuns
       ? assessPower((Number(metric.selfMentions.visibilityRate) || 0) * 100, metric.selfMentions.totalRuns, 15)
