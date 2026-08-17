@@ -8,6 +8,7 @@
 import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import logger from '../services/logger.js';
+import { studioNobetDurumu } from '../services/scheduler/studioNobet.js';
 import { completeMetrics, latestCompleteMetric } from '../services/citation/measurement.js';
 import { findCrossWorkspaceDuplicates } from '../services/tenantDedup.js';
 import { listDLQJobs, replayDLQJob, discardDLQJob } from '../services/queue/dlq.js';
@@ -234,6 +235,13 @@ export async function getAdminOverview(req, res) {
     duplicateUrlGroups,
     dataHealth,
     techniqueImpact,
+    /* ⚠️⚠️ NÖBETİN GÖRÜNÜR TEK YÜZEYİ (08-17'de bağlandı). `studioNobetDurumu`
+       yazılmış ama HİÇBİR YERDEN çağrılmıyordu, yani etki nöbetinin ne yaptığını
+       gösteren hiçbir ekran yoktu: nöbet sessizce hiçbir şey ölçmese bile
+       (ki 08-17'de tam bu oluyordu, `take` filtreden önce uygulanıyordu ve
+       kuyruk kalıcı tıkanıyordu) kimse fark edemezdi.
+       Ölçüm görünür değilse ölçüm yoktur. */
+    studioNobet: await studioNobetDurumu(),
   });
 }
 

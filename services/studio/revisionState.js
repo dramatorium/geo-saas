@@ -51,9 +51,18 @@ export const revisionMachine = createStateMachine({
  * geçiş tablosunu ikiye katlardı), ama kullanıcı "bunu makine yazdı"yı görmek
  * zorunda. Kaynak `ContentRevision.origin` alanında ayrı yaşar.
  */
-export function revisionSurfaceLabel(state, origin) {
-  if (state === 'DRAFT' && origin === 'GENERATED_DRAFT') return 'GENERATED_DRAFT';
-  return state;
-}
+/* ⚠️⚠️ `revisionSurfaceLabel` 08-17'de SİLİNDİ ve bu BİLİNÇLİ BİR ÜRÜN KARARI.
+   Sunucuda hiçbir yerden çağrılmıyordu (testi dışında), yani hiç çalışmamış bir
+   kuraldı: "DRAFT + GENERATED_DRAFT -> GENERATED_DRAFT, ama APPROVED olduktan
+   SONRA rozet kaynağı değil DURUMU gösterir".
+   Panel ise başka ve DAHA İYİ bir tasarım uyguluyor: durum rozeti (Taslak /
+   İncelemede / Onaylandı) ile "AI üretimi" köken işareti AYRI iki öğe, ve köken
+   işareti onaydan SONRA da görünür kalıyor.
+   Dürüstlük iddiası olan bir üründe içeriğin AI ürettiği bilgisinin onayla
+   birlikte kaybolması yanlış olurdu; panelinki tek etiketli eski tasarımı
+   geçersiz kılıyor. İki kuralın ikisini birden tutmak, biri hiç çalışmazken,
+   ayrıştıkları gün fark edilmeyecek bir tutarsızlık demekti.
+   Sunucu yanıtına etiket eklemek gerekirse burada yeniden yazılır ve panel de
+   ONA bağlanır; ikisi birden var olmaz. */
 
-export default { REVISION_STATES, revisionMachine, revisionSurfaceLabel };
+export default { REVISION_STATES, revisionMachine };

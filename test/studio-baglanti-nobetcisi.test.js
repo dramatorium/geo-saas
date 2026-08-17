@@ -76,6 +76,31 @@ function cagiranVarMi(sembol, tanimDosyasi) {
  *    Bilerek bağlanmamış bir şey varsa buraya YAZILMAZ, ama o zaman da
  *    mimari dokümanının "YAPILMAYANLAR" başlığında görünmesi gerekir.
  */
+/**
+ * BILEREK BAGLANMAMIS semboller ve GEREKCELERI.
+ *
+ * ⚠️⚠️ BU LISTE NEDEN VAR: "yazilmis ama hicbir yerden cagrilmamis alt sistem"
+ *    bu depoda YEDI kez tekrarlanan bir hata sinifi. Ama her baglanmamis sembol
+ *    hata degil; bazilari BILEREK bekliyor. Farki gorunur kilmadan ikisini
+ *    ayirt etmek imkansiz: gorunmeyen olu kod ile bilincli bir karar ayni sey
+ *    gibi duruyor.
+ *    Buraya bir satir eklemek "bunun baglanmamis olmasi BIR KARARDIR" demek.
+ *    Gerekce yazilmadan satir eklenmemeli.
+ *
+ * ⚠️ Test bu sembollerin HALA baglanmamis oldugunu da dogruluyor: biri
+ *    baglandiginda liste eskimis olur ve buradan cikarilmasi gerekir.
+ */
+const BILEREK_BAGLANMAMIS = [
+  ['verifySignedEnvelope', 'services/connectors/manifest.js',
+    'GELEN yon imza dogrulamasi. Bugunku mimaride Okami WordPress e BASIYOR, '
+    + 'WordPress Okami ye imzali istek GONDERMIYOR; gelen dogrulama PHP tarafinda '
+    + '(okami_verify_signature). Node ikizi, gelen yon acildiginda kullanilacak '
+    + 've SOZLESMEYI iki dilde karsilastiran nobetcinin referansi.'],
+  ['resolveInstallationBySecret', 'services/connectors/installations.js',
+    'Ayni gerekce: sunulan sirdan kurulum cozmek GELEN yon islemidir. '
+    + 'Bugun cagirani yok cunku gelen uc yok.'],
+];
+
 const BAGLI_OLMASI_GEREKENLER = [
   ['enqueueStudioWrite', 'services/queue/index.js', 'AI üretimi kuyruğa girmeli'],
   ['processStudioWrite', 'services/queue/processors/studioWriterProcessor.js', 'kuyruk işlemcisi worker"a kayıtlı olmalı'],
@@ -328,4 +353,19 @@ test('DOCKERFILE C++ katmani COPY . . USTUNDE', () => {
   assert.ok(cpp > -1 && kopya > -1, 'Dockerfile adimlari bulunamadi');
   assert.ok(cpp < kopya, 'C++ derlemesi COPY . . ALTINDA; her deploy bastan derliyor');
   assert.match(df, /COPY site-graph-core\//, 'motor kaynagi ayri kopyalanmiyor');
+});
+
+test("BILEREK BAGLANMAMIS liste GUNCEL (baglanan sembol listede kalmamali)", () => {
+  /* ⚠️ Muafiyet listesi eskiyebilir: bir sembol sonradan baglanirsa burada
+     kalmasi, gercek bir olu kodu gizleyebilecek bir istisna birakir. */
+  const eskimis = [];
+  for (const [sembol, dosya] of BILEREK_BAGLANMAMIS) {
+    const kullanan = cagiranVarMi(sembol, dosya);
+    if (kullanan) eskimis.push(`${sembol} artik ${kullanan} tarafindan kullaniliyor`);
+  }
+  assert.deepEqual(
+    eskimis,
+    [],
+    'su semboller BAGLANDI ama hala "bilerek baglanmamis" listesinde:\n  ' + eskimis.join('\n  '),
+  );
 });

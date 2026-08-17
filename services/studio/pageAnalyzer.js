@@ -44,13 +44,18 @@ export const RULES = Object.freeze([
   { code: 'OG_INCOMPLETE', weight: 6, severity: SEVERITY.INFO, field: 'ogTitle', label: 'Sosyal paylaşım alanları eksik' },
   { code: 'TWITTER_CARD_MISSING', weight: 2, severity: SEVERITY.INFO, field: 'twitterCard', label: 'Kart türü seçilmemiş' },
   { code: 'SCHEMA_MISSING', weight: 10, severity: SEVERITY.WARNING, field: 'schemaJson', label: 'Yapılandırılmış veri yok' },
-  { code: 'ANSWERABLE_MISSING', weight: 0, severity: SEVERITY.INFO, field: 'bodyHtml', label: 'Doğrudan cevaplanabilir bölüm yok' },
+  /* ⚠️⚠️ `ANSWERABLE_MISSING`, `GEO_SHORT_ANSWER` ve `GEO_FAQ` BU LİSTEDEN
+     ÇIKARILDI (08-17 hata düzeltmesi). Üçü de katalogda duruyordu ama
+     `analyzeSignals` içinde HİÇBİRİ emit edilmiyordu: ağırlıkları 0 olduğu için
+     skoru etkilemiyorlardı, ama katalogda olmak "bunu ÖLÇÜYORUZ" demek.
+     Bu modülün başlığındaki söz tam tersini vaat ediyor: "NE ÖLÇMEDİĞİMİZİ DE
+     SÖYLÜYORUZ". Ölçmediğimiz bir şeyi ölçüyormuş gibi listelemek, o sözü
+     sessizce bozuyordu. Üçü de `NOT_MEASURED` listesine taşındı; ölçülmeye
+     başlandıklarında buraya geri gelirler. */
 ]);
 
 /** GEO tarafı: kısa cevap + SSS blokları ayrı puanlanır. */
 export const GEO_RULES = Object.freeze([
-  { code: 'GEO_SHORT_ANSWER', weight: 0, severity: SEVERITY.INFO, label: 'Kısa cevap paragrafı yok' },
-  { code: 'GEO_FAQ', weight: 0, severity: SEVERITY.INFO, label: 'SSS bölümü yok' },
 ]);
 
 /** Bu motorun ÖLÇMEDİĞİ şeyler — panelde açıkça yazılır. */
@@ -60,6 +65,11 @@ export const NOT_MEASURED = Object.freeze([
   'Rakip karşılaştırması',
   'Sayfa açılış hızı',
   'Backlink profili',
+  // ⚠️ Bu üçü daha önce katalogda "ölçülüyor" gibi duruyordu, oysa hiç emit
+  //    edilmiyordu (bkz. yukarıdaki not). Doğru yer burası.
+  'Doğrudan cevaplanabilir bölüm varlığı',
+  'Kısa cevap paragrafı',
+  'SSS bölümü',
 ]);
 
 const MIN_WORDS = 120;

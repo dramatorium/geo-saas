@@ -70,7 +70,17 @@ export async function buildSnapshot({ tenantId, textProvider = null, previousSna
     }
     if (text.includes('<')) text = htmlToText(text);
     if (Buffer.byteLength(text) > MAX_PAGE_TEXT_BYTES) {
-      text = text.slice(0, MAX_PAGE_TEXT_BYTES);
+      /* ⚠️⚠️ BAYT SAYIP KARAKTER KESMEK YANLIŞ (08-17 hata düzeltmesi).
+         Denetim `Buffer.byteLength` ile BAYT sayıyordu ama kesme `slice` ile
+         KARAKTER kesiyordu. Türkçe metinde ç/ğ/ı/ö/ş/ü iki bayt tuttuğu için
+         sonuç sınırın iki katına kadar çıkabiliyordu, yani sınırın koruduğu şey
+         (motora giden toplam boyut) korunmuyordu. Türkçe içerik bu ürünün ana
+         girdisi, yani bu istisna değil kural.
+         ⚠️ `Buffer.slice` UTF-8 karakterini ORTADAN bölebilir; o yüzden kesik
+            bayt dizisi geçerli bir dizeye geri çevriliyor ve son bozuk karakter
+            atılıyor. */
+      const kesik = Buffer.from(text, 'utf8').subarray(0, MAX_PAGE_TEXT_BYTES);
+      text = new TextDecoder('utf-8', { fatal: false }).decode(kesik).replace(/\uFFFD+$/, '');
     }
 
     // İç bağlantılar connectorMetadata içinden geliyor (connector keşfi doldurur).

@@ -15,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { REVISION_STATES, revisionMachine, revisionSurfaceLabel } from '../services/studio/revisionState.js';
+import { REVISION_STATES, revisionMachine } from '../services/studio/revisionState.js';
 import { VALIDATION_STATES, validationMachine, allowsApproval } from '../services/studio/validationState.js';
 import {
   DEPLOYMENT_STATES,
@@ -93,12 +93,12 @@ test('revision: bilinmeyen durum 500 ile düşer, sessizce geçmez', () => {
   });
 });
 
-test('AI taslağı persistence"ta DRAFT, ürün yüzeyinde GENERATED_DRAFT', () => {
-  assert.equal(revisionSurfaceLabel('DRAFT', 'GENERATED_DRAFT'), 'GENERATED_DRAFT');
-  assert.equal(revisionSurfaceLabel('DRAFT', 'HUMAN'), 'DRAFT');
-  // Onaylandıktan sonra rozet artık kaynağı değil DURUMU gösterir.
-  assert.equal(revisionSurfaceLabel('APPROVED', 'GENERATED_DRAFT'), 'APPROVED');
-});
+/* ⚠️ Buradaki `revisionSurfaceLabel` testi 08-17'de KALDIRILDI: fonksiyon
+   üretimde hiçbir yerden çağrılmıyordu, yani test hiç çalışmamış bir kuralı
+   koruyordu. Ürün yüzeyi kuralı artık panelde ve daha zengin: durum rozeti ile
+   "AI üretimi" köken işareti AYRI iki öğe, köken işareti onaydan sonra da
+   görünür kalıyor (dürüstlük iddiası olan bir üründe kaybolmamalı).
+   Bkz. `services/studio/revisionState.js` içindeki gerekçe. */
 
 // ──────────────────────── validation geçişleri ────────────────────────
 

@@ -148,8 +148,19 @@ export async function edgePageHandler(req, res) {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { url: true } });
   if (!tenant?.url) throw new AppError('Tenant adresi tanımlı değil.', 404);
 
-  // Yol → tam adres. Tenant origin"i ile birleştiriyoruz; istemcinin gönderdiği
-  // host DEĞİL (başka bir siteye ait içerik servis edilmesin).
+  /* ⚠️⚠️ YORUM BİR KİLİT VAAT EDİYORDU, KOD ONU YAPMIYORDU (08-17 düzeltmesi).
+     `new URL(rawPath, taban)` mutlak bir adres verilirse TABANI TAMAMEN YOK
+     SAYIYOR: `new URL('https://baska.com/x', 'https://musteri.com')` sonucu
+     `https://baska.com/x`. Protokol-göreli `//baska.com/x` de aynı.
+     Gerçek sınır aşağıdaki `where: { tenantId, canonicalUrlKey }` sorgusu olduğu
+     için başka müşterinin içeriği SIZMIYORDU; ama Redis'e `edge:page:<tenant>:
+     <rastgele-host>/<yol>` biçiminde çöp anahtar yazdırılabiliyordu ve daha
+     önemlisi, yorumun tarif ettiği koruma yoktu. Bu depoda "yorum ile kodun
+     ayrışması" ölçülmüş bir hata sınıfı: koruma ya yazılmalı ya yorumdan
+     silinmeli. Yazıldı. */
+  if (!rawPath.startsWith('/') || rawPath.startsWith('//')) {
+    throw new AppError('Yol "/" ile başlamalı ve mutlak adres olmamalı.', 400);
+  }
   let absoluteUrl;
   try {
     absoluteUrl = new URL(rawPath, tenant.url).toString();
