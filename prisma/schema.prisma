@@ -214,6 +214,11 @@ model Tenant {
   @@index([isActive])
   @@index([workspaceId])
   @@unique([workspaceId, url])
+
+  /// Aşama A (prompt omurgası). ⚠️ `trackedQueries` dizisi KANONİK kalır;
+  /// bunlar yalnız metadata tarafı.
+  trackedPrompts TrackedPrompt[]
+  promptClusters PromptCluster[]
 }
 
 /// Paylaşılabilir GEO+SEO sağlık raporu (#13) — ajans satış kozu. Tek-tık üretilir,
@@ -427,6 +432,10 @@ model CitationMetric {
   selfMentions       Json // koşular + motor kapsamı + normalize edilmiş kaynak URL/domainleri
   score              Float    @default(0)
   scannedAt          DateTime @default(now())
+
+  /// Aşama A: prompt bazında türetilmiş projeksiyon (bkz. `PromptMeasurement`).
+  /// Metrik silinince projeksiyon da gider; kaynak JSON zaten burada.
+  promptMeasurements PromptMeasurement[]
 
   @@index([tenantId, scannedAt])
 }
@@ -1445,4 +1454,167 @@ model ConnectorNonce {
 
   @@unique([installationId, nonce])
   @@index([expiresAt])
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// PROMPT OMURGASI (2026-08-17, aşama A)
+//
+// ⚠️⚠️ `Tenant.trackedQueries String[]` KANONİK LİSTE OLARAK KALIYOR ve tarama
+//    hattı onu okumaya devam ediyor (15 dosya bağlı). Buradaki modeller yalnız
+//    METADATA sistemidir: köken, huni sınıfı, cluster, fırsat skoru, ölçüm
+//    projeksiyonu. Prompt satırı yoksa yeni özellikler sessizce devre dışı
+//    kalır; hiçbir mevcut okuyucu değişmez. Bu, geriye dönük uyumluluğun tek
+//    dayanağı, o yüzden diziyi "artık gereksiz" diye kaldırma.
+// ══════════════════════════════════════════════════════════════════════════
+
+/// Promptun NEREDEN geldiği. Kabul edilen bir observed prompt SYNTHETIC'e
+/// dönüşmez; köken kaybolmamalı (değişmez 14).
+enum PromptProvenance {
+  SYNTHETIC /// onboarding / queryGenerator üretti
+  OBSERVED  /// GSC, AI yönlendirme, tarama cevabı gibi gerçek sinyalden bulundu
+  MANUAL    /// kullanıcı elle ekledi
+}
+
+enum PromptTrackingState {
+  CANDIDATE
+  TRACKED
+  PAUSED
+  REJECTED
+  ARCHIVED
+}
+
+/// Satın alma hunisi sınıfı. LLM YALNIZ bu kümeden birini döndürebilir;
+/// serbest metin kabul edilmez (structured output enum kısıtı).
+enum PromptFunnelStage {
+  AWARENESS
+  PROBLEM_AWARE
+  SOLUTION_AWARE
+  COMPARISON
+  PURCHASE
+  RETENTION
+}
+
+enum PromptIntentClassifier {
+  HEURISTIC
+  LLM
+  MANUAL
+}
+
+/// Benzer promptların kanonik kümesi. Fırsat skoru cluster seviyesinde de
+/// okunabilsin diye ayrı model; prompt tek cluster'a ait olur.
+model PromptCluster {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// Kullanıcıya gösterilen kanonik etiket.
+  label    String
+  /// Kümeyi kuran yöntem + sürüm (denetlenebilirlik).
+  method   String @default("heuristic")
+  version  Int    @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  prompts TrackedPrompt[]
+
+  @@index([tenantId, updatedAt])
+}
+
+/// Bir promptun KİMLİĞİ. Metin değil `textHash` benzersizdir: aynı prompt
+/// farklı yazımla iki satır açmasın.
+model TrackedPrompt {
+  id        String         @id @default(cuid())
+  tenantId  String
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clusterId String?
+  cluster   PromptCluster? @relation(fields: [clusterId], references: [id], onDelete: SetNull)
+
+  /// Kullanıcıya gösterilen ham metin.
+  text           String
+  /// Eşleştirme için normalleştirilmiş hâl (küçük harf, boşluk sadeleştirme).
+  normalizedText String
+  /// `normalizedText` sha256'sının ilk 32 hanesi. Benzersizlik anahtarı.
+  textHash       String
+
+  provenance    PromptProvenance    @default(SYNTHETIC)
+  /// Kökenin ayrıntısı: "gsc", "ai_referral", "scan_response", "onboarding"...
+  sourceDetail  String?
+  trackingState PromptTrackingState @default(TRACKED)
+
+  /// Sınıflandırma ÖZETİ (kaynak kayıt `PromptIntentClassification`).
+  /// ⚠️ Burada tutulmasının tek sebebi liste ekranında JOIN'den kaçınmak;
+  ///    doğruluk kaynağı ayrı tablodur.
+  funnelStage      PromptFunnelStage?
+  commercialIntent Int?
+
+  firstSeenAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  classifications PromptIntentClassification[]
+  measurements    PromptMeasurement[]
+
+  @@unique([tenantId, textHash])
+  @@index([tenantId, trackingState])
+  @@index([tenantId, provenance])
+  @@index([clusterId])
+}
+
+/// Sınıflandırma GEÇMİŞİ. Sınıflandırıcı sürümü değişince yeni satır açılır,
+/// eskisi durur: geçmiş skorların hangi kuralla üretildiği kaybolmasın.
+model PromptIntentClassification {
+  id       String        @id @default(cuid())
+  tenantId String
+  promptId String
+  prompt   TrackedPrompt @relation(fields: [promptId], references: [id], onDelete: Cascade)
+
+  funnelStage      PromptFunnelStage
+  /// 0-100. Deterministik heuristik + sınırlı LLM.
+  commercialIntent Int
+  classifier       PromptIntentClassifier
+  /// Sınıflandırıcı sürümü; eşik değişince kıyas yapılmasın diye.
+  version          Int                    @default(1)
+  /// Kararın gerekçesi (hangi kural tetiklendi, hangi terim yakalandı).
+  evidence         Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, promptId, createdAt])
+}
+
+/// ⚠️⚠️ TÜRETİLMİŞ PROJEKSİYON, KAYNAK DEĞİL. Doğruluk kaynağı hâlâ
+///    `CitationMetric.selfMentions` JSON'u; bu tablo yalnız prompt bazında
+///    hızlı okuma için var ve ondan YENİDEN KURULABİLİR. Bu yüzden:
+///      · yeniden oynatma güvenli (`@@unique` sayesinde ikinci ingest
+///        aggregate'i bozmaz, değişmez 12),
+///      · geri doldurma parça parça koşabilir; eksik kalması özelliği bozmaz,
+///        yalnız geçmişi kısaltır.
+model PromptMeasurement {
+  id       String         @id @default(cuid())
+  tenantId String
+  metricId String
+  metric   CitationMetric @relation(fields: [metricId], references: [id], onDelete: Cascade)
+  promptId String
+  prompt   TrackedPrompt  @relation(fields: [promptId], references: [id], onDelete: Cascade)
+
+  /// ⚠️ `totalRuns` TAMAMLANAN koşu sayısıdır. Yarım kalan motorun koşuları
+  ///    buraya girmez (değişmez 3): kısmi tarama yalnız tamamlananlardan
+  ///    hesaplanır, aksi hâlde payda şişer ve görünürlük yapay düşer.
+  totalRuns      Int
+  visibleRuns    Int
+  mentionedRuns  Int
+  citedRuns      Int
+  /// {rakipAdı: koşuSayısı}
+  competitorHits Json     @default("{}")
+  /// Bu promptu GERÇEKTEN ölçen motorlar. Uplift kıyasında motor seti
+  /// karşılaştırılabilirliği bundan okunur.
+  engineIds      String[] @default([])
+
+  /// `CitationMetric.scannedAt` kopyası: pencere sorgusu JOIN'siz koşsun.
+  scannedAt DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([metricId, promptId])
+  @@index([tenantId, promptId, scannedAt])
+  @@index([tenantId, scannedAt])
 }

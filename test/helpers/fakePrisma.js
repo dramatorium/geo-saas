@@ -268,6 +268,14 @@ class Table {
 }
 
 const TABLES = {
+  /* ⚠️ Prompt omurgası (aşama A). `promptMeasurement` BİLEŞİK benzersiz anahtarla
+     upsert ediliyor (`metricId_promptId`); `matchWhere` bu formu zaten çözüyor
+     (satırda olmayan alan + koşulun tüm anahtarları satırda varsa alan alan
+     karşılaştırıyor). Buraya kaydedilmezse testler "table undefined" der. */
+  promptCluster: { unique: ['id'] },
+  trackedPrompt: { unique: ['id'], defaults: { clusterId: null, sourceDetail: null, funnelStage: null, commercialIntent: null, provenance: 'SYNTHETIC', trackingState: 'TRACKED' } },
+  promptIntentClassification: { unique: ['id'], defaults: { evidence: null, version: 1 } },
+  promptMeasurement: { unique: ['id'], defaults: { competitorHits: {}, engineIds: [] } },
   workspace: { unique: ['id'] },
   workspaceInvite: { unique: ['id', 'tokenHash'], defaults: { email: null, acceptedAt: null, invitedById: null, role: 'CLIENT' } },
   user: { unique: ['id', 'email'], defaults: { emailVerifiedAt: null, sessionVersion: 0 } },
