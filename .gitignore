@@ -72,6 +72,14 @@ build/
 coverage/
 .cache/
 tmp/
+# ⚠️ GECICI OLCUM/DENEME DOSYALARI (08-17'de eklendi). Bu depoda paralel ajanlar
+#    aynı çalışma ağacında koşuyor ve `git add -A` bir ajanın geçici betiklerini
+#    başkasının commit'ine süpürebiliyor; c9d4ba9'da tam bu oldu.
+#    Deneme dosyaları ya bu desenlere ya da depo dışına yazılmalı.
+.tmp*/
+.tmp-*
+*.olcum.mjs
+scratch/
 temp/
 
 # WP plugin build artifacts (regenerable from source)

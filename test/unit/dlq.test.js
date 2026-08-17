@@ -1,5 +1,8 @@
 import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import prisma from '../../services/db/prisma.js';
 import {
   dlqJobView,
@@ -354,4 +357,41 @@ test('discard: işi siler; olmayan iş 404 atar', async () => {
     discardDLQJob('j6', { queue }),
     (err) => err.code === 'DLQ_JOB_NOT_FOUND' && err.statusCode === 404
   );
+});
+
+test('HER KUYRUK replay haritasinda var (kuyruk eklenip harita unutulmasin)', () => {
+  /* ⚠️⚠️ 08-17'de OLCULDU: `studio-writer-queue` haritada YOKTU. Devre kesici o
+     kuyrugun isini park edince replay `DLQ_UNKNOWN_ORIGIN` (422) veriyor ve is
+     BIR DAHA calistirilamiyordu. O kuyruk bilerek `attempts: 1`, yani isin tek
+     sansi vardi; park edilen is 30 gun sonra retention ile siliniyor ve
+     kullanicinin odedigi icerik uretimi hic yapilmadan kayboluyordu.
+     `dlq.js`in kendi yorumu bu hatayi ISMEN tarif ediyordu ama kimse haritayi
+     kuyruk listesiyle KARSILASTIRMIYORDU: uyari yazmak yetmiyor, esitleyen bir
+     test gerekiyor.
+     ⚠️ Bu testin degeri bugunku eksigi bulmakta degil, BIR SONRAKI kuyrugu
+        yakalamakta. */
+  /* ⚠️ KAYNAK TARANIYOR: `DEFAULT_DEPS` disa aktarilmiyor (ve aktarilmasi da
+     gerekmiyor, ic detay). Bu depodaki diger yapisal nobetciler de ayni usluda:
+     iki listeyi METIN olarak esitliyoruz. */
+  const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const dlqKaynak = readFileSync(path.join(kok, 'services/queue/dlq.js'), 'utf8');
+  const enqueuersBlok = dlqKaynak.slice(dlqKaynak.indexOf('enqueuers: {'), dlqKaynak.indexOf('enqueueScheduledScan'));
+  const haritadakiler = [...enqueuersBlok.matchAll(/QUEUE_NAMES\.(\w+)\]/g)].map((m) => m[1]).sort();
+  /* ⚠️ `DLQ` MUAF ve bu gerçek bir istisna: park alanının KENDİSİ, oraya replay
+     edilmez. Muafiyeti listelemek, sessizce dışarıda bırakmaktan iyi; yarın
+     başka bir kuyruk "zaten çalışmıyor" diye atlanırsa burada gerekçesiyle
+     görünmek zorunda kalır. */
+  const MUAF = ['DLQ'];
+  const tumKuyruklar = Object.keys(QUEUE_NAMES).filter((k) => !MUAF.includes(k)).sort();
+
+  const eksik = tumKuyruklar.filter((q) => !haritadakiler.includes(q));
+  assert.deepEqual(
+    eksik,
+    [],
+    'su kuyruklarin park edilmis isleri replay EDILEMEZ (DLQ_UNKNOWN_ORIGIN):\n  ' + eksik.join('\n  '),
+  );
+
+  // Ters yon: haritada olup artik var olmayan kuyruk da temizlenmeli.
+  const fazla = haritadakiler.filter((q) => !tumKuyruklar.includes(q));
+  assert.deepEqual(fazla, [], 'haritada var olmayan kuyruk kalmis: ' + fazla.join(', '));
 });

@@ -39,8 +39,7 @@ import {
   enqueueCitationScan,
   enqueueAssetGeneration,
   enqueueComparison,
-  enqueueSeoCrawl,
-} from './index.js';
+  enqueueSeoCrawl, enqueueStudioWrite } from './index.js';
 import { enqueueScheduledCitationScan } from '../scheduler/scheduledCitationScan.js';
 import {
   reserveUsage,
@@ -65,6 +64,16 @@ const DEFAULT_DEPS = {
        (422) ile replay edilemez ve DLQ'da sonsuza kadar kalır. SEO taramasının
        rezervasyonu yok, o yüzden aşağıdaki `operation` merdivenine girmiyor. */
     [QUEUE_NAMES.SEO_CRAWL]: enqueueSeoCrawl,
+    /* ⚠️⚠️ 08-17'de EKLENDİ. Yukarıdaki uyarı yazılmış ama `STUDIO_WRITE`
+       eklendiğinde bu satır atlanmıştı: devre kesici bir Studio AI üretimini
+       park ederse `DLQ_UNKNOWN_ORIGIN` (422) veriyor ve iş BİR DAHA
+       çalıştırılamıyordu. Bu kuyruk bilerek `attempts: 1`, yani işin tek şansı
+       vardı; park edilen iş 30 gün sonra retention ile siliniyor ve kullanıcının
+       ödediği içerik üretimi hiç yapılmadan kayboluyordu.
+       ⚠️ Kota tarafına DOKUNULMADI: rezervasyonun sahibi `writerService`,
+          `operation` merdivenine eklemek `ASSET_GEN`de kapatılan çift-rezervasyon
+          hatasını geri getirirdi. */
+    [QUEUE_NAMES.STUDIO_WRITE]: enqueueStudioWrite,
   },
   enqueueScheduledScan: enqueueScheduledCitationScan,
   reserveUsage,

@@ -28,6 +28,24 @@ export function assessGuarantee(boostResult) {
       eligibleForRefund: false,
     };
   }
+  /* ⚠️⚠️ KOMPOZİSYON DEĞİŞTİYSE GARANTİ İDDİA EDİLMEZ (08-17 hata düzeltmesi).
+     Katmanlı savunma: `verifyBoostDeployment` artık motor seti değişmişken
+     VERIFIED vermiyor, ama DÜZELTMEDEN ÖNCE oluşmuş VERIFIED kayıtlar
+     veritabanında duruyor olabilir ve bu fonksiyon onlar için de çalışır.
+     Para-iade garantisinin "karşılandı" demesi, ölçümün gerçekten yapıldığı
+     anlamına gelmeli; ölçemediğimiz bir durumda "karşılandı" demek, iade hakkı
+     doğmuş müşteriyi hakkından etmek olur. */
+  if (boostResult.engineSetChanged) {
+    return {
+      status: 'no_data',
+      headline: 'Sonuç garantisi: ölçüm kapsamı değişti',
+      detail: 'Ölçümün başındaki ve sonundaki motor seti farklı; iki sayı aynı şeyi ölçmüyor. '
+        + 'Garanti durumu, motor seti sabitken yapılacak yeni bir ölçümle netleşir.',
+      eligibleForRefund: false,
+      needsRemeasure: true,
+    };
+  }
+
   const delta = boostResult.deltaPct;
   const significant = boostResult.significant === true;
   const queries = Number(boostResult.measuredQueries) || 0;

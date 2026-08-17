@@ -127,6 +127,31 @@ function startWorker({ name, jobType, processor, concurrency }) {
   });
 
   worker.on('failed', async (job, err) => {
+   /* ⚠️⚠️ TÜM GÖVDE TRY/CATCH İÇİNDE (08-17 hata düzeltmesi). Bu dinleyici
+      `async` ve EventEmitter dönen promise'i beklemiyor: içindeki herhangi bir
+      şey fırlatırsa YAKALANMAYAN REDDETME olur ve `errorHandler`ın
+      `unhandledRejection` kancası üretimde `process.exit(1)` çağırır.
+      Gerçek tetikleyici var: `releaseUsageReservation` P2034'ü (serialization
+      failure) üç denemeden sonra fırlatıyor ve P2034'ün tipik sebebi veritabanı
+      sıkışıklığı, yani tam da işlerin toplu başarısız olduğu an.
+      Sonuç: tek bir muhasebe hatası TÜM worker sürecini çökertiyor; o anda
+      uçuşta olan işler yarıda kalıyor, rezervasyonları 6 saat asılı duruyor ve
+      yeniden başlayınca stalled işler baştan koşuyor.
+      ⚠️ `completed` dinleyicisi zaten `.catch()` ile korunuyordu; desen vardı,
+         bu dala uygulanmamıştı. */
+    try {
+      await failedDinleyicisi(job, err);
+    } catch (dinleyiciHatasi) {
+      logger.error(`[${name}] failed dinleyicisi patladı (süreç korundu)`, {
+        jobId: job?.id,
+        jobType,
+        error: dinleyiciHatasi?.message,
+      });
+      captureException(dinleyiciHatasi, { queue: name, jobType, jobId: job?.id, faz: 'failed-listener' });
+    }
+  });
+
+  async function failedDinleyicisi(job, err) {
     // Circuit breaker zaten PAUSED + logladı; tekrar FAILED yazma.
     if (err instanceof UnrecoverableError && /[Cc]ircuit/.test(err.message || '')) {
       await releaseJobReservation(job, `unrecoverable:${err.message}`);
@@ -148,7 +173,7 @@ function startWorker({ name, jobType, processor, concurrency }) {
       });
       captureException(err, { queue: name, jobType, jobId: job?.id, tenantId, attemptsMade: job?.attemptsMade });
     }
-  });
+  }
 
   worker.on('error', (err) => logger.error(`[${name}] worker hata`, { error: err.message }));
   logger.info(`✅ Worker hazır: ${name} (concurrency=${concurrency})`);

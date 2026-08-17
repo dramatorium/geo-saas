@@ -340,7 +340,31 @@ export async function measureBoostImpact(boostRunId, {
   const engineSetChanged = Boolean(coverage && coverage.engineSetChanged);
 
   let data;
-  if (impact.verdict === 'improved') {
+  if (engineSetChanged && impact.verdict === 'improved') {
+    /* ⚠️⚠️ İYİLEŞME DALI DA KORUNUYOR (08-17 hata düzeltmesi). Motor-seti
+       kontrolü YALNIZ `worse` dalındaydı ve yukarıdaki yorum da yalnız "yanlış
+       düşüşle rollback önerme" diyordu. Ama kompozisyon değişimi düşüşü nasıl
+       uyduruyorsa YÜKSELİŞİ de aynı kolaylıkla uyduruyor, üstelik bu yön çok
+       daha pahalı:
+         bir motorun kotası biter → o motorun koşuları paydadan düşer →
+         görünürlük oranı kendiliğinden yükselir → verdict 'improved' →
+         status VERIFIED → panelde "✓ Doğrulanmış sonuç" → vaka çalışması
+         linki → `assessGuarantee` "garanti karşılandı, iade hakkı yok".
+       Ölçüldü: Gemini HİÇ DEĞİŞMEZKEN, AI Overviews kota hatasıyla düşünce
+       %50 → %100 (+50 puan) raporlanıyor; `compareCommonEngines` aynı veride
+       gerçek değişimi 0 diyor. Yani gerçekten iade hakkı doğmuş bir müşteriye
+       "garanti karşılandı" deniyordu.
+       ⚠️ Asimetri hatanın kendisiydi: aynı belirsizlik iki yönde de aynı
+          cevabı gerektirir, "ölçemedim". */
+    const onCommon = coverage.comparable ? ` Ortak motorlarda ${coverage.baselineScore}→${coverage.currentScore}.` : '';
+    const dropList = coverage.dropped.length ? ` Düşen motor(lar): ${coverage.dropped.map((d) => d.label).join(', ')}.` : '';
+    const addList = coverage.added?.length ? ` Eklenen motor(lar): ${coverage.added.map((d) => d.label).join(', ')}.` : '';
+    data = {
+      status: 'DEPLOYED',
+      impact,
+      verifyNote: `Motor seti değişti — ölçüm kapsamı farklı; görünen artış kompozisyon kaynaklı olabilir, doğrulanmış sonuç sayılmaz.${dropList}${addList}${onCommon}`,
+    };
+  } else if (impact.verdict === 'improved') {
     data = { status: 'VERIFIED', impact, verifiedAt: measuredAt, verifyNote: null };
   } else if (impact.verdict === 'worse' && engineSetChanged) {
     const onCommon = coverage.comparable ? ` Ortak motorlarda ${coverage.baselineScore}→${coverage.currentScore}.` : '';
@@ -421,6 +445,12 @@ export function summarizeBoostResult(run) {
     // İstatistiksel anlamlılık (A1): Wilson CI'lar çakışmıyorsa true; örneklem = sonra koşu sayısı.
     significant: agg ? Boolean(agg.significant) : null,
     sampleRuns: agg ? (agg.after?.total ?? null) : null,
+    /* ⚠️⚠️ MOTOR-SETİ BAYRAĞI AŞAĞI TAŞINIYOR (08-17). `assessGuarantee` bu
+       özetten başka hiçbir şey görmüyor; bayrak taşınmazsa garanti katmanı
+       kompozisyon değişimini fark edemez. Bu ÖNEMLİ çünkü düzeltmeden ÖNCE
+       oluşmuş VERIFIED kayıtlar veritabanında durabilir; onları da korumanın
+       tek yolu bu alan. */
+    engineSetChanged: Boolean(run.impact.engineCoverage?.engineSetChanged),
   };
 }
 
