@@ -166,6 +166,103 @@ export async function retrieveIyzicoSubscriptionCheckout({ token }) {
   return iyzicoJsonRequest(`${SUBSCRIPTION_CHECKOUT_PATH}/${cleanToken}`, { method: 'GET' });
 }
 
+/* ═══════════ TEK ÇEKİM (banka kartı yolu, 08-17) ═══════════
+ *
+ * ⚠️⚠️ NEDEN AYRI ÜRÜN. Kartın tipini bizim kodumuz seçmiyor; hangi kartın
+ *    kabul edildiğini KULLANILAN İYZİCO ÜRÜNÜ belirliyor. Yukarıdaki abonelik
+ *    ürünü yinelenen çekim yapıyor, yinelenen çekim de saklanabilir kart
+ *    istiyor ve banka kartları bunun için saklanamıyor. Tek çekim formu
+ *    (`/payment/iyzipos/checkoutform`) banka kartını kabul eden yol.
+ *
+ * ⚠️ ABONELİKTEN İKİ FARKI VAR, İKİSİ DE ÖNEMLİ:
+ *    1) `price`/`paidPrice` ve `basketItems` GÖNDERİLİYOR. Abonelikte tutar
+ *       iyzico tarafındaki plan referansından geliyordu; burada tutarı BİZ
+ *       bildiriyoruz, yani katalogla sapması doğrudan yanlış tahsilat demek.
+ *       Tutar tek yerden (`config/plans.js`) okunuyor, çağıranda hesaplanmıyor.
+ *    2) Dönüş `token` ile geliyor ve doğrulama için `retrieve` çağrısı şart:
+ *       callback'e gelen veriye GÜVENİLMEZ, ödeme durumu sağlayıcıdan
+ *       yeniden sorulur.
+ */
+const ONE_TIME_INITIALIZE_PATH = '/payment/iyzipos/checkoutform/initialize/auth/ecom';
+const ONE_TIME_RETRIEVE_PATH = '/payment/iyzipos/checkoutform/auth/ecom/detail';
+
+/**
+ * Tek çekim ödeme formunu başlatır.
+ *
+ * ⚠️ `paidPrice` = `price`: taksit/komisyon farkı UYGULANMIYOR. Taksit açılırsa
+ *    ikisi ayrışır ve o zaman hangisinin tahsil edildiği ayrıca kaydedilmeli.
+ * ⚠️ `enabledInstallments: [1]` — tek çekim; taksit açmak fiyatlandırma
+ *    kararıdır ve sessizce açılmamalı.
+ */
+export async function initializeIyzicoOneTimeCheckout({
+  paymentId,
+  user,
+  billingProfile,
+  paket,
+}) {
+  const profile = normalizeBillingProfile(billingProfile);
+  const address = billingAddress(profile);
+  const tutar = Number(paket?.priceTRY);
+  if (!Number.isFinite(tutar) || tutar <= 0) {
+    throw new AppError('Geçersiz paket tutarı.', 500, { packageId: paket?.id });
+  }
+  const fiyat = tutar.toFixed(2);
+
+  const body = {
+    locale: 'tr',
+    conversationId: paymentId,
+    price: fiyat,
+    paidPrice: fiyat,
+    currency: 'TRY',
+    basketId: paymentId,
+    paymentGroup: 'SUBSCRIPTION',
+    callbackUrl: callbackUrl(),
+    enabledInstallments: [1],
+    buyer: {
+      id: user.id,
+      name: profile.name,
+      surname: profile.surname,
+      gsmNumber: profile.gsmNumber,
+      email: user.email,
+      identityNumber: profile.identityNumber,
+      registrationAddress: address.address,
+      city: address.city,
+      country: address.country,
+    },
+    billingAddress: address,
+    shippingAddress: address,
+    basketItems: [{
+      id: paket.id,
+      name: paket.name,
+      category1: 'Abonelik',
+      itemType: 'VIRTUAL',
+      price: fiyat,
+    }],
+  };
+
+  const data = await iyzicoJsonRequest(ONE_TIME_INITIALIZE_PATH, { body });
+  if (!data.token) throw new AppError('Ödeme başlatılamadı.', 502, { provider: 'iyzico' });
+  return {
+    providerRef: data.token,
+    checkoutToken: data.token,
+    checkoutFormContent: data.checkoutFormContent || null,
+    raw: data,
+  };
+}
+
+/**
+ * Tek çekim ödemesinin SONUCUNU sağlayıcıdan sorar.
+ *
+ * ⚠️⚠️ CALLBACK GÖVDESİNE GÜVENİLMEZ. Tarayıcıdan dönen veri kullanıcının
+ *    elinde; ödeme durumunu ondan okumak, ödemeden plan almanın yolu olurdu.
+ *    Durum DAİMA buradan, sağlayıcıdan sorulur.
+ */
+export async function retrieveIyzicoOneTimeCheckout({ token }) {
+  const temiz = String(token || '').trim();
+  if (!temiz) throw new AppError('Ödeme tokenı eksik.', 400);
+  return iyzicoJsonRequest(ONE_TIME_RETRIEVE_PATH, { body: { locale: 'tr', token: temiz } });
+}
+
 export async function retrieveIyzicoSubscriptionDetail({ subscriptionReferenceCode }) {
   const cleanReference = encodeURIComponent(String(subscriptionReferenceCode || '').trim());
   if (!cleanReference) throw new AppError('Abonelik referansı eksik.', 400);

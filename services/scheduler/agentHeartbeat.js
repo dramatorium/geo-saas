@@ -28,6 +28,7 @@ import { refreshTenantSemantics } from '../analytics/pythonBridge.js';
 import { monitorTenantContent } from '../boost/contentMonitor.js';
 import { refreshTenantFaqs } from '../boost/faqGenerator.js';
 import { refreshTenantSameAs } from '../boost/sameAs.js';
+import { suresiDolanPlanlariDusur } from '../billing/planExpiry.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
 import { runDailyScanHeartbeat } from './dailyScanHeartbeat.js';
@@ -458,6 +459,20 @@ export async function runWeeklyHeartbeat() {
  *    etmiyor (testte ağsız koşabilsin diye).
  */
 export async function runDailyScans() {
+  /* ⚠️⚠️ SÜRESİ DOLAN TEK ÇEKİM PLANLARI BURADA DÜŞÜYOR (08-17). Abonelikte
+     planın bittiğini iyzico webhook'u söylüyor; tek çekimde sağlayıcı bir daha
+     aramıyor, yani bu çağrı olmadan bir kez ödeyen müşteri SÜRESİZ erişirdi.
+     ⚠️ TARAMADAN ÖNCE ve HATASI YUTULMADAN çalışıyor ama taramayı da
+        bloklamıyor: erişim kapatma işi taramaya bağımlı değil, tarama da
+        buna. Fırlatsaydı günlük tarama hiç koşmazdı.
+     ⚠️ Zaten dağıtık kilit altında (`DAILY_LOCK_KEY`), yani çok worker'da tek
+        kez koşuyor; ayrıca kendi kilidine gerek yok. */
+  try {
+    const { dusurulen } = await suresiDolanPlanlariDusur();
+    if (dusurulen) logger.info('[agent] süresi dolan tek çekim planı düşürüldü', { dusurulen });
+  } catch (err) {
+    logger.error('[agent] plan süre bitirici hata verdi, günlük tarama devam ediyor', { error: err && err.message });
+  }
   return runDailyScanHeartbeat({ enqueueScan: enqueueCitationScan });
 }
 
