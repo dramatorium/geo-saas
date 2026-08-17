@@ -246,6 +246,20 @@ const SCHEMA = {
     required: false,
     default: 'false',
   },
+  /* ⚠️ SEMBOLİK ABONELİK TEST PLANI referansları. `BILLING_TEST_PAKETI` açık VE
+     ikisi de doluysa katalogda ₺100'lük bir ABONELİK paketi beliriyor.
+     ⚠️ İKİSİ DE ŞART: yalnız giriş planı girilirse müşteri indirimli abone olur
+        ama tekrar sayısı dolunca taşınacağı plan olmaz ve abonelik EXPIRED
+        olur. Aynı kural gerçek paketlerde de geçerli.
+     ⚠️ Bunlar sır değil, plan kimlikleri; anahtarlarla karıştırma. */
+  IYZICO_TEST_GIRIS_PLAN_REFERENCE: {
+    type: 'string',
+    required: false,
+  },
+  IYZICO_TEST_LISTE_PLAN_REFERENCE: {
+    type: 'string',
+    required: false,
+  },
   BILLING_RESULT_URL: {
     type: 'string',
     required: false,
