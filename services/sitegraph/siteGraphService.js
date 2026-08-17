@@ -169,7 +169,30 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
     logger.warn('[site-graph] snapshot kesildi', { tenantId, limit: MAX_SNAPSHOT_PAGES });
   }
 
-  const outcome = await runSiteGraph(snapshot, { timeoutMs, enginePath });
+  /* ⚠️⚠️ KAYIT AÇILDIYSA MUTLAKA KAPANMALI (08-17 hata düzeltmesi). `runSiteGraph`
+     hiçbir try/catch içinde değildi: `engineClient` içindeki `JSON.stringify`
+     `MAX_INPUT_BYTES` denetiminden ÖNCE çalışıyor ve devasa bir snapshot'ta
+     V8'in dize sınırına takılıp `RangeError` fırlatabiliyor. O hata yakalanmayınca
+     `AnalysisRun` sonsuza kadar RUNNING kalıyor: panel "analiz sürüyor" diyor,
+     hiçbir zaman bitmiyor ve yeni koşu da açılamıyor. */
+  let outcome;
+  try {
+    outcome = await runSiteGraph(snapshot, { timeoutMs, enginePath });
+  } catch (err) {
+    logger.error('[site-graph] motor çağrısı istisna attı', { tenantId, message: err?.message });
+    await prisma.analysisRun.updateMany({
+      where: { id: run.id, tenantId },
+      data: {
+        state: 'DEGRADED',
+        degraded: true,
+        degradedReason: 'internal_error',
+        score: null,
+        metrics: { pageCount: snapshot.pages.length, truncated: kesildi },
+        completedAt: new Date(),
+      },
+    });
+    return { runId: run.id, degraded: true, degradedReason: 'internal_error' };
+  }
 
   if (!outcome.ok) {
     logger.warn('[site-graph] koşu tamamlanamadı', {
@@ -198,7 +221,7 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
   }
 
   const result = outcome.result;
-  const findings = buildFindings(result);
+  const findings = buildFindings(result, kesildi);
 
   await prisma.analysisRun.updateMany({
     where: { id: run.id, tenantId },
@@ -220,6 +243,11 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
         internalLinkOpportunities: result.internalLinkOpportunities,
         snapshotDiff: result.snapshotDiff,
         durationMs: outcome.durationMs,
+        /* ⚠️ Kesme SESSİZ KALMIYOR: panel "bu koşu ilk N sayfayla sınırlı"
+           diyebilsin. Sessiz kesme, sonucu "yanlış" değil "yanlış olduğu
+           görünmez" yapardı. */
+        truncated: kesildi,
+        snapshotPageCount: snapshot.pages.length,
       },
       // ⚠️ Site graph SKOR ÜRETMİYOR, bilerek. Grafik sağlığını tek bir sayıya
       //    indirmek (orphan sayısı + derinlik + kopya) uydurma bir ölçüt olurdu;
@@ -236,15 +264,33 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
   };
 }
 
-/** Motor çıktısını panelin okuduğu bulgu listesine çevirir. */
-export function buildFindings(result) {
+/**
+ * Motor çıktısını panelin okuduğu bulgu listesine çevirir.
+ *
+ * @param {object} result Motor çıktısı.
+ * @param {boolean} [kesildi] Snapshot `MAX_SNAPSHOT_PAGES` sınırında kesildi mi.
+ */
+export function buildFindings(result, kesildi = false) {
   const findings = [];
   const orphans = Array.isArray(result?.orphanDocumentIds) ? result.orphanDocumentIds : [];
   const deadEnds = Array.isArray(result?.deadEndDocumentIds) ? result.deadEndDocumentIds : [];
   const clusters = Array.isArray(result?.similarityClusters) ? result.similarityClusters : [];
   const cannibals = Array.isArray(result?.cannibalizationCandidates) ? result.cannibalizationCandidates : [];
 
-  if (orphans.length) {
+  /* ⚠️⚠️ KESİLMİŞ KOŞUDA YETİM/ÇIKMAZ BULGUSU ÜRETİLMİYOR (08-17 düzeltmesi).
+     `MAX_SNAPSHOT_PAGES` sınırı en eski sayfaları alıyor ve `idByUrlKey` yalnız
+     o kümeden kuruluyor; sınırın DIŞINDA kalan bir sayfadan gelen iç bağlantı
+     "site dışı" sayılıp atılıyor. Yani yalnız kesilen bölümden bağlantı alan
+     sayfalar motora YETİM olarak gidiyor ve rapor "N sayfaya hiçbir yerden iç
+     bağlantı verilmemiş" diyerek kullanıcıya VAR OLMAYAN bir sorunu
+     düzelttiriyordu.
+     ⚠️ Yanlış olduğunu BİLDİĞİMİZ bir bulguyu göstermemek, göstermekten iyidir.
+        Kesme bilgisi `metrics.truncated` ile ayrıca raporlanıyor, yani sessizce
+        gizlemiyoruz: kullanıcı koşunun sınırlı olduğunu görüyor.
+     ⚠️ Kopya kümeleri ve cannibalization kesmeden ETKİLENMİYOR (ikisi de sayfa
+        çiftleri üzerinde çalışıyor, grafiğin tamamına bağlı değil), o yüzden
+        onlar üretilmeye devam ediyor. */
+  if (orphans.length && !kesildi) {
     findings.push({
       code: 'GRAPH_ORPHAN_PAGES',
       severity: 'warning',
@@ -253,7 +299,7 @@ export function buildFindings(result) {
       documentIds: orphans.slice(0, 50),
     });
   }
-  if (deadEnds.length) {
+  if (deadEnds.length && !kesildi) {
     findings.push({
       code: 'GRAPH_DEAD_ENDS',
       severity: 'info',

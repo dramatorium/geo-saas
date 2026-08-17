@@ -145,8 +145,13 @@ test('tamamlanmış ölçüm yoksa baseline NULL (uydurulmuyor)', async () => {
   assert.equal(await captureBaseline(TENANT), null);
 });
 
+/** N gun once. ⚠️ SABIT TARIH KULLANMA: fixture zamanla kayar ve testi yas
+    kuralina takar (08-17'de tam bu oldu: 08-01 yazilmisti, 16 gun eskiyince
+    `captureBaseline` esigi asti ve test kirildi). */
+const gunOnce = (n) => new Date(Date.now() - n * 86_400_000);
+
 test('baseline en son TAMAMLANMIŞ ölçümden alınır', async () => {
-  olcumEkle({ scannedAt: new Date('2026-08-01'), score: 40, engines: { gemini: 40, openai: 40 } });
+  olcumEkle({ scannedAt: gunOnce(3), score: 40, engines: { gemini: 40, openai: 40 } });
   const baseline = await captureBaseline(TENANT);
   assert.ok(baseline);
   assert.equal(baseline.score, 40);
@@ -272,4 +277,55 @@ test('nöbet listesi: yalnız baseline"ı OLAN ve süresi dolmuş kayıtlar', as
 
   const hazir = await findDeploymentsReadyForImpact();
   assert.equal(hazir.length, 0, 'baseline"ı olmayan kayıt boşuna tur harcamamalı');
+});
+
+test('BAYAT baseline alinmiyor (etki durumu durustce olculemez kaliyor)', async () => {
+  /* ⚠️ `captureBaseline` adi "dagitim anindaki fotograf" diyordu ama gercekte
+     "son tamamlanmis tarama, ne zaman olursa" demekti. Senaryo: son tam tarama
+     45 gun once, bugun teslim, 7 gun sonra taze tarama -> `delta` 52 GUNLUK
+     surklenmeyi bu dagitimin etkisi diye raporluyordu. Bu modulun kendi basligi
+     "EN ONEMLI ISI OLCEMEDIM DEMEYI BILMEK" diyor; motor ekseni korunuyordu,
+     YAS ekseni acikti.
+     ⚠️ Taramalar HAFTALIK (config/plans.js), yani normal baseline 0-7 gunluk;
+        14 gun bir kacirilmis turu tolere ediyor. */
+  olcumEkle({ scannedAt: gunOnce(45), score: 40, engines: { gemini: 40, openai: 40 } });
+  const bayat = await captureBaseline(TENANT);
+  assert.equal(bayat, null, 'bayat baseline uydurulup etki olculmus gibi gosteriliyor');
+
+  // Taze bir olcum gelince yine calismali: dar duzeltme genis bir kor nokta acmasin.
+  olcumEkle({ scannedAt: gunOnce(2), score: 55, engines: { gemini: 55, openai: 55 } });
+  const taze = await captureBaseline(TENANT);
+  assert.ok(taze, 'taze baseline de alinamiyor');
+  assert.equal(taze.score, 55);
+});
+
+test('SORGU SETI degisince etki OLCULEMEZ (sahte dusus raporlanmiyor)', async () => {
+  /* ⚠️ Kiyaslanabilirligin UC ekseni var: motor seti, baseline yasi ve SORGU
+     SETI. Motor ekseni korunuyordu, digerleri acikti. Senaryo: baseline 1
+     sorguyla alinir, kullanici zor sorgular ekler, takip taramasi 3 sorguyla
+     kosar. Motor seti ayni oldugu icin "kiyaslanabilir" deniyor ve tamamen
+     sahte bir dusus MEASURED olarak raporlaniyordu. Skor sorgu setine bagli;
+     set degisince iki sayi ayni seyi olcmuyor. */
+  olcumEkle({ scannedAt: gunOnce(1), score: 40, engines: { gemini: 40, openai: 40 } });
+  const baseline = await captureBaseline(TENANT);
+  assert.ok(Array.isArray(baseline.queryKeys), 'baseline sorgu setini saklamiyor');
+
+  const dagitim = await canliDagitim({ baseline, liveAt: gunOnce(8) });
+
+  // Takip olcumu FARKLI sorgu setiyle geliyor.
+  prisma.__seed('citationMetric', [{
+    id: 'm-farkli-sorgu',
+    tenantId: TENANT,
+    score: 20,
+    scannedAt: gunOnce(1),
+    competitorMentions: {},
+    selfMentions: {
+      byEngine: { gemini: { label: 'gemini', score: 20, totalRuns: 3 }, openai: { label: 'openai', score: 20, totalRuns: 3 } },
+      runs: [{ query: 'çatı yalıtımı' }, { query: 'çok daha zor bir sorgu' }, { query: 'bir tane daha' }],
+    },
+  }]);
+
+  const { verdict } = await measureDeploymentImpact({ tenantId: TENANT, deploymentId: dagitim.id });
+  assert.equal(verdict.measured, false, 'sorgu seti degismisken etki OLCULDU diye raporlaniyor');
+  assert.equal(verdict.reason, 'query_set_incomparable');
 });

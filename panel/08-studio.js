@@ -1114,11 +1114,13 @@ async function studioAiUret(tid, documentId, task) {
     oncekiEnYuksek = (revisions || []).reduce((m, r) => Math.max(m, r.revisionNumber || 0), 0);
   } catch { /* okunamazsa 0 ile devam; en kotu ihtimalle mevcut revision"i gosteririz */ }
 
+  let izleyiciId = null;
   try {
-    await api(
+    const kuyruk = await api(
       `/api/v1/studio/${encodeURIComponent(tid)}/documents/${encodeURIComponent(documentId)}/ai-draft`,
       { method: 'POST', body: { task } }
     );
+    izleyiciId = kuyruk?.trackerId || null;
   } catch (err) {
     if (kap) kap.innerHTML = '';
     toast(err.message || 'Uretim kuyruga alinamadi.', 'error');
@@ -1141,7 +1143,32 @@ async function studioAiUret(tid, documentId, task) {
     } catch { continue; }
 
     const yeni = (detay.revisions || []).find((r) => (r.revisionNumber || 0) > oncekiEnYuksek);
-    if (!yeni) continue;
+    if (!yeni) {
+      /* ⚠️⚠️ ISIN DURUMUNU DA SORUYORUZ (08-17 hata duzeltmesi). Eskiden yalniz
+         revision listesi yoklaniyordu; is kota dolu diye ATLANIRSA kuyrukta
+         `{skipped}` ile BASARIYLA bitiyor ve yeni revision HIC olusmuyor. Panel
+         20 tur boyunca bosa bakip "Uretim hala suruyor" yaziyordu: asla
+         gorunmeyecek bir sey icin. Kullanici kotasinin doldugunu bu ekranda hic
+         ogrenemiyordu. Izleyici kaydinda `skipCode` ve `skipReason` ZATEN
+         yaziliydi, panel onlari hic okumuyordu. */
+      if (izleyiciId) {
+        try {
+          const { job } = await api(`/api/v1/studio/${encodeURIComponent(tid)}/jobs/${encodeURIComponent(izleyiciId)}`);
+          if (job && (job.status === 'SKIPPED' || job.status === 'FAILED')) {
+            if (!gecerliMi()) return;
+            const sebep = job.skipReason || (job.status === 'SKIPPED' ? 'Islem atlandi.' : 'Uretim basarisiz oldu.');
+            if (kap) {
+              kap.innerHTML = `<div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">
+                ${esc(sebep)}
+              </div>`;
+            }
+            toast(sebep, 'error');
+            return;
+          }
+        } catch { /* izleyici okunamadi: dongu revision beklemeye devam etsin */ }
+      }
+      continue;
+    }
 
     if (kap) {
       kap.innerHTML = `
@@ -1171,7 +1198,8 @@ async function studioAiUret(tid, documentId, task) {
 
   if (kap) {
     kap.innerHTML = `<div class="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-gray-400">
-      Uretim hala suruyor. Hazir oldugunda bu sayfanin revision listesinde gorunecek.
+      Uretimin sonucunu bu sure icinde goremedik. Is hala kuyrukta olabilir; sayfayi
+      birazdan yenileyip revision listesine bakin.
     </div>`;
   }
 }

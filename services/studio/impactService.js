@@ -22,7 +22,7 @@
 
 import prisma from '../db/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
-import { latestCompleteMetric, completeMetrics } from '../citation/measurement.js';
+import { latestCompleteMetric, completeMetrics, metricQuerySet } from '../citation/measurement.js';
 import { compareCommonEngines } from '../citation/engineCoverage.js';
 import { getDeployment, recordImpactVerification } from './deploymentService.js';
 
@@ -36,6 +36,16 @@ export const FOLLOW_UP_DAYS = 7;
  *    bir motor hata verdi) baseline yapılırsa sonraki karşılaştırma sahte bir
  *    artış üretir. `latestCompleteMetric` tam da bunu süzüyor.
  */
+/**
+ * Baseline en fazla bu kadar eski olabilir.
+ *
+ * ⚠️ 14 gün: takip penceresi (`FOLLOW_UP_DAYS`) mertebesinde tutuluyor ki
+ *    "önce" ile "sonra" arasındaki mesafe dağıtımın etkisini ölçmeye yakın
+ *    kalsın. Daha uzunu, mevsimsel ve rakip kaynaklı sürüklenmeyi dağıtımın
+ *    hanesine yazmak demek.
+ */
+export const MAX_BASELINE_AGE_MS = 14 * 86_400_000;
+
 export async function captureBaseline(tenantId) {
   if (!tenantId) throw new AppError('tenantId zorunlu.', 400);
 
@@ -47,12 +57,36 @@ export async function captureBaseline(tenantId) {
   const metric = latestCompleteMetric(metrics);
   if (!metric) return null; // baseline YOK → etki hiç ölçülemeyecek, dürüstçe null
 
+  /* ⚠️⚠️ BASELINE YAŞI DENETLENİYOR (08-17 hata düzeltmesi). Bu fonksiyonun adı
+     "dağıtım anındaki fotoğraf" diyor ama gerçekte "son tamamlanmış tarama, ne
+     zaman olursa" demekti. Senaryo: son tam tarama 45 gün önce, bugün teslim,
+     7 gün sonra taze tarama → `delta` 52 GÜNLÜK sürüklenmeyi bu dağıtımın etkisi
+     diye raporluyordu. `baselineAt` çıktıda vardı ama `computeImpactState` yaşa
+     hiç bakmıyordu.
+     Bu modülün kendi başlığı "EN ÖNEMLİ İŞİ 'ÖLÇEMEDİM' DEMEYİ BİLMEK" diyor;
+     motor ekseni gerçekten korunuyordu, yaş ekseni açıktı.
+     ⚠️ Eşiği aşan baseline UYDURULMUYOR, `null` dönüyor: etki durumu dürüstçe
+        UNMEASURED oluyor. Yanlış bir sayı vermektense hiç vermemek doğru. */
+  const yas = Date.now() - new Date(metric.scannedAt).getTime();
+  if (Number.isFinite(yas) && yas > MAX_BASELINE_AGE_MS) return null;
+
   return {
     metricId: metric.id,
     score: metric.score,
     scannedAt: metric.scannedAt,
     // Motor seti karşılaştırması için ham metrik gövdesinin gereken kısmı.
     byEngine: metric.selfMentions?.byEngine || null,
+    /* ⚠️⚠️ SORGU SETİ DE SAKLANIYOR (08-17 hata düzeltmesi). Kıyaslanabilirliğin
+       ÜÇ ekseni var: motor seti, baseline yaşı ve SORGU SETİ. Motor ekseni
+       `compareCommonEngines` ile korunuyordu, diğer ikisi açıktı.
+       Senaryo: baseline 5 takip sorgusuyla alınır, kullanıcı 5 ZOR sorgu daha
+       ekler, takip taraması 10 sorguyla koşar. Motor seti aynı olduğu için
+       "kıyaslanabilir" deniyor ve tamamen sahte bir düşüş MEASURED olarak
+       raporlanıyordu. Skor sorgu setine bağlı; set değişince iki sayı aynı
+       şeyi ölçmüyor.
+       ⚠️ Sorgular baseline'a YAZILIYOR çünkü ölçüm anındaki set geriye dönük
+          üretilemez: metrik satırı silinse ya da sorgular değişse cevap kaybolur. */
+    queryKeys: [...metricQuerySet(metric)].sort(),
     capturedAt: new Date().toISOString(),
   };
 }
@@ -124,6 +158,37 @@ export async function measureDeploymentImpact({ tenantId, deploymentId, now = Da
         message: 'Canlıya çıktıktan sonra tamamlanmış bir görünürlük taraması yok.',
       },
     };
+  }
+
+  /* ⚠️⚠️ SORGU SETİ AYNI MI (08-17 hata düzeltmesi). Motor ekseni aşağıda
+     korunuyor ama skor SORGU SETİNE de bağlı: baseline 5 sorguyla, takip 10
+     sorguyla ölçülmüşse iki sayı aynı şeyi ölçmüyor ve fark dağıtımın etkisi
+     DEĞİL. Bu modülün en önemli işi "ölçemedim" demeyi bilmek.
+     ⚠️ Eski baseline'larda `queryKeys` yok; o kayıtlar için denetim ATLANIYOR
+        (geriye dönük üretilemez) — sessizce yanlış cevap vermektense eski
+        davranışı korumak, ama yeni baseline'ların hepsi denetleniyor. */
+  const baselineSorgular = Array.isArray(baseline.queryKeys) ? baseline.queryKeys : null;
+  if (baselineSorgular) {
+    const takipSorgular = [...metricQuerySet(followUp)].sort();
+    const ayni = baselineSorgular.length === takipSorgular.length
+      && baselineSorgular.every((q, i) => q === takipSorgular[i]);
+    if (!ayni) {
+      const eklenen = takipSorgular.filter((q) => !baselineSorgular.includes(q));
+      const cikan = baselineSorgular.filter((q) => !takipSorgular.includes(q));
+      const updated = await recordImpactVerification({
+        tenantId, deploymentId, hasFollowUp: true, engineSetMatches: false,
+      });
+      return {
+        deployment: updated,
+        verdict: {
+          measured: false,
+          reason: 'query_set_incomparable',
+          message: 'Takip sorgu seti dağıtım anındakinden farklı; iki ölçüm kıyaslanamaz.',
+          addedQueries: eklenen.length,
+          removedQueries: cikan.length,
+        },
+      };
+    }
   }
 
   // ⚠️ Karşılaştırma YALNIZ ORTAK motorlar üzerinden.

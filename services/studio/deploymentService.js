@@ -206,10 +206,34 @@ export async function createDeployment({ tenantId, revisionId, targetId, impactB
 export async function recordReceipt({ tenantId, deploymentId, receipt } = {}) {
   const deployment = await getDeployment(tenantId, deploymentId);
 
-  if (deployment.state === 'DELIVERED') return deployment; // idempotent makbuz
-
   const appliedHash = typeof receipt?.appliedHash === 'string' ? receipt.appliedHash : '';
   if (!appliedHash) throw new AppError('Makbuzda appliedHash yok.', 400);
+
+  /* ⚠️⚠️ IDEMPOTANLIK ARTIK ÖZETE BAKIYOR (08-17 hata düzeltmesi). Eskiden
+     `state === 'DELIVERED'` görünce makbuza HİÇ BAKMADAN dönülüyordu; yani
+     zaten teslim edilmiş bir kayda gelen İKİNCİ ve FARKLI bir makbuz sessizce
+     "başarılı" sayılıyordu. İki sorun birden:
+       • Gerçek bir uyuşmazlık (hedef başka bir içerik uyguladı) hiç fark
+         edilmiyordu; oysa aynı uyuşmazlık ilk makbuzda gelseydi dağıtımı FAILED
+         yapıyordu. Aynı olay, sırasına göre farklı sonuç veriyordu.
+       • Makbuz bu ürünün DENETİM ARTEFAKTI; "bu içeriği gerçekten sizin
+         sisteminiz mi uyguladı" sorusuna cevap veren kayıt, sessizce
+         yoksayılan bir çelişkiyle güvenilmez hale geliyordu.
+     Artık aynı özet → idempotent no-op; farklı özet → mevcut hata yolu. */
+  if (deployment.state === 'DELIVERED') {
+    const oncekiOzet = deployment.receipt && typeof deployment.receipt === 'object'
+      ? String(deployment.receipt.appliedHash || '')
+      : '';
+    if (oncekiOzet && oncekiOzet === appliedHash) return deployment; // gerçek tekrar
+    if (oncekiOzet && oncekiOzet !== appliedHash) {
+      throw new AppError(
+        'Bu dağıtım için FARKLI bir makbuz zaten kayıtlı; ikinci makbuz kabul edilmedi.',
+        409,
+        { recordedHash: oncekiOzet, incomingHash: appliedHash },
+      );
+    }
+    return deployment; // özet kaydedilmemiş eski kayıt: davranışı değiştirmiyoruz
+  }
 
   // Sabit-zamanlı karşılaştırma: hash sızıntısını zamanlamayla ölçmeyi kapatır.
   const expected = Buffer.from(deployment.manifestHash, 'utf8');

@@ -307,6 +307,26 @@ export async function discoverViaSitemap(req, res) {
   return res.status(200).json({ error: false, result, sitemapCount: urls.length });
 }
 
+/**
+ * GET /api/v1/studio/:tenantId/jobs/:trackerId
+ *
+ * Kuyruk işinin DURUMU. Panelin "üretim ne oldu" sorusunun tek dürüst cevabı:
+ * revision listesini yoklamak, iş ATLANDIYSA (kota/plan) hiç cevap vermiyor.
+ *
+ * ⚠️ `errorLog` DIŞARI VERİLMİYOR: o kolon hata kanalı ve dahili ayrıntı
+ *    taşıyabilir. Panelin ihtiyacı olan üç şey var: durum, atlama kodu ve
+ *    atlamanın insan-okur cümlesi.
+ */
+export async function getStudioJobStatus(req, res) {
+  const tenantId = tenantIdOf(req);
+  const tracker = await prisma.jobQueueTracker.findFirst({
+    where: { id: req.params.trackerId, tenantId },
+    select: { id: true, jobType: true, status: true, skipCode: true, skipReason: true, createdAt: true, updatedAt: true },
+  });
+  if (!tracker) throw new AppError('İş kaydı bulunamadı.', 404);
+  return res.status(200).json({ error: false, job: tracker });
+}
+
 /** POST /api/v1/studio/:tenantId/documents/:documentId/analyze */
 export async function analyzeStudioDocument(req, res) {
   const tenantId = tenantIdOf(req);
@@ -396,10 +416,19 @@ export async function generateStudioDraft(req, res) {
     createdById: req.user?.sub || null,
   });
 
+  /* ⚠️⚠️ `trackerId` DE DÖNÜYOR (08-17 hata düzeltmesi). Panel yalnız revision
+     listesini yokluyordu: iş kota dolu diye ATLANIRSA (kuyrukta `{skipped}` ile
+     BAŞARIYLA biter) yeni revision hiç oluşmuyor ve panel 20 tur boyunca boşa
+     bakıp "Uretim hala suruyor" yazıyordu. Asla görünmeyecek. Kullanıcı
+     kotasının dolduğunu Studio ekranında hiç öğrenemiyordu; bilgi yalnız ayrı
+     bir ekranın karışık "son işlemler" listesinde vardı ve oradan da düşüyordu.
+     İzleyici kaydında `skipCode` ve `skipReason` ZATEN yazılıyordu, panel onları
+     hiç görmüyordu. */
   return res.status(202).json({
     error: false,
     queued: true,
     jobId: job?.id || null,
+    trackerId: job?.data?.trackerId || null,
     message: 'İçerik üretimi kuyruğa alındı. Hazır olduğunda revision listesinde görünecek.',
   });
 }

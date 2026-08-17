@@ -22,6 +22,18 @@ import { panelKaynagi } from './helpers/panelKaynak.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
+/**
+ * Yorumları eler.
+ *
+ * ⚠️ KAYNAK TARAYAN HER NÖBETÇİ BUNU KULLANMALI. Bir düzeltmeyi AÇIKLAYAN yorum,
+ *    düzelttiği hatalı deseni ANMAK zorunda ("eskiden X yazıyordu"); yorumu da
+ *    tarayan bir nöbetçi kendi açıklamasını hata sanar. Bu tuzağa bu turda iki
+ *    kez düşüldü (worker robots ve panel "üretim sürüyor" metni).
+ */
+function yorumsuz(kaynak) {
+  return kaynak.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/[^\n]*/g, ' ');
+}
+
 const WP_STUDIO = 'wp-plugin/geo-saas-injector/includes/okami-studio.php';
 const WP_MAIN = 'wp-plugin/geo-saas-injector/geo-saas-injector.php';
 
@@ -723,4 +735,37 @@ test("OG GORSEL adresi CSS url() icine ham gitmiyor", () => {
   const govde = app.slice(app.indexOf("function studioArkaplanStili("), app.indexOf("function studioArkaplanStili(") + 900);
   assert.match(govde, /\^https\?:/, "protokol beyaz listesi yok");
   assert.match(govde, /encodeURI\(/, "adres kodlanmiyor");
+});
+
+test("ATLANAN IS kullaniciya bildiriliyor (sonsuz 'uretim suruyor' yok)", () => {
+  /* ⚠️ Panel yalniz revision listesini yokluyordu. Is kota dolu diye ATLANIRSA
+     kuyrukta `{skipped}` ile BASARIYLA bitiyor ve yeni revision HIC olusmuyor;
+     panel 20 tur bosa bakip "Uretim hala suruyor" yaziyordu, yani asla
+     gorunmeyecek bir sey icin. Izleyici kaydinda `skipCode`/`skipReason` zaten
+     yaziliydi, panel onlari hic okumuyordu. */
+  const app = panelKaynagi();
+  const bas = app.indexOf("async function studioAiUret(");
+  const govde = app.slice(bas, bas + 5000);
+
+  assert.match(govde, /trackerId/, "kuyruk yanitindaki izleyici kimligi alinmiyor");
+  assert.match(govde, /\/jobs\/\$\{encodeURIComponent\(izleyiciId\)\}/, "is durumu ucu yoklanmiyor");
+  assert.match(govde, /'SKIPPED'/, "atlanan is durumu okunmuyor");
+  assert.match(govde, /skipReason/, "atlama gerekcesi kullaniciya gosterilmiyor");
+
+  // Sure dolumunda ARTIK kesin konusmuyoruz: "hala suruyor" bir iddiaydi.
+  assert.ok(
+    !/Uretim hala suruyor/.test(yorumsuz(app)),
+    "sure dolunca hala 'uretim suruyor' deniyor; bilmedigimiz seyi iddia etmemeliyiz",
+  );
+
+  // Uc gercekten var mi (rota + denetleyici).
+  const rt = oku("routes/studio.js");
+  assert.match(rt, /jobs\/:trackerId/, "is durumu rotasi yok");
+  const ctrl = oku("controllers/studioController.js");
+  assert.match(ctrl, /export async function getStudioJobStatus/, "is durumu denetleyicisi yok");
+  const fn = ctrl.slice(ctrl.indexOf("export async function getStudioJobStatus"));
+  assert.ok(
+    !/errorLog/.test(fn.slice(0, 800)),
+    "errorLog istemciye veriliyor; o kolon hata kanali, dahili ayrinti tasiyabilir",
+  );
 });

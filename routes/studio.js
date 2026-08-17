@@ -49,6 +49,7 @@ import {
   getStudioBrandProfile,
   getStudioDocument,
   getStudioOverview,
+  getStudioJobStatus,
   getStudioRevision,
   getStudioTargetHealth,
   listStudioConnectors,
@@ -129,6 +130,9 @@ router.post('/:tenantId/documents/:documentId/ai-draft', authenticate, tenantAcc
 
 // ── Revision yaşam döngüsü ─────────────────────────────────────────────
 router.get('/:tenantId/revisions/:revisionId', authenticate, tenantAccess, apiReadLimiter, asyncHandler(getStudioRevision));
+/* ⚠️ Kuyruk işinin durumu. Panel bunu yoklamadan "üretim ne oldu" sorusunu
+   dürüstçe cevaplayamıyor: atlanan iş (kota/plan) hiç revision üretmiyor. */
+router.get('/:tenantId/jobs/:trackerId', authenticate, tenantAccess, apiReadLimiter, asyncHandler(getStudioJobStatus));
 router.post('/:tenantId/revisions/:revisionId/validate', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(validateStudioRevision));
 router.post('/:tenantId/revisions/:revisionId/submit', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(submitStudioRevision));
 router.post('/:tenantId/revisions/:revisionId/approve', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(approveStudioRevision));
