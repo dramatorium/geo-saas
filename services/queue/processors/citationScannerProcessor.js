@@ -18,6 +18,8 @@ import { buildVisibilityAlerts } from '../../citation/visibilityAlerts.js';
 import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { detectLocation } from '../../analytics/discoveryEngine.js';
 import { persistCitationMeasurement } from '../../analytics/benchmarking.js';
+import { syncTenantPrompts } from '../../prompts/promptRegistry.js';
+import { metrigiProjekteEt } from '../../prompts/promptProjection.js';
 import {
   consumeUsageReservation,
   releaseUsageReservation,
@@ -442,7 +444,7 @@ export async function processCitationScan(job) {
     }),
   );
 
-  await persistCitationMeasurement({
+  const { metric: yazilanMetrik } = await persistCitationMeasurement({
     tenantId,
     competitorMentions: competitorTally,
     selfMentions: {
@@ -494,6 +496,30 @@ export async function processCitationScan(job) {
     },
     score,
   });
+
+  /* ══════ Prompt projeksiyonu (aşama A) ══════
+     Ölçüm prompt bazında SQL'den okunabilsin diye türetilmiş satırlar yazılıyor.
+     Kaynak hâlâ yukarıdaki `selfMentions` JSON'u; bu yalnız okuma kolaylığı.
+
+     ⚠️⚠️ HATA YUTULUYOR VE BU BİLİNÇLİ. Ürün bu noktada ZATEN TESLİM EDİLDİ:
+        metrik yazıldı, tarama başarılı. Buradan `throw` etmek, hemen altındaki
+        kota tüketimini atlatır ve `attempts: 5` yüzünden tüm taramayı 4 kez
+        daha koşturur. Tam olarak 08-17'de düzeltilen sınıf (tek istek için 5
+        metrik satırı + 5 kat sağlayıcı faturası). Projeksiyon ikincil bir
+        okuma kolaylığı; taramanın başarı koşulu değil.
+     ⚠️ Eşitleme ÖLÇÜLEN sorgu setinden yapılıyor (`queries`), tenant'ın
+        dizisinden değil: projeksiyon her ölçülen promptu bulabilsin. */
+  try {
+    await syncTenantPrompts(tenantId, queries, { provenance: 'SYNTHETIC', sourceDetail: 'scan' });
+    await metrigiProjekteEt(
+      { ...yazilanMetrik, selfMentions: { runs } },
+      { completedEngineIds },
+    );
+  } catch (err) {
+    logger.warn('[prompts] projeksiyon yazılamadı, tarama etkilenmedi', {
+      tenantId, error: err && err.message,
+    });
+  }
 
   if (job.data.usageReservationId) {
     const consumed = await consumeUsageReservation(job.data.usageReservationId, { tenantId });
