@@ -640,7 +640,11 @@ test("AI yoklamasi NESIL kontrollu (yanlis dokumana onay dugmesi basmiyor)", () 
   const app = panelKaynagi();
   const bas = app.indexOf("async function studioAiUret(");
   assert.ok(bas > -1, "studioAiUret bulunamadi");
-  const govde = app.slice(bas, bas + 3500);
+  /* ⚠️ Pencere SABİT DEĞİL, fonksiyon SINIRINA göre: sabit karakter penceresi,
+     fonksiyona bir yorum eklenince doğru kodu "eksik" sanıyor (bugün iki kez
+     oldu). Sonraki `async function` bildirimine kadar okuyoruz. */
+  const sonrakiFn = app.indexOf('\nasync function ', bas + 10);
+  const govde = app.slice(bas, sonrakiFn === -1 ? bas + 6000 : sonrakiFn);
   assert.match(govde, /studioAiNesil/, "nesil sayaci kullanilmiyor");
   assert.match(govde, /studioDurum\.documentId === documentId/, "acik dokuman kontrolu yok");
   assert.ok(

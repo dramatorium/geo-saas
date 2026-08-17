@@ -186,7 +186,17 @@ async function uretimGovdesi(job, { tenant, ctx, source, llmsTxtFn, rezervasyon 
   /* Kotayı ürün ORTAYA ÇIKTIKTAN sonra tüket: BoostRun yazıldıysa müşteri
      karşılığını aldı. Tüketim patlarsa rezervasyon RESERVED kalır ve 6 saatlik
      süpürme onu bırakır (kullanıcı lehine, bilinçli); burada fırlatmıyoruz çünkü
-     fırlatmak `attempts:5` ile aynı LLM'i baştan yaktırırdı. */
+     fırlatmak `attempts:5` ile aynı LLM'i baştan yaktırırdı.  *
+ * ⚠️⚠️ "6 SAATLİK SÜPÜRME BIRAKIR / KULLANICI LEHİNE" CÜMLESİ ARTIK YANLIŞ
+ *    (08-17'de ölçüldü). Bugünkü davranış: `consumeUsageReservation` hata
+ *    yolunda `consumeFailedAt` damgası atıyor → `sweepStaleReservations` toplu
+ *    bırakma sorgusundan damgalı satırları ÇIKARIYOR → `settlePendingConsumptions`
+ *    onları RELEASED değil CONSUMED yazıyor. Yani sonuç "kullanıcı lehine
+ *    bırakma" DEĞİL, "geç faturalama".
+ *    Bu yorum bir sonraki kişiye kotanın kullanıcı lehine sızdığını söylüyordu;
+ *    o varsayımla yeni bir dal yazan kişi ya çift ücret ya bedava üretim
+ *    çıkarırdı.
+ */
   await boostKotasiniTuket(rezervasyon, tenantId);
 
   logger.info('[asset-gen] varlıklar + BoostRun yazıldı (JSON_LD + LLMS_TXT)', {

@@ -134,8 +134,23 @@ export async function login(req, res) {
     if (!ok2fa && backupCode) {
       const consumed = consumeBackupCode(backupCode, user.totpBackupCodes);
       if (consumed.ok) {
-        ok2fa = true;
-        await prisma.user.update({ where: { id: user.id }, data: { totpBackupCodes: consumed.hashes } });
+        /* ⚠️⚠️ KOŞULLU GÜNCELLEME (08-17 hata düzeltmesi). Oku-değiştir-yaz
+           deseniydi ve koşul yoktu: aynı yedek kodla İKİ EŞZAMANLI giriş
+           ölçüldüğünde ikisi de başarılı oluyor ve kalan kod sayısı 3'ten 2'ye
+           düşüyordu, yani TEK kod İKİ oturum açıyordu. `totp.js` o kodu açıkça
+           "tek-kullanımlık" diye belgeliyor.
+           Aynı desen iki FARKLI kod eşzamanlı kullanıldığında da bir tüketimi
+           kaybediyordu (tüm dizi son yazana göre eziliyor), yani harcanmış bir
+           kod geçerli kalabiliyordu.
+           ⚠️ `updateMany` + beklenen ESKİ diziyi koşula koyuyoruz: yarışı
+              kaybeden taraf `count === 0` alıyor ve kodu tüketilmemiş sayıyor.
+              Aynı kalıp `claimInvite`te zaten kullanılıyor. */
+        const yazim = await prisma.user.updateMany({
+          where: { id: user.id, totpBackupCodes: { equals: user.totpBackupCodes } },
+          data: { totpBackupCodes: consumed.hashes },
+        });
+        // Yarışı kaybedersek (`count === 0`) kod tüketilmemiş sayılır, 2FA geçmez.
+        ok2fa = yazim.count === 1;
       }
     }
     if (!ok2fa) {

@@ -1154,9 +1154,19 @@ async function studioAiUret(tid, documentId, task) {
       if (izleyiciId) {
         try {
           const { job } = await api(`/api/v1/studio/${encodeURIComponent(tid)}/jobs/${encodeURIComponent(izleyiciId)}`);
-          if (job && (job.status === 'SKIPPED' || job.status === 'FAILED')) {
+          /* ⚠️⚠️ `PAUSED` DA SONLANDIRICI (08-17 hata düzeltmesi). Devre kesici
+             üç ardışık altyapı hatasında bir saatliğine açılıyor ve o saatteki
+             işler DLQ'ya park edilip izleyici `PAUSED` yazılıyor. Panel üç
+             durumdan yalnız ikisini okuyordu, yani döngü boşa dönüp sonunda
+             "iş hâlâ kuyrukta olabilir, birazdan yenileyin" diyordu. İş kuyrukta
+             DEĞİL, DLQ'da. Olmayanı oluyor gibi göstermek bu depoda tekrarlayan
+             bir sınıf. */
+          if (job && (job.status === 'SKIPPED' || job.status === 'FAILED' || job.status === 'PAUSED')) {
             if (!gecerliMi()) return;
-            const sebep = job.skipReason || (job.status === 'SKIPPED' ? 'Islem atlandi.' : 'Uretim basarisiz oldu.');
+            const sebep = job.skipReason
+              || (job.status === 'SKIPPED' ? 'Islem atlandi.'
+                : job.status === 'PAUSED' ? 'Bu is gecici bir saglayici arizasi yuzunden duraklatildi; operatore bildirildi.'
+                : 'Uretim basarisiz oldu.');
             if (kap) {
               kap.innerHTML = `<div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">
                 ${esc(sebep)}

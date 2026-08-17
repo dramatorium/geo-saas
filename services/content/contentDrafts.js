@@ -520,9 +520,18 @@ export async function autoGenerateContentDrafts(tenantId, {
 
     const drafts = await generateFn(tenantId);
     if (rezervasyon) {
-      // Tüketim üretimden SONRA: başarısız üretim kotayı yemesin. Tüketim
-      // patlarsa rezervasyon RESERVED kalır ve 6 saatlik süpürme bırakır
-      // (kullanıcı lehine; `middleware/usageSettle.js` ile aynı yön).
+      /* Tüketim üretimden SONRA: başarısız üretim kotayı yemesin.
+         ⚠️⚠️ ESKİDEN BURADA "tüketim patlarsa rezervasyon RESERVED kalır ve
+            6 saatlik süpürme bırakır (kullanıcı lehine)" yazıyordu; bu cümle
+            08-17'de ÖLÇÜLDÜ ve yanlış çıktı. Bugünkü davranış:
+            `consumeUsageReservation` hata yolunda `consumeFailedAt` damgası
+            atıyor → `sweepStaleReservations` damgalı satırları toplu bırakma
+            sorgusundan ÇIKARIYOR → `settlePendingConsumptions` onları RELEASED
+            değil CONSUMED yazıyor. Yani sonuç "kullanıcı lehine bırakma" değil,
+            "geç faturalama".
+            Bu yorum bir sonraki kişiye kotanın kullanıcı lehine sızdığını
+            söylüyordu; o varsayımla yeni bir dal yazan kişi ya çift ücret ya
+            bedava üretim çıkarırdı. */
       await consumeUsageReservation(rezervasyon.id, { tenantId }).catch((err) =>
         logger.warn('[drafts] autopilot rezervasyonu tüketilemedi', { tenantId, error: err.message }));
     }

@@ -103,6 +103,17 @@ export async function boostUretimKapisi(tenantId, { source = null, reason = null
  * `contentDrafts` autopilot'u ile aynı yön). Bu fonksiyon ASLA fırlatmaz:
  * kuyruk işi `attempts:5` ile tekrar deneniyor ve tüketim hatasından ötürü
  * yeniden çalışmak LLM parasını ikinci kez yakardı.
+  *
+ * ⚠️⚠️ YUKARIDAKİ "6 SAATLİK SÜPÜRME BIRAKIR" CÜMLESİ ARTIK YANLIŞ (08-17'de
+ *    ölçüldü). Bugünkü davranış: `consumeUsageReservation` hata yolunda
+ *    `consumeFailedAt` damgası atıyor → `sweepStaleReservations` toplu bırakma
+ *    sorgusundan damgalı satırları ÇIKARIYOR (`consumeFailedAt: null` koşulu) →
+ *    `settlePendingConsumptions` onları RELEASED değil CONSUMED yazıyor.
+ *    Yani sonuç "kullanıcı lehine bırakma" DEĞİL, "geç faturalama".
+ *    Bu yorum bir sonraki kişiye kotanın kullanıcı lehine sızdığını söylüyordu;
+ *    o varsayımla yeni bir dal yazan kişi ya çift ücret ya bedava üretim
+ *    çıkarırdı. `usageService.js`in dosya başlığı doğru, çağıranların yorumları
+ *    bir tur geride kalmıştı.
  */
 export async function boostKotasiniTuket(rezervasyon, tenantId) {
   if (!rezervasyon?.id) return { ok: true, skipped: true };

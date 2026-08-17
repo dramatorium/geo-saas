@@ -4,7 +4,7 @@
 
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { onboardingLimiter, tenantWriteLimiter as writeLimiter } from '../middleware/rateLimiters.js';
+import { dashboardLimiter, onboardingLimiter, tenantWriteLimiter as writeLimiter } from '../middleware/rateLimiters.js';
 import { authenticate, authenticateOnboarding, requireTenantAccess } from '../middleware/auth.js';
 import { usageGuard } from '../middleware/usageGuard.js';
 import { requirePlanFeature } from '../middleware/planAccess.js';
@@ -70,6 +70,16 @@ router.post(
    artık bunları bloklamıyor. Gerekçenin tamamı `routes/dashboard.js`te ve
    `middleware/auth.js`te. Plan/kota/tenant-sahipliği kapıları AYNEN duruyor. */
 router.use(authenticateOnboarding);
+/* ⚠️⚠️ OKUMA UÇLARINDA HIZ SINIRI (08-17 hata düzeltmesi). Bu yönlendiricide
+   limitleyici YALNIZ yazma uçlarındaydı; kardeşlerinin (`routes/dashboard.js`,
+   `routes/insights.js`) hepsi okumalarda da `dashboardLimiter` uyguluyor.
+   `GET /:id` hafif de değil: `Promise.all` ile altı sorgu açıyor ve slug yoksa
+   bir de `prisma.tenant.update` YAZIYOR. Sihirbaz `onboarding/:trackerId` ucunu
+   saniyede bir yokluyor ve o uç `citationMetric.findMany take:100` koşuyor.
+   ⚠️ `dashboardLimiter` JWT konusuna göre anahtarlı (300/dk), yani aynı ofis
+      IP'sinden çalışan ajans cezalandırılmıyor. */
+router.use(dashboardLimiter);
+
 router.get('/', asyncHandler(listTenants));
 router.get('/:id/boost-runs', requireTenantAccess((req) => req.params.id), asyncHandler(listBoostRuns));
 router.get('/:id/boost-runs/:runId', requireTenantAccess((req) => req.params.id), asyncHandler(getBoostRun));
