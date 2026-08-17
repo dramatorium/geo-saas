@@ -61,6 +61,33 @@ import helmet from 'helmet';
    ⚠️ `securityHeaders`ten ÖNCE bağlanmalı: helmet yönerge fonksiyonu
       `res.locals.cspNonce`u okuyor, boşsa `'nonce-'` üretip her şeyi bloklar.
    ⚠️ base64 nonce CSP'de tırnak içinde ve OLDUĞU GİBİ geçer; url-safe'e çevirme. */
+/**
+ * 3DS'in ÇALIŞABİLMESİ İÇİN GEVŞETİLEN TEK SAYFA: `/odeme`.
+ *
+ * ⚠️⚠️ NEDEN GEREKLİ (08-18, canlıda ölçüldü). Banka kartı Türkiye'de HER ZAMAN
+ *    3D Secure istiyor; kredi kartı frictionless geçebiliyor. Bu yüzden canlı
+ *    ödemede kredi kartı ÇALIŞTI, banka kartında "3DS penceresi açılmaya
+ *    çalışıyor ama açılmıyor" belirtisi çıktı.
+ *    3DS akışı iki şey yapıyor ve ikisi de bu politikaya takılıyordu:
+ *      · bankanın ACS adresine FORM POST'u   → `form-action 'self'`
+ *      · doğrulama ekranını çerçeveye almak  → `frame-src` (tanımsızdı)
+ *
+ * ⚠️⚠️ NEDEN `https:` ve NEDEN SADECE BU SAYFA. Hedef bankanın ACS adresi ve
+ *    Türkiye'deki her bankanın alan adını sayamayız; liste tutmak, bir banka
+ *    eklenince ödemenin sessizce kırılması demek olurdu. Bunun karşılığında
+ *    izin TEK SAYFAYA hapsediliyor: sitenin geri kalanında `form-action 'self'`
+ *    aynen duruyor. O yönergenin var oluş sebebi (enjekte edilmiş bir formla
+ *    kimlik bilgisi dış origin'e sızdırmak) korunuyor, çünkü `/odeme` bizim
+ *    kendi HTML'imiz ve üzerinde kullanıcı içeriği render edilmiyor.
+ *
+ * ⚠️ `http:` DAHİL DEĞİL: 3DS akışı https zorunlu, düz http'ye form göndermek
+ *    hiçbir durumda meşru değil.
+ */
+function odemeSayfasiMi(req) {
+  const yol = String(req?.path || req?.url || '').split('?')[0];
+  return yol === '/odeme' || yol === '/odeme/';
+}
+
 export function cspNonce(_req, res, next) {
   res.locals.cspNonce = crypto.randomBytes(16).toString('base64');
   next();
@@ -122,7 +149,15 @@ export const securityHeaders = helmet({
       'base-uri': ["'self'"],
       'object-src': ["'none'"],
       'frame-ancestors': ["'self'"],
-      'form-action': ["'self'"],
+      /* ⚠️ 3DS doğrulama ekranı çerçevede açılıyor. Yönerge ÖNCEDEN HİÇ YOKTU
+         ve `default-src` de bilerek tanımsız olduğu için çerçeve kısıtsızdı;
+         yani asıl engel `form-action`dı. Yine de açıkça yazılıyor: yarın
+         `default-src` eklenirse 3DS sessizce kırılmasın. */
+      'frame-src': ["'self'", (req) => (odemeSayfasiMi(req) ? 'https:' : "'self'")],
+      /* ⚠️⚠️ GEVŞETME YALNIZ `/odeme`DE. Gerekçenin tamamı `odemeSayfasiMi`
+         tanımında; özet: banka kartı 3DS'i bankanın ACS adresine form POST'u
+         yapıyor ve bu yönerge onu engelliyordu. */
+      'form-action': ["'self'", (req) => (odemeSayfasiMi(req) ? 'https:' : "'self'")],
     },
   },
 });
