@@ -215,18 +215,38 @@ export async function getStatus(req, res) {
   });
 }
 
+/**
+ * Ödeme başlatma. Paketin KENDİ tipine göre doğru sağlayıcı ürününe dallanır.
+ *
+ * ⚠️⚠️ DALLANMA İSTEMCİDEN DEĞİL KATALOGDAN. Çağıran hangi iyzico ürününün
+ *    kullanılacağını bilmek zorunda değil (ve bilmemeli): paket `billingType`
+ *    taşıyor, sunucu ona bakıyor. Aynı desen callback'te de var
+ *    (`Payment.billingType`). İstemciye bayrak sordurmak, ödeme ürününü
+ *    kullanıcının seçebilmesi demek olurdu.
+ *
+ * ⚠️ SERVİS KATMANI AYRI KALIYOR. `createCheckout` ve `createOneTimeCheckout`
+ *    farklı katalog, farklı doğrulama, farklı sağlayıcı ucu kullanıyor;
+ *    birleştirilmiyorlar. Birleşen tek şey GİRİŞ NOKTASI, çünkü ödeme sayfası
+ *    (`public/odeme.js`) tek uca POST atıyor ve paket tipine göre ikinci bir
+ *    adres öğrenmesi için istemciye katalog bilgisi taşımak gerekirdi.
+ */
 export async function checkout(req, res) {
   const workspaceId = req.user?.workspaceId;
   if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
-  const result = await createCheckout({
+
+  const packageId = req.body?.packageId;
+  const paket = getAnyPackage(packageId);
+  const tekCekim = paket?.billingType === 'ONE_TIME';
+
+  const result = await (tekCekim ? createOneTimeCheckout : createCheckout)({
     workspaceId,
     userId: req.user.sub,
-    packageId: req.body?.packageId,
+    packageId,
     billingProfile: req.body?.billingProfile,
   });
   res.status(201).json({
     error: false,
-    message: 'Abonelik ödemesi başlatıldı.',
+    message: tekCekim ? 'Ödeme başlatıldı.' : 'Abonelik ödemesi başlatıldı.',
     ...result,
   });
 }
@@ -238,20 +258,17 @@ export async function checkout(req, res) {
  *    aktif aboneliği olan bu uçtan geçemiyor. Ayrımı tek uçta bayrakla
  *    yapmak, iki farklı sağlayıcı ürününü tek gövdede karıştırmak olurdu.
  */
+/**
+ * ⚠️ AÇIK TEK ÇEKİM UCU. `checkout` zaten paket tipine göre dallanıyor, yani
+ *    bu uç ZORUNLU DEĞİL; aynı işi yapan iki uç bırakmamak için buraya
+ *    delege ediyor. Ayrı adres, sağlayıcı ürününü bilerek seçmek isteyen
+ *    çağıranlar (betikler, elle test) için duruyor.
+ * ⚠️ Tip yine KATALOGDAN çözülüyor: bu adrese abonelik paketi gönderilirse
+ *    `checkout` onu abonelik olarak işler, "tek çekim" adresi olması onu tek
+ *    çekim yapmaz. Adres bir niyet beyanı, yetki değil.
+ */
 export async function oneTimeCheckout(req, res) {
-  const workspaceId = req.user?.workspaceId;
-  if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
-  const result = await createOneTimeCheckout({
-    workspaceId,
-    userId: req.user.sub,
-    packageId: req.body?.packageId,
-    billingProfile: req.body?.billingProfile,
-  });
-  res.status(201).json({
-    error: false,
-    message: 'Ödeme başlatıldı.',
-    ...result,
-  });
+  return checkout(req, res);
 }
 
 /**
