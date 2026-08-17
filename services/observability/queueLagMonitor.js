@@ -12,19 +12,28 @@ import {
   onboardingQueue,
   citationQueue,
   assetQueue,
-  comparisonQueue,
-} from '../queue/index.js';
+  comparisonQueue, seoCrawlQueue, studioWriteQueue } from '../queue/index.js';
 import { sendAlert } from './alerts.js';
 
 export async function sampleQueueLag() {
-  const [onboarding, citation, asset, comparison] = await Promise.all([
+  /* ⚠️⚠️ ALTI KUYRUĞUN ALTISI DA ÖRNEKLENİYOR (08-17 hata düzeltmesi). Eskiden
+     dördü sayılıyor, `seoCrawlQueue` ve `studioWriteQueue` hiç girmiyordu.
+     `worker.js` Studio kuyruğu için "kullanıcı isteğiyle tetikleniyor ve ani
+     yığılma yapabiliyor" diye not düşmüş ve eşzamanlılığı 2; 200 iş biriktiğinde
+     `total` bunu GÖRMÜYOR ve `QUEUE_LAG_ALERT_THRESHOLD` hiç tetiklenmiyordu.
+     ⚠️ Bunun ayrı bir önemi var: "kuyrukta 6 saatten uzun bekleyen iş" bu turda
+        düzeltilen muhasebe hatasının TETİKLEYİCİSİ ve onu erken görecek tek
+        mekanizma buydu; iki yeni kuyruk için kördü. */
+  const [onboarding, citation, asset, comparison, seoCrawl, studioWrite] = await Promise.all([
     onboardingQueue.getWaitingCount(),
     citationQueue.getWaitingCount(),
     assetQueue.getWaitingCount(),
     comparisonQueue.getWaitingCount(),
+    seoCrawlQueue.getWaitingCount(),
+    studioWriteQueue.getWaitingCount(),
   ]);
-  const total = onboarding + citation + asset + comparison;
-  return { onboarding, citation, asset, comparison, total };
+  const total = onboarding + citation + asset + comparison + seoCrawl + studioWrite;
+  return { onboarding, citation, asset, comparison, seoCrawl, studioWrite, total };
 }
 
 export function startQueueLagMonitor({ intervalMs, threshold } = {}) {

@@ -109,3 +109,51 @@ test('portföy satırı contentBlock taşıyor (liste görünümünde rozet bas�
   // "veri gelmedi" ile "bekleyen yok"u ayırabilsin.
   assert.equal(t1.contentBlock, null);
 });
+
+test('COK SITELI ajansta hicbir site "hic taranmamis" gorunmuyor (pencere tenant basina)', async () => {
+  /* ⚠️⚠️ CANLI ETKI: pencere GLOBAL `take: 1500` idi ve siralama
+     `[{tenantId asc}, {scannedAt desc}]`; 1500. satirdan sonra blogu baslayan
+     tenant'lar SIFIR satir aliyordu. Esik `METRIC_RETENTION_KEEP = 200` ile
+     yalnizca 8 olgun site (8×200 = 1600). `Tenant.id` cuid, yani `tenantId asc`
+     ≈ eklenme sirasi: kesilen taraf EN YENI siteler, portfoy listesinin en
+     ustundekiler. Olculdu: son dort site `score: null` + `lastScanAt: YOK`
+     donuyordu, yani ajans odedigi sitelerini "hic taranmamis" goruyordu.
+     Veri kaybi degil GORUNMEZLIK ve deterministik oldugu icin hep AYNI siteler.
+     ⚠️ Test 12 site × 200 tarama kuruyor: eski pencere (1500) BU esikte
+        kiriliyordu. Sayilari dusurmek testi anlamsizlastirir. */
+  prisma.__reset();
+  const siteler = [];
+  const metrikler = [];
+  for (let i = 0; i < 12; i += 1) {
+    const tid = `tnt-${String(i).padStart(2, '0')}`;
+    siteler.push({
+      id: tid, name: `S${i}`, url: `https://s${i}.com`, businessType: 'Organization',
+      workspaceId: 'wsA', trackedQueries: ['q1'], createdAt: new Date('2026-06-01'),
+    });
+    for (let k = 0; k < 200; k += 1) {
+      metrikler.push({
+        id: `${tid}-m${k}`, tenantId: tid, score: 55,
+        scannedAt: new Date(Date.now() - k * 86_400_000),
+        competitorMentions: {},
+        selfMentions: { byEngine: { gemini: { label: 'gemini', score: 55, totalRuns: 3 } }, runs: [{ query: 'q1', visible: true }] },
+      });
+    }
+  }
+  prisma.__seed('tenant', siteler);
+  prisma.__seed('citationMetric', metrikler);
+
+  const req = mockReq({ user: { sub: 'u1', role: 'CLIENT', workspaceId: 'wsA' } });
+  const res = mockRes();
+  await getPortfolio(req, res);
+
+  const donen = res.body.tenants;
+  assert.equal(donen.length, 12);
+  const skorsuzlar = donen.filter((t) => t.score === null).map((t) => t.id);
+  assert.deepEqual(
+    skorsuzlar,
+    [],
+    'su siteler 200 taramasi oldugu halde "hic taranmamis" gorunuyor: ' + skorsuzlar.join(', '),
+  );
+  const tarihsizler = donen.filter((t) => !t.lastScanAt).map((t) => t.id);
+  assert.deepEqual(tarihsizler, [], 'lastScanAt bos: panelin "tarama tamamlandi" yoklamasi bu sitelerde hic atesLENMEZ');
+});

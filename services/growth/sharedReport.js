@@ -54,6 +54,16 @@ export async function assembleHealthSnapshot(tenantId, { now = Date.now(), getFn
     result: boostResult,
     geoTechniques,
     visibility: report.successMetrics?.visibility || null,
+    /* ⚠️⚠️ MOTOR KIYASI DA TAŞINIYOR (08-17 hata düzeltmesi). `pilotReport`
+       `compareCommonEngines`i zaten hesaplıyordu (`beforeAfter.commonEngines`)
+       ama paylaşılan rapora HİÇ geçirilmiyordu; rapor ham taban→güncel farkını
+       basıyordu.
+       Ölçüldü: taban yalnız Gemini ile alınmış (%56), sonradan üç motor
+       eklenmiş, Gemini HÂLÂ %56 ama havuz %33 → rapor "56 → 33, -23 puan ↓"
+       diyor. `compareCommonEngines` aynı veride 0 diyor.
+       Bu, ajans müşterisinin KENDİ müşterisine gönderdiği, giriş gerektirmeyen
+       link: yanlış sayının en pahalı yeri. */
+    commonEngines: report.beforeAfter?.commonEngines || null,
     competitorGap: report.successMetrics?.competitorGap || null,
     queryWins: report.successMetrics?.queryWins || null,
     goals: report.firstWeekGoals || [],
@@ -204,7 +214,15 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
     ? geoReadinessHtml
     : `<h2 style="font-size:16px;color:#0f172a;margin:24px 0 8px;">AI görünürlüğü (GEO)</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:8px 0;"><tr>
-      ${card('AI görünürlük', `${fmtScore(vis.baseline)} → ${fmtScore(vis.current)}`, esc(liftLabel))}
+      ${s.commonEngines?.engineSetChanged
+        ? card(
+          'AI görünürlük',
+          s.commonEngines.comparable
+            ? `${fmtScore(s.commonEngines.baselineScore)} → ${fmtScore(s.commonEngines.currentScore)}`
+            : 'kıyaslanamaz',
+          esc('ortak motorlarda; ölçüm kapsamı değişti'),
+        )
+        : card('AI görünürlük', `${fmtScore(vis.baseline)} → ${fmtScore(vis.current)}`, esc(liftLabel))}
       ${card('Rakip farkı', fmtScore(s.competitorGap?.current), `rakip ort. ${fmtScore(s.competitorGap?.avgCompetitor)}`)}
       ${card('Kazanılan sorgu', String(s.queryWins?.count ?? 0), 'AI sizi öneriyor')}
     </tr></table>`;

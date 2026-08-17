@@ -59,6 +59,15 @@ export function signToken(user) {
         routes/billing.js    (status + checkout)
         GET /api/auth/me     (topbar kimliği)
         routes/studio.js     (tamamı — Content Studio ekranı)
+        routes/gsc.js        (YALNIZ `GET /:tenantId/status` — Kurulum kartı)
+
+   ⚠️ `routes/gsc.js` 08-17'de bu listeye EKLENDİ. Uç 08-15'te bilinçli
+      gevşetilmişti (gerekçesi o dosyanın kendi yorumunda) ama merkezi listeye
+      işlenmemişti. Liste bu politikanın TEK doğru kaynağı olduğu için, kapsam
+      daraltma turu yapan biri gsc/status'u sıkı kapıya alır ve taze
+      kullanıcının Kurulum ekranındaki GSC kartı yeniden sessizce bozulur
+      (o dosyanın notuna göre daha önce canlıda tek oturumda 9 kez 403
+      üretmiş). Aynı yorum bloğunda bu ikinci kez oluyor.
 
    ⚠️ `routes/studio.js` 08-17'de bu listeye EKLENDİ. Kod zaten gevşek kapıyı
       kullanıyordu ama liste güncellenmemişti; liste bu politikanın TEK doğru

@@ -194,20 +194,44 @@ export async function getPortfolio(req, res) {
   if (!tenants.length) return res.status(200).json({ error: false, tenants: [], count: 0 });
 
   const ids = tenants.map((t) => t.id);
-  const [metrics, boostRuns, anomalies] = await Promise.all([
-    prisma.citationMetric.findMany({
-      where: { tenantId: { in: ids } }, orderBy: [{ tenantId: 'asc' }, { scannedAt: 'desc' }], take: 1500,
-    }),
-    prisma.boostRun.findMany({
-      where: { tenantId: { in: ids } }, orderBy: { createdAt: 'desc' }, take: 1000,
+
+  /* ⚠️⚠️ PENCERE TENANT BAŞINA, GLOBAL DEĞİL (08-17 hata düzeltmesi).
+     Eskiden tek sorgu `take: 1500` ile çekiyordu ve sıralama
+     `[{tenantId asc}, {scannedAt desc}]` idi: pencere GLOBAL uygulandığı için
+     1500. satırdan sonra bloğu başlayan tenant'lar SIFIR satır alıyordu.
+     Eşik `METRIC_RETENTION_KEEP = 200` ile yalnız 8 olgun site (8×200 = 1600).
+     `Tenant.id` cuid, yani `tenantId asc` ≈ eklenme sırası: kesilen taraf EN
+     YENİ siteler, portföy listesinin en üstündekiler.
+     Ölçüldü: 12 site × 200 taramada son dördü `score: null` + `lastScanAt: YOK`
+     dönüyordu, yani ajans ödediği sitelerini "hiç taranmamış" görüyordu. Veri
+     kaybı değil, GÖRÜNMEZLİK; ve deterministik olduğu için hep AYNI siteler.
+     Panelin "tarama tamamlandı" yoklaması da `lastScanAt` değişimine baktığı
+     için o sitelerde asla ateşlenmiyordu.
+     ⚠️ Aynı hata `boostRun` (take: 1000) ve `anomalyLog` (take: 1000) için de
+        geçerliydi: 1000 yeni run'ı olan bir site, ikinci sitenin dağıtımını
+        "hiç varlık üretilmemiş" gösteriyordu.
+     ⚠️ Tenant başına yalnız 8 metrik KULLANILIYOR (aşağıdaki `.slice(0, 8)`),
+        yani bu sorgu hem doğru hem ESKİSİNDEN UCUZ: 1500 satır yerine
+        tenant × 8. */
+  const PORTFOY_METRIK = 8;
+  const PORTFOY_BOOST = 12;
+
+  const [metrikListeleri, boostListeleri, anomalies] = await Promise.all([
+    Promise.all(ids.map((tid) => prisma.citationMetric.findMany({
+      where: { tenantId: tid }, orderBy: { scannedAt: 'desc' }, take: PORTFOY_METRIK,
+    }))),
+    Promise.all(ids.map((tid) => prisma.boostRun.findMany({
+      where: { tenantId: tid }, orderBy: { createdAt: 'desc' }, take: PORTFOY_BOOST,
       select: { tenantId: true, status: true, createdAt: true, verifyNote: true },
-    }),
+    }))),
     // B2: çözülmemiş WARNING/CRITICAL anomalisi olan tenant'lar → portföyde rozet.
     prisma.anomalyLog.findMany({
       where: { tenantId: { in: ids }, resolved: false, severity: { in: ['WARNING', 'CRITICAL'] } },
       select: { tenantId: true }, take: 1000,
     }),
   ]);
+  const metrics = metrikListeleri.flat();
+  const boostRuns = boostListeleri.flat();
   const metricsBy = groupByTenant(metrics);
   const boostsBy = groupByTenant(boostRuns);
   const alertSet = new Set(anomalies.map((a) => a.tenantId));

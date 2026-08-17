@@ -22,6 +22,7 @@ import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { latestCompleteMetric, completeMetrics } from '../citation/measurement.js';
 import { wilsonInterval } from '../citation/confidence.js';
 import { compareCommonEngines } from '../citation/engineCoverage.js';
+import { MAX_BASELINE_AGE_MS } from '../studio/impactService.js';
 import { analyzeGeoTechniques } from '../seo/geoTechniques.js';
 import logger from '../logger.js';
 
@@ -261,7 +262,26 @@ export async function verifyBoostDeployment(boostRunId, {
   const metrics = await prismaClient.citationMetric.findMany({
     where: { tenantId: run.tenantId }, orderBy: { scannedAt: 'desc' }, take: 60,
   });
-  const baseMetric = latestCompleteMetric(metrics);
+  const baseMetricHam = latestCompleteMetric(metrics);
+  /* ⚠️⚠️ TABANIN YAŞI DENETLENİYOR (08-17 hata düzeltmesi). `latestCompleteMetric`
+     "son tamamlanmış tarama, NE ZAMAN OLURSA" demek; burada ise "deploy anındaki
+     fotoğraf" olarak kullanılıyordu. Tenant 45 gündür taranmamışsa 45 günlük
+     metrik taban yazılıyor, 7 gün sonra 52 GÜNLÜK sürüklenme bu Boost'un
+     hanesine geçiyordu.
+     ⚠️ Aynı hata 08-17'de `services/studio/impactService.js`te düzeltilmişti;
+        eşik oradan İTHAL EDİLİYOR, ikinci bir sabit yazılmıyor: tek kuralın iki
+        yerde yazılıp ayrışması bu depoda tekrarlayan bir sınıf.
+     ⚠️ Bu yol `impactService`ten DAHA yüksek bahisli: çıktısı doğrudan
+        "Doğrulanmış sonuç" kartına ve para-iade garantisine gidiyor.
+     ⚠️ Taban yoksa `computeQueryImpact` zaten dürüstçe `pending` veriyor;
+        uydurma bir taban yazmıyoruz. */
+  const tabanYasi = baseMetricHam ? Date.now() - new Date(baseMetricHam.scannedAt).getTime() : Infinity;
+  const baseMetric = Number.isFinite(tabanYasi) && tabanYasi <= MAX_BASELINE_AGE_MS ? baseMetricHam : null;
+  if (baseMetricHam && !baseMetric) {
+    logger.warn('[boost-verify] taban ölçüm çok eski, baseline yazılmadı', {
+      boostRunId, gun: Math.round(tabanYasi / 86_400_000),
+    });
+  }
   const baselineQueries = baseMetric ? perQueryVisibility(baseMetric, run.targetQueries) : null;
 
   const data = deployed

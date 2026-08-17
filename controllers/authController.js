@@ -93,7 +93,28 @@ export async function login(req, res) {
     }
     let ok2fa = false;
     if (totpToken && isEncryptionConfigured() && user.totpSecret) {
-      try { ok2fa = verifyTotp(decryptSecret(user.totpSecret), totpToken); } catch { ok2fa = false; }
+      /* ⚠️⚠️ ÇÖZME HATASI ARTIK İZ BIRAKIYOR (08-17 hata düzeltmesi). Eskiden
+         `catch { ok2fa = false; }` yazıyordu ve hiçbir yere satır düşmüyordu.
+         `GSC_TOKEN_ENC_KEY` döndürülür ya da kaldırılırsa TOTP sırrı
+         çözülemiyor ve kullanıcı DOĞRU kodla "Geçersiz 2FA kodu." alıyor;
+         her deneme `login_2fa_failed` audit satırı yazdığı için 5'te hesap da
+         kilitleniyor. Yani operatörün yaptığı bir anahtar rotasyonu, tüm 2FA
+         kullanıcılarını SESSİZCE kilitliyordu ve arıza "kullanıcı kodu yanlış
+         giriyor" gibi görünüyordu.
+         ⚠️ Kullanıcıya dönen mesaj DEĞİŞMİYOR (bilgi sızdırmamak için); değişen
+            tek şey, sebebin loga düşmesi.
+         ⚠️ `GSC_TOKEN_ENC_KEY`in belgelenmiş kapsamı yalnız "GSC refresh token
+            ve WordPress Application Password" diyor; 2FA orada hiç geçmiyor.
+            Anahtarı GSC gerekçesiyle döndüren operatör bunu bilemez. */
+      try {
+        ok2fa = verifyTotp(decryptSecret(user.totpSecret), totpToken);
+      } catch (cozmeHatasi) {
+        ok2fa = false;
+        logger.warn('[auth] TOTP sırrı çözülemedi (şifreleme anahtarı değişmiş olabilir)', {
+          userId: user.id,
+          error: cozmeHatasi?.message,
+        });
+      }
     }
     if (!ok2fa && backupCode) {
       const consumed = consumeBackupCode(backupCode, user.totpBackupCodes);
