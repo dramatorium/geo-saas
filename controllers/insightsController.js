@@ -13,6 +13,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { runQuery } from '../services/citation/gemini.js';
 import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
+import { dinamikAksiyonlar, olgulariTopla, olguOzeti } from '../services/insights/actionWriter.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 import { createSharedReport } from '../services/growth/sharedReport.js';
 import { createCaseStudyShare } from '../services/growth/caseStudy.js';
@@ -191,6 +192,76 @@ export function __resetRecommendationCache() {
   recommendationCache.clear();
 }
 
+/* ══════════════ Dinamik aksiyon önbelleği (08-17) ══════════════
+   ⚠️⚠️ ÜSTTEKİ "NEDEN REDIS DEĞİL" GEREKÇESİ BURAYA DA AYNEN GEÇERLİ.
+      `redisCache` bu dosyaya import edilirse `queue/connection.js` import
+      anında iki IORedis bağlantısı açıyor ve Redis'siz ortamda testler hiç
+      bitmiyor. Süreç-içi Map yeterli: değer küçük bir dizi.
+   ⚠️ Anahtar OLGU ÖZETİNDEN türüyor (`olguOzeti`), istekten değil. Ölçüm
+      değişmedikçe aynı anahtar, yani kiracı başına tarama başına BİR üretim.
+      Ölçüm değişince anahtar da değişiyor, bayat aksiyon gösterme riski yok. */
+const AKSIYON_TTL_MS = 24 * 60 * 60 * 1000;
+const AKSIYON_CACHE_MAX = 300;
+const aksiyonCache = new Map(); // anahtar -> { liste, expiresAt }
+
+function onbellektenAksiyon(key) {
+  const hit = aksiyonCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt <= Date.now()) { aksiyonCache.delete(key); return null; }
+  return hit.liste;
+}
+
+function aksiyonuHatirla(key, liste) {
+  if (aksiyonCache.size >= AKSIYON_CACHE_MAX) {
+    const oldest = aksiyonCache.keys().next().value;
+    if (oldest !== undefined) aksiyonCache.delete(oldest);
+  }
+  aksiyonCache.set(key, { liste, expiresAt: Date.now() + AKSIYON_TTL_MS });
+}
+
+export function __resetAksiyonCache() {
+  aksiyonCache.clear();
+}
+
+/**
+ * Dinamik aksiyonları çözer: önbellek → (yoksa) ZAMAN SINIRLI üretim → (yetişmezse) null.
+ *
+ * ⚠️⚠️ PANEL ÜRETİM BEKLEMEZ. Tavan `RECOMMENDATION_TIMEOUT_MS` ile aynı gerekçe:
+ *    panelin diğer 16 ucu 115-323 ms sürüyor, bir metin üretimi için kullanıcıyı
+ *    saniyelerce bekletmek bu ekranı en yavaş uç yapardı.
+ * ⚠️ Zaman aşımında `pending` İPTAL EDİLMİYOR (kasıtlı, `resolveRecommendation`
+ *    ile aynı desen): arka planda tamamlanınca önbelleğe yazıyor. Yani ilk
+ *    isteği yapan kullanıcı KURALLI listeyi görüyor, bir sonraki istek dinamik
+ *    listeyi buluyor. İptal etseydik her istek yeniden üretim tetikler ve
+ *    dinamik liste hiç görünmezdi.
+ * ⚠️ `null` dönmesi hata değil, "çağıran kurallı listede kalsın" sinyali.
+ */
+export async function resolveDinamikAksiyonlar(olgular, cacheKey, {
+  uretFn = dinamikAksiyonlar,
+  timeoutMs = RECOMMENDATION_TIMEOUT_MS,
+} = {}) {
+  const cached = onbellektenAksiyon(cacheKey);
+  if (cached) return cached;
+
+  const pending = Promise.resolve()
+    .then(() => uretFn(olgular))
+    .then((liste) => {
+      if (Array.isArray(liste) && liste.length) aksiyonuHatirla(cacheKey, liste);
+      return liste;
+    })
+    .catch((err) => {
+      logger.warn('[insights] dinamik aksiyon uretimi basarisiz', { error: err && err.message });
+      return null;
+    });
+
+  const zamanAsimi = new Promise((resolve) => {
+    const t = setTimeout(() => resolve(null), timeoutMs);
+    if (typeof t.unref === 'function') t.unref();
+  });
+
+  return Promise.race([pending, zamanAsimi]);
+}
+
 /**
  * Öneri metnini çözer: önbellek → (yoksa) ZAMAN SINIRLI LLM → (yetişmezse) ''.
  * '' dönmesi bir hata değil, "çağıran şablona düşsün" sinyalidir.
@@ -266,7 +337,32 @@ function normalizeEffort(value) {
   return ['high', 'medium', 'low'].includes(value) ? value : 'medium';
 }
 
-function createActionKey(action) {
+/**
+ * Aksiyonun ilerleme anahtarı.
+ *
+ * ⚠️⚠️ ARTIK METİNDEN DEĞİL KODDAN TÜRÜYOR (08-17). Metin hash'i, metin sabitken
+ *    doğru bir kimlikti; aksiyon yazımı LLM'e geçince (`actionWriter.js`) her
+ *    üretimde metin değişiyor, yani anahtar da değişiyordu ve kullanıcının
+ *    "yapıldı" işareti her taramada siliniyordu. Kod ise `coaching.js` içinde
+ *    sabit (`niyet_icerik_blogu` gibi) ve ürün ömrü boyunca değişmiyor.
+ *
+ * ⚠️ HASH'LENİYOR, düz yazılmıyor: `ACTION_KEY_RE` 16 haneli hex bekliyor ve
+ *    tamamlama ucu (`updateActionProgress`) o kapıdan geçiyor. Kodu düz anahtar
+ *    yapmak o ucu 400'e düşürürdü. Hash, uç sözleşmesini hiç değiştirmeden
+ *    kimliği sabitliyor.
+ *
+ * ⚠️ Kodsuz aksiyon (eski kayıtlar, testteki elle kurulmuş nesneler) hâlâ metin
+ *    hash'ine düşüyor; `eskiAksiyonAnahtari` bu yolu ayrıca açıkta tutuyor
+ *    çünkü zaten yayında olan `ActionProgress` satırları o anahtarla yazılmış.
+ */
+export function createActionKey(action) {
+  const code = cleanText(action?.code, 60).toLowerCase();
+  if (code) return createHash('sha256').update(`code::${code}`).digest('hex').slice(0, 16);
+  return eskiAksiyonAnahtari(action);
+}
+
+/** 08-17 öncesi anahtar üretimi. Yayındaki satırları okumak için DURUYOR. */
+export function eskiAksiyonAnahtari(action) {
   const source = [
     cleanText(action?.title, 180).toLowerCase(),
     cleanText(action?.how, 600).toLowerCase(),
@@ -287,6 +383,12 @@ function sanitizeActionPayload(action, fallback = null) {
   if (!title) return null;
 
   return {
+    /* ⚠️⚠️ `code` KORUNMAK ZORUNDA (08-17). Bu nesne `createActionKey`e giriyor
+       ve kimlik artık koddan türüyor. Burada düşürülürse hesap metin hash'ine
+       döner, adresteki kod hash'iyle eşleşmez ve ilk işaretlemede 400 atılır:
+       "yapıldı" düğmesi HİÇBİR yeni aksiyonda çalışmaz. Kimliği metinden koda
+       taşırken atlanan tam olarak bu satırdı. */
+    code: cleanText(source.code, 60) || null,
     title,
     priority: normalizePriority(source.priority),
     effort: normalizeEffort(source.effort),
@@ -549,13 +651,65 @@ function actionFromRecord(record, metrics) {
   };
 }
 
-function attachActionProgress(coaching, records, metrics) {
+/**
+ * @param {Map<string,string>} [eskiAnahtarlar] kod -> 08-17 ÖNCESİ metin hash'i.
+ *   ⚠️⚠️ NEDEN VAR: anahtar üretimi metinden koda geçince yayındaki
+ *      `ActionProgress` satırları eski anahtarla kaldı. Bu harita olmadan
+ *      kullanıcının işaretlediği her aksiyon, dağıtımdan sonraki ilk açılışta
+ *      "yapılmadı"ya dönerdi. Harita kod->eski anahtar eşlemesini KURALLI
+ *      aksiyondan çıkarıyor (metni LLM değiştirmeden önceki hâli), yani eşleme
+ *      LLM üretimi devredeyken de doğru kalıyor.
+ */
+/**
+ * Tamamlanan bir aksiyonun kaç TAM TARAMA sonra listeden düşeceği.
+ *
+ * ⚠️ 1 olamaz: `buildActionScoreObservation` tamamlamadan sonraki İLK taramayı
+ *    kullanıyor, yani kullanıcı "yaptığım iş skoru oynattı mı" gözlemini
+ *    görmeden aksiyon kaybolurdu.
+ */
+const TAMAMLANAN_DUSME_TARAMASI = 2;
+
+/** Tamamlama anından SONRA koşmuş tam tarama sayısı. */
+function tamamlanmaSonrasiTaramaSayisi(record, metrics) {
+  const bitis = toDate(record?.completedAt);
+  if (!bitis) return 0;
+  return asArray(metrics).filter((metric) => {
+    const t = toDate(metric?.scannedAt);
+    return t && t.getTime() > bitis.getTime();
+  }).length;
+}
+
+export function attachActionProgress(coaching, records, metrics, eskiAnahtarlar = new Map()) {
   const recordsByKey = new Map(records.map((record) => [record.actionKey, record]));
   const currentKeys = new Set();
+  /* Geçmiş listesinde YİNELENME olmasın diye: bir aksiyonun eski anahtarı da
+     "şu an açık" sayılıyor, yoksa aynı iş hem açık hem tamamlanmış görünürdü. */
+  const eskiKullanilan = new Set();
 
   const actions = asArray(coaching?.actions).map((action) => {
     const actionKey = createActionKey(action);
-    const record = recordsByKey.get(actionKey) || null;
+    const eskiAnahtar = action?.code ? eskiAnahtarlar.get(action.code) : null;
+    let record = recordsByKey.get(actionKey) || null;
+    if (!record && eskiAnahtar && recordsByKey.has(eskiAnahtar)) {
+      record = recordsByKey.get(eskiAnahtar);
+      eskiKullanilan.add(eskiAnahtar);
+    }
+
+    /* ⚠️⚠️ TAMAMLANAN İŞ SONSUZA KADAR LİSTEDE KALMIYOR (08-17). Ölçüm hâlâ
+       aynı sinyali verdiği sürece aksiyon tetiklenmeye devam ediyor, yani
+       kullanıcı bitirdiği işi her açılışta tekrar görüyordu. İki tam taramadan
+       sonra listeden düşüyor ve "Tamamlananlar" geçmişine geçiyor.
+       ⚠️ NEDEN 2, 1 DEĞİL: `buildActionScoreObservation` tamamlamadan SONRAKİ
+          İLK taramayı kullanıyor. Bir taramada düşürseydik kullanıcı "yaptığım
+          iş skoru oynattı mı" gözlemini hiç göremeden aksiyon kaybolurdu.
+       ⚠️ Listeden düşen kaydın anahtarı `currentKeys`e GİRMİYOR, bu yüzden
+          aşağıdaki `completedActions` süzgeci onu kendiliğinden geçmişe alıyor;
+          ayrı bir taşıma koduna gerek yok. */
+    if (record?.completedAt
+      && tamamlanmaSonrasiTaramaSayisi(record, metrics) >= TAMAMLANAN_DUSME_TARAMASI) {
+      return null;
+    }
+
     currentKeys.add(actionKey);
     return {
       ...action,
@@ -567,10 +721,21 @@ function attachActionProgress(coaching, records, metrics) {
       scoreObservation: buildActionScoreObservation(record, metrics),
       source: 'current',
     };
-  });
+  }).filter(Boolean);
+
+  /* ⚠️⚠️ SIRALAMA SUNUCUDA (08-17). Sırayı artık model belirliyor ve model
+     neyin YAPILDIĞINI bilmiyor, yani tamamlanmış bir işi başa koyabilir.
+     Genel Bakış kartı panelde ayrıca sıralıyordu ama Görev Listesi
+     (`#visTasks`) sıralamıyor: orada bitmiş iş listenin başında görünürdü.
+     Tek yerden garanti: yapılmayanlar önce, sonra öncelik. */
+  const oncelikSirasi = { high: 0, medium: 1, low: 2 };
+  actions.sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)
+    || (oncelikSirasi[a.priority] ?? 1) - (oncelikSirasi[b.priority] ?? 1));
 
   const completedActions = records
-    .filter((record) => record.completedAt && !currentKeys.has(record.actionKey))
+    .filter((record) => record.completedAt
+      && !currentKeys.has(record.actionKey)
+      && !eskiKullanilan.has(record.actionKey))
     .map((record) => actionFromRecord(record, metrics))
     .slice(0, 8);
 
@@ -815,7 +980,7 @@ export async function getInsights(req, res) {
       : 'AI görünürlüğünüz rakip ortalamasının üzerinde. Mevcut schema/llms.txt avantajınızı koruyun ve içerik tazeliğini sürdürün.';
   }
 
-  const coaching = attachActionProgress(buildCitationCoaching({
+  const kuralliKocluk = buildCitationCoaching({
     tenant,
     metric: latestMetric,
     competitors: scanned,
@@ -831,7 +996,58 @@ export async function getInsights(req, res) {
     avgCompetitorScore,
     clientGap,
     gscSearchPerformance: gscConnection?.lastResult?.searchPerformance || null,
-  }), actionRecords, completeMetrics);
+  });
+
+  /* ══════ Aksiyon metinlerini LLM ile DİNAMİKLEŞTİR (08-17) ══════
+     Kurallı katman hangi aksiyonların UYGUN olduğunu belirledi; model bunlar
+     arasından seçip sıralıyor ve metni sektöre göre yazıyor. Ayrıntılı gerekçe
+     ve üç kapı `services/insights/actionWriter.js` başında.
+
+     ⚠️⚠️ ÖNBELLEK OLGUDAN TÜRÜYOR, İSTEKTEN DEĞİL. Bu uç her panel açılışında
+        koşuyor; anahtarı istek başına üretseydik her açılış bir ücretli LLM
+        çağrısı olurdu. `olguOzeti` yalnız ölçüm değişince değişiyor, yani
+        pratikte kiracı başına TARAMA BAŞINA bir çağrı.
+     ⚠️ Hata yutulmuyor ama YÜKSELTİLMİYOR de: `dinamikAksiyonlar` başarısızlıkta
+        `null` dönüp sebebi logluyor, biz kurallı listede kalıyoruz. Panelin en
+        görünür kartı bir sağlayıcı kesintisinde boşalmamalı. */
+  /* Tamamlanan aksiyonların KODLARI modele veriliyor: bitmiş bir işi tekrar
+     başa koymasın. Kod, anahtarından geri çözülüyor (`ActionProgress`te kod
+     kolonu yok; anahtar zaten kodun hash'i, bu yüzden eşleme kuralli listeden
+     kuruluyor). */
+  const kodHashleri = new Map(
+    asArray(kuralliKocluk.actions)
+      .filter((a) => a && a.code)
+      .map((a) => [createActionKey(a), a.code]),
+  );
+  const tamamlanan = actionRecords
+    .filter((r) => r.completedAt && kodHashleri.has(r.actionKey))
+    .map((r) => kodHashleri.get(r.actionKey));
+
+  const olgular = olgulariTopla({
+    tenant,
+    coaching: kuralliKocluk,
+    clientScore,
+    avgCompetitorScore,
+    aiKilitli,
+    tamamlanan,
+  });
+  const uretilen = await resolveDinamikAksiyonlar(olgular, `${tenantId}:${olguOzeti(olgular)}`);
+  const aksiyonlar = uretilen && uretilen.length ? uretilen : kuralliKocluk.actions;
+
+  /* Eski anahtarlar KURALLI metinden çıkarılıyor: LLM metni değiştirse bile
+     kullanıcının yayındaki "yapıldı" işareti bulunabilsin (bkz. createActionKey). */
+  const eskiAnahtarlar = new Map(
+    asArray(kuralliKocluk.actions)
+      .filter((a) => a && a.code)
+      .map((a) => [a.code, eskiAksiyonAnahtari(a)]),
+  );
+
+  const coaching = attachActionProgress(
+    { ...kuralliKocluk, actions: aksiyonlar },
+    actionRecords,
+    completeMetrics,
+    eskiAnahtarlar,
+  );
 
   // Ağırlıklı görünürlük: kullanıcı sorgu ağırlığı verdiyse okuma-anında türetilir.
   // Stored skor (clientScore) HAM/eşit-ağırlıklı kalır; ağırlık yoksa ikisi eşittir.
