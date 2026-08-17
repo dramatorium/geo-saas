@@ -151,9 +151,10 @@ export const metadata: Metadata = {
       `SoftwareApplication` vardı, yani marka bir VARLIK olarak hiç tanımlı
       değildi — yapay zekâ motorları "Okami kimdir" sorusunu varlık
       grafiğinden cevaplıyor ve tanım yoksa marka bağlamsız kalıyor.
-   ⚠️ `sameAs` BOŞ BIRAKILDI, UYDURULMADI: doğrulanmış sosyal/dizin profili
-      henüz yok. Sahte profil bağlamak varlık eşleştirmesini bozar. Profil
-      açıldıkça buraya ekle — `sameAs` bu şemanın en değerli alanı. */
+   ⚠️ `sameAs` 08-17'de DOLDURULDU (X + LinkedIn + Instagram). Kural aynen
+      duruyor: yalnız GERÇEKTEN açılmış profiller girer, sahte veya boş profil
+      bağlamak varlık eşleştirmesini bozar. Yeni profil açılınca hem buraya
+      hem footer'a ekle, ikisi ayrışmasın. */
 const KURULUS = {
   "@type": "Organization",
   "@id": "https://www.okamihub.com/#kurulus",
@@ -170,6 +171,24 @@ const KURULUS = {
         türlerinde tanımlı, Organization'da geçersiz. WebSite ve
         SoftwareApplication düğümlerindeki kullanım GEÇERLİ, onlara dokunma. */
   logo: "https://www.okamihub.com/img/logo-okami-mark-moon.svg",
+  /* ⚠️⚠️ 08-17'de DOLDURULDU. Üstteki not "profil açıldıkça buraya ekle" diyordu
+     ve LinkedIn + Instagram açıldı. Bu alan bu şemanın en değerli parçası:
+     varlık eşleştirmesi, "Okami kimdir" sorusunun cevabını marka adından değil
+     BAĞLANMIŞ PROFİLLERDEN kuruyor.
+     ⚠️ Yalnız GERÇEKTEN AÇILMIŞ profiller: sahte veya boş profil bağlamak
+        eşleştirmeyi bozar (üstteki notun asıl uyarısı buydu). Yeni profil
+        açılmadan buraya satır ekleme.
+     ⚠️ LinkedIn adresi `/about/` EKİ OLMADAN: o bir alt sayfa, kanonik profil
+        adresi değil. `sameAs` kanonik adresi ister, yoksa aynı varlık iki ayrı
+        düğüm gibi görünür.
+     ⚠️ Footer'daki bağlantılarla AYNI adresler olmak zorunda
+        (`components/sections/Footer.tsx`). İkisi ayrışırsa motorlar sayfada
+        gördüğü bağlantıyla şemada bildirileni eşleştiremez. */
+  sameAs: [
+    "https://x.com/okamigeo",
+    "https://www.linkedin.com/showcase/okami-hub/",
+    "https://www.instagram.com/okamihub.co/",
+  ],
 } as const;
 
 const jsonLd = [
