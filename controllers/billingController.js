@@ -16,6 +16,8 @@ import {
   listBillingPackages,
   getBillingPackage,
   getAnyPackage,
+  getOneTimePackage,
+  TEST_PAKETI_ID,
 } from '../config/plans.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { getWorkspaceUsage } from '../services/billing/usageService.js';
@@ -29,8 +31,33 @@ import {
 import { tesekkurJetonuUret, tesekkurJetonuTuket } from '../services/payments/tesekkurJetonu.js';
 import logger from '../services/logger.js';
 
+/**
+ * ⚠️⚠️ SEMBOLİK TEST PAKETİ, YALNIZ `BILLING_TEST_PAKETI` AÇIKKEN.
+ *
+ * Panelde ödeme başlatabilmek için katalogda GÖRÜNMESİ gerekiyor: `startCheckout`
+ * paket kaydını bu listeden buluyor ve bulamazsa ödeme sayfasının özeti boş
+ * kalır. Ama normal ürün kartı gibi ÇİZİLMEMELİ, o yüzden `testPaketi: true`
+ * damgası taşıyor ve panel onu kart ızgarasından SÜZÜP ayrı bir uyarı bloğunda
+ * gösteriyor.
+ *
+ * ⚠️ `available: true` sabit: bu paket abonelik plan referansı kullanmıyor
+ *    (tek çekim), yani normal `available` hesabı onu her zaman kapalı gösterirdi.
+ * ⚠️ Bayrak kapalıyken `getOneTimePackage` null döner ve liste hiç uzamaz.
+ */
+function testPaketiKarti() {
+  const pkg = getOneTimePackage(TEST_PAKETI_ID);
+  if (!pkg) return [];
+  return [{
+    ...pkg,
+    limits: getPlanLimits(pkg.plan),
+    limitler: getPaketLimitleri(pkg.plan, pkg.id),
+    available: true,
+    testPaketi: true,
+  }];
+}
+
 function billingPackages() {
-  return listBillingPackages().map((pkg) => ({
+  return [...testPaketiKarti(), ...listBillingPackages().map((pkg) => ({
     ...pkg,
     limits: getPlanLimits(pkg.plan),
     limitler: getPaketLimitleri(pkg.plan, pkg.id),
@@ -47,7 +74,7 @@ function billingPackages() {
         pkg.iyzicoListePlanRefEnv &&
         env[pkg.iyzicoListePlanRefEnv],
     ),
-  }));
+  }))];
 }
 
 function billingResultRedirect(status) {

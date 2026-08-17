@@ -1748,7 +1748,13 @@ async function renderBilling() {
   }
 
   const packages = data.packages || [];
-  const planPackages = packages.filter((pkg) => pkg.plan);
+  /* ⚠️⚠️ TEST PAKETİ KART IZGARASINDAN SÜZÜLÜYOR. Katalogda olmak ZORUNDA
+     (`startCheckout` paket kaydını bu listeden buluyor, bulamazsa ödeme
+     sayfasının özeti boş kalır) ama normal ürün kartı gibi çizilmemeli:
+     ₺100'e PRO veren bir kart, gerçek paketlerin yanında satılık görünürdü.
+     Ayrı bir uyarı bloğunda gösteriliyor. */
+  const testPaketi = packages.find((pkg) => pkg.testPaketi) || null;
+  const planPackages = packages.filter((pkg) => pkg.plan && !pkg.testPaketi);
   const currentPlan = data.workspace?.plan || 'FREE';
   const subscription = data.workspace?.billingSubscription || null;
 
@@ -1793,6 +1799,28 @@ async function renderBilling() {
         ${planPackages.map((pkg) => billingPackageCard(pkg, { currentPlan, subscription })).join('')}
       </div>
     </section>
+
+    ${testPaketi ? `
+    <section class="mb-7">
+      <div class="card st-not st-not-wr">
+        <div class="card-h">
+          <div>
+            <div class="t">Sembolik test paketi</div>
+            <div class="s">Ödeme hattının gerçekten para alıp almadığını denemek için. Gerçek müşteriye satılık değil.</div>
+          </div>
+          <span class="badge no">TEST</span>
+        </div>
+        <div class="sub" style="margin-bottom:12px">
+          ${esc(testPaketi.name)} · <b>₺${esc(testPaketi.priceTRY)}</b> · tek çekim · ${esc(testPaketi.ayAdedi)} ay ·
+          plan <b>${esc(testPaketi.plan)}</b>
+        </div>
+        <div class="tiny" style="margin-bottom:12px">
+          Kartından gerçekten ₺${esc(testPaketi.priceTRY)} çekilir. Yukarıdaki fatura bilgilerini doldurup başlat.
+          Test bitince sunucuda <code>BILLING_TEST_PAKETI=false</code> yap.
+        </div>
+        <button type="button" data-checkout-package="${esc(testPaketi.id)}" class="btn btn-danger">₺${esc(testPaketi.priceTRY)} test ödemesi başlat</button>
+      </div>
+    </section>` : ''}
 
     <section class="grid lg:grid-cols-3 gap-4">
       <div class="card">

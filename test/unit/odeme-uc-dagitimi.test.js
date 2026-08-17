@@ -100,3 +100,15 @@ test('DAGITIM: iki uc de AYNI sonucu veriyor (tek uygulama)', async () => {
   assert.equal(a.y.govde.message, b.y.govde.message);
   assert.equal(a.y.kod, b.y.kod);
 });
+
+/* ─────────────── Panel görünürlüğü ─────────────── */
+
+test('⚠️⚠️ PANEL: bayrak KAPALIYKEN test paketi katalogda GORUNMUYOR', async () => {
+  /* Panel kart izgarasi bu listeden besleniyor; bayrak kapaliyken ₺100'e PRO
+     veren bir kart gercek paketlerin yaninda satilik gorunemez. */
+  const { getStatus } = await import('../../controllers/billingController.js');
+  const { yanit, y } = sahteYanit();
+  await getStatus({ user: { workspaceId: WS, sub: USER, role: 'CLIENT' } }, yanit);
+  const testler = (y.govde.packages || []).filter((p) => p.testPaketi);
+  assert.deepEqual(testler, [], 'bayrak kapaliyken test paketi katalogda');
+});
