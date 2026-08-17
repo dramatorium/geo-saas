@@ -4,6 +4,7 @@
  */
 
 import prisma from '../services/db/prisma.js';
+import { shortError } from '../services/jobErrorView.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { completeMetrics, latestCompleteMetric, comparableScoreSeries, detectQuerySetDrift } from '../services/citation/measurement.js';
 import { computeDeployNudge } from '../services/boost/deployStatus.js';
@@ -75,7 +76,10 @@ export async function tenantDashboard(req, res) {
 
   res.status(200).json({
     error: false,
-    tenant,
+    /* ⚠️ `ga4ApiSecretEnc` AYIKLANIYOR (08-17): bu uç tenant satırını HAM
+       döndürüyordu. Kardeş uçlar (`getTenant`, `updateTenantProfile`) kuralı
+       zaten uyguluyor ve yorumlarında "Secret'ı ASLA döndürme" yazıyor. */
+    tenant: (({ ga4ApiSecretEnc, ...rest }) => rest)(tenant),
     currentScore: latest?.score ?? null,
     scoreTrend,
     competitorMentions: latest?.competitorMentions ?? {},
@@ -100,11 +104,9 @@ export async function tenantDashboard(req, res) {
  * ilerleme için frontend bunu yoklar.
  */
 /** errorLog'un ilk anlamlı satırını kısaltıp döndürür (stack dökme). */
-function shortError(errorLog) {
-  if (!errorLog) return null;
-  const firstLine = String(errorLog).split('\n').map((s) => s.trim()).find(Boolean) || '';
-  return firstLine.slice(0, 240) || null;
-}
+// ⚠️ `shortError` 08-17'de `services/jobErrorView.js`e taşındı: aynı kural
+//    `tenantController`da da gerekiyordu ve ikinci kopya yazmak bu depodaki
+//    "tek kural iki yerde" sınıfını üretirdi.
 
 /* İşin BİTİŞ SONUCU (durumdan ayrı): 'OK' üretti · 'SKIPPED' plan/kota kararıyla
    hiç üretmedi · 'FAILED' patladı/duraklatıldı. */

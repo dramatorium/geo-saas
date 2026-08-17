@@ -12,6 +12,7 @@ import { runBrandScan } from '../../citation/engines/index.js';
 import { confidenceFromRuns } from '../../citation/confidence.js';
 import { incompleteMeasurementEngines, latestCompleteMetric } from '../../citation/measurement.js';
 import { buildSourceCoverage, sanitizeSources } from '../../citation/sourceGap.js';
+import { compareCommonEngines } from '../../citation/engineCoverage.js';
 import { buildFactSet, summarizeFactuality } from '../../citation/factCheck.js';
 import { buildVisibilityAlerts } from '../../citation/visibilityAlerts.js';
 import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
@@ -457,8 +458,25 @@ export async function processCitationScan(job) {
         : Object.fromEntries(Object.entries(byEngine).filter(([id]) => completedEngineIds.includes(id))),
       sourceCoverage, // kaynak dönen koşu oranı + benzersiz kaynak domain sayısı
       coverage: {
-        complete: true,
+        /* ⚠️⚠️ `complete` ARTIK SABİT DEĞİL (08-17 hata düzeltmesi). Eskiden
+           koşulsuz `true` yazılıyor ve `engines`/`byEngine` yalnız tamamlayan
+           motorlara daraltılıyordu; böylece "kaç motor ETKİNDİ" bilgisi kayıttan
+           TAMAMEN kayboluyordu. `summarizeMetricCoverage` kaydın kendi
+           listesinden okuduğu için tanım gereği tutarlı çıkıyor, yani yeni
+           yazılan hiçbir metrik `isCompleteMetric === false` olamıyordu ve
+           panelin "Son tarama eksik kapsamlıydı" başlığı ÖLÜ KODdu.
+           Bu, 2026-06-17'de yaşanan olayın kaynak verisi: bir motorun kotası
+           bitince skor düşüyor ama kayıt bunu "tam ölçüm" diye saklıyordu.
+           `compareCommonEngines` o turda sonucu kurtarmıştı; kaynak veri hâlâ
+           dürüst değildi.
+           ⚠️ `enabledEngines` ve `failedEngines` de yazılıyor: sonradan "skor
+              neden düştü" sorusu ancak bu iki alanla cevaplanabiliyor. */
+        complete: completedEngineIds.length === enabledEngineIds.length,
         expectedRunsPerEngine,
+        enabledEngines: enabledEngineIds,
+        failedEngines: enabledEngineIds
+          .filter((id) => !completedEngineIds.includes(id))
+          .map((id) => ({ id, error: byEngine?.[id]?.error || null })),
         completedEngines: completedEngineIds,
         totalEngines: completedEngineIds.length,
         /* ⚠️ SÖZLEŞME (panel + rapor okuyor): ölçümün DERİNLİĞİ. `runsPerQuery`
@@ -507,11 +525,41 @@ export async function processCitationScan(job) {
   // D4 — düşüş / rakip-geçiş / halüsinasyon alarmı → AnomalyLog (panel + portföy + e-posta).
   // Best-effort + 24sa dedupe (aynı açıklama spam'lenmez); taramayı ASLA bozmaz.
   try {
-    const alerts = buildVisibilityAlerts({
+    /* ⚠️⚠️ MOTOR SETİ DEĞİŞTİYSE DÜŞÜŞ ALARMI ÜRETİLMİYOR (08-17 düzeltmesi).
+       `buildVisibilityAlerts` yalnız `latest.score` ile `previous.score`u
+       çıkarıyordu; iki tarafın motor setinin farklı olabileceği hiç
+       sorulmuyordu. Ölçüldü: geçen hafta Gemini %20 + OpenAI %100 (havuz %60),
+       bu hafta OpenAI kota hatasıyla düşüyor ve Gemini BİREBİR AYNI %20 —
+       müşteriye "AI görünürlüğü düştü: %60 → %20 (-40 puan)" diye CRITICAL
+       alarm gidiyordu. Aynı veriden `comparableScoreSeries` 0 diyor.
+       Bu alarm sessiz bir log değil: AnomalyLog → panel uyarı kutusu → portföy
+       ekranı → haftalık e-posta. Yani sistem YANLIŞ olayı yükseltip DOĞRU
+       olayı (kota bitti) hiç bildirmiyordu. Ürünün dürüst ölçüm iddiasının tam
+       tersi: ölçüm arızası müşterinin görünürlük kaybı gibi sunuluyordu.
+       ⚠️ Alarm tamamen susturulmuyor: kapsam değişimi AYRI bir anomali olarak
+          yazılıyor, çünkü bu da operatörün bilmesi gereken gerçek bir olay. */
+    const kapsamKiyasi = priorComplete
+      ? compareCommonEngines(priorComplete, { selfMentions: { byEngine } })
+      : null;
+    const kapsamDegisti = Boolean(kapsamKiyasi && kapsamKiyasi.engineSetChanged);
+
+    const alerts = kapsamDegisti ? [] : buildVisibilityAlerts({
       latest: { score, visibilityRate: total ? visible / total : 0, totalRuns: total, competitorMentions: competitorTally },
       previous: priorComplete,
       factuality: summarizeFactuality(runs),
     });
+
+    if (kapsamDegisti) {
+      const dusen = (kapsamKiyasi.dropped || []).map((d) => d.label || d.id).join(', ');
+      const eklenen = (kapsamKiyasi.added || []).map((d) => d.label || d.id).join(', ');
+      alerts.push({
+        severity: 'INFO',
+        description: `Ölçüm kapsamı değişti; skor önceki taramayla doğrudan kıyaslanamaz.`
+          + (dusen ? ` Düşen motor(lar): ${dusen}.` : '')
+          + (eklenen ? ` Eklenen motor(lar): ${eklenen}.` : '')
+          + (kapsamKiyasi.comparable ? ` Ortak motorlarda ${kapsamKiyasi.baselineScore} → ${kapsamKiyasi.currentScore}.` : ''),
+      });
+    }
     for (const a of alerts) {
       const recent = await prisma.anomalyLog.findFirst({
         where: { tenantId, resolved: false, description: a.description, createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },

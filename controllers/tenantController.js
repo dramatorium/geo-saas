@@ -6,6 +6,7 @@
  */
 
 import prisma from '../services/db/prisma.js';
+import { shortError } from '../services/jobErrorView.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../services/queue/index.js';
 import { onboardFromUrl } from '../services/onboarding.js';
@@ -346,7 +347,16 @@ export async function getOnboardingStatus(req, res) {
       id: tracker.id,
       status: tracker.status,
       label: statusLabel(tracker.status),
-      errorLog: tracker.errorLog,
+      /* ⚠️⚠️ YIĞIN İZİ MÜŞTERİYE GİTMİYOR (08-17 hata düzeltmesi). `worker.js`
+         bu kolona `${err.message}\n${err.stack}` yazıyor (8000 karaktere kadar)
+         ve sihirbaz onu `white-space:pre-wrap` bir kutuda EKRANA BASIYOR: sunucu
+         dosya yolları, `node_modules` iç yolları, iç ağ IP'leri ve Prisma
+         tablo/kolon adları doğrudan müşteri ekranına düşüyordu.
+         Bu bir gözden kaçma değil: kardeş uç (`dashboardController.shortError`)
+         kuralı zaten uyguluyor ve yorumunda "stack dökme" yazıyor. Tek kural,
+         iki uçtan birinde yok.
+         ⚠️ Tam metin log ve Sentry'de duruyor; kaybolan bir şey yok. */
+      errorLog: shortError(tracker.errorLog),
       createdAt: tracker.createdAt,
       updatedAt: tracker.updatedAt,
     },
@@ -534,7 +544,17 @@ export async function listTenants(req, res) {
     orderBy: { createdAt: 'desc' },
     take: 100,
   });
-  res.status(200).json({ error: false, count: tenants.length, tenants });
+  /* ⚠️⚠️ ŞİFRELİ GA4 SIRRI DIŞARI VERİLMİYOR (08-17 hata düzeltmesi). Bu uç
+     tenant satırını HAM döndürüyordu, yani `ga4ApiSecretEnc` yanıt gövdesinde
+     gidiyordu. Kural zaten var ve iki kardeş uçta uygulanıyor (`getTenant` ve
+     `updateTenantProfile`, ikisinin de yorumunda "Secret'ı ASLA döndürme"
+     yazıyor); bu uçta ve `dashboardController.tenantDashboard`ta atlanmıştı.
+     Sır AES ile şifreli ve yalnız sahibinin JWT'siyle çekilebiliyor, yani
+     doğrudan istismar edilebilir değil; kaybedilen şey savunma katmanı:
+     tarayıcı belleğine, ekran görüntüsüne ve istemci loguna düşmesi gereken
+     bir alan değil. */
+  const guvenliTenants = tenants.map(({ ga4ApiSecretEnc, ...rest }) => rest);
+  res.status(200).json({ error: false, count: guvenliTenants.length, tenants: guvenliTenants });
 }
 
 /** GET /api/tenants/:id */

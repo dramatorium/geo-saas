@@ -17,6 +17,11 @@
 
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 import {
   AppError,
   errorHandler,
@@ -92,4 +97,37 @@ test('errorHandler: statusCode yoksa 500 varsayar ve trace şekli korunur', () =
   assert.equal(res.statusCode, 500);
   assert.equal(res.body.trace.type, 'unexpected');
   assert.ok(Array.isArray(res.body.trace.stack), 'trace.stack dizi kalmalı');
+});
+
+test('tenant satirini donduren UCLARIN hepsi sifreli alani ayikliyor', () => {
+  /* ⚠️ 08-17'de olculdu: `listTenants` ve `tenantDashboard` tenant satirini HAM
+     donduruyordu, yani `ga4ApiSecretEnc` yanit govdesinde gidiyordu. Kural zaten
+     vardi ve iki kardes ucta uygulaniyordu ("Secret'i ASLA dondurme"); bu ikisinde
+     atlanmisti. Sir AES ile sifreli ve sahibinin JWT'siyle cekilebiliyor, yani
+     dogrudan istismar edilebilir degil; kaybedilen sey savunma katmani.
+
+     ⚠️ BU NOBETCININ KAPSAMI DAR ve bu bilincli. Bir kolonun yanit govdesine
+        girip girmedigini statik olarak GENEL OLARAK kanitlamak mumkun degil;
+        burada BILINEN dort ucun ayiklama yaptigini kilitliyoruz. Genel bir ispat
+        taklidi yapan gevsek bir tarama, guven verip hicbir sey korumazdi. */
+  const AYIKLAMASI_GEREKENLER = [
+    ['controllers/tenantController.js', 'listTenants'],
+    ['controllers/tenantController.js', 'getTenant'],
+    ['controllers/tenantController.js', 'updateTenantProfile'],
+    ['controllers/dashboardController.js', 'tenantDashboard'],
+  ];
+
+  const eksikler = [];
+  for (const [dosya, fn] of AYIKLAMASI_GEREKENLER) {
+    const kaynak = readFileSync(path.join(ROOT, dosya), 'utf8');
+    const bas = kaynak.indexOf(`export async function ${fn}(`);
+    if (bas === -1) { eksikler.push(`${dosya}:${fn} bulunamadi`); continue; }
+    /* ⚠️ Pencere SABİT DEĞİL, fonksiyon SINIRINA göre: `getTenant` 4 KB'den uzun
+       ve ayıklaması sabit pencerenin dışında kalıyordu, yani nöbetçi doğru kodu
+       hata sanıyordu. Sonraki `export ` satırına kadar okuyoruz. */
+    const sonrakiExport = kaynak.indexOf('\nexport ', bas + 10);
+    const govde = kaynak.slice(bas, sonrakiExport === -1 ? kaynak.length : sonrakiExport);
+    if (!govde.includes('ga4ApiSecretEnc')) eksikler.push(`${dosya}:${fn} sifreli alani ayiklamiyor`);
+  }
+  assert.deepEqual(eksikler, [], 'sifreli GA4 sirri yanit govdesine sizabilir:\n  ' + eksikler.join('\n  '));
 });
