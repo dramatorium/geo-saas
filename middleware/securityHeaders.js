@@ -87,9 +87,20 @@ export const securityHeaders = helmet({
            nonce            → sunucudan gelen satır-içi `iyziInit` bloğu
            *-static.iyzipay → o bloğun `createTag()` ile indirdiği `bundle.js`
          Bundle'ı YARATAN betik nonce'lu ama YARATILAN betik nonce taşımıyor;
-         bu yüzden origin de açıkça listelenmek zorunda. Sandbox ve canlı ayrı
-         host: env'i canlıya çevirince `static.iyzipay.com` devreye giriyor,
-         ikisi de dursun (sandbox testi bozulmasın). */
+         bu yüzden origin de açıkça listelenmek zorunda.
+
+         ⚠️⚠️ CANLI HOST `static` DEĞİL `cdn` ÇIKTI (08-18, canlıda ölçüldü).
+            Bu notun eski hâli "canlıya çevirince `static.iyzipay.com` devreye
+            giriyor" diyordu; TAHMİNDİ ve YANLIŞTI. Canlı ödeme denemesinde
+            form çizilmedi ve tarayıcı engellenen adresi verdi:
+              https://cdn.iyzipay.com/checkoutform/v2/bundle.js
+            Yani sandbox `sandbox-static`, canlı `cdn` kullanıyor. Belirti
+            aldatıcıydı: checkout BAŞARIYLA başlıyor (token ve form içeriği
+            dönüyor, sunucu 201), yalnız bundle indirilemediği için ekran boş
+            kalıyor; hiçbir sunucu hatası yok.
+         ⚠️ `cdn.iyzipay.com` zaten `font-src`te vardı; script izni AYRI ve
+            biri diğerinin yerine geçmiyor.
+         ⚠️ Üçü de duruyor: sandbox testi de canlı ödeme de bozulmasın. */
       'script-src': [
         "'self'",
         /* ⚠️ `res.locals?.` — `cspNonce` bağlanmamışsa (ör. middleware'i tek
@@ -98,6 +109,7 @@ export const securityHeaders = helmet({
         (_req, res) => `'nonce-${res.locals?.cspNonce || ''}'`,
         'https://static.iyzipay.com',
         'https://sandbox-static.iyzipay.com',
+        'https://cdn.iyzipay.com',
         'https://www.googletagmanager.com',
         'https://googleads.g.doubleclick.net',
         'https://www.googleadservices.com',
