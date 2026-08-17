@@ -835,9 +835,17 @@ test("STUDIO panelin TASARIM DILINI kullaniyor (sol menu + sistem siniflari)", (
 
   // 3) Acik tema karsiligi OLMAYAN sabit renk eklenmesin.
   const kabuk = oku("public/app.html");
-  const tanimli = new Set(
-    [...kabuk.matchAll(/\.([a-z0-9\\[\]/.-]+)\s*\{[^}]*\}/g)].map((m) => m[1].replace(/\\/g, "")),
-  );
+  /* Kapsam SECICI bazinda cikariliyor, kural bazinda degil. Iki tuzak var:
+       1) `.bg-white\/5` gibi KACISLI adlar. Karakter sinifina ters bolu
+          eklenmezse desen adin ortasinda durur ve sinif "tanimsiz" sanilir.
+       2) VIRGULLU secici listesi: `.a, .b { }` icinde yalnizca `{`'in hemen
+          solundaki ad yakalanir, oncekiler kacar. Bu yuzden once `{`'a gore
+          bolunup SECICI parcasinin tamami taraniyor. */
+  const tanimli = new Set();
+  for (const parca of kabuk.split("{")) {
+    const secici = parca.slice(parca.lastIndexOf("}") + 1);
+    for (const [, ad] of secici.matchAll(/\.((?:[a-z0-9_-]|\\.)+)/gi)) tanimli.add(ad.replace(/\\/g, ""));
+  }
   /* ⚠️ Studio-kapsamli DESEN kurallari da kapsam sayilir. `app.html` icinde
      `.screen[data-screen="studio"] [class*="bg-amber-500/"]` gibi kurallar,
      sablon dizesi icinde kosullu kurulan ve tam-dize degisimiyle sokulemeyen
@@ -846,16 +854,30 @@ test("STUDIO panelin TASARIM DILINI kullaniyor (sol menu + sistem siniflari)", (
      ⚠️ Ama bu bir MUAFIYET degil kapsam tanimi: yeni bir renk AILESI eklenirse
         (ornegin `bg-lime-500/10`) desen kurali olmadigi icin test yine kirilir. */
   const desenKapsami = [...kabuk.matchAll(/\[class\*="([a-z-]+-(?:\d+\/)?)"\]/g)].map((m) => m[1]);
-  const desenliMi = (k) => desenKapsami.some((d) => k.startsWith(d))
-    || /^(border|divide|bg)-(white|black)\//.test(k)
-    || k === "bg-white";
-  const RENK = /^(text|bg|border|divide|ring)-(white|black|gray|slate|emerald|amber|red|sky|violet|cyan)(\b|[-/])/;
+  /* ⚠️ BATTANIYE MUAFIYET YOK. Once `/^(border|divide|bg)-(white|black)\//`
+     yazilmisti; kapsam GERCEKTEN vardi ama kural sinif adini degil AILESINI
+     muaf tutuyordu, yani yarin eklenecek karsiliksiz bir `bg-white/40` sessizce
+     gecerdi. Kapsam artik yalnizca iki kaynaktan gelir: stil sayfasindaki
+     gercek secici (`tanimli`) ya da Studio kapsamli DESEN kurali. */
+  const desenliMi = (k) => desenKapsami.some((d) => k.startsWith(d));
+  /* ⚠️ AILE LISTESI SABIT DEGIL. Once elle sayilmisti (gray|slate|emerald|...)
+     ve o yuzden `text-lime-500` gibi LISTEDE OLMAYAN bir aile sessizce
+     geciyordu; yani "yeni renk ailesi testi kirar" iddiasi yanlisti.
+     Simdi sekle bakiliyor: <onek>-<ad>-<ton> her zaman renktir, artı adsiz
+     `white`/`black`. Renk olmayan ama ayni sekle uyan uc yardimci disarida. */
+  const RENK_DISI = new Set(["opacity", "x", "y"]);
+  const RENK = (k) => {
+    const m = /^(?:text|bg|border|divide|ring)-([a-z]+)(?:-\d{2,3})?(?:\/\d+)?$/.exec(k);
+    if (!m) return false;
+    if (RENK_DISI.has(m[1])) return false;
+    return /-\d{2,3}(?:\/\d+)?$/.test(k) || m[1] === "white" || m[1] === "black";
+  };
   const kapsamsiz = new Set();
   for (const m of studioKaynak.matchAll(/class="([^"]*)"/g)) {
     for (const k of m[1].split(/\s+/)) {
       if (!k || k.includes("$") || k.includes("{")) continue;
       const temiz = k.replace(/['"`]+$/, "");
-      if (RENK.test(temiz) && !tanimli.has(temiz) && !desenliMi(temiz)) kapsamsiz.add(temiz);
+      if (RENK(temiz) && !tanimli.has(temiz) && !desenliMi(temiz)) kapsamsiz.add(temiz);
     }
   }
   assert.deepEqual(

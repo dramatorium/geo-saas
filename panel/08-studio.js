@@ -677,7 +677,7 @@ function studioAramaFormu(live) {
 
       <div>
         <div class="tiny st-etiket mb-2">Arama sonucu önizlemesi</div>
-        <div class="rounded-xl border border-white/10 bg-white p-3">
+        <div class="st-serp">
           <div id="st-preview-url" class="text-[11px] text-[#4d5156] truncate">${esc(live.canonicalUrl || '')}</div>
           <div id="st-preview-title" class="text-[15px] leading-snug text-[#1a0dab] truncate">${esc(t || 'Başlık girilmedi')}</div>
           <div id="st-preview-desc" class="text-[12px] leading-snug text-[#4d5156] line-clamp-2">${esc(d || 'Meta açıklaması girilmedi.')}</div>

@@ -2789,6 +2789,17 @@
       .screen[data-screen="studio"] .divide-white\/5 > * + * { border-color: var(--hair) !important; }
       .screen[data-screen="studio"] .bg-black\/30,
       .screen[data-screen="studio"] .bg-black\/40 { background-color: var(--field) !important; }
+      /* ⚠️ ARAMA SONUCU ONIZLEMESI BILEREK TEMA DISI. Google sonucunu taklit
+         ediyor, paneli degil: zemin HER IKI TEMADA da beyaz, baglik mavisi
+         #1a0dab ve URL grisi #4d5156 Google'in kendi renkleri. Tema jetonuna
+         baglanirsa onizleme yanlis bilgi verir (kullanici Google'da boyle
+         gormeyecek). Cerceve jetondan geliyor, cunku o panele ait. */
+      .screen[data-screen="studio"] .st-serp {
+        background: #ffffff;
+        border: 1px solid var(--hair);
+        border-radius: 12px;
+        padding: 12px;
+      }
 
       /* Studio kartlari arasinda AI Gorunurluk ile ayni ritim. */
       .screen[data-screen="studio"] .vis-sub > div > * + * { margin-top: 20px; }
