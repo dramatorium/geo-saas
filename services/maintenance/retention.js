@@ -207,6 +207,10 @@ export async function runRetention({
     sharedReportDeleted: 0,
     auditLogDeleted: 0,
     analysisRunDeleted: 0,
+    refreshTokenDeleted: 0,
+    authTokenDeleted: 0,
+    jobTrackerDeleted: 0,
+    anomalyLogDeleted: 0,
     dlqDeleted: 0,
     dlqRemaining: 0,
     errors: [],
@@ -243,6 +247,54 @@ export async function runRetention({
     ['analysisRun', async () => {
       // Studio analiz koşuları: sayfa/site başına en yeni N kayıt kalır.
       out.analysisRunDeleted = await pruneAnalysisRunsKeepLatest(analysisKeep, prismaClient);
+    }],
+    ['refreshToken', async () => {
+      /* ⚠️⚠️ SÜRESİ DOLMUŞ oturum jetonları (08-17'de eklendi). Her girişte bir
+         satır açılıyor, iptal `updateMany` ile İŞARETLEYEREK yapılıyor ve
+         hiçbir satır SİLİNMİYORDU: tablo giriş sayısıyla sonsuz büyüyor.
+         ⚠️ YALNIZ `expiresAt` geçmiş olanlar. Bu sınır güvenlik için ŞART:
+            jeton ailesi rotasyonu, sunulan bir jetonun DAHA ÖNCE döndürülmüş
+            olduğunu görünce tüm aileyi iptal ediyor (yeniden kullanım
+            tespiti). Süresi DOLMAMIŞ bir satırı silmek o tespiti kör ederdi.
+            Süresi dolmuş jeton zaten her koşulda reddediliyor, yani silmek
+            hiçbir kapıyı zayıflatmıyor.
+         ⚠️ `usageDays` kadar ek pay bırakılıyor: olay sonrası inceleme için
+            kısa bir kuyruk kalsın. */
+      const r = await prismaClient.refreshToken.deleteMany({
+        where: { expiresAt: { lt: ageCutoff(now, usageDays) } },
+      });
+      out.refreshTokenDeleted = r.count;
+    }],
+    ['authToken', async () => {
+      /* ⚠️ Şifre sıfırlama / e-posta doğrulama jetonları. Aynı gerekçe: süresi
+         dolmuş olanlar zaten reddediliyor, saklamanın bir faydası yok ve
+         kullanılmış jeton hash"lerini süresiz tutmak gereksiz bir yüzey. */
+      const r = await prismaClient.authToken.deleteMany({
+        where: { expiresAt: { lt: ageCutoff(now, usageDays) } },
+      });
+      out.authTokenDeleted = r.count;
+    }],
+    ['jobQueueTracker', async () => {
+      /* ⚠️⚠️ İş izleme kayıtları. HER tarama, HER AI üretimi, HER boost bir satır
+         açıyor ve hiçbiri silinmiyordu; bu tablo en hızlı büyüyenlerden.
+         ⚠️ YALNIZ UÇ DURUMDAKİLER siliniyor: PENDING ve ACTIVE satırlar
+            UÇUŞTAKİ işler, silmek panelin "şu an ne çalışıyor" görünümünü
+            bozardı. PAUSED de bırakılıyor: o bir KARAR bekliyor.
+         ⚠️ SKIPPED de siliniyor ama COMPLETED ile aynı kovaya konmuyor demek
+            değil: ikisi de UÇ durum, ikisi de yaşa göre gidiyor. */
+      const r = await prismaClient.jobQueueTracker.deleteMany({
+        where: { status: { in: ['COMPLETED', 'FAILED', 'SKIPPED'] }, createdAt: { lt: ageCutoff(now, usageDays) } },
+      });
+      out.jobTrackerDeleted = r.count;
+    }],
+    ['anomalyLog', async () => {
+      /* ⚠️ YALNIZ ÇÖZÜLMÜŞ anomaliler. Çözülmemiş olanlar hâlâ EYLEM BEKLİYOR;
+         yaşına bakarak silmek, kullanıcının hiç görmediği bir sorunu sessizce
+         yok etmek olurdu. */
+      const r = await prismaClient.anomalyLog.deleteMany({
+        where: { resolved: true, createdAt: { lt: ageCutoff(now, usageDays) } },
+      });
+      out.anomalyLogDeleted = r.count;
     }],
     ['workspaceInvite', async () => {
       // Süresi dolmuş davetler (kullanılmış veya kullanılmamış) → birikmesin.

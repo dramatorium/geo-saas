@@ -100,6 +100,10 @@ test('runRetention: bir tablo hatası diğerlerini engellemez (izolasyon + error
     //    shim'de olmayan tablo `undefined` olur, görev patlar ve bu test
     //    "iki hata" görüp kırılır. Kırılması İYİ: sessizce atlanmasından iyi.
     analysisRun: prisma.analysisRun,
+    refreshToken: prisma.refreshToken,
+    authToken: prisma.authToken,
+    jobQueueTracker: prisma.jobQueueTracker,
+    anomalyLog: prisma.anomalyLog,
   };
 
   const out = await runRetention({ now, beaconDays: 180, crawlDays: 365, metricKeep: 200, prismaClient: throwingClient });
@@ -186,4 +190,48 @@ test('analysisRun: sayfa basina EN YENI N kalir, tek kosulu sayfa korunur', asyn
     kalanlar.some((r) => r.scope === 'SITE'),
     'SITE kapsamli tek kosu silinmis; ayri gruplanmasi gerekiyordu',
   );
+});
+
+test('retention SILINMEMESI GEREKENLERI korur (jeton, ucusan is, cozulmemis anomali)', async () => {
+  /* ⚠️ Bu testin degeri SILINENLERDE degil, SILINMEYENLERDE. Her kural bir
+     guvenlik ya da islevsellik ozelligini koruyor ve o ozellik kaybolursa
+     belirtisi cok sonra, baska bir yerde ortaya cikar. */
+
+  // 1) SURESI DOLMAMIS oturum jetonu: silmek jeton-yeniden-kullanim tespitini
+  //    KOR EDER (aile rotasyonu, sunulan jetonun daha once dondurulmus oldugunu
+  //    gorunce tum aileyi iptal ediyor).
+  const kullanici = await prisma.user.create({
+    data: { email: 'ret@x.co', password: 'x', role: 'CLIENT', workspaceId: 'ws-ret' },
+  });
+  await prisma.refreshToken.create({
+    data: { userId: kullanici.id, tokenHash: 'taze', family: 'f1', expiresAt: new Date(now + 86400000), createdAt: ago(900) },
+  });
+  await prisma.refreshToken.create({
+    data: { userId: kullanici.id, tokenHash: 'suresi-dolmus', family: 'f1', expiresAt: ago(900), createdAt: ago(900) },
+  });
+
+  // 2) UCUSTAKI isler: PENDING ve ACTIVE silinmemeli, panelin "su an ne
+  //    calisiyor" gorunumu bozulur.
+  await prisma.jobQueueTracker.create({ data: { tenantId: T, jobType: 'SCAN', status: 'PENDING', createdAt: ago(900) } });
+  await prisma.jobQueueTracker.create({ data: { tenantId: T, jobType: 'SCAN', status: 'ACTIVE', createdAt: ago(900) } });
+  await prisma.jobQueueTracker.create({ data: { tenantId: T, jobType: 'SCAN', status: 'PAUSED', createdAt: ago(900) } });
+  await prisma.jobQueueTracker.create({ data: { tenantId: T, jobType: 'SCAN', status: 'COMPLETED', createdAt: ago(900) } });
+
+  // 3) COZULMEMIS anomali: hala EYLEM BEKLIYOR; yasina bakarak silmek,
+  //    kullanicinin hic gormedigi bir sorunu sessizce yok etmek olurdu.
+  await prisma.anomalyLog.create({ data: { tenantId: T, description: 'cozulmemis', resolved: false, createdAt: ago(900) } });
+  await prisma.anomalyLog.create({ data: { tenantId: T, description: 'cozulmus', resolved: true, createdAt: ago(900) } });
+
+  await runRetention({ now, usageDays: 30 });
+
+  const jetonlar = prisma.refreshToken.rows.map((r) => r.tokenHash);
+  assert.ok(jetonlar.includes('taze'), 'SURESI DOLMAMIS jeton silindi: yeniden-kullanim tespiti korlesir');
+  assert.ok(!jetonlar.includes('suresi-dolmus'), 'suresi dolmus jeton silinmedi');
+
+  const durumlar = prisma.jobQueueTracker.rows.map((r) => r.status).sort();
+  assert.deepEqual(durumlar, ['ACTIVE', 'PAUSED', 'PENDING'], 'ucusan ya da karar bekleyen is silinmis');
+
+  const anomaliler = prisma.anomalyLog.rows;
+  assert.equal(anomaliler.length, 1);
+  assert.equal(anomaliler[0].resolved, false, 'cozulmemis anomali silinmis; kullanici o sorunu hic gormeyecek');
 });
