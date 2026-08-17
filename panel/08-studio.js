@@ -246,7 +246,7 @@ function studioRevisionRozeti(revision) {
 function studioDagitimRozeti(deployment) {
   if (!deployment) return '<span class="tiny">Dağıtım yok</span>';
   const harita = {
-    PENDING: ['Hazirlandi', 'badge no', 'Hedefe henüz gonderilmedi.'],
+    PENDING: ['Hazırlandı', 'badge no', 'Hedefe henüz gonderilmedi.'],
     DELIVERED: ['Teslim edildi', 'badge inf', 'Hedef aldığını bildirdi. Canlıda göründüğü HENÜZ doğrulanmadı.'],
     LIVE: ['Canlıda', 'badge ok', 'Sayfa bağımsız olarak cekildi ve alanlar eslesti.'],
     VERIFIED: ['Ölçüldü', 'badge ok', 'Canlıda ve etkisi ölçüldü. Ölçüm nedensellik iddiası taşımaz.'],
@@ -259,8 +259,8 @@ function studioDagitimRozeti(deployment) {
   /* ETKI AYRI ROZET. Dağıtım durumuyla ayni kutuya koymak "canlı = ise yaradi"
      yanilgisini uretirdi. */
   const etki = {
-    UNMEASURED: '<span class="text-[10px] rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-gray-400" title="Bu dagitimin gorunurluge etkisi ölçülmedi. Ölçüm için dağıtım anindaki baslangic olcumu ve ayni motor setiyle takip taramasi gerekiyor.">Etki ölçülmedi</span>',
-    PENDING: '<span class="badge inf" title="Baslangic olcumu alındı, takip taramasi bekleniyor.">Etki bekliyor</span>',
+    UNMEASURED: '<span class="text-[10px] rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-gray-400" title="Bu dağıtımın görünürlüğe etkisi ölçülmedi. Ölçüm için dağıtım anindaki baslangic olcumu ve ayni motor setiyle takip taramasi gerekiyor.">Etki ölçülmedi</span>',
+    PENDING: '<span class="badge inf" title="Başlangıç ölçümü alındı, takip taraması bekleniyor.">Etki bekliyor</span>',
     MEASURED: '<span class="badge ok">Etki ölçüldü</span>',
   }[deployment.impactState] || '';
 
@@ -278,8 +278,39 @@ function studioMotorSagligi(health) {
     ? 'st-not st-not-ng'
     : 'st-not st-not-wr';
   return `<div class="rounded-xl border ${sinif} p-3 text-xs" role="status">
-    <div class="font-semibold">Analiz motoru: ${esc(health.state === 'unhealthy' ? 'sorunlu' : health.state === 'unknown' ? 'henüz çalışmadı' : 'kismi')}</div>
+    <div class="font-semibold">Analiz motoru: ${esc(health.state === 'unhealthy' ? 'sorunlu' : health.state === 'unknown' ? 'henüz çalışmadı' : 'kısmi')}</div>
     <div class="mt-1 opacity-90">${esc(health.message || '')}</div>
+  </div>`;
+}
+
+/**
+ * Panelin KENDI KPI bileseni (`.kpis` > `.kpi`).
+ *
+ * ⚠️⚠️ NEDEN TAILWIND IZGARASI DEGIL (08-17'de olculdu). Once
+ *    `<div class="grid gap-3 lg:grid-cols-4">` icine dort `.card` konmustu ve
+ *    kartlar YAN YANA ama HIZASIZ ciziliyordu: ilki 135px, digerleri 115px ve
+ *    20px asagida. Sebep panelin kendi tasarim sisteminde duran
+ *    `.card + .card { margin-top: 20px }` kurali (app.html:549). O kural DIKEY
+ *    yigin icin yazilmis; izgarada yan yana duran kardes kartlara da uyuyor ve
+ *    her hucreye ust bosluk ekliyor. Panelin dort-kutu satirlari icin zaten
+ *    `.kpis`/`.kpi` bileseni var, `.card` degil; dogru cozum kurali ezmek degil
+ *    var olan bileseni kullanmak.
+ *
+ * @param {string} etiket  ust satir
+ * @param {string} deger   buyuk sayi (HTML olabilir, cagiran kacisliyor)
+ * @param {string} alt     alt aciklama
+ * @param {string} ikonYol SVG path govdesi
+ * @param {string} renk    degere eklenecek durum sinifi
+ * @param {boolean} kucuk  deger uzun metinse (tarih) kucuk punto
+ */
+function studioKpi(etiket, deger, alt, ikonYol, renk = '', kucuk = false) {
+  return `<div class="kpi">
+    <div class="top">
+      <span class="lbl">${esc(etiket)}</span>
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ikonYol}</svg></span>
+    </div>
+    <div class="num ${kucuk ? 'st-num-kucuk' : ''} ${renk}">${deger}</div>
+    ${alt ? `<div class="foot"><span class="tiny">${esc(alt)}</span></div>` : ''}
   </div>`;
 }
 
@@ -295,9 +326,9 @@ function studioBosDurum(başlık, açıklama, eylemHtml = '') {
 /** Hata durumu (tekrar dene dugmesiyle). */
 function studioHataDurumu(mesaj, tekrarId) {
   return `<div class="rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center" role="alert">
-    <div class="text-sm font-semibold text-red-200">Yuklenemedi</div>
+    <div class="text-sm font-semibold text-red-200">Yüklenemedi</div>
     <div class="mt-2 text-xs text-red-300/80">${esc(mesaj)}</div>
-    <button id="${tekrarId}" class="mt-4 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white hover:bg-white/10">Tekrar dene</button>
+    <button id="${tekrarId}" class="btn btn-ghost-d" style="margin-top:16px">Tekrar dene</button>
   </div>`;
 }
 
@@ -325,26 +356,28 @@ async function studioGenelBakis(tid) {
       : `${overview.averageScore}<span class="text-sm text-gray-500">/100</span>`;
 
     kap.innerHTML = `
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="card">
-          <div class="tiny st-etiket">Ortalama SEO/GEO puanı</div>
-          <div class="mt-1 text-2xl font-semibold text-white">${skor}</div>
-          <div class="mt-1 tiny">${overview.analyzedCount}/${overview.documentCount} sayfa analiz edildi</div>
-        </div>
-        <div class="card">
-          <div class="tiny st-etiket">Kritik eksik</div>
-          <div class="mt-1 text-2xl font-semibold ${eksikler.length ? 'text-amber-300' : 'text-emerald-300'}">${eksikler.reduce((s, i) => s + i.count, 0)}</div>
-          <div class="mt-1 tiny">${eksikler.length} farklı tip</div>
-        </div>
-        <div class="card">
-          <div class="tiny st-etiket">Marka profili</div>
-          <div class="mt-1 text-2xl font-semibold text-white">%${marka.completeness?.percent ?? 0}</div>
-          <div class="mt-1 tiny">${(marka.lockedFields || []).length} alan kilitli</div>
-        </div>
-        <div class="card">
-          <div class="tiny st-etiket">Son analiz</div>
-          <div class="mt-1 text-sm font-semibold text-white">${overview.lastAnalysisAt ? esc(studioTarih(overview.lastAnalysisAt)) : 'Yok'}</div>
-        </div>
+      <div class="kpis st-kpis">
+        ${studioKpi(
+          'SEO/GEO puanı', skor,
+          `${overview.analyzedCount}/${overview.documentCount} sayfa analiz edildi`,
+          '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
+        )}
+        ${studioKpi(
+          'Kritik eksik', String(eksikler.reduce((s, i) => s + i.count, 0)),
+          `${eksikler.length} farklı tip`,
+          '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+          eksikler.length ? 'text-amber-300' : 'text-emerald-300',
+        )}
+        ${studioKpi(
+          'Marka profili', `%${marka.completeness?.percent ?? 0}`,
+          `${(marka.lockedFields || []).length} alan kilitli`,
+          '<path d="M12 3 4 6v6c0 4.4 3.2 8.2 8 9 4.8-.8 8-4.6 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+        )}
+        ${studioKpi(
+          'Son analiz',
+          overview.lastAnalysisAt ? esc(studioTarih(overview.lastAnalysisAt)) : 'Yok',
+          '', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', '', true,
+        )}
       </div>
 
       ${studioMotorSagligi(overview.engineHealth)}
@@ -354,7 +387,7 @@ async function studioGenelBakis(tid) {
         <div class="mt-2 flex flex-wrap gap-1.5">
           ${(overview.notMeasured || []).map((s) => `<span class="text-[10px] rounded border border-white/10 bg-white/5 px-2 py-0.5 text-gray-400">${esc(s)}</span>`).join('')}
         </div>
-        <div class="mt-2 text-[10px] text-gray-500">Puan yalnızca sayfa uzerinde ölçülebilen alanları kapsar.</div>
+        <div class="mt-2 text-[10px] text-gray-500">Puan yalnızca sayfa üzerinde ölçülebilen alanları kapsar.</div>
       </div>
     `;
   } catch (err) {
@@ -385,10 +418,10 @@ async function studioDokumanlar(tid) {
       <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div class="sub">${documents.length} sayfa</div>
         <div class="flex flex-wrap gap-2">
-          <button id="studio-kesif-sitemap" class="btn">Site haritasından bul</button>
-          <button id="studio-kesif-connector" class="btn">WordPress"ten bul</button>
-          <button id="studio-sitegraph" class="btn">Site grafiğini çıkar</button>
-          <button id="studio-doc-ekle" class="btn btn-solid">Sayfa ekle</button>
+          <button id="studio-kesif-sitemap" class="btn btn-ghost-d">Site haritasından bul</button>
+          <button id="studio-kesif-connector" class="btn btn-ghost-d">WordPress&#39;ten bul</button>
+          <button id="studio-sitegraph" class="btn btn-ghost-d">Site grafiğini çıkar</button>
+          <button id="studio-doc-ekle" class="btn btn-ink">Sayfa ekle</button>
         </div>
       </div>
       <div id="studio-kesif-sonuc" class="mb-3"></div>`;
@@ -411,7 +444,7 @@ async function studioDokumanlar(tid) {
     }
 
     kap.innerHTML = aracCubugu + `
-      <div class="overflow-x-auto">
+      <div class="card overflow-x-auto">
         <table class="w-full text-left text-xs">
           <thead class="text-gray-500">
             <tr>
@@ -426,7 +459,7 @@ async function studioDokumanlar(tid) {
               const a = doc.analysis;
               /* Bozuk/eksik analiz ile dusuk puan AYRI gosteriliyor. */
               const puan = !a ? '<span class="text-gray-500">-</span>'
-                : a.degraded ? '<span class="text-amber-300" title="Analiz eksik tamamlandi; puan güvenilir değil.">eksik</span>'
+                : a.degraded ? '<span class="text-amber-300" title="Analiz eksik tamamlandı; puan güvenilir değil.">eksik</span>'
                 : a.score == null ? '<span class="text-gray-500">-</span>'
                 : `<span class="${a.score >= 80 ? 'text-emerald-300' : a.score >= 50 ? 'text-amber-300' : 'text-red-300'}">${a.score}</span>`;
               const tazelik = a?.fresh === false ? '<span class="tiny">bayat</span>' : '';
@@ -436,9 +469,9 @@ async function studioDokumanlar(tid) {
                   <div class="text-[10px] text-gray-500 truncate max-w-[22rem]">${esc(doc.canonicalUrl)}</div>
                 </td>
                 <td class="py-2 pr-3">${puan}</td>
-                <td class="py-2 pr-3">${a ? `${esc(studioTarih(a.completedAt))} ${tazelik}` : '<span class="text-gray-500">Hic</span>'}</td>
+                <td class="py-2 pr-3">${a ? `${esc(studioTarih(a.completedAt))} ${tazelik}` : '<span class="text-gray-500">Hiç</span>'}</td>
                 <td class="py-2 text-right">
-                  <button data-studio-ac="${esc(doc.id)}" class="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-white hover:bg-white/10">Aç</button>
+                  <button data-studio-ac="${esc(doc.id)}" class="btn btn-ghost-d st-btn-mini">Aç</button>
                 </td>
               </tr>`;
             }).join('')}
@@ -523,7 +556,7 @@ async function studioSiteGrafik(tid) {
       <div class="mt-1 text-gray-500">Site grafiği tek bir puan üretmez; bulgular sayilabilir.</div>
     </div>`;
   } catch (err) {
-    if (kutu) kutu.innerHTML = `<div class="text-[11px] text-red-300">${esc(err.message || 'Cikarilamadi.')}</div>`;
+    if (kutu) kutu.innerHTML = `<div class="text-[11px] text-red-300">${esc(err.message || 'Çıkarılamadı.')}</div>`;
   }
 }
 
@@ -608,7 +641,7 @@ function studioDetayCiz(tid, detay) {
 
       <!-- Sekmeler -->
       <div role="tablist" aria-label="Studio bolumleri" class="flex flex-wrap gap-1 border-b border-white/10">
-        ${[['arama', 'Arama gorunumu'], ['sosyal', 'Sosyal medya'], ['schema', 'Schema'], ['writer', 'AI Writer'], ['dağıtım', 'Dağıtım']]
+        ${[['arama', 'Arama görünümü'], ['sosyal', 'Sosyal medya'], ['schema', 'Schema'], ['writer', 'AI Writer'], ['dağıtım', 'Dağıtım']]
           .map(([id, ad], i) => `<button role="tab" id="st-tab-${id}" aria-controls="st-panel-${id}" aria-selected="${i === 0}"
             class="st-tab rounded-t-lg px-3 py-1.5 text-xs ${i === 0 ? 'bg-white/10 text-white' : 'text-gray-400 hover:text-white'}"
             data-st-tab="${id}">${ad}</button>`).join('')}
@@ -633,8 +666,8 @@ function studioDetayCiz(tid, detay) {
       <div id="st-diff" class="hidden"></div>
 
       <div class="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-        <button id="st-kaydet" class="btn btn-solid">Revision oluştur</button>
-        <button id="st-analiz" class="btn">Yeniden analiz et</button>
+        <button id="st-kaydet" class="btn btn-ink">Revision oluştur</button>
+        <button id="st-analiz" class="btn btn-ghost-d">Yeniden analiz et</button>
         <span id="st-kirli" class="text-[10px] text-amber-300 hidden">Kaydedilmemiş değişiklik var</span>
       </div>
     </div>`;
@@ -650,18 +683,18 @@ function studioAramaFormu(live) {
     <div class="grid gap-3 lg:grid-cols-2">
       <div class="space-y-3">
         <label class="block">
-          <span class="tiny">SEO başlığı <span class="text-gray-600">· arama sonucunda görünen basluk</span></span>
-          <input id="st-title" type="text" value="${esc(t)}" class="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white focus:border-emerald-500/50 focus:outline-none">
+          <span class="tiny">SEO başlığı <span class="text-gray-600">· arama sonucunda görünen başlık</span></span>
+          <input id="st-title" type="text" value="${esc(t)}" class="mt-1 field">
           <span id="st-title-sayac" class="mt-1 block">${studioSayacRozeti([...t].length, 30, 60)}</span>
         </label>
         <label class="block">
-          <span class="tiny">Meta açıklaması <span class="text-gray-600">· arama sonucundaki iki satirlik ozet</span></span>
-          <textarea id="st-desc" rows="3" class="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white focus:border-emerald-500/50 focus:outline-none">${esc(d)}</textarea>
+          <span class="tiny">Meta açıklaması <span class="text-gray-600">· arama sonucundaki iki satırlık özet</span></span>
+          <textarea id="st-desc" rows="3" class="mt-1 field">${esc(d)}</textarea>
           <span id="st-desc-sayac" class="mt-1 block">${studioSayacRozeti([...d].length, 70, 155)}</span>
         </label>
         <label class="block">
-          <span class="tiny">Kanonik adres <span class="text-gray-600">· ayni icerik birden fazla adreste varsa asil olan</span></span>
-          <input id="st-canonical" type="url" value="${esc(live.canonicalUrl || '')}" class="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white focus:border-emerald-500/50 focus:outline-none">
+          <span class="tiny">Kanonik adres <span class="text-gray-600">· aynı içerik birden fazla adreste varsa asıl olan</span></span>
+          <input id="st-canonical" type="url" value="${esc(live.canonicalUrl || '')}" class="mt-1 field">
         </label>
         <div class="flex flex-wrap gap-4">
           <label class="inline-flex items-center gap-2 text-xs text-gray-300">
@@ -738,14 +771,14 @@ function studioSchemaFormu(live, öneri) {
       <div class="flex flex-wrap items-center gap-2">
         <span class="tiny">Şablon ekle:</span>
         ${['Article', 'WebPage', 'FAQPage', 'HowTo', 'Product', 'LocalBusiness']
-          .map((t) => `<button data-st-schema="${t}" class="rounded-lg border border-white/10 px-2 py-1 text-[11px] text-gray-300 hover:bg-white/10">${t}</button>`).join('')}
+          .map((t) => `<button data-st-schema="${t}" class="btn btn-ghost-d st-btn-mini">${t}</button>`).join('')}
       </div>
       <label class="block">
         <span class="tiny">JSON-LD <span class="text-gray-600">· yapılandırılmış veri</span></span>
-        <textarea id="st-schema" rows="12" spellcheck="false" class="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono text-xs text-white">${esc(mevcut)}</textarea>
+        <textarea id="st-schema" rows="12" spellcheck="false" class="mt-1 field st-mono">${esc(mevcut)}</textarea>
       </label>
       <div id="st-schema-sonuc" class="text-xs"></div>
-      <div class="tiny">Geçersiz schema ile revision ONAYLANAMAZ. Bos birakabilirsiniz.</div>
+      <div class="tiny">Geçersiz schema ile revision ONAYLANAMAZ. Boş bırakabilirsiniz.</div>
     </div>`;
 }
 
@@ -766,7 +799,7 @@ function studioWriterPaneli() {
         siz onaylamadan hiçbir yere yayınlanmaz.
       </div>
       <div class="flex flex-wrap gap-2">
-        ${gorevler.map(([id, ad]) => `<button data-st-writer="${id}" class="btn">${ad}</button>`).join('')}
+        ${gorevler.map(([id, ad]) => `<button data-st-writer="${id}" class="btn btn-ghost-d">${ad}</button>`).join('')}
       </div>
       <div id="st-writer-sonuc"></div>
     </div>`;
@@ -779,13 +812,13 @@ function studioDagitimPaneli(deployments) {
       <div class="flex flex-wrap items-end gap-2">
         <label class="block">
           <span class="tiny">Dağıtım hedefi</span>
-          <select id="st-hedef" class="mt-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white">
+          <select id="st-hedef" class="mt-1 field">
             ${hedefler.length
               ? hedefler.map((h) => `<option value="${esc(h.id)}">${esc(h.label)} (${esc(h.connectorType)})</option>`).join('')
               : '<option value="">Hedef tanımlanmadı</option>'}
           </select>
         </label>
-        <button id="st-onizle" class="btn">Onizle</button>
+        <button id="st-onizle" class="btn btn-ghost-d">Onizle</button>
         <button id="st-teslim" class="btn btn-ink">Hedefe teslim et</button>
       </div>
       <div class="tiny">
@@ -965,13 +998,13 @@ async function studioRevisionOlustur(tid, documentId) {
     studioKirliGoster();
     studioDogrulamaGoster(validation);
     if (validation?.passed) {
-      toast('Revision olusturuldu ve doğrulamayı geçti.', 'ok');
+      toast('Revision oluşturuldu ve doğrulamayı geçti.', 'ok');
       studioIncelemeAkisi(tid, revision.id);
     } else {
-      toast('Revision olusturuldu ama doğrulamayı GECEMEDI.', 'info');
+      toast('Revision oluşturuldu ama doğrulamayı GEÇEMEDİ.', 'info');
     }
   } catch (err) {
-    toast(err.message || 'Revision olusturulamadi.', 'error');
+    toast(err.message || 'Revision oluşturulamadı.', 'error');
   }
 }
 
@@ -1037,8 +1070,8 @@ async function studioIncelemeAkisi(tid, revisionId) {
           ? `<div class="mt-2 text-[11px] text-amber-300">Bu değişiklik yeni sorun getiriyor: ${(scorePreview.introduced).map(esc).join(', ')}</div>`
           : ''}
         <div class="mt-3 flex flex-wrap gap-2">
-          <button id="st-incele" class="btn">Incelemeye gonder</button>
-          <button id="st-onayla" class="btn btn-solid">Onayla</button>
+          <button id="st-incele" class="btn btn-ghost-d">Incelemeye gonder</button>
+          <button id="st-onayla" class="btn btn-ink">Onayla</button>
         </div>
       </div>`);
 
@@ -1051,9 +1084,9 @@ async function studioIncelemeAkisi(tid, revisionId) {
     document.getElementById('st-onayla')?.addEventListener('click', async () => {
       try {
         await api(`/api/v1/studio/${encodeURIComponent(tid)}/revisions/${encodeURIComponent(revisionId)}/approve`, { method: 'POST' });
-        toast('Revision onaylandi. Dağıtım için hedef seçin.', 'ok');
+        toast('Revision onaylandı. Dağıtım için hedef seçin.', 'ok');
         studioDokumanAc(tid, studioDurum.documentId);
-      } catch (err) { toast(err.message || 'Onaylanamadi.', 'error'); }
+      } catch (err) { toast(err.message || 'Onaylanamadı.', 'error'); }
     });
   } catch (err) {
     toast(err.message || 'Fark alınamadı.', 'error');
@@ -1201,7 +1234,7 @@ async function studioAiUret(tid, documentId, task) {
     } else {
       /* Doğrulama raporu revision uzerinde duruyor; ayrica cagirmiyoruz. */
       studioDogrulamaGoster(yeni.validationReport ? { issues: yeni.validationReport.issues || [], passed: false } : null);
-      toast('Üretilen icerik doğrulamayı geçemedi; incelemeniz gerekiyor.', 'info');
+      toast('Üretilen içerik doğrulamayı geçemedi; incelemeniz gerekiyor.', 'info');
     }
     return;
   }
@@ -1217,7 +1250,7 @@ async function studioAiUret(tid, documentId, task) {
 async function studioOnizle(tid) {
   const revisionId = studioDurum.sonRevision?.id;
   const targetId = document.getElementById('st-hedef')?.value;
-  if (!revisionId) { toast('Önce bir revision olusturun.', 'info'); return; }
+  if (!revisionId) { toast('Önce bir revision oluşturun.', 'info'); return; }
   if (!targetId) { toast('Dağıtım hedefi seçin.', 'info'); return; }
   try {
     const { preview } = await api(`/api/v1/studio/${encodeURIComponent(tid)}/revisions/${encodeURIComponent(revisionId)}/preview`,
@@ -1232,7 +1265,7 @@ async function studioOnizle(tid) {
 async function studioTeslimEt(tid) {
   const revisionId = studioDurum.sonRevision?.id;
   const targetId = document.getElementById('st-hedef')?.value;
-  if (!revisionId) { toast('Önce bir revision olusturun.', 'info'); return; }
+  if (!revisionId) { toast('Önce bir revision oluşturun.', 'info'); return; }
   if (!targetId) { toast('Dağıtım hedefi seçin.', 'info'); return; }
 
   try {
@@ -1262,7 +1295,7 @@ async function studioCanliDogrula(tid, deploymentId) {
     else toast(verification?.note || 'Canlıda doğrulanamadı.', 'info');
     studioDokumanAc(tid, studioDurum.documentId);
   } catch (err) {
-    toast(err.message || 'Dogrulanamadi.', 'error');
+    toast(err.message || 'Doğrulanamadı.', 'error');
   }
 }
 
@@ -1278,7 +1311,7 @@ async function studioEtkiOlc(tid, deploymentId) {
     }
     studioDokumanAc(tid, studioDurum.documentId);
   } catch (err) {
-    toast(err.message || 'Olculemedi.', 'error');
+    toast(err.message || 'Ölçülemedi.', 'error');
   }
 }
 
@@ -1303,8 +1336,8 @@ const STUDIO_KILITLENEBILIR = [
   ['email', 'E-posta'],
   ['address', 'Adres'],
   ['legalName', 'Resmî ad'],
-  ['foundingYear', 'Kurulus yılı'],
-  ['offerings', 'Hizmet/urunler'],
+  ['foundingYear', 'Kuruluş yılı'],
+  ['offerings', 'Hizmet/ürünler'],
   ['warrantyTerms', 'Garanti koşulları'],
   ['deliveryTerms', 'Teslimat koşulları'],
   ['certifications', 'Sertifikalar'],
@@ -1318,6 +1351,15 @@ async function studioMarkaProfili(tid) {
   try {
     const { profile, completeness } = await api(`/api/v1/studio/${encodeURIComponent(tid)}/brand-profile`);
     const p = profile || {};
+    /* ⚠️⚠️ DOLULUK OZETI SAVUNMALI OKUNUYOR (08-17). Once `completeness.percent`
+       ve `completeness.missing.length` dogrudan okunuyordu; sunucu bu alani
+       atlarsa TypeError firliyor ve `catch` blogu marka profilinin TAMAMINI
+       "Yüklenemedi" hata kartiyla degistiriyordu. Yani ikincil bir OZET alani
+       eksik diye kullanici kendi telefonunu, kilitlerini, hizmetlerini hic
+       goremiyordu. Ayni dosyanin KPI satiri bu dersi zaten almisti
+       (`marka.completeness?.percent ?? 0`), marka ekrani almamisti. */
+    const doluluk = completeness && typeof completeness === 'object' ? completeness : null;
+    const eksikAlanlar = Array.isArray(doluluk?.missing) ? doluluk.missing : [];
     const kilitli = Array.isArray(p.lockedFields) ? p.lockedFields : [];
     const liste = (v) => (Array.isArray(v) ? v.join(', ') : '');
     const satirlar = (v) => (Array.isArray(v) ? v.map((x) => `${x.name || ''}${x.price ? ` | ${x.price}` : ''}`).join('\n') : '');
@@ -1329,11 +1371,11 @@ async function studioMarkaProfili(tid) {
             <div class="st-baslik">Marka Profili</div>
             <div class="tiny">AI yalnızca buradaki bilgileri kullanabilir. Burada olmayan bir olguyu YAZAMAZ.</div>
           </div>
-          <div class="text-xs ${completeness.percent >= 70 ? 'text-emerald-300' : 'text-amber-300'}">Doluluk: %${completeness.percent}</div>
+          <div class="text-xs ${doluluk == null ? '' : doluluk.percent >= 70 ? 'text-emerald-300' : 'text-amber-300'}">${doluluk == null ? 'Doluluk: henüz hesaplanmadı' : `Doluluk: %${doluluk.percent}`}</div>
         </div>
 
-        ${completeness.missing.length ? `<div class="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2.5 text-[11px] text-amber-200">
-          Eksik alanlar: ${completeness.missing.map(esc).join(', ')}. Eksik bilgi, AI çıktısının reddedilmesine yol açar.
+        ${eksikAlanlar.length ? `<div class="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2.5 text-[11px] text-amber-200">
+          Eksik alanlar: ${eksikAlanlar.map(esc).join(', ')}. Eksik bilgi, AI çıktısının reddedilmesine yol açar.
         </div>` : ''}
 
         <div class="grid gap-3 sm:grid-cols-2">
@@ -1342,19 +1384,19 @@ async function studioMarkaProfili(tid) {
             ['bp-phone', 'Telefon', p.phone || '', 'text'],
             ['bp-email', 'E-posta', p.email || '', 'email'],
             ['bp-address', 'Adres', p.address || '', 'text'],
-            ['bp-foundingYear', 'Kurulus yılı', p.foundingYear || '', 'number'],
+            ['bp-foundingYear', 'Kuruluş yılı', p.foundingYear || '', 'number'],
           ].map(([id, etiket, deger, tip]) => `<label class="block">
             <span class="tiny">${etiket}</span>
             <input id="${id}" type="${tip}" value="${esc(String(deger))}" class="mt-1 field">
           </label>`).join('')}
           <label class="block">
-            <span class="tiny">Hizmet verilen bolgeler <span class="text-gray-600">· virgulle ayirin</span></span>
+            <span class="tiny">Hizmet verilen bölgeler <span class="text-gray-600">· virgülle ayırın</span></span>
             <input id="bp-serviceAreas" type="text" value="${esc(liste(p.serviceAreas))}" class="mt-1 field">
           </label>
         </div>
 
         <label class="block">
-          <span class="tiny">Hizmet / urunler <span class="text-gray-600">· her satir: ad | fiyat</span></span>
+          <span class="tiny">Hizmet / ürünler <span class="text-gray-600">· her satır: ad | fiyat</span></span>
           <textarea id="bp-offerings" rows="4" class="mt-1 field">${esc(satirlar(p.offerings))}</textarea>
           <span class="mt-1 block text-[10px] text-gray-500">Burada olmayan bir hizmet ya da fiyat içeriklerde GEÇEMEZ.</span>
         </label>
@@ -1369,7 +1411,7 @@ async function studioMarkaProfili(tid) {
             <textarea id="bp-deliveryTerms" rows="2" class="mt-1 field">${esc(p.deliveryTerms || '')}</textarea>
           </label>
           <label class="block">
-            <span class="tiny">Sertifikalar <span class="text-gray-600">· her satir: ad | veren | yil</span></span>
+            <span class="tiny">Sertifikalar <span class="text-gray-600">· her satır: ad | veren | yıl</span></span>
             <textarea id="bp-certifications" rows="2" class="mt-1 field">${esc(Array.isArray(p.certifications) ? p.certifications.map((c) => [c.name, c.issuer, c.year].filter(Boolean).join(' | ')).join('\n') : '')}</textarea>
           </label>
           <label class="block">
@@ -1377,11 +1419,11 @@ async function studioMarkaProfili(tid) {
             <textarea id="bp-toneOfVoice" rows="2" class="mt-1 field">${esc(p.toneOfVoice || '')}</textarea>
           </label>
           <label class="block">
-            <span class="tiny">Yasak ifadeler <span class="text-gray-600">· virgulle</span></span>
+            <span class="tiny">Yasak ifadeler <span class="text-gray-600">· virgülle</span></span>
             <input id="bp-bannedPhrases" type="text" value="${esc(liste(p.bannedPhrases))}" class="mt-1 field">
           </label>
           <label class="block">
-            <span class="tiny">Onaylanmayan iddialar <span class="text-gray-600">· virgulle</span></span>
+            <span class="tiny">Onaylanmayan iddialar <span class="text-gray-600">· virgülle</span></span>
             <input id="bp-disallowedClaims" type="text" value="${esc(liste(p.disallowedClaims))}" class="mt-1 field">
           </label>
         </div>
@@ -1398,8 +1440,8 @@ async function studioMarkaProfili(tid) {
         </div>
 
         <div class="flex flex-wrap gap-2 border-t border-white/10 pt-3">
-          <button id="bp-kaydet" class="btn btn-solid">Profili kaydet</button>
-          <button id="bp-kilit" class="btn">Kilitleri kaydet</button>
+          <button id="bp-kaydet" class="btn btn-ink">Profili kaydet</button>
+          <button id="bp-kilit" class="btn btn-ghost-d">Kilitleri kaydet</button>
         </div>
       </div>`;
 
@@ -1497,21 +1539,21 @@ async function studioKurulumlar(tid) {
       <div class="card space-y-4">
         <div>
           <div class="st-baslik">Dağıtım hedefleri ve bağlantılar</div>
-          <div class="tiny">İçeriği nereye teslim edecegimizi burada tanimlarsiniz.</div>
+          <div class="tiny">İçeriği nereye teslim edeceğimizi burada tanımlarsınız.</div>
         </div>
 
         <div class="flex flex-wrap items-end gap-2">
           <label class="block">
-            <span class="tiny">Hedef turu</span>
-            <select id="ins-tur" class="mt-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white">
+            <span class="tiny">Hedef türü</span>
+            <select id="ins-tur" class="mt-1 field">
               ${connectors.map((c) => `<option value="${esc(c.connectorType)}">${esc(c.connectorType)}</option>`).join('')}
             </select>
           </label>
           <label class="block">
             <span class="tiny">Etiket</span>
-            <input id="ins-etiket" type="text" placeholder="Ana site" class="mt-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white">
+            <input id="ins-etiket" type="text" placeholder="Ana site" class="mt-1 field">
           </label>
-          <button id="ins-hedef-ekle" class="btn">Hedef ekle</button>
+          <button id="ins-hedef-ekle" class="btn btn-ghost-d">Hedef ekle</button>
           <button id="ins-sir-uret" class="btn btn-ink">Bağlantı anahtarı üret</button>
         </div>
 
@@ -1535,7 +1577,7 @@ async function studioKurulumlar(tid) {
                 ${esc(i.connectorType)} · son 4 hane: ${esc(i.secretHint || '----')} · ${esc(studioTarih(i.createdAt))}
               </span>
               ${i.status === 'ACTIVE'
-                ? `<button data-ins-iptal="${esc(i.id)}" class="rounded border border-red-500/30 px-2 py-0.5 text-[10px] text-red-300 hover:bg-red-500/10">İptal et</button>`
+                ? `<button data-ins-iptal="${esc(i.id)}" class="btn btn-danger st-btn-mini">İptal et</button>`
                 : '<span class="tiny">iptal edildi</span>'}
             </div>`).join('')}
           </div>` : '<div class="tiny">Henüz anahtar üretilmedi. WordPress teslimi için anahtar gerekli.</div>'}

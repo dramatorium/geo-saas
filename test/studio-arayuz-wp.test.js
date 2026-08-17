@@ -921,3 +921,45 @@ test('STUDIO: SECICI ADLARI ASCII kaliyor (sinif/id Turkcelestirme kacagi)', () 
   for (const [, ad] of kaynak.matchAll(/\[data-([\w\u00c0-\u024f-]+)\]/g)) if (TR.test(ad)) oznitelikler.add('data-' + ad);
   assert.deepEqual([...oznitelikler], [], 'data-* oznitelik adinda Turkce karakter var, yazan ve arayan taraf kolayca ayrisir');
 });
+
+test('STUDIO: DUGME VARYANTLARI gercekten tanimli (gorunmez dugme yok)', () => {
+  /* ⚠️⚠️ 08-17'de EKRANDA olculdu. Studio dort dugmede `btn btn-solid`
+     kullaniyordu ve `.okp` altinda BOYLE BIR SINIF YOK: dugmeler duz metin
+     gibi ciziliyordu. Ayrica dokuz dugme ciplak `.btn` idi; `.okp .btn` yalniz
+     OLCU veriyor (padding/radius/font), gorunumu varyant veriyor:
+       .okp .btn-ink      koyu birincil
+       .okp .btn-ghost-d  cerceveli ikincil
+       .okp .btn-danger   tehlike
+     Yani arka plani ve cercevesi olmayan, tiklanabilir oldugu anlasilmayan
+     dugmeler uretiliyordu. Hicbir test kirilmiyordu cunku sinif ADI gecerliydi,
+     yalnizca KARSILIGI yoktu.
+     ⚠️ Nobetci varyantlari elle saymiyor, stil sayfasindan CIKARIYOR: yeni bir
+        varyant eklenince liste kendiliginden buyur. */
+  const kabuk = oku('public/app.html');
+  const kaynak = oku('panel/08-studio.js');
+
+  const tanimliVaryant = new Set(
+    [...kabuk.matchAll(/\.okp\s+\.(btn-[a-z-]+)/g)].map((m) => m[1]),
+  );
+  assert.ok(tanimliVaryant.size >= 3, 'stil sayfasindan hic btn varyanti cikarilamadi, desen bozulmus');
+
+  const gecersiz = new Set();
+  const ciplak = [];
+  for (const [, deger] of kaynak.matchAll(/<button[^>]*class="([^"$]*)"/g)) {
+    const siniflar = deger.split(/\s+/).filter(Boolean);
+    if (!siniflar.includes('btn')) continue;
+    const varyantlar = siniflar.filter((k) => k.startsWith('btn-'));
+    for (const v of varyantlar) if (!tanimliVaryant.has(v)) gecersiz.add(v);
+    if (!varyantlar.length) ciplak.push(deger);
+  }
+
+  assert.deepEqual(
+    [...gecersiz].sort(), [],
+    'app.html .okp altinda KARSILIGI OLMAYAN dugme varyanti: ' + [...gecersiz].join(', '),
+  );
+  assert.deepEqual(
+    ciplak, [],
+    'varyantsiz .btn gorunmez olur (arka plan/cerceve yok). btn-ink / btn-ghost-d / btn-danger sec:\n  '
+      + ciplak.join('\n  '),
+  );
+});

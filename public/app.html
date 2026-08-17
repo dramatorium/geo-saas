@@ -2803,6 +2803,18 @@
 
       /* Studio kartlari arasinda AI Gorunurluk ile ayni ritim. */
       .screen[data-screen="studio"] .vis-sub > div > * + * { margin-top: 20px; }
+      /* Studio KPI satiri DORT kutu; panelin varsayilani uc. */
+      .screen[data-screen="studio"] .st-kpis { grid-template-columns: repeat(4, 1fr); }
+      @media (max-width: 1180px) { .screen[data-screen="studio"] .st-kpis { grid-template-columns: repeat(2, 1fr); } }
+      @media (max-width: 640px)  { .screen[data-screen="studio"] .st-kpis { grid-template-columns: 1fr; } }
+      /* Degeri metin olan kutu (tarih): 30px punto tasiyor. */
+      .screen[data-screen="studio"] .kpi .num.st-num-kucuk { font-size: 17px; letter-spacing: -.01em; }
+      /* Tablo satiri icindeki kucuk dugme: .btn olcusu satiri sisiriyor. */
+      .screen[data-screen="studio"] .btn.st-btn-mini { font-size: 11.5px; padding: 5px 10px; }
+      /* Schema/JSON alani: tek aralikli yazi tipi, olcusu .field'dan gelir. */
+      .screen[data-screen="studio"] .field.st-mono { font-family: var(--mono); font-size: 12.5px; }
+      /* Hedef turu secicisi satir icinde; .field tam genislik istiyor. */
+      .screen[data-screen="studio"] label > .field#ins-tur { width: auto; min-width: 170px; }
 
     </style>
   </head>
