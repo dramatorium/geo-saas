@@ -286,7 +286,7 @@ function studioMotorSagligi(health) {
 /** Bos durum karti. */
 function studioBosDurum(başlık, açıklama, eylemHtml = '') {
   return `<div class="rounded-2xl border border-white/10 bg-white/5 p-8 text-center">
-    <div class="st-başlık">${esc(başlık)}</div>
+    <div class="st-baslik">${esc(başlık)}</div>
     <div class="mt-2 text-xs text-gray-400 max-w-md mx-auto">${esc(açıklama)}</div>
     ${eylemHtml ? `<div class="mt-4">${eylemHtml}</div>` : ''}
   </div>`;
@@ -802,7 +802,7 @@ function studioDagitimPaneli(deployments) {
           </div>
           ${d.failureReason ? `<div class="mt-1 text-[10px] text-red-300">${esc(d.failureReason)}</div>` : ''}
           <div class="mt-2 flex flex-wrap gap-1.5">
-            ${d.state === 'DELIVERED' ? `<button data-st-doğrula="${esc(d.id)}" class="chip">Canlıda doğrula</button>` : ''}
+            ${d.state === 'DELIVERED' ? `<button data-st-dogrula="${esc(d.id)}" class="chip">Canlıda doğrula</button>` : ''}
             ${d.state === 'LIVE' ? `<button data-st-etki="${esc(d.id)}" class="chip">Etkiyi olc</button>` : ''}
             ${['DELIVERED', 'LIVE', 'VERIFIED'].includes(d.state) ? `<button data-st-geri="${esc(d.id)}" class="chip st-uyar">Geri al</button>` : ''}
           </div>
@@ -888,8 +888,8 @@ function studioOlaylariBagla(tid, documentId) {
   kap.querySelectorAll('[data-st-writer]').forEach((btn) => {
     btn.addEventListener('click', () => studioAiUret(tid, documentId, btn.getAttribute('data-st-writer')));
   });
-  kap.querySelectorAll('[data-st-doğrula]').forEach((btn) => {
-    btn.addEventListener('click', () => studioCanliDogrula(tid, btn.getAttribute('data-st-doğrula')));
+  kap.querySelectorAll('[data-st-dogrula]').forEach((btn) => {
+    btn.addEventListener('click', () => studioCanliDogrula(tid, btn.getAttribute('data-st-dogrula')));
   });
   kap.querySelectorAll('[data-st-etki]').forEach((btn) => {
     btn.addEventListener('click', () => studioEtkiOlc(tid, btn.getAttribute('data-st-etki')));
@@ -1326,7 +1326,7 @@ async function studioMarkaProfili(tid) {
       <div class="card space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="st-başlık">Marka Profili</div>
+            <div class="st-baslik">Marka Profili</div>
             <div class="tiny">AI yalnızca buradaki bilgileri kullanabilir. Burada olmayan bir olguyu YAZAMAZ.</div>
           </div>
           <div class="text-xs ${completeness.percent >= 70 ? 'text-emerald-300' : 'text-amber-300'}">Doluluk: %${completeness.percent}</div>
@@ -1496,7 +1496,7 @@ async function studioKurulumlar(tid) {
     kap.innerHTML = `
       <div class="card space-y-4">
         <div>
-          <div class="st-başlık">Dağıtım hedefleri ve bağlantılar</div>
+          <div class="st-baslik">Dağıtım hedefleri ve bağlantılar</div>
           <div class="tiny">İçeriği nereye teslim edecegimizi burada tanimlarsiniz.</div>
         </div>
 

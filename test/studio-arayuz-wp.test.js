@@ -865,3 +865,37 @@ test("STUDIO panelin TASARIM DILINI kullaniyor (sol menu + sistem siniflari)", (
       + "\nTema jetonu kullan (--ink/--sub/--pos/--neg/--warn) ya da app.html'e tanim ekle.",
   );
 });
+
+test('STUDIO: SECICI ADLARI ASCII kaliyor (sinif/id Turkcelestirme kacagi)', () => {
+  /* ⚠️⚠️ 08-17'de olculdu. Studio metinlerini Turkcelestiren toplu gecis, METIN
+     sanip bir CSS SINIF adini da degistirmisti: `st-baslik` -> `st-başlık`.
+     Stil sayfasi ASCII adi tanimladigi icin o sinif TAMAMEN STILSIZ kaldi;
+     hicbir hata vermeden, sadece o baslik yanlis gorunuyordu. Ayni kaza bir
+     `id` uzerinde olsaydi `getElementById` null donerdi ve ekranin o parcasi
+     hic cizilmezdi.
+     ⚠️ Kural dar tutuluyor: yalnizca SECICI adlari (class/id). Gorunen METIN
+        elbette Turkce diakritikle yazilir, o zaten baska bir nobetci ile
+        olculuyor. */
+  const kaynak = oku('panel/08-studio.js');
+  const TR = /[çğıöşüÇĞİÖŞÜ]/;
+
+  const siniflar = new Set();
+  for (const [, deger] of kaynak.matchAll(/class="([^"$]+)"/g)) {
+    for (const k of deger.split(/\s+/)) if (k && TR.test(k)) siniflar.add(k);
+  }
+  assert.deepEqual([...siniflar], [], 'sinif adinda Turkce karakter var, stil sayfasi ASCII adi tanimliyor');
+
+  const idler = new Set();
+  for (const [, deger] of kaynak.matchAll(/id="([^"$]+)"/g)) if (TR.test(deger)) idler.add(deger);
+  for (const [, deger] of kaynak.matchAll(/getElementById\(['"]([^'"]+)/g)) if (TR.test(deger)) idler.add(deger);
+  assert.deepEqual([...idler], [], 'id adinda Turkce karakter var, getElementById null doner ve o parca hic cizilmez');
+
+  /* ⚠️ `data-*` OZNITELIK ADLARI da secici. Bunlar yazarken ve `querySelectorAll`
+     ile ararken AYRI AYRI yaziliyor; biri Turkcelesip digeri kalirsa dinleyici
+     hicbir dugmeye baglanmaz ve buton sessizce olu olur. Ikisi birden Turkcelesse
+     bile depodaki diger tum `data-*` adlari ASCII, tek istisna birakmiyoruz. */
+  const oznitelikler = new Set();
+  for (const [, ad] of kaynak.matchAll(/\bdata-([\w\u00c0-\u024f-]+)\s*=/g)) if (TR.test(ad)) oznitelikler.add('data-' + ad);
+  for (const [, ad] of kaynak.matchAll(/\[data-([\w\u00c0-\u024f-]+)\]/g)) if (TR.test(ad)) oznitelikler.add('data-' + ad);
+  assert.deepEqual([...oznitelikler], [], 'data-* oznitelik adinda Turkce karakter var, yazan ve arayan taraf kolayca ayrisir');
+});
