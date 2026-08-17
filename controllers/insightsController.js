@@ -383,6 +383,12 @@ function sanitizeActionPayload(action, fallback = null) {
   if (!title) return null;
 
   return {
+    /* ⚠️⚠️ `code` KORUNMAK ZORUNDA (08-17). Bu nesne `createActionKey`e giriyor
+       ve kimlik artık koddan türüyor. Burada düşürülürse hesap metin hash'ine
+       döner, adresteki kod hash'iyle eşleşmez ve ilk işaretlemede 400 atılır:
+       "yapıldı" düğmesi HİÇBİR yeni aksiyonda çalışmaz. Kimliği metinden koda
+       taşırken atlanan tam olarak bu satırdı. */
+    code: cleanText(source.code, 60) || null,
     title,
     priority: normalizePriority(source.priority),
     effort: normalizeEffort(source.effort),
@@ -654,7 +660,7 @@ function actionFromRecord(record, metrics) {
  *      aksiyondan çıkarıyor (metni LLM değiştirmeden önceki hâli), yani eşleme
  *      LLM üretimi devredeyken de doğru kalıyor.
  */
-function attachActionProgress(coaching, records, metrics, eskiAnahtarlar = new Map()) {
+export function attachActionProgress(coaching, records, metrics, eskiAnahtarlar = new Map()) {
   const recordsByKey = new Map(records.map((record) => [record.actionKey, record]));
   const currentKeys = new Set();
   /* Geçmiş listesinde YİNELENME olmasın diye: bir aksiyonun eski anahtarı da
@@ -681,6 +687,15 @@ function attachActionProgress(coaching, records, metrics, eskiAnahtarlar = new M
       source: 'current',
     };
   });
+
+  /* ⚠️⚠️ SIRALAMA SUNUCUDA (08-17). Sırayı artık model belirliyor ve model
+     neyin YAPILDIĞINI bilmiyor, yani tamamlanmış bir işi başa koyabilir.
+     Genel Bakış kartı panelde ayrıca sıralıyordu ama Görev Listesi
+     (`#visTasks`) sıralamıyor: orada bitmiş iş listenin başında görünürdü.
+     Tek yerden garanti: yapılmayanlar önce, sonra öncelik. */
+  const oncelikSirasi = { high: 0, medium: 1, low: 2 };
+  actions.sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)
+    || (oncelikSirasi[a.priority] ?? 1) - (oncelikSirasi[b.priority] ?? 1));
 
   const completedActions = records
     .filter((record) => record.completedAt
@@ -960,12 +975,26 @@ export async function getInsights(req, res) {
      ⚠️ Hata yutulmuyor ama YÜKSELTİLMİYOR de: `dinamikAksiyonlar` başarısızlıkta
         `null` dönüp sebebi logluyor, biz kurallı listede kalıyoruz. Panelin en
         görünür kartı bir sağlayıcı kesintisinde boşalmamalı. */
+  /* Tamamlanan aksiyonların KODLARI modele veriliyor: bitmiş bir işi tekrar
+     başa koymasın. Kod, anahtarından geri çözülüyor (`ActionProgress`te kod
+     kolonu yok; anahtar zaten kodun hash'i, bu yüzden eşleme kuralli listeden
+     kuruluyor). */
+  const kodHashleri = new Map(
+    asArray(kuralliKocluk.actions)
+      .filter((a) => a && a.code)
+      .map((a) => [createActionKey(a), a.code]),
+  );
+  const tamamlanan = actionRecords
+    .filter((r) => r.completedAt && kodHashleri.has(r.actionKey))
+    .map((r) => kodHashleri.get(r.actionKey));
+
   const olgular = olgulariTopla({
     tenant,
     coaching: kuralliKocluk,
     clientScore,
     avgCompetitorScore,
     aiKilitli,
+    tamamlanan,
   });
   const uretilen = await resolveDinamikAksiyonlar(olgular, `${tenantId}:${olguOzeti(olgular)}`);
   const aksiyonlar = uretilen && uretilen.length ? uretilen : kuralliKocluk.actions;

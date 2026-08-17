@@ -222,6 +222,23 @@ test('MALIYET KAPISI: kullanicinin duzenledigi alanlar anahtari DEGISTIRMIYOR', 
   assert.equal(b.sektor, 'diş kliniği');
 });
 
+test('TAMAMLAMA: modele soyleniyor ama anahtari DEGISTIRMIYOR', () => {
+  /* ⚠️⚠️ Tamamlama ucu GERI ALINABILIR (`done` govdeden gelen bir boole).
+     Anahtara koysaydik isaretleyip geri alan biri her tiklamada yeni bir
+     ucretli uretim tetiklerdi: `sektor`/`marka` ile ayni delik. Modelin
+     bilmesi metni iyilestiriyor, anahtari degistirmesi gerekmiyor. */
+  const temel = {
+    tenant: { name: 'X', businessType: 'y' },
+    clientScore: 38, avgCompetitorScore: 52, aiKilitli: false,
+    coaching: { failingQueries: [], reasons: [], actions: [{ code: 'sss_genislet', priority: 'medium' }] },
+  };
+  const bos = olgulariTopla({ ...temel, tamamlanan: [] });
+  const dolu = olgulariTopla({ ...temel, tamamlanan: ['sss_genislet'] });
+
+  assert.equal(olguOzeti(bos), olguOzeti(dolu), 'tamamlama anahtari degistiriyor -> ucretli uretim tetiklenir');
+  assert.deepEqual(dolu.tamamlananAksiyonlar, ['sss_genislet'], 'tamamlama olgu paketinde yok, model goremez');
+});
+
 test('olguOzeti OLCUM degisince degisiyor, istek tekrarinda AYNI kaliyor', () => {
   /* Anahtar istekten turese her panel acilisi ucretli bir LLM cagrisi olurdu. */
   assert.equal(olguOzeti(olgular()), olguOzeti(olgular()));

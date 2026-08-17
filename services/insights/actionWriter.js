@@ -103,10 +103,23 @@ export function izinliSayilar(olgular) {
   return kume;
 }
 
-/** Kiracı için ölçülmüş olguların KAPALI paketi. Model bunun dışını göremez. */
-export function olgulariTopla({ tenant, coaching, clientScore, avgCompetitorScore, aiKilitli }) {
+/**
+ * Kiracı için ölçülmüş olguların KAPALI paketi. Model bunun dışını göremez.
+ *
+ * @param {string[]} [tamamlanan] kullanıcının "yapıldı" işaretlediği aksiyon kodları.
+ *   ⚠️⚠️ PROMPT'A GİRER, ÖNBELLEK ANAHTARINA GİRMEZ (bkz. `olguOzeti`).
+ *      Tamamlama ucu geri alınabilir (`done` gövdeden gelen bir boole), yani
+ *      anahtara koysaydık işaretleyip geri alan biri her tıklamada yeni bir
+ *      ücretli üretim tetiklerdi. Modelin bilmesi metni iyileştiriyor, ama
+ *      metnin 24 saat içinde tazelenmemesi kabul edilebilir bir bedel.
+ *   ⚠️ Sıranın GARANTİSİ bu değil: model yine de yapılmışı başa koyabilir.
+ *      Sert garanti sunucu tarafındaki sıralamada (`attachActionProgress`).
+ */
+export function olgulariTopla({ tenant, coaching, clientScore, avgCompetitorScore, aiKilitli, tamamlanan }) {
   const aksiyonlar = Array.isArray(coaching?.actions) ? coaching.actions : [];
+  const bitenler = Array.isArray(tamamlanan) ? tamamlanan.filter(Boolean).slice(0, 12) : [];
   return {
+    tamamlananAksiyonlar: bitenler,
     sektor: String(tenant?.businessType || '').slice(0, 80) || null,
     marka: String(tenant?.name || '').slice(0, 80) || null,
     aiOlcumuKilitli: Boolean(aiKilitli),
@@ -179,6 +192,11 @@ function promptKur(olgular) {
     '3. hedefSorgular yalnız "gorunmedigiSorgular" listesindeki sorgulardan seçilebilir.',
     '4. Bir sonuç GARANTI ETME. "artırır", "olasılığı yükseltir" gibi ifadeler kullan.',
     `5. En fazla ${SINIR.aksiyon} aksiyon döndür, en önemlisi başta olsun.`,
+    ...(olgular.tamamlananAksiyonlar?.length
+      ? [`6. Şu kodlar KULLANICI TARAFINDAN YAPILDI: ${olgular.tamamlananAksiyonlar.join(', ')}.`
+        + ' Bunları en sona koy. Ölçüm hâlâ aynı sorunu gösteriyorsa tekrar önerebilirsin,'
+        + ' ama o zaman "neden" alanında yapılan işin ölçüme henüz yansımadığını söyle.']
+      : []),
     '',
     'Her aksiyon için:',
     '  kod       : yukarıdaki listeden',

@@ -1846,6 +1846,12 @@ function effortLabel(effort) {
 
 function actionPayload(action) {
   return {
+    /* ⚠️⚠️ `code` GÖNDERİLMEK ZORUNDA (08-17). Sunucu `updateActionProgress`
+       içinde anahtarı bu gövdeden YENİDEN hesaplıyor ve kimlik artık koddan
+       türüyor. Kod düşerse hesap metin hash'ine düşer, adresteki kod hash'iyle
+       eşleşmez ve ilk işaretlemede 400 döner ("Aksiyon anahtarı ile içerik
+       eşleşmiyor"), yani "yapıldı" düğmesi hiç çalışmaz. */
+    code: action.code || undefined,
     title: action.title,
     priority: action.priority,
     effort: action.effort,
