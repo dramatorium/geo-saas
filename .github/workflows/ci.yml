@@ -13,9 +13,32 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     env:
-      # prisma generate/validate datasource için env("DATABASE_URL") okur; canlı
-      # bağlantı kurmaz. Testler de DB'ye bağlanmaz (in-memory fake — test/setup.js).
+      # prisma generate/validate datasource için env("DATABASE_URL") okur.
+      # Testler DB'ye BAĞLANMAZ (in-memory fake — test/setup.js); bu adres
+      # aşağıdaki MIGRATION adımları için gerçek ve bağlanılabilir olmalı.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
+      SHADOW_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci_shadow?schema=public
+    # ⚠️⚠️ POSTGRES SERVİSİ 08-17'DE EKLENDİ. Öncesinde `DATABASE_URL` hiç
+    #    bağlanılmayan sahte bir adresti ve `prisma validate` yalnızca ŞEMA
+    #    DOSYASININ sözdizimini denetliyordu: migration SQL'leri üretime kadar
+    #    HİÇ çalıştırılmıyordu. Bozuk bir migration (sözdizimi hatası, var
+    #    olmayan kolona referans, mevcut durumla çakışma) ancak konteyner
+    #    açılışında (`npx prisma migrate deploy && node server.js`) patlıyor,
+    #    yani imaj yapıldıktan ve deploy başladıktan SONRA. Sonuç crash-loop.
+    #    Öğrenmenin doğru yeri CI, canlı değil.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -34,6 +57,31 @@ jobs:
 
       - name: Validate Prisma schema
         run: npm run prisma:validate
+
+      # ⚠️ Migration'lar SIFIRDAN uygulanıyor: her migration dosyası gerçekten
+      #    çalışıyor mu ve sıra tutarlı mı? Bu adım olmadan bozuk bir migration
+      #    üretimde konteyneri açılışta çökertir.
+      - name: Apply migrations (fresh DB)
+        run: npx prisma migrate deploy
+
+      # ⚠️ SÜRÜKLENME KAPISI: migration'ların ürettiği şema ile `schema.prisma`
+      #    birebir aynı mı? Şemayı düzenleyip migration üretmeyi unutmak bu
+      #    depoda gerçekleşebilecek bir hata ve belirtisi ancak canlıda,
+      #    "kolon yok" hatasıyla ortaya çıkardı. `--exit-code` fark varsa 2 döner.
+      - name: Migration drift check
+        run: |
+          # ⚠️ `psql` ile bağlantı sınamıyoruz: `?schema=public` eki libpq
+          #    tarafından anlaşılmıyor ve adım gereksiz yere patlıyor. Bir
+          #    önceki adım (`migrate deploy`) bağlantıyı zaten kanıtladı.
+          # ⚠️ Gölge DB `migrate diff` tarafından sıfırlanıyor; varsa sorun değil.
+          createdb -h localhost -U ci ci_shadow 2>/dev/null || true
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url "$SHADOW_DATABASE_URL" \
+            --exit-code
+        env:
+          PGPASSWORD: ci
 
       - name: Syntax check (node --check)
         run: npm run check
