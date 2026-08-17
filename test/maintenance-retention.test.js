@@ -96,6 +96,10 @@ test('runRetention: bir tablo hatası diğerlerini engellemez (izolasyon + error
     usageReservation: prisma.usageReservation,
     workspaceInvite: prisma.workspaceInvite,
     sharedReport: prisma.sharedReport,
+    // ⚠️ YENİ RETENTION TABLOSU EKLEYEN BU LİSTEYİ DE GÜNCELLEMELİ. Aksi hâlde
+    //    shim'de olmayan tablo `undefined` olur, görev patlar ve bu test
+    //    "iki hata" görüp kırılır. Kırılması İYİ: sessizce atlanmasından iyi.
+    analysisRun: prisma.analysisRun,
   };
 
   const out = await runRetention({ now, beaconDays: 180, crawlDays: 365, metricKeep: 200, prismaClient: throwingClient });
@@ -134,4 +138,52 @@ test('runRetention: usage muhasebesi — aylık event + terminal rezervasyon sil
   assert.deepEqual(ueIds, ['life', 'm-new', 'site']); // lifetime/sites + yeni korundu
   const urIds = prisma.usageReservation.rows.map((r) => r.id).sort();
   assert.deepEqual(urIds, ['consumed-new', 'reserved-old']); // RESERVED + yeni korundu
+});
+
+test('analysisRun: sayfa basina EN YENI N kalir, tek kosulu sayfa korunur', async () => {
+  /* ⚠️ Saklama politikasi 7 tabloyu supuruyordu ve Studio'nun 10 tablosunun
+     HICBIRI listede yoktu. `AnalysisRun` her sayfa analizinde ve her site-graph
+     kosusunda satir ekliyordu; SITE kapsamli kosu `documentFingerprints`,
+     `pageRanks` ve `clickDepths` alanlarini 5000 sayfaya kadar TEK JSON kolonda
+     sakliyor, yani kosu basina megabaytlar. Sonsuz buyuyen tablo VPS diskini
+     sessizce doldurur ve belirtisi "veritabani yavasladi" olur.
+     ⚠️ EN KRITIK OZELLIK: yasa gore silmek YANLIS olurdu. Aylardir analiz
+        edilmemis bir sayfanin TEK kosusu da eskidir; silinirse panel o sayfayi
+        "hic analiz edilmemis" gosterir. O yuzden SAYIYA gore budaniyor. */
+  const eskiSayfa = 'doc-eski';
+  const cokKosulu = 'doc-cok';
+
+  // Tek kosusu olan ve COK ESKI bir sayfa.
+  await prisma.analysisRun.create({
+    data: { tenantId: T, documentId: eskiSayfa, scope: 'DOCUMENT', startedAt: ago(900) },
+  });
+
+  // Ayni sayfa icin 5 kosu (keepN = 3 verecegiz).
+  for (let i = 0; i < 5; i += 1) {
+    await prisma.analysisRun.create({
+      data: { tenantId: T, documentId: cokKosulu, scope: 'DOCUMENT', startedAt: ago(i + 1) },
+    });
+  }
+
+  // SITE kapsamli kosular AYRI sayilmali (tek sayacla saymak site grafiginin
+  // tek kosusunu bile silebilirdi).
+  await prisma.analysisRun.create({ data: { tenantId: T, documentId: null, scope: 'SITE', startedAt: ago(400) } });
+
+  const out = await runRetention({ now, analysisKeep: 3 });
+
+  assert.equal(out.analysisRunDeleted, 2, '5 kosudan 2 tanesi silinmeliydi');
+
+  const kalanlar = prisma.analysisRun.rows;
+  assert.ok(
+    kalanlar.some((r) => r.documentId === eskiSayfa),
+    'tek kosusu olan ESKI sayfanin kaydi silinmis; panel o sayfayi "hic analiz edilmemis" gosterir',
+  );
+  assert.equal(
+    kalanlar.filter((r) => r.documentId === cokKosulu).length, 3,
+    'cok kosulu sayfada en yeni 3 kayit kalmaliydi',
+  );
+  assert.ok(
+    kalanlar.some((r) => r.scope === 'SITE'),
+    'SITE kapsamli tek kosu silinmis; ayri gruplanmasi gerekiyordu',
+  );
 });

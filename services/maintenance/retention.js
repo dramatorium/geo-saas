@@ -105,6 +105,51 @@ async function pruneCitationMetricsKeepLatest(keepN, prismaClient) {
   return deleteInChunks(prismaClient.citationMetric, deletable);
 }
 
+/**
+ * `AnalysisRun`: her koşu için EN YENİ N kaydı tutar, gerisini siler.
+ *
+ * ⚠️⚠️ NEDEN EKLENDİ (08-17): saklama politikası 7 tabloyu süpürüyordu ve
+ *    Studio'nun 10 tablosunun HİÇBİRİ listede yoktu. `AnalysisRun` her sayfa
+ *    analizinde ve her site-graph koşusunda satır ekliyor ve hiç temizlenmiyordu.
+ *    Boyut sorunu sıradan değil: SITE kapsamlı bir koşu `documentFingerprints`,
+ *    `pageRanks` ve `clickDepths` alanlarını 5000 sayfaya kadar TEK bir JSON
+ *    kolonunda saklıyor, yani koşu başına megabaytlar. Sonsuz büyüyen bir tablo
+ *    VPS diskini sessizce doldurur ve belirtisi "veritabanı yavaşladı" olur.
+ *
+ * ⚠️ SİLME DEĞİL BUDAMA: en yeni N koşu KORUNUYOR çünkü panel güncel analizi
+ *    ondan okuyor ve karşılaştırma (snapshot diff) bir öncekine ihtiyaç duyuyor.
+ *    Yaşa göre silmek tek başına yanlış olurdu: aylardır analiz edilmemiş bir
+ *    sayfanın TEK koşusu da eskidir ve silinirse panel o sayfayı "hiç analiz
+ *    edilmemiş" gösterir.
+ *
+ * ⚠️ GRUPLAMA `scope` + hedef: DOCUMENT koşuları sayfa başına, SITE koşuları
+ *    tenant başına sayılıyor. Tek sayaçla saymak, çok sayfalı bir tenant'ta site
+ *    grafiğinin tek koşusunu bile silebilirdi.
+ *
+ * ⚠️ `DeploymentVerification` BİLEREK BUDANMIYOR: o tablo bu ürünün DENETİM
+ *    ARTEFAKTI ("bu içerik gerçekten canlıya çıktı mı" sorusunun kaydı) ve
+ *    dağıtım kaydı durdukça karşılığı da durmalı. Dağıtım silinince zaten
+ *    cascade ile gidiyor.
+ */
+async function pruneAnalysisRunsKeepLatest(keepN, prismaClient) {
+  if (!Number.isFinite(keepN) || keepN <= 0) return 0;
+  const perGrup = new Map();
+  const deletable = [];
+  await scanPaged(
+    prismaClient.analysisRun,
+    // `id` tie-breaker ŞART: aynı startedAt'li satırlarda sıra deterministik olsun.
+    { select: { id: true, tenantId: true, documentId: true, scope: true }, orderBy: [{ startedAt: 'desc' }, { id: 'desc' }] },
+    (row) => {
+      const anahtar = `${row.scope}:${row.documentId || row.tenantId}`;
+      const count = perGrup.get(anahtar) || 0;
+      if (count >= keepN) deletable.push(row.id);
+      perGrup.set(anahtar, count + 1);
+    }
+  );
+  if (!deletable.length) return 0;
+  return deleteInChunks(prismaClient.analysisRun, deletable);
+}
+
 // Kalıcı kota markeri olan periodKey'ler — usageEvent retention'ı bunları ASLA silmez
 // ('lifetime' = FREE ömürlük tarama; 'sites' = onboarding). Silinirse kota sıfırlanır.
 const PERMANENT_PERIOD_KEYS = new Set(['lifetime', 'sites']);
@@ -141,6 +186,10 @@ export async function runRetention({
   metricKeep = env.METRIC_RETENTION_KEEP,
   usageDays = env.USAGE_RETENTION_DAYS,
   auditDays = env.AUDIT_LOG_RETENTION_DAYS,
+  /* ⚠️ SAYIYA göre, güne göre DEĞİL: yaşa göre silmek, aylardır analiz
+     edilmemiş bir sayfanın TEK koşusunu da siler ve panel o sayfayı "hiç analiz
+     edilmemiş" gösterir. 5 = güncel koşu + karşılaştırma için birkaç geçmiş. */
+  analysisKeep = Number(env.ANALYSIS_RUN_KEEP) || 5,
   dlqDays = Number(env.DLQ_RETENTION_DAYS) || 30,
   dlqQueue = null, // BullMQ DLQ kuyruğu (worker'dan enjekte; testte stub/null) — Redis'i statik import ETME
   dlqAlert = null, // (info)=>void: park birikimi eşik üstündeyse uyar
@@ -157,6 +206,7 @@ export async function runRetention({
     workspaceInviteDeleted: 0,
     sharedReportDeleted: 0,
     auditLogDeleted: 0,
+    analysisRunDeleted: 0,
     dlqDeleted: 0,
     dlqRemaining: 0,
     errors: [],
@@ -189,6 +239,10 @@ export async function runRetention({
         where: { status: { in: ['CONSUMED', 'RELEASED'] }, createdAt: { lt: ageCutoff(now, usageDays) } },
       });
       out.usageReservationDeleted = r.count;
+    }],
+    ['analysisRun', async () => {
+      // Studio analiz koşuları: sayfa/site başına en yeni N kayıt kalır.
+      out.analysisRunDeleted = await pruneAnalysisRunsKeepLatest(analysisKeep, prismaClient);
     }],
     ['workspaceInvite', async () => {
       // Süresi dolmuş davetler (kullanılmış veya kullanılmamış) → birikmesin.

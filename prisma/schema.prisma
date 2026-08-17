@@ -1358,6 +1358,15 @@ model ContentDeployment {
   @@index([documentId, createdAt])
   @@index([targetId, state])
   @@index([rollbackOfId])
+  /// ⚠️⚠️ FK INDEKSI ELLE EKLENDİ (08-17). Postgres yabancı anahtarı OTOMATİK
+  /// indekslemez ve bu kolonda `onDelete: Cascade` var: bir ContentRevision
+  /// silinince veritabanı bu tabloda o revisionId'yi arıyor ve indeks yoksa
+  /// TAM TABLO TARAMASI yapıyor. Silme yolu gerçek: `services/auth/junkCleanup.js`
+  /// terk edilmiş kayıtların tenant'ını siliyor ve cascade zinciri
+  /// Tenant → ContentDocument → ContentRevision → ContentDeployment şeklinde
+  /// buraya iniyor. Sorgu filtresi olarak kullanılmıyor, yani belirtisi yalnız
+  /// silme anında ortaya çıkar; tam da fark edilmeyen türden.
+  @@index([revisionId])
 }
 
 /// Dağıtımın canlıda GERÇEKTEN göründüğünün (ya da etkisinin) denetim kaydı.

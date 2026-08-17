@@ -1,0 +1,23 @@
+-- ContentDeployment.revisionId için indeks.
+--
+-- ⚠️⚠️ NEDEN: Postgres yabancı anahtarı OTOMATİK indekslemez ve bu kolonda
+--    `onDelete: Cascade` var. Bir ContentRevision silinince veritabanı bu
+--    tabloda o revisionId'yi aramak zorunda ve indeks yokken TAM TABLO
+--    TARAMASI yapıyor. Silme yolu varsayımsal değil: `services/auth/junkCleanup.js`
+--    terk edilmiş kayıtların tenant'ını siliyor ve cascade zinciri
+--    Tenant -> ContentDocument -> ContentRevision -> ContentDeployment
+--    şeklinde buraya iniyor.
+--
+-- ⚠️ Bu kolon SORGU FİLTRESİ olarak kullanılmıyor, yani eksikliğin belirtisi
+--    yalnız silme anında ortaya çıkıyor: tam da fark edilmeyen türden.
+--
+-- ⚠️ `CONCURRENTLY` KULLANILMADI, bilerek: Prisma migration'ları transaction
+--    içinde koşuyor ve `CREATE INDEX CONCURRENTLY` transaction içinde
+--    çalışmıyor. Tablo yeni (Studio 16 Ağustos'ta yayınlandı) ve küçük, yani
+--    kısa yazma kilidi kabul edilebilir. Tablo büyüdükten sonra benzer bir
+--    indeks eklenecekse o zaman ayrı ve transaction'sız bir yol gerekir.
+--
+-- Tamamen EKLEYİCİ: tek bir CREATE INDEX, hiçbir DROP yok.
+
+-- CreateIndex
+CREATE INDEX "ContentDeployment_revisionId_idx" ON "ContentDeployment"("revisionId");
