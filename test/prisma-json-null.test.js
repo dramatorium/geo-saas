@@ -115,6 +115,28 @@ function nullYaziyorMu(ifade) {
   return /(^|[^.\w$])null\b/.test(temiz);
 }
 
+/**
+ * Bir DEĞER İFADESİ null yazıyor mu? Literal `null` dışında, `let x = null`
+ * ile bildirilmiş bir DEĞİŞKENİN adı da sayılır.
+ *
+ * ⚠️⚠️ NEDEN GEREKLİ (08-17): sınıfın beşinci çıkışında (`Tenant.services`)
+ *    gerçek yazım şuydu:
+ *      let services = null;
+ *      if (Array.isArray(b.services)) services = ...;
+ *      const data = { services };
+ *    Yani hiçbir yerde literal `null` GEÇMİYOR. Yalnız literal arayan bir
+ *    dedektör bu biçimi asla göremez ve nöbetçi "temiz" der.
+ * ⚠️ Kaba ama dürüst bir yaklaşım: `null` ile bildirilip SONRADAN başka bir
+ *    değer atanabilen değişken de bayrak alıyor. Yanlış pozitif riski var, ama
+ *    `Prisma.DbNull` yazmak zaten her koşulda doğru; maliyeti düşük, kaçırmanın
+ *    maliyeti 500.
+ */
+function nullOlabilirDegisken(kod, ifade) {
+  const ad = String(ifade || '').trim().replace(/,$/, '');
+  if (!/^[A-Za-z_$][\w$]*$/.test(ad)) return false;
+  return new RegExp(`(?:let|var|const)\\s+${ad}\\s*=\\s*null\\s*;`).test(kod);
+}
+
 function bulgular() {
   const modeller = jsonAlanlari();
   const anahtarToModel = new Map(
@@ -140,13 +162,66 @@ function bulgular() {
           const alanRe = new RegExp(`\\b${alan}\\s*:`, 'g');
           let a;
           while ((a = alanRe.exec(arg))) {
-            if (!nullYaziyorMu(degerIfadesi(arg, a.index + a[0].length))) continue;
+            const deger = degerIfadesi(arg, a.index + a[0].length);
+            if (!nullYaziyorMu(deger) && !nullOlabilirDegisken(kod, deger)) continue;
             if (MUAF.has(`${goreli}:${alan}`)) continue;
             const satir = kod.slice(0, argBaslangic + a.index).split('\n').length;
             cikti.push(`${goreli}:~${satir} → ${model}.${alan}`);
           }
         }
+      /* ⚠️⚠️ DEĞİŞKENDE kurulan `data` da taranıyor (08-17'de eklendi).
+         `prisma.x.update({ data })` biçiminde çağrının parantezi yalnız bir
+         DEĞİŞKEN ADI taşıyor; alan yazımları yukarıda, ayrı bir `const data = {}`
+         bloğunda. Eski dedektör yalnız parantez içine baktığı için bu biçimi
+         HİÇ göremiyordu ve sınıf bu depoda BEŞİNCİ kez çıktı
+         (`Tenant.services`, 08-17). Uyarı yazmak yetmiyor; dedektörün gerçek
+         yazım biçimlerini görmesi gerekiyor.
+         ⚠️ Yaklaşım kaba ama dürüst: çağrının argümanı sade bir tanımlayıcıysa,
+            AYNI DOSYADA o adla kurulan nesne literalini bulup onu tarıyoruz.
+            Bulamazsak sessiz kalıyoruz (yanlış pozitif üretmemek için). */
+      /* `data` KISAYOL ÖZELLİK olarak (`data,`) veya `data: birDegisken`
+         biçiminde geçebiliyor; argümanın TAMAMINI test etmek (ilk denemem)
+         hiçbir zaman eşleşmiyordu çünkü arg çok satırlı bir nesne literali. */
+      const kisayol = /\bdata\s*[,}]/.test(arg);
+      const atama = arg.match(/\bdata\s*:\s*([A-Za-z_$][\w$]*)\s*[,}]/);
+      const degiskenAdi = atama ? atama[1] : (kisayol ? 'data' : null);
+      if (degiskenAdi) {
+        /* ⚠️ İKİ YAZIM BİÇİMİ VAR ve ikisini de görmek zorundayız:
+             (a) `const data = { alan: null }`   — nesne literali
+             (b) `const data = {}; data.alan = null;` — ATAMA
+           İlk denememde yalnız (a) taranıyordu ve gerçek kod (b) biçimindeydi,
+           yani nöbetçi bilerek geri konan hatayı YAKALAYAMADI. Dedektörü,
+           yakalayacağını iddia ettiği şeyi gerçekten yakalayana kadar
+           doğrulamak şart. */
+        for (const alan of alanlar) {
+          const atamaRe = new RegExp(`\\b${degiskenAdi}\\.${alan}\\s*=\\s*([^;\\n]+)`, 'g');
+          let t;
+          while ((t = atamaRe.exec(kod))) {
+            if (!nullYaziyorMu(t[1]) && !nullOlabilirDegisken(kod, t[1])) continue;
+            if (MUAF.has(`${goreli}:${alan}`)) continue;
+            const satir = kod.slice(0, t.index).split('\n').length;
+            cikti.push(`${goreli}:~${satir} → ${model}.${alan} (değişkene atama)`);
+          }
+        }
+        const bildirim = new RegExp(`(?:const|let|var)\\s+${degiskenAdi}\\s*=\\s*\\{`);
+        const bIdx = kod.search(bildirim);
+        if (bIdx !== -1) {
+          const acilis = kod.indexOf('{', bIdx);
+          const blok = cagriArgumani(kod, acilis - 1) || kod.slice(acilis, acilis + 2000);
+          for (const alan of alanlar) {
+            const alanRe = new RegExp(`\\b${alan}\\s*:`, 'g');
+            let a;
+            while ((a = alanRe.exec(blok))) {
+              if (!nullYaziyorMu(degerIfadesi(blok, a.index + a[0].length))) continue;
+              if (MUAF.has(`${goreli}:${alan}`)) continue;
+              const satir = kod.slice(0, acilis + a.index).split('\n').length;
+              cikti.push(`${goreli}:~${satir} → ${model}.${alan} (değişkende kurulan data)`);
+            }
+          }
+        }
       }
+      }
+
     }
   }
   return cikti;

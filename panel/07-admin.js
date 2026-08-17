@@ -845,7 +845,30 @@ function bindAccount(root, me){
     const teamCard = cards[0];
     if (teamCard){
       const inv = teamCard.querySelector('.btn-ink');
-      if (inv) inv.onclick = async function(){ const email = prompt('Davet edilecek e-posta adresi:'); if (!email) return; try { await api('/api/auth/invite', { method:'POST', body:{ email } }); toast('Davet gönderildi.','ok'); } catch(err){ toast(err.message,'error'); } };
+      if (inv) inv.onclick = async function(){ const email = prompt('Davet edilecek e-posta adresi:'); if (!email) return; try {
+        /* ⚠️⚠️ "DAVET GÖNDERİLDİ" DEMİYORUZ (08-17 hata düzeltmesi). Sunucu
+           `createWorkspaceInvite` HİÇ e-posta göndermiyor: `sendEmail`
+           çağrılarının üçü register, resend-verification ve forgot-password;
+           `templates.js` yalnız `verify-email` ve `reset-password` amaçlarını
+           tanıyor. Davet e-postası şablonu ve gönderimi YOK.
+           Yani workspace sahibi ekip arkadaşını davet ettiğini sanıyor, karşı
+           taraf hiçbir şey almıyor ve 7 gün ömürlü tek kullanımlık jeton
+           erişilemez hâlde veritabanında kalıyordu.
+           ⚠️ Doğru davranış aynı depoda ZATEN VAR: `panel/02-hesap.js` linki
+              ekranda gösteriyor. Ama onu içeren `renderProfile` hiçbir yerden
+              çağrılmıyor, yani doğru uygulama ölü, ulaşılabilir tek uygulama
+              yanlış olandı.
+           ⚠️ Davet `invite.email`e bağlı, yani link elle paylaşılsa bile yalnız
+              o adresle kabul edilebiliyor: paylaşmak güvenli. */
+        const r = await api('/api/auth/invite', { method:'POST', body:{ email } });
+        const kutu = document.createElement('div');
+        kutu.className = 'br-warn';
+        kutu.style.marginTop = '12px';
+        kutu.innerHTML = '<b>Davet linki oluşturuldu.</b> E-posta gönderimi henüz yok, linki siz iletin:'
+          + '<div style="margin-top:8px"><code class="select-all" style="word-break:break-all">' + esc(r.link || '') + '</code></div>';
+        inv.closest('.card')?.appendChild(kutu);
+        toast('Davet linki oluşturuldu, ekranda gösteriliyor.','ok');
+      } catch(err){ toast(err.message,'error'); } };
       // sahte üye satırları → gerçek "siz" + dürüst not (ekip-liste ucu henüz yok)
       teamCard.querySelectorAll('.team-row').forEach(function(r){ r.remove(); });
       // 08-15: iç kademe (PRO) değil paket adı; gerekçe `paketEtiketi` tanımında.

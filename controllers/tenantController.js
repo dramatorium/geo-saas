@@ -6,6 +6,7 @@
  */
 
 import prisma from '../services/db/prisma.js';
+import { Prisma } from '@prisma/client';
 import { shortError } from '../services/jobErrorView.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../services/queue/index.js';
@@ -487,14 +488,28 @@ export async function updateTenantProfile(req, res) {
   if (ga4MeasurementId && !isValidMeasurementId(ga4MeasurementId)) {
     throw new AppError('GA4 Measurement ID "G-XXXX" biçiminde olmalı.', 400);
   }
-  const data = {
-    authorName: str(b.authorName, 120),
-    authorTitle: str(b.authorTitle, 160),
-    authorUrl,
-    services,
-    foundingYear,
-    ga4MeasurementId,
-  };
+  /* ⚠️⚠️ `Json?` KOLONA DÜZ `null` YAZILMIYOR (08-17 hata düzeltmesi).
+     `services` bir `Json?` kolon ve üretilmiş istemci tipi
+     `NullableJsonNullValueInput | InputJsonValue`; düz `null` gerçek Prisma'da
+     `PrismaClientValidationError` → operasyonel olmayan 5xx → kullanıcı
+     "Beklenmeyen bir sunucu hatası oluştu." görüyor. Sahte istemci düz `null`u
+     KABUL ETTİĞİ için testlerden geçiyordu.
+     Bu sınıfın bu depoda BEŞİNCİ çıkışı (öncekiler: notificationPrefs,
+     contentMonitor, queryController×3) ve statik nöbetçi bunu göremiyor çünkü
+     `data` yukarıda bir DEĞİŞKENDE kuruluyor, `prisma.x.update({...})`
+     parantezinin içinde değil.
+     ⚠️ AYRICA KISMİ GÜNCELLEME: uç tam-değiştirme semantiğindeydi, yani yalnız
+        `services` gönderen bir istemcide authorName/authorTitle/authorUrl/
+        foundingYear/ga4MeasurementId sessizce null'a düşüyordu (GA4 köprüsü
+        dahil). Gönderilmeyen alan artık hiç yazılmıyor. */
+  const alanVar = (ad) => Object.prototype.hasOwnProperty.call(b, ad);
+  const data = {};
+  if (alanVar('authorName')) data.authorName = str(b.authorName, 120);
+  if (alanVar('authorTitle')) data.authorTitle = str(b.authorTitle, 160);
+  if (alanVar('authorUrl')) data.authorUrl = authorUrl;
+  if (alanVar('services')) data.services = services === null ? Prisma.DbNull : services;
+  if (alanVar('foundingYear')) data.foundingYear = foundingYear;
+  if (alanVar('ga4MeasurementId')) data.ga4MeasurementId = ga4MeasurementId;
   // Secret yalnız yeni değer verildiyse güncellenir (boş bırakılınca mevcut korunur);
   // Measurement ID temizlenirse secret de temizlenir.
   if (!ga4MeasurementId) {

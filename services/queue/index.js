@@ -171,7 +171,27 @@ export async function enqueueCitationScan(data) {
           ? (data.competitorId ? 'SCHEDULED_COMPETITOR_SCAN' : 'SCHEDULED_SCAN')
           : (data.competitorId ? 'COMPETITOR_BASELINE' : 'MANUAL_SCAN')),
   });
-  const job = await citationQueue.add('scan', { ...data, trackerId });
+  /* ⚠️⚠️ TEKİLLEŞTİRME (08-17 hata düzeltmesi). En pahalı iş bu (5 sorgu × 3
+     tekrar × 8 motor = 120 sağlayıcı çağrısı) ve tek freni yoktu: panelde
+     taramayı tetikleyen İKİ ayrı giriş var ve ilk çağrı portföy isteğini
+     bitirmişse iki POST birden gidiyor.
+     Kardeş kuyrukların ÜÇÜNDE de bu kural yazılı: `enqueueSeoCrawl` gün bazlı
+     anahtar + 20 saatlik tazelik, `enqueueStudioWrite` doküman+görev anahtarı
+     ("çift tıklama = çift LLM çağrısı"), `dailyScanHeartbeat` 20 saatlik çift
+     taraflı dedupe. Kural üç yerde var, en pahalı ve KOTADAN DÜŞEN dördüncü
+     yerde yoktu.
+     ⚠️ Anahtar `scheduled`/`competitorId`/`firstScan` ayrımını taşıyor: farklı
+        amaçlı taramaların birbirini yutmaması için. Aynı tenant için aynı
+        türden ikinci bir iş, birincisi kuyrukta ya da aktifken açılmıyor.
+     ⚠️ `seo-danismanlik` paketinde aylık AI ölçüm hakkı 2; kazara iki tetikleme
+        ayın hakkının yarısını yakıyordu. */
+  const tekillikAnahtari = [
+    'citation',
+    data.tenantId || 'yok',
+    data.competitorId || 'self',
+    data.scheduled ? 'sch' : (data.firstScan ? 'first' : 'manual'),
+  ].join('-');
+  const job = await citationQueue.add('scan', { ...data, trackerId }, { deduplication: { id: tekillikAnahtari } });
   if (data.usageReservationId) {
     await attachUsageReservation(data.usageReservationId, {
       jobTrackerId: trackerId,
