@@ -360,6 +360,8 @@ app.get('/.well-known/ai-plugin.json', (_req, res) =>
   res.sendFile(path.join(__dirname, 'public', '.well-known', 'ai-plugin.json'), { dotfiles: 'allow' }));
 app.get('/.well-known/llms.txt', (_req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'llms.txt'), { dotfiles: 'allow' }));
+/* ⚠️ Hız sınırı rotanın KENDİ İÇİNDE (`routes/mcp.js`), bu deponun düzenine
+   uygun olarak. Kimliksiz ve maliyetli bir uç; gerekçe orada. */
 app.use('/mcp', mcpRouter); // durumsuz MCP (geo_audit aracı)
 
 

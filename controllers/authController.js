@@ -52,6 +52,18 @@ function devTokenPayload(payload) {
 const AUTH_LOCK_WINDOW_MS = (Number(env.AUTH_LOCK_WINDOW_MIN) || 15) * 60 * 1000;
 const AUTH_LOCK_EMAIL_MAX = Number(env.AUTH_LOCK_EMAIL_MAX) || 5;  // pencerede aynı e-posta için maks başarısız
 const AUTH_LOCK_IP_MAX = Number(env.AUTH_LOCK_IP_MAX) || 20;       // pencerede aynı IP için maks başarısız
+/**
+ * SERT kilit eşiği: (e-posta, IP) çifti için, doğru parolayı DA reddettiren sayı.
+ *
+ * ⚠️⚠️ YUMUŞAK EŞİKTEN (5) BİLEREK YÜKSEK. 5'te sert kilitleseydik, parolasını
+ *    beş kez yanlış yazıp altıncıda hatırlayan GERÇEK KULLANICI 15 dakika
+ *    dışarıda kalırdı; bu sık görülen ve tamamen masum bir davranış.
+ *    15 ise insan davranışı değil: o noktaya gelen taraf tahmin ediyordur.
+ * ⚠️ `login_locked` satırları da sayıldığı için saldırgan bu eşiğe hızla
+ *    ulaşıyor ve her denemesi pencereyi uzatıyor; yani sert kilit pratikte
+ *    sürekli açık kalıyor. Meşru sahibi etkilemiyor çünkü sayaç İKİLİYE bağlı.
+ */
+const AUTH_HARD_LOCK_MAX = Number(env.AUTH_HARD_LOCK_MAX) || 15;
 
 /** POST /api/auth/login  { email, password } */
 export async function login(req, res) {
@@ -67,22 +79,52 @@ export async function login(req, res) {
   // deneme + Redis düşse bile çalışan DB-temelli ikinci katman. Sayım hatası = fail-open
   // (kullanılabilirlik > katılık; recordAudit zaten asla fırlatmaz).
   const fails = await countRecentAuthFailures({ email, ip: req.ip, withinMs: AUTH_LOCK_WINDOW_MS });
-  const kilitli = fails.byEmail >= AUTH_LOCK_EMAIL_MAX || fails.byIp >= AUTH_LOCK_IP_MAX;
+
+  /* ⚠️⚠️ İKİ AYRI KİLİT VAR VE FARKLARI KRİTİK (08-18 hata düzeltmesi).
+   *
+   * SERT KİLİT: doğru parolayı DA reddeder. Kaba kuvveti gerçekten durduran
+   *   tek şey bu. Dayanağı (e-posta, IP) çifti ve saf IP sayacı, yani
+   *   SALDIRGANIN kaynağına bağlı; hesabın meşru sahibinin IP'si bu satırları
+   *   yazmadığı için sahip asla kilitlenmiyor.
+   *   ⚠️ Eşiği yumuşaktan YÜKSEK (15 vs 5), çünkü aynı IP'den gelen ilk birkaç
+   *      başarısızlık genellikle kullanıcının kendi yazım hatasıdır. Beşte sert
+   *      kilitlemek, parolasını hatırlayan masum kullanıcıyı 15 dakika dışarıda
+   *      bırakırdı; bunu ölçen nöbetçi `test/auth-lockout.test.js`te duruyor.
+   *
+   * YUMUŞAK KİLİT: yalnız yanlış parolayı reddeder. Dayanağı e-postanın TÜM
+   *   IP'ler boyunca sayımı. Sert yapılamaz, çünkü 08-17'de ölçülen kusur tam
+   *   oradaydı: saldırgan 5 ayrı IP'den 5 yanlış deneme yapınca hesabın MEŞRU
+   *   SAHİBİ doğru parolayla 429 alıyordu ve 15 dakikada bir tekrarlanınca
+   *   kilit süresiz sürüyordu (günde ~480 istek). Kilit, korumak istediği
+   *   hesabı kilitlemenin aracı oluyordu.
+   *
+   * ⚠️⚠️ ESKİ SÜRÜMDE YALNIZ YUMUŞAK KİLİT VARDI ve 08-18'de ölçülen sonuç
+   *    şuydu: saldırgan yanlış denemelerde 429 yiyor ama DOĞRU tahmini bulduğu
+   *    anda 200 + geçerli JWT alıyordu. Saldırganın umursadığı tek istek zaten
+   *    oydu, yani kilit hiçbir şeyi durdurmuyordu. Ölçüm: 40 yanlış denemeden
+   *    sonra doğru parola HTTP 200. Bu bir hesap ele geçirme yoluydu.
+   *
+   * ⚠️ `bcrypt.compare` sert kilitte KOŞMUYOR: hem işi var olmayan bir
+   *    doğrulamaya harcamamak için, hem de kilitli durumda zamanlama sinyali
+   *    üretmemek için (yanıt süresi parolanın doğruluğuna bağlı kalmasın).
+   */
+  const sertKilit = fails.byEmailIp >= AUTH_HARD_LOCK_MAX || fails.byIp >= AUTH_LOCK_IP_MAX;
+  if (sertKilit) {
+    await recordAudit({
+      action: 'login_locked',
+      ip: req.ip,
+      meta: { email, byEmail: fails.byEmail, byIp: fails.byIp, byEmailIp: fails.byEmailIp, sert: true },
+    });
+    throw new AppError('Çok fazla başarısız giriş denemesi. Lütfen birkaç dakika sonra tekrar deneyin.', 429, {
+      code: 'TOO_MANY_ATTEMPTS',
+    });
+  }
+
+  const kilitli = fails.byEmail >= AUTH_LOCK_EMAIL_MAX;
 
   const user = await prisma.user.findUnique({ where: { email } });
   const parolaDogru = Boolean(user) && await bcrypt.compare(password, user.password);
 
-  /* ⚠️⚠️ PAROLA DOĞRUYSA KİLİT UYGULANMIYOR (08-17 hata düzeltmesi). Kontrol
-     parola doğrulamadan ÖNCE koşuyor ve e-postayı TÜM IP'ler boyunca sayıyordu:
-     saldırgan 5 farklı IP'den 5 yanlış deneme yapınca hesabın MEŞRU SAHİBİ,
-     DOĞRU parolayla, 429 alıyordu. Pencere 15 dakika ve her 15 dakikada 5 istek
-     tekrarlanırsa kilit SÜRESİZ sürüyor; maliyeti günde ~480 istek. Yani kilit,
-     korumak istediği hesabı kilitlemenin aracı oluyordu.
-     ⚠️ Kilit KALDIRILMIYOR: yanlış parolayla gelen istek hâlâ 429 alıyor, yani
-        gerçek tahmin denemeleri aynen duruyor. Değişen tek şey, doğru parolayı
-        bilenin dışarıda kalmaması.
-     ⚠️ Bu, zamanlama farkını da azaltıyor: `bcrypt.compare` artık her iki dalda
-        da koşuyor. */
   if (kilitli && !parolaDogru) {
     await recordAudit({ action: 'login_locked', ip: req.ip, meta: { email, byEmail: fails.byEmail, byIp: fails.byIp } });
     throw new AppError('Çok fazla başarısız giriş denemesi. Lütfen birkaç dakika sonra tekrar deneyin.', 429, {
