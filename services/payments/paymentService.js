@@ -23,7 +23,7 @@ import {
    TANIMLANMIYOR: aynı iş kuralı iki yerde yaşarsa biri güncellenip diğeri
    unutulur ve iptal etmiş müşteri tek çekim yapamaz hâle gelir. */
 import { TERMINAL_ABONELIK_DURUMLARI } from '../billing/planLimits.js';
-import { tekCekimSuresiniUzat } from '../billing/planExpiry.js';
+import { tekCekimSuresiniUzat, abonelikDevraldi } from '../billing/planExpiry.js';
 
 const PROVIDER = 'iyzico';
 
@@ -264,10 +264,16 @@ export async function processOneTimeCallback({ token }) {
     where: { id: payment.id },
     data: { status: 'PAID', paidAt: new Date(), planGranted: pkg.plan, rawPayload: sonuc },
   });
-  await tekCekimSuresiniUzat(payment.workspaceId, { plan: pkg.plan, ayAdedi: pkg.ayAdedi });
+  /* ⚠️⚠️ `packageId` İLETİLMEK ZORUNDA. Yalnız plan + süre yazsaydık müşteri
+     kademenin TAMAMINI alırdı; paket kısıtı (`limitler`) yetki hesabına ancak
+     bu kimlik üzerinden giriyor. 08-18'de ölçülen delik tam buydu. */
+  await tekCekimSuresiniUzat(payment.workspaceId, {
+    plan: pkg.plan, ayAdedi: pkg.ayAdedi, packageId: pkg.id,
+  });
 
   logger.info('[billing] tek çekim tamamlandı, plan verildi', {
-    paymentId: payment.id, workspaceId: payment.workspaceId, plan: pkg.plan, ayAdedi: pkg.ayAdedi,
+    paymentId: payment.id, workspaceId: payment.workspaceId,
+    plan: pkg.plan, ayAdedi: pkg.ayAdedi, packageId: pkg.id,
   });
   return { payment: publicPayment(guncel), alreadyProcessed: false };
 }
@@ -317,7 +323,10 @@ async function provisionSubscriptionCheckout(providerRef, result) {
     if (existing) await tx.billingSubscription.update({ where: { workspaceId: payment.workspaceId }, data: subscriptionData });
     else await tx.billingSubscription.create({ data: { workspaceId: payment.workspaceId, ...subscriptionData } });
 
-    const workspace = await tx.workspace.update({ where: { id: payment.workspaceId }, data: { plan: pkg.plan } });
+    /* ⚠️ Yalnız `plan` yazmak YETMİYOR: önce tek çekim yapmış müşteride
+       `planSource`/`planPaidUntil` geride kalıyor ve süre bitirici ödeyen
+       aboneyi FREE'ye düşürüyordu. Alan listesi tek yerde (`planExpiry`). */
+    const workspace = await abonelikDevraldi(payment.workspaceId, { plan: pkg.plan }, { db: tx });
     return {
       payment: await tx.payment.findUnique({ where: { id: payment.id } }),
       workspace,

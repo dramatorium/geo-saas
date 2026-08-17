@@ -22,6 +22,13 @@
  *    limitleri. Yani bu değişiklik hiçbir mevcut müşterinin hakkını kapatmıyor;
  *    kapanan tek şey, paketin kendisinin "yok" dediği özellik.
  *
+ * ⚠️⚠️ PAKET KİMLİĞİNİN İKİ KAYNAĞI VAR (08-18). Abonelikte `BillingSubscription`,
+ *    tek çekimde `Workspace.planPackageId`. Uzun süre yalnız birincisi okundu ve
+ *    tek çekim yolu 08-17'de eklenince 08-14 hatası aynen geri geldi: tek çekimle
+ *    SEO paketi alan müşteri paketin kapattığı sekiz hakkı da açık aldı. Buraya
+ *    ÜÇÜNCÜ bir plan kaynağı eklersen (ör. kendi yürüttüğümüz yinelenen çekim)
+ *    paket kimliğini de aynı anda buraya bağlamadan bırakma.
+ *
  * ⚠️⚠️ OPERATÖR NOTU, İKİ YÖN DE BURADA:
  *    VERME yönü: paket övergüsü kademeyi DARALTIR. Bir müşteriye elle yetki
  *      açarken yalnız `Workspace.plan`ı yükseltmek YETMEZ; ACTIVE bir
@@ -68,13 +75,25 @@ export async function getWorkspacePlanAccess(workspaceId, { db = prisma } = {}) 
   if (!workspaceId) return null;
   const workspace = await db.workspace.findUnique({
     where: { id: workspaceId },
-    select: { id: true, plan: true },
+    select: { id: true, plan: true, planPackageId: true },
   });
   if (!workspace) return null;
 
   const plan = workspace.plan || 'FREE';
   const subscription = await db.billingSubscription.findUnique({ where: { workspaceId } });
-  const packageId = abonelikOvergusuGecerli(subscription) ? subscription.packageId : null;
+  /* ⚠️⚠️ İKİ PAKET KAYNAĞI VAR, İKİSİ DE OKUNMALI (08-18):
+       · abonelik  → `BillingSubscription.packageId`
+       · tek çekim → `Workspace.planPackageId`
+     Yalnız birincisi okunduğu sürece tek çekim müşterisi paket kısıtından
+     TAMAMEN muaftı; 08-14'te kapatılan para kaybı ikinci kapıdan geri gelmişti.
+
+     ⚠️ ÖNCELİK ABONELİKTE, çünkü abonelik CANLI bir durum (webhook güncelliyor)
+        `planPackageId` ise geçmiş bir ödemenin izi. İkisi normalde bir arada
+        oluşmaz (`createOneTimeCheckout` aboneliği olanı engelliyor), ama
+        öncelik tanımsız kalmasın diye burada sabitleniyor. */
+  const packageId = abonelikOvergusuGecerli(subscription)
+    ? subscription.packageId
+    : (workspace.planPackageId || null);
   return {
     plan,
     packageId,

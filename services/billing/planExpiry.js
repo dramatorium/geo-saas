@@ -65,7 +65,12 @@ export async function suresiDolanPlanlariDusur({ db = prisma, simdi = null, turB
 
   let dusurulen = 0;
   for (const ws of adaylar) {
-    await db.workspace.update({ where: { id: ws.id }, data: { plan: 'FREE' } });
+    /* ⚠️ `planPackageId` TEMİZLENİYOR (`planPaidUntil`in aksine). Tarih bir
+       kayıt, paket ise CANLI bir kısıt: müşteri sonradan elle PRO yapılırsa
+       bitmiş bir ödemenin paketi üstüne yapışık kalır ve operatörün göremediği
+       bir daraltma yaratırdı. Güvenlik açığı değil (kademe tavan, övergü tek
+       yönlü) ama sessiz yanlış davranış. */
+    await db.workspace.update({ where: { id: ws.id }, data: { plan: 'FREE', planPackageId: null } });
     dusurulen += 1;
     /* ⚠️ HER DÜŞÜRME AYRI LOGLANIYOR. Bu, müşterinin erişimini kapatan bir
        işlem; toplu sayı yeterli değil, "hangi workspace ne zaman kapandı"
@@ -87,11 +92,17 @@ export async function suresiDolanPlanlariDusur({ db = prisma, simdi = null, turB
  * ⚠️ Süresi geçmişse bugünden başlıyor (geçmiş tarihe eklemek, ödediği ayın
  *    bir kısmını yemiş olurdu).
  *
+ * ⚠️⚠️ `packageId` YETKİ İÇİN ŞART, süre için değil. Planı hangi paketin
+ *    verdiğini yazmazsak `getWorkspacePlanAccess` paket kısıtını bulamaz ve
+ *    müşteri kademenin TAMAMINI alır (08-18'de ölçülen delik: tek çekimle SEO
+ *    paketi alana injector açılıyordu). Geriye uyum için isteğe bağlı: eski
+ *    çağrılar ve elle verilen planlar `null` bırakıp yalnız kademe alıyor.
+ *
  * @param {string} workspaceId
- * @param {{plan:string, ayAdedi:number}} paket
+ * @param {{plan:string, ayAdedi:number, packageId?:string|null}} paket
  * @returns {{planPaidUntil:Date, plan:string}}
  */
-export async function tekCekimSuresiniUzat(workspaceId, { plan, ayAdedi }, { db = prisma, simdi = null } = {}) {
+export async function tekCekimSuresiniUzat(workspaceId, { plan, ayAdedi, packageId = null }, { db = prisma, simdi = null } = {}) {
   const an = simdi instanceof Date ? simdi : new Date();
   const ws = await db.workspace.findUnique({
     where: { id: workspaceId },
@@ -107,13 +118,52 @@ export async function tekCekimSuresiniUzat(workspaceId, { plan, ayAdedi }, { db 
 
   await db.workspace.update({
     where: { id: workspaceId },
-    data: { plan, planPaidUntil: yeni, planSource: 'ONE_TIME' },
+    data: {
+      plan, planPaidUntil: yeni, planSource: 'ONE_TIME',
+      planPackageId: packageId ? String(packageId) : null,
+    },
   });
 
   logger.info('[plan-expiry] tek çekim süresi uzatıldı', {
-    workspaceId, plan, ayAdedi, planPaidUntil: yeni,
+    workspaceId, plan, ayAdedi, packageId, planPaidUntil: yeni,
   });
   return { planPaidUntil: yeni, plan };
 }
 
-export default { suresiDolanPlanlariDusur, tekCekimSuresiniUzat, GECIKME_PAYI_MS };
+/**
+ * Abonelik devraldığında workspace'i abonelik moduna geçirir.
+ *
+ * ⚠️⚠️ NEDEN AYRI BİR İŞLEV (08-18, ölçülmüş hata). Abonelik sağlaması yalnız
+ *    `plan` yazıyordu. Önce tek çekim yapıp sonra abone olan müşteride
+ *    `planSource` `ONE_TIME` kalıyor, eski `planPaidUntil` duruyordu; o tarih
+ *    geçince `suresiDolanPlanlariDusur` PARASI ÇEKİLMEYE DEVAM EDEN aboneyi
+ *    FREE'ye düşürüyordu. (Ters yön zaten engelli: aktif aboneliği olan tek
+ *    çekimle ödeyemiyor. Açık olan yön buydu.)
+ *
+ * ⚠️ ÜÇ ALANIN ÜÇÜ DE BIRAKILIYOR ve sebepleri ayrı:
+ *    · `planSource: 'SUBSCRIPTION'` → süre bitiriciden muafiyet. Aboneliğin
+ *      durumunu takvim değil webhook yürütüyor.
+ *    · `planPaidUntil: null` → "şu tarihe kadar ödendi" cümlesi artık geçerli
+ *      değil. Ödeme geçmişi `Payment` satırlarında zaten duruyor.
+ *    · `planPackageId: null` → paket kimliğinin canlı kaynağı artık
+ *      `BillingSubscription.packageId`. İkisini bir arada bırakmak, iptalden
+ *      sonra bayat bir kısıtın yapışık kalmasına yol açardı.
+ *
+ * ⚠️ Yeni bir plan kaynağı eklersen (kendi yürüttüğümüz yinelenen çekim gibi)
+ *    devralma yolunu BURAYA ekle; alan listesini çağrı yerlerine dağıtma.
+ *
+ * @param {string} workspaceId
+ * @param {{plan:string}} abonelik
+ */
+export async function abonelikDevraldi(workspaceId, { plan }, { db = prisma } = {}) {
+  const workspace = await db.workspace.update({
+    where: { id: workspaceId },
+    data: { plan, planSource: 'SUBSCRIPTION', planPaidUntil: null, planPackageId: null },
+  });
+  logger.info('[plan-expiry] abonelik devraldı, tek çekim alanları bırakıldı', { workspaceId, plan });
+  return workspace;
+}
+
+export default {
+  suresiDolanPlanlariDusur, tekCekimSuresiniUzat, abonelikDevraldi, GECIKME_PAYI_MS,
+};

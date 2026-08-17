@@ -746,6 +746,15 @@ model Workspace {
   /// Planın NEREDEN geldiği. Süre bitirici YALNIZ `ONE_TIME` satırlara dokunur;
   /// abonelik ve elle atanmış planlar bu işten muaf.
   planSource    PlanSource @default(MANUAL)
+  /// ⚠️⚠️ PLANI VEREN PAKET (08-18). Kademe ne yapabileceğinin TAVANI, paket
+  /// müşterinin ne SATIN ALDIĞI; ikisi ayrı şey ve kısıt paketten geliyor.
+  /// Abonelikte paket `BillingSubscription.packageId`den okunuyordu, tek çekimde
+  /// ise HİÇBİR YERE yazılmıyordu: tek çekimle SEO paketi alan müşteri paketin
+  /// kapattığı sekiz hakkın hepsini (injector dahil) açık alıyordu. Bu alan o
+  /// deliği kapatıyor, `services/billing/planLimits.js` buradan okuyor.
+  /// ⚠️ `null` = paket kısıtı yok (abonelik satırı ya da operatörün elle verdiği
+  ///    plan). Eski kayıtların hepsi `null`, yani kimsenin hakkı kapanmıyor.
+  planPackageId String?
   // White-label paylaşılabilir rapor (#13): ajans raporu kendi markasıyla paylaşır.
   // Boş → varsayılan 'GEO SaaS'. brandLogoUrl rapor başlığında logo olarak basılır.
   brandName    String?
