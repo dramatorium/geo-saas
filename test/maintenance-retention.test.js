@@ -104,6 +104,22 @@ test('runRetention: bir tablo hatası diğerlerini engellemez (izolasyon + error
     authToken: prisma.authToken,
     jobQueueTracker: prisma.jobQueueTracker,
     anomalyLog: prisma.anomalyLog,
+    /* 08-19 genişletmesi (hiç budanmayan 11 tablo). Nöbetçi tam da bu yüzden
+       kırıldı ve doğru davrandı: yeni görevler eklendiğinde shim'de karşılığı
+       olmayan tablo `undefined` olup 8 ek hata üretti.
+       ⚠️ `wpDeploymentReceipt` ve `contentDeployment` BUDANMAYAN görevler için
+          değil, KORUMA KÜMESİ okumak için burada: `boostRun` budaması makbuzlu
+          koşuları, `contentRevision` budaması dağıtımı olan revision'ları bu
+          iki tablodan öğreniyor. Listeden çıkarılırsa koruma sessizce ölür. */
+    benchmarkingResult: prisma.benchmarkingResult,
+    comparisonMetric: prisma.comparisonMetric,
+    boostRun: prisma.boostRun,
+    wpDeploymentReceipt: prisma.wpDeploymentReceipt,
+    contentRevision: prisma.contentRevision,
+    contentDeployment: prisma.contentDeployment,
+    contentDraft: prisma.contentDraft,
+    weeklyReport: prisma.weeklyReport,
+    actionProgress: prisma.actionProgress,
   };
 
   const out = await runRetention({ now, beaconDays: 180, crawlDays: 365, metricKeep: 200, prismaClient: throwingClient });

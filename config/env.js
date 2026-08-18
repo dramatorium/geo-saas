@@ -736,9 +736,14 @@ const SCHEMA = {
     min: 30,
     max: 3650,
   },
-  // CitationMetric YAŞ değil SAYI ile sınırlanır: tenant başına en yeni N tarama
-  // korunur (tüm okuyucular take≤100/7g-pencere kullanır → 200 hepsini kapsar +
-  // pilot baseline'ı korur). Yaş-bazlı silme baseline'ı kaydırabilirdi.
+  /* CitationMetric YAŞ değil SAYI ile sınırlanır: tenant başına en yeni N tarama
+     korunur (tüm okuyucular take≤100/7g-pencere kullanır → 200 hepsini kapsar +
+     pilot baseline'ı korur). Yaş-bazlı silme baseline'ı kaydırabilirdi.
+     ⚠️ 08-19: aynı düğme `BenchmarkingResult` ve `ComparisonMetric` için de
+        geçerli. Ayrı anahtar BİLEREK açılmadı: üç tablo TEK zaman çizelgesini
+        besliyor (`insightsController` → `buildVisibilityTimeline(metrics,
+        benchmark, comparison)`, üçü de take 90). Farklı pencereler grafiğin
+        rakip çizgisini müşteri çizgisinden önce bitirirdi. */
   METRIC_RETENTION_KEEP: {
     type: 'number',
     required: false,
@@ -777,6 +782,79 @@ const SCHEMA = {
     required: false,
     default: 30,
     min: 1,
+    max: 3650,
+  },
+
+  /* ───── 08-19: hiç budanmayan 11 tablonun pencereleri ─────
+     Gerekçelerin tamamı `services/maintenance/retention.js` içindeki budayıcı
+     başlıklarında (kim okuyor, hangi pencereyle). Buradaki notlar YALNIZ
+     "değeri değiştirirken neyi kırarsın" özeti. */
+
+  // BoostRun: tenant başına en yeni N koşu. SAYI, çünkü satır pilot raporunun
+  // "önce" fotoğrafını (`baselineQueries`) taşıyor; yaş kuralı müşteriye yanlış
+  // lift gösterirdi. Ölçülen en geniş tenant penceresi 100 (trendEngine).
+  // ⚠️ 100'ün ALTINA düşürme: boost cooldown/genişletme politikası son 100 koşuyu
+  //    okuyor, altına inince aynı strateji tekrar tekrar boost edilmeye başlar.
+  BOOST_RUN_RETENTION_KEEP: {
+    type: 'number',
+    required: false,
+    default: 200,
+    min: 100,
+    max: 100000,
+  },
+  // ContentRevision: DOKÜMAN başına en yeni N revision. Panel doküman detayında
+  // 20 revision gösteriyor; 50 onun 2,5 katı.
+  // ⚠️ APPROVED ve dağıtımı olan revision'lar bu sayıdan bağımsız korunuyor.
+  CONTENT_REVISION_KEEP: {
+    type: 'number',
+    required: false,
+    default: 50,
+    min: 20,
+    max: 10000,
+  },
+  // ContentDeployment: DOKÜMAN başına en yeni N dağıtım.
+  // ⚠️ 20'nin ALTINA düşürme: Edge canlı içeriği "en yeni 20 dağıtım içindeki
+  //    ilk servis edilebilir kayıt"tan çözüyor (services/connectors/edgeConnector.js).
+  CONTENT_DEPLOYMENT_KEEP: {
+    type: 'number',
+    required: false,
+    default: 50,
+    min: 20,
+    max: 10000,
+  },
+  // WeeklyReport: tenant başına en yeni N haftalık rapor. Tek okuyucu yalnız EN
+  // YENİ satırı istiyor; 104 ≈ iki yıllık arşiv. SAYI, çünkü yaş kuralı raporu
+  // duran bir tenant'ın panelindeki kartı boşaltırdı.
+  WEEKLY_REPORT_KEEP: {
+    type: 'number',
+    required: false,
+    default: 104,
+    min: 4,
+    max: 10000,
+  },
+  // ContentDraft saklama penceresi (gün); YALNIZ ARCHIVED/FAILED taslaklara
+  // uygulanır. DRAFT/APPROVED onay kuyruğu, PUBLISHED müşterinin canlı içeriği:
+  // üçü de bu pencereden etkilenmez.
+  CONTENT_DRAFT_RETENTION_DAYS: {
+    type: 'number',
+    required: false,
+    default: 180,
+    min: 30,
+    max: 3650,
+  },
+  /* ActionProgress saklama penceresi (gün) = kullanıcının "yapıldı" işareti.
+     ⚠️ ALT SINIR 90 KASITLI. Tamamlanan iş İKİ tam taramadan sonra listeden
+        düşüyor (`insightsController` TAMAMLANAN_DUSME_TARAMASI) ve skor gözlemi
+        tamamlamadan SONRAKİ İLK taramayı bekliyor. Haftalık temposu olan bir
+        tenant'ta iki tarama ≈ 14 gün, aylık tarayanda ≈ 60 gün; 90 en seyrek
+        temposu olan tenant'ta bile pencereyi kapatmıyor. Daha kısa bir değer,
+        kullanıcının işaretini o gözlem tamamlanmadan siler ve iş görev
+        listesine "yapılmadı" diye geri gelir. */
+  ACTION_PROGRESS_RETENTION_DAYS: {
+    type: 'number',
+    required: false,
+    default: 365,
+    min: 90,
     max: 3650,
   },
 };

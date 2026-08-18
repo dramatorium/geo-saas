@@ -11,6 +11,27 @@
  *   - CitationMetric : SAYI — tenant başına en yeni METRIC_RETENTION_KEEP korunur.
  *     YAŞ-bazlı silme pilot "önce/sonra" baseline'ını kaydırırdı; tüm okuyucular
  *     take≤100 / 7g-pencere kullandığından "en yeni N koru" hem güvenli hem sınırlar.
+ *
+ * ── 08-19 genişletmesi: hiç budanmayan 11 tablo ──────────────────────────────
+ * Politika her tablo için OKUYUCUSU ÖLÇÜLEREK seçildi (kim, hangi pencereyle
+ * okuyor). Ayrıntılı gerekçe her budayıcının kendi başlığında; özet:
+ *   - BoostRun          : SAYI (tenant/en yeni N) + makbuzlu ve VERIFIED koşular
+ *                         DOKUNULMAZ. Yaş, pilot raporunun "önce" noktasını
+ *                         kaydırırdı (CitationMetric ile birebir aynı gerekçe).
+ *   - ContentRevision   : SAYI (doküman/en yeni N) + APPROVED ve dağıtımı olan
+ *                         revision'lar dokunulmaz (cascade veri kaybı yolu).
+ *   - ContentDeployment : SAYI (doküman/en yeni N); canlıya servis edilen kayıt
+ *                         zaten en yeni 20 içinde, N onu kapsıyor.
+ *   - ContentDraft      : YAŞ, YALNIZ ARCHIVED/FAILED (DRAFT/APPROVED onay
+ *                         kuyruğu, PUBLISHED müşterinin canlı içeriği).
+ *   - BenchmarkingResult / ComparisonMetric : SAYI, CitationMetric ile AYNI
+ *                         düğmede (üçü tek zaman çizelgesini besliyor).
+ *   - WeeklyReport      : SAYI (tenant/en yeni N); okuyucu yalnız EN YENİ satırı
+ *                         istiyor, yaş kuralı sessiz kalan tenant'ın kartını boşaltırdı.
+ *   - ActionProgress    : YAŞ; saat tamamlandıysa `completedAt`ten, değilse
+ *                         `updatedAt`ten işler (kullanıcının "yapıldı" işareti).
+ *   - ContentDocument · WpDeploymentReceipt · DeploymentVerification :
+ *                         BİLEREK BUDANMIYOR, gerekçeleri aşağıda yazılı.
  */
 
 import prisma from '../db/prisma.js';
@@ -150,9 +171,294 @@ async function pruneAnalysisRunsKeepLatest(keepN, prismaClient) {
   return deleteInChunks(prismaClient.analysisRun, deletable);
 }
 
+/**
+ * Genel "grup başına en yeni N koru" budayıcısı.
+ *
+ * ⚠️ YENİ DESEN DEĞİL: `pruneCitationMetricsKeepLatest` ve
+ *    `pruneAnalysisRunsKeepLatest` zaten birebir bu akışı yapıyor (sayfalı
+ *    tarama → grup sayacı → eşiği aşanı biriktir → parçalı sil). 08-19'da
+ *    listeye altı tablo daha girince aynı gövdeyi altı kez kopyalamak yerine
+ *    ortak gövde buraya alındı; İKİ ESKİ FONKSİYON OLDUĞU GİBİ BIRAKILDI
+ *    (çalışan mantığı yeniden yazmıyoruz, üstüne inşa ediyoruz).
+ *
+ * ⚠️ `korunuyorMu` ile korunan satır SAYACA YİNE GİRER. Kasıtlı: kural
+ *    "en yeni N + ayrıca korunanlar" demek. Sayaca sokmasaydık korunan satırlar
+ *    kotayı tüketmez, N tane daha satır ömür boyu birikirdi.
+ *
+ * @param {object} model Prisma delegate
+ * @param {{keepN:number, select:object, orderBy:object|Array, where?:object,
+ *          grupAnahtari:(row:object)=>string, korunuyorMu?:(row:object)=>boolean}} opts
+ * @returns {Promise<number>} silinen satır sayısı
+ */
+async function pruneKeepLatestPerGroup(model, {
+  keepN,
+  select,
+  orderBy,
+  where = undefined,
+  grupAnahtari,
+  korunuyorMu = null,
+} = {}) {
+  if (!Number.isFinite(keepN) || keepN <= 0) return 0;
+  const sayac = new Map();
+  const silinebilir = [];
+  await scanPaged(model, { where, select, orderBy }, (row) => {
+    const anahtar = grupAnahtari(row);
+    const adet = sayac.get(anahtar) || 0;
+    sayac.set(anahtar, adet + 1);
+    if (adet < keepN) return; // en yeni N: korunur
+    if (korunuyorMu && korunuyorMu(row)) return; // ek koruma (sayaç yine arttı)
+    silinebilir.push(row.id);
+  });
+  if (!silinebilir.length) return 0;
+  return deleteInChunks(model, silinebilir);
+}
+
+/** Bir tablodaki tekil kolon değerlerini sayfalı tarayıp Set'e toplar (referans kümesi). */
+async function referansKumesi(model, alan) {
+  const kume = new Set();
+  await scanPaged(
+    model,
+    // orderBy `id` ASC: OFFSET sayfalaması toplam sıralama İSTER (bkz. scanPaged kural 1).
+    { select: { id: true, [alan]: true }, orderBy: { id: 'asc' } },
+    (row) => { if (row[alan]) kume.add(row[alan]); }
+  );
+  return kume;
+}
+
+/**
+ * `BoostRun`: tenant başına EN YENİ N koşu korunur.
+ *
+ * ⚠️⚠️ NEDEN SAYI, YAŞ DEĞİL (CitationMetric ile BİREBİR aynı gerekçe).
+ *    Bu tablo pilot raporunun "önce" noktasını TAŞIYOR: `baselineQueries`
+ *    kolonu deploy anındaki per-sorgu görünürlüğün dondurulmuş fotoğrafı ve
+ *    `boostVerifier.measureBoostImpact` önce/sonra farkını ondan hesaplıyor;
+ *    `growth/pilotEmail` + `growth/sharedReport` aynı satırdan "Doğrulanmış
+ *    sonuç" kartını basıyor. Yaşa göre silmek "önce" noktasını kaydırır ve
+ *    müşteriye YANLIŞ lift gösterir; hem panelde hem giriş gerektirmeyen
+ *    paylaşılan raporda, yani ajansın kendi müşterisine giden sayıda.
+ *
+ * ⚠️ ÖLÇÜLEN OKUYUCU PENCERELERİ (tenant başına en genişi 100):
+ *      analytics/trendEngine    take 100  (cooldown + genişletme politikası)
+ *      controllers/boostController take ≤100 (liste ucu tavanı)
+ *      wordpress/connector      take 50   (güncel varlık durumu eşleşmesi)
+ *      boost/holdout            take 50   (treatment sorgu kümesi)
+ *      tenantController / pilotEmail take 10
+ *      adminController          take 500 ama GLOBAL (tüm tenant'lar birlikte)
+ *    Varsayılan 200 = en geniş tenant penceresinin iki katı; METRIC_RETENTION_KEEP
+ *    ile aynı pay oranı (okuyucu 100 → koru 200).
+ *
+ * ⚠️⚠️ MAKBUZLU KOŞU SİLİNMEZ. `WpDeploymentReceipt.boostRunId` bu koşuya
+ *    bakıyor ve ilişki `Restrict`e çevriliyor. `deleteInChunks` 1000'lik
+ *    `deleteMany({ id: { in: [...] } })` atıyor: Postgres'te TEK kısıtlı satır
+ *    KOMPLE İFADEYİ düşürür, yani bir tane makbuzlu koşu o parçadaki 999 masum
+ *    satırın da silinmemesine yol açar ve budama sessizce hiç çalışmaz
+ *    (`out.errors`e tek satır düşer, sayaç 0 kalır). Bu yüzden makbuzlu koşular
+ *    daha seçim aşamasında ELENİYOR: kısıt hiç tetiklenmiyor.
+ *    ⚠️ Koruma `Restrict` HENÜZ inmemişken de doğru: bugünkü `Cascade` ile
+ *       koşuyu silmek teslim makbuzunu da sessizce götürürdü.
+ *
+ * ⚠️ TENANT BAŞINA EN AZ BİR `VERIFIED` KOŞU HAYATTA KALIR. `growth/caseStudy`,
+ *    `growth/sharedReport` ve `tenantController` "en güncel VERIFIED boost"u
+ *    findFirst ile YAŞ/SAYI SINIRI OLMADAN okuyor; N'i aşan çok hareketli bir
+ *    tenant'ta o kart sessizce boşalırdı.
+ *    ⚠️ DAVRANIŞIN TAM TARİFİ (yorum ile kod ayrışmasın): `korunuyorMu` yalnız
+ *       N'İ AŞAN satırlar için çağrılıyor, yani sayaç "pencere İÇİNDE zaten bir
+ *       VERIFIED var mı" sorusunu görmüyor. Sonuç: tenant başına pencere
+ *       DIŞINDAN en fazla BİR VERIFIED daha korunuyor, pencere içinde VERIFIED
+ *       olsa bile. Bilerek: fazladan yük tenant başına 1 satır, kazanç
+ *       "vaka kartı asla boşalmaz" garantisi.
+ *    ⚠️ Tarama `createdAt desc` gittiği için korunan satır, `verifiedAt desc`
+ *       sıralamasındaki en yeni VERIFIED ile her zaman AYNI olmayabilir;
+ *       garanti "kart asla boşalmaz", "tam olarak en yeni" değil.
+ */
+async function pruneBoostRunsKeepLatest(keepN, prismaClient) {
+  if (!Number.isFinite(keepN) || keepN <= 0) return 0;
+  const makbuzlu = await referansKumesi(prismaClient.wpDeploymentReceipt, 'boostRunId');
+  const verifiedKorundu = new Set();
+  return pruneKeepLatestPerGroup(prismaClient.boostRun, {
+    keepN,
+    // `id` tie-breaker ŞART: aynı createdAt'li iki koşu sayfa sınırında atlanır
+    // ya da iki kez sayılırdı (bkz. scanPaged kural 1).
+    select: { id: true, tenantId: true, status: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    grupAnahtari: (row) => row.tenantId,
+    korunuyorMu: (row) => {
+      if (makbuzlu.has(row.id)) return true;
+      if (row.status === 'VERIFIED' && !verifiedKorundu.has(row.tenantId)) {
+        verifiedKorundu.add(row.tenantId);
+        return true;
+      }
+      return false;
+    },
+  });
+}
+
+/**
+ * `ContentRevision`: doküman başına EN YENİ N revision korunur.
+ *
+ * ⚠️⚠️ BU LİSTENİN EN BÜYÜK DİSK RİSKİ. `bodyHtml` satır başına 400 KB'a kadar
+ *    (`revisionService.MAX_BODY_BYTES`) ve HER AI yazar koşusu yeni bir DRAFT
+ *    revision açıyor. Sınırsız büyüyen tek tablo VPS diskini sessizce doldurur.
+ *
+ * ⚠️⚠️ DAĞITIMI OLAN REVISION SİLİNMEZ, YOKSA SESSİZ VERİ KAYBI.
+ *    `ContentDeployment.revisionId` ilişkisi `onDelete: Cascade`: bir revision
+ *    silinince o revision'ın TESLİM KAYITLARI ve onların
+ *    `DeploymentVerification` satırları da gider. Yani "eski taslağı temizledim"
+ *    diye yazılan kod, "bu içerik gerçekten canlıya çıktı mı" sorusunun cevabını
+ *    da siler. Referans kümesi budamadan ÖNCE toplanıyor.
+ *
+ * ⚠️ `APPROVED` revision SİLİNMEZ: `getCurrentRevision` dokümanın yürürlükteki
+ *    hâlini ondan okuyor ve `ContentDocument.currentRevisionId` (FK DEĞİL, düz
+ *    kolon) ona işaret ediyor. Ayrı bir `currentRevisionId` taraması yapmıyoruz:
+ *    o alan yalnız onay akışında ve daima APPROVED bir satıra yazılıyor, yani
+ *    bu kural onu zaten kapsıyor.
+ *
+ * ⚠️ GRUPLAMA DOKÜMAN BAŞINA (tenant başına DEĞİL): `revisionNumber` doküman
+ *    içinde artıyor ve panel doküman detayında son 20 revision'ı gösteriyor
+ *    (`studioController` → `listRevisions take:20`). Tenant başına saysaydık
+ *    çok yazılan tek bir sayfa, az yazılan sayfaların tüm geçmişini sildirirdi
+ *    (AnalysisRun'da aynı tuzak yaşandı).
+ */
+async function pruneContentRevisionsKeepLatest(keepN, prismaClient) {
+  if (!Number.isFinite(keepN) || keepN <= 0) return 0;
+  const dagitilan = await referansKumesi(prismaClient.contentDeployment, 'revisionId');
+  return pruneKeepLatestPerGroup(prismaClient.contentRevision, {
+    keepN,
+    select: { id: true, documentId: true, state: true },
+    /* `revisionNumber` doküman İÇİNDE tekil ama GLOBAL değil (iki dokümanın 3
+       numaralı revision'ı eşit), bu yüzden `id` tie-breaker yine ŞART. */
+    orderBy: [{ revisionNumber: 'desc' }, { id: 'desc' }],
+    grupAnahtari: (row) => row.documentId,
+    korunuyorMu: (row) => row.state === 'APPROVED' || dagitilan.has(row.id),
+  });
+}
+
+/**
+ * `ContentDeployment`: doküman başına EN YENİ N dağıtım korunur.
+ *
+ * ⚠️ ÖLÇÜLEN OKUYUCU PENCERELERİ (doküman başına en genişi 20):
+ *      connectors/edgeConnector  take 20 (CANLI SERVİS): `SERVED_STATES`
+ *        (DELIVERED/LIVE/VERIFIED) içindeki İLK kayıt Edge'in sunduğu içerik.
+ *      studioController          take 20  (doküman detayı) / take 50 (tenant listesi)
+ *      studio/deploymentService  listDeployments tavanı 200, hiçbir çağıran kullanmıyor
+ *    Varsayılan 50, servis penceresinin 2,5 katı: canlıya servis edilen kayıt
+ *    tanım gereği en yeni 20'nin içinde, yani ayrı bir "servis ediliyor"
+ *    koruması yazmaya gerek yok (yazsaydık her yeni canlı dağıtım bir öncekini
+ *    LIVE'da bıraktığı için koruma sınırsız birikirdi).
+ *
+ * ⚠️ Etki nöbeti (`impactService.findDeploymentsReadyForImpact`) kuyruğu
+ *    `liveAt asc` ile, yani EN ESKİDEN başlayarak boşaltıyor: ölçüm bekleyen
+ *    bir dağıtım N'inci sıraya düşmeden çok önce ölçülmüş oluyor.
+ *
+ * ⚠️ `DeploymentVerification` buradan cascade ile gidiyor; ayrıca budanmıyor
+ *    (bkz. dosya başlığı ve `pruneAnalysisRunsKeepLatest` notu).
+ */
+async function pruneContentDeploymentsKeepLatest(keepN, prismaClient) {
+  return pruneKeepLatestPerGroup(prismaClient.contentDeployment, {
+    keepN,
+    select: { id: true, documentId: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    grupAnahtari: (row) => row.documentId,
+  });
+}
+
+/**
+ * `ActionProgress`: YAŞ; tek süre, ama İKİ FARKLI SAAT BAŞLANGICI ile.
+ *
+ * ⚠️⚠️ BU TABLO KULLANICININ "YAPILDI" İŞARETİ. Satırı silmek işareti siler ve
+ *    aynı sinyal hâlâ tetikleniyorsa iş görev listesine YAPILMAMIŞ olarak geri
+ *    gelir. Bu yüzden saat, satırın anlamına göre farklı yerden başlıyor:
+ *
+ *  1. `completedAt = null` (kullanıcı işareti KALDIRMIŞ ya da hiç koymamış):
+ *     saat `updatedAt`ten, yani son dokunuştan işler. Silmek EKRANDA HİÇBİR ŞEY
+ *     DEĞİŞTİRMEZ, ölçüldü: `attachActionProgress` kayıt yokken de `done:false`
+ *     üretiyor ve `buildActionScoreObservation` `completedAt` yoksa daha ilk
+ *     satırda `status:'open'` dönüp `createdScore`u hiç okumuyor. Yani bu
+ *     satırların tek kalıcı katkısı `progressId`.
+ *
+ *  2. `completedAt` DOLU: saat TAMAMLANMA anından işler (son dokunuştan değil).
+ *     Fark önemli: gözlem penceresini başlatan olay tamamlanmadır, kullanıcının
+ *     kaydı en son ne zaman kurcaladığı değil.
+ *     Kırılmaması gereken iki okuyucu penceresi ÖLÇÜLDÜ:
+ *       · `buildActionScoreObservation` tamamlamadan SONRAKİ İLK tam taramayı
+ *         arıyor (skor gözlemi),
+ *       · `TAMAMLANAN_DUSME_TARAMASI = 2`; tamamlanan iş İKİ tam tarama sonra
+ *         listeden düşüp "Tamamlananlar" geçmişine geçiyor.
+ *     Haftalık tarama temposunda iki tarama ≈ 14 gün; aylık tarayan bir
+ *     tenant'ta ≈ 60 gün. Varsayılan 365 gün bu pencerenin kat kat üstünde,
+ *     env alt sınırı 90 (45 günlük seyrek temposu olan bir tenant'ta bile iki
+ *     tarama sığar). Alt sınır ŞART: operatör 10 gün yazsaydı gözlem penceresi
+ *     kapanmadan işaret silinirdi.
+ *
+ * ⚠️ Ek ölçüm, kararı destekleyen: `insightsController` bu tabloyu
+ *    `take: 80, orderBy updatedAt desc` ile okuyor, yani 80. satırdan sonrası
+ *    panele ZATEN görünmüyor; canlı aksiyon kodu kümesi de sınırlı
+ *    (`coaching.js` 16 `addAction`, LLM yazarı aynı kod kümesiyle kısıtlı).
+ *    Pencereyi aşan satırlar pratikte 08-17 öncesi METİN hash'li eski
+ *    anahtarlar, yani bir daha hiçbir aksiyonla eşleşemeyecek kayıtlar.
+ *
+ * ⚠️ DÜRÜSTLÜK NOTU: `growth/pilotEmail` bu tabloyu SINIRSIZ okuyup
+ *    `completedActionCount` üretiyor. Penceresi dolmuş tamamlamalar silinince o
+ *    kümülatif sayı düşer. Bilinçli kabul: alternatif, kullanıcının işaretini
+ *    süresiz saklayıp tabloyu hiç budamamaktı.
+ *
+ * ⚠️ `deleteMany({ completedAt: { lt: cutoff } })` YAZILMADI: Postgres'te
+ *    `NULL < tarih` = NULL (eşleşmez) ama `test/helpers/fakePrisma.js` ham JS
+ *    karşılaştırması yapıyor ve `null < tarih` TRUE. İki taraf ayrışırdı, üstelik
+ *    sahte istemcinin yönü daha YIKICI (tamamlanmamış her satırı silerdi).
+ *    Bu yüzden `pruneOldUsageEvents` deseni: sayfalı tara, JS'te ayır, id ile sil.
+ */
+async function pruneActionProgress(cutoff, prismaClient) {
+  const sinir = cutoff.getTime();
+  const silinebilir = [];
+  await scanPaged(
+    prismaClient.actionProgress,
+    // orderBy YOKSA sayfalar arası sıra garanti değil → `id` ile toplam sıra.
+    { select: { id: true, completedAt: true, updatedAt: true }, orderBy: { id: 'asc' } },
+    (row) => {
+      // Saat başlangıcı: tamamlandıysa tamamlanma anı, değilse son dokunuş.
+      const capa = row.completedAt || row.updatedAt;
+      // ⚠️ Çapa hiç yoksa (eski/eksik satır) SİLMİYORUZ: bilinmeyen yaşı "eski"
+      //    saymak, kullanıcının işaretini tahminle silmek olurdu.
+      if (!capa) return;
+      if (new Date(capa).getTime() < sinir) silinebilir.push(row.id);
+    }
+  );
+  if (!silinebilir.length) return 0;
+  return deleteInChunks(prismaClient.actionProgress, silinebilir);
+}
+
 // Kalıcı kota markeri olan periodKey'ler — usageEvent retention'ı bunları ASLA silmez
 // ('lifetime' = FREE ömürlük tarama; 'sites' = onboarding). Silinirse kota sıfırlanır.
 const PERMANENT_PERIOD_KEYS = new Set(['lifetime', 'sites']);
+
+/* ⚠️⚠️ BİLEREK BUDANMAYAN ÜÇ TABLO; üçü de "unuttuk" değil, ölçülmüş karar.
+ *
+ * 1. `ContentDocument`: GEÇMİŞ DEĞİL, DOKÜMAN KAYDI. `documentService`
+ *    okundu: `upsertDocument` satırı `(tenantId, canonicalUrlKey)` ile buluyor
+ *    ve `isActive` filtresi YOK, yani `isActive:false` bir doküman bir sonraki
+ *    connector/sitemap keşfinde AYNEN yeniden bulunup güncelleniyor. Silseydik:
+ *      · cascade ile o sayfanın revision + dağıtım + doğrulama + seoConfig +
+ *        analiz koşusu geçmişi giderdi, üstelik sayfa ertesi gün geri gelirdi;
+ *      · geri gelen satırın id'si YENİ olurdu, yani paneldeki bağlantılar ve
+ *        kuyrukta bekleyen işlerin `documentId`si boşa düşerdi.
+ *    Büyüme zaten zamana değil müşterinin SAYFA SAYISINA bağlı; sınırsız büyüyen
+ *    şey çocukları ve onlar artık budanıyor.
+ *
+ * 2. `WpDeploymentReceipt`: TESLİM MAKBUZU, 1:1 BoostRun (`boostRunId @unique`),
+ *    yani BoostRun'dan HIZLI büyüyemez ve BoostRun artık sınırlı.
+ *    ⚠️ SIRA KARARI (istenen): makbuz BoostRun'dan ÖNCE budanırsa `Restrict`
+ *       kilidi açılır ve makbuzu olan koşular sessizce silinebilir hâle gelir.
+ *       Görev listesinde makbuzu boostRun'dan SONRAYA koymak bunu yalnız BİR
+ *       TUR geciktirirdi (ertesi hafta makbuz yok, koşu serbest). Kalıcı çözüm
+ *       makbuzu HİÇ budamamak + `pruneBoostRunsKeepLatest` içinde makbuzlu
+ *       koşuyu elemek. İkisi birlikte kilidi her turda kurulu tutuyor.
+ *
+ * 3. `DeploymentVerification`: ürünün DENETİM ARTEFAKTI ("bu içerik gerçekten
+ *    canlıya çıktı mı"). Dağıtımından cascade ile gidiyor. 08-17'de "dağıtım
+ *    kaydı durdukça karşılığı da durmalı" diye yazılmıştı ama dağıtımın kendisi
+ *    o gün budanmıyordu, yani cümle pratikte "hiç durmaz" demekti; 08-19'da
+ *    `ContentDeployment` politikaya bağlanınca ifade GERÇEKTEN karşılandı. */
 
 /**
  * Aylık (YYYY-MM) usageEvent'lerden `cutoff`'tan eskileri siler; kalıcı markerleri
@@ -176,7 +482,7 @@ async function pruneOldUsageEvents(cutoff, prismaClient) {
  * Tüm saklama temizliğini çalıştırır. Pencereler/keepN enjekte edilebilir
  * (env testte donuk). Tek hata diğer tabloları engellemez (her biri ayrı yakalanır);
  * özet sayaçları döner.
- * @returns {Promise<{referralDeleted,aiCrawlDeleted,serpRankDeleted,technicalCrawlDeleted,citationMetricDeleted,usageEventDeleted,usageReservationDeleted,workspaceInviteDeleted,sharedReportDeleted,errors:string[]}>}
+ * @returns {Promise<{referralDeleted,aiCrawlDeleted,serpRankDeleted,technicalCrawlDeleted,citationMetricDeleted,usageEventDeleted,usageReservationDeleted,workspaceInviteDeleted,sharedReportDeleted,boostRunDeleted,contentRevisionDeleted,contentDeploymentDeleted,contentDraftDeleted,benchmarkingDeleted,comparisonMetricDeleted,weeklyReportDeleted,actionProgressDeleted,errors:string[]}>}
  */
 export async function runRetention({
   now = Date.now(),
@@ -190,6 +496,20 @@ export async function runRetention({
      edilmemiş bir sayfanın TEK koşusunu da siler ve panel o sayfayı "hiç analiz
      edilmemiş" gösterir. 5 = güncel koşu + karşılaştırma için birkaç geçmiş. */
   analysisKeep = Number(env.ANALYSIS_RUN_KEEP) || 5,
+  /* ⚠️ SAYIYA göre (gerekçe `pruneBoostRunsKeepLatest` başlığında): yaş, pilot
+     raporunun "önce" noktasını kaydırıp müşteriye yanlış lift gösterirdi. */
+  boostKeep = Number(env.BOOST_RUN_RETENTION_KEEP) || 200,
+  /* ⚠️ `metricKeep` ile AYNI düğme: BenchmarkingResult + ComparisonMetric +
+     CitationMetric üçü TEK zaman çizelgesini besliyor
+     (`insightsController` → `buildVisibilityTimeline(metrics, benchmark, comparison)`,
+     üçü de take 90). Ayrı pencereler verseydik grafiğin rakip çizgisi müşteri
+     çizgisinden erken biterdi; "aynı turda yazılan satırlar aynı ömre sahip
+     olmalı" kuralı bu yüzden tek değişkende tutuluyor. */
+  contentRevisionKeep = Number(env.CONTENT_REVISION_KEEP) || 50,
+  contentDeploymentKeep = Number(env.CONTENT_DEPLOYMENT_KEEP) || 50,
+  weeklyReportKeep = Number(env.WEEKLY_REPORT_KEEP) || 104,
+  draftDays = Number(env.CONTENT_DRAFT_RETENTION_DAYS) || 180,
+  actionDays = Number(env.ACTION_PROGRESS_RETENTION_DAYS) || 365,
   dlqDays = Number(env.DLQ_RETENTION_DAYS) || 30,
   dlqQueue = null, // BullMQ DLQ kuyruğu (worker'dan enjekte; testte stub/null) — Redis'i statik import ETME
   dlqAlert = null, // (info)=>void: park birikimi eşik üstündeyse uyar
@@ -211,6 +531,14 @@ export async function runRetention({
     authTokenDeleted: 0,
     jobTrackerDeleted: 0,
     anomalyLogDeleted: 0,
+    boostRunDeleted: 0,
+    contentRevisionDeleted: 0,
+    contentDeploymentDeleted: 0,
+    contentDraftDeleted: 0,
+    benchmarkingDeleted: 0,
+    comparisonMetricDeleted: 0,
+    weeklyReportDeleted: 0,
+    actionProgressDeleted: 0,
     dlqDeleted: 0,
     dlqRemaining: 0,
     errors: [],
@@ -233,6 +561,32 @@ export async function runRetention({
     ['citationMetric', async () => {
       out.citationMetricDeleted = await pruneCitationMetricsKeepLatest(metricKeep, prismaClient);
     }],
+    ['benchmarkingResult', async () => {
+      /* Rakip kıyas geçmişi: tenant başına en yeni N.
+         ⚠️ YAŞ DEĞİL. İki okuyucu: `analytics/trendEngine` "önceki açık"ı
+            (`gapPrev`) EN YENİ satırdan alıyor ve CRITICAL "rakip öne geçiyor"
+            anomalisi o farka bağlı; `insightsController` take 90 ile zaman
+            çizelgesini besliyor. Yaş kuralı, aylardır ölçülmemiş bir tenant'ın
+            TEK benchmark'ını da silerdi ve `gapPrev = gapNow` olup anomali
+            sessizce kapanırdı (AnalysisRun'daki tuzağın aynısı). */
+      out.benchmarkingDeleted = await pruneKeepLatestPerGroup(prismaClient.benchmarkingResult, {
+        keepN: metricKeep,
+        select: { id: true, tenantId: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        grupAnahtari: (row) => row.tenantId,
+      });
+    }],
+    ['comparisonMetric', async () => {
+      /* Rakip karşılaştırma ölçümü: tenant başına en yeni N (metrikle aynı düğme).
+         Okuyucular: `notifications/reportGenerator` 7 günlük pencere,
+         `insightsController` take 90 (zaman çizelgesinin rakip çizgisi). */
+      out.comparisonMetricDeleted = await pruneKeepLatestPerGroup(prismaClient.comparisonMetric, {
+        keepN: metricKeep,
+        select: { id: true, tenantId: true },
+        orderBy: [{ scannedAt: 'desc' }, { id: 'desc' }],
+        grupAnahtari: (row) => row.tenantId,
+      });
+    }],
     ['usageEvent', async () => {
       // Aylık eventler (lifetime/sites kalıcı markerler hariç).
       out.usageEventDeleted = await pruneOldUsageEvents(ageCutoff(now, usageDays), prismaClient);
@@ -247,6 +601,61 @@ export async function runRetention({
     ['analysisRun', async () => {
       // Studio analiz koşuları: sayfa/site başına en yeni N kayıt kalır.
       out.analysisRunDeleted = await pruneAnalysisRunsKeepLatest(analysisKeep, prismaClient);
+    }],
+    /* ⚠️⚠️ SIRA BİLEREK: `boostRun` → `contentRevision` → `contentDeployment`.
+       Kural tek cümle: REFERANS VEREN (çocuk) tablo, referans VERİLEN tablodan
+       SONRA budanır. Tersi, bir turda önce kilidi açıp aynı turda kilitli satırı
+       silmek demek (makbuz tuzağının kendisi).
+         · `boostRun` makbuz kümesini kendi başında okuyor; makbuz zaten HİÇ
+           budanmıyor, yani kilit her turda kurulu.
+         · `contentRevision` budanırken dağıtım referans kümesi HENÜZ eksiksiz
+           (dağıtım budaması SONRA koşuyor) → `Cascade` ile teslim kaydı
+           düşürme yolu bu turda kapalı. Dağıtımı budanan bir revision ancak
+           GELECEK turda serbest kalır; bir haftalık bu gecikme kasıtlı pay. */
+    ['boostRun', async () => {
+      out.boostRunDeleted = await pruneBoostRunsKeepLatest(boostKeep, prismaClient);
+    }],
+    ['contentRevision', async () => {
+      out.contentRevisionDeleted = await pruneContentRevisionsKeepLatest(contentRevisionKeep, prismaClient);
+    }],
+    ['contentDeployment', async () => {
+      out.contentDeploymentDeleted = await pruneContentDeploymentsKeepLatest(contentDeploymentKeep, prismaClient);
+    }],
+    ['contentDraft', async () => {
+      /* ⚠️⚠️ YALNIZ ARCHIVED + FAILED, YAŞA GÖRE. Diğer üç durum SİLİNMEZ:
+           · DRAFT / APPROVED = ONAY KUYRUĞU. `autoGenerateContentDrafts`
+             "aktif taslak varsa üretme" diyerek kuyruğu koruyor; silmek
+             kullanıcının onayını beklediği işi yok etmek olurdu.
+           · PUBLISHED = müşterinin WordPress'inde CANLI içerik.
+             `content/technicalFix` bunları take 100 ile okuyup `publishedAt`
+             üzerinden "bayatladı, yenile" görevi üretiyor; silmek o görevi
+             sessizce kapatır ve içerik canlıda bayatlamaya devam eder.
+         ARCHIVED bir sonraki üretim turunda üzerine yazılmış taslak
+         (`contentDrafts.js` yeni tur açarken eski DRAFT'ları arşivliyor),
+         FAILED terminal. İkisinin de `contentHtml` alanı tam makale gövdesi
+         (`@db.Text`), yani gerçek disk. `updatedAt` kullanılıyor: arşivlenme
+         anı odur, `createdAt` değil. */
+      const r = await prismaClient.contentDraft.deleteMany({
+        where: { status: { in: ['ARCHIVED', 'FAILED'] }, updatedAt: { lt: ageCutoff(now, draftDays) } },
+      });
+      out.contentDraftDeleted = r.count;
+    }],
+    ['weeklyReport', async () => {
+      /* ⚠️ SAYI, YAŞ DEĞİL. Tek okuyucu `dashboardController`:
+         `findFirst orderBy createdAt desc`, yani pencere = 1 satır. Yaş kuralı,
+         raporu bir süredir üretilmeyen (plan düşmüş / tarama durmuş) tenant'ın
+         panelindeki "son haftalık rapor" kartını BOŞALTIRDI; sayı kuralında en
+         yeni satır her koşulda duruyor. Varsayılan 104 ≈ iki yıllık haftalık
+         arşiv ("geçen yıl ne yazmıştık" cevaplanabilir kalsın). */
+      out.weeklyReportDeleted = await pruneKeepLatestPerGroup(prismaClient.weeklyReport, {
+        keepN: weeklyReportKeep,
+        select: { id: true, tenantId: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        grupAnahtari: (row) => row.tenantId,
+      });
+    }],
+    ['actionProgress', async () => {
+      out.actionProgressDeleted = await pruneActionProgress(ageCutoff(now, actionDays), prismaClient);
     }],
     ['refreshToken', async () => {
       /* ⚠️⚠️ SÜRESİ DOLMUŞ oturum jetonları (08-17'de eklendi). Her girişte bir
