@@ -54,7 +54,17 @@ router.post('/validate-url', authenticateOnboarding, writeLimiter, asyncHandler(
    hesap bunu sınırsız çağırabilirdi (contentDrafts/boostRuns'ta üç turdur
    kapatılan kaçağın aynısı). Elle rakip eklemek AÇIK, keşif ücretli. */
 router.post('/discover-competitors', authenticateOnboarding, writeLimiter, requirePlanFeature('competitorDiscovery'), asyncHandler(discoverTenantCompetitors));
-router.get('/onboarding/:trackerId', authenticateOnboarding, asyncHandler(getOnboardingStatus));
+/* ⚠️⚠️ LİMİTLEYİCİ BURADA AÇIKÇA YAZILI OLMAK ZORUNDA. Aşağıdaki
+   `router.use(dashboardLimiter)` bu satırın ALTINDA duruyor ve Express ara
+   katmanları sırayla işlediği için bu rotayı KAPSAMIYOR. Alttaki gerekçe
+   bloğu limitleyicinin sebebi olarak tam bu ucu gösteriyordu, ama uç sınırın
+   dışında kalmıştı: sihirbaz burayı 4 saniyede bir yokluyor ve her istek
+   `citationMetric.findMany take:100` koşturuyor.
+   ⚠️ Rotayı `router.use(dashboardLimiter)` satırının altına TAŞIMA: o zaman
+      blanket `authenticateOnboarding` kapısı da devreye girer ve bu ucun
+      üstündeki gevşetme gerekçesi (kayıt sonrası e-postası doğrulanmamış
+      kullanıcı sihirbazı bitirebilmeli) bozulur. */
+router.get('/onboarding/:trackerId', authenticateOnboarding, dashboardLimiter, asyncHandler(getOnboardingStatus));
 
 // Pahalı işlemler abonelik kullanım limitleriyle korunur. Erişim workspace-scoped.
 router.post(

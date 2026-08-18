@@ -110,6 +110,48 @@ const SCHEMA = {
     min: 5,
     max: 60 * 24,
   },
+  /* --- Hesap-bazlı brute-force kilidi (authController `login`) ---
+     ⚠️⚠️ BU DÖRDÜ ŞEMADA OLMAK ZORUNDA. `env` nesnesi YALNIZ bu şemadan
+        kuruluyor (`loadConfig`) ve `Object.freeze` ediliyor; şemada olmayan bir
+        anahtar `.env`'de yazılı olsa bile `undefined` gelir. Dördü de
+        `controllers/authController.js`te `Number(env.X) || sabit` ile
+        okunuyordu, yani eşikler `.env`'den AYARLANAMIYORDU ve kodun kendi
+        yorumu "env ile ayarlanabilir" diyerek operatörü yanıltıyordu.
+        Varsayılanlar oradaki sabitlerin BİREBİR aynısı: davranış değişmiyor,
+        yalnız düğme gerçekten bağlanıyor.
+     ⚠️ İki eşik farklı işler yapıyor, birbirinin yerine geçmez:
+        EMAIL_MAX yumuşak kilit (yalnız YANLIŞ parolayı reddeder),
+        HARD_LOCK_MAX sert kilit (DOĞRU parolayı da reddeder). Sert eşiği
+        yumuşağın altına indirmek, parolasını birkaç kez yanlış yazan gerçek
+        kullanıcıyı dışarıda bırakır. */
+  AUTH_LOCK_WINDOW_MIN: {
+    type: 'number',
+    required: false,
+    default: 15,
+    min: 1,
+    max: 60 * 24,
+  },
+  AUTH_LOCK_EMAIL_MAX: {
+    type: 'number',
+    required: false,
+    default: 5,
+    min: 1,
+    max: 1000,
+  },
+  AUTH_LOCK_IP_MAX: {
+    type: 'number',
+    required: false,
+    default: 20,
+    min: 1,
+    max: 10000,
+  },
+  AUTH_HARD_LOCK_MAX: {
+    type: 'number',
+    required: false,
+    default: 15,
+    min: 1,
+    max: 10000,
+  },
   // --- Sahte/geçici e-posta savunması (kayıt guard'ı) ---
   // Bilinen tek-kullanımlık e-posta domainlerini kayıtta reddet (mailinator/yopmail…).
   BLOCK_DISPOSABLE_EMAILS: {
@@ -711,6 +753,30 @@ const SCHEMA = {
     required: false,
     default: 365,
     min: 60,
+    max: 3650,
+  },
+  /* ⚠️ Bu ikisi `services/maintenance/retention.js`te ZATEN okunuyordu
+     (`Number(env.X) || sabit`) ama şemada yoktu, yani `.env`'e yazmak hiçbir
+     şey değiştirmiyordu. `AUTH_LOCK_*` ile aynı sınıf. Varsayılanlar oradaki
+     sabitlerin birebir aynısı: davranış değişmiyor, düğme bağlanıyor. */
+  // Studio analiz koşusu geçmişi: doküman başına en yeni N koşu korunur.
+  // YAŞ değil SAYI, çünkü koşu başına site parmak izi megabaytlarca olabiliyor
+  // ve az koşan bir doküman yaş kuralıyla tüm geçmişini kaybederdi.
+  ANALYSIS_RUN_KEEP: {
+    type: 'number',
+    required: false,
+    default: 5,
+    min: 1,
+    max: 1000,
+  },
+  // Park edilmiş (dead-letter) iş geçmişi (gün).
+  // ⚠️ Kısaltmadan önce düşün: bu pencere, bir sağlayıcı kesintisinde park olan
+  //    işlerin elle yeniden çalıştırılabildiği tek süre.
+  DLQ_RETENTION_DAYS: {
+    type: 'number',
+    required: false,
+    default: 30,
+    min: 1,
     max: 3650,
   },
 };

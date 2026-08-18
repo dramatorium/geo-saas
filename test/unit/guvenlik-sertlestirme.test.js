@@ -90,16 +90,41 @@ test('SEMANTIC: servis gercekten env okumuyor (varsayim degil, olcum)', async ()
   const { fileURLToPath } = await import('node:url');
   const kok = fileURLToPath(new URL('../../geo-semantic-service/', import.meta.url));
 
+  /* ⚠️⚠️ YALNIZ BİZİM YAZDIĞIMIZ KAYNAK TARANIR, BAĞIMLILIKLAR TARANMAZ.
+     İlk sürüm klasörü koşulsuz geziyordu ve yereldeki `.venv/` yüzünden
+     12.682 üçüncü taraf `.py` dosyasını da okuyordu; torch/pydantic/spacy
+     doğal olarak `os.environ` kullanıyor, test 289 sahte bulguyla düşüyordu.
+     ⚠️ ASIL TEHLİKE DÜŞMESİ DEĞİLDİ: CI'da `.venv` OLMADIĞI için orada
+        YEŞİL geçiyordu. Yani nöbetçi, koştuğu yere göre farklı şey ölçüyordu
+        ve "CI yeşil" hiçbir şey söylemiyordu. Bu depo aynı sınıfı daha önce
+        panel nöbetçilerinde de yaşadı: bir nöbetçi, yakalayacağını iddia
+        ettiği şeyi gerçekten yakalayana kadar doğrulanmalı.
+     ⚠️ Liste ADLA eleniyor, yol parçasıyla değil: `site-packages` bir üst
+        klasörün adı olabiliyor ve o dalın tamamı kesilmeli. */
+  const ATLANAN_KLASORLER = new Set([
+    '.venv', 'venv', 'env', '.env',
+    '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache',
+    'site-packages', 'dist-packages', 'node_modules', '.git',
+  ]);
   const dosyalar = [];
   const gez = (dizin) => {
     for (const ad of readdirSync(dizin)) {
+      if (ATLANAN_KLASORLER.has(ad)) continue;
       const yol = `${dizin}/${ad}`;
       if (statSync(yol).isDirectory()) gez(yol);
       else if (ad.endsWith('.py')) dosyalar.push(yol);
     }
   };
   gez(kok);
+  /* Kaynak dosya sayısı bugün 3 (main.py, nlp.py, routes/semantic.py). Üst
+     sınır, elemenin bir gün gevşeyip bağımlılıkları geri almasını yakalar:
+     o hâlde sayı binlere fırlar ve test "elek bozuldu" der, sessizce
+     289 sahte bulgu raporlamaz. */
   assert.ok(dosyalar.length > 0, 'python dosyasi bulunamadi, test bos calisiyor');
+  assert.ok(
+    dosyalar.length < 50,
+    `elek bozuldu: ${dosyalar.length} dosya tarandi, bagimliliklar da giriyor olmali`,
+  );
 
   const okuyanlar = [];
   for (const yol of dosyalar) {
