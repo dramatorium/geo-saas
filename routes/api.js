@@ -8,16 +8,11 @@
 
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { authenticate, checkRole } from '../middleware/auth.js';
-import {
-  apiWriteLimiter as writeLimiter,
-  apiReadLimiter as readLimiter,
-} from '../middleware/rateLimiters.js';
-import {
-  auditHandler,
-  boostHandler,
-  deploymentsHandler,
-} from '../controllers/geoController.js';
+/* ⚠️ `apiReadLimiter` artık İÇE AKTARILMIYOR: tek kullanıcısı kaldırılan
+   `/api/deployments` ucuydu. Sınırlayıcının kendisi duruyor, başka rotalar
+   kullanıyor. */
+import { apiWriteLimiter as writeLimiter } from '../middleware/rateLimiters.js';
+import { auditHandler } from '../controllers/geoController.js';
 import { contactHandler } from '../controllers/contactController.js';
 
 const router = Router();
@@ -27,19 +22,12 @@ router.get('/health', (req, res) => {
 });
 
 router.post('/audit', writeLimiter, asyncHandler(auditHandler));
-router.post('/boost', writeLimiter, asyncHandler(boostHandler));
-/* ⚠️⚠️ ADMIN KAPISI EKLENDİ (08-18 güvenlik denetimi, veri sızıntısı).
-   Bu uç KİMLİKSİZDİ ve `boostEngine.listDeployments()` → `activeDeployments`
-   dizisinin TAMAMINI döndürüyordu: bugüne kadar public boost/tarama formuna
-   girilmiş HER `companyName`, `websiteUrl`, `clientId` ve zaman damgası.
-   Yani aday müşteri listemiz herkese açıktı. Süzgeç de yoktu, workspace
-   kapsamı da; liste global.
-   ⚠️ Kapı neden ADMIN, neden `authenticate` değil: uç zaten workspace'e göre
-      süzmüyor, yani sıradan bir müşteriye vermek de BAŞKALARININ verisini
-      vermek olurdu. Yüzey global olduğu sürece kapısı da global olmalı.
-   ⚠️ Panelde ve testlerde tüketicisi YOK (arandı); panelin kullandığı
-      `/api/v1/studio/:tenantId/deployments/...` bambaşka bir uç. */
-router.get('/deployments', readLimiter, authenticate, checkRole(['ADMIN']), asyncHandler(deploymentsHandler));
+/* ⚠️⚠️ `/api/boost` ve `/api/deployments` KALDIRILDI (08-18). İkisi de eski
+   demo yüzeyiydi ve hiçbir tüketicisi yoktu; `/api/boost` kimliksizdi, her
+   istekte `config/mockStore.json`'a senkron ve sınırsız yazıyordu, üstelik
+   yanıtında bugüne kadarki tüm `companyName`/`websiteUrl` listesini
+   döndürüyordu. Gerekçenin tamamı `controllers/geoController.js` içinde.
+   ⚠️ Geri koymak istersen: kimlik kapısı ve kalıcı depolama olmadan koyma. */
 // Landing #iletisim formu — oturumsuz, writeLimiter altında (IP başına 20).
 router.post('/contact', writeLimiter, asyncHandler(contactHandler));
 
