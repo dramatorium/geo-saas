@@ -15,6 +15,7 @@ import { listDLQJobs, replayDLQJob, discardDLQJob } from '../services/queue/dlq.
 import { analyzeTechniqueImpact } from '../services/boost/techniqueImpact.js';
 import { recordAudit, listAuditLogs } from '../services/audit/auditLog.js';
 import { TERMINAL_ABONELIK_DURUMLARI } from '../services/billing/planLimits.js';
+import { bekleyenFaturalar, faturaKesildi, faturaBasarisiz } from '../services/billing/faturaTakibi.js';
 
 const PLANS = new Set(['FREE', 'PRO', 'AGENCY']);
 function toInt(value) {
@@ -417,6 +418,47 @@ export async function getAuditLogs(req, res) {
   res.status(200).json({ error: false, logs });
 }
 
+/* ═══════════ FATURA OPERASYONU (08-18) ═══════════
+ *
+ * ⚠️⚠️ BU YÜZEY OPERATÖRE AİT, MÜŞTERİYE DEĞİL. Buradaki liste TÜM
+ *    workspace'lerin faturasız ödemelerini gösteriyor ve içinde müşterilerin
+ *    vergi kimliği ve adresi var. `routes/admin.js` zaten `authenticate` +
+ *    `checkRole(['ADMIN'])` uyguluyor; bu uçları oraya taşımak, kapıyı
+ *    unutma ihtimalini ortadan kaldırıyor.
+ */
+
+/** GET /api/admin/invoices/pending — faturası kesilmemiş ödemeler. */
+export async function getBekleyenFaturalar(req, res) {
+  const liste = await bekleyenFaturalar({ limit: Math.min(Number(req.query?.limit) || 100, 300) });
+  res.status(200).json({ error: false, invoices: liste, count: liste.length });
+}
+
+/**
+ * POST /api/admin/invoices/:invoiceId/issued — faturayı kesildi işaretler.
+ *
+ * ⚠️ Gövde `invoiceNumber` ve `belgeTuru` istiyor; ikisi de servis katmanında
+ *    zorunlu. Numarasız işaret doğrulanamaz, `BELIRSIZ` tür ise zaten
+ *    kesilmemiş demektir. Doğrulama burada TEKRARLANMIYOR: kural tek yerde
+ *    (`services/billing/faturaTakibi.js`) yaşasın.
+ */
+export async function faturaKesildiIsaretle(req, res) {
+  const kayit = await faturaKesildi(req.params.invoiceId, {
+    invoiceNumber: req.body?.invoiceNumber,
+    belgeTuru: req.body?.belgeTuru,
+    providerRef: req.body?.providerRef || null,
+    not: req.body?.not || null,
+  });
+  res.status(200).json({ error: false, invoice: kayit });
+}
+
+/** POST /api/admin/invoices/:invoiceId/failed — fatura kesilemedi. */
+export async function faturaBasarisizIsaretle(req, res) {
+  const kayit = await faturaBasarisiz(req.params.invoiceId, {
+    hataMesaji: req.body?.hataMesaji,
+  });
+  res.status(200).json({ error: false, invoice: kayit });
+}
+
 export default {
   getAdminOverview,
   updateWorkspacePlan,
@@ -425,4 +467,7 @@ export default {
   discardDLQ,
   deleteUser,
   getAuditLogs,
+  getBekleyenFaturalar,
+  faturaKesildiIsaretle,
+  faturaBasarisizIsaretle,
 };
