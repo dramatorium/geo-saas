@@ -33,7 +33,13 @@ fail() {
 
 cd "$PROJECT_DIR"
 
-required_services="caddy api worker semantic postgres redis"
+# ⚠️⚠️ `landing` LİSTEYE EKLENDİ (08-18 inceleme bulgusu). Listede YOKTU ve
+#    sonucu şuydu: Caddy ana alan adını `landing`e veriyor, yani o konteyner
+#    çökerse SİTE TAMAMEN KAPALI olur ama bu betik yeşil kalırdı; tek HTTP
+#    kontrolü `/api/health`ti ve o Express'e gidiyor, Next'e değil.
+#    Dağıtım anındaki üçlü kontrol bunu yakalıyordu, DÜZENLİ İZLEME
+#    yakalamıyordu; yani arıza ancak müşteri haber verince öğrenilirdi.
+required_services="caddy api worker landing semantic postgres redis"
 for service in $required_services; do
   container_id="$(docker compose ps -q "$service" 2>/dev/null || true)"
   [ -n "$container_id" ] || fail "$service container bulunamadi"
@@ -43,6 +49,14 @@ for service in $required_services; do
 done
 
 curl -fsS -m 10 "$API_URL/api/health" >/dev/null || fail "public health endpoint cevap vermiyor"
+
+# ⚠️⚠️ ÖN KAPI DA YOKLANIYOR (08-18). Yukarıdaki kontrol Express'e gidiyor;
+#    ziyaretçinin gördüğü ana sayfayı Next serviyor ve o ayrı bir konteyner.
+#    Konteyner "running" görünüp uygulama cevap vermeyebilir (OOM sonrası
+#    yeniden başlatma döngüsü, derleme hatası), o yüzden durum kontrolü tek
+#    başına yetmiyor; gerçek bir HTTP isteği gerekiyor.
+#    ⚠️ Kök adres (`/`) seçildi çünkü ziyaretçinin ilk gördüğü sayfa o.
+curl -fsS -m 12 "$API_URL/" >/dev/null || fail "landing ön kapısı cevap vermiyor"
 
 # /deep artik korumali: X-Health-Token gerekli. Token ayarliysa kontrol et,
 # degilse atla (yanlis alarm uretme; public liveness zaten dogrulandi).

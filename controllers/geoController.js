@@ -222,65 +222,27 @@ export async function auditHandler(req, res) {
   });
 }
 
-/**
- * POST /api/boost
- * Validates subscription gating, generates semantic assets + llms.txt, and
- * simulates a webhook deployment.
+/* ⚠️⚠️ `boostHandler` ve `deploymentsHandler` KALDIRILDI (08-18).
+ *
+ * İkisi de eski bir demo yüzeyiydi ve HİÇBİR TÜKETİCİSİ YOKTU: landing'de,
+ * panelde, testlerde çağıran yok. Buna karşılık gerçek maliyetleri vardı:
+ *
+ *   · `/api/boost` KİMLİKSİZDİ ve her istekte `config/mockStore.json`'a
+ *     SENKRON yazıyordu (`fs.readFileSync` + `fs.writeFileSync`), diziye
+ *     sınırsız `push` ile. Tavan, TTL, budama yoktu. Dosya büyüdükçe her
+ *     istek Node olay döngüsünü TÜM SÜREÇ için blokluyordu; IP döndüren biri
+ *     API'yi yavaşlatabilir ve diski doldurabilirdi.
+ *   · Yanıtı `activeDeployments` listesinin TAMAMINI döndürüyordu: bugüne
+ *     kadar girilmiş her `companyName`, `websiteUrl` ve `clientId`. Yani
+ *     aday müşteri listesi kimliksiz okunabiliyordu. (`/api/deployments`
+ *     08-18'de ADMIN kapısına alınmıştı; bu uç aynı veriyi kimliksiz
+ *     veriyordu, yani o kapı yarım kalmıştı.)
+ *   · "Anonymous trial deployment" kabul ediyordu, yani abonelik kapısı da
+ *     fiilen yoktu.
+ *
+ * ⚠️ `services/boostEngine.js` KALIYOR ve kaldırılmamalı: `generateSemanticAssets`
+ *    ve `generateLlmTxt` gerçek üretim yollarında kullanılıyor (onboarding,
+ *    içerik taslakları, kuyruk işlemcileri). Kaldırılan yalnız mockStore'a
+ *    YAZAN yol; `simulateWebhookDeploy` ve mock `listDeployments` başka
+ *    hiçbir yerden çağrılmıyordu.
  */
-export async function boostHandler(req, res) {
-  const { companyName, industryKeywords, websiteUrl } = validateBody(req.body);
-  const clientId = typeof req.body?.clientId === 'string' && req.body.clientId.trim()
-    ? req.body.clientId.trim()
-    : 'anonymous';
-
-  // Subscription gate. Unknown clients are treated as anonymous trials (allowed),
-  // but a known-and-inactive client is rejected after teardown.
-  let subscription = { clientId, active: true, message: 'Anonymous trial deployment.' };
-  if (clientId !== 'anonymous') {
-    subscription = boostEngine.subscriptionSyncValidator(clientId);
-    if (!subscription.active) {
-      throw new AppError(subscription.message, 402, {
-        clientId,
-        teardown: subscription.teardown,
-      });
-    }
-  }
-
-  const businessData = { companyName, industryKeywords, websiteUrl };
-  const semanticAssets = boostEngine.generateSemanticAssets(businessData);
-  const llmTxt = boostEngine.generateLlmTxt(businessData);
-
-  const deployment = boostEngine.simulateWebhookDeploy({
-    businessData,
-    semanticAssets,
-    llmTxt,
-    clientId,
-  });
-
-  res.status(200).json({
-    error: false,
-    type: 'boost',
-    company: companyName,
-    subscription,
-    assets: {
-      schemaType: semanticAssets.schemaType,
-      jsonLd: semanticAssets.jsonLd,
-      scriptBlock: semanticAssets.scriptBlock,
-      llmTxt,
-    },
-    deployment,
-    activeDeployments: boostEngine.listDeployments(),
-  });
-}
-
-/**
- * GET /api/deployments
- * Convenience read endpoint surfacing the current active deployment array.
- */
-export async function deploymentsHandler(req, res) {
-  res.status(200).json({
-    error: false,
-    type: 'deployments',
-    activeDeployments: boostEngine.listDeployments(),
-  });
-}

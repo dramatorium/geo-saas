@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { auditHandler, boostHandler } from '../../controllers/geoController.js';
+import { auditHandler } from '../../controllers/geoController.js';
 import { connection, cacheConnection } from '../../services/queue/connection.js';
 import { mockReq, mockRes } from '../helpers/http.js';
 
@@ -64,17 +64,22 @@ test('audit: websiteUrl eksikse hata URL alanını söyler (mesaj artık doğru 
   );
 });
 
-test('boost: companyName HÂLÂ zorunlu (JSON-LD Organization adı uydurulmamalı)', async () => {
-  const res = mockRes();
-  await assert.rejects(
-    () => boostHandler(mockReq({ body: { websiteUrl: 'https://ornek.com' } }), res),
-    (err) => {
-      assert.equal(err.statusCode, 400);
-      assert.match(err.message, /companyName/);
-      return true;
-    },
-  );
-});
+/* ⚠️⚠️ `boost: companyName HÂLÂ zorunlu` TESTİ KALDIRILDI (08-18), çünkü
+ *    KONUSU KALMADI: `/api/boost` ucu ve `boostHandler` kaldırıldı (kimliksiz,
+ *    her istekte mockStore'a senkron yazan, hiçbir tüketicisi olmayan demo
+ *    yüzeyiydi; gerekçe `controllers/geoController.js` içinde).
+ *
+ * ⚠️ KORUDUĞU KURAL BAŞKA YERDE GEÇERLİ VE ORASI ETKİLENMEDİ: "JSON-LD
+ *    Organization adı uydurulmasın". Gerçek üretim yolu
+ *    (`queue/processors/assetGenerationProcessor.js`) `generateSemanticAssets`i
+ *    TENANT kaydından gelen `business` ile çağırıyor, istek gövdesinden değil;
+ *    yani orada uydurulacak bir ad yok. Kaldırılan test yalnız HTTP ucunun
+ *    gövde doğrulamasını ölçüyordu.
+ *
+ * ⚠️ `validateBody`in `requireCompany` seçeneği artık hiçbir çağrıdan `true`
+ *    gelmiyor (tek çağıran `auditHandler`, o da `false` geçiyor). Bilerek
+ *    bırakıldı: savunma amaçlı varsayılan, ama yeni bir çağrı yeri yazarken
+ *    bu dalın TEST EDİLMEDİĞİNİ bil. */
 
 test('marka: iki ajan yüzeyi de "Okami" der, eski ad hiçbir yerde geçmez', () => {
   assert.match(openapi.info.title, /Okami/);
