@@ -133,7 +133,13 @@ async function odemeDonusu(id = 'pay-tesekkur') {
     providerRef: `token-${id}`,
     packageId: 'seo-danismanlik',
     billingType: 'SUBSCRIPTION',
-    amount: '10000.00',
+    /* ⚠️⚠️ 9.000, 10.000 DEĞİL (08-18). Burada LİSTE fiyatı yazılıydı ve o
+       değer bir HATANIN taklidiydi: `createCheckout` kayda `priceTRY` yazıyor,
+       oysa abonelik GİRİŞ planından başlıyor ve karttan `indirimliTRY`
+       çekiliyordu. Hata `paymentService.cekilenTutar` ile kapatıldı, yani
+       böyle bir satır artık hiç oluşmuyor. Tohumu eski hâlinde bırakmak,
+       testi var olmayan bir duruma karşı koşturmak olurdu. */
+    amount: '9000.00',
     currency: 'TRY',
     status: 'PENDING',
   }]);
@@ -263,9 +269,14 @@ test('başarılı abonelik dönüşü /tesekkur adresine 303 ile gider ve panele
   assert.equal(dogrulama.govde.makbuz.odemeKimligi, 'pay-tesekkur');
   assert.equal(dogrulama.govde.makbuz.paket, 'SEO Danışmanlığı');
   assert.equal(dogrulama.govde.makbuz.paraBirimi, 'TRY');
-  /* ⚠️ 9000 = katalogdaki `indirimliTRY`, yani iyzico giriş planının gerçekten
-     çektiği tutar. Ödeme satırındaki 10.000 LİSTE fiyatı; onu göndermek Ads'e
-     olduğundan yüksek gelir bildirmek olurdu. */
+  /* ⚠️⚠️ 9000 = KARTTAN GERÇEKTEN ÇEKİLEN tutar (iyzico giriş planı
+     `indirimliTRY` ile kurulu). Liste fiyatını (10.000) göndermek Ads'e
+     olduğundan yüksek gelir bildirmek olurdu.
+     ⚠️ İDDİA AYNI, KAYNAĞI DEĞİŞTİ (08-18): eskiden ödeme satırı liste
+        fiyatını taşıdığı için makbuz tutarı KATALOGDAN türetiyordu. Artık
+        `cekilenTutar` sayesinde satırın kendisi doğru, makbuz da önce onu
+        okuyor. Test hangi yoldan geldiğini değil, SONUCUN doğruluğunu
+        kilitliyor; ikisi de 9000 vermek zorunda. */
   assert.equal(dogrulama.govde.makbuz.tutar, 9000);
 
   // İkinci doğrulama: dönüşüm bir daha gitmemeli.

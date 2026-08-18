@@ -760,7 +760,11 @@ function renderOverview(){
             <div class="summary">
               <div class="srow">Plan<b id="sumPlan">—</b></div>
               <div class="srow disc-row">İndirim<b id="sumDisc">—</b></div>
-              <div class="srow">KDV %20<b id="sumKdv">—</b></div>
+              <!-- ⚠️ "dahil" ŞART (08-18): fiyatlar KDV dahil, bu satır
+                   toplama EKLENMİYOR, toplamın içinden ayrıştırılmış tutarı
+                   gösteriyor. Etiketten "dahil" düşerse müşteri bu sayının
+                   üstüne ekleneceğini sanar. -->
+              <div class="srow">KDV %20 (dahil)<b id="sumKdv">—</b></div>
               <div class="stotal">Toplam<span id="sumTotal">—</span></div>
               <!-- Indirimli pakette "3 ay boyunca X, sonra Y" notu buraya
                    yaziliyor; indirim yoksa gizli kaliyor. -->
