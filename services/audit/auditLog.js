@@ -75,8 +75,19 @@ export async function pruneAuditLogs({ retentionDays = 365, now = Date.now(), db
   }
 }
 
-/** Başarısız giriş denemesi sayılan audit aksiyonları (brute-force kilidi kaynağı). */
-const AUTH_FAIL_ACTIONS = ['login_failed', 'login_2fa_failed'];
+/**
+ * Başarısız giriş denemesi sayılan audit aksiyonları (brute-force kilidi kaynağı).
+ *
+ * ⚠️⚠️ `login_locked` DE SAYILIYOR (08-18 hata düzeltmesi). Eskiden yalnız ilk
+ *    iki aksiyon sayılıyordu ve sonuç şuydu: kilit devreye girdiği an yazılan
+ *    satırın adı `login_locked` oluyor, sayaç eşikte DONUYOR. Saldırı hiç
+ *    durmasa bile 15 dakikalık pencere kendiliğinden açılıyordu, yani kilit
+ *    saldırganı yalnız 15 dakika geciktiriyordu. Bunu sayınca süren saldırı
+ *    pencereyi UZATIYOR.
+ * ⚠️ Meşru sahibi kilitlemiyor: sahibin IP'si bu satırları yazmıyor ve sert
+ *    kilit (e-posta, IP) çiftine bağlı (bkz. `countRecentAuthFailures`).
+ */
+const AUTH_FAIL_ACTIONS = ['login_failed', 'login_2fa_failed', 'login_locked'];
 
 /**
  * Son `withinMs` içindeki başarısız giriş denemelerini e-posta ve IP'ye göre sayar.
@@ -93,7 +104,7 @@ const AUTH_FAIL_ACTIONS = ['login_failed', 'login_2fa_failed'];
 const AUTH_FAIL_SCAN_CAP = 1000;
 
 export async function countRecentAuthFailures({ email, ip, withinMs = 15 * 60 * 1000, now = Date.now(), db = prisma } = {}) {
-  if (!db?.auditLog?.findMany) return { byEmail: 0, byIp: 0 };
+  if (!db?.auditLog?.findMany) return { byEmail: 0, byIp: 0, byEmailIp: 0 };
   const cutoff = now - withinMs;
   let rows;
   try {
@@ -118,18 +129,31 @@ export async function countRecentAuthFailures({ email, ip, withinMs = 15 * 60 * 
     });
   } catch (err) {
     logger.warn('[audit] başarısız-giriş sayımı hatası (fail-open)', { error: err.message });
-    return { byEmail: 0, byIp: 0 };
+    return { byEmail: 0, byIp: 0, byEmailIp: 0 };
   }
   const wantEmail = email ? String(email).toLowerCase() : null;
   let byEmail = 0;
   let byIp = 0;
+  let byEmailIp = 0;
   for (const r of rows || []) {
     if (new Date(r.createdAt).getTime() < cutoff) continue;
     const rowEmail = r.meta && typeof r.meta === 'object' ? String(r.meta.email || '').toLowerCase() : '';
-    if (wantEmail && rowEmail === wantEmail) byEmail += 1;
-    if (ip && r.ip === ip) byIp += 1;
+    const emailUyuyor = Boolean(wantEmail) && rowEmail === wantEmail;
+    const ipUyuyor = Boolean(ip) && r.ip === ip;
+    if (emailUyuyor) byEmail += 1;
+    if (ipUyuyor) byIp += 1;
+    /* ⚠️⚠️ ÜÇÜNCÜ SAYAÇ, KİLİDİN ASIL DAYANAĞI (08-18). İki eski sayaç bir
+       ikilem üretiyordu ve ikisinin de bir yanı yanlıştı:
+         · `byEmail` (tüm IP'ler): saldırgan 5 ayrı IP'den 5 yanlış deneme
+           yapınca hesabın MEŞRU SAHİBİ dışarıda kalıyordu (08-17'de ölçüldü),
+         · `byIp` (tüm e-postalar): eşiği yüksek, tek hesaba yoğunlaşan
+           saldırıyı geç yakalıyor.
+       (e-posta, IP) çifti ikisini de çözüyor: saldırganın IP'si o hesap için
+       kilitleniyor, sahibin IP'si hiç etkilenmiyor. Sert kilit (doğru parolayı
+       da reddeden) YALNIZ bu sayaca ve `byIp`ye bakıyor. */
+    if (emailUyuyor && ipUyuyor) byEmailIp += 1;
   }
-  return { byEmail, byIp };
+  return { byEmail, byIp, byEmailIp };
 }
 
 export default { recordAudit, listAuditLogs, pruneAuditLogs, countRecentAuthFailures };

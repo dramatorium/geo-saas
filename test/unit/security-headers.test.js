@@ -22,6 +22,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import securityHeaders, { cspNonce } from '../../middleware/securityHeaders.js';
 
 function mockRes() {
@@ -72,6 +73,18 @@ test('securityHeaders: clickjacking + nosniff + referrer; HSTS YOK (tek kaynak C
   assert.match(csp, /style-src 'self' 'unsafe-inline'/, 'style-src inline stiller için (düşük risk)');
   assert.match(csp, /font-src 'self'/);
   assert.doesNotMatch(csp, /default-src/, 'default-src konmamalı (img/connect kısıtsız)');
+});
+
+test('LANDING: `x-powered-by` KAPALI (çatı sürümü sızmıyor)', () => {
+  /* ⚠️ 08-18 güvenlik denetiminde canlıda ölçüldü: `/` yanıtı
+     `x-powered-by: Next.js` döndürüyordu, Express tarafı ise helmet sayesinde
+     dönmüyordu. Tek başına açık değil ama saldırgana hangi çatıyı
+     kullandığımızı söylüyor ve bilinen çatı zafiyetlerini denemenin ilk adımı
+     bu. İki yüzey de aynı davranmalı.
+     ⚠️ Dosya METNİNDEN okunuyor çünkü `next.config.ts` TypeScript ve bu takım
+        onu çalıştırmıyor; aynı yöntem bu depoda başka nöbetçilerde de var. */
+  const kaynak = readFileSync(new URL('../../landing/next.config.ts', import.meta.url), 'utf8');
+  assert.match(kaynak, /poweredByHeader:\s*false/, 'landing çatı sürümünü sızdırıyor');
 });
 
 test('cspNonce: her istekte FARKLI nonce üretir (sabit nonce = nonce yok)', () => {

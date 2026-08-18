@@ -134,6 +134,11 @@ async function wireOverviewData(){
   _panelYetki = (billingStatus && billingStatus.usage)
     ? { plan: billingStatus.usage.plan || null, packageId: billingStatus.usage.packageId || null, limits: billingStatus.usage.limits || null }
     : null;
+  /* ⚠️ NAV KİLİDİ TAM BURADA, ATAMANIN HEMEN ARDINDAN. `navKilidiniUygula`
+     kararını `_panelYetki.plan`den okuyor; daha erken çağrılırsa plan henüz
+     `null` olur ve fonksiyon (doğru biçimde) hiçbir şey yapmadan döner, yani
+     FREE kullanıcı kilitli sekmeleri görmeye devam ederdi. Sessiz kırılma. */
+  if (typeof navKilidiniUygula === 'function') navKilidiniUygula();
   // ★ 08-01 — KULLANICI kimliği TENANT verisinden bağımsız (/api/auth/me ayrı çağrı),
   // o yüzden portfolioFailed erken-dönüşünün ÜSTÜNE alındı. Eskiden altındaydı ve hata
   // ekranında başlık alanı İSKELET PLACEHOLDER'larıyla kalıyordu:

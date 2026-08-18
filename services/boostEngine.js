@@ -19,6 +19,7 @@ import { fileURLToPath } from 'url';
 import { AppError } from '../middleware/errorHandler.js';
 import { generate } from './llm/generate.js';
 import logger from './logger.js';
+import { escapeJsonLdForHtml as jsonLdKacis } from './jsonLdKacis.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -73,12 +74,10 @@ function safe(value) {
  * @param {string} json  JSON.stringify çıktısı
  * @returns {string}
  */
-function escapeJsonLdForHtml(json) {
-  return json
-    .replace(/</g, '\\u003c')
-    .replace(/>/g, '\\u003e')
-    .replace(/&/g, '\\u0026');
-}
+/* ⚠️ Uygulama `services/jsonLdKacis.js`e taşındı (08-18): aynı kaçış üçüncü bir
+   yerde gerekiyordu ve orada ATLANMIŞTI (saklı XSS). Çıktı bayt bayt aynı,
+   yalnız kaynak tek. Buradaki takma ad, mevcut çağrı yerleri değişmesin diye. */
+const escapeJsonLdForHtml = jsonLdKacis;
 
 /**
  * İş tipini schema.org @type'a eşleyen kurallar (Türkçe + İngilizce terimler).
