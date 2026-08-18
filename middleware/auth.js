@@ -86,9 +86,26 @@ export function signToken(user) {
       doğrulanmış e-posta ister, çünkü doğrulanmamış adres bir başkasının
       adresi olabilir:
         POST   /api/auth/change-password · /2fa/* · /invite · /logout-all
-        DELETE /api/auth/me
         /api/admin/*  (ayrıca ADMIN rolü)
       Doğrulama ayrıca panelde kalıcı kırmızı şeritle hatırlatılıyor.
+
+   ⚠️⚠️ `DELETE /api/auth/me` 08-18'DE BU LİSTEDEN ÇIKARILDI (kullanıcı kararı)
+      ve sebebi kuralın kendisinde: "doğrulanmamış adres başkasının adresi
+      olabilir" gerekçesi SİLMEDE TERS YÖNDE çalışıyor.
+        · Doğrulanmamış hesap kendi kendine kaydolmuş bir hesaptır; içinde
+          yalnız KENDİ verisi vardır, başkasınınki değil.
+        · Başkasının adresiyle açılmış doğrulanmamış bir hesabın silinebilmesi,
+          o adresin GERÇEK SAHİBİNİ serbest bırakır (adres dolu olduğu için
+          kayıt olamıyordu, 409 alıyordu).
+        · Sıkı kapı bu ucu koruyan şey DEĞİLDİ: asıl kapı PAROLA.
+          `deleteOwnAccount` gövdedeki parolayı `bcrypt.compare` ile
+          doğruluyor, yanlışsa 401. Ayrıca son ADMIN silinemiyor ve paylaşılan
+          workspace'te yalnız kullanıcı satırı gidiyor.
+        · Tek gerçek etkisi, hesabını açıp doğrulamamış kullanıcıyı kendi
+          verisiyle kilitli bırakmaktı. KVKK açısından da savunulur değil.
+      ⚠️ Başka bir ucu bu gerekçeyle gevşetirken dikkat: burada gevşetmeyi
+         mümkün kılan şey PAROLA KAPISININ VARLIĞI. Parola istemeyen bir uç
+         için aynı akıl yürütme geçerli olmaz.
 
    ⚠️ `req.user.emailVerified` bilerek dolduruluyor: gevşek uçlarda denetleyici
       "doğrulanmamış" durumunu görebilsin (gerekirse daraltabilsin) diye. */

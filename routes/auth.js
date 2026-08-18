@@ -50,8 +50,12 @@ router.post('/logout-all', authenticate, asyncHandler(logoutAll));
    kullanıcının topbar'ında ad, plan ve baş harfler hiç görünmezdi. Yanıt zaten
    `emailVerifiedAt` taşıyor, yani arayüz doğrulanmamış durumu görebiliyor.
    ⚠️ ALTTAKİLER SIKI KALIYOR ve öyle kalmalı: parola değiştirme, 2FA, davet,
-      hesap silme, tüm oturumları kapatma. Hesabın kontrolünü değiştiren her
-      işlem doğrulanmış e-posta ister. */
+      tüm oturumları kapatma. Hesabın kontrolünü değiştiren her işlem
+      doğrulanmış e-posta ister.
+   ⚠️⚠️ HESAP SİLME 08-18'DE BU CÜMLEDEN ÇIKARILDI (kullanıcı kararı). Gerekçe
+      aşağıda, `DELETE /me` satırının başında; özeti: kuralın dayanağı
+      ("doğrulanmamış adres başkasının olabilir") silmede TERS yönde çalışıyor
+      ve o ucu koruyan şey zaten doğrulama değil PAROLA. */
 router.get('/me', authenticateOnboarding, asyncHandler(getMe));
 router.patch('/me', authenticate, asyncHandler(updateMe));
 router.patch('/workspace/brand', authenticate, asyncHandler(updateMyWorkspaceBrand));
@@ -76,7 +80,31 @@ router.post('/2fa/disable', authenticate, authLimiter, asyncHandler(disable2fa))
 router.post('/invite', authenticate, asyncHandler(createWorkspaceInvite));
 router.post('/accept-invite', authLimiter, asyncHandler(acceptWorkspaceInvite));
 // Kendi hesabını sil (self-servis, KVKK). Parola re-auth gövdede.
-router.delete('/me', authenticate, authLimiter, asyncHandler(deleteOwnAccount));
+/* ⚠️⚠️ HESAP SİLME E-POSTA DOĞRULAMASI İSTEMİYOR (08-18, kullanıcı kararı).
+   Bu uç sıkı `authenticate` altındaydı, yani e-postasını doğrulamamış bir
+   kullanıcı KENDİ hesabını silemiyordu: hesabı açmış ama doğrulama
+   bağlantısına tıklamamış herkes kendi verisiyle kilitli kalıyordu.
+
+   ⚠️ POLİTİKANIN GEREKÇESİ BURADA GEÇERSİZ. Sıkı taraf kuralı "doğrulanmamış
+      adres BAŞKASININ adresi olabilir" (bkz. middleware/auth.js). Silmede o
+      risk ters yönde çalışıyor: doğrulanmamış hesap kendi kendine kaydolmuş
+      bir hesaptır ve İÇİNDE YALNIZ KENDİ verisi vardır. Üstelik başkasının
+      adresiyle açılmış doğrulanmamış bir hesabın silinebilmesi, o adresin
+      GERÇEK SAHİBİNİ serbest bırakıyor (adres dolu olduğu için kayıt olamıyordu).
+
+   ⚠️⚠️ ASIL KAPI PAROLA, DOĞRULAMA DEĞİL. `deleteOwnAccount` gövdede mevcut
+      parolayı `bcrypt.compare` ile doğruluyor ve yanlışsa 401 veriyor. Yani
+      silebilen tek kişi parolayı bilen kişi. Ayrıca son ADMIN silinemiyor ve
+      paylaşılan workspace'te yalnız kullanıcı satırı gidiyor, başkasının
+      verisi durmaya devam ediyor.
+
+   ⚠️ KVKK tarafı da bunu destekliyor: silme hakkını alakasız bir adıma
+      bağlamak doğru değil.
+
+   ⚠️ `authLimiter` AYNEN DURUYOR: uç gövdede parola alıyor ve ayırt edilebilir
+      401 dönüyor, yani kaba kuvvete açık bir yüzey (gerekçesi yukarıdaki
+      blokta). Kapıyı gevşetmek sınırı gevşetmek DEĞİL. */
+router.delete('/me', authenticateOnboarding, authLimiter, asyncHandler(deleteOwnAccount));
 // Yeni kullanıcı oluşturma yalnız ADMIN.
 router.post('/users', authenticate, checkRole(['ADMIN']), asyncHandler(createUser));
 
