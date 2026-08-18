@@ -668,3 +668,42 @@ test('İKİZ 8b: Caddy`de JOKER olan yol Next`te de joker', () => {
       + 'Next`te karşılığı `<onek>/:path*` olmalı.',
   );
 });
+
+/* ═══════════════════════════════ İKİZ 9 ═══════════════════════════════
+   `docker-compose.yml`in beklediği her `${VAR}` ile `.env.production.example`.
+   Üçüncü bir ikiz: compose bir değişken bekliyor ama örnek env onu hiç
+   anmıyorsa, YENİ BİR KURULUM onu boş bırakır. */
+
+test('İKİZ 9: compose`un beklediği her ${VAR} örnek env`de belgeli', () => {
+  /* ⚠️⚠️ BU BOŞLUK GERÇEKTİ VE EN SİNSİ BİÇİMDE ARIZALANIYORDU.
+     `REVALIDATE_SECRET` yalnız `docker-compose.yml`, `config/env.js`,
+     `services/blog/nextYenile.js` ve landing'in yenileme ucunda geçiyordu;
+     `.env.example` ve `.env.production.example` onu HİÇ ANMIYORDU. Yeni bir
+     kurulumda boş kalır, yenileme ucu 503 döner ve yazı yalnız 5 dakikalık
+     ISR süresi dolunca görünür. Yani belirti "çalışmıyor" değil "GEÇ
+     çalışıyor"; kullanıcı yenileyip yenileyip vazgeçiyor, sonra kendiliğinden
+     düzeliyor ve arıza hiç bildirilmiyor.
+
+     ⚠️ Compose'un `${VAR:-}` varsayılanı olması belgesizliği mazur GÖSTERMEZ:
+        varsayılan yalnız "konteyner ayağa kalksın" içindir, doğru davranış
+        için yine değer gerekir (`REDIS_PASSWORD` boşken Redis parolasız,
+        `REVALIDATE_SECRET` boşken yenileme kapalı).
+
+     ⚠️ Yorum satırı olarak yazmak YETERLİ sayılıyor (`# VAR=`): örnek env'de
+        opsiyonel anahtarlar bilerek yorumda duruyor, önemli olan operatörün
+        varlığından HABERDAR olması. */
+  const compose = oku('docker-compose.yml');
+  const ornek = oku('.env.production.example');
+
+  const beklenen = [...new Set(
+    [...compose.matchAll(/\$\{([A-Z_][A-Z0-9_]*)/g)].map((m) => m[1]),
+  )].sort();
+  assert.ok(beklenen.length >= 3, `compose ayrıştırılamadı, yalnız ${beklenen.length} değişken bulundu`);
+
+  const eksik = beklenen.filter((v) => !new RegExp(`^#? ?${v}=`, 'm').test(ornek));
+  assert.deepEqual(
+    eksik, [],
+    'docker-compose bu değişkenleri bekliyor ama `.env.production.example` hiç anmıyor. '
+    + 'Yeni kurulum onları boş bırakır ve arıza sessiz olur:\n' + eksik.map((v) => `  ${v}`).join('\n'),
+  );
+});
