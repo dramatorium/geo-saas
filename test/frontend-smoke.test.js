@@ -78,10 +78,26 @@ test('Tailwind Play CDN kaldırıldı → statik derleme (CSP script-src self i�
    derken özet liste fiyatından "Toplam ₺12.000" yazıyor, indirim satırı da
    sabit "—" duruyordu. Aynı üründe iki ödeme yüzeyi (panel + onboarding
    sihirbazı) müşteriye FARKLI rakam gösteriyordu. */
-test('billing özeti indirimi hesaba katıyor ve KDV ödenecek tutardan hesaplanıyor', () => {
+test('billing özeti indirimi hesaba katıyor ve KDV ödenecek tutarın İÇİNDEN ayrışıyor', () => {
+  /* ⚠️⚠️ KURAL 08-18'DE DEĞİŞTİ (kullanıcı kararı: fiyatlar KDV DAHİL).
+     Bu test eskiden `Math.round(odenecek * 0.2)` bekliyordu, yani KDV'nin
+     tutarın ÜSTÜNE eklenmesini kilitliyordu. Canlıda ölçülen sonuç şuydu:
+     ekran "Toplam ₺10.800" diyor, karttan ₺9.000 çekiliyordu; iyzico planı
+     `indirimliTRY` ile kurulu ve KDV eklemiyor. Aradaki ₺1.800 müşterinin
+     ödeme ekranında gördüğü ile ekstresinde bulduğu sayı arasındaki farktı.
+     ⚠️ Yeni kural: KDV tutarın İÇİNDE (9.000 → matrah 7.500, KDV 1.500) ve
+        toplam ödenecek tutarın KENDİSİ. */
   const app = panelKaynagi();
   assert.match(app, /secili\.indirimliTRY/, 'özet paketin indirimli tutarını okumalı');
-  assert.match(app, /Math\.round\(odenecek \* 0\.2\)/, 'KDV liste fiyatından değil ödenecek tutardan hesaplanmalı');
+  assert.ok(
+    !/Math\.round\(odenecek \* 0\.2\)/.test(app),
+    'KDV hâlâ tutarın ÜSTÜNE ekleniyor; fiyatlar KDV dahil',
+  );
+  assert.match(
+    app,
+    /Math\.round\(odenecek - odenecek \/ 1\.2\)/,
+    'KDV ödenecek tutarın içinden ayrıştırılmalı',
+  );
   assert.doesNotMatch(app, /<div class="srow disc-row">İndirim<b>—<\/b><\/div>/, 'indirim satırı sabit "—" olmamalı');
   assert.match(app, /id="sumDisc"/, 'indirim satırının kimliği olmalı ki güncellenebilsin');
 });

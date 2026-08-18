@@ -163,10 +163,16 @@ function makbuzHazirla(payment) {
      düşerdi. Tek çekimde `indirimliTRY` YOK, o yüzden liste fiyatı doğru
      tutardır (giriş indirimi aboneliğin ilk 3 ay kurgusuna bağlı). */
   const pkg = getAnyPackage(payment.packageId);
+  /* ⚠️⚠️ ARTIK ÖNCE `payment.amount` (08-18). Eskiden bu alan atlanıyordu ve
+     sırası en sondaydı, çünkü checkout LİSTE fiyatını yazıyordu; o yüzden
+     tutar katalogtan türetiliyordu. `paymentService.cekilenTutar` ile kayıt
+     artık GERÇEKTEN ÇEKİLEN tutarı taşıyor, yani en doğru kaynak o.
+     ⚠️ Katalogdan türetme YEDEK olarak duruyor ama sırası değişti: kayıt
+        okunamazsa indirimli, o da yoksa liste. */
+  const kayitli = Number(payment.amount);
   const indirimli = Number(pkg?.indirimliTRY);
   const liste = Number(pkg?.priceTRY);
-  const kayitli = Number(payment.amount);
-  const tutar = [indirimli, liste, kayitli].find((deger) => Number.isFinite(deger) && deger > 0) ?? null;
+  const tutar = [kayitli, indirimli, liste].find((deger) => Number.isFinite(deger) && deger > 0) ?? null;
   return {
     odemeKimligi: payment.id,
     paket: pkg?.name || null,

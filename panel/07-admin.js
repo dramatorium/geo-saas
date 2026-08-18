@@ -1123,7 +1123,10 @@ async function bindBilling(root, status, statusHatasi){
            altında "PRO plan" yazıyordu). Katalogda müşteriye dönük bir
            açıklama alanı olursa buraya o gelmeli. */
         + '<div><div class="pname">' + esc(p.name) + '</div></div>'
-        + '<div class="pprice"><b>' + esc(fmt(p.priceTRY)) + '</b><span>/ay + KDV</span>' + ind + '</div>'
+        /* ⚠️ "+ KDV" DEĞİL "KDV dahil" (08-18): fiyatlar KDV içeriyor, karttan
+           çekilen tutar bu sayının kendisi. "+ KDV" yazmak müşteriye üstüne
+           %20 daha bineceğini söylemekti. */
+        + '<div class="pprice"><b>' + esc(fmt(p.priceTRY)) + '</b><span>/ay · KDV dahil</span>' + ind + '</div>'
         + '</div><ul class="feat">' + feats + '</ul></div>';
     }).join('') : '<div class="note2">Paket listesi alınamadı. Sayfayı yenileyin.</div>';
   }
@@ -1164,16 +1167,31 @@ async function bindBilling(root, status, statusHatasi){
     const indirimli = secili && secili.indirimliTRY && Number(secili.indirimliTRY) < liste
       ? Number(secili.indirimliTRY) : null;
     const odenecek = indirimli !== null ? indirimli : liste;
-    const kdv = Math.round(odenecek * 0.2);
+    /* ⚠️⚠️ FİYATLAR KDV DAHİL (08-18, kullanıcı kararı). Burada `odenecek * 0.2`
+       ile KDV ÜSTÜNE EKLENİYORDU ve sonuç canlıda ölçülen bir uyuşmazlıktı:
+       ekran "Toplam ₺10.800" diyor, karttan ₺9.000 çekiliyordu. iyzico planı
+       `indirimliTRY` tutarıyla kurulu ve KDV eklemiyor, yani çekilen tutar
+       gösterilenin ₺1.800 altındaydı.
+       ⚠️ DOĞRU HESAP: KDV tutarın İÇİNDE. 9.000 KDV dahilse matrah 9.000/1,2 =
+          7.500 ve içindeki KDV 1.500. Toplam = ödenecek tutarın KENDİSİ.
+       ⚠️ `Math.round` bilerek: kuruş göstermiyoruz, satırlar tam TL. */
+    const kdv = Math.round(odenecek - odenecek / 1.2);
     if (sumPlanEt && secili) sumPlanEt.childNodes[0].nodeValue = 'Plan (' + secili.name + ', aylık)';
     if (sumPlan) sumPlan.textContent = fmt(liste);
     if (sumDisc) sumDisc.textContent = indirimli !== null ? '−' + fmt(liste - indirimli) : '—';
     if (sumKdv) sumKdv.textContent = fmt(kdv);
-    if (sumTotal) sumTotal.textContent = fmt(odenecek + kdv);
+    /* ⚠️⚠️ TOPLAM = ÖDENECEK TUTARIN KENDİSİ. `odenecek + kdv` yazmak KDV'yi
+       iki kez saymaktı: fiyat zaten KDV dahil. Bu satırın çekilen tutarla
+       birebir uyması şart; ayrışırsa müşteri ödeme ekranında bir sayı görüp
+       ekstresinde başkasını bulur. */
+    if (sumTotal) sumTotal.textContent = fmt(odenecek);
     if (sumNote){
       if (indirimli !== null){
         const ay = secili.indirimAySayisi || 3;
-        sumNote.textContent = ay + ' ay boyunca ' + fmt(indirimli) + '/ay, sonra ' + fmt(liste) + '/ay (KDV hariç).';
+        /* ⚠️ "KDV dahil" (08-18): eskiden "KDV hariç" yazıyordu ve müşteriye
+           bu tutarların üstüne %20 daha bineceğini söylüyordu. Fiyatlar KDV
+           dahil; çekilen tutar tam olarak burada yazan sayı. */
+        sumNote.textContent = ay + ' ay boyunca ' + fmt(indirimli) + '/ay, sonra ' + fmt(liste) + '/ay (KDV dahil).';
         sumNote.hidden = false;
       } else { sumNote.hidden = true; sumNote.textContent = ''; }
     }

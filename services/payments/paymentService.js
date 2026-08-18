@@ -75,6 +75,39 @@ export function listePlanReference(pkg) {
   return env[anahtar] || null;
 }
 
+/**
+ * Bu dönemde GERÇEKTEN çekilen tutar.
+ *
+ * ⚠️⚠️ NEDEN VAR (08-18). `Payment.amount` her yerde `pkg.priceTRY` ile, yani
+ *    LİSTE fiyatıyla yazılıyordu. Oysa abonelik her zaman GİRİŞ planından
+ *    başlıyor ve o plan iyzico'da `indirimliTRY` tutarıyla kuruluyor
+ *    (`scripts/ops/iyzico-plan-kur.js` → `price: pkg.indirimliTRY`). Sonuç:
+ *    SEO paketinde karttan ₺9.000 çekilirken deftere ₺10.000 yazılıyordu ve
+ *    müşteri panelin ödeme geçmişinde ödemediği bir tutarı görüyordu. İlk üç
+ *    dönem boyunca kayıt %10 şişikti.
+ *
+ * ⚠️ TUTAR SAĞLAYICI YÜKÜNDEN TAHMİN EDİLMİYOR, PLAN REFERANSINDAN
+ *    TÜRETİLİYOR. Hangi plandaysa tutar odur: giriş planı → indirimli, liste
+ *    planı → liste. Bu deterministik ve webhook gövdesinin alan adlarına
+ *    bağımlı değil.
+ *
+ * ⚠️ Referans çözülemezse LİSTE dönüyor, yani eski davranış. Bilinmeyen bir
+ *    durumda indirimli yazmak, tahsil edilenden AZ göstermek olurdu.
+ *
+ * @param {object} pkg  Katalog paketi
+ * @param {string} pricingPlanReferenceCode  Aboneliğin o anki plan referansı
+ */
+export function cekilenTutar(pkg, pricingPlanReferenceCode) {
+  const liste = Number(pkg?.priceTRY);
+  const indirimli = Number(pkg?.indirimliTRY);
+  if (!Number.isFinite(indirimli) || !Number.isFinite(liste) || indirimli >= liste) return liste;
+
+  const girisRef = pkg?.iyzicoGirisPlanRefEnv ? env[pkg.iyzicoGirisPlanRefEnv] : null;
+  const ref = String(pricingPlanReferenceCode || '').trim();
+  if (girisRef && ref && ref === girisRef) return indirimli;
+  return liste;
+}
+
 function dateFromEpoch(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? new Date(number) : null;
@@ -116,7 +149,11 @@ export async function createCheckout({ workspaceId, userId, packageId, billingPr
       providerRef: checkout.providerRef,
       packageId: pkg.id,
       billingType: 'SUBSCRIPTION',
-      amount: formatTRY(pkg.priceTRY),
+      /* ⚠️⚠️ ÇEKİLEN TUTAR, LİSTE FİYATI DEĞİL. Abonelik her zaman GİRİŞ
+         planından başlıyor (`reference` yukarıda o plandan çözülüyor) ve o
+         plan iyzico'da `indirimliTRY` ile kurulu. Liste fiyatı yazmak,
+         müşterinin ödeme geçmişinde ÖDEMEDİĞİ bir tutarı göstermek demekti. */
+      amount: formatTRY(cekilenTutar(pkg, reference)),
       currency: 'TRY',
       status: 'PENDING',
       rawPayload: checkout.raw,
@@ -212,6 +249,11 @@ export async function createOneTimeCheckout({ workspaceId, userId, packageId, bi
       providerRef: checkout.providerRef,
       packageId: pkg.id,
       billingType: 'ONE_TIME',
+      /* ⚠️ BURADA `priceTRY` DOĞRU, `cekilenTutar`a GEREK YOK: tek çekimde
+         giriş indirimi yok (o indirim aboneliğin ilk 3 ay kurgusuna bağlı) ve
+         iyzico'ya tutarı biz gönderiyoruz, tam olarak bu sayıyı. Abonelik
+         tarafındaki düzeltmeyi buraya da taşımaya çalışan biri, olmayan bir
+         indirimi uygulamış olur. */
       amount: formatTRY(pkg.priceTRY),
       currency: 'TRY',
       status: 'PENDING',
@@ -465,7 +507,16 @@ export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
         providerRef: payload.orderReferenceCode,
         packageId: pkg.id,
         billingType: 'SUBSCRIPTION',
-        amount: formatTRY(pkg.priceTRY),
+        /* ⚠️⚠️ ÇEKİLEN TUTAR. Yenileme dönemlerinde abonelik giriş planında da
+           olabilir liste planında da (`abonelikYukseltme` 3. aydan sonra
+           taşıyor); hangisindeyse tutar odur. Sabit `priceTRY` yazmak, ilk üç
+           dönemde deftere ödenmemiş bir tutar yazmaktı.
+           ⚠️ Referans önce sağlayıcının döndürdüğü detaydan, yoksa bizim
+              sakladığımız abonelik satırından okunuyor. */
+        amount: formatTRY(cekilenTutar(
+          pkg,
+          detail.pricingPlanReferenceCode || subscription.pricingPlanReferenceCode,
+        )),
         currency: 'TRY',
         status: success ? 'PAID' : 'FAILED',
         planGranted: success ? pkg.plan : null,
