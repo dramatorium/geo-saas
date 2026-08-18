@@ -210,6 +210,26 @@ model Tenant {
   analysisRuns      AnalysisRun[]
   deploymentTargets DeploymentTarget[]
   connectorInstalls ConnectorInstallation[]
+  // ⚠️⚠️ AŞAĞIDAKİ DÖRT KARŞI-TARAF 08-19'da EKLENDİ. Studio'nun ilk sürümünde
+  //    ContentRevision / SeoConfiguration / ContentDeployment /
+  //    DeploymentVerification `tenantId`i DÜZ `String` taşıyordu, yani yabancı
+  //    anahtar YOKTU: var olmayan (ya da yanlış) bir tenantId'yi veritabanı
+  //    sessizce kabul ediyordu. Satır o hâlde hiçbir ekranda görünmez, çünkü
+  //    tüm Studio okumaları `where: { tenantId }` ile süzüyor; hata ancak veri
+  //    kaybı olarak fark edilirdi. Kardeş beş model (üstteki dört + brandProfile)
+  //    baştan beri gerçek relation taşıyordu; kapatılan şey bu tutarsızlık.
+  // ⚠️ Dördü ZATEN documentId/deploymentId üzerinden Cascade siliniyor, yani
+  //    tenantId FK'si İKİNCİ bir cascade yolu açıyor. PG 16.14 yerel replikasında
+  //    ölçüldü: aynı satıra iki cascade yolu inerken `DELETE FROM "Tenant"`
+  //    (hem tekil hem workspaceId filtreli çoklu) hatasız çalışıyor; ikinci yol
+  //    satırı bulamayıp boş dönüyor, silme sırası değişmiyor.
+  // ⚠️ Adlar kısa tutuldu (contentDeployments/deploymentVerifications değil):
+  //    üstteki blokta ad sütunu 17 karakter ve daha uzun bir ad tüm bloğu
+  //    yeniden hizalatıp iki bütünlük düzeltmesini diff gürültüsüne gömerdi.
+  contentRevisions  ContentRevision[]
+  seoConfigs        SeoConfiguration[]
+  deployments       ContentDeployment[]
+  verifications     DeploymentVerification[]
 
   @@index([isActive])
   @@index([workspaceId])
@@ -386,7 +406,34 @@ model WpDeploymentReceipt {
   installationId   String
   installation     WordPressInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
   boostRunId       String                @unique
-  boostRun         BoostRun              @relation(fields: [boostRunId], references: [id], onDelete: Cascade)
+  /// ⚠️⚠️ 08-19: `onDelete: Cascade` -> `Restrict`. Bu satır DEĞİŞMEZ teslim
+  ///    kaydı (yukarıdaki model açıklaması), ama Cascade yüzünden BoostRun
+  ///    silinince makbuz da gidiyordu: modelin sözü ile davranışı çelişiyordu.
+  /// ÖLÇÜM 1 (kod): `boostRun.delete` / `boostRun.deleteMany` deponun HİÇBİR
+  ///    yerinde yok (services, controllers, scripts, routes, workers, test,
+  ///    prisma tarandı; ham SQL de arandı; `services/maintenance/retention.js`
+  ///    model listesi tek tek okundu, BoostRun orada yok). Yani `Restrict`,
+  ///    bu satır yazılırken var olan hiçbir yolu kırmıyor.
+  /// ⚠️⚠️ AYNI GÜN, PARALEL İŞ: `services/maintenance/retention.js` içine
+  ///    `pruneBoostRunsKeepLatest` ekleniyor, yani BoostRun'ın İLK silme yolu
+  ///    doğuyor. O kod bu `Restrict`e göre yazılmış: makbuzu olan koşuların
+  ///    kimlik kümesini önce okuyup onları ATLIYOR ve WpDeploymentReceipt'i
+  ///    hiç budamıyor. Bağ çift yönlü: o atlama kaldırılırsa budama P2003 alır
+  ///    (parça hâlindeki deleteMany komple düşer). Doğru tepki `Restrict`i
+  ///    gevşetmek DEĞİL, atlamayı geri koymaktır; gevşetmek teslim makbuzunu
+  ///    sessizce yok eder.
+  /// ÖLÇÜM 2 (veritabanı, PG 16.14 yerel replika): Tenant silme yolu
+  ///    (`Tenant -> BoostRun` Cascade ile `Tenant -> WpDeploymentReceipt`
+  ///    Cascade'inin oluşturduğu elmas) `Restrict` ile de ÇALIŞIYOR. Hem tekil
+  ///    `DELETE` hem workspaceId filtreli çoklu `DELETE` denendi, ikisi de
+  ///    hatasız: tenantId cascade'i makbuzu aynı ifade içinde siliyor ve
+  ///    Restrict denetimi geriye satır bulamıyor. Kısıtların yaratılma sırası
+  ///    da ters çevrilip ölçüldü, sonuç değişmedi.
+  /// ⚠️ `SetNull` BİLEREK SEÇİLMEDİ: değişmez kaydı MUTASYONA uğratırdı
+  ///    (kolonu nullable yapmak gerekir), makbuzun hangi Boost'u belgelediği
+  ///    kaybolurdu ve `@unique` boşa düşerdi (Postgres birden çok NULL'a izin
+  ///    verir). Restrict bağı koruyor ve kararı insana bırakıyor.
+  boostRun         BoostRun              @relation(fields: [boostRunId], references: [id], onDelete: Restrict)
   idempotencyKey   String                @unique
   protocolVersion  Int                   @default(2)
   revision         String
@@ -1276,6 +1323,14 @@ model ContentDocument {
 model ContentRevision {
   id                 String          @id @default(cuid())
   tenantId           String
+  /// ⚠️ FK 08-19'da eklendi (önce yoktu). Gerekçe + ölçüm: Tenant modelindeki
+  /// "AŞAĞIDAKİ DÖRT KARŞI-TARAF" notu.
+  /// ⚠️ Ayrı `@@index([tenantId])` BİLEREK EKLENMEDİ: aşağıdaki
+  ///    `@@index([tenantId, state])` bileşiğinin BAŞTAKİ kolonu zaten tenantId ve
+  ///    Postgres bileşik indeksi tek-kolon süzgeci için kullanıyor (PG 16.14'te
+  ///    EXPLAIN ile ölçüldü: hem cascade DELETE hem RI kilit sorgusu Bitmap Index
+  ///    Scan alıyor). İkinci indeks yalnız yazma maliyeti olurdu.
+  tenant             Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   documentId         String
   document           ContentDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
   state              RevisionState   @default(DRAFT)
@@ -1333,6 +1388,8 @@ model ContentRevision {
 model SeoConfiguration {
   id               String          @id @default(cuid())
   tenantId         String
+  /// ⚠️ FK 08-19'da eklendi. `@@index([tenantId])` aşağıda ZATEN var, tekrarlanmadı.
+  tenant           Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   documentId       String          @unique
   document         ContentDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
   title            String?
@@ -1418,6 +1475,9 @@ model DeploymentTarget {
 model ContentDeployment {
   id             String           @id @default(cuid())
   tenantId       String
+  /// ⚠️ FK 08-19'da eklendi. Ayrı `@@index([tenantId])` yok, gerekmiyor:
+  ///    `@@index([tenantId, state])` bileşiğinin baştaki kolonu tenantId.
+  tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   documentId     String
   document       ContentDocument  @relation(fields: [documentId], references: [id], onDelete: Cascade)
   revisionId     String
@@ -1472,6 +1532,9 @@ model ContentDeployment {
 model DeploymentVerification {
   id           String            @id @default(cuid())
   tenantId     String
+  /// ⚠️ FK 08-19'da eklendi. Ayrı `@@index([tenantId])` yok:
+  ///    `@@index([tenantId, kind, checkedAt])` bileşiğinin baştaki kolonu tenantId.
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   deploymentId String
   deployment   ContentDeployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
   /// 'LIVE_OUTPUT' | 'IMPACT'
