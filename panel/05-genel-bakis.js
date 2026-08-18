@@ -1470,43 +1470,93 @@ function panelOzellikAcik(ad){
   return typeof v === 'number' ? v > 0 : Boolean(v);
 }
 
-/* ——— FREE PLANDA GİZLENEN EKRANLAR (08-18, kullanıcı kararı) ———
-   ⚠️⚠️ KARAR: FREE hesapta navbar'da YALNIZ Genel Bakış görünsün, diğer altı
-      sekme HİÇ ÇİZİLMESİN. Kilit rozetiyle gösterme değil, tamamen gizleme;
-      kullanıcı üç seçenek arasından bunu seçti.
+/* ——— PAKETE GÖRE GİZLENEN EKRANLAR (08-18, kullanıcı kararları) ———
+   ⚠️⚠️ KADEMEYE DEĞİL PAKETE BAKIYOR. Üç self-servis paketin de kademesi PRO;
+      kademeye bakan bir kural SEO müşterisiyle Kurumsal müşterisini ayıramaz.
+      Doğru kaynak `/api/v1/billing/status` → `usage.packageId`. Aynı ders
+      `services/payments/paymentService.js` → `pricingPlanReference` başında da
+      yazılı: 08-09'da kademeye bakmak yanlış tahsilata yol açmıştı.
+
    ⚠️⚠️ BU BİR GÜVENLİK KAPISI DEĞİL, GÖRÜNÜM KARARI. Nav'dan bağlantı silmek
       erişimi engellemez. Asıl kapı sunucuda (`middleware/planAccess.js`,
       uç bazlı `requirePlanFeature`). Buradaki işin tamamı, kullanıcıya
       çalışmayacak bir kapı göstermemek.
-   ⚠️ `billing` ve `profil` LİSTEDE YOK, bilerek: FREE kullanıcının plan
-      yükseltebileceği tek yer Faturalandırma ekranı; onu da gizleseydik
-      ürünün satın alma yolunu kapatırdık.
-   ⚠️⚠️ VERİ YOKLUĞU ≠ FREE. Yetki yükü gelmediyse (uç patladı ya da 403)
-      HİÇBİR ŞEY gizlenmiyor. Aksi hâlde `/api/v1/billing/status` bir kez
-      tökezlediğinde ödeme yapmış müşterinin navigasyonu boşalırdı. Bu
-      dosyanın her yerindeki "ölçülmemişe hüküm kurma" kuralı burada da
-      geçerli ve burada bedeli daha ağır: yanlış tarafta hata yapmak
-      müşteriyi kendi paneline kilitler. */
-const FREE_GIZLI_EKRANLAR = ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup'];
 
-/** Plan FREE mi? `true` / `false` / `null` (bilinmiyor). ADMIN asla kısıtlanmıyor. */
-function ucretsizPlanMi(){
-  if (store.role === 'ADMIN') return false;
-  const plan = _panelYetki && _panelYetki.plan;
-  if (!plan) return null;
-  return String(plan).toUpperCase() === 'FREE';
+   ⚠️⚠️ SEO PAKETİNDE AI GÖRÜNÜRLÜK VE RAKİPLER AÇIK, BİLEREK. İlk istek
+      "SEO'da yalnız Genel Bakış, Öncelikli Aksiyonlar ve SEO görünsün"
+      biçimindeydi ve ödenmiş iki hakkı ulaşılamaz kılıyordu:
+        · paket AYDA 2 AI ölçümü veriyor (`manualScans:2`, sayının gerekçesi
+          `config/plans.js`te ölçülerek yazılmış) ve sonucu AI Görünürlük
+          ekranında görünüyor,
+        · paket 3 rakip veriyor (08-14 kararı: "seoda 3 rakip sadece") ve
+          "Rakip ekle" düğmesi YALNIZ Rakipler ekranında duruyor.
+      Ayrıca `config/plans.js` SEO paketinin başında 08-14'te kullanıcının
+      birebir sözünü taşıyor: "SEO pakette ai ölçüm olmalı freedeki gibi".
+      Çelişki kullanıcıya gösterildi; karar bu iki ekranı AÇIK bırakmak oldu.
+      Bu satırı daraltmadan önce o kararı da geri alman gerekir.
+
+   ⚠️ `billing`, `profil` ve `actions` HİÇBİR LİSTEDE YOK, bilerek:
+        · `billing` → müşterinin plan yükseltebileceği tek yer; gizlemek
+          ürünün satın alma yolunu kapatırdı,
+        · `actions` (Öncelikli Aksiyonlar) → navbarda zaten yok, Genel Bakış
+          içindeki "Tümü →" bağlantısından açılıyor. Kullanıcı kararı: olduğu
+          gibi kalsın. Buraya eklersen o bağlantı ölür.
+
+   ⚠️ Listede OLMAYAN paket hiçbir şey gizlemiyor. Yapay Zeka ve Kurumsal
+      paketleri tüm sekmeleri görüyor; operatörün elle verdiği plan da
+      (`packageId` boş) öyle. Yeni bir paket eklerken burada karşılığı yoksa
+      davranış "her şey açık" olur: sessiz KISITLAMA değil sessiz GENİŞLEME.
+      Güvenli taraf bu, çünkü müşteriyi ödediği şeyden mahrum bırakmıyor. */
+const PAKET_GIZLI_EKRANLAR = Object.freeze({
+  /* Ücretsiz kademe: paket yok, anahtar kademenin kendisi. */
+  FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup'],
+  /* SEO Danışmanlığı: ölçüm ve rakip AÇIK, düzeltme/dağıtım araçları KAPALI. */
+  'seo-danismanlik': ['content', 'studio', 'setup'],
+});
+
+/**
+ * Tek çekim kardeşini abonelik paketine indirger.
+ *
+ * ⚠️⚠️ ŞART. Banka kartıyla ödeyen müşterinin paket kimliği
+ *    `seo-danismanlik-tek-aylik`; bu indirgeme olmadan o müşteri SEO paketi
+ *    almış olmasına rağmen HİÇBİR kısıt görmez, yani aynı parayı ödeyen iki
+ *    müşteri farklı yüzey görür. Katalog tarafındaki karşılığı `kaynakPaketId`
+ *    (`config/plans.js` → `tekCekimTuret`).
+ */
+function paketKoku(id){
+  if (!id) return null;
+  return String(id).replace(/-tek-(aylik|yillik)$/, '');
 }
 
-/** FREE hesapta kilitli ekranların nav/çekmece/footer bağlantılarını kaldırır. */
+/**
+ * Bu hesapta gizlenecek ekranlar.
+ *
+ * ⚠️⚠️ VERİ YOKLUĞU ≠ KISITLI. Yetki yükü gelmediyse (uç patladı ya da 403)
+ *    BOŞ dizi dönüyor, yani hiçbir şey gizlenmiyor. Aksi hâlde
+ *    `/api/v1/billing/status` bir kez tökezlediğinde ödeme yapmış müşterinin
+ *    navigasyonu boşalırdı. Yanlış tarafta hata yapmanın bedeli burada
+ *    asimetrik: fazla göstermek bir görünüm kusuru, fazla gizlemek müşteriyi
+ *    kendi ürününden kilitlemek.
+ */
+function gizliEkranlar(){
+  if (store.role === 'ADMIN') return [];
+  const plan = _panelYetki && _panelYetki.plan;
+  if (!plan) return [];
+  if (String(plan).toUpperCase() === 'FREE') return PAKET_GIZLI_EKRANLAR.FREE;
+  const kok = paketKoku(_panelYetki.packageId);
+  return (kok && PAKET_GIZLI_EKRANLAR[kok]) || [];
+}
+
+/** Kilitli ekranların nav/çekmece/footer bağlantılarını kaldırır. */
 function navKilidiniUygula(){
-  if (ucretsizPlanMi() !== true) return;
+  const gizli = gizliEkranlar();
+  if (!gizli.length) return;
   const r = view();
   if (!r) return;
   /* ⚠️ ÜÇ YÜZEY BİRDEN: üst navbar, mobil çekmece ve footer. Üçü de aynı
      `data-screen` bağlantısını taşıyor; yalnız birini temizlemek kullanıcıya
-     ikinci bir kapı bırakırdı (footer'daki liste 08-18'de tam da bu yüzden
-     eklendi listeye). */
-  FREE_GIZLI_EKRANLAR.forEach(function(ekran){
+     ikinci bir kapı bırakırdı. */
+  gizli.forEach(function(ekran){
     const secici = '.nav a[data-screen="' + ekran + '"], .drawer a[data-screen="' + ekran + '"], .foot-col a[data-screen="' + ekran + '"]';
     r.querySelectorAll(secici).forEach(function(a){ a.remove(); });
   });
@@ -1803,7 +1853,7 @@ function wireOverview(){
        Bakış'a düşülüyor.
        ⚠️ Sunucu kapısının YERİNE geçmiyor, onu tamamlıyor: buradaki iş
           kullanıcıyı boş bir ekranda bırakmamak. */
-    if (ucretsizPlanMi() === true && FREE_GIZLI_EKRANLAR.indexOf(key) !== -1){
+    if (gizliEkranlar().indexOf(key) !== -1){
       key = 'overview'; sub = null;
     }
     const r=view();
