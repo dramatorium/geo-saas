@@ -106,7 +106,9 @@ export async function tekCekimSuresiniUzat(workspaceId, { plan, ayAdedi, package
   const an = simdi instanceof Date ? simdi : new Date();
   const ws = await db.workspace.findUnique({
     where: { id: workspaceId },
-    select: { id: true, planPaidUntil: true, planSource: true },
+    /* `planPackageId` ŞART: aşağıdaki çakışma kapısı mevcut paketi bilmeden
+       karar veremez ve seçilmezse `undefined` gelip kapı sessizce açılır. */
+    select: { id: true, planPaidUntil: true, planSource: true, planPackageId: true },
   });
   if (!ws) throw new Error(`plan-expiry: workspace bulunamadı (${workspaceId})`);
 
@@ -116,16 +118,38 @@ export async function tekCekimSuresiniUzat(workspaceId, { plan, ayAdedi, package
   const yeni = new Date(baslangic.getTime());
   yeni.setMonth(yeni.getMonth() + Number(ayAdedi || 0));
 
+  /* ⚠️⚠️ FARKLI PAKET, SÜRESİ DOLMAMIŞ PAKETİN ÜSTÜNE YAZAMAZ (08-18 denetimi).
+     Süre BİRİKİYOR ama `planPackageId` tek bir skaler; koşulsuz üzerine
+     yazsaydık ucuz+uzun paket alıp sonra pahalı+kısa alan müşteri KALAN TÜM
+     SÜRE boyunca pahalı paketin yetkisini kullanırdı. Ölçülen: ₺140.000 ödeyip
+     13 ay ₺260.000'lık hak. Ters yön de bozuktu: pahalı paketten sonra ucuz
+     alan müşteri kalan ayları kısıtlıya düşürüyordu.
+
+     ⚠️ BURADA HATA FIRLATMIYORUZ, çünkü bu noktaya gelindiyse PARA ÇEKİLMİŞTİR
+        ve fırlatmak müşterinin parasını yakar. Doğru davranış: süreyi uzat,
+        yetkiyi GENİŞLETME. Deponun her yerindeki tek yönlülük kuralı burada da
+        geçerli. Asıl kapı ödemeden ÖNCE (`createOneTimeCheckout`); burası onun
+        atlanabildiği yarış için ikinci katman.
+     ⚠️ Süresi dolmuş plana yeni paket normal biçimde yazılıyor, yoksa müşteri
+        eski pakete sonsuza dek kilitlenirdi. */
+  const yeniPaket = packageId ? String(packageId) : null;
+  const surelidir = mevcut && mevcut.getTime() > an.getTime();
+  const cakisma = surelidir && ws.planPackageId && yeniPaket && ws.planPackageId !== yeniPaket;
+  const yazilacakPaket = cakisma ? ws.planPackageId : yeniPaket;
+
+  if (cakisma) {
+    logger.error('[plan-expiry] FARKLI PAKET birikti, yetki GENİŞLETİLMEDİ', {
+      workspaceId, mevcutPaket: ws.planPackageId, gelenPaket: yeniPaket,
+    });
+  }
+
   await db.workspace.update({
     where: { id: workspaceId },
-    data: {
-      plan, planPaidUntil: yeni, planSource: 'ONE_TIME',
-      planPackageId: packageId ? String(packageId) : null,
-    },
+    data: { plan, planPaidUntil: yeni, planSource: 'ONE_TIME', planPackageId: yazilacakPaket },
   });
 
   logger.info('[plan-expiry] tek çekim süresi uzatıldı', {
-    workspaceId, plan, ayAdedi, packageId, planPaidUntil: yeni,
+    workspaceId, plan, ayAdedi, packageId: yazilacakPaket, planPaidUntil: yeni,
   });
   return { planPaidUntil: yeni, plan };
 }

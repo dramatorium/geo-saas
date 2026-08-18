@@ -174,6 +174,32 @@ export async function createOneTimeCheckout({ workspaceId, userId, packageId, bi
     throw new AppError('Bu workspace için aktif bir abonelik var; tek çekim ödeme yapılamaz.', 409);
   }
 
+  /* ⚠️⚠️ SÜRESİ DOLMAMIŞ FARKLI PAKETİN ÜSTÜNE İKİNCİ PAKET SATILMIYOR
+     (08-18 denetimi, ölçülmüş gelir kaybı). Tek çekimde SÜRE birikiyor ama
+     yetkiyi belirleyen `planPackageId` tek bir skaler. Kapı olmadan şu hamle
+     mümkündü: `seo-danismanlik-tek-yillik` (₺120.000, 12 ay, kısıtlı) al,
+     sonra `kurumsal-danismanlik-tek-aylik` (₺20.000, 1 ay, geniş) al →
+     ₺140.000 ödeyip 13 ay boyunca ₺260.000'lık hakkı kullan.
+
+     ⚠️ KAPI ÖDEMEDEN ÖNCE, çünkü parayı alıp sonra "yetkiyi vermiyorum"
+        demek dürüst değil. Callback tarafındaki `tekCekimSuresiniUzat` ikinci
+        katman olarak duruyor (yarışta buraya uğramadan geçilirse).
+     ⚠️ AYNI paketin yenilenmesi SERBEST: erken yenileyen müşteriyi engellemek
+        tahsilatı kendi elimizle durdurmak olurdu.
+     ⚠️ Süresi DOLMUŞ paket engel değil; çakışma yalnız süre devam ederken var. */
+  const ws = await prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    select: { planPaidUntil: true, planPackageId: true },
+  });
+  const sureDevam = ws?.planPaidUntil instanceof Date && ws.planPaidUntil.getTime() > Date.now();
+  if (sureDevam && ws.planPackageId && ws.planPackageId !== pkg.id) {
+    throw new AppError(
+      'Mevcut paketinizin süresi dolmadan farklı bir paket alınamaz. Paket değişikliği için destekle iletişime geçin.',
+      409,
+      { mevcutPaket: ws.planPackageId, istenenPaket: pkg.id, bitis: ws.planPaidUntil },
+    );
+  }
+
   const paymentId = newPaymentId();
   const checkout = await initializeIyzicoOneTimeCheckout({ paymentId, user, billingProfile, paket: pkg });
 
