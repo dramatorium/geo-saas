@@ -286,13 +286,41 @@ export async function processOneTimeCallback({ token }) {
     throw new AppError('Ödeme tutarı beklenenle uyuşmuyor.', 409);
   }
 
-  const guncel = await prisma.payment.update({
-    where: { id: payment.id },
+  /* ⚠️⚠️ KOŞULLU GEÇİŞ, KOŞULSUZ `update` DEĞİL (08-18, ölçülmüş para kaybı).
+     Yukarıdaki `status === 'PAID'` kapısı TEK BAŞINA YETMİYOR: okuma ile yazma
+     arasında sağlayıcıya bir HTTP turu var ve yarış penceresi o kadar geniş.
+     Ölçülen: aynı jetonla 5 paralel callback → 5 AY eklendi. Uç kimlik
+     kapısının üstünde (iyzico çağırabilsin diye) ve `checkoutToken` istemciye
+     dönüyor, yani müşteri bunu kendisi tetikleyebiliyordu; kötü niyet bile
+     gerekmiyor, sağlayıcının callback'i tekrar göndermesi yeterli.
+
+     Kapı `updateMany` + `count === 1`: PENDING'den PAID'e geçişi yalnız BİR
+     koşu kazanıyor, plan uzatması yalnız o dalda çağrılıyor. Aynı desen
+     abonelik kardeşinde (`provisionSubscriptionCheckout`) zaten vardı; tek
+     çekim yolu eklenirken alınmamıştı. */
+  const gecis = await prisma.payment.updateMany({
+    where: { id: payment.id, status: 'PENDING' },
     data: { status: 'PAID', paidAt: new Date(), planGranted: pkg.plan, rawPayload: sonuc },
   });
-  /* ⚠️⚠️ `packageId` İLETİLMEK ZORUNDA. Yalnız plan + süre yazsaydık müşteri
-     kademenin TAMAMINI alırdı; paket kısıtı (`limitler`) yetki hesabına ancak
-     bu kimlik üzerinden giriyor. 08-18'de ölçülen delik tam buydu. */
+  if (gecis.count !== 1) {
+    /* Yarışı başka bir koşu kazandı. Plan zaten verildi; burada HİÇBİR ŞEY
+       yapılmıyor ve çağıran için sonuç idempotent tekrar. */
+    const mevcut = await prisma.payment.findUnique({ where: { id: payment.id } });
+    logger.info('[billing] tek çekim callback yarışı kaybedildi, plan tekrar verilmedi', {
+      paymentId: payment.id, durum: mevcut?.status,
+    });
+    return { payment: mevcut ? publicPayment(mevcut) : null, alreadyProcessed: true };
+  }
+
+  const guncel = await prisma.payment.findUnique({ where: { id: payment.id } });
+  /* ⚠️ YALNIZ YARIŞI KAZANAN DALDA. Yukarıdaki `count !== 1` erken dönüşü
+     olmasaydı bu satır her paralel koşuda çalışır ve her biri bir ay daha
+     eklerdi; ölçülen hatanın kaynağı tam olarak buydu.
+     ⚠️⚠️ `packageId` İLETİLMEK ZORUNDA (birleştirmede kaybolmasın). Yalnız plan
+        ve süre yazsaydık müşteri kademenin TAMAMINI alırdı; paket kısıtı
+        (`limitler`) yetki hesabına ancak bu kimlik üzerinden giriyor. İki ayrı
+        dalda ölçülmüş iki ayrı hata burada BİRLEŞİYOR: yarış kapısı "kaç kez"
+        sorusunu, paket kimliği "hangi yetkiyle" sorusunu çözüyor. */
   await tekCekimSuresiniUzat(payment.workspaceId, {
     plan: pkg.plan, ayAdedi: pkg.ayAdedi, packageId: pkg.id,
   });

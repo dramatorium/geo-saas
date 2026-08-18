@@ -4,9 +4,24 @@
  */
 
 import { Router } from 'express';
+import { mcpLimiter } from '../middleware/rateLimiters.js';
 import { handleRpc } from '../services/mcp/server.js';
 
 const router = Router();
+
+/* ⚠️⚠️ HIZ SINIRI ŞART, SÜS DEĞİL (08-18 güvenlik denetiminde ölçüldü). Bu uç
+   kimliksiz ve `services/mcp/server.js` → `callAudit` her istekte içeriden
+   `/api/audit`e TAM BİR SİTE TARAMASI açıyor: dış ağ çekimi, CPU ve motor
+   kotası. Sınırsızken iki ayrı sonuç doğuruyordu:
+     1) kimliksiz biri sağlayıcı kotamızı ve makineyi tüketebiliyordu,
+     2) iç çağrı 127.0.0.1'den geldiği için `/api/audit`in IP anahtarlı 20/dk
+        sınırı TÜM MCP trafiğini tek kovaya topluyordu, yani tek saldırgan
+        meşru ajan kullanımını herkes için aç bırakıyordu.
+   ⚠️ Kimlik EKLENMEDİ bilerek: bu yüzey dış AI ajanları keşfedip çağırsın diye
+      public. Çözüm kapıyı kapatmak değil, kovayı daraltmak.
+   ⚠️ `router.use` ile İKİ FİİLE DE uygulanıyor (POST ve GET). GET 405 dönüyor
+      ama sayılmazsa sınır, fiil değiştirilerek atlatılabilirdi. */
+router.use(mcpLimiter);
 
 router.post('/', async (req, res) => {
   const body = req.body;

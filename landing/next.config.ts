@@ -165,6 +165,12 @@ const EXPRESS_YOLLARI = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
 
+  /* ⚠️ `x-powered-by: Next.js` başlığı kapatılıyor (08-18 güvenlik denetimi).
+     Tek başına bir açık değil ama saldırgana hangi çatıyı kullandığımızı
+     söylüyor ve bu, bilinen çatı zafiyetlerini denemenin ilk adımı. Express
+     tarafında aynısını helmet zaten kapatıyor; iki yüzey tutarsızdı. */
+  poweredByHeader: false,
+
   /* ⚠️⚠️ `standalone` ÜRETİM İÇİN ŞART. Next'in varsayılan çıktısı çalışmak
      için `node_modules`ın tamamına ihtiyaç duyuyor; standalone ise yalnız
      gerçekten kullanılan bağımlılıkları izleyip tek başına çalışan bir

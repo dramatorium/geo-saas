@@ -182,6 +182,38 @@ export const apiReadLimiter = rateLimit({
   store: makeStore('rl:apir:'),
 });
 
+/**
+ * `/mcp` — AI ajanlarına açık, KİMLİKSİZ, tam tarama tetikleyen uç.
+ *
+ * ⚠️⚠️ NEDEN VAR (08-18 güvenlik denetiminde ölçüldü). Bu uç hiçbir ara katman
+ *    olmadan bağlıydı: ne kimlik, ne hız sınırı. `services/mcp/server.js` →
+ *    `callAudit` her istekte içeriden `/api/audit`e tam bir site taraması
+ *    açıyor; yani her kimliksiz istek dış ağ çekimi, CPU ve motor kotası
+ *    harcıyor. İki ayrı sonuç doğuruyordu:
+ *
+ *      1) MALİYET: kimliksiz biri sınırsız tarama tetikleyip sağlayıcı
+ *         kotamızı ve makineyi tüketebiliyordu. (Bu depoda kota tükenmesinin
+ *         sahte bir skor düşüşü olarak göründüğü ölçülmüş bir olay var.)
+ *      2) SINIR ATLATMA: iç çağrı `127.0.0.1`den geldiği için `/api/audit`in
+ *         IP anahtarlı 20/dk sınırı TÜM MCP trafiğini tek kovaya topluyordu.
+ *         Yani tek saldırgan, meşru MCP kullanımını herkes için aç bırakıyordu.
+ *
+ * ⚠️ KİMLİK EKLENMEDİ, BİLEREK: bu uç "agentic web" yüzeyi, dış AI ajanları
+ *    keşfedip çağırsın diye public. Çözüm kapıyı kapatmak değil, kovayı
+ *    daraltmak.
+ *
+ * ⚠️ KENDİ ÖN EKİ VAR: `apiWriteLimiter`a bindirseydik landing'in public tarama
+ *    formu ile aynı kovayı paylaşırdı ve bir ajan trafiği gerçek ziyaretçiyi
+ *    429'a düşürürdü.
+ *
+ * ⚠️ 10/dk: meşru bir ajan saniyede onlarca tarama açmaz, insan hiç açmaz.
+ */
+export const mcpLimiter = rateLimit({
+  ...base,
+  max: 10,
+  store: makeStore('rl:mcp:'),
+});
+
 /* Teşekkür sayfasının makbuz doğrulaması (public, tek kullanımlık jeton).
    ⚠️ KENDİ ÖN EKİ VAR, `apiWriteLimiter`a BİNDİRİLMEDİ: o kova landing'in
       public audit/boost uçlarıyla paylaşılıyor ve IP başına 20/dk. Aynı
