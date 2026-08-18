@@ -1753,7 +1753,7 @@ async function renderBilling() {
      sayfasının özeti boş kalır) ama normal ürün kartı gibi çizilmemeli:
      ₺100'e PRO veren bir kart, gerçek paketlerin yanında satılık görünürdü.
      Ayrı bir uyarı bloğunda gösteriliyor. */
-  const testPaketi = packages.find((pkg) => pkg.testPaketi) || null;
+  const testPaketleri = packages.filter((pkg) => pkg.testPaketi);
   const planPackages = packages.filter((pkg) => pkg.plan && !pkg.testPaketi);
   const currentPlan = data.workspace?.plan || 'FREE';
   const subscription = data.workspace?.billingSubscription || null;
@@ -1800,25 +1800,33 @@ async function renderBilling() {
       </div>
     </section>
 
-    ${testPaketi ? `
+    ${testPaketleri.length ? `
     <section class="mb-7">
       <div class="card st-not st-not-wr">
         <div class="card-h">
           <div>
-            <div class="t">Sembolik test paketi</div>
+            <div class="t">Sembolik test paketleri</div>
             <div class="s">Ödeme hattının gerçekten para alıp almadığını denemek için. Gerçek müşteriye satılık değil.</div>
           </div>
           <span class="badge no">TEST</span>
         </div>
-        <div class="sub" style="margin-bottom:12px">
-          ${esc(testPaketi.name)} · <b>₺${esc(testPaketi.priceTRY)}</b> · tek çekim · ${esc(testPaketi.ayAdedi)} ay ·
-          plan <b>${esc(testPaketi.plan)}</b>
-        </div>
-        <div class="tiny" style="margin-bottom:12px">
-          Kartından gerçekten ₺${esc(testPaketi.priceTRY)} çekilir. Yukarıdaki fatura bilgilerini doldurup başlat.
-          Test bitince sunucuda <code>BILLING_TEST_PAKETI=false</code> yap.
-        </div>
-        <button type="button" data-checkout-package="${esc(testPaketi.id)}" class="btn btn-danger">₺${esc(testPaketi.priceTRY)} test ödemesi başlat</button>
+        ${testPaketleri.map((p) => {
+          const yinelenen = p.billingType === 'SUBSCRIPTION';
+          return `
+        <div style="margin-bottom:14px">
+          <div class="sub">
+            ${esc(p.name)} · <b>₺${esc(p.priceTRY)}</b> ·
+            ${yinelenen ? 'aylık <b>YİNELENEN</b> abonelik' : `tek çekim · ${esc(p.ayAdedi)} ay`} ·
+            plan <b>${esc(p.plan)}</b>
+          </div>
+          <div class="tiny" style="margin:6px 0 8px">
+            Kartından gerçekten ₺${esc(p.priceTRY)} çekilir.
+            ${yinelenen ? '<b>Bu abonelik iptal edilmezse HER AY tekrar çeker.</b> Test bitince iyzico panelinden iptal et; yalnız bayrağı kapatmak yetmez.' : ''}
+          </div>
+          <button type="button" data-checkout-package="${esc(p.id)}" class="btn btn-danger">₺${esc(p.priceTRY)} ${yinelenen ? 'abonelik' : 'tek çekim'} testi başlat</button>
+        </div>`;
+        }).join('')}
+        <div class="tiny">Yukarıdaki fatura bilgilerini doldurup başlat. Test bitince sunucuda <code>BILLING_TEST_PAKETI=false</code> yap.</div>
       </div>
     </section>` : ''}
 

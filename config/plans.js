@@ -671,6 +671,53 @@ function testPaketi() {
   });
 }
 
+/**
+ * ⚠️⚠️ SEMBOLİK ABONELİK TEST PAKETİ — ₺100/ay, YİNELENEN.
+ *
+ * NİYE VAR: banka kartının ABONELİKTE (yinelenen çekim) çalışıp çalışmadığını
+ * ₺9.000 riske atmadan denemek. Tek çekimde banka kartı 08-18'de doğrulandı;
+ * abonelik ayrı bir soru çünkü kartın SAKLANMASINI gerektiriyor.
+ *
+ * ⚠️ ÜÇ KOŞUL BİRDEN: `BILLING_TEST_PAKETI=true` VE iki plan referansı dolu.
+ *    Biri eksikse paket katalogda HİÇ YOK. Referanssız bir abonelik paketi
+ *    checkout anında `201052` verirdi; sessiz kalmaktansa hiç görünmesin.
+ * ⚠️ Planlar iyzico'da ELLE kurulur (`scripts/ops/iyzico-plan-ekle.js`), çünkü
+ *    abonelik tutarı sağlayıcı tarafındaki plandan geliyor, bizden değil.
+ * ⚠️ Kademesi PRO ve limitleri `yapay-zeka-danismanlik`ten: test paketi gerçek
+ *    paketten farklı yetki verirse test edilen şey ürün olmaz.
+ * ⚠️ YİNELENEN: iptal edilmezse HER AY ₺100 çeker. Test bitince aboneliği
+ *    iyzico panelinden iptal et, yalnız bayrağı kapatmak yetmez.
+ */
+export const TEST_ABONELIK_ID = 'yapay-zeka-danismanlik-abonelik-test-100';
+
+function testAbonelikPaketi() {
+  const giris = process.env.IYZICO_TEST_GIRIS_PLAN_REFERENCE;
+  const liste = process.env.IYZICO_TEST_LISTE_PLAN_REFERENCE;
+  if (!giris || !liste) return null;
+  const kaynak = BILLING_PACKAGES['yapay-zeka-danismanlik'];
+  return Object.freeze({
+    id: TEST_ABONELIK_ID,
+    name: 'Yapay Zeka Danışmanlığı (₺100 sembolik abonelik testi)',
+    billingType: 'SUBSCRIPTION',
+    interval: 'MONTHLY',
+    plan: kaynak.plan,
+    priceTRY: 100,
+    indirimliTRY: 100,
+    indirimAySayisi: 3,
+    iyzicoGirisPlanRefEnv: 'IYZICO_TEST_GIRIS_PLAN_REFERENCE',
+    iyzicoListePlanRefEnv: 'IYZICO_TEST_LISTE_PLAN_REFERENCE',
+    kaynakPaketId: 'yapay-zeka-danismanlik',
+    testPaketi: true,
+    limitler: kaynak.limitler,
+  });
+}
+
+/** Bayrak + referanslar tamamsa test aboneliğini döndürür, yoksa `null`. */
+export function getTestAbonelikPaketi() {
+  if (String(process.env.BILLING_TEST_PAKETI) !== 'true') return null;
+  return testAbonelikPaketi();
+}
+
 export const ONE_TIME_PACKAGES = Object.freeze({
   ...Object.fromEntries(
     ['seo-danismanlik', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik'].flatMap((id) => [
@@ -700,7 +747,12 @@ export function getOneTimePackage(packageId) {
  *    kademenin TAMAMINI alır — 08-14'te kapatılan deliğin aynısı.
  */
 export function getAnyPackage(packageId) {
-  return getBillingPackage(packageId) || getOneTimePackage(packageId);
+  const id = String(packageId || '').trim();
+  /* ⚠️ Test aboneliği `BILLING_PACKAGES`te DEĞİL (bayrağa bağlı), o yüzden
+     ayrıca aranıyor. Buraya eklenmezse checkout paketi bulamaz ve makbuzda
+     paket adı boş kalırdı. */
+  if (id === TEST_ABONELIK_ID) return getTestAbonelikPaketi();
+  return getBillingPackage(id) || getOneTimePackage(id);
 }
 
 export default {
@@ -708,6 +760,8 @@ export default {
   ONE_TIME_PACKAGES,
   YILLIK_AY_CARPANI,
   getOneTimePackage,
+  getTestAbonelikPaketi,
+  TEST_ABONELIK_ID,
   getAnyPackage,
   PLAN_LIMITS,
   RAKIP_HEPSI,

@@ -17,6 +17,7 @@ import {
   getBillingPackage,
   getAnyPackage,
   getOneTimePackage,
+  getTestAbonelikPaketi,
   TEST_PAKETI_ID,
 } from '../config/plans.js';
 import { AppError } from '../middleware/errorHandler.js';
@@ -45,15 +46,22 @@ import logger from '../services/logger.js';
  * ⚠️ Bayrak kapalıyken `getOneTimePackage` null döner ve liste hiç uzamaz.
  */
 function testPaketiKarti() {
-  const pkg = getOneTimePackage(TEST_PAKETI_ID);
-  if (!pkg) return [];
-  return [{
-    ...pkg,
-    limits: getPlanLimits(pkg.plan),
-    limitler: getPaketLimitleri(pkg.plan, pkg.id),
-    available: true,
-    testPaketi: true,
-  }];
+  /* ⚠️ İKİ TEST PAKETİ: tek çekim (banka kartı yolu) ve abonelik (yinelenen
+     çekim). İkincisi ayrıca iki plan referansı istiyor; yoksa `null` döner ve
+     listeye hiç girmez. */
+  return [getOneTimePackage(TEST_PAKETI_ID), getTestAbonelikPaketi()]
+    .filter(Boolean)
+    .map((pkg) => ({
+      ...pkg,
+      limits: getPlanLimits(pkg.plan),
+      limitler: getPaketLimitleri(pkg.plan, pkg.id),
+      /* ⚠️ `available` SABİT true: normal hesap `iyzicoGirisPlanRefEnv`e bakıyor
+         ve tek çekim paketinde o alan hiç yok, yani her zaman kapalı görünürdü.
+         Abonelik testinde referanslar zaten `getTestAbonelikPaketi` içinde
+         kontrol edilmiş durumda. */
+      available: true,
+      testPaketi: true,
+    }));
 }
 
 function billingPackages() {
