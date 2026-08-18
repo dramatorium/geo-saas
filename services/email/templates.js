@@ -118,4 +118,131 @@ export function renderAuthEmail({ purpose, link, text }) {
   };
 }
 
-export default { renderAuthEmail };
+/* ═══════════ ÖDEME ONAY E-POSTASI (08-18) ═══════════
+ *
+ * ⚠️⚠️ NEDEN VAR. Ödeme başarılı olduğunda müşteriye HİÇBİR ŞEY gitmiyordu.
+ *    Teşekkür sayfası paket adını ve tutarı gösteriyor ama o sayfa tek
+ *    kullanımlık, 15 dakikalık bir jetonla açılıyor: müşteri sekmeyi
+ *    kapatınca elinde yazılı hiçbir şey kalmıyordu. ₺9.000 ödeyip hiçbir
+ *    belge almamak destek yazışması üretir ve güven kaybettirir.
+ *
+ * ⚠️⚠️ BU BİR FATURA DEĞİL ve metin bunu açıkça söylüyor. Fatura ayrı bir
+ *    yasal belge ve elle kesiliyor (`services/billing/faturaTakibi.js`).
+ *    E-postada "faturanız" deyip fatura yerine geçtiğini ima etmek yanlış
+ *    olurdu; "faturanız hazırlanıyor" diyoruz.
+ *
+ * ⚠️ SÜRE SÖZÜ VERİLMİYOR. "24 saat içinde" gibi bir cümle, tutamayacağımız
+ *    bir taahhüt olurdu: fatura kesimi GİB portalında SMS imzası gerektiriyor
+ *    ve operatörün müsaitliğine bağlı.
+ *
+ * ⚠️ TUTAR KDV DAHİL yazılıyor (08-18 fiyatlandırma kararı). Ödeme ekranıyla
+ *    aynı cümleyi kurmak zorunda; ayrışırsa müşteri iki farklı sayı görür.
+ */
+
+/** Ödeme onayının satır tablosu (etiket/değer çiftleri). */
+function detaySatirlari(satirlar) {
+  return satirlar
+    .filter(([, deger]) => deger !== null && deger !== undefined && deger !== '')
+    .map(([etiket, deger]) => `
+            <tr>
+              <td style="padding:7px 0;font-size:14px;color:#64748b;">${escapeHtml(etiket)}</td>
+              <td style="padding:7px 0;font-size:14px;color:#18212f;text-align:right;font-weight:600;">${escapeHtml(deger)}</td>
+            </tr>`)
+    .join('');
+}
+
+/**
+ * Ödeme onay e-postası.
+ *
+ * @param {object} p
+ * @param {string} p.paketAdi
+ * @param {string} p.tutarYazi   Biçimlenmiş tutar (ör. "₺9.000")
+ * @param {string} p.tarihYazi
+ * @param {string} p.odemeKimligi  Destek bu numarayla kaydı buluyor
+ * @param {string} [p.panelLinki]
+ * @param {boolean} [p.yenileme]   Abonelik yenilemesi mi (ilk ödeme değil)
+ */
+export function renderOdemeOnayEmail({
+  paketAdi, tutarYazi, tarihYazi, odemeKimligi, panelLinki = null, yenileme = false,
+}) {
+  const baslik = yenileme ? 'Aboneliğiniz yenilendi' : 'Ödemeniz alındı';
+  /* ⚠️ YENİLEMEDE FARKLI CÜMLE, bilerek: aboneliğini unutmuş bir müşteriye
+     "ödemeniz alındı" demek yetmiyor, PARANIN NEDEN ÇEKİLDİĞİNİ söylemek
+     gerekiyor. Bunu söylememek itiraz ve iade talebi üretir. */
+  const giris = yenileme
+    ? 'Aboneliğiniz yenilendi ve ödemeniz kartınızdan tahsil edildi.'
+    : 'Ödemeniz başarıyla alındı, planınız hesabınıza tanımlandı.';
+
+  const satirlar = [
+    ['Paket', paketAdi],
+    ['Tutar', tutarYazi ? `${tutarYazi} (KDV dahil)` : null],
+    ['Tarih', tarihYazi],
+    ['Ödeme numarası', odemeKimligi],
+  ];
+
+  const metin = [
+    baslik,
+    '',
+    giris,
+    '',
+    ...satirlar.filter(([, d]) => d).map(([e, d]) => `${e}: ${d}`),
+    '',
+    'Faturanız hazırlanıyor ve hazır olduğunda tarafınıza iletilecek.',
+    ...(panelLinki ? ['', `Ödeme geçmişiniz: ${panelLinki}`] : []),
+    '',
+    'Bu e-posta bir fatura değildir.',
+    '',
+    `${BRAND} ekibi`,
+  ].join('\n');
+
+  const html = `<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${escapeHtml(baslik)}</title>
+  </head>
+  <body style="margin:0;background:#f6f8fb;color:#18212f;font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f8fb;padding:32px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #e5e9f0;border-radius:8px;">
+            <tr>
+              <td style="padding:28px 28px 10px;font-size:14px;font-weight:700;color:#0f766e;">${BRAND}</td>
+            </tr>
+            <tr>
+              <td style="padding:0 28px 8px;">
+                <h1 style="margin:0;font-size:22px;line-height:1.35;color:#18212f;">${escapeHtml(baslik)}</h1>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 28px 18px;font-size:15px;line-height:1.6;color:#334155;">${escapeHtml(giris)}</td>
+            </tr>
+            <tr>
+              <td style="padding:0 28px 20px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #e5e9f0;border-bottom:1px solid #e5e9f0;">${detaySatirlari(satirlar)}
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 28px 20px;font-size:14px;line-height:1.6;color:#334155;">Faturanız hazırlanıyor ve hazır olduğunda tarafınıza iletilecek.</td>
+            </tr>${panelLinki ? `
+            <tr>
+              <td style="padding:0 28px 24px;">
+                <a href="${escapeHtml(panelLinki)}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 18px;border-radius:6px;">Ödeme geçmişim</a>
+              </td>
+            </tr>` : ''}
+            <tr>
+              <td style="padding:18px 28px 28px;border-top:1px solid #e5e9f0;font-size:13px;line-height:1.55;color:#64748b;">Bu e-posta bir fatura değildir. Sorunuz varsa bu iletiyi yanıtlayabilirsiniz.</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  return { subject: `${BRAND} · ${baslik}`, text: metin, html };
+}
+
+export default { renderAuthEmail, renderOdemeOnayEmail };

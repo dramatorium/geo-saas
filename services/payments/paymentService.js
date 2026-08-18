@@ -29,6 +29,9 @@ import { tekCekimSuresiniUzat, abonelikDevraldi } from '../billing/planExpiry.js
    VKN/TCKN'si ve adresi gerekiyor ve bunlar SATIŞ ANINDAKİ hâliyle lazım. */
 import { normalizeBillingProfile } from './billingProfile.js';
 import { faturaKaydiAc } from '../billing/faturaTakibi.js';
+/* ⚠️ Ödeme onayı müşteriye: teşekkür sayfası tek kullanımlık ve 15 dakikalık,
+   sekme kapanınca müşterinin elinde yazılı hiçbir şey kalmıyordu. */
+import { odemeOnayiGonder } from '../billing/odemeBildirimi.js';
 
 const PROVIDER = 'iyzico';
 
@@ -386,6 +389,8 @@ export async function processOneTimeCallback({ token }) {
      ödeme akışını bozmamalı. Para alındı, plan verildi; burada bir sorun
      olursa operatör eksik faturayı bekleyenler listesinde görür. */
   await faturaKaydiAc(guncel);
+  /* ⚠️ Fatura kaydıyla AYNI kural: hatası yutuluyor, ödeme akışı etkilenmiyor. */
+  await odemeOnayiGonder(guncel);
 
   logger.info('[billing] tek çekim tamamlandı, plan verildi', {
     paymentId: payment.id, workspaceId: payment.workspaceId,
@@ -469,6 +474,7 @@ export async function processIyzicoCallback({ token }) {
      bekleyenler listesinde görür. */
   if (provisioned?.provisioned && provisioned.payment) {
     await faturaKaydiAc(provisioned.payment);
+    await odemeOnayiGonder(provisioned.payment);
   }
   return {
     ...provisioned,
@@ -578,6 +584,10 @@ export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
      açsaydık 2. aydan itibaren her tahsilat sessizce faturasız kalırdı. */
   if (sonuc?.provisioned && sonuc.payment) {
     await faturaKaydiAc(sonuc.payment);
+    /* ⚠️⚠️ `yenileme: true`: aboneliğini unutmuş müşteriye yalnız "ödemeniz
+       alındı" demek yetmiyor, paranın NEDEN çekildiğini söylemek gerekiyor.
+       Söylemezsek itiraz ve iade talebi üretir. */
+    await odemeOnayiGonder(sonuc.payment, { yenileme: true });
   }
   return sonuc;
 }
