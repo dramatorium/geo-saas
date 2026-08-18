@@ -71,6 +71,23 @@ test('⚠️⚠️ GEO_SAAS_VERSION sabiti de header ile aynı (SUNUCUYA GİDEN 
   assert.equal(sabit, version, 'GEO_SAAS_VERSION header sürümüyle aynı olmalı (sunucuya bu gidiyor)');
 });
 
+test('readme changelog GÜNCEL sürümü anlatıyor', () => {
+  /* Sürüm başlığı ve `Stable tag` yükseltilip changelog'a bölüm eklenmeyince,
+     müşteri WordPress'te "güncelleme var" görüyor ama neyin değiştiğini
+     okuyamıyor. 2026-08-19'da ölçüldü: başlık ve Stable tag 1.14.1, en yeni
+     changelog kaydı 1.14.0. Atlanan sürüm, teslim yolunu tümüyle açan iki
+     düzeltmeyi taşıyordu; yani anlatılmayan şey en çok anlatılması gereken
+     şeydi. Sürüm yükseltmek ile değişikliği yazmak aynı işin iki yarısı. */
+  const plugin = readFileSync(path.join(SOURCE, 'geo-saas-injector.php'), 'utf8');
+  const readme = readFileSync(path.join(SOURCE, 'readme.txt'), 'utf8');
+  const version = plugin.match(/^\s*\* Version:\s*([^\s]+)\s*$/m)?.[1];
+  assert.ok(version, 'plugin Version header gerekli');
+  assert.match(
+    readme, new RegExp(`^= ${version.replace(/\./g, '\\.')} =$`, 'm'),
+    `readme changelog'unda "= ${version} =" bölümü yok; sürüm yükseltildi ama ne değiştiği yazılmadı`,
+  );
+});
+
 test('makbuz sürüm yedeği elle yazılmış bir SÜRÜM DEĞİL', () => {
   /* Yedek olarak sabit bir sürüm yazmak DÖRDÜNCÜ kopya üretir: sabit
      güncellenince yedek eskir ve sunucuya yanlış sürüm bildirir, üstelik

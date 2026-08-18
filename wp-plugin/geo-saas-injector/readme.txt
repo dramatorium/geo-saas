@@ -42,6 +42,10 @@ Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça oto
 
 == Changelog ==
 
+= 1.14.1 =
+* Studio teslimi hiç çalışmıyordu, iki ayrı sebeple: (a) paylaşılan sır eklentiye girilemiyordu (ayar alanı yoktu, seçenek yalnız okunuyordu) ve istek 403 `okami_not_configured` alıyordu; (b) imza sözleşmesi iki dilde ayrışmıştı. Kanonik dize `tenantId`/`documentId`/`revisionId` içeriyor; Node bunları gerçek değerlerle imzalarken gövdede MANIFEST İÇİNDE gönderiyordu, PHP tarafı `get_param()` ile üst düzey okuyup üçünü de boş dize sanıyordu ve her teslim 401 `okami_bad_signature` alıyordu. Üç alan artık her iki gövdede de üst düzeyde.
+* Sürüm sabiti (`GEO_SAAS_VERSION`) eklenti başlığıyla hizalandı. Sabit makbuzda `plugin.version` olarak sunucuya gidiyor; ayrışıkken sunucu her kurulumun bir eski sürüm çalıştırdığını sanıyordu.
+
 = 1.14.0 =
 * Connector v2: tenant anahtarı yalnız HTTPS kimlik başlığında taşınır; manifest istekleri ve STORED receipt'leri ayrıca HMAC-SHA256 ile imzalanır. Timestamp + nonce replay koruması eklendi.
 * Manifest asset'leri site origin'i, protokol, izinli tip, byte boyutu ve SHA-256 özeti doğrulanmadan uygulanmaz.
