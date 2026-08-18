@@ -25,6 +25,10 @@ import {
    unutulur ve iptal etmiş müşteri tek çekim yapamaz hâle gelir. */
 import { TERMINAL_ABONELIK_DURUMLARI } from '../billing/planLimits.js';
 import { tekCekimSuresiniUzat, abonelikDevraldi } from '../billing/planExpiry.js';
+/* ⚠️ Fatura bilgisi ÖDEMEYE yazılıyor: fatura kesmek için müşterinin unvanı,
+   VKN/TCKN'si ve adresi gerekiyor ve bunlar SATIŞ ANINDAKİ hâliyle lazım. */
+import { normalizeBillingProfile } from './billingProfile.js';
+import { faturaKaydiAc } from '../billing/faturaTakibi.js';
 
 const PROVIDER = 'iyzico';
 
@@ -157,6 +161,14 @@ export async function createCheckout({ workspaceId, userId, packageId, billingPr
       currency: 'TRY',
       status: 'PENDING',
       rawPayload: checkout.raw,
+      /* ⚠️⚠️ FATURA BİLGİSİ SATIŞ ANINDA DONDURULUYOR. Bu alan olmadan fatura
+         KESİLEMİYOR: profil iyzico'ya iletilip unutuluyordu. Canlı bir profil
+         referansı değil anlık görüntü, çünkü müşteri sonradan adresini
+         değiştirse bile o satışın faturası eski adrese kesilmiş olmalı.
+         ⚠️ `normalizeBillingProfile` zaten yukarıda checkout içinde koştu ve
+            geçersizse fırlattı; burada ikinci kez çağırmak yalnız aynı
+            normalleşmiş şekli almak için, ek doğrulama değil. */
+      billingSnapshot: normalizeBillingProfile(billingProfile),
     },
   });
 
@@ -256,6 +268,9 @@ export async function createOneTimeCheckout({ workspaceId, userId, packageId, bi
          indirimi uygulamış olur. */
       amount: formatTRY(pkg.priceTRY),
       currency: 'TRY',
+      /* ⚠️ Abonelik yolundakiyle aynı gerekçe: fatura kesmek için satış
+         anındaki müşteri bilgisi gerekiyor. */
+      billingSnapshot: normalizeBillingProfile(billingProfile),
       status: 'PENDING',
       rawPayload: checkout.raw,
     },
@@ -367,6 +382,10 @@ export async function processOneTimeCallback({ token }) {
   await tekCekimSuresiniUzat(payment.workspaceId, {
     plan: pkg.plan, ayAdedi: pkg.ayAdedi, packageId: pkg.id,
   });
+  /* ⚠️ Fatura kaydı planı verdikten SONRA ve hatası yutuluyor: fatura takibi
+     ödeme akışını bozmamalı. Para alındı, plan verildi; burada bir sorun
+     olursa operatör eksik faturayı bekleyenler listesinde görür. */
+  await faturaKaydiAc(guncel);
 
   logger.info('[billing] tek çekim tamamlandı, plan verildi', {
     paymentId: payment.id, workspaceId: payment.workspaceId,
@@ -443,6 +462,14 @@ export async function processIyzicoCallback({ token }) {
 
   const result = await retrieveIyzicoSubscriptionCheckout({ token: cleanToken });
   const provisioned = await provisionSubscriptionCheckout(cleanToken, result);
+  /* ⚠️ İŞLEMİN (transaction) DIŞINDA, bilerek. `faturaKaydiAc` hatasını
+     yutuyor ve bu ancak işlem dışında anlamlı: içeride yutulan bir hata bile
+     işlemi kirletebilir, üstelik fatura kaydı ödeme sağlamasının parçası
+     değil. Kayıt açılamazsa ödeme yine geçerli, operatör eksik faturayı
+     bekleyenler listesinde görür. */
+  if (provisioned?.provisioned && provisioned.payment) {
+    await faturaKaydiAc(provisioned.payment);
+  }
   return {
     ...provisioned,
     payment: provisioned.payment ? publicPayment(provisioned.payment) : null,
@@ -493,7 +520,7 @@ export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
   const detail = detailResult?.data || {};
   const success = eventType === 'subscription.order.success' && detail.subscriptionStatus === 'ACTIVE';
 
-  return prisma.$transaction(async (tx) => {
+  const sonuc = await prisma.$transaction(async (tx) => {
     const existingPayment = await tx.payment.findUnique({ where: { providerRef: payload.orderReferenceCode } });
     if (existingPayment) return { payment: existingPayment, provisioned: false, idempotentReplay: true };
     const pkg = getBillingPackage(subscription.packageId);
@@ -545,6 +572,14 @@ export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
       : await tx.workspace.findUnique({ where: { id: subscription.workspaceId } });
     return { payment, workspace, provisioned: success, failed: !success, idempotentReplay: false };
   });
+
+  /* ⚠️ İŞLEMİN DIŞINDA (checkout yolundakiyle aynı gerekçe). Yenileme
+     dönemlerinin de faturası kesilmeli; yalnız ilk ödemeye fatura kaydı
+     açsaydık 2. aydan itibaren her tahsilat sessizce faturasız kalırdı. */
+  if (sonuc?.provisioned && sonuc.payment) {
+    await faturaKaydiAc(sonuc.payment);
+  }
+  return sonuc;
 }
 
 /* ═══════════ ABONELİK İPTALİ (08-18) ═══════════ */

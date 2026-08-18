@@ -767,6 +767,7 @@ model Workspace {
   tenants    Tenant[]
   users      User[]
   payments   Payment[]
+  invoices   Invoice[]
   billingSubscription BillingSubscription?
   usageReservations UsageReservation[]
   usageEvents UsageEvent[]
@@ -847,11 +848,80 @@ model Payment {
   status         PaymentStatus @default(PENDING)
   planGranted    Plan?
   rawPayload     Json?
+  /// ⚠️⚠️ SATIŞ ANINDAKİ FATURA BİLGİSİ (08-18). Bu alan olmadan FATURA
+  /// KESİLEMİYOR: profil checkout'ta iyzico'ya iletilip unutuluyordu, hiçbir
+  /// yere yazılmıyordu. Fatura kesmek için müşterinin unvanı, VKN/TCKN'si ve
+  /// adresi gerekiyor ve bunlar ödeme ANINDAKİ hâliyle lazım; müşteri sonradan
+  /// adresini değiştirse bile o satışın faturası eski adrese kesilmiş olmalı.
+  /// Bu yüzden anlık görüntü, canlı bir profil referansı değil.
+  /// ⚠️ Şekli `services/payments/billingProfile.js` → `normalizeBillingProfile`
+  ///    çıktısı, artı fatura için eklenen `unvan` ve `vergiDairesi`.
+  /// ⚠️ KVKK: kişisel veri içeriyor (TCKN, adres). Saklama gerekçesi yasal
+  ///    fatura yükümlülüğü; hesap silinince `onDelete: Cascade` ile gidiyor.
+  billingSnapshot Json?
   createdAt      DateTime      @default(now())
   paidAt         DateTime?
 
+  /// Bu ödemenin faturası (kesildiyse).
+  invoice        Invoice?
+
   @@index([workspaceId, createdAt])
   @@index([status])
+}
+
+/// Bir ödemenin faturası.
+///
+/// ⚠️⚠️ NEDEN VAR (08-18). Fatura kesmek yasal yükümlülük ama hiçbir yerde
+///    "bu ödemenin faturası kesildi mi" bilgisi yoktu. Ödemeler birikirken
+///    hangisinin faturasının kesildiğini hatırlamak elle takip edilemez ve
+///    atlanan bir fatura sonradan pahalıya patlar.
+///
+/// ⚠️⚠️ SAĞLAYICIDAN BAĞIMSIZ. Bugün fatura FastEntegre panelinden elle
+///    kesiliyor olabilir, yarın bir entegratörün API'siyle otomatik kesilir.
+///    Bu tablo ikisinde de aynı: `providerRef` ve `invoiceNumber` dolduğunda
+///    otomatik, operatör elle işaretlediğinde manuel. Model değişmiyor.
+///
+/// ⚠️ BELGE TÜRÜ TAHMİN EDİLMİYOR. Müşteri e-Fatura mükellefiyse e-Arşiv
+///    kesmek geçerli belge üretmez. Tür bilinmiyorsa `BELIRSIZ` kalıyor ve
+///    operatöre soruluyor; yanlış tür kesmektense sormak.
+model Invoice {
+  id          String        @id @default(cuid())
+  /// ⚠️ Ödeme başına TEK fatura: aynı tahsilat için iki belge kesilemez.
+  paymentId   String        @unique
+  payment     Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  belgeTuru   BelgeTuru     @default(BELIRSIZ)
+  durum       FaturaDurumu  @default(BEKLIYOR)
+  /// Sağlayıcı tarafındaki kimlik (otomatik kesimde dolu, elle kesimde boş).
+  providerRef String?
+  /// GİB fatura numarası / seri-sıra. Elle kesimde operatör giriyor.
+  invoiceNumber String?
+  /// Faturanın kesildiği an (durum ISSUED olduğunda).
+  issuedAt    DateTime?
+  /// Başarısızlıkta sebep; operatör ne olduğunu görebilsin.
+  hataMesaji  String?
+  /// Operatör notu (elle kesimde "şu tarihte portalden kesildi" gibi).
+  not         String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  /// Bekleyen faturaların listesi tek sorgu: durum + tarih.
+  @@index([durum, createdAt])
+  @@index([workspaceId])
+}
+
+enum BelgeTuru {
+  BELIRSIZ  /// müşterinin e-Fatura mükellefiyeti bilinmiyor
+  E_FATURA  /// alıcı e-Fatura mükellefi (kapalı sistem, sistemden sisteme)
+  E_ARSIV   /// alıcı e-Fatura mükellefi DEĞİL (e-posta/çıktı ile iletilir)
+}
+
+enum FaturaDurumu {
+  BEKLIYOR  /// ödeme alındı, fatura henüz kesilmedi
+  KESILDI
+  BASARISIZ /// sağlayıcı reddetti; `hataMesaji` doldu
+  IPTAL     /// fatura iptal edildi
 }
 
 /// Iyzico tekrarlayan plan aboneliği. Workspace başına tek aktif yaşam döngüsü tutulur.

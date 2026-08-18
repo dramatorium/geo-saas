@@ -292,7 +292,16 @@ const TABLES = {
      süpürme onları yanlışlıkla CONSUMED yazardı. */
   usageReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null, consumeFailedAt: null, consumeFailReason: null } },
   usageEvent: { unique: ['id', 'reservationId'] },
-  payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', planGranted: null, paidAt: null } },
+  payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', planGranted: null, paidAt: null, billingSnapshot: null } },
+  /* ⚠️ `paymentId` TEKİL: aynı tahsilat için iki fatura kesilemez. Kısıt
+     burada kaydedilmezse "ödeme başına tek fatura" testi sahte geçer. */
+  invoice: {
+    unique: ['id', 'paymentId'],
+    defaults: {
+      belgeTuru: 'BELIRSIZ', durum: 'BEKLIYOR', providerRef: null,
+      invoiceNumber: null, issuedAt: null, hataMesaji: null, not: null,
+    },
+  },
   billingSubscription: { unique: ['id', 'workspaceId', 'subscriptionReferenceCode'] },
   edgeApiKey: { unique: ['id', 'keyHash'], defaults: { label: null, revokedAt: null, lastUsedAt: null } },
   wordpressInstallation: {
