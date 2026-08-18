@@ -1,16 +1,26 @@
 /**
- * FREE PLANDA NAVBAR: YALNIZ GENEL BAKIŞ.
+ * PAKETE GÖRE NAVBAR: HANGİ PLAN HANGİ SEKMEYİ GÖRÜYOR.
  *
- * ⚠️⚠️ KULLANICI KARARI (08-18): ücretsiz hesapta üst menüde yalnız Genel Bakış
- *    görünsün, diğer altı sekme HİÇ ÇİZİLMESİN. Üç seçenek arasından
- *    (kilit rozeti + kilitli ekran / uyarı balonu / tamamen gizleme) bu seçildi.
+ * ⚠️⚠️ KULLANICI KARARLARI (08-18):
+ *      · FREE      → yalnız Genel Bakış; diğer altı sekme HİÇ çizilmesin.
+ *      · SEO paketi → İçerik, Studio ve Kurulum gizli; AI Görünürlük ve
+ *        Rakipler AÇIK kalsın.
+ *
+ * ⚠️⚠️ SEO'DAKİ İKİ EKRAN NEDEN AÇIK. İlk istek "SEO'da yalnız Genel Bakış,
+ *    Öncelikli Aksiyonlar ve SEO görünsün" idi ve ödenmiş iki hakkı
+ *    ulaşılamaz kılıyordu: paket ayda 2 AI ölçümü veriyor (sonucu AI
+ *    Görünürlük ekranında) ve 3 rakip veriyor ("Rakip ekle" düğmesi yalnız
+ *    Rakipler ekranında). Üstelik `config/plans.js` SEO paketinin başında
+ *    08-14'te kullanıcının birebir sözünü taşıyor: "SEO pakette ai ölçüm
+ *    olmalı freedeki gibi". Çelişki gösterildi, karar ekranları açık bırakmak
+ *    oldu. Bu dosya o kararı kilitliyor.
  *
  * ⚠️⚠️ EN ÖNEMLİ İDDİA "GİZLENİYOR" DEĞİL, "BİLİNMİYORKEN GİZLENMİYOR".
  *    Yetki yükü `/api/v1/billing/status`ten geliyor ve o uç tökezleyebilir.
  *    Plan bilinmiyorken gizleseydik, ödeme yapmış müşteri geçici bir hatada
- *    kendi panelinde altı sekmesini birden kaybederdi. Yanlış tarafta hata
- *    yapmanın bedeli burada asimetrik: fazla göstermek bir görünüm kusuru,
- *    fazla gizlemek müşteriyi ürününden kilitlemek.
+ *    sekmelerini kaybederdi. Yanlış tarafta hata yapmanın bedeli asimetrik:
+ *    fazla göstermek görünüm kusuru, fazla gizlemek müşteriyi ürününden
+ *    kilitlemek.
  *
  * ⚠️ İDDİALAR DAVRANIŞSAL: gerçek fonksiyonlar kaynaktan çıkarılıp sahte DOM
  *    üstünde ÇALIŞTIRILIYOR ve DOM'un markup'ı da panelin KENDİ kaynağından
@@ -22,6 +32,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as cheerio from 'cheerio';
 import { panelKaynagi } from './helpers/panelKaynak.js';
+import { getBillingPackage, getOneTimePackage } from '../config/plans.js';
 
 const KAYNAK = panelKaynagi();
 
@@ -48,11 +59,7 @@ function domKur() {
     remove: () => { $(el).remove(); },
   });
   return {
-    $,
-    kok: {
-      querySelectorAll: (sel) => $('#kok').find(sel).toArray().map(sar),
-    },
-    /* Bir yüzeyde kalan ekran anahtarları. */
+    kok: { querySelectorAll: (sel) => $('#kok').find(sel).toArray().map(sar) },
     kalanlar: (yuzey) => $('#kok').find(`${yuzey} a[data-screen]`).toArray().map((e) => $(e).attr('data-screen')),
   };
 }
@@ -71,109 +78,165 @@ function fonksiyonKaynagi(imza) {
   throw new Error(`kapanis bulunamadi: ${imza}`);
 }
 
-const LISTE_KAYNAGI = (() => {
-  const m = KAYNAK.match(/const FREE_GIZLI_EKRANLAR = \[[^\]]*\];/);
-  assert.ok(m, 'FREE_GIZLI_EKRANLAR tanimi bulunamadi');
-  return m[0];
+const HARITA_KAYNAGI = (() => {
+  const bas = KAYNAK.indexOf('const PAKET_GIZLI_EKRANLAR = Object.freeze({');
+  assert.notEqual(bas, -1, 'PAKET_GIZLI_EKRANLAR tanimi bulunamadi');
+  const son = KAYNAK.indexOf('});', bas);
+  return KAYNAK.slice(bas, son + 3);
 })();
 
-/** Gerçek `ucretsizPlanMi` + `navKilidiniUygula`yı sahte ortamda kurar. */
-function ortamKur({ plan, role = 'CLIENT' }) {
+/** Gerçek harita + `paketKoku` + `gizliEkranlar` + `navKilidiniUygula`. */
+function ortamKur({ plan, packageId = null, role = 'CLIENT' } = {}) {
   const dom = domKur();
   const govde = [
-    LISTE_KAYNAGI,
-    fonksiyonKaynagi('function ucretsizPlanMi()'),
-    fonksiyonKaynagi('function navKilidiniUygula()'),
-    'return { ucretsizPlanMi, navKilidiniUygula, FREE_GIZLI_EKRANLAR };',
+    HARITA_KAYNAGI,
+    fonksiyonKaynagi('function paketKoku(id){'),
+    fonksiyonKaynagi('function gizliEkranlar(){'),
+    fonksiyonKaynagi('function navKilidiniUygula(){'),
+    'return { paketKoku, gizliEkranlar, navKilidiniUygula, PAKET_GIZLI_EKRANLAR };',
   ].join('\n');
   const fabrika = new Function('store', '_panelYetki', 'view', govde);
-  const api = fabrika({ role }, plan === undefined ? null : { plan }, () => dom.kok);
-  return { dom, ...api };
+  const yetki = plan === undefined ? null : { plan, packageId };
+  return { dom, ...fabrika({ role }, yetki, () => dom.kok) };
+}
+
+/** Bir plan/paket için navbarda kalanlar. */
+function navSonucu(arg) {
+  const o = ortamKur(arg);
+  o.navKilidiniUygula();
+  return o.dom.kalanlar('.nav');
 }
 
 /* ─────────────── ön koşul ─────────────── */
 
 test('ON KOSUL: navbar gercekten yedi ekran tasiyor', () => {
-  /* Bu düşerse aşağıdaki testler yanlış markup üstünde koşuyor demektir. */
-  const dom = domKur();
-  const nav = dom.kalanlar('.nav');
-  assert.equal(nav.length, 7, `navbar ${nav.length} sekme tasiyor, 7 bekleniyordu: ${nav.join(',')}`);
+  const nav = domKur().kalanlar('.nav');
+  assert.equal(nav.length, 7, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
   assert.ok(nav.includes('overview'), 'overview navbarda yok');
 });
 
-/* ─────────────── plan tespiti ─────────────── */
-
-test('PLAN: FREE true, PRO false, bilinmiyorsa null', () => {
-  assert.equal(ortamKur({ plan: 'FREE' }).ucretsizPlanMi(), true);
-  assert.equal(ortamKur({ plan: 'PRO' }).ucretsizPlanMi(), false);
-  assert.equal(ortamKur({ plan: 'AGENCY' }).ucretsizPlanMi(), false);
-  assert.equal(ortamKur({ plan: undefined }).ucretsizPlanMi(), null, 'yetki yoksa null donmeli');
+test('ON KOSUL: SEO paketi katalogda ve tek cekim kardesi de var', () => {
+  /* `paketKoku` indirgemesinin ölçecek bir şeyi olsun. */
+  assert.ok(getBillingPackage('seo-danismanlik'), 'abonelik SEO paketi yok');
+  assert.ok(getOneTimePackage('seo-danismanlik-tek-aylik'), 'tek cekim SEO paketi yok');
 });
 
-test('PLAN: ADMIN hicbir zaman kisitlanmiyor', () => {
-  /* Operatör kendi panelinde her ekranı görmek zorunda; aksi hâlde destek
-     verirken müşterinin şikâyet ettiği ekrana bakamaz. */
-  assert.equal(ortamKur({ plan: 'FREE', role: 'ADMIN' }).ucretsizPlanMi(), false);
-});
-
-/* ─────────────── asıl davranış ─────────────── */
+/* ─────────────── FREE ─────────────── */
 
 test('⚠️⚠️ FREE: navbarda YALNIZ Genel Bakis kaliyor', () => {
-  const o = ortamKur({ plan: 'FREE' });
-  o.navKilidiniUygula();
-  assert.deepEqual(o.dom.kalanlar('.nav'), ['overview']);
+  assert.deepEqual(navSonucu({ plan: 'FREE' }), ['overview']);
 });
 
-test('⚠️ FREE: MOBIL CEKMECE de temizleniyor', () => {
-  /* Yalnız üst çubuğu temizlemek, telefonda kullanıcıya ikinci bir kapı
-     bırakırdı; iki liste ayrı markup. */
+test('⚠️ FREE: MOBIL CEKMECE ve FOOTER da temizleniyor', () => {
+  /* Yalnız üst çubuğu temizlemek kullanıcıya ikinci bir kapı bırakırdı. */
   const o = ortamKur({ plan: 'FREE' });
   o.navKilidiniUygula();
-  assert.deepEqual(o.dom.kalanlar('.drawer'), ['overview']);
+  assert.deepEqual(o.dom.kalanlar('.drawer'), ['overview'], 'cekmece temizlenmemis');
+  assert.deepEqual(o.dom.kalanlar('.foot-col'), ['overview'], 'footer temizlenmemis');
 });
 
-test('⚠️ FREE: FOOTER baglantilari da temizleniyor', () => {
-  /* Footer'daki "Ürün" sütunu aynı `data-screen` bağlantılarını taşıyor. */
-  const o = ortamKur({ plan: 'FREE' });
-  o.navKilidiniUygula();
-  assert.deepEqual(o.dom.kalanlar('.foot-col'), ['overview']);
+/* ─────────────── SEO paketi ─────────────── */
+
+test('⚠️⚠️ SEO PAKETI: Icerik, Studio ve Kurulum gizli', () => {
+  const kalan = navSonucu({ plan: 'PRO', packageId: 'seo-danismanlik' });
+  for (const gizli of ['content', 'studio', 'setup']) {
+    assert.ok(!kalan.includes(gizli), `${gizli} SEO paketinde hala gorunuyor`);
+  }
 });
 
-test('PRO: hicbir sekme kaldirilmiyor', () => {
-  const o = ortamKur({ plan: 'PRO' });
-  const once = o.dom.kalanlar('.nav');
-  o.navKilidiniUygula();
-  assert.deepEqual(o.dom.kalanlar('.nav'), once);
+test('⚠️⚠️ SEO PAKETI: AI Gorunurluk ve Rakipler ACIK KALIYOR', () => {
+  /* Paket ayda 2 AI ölçümü ve 3 rakip veriyor; bu ekranlar gizlenirse
+     müşteri ödediği haklara ULAŞAMAZ ("Rakip ekle" yalnız Rakipler
+     ekranında). `config/plans.js`teki 08-14 kararının ("SEO pakette ai ölçüm
+     olmalı freedeki gibi") panel tarafındaki karşılığı bu test. */
+  const kalan = navSonucu({ plan: 'PRO', packageId: 'seo-danismanlik' });
+  assert.ok(kalan.includes('visibility'), 'AI Gorunurluk gizlenmis; ayda 2 olcum ulasilamaz');
+  assert.ok(kalan.includes('competitors'), 'Rakipler gizlenmis; 3 rakip eklenemez');
+  assert.ok(kalan.includes('seo'), 'SEO ekrani gizlenmis');
+  assert.ok(kalan.includes('overview'), 'Genel Bakis gizlenmis');
+});
+
+test('⚠️⚠️ SEO TEK CEKIM kardesi AYNI kisiti aliyor', () => {
+  /* Banka kartıyla ödeyenin paket kimliği `-tek-aylik` ekliyle geliyor. Bu
+     indirgeme olmadan aynı parayı ödeyen iki müşteri farklı yüzey görürdü. */
+  const aylik = navSonucu({ plan: 'PRO', packageId: 'seo-danismanlik-tek-aylik' });
+  const yillik = navSonucu({ plan: 'PRO', packageId: 'seo-danismanlik-tek-yillik' });
+  const abonelik = navSonucu({ plan: 'PRO', packageId: 'seo-danismanlik' });
+  assert.deepEqual(aylik, abonelik, 'aylik tek cekim farkli yuzey goruyor');
+  assert.deepEqual(yillik, abonelik, 'yillik tek cekim farkli yuzey goruyor');
+});
+
+test('PAKET KOKU: yalniz tek cekim ekini soyuyor', () => {
+  const { paketKoku } = ortamKur({ plan: 'PRO' });
+  assert.equal(paketKoku('seo-danismanlik-tek-aylik'), 'seo-danismanlik');
+  assert.equal(paketKoku('seo-danismanlik-tek-yillik'), 'seo-danismanlik');
+  assert.equal(paketKoku('seo-danismanlik'), 'seo-danismanlik');
+  assert.equal(paketKoku(null), null);
+});
+
+/* ─────────────── kısıtsız durumlar ─────────────── */
+
+test('UST PAKETLER: hicbir sekme kaldirilmiyor', () => {
+  const tam = domKur().kalanlar('.nav');
+  assert.deepEqual(navSonucu({ plan: 'PRO', packageId: 'yapay-zeka-danismanlik' }), tam);
+  assert.deepEqual(navSonucu({ plan: 'PRO', packageId: 'kurumsal-danismanlik' }), tam);
+});
+
+test('ELLE VERILEN PLAN (paket yok): hicbir sekme kaldirilmiyor', () => {
+  /* Operatörün elle PRO yaptığı workspace'te `packageId` boş; kısıt yok. */
+  assert.deepEqual(navSonucu({ plan: 'PRO', packageId: null }), domKur().kalanlar('.nav'));
+});
+
+test('ADMIN: hicbir zaman kisitlanmiyor', () => {
+  /* Operatör destek verirken müşterinin şikâyet ettiği ekrana bakabilmeli. */
+  assert.deepEqual(navSonucu({ plan: 'FREE', role: 'ADMIN' }), domKur().kalanlar('.nav'));
 });
 
 test('⚠️⚠️ PLAN BILINMIYORKEN HICBIR SEY GIZLENMIYOR', () => {
   /* Bu dosyanın en önemli testi. `/api/v1/billing/status` tökezlerse plan
-     `null` kalıyor; gizleseydik ödeme yapmış müşteri geçici bir hatada altı
-     sekmesini birden kaybederdi. */
-  const o = ortamKur({ plan: undefined });
-  const once = o.dom.kalanlar('.nav');
-  o.navKilidiniUygula();
-  assert.deepEqual(o.dom.kalanlar('.nav'), once, 'plan bilinmiyorken sekme silinmis');
+     `null` kalıyor; gizleseydik ödeme yapmış müşteri geçici bir hatada
+     sekmelerini kaybederdi. */
+  assert.deepEqual(navSonucu({ plan: undefined }), domKur().kalanlar('.nav'), 'plan bilinmiyorken sekme silinmis');
+});
+
+test('BILINMEYEN PAKET: hicbir sey gizlenmiyor (sessiz kisitlama yok)', () => {
+  /* Yeni bir paket eklenip haritaya yazılmazsa davranış "her şey açık" olmalı;
+     sessiz GENİŞLEME, sessiz KISITLAMA'dan güvenli, çünkü müşteriyi ödediği
+     şeyden mahrum bırakmıyor. */
+  assert.deepEqual(navSonucu({ plan: 'PRO', packageId: 'olmayan-paket' }), domKur().kalanlar('.nav'));
 });
 
 /* ─────────────── liste doğruluğu ─────────────── */
 
-test('⚠️ FATURALANDIRMA ve PROFIL kilit listesinde DEGIL', () => {
-  /* FREE kullanıcının plan yükseltebileceği tek yer Faturalandırma. Onu da
-     gizleseydik ürünün satın alma yolunu kapatırdık. */
-  const { FREE_GIZLI_EKRANLAR } = ortamKur({ plan: 'FREE' });
-  assert.ok(!FREE_GIZLI_EKRANLAR.includes('billing'), 'billing gizleniyor; satin alma yolu kapanir');
-  assert.ok(!FREE_GIZLI_EKRANLAR.includes('profil'), 'profil gizleniyor');
-  assert.ok(!FREE_GIZLI_EKRANLAR.includes('overview'), 'overview gizleniyor');
+test('⚠️ FATURALANDIRMA, PROFIL ve AKSIYONLAR hicbir listede DEGIL', () => {
+  /* `billing` → yükseltmenin tek yolu. `actions` → navbarda zaten yok, Genel
+     Bakış içindeki "Tümü →" bağlantısından açılıyor (kullanıcı kararı). */
+  const { PAKET_GIZLI_EKRANLAR } = ortamKur({ plan: 'FREE' });
+  for (const [ad, liste] of Object.entries(PAKET_GIZLI_EKRANLAR)) {
+    for (const yasak of ['billing', 'profil', 'actions', 'overview']) {
+      assert.ok(!liste.includes(yasak), `${ad} listesinde ${yasak} var`);
+    }
+  }
 });
 
-test('KAPSAM: navbardaki overview disi HER sekme listede', () => {
-  /* Navbara yeni bir sekme eklenirse ve kilit listesine yazılmazsa, FREE
+test('KAPSAM: FREE listesi navbardaki overview disi HER sekmeyi kapsiyor', () => {
+  /* Navbara yeni bir sekme eklenip FREE listesine yazılmazsa, ücretsiz
      kullanıcı onu görmeye devam eder ve kusur sessiz olur. */
-  const { FREE_GIZLI_EKRANLAR } = ortamKur({ plan: 'FREE' });
+  const { PAKET_GIZLI_EKRANLAR } = ortamKur({ plan: 'FREE' });
   const navdakiler = domKur().kalanlar('.nav').filter((k) => k !== 'overview');
-  const eksik = navdakiler.filter((k) => !FREE_GIZLI_EKRANLAR.includes(k));
-  assert.deepEqual(eksik, [], `navbarda olup kilit listesinde OLMAYAN sekme: ${eksik.join(',')}`);
+  const eksik = navdakiler.filter((k) => !PAKET_GIZLI_EKRANLAR.FREE.includes(k));
+  assert.deepEqual(eksik, [], `navbarda olup FREE listesinde OLMAYAN: ${eksik.join(',')}`);
+});
+
+test('KAPSAM: her liste yalniz GERCEK navbar ekranlarini sayiyor', () => {
+  /* Listeye navbarda karşılığı olmayan bir ad yazmak sessiz ölü koddur:
+     kimse bir şey gizlemez ama okuyan gizlendiğini sanır. */
+  const { PAKET_GIZLI_EKRANLAR } = ortamKur({ plan: 'FREE' });
+  const navdakiler = domKur().kalanlar('.nav');
+  for (const [ad, liste] of Object.entries(PAKET_GIZLI_EKRANLAR)) {
+    const hayalet = liste.filter((k) => !navdakiler.includes(k));
+    assert.deepEqual(hayalet, [], `${ad} listesinde navbarda OLMAYAN ad: ${hayalet.join(',')}`);
+  }
 });
 
 /* ─────────────── derin bağlantı kapısı ─────────────── */
@@ -183,7 +246,6 @@ test('⚠️⚠️ DERIN BAGLANTI: ovSwitch kilitli ekrani Genel Bakis a dusuruy
      tarayıcı geçmişi aynı ekrana götürebiliyor. */
   const kod = KAYNAK.slice(KAYNAK.indexOf('function ovSwitch(key, sub){'));
   const kapi = kod.slice(0, kod.indexOf('const r=view();'));
-  assert.match(kapi, /ucretsizPlanMi\(\)\s*===\s*true/, 'ovSwitch te FREE kapisi yok');
-  assert.match(kapi, /FREE_GIZLI_EKRANLAR\.indexOf\(key\)/, 'kapi kilit listesine bakmiyor');
+  assert.match(kapi, /gizliEkranlar\(\)\.indexOf\(key\)/, 'ovSwitch te kilit kapisi yok');
   assert.match(kapi, /key\s*=\s*'overview'/, 'kilitli ekran Genel Bakis a dusurulmuyor');
 });
