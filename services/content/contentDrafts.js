@@ -8,6 +8,7 @@ import { analyzeGeoTechniques } from '../seo/geoTechniques.js';
 import { generate } from '../llm/generate.js';
 import { TASLAK_URETIM_BASINA_TAVAN } from '../../config/plans.js';
 import { getWorkspacePlanAccess } from '../billing/planLimits.js';
+import { escapeJsonLdForHtml } from '../jsonLdKacis.js';
 import {
   USAGE_OPERATIONS,
   consumeUsageReservation,
@@ -67,8 +68,19 @@ function tableBlock(headers, rows) {
 }
 
 // İçeriğe gömülü JSON-LD (yayınlanınca sayfa gövdesinde; AI/Google okur).
+/* ⚠️⚠️ KAÇIŞ ŞART (08-18 güvenlik denetiminde ölçüldü, saklı XSS). Buradaki
+   `obj` müşterinin kendi girdiğinden geliyor: `buildServiceComparison` →
+   `tenant.services[].name/description`. `cleanText` yalnız boşluk sıkıştırıyor,
+   HTML süzmüyor. Ham `JSON.stringify` `<` ve `/` kaçırmadığı için hizmet adına
+   yazılan `</script><script src=...>` dizisi script bloğunu KAPATIYOR ve
+   taslak yayınlanınca MÜŞTERİNİN CANLI SİTESİNDE çalışıyordu. Yayın yolu REST
+   ve uygulama parolası Administrator'a ait; WP Administrator `unfiltered_html`
+   taşıdığı için `kses` süzmesi o yolda hiç koşmuyor.
+   ⚠️ Aynı kaçış depoda iki yerde zaten vardı (`boostEngine`, `manualConnector`);
+      bu üçüncü yol atlanmıştı. Artık tek kaynaktan geliyor. */
 function jsonLdBlock(obj) {
-  return `<!-- wp:html -->\n<script type="application/ld+json">${JSON.stringify(obj)}</script>\n<!-- /wp:html -->`;
+  const json = escapeJsonLdForHtml(JSON.stringify(obj));
+  return `<!-- wp:html -->\n<script type="application/ld+json">${json}</script>\n<!-- /wp:html -->`;
 }
 
 const COMPARISON_STAGES = new Set(['evaluation', 'decision']);

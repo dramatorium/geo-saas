@@ -6,6 +6,13 @@ import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { rollbackBoostRun, summarizeBoostRun } from '../services/boost/runService.js';
 import { verifyBoostDeployment, measureBoostImpact } from '../services/boost/boostVerifier.js';
+/* ⚠️ 08-18'de eksikti ve hata YOLUNUN KENDİSİ patlıyordu: aşağıdaki iki `catch`
+   bloğu `logger.warn` çağırıyor ama import yoktu, yani sağlayıcı hatası
+   oluştuğu anda `ReferenceError: logger is not defined` fırlıyordu. Sonuç:
+   bilerek yazılmış "ham sağlayıcı mesajını gövdeye sızdırma, makine-okur koda
+   çevir" davranışı hiç çalışmıyor, kullanıcı `DEPLOY_VERIFY_FAILED` yerine
+   500 alıyor ve amaçlanan log satırı hiç yazılmıyordu. */
+import logger from '../services/logger.js';
 
 function boundedLimit(value) {
   const parsed = Number(value);

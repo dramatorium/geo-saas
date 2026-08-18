@@ -121,7 +121,16 @@ services:
       timeout: 15s
       retries: 3
       start_period: 180s
-    env_file: .env
+    # ⚠️⚠️ `env_file: .env` KALDIRILDI (08-18 güvenlik denetimi). Bu servise
+    #    TÜM sır seti veriliyordu: veritabanı bağlantı dizesi, iyzico anahtarları
+    #    ve altı motorun API anahtarı. Oysa `geo-semantic-service/` içinde tek
+    #    bir `os.environ` okuması yok (yalnız `nlp.py:25-26` iki iç varsayılan
+    #    koyuyor, onlar da .env'den gelmiyor). Yani sıfır fayda karşılığında,
+    #    dış içerik işleyen bir NLP servisinde ödeme anahtarları duruyordu:
+    #    burada bir RCE, patlama yarıçapını doğrudan tahsilata genişletirdi.
+    #    ⚠️ Aynı dosya `landing` için bu tuzaktan bilerek kaçınmış (satır ~70);
+    #       `semantic` atlanmış. Buraya değişken eklemen gerekirse `env_file`
+    #       geri koyma, `environment:` ile TEK TEK geç.
 
   # İzole headless render servisi (Playwright/Chromium). SADECE 'rendernet'te →
   # postgres/redis'e ULAŞAMAZ (SSRF blast-radius sınırlı). api/worker JS-shell
@@ -194,6 +203,23 @@ services:
   redis:
     image: redis:7
     restart: unless-stopped
+    # ⚠️⚠️ PAROLA (08-18 güvenlik denetimi). Redis parolasızdı ve compose'un
+    #    `default` ağındaki HER konteyner tam erişime sahipti; o ağda dış
+    #    içerik işleyen `semantic` ve `landing` de var. Oradan bir sıçrama
+    #    BullMQ kuyruğuna iş enjekte edebilirdi ve `worker` o işi çalıştırırdı,
+    #    yani kuyruk erişimi kod çalıştırmaya dönüşüyordu. Ayrıca hız sınırı
+    #    sayaçları sıfırlanabilir, önbellek zehirlenebilirdi.
+    #
+    # ⚠️⚠️ BOŞ BIRAKILIRSA ESKİ DAVRANIŞ SÜRÜYOR, bilerek. Redis boş parolayı
+    #    "parola yok" sayıyor. Yani bu satır yayına çıktığı gün HİÇBİR ŞEY
+    #    değişmiyor ve dağıtım kırılmıyor; koruma ancak `.env`e
+    #    `REDIS_PASSWORD` yazınca devreye giriyor.
+    # ⚠️⚠️ İKİSİ BİRLİKTE DEĞİŞMELİ: `REDIS_PASSWORD` yazıp `REDIS_URL`i
+    #    güncellemezsen api ve worker Redis'e BAĞLANAMAZ (kuyruklar durur,
+    #    hız sınırı fail-open'a düşer). Doğru biçim:
+    #      REDIS_PASSWORD=<uzun-rastgele>
+    #      REDIS_URL=redis://:<ayni-parola>@redis:6379
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-}"]
     volumes:
       - redisdata:/data
 
