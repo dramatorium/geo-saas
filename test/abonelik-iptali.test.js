@@ -38,7 +38,7 @@ function abonelikEkle({ status = 'ACTIVE', canceledAt = null, endAt = new Date('
 function saglayici({ patlat = false } = {}) {
   const cagrilar = [];
   mock.method(globalThis, 'fetch', async (url, opts) => {
-    cagrilar.push({ url: String(url), method: opts?.method || 'GET' });
+    cagrilar.push({ url: String(url), method: opts?.method || 'GET', body: opts?.body || null });
     if (patlat) throw new Error('ag hatasi');
     return { ok: true, status: 200, json: async () => ({ status: 'success' }) };
   });
@@ -71,6 +71,14 @@ test('IPTAL: aktif abonelik iptal ediliyor ve saglayiciya GIDILIYOR', async () =
   assert.equal(cagrilar.length, 1, `saglayiciya ${cagrilar.length} cagri gitti`);
   assert.ok(cagrilar[0].url.includes(`/subscriptions/${REF}/cancel`), `yanlis adres: ${cagrilar[0].url}`);
   assert.equal(cagrilar[0].method, 'POST');
+
+  /* ⚠️⚠️ GÖVDE DE ŞART. İlk yazımda gövdesiz gönderiyordum; sağlayıcı
+     referansı gövdede de bekliyor ve `iyzicoJsonRequest` İMZAYI gövde dizesi
+     üzerinden hesaplıyor, yani boş gövde farklı bir imza üretir. Gövdesiz
+     sürüm hem isteği hem kimlik doğrulamasını bozabilirdi ve belirtisi
+     "iptal edilemedi" olurdu. */
+  assert.ok(cagrilar[0].body, 'iptal istegi GOVDESIZ gonderilmis');
+  assert.deepEqual(JSON.parse(cagrilar[0].body), { subscriptionReferenceCode: REF });
 });
 
 test('⚠️⚠️ IPTAL: ERISIM ANINDA KESILMIYOR (plan FREE ye dusmuyor)', async () => {

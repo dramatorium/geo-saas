@@ -326,9 +326,20 @@ export async function upgradeIyzicoSubscription({
  *    günleri geri almak, iptal eden müşteriye yapılabilecek en kötü şey.
  */
 export async function cancelIyzicoSubscription({ subscriptionReferenceCode }) {
-  const cleanReference = encodeURIComponent(String(subscriptionReferenceCode || '').trim());
-  if (!cleanReference) throw new AppError('Abonelik referansı eksik.', 400);
-  return iyzicoJsonRequest(`${SUBSCRIPTION_DETAIL_PATH}/${cleanReference}/cancel`, { method: 'POST' });
+  const ham = String(subscriptionReferenceCode || '').trim();
+  if (!ham) throw new AppError('Abonelik referansı eksik.', 400);
+
+  /* ⚠️⚠️ REFERANS HEM ADRESTE HEM GÖVDEDE. Sağlayıcının dokümanı ikisini de
+     gösteriyor ve gövdesiz göndermek İKİ ayrı şeyi birden bozabilir: isteğin
+     kendisini ve KİMLİK DOĞRULAMASINI, çünkü `iyzicoJsonRequest` imzayı gövde
+     dizesi üzerinden hesaplıyor (boş gövde = farklı imza). İlk yazımda gövde
+     yoktu; adres desenini `upgrade` çağrısından türetmiştim ve gövdeyi
+     atlamıştım, dokümana bakınca çıktı.
+     ⚠️ `upgrade` de aynı kalıpta (adres + gövde); tutarlı. */
+  return iyzicoJsonRequest(`${SUBSCRIPTION_DETAIL_PATH}/${encodeURIComponent(ham)}/cancel`, {
+    method: 'POST',
+    body: { subscriptionReferenceCode: ham },
+  });
 }
 
 export function createSubscriptionWebhookSignature(
