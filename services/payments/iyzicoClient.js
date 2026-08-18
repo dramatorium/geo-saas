@@ -309,6 +309,39 @@ export async function upgradeIyzicoSubscription({
   });
 }
 
+/**
+ * Aboneliği sağlayıcı tarafında iptal eder.
+ *
+ * ⚠️⚠️ TAHSİLATI DURDURAN TEK ÇAĞRI BU. Bizim tarafta `BillingSubscription`
+ *    satırını CANCELED yapmak yalnız kaydı değiştirir; iyzico o kaydı bilmez
+ *    ve bir sonraki dönemde parayı yine çeker. Aynı tuzak
+ *    `services/billing/planLimits.js` operatör notunda da yazılı: "plan
+ *    düşürmek TAHSİLATI DURDURMAZ". Panelden gelen iptal ÖNCE buraya uğramalı;
+ *    çağrı başarısızsa yerel kayıt DEĞİŞMEMELİ, yoksa müşteri iptal ettiğini
+ *    sanırken ödemeye devam eder ve bunu ancak ekstresinde görür.
+ *
+ * ⚠️ ERİŞİMİ ANINDA KESMİYOR. iyzico aboneliği dönem sonuna kadar aktif
+ *    tutuyor ve bitişte durum değişikliğini webhook ile bildiriyor
+ *    (`processIyzicoSubscriptionWebhook` planı o zaman düşürüyor). Ödediği
+ *    günleri geri almak, iptal eden müşteriye yapılabilecek en kötü şey.
+ */
+export async function cancelIyzicoSubscription({ subscriptionReferenceCode }) {
+  const ham = String(subscriptionReferenceCode || '').trim();
+  if (!ham) throw new AppError('Abonelik referansı eksik.', 400);
+
+  /* ⚠️⚠️ REFERANS HEM ADRESTE HEM GÖVDEDE. Sağlayıcının dokümanı ikisini de
+     gösteriyor ve gövdesiz göndermek İKİ ayrı şeyi birden bozabilir: isteğin
+     kendisini ve KİMLİK DOĞRULAMASINI, çünkü `iyzicoJsonRequest` imzayı gövde
+     dizesi üzerinden hesaplıyor (boş gövde = farklı imza). İlk yazımda gövde
+     yoktu; adres desenini `upgrade` çağrısından türetmiştim ve gövdeyi
+     atlamıştım, dokümana bakınca çıktı.
+     ⚠️ `upgrade` de aynı kalıpta (adres + gövde); tutarlı. */
+  return iyzicoJsonRequest(`${SUBSCRIPTION_DETAIL_PATH}/${encodeURIComponent(ham)}/cancel`, {
+    method: 'POST',
+    body: { subscriptionReferenceCode: ham },
+  });
+}
+
 export function createSubscriptionWebhookSignature(
   payload,
   merchantId = env.IYZICO_MERCHANT_ID,

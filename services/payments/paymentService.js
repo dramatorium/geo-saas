@@ -17,6 +17,7 @@ import {
   retrieveIyzicoSubscriptionCheckout,
   retrieveIyzicoOneTimeCheckout,
   retrieveIyzicoSubscriptionDetail,
+  cancelIyzicoSubscription,
   verifySubscriptionWebhookSignature,
 } from './iyzicoClient.js';
 /* ⚠️ `TERMINAL_ABONELIK_DURUMLARI` planLimits'ten geliyor, burada yeniden
@@ -493,6 +494,65 @@ export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
       : await tx.workspace.findUnique({ where: { id: subscription.workspaceId } });
     return { payment, workspace, provisioned: success, failed: !success, idempotentReplay: false };
   });
+}
+
+/* ═══════════ ABONELİK İPTALİ (08-18) ═══════════ */
+
+/** İptal edilebilir sayılan abonelik durumları. */
+const IPTAL_EDILEBILIR_DURUMLAR = new Set(['ACTIVE', 'PENDING', 'UNPAID']);
+
+/**
+ * Müşterinin kendi aboneliğini iptal etmesi.
+ *
+ * ⚠️⚠️ SIRA KRİTİK VE TERSİ ÇEVRİLEMEZ: ÖNCE SAĞLAYICI, SONRA YEREL KAYIT.
+ *    Yerel satırı önce CANCELED yapsaydık ve iyzico çağrısı patlasaydı,
+ *    müşteri panelde "iptal edildi" görürken kartından çekim devam ederdi ve
+ *    bunu ancak ekstresinde fark ederdi. Bu, üründe yapılabilecek en sinsi
+ *    hatalardan biri: hiçbir yerde hata görünmüyor, yalnız para gidiyor.
+ *    Aynı ders `services/billing/planLimits.js` operatör notunda da yazılı
+ *    ("plan düşürmek TAHSİLATI DURDURMAZ").
+ *
+ * ⚠️⚠️ PLAN BURADA DÜŞÜRÜLMÜYOR. Müşteri ödediği dönemi sonuna kadar
+ *    kullanmalı; iyzico aboneliği dönem sonuna kadar aktif tutuyor ve bitişte
+ *    durumu webhook ile bildiriyor (`processIyzicoSubscriptionWebhook` planı o
+ *    zaman FREE'ye çekiyor). Burada planı düşürmek, parasını aldığımız günleri
+ *    geri almak olurdu.
+ *
+ * ⚠️ İDEMPOTENT: zaten terminal durumdaki abonelik için sağlayıcıya HİÇ
+ *    gitmiyor ve hata da vermiyor. İki kez "İptal et" diyen müşteri ikinci
+ *    seferde korkutucu bir hata görmemeli.
+ *
+ * @returns {{iptalEdildi:boolean, zatenIptalli:boolean, endAt:Date|null}}
+ */
+export async function abonelikIptalEt({ workspaceId }) {
+  if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
+
+  const abonelik = await prisma.billingSubscription.findUnique({ where: { workspaceId } });
+  if (!abonelik) throw new AppError('Bu workspace için abonelik bulunamadı.', 404);
+
+  const durum = String(abonelik.status || '').toUpperCase();
+  if (!IPTAL_EDILEBILIR_DURUMLAR.has(durum)) {
+    /* Zaten iptal/süresi dolmuş: sağlayıcıya gitmeye gerek yok. */
+    return { iptalEdildi: false, zatenIptalli: true, endAt: abonelik.endAt || null };
+  }
+
+  /* ⚠️ SAĞLAYICI ÇAĞRISI ÖNCE. Hata fırlarsa yerel kayıt DEĞİŞMEDEN kalıyor
+     ve müşteri gerçeği görüyor: iptal edilemedi. */
+  await cancelIyzicoSubscription({ subscriptionReferenceCode: abonelik.subscriptionReferenceCode });
+
+  const guncel = await prisma.billingSubscription.update({
+    where: { workspaceId },
+    data: { status: 'CANCELED', canceledAt: new Date() },
+  });
+
+  logger.info('[billing] abonelik iptal edildi', {
+    workspaceId,
+    packageId: abonelik.packageId,
+    referans: abonelik.subscriptionReferenceCode,
+    endAt: guncel.endAt,
+  });
+
+  return { iptalEdildi: true, zatenIptalli: false, endAt: guncel.endAt || null };
 }
 
 export default { createCheckout, processIyzicoCallback, processIyzicoSubscriptionWebhook };
