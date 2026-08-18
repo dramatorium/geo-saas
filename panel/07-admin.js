@@ -302,6 +302,11 @@ function adminScreenHtml(){
           <div class="card"><div class="card-h"><div><div class="t">Dead-letter kuyruğu (DLQ)</div><div class="s">Circuit breaker'ın park ettiği işler: replay veya sil</div></div></div><div id="admDlq">${spinner('DLQ yükleniyor…')}</div></div>
           <div class="card"><div class="card-h"><div><div class="t">Hatalı job / tarama işleri</div><div class="s">FAILED ve PAUSED kayıtları</div></div></div><div id="admJobs"></div></div>
           <div class="card"><div class="card-h"><div><div class="t">Ödeme izleme</div><div class="s">FAILED ve PENDING ödemeler</div></div></div><div id="admPayments"></div></div>
+          <!-- ⚠️⚠️ FATURASIZ ÖDEMELER (08-18). Fatura kesmek yasal yükümlülük
+               ve GİB e-Arşiv Portal yolu SMS imzası istediği için elle
+               kesiliyor; bu liste hiçbir tahsilatın faturasız kalmamasını
+               sağlıyor. En uzun bekleyen en üstte. -->
+          <div class="card"><div class="card-h"><div><div class="t">Faturası kesilmemiş ödemeler</div><div class="s">Faturayı kestikten sonra numarasıyla işaretle · en uzun bekleyen üstte</div></div></div><div id="admFatura">${spinner('Yükleniyor…')}</div></div>
           <div class="card"><div class="card-h"><div><div class="t">Son taramalar</div><div class="s">En güncel citation metrikleri</div></div></div><div id="admScans"></div></div>
           <div class="card"><div class="card-h"><div><div class="t">Kullanım hareketleri</div><div class="s">Son tamamlanan plan kullanımları</div></div></div><div id="admUsage"></div></div>
         </div>
@@ -547,6 +552,98 @@ function admAuditHtml(logs){
     return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px solid var(--hair);padding:6px 0"><span style="display:flex;gap:8px;min-width:0;align-items:center"><span style="font-size:10px;color:'+c+'">'+esc(l.action)+'</span><span style="color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((l.meta&&l.meta.email)||l.userId||'—')+(l.ip?' · '+esc(l.ip):'')+'</span></span><span style="color:var(--sub);flex-shrink:0">'+esc(timeAgo(l.createdAt))+'</span></div>';
   }).join('')+'</div>';
 }
+/* ——— FATURASI KESİLMEMİŞ ÖDEMELER (08-18) ———
+   ⚠️⚠️ NEDEN VAR. Fatura kesmek yasal yükümlülük ve GİB e-Arşiv Portal yolu
+      SMS imzası istediği için elle kesiliyor. Bu liste hiçbir tahsilatın
+      faturasız kalmamasını sağlıyor; operatör faturayı kestikten sonra
+      numarasıyla işaretliyor.
+   ⚠️⚠️ BELGE TÜRÜ SEÇTİRİLİYOR, VARSAYILMIYOR. Sunucu şirket müşterilerde türü
+      `BELIRSIZ` bırakıyor (10 haneli VKN o şirketin e-Fatura sistemine kayıtlı
+      olduğunu söylemiyor). Burada bir varsayılan seçseydik, "önerilen" tür
+      farkında olmadan onaylanır ve yanlış belge kesilirdi; yanlış tür geçerli
+      belge üretmez. Belirsizde seçim BOŞ başlıyor ve operatör bilinçli olarak
+      seçmek zorunda. */
+function admFaturaHtml(list){
+  list = Array.isArray(list) ? list : [];
+  if (!list.length) return '<div class="note2" style="margin-top:0">Faturası bekleyen ödeme yok.</div>';
+
+  return '<div style="display:flex;flex-direction:column;gap:10px">'+list.map(function(f){
+    const m = f.musteri || {};
+    const kimlik = String(m.identityNumber||'');
+    const kimlikEtiket = kimlik.length === 11 ? 'TCKN' : kimlik.length === 10 ? 'VKN' : 'Kimlik';
+    /* Uzun bekleyen faturayı görünür kıl: gecikme arttıkça uyarı rengi. */
+    const gun = Number(f.bekleyenGun);
+    const gunRenk = gun >= 14 ? 'var(--neg)' : gun >= 7 ? 'var(--warn)' : 'var(--sub)';
+    const secili = function(deger){ return f.belgeTuru === deger ? ' selected' : ''; };
+
+    return '<div style="border:1px solid var(--hair);border-radius:10px;padding:11px 13px">'
+      + '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">'
+      +   '<div style="min-width:0"><div style="font-size:13px;font-weight:600">'+esc(m.contactName||'—')+'</div>'
+      +   '<div class="tiny" style="color:var(--sub)">'+esc(kimlikEtiket)+' '+esc(kimlik||'—')+' · '+esc(m.city||'')+'</div></div>'
+      +   '<div style="text-align:right;flex-shrink:0"><div style="font-weight:600">'+tryPrice(f.tutar, f.paraBirimi||'TRY')+'</div>'
+      +   '<div class="tiny" style="color:'+gunRenk+'">'+esc(dateTR(f.odemeTarihi))+(Number.isFinite(gun)?' · '+gun+' gün':'')+'</div></div>'
+      + '</div>'
+      + '<div class="tiny" style="color:var(--sub);margin-top:4px">'+esc(m.address||'')+'</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:9px">'
+      +   '<select data-fatura-tur="'+esc(f.faturaId)+'" aria-label="Belge türü" style="background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:7px 9px;font-size:12px;color:var(--ink)">'
+      +     '<option value="">Belge türü seç…</option>'
+      +     '<option value="E_ARSIV"'+secili('E_ARSIV')+'>e-Arşiv</option>'
+      +     '<option value="E_FATURA"'+secili('E_FATURA')+'>e-Fatura</option>'
+      +   '</select>'
+      +   '<input data-fatura-no="'+esc(f.faturaId)+'" placeholder="Fatura numarası" aria-label="Fatura numarası" style="background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:7px 9px;font-size:12px;color:var(--ink);min-width:190px">'
+      +   '<button class="btn btn-ink" data-fatura-kesildi="'+esc(f.faturaId)+'" style="padding:7px 12px;font-size:12px">Kesildi</button>'
+      +   '<button class="btn btn-ghost-d" data-fatura-basarisiz="'+esc(f.faturaId)+'" style="padding:7px 12px;font-size:12px">Kesilemedi</button>'
+      + '</div></div>';
+  }).join('')+'</div>';
+}
+
+async function loadAdminFaturalar(root){
+  const host = root.querySelector('#admFatura'); if (!host) return;
+  try {
+    const data = await api('/api/admin/invoices/pending');
+    const liste = data.invoices || [];
+    host.innerHTML = '<div class="tiny" style="color:var(--sub);margin-bottom:8px">'+esc(String(liste.length))+' ödeme faturasını bekliyor</div>'+admFaturaHtml(liste);
+
+    host.querySelectorAll('[data-fatura-kesildi]').forEach(function(b){
+      b.onclick = async function(){
+        const id = b.dataset.faturaKesildi;
+        const tur = host.querySelector('[data-fatura-tur="'+id+'"]');
+        const no = host.querySelector('[data-fatura-no="'+id+'"]');
+        /* ⚠️ İstemci tarafı kontrol YALNIZ kullanıcıyı gereksiz istekten
+           korumak için; asıl kural sunucuda (`faturaKesildi` ikisini de
+           zorunlu tutuyor). */
+        if (!tur || !tur.value) { toast('Belge türünü seç.', 'error'); return; }
+        if (!no || !no.value.trim()) { toast('Fatura numarasını gir.', 'error'); return; }
+        b.disabled = true;
+        try {
+          await api('/api/admin/invoices/'+encodeURIComponent(id)+'/issued', {
+            method: 'POST', body: { invoiceNumber: no.value.trim(), belgeTuru: tur.value },
+          });
+          toast('Fatura kesildi olarak işaretlendi.', 'ok');
+          loadAdminFaturalar(root);
+        } catch(err){ toast(err.message, 'error'); b.disabled = false; }
+      };
+    });
+
+    host.querySelectorAll('[data-fatura-basarisiz]').forEach(function(b){
+      b.onclick = async function(){
+        const sebep = prompt('Fatura neden kesilemedi?');
+        if (!sebep) return;
+        b.disabled = true;
+        try {
+          await api('/api/admin/invoices/'+encodeURIComponent(b.dataset.faturaBasarisiz)+'/failed', {
+            method: 'POST', body: { hataMesaji: sebep },
+          });
+          toast('Kesilemedi olarak işaretlendi.', 'info');
+          loadAdminFaturalar(root);
+        } catch(err){ toast(err.message, 'error'); b.disabled = false; }
+      };
+    });
+  } catch(err){
+    host.innerHTML = '<div class="note2" style="margin-top:0;color:var(--warn)">Fatura listesi yüklenemedi: '+esc(err.message)+'</div>';
+  }
+}
+
 async function loadAdminDlqNew(root){
   const host = root.querySelector('#admDlq'); if (!host) return;
   try {
@@ -598,6 +695,10 @@ async function loadAdminOverview(root, q){
   wireAdminActions(root, q);
   loadAdminDlqNew(root);
   loadAdminAuditNew(root);
+  /* ⚠️ Ayrı uç, tembel yükleniyor (DLQ/audit ile aynı desen): fatura listesi
+     genel bakış yükünün parçası değil ve her admin açılışında çekilmesi
+     gerekmiyor. */
+  loadAdminFaturalar(root);
 }
 
 function bindAccount(root, me){

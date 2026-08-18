@@ -423,6 +423,12 @@ function sablonGovdesi(imza) {
 const HATA_DALINDA_BAGLANANLAR = new Set([
   'billPayments',                              // bindBilling (tenant'a bağlı değil)
   'admStats', 'admWs', 'admDlq', 'admAudit',   // bindAdmin (tenant'a bağlı değil)
+  /* Faturası kesilmemiş ödemeler (08-18). `loadAdminFaturalar` `bindAdmin`den
+     çağrılıyor, yani DLQ/audit ile aynı dalda; portföy ucu patlasa da koşuyor
+     ve kendi hata cümlesini basıyor ("Fatura listesi yüklenemedi: …").
+     ⚠️ Liste WORKSPACE bazlı değil GLOBAL: tüm faturasız ödemeleri tarıyor,
+        portföyle hiç ilgisi yok. */
+  'admFatura',
   // bindPanelIslemleri → /api/dashboard/operations workspace bazlı, portföye
   // bağlı değil; portföy patlasa bile hata dalında koşuyor ve kendi cümlesini basıyor.
   'ovOpsList',

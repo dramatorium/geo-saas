@@ -15,6 +15,9 @@ import {
   discardDLQ,
   deleteUser,
   getAuditLogs,
+  getBekleyenFaturalar,
+  faturaKesildiIsaretle,
+  faturaBasarisizIsaretle,
 } from '../controllers/adminController.js';
 
 const router = Router();
@@ -30,6 +33,15 @@ router.delete('/users/:userId', asyncHandler(deleteUser));
 
 // Güvenlik denetim izi (audit trail): login/parola/silme/admin olayları (ADMIN).
 router.get('/audit-logs', asyncHandler(getAuditLogs));
+
+/* ⚠️⚠️ FATURA UÇLARI BU DOSYADA, BİLEREK. Liste TÜM workspace'lerin faturasız
+   ödemelerini ve içinde müşterilerin VKN/TCKN'sini, adresini taşıyor. Buradaki
+   `router.use(authenticate)` + `checkRole(['ADMIN'])` dosyanın tamamına
+   uygulandığı için kapıyı tek tek yazmayı unutma ihtimali yok; aynı uçları
+   `routes/billing.js`e koysaydık orası müşteri yüzeyi ve kapı gevşek. */
+router.get('/invoices/pending', asyncHandler(getBekleyenFaturalar));
+router.post('/invoices/:invoiceId/issued', asyncHandler(faturaKesildiIsaretle));
+router.post('/invoices/:invoiceId/failed', asyncHandler(faturaBasarisizIsaretle));
 
 // Dead-letter kuyruğu: görüntüleme + replay + atma (ADMIN).
 router.get('/dlq', asyncHandler(getDLQJobs));
