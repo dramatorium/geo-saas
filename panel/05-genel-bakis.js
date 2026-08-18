@@ -1469,6 +1469,48 @@ function panelOzellikAcik(ad){
   if (v === null) return null;
   return typeof v === 'number' ? v > 0 : Boolean(v);
 }
+
+/* ——— FREE PLANDA GİZLENEN EKRANLAR (08-18, kullanıcı kararı) ———
+   ⚠️⚠️ KARAR: FREE hesapta navbar'da YALNIZ Genel Bakış görünsün, diğer altı
+      sekme HİÇ ÇİZİLMESİN. Kilit rozetiyle gösterme değil, tamamen gizleme;
+      kullanıcı üç seçenek arasından bunu seçti.
+   ⚠️⚠️ BU BİR GÜVENLİK KAPISI DEĞİL, GÖRÜNÜM KARARI. Nav'dan bağlantı silmek
+      erişimi engellemez. Asıl kapı sunucuda (`middleware/planAccess.js`,
+      uç bazlı `requirePlanFeature`). Buradaki işin tamamı, kullanıcıya
+      çalışmayacak bir kapı göstermemek.
+   ⚠️ `billing` ve `profil` LİSTEDE YOK, bilerek: FREE kullanıcının plan
+      yükseltebileceği tek yer Faturalandırma ekranı; onu da gizleseydik
+      ürünün satın alma yolunu kapatırdık.
+   ⚠️⚠️ VERİ YOKLUĞU ≠ FREE. Yetki yükü gelmediyse (uç patladı ya da 403)
+      HİÇBİR ŞEY gizlenmiyor. Aksi hâlde `/api/v1/billing/status` bir kez
+      tökezlediğinde ödeme yapmış müşterinin navigasyonu boşalırdı. Bu
+      dosyanın her yerindeki "ölçülmemişe hüküm kurma" kuralı burada da
+      geçerli ve burada bedeli daha ağır: yanlış tarafta hata yapmak
+      müşteriyi kendi paneline kilitler. */
+const FREE_GIZLI_EKRANLAR = ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup'];
+
+/** Plan FREE mi? `true` / `false` / `null` (bilinmiyor). ADMIN asla kısıtlanmıyor. */
+function ucretsizPlanMi(){
+  if (store.role === 'ADMIN') return false;
+  const plan = _panelYetki && _panelYetki.plan;
+  if (!plan) return null;
+  return String(plan).toUpperCase() === 'FREE';
+}
+
+/** FREE hesapta kilitli ekranların nav/çekmece/footer bağlantılarını kaldırır. */
+function navKilidiniUygula(){
+  if (ucretsizPlanMi() !== true) return;
+  const r = view();
+  if (!r) return;
+  /* ⚠️ ÜÇ YÜZEY BİRDEN: üst navbar, mobil çekmece ve footer. Üçü de aynı
+     `data-screen` bağlantısını taşıyor; yalnız birini temizlemek kullanıcıya
+     ikinci bir kapı bırakırdı (footer'daki liste 08-18'de tam da bu yüzden
+     eklendi listeye). */
+  FREE_GIZLI_EKRANLAR.forEach(function(ekran){
+    const secici = '.nav a[data-screen="' + ekran + '"], .drawer a[data-screen="' + ekran + '"], .foot-col a[data-screen="' + ekran + '"]';
+    r.querySelectorAll(secici).forEach(function(a){ a.remove(); });
+  });
+}
 /* ——— RAKİP KAPSAMI: ÜÇ AYRI GERÇEK, TEK CÜMLE KURUCU ———
    ⚠️⚠️ NİYE TEK YERDE (08-14): panelin üç yüzeyi (Rakipler ekranı, Görünürlük
       SoV kartı, "Rakip ekle" düğmesi) rakip kapsamını AYRI AYRI anlatıyordu ve
@@ -1754,6 +1796,16 @@ function wireOverview(){
    *    `active` sınıfı aynı düzende aranıyor, o yüzden sıra korunuyor.
    */
   function ovSwitch(key, sub){
+    /* ⚠️⚠️ DERİN BAĞLANTI KAPISI. Nav'dan bağlantı silmek TEK BAŞINA yetmiyor:
+       ekran içi "→" kısayolları, `pendingPanelScreen` üzerinden gelen adres
+       yolu (`/dashboard` üstündeki derin bağlantılar) ve tarayıcı geçmişi aynı
+       ekrana götürebiliyor. FREE hesapta kilitli bir ekran istenirse Genel
+       Bakış'a düşülüyor.
+       ⚠️ Sunucu kapısının YERİNE geçmiyor, onu tamamlıyor: buradaki iş
+          kullanıcıyı boş bir ekranda bırakmamak. */
+    if (ucretsizPlanMi() === true && FREE_GIZLI_EKRANLAR.indexOf(key) !== -1){
+      key = 'overview'; sub = null;
+    }
     const r=view();
     let found=false;
     r.querySelectorAll('.screen').forEach(function(s){ const m=s.getAttribute('data-screen')===key; if(m) found=true; s.style.display=m?'':'none'; });
