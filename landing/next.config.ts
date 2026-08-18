@@ -30,11 +30,23 @@ const EXPRESS_YOLLARI = [
   "/api/:path*",
   // panel SPA rotaları
   "/dashboard",
+  /* ⚠️⚠️ JOKERLER `Caddyfile` İLE HİZALI OLMAK ZORUNDA (2026-08-19 düzeltmesi).
+     Caddy `@express` listesinde `/dashboard/*` ve `/admin/*` VARDI, burada
+     yalnız tam eşleşme yazıyordu. Bugünkü etkisi sınırlı (Express'in bu iki
+     önek altında rotası yok, iki kapı da 404 veriyor; yalnız 404 SAYFASI
+     değişiyordu), ama asıl kırılan şey bu dosyanın kendi emniyet sözü:
+     "Caddy'de unutulan yol Next'e düşer ve Next onu Express'e iletir, bir hop,
+     sessiz kırılma yok." O söz ancak Next listesi Caddy'nin ÜST KÜMESİYSE
+     geçerli. Caddy satırı bir gün silinirse bu iki önek Next'in 404'üne
+     düşerdi ve sebebi hiçbir yerde görünmezdi.
+     Nöbetçi: `test/ikiz-senkronu.test.js` → İKİZ 8 (önek) + İKİZ 8b (genişlik). */
+  "/dashboard/:path*",
   /* Kurulum sihirbazının kendi adresi (08-15); panel kabuğunu Express serviyor.
      UYARI: ikizi `server.js` içindeki appShell listesi. Yalnız biri eklenirse
      istek Next'e düşer ve kullanıcı yenileme sonrası 404 görür. */
   "/kurulum",
   "/admin",
+  "/admin/:path*",
   /* Content Studio derin bağlantısı; panel kabuğunu Express serviyor.
      UYARI: ikizi `server.js` içindeki appShell listesi. */
   "/studio",
