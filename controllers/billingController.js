@@ -27,6 +27,7 @@ import {
   createOneTimeCheckout,
   processIyzicoCallback,
   processOneTimeCallback,
+  abonelikIptalEt,
   processIyzicoSubscriptionWebhook,
 } from '../services/payments/paymentService.js';
 import { tesekkurJetonuUret, tesekkurJetonuTuket } from '../services/payments/tesekkurJetonu.js';
@@ -179,6 +180,31 @@ function renderBillingResult(res, { status, title, message }) {
   const redirectUrl = billingResultRedirect(status);
   if (redirectUrl) return res.redirect(303, redirectUrl);
   return res.status(200).type('html').send(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${title}</title></head><body><main><h1>${title}</h1><p>${message}</p></main></body></html>`);
+}
+
+/**
+ * POST /api/v1/billing/subscription/cancel
+ *
+ * ⚠️⚠️ WORKSPACE JETONDAN, GÖVDEDEN DEĞİL. Gövdeden `workspaceId` alsaydık bir
+ *    müşteri başkasının aboneliğini iptal edebilirdi; bu uç bir IDOR için
+ *    ideal hedef çünkü sonucu geri alınamaz.
+ * ⚠️ Sıkı kimlik (`authenticate`) DEĞİL, rotadaki gevşek kapının arkasında:
+ *    abonelik satın alma da aynı kapıda (`routes/billing.js`), yani ödeme
+ *    yapabilen müşteri iptal de edebilmeli. Aksi hâlde e-postasını henüz
+ *    doğrulamamış bir müşteri ödeyebilir ama iptal edemezdi.
+ */
+export async function cancelSubscription(req, res) {
+  const workspaceId = req.user?.workspaceId;
+  const sonuc = await abonelikIptalEt({ workspaceId });
+
+  return res.status(200).json({
+    error: false,
+    message: sonuc.zatenIptalli
+      ? 'Aboneliğiniz zaten iptal edilmiş.'
+      : 'Aboneliğiniz iptal edildi. Ödediğiniz dönemin sonuna kadar kullanmaya devam edebilirsiniz.',
+    canceled: sonuc.iptalEdildi || sonuc.zatenIptalli,
+    endAt: sonuc.endAt,
+  });
 }
 
 export async function getStatus(req, res) {

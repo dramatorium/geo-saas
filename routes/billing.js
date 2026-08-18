@@ -13,6 +13,7 @@ import {
   tesekkurDogrula,
   subscriptionWebhook,
   oneTimeCheckout,
+  cancelSubscription,
 } from '../controllers/billingController.js';
 
 const router = Router();
@@ -47,5 +48,11 @@ router.post('/checkout', dashboardLimiter, asyncHandler(checkout));
    ⚠️ Callback AYRI DEĞİL: iki ürün de `/iyzico/callback`e dönüyor ve orada
       `Payment.billingType`e göre dallanıyor (bkz. billingController). */
 router.post('/one-time/checkout', dashboardLimiter, asyncHandler(oneTimeCheckout));
+/* ⚠️⚠️ İPTAL, KİMLİK KAPISININ ALTINDA VE JWT ANAHTARLI SINIRLA. Workspace
+   jetondan çözülüyor (gövdeden değil): başkasının aboneliğini iptal etmek
+   geri alınamaz bir zarar olurdu.
+   ⚠️ `dashboardLimiter` JWT anahtarlı, yani bir müşterinin ısrarlı denemesi
+      başka müşterileri etkilemiyor. */
+router.post('/subscription/cancel', dashboardLimiter, asyncHandler(cancelSubscription));
 
 export default router;

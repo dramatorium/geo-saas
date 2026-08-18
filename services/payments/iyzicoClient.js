@@ -309,6 +309,28 @@ export async function upgradeIyzicoSubscription({
   });
 }
 
+/**
+ * Aboneliği sağlayıcı tarafında iptal eder.
+ *
+ * ⚠️⚠️ TAHSİLATI DURDURAN TEK ÇAĞRI BU. Bizim tarafta `BillingSubscription`
+ *    satırını CANCELED yapmak yalnız kaydı değiştirir; iyzico o kaydı bilmez
+ *    ve bir sonraki dönemde parayı yine çeker. Aynı tuzak
+ *    `services/billing/planLimits.js` operatör notunda da yazılı: "plan
+ *    düşürmek TAHSİLATI DURDURMAZ". Panelden gelen iptal ÖNCE buraya uğramalı;
+ *    çağrı başarısızsa yerel kayıt DEĞİŞMEMELİ, yoksa müşteri iptal ettiğini
+ *    sanırken ödemeye devam eder ve bunu ancak ekstresinde görür.
+ *
+ * ⚠️ ERİŞİMİ ANINDA KESMİYOR. iyzico aboneliği dönem sonuna kadar aktif
+ *    tutuyor ve bitişte durum değişikliğini webhook ile bildiriyor
+ *    (`processIyzicoSubscriptionWebhook` planı o zaman düşürüyor). Ödediği
+ *    günleri geri almak, iptal eden müşteriye yapılabilecek en kötü şey.
+ */
+export async function cancelIyzicoSubscription({ subscriptionReferenceCode }) {
+  const cleanReference = encodeURIComponent(String(subscriptionReferenceCode || '').trim());
+  if (!cleanReference) throw new AppError('Abonelik referansı eksik.', 400);
+  return iyzicoJsonRequest(`${SUBSCRIPTION_DETAIL_PATH}/${cleanReference}/cancel`, { method: 'POST' });
+}
+
 export function createSubscriptionWebhookSignature(
   payload,
   merchantId = env.IYZICO_MERCHANT_ID,

@@ -782,6 +782,58 @@ function billingPackageCard(pkg, { currentPlan, subscription = null }) {
     </div>`;
 }
 
+/* ——— ABONELİK İPTALİ (08-18, kullanıcı isteği) ———
+   ⚠️⚠️ KOŞUL PLANA DEĞİL ABONELİK SATIRINA BAKIYOR ve bu ikisi aynı şey değil:
+      · FREE kullanıcının abonelik satırı YOK → blok hiç çizilmiyor. Kullanıcı
+        "freede gözükmesin" dedi; kural bunu kendiliğinden sağlıyor, ayrıca
+        plan kontrolü koymaya gerek yok.
+      · TEK ÇEKİMLE ödeyen müşterinin de abonelik satırı yok ve bu DOĞRU: tek
+        çekim yinelenmediği için iptal edilecek bir şey de yok. Planı
+        `planPaidUntil` dolunca kendiliğinden bitiyor. Buraya "plan FREE değilse
+        göster" yazsaydık o müşteriye iptal edilemeyecek bir düğme gösterirdik.
+   ⚠️ İptal edilmiş abonelikte düğme yerine BİLGİ satırı basılıyor: müşteri
+      "iptal ettim mi?" sorusunu panelde cevaplayabilmeli. */
+function abonelikIptalBlogu(subscription) {
+  if (!subscription) return '';
+  const durum = String(subscription.status || '').toUpperCase();
+  const iptalEdilebilir = ['ACTIVE', 'PENDING', 'UNPAID'].includes(durum);
+
+  if (!iptalEdilebilir) {
+    /* Terminal durum: iptal edilmiş ya da süresi dolmuş. */
+    if (!subscription.canceledAt) return '';
+    const bitis = subscription.endAt ? dateTR(subscription.endAt) : null;
+    return `
+    <section class="mb-7">
+      <div class="card">
+        <div class="card-h"><div>
+          <div class="t">Abonelik iptal edildi</div>
+          <div class="s">${bitis
+            ? `Ödediğiniz dönem ${esc(bitis)} tarihinde bitiyor; o güne kadar tüm özellikler açık kalır.`
+            : 'Ödediğiniz dönemin sonuna kadar tüm özellikler açık kalır.'}</div>
+        </div></div>
+      </div>
+    </section>`;
+  }
+
+  const bitis = subscription.endAt ? dateTR(subscription.endAt) : null;
+  return `
+    <section class="mb-7">
+      <div class="card">
+        <div class="card-h"><div>
+          <div class="t">Aboneliği iptal et</div>
+          <div class="s">Yenileme durur, ödediğiniz dönemi sonuna kadar kullanmaya devam edersiniz.</div>
+        </div></div>
+        <div class="tiny" style="margin:6px 0 12px">
+          ${bitis
+            ? `Mevcut dönem <b>${esc(bitis)}</b> tarihinde bitiyor. O tarihe kadar hiçbir özelliğiniz kapanmaz; sonrasında hesabınız ücretsiz plana döner.`
+            : 'Ödediğiniz dönem bitene kadar hiçbir özelliğiniz kapanmaz; sonrasında hesabınız ücretsiz plana döner.'}
+          İstediğiniz zaman yeniden abone olabilirsiniz.
+        </div>
+        <button type="button" id="abonelikIptalBtn" class="btn btn-danger">Aboneliği iptal et</button>
+      </div>
+    </section>`;
+}
+
 function planCard(plan, currentPlan, packages, subscription) {
   if (plan === 'FREE') {
     return `
@@ -1800,6 +1852,8 @@ async function renderBilling() {
       </div>
     </section>
 
+    ${abonelikIptalBlogu(subscription)}
+
     ${testPaketleri.length ? `
     <section class="mb-7">
       <div class="card st-not st-not-wr">
@@ -1848,6 +1902,35 @@ async function renderBilling() {
   view().querySelectorAll('[data-checkout-package]').forEach((btn) => {
     btn.onclick = () => startCheckout(btn.dataset.checkoutPackage, btn);
   });
+
+  /* ⚠️⚠️ İPTAL GERİ ALINAMAZ, ONAY ŞART. Depodaki diğer yıkıcı işlemler
+     (`logout-all`, hesap silme) de `confirm()` kullanıyor; aynı desen.
+     ⚠️ Düğme çift tıklamaya kapatılıyor: iki istek gitse ikincisi zaten
+        "zaten iptal edilmiş" döner (uç idempotent), ama kullanıcıya iki
+        ayrı sonuç göstermenin anlamı yok.
+     ⚠️ Başarıda ekran YENİDEN ÇİZİLİYOR: iptal düğmesi yerine "iptal edildi"
+        bilgisi çıksın. Çizmezsek müşteri aynı düğmeye bakmaya devam eder ve
+        iptalin işleyip işlemediğini anlayamaz. */
+  const iptalBtn = view().querySelector('#abonelikIptalBtn');
+  if (iptalBtn) {
+    iptalBtn.onclick = async () => {
+      if (!confirm('Aboneliğiniz iptal edilecek ve bir daha otomatik yenilenmeyecek.\n\nÖdediğiniz dönemin sonuna kadar tüm özellikleriniz açık kalır.\n\nDevam edilsin mi?')) return;
+      iptalBtn.disabled = true;
+      iptalBtn.textContent = 'İptal ediliyor…';
+      try {
+        const sonuc = await api('/api/v1/billing/subscription/cancel', { method: 'POST' });
+        toast(sonuc?.message || 'Aboneliğiniz iptal edildi.', 'ok');
+        await renderBilling();
+      } catch (err) {
+        /* ⚠️ Sağlayıcı çağrısı patlarsa sunucu yerel kaydı DEĞİŞTİRMİYOR, yani
+           abonelik gerçekten sürüyor. Düğmeyi geri açmak doğru: müşteri
+           tekrar deneyebilmeli. */
+        toast(err.message, 'error');
+        iptalBtn.disabled = false;
+        iptalBtn.textContent = 'Aboneliği iptal et';
+      }
+    };
+  }
 }
 
 function renderBillingResult(statusRaw) {
