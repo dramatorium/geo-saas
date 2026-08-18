@@ -23,7 +23,7 @@ import {
    TANIMLANMIYOR: aynı iş kuralı iki yerde yaşarsa biri güncellenip diğeri
    unutulur ve iptal etmiş müşteri tek çekim yapamaz hâle gelir. */
 import { TERMINAL_ABONELIK_DURUMLARI } from '../billing/planLimits.js';
-import { tekCekimSuresiniUzat } from '../billing/planExpiry.js';
+import { tekCekimSuresiniUzat, abonelikDevraldi } from '../billing/planExpiry.js';
 
 const PROVIDER = 'iyzico';
 
@@ -174,6 +174,32 @@ export async function createOneTimeCheckout({ workspaceId, userId, packageId, bi
     throw new AppError('Bu workspace için aktif bir abonelik var; tek çekim ödeme yapılamaz.', 409);
   }
 
+  /* ⚠️⚠️ SÜRESİ DOLMAMIŞ FARKLI PAKETİN ÜSTÜNE İKİNCİ PAKET SATILMIYOR
+     (08-18 denetimi, ölçülmüş gelir kaybı). Tek çekimde SÜRE birikiyor ama
+     yetkiyi belirleyen `planPackageId` tek bir skaler. Kapı olmadan şu hamle
+     mümkündü: `seo-danismanlik-tek-yillik` (₺120.000, 12 ay, kısıtlı) al,
+     sonra `kurumsal-danismanlik-tek-aylik` (₺20.000, 1 ay, geniş) al →
+     ₺140.000 ödeyip 13 ay boyunca ₺260.000'lık hakkı kullan.
+
+     ⚠️ KAPI ÖDEMEDEN ÖNCE, çünkü parayı alıp sonra "yetkiyi vermiyorum"
+        demek dürüst değil. Callback tarafındaki `tekCekimSuresiniUzat` ikinci
+        katman olarak duruyor (yarışta buraya uğramadan geçilirse).
+     ⚠️ AYNI paketin yenilenmesi SERBEST: erken yenileyen müşteriyi engellemek
+        tahsilatı kendi elimizle durdurmak olurdu.
+     ⚠️ Süresi DOLMUŞ paket engel değil; çakışma yalnız süre devam ederken var. */
+  const ws = await prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    select: { planPaidUntil: true, planPackageId: true },
+  });
+  const sureDevam = ws?.planPaidUntil instanceof Date && ws.planPaidUntil.getTime() > Date.now();
+  if (sureDevam && ws.planPackageId && ws.planPackageId !== pkg.id) {
+    throw new AppError(
+      'Mevcut paketinizin süresi dolmadan farklı bir paket alınamaz. Paket değişikliği için destekle iletişime geçin.',
+      409,
+      { mevcutPaket: ws.planPackageId, istenenPaket: pkg.id, bitis: ws.planPaidUntil },
+    );
+  }
+
   const paymentId = newPaymentId();
   const checkout = await initializeIyzicoOneTimeCheckout({ paymentId, user, billingProfile, paket: pkg });
 
@@ -289,11 +315,19 @@ export async function processOneTimeCallback({ token }) {
   const guncel = await prisma.payment.findUnique({ where: { id: payment.id } });
   /* ⚠️ YALNIZ YARIŞI KAZANAN DALDA. Yukarıdaki `count !== 1` erken dönüşü
      olmasaydı bu satır her paralel koşuda çalışır ve her biri bir ay daha
-     eklerdi; ölçülen hatanın kaynağı tam olarak buydu. */
-  await tekCekimSuresiniUzat(payment.workspaceId, { plan: pkg.plan, ayAdedi: pkg.ayAdedi });
+     eklerdi; ölçülen hatanın kaynağı tam olarak buydu.
+     ⚠️⚠️ `packageId` İLETİLMEK ZORUNDA (birleştirmede kaybolmasın). Yalnız plan
+        ve süre yazsaydık müşteri kademenin TAMAMINI alırdı; paket kısıtı
+        (`limitler`) yetki hesabına ancak bu kimlik üzerinden giriyor. İki ayrı
+        dalda ölçülmüş iki ayrı hata burada BİRLEŞİYOR: yarış kapısı "kaç kez"
+        sorusunu, paket kimliği "hangi yetkiyle" sorusunu çözüyor. */
+  await tekCekimSuresiniUzat(payment.workspaceId, {
+    plan: pkg.plan, ayAdedi: pkg.ayAdedi, packageId: pkg.id,
+  });
 
   logger.info('[billing] tek çekim tamamlandı, plan verildi', {
-    paymentId: payment.id, workspaceId: payment.workspaceId, plan: pkg.plan, ayAdedi: pkg.ayAdedi,
+    paymentId: payment.id, workspaceId: payment.workspaceId,
+    plan: pkg.plan, ayAdedi: pkg.ayAdedi, packageId: pkg.id,
   });
   return { payment: publicPayment(guncel), alreadyProcessed: false };
 }
@@ -343,7 +377,10 @@ async function provisionSubscriptionCheckout(providerRef, result) {
     if (existing) await tx.billingSubscription.update({ where: { workspaceId: payment.workspaceId }, data: subscriptionData });
     else await tx.billingSubscription.create({ data: { workspaceId: payment.workspaceId, ...subscriptionData } });
 
-    const workspace = await tx.workspace.update({ where: { id: payment.workspaceId }, data: { plan: pkg.plan } });
+    /* ⚠️ Yalnız `plan` yazmak YETMİYOR: önce tek çekim yapmış müşteride
+       `planSource`/`planPaidUntil` geride kalıyor ve süre bitirici ödeyen
+       aboneyi FREE'ye düşürüyordu. Alan listesi tek yerde (`planExpiry`). */
+    const workspace = await abonelikDevraldi(payment.workspaceId, { plan: pkg.plan }, { db: tx });
     return {
       payment: await tx.payment.findUnique({ where: { id: payment.id } }),
       workspace,
