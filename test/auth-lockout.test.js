@@ -15,7 +15,15 @@ beforeEach(() => prisma.__reset());
 function seedFailures(n, { email = EMAIL, ip = IP, action = 'login_failed' } = {}) {
   const rows = [];
   for (let i = 0; i < n; i += 1) {
-    rows.push({ id: `af-${action}-${i}-${Math.random().toString(36).slice(2)}`, action, ip, meta: { email }, createdAt: new Date() });
+    /* ⚠️ `targetType`/`targetId` ÜRETİMİN YAZDIĞI ŞEKİL (2026-08-19). Kilit
+       sayacı e-postayı `targetId`den okuyor: `meta` bir `Json?` kolonu ve
+       içine `where` yazılamadığı için sayım veritabanına taşınırken düz
+       kolona geçildi. Fikstür yalnız `meta.email` yazarsa üretimin ARTIK
+       ÜRETMEDİĞİ bir satırı sınar ve kilidi test etmiş olmaz. */
+    rows.push({
+      id: `af-${action}-${i}-${Math.random().toString(36).slice(2)}`,
+      action, ip, targetType: 'email', targetId: email, meta: { email }, createdAt: new Date(),
+    });
   }
   prisma.__seed('auditLog', rows);
 }
@@ -51,7 +59,10 @@ test('eski denemeler (pencere dışı) sayılmaz → kilit yok', async () => {
   const old = new Date(Date.now() - 60 * 60 * 1000); // 60 dk önce (15 dk pencere dışı)
   const rows = [];
   for (let i = 0; i < 10; i += 1) {
-    rows.push({ id: `old-${i}`, action: 'login_failed', ip: IP, meta: { email: EMAIL }, createdAt: old });
+    rows.push({
+      id: `old-${i}`, action: 'login_failed', ip: IP,
+      targetType: 'email', targetId: EMAIL, meta: { email: EMAIL }, createdAt: old,
+    });
   }
   prisma.__seed('auditLog', rows);
   await assert.rejects(

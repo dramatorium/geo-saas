@@ -52,6 +52,39 @@ test('eklenti header sürümü ile readme Stable tag aynıdır', () => {
   assert.equal(stable, version, 'readme Stable tag plugin sürümüyle aynı olmalı');
 });
 
+test('⚠️⚠️ GEO_SAAS_VERSION sabiti de header ile aynı (SUNUCUYA GİDEN kopya)', () => {
+  /* Sürüm ÜÇ yerde: `Version:` başlığı, `readme.txt` `Stable tag` ve
+     `GEO_SAAS_VERSION` sabiti. Üstteki nöbetçi yalnız İLK İKİSİNİ
+     karşılaştırıyordu ve üçüncüsü 2026-08-19'da ayrışık ölçüldü
+     (başlık 1.14.1, sabit 1.14.0).
+
+     ⚠️⚠️ AYRIŞAN KOPYA, SESSİZ OLANI. Sabit yalnız yerel bir etiket değil:
+        `class-okami-connector-manifest.php` onu makbuzda `plugin.version`
+        olarak gönderiyor, sunucu `WordPressInstallation.pluginVersion`
+        kolonuna yazıyor. Yani sunucu, her müşterinin bir eski sürüm
+        çalıştırdığını sanıyordu ve sürüme bakan her teşhis yanılıyordu.
+        Ekranda hiçbir hata yok, çünkü ortada hata yok: yalnız yanlış sayı. */
+  const plugin = readFileSync(path.join(SOURCE, 'geo-saas-injector.php'), 'utf8');
+  const version = plugin.match(/^\s*\* Version:\s*([^\s]+)\s*$/m)?.[1];
+  const sabit = plugin.match(/define\('GEO_SAAS_VERSION',\s*'([^']+)'\)/)?.[1];
+  assert.ok(sabit, 'GEO_SAAS_VERSION sabiti bulunamadı');
+  assert.equal(sabit, version, 'GEO_SAAS_VERSION header sürümüyle aynı olmalı (sunucuya bu gidiyor)');
+});
+
+test('makbuz sürüm yedeği elle yazılmış bir SÜRÜM DEĞİL', () => {
+  /* Yedek olarak sabit bir sürüm yazmak DÖRDÜNCÜ kopya üretir: sabit
+     güncellenince yedek eskir ve sunucuya yanlış sürüm bildirir, üstelik
+     hangisinin doğru olduğu sunucudan anlaşılamaz. Sunucu boş dizeyi `null`a
+     çeviriyor (`services/wordpress/connector.js` `optionalVersion`), yani boş
+     yedek "bilinmiyor" demek: yanlış sayı bildirmekten iyi. */
+  const manifest = readFileSync(
+    path.join(SOURCE, 'includes/connector-v2/class-okami-connector-manifest.php'), 'utf8',
+  );
+  const yedek = manifest.match(/defined\('GEO_SAAS_VERSION'\)\s*\?\s*GEO_SAAS_VERSION\s*:\s*'([^']*)'/)?.[1];
+  assert.notEqual(yedek, undefined, 'makbuzdaki sürüm yedeği bulunamadı');
+  assert.equal(yedek, '', `yedek elle yazılmış sürüm taşıyor ('${yedek}'), eskiyip yalan söyler`);
+});
+
 /* ─── Aşağıdaki üç kontrol `test/wp-paket-parity.test.js`ten TAŞINDI (08-16
    birleştirmesi). O dosya bu testin neredeyse birebir ikiziydi; iki paketleme
    betiği tek betiğe indirilince ikinci test de gereksiz kaldı ve silindi.
