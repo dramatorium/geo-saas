@@ -1044,7 +1044,19 @@ async function bindBilling(root, status, statusHatasi){
      müşteriye gerçeğin ~1/4'ü olan bir fiyat gösteriyordu. Aynı sürüklenme
      08-08'de JSON-LD'de, 08-11'de llms-full.txt'te de yakalandı; üçüncü yer
      burasıydı. Buraya bir daha rakam YAZMA. */
-  const paketler = (status && Array.isArray(status.packages)) ? status.packages : [];
+  const tumPaketler = (status && Array.isArray(status.packages)) ? status.packages : [];
+  /* ⚠️⚠️ PLAN SEÇ LİSTESİ YALNIZ ABONELİKLERİ GÖSTERİYOR (08-19 gerilemesi).
+     `/billing/status` o gün tek çekim kardeşlerini de döndürmeye başladı
+     (banka kartı yolu için şart) ve bu liste hepsini basınca ekranda AYNI ÜÇ
+     HİZMET İKİŞER KEZ çıktı. Üstelik kardeşler dizinin başında olduğu için
+     varsayılan seçili plan da tek çekim oluyordu. Kullanıcı bildirdi.
+     ⚠️ DOĞRU MODEL: burada HİZMET seçiliyor, ödeme adımında ise o hizmetin
+        NASIL ödeneceği (kredi kartı = abonelik / banka kartı = tek çekim).
+        İkisini aynı listeye koymak, kart tipini plan kararının içine
+        karıştırmak olurdu.
+     ⚠️ `billingPaketleri` TAM listeyi almaya devam ediyor (aşağıda): ödeme
+        adımı kardeş paketin adını ve tutarını oradan buluyor. */
+  const paketler = tumPaketler.filter(function(p){ return p && p.billingType !== 'ONE_TIME'; });
   /* ⚠️⚠️ KATALOĞU ORTAK DEĞİŞKENE DE YAZ (08-14 tarayıcı turunda ölçüldü).
      `startCheckout` ödeme sayfasına taşınacak paket kaydını `billingPaketleri`
      içinden buluyor, ama o değişken YALNIZ kayıt sihirbazının ödeme adımında
@@ -1058,7 +1070,7 @@ async function bindBilling(root, status, statusHatasi){
         üretilmiyor (bu ekranın kalıcı kuralı, bir üstteki nota bak).
      ⚠️ Boş listede EZMİYORUZ: `/billing/status` bir tur patlarsa sihirbazın
         doldurduğu katalog silinmemeli. */
-  if (paketler.length) billingPaketleri = paketler;
+  if (tumPaketler.length) billingPaketleri = tumPaketler;
   /* ROZETTE İÇ KADEME DEĞİL PAKET ADI (08-15). `curPlan` hâlâ gerekli, çünkü
      rozetin AKTİF görünüp görünmeyeceğini o belirliyor (FREE ise sönük); ama
      yazının kendisi paket adı olmalı, müşteri "PRO" değil "Yapay Zeka

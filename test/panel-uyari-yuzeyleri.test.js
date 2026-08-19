@@ -339,8 +339,22 @@ test('panelin faturalandırma ekranı paket kataloğunu checkout ile paylaşıyo
   const yazma = kaynak.slice(kaynak.indexOf('billingPaketleri ='));
   assert.ok(!/onboardingWizard/.test(kaynak.slice(0, kaynak.indexOf('billingPaketleri ='))),
     'atama sihirbaz koşuluna sarılmış; panel yolunda yine boş kalır.');
-  assert.match(yazma.slice(0, 60), /paketler|status\.packages/,
+  /* ⚠️ İDDİA ADA DEĞİL KAYNAĞA BAĞLI (08-19). Eski hâli atanan değişkenin
+     ADINI arıyordu (`paketler`); değişken `tumPaketler` olarak yeniden
+     adlandırılınca test kırıldı, oysa davranış doğruydu. Artık atanan ne olursa
+     olsun o değişkenin `status.packages`ten türediği doğrulanıyor.
+     ⚠️ FİLTRELENMİŞ liste yazılmamalı: "Plan seç" ekranı tek çekim kardeşlerini
+        eliyor ama ödeme adımı kardeş paketin adını ve tutarını buradan buluyor.
+        Elenmiş liste yazılırsa banka kartı özeti boş kalır. */
+  const atanan = (yazma.match(/billingPaketleri\s*=\s*([A-Za-z_$][\w$]*)/) || [])[1];
+  assert.ok(atanan, 'katalog atamasının kaynağı ayrıştırılamadı');
+  const tanim = new RegExp(`(?:const|let|var)\\s+${atanan}\\s*=([^;]*);`);
+  const tanimM = kaynak.match(tanim);
+  assert.ok(tanimM, `\`${atanan}\` bu fonksiyonda tanımlı değil`);
+  assert.match(tanimM[1], /status\s*&&\s*Array\.isArray\(status\.packages\)|status\.packages/,
     'katalog sunucudan gelen listeden değil başka bir yerden yazılıyor.');
+  assert.ok(!/\.filter\(/.test(tanimM[1]),
+    'katalog FİLTRELENMİŞ listeden yazılıyor: ödeme adımı tek çekim kardeşini bulamaz ve banka kartı özeti boş kalır.');
   katalog = null;
 });
 

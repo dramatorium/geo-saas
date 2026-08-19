@@ -624,7 +624,11 @@ function tekCekimTuret(kaynakId, { donem, ayAdedi }) {
   const carpan = donem === 'YILLIK' ? YILLIK_AY_CARPANI : 1;
   return Object.freeze({
     id: `${kaynakId}-tek-${donem === 'YILLIK' ? 'yillik' : 'aylik'}`,
-    name: `${kaynak.name} (${donem === 'YILLIK' ? 'yıllık peşin' : 'aylık tek çekim'})`,
+    /* ⚠️ "aylık tek çekim" KENDİ İÇİNDE ÇELİŞKİLİYDİ (kullanıcı bildirdi):
+       "aylık" yinelenen bir şey ima ediyor, "tek çekim" ise tam tersini. Oysa
+       anlatılmak istenen basit: bir kez ödüyorsun, şu kadar süre alıyorsun.
+       "peşin" bunu çelişkisiz söylüyor ve iki dönem de aynı kalıba oturuyor. */
+    name: `${kaynak.name} (${donem === 'YILLIK' ? '1 yıl peşin' : '1 ay peşin'})`,
     billingType: 'ONE_TIME',
     interval: donem,
     ayAdedi,

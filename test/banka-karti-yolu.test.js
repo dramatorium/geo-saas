@@ -155,3 +155,35 @@ test('⚠️ başlık banka kartında "abonelik" DEMİYOR', () => {
   assert.ok(!/Aboneliğini başlat/.test(banka), 'banka kartında başlık hâlâ abonelik diyor');
   assert.match(banka, /Paketini başlat/);
 });
+
+/* ═══════════ "PLAN SEÇ" LİSTESİ: HİZMET SEÇİMİ, ÖDEME YÖNTEMİ DEĞİL ═══════════ */
+
+test('⚠️⚠️ Plan seç listesi tek çekim kardeşlerini GÖSTERMİYOR', () => {
+  /* ÖLÇÜLEN GERİLEME (08-19, kullanıcı ekran görüntüsüyle bildirdi). Tek çekim
+     kardeşleri `/billing/status`a eklenince (banka kartı yolu için şart) bu
+     liste hepsini bastı: aynı üç hizmet ekranda İKİŞER kez çıktı. Üstelik
+     kardeşler dizinin BAŞINDA olduğu ve liste ilk kartı seçili işaretlediği
+     için varsayılan plan da tek çekim oluyordu.
+     Doğru model: burada HİZMET seçiliyor, ödeme adımında o hizmetin NASIL
+     ödeneceği. İkisini aynı listeye koymak kart tipini plan kararına
+     karıştırmak olurdu. */
+  const govde = fonksiyonKaynagi('function bindBilling(');
+  assert.match(govde, /billingType !== 'ONE_TIME'/, 'plan listesi tek çekim kardeşlerini elemiyor');
+
+  /* Filtre `paketler`e uygulanmalı (listeyi çizen değişken), `billingPaketleri`ye
+     DEĞİL: ödeme adımı kardeş paketin adını ve tutarını oradan buluyor. */
+  assert.match(govde, /billingPaketleri = tumPaketler/, 'ödeme adımı kardeş paketleri artık bulamaz');
+});
+
+test('⚠️ paket adı KENDİ İÇİNDE ÇELİŞMİYOR', () => {
+  /* "aylık tek çekim": "aylık" yinelenen bir şey ima ediyor, "tek çekim" tam
+     tersini. Kullanıcı bildirdi. */
+  for (const p of Object.values(ONE_TIME_PACKAGES)) {
+    assert.ok(!/aylık tek çekim/i.test(p.name), `çelişkili ad: ${p.name}`);
+    assert.match(p.name, /peşin/, `tek çekim paketi tek ödeme olduğunu söylemiyor: ${p.name}`);
+  }
+  /* Abonelik adları "peşin" DEMEMELİ: onlar yinelenen tahsilat. */
+  for (const p of Object.values(BILLING_PACKAGES)) {
+    assert.ok(!/peşin/i.test(p.name), `abonelik paketi peşin diyor: ${p.name}`);
+  }
+});

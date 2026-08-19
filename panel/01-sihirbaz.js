@@ -166,7 +166,7 @@ function wizardStepContent() {
           ${p ? `
             <div class="oz-paket">
               <span class="oz-ad">${esc(p.name)}</span>
-              <span class="oz-alt">${bankaKarti ? 'Tek seferlik ödeme (1 ay)' : 'Aylık abonelik'}</span>
+              <span class="oz-alt">${bankaKarti ? 'Otomatik yenilenmez' : 'Aylık abonelik'}</span>
             </div>
             ${ozellikler.length ? `<ul class="oz-ozellik">${ozellikler.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}
             ${p.indirimliTRY && Number(p.indirimliTRY) < Number(p.priceTRY) ? `
