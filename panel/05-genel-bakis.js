@@ -348,8 +348,17 @@ function renderOverview(){
           <div id="ovEngBars" style="display:flex;flex-direction:column;gap:11px"></div>
         </div>
 
-        <!-- Yapısal sinyal / sonuç durumu -->
-        <div class="card">
+        <!-- Yapısal sinyal / sonuç durumu
+             UYARI: FREE'DE GIZLENIYOR (id=sigCard, kapi wireOverviewData'da).
+                Kartin iki satiri da ucretsiz kademede KAPALI olan seyleri
+                anlatiyor: katalogda FREE injector:false ve boostRuns:0.
+                Yani ucretsiz kullaniciya yapamayacagi iki isin durumunu ve
+                "Boost gecmisini ac" dugmesini gosteriyorduk. Kullanici bildirdi.
+                Kart markup'ta DURUYOR, kosullu basilmiyor: wireOverviewData
+                ayni dugumleri kimlikle dolduruyor (sigBadge/sigInjector/
+                sigVerdict) ve kosullu markup o doldurucuyu da dallandirmayi
+                gerektirirdi. Gizleme tek yerde. -->
+        <div class="card" id="sigCard">
           <div class="card-h"><div class="t">Yapısal Sinyal</div><span class="badge ok" id="sigBadge"><span class="pt"></span>—</span></div>
           <div style="display:flex; flex-direction:column; gap:11px">
             <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">Injector kanalı</span><b id="sigInjector">—</b></div>

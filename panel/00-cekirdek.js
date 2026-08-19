@@ -1031,6 +1031,25 @@ function paketEtiketi(user) {
   return ad ? String(ad) : '';
 }
 
+/**
+ * Kullanıcı ÜCRETSİZ kademede mi? (`/api/auth/me` yanıtından)
+ *
+ * ⚠️⚠️ YALNIZ KESİN OLARAK `FREE` GÖRÜNCE TRUE. Plan okunamadıysa (uç patladı,
+ *    alan yok, henüz yüklenmedi) FALSE dönüyor, yani kapı KAPANMIYOR.
+ *    Yön bilerek böyle seçildi ve iki hatanın bedeli asimetrik: ödeyen
+ *    müşteriye satın aldığı yüzeyi göstermemek gerçek bir zarar ve destek
+ *    çağrısı üretir; ücretsiz kullanıcının geçici bir veri arızasında
+ *    kullanamayacağı bir kartı görmesi ise yalnız gürültü.
+ * ⚠️ `plan` İÇ KADEME (FREE/PRO/AGENCY), müşteriye gösterilen paket adı DEĞİL
+ *    (`paketEtiketi` notuna bak). Kapı için doğru alan bu.
+ */
+function ucretsizPlanMi(me) {
+  const u = (me && me.user) || me || null;
+  const ws = (u && u.workspace) || (me && me.workspace) || null;
+  const plan = String((ws && ws.plan) || '').toUpperCase();
+  return plan === 'FREE';
+}
+
 function abonelikAktifMi(durum) {
   if (!durum) return false;
   const ws = durum.workspace || null;

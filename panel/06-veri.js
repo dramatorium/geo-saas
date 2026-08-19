@@ -629,6 +629,21 @@ async function wireOverviewData(){
   // ── Yapısal Sinyal kartı (overview): gerçek injector durumu + son boost verdict
   // ⚠️ Üç durumlu okuma (deployDurumu); boolean `deployNeeded` "varlık yok"u
   //    "canlı" diye gösteriyordu, gerekçe yardımcının başında.
+  /* ⚠️⚠️ FREE'DE KART HİÇ GÖSTERİLMİYOR. Katalogda ücretsiz kademe
+     `injector:false` + `boostRuns:0`, yani kartın iki satırı da kullanıcının
+     YAPAMAYACAĞI işlerin durumunu anlatıyordu ve altındaki düğme onu
+     kullanamayacağı bir ekrana çağırıyordu. Kullanıcı bildirdi.
+     ⚠️ `style.display` kullanılıyor, `hidden` DEĞİL: bu depoda `[hidden]`ın bir
+        sınıf kuralıyla (`display:...`) sessizce ezildiği bir kez ölçüldü
+        (`.okami-onb .btn`), panelin kendi kalıbı da `style.display='none'`.
+     ⚠️ Erken dönüş boost-runs isteğini de ATLIYOR: FREE'de o uç zaten boş
+        dönecek ve her panel açılışında bir istek boşa gidiyordu. */
+  const sigKart = byId('sigCard');
+  if (ucretsizPlanMi(me)) {
+    if (sigKart) sigKart.style.display = 'none';
+    return;
+  }
+  if (sigKart) sigKart.style.display = '';
   const sigD = deployDurumu(primary);
   const sigBadge = byId('sigBadge'); if (sigBadge){ sigBadge.className='badge '+(sigD.ton||''); sigBadge.innerHTML='<span class="pt"></span>'+esc(sigD.etiket); }
   const sigInj = byId('sigInjector'); if (sigInj) sigInj.textContent = sigD.kisa;
