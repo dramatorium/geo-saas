@@ -522,6 +522,7 @@ function renderOverview(){
         <button class="subnav-item" data-sub="kalite"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></span>Kalite</button>
         <button class="subnav-item" data-sub="huni"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></span>Huni</button>
         <button class="subnav-item" data-sub="trafik"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 17 6-6 4 4 8-8"/><path d="M21 7v4h-4"/></svg></span>Trafik</button>
+        <button class="subnav-item" data-sub="sorgular"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>Sorgular</button>
       </aside>
       <div class="vis-content">
        <div class="vis-sub" data-sub="motorlar">
@@ -570,6 +571,31 @@ function renderOverview(){
       <div class="card">
         <div class="card-h"><div><div class="t">Rakipler</div><div class="s">Hedef sorgularda kiminle yarışıyorsun</div></div><span class="seeall" data-screen="competitors">Tümü →</span></div>
         <div class="sov" id="visMotorSov"></div>
+      </div>
+       </div>
+       <!-- 08-20: SORGU YONETIMININ PANEL YUZEYI HIC YOKTU. Dort uc
+            (GET/PUT /:id/queries, /queries/regenerate, /queries/restore)
+            08-14'ten beri canliydi ve HICBIR istemci onlari cagirmiyordu;
+            buna karsilik Rehber kullaniciya "Hedef sorgularini marka-notr
+            yaz" diye TALIMAT veriyordu. Yani kullaniciya yapamayacagi bir
+            eylem tarif ediliyordu. Sihirbaz da sorgu sormuyor: sorgular
+            kurulumda otomatik uretiliyor.
+            UYARI: bu yoruma TERS TIRNAK koyma. -->
+       <div class="vis-sub" data-sub="sorgular" id="visSorgularSekme" hidden>
+      <div class="card span2">
+        <div class="card-h">
+          <div><div class="t">Takip Edilen Sorgular</div><div class="s" id="visSorguMeta">Ölçümün tamamı bu sorgu setiyle yapılır</div></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap">
+            <button type="button" class="btn" id="visSorguYenidenUret" style="border:1px solid var(--rule); color:var(--ink); background:var(--card); white-space:nowrap">Yeniden üret</button>
+            <button type="button" class="btn btn-ink" id="visSorguKaydet" style="white-space:nowrap">Kaydet</button>
+          </div>
+        </div>
+        <div id="visSorgular">Yükleniyor…</div>
+        <div class="note2">Sorgular <b>marka-nötr</b> olmalı: sen ve rakiplerin AYNI sorgu setiyle ölçülüyor, o yüzden marka adın ya da alan adın geçen sorgular kaydedilirken eleniyor. "Yeniden üret" bir ölçüm hakkı harcar.</div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="t">Sürümler</div><div class="s">Her kayıt öncesi otomatik anlık görüntü alınır</div></div></div>
+        <div id="visSorguSurumler"></div>
       </div>
        </div>
        <div class="vis-sub" data-sub="kaybedilen" id="visLost" hidden>
@@ -850,6 +876,22 @@ function renderOverview(){
              technical-crawl ucundan uretiyor; tarama yoksa "Henuz teknik
              tarama yok" karti basiyor. -->
         <div class="bento" id="seoBento"></div>
+      </div>
+      <!-- 08-20: RAKIP SEO KARSILASTIRMASININ YUZEYI HIC YOKTU. Uc
+           (GET /insights/:id/competitor-seo) 08-14'ten beri canli ve
+           config/plans.js SEO paketinde rakip AI olcumunu kapatirken
+           gerekcesini TAM BURAYA dayandiriyor ("rakip kiyasi kaybolmuyor,
+           SEO tarafindan geliyor"). Ciziliyor sanilan tek yuzey
+           (competitorSeoPanelHtml) route()tan hic cagrilmayan eski tenant
+           ekranindaydi, yani musteri kiyasi GORMUYORDU. Bu depoda dokuzuncu
+           kez ayni sinif: sunucu uretiyor, panel gostermiyor.
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <div class="card span2" id="seoRakipKart">
+        <div class="card-h"><div><div class="t">Rakip SEO Karşılaştırması</div><div class="s" id="seoRakipMeta">On-page skoru, sıra ve teknik bulgular yan yana</div></div></div>
+        <div class="tblwrap"><table>
+          <thead><tr><th>Site</th><th class="right-num">On-page</th><th class="right-num">Ort. sıra</th><th class="right-num">Kırık link</th></tr></thead>
+          <tbody id="seoRakip"><tr><td colspan="4" style="color:var(--sub);padding:12px 2px">Yükleniyor…</td></tr></tbody>
+        </table></div>
       </div>
       <div class="card">
         <div class="card-h"><div><div class="t">SERP Sıralaması · Google</div><div class="s">Takip edilen anahtar kelimeler</div></div></div>
@@ -1273,7 +1315,7 @@ function renderOverview(){
       <div class="card">
         <div class="card-h"><div><div class="t">Adım Adım: İlk Skordan İlk Sonuca</div><div class="s">~1 hafta içinde ilk VERIFIED lift</div></div></div>
         <div class="ghd">1 · Hesabını ve siteni bağla</div>
-        <p class="gp">Onboarding'de web siteni gir: sektör/konum otomatik algılanır, doğru schema tipi (LocalBusiness vb.) seçilir. <b>Hedef sorgularını</b> ve 1–2 rakibini ekle.</p>
+        <p class="gp">Onboarding'de web siteni gir: sektör/konum otomatik algılanır, doğru schema tipi (LocalBusiness vb.) seçilir. 1–2 rakibini ekle. <b>Hedef sorgular kurulumda senin için üretilir</b>; AI Görünürlük → Sorgular sekmesinden görebilir, düzenleyebilir ve yeniden ürettirebilirsin.</p>
         <div class="ghd">2 · İlk taramayı çalıştır</div>
         <p class="gp">${motorlardaMetni()} hedef sorgularında alıntılanıp alıntılanmadığın taranır; ~2 dakikada ilk görünürlük skorun ve rakip açığın hazır olur.</p>
         <div class="gtip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>İlk skorun düşükse panik yok, bu <b>başlangıç çizgisi</b>. Asıl önemli olan deploy sonrası lift.</div>
@@ -1310,7 +1352,7 @@ function renderOverview(){
        <div class="vis-sub" data-sub="ipuclari" hidden>
       <div class="card">
         <div class="card-h"><div class="t">İpuçları &amp; En İyi Pratikler</div></div>
-        <div class="gtip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Hedef sorgularını <b>marka-nötr</b> yaz ("en iyi yapı market İstanbul"), sadece marka adınla değil; gerçek müşteri böyle sorar.</div>
+        <div class="gtip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Sorgularını AI Görünürlük → <b>Sorgular</b> sekmesinden düzenle ve <b>marka-nötr</b> tut ("en iyi yapı market İstanbul"), sadece marka adınla değil; gerçek müşteri böyle sorar.</div>
         <p class="gp">• <b>Önce yüksek-niyet sorgular:</b> "fiyat / öneri / en iyi" içerenler satışa yakın; onlara öncelik ver.</p>
         <p class="gp">• <b>Wikidata + LinkedIn:</b> entity otoritesinin en hızlı kazanımı; sameAs ile bağla.</p>
         <p class="gp">• <b>llms.txt'i güncel tut:</b> her Boost sonrası cache temizle; eski sürüm eşleşmezse uyarı çıkar.</p>
@@ -1557,17 +1599,17 @@ function rakipKapsamCumlesi(){
      almıyor, manuel yol yok. Panel buna rağmen "yeni ölçümü sen başlatıyorsun"
      diyordu, yani kullanıcıya yapamayacağı bir eylem tarif ediliyordu.
      "Tazelenmiyor" cümlesi artık YALNIZ ölçüm açık + nöbet kapalı hâlinde.
-     UYARI: İkinci cümlede EKRAN ADRESİ VERİLMİYOR: rakip SEO kıyasını çizen tek
-        yüzey (competitorSeoPanelHtml) route()tan çağrılmayan eski tenant
-        ekranında; yeni SEO ekranı beş ucu çekiyor ve competitor-seo onlarda
-        yok. Olmayan bir ekrana yol göstermek ölü düğmeden farksız olurdu. */
+     ⚠️ 08-20: RAKİP SEO KIYASININ ARTIK YÜZEYİ VAR (SEO ekranı → Teknik &
+        Sıralama → "Rakip SEO Karşılaştırması"). Eskiden yoktu ve bu cümle
+        bilerek adres vermiyordu; olmayan bir ekrana yol göstermek ölü düğmeden
+        farksız olurdu. Artık adres verilebiliyor ve veriliyor. */
   const aiOlcum = panelOzellikAcik('rakipAiOlcumu');
   const nobet = rakipSkoruTazeleniyorMu();
   const parcalar = [];
   if (typeof hak === 'number' && hak > 0) parcalar.push('Bu pakette site başına ' + hak + ' rakip takip edilebiliyor.');
   else if (hak === 0) parcalar.push('Bu pakette rakip takibi yok.');
   if (kesif === false) parcalar.push('Rakipleri senin yerine bulmamız ücretli paketlerde; adreslerini kurulumda kendin yazıyorsun.');
-  if (aiOlcum === false) parcalar.push('Rakiplerin AI skoru bu pakette ölçülmüyor; listede takip ediliyorlar, atıf skorları üretilmiyor.');
+  if (aiOlcum === false) parcalar.push('Rakiplerin AI skoru bu pakette ölçülmüyor; listede takip ediliyorlar, atıf skorları üretilmiyor. Rakip kıyasını SEO ekranındaki "Rakip SEO Karşılaştırması" kartında görürsün (on-page, sıra ve teknik bulgular).');
   else if (nobet === false) parcalar.push('Rakip skoru otomatik tazelenmiyor; yeni ölçümü sen başlatıyorsun.');
   return parcalar.join(' ');
 }
@@ -2176,10 +2218,11 @@ function hataKaplariniDoldur(root, tekrarDene, kume){
 function ekranlariHataylaDoldur(root, tekrarDene){
   hataKaplariniDoldur(root, tekrarDene, {
     mesaj: 'Veriler alınamadı.',
-    tablolar: [['pfRows',7], ['compBeat',5], ['seoSerp',3], ['contentOpps',5], ['contentDrafts',5]],
+    tablolar: [['pfRows',7], ['compBeat',5], ['seoSerp',3], ['seoRakip',4], ['contentOpps',5], ['contentDrafts',5]],
     kartlar: ['visLost','visTasks','visSources','visQuality','visFunnel','visTraffic','seoOtorite','contentBoost'],
+    // ⚠️ `visSorgular` KAP listesinde: içinde tablo değil satırlar var.
     // ⚠️ `heatgrid` listeden çıktı: kartın kendisi markup'tan kaldırıldı (gerekçe orada).
-    kaplar: ['seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp'],
+    kaplar: ['seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler'],
     kartiAc: true,
   });
   /* Kart başlıklarının yanındaki durum rozetleri de nötre çekiliyor: gövdede

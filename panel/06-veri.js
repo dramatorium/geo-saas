@@ -283,6 +283,7 @@ async function wireOverviewData(){
     _bind('competitors',  function(){ bindCompetitors(root, null); });
     _bind('portfolio',    function(){ bindPortfolio(root, []); });
     _bind('seo',          function(){ return bindSeo(root, ''); });
+    _bind('sorgular',     function(){ return bindSorgular(root, ''); });
     _bind('content',      function(){ bindContent(root, null, ''); });
     _bind('setup',        function(){ bindSetup(root, null); });
     // ⚠️ Boş dalda da: kart içindeki "Grounded taslak üret" gizlenmiyor (gerekçe
@@ -573,6 +574,8 @@ async function wireOverviewData(){
   _bind('portfolio',   function(){ bindPortfolio(root, tenants); });
   // ── SEO ekranı (ağır 5 uç → arka planda, overview'i bloklamaz)
   _bind('seo',         function(){ return bindSeo(root, tid); });
+  // ── Sorgu yönetimi (GET/PUT /queries + regenerate/restore)
+  _bind('sorgular',    function(){ return bindSorgular(root, tid); });
   // ── İçerik ekranı (fırsatlar/taslaklar ins'ten; boost geçmişi ayrı uçtan)
   _bind('content',     function(){ bindContent(root, ins, tid); });
   // ── Kurulum ekranı (gerçek edge-key API + bağlantı bilgileri; injector id ile)
@@ -1860,6 +1863,153 @@ function bindCompetitors(root, ins){
   }
 }
 
+/* ══════════ TAKİP EDİLEN SORGULAR (AI Görünürlük → Sorgular) ══════════
+   ⚠️⚠️ 08-20: BU YÜZEY HİÇ YOKTU. Dört uç (GET/PUT `/tenants/:id/queries`,
+      `/queries/regenerate`, `/queries/restore`) 08-14'ten beri canlıydı ve
+      HİÇBİR istemci onları çağırmıyordu. Buna karşılık panelin Rehberi
+      kullanıcıya "Hedef sorgularını marka-nötr yaz" diye TALİMAT veriyordu ve
+      kurulum sihirbazı sorgu hiç sormuyor (sorgular otomatik üretiliyor).
+      Yani kullanıcıya yapamayacağı bir eylem tarif ediliyordu; bu depoda
+      onuncu kez aynı sınıf.
+   ⚠️ SORGU SETİ ÖLÇÜMÜN TEMELİ: değiştirmek skoru da değiştirir. Kart bunu
+      söylüyor, çünkü sessiz bir skor kayması "motor seti değişti mi" tuzağının
+      ikizi olurdu (bkz. `test/motor-seti-kiyaslanabilirlik`).
+   ⚠️ "Yeniden üret" ÖLÇÜM HAKKI HARCIYOR (uç `reserveUsage` ile sarılı), o
+      yüzden onay isteniyor ve kartta yazılı. */
+async function bindSorgular(root, tid){
+  const kap = root.querySelector('#visSorgular');
+  if (!kap) return;
+  const meta = root.querySelector('#visSorguMeta');
+  const surumKap = root.querySelector('#visSorguSurumler');
+  const kaydetBtn = root.querySelector('#visSorguKaydet');
+  const uretBtn = root.querySelector('#visSorguYenidenUret');
+  const dugmeler = [kaydetBtn, uretBtn].filter(Boolean);
+
+  if (!tid){
+    kap.innerHTML = '<div class="s" style="color:var(--sub);padding:10px 2px">Takip edilen sorgular ilk site eklendikten sonra oluşur.</div>';
+    if (surumKap) surumKap.innerHTML = '<div class="s" style="color:var(--sub)">Sürüm geçmişi yok.</div>';
+    dugmeler.forEach(function(b){ b.disabled = true; b.style.opacity = '.55'; });
+    return;
+  }
+
+  let enFazla = 8;
+  /* ⚠️ ÖNEK `/api/tenants`, `/api/v1/tenants` DEĞİL (server.js:514). Sürüm
+     öneki uçtan uca aynı değil: insights/gsc/billing `/api/v1` altında,
+     tenants değil. Yanlış önek 404 veriyor ve kart sessizce "alınamadı" der. */
+  const yol = '/api/tenants/'+encodeURIComponent(tid)+'/queries';
+
+  /* Satırlar DOM'dan okunuyor, ayrı bir durum nesnesi tutulmuyor: iki kopya
+     tutmak (dizi + DOM) senkron kaymasının klasik kaynağı. */
+  function satirlariOku(){
+    return Array.prototype.map.call(kap.querySelectorAll('[data-sorgu-satir]'), function(row){
+      const t = row.querySelector('[data-sorgu-metin]');
+      const w = row.querySelector('[data-sorgu-agirlik]');
+      return { text: t ? t.value.trim() : '', weight: w ? Number(w.value) : 1 };
+    }).filter(function(q){ return q.text; });
+  }
+
+  function satirCiz(q){
+    const agirlik = (typeof q.weight === 'number' && q.weight > 0) ? q.weight : 1;
+    const secenekler = [0.5, 1, 1.5, 2].map(function(v){
+      return '<option value="'+v+'"'+(Math.abs(v - agirlik) < 0.05 ? ' selected' : '')+'>'+(v === 1 ? 'normal' : '×'+v)+'</option>';
+    }).join('');
+    return '<div class="frow" data-sorgu-satir style="display:flex; gap:8px; align-items:center; margin-bottom:8px">'
+      + '<input class="input" data-sorgu-metin type="text" maxlength="120" value="'+esc(q.text || '')+'" placeholder="en iyi yapı market İstanbul" style="flex:1">'
+      + '<select class="input" data-sorgu-agirlik style="width:110px">'+secenekler+'</select>'
+      + '<button type="button" data-sorgu-sil class="btn" style="border:1px solid var(--rule); color:var(--sub); background:var(--card); padding:8px 12px" aria-label="Sorguyu sil">×</button>'
+      + '</div>';
+  }
+
+  function ekleDugmesi(){
+    return '<button type="button" id="visSorguEkle" class="btn" style="border:1px dashed var(--rule); color:var(--ink); background:transparent; width:100%">+ Sorgu ekle</button>';
+  }
+
+  function baglayicilar(){
+    kap.querySelectorAll('[data-sorgu-sil]').forEach(function(b){
+      b.onclick = function(){ const r = b.closest('[data-sorgu-satir]'); if (r) r.remove(); sayaciYaz(); };
+    });
+    const ekle = kap.querySelector('#visSorguEkle');
+    if (ekle) ekle.onclick = function(){
+      if (satirlariOku().length >= enFazla){ toast('En fazla '+enFazla+' sorgu takip edilebiliyor.', 'error'); return; }
+      ekle.insertAdjacentHTML('beforebegin', satirCiz({ text: '', weight: 1 }));
+      baglayicilar(); sayaciYaz();
+      const sonuncu = kap.querySelectorAll('[data-sorgu-metin]');
+      if (sonuncu.length) sonuncu[sonuncu.length - 1].focus();
+    };
+  }
+
+  function sayaciYaz(){
+    if (!meta) return;
+    meta.textContent = satirlariOku().length + '/' + enFazla + ' sorgu · ölçümün tamamı bu setle yapılır';
+  }
+
+  function ciz(veri){
+    enFazla = Number(veri && veri.maxQueries) || 8;
+    const liste = (veri && Array.isArray(veri.queries)) ? veri.queries : [];
+    kap.innerHTML = liste.map(satirCiz).join('') + ekleDugmesi();
+    baglayicilar(); sayaciYaz();
+    if (surumKap){
+      const surumler = (veri && Array.isArray(veri.versions)) ? veri.versions : [];
+      surumKap.innerHTML = surumler.length
+        ? surumler.map(function(v){
+          return '<div class="earow" style="display:flex; justify-content:space-between; gap:10px; align-items:center">'
+            + '<span>v'+esc(String(v.version))+' · '+esc(v.note || '')+' <span style="color:var(--sub)">'+(v.savedAt ? esc(dateTR(v.savedAt)) : '')+'</span></span>'
+            + '<button type="button" data-sorgu-geri="'+esc(String(v.version))+'" class="btn" style="border:1px solid var(--rule); color:var(--ink); background:var(--card); padding:6px 10px">Geri yükle</button>'
+            + '</div>';
+        }).join('')
+        : '<div class="s" style="color:var(--sub)">Henüz sürüm yok; ilk kaydında otomatik anlık görüntü alınır.</div>';
+      surumKap.querySelectorAll('[data-sorgu-geri]').forEach(function(b){
+        b.onclick = async function(){
+          b.disabled = true;
+          try {
+            const r = await api(yol+'/restore', { method:'POST', body:{ version: Number(b.getAttribute('data-sorgu-geri')) } });
+            ciz(r); toast('v'+b.getAttribute('data-sorgu-geri')+' geri yüklendi.', 'ok');
+          } catch(err){ toast(err.message || 'Geri yüklenemedi.', 'error'); b.disabled = false; }
+        };
+      });
+    }
+  }
+
+  let veri = null;
+  try { veri = await api(yol); }
+  catch(err){
+    /* ⚠️ "Sorgu yok" DEMİYOR: veri gelmedi, yokluğunu ölçmedik. Yanlış cümle
+       kullanıcıyı gereksiz "yeniden üret"e (ölçüm hakkı yakmaya) iterdi. */
+    kap.innerHTML = '<div class="s" style="color:var(--sub);padding:10px 2px">Sorgu listesi alınamadı: '+esc(err.message || '')+'</div>';
+    dugmeler.forEach(function(b){ b.disabled = true; b.style.opacity = '.55'; });
+    return;
+  }
+  ciz(veri);
+
+  if (kaydetBtn) kaydetBtn.onclick = async function(){
+    const queries = satirlariOku();
+    if (!queries.length){ toast('En az bir sorgu gerekli.', 'error'); return; }
+    kaydetBtn.disabled = true; kaydetBtn.textContent = 'Kaydediliyor…';
+    try {
+      const r = await api(yol, { method:'PUT', body:{ queries } });
+      ciz(r);
+      /* ⚠️ Sunucu marka geçen sorguları ELİYOR; kaç tanesinin düştüğünü
+         söylemezsek kullanıcı "kaydetmedi" sanır. */
+      const dusen = queries.length - ((r && r.queries) ? r.queries.length : queries.length);
+      toast(dusen > 0 ? 'Kaydedildi. '+dusen+' sorgu marka-nötr olmadığı için elendi.' : 'Sorgular kaydedildi.', dusen > 0 ? 'info' : 'ok');
+    } catch(err){ toast(err.message || 'Kaydedilemedi.', 'error'); }
+    kaydetBtn.disabled = false; kaydetBtn.textContent = 'Kaydet';
+  };
+
+  if (uretBtn) uretBtn.onclick = async function(){
+    /* ⚠️ ONAY ŞART: uç bir ÖLÇÜM HAKKI rezerve ediyor (usageGuard) ve mevcut
+       set tamamen değişiyor. Sessiz tetiklemek FREE kullanıcının ömürlük tek
+       hakkını yakabilirdi. */
+    if (!window.confirm('Sorgular baştan üretilecek ve mevcut set değişecek. Bu işlem bir ölçüm hakkı harcar. Devam edilsin mi?')) return;
+    uretBtn.disabled = true; uretBtn.textContent = 'Üretiliyor…';
+    try {
+      const r = await api(yol+'/regenerate', { method:'POST' });
+      ciz(r); toast('Sorgular yeniden üretildi.', 'ok');
+    } catch(err){ toast(err.message || 'Yeniden üretilemedi.', 'error'); }
+    uretBtn.disabled = false; uretBtn.textContent = 'Yeniden üret';
+  };
+}
+
 // SEO ekranı ← serp-rank + technical-crawl + entity-audit + robots-audit + directory-presence.
 // Async, kendi fetch'li, fire-and-forget (overview yükünü bloklamaz). Sahte yok → veri yoksa boş-durum.
 async function bindSeo(root, tid){
@@ -1896,8 +2046,15 @@ async function bindSeo(root, tid){
     try { return await api('/api/v1/insights/'+encodeURIComponent(tid)+'/'+p); }
     catch { ucHatalari[p] = true; _ucHatasi += 1; return null; }
   };
-  const [serp, crawl, entity, robots, dir] = await Promise.all([
+  const [serp, crawl, entity, robots, dir, rakip] = await Promise.all([
     get('serp-rank'), get('technical-crawl'), get('entity-audit'), get('robots-audit'), get('directory-presence'),
+    /* ⚠️ 08-20: ALTINCI UÇ. `competitor-seo` 08-14'ten beri canlıydı ama hiçbir
+       yaşayan ekran çekmiyordu; `config/plans.js` SEO paketinde rakip AI
+       ölçümünü kapatırken gerekçeyi TAM BU UCA dayandırıyor. Yani müşteri,
+       karşılığında verildiği söylenen şeyi göremiyordu.
+       ⚠️ Uç rakip ana sayfalarını CANLI çekiyor (rakip başına 1 HTTP, LLM yok),
+          o yüzden ötekilerle birlikte tek turda ve yutulan hatayla. */
+    get('competitor-seo'),
   ]);
   const TEKRAR = '<button type="button" class="hata-tekrar" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Tekrar dene</button>';
   const WARN = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
@@ -1952,6 +2109,47 @@ async function bindSeo(root, tid){
       serpEl.innerHTML = '<tr><td colspan="3" style="color:var(--sub);padding:12px 2px">SERP verisi alınamadı. '+TEKRAR+'</td></tr>';
     } else {
       serpEl.innerHTML = '<tr><td colspan="3" style="color:var(--sub);padding:12px 2px">'+((serp && serp.configured===false)?'SERP takibi için SerpApi anahtarı gerekli.':'Henüz SERP ölçümü yok.')+'</td></tr>';
+    }
+  }
+  // ── Rakip SEO karşılaştırması ← competitor-seo (on-page + sıra + teknik)
+  const rakipEl = root.querySelector('#seoRakip');
+  if (rakipEl){
+    const meta = root.querySelector('#seoRakipMeta');
+    const onPage = rakip && rakip.onPage;
+    /* Üç kaynak üç ayrı sözlükte geliyor; satırlar rakip KİMLİĞİ üzerinden
+       birleştiriliyor. Kimlik yoksa (ad eşleşmesi) satır yine basılıyor ama
+       eksik sütun "—" kalıyor: uydurma hizalama yapmıyoruz. */
+    const sira = new Map((((rakip||{}).serpRank||{}).competitors||[]).map(function(c){ return [c.id||c.name, c]; }));
+    const teknik = new Map((((rakip||{}).crawl||{}).competitors||[]).map(function(c){ return [c.competitorId, c]; }));
+    const sayi = function(v){ return (typeof v === 'number' && isFinite(v)) ? String(v) : '—'; };
+    const satir = function(ad, kendi, p, sr, tk){
+      const skor = (p && p.ok && typeof p.score === 'number') ? Math.round(p.score)+'/100' : '—';
+      const not = (p && !p.ok) ? '<div class="s" style="color:var(--sub);font-size:11.5px">sayfa çekilemedi</div>' : '';
+      return '<tr><td><b>'+esc(ad||'—')+'</b>'+(kendi?' <span class="badge ok" style="padding:1px 7px">siz</span>':'')+not+'</td>'
+        + '<td class="right-num">'+skor+'</td>'
+        + '<td class="right-num">'+(sr && typeof sr.avgPosition === 'number' ? '#'+sr.avgPosition : '—')+'</td>'
+        + '<td class="right-num">'+sayi(tk && tk.brokenCount)+'</td></tr>';
+    };
+    if (onPage && onPage.skipped !== true){
+      const kendiSira = ((rakip.serpRank||{}).tenant)||null;
+      const kendiTeknik = ((rakip.crawl||{}).tenant)||null;
+      const satirlar = [satir((onPage.tenant||{}).name, true, onPage.tenant, kendiSira, kendiTeknik)]
+        .concat((onPage.competitors||[]).map(function(c){
+          return satir(c.name, false, c, sira.get(c.id||c.name), teknik.get(c.id));
+        }));
+      /* ⚠️ RAKİP YOKKEN TABLO TEK SATIR KALIYOR ve sebebi YAZILIYOR: boş bir
+         kıyas tablosu "kıyas yapılamıyor" demez, "rakibin yok" der. */
+      rakipEl.innerHTML = satirlar.join('');
+      if (meta){
+        const n = (onPage.competitors||[]).length;
+        meta.textContent = n
+          ? n+' rakip · on-page canlı çekiliyor, sıra ve teknik son taramadan'
+          : 'Henüz rakip eklenmedi; kıyas için Rakipler ekranından rakip ekle.';
+      }
+    } else if (ucHatalari['competitor-seo']){
+      rakipEl.innerHTML = '<tr><td colspan="4" style="color:var(--sub);padding:12px 2px">Rakip karşılaştırması alınamadı. '+TEKRAR+'</td></tr>';
+    } else {
+      rakipEl.innerHTML = '<tr><td colspan="4" style="color:var(--sub);padding:12px 2px">Rakip karşılaştırması için önce site ve rakip gerekiyor.</td></tr>';
     }
   }
   // ── Otorite alt-sekme ← entity-audit + robots-audit + directory-presence
