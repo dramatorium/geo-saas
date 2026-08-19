@@ -591,6 +591,11 @@ function renderOverview(){
           </div>
         </div>
         <div id="visSorgular">Yükleniyor…</div>
+        <!-- 08-20: sektor sorgu paketi (GET /insights/:id/sector-queries) de
+             hicbir istemci tarafindan cagrilmiyordu. Buraya ait: kullanici
+             sorgu yazarken "ne yazayim" sorusunun cevabi.
+             UYARI: bu yoruma TERS TIRNAK koyma. -->
+        <div id="visSorguOneri" style="margin-top:12px"></div>
         <div class="note2">Sorgular <b>marka-nötr</b> olmalı: sen ve rakiplerin AYNI sorgu setiyle ölçülüyor, o yüzden marka adın ya da alan adın geçen sorgular kaydedilirken eleniyor. "Yeniden üret" bir ölçüm hakkı harcar.</div>
       </div>
       <div class="card">
@@ -2222,7 +2227,7 @@ function ekranlariHataylaDoldur(root, tekrarDene){
     kartlar: ['visLost','visTasks','visSources','visQuality','visFunnel','visTraffic','seoOtorite','contentBoost'],
     // ⚠️ `visSorgular` KAP listesinde: içinde tablo değil satırlar var.
     // ⚠️ `heatgrid` listeden çıktı: kartın kendisi markup'tan kaldırıldı (gerekçe orada).
-    kaplar: ['seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler'],
+    kaplar: ['seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler','visSorguOneri'],
     kartiAc: true,
   });
   /* Kart başlıklarının yanındaki durum rozetleri de nötre çekiliyor: gövdede

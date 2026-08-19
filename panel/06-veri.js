@@ -1981,6 +1981,42 @@ async function bindSorgular(root, tid){
   }
   ciz(veri);
 
+  /* ── SEKTÖR ÖNERİLERİ (GET /insights/:id/sector-queries) ──
+     ⚠️ Bu uç da 08-20'ye kadar hiç çağrılmıyordu. Buraya ait: kullanıcı sorgu
+        yazarken "ne yazayım" diye takılıyor ve boş bir metin kutusuyla baş başa
+        kalıyordu.
+     ⚠️ ÖNERİ ≠ KAYIT: tıklanan öneri yalnız satır olarak ekleniyor, kaydetmeyi
+        kullanıcı yapıyor. Sessizce kaydetmek ölçüm setini kullanıcı onayı
+        olmadan değiştirmek olurdu.
+     ⚠️ Öneri gelmezse blok BOŞ kalıyor, hata gösterilmiyor: bu bir yardımcı,
+        ekranın işlevi ona bağlı değil. */
+  const oneriKap = root.querySelector('#visSorguOneri');
+  if (oneriKap){
+    try {
+      const o = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/sector-queries');
+      const mevcut = new Set(satirlariOku().map(function(q){ return q.text.toLocaleLowerCase('tr'); }));
+      const oneriler = ((o && Array.isArray(o.queries)) ? o.queries : [])
+        .filter(function(q){ return q && !mevcut.has(String(q).toLocaleLowerCase('tr')); })
+        .slice(0, 8);
+      oneriKap.innerHTML = oneriler.length
+        ? '<div class="cite-colh" style="margin-bottom:8px">'+(o.matched ? esc(o.label)+' sektörü için öneriler' : 'Genel öneriler')+'</div>'
+          + '<div style="display:flex; gap:7px; flex-wrap:wrap">'
+          + oneriler.map(function(q){ return '<button type="button" class="echip" data-sorgu-oneri="'+esc(q)+'" style="cursor:pointer">+ '+esc(q)+'</button>'; }).join('')
+          + '</div>'
+        : '';
+      oneriKap.querySelectorAll('[data-sorgu-oneri]').forEach(function(b){
+        b.onclick = function(){
+          if (satirlariOku().length >= enFazla){ toast('En fazla '+enFazla+' sorgu takip edilebiliyor.', 'error'); return; }
+          const ekle = kap.querySelector('#visSorguEkle');
+          if (!ekle) return;
+          ekle.insertAdjacentHTML('beforebegin', satirCiz({ text: b.getAttribute('data-sorgu-oneri'), weight: 1 }));
+          baglayicilar(); sayaciYaz();
+          b.remove();
+        };
+      });
+    } catch { oneriKap.innerHTML = ''; }
+  }
+
   if (kaydetBtn) kaydetBtn.onclick = async function(){
     const queries = satirlariOku();
     if (!queries.length){ toast('En az bir sorgu gerekli.', 'error'); return; }

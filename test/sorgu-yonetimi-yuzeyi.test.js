@@ -96,3 +96,27 @@ test('Rehber artık YAPILABİLİR bir eylem tarif ediyor', () => {
     'Rehber hâlâ kurulumda sorgu girildiğini söylüyor');
   assert.match(KOD, /Sorgular<\/b> sekmesinden düzenle/, 'ipucu kullanıcıyı gerçek ekrana yollamıyor');
 });
+
+test('⚠️ SEKTÖR ÖNERİLERİ ucu da bağlandı (o da çağıransızdı)', () => {
+  assert.match(FN, /'\/api\/v1\/insights\/'\+encodeURIComponent\(tid\)\+'\/sector-queries'/,
+    'sector-queries hâlâ hiçbir istemciden çağrılmıyor');
+  assert.match(KAYNAK, /id="visSorguOneri"/, 'öneri kabı markup`ta yok');
+});
+
+test('⚠️⚠️ ÖNERİ TIKLAMASI KAYDETMİYOR, yalnız satır ekliyor', () => {
+  /* Sessizce kaydetmek, ölçüm setini kullanıcı onayı olmadan değiştirmek
+     olurdu; skor da o anda değişirdi ve sebebi görünmezdi. */
+  const blok = FN.slice(FN.indexOf('data-sorgu-oneri'), FN.indexOf('if (kaydetBtn)'));
+  assert.ok(!/method:'PUT'/.test(blok), 'öneri tıklaması doğrudan kaydediyor');
+  assert.match(blok, /insertAdjacentHTML/, 'öneri satır olarak eklenmiyor');
+});
+
+test('⚠️ öneri ucu patlarsa ekran BOZULMUYOR (yardımcı, zorunlu değil)', () => {
+  const blok = FN.slice(FN.indexOf('const oneriKap'), FN.indexOf('if (kaydetBtn)'));
+  assert.match(blok, /catch \{ oneriKap\.innerHTML = ''; \}/, 'öneri hatası ekrana hata basıyor');
+});
+
+test('⚠️ zaten listede olan öneri TEKRAR gösterilmiyor', () => {
+  const blok = FN.slice(FN.indexOf('const oneriKap'), FN.indexOf('if (kaydetBtn)'));
+  assert.match(blok, /mevcut\.has\(/, 'aynı sorgu iki kez önerilebiliyor');
+});
