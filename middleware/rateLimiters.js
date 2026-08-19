@@ -6,6 +6,7 @@
  *  - dashboardLimiter  : 100/dk  (JWT başına)
  *  - onboardingLimiter : 5/dk    (JWT başına; scraping/maliyet sıçramasına karşı sıkı)
  *  - authLimiter       : 10/dk   (public signup/reset uçları)
+ *  - googleDonusLimiter: 30/dk   (Google giriş dönüş ayakları; gerekçe tanımında)
  *
  * Sayaçlar Redis'te tutulur; çok-instanslı dağıtımda paylaşılır.
  */
@@ -185,6 +186,31 @@ export const authLimiter = rateLimit({
   store: makeStore('rl:auth:'),
 });
 
+/**
+ * Google girişinin DÖNÜŞ ayakları (`/google/callback` + `/google/exchange`).
+ *
+ * ⚠️⚠️ AYRI KOVA OLMAK ZORUNDA, ÖLÇÜLMÜŞ SEBEBİ VAR. Bir Google girişi ÜÇ istek
+ *    harcıyor (başlat + callback + takas), parolayla giriş ise BİR. İkisi aynı
+ *    `authLimiter` kovasındayken (10/dk, IP başına) ortak IP'nin arkasındaki
+ *    üçüncü kullanıcı 429 yiyordu ve bu, hatanın düşebileceği EN KÖTÜ yer:
+ *    kullanıcı Google'da onayı çoktan vermiş, geri döndüğünde giriş ekranına
+ *    değil hız-sınırı hatasına çarpıyor. Ofis NAT'ı, mobil CGNAT ve ajans
+ *    ortamları gerçek. Ayrı kovayla Google girişi kimlik kovasından yalnız
+ *    BAŞLATMA isteğini harcıyor, yani parolayla girişle tam eşit maliyet.
+ *
+ * ⚠️ BU BİR GEVŞETME DEĞİL: pahalı yol (Google'a iki dış çağrı) YALNIZ geçerli
+ *    bir `state` JWT'siyle açılıyor ve o JWT'yi sadece `/api/auth/google`
+ *    üretiyor — o uç `authLimiter`da (10/dk) kalmaya devam ediyor. Yani asıl
+ *    tavan yukarıda; buradaki sayı, üstteki tavanın izin verdiği girişlerin
+ *    tamamlanabilmesi için var. Geçersiz state ya da biletsiz takas, ağa hiç
+ *    çıkmadan tek JWT doğrulaması / tek Redis okumasıyla reddediliyor.
+ */
+export const googleDonusLimiter = rateLimit({
+  ...base,
+  max: 30,
+  store: makeStore('rl:goog:'),
+});
+
 // Public compute-ağır uçlar (landing audit/boost). IP başına. Eskiden in-memory
 // rateLimiter.js'teydi → tek Redis-backed sisteme taşındı (dağıtık + restart-kalıcı).
 export const apiWriteLimiter = rateLimit({
@@ -261,6 +287,7 @@ export default {
   dashboardLimiter,
   onboardingLimiter,
   authLimiter,
+  googleDonusLimiter,
   apiWriteLimiter,
   apiReadLimiter,
   makbuzLimiter,

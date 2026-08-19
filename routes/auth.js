@@ -5,7 +5,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate, authenticateOnboarding, checkRole } from '../middleware/auth.js';
-import { authLimiter } from '../middleware/rateLimiters.js';
+import { authLimiter, googleDonusLimiter } from '../middleware/rateLimiters.js';
 import {
   login,
   register,
@@ -41,7 +41,7 @@ router.post('/reset-password', authLimiter, asyncHandler(resetPassword));
 router.post('/login', authLimiter, asyncHandler(login));
 
 /* ——— GOOGLE İLE KAYDOL/GİRİŞ (08-19) ———
-   Üçü de PUBLIC ve `authLimiter` altında: giriş açan her yol gibi kaba kuvvete
+   Üçü de PUBLIC ve hız sınırı altında: giriş açan her yol gibi kaba kuvvete
    ve maliyet suistimaline açık.
    ⚠️⚠️ `/callback` KİMLİK İSTEYEMEZ: Google tarayıcıyı buraya yönlendiriyor ve
       kullanıcının henüz oturumu YOK. Yetkiyi taşıyan şey `state` JWT'si
@@ -51,8 +51,12 @@ router.post('/login', authLimiter, asyncHandler(login));
       bir güvenlik yazılımı bileti yakardı (`tesekkurJetonu`nun aynı gerekçeyle
       POST'a bağlanmış olması gibi). */
 router.get('/google', authLimiter, asyncHandler(googleStart));
-router.get('/google/callback', authLimiter, asyncHandler(googleCallback));
-router.post('/google/exchange', authLimiter, asyncHandler(googleExchange));
+/* ⚠️ DÖNÜŞ AYAKLARI AYRI KOVADA (`googleDonusLimiter`): bir Google girişi üç
+   istek harcıyor, parolayla giriş bir. Aynı kovadayken ortak IP'nin (ofis NAT,
+   mobil CGNAT) arkasındaki üçüncü kullanıcı, Google'da onayı verdikten SONRA
+   429'a çarpıyordu. Gerekçenin tamamı `middleware/rateLimiters.js`te. */
+router.get('/google/callback', googleDonusLimiter, asyncHandler(googleCallback));
+router.post('/google/exchange', googleDonusLimiter, asyncHandler(googleExchange));
 // Public: kayıt formunda web sitesinden sektör/işletme çıkarımı (auth'suz, authLimiter'lı, graceful).
 router.post('/infer-site', authLimiter, asyncHandler(inferSiteProfile));
 // Access token yenileme (refresh token ile; public — JWT istemez, authLimiter'lı).

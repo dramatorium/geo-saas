@@ -243,3 +243,40 @@ test('PAROLALI hesap etkilenmedi (aşırı düzeltme yok)', async () => {
   await login(mockReq({ body: { email: 'parolali@ornek.com', password: 'DogruParola1!' }, ip: '9.9.9.9' }), res);
   assert.ok(res.body?.token, 'parolalı hesap giriş yapamadı');
 });
+
+/* ─────────── HIZ SINIRI KOVASI ───────────
+   Yeni bir uç eklemek kolay; yanlış kovaya koymak sessiz. */
+
+test('⚠️ dönüş ayakları kimlik kovasını HARCAMIYOR', async () => {
+  /* Bir Google girişi ÜÇ istek harcıyor, parolayla giriş BİR. Üçü de
+     `authLimiter`da (10/dk, IP başına) olsaydı ortak IP'nin arkasındaki üçüncü
+     kullanıcı 429 yerdi ve hata, düşebileceği EN KÖTÜ yere düşerdi: kullanıcı
+     Google'da onayı çoktan vermiş olur.
+     ⚠️ Gevşetme değil: pahalı yol (Google'a iki dış çağrı) yalnız geçerli bir
+        `state` JWT'siyle açılıyor, onu da SADECE `/google` üretiyor ve o uç
+        `authLimiter`da kalıyor. Asıl tavan yukarıda. */
+  const { readFileSync } = await import('node:fs');
+  const rota = readFileSync(new URL('../routes/auth.js', import.meta.url), 'utf8');
+
+  const satir = (yol) => rota.split('\n').find((l) => l.includes(`'${yol}'`) && l.includes('router.'));
+  assert.match(satir('/google'), /authLimiter/, 'başlatma kimlik kovasında kalmalı (asıl tavan orada)');
+  for (const yol of ['/google/callback', '/google/exchange']) {
+    const l = satir(yol);
+    assert.match(l, /googleDonusLimiter/, `${yol} ayrı kovada değil`);
+    assert.ok(!/\bauthLimiter\b/.test(l), `${yol} hâlâ kimlik kovasını harcıyor`);
+  }
+
+  /* Hiçbir uç limitleyicisiz kalmasın: `asyncHandler` doğrudan ikinci argümansa
+     o uç sınırsızdır (bu depoda bir kez ölçüldü: onboarding durum ucu). */
+  for (const yol of ['/google', '/google/callback', '/google/exchange']) {
+    assert.match(satir(yol), /Limiter,\s*asyncHandler/, `${yol} hız sınırsız`);
+  }
+
+  const limitler = readFileSync(new URL('../middleware/rateLimiters.js', import.meta.url), 'utf8');
+  assert.match(limitler, /export const googleDonusLimiter = rateLimit\(/);
+  /* Ayrı Redis ad alanı: aynı öneki paylaşsalardı kova ayrımı kâğıt üstünde
+     kalır, sayaç yine ortak olurdu. */
+  const onek = limitler.match(/googleDonusLimiter = rateLimit\(\{[\s\S]*?makeStore\('([^']+)'\)/)[1];
+  const authOnek = limitler.match(/authLimiter = rateLimit\(\{[\s\S]*?makeStore\('([^']+)'\)/)[1];
+  assert.notEqual(onek, authOnek, 'iki limitleyici AYNI Redis önekini kullanıyor, kova ayrımı sahte');
+});
