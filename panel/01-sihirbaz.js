@@ -36,7 +36,31 @@ function wizardStepContent() {
      ⚠️ Ödeme atlanamaz: bu adımda "İleri" yok. Vazgeçen kullanıcı
         `/dashboard`a gidip ücretsiz kademede devam edebilir. */
   if (onboardingWizard.odemeBekliyor) {
-    const p = (billingPaketleri || []).find((x) => x.id === onboardingWizard.paket);
+    /* ═══════════ KART TİPİ: KREDİ (abonelik) / BANKA (tek çekim) ═══════════
+       ⚠️⚠️ BU BİR AYAR DEĞİL, İKİ AYRI İYZİCO ÜRÜNÜ. Kartın tipini bizim
+          kodumuz seçmiyor; hangi kartın kabul edildiğini kullanılan ürün
+          belirliyor. Abonelik ürünü (`/v2/subscription/checkoutform`) yinelenen
+          çekim yapıyor, yinelenen çekim saklanabilir kart istiyor ve banka
+          kartı bunun için saklanamıyor. Banka kartını kabul eden yol tek çekim
+          formu (`/payment/iyzipos/checkoutform`). Gerekçenin tamamı
+          `config/plans.js` ve `services/payments/iyzicoClient.js` başlıklarında.
+       ⚠️⚠️ SEÇİM ÜRÜNÜ DEĞİL PAKETİ DEĞİŞTİRİYOR. Sunucu ödeme ürününü
+          KATALOGDAN belirliyor (`test/unit/odeme-uc-dagitimi.test.js`: "adres
+          TİP BELİRLEMİYOR, katalog belirliyor"). Yani istemci bir bayrak
+          göndermiyor, kardeş paketin kimliğini gönderiyor; ürün seçimi
+          sunucuda kalıyor.
+       ⚠️ Banka kartı seçilince giriş indirimi DÜŞÜYOR ve bu gizlenmiyor: o
+          indirim aboneliğin ilk 3 ay kurgusuna bağlı (`recurrenceCount: 3`) ve
+          tek çekimde karşılığı yok. Özet bugün ödenecek tutarı olduğu gibi
+          yazıyor. */
+    const bankaKarti = onboardingWizard.kartTipi === 'banka';
+    const abonelikPaketId = onboardingWizard.paket;
+    const tekCekimId = `${abonelikPaketId}-tek-aylik`;
+    const tekCekimVar = Boolean((billingPaketleri || []).find((x) => x.id === tekCekimId));
+    /* Kardeş katalogda yoksa seçim hiç sunulmuyor: çalışmayan bir seçenek
+       göstermek, bu deponun defalarca temizlediği "ölü düğme" sınıfı. */
+    const secilenId = bankaKarti && tekCekimVar ? tekCekimId : abonelikPaketId;
+    const p = (billingPaketleri || []).find((x) => x.id === secilenId);
     /* ⚠️ `available === false` = iyzico plan referansi tanimli degil (abonelik
        modulu hesapta kapaliyken tum paketler boyle geliyor). Panelde de ayni
        bayrak "Aboneligi Onayla"yi kapatiyor. Paket katalogda hic yoksa da
@@ -74,8 +98,11 @@ function wizardStepContent() {
       lim.taramaSikligi ? `${String(lim.taramaSikligi).toLocaleLowerCase('tr')} otomatik tarama, 6 AI motoru` : '',
       'Öncesi ve sonrası ölçümü',
     ].filter(Boolean) : [];
+    /* ⚠️ BAŞLIK SEÇİME BAĞLI. Banka kartı tek çekim, yani abonelik DEĞİL;
+       "Aboneliğini başlat" demek müşteriye almadığı bir şeyi satmak olurdu
+       (özet zaten "otomatik yenileme yok" diyor, başlık onunla çelişmemeli). */
     return `<div class="whead">
-        <h1>Aboneliğini başlat</h1>
+        <h1>${bankaKarti ? 'Paketini başlat' : 'Aboneliğini başlat'}</h1>
         <p>Hesabın hazır. Fatura bilgilerini gir, kart adımı bu ekranda açılacak.</p>
       </div>
       <div class="odeme-grid" id="odemeGrid">
@@ -106,10 +133,32 @@ function wizardStepContent() {
                destekledikleri bir arayuz degil). Yapabilecegimiz tek sey
                kullaniciyi hazirlamak; surpriz olmasin. Dugme metni de bunu
                soyluyor: "Odemeye gec" degil "Kart bilgilerine gec". -->
+          <!-- ⚠️⚠️ SEÇİM ÖDEME EKRANINDA, LANDING'DE DEĞİL. Landing'de sormak
+               kart tipini paket kararının içine karıştırırdı; oysa aynı paketi
+               iki kartla da alabiliyorsun, değişen tek şey yenilemenin kimde
+               olduğu. Kullanıcı kartını cüzdanından çıkarırken karar veriyor.
+               ⚠️ Kardeş paket katalogda yoksa seçim HİÇ basılmıyor. -->
+          ${alinabilir && tekCekimVar ? `
+          <div class="kart-tipi" role="radiogroup" aria-label="Ödeme yöntemi">
+            <label class="kt-sec${bankaKarti ? '' : ' is-secili'}">
+              <input type="radio" name="kartTipi" value="kredi" ${bankaKarti ? '' : 'checked'}>
+              <span class="kt-ad">Kredi kartı</span>
+              <span class="kt-alt">Her ay otomatik yenilenir${p && p.indirimliTRY && Number(p.indirimliTRY) < Number(p.priceTRY) ? ', giriş indirimi geçerli' : ''}</span>
+            </label>
+            <label class="kt-sec${bankaKarti ? ' is-secili' : ''}">
+              <input type="radio" name="kartTipi" value="banka" ${bankaKarti ? 'checked' : ''}>
+              <span class="kt-ad">Banka kartı</span>
+              <span class="kt-alt">Tek seferlik, 1 ay. Otomatik yenileme yok</span>
+            </label>
+          </div>
+          <!-- ⚠️ Fark AÇIKÇA yazılıyor: banka kartı seçeneği giriş indirimini
+               düşürüyor (indirim aboneliğin ilk 3 ay kurgusuna bağlı). Bunu
+               gizleyip sepette sürpriz tutar göstermek olmazdı. -->
+          ` : ''}
           ${alinabilir ? `<p class="oz-not oz-devir">Devam edince <b>iyzico'nun güvenli kart formu bu ekranda açılır</b>. Kart bilgilerin bize hiç ulaşmaz.</p>` : ''}
           <div class="wnav">
             ${alinabilir ? '' : `<button type="button" id="odemeAtla" class="btn btn-ghost">Ücretsiz kademeyle devam et</button>`}
-            <button type="button" data-checkout-package="${esc(onboardingWizard.paket)}" class="btn btn-ink"${alinabilir ? '' : ' disabled style="opacity:.55; cursor:not-allowed"'}>Kart bilgilerine geç</button>
+            <button type="button" data-checkout-package="${esc(secilenId)}" class="btn btn-ink"${alinabilir ? '' : ' disabled style="opacity:.55; cursor:not-allowed"'}>Kart bilgilerine geç</button>
           </div>
         </div>
         <aside class="odeme-ozet">
@@ -117,7 +166,7 @@ function wizardStepContent() {
           ${p ? `
             <div class="oz-paket">
               <span class="oz-ad">${esc(p.name)}</span>
-              <span class="oz-alt">Aylık abonelik</span>
+              <span class="oz-alt">${bankaKarti ? 'Tek seferlik ödeme (1 ay)' : 'Aylık abonelik'}</span>
             </div>
             ${ozellikler.length ? `<ul class="oz-ozellik">${ozellikler.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}
             ${p.indirimliTRY && Number(p.indirimliTRY) < Number(p.priceTRY) ? `
@@ -127,7 +176,9 @@ function wizardStepContent() {
               <p class="oz-not">${p.indirimAySayisi} ay boyunca ${tryPrice(p.indirimliTRY)}/ay, sonra ${tryPrice(p.priceTRY)}/ay.</p>
             ` : `
               <div class="oz-toplam"><span>Bugün ödenecek</span><strong>${tryPrice(p.priceTRY)}</strong></div>
-              <p class="oz-not">Her ay ${tryPrice(p.priceTRY)} tahsil edilir.</p>
+              <p class="oz-not">${bankaKarti
+                ? 'Tek seferlik tahsilat. Otomatik yenileme yok; süre bitince paketi yeniden başlatırsın.'
+                : `Her ay ${tryPrice(p.priceTRY)} tahsil edilir.`}</p>
             `}
           ` : `<div class="oz-paket"><span class="oz-ad">${esc(onboardingWizard.paket)}</span></div>`}
           <p class="oz-not">

@@ -17,6 +17,7 @@ import {
   getBillingPackage,
   getAnyPackage,
   getOneTimePackage,
+  ONE_TIME_PACKAGES,
   getTestAbonelikPaketi,
   TEST_PAKETI_ID,
 } from '../config/plans.js';
@@ -65,8 +66,43 @@ function testPaketiKarti() {
     }));
 }
 
+/**
+ * TEK ÇEKİM (BANKA KARTI) KARDEŞLERİ.
+ *
+ * ⚠️⚠️ BUNLAR EKLENMEDEN BANKA KARTLI MÜŞTERİ HİÇ ÖDEYEMİYORDU. Sunucu tarafı
+ *    08-17'de yazılmıştı (`/payment/iyzipos/checkoutform` + `oneTimeCheckout`
+ *    + `tekCekimTuret`) ama katalog istemciye YALNIZ abonelik paketlerini
+ *    gönderiyordu; panel de gönderilmeyen bir paketi seçemez. Yani ürün
+ *    hazırdı, yüzeyi yoktu. Bu deponun yedi kez yakaladığı "sunucu üretiyor,
+ *    panel göstermiyor" sınıfının bir örneği daha.
+ *
+ * ⚠️⚠️ `available` ABONELİKTEKİYLE AYNI KURALA BAKAMAZ. Abonelikte bayrak iki
+ *    iyzico PLAN REFERANSININ tanımlı olmasına bakıyor; tek çekimde plan
+ *    referansı YOK, tutarı biz gönderiyoruz. Aynı kuralı uygulasaydık banka
+ *    kartı paketleri her zaman "satın alınamaz" görünürdü ve bu tur hiçbir şey
+ *    değiştirmemiş olurdu.
+ *
+ * ⚠️ YILLIK KARDEŞLER BİLEREK DIŞARIDA. `…-tek-yillik` katalogda duruyor
+ *    (₺120.000–₺240.000) ama listelenmiyor: iyzico işlem limiti bugün 20.000 TL
+ *    ve o paketler limitin 6–12 katı. Limit yükseltilince buraya eklenir.
+ *    Uç onları hâlâ kabul ediyor, yani listelememek bir güvenlik kapısı değil,
+ *    bir sunum kararı.
+ */
+function tekCekimKardesleri() {
+  return Object.values(ONE_TIME_PACKAGES)
+    .filter((pkg) => pkg.interval === 'AYLIK' && pkg.kaynakPaketId)
+    .map((pkg) => ({
+      ...pkg,
+      limits: getPlanLimits(pkg.plan),
+      limitler: getPaketLimitleri(pkg.plan, pkg.id),
+      /* Tek çekimde plan referansı gerekmiyor; iyzico anahtarları varsa
+         (yoksa checkout zaten 503 veriyor) paket alınabilir. */
+      available: true,
+    }));
+}
+
 function billingPackages() {
-  return [...testPaketiKarti(), ...listBillingPackages().map((pkg) => ({
+  return [...testPaketiKarti(), ...tekCekimKardesleri(), ...listBillingPackages().map((pkg) => ({
     ...pkg,
     limits: getPlanLimits(pkg.plan),
     limitler: getPaketLimitleri(pkg.plan, pkg.id),

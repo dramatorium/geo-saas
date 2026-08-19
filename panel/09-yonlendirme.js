@@ -534,6 +534,19 @@ function sadeDogrulamaKur() {
      ⚠️ TEK DİNLEYİCİ, BELGE ÜZERİNDE: fatura formu iki yüzeyde (panel +
         sihirbaz) ve her yeniden çizimde sıfırdan basılıyor; alana tek tek
         bağlamak hem birikirdi hem yeni yüzeyde unutulurdu. */
+  /* ─── KART TİPİ SEÇİMİ ───
+     ⚠️ Değişince sihirbaz yeniden çiziliyor: sipariş özetindeki tutar, alt
+        satır ve düğmenin taşıdığı paket kimliği hep seçime bağlı. Yalnız
+        değişkeni güncelleyip çizmemek, ekranda eski tutarı bırakırdı.
+     ⚠️ `zorla: true` gerekmiyor: bu seçim kart formu gömülmeden ÖNCE yapılıyor
+        (form varken sihirbaz zaten çizilmiyor, o koruma yerinde kalsın). */
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el || el.name !== 'kartTipi') return;
+    onboardingWizard.kartTipi = el.value === 'banka' ? 'banka' : 'kredi';
+    renderOnboardingWizard();
+  });
+
   document.addEventListener('blur', (e) => {
     const el = e.target;
     if (!el || el.tagName !== 'INPUT' || el.name !== 'gsmNumber') return;

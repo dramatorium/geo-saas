@@ -1,0 +1,157 @@
+/**
+ * BANKA KARTI YOLU (tek çekim).
+ *
+ * ⚠️⚠️ NEDEN VAR. Sunucu tarafı 08-17'de yazılmıştı: `oneTimeCheckout`,
+ *    `/payment/iyzipos/checkoutform`, `tekCekimTuret`. Ama katalog istemciye
+ *    YALNIZ abonelik paketlerini gönderiyordu ve panel gönderilmeyen bir
+ *    paketi seçemez. Sonuç: banka kartlı müşteri ödeme ekranına geliyor, tek
+ *    seçenek abonelik formu, kartı reddediliyor ve yapabileceği bir şey
+ *    kalmıyordu. Ürün hazır, yüzeyi yok. Bu depoda bu sınıf sekiz kez çıktı.
+ *
+ * ⚠️ Kart tipini BİZİM kodumuz seçmiyor: hangi kartın kabul edildiğini
+ *    kullanılan iyzico ÜRÜNÜ belirliyor. Abonelik yinelenen çekim yapıyor,
+ *    yinelenen çekim saklanabilir kart istiyor, banka kartı saklanamıyor.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { panelKodu, fonksiyonKaynagi } from './helpers/panelKaynak.js';
+import { ONE_TIME_PACKAGES, BILLING_PACKAGES } from '../config/plans.js';
+
+const KOD = panelKodu();
+const BILLING_CTRL = readFileSync(new URL('../controllers/billingController.js', import.meta.url), 'utf8');
+
+test('⚠️⚠️ tek çekim kardeşleri İSTEMCİYE gönderiliyor', () => {
+  /* Ölçülen açık: `billingPackages()` yalnız `listBillingPackages()` (abonelik)
+     döndürüyordu, yani banka kartı paketi paneldeki listede HİÇ yoktu. */
+  assert.match(BILLING_CTRL, /function tekCekimKardesleri\(/, 'tek çekim kardeşleri üreten fonksiyon yok');
+  const govde = BILLING_CTRL.match(/function billingPackages\(\)[\s\S]*?\n\}/)[0];
+  assert.match(govde, /tekCekimKardesleri\(\)/, 'billingPackages tek çekim kardeşlerini eklemiyor');
+});
+
+test('⚠️ her abonelik paketinin AYLIK tek çekim kardeşi var', () => {
+  /* Kardeşi olmayan bir pakette seçim hiç sunulmuyor; sessizce yalnız kredi
+     kartı kalır ve banka kartlı müşteri yine ödeyemez. */
+  for (const id of Object.keys(BILLING_PACKAGES)) {
+    const kardes = ONE_TIME_PACKAGES[`${id}-tek-aylik`];
+    assert.ok(kardes, `\`${id}\` paketinin banka kartı kardeşi yok`);
+    assert.equal(kardes.kaynakPaketId, id);
+    assert.equal(kardes.billingType, 'ONE_TIME');
+    assert.equal(kardes.plan, BILLING_PACKAGES[id].plan, 'aynı hizmeti farklı kartla alan müşteri farklı yetki alıyor');
+    assert.equal(kardes.priceTRY, BILLING_PACKAGES[id].priceTRY, 'tek çekim tutarı abonelikten sapmış');
+  }
+});
+
+test('⚠️⚠️ YILLIK kardeşler listelenMİYOR (iyzico işlem limiti 20.000 TL)', () => {
+  /* `…-tek-yillik` paketleri ₺120.000–₺240.000, yani limitin 6–12 katı.
+     Katalogda duruyorlar ve uç onları hâlâ kabul ediyor; listelememek bir
+     güvenlik kapısı değil, sunum kararı. Limit yükseltilince buraya eklenir. */
+  const govde = BILLING_CTRL.match(/function tekCekimKardesleri\(\)[\s\S]*?\n\}/)[0];
+  assert.match(govde, /interval === 'AYLIK'/, 'yıllık kardeşler de listeye giriyor');
+  for (const p of Object.values(ONE_TIME_PACKAGES)) {
+    if (p.interval === 'YILLIK') assert.ok(p.priceTRY > 20000, `yıllık paket beklenenden ucuz: ${p.id}`);
+  }
+});
+
+/* ─────────── PANEL: SEÇİM VE SONUCU ─────────── */
+
+/** Ödeme adımı içeriğini seçili kart tipiyle üretir. */
+function odemeAdimi(kartTipi, { kardesVar = true } = {}) {
+  const paketler = [
+    { id: 'seo-danismanlik', name: 'SEO Danışmanlık', priceTRY: 10000, indirimliTRY: 9000, indirimAySayisi: 3, available: true },
+  ];
+  if (kardesVar) paketler.push({ id: 'seo-danismanlik-tek-aylik', name: 'SEO Danışmanlık (aylık tek çekim)', priceTRY: 10000, available: true });
+
+  /* ⚠️ GERÇEK `wizardStepContent()` ÇALIŞTIRILIYOR, kopyası değil. Ödeme dalı
+     dışındaki adımların yardımcıları sahteleniyor; o dallara hiç girilmiyor
+     (`odemeBekliyor` true ilk kapıda dönüyor) ama tanımsız isim `new Function`
+     kurulurken değil ÇAĞRILIRKEN patlıyor, yani sahte yeterli. */
+  const bagimliliklar = {
+    onboardingWizard: { odemeBekliyor: true, paket: 'seo-danismanlik', kartTipi, step: 4, signup: true },
+    billingPaketleri: paketler,
+    esc: (x) => String(x == null ? '' : x),
+    tryPrice: (n) => `₺${Number(n).toLocaleString('tr-TR')}`,
+    planOzellikleri: () => [],
+    accountStepContent: () => '', faturaAlanlariSihirbaz: () => '', wizardField: () => '',
+    validationNote: () => '', wizardSectorField: () => '', rakipHakkiSayisi: () => 0,
+    rakipHakkiDoldu: () => false, rakipSayacMetni: () => '', competitorRows: () => '',
+    domainLabel: () => '', selectedCompetitors: () => [],
+  };
+  const adlar = Object.keys(bagimliliklar);
+  // eslint-disable-next-line no-new-func
+  return new Function(...adlar, `
+    ${fonksiyonKaynagi('function wizardStepContent()')}
+    return wizardStepContent();
+  `)(...adlar.map((k) => bagimliliklar[k]));
+}
+
+test('⚠️⚠️ BANKA KARTI seçilince gönderilen paket TEK ÇEKİM kardeşi oluyor', () => {
+  /* Sunucu ödeme ürününü KATALOGDAN belirliyor (adres tip belirlemiyor), yani
+     istemcinin tek kaldıracı gönderdiği paket kimliği. */
+  const kredi = odemeAdimi('kredi');
+  const banka = odemeAdimi('banka');
+  assert.match(kredi, /data-checkout-package="seo-danismanlik"/, 'kredi kartında abonelik paketi gitmiyor');
+  assert.match(banka, /data-checkout-package="seo-danismanlik-tek-aylik"/, 'banka kartında tek çekim paketi gitmiyor');
+});
+
+test('⚠️ seçim EKRANDA var ve iki seçenek de çiziliyor', () => {
+  const html = odemeAdimi('kredi');
+  assert.match(html, /name="kartTipi"[^>]*value="kredi"/);
+  assert.match(html, /name="kartTipi"[^>]*value="banka"/);
+  assert.match(html, /Kredi kartı/);
+  assert.match(html, /Banka kartı/);
+});
+
+test('⚠️⚠️ kardeş paket YOKSA seçim HİÇ basılmıyor (ölü düğme yok)', () => {
+  /* Çalışmayan bir seçenek göstermek, bu deponun defalarca temizlediği sınıf.
+     Kardeş yoksa akış eski hâline düşüyor: yalnız abonelik. */
+  const html = odemeAdimi('kredi', { kardesVar: false });
+  assert.ok(!/name="kartTipi"/.test(html), 'kardeş yokken seçim yine de basılmış');
+  assert.match(html, /data-checkout-package="seo-danismanlik"/);
+});
+
+test('⚠️⚠️ kardeş yokken BANKA seçili kalsa bile abonelik paketi gidiyor', () => {
+  /* Kaydedilmiş `kartTipi:'banka'` ile gelen kullanıcı, kardeşi olmayan bir
+     pakette var olmayan bir kimlik göndermemeli; sunucu 400 verir ve ödeme
+     ekranı çıkmaza girer. */
+  const html = odemeAdimi('banka', { kardesVar: false });
+  assert.match(html, /data-checkout-package="seo-danismanlik"/);
+});
+
+test('⚠️⚠️ banka kartında YENİLEME OLMADIĞI yazıyor, indirim vaadi YOK', () => {
+  /* Tek çekimde otomatik yenileme yok (süreyi `planExpiry.js` düşürüyor) ve
+     giriş indirimi yok (o indirim aboneliğin ilk 3 ay kurgusuna bağlı).
+     İkisini de söylememek, müşteriye almadığı bir şeyi satmak olurdu. */
+  const banka = odemeAdimi('banka');
+  assert.match(banka, /Otomatik yenileme yok/i);
+  assert.match(banka, /Tek seferlik/i);
+  assert.ok(!/İlk 3 ay indirimi/.test(banka), 'banka kartı özetinde abonelik indirimi gösteriliyor');
+
+  const kredi = odemeAdimi('kredi');
+  assert.match(kredi, /Her ay ₺10\.000 tahsil edilir|İlk 3 ay indirimi/, 'kredi kartında yinelenen tahsilat anlatılmıyor');
+});
+
+test('⚠️ seçim sihirbaz kaydında SAKLANIYOR (yenileme kaybetmesin)', () => {
+  assert.match(KOD, /'odemeBekliyor', 'kartTipi'/, '`kartTipi` SIHIRBAZ_SAKLANAN_ALANLAR listesinde yok');
+  assert.match(KOD, /kartTipi: 'kredi'/, 'varsayılan kart tipi tanımlı değil');
+});
+
+test('⚠️ seçim değişince sihirbaz YENİDEN ÇİZİLİYOR', () => {
+  /* Yalnız değişkeni güncelleyip çizmemek, ekranda eski tutarı ve eski paket
+     kimliğini bırakırdı: kullanıcı banka kartını seçer, düğme hâlâ abonelik
+     paketini gönderir. */
+  const dinleyici = KOD.match(/document\.addEventListener\('change'[\s\S]{0,400}?\}\);/);
+  assert.ok(dinleyici, 'kartTipi değişim dinleyicisi yok');
+  assert.match(dinleyici[0], /kartTipi/);
+  assert.match(dinleyici[0], /renderOnboardingWizard\(\)/, 'seçim sonrası yeniden çizim yok');
+});
+
+test('⚠️ başlık banka kartında "abonelik" DEMİYOR', () => {
+  /* Özet "otomatik yenileme yok" derken başlığın "Aboneliğini başlat" demesi
+     kendi içinde çelişki; müşteri almadığı bir şeyi aldığını sanır. */
+  assert.match(odemeAdimi('kredi'), /Aboneliğini başlat/);
+  const banka = odemeAdimi('banka');
+  assert.ok(!/Aboneliğini başlat/.test(banka), 'banka kartında başlık hâlâ abonelik diyor');
+  assert.match(banka, /Paketini başlat/);
+});

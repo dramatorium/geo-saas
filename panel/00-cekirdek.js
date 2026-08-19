@@ -636,6 +636,10 @@ let billingPaketleri = [];
 let odemeKilidi = false;
 const onboardingWizard = {
   step: 1,
+  /* 'kredi' | 'banka' — ödeme adımındaki kart tipi seçimi. Varsayılan kredi
+     kartı: abonelik yenilemeyi iyzico üstleniyor, müşteri her ay elle
+     yenilemek zorunda kalmıyor. Banka kartı bilinçli bir tercih. */
+  kartTipi: 'kredi',
   url: '',
   normalizedUrl: '',
   reachable: null,
@@ -716,7 +720,7 @@ const SIHIRBAZ_DURUM_ANAHTARI = 'okami:sihirbaz-durumu';
 const SIHIRBAZ_DURUM_SURUMU = 2;
 const SIHIRBAZ_DURUM_OMRU = 6 * 60 * 60 * 1000; // 6 saat
 const SIHIRBAZ_SAKLANAN_ALANLAR = [
-  'signup', 'step', 'odendi', 'paket', 'odemeBekliyor',
+  'signup', 'step', 'odendi', 'paket', 'odemeBekliyor', 'kartTipi',
   'url', 'normalizedUrl', 'reachable', 'businessName', 'sector', 'city',
   'competitors', 'selectedCompetitorUrls', 'rakipKapali', 'rakipHakki', 'epostaGitmedi',
   'installMethod', 'trackerId', 'hesapAdi', 'hesapTelefonu',
