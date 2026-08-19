@@ -49,7 +49,56 @@ const CSS = APP_HTML.replace(/\/\*[\s\S]*?\*\//g, '');
 function govde(imza, uzunluk = 4000) {
   const at = KOD.indexOf(imza);
   assert.notEqual(at, -1, `fonksiyon bulunamadı: ${imza}`);
-  return KOD.slice(at, at + uzunluk);
+  /* ⚠️⚠️ PENCERE ARTIK KAPSAYAN FONKSİYONUN DIŞINA TAŞMIYOR (08-19 düzeltmesi).
+     Eski hâli imzadan sonra sabit N karakter alıyordu ve mutasyon sınamasında
+     ölçülen kusur şuydu: `faturaAlanlariSihirbaz`ın telefon deseni SİLİNDİĞİNDE
+     pencere bir sonraki fonksiyona (`faturaAlanlariPanel`) sarkıyor, oradaki
+     desen eşleşiyor ve nöbetçi YEŞİL kalıyordu. Yani test, korumak için
+     yazıldığı şeyi silseniz bile geçiyordu.
+     ⚠️ Aynı dosyada `fonksiyonKaynagi()` zaten dengeli parantezle çalışıyor ve
+        yorumu "govde yerine bunu kullan" diyordu; ama `govde` 36 yerde
+        çağrılıyordu. Çağrı yerlerini tek tek değiştirmek yerine pencerenin
+        KENDİSİ sınırlandı: tek yerde düzeltme, 36 iddia birden doğrulanır hâle
+        geliyor ve imzalar değişmediği için diff gürültüsü yok.
+     ⚠️ Kural iki çapa türünü de kapsıyor: fonksiyon imzasında derinlik 0'a
+        DÖNÜNCE, fonksiyon içindeki bir ifade çapasında derinlik NEGATİFE
+        düşünce durulur. `uzunluk` üst sınır olarak duruyor.
+     ⚠️ SINIR: dize/şablon/regex içindeki süslü parantezler sayılıyor.
+        `fonksiyonKaynagi` de aynı sınırla yaşıyor; pencereyi DARALTAN bir hata
+        olduğu için yönü güvenli (yalancı yeşil değil, yalancı kırmızı üretir). */
+  let i = at;
+  /* ⚠️⚠️ ÇAPA BİR FONKSİYON İMZASIYSA ÖNCE PARAMETRE LİSTESİ GEÇİLİYOR.
+     Bu tuzağa ilk yazımda düşüldü: `async function api(path, { method = 'GET',
+     … })` çağrısında YIKIMLI parametre nesnesinin süslü parantezi gövde sanıldı,
+     pencere imza satırında kapandı ve gerçekten geçmesi gereken bir iddia
+     kırmızı verdi. `fonksiyonKaynagi()` aynı tuzağı 08-14'te ölçüp belgelemiş;
+     aynı çözüm burada da uygulanıyor.
+     ⚠️ Yalnız fonksiyon çapalarında: ifade çapasında (`const br = byId(...)`)
+        pencerenin KAPSAYAN fonksiyonda başlaması gerekiyor, parametre atlama
+        oradaki anlamı bozardı. */
+  if (/\bfunction\b/.test(imza)) {
+    const parenAt = KOD.indexOf('(', at);
+    const suslu = KOD.indexOf('{', at);
+    if (parenAt !== -1 && (suslu === -1 || parenAt < suslu)) {
+      let pd = 0;
+      for (let j = parenAt; j < KOD.length; j += 1) {
+        if (KOD[j] === '(') pd += 1;
+        else if (KOD[j] === ')') { pd -= 1; if (pd === 0) { i = j + 1; break; } }
+      }
+    }
+  }
+  let derinlik = 0;
+  let acildi = false;
+  const son = Math.min(KOD.length, at + uzunluk);
+  for (; i < son; i += 1) {
+    const ch = KOD[i];
+    if (ch === '{') { derinlik += 1; acildi = true; } else if (ch === '}') {
+      derinlik -= 1;
+      if (derinlik < 0) { i += 1; break; }
+      if (acildi && derinlik === 0) { i += 1; break; }
+    }
+  }
+  return KOD.slice(at, i);
 }
 
 /**
