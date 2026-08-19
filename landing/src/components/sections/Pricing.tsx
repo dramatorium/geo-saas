@@ -138,7 +138,7 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      vermek, hiç vermemekten kötü.
      Kaynak: `getPlanLimits`/`getPaketLimitleri` → sites. */
   { ad: "Takip edilen site", d: ["1", "3", "3", "3", "25"] },
-  { ad: "AI görünürlük ölçümü ve skoru (6 motor)", d: ["Ömür boyu 1", "Ayda 2", "Ayda 30", "Ayda 30", "Ayda 300"] },
+  { ad: "AI görünürlük ölçümü ve skoru (8 motor)", d: ["Ömür boyu 1", "Ayda 2", "Ayda 30", "Ayda 30", "Ayda 300"] },
   /* ⚠️⚠️ ASIL KADEME FARKI BU SATIR: ölçüm her pakette var, OTOMATİĞİ yok.
      `otomatikAiTaramasi` bayrağı (`seo-danismanlik` false); değeri de sıklık
      (`taramaSikligi`: Kurumsal GÜNLÜK, diğerleri HAFTALIK). SEO paketinde

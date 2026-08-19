@@ -188,7 +188,7 @@ const KAMERA: Durak[] = [
          veriyor"); yenisi ne işe yaradığını söylüyor.
          ⚠️ "yıllık" ve imleç etkileşimi metinden düştü ama panelde DURUYOR;
             metin özellik saymayı bıraktı, özellik kaybolmadı. */
-      "Altı motorun ortak nabzı. Sadece genel gidişatı değil; günlük, haftalık ve aylık bazda tam olarak hangi noktada olduğunuzu net verilerle inceleyin.",
+      "Sekiz motorun ortak nabzı. Sadece genel gidişatı değil; günlük, haftalık ve aylık bazda tam olarak hangi noktada olduğunuzu net verilerle inceleyin.",
   },
   {
     s: 2.2,
@@ -646,7 +646,7 @@ export function PanelSonuc() {
       {/* ⚠️ BU BÖLÜMDEN İKİ BLOK KALDIRILDI, geri eklemeden önce oku:
           · "Tek sayı, üç referans" — kamera turunun dördüncü durağı birebir
             aynı cümleyi söylüyor.
-          · MOTOR ŞERİDİ ("6 AI motorunda alıntılanmanı ölçüyoruz" + altı logo
+          · MOTOR ŞERİDİ ("8 AI motorunda alıntılanmanı ölçüyoruz" + motor logoları
             + "Fiyatlandırmayı gör") — hemen altına gelen Sayılar bandı aynı
             şeyi söylüyor. Logolar kaybolmasın diye Odak'ın metin altı şeridine
                 taşındı (bir ara Stats'taydı, o bölüm kaldırıldı). */}

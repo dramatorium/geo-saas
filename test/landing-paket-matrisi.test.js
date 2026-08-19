@@ -26,6 +26,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ALL_ENGINES } from '../services/citation/engines/index.js';
 import { readFileSync } from 'node:fs';
 import { getPaketLimitleri, getPlanLimits } from '../config/plans.js';
 
@@ -182,7 +183,10 @@ function kotaMetni(limitler) {
 }
 
 test('AI ölçümü satırı katalogdaki KOTAYI yazıyor (ömür boyu 1 · ayda 2 · 30 · 300)', () => {
-  const h = matrisSatiri('AI görünürlük ölçümü ve skoru (6 motor)');
+  /* ⚠️ SATIR ADINDA SAYI SABİTLENMİYOR: motor sayısı `ALL_ENGINES`ten geliyor
+     ve 08-20'de 6 → 8 oldu; sabit metin arayan bu satır, davranış hiç
+     bozulmadığı hâlde kırmızıya döndü. Ölçülen şey KOTA sütunları. */
+  const h = matrisSatiri(`AI görünürlük ölçümü ve skoru (${ALL_ENGINES.length} motor)`);
   sutunlar().forEach((sutun, i) => {
     const beklenen = kotaMetni(SUTUN_LIMITLERI[sutun]());
     assert.equal(

@@ -70,9 +70,9 @@ import { useVideoUyandirma } from "@/lib/videoUyandirma";
      · "Bu işte iddia çok, ölçüm az" — ölçülmemiş pazar iddiası.
    Kalan metin TEK BİR ürün vaadi vermiyor, yalnız problemi kuruyor. Buraya
    vaat EKLEME.
-   ⚠️ TEK SOMUT İDDİASININ SAYFADAKİ KARŞILIĞI ARTIK YOK. "Altı motor, altı
+   ⚠️ TEK SOMUT İDDİASININ SAYFADAKİ KARŞILIĞI ARTIK YOK. "Sekiz motor, sekiz
       ayrı cevap" satırı ScanChat'teki ENGINE_HITS ile birebir doğrulanıyordu
-      ("6 motordan 2'sinde anılıyorsun", motor motor); ScanChat kullanıcı
+      ("8 motordan 2'sinde anılıyorsun", motor motor); ScanChat kullanıcı
       isteğiyle sayfadan çıkarıldı. Kalanların hepsi BİRLEŞİK oran veriyor
       (LivePanel · panel turu) ya da yalnız logo sıralıyor (aşağıdaki şerit).
       Yani bu satır şu an sayfada doğrulanmamış duruyor. Ya ScanChat geri
@@ -235,7 +235,7 @@ function Metin({
       {/* ——— MOTOR ŞERİDİ ———
           ⚠️ EKRANIN DİBİNE SABİT DEĞİL, METNİN İÇİNDE. Önce `absolute bottom-0`
              idi; kullanıcı "bunları şu yazının tam altına al" dedi. Metnin
-             parçası olunca hem son cümlenin ("Altı motor, altı ayrı cevap.")
+             parçası olunca hem son cümlenin ("Sekiz motor, sekiz ayrı cevap.")
              görsel karşılığı oluyor, hem netlik bandından o da geçiyor.
           ⚠️ RENKSİZ: `grayscale` + düşük opaklık (kullanıcı isteği).
           ⚠️ 640px ALTINDA YALNIZ İKON. Ölçüldü: 6 logo + ad tek satırda 533,9px
@@ -581,7 +581,7 @@ export function Odak() {
 
         <p className="sr-only">
           Arama sonucu bir liste verir; AI tek bir cevap verir. Markan o cevapta yoksa
-          görünmüyorsun. Altı motor, altı ayrı cevap.
+          görünmüyorsun. Sekiz motor, sekiz ayrı cevap.
         </p>
       </div>
     </section>

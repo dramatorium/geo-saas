@@ -882,6 +882,33 @@ function googleGirisiAcik() {
   return document.body?.dataset?.googleAuth === '1';
 }
 
+/* ═══════════ ETKİN AI MOTORLARI ═══════════
+   ⚠️⚠️ SAYIYI PANEL BİLMİYOR, SUNUCU BİLDİRİYOR. Panel yedi ayrı yerde "6
+      motor" yazıyordu; canlıda ölçülen gerçek sayı 8'di ve SSS'teki motor
+      LİSTESİ de yanlıştı (Copilot vardı, iki Google yüzeyi yoktu). Etkin küme
+      anahtarlara bağlı (`getEnabledEngines`), yani istemcide sabitlenemez:
+      bir anahtar çekilince motor sessizce düşüyor ve sabit sayı o anda YALAN
+      oluyor. Bayrak `<body data-motorlar>` üzerinden geliyor
+      (`server.js` → `serveVersionedHtml`), Google bayrağıyla aynı kanal.
+   ⚠️ Liste BOŞSA sayı hiç yazılmıyor: "0 motorda ölçüyoruz" demektense
+      sayısız cümle kurmak dürüst olan. */
+function aktifMotorlar() {
+  const ham = document.body?.dataset?.motorlar || '';
+  return ham ? ham.split('|').filter(Boolean) : [];
+}
+
+/** "8 motor" · liste boşsa "AI motorları". */
+function motorSayisiMetni() {
+  const n = aktifMotorlar().length;
+  return n ? `${n} motor` : 'AI motorları';
+}
+
+/** "8 AI motorunda" · liste boşsa "AI motorlarında". */
+function motorlardaMetni() {
+  const n = aktifMotorlar().length;
+  return n ? `${n} AI motorunda` : 'AI motorlarında';
+}
+
 /* Marka kuralı: Google'ın kendi işareti ve "Google ile devam et" metni.
    ⚠️ Düğme bir `<a>`, `<button>` DEĞİL: akış tam sayfa yönlendirme
       (`GET /api/auth/google` → Google). Form içindeki bir `<button>` yanlışlıkla

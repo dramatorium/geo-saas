@@ -216,16 +216,18 @@ function renderOverview(){
         <div class="card">
           <div class="chart-top">
             <div>
-              <!-- ⚠️⚠️ "6 motor" SABIT DEGIL: son taramada motorlarin bir kismi
+              <!-- ⚠️⚠️ MOTOR KAPSAMI IKI KATMANLI: sabit metin SUNUCUNUN bildirdigi
+                   ETKIN motor sayisini yaziyor (motorSayisiMetni), olcum gelince
+                   ustune GERCEKTEN kosan sayi biniyor. Son taramada motorlarin bir kismi
                    dusmusse (kota, hiz siniri, zaman asimi) bu cumle olculmemis
                    motoru olculmus gibi sayar. Kullanicinin YASADIGI hata sinifi:
                    2026-06-17'de skor %38'den %20'ye dustu sanildi, gercekte
                    OpenAI kotasi bitmisti. motorKapsaminiYaz sunucunun
                    measurement alanina bakip bu metni gerektiginde
-                   "2 / 6 motor olculdu"ye cevirir; olcum yoksa sabit metin
+                   "2 / 8 motor olculdu"ye cevirir; olcum yoksa sabit metin
                    urunun kendisini anlatir ve dogru kalir.
                    UYARI: bu yoruma TERS TIRNAK koyma. -->
-              <div class="card-h" style="margin:0"><div><div class="t">AI Görünürlük Aktivitesi</div><div class="s" id="ovEngKapsam">Haftalık birleşik atıf oranı · 6 motor</div></div></div>
+              <div class="card-h" style="margin:0"><div><div class="t">AI Görünürlük Aktivitesi</div><div class="s" id="ovEngKapsam">Haftalık birleşik atıf oranı · ${motorSayisiMetni()}</div></div></div>
               <div class="chart-figures"><span class="big" id="actBig">—</span><span class="delta up" id="actDelta" hidden></span></div>
             </div>
           </div>
@@ -428,7 +430,7 @@ function renderOverview(){
       <div class="empty" id="emptyBox">
         <span class="ei"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span>
         <h3>Henüz siten yok</h3>
-        <p>İlk siteni ekle: 6 AI motorunda görünürlüğünü ölçelim. Kurulum 2 dakika, ilk skor birkaç dakika sonra hazır.</p>
+        <p>İlk siteni ekle: ${motorlardaMetni()} görünürlüğünü ölçelim. Kurulum 2 dakika, ilk skor birkaç dakika sonra hazır.</p>
         <button class="btn btn-ink" id="emptyStart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Siteni ekle</button>
       </div>
     </div>
@@ -500,9 +502,9 @@ function renderOverview(){
           <h1>AI Görünürlük</h1>
           <!-- ⚠️ Motor sayisi VE cumlenin tamami motorKapsaminiYaz tarafindan
                yeniden yaziliyor (gerekce Genel Bakis'taki ikizinde). Hic tarama
-               yokken "6 motorda gorunurluk" olmayan bir olcumu ilan ediyordu.
+               yokken "N motorda gorunurluk" olmayan bir olcumu ilan ediyordu.
                UYARI: bu yoruma TERS TIRNAK koyma. -->
-          <div class="sub"><span id="visEngKapsam">6 motorda hedef sorgu görünürlüğü</span> · <b class="tn-name">siteniz</b></div>
+          <div class="sub"><span id="visEngKapsam">${motorlardaMetni()} hedef sorgu görünürlüğü</span> · <b class="tn-name">siteniz</b></div>
         </div>
         <div class="greet-actions">
           <div class="seg" data-seg id="visSeg"><button>Günlük</button><button class="on">Haftalık</button><button>Aylık</button></div>
@@ -1226,7 +1228,7 @@ function renderOverview(){
       <div class="card">
         <div class="card-h"><div><div class="t">Hızlı Başlangıç</div><div class="s">Doğrulama döngüsü: 5 adımda AI'da görünür ol</div></div></div>
         <div class="gsteps">
-          <div class="gstep"><span class="gn">1</span><div><div class="gt">Teşhis</div><div class="gd">6 AI motorunda hedef sorgularda görünürlüğünü ölç, rakip açığını gör.</div></div></div>
+          <div class="gstep"><span class="gn">1</span><div><div class="gt">Teşhis</div><div class="gd">${motorlardaMetni()} hedef sorgularda görünürlüğünü ölç, rakip açığını gör.</div></div></div>
           <div class="gstep"><span class="gn">2</span><div><div class="gt">Düzelt</div><div class="gd">Eksik yapısal sinyalleri (schema, llms.txt, sameAs) ve içerik boşluklarını belirle.</div></div></div>
           <div class="gstep"><span class="gn">3</span><div><div class="gt">Deploy</div><div class="gd">Düzeltmeleri sitende sunucu-tarafı yayınla: WordPress eklentisi ya da kod snippet'i.</div></div></div>
           <div class="gstep"><span class="gn">4</span><div><div class="gt">Doğrula</div><div class="gd">Before/after taramayla gerçek lift'i doğrula: şişirilmiş değil, VERIFIED skor.</div></div></div>
@@ -1239,7 +1241,7 @@ function renderOverview(){
         <dl style="margin:0">
           <div class="gdef"><dt>GEO</dt><dd>Generative Engine Optimization: AI motorlarının cevaplarında alıntılanmak için optimizasyon. SEO sıralama içindir; GEO alıntı içindir.</dd></div>
           <div class="gdef"><dt>Atıf (citation)</dt><dd>Bir AI motorunun cevabında markanı/sayfanı kaynak göstermesi. Asıl ölçtüğümüz şey budur.</dd></div>
-          <div class="gdef"><dt>Görünürlük Skoru</dt><dd>6 motorda hedef sorgularında alıntılanma oranından türetilen 0–100 puan.</dd></div>
+          <div class="gdef"><dt>Görünürlük Skoru</dt><dd>${motorlardaMetni()} hedef sorgularında alıntılanma oranından türetilen 0–100 puan.</dd></div>
           <div class="gdef"><dt>SoV</dt><dd>Share of Voice: rakiplerle kıyasla toplam alıntı içindeki payın.</dd></div>
           <div class="gdef"><dt>Rakip Açığı</dt><dd>Rakibin alıntılandığı ama senin görünmediğin sorgu sayısı (negatif = geridesin).</dd></div>
           <div class="gdef"><dt>Yapısal Sinyal</dt><dd>AI'ın seni anlamasını sağlayan makine-okunur veri: JSON-LD schema, llms.txt, sameAs.</dd></div>
@@ -1273,7 +1275,7 @@ function renderOverview(){
         <div class="ghd">1 · Hesabını ve siteni bağla</div>
         <p class="gp">Onboarding'de web siteni gir: sektör/konum otomatik algılanır, doğru schema tipi (LocalBusiness vb.) seçilir. <b>Hedef sorgularını</b> ve 1–2 rakibini ekle.</p>
         <div class="ghd">2 · İlk taramayı çalıştır</div>
-        <p class="gp">6 motorda hedef sorgularında alıntılanıp alıntılanmadığın taranır; ~2 dakikada ilk görünürlük skorun ve rakip açığın hazır olur.</p>
+        <p class="gp">${motorlardaMetni()} hedef sorgularında alıntılanıp alıntılanmadığın taranır; ~2 dakikada ilk görünürlük skorun ve rakip açığın hazır olur.</p>
         <div class="gtip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>İlk skorun düşükse panik yok, bu <b>başlangıç çizgisi</b>. Asıl önemli olan deploy sonrası lift.</div>
         <div class="ghd">3 · Eksikleri gör (Diagnose)</div>
         <p class="gp">AI Görünürlük → <b>Kaybedilenler</b> ve <b>Kaynaklar</b>'da neden alıntılanmadığını; SEO → <b>Otorite &amp; Erişim</b>'de yapısal/entity eksiklerini incele.</p>
@@ -1289,19 +1291,19 @@ function renderOverview(){
       <div class="card">
         <div class="card-h"><div class="t">Sık Sorulan Sorular</div></div>
         <details class="faq"><summary>GEO nedir, SEO'dan farkı ne? <span class="fqx">+</span></summary><div class="fqa">SEO Google'da sıralama için; GEO (Generative Engine Optimization) ChatGPT/Gemini/Perplexity gibi AI motorlarının cevaplarında <b>alıntılanmak</b> için. GEO yapısal sinyal + otorite + dürüst ölçüm gerektirir.</div></details>
-        <details class="faq"><summary>Kaç AI motorunda ölçüyorsunuz? <span class="fqx">+</span></summary><div class="fqa">6 motor: Gemini, OpenAI (ChatGPT), Perplexity, Claude, Grok, Copilot. Her birinde hedef sorgularında alıntılanıp alıntılanmadığını tarar.</div></details>
+        <details class="faq"><summary>Kaç AI motorunda ölçüyorsunuz? <span class="fqx">+</span></summary><div class="fqa">Şu anda ${motorSayisiMetni()}${aktifMotorlar().length ? `: <b>${esc(aktifMotorlar().join(', '))}</b>` : ''}. Her birinde hedef sorgularında alıntılanıp alıntılanmadığını tarar. Bir motorun kotası biterse o tur sayılmaz; motor kırılımı kartında hangilerinin gerçekten koştuğunu görürsün.</div></details>
         <details class="faq"><summary>Skorum neden düştü? <span class="fqx">+</span></summary><div class="fqa">Önce <b>motor seti</b> değişti mi ve <b>kota</b> bitti mi bak; bir motorun kotası biterse o motor sayılmaz ve skor sahte düşebilir. Gerçek düşüş ise kaybedilen sorgular ve rakip içeriğinde görünür.</div></details>
         <details class="faq"><summary>Deploy sitemi otomatik mi değiştirir? <span class="fqx">+</span></summary><div class="fqa">Hayır. Taslaklar ve sinyaller <b>panel onayın olmadan</b> yayınlanmaz; sen onayladıktan sonra WordPress eklentisi/snippet ile uygulanır. Her zaman önceki sürüme dönebilirsin.</div></details>
         <details class="faq"><summary>Before/after ölçümü nasıl çalışır? <span class="fqx">+</span></summary><div class="fqa">Bir Boost öncesi ve sonrası aynı sorgu setiyle tarama yapılır; lift yalnızca <b>doğrulanan</b> fark olarak (VERIFIED) gösterilir; vanity metrik yok.</div></details>
         <details class="faq"><summary>Hangi siteler/CMS destekleniyor? <span class="fqx">+</span></summary><div class="fqa">WordPress için tek-tık eklenti var; diğer sistemlerde (özel/headless) küçük bir kod snippet'i ya da edge/DNS ile sunucu-tarafı enjeksiyon yapılır.</div></details>
-        <details class="faq"><summary>Tarama kotası nasıl işliyor? <span class="fqx">+</span></summary><div class="fqa">Her plan aylık tarama hakkı içerir (ör. 200). Bir tarama = tüm hedef sorgular × motorlar. Kota bitince yeni tarama yapılmaz; bir motorun kotası biterse o motor o turda sayılmaz (skoru sahte düşürmemek için).</div></details>
+        <details class="faq"><summary>Tarama kotası nasıl işliyor? <span class="fqx">+</span></summary><div class="fqa">Her plan aylık tarama hakkı içerir; hakkını ve kalanını Kullanım kartında görürsün. Bir tarama = tüm hedef sorgular × motorlar. Kota bitince yeni tarama yapılmaz; bir motorun kotası biterse o motor o turda sayılmaz (skoru sahte düşürmemek için).</div></details>
         <!-- ⚠️ 08-14: "AGENCY planında çok-tenant" DENİYORDU ama panelden AGENCY
              SATIN ALINAMIYOR: self-servis üç paketin üçü de PRO kademesi veriyor
              (config/plans.js), Ajans Ortaklığı teklif usulü. Var olmayan bir
              planı satmayan bir cümleyle değiştirildi; sayılar kademe
              limitlerinden (FREE 1 / PRO 3). -->
         <details class="faq"><summary>Birden fazla site ekleyebilir miyim? <span class="fqx">+</span></summary><div class="fqa">Ücretsiz kademede 1 site, ücretli paketlerde 3 site izleyebilirsin. Üstteki site seçicisinden geçiş yap; her sitenin skoru, rakipleri ve raporları ayrı tutulur. Daha fazlası için Ajans Ortaklığı var, o paket teklif usulü.</div></details>
-        <details class="faq"><summary>Verilerim güvende mi (KVKK)? <span class="fqx">+</span></summary><div class="fqa">Veriler şifreli saklanır; hesabını sildiğinde tüm tenant verisi, taramalar ve raporlar kalıcı olarak silinir (geri alınamaz, 15 sn geri-alma süresiyle).</div></details>
+        <details class="faq"><summary>Verilerim güvende mi (KVKK)? <span class="fqx">+</span></summary><div class="fqa">Veriler şifreli saklanır; hesabını sildiğinde tüm tenant verisi, taramalar ve raporlar kalıcı olarak silinir. <b>Geri alınamaz</b>: silme anında uygulanır, bekleme ya da geri alma süresi yoktur.</div></details>
       </div>
 
        </div>

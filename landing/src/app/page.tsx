@@ -66,7 +66,7 @@ export default function Page() {
             konumlandırılmış+z>0 öğelerden ÖNCE boyanıyor; DOM sırası bunu
             yenmiyor. z verilmezse Odak alttaki sahnenin ALTINDA kalır.
             ⚠️ Arada bir zamanlar `Stats` (sayılar bandı) vardı, KULLANICI
-               KALDIRTTI. Dört iddiası da sayfada duruyor — 6 motor
+               KALDIRTTI. Dört iddiası da sayfada duruyor — 8 motor
                (LivePanel · panel turu · Odak), ~2 dakika (Hero ·
                SSS), 3 kurulum yolu (SSS), keşif dosyaları (Capabilities ·
                Pricing) — ve motor logoları Odak'ın metin altı şeridinde.
@@ -86,10 +86,10 @@ export default function Page() {
             geri istenirse importu ve bu satırı geri koymak yeterli. Çapası
             yoktu, hiçbir nav/footer bağlantısı kırılmadı.
             ⚠️ BUNUNLA BİRLİKTE SAYFADAN GİDEN TEK ŞEY: MOTOR BAZINDA ölçüm.
-               ScanChat'teki ENGINE_HITS "6 motordan 2'sinde anılıyorsun" diye
+               ScanChat'teki ENGINE_HITS "8 motordan 2'sinde anılıyorsun" diye
                motor motor gösteriyordu. Kalanlar yalnız BİRLEŞİK oran veriyor
-               (LivePanel "6 motor birleşik atıf oranı", Sonuc aynısı) ya da
-               yalnız logo sıralıyor (Odak). Yani Odak'ın "Altı motor, altı
+               (LivePanel "8 motor birleşik atıf oranı", Sonuc aynısı) ya da
+               yalnız logo sıralıyor (Odak). Yani Odak'ın "Sekiz motor, sekiz
                ayrı cevap" satırının sayfadaki karşılığı artık YOK; notu
                Odak.tsx'te de duruyor. Motor bazında bir ölçüm geri
                gerekirse en ucuz yol ScanChat'i geri açmak. */}

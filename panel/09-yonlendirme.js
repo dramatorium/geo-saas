@@ -182,7 +182,7 @@ async function runScan(tid, btn){
   if (!guncelMi()){ restore(); return; }
   try {
     await api('/api/tenants/'+encodeURIComponent(tid)+'/scan', { method:'POST' });
-    toast('AI taraması başladı: 6 motorda ölçülüyor (~1-2 dk).','ok');
+    toast(`AI taraması başladı: ${motorlardaMetni()} ölçülüyor (~1-2 dk).`,'ok');
     let tries = 0;
     const tick = async function(){
       if (!guncelMi()) return;                    // yeni bir tarama turu başladı

@@ -469,7 +469,7 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
                     yazıyordu ama eksende aylar vardı — kartın kendi içinde
                     çelişiyordu. Artık tek kaynak seri adı. */}
                 <p className="mt-0.5 text-xs text-white/55">
-                  {seri.ad} birleşik atıf oranı · 6 motor
+                  {seri.ad} birleşik atıf oranı · 8 motor
                 </p>
               </div>
 

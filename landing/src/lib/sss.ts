@@ -156,7 +156,7 @@ export const SSS: SssGirdi[] = [
     cevap: [
       "Yaygın alanlar müşteri desteği, içerik üretimi, belge özetleme; operasyonda tahmin ve form okuma.",
       "Pazarlama tarafında markanın arama ile sohbet motorlarında nasıl anıldığını izlemek ayrı bir başlık haline geldi.",
-      "Okami yalnız bu son maddeyi üstleniyor: Altı motorda anılma ölçümü, schema ve llms.txt gibi yapısal sinyallerin yayını.",
+      "Okami yalnız bu son maddeyi üstleniyor: Sekiz motorda anılma ölçümü, schema ve llms.txt gibi yapısal sinyallerin yayını.",
     ],
     anahtar: ["işletmede yapay zeka", "kullanım alanları", "nerelerde kullanılır"],
     rehber: "danismanlik/yapay-zeka-otomasyonu",
@@ -311,7 +311,7 @@ export const SSS: SssGirdi[] = [
     cevap: [
       "Sektörünüzde gerçekten sorulan soruları belirleyip her motora ayrı ayrı sorun; adınız yanıtta geçiyor mu, kaynak olarak gösteriliyor mu kaydedin.",
       "Tek seferlik bakmak yanıltabilir; aynı soruya farklı cevaplar gelebiliyor. Tekrarlı ölçüm ve zaman serisi gerekiyor.",
-      "Okami bu işi altı motorda otomatik yapıyor, rakip karşılaştırmasıyla birlikte.",
+      "Okami bu işi sekiz motorda otomatik yapıyor, rakip karşılaştırmasıyla birlikte.",
     ],
     anahtar: ["ai görünürlük takibi", "chatgpt gemini perplexity ölçme", "görünürlük ölçümü"],
     rehber: "geo/yapay-zeka-gorunurlugu",

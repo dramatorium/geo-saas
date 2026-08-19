@@ -93,11 +93,11 @@ export const metadata: Metadata = {
     /* ⚠️ 160 KARAKTER SINIRI — arama sonucunda cümle yarım görünmesin.
      Eskisi 169 krk idi ve "…öncesi ve sonrası ölçümü." kuyruğu kesiliyordu.
      Uzatırsan ÖLÇ; göz kararı verme. */
-    "AI cevaplarında markanız anılıyor mu? 6 AI motorunda görünürlük ölçümü, eksik yapısal sinyallerin yayına alınması, değişimin öncesi–sonrası karşılaştırması.",
+    "AI cevaplarında markanız anılıyor mu? 8 AI motorunda görünürlük ölçümü, eksik yapısal sinyallerin yayına alınması, değişimin öncesi–sonrası karşılaştırması.",
   openGraph: {
     title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü",
     description:
-      "6 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi öncesi ve sonrasıyla ölçün.",
+      "8 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi öncesi ve sonrasıyla ölçün.",
     siteName: "Okami",
     locale: "tr_TR",
     type: "website",
@@ -119,7 +119,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü",
     description:
-      "6 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi öncesi ve sonrasıyla ölçün.",
+      "8 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi öncesi ve sonrasıyla ölçün.",
   },
   alternates: { canonical: "/" },
 };

@@ -75,7 +75,7 @@ export const PAKETLER = [
     /* ⚠️ "Tek seferlik tarama" İDİ; kotanın gerçeği ÖMÜR BOYU 1
        (`PLAN_LIMITS.FREE.manualScans:1` + `manualScanPeriod:'LIFETIME'`).
        "Tek seferlik" ayda bir kez gibi de okunabiliyordu. */
-    ozet: ["6 AI motorunda ölçüm", "AI görünürlük skoru", "1 rakip takibi", "Ömür boyu 1 ölçüm"],
+    ozet: ["8 AI motorunda ölçüm", "AI görünürlük skoru", "1 rakip takibi", "Ömür boyu 1 ölçüm"],
     /* ⚠️ İKİ MADDE, ÇÜNKÜ İKİ AYRI ŞEY EKSİK. Rakip KEŞFİ (adayları bizim
        bulmamız) ücretli: istek başına arama-destekli bir LLM çağrısı yakıyor
        (`config/plans.js` → `competitorDiscovery`, FREE'de false). Ücretsiz

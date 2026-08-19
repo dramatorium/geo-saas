@@ -81,7 +81,7 @@ export function ScanChat() {
                 />
                 <div className="rounded-2xl rounded-tl-md bg-raise px-4 py-3">
                   <p className="text-[0.95rem] leading-relaxed">
-                    6 motordan <strong className="font-semibold">2&rsquo;sinde</strong> anılıyorsun.
+                    8 motordan <strong className="font-semibold">2&rsquo;sinde</strong> anılıyorsun.
                   </p>
                   <ul className="mt-3 flex flex-wrap gap-2">
                     {ENGINE_HITS.map((e) => (

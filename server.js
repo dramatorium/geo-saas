@@ -45,6 +45,7 @@ import { getSharedReport, renderHealthReportHtml } from './services/growth/share
 import { renderCaseStudyHtml, renderLiftBadgeSvg } from './services/growth/caseStudy.js';
 import { initSentry } from './services/observability/sentry.js';
 import { isGoogleLoginConfigured } from './services/auth/googleAuth.js';
+import { getEnabledEngines } from './services/citation/engines/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -211,6 +212,17 @@ function assetVer(file) {
       (`[nonce]` seçicisi eşleşmez) ama IDL özelliği (`el.nonce`) okunabilir
       kalır — app.js nonce'u kardeş etiketten böyle alıyor. Meta etikete yazma:
       HTML enjeksiyonu olan saldırgana nonce'u hediye edersin. */
+/** Kabuğa basılan etkin motor etiketleri (`|` ile ayrılmış). */
+function aktifMotorEtiketleri() {
+  try {
+    return getEnabledEngines().map((e) => e.label).join('|');
+  } catch {
+    /* Motor kaydı okunamazsa panel sayı YAZMIYOR ("AI motorlarında" der);
+       uydurma bir sayı basmaktansa sayısız cümle daha dürüst. */
+    return '';
+  }
+}
+
 function serveVersionedHtml(fileName, { cacheControl = 'no-cache' } = {}) {
   let html;
   try { html = fs.readFileSync(path.join(PUBLIC_DIR, fileName), 'utf8'); } catch { html = ''; }
@@ -223,7 +235,20 @@ function serveVersionedHtml(fileName, { cacheControl = 'no-cache' } = {}) {
        tersi; o her istekte farklı olmak ZORUNDA).
        ⚠️ Bayrak SIR DEĞİL: yalnız "bu kurulumda Google girişi açık mı" diyor.
           İstemci anahtarı ya da redirect URI HTML'e girmiyor. */
-    .replaceAll('__GOOGLE_AUTH__', isGoogleLoginConfigured() ? '1' : '0');
+    .replaceAll('__GOOGLE_AUTH__', isGoogleLoginConfigured() ? '1' : '0')
+    /* ⚠️⚠️ MOTOR LİSTESİ SUNUCUDAN GELİYOR, PANELDE SABİT DEĞİL (08-20).
+       Panel yedi ayrı yerde "6 motor" yazıyordu ve bu sayı hiçbir yerde
+       tanımlı değildi. Canlıda ölçüldü: `getEnabledEngines()` **8** motor
+       döndürüyor (Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews,
+       Google AI Mode, Microsoft Copilot, Grok). Yani ürün olduğundan AZ
+       gösteriliyordu ve panelin SSS'i motorları YANLIŞ sayıyordu (Copilot
+       vardı, iki Google yüzeyi yoktu).
+       Etkin küme ANAHTARLARA bağlı: bir anahtar çekilirse motor sessizce
+       düşüyor. O yüzden sayı istemciye sabitlenemez, sunucunun bildiği şey.
+       ⚠️ SIR DEĞİL: yalnız etiketler gidiyor, anahtar ya da model adı değil.
+       ⚠️ Ayırıcı `|`: etiketlerde virgül ve parantez var
+          ("Microsoft Copilot (Bing)"), virgülle bölmek onları parçalardı. */
+    .replaceAll('__MOTORLAR__', aktifMotorEtiketleri());
   return (_req, res) => {
     res.set('Cache-Control', cacheControl).type('html')
       .send(versioned.replaceAll('__CSP_NONCE__', res.locals.cspNonce || ''));

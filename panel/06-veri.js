@@ -268,7 +268,7 @@ async function wireOverviewData(){
           çağrılıyor. */
     _bind('account',      function(){ bindAccount(root, me); });
     _bind('billing',      function(){ return bindBilling(root, billingStatus, billingHata); });
-    /* ⚠️ Sıfır siteli kullanıcıda TARAMA DA YOK: "6 motorda hedef sorgu
+    /* ⚠️ Sıfır siteli kullanıcıda TARAMA DA YOK: "N motorda hedef sorgu
        görünürlüğü" başlığı olmayan bir ölçümü ilan ediyordu (ücretsiz kullanıcı
        turunda ekranda görüldü). Sunucunun "hiç tamamlanmış tarama yok"
        sözleşmesiyle aynı şekli veriyoruz; başlık "ilk tarama bekleniyor" olur. */
@@ -846,7 +846,7 @@ async function bindPanelIslemleri(root){
       bitmişti; motor seti değiştiği için iki tarama zaten kıyaslanabilir
       değildi. Sunucu bunu dürüstçe söylüyor (`summarizeMetricCoverage` →
       `measurement.complete/failedEngines/engines[].error`), panel yutuyordu:
-      ekranda hâlâ "6 motor" ve tek bir yüzde vardı.
+      ekranda hâlâ sabit motor sayısı ve tek bir yüzde vardı.
    ⚠️ Sunucunun sözleşmesi (controllers/insightsController.js → getInsights):
         measurement.complete           boolean, SON DENEME tam mı
         measurement.configuredEngines  o taramada hedeflenen motor kimlikleri
@@ -896,7 +896,7 @@ function olcumKapsami(measurement){
   if (!toplam) {
     /* ⚠️⚠️ MOTOR KIRILIMI YOKSA İKİ AYRI HÂL VAR, KARIŞTIRMA:
        · `complete:false` → HİÇ tamamlanmış tarama yok (yeni hesap, ilk tarama
-         beklemede). Burada "6 motorda görünürlük" demek, olmayan bir ölçümü
+         beklemede). Burada "N motorda görünürlük" demek, olmayan bir ölçümü
          ilan etmek olur; ekran "ilk tarama bekleniyor" demeli.
        · `complete:true` → eski bir metrikte per-engine kırılımı yok ama tarama
          tamamlanmış. Motor sayısını bilmiyoruz; sabit ürün cümlesi doğru kalır
