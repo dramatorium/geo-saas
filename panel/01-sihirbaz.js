@@ -17,6 +17,51 @@
       gibi yayınlıyor; parçalar public'te olsaydı aynı kaynak ikinci bir
       adresten de (robots'ta yasaklanmamış hâlde) okunabilirdi.
 */
+/**
+ * Ödeme özetindeki özellik listesi — PAKETİN GERÇEK LİMİTLERİNDEN türetiliyor.
+ *
+ * ⚠️⚠️ ESKİ HÂLİ SATIN ALMA ANINDA YANLIŞ VAAT VERİYORDU (08-20 bulgusu).
+ *    Liste üç sabit satırdı ve yalnız `injector`a bakıyordu; sonuç, SEO
+ *    Danışmanlığı paketini alan müşteriye kartını girmeden hemen önce iki
+ *    olmayan şeyin söylenmesiydi:
+ *      · "haftalık otomatik tarama, 6 AI motoru" → o pakette
+ *        `otomatikAiTaramasi:false`. Nöbet koşuyor ama TEKNİK SEO taraması
+ *        koşturuyor; AI ölçümü TALEP ÜZERİNE (ayda 2 manuel tarama).
+ *      · "Öncesi ve sonrası ölçümü" → `boostRuns:0` + `injector:false`, yani
+ *        yayınlanacak bir değişiklik yok, dolayısıyla öncesi/sonrası da yok.
+ *    Bu deponun tekrar eden en pahalı hata sınıfı ("ölçülmemişi ölçülmüş gibi
+ *    sunma") ve burada parayla birleşiyor: satış vaadi ile ürün ayrışıyor.
+ *
+ * ⚠️ MOTOR SAYISI ARTIK METİNDE SABİT DEĞİL. "6 AI motoru" katalogda hiçbir
+ *    yerde yazmıyordu; `services/citation/engines/index.js` sekiz motor
+ *    tanımlıyor ve kaçının ETKİN olduğu anahtarlara bağlı. Sayıyı ödeme
+ *    ekranında iddia etmek, doğrulanamayan bir sayıyı satmaktı.
+ *
+ * ⚠️⚠️ BU FONKSİYON `panel/01-sihirbaz.js` İLE `public/odeme.js` ARASINDA İKİZ.
+ *    Panel derlenmeden servis ediliyor, `/odeme` ise bağımsız bir sayfa; ortak
+ *    modül import edilemiyor. `test/ikiz-senkronu.test.js` İKİZ 14 ikisini
+ *    GERÇEK katalog üzerinde çalıştırıp çıktıları karşılaştırıyor. Burada
+ *    değiştirirsen orada da değiştir.
+ */
+function paketOzellikleri(lim) {
+  if (!lim) return [];
+  const siklik = lim.taramaSikligi ? String(lim.taramaSikligi).toLocaleLowerCase('tr') : '';
+  const sayi = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  return [
+    lim.injector ? 'Yapısal sinyaller sitene yayınlanır' : 'Genel SEO danışmanlığı',
+    /* ⚠️ Nöbet AÇIKSA koşuyor ve koştuğu ŞEY pakete göre değişiyor: AI ölçümü
+       kapalıysa nöbet teknik SEO taraması yapıyor. `scheduledScans` false ise
+       (FREE) otonom döngü hiç yok, satır da yazılmıyor. */
+    lim.scheduledScans === false ? ''
+      : (lim.otomatikAiTaramasi
+        ? (siklik ? siklik + ' otomatik AI taraması' : 'Otomatik AI taraması')
+        : (siklik ? siklik + ' teknik SEO taraması' : '')),
+    sayi(lim.manualScans) ? 'Ayda ' + sayi(lim.manualScans) + ' manuel AI taraması' : '',
+    /* Öncesi/sonrası ancak bir değişiklik YAYINLANABİLİYORSA var. */
+    (lim.injector && sayi(lim.boostRuns)) ? 'Öncesi ve sonrası ölçümü' : '',
+  ].filter(Boolean);
+}
+
 function wizardStepContent() {
   if (onboardingWizard.step === 0) return accountStepContent();
 
@@ -53,19 +98,30 @@ function wizardStepContent() {
           indirim aboneliğin ilk 3 ay kurgusuna bağlı (`recurrenceCount: 3`) ve
           tek çekimde karşılığı yok. Özet bugün ödenecek tutarı olduğu gibi
           yazıyor. */
-    const bankaKarti = onboardingWizard.kartTipi === 'banka';
     const abonelikPaketId = onboardingWizard.paket;
     const tekCekimId = `${abonelikPaketId}-tek-aylik`;
-    const tekCekimVar = Boolean((billingPaketleri || []).find((x) => x.id === tekCekimId));
-    /* Kardeş katalogda yoksa seçim hiç sunulmuyor: çalışmayan bir seçenek
-       göstermek, bu deponun defalarca temizlediği "ölü düğme" sınıfı. */
-    const secilenId = bankaKarti && tekCekimVar ? tekCekimId : abonelikPaketId;
-    const p = (billingPaketleri || []).find((x) => x.id === secilenId);
-    /* ⚠️ `available === false` = iyzico plan referansi tanimli degil (abonelik
-       modulu hesapta kapaliyken tum paketler boyle geliyor). Panelde de ayni
-       bayrak "Aboneligi Onayla"yi kapatiyor. Paket katalogda hic yoksa da
-       (p yok) odeme baslatilamaz, o yuzden ikisi ayni kefede. */
-    const alinabilir = Boolean(p) && p.available !== false;
+    const bul = (id) => (billingPaketleri || []).find((x) => x.id === id) || null;
+    /* ⚠️ `available === false` = iyzico plan referansı tanımlı değil (abonelik
+       modülü hesapta kapalıyken TÜM abonelik paketleri böyle geliyor). Paket
+       katalogda hiç yoksa da ödeme başlatılamaz, o yüzden ikisi aynı kefede. */
+    const alinir = (x) => Boolean(x) && x.available !== false;
+    const abonelikAlinir = alinir(bul(abonelikPaketId));
+    const tekCekimAlinir = alinir(bul(tekCekimId));
+    /* ⚠️⚠️ SEÇİM KAPISI, ABONELİĞİN DURUMUNA BAKMIYOR (08-20 düzeltmesi).
+       Eski kapı `alinabilir && tekCekimVar` idi ve `alinabilir` o an SEÇİLİ
+       paketten geliyordu; varsayılan seçim abonelik olduğu için, abonelik
+       kapalıyken kart tipi seçicisi de KAYBOLUYORDU. Yani banka kartı yolu tam
+       olarak TEK ödeme yolu olduğu durumda görünmez oluyordu ve ekranda kalan
+       tek şey "Online abonelik şu anda kapalı" cümlesiydi.
+       ⚠️ Seçici yalnız GERÇEK bir seçim varken çiziliyor (ikisi de alınabilir);
+          tek seçenek varken radyo göstermek, birini ölü düğme yapardı. */
+    const secimSunulsun = abonelikAlinir && tekCekimAlinir;
+    /* Abonelik kapalı ama tek çekim açıksa seçim kullanıcıya bırakılmıyor,
+       çalışan yola geçiliyor; başlık ve özet zaten tek çekim diline dönüyor. */
+    const bankaKarti = tekCekimAlinir && (onboardingWizard.kartTipi === 'banka' || !abonelikAlinir);
+    const secilenId = bankaKarti ? tekCekimId : abonelikPaketId;
+    const p = bul(secilenId);
+    const alinabilir = alinir(p);
     /* ⚠️⚠️ ÖDEME KENDİ EKRANI, HİÇBİR ŞEY ÜSTE AÇILMIYOR (08-13, kullanici:
        "odeme ekrani olsun bir yerden cikmasin"). Ekranin iki fazi var ve
        IKISI DE AYNI YUZEYDE:
@@ -92,12 +148,7 @@ function wizardStepContent() {
        ⚠️⚠️ BU YORUM BIR TEMPLATE LITERAL'IN ICINDE: TERS TIRNAK KULLANMA
           (backtick). Ilk ters tirnak dizeyi kapatir ve app.js'in TAMAMI
           ayristirilamaz hale gelir; 08-13'te tam olarak bu oldu. */
-    const lim = p && p.limitler ? p.limitler : null;
-    const ozellikler = lim ? [
-      lim.injector ? 'Yapısal sinyaller sitene yayınlanır' : 'Genel SEO danışmanlığı',
-      lim.taramaSikligi ? `${String(lim.taramaSikligi).toLocaleLowerCase('tr')} otomatik tarama, 6 AI motoru` : '',
-      'Öncesi ve sonrası ölçümü',
-    ].filter(Boolean) : [];
+    const ozellikler = paketOzellikleri(p && p.limitler ? p.limitler : null);
     /* ⚠️ BAŞLIK SEÇİME BAĞLI. Banka kartı tek çekim, yani abonelik DEĞİL;
        "Aboneliğini başlat" demek müşteriye almadığı bir şeyi satmak olurdu
        (özet zaten "otomatik yenileme yok" diyor, başlık onunla çelişmemeli). */
@@ -138,7 +189,7 @@ function wizardStepContent() {
                iki kartla da alabiliyorsun, değişen tek şey yenilemenin kimde
                olduğu. Kullanıcı kartını cüzdanından çıkarırken karar veriyor.
                ⚠️ Kardeş paket katalogda yoksa seçim HİÇ basılmıyor. -->
-          ${alinabilir && tekCekimVar ? `
+          ${secimSunulsun ? `
           <div class="kart-tipi" role="radiogroup" aria-label="Ödeme yöntemi">
             <label class="kt-sec${bankaKarti ? '' : ' is-secili'}">
               <input type="radio" name="kartTipi" value="kredi" ${bankaKarti ? '' : 'checked'}>

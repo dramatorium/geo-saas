@@ -115,7 +115,14 @@ test('billing özeti indirimi hesaba katıyor ve KDV ödenecek tutarın İÇİND
    yolu da kapatılırsa kayıt olmuş kullanıcı hiçbir yere gidemez. */
 test('ödeme atlanamaz, ama paket satın alınamıyorsa çıkış yolu açık kalır', () => {
   const app = panelKaynagi();
-  assert.match(app, /const alinabilir = Boolean\(p\) && p\.available !== false/, 'satın alınabilirlik available bayrağından türetilmeli');
+  /* ⚠️ İDDİA DEĞİŞKENİN ADINA DEĞİL, DAYANDIĞI BAYRAĞA BAKIYOR. Eskiden tam
+     satır metni sabitlenmişti (`const alinabilir = Boolean(p) && p.available
+     !== false`) ve satır bir yardımcıya çıkarılınca test, davranış hiç
+     bozulmadığı hâlde kırmızıya döndü. Nöbetçi kaynağa değil kurala bağlı
+     olmalı; davranışsal karşılığı `test/banka-karti-yolu.test.js`te. */
+  assert.match(app, /const alinir = \(x\) => Boolean\(x\) && x\.available !== false/,
+    'satın alınabilirlik `available` bayrağından türetilmeli');
+  assert.match(app, /const alinabilir = alinir\(p\)/, 'çıkış yolu kararı satın alınabilirliğe bağlı değil');
   assert.match(app, /alinabilir \? '' : [\s\S]{0,200}id="odemeAtla"/, 'atlama düğmesi YALNIZ satın alınamıyorken basılmalı');
   assert.doesNotMatch(app, /<button type="button" id="odemeAtla" class="btn btn-ghost">Şimdilik ücretsiz devam et<\/button>\s*\n\s*<button/, 'koşulsuz atlama düğmesi geri gelmemeli');
 });

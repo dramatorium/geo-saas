@@ -57,11 +57,11 @@ test('⚠️⚠️ YILLIK kardeşler listelenMİYOR (iyzico işlem limiti 20.000
 /* ─────────── PANEL: SEÇİM VE SONUCU ─────────── */
 
 /** Ödeme adımı içeriğini seçili kart tipiyle üretir. */
-function odemeAdimi(kartTipi, { kardesVar = true } = {}) {
+function odemeAdimi(kartTipi, { kardesVar = true, abonelikAlinir = true, tekCekimAlinir = true } = {}) {
   const paketler = [
-    { id: 'seo-danismanlik', name: 'SEO Danışmanlık', priceTRY: 10000, indirimliTRY: 9000, indirimAySayisi: 3, available: true },
+    { id: 'seo-danismanlik', name: 'SEO Danışmanlık', priceTRY: 10000, indirimliTRY: 9000, indirimAySayisi: 3, available: abonelikAlinir },
   ];
-  if (kardesVar) paketler.push({ id: 'seo-danismanlik-tek-aylik', name: 'SEO Danışmanlık (aylık tek çekim)', priceTRY: 10000, available: true });
+  if (kardesVar) paketler.push({ id: 'seo-danismanlik-tek-aylik', name: 'SEO Danışmanlık (aylık tek çekim)', priceTRY: 10000, available: tekCekimAlinir });
 
   /* ⚠️ GERÇEK `wizardStepContent()` ÇALIŞTIRILIYOR, kopyası değil. Ödeme dalı
      dışındaki adımların yardımcıları sahteleniyor; o dallara hiç girilmiyor
@@ -81,6 +81,7 @@ function odemeAdimi(kartTipi, { kardesVar = true } = {}) {
   const adlar = Object.keys(bagimliliklar);
   // eslint-disable-next-line no-new-func
   return new Function(...adlar, `
+    ${fonksiyonKaynagi('function paketOzellikleri(lim)')}
     ${fonksiyonKaynagi('function wizardStepContent()')}
     return wizardStepContent();
   `)(...adlar.map((k) => bagimliliklar[k]));
@@ -186,4 +187,46 @@ test('⚠️ paket adı KENDİ İÇİNDE ÇELİŞMİYOR', () => {
   for (const p of Object.values(BILLING_PACKAGES)) {
     assert.ok(!/peşin/i.test(p.name), `abonelik paketi peşin diyor: ${p.name}`);
   }
+});
+
+
+/* ─────────── ABONELİK KAPALIYKEN BANKA KARTI YOLU ─────────── */
+
+test('⚠️⚠️ ABONELİK KAPALIYKEN banka kartı yolu KAYBOLMUYOR', () => {
+  /* 08-20 bulgusu: seçim kapısı `alinabilir && tekCekimVar` idi ve `alinabilir`
+     O AN SEÇİLİ paketten geliyordu. Varsayılan seçim abonelik olduğu için,
+     iyzico abonelik planı tanımsızken (`available:false`) seçici de
+     kayboluyordu — yani banka kartı tam olarak TEK ödeme yolu olduğu durumda
+     görünmez oluyordu. Ekranda kalan tek şey "Online abonelik şu anda kapalı"
+     cümlesiydi ve müşteri ödeyemiyordu. */
+  const html = odemeAdimi('kredi', { abonelikAlinir: false });
+  assert.match(html, /data-checkout-package="seo-danismanlik-tek-aylik"/,
+    'abonelik kapalıyken tek çekim paketine geçilmiyor');
+  assert.ok(!/Online abonelik şu anda kapalı/.test(html),
+    'ödenebilir bir yol varken "kapalı" deniyor');
+  assert.ok(!/disabled/.test(html.match(/<button[^>]*data-checkout-package[^>]*>/)[0]),
+    'ödeme düğmesi hâlâ kapalı');
+});
+
+test('⚠️ tek çekim de kapalıysa dürüst dal korunuyor (uydurma yol yok)', () => {
+  const html = odemeAdimi('kredi', { abonelikAlinir: false, tekCekimAlinir: false });
+  assert.match(html, /Online abonelik şu anda kapalı/);
+  assert.match(html, /data-checkout-package="seo-danismanlik"/);
+});
+
+test('⚠️ seçici yalnız GERÇEK seçim varken çiziliyor (tek yol = radyo yok)', () => {
+  /* Tek seçenek varken radyo göstermek, ötekini ölü düğme yapardı. */
+  assert.ok(!/name="kartTipi"/.test(odemeAdimi('kredi', { abonelikAlinir: false })),
+    'tek yol varken kart tipi seçicisi basılmış');
+  assert.match(odemeAdimi('kredi'), /name="kartTipi"/, 'iki yol açıkken seçici kaybolmuş');
+});
+
+test('⚠️ HİÇBİR yol alınamıyorsa ÇIKIŞ düğmesi var, alınabiliyorsa YOK', () => {
+  /* `frontend-smoke.test.js` bu kuralın kaynak tarafını kolluyor; burada
+     davranışı ölçülüyor. Ödeme atlanabilir olsaydı ücretli akış anlamsızlaşır,
+     hiç atlanamaz olsaydı iyzico kapalıyken kullanıcı sihirbazda kilitlenirdi. */
+  assert.match(odemeAdimi('kredi', { abonelikAlinir: false, tekCekimAlinir: false }), /id="odemeAtla"/);
+  assert.ok(!/id="odemeAtla"/.test(odemeAdimi('kredi')), 'ödeme alınabilirken atlama düğmesi basılmış');
+  assert.ok(!/id="odemeAtla"/.test(odemeAdimi('kredi', { abonelikAlinir: false })),
+    'tek çekim açıkken atlama düğmesi basılmış');
 });

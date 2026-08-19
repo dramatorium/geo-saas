@@ -320,16 +320,56 @@ function adimlariCiz() {
   kap.hidden = false;
 }
 
+/**
+ * Ödeme özetindeki özellik listesi — PAKETİN GERÇEK LİMİTLERİNDEN türetiliyor.
+ *
+ * ⚠️⚠️ ESKİ HÂLİ SATIN ALMA ANINDA YANLIŞ VAAT VERİYORDU (08-20 bulgusu).
+ *    Liste üç sabit satırdı ve yalnız `injector`a bakıyordu; sonuç, SEO
+ *    Danışmanlığı paketini alan müşteriye kartını girmeden hemen önce iki
+ *    olmayan şeyin söylenmesiydi:
+ *      · "haftalık otomatik tarama, 6 AI motoru" → o pakette
+ *        `otomatikAiTaramasi:false`. Nöbet koşuyor ama TEKNİK SEO taraması
+ *        koşturuyor; AI ölçümü TALEP ÜZERİNE (ayda 2 manuel tarama).
+ *      · "Öncesi ve sonrası ölçümü" → `boostRuns:0` + `injector:false`, yani
+ *        yayınlanacak bir değişiklik yok, dolayısıyla öncesi/sonrası da yok.
+ *    Bu deponun tekrar eden en pahalı hata sınıfı ("ölçülmemişi ölçülmüş gibi
+ *    sunma") ve burada parayla birleşiyor: satış vaadi ile ürün ayrışıyor.
+ *
+ * ⚠️ MOTOR SAYISI ARTIK METİNDE SABİT DEĞİL. "6 AI motoru" katalogda hiçbir
+ *    yerde yazmıyordu; `services/citation/engines/index.js` sekiz motor
+ *    tanımlıyor ve kaçının ETKİN olduğu anahtarlara bağlı. Sayıyı ödeme
+ *    ekranında iddia etmek, doğrulanamayan bir sayıyı satmaktı.
+ *
+ * ⚠️⚠️ BU FONKSİYON `panel/01-sihirbaz.js` İLE `public/odeme.js` ARASINDA İKİZ.
+ *    Panel derlenmeden servis ediliyor, `/odeme` ise bağımsız bir sayfa; ortak
+ *    modül import edilemiyor. `test/ikiz-senkronu.test.js` İKİZ 14 ikisini
+ *    GERÇEK katalog üzerinde çalıştırıp çıktıları karşılaştırıyor. Burada
+ *    değiştirirsen orada da değiştir.
+ */
+function paketOzellikleri(lim) {
+  if (!lim) return [];
+  const siklik = lim.taramaSikligi ? String(lim.taramaSikligi).toLocaleLowerCase('tr') : '';
+  const sayi = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  return [
+    lim.injector ? 'Yapısal sinyaller sitene yayınlanır' : 'Genel SEO danışmanlığı',
+    /* ⚠️ Nöbet AÇIKSA koşuyor ve koştuğu ŞEY pakete göre değişiyor: AI ölçümü
+       kapalıysa nöbet teknik SEO taraması yapıyor. `scheduledScans` false ise
+       (FREE) otonom döngü hiç yok, satır da yazılmıyor. */
+    lim.scheduledScans === false ? ''
+      : (lim.otomatikAiTaramasi
+        ? (siklik ? siklik + ' otomatik AI taraması' : 'Otomatik AI taraması')
+        : (siklik ? siklik + ' teknik SEO taraması' : '')),
+    sayi(lim.manualScans) ? 'Ayda ' + sayi(lim.manualScans) + ' manuel AI taraması' : '',
+    /* Öncesi/sonrası ancak bir değişiklik YAYINLANABİLİYORSA var. */
+    (lim.injector && sayi(lim.boostRuns)) ? 'Öncesi ve sonrası ölçümü' : '',
+  ].filter(Boolean);
+}
+
 function ozetiCiz(pkg) {
   if (!pkg) return;
   const kutu = document.getElementById('ozetKutu');
   document.getElementById('ozAd').textContent = pkg.name || '';
-  const lim = pkg.limitler || {};
-  const ozellikler = [
-    lim.injector ? 'Yapısal sinyaller sitene yayınlanır' : 'Genel SEO danışmanlığı',
-    lim.taramaSikligi ? `${String(lim.taramaSikligi).toLocaleLowerCase('tr')} otomatik tarama, 6 AI motoru` : '',
-    'Öncesi ve sonrası ölçümü',
-  ].filter(Boolean);
+  const ozellikler = paketOzellikleri(pkg.limitler || null);
   document.getElementById('ozOzellik').innerHTML = ozellikler.map((o) => `<li>${esc(o)}</li>`).join('');
 
   const indirimli = Number(pkg.indirimliTRY);

@@ -841,3 +841,118 @@ test('İKİZ 13b: abone kuralı iki tarafta AYNI hükmü veriyor', () => {
     );
   }
 });
+
+/* ═══════════════════════════════ İKİZ 14 ═══════════════════════════════
+   ÖDEME ÖZETİNDEKİ ÖZELLİK LİSTESİ (panel sihirbazı ↔ /odeme sayfası)
+
+   NE: Kart girilmeden hemen önce gösterilen "bu pakette ne var" listesi iki
+       yerde ayrı ayrı yazılı; panel derlenmeden servis edildiği için ortak
+       modül import edilemiyor.
+   NEDEN TEHLİKELİ: burası SATIŞ VAADİ. Ayrışırsa müşteri iki farklı yoldan
+       (sihirbaz vs. bağımsız ödeme sayfası) iki farklı söz duyar ve biri
+       yanlıştır. 08-20'de zaten bir kez yanlıştı: liste sabitti ve SEO
+       Danışmanlığı paketine sahip olmadığı iki şeyi vaat ediyordu.
+   NASIL: metin karşılaştırılmıyor; İKİ fonksiyon da kaynaktan çıkarılıp
+       GERÇEK katalog limitleriyle çalıştırılıyor ve çıktılar karşılaştırılıyor. */
+
+function ozellikFn(kaynak, ad) {
+  const m = kaynak.match(/function paketOzellikleri\(lim\) \{[\s\S]*?\n\}/);
+  assert.ok(m, `${ad}: paketOzellikleri bulunamadı`);
+  // eslint-disable-next-line no-new-func
+  return new Function(`${m[0]}\nreturn paketOzellikleri;`)();
+}
+
+test('İKİZ 14: ödeme özeti özellik listesi iki tarafta AYNI çıktıyı veriyor', async () => {
+  const { getPaketLimitleri, BILLING_PACKAGES, ONE_TIME_PACKAGES } = await import('../config/plans.js');
+  const panelFn = ozellikFn(panelKaynagi().replace(/\/\*[\s\S]*?\*\//g, ''), 'panel');
+  const odemeFn = ozellikFn(oku('public/odeme.js').replace(/\/\*[\s\S]*?\*\//g, ''), '/odeme');
+
+  const paketler = [...Object.values(BILLING_PACKAGES), ...Object.values(ONE_TIME_PACKAGES)];
+  assert.ok(paketler.length >= 3, 'katalog boş okundu, test hiçbir şey ölçmüyor');
+  for (const pkg of paketler) {
+    const lim = getPaketLimitleri(pkg.plan, pkg.id);
+    assert.deepEqual(panelFn(lim), odemeFn(lim), `${pkg.id}: iki ekran farklı vaat veriyor`);
+  }
+  assert.deepEqual(panelFn(null), odemeFn(null), 'limit yokken davranış ayrışıyor');
+});
+
+test('⚠️⚠️ İKİZ 14b: özet, paketin SAHİP OLMADIĞI hiçbir şeyi vaat etmiyor', async () => {
+  /* 08-20 bulgusu: `seo-danismanlik` için özet "haftalık otomatik tarama, 6 AI
+     motoru" ve "Öncesi ve sonrası ölçümü" diyordu; oysa o pakette
+     `otomatikAiTaramasi:false`, `boostRuns:0`, `injector:false`.
+     ⚠️ İddia METNE değil, metin ile LİMİT arasındaki bağa bakıyor: cümleyi
+        değiştirmek serbest, limitle çelişmesi değil. */
+  const { getPaketLimitleri, BILLING_PACKAGES, ONE_TIME_PACKAGES } = await import('../config/plans.js');
+  const fn = ozellikFn(panelKaynagi().replace(/\/\*[\s\S]*?\*\//g, ''), 'panel');
+
+  for (const pkg of [...Object.values(BILLING_PACKAGES), ...Object.values(ONE_TIME_PACKAGES)]) {
+    const lim = getPaketLimitleri(pkg.plan, pkg.id);
+    const metin = fn(lim).join(' · ').toLocaleLowerCase('tr');
+
+    if (!lim.otomatikAiTaramasi) {
+      assert.ok(!/otomatik ai taraması/.test(metin),
+        `${pkg.id}: otomatikAiTaramasi=false ama özet otomatik AI taraması vaat ediyor → "${metin}"`);
+    }
+    if (!lim.injector || !Number(lim.boostRuns)) {
+      assert.ok(!/öncesi ve sonrası/.test(metin),
+        `${pkg.id}: injector=${lim.injector} boostRuns=${lim.boostRuns} ama özet öncesi/sonrası ölçümü vaat ediyor → "${metin}"`);
+    }
+    if (!lim.injector) {
+      assert.ok(!/yayınlanır/.test(metin),
+        `${pkg.id}: injector=false ama özet yayın vaat ediyor → "${metin}"`);
+    }
+    /* ⚠️ MOTOR SAYISI ARTIK VAAT EDİLMİYOR: kaçının etkin olduğu anahtarlara
+       bağlı (`services/citation/engines/index.js` sekiz motor tanımlıyor) ve
+       ödeme ekranında doğrulanamayan bir sayı satmak olurdu. */
+    assert.ok(!/\d+\s*(ai\s*)?motor/.test(metin),
+      `${pkg.id}: özet sabit motor sayısı iddia ediyor → "${metin}"`);
+  }
+});
+
+/* ═══════════════════════════════ İKİZ 15 ═══════════════════════════════
+   `config/env.js` şeması ↔ `.env.production.example`.
+
+   NE: Uygulamanın okuduğu HER ortam değişkeni, üretim örneğinde anılmalı.
+   NEDEN: İKİZ 9 yalnız compose'un `${VAR}` ile enterpole ettiklerini kolluyor;
+       `env_file` ile geçen anahtarlar o taramaya HİÇ girmiyor. 08-20'de
+       ölçülen sonuç: şemadaki 112 anahtarın 35'i iki örnek dosyanın
+       hiçbirinde yoktu, yani varlıkları ancak kaynağı okuyarak öğrenilebiliyordu.
+       Aralarında sessiz ama pahalı olanlar vardı: altı iyzico plan referansı
+       (yoksa ödeme yüzeyi kapalı geliyor ve ekranda yalnız "Online abonelik şu
+       anda kapalı" yazıyor), `CONTACT_INBOX` (iletişim formunun düştüğü kutu),
+       `JUNK_ACCOUNT_CLEANUP` (hesap SİLİYOR) ve tüm veri saklama süreleri.
+   ⚠️ Yorum satırı yeterli (`# VAR=`): opsiyonel anahtarlar bilerek yorumda
+      duruyor, önemli olan operatörün varlığından HABERDAR olması. */
+
+test('İKİZ 15: `config/env.js` şemasındaki her anahtar üretim örneğinde anılıyor', () => {
+  const src = oku('config/env.js');
+  /* ⚠️ Yalnız ŞEMA bloğu taranıyor: dosyanın geri kalanında yardımcılar ve
+     örnek/uyarı metinleri var, onları anahtar sanmak sahte eksik üretirdi. */
+  const govde = src.slice(src.indexOf('const SCHEMA'), src.lastIndexOf('return Object.freeze'));
+  const anahtarlar = [...new Set([...govde.matchAll(/^ {2}([A-Z][A-Z0-9_]*): \{/gm)].map((m) => m[1]))];
+  assert.ok(anahtarlar.length > 50, `şema ayrıştırılamadı, yalnız ${anahtarlar.length} anahtar bulundu`);
+
+  const ornek = oku('.env.production.example');
+  const eksik = anahtarlar.filter((v) => !new RegExp(`^#? ?${v}=`, 'm').test(ornek));
+  assert.deepEqual(
+    eksik, [],
+    'uygulama bu değişkenleri okuyor ama `.env.production.example` hiç anmıyor. '
+    + 'Operatör varlıklarını bilemez; arıza sessiz olur:\n' + eksik.map((v) => `  ${v}`).join('\n'),
+  );
+});
+
+test('⚠️ örnek env dosyalarında yapışık satır yok (değer yorumla birleşmiş)', () => {
+  /* 08-20'de ölçüldü: `.env.example`te `BILLING_RESULT_URL=# Her paket için…`
+     yazıyordu. Satır sonu unutulmuş, açıklama değerin içine girmişti; kopyalayan
+     operatör anahtarı bozuk alır ve dotenv sessizce boş okur. */
+  for (const dosya of ['.env.example', '.env.production.example']) {
+    const satirlar = oku(dosya).split('\n');
+    satirlar.forEach((satir, i) => {
+      if (satir.startsWith('#')) return;
+      const m = satir.match(/^([A-Z][A-Z0-9_]*)=(.*)$/);
+      if (!m) return;
+      assert.ok(!/^#/.test(m[2].trim()),
+        `${dosya}:${i + 1} değerin yerine yorum yapışmış → ${satir}`);
+    });
+  }
+});

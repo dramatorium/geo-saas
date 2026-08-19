@@ -272,6 +272,33 @@ export const makbuzLimiter = rateLimit({
   store: makeStore('rl:makbuz:'),
 });
 
+/**
+ * Ödeme BAŞLATMA (`/billing/checkout` + `/billing/one-time/checkout`).
+ *
+ * ⚠️⚠️ `dashboardLimiter`DAN (300/dk) ÇIKARILDI, ÇÜNKÜ MALİYETİ AYNI DEĞİL.
+ *    O kova bir panel açılışının 15 OKUMA isteğine göre ayarlandı; bu uç ise
+ *    her çağrıda İKİ kalıcı yan etki üretiyor: iyzico'ya gerçek bir checkout
+ *    isteği ve veritabanında bir `Payment` satırı (`PENDING`, silinmiyor).
+ *    Yani tek bir hesap dakikada 300 iyzico isteği ve 300 kalıcı satır
+ *    üretebiliyordu; ne kota ne usageGuard bu yolu frenliyor, çünkü henüz
+ *    ödeme yapılmamış oluyor.
+ *
+ * ⚠️ 10/dk gerçek kullanımın çok üstünde: kullanıcı paketi seçip bir kez
+ *    tıklıyor, kart reddedilirse birkaç kez tekrar deniyor, paket değiştirip
+ *    bir daha deniyor. Ölçülen en yoğun meşru senaryo bile 4-5 istek.
+ *
+ * ⚠️ ANAHTAR JWT KONUSU, IP DEĞİL: ortak IP'de (ajans ofisi, CGNAT) iki farklı
+ *    müşteri aynı dakikada ödeme başlatabilmeli; aynı gerekçe
+ *    `onboardingLimiter` başlığında ayrıntılı yazılı. `authenticateOnboarding`
+ *    bu limitleyiciden ÖNCE koşuyor (routes/billing.js), yani `req.user` dolu.
+ */
+export const odemeBaslatmaLimiter = rateLimit({
+  ...base,
+  max: 10,
+  store: makeStore('rl:odm:'),
+  keyGenerator: (req) => req.user?.sub || req.ip,
+});
+
 // Tenant yazma uçları (profil/scan/queries…). authenticate'ten sonra çalışır →
 // JWT konusuna göre anahtar (paylaşılan IP/NAT bir kullanıcıyı cezalandırmasın).
 export const tenantWriteLimiter = rateLimit({
@@ -282,6 +309,7 @@ export const tenantWriteLimiter = rateLimit({
 });
 
 export default {
+  odemeBaslatmaLimiter,
   edgeLimiter,
   beaconLimiter,
   dashboardLimiter,

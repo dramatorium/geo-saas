@@ -162,3 +162,47 @@ test('⚠️⚠️ ROTA: blanket limitleyicinin ÜSTÜNDEKİ her uç KENDİ sın
     + `blanket satırın altına taşı:\n${kacaklar.join('\n')}`,
   );
 });
+
+/* ─────────────── ÖDEME BAŞLATMA: KENDİ KOVASI ─────────────── */
+
+test('⚠️⚠️ ÖDEME BAŞLATMA panelin OKUMA kovasında DEĞİL', () => {
+  /* 08-20 denetim bulgusu: `/billing/checkout` ve `/billing/one-time/checkout`
+     `dashboardLimiter`daydı (300/dk). O sayı bir panel açılışının 15 OKUMA
+     isteğine göre seçilmişti; bu iki uç ise her çağrıda İKİ kalıcı yan etki
+     üretiyor (iyzico'ya gerçek istek + `Payment` satırı). Tek hesap dakikada
+     300 iyzico isteği ve 300 kalıcı satır üretebiliyordu.
+     ⚠️ İddia SAYIYA değil KOVAYA bakıyor: sınırı ayarlamak serbest, okuma
+        kovasına geri koymak değil. */
+  const bil = oku('routes/billing.js');
+  for (const yol of ["'/checkout'", "'/one-time/checkout'"]) {
+    const at = bil.indexOf(`router.post(${yol}`);
+    assert.ok(at !== -1, `${yol} rotası bulunamadı`);
+    const satir = bil.slice(at, bil.indexOf('\n', at));
+    assert.match(satir, /odemeBaslatmaLimiter/, `${yol} kendi kovasında değil: ${satir.trim()}`);
+    assert.ok(!/dashboardLimiter/.test(satir), `${yol} panelin okuma kovasına geri konmuş`);
+  }
+});
+
+test('ödeme kovası JWT anahtarlı ve gerçek kullanımın üstünde', () => {
+  /* ⚠️ IP anahtarı iki yönde de yanlış ölçer: ortak IP'de (ajans ofisi, CGNAT)
+     iki müşteri aynı dakikada ödeme başlatamaz; tek hesap da IP değiştirerek
+     kovayı sıfırlar. Aynı gerekçe `onboardingLimiter`da yazılı. */
+  const kaynak = oku('middleware/rateLimiters.js');
+  const blok = kaynak.slice(kaynak.indexOf('export const odemeBaslatmaLimiter'));
+  assert.ok(blok, 'odemeBaslatmaLimiter tanımı yok');
+  const govde = blok.slice(0, blok.indexOf('});') + 3);
+  assert.match(govde, /keyGenerator/, 'ödeme kovası JWT anahtarlı değil');
+  assert.match(govde, /req\.user\?\.sub/, 'anahtar JWT konusu değil');
+  const max = Number(govde.match(/max:\s*(\d+)/)?.[1]);
+  assert.ok(max >= 5 && max <= 30,
+    `ödeme kovası ${max}/dk: 5'in altı kart reddi sonrası tekrar denemeyi keser, 30'un üstü kalıcı yan etkiyi frenlemez.`);
+  assert.match(govde, /makeStore\('rl:odm:'\)/, 'ödeme kovası kendi Redis ön ekini kullanmıyor');
+});
+
+test('⚠️ ödeme kovasının ön eki BAŞKA bir kovayla paylaşılmıyor', () => {
+  /* Aynı ön ek iki limitleyicide olursa sayaçlar karışır ve biri ötekinin
+     trafiğiyle dolar; teşhisi zor bir arıza olurdu. */
+  const kaynak = oku('middleware/rateLimiters.js');
+  const onekler = [...kaynak.matchAll(/makeStore\('([^']+)'\)/g)].map((m) => m[1]);
+  assert.equal(new Set(onekler).size, onekler.length, `çakışan Redis ön eki: ${onekler.join(', ')}`);
+});

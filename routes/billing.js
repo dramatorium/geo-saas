@@ -5,7 +5,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateOnboarding } from '../middleware/auth.js';
-import { dashboardLimiter, makbuzLimiter } from '../middleware/rateLimiters.js';
+import { dashboardLimiter, makbuzLimiter, odemeBaslatmaLimiter } from '../middleware/rateLimiters.js';
 import {
   getStatus,
   checkout,
@@ -41,13 +41,18 @@ router.post('/tesekkur/dogrula', makbuzLimiter, asyncHandler(tesekkurDogrula));
 router.use(authenticateOnboarding);
 
 router.get('/status', dashboardLimiter, asyncHandler(getStatus));
-router.post('/checkout', dashboardLimiter, asyncHandler(checkout));
+/* ⚠️⚠️ KENDİ KOVASI VAR (`odemeBaslatmaLimiter`, 10/dk): bu uç her çağrıda
+   iyzico'ya gerçek bir istek atıyor ve KALICI bir `Payment` satırı yazıyor.
+   Panelin okuma kovasında (300/dk) durması, tek hesabın dakikada 300 iyzico
+   isteği ve 300 satır üretmesine izin veriyordu. Gerekçenin tamamı
+   `middleware/rateLimiters.js`te. */
+router.post('/checkout', odemeBaslatmaLimiter, asyncHandler(checkout));
 /* ⚠️ TEK ÇEKİM AYRI UÇ (banka kartı yolu). Aynı uçta bayrakla ayırmak, iki
    farklı iyzico ürününü tek gövdede karıştırmak olurdu; paket kataloğu,
    tutarın nereden geldiği ve aktif abonelik kontrolü hepsi farklı.
    ⚠️ Callback AYRI DEĞİL: iki ürün de `/iyzico/callback`e dönüyor ve orada
       `Payment.billingType`e göre dallanıyor (bkz. billingController). */
-router.post('/one-time/checkout', dashboardLimiter, asyncHandler(oneTimeCheckout));
+router.post('/one-time/checkout', odemeBaslatmaLimiter, asyncHandler(oneTimeCheckout));
 /* ⚠️⚠️ İPTAL, KİMLİK KAPISININ ALTINDA VE JWT ANAHTARLI SINIRLA. Workspace
    jetondan çözülüyor (gövdeden değil): başkasının aboneliğini iptal etmek
    geri alınamaz bir zarar olurdu.
