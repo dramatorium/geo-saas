@@ -910,7 +910,12 @@ function accountStepContent() {
       <div class="hint">Göster ikonuyla yazım hatasını kolayca yakala.</div>
     </div>
     <div class="frow"><label class="fl">Bizi nereden duydun?</label><select class="input" name="heardFrom"><option value="">Seç…</option><option>Google / arama</option><option>LinkedIn</option><option>Sosyal medya</option><option>Tavsiye</option><option>Ajans / iş ortağı</option><option>Yapay zekâ asistanı</option><option>Diğer</option></select></div>
-    <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--sub);margin:4px 0 0;line-height:1.45;cursor:pointer;"><input type="checkbox" name="consent" style="margin-top:2px;flex-shrink:0;accent-color:var(--accent);"> <span><a href="/sozlesme" target="_blank" class="flink">Kullanım Şartları</a>'nı okudum, kabul ediyorum.</span></label>
+    <!-- DOKUNMA HEDEFI: kutu 13x13 piksel cizuliyordu (tarayici varsayilani) ve
+         kaydolmak icin ZORUNLU. iPhone 13'te olculdu; kilavuz 44px.
+         Kutu 20px'e cikarildi, etiketin dikey dolgusu satiri 44px'e tasiyor.
+         Etiketin tamami tiklanabilir oldugu icin gercek hedef alan satirin
+         kendisi; buyuten sey dolgu, kutunun boyu degil. -->
+    <label style="display:flex;align-items:flex-start;gap:10px;font-size:12px;color:var(--sub);margin:4px 0 0;padding:9px 0;line-height:1.45;cursor:pointer;min-height:44px;box-sizing:border-box;"><input type="checkbox" name="consent" style="width:20px;height:20px;margin-top:0;flex-shrink:0;accent-color:var(--accent);"> <span><a href="/sozlesme" target="_blank" class="flink">Kullanım Şartları</a>'nı okudum, kabul ediyorum.</span></label>
     <div class="wnav"><span class="sp">Adım 1 / ${WIZARD_STEPS.length + 1}</span><button class="btn btn-ink" ${onboardingWizard.loading ? 'disabled' : ''}>${onboardingWizard.loading ? 'Oluşturuluyor…' : 'Devam'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
   </form>`;
 }

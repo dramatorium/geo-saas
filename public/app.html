@@ -1570,12 +1570,21 @@
       /* alt şerit — Clerk'teki "Don't have an account?" bandı */
       .okami-auth .fstrip{ border-top:1px solid var(--hair); background:rgba(255,255,255,.025);
         padding:15px 30px; text-align:center; font-size:13.5px; color:var(--faint); }
-      .okami-auth .fstrip a{ color:var(--accent); font-weight:600; }
+      /* Aynı gerekçe: 16px yükseklikle çiziliyordu, punto değişmeden dolguyla
+         44px'e taşındı. */
+      .okami-auth .fstrip a{ color:var(--accent); font-weight:600;
+        display:inline-flex; align-items:center; min-height:44px; padding:0 2px; }
       .okami-auth .fstrip a:hover{ text-decoration:underline; }
       /* kartın ALTINDAKİ sayfa künyesi — Clerk'te de kartın dışında */
       .okami-auth .fmeta{ margin-top:22px; display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:center;
         font-size:12.5px; color:var(--faint); }
-      .okami-auth .fmeta a{ color:var(--faint); }
+      /* ⚠️ DOKUNMA ALANI 44px. Bu bağlantılar 19px yükseklikle çiziliyordu
+         (iPhone 13'te ölçüldü); kılavuz 44px. Metnin PUNTOSU büyütülmedi,
+         yalnız dikey dolgu eklendi: görünüm aynı kalıyor, parmakla vurulabilir
+         alan büyüyor. `inline-flex` şart, `inline` öğede dikey dolgu satır
+         kutusunu büyütmüyor. */
+      .okami-auth .fmeta a{ color:var(--faint); display:inline-flex; align-items:center;
+        min-height:44px; padding:0 2px; }
       .okami-auth .fmeta a:hover{ color:var(--sub); text-decoration:underline; }
       .okami-auth .hidden{ display:none; }
       @media(max-width:420px){ .okami-auth .fbody{ padding:26px 20px 24px; } .okami-auth .fstrip{ padding:14px 20px; } }

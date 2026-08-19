@@ -1,8 +1,7 @@
 # Okami — https://www.okamihub.com
 #
-# Yapay zekâ tarayıcılarına bilerek açığız: kamuya açık anlatı sayfalarımız
-# hem klasik arama motorlarına hem de AI motorlarına tam erişilebilir.
-# Hesap, panel ve API yüzeyleri hiçbir tarayıcıya açık değildir.
+# Kamuya açık sayfalarımız hem klasik arama motorlarına hem de yapay zekâ
+# motorlarına tam erişilebilir. Hesap, panel ve API yüzeyleri kapalıdır.
 
 User-agent: *
 Allow: /$
@@ -27,44 +26,10 @@ Disallow: /mcp
 Disallow: /app.html
 Disallow: /odeme.html
 Disallow: /tesekkur.html
-# Panel ve ödeme betikleri (08-15 denetim bulgusu). Bu dört dosya DERLENMEDEN
-# servis ediliyor, yani yorumları dâhil tamamı okunabiliyor; /app.js tek başına
-# 904 KB. Yolları disallow edilmemişti, yani robots kuralına göre serbestlerdi
-# ve CCBot (Common Crawl) dâhil listedeki her bota açıktılar. Üstteki başlık
-# "panel yüzeyleri hiçbir tarayıcıya açık değildir" derken bu dosyalar açıktı.
-#
-# /cerez.js BİLEREK LİSTEDE YOK. Panel dosyası değil: Next landing onu HER
-# sayfada yüklüyor (layout.tsx, strategy="beforeInteractive") ve kendi
-# kopyasını serviyor. Disallow edilseydi Googlebot ve AI tarayıcıları
-# pazarlama sayfalarını render ederken gereken bir kaynağı çekemezdi. İçinde
-# panel sırrı da yok, çerez bandı ve rıza mantığı var.
 Disallow: /app.js
 Disallow: /odeme.js
 Disallow: /tesekkur.js
 Disallow: /theme-init.js
-# ⚠️⚠️ /login ve /register BİLEREK ENGELLİ DEĞİL (08-19, Search Console bildirdi).
-# Landing bu ikisine AÇIKÇA bağlantı veriyor ("Giriş yap" ve "Ücretsiz dene"),
-# yani Google onları zaten buluyor. Engelliyken çıkan sonuç şuydu: Search
-# Console "Blocked by robots.txt" uyarısı gönderdi ve sayfalar indekslenmedi
-# AMA temiz bir şekilde de düşmedi.
-#
-# Sebep, iki talimatın birbirini iptal etmesi: sayfalar zaten
-# `<meta name="robots" content="noindex, nofollow">` taşıyor, ama robots.txt
-# çekmeyi yasaklayınca Google o etiketi HİÇ GÖREMİYOR. "Girme" ve
-# "indeksleme" aynı anda söylenince ikincisi ulaşılamaz kalıyor; Google
-# bağlantılı bir URL'yi içeriğini görmeden yine de listeleyebiliyor.
-#
-# Doğru araç bölüşümü:
-#   · Herkese açık şekilde BAĞLANTI VERİLEN ama indekslenmemesi gereken sayfa
-#     → robots'ta SERBEST, sayfada `noindex`. Google çeker, etiketi görür,
-#       düşürür ve bir daha rapor etmez.
-#   · Hiçbir yerden bağlantı verilmeyen özel yüzey (panel, API, betikler)
-#     → robots'ta Disallow. Bağlantı olmadığı için keşfedilmiyor zaten;
-#       engel çekme maliyetini ve içerik ifşasını da kesiyor.
-#
-# Aşağıdaki dört parola akışı sayfası engelli KALIYOR: landing onlara bağlantı
-# vermiyor ve /login'in meta etiketi `nofollow` taşıdığı için oradan da
-# keşfedilmiyorlar.
 Disallow: /forgot-password
 Disallow: /resend-verification
 Disallow: /verify-email
@@ -82,7 +47,6 @@ Disallow: /r/
 Disallow: /badge/
 Disallow: /downloads/
 
-# Yapay zekâ tarayıcıları — aynı kurallar geçerli.
 User-agent: OAI-SearchBot
 User-agent: ChatGPT-User
 User-agent: GPTBot
@@ -124,44 +88,10 @@ Disallow: /mcp
 Disallow: /app.html
 Disallow: /odeme.html
 Disallow: /tesekkur.html
-# Panel ve ödeme betikleri (08-15 denetim bulgusu). Bu dört dosya DERLENMEDEN
-# servis ediliyor, yani yorumları dâhil tamamı okunabiliyor; /app.js tek başına
-# 904 KB. Yolları disallow edilmemişti, yani robots kuralına göre serbestlerdi
-# ve CCBot (Common Crawl) dâhil listedeki her bota açıktılar. Üstteki başlık
-# "panel yüzeyleri hiçbir tarayıcıya açık değildir" derken bu dosyalar açıktı.
-#
-# /cerez.js BİLEREK LİSTEDE YOK. Panel dosyası değil: Next landing onu HER
-# sayfada yüklüyor (layout.tsx, strategy="beforeInteractive") ve kendi
-# kopyasını serviyor. Disallow edilseydi Googlebot ve AI tarayıcıları
-# pazarlama sayfalarını render ederken gereken bir kaynağı çekemezdi. İçinde
-# panel sırrı da yok, çerez bandı ve rıza mantığı var.
 Disallow: /app.js
 Disallow: /odeme.js
 Disallow: /tesekkur.js
 Disallow: /theme-init.js
-# ⚠️⚠️ /login ve /register BİLEREK ENGELLİ DEĞİL (08-19, Search Console bildirdi).
-# Landing bu ikisine AÇIKÇA bağlantı veriyor ("Giriş yap" ve "Ücretsiz dene"),
-# yani Google onları zaten buluyor. Engelliyken çıkan sonuç şuydu: Search
-# Console "Blocked by robots.txt" uyarısı gönderdi ve sayfalar indekslenmedi
-# AMA temiz bir şekilde de düşmedi.
-#
-# Sebep, iki talimatın birbirini iptal etmesi: sayfalar zaten
-# `<meta name="robots" content="noindex, nofollow">` taşıyor, ama robots.txt
-# çekmeyi yasaklayınca Google o etiketi HİÇ GÖREMİYOR. "Girme" ve
-# "indeksleme" aynı anda söylenince ikincisi ulaşılamaz kalıyor; Google
-# bağlantılı bir URL'yi içeriğini görmeden yine de listeleyebiliyor.
-#
-# Doğru araç bölüşümü:
-#   · Herkese açık şekilde BAĞLANTI VERİLEN ama indekslenmemesi gereken sayfa
-#     → robots'ta SERBEST, sayfada `noindex`. Google çeker, etiketi görür,
-#       düşürür ve bir daha rapor etmez.
-#   · Hiçbir yerden bağlantı verilmeyen özel yüzey (panel, API, betikler)
-#     → robots'ta Disallow. Bağlantı olmadığı için keşfedilmiyor zaten;
-#       engel çekme maliyetini ve içerik ifşasını da kesiyor.
-#
-# Aşağıdaki dört parola akışı sayfası engelli KALIYOR: landing onlara bağlantı
-# vermiyor ve /login'in meta etiketi `nofollow` taşıdığı için oradan da
-# keşfedilmiyorlar.
 Disallow: /forgot-password
 Disallow: /resend-verification
 Disallow: /verify-email
