@@ -49,6 +49,120 @@ function issue(code, field, message, extra = {}) {
   return { code, field, severity: extra.severity || ERROR, message, ...extra };
 }
 
+/**
+ * OLGU AYIRACI: denetlenen metnin parçaları bununla birleştirilir.
+ *
+ * ⚠️⚠️ DÜZ BOŞLUK ya da `\n` YETMİYOR (08-19, ölçüldü). Çıkarıcıların çoğunda
+ *    `\s?` var, yani iki AYRI alanın değerleri satır sonunu aşarak tek bir
+ *    eşleşme kurabiliyor. Gerçek bir LocalBusiness şemasında ölçüldü:
+ *      priceRange: "₺₺"  +  foundingDate: "2010"   →  "₺\n2010"
+ *    MONEY_RE bunu "₺2010" diye okuyup DOĞRU değerlerle dolu bir şemaya iki
+ *    tane bloklayıcı BRAND_PRICE_MISMATCH yazıyordu. Boru işareti sözcük ya da
+ *    boşluk karakteri olmadığı için hiçbir çıkarıcı desenini aşamıyor.
+ *    (Aynı ders `htmlToText`in BLOCK_TAGS ayıracında da yazılı.)
+ */
+const OLGU_AYIRACI = '\n| ';
+
+/** JSON-LD"de metin olarak DENETLENMEYEN anahtarlar: makine sözlüğü. */
+const SCHEMA_META_KEYS = new Set(['@context', '@type', '@id']);
+
+/**
+ * Mutlak adres (http/https ya da protokol-göreli). Bu değerler denetlenen
+ * metne KATILMIYOR.
+ *
+ * ⚠️⚠️ ÖLÇÜLDÜ (08-19), yanlış pozitifler gerçek ve bloklayıcı:
+ *      https://ornek.com/kampanya%20sayfasi   → yüzde "%20"  (indirim bağlamında ERROR)
+ *      https://ornek.com/a%C3%A7%C4%B1klama   → yüzde "3%", "7%", "4%"
+ *      https://ornek.com/blog/garanti-kosullari → garanti iddiası (ERROR)
+ *      https://ornek.com/iletisim/+90-212-000-00-00 → telefon
+ *    Yani sıradan bir `url`/`image`/`sameAs` alanı olan her şemayı bloklardık.
+ *    Adres bir OLGU BEYANI değil, işaretçi; AI motorlarının "olgu" diye okuduğu
+ *    yüzey `telephone`, `email`, `price`, `description` gibi alanlar.
+ * ⚠️ `mailto:` ve `tel:` değerleri BİLEREK ELENMİYOR (desen yalnız http/https
+ *    yakalıyor): onlar gerçek iletişim olgusu taşır, yani kapının tam olarak
+ *    denetlemesi gereken şeydir.
+ */
+const MUTLAK_ADRES_RE = /^(?:https?:)?\/\//i;
+
+const SCHEMA_MAX_DEPTH = 12;
+const SCHEMA_MAX_LEAVES = 400;
+
+/** Şemada para birimiyle EŞLEŞTİRİLEN sayısal alanlar. */
+const SCHEMA_FIYAT_ANAHTARLARI = ['price', 'lowPrice', 'highPrice', 'minPrice', 'maxPrice'];
+const CIPLAK_SAYI_RE = /^\s*\d[\d.,]*\s*$/;
+
+/**
+ * `price: "12500"` + `priceCurrency: "TRY"` çiftini TEK yaprakta birleştirir.
+ *
+ * ⚠️ NEDEN GEREKLİ: yukarıdaki ayıraç iki alanın birleşmesini bilerek
+ *    engelliyor; ama JSON-LD"de fiyatın STANDART yazımı tam olarak bu ikili.
+ *    Birleştirmeseydik `price: "99999"` (para birimi ayrı alanda) hiçbir para
+ *    çıkarıcısına yakalanmaz, yani uydurma fiyat şemadan sessizce geçerdi.
+ *    Yalnız değerin KENDİSİ çıplak sayıysa birleştiriliyor; "12500 TL" gibi
+ *    zaten para birimli bir değere ikinci kez birim eklemek aynı bulguyu iki
+ *    kez raporlardı.
+ */
+function fiyatYazimlari(node) {
+  const currency = typeof node?.priceCurrency === 'string' ? node.priceCurrency.trim() : '';
+  if (!currency) return null;
+  const map = new Map();
+  for (const key of SCHEMA_FIYAT_ANAHTARLARI) {
+    const value = node[key];
+    const asText = typeof value === 'number' ? String(value)
+      : (typeof value === 'string' ? value : null);
+    if (asText === null || !CIPLAK_SAYI_RE.test(asText)) continue;
+    map.set(key, `${asText.trim()} ${currency}`);
+  }
+  return map.size ? map : null;
+}
+
+/**
+ * JSON-LD gövdesindeki TÜM metin yapraklarını özyineli toplar.
+ *
+ * ⚠️⚠️ NEDEN VAR (08-19 hata düzeltmesi): doğrulayıcı `seo.schemaJson`"ı HİÇ
+ *    okumuyordu; ona uygulanan tek şey yapısal `validateSchemaPayload`"dı.
+ *    Yani telefon/e-posta/fiyat/yıl/garanti/yasaklı-ifade çıkarıcılarının
+ *    HİÇBİRİ JSON-LD"yi görmüyordu. Ölçüldü: aynı uydurma telefon
+ *    `metaDescription`"da BRAND_PHONE_MISMATCH veriyor, `schemaJson.telephone`
+ *    içinde `passed:true` dönüyordu.
+ *    Ağırlığı şuradan: `schemaJson` müşterinin canlı sayfasına basılıyor ve
+ *    JSON-LD tam olarak AI motorlarının OLGU diye okuduğu yüzey. Ürünün sattığı
+ *    söz (kapalı dünya) en çok önemsediği yerde çalışmıyordu.
+ *
+ * @returns {string[]} denetlenecek metin parçaları
+ */
+export function collectSchemaStrings(schemaJson) {
+  let parsed = schemaJson;
+  if (typeof schemaJson === 'string') {
+    // Bozuk JSON zaten validateSchemaPayload"da SCHEMA_NOT_JSON ile bloklanıyor;
+    // yine de ham metni denetime sokuyoruz (kör kalmaktansa fazladan bakmak).
+    try { parsed = JSON.parse(schemaJson); } catch { return [schemaJson]; }
+  }
+  const parts = [];
+  const walk = (value, depth) => {
+    if (parts.length >= SCHEMA_MAX_LEAVES || depth > SCHEMA_MAX_DEPTH) return;
+    if (typeof value === 'string') {
+      const text = value.trim();
+      if (text && !MUTLAK_ADRES_RE.test(text)) parts.push(text);
+      return;
+    }
+    if (typeof value === 'number' && Number.isFinite(value)) { parts.push(String(value)); return; }
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item, depth + 1);
+      return;
+    }
+    if (!value || typeof value !== 'object') return;
+    const fiyatlar = fiyatYazimlari(value);
+    for (const [key, item] of Object.entries(value)) {
+      if (SCHEMA_META_KEYS.has(key)) continue;
+      if (fiyatlar?.has(key)) { parts.push(fiyatlar.get(key)); continue; }
+      walk(item, depth + 1);
+    }
+  };
+  walk(parsed, 0);
+  return parts;
+}
+
 /** Profildeki tüm fiyatlar (offerings içinden). */
 function profilePrices(profile) {
   const list = Array.isArray(profile?.offerings) ? profile.offerings : [];
@@ -101,6 +215,23 @@ export function validateDraft({
   if (typeof bodyHtml === 'string' && bodyHtml.trim()) {
     const { html, removed } = sanitizeHtml(bodyHtml);
     safeHtml = html;
+
+    /* ⚠️⚠️ GÖVDE TAMAMEN ERİDİYSE SESSİZ GEÇMEZ (08-19). Ayrıştırıcının
+       tamamen düşürdüğü işaretlemede `removed` BOŞ kalıyor, yani ne güvenlik ne
+       politika kaydı oluyor. Ölçüldü:
+         <frameset onload="alert(1)"><frame src="javascript:alert(1)"></frameset>
+       → removed:[], hadUnsafeContent:false, passed:true, temizlenmiş gövde "".
+       Kullanıcı dolu bir gövde yazdı, kapı "geçti" dedi, teslim edilecek şey
+       boş. "Boş > yanlış" kuralı ÖLÇÜMLER için geçerli; sessizce boşalan bir
+       içerik onaylanmış sayılamaz, insana düşmeli. */
+    if (!html.trim()) {
+      issues.push(issue(
+        'HTML_EMPTY_AFTER_SANITIZE',
+        'bodyHtml',
+        'Gövdedeki işaretlemenin tamamı temizlendi, geriye yayınlanabilir içerik kalmadı. Taslak incelemeye alındı.'
+      ));
+    }
+
     if (hadUnsafeContent(removed)) {
       const detay = removed
         .filter((r) => r.type !== 'unwrapped' && r.type !== 'truncated')
@@ -117,11 +248,17 @@ export function validateDraft({
 
   // Doğrulama GÖRÜNÜR METİN üzerinde çalışır: işaretleme içine gizlenmiş bir
   // telefon numarası kullanıcıya görünmez ama sayfada durur.
-  const seoText = [
+  // ⚠️ `schemaJson` de bu metnin İÇİNDE (bkz. collectSchemaStrings): JSON-LD
+  //    kullanıcıya görünmez ama AI motorunun olgu diye okuduğu yüzey odur.
+  const textParts = [
     seo?.title, seo?.metaDescription, seo?.ogTitle, seo?.ogDescription, seo?.llmsTxt,
-  ].filter((v) => typeof v === 'string' && v.trim()).join('\n');
+  ].filter((v) => typeof v === 'string' && v.trim());
+  if (seo?.schemaJson !== null && seo?.schemaJson !== undefined) {
+    textParts.push(...collectSchemaStrings(seo.schemaJson));
+  }
   const bodyText = safeHtml ? htmlToText(safeHtml) : '';
-  const rawText = `${seoText}\n${bodyText}`.trim();
+  if (bodyText) textParts.push(bodyText);
+  const rawText = textParts.join(OLGU_AYIRACI).trim();
 
   // ── 1. Yer tutucular ─────────────────────────────────────────────────
   const resolution = resolvePlaceholders(rawText, profile);
@@ -331,9 +468,32 @@ export function checkLockedFields({ profile, rawText, origin }) {
   const text = String(rawText || '');
   const placeholdersUsed = new Set(findPlaceholders(text));
 
+  /* ⚠️⚠️ DÖRT ALAN DAHA UYGULANIYOR (08-19 hata düzeltmesi). `LOCKABLE_FIELDS`
+     dokuz alan sunuyordu, doğrulayıcı yalnız üçünü (phone, email, foundingYear)
+     uyguluyordu. Ölçüldü: `address`, `legalName`, `warrantyTerms`,
+     `deliveryTerms` KİLİTLİYKEN değerleri üretilen metinde düz geçiyor ve
+     SESSİZCE kabul ediliyordu. Panel kullanıcıya "bu alanı kilitledim" diyor;
+     uygulanmayan bir kilit, olmayan bir korumayı satmaktır.
+     ⚠️ Dördü de bir YER TUTUCUYA sahip ve `aiWriter.buildBrandContext` zaten
+        prompt"a "KİLİTLİ, değerini YAZMA, tam olarak [X] yaz" satırını
+        koyuyordu; eksik olan yalnız doğrulama tarafıydı.
+     ⚠️ SINIR (bilerek): kontrol, profildeki DEĞERİN metinde birebir geçmesini
+        arıyor (`containsPhrase`, Türkçe küçültmeli). Modelin adresi kendi
+        cümlesiyle parçalayarak yazması ("Kadıköy"deki ofisimizde") yakalanmaz;
+        bunu yakalamak için serbest metinden varlık çıkarımı gerekir ve o
+        deterministik değildir. Kilidin sözü "değeri KOPYALAMA"; kontrol tam
+        olarak onu uyguluyor.
+     ⚠️ `containsPhrase` alt dize arar, sözcük sınırına bakmaz. Çok kısa bir
+        yasal ad ("Ev") gündelik bir sözcüğün içinde eşleşebilir; belirsizlikte
+        KAPALI tarafa düşmek bu dosyanın belgelenmiş varsayılanı, kullanıcı
+        alanı kilitten çıkarabilir. */
   const literalChecks = [
     { field: 'phone', token: '[TELEFON]', found: extractPhones(text).length > 0, label: 'telefon numarası' },
     { field: 'email', token: '[EPOSTA]', found: extractEmails(text).length > 0, label: 'e-posta adresi' },
+    { field: 'address', token: '[ADRES]', found: containsPhrase(text, profile?.address), label: 'adres' },
+    { field: 'legalName', token: '[FIRMA_ADI]', found: containsPhrase(text, profile?.legalName), label: 'resmî işletme adı' },
+    { field: 'warrantyTerms', token: '[GARANTI_KOSULLARI]', found: containsPhrase(text, profile?.warrantyTerms), label: 'garanti koşulları' },
+    { field: 'deliveryTerms', token: '[TESLIMAT_KOSULLARI]', found: containsPhrase(text, profile?.deliveryTerms), label: 'teslimat koşulları' },
   ];
 
   for (const check of literalChecks) {

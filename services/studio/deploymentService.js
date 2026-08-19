@@ -37,6 +37,8 @@ import {
 import { canonicalSeoJson, normalizeSeo } from './seoShape.js';
 import { getRevision } from './revisionService.js';
 import { getDocument } from './documentService.js';
+import { resolvePlaceholders } from '../brand/placeholders.js';
+import { getBrandProfile } from '../brand/brandProfile.js';
 
 export const MANIFEST_SCHEMA_VERSION = 1;
 
@@ -74,7 +76,55 @@ function toLiveData(seo) {
  *    her çağrıda farklı hash üretir, idempotency çöker ve makbuz karşılaştırması
  *    imkânsızlaşırdı. Zaman bilgisi kaydın kendi `createdAt` alanında duruyor.
  */
-export function buildDeploymentManifest({ document, revision, connectorType }) {
+/* Yer tutucu çözülen metin alanları. `schemaJson` BİLEREK YOK: JSON içinde
+   jeton aramak, çözülen değerin JSON kaçışını da üstlenmek demek; kilitli
+   alanlar zaten görünür metinde geçiyor. */
+const YER_TUTUCU_ALANLARI = ['title', 'metaDescription', 'ogTitle', 'ogDescription', 'llmsTxt'];
+
+export function buildDeploymentManifest({ document, revision, connectorType, profile = null }) {
+  /* ⚠️⚠️ YER TUTUCULAR BURADA ÇÖZÜLÜYOR, DAHA ÖNCE HİÇBİR YERDE ÇÖZÜLMÜYORDU.
+     Ölçülen açık (08-19): `autoFix` kilitli alanın DÜZ değerini `[TELEFON]`
+     jetonuna çeviriyor (doğru: kilitli değer içerikte düz yazılmasın), doğrulama
+     jetonu yalnız KONTROL için çözüyor (`validator.js`), ve `deploymentService`
+     `revision.bodyHtml`i OLDUĞU GİBİ manifeste koyuyordu. Yani kilitli telefonu
+     olan bir müşterinin CANLI SAYFASINDA `[TELEFON]` yazıyordu.
+     ⚠️ Çözüm neden BURADA, doğrulamada değil: doğrulama anında çözersek `autoFix`
+        bir sonraki turda değeri yine jetona çevirir ve salınım kurulur. Jeton
+        depoda kalmalı (kilitli değer revision'da düz yazılmasın), yalnız TESLİM
+        anında gerçek değere dönmeli.
+     ⚠️ Hash'ten ÖNCE: `manifestHashOf` çözülmüş gövdeyi özetliyor, yani makbuz
+        gerçekten uygulanan içeriği doğruluyor. Profil değişirse hash de değişir;
+        bu doğru, çünkü teslim edilen içerik gerçekten değişti.
+     ⚠️ `profile` GEÇİLMEZSE jeton olduğu gibi kalır ve aşağıdaki kapı teslimi
+        durdurur; sessizce ham jeton göndermek en kötü seçenekti. */
+  const seo = normalizeSeo(revision.seo);
+  const cozulmemis = new Set();
+  if (profile) {
+    for (const alan of YER_TUTUCU_ALANLARI) {
+      if (typeof seo[alan] !== 'string' || !seo[alan]) continue;
+      const c = resolvePlaceholders(seo[alan], profile);
+      seo[alan] = c.text;
+      for (const t of [...c.unresolved, ...c.unknown]) cozulmemis.add(t);
+    }
+  }
+  let bodyHtml = revision.bodyHtml || null;
+  if (profile && typeof bodyHtml === 'string' && bodyHtml) {
+    const c = resolvePlaceholders(bodyHtml, profile);
+    bodyHtml = c.text;
+    for (const t of [...c.unresolved, ...c.unknown]) cozulmemis.add(t);
+  }
+
+  /* Kalan jeton = teslim edilemez. Doğrulama bunu zaten `BRAND_PLACEHOLDER_UNRESOLVED`
+     ile bloklamalıydı; buraya düşmesi profilin ONAYDAN SONRA boşaltıldığı anlamına
+     gelir. Ham jetonu müşterinin sayfasına basmaktansa teslimi durdurmak doğru. */
+  const kalan = [...cozulmemis, ...bulunanJetonlar(seo, bodyHtml, profile)];
+  if (kalan.length) {
+    throw new AppError('İçerikte çözülmemiş yer tutucu var; marka profilini tamamlayın.', 409, {
+      code: 'CONTENT_PLACEHOLDER_UNRESOLVED',
+      placeholders: [...new Set(kalan)],
+    });
+  }
+
   return {
     schemaVersion: MANIFEST_SCHEMA_VERSION,
     tenantId: revision.tenantId,
@@ -85,9 +135,22 @@ export function buildDeploymentManifest({ document, revision, connectorType }) {
     revisionId: revision.id,
     revisionNumber: revision.revisionNumber,
     contentHash: revision.contentHash,
-    seo: normalizeSeo(revision.seo),
-    bodyHtml: revision.bodyHtml || null,
+    seo,
+    bodyHtml,
   };
+}
+
+/* `profile` hiç verilmediyse çözüm koşmaz; jeton yine de kaçmasın diye
+   metinler ayrıca taranıyor. */
+function bulunanJetonlar(seo, bodyHtml, profile) {
+  if (profile) return [];
+  const parcalar = [...YER_TUTUCU_ALANLARI.map((a) => seo[a]), bodyHtml];
+  const bulunan = [];
+  for (const p of parcalar) {
+    if (typeof p !== 'string' || !p) continue;
+    for (const m of p.matchAll(/\[[A-Z_]+\]/g)) bulunan.push(m[0]);
+  }
+  return bulunan;
 }
 
 /** Manifestin kanonik sha256"sı. Makbuz bununla eşleşmezse teslim sayılmaz. */
@@ -170,7 +233,10 @@ export async function createDeployment({ tenantId, revisionId, targetId, impactB
   const existing = await prisma.contentDeployment.findFirst({ where: { tenantId, idempotencyKey } });
   if (existing && CANLI_DURUMLAR.includes(existing.state)) return existing;
 
-  const manifest = buildDeploymentManifest({ document, revision, connectorType: target.connectorType });
+  const profile = await getBrandProfile(tenantId);
+  const manifest = buildDeploymentManifest({
+    document, revision, connectorType: target.connectorType, profile,
+  });
   const manifestHash = manifestHashOf(manifest);
 
   try {

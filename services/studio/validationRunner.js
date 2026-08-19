@@ -115,7 +115,18 @@ export async function validateRevision({ tenantId, revisionId, applyFixes = true
       bodyHtml: revision.bodyHtml,
       issues: validation.issues,
     });
-    if (fix.changed) {
+    /* ⚠️⚠️ GÖVDEYİ BOŞALTAN "DÜZELTME" KABUL EDİLMİYOR (08-19). `autoFix`
+       HTML_UNSAFE_CONTENT bulgusunda temizlenmiş gövdeyi benimsiyor; gövdenin
+       TAMAMI güvensizse temizlenmiş hâl boş dize oluyor ve ikinci doğrulama
+       "boş gövde" gördüğü için hiçbir bulgu üretmeden PASSED yazıyordu. Yani
+       saldırı yükü içeren bir taslak, içeriği yok edilerek ONAYLANMIŞ oluyordu.
+       Düzeltme reddedilince ilk turun bulguları (HTML_UNSAFE_CONTENT +
+       HTML_EMPTY_AFTER_SANITIZE) duruyor ve içerik insana düşüyor. */
+    const govdeBosaldi = typeof revision.bodyHtml === 'string'
+      && revision.bodyHtml.trim() !== ''
+      && typeof fix.bodyHtml === 'string'
+      && fix.bodyHtml.trim() === '';
+    if (fix.changed && !govdeBosaldi) {
       fixesApplied = fix.applied;
       validation = validateDraft({
         profile,
@@ -136,6 +147,52 @@ export async function validateRevision({ tenantId, revisionId, applyFixes = true
         bodyHtml: fix.bodyHtml,
         contentHash: seoContentHash(duzeltilmisSeo, fix.bodyHtml),
       };
+    }
+  }
+
+  /* ⚠️⚠️ DOĞRULAMA GEÇSE DE TEMİZLENMİŞ GÖVDE KALICILAŞTIRILIYOR (08-19).
+     Yukarıdaki düzeltme turu yalnız `!validation.passed` iken koşuyor. Yani
+     doğrulama GEÇEN bir taslakta `fixedContent` null kalıyor, `revisionService`
+     HAM `bodyHtml`i saklıyor ve `manualConnector` onu bayt bayt dışa aktarıyor:
+     doğrulanan nesne (temizlenmiş) ile teslim edilen nesne (ham) AYRI şeyler
+     oluyordu. İzin listesi de böylece dekoratif kalıyordu, çünkü canlıya giden
+     gövde hiç süzülmemiş oluyordu.
+     ⚠️ ÖLÇÜLDÜ: `sanitizeHtml` SABİT NOKTA (temizlenmiş gövdeyi yeniden
+        temizlemek aynı diziyi veriyor, 13 girdide sınandı), yani her doğrulama
+        turunda gövde ve `contentHash` yeniden değişip durmuyor.
+     ⚠️ BEDELİ (bilerek kabul edildi): temizleyici yalnız güvenlik değil
+        POLİTİKA da uyguluyor. `class`/`id` gibi izin listesinde olmayan
+        öznitelikler düşüyor, izinsiz elementler açılıyor, `h1` `h2`ye iniyor ve
+        artık bu hâl KAYDA giriyor. Elle yapıştırılmış bir gövdenin düzen
+        sınıfları saklanan sürümde kaybolur. Alternatifi, doğrulanmamış
+        işaretlemeyi müşterinin sitesine göndermekti.
+     ⚠️ Yer tutucular BİLEREK çözülmüyor: `[TELEFON]` taslakta jeton olarak
+        kalmalı, gerçek değer yayın anında konur (kilit kuralının kendisi).
+     ⚠️ DÜZELTME TURUNDAN SONRA DA ÇALIŞIYOR (yalnız `!duzeltilmisIcerik`
+        koşuluna bağlansaydı bir kaçak kalırdı): `autoFix` gövdeyi yalnız
+        HTML_UNSAFE_CONTENT bulgusunda temizliyor. Tur sırf kilitli telefon
+        değişimi için koştuysa `fix.bodyHtml` HAM kalıyor ve aynı ayrışma o
+        yolda sürerdi.
+     ⚠️ Gövde değiştiyse `fixesApplied`e de yazılıyor: kullanıcı işaretlemesinin
+        neden değiştiğini görmeli, sessiz düzeltme bu depoda ayrı bir hata
+        sınıfı. */
+  if (applyFixes && typeof validation.safeHtml === 'string' && validation.safeHtml.trim()) {
+    const mevcutGovde = duzeltilmisIcerik
+      ? (typeof duzeltilmisIcerik.bodyHtml === 'string' ? duzeltilmisIcerik.bodyHtml : '')
+      : (typeof revision.bodyHtml === 'string' ? revision.bodyHtml : '');
+    if (validation.safeHtml !== mevcutGovde) {
+      // ⚠️ `seo` yamaya YALNIZ düzeltme turu koştuysa giriyor; bu blokta değişen
+      //    tek şey gövde. `seoContentHash` zaten `normalizeSeo`dan geçiriyor.
+      const seoKaynagi = duzeltilmisIcerik?.seo ?? revision.seo;
+      duzeltilmisIcerik = {
+        ...(duzeltilmisIcerik || {}),
+        bodyHtml: validation.safeHtml,
+        contentHash: seoContentHash(seoKaynagi, validation.safeHtml),
+      };
+      fixesApplied = [
+        ...fixesApplied,
+        { code: 'HTML_SANITIZED', detail: 'İzin listesi dışı işaretleme temizlendi; kayda temizlenmiş gövde yazıldı.' },
+      ];
     }
   }
 

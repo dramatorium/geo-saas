@@ -55,7 +55,16 @@ export async function runDocumentAnalysis({
   });
 
   try {
-    const getter = fetchFn || ((url) => safeGet(url, { maxContentLength: FETCH_LIMITS.maxContentLength }));
+    /* ⚠️ `FETCH_LIMITS.maxContentLength` diye bir alan YOK (08-19 düzeltmesi).
+       Anahtarlar: ROBOTS_TXT, LLMS_TXT, JSON_API, PAGE_HTML. Var olmayan alan
+       `undefined` dönüyor, `resolveResponseLimit` de 8 MB"lık emniyet supabına
+       düşüyordu; yani kod "en-az-yetki limiti veriyorum" derken sessizce
+       TAVANI veriyordu. Doğrusu PAGE_HTML = 4 MB.
+       ⚠️ Bu satırın kelimesi kelimesine aynısı `services/connectors/
+       liveVerifier.js`te 08-17"de düzeltilmişti; Studio yolu o turda atlanmış.
+       Nöbetçi artık İKİSİNİ de tarıyor (test/fetch-limits.test.js) ve ayrıca
+       tanınmayan her `FETCH_LIMITS.<alan>` kullanımını repo genelinde arıyor. */
+    const getter = fetchFn || ((url) => safeGet(url, { maxContentLength: FETCH_LIMITS.PAGE_HTML }));
     const response = await getter(document.canonicalUrl);
     const staticHtml = typeof response === 'string' ? response : (response?.data ?? '');
 
