@@ -164,7 +164,7 @@ async function resolveQueries(tenant, { allowGenerate = false } = {}) {
  * SKIPPED işaretlenir (DİREKTİF #5 — onboarding'i bozmaz). Aksi halde Gemini
  * ile anılma oranı ölçülür ve Competitor.baselineScore'a yazılır.
  */
-async function scanCompetitor(competitorId) {
+async function scanCompetitor(competitorId, { scanFn = runBrandScan } = {}) {
   const competitor = await prisma.competitor.findUnique({ where: { id: competitorId } });
   if (!competitor) throw new Error(`citation: rakip bulunamadı (${competitorId})`);
 
@@ -208,7 +208,7 @@ async function scanCompetitor(competitorId) {
   };
   const queries = await resolveQueries(tenant, { allowGenerate: false });
   // Çoklu motor: etkin tüm motorlarda tek tur. (Gemini-only ise eski davranış.)
-  const { runs, byEngine, enabledEngineIds } = await runBrandScan({ brand, queries, runsPerQuery: 1 });
+  const { runs, byEngine, enabledEngineIds } = await scanFn({ brand, queries, runsPerQuery: 1 });
   const incompleteEngines = incompleteMeasurementEngines(enabledEngineIds, byEngine, queries.length);
   if (incompleteEngines.length) {
     throw new Error(`citation: rakip taramasında eksik motor kapsamı (${incompleteEngines.join(', ')})`);
@@ -311,7 +311,61 @@ export function tekrarSayisi(limits, istenen) {
   return { runsPerQuery, planTavani, daraltildi: planTavani < VARSAYILAN_TEKRAR };
 }
 
-export async function processCitationScan(job) {
+/**
+ * Rezervasyonu kapatır ve BU İŞİ ASLA FIRLATMAZ.
+ *
+ * ⚠️⚠️ NEDEN AYRI FONKSİYON (08-19): "üretim teslim edildikten sonra muhasebe
+ *    yüzünden fırlatma" kuralı bu dosyada İKİ yerde gerekiyor (rakip dalı +
+ *    tenant dalı) ve rakip dalı 08-17'de atlanmıştı. Kural iki kez kopyalanınca
+ *    biri güncelleniyor öteki kalıyor; tek gövdede durması bu tekrarın önü.
+ * ⚠️ İKİ AYRI BAŞARISIZLIK YOLU VAR, İKİSİ DE YUTULUYOR:
+ *      1. `{ok:false}`  → rezervasyon zaten RELEASED/missing; tekrar denemek
+ *         onu geri getirmiyor, yalnız üretimi tekrarlıyor.
+ *      2. FIRLATMA      → `consumeUsageReservation` P2034'ü üç kez deneyip
+ *         fırlatıyor (`services/billing/usageService.js`). Bu yol yakalanmazsa
+ *         `attempts:5` devreye girer ve teslim edilmiş bir üretim 4 kez daha
+ *         koşar. Fırlatan yolda borç ZATEN damgalanmış oluyor
+ *         (`damgalaTuketimHatasi`), yani `settlePendingConsumptions` bu satırı
+ *         sonradan CONSUMED'a çekiyor: kayıp muhasebe değil, yalnız gecikme.
+ * ⚠️ Sağlayıcı/DB hatasını yutmuyoruz: kod + mesaj olduğu gibi loglanıyor
+ *    (tek arama terimi: "kullanım YAZILAMADI").
+ */
+async function kullanimiKapat(reservationId, { tenantId = null, is = 'citation-scan' } = {}) {
+  if (!reservationId) return { kapandi: true, atlandi: true };
+  try {
+    const consumed = await consumeUsageReservation(reservationId, { tenantId });
+    if (consumed.ok) return { kapandi: true };
+    logger.error('[usage] üretim yapıldı, kullanım YAZILAMADI (yeniden denenmeyecek)', {
+      reservationId,
+      sebep: consumed.released ? 'released' : (consumed.missing ? 'missing' : 'bilinmiyor'),
+      tenantId,
+      is,
+    });
+    return { kapandi: false, sebep: consumed.released ? 'released' : (consumed.missing ? 'missing' : 'bilinmiyor') };
+  } catch (err) {
+    logger.error('[usage] üretim yapıldı, kullanım YAZILAMADI (istisna, yeniden denenmeyecek)', {
+      reservationId,
+      tenantId,
+      is,
+      hataKodu: err?.code || null,
+      hata: err?.message || null,
+      sonrasi: 'tüketim borcu damgalandı; borç taraması (settlePendingConsumptions) kapatacak',
+    });
+    return { kapandi: false, sebep: 'istisna' };
+  }
+}
+
+/**
+ * @param {object} job BullMQ işi.
+ * @param {{scanFn?:Function, rakipTaraFn?:Function}} [deps] YALNIZ test seam'i;
+ *        plan kapısı ve kota yolu BİLEREK enjekte edilemiyor (kardeşi
+ *        `seoCrawlProcessor.js` ile aynı kural: kapıyı testte devre dışı
+ *        bırakabilen bir seam, kapının kendisini ölçülemez yapar).
+ */
+export async function processCitationScan(job, {
+  scanFn = runBrandScan,
+  rakipTaraFn = scanCompetitor,
+} = {}) {
   const { tenantId, competitorId } = job.data;
 
   /* ⚠️ KAPI HER ŞEYDEN ÖNCE, rezervasyon doğrulamasından da önce: aşağıdaki
@@ -335,13 +389,17 @@ export async function processCitationScan(job) {
 
   // Rakip baseline modu (onboarding keşfi veya zamanlanmış tarama).
   if (competitorId) {
-    const result = await scanCompetitor(competitorId);
-    if (job.data.usageReservationId) {
-      const consumed = await consumeUsageReservation(job.data.usageReservationId, { tenantId });
-      if (!consumed.ok) {
-        throw new Error(`citation kullanım rezervasyonu tüketilemedi (${job.data.usageReservationId})`);
-      }
-    }
+    const result = await rakipTaraFn(competitorId, { scanFn });
+    /* ⚠️⚠️ FIRLATMIYORUZ, ÜRÜN ZATEN TESLİM EDİLDİ (08-19 hata düzeltmesi;
+       kardeşleri bu sözleşmeyi 08-17'de aldı, AYNI DOSYADAKİ rakip dalı
+       atlanmıştı). Eskiden burada `throw` vardı ve kuyruk `attempts:5`:
+       ölçüm birimi rakip başına 40 sağlayıcı çağrısı ve `scanCompetitor`
+       `Competitor.baselineScore`u YAZDIKTAN sonra fırlıyordu. Yani geçici bir
+       DB çakışması 40 çağrıyı 200'e çıkarıyor, taban skoru her denemede
+       yeniden yazıyor ve rakip kıyası bu gürültünün üstüne kuruluyordu.
+       ⚠️ Rezervasyon geri gelmiyor; yeniden denemek muhasebeyi DÜZELTMİYOR,
+          yalnız üretimi tekrarlıyor. */
+    await kullanimiKapat(job.data.usageReservationId, { tenantId, is: 'citation-competitor-scan' });
     return result;
   }
 
@@ -367,7 +425,7 @@ export async function processCitationScan(job) {
 
   // Çoklu motor taraması (Gemini + varsa OpenAI/Perplexity). Motor-kırılımlı.
   // D1 — olgusal doğruluk için tenant gerçekleri (kuruluş yılı/puan/sektör) geçilir.
-  const { runs: engineRuns, byEngine, enabledEngineIds } = await runBrandScan({
+  const { runs: engineRuns, byEngine, enabledEngineIds } = await scanFn({
     brand,
     queries,
     runsPerQuery,
@@ -521,32 +579,17 @@ export async function processCitationScan(job) {
     });
   }
 
-  if (job.data.usageReservationId) {
-    const consumed = await consumeUsageReservation(job.data.usageReservationId, { tenantId });
-    if (!consumed.ok) {
-      /* ⚠️⚠️ FIRLATMIYORUZ, ÜRÜN ZATEN TESLİM EDİLDİ (08-17 hata düzeltmesi).
-         Eskiden burada `throw` vardı ve kuyruk `attempts: 5`: muhasebe satırı
-         yazılamadığı için tüm iş 4 kez daha koşuyordu. Ölçüldü: tek istek
-         5 CitationMetric satırı, 5 BenchmarkingResult satırı ve 5 kat sağlayıcı
-         faturası üretiyor (gerçek rakamlarla 120 çağrı yerine 600). Yani
-         "kullanımı yazamadık" hatası, kullanımı BEŞ KATINA çıkararak
-         cezalandırıyordu; hem bize maliyet hem müşterinin skor grafiğine tek
-         taramadan beş sahte nokta.
-         ⚠️ `ok:false` yolu İSTİSNA DEĞİL (`released` / `missing`): rezervasyon
-            artık RESERVED olmadığı için `damgalaTuketimHatasi` da yazamıyor,
-            yani `settlePendingConsumptions` bu satırı hiç görmeyecek. Elimizdeki
-            tek dürüst kanal LOG; gelir kaybı sessiz kalmasın diye `error`
-            seviyesinde ve tek arama terimiyle yazılıyor.
-         ⚠️ Yeniden denemek bu durumu DÜZELTMİYOR: rezervasyon geri gelmiyor,
-            yalnız üretim tekrarlanıyor. */
-      logger.error('[usage] üretim yapıldı, kullanım YAZILAMADI (yeniden denenmeyecek)', {
-        reservationId: job.data.usageReservationId,
-        sebep: consumed.released ? 'released' : (consumed.missing ? 'missing' : 'bilinmiyor'),
-        tenantId,
-        is: 'citation-scan',
-      });
-    }
-  }
+  /* ⚠️⚠️ FIRLATMIYORUZ, ÜRÜN ZATEN TESLİM EDİLDİ (08-17 hata düzeltmesi).
+     Eskiden burada `throw` vardı ve kuyruk `attempts: 5`: muhasebe satırı
+     yazılamadığı için tüm iş 4 kez daha koşuyordu. Ölçüldü: tek istek
+     5 CitationMetric satırı, 5 BenchmarkingResult satırı ve 5 kat sağlayıcı
+     faturası üretiyor (gerçek rakamlarla 120 çağrı yerine 600). Yani
+     "kullanımı yazamadık" hatası, kullanımı BEŞ KATINA çıkararak
+     cezalandırıyordu; hem bize maliyet hem müşterinin skor grafiğine tek
+     taramadan beş sahte nokta.
+     ⚠️ Gövde `kullanimiKapat`a taşındı (08-19): aynı kural rakip dalında da
+        gerekiyordu ve orada YOKTU. */
+  await kullanimiKapat(job.data.usageReservationId, { tenantId, is: 'citation-scan' });
 
   // D4 — düşüş / rakip-geçiş / halüsinasyon alarmı → AnomalyLog (panel + portföy + e-posta).
   // Best-effort + 24sa dedupe (aynı açıklama spam'lenmez); taramayı ASLA bozmaz.

@@ -4,7 +4,7 @@
  *  - edgeLimiter       : 5000/dk (IP başına; asset/llms-txt okuma uçları, yüksek trafik)
  *  - beaconLimiter     : BEACON_RATE_MAX/dk (TENANT başına; visit/crawl atıf yazımı)
  *  - dashboardLimiter  : 100/dk  (JWT başına)
- *  - onboardingLimiter : 5/dk    (scraping/maliyet sıçramasına karşı sıkı)
+ *  - onboardingLimiter : 5/dk    (JWT başına; scraping/maliyet sıçramasına karşı sıkı)
  *  - authLimiter       : 10/dk   (public signup/reset uçları)
  *
  * Sayaçlar Redis'te tutulur; çok-instanslı dağıtımda paylaşılır.
@@ -156,10 +156,27 @@ export const dashboardLimiter = rateLimit({
   keyGenerator: (req) => req.user?.sub || 'anonymous',
 });
 
+/* ⚠️⚠️ ANAHTAR JWT KONUSU, IP DEĞİL (08-19). Bu kova `POST /api/tenants`i
+   koruyor ve o uç sitenin TÜM kurulumunu kuyruğa alıyor: site çekimi + sınıflama,
+   yorum/sameAs/SSS için LLM çağrıları, sorgu üretimi (2 paralel LLM + huni), rakip
+   keşfi ve ilk atıf taraması. Yani buradaki her istek onlarca ücretli çağrıya
+   dönüşüyor.
+   IP anahtarı iki yönde de YANLIŞ ölçüyordu:
+     · Ortak IP'de (ajans ofisi, kurumsal NAT, mobil CGNAT) beş FARKLI müşteri
+       aynı dakikada kurulum yapamıyordu; kova kişiye değil binaya aitti.
+     · Tek bir hesap VPN/mobil veri ile IP değiştirerek kovayı sıfırlıyordu, yani
+       asıl korumak istediğimiz maliyet tarafı zaten açıktı.
+   ⚠️ `req.user?.sub` var, çünkü rota sırası `authenticateOnboarding` → bu
+      limitleyici (routes/tenants.js). Kimlik çözülemezse IP'ye geri dönüyoruz,
+      yani kova anahtarsız kalmıyor; aynı desen `tenantWriteLimiter`da yazılı.
+   ⚠️ 5/dk DEĞİŞMEDİ: sayı değil ANAHTAR düzeltildi. Asıl kota freni bu değil,
+      `usageGuard(ONBOARDING)` (site slotu) ve kurulumun ilk taraması için
+      `services/queue/processors/onboardingProcessor.js` içindeki ölçüm hakkı. */
 export const onboardingLimiter = rateLimit({
   ...base,
   max: 5,
   store: makeStore('rl:onb:'),
+  keyGenerator: (req) => req.user?.sub || req.ip,
 });
 
 export const authLimiter = rateLimit({
