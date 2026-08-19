@@ -44,6 +44,7 @@ import { createCorsMiddleware } from './middleware/cors.js';
 import { getSharedReport, renderHealthReportHtml } from './services/growth/sharedReport.js';
 import { renderCaseStudyHtml, renderLiftBadgeSvg } from './services/growth/caseStudy.js';
 import { initSentry } from './services/observability/sentry.js';
+import { isGoogleLoginConfigured } from './services/auth/googleAuth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -215,7 +216,14 @@ function serveVersionedHtml(fileName, { cacheControl = 'no-cache' } = {}) {
   try { html = fs.readFileSync(path.join(PUBLIC_DIR, fileName), 'utf8'); } catch { html = ''; }
   const versioned = html
     .replace(/(src|href)="\/([\w.-]+\.(?:js|css))"/g, (_m, attr, f) => `${attr}="/${f}?v=${assetVer(f)}"`)
-    .replace(/<script(?=[\s>])/g, '<script nonce="__CSP_NONCE__"');
+    .replace(/<script(?=[\s>])/g, '<script nonce="__CSP_NONCE__"')
+    /* ⚠️ GOOGLE BAYRAĞI AÇILIŞTA BASILIYOR, İSTEK BAŞINA DEĞİL: değeri
+       `config/env.js`ten geliyor ve env süreç ömrü boyunca donmuş durumda,
+       yani istek başına yeniden hesaplamanın hiçbir karşılığı yok (nonce'un
+       tersi; o her istekte farklı olmak ZORUNDA).
+       ⚠️ Bayrak SIR DEĞİL: yalnız "bu kurulumda Google girişi açık mı" diyor.
+          İstemci anahtarı ya da redirect URI HTML'e girmiyor. */
+    .replaceAll('__GOOGLE_AUTH__', isGoogleLoginConfigured() ? '1' : '0');
   return (_req, res) => {
     res.set('Cache-Control', cacheControl).type('html')
       .send(versioned.replaceAll('__CSP_NONCE__', res.locals.cspNonce || ''));

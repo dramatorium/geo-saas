@@ -698,6 +698,7 @@ function renderLogin() {
         <div class="fbody">
           <a class="f-brand" href="/" aria-label="Okami"><img class="f-logo" src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30"></a>
           <div class="f-head"><h1>Tekrar hoş geldin</h1><p>Hesabına giriş yap ve panele dön.</p></div>
+          ${googleDugmesi()}
           <form id="authForm">
             <div class="frow"><label class="fl" for="lgEmail">E-posta</label><input id="lgEmail" class="input" name="email" type="email" required autocomplete="email" placeholder="adiniz@eposta.com"></div>
             <div class="frow"><label class="fl" for="lgPass">Şifre</label>

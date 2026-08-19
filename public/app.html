@@ -1455,6 +1455,32 @@
          tarayıcı varsayılanı boyutunda kalır. */
       .okami-auth .f-head h1{ margin:0; font-size:20px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
       .okami-auth .f-head p{ margin:6px 0 24px; color:var(--faint); font-size:13.5px; }
+
+      /* ═══ Google ile devam et ═══
+         ⚠️ İKİ KABUKTA DA GEÇERLİ (`.okami-auth` giriş, `.okami-onb` kayıt):
+            08-01'de bu iki kabuğun jetonları AYRI AYRI yazıldığı için birinde
+            görünen bir stil ötekinde hiç uygulanmıyordu. Seçici baştan ikisini
+            birden alıyor ki aynı hata tekrarlanmasın.
+         ⚠️ Marka rengi YOK, beyaz zemin + gri kenar: Google'ın marka kılavuzu
+            kendi logosunun nötr bir yüzeyde durmasını istiyor ve sayfanın tek
+            sıcak vurgusu (terrakota birincil düğme) yarışmamalı. */
+      .okami-auth .gbtn, .okami-onb .gbtn{
+        display:flex; align-items:center; justify-content:center; gap:10px;
+        width:100%; min-height:44px; margin:0 0 14px;
+        background:#fff; border:1px solid var(--rule); border-radius:var(--r-btn, 12px);
+        color:var(--ink); font-weight:600; font-size:14px; text-decoration:none;
+      }
+      .okami-auth .gbtn:hover, .okami-onb .gbtn:hover{ background:var(--inset); }
+      .okami-auth .gbtn svg, .okami-onb .gbtn svg{ flex:0 0 auto; }
+      /* "ya da" ayracı: iki yanında çizgi. */
+      .okami-auth .gsep, .okami-onb .gsep{
+        display:flex; align-items:center; gap:10px;
+        margin:0 0 18px; color:var(--faint); font-size:12px;
+      }
+      .okami-auth .gsep::before, .okami-auth .gsep::after,
+      .okami-onb .gsep::before, .okami-onb .gsep::after{
+        content:""; flex:1 1 auto; height:1px; background:var(--rule);
+      }
       .okami-auth .frow{ margin-bottom:14px; }
       .okami-auth label.fl{ display:block; font-size:12.5px; font-weight:600; margin-bottom:6px; color:var(--sub); }
       .okami-auth .input{ width:100%; border:1px solid var(--rule); background:var(--inset); color:var(--ink);
@@ -2818,7 +2844,11 @@
 
     </style>
   </head>
-  <body class="min-h-screen font-sans antialiased">
+  <!-- data-google-auth: sunucu ACILISTA "1" ya da "0" yaziyor (server.js).
+       Panel bu bayraga bakip "Google ile devam et" dugmesini CIZIYOR ya da
+       hic basmiyor; anahtar yokken calismayan bir dugme gostermiyoruz.
+       Deger sir DEGIL, yalnizca "bu kurulumda Google girisi acik mi". -->
+  <body class="min-h-screen font-sans antialiased" data-google-auth="__GOOGLE_AUTH__">
     <!-- Üst bar -->
     <header id="topbar" class="hidden appbar">
       <div class="terminal-nav mx-auto flex items-center">

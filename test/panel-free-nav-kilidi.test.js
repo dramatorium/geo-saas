@@ -31,10 +31,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as cheerio from 'cheerio';
-import { panelKaynagi } from './helpers/panelKaynak.js';
+import { panelKaynagi, panelKodu, fonksiyonKaynagi } from './helpers/panelKaynak.js';
 import { getBillingPackage, getOneTimePackage } from '../config/plans.js';
 
 const KAYNAK = panelKaynagi();
+const KOD = panelKodu();
+/* ⚠️⚠️ BU DOSYADAKİ YEREL KOPYA 08-14 ÖNCESİ SÜRÜMDÜ: parametre listesini hiç
+   geçmiyor, yani `function f(a = {})` gibi bir imzada gövde yerine parametre
+   nesnesini alıp iddiayı yalancı-yeşile çeviriyordu. Bugün denetlediği üç
+   imzada varsayılan parametre olmadığı için sonuç DEĞİŞMİYOR (ölçüldü), ama
+   tuzak duruyordu. Ortak sürüme geçildi; ayrıntı `helpers/panelKaynak.js`. */
 
 /* ─────────────── gerçek markup'ı kaynaktan çıkar ─────────────── */
 
@@ -65,18 +71,6 @@ function domKur() {
 }
 
 /* ─────────────── gerçek fonksiyonları çalıştır ─────────────── */
-
-function fonksiyonKaynagi(imza) {
-  const at = KAYNAK.indexOf(imza);
-  assert.notEqual(at, -1, `fonksiyon bulunamadi: ${imza}`);
-  let i = KAYNAK.indexOf('{', at);
-  let derinlik = 0;
-  for (; i < KAYNAK.length; i += 1) {
-    if (KAYNAK[i] === '{') derinlik += 1;
-    else if (KAYNAK[i] === '}') { derinlik -= 1; if (derinlik === 0) return KAYNAK.slice(at, i + 1); }
-  }
-  throw new Error(`kapanis bulunamadi: ${imza}`);
-}
 
 const HARITA_KAYNAGI = (() => {
   const bas = KAYNAK.indexOf('const PAKET_GIZLI_EKRANLAR = Object.freeze({');

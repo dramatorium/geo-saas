@@ -554,5 +554,79 @@ function sadeDogrulamaKur() {
 
 sadeDogrulamaKur();
 
+/* ═══════════ GOOGLE DÖNÜŞÜ ═══════════
+   Callback adrese HİÇBİR SIR koymuyor; yalnız `?google=1` işareti bırakıyor.
+   Oturumun kendisi `HttpOnly` çerezdeki tek kullanımlık bilette ve buradan
+   POST ile takas ediliyor (gerekçesi `controllers/googleAuthController.js`
+   başlığında: adreste taşınan jeton gtag'e, vekil log'una ve Referer'a sızıyor).
+
+   ⚠️ İŞARET ADRESTEN HEMEN SİLİNİYOR: kullanıcı sayfayı yenilerse ikinci bir
+      takas denemesi olmasın (bilet zaten tükendiği için "geçersiz" hatası
+      verir ve sebepsiz görünürdü). */
+const GOOGLE_HATA_METNI = {
+  iptal: 'Google ile giriş iptal edildi.',
+  state: 'Google giriş isteğinin süresi doldu. Tekrar deneyin.',
+  profil: 'Google hesabı okunamadı. Tekrar deneyin.',
+  dogrulanmamis: 'Google hesabınızın e-postası doğrulanmamış; bu adresle giriş yapılamıyor.',
+  'baska-hesap': 'Bu e-posta başka bir Google hesabına bağlı. Parolanızla giriş yapın.',
+  bilet: 'Giriş oturumu açılamadı. Birkaç saniye sonra tekrar deneyin.',
+  kapali: 'Google ile giriş şu anda kapalı.',
+};
+
+function googleIsaretiniSil() {
+  const u = new URL(location.href);
+  u.searchParams.delete('google');
+  u.searchParams.delete('google_hata');
+  history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
+}
+
+async function googleDonusunuIsle() {
+  const p = new URLSearchParams(location.search);
+  const hata = p.get('google_hata');
+  if (hata) {
+    googleIsaretiniSil();
+    toast(GOOGLE_HATA_METNI[hata] || 'Google ile giriş tamamlanamadı.', 'error');
+    return false;
+  }
+  if (p.get('google') !== '1') return false;
+  googleIsaretiniSil();
+  try {
+    const resp = await api('/api/auth/google/exchange', { method: 'POST', auth: false });
+    store.token = resp.token;
+    store.refreshToken = resp.refreshToken;
+    store.role = resp.role;
+    /* ⚠️⚠️ YENİ KULLANICI İÇİN SİHİRBAZ KAYDI BURADA AÇILIYOR, YOKSA BOŞ PANELE
+       DÜŞÜYOR. Callback `/kurulum`a yönlendiriyor ama `route()` o adresi
+       KAYITLI SİHİRBAZ VARSA açıyor; kayıt yoksa hüküm net ve doğru:
+       "kurulum yok, panele git" (gerekçesi bu dosyada, `SIHIRBAZ_ADRESI`
+       dalında). Google akışı hesabı sunucu tarafında açtığı için buradan
+       geçmiyordu, yani kaydolan kullanıcı sitesini hiç girmeden, taraması hiç
+       başlamadan boş bir panelde kalıyordu.
+       `signup: true` üst çubukta "Hesap" adımını da gösteriyor (hesap gerçekten
+       açıldı), `step: 1` ise SİTE adımı: `step: 0` `accountStepContent()`
+       döndürür ve hesabı ZATEN olan kullanıcıya "Hesabını oluştur" formu
+       çıkardı (aynı hata 08-14'te ödeme dalında ölçülmüştü). */
+    if (resp.yeni) {
+      onboardingWizard.signup = true;
+      onboardingWizard.step = 1;
+      onboardingWizard.odemeBekliyor = false;
+      onboardingWizard.hesapAdi = String(resp.ad || '').trim();
+      sihirbazDurumunuYaz();
+    }
+    /* ⚠️ Parola geçersiz kılındıysa SÖYLENİYOR. Sessiz geçmek, kullanıcının bir
+       daha parolayla giremeyeceğini gizlemek olurdu; sebebi de yazılı
+       (`services/auth/googleHesap.js` pre-hijacking savunması). */
+    if (resp.parolaIptal) {
+      toast('Güvenlik nedeniyle eski parolanız geçersiz kılındı. Parola ile de girmek isterseniz "Şifremi unuttum" ile yeni bir parola belirleyin.', 'error');
+    }
+    return true;
+  } catch (err) {
+    toast(err.message || 'Google girişi tamamlanamadı.', 'error');
+    return false;
+  }
+}
+
 window.addEventListener('popstate', route);
-route();
+/* ⚠️ TAKAS `route()`TAN ÖNCE: token yerleşmeden yönlendirici koşarsa kullanıcıyı
+   `/login`e atar ve Google akışı her seferinde başa döner. */
+googleDonusunuIsle().then(route).catch(route);

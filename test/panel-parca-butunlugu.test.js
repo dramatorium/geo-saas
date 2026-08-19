@@ -50,7 +50,22 @@ test('sıra dosya adındaki numarayla aynı (açılış bloğu en sonda)', () =>
   assert.deepEqual(sunucu, [...sunucu].sort(), 'liste numara sırasında değil.');
   const son = sunucu[sunucu.length - 1];
   const kaynak = readFileSync(path.join(KOK, 'panel', son), 'utf8');
-  assert.match(kaynak, /\nroute\(\);\s*$/, `açılış bloğu son parçada (${son}) değil.`);
+  /* ⚠️⚠️ ARANAN ŞEY ÇAĞRININ TAM METNİ DEĞİL, DEĞİŞMEZİN KENDİSİ (08-19).
+     Eski hâli `/\nroute\(\);\s*$/` idi, yani "dosya tam olarak `route();` ile
+     bitmeli". Google dönüşü eklenince açılış `googleDonusunuIsle().then(route)`
+     oldu; değişmez korunuyor (route hâlâ EN SON ve her şey tanımlandıktan
+     sonra koşuyor) ama nöbetçi kırmızı verdi. Metin arayan nöbetçi, kodu değil
+     kendi desenini kolluyor; bu deponun defalarca yaşadığı sınıf.
+     Yeni kural: son ANLAMLI satır `route`u çağırıyor olmalı. Çağrının doğrudan
+     mı yoksa bir söz zincirinin sonunda mı olduğu serbest. */
+  const anlamliSatirlar = kaynak.split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('//') && !l.startsWith('*') && !l.startsWith('/*'));
+  const sonSatir = anlamliSatirlar[anlamliSatirlar.length - 1] || '';
+  assert.match(
+    sonSatir, /\broute\b/,
+    `açılış bloğu son parçada (${son}) değil; son anlamlı satır: ${sonSatir}`,
+  );
 });
 
 test('yorum temizliği her parçayı kapsıyor', () => {

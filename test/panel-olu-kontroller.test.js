@@ -28,7 +28,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { panelKaynagi } from './helpers/panelKaynak.js';
+import { panelKaynagi, fonksiyonKaynagi } from './helpers/panelKaynak.js';
 
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 const APP_JS = panelKaynagi();
@@ -101,36 +101,15 @@ function govde(imza, uzunluk = 4000) {
   return KOD.slice(at, i);
 }
 
-/**
- * Bir fonksiyonun TAM kaynağı: imzadan DENGELİ kapanış parantezine kadar.
- *
- * ⚠️⚠️ `govde()` YERİNE BUNU KULLAN, ölçülmüş sebebi var: `govde` imzadan sonra
- *    sabit N karakter alıyor ve komşu fonksiyona TAŞIYOR. Mutasyon sınamasında
- *    tam bu oldu; `faturaAlanlariSihirbaz`ın telefon deseni silindiğinde pencere
- *    bir sonraki fonksiyona (`faturaAlanlariPanel`) sarkıyor, oradaki desen
- *    eşleşiyor ve nöbetçi YEŞİL kalıyordu.
- */
-function fonksiyonKaynagi(imza) {
-  const at = KOD.indexOf(imza);
-  assert.notEqual(at, -1, `fonksiyon bulunamadı: ${imza}`);
-  /* ⚠️ ÖNCE PARAMETRE LİSTESİ GEÇİLİYOR (08-14 ölçümü): naif "imzadan sonraki
-     ilk süslü parantez" kestirmesi VARSAYILAN DEĞERLİ parametreyi gövde sanıyor
-     (`renderSignupOnboarding(prefill = {})`) ve fonksiyon gövdesi boş dönüyor. */
-  let i = KOD.indexOf('(', at);
-  let pd = 0;
-  for (; i < KOD.length; i += 1) {
-    if (KOD[i] === '(') pd += 1;
-    else if (KOD[i] === ')') { pd -= 1; if (pd === 0) { i += 1; break; } }
-  }
-  i = KOD.indexOf('{', i) + 1;
-  let derinlik = 1;
-  while (i < KOD.length && derinlik > 0) {
-    if (KOD[i] === '{') derinlik += 1;
-    else if (KOD[i] === '}') derinlik -= 1;
-    i += 1;
-  }
-  return KOD.slice(at, i);
-}
+/* `fonksiyonKaynagi` ORTAK MODÜLE TAŞINDI (`helpers/panelKaynak.js`).
+ * Üç test dosyasında birebir kopyaydı; bir onarım tek kopyada yapılınca
+ * diğerleri sessizce eski hâliyle kalıyor, yani aynı adı taşıyan nöbetçiler
+ * farklı şey ölçüyordu. Bu dosyanın `govde()` uyarısı hâlâ geçerli:
+ * ⚠️⚠️ `govde()` YERİNE `fonksiyonKaynagi()` kullan. `govde` imzadan sonra
+ *    sabit N karakter alıyor ve komşu fonksiyona TAŞIYOR; mutasyon sınamasında
+ *    `faturaAlanlariSihirbaz`ın telefon deseni silinince pencere
+ *    `faturaAlanlariPanel`e sarkıyor, oradaki desen eşleşiyor ve nöbetçi
+ *    YEŞİL kalıyordu. */
 
 /** Kaynaktaki bir üst-düzey `const` bildirimi (bildirimden sonraki bilinen
  *  sınıra kadar). Çalıştırılabilir yardımcıya bağımlılık taşımak için. */

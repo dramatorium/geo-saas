@@ -283,7 +283,16 @@ const TABLES = {
   promptMeasurement: { unique: ['id'], defaults: { competitorHits: {}, engineIds: [] } },
   workspace: { unique: ['id'], defaults: { plan: 'FREE', planPaidUntil: null, planSource: 'MANUAL' } },
   workspaceInvite: { unique: ['id', 'tokenHash'], defaults: { email: null, acceptedAt: null, invitedById: null, role: 'CLIENT' } },
-  user: { unique: ['id', 'email'], defaults: { emailVerifiedAt: null, sessionVersion: 0 } },
+  /* ⚠️ `googleSub` HEM unique HEM default (08-19, Google ile giriş):
+     `googleHesabiCoz` ilk olarak `findUnique({ where: { googleSub } })`
+     çağırıyor. Unique listesinde olmasa bu sorgu hiç çalışmaz; varsayılan
+     olmasa da parolayla açılmış eski satırlar `undefined` taşır ve
+     `googleSub: null` araması onları YANLIŞLIKLA eşleştirebilirdi.
+     `password` varsayılanı da aynı sebeple: kolon artık nullable. */
+  user: {
+    unique: ['id', 'email', 'googleSub'],
+    defaults: { emailVerifiedAt: null, sessionVersion: 0, password: null, googleSub: null },
+  },
   tenant: { unique: ['id'], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null, siteContentBlockReason: null, siteContentBlockDetail: null, siteContentBlockAt: null, siteContentBlockHash: null } },
   /* ⚠️ `consumeFailedAt`/`consumeFailReason` VARSAYILANI ŞART: bekleyen borç
      taraması `where: { consumeFailedAt: { not: null } }` ile süzüyor ve bu sahte

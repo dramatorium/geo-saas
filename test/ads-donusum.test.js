@@ -29,7 +29,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { panelKaynagi } from './helpers/panelKaynak.js';
+import { panelKaynagi, fonksiyonKaynagi } from './helpers/panelKaynak.js';
+/* ⚠️ `fonksiyonKaynagi` ORTAK (`helpers/panelKaynak.js`). Yedi test dosyasında
+   elle kopyalanmıştı ve kopyalar AYRIŞMIŞTI: 08-14'te düzeltilen "önce parametre
+   listesini geç" onarımı bazılarına hiç ulaşmamıştı, yani aynı adı taşıyan
+   nöbetçiler farklı şey ölçüyordu (destructuring imzalı fonksiyonda gövde boş
+   dönüyor ve iddia yalancı-yeşil kalıyor). `test/ikiz-senkronu.test.js` İKİZ 12
+   yerel bir kopyanın geri gelmesini engelliyor. */
+/* ⚠️ ARGÜMAN SIRASI TERS: yerel kopya `(kaynak, imza)` alıyordu,
+   ortak sürüm `(imza, kod)`. Çağrılar buna göre çevrildi. */
 
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 const yorumsuz = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -41,24 +49,6 @@ const ODEME_HTML = oku('public', 'odeme.html');
 const TESEKKUR_HTML = oku('public', 'tesekkur.html');
 const TESEKKUR_JS = oku('public', 'tesekkur.js');
 
-function fonksiyonKaynagi(kaynak, imza) {
-  const at = kaynak.indexOf(imza);
-  assert.notEqual(at, -1, `fonksiyon bulunamadı: ${imza}`);
-  let i = kaynak.indexOf('(', at);
-  let pd = 0;
-  for (; i < kaynak.length; i += 1) {
-    if (kaynak[i] === '(') pd += 1;
-    else if (kaynak[i] === ')') { pd -= 1; if (pd === 0) { i += 1; break; } }
-  }
-  i = kaynak.indexOf('{', i) + 1;
-  let derinlik = 1;
-  while (i < kaynak.length && derinlik > 0) {
-    if (kaynak[i] === '{') derinlik += 1;
-    else if (kaynak[i] === '}') derinlik -= 1;
-    i += 1;
-  }
-  return kaynak.slice(at, i);
-}
 function parcaKaynagi(kaynak, bas, son) {
   const a = kaynak.indexOf(bas);
   assert.notEqual(a, -1, `blok bulunamadı: ${bas}`);
@@ -413,7 +403,7 @@ function donusIsleOrtami({ status, durum }) {
     dataLayer: [],
   };
   const govde = [
-    fonksiyonKaynagi(APP, 'function odemeDonusunuIsle(isaret)'),
+    fonksiyonKaynagi('function odemeDonusunuIsle(isaret)', APP),
     'return odemeDonusunuIsle;',
   ].join('\n');
   // eslint-disable-next-line no-new-func
@@ -476,7 +466,7 @@ function donusumOrtami(riza) {
   const win = { gtag: (...a) => olaylar.push(a), dataLayer: [] };
   const govde = [
     parcaKaynagi(CEREZ, 'var ADS_DONUSUMLERI = {', 'var _betik'),
-    fonksiyonKaynagi(CEREZ, 'function donusumGonder(ad, secenekler)'),
+    fonksiyonKaynagi('function donusumGonder(ad, secenekler)', CEREZ),
     'return donusumGonder;',
   ].join('\n');
   // eslint-disable-next-line no-new-func
@@ -588,7 +578,7 @@ test('/odeme sayfasında bant KAPALI kipte (kart formunun üstüne binmesin)', (
 
 test('bant kapalı kipte KAYITLI rıza yine uygulanıyor (etiket yüklenebiliyor)', () => {
   const govde = [
-    fonksiyonKaynagi(CEREZ, 'function basla()'),
+    fonksiyonKaynagi('function basla()', CEREZ),
     'return basla;',
   ].join('\n');
   /* ⚠️ `etiketiYukle` + kimlikler de enjekte ediliyor: 08-15'te "advanced" kipe
