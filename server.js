@@ -164,7 +164,15 @@ const PANEL_PARCALARI = [
   '00-cekirdek.js',
   '01-sihirbaz.js',
   '02-hesap.js',
-  '03-tenant.js',
+  /* ⚠️ `03-tenant.js` YOK, NUMARA BİLEREK BOŞ (08-19 ölü kod temizliği).
+     O parçanın tamamı (2.342 satır / 161 KB) `renderTenant` zinciriydi ve
+     `route()` onu hiç çağırmıyordu; tek "çağrı"ları kendi içindeki geri
+     dönüşlerdi. İçindeki iki CANLI yardımcı (`taskPriorityMeta`,
+     `actionPayload`) `06-veri.js`e taşındı, dosya silindi.
+     ⚠️ KALAN NUMARALAR KAYDIRILMADI: bu liste, `panel/` klasörünün alfabetik
+        sırası ve `scripts/build-js.mjs` listesi BİREBİR eşleşmek zorunda
+        (`test/panel-parca-butunlugu.test.js`); altı dosyayı yeniden
+        numaralamak üç listeyi birden riske atardı, boşluğun bedeli ise sıfır. */
   '04-injector.js',
   '05-genel-bakis.js',
   '06-veri.js',

@@ -5,7 +5,7 @@
 
 import { Router } from 'express';
 import { mcpLimiter } from '../middleware/rateLimiters.js';
-import { handleRpc } from '../services/mcp/server.js';
+import { handleHttpRpc } from '../services/mcp/server.js';
 
 const router = Router();
 
@@ -23,15 +23,17 @@ const router = Router();
       ama sayılmazsa sınır, fiil değiştirilerek atlatılabilirdi. */
 router.use(mcpLimiter);
 
+/* ⚠️⚠️ KOVA TOPLU GÖVDEYLE DELİNİYORDU (08-19'da ölçüldü). Sınırlayıcı isteği
+   1 sayıyor; gövde bir DİZİ olduğunda eski kod dizinin tamamını sınırsız ve
+   eşzamanlı çalıştırıyordu, yani tek "1 istek" ~9.600 iç taramaya dönüşüyordu.
+   Politika (tavan + pahalı girdi sayısı + sıralı işleme) ve gerekçesi
+   `services/mcp/server.js` → `handleHttpRpc` üstünde; burası yalnız taşıma.
+   ⚠️ Politikayı buraya geri taşıma: rotayı ağsız test etmek için Redis'e bağlı
+      sınırlayıcıyı da içe aktarmak gerekir, o yüzden karar saf katmanda. */
 router.post('/', async (req, res) => {
-  const body = req.body;
   try {
-    if (Array.isArray(body)) {
-      const out = (await Promise.all(body.map(handleRpc))).filter(Boolean);
-      return out.length ? res.json(out) : res.status(202).end();
-    }
-    const out = await handleRpc(body);
-    return out ? res.json(out) : res.status(202).end();
+    const { status, body } = await handleHttpRpc(req.body);
+    return body === null ? res.status(status).end() : res.status(status).json(body);
   } catch {
     return res.status(500).json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal error' } });
   }

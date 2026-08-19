@@ -8,11 +8,107 @@ export function incompleteMeasurementEngines(enabledEngineIds, byEngine, expecte
   });
 }
 
+/**
+ * `coverage.failedEngines` iki biçimde yazılmış olabilir.
+ *   · `['openai', …]`                    (eski / elle kurulan kayıtlar)
+ *   · `[{ id:'openai', error:'429' }, …]` (citationScannerProcessor bugün böyle yazıyor)
+ * İkisini de tek şekle indirger; tanımadığı girdiyi düşürür (uydurma id üretmez).
+ */
+function hataliMotorKaydi(giris) {
+  if (typeof giris === 'string' && giris.trim()) return { id: giris.trim(), error: null };
+  if (giris && typeof giris === 'object' && typeof giris.id === 'string' && giris.id.trim()) {
+    return { id: giris.id.trim(), error: typeof giris.error === 'string' ? giris.error : null };
+  }
+  return null;
+}
+
+/**
+ * KAYDIN KENDİ YAZDIĞI KAPSAMI okur (tek doğruluk kaynağı).
+ *
+ * ⚠️⚠️ NEDEN VAR (08-19, bu sınıfın 7. çıkışı). `citationScannerProcessor`
+ *    ölçümü dürüstçe yazıyor: `coverage.complete`, `coverage.enabledEngines`,
+ *    `coverage.failedEngines`. AMA `selfMentions.engines` alanını YALNIZ ölçümü
+ *    TAMAMLAYAN motorlara daraltıyor (skorun hangi motorlardan geldiğini
+ *    söylemek için) ve aşağıdaki türetme tam da o daraltılmış listeden tamamlık
+ *    çıkarıyordu. Tanım gereği tutarlı, tanım gereği YANLIŞ.
+ *    ÖLÇÜLDÜ (işlemcinin gerçekten yazdığı satırla): 8 motorun 7'si 429 ile
+ *    düşmüş bir taramada kayıt `coverage.complete:false` +
+ *    `failedEngines:[7 motor]` diyor, `summarizeMetricCoverage` ise
+ *    `{complete:true, configuredEngines:['gemini'], failedEngines:[]}`.
+ *    Zinciri: panelin "Son tarama eksik kapsamlıydı" başlığı hiçbir metrik için
+ *    tetiklenemiyordu; `latestCompleteMetric` kısmi bir taramayı taban seçiyor,
+ *    yani `impactService`in "TAMAMLANMAMIŞ ÖLÇÜM BASELINE OLAMAZ" kuralı ve
+ *    `boostVerifier` (para-iade garantisinin girdisi) o tabana dayanıyordu.
+ * ⚠️ `enabledEngines` YOKSA null döner: 08-17 öncesi kayıtlarda bu alan hiç
+ *    yazılmamış (o dönemde `coverage.complete` de koşulsuz `true` idi), onlar
+ *    eski türetmeye düşmeli. Yeni okuma eski veriyi geçmişe dönük "eksik" ilan
+ *    etmiyor.
+ * ⚠️ `complete` İKİ KAYNAĞIN VE'Sİ (fail-closed): kayıt "tam" dese bile motor
+ *    listesi eksik gösteriyorsa eksik sayılır. Ölçümü olduğundan iyi göstermek
+ *    bu depoda altı kez para/itibar kaybettirdi; ters yön (fazladan "eksik"
+ *    demek) yalnız skoru yayınlamamaya yol açar.
+ * ⚠️ `failedEngines` DIŞARIYA `string[]`: `controllers/insightsController.js`
+ *    başlıkta `measurement.failedEngines.join(', ')` yapıyor, nesne dizisi
+ *    verirsek müşteriye "[object Object] ölçülemedi" yazardı. Hata METNİ
+ *    `engines[].error` içinde taşınıyor (panel oradan okuyor).
+ */
+function kayitliKapsamOzeti(coverage, byEngine) {
+  if (!coverage || typeof coverage !== 'object' || Array.isArray(coverage)) return null;
+  const configuredEngines = (Array.isArray(coverage.enabledEngines) ? coverage.enabledEngines : [])
+    .filter((id) => typeof id === 'string' && id.trim())
+    .map((id) => id.trim());
+  if (!configuredEngines.length) return null;
+
+  const hatalar = new Map();
+  for (const ham of (Array.isArray(coverage.failedEngines) ? coverage.failedEngines : [])) {
+    const kayit = hataliMotorKaydi(ham);
+    if (kayit) hatalar.set(kayit.id, kayit.error);
+  }
+  /* `completedEngines` yazılmışsa o belirler; yazılmamışsa "hatalı listesinde
+     değilse tamamlandı" varsayımı (eski bir yazıcı yalnız failedEngines yazmış
+     olabilir). Motor kırılımı `byEngine`de daraltılmış olduğu için buradaki
+     karar ONA BAKMIYOR: bakarsa aynı daraltma tuzağına yeniden düşerdi. */
+  const tamamlananKaydi = Array.isArray(coverage.completedEngines)
+    ? new Set(coverage.completedEngines.filter((id) => typeof id === 'string' && id))
+    : null;
+
+  const engines = configuredEngines.map((id) => {
+    const stat = (byEngine && byEngine[id]) || {};
+    const hataliMi = hatalar.has(id);
+    return {
+      id,
+      label: stat.label || id,
+      score: typeof stat.score === 'number' ? stat.score : null,
+      totalRuns: Number(stat.totalRuns || 0),
+      error: (hataliMi ? hatalar.get(id) : stat.error) || null,
+      complete: hataliMi ? false : (tamamlananKaydi ? tamamlananKaydi.has(id) : true),
+    };
+  });
+  const completedEngines = engines.filter((engine) => engine.complete).map((engine) => engine.id);
+  const failedEngines = engines.filter((engine) => !engine.complete).map((engine) => engine.id);
+  const kayitliTam = typeof coverage.complete === 'boolean' ? coverage.complete : true;
+
+  return {
+    complete: kayitliTam && failedEngines.length === 0,
+    expectedRunsPerEngine: Number(coverage.expectedRunsPerEngine) > 0 ? Number(coverage.expectedRunsPerEngine) : 0,
+    configuredEngines,
+    completedEngines,
+    failedEngines,
+    engines,
+  };
+}
+
 /** Yeni coverage alanı olmayan eski metriklerde de motor kapsamını güvenli biçimde çıkarır. */
 export function summarizeMetricCoverage(metric) {
   const self = metric?.selfMentions || {};
+  const byEngineHam = self.byEngine && typeof self.byEngine === 'object' ? self.byEngine : {};
+  /* ⚠️ SIRA: önce kaydın kendi kapsamı, sonra türetme. Ters sıra bu bulgunun
+     ta kendisiydi (daraltılmış listeden tamamlık çıkarmak). */
+  const kayitli = kayitliKapsamOzeti(self.coverage, byEngineHam);
+  if (kayitli) return kayitli;
+
   const configuredEngines = Array.isArray(self.engines) ? self.engines : [];
-  const byEngine = self.byEngine && typeof self.byEngine === 'object' ? self.byEngine : {};
+  const byEngine = byEngineHam;
   const explicitExpected = Number(self.coverage?.expectedRunsPerEngine || 0);
   const inferredExpected = Math.max(0, ...configuredEngines.map((id) => Number(byEngine[id]?.totalRuns || 0)));
   const expectedRunsPerEngine = explicitExpected || inferredExpected;

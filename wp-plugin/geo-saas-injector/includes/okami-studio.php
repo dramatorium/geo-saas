@@ -40,8 +40,16 @@ const OKAMI_TIMESTAMP_WINDOW = 300;
 /** Kullanılmış nonce'ların saklandığı transient öneki. */
 const OKAMI_NONCE_PREFIX = 'okami_nonce_';
 
-/** Bu connector sürümü (makbuzda gider). */
-const OKAMI_CONNECTOR_VERSION = '2.0.0';
+/**
+ * Bu connector sürümü (makbuzda gider).
+ *
+ * ⚠️ 2.1.0'da DEĞİŞEN DAVRANIŞ: geri alma artık GELEN manifestin `seo` bloğunu
+ *    uyguluyor (yerel `last_known_good` yalnız manifest gelmediğinde, çevrimdışı
+ *    kurtarma olarak). Makbuz da hangi kaynağın uygulandığını söylüyor.
+ *    Sunucu bu sürümü `receipt.connectorVersion` alanında kaydediyor, yani
+ *    hangi sitenin manifest tabanlı geri almayı yapabildiği ÖLÇÜLEBİLİR.
+ */
+const OKAMI_CONNECTOR_VERSION = '2.1.0';
 
 /**
  * Diğer SEO eklentilerinin KAMUYA AÇIK wordpress.org dizin slug'ları.
@@ -203,20 +211,59 @@ function okami_verify_signature($request, $manifest_hash) {
     return true;
 }
 
-/** Okami'ye dönecek imzalı makbuz. */
-function okami_sign_receipt($manifest_hash) {
+/**
+ * Okami'ye dönecek imzalı makbuz.
+ *
+ * ⚠️⚠️ TEMEL KANONİK DİZE DEĞİŞMEDİ (`receipt-v1\n<hash>\n<ts>\n<nonce>`).
+ *    Node tarafı aynı dizeyi yeniden hesaplıyor
+ *    (`services/connectors/manifest.js` → `verifyReceipt`). Makbuza ALAN
+ *    eklemek serbest, KANONİK DİZEYE eklemek değil: eklenseydi iki dil ayrışır
+ *    ve her teslim `signature_mismatch` ile düşerdi.
+ *
+ * ⚠️⚠️ NE UYGULANDIĞI AYRICA VE İMZALI BİLDİRİLİYOR (08-19 düzeltmesi).
+ *    `appliedHash` protokol gereği manifest özetidir; tek başına "bu içeriği
+ *    gerçekten sizin sisteminiz mi uyguladı" sorusuna cevap vermez, çünkü
+ *    geri alma yolunda uygulanan şey sitenin YEREL kopyası da olabiliyor.
+ *    `appliedSource` hangi kaynağın uygulandığını, `appliedContentHash`
+ *    işlemden SONRAKİ canlı alanların özetini söyler.
+ *
+ * ⚠️ İMZASIZ ALAN, DENETİM ALANI DEĞİLDİR: yol üstünde değiştirilebilir ve
+ *    yine güvenilmez bir cevap verir. Bu yüzden ikinci bir imza
+ *    (`contentSignature`) var ve AYNI timestamp + nonce ile hesaplanıyor,
+ *    yani bu alanlar bu makbuza bağlı, başka bir makbuza taşınamaz.
+ *
+ * @param string      $manifest_hash        Manifest özeti (protokol alanı).
+ * @param string|null $applied_source       'manifest' | 'last_known_good'
+ * @param string|null $applied_content_hash İşlem sonrası canlı alan özeti.
+ */
+function okami_sign_receipt($manifest_hash, $applied_source = null, $applied_content_hash = null) {
     $secret    = okami_shared_secret();
     $timestamp = time();
     $nonce     = bin2hex(random_bytes(16));
     $canonical = implode("\n", array('receipt-v1', $manifest_hash, (string) $timestamp, $nonce));
 
-    return array(
+    $receipt = array(
         'appliedHash'      => $manifest_hash,
         'appliedAt'        => gmdate('c', $timestamp),
         'nonce'            => $nonce,
         'signature'        => hash_hmac('sha256', $canonical, $secret),
         'connectorVersion' => OKAMI_CONNECTOR_VERSION,
     );
+
+    if ($applied_source !== null) {
+        $receipt['appliedSource']      = $applied_source;
+        $receipt['appliedContentHash'] = (string) $applied_content_hash;
+        $receipt['contentSignature']   = hash_hmac('sha256', implode("\n", array(
+            'receipt-content-v1',
+            $manifest_hash,
+            $applied_source,
+            (string) $applied_content_hash,
+            (string) $timestamp,
+            $nonce,
+        )), $secret);
+    }
+
+    return $receipt;
 }
 
 /* ═══════════════════════ Canlı SEO alanları ═══════════════════════ */
@@ -238,11 +285,168 @@ function okami_get_seo($post_id) {
 }
 
 /**
+ * UYGULANAN canlı alanların özeti (makbuzda gider).
+ *
+ * ⚠️ JSON KULLANILMIYOR. PHP ve JS `json_encode` kaçış kuralları ayrışıyor
+ *    (unicode, eğik çizgi) ve bu depoda tam bu yüzden ayrı bir kanonik-JSON
+ *    uygulaması yazılmak zorunda kalındı
+ *    (`includes/connector-v2/class-okami-connector-client.php`). Burada
+ *    UZUNLUK ÖNEKLİ düz bir kodlama var: `alan:baytUzunlugu:degeri`. Ayırıcı
+ *    belirsizliği yok (llms.txt değerinin içinde satır sonu olabilir) ve iki
+ *    dilde de aynı biçimde üretilebilir (JS karşılığı `Buffer.byteLength`).
+ * ⚠️ Alanlar ADA GÖRE sıralanıyor: sıra sabit olmasa aynı içerik iki farklı
+ *    özet üretirdi.
+ */
+function okami_state_hash($post_id) {
+    $seo = okami_get_seo($post_id);
+    ksort($seo);
+    $parcalar = array();
+    foreach ($seo as $alan => $deger) {
+        $ham        = ($deger === null) ? '' : (string) $deger;
+        $parcalar[] = $alan . ':' . strlen($ham) . ':' . $ham;
+    }
+    return hash('sha256', implode("\n", $parcalar));
+}
+
+/**
+ * Gelen SEO gövdesindeki alan adları → bizim iç alan adlarımız.
+ *
+ * ⚠️⚠️ İKİ AYRI ŞEKİL GELİYOR ve ikisi de meşru:
+ *      · üst düzey `seo` bloğu (`services/connectors/wordpressConnector.js`
+ *        → `buildOkamiMeta`): description / canonical / ogImage / schema
+ *      · manifest içindeki `seo` bloğu (`services/studio/seoShape.js`
+ *        → `normalizeSeo`): metaDescription / canonicalUrl / ogImageUrl /
+ *        schemaJson
+ *      Aynı alanın iki adı var; tek bir sözlük tutmak, iki ayrı yazma yolu
+ *      tutmaktan güvenli (bu depoda ikiz kopyaların ayrışması ölçülmüş bir
+ *      hata sınıfı).
+ * ⚠️ SIRA ÖNEMLİ: ilk eşleşen alias kazanır. İkisi birden gelirse üst düzey
+ *    (connector'ın gönderdiği) ad öncelikli; karar deterministik olmalı.
+ */
+function okami_seo_incoming_aliases() {
+    return array(
+        'title'          => array('title'),
+        'description'    => array('description', 'metaDescription'),
+        'canonical'      => array('canonical', 'canonicalUrl'),
+        'robots_index'   => array('robotsIndex'),
+        'robots_follow'  => array('robotsFollow'),
+        'og_title'       => array('ogTitle'),
+        'og_description' => array('ogDescription'),
+        'og_image'       => array('ogImage', 'ogImageUrl'),
+        'twitter_card'   => array('twitterCard'),
+        'schema'         => array('schema', 'schemaJson'),
+        'llms_txt'       => array('llmsTxt'),
+    );
+}
+
+/**
+ * Gelen SEO gövdesini iç alan adlarına indirger.
+ *
+ * ⚠️ OLMAYAN ANAHTAR EKLENMİYOR (null'a çevrilmiyor): "gönderilmedi" ile
+ *    "boşalt" farklı iki niyet ve yazma tarafı bu farkı kullanıyor.
+ *
+ * @return array|null Dizi değilse null.
+ */
+function okami_normalize_incoming_seo($seo) {
+    if (!is_array($seo)) {
+        return null;
+    }
+    $out = array();
+    foreach (okami_seo_incoming_aliases() as $meta => $aliases) {
+        foreach ($aliases as $alias) {
+            if (array_key_exists($alias, $seo)) {
+                $out[$meta] = $seo[$alias];
+                break;
+            }
+        }
+    }
+    return $out;
+}
+
+/**
+ * Alanları post meta'ya yazar. Muhasebe (LKG, applied_hash, makbuz) YOK.
+ *
+ * ⚠️ TEK YAZMA YOLU: teslim de geri alma da buradan geçiyor. İki ayrı yazma
+ *    yolu olsaydı temizleme kuralları (esc_url_raw, sanitize_text_field, schema
+ *    doğrulaması) er ya da geç ayrışırdı.
+ *
+ * @param int   $post_id
+ * @param array $alanlar İç adlara indirgenmiş değerler.
+ * @param bool  $tam     true ise EKSİK alanlar SİLİNİR (tam durum geri yükleme).
+ *                       false ise yalnız gelen alanlar değişir (kısmi teslim).
+ */
+function okami_write_seo_fields($post_id, $alanlar, $tam = false) {
+    if (!is_array($alanlar)) {
+        return;
+    }
+
+    foreach (okami_seo_fields() as $meta) {
+        if (!array_key_exists($meta, $alanlar)) {
+            if ($tam) {
+                // Geri almada eksik alan "bu alan yoktu" demektir; bırakmak,
+                // kötü revision'ın değerini canlıda tutardı.
+                delete_post_meta($post_id, OKAMI_META_PREFIX . $meta);
+            }
+            continue;
+        }
+
+        $value = $alanlar[$meta];
+
+        if ($meta === 'schema') {
+            // Schema: JSON olarak doğrulanıp saklanıyor. Geçersizse HİÇ YAZILMIYOR.
+            if ($value === null || $value === '') {
+                delete_post_meta($post_id, OKAMI_META_PREFIX . 'schema');
+                continue;
+            }
+            $decoded = is_string($value) ? json_decode($value, true) : $value;
+            if (is_array($decoded)) {
+                update_post_meta($post_id, OKAMI_META_PREFIX . 'schema', wp_json_encode($decoded));
+            } elseif ($tam) {
+                /* ⚠️ TAM GERİ YÜKLEMEDE "yazamadım" = "eskisi kalsın" DEĞİLDİR.
+                   Kısmi teslimde bozuk schema'yı yok saymak doğru (dokunma),
+                   ama geri almada aynı davranış kötü revision'ın schema'sını
+                   canlıda bırakırdı ve makbuz "geri aldım" derdi. */
+                delete_post_meta($post_id, OKAMI_META_PREFIX . 'schema');
+            }
+            continue;
+        }
+
+        if ($value === null || $value === '') {
+            delete_post_meta($post_id, OKAMI_META_PREFIX . $meta);
+            continue;
+        }
+        if (is_bool($value)) {
+            update_post_meta($post_id, OKAMI_META_PREFIX . $meta, $value ? '1' : '0');
+            continue;
+        }
+        // Adres alanlarında şema denetimi: javascript: gibi şemalar asla girmemeli.
+        if (in_array($meta, array('canonical', 'og_image'), true)) {
+            $clean = esc_url_raw((string) $value);
+            if ($clean === '') {
+                // Aynı gerekçe schema dalındaki notta: tam geri yüklemede
+                // reddedilen değer, ESKİ değerin canlıda kalması demek olamaz.
+                if ($tam) {
+                    delete_post_meta($post_id, OKAMI_META_PREFIX . $meta);
+                }
+                continue;
+            }
+            update_post_meta($post_id, OKAMI_META_PREFIX . $meta, $clean);
+            continue;
+        }
+        update_post_meta($post_id, OKAMI_META_PREFIX . $meta, sanitize_text_field((string) $value));
+    }
+}
+
+/**
  * Okami SEO alanlarını yazar.
  *
  * ⚠️ ÖNCEKİ HAL `_okami_last_known_good` ALTINDA SAKLANIYOR. Geri alma
  *    sunucudan gelen manifestle çalışıyor ama site yöneticisi Okami'ye
  *    erişemediğinde de elinde bir geri dönüş noktası olmalı.
+ * ⚠️ BU CÜMLE 08-19'A KADAR YALNIZ NİYETTİ: `okami_rest_rollback` gelen
+ *    manifesti hiç okumuyor, her koşulda yerel kopyayı uyguluyordu. Kod artık
+ *    yorumun anlattığı şeyi yapıyor. (Bu depoda "yorum ile kodun ayrışması"
+ *    ölçülmüş bir hata sınıfı; kayıt burada kalsın.)
  */
 function okami_apply_seo($post_id, $seo, $revision_id = null, $manifest_hash = null) {
     /* ⚠️⚠️ AYNI MANİFEST İKİNCİ KEZ GELİRSE GERİ DÖNÜŞ NOKTASI KORUNUYOR
@@ -263,55 +467,10 @@ function okami_apply_seo($post_id, $seo, $revision_id = null, $manifest_hash = n
         update_post_meta($post_id, OKAMI_META_PREFIX . 'last_known_good', wp_json_encode($previous));
     }
 
-    $map = array(
-        'title'         => 'title',
-        'description'   => 'description',
-        'canonical'     => 'canonical',
-        'robotsIndex'   => 'robots_index',
-        'robotsFollow'  => 'robots_follow',
-        'ogTitle'       => 'og_title',
-        'ogDescription' => 'og_description',
-        'ogImage'       => 'og_image',
-        'twitterCard'   => 'twitter_card',
-        'llmsTxt'       => 'llms_txt',
-    );
-
-    foreach ($map as $incoming => $meta) {
-        if (!array_key_exists($incoming, $seo)) {
-            continue;
-        }
-        $value = $seo[$incoming];
-        if ($value === null || $value === '') {
-            delete_post_meta($post_id, OKAMI_META_PREFIX . $meta);
-            continue;
-        }
-        if (is_bool($value)) {
-            update_post_meta($post_id, OKAMI_META_PREFIX . $meta, $value ? '1' : '0');
-            continue;
-        }
-        // Adres alanlarında şema denetimi: javascript: gibi şemalar asla girmemeli.
-        if (in_array($meta, array('canonical', 'og_image'), true)) {
-            $clean = esc_url_raw((string) $value);
-            if ($clean === '') {
-                continue;
-            }
-            update_post_meta($post_id, OKAMI_META_PREFIX . $meta, $clean);
-            continue;
-        }
-        update_post_meta($post_id, OKAMI_META_PREFIX . $meta, sanitize_text_field((string) $value));
-    }
-
-    // Schema: JSON olarak doğrulanıp saklanıyor. Geçersizse HİÇ YAZILMIYOR.
-    if (array_key_exists('schema', $seo)) {
-        if ($seo['schema'] === null || $seo['schema'] === '') {
-            delete_post_meta($post_id, OKAMI_META_PREFIX . 'schema');
-        } else {
-            $decoded = is_string($seo['schema']) ? json_decode($seo['schema'], true) : $seo['schema'];
-            if (is_array($decoded)) {
-                update_post_meta($post_id, OKAMI_META_PREFIX . 'schema', wp_json_encode($decoded));
-            }
-        }
-    }
+    /* ⚠️ KISMİ YAZMA (`$tam = false`): teslimde gönderilmeyen alan DEĞİŞMEZ.
+       Geri alma bunun tersini ister (eksik alan = "yoktu" = sil), o yüzden bu
+       bayrak açıkça geçiliyor. */
+    okami_write_seo_fields($post_id, okami_normalize_incoming_seo($seo), false);
 
     if ($revision_id) {
         update_post_meta($post_id, OKAMI_META_PREFIX . 'revision_id', sanitize_text_field((string) $revision_id));
@@ -391,14 +550,76 @@ function okami_rest_apply($request) {
     okami_apply_seo($post_id, $seo, $request->get_param('revisionId'), $manifest_hash);
     geo_saas_purge_page_cache();
 
+    /* ⚠️ Makbuz "manifest uygulandı" DİYOR ve teslim yolunda bu doğru: yazılan
+       şey isteğin kendi `seo` bloğu. Kaynak yine de AÇIKÇA yazılıyor ki geri
+       alma yolundaki `last_known_good` kaynağıyla aynı makbuz şeklinde
+       karşılaştırılabilsin. */
     return new WP_REST_Response(array(
-        'ok'        => true,
-        'receipt'   => okami_sign_receipt($manifest_hash),
-        'conflicts' => okami_detect_seo_conflicts(),
+        'ok'            => true,
+        'appliedSource' => 'manifest',
+        'receipt'       => okami_sign_receipt($manifest_hash, 'manifest', okami_state_hash($post_id)),
+        'conflicts'     => okami_detect_seo_conflicts(),
     ), 200);
 }
 
-/** Bilinen iyi hale döner. */
+/**
+ * Geri alma isteğinin taşıdığı içerik (varsa).
+ *
+ * ⚠️ İki yerden okunuyor çünkü sunucu gövdeyi iki şekilde kurabiliyor: üst
+ *    düzey `seo` (teslimle aynı şekil) ya da `manifest.seo` (dağıtım kaydının
+ *    kendi bloğu). `WP_REST_Request::get_param` İÇ İÇE BAKMAZ, o yüzden
+ *    manifest ayrıca elle açılıyor (aynı tuzak 08-17'de imza alanlarında
+ *    yaşandı ve tüm teslim yolunu ölü bırakmıştı).
+ *
+ * ⚠️ BOŞ DİZİ "içerik gelmedi" sayılıyor: boş bir blok hiçbir alanı
+ *    değiştirmeden "geri aldım" makbuzu imzalatırdı. `normalizeSeo` gerçek bir
+ *    boş hâli her zaman 11 alanın hepsi null olarak gönderir, yani meşru
+ *    "hiçbir alan yoktu" durumu bu daldan geçmez.
+ *
+ * @return array|null İç adlara indirgenmiş alanlar ya da null.
+ */
+function okami_rollback_payload($request) {
+    $ustduzey = okami_normalize_incoming_seo($request->get_param('seo'));
+    if (is_array($ustduzey) && !empty($ustduzey)) {
+        return $ustduzey;
+    }
+
+    $manifest = $request->get_param('manifest');
+    if (is_array($manifest) && isset($manifest['seo'])) {
+        $ic = okami_normalize_incoming_seo($manifest['seo']);
+        if (is_array($ic) && !empty($ic)) {
+            return $ic;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Geri alma.
+ *
+ * ⚠️⚠️ ÖNCE GELEN MANİFEST, SONRA YEREL KOPYA (08-19 düzeltmesi). Eskiden bu uç
+ *    imzayı sunucunun `manifestHash`i üzerinden doğruluyor, sonra tamamen
+ *    KENDİ `_okami_last_known_good` post meta'sından geri yüklüyor ve makbuzu
+ *    yine o hash ile imzalıyordu. Yani makbuz "H manifestini uyguladım"
+ *    diyordu, uygulanan şey ise sitenin yerel kopyasıydı. İki kopya
+ *    ayrışabiliyor: editör paneli (`save_post`) alanları güncelliyor ama
+ *    `last_known_good`u tazelemiyor, sunucu tarafı ise manifesti
+ *    `SeoConfiguration.lastKnownGood`tan kuruyor. Sonuç canlıda yalan değildi
+ *    (LIVE hâlâ bağımsız sayfa çekimiyle doğrulanıyor), ama makbuz bu ürünün
+ *    DENETİM ARTEFAKTI ve "bunu gerçekten sizin sisteminiz mi uyguladı"
+ *    sorusuna yanlış cevap veriyordu.
+ *
+ * ⚠️⚠️ YEREL KOPYA KALDIRILMADI, İKİNCİ SIRAYA ALINDI. Müşteri Okami'ye
+ *    erişemediğinde (abonelik bitti, ağ koptu, eklenti tek başına çalışıyor)
+ *    sayfasını eski hâline döndürebilmeli; o yol eklentinin en önemli emniyet
+ *    kolu. Manifest gelmezse geri alma ÇALIŞMAYA DEVAM EDER, yalnız makbuz
+ *    hangi kaynağın uygulandığını açıkça söyler (`appliedSource`).
+ *
+ * ⚠️ `last_known_good` BURADA GÜNCELLENMİYOR. Geri dönüş noktasını geri
+ *    almanın kendisiyle ezmek, 08-17'de ölçülen "geri dönüş noktası
+ *    kurtarılamaz şekilde kayboldu" hatasının aynısını üretirdi.
+ */
 function okami_rest_rollback($request) {
     $post_id       = (int) $request->get_param('postId');
     $manifest_hash = (string) $request->get_param('manifestHash');
@@ -415,24 +636,48 @@ function okami_rest_rollback($request) {
         return $verified;
     }
 
-    $raw = get_post_meta($post_id, OKAMI_META_PREFIX . 'last_known_good', true);
-    $previous = $raw ? json_decode($raw, true) : null;
-    if (!is_array($previous)) {
-        return new WP_Error('okami_no_lkg', 'Geri donulecek bilinen iyi hal yok.', array('status' => 409));
+    $gelen = okami_rollback_payload($request);
+
+    if ($gelen !== null) {
+        // Manifest yolu: TAM durum geri yükleme (eksik alan = "yoktu" = sil).
+        okami_write_seo_fields($post_id, $gelen, true);
+        $kaynak = 'manifest';
+        /* Canlı hâl artık bu manifeste karşılık geliyor; özeti yazmak, aynı
+           manifestin ikinci kez teslim edilmesinde geri dönüş noktasını koruyan
+           `$ayni_manifest` kapısını doğru besliyor. */
+        update_post_meta($post_id, OKAMI_META_PREFIX . 'applied_hash', sanitize_text_field($manifest_hash));
+    } else {
+        $raw = get_post_meta($post_id, OKAMI_META_PREFIX . 'last_known_good', true);
+        $previous = $raw ? json_decode($raw, true) : null;
+        if (!is_array($previous)) {
+            return new WP_Error('okami_no_lkg', 'Geri donulecek bilinen iyi hal yok.', array('status' => 409));
+        }
+
+        foreach (okami_seo_fields() as $field) {
+            $value = isset($previous[$field]) ? $previous[$field] : null;
+            if ($value === null || $value === '') {
+                delete_post_meta($post_id, OKAMI_META_PREFIX . $field);
+            } else {
+                update_post_meta($post_id, OKAMI_META_PREFIX . $field, $value);
+            }
+        }
+        $kaynak = 'last_known_good';
+        /* ⚠️ Canlı hâl artık HİÇBİR manifeste karşılık gelmiyor. Eski özeti
+           bırakmak, aynı manifest ikinci kez teslim edildiğinde "zaten
+           uygulanmış" sanılmasına ve geri dönüş noktasının tazelenmemesine yol
+           açardı. */
+        delete_post_meta($post_id, OKAMI_META_PREFIX . 'applied_hash');
     }
 
-    foreach (okami_seo_fields() as $field) {
-        $value = isset($previous[$field]) ? $previous[$field] : null;
-        if ($value === null || $value === '') {
-            delete_post_meta($post_id, OKAMI_META_PREFIX . $field);
-        } else {
-            update_post_meta($post_id, OKAMI_META_PREFIX . $field, $value);
-        }
-    }
     update_post_meta($post_id, OKAMI_META_PREFIX . 'rolled_back_at', gmdate('c'));
+    update_post_meta($post_id, OKAMI_META_PREFIX . 'rollback_source', $kaynak);
     geo_saas_purge_page_cache();
 
-    return new WP_REST_Response(array('ok' => true, 'receipt' => okami_sign_receipt($manifest_hash)), 200);
+    return new WP_REST_Response(array(
+        'ok'            => true,
+        'appliedSource' => $kaynak,
+        'receipt'       => okami_sign_receipt($manifest_hash, $kaynak, okami_state_hash($post_id)),
+    ), 200);
 }
 
 /* ═══════════════════════ Ön yüz çıktısı ═══════════════════════ */

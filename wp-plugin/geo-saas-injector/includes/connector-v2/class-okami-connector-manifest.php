@@ -428,7 +428,13 @@ if (!class_exists('Okami_Connector_Manifest', false)) {
                 'storedAt'       => gmdate('c'),
                 'siteUrl'        => home_url('/'),
                 'plugin'         => array(
-                    'version'    => defined('GEO_SAAS_VERSION') ? GEO_SAAS_VERSION : '1.14.0',
+                    /* ⚠️ YEDEK BOŞ, SABİT SÜRÜM DEĞİL. Burada elle yazılmış bir
+                       sürüm dördüncü kopya olur ve sabit güncellenince
+                       eskiyerek YANLIŞ sürüm bildirir; hangisinin doğru
+                       olduğu sunucudan anlaşılamaz. Sunucu tarafı boş dizeyi
+                       `null`a çeviriyor (`optionalVersion`), yani boş yedek
+                       "bilinmiyor" demek: yanlış sayı bildirmekten iyi. */
+                    'version'    => defined('GEO_SAAS_VERSION') ? GEO_SAAS_VERSION : '',
                     'wpVersion'  => isset($GLOBALS['wp_version']) ? (string) $GLOBALS['wp_version'] : '',
                     'phpVersion' => PHP_VERSION,
                 ),

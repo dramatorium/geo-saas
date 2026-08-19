@@ -91,14 +91,49 @@ export async function getWorkspacePlanAccess(workspaceId, { db = prisma } = {}) 
         `planPackageId` ise geçmiş bir ödemenin izi. İkisi normalde bir arada
         oluşmaz (`createOneTimeCheckout` aboneliği olanı engelliyor), ama
         öncelik tanımsız kalmasın diye burada sabitleniyor. */
-  const packageId = abonelikOvergusuGecerli(subscription)
-    ? subscription.packageId
-    : (workspace.planPackageId || null);
-  return {
-    plan,
-    packageId,
-    limits: packageId ? getPaketLimitleri(plan, packageId) : { ...getPlanLimits(plan) },
-  };
+  /* ⚠️⚠️ TERMİNAL ABONELİĞİN PAKETİ DE OKUNUR (2026-08-19 güvenlik düzeltmesi).
+     ÖLÇÜLEN AÇIK: `abonelikIptalEt` yalnız `status`u CANCELED yapıyor,
+     `Workspace.plan` BİLEREK ücretli kademede kalıyor (dönem sonuna kadar
+     erişim) ve `abonelikDevraldi` `planPackageId`i null'lamış oluyor. Terminal
+     durumda paketi TAMAMEN düşürünce iki paket kaynağı da susuyordu ve müşteri
+     kademenin TAMAMINI alıyordu. Ölçüm (₺9.000'lik `seo-danismanlik`, tek
+     düğmeye basmak yeterli):
+       ONCE  (ACTIVE)  : injector:false boostRuns:0  contentDrafts:0  manualScans:2  rakip:3
+       SONRA (CANCELED): injector:true  boostRuns:30 contentDrafts:30 manualScans:30 rakip:25
+     Yani İPTAL ETMEK, ödenmemiş hakları AÇIYORDU. 08-14 ve 08-18'de kapatılan
+     "ödediğin kadar yetki" deliğinin ÜÇÜNCÜ yoldan geri açılması.
+
+     ⚠️ PAKETİ OKUMAK GÜVENLİ, ÇÜNKÜ PAKET YALNIZ KISITLAR: `kisitlayiciBirlesim`
+        tek yönlü (boolean `taban && paket`, sayı `Math.min`). Bayat bir paket
+        satırı hiçbir hakkı AÇAMAZ, yalnız kapatabilir. Bu yüzden "bayat satır
+        özellik açar" korkusu yapısal olarak imkânsız; asıl risk tersiydi.
+
+     ⚠️⚠️ SIRA ÖNEMLİ, iki paket birbirinin yerine geçmez. Müşteri A paketinden
+        çıkıp tek çekimle B paketini aldıysa canlı yetki B'dir; bayat A satırı
+        B'yi ezerse müşteri ÖDEDİĞİ paketin kısıtını değil eskisininkini alır.
+        Bu yüzden bayat abonelik en SONA konuyor. */
+  const aktifAbonelikPaketi = abonelikOvergusuGecerli(subscription) ? subscription.packageId : null;
+  const bayatAbonelikPaketi = subscription?.packageId || null;
+  const packageId = aktifAbonelikPaketi || workspace.planPackageId || bayatAbonelikPaketi;
+  if (!packageId) return { plan, packageId: null, limits: { ...getPlanLimits(plan) } };
+
+  const limits = getPaketLimitleri(plan, packageId);
+  /* ⚠️⚠️ BAYAT PAKET YALNIZ KISITLAR, YÜKSELTEMEZ. "Paket tek yönlüdür" kuralının
+     TEK istisnası `taramaSikligi`: `kisitlayiciBirlesim` orada paketin kademeyi
+     YUKARI çekmesine izin veriyor (kademe `scheduledScans` veriyorsa). Yani
+     iptal edilmiş `kurumsal-danismanlik` satırı, PRO kademede tarama sıklığını
+     HAFTALIK'tan GÜNLÜK'e çıkarabiliyordu: ödenmemiş bir hak ve doğrudan para
+     yakan bir hak (günlük nöbet = tenant başına haftada 240 yerine günde 240
+     sağlayıcı çağrısı).
+     ⚠️ Bunu mevcut `iptal edilmiş Kurumsal abonelik günlük tarama vermez`
+        testi yakaladı; paket kaynağını bayat satıra genişletirken gözden
+        kaçmıştı. Kayıt için: "paket yalnız kısıtlar" cümlesi TAM DOĞRU değil,
+        bu tek alan istisna ve yeni bir istisna eklenirse burası da güncellenmeli
+        (`test/plan-paket-limitleri.test.js` bunu kilitliyor). */
+  const bayatKaynak = !aktifAbonelikPaketi && !workspace.planPackageId;
+  if (bayatKaynak) limits.taramaSikligi = getPlanLimits(plan).taramaSikligi;
+
+  return { plan, packageId, limits };
 }
 
 /**

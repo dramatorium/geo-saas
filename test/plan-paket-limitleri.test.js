@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import prisma from '../services/db/prisma.js';
 import { requirePlanFeature, assertTenantInjectorAccess } from '../middleware/planAccess.js';
 import { getWorkspacePlanAccess, TERMINAL_ABONELIK_DURUMLARI } from '../services/billing/planLimits.js';
+import { getPlanLimits } from '../config/plans.js';
 import { TERMINAL_SUBSCRIPTION_STATUSES } from '../services/payments/paymentService.js';
 import { tenantDashboard } from '../controllers/dashboardController.js';
 import { updateWorkspacePlan } from '../controllers/adminController.js';
@@ -95,13 +96,76 @@ test('abonelik satırı YOKSA yalnız kademe limitleri (eski kayıtların geçi�
   assert.equal(access.limits.injector, true, 'PRO kademesi injector veriyor, kimsenin hakkı kapanmıyor');
 });
 
-test('iptal/ödenmemiş abonelik övergüsü UYGULANMAZ (bayat satır özellik açmasın)', async () => {
-  // Plan FREE'ye düşürüldü ama BillingSubscription satırı packageId ile duruyor.
+test('iptal/ödenmemiş abonelik bir hakkı AÇAMAZ (bayat satır kademeyi genişletmesin)', async () => {
+  /* ⚠️ BU TEST 2026-08-19'da YENİDEN YAZILDI. Eski hâli `access.packageId`in
+     terminal durumda `null` OLMASINI şart koşuyordu ve tam olarak o kural
+     bir güvenlik açığıydı (bir alttaki teste bak). Testin korumak istediği
+     asıl değişmez "bayat satır özellik AÇMASIN"dı; onu paket kimliğinin
+     yokluğuyla değil, LİMİTLERİN kendisiyle ölçmek gerekiyordu. */
   await prisma.workspace.update({ where: { id: WS }, data: { plan: 'FREE' } });
   abonelikEkle('yapay-zeka-danismanlik', 'CANCELED');
   const access = await getWorkspacePlanAccess(WS);
-  assert.equal(access.packageId, null, 'terminal abonelik paket övergüsü vermez');
+  assert.equal(access.plan, 'FREE');
+  const free = getPlanLimits('FREE');
   assert.equal(access.limits.injector, false, 'iptal sonrası injector kapalı');
+  assert.equal(access.limits.boostRuns, free.boostRuns, 'bayat paket kotayı büyütemez');
+  assert.equal(access.limits.manualScans, free.manualScans, 'bayat paket tarama hakkı ekleyemez');
+  assert.equal(access.limits.otomatikAiTaramasi, false, 'bayat paket nöbeti açamaz');
+});
+
+test('⚠️⚠️ ABONELİĞİ İPTAL ETMEK ÖDENMEMİŞ HAKKI AÇMIYOR', async () => {
+  /* ÖLÇÜLEN AÇIK (2026-08-19). `abonelikIptalEt` yalnız `status`u CANCELED
+     yapıyor; `Workspace.plan` BİLEREK ücretli kademede kalıyor (müşteri dönem
+     sonuna kadar erişimini koruyor) ve `abonelikDevraldi` sağlama sırasında
+     `planPackageId`i null'lamış oluyor. Terminal durumda paket övergüsünü
+     tamamen düşürünce İKİ paket kaynağı da susuyor ve müşteri kademenin
+     TAMAMINI alıyordu. Ölçüm:
+       ONCE  (ACTIVE)  : injector:false boostRuns:0  manualScans:2  rakip:3
+       SONRA (CANCELED): injector:true  boostRuns:30 manualScans:30 rakip:25
+     Yani ₺9.000'lik paketi alıp tek düğmeye basan müşteri ₺15.000-20.000'lik
+     hakları açıyordu; abone olup iptal etmek tekrarlanabilir olduğu için
+     döngü kurulabiliyordu.
+
+     ⚠️ Bu, iki DOĞRU kararın kesişiminde doğan bir delikti ve iki test onu
+        ayrı ayrı yeşil gösteriyordu: biri "iptalden sonra plan PRO kalır"
+        diyor, öteki "terminal abonelik övergü vermez" diyor. Kesişimini
+        (plan ücretli + abonelik terminal) hiçbiri ölçmüyordu. */
+  await prisma.workspace.update({
+    where: { id: WS },
+    data: { plan: 'PRO', planPackageId: null },
+  });
+  abonelikEkle('seo-danismanlik', 'ACTIVE');
+  const once = await getWorkspacePlanAccess(WS);
+
+  /* `abonelikIptalEt`in veritabanına YAPTIĞI TEK ŞEY: */
+  await prisma.billingSubscription.update({
+    where: { workspaceId: WS },
+    data: { status: 'CANCELED', canceledAt: new Date() },
+  });
+  const sonra = await getWorkspacePlanAccess(WS);
+
+  for (const alan of ['injector', 'boostRuns', 'contentDrafts', 'manualScans',
+    'competitorsPerSite', 'otomatikAiTaramasi', 'rakipAiOlcumu']) {
+    assert.deepEqual(
+      sonra.limits[alan], once.limits[alan],
+      `iptal "${alan}" hakkını değiştirdi (${JSON.stringify(once.limits[alan])} -> `
+      + `${JSON.stringify(sonra.limits[alan])}); iptal etmek yetki GENİŞLETEMEZ`,
+    );
+  }
+});
+
+test('bayat abonelik paketi, tek çekimle alınan CANLI paketi EZMİYOR', async () => {
+  /* Sıra kuralının nöbetçisi. Müşteri A paketinden çıkıp tek çekimle B'yi
+     aldıysa canlı yetki B'dir. Bayat A satırı öne geçerse müşteri ödediği
+     paketin değil eskisinin kısıtını alır. */
+  await prisma.workspace.update({
+    where: { id: WS },
+    data: { plan: 'PRO', planPackageId: 'yapay-zeka-danismanlik' },
+  });
+  abonelikEkle('seo-danismanlik', 'CANCELED');
+  const access = await getWorkspacePlanAccess(WS);
+  assert.equal(access.packageId, 'yapay-zeka-danismanlik', 'canlı tek çekim paketi kazanmalı');
+  assert.equal(access.limits.injector, true, 'ödenen paketin hakkı bayat satır yüzünden kapanmamalı');
 });
 
 // ───────── TERS YÖN: kademe TAVAN, paket genişletemez (08-14 ikinci tur) ─────────
@@ -211,4 +275,62 @@ test('dashboard tenant detayı: yapay-zeka → injectorAllowed true', async () =
   const res = mockRes();
   await tenantDashboard(mockReq({ user: { role: 'CLIENT', workspaceId: WS }, params: { id: TENANT } }), res);
   assert.equal(res.body.planAccess.injectorAllowed, true);
+});
+
+/* ───── BAYAT PAKET HİÇBİR ALANDA KADEMEDEN GENİŞ OLAMAZ (katalog geneli) ───── */
+
+test('⚠️⚠️ bayat paket HİÇBİR alanda kademeden daha geniş değil (tüm paket × kademe)', async () => {
+  /* Bu testin sebebi somut: "paket yalnız kısıtlar" cümlesi TAM DOĞRU DEĞİL.
+     `kisitlayiciBirlesim` bir alanda paketin kademeyi YUKARI çekmesine izin
+     veriyor (`taramaSikligi`, kademe `scheduledScans` verdiğinde). Terminal
+     abonelik satırının paketi okunmaya başlayınca iptal edilmiş
+     `kurumsal-danismanlik` PRO kademede tarama sıklığını GÜNLÜK'e çıkarıyordu:
+     ödenmemiş bir hak ve tenant başına haftada 240 yerine GÜNDE 240 sağlayıcı
+     çağrısı demek.
+
+     ⚠️ Tek alan adı yazmak yerine katalogun TAMAMI geziliyor: ileride
+        `kisitlayiciBirlesim`e ikinci bir yükseltme yolu eklenirse, o alanın
+        adını kimse buraya yazmasa bile bu test kırılır. */
+  const { listBillingPackages } = await import('../config/plans.js');
+  const SIKLIK_SIRASI = { HAFTALIK: 1, 'GÜNLÜK': 2 };
+  const genisMi = (anahtar, bayat, kademe) => {
+    if (typeof kademe === 'boolean') return bayat === true && kademe === false;
+    if (typeof kademe === 'number') return bayat > kademe;
+    if (anahtar === 'taramaSikligi') return (SIKLIK_SIRASI[bayat] || 0) > (SIKLIK_SIRASI[kademe] || 0);
+    if (anahtar === 'manualScanPeriod') return kademe === 'LIFETIME' && bayat !== 'LIFETIME';
+    return false;
+  };
+
+  const paketler = listBillingPackages().map((p) => p.id);
+  assert.ok(paketler.length >= 3, 'katalog okunamadı');
+  const ihlaller = [];
+
+  for (const kademe of ['FREE', 'PRO', 'AGENCY']) {
+    const kademeLimitleri = getPlanLimits(kademe);
+    for (const paket of paketler) {
+      for (const durum of TERMINAL_ABONELIK_DURUMLARI) {
+        await prisma.workspace.update({
+          where: { id: WS },
+          data: { plan: kademe, planPackageId: null },
+        });
+        abonelikEkle(paket, durum);
+        const { limits } = await getWorkspacePlanAccess(WS);
+        for (const [anahtar, kademeDeger] of Object.entries(kademeLimitleri)) {
+          if (genisMi(anahtar, limits[anahtar], kademeDeger)) {
+            ihlaller.push(
+              `${kademe} + ${durum} ${paket}: ${anahtar} ${JSON.stringify(kademeDeger)} -> `
+              + `${JSON.stringify(limits[anahtar])}`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  assert.deepEqual(
+    ihlaller, [],
+    `Bayat (terminal) abonelik paketi kademeyi GENİŞLETTİ. Paket yalnız kısıtlamalı; `
+    + `yeni bir yükseltme yolu eklendiyse services/billing/planLimits.js içindeki `
+    + `bayat-kaynak kısıtlaması da güncellenmeli:\n${ihlaller.join('\n')}`,
+  );
 });

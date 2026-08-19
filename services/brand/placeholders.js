@@ -32,10 +32,42 @@ export const PLACEHOLDERS = Object.freeze({
   '[HIZMET_BOLGELERI]': 'serviceAreas',
 });
 
-/** Kilitlenebilir kritik alanlar. */
+/**
+ * Kilitlenebilir kritik alanlar.
+ *
+ * ⚠️⚠️ `offerings` ve `certifications` LİSTEDEN ÇIKARILDI (08-19 hata
+ *    düzeltmesi). Liste dokuz alan sunuyordu, doğrulayıcı üçünü uyguluyordu;
+ *    kalanların altısı kilitliyken değerleri üretilen metinde düz geçiyor ve
+ *    SESSİZCE kabul ediliyordu (ölçüldü). Dördü (`address`, `legalName`,
+ *    `warrantyTerms`, `deliveryTerms`) artık gerçekten uygulanıyor
+ *    (validator.js → checkLockedFields), ikisi ise UYGULANAMAZ:
+ *
+ *      · İkisinin de bir YER TUTUCUSU yok. Kilidin tanımı "değeri yazma, yer
+ *        tutucuyu yaz"; jetonu olmayan alanda söylenecek bir şey kalmıyor.
+ *        Jeton eklemek tek başına yetmez: `[HIZMETLER]` bir LİSTEYİ temsil eder,
+ *        cümlenin içine deterministik olarak yerleştirilemez ("[HIZMETLER]
+ *        yapıyoruz" gibi bir cümle Türkçe olmaz).
+ *      · `aiWriter.buildBrandContext` bu ikisini kilit durumuna BAKMADAN
+ *        prompt"a tam değeriyle veriyordu, yani kilit prompt tarafında da
+ *        hiçbir şey yapmıyordu.
+ *      · Kapalı dünya bu iki alanı ZATEN koruyor ve kilitten bağımsız
+ *        uyguluyor: profilde tanımlı olmayan hizmet/sertifika iddiası
+ *        BRAND_SERVICE_UNKNOWN / BRAND_CERTIFICATION_UNKNOWN ile bloklanıyor.
+ *
+ *    Uygulanmayan bir kilidi listede bırakmak, olmayan bir korumayı satmaktı.
+ *
+ * ⚠️ PANELDE HÂLÂ DOKUZ KUTU VAR (`panel/08-studio.js` → STUDIO_KILITLENEBILIR).
+ *    Bu turda panel dosyalarına dokunulmadı; o iki kutu işaretlenip
+ *    kaydedilirse `brandProfile.setLockedFields` 400 döner ve hata mesajı izin
+ *    verilen alanları TEK TEK yazar. Sessiz bir yalan yerine gürültülü bir
+ *    ret; yine de panel listesinden bu iki madde ÇIKARILMALI.
+ *
+ * ⚠️ `serviceAreas` bilerek EKLENMEDİ: jetonu var ama kilit talebi yok ve
+ *    listeye eklemek panel ile ters yönde bir ayrışma daha üretirdi.
+ */
 export const LOCKABLE_FIELDS = Object.freeze([
   'phone', 'email', 'address', 'legalName', 'foundingYear',
-  'warrantyTerms', 'deliveryTerms', 'offerings', 'certifications',
+  'warrantyTerms', 'deliveryTerms',
 ]);
 
 const TOKEN_RE = /\[[A-Z_]+\]/g;

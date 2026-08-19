@@ -142,3 +142,102 @@ test('YANLIS parola kilitsizken de 401 (davranis degismedi)', async () => {
   assert.equal(sonuc.kod, 401);
   assert.equal(sonuc.token, false);
 });
+
+/* ─────────── GÜRÜLTÜ SALDIRISI: sayacı sulandırarak kilidi kapatma ─────────── */
+
+test('⚠️⚠️ DENETİM KAYDINA GÜRÜLTÜ BASMAK KİLİDİ KAPATMIYOR', async () => {
+  /* ÖLÇÜLEN AÇIK (2026-08-19). `countRecentAuthFailures` penceredeki EN YENİ
+     1000 satırı çekip sayımı BELLEKTE yapıyordu (`orderBy createdAt desc` +
+     `take: AUTH_FAIL_SCAN_CAP`). Saldırgan pencereye 1000'den fazla ALAKASIZ
+     başarısızlık yazınca kurbanın satırları o pencerenin dışına düşüyor ve
+     üç sayaç da sıfırlanıyordu:
+       GURULTUSUZ : {byEmail:20, byIp:20, byEmailIp:20} -> sert kilit AÇIK
+       GURULTULU  : {byEmail:0,  byIp:0,  byEmailIp:0}  -> kilit YOK
+
+     ⚠️⚠️ SALDIRGAN GÜRÜLTÜYÜ KENDİSİ ÜRETEBİLİYORDU ve bedava değildi sadece,
+        KENDİ KENDİNİ BESLİYORDU: `login_locked` satırları da sayılan eylemler
+        arasında, yani kilit çalıştıkça sayaca daha çok satır giriyordu.
+        `authLimiter` 10/dk/IP olduğu için birkaç vekil IP yetiyor; üstelik o
+        sınırlayıcı `passOnStoreError: true` ile fail-open, yani Redis
+        titrediğinde geriye HİÇ fren kalmıyordu.
+
+     ⚠️ Kodun kendi yorumu tavan için "kilit kararını etkilemez" diyordu.
+        Yorum yanlıştı ve yanlış olduğunu hiçbir test görmüyordu. */
+  const { countRecentAuthFailures } = await import('../services/audit/auditLog.js');
+  const T0 = Date.now();
+  let n = 0;
+  const yaz = (email, ip, msOnce) => prisma.auditLog.create({
+    data: {
+      id: `g${n += 1}`,
+      action: 'login_failed',
+      ip,
+      targetType: 'email',
+      targetId: email,
+      meta: { email },
+      createdAt: new Date(T0 - msOnce),
+    },
+  });
+
+  for (let i = 0; i < 20; i += 1) await yaz('kurban@x.com', '9.9.9.9', 10 * 60 * 1000 + i);
+  const temiz = await countRecentAuthFailures({ email: 'kurban@x.com', ip: '9.9.9.9', now: T0 });
+  assert.equal(temiz.byEmailIp, 20, 'ön koşul kurulamadı: gürültüsüz sayım yanlış');
+
+  /* Eski tavanın BEŞ KATI. Tavan geri gelirse bu sayı onu kesin aşar. */
+  for (let i = 0; i < 5000; i += 1) {
+    await yaz(`gurultu${i}@z.com`, `7.7.7.${i % 250}`, 60 * 1000 - (i % 60) * 10);
+  }
+  const gurultulu = await countRecentAuthFailures({ email: 'kurban@x.com', ip: '9.9.9.9', now: T0 });
+
+  assert.deepEqual(
+    { byEmail: gurultulu.byEmail, byIp: gurultulu.byIp, byEmailIp: gurultulu.byEmailIp },
+    { byEmail: temiz.byEmail, byIp: temiz.byIp, byEmailIp: temiz.byEmailIp },
+    'gürültü sayacı sulandırdı: kilit alakasız satır yazılarak kapatılabiliyor',
+  );
+});
+
+test('sayım penceresi GERÇEKTEN uygulanıyor (eski satır kilit üretmiyor)', async () => {
+  /* Sayımın veritabanına taşınması penceredeki `gte` süzgecini de oraya
+     taşıdı; pencere sessizce kaybolursa 365 günlük tablo kilit üretmeye başlar
+     ve meşru kullanıcılar kapıda kalır. Ters yönün nöbetçisi. */
+  const { countRecentAuthFailures } = await import('../services/audit/auditLog.js');
+  const T0 = Date.now();
+  for (let i = 0; i < 30; i += 1) {
+    await prisma.auditLog.create({
+      data: {
+        id: `eski${i}`,
+        action: 'login_failed',
+        ip: '1.1.1.1',
+        targetType: 'email',
+        targetId: 'eski@x.com',
+        meta: { email: 'eski@x.com' },
+        createdAt: new Date(T0 - 60 * 60 * 1000),
+      },
+    });
+  }
+  const sayim = await countRecentAuthFailures({ email: 'eski@x.com', ip: '1.1.1.1', now: T0 });
+  assert.deepEqual(sayim, { byEmail: 0, byIp: 0, byEmailIp: 0 }, '15 dk penceresi uygulanmıyor');
+});
+
+test('e-posta sayacı `targetId`den okunuyor (yalnız meta.email taşıyan satır sayılmaz)', async () => {
+  /* ⚠️ Bu, düzeltmenin AÇIK BEDELİ ve bilerek kabul edildi: dağıtımdan
+     önce yazılmış satırlar `targetId` taşımıyor, yani ilk 15 dakika e-posta
+     ekseninde sayılmıyorlar. Pencere kısa olduğu için kendiliğinden kapanıyor.
+     Test bunu bir sürpriz değil, YAZILI bir davranış olarak kilitliyor.
+     ⚠️ IP ekseni etkilenmiyor: `ip` düz kolon, eski satırlar da sayılıyor. */
+  const { countRecentAuthFailures } = await import('../services/audit/auditLog.js');
+  const T0 = Date.now();
+  for (let i = 0; i < 9; i += 1) {
+    await prisma.auditLog.create({
+      data: {
+        id: `bayat${i}`,
+        action: 'login_failed',
+        ip: '2.2.2.2',
+        meta: { email: 'bayat@x.com' }, // targetId YOK (dağıtım öncesi şekil)
+        createdAt: new Date(T0 - 1000),
+      },
+    });
+  }
+  const sayim = await countRecentAuthFailures({ email: 'bayat@x.com', ip: '2.2.2.2', now: T0 });
+  assert.equal(sayim.byEmail, 0, 'eski satırlar e-posta ekseninde sayılmamalı (belgeli davranış)');
+  assert.equal(sayim.byIp, 9, 'IP ekseni eski satırlarda da çalışmaya devam etmeli');
+});

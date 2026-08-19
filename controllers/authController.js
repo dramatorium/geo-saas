@@ -126,14 +126,20 @@ export async function login(req, res) {
   const parolaDogru = Boolean(user) && await bcrypt.compare(password, user.password);
 
   if (kilitli && !parolaDogru) {
-    await recordAudit({ action: 'login_locked', ip: req.ip, meta: { email, byEmail: fails.byEmail, byIp: fails.byIp } });
+    /* ⚠️ `targetType`/`targetId` ŞART: kilit sayacı e-postayı BURADAN okuyor
+       (`countRecentAuthFailures`). `meta.email` geriye uyum için duruyor ama
+       `Json?` kolonuna `where` yazılamadığı için sayımda kullanılamıyor.
+       Bu satır düşerse kilit e-posta ekseninde SESSİZCE körelir. */
+    await recordAudit({ action: 'login_locked', ip: req.ip, targetType: 'email', targetId: email,
+      meta: { email, byEmail: fails.byEmail, byIp: fails.byIp } });
     throw new AppError('Çok fazla başarısız giriş denemesi. Lütfen birkaç dakika sonra tekrar deneyin.', 429, {
       code: 'TOO_MANY_ATTEMPTS',
     });
   }
 
   if (!parolaDogru) {
-    await recordAudit({ action: 'login_failed', userId: user?.id || null, ip: req.ip, meta: { email } });
+    await recordAudit({ action: 'login_failed', userId: user?.id || null, ip: req.ip,
+      targetType: 'email', targetId: email, meta: { email } });
     throw new AppError('Geçersiz kimlik bilgileri.', 401);
   }
   // E-posta doğrulama NON-BLOCKING (register=onboarding akışı): doğrulanmamış kullanıcı
@@ -196,7 +202,11 @@ export async function login(req, res) {
       }
     }
     if (!ok2fa) {
-      await recordAudit({ action: 'login_2fa_failed', userId: user.id, ip: req.ip });
+      /* ⚠️ Bu satır ESKİDEN e-postayı HİÇ yazmıyordu, yani `login_2fa_failed`
+         sayaca yalnız IP ekseninde giriyordu: parolayı bilip 2FA'da takılan
+         saldırgan e-posta kilidini hiç tetiklemiyordu. */
+      await recordAudit({ action: 'login_2fa_failed', userId: user.id, ip: req.ip,
+        targetType: 'email', targetId: email });
       throw new AppError('Geçersiz 2FA kodu.', 401, { code: 'INVALID_2FA' });
     }
   }

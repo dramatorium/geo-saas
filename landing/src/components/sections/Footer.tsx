@@ -79,6 +79,30 @@ const COLS = [
       /* ⚠️ Vaka sayfası bu kolonda, "Şirket"te DEĞİL: ziyaretçi için bu bir
          kaynak (karar verirken okunur), kurumsal bilgi değil. */
       { t: "Başarı hikayeleri", h: "/basari-hikayeleri" },
+      /* ——— ÜÇ KATEGORİ KAPISI (08-19) ———
+         ⚠️⚠️ NEDEN FOOTER, NEDEN NAV DEĞİL: ölçüldü. Nav hapı `w-fit` ve
+            bugünkü beş bağlantıyla 747px; üç kategori daha eklenince 963px
+            oluyor. 1024px'te ekranda toplam 61px pay kalıyor (kenar başına
+            30px), 768px'te ise hap viewport'u 65px AŞIYOR, yani masaüstü
+            menüsünün açıldığı ilk genişlikte yatay taşma başlıyor. Nav.tsx
+            zaten "bağlantı eklerken hapın taşmadığını ÖLÇ" diyor; ölçüm
+            eklememeyi söylüyor.
+         ⚠️ Ayrı kolon olarak da eklenemez: `grid12` toplamı tam 12
+            (İletişim 4 + dört bağlantı kolonu 2'şer). Beşinci bağlantı
+            kolonu toplamı 14'e çıkarır ve bir kolon sessizce alt satıra
+            düşer; aynı sınıf hata 08-08'de zaten ölçülmüştü (aşağıdaki
+            ızgara notuna bak).
+         ⚠️ ETİKETLER 1024px'E GÖRE SEÇİLDİ: orada bu hücre 140px (1200px+ ta
+            170px). Ölçüm: "GEO görünürlüğü" 129px, "SEO ve içerik" 95px,
+            "AI danışmanlığı" 108px, hepsi tek satıra sığıyor. "Danışmanlık
+            rehberleri" 161px ölçüldü ve 1024-1150px bandında iki satıra
+            kırılıyordu, o yüzden kullanılmadı.
+         ⚠️ "Rehber" (üstteki satır) ÜRÜNÜN KULLANIM REHBERİ, bunlar konu
+            rehberi kapısı. Etiketlerde bilerek "rehber" kelimesi geçmiyor,
+            yoksa aynı kolonda iki farklı şeye aynı ad verilmiş olurdu. */
+      { t: "GEO görünürlüğü", h: "/geo" },
+      { t: "SEO ve içerik", h: "/seo" },
+      { t: "AI danışmanlığı", h: "/danismanlik" },
     ],
   },
   {
@@ -172,8 +196,12 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
                 kalmıştı, toplam 15 ediyordu ve "Şirket" sessizce alt satıra
                 düşüyordu (ölçüldü: y51 vs y304). Kolon eklersen/çıkarırsan bu
                 toplamı yeniden hesapla.
-                ⚠️ 2 kolon ≈ 170px (1140px kap, 24px boşluk): en uzun etiket
-                   "KVKK Aydınlatma" ~130px, sığıyor. Daha dar yapma. */}
+                ⚠️ 2 kolon = 170px (1140px kap, 24px boşluk) AMA YALNIZ
+                   1200px'in üstünde. 1024px'te (lg'nin ilk genişliği) aynı
+                   hücre 140px ölçüldü ve asıl sınır orası. En uzun iki
+                   etiket: "GEO görünürlüğü" 129px, "KVKK Aydınlatma" 126px;
+                   ikisi de 140'a sığıyor. Yeni etiket eklerken 1024px'te
+                   ölç, 1512'de değil. */}
             <div className="col-span-full sm:col-span-3 lg:col-span-4">
               <h2 className="lab">İletişim</h2>
               <ul className="mt-4 flex flex-col gap-1">

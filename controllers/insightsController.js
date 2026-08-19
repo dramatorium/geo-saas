@@ -29,6 +29,7 @@ import {
   calculateTrustSignalScore,
 } from '../services/insights/performanceScore.js';
 import {
+  KOTA_SAHIPLERI,
   approveContentDraft,
   generateTenantContentDrafts,
   listTenantContentDrafts,
@@ -44,7 +45,12 @@ import {
   publishContentDraftToWordpress,
 } from '../services/content/wordpressPublisher.js';
 import { getAiTrafficSummary, getAiCrawlSummary } from '../services/attribution/aiTraffic.js';
-import { trackTenantSerpRank, getSerpRankHistory, summarizeCompetitorRanks } from '../services/seo/serpRank.js';
+import {
+  SERP_AKTORLERI,
+  trackTenantSerpRank,
+  getSerpRankHistory,
+  summarizeCompetitorRanks,
+} from '../services/seo/serpRank.js';
 import { crawlTenantSite, crawlCompetitorSite, getTechnicalCrawlHistory, getCompetitorCrawls } from '../services/seo/technicalCrawl.js';
 import { assembleEntityAudit } from '../services/seo/entityAudit.js';
 import { buildSectorBenchmark } from '../services/insights/sectorBenchmark.js';
@@ -1234,9 +1240,38 @@ export async function getContentDrafts(req, res) {
   res.status(200).json({ error: false, drafts });
 }
 
+/**
+ * POST /api/v1/insights/:tenantId/content-drafts/generate
+ *
+ * ⚠️⚠️ ÜRETENDEKİ KAPIYA İKİ BİLGİ GEÇİRİLİYOR (08-19), ikisi de zorunlu:
+ *   `aktor`      → `req.user.role`. `usageGuard` ve `requirePlanFeature` ADMIN'i
+ *                  zaten bypass ediyor; üretendeki kapı bunu bilmezse operatörün
+ *                  müşteri adına taslak üretme yolu sessizce kapanırdı. Değer
+ *                  JWT'den geliyor, istek gövdesinden DEĞİL (taklit edilemez).
+ *   `kotaSahibi` → `usageGuard` bu istekte ZATEN rezervasyon açtıysa
+ *                  (`req.usageReservation`) üreten İKİNCİSİNİ AÇMAMALI, yoksa tek
+ *                  istek müşteriden iki hak yakar ve `settleUsage` yalnız birini
+ *                  kapatır. Rezervasyon yoksa (ADMIN bypass'ı ya da bu ucu
+ *                  `usageGuard`sız çağıran yeni bir rota) sahiplik ÜRETENDE kalır,
+ *                  yani kota yine de yanar: fail-closed.
+ * ⚠️ Kapı kapanırsa üreten FIRLATMIYOR, `{skipped, skipKod}` döndürüyor
+ *    (`services/queue/jobSkip.js` sözleşmesi). Uç bunu 201 gibi gösteremez:
+ *    PLAN → 403, KOTA → 402, yani rota kapılarının verdiği yanıtla aynı dil.
+ */
 export async function generateContentDrafts(req, res) {
-  const drafts = await generateTenantContentDrafts(req.params.tenantId);
-  res.status(201).json({ error: false, drafts });
+  const sonuc = await generateTenantContentDrafts(req.params.tenantId, {
+    aktor: req.user?.role || null,
+    kotaSahibi: req.usageReservation?.id ? KOTA_SAHIPLERI.CAGIRAN : KOTA_SAHIPLERI.URETEN,
+  });
+  if (!Array.isArray(sonuc)) {
+    const kota = sonuc?.skipKod === 'KOTA';
+    throw new AppError(
+      sonuc?.skipped || 'İçerik taslağı üretimi bu hesapta kapalı.',
+      kota ? 402 : 403,
+      { code: kota ? 'USAGE_LIMIT_REACHED' : 'PLAN_UPGRADE_REQUIRED', feature: 'contentDrafts' },
+    );
+  }
+  res.status(201).json({ error: false, drafts: sonuc });
 }
 
 export async function approveContentDraftHandler(req, res) {
@@ -1418,7 +1453,12 @@ export async function getSerpRank(req, res) {
 /** POST /api/v1/insights/:tenantId/serp-rank/track — rank'i şimdi ölç (ADMIN; SerpApi ücretli). */
 export async function trackSerpRank(req, res) {
   const { tenantId } = req.params;
-  const result = await trackTenantSerpRank(tenantId);
+  /* ⚠️ `aktor: MANUEL` = operatörün bilerek harcadığı düğme (rota
+     `checkRole(['ADMIN'])` arkasında). Üretendeki kapı PLAN sorusunu bu aktör
+     için sormuyor; PAYLAŞILAN SerpApi BÜTÇE tavanı ise burada da geçerli, yani
+     bu uç anahtarı tek başına boşaltamaz. Gerekçe `services/seo/serpRank.js` →
+     `serpUretimKapisi` başlığında. */
+  const result = await trackTenantSerpRank(tenantId, { aktor: SERP_AKTORLERI.MANUEL });
   /* ⚠️⚠️ ARIZA 200 DÖNMÜYOR (08-17 hata düzeltmesi). Servis hatayı yutup
      `{skipped:true, reason:'error', error: err.message}` döndürüyor ve uç
      `result.skipped ? 200 : 201` yazdığı için ARIZA `200 error:false` olarak
@@ -1431,6 +1471,11 @@ export async function trackSerpRank(req, res) {
   if (result.skipped && result.reason === 'error') {
     throw new AppError('Sıralama ölçümü tamamlanamadı, sonuç kaydedilmedi. Bir süre sonra tekrar deneyin.', 502, { code: 'SERP_RANK_FAILED' });
   }
+  /* ⚠️ BÜTÇE/PLAN ATLAMASI BİLEREK 200 (402/429 DEĞİL): bu uçta `skipped:true`
+     zaten bir POLİTİKA cevabı sözleşmesi (`no_serpapi_key`, `no_queries` aynı
+     yoldan dönüyor) ve panel bu şekli okuyor. 08-17'de düzeltilen sınıf ARIZAYI
+     200 göstermekti; kapı kararı arıza değil. Gövde `reason` + insan-okur `sebep`
+     taşıyor, üstelik servis tarafında WARN log da yazılıyor. */
   res.status(result.skipped ? 200 : 201).json({ error: false, ...result });
 }
 

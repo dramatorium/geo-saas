@@ -285,6 +285,17 @@ export const wordpressConnector = {
           documentId: document.id,
           revisionId: envelope?.manifest?.revisionId || null,
           manifestHash,
+          /* ⚠️⚠️ MANİFEST GÖVDEYE KONUYOR (08-19). Eklenti geri almayı artık
+             GELEN manifestin `seo` bloğundan uygulayabiliyor; yerel
+             `_okami_last_known_good` yalnız manifest gelmediğinde kullanılıyor.
+             Bu satır olmadan eklenti tarafındaki yetenek ÖLÜ KALIR: makbuz
+             "H manifestini uyguladım" derken uygulanan şey sitenin kendi
+             kopyası olur ve iki kopya ayrışabilir (`save_post` alanları
+             güncelliyor ama LKG'yi tazelemiyor).
+             ⚠️ İMZAYI BOZMAZ: kanonik dize gövdeyi kapsamıyor (yalnız
+                metot/yol/timestamp/nonce/manifestHash). Eski sürüm eklenti bu
+                alanı görmezden gelir ve yerel dala düşer, yani geriye uyumlu. */
+          manifest: envelope?.manifest || null,
         },
         headers: {
           Authorization: authHeader(connection.username, password),

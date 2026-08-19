@@ -90,70 +90,54 @@ export async function pruneAuditLogs({ retentionDays = 365, now = Date.now(), db
 const AUTH_FAIL_ACTIONS = ['login_failed', 'login_2fa_failed', 'login_locked'];
 
 /**
- * Son `withinMs` içindeki başarısız giriş denemelerini e-posta ve IP'ye göre sayar.
- * Mevcut `login_failed` (meta.email'li) + `login_2fa_failed` audit kayıtlarını kaynak
- * alır → ekstra tablo/sayaç yok. Hesap-bazlı brute-force kilidi (IP-bazlı authLimiter'a EK).
- * createdAt penceresi JS'te filtrelenir (fakePrisma `gte` bağımlılığı + taşınabilirlik;
- * başarısız giriş hacmi düşük + audit 365g'e budanır → ucuz). Defansif: model yoksa 0/0.
- * @returns {Promise<{ byEmail:number, byIp:number }>}
+ * Başarısız giriş sayımı. Üç sayaç, üçü de VERİTABANINDA sayılıyor.
+ *
+ * ⚠️⚠️ ESKİ SÜRÜM SAYIMI BELLEKTE YAPIYORDU VE KİLİT ATLATILABİLİYORDU
+ *    (2026-08-19'da ölçüldü). Pencereden `orderBy createdAt desc` + `take 1000`
+ *    ile EN YENİ 1000 satır çekilip JS'te sayılıyordu. Saldırgan pencereye
+ *    1000'den fazla ALAKASIZ başarısızlık yazınca kurbanın satırları o
+ *    pencerenin dışına düşüyor ve ÜÇ SAYAÇ DA SIFIRLANIYORDU:
+ *      GURULTUSUZ : {byEmail:20, byIp:20, byEmailIp:20} -> sert kilit AÇIK
+ *      GURULTULU  : {byEmail:0,  byIp:0,  byEmailIp:0}  -> kilit YOK
+ *    Fonksiyonun kendi yorumu tavan için "kilit kararını etkilemez" diyordu;
+ *    ölçüm tersini söyledi. Gürültüyü saldırgan üretebiliyor (her `login_locked`
+ *    satırı da sayıya girdiği için saldırgan gürültüyü kendisi besliyordu) ve
+ *    geriye kalan tek fren `authLimiter`, o da Redis düşünce fail-open.
+ *
+ * ⚠️ SAYIM ARTIK SATIR ÇEKMİYOR. Üç ayrı `count`, her biri kendi `where`i ile.
+ *    Tavan gereksiz kaldı: gürültü sayımı etkileyemez, çünkü her sayaç yalnız
+ *    kendi öznesinin satırlarını sayıyor. `@@index([action, createdAt])`
+ *    pencereyi daraltıyor, kalan süzgeç (targetId/ip) küçük küme üzerinde.
+ *    Ağdan satır geçmediği için eski sürümün DoS gerekçesi de kapanıyor.
+ *
+ * ⚠️⚠️ E-POSTA `targetId`DE, `meta`DA DEĞİL. `meta` bir `Json?` kolonu ve
+ *    içine `where` yazmak sağlayıcıya özgü (`path`/`equals`); sahte istemci de
+ *    desteklemiyor. `targetId` düz `String?` ve bu üç eylemde başka bir şey
+ *    için KULLANILMIYOR. `recordAudit` çağıranları `targetType: 'email'` ile
+ *    birlikte yazıyor; `meta.email` GERİYE UYUM için duruyor.
+ * ⚠️ Dağıtımdan sonraki ilk 15 dakikada eski satırlar (yalnız `meta.email`
+ *    taşıyanlar) e-posta sayacına girmez. Pencere 15 dakika olduğu için
+ *    kendiliğinden kapanıyor; kalıcı bir boşluk değil.
  */
-/**
- * Sayım için taranacak EN FAZLA satır. Kilit eşiklerinin (e-posta 5, IP 20)
- * çok üstünde tutuluyor: kararı etkilemez, patolojik hacmi keser.
- */
-const AUTH_FAIL_SCAN_CAP = 1000;
-
 export async function countRecentAuthFailures({ email, ip, withinMs = 15 * 60 * 1000, now = Date.now(), db = prisma } = {}) {
-  if (!db?.auditLog?.findMany) return { byEmail: 0, byIp: 0, byEmailIp: 0 };
-  const cutoff = now - withinMs;
-  let rows;
+  if (!db?.auditLog?.count) return { byEmail: 0, byIp: 0, byEmailIp: 0 };
+  const cutoff = new Date(now - withinMs);
+  const wantEmail = email ? String(email).toLowerCase() : null;
+  const taban = { action: { in: AUTH_FAIL_ACTIONS }, createdAt: { gte: cutoff } };
   try {
-    /* ⚠️⚠️ PENCERE SORGUYA TAŞINDI + TAVAN KONDU (08-17 hata düzeltmesi).
-       Eskiden 365 GÜNLÜK tablonun TAMAMI belleğe çekilip JS'te süzülüyordu ve
-       gerekçesi "başarısız giriş hacmi düşük" idi. Ama hacim SALDIRGANIN
-       kontrolünde: kilit e-posta başına 5, IP başına 20 / 15 dk olduğu için IP
-       döndüren biri satır yazmaya sınırsız devam eder ve yazdığı her satır
-       BUNDAN SONRAKİ HER GİRİŞİ yavaşlatır. Kaba hesap: 100 IP ≈ günde 192 bin
-       satır, 30 günde ~5,7 milyon satır ve hepsi her girişte ağdan geçiyor.
-       `authLimiter` `passOnStoreError: true` olduğu için Redis düşerse
-       10/dk tavanı da kalkıyor.
-       Ölçüldü: 100.000 satır, hepsi pencere dışı, sonuç `{byEmail:0, byIp:0}`.
-       ⚠️ `gte` desteklemeyen sahte istemci için JS süzgeci AYNEN duruyor; sorgu
-          süzgeci onu değiştirmiyor, yalnız ağdan gelen satırı sınırlıyor.
-       ⚠️ Tavan eşiklerin çok üstünde (20 × 50): kilit kararını etkilemez ama
-          patolojik hacmi keser. */
-    rows = await db.auditLog.findMany({
-      where: { action: { in: AUTH_FAIL_ACTIONS }, createdAt: { gte: new Date(cutoff) } },
-      orderBy: { createdAt: 'desc' },
-      take: AUTH_FAIL_SCAN_CAP,
-    });
+    const [byEmail, byIp, byEmailIp] = await Promise.all([
+      wantEmail ? db.auditLog.count({ where: { ...taban, targetId: wantEmail } }) : 0,
+      ip ? db.auditLog.count({ where: { ...taban, ip } }) : 0,
+      wantEmail && ip ? db.auditLog.count({ where: { ...taban, targetId: wantEmail, ip } }) : 0,
+    ]);
+    return { byEmail, byIp, byEmailIp };
   } catch (err) {
+    /* ⚠️ FAIL-OPEN BİLEREK: sayım patlarsa girişi tamamen kapatmak, saldırıdan
+       çok meşru kullanıcıyı vurur. Kilit ikinci katman; birinci katman
+       `authLimiter`. */
     logger.warn('[audit] başarısız-giriş sayımı hatası (fail-open)', { error: err.message });
     return { byEmail: 0, byIp: 0, byEmailIp: 0 };
   }
-  const wantEmail = email ? String(email).toLowerCase() : null;
-  let byEmail = 0;
-  let byIp = 0;
-  let byEmailIp = 0;
-  for (const r of rows || []) {
-    if (new Date(r.createdAt).getTime() < cutoff) continue;
-    const rowEmail = r.meta && typeof r.meta === 'object' ? String(r.meta.email || '').toLowerCase() : '';
-    const emailUyuyor = Boolean(wantEmail) && rowEmail === wantEmail;
-    const ipUyuyor = Boolean(ip) && r.ip === ip;
-    if (emailUyuyor) byEmail += 1;
-    if (ipUyuyor) byIp += 1;
-    /* ⚠️⚠️ ÜÇÜNCÜ SAYAÇ, KİLİDİN ASIL DAYANAĞI (08-18). İki eski sayaç bir
-       ikilem üretiyordu ve ikisinin de bir yanı yanlıştı:
-         · `byEmail` (tüm IP'ler): saldırgan 5 ayrı IP'den 5 yanlış deneme
-           yapınca hesabın MEŞRU SAHİBİ dışarıda kalıyordu (08-17'de ölçüldü),
-         · `byIp` (tüm e-postalar): eşiği yüksek, tek hesaba yoğunlaşan
-           saldırıyı geç yakalıyor.
-       (e-posta, IP) çifti ikisini de çözüyor: saldırganın IP'si o hesap için
-       kilitleniyor, sahibin IP'si hiç etkilenmiyor. Sert kilit (doğru parolayı
-       da reddeden) YALNIZ bu sayaca ve `byIp`ye bakıyor. */
-    if (emailUyuyor && ipUyuyor) byEmailIp += 1;
-  }
-  return { byEmail, byIp, byEmailIp };
 }
 
 export default { recordAudit, listAuditLogs, pruneAuditLogs, countRecentAuthFailures };

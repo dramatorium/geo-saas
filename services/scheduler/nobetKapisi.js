@@ -20,14 +20,20 @@
  *      - `services/notifications/reportGenerator.js` → `generateWeeklyReport`
  *        kapıyı KENDİ İÇİNDE koşturuyor (tek çağıranı nöbet).
  *      - `services/seo/serpRank.js` → `otonomSerpRankTakibi` (otonom giriş noktası).
- *        ⚠️ `trackTenantSerpRank` BİLEREK kapısız kaldı: ikinci çağıranı
- *        `controllers/insightsController.js` → `POST /serp-rank/track` ve o rota
- *        `checkRole(['ADMIN'])` arkasında; operatörün "şimdi ölç" düğmesini plan
- *        kapatmamalı (aynı ayrım `contentDrafts.js`te de var:
- *        `autoGenerateContentDrafts` kapılı, `generateTenantContentDrafts` rota
- *        kapılı). YENİ BİR OTOMATİK ÇAĞIRAN (cron/nöbet) yazan kişi
- *        `otonomSerpRankTakibi`yi çağırmak zorunda; `test/nobet-ucretli-adim-kapisi.test.js`
- *        içindeki statik nöbetçi `services/scheduler/` altında ham çağrıyı yakalar.
+ *
+ * ⚠️⚠️ YUKARIDAKİ SON MADDE 08-19'DA DEĞİŞTİ. O tarihe kadar burada
+ *    "`trackTenantSerpRank` BİLEREK kapısız kaldı" yazıyordu; gerekçe ADMIN ucunun
+ *    (`POST /serp-rank/track`, `checkRole(['ADMIN'])`) plan tarafından
+ *    kapatılmaması gerektiğiydi. Doğruydu ama eksikti: çekirdek fonksiyon o hâliyle
+ *    HİÇBİR tavan taşımıyordu, yani yeni bir çağıran ücretli SerpApi çağrısını
+ *    sınırsız yapabilirdi. Bugünkü hâl (`serpRank.js` → `serpUretimKapisi`):
+ *      PLAN kapısı  → yalnız `aktor: OTONOM` için (ADMIN muafiyeti KORUNDU),
+ *      BÜTÇE kapısı → herkese (tenant başına aylık SerpApi arama tavanı).
+ *    Bu modül (`otonomAdimKapisi`) PLAN kapısının kendisi olarak kullanılmaya
+ *    devam ediyor; değişen şey NEREDEN çağrıldığı.
+ *    YENİ BİR OTOMATİK ÇAĞIRAN yazan kişi `otonomSerpRankTakibi`yi çağırmalı ya da
+ *    `aktor: SERP_AKTORLERI.OTONOM` geçmelidir; `test/kapi-uretende.test.js`
+ *    içindeki statik nöbetçi izin listesi dışındaki ham çağrıyı yakalar.
  *
  * ⚠️ NEDEN `scheduledScans` ANAHTARI: yeni bir plan bayrağı `config/plans.js`e
  *    yazmak gerekirdi, o dosya bu turlarda BAŞKA BİR AJANDA. `scheduledScans`

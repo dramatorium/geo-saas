@@ -1337,11 +1337,18 @@ const STUDIO_KILITLENEBILIR = [
   ['address', 'Adres'],
   ['legalName', 'Resmî ad'],
   ['foundingYear', 'Kuruluş yılı'],
-  ['offerings', 'Hizmet/ürünler'],
   ['warrantyTerms', 'Garanti koşulları'],
   ['deliveryTerms', 'Teslimat koşulları'],
-  ['certifications', 'Sertifikalar'],
 ];
+/* ⚠️⚠️ `offerings` VE `certifications` LİSTEDEN ÇIKARILDI (08-19). Sunucudaki
+   `LOCKABLE_FIELDS` dokuz alandan yediye indi: o ikisinin yer tutucusu yok ve
+   liste değerleri bir cümleye deterministik yerleştirilemiyor, yani kilit
+   doğrulanamıyordu (uygulanmayan bir kilidi göstermek, olmayan bir korumayı
+   satmaktı). Panel listesi güncellenmezse kutular görünmeye devam ediyor ve
+   işaretlenince `setLockedFields` HTTP 400 dönüyor: o tenant, kutuları
+   temizleyene kadar HİÇBİR kilidi kaydedemiyor.
+   ⚠️ Bu iki alan korumasız kalmıyor; kapalı dünya doğrulaması onları zaten
+      `BRAND_SERVICE_UNKNOWN` / `BRAND_CERTIFICATION_UNKNOWN` ile kolluyor. */
 
 async function studioMarkaProfili(tid) {
   const kap = document.getElementById('studio-brand');

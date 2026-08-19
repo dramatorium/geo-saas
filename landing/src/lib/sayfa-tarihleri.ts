@@ -32,6 +32,11 @@ export const SAYFA_TARIHI = {
   "/sss": "2026-08-08",
   "/rehber": "2026-08-07",
   "/geo": "2026-08-11",
+  /* ⚠️ `/seo` ve `/danismanlik` 08-19'da açıldı (o güne kadar 404'tü).
+     Tarih içeriğin gerçekten yazıldığı gün; "her deploy'da bugün"
+     yazma kuralı dosyanın başında. */
+  "/seo": "2026-08-19",
+  "/danismanlik": "2026-08-19",
   "/basari-hikayeleri": "2026-08-07",
   "/basari-hikayeleri/lagant-yapi": "2026-08-07",
   "/blog": "2026-08-06",

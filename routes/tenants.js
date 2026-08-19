@@ -7,6 +7,7 @@ import { asyncHandler } from '../middleware/errorHandler.js';
 import { dashboardLimiter, onboardingLimiter, tenantWriteLimiter as writeLimiter } from '../middleware/rateLimiters.js';
 import { authenticate, authenticateOnboarding, requireTenantAccess } from '../middleware/auth.js';
 import { usageGuard } from '../middleware/usageGuard.js';
+import { settleUsage } from '../middleware/usageSettle.js';
 import { requirePlanFeature } from '../middleware/planAccess.js';
 import { USAGE_OPERATIONS } from '../services/billing/usageService.js';
 import {
@@ -54,7 +55,17 @@ router.post('/validate-url', authenticateOnboarding, writeLimiter, asyncHandler(
    hesap bunu sınırsız çağırabilirdi (contentDrafts/boostRuns'ta üç turdur
    kapatılan kaçağın aynısı). Elle rakip eklemek AÇIK, keşif ücretli. */
 router.post('/discover-competitors', authenticateOnboarding, writeLimiter, requirePlanFeature('competitorDiscovery'), asyncHandler(discoverTenantCompetitors));
-router.get('/onboarding/:trackerId', authenticateOnboarding, asyncHandler(getOnboardingStatus));
+/* ⚠️⚠️ LİMİTLEYİCİ BURADA AÇIKÇA YAZILI OLMAK ZORUNDA. Aşağıdaki
+   `router.use(dashboardLimiter)` bu satırın ALTINDA duruyor ve Express ara
+   katmanları sırayla işlediği için bu rotayı KAPSAMIYOR. Alttaki gerekçe
+   bloğu limitleyicinin sebebi olarak tam bu ucu gösteriyordu, ama uç sınırın
+   dışında kalmıştı: sihirbaz burayı 4 saniyede bir yokluyor ve her istek
+   `citationMetric.findMany take:100` koşturuyor.
+   ⚠️ Rotayı `router.use(dashboardLimiter)` satırının altına TAŞIMA: o zaman
+      blanket `authenticateOnboarding` kapısı da devreye girer ve bu ucun
+      üstündeki gevşetme gerekçesi (kayıt sonrası e-postası doğrulanmamış
+      kullanıcı sihirbazı bitirebilmeli) bozulur. */
+router.get('/onboarding/:trackerId', authenticateOnboarding, dashboardLimiter, asyncHandler(getOnboardingStatus));
 
 // Pahalı işlemler abonelik kullanım limitleriyle korunur. Erişim workspace-scoped.
 router.post(
@@ -159,7 +170,40 @@ router.post(
 // Sorgu yönetimi (#10): düzenle/sil/ağırlıklandır + versiyon. Kota-bağımsız, workspace-scoped.
 router.get('/:id/queries', requireTenantAccess((req) => req.params.id), asyncHandler(getQueries));
 router.put('/:id/queries', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(saveQueries));
-router.post('/:id/queries/regenerate', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(regenerateQueries));
+/* ⚠️⚠️ BU UÇ 08-19'A KADAR KAPISIZDI VE DOSYANIN EN PAHALI UCUYDU.
+   Ölçüm (istek başına): `generateAll` Gemini + OpenAI'ı PARALEL çağırıyor (2
+   ücretli çağrı) + `classifyQueriesFunnel` 1 çağrı; huni 429'da OpenAI'a
+   düşerse 4. Tek fren `tenantWriteLimiter` (30/dk) idi, yani dakikada 90-120
+   ücretli LLM çağrısı. Aynı dosyada 20 satır yukarıdaki `discover-competitors`
+   TAM BU gerekçeyle (`competitorDiscovery`) kapatılmıştı; istek başına 1-4
+   çağrı yapan uç kapatılıp 3-4 çağrı yapan bu uç atlanmıştı.
+   ⚠️ SIRA `content-drafts/generate` kalıbının aynısı: limitleyici → plan kapısı
+      → kota rezervasyonu → `settleUsage`. Limitleyici en önde ki reddedilen
+      istek plan/kota sorgularını hiç açmasın.
+   ⚠️ KAPI `aiVisibility`, kova `MANUAL_SCAN`:
+      · Bu uç ÖLÇÜMÜN GİRDİSİNİ (`Tenant.trackedQueries`) değiştiriyor, yani
+        AI görünürlük ölçümünün parçası. AI ölçümü satmayan bir pakette sorgu
+        setini yeniden üretmek anlamsız (o pakette ölçüm hiç koşmuyor).
+      · Kova ayrımı YENİ AÇILAMIYOR: `USAGE_OPERATIONS` ve kota eşlemesi
+        `services/billing/usageService.js`te ve o dosya bu turda kapsam dışı.
+        Var olan kovalar içinde anlamca en yakını ölçüm kovası; `CONTENT_DRAFT`
+        kovası SEO paketinde 0 olduğu için "Planınız içerik taslağı üretimi
+        içermiyor" gibi ALAKASIZ bir cümle üretirdi.
+   ⚠️⚠️ ÜRÜN DAVRANIŞI DEĞİŞTİ: sorgu yeniden üretimi artık AI görünürlük
+      taraması hakkından düşüyor (`manualScans`; FREE ömür boyu 1, SEO ayda 2,
+      Yapay Zeka 30). Bedava değil, çünkü hiçbir zaman bedava değildi; bedeli
+      şimdiye kadar bize yazılıyordu. */
+router.post(
+  '/:id/queries/regenerate',
+  writeLimiter,
+  requireTenantAccess((req) => req.params.id),
+  requirePlanFeature('aiVisibility'),
+  usageGuard(USAGE_OPERATIONS.MANUAL_SCAN, {
+    tenantId: (req) => req.params.id,
+    reason: (req) => `api:queries-regenerate:${req.params.id}`,
+  }),
+  asyncHandler(settleUsage(regenerateQueries, { reason: 'queries-regenerate-failed' })),
+);
 router.post('/:id/queries/restore', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(restoreQueries));
 
 export default router;

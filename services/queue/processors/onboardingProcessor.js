@@ -13,6 +13,8 @@ import { discoverCompetitors, detectLocation } from '../../analytics/discoveryEn
 import {
   attachUsageReservation,
   consumeUsageReservation,
+  reserveUsage,
+  USAGE_OPERATIONS,
 } from '../../billing/usageService.js';
 import { refreshTenantSemantics } from '../../analytics/pythonBridge.js';
 import { refreshTenantReviews } from '../../reviews/googlePlaces.js';
@@ -161,6 +163,47 @@ async function createOrUpdateWorkspaceTenant({ workspaceId, profile, businessTyp
   }
 }
 
+/**
+ * Kurulumun İLK ATIF TARAMASI için ölçüm hakkı ayırır.
+ *
+ * ⚠️⚠️ NEDEN VAR (08-19 ölçümü). `firstScan` işi kuyruğa `usageReservationId`
+ *    OLMADAN giriyordu, yani hiçbir kovadan düşmüyordu. Tek fren `usageGuard
+ *    (ONBOARDING)` idi ve o kova SİTE sayıyor: `usageCount` ONBOARDING dalında
+ *    yalnız AKTİF tenant + RESERVED rezervasyon sayıyor, tüketilmiş
+ *    `UsageEvent`i saymıyor ve `deleteTenant` satırı SERT siliyor. Sonuç
+ *    ölçüldü: FREE hesap siteyi silip yeniden ekleyerek slotu sınırsız kez
+ *    açabiliyor ve her turda ilk tarama 120 sağlayıcı çağrısı yakıyordu
+ *    (5 sorgu × 3 tekrar × 8 motor), üstüne rakip başına 40 daha.
+ *    `config/plans.js` FREE'yi "ömür boyu 1 tarama" diye satıyor; bu satır o
+ *    vaadi UYGULUYOR, yeni bir kısıt getirmiyor.
+ *
+ * ⚠️ KOVA `MANUAL_SCAN` (yani `manualScans`): ölçümün kendi kovası. FREE'de
+ *    ömür boyu 1, `seo-danismanlik`te ayda 2, Yapay Zeka'da 30.
+ * ⚠️ ÜRÜN DAVRANIŞI DEĞİŞTİ: hakkı bitmiş bir hesapta İKİNCİ kurulumun ilk
+ *    taraması KOŞMAZ (kurulumun kendisi tamamlanır, varlık üretimi ve rakip
+ *    keşfi etkilenmez). Bilinçli: alternatifi, ödenmemiş ölçümü sınırsız
+ *    vermek.
+ * ⚠️ WORKSPACE'SİZ TENANT (operatör/pilot) MUAF: aynı kural işlemcinin plan
+ *    kapısında da yazılı (`aiOlcumKapisi`), destek taraması kapanmamalı.
+ * ⚠️ TEKRAR GÜVENLİĞİ: onboarding işi `attempts:5`. İkinci denemede bu satır
+ *    yeni bir rezervasyon açabilir; FREE'de açamaz (hak zaten tükendi, `null`
+ *    döner), ücretli pakette açarsa `enqueueCitationScan` tekilleştirmesi işi
+ *    yutar ve o rezervasyonu HEMEN bırakır (`services/queue/index.js`).
+ */
+export async function ilkTaramaHakkiniAyir({ tenantId, workspaceId }) {
+  if (!workspaceId) return { calissin: true, rezervasyonId: null, sebep: null };
+  const rezervasyon = await reserveUsage({
+    workspaceId,
+    tenantId,
+    operation: USAGE_OPERATIONS.MANUAL_SCAN,
+    reason: `onboarding-first-scan:${tenantId}`,
+  });
+  if (!rezervasyon) {
+    return { calissin: false, rezervasyonId: null, sebep: 'AI görünürlük ölçüm hakkı kalmadı' };
+  }
+  return { calissin: true, rezervasyonId: rezervasyon.id, sebep: null };
+}
+
 export async function processOnboarding(job) {
   const { url, workspaceId } = job.data;
   if (!url) throw new Error('onboarding: "url" gerekli.');
@@ -237,21 +280,76 @@ export async function processOnboarding(job) {
     logger.warn('[onboarding] rakip keşfi atlandı (degrade)', { tenantId: tenant.id, error: err.message });
   }
 
-  // 5) İlk müşteri atıf taraması onboarding işleminin içinde başlatılır.
-  await enqueueCitationScan({
-    tenantId: tenant.id,
-    workspaceId,
-    firstScan: true,
-    includedInOnboarding: true,
-  });
+  /* 5) İlk müşteri atıf taraması onboarding işleminin içinde başlatılır.
+        Kota gerekçesi `ilkTaramaHakkiniAyir` üstünde. */
+  const ilkTarama = await ilkTaramaHakkiniAyir({ tenantId: tenant.id, workspaceId });
+  if (ilkTarama.calissin) {
+    await enqueueCitationScan({
+      tenantId: tenant.id,
+      workspaceId,
+      firstScan: true,
+      includedInOnboarding: true,
+      usageReservationId: ilkTarama.rezervasyonId,
+    });
+  } else {
+    /* ⚠️ FIRLATMIYOR: kurulum başarılı sayılır. Ölçüm hakkının bitmiş olması
+       bir arıza değil, plan kararı; `attempts:5` ile beş kez tekrarlamanın
+       anlamı yok ve kurulumun geri kalanı (varlık üretimi, sorgu seti, rakip
+       satırları) müşteriye zaten teslim edildi. */
+    logger.warn('[onboarding] ilk atıf taraması atlandı (ölçüm hakkı yok)', {
+      tenantId: tenant.id, workspaceId, sebep: ilkTarama.sebep,
+    });
+    /* ⚠️⚠️ KULLANICIYA SÖYLENİYOR, YALNIZ LOG'A YAZILMIYOR. İlk sürümde tek
+       kayıt `logger.warn` idi ve müşteri şunu görüyordu: site eklendi, kurulum
+       "tamamlandı" dedi, ama görünürlük ekranı sonsuza kadar boş. Sebebi
+       hiçbir yüzeyde yoktu. Bu, deponun defalarca kapattığı "sessiz eksik"
+       sınıfının aynısı: arıza yok, yalnız açıklanmayan bir yokluk var.
+       `AnomalyLog` panelin zili ve tenant uyarı bandı tarafından okunuyor,
+       yani kullanıcı hem sebebi hem çözümü (hak yenilenmesi ya da yükseltme)
+       görüyor.
+       ⚠️ BEST-EFFORT: anomali yazılamazsa kurulum yine başarılı sayılır;
+          kaydın kendisi teslim edilmiş bir ürünü geri alamaz. */
+    try {
+      await prisma.anomalyLog.create({
+        data: {
+          tenantId: tenant.id,
+          severity: 'WARNING',
+          description: `Site eklendi ama ilk AI görünürlük ölçümü çalıştırılamadı: ${ilkTarama.sebep}. `
+            + 'Ölçüm hakkınız yenilendiğinde ya da paketinizi yükselttiğinizde "Yeni Tarama" ile başlatabilirsiniz.',
+        },
+      });
+    } catch { /* anomali kaydı best-effort; kurulumu bozma */ }
+  }
 
   // 6) Semantik içerik-boşluğu skorları (Python mikroservis). Rakipleri gerçek
   //    sayfa metniyle karşılaştırır. Servis/scrape kapalıysa fallback ile devam — onboarding bozulmaz.
   await refreshTenantSemantics(tenant.id);
 
   if (job.data.usageReservationId) {
-    const consumed = await consumeUsageReservation(job.data.usageReservationId, { tenantId: tenant.id });
-    if (!consumed.ok) {
+    /* ⚠️⚠️ `try` 08-19'DA EKLENDİ. `consumeUsageReservation` KENDİSİ de
+       fırlatabiliyor (`serializable()` P2034'ü üç kez deneyip pes ediyor) ve o
+       yol yakalanmıyordu: aşağıdaki `ok:false` sözleşmesi yalnız dönüş
+       değerini kapsıyor. Fırlatan yolda `attempts:5` devreye giriyor ve TÜM
+       kurulum (site çekimi, SSS/sameAs/yorum LLM'leri, sorgu üretimi, rakip
+       keşfi, ilk tarama) 4 kez daha koşuyordu; tam olarak 08-17'de kapatılan
+       sınıfın yakalanmamış ikizi. Borç zaten `damgalaTuketimHatasi` ile
+       damgalanıyor, yani `settlePendingConsumptions` satırı sonradan
+       CONSUMED'a çekecek: kaybedilen muhasebe değil, yalnız zaman. */
+    let consumed = { ok: false, sebep: 'istisna' };
+    try {
+      consumed = await consumeUsageReservation(job.data.usageReservationId, { tenantId: tenant.id });
+    } catch (err) {
+      logger.error('[usage] üretim yapıldı, kullanım YAZILAMADI (istisna, yeniden denenmeyecek)', {
+        reservationId: job.data.usageReservationId,
+        tenantId: tenant.id,
+        is: 'onboarding',
+        // Sağlayıcı/DB hatasını yutma: kodu ve mesajı olduğu gibi taşı.
+        hataKodu: err?.code || null,
+        hata: err?.message || null,
+        sonrasi: 'tüketim borcu damgalandı; borç taraması (settlePendingConsumptions) kapatacak',
+      });
+    }
+    if (!consumed.ok && consumed.sebep !== 'istisna') {
       /* ⚠️⚠️ FIRLATMIYORUZ, ÜRÜN ZATEN TESLİM EDİLDİ (08-17 hata düzeltmesi).
          Eskiden burada `throw` vardı ve kuyruk `attempts: 5`: muhasebe satırı
          yazılamadığı için tüm iş 4 kez daha koşuyordu. Ölçüldü: tek istek

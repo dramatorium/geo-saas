@@ -14,7 +14,8 @@ import { Queue } from 'bullmq';
 import connection from './connection.js';
 import { createTracker, setTrackerStatus } from './jobTracker.js';
 import { ATLAMA_KODLARI, atlamaNotu } from './jobSkip.js';
-import { attachUsageReservation } from '../billing/usageService.js';
+import { attachUsageReservation, releaseUsageReservation } from '../billing/usageService.js';
+import logger from '../logger.js';
 
 export const QUEUE_NAMES = {
   ONBOARDING: 'onboarding-queue',
@@ -162,15 +163,37 @@ export async function enqueueOnboarding(data) {
   return job;
 }
 
-export async function enqueueCitationScan(data) {
-  const trackerId = await createTracker('CITATION_SCAN', data.tenantId || null, {
-    workspaceId: data.workspaceId || null,
-    context: data.firstScan
-      ? 'FIRST_SCAN'
-      : (data.scheduled
-          ? (data.competitorId ? 'SCHEDULED_COMPETITOR_SCAN' : 'SCHEDULED_SCAN')
-          : (data.competitorId ? 'COMPETITOR_BASELINE' : 'MANUAL_SCAN')),
-  });
+/**
+ * Tekilleştirmeye takılan taramanın rezervasyonunu HEMEN bırakır.
+ *
+ * ⚠️⚠️ NEDEN HEMEN (08-19 hata düzeltmesi): tekilleştirme kararı verildiğinde
+ *    REZ-2 (ikinci isteğin rezervasyonu) ne tüketiliyor ne bırakılıyordu. Onu
+ *    açan iş hiç koşmayacağı için `consumeUsageReservation` da hiç
+ *    çağrılmıyor; kotayı `sweepStaleReservations`ın 6 SAATLİK penceresi
+ *    çözene kadar tutuyordu. `seo-danismanlik` paketinde aylık AI ölçüm hakkı
+ *    2, yani kazara çift tıklama ayın hakkının yarısını yarım gün kilitliyordu.
+ *    Aynı gerekçe `citationScannerProcessor`ın plan-atlama dalında da yazılı;
+ *    orada bırakılıyordu, burada bırakılmıyordu.
+ * ⚠️ Bırakma patlarsa iş yine tekilleştirilmiş sayılır (uyarı loglanır):
+ *    çağırana hata fırlatmak, zaten kuyrukta olan taramayı da iptal ettirirdi.
+ */
+async function tekrarRezervasyonunuBirak(data, mevcutIsId, releaseFn) {
+  if (!data?.usageReservationId) return;
+  await releaseFn(data.usageReservationId, `dedupe:citation:${mevcutIsId}`)
+    .catch((err) => logger.warn('[citation] tekilleştirilen taramanın rezervasyonu bırakılamadı', {
+      tenantId: data.tenantId || null,
+      reservationId: data.usageReservationId,
+      error: err.message,
+    }));
+}
+
+export async function enqueueCitationScan(data, {
+  queue = citationQueue,
+  createTrackerFn = createTracker,
+  setTrackerStatusFn = setTrackerStatus,
+  releaseFn = releaseUsageReservation,
+  attachFn = attachUsageReservation,
+} = {}) {
   /* ⚠️⚠️ TEKİLLEŞTİRME (08-17 hata düzeltmesi). En pahalı iş bu (5 sorgu × 3
      tekrar × 8 motor = 120 sağlayıcı çağrısı) ve tek freni yoktu: panelde
      taramayı tetikleyen İKİ ayrı giriş var ve ilk çağrı portföy isteğini
@@ -191,15 +214,58 @@ export async function enqueueCitationScan(data) {
     data.competitorId || 'self',
     data.scheduled ? 'sch' : (data.firstScan ? 'first' : 'manual'),
   ].join('-');
-  const job = await citationQueue.add('scan', { ...data, trackerId }, { deduplication: { id: tekillikAnahtari } });
+
+  /* ⚠️⚠️ KONTROL 1, İZLEYİCİDEN ÖNCE (08-19; kardeşlerinde vardı, burada yoktu).
+     İş HÂLÂ duruyorsa `JobQueueTracker` satırı hiç açılmadan mevcut iş dönüyor.
+     Açılsaydı o satırı hiçbir worker tüketmez ve KALICI `PENDING` kalırdı;
+     `services/maintenance/retention.js` PENDING'i bilerek korumuyor, yani
+     kendiliğinden de temizlenmezdi. İkinci ve daha pahalı sonucu:
+     `dailyScanHeartbeat` "son 20 saatte tarama İŞİ açılmış" diye o tenant'ın
+     GERÇEK günlük taramasını atlıyordu (`jobQueueTracker.findFirst`, durum
+     süzgeci yok). Yani sahte bir bekleyen iş, ödenmiş bir ölçümü düşürüyordu. */
+  const mevcutIsId = await queue.getDeduplicationJobId(tekillikAnahtari);
+  if (mevcutIsId) {
+    const mevcutIs = await queue.getJob(mevcutIsId);
+    if (mevcutIs) {
+      await tekrarRezervasyonunuBirak(data, mevcutIsId, releaseFn);
+      return mevcutIs;
+    }
+  }
+
+  const trackerId = await createTrackerFn('CITATION_SCAN', data.tenantId || null, {
+    workspaceId: data.workspaceId || null,
+    context: data.firstScan
+      ? 'FIRST_SCAN'
+      : (data.scheduled
+          ? (data.competitorId ? 'SCHEDULED_COMPETITOR_SCAN' : 'SCHEDULED_SCAN')
+          : (data.competitorId ? 'COMPETITOR_BASELINE' : 'MANUAL_SCAN')),
+  });
+  const addedJob = await queue.add('scan', { ...data, trackerId }, { deduplication: { id: tekillikAnahtari } });
+  const persistedJob = await queue.getJob(addedJob.id);
+  /* ⚠️⚠️ KONTROL 2, `add`DEN SONRA (kardeşlerinin ikinci kontrolü). Dedupe
+     ANAHTARI Redis'te duruyor ama iş silinmişse (DLQ replay, elle
+     `job.remove()`, removeOnComplete penceresi) 1. adım "iş yok" der, biz
+     izleyiciyi açarız, `add` ise BullMQ tarafında MEVCUT işi döndürür.
+     ⚠️ ATLAMA, HATA DEĞİL: `ATLAMA_KODLARI.TEKRAR` damgası panelin kırmızı hata
+        satırı basmasını engelliyor (kardeşlerinde de böyle). */
+  if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
+    await setTrackerStatusFn(trackerId, 'COMPLETED', {
+      errorLog: atlamaNotu(
+        `Aynı atıf taraması zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
+        ATLAMA_KODLARI.TEKRAR,
+      ),
+    });
+    await tekrarRezervasyonunuBirak(data, addedJob.id, releaseFn);
+    return persistedJob || addedJob;
+  }
   if (data.usageReservationId) {
-    await attachUsageReservation(data.usageReservationId, {
+    await attachFn(data.usageReservationId, {
       jobTrackerId: trackerId,
-      queueJobId: job.id,
+      queueJobId: addedJob.id,
       tenantId: data.tenantId,
     });
   }
-  return job;
+  return persistedJob || addedJob;
 }
 
 export async function enqueueAssetGeneration(data, {

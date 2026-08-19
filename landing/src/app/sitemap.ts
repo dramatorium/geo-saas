@@ -40,8 +40,17 @@ const SABIT: { yol: SayfaYolu; oncelik: number; siklik: MetadataRoute.Sitemap[nu
   { yol: "", oncelik: 1, siklik: "weekly" },
   { yol: "/sss", oncelik: 0.9, siklik: "monthly" },
   { yol: "/rehber", oncelik: 0.7, siklik: "monthly" },
-  /* ⚠️ 08-11 açıldı; `/seo` ve `/danismanlik` HÂLÂ yok, açılınca buraya da ekle. */
+  /* ——— ÜÇ KATEGORİ KAPISI ———
+     ⚠️ `/geo` 08-11'de, `/seo` ve `/danismanlik` 08-19'da açıldı; üçü de
+        `kategoriRehberleri(...)` ile 18 rehberi gruplayan liste sayfaları.
+        Açılmadan önce ikisi de 404 veriyordu ve altlarındaki 11 rehber
+        hiçbir liste sayfasından erişilemiyordu (ölçüm: üretim build'inde
+        `/seo` ve `/danismanlik` 404, `/geo` 200).
+     ⚠️ Öncelik üçünde de 0.8: aynı işi yapıyorlar, birini öne çıkarmak için
+        sebep yok. `/sss` (0.9) hâlâ üstte çünkü 35 sorunun tamamı orada. */
   { yol: "/geo", oncelik: 0.8, siklik: "monthly" },
+  { yol: "/seo", oncelik: 0.8, siklik: "monthly" },
+  { yol: "/danismanlik", oncelik: 0.8, siklik: "monthly" },
   { yol: "/basari-hikayeleri", oncelik: 0.7, siklik: "monthly" },
   { yol: "/blog", oncelik: 0.5, siklik: "weekly" },
   { yol: "/degisiklikler", oncelik: 0.4, siklik: "weekly" },

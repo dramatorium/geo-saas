@@ -140,26 +140,98 @@ export async function saveQueries(req, res) {
   res.status(200).json({ error: false, queries: viewQueries(updated), versions: viewVersions(updated) });
 }
 
-/** POST /api/tenants/:id/queries/regenerate — AI ile yeniden üret (force) */
-export async function regenerateQueries(req, res) {
-  const id = req.params.id;
+/**
+ * Yeniden üretim akışının GÖVDESİ (Express'ten bağımsız).
+ *
+ * ⚠️ NEDEN AYRI: `yenidenUret` bir TEST SEAM'i. Akışın iki dalı da (üretim
+ *    başarılı / boş) davranışsal olarak sınanabilsin diye; test ortamında LLM
+ *    anahtarları bilerek boş (`test/setup.js`), yani gerçek üretici HER ZAMAN
+ *    boş dönerdi ve "başarı" dalı ölçülemezdi.
+ * ⚠️ Seam Express imzasına DEĞİL bu fonksiyona konuldu: handler'a dördüncü bir
+ *    parametre eklemek `asyncHandler`/`settleUsage`in `(req,res,next)` çağrısıyla
+ *    sessizce çakışabilirdi.
+ * @returns {Promise<object>} 200 gövdesi
+ */
+export async function yenidenUretimAkisi(id, { yenidenUret = refreshTenantTrackedQueries } = {}) {
   const tenant = await loadTenant(id);
 
-  // Yeniden üretmeden önce mevcut seti snapshot'la + ağırlıkları sıfırla.
+  /* ⚠️⚠️ SIRA DEĞİŞTİ (08-19 hata düzeltmesi). Eskiden `queryWeights: AGIRLIK_YOK`
+     snapshot ile AYNI update'te, yani ÜRETİMDEN ÖNCE yazılıyordu. Üretim
+     patlayınca (`refreshTenantTrackedQueries` hiçbir zaman fırlatmıyor, boş dizi
+     dönüyor) sorgular yerinde kalıyor ama AĞIRLIKLAR SİLİNMİŞ oluyordu ve yanıt
+     "mevcut set korundu" diyordu. `queryWeights` panelde `weightedScore`u
+     besliyor: kullanıcının elle verdiği önem sıralaması, hiçbir şey üretilmemiş
+     bir istekte sessizce sıfırlanıyordu.
+     ⚠️ Snapshot YİNE ÖNCE alınıyor: geri yükleme yolu (`restoreQueries`) üretim
+        başarılı olsa da olmasa da eski seti + ağırlıkları bulabilmeli. Snapshot
+        veri EKLİYOR, silmiyor; sıfırlama ise siliyor, o yüzden ikisi ayrıldı. */
   await prisma.tenant.update({
     where: { id },
-    data: { queryVersions: snapshot(tenant, 'yeniden üretim öncesi'), queryWeights: AGIRLIK_YOK },
+    data: { queryVersions: snapshot(tenant, 'yeniden üretim öncesi') },
   });
-  const queries = await refreshTenantTrackedQueries(id, { force: true });
+  const queries = await yenidenUret(id, { force: true });
+
+  if (!queries.length) {
+    /* ⚠️⚠️ FIRLATIYORUZ, 200 DÖNMÜYORUZ (08-19). İki sebep:
+       1. KOTA: uç artık `usageGuard` + `settleUsage` arkasında. `settleUsage`
+          rezervasyonu YALNIZ handler fırlatınca bırakıyor; 200 dönseydik
+          hiçbir şey üretilmemiş bir istek müşterinin ölçüm hakkından düşerdi.
+          Aynı sözleşme `generateContentDrafts`ta da böyle (reddi fırlatıyor).
+       2. SÖZLEŞME KIRILMASI RİSKİ BUGÜN SIFIR: bu ucun panel tarafındaki tek
+          çağıranı `panel/03-tenant.js` idi ve o dosya 08-19'da ölü kod olarak
+          SİLİNDİ (bkz. `server.js` → `PANEL_PARCALARI`), yani 200 gövdesini
+          okuyan canlı bir istemci kalmadı. Uç hâlâ yönlendirmede ve kimlikli;
+          kapılar da bu yüzden duruyor.
+       ⚠️ 503 (4xx değil): bu bir istek hatası değil, sağlayıcı tarafı. 5xx
+          Sentry'ye düşüyor ve düşmeli; üç ücretli çağrı yapıp elimizde hiçbir
+          şey kalmadıysa bunu bilmemiz gerekiyor (sağlayıcı hatasını yutma). */
+    const korunmus = await loadTenant(id);
+    logger.warn('[queries] yeniden üretim boş döndü; set ve ağırlıklar korundu', {
+      tenantId: id, mevcutSorgu: (korunmus.trackedQueries || []).length,
+    });
+    throw new AppError(
+      'AI şu an yeni sorgu üretemedi; mevcut sorgu setiniz ve ağırlıklarınız korundu. Birazdan tekrar deneyin.',
+      503,
+      { code: 'QUERY_GENERATION_FAILED', regenerated: false },
+    );
+  }
+
+  /* Ağırlıklar ANCAK yeni set yazıldıktan sonra sıfırlanıyor: eski ağırlıklar
+     eski sorgu METİNLERİNE anahtarlı, yeni sette karşılıkları yok. */
+  await prisma.tenant.update({ where: { id }, data: { queryWeights: AGIRLIK_YOK } });
   const updated = await loadTenant(id);
 
-  res.status(200).json({
+  return {
     error: false,
-    regenerated: queries.length > 0,
-    message: queries.length ? undefined : 'AI şu an yeni sorgu üretemedi; mevcut set korundu.',
+    regenerated: true,
     queries: viewQueries(updated),
     versions: viewVersions(updated),
-  });
+  };
+}
+
+/**
+ * POST /api/tenants/:id/queries/regenerate (AI ile yeniden üret, force)
+ *
+ * ⚠️ PANEL ÇAĞIRANI YOK (08-19): `panel/03-tenant.js` silindiğinde "Sorguları
+ *    yeniden üret" düğmesi de gitti. Uç yönlendirmede duruyor ve kimlikli her
+ *    kullanıcıya açık, yani kapıları kaldırmak için sebep DEĞİL.
+ *
+ * ⚠️⚠️ MALİYET (rotadaki kapıların gerekçesi): `refreshTenantTrackedQueries`
+ *    → `generateAll` Gemini + OpenAI'ı PARALEL çağırıyor (2 ücretli çağrı) ve
+ *    üretim başarılıysa `classifyQueriesFunnel` 1 çağrı daha yapıyor; 429
+ *    yolunda huni sınıflaması OpenAI'a düştüğünde toplam 4. Kapı yalnız
+ *    `tenantWriteLimiter` (30/dk) iken bu uç dakikada 90-120 ücretli LLM
+ *    çağrısı demekti. Kapılar `routes/tenants.js`te.
+ *
+ * ⚠️⚠️ İKİNCİ EKSEN, PARADAN DAHA SİNSİ: bu uç `Tenant.trackedQueries`i
+ *    DEĞİŞTİRİYOR, yani skorun ölçüldüğü soru seti kayıyor. Pilotta yaşandı
+ *    (`services/citation/queryGenerator.js` → `mergeActiveBoostQueries` notu:
+ *    Boost 1, 19 Haziran'daki elle regenerasyonda kayboldu ve 17 gün ölçülemedi).
+ *    Ölçüm hakkıyla aynı kovadan düşmesinin sebebi bu: seti kaç kez
+ *    kaydırabileceğin, kaç kez ölçebileceğinle sınırlı olmalı.
+ */
+export async function regenerateQueries(req, res) {
+  res.status(200).json(await yenidenUretimAkisi(req.params.id));
 }
 
 /** POST /api/tenants/:id/queries/restore  body: { version } */

@@ -2,9 +2,7 @@
  * Nöbetin OTONOM giriş noktaları: kapıyı taşıyan ince sarmalayıcılar.
  *
  * ⚠️⚠️ NEDEN AYRI DOSYA (08-14, AI ölçümü turu). Buradaki iki üretenin de İKİ
- *    çağıranı var ve ikisi AYNI kuralı istemiyor; desen `services/seo/serpRank.js`
- *    ile birebir aynı (`otonomSerpRankTakibi` kapılı, çekirdek fonksiyon rota
- *    kapılı):
+ *    çağıranı var ve ikisi AYNI kuralı istemiyor:
  *      `runTenantBoostVerification` → haftalık nöbet (kapılı) ·
  *          `POST /api/tenants/:id/boost-runs/:runId/verify` (rota kapısı:
  *          `requirePlanFeature('aiVisibility')`, panelden elle tetiklenir)
@@ -18,6 +16,17 @@
  *    nöbetçi kolluyor (`test/seo-paketi-olcum.test.js`): `services/scheduler/`
  *    altında BU DOSYA DIŞINDA ham `runTenantBoostVerification(` ya da
  *    `sendPilotWeeklyEmail(` çağrısı bulursa kırmızı verir.
+ *
+ * ⚠️⚠️ ÖRNEK GÖSTERDİĞİMİZ DESEN 08-19'DA DEĞİŞTİ. Yukarıdaki paragraf eskiden
+ *    `services/seo/serpRank.js`i "aynı desen" diye gösteriyordu (`otonomSerpRankTakibi`
+ *    kapılı, çekirdek fonksiyon rota kapılı). O dosyada kapı artık ÜRETENİN
+ *    İÇİNDE (`serpUretimKapisi`) ve ADMIN muafiyeti çağıranın bildirdiği `aktor`
+ *    ile korunuyor; sarmalayıcı yalnız rezervasyonsuz ön kontrole indi.
+ *    BURADAKİ İKİ SARMALAYICI HÂLÂ ESKİ ŞEKİLDE, sebebi teknik değil DOSYA
+ *    SAHİPLİĞİ (yukarıda yazılı). Bu dosyalara dokunulabildiği ilk turda kapı
+ *    üretene taşınmalı; o zamana kadar tek koruma statik nöbetçidir ve statik
+ *    nöbetçi yalnız `services/scheduler/` altına bakar, yani BAŞKA bir dizinden
+ *    gelen yeni bir otonom çağıran hâlâ kapıyı atlayabilir. Bilinen açık.
  *
  * NE KAPANIYOR ("SEO Danışmanlığı" paketinde, ölçülen davranış):
  *   1) Boost doğrulaması: kurulumda üretilen tek Boost (`source:'ONBOARDING'`,

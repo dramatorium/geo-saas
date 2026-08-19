@@ -12,7 +12,14 @@ defined('ABSPATH') || exit;
 
 define('GEO_SAAS_OPTION', 'geo_saas_settings');
 define('GEO_SAAS_CACHE_TTL', 5 * MINUTE_IN_SECONDS);
-define('GEO_SAAS_VERSION', '1.14.0');
+/* ⚠️⚠️ SÜRÜM ÜÇ YERDE: bu sabit, yukarıdaki `Version:` başlığı ve
+   `readme.txt` `Stable tag`. Üçü AYNI olmak zorunda ve bu sabit sessiz olanı:
+   makbuzda `plugin.version` olarak sunucuya gidiyor ve
+   `WordPressInstallation.pluginVersion` kolonuna yazılıyor.
+   2026-08-19'da ayrışık ölçüldü (başlık 1.14.1, sabit 1.14.0): sunucu her
+   müşterinin bir eski sürüm çalıştırdığını sanıyordu. Mevcut nöbetçi
+   başlık ile readme'yi karşılaştırıyordu, üçüncü kopyayı görmüyordu. */
+define('GEO_SAAS_VERSION', '1.14.1');
 
 /* ── Okami Content Studio connector yüzeyi (1.14.0) ────────────────────────
    Sayfa seviyesinde SEO alanları, imzalı REST uçları (okami/v1/*), editör

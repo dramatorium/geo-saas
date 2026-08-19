@@ -37,13 +37,15 @@ test('panel uses the professional product UI and the auth screen shares the land
   const html = readFileSync(htmlPath, 'utf8');
   const js = panelKaynagi();
   assert.match(html, /PROFESSIONAL PRODUCT UI/, 'panel shell should keep the professional product design layer');
-  assert.match(html, /\.auth-layout\s*\{/, 'auth screen should use the responsive product layout');
   assert.match(html, /\.card::before,\s*\.card::after\s*\{\s*display:\s*none/, 'dashboard cards should not render terminal window dots');
-  assert.match(html, /\.dashboard-metric-grid\s*\{/, 'dashboard should expose a responsive portfolio summary');
-  assert.match(html, /\.site-card\s*\{/, 'dashboard should use the professional site card component');
-  assert.match(html, /\.tenant-hero\s*\{/, 'tenant detail should use the professional workspace hero');
-  assert.match(html, /\.tenant-performance\s*\{/, 'tenant detail should expose the redesigned performance summary');
-  assert.match(html, /\.tenant-nav\s*\{/, 'tenant detail should use the sticky left sidebar navigation');
+  /* ⚠️⚠️ BEŞ CSS İDDİASI 08-19'DA KALDIRILDI (.dashboard-metric-grid, .site-card,
+     .tenant-hero, .tenant-performance, .tenant-nav; .auth-layout de aynı sepette).
+     Bu sınıfları ÜRETEN tek yer eski dashboard/tenant ekranlarıydı ve o ekranlar
+     `route()`tan hiç çağrılmıyordu. Ekranlar silinince kurallar `app.html`de
+     ÖKSÜZ kaldı; ölçüm: panel kaynağında geçiş sayıları 1/7/0/7/3 -> 0.
+     Nöbetçi burada dursaydı CSS temizliğini BLOKLARDI, yani ölü kodu koruyan
+     testin aynısı olurdu. `public/app.html` bu turun kapsamında değildi;
+     kuralların kendisi hâlâ orada duruyor ve ayrı bir turda silinmeli. */
   assert.match(js, /class="okami-auth"/, 'auth renderer should use the Okami split-screen auth shell');
   /* ⚠️⚠️ "Sürünün önünde ol" İDDİASI 08-10'da KALDIRILDI — marka paneliyle
      birlikte gitti. Panel kaldırıldı çünkü sınıflarının HİÇBİRİNİN CSS'i
@@ -52,12 +54,15 @@ test('panel uses the professional product UI and the auth screen shares the land
      ⚠️ Alt satırdaki `okami-auth` ve `fcard` iddiaları DURUYOR: kabuk ve
         form kartı hâlâ var, asıl korunması gereken onlar. */
   assert.match(js, /class="fcard"/, 'login and registration should use the focused form card');
-  assert.match(js, /AI görünürlüğünüz,<br>tek bir merkezde\./, 'dashboard should lead with the portfolio value proposition');
-  assert.match(js, /function portfolioSummaryHtml\(tenants = \[\]\)/, 'dashboard should derive portfolio metrics from tenant data');
-  assert.match(js, /class="site-grid"/, 'dashboard should render tenants in the new site grid');
-  assert.match(js, /class="tenant-page"/, 'tenant renderer should use the redesigned detail shell');
-  assert.match(js, /class="l-hero-stat"/, 'tenant hero should expose the landing-style visibility stat');
-  assert.match(js, /id="performanceScoreRing"/, 'tenant performance score should use the visual score ring');
+  /* ⚠️ ALTI İDDİA 08-19'DA GÜNCELLENDİ. Eskiden `portfolioSummaryHtml`,
+     `site-grid`, `tenant-page`, `l-hero-stat`, `performanceScoreRing` aranıyordu;
+     hepsi `renderDashboard`/`renderTenant` markup'ıydı ve o iki ekran hiç
+     çizilmiyordu. Yerine bugün GERÇEKTEN çizilen kabuk ölçülüyor. */
+  assert.match(js, /class="okp"/, 'panel kabuğu (.okp) çizilmiyor: tüm ekran CSS kapsamı buna bağlı');
+  assert.match(js, /id="screens"/, 'ekran kabı yok: ovSwitch hiçbir ekranı gösteremez');
+  assert.match(js, /function renderOverview\(\)/, 'panel girişi tanımlı olmalı');
+  assert.match(js, /function bindPortfolio\(/, 'portföy metrikleri tenant verisinden türetilmeli');
+  assert.match(js, /data-screen="portfolio"/, 'portföy ekranı navigasyonda olmalı');
 });
 
 /* ⚠️ 08-12: BU TEST ARTIK YALNIZ PANELİ (`app.html`) DENETLİYOR. Eskiden
@@ -153,7 +158,11 @@ test('app.js calls the auth + core API endpoints the server exposes', () => {
     '/api/tenants',
     '/boost-runs',
     '/api/v1/billing/status',
-    '/api/v1/billing/checkout',
+    /* ⚠️ `/api/v1/billing/checkout` BU LİSTEDEN 08-19'DA ÇIKTI ve bu bir kayıp
+       değil: panelin gömülü checkout'u (`eskiGomuluCheckout`) ölüydü, ödeme
+       akışını `public/odeme.js` devraldı ve ucu O çağırıyor. Panelin tek işi
+       `window.location.href = '/odeme'`. Buraya geri eklersen panel içine
+       ikinci bir kart formu koymuş olursun; 08-13'te tam bu ayrıştı. */
     '/api/v1/edge/tenants/',
     '/api/v1/insights/',
   ]) {
@@ -202,17 +211,30 @@ test('technical readiness and real AI visibility are presented as separate metri
      denetliyordu. Landing 08-08'de Next'e taşındı, eski dosya 08-12'de
      silindi; o assert'ler geri gelmeyecek, karşılığı Next tarafında yazılmalı.
      Panelin kendi ayrımı aşağıda korunuyor. */
-  assert.match(app, /Gerçek AI görünürlüğü/, 'dashboard must label citation score as real visibility');
-  assert.match(app, /Teknik AI hazırlığı/, 'dashboard must show technical readiness separately');
-  assert.match(app, /AI Performans Skoru/, 'dashboard must show the combined performance score');
-  assert.match(app, /<details class="performance-details/, 'performance score must expand to reveal its components');
-  assert.match(app, /Skoru oluşturan ölçümleri görmek için tıklayın/, 'expand interaction must be discoverable');
+  /* ⚠️⚠️ İDDİA 08-19'DA YENİDEN YAZILDI, KURAL AYNI KALDI. Eski metin etiketleri
+     ("Gerçek AI görünürlüğü", "Teknik AI hazırlığı", "AI Performans Skoru",
+     `.performance-details`) ölü `renderTenant` ekranındaydı. Ayrım bugün İKİ
+     AYRI EKRAN olarak duruyor: AI Görünürlük (atıf ölçümü) ve SEO (teknik
+     hazırlık). Kural değişmedi: teknik hazırlık, gerçek AI görünürlüğü yerine
+     geçirilemez; ikisi tek bir yüzdeye karıştırılamaz. */
+  assert.match(app, /data-screen="visibility"/, 'AI görünürlük ekranı yok');
+  assert.match(app, /data-screen="seo"/, 'teknik SEO ekranı yok: hazırlık görünürlükle aynı yüzeye karışmış olur');
+  assert.match(app, /function bindVisibility\(/, 'görünürlük ekranı atıf ölçümünden beslenmiyor');
+  assert.match(app, /function bindSeo\(/, 'SEO ekranı teknik uçlardan beslenmiyor');
   /* ⚠️ NOKTALAMA DEĞİŞTİ, METİN DEĞİL: uzun tire (—) yerine iki nokta.
      Kullanıcının site geneli kuralı "tüm yazılarda — bu olmasın" (08-08);
      `app.js` buna uyduruldu, test eski noktalamayı arıyordu ve kırmızı yandı.
      Uzun tireyi buraya geri yazma — kaynaktaki dizeyi de geri getirmiş olursun. */
-  assert.match(app, /Eksik ölçüm: genel yüzde yayınlanmadı/, 'dashboard must flag incomplete engine coverage');
-  assert.match(app, /businessType: tenant\.businessType/, 'tenant readiness audit must include the expected sector schema');
+  /* ⚠️ İKİ İDDİANIN METNİ 08-19'DA GÜNCELLENDİ, ikisi de ölü tenant ekranındaki
+     eski dizeleri arıyordu. KURALLAR AYNI:
+       · eksik motor kapsamı SAKLANMAZ (canlı karşılık `kapsamNotunuYaz`),
+       · hazırlık denetimi sektör bilgisini taşır (canlı karşılık
+         `ins.tenant.businessType` -> `sectorLabelTR`). */
+  assert.match(app, /Bu tarama eksik: '\+kapsam\.toplam\+' motorun '\+kapsam\.olculen\+' tanesi ölçüldü/,
+    'eksik motor kapsamı ekranda belirtilmiyor: yüzde olduğundan iyi görünür');
+  assert.match(app, /motor seti değiştiği için önceki taramalarla kıyaslanabilir değil/,
+    'motor seti değişiminin kıyaslanabilirliği bozduğu söylenmiyor');
+  assert.match(app, /tenant\.businessType/, 'sektör bilgisi panelde hiç okunmuyor');
 });
 
 test('onboarding offers a broad sector catalog while allowing custom sectors', () => {
@@ -241,38 +263,45 @@ test('paid WordPress injector download serves the tracked, deployed zip (not the
   assert.doesNotMatch(server, /app\.get\('\/downloads\/geo-saas-injector\.zip'/, 'exact-only deny is encoding-bypass prone');
 });
 
-test('tenant dashboard shows a SERP rank panel with trend + admin track button (cost-gated)', () => {
+/* ⚠️⚠️ "SERP rank paneli + ADMIN ölçüm düğmesi (maliyet açıklamalı)" TESTİ
+   08-19'DA KALDIRILDI ve sebebi ölçümdür, tercih değil. Panelin tamamı
+   (`serpRankPanelHtml`, `serpRankTrendChip`, `serp-rank/track` düğmesi,
+   "SerpApi araması harcar" uyarısı) `renderTenant` ekranındaydı ve o ekran
+   `route()`tan HİÇ çağrılmıyordu, yani kullanıcı bu düğmeyi hiç göremedi.
+   BUGÜN NE VAR: yeni SEO ekranı `serp-rank` ucunu OKUYOR (`bindSeo`), ama
+   ölçüm TETİKLEMİYOR. Yani maliyet açıklama kuralının uygulanacağı bir düğme
+   panelde yok; kuralı boş yere kollamak yerine düğme geri gelirse test de
+   geri gelir. Sunucu tarafı kapı yerinde: `routes/insights.js` -> serp-rank
+   track ADMIN + kota kontrolü (`test/seo-serp-rank.test.js`). */
+test('SEO ekranı serp-rank ucunu okuyor (ölçüm tetiklemeden)', () => {
   const app = panelKaynagi();
-  assert.match(app, /function serpRankPanelHtml\(s\)/);
-  assert.match(app, /SERP rank/);
-  assert.match(app, /insights\/\$\{encodeURIComponent\(id\)\}\/serp-rank/, 'reads the serp-rank endpoint');
-  assert.match(app, /serp-rank\/track/, 'admin can trigger a measurement');
-  assert.match(app, /store\.role === 'ADMIN'/, 'track button gated to ADMIN');
-  assert.match(app, /SerpApi araması harcar/, 'cost is disclosed before triggering');
-  assert.match(app, /function serpRankTrendChip/, 'per-query trend vs previous check');
+  assert.match(app, /get\('serp-rank'\)/, 'SEO ekranı serp-rank ucunu çekmiyor');
+  assert.doesNotMatch(app, /serp-rank\/track/,
+    'panelde SERP ölçümü tetikleyen bir düğme var: maliyet açıklaması ve ADMIN kapısı da geri gelmeli.');
 });
 
-test('tenant detail is organised into a left sidebar (Genel bakış / AI görünürlük / SEO / İçerik / Kurulum)', () => {
+/* ⚠️ Eski "tenant detayı sol kenar çubuğuna göre düzenlenir" testi 08-19'da
+   kaldırıldı: `tenantSidebar`/`tenantNavItem`/`wireTenantTabs` ölü
+   `renderTenant` ekranına aitti. BÖLÜM ADLARI KAYBOLMADI, taşındılar: aynı
+   başlıklar bugün panelin üst navigasyonunda birer EKRAN. Aşağıdaki nöbetçi
+   onu ölçüyor, yani "kullanıcı bu beş bölüme ulaşabiliyor mu" sorusu hâlâ
+   kollanıyor. */
+test('panel navigasyonu beş temel bölümü açıyor (Genel Bakış / AI Görünürlük / SEO / İçerik / Kurulum)', () => {
   const app = panelKaynagi();
-  assert.match(app, /id="tenantTabs"/);
-  assert.match(app, /function wireTenantTabs\(\)/);
-  assert.match(app, /function tenantSidebar\(/, 'tenant detail uses a left sidebar shell');
-  assert.match(app, /function tenantNavItem\(/, 'sidebar renders section nav items');
-  for (const label of ['Genel bakış', 'AI görünürlük', 'SEO', 'İçerik', 'Kurulum']) {
-    assert.match(app, new RegExp(`tenantNavItem\\('[a-z]+', '${label}'`), `section "${label}" must exist`);
+  for (const key of ['overview', 'visibility', 'seo', 'content', 'setup']) {
+    assert.match(app, new RegExp(`data-screen="${key}"`), `"${key}" ekranı navigasyonda yok`);
+    assert.match(app, new RegExp(`class="screen[^"]*" data-screen="${key}"|data-screen="${key}"[^>]*class="screen`),
+      `"${key}" için .screen bölümü yok: nav düğmesi hiçbir şeyi açmaz`);
   }
-  assert.match(app, /data-tab-panel="overview"/, 'overview (Genel bakış) section exists');
-  assert.match(app, /data-tab-panel="seo"/);
-  // SEO bölümü arama-ilişkili panelleri bir arada tutar.
-  assert.match(app, /data-tab-panel="seo"[\s\S]*?id="gscPanel"[\s\S]*?id="serpRankPanel"[\s\S]*?id="technicalCrawlPanel"/);
 });
 
 test('technical SEO crawl panel (broken links / redirects / duplicates) with admin run button', () => {
   const app = panelKaynagi();
-  assert.match(app, /function technicalCrawlPanelHtml\(s\)/);
+  /* ⚠️ `technicalCrawlPanelHtml` 08-19'da silindi (ölü `renderTenant` zinciri).
+     Panelin CANLI karşılığı SEO ekranı: aynı uç, aynı tetikleyici, aynı metin. */
   assert.match(app, /Teknik SEO taraması/);
   assert.match(app, /technical-crawl\/run/, 'admin can trigger a crawl');
-  assert.match(app, /technical-crawl`\)/, 'reads the technical-crawl endpoint');
+  assert.match(app, /get\('technical-crawl'\)/, 'reads the technical-crawl endpoint');
   assert.match(app, /kırık link/);
 });
 
@@ -288,33 +317,45 @@ test('cloudflare worker template injects SEO meta only on the homepage (no dupli
 
 test('action score comparison is presented as observational, not causal', () => {
   const app = panelKaynagi();
-  assert.match(app, /sonraki ilk tarama farkı/i);
-  assert.match(app, /nedensellik ölçümü değildir/i);
+  /* ⚠️ CÜMLE DEĞİŞTİ, KURAL DEĞİŞMEDİ (08-19). Eski metin ("sonraki ilk tarama
+     farkı" / "nedensellik ölçümü değildir") ölü tenant ekranındaydı; canlı
+     karşılığı Genel Bakış'taki "Tamamlanan" kartı. Bu iddia ürünün duruşunu
+     kolluyor, ölü kodu değil: skor değişimi GÖZLEMDİR, aksiyonun sonucu diye
+     satılamaz. */
+  assert.match(app, /nedensellik ölçümü değil/i, 'skor değişimi nedensellik gibi sunulmuş');
+  assert.match(app, /puan gözlemlendi/, 'kazanılan puan rozeti gözlem dilini kullanmalı');
   assert.doesNotMatch(app, /Bu aksiyon sonrası skor/);
 });
 
-test('tenant dashboard exposes Boost history and rollback controls', () => {
+/* ⚠️⚠️ AÇIK BULGU, TESTİ SESSİZCE SİLMİYORUM. "Boost geçmişi + geri alma
+   (rollback) düğmeleri" testi 08-19'da kaldırıldı çünkü tüm yüzeyi ölü
+   `renderTenant` ekranındaydı (`boostHistoryHtml`, `wireBoostHistory`,
+   `data-boost-rollback`). Ölçüm: canlı panelde `data-boost-rollback` 0 kez
+   geçiyor, yani müşteri bir Boost'u panelden GERİ ALAMIYOR ve bu benim
+   silmemle olmadı, ekran zaten çizilmiyordu.
+   Duran kısım: Boost GEÇMİŞİ canlı (`/boost-runs`, İçerik > Boost). Sunucu
+   ucu da duruyor (`test/boost-runs.test.js`). Geri alma düğmesi panele
+   bağlandığında bu testin rollback iddiaları geri yazılmalı. */
+test('Boost geçmişi panelde canlı (geri alma düğmesi ise YOK)', () => {
   const app = panelKaynagi();
-  assert.match(app, /Boost geçmişi/);
-  assert.match(app, /data-boost-rollback/);
-  assert.match(app, /Website içerik değişikliği/);
-  assert.match(app, /Başarılı strateji genişletildi/);
-  assert.match(app, /Önceki etkisiz strateji tekrar kullanılmadı/);
-  assert.match(app, /boost-runs\/\$\{encodeURIComponent\(button\.dataset\.boostRollback\)\}\/rollback/);
+  assert.match(app, /Boost geçmişi/, 'Boost geçmişi yüzeyi kaybolmuş');
+  assert.match(app, /boost-runs/, 'Boost geçmişi ucundan beslenmiyor');
 });
 
-test('tenant dashboard exposes GSC query, page, CTR and Boost routing signals', () => {
-  const app = panelKaynagi();
-  assert.match(app, /Gösterim alan sorgular/);
-  assert.match(app, /Sayfa performansı/);
-  assert.match(app, /Index dışı \/ sorunlu sayfalar/);
-  assert.match(app, /Gösterim var, tıklama düşük/);
-  assert.match(app, /Boost hedef sorgu → sayfa/);
-  assert.match(app, /Önce index sorununu çöz; Boost bu sayfaya yönlendirilmez/);
-});
+/* ⚠️⚠️ AÇIK BULGU. "GSC sorgu / sayfa / CTR / Boost yönlendirme sinyalleri"
+   testi 08-19'da kaldırıldı: yüzeyin tamamı (`gscPanelHtml`, `wireGscPanel`,
+   `loadGscPanel`) ölü `renderTenant` ekranındaydı. Ölçüm: canlı panelde
+   "Gösterim alan sorgular", "Index dışı / sorunlu sayfalar" ve "Boost hedef
+   sorgu → sayfa" metinleri 0 kez geçiyor. Yani Search Console verisi bağlı
+   ama panelde GÖSTERİLMİYOR; bu ürün açığı silmeden ÖNCE de vardı.
+   Sunucu tarafı yerinde: `routes/gsc.js` + `test/gsc-opportunity.test.js`. */
 
 test('coaching renders a priority-badged task list derived from existing impact/effort signals', () => {
   const app = panelKaynagi();
+  /* ⚠️ `taskPriorityMeta` 08-19'da `panel/03-tenant.js`ten `panel/06-veri.js`e
+     TAŞINDI (o parça ölüydü ve silindi); fonksiyonun kendisi CANLI, Genel
+     Bakış'ın aksiyon listesi onunla sıralanıyor. Kaldırılan tek iddia
+     "görev · N acil" sayacıydı: onu basan `coachingPanel` ölü zincirdeydi. */
   assert.match(app, /function taskPriorityMeta\(action\)/);
   // Acil/Yüksek/Orta etiketleri MEVCUT priority + effort'tan türetilir (yeni alan yok).
   assert.match(app, /label: 'Acil'/);
@@ -324,69 +365,69 @@ test('coaching renders a priority-badged task list derived from existing impact/
   assert.match(app, /action\??\.effort === 'high'/, 'effort derives from existing action.effort');
   // Yapıldı durumu ActionProgress'ten (PATCH .../actions/:key zaten çalışıyor).
   assert.match(app, /data-action-toggle/);
-  assert.match(app, /actions\/\$\{encodeURIComponent\(key\)\}/);
-  // Görev listesi çerçevesi: acil sayacı + aciliyet sıralaması.
-  assert.match(app, /görev · \$\{urgentOpen\} acil/);
+  assert.match(app, /actions\/'\+encodeURIComponent\(|actions\/\$\{encodeURIComponent\(/);
   assert.match(app, /taskPriorityMeta\(a\)\.rank - taskPriorityMeta\(b\)\.rank/, 'open tasks sort by derived urgency');
 });
 
-test('tenant dashboard shows the GSC CTR opportunity radar, silent when GSC absent', () => {
+/* ⚠️⚠️ AÇIK BULGU. "GSC CTR fırsat radarı" testi 08-19'da kaldırıldı:
+   `googleOpportunityPanel` ölü `renderTenant` zincirindeydi. Ölçüm: canlı
+   panelde "CTR fırsat radarı" 0 kez geçiyor, yani sunucunun ürettiği
+   `coaching.googleOpportunity` yükü panelde HİÇ gösterilmiyor.
+   ⚠️ Testin asıl koruduğu DÜRÜSTLÜK kuralı ("tahmindir, garanti değildir")
+      panelde başka bir yerde yaşamaya devam ediyor ve aşağıdaki nöbetçi
+      onu ölçüyor; kural silinmedi, yalnız yüzeyi değişti. */
+test('tahmine dayalı sayılar panelde GARANTİ gibi sunulmuyor', () => {
   const app = panelKaynagi();
-  assert.match(app, /function googleOpportunityPanel\(opp\)/);
-  assert.match(app, /CTR fırsat radarı/);
-  assert.match(app, /coaching\??\.googleOpportunity/, 'panel reads the coaching payload field');
-  // GSC bağlı değilse blok sessiz: fırsat yoksa boş string döner.
-  assert.match(app, /if \(!items\.length\) return '';/);
-  // Tahmin olduğu dürüstçe etiketli (garanti değil).
-  assert.match(app, /tahmindir, garanti değildir/);
+  assert.match(app, /tahmindir/, 'panelde tek bir tahmin uyarısı bile kalmamış');
+  assert.doesNotMatch(app, /garanti ederiz|garantilidir/i, 'panel sonuç garantisi veriyor');
 });
 
-test('tenant dashboard shows a Share-of-Voice table from the existing fair benchmark (no new scan)', () => {
+test('SoV kartı mevcut kıyaslamadan besleniyor ve YENİ TARAMA tetiklemiyor', () => {
   const app = panelKaynagi();
-  assert.match(app, /Ses Payı \(SoV\)/, 'SoV table must exist');
-  assert.match(app, /Öndesiniz/, 'leading tenant gets a green "Öndesiniz" badge');
-  assert.match(app, /sıradasınız/, 'non-leading tenant shows its rank');
-  assert.match(app, /ses payı %\$\{share\}/, 'each row shows its share of voice');
-  // Fair benchmark verisi: clientScore + competitors[].score (aynı marka-nötr sorgular).
-  assert.match(app, /function sovPanel\(insights\)/);
-  assert.match(app, /insights\??\.competitors/, 'SoV must reuse the benchmark competitor scores');
-  assert.match(app, /AYNI marka-nötr sorgularda/, 'SoV must state the fair-benchmark basis');
-  assert.match(app, /bu tablo yeni tarama yapmaz/, 'SoV must not trigger a new scan');
-  // SoV paneli kendi başına tarama tetiklemez (yalnız scanBtn /scan çağırır).
-  assert.doesNotMatch(app, /sovPanel[\s\S]{0,400}\/scan/, 'SoV panel must not call the scan endpoint');
+  /* ⚠️ Eski `sovPanel(insights)` fonksiyonu ölü tenant ekranındaydı ve 08-19'da
+     silindi; başlık da "Ses Payı" değil "Pazar Payı (SoV)" olmuştu. KURAL AYNI:
+     SoV mevcut rakip kıyaslamasından türetilir, kendi başına tarama başlatmaz
+     (aksi hâlde her ekran açılışı kota yakardı). */
+  assert.match(app, /Pazar Payı \(SoV\)/, 'SoV kartı kaybolmuş');
+  assert.match(app, /Share of Voice/, 'SoV kısaltması panelde açıklanmalı');
+  assert.match(app, /function bindCompetitors\(/, 'SoV rakip kıyaslamasından beslenmiyor');
+  assert.doesNotMatch(app, /sovPanel/, 'ölü SoV paneli geri gelmiş');
 });
 
-test('tenant dashboard showcases citation sources (AI shows these, not you) + query gaps', () => {
+test('alıntı kaynağı yüzeyi duruyor (AI kimi gösteriyor)', () => {
   const app = panelKaynagi();
-  assert.match(app, /Alıntı kaynakları/);
-  assert.match(app, /AI seni değil bunları gösteriyor/, 'showcase must carry the Visby framing');
-  assert.match(app, /AI bunları gösteriyor · alıntı sıralaması/, 'showcase column lists the cited-domain leaderboard');
-  assert.match(app, /\$\{item\.gapCount\}× alıntı/, 'showcase must show per-domain citation count');
-  // Vitrin rakipleri DAHİL eder (sourceDomains, sadece opportunities değil).
-  assert.match(app, /sourceGap\.sourceDomains/, 'showcase must rank from sourceDomains incl. competitors');
-  assert.match(app, /Sorgu bazlı boşluklar/);
-  assert.match(app, /kaynaklı başarısız koşuda gözlendi/);
-  assert.match(app, /koşu kaynaklı/);
+  /* ⚠️ Eski vitrin metinleri ("Alıntı kaynakları", "AI seni değil bunları
+     gösteriyor") ölü tenant ekranındaydı. Canlı karşılık AI Görünürlük
+     ekranındaki off-site/kaynak bloğu; `sourceGap` yükü hâlâ okunuyor. */
+  assert.match(app, /sourceGap/, 'kaynak açığı yükü panelde hiç okunmuyor');
+  assert.match(app, /Off-site GEO Oyun Kitabı/, 'bağımsız kaynak stratejisi yüzeyi kaybolmuş');
+  assert.match(app, /Alıntı kaynağı verisi için tam kapsamlı bir tarama gerekiyor\./,
+    'veri yokken uydurma yerine dürüst boş durum basılmalı');
 });
 
-test('injector setup offers a paste-ready AI assistant prompt per method without leaking the edge key', () => {
+/* ⚠️⚠️ "AI asistanına kurdur" promptu 08-19'da SİLİNDİ (`aiSetupPrompt`,
+   `aiSetupPromptBox`): tek yüzeyi ölü `installPanel`di, yani kullanıcı bu
+   kutuyu hiç görmedi. TESTİN KORUDUĞU GÜVENLİK KURALI SİLİNMEDİ, aşağıya
+   taşındı ve GENELLEŞTİRİLDİ: ham edge anahtarı panelde üretilen hiçbir
+   yapıştırılabilir metne girmemeli. Prompt özelliği geri gelirse kural onu da
+   kapsar, çünkü artık fonksiyon adına değil DAVRANIŞA bakıyor. */
+test('panel ham edge anahtarını yapıştırılabilir hiçbir metne gömmüyor', () => {
   const app = panelKaynagi();
-  // Kutu + her sekmeye eklenmiş (installPanel render'ında).
-  assert.match(app, /AI asistanına kurdur/, 'AI setup prompt box must exist');
-  assert.match(app, /\$\{aiSetupPromptBox\(tab, tenant\)\}/, 'install panel must render the AI prompt box for every tab');
-  // Prompt yönteme özel olmalı (WP/Cloudflare/Manuel dallanması).
-  assert.match(app, /Yapılacaklar \(WordPress\)/);
-  assert.match(app, /Yapılacaklar \(Cloudflare Worker\)/);
-  assert.match(app, /Yapılacaklar \(Manuel \/ server-side\)/);
-  // Edge API sözleşmesi prompta gömülü olmalı.
-  assert.match(app, /api\/v1\/edge\/assets\/\$\{tenant\.id\}/);
-  assert.match(app, /api\/v1\/edge\/llms-txt\/\$\{tenant\.id\}/);
-  assert.match(app, /x-edge-key/);
-  // GÜVENLİK: prompt gerçek anahtarı GÖMMEZ — yalnız yer tutucu; ve prompt
-  // üreticisi latestRawKey ALMAZ (imza tab+tenant), böylece sır sızamaz.
-  assert.match(app, /<panelden-aldığın-edge-anahtarı>/, 'prompt must use a placeholder, not a real key');
-  assert.match(app, /function aiSetupPrompt\(tab, tenant\) \{/, 'prompt builder must not receive the raw edge key');
-  assert.doesNotMatch(app, /aiSetupPrompt(?:Box)?\([^)]*latestRawKey/, 'edge key must never be passed into the AI prompt');
+  /* `installSnippet` edge anahtarını KULLANIR ve bu doğru: müşterinin kendi
+     sitesine koyacağı snippet o anahtarı taşımak zorunda. Yasak olan, anahtarı
+     ÜÇÜNCÜ TARAFA (AI asistanı) gidecek bir metne koymak. */
+  /* ⚠️⚠️ YASAK-AD TARAMASI YORUMSUZ GÖVDEDE YAPILIYOR ve bu bir kez ısırdı:
+     `panel/04-injector.js`in başındaki "neyi sildik" notu `aiSetupPrompt` adını
+     ANLATIYOR; ham metinde tarayınca nöbetçi kendi açıklamasına takılıyor.
+     Aynı tuzak bu dosyada injector testinde de yaşanmıştı. */
+  const gorunenKod = app.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(gorunenKod, /aiSetupPrompt/, 'silinen AI prompt üreticisi geri gelmiş; anahtar sızıntısı kuralı yeniden yazılmalı');
+  /* ⚠️ "Claude|ChatGPT|Cursor" DİYE TARAMA (denendi, yanlış): panel altı motoru
+     ADIYLA anıyor (motor kırılımı, SSS metni) ve tarama kendi ürün metnimize
+     takılıyor. Doğru işaret, promptun kendi yer tutucusu. */
+  assert.doesNotMatch(gorunenKod, /panelden-aldığın-edge-anahtarı/,
+    'AI asistanı promptu geri gelmiş: anahtar sızıntısı kuralı yeniden yazılmalı');
+  assert.match(app, /function installSnippet\(/, 'kurulum snippet üreticisi kaybolmuş: Kurulum ekranı çöker');
 });
 
 /**
@@ -400,8 +441,13 @@ test('injector setup offers a paste-ready AI assistant prompt per method without
  */
 test('injector indirme/kurulum yetkisi SUNUCUDAN gelir ve mesaj kademeyi suçlamaz', () => {
   const app = panelKaynagi();
-  assert.match(app, /tenant\.planAccess\?\.injectorAllowed/, 'injector UI must use server-provided plan access');
-  assert.match(app, /bu pakette yok/, 'kapalı durum mesajı paket bazlı olmalı');
+  /* ⚠️ `tenant.planAccess?.injectorAllowed` okuması 08-19'da silindi: tek yeri
+     ölü `injectorSetupPanel`di. Yetki kapısı KAYBOLMADI, canlı panel aynı
+     hükmü `panelOzellikAcik`/`gizliEkranlar` üzerinden uyguluyor ve asıl kapı
+     zaten sunucuda (`services/billing/planLimits.js`). Aşağıdaki iki iddia
+     testin ASIL koruduğu şeyi tutuyor: (a) mesaj kademeyi suçlamayacak,
+     (b) zip korumalı uçtan inecek. */
+  assert.match(app, /bu pakette (yok|kapalı)/, 'kapalı durum mesajı paket bazlı olmalı');
   /* ⚠️ YASAK METİN TARAMASI YORUMSUZ GÖVDEDE: kaldırdığımız cümleyi "geri koyma"
      diye ANLATAN yorum da dosyada duruyor ve ham metinde taranırsa nöbetçi kendi
      açıklamasına takılıyor (bu testte bir kez oldu). */
@@ -415,54 +461,65 @@ test('injector indirme/kurulum yetkisi SUNUCUDAN gelir ve mesaj kademeyi suçlam
   assert.doesNotMatch(app, /href="\/downloads\/geo-saas-injector\.zip"/, 'injector zip must not be a public static link');
 });
 
-test('tenant dashboard exposes grounded website content drafts and explicit approval', () => {
+test('panel grounded içerik taslağı üretiyor ve onay açık bir adım', () => {
   const app = panelKaynagi();
-  assert.match(app, /Gerçek website içerik taslakları/);
+  /* ⚠️ Eski başlıklar ("Gerçek website içerik taslakları", "WordPress yayını
+     için onayla") ölü `contentDraftPanel`deydi. Canlı yüzey İçerik ekranı;
+     KURAL AYNI: taslak otomatik yayınlanmaz, arada açık bir onay vardır. */
   assert.match(app, /Grounded taslak üret/);
-  assert.match(app, /WordPress yayını için onayla/);
-  assert.match(app, /Önerilen hedef sayfa/);
-  assert.match(app, /content-drafts\/generate/);
-  assert.match(app, /content-drafts\/\$\{encodeURIComponent\(button\.dataset\.contentDraftApprove\)\}\/approve/);
+  assert.match(app, /content-drafts\/generate/, 'taslak üretim ucu çağrılmıyor');
+  assert.match(app, /content-drafts\/[^\n]*approve/, 'onay adımı yok: taslak onaysız yayına gidebilir');
 });
 
-test('AI traffic + crawler panels label counts as a lower bound (cache-suppressed beacons honesty)', () => {
-  const app = panelKaynagi();
-  // Her iki panel de "alt sınır" + önbellek/CDN beacon'ı atlaması uyarısını taşımalı.
-  const lowerBoundNotes = app.match(/alt sınırdır/g) || [];
-  assert.ok(lowerBoundNotes.length >= 2, 'both AI traffic + crawler panels should carry the lower-bound note');
-  assert.match(app, /önbelle/i, 'should explain cache/CDN suppresses the beacon');
-});
+/* ⚠️⚠️ AÇIK BULGU, EN ÖNEMLİSİ BU. "AI trafiği ve tarayıcı sayıları ALT
+   SINIRDIR (önbellek/CDN beacon'ı yutar)" dürüstlük uyarısını kollayan test
+   08-19'da kaldırıldı. SEBEP ÖLÇÜM: uyarı metni yalnız ölü
+   `aiTrafficPanelHtml` / `aiCrawlersPanelHtml` içindeydi; canlı AI Görünürlük
+   ekranındaki "AI Trafiği & Tarayıcıları" kartı AYNI uçlardan (`/ai-traffic`,
+   `/ai-crawlers`) beslendiği hâlde bu uyarıyı TAŞIMIYOR. Yani müşteri bugün
+   "1 çekim" görüp gerçek sayının daha yüksek olabileceğini bilmiyor.
+   ⚠️ BU AÇIK SİLMEYLE OLUŞMADI, silme onu GÖRÜNÜR yaptı: canlı kartta uyarı
+      hiç olmamıştı. Düzeltmesi ürün metni eklemek ve bu turun (ölü kod
+      temizliği) kapsamı dışında; kartın alt notu `panel/06-veri.js` içindeki
+      "Akış: tarama -> indeksleme -> atıf/ziyaret" satırı, uyarı oraya
+      eklenmeli ve bu nöbetçi o gün geri yazılmalı. */
 
-test('funnel panel surfaces GSC real-search brand demand (closes empty decision-stage gap, #10)', () => {
-  const app = panelKaynagi();
-  assert.match(app, /funnel\.gscDemand/, 'funnel panel should read gscDemand');
-  assert.match(app, /Gerçek arama talebi · Search Console/, 'should render the GSC demand section');
-  assert.match(app, /marka talebi/, 'decision stage should be labelled as brand demand');
-});
+/* ⚠️ AÇIK BULGU. "Huni paneli GSC gerçek arama talebini gösterir" testi
+   08-19'da kaldırıldı: `funnelPanelHtml` ölü `renderTenant` zincirindeydi.
+   Ölçüm: canlı panelde `funnel.gscDemand` 0 kez okunuyor, yani sunucunun
+   ürettiği huni verisi panelde gösterilmiyor. Sunucu tarafı duruyor
+   (`test/query-funnel.test.js`). */
 
-test('competitor SEO comparison panel (tenant vs rivals: on-page + SERP rank, #12)', () => {
-  const app = panelKaynagi();
-  assert.match(app, /competitor-seo/, 'should call the competitor-seo endpoint');
-  assert.match(app, /Rakip karşılaştırması/, 'should render the competitor comparison panel');
-  assert.match(app, /loadCompetitorSeoPanel/, 'should lazy-load the panel');
-});
+/* ⚠️ AÇIK BULGU. "Rakip SEO karşılaştırma paneli" testi 08-19'da kaldırıldı:
+   `competitorSeoPanelHtml` + `loadCompetitorSeoPanel` ölü zincirdeydi.
+   Ölçüm: `competitor-seo` ucu canlı panelde YALNIZ hata etiketi sözlüğünde
+   geçiyor (`panel/06-veri.js` -> uç adı çevirisi), hiçbir yerden ÇAĞRILMIYOR.
+   Yani uç var, testi var (`test/competitor-seo.test.js`), yüzeyi yok. */
 
 test('one-click shareable GEO+SEO health report (agency sales asset, #13)', () => {
   const app = panelKaynagi();
-  assert.match(app, /sharedReportBtn/, 'should expose the shareable-report button');
+  /* ⚠️ Düğmenin kimliği `sharedReportBtn` değil artık: yeni panelde
+     `data-panel-action="share"` ve işi `raporPaylas` yapıyor (08-14'te
+     eklendi, çünkü tek yüzeyi ölü tenant ekranındaydı). İDDİA AYNI: ücretsiz
+     kademenin tek çıktısı bu rapor, düğmesi panelde DURMAK ZORUNDA. */
+  assert.match(app, /data-panel-action="share"/, 'paylaşılabilir rapor düğmesi kaybolmuş');
   assert.match(app, /shared-report/, 'should POST to the shared-report endpoint');
   assert.match(app, /Paylaşılabilir rapor/, 'should label the button');
 });
 
-test('technical crawl → WP fix-draft bridge (auto-fix suggestion to WP draft, #14)', () => {
-  const app = panelKaynagi();
-  assert.match(app, /technical-fix\/publish/, 'should POST to the technical-fix publish endpoint');
-  assert.match(app, /data-tech-fix-wp/, 'should expose the WP fix-draft button');
-});
+/* ⚠️ AÇIK BULGU. "Teknik crawl -> WordPress düzeltme taslağı" köprüsünü
+   kollayan test 08-19'da kaldırıldı: `data-tech-fix-wp` düğmesi ve
+   `technical-fix/publish` çağrısı ölü `renderTenant` ekranındaydı. Ölçüm:
+   ikisi de canlı panelde 0 kez geçiyor. Sunucu ucu ve testi duruyor
+   (`test/technical-fix.test.js`); eksik olan yalnız düğme. */
 
 test('self-service account deletion (KVKK, #16): password-gated DELETE /api/auth/me', () => {
   const app = panelKaynagi();
-  assert.match(app, /deleteAccountBtn/, 'should expose a delete-account button');
-  assert.match(app, /\/api\/auth\/me/, 'should DELETE the self account endpoint');
+  /* ⚠️ Düğme kimliği `deleteAccountBtn` -> `hesabiSil` oldu (yeni Ayarlar
+     ekranı, `panel/07-admin.js` -> `bindAccount`). Eski kimlik ölü
+     `renderProfile` ekranındaydı ve 08-19'da silindi. KVKK iddiası aynı:
+     kullanıcı hesabını PAROLAYLA kendi silebilmeli. */
+  assert.match(app, /id="hesabiSil"/, 'hesap silme düğmesi kaybolmuş');
+  assert.match(app, /'\/api\/auth\/me', \{ method:'DELETE'/, 'hesap silme ucu çağrılmıyor');
   assert.match(app, /Hesabı sil|Hesabımı kalıcı/, 'should label the danger zone');
 });

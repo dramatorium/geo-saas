@@ -15,7 +15,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { AppError } from '../middleware/errorHandler.js';
@@ -109,4 +109,56 @@ test('GSC status okuma ucu panelin diğer okuma uçlarıyla hizalı', () => {
   for (const yol of ['/:tenantId/connect', '/:tenantId/sync']) {
     assert.ok(gsc.indexOf(yol) > sikiAt, `${yol} sıkı kapının ÜSTÜNE çıkmış; yazma ucu doğrulanmamış e-postayla açılmamalı.`);
   }
+});
+
+/* ─────────────── BLANKET LİMİTLEYİCİNİN ÜSTÜNE KAÇAN ROTA ─────────────── */
+
+test('⚠️⚠️ ROTA: blanket limitleyicinin ÜSTÜNDEKİ her uç KENDİ sınırını taşıyor', () => {
+  /* 2026-08-19'da ölçülen kaçak: `routes/tenants.js`te `router.use(dashboardLimiter)`
+     satırı dosyanın ortasındaydı ve `GET /onboarding/:trackerId` ONUN ÜSTÜNDE
+     tanımlıydı. Express ara katmanları sırayla işlediği için o uç sınırın
+     tamamen dışında kalıyordu.
+
+     ⚠️⚠️ İRONİ, HATANIN KENDİSİNDEN DAHA ÖĞRETİCİ: limitleyiciyi ekleyen
+        commit'in gerekçe yorumu, sebep olarak TAM BU UCU gösteriyordu
+        ("sihirbaz onboarding/:trackerId ucunu saniyede bir yokluyor ve o uç
+        citationMetric.findMany take:100 koşuyor"). Yani koruma, korumak için
+        yazıldığı ucu kapsamıyordu ve bunu hiçbir test görmüyordu.
+
+     ⚠️ Sınırın üstünde uç TANIMLAMAK yasak değil: e-posta doğrulaması
+        gevşetilmiş sihirbaz uçlarının orada durması gerekiyor. Şart olan, o
+        ucun kendi zincirinde bir limitleyici taşıması. */
+  const kacaklar = [];
+
+  for (const ad of readdirSync(path.join(root, 'routes')).filter((a) => a.endsWith('.js'))) {
+    const metin = oku(`routes/${ad}`);
+    const blanket = metin.search(/^router\.use\(\s*[a-zA-Z]*[Ll]imiter\s*\)/m);
+    if (blanket === -1) continue; // blanket yok: her uç zaten kendi sınırını taşımak zorunda, ayrı konu
+
+    const ust = metin.slice(0, blanket);
+    /* Çok satırlı rota tanımları var (`router.post(\n '/',\n ...)`), bu yüzden
+       parantez dengesi sayılıyor; satır bazlı tarama onları yarım okuyup
+       sahte kaçak üretiyordu (ölçüldü: `router.post('/')` yanlış işaretlendi). */
+    const desen = /^router\.(get|post|patch|put|delete)\(/gm;
+    for (const m of desen.exec(ust) ? [...ust.matchAll(desen)] : []) {
+      let i = m.index + m[0].length - 1;
+      let derinlik = 0;
+      do {
+        if (metin[i] === '(') derinlik += 1;
+        else if (metin[i] === ')') derinlik -= 1;
+        i += 1;
+      } while (derinlik > 0 && i < metin.length);
+      const cagri = metin.slice(m.index, i);
+      if (/[Ll]imiter/.test(cagri)) continue;
+      const satir = metin.slice(0, m.index).split('\n').length;
+      kacaklar.push(`routes/${ad}:${satir} -> ${cagri.split('\n')[0].trim().slice(0, 90)}`);
+    }
+  }
+
+  assert.deepEqual(
+    kacaklar, [],
+    'Bu uçlar blanket limitleyicinin ÜSTÜNDE tanımlı ve kendi sınırlarını da '
+    + 'taşımıyor, yani hız sınırı YOK. Ya zincire limitleyici ekle ya da ucu '
+    + `blanket satırın altına taşı:\n${kacaklar.join('\n')}`,
+  );
 });
