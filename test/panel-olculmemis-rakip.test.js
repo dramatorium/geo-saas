@@ -27,36 +27,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getPaketLimitleri } from '../config/plans.js';
-import { panelKaynagi } from './helpers/panelKaynak.js';
+import { panelKaynagi, panelKodu, fonksiyonKaynagi } from './helpers/panelKaynak.js';
 
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 const APP_JS = panelKaynagi();
-
-/** Yorumsuz kaynak: nöbetçi kendi açıklamasına takılmasın. */
-const KOD = APP_JS
-  .replace(/\/\*[\s\S]*?\*\//g, '')
-  .replace(/^\s*\/\/.*$/gm, '')
-  .replace(/<!--[\s\S]*?-->/g, '');
-
-/** Bir fonksiyonun TAM kaynağı: imzadan DENGELİ kapanış parantezine kadar. */
-function fonksiyonKaynagi(imza) {
-  const at = KOD.indexOf(imza);
-  assert.notEqual(at, -1, `fonksiyon bulunamadı: ${imza}`);
-  let i = KOD.indexOf('(', at);
-  let pd = 0;
-  for (; i < KOD.length; i += 1) {
-    if (KOD[i] === '(') pd += 1;
-    else if (KOD[i] === ')') { pd -= 1; if (pd === 0) { i += 1; break; } }
-  }
-  i = KOD.indexOf('{', i) + 1;
-  let derinlik = 1;
-  while (i < KOD.length && derinlik > 0) {
-    if (KOD[i] === '{') derinlik += 1;
-    else if (KOD[i] === '}') derinlik -= 1;
-    i += 1;
-  }
-  return KOD.slice(at, i);
-}
+const KOD = panelKodu();
+/* ⚠️ `KOD` ve `fonksiyonKaynagi` ARTIK ORTAK (`helpers/panelKaynak.js`).
+   Üç test dosyasında birebir kopyaydılar; `fonksiyonKaynagi`nin destructuring
+   düzeltmesi gibi bir onarım tek kopyada yapılınca diğerleri sessizce eski
+   hâliyle kalıyor, yani aynı adı taşıyan nöbetçiler farklı şey ölçüyordu. */
 
 /** İki bilinen kod sınırı arasındaki dilim (fonksiyon içi bloklar için). */
 function parcaKaynagi(bas, son) {

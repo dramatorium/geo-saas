@@ -510,6 +510,21 @@ const SCHEMA = {
     type: 'string',
     required: false,
   },
+  /* Google ile GİRİŞ için AYRI redirect URI (08-19).
+     ⚠️⚠️ GSC'ninkiyle AYNI OLAMAZ ve bu tesadüfi bir ayrım değil: Google
+        `code`u yalnız isteği başlatan `redirect_uri`ye geri veriyor ve iki akış
+        BAŞKA uçlara düşüyor (`/api/v1/gsc/oauth/callback` bir tenant'a Search
+        Console bağlıyor, `/api/auth/google/callback` oturum açıyor). Tek URI
+        kullanılsaydı giriş denemesi GSC callback'ine düşer, orada `state`
+        `purpose:'gsc-oauth'` beklediği için 400 alırdı.
+     ⚠️ İKİSİ DE Google Cloud konsolunda KAYITLI olmak zorunda; konsol tam
+        eşleşme arıyor, kayıtsız URI `redirect_uri_mismatch` verir.
+     Boşsa `AUTH_PUBLIC_BASE_URL`den türetiliyor. Aynı OAuth istemcisi
+     (client id/secret) paylaşılıyor, ayrı bir uygulama gerekmiyor. */
+  GOOGLE_LOGIN_REDIRECT_URI: {
+    type: 'string',
+    required: false,
+  },
   // secretBox şifreleme anahtarı (AES-256-GCM; sha256 ile 32 bayta türetilir).
   // DB'de saklanan sırları şifreler: GSC refresh token VE WordPress Application
   // Password (WpConnection). Boşsa hem GSC bağlanma hem WP yayını kapalıdır

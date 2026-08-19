@@ -27,50 +27,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { panelKaynagi } from './helpers/panelKaynak.js';
+import { panelKaynagi, panelKodu, fonksiyonKaynagi, calistir } from './helpers/panelKaynak.js';
 
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 const APP_JS = panelKaynagi();
-
-/** Yorumsuz kaynak: nöbetçi kendi açıklamasına takılmasın (mutasyonda yeşil kalırdı). */
-const KOD = APP_JS
-  .replace(/\/\*[\s\S]*?\*\//g, '')
-  .replace(/^\s*\/\/.*$/gm, '')
-  .replace(/<!--[\s\S]*?-->/g, '');
-
-/**
- * Bir fonksiyonun TAM kaynağı: imzadan DENGELİ kapanış parantezine kadar.
- * ⚠️ Önce parametre listesi geçiliyor; "imzadan sonraki ilk süslü parantez"
- *    kestirmesi varsayılan değerli parametreyi gövde sanıyor.
- */
-function fonksiyonKaynagi(imza) {
-  const at = KOD.indexOf(imza);
-  assert.notEqual(at, -1, `fonksiyon bulunamadı: ${imza}`);
-  let i = KOD.indexOf('(', at);
-  let pd = 0;
-  for (; i < KOD.length; i += 1) {
-    if (KOD[i] === '(') pd += 1;
-    else if (KOD[i] === ')') { pd -= 1; if (pd === 0) { i += 1; break; } }
-  }
-  i = KOD.indexOf('{', i) + 1;
-  let derinlik = 1;
-  while (i < KOD.length && derinlik > 0) {
-    if (KOD[i] === '{') derinlik += 1;
-    else if (KOD[i] === '}') derinlik -= 1;
-    i += 1;
-  }
-  return KOD.slice(at, i);
-}
-
-/** Gerçek fonksiyonu, verilen bağlamla çalıştırılabilir hâle getirir. */
-function calistir(imza, baglam = {}, ek = '') {
-  const ad = imza.replace(/^async\s+/, '').replace(/^function\s+/, '').replace(/\(.*$/, '');
-  const adlar = Object.keys(baglam);
-  // eslint-disable-next-line no-new-func
-  return new Function(...adlar, `${ek}\n${fonksiyonKaynagi(imza)}\nreturn ${ad};`)(
-    ...adlar.map((k) => baglam[k]),
-  );
-}
+const KOD = panelKodu();
+/* ⚠️ `KOD` / `fonksiyonKaynagi` / `calistir` ARTIK ORTAK (`helpers/panelKaynak.js`).
+   Üç test dosyasında birebir kopyaydılar; `fonksiyonKaynagi`nin 08-19'daki
+   destructuring düzeltmesi gibi bir onarım tek kopyada yapılınca diğerleri
+   sessizce eski hâliyle kalıyordu, yani aynı adı taşıyan nöbetçiler farklı şey
+   ölçüyordu. */
 
 /** İki bilinen sınır arasındaki kaynak dilimi (fonksiyon içi bir blok için). */
 function parcaKaynagi(bas, son) {

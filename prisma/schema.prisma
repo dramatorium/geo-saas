@@ -538,7 +538,22 @@ model ComparisonMetric {
 model User {
   id          String     @id @default(cuid())
   email       String     @unique
-  password    String // bcrypt hash
+  /* ⚠️⚠️ NULLABLE (08-19, Google ile giriş). Google'la gelen kullanıcının
+     parolası YOK ve uydurma bir hash yazmak iki kere yanlış olurdu: kullanıcı
+     bilmediği bir parolayla "giriş yapabilir" görünürdü ve `bcrypt.compare`
+     her seferinde boşuna CPU yakardı.
+     ⚠️ `null` = "bu hesabın parolası hiç kurulmadı" ya da "pre-hijack şüphesi
+        yüzünden geçersiz kılındı" (bkz. services/auth/googleAuth.js). İkisi de
+        parola ile girişi imkânsız kılar; kullanıcı parola belirlemek isterse
+        "şifremi unuttum" akışından geçer (posta kutusu sahipliğini kanıtlar).
+     ⚠️ Bunu okuyan HER bcrypt çağrısı null'a hazır olmak zorunda; beş çağrı
+        `controllers/authController.js` içinde ve hepsi `parolaKurulmusMu`
+        kapısından geçiyor. */
+  password    String? // bcrypt hash; Google-only hesapta null
+  /* Google hesabının DEĞİŞMEZ kimliği (`sub`). E-posta değişebilir, `sub`
+     değişmez; eşleştirme önce buradan yapılıyor ki kullanıcı Google
+     e-postasını değiştirdiğinde ikinci bir hesap doğmasın. */
+  googleSub   String?    @unique
   name        String? // kayıtta toplanan ad-soyad (UI/rapor hitabı)
   phone       String? // kayıtta toplanan telefon (ops.; satış/iletişim)
   username    String?  @unique // profil handle (benzersiz, opsiyonel; PATCH /auth/me)

@@ -24,36 +24,18 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getPaketLimitleri, getPlanLimits } from '../config/plans.js';
-import { panelKaynagi } from './helpers/panelKaynak.js';
+import { panelKaynagi, panelKodu, fonksiyonKaynagi, calistir } from './helpers/panelKaynak.js';
 
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 const APP_JS = panelKaynagi();
 
-/** Yorumsuz kaynak: nöbetçi kendi açıklamasına takılmasın. */
-const KOD = APP_JS
-  .replace(/\/\*[\s\S]*?\*\//g, '')
-  .replace(/^\s*\/\/.*$/gm, '')
-  .replace(/<!--[\s\S]*?-->/g, '');
-
-/** Bir fonksiyonun TAM kaynağı: imzadan DENGELİ kapanış parantezine kadar. */
-function fonksiyonKaynagi(imza) {
-  const at = KOD.indexOf(imza);
-  assert.notEqual(at, -1, `fonksiyon bulunamadı: ${imza}`);
-  let i = KOD.indexOf('(', at);
-  let pd = 0;
-  for (; i < KOD.length; i += 1) {
-    if (KOD[i] === '(') pd += 1;
-    else if (KOD[i] === ')') { pd -= 1; if (pd === 0) { i += 1; break; } }
-  }
-  i = KOD.indexOf('{', i) + 1;
-  let derinlik = 1;
-  while (i < KOD.length && derinlik > 0) {
-    if (KOD[i] === '{') derinlik += 1;
-    else if (KOD[i] === '}') derinlik -= 1;
-    i += 1;
-  }
-  return KOD.slice(at, i);
-}
+const KOD = panelKodu();
+/* ⚠️ `fonksiyonKaynagi` ORTAK (`helpers/panelKaynak.js`). Yedi test dosyasında
+   elle kopyalanmıştı ve kopyalar AYRIŞMIŞTI: 08-14'te düzeltilen "önce parametre
+   listesini geç" onarımı bazılarına hiç ulaşmamıştı, yani aynı adı taşıyan
+   nöbetçiler farklı şey ölçüyordu (destructuring imzalı fonksiyonda gövde boş
+   dönüyor ve iddia yalancı-yeşil kalıyor). `test/ikiz-senkronu.test.js` İKİZ 12
+   yerel bir kopyanın geri gelmesini engelliyor. */
 
 /** İki bilinen sınır arasındaki kaynak dilimi (sabit blokları için). */
 function parcaKaynagi(bas, son) {
@@ -62,16 +44,6 @@ function parcaKaynagi(bas, son) {
   const b = KOD.indexOf(son, a + 1);
   assert.ok(b > a, `blok sonu bulunamadı: ${son}`);
   return KOD.slice(a, b);
-}
-
-/** Gerçek fonksiyonu verilen bağlamla çalıştırılabilir hâle getirir. */
-function calistir(imza, baglam = {}, ek = '') {
-  const ad = imza.replace(/^async\s+/, '').replace(/^function\s+/, '').replace(/\(.*$/, '');
-  const adlar = Object.keys(baglam);
-  // eslint-disable-next-line no-new-func
-  return new Function(...adlar, `${ek}\n${fonksiyonKaynagi(imza)}\nreturn ${ad};`)(
-    ...adlar.map((k) => baglam[k]),
-  );
 }
 
 const ESC = fonksiyonKaynagi('function esc(');

@@ -766,3 +766,24 @@ test('İKİZ 11: abonelik iptali ucu canlıysa panelde de bir yüzeyi var', () =
   );
   assert.match(panel, /billing\/subscription\/cancel/, 'panel iptal ucunu hiç çağırmıyor');
 });
+
+/* ═══════════════════════════════ İKİZ 12 ═══════════════════════════════
+   Panel kaynağını okuyan test yardımcıları. */
+
+test('İKİZ 12: `fonksiyonKaynagi` yalnız ORTAK modülde tanımlı', () => {
+  /* ⚠️⚠️ ÖLÇÜLEN AÇIK (08-19). Bu yardımcı ÜÇ test dosyasında birebir kopyaydı.
+     08-14'te bir tanesinde gerçek bir hata düzeltildi (destructuring parametreli
+     imzada fonksiyon gövdesi boş dönüyordu) ve diğer iki kopya sessizce eski
+     hâliyle kaldı: aynı adı taşıyan üç nöbetçi farklı şey ölçüyordu. Bu, bu
+     depodaki "elle ikiz" sınıfının tam kalıbı ve tam da testlerin kendisinde
+     olması onu daha tehlikeli yapıyor: yalancı yeşili kimse görmüyor. */
+  const kopyalar = readdirSync(path.join(KOK, 'test'))
+    .filter((f) => f.endsWith('.test.js'))
+    .filter((f) => /^\s*function fonksiyonKaynagi\s*\(/m.test(oku(path.join('test', f))));
+  assert.deepEqual(
+    kopyalar, [],
+    `\`fonksiyonKaynagi\` yerel olarak yeniden tanımlanmış: ${kopyalar.join(', ')}. `
+    + "Ortak sürümü kullan: import { fonksiyonKaynagi } from './helpers/panelKaynak.js'",
+  );
+  assert.match(oku('test/helpers/panelKaynak.js'), /export function fonksiyonKaynagi\(/);
+});

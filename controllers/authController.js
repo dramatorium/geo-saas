@@ -65,6 +65,37 @@ const AUTH_LOCK_IP_MAX = Number(env.AUTH_LOCK_IP_MAX) || 20;       // pencerede 
  */
 const AUTH_HARD_LOCK_MAX = Number(env.AUTH_HARD_LOCK_MAX) || 15;
 
+/**
+ * Bu hesapta parola KURULU mu?
+ *
+ * ⚠️⚠️ `User.password` 08-19'da nullable oldu (Google ile giriş). `null` iki
+ *    anlama geliyor ve ikisi de "parolayla giriş yapılamaz" demek:
+ *      · kullanıcı hesabı Google ile açtı, hiç parola belirlemedi
+ *      · doğrulanmamış hesap Google'a bağlanırken parola pre-hijacking
+ *        savunması olarak geçersiz kılındı (`services/auth/googleHesap.js`)
+ * ⚠️ `bcrypt.compare(x, null)` DAVRANIŞINA GÜVENİLMİYOR: kütüphane sürümüne
+ *    göre fırlatabiliyor ya da reddedebiliyor. Kapı açıkça burada.
+ */
+function parolaKurulmusMu(user) {
+  return typeof user?.password === 'string' && user.password.length > 0;
+}
+
+/**
+ * Parola isteyen bir işlem, parolası olmayan hesapta çağrıldı.
+ *
+ * ⚠️ ÇIKIŞ YOLU GÖSTERİLİYOR: "şifremi unuttum" akışı Google-only hesapta da
+ *    çalışıyor (posta kutusu sahipliğini doğruluyor ve parolayı kuruyor), yani
+ *    kullanıcı kilitli kalmıyor. Bu, hesap silme (KVKK) yolunun da açık
+ *    kalmasını sağlıyor: önce parola kurulur, sonra silinir.
+ */
+function parolaKurulmamisHatasi() {
+  return new AppError(
+    'Bu hesapta parola kurulu değil (Google ile açılmış). Önce "Şifremi unuttum" ile bir parola belirleyin.',
+    409,
+    { code: 'PASSWORD_NOT_SET' },
+  );
+}
+
 /** POST /api/auth/login  { email, password } */
 export async function login(req, res) {
   const email = normalizeEmail(req.body?.email);
@@ -123,7 +154,11 @@ export async function login(req, res) {
   const kilitli = fails.byEmail >= AUTH_LOCK_EMAIL_MAX;
 
   const user = await prisma.user.findUnique({ where: { email } });
-  const parolaDogru = Boolean(user) && await bcrypt.compare(password, user.password);
+  /* ⚠️ Parolası olmayan hesap (Google-only) parolayla GİREMEZ. Mesaj bilerek
+     genel kalıyor: "bu hesap Google ile açılmış" demek hesabın varlığını ve
+     sağlayıcısını sızdırır. Giriş ekranında Google düğmesi zaten duruyor. */
+  const parolaDogru = Boolean(user) && parolaKurulmusMu(user)
+    && await bcrypt.compare(password, user.password);
 
   if (kilitli && !parolaDogru) {
     /* ⚠️ `targetType`/`targetId` ŞART: kilit sayacı e-postayı BURADAN okuyor
@@ -214,7 +249,7 @@ export async function login(req, res) {
   // Şeffaf maliyet yükseltme: eski düşük-cost hash'i doğru parolayla girişte
   // yeniden hash'le (mevcut kullanıcılar BCRYPT_COST'a taşınsın). Hata girişi bozmaz.
   try {
-    if (bcrypt.getRounds(user.password) < env.BCRYPT_COST) {
+    if (parolaKurulmusMu(user) && bcrypt.getRounds(user.password) < env.BCRYPT_COST) {
       const rehashed = await bcrypt.hash(password, env.BCRYPT_COST);
       await prisma.user.update({ where: { id: user.id }, data: { password: rehashed } });
     }
@@ -268,6 +303,7 @@ export async function deleteOwnAccount(req, res) {
     select: { id: true, email: true, password: true, role: true, workspaceId: true },
   });
   if (!user) throw new AppError('Oturum geçersiz.', 401);
+  if (!parolaKurulmusMu(user)) throw parolaKurulmamisHatasi();
   if (!password || !(await bcrypt.compare(password, user.password))) {
     throw new AppError('Hesabı silmek için mevcut parolanız gerekli.', 401, { code: 'PASSWORD_REQUIRED' });
   }
@@ -493,6 +529,7 @@ export async function changePassword(req, res) {
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, password: true } });
   if (!user) throw new AppError('Oturum geçersiz.', 401);
+  if (!parolaKurulmusMu(user)) throw parolaKurulmamisHatasi();
   if (!currentPassword || !(await bcrypt.compare(currentPassword, user.password))) {
     throw new AppError('Mevcut parola hatalı.', 401, { code: 'PASSWORD_REQUIRED' });
   }
@@ -551,6 +588,7 @@ export async function disable2fa(req, res) {
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, password: true } });
   if (!user) throw new AppError('Oturum geçersiz.', 401);
+  if (!parolaKurulmusMu(user)) throw parolaKurulmamisHatasi();
   if (!(await bcrypt.compare(password, user.password))) {
     throw new AppError('2FA kapatmak için mevcut parolanız gerekli.', 401, { code: 'PASSWORD_REQUIRED' });
   }

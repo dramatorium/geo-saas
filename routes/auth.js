@@ -29,6 +29,7 @@ import {
   acceptWorkspaceInvite,
 } from '../controllers/authController.js';
 import { inferSiteProfile } from '../controllers/tenantController.js';
+import { googleStart, googleCallback, googleExchange } from '../controllers/googleAuthController.js';
 
 const router = Router();
 
@@ -38,6 +39,20 @@ router.post('/resend-verification', authLimiter, asyncHandler(resendVerification
 router.post('/forgot-password', authLimiter, asyncHandler(forgotPassword));
 router.post('/reset-password', authLimiter, asyncHandler(resetPassword));
 router.post('/login', authLimiter, asyncHandler(login));
+
+/* ——— GOOGLE İLE KAYDOL/GİRİŞ (08-19) ———
+   Üçü de PUBLIC ve `authLimiter` altında: giriş açan her yol gibi kaba kuvvete
+   ve maliyet suistimaline açık.
+   ⚠️⚠️ `/callback` KİMLİK İSTEYEMEZ: Google tarayıcıyı buraya yönlendiriyor ve
+      kullanıcının henüz oturumu YOK. Yetkiyi taşıyan şey `state` JWT'si
+      (`purpose:'google-login'`); GSC callback'iyle aynı desen.
+   ⚠️ `/exchange` POST ve gövdesiz: yetkiyi `HttpOnly` çerezdeki tek kullanımlık
+      bilet taşıyor. GET olsaydı tarayıcı ön-yüklemesi ya da bağlantı tarayan
+      bir güvenlik yazılımı bileti yakardı (`tesekkurJetonu`nun aynı gerekçeyle
+      POST'a bağlanmış olması gibi). */
+router.get('/google', authLimiter, asyncHandler(googleStart));
+router.get('/google/callback', authLimiter, asyncHandler(googleCallback));
+router.post('/google/exchange', authLimiter, asyncHandler(googleExchange));
 // Public: kayıt formunda web sitesinden sektör/işletme çıkarımı (auth'suz, authLimiter'lı, graceful).
 router.post('/infer-site', authLimiter, asyncHandler(inferSiteProfile));
 // Access token yenileme (refresh token ile; public — JWT istemez, authLimiter'lı).
