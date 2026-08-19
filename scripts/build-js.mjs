@@ -45,6 +45,7 @@
  */
 import { transform } from 'esbuild';
 import { readFile, writeFile, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -160,6 +161,34 @@ const dogrudanCalisiyor = process.argv[1] && path.resolve(process.argv[1]) === f
 if (!dogrudanCalisiyor) {
   // Test yalnız `htmlYorumlariniAyikla`yı istiyor; aşağısı çalışmasın.
 } else {
+
+/* ⚠️⚠️ ÇALIŞMA AĞACINI KORUYAN KAPI (08-20'de ihtiyaç ÖLÇÜLDÜ).
+   Bu dosyanın başlığı "DEPODAKİ DOSYAYA DOKUNULMUYOR" diyordu ama bunu
+   HİÇBİR ŞEY ZORLAMIYORDU: betik yerelde elle çalıştırıldığında `panel/`
+   altındaki dokuz kaynağı ve beş HTML kabuğunu YERİNDE sıkıştırıyor. Bu
+   oturumda tam olarak o oldu (bir "--dry-run" varsayımıyla çalıştırıldı, öyle
+   bir bayrak yok) ve 21 dosya sıkıştırılmış hâlde kaldı; `git checkout` ile
+   geri alındı ama fark edilmeseydi okunaklı kaynak commit'lenebilirdi.
+   Deponun kendi dersi: "dosyanın KENDİ güvencesi yanlıştı ve tam da o yüzden
+   kimse kontrol etmedi."
+   ⚠️ AYIRT EDİCİ İŞARET `.git`: `.dockerignore` onu bağlamdan çıkarıyor, yani
+      imajın içinde `.git` YOK. Ortam değişkeni ya da yeni bir bayrak
+      gerekmiyor; Dockerfile değişmeden çalışmaya devam ediyor.
+   ⚠️ `--yaz` bilerek var: birinin gerçekten yerelde çıktı üretmesi gerekirse
+      yol kapalı değil, ama SESSİZ değil. */
+if (existsSync(path.join(KOK, '.git')) && !process.argv.includes('--yaz')) {
+  console.error([
+    'build:js YEREL ÇALIŞMA AĞACINDA ÇALIŞTIRILMADI.',
+    '',
+    'Bu betik dosyaları YERİNDE sıkıştırıyor ve yalnız Docker imajı derlenirken',
+    'çalışmalı (Dockerfile). Depodaki panel kaynağı okunaklı kalmak zorunda:',
+    'onlarca nöbetçi test onu düz metin olarak okuyor.',
+    '',
+    'Gerçekten yerelde çıktı üretmek istiyorsan: node scripts/build-js.mjs --yaz',
+    '(sonrasında `git checkout -- panel/ public/ landing/public/` ile geri al.)',
+  ].join('\n'));
+  process.exit(1);
+}
 
 let toplamOnce = 0;
 let toplamSonra = 0;

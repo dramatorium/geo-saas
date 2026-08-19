@@ -1914,8 +1914,13 @@ async function bindSorgular(root, tid){
       return '<option value="'+v+'"'+(Math.abs(v - agirlik) < 0.05 ? ' selected' : '')+'>'+(v === 1 ? 'normal' : '×'+v)+'</option>';
     }).join('');
     return '<div class="frow" data-sorgu-satir style="display:flex; gap:8px; align-items:center; margin-bottom:8px">'
-      + '<input class="input" data-sorgu-metin type="text" maxlength="120" value="'+esc(q.text || '')+'" placeholder="en iyi yapı market İstanbul" style="flex:1">'
-      + '<select class="input" data-sorgu-agirlik style="width:110px">'+secenekler+'</select>'
+      /* ⚠️ `aria-label` ŞART: satırlar dinamik üretiliyor ve GÖRÜNÜR bir etiketleri
+         yok. Yer tutucu etiket sayılmaz (ekran okuyucu onu ad olarak kullanmaz ve
+         alan dolunca kaybolur); ağırlık seçicisi de hangi sorguya ait olduğunu
+         hiç söylemiyor. Etiketsiz alan ekran okuyucuda yalnız "düzenleme kutusu"
+         diye okunur. */
+      + '<input class="input" data-sorgu-metin type="text" maxlength="120" aria-label="Takip edilen sorgu" value="'+esc(q.text || '')+'" placeholder="en iyi yapı market İstanbul" style="flex:1">'
+      + '<select class="input" data-sorgu-agirlik aria-label="Sorgu ağırlığı" style="width:110px">'+secenekler+'</select>'
       + '<button type="button" data-sorgu-sil class="btn" style="border:1px solid var(--rule); color:var(--sub); background:var(--card); padding:8px 12px" aria-label="Sorguyu sil">×</button>'
       + '</div>';
   }

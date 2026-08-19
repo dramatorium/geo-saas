@@ -78,3 +78,32 @@ test('⚠️⚠️ llms.txt ABARTILI kapsam iddiası taşımıyor', () => {
   const siteler = new Set(Object.values(BILLING_PACKAGES).map((p) => getPaketLimitleri(p.plan, p.id).sites));
   assert.equal(siteler.size, 1, 'paketlerin site hakkı ayrıştı: "çok siteli" yasağı gözden geçirilmeli');
 });
+
+/* ═══════ BUILD BETİĞİ ÇALIŞMA AĞACINI BOZAMAZ ═══════ */
+
+test('⚠️⚠️ `build:js` yerel çalışma ağacında ÇALIŞMAYI REDDEDİYOR', async () => {
+  /* 08-20'de ölçüldü: betiğin başlığı "DEPODAKİ DOSYAYA DOKUNULMUYOR" diyordu
+     ama bunu hiçbir şey ZORLAMIYORDU. Yerelde elle çalıştırılınca `panel/`
+     altındaki dokuz kaynağı ve beş HTML kabuğunu YERİNDE sıkıştırdı (21 dosya);
+     `git checkout` ile geri alındı ama fark edilmeseydi okunaklı kaynak
+     commit'lenebilirdi ve panel kaynağını DÜZ METİN okuyan onlarca nöbetçi
+     testin tamamı anlamsızlaşırdı.
+     ⚠️ Ayırt edici işaret `.git`: `.dockerignore` onu bağlamdan çıkarıyor, yani
+        imajın içinde yok. Dockerfile değişmeden çalışmaya devam ediyor. */
+  const { readFileSync } = await import('node:fs');
+  const betik = readFileSync(new URL('../scripts/build-js.mjs', import.meta.url), 'utf8');
+  assert.match(betik, /existsSync\(path\.join\(KOK, '\.git'\)\)/, 'yerel çalışma kapısı yok');
+  assert.match(betik, /process\.argv\.includes\('--yaz'\)/, 'bilinçli yazma yolu (--yaz) yok');
+  assert.match(betik, /process\.exit\(1\)/, 'kapı yalnız uyarıyor, durdurmuyor');
+
+  /* `.dockerignore` `.git`i dışarıda tutmazsa kapı imajın içinde de kapanır ve
+     derleme sessizce yorumlu kaynak gönderir. */
+  const yoksay = readFileSync(new URL('../.dockerignore', import.meta.url), 'utf8');
+  assert.match(yoksay, /^\.git$/m, '`.git` build bağlamına giriyor: kapı imajda da kapanır');
+});
+
+test('⚠️ Dockerfile hâlâ bayraksız `npm run build:js` çağırıyor (kapı imajı bozmuyor)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const df = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
+  assert.match(df, /RUN npm run build:js\s*$/m, 'imaj derleme adımı değişmiş');
+});
