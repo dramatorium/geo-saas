@@ -104,3 +104,50 @@ test('esbuild iki tarafta da devDependency', () => {
   const landingPkg = JSON.parse(oku('landing/package.json'));
   assert.ok(landingPkg.devDependencies?.esbuild, 'landing tarafında esbuild yok.');
 });
+
+/* ═══════════ HTML KABUKLARI DA TEMİZLENİYOR (08-20) ═══════════ */
+
+test('⚠️⚠️ servis edilen HER HTML kabuğu temizlik listesinde', () => {
+  /* ÖLÇÜLEN YAPISAL BOŞLUK: `build-js.mjs` tasarımı gereği yalnız `.js`
+     işliyordu. Oysa `public/app.html` TEK BAŞINA 621 yorum satırı taşıyordu ve
+     `/dashboard`, `/login`, `/register`, `/admin`, `/billing`, `/profil` dâhil
+     her panel adresinde aynı belge basılıyor. `serveVersionedHtml` hiçbir şey
+     silmiyor, yalnız `?v=` damgası ve nonce ekliyor.
+     ⚠️ `server.js`ten okunuyor: yeni bir kabuk servis edilirse test kırılır. */
+  /* ⚠️⚠️ YORUMLAR AYIKLANIYOR. İlk sürüm `server.js`i ham metin olarak tarıyordu
+     ve `index.html`i yakaladı; oysa o ad bir YORUMUN içinde geçiyor ("kök
+     rotası 08-12'de kaldırıldı"), dosya artık yok ve rota da yok. Nöbetçinin
+     kapsamı, koruduğu şeyin sınırı kadar olmalı: burada korunan şey CANLI
+     rotalar, yorumdaki tarihçe değil. */
+  const sunucu = readFileSync(new URL('../server.js', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  const betik = readFileSync(new URL('../scripts/build-js.mjs', import.meta.url), 'utf8');
+  const servisEdilen = [...sunucu.matchAll(/serveVersionedHtml\('([^']+\.html)'/g)].map((m) => m[1]);
+  assert.ok(servisEdilen.length >= 3, `servis edilen kabuk bulunamadı (${servisEdilen.length})`);
+  for (const ad of servisEdilen) {
+    assert.ok(
+      betik.includes(`'public/${ad}'`),
+      `\`${ad}\` tarayıcıya servis ediliyor ama build-js.mjs HTML_HEDEFLER listesinde yok: `
+      + 'yorumları canlıda okunabilir kalır.',
+    );
+  }
+});
+
+test('⚠️⚠️ statik servis edilen panel betikleri de listede', () => {
+  /* `public/yazipaneli.js` ve `public/guncellemepaneli.js` listede DEĞİLDİ ama
+     içlerinde "build:js yorumları siliyor" yazıyordu; dosyanın kendi güvencesi
+     yanlıştı ve tam da o yüzden kimse kontrol etmedi. */
+  const betik = readFileSync(new URL('../scripts/build-js.mjs', import.meta.url), 'utf8');
+  for (const ad of ['public/yazipaneli.js', 'public/guncellemepaneli.js']) {
+    assert.ok(betik.includes(`'${ad}'`), `${ad} temizlik listesinde yok`);
+  }
+});
+
+test('⚠️ HTML temizliği CSS yorumlarını da kapsıyor (asıl hacim orada)', () => {
+  /* `app.html`in iç notlarının çoğu satır içi `<style>` bloklarında; yalnız
+     HTML yorumu silmek hacmin küçük bir kısmını alır. */
+  const betik = readFileSync(new URL('../scripts/build-js.mjs', import.meta.url), 'utf8');
+  assert.match(betik, /stilYorumlariniAyikla/, '`<style>` blokları temizlenmiyor');
+  assert.match(betik, /loader: 'css'/, 'CSS gerçek ayrıştırıcıyla değil regexle işleniyor olabilir');
+});

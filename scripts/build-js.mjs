@@ -110,8 +110,48 @@ const HEDEFLER = [
   'public/odeme.js',
   'public/tesekkur.js',
   'public/theme-init.js',
+  /* ⚠️⚠️ 08-20'DE EKLENDİ, LİSTEDE OLMADIKLARI HÂLDE İÇLERİNDE "build:js
+     yorumları siliyor" YAZIYORDU. Yani dosyanın kendi güvencesi yanlıştı ve
+     tam da o yüzden kimse kontrol etmedi. İkisi de `express.static` ile
+     servis ediliyor (`next.config.ts` Express'e yönlendiriyor) ve içerikleri
+     yetki mimarisini, uç yollarını ve geçmiş bir hatayı anlatıyordu. */
+  'public/yazipaneli.js',
+  'public/guncellemepaneli.js',
   'landing/public/cerez.js',
 ];
+
+/* ─── SERVİS EDİLEN HTML KABUKLARI ───
+   ⚠️⚠️ YAPISAL BOŞLUK (08-20 taraması). Bu betik tasarımı gereği yalnız `.js`
+      işliyordu; oysa `public/app.html` TEK BAŞINA tüm `panel/*.js`
+      yorumlarından fazla iç not taşıyor (621 satır) ve `/dashboard`, `/login`,
+      `/register`, `/admin`, `/billing`, `/profil` dâhil her panel adresinde
+      aynı belge basılıyor. `serveVersionedHtml` hiçbir şey silmiyor, yalnız
+      `?v=` damgası ve nonce ekliyor.
+   ⚠️ İki katman birden temizleniyor: HTML yorumları (`<!-- -->`) ve `<style>`
+      bloklarının içindeki CSS yorumları. İkincisi ağırlıklı olan; `app.html`in
+      iç notlarının çoğu satır içi stil bloklarında.
+   ⚠️ CSS için REGEX DEĞİL esbuild kullanılıyor: gerçek ayrıştırıcı, `content`
+      değeri içindeki `/*` gibi bir diziyi yorum sanmıyor. */
+const HTML_HEDEFLER = [
+  'public/app.html',
+  'public/odeme.html',
+  'public/tesekkur.html',
+  'public/yazipaneli.html',
+  'public/guncellemepaneli.html',
+];
+
+/** `<style>` bloklarını esbuild ile yeniden yazar (yorumlar düşer). */
+export async function stilYorumlariniAyikla(html) {
+  const parcalar = [...html.matchAll(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g)];
+  let cikti = html;
+  let silinenBayt = 0;
+  for (const [tam, ac, govde, kapa] of parcalar) {
+    const { code } = await transform(govde, { loader: 'css', minify: false });
+    silinenBayt += govde.length - code.length;
+    cikti = cikti.replace(tam, ac + code + kapa);
+  }
+  return { kod: cikti, silinenBayt };
+}
 
 function kb(n) { return `${(n / 1024).toFixed(1)} KB`; }
 
@@ -167,9 +207,37 @@ for (const bagil of HEDEFLER) {
   console.log(`  ${bagil.padEnd(26)} ${kb(oncekiBoyut).padStart(10)} -> ${kb(sonrakiBoyut).padStart(10)}  (-%${kazanc}, ${ayiklanan.silinen} html yorumu)`);
 }
 
-if (!islenen) {
-  console.log('build:js — servis edilen betik bulunamadı, atlandı.');
+/* ─── HTML KABUKLARI ───
+   Betiklerden sonra koşuyor; ikisi bağımsız, biri diğerinin çıktısını
+   okumuyor. Dosya yoksa sessizce geçiyor (landing imajında `public/` yok). */
+let htmlIslenen = 0;
+let htmlOnce = 0;
+let htmlSonra = 0;
+for (const bagil of HTML_HEDEFLER) {
+  const yol = path.join(KOK, bagil);
+  let kaynak;
+  try { kaynak = await readFile(yol, 'utf8'); } catch { continue; }
+  const oncekiBoyut = (await stat(yol)).size;
+
+  const stil = await stilYorumlariniAyikla(kaynak);
+  const ayiklanan = htmlYorumlariniAyikla(stil.kod);
+
+  await writeFile(yol, ayiklanan.kod, 'utf8');
+  const sonrakiBoyut = (await stat(yol)).size;
+  htmlOnce += oncekiBoyut;
+  htmlSonra += sonrakiBoyut;
+  htmlIslenen += 1;
+  const kazanc = oncekiBoyut ? Math.round((1 - sonrakiBoyut / oncekiBoyut) * 100) : 0;
+  console.log(`  ${bagil.padEnd(26)} ${kb(oncekiBoyut).padStart(10)} -> ${kb(sonrakiBoyut).padStart(10)}  (-%${kazanc}, ${ayiklanan.silinen} html yorumu)`);
+}
+
+if (!islenen && !htmlIslenen) {
+  console.log('build:js — servis edilen dosya bulunamadı, atlandı.');
 } else {
+  if (htmlIslenen) {
+    const hk = htmlOnce ? Math.round((1 - htmlSonra / htmlOnce) * 100) : 0;
+    console.log(`build:js — ${htmlIslenen} html kabuğu, ${kb(htmlOnce)} -> ${kb(htmlSonra)} (-%${hk}).`);
+  }
   const kazanc = toplamOnce ? Math.round((1 - toplamSonra / toplamOnce) * 100) : 0;
   console.log(`build:js — ${islenen} dosya, ${kb(toplamOnce)} -> ${kb(toplamSonra)} (-%${kazanc}); js yorumları ve ${toplamHtmlYorum} html yorumu silindi.`);
 }
