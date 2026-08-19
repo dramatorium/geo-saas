@@ -28,6 +28,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { telefonuE164eCevir } from '../services/payments/telefon.js';
 import { panelKaynagi, fonksiyonKaynagi } from './helpers/panelKaynak.js';
 
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
@@ -592,11 +593,13 @@ test('zil etiketi ucun YAZDIĞI alanla aynı şeyi söylüyor', () => {
  *    kabul ettiği her şeyin sunucuca da kabul edildiği DAVRANIŞ olarak
  *    sınanıyor. Sunucu deseni sıkılaşırsa test kırılır ve istemci de güncellenir.
  */
-function sunucuTelefonDeseni() {
-  const m = BILLING_PROFILE_JS.match(/if \(!(\/.+?\/)\.test\(gsmNumber\)\)/);
-  assert.ok(m, 'billingProfile.js içindeki telefon deseni bulunamadı (sözleşme değişmiş olabilir)');
-  const govdeM = m[1].slice(1, -1);
-  return new RegExp(govdeM);
+/* ⚠️ ARTIK REGEX KAZINMIYOR, GERÇEK FONKSİYON ÇAĞRILIYOR (08-19). Sunucu
+   telefonu tek bir desenle reddetmiyor; `telefonuE164eCevir` ile ÇEVİRİYOR ve
+   çözemediğinde boş dize dönüyor. Deseni metinden okuyan eski yardımcı bu
+   sözleşmeyi ifade edemez; üstelik "dosyada şu regex var" demek "sunucu bunu
+   kabul ediyor" demek değildi. */
+function sunucuKabulEdiyorMu(deger) {
+  return telefonuE164eCevir(deger) !== '';
 }
 
 function istemciDeseni(ad) {
@@ -621,19 +624,51 @@ test('fatura alan adları sunucunun okuduğu alanlarla birebir', () => {
   }
 });
 
-test('telefon alanının deseni sunucunun kabul ettiğinden geniş değil', () => {
-  const sunucu = sunucuTelefonDeseni();
+test('⚠️⚠️ istemcinin geçirdiği HER biçimi sunucu da kabul ediyor', () => {
+  /* Bu nöbetçinin tamamı 08-14'te ölçülen çıkmaz için: istemci bir değeri
+     geçirip sunucu reddederse, ödeme ekranındaki "Tekrar dene" AYNI profili
+     gönderdiği için hata matematiksel olarak asla düzelmiyor. */
   const istemci = istemciDeseni('FATURA_TEL_DESENI');
-  // İstemcinin geçirdiği her şeyi sunucu da kabul etmeli (aksi = 400 çıkmazı).
-  for (const ornek of ['+905551112233', '+12025550123', '+441234567890']) {
-    assert.ok(istemci.test(ornek), `istemci geçerli bir numarayı reddediyor: ${ornek}`);
-    assert.ok(sunucu.test(ornek), `sunucu reddediyor, istemci geçiriyor: ${ornek}`);
-  }
-  for (const ornek of ['05551112233', '5551112233', '+05551112233', '+90 555 111 22 33', 'abc']) {
-    assert.ok(!sunucu.test(ornek), `test verisi hatalı, sunucu bunu kabul ediyor: ${ornek}`);
-    assert.ok(!istemci.test(ornek), `istemci sunucunun reddettiği bir değeri geçiriyor: ${ornek}`);
+  const kural = telefonKuraliniGetir();
+
+  for (const ornek of ['05551112233', '02123334455', '08501234567', '+905551112233', '+441234567890', '+12025550123']) {
+    assert.ok(istemci.test(ornek), `istemci deseni geçerli bir numarayı reddediyor: ${ornek}`);
+    assert.equal(kural(ornek), '', `istemci kuralı geçerli bir numarayı reddediyor: ${ornek}`);
+    assert.ok(sunucuKabulEdiyorMu(ornek), `sunucu reddediyor ama istemci geçiriyor: ${ornek}`);
   }
 });
+
+test('⚠️⚠️ TÜRK numarası 0 ile yazılıyor, +90 ZORUNLU DEĞİL', () => {
+  /* Kullanıcının açık isteği (08-19): Türkiye'de kimse telefonunu ülke koduyla
+     yazmıyor. `0` ile yazım istemcide de sunucuda da BİRİNCİL biçim; E.164
+     dönüşümü yalnız iyzico sınırında oluyor. */
+  const istemci = istemciDeseni('FATURA_TEL_DESENI');
+  assert.ok(istemci.test('05551112233'), '0 ile yazım istemcide reddediliyor');
+  assert.ok(sunucuKabulEdiyorMu('05551112233'), '0 ile yazım sunucuda reddediliyor');
+  assert.equal(telefonuE164eCevir('05551112233'), '+905551112233', 'iyzico ülke kodu istiyor, dönüşüm yapılmamış');
+
+  /* Görünen sözleşme de 0 demeli: alanın `title` ve ipucu metni kullanıcıya
+     hangi biçimi beklediğimizi söyleyen tek yer. */
+  for (const ad of ['FATURA_TEL_BASLIK', 'FATURA_TEL_IPUCU']) {
+    const m = KOD.match(new RegExp(`const ${ad} = '(.+?)';`));
+    assert.ok(m, `${ad} bulunamadı`);
+    assert.match(m[1], /05551112233/, `${ad} artık 0 ile yazımı örneklemiyor`);
+    assert.ok(!/\+90\d/.test(m[1]), `${ad} hâlâ +90'lı biçimi dayatıyor: ${m[1]}`);
+  }
+});
+
+/** `telefonKuraliniUygula`yı sahte bir alanla çalıştırıp hata metnini döndürür. */
+function telefonKuraliniGetir() {
+  const onEk = bildirimKaynagi('const TR_ALAN_KODLARI', 'function trAboneNumarasiMi(')
+    + fonksiyonKaynagi('function trAboneNumarasiMi(')
+    + `\nconst FATURA_TEL_BASLIK = ${JSON.stringify('biçim hatası')};\n`;
+  const uygula = calistirilabilirFonksiyon('function telefonKuraliniUygula(', onEk);
+  return (deger) => {
+    let mesaj = '';
+    uygula({ name: 'gsmNumber', value: String(deger), setCustomValidity: (m) => { mesaj = m; } });
+    return mesaj;
+  };
+}
 
 /** Telefon normalizasyonu, alan kodu listesiyle birlikte gerçek kaynaktan. */
 function telefonNormalizeGetir() {
@@ -642,16 +677,28 @@ function telefonNormalizeGetir() {
   return calistirilabilirFonksiyon('function telefonNormalize(', onEk);
 }
 
-test('telefon normalizasyonu Türkiye yazımını sunucunun istediği biçime çeviriyor', () => {
+test('istemci normalizasyonu her Türk yazımını 0 biçimine topluyor', () => {
   const normalize = telefonNormalizeGetir();
-  const sunucu = sunucuTelefonDeseni();
-  const cevrilenler = ['05551112233', '0555 111 22 33', '(0555) 111-22-33', '905551112233', '00905551112233', '+90 555 111 22 33',
-    '0212 555 12 34', '0850 123 45 67'];
-  for (const ham of cevrilenler) {
+  const beklenen = {
+    '05551112233': '05551112233',
+    '0555 111 22 33': '05551112233',
+    '(0555) 111-22-33': '05551112233',
+    '5551112233': '05551112233',
+    '905551112233': '05551112233',
+    '00905551112233': '05551112233',
+    '+90 555 111 22 33': '05551112233',
+    '0212 555 12 34': '02125551234',
+    '0850 123 45 67': '08501234567',
+  };
+  for (const [ham, bek] of Object.entries(beklenen)) {
     const sonuc = normalize(ham);
-    assert.ok(sunucu.test(sonuc), `"${ham}" → "${sonuc}" sunucu desenine uymuyor; 400 çıkmazı geri gelir`);
+    assert.equal(sonuc, bek, `"${ham}" → "${sonuc}" (beklenen "${bek}")`);
+    assert.ok(sunucuKabulEdiyorMu(sonuc), `"${sonuc}" sunucudan geçmiyor; 400 çıkmazı geri gelir`);
   }
-  // Bilinmeyen biçime uydurma ülke kodu EKLENMEZ (yanlış numara üretmek).
+  /* ⚠️ Yurt dışı numarasına DOKUNULMUYOR: ülke kodunu kullanıcı yazmışsa
+     doğrusunu o biliyor. */
+  assert.equal(normalize('+447911123456'), '+447911123456');
+  // Bilinmeyen biçime uydurma ülke kodu EKLENMEZ.
   assert.equal(normalize('12'), '12');
   assert.equal(normalize(''), '');
 });
@@ -660,9 +707,9 @@ test('telefon normalizasyonu Türkiye yazımını sunucunun istediği biçime ç
    diyordu ama ÜÇ yaygın yabancı ulusal yazım +90 alıp sunucudan GEÇİYORDU
    (UK 07911…, DE 0170…, US 2025550123). Sonuç, var olabilecek bir Türk
    numarası: fatura ve 3-D Secure SMS'i yanlış kişiye gidebilirdi. */
-test('yabancı ulusal yazımlara uydurma +90 EKLENMİYOR', () => {
+test('⚠️⚠️ yabancı ulusal yazımlara uydurma +90 EKLENMİYOR', () => {
   const normalize = telefonNormalizeGetir();
-  const sunucu = sunucuTelefonDeseni();
+  const kural = telefonKuraliniGetir();
   const yabanci = {
     '07911 123456': 'UK mobil',
     '0170 1234567': 'DE mobil',
@@ -673,11 +720,13 @@ test('yabancı ulusal yazımlara uydurma +90 EKLENMİYOR', () => {
   };
   for (const [ham, nereden] of Object.entries(yabanci)) {
     const sonuc = normalize(ham);
-    assert.ok(
-      !sunucu.test(sonuc),
-      `${nereden} yazımı ("${ham}") → "${sonuc}" sunucudan geçiyor: uydurma ülke kodu YANLIŞ numara üretir.`,
-    );
     assert.ok(!String(sonuc).startsWith('+90'), `${nereden} numarasına +90 eklenmiş: "${sonuc}"`);
+    assert.ok(!sunucuKabulEdiyorMu(sonuc), `${nereden} ("${ham}") → "${sonuc}" sunucudan geçiyor: uydurma ülke kodu YANLIŞ numara üretir`);
+    /* ⚠️ İstemci de reddetmeli: `pattern` yalnız ŞEKLE bakıyor ve DE'nin
+       `01701234567` yazımı `0[0-9]{10}` desenine UYUYOR. Alan kodu kuralı
+       olmasaydı kullanıcı formu gönderir, sunucudan 400 alır ve "Tekrar dene"
+       döngüsüne düşerdi. */
+    assert.notEqual(kural(sonuc), '', `${nereden} ("${sonuc}") istemcide kırmızı satır üretmiyor`);
   }
 });
 

@@ -523,10 +523,12 @@ function sadeDogrulamaKur() {
   }, true);
 
   /* ─── TELEFONU ODAKTAN ÇIKARKEN E.164'E ÇEVİR ───
-     ⚠️⚠️ Gerekçe `telefonNormalize` tanımında: Türkiye'de yazılan `05551112233`
-        sunucunun `^\+[1-9]\d{9,14}$` desenine takılıyor ve 08-14'e kadar bu
-        istemciden geçip 400'e, oradan da kırılmaz bir "Tekrar dene" döngüsüne
-        dönüşüyordu. Dönüşüm GÖRÜNÜR olsun diye alanın kendi değerine yazılıyor.
+     ⚠️⚠️ ARTIK HEDEF BİÇİM `0555…`, `+90555…` DEĞİL (08-19). Türkiye'de kimse
+        telefonunu ülke koduyla yazmıyor; alanı kullanıcı adına `+90`lıya
+        çevirmek yazdığı şeyin kabul edilmediği izlenimi veriyordu. E.164
+        dönüşümü artık sunucuda, iyzico sınırında yapılıyor
+        (`services/payments/telefon.js`). Burada yapılan iş yalnız ayırıcıları
+        düşürmek ve `+90`/`90`/`00 90` ile yazılmışı Türk yazımına geri almak.
      ⚠️ `blur` KABARMAZ, yakalama evresi ŞART (`true`); `focusout` yerine blur
         seçildi ki dinleyici yalnız alanın kendisinde koşsun.
      ⚠️ TEK DİNLEYİCİ, BELGE ÜZERİNDE: fatura formu iki yüzeyde (panel +
@@ -537,6 +539,7 @@ function sadeDogrulamaKur() {
     if (!el || el.tagName !== 'INPUT' || el.name !== 'gsmNumber') return;
     const yeni = telefonNormalize(el.value);
     if (yeni !== el.value) el.value = yeni;
+    telefonKuraliniUygula(el);
   }, true);
 
   // Kullanıcı düzeltmeye başlayınca o alanın satırı hemen gitsin.

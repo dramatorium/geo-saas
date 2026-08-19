@@ -38,6 +38,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { panelKaynagi } from './helpers/panelKaynak.js';
+import { trAboneNumarasiMi as sunucuAboneKurali } from '../services/payments/telefon.js';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = (goreli) => readFileSync(path.join(KOK, goreli), 'utf8');
@@ -786,4 +787,57 @@ test('İKİZ 12: `fonksiyonKaynagi` yalnız ORTAK modülde tanımlı', () => {
     + "Ortak sürümü kullan: import { fonksiyonKaynagi } from './helpers/panelKaynak.js'",
   );
   assert.match(oku('test/helpers/panelKaynak.js'), /export function fonksiyonKaynagi\(/);
+});
+
+/* ═══════════════════════════════ İKİZ 13 ═══════════════════════════════
+   Telefon kuralı: panel (tarayıcı) ile sunucu (iyzico sınırı). */
+
+test('İKİZ 13: TR alan kodu listesi panelde ve sunucuda AYNI', () => {
+  /* ⚠️⚠️ NEDEN İKİZ. Panel derlenmeden servis ediliyor, yani ortak bir modül
+     import edemiyor; liste iki yerde duruyor. Ayrışması sessiz ve pahalı:
+     panelde olup sunucuda olmayan bir alan kodu, kullanıcının geçirdiği
+     numarayı sunucuda 400'e düşürür ve ödeme ekranındaki "Tekrar dene" AYNI
+     profili gönderdiği için hata asla düzelmez (08-14'te ölçülen çıkmaz).
+     Ters yön daha da kötü: sunucuda olup panelde olmayan bir kod, o numaranın
+     sahibini telefonunu +90'lı yazmaya zorlar.
+     ⚠️ Liste ULUSAL PLANIN kendisi; kısaltmak "daha temiz" değil, o alan
+        kodundaki işletmeyi dışarıda bırakmak demek. */
+  const cikar = (metin) => {
+    const m = metin.match(/TR_ALAN_KODLARI = new Set\(\(([\s\S]*?)\)\.split\(' '\)\)/);
+    assert.ok(m, 'TR_ALAN_KODLARI bulunamadı');
+    return [...m[1].matchAll(/\d{3}/g)].map((x) => x[0]).sort();
+  };
+  const panel = cikar(panelKaynagi());
+  const sunucu = cikar(oku('services/payments/telefon.js'));
+  /* Ayrıştırma gerçekten çalıştı mı: liste bugün 86 kod taşıyor, eşik onun
+     altında bir sağlık kontrolü (kod eklenmesi/çıkması testi kırmamalı,
+     ama regex boşa düşerse iki taraf da boş dizi olur ve test sahte yeşil
+     verirdi). */
+  assert.ok(panel.length >= 80, `panel listesi beklenenden kısa (${panel.length}): ayrıştırma bozulmuş olabilir`);
+  assert.deepEqual(
+    sunucu, panel,
+    'panel ve sunucu alan kodu listeleri ayrışmış: bir numara bir tarafta kabul edilip '
+    + 'diğerinde reddedilir ve ödeme "Tekrar dene" döngüsüne girer',
+  );
+});
+
+test('İKİZ 13b: abone kuralı iki tarafta AYNI hükmü veriyor', () => {
+  /* Liste eşit olsa bile kuralın kendisi ayrışabilir (mobil ön eki, hane
+     sayısı). Metin karşılaştırmak yerine ikisi de ÇALIŞTIRILIP aynı girdilere
+     aynı cevabı veriyor mu diye bakılıyor. */
+  const panelKod = panelKaynagi().replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const listeM = panelKod.match(/const TR_ALAN_KODLARI = new Set\(\([\s\S]*?\.split\(' '\)\);/);
+  const fnM = panelKod.match(/function trAboneNumarasiMi\(s\) \{[\s\S]*?\n\}/);
+  assert.ok(listeM && fnM, 'panel telefon kuralı ayrıştırılamadı');
+  // eslint-disable-next-line no-new-func
+  const panelKural = new Function(`${listeM[0]}\n${fnM[0]}\nreturn trAboneNumarasiMi;`)();
+
+  const ornekler = ['5551112233', '2125551234', '8501234567', '3921234567',
+    '1701234567', '2025550123', '7911123456', '123', '55511122334', ''];
+  for (const o of ornekler) {
+    assert.equal(
+      sunucuAboneKurali(o), panelKural(o),
+      `"${o}" için panel ve sunucu farklı hüküm veriyor`,
+    );
+  }
 });

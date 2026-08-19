@@ -65,7 +65,7 @@ function renderAuth(mode = 'login') {
             </div>
             <div class="frow"><label class="fl">Web siten</label><input class="input" name="website" type="url" required autocomplete="url" placeholder="https://siteniz.com"></div>
             <div class="frow"><label class="fl">Sektör</label><input class="input" name="sector" required placeholder="ör. e-ticaret, hukuk, sağlık, emlak"></div>
-            <div class="frow"><label class="fl">Telefon</label><input class="input" name="phone" type="tel" required autocomplete="tel" placeholder="+90 ..."></div>
+            <div class="frow"><label class="fl">Telefon</label><input class="input" name="phone" type="tel" required autocomplete="tel" placeholder="05xx xxx xx xx"></div>
             <div class="frow"><label class="fl">Bizi nereden duydun?</label><select class="input" name="heardFrom" required><option value="">Seçin…</option><option>Google / arama</option><option>Sosyal medya</option><option>Tavsiye</option><option>Ajans / iş ortağı</option><option>Yapay zekâ asistanı</option><option>Diğer</option></select></div>
             <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--sub);margin:4px 0 18px;line-height:1.45;cursor:pointer;"><input type="checkbox" name="consent" style="margin-top:2px;flex-shrink:0;accent-color:var(--accent);"> <span><a href="/sozlesme" target="_blank" class="flink">Kullanım Şartları</a>'nı okudum ve kabul ediyorum.</span></label>
             <button type="submit" class="btn btn-ink">Hesap oluştur</button>
@@ -554,11 +554,11 @@ const FATURA_ALAN_ADLARI = ['contactName', 'identityNumber', 'gsmNumber', 'addre
       karşılaştırıyor (test/panel-olu-kontroller.test.js).
    ⚠️ Adda baştaki/sondaki boşluğa izin var: iki taraf da trim ediyor, kullanıcı
       sondaki boşluk yüzünden kırmızı satır görmesin. */
-const FATURA_TEL_DESENI = '\\+[1-9][0-9]{9,14}';
+const FATURA_TEL_DESENI = '0[0-9]{10}|\\+[1-9][0-9]{9,14}';
 const FATURA_AD_DESENI = '\\s*\\S+(\\s+\\S+)+\\s*';
-const FATURA_TEL_BASLIK = 'Ülke koduyla ve boşluksuz yaz: +905551112233. 0 ile başlayan TÜRK numarasına +90 otomatik ekleniyor; yurt dışı numarasını ülke koduyla yaz.';
+const FATURA_TEL_BASLIK = 'Türk numarasını 0 ile yaz: 05551112233. Yurt dışı numarasını ülke koduyla yaz: +447911123456.';
 const FATURA_AD_BASLIK = 'Ad ve soyadını birlikte yaz; fatura için ikisi de gerekli.';
-const FATURA_TEL_IPUCU = 'Biçim: +905551112233 · 0 ile yazılan Türk numarasını biz çeviririz';
+const FATURA_TEL_IPUCU = 'Biçim: 05551112233 · yurt dışı numarası için ülke kodu yaz';
 
 /* Türkiye alan kodları (sabit hat) + KKTC 392. Mobil ayrı ele alınıyor (5XX),
    kurumsal/ücretsiz/ödemeli üç ön ek de listede (0850 · 0800 · 0900).
@@ -605,12 +605,33 @@ function trAboneNumarasiMi(s) {
 function telefonNormalize(ham) {
   let s = String(ham == null ? '' : ham).trim().replace(/[\s()./-]/g, '');
   if (!s) return '';
-  if (s.startsWith('00')) s = '+' + s.slice(2);       // 00 90 … uluslararası önek
-  if (s.startsWith('+')) return s;
-  if (s.length === 11 && s[0] === '0' && trAboneNumarasiMi(s.slice(1))) return '+90' + s.slice(1);  // 0555… → +90555…
-  if (s.length === 12 && s.startsWith('90') && trAboneNumarasiMi(s.slice(2))) return '+' + s;       // 90555… → +90555…
-  if (trAboneNumarasiMi(s)) return '+90' + s;                                                       // 5551112233 → +90…
-  return s;
+  if (s.startsWith('00')) s = '+' + s.slice(2);                                          // 0090555… → +90555…
+  if (s.startsWith('+90') && trAboneNumarasiMi(s.slice(3))) return '0' + s.slice(3);     // +90555… → 0555…
+  if (s.startsWith('+')) return s;                                                       // yurt dışı: DOKUNMA
+  if (s.length === 12 && s.startsWith('90') && trAboneNumarasiMi(s.slice(2))) return '0' + s.slice(2);
+  if (s.length === 11 && s[0] === '0' && trAboneNumarasiMi(s.slice(1))) return s;        // zaten doğru biçim
+  if (trAboneNumarasiMi(s)) return '0' + s;                                              // 5551112233 → 0555…
+  return s;                                                                              // tanınmadı: desen reddedecek
+}
+
+/**
+ * Alan kodu kuralını istemcide de uygular (`pattern` bunu ifade edemiyor).
+ *
+ * ⚠️⚠️ `pattern` YETMEZ, ÇÜNKÜ SADECE ŞEKLE BAKIYOR. `0[0-9]{10}` desenine
+ *    Almanya'nın `01701234567` yazımı da uyuyor; sunucu alan kodu listesine
+ *    bakıp reddediyor ve kullanıcı 400 görüyor. Ödeme ekranındaki "Tekrar dene"
+ *    AYNI profili gönderdiği için o hata kırılmaz bir döngüye dönüşür (08-14'te
+ *    tam bu ölçüldü). Kural burada da koşuyor ki kullanıcı formu gönderMEDEN
+ *    kırmızı satırı görsün ve düzeltebilsin.
+ * ⚠️ `+` ile başlayan değere karışmıyoruz: ülke kodunu kullanıcı yazmışsa
+ *    doğrusunu o biliyor, şekli `pattern` zaten kolluyor.
+ */
+function telefonKuraliniUygula(el) {
+  if (!el || el.name !== 'gsmNumber' || typeof el.setCustomValidity !== 'function') return;
+  const v = String(el.value || '');
+  if (!v || v.charAt(0) === '+') { el.setCustomValidity(''); return; }
+  const gecerli = v.length === 11 && v.charAt(0) === '0' && trAboneNumarasiMi(v.slice(1));
+  el.setCustomValidity(gecerli ? '' : FATURA_TEL_BASLIK);
 }
 
 /* ——— FATURA ALANLARI, SİHİRBAZ SÜRÜMÜ ———
@@ -647,7 +668,7 @@ function faturaAlanlariSihirbaz() {
            zorunlulugu yok); E.164'e cevrilmeden basilirsa alan kendi deseniyle
            celisir ve kullanici hic dokunmadigi bir alanda kirmizi satir gorur.
            UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken kapanir. -->
-      <div>${dolu('Telefon', 'gsmNumber', telefonNormalize(onboardingWizard.hesapTelefonu), `type="tel" pattern="${FATURA_TEL_DESENI}" title="${FATURA_TEL_BASLIK}" placeholder="+905551112233" autocomplete="tel"`, FATURA_TEL_IPUCU)}</div>
+      <div>${dolu('Telefon', 'gsmNumber', telefonNormalize(onboardingWizard.hesapTelefonu), `type="tel" pattern="${FATURA_TEL_DESENI}" title="${FATURA_TEL_BASLIK}" placeholder="05551112233" autocomplete="tel"`, FATURA_TEL_IPUCU)}</div>
       <div>${alan('Posta kodu', 'zipCode', 'autocomplete="postal-code"')}</div>
     </div>
     ${alan('Fatura adresi', 'address', 'autocomplete="street-address"')}
@@ -686,7 +707,7 @@ function faturaAlanlariPanel() {
       ${alan('TCKN / VKN', 'identityNumber', 'inputmode="numeric" pattern="[0-9]{10,11}" autocomplete="off"')}
     </div>
     <div class="set-row">
-      ${alan('Telefon', 'gsmNumber', `type="tel" pattern="${FATURA_TEL_DESENI}" title="${FATURA_TEL_BASLIK}" placeholder="+905551112233" autocomplete="tel"`, FATURA_TEL_IPUCU)}
+      ${alan('Telefon', 'gsmNumber', `type="tel" pattern="${FATURA_TEL_DESENI}" title="${FATURA_TEL_BASLIK}" placeholder="05551112233" autocomplete="tel"`, FATURA_TEL_IPUCU)}
       ${alan('Posta kodu', 'zipCode', 'autocomplete="postal-code"')}
     </div>
     ${alan('Fatura adresi', 'address', 'autocomplete="street-address"')}
@@ -857,6 +878,7 @@ async function startCheckout(packageId, btn) {
      satır üretir; oysa kabul edebileceğimiz bir girdi. */
   const telAlan = form.elements ? form.elements.gsmNumber : null;
   if (telAlan && telAlan.value) telAlan.value = telefonNormalize(telAlan.value);
+  telefonKuraliniUygula(telAlan);
   /* ⚠️ `reportValidity()` DEĞİL: o `noValidate`i dinlemiyor ve tarayıcı
      baloncuğunu geri getiriyor. Gerekçe `formGecerliMi` tanımında. */
   if (!formGecerliMi(form)) return;
