@@ -132,9 +132,10 @@
             border 1px yer kaplar ve içerideki kartı kaydırırdı.
          ⚠️ Koyu kipte iyzico'nun beyazı SAF SİYAHA dönüyor, yani kart sayfa
             zemininden (#1b1b1e) daha koyu kalıyor. Ayırmayı bu halka yapıyor. */
-      /* ⚠️ Halka biraz belirgin: kart artık sayfa zeminiyle NEREDEYSE AYNI tonda
-         (aşağıdaki `invert(.894)` bilerek öyle ayarlandı), yani kenarı ayıran
-         tek şey bu halka. Zayıflatırsan kart sayfanın içinde erir. */
+      /* ⚠️ Halka DURUYOR ama gerekçesi daraldı (08-19): kart artık sayfa zemininden
+         (#1b1b1e) belirgin biçimde açık bir tonda (#2b2b2b), yani kenarı ayıran
+         tek şey halka değil. Yine de kalıyor: köşe yarıçapını ve gölgeyi o
+         veriyor, kaldırmak kartı zeminde yüzen düz bir dikdörtgene çevirir. */
       .sf-cerceve{ border-radius:16px;
         box-shadow:0 0 0 1px rgba(255,255,255,.13), 0 1px 2px rgba(0,0,0,.45), 0 26px 64px rgba(0,0,0,.55); }
 
@@ -162,14 +163,28 @@
             çözüm de tek satır: aşağıdaki kuralı sil.
          ⚠️ İLK GERÇEK ÖDEMEDE ŞUNLARI GÖZLE DOĞRULA: kart markası açılır
             listesi, taksit listesi, 3DS adımı, banka logoları. */
-      /* ⚠️⚠️ `invert(1)` DEĞİL `invert(.894)` — RAKAM KEYFİ DEĞİL, HESAPLANDI.
+      /* ⚠️⚠️ `invert(1)` DEĞİL `invert(.831)` — RAKAM KEYFİ DEĞİL, HESAPLANDI.
          Tam ters çevirme iyzico'nun beyazını SAF SİYAHA indiriyordu ve kart
          sayfadan daha koyu kalıyordu (kullanıcı: "tam siyah değil de bu renk").
-         `invert(a)` beyazı `255*(1-a)` yapar; hedef #1b (27) → a = 1-27/255
-         = 0,894. Siyah metin de `255*a` = 228 (#e4e4e4) oluyor, kontrast ~15:1.
-         ⚠️ Değeri değiştireceksen ikisini birden hesapla: zemin AÇILDIKÇA metin
-            KOYULAŞIR, yani kontrast iki uçtan birden erir. */
-      .sf-kart.tema-koyu{ filter:invert(.894) hue-rotate(180deg); }
+
+         `invert(a)` beyazı `255*(1-a)` yapar. Hedef, sipariş özeti kutusunun
+         rengi olan `--inset` (#2b2b30, kullanıcı isteği 08-19):
+             43/255 → a = 1 - 43/255 = 0,831
+         Siyah metin de `255*a` = 212 (#d4d4d4) oluyor; #2b2b2b üstünde
+         kontrast 9,55:1 (AAA eşiği 7). ÖLÇÜLDÜ, tahmin değil.
+
+         ⚠️ Sonuç NÖTR gri (#2b2b2b), hedefin mavi tonu (#2b2b30) değil: `invert`
+            beyazı eşit kanallara indiriyor ve gri üstünde `hue-rotate` etkisiz.
+            Fark yalnız mavi kanalda 5/255, yan yana ayırt edilmiyor. Tonu
+            yakalamak için ek filtre eklemek TÜM renkleri kaydırırdı (iyzico'nun
+            mavisi, ödeme düğmesi), o yüzden yapılmadı.
+
+         ⚠️⚠️ DEĞERİ DEĞİŞTİRECEKSEN İKİ UCU BİRDEN HESAPLA: zemin AÇILDIKÇA
+            metin KOYULAŞIR, yani kontrast iki uçtan birden erir. Önceki değer
+            .894 → 13,55:1 idi; .831 → 9,55:1. Nöbetçi
+            (`test/odeme-sayfasi-duzeni.test.js`) bu oranı CSS'ten okuyup
+            hesaplıyor, yani eşiğin altına inen bir değer testi kırar. */
+      .sf-kart.tema-koyu{ filter:invert(.831) hue-rotate(180deg); }
 
       .sf-durum{ display:flex; align-items:center; gap:10px; color:var(--faint); font-size:13px; padding:20px 2px; }
       .sf-spin{ width:14px; height:14px; border-radius:50%; border:2px solid var(--rule); border-top-color:var(--ac); animation:sfDon .8s linear infinite; }
