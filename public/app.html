@@ -1461,17 +1461,63 @@
             08-01'de bu iki kabuğun jetonları AYRI AYRI yazıldığı için birinde
             görünen bir stil ötekinde hiç uygulanmıyordu. Seçici baştan ikisini
             birden alıyor ki aynı hata tekrarlanmasın.
-         ⚠️ Marka rengi YOK, beyaz zemin + gri kenar: Google'ın marka kılavuzu
-            kendi logosunun nötr bir yüzeyde durmasını istiyor ve sayfanın tek
-            sıcak vurgusu (terrakota birincil düğme) yarışmamalı. */
-      .okami-auth .gbtn, .okami-onb .gbtn{
-        display:flex; align-items:center; justify-content:center; gap:10px;
-        width:100%; min-height:44px; margin:0 0 14px;
-        background:#fff; border:1px solid var(--rule); border-radius:var(--r-btn, 12px);
-        color:var(--ink); font-weight:600; font-size:14px; text-decoration:none;
+
+         ⚠️⚠️ ZEMİN `#fff` SABİTLENMİŞTİ VE DÜĞMENİN METNİ GÖRÜNMÜYORDU (08-19).
+            Zemin sabit beyaz, metin ise temaya bağlı `var(--ink)` idi; iki kabuk
+            da KOŞULSUZ KOYU (`--ink:#f7f7f5`), yani beyaz üstüne beyaz yazıyordu.
+            Kullanıcı ekran görüntüsüyle bildirdi. Hover daha da kötüydü: zemin
+            `var(--inset)` ile koyuya dönüyor, üstteki metin bu kez okunur hâle
+            geliyordu, yani düğme basılınca yüzeyini komple değiştiriyordu.
+            Ders bu depoda daha önce de çıktı: bir yüzeyin zemini sabit, ön planı
+            jetondan geliyorsa çift renk sistemi kurulmuş olur ve ikisi ilk tema
+            değişiminde ayrışır. İkisi de aynı kaynaktan gelmeli.
+
+         ⚠️ ZEMİN ARTIK `transparent`: kartın kendi rengini alıyor, yani kabuk
+            hangi paleti kullanıyorsa düğme onunla tutarlı. Google'ın marka
+            kılavuzu "nötr yüzey" istiyor, "beyaz yüzey" değil; renkli işaret
+            koyu nötr zeminde de kılavuza uygun ve resmî koyu varyantın kendisi.
+            Ölçüm: metin #f7f7f5 / zemin #232327 = 14,8:1 (AAA), kenar
+            rgba(255,255,255,.13) zeminde ≈#3d3d41, ince ve baskısız.
+         ⚠️ Sayfanın tek dolu yüzeyi terrakota birincil düğme olarak KALIYOR:
+            ikincil bir eylemin (Google) birincilden parlak durması, kullanıcıyı
+            asıl akıştan çeker.
+
+         ⚠️⚠️ SEÇİCİ `a.gbtn`, `.gbtn` DEĞİL — KAYNAK SIRASINA BAĞIMLILIĞI KIRMAK
+            İÇİN. Düğmenin sınıfı `btn btn-ghost gbtn` ve `.okami-auth .btn`
+            (aşağıda, satır ~1541) `border:1px solid transparent` yazıyor. İkisi
+            de (0,2,0) özgüllükte olduğu için SONRA gelen kazanıyordu: kenar
+            saydama düşüyor ve düğmenin nerede bittiği görünmüyordu. Üstelik iki
+            kabuk AYRI davranıyordu: `.okami-onb .btn-ghost` kenarı geri koyuyor,
+            `.okami-auth .btn-ghost` diye bir kural YOK. Yani aynı düğme kayıt
+            ekranında kenarlı, giriş ekranında kenarsız çiziliyordu; bu bloğun
+            başındaki uyarının tarif ettiği ayrışmanın ta kendisi.
+            `a` eklemek özgüllüğü (0,2,1)'e çıkarıyor: kural artık nereye
+            yazıldığından ve ileride hangi `.btn` kuralının ekleneceğinden
+            BAĞIMSIZ kazanıyor. Düğme zaten `<a>` (tam sayfa yönlendirme). */
+      /* ⚠️⚠️ GEOMETRİ BURADA YAZILMIYOR (yükseklik, padding, yazı boyu, köşe
+         yarıçapı): hepsi paylaşılan `.btn` kuralından geliyor ki Google düğmesi
+         ile birincil "Giriş yap" düğmesi TANIM GEREĞİ aynı ölçüde olsun.
+         Ölçüldü: elle `min-height:46px` yazınca düğme 72px oluyordu, birincil
+         düğme ise 47,75px. Sebep `box-sizing`: bu kabuklarda `border-box` YOK
+         (yalnız `.okp *` alıyor), yani 46 içerik + 24 padding + 2 kenar = 72.
+         Sayıyı düzeltmek yetmezdi: iki kabuğun `.btn` ölçüleri BİLEREK farklı
+         (auth 12px/14.5px/10px, onb 11px/14px/12px) ve elle yazılan tek bir
+         değer ikisinden birinde mutlaka tutmazdı. Devralmak, ikisinde de
+         kendiliğinden doğru olmanın tek yolu. */
+      .okami-auth a.gbtn, .okami-onb a.gbtn{
+        display:flex; width:100%; gap:12px; margin:0 0 16px;
+        background:transparent; border-color:var(--rule);
+        color:var(--ink); text-decoration:none;
       }
-      .okami-auth .gbtn:hover, .okami-onb .gbtn:hover{ background:var(--inset); }
-      .okami-auth .gbtn svg, .okami-onb .gbtn svg{ flex:0 0 auto; }
+      /* Hover zemini DEĞİŞTİRMİYOR, yalnız bir tık kaldırıyor (`--inset` kartın
+         hemen üstündeki kademe) ve kenarı belirginleştiriyor. */
+      .okami-auth a.gbtn:hover, .okami-onb a.gbtn:hover{
+        background:var(--inset); border-color:rgba(255,255,255,.22);
+      }
+      .okami-auth a.gbtn:focus-visible, .okami-onb a.gbtn:focus-visible{
+        outline:2px solid var(--accent); outline-offset:2px;
+      }
+      .okami-auth a.gbtn svg, .okami-onb a.gbtn svg{ flex:0 0 auto; }
       /* "ya da" ayracı: iki yanında çizgi. */
       .okami-auth .gsep, .okami-onb .gsep{
         display:flex; align-items:center; gap:10px;
