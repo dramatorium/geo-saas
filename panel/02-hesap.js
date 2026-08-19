@@ -841,12 +841,22 @@ function faturaDuzeltmeNotu(form) {
   kutu.style.margin = '0 0 14px';
   kutu.textContent = 'Ödeme başlatılamadı: ' + mesaj;
   form.insertBefore(kutu, form.firstChild);
+  /* ⚠️⚠️ EŞLEŞTİRME BÜYÜK/KÜÇÜK HARFE DUYARSIZ, VE BUNUN ÖLÇÜLMÜŞ SEBEBİ VAR.
+     08-19'da sunucunun telefon hatası "Telefon numarası ülke koduyla…"dan
+     "Geçerli bir telefon numarası gerekli…"ye döndü; anahtar büyük harfli
+     `'Telefon'` olduğu için eşleşme SESSİZCE düştü ve alan artık kırmızıyla
+     işaretlenmiyordu. Kutu üstte duruyordu, yani hata görünürdü ama HANGİ
+     alanın yanlış olduğu görünmezdi.
+     ⚠️ Bu bağ metin üzerinden kurulu ve kırılgan; `test/panel-olu-kontroller.test.js`
+        sunucunun fırlattığı HER mesajın buradaki bir anahtara düştüğünü
+        kolluyor, yani sözleşme bir daha sessizce ayrışamıyor. */
+  const kucult = (x) => String(x).toLocaleLowerCase('tr');
   const eslesme = [
     ['Telefon', 'gsmNumber'],
     ['TCKN', 'identityNumber'],
     ['ad ve soyad', 'contactName'],
     ['adresi', 'address'],
-  ].find((c) => mesaj.includes(c[0]));
+  ].find((c) => kucult(mesaj).includes(kucult(c[0])));
   const hedef = eslesme && form.elements ? form.elements[eslesme[1]] : null;
   if (!hedef) return;
   alanHatasiGoster(hedef, mesaj);

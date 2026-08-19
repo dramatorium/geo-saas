@@ -1098,3 +1098,55 @@ test('site seçici her ekranda erişilebilir (üst çubukta)', () => {
   assert.match(ustCubuk, /id="tenantBtn"/,
     'Tenant seçici üst çubukta değil: hero içindeyken yalnız Genel Bakış\'ta görünüyordu, diğer beş ekranda site değiştirilemiyordu.');
 });
+
+/**
+ * ⚠️⚠️ SUNUCUNUN HER FATURA HATASI BİR ALANA DÜŞMELİ.
+ *
+ * ÖLÇÜLEN KIRILMA (08-19): telefon hatasının metni değişti
+ * ("Telefon numarası ülke koduyla…" → "Geçerli bir telefon numarası gerekli…")
+ * ve paneldeki eşleştirme anahtarı büyük harfli `'Telefon'` olduğu için eşleşme
+ * SESSİZCE düştü. Hata kutusu üstte duruyordu, yani kullanıcı bir şeyin yanlış
+ * olduğunu görüyordu ama HANGİ alanın yanlış olduğunu görmüyordu; formda dört
+ * alan var ve hepsini tek tek denemek gerekiyordu.
+ *
+ * Bağ metin üzerinden kurulu (sunucu alan adı göndermiyor), o yüzden bir
+ * nöbetçi şart: sunucunun fırlattığı HER mesaj panelin anahtarlarından birine
+ * düşüyor mu.
+ */
+test('⚠️⚠️ sunucunun her fatura hata mesajı panelde bir ALANA eşleşiyor', () => {
+  const mesajlar = [...BILLING_PROFILE_JS.matchAll(/new AppError\(\s*'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(mesajlar.length >= 4, `sunucu hata mesajları ayrıştırılamadı (${mesajlar.length})`);
+
+  const m = KOD.match(/const eslesme = \[([\s\S]*?)\]\.find/);
+  assert.ok(m, 'panel eşleştirme listesi bulunamadı');
+  const anahtarlar = [...m[1].matchAll(/\['([^']+)', '([^']+)'\]/g)].map((x) => ({ anahtar: x[1], alan: x[2] }));
+  assert.ok(anahtarlar.length >= 4, 'panel eşleştirme listesi ayrıştırılamadı');
+
+  /* ⚠️⚠️ PANELİN KENDİ KARŞILAŞTIRMASI ÇALIŞTIRILIYOR, TESTİN KOPYASI DEĞİL.
+     İlk yazımda burada testin kendi `kucult` yardımcısı vardı ve nöbetçi
+     yalancı yeşildi: panel büyük/küçük harfe duyarlı hâline geri döndürülse
+     bile test geçiyordu, çünkü ölçtüğü şey panelin davranışı değildi. Aynı
+     sınıfı bu depoda bugün üçüncü kez düzeltiyoruz (govde/fonksiyonKaynagi,
+     .gbtn cascade, burası): bir nöbetçi kuralı değil SONUCU ölçmeli. */
+  const eslestirBlok = KOD.match(/const kucult = [\s\S]*?\]\.find\(\(c\) => [^;]+\);/);
+  assert.ok(eslestirBlok, 'panel eşleştirme mantığı ayrıştırılamadı');
+  // eslint-disable-next-line no-new-func
+  const panelEslestir = new Function('mesaj', `${eslestirBlok[0]}\nreturn eslesme || null;`);
+
+  for (const mesaj of mesajlar) {
+    const bulundu = panelEslestir(mesaj);
+    assert.ok(
+      bulundu,
+      `sunucu hatası hiçbir alana düşmüyor: "${mesaj}". Panel anahtarları: `
+      + `${anahtarlar.map((a) => a.anahtar).join(', ')}. Kullanıcı hangi alanı düzelteceğini göremez.`,
+    );
+  }
+
+  /* Ters yön: panelin beklediği alan formda gerçekten var mı. Olmayan bir alana
+     eşleşen hata `form.elements[ad]` null döndürür ve satır hiç basılmaz. */
+  const alanListesi = KOD.match(/const FATURA_ALAN_ADLARI = \[(.+?)\];/)[1]
+    .split(',').map((x) => x.trim().replace(/'/g, ''));
+  for (const a of anahtarlar) {
+    assert.ok(alanListesi.includes(a.alan), `eşleştirme "${a.alan}" alanına işaret ediyor ama formda yok`);
+  }
+});
