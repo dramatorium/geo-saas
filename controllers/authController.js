@@ -20,6 +20,7 @@ import { issueWorkspaceInvite, findValidInvite, claimInvite } from '../services/
 import { validateRegistrationEmail } from '../services/auth/emailGuard.js';
 import { isDomainBlocked } from '../services/auth/junkCleanup.js';
 import { recordAudit, countRecentAuthFailures } from '../services/audit/auditLog.js';
+import { ikiAsamaliDogrula } from '../services/auth/ikiAsamali.js';
 /* Paket adı için katalog. Panelde iç kademe (PRO) yerine satılan paketin adı
    gösteriliyor; gerekçe `kunyeliWorkspace` üstünde. */
 import { getBillingPackage } from '../config/plans.js';
@@ -181,62 +182,22 @@ export async function login(req, res) {
   // girebilir; panelde "e-postanı doğrula" nag'i gösterilir (verifyPending). Disposable-email
   // savunması register'da. Login yanıtı emailVerified bayrağını taşır.
 
-  // 2FA (#4): etkinse parola doğru olsa bile TOTP veya yedek-kod iste.
+  /* 2FA (#4): etkinse parola doğru olsa bile TOTP veya yedek-kod iste.
+     ⚠️⚠️ MANTIK `services/auth/ikiAsamali.js`E TAŞINDI (08-20). Buradayken
+        Google ile giriş eklenirken kimse bakmadı ve o akış 2FA'yı TAMAMEN
+        atlıyordu: `totpEnabled` seçiliyor ama okunmuyordu. Kopyalamak yerine
+        tek uygulamaya bağlandı; audit ve hata yüzeyi burada kaldı çünkü iki
+        çağıran farklı şey yazıyor. */
   if (user.totpEnabled) {
-    const totpToken = typeof req.body?.totpToken === 'string' ? req.body.totpToken : '';
-    const backupCode = typeof req.body?.backupCode === 'string' ? req.body.backupCode : '';
-    if (!totpToken && !backupCode) {
+    const sonuc = await ikiAsamaliDogrula(user, {
+      totpToken: req.body?.totpToken,
+      backupCode: req.body?.backupCode,
+    });
+    if (sonuc.kodIstendi) {
       // Token yok → istemciye "2FA kodu gir" sinyali (henüz oturum AÇILMAZ).
       return res.status(200).json({ error: false, totpRequired: true });
     }
-    let ok2fa = false;
-    if (totpToken && isEncryptionConfigured() && user.totpSecret) {
-      /* ⚠️⚠️ ÇÖZME HATASI ARTIK İZ BIRAKIYOR (08-17 hata düzeltmesi). Eskiden
-         `catch { ok2fa = false; }` yazıyordu ve hiçbir yere satır düşmüyordu.
-         `GSC_TOKEN_ENC_KEY` döndürülür ya da kaldırılırsa TOTP sırrı
-         çözülemiyor ve kullanıcı DOĞRU kodla "Geçersiz 2FA kodu." alıyor;
-         her deneme `login_2fa_failed` audit satırı yazdığı için 5'te hesap da
-         kilitleniyor. Yani operatörün yaptığı bir anahtar rotasyonu, tüm 2FA
-         kullanıcılarını SESSİZCE kilitliyordu ve arıza "kullanıcı kodu yanlış
-         giriyor" gibi görünüyordu.
-         ⚠️ Kullanıcıya dönen mesaj DEĞİŞMİYOR (bilgi sızdırmamak için); değişen
-            tek şey, sebebin loga düşmesi.
-         ⚠️ `GSC_TOKEN_ENC_KEY`in belgelenmiş kapsamı yalnız "GSC refresh token
-            ve WordPress Application Password" diyor; 2FA orada hiç geçmiyor.
-            Anahtarı GSC gerekçesiyle döndüren operatör bunu bilemez. */
-      try {
-        ok2fa = verifyTotp(decryptSecret(user.totpSecret), totpToken);
-      } catch (cozmeHatasi) {
-        ok2fa = false;
-        logger.warn('[auth] TOTP sırrı çözülemedi (şifreleme anahtarı değişmiş olabilir)', {
-          userId: user.id,
-          error: cozmeHatasi?.message,
-        });
-      }
-    }
-    if (!ok2fa && backupCode) {
-      const consumed = consumeBackupCode(backupCode, user.totpBackupCodes);
-      if (consumed.ok) {
-        /* ⚠️⚠️ KOŞULLU GÜNCELLEME (08-17 hata düzeltmesi). Oku-değiştir-yaz
-           deseniydi ve koşul yoktu: aynı yedek kodla İKİ EŞZAMANLI giriş
-           ölçüldüğünde ikisi de başarılı oluyor ve kalan kod sayısı 3'ten 2'ye
-           düşüyordu, yani TEK kod İKİ oturum açıyordu. `totp.js` o kodu açıkça
-           "tek-kullanımlık" diye belgeliyor.
-           Aynı desen iki FARKLI kod eşzamanlı kullanıldığında da bir tüketimi
-           kaybediyordu (tüm dizi son yazana göre eziliyor), yani harcanmış bir
-           kod geçerli kalabiliyordu.
-           ⚠️ `updateMany` + beklenen ESKİ diziyi koşula koyuyoruz: yarışı
-              kaybeden taraf `count === 0` alıyor ve kodu tüketilmemiş sayıyor.
-              Aynı kalıp `claimInvite`te zaten kullanılıyor. */
-        const yazim = await prisma.user.updateMany({
-          where: { id: user.id, totpBackupCodes: { equals: user.totpBackupCodes } },
-          data: { totpBackupCodes: consumed.hashes },
-        });
-        // Yarışı kaybedersek (`count === 0`) kod tüketilmemiş sayılır, 2FA geçmez.
-        ok2fa = yazim.count === 1;
-      }
-    }
-    if (!ok2fa) {
+    if (!sonuc.ok) {
       /* ⚠️ Bu satır ESKİDEN e-postayı HİÇ yazmıyordu, yani `login_2fa_failed`
          sayaca yalnız IP ekseninde giriyordu: parolayı bilip 2FA'da takılan
          saldırgan e-posta kilidini hiç tetiklemiyordu. */

@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { panelKodu, fonksiyonKaynagi, calistir } from './helpers/panelKaynak.js';
+import { panelKodu, panelKaynagi, fonksiyonKaynagi, calistir } from './helpers/panelKaynak.js';
 
 const KOD = panelKodu();
 
@@ -31,13 +31,17 @@ function kur({ arama = '', apiYanit = null, apiHata = null } = {}) {
     store,
     onboardingWizard,
     sihirbazDurumunuYaz: () => { gunluk.yazilanDurum += 1; },
+    googleIkiAsamaliSor: (bilet) => { gunluk.ikiAsamaliBilet = bilet; },
     /* Sabit veri; kendi iddiası aşağıda ayrıca var. */
     GOOGLE_HATA_METNI: eval(`(${KOD.match(/const GOOGLE_HATA_METNI = (\{[\s\S]*?\n\});/)[1]})`),
   };
   const fn = calistir(
     'async function googleDonusunuIsle()',
     baglam,
-    fonksiyonKaynagi('function googleIsaretiniSil()'),
+    /* ⚠️ Oturum kurma adımı AYRI fonksiyona çıktı (iki çağıranı var: doğrudan
+       takas ve 2FA sonrası). Kaynağı buraya enjekte edilmezse testler
+       "googleOturumunuKur is not defined" ile patlar. */
+    `${fonksiyonKaynagi('function googleIsaretiniSil()')}\n${fonksiyonKaynagi('function googleOturumunuKur(resp)')}`,
   );
   return { fn, gunluk, store, onboardingWizard };
 }
@@ -161,4 +165,41 @@ test('boot `route()`u doğrudan DEĞİL, dönüş işlendikten sonra çağırıy
   const son = KOD.trimEnd().split('\n').filter((s) => s.trim()).pop();
   assert.match(son, /googleDonusunuIsle\(\)[\s\S]*route/);
   assert.ok(!/^\s*route\(\);\s*$/.test(son), 'çıplak route() çağrısı geri gelmiş');
+});
+
+/* ─────────────── iki adımlı doğrulama dalı ─────────────── */
+
+test('⚠️⚠️ `totpRequired` gelince OTURUM AÇILMIYOR, kod ekranı çiziliyor', async () => {
+  /* Sunucu 2FA açık kullanıcıya token vermiyor; panel de vermiş gibi
+     davranmamalı. `store.token` burada dolarsa `route()` kullanıcıyı panele
+     sokar ve ikinci adım hiç sorulmaz. */
+  const { fn, gunluk, store } = kur({
+    arama: '?google=1',
+    apiYanit: { totpRequired: true, dogrulamaBileti: 'DB1' },
+  });
+  assert.equal(await fn(), 'ikiAsamali');
+  assert.equal(gunluk.ikiAsamaliBilet, 'DB1', 'kod ekranına bilet geçmedi');
+  assert.equal(store.token, undefined, '⚠️ token yerleşti: ikinci adım atlanabilir');
+  assert.equal(store.refreshToken, undefined);
+});
+
+test('⚠️ kod ekranı açıkken `route()` ÇAĞRILMIYOR (yoksa ekran anında silinir)', async () => {
+  /* Kuyruk satırı bir fonksiyon değil, dosyanın en altındaki ifade. Metin
+     taraması yerine ifadenin KENDİSİ çalıştırılıyor. */
+  const satir = panelKaynagi().split('\n').find((l) => l.startsWith('googleDonusunuIsle()'));
+  assert.ok(satir, 'panelin google kuyruk satırı bulunamadı');
+
+  const cagrilar = [];
+  const kos = (sonuc) => new Function('googleDonusunuIsle', 'route', `${satir}`)(
+    async () => sonuc,
+    () => cagrilar.push(sonuc),
+  );
+
+  await kos('ikiAsamali');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(cagrilar, [], 'kod ekranı `route()` ile silinirdi');
+
+  await kos(true);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(cagrilar, [true], 'normal dalda yönlendirici hiç koşmuyor');
 });

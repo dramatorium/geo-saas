@@ -204,6 +204,52 @@ function render2faPrompt(email, password) {
   };
 }
 
+/**
+ * Google akışının ikinci adımı — parola yolundaki ikizi `render2faPrompt`.
+ *
+ * ⚠️⚠️ AYRI FONKSİYON, ÇÜNKÜ TAŞIDIĞI KİMLİK FARKLI. `render2faPrompt`
+ *    e-posta+parolayı yeniden gönderiyor; Google yolunda parola YOK (hatta
+ *    hesabın parolası hiç olmayabilir). Onun yerine tek kullanımlık
+ *    `dogrulamaBileti` gönderiliyor. İkisini tek fonksiyonda birleştirmek
+ *    gövdeyi koşullu hâle getirir ve kimlik kodunda o koşul en pahalı hata
+ *    kaynağı olurdu.
+ * ⚠️ "Girişe dön" bağlantısı duruyor: bilet 5 dakikada düşüyor ve yanlış kod
+ *    onu hemen tüketiyor, yani kullanıcının çıkışı olmalı.
+ */
+function googleIkiAsamaliSor(dogrulamaBileti) {
+  authShell(`
+      <div class="f-head"><h1>İki adımlı doğrulama</h1><p>Google hesabın doğrulandı. Şimdi authenticator uygulamandaki 6 haneli kodu gir.</p></div>
+      <form id="totpForm">
+        <div class="frow"><input class="input" id="totpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="32" placeholder="123456" style="text-align:center;letter-spacing:.3em;font-size:18px"></div>
+        <label class="rem" style="font-size:12px"><input type="checkbox" id="useBackup"><span class="box"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span> Telefonum yok, yedek kurtarma kodu kullanacağım</label>
+        <button type="submit" class="btn btn-ink">Doğrula</button>
+      </form>
+      <div class="foot"><a href="/login" class="flink">← Girişe dön</a></div>
+  `);
+  bindThemeControls(view());
+  $('#totpCode').focus();
+  $('#totpForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const code = $('#totpCode').value.trim();
+    const useBackup = $('#useBackup').checked;
+    if (!code) { toast('Kodu gir.', 'error'); return; }
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = '…';
+    try {
+      const body = { dogrulamaBileti, ...(useBackup ? { backupCode: code } : { totpToken: code }) };
+      const resp = await api('/api/auth/google/2fa', { method: 'POST', auth: false, body });
+      googleOturumunuKur(resp);
+      navigate(resp.yeni ? '/kurulum' : '/dashboard', { replace: true });
+    } catch (err) {
+      /* ⚠️ Bilet tek denemelik: yanlış kodda kullanıcı burada kalmasın, akışa
+         baştan başlasın. Aksi hâlde ikinci deneme her zaman "süresi doldu"
+         der ve arıza kullanıcıya sebepsiz görünürdü. */
+      toast(err.message || 'Kod doğrulanamadı.', 'error');
+      navigate('/login', { replace: true });
+    }
+  };
+}
+
 function renderEmailSent({ title, message, email, devLink = '', devLinkLabel = 'Bağlantıyı aç' } = {}) {
   authShell(`
     <div class="f-head"><h1>${esc(title || 'E-posta gönderildi')}</h1><p>${esc(message || 'İşlem bağlantısı e-posta adresinize gönderildi.')}</p></div>

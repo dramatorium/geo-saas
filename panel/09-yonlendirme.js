@@ -608,10 +608,33 @@ async function googleDonusunuIsle() {
   googleIsaretiniSil();
   try {
     const resp = await api('/api/auth/google/exchange', { method: 'POST', auth: false });
-    store.token = resp.token;
-    store.refreshToken = resp.refreshToken;
-    store.role = resp.role;
-    /* ⚠️⚠️ YENİ KULLANICI İÇİN SİHİRBAZ KAYDI BURADA AÇILIYOR, YOKSA BOŞ PANELE
+    /* ⚠️⚠️ TOTP AÇIKSA BURADA HENÜZ OTURUM YOK. Sunucu bilerek token
+       göndermiyor; elinde yalnız "şu kullanıcı ikinci adımı bekliyor" diyen
+       tek kullanımlık bir bilet var. `route()` ÇAĞRILMAMALI, yoksa token
+       olmadığı için kullanıcıyı `/login`e atar ve kod ekranı hiç görünmez;
+       o yüzden burada `'ikiAsamali'` dönüyor (bkz. dosya sonu). */
+    if (resp.totpRequired) {
+      googleIkiAsamaliSor(resp.dogrulamaBileti);
+      return 'ikiAsamali';
+    }
+    googleOturumunuKur(resp);
+    return true;
+  } catch (err) {
+    toast(err.message || 'Google girişi tamamlanamadı.', 'error');
+    return false;
+  }
+}
+
+/**
+ * Google dönüşünün oturum kurma adımı — iki yerden çağrılıyor: doğrudan takas
+ * ve ikinci adım sonrası. İki sunucu cevabı da AYNI alanları taşıyor, o yüzden
+ * tek yazıcı; ikizleyip birini güncellemek bu depodaki bilinen hata sınıfı.
+ */
+function googleOturumunuKur(resp) {
+  store.token = resp.token;
+  store.refreshToken = resp.refreshToken;
+  store.role = resp.role;
+  /* ⚠️⚠️ YENİ KULLANICI İÇİN SİHİRBAZ KAYDI BURADA AÇILIYOR, YOKSA BOŞ PANELE
        DÜŞÜYOR. Callback `/kurulum`a yönlendiriyor ama `route()` o adresi
        KAYITLI SİHİRBAZ VARSA açıyor; kayıt yoksa hüküm net ve doğru:
        "kurulum yok, panele git" (gerekçesi bu dosyada, `SIHIRBAZ_ADRESI`
@@ -635,14 +658,11 @@ async function googleDonusunuIsle() {
     if (resp.parolaIptal) {
       toast('Güvenlik nedeniyle eski parolanız geçersiz kılındı. Parola ile de girmek isterseniz "Şifremi unuttum" ile yeni bir parola belirleyin.', 'error');
     }
-    return true;
-  } catch (err) {
-    toast(err.message || 'Google girişi tamamlanamadı.', 'error');
-    return false;
-  }
 }
 
 window.addEventListener('popstate', route);
 /* ⚠️ TAKAS `route()`TAN ÖNCE: token yerleşmeden yönlendirici koşarsa kullanıcıyı
    `/login`e atar ve Google akışı her seferinde başa döner. */
-googleDonusunuIsle().then(route).catch(route);
+/* ⚠️ İkinci adım ekranı açıldıysa `route()` ÇAĞRILMIYOR: token henüz yok,
+   yönlendirici kullanıcıyı `/login`e atıp kod ekranını siler. */
+googleDonusunuIsle().then((sonuc) => { if (sonuc !== 'ikiAsamali') route(); }).catch(route);

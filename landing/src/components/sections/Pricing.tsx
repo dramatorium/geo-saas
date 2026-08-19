@@ -131,6 +131,13 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      `seo-danismanlik` övergüsü `manualScans:2`, PRO 30, AGENCY 300.
      ⚠️ "AI görünürlük skoru" AYRI SATIRDI ve beş sütunda da ✓ olduğu için hiçbir
         şey ayırt etmiyordu; bu satırın adına katıldı. */
+  /* ⚠️⚠️ SİTE SATIRI 08-20'DE EKLENDİ. Bir zamanlar bilerek yoktu ("rakamlar
+     kullanıcıdan gelmedi, uydurmak 07-26 hatasını tekrarlamak olurdu"); o
+     gerekçe artık geçersiz: kotalar `config/plans.js`te net ve panelin Plan
+     seç ekranı müşteriye ZATEN "3 site" gösteriyor. İki yüzeyde farklı bilgi
+     vermek, hiç vermemekten kötü.
+     Kaynak: `getPlanLimits`/`getPaketLimitleri` → sites. */
+  { ad: "Takip edilen site", d: ["1", "3", "3", "3", "25"] },
   { ad: "AI görünürlük ölçümü ve skoru (6 motor)", d: ["Ömür boyu 1", "Ayda 2", "Ayda 30", "Ayda 30", "Ayda 300"] },
   /* ⚠️⚠️ ASIL KADEME FARKI BU SATIR: ölçüm her pakette var, OTOMATİĞİ yok.
      `otomatikAiTaramasi` bayrağı (`seo-danismanlik` false); değeri de sıklık
@@ -152,6 +159,10 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
   { ad: "Genel SEO çalışması", d: [false, true, true, true, true] },
   { ad: "Yapısal sinyal deploy (schema · llms.txt)", d: [false, false, true, true, true] },
   { ad: "Öncesi ve sonrası", d: [false, false, true, true, true] },
+  /* ⚠️ `contentDrafts` kotası: FREE 0, SEO 0, PRO 30, AGENCY 300. Ayırt edici
+     ve matriste hiç yoktu; başarısız sorgular için içerik taslağı üretimi
+     ücretli kademelerin somut bir çıktısı. */
+  { ad: "İçerik taslağı üretimi", d: [false, false, "Ayda 30", "Ayda 30", "Ayda 300"] },
   { ad: "Daha geniş içerik kapsamı", d: [false, false, false, true, true] },
   { ad: "Öncelikli destek", d: [false, false, false, true, true] },
   { ad: "Çok kiracılı panel", d: [false, false, false, false, true] },
@@ -357,12 +368,18 @@ export function Pricing() {
             ₺6.250 (%20 KDV). Alternatif okuma rakamları %20 büyütmekti
             (9.000 / 12.000 / 18.000); kullanıcının seçtiği yuvarlak fiyat
             noktalarını bozmamak için bu yol seçildi.
-            ⚠️ Backend'e taşınırken `config/plans.js`teki tutarların da
-               KDV DAHİL mi hariç mi olduğu netleşmeli: katalog bugün
-               ₺2.990/₺9.990 yazıyor ve hangi taban olduğu belirsiz.
-               Checkout KDV'yi bir kez daha eklerse müşteri iki kat öder. */}
+            ⚠️ ESKİ NOT DÜZELTİLDİ (08-20): burada "katalog bugün ₺2.990/₺9.990
+               yazıyor" diyordu; katalog artık ₺10.000/₺15.000/₺20.000 ve
+               tutarlar KDV DAHİL, checkout üstüne bir şey eklemiyor. */}
         <Reveal className="mt-3 text-center">
-          <p className="text-sm text-t3">Fiyatlara KDV dahildir</p>
+          {/* ⚠️ ÖDEME YÖNTEMİ BURADA, MATRİSTE DEĞİL: her ücretli pakette aynı,
+              yani karşılaştırma satırı olsa beş sütunda da ✓ çıkar ve hiçbir
+              şey ayırt etmez. Ama Türkiye'de gerçek bir itiraz gidericisi:
+              kredi kartı olmayan müşteri banka kartıyla ödeyebiliyor. Kart tipi
+              seçimi ödeme adımında (`panel/01-sihirbaz.js`). */}
+          <p className="text-sm text-t3">
+            Fiyatlara KDV dahildir · Kredi kartıyla aylık abonelik, banka kartıyla tek çekim
+          </p>
         </Reveal>
 
         {/* ——— BEŞ EŞİT KART ———

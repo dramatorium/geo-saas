@@ -46,14 +46,34 @@ function clone(row) {
   });
 }
 
+/**
+ * `equals` karşılaştırması — DİZİLER YAPISAL, skalerler kimlik.
+ *
+ * ⚠️⚠️ NEDEN GEREKLİ. Ürün kodunda "oku-değiştir-yaz yarışını kes" deseni
+ *    beklenen ESKİ diziyi `where`e koyuyor (`totpBackupCodes: { equals: eski }`,
+ *    bkz. `services/auth/ikiAsamali.js`). Düzenek `===` kullanınca iki farklı
+ *    kopya asla eşleşmiyordu, yani `updateMany` her zaman `count:0` dönüyordu
+ *    ve o dal gerçek Postgres'te ÇALIŞTIĞI hâlde testte "kod geçersiz" gibi
+ *    görünüyordu. Kusur üründe değil düzenekteydi; düzeltilmeseydi tek
+ *    kullanımlık yedek kod davranışı test EDİLEMEZ kalırdı.
+ * ⚠️ Sıra önemli: Prisma da `String[]` eşitliğinde sırayı sayıyor.
+ */
+function esitMi(a, b) {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((deger, i) => esitMi(deger, b[i]));
+  }
+  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+  return a === b;
+}
+
 /** Evaluate one field condition (scalar equality or nested operator object). */
 function matchField(rowValue, condition) {
   if (condition === null) return rowValue === null || rowValue === undefined;
   if (typeof condition === 'object' && !(condition instanceof Date)) {
     return Object.entries(condition).every(([op, operand]) => {
       switch (op) {
-        case 'equals': return rowValue === operand;
-        case 'not': return rowValue !== operand;
+        case 'equals': return esitMi(rowValue, operand);
+        case 'not': return !esitMi(rowValue, operand);
         case 'gt': return rowValue > operand;
         case 'gte': return rowValue >= operand;
         case 'lt': return rowValue < operand;

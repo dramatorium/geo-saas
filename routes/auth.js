@@ -29,7 +29,7 @@ import {
   acceptWorkspaceInvite,
 } from '../controllers/authController.js';
 import { inferSiteProfile } from '../controllers/tenantController.js';
-import { googleStart, googleCallback, googleExchange } from '../controllers/googleAuthController.js';
+import { googleStart, googleCallback, googleExchange, googleIkiAsamali } from '../controllers/googleAuthController.js';
 
 const router = Router();
 
@@ -57,6 +57,10 @@ router.get('/google', authLimiter, asyncHandler(googleStart));
    429'a çarpıyordu. Gerekçenin tamamı `middleware/rateLimiters.js`te. */
 router.get('/google/callback', googleDonusLimiter, asyncHandler(googleCallback));
 router.post('/google/exchange', googleDonusLimiter, asyncHandler(googleExchange));
+/* ⚠️ İkinci adım `authLimiter`da (10/dk), dönüş kovasında DEĞİL: bu uç kod
+   DENEMESİ kabul ediyor, yani kaba kuvvete açık tek Google ucu. Dönüş ayakları
+   kod denemiyor, o yüzden onların gevşek kovası buraya uymaz. */
+router.post('/google/2fa', authLimiter, asyncHandler(googleIkiAsamali));
 // Public: kayıt formunda web sitesinden sektör/işletme çıkarımı (auth'suz, authLimiter'lı, graceful).
 router.post('/infer-site', authLimiter, asyncHandler(inferSiteProfile));
 // Access token yenileme (refresh token ile; public — JWT istemez, authLimiter'lı).
