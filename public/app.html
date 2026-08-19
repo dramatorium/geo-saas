@@ -2828,6 +2828,11 @@
     .okp .foot-legal a{ display:inline-flex; align-items:center; min-height:var(--tap); }
     .okp .pmenu a, .okp .trow, .okp .tadd, .okp .notif{ min-height:var(--tap); }
     .okp .seeall{ display:inline-flex; align-items:center; min-height:var(--tap); }
+    /* ⚠️ YALNIZ `button.echip` (08-20): çip sınıfı hem OKUNUR etiketler için
+       (`<span class="echip">` sameAs rozetleri) hem de TIKLANABİLİR sorgu
+       önerileri için kullanılıyor. Sınıfın tamamına 44px vermek, tıklanmayan
+       rozetleri de şişirir ve rozet şeridinin oranlarını bozardı. */
+    .okp button.echip{ min-height:var(--tap); }
     /* ⚠️ Anahtar (switch) GÖRSEL olarak büyümüyor: 42×24 pil tasarımın parçası.
        Hit alanı görünmez bir ::before ile yukarı/aşağı taşıyor; 24px'lik öğede
        (24 - 36,67)/2 = −6,33px, yani iki yana 6,33px taşma. */

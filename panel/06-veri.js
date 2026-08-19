@@ -2001,7 +2001,12 @@ async function bindSorgular(root, tid){
       oneriKap.innerHTML = oneriler.length
         ? '<div class="cite-colh" style="margin-bottom:8px">'+(o.matched ? esc(o.label)+' sektörü için öneriler' : 'Genel öneriler')+'</div>'
           + '<div style="display:flex; gap:7px; flex-wrap:wrap">'
-          + oneriler.map(function(q){ return '<button type="button" class="echip" data-sorgu-oneri="'+esc(q)+'" style="cursor:pointer">+ '+esc(q)+'</button>'; }).join('')
+          + oneriler.map(function(q){ /* ⚠️ `font:inherit` ELLE: bu depoda global bir düğme sıfırlaması YOK,
+             her bileşen kendi `font:inherit`ini yazıyor (`.btn`, `.seg button`,
+             `.stateseg button`…). `.echip` bir `<span>` için tasarlandığı için
+             onda yok; yazılmazsa çip tarayıcının varsayılan yazı tipiyle
+             çizilir ve yanındaki çiplerden farklı görünür. */
+          return '<button type="button" class="echip" data-sorgu-oneri="'+esc(q)+'" style="font:inherit;font-size:11.5px;cursor:pointer">+ '+esc(q)+'</button>'; }).join('')
           + '</div>'
         : '';
       oneriKap.querySelectorAll('[data-sorgu-oneri]').forEach(function(b){
