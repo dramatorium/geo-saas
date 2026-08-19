@@ -30,6 +30,28 @@ import { assertTenantInjectorAccess } from '../middleware/planAccess.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
 
+/* ⚠️⚠️ BULUNAMADI YANITININ ÖMRÜ AYRI VE KISA (08-19'da ölçüldü).
+   `GET /api/edge/page/:tenantId?path=...` önbellek anahtarına normalize edilmiş
+   yolu ve sorguyu koyuyor (`services/studio/urlKey.js` → `edgePageCacheKey`).
+   `?rand=1`, `?rand=2` ya da `/olmayan-1`, `/olmayan-2` her seferinde YENİ bir
+   anahtar açıyor ve BULUNAMAYAN sonuç da ({found:false}) 300 saniye yazılıyordu.
+   `edgeLimiter` IP başına 5000/dk olduğu için tek bir istemci 5 dakikada
+   ~25.000 kalıcı anahtar bırakabiliyordu (girdi başına ~250 bayt ile ~6 MB, ve
+   bu Redis BullMQ kuyruğuyla PAYLAŞILAN örnek). Geçersiz kılma yalnız kanonik
+   anahtarı siliyor, varyantları değil; yani çöp yalnız TTL ile eriyor.
+
+   ⚠️ NEDEN "HİÇ ÖNBELLEKLEME" DEĞİL. Bir sitedeki sayfaların ÇOĞUNDA Studio
+      içeriği yok; negatif yanıt sıcak yol. Önbelleği tamamen kaldırmak her
+      sayfa görüntülemesini `resolveEdgeContent`in iki Postgres sorgusuna
+      düşürürdü (aynı 5000/dk tavanıyla saniyede ~83 sorgu). Redis'te 30
+      saniyelik küçük bir kayıt, Postgres'te sürekli sorgudan ucuz.
+
+   ⚠️ 30 SANİYE İKİ TARAFI DA ÖLÇEREK: kalıcı anahtar sayısı 10 kat azalıyor
+      (5 dakikada ~25.000 yerine ~2.500) ve `urlKey.js`te belgelenen TERS
+      GECİKME de aynı oranda küçülüyor: yeni bir teslim, daha önce 404
+      önbelleğe girdiyse 5 dakika değil en fazla 30 saniye görünmez kalıyor. */
+const EDGE_BULUNAMADI_TTL = 30;
+
 function headerValue(req, name) {
   const value = req.headers[name];
   return Array.isArray(value) ? value[0] : value;
@@ -186,7 +208,9 @@ export async function edgePageHandler(req, res) {
     }
     : { found: false };
 
-  await cacheSet(cacheKey, payload, EDGE_CACHE_TTL);
+  // ⚠️ Bulunan içerik 5 dakika, bulunamayan 30 saniye. Gerekçe dosyanın
+  //    başındaki `EDGE_BULUNAMADI_TTL` notunda (anahtar şişmesi + ters gecikme).
+  await cacheSet(cacheKey, payload, payload.found ? EDGE_CACHE_TTL : EDGE_BULUNAMADI_TTL);
   res.setHeader('X-Cache', 'MISS');
   return res.status(payload.found ? 200 : 404).json(payload);
 }

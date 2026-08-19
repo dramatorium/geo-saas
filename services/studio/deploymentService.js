@@ -327,6 +327,23 @@ export async function recordReceipt({ tenantId, deploymentId, receipt } = {}) {
      zaten tüketilmiş), yani saklamak yeni bir sızıntı yüzeyi açmıyor. */
   if (receipt.nonce) receiptBody.nonce = String(receipt.nonce).slice(0, 128);
   if (receipt.signature) receiptBody.signature = String(receipt.signature).slice(0, 256);
+  /* ⚠️⚠️ GERİ ALMANIN KAYNAĞI SAKLANIYOR (08-19). Eklenti artık geri almayı ya
+     GELEN manifestten ya da kendi yerel `last_known_good`undan uyguluyor ve
+     hangisini kullandığını `appliedSource` ile bildiriyor. Bu alanı beyaz
+     listeye almazsak eklenti tarafındaki ayrım KİMSENİN OKUMADIĞI bir bilgi
+     olur: makbuz "uyguladım" der ama neyi uyguladığı kalıcı denetim kaydında
+     hiç görünmez. Bu depoda bir tur önce tam bu sınıf yakalandı ("yazılmış,
+     testli ve hiçbir yerden çağrılmamış altsistem").
+     ⚠️ `contentSignature` ayrı bir HMAC: aynı timestamp ve nonce ile üretiliyor,
+        yani başka bir makbuza taşınamıyor. Temel kanonik dize DEĞİŞMEDİ, Node
+        ile PHP arasındaki imza paritesi bozulmadı. */
+  if (receipt.appliedSource) receiptBody.appliedSource = String(receipt.appliedSource).slice(0, 32);
+  if (receipt.appliedContentHash) {
+    receiptBody.appliedContentHash = String(receipt.appliedContentHash).slice(0, 128);
+  }
+  if (receipt.contentSignature) {
+    receiptBody.contentSignature = String(receipt.contentSignature).slice(0, 256);
+  }
 
   const { count } = await prisma.contentDeployment.updateMany({
     where: { id: deploymentId, tenantId, state: 'PENDING' },
