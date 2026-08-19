@@ -479,27 +479,7 @@ function odemeyiAtla() {
   renderOnboardingWizard(true);
 }
 
-async function pollOnboardingStatus() {
-  clearTimeout(onboardingPollTimer);
-  if (!onboardingWizard.trackerId) return;
-  try {
-    onboardingWizard.status = await api(`/api/tenants/onboarding/${onboardingWizard.trackerId}`);
-    renderOnboardingWizard();
-    if (onboardingWizard.status?.scan?.state === 'completed') {
-      await loadTenants();
-      await loadOperations();
-      return;
-    }
-    if (onboardingWizard.status?.scan?.state !== 'failed') {
-      onboardingPollTimer = setTimeout(pollOnboardingStatus, 4000);
-    }
-  } catch (err) {
-    toast(err.message, 'error');
-  }
-}
-
 function resetOnboardingWizard() {
-  clearTimeout(onboardingPollTimer);
   /* ÖDEME ALANLARI DA SIFIRLANIYOR (08-15 denetim bulgusu). Üçü listede yoktu
      ve `wizardStepContent` ödeme adımını `step`ten ÖNCE kontrol ettiği için,
      ödeme ekranını bir kez görmüş kullanıcının "Siteni ekle"si site formunu

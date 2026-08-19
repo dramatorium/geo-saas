@@ -1358,6 +1358,58 @@ async function bindBilling(root, status, statusHatasi){
       confirmBtn.onclick = function(){ startCheckout(secili.id, confirmBtn); };
     }
   }
+  /* ═══════════ ABONELİK İPTALİ ═══════════
+     ⚠️⚠️ 08-18'DE YAYINA ALINAN ÖZELLİĞİN PANEL YÜZEYİ YOKTU (08-19'da ölçüldü).
+        `abonelikIptalBlogu` yazılmıştı ve `test/abonelik-iptali.test.js` onu
+        çalıştırıyordu, ama TEK çağıranı artık `route()`tan hiç çağrılmayan
+        `renderBilling`di. Yani sunucu ucu (`POST /api/v1/billing/subscription/
+        cancel`) canlıyken müşteri aboneliğini PANELDEN İPTAL EDEMİYORDU.
+        Ölçüm: `abonelikIptalBlogu` için canlı çizim yolunda 0 çağrı.
+     ⚠️ Bu yalnız ürün eksiği değil: Abonelik Yönetmeliği md.23/3 feshin
+        kayıttan zor olmamasını şart koşuyor ve kayıt panelden yapılıyor.
+     ⚠️ KAP JS'TE ÜRETİLİYOR, `app.html`e markup EKLENMEDİ: o dosya bu turda
+        başka bir işin kapsamında ve HTML değişince sunucunun yeniden
+        başlatılması gerekiyor (deponun belgelenmiş tuzağı). Kap boş kalırsa
+        hiçbir şey çizilmiyor, yani FREE ve tek çekim müşterisinde görünmüyor. */
+  const abonelik = status && status.workspace && status.workspace.billingSubscription;
+  let iptalKap = screen.querySelector('#abonelikIptalKap');
+  if (!iptalKap){
+    iptalKap = document.createElement('div');
+    iptalKap.id = 'abonelikIptalKap';
+    const wrap = screen.querySelector('.wrap') || screen;
+    wrap.appendChild(iptalKap);
+  }
+  iptalKap.innerHTML = abonelikIptalBlogu(abonelik);
+
+  const iptalBtn = iptalKap.querySelector('#abonelikIptalBtn');
+  if (iptalBtn){
+    iptalBtn.onclick = async function(){
+      /* ⚠️ GERİ ALINAMAZ DEĞİL ama para akışını durduruyor: onay isteniyor.
+         Metin ne KAYBEDİLECEĞİNİ söylüyor, "emin misin" demiyor. */
+      if (!confirm('Abonelik yenilemesi durdurulacak. Ödediğiniz dönemin sonuna kadar tüm özellikler açık kalır. Devam edilsin mi?')) return;
+      if (iptalBtn.disabled) return;
+      iptalBtn.disabled = true;
+      const eskiMetin = iptalBtn.textContent;
+      iptalBtn.textContent = 'İptal ediliyor…';
+      try {
+        const sonuc = await api('/api/v1/billing/subscription/cancel', { method: 'POST' });
+        toast(sonuc && sonuc.message ? sonuc.message : 'Aboneliğiniz iptal edildi.');
+        /* ⚠️ EKRANI YENİDEN ÇİZMİYORUZ, DURUMU YENİDEN ÇEKİYORUZ: iptal
+           sonrası blok "iptal edildi" bilgi satırına dönmeli ve o karar
+           sunucunun döndürdüğü abonelik satırına bağlı. */
+        const taze = await api('/api/v1/billing/status');
+        await bindBilling(root, taze, null);
+      } catch (err) {
+        /* ⚠️ SAĞLAYICI HATASI YUTULMUYOR: `abonelikIptalEt` önce iyzico'yu
+           arıyor, hata fırlarsa yerel kayıt DEĞİŞMEDEN kalıyor. Kullanıcıya
+           "iptal edildi" demek burada yalan olurdu. */
+        iptalBtn.disabled = false;
+        iptalBtn.textContent = eskiMetin;
+        toast(err && err.message ? err.message : 'Abonelik iptal edilemedi.');
+      }
+    };
+  }
+
   /* ⚠️ EKRAN ÇİZİLDİKTEN SONRA fırlatıyoruz: kullanıcı dürüst boş hâli görsün,
      band da bölümün adını söylesin. Sıra ters olsaydı Faturalandırma ekranı
      bayat markup'la kalırdı. Gerekçenin tamamı `statusHatasi` tanımında. */

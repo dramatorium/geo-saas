@@ -665,8 +665,13 @@ test('ad alanı tek kelimeyi reddediyor (sunucu ad+soyad istiyor)', () => {
   assert.ok(istemci.test(' Ad Soyad '), 'baştaki/sondaki boşluk reddediliyor (iki taraf da trim ediyor)');
 });
 
-test('üç fatura formu da telefon/ad desenini taşıyor', () => {
-  for (const fn of ['function faturaAlanlariPanel(', 'function faturaAlanlariSihirbaz(', 'function faturaAlanlari(']) {
+test('her fatura formu telefon/ad desenini taşıyor', () => {
+  /* ⚠️ 08-19'a kadar ÜÇ form vardı; üçüncüsü (`faturaAlanlari`) ölü
+     `renderBilling` ekranına aitti ve o gün silindi. İDDİA DEĞİŞMEDİ: panelde
+     KAÇ fatura formu varsa hepsi aynı istemci doğrulamasını taşımak zorunda,
+     yoksa sunucu 400 döner ve kullanıcı sebebini göremez. Liste yeni bir form
+     eklendiğinde büyümeli. */
+  for (const fn of ['function faturaAlanlariPanel(', 'function faturaAlanlariSihirbaz(']) {
     // ⚠️ `fonksiyonKaynagi`: sabit pencere komşu fonksiyona taşıyordu (gerekçe tanımında).
     const g = fonksiyonKaynagi(fn);
     assert.match(g, /FATURA_TEL_DESENI/, `${fn} telefon desenini taşımıyor`);

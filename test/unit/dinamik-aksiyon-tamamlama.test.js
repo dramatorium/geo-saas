@@ -20,7 +20,11 @@ import {
 } from '../../controllers/insightsController.js';
 
 const controllerSrc = fs.readFileSync(new URL('../../controllers/insightsController.js', import.meta.url), 'utf8');
-const panelSrc = fs.readFileSync(new URL('../../panel/03-tenant.js', import.meta.url), 'utf8');
+/* ⚠️ 08-19: `actionPayload` `panel/03-tenant.js`ten `panel/06-veri.js`e TAŞINDI.
+   O parçanın tamamı ölü `renderTenant` zinciriydi ve dosya silindi; taşınan
+   iki yardımcıdan biri bu. Yol düzeltilmeseydi test dosyayı bulamayıp
+   ENOENT ile düşerdi (iddiası değil, okuduğu yer eskimişti). */
+const panelSrc = fs.readFileSync(new URL('../../panel/06-veri.js', import.meta.url), 'utf8');
 
 /** `sanitizeActionPayload`ın gövdesi (dışa açık değil, sözleşmesi metinden okunuyor). */
 function sanitizeGovdesi() {

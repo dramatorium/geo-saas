@@ -1206,6 +1206,48 @@ function emptyVis(msg){
   return '<div class="card"><div class="s" style="padding:18px 4px;text-align:center;color:var(--sub)">'+esc(msg)+'</div></div>';
 }
 
+/* ——— AKSİYON SIRALAMA VE YÜK YARDIMCILARI ———
+   ⚠️ BURAYA `panel/03-tenant.js`TEN TAŞINDI (08-19 ölü kod temizliği). O parça
+      tamamen `renderTenant` zinciriydi ve `route()`tan hiç çağrılmıyordu, yani
+      dosya silindi; bu iki yardımcı ise CANLI: `wireOverviewData` aksiyonları
+      `taskPriorityMeta(...).rank` ile sıralıyor, `aksiyonKutucugu` da
+      `actionPayload` ile uca gidecek gövdeyi hazırlıyor.
+      Denenip vazgeçilen yol: dosyayı olduğu gibi bırakıp yalnız içini boşaltmak;
+      parça listesi (server.js + build-js.mjs) boş bir dosyayı taşımaya devam
+      ederdi ve "neden duruyor" sorusu her okuyanda tekrar sorulurdu. */
+
+// Görev önceliği (rakip incelemesinden): payload'daki MEVCUT etki (action.priority) + efor
+// (action.effort) sinyallerinden türetilir — yeni alan UYDURULMAZ.
+//  Acil   = yüksek etki + düşük/orta efor (hızlı yüksek-değer kazanım).
+//  Yüksek = yüksek etki (yüksek efor) VEYA orta etki + düşük efor.
+//  Orta   = kalanlar. rank = liste sıralaması (küçük = önce).
+function taskPriorityMeta(action) {
+  const impact = action?.priority === 'high' ? 2 : action?.priority === 'medium' ? 1 : 0;
+  const effort = action?.effort === 'high' ? 2 : action?.effort === 'low' ? 0 : 1;
+  if (impact === 2 && effort <= 1) return { tier: 'urgent', rank: 0, label: 'Acil', cls: 'text-red-300 bg-red-500/10 border-red-400/30' };
+  if (impact === 2 || (impact === 1 && effort === 0)) return { tier: 'high', rank: 1, label: 'Yüksek', cls: 'text-amber-300 bg-amber-500/10 border-amber-400/20' };
+  return { tier: 'medium', rank: 2, label: 'Orta', cls: 'text-cyan-300 bg-cyan-500/10 border-cyan-400/20' };
+}
+
+function actionPayload(action) {
+  return {
+    /* ⚠️⚠️ `code` GÖNDERİLMEK ZORUNDA (08-17). Sunucu `updateActionProgress`
+       içinde anahtarı bu gövdeden YENİDEN hesaplıyor ve kimlik artık koddan
+       türüyor. Kod düşerse hesap metin hash'ine düşer, adresteki kod hash'iyle
+       eşleşmez ve ilk işaretlemede 400 döner ("Aksiyon anahtarı ile içerik
+       eşleşmiyor"), yani "yapıldı" düğmesi hiç çalışmaz. */
+    code: action.code || undefined,
+    title: action.title,
+    priority: action.priority,
+    effort: action.effort,
+    expectedImpact: action.expectedImpact || '',
+    why: action.why || '',
+    how: action.how || '',
+    targetQueries: action.targetQueries || [],
+    suggestedSections: action.suggestedSections || [],
+  };
+}
+
 /* ——— AKSİYON KUTUCUĞU: ÜÇ YÜZEYİN ORTAK PARÇASI ———
    ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR (08-14): kutucuklar `cursor:pointer` ile tıklanabilir
       GÖRÜNÜYOR ama hiçbir yerde dinleyicileri yoktu. Uç MEVCUT ve CLIENT'e açık

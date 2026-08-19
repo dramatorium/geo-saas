@@ -265,19 +265,6 @@ function wirePanelActions(root, tid){
   }
 }
 
-function renderPanelPlaceholder() {
-  chrome(false);
-  view().innerHTML = `
-    <div style="min-height:80vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:48px 20px;">
-      <div style="font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.5;">Okami</div>
-      <h1 style="margin:0;font-size:clamp(22px,4vw,32px);font-weight:700;letter-spacing:-.02em;">Panel yeniden tasarlanıyor</h1>
-      <p style="margin:0;max-width:440px;opacity:.6;font-size:14px;line-height:1.55;">Bu alan sıfırdan tasarlanıyor. Yeni panel çok yakında burada olacak.</p>
-      <button id="phLogout" type="button" style="margin-top:6px;padding:9px 18px;border:1px solid currentColor;border-radius:8px;background:transparent;font-size:13px;font-weight:600;cursor:pointer;opacity:.75;color:inherit;">Çıkış yap</button>
-    </div>`;
-  const lo = $('#phLogout');
-  if (lo) lo.onclick = () => { document.getElementById('logoutBtn')?.click(); };
-}
-
 function route() {
   const path = location.pathname;
   if (path === '/verify-email') return renderVerifyEmail();

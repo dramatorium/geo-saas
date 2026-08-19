@@ -20,6 +20,15 @@
  * ⚠️ `landing/` BURADA DEĞİL: Next kendi Tailwind derlemesini yapıyor.
  *    `public/tailwind.css` yalnız panele servis ediliyor.
  *
+ * ⚠️ `content` JOKERLE yazılıyor (`./panel/*.js`), tek tek dosya adıyla DEĞİL.
+ *    08-19'da `panel/03-tenant.js` silindi ve bu satır sayesinde burada hiçbir
+ *    değişiklik gerekmedi; dosya adı listesi olsaydı silinen yol sessizce
+ *    taranmaya devam eder, yukarıdaki 08-17 kırılması tekrarlanırdı.
+ *    ⚠️ Parça silmenin ölçülen bedeli CSS'te GÖRÜNÜR: 27.171 -> 18.853 bayt
+ *       (169 utility sınıfı düştü). Küçülme tek başına iyi haber DEĞİL, her
+ *       seferinde "düşen sınıfları canlı işaretleme hâlâ kullanıyor mu" diye
+ *       ölçülmeli; 08-19'da ölçüldü, canlı kayıp sıfır.
+ *
  * ⚠️ Yeniden derle: `npm run build:css` (sınıf ekleyince ŞART).
  *    `test/panel-css-butunlugu.test.js` bunu unutmayı yakalar.
  */

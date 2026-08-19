@@ -17,74 +17,14 @@
       gibi yayınlıyor; parçalar public'te olsaydı aynı kaynak ikinci bir
       adresten de (robots'ta yasaklanmamış hâlde) okunabilirdi.
 */
-function wireInjectorSetup(tenant) {
-  let activeTab = ['wordpress', 'cloudflare', 'manual'].includes(tenant.installMethod)
-    ? tenant.installMethod
-    : 'wordpress';
-  let latestRawKey = '';
-  const keyPanel = $('#edgeKeyPanel');
-
-  const loadKeys = async () => {
-    keyPanel.innerHTML = spinner('Edge anahtarları yükleniyor…');
-    try {
-      const { keys = [] } = await api(`/api/v1/edge/tenants/${tenant.id}/keys`);
-      keyPanel.innerHTML = renderEdgeKeys(keys, latestRawKey);
-      bindCopyButtons(keyPanel);
-
-      const form = keyPanel.querySelector('#edgeKeyForm');
-      if (!form) return;
-      form.onsubmit = async (e) => {
-        e.preventDefault();
-        const label = new FormData(e.target).get('label');
-        const btn = e.target.querySelector('button');
-        btn.disabled = true;
-        try {
-          const created = await api(`/api/v1/edge/tenants/${tenant.id}/keys`, { method: 'POST', body: { label } });
-          latestRawKey = created.rawKey;
-          toast('Edge anahtarı oluşturuldu.', 'ok');
-          setInstallTab(activeTab, tenant, latestRawKey);
-          await loadKeys();
-        } catch (err) {
-          toast(err.message, 'error');
-          btn.disabled = false;
-        }
-      };
-
-      keyPanel.querySelectorAll('[data-revoke-key]').forEach((btn) => {
-        btn.onclick = async () => {
-          if (!confirm('Bu edge anahtarı iptal edilsin mi?')) return;
-          btn.disabled = true;
-          try {
-            await api(`/api/v1/edge/tenants/${tenant.id}/keys/${btn.dataset.revokeKey}`, { method: 'DELETE' });
-            toast('Edge anahtarı iptal edildi.', 'ok');
-            await loadKeys();
-          } catch (err) {
-            toast(err.message, 'error');
-            btn.disabled = false;
-          }
-        };
-      });
-    } catch (err) {
-      keyPanel.innerHTML = `<div class="bg-black/25 border border-red-400/20 rounded-xl p-4 text-sm text-red-300">${esc(err.message)}</div>`;
-    }
-  };
-
-  $('#injectorTabs').querySelectorAll('[data-install-tab]').forEach((btn) => {
-    btn.onclick = () => {
-      activeTab = btn.dataset.installTab;
-      setInstallTab(activeTab, tenant, latestRawKey);
-    };
-  });
-
-  setInstallTab(activeTab, tenant, latestRawKey);
-  loadKeys();
-}
-
 // ───────────────────────── Router ─────────────────────────
-// PANEL TASARIM RESET (kullanıcı isteği): panel sıfırdan tasarlanacak; tüm giriş-yapılmış panel
-// route'ları geçici placeholder'a iner. Login/register/onboarding korunur. Render fonksiyonları
-// (renderDashboard/renderTenant/renderBilling vs.) kodda durur ama route'ta bypass edilir
-// — yeniden tasarım başlayınca bu fonksiyon + aşağıdaki tek satır kaldırılıp eski dispatch geri açılır.
+// PANEL YENİDEN TASARIM (08-13 sonrası): tek ekran (`renderOverview`) içinde
+// `#screens` altındaki `.screen[data-screen]` bölümleri; geçiş `ovSwitch` ile.
+// ⚠️ 08-19: buradaki eski not "renderDashboard/renderTenant/renderBilling kodda
+//    durur ama route'ta bypass edilir" diyordu. Doğruydu ve tam bu yüzden o
+//    fonksiyonlar SİLİNDİ (ölçüm: 3.400+ satır her açılışta tarayıcıya iniyordu,
+//    hiçbiri çizilmiyordu). Geri dönüş yolu artık sürüm geçmişinde; buraya
+//    "geçici" diye kod bırakma.
 // ── PANEL YENİDEN TASARIM: prototype-panel-topnav.html birebir kopya (overview ekrani).
 // .okp altinda scoped CSS app.html'de. Statik veri (sonra canli veriye baglanacak). #screens + .okp kapatilir.
 function renderOverview(){

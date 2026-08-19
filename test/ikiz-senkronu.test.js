@@ -707,3 +707,62 @@ test('İKİZ 9: compose`un beklediği her ${VAR} örnek env`de belgeli', () => {
     + 'Yeni kurulum onları boş bırakır ve arıza sessiz olur:\n' + eksik.map((v) => `  ${v}`).join('\n'),
   );
 });
+
+/* ═══════════════════════════════ İKİZ 10 ═══════════════════════════════
+   Panelin kilit kutusu listesi ile sunucunun `LOCKABLE_FIELDS`i. */
+
+test('İKİZ 10: panel kilit kutuları ile sunucu LOCKABLE_FIELDS aynı', () => {
+  /* ⚠️⚠️ AYRIŞMANIN BEDELİ TEK BİR ALANLA SINIRLI DEĞİL. `setLockedFields`
+     tanımadığı alanı görünce TÜM isteği HTTP 400 ile reddediyor. Yani panelde
+     fazladan bir kutu varsa, onu işaretleyen tenant o kutuyu temizleyene kadar
+     HİÇBİR kilidi kaydedemiyor: kullanıcı "kilitle" diyor, hiçbir şey olmuyor
+     ve sebep ekranda yazmıyor.
+     ⚠️ 08-19'da gerçekten ayrıştı: sunucu listesi dokuzdan yediye indi
+        (`offerings`/`certifications` deterministik doğrulanamadığı için
+        çıkarıldı), panel dokuz kutu göstermeye devam etti. */
+  const sunucu = oku('services/brand/placeholders.js');
+  const blok = sunucu.match(/export const LOCKABLE_FIELDS = Object\.freeze\(\[([\s\S]*?)\]\)/);
+  assert.ok(blok, 'sunucudaki LOCKABLE_FIELDS ayrıştırılamadı');
+  const sunucuAlanlari = [...blok[1].matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]).sort();
+
+  const panelKaynagiMetni = panelKaynagi();
+  const panelBlok = panelKaynagiMetni.match(/const STUDIO_KILITLENEBILIR = \[([\s\S]*?)\n\];/);
+  assert.ok(panelBlok, 'paneldeki STUDIO_KILITLENEBILIR ayrıştırılamadı');
+  const panelAlanlari = [...panelBlok[1].matchAll(/\['([a-zA-Z]+)',/g)].map((m) => m[1]).sort();
+
+  assert.ok(sunucuAlanlari.length >= 5, `sunucu listesi şüpheli kısa: ${sunucuAlanlari.length}`);
+  assert.deepEqual(
+    panelAlanlari, sunucuAlanlari,
+    'Panelin gösterdiği kilit kutuları ile sunucunun kabul ettiği alanlar ayrıştı. '
+    + 'Panelde fazla olan bir alan işaretlenirse setLockedFields TÜM isteği 400 ile reddeder.',
+  );
+});
+
+/* ═══════════════════════════════ İKİZ 11 ═══════════════════════════════
+   Sunucuda canlı olan abonelik iptali ucu ile panelin yüzeyi. */
+
+test('İKİZ 11: abonelik iptali ucu canlıysa panelde de bir yüzeyi var', () => {
+  /* ⚠️⚠️ ÖLÇÜLEN AÇIK (08-19). Uç 08-18'de yayına alındı
+     (`POST /api/v1/billing/subscription/cancel`), panel tarafındaki tek
+     uygulaması `abonelikIptalBlogu` idi ve onun TEK çağıranı artık hiç
+     çizilmeyen `renderBilling`di. Yani sunucu hazırdı, müşteri aboneliğini
+     panelden İPTAL EDEMİYORDU ve bunu hiçbir test görmüyordu: fonksiyon
+     mevcut, testi de var, yalnız kimse çağırmıyor.
+     ⚠️ Bu ayrıca Abonelik Yönetmeliği md.23/3 yükümlülüğü: fesih, kayıttan
+        daha zor olamaz ve kayıt panelden yapılıyor. */
+  const rota = oku('routes/billing.js');
+  if (!/subscription\/cancel/.test(rota)) return; // uç kaldırıldıysa kural düşer
+
+  const panel = panelKaynagi();
+  assert.match(panel, /function abonelikIptalBlogu\(/, 'panelde iptal bloğu üreticisi yok');
+
+  /* Tanım satırı düşülüp GERÇEK bir çağrı aranıyor: "yazılmış ama hiçbir
+     yerden çağrılmamış" bu depoda yedi kez çıkmış bir sınıf. */
+  const cagrilar = [...panel.matchAll(/abonelikIptalBlogu\(/g)].length;
+  assert.ok(
+    cagrilar >= 2,
+    `abonelikIptalBlogu yalnız tanımlanmış, çağıranı yok (${cagrilar} geçiş): `
+    + 'sunucu ucu canlı ama panelde iptal yüzeyi çizilmiyor',
+  );
+  assert.match(panel, /billing\/subscription\/cancel/, 'panel iptal ucunu hiç çağırmıyor');
+});

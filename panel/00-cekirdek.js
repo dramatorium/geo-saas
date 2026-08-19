@@ -85,7 +85,6 @@ function currentUserId() {
     return json.sub || null;
   } catch { return null; }
 }
-const actionPayloads = new Map();
 const installDownloadPayloads = new Map();
 /* ⚠️⚠️ `sozlesme` VE `rehber` BU DESENDEN ÇIKARILDI (08-14 denetim bulgusu).
    İkisi de listedeydi ve aşağıdaki tıklama yakalayıcısı onları SPA rotası
@@ -291,18 +290,6 @@ function personInitials(value) {
   const pick = parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : local.slice(0, 2);
   return pick.toLocaleUpperCase('tr') || '?';
 }
-function aiPerformanceScore(visibility, readiness, trust, weights = {}) {
-  if (typeof visibility !== 'number' || typeof readiness !== 'number') return null;
-  const clamp = (value) => Math.min(100, Math.max(0, Number(value) || 0));
-  const visibilityWeight = typeof weights.visibility === 'number' ? weights.visibility : 0.7;
-  const readinessWeight = typeof weights.readiness === 'number' ? weights.readiness : 0.2;
-  const trustWeight = typeof weights.trust === 'number' ? weights.trust : 0.1;
-  return Math.round((
-    clamp(visibility) * visibilityWeight
-      + clamp(readiness) * readinessWeight
-      + clamp(trust) * trustWeight
-  ) * 100) / 100;
-}
 function dateTR(v) {
   if (!v) return '—';
   try {
@@ -373,11 +360,6 @@ async function downloadProtectedFile(path, filename) {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
-}
-function bindCopyButtons(root = document) {
-  root.querySelectorAll('[data-copy-value]').forEach((btn) => {
-    btn.onclick = () => copyText(btn.dataset.copyValue);
-  });
 }
 function bindInstallDownloadButtons(root = document) {
   root.querySelectorAll('[data-install-download]').forEach((btn) => {
@@ -621,12 +603,18 @@ const BUSINESS_SECTORS = [
    Kurulum bitince `submitOnboardingWizard` panele geçiyor; tarama arka planda
    koşuyor ve panel onu gösteriyor.
    ⚠️ Sihirbazın 5. adım ekranı (`wizardStepContent` sonundaki tarama görünümü)
-      ve `pollOnboardingStatus` SİLİNMEDİ: kullanıcı "yeni site ekle" akışında
-      panel içinden sihirbazı tekrar açabiliyor ve orada hâlâ kullanılıyorlar.
-      Kaldırılan tek şey KAYIT akışının sonundaki bekleme ekranı. */
+      DURUYOR: "yeni site ekle" akışında panel içinden açılabiliyor.
+      Kaldırılan tek şey KAYIT akışının sonundaki bekleme ekranı.
+   ⚠️⚠️ `pollOnboardingStatus` 08-19'da SİLİNDİ ve bu satır o gün düzeltildi.
+      Yukarıdaki eski not onu "hâlâ kullanılıyor" diye koruyordu; ölçüm bunun
+      tersini söyledi: fonksiyona TEK referans kendi `setTimeout` kuyruğuydu,
+      yani yoklamayı başlatan hiçbir çağrı yoktu. Zincirdeki `loadTenants` /
+      `loadOperations` da aynı gün silinen eski dashboard'a aitti.
+      Yoklama geri istenirse `kurulumIzleyicisiniYaz` hattına bağlanmalı.
+   ⚠️ İKİZ: bu liste `public/odeme.js` -> `SIHIRBAZ_ADIMLARI` ile elle senkron
+      tutuluyor (iki sayfa hiçbir modül paylaşmıyor). Birini değiştiren
+      diğerini de değiştirmek zorunda. */
 const WIZARD_STEPS = ['Site', 'İşletme', 'Rakipler', 'Kurulum'];
-
-let onboardingPollTimer = null;
 /* ⚠️ Ödeme adımının paket özeti için. `/billing/status` katalogdan geliyor;
    fiyat İSTEMCİDE SABİT YAZILMIYOR — sunucu ne diyorsa o gösteriliyor.
    Buraya elle rakam yazma: bu projede fiyat sürüklenmesi iki kez oldu. */
@@ -824,7 +812,6 @@ function sihirbazDurumunuSil() {
 function kayitliSihirbaziAc(kayit) {
   chrome(false);
   forceLightSurface();
-  clearTimeout(onboardingPollTimer);
   Object.assign(onboardingWizard, kayit, { loading: false, loadingCompetitors: false, status: null });
   view().innerHTML = onboardingWizardShell();
   renderOnboardingWizard();
@@ -836,10 +823,6 @@ function kayitliSihirbaziAc(kayit) {
       .catch(() => { /* özet paket adıyla basılır */ });
   }
   bindThemeControls(view());
-}
-
-function installMethodLabel(method) {
-  return INSTALL_METHODS[method] || INSTALL_METHODS.wordpress;
 }
 
 function normalizeWizardUrl(value) {
@@ -1074,7 +1057,6 @@ function onboardingWizardShell() {
 function renderSignupOnboarding(prefill = {}) {
   chrome(false);
   forceLightSurface();
-  clearTimeout(onboardingPollTimer);
   /* ⚠️ `odemeBekliyor` ARTIK DIŞARIDAN VERİLEBİLİYOR (08-12). Tek çağıranı
      `route()`: checkout formu sayfayı yenilemek zorunda kaldığında kullanıcıyı
      hesap adımına değil kaldığı ÖDEME adımına geri koyuyor. Kayıt akışında
@@ -1276,15 +1258,5 @@ function competitorRows() {
     <span class="ck"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span>
     <span class="ot">${esc(c.name || domainLabel(c.url))}<span class="od">${esc(c.url)}</span></span>
   </label>`).join('');
-}
-
-function statusBadge(state) {
-  const map = {
-    pending: 'text-cyan-300 bg-cyan-500/10',
-    running: 'text-amber-300 bg-amber-500/10',
-    completed: 'text-emerald-300 bg-emerald-500/10',
-    failed: 'text-red-300 bg-red-500/10',
-  };
-  return `<span class="text-xs rounded px-2 py-1 ${map[state?.state] || map.pending}">${esc(state?.label || 'Bekliyor')}</span>`;
 }
 
