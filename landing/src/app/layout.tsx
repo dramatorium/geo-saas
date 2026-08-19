@@ -204,20 +204,30 @@ const jsonLd = [
     url: "https://www.okamihub.com/",
     inLanguage: "tr-TR",
     publisher: { "@id": "https://www.okamihub.com/#kurulus" },
-    /* ⚠️⚠️ BU ŞEMA ANCAK ARAMA GERÇEKTEN ADRESLENEBİLİRSE DOĞRU. `/sss`teki
-       arama 08-09'a kadar tamamen istemci tarafındaydı ve `?q=` hiçbir şey
-       yapmıyordu; o yüzden bu alan bilerek eklenmemişti. `SssMerkezi` artık
-       `?q=` okuyor ve yazıyor. Aramayı istemci tarafına geri alırsan BU
-       ALANI DA KALDIR — çalışmayan bir uca işaret eden şema, hiç şema
-       olmamasından kötü. */
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: "https://www.okamihub.com/sss?q={search_term_string}",
-      },
-      "query-input": "required name=search_term_string",
-    },
+    /* ⚠️⚠️ `SearchAction` KALDIRILDI (08-19, Search Console bildirdi).
+       Eskiden burada `/sss?q={search_term_string}` hedefli bir SearchAction
+       vardı ve kendi uyarısı şunu diyordu: "çalışmayan bir uca işaret eden
+       şema, hiç şema olmamasından kötü". Ölçüm o uyarıyı haklı çıkardı.
+
+       ÖLÇÜLEN İKİ SEBEP:
+       1) SUNUCU HTML'İ HER `q` İÇİN AYNI. `/sss` ile `/sss?q=abrakadabra`
+          bayt bayt aynı (157.487 bayt), sayfada arama kutusu markup'ı da yok.
+          Arama tamamen istemci tarafında, hidrasyondan SONRA çalışıyor; yani
+          hedef adres, spesifikasyonun istediği anlamda bir "arama sonucu
+          sayfası" DÖNDÜRMÜYOR.
+       2) SAYFA KENDİ ADRESİNİ DEĞİŞTİRİYOR. `SssMerkezi` `q`yu okuyup
+          `searchParams.set` ile geri yazıyor; o çağrı süslü parantezleri
+          yüzde-kodluyor ve `replaceState` adresi
+          `?q=%7Bsearch_term_string%7D` yapıyor. Google, oluşturma sırasındaki
+          bu adres değişimini YÖNLENDİRME sayıyor ve "Page with redirect"
+          doğrulaması sürekli başarısız oluyordu.
+
+       ⚠️ Google sitelinks arama kutusu özelliğini zaten geri çekiyor, yani bu
+          alan pratikte bir şey kazandırmıyordu; bedeli ise tekrarlayan bir
+          Search Console hatasıydı.
+       ⚠️ GERİ EKLEMEK İSTERSEN ŞARTI: `/sss?q=X` SUNUCUDAN filtrelenmiş sonuç
+          döndürmeli (istemci filtresi yetmez) ve sayfa kendi adresini yeniden
+          yazmamalı. İkisi sağlanmadan eklemek aynı hatayı geri getirir. */
   },
   {
     "@context": "https://schema.org",

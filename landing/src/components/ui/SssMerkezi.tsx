@@ -72,8 +72,12 @@ export function SssMerkezi() {
         URL değişmiyordu. Sonucu üç yerden birden vuruyordu:
           · bir arama sonucu paylaşılamıyor / yer imine eklenemiyordu
           · geri tuşu aramayı temizlemiyordu
-          · `WebSite` şemasına `SearchAction` eklenemiyordu — çalışmayan bir
-            uca işaret etmiş olurduk (bu yüzden 4. madde yarım kalmıştı)
+          · bir arama sonucu paylaşılamıyor / yer imine eklenemiyordu
+     ⚠️ NOT (08-19): bu değişiklikle birlikte `WebSite` şemasına `SearchAction`
+        da eklenmişti; ÖLÇÜMLE geri alındı. Sunucu HTML'i her `q` için aynı
+        kalıyor (arama hidrasyondan sonra çalışıyor), yani hedef adres
+        spesifikasyonun istediği "arama sonucu sayfası"nı döndürmüyordu.
+        Gerekçenin tamamı `app/layout.tsx` içinde.
 
      ⚠️ `useSearchParams` YERİNE `window.location` — bilerek. Next App
         Router'da `useSearchParams` sayfayı bir `<Suspense>` sınırı istemeye
@@ -96,7 +100,14 @@ export function SssMerkezi() {
     const u = new URL(window.location.href);
     if (q) u.searchParams.set("q", q);
     else u.searchParams.delete("q");
-    window.history.replaceState(null, "", u);
+    /* ⚠️⚠️ ADRES GERÇEKTEN DEĞİŞMİYORSA YAZMA (08-19). `searchParams.set`
+       değeri yüzde-kodluyor, yani okuduğu değeri aynen geri yazsa bile adres
+       farklılaşabiliyor: `?q={x}` → `?q=%7Bx%7D`. Google oluşturma sırasındaki
+       adres değişimini YÖNLENDİRME sayıyor ve Search Console doğrulaması
+       bu yüzden başarısız oluyordu. Koşulsuz yazmanın bir faydası yok;
+       değişmediğinde yazmamak hem gereksiz geçmiş işlemini hem o yanlış
+       sinyali kaldırıyor. */
+    if (u.href !== window.location.href) window.history.replaceState(null, "", u);
   }, [q]);
   const arama = q.trim();
 
