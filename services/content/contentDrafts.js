@@ -15,7 +15,27 @@ import {
   releaseUsageReservation,
   reserveUsage,
 } from '../billing/usageService.js';
+import { ATLAMA_KODLARI } from '../queue/jobSkip.js';
 import logger from '../logger.js';
+
+/**
+ * KOTAYI KİM REZERVE ETTİ. Tek amacı ÇİFT REZERVASYONU önlemek.
+ *
+ * ⚠️⚠️ NEDEN VAR (08-19): plan/kota kapısı üretenin içine (`generateTenantContentDrafts`)
+ *    taşınırken mevcut iki kapı KALDIRILMADI (`autopilotKotaKapisi` ve HTTP
+ *    ucundaki `usageGuard`). İkisi de ZATEN rezervasyon açıyor; üreten körlemesine
+ *    bir tane daha açsaydı tek üretim müşteriden İKİ hak yakardı. Aynı tuzak
+ *    `services/queue/dlq.js:23-26`de yazılı ("ASSET_GEN replay rezervasyon ALMAZ,
+ *    kotanın tek sahibi üreten").
+ * ⚠️ VARSAYILAN `URETEN`: bildirmeyen bir çağıran için üreten rezerve eder,
+ *    yani yeni bir çağıran kotayı ATLAYAMAZ (fail-closed). Rezervasyonu kim
+ *    açtıysa kapatan da odur: `URETEN` ise tüketimi/bırakmayı üreten yapar,
+ *    `CAGIRAN` ise `autoGenerateContentDrafts` / `middleware/usageSettle.js`.
+ */
+export const KOTA_SAHIPLERI = Object.freeze({
+  URETEN: 'URETEN',
+  CAGIRAN: 'CAGIRAN',
+});
 
 /* Tek üretim çağrısının yaratabileceği en fazla taslak. Tanım katalogda
    (`config/plans.js`), çünkü kota yanıtı da aynı sayıyı raporluyor ve
@@ -349,7 +369,134 @@ export async function listTenantContentDrafts(tenantId, { approvedOnly = false }
     .map((draft) => publicDraft(draft));
 }
 
+/**
+ * TASLAK ÜRETİMİNİN plan + kota kapısı: ÜRETENİN İÇİNDE koşar, çağıranda değil.
+ *
+ * ⚠️⚠️ NEDEN TAŞINDI (08-19): kapı yalnız `autopilotKotaKapisi`de (nöbet yolu) ve
+ *    HTTP ucundaki `requirePlanFeature` + `usageGuard` çiftindeydi. Çekirdek
+ *    fonksiyonun kendisi kapısızdı, yani onu doğrudan çağıran YENİ bir yol
+ *    (yeni cron, kuyruk işi, elle script) plana da kotaya da hiç bakmadan
+ *    gerçek LLM parası yakabilirdi. Deponun kuralı ve gerekçesi
+ *    `services/queue/processors/citationScannerProcessor.js` → `aiOlcumKapisi`
+ *    ile `services/boost/boostQuota.js` → `boostUretimKapisi`de yazılı.
+ *
+ * ⚠️ ADMIN MUAF: `middleware/usageGuard.js` (`req.user.role === 'ADMIN'` → next())
+ *    ve `middleware/planAccess.js` (ADMIN → `req.plan = 'ADMIN'`) bu ucu operatör
+ *    için zaten açık bırakıyor. Üretendeki kapı aynı ayrımı korumazsa operatörün
+ *    müşteri adına taslak üretme yolu sessizce kapanırdı. `aktor` kullanıcıdan
+ *    GELMİYOR: değeri `req.user.role`, yani JWT'den; dışarıdan taklit edilemez.
+ * ⚠️ Workspace'siz tenant = operatör/pilot (ADMIN-onboard): plan da kota da yok
+ *    (`boostPlanKapisi` ve `otonomAdimKapisi`deki pilot muafiyetiyle aynı varsayım).
+ * ⚠️ Tenant YOKSA kapı karar VERMİYOR: aşağıdaki gövde dürüst 404 versin
+ *    (`aiOlcumKapisi` ile aynı duruş; kapı "bulunamadı"yı plan kararı gibi
+ *    göstermemeli).
+ *
+ * @returns {Promise<{izinli:boolean, sebep:string|null, kod:string|null,
+ *                    muaf:boolean, rezervasyon:object|null}>}
+ */
+export async function taslakUretimKapisi(tenantId, {
+  aktor = null,
+  kotaSahibi = KOTA_SAHIPLERI.URETEN,
+  db = prisma,
+} = {}) {
+  const acik = { izinli: true, sebep: null, kod: null, muaf: false, rezervasyon: null };
+  if (String(aktor || '').toUpperCase() === 'ADMIN') return { ...acik, muaf: true };
+
+  const tenant = await db.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, workspaceId: true },
+  });
+  if (!tenant) return acik;                       // karar gövdenin (404)
+  if (!tenant.workspaceId) return { ...acik, muaf: true };  // pilot/operatör tenant'ı
+
+  const access = await getWorkspacePlanAccess(tenant.workspaceId, { db });
+  if (!access) {
+    return { izinli: false, sebep: 'workspace bulunamadı', kod: ATLAMA_KODLARI.PLAN, muaf: false, rezervasyon: null };
+  }
+  if (!(Number(access.limits.contentDrafts) > 0)) {
+    return {
+      izinli: false,
+      sebep: 'plan içerik taslağı üretimini kapsamıyor',
+      kod: ATLAMA_KODLARI.PLAN,
+      muaf: false,
+      rezervasyon: null,
+    };
+  }
+
+  /* Rezervasyonun sahibi ÇAĞIRAN ise burada İKİNCİSİNİ AÇMIYORUZ: plan sorusu
+     yine soruldu (yeni bir çağıran onu atlayamasın) ama kota tek kez yanıyor. */
+  if (kotaSahibi === KOTA_SAHIPLERI.CAGIRAN) return acik;
+
+  const rezervasyon = await reserveUsage({
+    workspaceId: tenant.workspaceId,
+    tenantId,
+    operation: USAGE_OPERATIONS.CONTENT_DRAFT,
+    // Gerekçe ön eki üreteni işaret ediyor: kullanım kaydında harcamanın hangi
+    // kapıdan geldiği okunabilsin (`api:content-drafts:` uç, `weekly-autopilot-drafts:` nöbet).
+    reason: `content-drafts:uretim:${tenantId}`,
+  });
+  if (!rezervasyon) {
+    return {
+      izinli: false,
+      sebep: 'aylık taslak üretim kotası dolu',
+      kod: ATLAMA_KODLARI.KOTA,
+      muaf: false,
+      rezervasyon: null,
+    };
+  }
+  return { ...acik, rezervasyon };
+}
+
+/**
+ * İçerik taslağı üretimi (GERÇEK LLM parası: 1 site çıkarımı + 1 üretim çağrısı).
+ *
+ * ⚠️ İKİ DÖNÜŞ ŞEKLİ VAR ve ayrımı `Array.isArray` ile yapılır:
+ *      başarı  → `publicDraft[]`
+ *      kapı    → `{ skipped: '<sebep>', skipKod: 'PLAN'|'KOTA', drafts: [] }`
+ *    Kapı FIRLATMIYOR (`services/queue/jobSkip.js` sözleşmesi): plan/kota kararı
+ *    hata değil ve bu yol bir gün kuyruğa taşınırsa `attempts:5` ile beş kez
+ *    tekrarlanmamalı. Gövdenin kendi `AppError`ları (404/409/502) DEĞİŞMEDİ.
+ * @param {string} tenantId
+ * @param {{aktor?:string|null, kotaSahibi?:string, extractFn?:Function,
+ *          generateFn?:Function, maxDrafts?:number}} [opts]
+ */
 export async function generateTenantContentDrafts(tenantId, {
+  extractFn = extractSiteContent,
+  generateFn = generate,
+  maxDrafts = MAX_DRAFTS,
+  aktor = null,
+  kotaSahibi = KOTA_SAHIPLERI.URETEN,
+} = {}) {
+  /* ⚠️ KAPI HER ŞEYDEN ÖNCE: aşağıdaki gövde site çekimi + LLM çağrısı yapıyor. */
+  const kapi = await taslakUretimKapisi(tenantId, { aktor, kotaSahibi });
+  if (!kapi.izinli) {
+    logger.info('[drafts] üretim atlandı (plan/kota)', { tenantId, aktor, sebep: kapi.sebep });
+    return { skipped: kapi.sebep, skipKod: kapi.kod, drafts: [] };
+  }
+  try {
+    const uretilen = await uretimGovdesi(tenantId, { extractFn, generateFn, maxDrafts });
+    if (kapi.rezervasyon) {
+      /* Tüketim üretimden SONRA: başarısız üretim kotayı yemesin. Hata YUTULUYOR
+         (fırlatmak taslakları teslim edilmiş sayılmasına rağmen çağırana arıza
+         gösterirdi); borcu `usageService` damgalıyor ve borç taraması kapatıyor. */
+      await consumeUsageReservation(kapi.rezervasyon.id, { tenantId }).catch((err) =>
+        logger.error('[drafts] üretim yapıldı, kullanım YAZILAMADI', { tenantId, error: err.message }));
+    }
+    return uretilen;
+  } catch (err) {
+    if (kapi.rezervasyon) {
+      // Bırakma hatası ASIL hatayı gölgelemesin (usageSettle ile aynı duruş).
+      await releaseUsageReservation(kapi.rezervasyon.id, `content-drafts-failed:${err.message}`.slice(0, 300))
+        .catch((releaseErr) => logger.warn('[drafts] rezervasyon bırakılamadı', {
+          tenantId, error: releaseErr.message,
+        }));
+    }
+    throw err;
+  }
+}
+
+/** Kapıdan geçmiş üretimin kendisi (eski `generateTenantContentDrafts` gövdesi). */
+async function uretimGovdesi(tenantId, {
   extractFn = extractSiteContent,
   generateFn = generate,
   maxDrafts = MAX_DRAFTS,
@@ -511,6 +658,14 @@ async function autopilotKotaKapisi(tenantId) {
  * ⚠️ Rezervasyon sırası `enqueueScheduledCitationScan` deseniyle aynı: önce
  *    rezerve et, üretim başarılıysa TÜKET, hata varsa BIRAK. Üretim
  *    hiç başlamadıysa (kuyruk dolu/plan kapalı) hiçbir yan etki yok.
+ *
+ * ⚠️⚠️ KOTANIN SAHİBİ BU FONKSİYON, ÜRETEN DEĞİL (08-19). Kapı üretenin içine de
+ *    kondu ama rezervasyonu burada açmaya devam ediyoruz; gerekçesi ölçülebilir:
+ *    `test/content-draft-kota.test.js` autopilot'u SAHTE bir `generateFn` ile
+ *    çağırıp "TAM OLARAK BİR kullanım kaydı" sayıyor. Rezervasyon üretene
+ *    taşınsaydı sahte üretici hiçbir şey rezerve etmez ve o ölçüm sessizce
+ *    sıfırlanırdı, yani nöbet yolunun muhasebesi test edilemez hâle gelirdi.
+ *    Bu yüzden üretene `kotaSahibi: CAGIRAN` geçiliyor (aşağıda).
  */
 export async function autoGenerateContentDrafts(tenantId, {
   generateFn = generateTenantContentDrafts,
@@ -530,7 +685,27 @@ export async function autoGenerateContentDrafts(tenantId, {
     }
     rezervasyon = kapi.rezervasyon;
 
-    const drafts = await generateFn(tenantId);
+    /* ⚠️⚠️ `kotaSahibi: CAGIRAN` ŞART (08-19). Kapı üretenin içine de kondu ve
+       varsayılanı "üreten rezerve eder". Bu satır olmadan tek autopilot koşusu
+       İKİ rezervasyon açardı (biri burada, biri üretende) ve müşteriden iki hak
+       yanardı; `test/kapi-uretende.test.js` bunu sayarak kilitliyor.
+       ⚠️ İkinci argüman enjekte edilen sahte üreticiler için ZARARSIZ: mevcut
+          testler `generateFn(tenantId)` imzasıyla yazılmış, fazladan argümanı
+          görmezden geliyorlar. */
+    const sonuc = await generateFn(tenantId, { kotaSahibi: KOTA_SAHIPLERI.CAGIRAN });
+    /* Üretenin kapısı (plan) burada da kapanabilir; o durumda ARRAY DEĞİL atlama
+       nesnesi döner. Rezervasyon `finally` yerine burada bırakılıyor çünkü hata
+       yolundaki `catch` yalnız FIRLATAN durumları görüyor. */
+    if (!Array.isArray(sonuc)) {
+      if (rezervasyon) {
+        await releaseUsageReservation(rezervasyon.id, `autopilot-drafts-skipped:${sonuc?.skipped || 'bilinmiyor'}`)
+          .catch((err) => logger.warn('[drafts] atlanan autopilot rezervasyonu bırakılamadı', {
+            tenantId, error: err.message,
+          }));
+      }
+      return { generated: 0, skipped: sonuc?.skipped || 'üretim kapısı kapalı' };
+    }
+    const drafts = sonuc;
     if (rezervasyon) {
       /* Tüketim üretimden SONRA: başarısız üretim kotayı yemesin.
          ⚠️⚠️ ESKİDEN BURADA "tüketim patlarsa rezervasyon RESERVED kalır ve
@@ -622,6 +797,8 @@ export async function markContentDraftPublished(tenantId, draftId, { wpPostId, w
 }
 
 export default {
+  KOTA_SAHIPLERI,
+  taslakUretimKapisi,
   generateTenantContentDrafts,
   autoGenerateContentDrafts,
   listTenantContentDrafts,

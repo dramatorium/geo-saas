@@ -16,7 +16,9 @@
  *    çağıran (ikinci cron, elle tetikleme) onu atlayamasın. Yeni yerler:
  *      `generateWeeklyReport`  → kapı fonksiyonun İÇİNDE, atlarken `{atlandi:true}` döner
  *      `otonomSerpRankTakibi`  → otonom giriş noktası (kapı + env bayrağı)
- *      `trackTenantSerpRank`   → BİLEREK kapısız (ADMIN ucu `POST /serp-rank/track`)
+ *      `trackTenantSerpRank`   → kapı ÜRETENİN İÇİNDE (08-19). Varsayılan
+ *                                fail-CLOSED; muafiyet `aktor: MANUEL` ile
+ *                                BİLDİRİLEREK alınıyor (ADMIN ucu öyle yapıyor).
  *    Aşağıdaki testler ÜRETENİ çağırıyor, sarmalayıcıyı değil; yani kapı yeniden
  *    çağırana taşınırsa (ya da silinirse) kırmızı verirler.
  */
@@ -30,7 +32,7 @@ import prisma from '../services/db/prisma.js';
 import { NOBET_ADIMLARI, otonomAdimKapisi, pilotMuafiyeti } from '../services/scheduler/nobetKapisi.js';
 import { nobetAdimiCalistir } from '../services/scheduler/agentHeartbeat.js';
 import { generateWeeklyReport } from '../services/notifications/reportGenerator.js';
-import { otonomSerpRankTakibi, trackTenantSerpRank } from '../services/seo/serpRank.js';
+import { SERP_AKTORLERI, otonomSerpRankTakibi, trackTenantSerpRank } from '../services/seo/serpRank.js';
 import { ATLAMA_KODLARI } from '../services/queue/jobSkip.js';
 import { cacheConnection, connection } from '../services/queue/connection.js';
 
@@ -162,11 +164,23 @@ test('SERP RANK: env bayrağı kapalıyken PRO\'da bile çağrı yok (üretende,
   assert.equal(sonuc.atlandi, undefined, 'operatör ayarı nöbet özetine "plan durdu" diye yazılmamalı');
 });
 
-test('ADMIN yolu KIRILMADI: trackTenantSerpRank plan kapısı UYGULAMIYOR', async () => {
+test('ADMIN yolu KIRILMADI: MANUEL bildiren çağıran plan kapısına takılmıyor', async () => {
   /* `POST /insights/:tid/serp-rank/track` `checkRole(['ADMIN'])` arkasında ve
-     operatör bilerek harcıyor: FREE tenant'ta da ölçebilmeli. */
+     operatör bilerek harcıyor: FREE tenant'ta da ölçebilmeli.
+
+     ⚠️⚠️ BU TEST 2026-08-19'da YENİDEN YAZILDI ve eski adı ("plan kapısı
+        UYGULAMIYOR") bir güvenlik açığını kilitliyordu. Kapı üretene taşınırken
+        `aktor` varsayılanı fail-OPEN bırakılmıştı ve tek gerekçesi buradaki
+        eski çağrıydı: test `aktor` GEÇİRMEDEN ADMIN yolunu taklit ediyordu,
+        oysa gerçek ADMIN ucu (`insightsController` → `trackSerpRank`)
+        `aktor: MANUEL` BİLDİRİYOR. Yani test, üretimde var olmayan bir çağrıyı
+        korumak için varsayılanı açık tutturuyordu ve `aktor` geçirmeyi UNUTAN
+        yeni bir çağıran plan kapısından sessizce muaf oluyordu.
+     ⚠️ Korunan ÜRÜN KURALI değişmedi: operatör FREE tenant'ta da elle
+        ölçebiliyor. Değişen tek şey, muafiyetin artık BİLDİRİLMESİ gerektiği. */
   let serpApiCagrisi = 0;
   const sonuc = await trackTenantSerpRank(TENANT.id, {
+    aktor: SERP_AKTORLERI.MANUEL,
     apiKey: 'test-anahtar',
     requestFn: async () => {
       serpApiCagrisi += 1;
