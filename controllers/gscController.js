@@ -20,8 +20,24 @@ import * as oauth from '../services/gsc/oauth.js';
 import * as gsc from '../services/gsc/client.js';
 import { gscSignal } from '../services/gsc/signal.js';
 import { syncTenantGscIndex } from '../services/gsc/sync.js';
+import {
+  nonceUret, nonceOzeti, cerezOku, cerezYaz, cerezSil, nonceEslesiyorMu,
+} from '../services/auth/oauthState.js';
 
 const STATE_TTL = '10m';
+/* ⚠️⚠️ STATE ÇEREZİ: `state`i İSTEYEN TARAYICIYA bağlıyor. Bu olmadan state
+   yalnız kendi imzasıyla doğrulanıyordu ve saldırı şuydu (08-20 denetimi):
+   saldırgan meşru kullanıcı olarak KENDİ tenant'ı için bir state alır, kurbanı
+   o state ile Google onay ekranına düşürür, kurban kendi hesabıyla onay verir
+   ve sunucu KURBANIN Search Console refresh token'ını SALDIRGANIN tenant'ına
+   yazar. Sonuç: kurbanın arama verisi saldırganın panelinde.
+   Mekanizma ve gerekçe `services/auth/oauthState.js` başlığında; giriş akışında
+   da aynı açık vardı, o yüzden ortak modül.
+   ⚠️ Çerez `gscConnect`in JSON cevabında yazılıyor (panel aynı kökten `fetch`
+      ediyor, `Set-Cookie` saklanıyor), callback'te üst düzey yönlendirmede
+      okunuyor — `SameSite=Lax` tam da bunu kapsıyor. */
+const STATE_CEREZ_ADI = 'okami_gsc_state';
+const STATE_CEREZ_YOLU = '/api/v1/gsc/oauth/callback';
 
 /** OAuth + şifreleme birlikte yapılandırıldı mı? */
 function gscReady() {
@@ -39,7 +55,13 @@ export async function gscConnect(req, res) {
     throw new AppError('Search Console entegrasyonu yapılandırılmamış (OAuth/şifreleme anahtarı eksik).', 503);
   }
   const { tenantId } = req.params;
-  const state = jwt.sign({ tenantId, sub: req.user?.sub, purpose: 'gsc-oauth' }, env.JWT_SECRET, { expiresIn: STATE_TTL });
+  const nonce = nonceUret();
+  const state = jwt.sign(
+    { tenantId, sub: req.user?.sub, purpose: 'gsc-oauth', nonce: nonceOzeti(nonce) },
+    env.JWT_SECRET,
+    { expiresIn: STATE_TTL },
+  );
+  cerezYaz(res, { ad: STATE_CEREZ_ADI, yol: STATE_CEREZ_YOLU, deger: nonce, saniye: 600 });
   const consentUrl = oauth.buildConsentUrl({
     clientId: env.GOOGLE_OAUTH_CLIENT_ID,
     redirectUri: oauth.resolveRedirectUri(),
@@ -51,6 +73,11 @@ export async function gscConnect(req, res) {
 export async function gscCallback(req, res) {
   const { code, state, error: oauthError } = req.query;
 
+  /* ⚠️⚠️ ÇEREZ ÖNCE OKUNUP HER HÂLDE SİLİNİYOR: başarısız denemede de tek
+     kullanımlık kalsın, yoksa saldırgan aynı çerezle tekrar deneyebilirdi. */
+  const stateNonce = cerezOku(req, STATE_CEREZ_ADI);
+  cerezSil(res, { ad: STATE_CEREZ_ADI, yol: STATE_CEREZ_YOLU });
+
   let claims;
   try {
     claims = jwt.verify(String(state || ''), env.JWT_SECRET, { algorithms: ['HS256'] });
@@ -59,6 +86,11 @@ export async function gscCallback(req, res) {
   }
   if (claims?.purpose !== 'gsc-oauth' || !claims?.tenantId) {
     throw new AppError('Geçersiz OAuth state.', 400);
+  }
+  /* Bu tarayıcı bu bağlantıyı gerçekten başlattı mı? Gerekçe `STATE_CEREZ_ADI`de. */
+  if (!nonceEslesiyorMu(claims.nonce, stateNonce)) {
+    logger.warn('[gsc] state bu tarayıcıya ait değil, bağlantı reddedildi', { tenantId: claims.tenantId });
+    throw new AppError('OAuth state bu tarayıcıya ait değil.', 400);
   }
   const tenantId = claims.tenantId;
 

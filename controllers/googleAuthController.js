@@ -39,6 +39,10 @@ import {
 } from '../services/auth/googleAuth.js';
 import { googleHesabiCoz } from '../services/auth/googleHesap.js';
 import { ikiAsamaliDogrula } from '../services/auth/ikiAsamali.js';
+import {
+  nonceUret, nonceOzeti, cerezOku, cerezYaz as cerezYazOrtak,
+  cerezSil as cerezSilOrtak, nonceEslesiyorMu,
+} from '../services/auth/oauthState.js';
 import prisma from '../services/db/prisma.js';
 
 /** State JWT ömrü. Kullanıcı onay ekranında bu kadar oyalanabilir. */
@@ -50,18 +54,12 @@ const IKI_ASAMA_ONEK = 'google:2fa:';
 /* Kullanıcı authenticator uygulamasını açıp kodu yazacak; 120 sn dar. */
 const IKI_ASAMA_TTL_SN = 300;
 const CEREZ_ADI = 'okami_google_bilet';
-/* ⚠️⚠️ STATE ÇEREZİ: `state` JWT'sini İSTEYEN TARAYICIYA BAĞLIYOR.
-   Bu olmadan state yalnız kendi imzasıyla doğrulanıyordu, yani SALDIRGANIN
-   ürettiği bir state kurbanın tarayıcısında da geçerliydi. Saldırı (ölçüldü,
-   08-20 denetimi): saldırgan kendi Google hesabıyla bir `state`+`code` çifti
-   üretir, kurbanı `/api/auth/google/callback?state=…&code=…` adresine düşürür,
-   sunucu SALDIRGANIN hesabına oturum açar ve bileti kurbanın tarayıcısına
-   yazar. Kurban artık saldırganın workspace'inde çalışıyor ve fatura formuna
-   girdiği TCKN, adres, telefon saldırganın hesabına düşüyor.
-   ⚠️ Çerezde nonce'un KENDİSİ, state'te SHA-256'sı duruyor: çerez okunsa bile
-      state üretilemez, state okunsa bile çerez üretilemez.
-   ⚠️ Tek kullanımlık: callback çerezi siliyor, yani aynı state ikinci kez
-      oynatılamıyor (eski hâlinde 10 dakika boyunca sınırsız tekrar edilebilirdi). */
+/* ⚠️⚠️ STATE ÇEREZİ: `state` JWT'sini İSTEYEN TARAYICIYA BAĞLIYOR. Saldırı
+   modeli ve tasarım gerekçesi `services/auth/oauthState.js` başlığında; aynı
+   açık Search Console akışında da vardı, o yüzden mekanizma ortak.
+   ⚠️ Tek kullanımlık: callback çerezi HER HÂLDE siliyor, yani aynı state ikinci
+      kez oynatılamıyor (eski hâlinde 10 dakika boyunca sınırsız tekrar
+      edilebilirdi). */
 const STATE_CEREZ_ADI = 'okami_google_state';
 const STATE_CEREZ_YOLU = '/api/auth/google/callback';
 const CEREZ_YOLU = '/api/auth/google/exchange';
@@ -89,57 +87,17 @@ function girisAdresi(kod) {
   return `${base}/login?google_hata=${encodeURIComponent(kod)}`;
 }
 
-/** İstek başlığından tek bir çerezi okur (yeni bağımlılık almamak için elle). */
-function cerezOku(req, ad) {
-  const ham = req.headers?.cookie;
-  if (typeof ham !== 'string' || !ham) return '';
-  for (const parca of ham.split(';')) {
-    const esit = parca.indexOf('=');
-    if (esit === -1) continue;
-    if (parca.slice(0, esit).trim() === ad) return decodeURIComponent(parca.slice(esit + 1).trim());
-  }
-  return '';
-}
-
 function cerezYaz(res, deger) {
-  /* ⚠️ `Secure` yalnız üretimde: yerelde `http://localhost` üzerinden çalışan
-     geliştirme akışında tarayıcı `Secure` çerezi hiç saklamaz ve giriş sessizce
-     kırılırdı. Üretimde HTTPS zorunlu (Caddy), yani koşul gerçek bir taviz
-     değil, ortam farkı. */
-  const parcalar = [
-    `${CEREZ_ADI}=${encodeURIComponent(deger)}`,
-    `Path=${CEREZ_YOLU}`,
-    `Max-Age=${BILET_TTL_SN}`,
-    'HttpOnly',
-    'SameSite=Lax',
-  ];
-  if (env.NODE_ENV === 'production') parcalar.push('Secure');
-  res.append('Set-Cookie', parcalar.join('; '));
+  cerezYazOrtak(res, { ad: CEREZ_ADI, yol: CEREZ_YOLU, deger, saniye: BILET_TTL_SN });
 }
-
-function stateCereziYaz(res, deger) {
-  const parcalar = [
-    `${STATE_CEREZ_ADI}=${encodeURIComponent(deger)}`,
-    `Path=${STATE_CEREZ_YOLU}`,
-    'Max-Age=600',
-    'HttpOnly',
-    'SameSite=Lax',
-  ];
-  if (env.NODE_ENV === 'production') parcalar.push('Secure');
-  res.append('Set-Cookie', parcalar.join('; '));
-}
-
-function stateCereziniSil(res) {
-  res.append('Set-Cookie', `${STATE_CEREZ_ADI}=; Path=${STATE_CEREZ_YOLU}; Max-Age=0; HttpOnly; SameSite=Lax`);
-}
-
-/** Nonce'un state'e giren hâli. Çerezde ham değer, state'te bu duruyor. */
-function nonceOzeti(ham) {
-  return crypto.createHash('sha256').update(String(ham)).digest('base64url');
-}
-
 function cerezSil(res) {
-  res.append('Set-Cookie', `${CEREZ_ADI}=; Path=${CEREZ_YOLU}; Max-Age=0; HttpOnly; SameSite=Lax`);
+  cerezSilOrtak(res, { ad: CEREZ_ADI, yol: CEREZ_YOLU });
+}
+function stateCereziYaz(res, deger) {
+  cerezYazOrtak(res, { ad: STATE_CEREZ_ADI, yol: STATE_CEREZ_YOLU, deger, saniye: 600 });
+}
+function stateCereziniSil(res) {
+  cerezSilOrtak(res, { ad: STATE_CEREZ_ADI, yol: STATE_CEREZ_YOLU });
 }
 
 /** GET /api/auth/google — Google onay ekranına yönlendir. */
@@ -152,7 +110,7 @@ export async function googleStart(req, res) {
      kullanıyor). `nonce` ise aynı state'in ikinci kez kullanılmasını
      anlamsızlaştırıyor; kod zaten tek kullanımlık ama state'in de tekrar
      oynatılabilir görünmemesi gerekiyor. */
-  const nonce = crypto.randomBytes(32).toString('base64url');
+  const nonce = nonceUret();
   const state = jwt.sign(
     { purpose: 'google-login', nonce: nonceOzeti(nonce) },
     env.JWT_SECRET,
@@ -178,10 +136,8 @@ export async function googleCallback(req, res, _next, { cache, requestFn } = {})
   try {
     const claims = jwt.verify(String(req.query?.state || ''), env.JWT_SECRET, { algorithms: ['HS256'] });
     if (claims?.purpose !== 'google-login') return res.redirect(302, girisAdresi('state'));
-    /* Bu tarayıcı bu akışı gerçekten başlattı mı? Gerekçe `STATE_CEREZ_ADI`de. */
-    const beklenen = Buffer.from(String(claims.nonce || ''));
-    const gelen = Buffer.from(nonceOzeti(stateNonce));
-    if (!stateNonce || beklenen.length !== gelen.length || !crypto.timingSafeEqual(beklenen, gelen)) {
+    /* Bu tarayıcı bu akışı gerçekten başlattı mı? Gerekçe `oauthState.js`te. */
+    if (!nonceEslesiyorMu(claims.nonce, stateNonce)) {
       logger.warn('[google] state bu tarayıcıya ait değil, giriş reddedildi', { ip: req.ip });
       return res.redirect(302, girisAdresi('state'));
     }

@@ -183,10 +183,12 @@ async function api(path, { method = 'GET', body, auth = true, credentials = 'sam
   const headers = { 'Content-Type': 'application/json' };
   if (auth && store.token) headers.Authorization = `Bearer ${store.token}`;
   /* ⚠️ `credentials` AÇIKÇA YAZILI, varsayılana güvenilmiyor. Uygulama Bearer
-     JWT kullanıyor, yani tek çerezli uç Google bilet takası ve ORADA akışın
-     TAMAMI çerezin gönderilmesine bağlı. `same-origin` zaten `fetch`in
+     JWT kullanıyor; çereze bağlı olan yalnız iki OAuth akışı var ve ikisinde de
+     akışın TAMAMI çerezin gönderilip alınmasına bağlı: Google bilet takası
+     (çerez isteğe GİDİYOR) ve Search Console bağlantısı (çerez cevaptan
+     ALINIYOR, sonra Google dönüşünde okunuyor). `same-origin` zaten `fetch`in
      varsayılanı; yazılı olması, ileride bir kütüphane/politika değişikliğinin
-     girişi sessizce kırmasını engelliyor. */
+     ikisini birden sessizce kırmasını engelliyor. */
   const res = await fetch(path, { method, headers, credentials, body: body ? JSON.stringify(body) : undefined });
   let data = null;
   try { data = await res.json(); } catch { /* boş gövde olabilir */ }
