@@ -42,8 +42,29 @@ Disallow: /app.js
 Disallow: /odeme.js
 Disallow: /tesekkur.js
 Disallow: /theme-init.js
-Disallow: /login
-Disallow: /register
+# ⚠️⚠️ /login ve /register BİLEREK ENGELLİ DEĞİL (08-19, Search Console bildirdi).
+# Landing bu ikisine AÇIKÇA bağlantı veriyor ("Giriş yap" ve "Ücretsiz dene"),
+# yani Google onları zaten buluyor. Engelliyken çıkan sonuç şuydu: Search
+# Console "Blocked by robots.txt" uyarısı gönderdi ve sayfalar indekslenmedi
+# AMA temiz bir şekilde de düşmedi.
+#
+# Sebep, iki talimatın birbirini iptal etmesi: sayfalar zaten
+# `<meta name="robots" content="noindex, nofollow">` taşıyor, ama robots.txt
+# çekmeyi yasaklayınca Google o etiketi HİÇ GÖREMİYOR. "Girme" ve
+# "indeksleme" aynı anda söylenince ikincisi ulaşılamaz kalıyor; Google
+# bağlantılı bir URL'yi içeriğini görmeden yine de listeleyebiliyor.
+#
+# Doğru araç bölüşümü:
+#   · Herkese açık şekilde BAĞLANTI VERİLEN ama indekslenmemesi gereken sayfa
+#     → robots'ta SERBEST, sayfada `noindex`. Google çeker, etiketi görür,
+#       düşürür ve bir daha rapor etmez.
+#   · Hiçbir yerden bağlantı verilmeyen özel yüzey (panel, API, betikler)
+#     → robots'ta Disallow. Bağlantı olmadığı için keşfedilmiyor zaten;
+#       engel çekme maliyetini ve içerik ifşasını da kesiyor.
+#
+# Aşağıdaki dört parola akışı sayfası engelli KALIYOR: landing onlara bağlantı
+# vermiyor ve /login'in meta etiketi `nofollow` taşıdığı için oradan da
+# keşfedilmiyorlar.
 Disallow: /forgot-password
 Disallow: /resend-verification
 Disallow: /verify-email
@@ -118,8 +139,29 @@ Disallow: /app.js
 Disallow: /odeme.js
 Disallow: /tesekkur.js
 Disallow: /theme-init.js
-Disallow: /login
-Disallow: /register
+# ⚠️⚠️ /login ve /register BİLEREK ENGELLİ DEĞİL (08-19, Search Console bildirdi).
+# Landing bu ikisine AÇIKÇA bağlantı veriyor ("Giriş yap" ve "Ücretsiz dene"),
+# yani Google onları zaten buluyor. Engelliyken çıkan sonuç şuydu: Search
+# Console "Blocked by robots.txt" uyarısı gönderdi ve sayfalar indekslenmedi
+# AMA temiz bir şekilde de düşmedi.
+#
+# Sebep, iki talimatın birbirini iptal etmesi: sayfalar zaten
+# `<meta name="robots" content="noindex, nofollow">` taşıyor, ama robots.txt
+# çekmeyi yasaklayınca Google o etiketi HİÇ GÖREMİYOR. "Girme" ve
+# "indeksleme" aynı anda söylenince ikincisi ulaşılamaz kalıyor; Google
+# bağlantılı bir URL'yi içeriğini görmeden yine de listeleyebiliyor.
+#
+# Doğru araç bölüşümü:
+#   · Herkese açık şekilde BAĞLANTI VERİLEN ama indekslenmemesi gereken sayfa
+#     → robots'ta SERBEST, sayfada `noindex`. Google çeker, etiketi görür,
+#       düşürür ve bir daha rapor etmez.
+#   · Hiçbir yerden bağlantı verilmeyen özel yüzey (panel, API, betikler)
+#     → robots'ta Disallow. Bağlantı olmadığı için keşfedilmiyor zaten;
+#       engel çekme maliyetini ve içerik ifşasını da kesiyor.
+#
+# Aşağıdaki dört parola akışı sayfası engelli KALIYOR: landing onlara bağlantı
+# vermiyor ve /login'in meta etiketi `nofollow` taşıdığı için oradan da
+# keşfedilmiyorlar.
 Disallow: /forgot-password
 Disallow: /resend-verification
 Disallow: /verify-email
