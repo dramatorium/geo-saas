@@ -55,3 +55,27 @@ test('⚠️ reduce-motion ve başarısız uyandırmada video HİÇ basılmıyor
   assert.match(KAYNAK, /const videoGoster = !\(reduce \|\| katman === null \|\| katman === "yok" \|\| durum === "basarisiz"\)/,
     'video kapısı değişmiş: reduce-motion`da 0,34-5,7 MB indirme geri gelebilir');
 });
+
+test('⚠️⚠️ LCP GÖRSELİ `fetchPriority="high"` TAŞIYOR', () => {
+  /* 08-20, Lighthouse `lcp-discovery-insight` başarısız: "fetchpriority=high
+     should be applied to the image preload request". `priority` tek başına bir
+     `<link rel=preload as=image>` üretiyor ama o etikete `fetchpriority`
+     KOYMUYOR; sonuçta LCP görseli, kafada ondan ÖNCE duran DÖRT font ön
+     yüklemesiyle aynı öncelikte sıraya giriyor.
+     ⚠️ İkisi birlikte gerekli: `priority` ön yükleme etiketini üretiyor,
+        `fetchPriority` onu kuyruğun önüne alıyor. Birini silmek diğerini
+        anlamsızlaştırıyor. */
+  assert.match(KAYNAK, /priority\s*\n\s*fetchPriority="high"/,
+    'hero görseli `fetchPriority="high"` taşımıyor: font ön yüklemelerinin arkasında kalır');
+});
+
+test('⚠️ güven logoları `sizes` taşıyor (1920 piksellik render istemesin)', () => {
+  /* `width` orandan geliyor (720x271), çizim boyutu değil: logo ekranda
+     ~106-134 piksel. `sizes` yokken Next `100vw` varsayıp mobilde `w=1920`
+     kandidatını seçiyordu.
+     ⚠️ Kazanç BAYT DEĞİL doğruluk: optimize çıktı zaten küçük (777 bayt).
+        Lighthouse'un "26 KB" dediği şey KAYNAK dosya. */
+  const sonuc = readFileSync(new URL('../landing/src/components/sections/Sonuc.tsx', import.meta.url), 'utf8');
+  const blok = sonuc.slice(sonuc.indexOf('LOGOS.map'), sonuc.indexOf('LOGOS.map') + 1400);
+  assert.match(blok, /sizes="160px"/, 'logo şeridinde `sizes` yok');
+});

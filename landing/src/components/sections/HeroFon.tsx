@@ -213,12 +213,22 @@ export function HeroFon() {
 
   return (
     <div className="absolute inset-0 opacity-70">
+      {/* ⚠️⚠️ `fetchPriority="high"` AYRICA VERİLİYOR, `priority` YETMİYOR
+          (08-20, Lighthouse `lcp-discovery-insight` başarısız). `priority` bir
+          `<link rel=preload as=image>` üretiyor ama o etikete `fetchpriority`
+          KOYMUYOR; sonuçta LCP görseli, kafada ONDAN ÖNCE duran DÖRT font
+          ön yüklemesiyle aynı öncelikte sıraya giriyor.
+          ÖLÇÜLDÜ (Lighthouse LCP dökümü): kaynak indirme süresi 1.552 ms.
+          Görselin kendisi 36,5 KB, yani ~1,6 Mbps'te saf aktarımı ~180 ms;
+          aradaki fark beklemek. Ön yüklenen fontlar 220 KB ve tam o borudan
+          geçiyorlar. `high` görseli o kuyruğun önüne alıyor. */}
       <Image
         src="/img/hero-sahne.webp"
         alt=""
         fill
         sizes="100vw"
         priority
+        fetchPriority="high"
         className="object-cover object-center"
       />
       {videoGoster && (

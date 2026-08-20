@@ -58,11 +58,27 @@ export function TrustBand() {
         <ul className="flex flex-wrap items-center justify-center gap-x-12 gap-y-6">
           {LOGOS.map((l) => (
             <li key={l.src}>
+              {/* ⚠️⚠️ `sizes` ŞART VE 08-20'DE EKSİKTİ. `width` burada ORAN için
+                  veriliyor (720x271), çizim boyutu değil: logo `style.height`
+                  ile 25-40 piksele iniyor, yani ekranda ~106-134 px genişlikte.
+                  `sizes` verilmeyince Next `100vw` varsayıyor ve MOBİLDE
+                  `w=1920` kandidatını seçiyordu.
+                  ⚠️ KAZANÇ BAYT DEĞİL, DOĞRULUK. Ölçüldü: optimize edilmiş
+                     çıktı zaten küçük (w=1920 → 777 bayt, w=384 → 412 bayt),
+                     yani buradan kazanılan ~400 bayt. Lighthouse'un raporladığı
+                     "26 KB" KAYNAK dosyanın boyutu, indirilenin değil; o sayıya
+                     bakıp "40 KB boşa iniyor" demek yanlış olurdu.
+                     Düzeltmenin gerçek gerekçesi: 134 piksel çizilen bir logo
+                     için 1920 piksellik bir render istemek ve onu çözmek
+                     gereksiz iş.
+                  ⚠️ 160px, en geniş logonun (134 px) üstünde küçük bir pay:
+                     tarayıcı DPR ile çarpıp uygun kandidatı kendisi seçiyor. */}
               <Image
                 src={l.src}
                 alt={l.alt}
                 width={l.w}
                 height={l.h}
+                sizes="160px"
                 className="w-auto opacity-45 brightness-0 invert transition-opacity duration-200 hover:opacity-70"
                 style={{ height: l.h1 }}
               />
