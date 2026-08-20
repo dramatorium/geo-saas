@@ -694,6 +694,20 @@ function renderOverview(){
              verene kadar goremiyordu. Erisilemez eski ekran (renderBilling)
              hepsini gosteriyordu, yenisi gostermiyordu.
              UYARI: bu yoruma TERS TIRNAK koyma. -->
+        <!-- 08-20: PAKET SURESI HICBIR YERDE YAZMIYORDU.
+             Banka karti yinelenen cekim icin saklanamiyor, yani banka kartiyla
+             odeyen musteride OTOMATIK YENILEME YOK. Akisin kalani saglamdi
+             (odeme sure yaziyor, gunluk nobet suresi dolani FREE'ye cekiyor,
+             sure birikimli) ama arada hicbir sey yoktu: musteri 30 gun sonra
+             bir sabah panelin kisitlandigini gorup sebebini kendisi
+             cikariyordu. Govdeyi bindBilling yaziyor; abonelikte ve elle
+             atanmis planda bu kart HIC cizilmiyor (orada sureyi iyzico
+             yurutuyor, cumle de farkli olmali).
+             UYARI: bu yoruma TERS TIRNAK koyma. -->
+        <div class="card" id="billSureKart" hidden>
+          <div class="card-h"><div><div class="t">Paket Süresi</div><div class="s" id="billSureAlt">Tek çekim paketlerde otomatik yenileme yok</div></div></div>
+          <div id="billSure"></div>
+        </div>
         <div class="card">
           <div class="card-h"><div><div class="t">Kullanım &amp; Kota</div><div class="s">Bu dönem tüketilen haklar</div></div></div>
           <div id="billUsage"></div>
@@ -2236,7 +2250,7 @@ function ekranlariHataylaDoldur(root, tekrarDene){
     kartlar: ['visLost','visTasks','visSources','visQuality','visFunnel','visTraffic','seoOtorite','contentBoost'],
     // ⚠️ `visSorgular` KAP listesinde: içinde tablo değil satırlar var.
     // ⚠️ `heatgrid` listeden çıktı: kartın kendisi markup'tan kaldırıldı (gerekçe orada).
-    kaplar: ['seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler','visSorguOneri'],
+    kaplar: ['seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler','visSorguOneri','billSure'],
     kartiAc: true,
   });
   /* Kart başlıklarının yanındaki durum rozetleri de nötre çekiliyor: gövdede

@@ -1106,6 +1106,62 @@ async function bindBilling(root, status, statusHatasi){
   /* ⚠️ "Yıllık toggle'ı gizle" satırı KALDIRILDI: anahtar markup'tan çıktı.
      Var olmayan bir kampanyayı ("2 ay bedava") JS ile gizlemek, oturumsuz
      iskelette ve veri gelene kadar ekranda bırakıyordu. */
+  /* ══════════ PAKET SÜRESİ (yalnız TEK ÇEKİM) ══════════
+     ⚠️⚠️ NEDEN VAR (08-20). Banka kartı yinelenen çekim için saklanamıyor, yani
+        banka kartıyla ödeyen müşteride otomatik yenileme YOK. Akışın kalanı
+        sağlamdı ama panelde bitiş tarihi HİÇBİR YERDE yazmıyordu: müşteri 30
+        gün sonra bir sabah panelin kısıtlandığını görüp sebebini kendisi
+        çıkarıyordu. Otomatik yenilemenin olmaması sorun değil, haber vermemek
+        sorundu.
+     ⚠️ YALNIZ `ONE_TIME`: abonelikte süreyi iyzico yürütüyor ve orada "şimdi
+        yenile" demek yanlış olurdu (çekim zaten otomatik). Elle atanmış plan
+        (`MANUAL`) süre taşımıyor.
+     ⚠️ SÜRE DOLMUŞSA CÜMLE DEĞİŞİYOR ve NE KAYBEDİLDİĞİ yazılıyor; bugüne
+        kadar kısıtlar sessizce devreye giriyordu. */
+  const sureKart = screen.querySelector('#billSureKart');
+  const sureKap = screen.querySelector('#billSure');
+  if (sureKart && sureKap){
+    const ws = (status && status.workspace) || null;
+    const tekCekim = ws && ws.planSource === 'ONE_TIME' && ws.planPaidUntil;
+    if (!tekCekim){
+      sureKart.hidden = true;
+    } else {
+      sureKart.hidden = false;
+      const bitis = new Date(ws.planPaidUntil);
+      /* ⚠️ `Math.ceil`: bitişe 6 saat kalana "0 gün" demek süresi dolmuş gibi
+         okunuyor. Sunucudaki `kalanGunSayisi` ile aynı kural. */
+      const kalan = Math.max(0, Math.ceil((bitis.getTime() - Date.now()) / 86400000));
+      const doldu = bitis.getTime() <= Date.now();
+      const paketAdi = (function(){
+        const k = billingPaketleri.find(function(p){ return p && p.id === ws.planPackageId; });
+        return (k && k.name) ? k.name : 'Paketin';
+      })();
+      const altBaslik = screen.querySelector('#billSureAlt');
+      if (altBaslik) altBaslik.textContent = doldu ? 'Süre doldu' : 'Tek çekim paketlerde otomatik yenileme yok';
+      /* ⚠️ YENİLEME DÜĞMESİ AYNI PAKETİ AÇIYOR: müşteri neyi yenilediğini
+         seçmek zorunda kalmasın. Kimlik yoksa düğme basılmıyor (ölü düğme
+         yerine sebep yazılıyor). */
+      const dugme = ws.planPackageId
+        ? '<button type="button" class="btn btn-ink" data-checkout-package="' + esc(ws.planPackageId) + '" style="margin-top:12px">'
+          + (doldu ? 'Paketi yenile' : 'Şimdi yenile') + '</button>'
+        : '<div class="note2" style="margin-top:12px">Yenileme için Plan seç listesinden paketini seç.</div>';
+      sureKap.innerHTML = doldu
+        ? '<div class="earow" style="color:var(--neg)"><span>' + esc(paketAdi) + ' ' + esc(dateTR(ws.planPaidUntil))
+          + ' tarihinde sona erdi; hesabın ücretsiz kademede. Otomatik tarama, rakip takibi ve yapısal sinyal yayını şu anda kapalı.</span></div>'
+          + '<div class="note2" style="margin-top:10px">Yenilediğinde her şey kaldığı yerden devam ediyor; verilerin duruyor.</div>'
+          + dugme
+        : '<div class="earow"><span><b>' + esc(paketAdi) + '</b> ' + esc(dateTR(ws.planPaidUntil)) + ' tarihine kadar geçerli · '
+          + '<b>' + kalan + ' gün</b> kaldı.</span></div>'
+          + '<div class="note2" style="margin-top:10px">Banka kartıyla alınan paketler otomatik yenilenmiyor. Süre dolmadan yenilersen kalan günlerin kaybolmuyor, yeni süre üzerine ekleniyor. Kredi kartın varsa otomatik yenilemeli aboneliğe de geçebilirsin.</div>'
+          + dugme;
+      /* Düğme `wirePanelActions` çizilmeden önce basıldığı için bağlayıcı
+         burada; aynı desen `bindSeo`daki GSC kartında da yazılı. */
+      sureKap.querySelectorAll('[data-checkout-package]').forEach(function(b){
+        b.onclick = function(){ startCheckout(b.getAttribute('data-checkout-package'), b); };
+      });
+    }
+  }
+
   // ── Kullanım & kota: /billing/status zaten `usage` döndürüyor, hiç okunmuyordu.
   const usageEl = screen.querySelector('#billUsage');
   if (usageEl){

@@ -238,6 +238,46 @@ async function api(path, { method = 'GET', body, auth = true, credentials = 'sam
       versin şerit çıksın, yeni ekran eklenince unutulmasın.
    ⚠️ Tek örnek: kimliğe bakıp erken dönüyor, yoksa her başarısız istek yeni bir
       şerit basardı. */
+/**
+ * PAKET SÜRESİ DOLDU ŞERİDİ.
+ *
+ * ⚠️⚠️ NEDEN VAR (08-20). Banka kartı yinelenen çekim için saklanamıyor, yani
+ *    tek çekimle ödeyen müşteride otomatik yenileme YOK. Süre dolduğunda plan
+ *    sessizce FREE'ye düşüyordu: kısıtlar devreye giriyor ama panelde
+ *    HİÇBİR YERDE sebebi yazmıyordu. Müşteri "panel bozuldu" sanıyordu.
+ *
+ * ⚠️ ŞERİT DOĞRULAMA ŞERİDİYLE AYNI KALIPTA (zeminsiz, `pointer-events:none`,
+ *    yalnız bağlantı tıklanabilir). Gerekçelerin tamamı `dogrulamaUyarisi`
+ *    başlığında; ikisi ayrışırsa aynı ekranda iki farklı görsel dil çıkar.
+ * ⚠️ İKİSİ AYNI ANDA ÇIKABİLİR ve alt alta binmemeleri gerekiyor: bu şerit
+ *    doğrulama şeridi varsa onun ÜSTÜNE oturuyor.
+ * ⚠️ YALNIZ `ONE_TIME` + süresi dolmuş: abonelikte durumu iyzico yürütüyor,
+ *    elle atanmış planda süre yok. Yanlış hesaba "süren doldu" demek,
+ *    ödemesi devam eden müşteriyi paniğe sokardı.
+ */
+function paketSuresiUyarisi(ws) {
+  if (document.getElementById('paketSuresiSeridi')) return;
+  if (!ws || ws.planSource !== 'ONE_TIME' || !ws.planPaidUntil) return;
+  if (new Date(ws.planPaidUntil).getTime() > Date.now()) return;
+
+  const s = document.createElement('div');
+  s.id = 'paketSuresiSeridi';
+  s.setAttribute('role', 'status');
+  const alt = document.getElementById('dogrulamaSeridi') ? 44 : 0;
+  s.style.cssText = 'position:fixed;left:0;right:0;bottom:' + alt + 'px;z-index:60;pointer-events:none;'
+    + 'display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;'
+    + 'padding:12px 16px;color:#ff6b6b;font-size:13px;';
+  s.innerHTML = 'Paketinin süresi doldu, hesabın ücretsiz kademede. Otomatik tarama, rakip takibi ve yapısal sinyal yayını kapalı.'
+    + ' <a href="#" data-screen="billing" style="pointer-events:auto;color:#ff6b6b;text-decoration:underline;font-weight:600">Paketi yenile</a>';
+  document.body.appendChild(s);
+}
+
+/** Şerit gereksizse kaldırır (yenileme sonrası aynı turda). */
+function paketSuresiUyarisiniKaldir() {
+  const s = document.getElementById('paketSuresiSeridi');
+  if (s) s.remove();
+}
+
 function dogrulamaUyarisi() {
   if (document.getElementById('dogrulamaSeridi')) return;
   const s = document.createElement('div');

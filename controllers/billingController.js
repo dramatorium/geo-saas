@@ -283,6 +283,17 @@ export async function getStatus(req, res) {
       id: true,
       name: true,
       plan: true,
+      /* ⚠️⚠️ TEK ÇEKİMİN BİTİŞ TARİHİ İSTEMCİYE GİDİYOR (08-20). Banka kartı
+         yinelenen çekim için saklanamıyor, yani o müşteride otomatik yenileme
+         YOK ve süreyi kendisi takip etmek zorunda. Bu üç alan gönderilmezken
+         panelde bitiş tarihi HİÇBİR YERDE yazmıyordu: müşteri 30 gün sonra bir
+         sabah panelin kısıtlandığını görüp sebebini kendisi çıkarıyordu.
+         ⚠️ `planSource` da şart: aynı tarih abonelikte iyzico'nun yürüttüğü bir
+            şey, tek çekimde ise müşterinin elle yenilemesi gereken bir şey.
+            Panel ikisine aynı cümleyi yazamaz. */
+      planPaidUntil: true,
+      planSource: true,
+      planPackageId: true,
       billingSubscription: {
         select: {
           packageId: true,

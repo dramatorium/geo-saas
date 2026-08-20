@@ -245,4 +245,45 @@ export function renderOdemeOnayEmail({
   return { subject: `${BRAND} · ${baslik}`, text: metin, html };
 }
 
-export default { renderAuthEmail, renderOdemeOnayEmail };
+/**
+ * TEK ÇEKİM YENİLEME HATIRLATMASI.
+ *
+ * ⚠️⚠️ NEDEN VAR. Banka kartı yinelenen çekim için saklanamıyor, yani banka
+ *    kartıyla ödeyen müşteride OTOMATİK YENİLEME YOK. Bugüne kadar süre
+ *    dolduğunda plan sessizce FREE'ye düşüyordu: ne öncesinde uyarı vardı ne
+ *    sonrasında açıklama. Otomatik yenilemenin olmaması sorun değil, HABER
+ *    VERMEMEK sorundu.
+ *
+ * ⚠️ BU BİR PAZARLAMA E-POSTASI DEĞİL, işlemsel bildirim: müşterinin ÖDEDİĞİ
+ *    hizmetin ne zaman biteceğini söylüyor. Bu yüzden `notificationPrefs`
+ *    kapısına takılmıyor (o kapı haftalık rapor ve ürün duyuruları için).
+ *
+ * ⚠️ SÜRE DOLDUKTAN SONRAKİ MESAJ FARKLI CÜMLE KURUYOR: "birkaç gün kaldı" ile
+ *    "süren doldu" aynı şey değil ve ikincisinde ne kaybedildiği yazılmalı;
+ *    aksi hâlde müşteri panelin neden kısıtlandığını kendisi çıkarmak zorunda
+ *    kalıyor (bugünkü durum tam olarak buydu).
+ */
+export function renderYenilemeHatirlatmaEmail({ paketAdi, kalanGun, bitisYazi, link }) {
+  const doldu = Number(kalanGun) <= 0;
+  const baslik = doldu ? 'Paketinin süresi doldu' : `Paketinin süresine ${kalanGun} gün kaldı`;
+  const giris = doldu
+    ? `${paketAdi} paketinin süresi ${bitisYazi} tarihinde doldu ve hesabın ücretsiz kademeye düştü. `
+      + 'Otomatik tarama, rakip takibi ve yapısal sinyal yayını şu anda kapalı. Aynı paketi yenilediğinde '
+      + 'her şey kaldığı yerden devam ediyor; verilerin duruyor.'
+    : `${paketAdi} paketin ${bitisYazi} tarihinde sona eriyor. Banka kartıyla alınan paketlerde otomatik `
+      + 'yenileme yok, o yüzden hatırlatıyoruz. Şimdi yenilersen kalan günlerin kaybolmuyor, yeni süre '
+      + 'üzerine ekleniyor.';
+  return {
+    subject: doldu ? 'Okami paket süresi doldu' : `Okami paket süresi: ${kalanGun} gün kaldı`,
+    ...layout({
+      title: baslik,
+      intro: giris,
+      actionText: doldu ? 'Paketi yenile' : 'Şimdi yenile',
+      link,
+      note: 'Kredi kartı kullanıyorsan otomatik yenilemeli aboneliğe geçebilirsin; o zaman bu hatırlatmalar durur. '
+        + 'Bu e-posta ödediğin hizmetin süresiyle ilgili işlemsel bir bildirimdir.',
+    }),
+  };
+}
+
+export default { renderAuthEmail, renderOdemeOnayEmail, renderYenilemeHatirlatmaEmail };

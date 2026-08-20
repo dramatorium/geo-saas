@@ -225,6 +225,10 @@ async function wireOverviewData(){
        donardı; bu dosyanın kapattığı sınıflardan biri tam olarak o. */
     _bind('islemler', function(){ return bindPanelIslemleri(root); });
     dogrulamaSeridiGerekiyorsa(me);
+    /* ⚠️ Şerit her turda YENİDEN değerlendiriliyor: müşteri yenileyince aynı
+       oturumda kaybolmalı, sayfa yenilemesi beklememeli. */
+    paketSuresiUyarisiniKaldir();
+    paketSuresiUyarisi(billingStatus && billingStatus.workspace);
     loadNotifications();
     _bandGoster = function(){ bindBandiBas(root, byId, _bindFails); };
     if (_bindFails.length) _bandGoster();
@@ -295,6 +299,10 @@ async function wireOverviewData(){
     _bind('admin',        function(){ return bindAdmin(root); });
     const ovAct = byId('ovActList'); if (ovAct) ovAct.innerHTML = '<div class="s" style="padding:10px 2px">Aksiyonlar ilk tam taramadan sonra burada listelenir.</div>';
     dogrulamaSeridiGerekiyorsa(me);
+    /* ⚠️ Şerit her turda YENİDEN değerlendiriliyor: müşteri yenileyince aynı
+       oturumda kaybolmalı, sayfa yenilemesi beklememeli. */
+    paketSuresiUyarisiniKaldir();
+    paketSuresiUyarisi(billingStatus && billingStatus.workspace);
     kurulumIzleyicisiniIsle(root, byId);
     _bandGoster = function(){ bindBandiBas(root, byId, _bindFails); };
     if (_bindFails.length) _bandGoster();
@@ -632,6 +640,10 @@ async function wireOverviewData(){
      tek kaynağı olan 403 artık gelmiyor, yani şerit hiç çıkmıyordu. Şart
      `me.user.emailVerifiedAt`, gerekçesi yardımcının başında. */
   dogrulamaSeridiGerekiyorsa(me);
+    /* ⚠️ Şerit her turda YENİDEN değerlendiriliyor: müşteri yenileyince aynı
+       oturumda kaybolmalı, sayfa yenilemesi beklememeli. */
+    paketSuresiUyarisiniKaldir();
+    paketSuresiUyarisi(billingStatus && billingStatus.workspace);
   // ── Yapısal Sinyal kartı (overview): gerçek injector durumu + son boost verdict
   // ⚠️ Üç durumlu okuma (deployDurumu); boolean `deployNeeded` "varlık yok"u
   //    "canlı" diye gösteriyordu, gerekçe yardımcının başında.

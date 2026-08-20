@@ -120,9 +120,9 @@ model Tenant {
   industryKeywords        String[]
   competitors             String[]     @default([])
   trackedQueries          String[]     @default([]) // marka-nötr Türkçe atıf sorguları (LLM üretir, stabil)
-  queryWeights            Json?        // {sorgu: ağırlık} — skorda görece önem; yoksa/eksikse 1.0
-  queryVersions           Json?        // sorgu seti snapshot geçmişi: [{version, queries, weights, savedAt, note}]
-  queryFunnelMap          Json?        // {sorgu: "problem"|"comparison"|"brand"} — satın alma hunisi etiketi (#4; LLM üretimde, heuristik backfill)
+  queryWeights            Json? // {sorgu: ağırlık} — skorda görece önem; yoksa/eksikse 1.0
+  queryVersions           Json? // sorgu seti snapshot geçmişi: [{version, queries, weights, savedAt, note}]
+  queryFunnelMap          Json? // {sorgu: "problem"|"comparison"|"brand"} — satın alma hunisi etiketi (#4; LLM üretimde, heuristik backfill)
   llmsTxtContent          String?      @db.Text
   semanticSimilarityScore Float?
   sentimentScore          Float?
@@ -135,14 +135,14 @@ model Tenant {
   faqItems                Json?
   // Zengin schema için kullanıcı-sağlamalı GERÇEK veri (uydurma YOK): author/E-E-A-T + hizmetler.
   authorName              String?
-  authorTitle             String?      // ünvan/kimlik (örn. "Kurucu · 15 yıl deneyim") → Person.jobTitle
-  authorUrl               String?      // yazar profili (LinkedIn vb.) → Person.url/sameAs
-  services                Json?        // [{ name, description }] gerçek hizmetler → OfferCatalog/Service
-  ga4MeasurementId        String?      // GA4 köprüsü (F3): "G-XXXX" — AI olayları bu property'ye iletilir
+  authorTitle             String? // ünvan/kimlik (örn. "Kurucu · 15 yıl deneyim") → Person.jobTitle
+  authorUrl               String? // yazar profili (LinkedIn vb.) → Person.url/sameAs
+  services                Json? // [{ name, description }] gerçek hizmetler → OfferCatalog/Service
+  ga4MeasurementId        String? // GA4 köprüsü (F3): "G-XXXX" — AI olayları bu property'ye iletilir
   ga4ApiSecretEnc         String?      @db.Text // GA4 Measurement Protocol api_secret (secretBox ile ŞİFRELİ)
-  foundingYear            Int?         // kuruluş yılı → Organization.foundingDate
+  foundingYear            Int? // kuruluş yılı → Organization.foundingDate
   siteContentHash         String?
-  siteContentState        Json?        // ham içerik değil: sayfa URL/hash/boyut özeti
+  siteContentState        Json? // ham içerik değil: sayfa URL/hash/boyut özeti
   siteContentScannedAt    DateTime?
   siteContentChangedAt    DateTime?
   // ───── Site değişti ama Boost İŞLENMEDİ (panelin okuduğu tek yer) ─────
@@ -158,10 +158,10 @@ model Tenant {
   //    işlenmede TEMİZLENİYOR, yani null yazımı sıcak yolda; nullable skaler
   //    kolonlar o tuzağı tamamen ortadan kaldırıyor ve sahte Prisma ile gerçek
   //    Prisma aynı davranıyor.
-  siteContentBlockReason  String?   // makine-okur kod: 'PLAN_BLOCKED' (null = bekleyen yok)
-  siteContentBlockDetail  String?   // insan-okur sebep (sunucunun Türkçe cümlesi)
+  siteContentBlockReason  String? // makine-okur kod: 'PLAN_BLOCKED' (null = bekleyen yok)
+  siteContentBlockDetail  String? // insan-okur sebep (sunucunun Türkçe cümlesi)
   siteContentBlockAt      DateTime? // bekleyen değişikliğin İLK tespit zamanı
-  siteContentBlockHash    String?   // hangi içerik sürümü bloklandı (tekrar damgalamayı önler)
+  siteContentBlockHash    String? // hangi içerik sürümü bloklandı (tekrar damgalamayı önler)
   // Teknik SEO taramasının SON DENEME damgası (sonucundan bağımsız; tarama
   // BAŞLARKEN yazılır). Bekleme (`middleware/crawlCooldown.js`) eskiden yalnız
   // TechnicalCrawl satırına bakıyordu: satır tarama BİTİNCE yazıldığı için
@@ -175,27 +175,27 @@ model Tenant {
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
 
-  workspace         Workspace?           @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  assets            AssetCache[]
-  metrics           CitationMetric[]
-  comparisons       ComparisonMetric[]
-  competitorRecords Competitor[]
-  benchmarks        BenchmarkingResult[]
-  weeklyReports     WeeklyReport[]
-  anomalies         AnomalyLog[]
-  jobs              JobQueueTracker[]
-  edgeApiKeys       EdgeApiKey[]
-  actionProgress    ActionProgress[]
-  boostRuns         BoostRun[]
-  contentDrafts     ContentDraft[]
-  aiReferralHits    AiReferralHit[]
-  aiCrawlHits       AiCrawlHit[]
-  aiConversions     AiConversion[]
-  serpRankChecks    SerpRankCheck[]
-  technicalCrawls   TechnicalCrawl[]
-  sharedReports     SharedReport[]
-  gscConnection     GscConnection?
-  wpConnection      WpConnection?
+  workspace              Workspace?               @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  assets                 AssetCache[]
+  metrics                CitationMetric[]
+  comparisons            ComparisonMetric[]
+  competitorRecords      Competitor[]
+  benchmarks             BenchmarkingResult[]
+  weeklyReports          WeeklyReport[]
+  anomalies              AnomalyLog[]
+  jobs                   JobQueueTracker[]
+  edgeApiKeys            EdgeApiKey[]
+  actionProgress         ActionProgress[]
+  boostRuns              BoostRun[]
+  contentDrafts          ContentDraft[]
+  aiReferralHits         AiReferralHit[]
+  aiCrawlHits            AiCrawlHit[]
+  aiConversions          AiConversion[]
+  serpRankChecks         SerpRankCheck[]
+  technicalCrawls        TechnicalCrawl[]
+  sharedReports          SharedReport[]
+  gscConnection          GscConnection?
+  wpConnection           WpConnection?
   // ——— WordPress Connector v2 ———
   wordpressInstallations WordPressInstallation[]
   wpDeploymentReceipts   WpDeploymentReceipt[]
@@ -205,11 +205,11 @@ model Tenant {
   //    karşılıkları KAVRAMSAL OLARAK ÖRTÜŞÜYOR (ikisi de HMAC kurulumu +
   //    replay koruması). Birleştirme kararı verilmedi; ikisi de bugün ayakta
   //    ve birbirine dokunmuyor. Karar verilince biri kaldırılmalı.
-  brandProfile      BrandProfile?
-  contentDocuments  ContentDocument[]
-  analysisRuns      AnalysisRun[]
-  deploymentTargets DeploymentTarget[]
-  connectorInstalls ConnectorInstallation[]
+  brandProfile           BrandProfile?
+  contentDocuments       ContentDocument[]
+  analysisRuns           AnalysisRun[]
+  deploymentTargets      DeploymentTarget[]
+  connectorInstalls      ConnectorInstallation[]
   // ⚠️⚠️ AŞAĞIDAKİ DÖRT KARŞI-TARAF 08-19'da EKLENDİ. Studio'nun ilk sürümünde
   //    ContentRevision / SeoConfiguration / ContentDeployment /
   //    DeploymentVerification `tenantId`i DÜZ `String` taşıyordu, yani yabancı
@@ -226,32 +226,32 @@ model Tenant {
   // ⚠️ Adlar kısa tutuldu (contentDeployments/deploymentVerifications değil):
   //    üstteki blokta ad sütunu 17 karakter ve daha uzun bir ad tüm bloğu
   //    yeniden hizalatıp iki bütünlük düzeltmesini diff gürültüsüne gömerdi.
-  contentRevisions  ContentRevision[]
-  seoConfigs        SeoConfiguration[]
-  deployments       ContentDeployment[]
-  verifications     DeploymentVerification[]
-
-  @@index([isActive])
-  @@index([workspaceId])
-  @@unique([workspaceId, url])
+  contentRevisions       ContentRevision[]
+  seoConfigs             SeoConfiguration[]
+  deployments            ContentDeployment[]
+  verifications          DeploymentVerification[]
 
   /// Aşama A (prompt omurgası). ⚠️ `trackedQueries` dizisi KANONİK kalır;
   /// bunlar yalnız metadata tarafı.
   trackedPrompts TrackedPrompt[]
   promptClusters PromptCluster[]
+
+  @@unique([workspaceId, url])
+  @@index([isActive])
+  @@index([workspaceId])
 }
 
 /// Paylaşılabilir GEO+SEO sağlık raporu (#13) — ajans satış kozu. Tek-tık üretilir,
 /// üretim anındaki veriyi `data`'ya DONDURUR (sonradan değişmez), public token'lı
 /// /r/:token ile login'siz görüntülenir (print → PDF). expiresAt ile süreli.
 model SharedReport {
-  id        String   @id @default(cuid())
-  token     String   @unique
+  id        String    @id @default(cuid())
+  token     String    @unique
   // Lead-magnet (#8): public hızlı tarama raporu tenant'sız (anonim) olabilir.
   tenantId  String?
-  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant    Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   data      Json
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
   expiresAt DateTime?
 
   @@index([tenantId, createdAt])
@@ -312,16 +312,16 @@ model SerpRankCheck {
 /// duplicate içerik. Bir satır = bir tarama koşusu (bulgular JSON). Müşterinin
 /// kendi sitesine SSRF-korumalı, sınırlı HTTP ile (ücretli API yok).
 model TechnicalCrawl {
-  id             String   @id @default(cuid())
+  id             String      @id @default(cuid())
   tenantId       String
-  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant         Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   competitorId   String? // null = tenant kendi sitesi; set = rakip crawl (#12-B)
   competitor     Competitor? @relation(fields: [competitorId], references: [id], onDelete: Cascade)
   results        Json // { brokenLinks, redirectChains, duplicates, pagesCrawled, linksChecked }
-  brokenCount    Int      @default(0)
-  redirectCount  Int      @default(0)
-  duplicateCount Int      @default(0)
-  checkedAt      DateTime @default(now())
+  brokenCount    Int         @default(0)
+  redirectCount  Int         @default(0)
+  duplicateCount Int         @default(0)
+  checkedAt      DateTime    @default(now())
 
   @@index([tenantId, checkedAt])
   @@index([competitorId])
@@ -344,27 +344,27 @@ model AssetCache {
 
 /// Her boost/re-boost/rollback çalışmasının değişmez önce-sonra varlık snapshot'ı.
 model BoostRun {
-  id               String         @id @default(cuid())
-  tenantId         String
-  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  status           BoostRunStatus @default(GENERATED)
-  source           String         @default("ASSET_GENERATION")
-  reason           String?
-  targetQueries    String[]       @default([])
-  focusTopics      String[]       @default([])
-  context          Json?
-  beforeAssets     Json
-  afterAssets      Json
-  baselineScore    Float?
-  baselineQueries  Json?          // deploy anındaki per-sorgu görünürlük (impact "önce")
-  deployment       Json?          // canlı doğrulama: { jsonLd:{found,match}, llmsTxt:{found,match}, liveUrl, checkedAt }
-  impact           Json?          // 7g sonrası per-sorgu önce/sonra + verdict
-  verifyNote       String?        // uyarı / rollback önerisi
-  deployedAt       DateTime?
-  verifiedAt       DateTime?
-  rolledBackFromId String?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  id                  String               @id @default(cuid())
+  tenantId            String
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  status              BoostRunStatus       @default(GENERATED)
+  source              String               @default("ASSET_GENERATION")
+  reason              String?
+  targetQueries       String[]             @default([])
+  focusTopics         String[]             @default([])
+  context             Json?
+  beforeAssets        Json
+  afterAssets         Json
+  baselineScore       Float?
+  baselineQueries     Json? // deploy anındaki per-sorgu görünürlük (impact "önce")
+  deployment          Json? // canlı doğrulama: { jsonLd:{found,match}, llmsTxt:{found,match}, liveUrl, checkedAt }
+  impact              Json? // 7g sonrası per-sorgu önce/sonra + verdict
+  verifyNote          String? // uyarı / rollback önerisi
+  deployedAt          DateTime?
+  verifiedAt          DateTime?
+  rolledBackFromId    String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
   wpDeploymentReceipt WpDeploymentReceipt?
 
   @@index([tenantId, createdAt])
@@ -377,18 +377,18 @@ model BoostRun {
 /// ilk aktivasyonda üretip WP options içinde sakladığı, sır olmayan sabit kimliktir.
 /// Edge anahtarı veya başka bir credential bu tabloda ASLA tutulmaz.
 model WordPressInstallation {
-  id               String   @id @default(cuid())
+  id               String                @id @default(cuid())
   tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  instanceId       String   @unique
+  tenant           Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  instanceId       String                @unique
   origin           String
   pluginVersion    String?
   wordpressVersion String?
   phpVersion       String?
-  lastSeenAt       DateTime @default(now())
+  lastSeenAt       DateTime              @default(now())
   lastReceiptAt    DateTime?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
   receipts         WpDeploymentReceipt[]
 
   @@index([tenantId])
@@ -400,12 +400,12 @@ model WordPressInstallation {
 /// Bu kayıt dağıtımı BEYAN eder; BoostRun'ı DEPLOYED/VERIFIED yapmaz. Canlı sayfa
 /// doğrulaması ayrı boostVerifier akışının sorumluluğudur.
 model WpDeploymentReceipt {
-  id               String                @id @default(cuid())
-  tenantId         String
-  tenant           Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  installationId   String
-  installation     WordPressInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
-  boostRunId       String                @unique
+  id              String                @id @default(cuid())
+  tenantId        String
+  tenant          Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  installationId  String
+  installation    WordPressInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  boostRunId      String                @unique
   /// ⚠️⚠️ 08-19: `onDelete: Cascade` -> `Restrict`. Bu satır DEĞİŞMEZ teslim
   ///    kaydı (yukarıdaki model açıklaması), ama Cascade yüzünden BoostRun
   ///    silinince makbuz da gidiyordu: modelin sözü ile davranışı çelişiyordu.
@@ -433,18 +433,18 @@ model WpDeploymentReceipt {
   ///    (kolonu nullable yapmak gerekir), makbuzun hangi Boost'u belgelediği
   ///    kaybolurdu ve `@unique` boşa düşerdi (Postgres birden çok NULL'a izin
   ///    verir). Restrict bağı koruyor ve kararı insana bırakıyor.
-  boostRun         BoostRun              @relation(fields: [boostRunId], references: [id], onDelete: Restrict)
-  idempotencyKey   String                @unique
-  protocolVersion  Int                   @default(2)
-  revision         String
-  origin           String
-  status           String
-  assets           Json
-  capabilities     Json
-  diagnostics      Json
-  requestHash      String
-  storedAt         DateTime?
-  receivedAt       DateTime              @default(now())
+  boostRun        BoostRun              @relation(fields: [boostRunId], references: [id], onDelete: Restrict)
+  idempotencyKey  String                @unique
+  protocolVersion Int                   @default(2)
+  revision        String
+  origin          String
+  status          String
+  assets          Json
+  capabilities    Json
+  diagnostics     Json
+  requestHash     String
+  storedAt        DateTime?
+  receivedAt      DateTime              @default(now())
 
   @@index([tenantId, receivedAt])
   @@index([installationId, receivedAt])
@@ -454,16 +454,16 @@ model WpDeploymentReceipt {
 /// İmzalı connector isteklerinin kalıcı replay koruması. Ham nonce yerine
 /// tenant-salted SHA-256 tutulur; süresi dolan satırlar örneklemeli istek-içi GC ile temizlenir.
 model WpConnectorNonce {
-  id        String   @id @default(cuid())
+  id        String     @id @default(cuid())
   tenantId  String
-  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   edgeKeyId String
   edgeKey   EdgeApiKey @relation(fields: [edgeKeyId], references: [id], onDelete: Cascade)
-  nonceHash String   @unique
+  nonceHash String     @unique
   method    String
   path      String
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  createdAt DateTime   @default(now())
 
   @@index([tenantId, createdAt])
   @@index([edgeKeyId])
@@ -489,15 +489,15 @@ model CitationMetric {
 
 /// BullMQ iş yaşam döngüsü izleyici.
 model JobQueueTracker {
-  id        String    @id @default(cuid())
-  tenantId  String?
-  tenant    Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  id          String     @id @default(cuid())
+  tenantId    String?
+  tenant      Tenant?    @relation(fields: [tenantId], references: [id], onDelete: SetNull)
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  jobType   JobType
-  status    JobStatus @default(PENDING)
-  context   String?
-  errorLog  String?
+  jobType     JobType
+  status      JobStatus  @default(PENDING)
+  context     String?
+  errorLog    String?
   /// ATLAMA GEREKÇESİ (status = SKIPPED). İki ayrı skaler, tek serbest metin
   /// değil: `skipCode` panelin çevirdiği makine kodu (PLAN/KOTA/TEKRAR),
   /// `skipReason` kapının insan-okur cümlesi.
@@ -509,10 +509,10 @@ model JobQueueTracker {
   /// ⚠️ Json DEĞİL, iki nullable skaler: `Json?` kolona düz `null` yazmak gerçek
   ///    Prisma'da PrismaClientValidationError (500) veriyor (bu depoda ölçüldü),
   ///    temizleme sıcak yolda ve skalerde o tuzak yok.
-  skipCode   String?
-  skipReason String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  skipCode    String?
+  skipReason  String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
   @@index([tenantId])
   @@index([workspaceId])
@@ -536,43 +536,47 @@ model ComparisonMetric {
 
 /// Uygulama kullanıcısı (RBAC). ADMIN tüm tenant'ları, CLIENT yalnız kendi tenant'ını görür.
 model User {
-  id          String     @id @default(cuid())
-  email       String     @unique
-  /* ⚠️⚠️ NULLABLE (08-19, Google ile giriş). Google'la gelen kullanıcının
-     parolası YOK ve uydurma bir hash yazmak iki kere yanlış olurdu: kullanıcı
-     bilmediği bir parolayla "giriş yapabilir" görünürdü ve `bcrypt.compare`
-     her seferinde boşuna CPU yakardı.
-     ⚠️ `null` = "bu hesabın parolası hiç kurulmadı" ya da "pre-hijack şüphesi
-        yüzünden geçersiz kılındı" (bkz. services/auth/googleAuth.js). İkisi de
-        parola ile girişi imkânsız kılar; kullanıcı parola belirlemek isterse
-        "şifremi unuttum" akışından geçer (posta kutusu sahipliğini kanıtlar).
-     ⚠️ Bunu okuyan HER bcrypt çağrısı null'a hazır olmak zorunda; beş çağrı
-        `controllers/authController.js` içinde ve hepsi `parolaKurulmusMu`
-        kapısından geçiyor. */
-  password    String? // bcrypt hash; Google-only hesapta null
-  /* Google hesabının DEĞİŞMEZ kimliği (`sub`). E-posta değişebilir, `sub`
-     değişmez; eşleştirme önce buradan yapılıyor ki kullanıcı Google
-     e-postasını değiştirdiğinde ikinci bir hesap doğmasın. */
-  googleSub   String?    @unique
-  name        String? // kayıtta toplanan ad-soyad (UI/rapor hitabı)
-  phone       String? // kayıtta toplanan telefon (ops.; satış/iletişim)
-  username    String?  @unique // profil handle (benzersiz, opsiyonel; PATCH /auth/me)
-  bio         String? // kısa biyografi (profil; ≤160 karakter)
-  avatarUrl   String? // profil görseli (http(s) URL; ≤500). Boş → baş-harf rozeti.
+  id                String         @id @default(cuid())
+  email             String         @unique
+  /**
+   * ⚠️⚠️ NULLABLE (08-19, Google ile giriş). Google'la gelen kullanıcının
+   * parolası YOK ve uydurma bir hash yazmak iki kere yanlış olurdu: kullanıcı
+   * bilmediği bir parolayla "giriş yapabilir" görünürdü ve `bcrypt.compare`
+   * her seferinde boşuna CPU yakardı.
+   * ⚠️ `null` = "bu hesabın parolası hiç kurulmadı" ya da "pre-hijack şüphesi
+   * yüzünden geçersiz kılındı" (bkz. services/auth/googleAuth.js). İkisi de
+   * parola ile girişi imkânsız kılar; kullanıcı parola belirlemek isterse
+   * "şifremi unuttum" akışından geçer (posta kutusu sahipliğini kanıtlar).
+   * ⚠️ Bunu okuyan HER bcrypt çağrısı null'a hazır olmak zorunda; beş çağrı
+   * `controllers/authController.js` içinde ve hepsi `parolaKurulmusMu`
+   * kapısından geçiyor.
+   */
+  password          String? // bcrypt hash; Google-only hesapta null
+  /**
+   * Google hesabının DEĞİŞMEZ kimliği (`sub`). E-posta değişebilir, `sub`
+   * değişmez; eşleştirme önce buradan yapılıyor ki kullanıcı Google
+   * e-postasını değiştirdiğinde ikinci bir hesap doğmasın.
+   */
+  googleSub         String?        @unique
+  name              String? // kayıtta toplanan ad-soyad (UI/rapor hitabı)
+  phone             String? // kayıtta toplanan telefon (ops.; satış/iletişim)
+  username          String?        @unique // profil handle (benzersiz, opsiyonel; PATCH /auth/me)
+  bio               String? // kısa biyografi (profil; ≤160 karakter)
+  avatarUrl         String? // profil görseli (http(s) URL; ≤500). Boş → baş-harf rozeti.
   notificationPrefs Json? // bildirim tercihleri {weeklyReport,anomalyAlerts,boostVerified,productUpdates}; null = ürün-güncelleme hariç hepsi açık
-  role        Role       @default(CLIENT)
-  workspaceId String?
-  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  emailVerifiedAt DateTime?
-  sessionVersion Int      @default(0)
+  role              Role           @default(CLIENT)
+  workspaceId       String?
+  workspace         Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  emailVerifiedAt   DateTime?
+  sessionVersion    Int            @default(0)
   // 2FA / TOTP (#4): secret base32, secretBox AES-256-GCM ile ŞİFRELİ; backup kodları sha256.
-  totpSecret      String?
-  totpEnabled     Boolean  @default(false)
-  totpBackupCodes String[] @default([])
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  authTokens  AuthToken[]
-  refreshTokens RefreshToken[]
+  totpSecret        String?
+  totpEnabled       Boolean        @default(false)
+  totpBackupCodes   String[]       @default([])
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  authTokens        AuthToken[]
+  refreshTokens     RefreshToken[]
 
   @@index([workspaceId])
 }
@@ -629,15 +633,15 @@ model RefreshToken {
 
 /// Keşfedilen rakip (discoveryEngine + baseline atıf taraması).
 model Competitor {
-  id            String           @id @default(cuid())
-  tenantId      String
-  tenant        Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  url           String
-  name          String
-  baselineScore Float?
-  status        CompetitorStatus @default(PENDING)
-  lastScannedAt DateTime?
-  createdAt     DateTime         @default(now())
+  id              String           @id @default(cuid())
+  tenantId        String
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  url             String
+  name            String
+  baselineScore   Float?
+  status          CompetitorStatus @default(PENDING)
+  lastScannedAt   DateTime?
+  createdAt       DateTime         @default(now())
   technicalCrawls TechnicalCrawl[]
 
   @@unique([tenantId, url])
@@ -670,18 +674,18 @@ model WeeklyReport {
 
 /// Otonom anomali kaydı (trend motoru üretir).
 model AnomalyLog {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   description String
-  severity    Severity @default(INFO)
+  severity    Severity  @default(INFO)
   /// Sorun BİTTİ mi (durum). Portföy rozetini, tenant afişini ve anomali
   /// tekrar-üretim dedupe penceresini besler. Zil OKUMA bunu DEĞİŞTİRMEZ.
-  resolved    Boolean  @default(false)
+  resolved    Boolean   @default(false)
   /// Kullanıcı zilde GÖRDÜ mü (okundu). null = okunmamış. "Tümünü okundu
   /// işaretle" yalnız bunu yazar; `resolved` ile karıştırma (08-14 düzeltmesi).
   readAt      DateTime?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
 
   @@index([tenantId, createdAt])
   @@index([severity, resolved])
@@ -716,26 +720,26 @@ model ActionProgress {
 
 /// Gerçek site metninden grounded olarak üretilen, yönetici onaylı WordPress içerik taslağı.
 model ContentDraft {
-  id             String             @id @default(cuid())
-  tenantId       String
-  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  status         ContentDraftStatus @default(DRAFT)
-  targetQuery    String
-  targetPage     String?
-  title          String
-  h2             String
-  shortAnswer    String             @db.Text
-  serviceScope   String?            @db.Text
-  faqItems       Json
-  contentHtml    String             @db.Text
-  evidence       Json?
-  approvedAt     DateTime?
-  approvedById   String?
-  publishedAt    DateTime?
-  wpPostId       Int?
-  wpUrl          String?
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  id           String             @id @default(cuid())
+  tenantId     String
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  status       ContentDraftStatus @default(DRAFT)
+  targetQuery  String
+  targetPage   String?
+  title        String
+  h2           String
+  shortAnswer  String             @db.Text
+  serviceScope String?            @db.Text
+  faqItems     Json
+  contentHtml  String             @db.Text
+  evidence     Json?
+  approvedAt   DateTime?
+  approvedById String?
+  publishedAt  DateTime?
+  wpPostId     Int?
+  wpUrl        String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@index([tenantId, status])
   @@index([tenantId, createdAt])
@@ -796,9 +800,9 @@ model AiConversion {
 
 /// Üst seviye hesap/ajans birimi — abonelik planı ve kullanım burada tutulur.
 model Workspace {
-  id        String   @id @default(cuid())
-  name      String
-  plan      Plan     @default(FREE)
+  id            String     @id @default(cuid())
+  name          String
+  plan          Plan       @default(FREE)
   /// ⚠️⚠️ TEK ÇEKİM ÖDEMESİNİN SÜRE SONU (08-17). Abonelikte durumu iyzico
   /// webhook'u yürütüyor; tek çekimde BİZE KİMSE HABER VERMİYOR. Bu alan
   /// olmadan bir kez ödeyen müşteri süresiz erişirdi.
@@ -817,24 +821,43 @@ model Workspace {
   /// ⚠️ `null` = paket kısıtı yok (abonelik satırı ya da operatörün elle verdiği
   ///    plan). Eski kayıtların hepsi `null`, yani kimsenin hakkı kapanmıyor.
   planPackageId String?
+
+  /// TEK ÇEKİM YENİLEME HATIRLATMALARI: hangi eşikler gönderildi.
+  ///
+  /// ⚠️⚠️ NEDEN GEREKLİ. Abonelikte yenilemeyi iyzico kendisi yapıyor ve
+  ///    müşteriye kendisi haber veriyor. Tek çekimde sağlayıcı bir daha
+  ///    aramıyor: hatırlatmayı biz göndermek zorundayız ve günlük nöbet her gün
+  ///    koştuğu için AYNI eşiği tekrar tekrar göndermemek için ne gönderdiğimizi
+  ///    yazmak zorundayız.
+  ///
+  /// Şekil: `{ until: "<planPaidUntil ISO>", asamalar: [7, 3, 1, 0] }`
+  ///
+  /// ⚠️ `until` DE SAKLANIYOR, yalnız eşik listesi değil: müşteri yenileyince
+  ///    `planPaidUntil` ileri gidiyor ve sayaç SIFIRLANMALI. Yalnız liste
+  ///    saklansaydı yenileyen müşteri bir daha hiç hatırlatma almazdı.
+  ///
+  /// ⚠️⚠️ `Json?` KOLONUNA DÜZ `null` YAZILAMAZ (Prisma `DbNull` sentineli
+  ///    ister; bu depoda aynı sınıf dört kez çıktı). Bu alan hiç null'a
+  ///    çekilmiyor: ya yok ya da bir nesne.
+  planHatirlatma Json?
   // White-label paylaşılabilir rapor (#13): ajans raporu kendi markasıyla paylaşır.
   // Boş → varsayılan 'GEO SaaS'. brandLogoUrl rapor başlığında logo olarak basılır.
-  brandName    String?
-  brandLogoUrl String?
+  brandName      String?
+  brandLogoUrl   String?
   // Kayıt formundan toplanan iş/pazarlama meta verisi (sektör, web sitesi, rol, nereden duydun).
-  signupMeta   Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  signupMeta     Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  tenants    Tenant[]
-  users      User[]
-  payments   Payment[]
-  invoices   Invoice[]
+  tenants             Tenant[]
+  users               User[]
+  payments            Payment[]
+  invoices            Invoice[]
   billingSubscription BillingSubscription?
-  usageReservations UsageReservation[]
-  usageEvents UsageEvent[]
-  jobs        JobQueueTracker[]
-  invites     WorkspaceInvite[]
+  usageReservations   UsageReservation[]
+  usageEvents         UsageEvent[]
+  jobs                JobQueueTracker[]
+  invites             WorkspaceInvite[]
 }
 
 /// Workspace'e ekip üyesi/müşteri daveti (C1). Ham token saklanmaz; yalnız hash tutulur.
@@ -856,14 +879,14 @@ model WorkspaceInvite {
 
 /// Tenant bazlı edge/WordPress erişim anahtarı. Ham anahtar saklanmaz; yalnız hash tutulur.
 model EdgeApiKey {
-  id         String    @id @default(cuid())
-  tenantId   String
-  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  keyHash    String    @unique
-  label      String
-  createdAt  DateTime  @default(now())
-  revokedAt  DateTime?
-  lastUsedAt DateTime?
+  id              String             @id @default(cuid())
+  tenantId        String
+  tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  keyHash         String             @unique
+  label           String
+  createdAt       DateTime           @default(now())
+  revokedAt       DateTime?
+  lastUsedAt      DateTime?
   connectorNonces WpConnectorNonce[]
 
   @@index([tenantId])
@@ -898,18 +921,18 @@ enum PaymentStatus {
 
 /// Iyzico abonelik ödeme denetim kaydı. Tutar/plan server-side katalogdan gelir.
 model Payment {
-  id             String        @id @default(cuid())
-  workspaceId    String
-  workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  provider       String
-  providerRef    String        @unique
-  packageId      String
-  billingType    String        @default("SUBSCRIPTION")
-  amount         Decimal       @db.Decimal(10, 2)
-  currency       String        @default("TRY")
-  status         PaymentStatus @default(PENDING)
-  planGranted    Plan?
-  rawPayload     Json?
+  id              String        @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider        String
+  providerRef     String        @unique
+  packageId       String
+  billingType     String        @default("SUBSCRIPTION")
+  amount          Decimal       @db.Decimal(10, 2)
+  currency        String        @default("TRY")
+  status          PaymentStatus @default(PENDING)
+  planGranted     Plan?
+  rawPayload      Json?
   /// ⚠️⚠️ SATIŞ ANINDAKİ FATURA BİLGİSİ (08-18). Bu alan olmadan FATURA
   /// KESİLEMİYOR: profil checkout'ta iyzico'ya iletilip unutuluyordu, hiçbir
   /// yere yazılmıyordu. Fatura kesmek için müşterinin unvanı, VKN/TCKN'si ve
@@ -921,11 +944,11 @@ model Payment {
   /// ⚠️ KVKK: kişisel veri içeriyor (TCKN, adres). Saklama gerekçesi yasal
   ///    fatura yükümlülüğü; hesap silinince `onDelete: Cascade` ile gidiyor.
   billingSnapshot Json?
-  createdAt      DateTime      @default(now())
-  paidAt         DateTime?
+  createdAt       DateTime      @default(now())
+  paidAt          DateTime?
 
   /// Bu ödemenin faturası (kesildiyse).
-  invoice        Invoice?
+  invoice Invoice?
 
   @@index([workspaceId, createdAt])
   @@index([status])
@@ -947,26 +970,26 @@ model Payment {
 ///    kesmek geçerli belge üretmez. Tür bilinmiyorsa `BELIRSIZ` kalıyor ve
 ///    operatöre soruluyor; yanlış tür kesmektense sormak.
 model Invoice {
-  id          String        @id @default(cuid())
+  id            String       @id @default(cuid())
   /// ⚠️ Ödeme başına TEK fatura: aynı tahsilat için iki belge kesilemez.
-  paymentId   String        @unique
-  payment     Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  workspaceId String
-  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  belgeTuru   BelgeTuru     @default(BELIRSIZ)
-  durum       FaturaDurumu  @default(BEKLIYOR)
+  paymentId     String       @unique
+  payment       Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  workspaceId   String
+  workspace     Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  belgeTuru     BelgeTuru    @default(BELIRSIZ)
+  durum         FaturaDurumu @default(BEKLIYOR)
   /// Sağlayıcı tarafındaki kimlik (otomatik kesimde dolu, elle kesimde boş).
-  providerRef String?
+  providerRef   String?
   /// GİB fatura numarası / seri-sıra. Elle kesimde operatör giriyor.
   invoiceNumber String?
   /// Faturanın kesildiği an (durum ISSUED olduğunda).
-  issuedAt    DateTime?
+  issuedAt      DateTime?
   /// Başarısızlıkta sebep; operatör ne olduğunu görebilsin.
-  hataMesaji  String?
+  hataMesaji    String?
   /// Operatör notu (elle kesimde "şu tarihte portalden kesildi" gibi).
-  not         String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  not           String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   /// Bekleyen faturaların listesi tek sorgu: durum + tarih.
   @@index([durum, createdAt])
@@ -974,16 +997,16 @@ model Invoice {
 }
 
 enum BelgeTuru {
-  BELIRSIZ  /// müşterinin e-Fatura mükellefiyeti bilinmiyor
-  E_FATURA  /// alıcı e-Fatura mükellefi (kapalı sistem, sistemden sisteme)
-  E_ARSIV   /// alıcı e-Fatura mükellefi DEĞİL (e-posta/çıktı ile iletilir)
+  BELIRSIZ /// müşterinin e-Fatura mükellefiyeti bilinmiyor
+  E_FATURA /// alıcı e-Fatura mükellefi (kapalı sistem, sistemden sisteme)
+  E_ARSIV /// alıcı e-Fatura mükellefi DEĞİL (e-posta/çıktı ile iletilir)
 }
 
 enum FaturaDurumu {
-  BEKLIYOR  /// ödeme alındı, fatura henüz kesilmedi
+  BEKLIYOR /// ödeme alındı, fatura henüz kesilmedi
   KESILDI
   BASARISIZ /// sağlayıcı reddetti; `hataMesaji` doldu
-  IPTAL     /// fatura iptal edildi
+  IPTAL /// fatura iptal edildi
 }
 
 /// Iyzico tekrarlayan plan aboneliği. Workspace başına tek aktif yaşam döngüsü tutulur.
@@ -1017,22 +1040,22 @@ enum UsageReservationStatus {
 
 /// Kuyruk işleri için plan kullanım rezervasyonu. İş başarısızsa kota yeniden açılır.
 model UsageReservation {
-  id            String                 @id @default(cuid())
-  workspaceId   String
-  workspace     Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  tenantId      String?
-  jobTrackerId  String?                 @unique
-  queueJobId    String?
-  operation     String
-  periodKey     String
-  amount        Int
-  reason        String
-  status        UsageReservationStatus @default(RESERVED)
-  createdAt     DateTime                @default(now())
-  updatedAt     DateTime                @updatedAt
-  consumedAt    DateTime?
-  releasedAt    DateTime?
-  releaseReason String?
+  id                String                 @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tenantId          String?
+  jobTrackerId      String?                @unique
+  queueJobId        String?
+  operation         String
+  periodKey         String
+  amount            Int
+  reason            String
+  status            UsageReservationStatus @default(RESERVED)
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  consumedAt        DateTime?
+  releasedAt        DateTime?
+  releaseReason     String?
   /// MUHASEBE BORCU DAMGASI: "ürün çıktı ama tüketim yazılamadı".
   /// ⚠️ NEDEN VAR (ölçüldü, test/kota-tuketim-kaybi.test.js): tüketim üretimden
   ///    SONRA ve `serializable()` içinde koşuyor; yalnız P2034 için 3 kez
@@ -1044,8 +1067,8 @@ model UsageReservation {
   /// ⚠️ İLK HATADA yazılır, sonraki denemelerde EZİLMEZ: vazgeçme valfinin
   ///    (72 saat) saati bu damgadan işliyor, her denemede tazelenirse valf hiç
   ///    dolmaz.
-  consumeFailedAt    DateTime?
-  consumeFailReason  String?
+  consumeFailedAt   DateTime?
+  consumeFailReason String?
 
   @@index([workspaceId, createdAt])
   @@index([workspaceId, operation, periodKey, status])
@@ -1110,7 +1133,7 @@ model BlogYazisi {
   /// Metnin nasıl hazırlandığına dair not (yapay zekâ desteği vb.).
   yontemNotu String?
 
-  durum BlogDurum @default(TASLAK)
+  durum       BlogDurum @default(TASLAK)
   /// Yayın tarihi. Liste bu alana göre sıralanıyor (yeni -> eski).
   /// ⚠️ İlk yayında dolduruluyor; sonraki düzenlemeler TARİHİ DEĞİŞTİRMİYOR,
   ///    yoksa eski bir yazıyı düzeltmek onu listenin başına fırlatırdı.
@@ -1637,8 +1660,8 @@ model ConnectorNonce {
 /// dönüşmez; köken kaybolmamalı (değişmez 14).
 enum PromptProvenance {
   SYNTHETIC /// onboarding / queryGenerator üretti
-  OBSERVED  /// GSC, AI yönlendirme, tarama cevabı gibi gerçek sinyalden bulundu
-  MANUAL    /// kullanıcı elle ekledi
+  OBSERVED /// GSC, AI yönlendirme, tarama cevabı gibi gerçek sinyalden bulundu
+  MANUAL /// kullanıcı elle ekledi
 }
 
 enum PromptTrackingState {
@@ -1787,7 +1810,7 @@ model PromptMeasurement {
 
 /// Workspace planının kaynağı. Süre bitirici yalnız `ONE_TIME`a dokunur.
 enum PlanSource {
-  MANUAL       /// operatörün elle atadığı plan (varsayılan; eski kayıtlar da bu)
+  MANUAL /// operatörün elle atadığı plan (varsayılan; eski kayıtlar da bu)
   SUBSCRIPTION /// iyzico aboneliği (durumu webhook yürütüyor)
-  ONE_TIME     /// tek çekim ödeme; `planPaidUntil` dolunca FREE'ye düşer
+  ONE_TIME /// tek çekim ödeme; `planPaidUntil` dolunca FREE'ye düşer
 }

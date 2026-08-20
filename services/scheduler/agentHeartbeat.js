@@ -29,6 +29,7 @@ import { monitorTenantContent } from '../boost/contentMonitor.js';
 import { refreshTenantFaqs } from '../boost/faqGenerator.js';
 import { refreshTenantSameAs } from '../boost/sameAs.js';
 import { suresiDolanPlanlariDusur } from '../billing/planExpiry.js';
+import { yenilemeHatirlatmalariniGonder } from '../billing/yenilemeHatirlatma.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
 import { runDailyScanHeartbeat } from './dailyScanHeartbeat.js';
@@ -472,6 +473,20 @@ export async function runDailyScans() {
     if (dusurulen) logger.info('[agent] süresi dolan tek çekim planı düşürüldü', { dusurulen });
   } catch (err) {
     logger.error('[agent] plan süre bitirici hata verdi, günlük tarama devam ediyor', { error: err && err.message });
+  }
+  /* ⚠️⚠️ HATIRLATMA DÜŞÜRMEDEN SONRA KOŞUYOR, BİLEREK. Sıra tersine olsaydı
+     süresi o gün dolan müşteriye önce "süren doldu" e-postası gider, plan ise
+     birkaç milisaniye sonra düşerdi; kullanıcı e-postayı okuyup panele
+     baktığında hâlâ eski planı görüyor olabilirdi. Şimdi mesaj her zaman
+     panelin gerçek durumunu anlatıyor.
+     ⚠️ Banka kartında otomatik yenileme YOK (kart yinelenen çekim için
+        saklanamıyor), yani bu çağrı olmadan müşteri süre bitimini hiç
+        öğrenmiyor: plan sessizce FREE'ye düşüyordu. */
+  try {
+    const { gonderilen } = await yenilemeHatirlatmalariniGonder();
+    if (gonderilen) logger.info('[agent] tek çekim yenileme hatırlatması gönderildi', { gonderilen });
+  } catch (err) {
+    logger.error('[agent] yenileme hatırlatıcı hata verdi, günlük tarama devam ediyor', { error: err && err.message });
   }
   return runDailyScanHeartbeat({ enqueueScan: enqueueCitationScan });
 }
