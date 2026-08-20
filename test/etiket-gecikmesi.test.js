@@ -1,0 +1,225 @@
+/**
+ * Google etiketinin İLK BOYAMADAN SONRAYA alınması: zincir ve emniyet supapları.
+ *
+ * ⚠️⚠️ NEDEN VAR (08-21). Mobil PageSpeed skoru 70'te, LCP 7,1 sn'de takılıydı.
+ *    Lighthouse'un LCP dökümü suçluyu gösterdi: görselin BAYTLARI 630 ms'de
+ *    hazırdı, ama eleman 1.828 ms boyunca çizilmiyordu. `--blocked-url-patterns`
+ *    ile tek tek ölçüldü (mobil, canlı):
+ *      taban            skor 69 · LCP 6,8 sn
+ *      etiket engelli   skor 83 · LCP 4,0 sn   ← tek büyük kalem
+ *      font engelli     skor 73 · LCP 5,9 sn
+ *      video engelli    skor 69 · LCP 6,9 sn   ← hero videosu MASUM
+ *    Çözüm etiketi KALDIRMAK DEĞİL (o bir kullanıcı kararı, "advanced" kip),
+ *    yalnız ZAMANLAMASINI ilk boyamanın arkasına almak.
+ *
+ * ⚠️⚠️ ASIL RİSK VERİ KAYBI, PERFORMANS DEĞİL. Gecikme yalnız bir zamanlayıcıya
+ *    bağlansaydı, sayfayı iki saniye içinde terk eden ziyaretçi HİÇ sayılmazdı.
+ *    Bu yüzden üç supap var ve bu dosya üçünü de AYRI AYRI sürüyor. Supaplardan
+ *    biri sessizce silinirse burası kırmızıya döner.
+ *
+ * ⚠️ METİN TARAMASI DEĞİL. `test/ga4-riza-kapisi.test.js` yalnız "tetik koşulsuz
+ *    mu" diye bakıyor; zincirin gerçekten yüklemeye vardığını ve iki kimliği
+ *    birlikte götürdüğünü ÇALIŞTIRARAK ölçen tek yer burası.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { fonksiyonKaynagi } from './helpers/panelKaynak.js';
+
+const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CEREZ = readFileSync(path.join(KOK, 'public/cerez.js'), 'utf8');
+
+/** İki sabitin bildirim satırları (gövdeye aynen giriyor). */
+function sabitler() {
+  const satirlar = CEREZ.split('\n').filter((s) => /^\s*var ETIKET_(BEKLEME|TAVAN)\s*=/.test(s));
+  assert.equal(satirlar.length, 2, 'ETIKET_BEKLEME / ETIKET_TAVAN sabitleri bulunamadı.');
+  return satirlar.join('\n');
+}
+
+/**
+ * `etiketiSirala` + `etiketiSimdiYukle`i sahte bir tarayıcıda çalıştırılabilir yapar.
+ *
+ * ⚠️ `setTimeout` ve `window`/`document` PARAMETRE olarak geçiliyor: `new Function`
+ *    gövdesi aksi hâlde gerçek global'leri görür ve test gerçek zamanı beklerdi.
+ */
+function ortam({ readyState = 'loading', bostaVar = true } = {}) {
+  const yuklenen = [];
+  const saat = []; // { fn, ms }
+  const bosta = []; // requestIdleCallback kuyruğu
+  const dinDoc = [];
+  const dinWin = [];
+
+  const ekle = (kap) => (tip, fn) => kap.push({ tip, fn });
+  const cikar = (kap) => (tip, fn) => {
+    for (let i = kap.length - 1; i >= 0; i -= 1) {
+      if (kap[i].tip === tip && kap[i].fn === fn) kap.splice(i, 1);
+    }
+  };
+
+  const belge = {
+    readyState,
+    visibilityState: 'visible',
+    addEventListener: ekle(dinDoc),
+    removeEventListener: cikar(dinDoc),
+  };
+  const pencere = { addEventListener: ekle(dinWin), removeEventListener: cikar(dinWin) };
+  if (bostaVar) pencere.requestIdleCallback = (fn) => bosta.push(fn);
+
+  const eleman = (ad) => ({ ad, contains: (d) => d && d.icinde === ad });
+  const bant = eleman('bant');
+  const dlg = eleman('dlg');
+
+  const govde = [
+    sabitler(),
+    fonksiyonKaynagi('function etiketiSimdiYukle()', CEREZ),
+    fonksiyonKaynagi('function etiketiSirala()', CEREZ),
+    'return etiketiSirala;',
+  ].join('\n');
+
+  // eslint-disable-next-line no-new-func
+  const sirala = new Function(
+    'window', 'document', 'setTimeout', 'etiketiYukle', 'ADS_KIMLIK', 'GA_KIMLIK', 'bant', 'dlg',
+    govde,
+  )(
+    pencere,
+    belge,
+    (fn, ms) => { saat.push({ fn, ms }); return saat.length; },
+    (liste) => yuklenen.push(liste),
+    'AW-TEST',
+    'G-TEST',
+    bant,
+    dlg,
+  );
+
+  /** Kayıtlı dinleyicilere olay dağıtır. */
+  const dagit = (kap, tip, olay = {}) => {
+    for (const d of kap.slice()) if (d.tip === tip) d.fn(olay);
+  };
+
+  return {
+    sirala,
+    yuklenen,
+    belge,
+    /** `load` olayını ateşler. */
+    load: () => dagit(dinWin, 'load'),
+    /** Bekleyen tüm setTimeout'ları çalıştırır. */
+    saatiBosalt: () => { const k = saat.splice(0); for (const z of k) z.fn(); },
+    /** Bekleyen tüm requestIdleCallback'leri çalıştırır. */
+    bostayaGec: () => { const k = bosta.splice(0); for (const f of k) f(); },
+    etkilesim: (tip, icinde = null) => dagit(dinDoc, tip, { target: icinde ? { icinde } : {} }),
+    gorunurluk: (deger) => { belge.visibilityState = deger; dagit(dinDoc, 'visibilitychange', {}); },
+    kalanDoc: () => dinDoc.length,
+    zamanSayisi: () => saat.length,
+  };
+}
+
+test('etiket İLK BOYAMA sırasında yüklenmiyor (asıl kazanç bu)', () => {
+  const o = ortam();
+  o.sirala();
+  assert.deepEqual(o.yuklenen, [],
+    'etiket sıralanır sıralanmaz yükleniyor: gecikmenin hiçbir anlamı kalmaz.');
+  o.load();
+  assert.deepEqual(o.yuklenen, [],
+    '`load` anında yükleniyor: LCP penceresi `load`tan sonra da sürebiliyor, ek bekleme şart.');
+});
+
+test('asıl yol: load → bekleme → boşta kalma → İKİ ürün birden', () => {
+  const o = ortam();
+  o.sirala();
+  o.load();
+  o.saatiBosalt(); // ETIKET_BEKLEME doldu
+  assert.deepEqual(o.yuklenen, [], 'boşta kalma beklenmeden yükleniyor.');
+  o.bostayaGec();
+  assert.deepEqual(o.yuklenen, [['AW-TEST', 'G-TEST']],
+    'zincir yüklemeye varmıyor ya da iki ürünü birlikte yapılandırmıyor.');
+});
+
+test('requestIdleCallback yoksa setTimeout yedeği yüklüyor (eski Safari)', () => {
+  const o = ortam({ bostaVar: false });
+  o.sirala();
+  o.load();
+  o.saatiBosalt(); // ETIKET_BEKLEME
+  o.saatiBosalt(); // ETIKET_TAVAN yedeği
+  assert.deepEqual(o.yuklenen, [['AW-TEST', 'G-TEST']],
+    'boşta kalma API\'si olmayan tarayıcıda etiket HİÇ yüklenmiyor: o ziyaretçiler ölçümden düşer.');
+});
+
+test('betik `load`tan SONRA çalışırsa yine yükleniyor (readyState=complete)', () => {
+  /* ⚠️ Bu dal sessizce ölürse `load` olayını kaçıran her sayfa görüntülemesi
+     kaybolur ve arıza yalnız yavaş bağlantılarda görünür. */
+  const o = ortam({ readyState: 'complete' });
+  o.sirala();
+  o.saatiBosalt();
+  o.bostayaGec();
+  assert.deepEqual(o.yuklenen, [['AW-TEST', 'G-TEST']],
+    '`load` çoktan geçmişken zincir hiç başlamıyor.');
+});
+
+test('SUPAP 1: ilk etkileşim etiketi hemen yüklüyor', () => {
+  for (const tip of ['pointerdown', 'keydown', 'touchstart', 'wheel']) {
+    const o = ortam();
+    o.sirala();
+    o.etkilesim(tip);
+    assert.deepEqual(o.yuklenen, [['AW-TEST', 'G-TEST']],
+      `${tip} supabı çalışmıyor: okumadan kaydırıp çıkan ziyaretçi sayılmaz.`);
+  }
+});
+
+test('SUPAP 2: sekme gizlenince etiket yükleniyor (sayfayı terk etme)', () => {
+  const o = ortam();
+  o.sirala();
+  o.gorunurluk('hidden');
+  assert.deepEqual(o.yuklenen, [['AW-TEST', 'G-TEST']],
+    'sayfa terk edilirken etiket yüklenmiyor: hızlı çıkan ziyaretçi hiç sayılmaz.');
+});
+
+test('sekme GÖRÜNÜR olduğunda supap tetiklenmiyor', () => {
+  const o = ortam();
+  o.sirala();
+  o.gorunurluk('visible');
+  assert.deepEqual(o.yuklenen, [], 'visibilitychange yönü kontrol edilmiyor.');
+});
+
+test('BANT TUZAĞI: bant/panel içindeki tıklama supap DEĞİL', () => {
+  /* ⚠️⚠️ "Reddet"e basmak da bir `pointerdown` üretiyor. Ayrım olmasaydı etiket
+     tam da REDDEDİLMEDEN ÖNCE yüklenir, ardından `karar()` içindeki
+     `etiketYuklendi` dalı sayfayı gereksiz yere yenilerdi. */
+  for (const nerede of ['bant', 'dlg']) {
+    const o = ortam();
+    o.sirala();
+    o.etkilesim('pointerdown', nerede);
+    assert.deepEqual(o.yuklenen, [],
+      `${nerede} içindeki tıklama etiketi tetikliyor: reddetmeden önce yükleniyor demektir.`);
+  }
+  /* Bant dışına basınca yine çalışmalı — kapı kapanıp kalmasın. */
+  const o = ortam();
+  o.sirala();
+  o.etkilesim('pointerdown', 'bant');
+  o.etkilesim('pointerdown');
+  assert.deepEqual(o.yuklenen, [['AW-TEST', 'G-TEST']],
+    'bant içi tıklamadan sonra supap kalıcı olarak kapanmış.');
+});
+
+test('supaplar birden çok kez ateşlense de etiket BİR KEZ yükleniyor', () => {
+  const o = ortam();
+  o.sirala();
+  o.etkilesim('pointerdown');
+  o.etkilesim('wheel');
+  o.gorunurluk('hidden');
+  o.load();
+  o.saatiBosalt();
+  o.bostayaGec();
+  assert.equal(o.yuklenen.length, 1,
+    'etiket birden fazla kez yükleniyor: Google "sayfa başına tek Google etiketi" diyor.');
+});
+
+test('yükleme olunca dinleyiciler sökülüyor (sızıntı bırakmıyor)', () => {
+  const o = ortam();
+  o.sirala();
+  assert.ok(o.kalanDoc() > 0, 'hiç dinleyici kurulmamış.');
+  o.etkilesim('pointerdown');
+  assert.equal(o.kalanDoc(), 0,
+    'etiket yüklendikten sonra dinleyiciler duruyor: her kaydırmada boşa çağrı üretirler.');
+});

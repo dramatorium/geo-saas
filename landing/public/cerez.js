@@ -213,6 +213,84 @@
     document.head.appendChild(s);
   }
 
+  /* ——— ETİKETİ İLK BOYAMADAN SONRAYA ALAN ZAMANLAYICI (08-21) ———
+     ⚠️⚠️ NE DEĞİŞMİYOR: etiket hâlâ rızadan BAĞIMSIZ, HER sayfada yükleniyor
+        ("advanced" kip — gerekçesi `basla()` içindeki nota yazılı, o bir
+        kullanıcı kararı) ve `consent default` hâlâ dört sinyalde de `denied`.
+        Değişen TEK şey ZAMANLAMA. Kipi geri almıyorum.
+     ⚠️⚠️ NEDEN: gtag/js iki dosya, 329 KB. `DOMContentLoaded`ta çağrılınca
+        (ölçülen: 637 ms) tam LCP penceresinin ortasına düşüyor ve Lighthouse'un
+        1638 Kbps benzetiminde borunun ~1,9 saniyesini yiyor.
+        ÖLÇÜLDÜ (Lighthouse mobil, canlı, `--blocked-url-patterns`):
+          taban            skor 69 · LCP 6,8 sn
+          etiket engelli   skor 83 · LCP 4,0 sn
+          video engelli    skor 69 · LCP 6,9 sn   ← hero videosu MASUM
+          font engelli     skor 73 · LCP 5,9 sn
+        Yani mobil skorun tek büyük kalemi bu iki dosyanın ZAMANLAMASI.
+     ⚠️⚠️ ÜÇ EMNİYET SUPABI VAR, ÜÇÜNÜ DE SİLME. Gecikme tek başına bırakılırsa
+        sayfayı hemen terk eden ziyaretçi HİÇ sayılmaz:
+          1) `load` + boşta kalma  → asıl yol (aşağıdaki iki sabit)
+          2) ilk gerçek etkileşim  → okumadan kaydıran/dokunan ziyaretçi
+          3) sekmenin gizlenmesi   → sayfayı terk etme
+        Ayrıca rıza verildiğinde (`karar`) ve dönüşüm gönderilirken
+        (`donusumGonder`) doğrudan çağrılıyor.
+     ⚠️ BANT İÇİNDEKİ ETKİLEŞİM SUPAP DEĞİL, bilerek. "Reddet"e basmak da bir
+        `pointerdown` üretiyor; supap ayrım yapmasaydı etiket tam da
+        reddedilmeden ÖNCE yüklenir, ardından `karar()` içindeki
+        `etiketYuklendi` dalı sayfayı gereksiz yere yenilerdi. */
+  var ETIKET_BEKLEME = 1200; // ms — `load` sonrası ek bekleme
+  var ETIKET_TAVAN = 2000; // ms — boşta kalma hiç gelmezse zorla yükle
+
+  function etiketiSimdiYukle() {
+    etiketiYukle([ADS_KIMLIK, GA_KIMLIK]);
+  }
+
+  function etiketiSirala() {
+    var bitti = false;
+    var OLAYLAR = ['pointerdown', 'keydown', 'touchstart', 'wheel'];
+
+    function calistir() {
+      if (bitti) return;
+      bitti = true;
+      for (var i = 0; i < OLAYLAR.length; i++) {
+        document.removeEventListener(OLAYLAR[i], etkilesim, true);
+      }
+      document.removeEventListener('visibilitychange', gizlendi, true);
+      etiketiSimdiYukle();
+    }
+
+    function etkilesim(e) {
+      var h = e && e.target;
+      /* Bant ve ayar penceresi HARİÇ (yukarıdaki nota bak). `bant`/`dlg` bu
+         noktada henüz null olabilir — `var` hoisting'i yüzünden erişim güvenli,
+         null kontrolü o yüzden var. */
+      if (h && bant && bant.contains(h)) return;
+      if (h && dlg && dlg.contains(h)) return;
+      calistir();
+    }
+
+    function gizlendi() {
+      if (document.visibilityState === 'hidden') calistir();
+    }
+
+    for (var i = 0; i < OLAYLAR.length; i++) {
+      document.addEventListener(OLAYLAR[i], etkilesim, { capture: true, passive: true });
+    }
+    document.addEventListener('visibilitychange', gizlendi, true);
+
+    function bostaYukle() {
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(calistir, { timeout: ETIKET_TAVAN });
+      } else {
+        setTimeout(calistir, ETIKET_TAVAN);
+      }
+    }
+    function loadSonrasi() { setTimeout(bostaYukle, ETIKET_BEKLEME); }
+
+    if (document.readyState === 'complete') loadSonrasi();
+    else window.addEventListener('load', loadSonrasi, { once: true });
+  }
+
   function rizayiUygula(reklam) {
     if (!reklam) return;
     gtag('consent', 'update', {
@@ -229,7 +307,12 @@
          bu yüzden birini değiştiren diğerini de değiştirmek zorunda. */
       analytics_storage: 'granted'
     });
-    etiketiYukle([ADS_KIMLIK, GA_KIMLIK]);
+    /* ⚠️ ETİKET YÜKLEMESİ BURADAN ÇIKARILDI (08-21). Bu fonksiyon yalnız RIZA
+       SİNYALİ gönderiyor; yüklemenin ne zaman olacağı `etiketiSirala`nın işi.
+       Burada dururken kayıtlı rızası olan DÖNEN ziyaretçide `basla()` zinciri
+       etiketi yine `DOMContentLoaded`ta yüklüyor, yani gecikme o ziyaretçi için
+       hiç çalışmıyordu. Rıza YENİ verildiğinde beklemenin anlamı yok; oradaki
+       hemen-yükleme çağrısı `karar()` içinde, tıklamanın yanında duruyor. */
   }
 
   /* ⚠️ RIZA GERİ ÇEKİLİRSE YAZILMIŞ ÇEREZİ TEMİZLE. Sadece etiketi bir daha
@@ -422,6 +505,10 @@
     if (dlg && dlg.open) dlg.close();
     if (reklam) {
       rizayiUygula(true);
+      /* Rıza AZ ÖNCE verildi: beklemenin anlamı kalmadı, etiketi hemen yükle.
+         `consent update` bir üstteki satırda kuyruğa girdi, yani etiket açılır
+         açılmaz doğru sinyalle başlıyor. */
+      etiketiSimdiYukle();
     } else {
       reklamIzleriniSil();
       /* Etiket bu oturumda yüklendiyse bellekten kaldırılamaz; temiz durum için
@@ -595,6 +682,12 @@
        iki kez gelirse Ads ikincisini saymaz). Çağıranın damgası birinci savunma,
        bu ikincisi. */
     if (s.islemKimligi) yuk.transaction_id = String(s.islemKimligi);
+    /* ⚠️ ETİKET HÂLÂ SIRADAYSA ONU BEKLETME (08-21). Olay `dataLayer` kuyruğuna
+       giriyor ve etiket yüklenince gidiyor, yani veri kaybolmuyor; ama dönüşüm
+       bu ürünün en pahalı sinyali ve kullanıcı `/tesekkur` sayfasında birkaç
+       saniye kalıp çıkabilir. Yüklemeyi öne almanın maliyeti yok: bu noktada
+       LCP çoktan geçti. */
+    etiketiSimdiYukle();
     window.gtag('event', 'conversion', yuk);
     return true;
   }
@@ -632,8 +725,11 @@
           bu kipte o cümle YALAN olurdu. Üçü birden değiştirildi. Kipi geri
           alırsan metinleri de geri al, ayrışmasınlar.
        ⚠️ `BANT_KAPALI` (yani `/odeme`) DAHİL: Google "her sayfa" diyor ve o sayfa
-          da bir sayfa. Orada yalnız BANT gösterilmiyor, etiket yükleniyor. */
-    etiketiYukle([ADS_KIMLIK, GA_KIMLIK]);
+          da bir sayfa. Orada yalnız BANT gösterilmiyor, etiket yükleniyor.
+       ⚠️ 08-21: ÇAĞRI `etiketiSirala`YA DÖNDÜ. "Her sayfada yüklenir" kuralı
+          aynen duruyor, yalnız yükleme ilk boyamadan sonraya alındı; gerekçe ve
+          ölçüm o fonksiyonun başında. */
+    etiketiSirala();
 
     var k = kararOku();
     if (k) { rizayiUygula(k.reklam); return; }

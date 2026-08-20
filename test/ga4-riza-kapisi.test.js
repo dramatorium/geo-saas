@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { fonksiyonKaynagi } from './helpers/panelKaynak.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = (p) => readFileSync(path.join(root, p), 'utf8');
@@ -43,14 +44,25 @@ for (const dosya of KOPYALAR) {
     assert.ok(!/<script[^>]*googletagmanager/i.test(kaynak),
       'ham Google bloğu yapıştırılmış: yükleyici iki kez eklenir ve consent sırası bozulur.');
 
-    /* ADVANCED KİP: yükleme `basla()` içinden KOŞULSUZ yapılıyor, yani rıza
-       kararından bağımsız. Bu çağrı kaldırılırsa GA4 rıza verilene kadar hiç
-       veri görmez ve Google etiketi doğrulayamaz. */
+    /* ADVANCED KİP: yükleme `basla()` içinden KOŞULSUZ tetikleniyor, yani rıza
+       kararından bağımsız. Bu tetik kaldırılırsa GA4 rıza verilene kadar hiç
+       veri görmez ve Google etiketi doğrulayamaz.
+       ⚠️⚠️ KURALA BAĞLI, ÇAĞRININ ADINA DEĞİL (08-21 düzeltmesi). Eskiden burada
+          birebir `etiketiYukle([ADS_KIMLIK, GA_KIMLIK])` dizgisi aranıyordu;
+          yükleme ilk boyamadan sonraya alınıp `etiketiSirala()`ya taşınınca bu
+          nöbetçi, DAVRANIŞ hiç değişmediği hâlde kırmızıya döndü. Korunan kural
+          şu ve yalnız bu: tetik KARAR OKUMADAN ÖNCE ve KOŞULSUZ.
+          Zincirin gerçekten yüklemeye vardığı, iki kimliği birlikte götürdüğü ve
+          veri kaybetmediği `test/etiket-gecikmesi.test.js`te ÇALIŞTIRILARAK
+          doğrulanıyor; burası yalnız koşulsuzluğu kolluyor. */
     const basla = kaynak.slice(kaynak.indexOf('function basla()'));
     const govde = basla.slice(0, basla.indexOf('\n  }'));
-    assert.match(govde, /etiketiYukle\(\[ADS_KIMLIK, GA_KIMLIK\]\)/,
-      'basla() etiketi koşulsuz yüklemiyor: Google talimatı "her sayfa" diyor.');
-    assert.ok(govde.indexOf('etiketiYukle') < govde.indexOf('kararOku'),
+    const tetik = govde.search(/etiketi(Sirala|SimdiYukle|Yukle)\s*\(/);
+    assert.notEqual(tetik, -1,
+      'basla() etiketi hiç tetiklemiyor: Google talimatı "her sayfa" diyor.');
+    assert.ok(!/\bif\s*\([^\n]*\)\s*etiketi(Sirala|SimdiYukle|Yukle)\s*\(/.test(govde),
+      'tetikleme bir koşula bağlanmış; advanced kipte koşulsuz olmalı.');
+    assert.ok(tetik < govde.indexOf('kararOku'),
       'yükleme karar okumaya bağlanmış; koşulsuz olmalı.');
   });
 
@@ -62,8 +74,15 @@ for (const dosya of KOPYALAR) {
     const uygula = kaynak.slice(kaynak.indexOf('function rizayiUygula'), kaynak.indexOf('function reklamIzleriniSil'));
     assert.match(uygula, /analytics_storage:\s*'granted'/,
       'rıza verilince analiz açılmıyor; GA4 yüklenir ama ölçmez.');
-    assert.match(uygula, /etiketiYukle\(\[ADS_KIMLIK, GA_KIMLIK\]\)/,
-      'rızayla iki ürün birden yapılandırılmıyor.');
+    /* ⚠️⚠️ "RIZA GELİNCE ETİKET HEMEN YÜKLENİR" KURALI DURUYOR, YERİ DEĞİŞTİ
+       (08-21). Yükleme `rizayiUygula`dan çıkarıldı: orada dururken kayıtlı
+       rızası olan DÖNEN ziyaretçide `basla()` zinciri etiketi yine
+       `DOMContentLoaded`ta yüklüyordu, yani gecikme o ziyaretçide hiç
+       çalışmıyordu. Çağrı `karar()` içine, tıklamanın yanına alındı; kullanıcı
+       "kabul"e bastığı anda beklemenin bir anlamı yok. */
+    const kararGovde = fonksiyonKaynagi('function karar(reklam)', kaynak);
+    assert.match(kararGovde, /rizayiUygula\(true\)[\s\S]*?etiketiSimdiYukle\(\)/,
+      'rıza verilince etiket hemen yüklenmiyor: kullanıcı kabul etti ama ölçüm gecikmede bekliyor.');
   });
 
   test(`${dosya}: rıza geri çekilince GA çerezleri de siliniyor`, () => {

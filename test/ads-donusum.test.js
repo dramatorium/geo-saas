@@ -463,6 +463,11 @@ test('app.js içinde Ads dönüşüm gönderimi kalmadı', () => {
 /** @param riza `null` (karar yok) | true (pazarlama açık) | false (reddedildi) */
 function donusumOrtami(riza) {
   const olaylar = [];
+  /* ⚠️ `etiketiSimdiYukle` de enjekte ediliyor (08-21): etiket ilk boyamadan
+     sonraya alınınca `donusumGonder` onu doğrudan çağırır oldu, çünkü dönüşüm
+     bu ürünün en pahalı sinyali ve ziyaretçi `/tesekkur`ta birkaç saniye kalıp
+     çıkabiliyor. Enjekte edilmezse test ReferenceError ile patlıyor. */
+  const yuklemeler = [];
   const win = { gtag: (...a) => olaylar.push(a), dataLayer: [] };
   const govde = [
     parcaKaynagi(CEREZ, 'var ADS_DONUSUMLERI = {', 'var _betik'),
@@ -470,26 +475,34 @@ function donusumOrtami(riza) {
     'return donusumGonder;',
   ].join('\n');
   // eslint-disable-next-line no-new-func
-  const fn = new Function('window', 'kararOku', govde)(
+  const fn = new Function('window', 'kararOku', 'etiketiSimdiYukle', govde)(
     win,
     () => (riza === null ? null : { v: 1, reklam: riza }),
+    () => yuklemeler.push(1),
   );
-  return { fn, olaylar };
+  return { fn, olaylar, yuklemeler };
 }
 
 test('rıza YOKKEN dönüşüm olayı HİÇ gönderilmiyor', () => {
   for (const riza of [null, false]) {
-    const { fn, olaylar } = donusumOrtami(riza);
+    const { fn, olaylar, yuklemeler } = donusumOrtami(riza);
     assert.equal(fn('abonelik', { deger: 10000 }), false);
     assert.deepEqual(olaylar, [],
       'gtag kuyruğa itiliyor; etiket sonradan yüklenince olay GEÇ DE OLSA gider.');
+    /* Rıza kapısı, etiketi öne çekme çağrısından ÖNCE olmalı: rıza yoksa
+       dönüşüm yüzünden yükleme hızlandırılmaz. */
+    assert.deepEqual(yuklemeler, [], 'rıza yokken dönüşüm etiketi öne çekiyor.');
   }
 });
 
 test('rıza varken olay bir kez gidiyor: send_to + gerçek tutar + TRY', () => {
-  const { fn, olaylar } = donusumOrtami(true);
+  const { fn, olaylar, yuklemeler } = donusumOrtami(true);
   assert.equal(fn('abonelik', { deger: 10000, islemKimligi: 'pay-1' }), true);
   assert.equal(olaylar.length, 1);
+  /* ⚠️ DÖNÜŞÜM ETİKETİ BEKLETMİYOR (08-21). Olay `dataLayer` kuyruğuna girip
+     etiket yüklenince gitse de, ziyaretçi o ana kadar sayfadan çıkabilir. */
+  assert.equal(yuklemeler.length, 1,
+    'dönüşümde etiket öne çekilmiyor: olay kuyrukta beklerken ziyaretçi çıkarsa dönüşüm kaybolur.');
   const [tip, ad, yuk] = olaylar[0];
   assert.equal(tip, 'event');
   assert.equal(ad, 'conversion');
@@ -581,23 +594,26 @@ test('bant kapalı kipte KAYITLI rıza yine uygulanıyor (etiket yüklenebiliyor
     fonksiyonKaynagi('function basla()', CEREZ),
     'return basla;',
   ].join('\n');
-  /* ⚠️ `etiketiYukle` + kimlikler de enjekte ediliyor: 08-15'te "advanced" kipe
-     geçildi ve `basla()` etiketi KOŞULSUZ yüklüyor. Enjekte edilmezse test
-     ReferenceError ile patlıyordu. */
-  const cagri = { riza: [], bant: 0, yuklenen: [] };
+  /* ⚠️ `etiketiSirala` da enjekte ediliyor: 08-15'te "advanced" kipe geçildi ve
+     `basla()` etiketi KOŞULSUZ tetikliyor. Enjekte edilmezse test
+     ReferenceError ile patlıyordu.
+     ⚠️ 08-21: enjekte edilen ad `etiketiYukle` değil `etiketiSirala`. Yükleme
+        ilk boyamadan sonraya alındı; `basla()` artık zamanlayıcıyı çağırıyor.
+        BU TESTİN KURALI DEĞİŞMEDİ — "üç senaryoda da koşulsuz tetiklenir".
+        Zamanlayıcının gerçekten yüklemeye vardığı ve İKİ KİMLİĞİ birlikte
+        götürdüğü `test/etiket-gecikmesi.test.js`te çalıştırılarak ölçülüyor. */
+  const cagri = { riza: [], bant: 0, tetik: 0 };
   const kur = (BANT_KAPALI, karar) => {
     // eslint-disable-next-line no-new-func
     const fn = new Function(
       'kararOku', 'rizayiUygula', 'bandiGoster', 'BANT_KAPALI',
-      'etiketiYukle', 'ADS_KIMLIK', 'GA_KIMLIK', govde,
+      'etiketiSirala', govde,
     )(
       () => karar,
       (r) => cagri.riza.push(r),
       () => { cagri.bant += 1; },
       BANT_KAPALI,
-      (liste) => cagri.yuklenen.push(liste),
-      'AW-TEST',
-      'G-TEST',
+      () => { cagri.tetik += 1; },
     );
     fn();
   };
@@ -609,12 +625,9 @@ test('bant kapalı kipte KAYITLI rıza yine uygulanıyor (etiket yüklenebiliyor
   kur(false, null);
   assert.equal(cagri.bant, 1, 'Diğer sayfalarda bant hâlâ çıkmalı (rıza sorulacak yer orası).');
 
-  /* ADVANCED KİP: etiket ÜÇ turda da yüklenmiş olmalı, karar olsun olmasın ve
+  /* ADVANCED KİP: etiket ÜÇ turda da tetiklenmiş olmalı, karar olsun olmasın ve
      bant kapalı olsun olmasın. Google'ın kurulum talimatı "her sayfa" diyor;
      kullanıcı kararı bu (gerekçe ve bedeli cerez.js başında). */
-  assert.equal(cagri.yuklenen.length, 3,
-    'etiket koşulsuz yüklenmiyor: rıza vermemiş ziyaretçide GA4 hiç veri görmez ve Google etiketi doğrulayamaz.');
-  for (const liste of cagri.yuklenen) {
-    assert.deepEqual(liste, ['AW-TEST', 'G-TEST'], 'iki ürün birden yapılandırılmıyor.');
-  }
+  assert.equal(cagri.tetik, 3,
+    'etiket koşulsuz tetiklenmiyor: rıza vermemiş ziyaretçide GA4 hiç veri görmez ve Google etiketi doğrulayamaz.');
 });
