@@ -107,3 +107,17 @@ test('⚠️ Dockerfile hâlâ bayraksız `npm run build:js` çağırıyor (kap�
   const df = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
   assert.match(df, /RUN npm run build:js\s*$/m, 'imaj derleme adımı değişmiş');
 });
+
+test('⚠️⚠️ TEST YALITIMI SABİTLENDİ (`--test-isolation=process`)', () => {
+  /* İki test dosyası (`google-iki-asamali`, `gsc-baglanti-cerezi`,
+     `google-state-tarayici-bagi`) kendi süreçlerinde `process.env`e Google
+     anahtarı yazıyor; beş GSC testi ise o anahtarların BOŞ olmasına dayanıyor.
+     Bugün çalışıyor çünkü Node dosya başına ayrı süreç açıyor — ama bu
+     VARSAYILAN, sözleşme değil. Varsayılan değişirse ya da biri
+     `--test-isolation=none` eklerse o beş test sahte-kırmızıya döner ve sebebi
+     bulmak saatler alır. Bayrak artık açıkça yazılı. */
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.match(pkg.scripts.test, /--test-isolation=process/,
+    'test yalıtımı varsayılana bırakılmış: env yazan dosyalar birbirine sızabilir');
+  assert.ok(!/--test-isolation=none/.test(pkg.scripts.test), 'yalıtım kapatılmış');
+});

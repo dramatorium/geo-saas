@@ -27,7 +27,25 @@ import logger from '../logger.js';
  *   `kodIstendi:true` → kullanıcı henüz kod göndermedi, oturum AÇILMAMALI.
  */
 export async function ikiAsamaliDogrula(user, girdi = {}, { db = prisma } = {}) {
-  if (!user?.totpEnabled) return { ok: true };
+  /* ⚠️⚠️ ALAN EKSİKSE FIRLATIYOR, "kapalı" SAYMIYOR (08-20 denetim bulgusu).
+     Eski satır `if (!user?.totpEnabled) return { ok: true }` idi ve çağıran
+     `totpEnabled`i `select` etmeyi unutursa değer `undefined` olup fonksiyon
+     KOD SORMADAN geçiriyordu. Ölçüldü: `googleAuthController`ın select'inden
+     alan düşürülünce `POST /google/2fa` hiçbir kod olmadan token üretiyor ve
+     tüm süit yeşil kalıyordu — çünkü `test/helpers/fakePrisma.js` `select`i
+     hiç uygulamıyor, yani bu sınıfın tamamı testte görünmez.
+     Bu, deponun 4 numaralı tekrar eden hata sınıfı (eksik alan → `undefined`)
+     ve düzeltilen açığın kendisi de o sınıftandı. Kimlik kodunda varsayılan
+     yön AÇIK olamaz. */
+  if (!user || typeof user !== 'object' || !('totpEnabled' in user)) {
+    throw new Error('ikiAsamaliDogrula: `totpEnabled` seçilmemiş — çağıranın select`ine ekle (fail-open riski).');
+  }
+  if (user.totpEnabled !== true) return { ok: true };
+  /* Bayrak açıkken sır ya da yedek kod alanları eksikse doğrulama YAPILAMAZ;
+     sessizce reddetmek yerine sebebi söylüyoruz (yine kapalı taraf). */
+  if (!('totpSecret' in user) || !('totpBackupCodes' in user)) {
+    throw new Error('ikiAsamaliDogrula: `totpSecret`/`totpBackupCodes` seçilmemiş — doğrulama yapılamaz.');
+  }
 
   const totpToken = typeof girdi.totpToken === 'string' ? girdi.totpToken : '';
   const backupCode = typeof girdi.backupCode === 'string' ? girdi.backupCode : '';

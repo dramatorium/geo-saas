@@ -31,16 +31,16 @@ import logger from '../services/logger.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { signToken } from '../middleware/auth.js';
 import { issueRefreshToken } from '../services/auth/refreshTokens.js';
-import { recordAudit } from '../services/audit/auditLog.js';
+import { recordAudit, countRecentAuthFailures } from '../services/audit/auditLog.js';
 import {
   isGoogleLoginConfigured,
   buildLoginConsentUrl,
   exchangeCodeForGoogleProfile,
 } from '../services/auth/googleAuth.js';
-import { googleHesabiCoz } from '../services/auth/googleHesap.js';
+import { googleHesabiCoz, googleBagiUygula } from '../services/auth/googleHesap.js';
 import { ikiAsamaliDogrula } from '../services/auth/ikiAsamali.js';
 import {
-  nonceUret, nonceOzeti, cerezOku, cerezYaz as cerezYazOrtak,
+  nonceUret, nonceOzeti, cerezAdi, jtiUret, cerezOku, cerezYaz as cerezYazOrtak,
   cerezSil as cerezSilOrtak, nonceEslesiyorMu,
 } from '../services/auth/oauthState.js';
 import prisma from '../services/db/prisma.js';
@@ -53,6 +53,13 @@ const BILET_ONEK = 'google:bilet:';
 const IKI_ASAMA_ONEK = 'google:2fa:';
 /* Kullanıcı authenticator uygulamasını açıp kodu yazacak; 120 sn dar. */
 const IKI_ASAMA_TTL_SN = 300;
+/* ⚠️⚠️ KİLİT EŞİKLERİ PAROLA YOLUYLA AYNI KAYNAKTAN. Gerekçe ve iki kilidin
+   farkı `controllers/authController.js`te uzun uzun yazılı; burada tekrarlanmıyor
+   ki ikisi ayrışmasın. Sayılar `config/env.js` üzerinden ortak. */
+const KILIT_PENCERE_MS = (Number(env.AUTH_LOCK_WINDOW_MIN) || 15) * 60 * 1000;
+const KILIT_EPOSTA_MAX = Number(env.AUTH_LOCK_EMAIL_MAX) || 5;
+const KILIT_IP_MAX = Number(env.AUTH_LOCK_IP_MAX) || 20;
+const KILIT_SERT_MAX = Number(env.AUTH_HARD_LOCK_MAX) || 15;
 const CEREZ_ADI = 'okami_google_bilet';
 /* ⚠️⚠️ STATE ÇEREZİ: `state` JWT'sini İSTEYEN TARAYICIYA BAĞLIYOR. Saldırı
    modeli ve tasarım gerekçesi `services/auth/oauthState.js` başlığında; aynı
@@ -93,11 +100,13 @@ function cerezYaz(res, deger) {
 function cerezSil(res) {
   cerezSilOrtak(res, { ad: CEREZ_ADI, yol: CEREZ_YOLU });
 }
-function stateCereziYaz(res, deger) {
-  cerezYazOrtak(res, { ad: STATE_CEREZ_ADI, yol: STATE_CEREZ_YOLU, deger, saniye: 600 });
+/* ⚠️ Çerez adı state'in `jti`sine bağlı: iki sekmede aynı anda başlatılan iki
+   giriş birbirinin çerezini ezmiyor. Gerekçe `oauthState.js` → `cerezAdi`. */
+function stateCereziYaz(res, jti, deger) {
+  cerezYazOrtak(res, { ad: cerezAdi(STATE_CEREZ_ADI, jti), yol: STATE_CEREZ_YOLU, deger, saniye: 600 });
 }
-function stateCereziniSil(res) {
-  cerezSilOrtak(res, { ad: STATE_CEREZ_ADI, yol: STATE_CEREZ_YOLU });
+function stateCereziniSil(res, jti) {
+  cerezSilOrtak(res, { ad: cerezAdi(STATE_CEREZ_ADI, jti), yol: STATE_CEREZ_YOLU });
 }
 
 /** GET /api/auth/google — Google onay ekranına yönlendir. */
@@ -111,12 +120,13 @@ export async function googleStart(req, res) {
      anlamsızlaştırıyor; kod zaten tek kullanımlık ama state'in de tekrar
      oynatılabilir görünmemesi gerekiyor. */
   const nonce = nonceUret();
+  const jti = jtiUret();
   const state = jwt.sign(
-    { purpose: 'google-login', nonce: nonceOzeti(nonce) },
+    { purpose: 'google-login', nonce: nonceOzeti(nonce), jti },
     env.JWT_SECRET,
     { expiresIn: STATE_TTL },
   );
-  stateCereziYaz(res, nonce);
+  stateCereziYaz(res, jti, nonce);
   const loginHint = typeof req.query?.email === 'string' ? req.query.email.slice(0, 200) : null;
   return res.redirect(302, buildLoginConsentUrl({ state, loginHint }));
 }
@@ -131,10 +141,18 @@ export async function googleCallback(req, res, _next, { cache, requestFn } = {})
 
   /* ⚠️⚠️ ÇEREZ ÖNCE OKUNUP HER HÂLDE SİLİNİYOR: başarısız denemede de tek
      kullanımlık kalsın, yoksa saldırgan aynı çerezle tekrar deneyebilirdi. */
-  const stateNonce = cerezOku(req, STATE_CEREZ_ADI);
-  stateCereziniSil(res);
+  /* ⚠️ Çerez adı state'ten çözülüyor, o yüzden state ÖNCE doğrulanıyor; ama
+     imzası geçersiz bir state'ten ad türetmemek için `jti` yalnız doğrulama
+     BAŞARILI olunca kullanılıyor. */
+  let claims = null;
   try {
-    const claims = jwt.verify(String(req.query?.state || ''), env.JWT_SECRET, { algorithms: ['HS256'] });
+    claims = jwt.verify(String(req.query?.state || ''), env.JWT_SECRET, { algorithms: ['HS256'] });
+  } catch {
+    return res.redirect(302, girisAdresi('state'));
+  }
+  const stateNonce = cerezOku(req, cerezAdi(STATE_CEREZ_ADI, claims?.jti));
+  stateCereziniSil(res, claims?.jti);
+  try {
     if (claims?.purpose !== 'google-login') return res.redirect(302, girisAdresi('state'));
     /* Bu tarayıcı bu akışı gerçekten başlattı mı? Gerekçe `oauthState.js`te. */
     if (!nonceEslesiyorMu(claims.nonce, stateNonce)) {
@@ -154,7 +172,12 @@ export async function googleCallback(req, res, _next, { cache, requestFn } = {})
 
   let cozum;
   try {
-    cozum = await googleHesabiCoz(profil);
+    /* ⚠️⚠️ `bagiKur:false`: hesap ÇÖZÜLÜYOR ama Google kimliğinin hesaba
+       BAĞLANMASI yazılmıyor. Gerekçe `services/auth/googleHesap.js`te: 2FA
+       kapısından önce yazmak, ikinci adımda takılan saldırganın kimliğini bile
+       kurbanın hesabına kalıcı olarak bağlıyordu. Yazım TOTP yoksa hemen
+       aşağıda, varsa ikinci adımdan sonra yapılıyor. */
+    cozum = await googleHesabiCoz(profil, { bagiKur: false });
   } catch (err) {
     if (err?.kod === 'GOOGLE_BASKA_HESABA_BAGLI') return res.redirect(302, girisAdresi('baska-hesap'));
     throw err;
@@ -175,7 +198,13 @@ export async function googleCallback(req, res, _next, { cache, requestFn } = {})
   const anahtar = `${BILET_ONEK}${bilet}`;
 
   if (user.totpEnabled) {
-    await cacheSet(anahtar, { asama: '2fa', userId: user.id, yeni, parolaIptal, ad: user.name || '' }, BILET_TTL_SN);
+    await cacheSet(anahtar, {
+      asama: '2fa', userId: user.id, yeni, parolaIptal, ad: user.name || '',
+      /* Ertelenen bağlama ikinci adımdan sonra uygulanacak; hangi Google
+         kimliğinin bağlanacağı bilette duruyor. Bilet `HttpOnly` çerezle
+         veriliyor ve 120 sn yaşıyor. */
+      bagBekliyor: Boolean(cozum.bagBekliyor), googleSub: profil.sub, baglandi,
+    }, BILET_TTL_SN);
     if (!(await cacheGet(anahtar))) {
       logger.error('[google] bilet saklanamadı, giriş açılmadı');
       return res.redirect(302, girisAdresi('bilet'));
@@ -189,14 +218,21 @@ export async function googleCallback(req, res, _next, { cache, requestFn } = {})
     return res.redirect(302, `${kok}${yeni ? '/kurulum' : '/dashboard'}?google=1`);
   }
 
-  const token = signToken(user);
-  const { rawToken: refreshToken } = await issueRefreshToken(user.id);
+  /* TOTP yok: ertelenen bağlama burada uygulanıyor, oturum ondan sonra açılıyor
+     (aksi hâlde `sessionVersion` artışı yeni token'ı anında geçersizlerdi). */
+  let sonKullanici = user;
+  if (cozum.bagBekliyor) {
+    const uygulandi = await googleBagiUygula(user.id, profil.sub);
+    sonKullanici = uygulandi.user;
+  }
+  const token = signToken(sonKullanici);
+  const { rawToken: refreshToken } = await issueRefreshToken(sonKullanici.id);
 
   await cacheSet(anahtar, {
-    token, refreshToken, role: user.role, workspaceId: user.workspaceId, yeni, parolaIptal,
+    token, refreshToken, role: sonKullanici.role, workspaceId: sonKullanici.workspaceId, yeni, parolaIptal,
     /* Google zaten adı verdi; sihirbaz fatura formunu bununla dolduruyor.
        Aynı bilgiyi ikinci kez sormamak kayıt akışının da kuralı. */
-    ad: user.name || '',
+    ad: sonKullanici.name || '',
   }, BILET_TTL_SN);
   /* ⚠️⚠️ YAZMA GERİ OKUNARAK DOĞRULANIYOR, DÖNÜŞ DEĞERİNE BAKILMIYOR.
      `cacheSet` hatayı YUTUYOR ve her hâlde `undefined` dönüyor (o modül bir
@@ -248,9 +284,21 @@ export async function googleExchange(req, res, _next, { cache } = {}) {
      diyor ve kod olmadan hiçbir işe yaramıyor. */
   if (veri && veri.asama === '2fa') {
     const dogrulamaBileti = crypto.randomBytes(32).toString('base64url');
-    await cacheSet(`${IKI_ASAMA_ONEK}${dogrulamaBileti}`, {
+    const ikiAsamaAnahtari = `${IKI_ASAMA_ONEK}${dogrulamaBileti}`;
+    await cacheSet(ikiAsamaAnahtari, {
       userId: veri.userId, yeni: veri.yeni, parolaIptal: veri.parolaIptal, ad: veri.ad || '',
+      bagBekliyor: veri.bagBekliyor, googleSub: veri.googleSub, baglandi: veri.baglandi,
     }, IKI_ASAMA_TTL_SN);
+    /* ⚠️⚠️ YAZMA GERİ OKUNARAK DOĞRULANIYOR (08-20 denetim bulgusu). `cacheSet`
+       hatayı YUTUYOR ve her hâlde `undefined` dönüyor; bu dosyada aynı tuzak
+       iki yerde zaten biliniyor ve orada geri okunuyordu, yeni dal o korumayı
+       almamıştı. Sonuç: Redis kesintisinde panel bir bilet alır, kullanıcı
+       DOĞRU kodu girer ve sunucu "Doğrulama süresi doldu" der — bilet süresi
+       dolmadı, hiç yazılmadı. Arıza yanlış katmanda aranır. */
+    if (!(await cacheGet(ikiAsamaAnahtari))) {
+      logger.error('[google] 2FA doğrulama bileti saklanamadı');
+      throw new AppError('Giriş oturumu açılamadı. Birkaç saniye sonra tekrar deneyin.', 503, { code: 'GOOGLE_TICKET_STORE_FAILED' });
+    }
     return res.status(200).json({ error: false, totpRequired: true, dogrulamaBileti });
   }
   if (!veri?.token) {
@@ -301,23 +349,70 @@ export async function googleIkiAsamali(req, res, _next, { cache } = {}) {
   });
   if (!user) throw new AppError('Kullanıcı bulunamadı.', 404);
 
+  /* ⚠️⚠️ HESAP KİLİDİ BURADA DA VAR (08-20 denetim bulgusu). Bu uç kod DENEMESİ
+     kabul eden tek Google ucu ve eklendiğinde parola yolundaki kilidin hiçbiri
+     yoktu: tek fren `authLimiter` (10/dk, IP) idi, yani tur başına iki istekle
+     ~5 tahmin/dk. TOTP penceresi `window:1` olduğu için herhangi bir anda üç
+     kod geçerli; IP başına günde ~%2, IP döndürülünce gün mertebesi. Parola
+     yolunda aynı saldırgan 15 dakikada sert kilide çarpıyordu.
+     ⚠️ AUDIT ADI `login_2fa_failed`: kilit sayacı (`AUTH_FAIL_ACTIONS`) bu adı
+        sayıyor. Eski ad (`google_2fa_failed`) listede olmadığı için başarısız
+        denemeler sayaca HİÇ girmiyordu, yani kilit körelmiş olurdu. */
+  const fails = await countRecentAuthFailures({ email: user.email, ip: req.ip, withinMs: KILIT_PENCERE_MS });
+  const sertKilit = fails.byEmailIp >= KILIT_SERT_MAX || fails.byIp >= KILIT_IP_MAX;
+  if (sertKilit) {
+    await recordAudit({ action: 'login_locked', userId: user.id, ip: req.ip,
+      targetType: 'email', targetId: user.email,
+      meta: { byEmail: fails.byEmail, byIp: fails.byIp, byEmailIp: fails.byEmailIp, sert: true, google: true } });
+    throw new AppError('Çok fazla başarısız giriş denemesi. Lütfen birkaç dakika sonra tekrar deneyin.', 429, {
+      code: 'TOO_MANY_ATTEMPTS',
+    });
+  }
+
   const sonuc = await ikiAsamaliDogrula(user, {
     totpToken: req.body?.totpToken,
     backupCode: req.body?.backupCode,
   });
+
+  /* Yumuşak kilit: yalnız YANLIŞ kodu reddediyor. Sert yapılamaz, çünkü
+     e-postanın tüm IP'ler boyunca sayımı meşru sahibi kilitlemenin aracına
+     dönüşürdü (08-17'de ölçüldü; gerekçe authController'da yazılı). */
+  if (!sonuc.ok && fails.byEmail >= KILIT_EPOSTA_MAX) {
+    await recordAudit({ action: 'login_locked', userId: user.id, ip: req.ip,
+      targetType: 'email', targetId: user.email,
+      meta: { byEmail: fails.byEmail, byIp: fails.byIp, google: true } });
+    throw new AppError('Çok fazla başarısız giriş denemesi. Lütfen birkaç dakika sonra tekrar deneyin.', 429, {
+      code: 'TOO_MANY_ATTEMPTS',
+    });
+  }
   if (!sonuc.ok) {
-    await recordAudit({ action: 'google_2fa_failed', userId: user.id, ip: req.ip,
-      targetType: 'email', targetId: user.email });
+    await recordAudit({ action: 'login_2fa_failed', userId: user.id, ip: req.ip,
+      targetType: 'email', targetId: user.email, meta: { google: true } });
     throw new AppError('Geçersiz 2FA kodu.', 401, { code: 'INVALID_2FA' });
   }
 
-  const token = signToken(user);
-  const { rawToken: refreshToken } = await issueRefreshToken(user.id);
-  await recordAudit({ action: 'google_login', userId: user.id, workspaceId: user.workspaceId,
-    ip: req.ip, targetType: 'email', targetId: user.email, meta: { ikiAsamali: true } });
+  /* ⚠️ ERTELENEN BAĞLAMA ANCAK BURADA UYGULANIYOR: kod doğrulanmadan Google
+     kimliği hesaba yazılmıyor (gerekçe `googleHesap.js` → `bagiKur`). */
+  let sonKullanici = user;
+  if (veri.bagBekliyor && veri.googleSub) {
+    const uygulandi = await googleBagiUygula(user.id, veri.googleSub);
+    sonKullanici = { ...user, ...uygulandi.user };
+  }
+
+  const token = signToken(sonKullanici);
+  const { rawToken: refreshToken } = await issueRefreshToken(sonKullanici.id);
+  /* ⚠️ AKSİYON AYRIMI PAROLA YOLUYLA AYNI: "bu hesaba bir Google kimliği
+     BAĞLANDI" olayı, tam da ertelenen yazımın izlenmesi gereken olayı ve
+     TOTP'li hesaplarda kaydı hiç yoktu. */
+  await recordAudit({
+    action: veri.yeni ? 'google_signup' : (veri.baglandi ? 'google_link' : 'google_login'),
+    userId: sonKullanici.id, workspaceId: sonKullanici.workspaceId,
+    ip: req.ip, targetType: 'email', targetId: sonKullanici.email,
+    meta: { ikiAsamali: true, parolaIptal: Boolean(veri.parolaIptal) },
+  });
 
   return res.status(200).json({
-    error: false, token, refreshToken, role: user.role, workspaceId: user.workspaceId,
+    error: false, token, refreshToken, role: sonKullanici.role, workspaceId: sonKullanici.workspaceId,
     yeni: Boolean(veri.yeni), parolaIptal: Boolean(veri.parolaIptal), ad: veri.ad || '',
   });
 }

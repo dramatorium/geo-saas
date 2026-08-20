@@ -9,6 +9,7 @@
 
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import prisma from '../services/db/prisma.js';
 import {
   LOGIN_SCOPE,
@@ -268,7 +269,12 @@ test('⚠️ dönüş ayakları kimlik kovasını HARCAMIYOR', async () => {
 
   /* Hiçbir uç limitleyicisiz kalmasın: `asyncHandler` doğrudan ikinci argümansa
      o uç sınırsızdır (bu depoda bir kez ölçüldü: onboarding durum ucu). */
-  for (const yol of ['/google', '/google/callback', '/google/exchange']) {
+  /* ⚠️ `/google/2fa` 08-20'de eklendi ve bu listeye KONMAMIŞTI; ölçüldü:
+     `authLimiter` kaldırılınca tüm süit yeşil kalıyordu. Kod DENEMESİ kabul
+     eden tek Google ucu bu, yani korumasını sessizce kaybedebilecek en pahalı
+     uç da bu. Nöbetçinin kendi yorumu "aynı hata bir kez ölçüldü" diyor;
+     ikinci kez aynı testin altında tekrarlandı. */
+  for (const yol of ['/google', '/google/callback', '/google/exchange', '/google/2fa']) {
     assert.match(satir(yol), /Limiter,\s*asyncHandler/, `${yol} hız sınırsız`);
   }
 
@@ -279,4 +285,14 @@ test('⚠️ dönüş ayakları kimlik kovasını HARCAMIYOR', async () => {
   const onek = limitler.match(/googleDonusLimiter = rateLimit\(\{[\s\S]*?makeStore\('([^']+)'\)/)[1];
   const authOnek = limitler.match(/authLimiter = rateLimit\(\{[\s\S]*?makeStore\('([^']+)'\)/)[1];
   assert.notEqual(onek, authOnek, 'iki limitleyici AYNI Redis önekini kullanıyor, kova ayrımı sahte');
+});
+
+test('⚠️⚠️ `/google/2fa` KOD DENEME kovasında (dönüş kovasında DEĞİL)', () => {
+  /* Dönüş ayakları kod denemiyor, o yüzden onların gevşek kovası (30/dk) buraya
+     uymaz: bu uç kaba kuvvete açık tek Google ucu. */
+  const rota = readFileSync(new URL('../routes/auth.js', import.meta.url), 'utf8');
+  const satir = rota.split('\n').find((l) => l.includes("'/google/2fa'"));
+  assert.ok(satir, '/google/2fa rotası yok');
+  assert.match(satir, /authLimiter/, '/google/2fa dar kovada değil');
+  assert.ok(!/googleDonusLimiter/.test(satir), '/google/2fa gevşek dönüş kovasına konmuş');
 });

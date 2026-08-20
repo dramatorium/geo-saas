@@ -32,6 +32,7 @@ import {
   processIyzicoSubscriptionWebhook,
 } from '../services/payments/paymentService.js';
 import { tesekkurJetonuUret, tesekkurJetonuTuket } from '../services/payments/tesekkurJetonu.js';
+import { isIyzicoConfigured } from '../services/payments/iyzicoClient.js';
 import logger from '../services/logger.js';
 
 /**
@@ -57,11 +58,12 @@ function testPaketiKarti() {
       ...pkg,
       limits: getPlanLimits(pkg.plan),
       limitler: getPaketLimitleri(pkg.plan, pkg.id),
-      /* ⚠️ `available` SABİT true: normal hesap `iyzicoGirisPlanRefEnv`e bakıyor
-         ve tek çekim paketinde o alan hiç yok, yani her zaman kapalı görünürdü.
-         Abonelik testinde referanslar zaten `getTestAbonelikPaketi` içinde
-         kontrol edilmiş durumda. */
-      available: true,
+      /* ⚠️ Normal hesap `iyzicoGirisPlanRefEnv`e bakıyor ve tek çekim paketinde o
+         alan hiç yok, yani her zaman kapalı görünürdü. Abonelik testinde
+         referanslar zaten `getTestAbonelikPaketi` içinde kontrol edilmiş.
+         ⚠️ Yine de anahtar SORULUYOR: iyzico yapılandırılmamışken "alınabilir"
+           demek, test paketinde de aynı ölü-valf hatasını üretirdi. */
+      available: isIyzicoConfigured(),
       testPaketi: true,
     }));
 }
@@ -95,9 +97,18 @@ function tekCekimKardesleri() {
       ...pkg,
       limits: getPlanLimits(pkg.plan),
       limitler: getPaketLimitleri(pkg.plan, pkg.id),
-      /* Tek çekimde plan referansı gerekmiyor; iyzico anahtarları varsa
-         (yoksa checkout zaten 503 veriyor) paket alınabilir. */
-      available: true,
+      /* ⚠️⚠️ ANAHTAR GERÇEKTEN SORULUYOR, `true` SABİTLENMİYOR (08-20 denetim
+         düzeltmesi). Tek çekimde iyzico PLAN REFERANSI gerekmiyor, o doğru; ama
+         "referans gerekmiyor"dan "her zaman alınabilir" sonucunu çıkarmak
+         sihirbazdaki ÇIKIŞ VALFİNİ ölü koda çevirdi: panel `alinabilir`ı seçili
+         paketten hesaplıyor, seçili paket abonelik kapalıyken tek çekime
+         geçiyor ve tek çekim koşulsuz `true` olduğu için "Ücretsiz kademeyle
+         devam et" düğmesi HİÇBİR durumda basılmıyordu. iyzico hiç
+         yapılandırılmamış bir kurulumda (dev/staging/self-host) kullanıcı
+         kayıt olup ödeme adımına geliyor, ETKİN bir düğme görüyor, `/odeme`de
+         503 alıyor ve geri dönüş yolu bulamıyordu.
+         ⚠️ `available` bir ÖLÇÜM olmalı, varsayım değil. */
+      available: isIyzicoConfigured(),
     }));
 }
 

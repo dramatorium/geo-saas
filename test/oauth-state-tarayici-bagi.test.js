@@ -85,30 +85,37 @@ test('çerez okuma: doğru adı seçiyor, benzer adlara atlamıyor', () => {
 
 /* ── Search Console akışı ─────────────────────────────────────── */
 
+/* ⚠️ `jti` ŞART: çerez adı ondan türetiliyor (`okami_gsc_state_<jti>`), yani
+   testin kurduğu çerez ile callback'in aradığı ad eşleşmeli. */
+const JTI = 'testjti1';
 function gscState(nonce, { tenantId = 't1', purpose = 'gsc-oauth' } = {}) {
-  return jwt.sign({ tenantId, sub: 'u1', purpose, nonce: nonceOzeti(nonce) }, env.JWT_SECRET, { expiresIn: '10m' });
+  return jwt.sign({ tenantId, sub: 'u1', purpose, nonce: nonceOzeti(nonce), jti: JTI }, env.JWT_SECRET, { expiresIn: '10m' });
 }
 
 test('⚠️⚠️ GSC: ÇEREZSİZ callback REDDEDİLİYOR (kurbanın yetkisi saldırgana bağlanamaz)', async () => {
   /* Saldırının tam noktası: kurbanın tarayıcısında bu çerez YOK, çünkü akışı
      kurban başlatmadı. Saldırgan state'i elinde tutuyor ama çerezi kurbanın
-     tarayıcısına yazamıyor (`HttpOnly`, üstelik başka bir tarayıcı). */
+     tarayıcısına yazamıyor (`HttpOnly`, üstelik başka bir tarayıcı).
+     ⚠️ RET `throw` DEĞİL YÖNLENDİRME: burası üst düzey bir tarayıcı gezinmesinin
+        hedefi, fırlatmak kullanıcıya ham JSON gösterirdi (08-20 düzeltmesi).
+        Bağlantının KURULMADIĞI, hiçbir yazma yapılmamasıyla ölçülüyor. */
   const nonce = nonceUret();
-  await assert.rejects(
-    () => gscCallback({ query: { code: 'c', state: gscState(nonce) }, headers: {} }, sahteRes()),
-    (err) => err.statusCode === 400 && /tarayıcıya ait değil/.test(err.message),
-  );
+  const res = sahteRes();
+  await gscCallback({ query: { code: 'c', state: gscState(nonce) }, headers: {} }, res);
+  assert.equal(res.code, 302);
+  assert.match(res.adres, /gsc=state/);
+  assert.ok(!res.adres.includes('connected'), 'reddedilen istek bağlanmış gibi dönüyor');
 });
 
 test('⚠️ GSC: BAŞKA bir nonce`un çerezi de geçmiyor', async () => {
   const nonce = nonceUret();
-  await assert.rejects(
-    () => gscCallback(
-      { query: { code: 'c', state: gscState(nonce) }, headers: { cookie: `okami_gsc_state=${nonceUret()}` } },
-      sahteRes(),
-    ),
-    (err) => err.statusCode === 400 && /tarayıcıya ait değil/.test(err.message),
+  const res = sahteRes();
+  await gscCallback(
+    { query: { code: 'c', state: gscState(nonce) }, headers: { cookie: `okami_gsc_state_${JTI}=${nonceUret()}` } },
+    res,
   );
+  assert.equal(res.code, 302);
+  assert.match(res.adres, /gsc=state/);
 });
 
 test('GSC: DOĞRU çerez state kapısını GEÇİYOR (aşırı düzeltme yok)', async () => {
@@ -117,7 +124,7 @@ test('GSC: DOĞRU çerez state kapısını GEÇİYOR (aşırı düzeltme yok)', 
   const nonce = nonceUret();
   await assert.rejects(
     () => gscCallback(
-      { query: { code: 'c', state: gscState(nonce) }, headers: { cookie: `okami_gsc_state=${encodeURIComponent(nonce)}` } },
+      { query: { code: 'c', state: gscState(nonce) }, headers: { cookie: `okami_gsc_state_${JTI}=${encodeURIComponent(nonce)}` } },
       sahteRes(),
     ),
     (err) => err.statusCode === 503,
@@ -129,7 +136,7 @@ test('⚠️ GSC: state ÇEREZİ her denemede SİLİNİYOR (tek kullanımlık)',
   const res = sahteRes();
   await gscCallback({ query: { code: 'c', state: gscState(nonce) }, headers: {} }, res).catch(() => {});
   assert.ok(
-    res.cerezler.some((c) => c.startsWith('okami_gsc_state=') && c.includes('Max-Age=0')),
+    res.cerezler.some((c) => c.startsWith('okami_gsc_state') && c.includes('Max-Age=0')),
     'başarısız denemede çerez silinmedi: aynı çerezle tekrar denenebilirdi',
   );
 });
@@ -143,3 +150,9 @@ test('GSC: yapılandırma YOKKEN `connect` 503 veriyor ve çerez de YAZMIYOR', a
   await assert.rejects(() => gscConnect({ params: { tenantId: 't1' }, user: { sub: 'u1' } }, res), (e) => e.statusCode === 503);
   assert.equal(res.cerezler.length, 0, 'reddedilen istekte gereksiz çerez yazılmış');
 });
+
+
+/* ⚠️ GİRİŞ AKIŞININ aynı iddiaları `test/google-state-tarayici-bagi.test.js`te,
+   AYRI DOSYADA: o akış Google anahtarlarının SET olmasını istiyor, bu dosyadaki
+   GSC iddiaları ise `gscReady()`nin FALSE olmasına dayanıyor ve ikisi AYNI iki
+   env değişkenini paylaşıyor. Aynı süreçte yaşayamazlar. */

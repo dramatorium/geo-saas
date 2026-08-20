@@ -230,3 +230,22 @@ test('⚠️ HİÇBİR yol alınamıyorsa ÇIKIŞ düğmesi var, alınabiliyorsa
   assert.ok(!/id="odemeAtla"/.test(odemeAdimi('kredi', { abonelikAlinir: false })),
     'tek çekim açıkken atlama düğmesi basılmış');
 });
+
+test('⚠️⚠️ TEK ÇEKİM "alınabilir"i ÖLÇÜM, VARSAYIM DEĞİL', async () => {
+  /* 08-20 denetim bulgusu: `tekCekimKardesleri` koşulsuz `available:true`
+     yazıyordu. Panel `alinabilir`ı SEÇİLİ paketten hesapladığı ve abonelik
+     kapalıyken seçim tek çekime kaydığı için, sihirbazdaki "Ücretsiz kademeyle
+     devam et" ÇIKIŞ VALFİ hiçbir durumda basılamıyordu. iyzico hiç
+     yapılandırılmamış bir kurulumda kullanıcı ödeme adımında ETKİN düğme
+     görüyor, `/odeme`de 503 alıyor ve geri dönüş yolu bulamıyordu.
+     ⚠️ İddia kaynağa bakıyor: bayrak `isIyzicoConfigured()`ten gelmeli. */
+  const govde = BILLING_CTRL.match(/function tekCekimKardesleri\(\)[\s\S]*?\n\}/)[0];
+  assert.match(govde, /available: isIyzicoConfigured\(\)/, 'tek çekim koşulsuz alınabilir sayılıyor');
+  assert.ok(!/available: true/.test(govde), 'sabit true geri gelmiş');
+  assert.match(BILLING_CTRL, /import \{ isIyzicoConfigured \}/, 'ölçüm fonksiyonu import edilmemiş');
+});
+
+test('⚠️ test paketi kartı da aynı ölçüme bağlı', () => {
+  const govde = BILLING_CTRL.match(/function testPaketiKarti\(\)[\s\S]*?\n\}/)[0];
+  assert.match(govde, /available: isIyzicoConfigured\(\)/, 'test paketinde ölü valf hatası tekrarlanıyor');
+});

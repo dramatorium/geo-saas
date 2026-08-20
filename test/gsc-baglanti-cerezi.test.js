@@ -36,7 +36,10 @@ test('⚠️⚠️ `connect` çerezi YAZIYOR ve state`teki ÖZET onunla eşleşi
   };
   await gscConnect({ params: { tenantId: 't1' }, user: { sub: 'u1' } }, res);
 
-  const satir = res.cerezler.find((c) => c.startsWith('okami_gsc_state='));
+  /* ⚠️ Ad artık state'in `jti`siyle sonekli (`okami_gsc_state_<jti>`): iki
+     sekmede aynı anda başlatılan iki bağlantı birbirinin çerezini ezmesin
+     (gerekçe `services/auth/oauthState.js` → `cerezAdi`). */
+  const satir = res.cerezler.find((c) => c.startsWith('okami_gsc_state'));
   assert.ok(satir, 'state çerezi yazılmadı: bağlantı akışı hiç tamamlanamazdı');
   assert.match(satir, /Path=\/api\/v1\/gsc\/oauth\/callback/);
   assert.match(satir, /HttpOnly/);
@@ -45,6 +48,8 @@ test('⚠️⚠️ `connect` çerezi YAZIYOR ve state`teki ÖZET onunla eşleşi
   const nonce = decodeURIComponent(satir.split(';')[0].split('=')[1]);
   const state = new URL(res.body.consentUrl).searchParams.get('state');
   const claims = jwt.verify(state, env.JWT_SECRET);
+  assert.ok(claims.jti, 'state `jti` taşımıyor: çerez adı türetilemez');
+  assert.ok(satir.startsWith(`okami_gsc_state_${claims.jti}=`), `çerez adı state ile eşleşmiyor: ${satir.split(';')[0]}`);
   assert.equal(claims.nonce, nonceOzeti(nonce), 'state`teki özet çerezle eşleşmiyor');
   assert.notEqual(claims.nonce, nonce, '⚠️ ham nonce state`e girmiş: bağ tek yönlü kırılır');
   assert.equal(claims.purpose, 'gsc-oauth');

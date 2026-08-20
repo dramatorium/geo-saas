@@ -21,7 +21,7 @@ import * as gsc from '../services/gsc/client.js';
 import { gscSignal } from '../services/gsc/signal.js';
 import { syncTenantGscIndex } from '../services/gsc/sync.js';
 import {
-  nonceUret, nonceOzeti, cerezOku, cerezYaz, cerezSil, nonceEslesiyorMu,
+  nonceUret, nonceOzeti, cerezAdi, jtiUret, cerezOku, cerezYaz, cerezSil, nonceEslesiyorMu,
 } from '../services/auth/oauthState.js';
 
 const STATE_TTL = '10m';
@@ -56,12 +56,15 @@ export async function gscConnect(req, res) {
   }
   const { tenantId } = req.params;
   const nonce = nonceUret();
+  /* ⚠️ Çerez adı `jti`ye bağlı: iki tenant için iki sekmede aynı anda
+     başlatılan bağlantı birbirinin çerezini ezmiyor (gerekçe `oauthState.js`). */
+  const jti = jtiUret();
   const state = jwt.sign(
-    { tenantId, sub: req.user?.sub, purpose: 'gsc-oauth', nonce: nonceOzeti(nonce) },
+    { tenantId, sub: req.user?.sub, purpose: 'gsc-oauth', nonce: nonceOzeti(nonce), jti },
     env.JWT_SECRET,
     { expiresIn: STATE_TTL },
   );
-  cerezYaz(res, { ad: STATE_CEREZ_ADI, yol: STATE_CEREZ_YOLU, deger: nonce, saniye: 600 });
+  cerezYaz(res, { ad: cerezAdi(STATE_CEREZ_ADI, jti), yol: STATE_CEREZ_YOLU, deger: nonce, saniye: 600 });
   const consentUrl = oauth.buildConsentUrl({
     clientId: env.GOOGLE_OAUTH_CLIENT_ID,
     redirectUri: oauth.resolveRedirectUri(),
@@ -73,11 +76,6 @@ export async function gscConnect(req, res) {
 export async function gscCallback(req, res) {
   const { code, state, error: oauthError } = req.query;
 
-  /* ⚠️⚠️ ÇEREZ ÖNCE OKUNUP HER HÂLDE SİLİNİYOR: başarısız denemede de tek
-     kullanımlık kalsın, yoksa saldırgan aynı çerezle tekrar deneyebilirdi. */
-  const stateNonce = cerezOku(req, STATE_CEREZ_ADI);
-  cerezSil(res, { ad: STATE_CEREZ_ADI, yol: STATE_CEREZ_YOLU });
-
   let claims;
   try {
     claims = jwt.verify(String(state || ''), env.JWT_SECRET, { algorithms: ['HS256'] });
@@ -87,10 +85,20 @@ export async function gscCallback(req, res) {
   if (claims?.purpose !== 'gsc-oauth' || !claims?.tenantId) {
     throw new AppError('Geçersiz OAuth state.', 400);
   }
-  /* Bu tarayıcı bu bağlantıyı gerçekten başlattı mı? Gerekçe `STATE_CEREZ_ADI`de. */
+  /* ⚠️⚠️ ÇEREZ OKUNUP HER HÂLDE SİLİNİYOR: başarısız denemede de tek
+     kullanımlık kalsın, yoksa saldırgan aynı çerezle tekrar deneyebilirdi. */
+  const stateNonce = cerezOku(req, cerezAdi(STATE_CEREZ_ADI, claims.jti));
+  cerezSil(res, { ad: cerezAdi(STATE_CEREZ_ADI, claims.jti), yol: STATE_CEREZ_YOLU });
+  /* Bu tarayıcı bu bağlantıyı gerçekten başlattı mı? Gerekçe `STATE_CEREZ_ADI`de.
+     ⚠️⚠️ RET DE YÖNLENDİRME, `throw` DEĞİL (08-20 denetim bulgusu). Burası bir
+        ÜST DÜZEY tarayıcı gezinmesinin hedefi: fırlatmak kullanıcıya ham JSON
+        gösteriyordu. Aynı fonksiyondaki diğer başarısızlık dalları zaten
+        `appReturn` ile panele dönüyor. Meşru senaryo da var: consentUrl'i başka
+        bir tarayıcı profilinde açmak (property başka bir Google hesabındaysa
+        yaygın). Artık panelde sebebi yazan bir ekrana dönüyor. */
   if (!nonceEslesiyorMu(claims.nonce, stateNonce)) {
     logger.warn('[gsc] state bu tarayıcıya ait değil, bağlantı reddedildi', { tenantId: claims.tenantId });
-    throw new AppError('OAuth state bu tarayıcıya ait değil.', 400);
+    return res.redirect(302, appReturn(claims.tenantId, 'state'));
   }
   const tenantId = claims.tenantId;
 

@@ -22,8 +22,11 @@ const PLANS = readFileSync(new URL('../config/plans.js', import.meta.url), 'utf8
 const ROUTES = readFileSync(new URL('../routes/insights.js', import.meta.url), 'utf8');
 
 test('⚠️⚠️ SEO ekranı `competitor-seo` ucunu GERÇEKTEN çekiyor', () => {
-  const fn = fonksiyonKaynagi('async function bindSeo(root, tid)', KOD);
-  assert.match(fn, /get\('competitor-seo'\)/, 'uç hiç çekilmiyor: kart boş kalır');
+  /* ⚠️ UÇ `bindSeo`DA DEĞİL, `bindRakipSeo`DA (08-20 denetim düzeltmesi): o uç
+     rakip ana sayfalarını CANLI indiriyor ve `bindSeo` panele her girişte
+     koşuyor, SEO ekranı hiç açılmasa bile. Artık ekran açılınca yükleniyor. */
+  const fn = fonksiyonKaynagi('async function bindRakipSeo(root, tid)', KOD);
+  assert.match(fn, /'\/competitor-seo'/, 'uç hiç çekilmiyor: kart boş kalır');
   /* Uç rota tarafında da yaşıyor olmalı; biri kaldırılırsa öteki sessizce
      "veri alınamadı" der ve sebebi görünmez. */
   assert.match(ROUTES, /'\/:tenantId\/competitor-seo'/, 'uç rotadan kaldırılmış ama panel hâlâ çekiyor');
@@ -57,16 +60,14 @@ test('⚠️ üç veri kaynağı rakip KİMLİĞİ üzerinden birleşiyor (satı
   /* On-page canlı çekimden, sıra son SERP taramasından, teknik son crawl'dan
      geliyor. Sıraya göre hizalamak, bir rakibin skorunu başkasının satırına
      yazardı; bu tür sessiz kayma en zor fark edilen hata türü. */
-  const fn = fonksiyonKaynagi('async function bindSeo(root, tid)', KOD);
-  const blok = fn.slice(fn.indexOf('const rakipEl'), fn.indexOf('// ── Otorite'));
+  const blok = fonksiyonKaynagi('async function bindRakipSeo(root, tid)', KOD);
   assert.match(blok, /sira\.get\(c\.id\|\|c\.name\)/, 'sıra verisi kimliğe göre eşleşmiyor');
   assert.match(blok, /teknik\.get\(c\.id\)/, 'teknik veri kimliğe göre eşleşmiyor');
   assert.ok(!/competitors\[i\]/.test(blok), 'satırlar indise göre hizalanıyor: sessiz kayma riski');
 });
 
 test('⚠️⚠️ VERİ YOKKEN UYDURMA SAYI YOK, sebebi yazılıyor', () => {
-  const fn = fonksiyonKaynagi('async function bindSeo(root, tid)', KOD);
-  const blok = fn.slice(fn.indexOf('const rakipEl'), fn.indexOf('// ── Otorite'));
+  const blok = fonksiyonKaynagi('async function bindRakipSeo(root, tid)', KOD);
   assert.match(blok, /sayfa çekilemedi/, 'çekilemeyen rakip sessizce boş görünüyor');
   assert.match(blok, /Henüz rakip eklenmedi/, 'rakipsiz kullanıcıya sebep söylenmiyor');
   assert.match(blok, /alınamadı/, 'uç patladığında "veri yok" gibi görünüyor');
@@ -79,4 +80,18 @@ test('kap hata dalında da doldurluyor (kalıcı "Yükleniyor" yok)', () => {
      temizlemezse kart sonsuza kadar "Yükleniyor…" kalır. */
   const fn = fonksiyonKaynagi('function ekranlariHataylaDoldur(root, tekrarDene)', KOD);
   assert.match(fn, /\['seoRakip',4\]/, 'yeni kap hata dolgusunda yok');
+});
+
+test('⚠️⚠️ RAKİP KIYASI PANEL AÇILIŞINDA DEĞİL, EKRAN AÇILINCA yükleniyor', () => {
+  /* Uç tenant + en fazla 8 rakip ana sayfasını CANLI indiriyor ve önbelleği
+     yok. `bindSeo` içinde koşarken panele her giriş 2-9 dış istek üretiyordu,
+     SEO ekranı hiç açılmasa (hatta plan yüzünden GİZLİ olsa) bile:
+     `gizliEkranlar()` yalnız nav bağlantısını siliyor, markup duruyor. */
+  const seo = fonksiyonKaynagi('async function bindSeo(root, tid)', KOD);
+  assert.ok(!/competitor-seo/.test(seo), 'uç panel açılışında koşan bindSeo`ya geri konmuş');
+  assert.match(KOD, /key === 'seo' && found && typeof bindRakipSeo === 'function'/,
+    'ekran açılışına bağlanmamış: kart hiç dolmaz');
+  const fn = fonksiyonKaynagi('async function bindRakipSeo(root, tid)', KOD);
+  assert.match(fn, /_rakipSeoYuklenen === \(tid \|\| ''\)/, 'tenant başına bir kez kuralı yok: her ekran dönüşü yeniden çeker');
+  assert.match(KOD, /rakipSeoYenidenYuklensin\(\)/, 'yeni turda bayrak sıfırlanmıyor: veri bayat kalır');
 });

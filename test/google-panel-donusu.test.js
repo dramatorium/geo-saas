@@ -190,9 +190,13 @@ test('⚠️ kod ekranı açıkken `route()` ÇAĞRILMIYOR (yoksa ekran anında 
   assert.ok(satir, 'panelin google kuyruk satırı bulunamadı');
 
   const cagrilar = [];
-  const kos = (sonuc) => new Function('googleDonusunuIsle', 'route', `${satir}`)(
+  /* ⚠️ Satır artık `gscDonusunuIsle()`yi de çağırıyor (Search Console dönüş
+     mesajı); testin ilgilendiği şey `route()`un çağrılıp çağrılmadığı, o yüzden
+     öteki sahteleniyor. */
+  const kos = (sonuc) => new Function('googleDonusunuIsle', 'route', 'gscDonusunuIsle', `${satir}`)(
     async () => sonuc,
     () => cagrilar.push(sonuc),
+    () => {},
   );
 
   await kos('ikiAsamali');

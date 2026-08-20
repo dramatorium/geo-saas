@@ -66,7 +66,11 @@ test('⚠️⚠️ "Yeniden üret" ONAY İSTİYOR (ölçüm hakkı harcıyor)', 
 test('⚠️ ELENEN sorgular kullanıcıya SÖYLENİYOR (sessiz kayıp yok)', () => {
   /* Sunucu marka/alan adı geçen sorguları eliyor. Söylenmezse kullanıcı
      "kaydetmedi" sanar ve aynı şeyi tekrar dener. */
-  assert.match(FN, /marka-nötr olmadığı için elendi/, 'elenen sorgu sessizce kayboluyor');
+  /* ⚠️ SEBEP TEK DEĞİL: `sanitizeQueries` dört ayrı sebeple düşürüyor (kısa,
+     uzun, marka/alan adı, tekrar). Eski metin yalnız markayı söylüyordu ve
+     "kedi" yazan kullanıcı marka adını arayıp bulamıyordu. */
+  assert.match(FN, /sorgu kaydedilmedi: sorgular marka-nötr olmalı, 5-120 karakter ve birbirinden farklı/,
+    'elenen sorgu sessizce kayboluyor ya da yanlış sebep gösteriliyor');
 });
 
 test('⚠️ hata dalında "sorgu yok" DENMİYOR (veri yokluğu ölçüm gibi sunulmaz)', () => {

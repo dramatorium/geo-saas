@@ -596,6 +596,37 @@ function googleIsaretiniSil() {
   history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
 }
 
+/* ═══════════ SEARCH CONSOLE DÖNÜŞÜ ═══════════
+   ⚠️⚠️ SUNUCU DÖRT YILDIR SONUÇ BİLDİRİYOR, PANEL HİÇ OKUMUYORDU (08-20
+      denetiminde ölçüldü). `gscCallback` her dalda `…?gsc=<durum>` ile panele
+      dönüyor (`connected`, `noproperty`, `norefresh`, `error`) ama hiçbir panel
+      kodu bu parametreye bakmıyordu: kullanıcı Google'dan geri geliyor, ekranda
+      HİÇBİR ŞEY değişmiyor ve bağlantının kurulup kurulmadığını ancak SEO
+      ekranını açıp kartı okuyarak anlıyordu. Başarısızlıkta ise hiçbir sebep
+      görünmüyordu.
+   ⚠️ `state` durumu 08-20'de eklendi: state bu tarayıcıya ait değil. Meşru
+      sebebi de var (consentUrl'i başka bir tarayıcı profilinde açmak), o yüzden
+      cümle suçlayıcı değil yönlendirici.
+   ⚠️ İşaret adresten SİLİNİYOR: yenilemede aynı mesaj tekrar çıkmasın. */
+const GSC_DONUS_METNI = {
+  connected: ['Search Console bağlandı. Veriler birkaç dakika içinde görünür.', 'ok'],
+  noproperty: ['Google hesabında bu siteyle eşleşen bir Search Console property bulunamadı. Doğru hesapla bağlandığından emin ol.', 'error'],
+  norefresh: ['Google kalıcı izin vermedi; bağlantı saklanamadı. Tekrar dene ve izin ekranında "İzin ver" de.', 'error'],
+  error: ['Search Console bağlantısı tamamlanamadı. Tekrar dene.', 'error'],
+  state: ['Bağlantı, başlattığın tarayıcıda tamamlanmalı. Aynı tarayıcıda "Search Console bağla"ya yeniden bas.', 'error'],
+};
+
+function gscDonusunuIsle() {
+  const p = new URLSearchParams(location.search);
+  const durum = p.get('gsc');
+  if (!durum) return;
+  const u = new URL(location.href);
+  u.searchParams.delete('gsc');
+  history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
+  const m = GSC_DONUS_METNI[durum];
+  if (m) toast(m[0], m[1]);
+}
+
 async function googleDonusunuIsle() {
   const p = new URLSearchParams(location.search);
   const hata = p.get('google_hata');
@@ -665,4 +696,4 @@ window.addEventListener('popstate', route);
    `/login`e atar ve Google akışı her seferinde başa döner. */
 /* ⚠️ İkinci adım ekranı açıldıysa `route()` ÇAĞRILMIYOR: token henüz yok,
    yönlendirici kullanıcıyı `/login`e atıp kod ekranını siler. */
-googleDonusunuIsle().then((sonuc) => { if (sonuc !== 'ikiAsamali') route(); }).catch(route);
+googleDonusunuIsle().then((sonuc) => { gscDonusunuIsle(); if (sonuc !== 'ikiAsamali') route(); }).catch(function(){ gscDonusunuIsle(); route(); });

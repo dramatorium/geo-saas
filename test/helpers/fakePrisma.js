@@ -87,6 +87,33 @@ function matchField(rowValue, condition) {
   return rowValue === condition;
 }
 
+/**
+ * `select` uygulaması — gerçek Prisma gibi SADECE istenen alanları döndürür.
+ *
+ * ⚠️⚠️ NEDEN GEREKLİ (08-20 denetim bulgusu). Düzenek `select`i HİÇ
+ *    uygulamıyordu ve satırın tamamını döndürüyordu, yani "çağıran alanı
+ *    seçmeyi unuttu" sınıfının TAMAMI testte görünmezdi. Ölçüldü:
+ *    `googleAuthController`ın select'inden `totpEnabled` düşürülünce
+ *    `POST /google/2fa` hiçbir kod olmadan token üretiyor ve tüm süit yeşil
+ *    kalıyordu. Bu, deponun 4 numaralı tekrar eden hata sınıfı (eksik alan →
+ *    `undefined`) ve kimlik kodunda fail-open demek.
+ * ⚠️⚠️ İÇ İÇE SEÇİM (`{ metrics: { select: … } }`) ALANIN TAMAMINI GEÇİRİYOR,
+ *    ELEMİYOR. Gerçek Prisma orada da alan eleme yapıyor; düzenek yapmıyor,
+ *    yani iç içe seçimde ÜST KÜME dönüyor. Bilinçli: elemek, ilişki alanlarını
+ *    (`tenant.metrics` gibi) `undefined` bırakıp var olmayan bir ürün hatası
+ *    üretirdi (ölçüldü: admin genel bakış `latestCompleteMetric` null alıp
+ *    patladı). Yakalamak istediğimiz sınıf SKALER alan eksikliği; iç içe eleme
+ *    ihtiyacı doğarsa burası genişletilir, ama sessizce YANLIŞ veri döndürmez.
+ */
+function selectUygula(row, select) {
+  if (!row || !select || typeof select !== 'object') return row;
+  const anahtarlar = Object.keys(select).filter((k) => select[k] === true || (select[k] && typeof select[k] === 'object'));
+  if (!anahtarlar.length) return row;
+  const out = {};
+  for (const k of anahtarlar) if (k in row) out[k] = row[k];
+  return out;
+}
+
 function matchWhere(row, where = {}) {
   return Object.entries(where).every(([field, condition]) => {
     if (
@@ -212,21 +239,21 @@ class Table {
     return clone(row);
   }
 
-  async findUnique({ where }) {
+  async findUnique({ where, select } = {}) {
     const row = this.rows.find((r) => matchWhere(r, where));
-    return row ? clone(row) : null;
+    return row ? selectUygula(clone(row), select) : null;
   }
 
-  async findFirst({ where = {}, orderBy } = {}) {
+  async findFirst({ where = {}, orderBy, select } = {}) {
     const matched = this._order(this.rows.filter((r) => matchWhere(r, where)), orderBy);
-    return matched.length ? clone(matched[0]) : null;
+    return matched.length ? selectUygula(clone(matched[0]), select) : null;
   }
 
-  async findMany({ where = {}, orderBy, take, skip } = {}) {
+  async findMany({ where = {}, orderBy, take, skip, select } = {}) {
     let matched = this._order(this.rows.filter((r) => matchWhere(r, where)), orderBy);
     if (typeof skip === 'number') matched = matched.slice(skip);
     if (typeof take === 'number') matched = matched.slice(0, take);
-    return matched.map(clone);
+    return matched.map((r) => selectUygula(clone(r), select));
   }
 
   async update({ where, data }) {

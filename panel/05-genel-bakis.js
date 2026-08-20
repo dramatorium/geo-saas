@@ -1872,6 +1872,15 @@ function wireOverview(){
     if (key === 'studio' && found && typeof wireStudio === 'function'){
       wireStudio(selectedTenantId);
     }
+    /* ⚠️⚠️ RAKİP SEO KIYASI DA EKRAN AÇILINCA, Studio ile aynı gerekçe.
+       O uç rakip ana sayfalarını CANLI indiriyor (tenant + en fazla 8 rakip,
+       her biri ayrı HTTP) ve önbelleği yok. `bindSeo` ile birlikte koşarken
+       panele her giriş 2-9 dış istek üretiyordu — SEO ekranı hiç açılmasa,
+       hatta plan yüzünden gizli olsa bile (`gizliEkranlar()` yalnız nav
+       bağlantısını siliyor, markup duruyor). */
+    if (key === 'seo' && found && typeof bindRakipSeo === 'function'){
+      bindRakipSeo(view(), selectedTenantId).catch(function(err){ console.error('[panel] rakip SEO yükleme hatası', err); });
+    }
     if (sub && found){
       const ekran = r.querySelector('.screen[data-screen="'+key+'"]');
       const dugme = ekran && ekran.querySelector('.subnav-item[data-sub="'+sub+'"]');

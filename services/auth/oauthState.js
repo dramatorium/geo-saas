@@ -32,6 +32,32 @@ export function nonceUret() {
   return crypto.randomBytes(32).toString('base64url');
 }
 
+/**
+ * Bu akışa özgü çerez ADI.
+ *
+ * ⚠️⚠️ TEK BİR ÇEREZ ADI, İKİ SEKMEYİ BİRBİRİNE KIRDIRIYORDU (08-20 denetim
+ *    bulgusu). Kullanıcı iki sekmede "Google ile devam et"e basınca ikinci
+ *    başlatma birincinin çerezini EZİYOR; önce birinci sekmedeki onayı
+ *    tamamlarsa callback "state bu tarayıcıya ait değil" deyip girişi
+ *    reddediyordu. Ekrandaki cümle de yanlış sebebi söylüyordu ("süresi doldu").
+ *    Bu davranış bağ eklenmeden önce YOKTU, yani bir gerileme.
+ *    Çözüm: çerez adına state'in `jti`sinden türetilmiş bir sonek ekleniyor,
+ *    yani her başlatma KENDİ çerezini yazıyor ve sekmeler birbirine dokunmuyor.
+ * ⚠️ Güvenlik özelliği DEĞİŞMİYOR: her state hâlâ kendi çerezini gerektiriyor.
+ *    Sonek sır değil (state'te açıkça duruyor), yalnız bir ayraç.
+ * ⚠️ Sonek `[A-Za-z0-9_-]` ile sınırlanıyor: çerez adına ayırıcı karakter
+ *    (`;` `=` boşluk) sızarsa başlık ayrıştırması bozulurdu.
+ */
+export function cerezAdi(taban, jti) {
+  const temiz = String(jti || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16);
+  return temiz ? `${taban}_${temiz}` : taban;
+}
+
+/** Her akış başlatmasına özgü, tahmin edilmesi gerekmeyen kısa kimlik. */
+export function jtiUret() {
+  return crypto.randomBytes(8).toString('base64url');
+}
+
 /** Nonce'un state'e giren hâli. */
 export function nonceOzeti(ham) {
   return crypto.createHash('sha256').update(String(ham)).digest('base64url');
@@ -49,7 +75,14 @@ export function cerezOku(req, ad) {
   for (const parca of ham.split(';')) {
     const esit = parca.indexOf('=');
     if (esit === -1) continue;
-    if (parca.slice(0, esit).trim() === ad) return decodeURIComponent(parca.slice(esit + 1).trim());
+    if (parca.slice(0, esit).trim() === ad) {
+      /* ⚠️ ÇÖZME HATASI YUTULUYOR. Bozuk bir yüzde dizisi (`%zz`) `URIError`
+         fırlatıyor ve bu çağrı `googleCallback`te `try` bloğunun DIŞINDA; zarif
+         bir "state geçersiz" yönlendirmesi yerine 500 olurdu. Değeri biz her
+         zaman `encodeURIComponent` ile yazıyoruz, yani bizden gelemez; ama üç
+         OAuth ucunun tamamı bu fonksiyona bağlı ve sigorta tek satır. */
+      try { return decodeURIComponent(parca.slice(esit + 1).trim()); } catch { return ''; }
+    }
   }
   return '';
 }
@@ -95,4 +128,4 @@ export function nonceEslesiyorMu(beklenenOzet, hamNonce) {
   return crypto.timingSafeEqual(beklenen, gelen);
 }
 
-export default { nonceUret, nonceOzeti, cerezOku, cerezYaz, cerezSil, nonceEslesiyorMu };
+export default { nonceUret, nonceOzeti, cerezAdi, jtiUret, cerezOku, cerezYaz, cerezSil, nonceEslesiyorMu };

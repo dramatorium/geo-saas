@@ -28,7 +28,7 @@
     "sitegraph:build": "cmake --build site-graph-core/build -j4",
     "sitegraph:test": "ctest --test-dir site-graph-core/build --output-on-failure",
     "sitegraph:sanitize": "cmake -S site-graph-core -B site-graph-core/build-asan -DCMAKE_BUILD_TYPE=Debug -DOKAMI_SANITIZE=ON && cmake --build site-graph-core/build-asan -j4 && ctest --test-dir site-graph-core/build-asan --output-on-failure",
-    "test": "node --test --import ./test/setup.js 'test/**/*.test.js'",
+    "test": "node --test --test-isolation=process --import ./test/setup.js 'test/**/*.test.js'",
     "test:watch": "node --test --watch --import ./test/setup.js 'test/**/*.test.js'"
   },
   "keywords": [

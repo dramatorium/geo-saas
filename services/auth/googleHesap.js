@@ -55,12 +55,45 @@ function workspaceAdi(name, email) {
 }
 
 /**
+ * Ertelenmiş bağlama yazımını uygular (bkz. `bagiKur:false` gerekçesi).
+ *
+ * ⚠️ `googleHesabiCoz`un 2. dalıyla BİREBİR aynı yazım; ikizlenmemesi için
+ *    tek yerde duruyor ve o dal da bunu çağırıyor.
+ * @returns {Promise<{user:object, parolaIptal:boolean}>}
+ */
+export async function googleBagiUygula(userId, sub, { db = prisma } = {}) {
+  const mevcut = await db.user.findUnique({
+    where: { id: userId }, select: { id: true, emailVerifiedAt: true, googleSub: true },
+  });
+  if (!mevcut) throw new Error('googleBagiUygula: kullanıcı bulunamadı');
+  /* Bu arada başka bir Google hesabı bağlanmışsa üstüne yazmıyoruz; aynı
+     gerekçe `googleHesabiCoz`un 2. dalında yazılı. */
+  if (mevcut.googleSub && mevcut.googleSub !== sub) {
+    const err = new Error('Bu e-posta başka bir Google hesabına bağlı.');
+    err.kod = 'GOOGLE_BASKA_HESABA_BAGLI';
+    throw err;
+  }
+  const dogrulanmisti = Boolean(mevcut.emailVerifiedAt);
+  const user = await db.user.update({
+    where: { id: userId },
+    data: {
+      googleSub: sub,
+      ...(dogrulanmisti ? {} : { emailVerifiedAt: new Date() }),
+      ...(dogrulanmisti ? {} : { password: null, sessionVersion: { increment: 1 } }),
+    },
+    select: GOOGLE_USER_SELECT,
+  });
+  if (!dogrulanmisti) await revokeUserRefreshTokens(userId, { db });
+  return { user, parolaIptal: !dogrulanmisti };
+}
+
+/**
  * Google profilinden hesabı çözer.
  *
  * @param {{sub:string, email:string, name?:string}} profile `normalizeGoogleProfile` çıktısı
  * @returns {Promise<{user:object, yeni:boolean, baglandi:boolean, parolaIptal:boolean}>}
  */
-export async function googleHesabiCoz(profile, { db = prisma } = {}) {
+export async function googleHesabiCoz(profile, { db = prisma, bagiKur = true } = {}) {
   const sub = String(profile?.sub || '');
   const email = String(profile?.email || '').toLowerCase();
   if (!sub || !email) throw new Error('googleHesabiCoz: sub ve email zorunlu');
@@ -88,6 +121,22 @@ export async function googleHesabiCoz(profile, { db = prisma } = {}) {
     }
 
     const dogrulanmisti = Boolean(epostaIle.emailVerifiedAt);
+    /* ⚠️⚠️ BAĞLAMA YAZIMI ERTELENEBİLİR (`bagiKur:false`, 08-20 denetim
+       bulgusu). Kapı şuydu: `googleHesabiCoz` 2FA kapısından ÖNCE koşuyor ve
+       kalıcı yazıyor. Kurbanın Google hesabını ele geçiren saldırgan ikinci
+       adımda takılsa bile — yani oturum HİÇ açılmasa bile — kurbanın hesabına
+       saldırganın Google kimliği KALICI olarak bağlanmış oluyordu. Kurban
+       bundan sonra kendi Google hesabını bağlayamıyor
+       (`GOOGLE_BASKA_HESABA_BAGLI`) ve TOTP'yi kapattığı gün saldırgan
+       doğrudan giriyordu.
+       Çağıran, kullanıcının TOTP'si varsa yazımı `googleBagiUygula` ile
+       İKİNCİ ADIMDAN SONRA yapıyor. */
+    if (!bagiKur) {
+      return {
+        user: epostaIle, yeni: false, baglandi: true,
+        parolaIptal: !dogrulanmisti, bagBekliyor: true,
+      };
+    }
     const data = {
       googleSub: sub,
       /* Google e-postayı doğruladı; bizde doğrulanmamışsa artık doğrulanmıştır.

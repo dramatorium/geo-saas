@@ -82,6 +82,9 @@ async function wireOverviewData(){
      bandı yeniden çizmesin (tenant değişince eski tenant'ın hatası yeni
      ekranda bant olarak asılı kalıyordu). */
   const _turNesli = ++_wireNesil;
+  /* Yeni tur = veri tazelenmiş olabilir; rakip kıyası ekran bir daha açılınca
+     yeniden çekilsin (yoksa tarama bittikten sonra eski tabloyu gösterirdi). */
+  if (typeof rakipSeoYenidenYuklensin === 'function') rakipSeoYenidenYuklensin();
   let tenants=[], me=null, portfolioFailed=false, portfolioHata=null;
   /* ——— BAĞLAYICI KOŞUCUSU (her dal kullanabilsin diye YUKARIDA) ———
      ⚠️ Boş-durum dalı da bağlayıcıları çalıştırmak zorunda: markup'ta artık
@@ -1879,6 +1882,15 @@ function bindCompetitors(root, ins){
 async function bindSorgular(root, tid){
   const kap = root.querySelector('#visSorgular');
   if (!kap) return;
+  /* ⚠️⚠️ NESİL KORUMASI (08-20 denetimi). Bu fonksiyon İKİ `await` taşıyor ve
+     düğme `onclick`ları en sona atanıyor. Kullanıcı A sitesinden B'ye hızlıca
+     geçerse iki tur iç içe koşuyor; geç biten tur hem satırları hem
+     `kaydetBtn.onclick` kapanışındaki `yol`u eziyor. Sonuç: üst çubukta B
+     görünürken ekranda A'nın sorguları ve "Kaydet" A'ya PUT ediyor. Bu depoda
+     aynı desen iki kez gerçekleşti (`_taramaNesli`, `_kurulumNesil`) ve
+     çözümü de aynı. Buradaki bedel daha yüksek çünkü bu bir YAZMA yolu. */
+  const _nesil = _wireNesil;
+  const guncelMi = () => _nesil === _wireNesil;
   const meta = root.querySelector('#visSorguMeta');
   const surumKap = root.querySelector('#visSorguSurumler');
   const kaydetBtn = root.querySelector('#visSorguKaydet');
@@ -1893,6 +1905,9 @@ async function bindSorgular(root, tid){
   }
 
   let enFazla = 8;
+  /* Son ÇİZİLEN set: kullanıcının kaydetmediği düzenleme var mı sorusunun
+     karşılaştırma tabanı (aşağıda `kaydedilmemisVar`). */
+  let _cizilen = [];
   /* ⚠️ ÖNEK `/api/tenants`, `/api/v1/tenants` DEĞİL (server.js:514). Sürüm
      öneki uçtan uca aynı değil: insights/gsc/billing `/api/v1` altında,
      tenants değil. Yanlış önek 404 veriyor ve kart sessizce "alınamadı" der. */
@@ -1919,7 +1934,7 @@ async function bindSorgular(root, tid){
          alan dolunca kaybolur); ağırlık seçicisi de hangi sorguya ait olduğunu
          hiç söylemiyor. Etiketsiz alan ekran okuyucuda yalnız "düzenleme kutusu"
          diye okunur. */
-      + '<input class="input" data-sorgu-metin type="text" maxlength="120" aria-label="Takip edilen sorgu" value="'+esc(q.text || '')+'" placeholder="en iyi yapı market İstanbul" style="flex:1">'
+      + '<input class="input" data-sorgu-metin type="text" maxlength="120" aria-label="Takip edilen sorgu" minlength="5" value="'+esc(q.text || '')+'" placeholder="en iyi yapı market İstanbul" style="flex:1">'
       + '<select class="input" data-sorgu-agirlik aria-label="Sorgu ağırlığı" style="width:110px">'+secenekler+'</select>'
       + '<button type="button" data-sorgu-sil class="btn" style="border:1px solid var(--rule); color:var(--sub); background:var(--card); padding:8px 12px" aria-label="Sorguyu sil">×</button>'
       + '</div>';
@@ -1949,10 +1964,22 @@ async function bindSorgular(root, tid){
   }
 
   function ciz(veri){
-    enFazla = Number(veri && veri.maxQueries) || 8;
+    /* ⚠️⚠️ DÜĞMELER HER BAŞARILI ÇİZİMDE GERİ AÇILIYOR (08-20 denetimi).
+       Hata dalı onları `disabled` yapıyordu ve hiçbir yer geri açmıyordu: bir
+       kez 429/500 alan kullanıcı, "Tekrar dene" ile satırları geri getirse bile
+       düğmelere BASAMIYORDU ve sebebini de göremiyordu (gri düğme, açıklama
+       yok). Tek çıkış sayfayı yenilemekti; deponun kendi takip ettiği "ölü
+       düğme" sınıfı. */
+    dugmeler.forEach(function(b){ b.disabled = false; b.style.opacity = ''; });
+    /* ⚠️ `maxQueries` YALNIZ GELDİYSE güncelleniyor: `PUT`/`restore`/`regenerate`
+       yanıtları bu alanı taşımıyor (yalnız `GET` gönderiyor). Koşulsuz
+       `|| 8` yazmak, sunucudaki sayı değişirse kaydetmeden sonra sessizce
+       8'e döndürürdü. */
+    if (Number(veri && veri.maxQueries) > 0) enFazla = Number(veri.maxQueries);
     const liste = (veri && Array.isArray(veri.queries)) ? veri.queries : [];
     kap.innerHTML = liste.map(satirCiz).join('') + ekleDugmesi();
     baglayicilar(); sayaciYaz();
+    _cizilen = satirlariOku();
     if (surumKap){
       const surumler = (veri && Array.isArray(veri.versions)) ? veri.versions : [];
       surumKap.innerHTML = surumler.length
@@ -1975,6 +2002,21 @@ async function bindSorgular(root, tid){
     }
   }
 
+  /* ⚠️⚠️ KAYDEDİLMEMİŞ DÜZENLEME EZİLMİYOR (08-20 denetimi). `bindSorgular`
+     her `wireOverviewData()` turunda yeniden koşuyor ve o tur KULLANICI EYLEMİ
+     GEREKTİRMEDEN de tetikleniyor: tarama yoklaması bitince, aksiyon
+     işaretlenince, kurulum izleyicisi dönünce. Kullanıcı satır yazarken 8-190
+     saniye içinde yazdıkları sessizce siliniyordu. Sessiz veri kaybı,
+     kullanıcıyı sebebi anlamadan kota yakan "Yeniden üret"e itiyordu. */
+  function kaydedilmemisVar(){
+    if (!kap.querySelector('[data-sorgu-satir]')) return false;
+    const simdi = satirlariOku();
+    if (simdi.length !== _cizilen.length) return true;
+    return simdi.some(function(q, i){
+      return q.text !== _cizilen[i].text || Number(q.weight) !== Number(_cizilen[i].weight);
+    });
+  }
+
   let veri = null;
   try { veri = await api(yol); }
   catch(err){
@@ -1984,7 +2026,16 @@ async function bindSorgular(root, tid){
     dugmeler.forEach(function(b){ b.disabled = true; b.style.opacity = '.55'; });
     return;
   }
-  ciz(veri);
+  if (!guncelMi()) return;
+  if (kaydedilmemisVar()){
+    /* Sunucudaki liste değişmiş olabilir ama kullanıcının yazdığını silmek
+       daha büyük zarar. Yeniden çizmiyoruz, yalnız haber veriyoruz. */
+    dugmeler.forEach(function(b){ b.disabled = false; b.style.opacity = ''; });
+    const not = root.querySelector('#visSorguMeta');
+    if (not) not.textContent = satirlariOku().length + '/' + enFazla + ' sorgu · kaydedilmemiş değişikliklerin var';
+  } else {
+    ciz(veri);
+  }
 
   /* ── SEKTÖR ÖNERİLERİ (GET /insights/:id/sector-queries) ──
      ⚠️ Bu uç da 08-20'ye kadar hiç çağrılmıyordu. Buraya ait: kullanıcı sorgu
@@ -1999,6 +2050,7 @@ async function bindSorgular(root, tid){
   if (oneriKap){
     try {
       const o = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/sector-queries');
+      if (!guncelMi()) return;
       const mevcut = new Set(satirlariOku().map(function(q){ return q.text.toLocaleLowerCase('tr'); }));
       const oneriler = ((o && Array.isArray(o.queries)) ? o.queries : [])
         .filter(function(q){ return q && !mevcut.has(String(q).toLocaleLowerCase('tr')); })
@@ -2036,8 +2088,15 @@ async function bindSorgular(root, tid){
       ciz(r);
       /* ⚠️ Sunucu marka geçen sorguları ELİYOR; kaç tanesinin düştüğünü
          söylemezsek kullanıcı "kaydetmedi" sanır. */
+      /* ⚠️ SEBEP TEK DEĞİL: `sanitizeQueries` DÖRT ayrı sebeple düşürüyor —
+         5 karakterden kısa, 120'den uzun, marka adı/alan adı geçen, ve
+         TEKRAR eden. Eski metin yalnız "marka-nötr olmadığı için" diyordu;
+         "kedi" yazan ya da aynı sorguyu iki kez giren kullanıcı marka adını
+         arayıp bulamıyordu. Yanlış sebep, sebepsizlikten kötü. */
       const dusen = queries.length - ((r && r.queries) ? r.queries.length : queries.length);
-      toast(dusen > 0 ? 'Kaydedildi. '+dusen+' sorgu marka-nötr olmadığı için elendi.' : 'Sorgular kaydedildi.', dusen > 0 ? 'info' : 'ok');
+      toast(dusen > 0
+        ? 'Kaydedildi. '+dusen+' sorgu kaydedilmedi: sorgular marka-nötr olmalı, 5-120 karakter ve birbirinden farklı.'
+        : 'Sorgular kaydedildi.', dusen > 0 ? 'info' : 'ok');
     } catch(err){ toast(err.message || 'Kaydedilemedi.', 'error'); }
     kaydetBtn.disabled = false; kaydetBtn.textContent = 'Kaydet';
   };
@@ -2054,6 +2113,82 @@ async function bindSorgular(root, tid){
     } catch(err){ toast(err.message || 'Yeniden üretilemedi.', 'error'); }
     uretBtn.disabled = false; uretBtn.textContent = 'Yeniden üret';
   };
+}
+
+/* ══════════ RAKİP SEO KARŞILAŞTIRMASI (SEO ekranı açılınca) ══════════
+   ⚠️⚠️ EKRAN AÇILINCA YÜKLENİYOR, PANEL AÇILIŞINDA DEĞİL. Uç rakip ana
+      sayfalarını CANLI indiriyor (tenant + en fazla 8 rakip) ve önbelleği yok;
+      `bindSeo` ile birlikte koşarken panele her giriş 2-9 dış istek üretiyordu,
+      SEO ekranı hiç açılmasa bile. Desen Studio'nunkiyle aynı: `ovSwitch`
+      ekranı gösterirken çağırıyor.
+   ⚠️ TENANT BAŞINA BİR KEZ: aynı ekrana her dönüşte yeniden çekmek aynı bedeli
+      geri getirirdi. Yeni bir `wireOverviewData` turu bayrağı sıfırlıyor, yani
+      tarama bitince ya da "Tekrar dene"den sonra veri tazeleniyor. */
+let _rakipSeoYuklenen = null;
+function rakipSeoYenidenYuklensin(){ _rakipSeoYuklenen = null; }
+
+async function bindRakipSeo(root, tid){
+  const rakipEl = root && root.querySelector('#seoRakip');
+  if (!rakipEl) return;
+  if (_rakipSeoYuklenen === (tid || '')) return;
+  _rakipSeoYuklenen = tid || '';
+
+  const meta = root.querySelector('#seoRakipMeta');
+  if (!tid){
+    rakipEl.innerHTML = '<tr><td colspan="4" style="color:var(--sub);padding:12px 2px">Rakip karşılaştırması için önce site ve rakip gerekiyor.</td></tr>';
+    return;
+  }
+  const TEKRAR = '<button type="button" class="hata-tekrar" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Tekrar dene</button>';
+  rakipEl.innerHTML = '<tr><td colspan="4" style="color:var(--sub);padding:12px 2px">Yükleniyor…</td></tr>';
+
+  let rakip = null;
+  let ucHatasi = false;
+  try { rakip = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/competitor-seo'); }
+  catch { ucHatasi = true; }
+
+    const onPage = rakip && rakip.onPage;
+    /* ⚠️ ÜÇ KAYNAK DA `Competitor.id` UZAYINDA (on-page prisma'dan, sıra
+       `buildRankSnapshot`tan, teknik `getCompetitorCrawls`ten), yani satır
+       kayması riski YOK; en kötü hâl bir sütunun "—" kalması.
+       ⚠️ Sözlük anahtarında `||c.name` yedeği var ama ARAMA tarafında `c.id`
+          her zaman dolu, yani yedek pratikte hiç çalışmıyor. Kaldırılmadı
+          çünkü zararsız; ama "ad eşleşmesi çalışır" diye okunmasın. */
+    const sira = new Map((((rakip||{}).serpRank||{}).competitors||[]).map(function(c){ return [c.id||c.name, c]; }));
+    const teknik = new Map((((rakip||{}).crawl||{}).competitors||[]).map(function(c){ return [c.competitorId, c]; }));
+    const sayi = function(v){ return (typeof v === 'number' && isFinite(v)) ? String(v) : '—'; };
+    const satir = function(ad, kendi, p, sr, tk){
+      const skor = (p && p.ok && typeof p.score === 'number') ? Math.round(p.score)+'/100' : '—';
+      const not = (p && !p.ok) ? '<div class="s" style="color:var(--sub);font-size:11.5px">sayfa çekilemedi</div>' : '';
+      return '<tr><td><b>'+esc(ad||'—')+'</b>'+(kendi?' <span class="badge ok" style="padding:1px 7px">siz</span>':'')+not+'</td>'
+        + '<td class="right-num">'+skor+'</td>'
+        + '<td class="right-num">'+(sr && typeof sr.avgPosition === 'number' ? '#'+sr.avgPosition : '—')+'</td>'
+        + '<td class="right-num">'+sayi(tk && tk.brokenCount)+'</td></tr>';
+    };
+    if (onPage && onPage.skipped !== true){
+      const kendiSira = ((rakip.serpRank||{}).tenant)||null;
+      const kendiTeknik = ((rakip.crawl||{}).tenant)||null;
+      const satirlar = [satir((onPage.tenant||{}).name, true, onPage.tenant, kendiSira, kendiTeknik)]
+        .concat((onPage.competitors||[]).map(function(c){
+          return satir(c.name, false, c, sira.get(c.id||c.name), teknik.get(c.id));
+        }));
+      /* ⚠️ RAKİP YOKKEN TABLO TEK SATIR KALIYOR ve sebebi YAZILIYOR: boş bir
+         kıyas tablosu "kıyas yapılamıyor" demez, "rakibin yok" der. */
+      rakipEl.innerHTML = satirlar.join('');
+      if (meta){
+        const n = (onPage.competitors||[]).length;
+        meta.textContent = n
+          ? n+' rakip · on-page canlı çekiliyor, sıra ve teknik son taramadan'
+          : 'Henüz rakip eklenmedi; kıyas için Rakipler ekranından rakip ekle.';
+      }
+    } else if (ucHatasi){
+      rakipEl.innerHTML = '<tr><td colspan="4" style="color:var(--sub);padding:12px 2px">Rakip karşılaştırması alınamadı. '+TEKRAR+'</td></tr>';
+    } else {
+      rakipEl.innerHTML = '<tr><td colspan="4" style="color:var(--sub);padding:12px 2px">Rakip karşılaştırması için önce site ve rakip gerekiyor.</td></tr>';
+    }
+  /* "Tekrar dene" bayrağı sıfırlayıp yeniden çekiyor (yoksa tek denemelik olurdu). */
+  rakipEl.querySelectorAll('.hata-tekrar').forEach(function(b){
+    b.onclick = function(){ _rakipSeoYuklenen = null; bindRakipSeo(root, tid); };
+  });
 }
 
 // SEO ekranı ← serp-rank + technical-crawl + entity-audit + robots-audit + directory-presence.
@@ -2092,15 +2227,17 @@ async function bindSeo(root, tid){
     try { return await api('/api/v1/insights/'+encodeURIComponent(tid)+'/'+p); }
     catch { ucHatalari[p] = true; _ucHatasi += 1; return null; }
   };
-  const [serp, crawl, entity, robots, dir, rakip] = await Promise.all([
+  /* ⚠️⚠️ `competitor-seo` BU LİSTEDE DEĞİL, BİLEREK (08-20 denetim düzeltmesi).
+     Uç rakip ana sayfalarını CANLI indiriyor (tenant + en fazla 8 rakip, her
+     biri ayrı HTTP, 8 sn zaman aşımı) ve önbelleği yok. Buraya konunca panele
+     her GİRİŞTE koşuyordu — üstelik SEO ekranı hiç açılmasa, hatta plan
+     yüzünden GİZLİ olsa bile, çünkü `gizliEkranlar()` yalnız nav bağlantısını
+     siliyor, markup duruyor. Ölçülen bedel: panel açılışı başına 2-9 giden
+     istek, her tenant değişiminde ve her "Tekrar dene"de tekrar.
+     Artık `bindRakipSeo` SEO ekranı AÇILDIĞINDA koşuyor; desen Studio'nunkiyle
+     aynı (`ovSwitch` → `wireStudio`, gerekçesi orada yazılı). */
+  const [serp, crawl, entity, robots, dir] = await Promise.all([
     get('serp-rank'), get('technical-crawl'), get('entity-audit'), get('robots-audit'), get('directory-presence'),
-    /* ⚠️ 08-20: ALTINCI UÇ. `competitor-seo` 08-14'ten beri canlıydı ama hiçbir
-       yaşayan ekran çekmiyordu; `config/plans.js` SEO paketinde rakip AI
-       ölçümünü kapatırken gerekçeyi TAM BU UCA dayandırıyor. Yani müşteri,
-       karşılığında verildiği söylenen şeyi göremiyordu.
-       ⚠️ Uç rakip ana sayfalarını CANLI çekiyor (rakip başına 1 HTTP, LLM yok),
-          o yüzden ötekilerle birlikte tek turda ve yutulan hatayla. */
-    get('competitor-seo'),
   ]);
   const TEKRAR = '<button type="button" class="hata-tekrar" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Tekrar dene</button>';
   const WARN = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
@@ -2155,47 +2292,6 @@ async function bindSeo(root, tid){
       serpEl.innerHTML = '<tr><td colspan="3" style="color:var(--sub);padding:12px 2px">SERP verisi alınamadı. '+TEKRAR+'</td></tr>';
     } else {
       serpEl.innerHTML = '<tr><td colspan="3" style="color:var(--sub);padding:12px 2px">'+((serp && serp.configured===false)?'SERP takibi için SerpApi anahtarı gerekli.':'Henüz SERP ölçümü yok.')+'</td></tr>';
-    }
-  }
-  // ── Rakip SEO karşılaştırması ← competitor-seo (on-page + sıra + teknik)
-  const rakipEl = root.querySelector('#seoRakip');
-  if (rakipEl){
-    const meta = root.querySelector('#seoRakipMeta');
-    const onPage = rakip && rakip.onPage;
-    /* Üç kaynak üç ayrı sözlükte geliyor; satırlar rakip KİMLİĞİ üzerinden
-       birleştiriliyor. Kimlik yoksa (ad eşleşmesi) satır yine basılıyor ama
-       eksik sütun "—" kalıyor: uydurma hizalama yapmıyoruz. */
-    const sira = new Map((((rakip||{}).serpRank||{}).competitors||[]).map(function(c){ return [c.id||c.name, c]; }));
-    const teknik = new Map((((rakip||{}).crawl||{}).competitors||[]).map(function(c){ return [c.competitorId, c]; }));
-    const sayi = function(v){ return (typeof v === 'number' && isFinite(v)) ? String(v) : '—'; };
-    const satir = function(ad, kendi, p, sr, tk){
-      const skor = (p && p.ok && typeof p.score === 'number') ? Math.round(p.score)+'/100' : '—';
-      const not = (p && !p.ok) ? '<div class="s" style="color:var(--sub);font-size:11.5px">sayfa çekilemedi</div>' : '';
-      return '<tr><td><b>'+esc(ad||'—')+'</b>'+(kendi?' <span class="badge ok" style="padding:1px 7px">siz</span>':'')+not+'</td>'
-        + '<td class="right-num">'+skor+'</td>'
-        + '<td class="right-num">'+(sr && typeof sr.avgPosition === 'number' ? '#'+sr.avgPosition : '—')+'</td>'
-        + '<td class="right-num">'+sayi(tk && tk.brokenCount)+'</td></tr>';
-    };
-    if (onPage && onPage.skipped !== true){
-      const kendiSira = ((rakip.serpRank||{}).tenant)||null;
-      const kendiTeknik = ((rakip.crawl||{}).tenant)||null;
-      const satirlar = [satir((onPage.tenant||{}).name, true, onPage.tenant, kendiSira, kendiTeknik)]
-        .concat((onPage.competitors||[]).map(function(c){
-          return satir(c.name, false, c, sira.get(c.id||c.name), teknik.get(c.id));
-        }));
-      /* ⚠️ RAKİP YOKKEN TABLO TEK SATIR KALIYOR ve sebebi YAZILIYOR: boş bir
-         kıyas tablosu "kıyas yapılamıyor" demez, "rakibin yok" der. */
-      rakipEl.innerHTML = satirlar.join('');
-      if (meta){
-        const n = (onPage.competitors||[]).length;
-        meta.textContent = n
-          ? n+' rakip · on-page canlı çekiliyor, sıra ve teknik son taramadan'
-          : 'Henüz rakip eklenmedi; kıyas için Rakipler ekranından rakip ekle.';
-      }
-    } else if (ucHatalari['competitor-seo']){
-      rakipEl.innerHTML = '<tr><td colspan="4" style="color:var(--sub);padding:12px 2px">Rakip karşılaştırması alınamadı. '+TEKRAR+'</td></tr>';
-    } else {
-      rakipEl.innerHTML = '<tr><td colspan="4" style="color:var(--sub);padding:12px 2px">Rakip karşılaştırması için önce site ve rakip gerekiyor.</td></tr>';
     }
   }
   // ── Otorite alt-sekme ← entity-audit + robots-audit + directory-presence
