@@ -155,9 +155,28 @@
        Google'ın CMP kılavuzundaki referans değer 500 ms. */
     wait_for_update: 500
   });
-  /* Rıza yokken URL'deki tıklama kimliğinin de kısıtlanması için. */
+  /* Rıza yokken reklam tıklama kimliği ağ isteklerinde de kısıtlansın. */
   gtag('set', 'ads_data_redaction', true);
-  gtag('set', 'url_passthrough', true);
+  /* ⚠️⚠️ `url_passthrough` BİLEREK KAPALI (08-20, tarayıcıda ölçüldü).
+     Açıkken Google, çerez YAZAMADIĞI durumda ziyaretçi kimliğini ADRESE
+     koyuyordu; her tam sayfa gezinmesi şuna dönüşüyordu:
+       /sss?_gl=1*hs7mvf*_up*MQ..*_ga*MTc0MDE3NDY5Ny4xNzg3MjE4ODQ4*_ga_...
+     Çözüldüğünde içinde ziyaretçi kimliği (`_ga`) ve oturum durumu duruyor.
+     ÖLÇÜM (üç rıza durumu, gerçek Chrome): bant duruyorken VAR, "reddet"te VAR,
+     "kabul"de YOK. Yani parametre tam olarak ÇEREZİ REDDEDEN kullanıcıda
+     çıkıyordu ve onun kimliğini adres çubuğuna yazıyordu.
+     ⚠️ NEDEN KAPATILDI, ÜÇ SEBEP:
+       1. Adres, sırların en sızdıran yeri. Bu depo aynı gerekçeyi
+          `services/payments/tesekkurJetonu.js` başlığında ölçmüş: gtag sayfanın
+          TAM adresini `page_location` olarak gönderiyor, ters vekil erişim
+          kaydı istek satırını ham yazıyor, tarayıcı geçmişi ve `Referer` de
+          taşıyor. Kimliği adrese koymak o üç yolu birden açıyor.
+       2. Kazanç zaten büyük ölçüde yok: bir üst satırdaki `ads_data_redaction`
+          reklam tıklama kimliğini kısıtlıyor, ve ödeme akışı iyzico üzerinden
+          döndüğü için adres parametreleri o hopta zaten kayboluyor.
+       3. Rızayı REDDEDEN kullanıcının kimliğini başka bir kanaldan taşımak,
+          dürüst ölçüm satan bir ürünün duruşuyla çelişiyor.
+     Geri açmak isteyen: tek satır, ama önce yukarıdaki üçünü karşıla. */
 
   var etiketYuklendi = false;
   var yapilandirilan = {};

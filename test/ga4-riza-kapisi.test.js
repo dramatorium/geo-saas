@@ -135,3 +135,23 @@ test('yasal metinler GA4ü anlatıyor', () => {
       `${sayfa} GA4ü anmıyor; üç yasal metin aynı olguyu anlatmak zorunda.`);
   }
 });
+
+test('⚠️⚠️ `url_passthrough` KAPALI: ziyaretçi kimliği ADRESE yazılmıyor', () => {
+  /* 08-20'de gerçek Chrome'da ölçüldü. Açıkken, çerez yazılamayan her durumda
+     tam sayfa gezinmeleri şuna dönüşüyordu:
+       /sss?_gl=1*hs7mvf*_up*MQ..*_ga*MTc0MDE3NDY5Ny4xNzg3MjE4ODQ4*_ga_…
+     `_ga` çözüldüğünde ziyaretçi kimliği, `_ga_<ID>` ise oturum durumu.
+     Üç rıza durumu denendi: bant duruyorken VAR, "reddet"te VAR, "kabul"de YOK
+     — yani parametre tam olarak çerezi REDDEDEN kullanıcıda çıkıyordu.
+     ⚠️ Adres bu depoda bilinen bir sızıntı yüzeyi: gtag sayfanın TAM adresini
+        `page_location` olarak gönderiyor, ters vekil erişim kaydı istek satırını
+        ham yazıyor, geçmiş ve `Referer` de taşıyor (gerekçe
+        `services/payments/tesekkurJetonu.js` başlığında ölçülmüş). */
+  for (const yol of ['public/cerez.js', 'landing/public/cerez.js']) {
+    const kaynak = readFileSync(new URL(`../${yol}`, import.meta.url), 'utf8');
+    const kod = kaynak.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    assert.ok(!/url_passthrough/.test(kod), `${yol}: kimlik adrese taşınıyor`);
+    /* Bir üst satır DURMALI: o kısıtlıyor, bu taşıyordu. İkisi karıştırılmasın. */
+    assert.match(kod, /gtag\('set', 'ads_data_redaction', true\)/, `${yol}: reklam kimliği kısıtlaması düşmüş`);
+  }
+});
