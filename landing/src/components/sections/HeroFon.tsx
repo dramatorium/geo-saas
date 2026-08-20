@@ -187,49 +187,67 @@ export function HeroFon() {
     uygula();
   });
 
-  /* ⚠️ "basarisiz" DA BURAYA DÜŞÜYOR: iOS Düşük Güç Modu'nda `play()`
-     reddediliyor, yani video hiçbir zaman kare basamayacak. O hâlde durağan
-     kare göstermek tek dürüst seçenek; video öğesini bırakmak boş bir kutu
-     bırakmak demek. */
-  if (reduce || katman === null || katman === "yok" || durum === "basarisiz") {
-    return (
+  /* ⚠️⚠️ GÖRSEL HER ZAMAN ALTTA DURUYOR, VİDEO ONUN ÜSTÜNE BİNİYOR (08-20).
+     Eskiden ikisi BİRBİRİNİN YERİNE geçiyordu ve bu bir YARIŞ üretiyordu:
+     ilk boyamada `katman === null` olduğu için `<Image priority>` çiziliyor,
+     hidrasyon bitince yerini `<video>` alıyordu. Hangisinin kazandığı ağa ve
+     CPU'ya bağlıydı:
+       · görsel kazanırsa  → LCP ~2,0 sn (yerelde üç turda da ölçüldü)
+       · hidrasyon kazanırsa → görsel HİÇ boyanmadan DOM'dan çıkıyor, geriye
+         LCP adayı olarak yalnız videonun posteri kalıyor ve o poster AYRI bir
+         adresten (`/img/hero-sahne.webp`) hidrasyondan SONRA indirilmeye
+         başlıyor → LCP 8,0 sn (PageSpeed mobil ölçümü).
+     Aynı sahne iki farklı adresten iki kez iniyordu: `<Image>` optimize edilmiş
+     `/_next/image?...w=1200&q=75`i ÖN YÜKLÜYOR, `poster` ise ham dosyayı.
+     Artık tek adres var, görsel hiç sökülmüyor ve LCP adayı ilk boyamada
+     hazır oluyor.
+     ⚠️ `poster` KALDIRILDI, bilerek: alttaki görsel zaten aynı kareyi
+        gösteriyor. Bu, `videoUyandirma`da yazılı iOS riskini de yumuşatıyor —
+        seek posteri kaldırdığında arkada boş kutu değil sahnenin kendisi var.
+     ⚠️ SAYDAMLIK SARMALAYICIDA. İkisine ayrı ayrı `opacity-70` verilirse
+        video boyandığı anda iki yarı saydam katman üst üste biniyor ve fon
+        koyulaşıyor. Sarmalayıcı %70, çocuklar tam opak: video gelmeden görüntü
+        "görsel %70", geldikten sonra "video %70" — yani bugünküyle birebir aynı.
+     ⚠️ `fill` KONUMLANDIRILMIŞ ATA İSTİYOR; sarmalayıcı `absolute inset-0`. */
+  const videoGoster = !(reduce || katman === null || katman === "yok" || durum === "basarisiz");
+
+  return (
+    <div className="absolute inset-0 opacity-70">
       <Image
         src="/img/hero-sahne.webp"
         alt=""
         fill
         sizes="100vw"
         priority
-        className="object-cover object-center opacity-70"
+        className="object-cover object-center"
       />
-    );
-  }
-
-  return (
-    <video
-      ref={video}
-      muted
-      playsInline
-      preload="auto"
-      poster="/img/hero-sahne.webp"
-      aria-hidden
-      onSeeked={() => {
-        mesgul.current = false;
-        uygula(); // bu sırada biriken hedef varsa gecikmeden yakala
-      }}
-      className="absolute inset-0 h-full w-full object-cover object-center opacity-70"
-    >
-      <source
-        src={
-          katman === "4k"
-            ? "/vid/sahne-4k.mp4"
-            : katman === "2560"
-              ? "/vid/sahne-2560.mp4"
-              : katman === "mobil"
-                ? "/vid/sahne-mobil.mp4"
-                : "/vid/sahne.mp4"
-        }
-        type="video/mp4"
-      />
-    </video>
+      {videoGoster && (
+        <video
+          ref={video}
+          muted
+          playsInline
+          preload="auto"
+          aria-hidden
+          onSeeked={() => {
+            mesgul.current = false;
+            uygula(); // bu sırada biriken hedef varsa gecikmeden yakala
+          }}
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        >
+          <source
+            src={
+              katman === "4k"
+                ? "/vid/sahne-4k.mp4"
+                : katman === "2560"
+                  ? "/vid/sahne-2560.mp4"
+                  : katman === "mobil"
+                    ? "/vid/sahne-mobil.mp4"
+                    : "/vid/sahne.mp4"
+            }
+            type="video/mp4"
+          />
+        </video>
+      )}
+    </div>
   );
 }
