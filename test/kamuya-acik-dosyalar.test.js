@@ -121,3 +121,41 @@ test('⚠️⚠️ TEST YALITIMI SABİTLENDİ (`--test-isolation=process`)', () 
     'test yalıtımı varsayılana bırakılmış: env yazan dosyalar birbirine sızabilir');
   assert.ok(!/--test-isolation=none/.test(pkg.scripts.test), 'yalıtım kapatılmış');
 });
+
+test('⚠️⚠️ SATIR İÇİ `<script>` GÖVDELERİ DE TEMİZLENİYOR', async () => {
+  /* 08-20'de canlıda ölçüldü: HTML kabukları için yalnız `<!-- -->` yorumları
+     ve `<style>` içindeki CSS yorumları temizleniyordu. Satır içi `<script>`
+     gövdeleri HİÇ işlenmiyordu ve `public/tesekkur.html` tam orada 1.517
+     baytlık iç not taşıyordu (4 adet ⚠️): Ads dönüşüm bloğunun neden birebir
+     oraya konduğu, hangi değerin örnek olduğu, tekilleştirmenin nasıl
+     çalıştığı. Sayfayı ÖDEME YAPAN her müşteri görüyor.
+     ⚠️ İddia davranışsal: ayıklayıcı gerçek bir kabuk parçası üzerinde
+        çalıştırılıp çıktısına bakılıyor, "fonksiyon var mı" denmiyor. */
+  const { betikYorumlariniAyikla } = await import('../scripts/build-js.mjs');
+  const ornek = [
+    '<script src="/x.js"></script>',
+    '<script type="application/ld+json">{"@type":"Article","ad":"/* sahte */"}</script>',
+    '<script nonce="__CSP_NONCE__">',
+    '  /* ⚠️ iç not: silinmeli */',
+    '  window.okamiTest = function (a) { return a + 1; }; // sonda not',
+    '</script>',
+  ].join('\n');
+
+  const { kod, silinenBayt } = await betikYorumlariniAyikla(ornek);
+  assert.ok(!kod.includes('⚠️'), 'satır içi betik yorumu kalmış');
+  assert.ok(!kod.includes('sonda not'), 'satır sonu yorumu kalmış');
+  assert.ok(silinenBayt > 0, 'hiçbir şey silinmemiş');
+  assert.match(kod, /window\.okamiTest/, 'kodun kendisi silinmiş');
+  /* ⚠️ Açılış etiketi AYNEN korunmalı: `nonce` yer tutucusu orada ve sunucu
+     istek başına dolduruyor; etiketi yeniden üretmek betiği CSP'ye takardı. */
+  assert.match(kod, /<script nonce="__CSP_NONCE__">/, 'nonce yer tutucusu düşmüş');
+  /* ⚠️ JSON-LD ayrıştırıcıdan geçmemeli: gövdesi JSON, JS değil. */
+  assert.match(kod, /\{"@type":"Article","ad":"\/\* sahte \*\/"\}/, 'JSON-LD gövdesi değişmiş');
+  assert.match(kod, /<script src="\/x\.js"><\/script>/, 'dış betik etiketi bozulmuş');
+});
+
+test('⚠️ ayıklayıcı HTML kabuğu akışına BAĞLI (yazılıp kullanılmamış olmasın)', () => {
+  const betik = readFileSync(new URL('../scripts/build-js.mjs', import.meta.url), 'utf8');
+  const govde = betik.slice(betik.indexOf('for (const bagil of HTML_HEDEFLER)'));
+  assert.match(govde, /await betikYorumlariniAyikla\(/, 'ayıklayıcı HTML döngüsünde çağrılmıyor');
+});

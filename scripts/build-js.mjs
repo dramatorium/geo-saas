@@ -149,7 +149,46 @@ export async function stilYorumlariniAyikla(html) {
   for (const [tam, ac, govde, kapa] of parcalar) {
     const { code } = await transform(govde, { loader: 'css', minify: false });
     silinenBayt += govde.length - code.length;
-    cikti = cikti.replace(tam, ac + code + kapa);
+    /* ⚠️ FONKSİYONLU DEĞİŞTİRME: dize hâlindeki yerine-koyma değeri `$&`, `$'`
+       gibi desenleri ÖZEL sayıyor. CSS'te seyrek, JS'te sık (bkz. aşağıdaki
+       betik ayıklayıcı); ikisinde de aynı güvenli yol kullanılıyor. */
+    cikti = cikti.replace(tam, () => ac + code + kapa);
+  }
+  return { kod: cikti, silinenBayt };
+}
+
+/**
+ * SATIR İÇİ `<script>` GÖVDELERİNDEN JS YORUMLARINI SİLER.
+ *
+ * ⚠️⚠️ BU BOŞLUK 08-20'DE CANLIDA ÖLÇÜLDÜ. HTML kabukları için yalnız iki şey
+ *    temizleniyordu: `<!-- -->` yorumları ve `<style>` içindeki CSS yorumları.
+ *    Satır içi `<script>` gövdeleri HİÇ işlenmiyordu ve `public/tesekkur.html`
+ *    tam da orada 1.517 baytlık iç not taşıyordu (4 adet ⚠️): Google Ads
+ *    dönüşüm bloğunun neden birebir oraya konduğu, hangi değerin örnek olduğu,
+ *    tekilleştirmenin nasıl çalıştığı. Sayfayı ÖDEME YAPAN her müşteri görüyor.
+ *
+ * ⚠️ `application/ld+json` ATLANIYOR: o gövde JSON, JS değil. Ayrıştırıcıdan
+ *    geçirmek şemayı bozar (ve zaten yorum taşımıyor).
+ * ⚠️ `src` TAŞIYAN etiket atlanıyor: gövdesi boş, dosyanın kendisi ayrıca
+ *    `HEDEFLER` listesinde temizleniyor.
+ * ⚠️ AÇILIŞ ETİKETİ AYNEN KORUNUYOR: `nonce="__CSP_NONCE__"` yer tutucusu orada
+ *    ve sunucu istek başına onu dolduruyor; etiketi yeniden üretmek nonce'u
+ *    düşürür ve CSP betiği bloklar.
+ * ⚠️ `minify:false` YETERLİ: esbuild yorumları o kipte de siliyor, yalnız
+ *    `/*!` yasal yorumlarını bırakıyor. Ad kısaltma AÇILMIYOR; gerekçe dosyanın
+ *    başında (bu betikler global sözleşme taşıyor).
+ */
+export async function betikYorumlariniAyikla(html) {
+  const parcalar = [...html.matchAll(/(<script([^>]*)>)([\s\S]*?)(<\/script>)/g)];
+  let cikti = html;
+  let silinenBayt = 0;
+  for (const [tam, ac, oznitelik, govde, kapa] of parcalar) {
+    if (/\ssrc=/i.test(oznitelik)) continue;
+    if (/type\s*=\s*["'][^"']*json/i.test(oznitelik)) continue;
+    if (!govde.trim()) continue;
+    const { code } = await transform(govde, { loader: 'js', minify: false });
+    silinenBayt += govde.length - code.length;
+    cikti = cikti.replace(tam, () => ac + '\n' + code + kapa);
   }
   return { kod: cikti, silinenBayt };
 }
@@ -249,7 +288,11 @@ for (const bagil of HTML_HEDEFLER) {
   const oncekiBoyut = (await stat(yol)).size;
 
   const stil = await stilYorumlariniAyikla(kaynak);
-  const ayiklanan = htmlYorumlariniAyikla(stil.kod);
+  /* ⚠️ SIRA: önce satır içi betikler, sonra HTML yorumları. Tersi de çalışırdı
+     ama betik gövdesi içindeki `<!--` dizisi (JS'te geçerli bir yorum başlangıcı
+     değil ama bir dizede olabilir) HTML ayıklayıcısına yem olmasın. */
+  const betik = await betikYorumlariniAyikla(stil.kod);
+  const ayiklanan = htmlYorumlariniAyikla(betik.kod);
 
   await writeFile(yol, ayiklanan.kod, 'utf8');
   const sonrakiBoyut = (await stat(yol)).size;
@@ -257,7 +300,7 @@ for (const bagil of HTML_HEDEFLER) {
   htmlSonra += sonrakiBoyut;
   htmlIslenen += 1;
   const kazanc = oncekiBoyut ? Math.round((1 - sonrakiBoyut / oncekiBoyut) * 100) : 0;
-  console.log(`  ${bagil.padEnd(26)} ${kb(oncekiBoyut).padStart(10)} -> ${kb(sonrakiBoyut).padStart(10)}  (-%${kazanc}, ${ayiklanan.silinen} html yorumu)`);
+  console.log(`  ${bagil.padEnd(26)} ${kb(oncekiBoyut).padStart(10)} -> ${kb(sonrakiBoyut).padStart(10)}  (-%${kazanc}, ${ayiklanan.silinen} html yorumu, ${betik.silinenBayt} bayt betik yorumu)`);
 }
 
 if (!islenen && !htmlIslenen) {
