@@ -33,7 +33,7 @@ export async function generateMetadata({
   params: Promise<{ dilim: string }>;
 }): Promise<Metadata> {
   const { dilim } = await params;
-  const y = await blogYazisi(dilim);
+  const { yazi: y } = await blogYazisi(dilim);
   if (!y) return {};
   return {
     title: `${y.baslik} · Okami`,
@@ -45,7 +45,12 @@ export async function generateMetadata({
 
 export default async function Yazi({ params }: { params: Promise<{ dilim: string }> }) {
   const { dilim } = await params;
-  const y = await blogYazisi(dilim);
+  const { yazi: y, hata } = await blogYazisi(dilim);
+  /* ⚠️⚠️ ULAŞILAMAYAN YAZI 404 DEĞİL. `notFound()` çağırmak, yayındaki bir
+     yazıyı geçici bir kesinti yüzünden "yok" ilan etmek ve Next'in o 404'ü
+     önbelleğe alması demek. Fırlatınca ISR son iyi kopyayı korumaya devam
+     ediyor ve sonraki istekte yeniden deniyor. */
+  if (hata) throw new Error(`blog yazısı alınamadı: ${dilim}`);
   if (!y) notFound();
 
   const ilgili = (y.rehberler ?? []).map(rehberBul).filter(Boolean);

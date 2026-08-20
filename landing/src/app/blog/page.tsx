@@ -45,7 +45,12 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function Blog() {
-  const yazilar = await blogListesi();
+  const { yazilar, hata } = await blogListesi();
+  /* ⚠️⚠️ OKUNAMAYAN LİSTE "YAZI YOK" DEMEK DEĞİL (08-20, canlıda ölçüldü).
+     Yayın sonrası yeniden üretimde tek çekim boş döndü ve Next BOŞ RENDER'I
+     ÖNBELLEĞE ALDI: yedi yazı dururken sayfa "İlk yazı hazırlanıyor" diyordu,
+     yani ürün kendini terk edilmiş gösteriyordu. `hata` dalında farklı cümle
+     basılıyor ve önbelleğe alınmıyor (aşağıdaki `noStore`). */
   return (
     <YaziSayfasi
       baslik="Blog"
@@ -56,7 +61,9 @@ export default async function Blog() {
       sagUst={<YaziPaneliGirisi hedef="/yazipaneli" etiket="Blog paneline giriş" />}
       ozet="AI motorlarında görünürlük üzerine notlar: neyi nasıl ölçüyoruz, ne işe yarıyor, ne yaramıyor."
       giris="Yapay zekâ görünürlüğü hızlı değişen bir alan ve etrafında çok kesin konuşan var. Burada yalnız ölçtüğümüz, tekrarlayabildiğimiz ve kaynağını gösterebildiğimiz şeyleri yazıyoruz. Bir iddia ölçülmediyse ölçülmediğini söylüyoruz."
-      bosluk="İlk yazı hazırlanıyor. Burada ölçüme dayanan, tekrarlanabilir şeyler yayımlanacak; genel geçer SEO tavsiyesi değil."
+      bosluk={hata
+        ? "Yazı listesi şu anda alınamadı. Birkaç saniye sonra sayfayı yenileyin."
+        : "İlk yazı hazırlanıyor. Burada ölçüme dayanan, tekrarlanabilir şeyler yayımlanacak; genel geçer SEO tavsiyesi değil."}
     >
       {yazilar.length > 0 ? (
         <ul className="border-line/60 flex flex-col border-t">

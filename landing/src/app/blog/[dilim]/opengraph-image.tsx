@@ -10,6 +10,6 @@ export default async function Image({ params }: { params: Promise<{ dilim: strin
   const { dilim } = await params;
   /* ⚠️ Veri veritabanından. Yazı bulunamazsa (silinmiş, taslak, ya da API kısa
      süre düşmüş) kart genel başlıkla çiziliyor; `blogYazisi` throw etmiyor. */
-  const y = await blogYazisi(dilim);
+  const { yazi: y } = await blogYazisi(dilim);
   return ogKarti(y?.baslik ?? "Blog", "Okami blog");
 }

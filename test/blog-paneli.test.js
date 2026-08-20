@@ -91,9 +91,19 @@ test('blog sayfaları derleme anında API çağırmıyor', () => {
 });
 
 test('veri katmanı hata yutuyor, throw etmiyor', () => {
+  /* ⚠️ KURAL 08-20'DE İNCELDİ. Eskiden "hata yutuluyor mu" diye `return null`
+     aranıyordu; artık katman ÜÇ sonuç döndürüyor (`ok` / `yok` / `hata`) ve
+     yine hiç fırlatmıyor. İddia da o yüzden `catch` bloğunun FIRLATMAMASINA
+     bakıyor, döndürdüğü şeklin adına değil.
+     Gerekçe: "gelmedi" ile "yok" aynı şeye indirgenince, okunamayan bir liste
+     "yazı yok" iddiasına, ulaşılamayan bir yazı da 404'e dönüşüyordu ve Next
+     ikisini de önbelleğe alıyordu (canlıda ölçüldü, `test/blog-veri-
+     dayanikliligi.test.js`). */
   const veri = oku('landing/src/lib/blogVerisi.ts');
-  assert.match(veri, /catch \{[\s\S]{0,200}return null;/,
-    'fetch hatası yutulmuyor: API kısa süre düşünce blog sayfası 500 verir.');
+  const yakala = veri.slice(veri.indexOf('} catch {'), veri.indexOf('} catch {') + 120);
+  assert.ok(!/throw/.test(yakala),
+    'fetch hatası fırlatılıyor: API kısa süre düşünce blog sayfası 500 verir.');
+  assert.match(yakala, /return \{ durum: "hata" \}/, 'hata durumu bildirilmiyor');
   assert.match(veri, /export const revalidate|next: \{ revalidate/,
     'ISR yok: her ziyaret veritabanına düşer.');
 });

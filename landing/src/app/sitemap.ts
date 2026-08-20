@@ -69,7 +69,10 @@ const SABIT: { yol: SayfaYolu; oncelik: number; siklik: MetadataRoute.Sitemap[nu
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const yazilar = await blogListesi();
+  /* ⚠️ `hata` burada BİLEREK yok sayılıyor: site haritası eksik girdiyle
+     ayakta kalmalı, komple kırılmasındansa o turda blog yazıları atlanıyor
+     (yukarıdaki gerekçe). Liste sayfası ise ikisini AYIRT EDİYOR. */
+  const { yazilar } = await blogListesi();
   return [
     ...SABIT.map((x) => ({
       url: `${SITE}${x.yol}`,
