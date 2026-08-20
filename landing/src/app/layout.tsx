@@ -19,12 +19,26 @@ const pjs = localFont({
   preload: true,
 });
 
+/* ⚠️⚠️ AĞIRLIK EKSENİ 400-700, ÇÜNKÜ DOSYA ARTIK O KADARINI TAŞIYOR (08-20).
+   Archivo değişken sürümü `wght` YANINDA bir `wdth` (genişlik, 62-125) ekseni
+   de taşıyordu ve site o ekseni HİÇ kullanmıyor. Ölçüldü: aynı glif sayısında
+   `pjs` 26,6 KB iken Archivo 88 KB'dı; fark tam olarak kullanılmayan eksen.
+   `fontTools.varLib.instancer` ile `wdth` 100'de sabitlendi, `wght` kullanılan
+   banda daraltıldı: **172 KB -> 60 KB (-%65)**.
+   ⚠️ NEDEN ÖNEMLİ: bu aile YALNIZ `h1` için taşınıyor (globals.css
+      `--font-display`) ve ön yüklendiği için LCP görselinin ÖNÜNDE sıraya
+      giriyor. 112 KB, ~1,6 Mbps'te yarım saniyeden fazla.
+   ⚠️ `weight` DEĞERİ DOSYAYLA AYNI OLMAK ZORUNDA: "100 900" bırakılsaydı
+      tarayıcıya var olmayan bir aralık ilan edilir, aralık dışı istekler
+      sentetik kalınlaştırmaya düşerdi. Sayfa 590 kullanıyor, bant içinde.
+   ⚠️ Yeniden üretirsen: instancer'ı `{wdth: 100, wght: (400, 700)}` ile koştur
+      ve boyutu ÖLÇ; gözle "aynı görünüyor" deme. */
 const archivo = localFont({
   src: [
     { path: "../../public/fonts/archivo-var-latin.woff2", style: "normal" },
     { path: "../../public/fonts/archivo-var-latinext.woff2", style: "normal" },
   ],
-  weight: "100 900",
+  weight: "400 700",
   variable: "--font-archivo",
   display: "swap",
   preload: true,

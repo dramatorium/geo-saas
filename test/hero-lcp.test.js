@@ -15,7 +15,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
+const require_fs = () => ({ statSync });
 
 const KAYNAK = readFileSync(new URL('../landing/src/components/sections/HeroFon.tsx', import.meta.url), 'utf8');
 
@@ -78,4 +79,31 @@ test('⚠️ güven logoları `sizes` taşıyor (1920 piksellik render istemesin
   const sonuc = readFileSync(new URL('../landing/src/components/sections/Sonuc.tsx', import.meta.url), 'utf8');
   const blok = sonuc.slice(sonuc.indexOf('LOGOS.map'), sonuc.indexOf('LOGOS.map') + 1400);
   assert.match(blok, /sizes="160px"/, 'logo şeridinde `sizes` yok');
+});
+
+test('⚠️⚠️ ARCHIVO KULLANILMAYAN GENİŞLİK EKSENİNİ TAŞIMIYOR', () => {
+  /* 08-20 ölçümü: Archivo değişken sürümü `wght` yanında bir `wdth` (62-125)
+     ekseni de taşıyordu ve site o ekseni HİÇ kullanmıyor. Aynı glif sayısında
+     `pjs` 26,6 KB iken Archivo 88 KB'dı; fark tam olarak o eksen.
+     `wdth` sabitlenip `wght` kullanılan banda daraltılınca **172 KB -> 60 KB**.
+     ⚠️ NEDEN ÖNEMLİ: bu aile YALNIZ `h1` için taşınıyor ama ÖN YÜKLENİYOR,
+        yani LCP görselinin önünde sıraya giriyor. 112 KB, ~1,6 Mbps'te yarım
+        saniyeden fazla.
+     ⚠️ İDDİA BOYUTA BAKIYOR, ÇÜNKÜ DÜZENEKTE `fontTools` YOK. Eksen sayısını
+        okumak bir Python bağımlılığı gerektiriyor; dosya boyutu aynı
+        gerilemeyi yakalayan ucuz bir vekil (tam eksenli sürüm 80 KB'ın
+        üstünde). */
+  const { statSync } = require_fs();
+  for (const ad of ['archivo-var-latin', 'archivo-var-latinext']) {
+    const kb = statSync(new URL(`../landing/public/fonts/${ad}.woff2`, import.meta.url)).size / 1024;
+    assert.ok(kb < 45, `${ad}.woff2 ${kb.toFixed(1)} KB: tam eksenli sürüm geri gelmiş olabilir`);
+  }
+});
+
+test('⚠️ ilan edilen ağırlık aralığı DOSYAYLA aynı', () => {
+  /* "100 900" bırakılsaydı tarayıcıya var olmayan bir aralık ilan edilir,
+     aralık dışı istekler sentetik kalınlaştırmaya düşerdi. */
+  const layout = readFileSync(new URL('../landing/src/app/layout.tsx', import.meta.url), 'utf8');
+  const blok = layout.slice(layout.indexOf('const archivo = localFont('));
+  assert.match(blok.slice(0, 400), /weight: "400 700"/, 'archivo ağırlık aralığı dosyayla uyuşmuyor');
 });
