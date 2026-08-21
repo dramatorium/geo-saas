@@ -70,6 +70,13 @@ const ISTISNALAR = new Map(Object.entries({
   'services/observability/teshis.js::usageReservation.findMany': 'Operatör teşhisi: sızmış/borçlu rezervasyonlar, sistem geneli.',
   'services/observability/teshis.js::citationMetric.findMany': 'Operatör teşhisi: son ölçümlerde motor arızası dağılımı, sistem geneli.',
   'services/observability/teshis.js::contentDeployment.findMany': 'Operatör teşhisi: ara durumda takılı dağıtımlar, sistem geneli.',
+  /* ⚠️ Aşağıdaki üç `count` 2026-08-22'de eklendi. Özet sayaçları eskiden
+     KIRPILMIŞ listenin uzunluğuydu (`take: 20`), yani 500 başarısız iş varken
+     panel 20 diyordu. Sayaçlar listelerin aynı `where`ini kullanıyor; kardeş
+     `findMany` istisnalarıyla aynı gerekçe, aynı ADMIN korumalı rota. */
+  'services/observability/teshis.js::jobQueueTracker.count': 'Operatör teşhisi: sistem geneli başarısız iş SAYISI (listesi kırpılıyor, sayı kırpılmamalı).',
+  'services/observability/teshis.js::usageReservation.count': 'Operatör teşhisi: sızmış/borçlu rezervasyon sayısı, sistem geneli.',
+  'services/observability/teshis.js::contentDeployment.count': 'Operatör teşhisi: takılı dağıtım sayısı, sistem geneli.',
 
   // ——— Admin panosu (routes/admin.js -> checkRole(['ADMIN']) dosya geneli) ———
   'controllers/adminController.js::jobQueueTracker.count': 'Admin panosu: hatalı iş sayacı.',

@@ -157,7 +157,13 @@ export function errorHandler(err, req, res, next) {
   // Beklenmeyen (operasyonel olmayan) hataları + sunucu hatalarını Sentry'ye gönder.
   // Operasyonel 4xx (AppError) gürültüsünü dışarıda bırak.
   if (!err.isOperational || statusCode >= 500) {
-    captureException(err, baglam);
+    /* ⚠️⚠️ SENTRY OLAYINA İZLEM KİMLİĞİ (2026-08-22 denetim bulgusu). Bağlam
+       yalnız `{method, url, statusCode}` taşıyordu; operatörün BİR OLAYDA İLK
+       AÇTIĞI yüzey Sentry ve oradan log satırlarına atlanamıyordu. Kullanıcıdan
+       `X-Request-Id` isteniyor ama Sentry kaydında o kimlik yoktu, yani
+       korelasyon zinciri tam da hata yüzeyinde kopuyordu.
+       ⚠️ `baglam` SONRA yayılıyor: `url` maskeli olan kazanmalı. */
+    captureException(err, { izlemId: req?.izlemId || null, ...baglam });
   }
 
   const payload = {

@@ -303,3 +303,81 @@ test('⚠️ izlem modülü logger import ETMİYOR (döngüsel bağımlılık)',
   const s = oku('services/observability/izlem.js');
   assert.doesNotMatch(s, /^import .*logger/m, 'izlem.js logger import ediyor: döngüsel bağımlılık');
 });
+
+/* ═══════ 2026-08-22: sır sızıntısı nöbetçisi ═══════ */
+
+/** Log satırlarını yakalayan geçici taşıyıcı. */
+function satirYakala() {
+  const satirlar = [];
+  class Yakala extends Transport {
+    log(info, next) { satirlar.push(info); next(); }
+  }
+  const t = new Yakala({ level: 'silly' });
+  logger.add(t);
+  return { satirlar, birak: () => logger.remove(t) };
+}
+
+test('⚠️⚠️ SORGU DİZESİNDEKİ SIR HİÇBİR log satırına yazılmıyor (yalnız hata satırına değil)', () => {
+  /* Bu, `services/observability/urlMask.js` başında 08-14'te kaydedilen sınıfın
+     ÜÇÜNCÜ dönüşüydü: "savunma gerçekte yoktu, tek bir yerde vardı".
+     `izlemBaglami` yolu HAM yazınca `services/logger.js` onu HER seviyeye
+     kopyalıyor ve `urlMask` yalnız errorHandler satırını koruyor. Gerçek uçlar:
+     `/api/v1/gsc/oauth/callback` ve `/api/auth/google/callback` aynı istek
+     içinde `logger.info` atıyor; `?token=` taşıyan doğrulama/sıfırlama/davet
+     yolları da aynı yüzeyde. */
+  const SIR = 'GIZLI-YETKI-KODU-4x0AX4XfWh';
+  const { satirlar, birak } = satirYakala();
+  try {
+    const req = {
+      method: 'GET',
+      originalUrl: `/api/v1/gsc/oauth/callback?code=${SIR}&state=eyJhbGciOiJIUzI1NiJ9.GIZLI`,
+      headers: {},
+    };
+    const res = { setHeader() {} };
+    izlemBaglami(req, res, () => {
+      logger.info('[gsc] bağlantı kuruldu');
+      logger.warn('[gsc] state bu tarayıcıya ait değil');
+      logger.error('[ERROR] bir şey patladı');
+    });
+  } finally { birak(); }
+
+  assert.equal(satirlar.length, 3, 'üç satır da yakalanmadı');
+  for (const s of satirlar) {
+    const hepsi = JSON.stringify(s);
+    assert.ok(!hepsi.includes(SIR),
+      `sır "${s.level}" seviyesindeki log satırına sızdı: ${s.yol}`);
+    assert.ok(!hepsi.includes('eyJhbGciOiJIUzI1NiJ9'),
+      `state JWT'si "${s.level}" satırına sızdı`);
+  }
+  /* Aşırı düzeltme kontrolü: anahtar ADLARI kalmalı, yoksa hata ayıklama körleşir. */
+  assert.match(satirlar[0].yol, /code=\*\*\*/);
+  assert.match(satirlar[0].yol, /^\/api\/v1\/gsc\/oauth\/callback\?/);
+});
+
+test('⚠️ bağlam REZERVE log alanlarını ezemiyor', () => {
+  /* Koruma `info[alan] === undefined` idi ve hangi alanın korunduğu FORMAT
+     SIRASINA bağlıydı: `timestamp` ve `stack` bu format'tan SONRA eklendiği
+     için bağlamdan EZİLEBİLİYORDU. Sonucu: log satırının saati sessizce
+     yanlış (toplayıcıda sıralama bozulur) ve sahte bir yığın izi. */
+  const { satirlar, birak } = satirYakala();
+  try {
+    izlemIle({ izlemId: 'a'.repeat(32) }, () => {
+      baglamEkle({ timestamp: '1970-01-01T00:00:00.000Z', stack: 'SAHTE', message: 'SAHTE', level: 'error' });
+      logger.warn('gercek-mesaj');
+    });
+  } finally { birak(); }
+  const s = satirlar[0];
+  assert.equal(s.message, 'gercek-mesaj');
+  assert.equal(s.level, 'warn');
+  assert.notEqual(s.timestamp, '1970-01-01T00:00:00.000Z', 'bağlam log saatini ezdi');
+  assert.notEqual(s.stack, 'SAHTE', 'bağlam sahte yığın izi bastı');
+  assert.equal(s.izlemId, 'a'.repeat(32), 'aşırı düzeltme: izlem kimliği de düştü');
+});
+
+test('⚠️ Sentry olayına izlem kimliği geçiriliyor', () => {
+  /* Operatörün bir olayda İLK açtığı yüzey Sentry; kimlik orada yoksa log
+     satırlarına atlanamıyor ve zincir tam da hata yüzeyinde kopuyor. */
+  const s = oku('middleware/errorHandler.js');
+  assert.match(s, /captureException\(err,\s*\{\s*izlemId/,
+    'Sentry olayı izlem kimliği taşımıyor');
+});

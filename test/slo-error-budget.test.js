@@ -58,17 +58,17 @@ test('⚠️ ERROR BUDGET iş SAYISI cinsinden (yüzde değil)', () => {
   /* "Bütçenin %40'ı yandı" cümlesi 20 işlik pencerede yanıltıcı; "izin verilen
      1, olan 2" somut ve tartışılabilir. */
   const s = oranDegerlendir({ basarili: 90, toplam: 100, hedef: 0.95 });
-  assert.equal(s.bütce.izinVerilenHata, 5);
-  assert.equal(s.bütce.olanHata, 10);
-  assert.equal(s.bütce.kalan, -5);
-  assert.equal(s.bütce.tukendi, true);
+  assert.equal(s.butce.izinVerilenHata, 5);
+  assert.equal(s.butce.olanHata, 10);
+  assert.equal(s.butce.kalan, -5);
+  assert.equal(s.butce.tukendi, true);
 });
 
 test('bütçe tükenmediğinde kalan pozitif', () => {
   const s = oranDegerlendir({ basarili: 98, toplam: 100, hedef: 0.95 });
-  assert.equal(s.bütce.olanHata, 2);
-  assert.equal(s.bütce.kalan, 3);
-  assert.equal(s.bütce.tukendi, false);
+  assert.equal(s.butce.olanHata, 2);
+  assert.equal(s.butce.kalan, 3);
+  assert.equal(s.butce.tukendi, false);
 });
 
 test('veri yoksa oran uydurulmuyor', () => {
@@ -209,4 +209,64 @@ test('⚠️ her hedef ÖLÇÜLEN TABANINI ve gerekçesini taşıyor', () => {
 
 test('hedef listesi dondurulmuş (kazara değişmesin)', () => {
   assert.ok(Object.isFrozen(HEDEFLER));
+});
+
+/* ═══════ 2026-08-22 denetim bulguları ═══════ */
+
+test('⚠️⚠️ güven aralığı YUVARLANMIYOR: 17/20 gerçek İHLAL', () => {
+  /* Eski kod sınırları `confidenceFromRuns` üzerinden alıyordu; o fonksiyon
+     `Math.round(low * 100)` ile tam sayı yüzdeye yuvarlıyor (panel skor bandı
+     için doğru). `/100` ile geri çevirince yarım puanlık hata kalıyor ve o hata
+     KARARIN KENDİSİNİ çeviriyordu: ham üst sınır 0,94763 iken yuvarlanmış 0,95
+     çıkıyor ve gerçek bir ihlal "veri topla"ya düşüyordu. */
+  const r = oranDegerlendir({ basarili: 17, toplam: 20, hedef: 0.95 });
+  assert.equal(r.karar, 'ihlal',
+    `17/20 ihlal olmalı; üst sınır ${r.guven.ust} hedefin altında`);
+  assert.ok(r.guven.ust < 0.95 && r.guven.ust > 0.9476,
+    `üst sınır yuvarlanmış görünüyor: ${r.guven.ust}`);
+});
+
+test('⚠️⚠️ sıfır hatalı KÜÇÜK örneklem "uyumlu" değil, BELİRSİZ', () => {
+  /* Ters yön: 67/67 hiç hata yok ama aralığın altı 0,94577, yani hedefin
+     altında. Yuvarlama bunu "uyumlu" yapıyor ve panel sıfır hatadan yeşil ışık
+     üretiyordu. Gerçek geçiş noktası n=73. */
+  assert.equal(oranDegerlendir({ basarili: 67, toplam: 67, hedef: 0.95 }).karar, 'belirsiz');
+  assert.equal(oranDegerlendir({ basarili: 72, toplam: 72, hedef: 0.95 }).karar, 'belirsiz');
+  assert.equal(oranDegerlendir({ basarili: 73, toplam: 73, hedef: 0.95 }).karar, 'uyumlu',
+    'n=73\'te aralığın altı hedefi geçiyor; burada "uyumlu" doğru');
+});
+
+test('⚠️ üretim tabanı (214/226) dürüstçe BELİRSİZ', () => {
+  /* Ölçülen taban %94,7 ve aralık [0,9095, 0,9694] hedefi KESİYOR. Hüküm
+     vermemek burada doğru cevap; "ihlal" de "uyumlu" da fazla iddia olurdu. */
+  const r = oranDegerlendir({ basarili: 214, toplam: 226, hedef: 0.95 });
+  assert.equal(r.karar, 'belirsiz');
+});
+
+test('⚠️⚠️ HİÇ ÖLÇÜM YOKKEN karar "özellik geliştirilebilir" DEĞİL', async () => {
+  /* Boş pencerede dört SLO da veri-yok oluyordu; karar yalnız `ihlal` ve
+     `belirsiz` saydığı için pano tertemiz yeşil "özellik geliştir" diyordu.
+     Sıfır ölçümden yeşil ışık üretmek, bu dosyanın reddettiği şeyin ta kendisi. */
+  const d = await sloDurumu({ now: SIMDI, db: prisma });
+  assert.equal(d.ozet.veriYok, 4, 'kurulum beklendiği gibi boş değil');
+  assert.equal(d.ozet.uyumlu, 0);
+  assert.equal(d.ozet.karar, 'olcum-yetersiz',
+    'sıfır ölçümden "özellik geliştirilebilir" yeşil ışığı üretiliyor');
+});
+
+test('bir SLO gerçekten ÖLÇÜLÜP geçtiyse ölçülemeyen kardeşi onu geçersiz kılmıyor', async () => {
+  /* Aşırı düzeltme kontrolü: `veriYok > 0` tek başına kararı düşürmemeli,
+     yoksa hiçbir zaman "özellik geliştirilebilir" denemez ve karar ölür. */
+  prisma.__seed('jobQueueTracker', Array.from({ length: 200 }, (_, i) =>
+    is(`ok${i}`, 'CITATION_SCAN', 'COMPLETED', { basladi: 10 })));
+  const d = await sloDurumu({ now: SIMDI, db: prisma });
+  assert.ok(d.ozet.uyumlu > 0, 'kurulum uyumlu bir SLO üretmedi');
+  assert.equal(d.ozet.karar, 'ozellik-gelistirilebilir');
+});
+
+test('⚠️ error budget anahtarı ASCII (`butce`)', () => {
+  /* Türkçe karakterli JSON anahtarı, tüketicide sessiz `undefined` üretir. */
+  const r = oranDegerlendir({ basarili: 90, toplam: 100, hedef: 0.95 });
+  assert.ok('butce' in r, 'butce anahtarı yok');
+  assert.ok(!('bütce' in r), 'Türkçe karakterli eski anahtar hâlâ duruyor');
 });

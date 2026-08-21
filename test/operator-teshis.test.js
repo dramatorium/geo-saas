@@ -87,16 +87,30 @@ test(`eşik ${ACIK_REZERVASYON_SAAT} saat: altındakiler açık sayılmıyor`, a
 
 /* ═══════ Motor arızaları ═══════ */
 
-function metrik(id, failedEngines, { complete = false, scannedAt = gecmis(1) } = {}) {
+/**
+ * ⚠️⚠️ FİKSTÜR İŞLEMCİNİN GERÇEKTEN YAZDIĞI ŞEKLİ TAKLİT EDER (08-22 düzeltmesi).
+ *    Eski fikstür `enabledEngines: ['gemini','openai']` deyip `failedEngines`e
+ *    'grok' koyuyordu; üretimde bu İMKÂNSIZ, çünkü `citationScannerProcessor`
+ *    `failedEngines`i doğrudan `enabledEngines`i süzerek üretiyor
+ *    (`enabledEngineIds.filter(id => !completedEngineIds.includes(id))`).
+ *    Gerçekte olamayacak bir şekil üzerinden test etmek, sertleştirilmiş
+ *    okuyucuya geçişi sahte bir gerileme gibi gösteriyordu.
+ * @param {Array<string|{id:string,error?:string}>} arizali iki biçim de kabul
+ */
+function metrik(id, arizali, { scannedAt = gecmis(1), etkinEk = [] } = {}) {
+  const kimlik = (x) => (typeof x === 'string' ? x : x.id);
+  const arizaliIdler = arizali.map(kimlik);
+  const etkin = [...new Set(['gemini', ...arizaliIdler, ...etkinEk])];
+  const tamamlanan = etkin.filter((id) => !arizaliIdler.includes(id));
   return {
     id, tenantId: T, score: 20, scannedAt,
     competitorMentions: {},
     selfMentions: {
       coverage: {
-        complete,
-        enabledEngines: ['gemini', 'openai'],
-        completedEngines: complete ? ['gemini', 'openai'] : ['gemini'],
-        failedEngines,
+        complete: arizaliIdler.length === 0,
+        enabledEngines: etkin,
+        completedEngines: tamamlanan,
+        failedEngines: arizali,
         runsPerQuery: 3,
       },
     },
@@ -111,7 +125,7 @@ test('⚠️⚠️ "SKOR NEDEN DÜŞTÜ": hangi motor kaç kez patladı, kota ş
     metrik('m1', [{ id: 'openai', error: 'insufficient_quota' }]),
     metrik('m2', [{ id: 'openai', error: 'insufficient_quota' }]),
     metrik('m3', [{ id: 'grok', error: 'ECONNRESET' }]),
-    metrik('m4', [], { complete: true }),
+    metrik('m4', []),
   ]);
   const sonuc = await motorArizalari({ now: SIMDI, db: prisma });
   assert.equal(sonuc.incelenenOlcum, 4);
@@ -185,7 +199,10 @@ test('⚠️ ölçüm açıklaması kapsam + künye birlikte veriyor', async () 
   const a = await olcumAcikla('m9', { db: prisma });
   assert.equal(a.kapsam.tam, false);
   assert.deepEqual(a.kapsam.etkinMotorlar, ['gemini', 'openai']);
-  assert.equal(a.kapsam.basarisizMotorlar[0].id, 'openai');
+  assert.deepEqual(a.kapsam.basarisizMotorlar, ['openai'],
+    'başarısız motorlar dize dizisi olmalı: nesne dizisi müşteriye "[object Object] ölçülemedi" yazdırır');
+  assert.equal(a.kapsam.motorHatalari[0].motor, 'openai');
+  assert.equal(a.kapsam.motorHatalari[0].hata, 'insufficient_quota');
   assert.equal(a.kapsam.tekrar, 3);
   assert.equal(a.protokolSurumu, 1);
   assert.equal(a.protokol.motorlar.gemini.model, 'g-1');
@@ -201,4 +218,66 @@ test('⚠️ künyesiz ESKİ ölçüm sürüm 0 ile ayırt ediliyor', async () =
 
 test('olmayan ölçüm null dönüyor (404 üretilebilsin)', async () => {
   assert.equal(await olcumAcikla('yok', { db: prisma }), null);
+});
+
+/* ═══════ 2026-08-22 denetim bulguları ═══════ */
+
+test('⚠️⚠️ `failedEngines` DİZE biçimi de sayılıyor (eski/elle kurulan kayıtlar)', async () => {
+  /* Eski kod yalnız nesne biçimini (`{id,error}`) tanıyor, dize biçimini
+     (`'openai'`) sessizce düşürüyordu. Sonuç kendi kendisiyle çelişiyordu:
+     "1 eksik kapsamlı ölçüm var, 0 arızalı motor var". Bu fonksiyonun varlık
+     sebebi olan sinyal (2026-06-17 kota olayı) tam da o biçimde kayboluyordu. */
+  prisma.__seed('citationMetric', [metrik('s1', ['openai'])]);
+  const sonuc = await motorArizalari({ now: SIMDI, db: prisma });
+  assert.equal(sonuc.eksikKapsamliOlcum, 1);
+  assert.equal(sonuc.motorlar.length, 1,
+    'dize biçimindeki arıza düşürüldü: özet kendi kendisiyle çelişiyor');
+  assert.equal(sonuc.motorlar[0].motor, 'openai');
+});
+
+test('⚠️⚠️ 08-17 ÖNCESİ kayıt "kapsam tam" diye sunulmuyor', async () => {
+  /* O tarihten önce işlemci `coverage.complete`i KOŞULSUZ `true` yazıyordu ve
+     `enabledEngines`/`failedEngines` alanları hiç yoktu. Ham okuyunca 8 motorun
+     7'si kotadan düşmüş bir taramada operatöre "kapsam tam, hiçbir motor
+     patlamamış" deniyordu. Bayrak olmadan iki durum ayırt edilemiyor. */
+  prisma.__seed('citationMetric', [{
+    id: 'eski1', tenantId: T, score: 20, scannedAt: gecmis(1), competitorMentions: {},
+    selfMentions: { engines: ['gemini'], coverage: { complete: true, runsPerQuery: 3 } },
+  }]);
+  const a = await olcumAcikla('eski1', { db: prisma });
+  assert.equal(a.kapsam.kapsamKaydedilmis, false,
+    'eski kaydın "tam" hükmü ölçüm sanılıyor: o bir sabitti');
+  assert.equal(a.protokolSurumu, 0);
+});
+
+test('yeni kayıtta kapsam KAYDEDİLMİŞ işaretleniyor (aşırı düzeltme yok)', async () => {
+  prisma.__seed('citationMetric', [metrik('y1', [{ id: 'openai', error: '429' }])]);
+  const a = await olcumAcikla('y1', { db: prisma });
+  assert.equal(a.kapsam.kapsamKaydedilmis, true);
+  assert.equal(a.kapsam.tam, false);
+});
+
+test('⚠️⚠️ özet sayaçları KIRPILMIŞ liste uzunluğu değil, gerçek sayı', async () => {
+  /* Ölçüldü: 500 FAILED iş varken özet 20 diyordu (`take: 20`). Kitlesel arıza
+     anında operatör 20 ile 20.000'i ayırt edemiyor, yani "SQL yazmadan neyin
+     bozulduğunu gör" yüzeyi tam da işe yarayacağı anda yanlış büyüklük veriyor. */
+  prisma.__seed('jobQueueTracker', Array.from({ length: 60 }, (_, i) => ({
+    id: `f${i}`, jobType: 'CITATION_SCAN', status: 'FAILED', tenantId: T,
+    createdAt: gecmis(3), updatedAt: gecmis(2),
+  })));
+  const d = await teshisOzeti({ now: SIMDI, db: prisma });
+  assert.equal(d.ozet.basarisizIs, 60, 'özet hâlâ kırpılmış listenin uzunluğu');
+  assert.equal(d.basarisizIsler.length, 20, 'liste kırpması kalkmış (pano şişer)');
+  assert.equal(d.ozet.gosterilenSatir.basarisizIs, 20);
+  assert.equal(d.ozet.kirpildi, true, 'kırpma operatöre söylenmiyor');
+});
+
+test('kırpma yokken `kirpildi` false (yanlış alarm yok)', async () => {
+  prisma.__seed('jobQueueTracker', [{
+    id: 'tek', jobType: 'CITATION_SCAN', status: 'FAILED', tenantId: T,
+    createdAt: gecmis(3), updatedAt: gecmis(2),
+  }]);
+  const d = await teshisOzeti({ now: SIMDI, db: prisma });
+  assert.equal(d.ozet.basarisizIs, 1);
+  assert.equal(d.ozet.kirpildi, false);
 });

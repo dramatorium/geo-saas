@@ -40,7 +40,8 @@ const sayi = (v) => (v === null || v === undefined ? null : Number(v));
 
 /**
  * @param {object} o
- * @param {object} [o.db] Prisma istemcisi (`$queryRawUnsafe` gerekiyor)
+ * @param {object} [o.db] Prisma istemcisi (`$queryRaw` şablon literali gerekiyor;
+ *   `$queryRawUnsafe` DEĞİL, aşağıdaki nota bak)
  */
 export async function dbSagligi({ db = prisma } = {}) {
   /* ⚠️ `$queryRawUnsafe` DEĞİL `$queryRaw` kullanılıyor ve sorgularda hiç

@@ -25,7 +25,7 @@
  */
 
 import prisma from '../db/prisma.js';
-import { confidenceFromRuns } from '../citation/confidence.js';
+import { wilsonInterval } from '../citation/confidence.js';
 
 /** Varsayılan değerlendirme penceresi. */
 export const PENCERE_GUN = 30;
@@ -105,10 +105,20 @@ export function oranDegerlendir({ basarili, toplam, hedef }) {
   if (!toplam) {
     return { veriYok: true, karar: 'veri-yok', toplam: 0 };
   }
-  const guven = confidenceFromRuns(basarili, toplam);
+  /* ⚠️⚠️ HAM WILSON, `confidenceFromRuns` DEĞİL (2026-08-22 denetim bulgusu).
+     `confidenceFromRuns` sınırları `Math.round(low * 100)` ile TAM SAYI YÜZDEYE
+     yuvarlıyor (panel skor bandı için doğru); burada `/100` ile geri çevirmek
+     yarım puanlık bir hata bırakıyordu ve o hata KARARIN KENDİSİNİ çeviriyordu.
+     Ölçüldü (hedef %95, iki yönde de):
+       17/20 -> ham üst 0,94763 = İHLAL, yuvarlanmışta 0,95 = "belirsiz"
+       67/67 -> ham alt 0,94577 = BELİRSİZ, yuvarlanmışta 0,95 = "uyumlu"
+     Birincisi gerçek bir ihlali "veri topla"ya düşürüyor, ikincisi sıfır hatalı
+     ama küçük bir örneklemden "özellik geliştirilebilir" yeşil ışığı üretiyor.
+     Bu dosyanın başındaki üç değerli karar kuralının tam olarak delindiği yer. */
+  const ham = wilsonInterval(basarili, toplam);
   const oran = basarili / toplam;
-  const alt = guven.scoreLow / 100;
-  const ust = guven.scoreHigh / 100;
+  const alt = ham.low;
+  const ust = ham.high;
 
   let karar;
   if (alt >= hedef) karar = 'uyumlu';
@@ -126,9 +136,9 @@ export function oranDegerlendir({ basarili, toplam, hedef }) {
     toplam,
     basarili,
     oran,
-    guven: { alt, ust, yontem: guven.method },
+    guven: { alt, ust, yontem: 'wilson95' },
     karar,
-    bütce: {
+    butce: {
       izinVerilenHata: Math.round(izinVerilenHata * 100) / 100,
       olanHata,
       kalan: Math.round((izinVerilenHata - olanHata) * 100) / 100,
@@ -201,6 +211,7 @@ export async function sloDurumu({ gun = PENCERE_GUN, now = Date.now(), db = pris
   const ihlal = satirlar.filter((s) => s.olcum.karar === 'ihlal');
   const belirsiz = satirlar.filter((s) => s.olcum.karar === 'belirsiz');
   const veriYok = satirlar.filter((s) => s.olcum.karar === 'veri-yok');
+  const uyumluSayisi = satirlar.length - ihlal.length - belirsiz.length - veriYok.length;
 
   return {
     pencereGun: gun,
@@ -209,14 +220,28 @@ export async function sloDurumu({ gun = PENCERE_GUN, now = Date.now(), db = pris
       ihlal: ihlal.length,
       belirsiz: belirsiz.length,
       veriYok: veriYok.length,
-      uyumlu: satirlar.length - ihlal.length - belirsiz.length - veriYok.length,
+      uyumlu: uyumluSayisi,
       /* ⚠️⚠️ ERROR BUDGET KARARI (15. madde). Ekibin ne yapacağını söyleyen tek
          satır. `belirsiz` durumu ÖZELLİKLE "özellik geliştir" demiyor: ölçüm
          hüküm vermeye yetmiyorsa doğru cevap "daha çok veri topla", "hızlan"
          değil. */
+      /* ⚠️⚠️ `veriYok` DA "ölçüm yetersiz" (2026-08-22 denetim bulgusu). Karar
+         eskiden yalnız `ihlal` ve `belirsiz` sayıyordu; sessiz bir pencerede
+         DÖRT SLO da veri-yok olunca hiçbiri sayılmıyor ve pano tertemiz
+         "özellik geliştirilebilir" diyordu. Ölçüldü, boş pencere:
+           {ihlal:0, belirsiz:0, veriYok:4, uyumlu:0} -> "ozellik-gelistirilebilir"
+         Bu, dosyanın hemen üstünde "silmek, ölçülmeyen alanı görünmez yapardı"
+         diye reddedilen şeyin karar satırındaki hâli: sıfır ölçümden yeşil ışık
+         üretmek. Dördün ikisi (`is-baslama-p95`, `dagitim-dogrulama-p95`) zaten
+         yapısal olarak veri-yok, yani senaryo teorik değil.
+         ⚠️ `uyumlu > 0` iken veri-yok karara girmiyor: bir SLO gerçekten
+            ölçülüp geçmişse, ölçülemeyen kardeşi onu geçersiz kılmamalı;
+            o durum `veriYok` sayacında zaten görünüyor. */
       karar: ihlal.length > 0
         ? 'guvenilirlige-don'
-        : (belirsiz.length > 0 ? 'olcum-yetersiz' : 'ozellik-gelistirilebilir'),
+        : (belirsiz.length > 0 || (veriYok.length > 0 && uyumluSayisi === 0)
+            ? 'olcum-yetersiz'
+            : 'ozellik-gelistirilebilir'),
     },
   };
 }

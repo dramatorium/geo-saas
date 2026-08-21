@@ -22,6 +22,7 @@
 import prisma from '../db/prisma.js';
 import { frenliSaglayicilar } from '../citation/saglayiciFreni.js';
 import { ALL_ENGINES } from '../citation/engines/index.js';
+import { summarizeMetricCoverage } from '../citation/measurement.js';
 
 /** Açık sayılma eşiği: bu kadar saatten uzun RESERVED kalan rezervasyon sızmış. */
 export const ACIK_REZERVASYON_SAAT = 6;
@@ -94,25 +95,43 @@ export async function motorArizalari({ gun = 7, limit = 100, now = Date.now(), d
     select: { id: true, tenantId: true, score: true, scannedAt: true, selfMentions: true },
   });
 
-  const motorlar = {};
+  /* ⚠️ `Object.create(null)`: anahtarlar motor kimliğinden geliyor ve düz bir
+     nesnede `__proto__` adlı bir kimlik `Object.prototype`i döndürürdü. Bugün
+     kimlikler iç kayıt defterinden geliyor, yani erişilemez; bedelsiz kapanan
+     bir yüzeyi açık bırakmanın gerekçesi yok. */
+  const motorlar = Object.create(null);
   let eksikKapsam = 0;
   for (const m of metrikler) {
-    const kapsam = m?.selfMentions?.coverage;
+    /* ⚠️⚠️ HAM `coverage` DEĞİL, SERTLEŞTİRİLMİŞ OKUYUCU (2026-08-22 bulgusu).
+       Burası `kapsam.failedEngines` içindeki girdileri NESNE sanıyordu
+       (`basarisiz?.id`) ve DİZE biçimini (`['openai']`) sessizce düşürüyordu.
+       Ölçüldü: `failedEngines: ['openai']` olan bir kayıtta çıktı kendi
+       kendisiyle çelişiyordu, "1 eksik kapsamlı ölçüm var, 0 arızalı motor
+       var", ve `kotaSuphesi` false kalıyordu. Yani bu fonksiyonun VARLIK
+       SEBEBİ olan sinyal (2026-06-17 kota olayı) tam da o biçimde kayboluyordu.
+       `summarizeMetricCoverage` iki biçimi de normalize ediyor ve dışarıya
+       `failedEngines: string[]` + hata metnini `engines[].error` içinde
+       veriyor; ikinci kazancı, 08-17 öncesi kayıtların koşulsuz `complete:true`
+       yalanına da düşmemek. */
+    const kapsam = summarizeMetricCoverage(m);
     if (!kapsam) continue;
     if (kapsam.complete === false) eksikKapsam += 1;
-    for (const basarisiz of Array.isArray(kapsam.failedEngines) ? kapsam.failedEngines : []) {
-      const id = basarisiz?.id;
-      if (!id) continue;
+    const hataMetni = new Map(
+      (Array.isArray(kapsam.engines) ? kapsam.engines : []).map((e) => [e.id, e.error])
+    );
+    for (const id of Array.isArray(kapsam.failedEngines) ? kapsam.failedEngines : []) {
+      if (typeof id !== 'string' || !id) continue;
+      const hata = hataMetni.get(id) || null;
       const kayit = motorlar[id] || (motorlar[id] = { motor: id, adet: 0, sonHata: null, sonOlcum: null, kotaSuphesi: false });
       kayit.adet += 1;
-      if (!kayit.sonHata && basarisiz.error) {
-        kayit.sonHata = String(basarisiz.error).slice(0, 200);
+      if (!kayit.sonHata && hata) {
+        kayit.sonHata = String(hata).slice(0, 200);
         kayit.sonOlcum = m.id;
       }
       /* ⚠️ Kota/oran-sınırı ÖZEL OLARAK işaretleniyor: operatörün müdahalesi
          farklı (anahtar/kota yenile), ve bu depodaki en pahalı yanlış teşhisin
          kaynağı tam olarak bu sınıftı. */
-      if (/quota|rate.?limit|too many|\b429\b|insufficient/i.test(basarisiz.error || '')) {
+      if (/quota|rate.?limit|too many|\b429\b|insufficient/i.test(hata || '')) {
         kayit.kotaSuphesi = true;
       }
     }
@@ -149,13 +168,36 @@ export async function teshisOzeti({ now = Date.now(), db = prisma } = {}) {
      "skor neden düştü" sorusunda motor setinin daraldığını görür ama SEBEBİNİ
      göremez; frenin kendisi görünür olmadan teşhis yarım kalır. */
   const saglayicilar = [...new Set(ALL_ENGINES.map((e) => e.provider || e.id))];
-  const [isler, rezervasyonlar, motor, dagitimlar, frenli] = await Promise.all([
+  const rezSinir = new Date(now - ACIK_REZERVASYON_SAAT * 3600 * 1000);
+  const dagSinir = new Date(now - TAKILI_DAGITIM_SAAT * 3600 * 1000);
+  /* ⚠️⚠️ ÖZET SAYAÇLARI AYRI `count()` SORGULARINDAN (2026-08-22 bulgusu).
+     Eskiden `ozet.basarisizIs` gibi alanlar KIRPILMIŞ listenin `.length`'iydi
+     (`take: 20`). Ölçüldü: 500 FAILED iş varken özet 20 diyordu. Kitlesel arıza
+     anında operatör 20 ile 20.000'i ayırt edemiyor, yani "SQL yazmadan neyin
+     bozulduğunu gör" yüzeyi tam da işe yarayacağı anda yanlış büyüklük veriyor.
+     Listeler kırpılmaya devam ediyor (pano onları basıyor); sayı artık gerçek. */
+  const sayHata = () => 0; // sayım başarısızsa teşhis düşmesin
+  const [isler, rezervasyonlar, motor, dagitimlar, frenli,
+    isSayisi, rezSayisi, borcSayisi, dagSayisi] = await Promise.all([
     basarisizIsler({ db }),
     acikRezervasyonlar({ now, db }),
     motorArizalari({ now, db }),
     takiliDagitimlar({ now, db }),
     frenliSaglayicilar(saglayicilar).catch(() => []),
+    db.jobQueueTracker.count({ where: { status: { in: ['FAILED', 'PAUSED'] } } }).catch(sayHata),
+    db.usageReservation.count({ where: { status: 'RESERVED', createdAt: { lt: rezSinir } } }).catch(sayHata),
+    db.usageReservation.count({
+      where: { status: 'RESERVED', createdAt: { lt: rezSinir }, consumeFailedAt: { not: null } },
+    }).catch(sayHata),
+    db.contentDeployment.count({
+      where: { state: { in: ARA_DAGITIM_DURUMLARI }, createdAt: { lt: dagSinir } },
+    }).catch(sayHata),
   ]);
+  /* ⚠️ Liste kırpıldıysa panel bunu SÖYLESİN: "20 satır gösteriliyor, 500 var"
+     ile "20 satır var" aynı ekranda aynı görünmemeli. */
+  const kirpildi = isler.length < isSayisi
+    || rezervasyonlar.length < rezSayisi
+    || dagitimlar.length < dagSayisi;
   return {
     basarisizIsler: isler,
     acikRezervasyonlar: rezervasyonlar,
@@ -164,12 +206,22 @@ export async function teshisOzeti({ now = Date.now(), db = prisma } = {}) {
     frenliSaglayicilar: frenli,
     ozet: {
       frenliSaglayici: frenli.length,
-      basarisizIs: isler.length,
-      acikRezervasyon: rezervasyonlar.length,
-      borcluRezervasyon: rezervasyonlar.filter((r) => r.tur === 'borclu').length,
+      basarisizIs: isSayisi,
+      acikRezervasyon: rezSayisi,
+      borcluRezervasyon: borcSayisi,
+      /* ⚠️ Motor sayısı KIRPILMIYOR: `motorlar` benzersiz motor listesi, en
+         fazla kayıtlı motor sayısı kadar olabilir. Ama incelenen ÖLÇÜM sayısı
+         tavanlı, o yüzden ayrı alanda görünür kalıyor. */
       arizaliMotor: motor.motorlar.length,
+      incelenenOlcum: motor.incelenenOlcum,
       kotaSuphesi: motor.motorlar.some((m) => m.kotaSuphesi),
-      takiliDagitim: dagitimlar.length,
+      takiliDagitim: dagSayisi,
+      kirpildi,
+      gosterilenSatir: {
+        basarisizIs: isler.length,
+        acikRezervasyon: rezervasyonlar.length,
+        takiliDagitim: dagitimlar.length,
+      },
     },
   };
 }
@@ -189,7 +241,19 @@ export async function olcumAcikla(metricId, { db = prisma } = {}) {
     },
   });
   if (!m) return null;
-  const kapsam = m?.selfMentions?.coverage || {};
+  /* ⚠️⚠️ HAM `coverage` OKUMAK BU DEPODA 7 KEZ PARA/İTİBAR KAYBETTİRDİ
+     (2026-08-22 bulgusu, sınıfın 8. çıkışı). 2026-08-17 öncesi yazılmış her
+     `CitationMetric` kaydında `coverage.complete` KOŞULSUZ `true` ve
+     `enabledEngines`/`failedEngines` alanları hiç yok. Ham okuyunca 8 motorun
+     7'si kotadan düşmüş bir taramada operatöre "kapsam tam, hiçbir motor
+     patlamamış" deniyordu, üstelik tam da "müşteri neden böyle diye sorunca
+     bakılacak yer" diye tarif edilen yüzeyde.
+     `summarizeMetricCoverage` bu kayıtları eski türetmeye düşürüyor ve
+     `failedEngines`i tek biçime (`string[]`) indiriyor; admin API'si artık
+     bazen dize bazen nesne dizisi döndürmüyor. */
+  const kapsam = summarizeMetricCoverage(m) || {};
+  const ham = (m?.selfMentions?.coverage && typeof m.selfMentions.coverage === 'object')
+    ? m.selfMentions.coverage : {};
   return {
     id: m.id,
     tenantId: m.tenantId,
@@ -197,12 +261,24 @@ export async function olcumAcikla(metricId, { db = prisma } = {}) {
     scannedAt: m.scannedAt,
     kapsam: {
       tam: kapsam.complete ?? null,
-      etkinMotorlar: kapsam.enabledEngines || [],
+      etkinMotorlar: kapsam.configuredEngines || [],
       tamamlayanMotorlar: kapsam.completedEngines || [],
       basarisizMotorlar: kapsam.failedEngines || [],
-      tekrar: kapsam.runsPerQuery ?? null,
-      paketTavani: kapsam.planRunsPerQuery ?? null,
-      paketDaraltti: kapsam.narrowedByPlan ?? null,
+      /* Hata METİNLERİ ayrı alanda: `basarisizMotorlar` dize dizisi kalmalı. */
+      motorHatalari: (Array.isArray(kapsam.engines) ? kapsam.engines : [])
+        .filter((e) => e && e.error)
+        .map((e) => ({ motor: e.id, hata: String(e.error).slice(0, 200) })),
+      /* ⚠️ Bunlar türetilemeyen, yalnız kaydın kendi yazdığı alanlar; eski
+         kayıtta `null` kalmaları doğru (uydurulmuyor). */
+      tekrar: ham.runsPerQuery ?? null,
+      paketTavani: ham.planRunsPerQuery ?? null,
+      paketDaraltti: ham.narrowedByPlan ?? null,
+      /* ⚠️⚠️ "TAM" HÜKMÜ NE KADAR GÜVENİLİR. 2026-08-17 öncesi kayıtlarda
+         `enabledEngines` HİÇ yazılmamış ve `complete` koşulsuz `true` idi;
+         o kayıtlar için `tam: true` bir ölçüm değil, eski yazıcının sabiti.
+         Bu bayrak olmadan operatör ikisini ayırt edemiyor. `dbSagligi`deki
+         `yorumlanabilir` ile aynı desen: bilmediğimizi yeşil saymamak. */
+      kapsamKaydedilmis: Array.isArray(ham.enabledEngines) && ham.enabledEngines.length > 0,
     },
     guven: m?.selfMentions?.confidence || null,
     /* ⚠️ Künye 08-21 öncesi kayıtlarda YOK (`protokolSurumu` 0). `null` dönmek,
