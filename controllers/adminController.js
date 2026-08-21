@@ -9,6 +9,7 @@ import prisma from '../services/db/prisma.js';
 import { teshisOzeti, olcumAcikla } from '../services/observability/teshis.js';
 import { sloDurumu } from '../services/observability/slo.js';
 import { kapasiteRaporu } from '../services/observability/kapasite.js';
+import { dbSagligi } from '../services/observability/dbSagligi.js';
 import { AppError } from '../middleware/errorHandler.js';
 import logger from '../services/logger.js';
 import { studioNobetDurumu } from '../services/scheduler/studioNobet.js';
@@ -509,7 +510,19 @@ export async function getKapasite(req, res) {
   res.status(200).json({ error: false, ...rapor });
 }
 
+/**
+ * GET /api/admin/db-sagligi — index kullanımı, kilit, bağlantı, deadlock.
+ *
+ * ⚠️ `yorumlanabilir: false` dönerse rapor BUGÜN bir şey söylemiyor demektir
+ *    (tablolar eşiğin altında). Bunu "her şey yeşil" diye okuma.
+ */
+export async function getDbSagligi(req, res) {
+  const rapor = await dbSagligi();
+  res.status(200).json({ error: false, ...rapor });
+}
+
 export default {
+  getDbSagligi,
   getKapasite,
   getSlo,
   getTeshis,
