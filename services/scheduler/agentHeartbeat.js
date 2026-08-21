@@ -49,6 +49,7 @@ import { sweepStaleReservations } from '../billing/usageService.js';
 import { withLock } from '../queue/distributedLock.js';
 import { runStudioHeartbeat } from './studioNobet.js';
 import logger from '../logger.js';
+import { izlemIle, izlemKimligiUret } from '../observability/izlem.js';
 import env from '../../config/env.js';
 
 const WEEKLY_CRON = env.AGENT_CRON;
@@ -491,6 +492,24 @@ export async function runDailyScans() {
   return runDailyScanHeartbeat({ enqueueScan: enqueueCitationScan });
 }
 
+/**
+ * Nöbet turunu KENDİ izlem bağlamında koşturur.
+ *
+ * ⚠️⚠️ NEDEN GEREKLİ (2026-08-22 denetim bulgusu). `izlemIle` depoda yalnız iki
+ *    yerde kullanılıyordu: HTTP kapısı ve worker. Nöbet/cron yolu bağlam
+ *    AÇMIYORDU, yani `createTracker` izleyiciye `izlemId: null` yazıyor ve
+ *    worker kendine YENİ bir kimlik üretiyordu. Sonuç: `teshis.js`in panelde
+ *    gösterdiği satırdaki kimlik ile logdaki kimlik FARKLI oluyordu ve
+ *    "panelde gör, kimliği loga taşı" köprüsü tam da hacmin çoğunu üreten
+ *    yolda (haftalık tur, günlük nöbet) hiç kurulmuyordu.
+ * ⚠️ Kimlik TUR BAŞINA üretiliyor, iş başına değil: bir turda kuyruğa giren
+ *    bütün işler aynı kimliği taşısın ki "bu haftalık turda ne oldu" tek
+ *    grep'le çıksın.
+ */
+function nobetTuru(ad, fn) {
+  return izlemIle({ izlemId: izlemKimligiUret(), kaynak: 'cron', is: ad }, fn);
+}
+
 /** Cron'ları kaydeder (worker sürecinde çağrılır). */
 export function startScheduler() {
   if (!cron.validate(WEEKLY_CRON)) {
@@ -501,7 +520,7 @@ export function startScheduler() {
     WEEKLY_CRON,
     () => {
       // Dağıtık kilit: aynı anda tetiklenen tüm worker'lardan yalnız biri çalışır.
-      withLock(HEARTBEAT_LOCK_KEY, { ttlMs: HEARTBEAT_LOCK_TTL_MS }, runWeeklyHeartbeat)
+      nobetTuru('haftalik-nobet', () => withLock(HEARTBEAT_LOCK_KEY, { ttlMs: HEARTBEAT_LOCK_TTL_MS }, runWeeklyHeartbeat))
         .then(({ acquired }) => {
           if (!acquired) {
             logger.info('[agent] haftalık heartbeat başka bir worker tarafından yürütülüyor; bu instans atladı');
@@ -521,7 +540,7 @@ export function startScheduler() {
     dailyScanTask = cron.schedule(
       DAILY_CRON,
       () => {
-        withLock(DAILY_LOCK_KEY, { ttlMs: DAILY_LOCK_TTL_MS }, runDailyScans)
+        nobetTuru('gunluk-tarama', () => withLock(DAILY_LOCK_KEY, { ttlMs: DAILY_LOCK_TTL_MS }, runDailyScans))
           .then(({ acquired }) => {
             if (!acquired) {
               logger.info('[agent] günlük tarama başka bir worker tarafından yürütülüyor; bu instans atladı');
@@ -541,7 +560,7 @@ export function startScheduler() {
     studioTask = cron.schedule(
       STUDIO_CRON,
       () => {
-        withLock(STUDIO_LOCK_KEY, { ttlMs: STUDIO_LOCK_TTL_MS }, runStudioHeartbeat)
+        nobetTuru('studio-nobeti', () => withLock(STUDIO_LOCK_KEY, { ttlMs: STUDIO_LOCK_TTL_MS }, runStudioHeartbeat))
           .then(({ acquired }) => {
             if (!acquired) {
               logger.info('[agent] studio nöbeti başka bir worker tarafından yürütülüyor; bu instans atladı');

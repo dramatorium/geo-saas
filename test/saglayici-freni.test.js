@@ -152,3 +152,37 @@ test('frenli sağlayıcı listesi teşhis için dönüyor', async () => {
   const liste = await frenliSaglayicilar(['serpapi', 'openai', 'google'], { store });
   assert.deepEqual(liste, ['serpapi']);
 });
+
+/* ═══════ 2026-08-22 denetim bulgusu ═══════ */
+
+test('⚠️⚠️ sayaç TTL\'i HER artırımda tazeleniyor (pencere sonsuzlaşmıyor)', async () => {
+  /* `expire` yalnız ilk `incr`de konuyordu; o tek komut başarısız olursa sayaç
+     TTL'SİZ kalıyor ve 60 saniyelik pencere sonsuza dönüyordu. Tetikleyici
+     gerçekçi: `cacheConnection` bilerek `commandTimeout: 2000` ile açılıyor ve
+     Redis'in yavaşladığı an, sağlayıcının 429 verdiği anla örtüşüyor.
+     Sonucu: günler sonra gelen tek bir 429 dalgasında gereksiz fren. */
+  const ttl = new Map();
+  let expirePatlasin = false;
+  const sayac = new Map();
+  const store = {
+    async incr(k) { const v = (sayac.get(k) || 0) + 1; sayac.set(k, v); return v; },
+    async expire(k, sn) {
+      if (expirePatlasin) { expirePatlasin = false; throw new Error('ETIMEDOUT'); }
+      ttl.set(k, sn); return 1;
+    },
+    async set() { return 'OK'; },
+    async del(k) { sayac.delete(k); ttl.delete(k); return 1; },
+    async exists() { return 0; },
+    async keys() { return []; },
+  };
+  const hata = { status: 429, message: 'rate limit' };
+
+  expirePatlasin = true;
+  await hataKaydet('serpapi', hata, { store });          // 1: expire patlıyor
+  const anahtar = [...sayac.keys()][0];
+  assert.equal(ttl.has(anahtar), false, 'kurulum beklendiği gibi değil');
+
+  await hataKaydet('serpapi', hata, { store });          // 2: TTL geri gelmeli
+  assert.equal(ttl.get(anahtar), 60,
+    'ikinci artırım TTL koymuyor: sayaç sonsuza kadar yaşar ve fren yanlış zamanda çekilir');
+});

@@ -113,7 +113,24 @@ function startWorker({ name, jobType, processor, concurrency }) {
     { connection, concurrency }
   );
 
-  worker.on('completed', (job, result) => {
+  /* ⚠️⚠️ DİNLEYİCİLER BAĞLAMI YENİDEN KURUYOR (2026-08-22 denetim bulgusu).
+     `izlemIle` yalnız işlemci GÖVDESİNİ sarıyor; BullMQ `completed`/`failed`
+     olaylarını işlemci promise'i ÇÖZÜLDÜKTEN SONRA, kendi async bağlamında
+     yayıyor (`bullmq/dist/cjs/classes/worker.js`: `await this.callProcessJob`
+     sonrası `handleCompleted` -> `emit`). AsyncLocalStorage kapsamı orada
+     bitmiş oluyor. Ölçüldü:
+       [processor içi]           izlemId = aaaa…
+       [completed dinleyicisi]   izlemId = null
+       [failed dinleyicisi]      izlemId = null
+     Sonucu şu: zincirin EN ÇOK ARANAN satırı, `iş BAŞARISIZ` + stack, izlem
+     kimliği taşımıyordu. Müşteri `X-Request-Id` ile geldiğinde grep "iş başladı"
+     satırını buluyor, hata satırını BULAMIYORDU. Bağlam iş yükünden bedelsiz
+     yeniden kurulabiliyor, o yüzden çözüm ucuz. */
+  const olayBaglami = (job) => isBaglami(job?.data, {
+    kaynak: 'job', kuyruk: name, jobType, jobId: String(job?.id ?? ''),
+  });
+
+  worker.on('completed', (job, result) => izlemIle(olayBaglami(job), () => {
     const tenantId = result?.tenantId || job.data.tenantId || null;
     /* ⚠️ ATLANAN İŞ "TAMAMLANDI" DEĞİLDİR. Plan/kota kapısı kapalıyken işlemci
        fırlatmıyor (bilerek: `attempts:5`), yani buraya BAŞARIYLA düşüyor ve eski
@@ -133,7 +150,7 @@ function startWorker({ name, jobType, processor, concurrency }) {
         logger.info(`[${name}] iş ${job.id} tamamlandı`, { jobId: job.id, tenantId });
       })
       .catch((err) => logger.error(`[${name}] izleyici kapatılamadı`, { jobId: job.id, error: err.message }));
-  });
+  }));
 
   worker.on('failed', async (job, err) => {
    /* ⚠️⚠️ TÜM GÖVDE TRY/CATCH İÇİNDE (08-17 hata düzeltmesi). Bu dinleyici
@@ -149,7 +166,7 @@ function startWorker({ name, jobType, processor, concurrency }) {
       ⚠️ `completed` dinleyicisi zaten `.catch()` ile korunuyordu; desen vardı,
          bu dala uygulanmamıştı. */
     try {
-      await failedDinleyicisi(job, err);
+      await izlemIle(olayBaglami(job), () => failedDinleyicisi(job, err));
     } catch (dinleyiciHatasi) {
       logger.error(`[${name}] failed dinleyicisi patladı (süreç korundu)`, {
         jobId: job?.id,

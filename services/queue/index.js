@@ -242,6 +242,15 @@ export async function enqueueCitationScan(data, {
     }
   }
 
+  /* ⚠️⚠️ SAYIM İZLEYİCİDEN ÖNCE (2026-08-22 denetim bulgusu). `bekleyenIsSayisi`
+     `status: 'PENDING'` sayıyor ve izleyici satırı PENDING olarak açılıyor;
+     sayım sonraya kalınca iş KENDİNİ sayıyordu. Ölçüldü: ilk manuel tarama
+     `priority = 202` alıyordu (`SINIF.MANUEL = 200` beklenir), bomboş bir
+     workspace'in ilk taraması `102` (`SINIF.ILK_TARAMA = 100` beklenir).
+     Kayma tekdüze (+2) olduğu için sınıflar arası sıralamayı bozmuyordu, ama
+     ceza tabanını sistematik olarak yanlış yerden başlatıyordu. */
+  const bekleyen = await bekleyenIsSayisi(db, data.workspaceId);
+
   const trackerId = await createTrackerFn('CITATION_SCAN', data.tenantId || null, {
     workspaceId: data.workspaceId || null,
     context: data.firstScan
@@ -257,18 +266,44 @@ export async function enqueueCitationScan(data, {
      ⚠️ Kiracı cezası da burada: `AGENCY` ayda 300 manuel tarama veriyor, düz
         bir öncelik kuralında tek ajans günlük kapasitenin %85'ini yiyip
         herkesi aç bırakırdı. Gerekçenin tamamı `oncelik.js` başında. */
-  const bekleyen = await bekleyenIsSayisi(db, data.workspaceId);
   const oncelik = taramaOnceligi({
     scheduled: data.scheduled,
     firstScan: data.firstScan,
     competitorId: data.competitorId,
     bekleyenIs: bekleyen,
   });
-  const addedJob = await queue.add(
-    'scan',
-    { ...data, trackerId, izlem: tasinacakBaglam() },
-    { deduplication: { id: tekillikAnahtari }, priority: oncelik },
-  );
+  /* ⚠️⚠️ `add` PATLARSA İZLEYİCİ KAPATILIYOR (2026-08-22 denetim bulgusu).
+     İzleyici satırı `add`den ÖNCE açılıyor; Redis düştüğünde `add` fırlatıyor
+     ve satır SONSUZA KADAR `PENDING` kalıyordu. `retention.js` PENDING'i bilerek
+     silmiyor, yani kendiliğinden de temizlenmiyordu. İki bedeli var:
+       1. `bekleyenIsSayisi` o çöp satırları sayıyor, yani sızmış 50 satır
+          biriken bir workspace'in TÜM manuel taramaları kalıcı olarak
+          `200 + 100 = 300`e, yani rakip taraması sınıfının tabanına düşüyor.
+          Gürültülü komşu cezası gerçek kuyruk derinliğini değil çöpü
+          cezalandırmaya başlıyor.
+       2. `dailyScanHeartbeat` "son 20 saatte tarama işi açılmış" diye o
+          tenant'ın GERÇEK günlük taramasını atlıyor.
+     ⚠️ ÇÖZÜM KAYNAKTA, SÜPÜRMEDE DEĞİL. `takiliIsleriCoz` 6 saatlik eşikle
+        PENDING süpürüyor ama cron'a BAĞLANMADI ve bağlanmamalı: ölçülen
+        kapasiteye göre (1000 tenant = 2,8-11,8 gün birikme) meşru bekleyen
+        işler 6 saati kolayca aşıyor ve süpürme onları FAILED yazıp yeniden
+        kuyruğa da KOYMUYOR. Yani naif bağlama, sızıntıyı kapatırken gerçek
+        işleri öldürürdü. */
+  let addedJob;
+  try {
+    addedJob = await queue.add(
+      'scan',
+      { ...data, trackerId, izlem: tasinacakBaglam() },
+      { deduplication: { id: tekillikAnahtari }, priority: oncelik },
+    );
+  } catch (err) {
+    if (trackerId) {
+      await setTrackerStatusFn(trackerId, 'FAILED', {
+        errorLog: `Kuyruğa eklenemedi: ${err?.message || err}`,
+      }).catch(() => {});
+    }
+    throw err;
+  }
   const persistedJob = await queue.getJob(addedJob.id);
   /* ⚠️⚠️ KONTROL 2, `add`DEN SONRA (kardeşlerinin ikinci kontrolü). Dedupe
      ANAHTARI Redis'te duruyor ama iş silinmişse (DLQ replay, elle

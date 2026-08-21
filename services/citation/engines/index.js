@@ -58,7 +58,17 @@ export function getEnabledEngines() {
  *    KATILMIYOR (aksi hâlde ilk başarılı cevap %100 görünür, kalan 429/503 ise
  *    yanıltıcı skor üretir) ve diğer motorlar etkilenmiyor.
  */
-async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren = VARSAYILAN_FREN }) {
+/**
+ * Fren yazımını toplayıcıya ekler (hatası yutulur: fren yazımı ölçümü düşürmez).
+ * Toplayıcı verilmezse eski davranış, yani ateşle-unut.
+ */
+function frenYazimiTopla(toplayici, p) {
+  const guvenli = Promise.resolve(p).catch(() => {});
+  if (Array.isArray(toplayici)) toplayici.push(guvenli);
+  return guvenli;
+}
+
+async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren = VARSAYILAN_FREN, frenYazimlari = null }) {
   const stat = { label: engine.label, totalRuns: 0, cited: 0, mentioned: 0, visible: 0 };
   const engineRuns = [];
   let tamamlandi = false;
@@ -99,14 +109,24 @@ async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren =
     tamamlandi = true;
     /* Sağlayıcı sağlıklı: hız sınırı sayacı sıfırlanıyor (fren AÇILMIYOR,
        gerekçe saglayiciFreni.js içinde). */
-    fren.basariKaydet(engine.provider || engine.id).catch(() => {});
+    frenYazimiTopla(frenYazimlari, fren.basariKaydet(engine.provider || engine.id));
   } catch (err) {
     /* ⚠️⚠️ SAĞLAYICI FRENİ (08-21). Hata hız sınırıysa sağlayıcı düzeyinde
        sayılıyor; eşiği geçerse o sağlayıcının TÜM motorları kısa süre atlanıyor.
        Gerekçe `services/citation/saglayiciFreni.js` başında: SerpApi üç motorda
        ortak ve şerit taramanın dar boğazı, 429'da daha çok denemek yangına
-       benzin döküyor. `await` YOK: fren kaydı ölçümü bekletmemeli. */
-    fren.hataKaydet(engine.provider || engine.id, err).catch(() => {});
+       benzin döküyor.
+       ⚠️⚠️ ÇAĞRI ANINDA `await` YOK, AMA YAZIM ARTIK KAYBOLMUYOR (2026-08-22
+          denetim bulgusu). Burada `await` etmek yanlış olurdu: `cacheConnection`
+          bilerek `commandTimeout: 2000` ile açılıyor ve Redis yavaşladığında her
+          motor çağrısına 2 saniyeye kadar gecikme eklerdi. Ama ateşle-unut
+          bırakmak kayıp üretiyordu: `worker.js` `shutdown()` işleri kapatıp
+          doğrudan `process.exit(0)` çağırıyor ve bu yazımlar iş promise'ine
+          bağlı olmadığı için deploy sırasındaki SIGTERM'de sessizce düşüyordu,
+          yani frenin durumu tam da yeniden başlatma anında kayboluyordu.
+          Çözüm: yazımlar toplanıp `runBrandScan` DÖNMEDEN önce bekleniyor.
+          Gecikme yok, kayıp da yok. */
+    frenYazimiTopla(frenYazimlari, fren.hataKaydet(engine.provider || engine.id, err));
     // Bir motor yarıda kesildiyse kısmi cevaplarını genel skora katma.
     // Aksi halde ilk başarılı cevap %100, kalan 429/503 ise yanıltıcı skor üretir.
     stat.totalRuns = 0;
@@ -163,6 +183,8 @@ async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren =
  * @returns {Promise<{enabledEngineIds:string[], runs:object[], byEngine:object, motorKunye:object}>}
  */
 export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines, factSet = null, fren = VARSAYILAN_FREN } = {}) {
+  /** Bu taramanın fren yazımları; tarama dönmeden topluca bekleniyor. */
+  const frenYazimlari = [];
   const active = engines || getEnabledEngines();
 
   /* Şeritler: sağlayıcı -> o sağlayıcının motorlarının INDEKSLERİ.
@@ -208,10 +230,15 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines, 
         return;
       }
       for (const i of indeksler) {
-        sonuclar[i] = await motorTara({ engine: active[i], brand, queries, runsPerQuery, factSet, fren });
+        sonuclar[i] = await motorTara({ engine: active[i], brand, queries, runsPerQuery, factSet, fren, frenYazimlari });
       }
     }),
   );
+
+  /* ⚠️ Fren yazımları burada bekleniyor: çağrı anında beklenmiyor (gecikme
+     eklememek için), ama tarama dönmeden tamamlanıyorlar ki kapanışta
+     (SIGTERM) kaybolmasınlar. */
+  await Promise.allSettled(frenYazimlari);
 
   const runs = [];
   const byEngine = {};

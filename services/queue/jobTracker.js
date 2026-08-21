@@ -73,14 +73,38 @@ function atlamayaNormalize(status, extra = {}) {
 export async function setTrackerStatus(trackerId, status, extra = {}) {
   if (!trackerId) return;
   const normal = atlamayaNormalize(status, extra);
-  /* ⚠️ BAŞLAMA ANI YALNIZ `ACTIVE` GEÇİŞİNDE yazılıyor. Her güncellemede
-     yazılsaydı iş yeniden denendiğinde damga kayar ve kuyruk beklemesi
-     olduğundan kısa görünürdü; SLO ölçümü sistematik olarak iyimserleşirdi. */
-  const baslamaDamgasi = normal.status === 'ACTIVE' ? { startedAt: new Date() } : {};
   try {
+    /* ⚠️⚠️ BAŞLAMA ANI YALNIZ BİR KEZ YAZILIYOR (2026-08-22 denetim bulgusu).
+       Eski kod `status === 'ACTIVE'` gördüğü HER seferde damgayı üzerine
+       yazıyordu; buradaki yorum "her güncellemede yazılsaydı damga kayar" diye
+       tam da bu riski anlatıyordu ama `ACTIVE` koşulu onu ENGELLEMİYORDU:
+       `services/queue/worker.js` her BullMQ DENEMESİNDE `ACTIVE` yazıyor,
+       `onboardingProcessor` ise aynı deneme içinde site taramasından SONRA
+       ikinci kez yazıyor.
+       Ölçüldü:
+         kuyruğa giriş 23:28:12,506 · startedAt null
+         1. deneme ACTIVE -> 23:28:12,508
+         2. deneme ACTIVE -> 23:28:13,709   (damga 1,201 sn kaydı)
+       Sonuç `slo.js`teki `is-baslama-p95`i kirletiyor: CITATION_SCAN
+       `attempts: 5` ve üstel backoff ile koşuyor, çalışma medyanı 486 sn. Tek
+       bir yeniden deneme o işin "başlama gecikmesi"ne ~8 dakika ekliyor ve
+       300 sn'lik hedefi tek başına ihlale sokuyor. Yani panel ihlal gösterir
+       ama gösterdiği şey kuyruk beklemesi DEĞİLDİR; ekip olmayan bir yangına
+       koşar. Üstelik hedef "ilk 30 günlük veri gelince düzeltilecek" diye
+       işaretli, yani kirli veriye göre düzeltilecekti.
+       ⚠️ KOŞULLU GÜNCELLEME (`startedAt: null`), okuma-sonra-yazma DEĞİL: iki
+          worker aynı anda denerse ikisi de `null` okuyup ikisi de yazardı.
+          Aynı desen `services/maintenance/takiliIsler.js` ve
+          `services/auth/ikiAsamali.js` içinde de kullanılıyor. */
+    if (normal.status === 'ACTIVE') {
+      await prisma.jobQueueTracker.updateMany({
+        where: { id: trackerId, startedAt: null },
+        data: { startedAt: new Date() },
+      });
+    }
     await prisma.jobQueueTracker.update({
       where: { id: trackerId },
-      data: { status: normal.status, ...baslamaDamgasi, ...normal.veri },
+      data: { status: normal.status, ...normal.veri },
     });
   } catch (err) {
     logger.error('JobQueueTracker güncellenemedi', { trackerId, status: normal.status, error: err.message });

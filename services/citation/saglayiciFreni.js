@@ -120,7 +120,22 @@ export async function hataKaydet(saglayici, err, { store = null } = {}) {
   try {
     const s = store || await varsayilanStore();
     const adet = await s.incr(sayacAnahtari(saglayici));
-    if (adet === 1) await s.expire(sayacAnahtari(saglayici), PENCERE_SN);
+    /* ⚠️⚠️ `expire` HER ARTIRIMDA (2026-08-22 denetim bulgusu). Eskiden yalnız
+       ilk `incr`de konuyordu; o tek komut başarısız olursa sayaç TTL'SİZ kalıyor
+       ve 60 saniyelik pencere SONSUZA dönüyordu. Ölçüldü (TTL'i modelleyen
+       sahte store):
+         1) normal            -> sayac 1, TTL 60
+         2) expire ETIMEDOUT  -> sayac 1, TTL YOK
+            ...günler sonra 2 hata daha -> fren çekildi
+       Tetikleyici gerçekçi: `cacheConnection` bilerek `commandTimeout: 2000` ile
+       açılıyor ve Redis'in yavaşladığı an, sağlayıcının 429 verdiği anla büyük
+       ölçüde örtüşüyor. Sonuç, günler sonra tek bir 429 dalgasında gereksiz
+       120 saniyelik fren, yani belgelenen değişmezin ("60 sn pencere") ihlali.
+       ⚠️ Koşulsuz yazmak kayan pencere DEĞİL: her hata pencereyi baştan
+          başlatıyor, yani ardışık hatalar için pencere biraz uzuyor. Bu, freni
+          daha ERKEN çektiren yönde bir sapma ve kabul edilebilir; TTL'siz sayaç
+          ise freni YANLIŞ ZAMANDA çektiriyordu. */
+    await s.expire(sayacAnahtari(saglayici), PENCERE_SN);
     if (adet >= ESIK) {
       await s.set(frenAnahtari(saglayici), '1', 'EX', FREN_SN);
       await s.del(sayacAnahtari(saglayici));
