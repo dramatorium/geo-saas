@@ -34,10 +34,22 @@ tmp="$(mktemp)"
 
 (crontab -l 2>/dev/null || true) | sed "/$marker_begin/,/$marker_end/d" > "$tmp"
 
+# ⚠️⚠️ RESTORE TATBIKATI HAFTALIK (08-21). `verify-backup.sh` dosyaya bakiyor
+#    (tazelik/boyut/gzip/baslik); `restore-drill.sh` dump'i ATILABILIR bir
+#    Postgres'e GERCEKTEN yukleyip icerigi sorguluyor. Ikisi ayri sorulara
+#    cevap veriyor, biri otekinin yerine gecmez.
+#    ⚠️ Neden gunluk degil: tatbikat bir Postgres konteyneri ayaga kaldiriyor ve
+#       CPU/RAM tuketiyor. Veri buyudukce sure artar; sikligi artirmadan once
+#       /var/log/geosaas-restore-drill.log icindeki sure_sn trendine bak.
+drill_env="$alert_env"
+[ -n "${GEO_BACKUP_ENC_PASSPHRASE:-}" ] && drill_env="${drill_env}GEO_BACKUP_ENC_PASSPHRASE='$GEO_BACKUP_ENC_PASSPHRASE' "
+DRILL_LOG="${GEO_DRILL_LOG:-/var/log/geosaas-restore-drill.log}"
+
 cat >> "$tmp" <<EOF
 $marker_begin
 15 2 * * * cd $PROJECT_DIR && ${backup_env}scripts/ops/backup-db.sh >> $BACKUP_LOG 2>&1
 35 2 * * * cd $PROJECT_DIR && ${alert_env}scripts/ops/verify-backup.sh >> $VERIFY_LOG 2>&1
+15 3 * * 0 cd $PROJECT_DIR && ${drill_env}scripts/ops/restore-drill.sh >> $DRILL_LOG 2>&1
 */5 * * * * cd $PROJECT_DIR && ${health_env}scripts/ops/healthcheck.sh --quiet >> $HEALTH_LOG 2>&1
 $marker_end
 EOF
@@ -48,4 +60,5 @@ rm -f "$tmp"
 echo "OK: cron kuruldu"
 echo "- Gunluk DB yedegi: 02:15 UTC"
 echo "- Yedek dogrulama: 02:35 UTC (taze + butunluk + icerik; basarisizsa uyari)"
+echo "- Restore TATBIKATI: Pazar 03:15 UTC (gercek geri yukleme + icerik sorgusu + RTO olcumu)"
 echo "- Healthcheck: 5 dakikada bir"

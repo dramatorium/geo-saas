@@ -1,0 +1,160 @@
+# Okami / geo-saas — Felaket Kurtarma ve Olay Runbook'u
+
+> Bu dosyanın amacı, sistemin kurucusunun hafızasına bağımlı olmamak. Bir olay
+> anında buradaki adımlar yeterli olmalı; yetmiyorsa eksik olan adım buraya yazılır.
+
+**Son gerçek tatbikat:** 2026-08-21, üretim yedeği atılabilir bir Postgres'e geri yüklendi.
+53 tablo, 8 kullanıcı, 40 çalışma alanı, **restore süresi 1 sn**.
+
+---
+
+## 1. RPO / RTO
+
+Hedefler ölçülmüş gerçeğe göre yazıldı; "olmasını istediğimiz" değil, "bugün yapabildiğimiz"
+ve "nereye gitmek istediğimiz" ayrı sütunlarda.
+
+| | Bugün (ölçüldü) | Hedef |
+|---|---|---|
+| **RPO** (kabul edilen veri kaybı) | **24 saat** (gecelik dump, 02:15 UTC) | 5 dakika (PITR destekli yönetilen PG) |
+| **RTO** (servise dönüş) | **Aynı makinede ~1 dk** restore + el ile doğrulama.<br>**Makine tamamen giderse: tanımsız** (off-site yedek yok) | 30 dakika, uçtan uca |
+| **Yedek doğrulama** | Günlük dosya kontrolü + **haftalık gerçek restore tatbikatı** | Aynı, artı off-site kopyadan tatbikat |
+
+### ⚠️ Bugünkü en büyük açık
+**Yedeklerin tamamı üretim VPS'inin kendi diskinde.** VPS yok olursa yedekler de yok olur,
+yani yukarıdaki 1 saniyelik RTO yalnız "makine ayakta ama veri bozuldu" senaryosunda geçerli.
+Off-site kopya (Cloudflare R2) `backup-db.sh` tarafından destekleniyor ama **henüz
+yapılandırılmadı**; bkz. §5.
+
+---
+
+## 2. Yedekleme sistemi
+
+| Ne | Nerede | Ne zaman |
+|---|---|---|
+| Gecelik `pg_dump` | `/opt/geo-saas/backups/` | 02:15 UTC, günlük (cron) |
+| Deploy öncesi yedek | aynı dizin, `-predeploy-` adıyla | her `deploy.sh` çalıştığında |
+| Dosya doğrulaması | `verify-backup.sh` | 02:35 UTC, günlük |
+| **Gerçek restore tatbikatı** | `restore-drill.sh` | **Pazar 03:15 UTC, haftalık** |
+| Retention | 14 gün (`GEO_BACKUP_KEEP_DAYS`) | `backup-db.sh` içinde |
+
+### ⚠️ İki doğrulama var ve biri ötekinin yerine geçmez
+- `verify-backup.sh` **dosyaya** bakar: tazelik, boyut, gzip bütünlüğü, `pg_dump` başlığı.
+  Hepsi geçerken dump yine de geri yüklenemez olabilir.
+- `restore-drill.sh` dump'ı **atılabilir bir Postgres'e gerçekten yükler** ve içeriği
+  sorgular (tablo sayısı, yarım migration, kullanıcı/çalışma alanı sayısı). RTO ölçümü
+  buradan gelir ve `/var/log/geosaas-restore-drill.log` dosyasında birikir.
+
+Tatbikat üretim veritabanına **dokunmaz**: ayrı konteyner, rastgele parola, yayınlanmış
+port yok, kalıcı volume yok, compose projesinin dışında.
+
+---
+
+## 3. Redis kaybolursa ne olur
+
+Ölçüldü (2026-08-21, üretim): **289 anahtar**. Bunların 288'i BullMQ kuyruk durumu,
+1 tanesi tek kullanımlık e-posta alan adı önbelleği (`disp:*`).
+
+| Durum | Redis'te | Kaybolursa |
+|---|---|---|
+| Kuyruktaki/işlenen işler | 7 kuyruk (`citation-scanner`, `asset-generation`, `onboarding`, `studio-writer`, `seo-crawl`, `comparison`, `dead-letter`) | **Kaybolur** |
+| İş defteri (kim ne istedi) | Hayır, **Postgres**'te `JobQueueTracker` | Korunur |
+| Ölçüm sonuçları, raporlar, faturalama, kimlik | Hayır, hepsi Postgres | Korunur |
+| Oturumlar | Hayır (JWT) | Etkilenmez |
+| `disp:` önbelleği | Evet | Kendiliğinden yeniden dolar |
+
+**Yani Redis'te dayanıklı iş verisi yok; kaybolan şey uçuştaki işler.**
+
+### Kendiliğinden toparlanan
+- **Zamanlanmış taramalar**: `dailyScanHeartbeat` (20 saatlik tekrar penceresiyle) ve
+  haftalık `agentHeartbeat` bir sonraki turda işi yeniden kuyruğa alır. Yani planlı
+  tarama en geç 24 saat içinde kendiliğinden geri gelir.
+
+### ⚠️ Kendiliğinden TOPARLANMAYAN
+- **Kullanıcının elle başlattığı işler** (panelden "şimdi tara", içerik üretimi,
+  WordPress dağıtımı). Bunlar `JobQueueTracker`da `PENDING`/`RUNNING` olarak durur ama
+  kuyruğa yeniden alınmaz; kullanıcıya sonsuza kadar "işleniyor" görünür.
+- **Yapılacak (henüz yok):** `JobQueueTracker` üzerinde takılı kalmış kayıtları bulup
+  yeniden kuyruğa alan bir kurtarma betiği. Bu, Redis kaybı sonrası tek el işi.
+
+---
+
+## 4. Prosedürler
+
+### 4.1 Veritabanını yedekten geri yükle (makine ayakta)
+
+```bash
+ssh root@<vps>
+cd /opt/geo-saas
+
+# 1) ÖNCE mevcut hâli yedekle (geri dönüşü olsun)
+scripts/ops/backup-db.sh
+
+# 2) Hedef yedeği bir tatbikatla doğrula (üretime dokunmaz)
+scripts/ops/restore-drill.sh --file backups/geosaas-db-<damga>.sql.gz
+
+# 3) Yazmaları durdur
+docker compose stop api worker
+
+# 4) Geri yükle
+gzip -dc backups/geosaas-db-<damga>.sql.gz \
+  | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U geosaas -d geosaas
+
+# 5) Kaldır ve doğrula
+docker compose start api worker
+scripts/ops/healthcheck.sh
+```
+
+⚠️ **2. adımı atlama.** Doğrulanmamış bir yedeği üretime yüklemek, elindeki sağlam
+veriyi bozuk veriyle değiştirme riskidir. Şifreli yedekte (`.enc`) 4. adım:
+`openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in <dosya> | gzip -dc | ...`
+
+### 4.2 VPS tamamen gitti, yeni makinede ayağa kaldır
+
+```bash
+# Yeni Ubuntu sunucuda:
+curl -fsSL https://raw.githubusercontent.com/<kullanici>/<depo>/main/scripts/ops/bootstrap-new-host.sh -o bootstrap.sh
+bash bootstrap.sh
+```
+
+Betiğin **otomatik** yaptıkları: Docker kurulumu, kodun çekilmesi, servislerin
+ayağa kaldırılması, migration, sağlık doğrulaması.
+
+⚠️ Betiğin **yapamadıkları ve insan gerektirenler**:
+1. **`.env`** — sırlar depoda yok. Parola yöneticisinden ya da off-site kopyadan gelmeli.
+   Bu dosya olmadan hiçbir şey açılmaz. **Off-site kopyası yoksa sistem geri gelmez.**
+2. **DNS** — `www.okamihub.com` A kaydının yeni IP'ye çevrilmesi.
+3. **Veri** — off-site yedekten indirilmesi (bkz. §5).
+
+### 4.3 Sık olaylar
+
+| Belirti | İlk bakılacak | Eylem |
+|---|---|---|
+| Postgres diski %90+ | `df -h`, `backups/` boyutu | Retention'ı çalıştır: `find backups -name 'geosaas-db-*' -mtime +14 -delete` |
+| Redis erişilemiyor | `docker compose ps redis`, `.env` içindeki `REDIS_PASSWORD`/`REDIS_URL` çifti | ⚠️ İkisi birlikte değişmeli; ayrışırsa api ve worker bağlanamaz, kuyruklar durur |
+| Kuyruk birikmiş | `bull:*:wait` uzunluğu, `docker compose logs worker` | Sağlayıcı kotası bitmiş olabilir; §3'teki tabloya bak |
+| Sağlayıcı kotası bitti | `insufficient_quota` logları | ⚠️ Skor düşüşü SAHTE olabilir: motor seti daraldığı için düşer, gerçek gerileme değil |
+| Migration yarım kaldı | `_prisma_migrations` içinde `finished_at IS NULL` | 4.1 ile geri yükle; ileri sarma deneme |
+| Deploy sağlıksız | `deploy.sh` zaten otomatik geri alıyor | Log'a bak, geri alınan sürümle devam et |
+
+---
+
+## 5. ⚠️ AÇIK İŞ: off-site yedek (Cloudflare R2)
+
+`backup-db.sh` bunu destekliyor, yalnız yapılandırma bekliyor. Üretimdeki `.env`e:
+
+```
+GEO_BACKUP_RCLONE_REMOTE=r2:okami-yedek/db
+GEO_BACKUP_ENC_PASSPHRASE=<uzun-rastgele-parola>
+```
+
+Ve VPS'te `rclone` kurulup R2 uzak tanımı yapılmalı (`rclone config`, tip: `s3`,
+sağlayıcı: `Cloudflare`). Sonra `scripts/ops/install-cron.sh` **yeniden çalıştırılmalı**
+ki cron satırları bu değişkenleri taşısın.
+
+⚠️ **`GEO_BACKUP_ENC_PASSPHRASE` kaybolursa off-site yedekler açılamaz.** Parolayı
+sunucunun dışında, parola yöneticisinde sakla. Sunucuyla birlikte kaybolan bir parola,
+şifreli yedeği çöpe çevirir.
+
+⚠️ Off-site kurulduktan sonra §4.2'deki tatbikat **gerçekten denenmeli**: R2'den indirilen
+bir yedekle temiz bir makinede sistem ayağa kalkıyor mu. Denenmemiş kurtarma yolu,
+kurtarma yolu sayılmaz.
