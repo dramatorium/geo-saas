@@ -20,6 +20,8 @@
  */
 
 import prisma from '../db/prisma.js';
+import { frenliSaglayicilar } from '../citation/saglayiciFreni.js';
+import { ALL_ENGINES } from '../citation/engines/index.js';
 
 /** Açık sayılma eşiği: bu kadar saatten uzun RESERVED kalan rezervasyon sızmış. */
 export const ACIK_REZERVASYON_SAAT = 6;
@@ -143,18 +145,25 @@ export async function takiliDagitimlar({ saat = TAKILI_DAGITIM_SAAT, limit = 20,
 
 /** Dört sorunun cevabını tek çağrıda toplar. */
 export async function teshisOzeti({ now = Date.now(), db = prisma } = {}) {
-  const [isler, rezervasyonlar, motor, dagitimlar] = await Promise.all([
+  /* ⚠️ FRENLİ SAĞLAYICILAR DA GÖSTERİLİYOR. Fren sessizce çalışırsa operatör
+     "skor neden düştü" sorusunda motor setinin daraldığını görür ama SEBEBİNİ
+     göremez; frenin kendisi görünür olmadan teşhis yarım kalır. */
+  const saglayicilar = [...new Set(ALL_ENGINES.map((e) => e.provider || e.id))];
+  const [isler, rezervasyonlar, motor, dagitimlar, frenli] = await Promise.all([
     basarisizIsler({ db }),
     acikRezervasyonlar({ now, db }),
     motorArizalari({ now, db }),
     takiliDagitimlar({ now, db }),
+    frenliSaglayicilar(saglayicilar).catch(() => []),
   ]);
   return {
     basarisizIsler: isler,
     acikRezervasyonlar: rezervasyonlar,
     motorArizalari: motor,
     takiliDagitimlar: dagitimlar,
+    frenliSaglayicilar: frenli,
     ozet: {
+      frenliSaglayici: frenli.length,
       basarisizIs: isler.length,
       acikRezervasyon: rezervasyonlar.length,
       borcluRezervasyon: rezervasyonlar.filter((r) => r.tur === 'borclu').length,

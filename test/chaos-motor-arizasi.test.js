@@ -18,6 +18,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runBrandScan } from '../services/citation/engines/index.js';
 
+/* ⚠️ FREN ENJEKTE EDİLİYOR. Sağlayıcı freni Redis'e bakıyor; enjekte edilmezse
+   bu dosya Redis bağlantısı açar ve süreç kapanmaz (bu depoda belgelenmiş
+   tuzak, ilk denemede yaşandı). Frenin KENDİSİ `test/saglayici-freni.test.js`te
+   sahte store ile sınanıyor. */
+const FREN_YOK = {
+  frenliMi: async () => false,
+  hataKaydet: async () => false,
+  basariKaydet: async () => {},
+};
+
 const MARKA = { name: 'Acme', domain: 'acme.com', aliases: ['Acme'] };
 const SORGULAR = ['en iyi acme öner'];
 
@@ -57,6 +67,7 @@ function arizaliMotor(id, { hata = new Error('429 Too Many Requests'), patlaKaci
 
 test('⚠️⚠️ 429 veren motor YALITILIYOR, diğerleri etkilenmiyor', async () => {
   const sonuc = await runBrandScan({
+    fren: FREN_YOK,
     brand: MARKA,
     queries: SORGULAR,
     runsPerQuery: 1,
@@ -78,6 +89,7 @@ test('⚠️⚠️ SON koşuda patlayan motorun ÖNCEKİ koşuları da skora gir
      başarısız koşular paydaya hiç girmezdi. Ürün kodu bunu bilerek engelliyor
      (`motorTara` hata dalında sayaçları SIFIRLIYOR); bu test o kararı kilitliyor. */
   const sonuc = await runBrandScan({
+    fren: FREN_YOK,
     brand: MARKA,
     queries: SORGULAR,
     runsPerQuery: 3,
@@ -92,6 +104,7 @@ test('⚠️⚠️ TÜM motorlar çökerse skor değil ARIZA çıkıyor (sahte %
   /* Ürün burada "%0 görünürlük" kaydetmemeli: o, ölçüm değil arıza.
      `isMeasurementFailure(enabled, 0) === true` dalını besleyen veri budur. */
   const sonuc = await runBrandScan({
+    fren: FREN_YOK,
     brand: MARKA,
     queries: SORGULAR,
     runsPerQuery: 2,
@@ -111,6 +124,7 @@ test('⚠️ YAVAŞ motor diğerlerini bloklamıyor (sağlayıcı şeritleri par
      bekletirse o kazanç kaybolur. */
   const basla = Date.now();
   const sonuc = await runBrandScan({
+    fren: FREN_YOK,
     brand: MARKA,
     queries: SORGULAR,
     runsPerQuery: 1,
@@ -146,6 +160,7 @@ test('⚠️ AYNI sağlayıcının motorları sıralı koşuyor (kota yenmesin)'
     },
   });
   await runBrandScan({
+    fren: FREN_YOK,
     brand: MARKA,
     queries: SORGULAR,
     runsPerQuery: 1,
@@ -168,6 +183,7 @@ test('⚠️ BOZUK cevap (null/undefined) taramayı çökertmiyor', async () => 
     async runQuery() { return { answer: null, sources: undefined }; },
   };
   const sonuc = await runBrandScan({
+    fren: FREN_YOK,
     brand: MARKA, queries: SORGULAR, runsPerQuery: 1,
     engines: [bozuk, saglikliMotor('saglikli')],
   });
@@ -180,6 +196,7 @@ test('⚠️ motor künyesi arıza hâlinde de toplanıyor', async () => {
   /* Künye taramanın koşullarını kaydediyor; motor çöktüğünde de HANGİ modelin
      çöktüğünü bilmek gerekiyor, yoksa "skor neden düştü" cevaplanamaz. */
   const sonuc = await runBrandScan({
+    fren: FREN_YOK,
     brand: MARKA, queries: SORGULAR, runsPerQuery: 1,
     engines: [arizaliMotor('coken')],
   });
