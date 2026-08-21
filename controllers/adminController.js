@@ -7,6 +7,7 @@
 
 import prisma from '../services/db/prisma.js';
 import { teshisOzeti, olcumAcikla } from '../services/observability/teshis.js';
+import { sloDurumu } from '../services/observability/slo.js';
 import { AppError } from '../middleware/errorHandler.js';
 import logger from '../services/logger.js';
 import { studioNobetDurumu } from '../services/scheduler/studioNobet.js';
@@ -482,7 +483,21 @@ export async function getOlcumAciklamasi(req, res) {
   return res.status(200).json({ error: false, olcum: aciklama });
 }
 
+/**
+ * GET /api/admin/slo — hedefler, ölçümler ve error budget kararı.
+ *
+ * ⚠️ Karar üç değerli: ihlal varsa "güvenilirliğe dön", ölçüm hüküm vermeye
+ *    yetmiyorsa "ölçüm yetersiz", ikisi de yoksa "özellik geliştirilebilir".
+ *    Belirsiz durumda "hızlan" demek, olmayan bir güvenceye yaslanmak olurdu.
+ */
+export async function getSlo(req, res) {
+  const gun = Number(req.query?.gun);
+  const durum = await sloDurumu(Number.isFinite(gun) && gun > 0 ? { gun: Math.min(gun, 365) } : {});
+  res.status(200).json({ error: false, ...durum });
+}
+
 export default {
+  getSlo,
   getTeshis,
   getOlcumAciklamasi,
   getAdminOverview,

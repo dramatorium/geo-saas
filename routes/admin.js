@@ -16,6 +16,7 @@ import {
   deleteUser,
   getAuditLogs,
   getTeshis,
+  getSlo,
   getOlcumAciklamasi,
   getBekleyenFaturalar,
   faturaKesildiIsaretle,
@@ -40,6 +41,7 @@ router.get('/audit-logs', asyncHandler(getAuditLogs));
    Dosya geneline `authenticate` + `checkRole(['ADMIN'])` uygulanıyor. */
 router.get('/teshis', asyncHandler(getTeshis));
 router.get('/teshis/olcum/:metricId', asyncHandler(getOlcumAciklamasi));
+router.get('/slo', asyncHandler(getSlo));
 
 /* ⚠️⚠️ FATURA UÇLARI BU DOSYADA, BİLEREK. Liste TÜM workspace'lerin faturasız
    ödemelerini ve içinde müşterilerin VKN/TCKN'sini, adresini taşıyor. Buradaki

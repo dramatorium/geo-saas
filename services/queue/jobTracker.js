@@ -73,10 +73,14 @@ function atlamayaNormalize(status, extra = {}) {
 export async function setTrackerStatus(trackerId, status, extra = {}) {
   if (!trackerId) return;
   const normal = atlamayaNormalize(status, extra);
+  /* ⚠️ BAŞLAMA ANI YALNIZ `ACTIVE` GEÇİŞİNDE yazılıyor. Her güncellemede
+     yazılsaydı iş yeniden denendiğinde damga kayar ve kuyruk beklemesi
+     olduğundan kısa görünürdü; SLO ölçümü sistematik olarak iyimserleşirdi. */
+  const baslamaDamgasi = normal.status === 'ACTIVE' ? { startedAt: new Date() } : {};
   try {
     await prisma.jobQueueTracker.update({
       where: { id: trackerId },
-      data: { status: normal.status, ...normal.veri },
+      data: { status: normal.status, ...baslamaDamgasi, ...normal.veri },
     });
   } catch (err) {
     logger.error('JobQueueTracker güncellenemedi', { trackerId, status: normal.status, error: err.message });

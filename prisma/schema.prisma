@@ -531,6 +531,14 @@ model JobQueueTracker {
   /// ⚠️ Nullable: cron/açılış yolunda bağlam olmayabilir, ve bu kolondan ÖNCE
   ///    yazılmış kayıtlarda hiç yok.
   izlemId     String?
+  /// İşin GERÇEKTEN başladığı an (worker `ACTIVE` yazdığında).
+  /// ⚠️⚠️ NEDEN AYRI KOLON: `createdAt` kuyruğa GİRİŞ, `updatedAt` son geçiş.
+  ///    İkisinin farkı "uçtan uca süre" ve içinde KUYRUK BEKLEMESİ ile ÇALIŞMA
+  ///    SÜRESİ birbirine karışıyor. SLO "ölçüm işlerinin %99'u X dakika içinde
+  ///    BAŞLAR" diyorsa o soru bu kolon olmadan cevaplanamıyor.
+  /// ⚠️ Nullable: bu kolondan önceki kayıtlarda yok, ve hiç başlamamış
+  ///    (`PENDING`) işlerde de yok.
+  startedAt   DateTime?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
