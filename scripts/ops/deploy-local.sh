@@ -51,10 +51,65 @@ rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$SRC"/ "$DIR"/
 #                       Express'e verse ana sayfa YİNE 200 dönerdi (eski
 #                       landing) — sessiz cutover başarısızlığı tam olarak
 #                       böyle görünüyor. Bu adım onu yakalıyor.
+#
+# ⚠️⚠️ ÜÇ NOKTA DA YALNIZCA "HTTP 200 DÖNÜYOR MU" SORUYORDU (08-21'de genişletildi).
+#    Üçü de yeşilken şunlar SESSİZCE bozuk olabilirdi ve deploy başarılı sayılır,
+#    otomatik geri alma HİÇ çalışmazdı:
+#      · Veritabanı ya da Redis erişilemez  -> sayfalar açılır, hiçbir iş koşmaz
+#      · Kimlik doğrulama middleware'i düşmüş -> korumalı uçlar HERKESE açık
+#      · Panel paketi üretilmemiş            -> giriş yapan kullanıcı boş ekran görür
+#    Aşağıdaki üç ek kontrol tam bu üç sınıfı kapatıyor.
+durum_kodu() { curl -s -o /dev/null -w '%{http_code}' -m "${2:-10}" "$1" 2>/dev/null; }
+
 saglik_ok() {
   curl -sf -m 8 "$API/api/health" >/dev/null 2>&1 || return 1
   curl -sf -m 10 "$API/" >/dev/null 2>&1 || return 1
   curl -sf -m 10 "$API/sss" >/dev/null 2>&1 || return 1
+
+  # 4. BAĞIMLILIKLAR: /deep veritabanı + Redis + kuyruk gecikmesini ölçüyor ve
+  #    DB/Redis düşükse 503 dönüyor. Bu uç zaten VARDI ama deploy onu hiç
+  #    çağırmıyordu; yani "site açılıyor, ama hiçbir iş koşmuyor" hâli
+  #    başarılı deploy sayılıyordu.
+  #    ⚠️ Jeton yoksa ATLANIYOR, deploy DÜŞÜRÜLMÜYOR: kontrol eklendiği gün
+  #       GEO_HEALTH_TOKEN üretimde ayarlı değildi ve her deploy'u kırmak,
+  #       eklenen korumadan çok daha büyük zarar verirdi. Jeton ayarlanınca
+  #       kontrol kendiliğinden devreye giriyor.
+  local token="${GEO_HEALTH_TOKEN:-}"
+  if [ -z "$token" ] && [ -f "$DIR/.env" ]; then
+    token="$(grep -E '^GEO_HEALTH_TOKEN=' "$DIR/.env" | cut -d= -f2- | tr -d '\r')"
+  fi
+  if [ -n "$token" ]; then
+    local deep
+    deep="$(curl -s -o /dev/null -w '%{http_code}' -m 15 -H "X-Health-Token: $token" "$API/api/v1/health/deep" 2>/dev/null)"
+    if [ "$deep" != "200" ]; then
+      echo "  ✗ /deep $deep (veritabanı ya da Redis erişilemez)" >&2
+      return 1
+    fi
+  else
+    echo "  ⚠ GEO_HEALTH_TOKEN yok -> bağımlılık kontrolü ATLANDI (bkz. RUNBOOK.md)" >&2
+  fi
+
+  # 5. KİMLİK DOĞRULAMA GERÇEKTEN BAĞLI MI: korumalı bir uç jetonsuz 401
+  #    dönmeli. Bu, bugünkü kontrolün TAMAMEN kaçırdığı bir felaket sınıfı:
+  #    middleware zinciri bozulup uç herkese açılsa üç HTTP 200 kontrolü de
+  #    yeşil kalırdı.
+  #    ⚠️ 401 BEKLENİYOR, 200 DEĞİL: burada "başarısız istek" sağlık işaretidir.
+  local korumali
+  korumali="$(durum_kodu "$API/api/admin/teshis")"
+  if [ "$korumali" != "401" ]; then
+    echo "  ✗ /api/admin/teshis jetonsuz $korumali döndü (401 bekleniyordu); kimlik doğrulama zinciri bozuk olabilir" >&2
+    return 1
+  fi
+
+  # 6. PANEL PAKETİ: `/app.js` dokuz parçadan birleştirilip servis ediliyor.
+  #    Birleştirme bozulursa dosya ya 404 ya da çok küçük döner; sayfalar 200
+  #    verse bile giriş yapan kullanıcı boş ekran görür.
+  local paket
+  paket="$(curl -s -o /dev/null -w '%{size_download}' -m 15 "$API/app.js" 2>/dev/null)"
+  if [ "${paket:-0}" -lt 100000 ] 2>/dev/null; then
+    echo "  ✗ /app.js yalnız ${paket:-0} bayt (panel paketi eksik ya da birleşmemiş)" >&2
+    return 1
+  fi
   return 0
 }
 

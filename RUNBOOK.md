@@ -157,6 +157,31 @@ ayağa kaldırılması, migration, sağlık doğrulaması.
 
 ---
 
+## 6. Deploy sağlık kontrolü
+
+`scripts/ops/deploy-local.sh` sağlıksız deploy'u **otomatik geri alıyor**. Geri almayı
+tetikleyen kontrol altı noktaya bakıyor:
+
+| # | Kontrol | Yakaladığı arıza |
+|---|---|---|
+| 1 | `/api/health` | Express çökmüş |
+| 2 | `/` | Caddy → landing zinciri bozuk |
+| 3 | `/sss` | Next yönlendirmesi bozuk (sessiz cutover hatası) |
+| 4 | `/api/v1/health/deep` (jetonlu) | **Veritabanı ya da Redis erişilemez** |
+| 5 | `/api/admin/teshis` jetonsuz **401** | **Kimlik doğrulama zinciri düşmüş** |
+| 6 | `/app.js` > 100 KB | **Panel paketi birleşmemiş** |
+
+⚠️ 1-3 yalnız "HTTP 200 dönüyor mu" diye soruyordu; 4-6 (08-21) o üçünün tamamen
+kaçırdığı felaket sınıflarını kapatıyor. Özellikle **5**: middleware zinciri bozulup
+korumalı uçlar herkese açılsa, eski kontrol yeşil kalırdı.
+
+⚠️ **`GEO_HEALTH_TOKEN` üretim `.env`'inde ayarlı olmalı.** Yoksa 4. kontrol atlanıyor
+(deploy düşürülmüyor, uyarı basılıyor). Jeton 2026-08-21'de eklendi; `install-cron.sh`
+onu healthcheck cron'una da taşıyor, o yüzden jeton değişirse cron **yeniden kurulmalı**.
+
+⚠️ Sağlık kontrolü **yazma yapmıyor**: deploy sırasında 30 kez tekrarlanıyor, yazan bir
+kontrol her deploy'da 30 kayıt üretir ya da kota tüketir.
+
 ## 5. ⚠️ AÇIK İŞ: off-site yedek (Cloudflare R2)
 
 `backup-db.sh` bunu destekliyor, yalnız yapılandırma bekliyor. Üretimdeki `.env`e:
