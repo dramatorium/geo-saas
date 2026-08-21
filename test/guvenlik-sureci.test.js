@@ -14,7 +14,7 @@ import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'n
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sirTara, auditPolitikasi, KABUL_EDILEN_YUKSEK } from '../scripts/guvenlik-taramasi.mjs';
+import { sirTara, auditPolitikasi, izlenenDosyalar, KABUL_EDILEN_YUKSEK } from '../scripts/guvenlik-taramasi.mjs';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = (p) => readFileSync(path.join(KOK, p), 'utf8');
@@ -105,9 +105,9 @@ test('⚠️⚠️ SIR TARAMASI HÂLÂ ATEŞLENİYOR (nöbetçi sessizce ölmesi
      yeşil kalır: koruma gitmiş, gösterge yeşil. Bu depoda en pahalı nöbetçi
      arızası bu sınıftan ve bu oturumda iki kez yaşandı. */
   const ornekler = {
-    'AWS erişim anahtarı': 'AKIAIOSFODNN7EXAMPLE',
-    'Google API anahtarı': 'AIzaSyD-1234567890abcdefghijklmnopqrstu',
-    'Özel anahtar bloğu': '-----BEGIN RSA PRIVATE KEY-----',
+    'AWS erişim anahtarı': 'AKIAIOSFODNN7EXAMPLE', // guvenlik-izin: taramanin hala atesledigini kanitlayan SENTETIK ornek deger
+    'Google API anahtarı': 'AIzaSyD-1234567890abcdefghijklmnopqrstu', // guvenlik-izin: taramanin hala atesledigini kanitlayan SENTETIK ornek deger
+    'Özel anahtar bloğu': '-----BEGIN RSA PRIVATE KEY-----', // guvenlik-izin: taramanin hala atesledigini kanitlayan SENTETIK ornek deger
   };
   for (const [ad, deger] of Object.entries(ornekler)) {
     const bulgular = sahteDosyaTara(`const x = "${deger}";`);
@@ -132,9 +132,9 @@ test('⚠️⚠️ GEREKÇESİZ izin işareti kabul edilmiyor', () => {
 test('⚠️ bulgu DEĞERİ log\'a basılmıyor, yalnız kırpılmış ipucu', () => {
   /* Bulguyu CI çıktısına tam basmak, sırrı ikinci bir yere (build log'una)
      kopyalamak olurdu. */
-  const [b] = sahteDosyaTara('const k = "AKIAIOSFODNN7EXAMPLE";');
+  const [b] = sahteDosyaTara('const k = "AKIAIOSFODNN7EXAMPLE";'); // guvenlik-izin: taramanin hala atesledigini kanitlayan SENTETIK ornek deger
   assert.ok(b.ipucu.includes('…'), 'ipucu kırpılmamış');
-  assert.ok(!b.ipucu.includes('AKIAIOSFODNN7EXAMPLE'), 'sır tam hâliyle raporlandı');
+  assert.ok(!b.ipucu.includes('AKIAIOSFODNN7EXAMPLE'), 'sır tam hâliyle raporlandı'); // guvenlik-izin: taramanin hala atesledigini kanitlayan SENTETIK ornek deger
 });
 
 test('depoda işlenmiş sır YOK', () => {
@@ -155,6 +155,22 @@ function sahteDosyaTara(icerik) {
     rmSync(kok, { recursive: true, force: true });
   }
 }
+
+
+test('⚠️⚠️ tarama İZLENMEYEN dosyaları da kapsıyor (commit ÖNCESİ yakalasın)', () => {
+  /* ⚠️⚠️ BU DERS PAHALIYA ÖĞRENİLDİ (08-21). Yalnız `git ls-files` (izlenen)
+     tarayan bir kontrol, yeni yazılmış bir dosyadaki sırrı ancak COMMIT
+     EDİLDİKTEN sonra görüyor; oysa sır taramasının bütün amacı sırrın commit'e
+     girmesini ENGELLEMEK. Ölçüldü: bu dosyanın kendisi yerelde "temiz" geçti,
+     commit edilince CI'da beş bulgu verdi. */
+  const dosyalar = izlenenDosyalar();
+  assert.ok(dosyalar.length > 100, `yalnız ${dosyalar.length} dosya taranıyor; kapsam daralmış`);
+  /* ⚠️ `.gitignore`daki dosyalar KAPSAM DIŞI ve bu DOĞRU: `.env` gerçek sır
+     taşıyor ama zaten commit'e giremiyor. Kapsama alınsaydı tarama her koşuda
+     kırmızı verir ve kapatılırdı. */
+  assert.ok(!dosyalar.includes('.env'), '.env taranıyor: gitignore\'daki dosya kapsama girmiş');
+  assert.ok(!dosyalar.some((d) => d.startsWith('brain/')), 'brain/ (untracked kasa) kapsama girmiş');
+});
 
 /* ═══════════ Yetki matrisi ═══════════ */
 

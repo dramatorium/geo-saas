@@ -96,10 +96,25 @@ function izinliMi(satirlar, satirNo) {
 
 const ATLANAN_DOSYA = /(?:^|\/)(package-lock\.json|yarn\.lock)$|\.(png|jpe?g|webp|gif|mp4|webm|woff2?|ico|zip|pdf|svg)$/i;
 
-/** Git'in izlediği dosyaları döndürür. */
+/**
+ * Taranacak dosyalar: izlenen + hazırlanmış + izlenmeyen (ama .gitignore'a
+ * uyan dosyalar HARİÇ).
+ *
+ * ⚠️⚠️ SADECE `git ls-files` YETMİYOR, VE BU DERS PAHALIYA ÖĞRENİLDİ (08-21).
+ *    Yalnız İZLENEN dosyalara bakan tarama, yeni yazılmış bir dosyadaki sırrı
+ *    ancak COMMIT EDİLDİKTEN sonra görüyor — oysa sır taramasının bütün amacı
+ *    sırrın commit'e girmesini ENGELLEMEK. Ölçüldü: bu betiğin kendi test
+ *    dosyası yerelde "temiz" geçti, commit edilince CI'da beş bulgu verdi.
+ * ⚠️ `--exclude-standard` ŞART: onsuz `.env`, `node_modules` ve `brain/` de
+ *    taranır. `.env` GERÇEK sır taşıyor ve her koşuda kırmızı verirdi; ama o
+ *    dosya .gitignore'da olduğu için zaten commit'e giremiyor, yani tarama
+ *    kapsamı dışında olması DOĞRU.
+ */
 export function izlenenDosyalar() {
-  const cikti = execFileSync('git', ['ls-files'], { cwd: KOK, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
-  return cikti.split('\n').filter((y) => y && !ATLANAN_DOSYA.test(y));
+  const cikti = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+    cwd: KOK, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+  });
+  return [...new Set(cikti.split('\n'))].filter((y) => y && !ATLANAN_DOSYA.test(y));
 }
 
 /**
