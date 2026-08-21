@@ -10,9 +10,9 @@
 
 | Durum | Maddeler |
 |---|---|
-| Bitti | **4** (idempotency), **5** (ölçüm protokolü), **6** (güvenlik süreci), **7** (kiracı izolasyonu), **13** (migration), **14** (SLO), **15** (error budget), **17** (operatör teşhisi) |
-| Kısmen | **1** (DR altyapısı), **2** (RPO/RTO), **3** (izlem), **16** (chaos), **18** (runbook) |
-| Başlanmadı | 8, 9, 10, 11, 12 |
+| Bitti | **4** (idempotency), **5** (ölçüm protokolü), **6** (güvenlik süreci), **7** (kiracı izolasyonu), **9** (kapasite modeli), **13** (migration), **14** (SLO), **15** (error budget), **17** (operatör teşhisi) |
+| Kısmen | **1** (DR altyapısı), **2** (RPO/RTO), **3** (izlem), **12** (canary), **16** (chaos), **18** (runbook) |
+| Başlanmadı | 8, 10, 11 |
 
 ## ⚠️⚠️ İKİ AÇIK, İKİSİ DE KULLANICIDAN BİLGİ BEKLİYOR
 
@@ -87,10 +87,8 @@ prosedürleri, sık olaylar. Kullanıcının saydığı 6 senaryodan 5'i var;
 | # | Madde | Bu depodaki karşılığı |
 |---|---|---|
 | 8 | DB gözlemi | Slow query log, index kullanımı, lock contention, N+1 gözlemi yok. ⚠️ Bugün 226 satırlık tabloda anlamsız; 10×/100× veriyle test gerekiyor |
-| 9 | Kapasite modeli | Bir citation run'ın kaç sağlayıcı çağrısı / CPU sn / DB write ürettiği ölçülmedi |
 | 10 | Backpressure | Kuyruk derinliği, sağlayıcı eşzamanlılığı, token bütçesi ve retry birbirine bağlı değil |
 | 11 | Noisy neighbor | Tenant-aware scheduling / weighted fairness yok; büyük ajans küçük müşteriyi bekletir |
-| 12 | Canary | `deploy.sh` sağlıksızsa geri alıyor ama trafik bölme yok; sağlık `/api/health` üzerinden, gerçek iş işlemi üzerinden değil |
 
 ## Önerilen sıra
 **4** ve **16** (idempotency + chaos, birlikte anlamlı) → **17** (operatör araçları; izlem kimliği
