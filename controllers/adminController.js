@@ -8,6 +8,7 @@
 import prisma from '../services/db/prisma.js';
 import { teshisOzeti, olcumAcikla } from '../services/observability/teshis.js';
 import { sloDurumu } from '../services/observability/slo.js';
+import { kapasiteRaporu } from '../services/observability/kapasite.js';
 import { AppError } from '../middleware/errorHandler.js';
 import logger from '../services/logger.js';
 import { studioNobetDurumu } from '../services/scheduler/studioNobet.js';
@@ -496,7 +497,20 @@ export async function getSlo(req, res) {
   res.status(200).json({ error: false, ...durum });
 }
 
+/**
+ * GET /api/admin/kapasite — "kaç müşteri taşır?" sorusunun ÖLÇÜLMÜŞ cevabı.
+ *
+ * ⚠️ Model bir ÜST SINIR verir, garanti değil: sağlayıcı yavaşlaması, kota
+ *    bitmesi ve yeniden denemeler gerçek hızı düşürür.
+ */
+export async function getKapasite(req, res) {
+  const tenant = Number(req.query?.tenant);
+  const rapor = await kapasiteRaporu(Number.isFinite(tenant) && tenant > 0 ? { tenant } : {});
+  res.status(200).json({ error: false, ...rapor });
+}
+
 export default {
+  getKapasite,
   getSlo,
   getTeshis,
   getOlcumAciklamasi,

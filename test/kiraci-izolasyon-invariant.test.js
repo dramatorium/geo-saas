@@ -57,6 +57,10 @@ const COK_KAYITLI = new Set([
    kiracıların satırlarını döndürüyor; bunu KİM çağırıyor ve o yüzey kiracıya
    açık mı? Açıksa istisna değil, HATA. */
 const ISTISNALAR = new Map(Object.entries({
+  // ——— Kapasite modeli (routes/admin.js dosya geneli ADMIN korumalı) ———
+  'services/observability/kapasite.js::jobQueueTracker.findMany': 'Kapasite modeli: tarama SÜRELERİ sistem geneli ölçülüyor; kiracıyla filtrelemek "kaç müşteri taşır" sorusunu cevaplanamaz kılardı.',
+  'services/observability/kapasite.js::tenant.count': 'Kapasite senaryosu: aktif tenant SAYISI, tanımı gereği sistem geneli.',
+
   // ——— SLO ölçümü (routes/admin.js dosya geneli ADMIN korumalı) ———
   'services/observability/slo.js::jobQueueTracker.findMany': 'SLO ölçümü: iş başarı oranı ve gecikme yüzdelikleri SİSTEM GENELİ hesaplanıyor; kiracıyla filtrelemek SLO kavramını anlamsız kılardı.',
   'services/observability/slo.js::contentDeployment.findMany': 'SLO ölçümü: dağıtım doğrulama gecikmesi sistem geneli p95.',

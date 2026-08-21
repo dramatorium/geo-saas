@@ -17,6 +17,7 @@ import {
   getAuditLogs,
   getTeshis,
   getSlo,
+  getKapasite,
   getOlcumAciklamasi,
   getBekleyenFaturalar,
   faturaKesildiIsaretle,
@@ -42,6 +43,7 @@ router.get('/audit-logs', asyncHandler(getAuditLogs));
 router.get('/teshis', asyncHandler(getTeshis));
 router.get('/teshis/olcum/:metricId', asyncHandler(getOlcumAciklamasi));
 router.get('/slo', asyncHandler(getSlo));
+router.get('/kapasite', asyncHandler(getKapasite));
 
 /* ⚠️⚠️ FATURA UÇLARI BU DOSYADA, BİLEREK. Liste TÜM workspace'lerin faturasız
    ödemelerini ve içinde müşterilerin VKN/TCKN'sini, adresini taşıyor. Buradaki
