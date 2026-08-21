@@ -10,9 +10,9 @@
 
 | Durum | Maddeler |
 |---|---|
-| Bitti | **5** (ölçüm protokolü), **7** (kiracı izolasyonu), **13** (migration güvenliği) |
-| Kısmen | **1** (DR altyapısı), **2** (RPO/RTO), **3** (izlem), **18** (runbook) |
-| Başlanmadı | 4, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17 |
+| Bitti | **4** (idempotency kanıtı), **5** (ölçüm protokolü), **7** (kiracı izolasyonu), **13** (migration güvenliği) |
+| Kısmen | **1** (DR altyapısı), **2** (RPO/RTO), **3** (izlem), **16** (chaos), **18** (runbook) |
+| Başlanmadı | 6, 8, 9, 10, 11, 12, 14, 15, 17 |
 
 ## ⚠️⚠️ İKİ AÇIK, İKİSİ DE KULLANICIDAN BİLGİ BEKLİYOR
 
@@ -86,7 +86,6 @@ prosedürleri, sık olaylar. Kullanıcının saydığı 6 senaryodan 5'i var;
 
 | # | Madde | Bu depodaki karşılığı |
 |---|---|---|
-| 4 | Idempotency + fault injection | Tekilleştirme 4 kuyrukta var ama **fault-injection testi yok**; worker rastgele öldürülüp toparlanma sınanmıyor |
 | 6 | Güvenlik süreci | Dependency/secret/SAST/image taraması ve tenant fuzzing CI'da yok |
 | 8 | DB gözlemi | Slow query log, index kullanımı, lock contention, N+1 gözlemi yok. ⚠️ Bugün 226 satırlık tabloda anlamsız; 10×/100× veriyle test gerekiyor |
 | 9 | Kapasite modeli | Bir citation run'ın kaç sağlayıcı çağrısı / CPU sn / DB write ürettiği ölçülmedi |
@@ -95,7 +94,6 @@ prosedürleri, sık olaylar. Kullanıcının saydığı 6 senaryodan 5'i var;
 | 12 | Canary | `deploy.sh` sağlıksızsa geri alıyor ama trafik bölme yok; sağlık `/api/health` üzerinden, gerçek iş işlemi üzerinden değil |
 | 14 | SLO | Tanımlı hedef yok |
 | 15 | Error budget | 14 olmadan anlamsız |
-| 16 | Chaos | Redis/Postgres/SerpApi/OpenAI/Playwright/SMTP arızası altında davranış sınanmıyor |
 | 17 | Operatör araçları | Admin paneli var ama "hangi run neden patladı, hangi rezervasyon açık" SQL yazmadan görülemiyor |
 
 ## Önerilen sıra
