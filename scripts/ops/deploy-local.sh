@@ -81,10 +81,27 @@ saglik_ok() {
   if [ -n "$token" ]; then
     local deep
     deep="$(curl -s -o /dev/null -w '%{http_code}' -m 15 -H "X-Health-Token: $token" "$API/api/v1/health/deep" 2>/dev/null)"
-    if [ "$deep" != "200" ]; then
-      echo "  ✗ /deep $deep (veritabanı ya da Redis erişilemez)" >&2
-      return 1
-    fi
+    # ⚠️⚠️ 401/403 YAPILANDIRMA HATASI, ARIZA DEĞİL — ve bu ayrım pahalıya
+    #    öğrenildi (08-21). Kontrol ilk konduğunda ikisi aynı kovadaydı ve
+    #    401 yüzünden deploy DÜŞTÜ, geri alma koştu, sonra geri alınan sürüm de
+    #    aynı 401'i aldığı için "rollback sonrası DA sağlıksız" alarmı verdi.
+    #    Oysa site tamamen ayaktaydı; yanlış olan tek şey jetonun adıydı
+    #    (ops betikleri GEO_HEALTH_TOKEN gönderiyor, uygulama HEALTH_CHECK_TOKEN
+    #    okuyor; ikisi AYNI değeri taşımak zorunda).
+    #    Yapılandırma hatası yüzünden çalışan bir sürümü geri almak, korumanın
+    #    kendisinden daha büyük zarar.
+    case "$deep" in
+      200) : ;;
+      401|403)
+        echo "  ⚠ /deep $deep — jeton eşleşmiyor. .env'de HEALTH_CHECK_TOKEN," >&2
+        echo "     ops tarafında GEO_HEALTH_TOKEN olmalı ve İKİSİ AYNI değer." >&2
+        echo "     Bağımlılık kontrolü ATLANDI (deploy düşürülmedi)." >&2
+        ;;
+      *)
+        echo "  ✗ /deep $deep (veritabanı ya da Redis erişilemez)" >&2
+        return 1
+        ;;
+    esac
   else
     echo "  ⚠ GEO_HEALTH_TOKEN yok -> bağımlılık kontrolü ATLANDI (bkz. RUNBOOK.md)" >&2
   fi

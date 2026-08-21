@@ -74,6 +74,24 @@ test('⚠️ PANEL PAKETİ kontrolü: /app.js boyutu sınanıyor', () => {
   assert.match(g, /size_download/, 'boyut ölçülmüyor: 404 gövdesi de "200" sayılabilir');
 });
 
+
+test('⚠️⚠️ /deep 401 YAPILANDIRMA hatası sayılıyor, ARIZA değil', () => {
+  /* ⚠️⚠️ BU AYRIM PAHALIYA ÖĞRENİLDİ (08-21). Kontrol ilk konduğunda 401 ile
+     503 aynı kovadaydı: jeton adı yanlış olduğu için /deep 401 döndü, deploy
+     DÜŞTÜ, geri alma koştu, sonra geri alınan sürüm de aynı 401'i aldığı için
+     "rollback sonrası DA sağlıksız" alarmı verdi. Oysa site tamamen ayaktaydı
+     (/, /api/health, /sss hepsi 200); yanlış olan tek şey ops betiklerinin
+     GEO_HEALTH_TOKEN, uygulamanın HEALTH_CHECK_TOKEN okumasıydı.
+     Yapılandırma hatası yüzünden ÇALIŞAN bir sürümü geri almak, korumanın
+     kendisinden daha büyük zarar. */
+  const g = saglikGovdesi();
+  assert.match(g, /401\|403/,
+    '401/403 ayrı ele alınmıyor: jeton yanlışsa çalışan sürüm geri alınır');
+  /* Gerçek arıza (503 vb.) yine deploy'u düşürmeli. */
+  assert.match(g, /\*\)[\s\S]{0,200}return 1/,
+    'beklenmeyen durum kodu deploy\'u düşürmüyor: gerçek arıza sessizce geçer');
+});
+
 test('⚠️ sağlık kontrolü YAZMA yapmıyor (yan etkisiz olmalı)', () => {
   /* Deploy sırasında 30 kez tekrarlanıyor; yazan bir kontrol her deploy'da
      30 kayıt üretir ya da kota tüketir. */

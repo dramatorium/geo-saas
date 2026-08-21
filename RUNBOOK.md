@@ -175,9 +175,21 @@ tetikleyen kontrol altı noktaya bakıyor:
 kaçırdığı felaket sınıflarını kapatıyor. Özellikle **5**: middleware zinciri bozulup
 korumalı uçlar herkese açılsa, eski kontrol yeşil kalırdı.
 
-⚠️ **`GEO_HEALTH_TOKEN` üretim `.env`'inde ayarlı olmalı.** Yoksa 4. kontrol atlanıyor
-(deploy düşürülmüyor, uyarı basılıyor). Jeton 2026-08-21'de eklendi; `install-cron.sh`
-onu healthcheck cron'una da taşıyor, o yüzden jeton değişirse cron **yeniden kurulmalı**.
+### ⚠️⚠️ İKİ AYRI İSİM, AYNI DEĞER
+`/deep` jetonu **iki isimle** geçiyor ve ikisi de `.env`'de olmak zorunda:
+
+| İsim | Kim okuyor |
+|---|---|
+| `HEALTH_CHECK_TOKEN` | **Uygulama** (`middleware/healthAuth.js`) |
+| `GEO_HEALTH_TOKEN` | **Ops betikleri** (`healthcheck.sh`, `deploy-local.sh`, cron) |
+
+İkisi **aynı değeri** taşımazsa `/deep` 401 döner. Bu tam olarak yaşandı: yalnız
+`GEO_HEALTH_TOKEN` ayarlandı, `/deep` 401 verdi, deploy düştü ve geri alma koştu; oysa
+site tamamen ayaktaydı. Kontrol artık 401/403'ü **yapılandırma hatası** sayıp deploy'u
+düşürmüyor, yalnız uyarıyor; gerçek arıza (503) hâlâ geri alma tetikliyor.
+
+⚠️ Jeton değişirse `install-cron.sh` **yeniden çalıştırılmalı**: cron satırları değeri
+gömülü taşıyor.
 
 ⚠️ Sağlık kontrolü **yazma yapmıyor**: deploy sırasında 30 kez tekrarlanıyor, yazan bir
 kontrol her deploy'da 30 kayıt üretir ya da kota tüketir.
