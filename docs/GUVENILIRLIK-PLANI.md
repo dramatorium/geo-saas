@@ -10,9 +10,9 @@
 
 | Durum | Maddeler |
 |---|---|
-| Bitti | **4** (idempotency kanıtı), **5** (ölçüm protokolü), **7** (kiracı izolasyonu), **13** (migration güvenliği), **14** (SLO), **15** (error budget), **17** (operatör teşhisi) |
+| Bitti | **4** (idempotency), **5** (ölçüm protokolü), **6** (güvenlik süreci), **7** (kiracı izolasyonu), **13** (migration), **14** (SLO), **15** (error budget), **17** (operatör teşhisi) |
 | Kısmen | **1** (DR altyapısı), **2** (RPO/RTO), **3** (izlem), **16** (chaos), **18** (runbook) |
-| Başlanmadı | 6, 8, 9, 10, 11, 12 |
+| Başlanmadı | 8, 9, 10, 11, 12 |
 
 ## ⚠️⚠️ İKİ AÇIK, İKİSİ DE KULLANICIDAN BİLGİ BEKLİYOR
 
@@ -86,7 +86,6 @@ prosedürleri, sık olaylar. Kullanıcının saydığı 6 senaryodan 5'i var;
 
 | # | Madde | Bu depodaki karşılığı |
 |---|---|---|
-| 6 | Güvenlik süreci | Dependency/secret/SAST/image taraması ve tenant fuzzing CI'da yok |
 | 8 | DB gözlemi | Slow query log, index kullanımı, lock contention, N+1 gözlemi yok. ⚠️ Bugün 226 satırlık tabloda anlamsız; 10×/100× veriyle test gerekiyor |
 | 9 | Kapasite modeli | Bir citation run'ın kaç sağlayıcı çağrısı / CPU sn / DB write ürettiği ölçülmedi |
 | 10 | Backpressure | Kuyruk derinliği, sağlayıcı eşzamanlılığı, token bütçesi ve retry birbirine bağlı değil |
