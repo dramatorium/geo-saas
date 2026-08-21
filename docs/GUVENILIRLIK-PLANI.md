@@ -10,9 +10,9 @@
 
 | Durum | Maddeler |
 |---|---|
-| Bitti | **7** (kiracı izolasyonu), **13** (migration güvenliği) |
-| Kısmen | **1** (DR altyapısı), **2** (RPO/RTO), **18** (runbook) |
-| Başlanmadı | 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17 |
+| Bitti | **5** (ölçüm protokolü), **7** (kiracı izolasyonu), **13** (migration güvenliği) |
+| Kısmen | **1** (DR altyapısı), **2** (RPO/RTO), **3** (izlem), **18** (runbook) |
+| Başlanmadı | 4, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17 |
 
 ## ⚠️⚠️ İKİ AÇIK, İKİSİ DE KULLANICIDAN BİLGİ BEKLİYOR
 
@@ -47,6 +47,23 @@
 | ❌ | Hedeflenen **5 dk RPO** yok; yönetilen PG + PITR gerektiriyor |
 | ❌ | "Production DB'yi bilinçli erişilemez yapıp gözlemleme" tatbikatı **yapılmadı** |
 
+### 3. Dağıtık izleme — KISMEN
+| | |
+|---|---|
+| ✅ | Uçtan uca korelasyon kimliği: HTTP → auth → kuyruk → worker, `AsyncLocalStorage` ile |
+| ✅ | Her log satırı bağlamı taşıyor (Winston formatına bağlandı, çağrı yerlerine dokunulmadı) |
+| ✅ | W3C `trace-id` biçimi + gelen `traceparent` devralınıyor (OTel'e hazır) |
+| ✅ | Üretimde doğrulandı: verilen `X-Request-Id` yapılandırılmış log satırına ulaşıyor |
+| ❌ | **OpenTelemetry SDK / span'ler yok** |
+| ❌ | **Collector (Jaeger/Tempo) yok**, yani trace görselleştirilemiyor; bugün tek yol log grep'i |
+| ❌ | Sağlayıcı çağrıları ve DB yazımları ayrı span değil |
+
+### 5. Ölçüm protokolü versiyonlama — BİTTİ
+`services/citation/protokol.js` + `CitationMetric.protokol` / `protokolSurumu`. Sekiz motor
+model künyesini kendisi bildiriyor; algılayıcı ve skor formülü sürümlendi; künye tarama
+anında toplanıyor. `kiyaslanabilirMi()` aynı motorun altındaki model değişimini yakalıyor,
+ki o değişim motor listesine hiç yansımıyor.
+
 ### 7. Kiracı izolasyonu invariant testleri — BİTTİ
 `test/kiraci-izolasyon-invariant.test.js`. Kapsam listesi **şemadan türetiliyor**, yani
 `tenantId`/`workspaceId` taşıyan yeni model kendiliğinden kapsanıyor. Tarama: 45 kapsamlı
@@ -69,9 +86,7 @@ prosedürleri, sık olaylar. Kullanıcının saydığı 6 senaryodan 5'i var;
 
 | # | Madde | Bu depodaki karşılığı |
 |---|---|---|
-| 3 | Dağıtık izleme | OpenTelemetry yok, `requestId`/`correlationId` bile yok (tarandı). Zincir: HTTP → rezervasyon → BullMQ → sağlayıcı → ölçüm → DB → rapor. `workspaceId`/`jobId`/`measurementRunId` uçtan uca taşınmalı |
 | 4 | Idempotency + fault injection | Tekilleştirme 4 kuyrukta var ama **fault-injection testi yok**; worker rastgele öldürülüp toparlanma sınanmıyor |
-| 5 | Ölçüm protokolü versiyonlama | Provider/model sürümü, detector, prompt sürümü, engine seti, tekrar sayısı, classification sürümü **saklanmıyor**. Şema değişikliği ister; ne kadar geç yapılırsa o kadar çok geçmiş veri yorumlanamaz kalır |
 | 6 | Güvenlik süreci | Dependency/secret/SAST/image taraması ve tenant fuzzing CI'da yok |
 | 8 | DB gözlemi | Slow query log, index kullanımı, lock contention, N+1 gözlemi yok. ⚠️ Bugün 226 satırlık tabloda anlamsız; 10×/100× veriyle test gerekiyor |
 | 9 | Kapasite modeli | Bir citation run'ın kaç sağlayıcı çağrısı / CPU sn / DB write ürettiği ölçülmedi |
@@ -84,6 +99,7 @@ prosedürleri, sık olaylar. Kullanıcının saydığı 6 senaryodan 5'i var;
 | 17 | Operatör araçları | Admin paneli var ama "hangi run neden patladı, hangi rezervasyon açık" SQL yazmadan görülemiyor |
 
 ## Önerilen sıra
-**5** (şema değişikliği, ne kadar erken o kadar iyi) → **3** (izleme, 8/9/17'nin altyapısı) →
-**4** ve **16** (birlikte anlamlı) → **12/13'ün kalanı** → **14/15** (ölçüm oturduktan sonra) →
-**9/10/11** (kapasite verisi olmadan tahmine dönüşür).
+**4** ve **16** (idempotency + chaos, birlikte anlamlı) → **17** (operatör araçları; izlem kimliği
+artık var, panelde gösterilebilir) → **8** (DB gözlemi) → **14/15** (SLO/error budget) →
+**9/10/11** (kapasite/backpressure/adalet) → **6** (güvenlik süreci) → **12** (canary) →
+**3'ün kalanı** (OTel collector; korelasyon zaten çalışıyor, görselleştirme sonra).
