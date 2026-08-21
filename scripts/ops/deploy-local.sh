@@ -123,8 +123,19 @@ saglik_ok() {
   #    verse bile giriş yapan kullanıcı boş ekran görür.
   local paket
   paket="$(curl -s -o /dev/null -w '%{size_download}' -m 15 "$API/app.js" 2>/dev/null)"
-  if [ "${paket:-0}" -lt 100000 ] 2>/dev/null; then
-    echo "  ✗ /app.js yalnız ${paket:-0} bayt (panel paketi eksik ya da birleşmemiş)" >&2
+  # ⚠️⚠️ SAYISAL OLMAYAN GİRDİ AÇIKÇA REDDEDİLİYOR (08-21 denetim bulgusu).
+  #    Önceki hâl `[ ... -lt ... ] 2>/dev/null` idi: sayısal olmayan değerde
+  #    `[` hata veriyor, `2>/dev/null` onu gizliyor, koşul FALSE oluyor ve
+  #    kontrol SESSİZCE GEÇİYORDU. Sağlık kontrolünde fail-open kabul edilemez:
+  #    doğrulayamadığımız şeyi "sağlıklı" saymak, kontrolü hiç koymamaktan beter
+  #    çünkü yanlış güven veriyor.
+  case "${paket:-}" in
+    ''|*[!0-9]*)
+      echo "  ✗ /app.js boyutu okunamadı ('${paket:-boş}')" >&2
+      return 1 ;;
+  esac
+  if [ "$paket" -lt 100000 ]; then
+    echo "  ✗ /app.js yalnız $paket bayt (panel paketi eksik ya da birleşmemiş)" >&2
     return 1
   fi
   return 0

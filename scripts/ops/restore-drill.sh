@@ -105,6 +105,17 @@ case "$dosya" in
 esac
 
 # ─── 3) Atılabilir Postgres ───
+# ⚠️⚠️ ÖNCE ÇAKIŞMA KONTROLÜ (08-21 denetim bulgusu). Konteyner adı SABİT ve
+#    burada koşulsuz `docker rm -f` vardı: haftalık cron ile elle çalıştırma
+#    çakışırsa koşan tatbikatın konteyneri ORTASINDA öldürülüyor, `psql`
+#    patlıyor ve yedek SAPASAĞLAMKEN kritik alarm gidiyordu.
+#    Sahte kritik alarm, alarm sistemine güveni öldüren hata sınıfı; o yüzden
+#    burada BAŞARISIZLIK değil temiz çıkış var (`notify_fail` çağrılmıyor).
+if docker ps --filter "name=^${KAP}$" --filter "status=running" --format '{{.Names}}' 2>/dev/null | grep -q .; then
+  echo "Başka bir restore tatbikatı zaten koşuyor ($KAP); bu tur atlandı."
+  keep=1   # ⚠️ trap ÖTEKİNİN konteynerini silmesin
+  exit 0
+fi
 docker rm -f "$KAP" >/dev/null 2>&1 || true
 # ⚠️ Parola her turda RASTGELE ve dışarı hiç çıkmıyor; port da yayınlanmıyor.
 drill_pw="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)"

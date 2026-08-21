@@ -109,21 +109,44 @@ fi
 yaz "[6/7] Veri"
 if [ -n "$dump" ]; then
   [ -f "$dump" ] || dur "dump dosyası yok: $dump"
+  # ⚠️⚠️ YOL DOĞRULAMASI (08-21 denetim bulgusu). Aşağıdaki komutlar `eval`den
+  #    geçiyordu ve yol TEK TIRNAK içine gömülüyordu: içinde apostrof olan bir
+  #    yol tırnağı kırıp komutu bozuyordu. Bu, tam da FELAKET ANINDA, elle yol
+  #    yazarken patlayan bir hata. Kabuk metakarakterleri reddediliyor; geri
+  #    yükleme yolları zaten sade dosya adları.
+  case "$dump" in
+    *[\'\"\`\$\;\|\&\<\>\(\)]*|*' '*)
+      dur "dump yolunda kabuk metakarakteri ya da boşluk var; güvenli değil: $dump" ;;
+  esac
   # ⚠️ ÖNCE TATBİKAT, SONRA ÜRETİM. Doğrulanmamış bir dump'ı yeni sisteme
   #    yüklemek, felaketin üstüne ikinci bir felaket koymaktır.
   yaz "   yedek önce tatbikatla doğrulanıyor (üretime dokunmadan)"
   calistir "cd '$DIZIN' && scripts/ops/restore-drill.sh --file '$dump'" \
     || dur "yedek restore tatbikatından GEÇEMEDİ; bu dosyayla devam etme."
   yaz "   üretime yükleniyor"
-  case "$dump" in
-    *.enc)
-      [ -n "${GEO_BACKUP_ENC_PASSPHRASE:-}" ] || dur "şifreli dump için GEO_BACKUP_ENC_PASSPHRASE gerekli."
-      calistir "openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in '$dump' | gzip -dc | docker compose -f '$DIZIN/docker-compose.yml' exec -T postgres psql -v ON_ERROR_STOP=1 -U geosaas -d geosaas"
-      ;;
-    *)
-      calistir "gzip -dc '$dump' | docker compose -f '$DIZIN/docker-compose.yml' exec -T postgres psql -v ON_ERROR_STOP=1 -U geosaas -d geosaas"
-      ;;
-  esac
+  # ⚠️⚠️ BU ADIM `eval`DEN GEÇMİYOR, bilerek (08-21 denetim bulgusu). Üretime
+  #    veri yazan tek yer burası; `eval` üzerinden geçen bir yol, tırnak
+  #    kırılmasıyla bambaşka bir komuta dönüşebilir. Doğrudan boru hattı
+  #    kullanılıyor ve `"$dump"` çift tırnak içinde, yani kabuk onu tek
+  #    argüman olarak görüyor.
+  if [ "$kuru" -eq 1 ]; then
+    echo "   [kuru] $dump -> üretim veritabanına yüklenecekti"
+  else
+    case "$dump" in
+      *.enc)
+        [ -n "${GEO_BACKUP_ENC_PASSPHRASE:-}" ] || dur "şifreli dump için GEO_BACKUP_ENC_PASSPHRASE gerekli."
+        openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$dump" \
+          | gzip -dc \
+          | docker compose -f "$DIZIN/docker-compose.yml" exec -T postgres psql -v ON_ERROR_STOP=1 -U geosaas -d geosaas \
+          || dur "üretime yükleme BAŞARISIZ; veritabanı yarım kalmış olabilir."
+        ;;
+      *)
+        gzip -dc "$dump" \
+          | docker compose -f "$DIZIN/docker-compose.yml" exec -T postgres psql -v ON_ERROR_STOP=1 -U geosaas -d geosaas \
+          || dur "üretime yükleme BAŞARISIZ; veritabanı yarım kalmış olabilir."
+        ;;
+    esac
+  fi
 else
   echo "   dump verilmedi; BOŞ veritabanıyla devam ediliyor."
   echo "   ⚠️ Müşteri verisi GELMEYECEK. Felaket kurtarmadaysan --dump ile yedeği ver."
