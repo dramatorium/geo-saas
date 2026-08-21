@@ -10,9 +10,9 @@
 
 | Durum | Maddeler |
 |---|---|
-| Bitti | **4** (idempotency kanıtı), **5** (ölçüm protokolü), **7** (kiracı izolasyonu), **13** (migration güvenliği), **17** (operatör teşhisi) |
+| Bitti | **4** (idempotency kanıtı), **5** (ölçüm protokolü), **7** (kiracı izolasyonu), **13** (migration güvenliği), **14** (SLO), **15** (error budget), **17** (operatör teşhisi) |
 | Kısmen | **1** (DR altyapısı), **2** (RPO/RTO), **3** (izlem), **16** (chaos), **18** (runbook) |
-| Başlanmadı | 6, 8, 9, 10, 11, 12, 14, 15 |
+| Başlanmadı | 6, 8, 9, 10, 11, 12 |
 
 ## ⚠️⚠️ İKİ AÇIK, İKİSİ DE KULLANICIDAN BİLGİ BEKLİYOR
 
@@ -92,8 +92,6 @@ prosedürleri, sık olaylar. Kullanıcının saydığı 6 senaryodan 5'i var;
 | 10 | Backpressure | Kuyruk derinliği, sağlayıcı eşzamanlılığı, token bütçesi ve retry birbirine bağlı değil |
 | 11 | Noisy neighbor | Tenant-aware scheduling / weighted fairness yok; büyük ajans küçük müşteriyi bekletir |
 | 12 | Canary | `deploy.sh` sağlıksızsa geri alıyor ama trafik bölme yok; sağlık `/api/health` üzerinden, gerçek iş işlemi üzerinden değil |
-| 14 | SLO | Tanımlı hedef yok |
-| 15 | Error budget | 14 olmadan anlamsız |
 
 ## Önerilen sıra
 **4** ve **16** (idempotency + chaos, birlikte anlamlı) → **17** (operatör araçları; izlem kimliği
