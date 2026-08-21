@@ -104,10 +104,23 @@ export const KURALLAR = [
   },
   {
     kod: 'zorunlu-kolon',
-    baslik: 'Var olan tabloya NOT NULL kolon',
-    aciklama: 'DEFAULT yoksa dolu tabloda migration PATLAR. DEFAULT varsa da eski sürüm '
-      + 'uygulama o kolonu bilmediği için expand/contract sırası gerekir.',
-    desen: /ALTER\s+TABLE\s+"?([\w.]+)"?[\s\S]{0,300}?ADD\s+COLUMN\s+[^;]*?NOT\s+NULL/gi,
+    baslik: 'Var olan tabloya DEFAULT\'suz NOT NULL kolon',
+    aciklama: 'DEFAULT yoksa dolu tabloda migration PATLAR (mevcut satırlara ne yazılacağı belli değil). '
+      + 'Sabit bir DEFAULT ver, ya da expand/contract sırası izle.',
+    /* ⚠️⚠️ SABİT DEFAULT'LU NOT NULL KOLON GÜVENLİ, BİLEREK MUAF (08-21 düzeltmesi).
+       PostgreSQL 11'den beri `ADD COLUMN ... NOT NULL DEFAULT <sabit>` tabloyu
+       YENİDEN YAZMIYOR: varsayılan katalogda tutuluyor, satırlara dokunulmuyor.
+       Bu muafiyet olmadan kural, tamamen güvenli ve en yaygın kolon eklemede
+       alarm veriyor; öyle bir denetim kapatılır.
+       ⚠️ MUAFİYET SABİT DEĞERE ÖZGÜ. `DEFAULT gen_random_uuid()` gibi VOLATILE
+          bir varsayılan her satır için ayrı değer üretmek zorunda ve tabloyu
+          GERÇEKTEN yeniden yazar; bu yüzden fonksiyon çağrısı biçimindeki
+          varsayılanlar muaf DEĞİL. */
+    /* ⚠️ `\b` ŞART (08-21, beş vakalık denemede yakalandı). Sınır olmadan
+       `[A-Z_]+` geri izleme yapıp `gen_random_uui`de durabiliyor; ardından
+       gelen karakter `d` olduğu için `(?!\s*\()` kontrolü BOŞA GEÇİYOR ve
+       volatile varsayılan güvenli sayılıyordu. `\b` kısmi eşleşmeyi kapatıyor. */
+    desen: /ALTER\s+TABLE\s+"?([\w.]+)"?[\s\S]{0,300}?ADD\s+COLUMN\s+[^;]*?NOT\s+NULL(?![^;,]*DEFAULT\s+(?:'[^']*'|-?\d[\d.]*|TRUE\b|FALSE\b|NULL\b|"[\w]+"|[A-Z_][A-Z_0-9]*\b(?!\s*\()))/gi,
     hedefGrubu: 1,
   },
   {

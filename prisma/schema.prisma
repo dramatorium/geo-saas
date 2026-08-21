@@ -478,6 +478,19 @@ model CitationMetric {
   competitorMentions Json
   selfMentions       Json // koşular + motor kapsamı + normalize edilmiş kaynak URL/domainleri
   score              Float    @default(0)
+  /// ÖLÇÜM KÜNYESİ: skorun hangi koşullarda üretildiği (motor model sürümleri,
+  /// algılayıcı sürümü, sorgu seti sürümü, skor formülü, tekrar sayısı).
+  /// ⚠️⚠️ Bu alan olmadan `OPENAI_MODEL` değiştiği gün bütün geçmiş skorlar
+  ///    sessizce kıyaslanamaz hâle geliyordu ve NE ZAMAN değiştiğinin kaydı
+  ///    hiçbir yerde yoktu. Gerekçe: `services/citation/protokol.js`.
+  /// ⚠️ `Json?` kolona düz `null` yazmak Prisma'da hata veriyor; boş bırakmak
+  ///    gerekiyorsa `Prisma.DbNull` kullan (bu depoda ölçüldü).
+  protokol           Json?
+  /// Künye şemasının sürümü. AYRI SKALER, bilerek: "hangi ölçümler hangi
+  /// protokolle alındı" sorusu JSON gezmeden cevaplanabilsin.
+  /// ⚠️ Varsayılan 0 = KÜNYESİZ (08-21 öncesi kayıtlar). Yeni kayıtlar 1 yazar;
+  ///    böylece eski ve yeni veri birbirine karışmıyor.
+  protokolSurumu     Int      @default(0)
   scannedAt          DateTime @default(now())
 
   /// Aşama A: prompt bazında türetilmiş projeksiyon (bkz. `PromptMeasurement`).

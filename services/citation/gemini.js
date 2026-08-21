@@ -22,7 +22,9 @@ import env from '../../config/env.js';
 import { normalizeInline, normalizeMultiline } from '../llm/text.js';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-const MODEL = env.GEMINI_MODEL;
+/* ⚠️ DIŞA AÇIK: motor adaptörü ölçüm künyesinde bu değeri bildiriyor.
+   Adaptör env'i ikinci kez okusaydı iki kaynak ayrışabilirdi. */
+export const MODEL = env.GEMINI_MODEL;
 const MAX_RETRIES = 3;
 
 /** Belirtilen ms kadar bekler. */

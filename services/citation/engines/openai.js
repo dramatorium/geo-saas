@@ -36,6 +36,13 @@ export default {
   isAvailable() {
     return Boolean(env.OPENAI_API_KEY);
   },
+  /* ⚠️ ÖLÇÜM KÜNYESİ (08-21). Model adı env'den okunuyor ve ölçüm ANINDA
+     kaydediliyor. Gerekçesi `services/citation/protokol.js` başında: model
+     sürümü değişince eski skorlar kıyaslanamaz hâle geliyor ve bugün bunun
+     kaydı hiçbir yerde tutulmuyordu. */
+  surum() {
+    return { saglayici: 'openai', model: env.OPENAI_MODEL || null };
+  },
   async runQuery(query, opts = {}) {
     const model = env.OPENAI_MODEL;
     const locale = opts.locale || 'tr';

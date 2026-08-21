@@ -10,6 +10,7 @@ import { safeGet } from '../../ssrfGuard.js';
 import prisma from '../../db/prisma.js';
 import { runBrandScan } from '../../citation/engines/index.js';
 import { confidenceFromRuns } from '../../citation/confidence.js';
+import { olcumProtokolu } from '../../citation/protokol.js';
 import { incompleteMeasurementEngines, latestCompleteMetric } from '../../citation/measurement.js';
 import { buildSourceCoverage, sanitizeSources } from '../../citation/sourceGap.js';
 import { compareCommonEngines } from '../../citation/engineCoverage.js';
@@ -425,7 +426,7 @@ export async function processCitationScan(job, {
 
   // Çoklu motor taraması (Gemini + varsa OpenAI/Perplexity). Motor-kırılımlı.
   // D1 — olgusal doğruluk için tenant gerçekleri (kuruluş yılı/puan/sektör) geçilir.
-  const { runs: engineRuns, byEngine, enabledEngineIds } = await scanFn({
+  const { runs: engineRuns, byEngine, enabledEngineIds, motorKunye } = await scanFn({
     brand,
     queries,
     runsPerQuery,
@@ -502,8 +503,29 @@ export async function processCitationScan(job, {
     }),
   );
 
+  /* ⚠️⚠️ ÖLÇÜM KÜNYESİ (08-21). Bu ürünün sattığı şey bir sayı ve o sayı YALNIZ
+     üretildiği koşullarla anlamlı. Motor seti, tekrar sayısı ve güven aralığı
+     zaten kayıtta; eksik olan MODEL SÜRÜMÜ, ALGILAYICI SÜRÜMÜ, SORGU SETİ
+     SÜRÜMÜ ve SKOR FORMÜLÜ idi. Bunlar env'den okunuyordu ve saklanmıyordu,
+     yani `OPENAI_MODEL` değiştiği gün bütün geçmiş skorlar sessizce
+     kıyaslanamaz hâle geliyordu. Gerekçenin tamamı `citation/protokol.js`ta.
+     ⚠️ `motorKunye` taramadan geliyor (yazma anında yeniden türetilmiyor):
+        tarama sırasında değişen bir ayar künyeye yanlış yansımasın. */
+  const sorguSurumleri = Array.isArray(tenant.queryVersions) ? tenant.queryVersions : [];
+  const protokol = olcumProtokolu({
+    motorKunye,
+    guven: confidence,
+    runsPerQuery,
+    sorguSeti: {
+      surum: sorguSurumleri.length ? (sorguSurumleri[sorguSurumleri.length - 1]?.version ?? null) : null,
+      adet: queries.length,
+    },
+  });
+
   const { metric: yazilanMetrik } = await persistCitationMeasurement({
     tenantId,
+    protokol,
+    protokolSurumu: protokol.surum,
     competitorMentions: competitorTally,
     selfMentions: {
       runs,

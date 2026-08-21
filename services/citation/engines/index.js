@@ -14,6 +14,7 @@ import logger from '../../logger.js';
 import { detectBrand } from '../detect.js';
 import { checkAnswerFactuality } from '../factCheck.js';
 import { confidenceFromRuns } from '../confidence.js';
+import { motorKunyeleri } from '../protokol.js';
 import { sanitizeSources } from '../sourceGap.js';
 import { withRetry } from '../../withRetry.js';
 import gemini from './gemini.js';
@@ -143,7 +144,7 @@ async function motorTara({ engine, brand, queries, runsPerQuery, factSet }) {
  * @param {string[]} args.queries       Türkçe sorgular
  * @param {number} [args.runsPerQuery]  her sorgunun motor başına tekrarı (vars. 1)
  * @param {object[]} [args.engines]     override (vars. getEnabledEngines())
- * @returns {Promise<{enabledEngineIds:string[], runs:object[], byEngine:object}>}
+ * @returns {Promise<{enabledEngineIds:string[], runs:object[], byEngine:object, motorKunye:object}>}
  */
 export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines, factSet = null } = {}) {
   const active = engines || getEnabledEngines();
@@ -176,7 +177,12 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines, 
     byEngine[active[i].id] = sonuclar[i].stat;
   }
 
-  return { enabledEngineIds: active.map((e) => e.id), runs, byEngine };
+  /* ⚠️⚠️ ÖLÇÜM KÜNYESİ BURADA TOPLANIYOR, YAZMA ANINDA DEĞİL (08-21). Motorlar
+     model adını her çağrıda env'den okuyor; künyeyi sonradan yeniden türetmek
+     tarama sırasında değişen bir ayarı kaçırır ve YANLIŞ künye üretir. Burada
+     GERÇEKTEN kullanılan motor nesnelerinden okunuyor.
+     Gerekçenin tamamı `services/citation/protokol.js` başında. */
+  return { enabledEngineIds: active.map((e) => e.id), runs, byEngine, motorKunye: motorKunyeleri(active) };
 }
 
 export default { getEnabledEngines, runBrandScan, ALL_ENGINES };

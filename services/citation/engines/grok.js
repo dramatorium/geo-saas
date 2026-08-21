@@ -41,6 +41,13 @@ export default {
   isAvailable() {
     return Boolean(env.XAI_API_KEY);
   },
+  /* ⚠️ ÖLÇÜM KÜNYESİ (08-21). Model adı env'den okunuyor ve ölçüm ANINDA
+     kaydediliyor. Gerekçesi `services/citation/protokol.js` başında: model
+     sürümü değişince eski skorlar kıyaslanamaz hâle geliyor ve bugün bunun
+     kaydı hiçbir yerde tutulmuyordu. */
+  surum() {
+    return { saglayici: 'xai', model: env.XAI_MODEL || null };
+  },
   async runQuery(query, opts = {}) {
     const locale = opts.locale || 'tr';
     const body = {

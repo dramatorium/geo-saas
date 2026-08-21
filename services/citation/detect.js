@@ -255,6 +255,16 @@ function sourceMatchesDomain(source, domain) {
  * @param {{ name:string, domain?:string, aliases?:string[], competitors?:string[] }} args.brand
  * @returns {{ cited:boolean, mentioned:boolean, competitorsFound:string[] }}
  */
+/**
+ * ⚠️⚠️ ALGILAYICI SÜRÜMÜ. Bu dosyanın kuralları değişirse (kelime sınırı, ek
+ *    toleransı, host eşleşmesi) AYNI cevap farklı `cited`/`mentioned` üretir,
+ *    yani eski ölçümler yeni ölçümlerle KIYASLANAMAZ hâle gelir. Sürüm ölçümle
+ *    birlikte kaydediliyor (`services/citation/protokol.js`); kuralları
+ *    değiştiren bu sabiti de artırmak zorunda, yoksa geçmiş veri sessizce
+ *    yorumlanamaz olur.
+ */
+export const ALGILAYICI_SURUMU = 'detect-v1';
+
 export function detectBrand({ answer, sources = [], brand }) {
   const domain = (brand.domain || '').toLowerCase().replace(/^www\./, '');
   const names = brandNameVariants([brand.name, ...(brand.aliases || [])].filter(Boolean));
@@ -278,4 +288,4 @@ export function detectBrand({ answer, sources = [], brand }) {
   return { cited, mentioned, competitorsFound, position, sentiment, competitorSentiment };
 }
 
-export default { detectBrand };
+export default { detectBrand, ALGILAYICI_SURUMU };

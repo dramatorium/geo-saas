@@ -88,6 +88,13 @@ export default {
   isAvailable() {
     return Boolean(env.ANTHROPIC_API_KEY);
   },
+  /* ⚠️ ÖLÇÜM KÜNYESİ (08-21). Model adı env'den okunuyor ve ölçüm ANINDA
+     kaydediliyor. Gerekçesi `services/citation/protokol.js` başında: model
+     sürümü değişince eski skorlar kıyaslanamaz hâle geliyor ve bugün bunun
+     kaydı hiçbir yerde tutulmuyordu. */
+  surum() {
+    return { saglayici: 'anthropic', model: env.ANTHROPIC_MODEL || null };
+  },
   async runQuery(query, opts = {}) {
     const body = buildMessagesBody(query, opts);
 

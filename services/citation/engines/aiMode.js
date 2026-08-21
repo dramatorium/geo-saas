@@ -81,6 +81,17 @@ export default {
   isAvailable() {
     return Boolean(env.SERPAPI_KEY);
   },
+  /* ⚠️ ÖLÇÜM KÜNYESİ (08-21). Model adı env'den okunuyor ve ölçüm ANINDA
+     kaydediliyor. Gerekçesi `services/citation/protokol.js` başında: model
+     sürümü değişince eski skorlar kıyaslanamaz hâle geliyor ve bugün bunun
+     kaydı hiçbir yerde tutulmuyordu. */
+  surum() {
+    return {
+      saglayici: 'serpapi',
+      model: 'google_ai_mode',
+      bolge: { gl: env.SERPAPI_GL || null, hl: env.SERPAPI_HL || null, domain: env.SERPAPI_GOOGLE_DOMAIN || null },
+    };
+  },
   async runQuery(query, opts = {}) {
     const requestFn = opts.requestFn || serpApiGet;
     const sleepFn = opts.sleepFn || sleep;

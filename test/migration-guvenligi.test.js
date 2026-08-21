@@ -99,6 +99,32 @@ test('⚠️⚠️ her kural HÂLÂ ateşleniyor (nöbetçi sessizce ölmesin)',
   }
 });
 
+test('⚠️⚠️ NOT NULL kolon: SABİT varsayılan güvenli, VOLATILE değil', () => {
+  /* ⚠️ PostgreSQL 11'den beri `ADD COLUMN ... NOT NULL DEFAULT <sabit>` tabloyu
+     YENİDEN YAZMIYOR (varsayılan katalogda tutuluyor). Bu muafiyet olmadan kural
+     en yaygın ve tamamen güvenli kolon eklemede alarm veriyor; öyle bir denetim
+     kapatılır. Ölçüldü: muafiyet devralınan tabandaki bulguyu 27 → 22 indirdi.
+     ⚠️ Muafiyet SABİT değere özgü: `gen_random_uuid()` gibi VOLATILE bir
+        varsayılan her satır için ayrı değer üretmek zorunda ve tabloyu GERÇEKTEN
+        yeniden yazar.
+     ⚠️ Bu ayrımın ilk hâli KAÇIRIYORDU: `[A-Z_]+` geri izleme yapıp
+        `gen_random_uui`de duruyor, ardından gelen `d` yüzünden "( değil" kontrolü
+        boşa geçiyordu. `\\b` sınırı eklendi; aşağıdaki son vaka onu kolluyor. */
+  const vakalar = [
+    ['DEFAULT yok', 'ALTER TABLE "Eski" ADD COLUMN "a" INTEGER NOT NULL;', true],
+    ['sabit sayı', 'ALTER TABLE "Eski" ADD COLUMN "a" INTEGER NOT NULL DEFAULT 1;', false],
+    ['metin', `ALTER TABLE "Eski" ADD COLUMN "a" TEXT NOT NULL DEFAULT 'v1';`, false],
+    ['boolean', 'ALTER TABLE "Eski" ADD COLUMN "a" BOOLEAN NOT NULL DEFAULT false;', false],
+    ['VOLATILE fonksiyon', 'ALTER TABLE "Eski" ADD COLUMN "a" UUID NOT NULL DEFAULT gen_random_uuid();', true],
+  ];
+  for (const [ad, sql, bulguBekleniyor] of vakalar) {
+    const s = sahteMigrationlar({ [YENI]: sql }, (kok) => denetle({ kok }));
+    const oldu = s.bulgular.some((b) => b.kod === 'zorunlu-kolon');
+    assert.equal(oldu, bulguBekleniyor,
+      `${ad}: ${bulguBekleniyor ? 'bulgu bekleniyordu, çıkmadı' : 'yanlış pozitif'} — ${sql}`);
+  }
+});
+
 test('⚠️ AYNI migration\'da yaratılan tablo muaf (gürültü kesici)', () => {
   /* Bu muafiyet olmadan denetim 34 sahte CREATE INDEX bulgusu veriyordu ve
      okunmaz hâle gelirdi. Yeni ve boş tabloda kilitlenecek satır yok. */

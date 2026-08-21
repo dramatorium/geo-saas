@@ -7,7 +7,7 @@
  */
 
 import env from '../../../config/env.js';
-import { runQuery as geminiRunQuery } from '../gemini.js';
+import { runQuery as geminiRunQuery, MODEL as GEMINI_MODEL } from '../gemini.js';
 
 export default {
   id: 'gemini',
@@ -17,6 +17,13 @@ export default {
   providesSources: true,
   isAvailable() {
     return Boolean(env.GEMINI_API_KEY);
+  },
+  /* ⚠️ ÖLÇÜM KÜNYESİ (08-21). Model adı env'den okunuyor ve ölçüm ANINDA
+     kaydediliyor. Gerekçesi `services/citation/protokol.js` başında: model
+     sürümü değişince eski skorlar kıyaslanamaz hâle geliyor ve bugün bunun
+     kaydı hiçbir yerde tutulmuyordu. */
+  surum() {
+    return { saglayici: 'google', model: GEMINI_MODEL || null };
   },
   async runQuery(query, opts = {}) {
     // Grounding açık (atıf kaynakları için). Mevcut imza: { answer, sources, raw }.
