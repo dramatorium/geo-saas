@@ -15,6 +15,8 @@ import {
   discardDLQ,
   deleteUser,
   getAuditLogs,
+  getTeshis,
+  getOlcumAciklamasi,
   getBekleyenFaturalar,
   faturaKesildiIsaretle,
   faturaBasarisizIsaretle,
@@ -33,6 +35,11 @@ router.delete('/users/:userId', asyncHandler(deleteUser));
 
 // Güvenlik denetim izi (audit trail): login/parola/silme/admin olayları (ADMIN).
 router.get('/audit-logs', asyncHandler(getAuditLogs));
+
+/* ⚠️ TEŞHİS: operatörün "neyin bozulduğunu SQL yazmadan gör" yüzeyi.
+   Dosya geneline `authenticate` + `checkRole(['ADMIN'])` uygulanıyor. */
+router.get('/teshis', asyncHandler(getTeshis));
+router.get('/teshis/olcum/:metricId', asyncHandler(getOlcumAciklamasi));
 
 /* ⚠️⚠️ FATURA UÇLARI BU DOSYADA, BİLEREK. Liste TÜM workspace'lerin faturasız
    ödemelerini ve içinde müşterilerin VKN/TCKN'sini, adresini taşıyor. Buradaki

@@ -57,6 +57,36 @@ const COK_KAYITLI = new Set([
    kiracıların satırlarını döndürüyor; bunu KİM çağırıyor ve o yüzey kiracıya
    açık mı? Açıksa istisna değil, HATA. */
 const ISTISNALAR = new Map(Object.entries({
+  // ——— Operatör teşhisi (routes/admin.js dosya geneli ADMIN korumalı) ———
+  'services/observability/teshis.js::jobQueueTracker.findMany': 'Operatör teşhisi: sistem geneli başarısız işler. Rota ADMIN korumalı, yazma yok.',
+  'services/observability/teshis.js::usageReservation.findMany': 'Operatör teşhisi: sızmış/borçlu rezervasyonlar, sistem geneli.',
+  'services/observability/teshis.js::citationMetric.findMany': 'Operatör teşhisi: son ölçümlerde motor arızası dağılımı, sistem geneli.',
+  'services/observability/teshis.js::contentDeployment.findMany': 'Operatör teşhisi: ara durumda takılı dağıtımlar, sistem geneli.',
+
+  // ——— Admin panosu (routes/admin.js -> checkRole(['ADMIN']) dosya geneli) ———
+  'controllers/adminController.js::jobQueueTracker.count': 'Admin panosu: hatalı iş sayacı.',
+  'controllers/adminController.js::jobQueueTracker.findMany': 'Admin panosu: hatalı iş listesi.',
+  'controllers/adminController.js::payment.count': 'Admin panosu: sorunlu ödeme sayacı.',
+  'controllers/adminController.js::payment.findMany': 'Admin panosu: sorunlu ödeme listesi.',
+  'controllers/adminController.js::usageReservation.count': 'Admin panosu: sızmış rezervasyon sayacı (dataHealth).',
+  'controllers/adminController.js::workspaceInvite.count': 'Admin panosu: süresi dolmuş davet sayacı (retention birikimi).',
+  'controllers/adminController.js::sharedReport.count': 'Admin panosu: süresi dolmuş paylaşılan rapor sayacı.',
+  'controllers/adminController.js::boostRun.findMany': 'Admin panosu: teknik etkisi analizi, portföy geneli korelasyon.',
+
+  // ——— ÖNCE ARA, SONRA SAHİPLİK DOĞRULA (doğru desen) ———
+  'middleware/auth.js::tenant.findFirst': 'requireTenantAccess: URL slug taşıyabiliyor, hangi tenant olduğunu bilmeden workspace ile filtrelenemez. HEMEN ARDINDAN sahiplik kontrolü var (ADMIN değilse workspaceId eşleşmeli, yoksa 403). test/tenant-route-guard.test.js bu kontrolü ayrıca kolluyor.',
+
+  // ——— Süpürmeler / retention (tanımı gereği tüm kiracılar) ———
+  'services/auth/junkCleanup.js::user.findMany': 'Junk hesap temizliği: doğrulanmamış + eski hesaplar, sistem geneli.',
+  'services/maintenance/promptBackfill.js::tenant.findMany': 'Backfill nöbeti: aktif tüm kiracıları gezer.',
+  'services/scheduler/dailyScanHeartbeat.js::tenant.findMany': 'Günlük nöbet: aktif tüm kiracıları gezer.',
+  'services/wordpress/connector.js::wpConnectorNonce.deleteMany': 'Retention: süresi dolmuş nonce temizliği.',
+  'services/maintenance/takiliIsler.js::jobQueueTracker.findMany': 'Redis kaybı kurtarması: takılı kalmış işler, sistem geneli (operatör betiği).',
+  'services/observability/anomalyMonitor.js::usageReservation.findMany': 'Anomali izleme: sistem geneli pencere taraması.',
+  'services/observability/anomalyMonitor.js::payment.findMany': 'Anomali izleme: ödeme başarısızlık oranı sistem geneli pencerede hesaplanıyor; kiracıyla filtrelemek oranı anlamsız kılardı.',
+
+  // ——— Global benzersizlik / rol sayımı ———
+  'controllers/authController.js::user.count': 'Son ADMIN silinmesin kontrolü: rol sayımı tanımı gereği sistem geneli.',
   // ——— Admin panosu (routes/admin.js dosyanın tamamına checkRole(['ADMIN']) uyguluyor) ———
   'controllers/adminController.js::user.count': 'Admin panosu: sistemdeki ADMIN sayısı. Rota ADMIN korumalı.',
   'services/audit/auditLog.js::auditLog.findMany': 'listAuditLogs yalnız GET /api/admin/audit-logs tarafından çağrılıyor; rota ADMIN korumalı.',
@@ -127,6 +157,23 @@ function yorumsuz(ham) {
     .replace(/^[ \t]*\/\/.*$/gm, '');
 }
 
+
+/**
+ * Çağrı metninden `where: { ... }` bölümünü dengeli süslü parantezle çıkarır.
+ * @returns {string|null} `null` = `where` yok ya da DEĞİŞKEN (`{ where, ... }`)
+ */
+function whereBolumu(arg) {
+  const m = /where:\s*\{/.exec(arg);
+  if (!m) return null; // ya hiç where yok ya da `{ where }` kısaltması
+  let i = m.index + m[0].length - 1;
+  let derinlik = 0;
+  for (; i < arg.length; i += 1) {
+    if (arg[i] === '{') derinlik += 1;
+    else if (arg[i] === '}') { derinlik -= 1; if (derinlik === 0) return arg.slice(m.index, i + 1); }
+  }
+  return arg.slice(m.index);
+}
+
 const FONKSIYON_BILDIRIMI = /^(?:export\s+)?(?:async\s+)?function\s+\w+|^(?:export\s+)?const\s+\w+\s*=\s*(?:async\s*)?\(/gm;
 const KAPSAM_IZI = /\b(tenantId|workspaceId)\b/;
 
@@ -155,8 +202,18 @@ function kapsamsizCagrilar() {
       }
       const arg = kod.slice(m.index, i + 1);
 
-      if (KAPSAM_IZI.test(arg)) continue;                 // 1) çağrının içinde
-      if (KAPSAM_IZI.test(kapsayanGovde(m.index))) continue; // 2) kapsayan fonksiyonda
+      /* ⚠️⚠️ KAPSAM `where` İÇİNDE ARANIYOR, ÇAĞRININ TAMAMINDA DEĞİL (08-21).
+         Önceki hâl çağrı metninin tamamına bakıyordu ve `select: { tenantId: true }`
+         gibi bir PROJEKSİYONU kapsam FİLTRESİ sanıyordu. Ölçüldü: yeni yazılan
+         `services/observability/teshis.js` dört tabloyu kapsamsız tarıyor ve
+         nöbetçi onu SESSİZCE geçirdi. Projeksiyon "bu alanı bana getir" der,
+         filtre "yalnız bu kiracının satırları" der; ikisini karıştıran bir
+         nöbetçi tam da yakalaması gereken şeyi kaçırır. */
+      const nerede = whereBolumu(arg);
+      if (nerede && KAPSAM_IZI.test(nerede)) continue;        // 1) where içinde
+      /* `where` bir DEĞİŞKENSE içeriğini göremiyoruz; kapsayan fonksiyonda
+         kuruluyor mu diye bakıyoruz (gerçek desen: `const where = isAdmin ? {} : { workspaceId }`). */
+      if (nerede === null && KAPSAM_IZI.test(kapsayanGovde(m.index))) continue; // 2)
       if (/where:\s*\{\s*id[,:]/.test(arg)) continue;      // 3) benzersiz id ile yazım
 
       bulgular.push({
@@ -192,6 +249,51 @@ test('⚠️⚠️ kiracı-kapsamlı modelde KAPSAMSIZ çok-kayıtlı sorgu yok 
     + 'Bu sorgular BÜTÜN kiracıların satırlarını döndürür. Ya `where`e tenantId/workspaceId ekle, '
     + 'ya da gerçekten global olması gerekiyorsa ISTISNALAR listesine GEREKÇESİYLE yaz.'
     + rapor);
+});
+
+test('⚠️⚠️ `select: { tenantId: true }` KAPSAM SAYILMIYOR (projeksiyon ≠ filtre)', () => {
+  /* ⚠️⚠️ BU TESTİN GERÇEK BİR SEBEBİ VAR (08-21). Tarayıcı önce çağrı metninin
+     TAMAMINA bakıyordu ve `select: { tenantId: true }` gibi bir PROJEKSİYONU
+     kapsam FİLTRESİ sanıyordu. Ölçüldü: yeni yazılan
+     `services/observability/teshis.js` dört tabloyu kapsamsız tarıyor ve nöbetçi
+     onu SESSİZCE geçirdi; düzeltilince 21 gizli bulgu ortaya çıktı.
+     Projeksiyon "bu alanı bana getir" der, filtre "yalnız bu kiracının satırları"
+     der. İkisini karıştıran bir nöbetçi tam da yakalaması gereken şeyi kaçırır. */
+  const yalnizSelect = `
+    export function x() {
+      return prisma.citationMetric.findMany({
+        where: { scannedAt: { gte: d } },
+        select: { id: true, tenantId: true, workspaceId: true },
+      });
+    }`;
+  const gercekFiltre = `
+    export function y() {
+      return prisma.citationMetric.findMany({
+        where: { tenantId, scannedAt: { gte: d } },
+        select: { id: true },
+      });
+    }`;
+
+  const dene = (kaynak) => {
+    const kapsamli = kapsamliModeller();
+    const kod = yorumsuz(kaynak);
+    const m = /\bprisma\.(\w+)\.(\w+)\s*\(/.exec(kod);
+    assert.ok(m && kapsamli.has(m[1]), 'örnek kapsamlı bir modele dokunmuyor');
+    let i = m.index + m[0].length - 1;
+    let d = 0;
+    for (; i < kod.length; i += 1) {
+      if (kod[i] === '(') d += 1;
+      else if (kod[i] === ')') { d -= 1; if (d === 0) break; }
+    }
+    const arg = kod.slice(m.index, i + 1);
+    const nerede = whereBolumu(arg);
+    return Boolean(nerede && KAPSAM_IZI.test(nerede));
+  };
+
+  assert.equal(dene(yalnizSelect), false,
+    'select içindeki tenantId kapsam filtresi sayıldı: nöbetçi gerçek sızıntıyı kaçırır');
+  assert.equal(dene(gercekFiltre), true,
+    'where içindeki gerçek tenantId filtresi görülmüyor: nöbetçi sahte alarm verir');
 });
 
 test('⚠️ istisna listesi eskimemiş (artık var olmayan istisna kalmasın)', () => {

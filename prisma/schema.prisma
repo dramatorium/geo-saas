@@ -524,6 +524,13 @@ model JobQueueTracker {
   ///    temizleme sıcak yolda ve skalerde o tuzak yok.
   skipCode    String?
   skipReason  String?
+  /// İZLEM KİMLİĞİ: bu işi doğuran isteğin/zincirin kimliği (W3C trace-id).
+  /// ⚠️ NEDEN KOLON: operatör "bu iş neden patladı" sorusunu panelde görüp
+  ///    log'a geçebilsin. Bu kolon olmadan iş kaydı ile log satırları arasında
+  ///    hiçbir köprü yok ve teşhis yine dosya taramasına düşüyor.
+  /// ⚠️ Nullable: cron/açılış yolunda bağlam olmayabilir, ve bu kolondan ÖNCE
+  ///    yazılmış kayıtlarda hiç yok.
+  izlemId     String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -531,6 +538,7 @@ model JobQueueTracker {
   @@index([workspaceId])
   @@index([context])
   @@index([status])
+  @@index([izlemId])
 }
 
 /// Rakip karşılaştırma sonucu (Visibility Gap — "sales closer").

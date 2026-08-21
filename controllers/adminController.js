@@ -6,6 +6,7 @@
  */
 
 import prisma from '../services/db/prisma.js';
+import { teshisOzeti, olcumAcikla } from '../services/observability/teshis.js';
 import { AppError } from '../middleware/errorHandler.js';
 import logger from '../services/logger.js';
 import { studioNobetDurumu } from '../services/scheduler/studioNobet.js';
@@ -459,7 +460,31 @@ export async function faturaBasarisizIsaretle(req, res) {
   res.status(200).json({ error: false, invoice: kayit });
 }
 
+/**
+ * GET /api/admin/teshis — operatörün dört sorusu tek çağrıda.
+ *
+ * ⚠️⚠️ NEDEN AYRI UÇ, `overview` VARKEN. `overview` iş metriklerini ve SAYAÇLARI
+ *    döndürüyor (kaç workspace, kaç stale rezervasyon). Teşhis ise LİSTE
+ *    döndürüyor: hangi iş, hangi rezervasyon, hangi motor, hangi dağıtım.
+ *    İkisini birleştirmek `overview`u her açılışta ağırlaştırırdı; teşhis
+ *    yalnız bir şey ters gittiğinde açılır.
+ * ⚠️ YAZMA YOK: bir olayın ortasında "bakayım" demek durumu değiştirmemeli.
+ */
+export async function getTeshis(req, res) {
+  const teshis = await teshisOzeti();
+  res.status(200).json({ error: false, ...teshis });
+}
+
+/** GET /api/admin/teshis/olcum/:metricId — tek ölçüm neden bu skoru verdi. */
+export async function getOlcumAciklamasi(req, res) {
+  const aciklama = await olcumAcikla(req.params.metricId);
+  if (!aciklama) return res.status(404).json({ error: true, message: 'Ölçüm bulunamadı.' });
+  return res.status(200).json({ error: false, olcum: aciklama });
+}
+
 export default {
+  getTeshis,
+  getOlcumAciklamasi,
   getAdminOverview,
   updateWorkspacePlan,
   getDLQJobs,

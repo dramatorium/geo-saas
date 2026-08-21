@@ -6,6 +6,7 @@
 import prisma from '../db/prisma.js';
 import { ATLAMA_DURUMU, atlamaAlanlari, atlamaCoz, atlamaNotu, sonucAtlamasi } from './jobSkip.js';
 import logger from '../logger.js';
+import { izlemId } from '../observability/izlem.js';
 
 /**
  * Yeni bir izleyici kaydı (PENDING) oluşturur, id döndürür.
@@ -22,6 +23,11 @@ export async function createTracker(jobType, tenantId = null, options = {}) {
         tenantId,
         workspaceId: options.workspaceId || null,
         context: options.context || null,
+        /* ⚠️ İZLEM KİMLİĞİ İŞ KAYDINA DA YAZILIYOR (08-21). Bu kolon olmadan
+           panelde görülen "bu iş patladı" satırı ile log satırları arasında
+           hiçbir köprü yok; operatör yine dosya taramasına düşüyor.
+           Bağlam yoksa (cron/açılış) null kalıyor, sorun değil. */
+        izlemId: izlemId(),
         status: 'PENDING',
       },
     });
