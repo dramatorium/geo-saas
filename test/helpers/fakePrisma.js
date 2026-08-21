@@ -13,12 +13,22 @@
  *   - `{ increment } / { decrement }` numeric writes,
  *   - nested where operators (`gte`, `gt`, `lt`, `lte`, `not`, `in`, `equals`),
  *   - unique-constraint violations as `{ code: 'P2002' }`,
- *   - callback-form `$transaction` (no rollback — see LIMITATION below).
+ *   - callback-form `$transaction` WITH rollback on throw (see below).
  *
- * LIMITATION: `$transaction(fn)` simply invokes `fn(self)`; there is no
- * rollback on throw. The code paths under test only mutate AFTER all guard
- * checks pass, so a throw never leaves a partial write. Tests assert this
- * holds; if a future change mutates-then-throws, add a real DB integration test.
+ * ⚠️⚠️ GERİ ALMA 08-21'DE EKLENDİ, VE SEBEBİ ÖNEMLİ. Önceden `$transaction(fn)`
+ *    yalnız `fn(self)` çağırıyordu; hata fırlatılınca yarım yazımlar KALICI
+ *    oluyordu. O hâliyle ARIZA ENJEKSİYONU testleri yazılamazdı: işlem ortasında
+ *    patlatınca düzenek, gerçek Postgres'in GERİ ALACAĞI yazımları kalıcı sayar
+ *    ve ürün kodu doğru olduğu hâlde "çift kayıt" raporlardı. Yani düzenek
+ *    olmayan bir hatayı kanıtlardı.
+ *    Artık işlem başında anlık görüntü alınıyor, hata hâlinde geri yükleniyor.
+ * ⚠️ ANLIK GÖRÜNTÜ NESNE KİMLİĞİNİ KORUYOR (satır referansları aynı kalıyor):
+ *    `clone()` JSON turu yaptığı için görünmez `__seq` alanını düşürüyor ve
+ *    sıralama ona bağlı. Bu yüzden satırlar klonlanmıyor, ALANLARI yedekleniyor.
+ * ⚠️ SIĞ YEDEK: bir alan iç içe nesne tutuyorsa ve ürün kodu onu YERİNDE
+ *    değiştiriyorsa geri alma o değişikliği çözmez. Bu depoda `applyData`
+ *    değerleri değiştirmiyor, YENİSİYLE değiştiriyor; desen değişirse burayı
+ *    derin yedeğe çevir.
  */
 
 import crypto from 'crypto';
@@ -422,13 +432,49 @@ export function createFakePrisma() {
     fake[name] = new Table(name, opts);
   }
 
-  // Callback-form transaction: pass the fake itself as the tx client. Array
-  // form supported for completeness. No rollback (see file header).
+  /** Tüm tabloların anlık görüntüsü (nesne kimliği korunur; bkz. dosya başı). */
+  const anlikGoruntu = () => {
+    const g = {};
+    for (const name of Object.keys(TABLES)) {
+      g[name] = fake[name].rows.map((satir) => ({ satir, alanlar: { ...satir } }));
+    }
+    return g;
+  };
+
+  /** Anlık görüntüye dön: eklenenler düşer, silinenler geri gelir, değişenler eski hâline. */
+  const geriYukle = (g) => {
+    for (const name of Object.keys(TABLES)) {
+      fake[name].rows = g[name].map(({ satir, alanlar }) => {
+        for (const anahtar of Object.keys(satir)) {
+          if (!(anahtar in alanlar)) delete satir[anahtar];
+        }
+        Object.assign(satir, alanlar);
+        return satir;
+      });
+    }
+  };
+
+  /* Callback-form transaction: `fake`in kendisi tx istemcisi olarak geçiyor.
+     ⚠️ HATA HÂLİNDE GERİ ALINIYOR (08-21). Gerekçesi dosya başında: geri alma
+        olmadan arıza enjeksiyonu testleri düzenek kaynaklı sahte hata üretiyor.
+     ⚠️ İç içe işlemde de doğru: her çağrı kendi anlık görüntüsüne dönüyor. */
   fake.$transaction = async (arg) => {
-    if (typeof arg === 'function') return arg(fake);
+    if (typeof arg === 'function') {
+      const g = anlikGoruntu();
+      try {
+        return await arg(fake);
+      } catch (err) {
+        geriYukle(g);
+        throw err;
+      }
+    }
     if (Array.isArray(arg)) return Promise.all(arg);
     throw new Error('fakePrisma: unsupported $transaction argument');
   };
+
+  /** Test yardımcıları: arıza enjeksiyonu düzeneği bunları kullanıyor. */
+  fake.__anlikGoruntu = anlikGoruntu;
+  fake.__geriYukle = geriYukle;
 
   fake.$disconnect = async () => {};
   fake.$connect = async () => {};
