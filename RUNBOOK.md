@@ -69,12 +69,31 @@ port yok, kalıcı volume yok, compose projesinin dışında.
   haftalık `agentHeartbeat` bir sonraki turda işi yeniden kuyruğa alır. Yani planlı
   tarama en geç 24 saat içinde kendiliğinden geri gelir.
 
-### ⚠️ Kendiliğinden TOPARLANMAYAN
+### ⚠️ Kendiliğinden TOPARLANMAYAN (el işi var)
 - **Kullanıcının elle başlattığı işler** (panelden "şimdi tara", içerik üretimi,
-  WordPress dağıtımı). Bunlar `JobQueueTracker`da `PENDING`/`RUNNING` olarak durur ama
-  kuyruğa yeniden alınmaz; kullanıcıya sonsuza kadar "işleniyor" görünür.
-- **Yapılacak (henüz yok):** `JobQueueTracker` üzerinde takılı kalmış kayıtları bulup
-  yeniden kuyruğa alan bir kurtarma betiği. Bu, Redis kaybı sonrası tek el işi.
+  WordPress dağıtımı). Bunlar `JobQueueTracker`da `PENDING`/`ACTIVE` olarak kalır ve
+  hiçbir şey onları kapatmaz: retention `PENDING`i bilerek korumuyor, worker'ın da
+  kuyrukta karşılığı yok.
+- ⚠️⚠️ **Pahalı olan sonuç panel yazısı değil:** `dailyScanHeartbeat` "son 20 saatte
+  tarama işi açılmış" diye o tenant'ın **gerçek günlük taramasını atlar**. Yani sahte
+  bir bekleyen iş, müşterinin ödediği bir ölçümü düşürür.
+
+**Kurtarma (Redis kaybından sonra çalıştır):**
+```bash
+# Önce GÖR (hiçbir şey yazmaz)
+docker compose exec -T api node scripts/ops/takili-isleri-coz.js
+
+# Sonra uygula
+docker compose exec -T api node scripts/ops/takili-isleri-coz.js --uygula
+```
+Betik 6 saatten eski `PENDING`/`ACTIVE` kayıtları `FAILED`e çeker ve kullanıcıya
+"tekrar deneyebilirsiniz" mesajı bırakır. Kapanan kayıt artık nöbeti bloklamadığı için
+**zamanlanmış taramalar bir sonraki turda kendiliğinden geri gelir**; elle başlatılanları
+kullanıcı panelden yeniden tetikler.
+
+⚠️ Betik **yeniden kuyruğa almıyor**, bilerek: `JobQueueTracker` iş yükünü tutmuyor
+(`context` yalnız etiket), eksik parametreyle kotadan düşen bir işi tekrar çalıştırmak
+yanlış olurdu. Kota tarafı ayrı ve zaten kapalı (`sweepStaleReservations`).
 
 ---
 
