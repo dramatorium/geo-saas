@@ -335,9 +335,9 @@ const TABLES = {
      (satırda olmayan alan + koşulun tüm anahtarları satırda varsa alan alan
      karşılaştırıyor). Buraya kaydedilmezse testler "table undefined" der. */
   promptCluster: { unique: ['id'] },
-  trackedPrompt: { unique: ['id'], defaults: { clusterId: null, sourceDetail: null, funnelStage: null, commercialIntent: null, provenance: 'SYNTHETIC', trackingState: 'TRACKED' } },
+  trackedPrompt: { unique: ['id'], composite: [['tenantId', 'textHash']], defaults: { clusterId: null, sourceDetail: null, funnelStage: null, commercialIntent: null, provenance: 'SYNTHETIC', trackingState: 'TRACKED' } },
   promptIntentClassification: { unique: ['id'], defaults: { evidence: null, version: 1 } },
-  promptMeasurement: { unique: ['id'], defaults: { competitorHits: {}, engineIds: [] } },
+  promptMeasurement: { unique: ['id'], composite: [['metricId', 'promptId']], defaults: { competitorHits: {}, engineIds: [] } },
   workspace: { unique: ['id'], defaults: { plan: 'FREE', planPaidUntil: null, planSource: 'MANUAL' } },
   workspaceInvite: { unique: ['id', 'tokenHash'], defaults: { email: null, acceptedAt: null, invitedById: null, role: 'CLIENT' } },
   /* ⚠️ `googleSub` HEM unique HEM default (08-19, Google ile giriş):
@@ -347,16 +347,16 @@ const TABLES = {
      `googleSub: null` araması onları YANLIŞLIKLA eşleştirebilirdi.
      `password` varsayılanı da aynı sebeple: kolon artık nullable. */
   user: {
-    unique: ['id', 'email', 'googleSub'],
+    unique: ['id', 'email', 'googleSub', 'username'],
     defaults: { emailVerifiedAt: null, sessionVersion: 0, password: null, googleSub: null },
   },
-  tenant: { unique: ['id'], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null, siteContentBlockReason: null, siteContentBlockDetail: null, siteContentBlockAt: null, siteContentBlockHash: null } },
+  tenant: { unique: ['id', 'slug'], composite: [['workspaceId', 'url']], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null, siteContentBlockReason: null, siteContentBlockDetail: null, siteContentBlockAt: null, siteContentBlockHash: null } },
   /* ⚠️ `consumeFailedAt`/`consumeFailReason` VARSAYILANI ŞART: bekleyen borç
      taraması `where: { consumeFailedAt: { not: null } }` ile süzüyor ve bu sahte
      istemcide `not` operatörü ham karşılaştırma yapıyor (`undefined !== null` =
      TRUE). Varsayılan olmasa damgasız her rezervasyon "borçlu" görünür ve
      süpürme onları yanlışlıkla CONSUMED yazardı. */
-  usageReservation: { unique: ['id'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null, consumeFailedAt: null, consumeFailReason: null } },
+  usageReservation: { unique: ['id', 'jobTrackerId'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null, consumeFailedAt: null, consumeFailReason: null } },
   usageEvent: { unique: ['id', 'reservationId'] },
   payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', planGranted: null, paidAt: null, billingSnapshot: null } },
   /* ⚠️ `paymentId` TEKİL: aynı tahsilat için iki fatura kesilemez. Kısıt
@@ -391,8 +391,8 @@ const TABLES = {
   citationMetric: { unique: ['id'] },
   benchmarkingResult: { unique: ['id'] },
   comparisonMetric: { unique: ['id'] },
-  competitor: { unique: ['id'] },
-  assetCache: { unique: ['id'] },
+  competitor: { unique: ['id'], composite: [['tenantId', 'url']] },
+  assetCache: { unique: ['id'], composite: [['tenantId', 'assetType']] },
   boostRun: { unique: ['id'], defaults: { status: 'GENERATED', source: 'ASSET_GENERATION', targetQueries: [], focusTopics: [], reason: null, context: null, baselineScore: null, rolledBackFromId: null } },
   contentDraft: { unique: ['id'], defaults: { status: 'DRAFT', targetPage: null, serviceScope: null, evidence: null, approvedAt: null, approvedById: null, publishedAt: null, wpPostId: null, wpUrl: null } },
   aiReferralHit: { unique: ['id'], defaults: { referrerHost: null } },
@@ -400,7 +400,7 @@ const TABLES = {
   aiConversion: { unique: ['id'], defaults: { value: null, currency: null } },
   serpRankCheck: { unique: ['id'], defaults: { avgPosition: null, rankedCount: 0, totalQueries: 0 } },
   technicalCrawl: { unique: ['id'], defaults: { competitorId: null, brokenCount: 0, redirectCount: 0, duplicateCount: 0 } },
-  actionProgress: { unique: ['id'] },
+  actionProgress: { unique: ['id'], composite: [['tenantId', 'actionKey']] },
   weeklyReport: { unique: ['id'] },
   anomalyLog: { unique: ['id'] },
   jobQueueTracker: { unique: ['id'], defaults: { status: 'PENDING', context: null, errorLog: null, tenantId: null, workspaceId: null, skipCode: null, skipReason: null } },
