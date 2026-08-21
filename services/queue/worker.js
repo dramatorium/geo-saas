@@ -23,6 +23,7 @@ import { processComparison } from './processors/comparisonProcessor.js';
 import { processSeoCrawl } from './processors/seoCrawlProcessor.js';
 import { processStudioWrite } from './processors/studioWriterProcessor.js';
 import logger from '../logger.js';
+import { izlemIle, isBaglami } from '../observability/izlem.js';
 import env from '../../config/env.js';
 import prisma from '../db/prisma.js';
 import { startScheduler } from '../scheduler/agentHeartbeat.js';
@@ -57,7 +58,14 @@ async function releaseJobReservation(job, reason) {
 function startWorker({ name, jobType, processor, concurrency }) {
   const worker = new Worker(
     name,
-    async (job) => {
+    /* ⚠️⚠️ İZLEM BAĞLAMI İŞ TARAFINDA BURADAN KURULUYOR (08-21). Kimlik iş
+       yükünde taşınıyor (`enqueue*` koyuyor), burada geri kuruluyor; böylece
+       HTTP isteğinde başlayan zincir kuyruğun öbür ucunda kopmuyor.
+       ⚠️ TEK NOKTA: `startWorker` altı kuyruğun hepsini üretiyor, yani bu
+          sarmalama altı iş türünü birden kapsıyor. */
+    async (job) => izlemIle(
+      isBaglami(job.data, { kaynak: 'job', kuyruk: name, jobType, jobId: String(job.id) }),
+      async () => {
       const tenantId = job.data.tenantId || null;
 
       // 1) Devre açıksa: işleme, DLQ'ya park et, tekrar deneme.
@@ -100,7 +108,8 @@ function startWorker({ name, jobType, processor, concurrency }) {
         }
         throw err; // normal BullMQ retry yolu
       }
-    },
+      },
+    ),
     { connection, concurrency }
   );
 

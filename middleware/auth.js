@@ -11,6 +11,7 @@ import jwt from 'jsonwebtoken';
 import env from '../config/env.js';
 import { AppError } from './errorHandler.js';
 import prisma from '../services/db/prisma.js';
+import { baglamEkle } from '../services/observability/izlem.js';
 
 const JWT_SECRET = env.JWT_SECRET;
 const JWT_TTL = env.JWT_TTL;
@@ -164,6 +165,12 @@ async function authenticateGovde(req, res, next, dogrulanmamisIzin) {
       email: user.email,
       emailVerified: Boolean(user.emailVerifiedAt),
     };
+    /* ⚠️ İZLEM BAĞLAMI BURADA ZENGİNLEŞİYOR (08-21). Kimlik doğrulanmadan
+       önce kim olduğumuzu bilmiyoruz; bu satırdan sonraki HER log satırı ve
+       kuyruğa giren HER iş `workspaceId`/`userId` taşıyor.
+       ⚠️ E-POSTA BİLEREK KONMUYOR: bağlam her log satırına basılıyor ve
+          kişisel veriyi loglara yaymanın karşılığı yok; kimlik yeterli. */
+    baglamEkle({ userId: user.id || payload?.sub, workspaceId: user.workspaceId, rol: user.role });
     return next();
   } catch (err) {
     return next(err);

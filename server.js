@@ -39,6 +39,7 @@ import {
   registerProcessGuards,
 } from './middleware/errorHandler.js';
 import securityHeaders, { cspNonce } from './middleware/securityHeaders.js';
+import izlemBaglami from './middleware/izlemBaglami.js';
 import logger from './services/logger.js';
 import { createCorsMiddleware } from './middleware/cors.js';
 import { getSharedReport, renderHealthReportHtml } from './services/growth/sharedReport.js';
@@ -65,6 +66,12 @@ const app = express();
 // X-Forwarded-For'dan al. Yoksa req.ip = Caddy IP olur → IP-tabanlı rate limit
 // (login/audit brute-force) tüm istekleri tek anahtara toplar (bozuk/bypass).
 app.set('trust proxy', 1);
+
+/* ⚠️⚠️ İZLEM BAĞLAMI EN ÖNCE (08-21). Bundan ÖNCE çalışan hiçbir şey bağlam
+   görmez: gövde ayrıştırma hatası, CORS reddi, güvenlik başlığı hepsi izlem
+   kimliksiz loglanır ve tam da en çok arandıkları anda zincire bağlanamazlar.
+   Gerekçenin tamamı `services/observability/izlem.js` başında. */
+app.use(izlemBaglami);
 
 // Güvenlik başlıkları (helmet): clickjacking/nosniff/CSP vb. EN ÖNCE uygula.
 // ⚠️ HSTS BURADAN GELMİYOR (08-14): TLS'i Caddy sonlandırıyor, HSTS'i o yazıyor;

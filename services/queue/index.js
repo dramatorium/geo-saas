@@ -16,6 +16,7 @@ import { createTracker, setTrackerStatus } from './jobTracker.js';
 import { ATLAMA_KODLARI, atlamaNotu } from './jobSkip.js';
 import { attachUsageReservation, releaseUsageReservation } from '../billing/usageService.js';
 import logger from '../logger.js';
+import { tasinacakBaglam } from '../observability/izlem.js';
 
 export const QUEUE_NAMES = {
   ONBOARDING: 'onboarding-queue',
@@ -151,12 +152,18 @@ export const dlqQueue = new Queue(QUEUE_NAMES.DLQ, {
   defaultJobOptions: { attempts: 1, removeOnComplete: false, removeOnFail: false },
 });
 
+/* ⚠️⚠️ HER İŞ YÜKÜ İZLEM KİMLİĞİ TAŞIYOR (08-21). `tasinacakBaglam()` o an
+   çalışan HTTP isteğinin bağlamını okuyor; worker `isBaglami` ile geri kuruyor.
+   Bu iki satır olmadan zincir tam kuyrukta kopuyor ve "isteği gönderdim, iş
+   çalıştı mı" sorusu logdan cevaplanamıyor.
+   ⚠️ Bağlam yoksa (cron/açılış) `{}` dönüyor ve worker kendi kimliğini
+      üretiyor; yani zincir yine var, yalnız HTTP ucu yok. */
 export async function enqueueOnboarding(data) {
   const trackerId = await createTracker('ONBOARDING', data.tenantId || null, {
     workspaceId: data.workspaceId || null,
     context: 'ONBOARDING',
   });
-  const job = await onboardingQueue.add('onboard', { ...data, trackerId });
+  const job = await onboardingQueue.add('onboard', { ...data, trackerId, izlem: tasinacakBaglam() });
   if (data.usageReservationId) {
     await attachUsageReservation(data.usageReservationId, { jobTrackerId: trackerId, queueJobId: job.id });
   }
@@ -240,7 +247,7 @@ export async function enqueueCitationScan(data, {
           ? (data.competitorId ? 'SCHEDULED_COMPETITOR_SCAN' : 'SCHEDULED_SCAN')
           : (data.competitorId ? 'COMPETITOR_BASELINE' : 'MANUAL_SCAN')),
   });
-  const addedJob = await queue.add('scan', { ...data, trackerId }, { deduplication: { id: tekillikAnahtari } });
+  const addedJob = await queue.add('scan', { ...data, trackerId, izlem: tasinacakBaglam() }, { deduplication: { id: tekillikAnahtari } });
   const persistedJob = await queue.getJob(addedJob.id);
   /* ⚠️⚠️ KONTROL 2, `add`DEN SONRA (kardeşlerinin ikinci kontrolü). Dedupe
      ANAHTARI Redis'te duruyor ama iş silinmişse (DLQ replay, elle
@@ -286,7 +293,7 @@ export async function enqueueAssetGeneration(data, {
   });
   const addedJob = await queue.add(
     'generate',
-    { ...data, trackerId },
+    { ...data, trackerId, izlem: tasinacakBaglam() },
     { deduplication: { id: deduplicationId } }
   );
   const persistedJob = await queue.getJob(addedJob.id);
@@ -347,7 +354,7 @@ export async function enqueueSeoCrawl(data, {
     workspaceId: data.workspaceId || null,
     context: izlemeBaglami(data) || 'SEO_CRAWL',
   });
-  const addedJob = await queue.add('crawl', { ...data, trackerId }, { deduplication: { id: deduplicationId } });
+  const addedJob = await queue.add('crawl', { ...data, trackerId, izlem: tasinacakBaglam() }, { deduplication: { id: deduplicationId } });
   const persistedJob = await queue.getJob(addedJob.id);
   if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
     await setTrackerStatusFn(trackerId, 'COMPLETED', {
@@ -392,7 +399,7 @@ export async function enqueueStudioWrite(data, {
     workspaceId: data.workspaceId || null,
     context: izlemeBaglami(data) || `STUDIO_AI_WRITE:${data.task}`,
   });
-  const addedJob = await queue.add('write', { ...data, trackerId }, { deduplication: { id: deduplicationId } });
+  const addedJob = await queue.add('write', { ...data, trackerId, izlem: tasinacakBaglam() }, { deduplication: { id: deduplicationId } });
   const persistedJob = await queue.getJob(addedJob.id);
   if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
     await setTrackerStatusFn(trackerId, 'COMPLETED', {
@@ -412,7 +419,7 @@ export async function enqueueComparison(data) {
     workspaceId: data.workspaceId || null,
     context: izlemeBaglami(data),
   });
-  const job = await comparisonQueue.add('compare', { ...data, trackerId });
+  const job = await comparisonQueue.add('compare', { ...data, trackerId, izlem: tasinacakBaglam() });
   if (data.usageReservationId) {
     await attachUsageReservation(data.usageReservationId, {
       jobTrackerId: trackerId,
@@ -427,6 +434,9 @@ export async function enqueueComparison(data) {
 export async function enqueueDLQ(originQueue, jobData, reason) {
   return dlqQueue.add('parked', {
     originQueue,
+    /* ⚠️ DLQ'ya park edilen iş de izlemini taşıyor: "bu iş neden park edildi"
+       sorusu ancak orijinal zincire bağlanabilirse cevaplanıyor. */
+    izlem: tasinacakBaglam(),
     data: jobData,
     reason,
     failedAt: new Date().toISOString(),
