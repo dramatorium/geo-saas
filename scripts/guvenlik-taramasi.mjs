@@ -1,0 +1,228 @@
+/**
+ * GÜVENLİK TARAMASI — bağımlılık açıkları + işlenmiş sır kontrolü.
+ *
+ * ⚠️⚠️ NEDEN VAR. CI'da hiç güvenlik adımı yoktu (ölçüldü 2026-08-21: checkout,
+ *    kurulum, prisma, sözdizimi, test — hepsi bu). Bağımlılık açıkları yalnız
+ *    biri elle `npm audit` çalıştırırsa görülüyordu, yani pratikte hiç.
+ *
+ * ⚠️⚠️ POLİTİKA "SIFIR AÇIK" DEĞİL, ve bu bilinçli. Sıfır hedefi koyan kapılar
+ *    ilk düzeltilemez açıkta ya devre dışı bırakılıyor ya da `--force` ile
+ *    kırıcı sürüm yükseltmesine zorluyor. Burada politika şu:
+ *      · KRİTİK          -> her zaman kırmızı
+ *      · YÜKSEK          -> gerekçeli kabul listesinde değilse kırmızı
+ *      · ORTA/DÜŞÜK      -> raporlanır, kırmaz
+ *    Kabul listesindeki her satır, açığın bu kod tabanında neden ULAŞILAMAZ
+ *    olduğunu söylemek zorunda; "sonra bakarız" bir gerekçe değil.
+ *
+ * Kullanım:
+ *   node scripts/guvenlik-taramasi.mjs            # tam tarama
+ *   node scripts/guvenlik-taramasi.mjs --sadece-sir
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * ⚠️⚠️ GEREKÇELİ KABUL LİSTESİ. Her satır şu soruya cevap veriyor: "bu açık bu
+ *    kod tabanında sömürülebilir mi?" Cevap "hayır" ise NEDEN olmadığı ve o
+ *    gerekçeyi AYAKTA TUTAN nöbetçi yazılı. Gerekçesi olmayan satır, kapatılmış
+ *    bir kapıdır.
+ */
+export const KABUL_EDILEN_YUKSEK = Object.freeze({
+  nodemailer: {
+    gerekce: 'GHSA-p6gq-j5cr-w38f: mesaj seviyesindeki `raw` seçeneği disableFileAccess/disableUrlAccess korumasını atlatıyor. '
+      + 'Bu kod tabanı `raw` KULLANMIYOR: tek gönderim yolu services/mailer.js ve iki çağrı da yalnız '
+      + '{from,to,subject,text,html} geçiyor (buildMailOptions da aynısını döndürüyor). Yani açık ULAŞILAMAZ.',
+    nobetci: 'test/guvenlik-sureci.test.js — `raw` sendMail çağrılarına girerse kırmızıya döner.',
+    duzeltme: 'nodemailer@9 MAJOR sürüm; ulaşılamaz olduğu için acil değil, planlı yükseltmeye bırakıldı.',
+  },
+  prisma: {
+    gerekce: 'Zincir: prisma -> @prisma/config -> deepmerge-ts (özyinelemeli nesne grafiğinde yığın tüketimi). '
+      + 'Girdi bizim KENDİ config dosyamız, saldırgan kontrolünde değil; ayrıca CLI yalnız açılışta '
+      + '`migrate deploy` için koşuyor, istek yolunda hiç yok.',
+    nobetci: 'Yok (yapısal: girdi saldırgan kontrolünde değil).',
+    duzeltme: 'prisma 6 -> 7 MAJOR sürüm; ayrı ve planlı iş.',
+  },
+  '@prisma/config': { gerekce: 'Yukarıdaki `prisma` zincirinin ara halkası; aynı değerlendirme.', nobetci: 'Yok.', duzeltme: 'prisma ile birlikte.' },
+  'deepmerge-ts': { gerekce: 'Yukarıdaki `prisma` zincirinin kök halkası; aynı değerlendirme.', nobetci: 'Yok.', duzeltme: 'prisma ile birlikte.' },
+});
+
+/* ─── Sır taraması ─── */
+
+/**
+ * ⚠️ DESENLER DAR TUTULDU. Geniş desenler (örn. "32 karakterlik herhangi bir
+ *    dize") fonksiyon adlarını yakalıyor ve tarama gürültüden okunmaz oluyor;
+ *    ölçüldü: gevşek bir iyzico deseni `retrieveIyzicoSubscriptionDetail`i
+ *    sır sandı. Okunmayan tarama, olmayan taramadır.
+ */
+export const SIR_DESENLERI = Object.freeze([
+  ['AWS erişim anahtarı', /\bAKIA[0-9A-Z]{16}\b/g],
+  ['OpenAI anahtarı', /\bsk-[A-Za-z0-9]{40,}\b/g],
+  ['Anthropic anahtarı', /\bsk-ant-[A-Za-z0-9\-_]{30,}\b/g],
+  ['Google API anahtarı', /\bAIza[0-9A-Za-z\-_]{35}\b/g],
+  ['Slack jetonu', /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/g],
+  ['Özel anahtar bloğu', /-----BEGIN (?:RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----/g],
+  ['JWT', /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g],
+  ['gizli atama', /(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['"]([A-Za-z0-9+/=_-]{16,})['"]/gi],
+]);
+
+/* ⚠️ TEST/ÖRNEK DEĞERLERİ ELENİYOR. Bunlar bilerek depoda ve sır değil; elenmezse
+   tarama her koşuda kırmızı verir ve kapatılır. Ayrım DEĞERİN KENDİSİNDE
+   (`test-`, `ornek-`, `changeme` gibi), dosya yolunda değil: yol bazlı muafiyet
+   `test/` altına konmuş GERÇEK bir sırrı da geçirirdi. */
+const SAHTE_DEGER = /^(test|ornek|example|dummy|sample|fake|sahte|changeme|placeholder|your|xxx)[-_.]?/i;
+
+/**
+ * ⚠️⚠️ SATIR İÇİ KAÇIŞ KAPISI. Ad kalıbına uymayan meşru test verileri var:
+ *    ölçüldü, `log-url-maskeleme` testi maskelemenin çalıştığını kanıtlamak için
+ *    KASTEN gerçekçi görünen 32 karakterlik bir jeton tutuyor. Böyle satırlara
+ *    gerekçesiyle şu işaret konuyor (aynı satırda ya da bir üst satırda):
+ *      // guvenlik-izin: <neden gerçek sır değil>
+ *    ⚠️ Gerekçe zorunlu (en az 15 karakter): gerekçesiz izin, kapatılmış
+ *       taramadır. `lint-izin` ile aynı sözleşme.
+ */
+const IZIN_ISARETI = /guvenlik-izin:\s*(.{15,})/;
+
+/** Bulgunun satırında ya da bir üstünde gerekçeli izin var mı? */
+function izinliMi(satirlar, satirNo) {
+  for (const i of [satirNo - 1, satirNo - 2]) {
+    if (i >= 0 && i < satirlar.length && IZIN_ISARETI.test(satirlar[i])) return true;
+  }
+  return false;
+}
+
+const ATLANAN_DOSYA = /(?:^|\/)(package-lock\.json|yarn\.lock)$|\.(png|jpe?g|webp|gif|mp4|webm|woff2?|ico|zip|pdf|svg)$/i;
+
+/** Git'in izlediği dosyaları döndürür. */
+export function izlenenDosyalar() {
+  const cikti = execFileSync('git', ['ls-files'], { cwd: KOK, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  return cikti.split('\n').filter((y) => y && !ATLANAN_DOSYA.test(y));
+}
+
+/**
+ * İzlenen dosyalarda sır arar.
+ * ⚠️ `kok` enjekte edilebilir: nöbetçi testi geçici bir dizinde sentetik sır
+ *    kurup taramanın HÂLÂ ateşlendiğini sınıyor.
+ * ⚠️ `path.resolve` kullanılıyor, `path.join` DEĞİL: join ikinci argümanın
+ *    mutlaklığını KORUMUYOR ve mutlak yol verilince dosya sessizce bulunamıyor,
+ *    tarama da boş dönüyor (bu tam olarak yaşandı).
+ */
+export function sirTara({ dosyalar = izlenenDosyalar(), kok = KOK } = {}) {
+  const bulgular = [];
+  for (const yol of dosyalar) {
+    const tam = path.resolve(kok, yol);
+    let icerik;
+    try {
+      if (!statSync(tam).isFile()) continue;
+      icerik = readFileSync(tam, 'utf8');
+    } catch { continue; }
+
+    for (const [ad, desen] of SIR_DESENLERI) {
+      desen.lastIndex = 0;
+      for (const m of icerik.matchAll(desen)) {
+        const deger = m[1] || m[0];
+        if (SAHTE_DEGER.test(deger)) continue;
+        const satirNo = icerik.slice(0, m.index).split('\n').length;
+        if (izinliMi(icerik.split('\n'), satirNo)) continue;
+        bulgular.push({
+          tur: ad,
+          dosya: yol,
+          satir: satirNo,
+          /* ⚠️ DEĞER LOGLANMIYOR, yalnız kırpılmış ipucu: bulguyu CI çıktısına
+             tam basmak sırrı ikinci bir yere (build log'una) kopyalamak olurdu. */
+          ipucu: `${String(deger).slice(0, 6)}…(${String(deger).length} karakter)`,
+        });
+      }
+    }
+  }
+  return bulgular;
+}
+
+/* ─── Bağımlılık taraması ─── */
+
+/** `npm audit --json` çalıştırır; ağ yoksa `null` döner. */
+export function auditOku({ cwd = KOK } = {}) {
+  try {
+    /* `npm audit` açık bulunca sıfır DIŞI çıkış kodu veriyor, o yüzden hata
+       yakalanıp `stdout` yine okunuyor. */
+    const cikti = execFileSync('npm', ['audit', '--json'], { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+    return JSON.parse(cikti);
+  } catch (err) {
+    const ham = err?.stdout;
+    if (!ham) return null;
+    try { return JSON.parse(ham); } catch { return null; }
+  }
+}
+
+/** Audit çıktısına politikayı uygular. */
+export function auditPolitikasi(rapor) {
+  if (!rapor) return { calisti: false, kritik: [], kabulDisiYuksek: [], kabulEdilen: [], sayim: null };
+  const v = rapor.vulnerabilities || {};
+  const kritik = [];
+  const kabulDisiYuksek = [];
+  const kabulEdilen = [];
+  for (const [ad, x] of Object.entries(v)) {
+    if (x.severity === 'critical') kritik.push(ad);
+    else if (x.severity === 'high') {
+      if (KABUL_EDILEN_YUKSEK[ad]) kabulEdilen.push(ad);
+      else kabulDisiYuksek.push(ad);
+    }
+  }
+  return {
+    calisti: true,
+    kritik,
+    kabulDisiYuksek,
+    kabulEdilen,
+    sayim: rapor.metadata?.vulnerabilities || null,
+  };
+}
+
+/* ─── Çalıştırma ─── */
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  let hata = 0;
+
+  console.log('── Sır taraması ──');
+  const sirlar = sirTara();
+  if (sirlar.length) {
+    hata = 1;
+    for (const b of sirlar) console.log(`  ⚠️  ${b.tur}  ${b.dosya}:${b.satir}  ${b.ipucu}`);
+    console.log(`  ${sirlar.length} olası sır bulundu. Gerçekse ANAHTARI DÖNDÜR, sonra geçmişten temizle.`);
+  } else {
+    console.log('  temiz');
+  }
+
+  if (!process.argv.includes('--sadece-sir')) {
+    console.log('\n── Bağımlılık taraması ──');
+    const p = auditPolitikasi(auditOku());
+    if (!p.calisti) {
+      /* ⚠️ AĞ YOKSA KIRMIZI VERİLMİYOR ama SESSİZ de geçilmiyor: `npm audit` ağ
+         istiyor ve geçici bir kesinti yüzünden dağıtımı durdurmak, güvenlik
+         kazancından çok operasyonel zarar üretir. */
+      console.log('  ⚠️  npm audit çalıştırılamadı (ağ?); bağımlılık kapısı bu turda ATLANDI.');
+    } else {
+      console.log(`  sayım: ${JSON.stringify(p.sayim)}`);
+      if (p.kabulEdilen.length) {
+        console.log(`  gerekçeli kabul (${p.kabulEdilen.length}): ${p.kabulEdilen.join(', ')}`);
+      }
+      if (p.kritik.length) {
+        hata = 1;
+        console.log(`  ⛔ KRİTİK açık: ${p.kritik.join(', ')} — kabul listesi kritiği kapsamaz.`);
+      }
+      if (p.kabulDisiYuksek.length) {
+        hata = 1;
+        console.log(`  ⛔ Gerekçesiz YÜKSEK açık: ${p.kabulDisiYuksek.join(', ')}`);
+        console.log('     Ya düzelt, ya KABUL_EDILEN_YUKSEK listesine bu kod tabanında neden');
+        console.log('     ULAŞILAMAZ olduğunu yazarak ekle. "Sonra bakarız" gerekçe değildir.');
+      }
+      if (!p.kritik.length && !p.kabulDisiYuksek.length) console.log('  politika: geçti');
+    }
+  }
+
+  process.exit(hata);
+}
+
+export default { sirTara, auditOku, auditPolitikasi, KABUL_EDILEN_YUKSEK, SIR_DESENLERI };

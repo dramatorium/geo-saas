@@ -36,6 +36,7 @@ test('getMe: kullanıcı yoksa 401', async () => {
 test('changePassword: doğru mevcut parola → parola + sessionVersion güncellenir, taze token döner', async () => {
   await seedUser();
   const res = mockRes();
+  // guvenlik-izin: test parolasi, gercek sir degil
   await changePassword(mockReq({ user: { sub: 'u1' }, body: { currentPassword: 'current-pass-1', newPassword: 'brand-new-pass-2' } }), res);
   assert.equal(res.body.changed, true);
   assert.ok(res.body.token && res.body.refreshToken);
@@ -47,6 +48,7 @@ test('changePassword: doğru mevcut parola → parola + sessionVersion güncelle
 test('changePassword: yanlış mevcut parola → 401', async () => {
   await seedUser();
   await assert.rejects(
+    // guvenlik-izin: test parolasi, gercek sir degil
     changePassword(mockReq({ user: { sub: 'u1' }, body: { currentPassword: 'yanlis', newPassword: 'brand-new-pass-2' } }), mockRes()),
     /Mevcut parola hatalı/,
   );

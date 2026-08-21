@@ -30,6 +30,7 @@ import { errorHandler, notFoundHandler, hataBaglami, AppError } from '../../midd
 import { mockReq, mockRes } from '../helpers/http.js';
 import logger from '../../services/logger.js';
 
+// guvenlik-izin: KASTEN gercekci gorunen SAHTE jeton; maskelemenin calistigini kanitlamak icin var
 const GERCEK_TOKEN = 'a3f9c1e7b2d84f60a1c5e9d3b7f2a8c4';
 
 test('maskeliUrl: yol ve anahtarlar kalır, DEĞERLER gider', () => {

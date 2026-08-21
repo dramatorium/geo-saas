@@ -86,6 +86,14 @@ jobs:
       - name: Syntax check (node --check)
         run: npm run check
 
+      # ⚠️ Güvenlik taraması: bağımlılık açıkları (kritik -> kırmızı, gerekçesiz
+      #    yüksek -> kırmızı) + işlenmiş sır kontrolü. Politika ve gerekçeli
+      #    kabul listesi scripts/guvenlik-taramasi.mjs içinde.
+      #    ⚠️ Testlerden ÖNCE koşuyor: sır sızıntısı en hızlı öğrenilmesi
+      #       gereken şey, 15 saniyelik test süitini beklemesin.
+      - name: Security scan (deps + secrets)
+        run: node scripts/guvenlik-taramasi.mjs
+
       - name: Run tests
         run: npm test
 
