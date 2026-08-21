@@ -10,9 +10,9 @@
 
 | Durum | Maddeler |
 |---|---|
-| Bitti | **4** (idempotency), **5** (ölçüm protokolü), **6** (güvenlik süreci), **7** (kiracı izolasyonu), **9** (kapasite modeli), **11** (kiracı adaleti), **13** (migration), **14** (SLO), **15** (error budget), **17** (operatör teşhisi) |
-| Kısmen | **1** (DR altyapısı), **2** (RPO/RTO), **3** (izlem), **12** (canary), **16** (chaos), **18** (runbook) |
-| Başlanmadı | 8, 10 |
+| Bitti | **4** (idempotency), **5** (ölçüm protokolü), **6** (güvenlik süreci), **7** (kiracı izolasyonu), **8** (DB gözlemi), **9** (kapasite), **10** (backpressure), **11** (kiracı adaleti), **13** (migration), **14** (SLO), **15** (error budget), **17** (operatör teşhisi) |
+| Kısmen | **1** (off-site + yönetilen PG yok), **2** (5 dk RPO yok), **3** (OTel/collector yok), **12** (trafik bölme yok), **16** (altyapı chaos'u yok), **18** (1 senaryo eksik) |
+| Başlanmadı | — |
 
 ## ⚠️⚠️ İKİ AÇIK, İKİSİ DE KULLANICIDAN BİLGİ BEKLİYOR
 
@@ -86,8 +86,6 @@ prosedürleri, sık olaylar. Kullanıcının saydığı 6 senaryodan 5'i var;
 
 | # | Madde | Bu depodaki karşılığı |
 |---|---|---|
-| 8 | DB gözlemi | Slow query log, index kullanımı, lock contention, N+1 gözlemi yok. ⚠️ Bugün 226 satırlık tabloda anlamsız; 10×/100× veriyle test gerekiyor |
-| 10 | Backpressure | Kuyruk derinliği, sağlayıcı eşzamanlılığı, token bütçesi ve retry birbirine bağlı değil |
 
 ## Önerilen sıra
 **4** ve **16** (idempotency + chaos, birlikte anlamlı) → **17** (operatör araçları; izlem kimliği
