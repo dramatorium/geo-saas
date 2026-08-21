@@ -12,11 +12,13 @@
 import crypto from 'node:crypto';
 import { Queue } from 'bullmq';
 import connection from './connection.js';
+import prisma from '../db/prisma.js';
 import { createTracker, setTrackerStatus } from './jobTracker.js';
 import { ATLAMA_KODLARI, atlamaNotu } from './jobSkip.js';
 import { attachUsageReservation, releaseUsageReservation } from '../billing/usageService.js';
 import logger from '../logger.js';
 import { tasinacakBaglam } from '../observability/izlem.js';
+import { taramaOnceligi, bekleyenIsSayisi } from './oncelik.js';
 
 export const QUEUE_NAMES = {
   ONBOARDING: 'onboarding-queue',
@@ -196,6 +198,7 @@ async function tekrarRezervasyonunuBirak(data, mevcutIsId, releaseFn) {
 
 export async function enqueueCitationScan(data, {
   queue = citationQueue,
+  db = prisma,
   createTrackerFn = createTracker,
   setTrackerStatusFn = setTrackerStatus,
   releaseFn = releaseUsageReservation,
@@ -247,7 +250,25 @@ export async function enqueueCitationScan(data, {
           ? (data.competitorId ? 'SCHEDULED_COMPETITOR_SCAN' : 'SCHEDULED_SCAN')
           : (data.competitorId ? 'COMPETITOR_BASELINE' : 'MANUAL_SCAN')),
   });
-  const addedJob = await queue.add('scan', { ...data, trackerId, izlem: tasinacakBaglam() }, { deduplication: { id: tekillikAnahtari } });
+  /* ⚠️⚠️ ÖNCELİK (08-21). Kuyruk bugüne kadar TAMAMEN FIFO'ydu ve haftalık
+     nöbet tüm tenant'ları tek turda ekliyor; müşteri "şimdi tara" dediğinde
+     işi o partinin TAMAMININ arkasına giriyordu. Ölçülen kapasite günde
+     355-85 tarama, yani bekleme saatlere çıkıyordu.
+     ⚠️ Kiracı cezası da burada: `AGENCY` ayda 300 manuel tarama veriyor, düz
+        bir öncelik kuralında tek ajans günlük kapasitenin %85'ini yiyip
+        herkesi aç bırakırdı. Gerekçenin tamamı `oncelik.js` başında. */
+  const bekleyen = await bekleyenIsSayisi(db, data.workspaceId);
+  const oncelik = taramaOnceligi({
+    scheduled: data.scheduled,
+    firstScan: data.firstScan,
+    competitorId: data.competitorId,
+    bekleyenIs: bekleyen,
+  });
+  const addedJob = await queue.add(
+    'scan',
+    { ...data, trackerId, izlem: tasinacakBaglam() },
+    { deduplication: { id: tekillikAnahtari }, priority: oncelik },
+  );
   const persistedJob = await queue.getJob(addedJob.id);
   /* ⚠️⚠️ KONTROL 2, `add`DEN SONRA (kardeşlerinin ikinci kontrolü). Dedupe
      ANAHTARI Redis'te duruyor ama iş silinmişse (DLQ replay, elle
