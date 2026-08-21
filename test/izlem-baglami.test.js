@@ -202,6 +202,29 @@ test('çağrının kendi verdiği alan bağlamdakini eziyor', () => {
   assert.equal(satir.tenantId, 'cagri-tenant');
 });
 
+test('⚠️⚠️ HATA SATIRLARI DA ZİNCİRE BAĞLI (üretimde ölçülen açık)', async () => {
+  /* ⚠️⚠️ BU TESTİN GERÇEK BİR SEBEBİ VAR. İzlem eklendikten sonra üretimde
+     doğrulandı: `X-Request-Id` başlığı geliyordu ama HİÇBİR log satırında
+     `izlemId` yoktu. Sebep, `errorHandler`ın `console.error` kullanmasıydı;
+     yani Winston'dan geçmiyor, ne izlem kimliği ne JSON yapısı alıyordu.
+     Korelasyonun EN ÇOK gerektiği satırlar (4xx/5xx) tam da zincirin
+     dışındaydı. `console.error`a geri dönülürse bu test kırmızıya döner. */
+  const { errorHandler } = await import('../middleware/errorHandler.js');
+  const { mockReq, mockRes } = await import('./helpers/http.js');
+  const satirlar = loglariYakala(() => {
+    izlemIle({ izlemId: '9'.repeat(32), workspaceId: 'w7' }, () => {
+      const err = new Error('test hatası');
+      err.statusCode = 404;
+      err.isOperational = true;
+      errorHandler(err, mockReq({ method: 'GET', originalUrl: '/api/yok' }), mockRes(), () => {});
+    });
+  });
+  const hata = satirlar.find((s) => String(s.message).includes('[ERROR]'));
+  assert.ok(hata, 'hata satırı logger üzerinden geçmiyor (console.error mi kullanılıyor?)');
+  assert.equal(hata.izlemId, '9'.repeat(32), 'hata satırında izlem kimliği yok');
+  assert.equal(hata.statusCode, 404, 'durum kodu ayrı alan olarak yazılmıyor (JSON süzülemez)');
+});
+
 /* ─── HTTP kapısı ─── */
 
 function sahteIstek(headers = {}) {

@@ -28,6 +28,7 @@ import {
 } from '../../services/observability/urlMask.js';
 import { errorHandler, notFoundHandler, hataBaglami, AppError } from '../../middleware/errorHandler.js';
 import { mockReq, mockRes } from '../helpers/http.js';
+import logger from '../../services/logger.js';
 
 const GERCEK_TOKEN = 'a3f9c1e7b2d84f60a1c5e9d3b7f2a8c4';
 
@@ -56,7 +57,15 @@ test('maskeliUrl: uzun sorgu log satırını şişirmez (300 karakter tavanı)',
 });
 
 test('errorHandler: log satırında token YOK (ham originalUrl basılmıyor)', () => {
+  /* ⚠️⚠️ KURALA BAĞLI, MEKANİZMAYA DEĞİL (08-21 düzeltmesi). Bu test
+     `console.error` çağrılarını sayıyordu; `errorHandler` Winston'a geçirilince
+     (izlem bağlamı oradan geliyor) DAVRANIŞ hiç değişmediği hâlde kırmızıya
+     döndü. Korunan kural aynı ve güvenlikle ilgili: hata satırında ham
+     `originalUrl` basılmamalı, yani `?token=…` log'a sızmamalı.
+     ⚠️ Yakalama artık logger üzerinden; hata satırı bir gün başka bir kanala
+        taşınırsa yine burası kırmızıya döner ve kural yeniden bağlanır. */
   const satirlar = [];
+  mock.method(logger, 'error', (satir) => { satirlar.push(String(satir)); });
   mock.method(console, 'error', (satir) => { satirlar.push(String(satir)); });
   try {
     errorHandler(

@@ -29,13 +29,19 @@ import {
   GENERIC_SERVER_MESSAGE,
 } from '../middleware/errorHandler.js';
 import { mockReq, mockRes } from './helpers/http.js';
+import logger from '../services/logger.js';
 
 // Gerçek bir sızıntı örneği: Prisma/altyapı mesajları iç topolojiyi anlatır.
 const LEAKY = 'connect ECONNREFUSED 10.0.0.5:6379 — table "User" constraint "User_email_key"';
 
 function runErrorHandler(err) {
   const res = mockRes();
-  // errorHandler bilerek console.error'a yazar; test çıktısını kirletmesin.
+  /* ⚠️ errorHandler 08-21'de `console.error`dan `logger.error`a geçti (izlem
+     bağlamı Winston formatından geliyor; console satırları o zincirin dışında
+     kalıyordu). Susturma da o yüzden logger üzerinden yapılıyor.
+     ⚠️ `console.error` de susturuluyor: bu dosyadaki bazı yollar hâlâ oraya
+        düşebilir ve test çıktısını kirletmesin. */
+  mock.method(logger, 'error', () => {});
   mock.method(console, 'error', () => {});
   try {
     errorHandler(err, mockReq({ method: 'GET', originalUrl: '/api/x' }), res, () => {});

@@ -12,6 +12,7 @@
 
 import env from '../config/env.js';
 import { captureException } from '../services/observability/sentry.js';
+import logger from '../services/logger.js';
 import { maskeliUrl } from '../services/observability/urlMask.js';
 
 /**
@@ -139,13 +140,19 @@ export function errorHandler(err, req, res, next) {
      HAM basıyordu, yani `?token=…` taşıyan her 4xx/5xx'te token log'a yazılıyordu.
      `server.js`teki body-parser log'u sorguyu soymasına rağmen savunma buradan
      deliniyordu; iki yer de aynı yardımcıdan geçiyor artık.
-     ⚠️ `console.error` bilerek duruyor (logger değil): `test/error-message-leak.test.js`
-        çıktıyı susturmak için tam olarak `console.error`u mock'luyor. Logger'a
-        geçirmek ayrı bir iş, bu turda kapsam dışı. */
+     ⚠️⚠️ `console.error` -> `logger.error` (08-21). Eski not "logger'a geçirmek
+        ayrı bir iş, bu turda kapsam dışı" diyordu; izlem bağlamı eklenince o iş
+        kapsama girdi ve ÜRETİMDE ÖLÇÜLDÜ: hata satırları Winston'dan geçmediği
+        için ne izlem kimliği ne de JSON yapısı taşıyorlardı. Yani korelasyonun
+        EN ÇOK gerektiği satırlar (4xx/5xx) tam da zincirin dışında kalıyordu.
+     ⚠️ Alanlar ayrı ayrı veriliyor (tek dizge değil): üretimde JSON çıktı
+        `statusCode`/`yol` ile süzülebiliyor, dizge içinde ayrıştırma gerekmiyor. */
   const baglam = hataBaglami(req, statusCode);
-  /* eslint-disable no-console */
-  console.error(`[ERROR] ${baglam.method} ${baglam.url} -> ${statusCode}: ${message}`);
-  /* eslint-enable no-console */
+  logger.error(`[ERROR] ${baglam.method} ${baglam.url} -> ${statusCode}: ${message}`, {
+    statusCode,
+    yontem: baglam.method,
+    yol: baglam.url,
+  });
 
   // Beklenmeyen (operasyonel olmayan) hataları + sunucu hatalarını Sentry'ye gönder.
   // Operasyonel 4xx (AppError) gürültüsünü dışarıda bırak.
