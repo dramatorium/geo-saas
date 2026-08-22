@@ -94,6 +94,15 @@ jobs:
       - name: Security scan (deps + secrets)
         run: node scripts/guvenlik-taramasi.mjs
 
+      # ⚠️⚠️ MIGRATION GÜVENLİK DENETİMİ (2026-08-22'de CI'ya bağlandı).
+      #    Betik 08-21'de yazıldı ama HİÇBİR YERE bağlı değildi: ne CI'da, ne
+      #    deploy.sh'ta, ne git hook'unda. Yalnız elle çalıştırılan bir denetim,
+      #    pratikte olmayan bir denetimdir; ilk unutulan turda sessizce ölür.
+      #    Devralınan 55 migration taban listesinde ve denetimi KIRMIYOR; kapı
+      #    yalnız YENİ migration'lara uygulanıyor.
+      - name: Migration safety lint
+        run: node scripts/migration-lint.mjs
+
       - name: Run tests
         run: npm test
 

@@ -36,6 +36,19 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# ⚠️⚠️ DUMP YOLU MUTLAKLAŞTIRILIYOR (2026-08-22 ikinci denetim). Yol göreliyse
+#    ilk kontrol (`[ -f "$dump" ]`) betiğin CWD'sine göre bakıyor, ama tatbikat
+#    `cd "$DIZIN"` sonrasına göre bakıyordu. Ölçüldü: `--dump ./yedek.sql.gz`
+#    ilk kontrolden GEÇİYOR, tatbikatta "geri yüklenecek yedek bulunamadı" ile
+#    kritik alarm verip `dur` çağırıyor. Yani felaket kurtarma, operatör göreli
+#    yol yazdığı için duruyordu.
+if [ -n "$dump" ]; then
+  case "$dump" in
+    /*) : ;;
+    *) dump="$(cd "$(dirname "$dump")" 2>/dev/null && pwd)/$(basename "$dump")" ;;
+  esac
+fi
+
 yaz() { printf '\n\033[1m→ %s\033[0m\n' "$*"; }
 dur() { printf '\n\033[31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
 calistir() { if [ "$kuru" -eq 1 ]; then echo "   [kuru] $*"; else eval "$@"; fi; }
@@ -88,8 +101,26 @@ fi
 calistir "chmod 600 '$DIZIN/.env'"
 
 # ─── 4) Servisler ───
-yaz "[4/7] Servisler"
-calistir "cd '$DIZIN' && docker compose up -d --build"
+# ⚠️⚠️ VERİ VARSA ÖNCE YALNIZ POSTGRES (2026-08-22 ikinci denetim, KATASTROFİK
+#    bulgu). Eskiden burada TÜM servisler kalkıyordu; `docker-compose.yml` api'yi
+#    `sh -c "npx prisma migrate deploy && node server.js"` ile açtığı için o an
+#    52 tablonun tamamı kuruluyor ve [6/7] adımındaki dump BOŞ OLMAYAN bir
+#    hedefe yükleniyordu. Ölçüldü (PostgreSQL 16):
+#      ERROR:  relation "User" already exists
+#      psql çıkış kodu 3 -> "üretime yükleme BAŞARISIZ"
+#      User satır sayısı: 0
+#    Yani felaket kurtarmanın tek yolu, tam da felaket anında çalışmıyordu.
+#    Sıra artık: postgres tek başına -> dump yüklenir -> tüm servisler açılır
+#    (migration zaten dump'ın içinde geldiği için `migrate deploy` no-op olur).
+if [ -n "$dump" ]; then
+  yaz "[4/7] Servisler (önce YALNIZ postgres: veri, uygulamadan ÖNCE yüklenmeli)"
+  calistir "cd '$DIZIN' && docker compose up -d --build postgres" \
+    || dur "postgres başlatılamadı."
+else
+  yaz "[4/7] Servisler"
+  calistir "cd '$DIZIN' && docker compose up -d --build" \
+    || dur "servisler başlatılamadı."
+fi
 
 # ─── 5) Postgres hazır mı ───
 yaz "[5/7] Postgres bekleniyor"
@@ -150,7 +181,20 @@ if [ -n "$dump" ]; then
 else
   echo "   dump verilmedi; BOŞ veritabanıyla devam ediliyor."
   echo "   ⚠️ Müşteri verisi GELMEYECEK. Felaket kurtarmadaysan --dump ile yedeği ver."
-  calistir "cd '$DIZIN' && docker compose exec -T api npx prisma migrate deploy"
+  # ⚠️⚠️ HATA YUTULMUYOR (2026-08-22 ikinci denetim). `calistir` çıktısı hiç
+  #    kontrol edilmiyordu ve `set -e` yok: migration çökse betik [7/7]'ye geçip
+  #    "Kurulum bitti" diyordu. Operatör kurulmuş sanır, şema YOKTUR.
+  calistir "cd '$DIZIN' && docker compose exec -T api npx prisma migrate deploy" \
+    || dur "prisma migrate deploy BAŞARISIZ; şema kurulmadı, kurulum yarım."
+fi
+
+# ─── 6.5) Veri yüklendiyse KALAN servisleri şimdi aç ───
+# ⚠️ Bu adım [4/7]'de bilerek ertelendi: api açılışta `prisma migrate deploy`
+#    koşuyor ve dump'tan ÖNCE açılsaydı hedef dolu olurdu (bkz. [4/7] notu).
+if [ -n "$dump" ]; then
+  yaz "[6.5/7] Kalan servisler"
+  calistir "cd '$DIZIN' && docker compose up -d --build" \
+    || dur "servisler başlatılamadı (veri yüklendi, uygulama ayağa kalkmadı)."
 fi
 
 # ─── 7) Doğrulama ───

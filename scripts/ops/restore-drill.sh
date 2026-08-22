@@ -55,9 +55,22 @@ notify_fail() {
   local reason="$1"
   printf 'RESTORE DRILL FAILED: %s\n' "$reason" >&2
   if [ -n "${ALERT_WEBHOOK_URL:-}" ]; then
-    local body
-    body=$(printf '{"text":"🆘 *DB restore tatbikati BASARISIZ*\\n%s","level":"critical","service":"geo-saas"}' "$reason")
-    curl -fsS -m 5 -H 'Content-Type: application/json' -d "$body" "$ALERT_WEBHOOK_URL" >/dev/null 2>&1 || true
+    local body guvenli
+    # ⚠️⚠️ JSON KACISI SART (2026-08-22 denetim bulgusu). Govde ham `printf` ile
+    #    kuruluyordu ve `$reason` icindeki cift tirnaklar kacirilmiyordu. Postgres
+    #    tanimlayicilari HER ZAMAN cift tirnakli yaziyor, yani GERCEK bir restore
+    #    hatasi ('ERROR:  relation "User" already exists') GECERSIZ JSON uretiyor,
+    #    webhook 400 donuyor ve `|| true` onu yutuyordu. Olculdu:
+    #      A) 'Postgres 90 sn icinde hazir olmadi'  -> GECERLI JSON (alarm gider)
+    #      B) 'ERROR: relation "User" already exists' -> GECERSIZ JSON (sessiz)
+    #    Yani alarm tam da EN COK IHTIYAC DUYULAN senaryoda sessizdi; digerlerinde
+    #    calismasi yanlis guven veriyordu.
+    guvenli="$(printf '%s' "$reason" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\r' | tr '\n' ' ')"
+    body=$(printf '{"text":"🆘 *DB restore tatbikati BASARISIZ*\\n%s","level":"critical","service":"geo-saas"}' "$guvenli")
+    # ⚠️ Cikis kodu YUTULMUYOR: alarmin kendisi gitmediyse operator bunu
+    #    log'da gormeli, yoksa "alarm kuruldu" yanilgisi surer.
+    curl -fsS -m 5 -H 'Content-Type: application/json' -d "$body" "$ALERT_WEBHOOK_URL" >/dev/null 2>&1 \
+      || echo "UYARI: alarm webhook'una gonderilemedi (ALERT_WEBHOOK_URL)" >&2
   fi
   if [ -n "${HEALTHCHECK_FAIL_URL:-}" ]; then
     curl -fsS -m 5 "$HEALTHCHECK_FAIL_URL" >/dev/null 2>&1 || true
@@ -72,6 +85,7 @@ temizle() {
     return
   fi
   docker rm -f "$KAP" >/dev/null 2>&1 || true
+  rm -f "${AKIS_HATA:-}" 2>/dev/null || true
 }
 # ⚠️ TRAP ŞART: betik ortada ölürse (Ctrl+C, OOM, cron kill) atılabilir Postgres
 #    ayakta kalır ve bir dahaki tur "isim kullanımda" diye patlar.
@@ -93,14 +107,20 @@ echo "Tatbikat dosyası: $dosya ($boyut, $yas_h saat önce)"
 # ⚠️ Şifreli yedekte passphrase YOKSA tatbikat YAPILAMAZ ve bu bir BAŞARISIZLIK.
 #    `verify-backup.sh` bu durumda yalnız uyarıp geçiyor (orada içerik kontrolü
 #    isteğe bağlı); burada geçmek, "doğrulanmış restore" iddiasını boşa çıkarır.
+AKIS_HATA="$(mktemp)"
 case "$dosya" in
   *.enc)
     [ -n "${GEO_BACKUP_ENC_PASSPHRASE:-}" ] || \
       notify_fail "yedek şifreli ama GEO_BACKUP_ENC_PASSPHRASE yok; restore denenemedi. Dosya: $dosya"
-    akis() { openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$dosya" 2>/dev/null | gzip -dc 2>/dev/null; }
+    # ⚠️⚠️ STDERR YUTULMUYOR (2026-08-22 ikinci denetim). Eskiden `2>/dev/null`
+    #    idi: yanlış passphrase ya da bozuk gzip, boru hattı psql tarafında
+    #    patlayınca "psql restore BAŞARISIZ" gibi görünüyordu ve alarm metni
+    #    YANLIŞ HALKAYI suçluyordu. Bu, deponun "sağlayıcı hatasının yutulması"
+    #    sınıfının tekrarı. Artık ortak hata dosyasına yazılıyor.
+    akis() { openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$dosya" 2>>"$AKIS_HATA" | gzip -dc 2>>"$AKIS_HATA"; }
     ;;
   *)
-    akis() { gzip -dc "$dosya" 2>/dev/null; }
+    akis() { gzip -dc "$dosya" 2>>"$AKIS_HATA"; }
     ;;
 esac
 
@@ -111,10 +131,31 @@ esac
 #    patlıyor ve yedek SAPASAĞLAMKEN kritik alarm gidiyordu.
 #    Sahte kritik alarm, alarm sistemine güveni öldüren hata sınıfı; o yüzden
 #    burada BAŞARISIZLIK değil temiz çıkış var (`notify_fail` çağrılmıyor).
-if docker ps --filter "name=^${KAP}$" --filter "status=running" --format '{{.Names}}' 2>/dev/null | grep -q .; then
-  echo "Başka bir restore tatbikatı zaten koşuyor ($KAP); bu tur atlandı."
-  keep=1   # ⚠️ trap ÖTEKİNİN konteynerini silmesin
-  exit 0
+# ⚠️⚠️ ÇAKIŞMA KARARI KONTEYNERİN YAŞINA BAKIYOR (2026-08-22 ikinci denetim).
+#    08-21'de eklenen kontrol yalnız BAKIYOR, kilit ALMIYORDU: `docker ps` ile
+#    `docker rm -f` arasında ikinci bir koşucu geçebiliyor ve koşulsuz `rm -f`
+#    birincinin konteynerini öldürüyordu (TOCTOU). Ölçüldü, sahte docker ile:
+#      docker ps ... (boş: A henüz run yapmadı)
+#      docker rm -f  <- A'nın konteynerini SİLER
+#      docker run    -> Conflict, exit 125 -> sahte kritik alarm
+#    İkinci ve daha sinsi sorun: `--keep` ile bırakılan bir konteyner SONSUZA
+#    kadar ayakta kalıyor ve ondan sonraki HER haftalık tur "atlandı" deyip
+#    `exit 0` veriyordu. Restore tatbikatı sessizce durur ve kimse fark etmez.
+# ⚠️ ÇÖZÜM: koşan konteyner GENÇSE gerçek bir tatbikattır, atla; ESKİYSE
+#    artıktır, temizle ve devam et. Böylece hem çakışma korunuyor hem tatbikat
+#    kalıcı olarak susmuyor.
+BAYAT_SN="${GEO_DRILL_BAYAT_SN:-7200}"   # 2 saat: en uzun tatbikatın çok üstünde
+mevcut_baslangic="$(docker inspect -f '{{.State.StartedAt}}' "$KAP" 2>/dev/null || true)"
+if [ -n "$mevcut_baslangic" ] \
+   && [ "$(docker inspect -f '{{.State.Running}}' "$KAP" 2>/dev/null || echo false)" = "true" ]; then
+  baslangic_sn="$(date -d "$mevcut_baslangic" +%s 2>/dev/null || echo 0)"
+  yas_sn=$(( $(date +%s) - baslangic_sn ))
+  if [ "$baslangic_sn" -gt 0 ] && [ "$yas_sn" -lt "$BAYAT_SN" ]; then
+    echo "Başka bir restore tatbikatı koşuyor ($KAP, ${yas_sn} sn önce başladı); bu tur atlandı."
+    keep=1   # ⚠️ trap ÖTEKİNİN konteynerini silmesin
+    exit 0
+  fi
+  echo "UYARI: bayat tatbikat konteyneri bulundu ($KAP, ${yas_sn} sn); temizlenip devam ediliyor." >&2
 fi
 docker rm -f "$KAP" >/dev/null 2>&1 || true
 # ⚠️ Parola her turda RASTGELE ve dışarı hiç çıkmıyor; port da yayınlanmıyor.
@@ -155,7 +196,12 @@ hata_dosyasi="$(mktemp)"
 if ! akis | docker exec -i -e PGPASSWORD="$drill_pw" "$KAP" \
       psql -v ON_ERROR_STOP=1 -q -U geosaas -d geosaas > "$hata_dosyasi" 2>&1; then
   ozet="$(tail -5 "$hata_dosyasi" | tr '\n' ' ' | cut -c1-400)"
+  # ⚠️ Boru hattının İLK halkası (openssl/gzip) patladıysa suçlu psql değil.
+  akis_ozet="$(tail -3 "$AKIS_HATA" 2>/dev/null | tr '\n' ' ' | cut -c1-200)"
   rm -f "$hata_dosyasi"
+  if [ -n "$akis_ozet" ]; then
+    notify_fail "restore BAŞARISIZ (çözme/açma adımı). Dosya: $dosya | akış hatası: $akis_ozet | psql: $ozet"
+  fi
   notify_fail "psql restore BAŞARISIZ. Dosya: $dosya | son hata: $ozet"
 fi
 rm -f "$hata_dosyasi"
@@ -190,12 +236,47 @@ calisma="$(sorgu 'select count(*) from "Workspace"')"
 [ -n "$kullanici" ] && [ "$kullanici" -ge 1 ] 2>/dev/null || \
   notify_fail "geri yüklenen veritabanında hiç kullanıcı yok; yanlış/boş dump"
 
+# ─── 6) GERÇEK PROSEDÜRÜN KOŞULU: DOLU HEDEFE YÜKLEME ───
+# ⚠️⚠️ BU ADIM OLMADAN TATBİKAT YANLIŞ ŞEYİ DOĞRULUYORDU (2026-08-22 ikinci
+#    denetim, KATASTROFİK bulgu). Buraya kadarki her şey BOŞ bir konteynere
+#    yükleme sınıyor. Ama BELGELENMİŞ hiçbir geri yükleme hedefi boş DEĞİL:
+#    `docker-compose.yml` api'yi `sh -c "npx prisma migrate deploy && node
+#    server.js"` ile açıyor, yani servisler kalkar kalkmaz 52 tablo kuruluyor.
+#    `--clean --if-exists` taşımayan bir dump o hedefte şöyle düşüyordu:
+#      ERROR:  relation "User" already exists
+#      psql cikis kodu 3 (ON_ERROR_STOP=1) -> "üretime yükleme BAŞARISIZ"
+#      müşteri verisinin SIFIR satırı gelir.
+#    Yani elimizde doğrulanmış restore değil, doğrulanmış BAŞKA BİR ŞEY vardı:
+#    "RESTORE DOĞRULANDI" çıktısı gerçek prosedürü hiç sınamıyordu.
+#    Çözüm basit ve tam: AYNI dump'ı, AZ ÖNCE DOLDURDUĞUMUZ veritabanına bir kez
+#    daha yükle. Dolu hedef koşulu birebir bu.
+# ⚠️ Süre RTO'ya KATILMIYOR: RTO ölçümü ilk yüklemede, bu ek bir doğrulama.
+ikinci_hata="$(mktemp)"
+: > "$AKIS_HATA"
+if ! akis | docker exec -i -e PGPASSWORD="$drill_pw" "$KAP" \
+      psql -v ON_ERROR_STOP=1 -q -U geosaas -d geosaas > "$ikinci_hata" 2>&1; then
+  ozet2="$(tail -5 "$ikinci_hata" | tr '\n' ' ' | cut -c1-400)"
+  rm -f "$ikinci_hata"
+  notify_fail "DUMP DOLU HEDEFE YÜKLENEMİYOR. Gerçek kurtarma hedefi boş DEĞİL (api açılışta \
+prisma migrate deploy koşuyor), yani bu yedekle üretim geri getirilemez. \
+Dump'ın --clean --if-exists ile alındığından emin ol. Dosya: $dosya | hata: $ozet2"
+fi
+rm -f "$ikinci_hata"
+
+# ⚠️ İkinci yükleme sonrası veri hâlâ tutarlı mı: `--clean` DROP+CREATE yapıyor,
+#    yani satır sayıları AYNI kalmalı. Katlanma, dump'ın DROP'suz olduğunu ve
+#    verinin iki kez eklendiğini gösterir.
+kullanici2="$(sorgu 'select count(*) from "User"')"
+[ "$kullanici2" = "$kullanici" ] || \
+  notify_fail "dolu hedefe ikinci yüklemede kullanıcı sayısı değişti ($kullanici -> $kullanici2); dump idempotent değil"
+
 echo "OK: RESTORE DOĞRULANDI"
 echo "  dosya          : $dosya ($boyut, $yas_h saat önce)"
 echo "  restore süresi : ${sure} sn   <- RTO ölçümü"
 echo "  tablo          : $tablo"
 echo "  son migration  : ${son_migr:-?}"
 echo "  User / Workspace: $kullanici / ${calisma:-?}"
+echo "  dolu hedefe yükleme: OK   <- gerçek kurtarma koşulu"
 
 # ⚠️ TREND İÇİN TEK SATIR. RTO'nun veriyle birlikte nasıl büyüdüğünü ancak
 #    biriken bu satırlar gösteriyor; tek seferlik çıktı gösteremez.

@@ -19,3 +19,16 @@ wp-plugin/*.zip
 # calismaz; kopyalanirsa `engineClient` onu bulur ve "Exec format error" verir.
 site-graph-core/build
 site-graph-core/build-*
+
+# ⚠️⚠️ YEDEKLER İMAJA GİRMESİN (2026-08-22 güvenlik denetimi bulgusu).
+#    `Dockerfile` `COPY . .` yapıyor ve `docker compose build api` build
+#    context'ini /opt/geo-saas'tan alıyor; `deploy-local.sh` rsync'i `backups`i
+#    bilerek hariç tuttuğu için o dizin sunucuda DURUYOR. Sonuç: geosaas-app
+#    imajının içinde /app/backups altında 14 günlük TAM ÜRETİM VERİTABANI
+#    dökümleri taşınıyordu. `Dockerfile` `chown -R node:node /app` yaptığı için
+#    uygulama kullanıcısı da okuyabiliyor, yani `backup-db.sh`teki `chmod 600`
+#    imaja kopyalanınca anlamını yitiriyordu. Aynı imajı `worker` de kullanıyor:
+#    bir imaj sızıntısı ya da konteyner içi RCE, doğrudan tüm müşteri
+#    veritabanına erişim demekti. Ayrıca veri büyüdükçe her build context'i
+#    şişiyordu.
+backups

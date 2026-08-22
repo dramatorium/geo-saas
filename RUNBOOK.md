@@ -127,6 +127,32 @@ scripts/ops/healthcheck.sh
 veriyi bozuk veriyle değiştirme riskidir. Şifreli yedekte (`.enc`) 4. adım:
 `openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in <dosya> | gzip -dc | ...`
 
+⚠️⚠️ **HEDEF BOŞ DEĞİL, DUMP BUNA GÖRE ALINMALI (2026-08-22 denetim bulgusu).**
+3. adım yalnız `api`/`worker`ı durduruyor, şemayı düşürmüyor; şema zaten
+kuruludur çünkü `docker-compose.yml` api'yi
+`sh -c "npx prisma migrate deploy && node server.js"` ile açıyor. `--clean`
+taşımayan bir dump bu hedefte şöyle düşer:
+
+```
+ERROR:  relation "User" already exists
+psql çıkış kodu 3 (ON_ERROR_STOP=1)  ->  müşteri verisinin SIFIR satırı gelir
+```
+
+**2026-08-22'den sonra alınan yedekler** `pg_dump --clean --if-exists` ile
+alınıyor ve dolu hedefe sorunsuz yükleniyor; `restore-drill.sh` bunu her turda
+ayrıca sınıyor ("dolu hedefe yükleme: OK" satırı).
+
+**Daha ESKİ bir yedekten dönüyorsan** (bayraksız alınmış), 4. adımdan önce şemayı
+düşür:
+
+```bash
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U geosaas -d geosaas \
+  -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+```
+
+⚠️ Bu komut **veriyi siler**. Yalnız 1. adımdaki taze yedeği aldıysan ve
+2. adımdaki tatbikat geçtiyse çalıştır.
+
 ### 4.2 VPS tamamen gitti, yeni makinede ayağa kaldır
 
 ```bash

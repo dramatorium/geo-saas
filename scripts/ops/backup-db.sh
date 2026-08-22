@@ -14,11 +14,36 @@ mkdir -p "$BACKUP_DIR"
 
 timestamp="$(date -u '+%Y%m%dT%H%M%SZ')"
 base="$BACKUP_DIR/geosaas-db-$timestamp.sql.gz"
-tmp="$base.tmp"
+# ⚠️⚠️ GECICI DOSYA GLOB'UN DISINDA (2026-08-22 denetim bulgusu). Eskiden
+#    `$base.tmp` idi ve bu ad `geosaas-db-*.sql.gz*` globuna UYUYORDU. Olculdu:
+#    uc dosyali dizinde `ls -1t | head -1` yarim `.tmp` dosyasini seciyor.
+#    Sonucu: yedek kosarken (ya da yarida olmus bir kosumdan kalan dosya varken)
+#    `verify-backup.sh` ve `restore-drill.sh` YARIM dosyayi okuyup sahte
+#    "yedek bozuk" kritik alarmi veriyor ya da tazelik kontrolunu yaniltiyordu.
+mkdir -p "$BACKUP_DIR/.gecici"
+tmp="$BACKUP_DIR/.gecici/$(basename "$base").part"
 
 echo "Postgres yedegi aliniyor: $base"
 
-docker compose exec -T postgres pg_dump -U geosaas -d geosaas </dev/null | gzip -9 > "$tmp"
+# ⚠️⚠️ `--clean --if-exists` ZORUNLU (2026-08-22 denetim bulgusu). Bu bayraklar
+#    olmadan dump YALNIZ boş bir veritabanina yuklenebiliyordu, ama BELGELENMIS
+#    her geri yukleme hedefi DOLU: `docker-compose.yml` api konteynerini
+#    `sh -c "npx prisma migrate deploy && node server.js"` ile aciyor, yani
+#    servisler kalkar kalkmaz 52 tablonun tamami kuruluyor. Sonuc, gercek
+#    prosedurde:
+#      ERROR:  relation "User" already exists
+#      psql cikis kodu 3 (ON_ERROR_STOP=1) -> "uretime yukleme BASARISIZ"
+#      musteri verisinin SIFIR satiri geliyor.
+#    Yani sistemin tek geri donus yolu, tam da felaket aninda calismiyordu.
+#    `restore-drill.sh` bunu goremiyordu cunku onun hedefi BOS bir konteyner;
+#    "RESTORE DOGRULANDI" ciktisi gercek prosedürü hic sinamiyordu.
+# ⚠️ `--if-exists`: `--clean` tek basina, olmayan nesne icin DROP uretip hata
+#    verir (temiz hedefte). Ikisi birlikte hem dolu hem bos hedefte calisiyor.
+# ⚠️ ESKI DUMP'LAR (bu tarihten once alinmis) bu bayraklari TASIMIYOR. Onlari
+#    dolu bir hedefe yuklemeden once semayi dusurmek gerekiyor:
+#      DROP SCHEMA public CASCADE; CREATE SCHEMA public;
+#    RUNBOOK 4.1 bu adimi tarif ediyor.
+docker compose exec -T postgres pg_dump --clean --if-exists -U geosaas -d geosaas </dev/null | gzip -9 > "$tmp"
 
 # Butunluk dogrulamasi DUZ gzip uzerinde (sifrelemeden ONCE): bozuk/yarim gzip'i ASLA gecerli sayma.
 if ! gzip -t "$tmp" 2>/dev/null; then
@@ -72,10 +97,33 @@ elif [ -n "${GEO_BACKUP_RSYNC_DEST:-}" ]; then
   fi
 fi
 
+# ⚠️⚠️ OFF-SITE ARIZASI ARTIK WEBHOOK'A DA GIDIYOR (2026-08-22 ikinci denetim).
+#    Eskiden YALNIZ `HEALTHCHECK_FAIL_URL` ping'leniyordu ve `install-cron.sh`
+#    yedek cron'una webhook adresini HIC gecirmiyordu; ikisi birleşince arıza
+#    tamamen sessiz kaliyor ve betik exit 0 veriyordu. Off-site'in butun amaci
+#    sunucunun olmesi: kopya alinamiyorsa bunu HEMEN bilmek gerekiyor.
+# ⚠️ Yerel yedek yine BASARILI sayiliyor (exit 0): off-site kopyalanamadi diye
+#    alinan yedegi cope atmanin anlami yok.
+uyar_offsite() {
+  local reason="$1" body guvenli
+  echo "UYARI: off-site yedek $reason" >&2
+  if [ -n "${ALERT_WEBHOOK_URL:-}" ]; then
+    guvenli="$(printf '%s' "$reason" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\r' | tr '\n' ' ')"
+    body=$(printf '{"text":"⚠️ *Off-site yedek kopyasi BASARISIZ*\\n%s","level":"warning","service":"geo-saas"}' "$guvenli")
+    curl -fsS -m 5 -H 'Content-Type: application/json' -d "$body" "$ALERT_WEBHOOK_URL" >/dev/null 2>&1 \
+      || echo "UYARI: alarm webhook'una gonderilemedi" >&2
+  fi
+  [ -n "${HEALTHCHECK_FAIL_URL:-}" ] && curl -fsS -m 5 "$HEALTHCHECK_FAIL_URL" >/dev/null 2>&1 || true
+  return 0
+}
+
 case "$offsite" in
-  BASARISIZ*)
-    echo "UYARI: off-site yedek $offsite" >&2
-    [ -n "${HEALTHCHECK_FAIL_URL:-}" ] && curl -fsS -m 5 "$HEALTHCHECK_FAIL_URL" >/dev/null 2>&1 || true
+  BASARISIZ*) uyar_offsite "$offsite" ;;
+  atlandi*)
+    # ⚠️ "Yapilandirilmamis" durumu da SESSIZ kalmamali: operator RUNBOOK'u
+    #    uygulayip "off-site kuruldu" sanabilir (olculdu: install-cron .env
+    #    okumadigi icin degisken cron satirina hic gecmiyordu).
+    echo "UYARI: off-site hedefi yapilandirilmamis; yedek YALNIZ bu sunucuda." >&2
     ;;
   *) echo "off-site: $offsite" ;;
 esac

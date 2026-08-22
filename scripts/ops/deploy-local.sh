@@ -20,16 +20,54 @@ RSYNC_EXCLUDES=(--exclude='.env' --exclude='Caddyfile' --exclude='.git' --exclud
 [ -d "$DIR" ] || { echo "❌ hedef dizin yok: $DIR"; exit 1; }
 
 echo "→ [1/4] mevcut sürüm yedekleniyor (rollback için)..."
-rm -rf "$PREV"; mkdir -p "$PREV"
-rsync -a "${RSYNC_EXCLUDES[@]}" "$DIR"/ "$PREV"/
+# ⚠️⚠️ RSYNC ÇIKIŞ KODU KONTROL EDİLİYOR VE KOPYA ATOMİK (2026-08-22 denetim
+#    bulgusu). Eski kod önce `rm -rf "$PREV"` yapıp sonra rsync'i KONTROLSÜZ
+#    çalıştırıyordu (`set -e` yok). Ölçüldü, izole kum havuzunda rsync
+#    "No space left on device" (28) döndürdüğünde:
+#      · rsync yarıda kesildi, hata YUTULDU, betik devam etti
+#      · sağlık başarısız olunca geri alma `$PREV`i `--delete` ile üretime
+#        yazdı ve YARIM kopyada olmayan dosyalar ÜRETİMDEN SİLİNDİ
+#      · çalışan eski sürüm zaten `rm -rf` ile yok edilmişti
+#    Sonuç: site komple kapalı, geri dönülecek kopya yok. Tek VPS'te disk
+#    dolması gerçek bir senaryo ve döngüsel: `docker image prune` yalnız BAŞARI
+#    yolunda koşuyor, yani başarısız deploy'lar çöp biriktiriyor, disk doluyor,
+#    sonraki başarısız deploy üretim kodunu siliyor.
+# ⚠️ ÖNCE YENİ KOPYA, SONRA ESKİYİ DEĞİŞTİR: `$PREV` ancak eksiksiz bir kopya
+#    hazır olduğunda değişiyor. Böylece rsync patlarsa elde ÖNCEKİ geçerli
+#    yedek duruyor.
+rm -rf "$PREV.new"
+mkdir -p "$PREV.new"
+if ! rsync -a "${RSYNC_EXCLUDES[@]}" "$DIR"/ "$PREV.new"/; then
+  rm -rf "$PREV.new"
+  echo "❌ mevcut sürüm yedeklenemedi (rsync). Geri alınacak kopya olmadan deploy edilmez." >&2
+  exit 1
+fi
+rm -rf "$PREV"
+mv "$PREV.new" "$PREV"
 
 echo "→ [2/4] pre-deploy veritabanı yedeği..."
 cd "$DIR"
 mkdir -p backups
-backup="backups/geosaas-db-predeploy-$(date -u '+%Y%m%dT%H%M%SZ').sql.gz"
-if docker compose exec -T postgres pg_dump -U geosaas -d geosaas </dev/null | gzip -9 > "$backup"; then
+# ⚠️⚠️ AYRI DİZİN (2026-08-22 denetim bulgusu). Dump eskiden
+#    `backups/geosaas-db-predeploy-*.sql.gz` adıyla yazılıyordu ve bu ad,
+#    `verify-backup.sh` ile `restore-drill.sh`in globuna (`geosaas-db-*.sql.gz*`)
+#    UYUYORDU. Ölçüldü: 20 Ağustos tarihli günlük yedek + 21 Ağustos tarihli
+#    predeploy dump varken `ls -1t | head -1` PREDEPLOY dosyasını seçiyor.
+#    Sonucu: günlük yedek cron'u haftalarca ölü kalabilir ve `main`'e her push
+#    bir predeploy dump ürettiği için "yedek taze" alarmı HİÇ çalmaz.
+#    ⚠️ İkinci bedeli: predeploy dump'ları ŞİFRELENMİYOR, yani şifreleme
+#       politikası deploy başına bir düz metin tam veritabanı dökümüyle
+#       deliniyordu. Ayrı dizin + 600 izni bunu sınırlıyor.
+mkdir -p backups/predeploy
+backup="backups/predeploy/predeploy-$(date -u '+%Y%m%dT%H%M%SZ').sql.gz"
+# ⚠️ `--clean --if-exists`: geri alma hedefi DOLU (api açılışta migration
+#    koşuyor). Bayraksız dump dolu hedefte "relation already exists" ile düşer.
+if docker compose exec -T postgres pg_dump --clean --if-exists -U geosaas -d geosaas </dev/null | gzip -9 > "$backup"; then
   chmod 600 "$backup"
-  find backups -type f -name 'geosaas-db-*.sql.gz' -mtime +14 -delete
+  # ⚠️ Saklama süresi ORTAK değişkenden (2026-08-22). Sabit `-mtime +14`,
+  #    `backup-db.sh`teki `GEO_BACKUP_KEEP_DAYS` ile çelişiyordu: operatör 30
+  #    güne çıkarsa `main`e her push 15-30 gün arası yedekleri sessizce silerdi.
+  find backups/predeploy -type f -name 'predeploy-*.sql.gz' -mtime "+${GEO_BACKUP_KEEP_DAYS:-14}" -delete
   echo "    yedek: $backup"
 else
   rm -f "$backup"
@@ -74,9 +112,20 @@ saglik_ok() {
   #       GEO_HEALTH_TOKEN üretimde ayarlı değildi ve her deploy'u kırmak,
   #       eklenen korumadan çok daha büyük zarar verirdi. Jeton ayarlanınca
   #       kontrol kendiliğinden devreye giriyor.
+  # ⚠️⚠️ İKİ AD DA OKUNUYOR (2026-08-22 denetim bulgusu). `.env` içinde YALNIZ
+  #    `GEO_HEALTH_TOKEN=` aranıyordu, ama uygulamanın okuduğu ad
+  #    `HEALTH_CHECK_TOKEN` (`middleware/healthAuth.js`) ve üretim `.env`inde
+  #    olan da o. Ölçüldü: gerçekçi bir `.env` ile okunan değer BOŞ, yani
+  #    `/deep` bağımlılık kontrolü hiç koşmuyordu. RUNBOOK tablosunda "kapandı"
+  #    diye yazılı bir koruma, pratikte kapalıydı.
+  #    Bu, tam olarak bu depoda tekrar eden "yanlış alan adı oku, `undefined` al,
+  #    sessizce atla" sınıfının ops katmanındaki tekrarı.
+  # ⚠️ Değerdeki tırnaklar soyuluyor: `.env`te `HEALTH_CHECK_TOKEN="abc"` yazımı
+  #    yaygın ve tırnaklı jeton başlıkta eşleşmez (yine sessiz 401 olurdu).
   local token="${GEO_HEALTH_TOKEN:-}"
   if [ -z "$token" ] && [ -f "$DIR/.env" ]; then
-    token="$(grep -E '^GEO_HEALTH_TOKEN=' "$DIR/.env" | cut -d= -f2- | tr -d '\r')"
+    token="$(grep -E '^(HEALTH_CHECK_TOKEN|GEO_HEALTH_TOKEN)=' "$DIR/.env" \
+      | head -1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//")"
   fi
   if [ -n "$token" ]; then
     local deep
@@ -103,7 +152,7 @@ saglik_ok() {
         ;;
     esac
   else
-    echo "  ⚠ GEO_HEALTH_TOKEN yok -> bağımlılık kontrolü ATLANDI (bkz. RUNBOOK.md)" >&2
+    echo "  ⚠ sağlık jetonu yok (HEALTH_CHECK_TOKEN / GEO_HEALTH_TOKEN) -> bağımlılık kontrolü ATLANDI (bkz. RUNBOOK.md)" >&2
   fi
 
   # 5. KİMLİK DOĞRULAMA GERÇEKTEN BAĞLI MI: korumalı bir uç jetonsuz 401
@@ -171,16 +220,35 @@ if ! docker compose build landing; then
   echo "  ❌ BUILD BASARISIZ (landing) — deploy DURDURULDU, üretim eski sürümde kaldı."
   exit 1
 fi
-docker compose up -d api landing worker || true
+# ⚠️⚠️ `|| true` KALDIRILDI (2026-08-22 denetim bulgusu). Ölçüldü: `up`
+#    başarısız olduğunda (örn. "driver failed programming external
+#    connectivity") ESKİ konteynerler ayakta kaldığı için üç sağlık kontrolü de
+#    yeşil dönüyor ve betik "✅ SAĞLIK OK — deploy başarılı" deyip 0 ile
+#    çıkıyordu. CI yeşil, kod hiç değişmemiş. Bu dosyanın kendi yorumu
+#    (build adımları için) tam olarak "en kötü hata türü bu" diyor; kapı
+#    `build`e konmuş, `up`a konmamıştı. Bir güvenlik yaması ya da ödeme
+#    düzeltmesi yayına çıktı sanılıp çıkmayabilirdi.
+if ! docker compose up -d api landing worker; then
+  echo "  ❌ KONTEYNERLER BAŞLATILAMADI (docker compose up) — yeni kod ÇALIŞMIYOR." >&2
+  echo "     Sağlık kontrolü ESKİ konteynerlere bakıp yeşil dönerdi; geri alınıyor." >&2
+  baslatma_hatasi=1
+fi
 
-# ⚠️ 90 → 150sn: artık iki konteyner ayağa kalkıyor, Next'in soğuk başlangıcı
-#    birkaç saniye alıyor.
-echo "  · sağlık kontrolü — api + ön kapı + /sss (en fazla ~150sn)..."
 ok=0
-for i in $(seq 1 30); do
-  sleep 5
-  if saglik_ok; then ok=1; break; fi
-done
+if [ "${baslatma_hatasi:-0}" = "1" ]; then
+  # ⚠️ SAĞLIK DÖNGÜSÜ ATLANIYOR: `up` başarısızsa ayakta olan şey ESKİ
+  #    konteynerler ve onlara bakan kontrol YEŞİL dönerdi. Yeşil bir kontrol,
+  #    "yeni kod koşuyor" demek DEĞİL.
+  echo "  · sağlık kontrolü atlandı (konteynerler başlatılamadı)."
+else
+  # ⚠️ 90 → 150sn: artık iki konteyner ayağa kalkıyor, Next'in soğuk başlangıcı
+  #    birkaç saniye alıyor.
+  echo "  · sağlık kontrolü — api + ön kapı + /sss (en fazla ~150sn)..."
+  for i in $(seq 1 30); do
+    sleep 5
+    if saglik_ok; then ok=1; break; fi
+  done
+fi
 
 if [ "$ok" = "1" ]; then
   echo "  ✅ SAĞLIK OK — deploy başarılı."
@@ -196,6 +264,22 @@ if [ "$ok" = "1" ]; then
 fi
 
 echo "  ❌ SAĞLIK BAŞARISIZ — OTOMATİK GERİ ALINIYOR (rollback)..."
+# ⚠️⚠️ GERİ ALMA KAYNAĞI ÖNCE DOĞRULANIYOR (2026-08-22 denetim bulgusu).
+#    `rsync --delete` ile yarım bir kaynaktan yazmak, kaynakta OLMAYAN her
+#    dosyayı ÜRETİMDEN SİLER. Yedekleme adımı artık kontrol ediliyor (yukarıda),
+#    ama disk/izin sorunu başka bir yolla da yarım kopya bırakabilir. Geri alma
+#    son çare; son çarenin kendisi zarar veremez olmalı.
+#    ⚠️ Kontrol MİNİMUM ama anlamlı: bu üçü yoksa kopya kesinlikle kullanılamaz.
+eksik=""
+for zorunlu in server.js package.json services; do
+  [ -e "$PREV/$zorunlu" ] || eksik="$eksik $zorunlu"
+done
+if [ -n "$eksik" ]; then
+  echo "  🆘 GERİ ALMA İPTAL: yedek kopya eksik ($eksik)." >&2
+  echo "     Yarım kaynaktan --delete ile yazmak üretim kodunu SİLERDİ." >&2
+  echo "     Üretim şu anki (sağlıksız) sürümde; elle müdahale gerekiyor." >&2
+  exit 1
+fi
 rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$PREV"/ "$DIR"/
 docker compose up -d --build api landing worker || true
 rok=0

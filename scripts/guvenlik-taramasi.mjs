@@ -60,20 +60,86 @@ export const KABUL_EDILEN_YUKSEK = Object.freeze({
  */
 export const SIR_DESENLERI = Object.freeze([
   ['AWS erişim anahtarı', /\bAKIA[0-9A-Z]{16}\b/g],
-  ['OpenAI anahtarı', /\bsk-[A-Za-z0-9]{40,}\b/g],
+  /* ⚠️⚠️ `sk-proj-` BİÇİMİ (2026-08-22 ikinci denetim bulgusu). Eski desen
+     `sk-` sonrası YALNIZ alfanümerik istiyordu ve OpenAI'nin bugün ürettiği
+     `sk-proj-...` anahtarları (tire içeriyor) HİÇ yakalanmıyordu. Ölçüldü:
+       \bsk-[A-Za-z0-9]{40,}\b  ·  sk-proj-... eşleşti? false
+     Kardeş Anthropic deseni `[-_]` içerdiği için doğru çalışıyordu, yani kusur
+     tek desende ve sessizdi. */
+  ['OpenAI anahtarı', /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b/g],
   ['Anthropic anahtarı', /\bsk-ant-[A-Za-z0-9\-_]{30,}\b/g],
   ['Google API anahtarı', /\bAIza[0-9A-Za-z\-_]{35}\b/g],
   ['Slack jetonu', /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/g],
   ['Özel anahtar bloğu', /-----BEGIN (?:RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----/g],
   ['JWT', /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g],
   ['gizli atama', /(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['"]([A-Za-z0-9+/=_-]{16,})['"]/gi],
+  /* ⚠️⚠️ TIRNAKSIZ ATAMALAR (2026-08-22 ikinci denetim bulgusu). Yukarıdaki
+     desen değeri TIRNAK İÇİNDE arıyor, ama `.env` ve YAML'de yaygın biçim
+     tırnaksız: `POSTGRES_PASSWORD: <parola>`, `OPENAI_API_KEY=sk-proj-...`.
+     Ayrıca değer sınıfı `[A-Za-z0-9+/=_-]` idi, yani sembol içeren parolalar
+     (`Xk9!mQ2#vLp8@wZ4`) tamamen kaçıyordu. */
+  /* ⚠️ AD YALNIZ BÜYÜK_HARF, DEĞER İFADE OLAMAZ. İlk deneme büyük/küçük harf
+     duyarsızdı ve JS nesne alanlarını (`refreshToken: prisma...`) sır sandı:
+     43 yalancı pozitif. Bu dosyanın kendi kuralı bunu reddediyor, "okunmayan
+     tarama olmayan taramadır". Env/YAML sözleşmesi BÜYÜK_HARF; tırnaklı JS
+     atamaları zaten üstteki desende. Değerde `.`/`(`/`,` varsa bu bir kod
+     ifadesidir, sır değil. */
+  /* ⚠️ `[ \t]*`, `\s*` DEĞİL: `\s` satır sonunu da yiyor ve `TOKEN=` gibi BOŞ
+     değerli bir satırda regex SONRAKİ satırın değişken adını "değer" sanıyordu
+     (ölçüldü: `.env.example`te 5 yalancı pozitif, hepsi bir alt satırın adı). */
+  ['tırnaksız gizli atama', /^[ \t]*(?:export[ \t]+)?[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|API_?KEY|TOKEN|PASSPHRASE)[ \t]*[:=][ \t]*([^\s'"(),.;]{12,})[ \t]*$/gm],
+  /* ⚠️ BAĞLANTI DİZGESİNDE PAROLA: `postgresql://user:parola@host` biçimi
+     hiçbir anahtar adı taşımıyor, yani ad tabanlı desenlerin hepsini atlıyor. */
+  ['bağlantı dizgesinde parola', /\b[a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:([^\s:@/]{8,})@/gi],
+  /* ⚠️ BU DEPOYA ÖZGÜ ADLAR. Kaybı geri alınamaz olan ikisi (`GSC_TOKEN_ENC_KEY`
+     şifreli sağlayıcı jetonlarını, `GEO_BACKUP_ENC_PASSPHRASE` yedekleri
+     açıyor) ada göre de aranıyor; biçimleri serbest olduğu için genel
+     desenlere güvenmek yeterli değil. */
+  ['okami sırrı', /\b(?:GSC_TOKEN_ENC_KEY|GEO_BACKUP_ENC_PASSPHRASE|JWT_SECRET|IYZICO_(?:API_KEY|SECRET_KEY))[ \t]*[:=][ \t]*['"]?([^\s'";]{12,}?)['"]?[ \t]*;?[ \t]*$/gm],
 ]);
 
 /* ⚠️ TEST/ÖRNEK DEĞERLERİ ELENİYOR. Bunlar bilerek depoda ve sır değil; elenmezse
    tarama her koşuda kırmızı verir ve kapatılır. Ayrım DEĞERİN KENDİSİNDE
    (`test-`, `ornek-`, `changeme` gibi), dosya yolunda değil: yol bazlı muafiyet
    `test/` altına konmuş GERÇEK bir sırrı da geçirirdi. */
-const SAHTE_DEGER = /^(test|ornek|example|dummy|sample|fake|sahte|changeme|placeholder|your|xxx)[-_.]?/i;
+const SAHTE_DEGER = /^(test|ornek|example|dummy|sample|fake|sahte|changeme|change-me|placeholder|your|xxx)[-_.]?/i;
+
+/**
+ * Değerin SIR OLAMAYACAĞINI gösteren biçimler.
+ *
+ * ⚠️⚠️ NEDEN AYRI BİR KAPI (2026-08-22). Tırnaksız atama desenleri eklendiğinde
+ *    tarama 0'dan 23 bulguya çıktı ve YİRMİ ÜÇÜ DE yer tutucuydu:
+ *      `__en_az_32_karakter_rastgele__`  (.env.production.example)
+ *      `<uzun-rastgele>`                 (RUNBOOK.md)
+ *      `${POSTGRES_PASSWORD}`            (docker-compose.yml — değer değil, REFERANS)
+ *      `env.JWT_SECRET`                  (middleware/auth.js — kod, veri değil)
+ *    Bu dosyanın kendi kuralı burada belirleyici: "Okunmayan tarama, olmayan
+ *    taramadır". 23 sürekli yalancı pozitif, taramanın kapatılması demekti.
+ * ⚠️ Ayrım YİNE DEĞERİN KENDİNDE, dosya yolunda değil: `.env.example` muaf
+ *    tutulsaydı oraya kazara yazılmış GERÇEK bir sır da geçerdi.
+ */
+const DEGER_OLAMAZ = [
+  /^\$\{/,            // ${DEGISKEN} — kabuk/compose referansi
+  /^__.*__$/,          // __yer_tutucu__
+  /^<.*>$/,            // <yer-tutucu>
+  /^[A-Za-z_$][\w$]*(\.[\w$]+)+$/,  // env.JWT_SECRET — kod ifadesi
+  /* ⚠️ "Değer aslında bir DEĞİŞKEN ADI" kuralı KALDIRILDI: AWS anahtarları
+     (`AKIA...`) tamamı büyük harf ve o kural onları eliyordu, yani gerçek bir
+     sır sessizce geçiyordu. Ad-değer karışması zaten kaynağında çözüldü
+     (desendeki `\s*` satır sonunu geçiyordu, `[ \t]*` oldu). */
+  /^["']?["']?$/,      // bos
+  /* ⚠️ Bilinen GELİŞTİRME varsayılanları. `postgresql://postgres:postgres@localhost`
+     her `.env.example`te var ve sır değil; elenmezse tarama her koşuda kırmızı. */
+  /^(postgres|password|root|admin|secret|redis|geosaas|localhost)$/i,
+];
+
+/** Değer gerçekten sır adayı mı? */
+function sirAdayiMi(deger) {
+  const d = String(deger || '').trim();
+  if (!d) return false;
+  if (SAHTE_DEGER.test(d)) return false;
+  return !DEGER_OLAMAZ.some((r) => r.test(d));
+}
 
 /**
  * ⚠️⚠️ SATIR İÇİ KAÇIŞ KAPISI. Ad kalıbına uymayan meşru test verileri var:
@@ -139,7 +205,7 @@ export function sirTara({ dosyalar = izlenenDosyalar(), kok = KOK } = {}) {
       desen.lastIndex = 0;
       for (const m of icerik.matchAll(desen)) {
         const deger = m[1] || m[0];
-        if (SAHTE_DEGER.test(deger)) continue;
+        if (!sirAdayiMi(deger)) continue;
         const satirNo = icerik.slice(0, m.index).split('\n').length;
         if (izinliMi(icerik.split('\n'), satirNo)) continue;
         bulgular.push({
@@ -167,14 +233,28 @@ export function auditOku({ cwd = KOK } = {}) {
     return JSON.parse(cikti);
   } catch (err) {
     const ham = err?.stdout;
-    if (!ham) return null;
-    try { return JSON.parse(ham); } catch { return null; }
+    /* ⚠️⚠️ AĞ HATASI İLE ÖTEKİLER AYRILIYOR (2026-08-22 ikinci denetim bulgusu).
+       Eskiden HER hata `null`a çevriliyordu ve `null` "bu turda ATLANDI" demek,
+       yani KRİTİK kapısı da sessizce kapanıyordu. Ağ kesintisi için bu bilinçli;
+       ama bozuk `package-lock.json`, `maxBuffer` taşması ya da `npm`in hiç
+       bulunamaması da AYNI yola düşüyordu. "Çalıştıramadım" ile "kurulum bozuk"
+       aynı şey değil: ikincisi düzeltilmesi gereken bir arıza. */
+    if (!ham) {
+      const mesaj = String(err?.message || '');
+      const agHatasi = /ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNRESET|ENETUNREACH|network/i.test(mesaj);
+      return agHatasi ? null : { __hata: mesaj.slice(0, 300) };
+    }
+    try { return JSON.parse(ham); } catch { return { __hata: 'npm audit çıktısı JSON olarak ayrıştırılamadı' }; }
   }
 }
 
 /** Audit çıktısına politikayı uygular. */
 export function auditPolitikasi(rapor) {
   if (!rapor) return { calisti: false, kritik: [], kabulDisiYuksek: [], kabulEdilen: [], sayim: null };
+  /* ⚠️ Ağ dışı bir arıza: kapı ATLANMIYOR, açıkça hata veriliyor. */
+  if (rapor.__hata) {
+    return { calisti: false, bozuk: rapor.__hata, kritik: [], kabulDisiYuksek: [], kabulEdilen: [], sayim: null };
+  }
   const v = rapor.vulnerabilities || {};
   const kritik = [];
   const kabulDisiYuksek = [];
@@ -213,11 +293,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!process.argv.includes('--sadece-sir')) {
     console.log('\n── Bağımlılık taraması ──');
     const p = auditPolitikasi(auditOku());
-    if (!p.calisti) {
+    if (p.bozuk) {
+      /* Ağ dışı arıza: bu düzeltilmesi gereken bir şey, atlanacak bir şey değil. */
+      hata = 1;
+      console.log(`  ⛔ npm audit ÇALIŞMADI (ağ sorunu değil): ${p.bozuk}`);
+      console.log('     Bağımlılık kapısı doğrulanamadı; kurulumu düzeltmeden geçilmez.');
+    } else if (!p.calisti) {
       /* ⚠️ AĞ YOKSA KIRMIZI VERİLMİYOR ama SESSİZ de geçilmiyor: `npm audit` ağ
          istiyor ve geçici bir kesinti yüzünden dağıtımı durdurmak, güvenlik
          kazancından çok operasyonel zarar üretir. */
-      console.log('  ⚠️  npm audit çalıştırılamadı (ağ?); bağımlılık kapısı bu turda ATLANDI.');
+      console.log('  ⚠️  npm audit çalıştırılamadı (ağ); bağımlılık kapısı bu turda ATLANDI.');
     } else {
       console.log(`  sayım: ${JSON.stringify(p.sayim)}`);
       if (p.kabulEdilen.length) {

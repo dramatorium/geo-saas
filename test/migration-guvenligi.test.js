@@ -21,7 +21,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, existsSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { denetle, tabanda, TABAN_SON, TABAN_SAYISI, KURALLAR } from '../scripts/migration-lint.mjs';
+import { denetle, tabanda, TABAN_SON, TABAN_SAYISI, KURALLAR , TABAN_KLASORLERI } from '../scripts/migration-lint.mjs';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GERCEK = path.join(KOK, 'prisma', 'migrations');
@@ -176,10 +176,41 @@ test('izin YALNIZ adı geçen kurala geçerli, dosyanın tamamına değil', () =
 
 test('tabandaki migration denetimi KIRMIYOR ama raporlanıyor', () => {
   /* ⚠️ Taban değiştirilemez (Prisma checksum tutuyor), o yüzden kırmıyor;
-     ama görünmez de olmamalı, yoksa borç sessizce kaybolur. */
+     ama görünmez de olmamalı, yoksa borç sessizce kaybolur.
+     ⚠️ Klasör adı UYDURMA OLAMAZ (2026-08-22): taban artık ad karşılaştırması
+        değil, dondurulmuş bir LİSTE. Gerçek bir taban adı kullanılıyor. */
+  const tabanAdi = [...TABAN_KLASORLERI][0];
   const s = sahteMigrationlar({
-    '20260101000000_eski': 'CREATE INDEX "X_a_idx" ON "Eski"("a");',
+    [tabanAdi]: 'CREATE INDEX "X_a_idx" ON "Eski"("a");',
   }, (kok) => denetle({ kok }));
   assert.deepEqual(s.bulgular, [], 'devralınan taban denetimi kırdı.');
   assert.equal(s.devralinan.length, 1, 'devralınan bulgu raporlanmıyor; borç görünmez oluyor.');
+});
+
+test('⚠️⚠️ damgası ESKİ ama tabanda OLMAYAN migration denetimi KIRIYOR', () => {
+  /* Kapı `klasor <= TABAN_SON` idi, yani leksikografik: 20 Ağustos 18:00'den
+     önce açılıp sonra birleştirilen bir dal (ya da saati kaymış bir makine)
+     sessizce "devralınan" sayılıp denetimi kırmıyordu. Ölçüldü: içinde
+     `DROP TABLE "Payment"` olan `20260820170000_gec_kalan_dal` serbest geçti. */
+  const s = sahteMigrationlar({
+    '20260820170000_gec_kalan_dal': 'DROP TABLE "Payment";',
+  }, (kok) => denetle({ kok }));
+  assert.equal(s.devralinan.length, 0, 'yeni migration "devralınan" sayıldı: tabana kaçış yolu var');
+  assert.equal(s.bulgular.length, 1, 'eski damgalı yeni migration denetimi kırmıyor');
+  assert.equal(s.bulgular[0].kod, 'yikici');
+});
+
+test('⚠️⚠️ kurallar İFADE BAŞINA uygulanıyor (yeni tablo muafiyeti komşuyu kapatmıyor)', () => {
+  /* Desenler `[\s\S]{0,200}?` köprüsü taşıyor ve dosyanın tamamında aranınca
+     regex bir sonraki ifadedeki tehlikeli parçaya ulaşabiliyordu; hedef tablo
+     yanlış çözülüyor ve o tablo aynı migration'da yaratılmışsa muafiyet bulguyu
+     TAMAMEN düşürüyordu. Prisma tipik olarak tam bu biçimi üretiyor. */
+  const sql = 'CREATE TABLE "Yeni" ("id" TEXT NOT NULL, CONSTRAINT "Yeni_pkey" PRIMARY KEY ("id"));\n'
+    + 'ALTER TABLE "Yeni" ADD COLUMN "x" TEXT;\n'
+    + 'ALTER TABLE "User" ALTER COLUMN "email" SET NOT NULL;';
+  const s = sahteMigrationlar({ [YENI]: sql }, (kok) => denetle({ kok }));
+  assert.equal(s.bulgular.length, 1,
+    'komşu CREATE TABLE, var olan tablodaki kilitleyici DDL\'i gizledi');
+  assert.equal(s.bulgular[0].tablo, 'User');
+  assert.equal(s.bulgular[0].kod, 'not-null-tarama');
 });

@@ -15,7 +15,7 @@
  */
 import 'dotenv/config';
 import prisma from '../../services/db/prisma.js';
-import { takiliIsleriCoz, VARSAYILAN_ESIK_SAAT } from '../../services/maintenance/takiliIsler.js';
+import { takiliIsleriCoz, VARSAYILAN_ESIK_SAAT, VARSAYILAN_TAVAN } from '../../services/maintenance/takiliIsler.js';
 
 function argOku(ad, varsayilan) {
   const i = process.argv.indexOf(ad);
@@ -26,11 +26,21 @@ function argOku(ad, varsayilan) {
 
 const uygula = process.argv.includes('--uygula');
 const esikSaat = argOku('--saat', VARSAYILAN_ESIK_SAAT);
+/* ⚠️ TAVAN AYARLANABİLİR OLMALI (2026-08-22 denetim bulgusu). Sabit 500'dü ve
+   CLI'da seçenek yoktu; Redis kaybı senaryosunda birikim tavanı aşabiliyor. */
+const tavan = argOku('--tavan', VARSAYILAN_TAVAN);
 
-const sonuc = await takiliIsleriCoz({ esikSaat, uygula, db: prisma });
+const sonuc = await takiliIsleriCoz({ esikSaat, uygula, tavan, db: prisma });
 
 console.log(`Eşik: ${esikSaat} saat  ·  Kip: ${uygula ? 'UYGULA' : 'KURU KOŞU (yazma yok)'}`);
-console.log(`Takılı iş kaydı: ${sonuc.bulunan}`);
+console.log(`Takılı iş kaydı: ${sonuc.bulunan}${sonuc.bulunan >= tavan ? `  (TAVAN ${tavan})` : ''}`);
+/* ⚠️⚠️ TAVAN DOLDUYSA AÇIKÇA SÖYLE. Hem `bulunan` hem `kapatilan` tavanla
+   sınırlı; operatör "Kapatılan: 500 / 500" görüp işin BİTTİĞİNİ sanıyordu.
+   Sessiz kırpma, bu denetimde tekrar eden en pahalı sınıf. */
+if (sonuc.bulunan >= tavan) {
+  console.log(`  ⚠️ Tavan doldu: daha fazla takılı kayıt olabilir. Bitene kadar TEKRAR çalıştır`);
+  console.log('     (ya da --tavan ile yükselt).');
+}
 
 if (sonuc.bulunan === 0) {
   console.log('Takılı kayıt yok.');

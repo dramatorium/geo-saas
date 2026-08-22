@@ -21,9 +21,13 @@ notify_fail() {
   local reason="$1"
   printf 'BACKUP VERIFY FAILED: %s\n' "$reason" >&2
   if [ -n "${ALERT_WEBHOOK_URL:-}" ]; then
-    local body
-    body=$(printf '{"text":"🆘 *DB yedek dogrulama BASARISIZ*\\n%s","level":"critical","service":"geo-saas"}' "$reason")
-    curl -fsS -m 5 -H 'Content-Type: application/json' -d "$body" "$ALERT_WEBHOOK_URL" >/dev/null 2>&1 || true
+    local body guvenli
+    # ⚠️ JSON kacisi: kacislanmamis cift tirnak alarmi sessizce dusuruyordu
+    #    (restore-drill.sh ile ayni bulgu, 2026-08-22).
+    guvenli="$(printf '%s' "$reason" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\r' | tr '\n' ' ')"
+    body=$(printf '{"text":"🆘 *DB yedek dogrulama BASARISIZ*\\n%s","level":"critical","service":"geo-saas"}' "$guvenli")
+    curl -fsS -m 5 -H 'Content-Type: application/json' -d "$body" "$ALERT_WEBHOOK_URL" >/dev/null 2>&1 \
+      || echo "UYARI: alarm webhook'una gonderilemedi" >&2
   fi
   if [ -n "${HEALTHCHECK_FAIL_URL:-}" ]; then
     curl -fsS -m 5 "$HEALTHCHECK_FAIL_URL" >/dev/null 2>&1 || true
@@ -62,7 +66,16 @@ case "$latest" in
         notify_fail "sifreli yedek icerigi pg_dump basligi tasimiyor (gecerli dump degil). Dosya: $latest"
       fi
     else
-      echo "UYARI: yedek sifreli (.enc) ama GEO_BACKUP_ENC_PASSPHRASE yok → icerik dogrulamasi atlandi (tazelik+boyut OK)." >&2
+      # ⚠️⚠️ ATLAMA DEGIL, BASARISIZLIK (2026-08-22 ikinci denetim). Eskiden
+      #    uyarip geciyordu ve betik "OK: yedek dogrulandi" diyordu. Uc kusur
+      #    ust uste biniyordu: install-cron dogrulama satirina passphrase'i HIC
+      #    vermiyor, burasi passphrase yoksa ATLIYOR, ve `restore-drill` globu
+      #    predeploy dump'ini seciyordu. Sonuc: sifreleme acildigi an, off-site'a
+      #    (R2) giden TEK artefakt bir kez bile sinanmiyordu. VPS gittiginde elde
+      #    kalan tek sey o dosya ve hic acilmamis olurdu.
+      #    ⚠️ Bu yuzden "dogrulayamadim" = "dogrulanmadi". Dogrulanmamis yedegi
+      #       yesil saymak, kontrolu hic koymamaktan beter: yanlis guven veriyor.
+      notify_fail "yedek sifreli (.enc) ama GEO_BACKUP_ENC_PASSPHRASE YOK: icerik dogrulanamadi. Off-site'a giden dosya sinanmamis demektir. Dosya: $latest"
     fi
     ;;
   *)
