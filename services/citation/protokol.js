@@ -27,6 +27,7 @@
  *    demek; geçmiş veri o an yorumlanamaz olur ama kimse fark etmez.
  */
 
+import crypto from 'node:crypto';
 import { ALGILAYICI_SURUMU } from './detect.js';
 
 /** Künye şemasının kendi sürümü. Alan eklenip çıkarıldıkça artar. */
@@ -75,6 +76,39 @@ export function motorKunyeleri(motorlar = []) {
  * @param {object}   [o.sorguSeti]    `{ surum, adet }`.
  * @returns {object} `CitationMetric.protokol` alanına yazılacak blok.
  */
+/**
+ * Sorgu setinin İÇERİK PARMAK İZİ.
+ *
+ * ⚠️⚠️ NEDEN SÜRÜM NUMARASI YETMİYOR (2026-08-22 denetim bulgusu). Künyeye
+ *    `tenant.queryVersions`in SON kaydının numarası yazılıyordu ve iki ayrı
+ *    kusuru vardı:
+ *      1. BİR GECİKME. `queryController.snapshot()` arşive MEVCUT seti, yani
+ *         değişiklikten ÖNCEKİNİ yazıyor. Künyedeki `surum` o arşiv kaydını
+ *         gösteriyor ama `adet` güncel setin uzunluğu: tek kayıt içinde iki
+ *         farklı setin künyesi karışıyor ve kendi içinde çelişiyor. Ölçüldü:
+ *         "sürüm 1, 2 sorgu" diyor, sürüm 1 kaydının içeriği 3 sorgu.
+ *      2. HİÇ İLERLEMİYOR. Üretimdeki BASKIN yol
+ *         `refreshTenantTrackedQueries` (onboarding + her tarama + boost
+ *         sorgularının girip çıkması) `trackedQueries`i yeniden yazıyor ama
+ *         `queryVersions`a hiç dokunmuyor. Ölçüldü: sorgu seti TAMAMEN
+ *         değiştiği hâlde künyedeki sürüm sabit kaldı.
+ *    Sonucu bu dosyanın varlık sebebini boşa çıkarıyordu: operatör "skor neden
+ *    düştü" diye künyeye bakıyor, `surum` aynı görünüyor ve "sorgu seti
+ *    değişmedi, gerçek düşüş" hükmünü veriyor. 2026-06-17 olayının aynı sınıfı.
+ * ⚠️ Parmak izi, YAZANIN kim olduğundan bağımsız: gerçekten sorulan setten
+ *    türetiliyor, yani `queryVersions`ın snapshot semantiğine hiç bağlı değil.
+ * ⚠️ SIRALI özet: sorguların sırası ölçümü değiştirmiyor, o yüzden sıralama
+ *    farkı sahte bir "set değişti" sinyali üretmemeli.
+ */
+export function sorguSetiParmakIzi(sorgular) {
+  const liste = (Array.isArray(sorgular) ? sorgular : [])
+    .map((q) => String(q ?? '').trim().toLowerCase())
+    .filter(Boolean)
+    .sort();
+  if (!liste.length) return null;
+  return crypto.createHash('sha256').update(liste.join('\u0000')).digest('hex').slice(0, 12);
+}
+
 export function olcumProtokolu({
   motorKunye = {},
   guven = null,
@@ -91,7 +125,15 @@ export function olcumProtokolu({
     guvenYontemi: guven?.method ?? null,
     runsPerQuery: Number.isFinite(runsPerQuery) ? runsPerQuery : null,
     sorguSeti: sorguSeti && typeof sorguSeti === 'object'
-      ? { surum: sorguSeti.surum ?? null, adet: sorguSeti.adet ?? null }
+      ? {
+        /* ⚠️ `surum` KORUNUYOR ama ARTIK BELİRLEYİCİ DEĞİL: arşiv numarası,
+           yukarıdaki iki kusur yüzünden setin kendisini tanımlamıyor. Geçmiş
+           kayıtlarla süreklilik için duruyor. */
+        surum: sorguSeti.surum ?? null,
+        adet: sorguSeti.adet ?? null,
+        /** Gerçekten sorulan setin içerik parmak izi (bkz. `sorguSetiParmakIzi`). */
+        parmakIzi: sorguSeti.parmakIzi ?? null,
+      }
       : null,
     motorlar: motorKunye && typeof motorKunye === 'object' ? motorKunye : {},
   };
@@ -109,12 +151,49 @@ export function olcumProtokolu({
 export function kiyaslanabilirMi(a, b) {
   const sebepler = [];
   if (!a || !b) return { kiyaslanabilir: false, sebepler: ['künyelerden biri yok'] };
+  /* ⚠️⚠️ KÜNYE OLMAYAN GİRDİ "EŞİT" SAYILMIYOR (2026-08-22 denetim bulgusu).
+     Boş iki nesne (`{}`) verildiğinde fonksiyon `kiyaslanabilir: true` diyordu:
+     hiçbir alan farklı olmadığı için hiçbir sebep birikmiyordu. 08-21 öncesi
+     kayıtlarda künye HİÇ YOK (`protokolSurumu: 0`), yani bu yol gerçek. */
+  if (!a.skorYontemi || !b.skorYontemi) {
+    return { kiyaslanabilir: false, sebepler: ['künye taşımayan ölçüm (protokol öncesi kayıt)'] };
+  }
   if (a.skorYontemi !== b.skorYontemi) sebepler.push(`skor yöntemi değişti (${a.skorYontemi} → ${b.skorYontemi})`);
+  if (a.surum !== b.surum) sebepler.push(`künye şeması değişti (${a.surum} → ${b.surum})`);
+  if ((a.guvenYontemi ?? null) !== (b.guvenYontemi ?? null)) {
+    sebepler.push(`güven yöntemi değişti (${a.guvenYontemi} → ${b.guvenYontemi})`);
+  }
   if (a.algilayici !== b.algilayici) sebepler.push(`algılayıcı değişti (${a.algilayici} → ${b.algilayici})`);
   if (a.runsPerQuery !== b.runsPerQuery) sebepler.push(`tekrar sayısı değişti (${a.runsPerQuery} → ${b.runsPerQuery})`);
 
+  /* ⚠️⚠️ SORGU SETİ DEĞİŞİMİ (2026-08-22). Künyeye özellikle yazılan alan
+     karşılaştırmada HİÇ okunmuyordu: sorgu seti tamamen değişmiş iki ölçüm
+     "kıyaslanabilir" çıkıyordu. Farklı sorular sorup aynı skoru karşılaştırmak,
+     bu modülün engellemek için var olduğu şeyin ta kendisi. */
+  const aSet = a.sorguSeti || {};
+  const bSet = b.sorguSeti || {};
+  if (aSet.parmakIzi && bSet.parmakIzi && aSet.parmakIzi !== bSet.parmakIzi) {
+    sebepler.push(`sorgu seti değişti (${aSet.parmakIzi} → ${bSet.parmakIzi})`);
+  } else if ((aSet.adet ?? null) !== (bSet.adet ?? null)) {
+    /* Parmak izi yoksa (eski kayıt) elde kalan tek sinyal sorgu sayısı. */
+    sebepler.push(`sorgu sayısı değişti (${aSet.adet} → ${bSet.adet})`);
+  }
+
   const aMotor = a.motorlar || {};
   const bMotor = b.motorlar || {};
+  /* ⚠️⚠️ MOTOR SETİNİN KENDİSİ (2026-08-22). Eski yorum "motor seti değişimini
+     `compareCommonEngines` ele alıyor" diyordu ve bu fonksiyon o değişimi hiç
+     raporlamıyordu; ölçüldü: openai düşmüş iki künye
+     `{kiyaslanabilir:true, sebepler:[]}` veriyordu. Bu, dosyanın başında
+     "bu depo o tuzağı bir kez yaşadı" diye anlatılan 2026-06-17 olayının
+     BİREBİR kendisi. Ayrı bir fonksiyona güvenmek, bu fonksiyonun adının ve
+     dokümantasyonunun vaat ettiği şeyi vermemek demekti. */
+  const aIdler = Object.keys(aMotor).sort();
+  const bIdler = Object.keys(bMotor).sort();
+  const dusen = aIdler.filter((id) => !bIdler.includes(id));
+  const eklenen = bIdler.filter((id) => !aIdler.includes(id));
+  if (dusen.length) sebepler.push(`motor seti daraldı (düşen: ${dusen.join(', ')})`);
+  if (eklenen.length) sebepler.push(`motor seti genişledi (eklenen: ${eklenen.join(', ')})`);
   /* ⚠️ ORTAK motorlarda model değişimi bakılıyor. Motor setinin kendisi
      değiştiyse onu `compareCommonEngines` zaten ele alıyor; burada aynı
      motorun ALTINDAKİ modelin değişmesi kolluyor, çünkü o değişim motor

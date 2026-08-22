@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PROTOKOL_SURUMU, SKOR_YONTEMI, ALGILAYICI_SURUMU,
-  motorKunyeleri, olcumProtokolu, kiyaslanabilirMi,
+  motorKunyeleri, olcumProtokolu, kiyaslanabilirMi, sorguSetiParmakIzi,
 } from '../services/citation/protokol.js';
 import { ALL_ENGINES } from '../services/citation/engines/index.js';
 import { persistCitationMeasurement } from '../services/analytics/benchmarking.js';
@@ -84,14 +84,14 @@ test('künye tüm metodoloji alanlarını taşıyor', () => {
     motorKunye: { openai: { saglayici: 'openai', model: 'gpt-x' } },
     guven: { method: 'wilson95' },
     runsPerQuery: 3,
-    sorguSeti: { surum: 4, adet: 5 },
+    sorguSeti: { surum: 4, adet: 5, parmakIzi: 'abc123def456' },
   });
   assert.equal(p.surum, PROTOKOL_SURUMU);
   assert.equal(p.skorYontemi, SKOR_YONTEMI);
   assert.equal(p.algilayici, ALGILAYICI_SURUMU);
   assert.equal(p.guvenYontemi, 'wilson95');
   assert.equal(p.runsPerQuery, 3);
-  assert.deepEqual(p.sorguSeti, { surum: 4, adet: 5 });
+  assert.deepEqual(p.sorguSeti, { surum: 4, adet: 5, parmakIzi: 'abc123def456' });
   assert.deepEqual(p.motorlar.openai, { saglayici: 'openai', model: 'gpt-x' });
 });
 
@@ -147,12 +147,75 @@ test('künyesi olmayan ölçümle kıyas yapılmıyor', () => {
   assert.equal(kiyaslanabilirMi(olcumProtokolu({}), undefined).kiyaslanabilir, false);
 });
 
-test('yalnız ORTAK motorlarda model kıyaslanıyor (set farkı burada değil)', () => {
-  /* Motor setinin değişmesi ayrı bir sorun ve `compareCommonEngines` onu ele
-     alıyor; burada iki kez raporlanmamalı. */
+test('⚠️⚠️ MOTOR SETİ değişimi kıyaslanamazlık sebebi (2026-06-17 olayının kendisi)', () => {
+  /* ⚠️ BU TEST ESKİDEN TERSİNİ SÖYLÜYORDU ("set farkı burada değil,
+     `compareCommonEngines` ele alıyor") ve o yüzden gerçek kusuru KİLİTLİYORDU.
+     Ölçüldü: openai düşmüş iki künye `{kiyaslanabilir:true, sebepler:[]}`
+     veriyordu. Bu, dosyanın başında "bu depo o tuzağı bir kez yaşadı" diye
+     anlatılan olayın birebir kendisi: motor seti daraldı, skor düştü, gerçek
+     gerileme sanıldı. Fonksiyonun adı ve dokümantasyonu "iki skoru yan yana
+     koyabilir miyim" sorusuna cevap veriyormuş gibi duruyor; başka bir
+     fonksiyona güvenmek o vaadi tutmamak demekti. */
+  const a = olcumProtokolu({ motorKunye: { x: { saglayici: 's', model: 'm' }, openai: { saglayici: 'openai', model: 'g' } } });
+  const b = olcumProtokolu({ motorKunye: { x: { saglayici: 's', model: 'm' } } });
+  const r = kiyaslanabilirMi(a, b);
+  assert.equal(r.kiyaslanabilir, false, 'motor seti daraldı ama "kıyaslanabilir" deniyor');
+  assert.ok(r.sebepler.some((x) => x.includes('daraldı') && x.includes('openai')),
+    `sebep motoru adlandırmıyor: ${JSON.stringify(r.sebepler)}`);
+
+  const g = kiyaslanabilirMi(b, a);
+  assert.equal(g.kiyaslanabilir, false);
+  assert.ok(g.sebepler.some((x) => x.includes('genişledi')), 'set genişlemesi sebep sayılmıyor');
+});
+
+test('AYNI motor setinde model değişimi hâlâ yakalanıyor (aşırı düzeltme yok)', () => {
   const a = olcumProtokolu({ motorKunye: { x: { saglayici: 's', model: 'm' } } });
-  const b = olcumProtokolu({ motorKunye: { x: { saglayici: 's', model: 'm' }, y: { saglayici: 's', model: 'n' } } });
-  assert.equal(kiyaslanabilirMi(a, b).kiyaslanabilir, true);
+  const b = olcumProtokolu({ motorKunye: { x: { saglayici: 's', model: 'n' } } });
+  const r = kiyaslanabilirMi(a, b);
+  assert.equal(r.kiyaslanabilir, false);
+  assert.ok(r.sebepler.some((x) => x.includes('modeli değişti')));
+});
+
+test('⚠️⚠️ SORGU SETİ değişimi kıyaslanamazlık sebebi', () => {
+  /* Künyeye özellikle yazılan alan karşılaştırmada HİÇ okunmuyordu: farklı
+     sorular sorulup aynı skor karşılaştırılıyordu. */
+  const a = olcumProtokolu({ sorguSeti: { surum: 4, adet: 5, parmakIzi: 'aaaaaaaaaaaa' } });
+  const b = olcumProtokolu({ sorguSeti: { surum: 4, adet: 5, parmakIzi: 'bbbbbbbbbbbb' } });
+  const r = kiyaslanabilirMi(a, b);
+  assert.equal(r.kiyaslanabilir, false, 'sorgu seti değişti ama "kıyaslanabilir" deniyor');
+  assert.ok(r.sebepler.some((x) => x.includes('sorgu seti değişti')));
+});
+
+test('⚠️⚠️ KÜNYESİZ ölçüm "eşit" sayılmıyor', () => {
+  /* Boş iki nesne `{kiyaslanabilir:true}` veriyordu: hiçbir alan farklı
+     olmadığı için hiçbir sebep birikmiyordu. 08-21 öncesi kayıtlarda künye
+     HİÇ YOK (`protokolSurumu: 0`), yani bu yol gerçek. */
+  const r = kiyaslanabilirMi({}, {});
+  assert.equal(r.kiyaslanabilir, false);
+  assert.ok(r.sebepler[0].includes('künye taşımayan'));
+});
+
+test('⚠️ GÜVEN YÖNTEMİ değişimi kıyaslanamazlık sebebi', () => {
+  const a = olcumProtokolu({ guven: { method: 'wilson95' } });
+  const b = olcumProtokolu({ guven: { method: 'normal95' } });
+  assert.equal(kiyaslanabilirMi(a, b).kiyaslanabilir, false);
+});
+
+/* ─── Sorgu seti parmak izi ─── */
+
+test('⚠️⚠️ parmak izi SIRADAN bağımsız, İÇERİKTEN türetiliyor', () => {
+  /* Sürüm numarası seti tanımlamıyordu: `snapshot()` değişiklikten ÖNCEKİ seti
+     arşivliyor ve baskın yol (`refreshTenantTrackedQueries`) `queryVersions`a
+     hiç dokunmuyor, yani sorgu seti tamamen değişse bile sürüm sabit kalıyordu.
+     Parmak izi, yazanın kim olduğundan bağımsız. */
+  const a = sorguSetiParmakIzi(['cati tamiri', 'cati yalitimi']);
+  const b = sorguSetiParmakIzi(['cati yalitimi', 'cati tamiri']);
+  const c = sorguSetiParmakIzi(['cati tamiri', 'teras cati']);
+  assert.equal(a, b, 'sıra değişimi sahte "set değişti" sinyali üretiyor');
+  assert.notEqual(a, c, 'farklı set aynı parmak izini üretti');
+  assert.equal(sorguSetiParmakIzi([]), null);
+  assert.equal(sorguSetiParmakIzi(null), null);
+  assert.match(a, /^[0-9a-f]{12}$/);
 });
 
 /* ─── Yazma yolu ─── */

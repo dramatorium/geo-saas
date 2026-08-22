@@ -10,7 +10,7 @@ import { safeGet } from '../../ssrfGuard.js';
 import prisma from '../../db/prisma.js';
 import { runBrandScan } from '../../citation/engines/index.js';
 import { confidenceFromRuns } from '../../citation/confidence.js';
-import { olcumProtokolu } from '../../citation/protokol.js';
+import { olcumProtokolu , sorguSetiParmakIzi } from '../../citation/protokol.js';
 import { incompleteMeasurementEngines, latestCompleteMetric } from '../../citation/measurement.js';
 import { buildSourceCoverage, sanitizeSources } from '../../citation/sourceGap.js';
 import { compareCommonEngines } from '../../citation/engineCoverage.js';
@@ -517,8 +517,14 @@ export async function processCitationScan(job, {
     guven: confidence,
     runsPerQuery,
     sorguSeti: {
+      /* ⚠️ Arşiv numarası SETİ TANIMLAMIYOR (bkz. `sorguSetiParmakIzi` notu):
+         `snapshot()` değişiklikten ÖNCEKİ seti kaydediyor ve baskın yol
+         (`refreshTenantTrackedQueries`) `queryVersions`a hiç dokunmuyor.
+         Süreklilik için yazılmaya devam ediyor, belirleyici olan parmak izi. */
       surum: sorguSurumleri.length ? (sorguSurumleri[sorguSurumleri.length - 1]?.version ?? null) : null,
       adet: queries.length,
+      /* ⚠️⚠️ GERÇEKTEN SORULAN SETTEN türetiliyor, tenant kaydından değil. */
+      parmakIzi: sorguSetiParmakIzi(queries),
     },
   });
 
