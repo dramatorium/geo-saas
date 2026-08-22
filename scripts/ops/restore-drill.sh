@@ -251,24 +251,56 @@ calisma="$(sorgu 'select count(*) from "Workspace"')"
 #    Çözüm basit ve tam: AYNI dump'ı, AZ ÖNCE DOLDURDUĞUMUZ veritabanına bir kez
 #    daha yükle. Dolu hedef koşulu birebir bu.
 # ⚠️ Süre RTO'ya KATILMIYOR: RTO ölçümü ilk yüklemede, bu ek bir doğrulama.
+#
+# ⚠️⚠️ ADIM ZORUNLU DEĞİL, DUMP'IN BİÇİMİNE BAĞLI (2026-08-22 ikinci tur
+#    denetimi, KRİTİK gerileme). İlk hâli her dump'ta `notify_fail` çağırıyordu
+#    ve iki yıkıcı sonucu vardı:
+#      1. `bootstrap-new-host.sh` bu tatbikatı GEÇİLMESİ ZORUNLU kapı olarak
+#         kullanıyor. 2026-08-22'den ÖNCE alınmış (yani off-site'taki) her yedek
+#         bu adımda düşeceği için VPS öldüğünde kurtarma BAŞLAMADAN bitiyordu.
+#         Oysa bootstrap'in kendi hedefi artık BOŞ (yalnız postgres açılıyor) ve
+#         eski dump oraya sorunsuz yükleniyor: kapı, gereğinden katı.
+#      2. Haftalık cron `--file` olmadan EN YENİ yedeği seçiyor. Geçiş
+#         penceresinde `--clean`siz bir yedek seçilirse SAHTE KRİTİK ALARM
+#         üretiliyordu, yani bu betiğin kendi yorumunun "alarm sistemine güveni
+#         öldüren hata sınıfı" dediği şey.
+#    Karar: dump `--clean` imzası taşıyorsa adım ZORUNLU (yeni yedekler için
+#    gerçek prosedür koşulu sınanır); taşımıyorsa UYARI olarak raporlanır ve
+#    RUNBOOK 4.1'deki `DROP SCHEMA` adımına yönlendirilir.
+temiz_dump=0
+if akis 2>/dev/null | head -200 | grep -qiE '^(DROP (TABLE|SCHEMA)|ALTER TABLE .* DROP CONSTRAINT)'; then
+  temiz_dump=1
+fi
+
 ikinci_hata="$(mktemp)"
 : > "$AKIS_HATA"
 if ! akis | docker exec -i -e PGPASSWORD="$drill_pw" "$KAP" \
       psql -v ON_ERROR_STOP=1 -q -U geosaas -d geosaas > "$ikinci_hata" 2>&1; then
   ozet2="$(tail -5 "$ikinci_hata" | tr '\n' ' ' | cut -c1-400)"
   rm -f "$ikinci_hata"
-  notify_fail "DUMP DOLU HEDEFE YÜKLENEMİYOR. Gerçek kurtarma hedefi boş DEĞİL (api açılışta \
+  if [ "$temiz_dump" -eq 1 ]; then
+    # `--clean` taşıyan bir dump dolu hedefe yüklenememişse GERÇEK arıza.
+    notify_fail "DUMP DOLU HEDEFE YÜKLENEMİYOR. Gerçek kurtarma hedefi boş DEĞİL (api açılışta \
 prisma migrate deploy koşuyor), yani bu yedekle üretim geri getirilemez. \
-Dump'ın --clean --if-exists ile alındığından emin ol. Dosya: $dosya | hata: $ozet2"
+Dosya: $dosya | hata: $ozet2"
+  fi
+  # ⚠️ ESKİ BİÇİM: bu beklenen davranış, arıza DEĞİL. Alarm yok, uyarı var.
+  dolu_hedef="ESKİ BİÇİM (--clean yok): yalnız BOŞ hedefe yüklenebilir"
+  echo "UYARI: bu yedek dolu hedefe yüklenemiyor (2026-08-22 öncesi biçim)." >&2
+  echo "       Geri yüklemeden ÖNCE şemayı düşür (RUNBOOK.md 4.1):" >&2
+  echo "       psql -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'" >&2
 fi
 rm -f "$ikinci_hata"
+dolu_hedef="${dolu_hedef:-OK}"
 
 # ⚠️ İkinci yükleme sonrası veri hâlâ tutarlı mı: `--clean` DROP+CREATE yapıyor,
 #    yani satır sayıları AYNI kalmalı. Katlanma, dump'ın DROP'suz olduğunu ve
 #    verinin iki kez eklendiğini gösterir.
-kullanici2="$(sorgu 'select count(*) from "User"')"
-[ "$kullanici2" = "$kullanici" ] || \
-  notify_fail "dolu hedefe ikinci yüklemede kullanıcı sayısı değişti ($kullanici -> $kullanici2); dump idempotent değil"
+if [ "$dolu_hedef" = "OK" ]; then
+  kullanici2="$(sorgu 'select count(*) from "User"')"
+  [ "$kullanici2" = "$kullanici" ] || \
+    notify_fail "dolu hedefe ikinci yüklemede kullanıcı sayısı değişti ($kullanici -> $kullanici2); dump idempotent değil"
+fi
 
 echo "OK: RESTORE DOĞRULANDI"
 echo "  dosya          : $dosya ($boyut, $yas_h saat önce)"
@@ -276,7 +308,7 @@ echo "  restore süresi : ${sure} sn   <- RTO ölçümü"
 echo "  tablo          : $tablo"
 echo "  son migration  : ${son_migr:-?}"
 echo "  User / Workspace: $kullanici / ${calisma:-?}"
-echo "  dolu hedefe yükleme: OK   <- gerçek kurtarma koşulu"
+echo "  dolu hedefe yükleme: $dolu_hedef   <- gerçek kurtarma koşulu"
 
 # ⚠️ TREND İÇİN TEK SATIR. RTO'nun veriyle birlikte nasıl büyüdüğünü ancak
 #    biriken bu satırlar gösteriyor; tek seferlik çıktı gösteremez.

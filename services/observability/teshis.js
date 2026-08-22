@@ -176,7 +176,19 @@ export async function teshisOzeti({ now = Date.now(), db = prisma } = {}) {
      anında operatör 20 ile 20.000'i ayırt edemiyor, yani "SQL yazmadan neyin
      bozulduğunu gör" yüzeyi tam da işe yarayacağı anda yanlış büyüklük veriyor.
      Listeler kırpılmaya devam ediyor (pano onları basıyor); sayı artık gerçek. */
-  const sayHata = () => 0; // sayım başarısızsa teşhis düşmesin
+  /* ⚠️⚠️ SAYIM DÜŞERSE `null`, `0` DEĞİL (2026-08-22 ikinci tur denetimi).
+     İlk hâli `() => 0` idi ve hatayı loglamadan yutuyordu: `count()` timeout
+     alırsa (yani 20.000 başarısız iş varken, tam da timeout'a en yatkın anda)
+     panel `0` diyor ve `kirpildi: false` ile "her şey görünüyor" iddiasında
+     bulunuyordu. Yanlış büyüklükten beteri, TERS YÖNDE yanlış büyüklük.
+     Düzeltmenin kendi gerekçesi "operatör 20 ile 20.000'i ayırt edemiyor" idi;
+     sıfır, ölçülmemişin yerine geçemez. */
+  const sayHata = (tablo) => (err) => {
+    logger.warn('[teshis] sayım sorgusu başarısız; sayı "bilinmiyor" olarak dönüyor', {
+      tablo, error: err?.message,
+    });
+    return null;
+  };
   const [isler, rezervasyonlar, motor, dagitimlar, frenli,
     isSayisi, rezSayisi, borcSayisi, dagSayisi] = await Promise.all([
     basarisizIsler({ db }),
@@ -184,20 +196,26 @@ export async function teshisOzeti({ now = Date.now(), db = prisma } = {}) {
     motorArizalari({ now, db }),
     takiliDagitimlar({ now, db }),
     frenliSaglayicilar(saglayicilar).catch(() => []),
-    db.jobQueueTracker.count({ where: { status: { in: ['FAILED', 'PAUSED'] } } }).catch(sayHata),
+    db.jobQueueTracker.count({ where: { status: { in: ['FAILED', 'PAUSED'] } } }).catch(sayHata('jobQueueTracker')),
     db.usageReservation.count({ where: { status: 'RESERVED', createdAt: { lt: rezSinir } } }).catch(sayHata),
     db.usageReservation.count({
       where: { status: 'RESERVED', createdAt: { lt: rezSinir }, consumeFailedAt: { not: null } },
-    }).catch(sayHata),
+    }).catch(sayHata('usageReservation')),
     db.contentDeployment.count({
       where: { state: { in: ARA_DAGITIM_DURUMLARI }, createdAt: { lt: dagSinir } },
-    }).catch(sayHata),
+    }).catch(sayHata('contentDeployment')),
   ]);
   /* ⚠️ Liste kırpıldıysa panel bunu SÖYLESİN: "20 satır gösteriliyor, 500 var"
      ile "20 satır var" aynı ekranda aynı görünmemeli. */
-  const kirpildi = isler.length < isSayisi
-    || rezervasyonlar.length < rezSayisi
-    || dagitimlar.length < dagSayisi;
+  /* ⚠️ Sayı bilinmiyorsa (null) `kirpildi` de BİLİNMİYOR: `false` demek
+     "her şey görünüyor" iddiası olurdu ve o iddia ölçülmedi. */
+  const kirpik = (liste, sayi) => (sayi === null ? null : liste.length < sayi);
+  const bayraklar = [
+    kirpik(isler, isSayisi), kirpik(rezervasyonlar, rezSayisi), kirpik(dagitimlar, dagSayisi),
+  ];
+  const kirpildi = bayraklar.some((b) => b === true)
+    ? true
+    : (bayraklar.some((b) => b === null) ? null : false);
   return {
     basarisizIsler: isler,
     acikRezervasyonlar: rezervasyonlar,
@@ -260,7 +278,17 @@ export async function olcumAcikla(metricId, { db = prisma } = {}) {
     score: m.score,
     scannedAt: m.scannedAt,
     kapsam: {
-      tam: kapsam.complete ?? null,
+      /* ⚠️⚠️ KAPSAM KAYDEDİLMEMİŞSE HÜKÜM YOK (2026-08-22 ikinci tur denetimi).
+         `summarizeMetricCoverage`e geçmek yetmedi: 08-17 öncesi kayıtlarda o
+         fonksiyon ESKİ TÜRETMEYE düşüyor ve `complete: true` diyor, çünkü
+         türetme yalnız `selfMentions.engines`e (yani TAMAMLAYAN motorlara)
+         bakıyor. Ölçüldü: 8 motorun 7'si kotadan düşmüş bir kayıtta hâlâ
+         `tam: true`. Bayrak eklendi ama KARAR ALANI yeşil kaldı, yani bu
+         dosyanın kendi kuralı ("bilmediğimizi yeşil saymıyoruz") uygulanmamıştı.
+         Artık `tam` yalnız kapsam GERÇEKTEN kaydedilmişse hüküm veriyor. */
+      tam: (Array.isArray(ham.enabledEngines) && ham.enabledEngines.length > 0)
+        ? (kapsam.complete ?? null)
+        : null,
       etkinMotorlar: kapsam.configuredEngines || [],
       tamamlayanMotorlar: kapsam.completedEngines || [],
       basarisizMotorlar: kapsam.failedEngines || [],

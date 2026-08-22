@@ -19,6 +19,7 @@
 # Kullanım (yeni sunucuda, root):
 #   bash bootstrap-new-host.sh                          # yalnız altyapı + kod
 #   bash bootstrap-new-host.sh --dump /yol/yedek.sql.gz # veriyle birlikte
+#   bash bootstrap-new-host.sh --dump <eski.sql.gz> --sifirla  # 08-22 öncesi biçim
 #   bash bootstrap-new-host.sh --dry-run                # ne yapacağını yaz, yapma
 set -uo pipefail
 
@@ -27,10 +28,18 @@ DIZIN="${GEO_PROJECT_DIR:-/opt/geo-saas}"
 DAL="${GEO_BRANCH:-main}"
 dump=""
 kuru=0
+sifirla=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --dump) dump="${2:-}"; shift 2 ;;
+    # ⚠️⚠️ ESKİ BİÇİM YEDEK (2026-08-22 öncesi, `--clean --if-exists` taşımayan).
+    #    Hedef BOŞ değilse (bu betik ikinci kez koşuyorsa ya da postgres
+    #    volume'ü duruyorsa) böyle bir dump "relation already exists" ile düşer.
+    #    Bu bayrak, yüklemeden ÖNCE şemayı düşürüyor. RUNBOOK 4.1 ile aynı adım.
+    #    ⚠️ VERİ SİLER: yalnız felaket kurtarmada, hedefin atılabilir olduğunu
+    #       bilerek kullan.
+    --sifirla) sifirla=1; shift ;;
     --dry-run) kuru=1; shift ;;
     *) echo "bilinmeyen argüman: $1" >&2; exit 2 ;;
   esac
@@ -162,7 +171,15 @@ if [ -n "$dump" ]; then
   #    argüman olarak görüyor.
   if [ "$kuru" -eq 1 ]; then
     echo "   [kuru] $dump -> üretim veritabanına yüklenecekti"
+    [ "$sifirla" -eq 1 ] && echo "   [kuru] önce DROP SCHEMA public CASCADE koşacaktı"
   else
+    if [ "$sifirla" -eq 1 ]; then
+      yaz "   --sifirla verildi: şema düşürülüyor (VERİ SİLİNİYOR)"
+      docker compose -f "$DIZIN/docker-compose.yml" exec -T postgres \
+        psql -v ON_ERROR_STOP=1 -U geosaas -d geosaas \
+        -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;' \
+        || dur "şema düşürülemedi; yükleme yapılmadı."
+    fi
     case "$dump" in
       *.enc)
         [ -n "${GEO_BACKUP_ENC_PASSPHRASE:-}" ] || dur "şifreli dump için GEO_BACKUP_ENC_PASSPHRASE gerekli."

@@ -676,7 +676,27 @@ function geo_saas_emit_nodes($nodes) {
         if (!is_array($node) || !$node) {
             continue;
         }
-        $json = wp_json_encode($node, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        /* ⚠️⚠️ `JSON_HEX_TAG | JSON_HEX_AMP` ŞART (2026-08-22 denetim bulgusu).
+           Bu satır bayraksızdı ve SUNUCUNUN KAÇIŞINI GERİ ALIYORDU: sunucu
+           `escapeJsonLdForHtml` ile `<`, `>`, `&` karakterlerini `\u003c`
+           biçiminde saklıyor, `geo_saas_parse_blocks` `json_decode` ile onları
+           GERİ AÇIYOR ve bu satır ham basıyordu. Yani üst katmandaki koruma tam
+           burada iptal oluyordu.
+           Ölçüldü (PHP, birebir fonksiyonlarla): şirket adında `</script>`
+           geçen bir tenant için sayfaya şu düşüyor:
+             <script type="application/ld+json">
+             { "name": "Acme </script><img src=x onerror=...> ... }
+           Kaynak alanların hepsi kullanıcı girdisi ya da LLM çıktısı
+           (`companyName`, `description`, SSS soru/cevapları, hizmet adları).
+           Etkisi MÜŞTERİNİN alan adında saklı XSS: WP admin oturumu, çerezler
+           ve ödeme sayfası aynı origin'de. Hem eski hem connector v2 yolu bu
+           fonksiyondan geçiyor.
+           ⚠️ Kardeş dosya `includes/okami-studio.php` bunu ZATEN doğru
+              yapıyordu; nöbetçi test yalnız o dosyaya bakıyordu, bu dosyaya
+              bakmıyordu. `JSON_UNESCAPED_SLASHES` kalabilir: `JSON_HEX_TAG`
+              `<` ve `>` karakterlerini kaçırdığı için `</script>` zaten
+              kırılıyor. */
+        $json = wp_json_encode($node, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
         if ($json === false) {
             continue;
         }

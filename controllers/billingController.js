@@ -413,6 +413,29 @@ async function tekCekimCallback(req, res, token) {
       });
     }
 
+    /* ⚠️⚠️ "TEKRAR" HER ZAMAN BAŞARI DEĞİL (2026-08-22 denetim bulgusu). Bu dal
+       yalnız `result.failed` bayrağına bakıyordu; idempotent tekrar dönüşünde o
+       bayrak YOK, yani kayıt `FAILED` olsa bile müşteri "Ödemen alındı"
+       ekranını görüyor ve Google Ads dönüşümü tam tutarla ateşleniyordu.
+       Ölçüldü: erken/geçersiz bir callback ödemeyi FAILED'e yakıyor (o durum
+       TERMİNAL), sonra gerçek callback `alreadyProcessed: true` dönüyor ve
+       denetleyici 303 ile teşekkür sayfasına yolluyordu.
+       Sonuç üç yerde birden bozuluyordu: müşteri yanlış bilgilendiriliyor,
+       reklam gelir raporu şişiyor, defterde ödeme FAILED kalıyor.
+       ⚠️ `durum` alanı `processOneTimeCallback`ten geliyor; tekrar dönüşünde
+          kaydın GERÇEK durumunu taşıyor. */
+    if (result.alreadyProcessed && result.durum && result.durum !== 'PAID') {
+      logger.warn('[billing] tekrar callback ama ödeme PAID değil; teşekkür sayfası GÖSTERİLMİYOR', {
+        durum: result.durum,
+      });
+      return renderBillingResult(res, {
+        status: 'pending',
+        title: 'Ödeme doğrulanıyor',
+        message: 'Bu ödeme henüz tamamlanmış görünmüyor. Tutar kartınızdan çekildiyse '
+          + 'kısa süre içinde planınız etkinleşir; olmazsa bizimle iletişime geçin.',
+      });
+    }
+
     /* ⚠️ Jeton yalnız dönüşüm ölçümü için; üretilemezse ödeme yine geçerli.
        Aynı gerekçe abonelik dalında da yazılı. */
     let jeton = null;

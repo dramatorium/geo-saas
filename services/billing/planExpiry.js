@@ -188,6 +188,58 @@ export async function abonelikDevraldi(workspaceId, { plan }, { db = prisma } = 
   return workspace;
 }
 
+/**
+ * Bu workspace'in GEÇERLİ bir tek çekim ödemesi var mı?
+ *
+ * ⚠️⚠️ NEDEN VAR (2026-08-22 denetim bulgusu). `abonelikDevraldi`nin yorumu
+ *    "ters yön zaten engelli: aktif aboneliği olan tek çekimle ödeyemiyor"
+ *    diyordu. Ama `createOneTimeCheckout` TERMİNAL aboneliği (CANCELED/UNPAID/
+ *    EXPIRED) bilerek geçiriyor, çünkü tek çekim yolunun VAR OLMA SEBEBİ tam da
+ *    "kredi kartım abonelikte geçmiyor, banka kartına geçeyim" diyen müşteri.
+ *    Sonra o terminal aboneliğin BAYAT bir webhook'u geliyor ve
+ *    `processIyzicoSubscriptionWebhook` planı KOŞULSUZ yazıyor.
+ *    Ölçülen sıra:
+ *      1) abonelik iptal (plan bilerek PRO kalır)
+ *      2) müşteri ₺10.000 tek çekim öder -> plan PRO, planSource ONE_TIME
+ *      3) dönem sonu webhook'u gelir      -> plan FREE
+ *    Payment satırı `ONE_TIME / 10000.00 / PAID` olarak durur ve geri dönüş yolu
+ *    YOKTUR: `suresiDolanPlanlariDusur` yetkiyi GENİŞLETMİYOR, yalnız daraltıyor.
+ *    Yani müşteri ödediği ay boyunca FREE kalır.
+ * ⚠️ Karar BURADA, çağrı yerinde değil: alan listesi (`planSource`,
+ *    `planPaidUntil`) bu dosyada tek yerde dursun.
+ */
+export function tekCekimKorumasiVar(workspace, simdi = Date.now()) {
+  if (!workspace) return false;
+  if (workspace.planSource !== 'ONE_TIME') return false;
+  const bitis = workspace.planPaidUntil ? new Date(workspace.planPaidUntil).getTime() : 0;
+  return Number.isFinite(bitis) && bitis > simdi;
+}
+
+/**
+ * Operatörün ELLE verdiği planı yazar.
+ *
+ * ⚠️⚠️ NEDEN AYRI İŞLEV (2026-08-22 denetim bulgusu). Admin ucu yalnız `plan`
+ *    yazıyordu. Daha önce tek çekim yapmış ve süresi dolmuş bir workspace'te
+ *    `planSource` `ONE_TIME` ve `planPaidUntil` geçmişte kalıyor; ertesi sabahki
+ *    nöbet `suresiDolanPlanlariDusur` ile planı FREE'ye düşürüyordu. Ölçüldü:
+ *      1) ADMIN PRO verdi   -> plan PRO, planSource ONE_TIME, planPaidUntil geçmiş
+ *      2) günlük nöbet koştu -> plan FREE
+ *    Yani operatörün telafi müdahalesi bir gün sonra sessizce siliniyordu ve
+ *    operatör "plan verdim" diye biliyordu. Bu uç, yukarıdaki iki para
+ *    hatasının da telafi yolu olduğu için etkisi katmerli.
+ * ⚠️ `planSource: 'MANUAL'` süre bitiriciden muafiyet demek: elle atanan plan
+ *    takvimle değil, yine elle geri alınır.
+ */
+export async function elleAtandi(workspaceId, { plan }, { db = prisma } = {}) {
+  const workspace = await db.workspace.update({
+    where: { id: workspaceId },
+    data: { plan, planSource: 'MANUAL', planPaidUntil: null, planPackageId: null },
+  });
+  logger.info('[plan-expiry] plan ELLE atandı, süre alanları temizlendi', { workspaceId, plan });
+  return workspace;
+}
+
 export default {
-  suresiDolanPlanlariDusur, tekCekimSuresiniUzat, abonelikDevraldi, GECIKME_PAYI_MS,
+  suresiDolanPlanlariDusur, tekCekimSuresiniUzat, abonelikDevraldi,
+  tekCekimKorumasiVar, elleAtandi, GECIKME_PAYI_MS,
 };

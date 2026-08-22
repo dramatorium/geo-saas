@@ -8,7 +8,19 @@
 import crypto from 'crypto';
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
-import { getBillingPackage, getOneTimePackage, formatTRY } from '../../config/plans.js';
+/* ⚠️⚠️ `getAnyPackage`, `getBillingPackage` DEĞİL (2026-08-22 denetim bulgusu).
+   `getBillingPackage` yalnız `BILLING_PACKAGES`e bakıyor ve ₺100 sembolik
+   ABONELİK test paketi orada DEĞİL (bayrağa bağlı, ayrı üretiliyor). Sonuç:
+     · panel katalogda paketi GÖSTERİYOR (`available: true`)
+     · `createCheckout` onu bulamayıp 400 "Geçersiz abonelik paketi" diyor
+     · yenileme webhook'u 409 fırlatıyor -> `Payment` satırı YAZILMIYOR,
+       fatura kaydı AÇILMIYOR
+   İkinci ayak daha ağır: iyzico panelinden ELLE kurulmuş bir ₺100 test
+   aboneliği her ay çekiyor ve TAHSİL EDİLEN PARANIN DEFTERDE İZİ KALMIYOR.
+   `getAnyPackage` iki katalogu da çözüyor; `billingType === 'SUBSCRIPTION'`
+   kontrolü zaten her çağrı yerinde duruyor, yani tek çekim paketi bu yollara
+   sızamıyor. */
+import { getAnyPackage, getOneTimePackage, formatTRY } from '../../config/plans.js';
 import env from '../../config/env.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import {
@@ -24,7 +36,7 @@ import {
    TANIMLANMIYOR: aynı iş kuralı iki yerde yaşarsa biri güncellenip diğeri
    unutulur ve iptal etmiş müşteri tek çekim yapamaz hâle gelir. */
 import { TERMINAL_ABONELIK_DURUMLARI } from '../billing/planLimits.js';
-import { tekCekimSuresiniUzat, abonelikDevraldi } from '../billing/planExpiry.js';
+import { tekCekimSuresiniUzat, abonelikDevraldi, tekCekimKorumasiVar } from '../billing/planExpiry.js';
 /* ⚠️ Fatura bilgisi ÖDEMEYE yazılıyor: fatura kesmek için müşterinin unvanı,
    VKN/TCKN'si ve adresi gerekiyor ve bunlar SATIŞ ANINDAKİ hâliyle lazım. */
 import { normalizeBillingProfile } from './billingProfile.js';
@@ -121,7 +133,7 @@ function dateFromEpoch(value) {
 }
 
 export async function createCheckout({ workspaceId, userId, packageId, billingProfile }) {
-  const pkg = getBillingPackage(packageId);
+  const pkg = getAnyPackage(packageId);
   if (!pkg || pkg.billingType !== 'SUBSCRIPTION' || !pkg.plan) {
     throw new AppError('Geçersiz abonelik paketi.', 400);
   }
@@ -359,32 +371,52 @@ export async function processOneTimeCallback({ token }) {
      koşu kazanıyor, plan uzatması yalnız o dalda çağrılıyor. Aynı desen
      abonelik kardeşinde (`provisionSubscriptionCheckout`) zaten vardı; tek
      çekim yolu eklenirken alınmamıştı. */
-  const gecis = await prisma.payment.updateMany({
-    where: { id: payment.id, status: 'PENDING' },
-    data: { status: 'PAID', paidAt: new Date(), planGranted: pkg.plan, rawPayload: sonuc },
+  /* ⚠️⚠️ DURUM GEÇİŞİ VE PLAN VERME TEK İŞLEMDE (2026-08-22 denetim bulgusu).
+     İkisi AYRI yazmaydı ve arada işlem yoktu. İlki commit olup ikincisi
+     patlarsa (P2034 write conflict, bağlantı kopması, deploy sırasında
+     konteynerin yeniden başlaması) kayıt KURTARILAMAZ duruma kilitleniyordu:
+       Payment  : PAID, ₺10.000, planGranted PRO, paidAt dolu
+       Workspace: plan FREE, planPaidUntil null
+       tekrar callback -> `alreadyProcessed: true` (idempotency kapısı erken
+       döndüğü için tekrar denemek YAPISAL OLARAK İMKÂNSIZ)
+       fatura kaydı: 0  (yani "bekleyen faturalar" listesinde bile görünmüyor)
+     P2034 bu üründe düzenli: `usageService` onu belgeliyor ve üç kez deniyor.
+     Abonelik kardeşi (`provisionSubscriptionCheckout`) her şeyi zaten
+     `$transaction` içine alıyordu; asimetri buradaydı.
+     ⚠️ Fatura ve e-posta İŞLEMİN DIŞINDA kalıyor (aşağıda): ikisi de ağ işi ve
+        işlemi uzatmaları kilit süresini büyütürdü; hataları zaten yutuluyor. */
+  const islem = await prisma.$transaction(async (tx) => {
+    const gecis = await tx.payment.updateMany({
+      where: { id: payment.id, status: 'PENDING' },
+      data: { status: 'PAID', paidAt: new Date(), planGranted: pkg.plan, rawPayload: sonuc },
+    });
+    if (gecis.count !== 1) return { kazandi: false };
+    /* ⚠️ YALNIZ YARIŞI KAZANAN DALDA. Yukarıdaki `count !== 1` erken dönüşü
+       olmasaydı bu satır her paralel koşuda çalışır ve her biri bir ay daha
+       eklerdi; ölçülen hatanın kaynağı tam olarak buydu.
+       ⚠️⚠️ `packageId` İLETİLMEK ZORUNDA (birleştirmede kaybolmasın). Yalnız plan
+          ve süre yazsaydık müşteri kademenin TAMAMINI alırdı; paket kısıtı
+          (`limitler`) yetki hesabına ancak bu kimlik üzerinden giriyor. İki ayrı
+          dalda ölçülmüş iki ayrı hata burada BİRLEŞİYOR: yarış kapısı "kaç kez"
+          sorusunu, paket kimliği "hangi yetkiyle" sorusunu çözüyor. */
+    await tekCekimSuresiniUzat(payment.workspaceId, {
+      plan: pkg.plan, ayAdedi: pkg.ayAdedi, packageId: pkg.id,
+    }, { db: tx });
+    const taze = await tx.payment.findUnique({ where: { id: payment.id } });
+    return { kazandi: true, guncel: taze };
   });
-  if (gecis.count !== 1) {
+
+  if (!islem.kazandi) {
     /* Yarışı başka bir koşu kazandı. Plan zaten verildi; burada HİÇBİR ŞEY
        yapılmıyor ve çağıran için sonuç idempotent tekrar. */
     const mevcut = await prisma.payment.findUnique({ where: { id: payment.id } });
     logger.info('[billing] tek çekim callback yarışı kaybedildi, plan tekrar verilmedi', {
       paymentId: payment.id, durum: mevcut?.status,
     });
-    return { payment: mevcut ? publicPayment(mevcut) : null, alreadyProcessed: true };
+    return { payment: mevcut ? publicPayment(mevcut) : null, alreadyProcessed: true, durum: mevcut?.status || null };
   }
 
-  const guncel = await prisma.payment.findUnique({ where: { id: payment.id } });
-  /* ⚠️ YALNIZ YARIŞI KAZANAN DALDA. Yukarıdaki `count !== 1` erken dönüşü
-     olmasaydı bu satır her paralel koşuda çalışır ve her biri bir ay daha
-     eklerdi; ölçülen hatanın kaynağı tam olarak buydu.
-     ⚠️⚠️ `packageId` İLETİLMEK ZORUNDA (birleştirmede kaybolmasın). Yalnız plan
-        ve süre yazsaydık müşteri kademenin TAMAMINI alırdı; paket kısıtı
-        (`limitler`) yetki hesabına ancak bu kimlik üzerinden giriyor. İki ayrı
-        dalda ölçülmüş iki ayrı hata burada BİRLEŞİYOR: yarış kapısı "kaç kez"
-        sorusunu, paket kimliği "hangi yetkiyle" sorusunu çözüyor. */
-  await tekCekimSuresiniUzat(payment.workspaceId, {
-    plan: pkg.plan, ayAdedi: pkg.ayAdedi, packageId: pkg.id,
-  });
+  const guncel = islem.guncel;
   /* ⚠️ Fatura kaydı planı verdikten SONRA ve hatası yutuluyor: fatura takibi
      ödeme akışını bozmamalı. Para alındı, plan verildi; burada bir sorun
      olursa operatör eksik faturayı bekleyenler listesinde görür. */
@@ -406,7 +438,7 @@ async function provisionSubscriptionCheckout(providerRef, result) {
     if (payment.status === 'PAID') return { payment, provisioned: false, idempotentReplay: true };
     if (payment.status === 'FAILED') throw new AppError('Başarısız abonelik sonradan işlenemez.', 409);
 
-    const pkg = getBillingPackage(payment.packageId);
+    const pkg = getAnyPackage(payment.packageId);
     const data = result?.data;
     if (!pkg || pkg.billingType !== 'SUBSCRIPTION' || !data?.referenceCode) {
       throw new AppError('Abonelik sonucu ödeme paketiyle eşleşmiyor.', 409);
@@ -462,7 +494,7 @@ export async function processIyzicoCallback({ token }) {
   if (!cleanToken) throw new AppError('Abonelik tokenı eksik.', 400);
   const payment = await prisma.payment.findUnique({ where: { providerRef: cleanToken } });
   if (!payment) throw new AppError('Ödeme kaydı bulunamadı.', 404);
-  const pkg = getBillingPackage(payment.packageId);
+  const pkg = getAnyPackage(payment.packageId);
   if (!pkg || pkg.billingType !== 'SUBSCRIPTION') throw new AppError('Geçersiz abonelik ödemesi.', 409);
 
   const result = await retrieveIyzicoSubscriptionCheckout({ token: cleanToken });
@@ -529,7 +561,7 @@ export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
   const sonuc = await prisma.$transaction(async (tx) => {
     const existingPayment = await tx.payment.findUnique({ where: { providerRef: payload.orderReferenceCode } });
     if (existingPayment) return { payment: existingPayment, provisioned: false, idempotentReplay: true };
-    const pkg = getBillingPackage(subscription.packageId);
+    const pkg = getAnyPackage(subscription.packageId);
     if (!pkg || pkg.billingType !== 'SUBSCRIPTION') throw new AppError('Abonelik paketi katalogda bulunamadı.', 409);
 
     const payment = await tx.payment.create({
@@ -570,12 +602,35 @@ export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
     // event'ine değil. Yenileme takılıp abonelik hâlâ ACTIVE ise plan KORUNUR; yalnız
     // terminal durumda (CANCELED/UNPAID/EXPIRED) FREE'ye düşülür. Payment yine FAILED.
     const nextPlan = resolveSubscriptionPlan(detail.subscriptionStatus, pkg.plan);
-    const workspace = nextPlan
+    /* ⚠️⚠️ GEÇERLİ TEK ÇEKİM ÖDEMESİ PLANI KORUR (2026-08-22 denetim bulgusu).
+       Bu satır planı KOŞULSUZ yazıyordu ve ölçülen sonuç "para alındı, yetki
+       geri alındı" idi:
+         1) müşteri aboneliği iptal eder (kart abonelikte geçmiyor)
+         2) aynı gün ₺10.000 tek çekim öder  -> plan PRO, planSource ONE_TIME
+         3) terminal aboneliğin dönem sonu webhook'u gelir -> plan FREE
+       `Payment` satırı `ONE_TIME / PAID` olarak durur ve geri dönüş yolu YOK:
+       `suresiDolanPlanlariDusur` yetkiyi genişletmiyor. Müşteri ödediği ay
+       boyunca FREE kalıyordu ve delik, tek çekim yolunun VAR OLMA SEBEBİ olan
+       müşteri profilinin tam ortasındaydı.
+       Aynı sınıfın ters yönü 08-18'de `abonelikDevraldi` ile kapatılmıştı; bu
+       onun eksik kalan simetrisi. */
+    const mevcut = await tx.workspace.findUnique({ where: { id: subscription.workspaceId } });
+    const korumali = tekCekimKorumasiVar(mevcut);
+    if (korumali && nextPlan !== mevcut?.plan) {
+      logger.warn('[billing] abonelik webhook planı YAZMADI: geçerli tek çekim ödemesi var', {
+        workspaceId: subscription.workspaceId,
+        abonelikDurumu: detail.subscriptionStatus,
+        yazilacakti: nextPlan,
+        korunanPlan: mevcut?.plan,
+        planPaidUntil: mevcut?.planPaidUntil,
+      });
+    }
+    const workspace = (nextPlan && !korumali)
       ? await tx.workspace.update({
           where: { id: subscription.workspaceId },
           data: { plan: nextPlan },
         })
-      : await tx.workspace.findUnique({ where: { id: subscription.workspaceId } });
+      : mevcut;
     return { payment, workspace, provisioned: success, failed: !success, idempotentReplay: false };
   });
 

@@ -260,6 +260,36 @@ test('ÇIKTI KAÇIŞLANIYOR (XSS)', () => {
   assert.match(php, /JSON_HEX_TAG/, 'JSON-LD içindeki </script> kırılmıyor');
 });
 
+test('⚠️⚠️ JSON-LD YAZAN HER YER kaçış kullanıyor (tek dosyaya bakmak yetmiyor)', () => {
+  /* ⚠️⚠️ NÖBETÇİNİN KÖR NOKTASI (2026-08-22 denetim bulgusu). Üstteki test
+     YALNIZ `okami-studio.php`ye bakıyordu ve "dosyada JSON_HEX_TAG geçiyor mu"
+     diye soruyordu. Ana eklenti dosyasındaki `geo_saas_emit_nodes` bayraksızdı
+     ve SUNUCUNUN KAÇIŞINI GERİ ALIYORDU: sunucu `<` `>` `&` karakterlerini
+     `\u003c` diye saklıyor, eklenti `json_decode` ile geri açıp HAM basıyordu.
+     Ölçüldü: şirket adında `</script>` geçen bir tenant'ın sayfasına
+     `<img src=x onerror=...>` düşüyor, yani MÜŞTERİNİN alan adında saklı XSS.
+     Doğru soru "dosyada bayrak geçiyor mu" değil, "JSON-LD yazan HER ÇAĞRI
+     kaçış kullanıyor mu". */
+  for (const dosya of [WP_STUDIO, WP_MAIN]) {
+    const php = yorumsuz(oku(dosya));
+    /* JSON-LD script bloğu yazan her `wp_json_encode` çağrısı kontrol ediliyor. */
+    if (!php.includes('application/ld+json')) continue;
+    /* ⚠️ YALNIZ JSON-LD BLOĞUNU KURAN ÇAĞRILAR. Naif bir "dosyadaki her
+       `wp_json_encode`" taraması, Cloudflare hata gövdesini loglayan çağrıyı da
+       yakalayıp sahte alarm veriyor (ölçüldü). Ölçüt: çağrı, `application/ld+json`
+       dizgesinin 400 karakterlik komşuluğunda olsun. */
+    for (const m of php.matchAll(/wp_json_encode\(([^;]*?)\)/g)) {
+      const bayraklar = m[1];
+      if (!/JSON_/.test(bayraklar)) continue;
+      const pencere = php.slice(Math.max(0, m.index - 400), m.index + 400);
+      if (!pencere.includes('application/ld+json')) continue;
+      assert.ok(bayraklar.includes('JSON_HEX_TAG'),
+        `${dosya}: JSON-LD kodlayan bir çağrıda JSON_HEX_TAG yok -> "</script>" kırılmıyor, `
+        + `müşterinin sitesinde saklı XSS. Çağrı: wp_json_encode(${bayraklar.slice(0, 120)})`);
+    }
+  }
+});
+
 test('GEÇERSİZ JSON-LD yazılmıyor', () => {
   const php = oku(WP_STUDIO);
   assert.match(php, /json_decode\(\$seo\['schema'\][\s\S]{0,200}is_array\(\$decoded\)/,

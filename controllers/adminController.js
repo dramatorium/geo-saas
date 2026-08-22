@@ -6,6 +6,7 @@
  */
 
 import prisma from '../services/db/prisma.js';
+import { elleAtandi } from '../services/billing/planExpiry.js';
 import { teshisOzeti, olcumAcikla } from '../services/observability/teshis.js';
 import { sloDurumu } from '../services/observability/slo.js';
 import { kapasiteRaporu } from '../services/observability/kapasite.js';
@@ -270,11 +271,19 @@ export async function updateWorkspacePlan(req, res) {
   const plan = String(req.body?.plan || '').toUpperCase();
   if (!PLANS.has(plan)) throw new AppError('Geçerli plan gerekli: FREE, PRO veya AGENCY.', 400);
 
-  const workspace = await prisma.workspace.update({
-    where: { id: workspaceId },
-    data: { plan },
-    select: { id: true, name: true, plan: true },
-  });
+  /* ⚠️⚠️ SÜRE ALANLARI DA TEMİZLENİYOR (2026-08-22 denetim bulgusu). Burası
+     yalnız `plan` yazıyordu. Daha önce tek çekim yapmış ve süresi dolmuş bir
+     workspace'te `planSource` `ONE_TIME` ve `planPaidUntil` geçmişte kalıyor;
+     ertesi sabahki nöbet (`suresiDolanPlanlariDusur`) planı FREE'ye
+     düşürüyordu. Ölçüldü:
+       1) ADMIN PRO verdi    -> plan PRO, planSource ONE_TIME, planPaidUntil geçmiş
+       2) günlük nöbet koştu -> plan FREE
+     Yani operatörün müdahalesi bir gün sonra SESSİZCE siliniyordu ve operatör
+     "plan verdim" diye biliyordu. Etkisi katmerli, çünkü bu uç aynı zamanda
+     abonelik/tek çekim para hatalarının TELAFİ YOLU.
+     ⚠️ Alan listesi burada değil `planExpiry.js`te: süre bitiricinin baktığı
+        alanlarla telafi eden yazmanın alanları aynı yerde durmalı. */
+  const workspace = await elleAtandi(workspaceId, { plan });
 
   /* Abonelik okuması plan yazmasından SONRA ve hatası isteği düşürmüyor: plan
      zaten değişti, operatöre 500 dönmek "değişti mi değişmedi mi" belirsizliği
