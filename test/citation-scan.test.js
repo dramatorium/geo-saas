@@ -256,3 +256,25 @@ test('complete metric helpers skip a newer incomplete scan and keep the latest v
   assert.deepEqual(completeMetrics([incomplete, complete]), [complete]);
   assert.equal(latestCompleteMetric([incomplete, complete])?.id, 'complete');
 });
+
+/* ═══════ 2026-08-22: mutasyon kampanyasında bulunan kapsam boşluğu ═══════ */
+
+test('⚠️⚠️ skor AŞAĞI DEĞİL, EN YAKINA yuvarlanıyor (manşet sayı şişmesin)', async () => {
+  /* ⚠️ `Math.round` mutasyonla `Math.ceil` yapıldı ve SÜİT YEŞİL KALDI: mevcut
+     testlerin hepsi 1/2 = 0,5 gibi noktalarda ölçüyor, orada round/ceil/floor
+     aynı sonucu veriyor ve yuvarlamayı ayırt edemiyorlar.
+     Fark yönlü ve ürünün MANŞET SAYISINDA: 1/3 oranı `round` ile 33, `ceil` ile
+     34 çıkıyor, yani `ceil` görünürlük puanını sistematik olarak YUKARI çekerdi.
+     Ürünün konumu dürüst ölçüm; şişiren yönde bir yuvarlama, yanlış yönde hata. */
+  const engine = fakeEngine('eng', 'Eng', (q) =>
+    (q === 'q1'
+      ? { answer: 'Acme harika.', sources: [{ uri: 'https://acme.com', title: 'Acme' }] }
+      : { answer: 'Beta fena değil.', sources: [{ uri: 'https://beta.com', title: 'Beta' }] }));
+
+  const r = await runBrandScan({ brand, queries: ['q1', 'q2', 'q3'], engines: [engine] });
+  const stat = r.byEngine.eng;
+  assert.equal(stat.totalRuns, 3);
+  assert.equal(stat.visible, 1);
+  assert.equal(stat.score, 33,
+    `skor ${stat.score}; 1/3 için doğru yuvarlama 33 (ceil 34 verirdi ve puanı şişirirdi)`);
+});
