@@ -524,7 +524,17 @@ export async function recordImpactVerification({
      Denetim kaydı bilgi taşımalı; aynı cümleyi her gün tekrarlayan bir kayıt,
      gerçek bir değişikliği bulmayı zorlaştırmaktan başka bir şey yapmıyor. */
   const yazilacakPassed = verdict.state === 'MEASURED';
-  const yazilacakNot = verdict.reason || (typeof note === 'string' ? note.slice(0, 2000) : null);
+  /* ⚠️⚠️ ÇAĞIRANIN NOTU ÖNCELİKLİ (2026-08-22 denetim bulgusu). Eskiden
+     `verdict.reason` kazanıyordu ve o, `computeImpactState`in SABİT metniydi:
+     `engineSetMatches: false` bayrağı sorgu seti değişimi için de
+     kullanıldığından kalıcı kayda "aynı motor setinde değil" yazılıyordu.
+     HTTP cevabı doğru sebebi söylüyor, denetim kaydı yanlışını. Aylar sonra
+     "neden ölçemedik" sorusunda operatör motor kotasını araştırır, oysa sorun
+     kullanıcının sorgu listesini değiştirmesi.
+     ⚠️ Çağıran not VERMEDİYSE davranış aynen eskisi: `verdict.reason`. */
+  const yazilacakNot = (typeof note === 'string' && note.trim())
+    ? note.slice(0, 2000)
+    : (verdict.reason || null);
   const sonKayit = await prisma.deploymentVerification.findFirst({
     where: { tenantId, deploymentId, kind: 'IMPACT' },
     orderBy: { createdAt: 'desc' },

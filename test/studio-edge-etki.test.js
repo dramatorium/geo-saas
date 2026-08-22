@@ -9,6 +9,9 @@
 
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import prisma from '../services/db/prisma.js';
 import { upsertBrandProfile } from '../services/brand/brandProfile.js';
@@ -328,4 +331,31 @@ test('SORGU SETI degisince etki OLCULEMEZ (sahte dusus raporlanmiyor)', async ()
   const { verdict } = await measureDeploymentImpact({ tenantId: TENANT, deploymentId: dagitim.id });
   assert.equal(verdict.measured, false, 'sorgu seti degismisken etki OLCULDU diye raporlaniyor');
   assert.equal(verdict.reason, 'query_set_incomparable');
+});
+
+test('⚠️⚠️ SORGU SETİ değişimi denetim kaydına DOĞRU sebeple yazılıyor', async () => {
+  /* `engineSetMatches: false` bayrağı sorgu seti değişimi için de kullanılıyor
+     ve `computeImpactState` ondan SABİT bir metin üretiyor: "Takip ölçümü
+     baseline ile aynı motor setinde değil". O metin `DeploymentVerification.note`
+     olarak KALICI kayda giriyordu.
+     HTTP cevabı doğru sebebi (`query_set_incomparable`) söylüyor, denetim kaydı
+     YANLIŞ sebebi. Aylar sonra "neden ölçemedik" sorusunda operatör motor
+     kotasını araştırır, oysa sorun kullanıcının sorgu listesini değiştirmesi.
+     "Arıza yanlış katmanda aranıyor" bu depoda ayrı bir hata sınıfı. */
+  const kaynak = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'services/studio/impactService.js'),
+    'utf8',
+  );
+  const i = kaynak.indexOf("reason: 'query_set_incomparable'");
+  assert.ok(i > 0, 'sorgu seti dalı bulunamadı');
+  const blok = kaynak.slice(Math.max(0, i - 1400), i);
+  assert.match(blok, /note: `Sorgu seti değişti/,
+    'kalıcı denetim kaydına sorgu seti sebebi yazılmıyor: motor seti suçlanıyor');
+
+  const dep = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'services/studio/deploymentService.js'),
+    'utf8',
+  );
+  assert.match(dep, /const yazilacakNot = \(typeof note === 'string' && note\.trim\(\)\)/,
+    'çağıranın notu `verdict.reason` tarafından eziliyor: düzeltme etkisiz kalır');
 });

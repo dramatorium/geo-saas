@@ -175,8 +175,19 @@ export async function measureDeploymentImpact({ tenantId, deploymentId, now = Da
     if (!ayni) {
       const eklenen = takipSorgular.filter((q) => !baselineSorgular.includes(q));
       const cikan = baselineSorgular.filter((q) => !takipSorgular.includes(q));
+      /* ⚠️⚠️ KALICI KAYIT DOĞRU SEBEBİ YAZIYOR (2026-08-22 denetim bulgusu).
+         `engineSetMatches: false` bayrağı `computeImpactState`i tetikliyor ve o
+         SABİT bir metin üretiyor: "Takip ölçümü baseline ile aynı motor
+         setinde değil". Bu metin `DeploymentVerification.note` olarak KALICI
+         kayda giriyordu. HTTP cevabı doğru sebebi (`query_set_incomparable`)
+         söylüyor ama denetim kaydı YANLIŞ sebebi söylüyordu: aylar sonra "neden
+         ölçemedik" sorusunda operatör motor kotasını araştırır, oysa sorun
+         kullanıcının SORGU LİSTESİNİ değiştirmesi. "Arıza yanlış katmanda
+         aranıyor" bu depoda ayrı bir hata sınıfı. */
       const updated = await recordImpactVerification({
         tenantId, deploymentId, hasFollowUp: true, engineSetMatches: false,
+        note: `Sorgu seti değişti (eklenen ${eklenen.length}, çıkan ${cikan.length}); `
+          + 'iki ölçüm kıyaslanamaz. Motor seti ile ilgisi YOK.',
       });
       return {
         deployment: updated,

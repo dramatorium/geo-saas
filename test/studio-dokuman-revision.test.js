@@ -321,3 +321,66 @@ test('YABANCI ALAN ADI kesifte reddedilir, tur devam eder', async () => {
   const kayitlar = await prisma.contentDocument.findMany({ where: { tenantId: TENANT } });
   assert.equal(kayitlar.length, 1);
 });
+
+/* ═══════ 2026-08-22: yarış 500 değil 409 ═══════ */
+
+test('⚠️⚠️ revision numarası yarışı 409 veriyor, ham Prisma hatası DEĞİL', async () => {
+  /* Döngü üç deneme yapıyor; üçüncü P2002'de eski kod `throw err` ile HAM
+     Prisma hatasını fırlatıyordu. `errorHandler` onda `statusCode` bulamadığı
+     için HTTP 500 + jenerik "sunucu hatası" metni basıyor ve dosyanın kendi
+     409 satırı ULAŞILAMAZ ölü kod oluyordu. Ölçüldü: aynı dokümana 6 eşzamanlı
+     `createRevision`, üçü 500 alıyor.
+     Sessiz veri kaybı YOK (bileşik tekillik tutuyor) ama kullanıcıya "tekrar
+     deneyin" yerine 500 gidiyor ve operatör logunda uygulama hatası gibi
+     görünüyordu.
+     ⚠️ Yarış sahte istemcide `create`i P2002 ile üç kez reddederek taklit
+        ediliyor; gerçek yarışı hermetik süitte kurmak mümkün değil. */
+  const dokuman = await upsertDocument({ tenantId: TENANT, canonicalUrl: 'https://a.example/yaris' });
+  const gercek = prisma.contentRevision.create.bind(prisma.contentRevision);
+  let cagri = 0;
+  prisma.contentRevision.create = async (arg) => {
+    cagri += 1;
+    const e = new Error('Unique constraint failed');
+    e.code = 'P2002';
+    e.meta = { target: ['documentId', 'revisionNumber'] };
+    throw e;
+  };
+  try {
+    await assert.rejects(
+      () => createRevision({ tenantId: TENANT, documentId: dokuman.document.id, seo: { title: 'x' } }),
+      (err) => {
+        assert.equal(err.statusCode, 409,
+          `yarış ${err.statusCode} döndürdü; ham Prisma hatası errorHandler'da 500 olur`);
+        assert.equal(err.details?.code, 'REVISION_NUMBER_RACE');
+        return true;
+      },
+    );
+    assert.equal(cagri, 3, 'üç deneme yapılmadı');
+  } finally {
+    prisma.contentRevision.create = gercek;
+  }
+});
+
+test('⚠️ BAŞKA bir P2002 yeniden DENENMİYOR (sessiz yanlış tekrar yok)', async () => {
+  /* Eski kod her P2002'yi yutup döngüyü sürdürüyordu; `ContentRevision`a ikinci
+     bir benzersizlik eklenirse döngü boşa üç kez döner ve yine hata verirdi. */
+  const dokuman = await upsertDocument({ tenantId: TENANT, canonicalUrl: 'https://a.example/baska' });
+  const gercek = prisma.contentRevision.create.bind(prisma.contentRevision);
+  let cagri = 0;
+  prisma.contentRevision.create = async () => {
+    cagri += 1;
+    const e = new Error('Unique constraint failed');
+    e.code = 'P2002';
+    e.meta = { target: ['contentHash'] };   // BAŞKA bir kısıt
+    throw e;
+  };
+  try {
+    await assert.rejects(
+      () => createRevision({ tenantId: TENANT, documentId: dokuman.document.id, seo: { title: 'x' } }),
+      (err) => err.code === 'P2002',
+    );
+    assert.equal(cagri, 1, 'ilgisiz bir kısıt ihlali için boşuna yeniden denendi');
+  } finally {
+    prisma.contentRevision.create = gercek;
+  }
+});

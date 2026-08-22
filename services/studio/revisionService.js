@@ -107,11 +107,34 @@ export async function createRevision({
         },
       });
     } catch (err) {
-      if (err?.code === 'P2002' && attempt < 2) continue;
+      /* ⚠️⚠️ YALNIZ REVISION NUMARASI ÇAKIŞMASI YENİDEN DENENİYOR (2026-08-22
+         denetim bulgusu). Eski kod HER P2002'yi yutup döngüyü sürdürüyordu;
+         `ContentRevision`a ikinci bir benzersizlik eklenirse döngü boşa üç kez
+         döner ve yine hata verirdi. Hedef alanı doğrulamak, o sessiz yanlış
+         yeniden denemeyi kapatıyor. */
+      const hedef = Array.isArray(err?.meta?.target) ? err.meta.target : [];
+      const numaraCakismasi = err?.code === 'P2002'
+        && hedef.includes('revisionNumber') && hedef.includes('documentId');
+      if (numaraCakismasi && attempt < 2) continue;
+      /* ⚠️⚠️ DÖNGÜ TÜKENİNCE 409, HAM PRISMA HATASI DEĞİL (aynı bulgu).
+         Eskiden `throw err` ile ham hata çıkıyordu; `errorHandler` onda
+         `statusCode` bulamadığı için HTTP 500 + jenerik "sunucu hatası" metni
+         basıyordu ve aşağıdaki 409 satırı ULAŞILAMAZ ölü koddu. Ölçüldü: aynı
+         dokümana 6 eşzamanlı `createRevision`, üçü 500 alıyor.
+         Sessiz veri kaybı yoktu (bileşik tekillik tutuyor) ama kullanıcıya
+         "tekrar deneyin" yerine 500 gidiyor ve operatör logunda bu bir uygulama
+         hatası gibi görünüyordu. */
+      if (numaraCakismasi) {
+        throw new AppError('Revision numarası ayrılamadı, tekrar deneyin.', 409, {
+          code: 'REVISION_NUMBER_RACE',
+        });
+      }
       throw err;
     }
   }
-  throw new AppError('Revision numarası ayrılamadı, tekrar deneyin.', 409);
+  throw new AppError('Revision numarası ayrılamadı, tekrar deneyin.', 409, {
+    code: 'REVISION_NUMBER_RACE',
+  });
 }
 
 /**
