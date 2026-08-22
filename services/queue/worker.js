@@ -24,6 +24,7 @@ import { processSeoCrawl } from './processors/seoCrawlProcessor.js';
 import { processStudioWrite } from './processors/studioWriterProcessor.js';
 import logger from '../logger.js';
 import { izlemIle, isBaglami } from '../observability/izlem.js';
+import { ESZAMANLILIK } from '../../config/kuyrukEszamanlilik.js';
 import env from '../../config/env.js';
 import prisma from '../db/prisma.js';
 import { startScheduler } from '../scheduler/agentHeartbeat.js';
@@ -207,19 +208,19 @@ function startWorker({ name, jobType, processor, concurrency }) {
 }
 
 const workers = [
-  startWorker({ name: QUEUE_NAMES.ONBOARDING, jobType: 'ONBOARDING', processor: processOnboarding, concurrency: 3 }),
-  startWorker({ name: QUEUE_NAMES.CITATION, jobType: 'CITATION_SCAN', processor: processCitationScan, concurrency: 2 }),
-  startWorker({ name: QUEUE_NAMES.ASSET_GEN, jobType: 'ASSET_GEN', processor: processAssetGeneration, concurrency: 5 }),
-  startWorker({ name: QUEUE_NAMES.COMPARISON, jobType: 'COMPARISON', processor: processComparison, concurrency: 2 }),
+  startWorker({ name: QUEUE_NAMES.ONBOARDING, jobType: 'ONBOARDING', processor: processOnboarding, concurrency: ESZAMANLILIK.ONBOARDING }),
+  startWorker({ name: QUEUE_NAMES.CITATION, jobType: 'CITATION_SCAN', processor: processCitationScan, concurrency: ESZAMANLILIK.CITATION_SCAN }),
+  startWorker({ name: QUEUE_NAMES.ASSET_GEN, jobType: 'ASSET_GEN', processor: processAssetGeneration, concurrency: ESZAMANLILIK.ASSET_GEN }),
+  startWorker({ name: QUEUE_NAMES.COMPARISON, jobType: 'COMPARISON', processor: processComparison, concurrency: ESZAMANLILIK.COMPARISON }),
   /* SEO Danışmanlığı paketinin haftalık ölçümü. Eşzamanlılık 2: iş ücretli API
      harcamıyor ama MÜŞTERİNİN sitesine ≤52 istek atıyor; 5'e çıkarmak aynı anda
      beş müşteri sitesine yüklenmek demek, kazancı da yok (nöbet haftada bir). */
-  startWorker({ name: QUEUE_NAMES.SEO_CRAWL, jobType: 'SEO_CRAWL', processor: processSeoCrawl, concurrency: 2 }),
+  startWorker({ name: QUEUE_NAMES.SEO_CRAWL, jobType: 'SEO_CRAWL', processor: processSeoCrawl, concurrency: ESZAMANLILIK.SEO_CRAWL }),
   /* Studio AI Writer. Eşzamanlılık 2: iş başına 1 LLM çağrısı ve sağlayıcı
      tarafında 429 riski var; ASSET_GEN'in 5'i burada uygun değil çünkü o iş
      tenant başına günde bir kez koşuyor, bu iş kullanıcı isteğiyle tetikleniyor
      ve ani yığılma yapabiliyor. */
-  startWorker({ name: QUEUE_NAMES.STUDIO_WRITE, jobType: 'STUDIO_AI_WRITE', processor: processStudioWrite, concurrency: 2 }),
+  startWorker({ name: QUEUE_NAMES.STUDIO_WRITE, jobType: 'STUDIO_AI_WRITE', processor: processStudioWrite, concurrency: ESZAMANLILIK.STUDIO_AI_WRITE }),
 ];
 
 logger.info('🚀 Okami BullMQ worker süreci (circuit-breaker + DLQ aktif).');

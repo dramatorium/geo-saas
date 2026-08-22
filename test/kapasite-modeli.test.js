@@ -17,7 +17,9 @@ import {
   taramaMaliyeti, olculenSureler, gunlukTavan, kapasiteRaporu,
   SORGU_TAVANI, ATIF_ESZAMANLILIK,
 } from '../services/observability/kapasite.js';
-import { ALL_ENGINES } from '../services/citation/engines/index.js';
+import { ALL_ENGINES, getEnabledEngines } from '../services/citation/engines/index.js';
+import { MAX_QUERIES } from '../services/citation/queryGenerator.js';
+import { ESZAMANLILIK } from '../config/kuyrukEszamanlilik.js';
 
 const SAAT = 3600 * 1000;
 const SIMDI = Date.UTC(2026, 7, 21, 12, 0, 0);
@@ -36,11 +38,29 @@ beforeEach(() => {
 test('⚠️ maliyet ÜRÜNÜN sabitlerinden türetiliyor, kopyalanmıyor', () => {
   /* Motor listesi `ALL_ENGINES`ten geliyor: yeni motor eklendiği anda kapasite
      sayısı kendiliğinden değişmeli. Sabit bir sayı yazılsaydı model eskirdi. */
-  const m = taramaMaliyeti();
+  const m = taramaMaliyeti({ motorlar: ALL_ENGINES });
   assert.equal(m.motorSayisi, ALL_ENGINES.length,
     'motor sayısı kayıtlı motorlarla uyuşmuyor: model kopya sabit kullanıyor');
   assert.equal(m.saglayiciCagrisi, m.sorgu * m.tekrar * m.motorSayisi);
   assert.equal(m.sorgu, SORGU_TAVANI);
+  /* ⚠️ `SORGU_TAVANI` artık `queryGenerator.MAX_QUERIES`ten geliyor; sabit sayı
+     karşılaştırmak testi kendi kendisiyle karşılaştırmak olurdu. */
+  assert.equal(SORGU_TAVANI, MAX_QUERIES, 'sorgu tavanı üründen türetilmiyor');
+  assert.equal(ATIF_ESZAMANLILIK, ESZAMANLILIK.CITATION_SCAN,
+    'eş zamanlılık worker ile ortak kaynaktan okunmuyor: model sessizce eskir');
+});
+
+test('⚠️⚠️ VARSAYILAN motor kümesi ETKİN motorlar, kayıtlı motorlar DEĞİL', () => {
+  /* Tarama `getEnabledEngines()` ile koşuyor (anahtarı olmayan ve
+     `CITATION_ENGINES` izin listesi dışındaki motorlar eleniyor). Model
+     `ALL_ENGINES`i varsayarken `CITATION_ENGINES=gemini,openai` ayarlıysa
+     gerçek tarama 2 motorla koşuyor ve panel hâlâ "serpapi dar boğazı"
+     raporluyordu: var olmayan bir dar boğaza yatırım önerisi. */
+  const m = taramaMaliyeti();
+  assert.equal(m.motorSayisi, getEnabledEngines().length,
+    'varsayılan motor kümesi etkin set değil: model gerçekte koşmayan motorları sayıyor');
+  assert.equal(m.kayitliMotorSayisi, ALL_ENGINES.length,
+    'kayıtlı motor sayısı raporda yok: "neden bu kadar az motor" sorusu cevapsız kalır');
 });
 
 test('⚠️⚠️ DAR BOĞAZ ŞERİT: süreyi motor sayısı değil en kalabalık şerit belirliyor', () => {
@@ -48,7 +68,7 @@ test('⚠️⚠️ DAR BOĞAZ ŞERİT: süreyi motor sayısı değil en kalabal�
      `ai_mode` ve `copilot` üçü de SerpApi: o şerit tek başına diğerlerinin üç
      katı çağrı taşıyor. Motor eklerken sorulacak soru "kaç motor oldu" değil,
      "hangi şeride bindi". */
-  const m = taramaMaliyeti();
+  const m = taramaMaliyeti({ motorlar: ALL_ENGINES });
   assert.equal(m.darBogazSerit, 'serpapi',
     `dar boğaz şerit '${m.darBogazSerit}' çıktı; motor/sağlayıcı dağılımı değişmiş olabilir`);
   assert.equal(m.darBogazCagri, m.motorBasinaCagri * 3, 'SerpApi şeridinde üç motor bekleniyordu');
@@ -67,12 +87,21 @@ test('motor eklenince maliyet ve şerit kendiliğinden değişiyor', () => {
 
 /* ═══════ Süre ═══════ */
 
-function is(id, sureSn, yasSaat = 1, status = 'COMPLETED') {
+/**
+ * ⚠️⚠️ `startedAt` ŞART (2026-08-22). Model artık ÇALIŞMA süresini ölçüyor
+ *    (`updatedAt - startedAt`), uçtan uca süreyi değil: `createdAt` farkı kuyruk
+ *    beklemesini de içeriyordu ve model kendi ölçtüğü yükün fonksiyonu oluyordu.
+ *    `beklemeSn` ile kuyruk beklemesi ayrıca verilebiliyor; ölçülen süreyi
+ *    DEĞİŞTİRMEMESİ gerekiyor, testler bunu kolluyor.
+ */
+function is(id, sureSn, yasSaat = 1, status = 'COMPLETED', { beklemeSn = 0, damgasiz = false } = {}) {
   const olusma = new Date(SIMDI - yasSaat * SAAT);
+  const basla = new Date(olusma.getTime() + beklemeSn * 1000);
   return {
     id, jobType: 'CITATION_SCAN', status,
     createdAt: olusma,
-    updatedAt: new Date(olusma.getTime() + sureSn * 1000),
+    startedAt: damgasiz ? null : basla,
+    updatedAt: new Date(basla.getTime() + sureSn * 1000),
   };
 }
 
@@ -149,4 +178,69 @@ test('süre verisi yokken tavan null, uydurma sayı üretilmiyor', async () => {
   assert.equal(r.gunlukTavan.iyimser, null);
   assert.equal(r.senaryo.binTenant.birikmeGun.iyimser, null,
     'ölçüm yokken birikme günü uyduruldu');
+});
+
+/* ═══════ 2026-08-22 denetim bulguları ═══════ */
+
+test('⚠️⚠️ KUYRUK BEKLEMESİ ölçülen süreye GİRMİYOR', async () => {
+  /* Model `updatedAt - createdAt` ölçüyordu; o fark kuyruk beklemesini de
+     içeriyor. Şema yorumu birebir söylüyor: "ikisinin farkı uçtan uca süre ve
+     içinde kuyruk beklemesi ile çalışma süresi birbirine karışıyor."
+     Sonucu öz-göndergeliydi: kuyruk birikince fark büyür, model DAHA DÜŞÜK
+     kapasite raporlar, o da birikme tahminini daha da şişirir. Yani model tam
+     da işe yarayacağı anda (yük altında) yanlış cevap veriyordu. */
+  prisma.__seed('jobQueueTracker', [
+    is('bekleyen', 300, 1, 'COMPLETED', { beklemeSn: 7200 }), // 2 saat kuyrukta bekledi
+    is('bekleyen2', 300, 1, 'COMPLETED', { beklemeSn: 0 }),
+  ]);
+  const s = await olculenSureler({ now: SIMDI, db: prisma });
+  assert.equal(s.ornek, 2);
+  assert.equal(s.medyan, 300,
+    `kuyruk beklemesi süreye karıştı (medyan ${s.medyan}); model yükün fonksiyonu oluyor`);
+  assert.equal(s.olcum, 'calisma-suresi');
+});
+
+test('⚠️ `startedAt` taşımayan ESKİ kayıtlar düşüyor ama SAYILIYOR', async () => {
+  /* Kolon 08-21'de eklendi. Sessizce daraltılmış bir örneklem yanlış güven
+     verirdi; kaç kaydın düştüğü raporlanıyor. */
+  prisma.__seed('jobQueueTracker', [
+    is('yeni', 400),
+    is('eski1', 400, 1, 'COMPLETED', { damgasiz: true }),
+    is('eski2', 400, 1, 'COMPLETED', { damgasiz: true }),
+  ]);
+  const s = await olculenSureler({ now: SIMDI, db: prisma });
+  assert.equal(s.ornek, 1, 'damgasız kayıt örnekleme girdi');
+  assert.equal(s.damgasiz, 2, 'düşen kayıt sayısı raporlanmıyor: örneklem sessizce daraldı');
+});
+
+test('⚠️⚠️ "hiç taşıyamıyor" (tavan 0) ile "ölçüm yok" AYNI görünmüyor', async () => {
+  /* `ayniGunBirikme` falsy kontrolü yüzünden `tavan === 0` durumu `null`a,
+     yani "VERİ YOK"a düşüyordu. Sistem yükü hiç taşıyamıyorken panel "ölçüm
+     yok" diyordu; felaketi veri eksikliği gibi göstermek en kötü karışma. */
+  assert.equal(gunlukTavan({ sureSn: 200000, eszamanlilik: 2 }), 0,
+    'aşırı uzun süre için tavan 0 dönmüyor');
+  prisma.__seed('jobQueueTracker', Array.from({ length: 5 }, (_, i) => is(`u${i}`, 200000)));
+  const r = await kapasiteRaporu({ now: SIMDI, db: prisma });
+  assert.equal(r.senaryo.binTenant.birikmeGun.iyimser, 'tavan-sifir',
+    'taşınamayan yük "veri yok" gibi görünüyor');
+});
+
+test('⚠️ senaryo tenant sayısının KAYNAĞI söyleniyor', async () => {
+  /* `?tenant=5000` verildiğinde yanıt bu değeri "aktifTenant" adıyla
+     döndürüyordu, yani ölçülmüş gibi. Kullanıcının yazdığı varsayımı ölçüm
+     adıyla sunmak, bu depodaki en pahalı hata sınıfının küçük hâli. */
+  prisma.__seed('jobQueueTracker', [is('a', 400)]);
+  const olculen = await kapasiteRaporu({ now: SIMDI, db: prisma });
+  assert.equal(olculen.senaryo.tenantKaynagi, 'olculdu');
+  const senaryo = await kapasiteRaporu({ tenant: 5000, now: SIMDI, db: prisma });
+  assert.equal(senaryo.senaryo.tenantKaynagi, 'senaryo-girdisi');
+  assert.equal(senaryo.senaryo.aktifTenant, 5000);
+});
+
+test('⚠️ sorgu tavanının KESİN OLMADIĞI raporlanıyor', () => {
+  /* `sanitizeQueries` 5'e kırpıyor ama `mergeActiveBoostQueries` en yeni 3
+     boost'un hedef sorgularını KIRPMASIZ ekliyor. Model bir ALT SINIR; bunu
+     söylememek kapasiteyi olduğundan iyi gösterirdi. */
+  const m = taramaMaliyeti({ motorlar: ALL_ENGINES });
+  assert.equal(m.sorguTavaniKesinMi, false);
 });

@@ -22,9 +22,10 @@
       iletip "düzgün bir şekilde ekle, Google'ın dediği gibi" dedi. Basic kipte
       GA4 paneli rıza verilene kadar "veri yok" gösteriyor ve Google'ın etiket
       doğrulaması etiketi hiç bulamıyor. Hukuki risk bilerek alındı.
-      ⚠️ Geri dönmek istersen: `basla()` içindeki koşulsuz `etiketiYukle`
-         çağrısını kaldırmak yeterli, ama ÜÇ YASAL METNİ de geri al (aşağıdaki
-         nota bak), yoksa metin yalan olur.
+      ⚠️ Geri dönmek istersen: `basla()` içindeki koşulsuz `etiketiSirala()`
+         çağrısını kaldırmak yeterli (08-21'de `etiketiYukle` yerine bu geldi;
+         eski tarif eskimişti), ama ÜÇ YASAL METNİ de geri al (aşağıdaki nota
+         bak), yoksa metin yalan olur.
 
    ⚠️ `consent default denied` YİNE DE ÇAĞRILIYOR (etiket yüklenmese bile). Sebep:
       etiket sonradan yüklendiğinde sıra bozulmasın. Google'ın kendi uyarısı:
@@ -59,10 +60,19 @@
      ⚠️⚠️ AYNI YÜKLEYİCİ, İKİNCİ `config`. Google'ın arayüzü "etiketi her
         sayfanın <head>'ine yapıştırın" diyor; O BLOK BURAYA YAPIŞTIRILMADI ve
         yapıştırılmamalı. İki sebep:
-          1. O blok `gtag.js`i KOŞULSUZ yüklüyor. Bu sitenin kipi "basic":
-             rıza gelene kadar googletagmanager.com'a HİÇBİR istek gitmiyor
-             (gerekçe dosyanın başında, KVKK Çerez Rehberi). Ham blok o kararı
-             sessizce iptal ederdi.
+          1. O blok `gtag.js`i kendi başına yüklüyor ve `consent default`
+             satırlarını ATLAR. ⚠️ Sitenin kipi 08-15'ten beri "advanced":
+             etiket her sayfada yükleniyor ama `consent default` hepsini
+             `denied` başlatıyor, yani çerez YAZILMIYOR (gerekçe dosyanın
+             başında). Ham blok o rıza varsayılanlarını sessizce iptal ederdi.
+             ⚠️⚠️ ESKİ YORUM "basic: rıza gelene kadar hiçbir istek gitmiyor"
+                diyordu ve 2026-08-22 denetiminde ÖLÇÜLDÜ: `reklam:false`
+                kayıtlıyken de, hiç karar verilmemişken de etiket betiği
+                yükleniyor. Metin ile davranışın ayrışması, bir sonraki editörü
+                YASAL METNİ yanlış yöne düzeltmeye davet ediyordu.
+             ⚠️ Bu yorumda yükleyici adresini AÇIKÇA yazma: `ga4-riza-kapisi`
+                nöbetçisi kaynak metninde o dizgeyi SAYIYOR ve "sayfa başına tek
+                yükleyici" kuralını böyle koruyor.
           2. Google'ın kendi uyarısı: "sayfa başına birden fazla Google etiketi
              eklemeyin". Ads etiketi zaten var; doğru desen tek yükleyici ve
              ürün başına bir `config`, ki burada yapılan bu.
@@ -194,12 +204,32 @@
     }
     if (!liste.length) return;
 
+    /* ⚠️⚠️ İŞARET YÜKLEMEDEN ÖNCE KONUYOR (2026-08-22 denetim bulgusu).
+       `yapilandirilan[id] = true` eskiden `yapilandir()` İÇİNDEYDİ, yani
+       `onload`ta yazılıyordu. Rıza veren ziyaretçide sıra şuydu:
+         karar(true) -> etiketiSimdiYukle() -> script eklendi, onload BEKLIYOR
+         ziyaretci kaydiriyor -> vana -> etiketiSimdiYukle() tekrar
+         -> `etiketYuklendi` true oldugu icin `yapilandir()` HEMEN kosuyor
+         -> sonra `onload` gelip AYNI `yapilandir()`i bir kez daha kosuyor
+       Ölçüldü (gerçek cerez.js, sahte DOM, altı vana yolu ayrı ayrı):
+         kabul -> kaydirma / dokunma / tus / sekme terk / zamanlayici
+           AW config: 2 | GA4 config: 2 | betik: 1
+         kontrol (kabul, baska hicbir sey)
+           AW config: 1 | GA4 config: 1 | betik: 1
+       Her `config` bir `page_view` gönderiyor, yani GA4'te tam da ÖLÇÜLEN
+       kitlenin (rıza verenlerin) sayfa görüntülemesi iki katına çıkıyordu.
+       Ürünün konumu dürüst ölçüm; kendi analitiğimizin şişmesi kabul edilemez.
+       ⚠️ Nöbetçi neden görmedi: test `etiketiYukle`yi STUB'lıyor ve BETİK
+          sayısını sayıyordu; betik sayısı iki durumda da 1. Yeni test `config`
+          sayısını sayıyor.
+       ⚠️ Erken işaretleme, yükleme BAŞARISIZ olursa kimliği kilitler; o yüzden
+          `onerror`da geri alınıyor (aksi halde ağ hatası sonrası ayarlardan
+          tekrar açmak hiçbir şey yapmazdı). */
+    for (var k = 0; k < liste.length; k++) yapilandirilan[liste[k]] = true;
+
     function yapilandir() {
       gtag('js', new Date());
-      for (var j = 0; j < liste.length; j++) {
-        yapilandirilan[liste[j]] = true;
-        gtag('config', liste[j]);
-      }
+      for (var j = 0; j < liste.length; j++) gtag('config', liste[j]);
     }
 
     if (etiketYuklendi) { yapilandir(); return; }
@@ -210,6 +240,10 @@
     /* ⚠️ `config` ÇAĞRISI onload İÇİNDE. Ayrı bir script bloğuna koyulursa iki
        script'in yükleme sırası garanti değil ve config kaybolabilir. */
     s.onload = yapilandir;
+    s.onerror = function () {
+      etiketYuklendi = false;
+      for (var e = 0; e < liste.length; e++) yapilandirilan[liste[e]] = false;
+    };
     document.head.appendChild(s);
   }
 

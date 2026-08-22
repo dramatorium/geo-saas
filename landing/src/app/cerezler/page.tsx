@@ -119,9 +119,15 @@ export default function Cerezler() {
 
       <Madde baslik="2. Rızanız ve tercihlerinizi değiştirme">
         {/* ⚠️ BU MADDE RIZA AKIŞININ SÖZLÜ KARŞILIĞI. Kodda gerçekten böyle
-            çalışıyor (public/cerez.js): rıza gelene kadar Google etiketi HİÇ
-            yüklenmiyor. Kodu değiştirirsen bu maddeyi de değiştir, yoksa metin
-            yalan olur.
+            çalışıyor (public/cerez.js): Google etiketi yükleniyor ama
+            `consent default` hepsini `denied` başlattığı için rıza gelene
+            kadar ÇEREZ YAZILMIYOR ve reklam sinyali gitmiyor. Kodu
+            değiştirirsen bu maddeyi de değiştir, yoksa metin yalan olur.
+            ⚠️⚠️ ESKİ YORUM "rıza gelene kadar etiket HİÇ yüklenmiyor" diyordu;
+            kod 08-15'ten beri advanced kipte ve 2026-08-22'de ölçüldü:
+            etiket her sayfada yükleniyor. Sayfanın KULLANICIYA GÖRÜNEN metni
+            zaten doğruydu ("her hâlükârda yüklenir"); yanlış olan bu yorumdu ve
+            bir sonraki editörü doğru metni bozmaya yönlendirebilirdi.
             ⚠️⚠️ 08-14 İSTİSNASI: ödeme onay sayfası (`public/tesekkur.html`)
             Google etiketini rızadan BAĞIMSIZ yüklüyor (kullanıcı kararı).
             Aşağıdaki istisna cümlesi onun karşılığı; sayfayı değiştirirsen

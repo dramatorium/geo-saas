@@ -75,9 +75,12 @@
     <!-- ══════════ CONSENT MODE VARSAYILANLARI (Google etiketinden ÖNCE) ══════════
          ⚠️⚠️ ÇEREZ TAAHHÜDÜ BU SAYFADA BİLEREK FARKLI (kullanıcı kararı,
             2026-08-14): Google etiketi burada KOŞULSUZ yükleniyor, çünkü Ads'in
-            dönüşüm modeli bunu varsayıyor. Sitenin geri kalanında (panel +
-            landing) cerez.js "basic" kipi aynen duruyor: rıza gelene kadar
-            googletagmanager'a tek istek bile gitmiyor. Bu sayfa cerez.js'i
+            dönüşüm modeli bunu varsayıyor. ⚠️ Sitenin geri kalanı (panel +
+            landing) 08-15'ten beri "advanced" kipte: cerez.js etiketi her
+            sayfada yüklüyor ama `consent default` hepsini `denied` başlatıyor,
+            yani rıza gelene kadar çerez YAZILMIYOR. (Eski metin burada
+            "basic: tek istek bile gitmiyor" diyordu; 2026-08-22'de ölçüldü,
+            doğru değil.) Bu sayfa cerez.js'i
             BİLEREK YÜKLEMİYOR; yükleseydi rıza kapısı etiketi durdurur ve
             sayfanın tek işi yapılamazdı.
          ⚠️ AÇIK REDDİ YİNE DE ONURLANDIRIYORUZ: kullanıcı bandda "Hepsini

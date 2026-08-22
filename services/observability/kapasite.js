@@ -17,17 +17,32 @@
  */
 
 import prisma from '../db/prisma.js';
-import { ALL_ENGINES } from '../citation/engines/index.js';
+import { ALL_ENGINES, getEnabledEngines } from '../citation/engines/index.js';
 import { VARSAYILAN_TEKRAR } from '../queue/processors/citationScannerProcessor.js';
-
-/** Bir taramada sorulan en fazla sorgu (`buildCategoryQueries` tavanı). */
-export const SORGU_TAVANI = 5;
+import { MAX_QUERIES } from '../citation/queryGenerator.js';
+import { ESZAMANLILIK } from '../../config/kuyrukEszamanlilik.js';
 
 /**
- * Atıf kuyruğunun eş zamanlılığı (`services/queue/worker.js`).
- * ⚠️ Bu sayı ÜRÜNÜN FRENİ: aynı anda en fazla bu kadar tarama koşuyor.
+ * Bir taramada sorulan en fazla ÜRETİLEN sorgu.
+ *
+ * ⚠️⚠️ ARTIK KOPYA DEĞİL (2026-08-22 denetim bulgusu): `queryGenerator`ın kendi
+ *    `MAX_QUERIES` sabitinden okunuyor. Eskiden `5` elle yazılıydı, yani bu
+ *    dosyanın başındaki "sabitler kopyalanmıyor" iddiası doğru değildi.
+ * ⚠️⚠️ BU TAVAN GERÇEK BİR TAVAN DEĞİL, ALT SINIR. `sanitizeQueries` üretilen
+ *    listeyi 5'e kırpıyor, ama hemen ardından `mergeActiveBoostQueries` en yeni
+ *    3 boost'un hedef sorgularını KIRPMASIZ ekliyor (yalnız tekilleştiriyor).
+ *    Yani gerçek çağrı hacmi bundan yüksek olabilir ve model kapasiteyi
+ *    OLDUĞUNDAN İYİ gösterir. Raporda ayrıca işaretleniyor.
  */
-export const ATIF_ESZAMANLILIK = 2;
+export const SORGU_TAVANI = MAX_QUERIES;
+
+/**
+ * Atıf kuyruğunun eş zamanlılığı.
+ * ⚠️ Bu sayı ÜRÜNÜN FRENİ: aynı anda en fazla bu kadar tarama koşuyor.
+ * ⚠️ `config/kuyrukEszamanlilik.js`ten okunuyor; `worker.js` de oradan okuyor,
+ *    yani ikisi ayrışamaz (2026-08-22'ye kadar elle kopyaydı).
+ */
+export const ATIF_ESZAMANLILIK = ESZAMANLILIK.CITATION_SCAN;
 
 /**
  * Bir taramanın sağlayıcı maliyeti ve ŞERİT yapısı.
@@ -39,7 +54,20 @@ export const ATIF_ESZAMANLILIK = 2;
  *    taramanın süresini o belirliyor. Motor eklerken sorulacak soru "kaç motor
  *    oldu" değil, "hangi şeride bindi".
  */
-export function taramaMaliyeti({ motorlar = ALL_ENGINES, sorgu = SORGU_TAVANI, tekrar = VARSAYILAN_TEKRAR } = {}) {
+/* ⚠️⚠️ VARSAYILAN `getEnabledEngines()`, `ALL_ENGINES` DEĞİL (2026-08-22 denetim
+   bulgusu). Tarama ETKİN motorlarla koşuyor: anahtarı olmayan ve
+   `CITATION_ENGINES` izin listesi dışındaki motorlar eleniyor. Model 8 motoru
+   varsayarken `CITATION_ENGINES=gemini,openai` ayarlıysa gerçek tarama 2 motorla
+   koşuyor ve `/api/admin/kapasite` hâlâ "serpapi dar boğazı" raporluyordu, yani
+   var olmayan bir dar boğaza yatırım önerebilirdi.
+   ⚠️ Kayıtlı motor listesi kaybolmuyor: rapor `kayitliMotorSayisi` ile ikisini
+      birlikte veriyor ki "neden 2 motor" sorusu cevapsız kalmasın. */
+export function taramaMaliyeti({ motorlar = null, sorgu = SORGU_TAVANI, tekrar = VARSAYILAN_TEKRAR } = {}) {
+  const secili = motorlar || (typeof getEnabledEngines === 'function' ? getEnabledEngines() : ALL_ENGINES);
+  return taramaMaliyetiHesapla({ motorlar: secili, sorgu, tekrar });
+}
+
+function taramaMaliyetiHesapla({ motorlar, sorgu, tekrar }) {
   const motorBasina = sorgu * tekrar;
   const seritler = {};
   for (const m of motorlar) {
@@ -53,8 +81,14 @@ export function taramaMaliyeti({ motorlar = ALL_ENGINES, sorgu = SORGU_TAVANI, t
 
   return {
     sorgu,
+    /* ⚠️ Sorgu tavanı GERÇEK bir tavan değil: aktif boost'ların hedef sorguları
+       `mergeActiveBoostQueries` ile KIRPMASIZ ekleniyor. Model bu yüzden bir
+       ALT SINIR; rapor bunu açıkça söylüyor. */
+    sorguTavaniKesinMi: false,
     tekrar,
     motorSayisi: motorlar.length,
+    /** Kayıtlı (ama bu yapılandırmada etkin olmayabilen) motor sayısı. */
+    kayitliMotorSayisi: ALL_ENGINES.length,
     /** Toplam sağlayıcı çağrısı: sorgu × tekrar × motor. */
     saglayiciCagrisi: motorBasina * motorlar.length,
     motorBasinaCagri: motorBasina,
@@ -70,13 +104,30 @@ export async function olculenSureler({ gun = 30, now = Date.now(), db = prisma }
   const sinir = new Date(now - gun * 24 * 3600 * 1000);
   const isler = await db.jobQueueTracker.findMany({
     where: { jobType: 'CITATION_SCAN', status: 'COMPLETED', createdAt: { gte: sinir } },
-    select: { createdAt: true, updatedAt: true },
+    select: { createdAt: true, updatedAt: true, startedAt: true },
   });
+  /* ⚠️⚠️ `updatedAt - startedAt`, `- createdAt` DEĞİL (2026-08-22 denetim
+     bulgusu). `createdAt` kuyruğa GİRİŞ anı; farkı almak KUYRUK BEKLEMESİNİ de
+     içeriyor. Şema yorumu bunu birebir söylüyor: "ikisinin farkı uçtan uca süre
+     ve içinde kuyruk beklemesi ile çalışma süresi birbirine karışıyor."
+     Model bu değeri "bir taramanın HİZMET süresi" sanıp 86400'e bölüyordu, yani:
+       kuyruk birikince fark büyür -> model DAHA DÜŞÜK kapasite raporlar
+       -> birikme tahmini daha da şişer.
+     Model kendi ölçtüğü yükün fonksiyonu oluyordu ve tam da işe yarayacağı anda
+     (yük altında) yanlış cevap veriyordu. Doğru kolon (`startedAt`) zaten var ve
+     `slo.js` onu kullanıyordu.
+     ⚠️ `startedAt` boş olan kayıtlar örneklemden DÜŞÜYOR (kolon 08-21'de
+        eklendi, geçmiş kayıtlarda yok) ve kaç tanesinin düştüğü raporlanıyor:
+        sessizce daraltılmış bir örneklem, yanlış güven verirdi. */
+  const damgasiz = isler.filter((i) => !i.startedAt).length;
   const sureler = isler
-    .map((i) => (new Date(i.updatedAt).getTime() - new Date(i.createdAt).getTime()) / 1000)
+    .filter((i) => i.startedAt)
+    .map((i) => (new Date(i.updatedAt).getTime() - new Date(i.startedAt).getTime()) / 1000)
     .filter((s) => Number.isFinite(s) && s > 0)
     .sort((a, b) => a - b);
-  if (!sureler.length) return { ornek: 0, medyan: null, p95: null, enUzun: null };
+  if (!sureler.length) {
+    return { ornek: 0, damgasiz, medyan: null, p95: null, enUzun: null, olcum: 'calisma-suresi' };
+  }
   const q = (p) => {
     const i = (sureler.length - 1) * p;
     const alt = Math.floor(i);
@@ -85,9 +136,13 @@ export async function olculenSureler({ gun = 30, now = Date.now(), db = prisma }
   };
   return {
     ornek: sureler.length,
+    /** `startedAt` taşımadığı için düşen kayıt (08-21 öncesi). */
+    damgasiz,
     medyan: Math.round(q(0.5)),
     p95: Math.round(q(0.95)),
     enUzun: Math.round(sureler[sureler.length - 1]),
+    /** ⚠️ Ölçülen şey ÇALIŞMA süresi; kuyruk beklemesi dahil DEĞİL. */
+    olcum: 'calisma-suresi',
   };
 }
 
@@ -100,6 +155,12 @@ export async function olculenSureler({ gun = 30, now = Date.now(), db = prisma }
  */
 export function gunlukTavan({ sureSn, eszamanlilik = ATIF_ESZAMANLILIK }) {
   if (!sureSn || sureSn <= 0) return null;
+  /* ⚠️⚠️ `Math.floor` SIFIR ÜRETEBİLİYOR (2026-08-22 denetim bulgusu). Süre
+     86400/eszamanlilik saniyeyi aşarsa tavan 0 çıkıyor ve `ayniGunBirikme`nin
+     falsy kontrolü onu `null`a, yani "VERİ YOK"a çeviriyordu. Yani "sistem bu
+     yükü HİÇ taşıyamıyor" durumu, panelde "ölçüm yok" ile aynı görünüyordu.
+     Ölçüldü: sureSn 200000 -> tavan 0 -> birikmeGun null.
+     Sıfır artık sıfır olarak dönüyor ve çağıran onu açıkça ele alıyor. */
   return Math.floor((86400 / sureSn) * eszamanlilik);
 }
 
@@ -121,7 +182,14 @@ export async function kapasiteRaporu({ tenant = null, gun = 30, now = Date.now()
   /* ⚠️⚠️ KULLANICININ SORDUĞU SENARYO: "1.000 tenant aynı gün haftalık nöbete
      girerse ne olur?" Nöbet bugün tüm aktif tenant'ları TEK TURDA kuyruğa
      alıyor, yani yük güne yayılmıyor. */
-  const ayniGunBirikme = (n, tavan) => (tavan ? Math.round((n / tavan) * 10) / 10 : null);
+  /* ⚠️ `tavan === 0` ile `tavan === null` AYNI ŞEY DEĞİL: biri "hiç taşıyamıyor",
+     öteki "ölçüm yok". Falsy kontrolü ikisini birleştirip felaketi veri
+     eksikliği gibi gösteriyordu (2026-08-22 bulgusu). */
+  const ayniGunBirikme = (n, tavan) => {
+    if (tavan === null || tavan === undefined) return null;
+    if (tavan <= 0) return 'tavan-sifir';
+    return Math.round((n / tavan) * 10) / 10;
+  };
 
   return {
     olcumPenceresiGun: gun,
@@ -140,7 +208,11 @@ export async function kapasiteRaporu({ tenant = null, gun = 30, now = Date.now()
       eszamanlilik: ATIF_ESZAMANLILIK,
     },
     senaryo: {
+      /* ⚠️ `tenant` parametresi verildiyse bu ÖLÇÜLEN değil VARSAYILAN bir sayı;
+         "aktifTenant" adı altında kullanıcının yazdığı varsayımı döndürmek
+         yanıltıcıydı (2026-08-22 bulgusu). Kaynak artık açıkça söyleniyor. */
       aktifTenant,
+      tenantKaynagi: tenant === null ? 'olculdu' : 'senaryo-girdisi',
       /* Her tenant HAFTADA bir taranıyorsa haftalık toplam iş. */
       haftalikIs: aktifTenant,
       ayniGunBirikmeGun: {

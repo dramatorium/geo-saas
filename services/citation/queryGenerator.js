@@ -24,7 +24,9 @@ import { detectLocation } from '../analytics/discoveryEngine.js';
 import { classifyQueriesFunnel, heuristicFunnelMap } from './queryFunnel.js';
 import logger from '../logger.js';
 
-const MAX_QUERIES = 5;
+/* ⚠️ DIŞARI VERİLİYOR: `services/observability/kapasite.js` bu tavanı model
+   girdisi olarak kullanıyor ve eskiden ELLE KOPYALIYORDU (2026-08-22). */
+export const MAX_QUERIES = 5;
 
 function buildPrompt({ businessType, keywords, location }) {
   const kw = (keywords || []).filter(Boolean).slice(0, 8).join(', ');

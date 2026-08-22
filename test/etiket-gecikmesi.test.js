@@ -223,3 +223,83 @@ test('yükleme olunca dinleyiciler sökülüyor (sızıntı bırakmıyor)', () =
   assert.equal(o.kalanDoc(), 0,
     'etiket yüklendikten sonra dinleyiciler duruyor: her kaydırmada boşa çağrı üretirler.');
 });
+
+/* ═══════ 2026-08-22: ÇİFT YAPILANDIRMA (çift page_view) ═══════ */
+
+/**
+ * GERÇEK `etiketiYukle`i sahte DOM'da koşturur ve `gtag('config', ...)`
+ * çağrılarını sayar.
+ *
+ * ⚠️⚠️ NEDEN `config` SAYILIYOR, BETİK DEĞİL. Yukarıdaki testler `etiketiYukle`i
+ *    STUB'lıyor ve betik sayısını ölçüyor; kusur betik sayısında GÖRÜNMÜYORDU
+ *    (iki durumda da 1). Yanlış şeyi sayan bir nöbetçi, yanlış güven veriyor.
+ */
+function etiketOrtami() {
+  const eklenen = [];
+  const dl = [];
+  const belge = {
+    createElement: () => ({ set onload(f) { this._onload = f; }, get onload() { return this._onload; },
+      set onerror(f) { this._onerror = f; }, get onerror() { return this._onerror; } }),
+    head: { appendChild: (s) => eklenen.push(s) },
+  };
+  const govde = [
+    'var etiketYuklendi = false;',
+    'var yapilandirilan = {};',
+    fonksiyonKaynagi('function etiketiYukle(kimlikler)', CEREZ),
+    'return { etiketiYukle: etiketiYukle };',
+  ].join('\n');
+  // eslint-disable-next-line no-new-func
+  const api = new Function('document', 'gtag', govde)(
+    belge,
+    (...a) => dl.push(a),
+  );
+  return {
+    yukle: (k) => api.etiketiYukle(k),
+    eklenen,
+    /* ⚠️ YALNIZ EN SON eklenen betiğin `onload`u ateşleniyor: hata almış bir
+       betik gerçek tarayıcıda `onload` vermez, hepsini ateşlemek düzenek
+       artefaktı üretirdi. */
+    onloadAtesle: () => { const s = eklenen[eklenen.length - 1]; if (s && s._onload) s._onload(); },
+    onerrorAtesle: () => { const s = eklenen[eklenen.length - 1]; if (s && s._onerror) s._onerror(); },
+    config: (id) => dl.filter((a) => a[0] === 'config' && a[1] === id).length,
+    js: () => dl.filter((a) => a[0] === 'js').length,
+  };
+}
+
+test('⚠️⚠️ vana, YÜKLENMEKTE olan etiketi İKİNCİ KEZ yapılandırmıyor', () => {
+  /* Ziyaretçi "Hepsini Kabul Et"e basıyor (etiket yüklenmeye başlıyor), gtag.js
+     inerken sayfayı kaydırıyor. Eski kodda `yapilandirilan` işareti `onload`ta
+     yazıldığı için ikinci çağrı `yapilandir()`ı HEMEN koşturuyor, sonra `onload`
+     bir kez daha koşturuyordu: her `config` bir `page_view` demek, yani rıza
+     veren kitlenin GA4 sayfa görüntülemesi iki katına çıkıyordu. */
+  const o = etiketOrtami();
+  o.yukle(['AW-TEST', 'G-TEST']);   // karar(true)
+  o.yukle(['AW-TEST', 'G-TEST']);   // vana (kaydırma/dokunma/sekme terk/zamanlayıcı)
+  o.onloadAtesle();
+  assert.equal(o.eklenen.length, 1, 'etiket betiği iki kez eklendi');
+  assert.equal(o.config('AW-TEST'), 1, `AW ${o.config('AW-TEST')} kez yapılandırıldı: çift page_view`);
+  assert.equal(o.config('G-TEST'), 1, `GA4 ${o.config('G-TEST')} kez yapılandırıldı: çift page_view`);
+  assert.equal(o.js(), 1, '`gtag("js")` iki kez gönderildi');
+});
+
+test('⚠️ SONRADAN açılan ikinci ürün yine yapılandırılıyor (aşırı düzeltme yok)', () => {
+  /* Kullanıcı önce yalnız birini onaylayıp sonra ayarlardan diğerini açabiliyor;
+     erken işaretleme bu yolu kapatmamalı. */
+  const o = etiketOrtami();
+  o.yukle(['AW-TEST']);
+  o.onloadAtesle();
+  o.yukle(['AW-TEST', 'G-TEST']);
+  assert.equal(o.config('AW-TEST'), 1, 'ilk ürün tekrar yapılandırıldı');
+  assert.equal(o.config('G-TEST'), 1, 'sonradan açılan ürün hiç yapılandırılmadı');
+});
+
+test('⚠️ yükleme BAŞARISIZ olursa işaret geri alınıyor (kimlik kilitlenmesin)', () => {
+  /* Erken işaretlemenin bedeli: ağ hatası sonrası kimlik "yapılandırıldı" kalıp
+     ayarlardan tekrar açmak hiçbir şey yapmazdı. */
+  const o = etiketOrtami();
+  o.yukle(['AW-TEST']);
+  o.onerrorAtesle();
+  o.yukle(['AW-TEST']);
+  o.onloadAtesle();
+  assert.equal(o.config('AW-TEST'), 1, 'hata sonrası etiket bir daha hiç yapılandırılamıyor');
+});
