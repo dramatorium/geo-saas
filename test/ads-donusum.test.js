@@ -130,6 +130,9 @@ function basOrtami({ cookie = '', jeton = '' } = {}) {
       donusumler: cagrilar.filter((a) => a[0] === 'event' && a[1] === 'conversion').map((a) => a[2]),
       consent: cagrilar.filter((a) => a[0] === 'consent').map((a) => a[2]),
       config: cagrilar.filter((a) => a[0] === 'config').map((a) => a[1]),
+      /* ⚠️ `ads_data_redaction`: rıza yokken tıklama kimliğinin (gclid)
+         taşınmaması. Ayrı okunuyor çünkü `consent` çağrısı değil, `set`. */
+      redaction: cagrilar.some((a) => a[0] === 'set' && a[1] === 'ads_data_redaction' && a[2] === true),
     };
   };
   return { win, oku, adres, gecmis, adresIzi };
@@ -185,11 +188,45 @@ test('açık ret kayıtlıysa consent denied yazılıyor (çerez yazılmaz, öl�
   assert.equal(consent[0].ad_personalization, 'denied');
 });
 
-test('kayıtlı karar yoksa/kabulse consent granted (bu sayfanın taahhüdü)', () => {
-  for (const cookie of ['', 'okami_cerez=' + encodeURIComponent(JSON.stringify({ v: 1, reklam: true }))]) {
-    const { consent } = basOrtami({ cookie }).oku();
-    assert.equal(consent[0].ad_storage, 'granted');
-  }
+test('⚠️⚠️ AÇIK RIZA varsa granted; KARAR YOKSA denied', () => {
+  /* ⚠️⚠️ BU TEST 2026-08-22'DE TERSİNE ÇEVRİLDİ ve sebebi burada yazılı, çünkü
+     eskisi bilerek yazılmış bir taahhüttü ("kayıtlı karar yoksa/kabulse
+     granted").
+     Denetimde ölçüldü: `okami_cerez` HİÇ YOKKEN sayfa `ad_storage: 'granted'`
+     yazıyor ve hiç rıza vermemiş ziyaretçinin cihazına `_gcl_au` (90 gün)
+     düşüyordu. Yayınlanmış çerez metnimiz bunun TERSİNİ söylüyor:
+       "reklam, pazarlama ve ölçüm çerezleri yalnızca açık rızanızla
+        yerleştirilir: tercihinizi belirtmeden bu çerezler cihazınıza
+        kaydedilmez"
+     Metnin istisna cümlesi yalnız REDDİ kapsıyordu, KARARSIZLIĞI değil. Ve yol
+     kenar durum değil: ziyaretçi landing'de bandı yok sayar, `/odeme`de bant
+     zaten çıkmaz (`data-bant="kapali"`), buraya kararsız gelir.
+
+     ⚠️ 08-14 KULLANICI KARARI KORUNDU: Google etiketi bu sayfada KOŞULSUZ
+        yükleniyor (bant ödeme akışının ortasına girmesin diye). Değişen tek şey
+        rıza VARSAYILANI. Ads `denied` altında da modellenmiş dönüşüm üretiyor;
+        kaybedilen şey çerez tabanlı eşleştirme, ölçümün kendisi değil.
+
+     ⚠️ TERS YÖNÜ SEÇMEK DE MEŞRU BİR KARAR: o zaman `/cerezler` sayfasındaki
+        2. madde ve `_gcl_au` tablo satırı "ödeme onay sayfasında tercihinizi
+        hiç belirtmemişseniz de reklam çerezi yazılabilir" istisnasıyla
+        güncellenmeli. İkisinin ayrışık kalması seçenek DEĞİL. */
+  const acikRiza = 'okami_cerez=' + encodeURIComponent(JSON.stringify({ v: 1, reklam: true }));
+  const { consent: kabul } = basOrtami({ cookie: acikRiza }).oku();
+  assert.equal(kabul[0].ad_storage, 'granted', 'açık rıza verene çerez yazılmıyor');
+  assert.equal(kabul[0].ad_user_data, 'granted');
+
+  const { consent: kararsiz } = basOrtami({ cookie: '' }).oku();
+  assert.equal(kararsiz[0].ad_storage, 'denied',
+    'karar vermemiş ziyaretçiye reklam çerezi yazılıyor: yayınlanmış çerez metnine aykırı');
+  assert.equal(kararsiz[0].ad_user_data, 'denied');
+  assert.equal(kararsiz[0].ad_personalization, 'denied');
+});
+
+test('⚠️ karar yokken tıklama kimliği de taşınmıyor (ads_data_redaction)', () => {
+  const { redaction } = basOrtami({ cookie: '' }).oku();
+  assert.equal(redaction, true,
+    'rıza yokken gclid taşınıyor: rıza verilmemiş her durumda kapalı olmalı');
 });
 
 test('bozuk rıza çerezi consent kararını çökertmiyor', () => {

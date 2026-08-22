@@ -970,9 +970,14 @@ function kapsamNotunuYaz(hedef, kimlik, kapsam){
 }
 
 /**
- * "6 motor" iddiasını ölçüme göre yeniden yazar ve kapsam notunu basar.
- * ⚠️ Şablondaki sabit metin ürünün kendisini anlatıyor (6 motorda ölçüyoruz) ve
- *    ölçüm bilgisi YOKKEN doğru; yalnız ölçüm geldiğinde ve EKSİKSE değişiyor.
+ * Motor sayısı iddiasını ÖLÇÜME göre yeniden yazar ve kapsam notunu basar.
+ * ⚠️ Şablonda artık SABİT SAYI YOK: metin `motorlardaMetni()` ile sunucudan
+ *    gelen etkin motor sayısından üretiliyor (08-20'den beri). Bu yorum
+ *    08-22'ye kadar "sabit metin 6 motorda ölçüyoruz" diyordu ve kodun tersiydi;
+ *    `test/motor-sayisi-iddiasi.test.js` blok yorumlarını ayıkladığı için
+ *    sapmayı göremiyordu.
+ * ⚠️ Ölçüm bilgisi YOKKEN metin olduğu gibi kalıyor; yalnız ölçüm geldiğinde ve
+ *    kapsam EKSİKSE daraltılıyor.
  */
 function motorKapsaminiYaz(root, measurement, ins){
   const kapsam = olcumKapsami(measurement);

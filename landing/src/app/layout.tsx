@@ -279,8 +279,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                <Script> vardı (gtag/js + /gtag-init.js) ve ikisi de rıza olmadan
                çalışıyordu; ölçüldü: sayfa açılır açılmaz _gcl_au (90 gün) ve
                .doubleclick.net test_cookie yazılıyor, yeniden pazarlama listesi
-               çağrıları gidiyordu. Etiketi artık /cerez.js yüklüyor ve YALNIZCA
-               açık rıza sonrası. `gtag-init.js` bu yüzden SİLİNDİ.
+               çağrıları gidiyordu. Etiketi artık /cerez.js yüklüyor. ⚠️ 08-15'ten
+               beri kip "advanced": etiket her sayfada yükleniyor ama `consent
+               default` hepsini `denied` başlattığı için RIZA GELENE KADAR ÇEREZ
+               YAZILMIYOR. (Bu satır 08-22'ye kadar "yalnızca açık rıza sonrası"
+               diyordu, kodun tersi.) `gtag-init.js` bu yüzden SİLİNDİ.
             ⚠️⚠️ `beforeInteractive` ŞART, `afterInteractive` DEĞİL. Rıza kapısı
                sayfadaki İLK script olmalı: `consent default denied` bloğu
                gtag.js'ten önce çalışmazsa Google'ın kendi uyarısıyla
@@ -288,7 +291,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                okunuyor, yani bant flash etmiyor.
                ⚠️ `beforeInteractive` YALNIZCA root layout'ta çalışır. Bu bileşeni
                   sayfa seviyesine taşıma.
-            ⚠️ Gerekçelerin tamamı (neden "basic" kip, neden çerez, neden üç eşit
+            ⚠️ Gerekçelerin tamamı (neden advanced kip, neden çerez, neden üç eşit
                buton) public/cerez.js dosyasının başında. Oynatmadan önce oku. */}
         <Script src="/cerez.js" strategy="beforeInteractive" />
       </body>

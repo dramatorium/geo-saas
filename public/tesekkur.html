@@ -100,25 +100,46 @@
         'use strict';
         window.dataLayer = window.dataLayer || [];
         function okamiGtag() { window.dataLayer.push(arguments); }
+        /* ⚠️⚠️ KARAR YOKSA `denied` (2026-08-22 denetim bulgusu). Eskiden
+           `reddetti` bayrağı vardı ve çerez HİÇ YOKKEN `false` kalıyordu, yani
+           HİÇ RIZA VERMEMİŞ ziyaretçiye `ad_storage: 'granted'` yazılıyor ve
+           cihazına `_gcl_au` (90 gün) düşüyordu.
+           Yayınlanmış çerez metnimiz bunun TERSİNİ söylüyor: "reklam, pazarlama
+           ve ölçüm çerezleri yalnızca açık rızanızla yerleştirilir: tercihinizi
+           belirtmeden bu çerezler cihazınıza kaydedilmez." Metnin istisna
+           cümlesi yalnız REDDİ kapsıyordu, kararsızlığı değil.
+           Varsayılan yol kenar durum değil: ziyaretçi landing'de bandı yok
+           sayar, `/odeme`de bant zaten çıkmaz (`data-bant="kapali"`), buraya
+           kararsız gelir.
+           ⚠️ ETİKET YİNE KOŞULSUZ YÜKLENİYOR (08-14 kullanıcı kararı korundu):
+              değişen tek şey rıza VARSAYILANI. Ads, `denied` altında da
+              modellenmiş dönüşüm üretiyor; kaybedilen şey çerez tabanlı
+              eşleştirme, ölçümün kendisi değil.
+           ⚠️ `ads_data_redaction` artık AÇIK RIZA YOKKEN de açılıyor: tıklama
+              kimliği taşımamak, rıza verilmemiş her durumda doğru taraf. */
+        var acikRiza = false;
         var reddetti = false;
         try {
           var m = document.cookie.match(/(?:^|; )okami_cerez=([^;]*)/);
           if (m) {
             var karar = JSON.parse(decodeURIComponent(m[1]));
+            acikRiza = Boolean(karar && karar.reklam === true);
             reddetti = Boolean(karar && karar.reklam === false);
           }
         } catch (e) {
-          reddetti = false; /* bozuk çerez rıza değildir; ölçüm yine yapılır */
+          /* Bozuk çerez rıza DEĞİLDİR: ikisi de false kalır, yani `denied`. */
+          acikRiza = false;
+          reddetti = false;
         }
         okamiGtag('consent', 'default', {
-          ad_storage: reddetti ? 'denied' : 'granted',
-          ad_user_data: reddetti ? 'denied' : 'granted',
-          ad_personalization: reddetti ? 'denied' : 'granted',
+          ad_storage: acikRiza ? 'granted' : 'denied',
+          ad_user_data: acikRiza ? 'granted' : 'denied',
+          ad_personalization: acikRiza ? 'granted' : 'denied',
           /* Analitik ürünü yok; karşılığı olmayan bir izni açmıyoruz. */
           analytics_storage: 'denied'
         });
-        /* Reddedenin tıklama kimliği de taşınmasın. */
-        if (reddetti) okamiGtag('set', 'ads_data_redaction', true);
+        /* Açık rıza yoksa tıklama kimliği de taşınmasın (reddedeni de kapsıyor). */
+        if (!acikRiza) okamiGtag('set', 'ads_data_redaction', true);
       })();
     </script>
 

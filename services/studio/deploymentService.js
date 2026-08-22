@@ -26,6 +26,7 @@ import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 
 import prisma from '../db/prisma.js';
+import logger from '../logger.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import {
   acceptsImpactVerification,
@@ -239,6 +240,42 @@ export async function createDeployment({ tenantId, revisionId, targetId, impactB
   });
   const manifestHash = manifestHashOf(manifest);
 
+  /* ⚠️⚠️ UÇ DURUMDAKİ KAYIT SIFIRLANIYOR, YENİSİ AÇILMIYOR (2026-08-22 denetim
+     bulgusu: 08-17'de "düzeltildi" yazan hata HÂLÂ DURUYORDU).
+     Üstteki kapı uç durumdaki kaydı yeniden kullanmayı reddediyor ve akış
+     `create`e düşüyor, ama `idempotencyKey` şemada `@unique`: `create` P2002
+     alıyor, `catch` AYNI FAILED kaydı geri döndürüyor ve hiçbir şey değişmiyor.
+     Ölçüldü (gerçek senaryo, WordPress bağlanmadan teslim):
+       1) teslim -> FAILED, failure=not_connected
+       [kullanıcı WordPress'i bağlar]
+       2) yeniden teslim -> AYNI FAILED satır, skipped=true, connector HİÇ
+          çağrılmıyor; panel donmuş eski hata metnini gösteriyor
+       3) ContentDeployment satır sayısı: 1
+     Çıkış yolu yalnız yeni bir revision açıp yeniden onaylatmaktı ve kullanıcı
+     bunu bilemiyordu. Yorumun kendi cümlesi ("Kullanıcı Yayınla'ya basıyor,
+     hiçbir şey olmuyor, hata da almıyor") bugüne kadar doğru kalmıştı.
+     ⚠️ Sıfırlama, geri alma yolundaki kardeşiyle aynı desen: tek satır garantisi
+        (`idempotencyKey`) ve denetim izi korunuyor, `failureReason` önceki
+        denemeyi saklıyor. */
+  if (existing) {
+    const sifirlanan = await prisma.contentDeployment.update({
+      where: { id: existing.id },
+      data: {
+        state: 'PENDING',
+        manifest,
+        manifestHash,
+        deliveredAt: null,
+        failureReason: `Yeniden teslim ediliyor. Önceki deneme (${existing.state}): `
+          + `${String(existing.failureReason || 'sebep kaydedilmemiş').slice(0, 300)}`,
+        impactBaseline: impactBaseline && typeof impactBaseline === 'object' ? impactBaseline : Prisma.DbNull,
+      },
+    });
+    logger.warn('[studio] uç durumdaki dağıtım yeniden teslime açıldı', {
+      tenantId, revisionId, targetId, deploymentId: existing.id, oncekiDurum: existing.state,
+    });
+    return sifirlanan;
+  }
+
   try {
     return await prisma.contentDeployment.create({
       data: {
@@ -256,6 +293,8 @@ export async function createDeployment({ tenantId, revisionId, targetId, impactB
     });
   } catch (err) {
     if (err?.code === 'P2002') {
+      /* ⚠️ Gerçek YARIŞ: iki istek aynı anda `create` denedi. Kazananın kaydı
+         dönüyor. Uç durum yolu YUKARIDA ele alındı, buraya düşmüyor. */
       const raced = await prisma.contentDeployment.findFirst({ where: { tenantId, idempotencyKey } });
       if (raced) return raced;
     }
@@ -573,6 +612,13 @@ export async function cancelDeployment({ tenantId, deploymentId, reason = null }
  *    gerçekten uyguladığı makbuzla, canlıda göründüğü doğrulamayla kanıtlanır.
  *    "Geri aldık" demek geri alındığının ölçümü değildir.
  */
+/**
+ * Geri alma satırının TERMİNAL durumları.
+ * ⚠️ `CANCELLED` de burada: iptal edilmiş bir geri alma da yeniden denenebilmeli,
+ *    yoksa aynı kilit başka bir kapıdan geri gelir.
+ */
+const TERMINAL_GERI_ALMA = new Set(['FAILED', 'ROLLED_BACK', 'CANCELLED']);
+
 export async function rollbackDeployment({ tenantId, deploymentId, reason = null } = {}) {
   const deployment = await getDeployment(tenantId, deploymentId);
 
@@ -583,7 +629,46 @@ export async function rollbackDeployment({ tenantId, deploymentId, reason = null
   const existing = await prisma.contentDeployment.findFirst({
     where: { tenantId, rollbackOfId: deploymentId },
   });
-  if (existing) return { rollback: existing, original: deployment };
+  /* ⚠️⚠️ TERMİNAL BİR GERİ ALMA SATIRI YENİDEN KULLANILMIYOR, SIFIRLANIYOR
+     (2026-08-22 denetim bulgusu). Eski kod `existing`i DURUMUNA BAKMADAN
+     döndürüyordu. Ölçülen çıkmaz:
+       1) ilk geri alma denemesi başarısız (site erişilemez / sır çözülemedi /
+          ağ koptu) -> rollback satırı FAILED
+       2) ikinci deneme -> bu satır aynen dönüyor, `rollbackToLastKnownGood`
+          connector'ı ÇAĞIRIYOR (müşterinin sitesine gerçek POST, bir
+          `ConnectorNonce` yakılıyor), sonra `recordReceipt` 409 fırlatıyor:
+          "FAILED durumundan DELIVERED durumuna geçilemez"
+       3) orijinal artık ROLLED_BACK (isRollbackable false), rollback satırı
+          FAILED (terminal), `idempotencyKey` @unique olduğu için YENİ satır da
+          açılamıyor.
+     Yani ürünün EMNİYET KOLU tek bir geçici hatadan sonra KALICI olarak
+     kilitleniyordu: kötü içerik canlıda kalıyor, her yeni deneme yan etki
+     üretip kayıt tutmuyor.
+     ⚠️ Çözüm satırı SİLMEK değil SIFIRLAMAK: `idempotencyKey` tek satır
+        garantisi veriyor ve denetim izi korunmalı. `PENDING`e dönüş bir DURUM
+        GEÇİŞİ değil, aynı satır üzerinde YENİ BİR DENEME; bu yüzden geçiş
+        tablosundan geçmiyor ve `failureReason` "önceki deneme" notuyla
+        saklanıyor.
+     ⚠️ CANLI durumdaki satır (PENDING/DELIVERED/LIVE/VERIFIED) AYNEN dönüyor:
+        idempotency kapısının asıl işi o (ağ koptu, kullanıcı iki kez bastı). */
+  if (existing && !TERMINAL_GERI_ALMA.has(existing.state)) {
+    return { rollback: existing, original: deployment };
+  }
+  if (existing) {
+    const sifirlanan = await prisma.contentDeployment.update({
+      where: { id: existing.id },
+      data: {
+        state: 'PENDING',
+        deliveredAt: null,
+        failureReason: `Yeniden deneniyor. Önceki deneme (${existing.state}): `
+          + `${String(existing.failureReason || 'sebep kaydedilmemiş').slice(0, 300)}`,
+      },
+    });
+    logger.warn('[studio] terminal geri alma satırı yeniden denemeye açıldı', {
+      tenantId, deploymentId, rollbackId: existing.id, oncekiDurum: existing.state,
+    });
+    return { rollback: sifirlanan, original: deployment };
+  }
 
   if (!isRollbackable(deployment.state)) {
     throw new AppError(`${deployment.state} durumundaki dağıtım geri alınamaz.`, 409);

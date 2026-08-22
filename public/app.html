@@ -5,7 +5,11 @@
        ⚠️⚠️ GOOGLE ADS ETİKETİ ARTIK BURADAN YÜKLENMİYOR. Eskiden gtag/js +
           /gtag-init.js doğrudan buradaydı ve rıza olmadan çalışıyordu (ölçüldü:
           _gcl_au 90 gün + doubleclick test_cookie + yeniden pazarlama çağrıları).
-          Etiketi artık /cerez.js yüklüyor ve YALNIZCA açık rıza sonrası.
+          Etiketi artık /cerez.js yüklüyor. ⚠️ 2026-08-15'ten beri kip
+          "advanced": etiket her sayfada yükleniyor ama `consent default`
+          hepsini `denied` başlattığı için RIZA GELENE KADAR ÇEREZ YAZILMIYOR.
+          (Bu satır 08-22'ye kadar "yalnızca açık rıza sonrası" diyordu ve
+          kodun bugünkü davranışının tersiydi.)
           `gtag-init.js` bu yüzden silindi.
        ⚠️⚠️ ASYNC DEĞİL ve <head>'in BAŞINDA: rıza kapısı sayfadaki ilk script
           olmalı, yoksa `consent default` sırası bozulur ve bant flash eder.

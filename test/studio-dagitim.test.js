@@ -346,3 +346,42 @@ test('FAILED uç durumdur — üzerine geçiş yazılamaz', async () => {
     (err) => { assert.equal(err.statusCode, 409); return true; }
   );
 });
+
+/* ═══════ 2026-08-22: uç durumdan çıkış yolu ═══════ */
+
+test('⚠️⚠️ BAŞARISIZ teslimden sonra YENİDEN teslim gerçekten çalışıyor', async () => {
+  /* 08-17'de "düzeltildi" yazan hata hâlâ duruyordu: kapı uç durumdaki kaydı
+     yeniden kullanmayı reddediyor ve akış `create`e düşüyor, ama
+     `idempotencyKey` şemada `@unique` olduğu için `create` P2002 alıyor ve
+     `catch` AYNI FAILED kaydı geri döndürüyordu.
+     Gerçek senaryo: kullanıcı WordPress'i bağlamadan teslim ediyor (FAILED,
+     not_connected), sonra bağlıyor ve yeniden deniyor. Eskiden connector HİÇ
+     çağrılmıyordu ve panel donmuş eski hata metnini gösteriyordu; çıkış yolu
+     yalnız yeni bir revision açmaktı ve kullanıcı bunu bilemiyordu. */
+  const ilk = await bekleyenDagitim();
+  await failDeployment({
+    tenantId: TENANT, deploymentId: ilk.id, reason: 'Teslim reddedildi (not_connected).',
+  });
+
+  const ikinci = await createDeployment({
+    tenantId: TENANT, revisionId: ilk.revisionId, targetId: ilk.targetId,
+  });
+  assert.equal(ikinci.id, ilk.id, 'yeni satır açıldı: idempotencyKey tek satır garantisini kaybetti');
+  assert.equal(ikinci.state, 'PENDING',
+    `uç durumdan çıkılamıyor (state ${ikinci.state}); teslim kalıcı olarak kilitli`);
+  assert.match(ikinci.failureReason, /Yeniden teslim/,
+    'önceki denemenin izi kaybolmuş: denetim izi bozuldu');
+  assert.match(ikinci.failureReason, /not_connected/, 'önceki hata sebebi saklanmıyor');
+});
+
+test('⚠️ CANLI durumdaki dağıtım yeniden kullanılıyor (çift tıklama korunuyor)', async () => {
+  /* Sıfırlama uç duruma ÖZGÜ: canlı bir dağıtımda idempotency kapısı hâlâ
+     ikinci satır açmamalı, yoksa çift tıklama iki teslim üretirdi. */
+  const ilk = await bekleyenDagitim();
+  const ikinci = await createDeployment({
+    tenantId: TENANT, revisionId: ilk.revisionId, targetId: ilk.targetId,
+  });
+  assert.equal(ikinci.id, ilk.id);
+  assert.equal(ikinci.state, 'PENDING');
+  assert.equal(ikinci.failureReason ?? null, null, 'canlı kayda "yeniden deneme" notu yazıldı');
+});

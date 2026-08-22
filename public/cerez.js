@@ -114,8 +114,10 @@
         çiziliyor ve sayfa tek amaçlı: hiç rıza vermemiş bir kullanıcı doğrudan
         oraya düşerse bant ödeme akışının ortasına giriyor. Bu kipte bant HİÇ
         gösterilmiyor, yalnız KAYITLI karar uygulanıyor; rıza yoksa varsayılan
-        (denied) geçerli kalır ve pazarlama etiketi hiç yüklenmez, yani hukuken
-        de doğru taraf. Rızayı sormanın yeri diğer sayfalar ve footer'daki
+        (denied) geçerli kalır, yani ÇEREZ YAZILMAZ.
+        ⚠️ ETİKET YİNE DE YÜKLENİYOR (08-15 advanced kip). Bu satır 08-22'ye
+           kadar "pazarlama etiketi hiç yüklenmez" diyordu ve ölçüm tersini
+           gösterdi; korunan şey çerez yazılmaması, betiğin inmemesi değil. Rızayı sormanın yeri diğer sayfalar ve footer'daki
         "Çerez tercihleri" bağlantısı.
      ⚠️ `document.currentScript` BURADA GEÇERLİ: dosya `<head>`de senkron
         yükleniyor (async DEĞİL, gerekçesi dosya başındaki consent-sıra notu).
