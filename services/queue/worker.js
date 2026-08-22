@@ -65,7 +65,13 @@ function startWorker({ name, jobType, processor, concurrency }) {
        ⚠️ TEK NOKTA: `startWorker` altı kuyruğun hepsini üretiyor, yani bu
           sarmalama altı iş türünü birden kapsıyor. */
     async (job) => izlemIle(
-      isBaglami(job.data, { kaynak: 'job', kuyruk: name, jobType, jobId: String(job.id) }),
+      /* ⚠️ Kurulan bağlam haritaya yazılıyor ki `completed`/`failed`
+         dinleyicileri AYNI kimliği kullansın (yukarıdaki nota bak). */
+      (() => {
+        const b = isBaglami(job.data, { kaynak: 'job', kuyruk: name, jobType, jobId: String(job.id) });
+        isBaglamlari.set(String(job.id), b);
+        return b;
+      })(),
       async () => {
       const tenantId = job.data.tenantId || null;
 
@@ -127,9 +133,29 @@ function startWorker({ name, jobType, processor, concurrency }) {
      kimliği taşımıyordu. Müşteri `X-Request-Id` ile geldiğinde grep "iş başladı"
      satırını buluyor, hata satırını BULAMIYORDU. Bağlam iş yükünden bedelsiz
      yeniden kurulabiliyor, o yüzden çözüm ucuz. */
-  const olayBaglami = (job) => isBaglami(job?.data, {
-    kaynak: 'job', kuyruk: name, jobType, jobId: String(job?.id ?? ''),
-  });
+  /* ⚠️⚠️ BAĞLAM İŞ BAŞINA BİR KEZ KURULUYOR (2026-08-22 ikinci tur denetimi).
+     İlk düzeltme dinleyicilerde `isBaglami(job.data, ...)` çağırıyordu; o
+     fonksiyon iş yükünde geçerli kimlik BULAMAZSA yenisini ÜRETİYOR (işlemci
+     için doğru, dinleyici için değil). Sonuç: bağlamsız bir işte işlemci,
+     `completed` ve `failed` ÜÇ FARKLI kimlik üretiyordu.
+     Düzeltmeden önce o satırlar kimliksizdi (dürüst boşluk); sonrasında
+     GEÇERLİ GÖRÜNEN ama hiçbir şeye çözülmeyen bir kimlik taşıyorlardı.
+     Kimliksiz satır "burada bilgi yok" der; UYDURMA kimlik taşıyan satır
+     operatörü yanlış grep'e gönderir, yani daha kötü.
+     ⚠️ Harita iş bitince temizleniyor; büyüklüğü uçuştaki iş sayısıyla sınırlı
+        (eş zamanlılık en fazla 5). */
+  const isBaglamlari = new Map();
+  const olayBaglami = (job) => {
+    const anahtar = String(job?.id ?? '');
+    const mevcut = isBaglamlari.get(anahtar);
+    if (mevcut) return mevcut;
+    /* İşlemci hiç koşmadıysa (örn. stalled iş) bağlam kurulmamış olabilir;
+       o durumda iş yükünden kurmak doğru, çünkü kimlik ORADAN geliyor. */
+    return isBaglami(job?.data, {
+      kaynak: 'job', kuyruk: name, jobType, jobId: anahtar,
+    });
+  };
+  const baglamiBirak = (job) => isBaglamlari.delete(String(job?.id ?? ''));
 
   worker.on('completed', (job, result) => izlemIle(olayBaglami(job), () => {
     const tenantId = result?.tenantId || job.data.tenantId || null;
@@ -150,7 +176,8 @@ function startWorker({ name, jobType, processor, concurrency }) {
         }
         logger.info(`[${name}] iş ${job.id} tamamlandı`, { jobId: job.id, tenantId });
       })
-      .catch((err) => logger.error(`[${name}] izleyici kapatılamadı`, { jobId: job.id, error: err.message }));
+      .catch((err) => logger.error(`[${name}] izleyici kapatılamadı`, { jobId: job.id, error: err.message }))
+      .finally(() => baglamiBirak(job));
   }));
 
   worker.on('failed', async (job, err) => {
@@ -175,6 +202,8 @@ function startWorker({ name, jobType, processor, concurrency }) {
         error: dinleyiciHatasi?.message,
       });
       captureException(dinleyiciHatasi, { queue: name, jobType, jobId: job?.id, faz: 'failed-listener' });
+    } finally {
+      baglamiBirak(job);
     }
   });
 

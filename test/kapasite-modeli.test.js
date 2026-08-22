@@ -156,7 +156,7 @@ test('⚠️⚠️ İKİ TAVAN veriliyor (iyimser/kötümser), tek sayı değil'
 test('⚠️⚠️ "1000 tenant aynı gün" senaryosu birikme GÜNÜ olarak veriliyor', async () => {
   /* Kullanıcının sorduğu soru buydu. Nöbet bugün tüm aktif tenant'ları TEK
      TURDA kuyruğa alıyor, yani yük güne yayılmıyor; cevap "kaç gün birikir". */
-  prisma.__seed('jobQueueTracker', Array.from({ length: 10 }, (_, i) => is(`x${i}`, 480)));
+  prisma.__seed('jobQueueTracker', Array.from({ length: 25 }, (_, i) => is(`x${i}`, 480)));
   const r = await kapasiteRaporu({ now: SIMDI, db: prisma });
   assert.equal(r.senaryo.binTenant.haftalikIs, 1000);
   assert.ok(r.senaryo.binTenant.birikmeGun.iyimser > 0, 'birikme günü hesaplanmıyor');
@@ -219,7 +219,7 @@ test('⚠️⚠️ "hiç taşıyamıyor" (tavan 0) ile "ölçüm yok" AYNI gör�
      yok" diyordu; felaketi veri eksikliği gibi göstermek en kötü karışma. */
   assert.equal(gunlukTavan({ sureSn: 200000, eszamanlilik: 2 }), 0,
     'aşırı uzun süre için tavan 0 dönmüyor');
-  prisma.__seed('jobQueueTracker', Array.from({ length: 5 }, (_, i) => is(`u${i}`, 200000)));
+  prisma.__seed('jobQueueTracker', Array.from({ length: 25 }, (_, i) => is(`u${i}`, 200000)));
   const r = await kapasiteRaporu({ now: SIMDI, db: prisma });
   assert.equal(r.senaryo.binTenant.birikmeGun.iyimser, 'tavan-sifir',
     'taşınamayan yük "veri yok" gibi görünüyor');
@@ -229,7 +229,7 @@ test('⚠️ senaryo tenant sayısının KAYNAĞI söyleniyor', async () => {
   /* `?tenant=5000` verildiğinde yanıt bu değeri "aktifTenant" adıyla
      döndürüyordu, yani ölçülmüş gibi. Kullanıcının yazdığı varsayımı ölçüm
      adıyla sunmak, bu depodaki en pahalı hata sınıfının küçük hâli. */
-  prisma.__seed('jobQueueTracker', [is('a', 400)]);
+  prisma.__seed('jobQueueTracker', Array.from({ length: 25 }, (_, i) => is(`a${i}`, 400)));
   const olculen = await kapasiteRaporu({ now: SIMDI, db: prisma });
   assert.equal(olculen.senaryo.tenantKaynagi, 'olculdu');
   const senaryo = await kapasiteRaporu({ tenant: 5000, now: SIMDI, db: prisma });
@@ -243,4 +243,29 @@ test('⚠️ sorgu tavanının KESİN OLMADIĞI raporlanıyor', () => {
      söylememek kapasiteyi olduğundan iyi gösterirdi. */
   const m = taramaMaliyeti({ motorlar: ALL_ENGINES });
   assert.equal(m.sorguTavaniKesinMi, false);
+});
+
+test('⚠️⚠️ ÖRNEKLEM YETMEZKEN tavan verilmiyor (üç satırdan yatırım kararı çıkmaz)', async () => {
+  /* `startedAt` kolonu 08-21'de eklendi, yani damgalı kayıt bugün ~bir günlük.
+     p95 o avuç dolusu satırdan çıkıyor ve `binTenant.birikmeGun` doğrudan ona
+     dayanıyor. Aynı depoda `slo.js` küçük örneklemde hüküm vermeyi reddediyor;
+     kapasite modelinde böyle bir kapı yoktu ve `ornek: 3` ile de aynı
+     kesinlikte "1000 tenant = 2,8 gün" cümlesi üretiliyordu. */
+  prisma.__seed('jobQueueTracker', Array.from({ length: 3 }, (_, i) => is(`az${i}`, 480)));
+  const r = await kapasiteRaporu({ now: SIMDI, db: prisma });
+  assert.equal(r.olculenSure.ornek, 3);
+  assert.equal(r.olculenSure.yeterliMi, false);
+  assert.equal(r.gunlukTavan.iyimser, null, 'yetersiz örneklemden tavan üretildi');
+  assert.equal(r.gunlukTavan.yeterliMi, false);
+  assert.equal(r.senaryo.binTenant.birikmeGun.iyimser, 'olcum-yetersiz');
+});
+
+test('⚠️ HİÇ ölçüm yok ile YETERSİZ ölçüm ayrı cevaplar', async () => {
+  /* "Ölçmedik" ile "ölçtük ama hüküm veremeyiz" farklı sorular; birleştirmek
+     `slo.js`teki `veri-yok`/`belirsiz` ayrımını silmek olurdu. */
+  const bos = await kapasiteRaporu({ now: SIMDI, db: prisma });
+  assert.equal(bos.senaryo.binTenant.birikmeGun.iyimser, null);
+  prisma.__seed('jobQueueTracker', Array.from({ length: 3 }, (_, i) => is(`b${i}`, 480)));
+  const az = await kapasiteRaporu({ now: SIMDI, db: prisma });
+  assert.equal(az.senaryo.binTenant.birikmeGun.iyimser, 'olcum-yetersiz');
 });

@@ -282,9 +282,29 @@ test('⚠️⚠️ HER kuyruk iş yükü izlem taşıyor', () => {
 });
 
 test('⚠️ worker işleyicisi bağlamı geri kuruyor', () => {
+  /* ⚠️ Desen ÇAĞRI BİÇİMİNE değil KURALA bağlı (2026-08-22): eski hâli
+     `izlemIle(isBaglami(job.data` dizisini birebir arıyordu ve bağlamı bir
+     kez kurup paylaştıran yeniden düzenlemede DAVRANIŞ HİÇ DEĞİŞMEDEN
+     kırmızıya döndü. Korunan kural şu: işlemci `izlemIle` ile sarılı ve bağlam
+     iş yükünden (`isBaglami(job.data...)`) kuruluyor. */
   const kaynak = oku('services/queue/worker.js');
-  assert.match(kaynak, /izlemIle\(\s*\n?\s*isBaglami\(job\.data/,
-    'worker iş bağlamını kurmuyor; kuyruğun öbür ucunda zincir kopar');
+  assert.match(kaynak, /izlemIle\(/, 'işlemci izlem bağlamıyla sarılmamış');
+  assert.match(kaynak, /isBaglami\(job\.data/,
+    'worker iş bağlamını iş yükünden kurmuyor; kuyruğun öbür ucunda zincir kopar');
+});
+
+test('⚠️⚠️ dinleyiciler İŞLEMCİNİN kimliğini kullanıyor, YENİ kimlik UYDURMUYOR', () => {
+  /* `isBaglami` iş yükünde geçerli kimlik bulamazsa YENİSİNİ üretiyor (işlemci
+     için doğru, dinleyici için değil). İlk düzeltmede dinleyiciler onu doğrudan
+     çağırıyordu, yani bağlamsız bir işte üç farklı kimlik çıkıyordu.
+     Düzeltmeden önce o satırlar kimliksizdi (dürüst boşluk); sonrasında geçerli
+     GÖRÜNEN ama hiçbir şeye çözülmeyen bir kimlik taşıyorlardı. Uydurma kimlik,
+     kimliksizlikten beter: operatörü yanlış grep'e gönderiyor. */
+  const kaynak = oku('services/queue/worker.js');
+  assert.match(kaynak, /const isBaglamlari = new Map\(\)/,
+    'iş başına bağlam paylaşımı yok: dinleyiciler yeni kimlik uydurur');
+  assert.match(kaynak, /isBaglamlari\.get\(/, 'dinleyiciler paylaşılan bağlamı okumuyor');
+  assert.match(kaynak, /baglamiBirak\(job\)/, 'bağlam haritası temizlenmiyor: sızıntı');
 });
 
 test('⚠️ izlem middleware\'i EN ÖNCE monte ediliyor', () => {

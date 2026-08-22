@@ -281,3 +281,41 @@ test('kırpma yokken `kirpildi` false (yanlış alarm yok)', async () => {
   assert.equal(d.ozet.basarisizIs, 1);
   assert.equal(d.ozet.kirpildi, false);
 });
+
+test('⚠️⚠️ ölçüm açıklaması KIYASLANABİLİRLİK sorusunu da cevaplıyor', async () => {
+  /* `kiyaslanabilirMi` yazılmış, test edilmiş ve ÜRETİMDE HİÇ ÇAĞRILMIYORDU.
+     Aynı commit serisi `migration-lint` için tam bu gerekçeyi yazıyor: "Yalnız
+     elle çalıştırılan bir denetim, pratikte olmayan bir denetimdir."
+     Bu yüzey "müşteri dünkü ölçümüm neden böyle dediğinde bakılacak yer", yani
+     sorunun sorulacağı tek doğal yer. */
+  const eski = {
+    ...metrik('onceki', []),
+    id: 'onceki', scannedAt: gecmis(48), score: 40,
+    protokol: { surum: 1, skorYontemi: 'gorunurluk-orani-v1', algilayici: 'detect-v1',
+      motorlar: { gemini: { model: 'g-1' }, openai: { model: 'o-1' } } },
+    protokolSurumu: 1,
+  };
+  const yeni = {
+    ...metrik('yeni', []),
+    id: 'yeni', scannedAt: gecmis(1), score: 20,
+    protokol: { surum: 1, skorYontemi: 'gorunurluk-orani-v1', algilayici: 'detect-v1',
+      motorlar: { gemini: { model: 'g-1' } } },   // openai DÜŞTÜ
+    protokolSurumu: 1,
+  };
+  prisma.__seed('citationMetric', [eski, yeni]);
+
+  const a = await olcumAcikla('yeni', { db: prisma });
+  assert.ok(a.kiyaslanabilirlik, 'kıyaslanabilirlik hiç hesaplanmıyor');
+  assert.equal(a.kiyaslanabilirlik.kiyaslanabilir, false,
+    'motor seti daraldığı hâlde "kıyaslanabilir" deniyor: 2026-06-17 olayının kendisi');
+  assert.ok(a.kiyaslanabilirlik.sebepler.some((s) => s.includes('openai')),
+    `sebep motoru adlandırmıyor: ${JSON.stringify(a.kiyaslanabilirlik.sebepler)}`);
+  assert.equal(a.oncekiOlcum.id, 'onceki');
+});
+
+test('⚠️ ÖNCEKİ ölçüm yoksa kıyaslanabilirlik null (uydurma karşılaştırma yok)', async () => {
+  prisma.__seed('citationMetric', [metrik('tek', [])]);
+  const a = await olcumAcikla('tek', { db: prisma });
+  assert.equal(a.kiyaslanabilirlik, null);
+  assert.equal(a.oncekiOlcum, null);
+});

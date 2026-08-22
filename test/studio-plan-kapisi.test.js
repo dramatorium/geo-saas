@@ -1,0 +1,96 @@
+/**
+ * STUDIO PLAN KAPISI — panelin gizlemesi kapı DEĞİLDİR.
+ *
+ * ⚠️⚠️ NEDEN VAR (2026-08-22 ikinci tur denetimi). `routes/studio.js`teki 33
+ *    rotanın YALNIZ BİRİNDE plan kapısı vardı. Panel Studio ekranını FREE ve
+ *    `seo-danismanlik` paketlerinde gizliyor ve panelin kendi yorumu şöyle
+ *    diyor: "BU BİR GÜVENLİK KAPISI DEĞİL, GÖRÜNÜM KARARI. Asıl kapı sunucuda
+ *    (`requirePlanFeature`)." O cümle `content`, `setup` ve `competitors` için
+ *    doğruydu, STUDIO için DEĞİLDİ.
+ *    Ölçüldü: `seo-danismanlik` müşterisi (₺10.000/ay, `injector:false`)
+ *    geçerli bir JWT ile keşif, analiz, revizyon, hedef ve TESLİM uçlarının
+ *    hepsini çağırabiliyordu. "Yapısal sinyal deploy" iki paket arasındaki
+ *    ₺5.000'lik farkın satılan gerekçesi.
+ *
+ * ⚠️ ROUTER IMPORT EDİLMİYOR, kaynak metni okunuyor: `routes/*.js` import etmek
+ *    controller → service zinciriyle Redis bağlantısı açtırıyor ve süit
+ *    hermetik (bkz. test/setup.js). Kardeş nöbetçi `tenant-route-guard` da
+ *    aynı gerekçeyle metin okuyor.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const KAYNAK = readFileSync(path.join(KOK, 'routes/studio.js'), 'utf8');
+
+/** `router.<fiil>('<yol>', ...)` satırlarını çıkarır (yorumlar hariç). */
+function rotalar() {
+  return KAYNAK.split('\n')
+    .filter((l) => /^router\.(get|post|put|patch|delete)\(/.test(l.trim()))
+    .map((l) => {
+      const m = l.match(/^router\.(\w+)\(\s*'([^']+)'/);
+      return { fiil: m[1].toUpperCase(), yol: m[2], satir: l };
+    });
+}
+
+/**
+ * Plan kapısı ZORUNLU uçlar.
+ *
+ * ⚠️ İki ölçüt: (a) müşterinin sitesine ya da dış dünyaya YAZIYOR/ULAŞIYOR,
+ *    (b) gerçek altyapı maliyeti yakıyor (dış çekim, headless render, LLM).
+ *    Okuma uçları BİLEREK dışarıda: paketi düşen müşteri eski dağıtımlarını ve
+ *    kurulumlarını GÖREBİLMELİ (güvenlik hijyeni; aynı gerekçe `routes/edge.js`
+ *    içinde anahtar listeleme/iptal için de yazılı).
+ */
+const KAPI_ZORUNLU = [
+  'POST /:tenantId/documents',
+  'POST /:tenantId/documents/:documentId/analyze',
+  'POST /:tenantId/discover',
+  'POST /:tenantId/discover-sitemap',
+  'POST /:tenantId/site-graph',
+  'POST /:tenantId/targets',
+  'POST /:tenantId/revisions/:revisionId/preview',
+  'POST /:tenantId/revisions/:revisionId/deliver',
+  'POST /:tenantId/deployments/:deploymentId/verify',
+  'POST /:tenantId/deployments/:deploymentId/measure-impact',
+  'POST /:tenantId/deployments/:deploymentId/rollback',
+  'POST /:tenantId/installations',
+  'DELETE /:tenantId/installations/:installationId',
+];
+
+test('⚠️⚠️ TESLİM ve ALTYAPI uçlarının hepsi plan kapısı taşıyor', () => {
+  const bulunan = new Map(rotalar().map((r) => [`${r.fiil} ${r.yol}`, r.satir]));
+  const kapisiz = [];
+  for (const anahtar of KAPI_ZORUNLU) {
+    const satir = bulunan.get(anahtar);
+    assert.ok(satir, `rota bulunamadı (yeniden adlandırıldı mı?): ${anahtar}`);
+    /* Kapı ya doğrudan `requirePlanFeature(...)` ya da ondan türetilmiş takma
+       ad olabilir; ikisini de kabul et, yoksa nöbetçi ilk yeniden düzenlemede
+       sahte alarm verir. */
+    if (!/requirePlanFeature\(|injectorGerekli/.test(satir)) kapisiz.push(anahtar);
+  }
+  assert.deepEqual(kapisiz, [],
+    `Plan kapısı olmayan Studio yazma/altyapı ucu var:\n  ${kapisiz.join('\n  ')}\n`
+    + 'Panelde gizlemek kapı DEĞİLDİR: geçerli JWT ile doğrudan çağrılabilir.');
+});
+
+test('⚠️ ai-draft kapısı korunuyor (içerik taslağı ayrı limit)', () => {
+  const satir = new Map(rotalar().map((r) => [`${r.fiil} ${r.yol}`, r.satir]))
+    .get('POST /:tenantId/documents/:documentId/ai-draft');
+  assert.ok(satir, 'ai-draft rotası bulunamadı');
+  assert.match(satir, /requirePlanFeature\('contentDrafts'\)/,
+    'içerik taslağı kapısı kaldırılmış: LLM maliyeti limitsiz kalır');
+});
+
+test('OKUMA uçları kapısız kalıyor (aşırı düzeltme yok)', () => {
+  /* Paketi düşen müşteri eski kayıtlarını görebilmeli; kapatmak, ödediği
+     dönemde ürettiği veriyi ondan saklamak olurdu. */
+  const okuma = rotalar().filter((r) => r.fiil === 'GET');
+  assert.ok(okuma.length >= 8, 'okuma ucu sayısı beklenenden az; dosya değişmiş olabilir');
+  const kapali = okuma.filter((r) => /injectorGerekli/.test(r.satir)).map((r) => r.yol);
+  assert.deepEqual(kapali, [],
+    `okuma ucuna plan kapısı konmuş: ${kapali.join(', ')} (müşteri kendi geçmişini göremez)`);
+});

@@ -23,6 +23,7 @@ import prisma from '../db/prisma.js';
 import { frenliSaglayicilar } from '../citation/saglayiciFreni.js';
 import { ALL_ENGINES } from '../citation/engines/index.js';
 import { summarizeMetricCoverage } from '../citation/measurement.js';
+import { kiyaslanabilirMi } from '../citation/protokol.js';
 
 /** Açık sayılma eşiği: bu kadar saatten uzun RESERVED kalan rezervasyon sızmış. */
 export const ACIK_REZERVASYON_SAAT = 6;
@@ -259,6 +260,13 @@ export async function olcumAcikla(metricId, { db = prisma } = {}) {
     },
   });
   if (!m) return null;
+  /* ⚠️ Bir ÖNCEKİ ölçüm: kıyaslanabilirlik sorusu ancak iki künyeyle sorulur.
+     Aynı tenant, bu ölçümden önceki en yeni kayıt. */
+  const onceki = await db.citationMetric.findFirst({
+    where: { tenantId: m.tenantId, scannedAt: { lt: m.scannedAt } },
+    orderBy: { scannedAt: 'desc' },
+    select: { id: true, scannedAt: true, score: true, protokol: true },
+  });
   /* ⚠️⚠️ HAM `coverage` OKUMAK BU DEPODA 7 KEZ PARA/İTİBAR KAYBETTİRDİ
      (2026-08-22 bulgusu, sınıfın 8. çıkışı). 2026-08-17 öncesi yazılmış her
      `CitationMetric` kaydında `coverage.complete` KOŞULSUZ `true` ve
@@ -314,6 +322,15 @@ export async function olcumAcikla(metricId, { db = prisma } = {}) {
        veriliyor ki fark görünsün. */
     protokol: m.protokol || null,
     protokolSurumu: m.protokolSurumu ?? 0,
+    /* ⚠️⚠️ KIYASLANABİLİRLİK BURADA CEVAPLANIYOR (2026-08-22 ikinci tur
+       denetimi). `kiyaslanabilirMi` yazılmış, test edilmiş ve ÜRETİMDE HİÇ
+       ÇAĞRILMIYORDU. Aynı commit serisi `migration-lint` için tam bu gerekçeyi
+       yazıyor: "Yalnız elle çalıştırılan bir denetim, pratikte olmayan bir
+       denetimdir." Kural oraya uygulanıp CI'ya bağlandı, buraya uygulanmadı.
+       Bu yüzey "müşteri dünkü ölçümüm neden böyle dediğinde bakılacak yer";
+       kıyaslanabilirlik sorusunun sorulacağı tek doğal yer burası. */
+    kiyaslanabilirlik: onceki ? kiyaslanabilirMi(onceki.protokol, m.protokol) : null,
+    oncekiOlcum: onceki ? { id: onceki.id, scannedAt: onceki.scannedAt, score: onceki.score } : null,
   };
 }
 

@@ -72,6 +72,28 @@ import {
 
 const router = Router();
 
+/* ⚠️⚠️ TESLİM AİLESİNDE PLAN KAPISI (2026-08-22 ikinci tur denetimi).
+   Bu dosyadaki 33 rotanın YALNIZ BİRİNDE plan kapısı vardı (`ai-draft`).
+   Panel Studio ekranını FREE ve `seo-danismanlik` paketlerinde gizliyor ama
+   panelin kendi yorumu şunu söylüyor: "BU BİR GÜVENLİK KAPISI DEĞİL, GÖRÜNÜM
+   KARARI. Asıl kapı sunucuda (`requirePlanFeature`)." O cümle `content`,
+   `setup` ve `competitors` için doğruydu, STUDIO için DEĞİLDİ.
+   Ölçüldü: `seo-danismanlik` müşterisi (₺10.000/ay, `injector:false`) geçerli
+   bir JWT ile keşif, analiz, revizyon, onay, hedef ve TESLİM uçlarının hepsini
+   200 ile çağırabiliyordu. "Yapısal sinyal deploy" iki paket arasındaki
+   ₺5.000'lik farkın satılan gerekçesi; ayrıca `analyze`/`discover-sitemap`
+   gerçek altyapı maliyeti yakıyor (dış çekim + headless render).
+   ⚠️ Yayının SON halkası tesadüfen kapalıydı (edge yolu `assertEdgeAccess` →
+      `assertTenantInjectorAccess`, WP yolu eklenti indirmesi), ama kayıt
+      DELIVERED'a kadar geliyor ve kurulum sırrı üretiliyordu. Tesadüfi kapı,
+      kapı değildir.
+   ⚠️ OKUMA uçlarına kapı KONMADI, bilerek: paket düşen bir müşteri eski
+      dağıtımlarını ve kurulumlarını GÖREBİLMELİ (güvenlik hijyeni; aynı gerekçe
+      `routes/edge.js`te anahtar listeleme/iptal için de yazılı). Kapı YAZAN ve
+      ALTYAPI HARCAYAN uçlarda. */
+const injectorGerekli = requirePlanFeature('injector');
+
+
 /**
  * Tenant sahiplik kapısı.
  *
@@ -91,16 +113,16 @@ router.get('/:tenantId/overview', authenticate, tenantAccess, apiReadLimiter, as
 
 // ── Dokümanlar ─────────────────────────────────────────────────────────
 router.get('/:tenantId/documents', authenticate, tenantAccess, apiReadLimiter, asyncHandler(listStudioDocuments));
-router.post('/:tenantId/documents', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(discoverStudioDocuments));
+router.post('/:tenantId/documents', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(discoverStudioDocuments));
 router.get('/:tenantId/documents/:documentId', authenticate, tenantAccess, apiReadLimiter, asyncHandler(getStudioDocument));
-router.post('/:tenantId/documents/:documentId/analyze', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(analyzeStudioDocument));
+router.post('/:tenantId/documents/:documentId/analyze', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(analyzeStudioDocument));
 /* Connector tabanlı keşif: bağlı CMS'ten sayfaları listeler ve doküman defterine yazar. */
-router.post('/:tenantId/discover', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(discoverViaConnector));
+router.post('/:tenantId/discover', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(discoverViaConnector));
 /* Site graph koşusu (C++ motoru). Ücretli API harcamıyor, kendi sitemizin
    verisiyle çalışıyor; bu yüzden kota kapısı yok, yalnız yazma limiti. */
-router.post('/:tenantId/site-graph', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(runStudioSiteGraph));
+router.post('/:tenantId/site-graph', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(runStudioSiteGraph));
 /* Sitemap keşfi: mevcut SSRF korumalı sitemap servisini yeniden kullanıyor. */
-router.post('/:tenantId/discover-sitemap', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(discoverViaSitemap));
+router.post('/:tenantId/discover-sitemap', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(discoverViaSitemap));
 
 // ── Schema yardımcıları ────────────────────────────────────────────────
 /* ⚠️ Doğrulama ucu OKUMA limitine bağlı: panel her tuş vuruşunda değil,
@@ -140,28 +162,28 @@ router.post('/:tenantId/revisions/:revisionId/approve', authenticate, tenantAcce
 // ── Connector"lar ve dağıtım hedefleri ─────────────────────────────────
 router.get('/:tenantId/connectors', authenticate, tenantAccess, apiReadLimiter, asyncHandler(listStudioConnectors));
 router.get('/:tenantId/targets', authenticate, tenantAccess, apiReadLimiter, asyncHandler(listStudioTargets));
-router.post('/:tenantId/targets', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(createStudioTarget));
+router.post('/:tenantId/targets', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(createStudioTarget));
 router.get('/:tenantId/targets/:targetId/health', authenticate, tenantAccess, apiReadLimiter, asyncHandler(getStudioTargetHealth));
 
 // ── Teslim ve doğrulama ────────────────────────────────────────────────
 /* ⚠️ "Yayınla" diye TEK bir uç YOK, bilerek: onay (approve) ve teslim
    (deliver) ayrı fiiller ve ayrı yetki/denetim noktaları. Tek uca indirmek,
    doğrulama kapısını atlayan bir kısayol yaratmanın en kolay yolu olurdu. */
-router.post('/:tenantId/revisions/:revisionId/preview', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(previewStudioDelivery));
-router.post('/:tenantId/revisions/:revisionId/deliver', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(deliverStudioRevision));
+router.post('/:tenantId/revisions/:revisionId/preview', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(previewStudioDelivery));
+router.post('/:tenantId/revisions/:revisionId/deliver', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(deliverStudioRevision));
 
 router.get('/:tenantId/deployments', authenticate, tenantAccess, apiReadLimiter, asyncHandler(listStudioDeployments));
-router.post('/:tenantId/deployments/:deploymentId/verify', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(verifyStudioDeployment));
-router.post('/:tenantId/deployments/:deploymentId/measure-impact', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(measureStudioImpact));
-router.post('/:tenantId/deployments/:deploymentId/rollback', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(rollbackStudioDeployment));
+router.post('/:tenantId/deployments/:deploymentId/verify', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(verifyStudioDeployment));
+router.post('/:tenantId/deployments/:deploymentId/measure-impact', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(measureStudioImpact));
+router.post('/:tenantId/deployments/:deploymentId/rollback', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(rollbackStudioDeployment));
 
 // ── Connector kurulumları (paylaşılan sır) ─────────────────────────────
 /* ⚠️ Sır ÜRETME ucu yazma limitine bağlı: her istek yeni bir sır üretiyor ve
    eski kurulumu iptal etmeden bırakıyor. Sınırsız çağrı, tabloyu şişirmenin
    ve hangi sırrın geçerli olduğunu bulanıklaştırmanın yolu olurdu. */
 router.get('/:tenantId/installations', authenticate, tenantAccess, apiReadLimiter, asyncHandler(listStudioInstallations));
-router.post('/:tenantId/installations', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(createStudioInstallation));
-router.delete('/:tenantId/installations/:installationId', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(revokeStudioInstallation));
+router.post('/:tenantId/installations', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(createStudioInstallation));
+router.delete('/:tenantId/installations/:installationId', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(revokeStudioInstallation));
 
 // ── Marka Profili ──────────────────────────────────────────────────────
 router.get('/:tenantId/brand-profile', authenticate, tenantAccess, apiReadLimiter, asyncHandler(getStudioBrandProfile));

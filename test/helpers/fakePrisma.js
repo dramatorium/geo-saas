@@ -358,6 +358,19 @@ const TABLES = {
      süpürme onları yanlışlıkla CONSUMED yazardı. */
   usageReservation: { unique: ['id', 'jobTrackerId'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null, consumeFailedAt: null, consumeFailReason: null } },
   usageEvent: { unique: ['id', 'reservationId'] },
+  /* ⚠️⚠️ SAHTEDE HİÇ OLMAYAN MODEL, SAPMA ALARMINI DA SUSTURUYORDU
+     (2026-08-22 ikinci tur denetimi). Nöbetçi "sahtede tanımlı modeller"
+     üzerinde geziyordu, yani şemada `@unique` taşıyıp burada hiç bulunmayan
+     bir model SIFIR test üretiyor ve SIFIR alarm veriyordu. Aşağıdaki üçü
+     üretimde OKU-SONRA-YAZ yarışı yapıyor ve doğruluğu tamamen DB kısıtına
+     dayanıyor:
+       · `blogYazisi.dilim`   -> `blogController` findUnique + create
+       · `blockedEmailDomain` -> `junkCleanup` upsert
+       · `wordPressInstallation.instanceId` -> connector kurulumu
+     Buraya eklenmeleri, o yarışların süitte GERÇEKTEN sınanabilmesi demek. */
+  blogYazisi: { unique: ['id', 'dilim'] },
+  blockedEmailDomain: { unique: ['id', 'domain'] },
+  wordPressInstallation: { unique: ['id', 'instanceId'] },
   payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', planGranted: null, paidAt: null, billingSnapshot: null } },
   /* ⚠️ `paymentId` TEKİL: aynı tahsilat için iki fatura kesilemez. Kısıt
      burada kaydedilmezse "ödeme başına tek fatura" testi sahte geçer. */

@@ -74,6 +74,11 @@ async function varsayilanStore() {
 /** Bu kadar hız-sınırı hatası aynı pencerede görülürse fren çekilir. */
 export const ESIK = 3;
 /** Sayaç penceresi (sn). */
+/**
+ * Sayaç ömrü: son hatadan bu kadar saniye sonra sıfırlanıyor.
+ * ⚠️ SABİT PENCERE DEĞİL (2026-08-22): ad bilerek "sessizlik" anlamında.
+ *    Ayrıntı `hataKaydet` içindeki nota bakılmalı.
+ */
 export const PENCERE_SN = 60;
 /** Fren süresi (sn). ⚠️ Kısa tutuldu; gerekçe dosya başında. */
 export const FREN_SN = 120;
@@ -131,10 +136,18 @@ export async function hataKaydet(saglayici, err, { store = null } = {}) {
        açılıyor ve Redis'in yavaşladığı an, sağlayıcının 429 verdiği anla büyük
        ölçüde örtüşüyor. Sonuç, günler sonra tek bir 429 dalgasında gereksiz
        120 saniyelik fren, yani belgelenen değişmezin ("60 sn pencere") ihlali.
-       ⚠️ Koşulsuz yazmak kayan pencere DEĞİL: her hata pencereyi baştan
-          başlatıyor, yani ardışık hatalar için pencere biraz uzuyor. Bu, freni
-          daha ERKEN çektiren yönde bir sapma ve kabul edilebilir; TTL'siz sayaç
-          ise freni YANLIŞ ZAMANDA çektiriyordu. */
+       ⚠️⚠️ PENCERE ARTIK SABİT DEĞİL, SESSİZLİK PENCERESİ (2026-08-22 ikinci
+          tur denetimi bunu adlandırma sorunu olarak işaretledi). Eskiden sayaç
+          İLK hatadan 60 sn sonra ölüyordu; şimdi SON hatadan 60 sn sonra
+          ölüyor. Yani aralarında 59'ar saniye olan 3 hata (118 saniyeye
+          yayılmış) da freni çekiyor.
+          Değişmez şu hâle geldi: "ardarda gelen ve aralarında 60 sn'den az
+          boşluk olan 3 hata". Sapma freni daha ERKEN çektiren yönde ve
+          `basariKaydet` sayacı sildiği için pratik etki dar; ama belgelenen
+          değişmez değişti, o yüzden burada AÇIKÇA yazılı.
+          ⚠️ Alternatif (`SET key 1 EX 60 NX` + `INCR`) pencereyi sabit tutardı;
+             seçilmedi çünkü iki komut arası yarışta TTL yine kaçabiliyor ve
+             bu modülün fail-open tasarımında basitlik daha değerli. */
     await s.expire(sayacAnahtari(saglayici), PENCERE_SN);
     if (adet >= ESIK) {
       await s.set(frenAnahtari(saglayici), '1', 'EX', FREN_SN);

@@ -45,6 +45,23 @@ export const SORGU_TAVANI = MAX_QUERIES;
 export const ATIF_ESZAMANLILIK = ESZAMANLILIK.CITATION_SCAN;
 
 /**
+ * Süre yüzdeliklerinin hüküm verebilmesi için asgari örneklem.
+ *
+ * ⚠️⚠️ NEDEN VAR (2026-08-22 ikinci tur denetimi). `startedAt` kolonu
+ *    08-21'de eklendi, yani 30 günlük pencerede damgalı kayıt bugün yaklaşık
+ *    BİR GÜNLÜK. `p95` o avuç dolusu satırdan çıkıyor ve `gunlukTavan.kotumser`
+ *    -> `binTenant.birikmeGun` zinciri doğrudan ona dayanıyor.
+ *    Aynı depoda `slo.js` küçük örneklemde hüküm vermeyi REDDEDİYOR ("ölçüm
+ *    belirsizken hüküm vermek, bu depoda tekrar eden en pahalı hata sınıfı").
+ *    Kapasite modelinde böyle bir kapı yoktu: `ornek: 3` ile de `ornek: 300`
+ *    ile de aynı kesinlikte "1000 tenant = 2,8 gün birikme" cümlesi
+ *    üretiliyordu ve o cümle yatırım kararına giriyor.
+ * ⚠️ 20 keyfî değil: p95'in en büyük gözleme yapışmaması için gereken en küçük
+ *    makul örneklem (`slo.js` doğrusal ara değer notuyla aynı gerekçe).
+ */
+export const ASGARI_ORNEK = 20;
+
+/**
  * Bir taramanın sağlayıcı maliyeti ve ŞERİT yapısı.
  *
  * ⚠️⚠️ ŞERİT KAVRAMI BURADA KRİTİK. Tarama sağlayıcı bazında paralel, şerit
@@ -126,7 +143,7 @@ export async function olculenSureler({ gun = 30, now = Date.now(), db = prisma }
     .filter((s) => Number.isFinite(s) && s > 0)
     .sort((a, b) => a - b);
   if (!sureler.length) {
-    return { ornek: 0, damgasiz, medyan: null, p95: null, enUzun: null, olcum: 'calisma-suresi' };
+    return { ornek: 0, damgasiz, yeterliMi: false, medyan: null, p95: null, enUzun: null, olcum: 'calisma-suresi' };
   }
   const q = (p) => {
     const i = (sureler.length - 1) * p;
@@ -138,6 +155,8 @@ export async function olculenSureler({ gun = 30, now = Date.now(), db = prisma }
     ornek: sureler.length,
     /** `startedAt` taşımadığı için düşen kayıt (08-21 öncesi). */
     damgasiz,
+    /** ⚠️ Yüzdelikler hüküm verecek kadar örneklem var mı (bkz. ASGARI_ORNEK). */
+    yeterliMi: sureler.length >= ASGARI_ORNEK,
     medyan: Math.round(q(0.5)),
     p95: Math.round(q(0.95)),
     enUzun: Math.round(sureler[sureler.length - 1]),
@@ -176,8 +195,12 @@ export async function kapasiteRaporu({ tenant = null, gun = 30, now = Date.now()
   const sure = await olculenSureler({ gun, now, db });
   const aktifTenant = tenant ?? await db.tenant.count({ where: { isActive: true } });
 
-  const tavanIyimser = gunlukTavan({ sureSn: sure.medyan });
-  const tavanKotumser = gunlukTavan({ sureSn: sure.p95 });
+  /* ⚠️⚠️ ÖRNEKLEM YETMİYORSA TAVAN VERİLMİYOR (2026-08-22). Üç satırlık bir
+     örneklemden çıkan p95 ile "kaç müşteri taşır" cümlesi kurmak, `slo.js`in
+     reddettiği şeyin ta kendisi. `null` yerine açık bir işaret dönüyor ki
+     "ölçüm yok" ile "hesaplanamadı" karışmasın. */
+  const tavanIyimser = sure.yeterliMi ? gunlukTavan({ sureSn: sure.medyan }) : null;
+  const tavanKotumser = sure.yeterliMi ? gunlukTavan({ sureSn: sure.p95 }) : null;
 
   /* ⚠️⚠️ KULLANICININ SORDUĞU SENARYO: "1.000 tenant aynı gün haftalık nöbete
      girerse ne olur?" Nöbet bugün tüm aktif tenant'ları TEK TURDA kuyruğa
@@ -186,6 +209,14 @@ export async function kapasiteRaporu({ tenant = null, gun = 30, now = Date.now()
      öteki "ölçüm yok". Falsy kontrolü ikisini birleştirip felaketi veri
      eksikliği gibi gösteriyordu (2026-08-22 bulgusu). */
   const ayniGunBirikme = (n, tavan) => {
+    /* ⚠️ ÜÇ AYRI DURUM, ÜÇ AYRI CEVAP (`slo.js`teki `veri-yok`/`belirsiz`
+       ayrımıyla aynı desen):
+         hiç ölçüm yok        -> null            ("ölçmedik")
+         ölçüm var ama az     -> 'olcum-yetersiz' ("hüküm veremeyiz")
+         tavan sıfır          -> 'tavan-sifir'    ("hiç taşıyamıyoruz")
+       İkisini birleştirmek, "ölçmedik" ile "yetmez" arasındaki farkı silerdi. */
+    if (sure.ornek === 0) return null;
+    if (!sure.yeterliMi) return 'olcum-yetersiz';
     if (tavan === null || tavan === undefined) return null;
     if (tavan <= 0) return 'tavan-sifir';
     return Math.round((n / tavan) * 10) / 10;
@@ -206,6 +237,10 @@ export async function kapasiteRaporu({ tenant = null, gun = 30, now = Date.now()
       iyimser: tavanIyimser,   // medyan süreyle
       kotumser: tavanKotumser, // p95 süreyle
       eszamanlilik: ATIF_ESZAMANLILIK,
+      /* ⚠️ Modelin BUGÜN ne kadar hüküm verebildiği; `dbSagligi.yorumlanabilir`
+         ve `slo.karar: belirsiz` ile aynı desen. */
+      yeterliMi: sure.yeterliMi,
+      asgariOrnek: ASGARI_ORNEK,
     },
     senaryo: {
       /* ⚠️ `tenant` parametresi verildiyse bu ÖLÇÜLEN değil VARSAYILAN bir sayı;

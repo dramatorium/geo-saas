@@ -80,6 +80,13 @@ fi
 yaz_ops_env() {
   local t
   t="$(mktemp)"
+  # ⚠️⚠️ TEMİZLİK TRAP'İ (2026-08-22 ikinci tur denetimi). `install` başarısız
+  #    olup yedek `mv` de patlarsa `set -e` betiği o satırda öldürüyor ve
+  #    alttaki `rm -f` HİÇ koşmuyordu. Ölçüldü: yazılamayan bir hedefte betik
+  #    1 ile çıkıyor (iyi, "kuruldu sanma" tuzağı yok) ama passphrase düz metin
+  #    olarak /tmp'de kalıyor. Değişikliğin bütün amacı "passphrase `ps`te ve
+  #    syslog'da durmasın" idi; başarısız bir koşum onu diskte bırakmamalı.
+  trap 'rm -f "$t" 2>/dev/null || true' RETURN
   {
     echo "# GEO SaaS ops ortami. install-cron.sh URETIR, ELLE DUZENLEME."
     echo "# Kaynak: kabuk degiskenleri + $PROJECT_DIR/.env"

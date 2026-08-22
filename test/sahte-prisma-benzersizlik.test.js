@@ -19,9 +19,14 @@
  *    yazıp P2002 bekliyor. Beyanı kontrol eden bir test, kısıtın uygulanmasını
  *    bozan bir değişikliği kaçırırdı.
  *
- * ⚠️ KAPSAM: yalnız sahte istemcinin TANIDIĞI modeller. Sahtede hiç tanımlı
- *    olmayan model testlerde kullanılmıyor demektir; onu zorlamak, kullanılmayan
- *    tabloyu eklemeye zorlardı.
+ * ⚠️⚠️ KAPSAM İKİ KATMANLI (2026-08-22 ikinci tur denetimi). Kısıt DAVRANIŞI
+ *    yalnız sahte istemcinin tanıdığı modellerde sınanabiliyor, ama "şemada
+ *    kısıt var, sahtede model HİÇ YOK" durumu ayrı bir testle sayılıyor.
+ *    İlk hâlde o durum SIFIR test üretiyor ve SIFIR alarm veriyordu, yani
+ *    nöbetçi kendi tarif ettiği sapmayı yakalamıyordu. Ölçüldü, üç model
+ *    eksikti: `blogYazisi.dilim`, `blockedEmailDomain.domain`,
+ *    `wordPressInstallation.instanceId` (üçü de üretimde oku-sonra-yaz yarışı
+ *    yapıyor ve doğruluğu tamamen DB kısıtına dayanıyor).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -188,6 +193,29 @@ test('⚠️⚠️ şemadaki HİÇBİR benzersizlik kısıtı sahte istemcide ek
     + 'Bu kısıtlara dayanan üretim kodu (P2002 yakalayan yarış korumaları) süitte hiç çalışmıyor.');
 });
 
+test('⚠️⚠️ ŞEMADA kısıt taşıyan HİÇBİR model sahte istemcide EKSİK değil', () => {
+  /* ⚠️⚠️ SAPMA ALARMININ KÖR NOKTASI (2026-08-22 ikinci tur denetimi).
+     Yukarıdaki döngülerin ve sapma alarmının hepsi `SAHTE_MODELLER.has(...)`
+     ile süzüyor, yani şemada `@unique` taşıyıp sahtede HİÇ bulunmayan bir model
+     SIFIR test üretiyor ve SIFIR alarm veriyordu. "Bundan sonra kapalı" iddiası
+     bu kapıyı içermiyordu.
+     Ölçüldü, üç model eksikti: `blogYazisi.dilim`, `blockedEmailDomain.domain`,
+     `wordPressInstallation.instanceId`. Üçü de üretimde OKU-SONRA-YAZ yarışı
+     yapıyor ve doğruluğu tamamen DB kısıtına dayanıyor. */
+  const eksikModel = [];
+  for (const [anahtar, kisit] of SEMA) {
+    if (SAHTE_MODELLER.has(anahtar)) continue;
+    if (!kisit.tekil.length && !kisit.bilesik.length) continue;
+    if (ISTISNALAR[`model:${kisit.ad}`]) continue;
+    eksikModel.push(kisit.ad);
+  }
+  assert.deepEqual(eksikModel, [],
+    `Şemada benzersizlik kısıtı olan ama sahte istemcide HİÇ tanımlı olmayan model:\n  `
+    + `${eksikModel.join(', ')}\n`
+    + 'Bu modellerin kısıtları süitte hiç sınanmıyor ve sapma alarmı da susuyor. '
+    + 'Ya fakePrisma\'ya ekle, ya ISTISNALAR\'a `model:<Ad>` anahtarıyla gerekçe yaz.');
+});
+
 test('⚠️ istisna listesinde ÖLÜ kayıt yok', () => {
   /* Kısıt şemadan kalkınca istisnası da kalkmalı; yoksa liste zamanla
      "neden burada olduğunu kimsenin bilmediği" satırlarla dolar. */
@@ -196,6 +224,9 @@ test('⚠️ istisna listesinde ÖLÜ kayıt yok', () => {
     if (!SAHTE_MODELLER.has(anahtar)) continue;
     for (const alan of kisit.tekil) gecerli.add(`${kisit.ad}.${alan}`);
     for (const alanlar of kisit.bilesik) gecerli.add(`${kisit.ad}.(${alanlar.join(',')})`);
+  }
+  for (const [anahtar, kisit] of SEMA) {
+    if (kisit.tekil.length || kisit.bilesik.length) gecerli.add(`model:${kisit.ad}`);
   }
   const olu = Object.keys(ISTISNALAR).filter((k) => !gecerli.has(k));
   assert.deepEqual(olu, [], `istisna listesinde artık var olmayan kısıtlar: ${olu.join(', ')}`);
