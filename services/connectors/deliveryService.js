@@ -20,13 +20,16 @@ import logger from '../logger.js';
 import { getDocument } from '../studio/documentService.js';
 import { getRevision } from '../studio/revisionService.js';
 import {
+  buildDeploymentManifest,
   createDeployment,
   failDeployment,
   getDeployment,
+  manifestHashOf,
   recordLiveVerification,
   recordReceipt,
   rollbackDeployment,
 } from '../studio/deploymentService.js';
+import { getBrandProfile } from '../brand/brandProfile.js';
 import { assertCapability, capabilitySnapshot } from './contract.js';
 import {
   activeInstallation,
@@ -101,7 +104,26 @@ export async function previewDelivery({ tenantId, revisionId, targetId } = {}) {
 
   const connector = getConnector(target.connectorType);
   assertCapability(connector, 'preview');
-  return connector.preview({ tenantId, document, revision });
+
+  /* ⚠️⚠️ ÖNİZLEME DE YER TUTUCU KAPISINDAN GEÇİYOR (2026-08-22 denetim bulgusu).
+     Eskiden `buildDeploymentManifest` HİÇ çağrılmıyordu ve marka profili hiç
+     okunmuyordu, yani teslim yolunun 409 `CONTENT_PLACEHOLDER_UNRESOLVED` ile
+     durdurduğu içerik burada KOPYALA-YAPIŞTIRA HAZIR paket olarak çıkıyordu.
+     Ölçüldü, üretilen `meta-block.html`:
+       <title>Kombi servisi - [TELEFON]</title>
+       <meta name="description" content="Bize ulasin: [TELEFON] / [EMAIL]">
+     ve `KURULUM.txt` "meta-block.html içeriğini sayfanın <head> bölümüne
+     yapıştırın" diyordu. Müşteri sitesinin başlığında `[TELEFON]` yazması,
+     ürünün "kapalı dünya" sözünü doğrudan bozan görünür bir hata.
+     ⚠️ İKİNCİ KUSUR AYNI ÇAĞRIDA: `manifest`/`manifestHash` connector'a hiç
+        geçirilmiyordu, o yüzden pakete `manifest.json` olarak `{}` yazılıyordu. */
+  const profile = await getBrandProfile(tenantId);
+  const manifest = buildDeploymentManifest({
+    document, revision, connectorType: target.connectorType, profile,
+  });
+  return connector.preview({
+    tenantId, document, revision, manifest, manifestHash: manifestHashOf(manifest),
+  });
 }
 
 /**

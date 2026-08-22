@@ -32,8 +32,10 @@ export const metadata: Metadata = {
 /* ⚠️⚠️ VERİ ARTIK VERİTABANINDAN (08-16 kullanıcı isteği: "aynı yazı olayını
    güncellemeler kısmı içinde yap, elle yazmak istiyorum"). Girdiler
    `/yazipaneli` içindeki Güncellemeler sekmesinden yazılıyor.
-   ⚠️ Derleme anında API ayakta değil; veri katmanı hata verirse BOŞ dönüyor ve
-      throw ETMİYOR, gerekçe `lib/guncellemeVerisi.ts` başında. */
+   ⚠️ Derleme anında API ayakta değil; veri katmanı ASLA throw etmiyor (yoksa
+      `next build` ECONNREFUSED ile kırılır). Ama artık boş dönmüyor: hata ile
+      "kayıt yok" AYRI dönüyor ve boş durum cümlesi ona göre değişiyor
+      (2026-08-22 düzeltmesi). Gerekçe `lib/guncellemeVerisi.ts` başında. */
 const TR = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 
 /* ⚠️ ISR: sayfa statik kalıyor, panelden yayınlanınca `/api/yenile`
@@ -41,7 +43,13 @@ const TR = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", yea
 export const revalidate = 300;
 
 export default async function Degisiklikler() {
-  const GIRDILER = await guncellemeListesi();
+  /* ⚠️⚠️ "GELMEDİ" İLE "YOK" AYRI (2026-08-22 denetim bulgusu). Veri katmanı üç
+     ayrı başarısızlığı boş diziye indiriyordu ve sayfa "İlk kayıt henüz
+     yazılmadı" basıyordu; Express konteyneri yeniden başlarken ISR yeniden
+     üretimi tetiklenirse o BOŞ RENDER ÖNBELLEĞE giriyor ve changelog kendini
+     "hiç yazılmamış" gösteriyor. Kardeş yüzey (blog) bu düzeltmeyi 08-20'de
+     canlıda ölçüp almıştı; changelog aynı gün eklenmiş ama almamıştı. */
+  const { kayitlar: GIRDILER, hata } = await guncellemeListesi();
   return (
     /* ⚠️ `ozet` ve `giris` BİLEREK YOK (08-15 kullanıcı isteği: "şuradaki
        yazılar kalksın"). Başlığın altında iki paragraf vardı, ikisi de
@@ -55,7 +63,9 @@ export default async function Degisiklikler() {
          ⚠️ Hedef GÜNCELLEMELER paneli, blog paneli DEĞİL (08-16 kullanıcı
             kararı: ikisi ayrı olacak, birbirine karışmayacak). */
       sagUst={<YaziPaneliGirisi hedef="/guncellemepaneli" etiket="Güncellemeler paneline giriş" />}
-      bosluk="İlk kayıt henüz yazılmadı. Buraya yalnızca yayına alınmış, müşterinin gördüğü değişiklikler girilecek; iç düzenlemeler değil."
+      bosluk={hata
+        ? "Güncelleme listesi şu anda alınamadı. Birkaç saniye sonra sayfayı yenileyin."
+        : "İlk kayıt henüz yazılmadı. Buraya yalnızca yayına alınmış, müşterinin gördüğü değişiklikler girilecek; iç düzenlemeler değil."}
     >
       {GIRDILER.length > 0 ? (
         <ol className="border-line/60 flex flex-col border-t">

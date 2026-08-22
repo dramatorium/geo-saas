@@ -24,6 +24,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildDeploymentManifest, manifestHashOf } from '../services/studio/deploymentService.js';
 
 const DOC = { id: 'd1', canonicalUrl: 'https://yer-tutucu.test/a', externalDocumentId: null };
@@ -112,4 +115,34 @@ test('farklı profil farklı hash üretiyor (teslim edilen içerik gerçekten de
     profile: { ...PROFIL, phone: '+90 555 999 88 77' },
   }));
   assert.notEqual(a, b, 'profil değişimi manifeste yansımıyor');
+});
+
+/* ═══════ 2026-08-22: ÖNİZLEME de aynı kapıdan geçiyor ═══════ */
+
+test('⚠️⚠️ ÖNİZLEME yolu da manifest kapısından geçiyor (yapısal)', () => {
+  /* ⚠️ ÖLÇÜLEN AÇIK (2026-08-22 denetimi): `previewDelivery`
+     `buildDeploymentManifest`i HİÇ ÇAĞIRMIYORDU ve marka profilini hiç
+     okumuyordu. Teslim yolunun 409 ile durdurduğu içerik, önizlemede
+     KOPYALA-YAPIŞTIRA HAZIR paket olarak çıkıyordu:
+       meta-block.html -> <title>Kombi servisi - [TELEFON]</title>
+       KURULUM.txt     -> "meta-block.html içeriğini <head> bölümüne yapıştırın"
+     Müşteri sitesinin başlığında `[TELEFON]` yazması, ürünün "kapalı dünya"
+     sözünü doğrudan bozan görünür bir hata.
+     ⚠️ İKİNCİ KUSUR AYNI ÇAĞRIDA: `manifest`/`manifestHash` connector'a hiç
+        geçirilmiyordu, pakete `manifest.json` olarak `{}` yazılıyordu.
+     ⚠️ Metin taraması yapılıyor çünkü `deliveryService` import edilirse
+        controller -> service zinciri Redis bağlantısı açıyor ve süit hermetik. */
+  const kaynak = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'services/connectors/deliveryService.js'),
+    'utf8',
+  );
+  const i = kaynak.indexOf('export async function previewDelivery');
+  assert.ok(i > 0, 'previewDelivery bulunamadı');
+  const govde = kaynak.slice(i, kaynak.indexOf('\n}', i));
+  assert.match(govde, /getBrandProfile\(tenantId\)/,
+    'önizleme marka profilini okumuyor: yer tutucular çözülmeden pakete giriyor');
+  assert.match(govde, /buildDeploymentManifest\(/,
+    'önizleme manifest kapısından geçmiyor: teslimde 409 olan içerik burada serbest');
+  assert.match(govde, /manifestHash: manifestHashOf\(manifest\)/,
+    'connector\'a manifest hash geçmiyor: pakete manifest.json olarak {} yazılır');
 });

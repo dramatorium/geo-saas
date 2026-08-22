@@ -657,7 +657,20 @@ async function wireOverviewData(){
      ⚠️ Erken dönüş boost-runs isteğini de ATLIYOR: FREE'de o uç zaten boş
         dönecek ve her panel açılışında bir istek boşa gidiyordu. */
   const sigKart = byId('sigCard');
-  if (ucretsizPlanMi(me)) {
+  /* ⚠️⚠️ KARAR KADEMEDEN DEĞİL ETKİN LİMİTTEN (2026-08-22 denetim bulgusu).
+     Kart yalnız `plan === 'FREE'` ise gizleniyordu; `seo-danismanlik` kademesi
+     PRO olduğu için kart GÖRÜNÜYOR, oysa o pakette `injector:false` ve
+     `boostRuns:0`. Ölçülen sonuç: ₺10.000'lik SEO müşterisi, satın ALMADIĞI bir
+     özellik için amber "Beklemede" rozeti ve "Injector kanalı: Kurulmadı"
+     satırı görüyor; altındaki tek düğme de kilitli bir ekrana gidiyor.
+     Kartı FREE'de gizleme gerekçesi zaten yukarıda yazılı ve harfi harfine
+     burada da geçerli. Ayrıca "Henüz boost yok" cümlesi, "bu pakette boost yok"
+     gerçeğini "henüz yapmadın" diye sunuyordu: veri yokluğunu ölçüm gibi
+     sunmak, bu deponun tekrarlayan sınıfı.
+     ⚠️ `panelOzellikAcik` `/billing/status`ten gelen ETKİN limitleri okuyor,
+        yani paket övergüsünü de kapsıyor; kademe tek başına yetmiyor. */
+  const injectorKapali = panelOzellikAcik('injector') === false;
+  if (ucretsizPlanMi(me) || injectorKapali) {
     if (sigKart) sigKart.style.display = 'none';
     return;
   }

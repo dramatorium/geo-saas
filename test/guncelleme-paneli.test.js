@@ -61,8 +61,19 @@ test('blog dilimi yokken /blog boşuna tazelenmiyor', () => {
 
 test('changelog sayfası derleme anında API çağırmıyor', () => {
   const veri = oku('landing/src/lib/guncellemeVerisi.ts');
-  assert.match(veri, /catch \{[\s\S]{0,200}return \[\];/,
+  /* ⚠️ KURAL "boş dizi dön" DEĞİL, "THROW ETME" (2026-08-22). Veri katmanı üç
+     değerli hâle geldi (`{kayitlar, hata}`) çünkü "gelmedi" ile "yok" aynı
+     ekrana düşüyordu ve boş render ISR önbelleğine giriyordu. Korunan asıl
+     kural şu: derleme anında API ayakta değil, fırlatırsa `next build`
+     ECONNREFUSED ile kırılır ve deploy durur. */
+  assert.match(veri, /catch \{[\s\S]{0,200}return \{ ok: false \};/,
     'fetch hatası yutulmuyor: derleme API olmadan kırılır ve deploy durur.');
+  /* ⚠️ Yorumlar ayıklanıyor: "asla throw etmiyor" diye AÇIKLAYAN bir yorum,
+     naif bir taramada ihlal gibi görünüyor (bu tuzağa bu depoda daha önce iki
+     kez düşüldü). */
+  const kod = veri.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/[^\n]*/g, ' ');
+  assert.doesNotMatch(kod, /\bthrow\b/, 'veri katmanı fırlatıyor: derleme kırılır');
+  assert.match(veri, /hata: true/, '"gelmedi" ile "yok" ayrılmıyor: boş render önbelleğe girer');
   const sayfa = oku('landing/src/app/degisiklikler/page.tsx');
   assert.match(sayfa, /export const revalidate/, 'ISR yok: her ziyaret veritabanına düşer.');
   assert.ok(!sayfa.includes('generateStaticParams'),

@@ -2837,6 +2837,17 @@
        önerileri için kullanılıyor. Sınıfın tamamına 44px vermek, tıklanmayan
        rozetleri de şişirir ve rozet şeridinin oranlarını bozardı. */
     .okp button.echip{ min-height:var(--tap); }
+    /* ⚠️⚠️ `.chip` bir ETİKET sınıfı olarak tanımlandı ama Studio onu GERÇEK
+       DÜĞME olarak kullanıyor (`Canlıda doğrula`, `Etkiyi ölç`, `Geri al`,
+       `Bağlantıyı sına`, `Kopyala`). Ölçüldü (2026-08-22): 12px × 1.5 satır +
+       10px dolgu + 2px kenarlık = 30px CSS, `zoom:1.2` ile ekranda 36px;
+       kılavuz 44px ve `--tap` zaten o hesabı taşıyor. `font:inherit` ve
+       `cursor` da yoktu, yani düğmeler tarayıcı form yazı tipiyle çiziliyor ve
+       tıklanabilir görünmüyordu. Bu, yukarıdaki `button.echip` düzeltmesinin
+       birebir tekrarı; bu sefer düğmelerden biri (`Geri al`) YIKICI bir eylem.
+       ⚠️ `echip`teki gerekçenin aynısı: yalnız `button.chip`, çünkü `.chip`
+          okunur etiket olarak da kullanılıyor. */
+    .okp button.chip{ min-height:var(--tap); font:inherit; font-size:12px; cursor:pointer; }
     /* ⚠️ Anahtar (switch) GÖRSEL olarak büyümüyor: 42×24 pil tasarımın parçası.
        Hit alanı görünmez bir ::before ile yukarı/aşağı taşıyor; 24px'lik öğede
        (24 - 36,67)/2 = −6,33px, yani iki yana 6,33px taşma. */
