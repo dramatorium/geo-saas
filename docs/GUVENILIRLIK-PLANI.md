@@ -14,6 +14,28 @@
 | Kısmen | **1** (off-site + yönetilen PG yok), **2** (5 dk RPO yok), **3** (OTel/collector yok), **12** (trafik bölme yok), **16** (altyapı chaos'u yok), **18** (1 senaryo eksik) |
 | Başlanmadı | — |
 
+## ⚠️⚠️ 2026-08-22 DÜZELTMESİ: "DOĞRULANMIŞ RESTORE" İDDİASI YANLIŞTI
+
+Karşıt denetim, bu planın en güvendiği maddesinde katastrofik bir kusur buldu.
+
+`pg_dump` `--clean --if-exists` olmadan alınıyordu ve **belgelenmiş hiçbir geri yükleme
+hedefi boş değil**: `docker-compose.yml` api'yi `sh -c "npx prisma migrate deploy && node
+server.js"` ile açıyor, yani servisler kalkar kalkmaz şema kuruluyor. Gerçek prosedürde
+ölçülen sonuç `ERROR: relation "User" already exists`, psql çıkış kodu 3 ve **müşteri
+verisinin sıfır satırı**.
+
+⚠️⚠️ `restore-drill.sh` bunu göremiyordu çünkü hedefi BOŞ bir konteynerdi. Yani 08-21'de
+"ilk kez gerçek restore doğrulandı" diye kaydedilen ölçüm, **gerçek prosedürü hiç
+sınamamıştı**.
+
+**Bugünkü durum:** dump `--clean --if-exists` ile alınıyor, `bootstrap-new-host.sh` veriyi
+uygulama migration koşmadan önce yüklüyor, tatbikat aynı dump'ı dolu hedefe ikinci kez
+yükleyip sonucu raporluyor, `RUNBOOK.md` §4.1 eski yedekler için `DROP SCHEMA` adımıyla
+güncellendi.
+
+**Ders:** bir tatbikat, gerçek senaryonun KOŞULLARINI taklit etmiyorsa doğrulama değil,
+doğrulama HİSSİ üretir. Bu, programın en pahalı dersi.
+
 ## ⚠️⚠️ İKİ AÇIK, İKİSİ DE KULLANICIDAN BİLGİ BEKLİYOR
 
 1. **Off-site yedek yok.** Yedeklerin tamamı üretim VPS'inin diskinde. VPS yok olursa
@@ -32,6 +54,7 @@
 |---|---|
 | ✅ | Redis kaybolursa ne kurtarılabilir, **ölçülerek** kesinleşti (289 anahtarın 288'i kuyruk) |
 | ✅ | **Doğrulanmış** yedek: `restore-drill.sh` dump'ı atılabilir Postgres'e gerçekten yüklüyor, haftalık cron |
+| ⚠️ | **2026-08-22 DÜZELTMESİ:** tatbikat 08-21'de yanlış şeyi doğruluyordu (aşağıya bak) |
 | ✅ | Takılı iş kurtarması: `scripts/ops/takili-isleri-coz.js` |
 | ✅ | Yeni makinede kurulum betiği: `bootstrap-new-host.sh` |
 | ❌ | **Off-site kopya** (yukarıdaki açık) |
@@ -44,6 +67,7 @@
 |---|---|
 | ✅ | RPO/RTO tanımlandı ve **ölçüldü**: RPO 24 saat, RTO makine ayaktaysa ~1 dk (restore 1 sn ölçüldü) |
 | ✅ | Haftalık restore tatbikatı cron'da; RTO trendi `/var/log/geosaas-restore-drill.log`ta birikiyor |
+| ✅ | Tatbikat artık **dolu hedefe** yüklemeyi de sınıyor (gerçek kurtarma koşulu) |
 | ❌ | Hedeflenen **5 dk RPO** yok; yönetilen PG + PITR gerektiriyor |
 | ❌ | "Production DB'yi bilinçli erişilemez yapıp gözlemleme" tatbikatı **yapılmadı** |
 
