@@ -213,6 +213,15 @@ export function HeroFon() {
 
   return (
     <div className="absolute inset-0 opacity-70">
+      {/* ——— FİLM GRENİ ———
+          ⚠️ 2026-08-24, prototipten taşındı. Fotoğraf ve gradyanların üstüne
+             çok düşük yoğunlukta bir doku; düz koyu yüzeylerin "dijital"
+             görünmesini kırıyor. SVG gürültüsü veri URI'si, dış istek YOK.
+          ⚠️ YALNIZ HERO'DA: her bölüme koymak hem gürültü yapıyor hem her
+             kaydırmada yeniden rasterleniyor.
+          ⚠️ `pointer-events:none` sınıfın içinde: bu katman görselin ÜSTÜNDE
+             ve tıklamayı yutmamalı. */}
+      <span className="gren" aria-hidden />
       {/* ⚠️⚠️ `fetchPriority="high"` AYRICA VERİLİYOR, `priority` YETMİYOR
           (08-20, Lighthouse `lcp-discovery-insight` başarısız). `priority` bir
           `<link rel=preload as=image>` üretiyor ama o etikete `fetchpriority`

@@ -273,6 +273,51 @@
    ⚠️ REDUCE-MOTION'DA DÖNGÜ YOK ama tepki var: doygunluk ve hâle kalıyor,
       yalnız sonsuz dönüş kapanıyor. Hover geri bildirimini tamamen silmek
       öğeyi ölü gösterir. */
+/* ═══════════ MALZEME (prototipten taşındı) ═══════════
+   ⚠️ Düz renkli koyu yüzeyler ekranda "dijital" duruyor. Üç katman da ÇOK
+      düşük yoğunlukta; tek tek fark edilmiyor, birlikte yüzeye ağırlık veriyor.
+      Prototipte denendi, kullanıcı onayladı.
+
+   1) FİLM GRENİ — SVG feTurbulence, veri URI'si olarak gömülü, dış dosya yok.
+      ⚠️ YALNIZ HERO'DA. Her bölüme koymak gürültü yapıyor ve kaydırma
+         sırasında sürekli yeniden rasterleniyor.
+      ⚠️ `mix-blend-mode: overlay` + %5,5 opaklık: daha yükseği fotoğrafın
+         üstünde kum gibi duruyor.
+   2) TEK AKSAN PARILTISI — sayfada BİR KEZ, arama çubuğunun arkasında.
+      İkinci bir parıltı eklersen ikisi de değerini kaybediyor.
+   3) GRADYANLI AYRAÇ — düz 1px çizgi kenarlarda sönüyor. Tam genişlik giden
+      sert hairline sayfayı "wireframe" gibi gösteriyor. */
+.gren {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.055;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ⚠️ Parıltı `::before` ve `z-index:-1`: kabın ARKASINDA duruyor, içeriğin
+   üstünde değil. Kabın kendi zemini opak olduğu için parıltı yalnız
+   kenarlardan sızıyor — istenen bu. */
+.ac-parilti { position: relative; }
+.ac-parilti::before {
+  content: "";
+  position: absolute;
+  inset: -34% -12%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(58% 68% at 50% 50%, rgba(232, 121, 74, 0.22), transparent 72%);
+  filter: blur(22px);
+}
+
+.ayrac-g {
+  height: 1px;
+  border: 0;
+  margin: 0;
+  background: linear-gradient(to right, transparent, var(--color-line-2) 18%, var(--color-line-2) 82%, transparent);
+}
+
 /* ═══════════ HERO GİRİŞİ — JS DEĞİL, CSS ═══════════
    ⚠️⚠️ NEDEN CSS: Bu animasyon önce Framer Motion ile yapılıyordu
       (`initial={{opacity:0}}` + `animate`). Sonucu ölçüldü (2026-08-24,

@@ -84,7 +84,7 @@ import { useVideoUyandirma } from "@/lib/videoUyandirma";
    ayrı şeyler; paragraf editoryal bir karar, veriden türetilemez.
    ⚠️ Masaüstünü ETKİLEMİYOR: sabitlenmiş sahnede satırlar zaten tek tek
       akıyor, `p` orada hiç okunmuyor. */
-const CUMLELER: { t: string; v?: boolean; p?: boolean }[][] = [
+const CUMLELER: { t: string; v?: boolean; p?: boolean; imza?: boolean }[][] = [
   [{ t: "Google\u2019da görünmek başka, ", p: true }, { t: "yapay zekânın cevabında yer almak başka", v: true }, { t: "." }],
   [{ t: "Google\u2019da arama yaptığınızda önünüze bir liste çıkar.", p: true }],
   [{ t: "Onuncu sıradaysanız bile hâlâ bir şansınız vardır." }],
@@ -97,7 +97,7 @@ const CUMLELER: { t: string; v?: boolean; p?: boolean }[][] = [
   [{ t: "birkaç marka ya da kaynak öne çıkar." }],
   [{ t: "Markanız o cevabın içinde değilse,", p: true }],
   [{ t: "aslında sadece geride değilsiniz." }],
-  [{ t: "Görünmüyorsunuz", v: true }, { t: "." }],
+  [{ t: "Görünmüyorsunuz", v: true, p: true, imza: true }, { t: "." }],
   [{ t: "İkinci sayfa yok", v: true, p: true }, { t: "." }],
   [{ t: "Biraz daha kaydırınca karşınıza çıkacağınız bir alan yok." }],
   [{ t: "Kullanıcı sizi görmediğini bile bilmiyor." }],
@@ -297,7 +297,23 @@ function Metin({
                ⚠️ Masaüstü dalı DEĞİŞMEDİ; oradaki tek-satır-tek-`<p>` yapısı
                   `Satir`in ölçek hesabının temeli. */
             PARAGRAFLAR.map((grup, gi) => (
-              <p key={gi} className="text-t1 mt-5 first:mt-0">
+              /* ⚠️ İMZA ANI (2026-08-24, prototipten): "Görünmüyorsunuz."
+                 paragrafı ölçek sıçraması yapıyor. Sayfanın ARGÜMANI bu
+                 bölümde ve o cümle argümanın çivisi; başka hiçbir yerde bu
+                 boy YOK, ikinci kez kullanılırsa ikisi de sıradanlaşır.
+                 ⚠️ Boy `10vw` ile SINIRLI, gözle değil ÖLÇÜMLE: prototipte
+                    13vw denendi ve 320/390/428px'te kelime kaba sığmayıp
+                    KESİLİYORDU (Türkçede tek kelime 16 harf olabiliyor ve
+                    bölünmüyor). Üstelik `overflow-x: clip` taşmayı gizliyor,
+                    yani denetim temiz görünüp tasarım bozuk kalıyordu. */
+              <p
+                key={gi}
+                className={
+                  grup[0]?.[0]?.imza
+                    ? "mt-6 font-display text-[clamp(1.85rem,10vw,3rem)] leading-none font-semibold tracking-[-0.042em] text-t1"
+                    : "text-t1 mt-5 first:mt-0"
+                }
+              >
                 {grup.map((satir, i) =>
                   satir.map((par, j) => (
                     <span key={`${i}-${j}`} className={par.v ? "" : "opacity-55"}>

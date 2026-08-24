@@ -432,14 +432,28 @@ export function Buyume() {
             Kimlerle çalışıyoruz
           </h2>
 
-          <div className="mt-8 flex flex-col gap-10">
+          {/* ——— YATAY RAY ———
+              ⚠️ Dikey liste DEĞİL (2026-08-24 prototip kararı). Üç kitle bir
+                 DİZİ; parmakla yana kaydırmak mobilin doğal hareketi ve üç
+                 kart alt alta 1.269px yerine tek ekranda duruyor.
+              ⚠️ `scroll-snap` ŞART: snap'siz rayda kart yarı yarıya kalıyor ve
+                 hangisine baktığın belirsizleşiyor.
+              ⚠️ Kart genişliği %80: sağdaki kartın KENARI görünüyor, yani
+                 rayın kaydırılabilir olduğu kendiliğinden okunuyor. %100
+                 verilirse kullanıcı yan kart olduğunu anlamıyor.
+              ⚠️ Negatif marj + iç dolgu: ray kabın kenarından TAŞIYOR ama ilk
+                 kart hizada başlıyor. `wrap`ın dolgusunu iptal etmeden ray
+                 ekranın kenarına ulaşamıyor ve "kesilmiş" duruyor.
+              ⚠️ Kaydırma çubuğu gizli ama kaydırma AÇIK; `overscroll-x-contain`
+                 rayın sonunda sayfanın yatay zıplamasını kesiyor. */}
+          <ul className="-mx-[var(--gutter)] mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-[var(--gutter)] pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {ASAMALAR.map((a, i) => (
-              <article key={i}>
+              <li key={i} className="w-[80%] shrink-0 snap-center">
                 {/* ⚠️ Görsel `Bina`daki gibi ölçeklenmiyor: ölçek farkı
                     (0,52 → 0,74 → 1,00) hikâyenin BÜYÜME anlatısıydı,
                     üçü yan yana dururken küçük olan "daha az önemli"
                     gibi okunurdu. Hepsi aynı kutuda. */}
-                <div className="relative h-40 w-full">
+                <div className="relative h-32 w-full">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={a.gorsel}
@@ -461,12 +475,21 @@ export function Buyume() {
                 >
                   {a.baslik}
                 </h3>
-                <p className="mt-3 text-lead leading-relaxed" style={{ color: "#4a423b" }}>
+                <p className="mt-3 text-sm leading-relaxed" style={{ color: "#4a423b" }}>
                   {a.metin}
                 </p>
-              </article>
+              </li>
             ))}
-          </div>
+          </ul>
+
+          {/* ⚠️ Ray göstergesi: kaç kart olduğu ve hangisinde olunduğu
+              rayın kendisinden okunmuyor. Üç nokta yeterli; JS'siz
+              tutuluyor, ilki işaretli. Kaydırmayla senkron etmek bir
+              istemci bileşeni gerektirirdi ve bu bölüm sunucu tarafında
+              da doğru çalışmalı. */}
+          <p className="mt-3 text-center font-mono text-[0.6875rem] tracking-[0.14em]" style={{ color: "#8b8377" }}>
+            01 &mdash; 03 &middot; yana kaydırın
+          </p>
         </div>
       </section>
     );

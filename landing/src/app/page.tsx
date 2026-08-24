@@ -10,6 +10,7 @@ import { Pricing } from "@/components/sections/Pricing";
 import { Faq } from "@/components/sections/Faq";
 import { Contact } from "@/components/sections/Contact";
 import { Footer } from "@/components/sections/Footer";
+import { MobilKabuk } from "@/components/ui/MobilKabuk";
 
 /* SIRA — denetim notu: eskisinde hero-sonuc · snc · pvw · ship arka arkaya
    geliyordu; ziyaretçi kime hitap edildiğini öğrenmeden 3.225px ürün ekranı
@@ -125,6 +126,9 @@ export default function Page() {
           Bölümleri `data-bolum` ile buluyor, listesi bileşenin içinde. */}
       <BolumSayaci />
       <Footer />
+      {/* ⚠️ Footer'dan SONRA: sabit konumlu, DOM sırası yalnız odak sırasını
+          etkiliyor ve çubuk sayfanın sonunda gelmeli. */}
+      <MobilKabuk />
     </>
   );
 }
