@@ -6,7 +6,6 @@ import { BolumSayaci } from "@/components/ui/BolumSayaci";
 import { Odak } from "@/components/sections/Odak";
 import { Buyume } from "@/components/sections/Buyume";
 import { Capabilities } from "@/components/sections/Capabilities";
-import { Statement } from "@/components/sections/Statement";
 import { Pricing } from "@/components/sections/Pricing";
 import { Faq } from "@/components/sections/Faq";
 import { Contact } from "@/components/sections/Contact";
@@ -16,11 +15,16 @@ import { Footer } from "@/components/sections/Footer";
    geliyordu; ziyaretçi kime hitap edildiğini öğrenmeden 3.225px ürün ekranı
    görüyordu. `Audiences` (kimler) yukarı alındı.
 
-   `Statement` (tam ekran söz) önce fiyatlandırmadan hemen önceydi; kullanıcı
-   "o kısım buradan sonrasına gelmeli" deyince HERO'NUN HEMEN ALTINA taşındı.
-   Akış şimdi: vaat (hero) → güven (logolar) → döngünün adı (Ölç·Düzelt·Doğrula)
-   → ürünün kendisi. Tonal bant ikiye ayrıldı: burada bir kez, fiyattan
-   itibaren bir kez daha.
+   `Statement` (tam ekran söz, `#dongu`) 2026-08-24'te KALDIRILDI (kullanıcı
+   isteği: "şu kısma gerek yok"). Mobilde 2.125px = 2,5 ekran yer kaplıyordu
+   ve bunun %69'u sabitlenmiş sahneyi sürmek için ayrılmış BOŞ KAYDIRMAYDI.
+   ⚠️⚠️ DÜZ SİLME DEĞİLDİ: hero `sticky top-0` ve `HeroSahne`in çekilme
+      hareketi (küçülme + süzülme + solma) tam da ÜSTÜNE BİR ŞEY BİNDİĞİ için
+      var. Statement'ı kaldırıp yerine bir şey koymasaydık hero hiçbir şeyin
+      altında olmadan soluyordu. Yerine `PanelSonuc` kaydırıldı: kart akışı
+      korundu, hero'nun davranışı DEĞİŞMEDİ.
+   ⚠️ Bileşen dosyası (`Statement.tsx`) diskte duruyor, buradan referanssız.
+      Geri istenirse tek satırla döner.
 
    `Process` ("Nasıl çalışıyoruz") de KALDIRILDI (kullanıcı isteği). Panelin
    nasıl çalıştığını PanelSonuc'taki kamera turu zaten adım adım anlatıyor;
@@ -55,8 +59,14 @@ export default function Page() {
             <Hero />
             <TrustBand />
           </HeroSahne>
-          <div className="relative z-10">
-            <Statement />
+          {/* ⚠️ `bg-bg` ŞART, dekorasyon değil: bu sarmalayıcı hero'nun ÜSTÜNE
+              kayıyor ve saydam kalırsa hero altından okunuyor (bu dosyanın
+              yukarısındaki kural). Statement kendi opak zeminini taşıyordu;
+              PanelSonuc taşımıyor, o yüzden zemin SARMALAYICIYA verildi —
+              bileşenin kendi biçimine dokunulmadı. Ölçüldü: saydamken
+              `rgba(0,0,0,0)` çıkıyordu. */}
+          <div className="relative z-10 bg-bg">
+            <PanelSonuc />
           </div>
         </div>
 
@@ -71,7 +81,6 @@ export default function Page() {
                SSS), 3 kurulum yolu (SSS), keşif dosyaları (Capabilities ·
                Pricing) — ve motor logoları Odak'ın metin altı şeridinde.
                Geri getirmeyi düşünürsen önce bu tekrarları kontrol et. */}
-        <PanelSonuc />
         <Odak />
         {/* ⚠️ `Audiences` KALDIRILDI, YERİNE `Buyume` GELDİ. İkisi AYNI üç
             kitleyi anlatıyordu (Marka ve büyüme ekipleri · SEO ve içerik
