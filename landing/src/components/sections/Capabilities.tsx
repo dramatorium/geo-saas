@@ -49,7 +49,21 @@ import { useVideoUyandirma } from "@/lib/videoUyandirma";
 
 /* ⚠️ SIRA OBJE SIRASI — videodaki dizilim soldan sağa böyle. Değiştirirsen
    video yalan söyler. */
-const UCLU = ["MCP sunucusu", "Search Console bağlantısı", "Keşif dosyaları"];
+/* ⚠️ 2026-08-24: ÜÇ İSMİN ALTINA BİRER CÜMLE EKLENDİ.
+   Bölüm mobilde 2,5 ekran yer kaplıyor ve toplam metni 99 KARAKTERDİ; üç
+   isim ("MCP sunucusu" gibi) ziyaretçiye hiçbir şey söylemiyordu. Bölümün
+   iddiası "panel sadece başlangıç" ama neyin başlangıcı olduğu yazmıyordu.
+   ⚠️ ANİMASYONA DOKUNULMADI. Buradaki kaydırmayla sürülen video 08-11'de
+      KULLANICI İSTEĞİYLE mobilde açıldı ("mobilde şu kısım var ya onu
+      düzelt, animasyon olsun burada da") ve "mobilde ağır" gerekçesi
+      ölçümle çürütülmüştü. Bu ekleme animasyonu değil BOŞLUĞU kapatıyor.
+   ⚠️ SIRA OBJELERLE AYNI: sunucu modülü, fiş, dosya yığını. Sırayı
+      bozarsan etiket yanlış objeyi gösterir. */
+const UCLU: { ad: string; not: string }[] = [
+  { ad: "MCP sunucusu", not: "Yapay zekâ araçları panelinize doğrudan bağlanıp veriyi kendisi okuyor." },
+  { ad: "Search Console bağlantısı", not: "Hangi sorularda göründüğünüz tahminle değil, Google'ın ham verisiyle." },
+  { ad: "Keşif dosyaları", not: "llms.txt ve yapısal işaretleme sitenize yazılıyor; kod yazmıyorsunuz." },
+];
 
 /* Tek isim: kendi sırası gelince beliriyor, altındaki terrakota şerit
    soldan sağa çiziliyor. */
@@ -57,10 +71,12 @@ function Isim({
   p,
   i,
   ad,
+  not,
 }: {
   p: ReturnType<typeof useTransform<number, number>>;
   i: number;
   ad: string;
+  not: string;
 }) {
   /* ⚠️ Açık TUTUŞ noktalı (son değer tekrar ediyor) — bu dosyanın kuralı. */
   const bas = 0.5 + i * 0.1;
@@ -77,6 +93,16 @@ function Isim({
           Sabit yükseklik üç şeridi aynı hizada tutuyor. */}
       <span className="mt-2 flex min-h-[2.3em] items-start justify-center font-display text-[clamp(1rem,1.9vw,1.55rem)] leading-[1.15] font-semibold tracking-[-0.02em] text-t1 uppercase">
         {ad}
+      </span>
+      {/* ⚠️ Açıklama ADIN ALTINDA, şeridin ÜSTÜNDE. Şerit `absolute` değil
+          akışta olsaydı bu ekleme üç şeridin hizasını bozardı; şerit mutlak
+          konumlu olduğu için hiza korunuyor (yukarıdaki nota bak).
+          ⚠️ Satır uzunluğu: mobilde 34ch, `sm:` üstünde 26ch. 24ch denendi ve
+             ÖLÇÜLDÜ — 342px'lik mobil sütunda 190px'e denk geliyor, yani
+             cümle dört kısa satıra bölünüyordu. Üç sütuna geçince kolon
+             daraldığı için orada 26ch doğru. */}
+      <span className="mx-auto mt-2 block max-w-[34ch] text-mini leading-relaxed text-t3 normal-case sm:max-w-[26ch]">
+        {not}
       </span>
       {/* ⚠️ Şerit `width` ile çiziliyor ama kap `inline-block` DEĞİL blok:
           metnin altında tam sütun genişliğinde duruyor, yerleşim tetiklemiyor
@@ -354,8 +380,8 @@ function Sahne() {
                gösterir; videoyu da yeniden render etmen gerekir. */}
         <motion.div style={{ opacity: altOpak, y: altY }} className="wrap w-full">
           <ul className="grid gap-y-3 text-center sm:grid-cols-3 sm:gap-x-6">
-            {UCLU.map((ad, i) => (
-              <Isim key={ad} p={p} i={i} ad={ad} />
+            {UCLU.map((u, i) => (
+              <Isim key={u.ad} p={p} i={i} ad={u.ad} not={u.not} />
             ))}
           </ul>
         </motion.div>
