@@ -77,33 +77,40 @@ import { useVideoUyandirma } from "@/lib/videoUyandirma";
       (LivePanel · panel turu) ya da yalnız logo sıralıyor (aşağıdaki şerit).
       Yani bu satır şu an sayfada doğrulanmamış duruyor. Ya ScanChat geri
       açılmalı, ya da motor bazında bir ölçüm başka bir bölüme konmalı. */
-const CUMLELER: { t: string; v?: boolean }[][] = [
-  [{ t: "Google\u2019da görünmek başka, " }, { t: "yapay zekânın cevabında yer almak başka", v: true }, { t: "." }],
-  [{ t: "Google\u2019da arama yaptığınızda önünüze bir liste çıkar." }],
+/* ⚠️ `p: true` = PARAGRAF BAŞI (2026-08-24, yalnız mobil için okunuyor).
+   Neden veriye yazıldı: bir tur `v: true`dan (VURGU) türetilmeye çalışıldı ve
+   yanlış çıktı — iki ardışık vurgulu satır cümlenin ORTASINDAN bölünüyordu
+   ("her yerde görünür" / "olduğunuz anlamına gelmiyor"). Vurgu ile paragraf
+   ayrı şeyler; paragraf editoryal bir karar, veriden türetilemez.
+   ⚠️ Masaüstünü ETKİLEMİYOR: sabitlenmiş sahnede satırlar zaten tek tek
+      akıyor, `p` orada hiç okunmuyor. */
+const CUMLELER: { t: string; v?: boolean; p?: boolean }[][] = [
+  [{ t: "Google\u2019da görünmek başka, ", p: true }, { t: "yapay zekânın cevabında yer almak başka", v: true }, { t: "." }],
+  [{ t: "Google\u2019da arama yaptığınızda önünüze bir liste çıkar.", p: true }],
   [{ t: "Onuncu sıradaysanız bile hâlâ bir şansınız vardır." }],
   [{ t: "Kullanıcı biraz daha aşağı iner, farklı sonuçlara bakar" }],
   [{ t: "ve sizi bulabilir." }],
-  [{ t: "Yapay zekâda ise durum farklı", v: true }, { t: "." }],
+  [{ t: "Yapay zekâda ise durum farklı", v: true, p: true }, { t: "." }],
   [{ t: "ChatGPT, Gemini veya Perplexity çoğu zaman" }],
   [{ t: "size uzun bir sonuç listesi sunmaz." }],
   [{ t: "Bunun yerine " }, { t: "tek bir cevap verir", v: true }, { t: "; o cevabın içinde" }],
   [{ t: "birkaç marka ya da kaynak öne çıkar." }],
-  [{ t: "Markanız o cevabın içinde değilse," }],
+  [{ t: "Markanız o cevabın içinde değilse,", p: true }],
   [{ t: "aslında sadece geride değilsiniz." }],
   [{ t: "Görünmüyorsunuz", v: true }, { t: "." }],
-  [{ t: "İkinci sayfa yok", v: true }, { t: "." }],
+  [{ t: "İkinci sayfa yok", v: true, p: true }, { t: "." }],
   [{ t: "Biraz daha kaydırınca karşınıza çıkacağınız bir alan yok." }],
   [{ t: "Kullanıcı sizi görmediğini bile bilmiyor." }],
   [{ t: "Daha da önemlisi, siz de bunu ölçmüyorsanız" }],
   [{ t: "markanızın hangi yapay zekâ platformlarında" }],
   [{ t: "görünür olduğunu bilmiyorsunuz." }],
-  [{ t: "Üstelik her platformun cevabı aynı değil." }],
+  [{ t: "Üstelik her platformun cevabı aynı değil.", p: true }],
   [{ t: "ChatGPT sizi önerebilir, Gemini önermeyebilir." }],
   [{ t: "Perplexity sizi kaynak gösterebilir," }],
   [{ t: "başka bir yapay zekâ hiç bahsetmeyebilir." }],
   [{ t: "Yani bir yerde görünür olmak, " }, { t: "her yerde görünür", v: true }],
   [{ t: "olduğunuz anlamına gelmiyor", v: true }, { t: "." }],
-  [{ t: "Bu yüzden bugün sadece SEO yeterli değil", v: true }, { t: "." }],
+  [{ t: "Bu yüzden bugün sadece SEO yeterli değil", v: true, p: true }, { t: "." }],
   [{ t: "Markaların Google\u2019da bulunmasının yanında," }],
   [{ t: "yapay zekâ tarafından üretilen cevaplarda da" }],
   [{ t: "yer alması gerekiyor." }],
@@ -113,20 +120,30 @@ const CUMLELER: { t: string; v?: boolean }[][] = [
      eşleşmesini genişletiyor hem hangi terimin kazanacağına bahis oynamıyor.
      ⚠️ İKİSİ DE VURGULU (v: true) — biri vurgulu biri düz kalırsa okuyucu
         birini kısaltma diğerini marka sanıyor. */
-  [{ t: "Tam da burada " }, { t: "GEO", v: true }, { t: ", yani Generative Engine" }],
+  [{ t: "Tam da burada ", p: true }, { t: "GEO", v: true }, { t: ", yani Generative Engine" }],
   [{ t: "Optimization ve " }, { t: "AEO", v: true }, { t: ", yani Answer Engine" }],
   [{ t: "Optimization devreye giriyor." }],
   [{ t: "SEO, arama motorlarında daha görünür olmanıza yardımcı olur." }],
   [{ t: "GEO ise markanızın yapay zekâ cevaplarında" }],
   [{ t: "daha görünür ve daha referans verilebilir" }],
   [{ t: "hâle gelmesini hedefler." }],
-  [{ t: "Artık soru sadece şu değil:" }],
+  [{ t: "Artık soru sadece şu değil:", p: true }],
   [{ t: "\u201cGoogle\u2019da kaçıncı sıradayız?\u201d" }],
   [{ t: "Asıl soru şu:" }],
   [{ t: "\u201cYapay zekâ bizi görüyor mu?\u201d", v: true }],
   [{ t: "Cevabı da şu:" }],
   [{ t: "\u201cOkami ile evet.\u201d", v: true }],
 ];
+
+/* ⚠️ `CUMLELER`den paragraf grupları (yalnız mobil dalı okuyor). Modül
+   düzeyinde bir kez hesaplanıyor; veri sabit, her render'da kurmanın
+   anlamı yok. */
+type Satirlar = (typeof CUMLELER)[number];
+const PARAGRAFLAR: Satirlar[][] = CUMLELER.reduce<Satirlar[][]>((gruplar, satir) => {
+  if (satir[0]?.p === true || gruplar.length === 0) gruplar.push([satir]);
+  else gruplar[gruplar.length - 1].push(satir);
+  return gruplar;
+}, []);
 
 /* Netlik bandı — ekranın ortasında. Yüzdeler bilerek geniş: dar bir bant
    satırları tek tek "yakıp söndürüyor", geniş bant okuma ritmini bozmuyor. */
@@ -158,16 +175,37 @@ function Satir({
   vh,
   ust,
   boy,
+  masaustu,
+  paragrafBasi,
   children,
 }: {
   y: MotionValue<number>;
   vh: number;
   ust: number;
   boy: number;
+  masaustu: boolean;
+  paragrafBasi: boolean;
   children: React.ReactNode;
 }) {
   const uzaklik = useTransform(y, (v) => Math.abs(v + ust + boy / 2 - vh / 2));
   const scale = useTransform(uzaklik, [0, vh * 0.44], [1, 0.74], { clamp: true });
+
+  /* ⚠️⚠️ MOBİLDE ÖLÇEKLEME YOK. Bu satır-satır büyütme, sabitlenmiş sahnede
+     "ekranın ortasındaki satır net" etkisinin parçası. Mobilde sahne
+     sabitlenmiyor (aşağıdaki `masaustu` notu), o yüzden ölçek de anlamsız:
+     kaydırmayan bir bloğun satırları rastgele boyutta görünürdü.
+     ⚠️ Hook'lar KOŞULSUZ çağrılıyor, yalnız SONUÇ kullanılmıyor; koşullu
+        hook React'te yasak. */
+  if (!masaustu) {
+    /* ⚠️ MOBİLDE PARAGRAF RİTMİ. `CUMLELER` sabitlenmiş sahne için SATIR
+       SATIR yazılmış; her satırı ayrı `<p>` basınca mobilde duvar gibi
+       okunuyordu (ölçüldü: 43 ardışık satır, aralarında boşluk yok).
+       Paragrafı veriden çıkarıyoruz: `v: true` taşıyan satırlar konu
+       cümlesi, yani yeni paragrafın başı. İlk satır hariç önüne boşluk
+       giriyor. Veriyi yeniden yazmaya gerek kalmıyor. */
+    return <p className={`text-t1${paragrafBasi ? " mt-5 first:mt-0" : ""}`}>{children}</p>;
+  }
+
   return (
     /* ⚠️ will-change-transform ŞART, süs değil. Her satırın `scale`i her karede
        değişiyor ve o olmadan tarayıcı satırları HER KARE yeniden rasterliyor.
@@ -184,12 +222,14 @@ function Satir({
 
 function Metin({
   y,
+  masaustu,
   vh,
   satirBoy,
   blokRef,
   satirlarRef,
 }: {
   y: MotionValue<number>;
+  masaustu: boolean;
   vh: number;
   satirBoy: number;
   blokRef?: React.Ref<HTMLDivElement>;
@@ -218,18 +258,56 @@ function Metin({
             (`h-[...svh]`) sabit; yani yazı küçülünce aynı kaydırma boyunca
             daha yavaş akar. Hız için kap yüksekliği de kısaltıldı — ikisi
             birlikte değişmeli, birini oynatırsan diğerine bak. */
-      className="font-display text-[clamp(0.9rem,1.42vw,1.25rem)] leading-[1.5] font-semibold tracking-[-0.015em]"
+            /* ⚠️ MOBİLDE PUNTO GÖVDE BOYUNA ÇIKTI. Aşağıdaki 0,9rem alt sınırı
+         SABİTLENMİŞ SAHNE için yazılmıştı: orada satırlar ekranın ortasında
+         büyüyor, küçük taban punto o yüzden kabul edilebilirdi. Mobilde
+         sahne yok, satır normal gövde metni; 14,4px ürünün kendi gövde
+         ölçüsünün (16px) altında kalıyordu. `lg:` değerlerine DOKUNULMADI. */
+      className="font-display text-[1.0625rem] leading-[1.62] font-semibold tracking-[-0.015em] lg:text-[clamp(0.9rem,1.42vw,1.25rem)] lg:leading-[1.5]"
     >
       <div ref={satirlarRef}>
-        {CUMLELER.map((satir, i) => (
-          <Satir key={i} y={y} vh={vh} ust={i * satirBoy} boy={satirBoy}>
-            {satir.map((par, j) => (
-              <span key={j} className={par.v ? "" : "opacity-55"}>
-                {par.t}
-              </span>
+        {masaustu
+          ? CUMLELER.map((satir, i) => (
+              <Satir
+                key={i}
+                y={y}
+                vh={vh}
+                ust={i * satirBoy}
+                boy={satirBoy}
+                masaustu
+                paragrafBasi={false}
+              >
+                {satir.map((par, j) => (
+                  <span key={j} className={par.v ? "" : "opacity-55"}>
+                    {par.t}
+                  </span>
+                ))}
+              </Satir>
+            ))
+          : /* ⚠️⚠️ MOBİLDE SATIRLAR PARAGRAFA AKITILIYOR.
+               `CUMLELER` sabitlenmiş sahne için SATIR SATIR yazılmış: her
+               öğe ekranda tek satır olsun diye bölünmüş. Mobilde bunları
+               tek tek `<p>` basmak metni "ChatGPT sizi önerebilir," /
+               "Gemini önermeyebilir." gibi kesik kesik gösteriyordu, yani
+               düzyazı değil liste gibi okunuyordu.
+               Burada `p: true` sınırlarına göre gruplanıp HER GRUP TEK
+               PARAGRAF olarak basılıyor; satırlar doğal sarıyor.
+               ⚠️ Satır arasına boşluk ELLE ekleniyor: kaynak metinlerin
+                  sonunda boşluk yok, birleştirince kelimeler bitişiyordu.
+               ⚠️ Masaüstü dalı DEĞİŞMEDİ; oradaki tek-satır-tek-`<p>` yapısı
+                  `Satir`in ölçek hesabının temeli. */
+            PARAGRAFLAR.map((grup, gi) => (
+              <p key={gi} className="text-t1 mt-5 first:mt-0">
+                {grup.map((satir, i) =>
+                  satir.map((par, j) => (
+                    <span key={`${i}-${j}`} className={par.v ? "" : "opacity-55"}>
+                      {par.t}
+                      {j === satir.length - 1 && i < grup.length - 1 ? " " : ""}
+                    </span>
+                  )),
+                )}
+              </p>
             ))}
-          </Satir>
-        ))}
       </div>
 
       {/* ——— MOTOR ŞERİDİ ———
@@ -448,6 +526,23 @@ export function Odak() {
         ekranda metnin üstünü tamamen örtüyordu. Mobilde `h-[32%]`: kurdun
         tepesi ekranın %68'inde başlıyor, yani netlik bandının keskin bölgesi
         (%36-64) BİTTİKTEN sonra. Bu yüzdeyi değiştirirsen bandı da kontrol et. */
+  /* ⚠️⚠️ MOBİLDE SABİTLENMİŞ SAHNE YOK (2026-08-24).
+     ÖLÇÜLDÜ (iPhone 13): bu bölüm 3.785px = 4,5 EKRAN yer kaplıyordu ve
+     bunun %82'si (3.121px) hiçbir şey göstermiyordu — sahne 664px'te sabit
+     duruyor, kalan yükseklik yalnız satır-satır ölçekleme animasyonunu
+     sürmek için ayrılmış kaydırma mesafesiydi. Parmakla dört ekran kaydırıp
+     üç cümle okumak mobilde en pahalı bölüm buydu.
+     Mobilde bölüm artık NORMAL AKIŞTA okunur bir blok; masaüstünde
+     sabitlenmiş sahne AYNEN duruyor.
+     ⚠️ `genis` SSR'da 0, yani ilk render MOBİL. Bu bilerek: Google mobil
+        DOM'u indeksliyor ve o DOM'da metin TEK KEZ geçiyor (aşağıya bak).
+     ⚠️ YAN FAYDA: bulanık dekoratif kopya mobilde hiç basılmıyor. Eskiden
+        bölümün tüm metni sunucu HTML'inde İKİ KEZ geliyordu (bulanık katman
+        + keskin katman); `aria-hidden` erişilebilirlik ağacını koruyor ama
+        tarayıcı metin çıkarımı onu dinlemiyor, yani her cümle iki kez
+        çıkarılıyordu. */
+  const masaustu = genis >= 1024;
+
   const kurtKaynak = genis * (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1) >= 2200
     ? "/vid/kurt-2x.mp4"
     : "/vid/kurt.mp4";
@@ -490,7 +585,7 @@ export function Odak() {
             (vh 900), mobilde 3816px (vh 812) ve iki durumda da bitis = 0,894;
             tabana uzak, sahnenin son yarım ekranlık duruşu duruyor. Daha
             aşağı inersen bu çarpımı YENİDEN hesapla, gözle karar verme. */
-      className="relative z-20 h-[570svh] lg:-mt-[100svh]"
+      className="relative z-20 h-auto lg:h-[570svh] lg:-mt-[100svh]"
       id="fark"
       aria-label="Arama ile AI cevabı arasındaki fark"
       data-bolum="fark"
@@ -500,7 +595,7 @@ export function Odak() {
           ⚠️ `position: sticky` kendi yığın bağlamını kuruyor; kurdun
              `mix-blend-lighten`i tam da bu kabın zeminiyle karışıyor. Buradaki
              `bg-bg`yi bir üst kaba taşırsan kurdun siyah kutusu geri gelir. */}
-      <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden bg-bg">
+      <div className="relative flex flex-col overflow-hidden bg-bg py-16 lg:sticky lg:top-0 lg:h-[100svh] lg:flex-row lg:items-center lg:py-0">
         {/* ——— KURT ———
             ⚠️ aria-hidden: dekoratif. Metin bağımsız okunuyor. */}
         {/* ⚠️ SARMALAYICI EKLENDİ (eskiden `<video>` doğrudan konumlanıyordu):
@@ -516,7 +611,7 @@ export function Odak() {
                figürün kendisi gölgeden açık olduğu için o da bozulmuyor.
                Gölgeyi videonun İÇİNE gömmek imkânsız — max() koyuyu yutar. */}
         {!reduce && (
-          <div className="pointer-events-none absolute right-[-3%] bottom-0 h-[32%] aspect-[828/1108] lg:h-[88%]">
+          <div className="pointer-events-none relative order-2 mt-6 mr-[-3%] ml-auto h-[13rem] w-auto aspect-[828/1108] lg:absolute lg:order-none lg:mt-0 lg:right-[-3%] lg:bottom-0 lg:h-[88%]">
             {/* taban y %89,6 · ayak x %32,6-66,9 (klipten ölçüldü) */}
             <Golge x={51.3} y={89.6} w={55} guc={0.55} />
           <video
@@ -549,26 +644,39 @@ export function Odak() {
             metnin kendi kutusuna DEĞİL. Metin kutusuna uygulanınca bant metinle
             birlikte kayıyor ve "ekranın ortasında sabit netlik" diye bir şey
             kalmıyor — istenen tam tersi. */}
-        <div className="wrap absolute inset-0">
-          <div className="relative h-full">
+        <div className="wrap relative order-1 lg:absolute lg:inset-0 lg:order-none">
+          <div className="relative lg:h-full">
             {/* bulanık taban — dekoratif kopya */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 overflow-hidden blur-[5px]"
-              style={{ maskImage: SONUM, WebkitMaskImage: SONUM }}
-            >
-              <motion.div style={{ y }} className="absolute inset-x-0 top-0 max-w-[46rem]">
-                <Metin y={y} vh={vh || 900} satirBoy={satirBoy} />
-              </motion.div>
-            </div>
+            {/* ⚠️ Bulanık taban YALNIZ MASAÜSTÜNDE. Mobilde sahne
+                sabitlenmediği için netlik bandı diye bir şey yok; katman
+                yalnız metnin ikinci bir kopyasını DOM'a basardı. */}
+            {masaustu && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 overflow-hidden blur-[5px]"
+                style={{ maskImage: SONUM, WebkitMaskImage: SONUM }}
+              >
+                <motion.div style={{ y }} className="absolute inset-x-0 top-0 max-w-[46rem]">
+                  <Metin y={y} masaustu vh={vh || 900} satirBoy={satirBoy} />
+                </motion.div>
+              </div>
+            )}
             {/* keskin katman — GERÇEK metin, ekranın ortasındaki banda maskeli */}
+            {/* ⚠️ MASKE VE `y` KAYDIRMASI MASAÜSTÜNE ÖZEL. Mobilde ikisi de
+                yok: metin normal akışta, olduğu yerde duruyor. Maskeyi
+                mobilde bırakmak metnin çoğunu görünmez yapardı (bant
+                ekranın ortasında sabit, blok ise kaymıyor). */}
             <div
-              className="absolute inset-0 overflow-hidden"
-              style={{ maskImage: BANT, WebkitMaskImage: BANT }}
+              className="lg:absolute lg:inset-0 lg:overflow-hidden"
+              style={masaustu ? { maskImage: BANT, WebkitMaskImage: BANT } : undefined}
             >
-              <motion.div style={{ y }} className="absolute inset-x-0 top-0 max-w-[46rem]">
+              <motion.div
+                style={masaustu ? { y } : undefined}
+                className="max-w-[46rem] lg:absolute lg:inset-x-0 lg:top-0"
+              >
                 <Metin
                   y={y}
+                  masaustu={masaustu}
                   vh={vh || 900}
                   satirBoy={satirBoy}
                   blokRef={metinRef}
