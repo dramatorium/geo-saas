@@ -380,11 +380,97 @@ export function Buyume() {
   const cizim = useTransform(icerikP, (v) => TOPLAM * (1 - Math.min(1, Math.max(0, v))));
 
   const [asama, setAsama] = useState(0);
+
+  /* ⚠️⚠️ MOBİLDE SABİTLENMİŞ HİKÂYE YOK (2026-08-24).
+     ÖLÇÜLDÜ (iPhone 13): bölüm 2.125px = 2,5 EKRAN yer kaplıyordu ve bunun
+     %69'u (1.461px) hiçbir şey göstermiyordu — sahne 664px'te sabit duruyor,
+     kalan yükseklik yalnız üç aşamanın çapraz geçişini sürmek için ayrılmış
+     kaydırma mesafesiydi. Bölümün TOPLAM metni 569 karakter.
+     Mobilde üç kitle de AYNI ANDA görünür: kaydırmadan hangi üç kitleye
+     hitap ettiğimiz okunuyor. Masaüstünde hikâye AYNEN duruyor.
+     ⚠️ `masaustu` ilk render'da false, yani SSR MOBİL çıktı veriyor. Bilerek:
+        Google mobil DOM'u indeksliyor ve o DOM'da üç kitle de düz metin. */
+  const [masaustu, setMasaustu] = useState(false);
+  useEffect(() => {
+    const s = window.matchMedia("(min-width: 1024px)");
+    const uygula = () => setMasaustu(s.matches);
+    uygula();
+    s.addEventListener("change", uygula);
+    return () => s.removeEventListener("change", uygula);
+  }, []);
   useEffect(() => {
     return icerikP.on("change", (v) => {
       setAsama(v < 0.25 ? 0 : v < 0.6 ? 1 : 2);
     });
   }, [icerikP]);
+
+  /* ═══════════ MOBİL: ÜÇ KİTLE DE GÖRÜNÜR ═══════════
+     ⚠️ Masaüstü dalına HİÇ dokunulmuyor; bu erken dönüş TÜM hook'lardan
+        SONRA, o yüzden hook sırası bozulmuyor (React kuralı).
+     ⚠️ `id`, `data-bolum` ve `aria-label` AYNI KALMALI: nav çapası,
+        `BolumSayaci` durağı ve erişilebilirlik adı onlara bakıyor. */
+  if (!masaustu) {
+    return (
+      <section
+        className="relative z-30 py-16"
+        style={{ backgroundColor: KREM }}
+        aria-label="Kimlerle çalışıyoruz"
+        data-bolum="kimler"
+        id="kimler"
+      >
+        <div className="wrap">
+          <p
+            className="font-mono text-xs font-bold tracking-[0.14em] uppercase"
+            style={{ color: "#8b8377" }}
+          >
+            Elinize ne geçer
+          </p>
+          <h2
+            className="mt-3 font-display text-[clamp(1.75rem,7.4vw,2.25rem)] leading-[1.1] font-semibold tracking-[-0.028em] text-balance"
+            style={{ color: "#1f1a16" }}
+          >
+            Kimlerle çalışıyoruz
+          </h2>
+
+          <div className="mt-8 flex flex-col gap-10">
+            {ASAMALAR.map((a, i) => (
+              <article key={i}>
+                {/* ⚠️ Görsel `Bina`daki gibi ölçeklenmiyor: ölçek farkı
+                    (0,52 → 0,74 → 1,00) hikâyenin BÜYÜME anlatısıydı,
+                    üçü yan yana dururken küçük olan "daha az önemli"
+                    gibi okunurdu. Hepsi aynı kutuda. */}
+                <div className="relative h-40 w-full">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={a.gorsel}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-contain object-left"
+                  />
+                </div>
+                <p
+                  className="mt-4 font-mono text-xs font-bold tracking-[0.14em] uppercase"
+                  style={{ color: "#b8481f" }}
+                >
+                  {String(i + 1).padStart(2, "0")} / 0{ASAMALAR.length}
+                </p>
+                <h3
+                  className="mt-2 font-display text-[1.5rem] leading-[1.18] font-semibold tracking-[-0.02em]"
+                  style={{ color: "#1f1a16" }}
+                >
+                  {a.baslik}
+                </h3>
+                <p className="mt-3 text-lead leading-relaxed" style={{ color: "#4a423b" }}>
+                  {a.metin}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
