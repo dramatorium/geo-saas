@@ -467,10 +467,31 @@
           yüksekliği düşürüldü. Metnin kendisine dokunma (KVKK).
        ⚠️ Kazanç dökümü: butonlar 153→52px, `.okc` dolgusu 20→16px, metin
           130→113px. Toplam ~126px → şerit ~242px ve buton görünür kalıyor. */
+    /* ⚠️⚠️ 2026-08-24: BANT EKRANIN %43'ÜNÜ KAPLIYORDU VE 08-11'DEKİ KORUMA
+       ARTIK TUTMUYORDU. Ölçüldü (canlı):
+         iPhone 13 (664px): bant 284px = %43 · hero CTA y=456..504 · bant üstü 364
+         iPhone SE (568px): bant 343px = %60 · hero CTA y=525..573 · bant üstü 209
+       Yani sayfanın ilk ekranındaki TEK dönüşüm yolu bandın altında kalıyordu.
+       08-11'de tam bu korunmuştu; araya giren metin ve buton sarması onu yedi.
+       ⚠️ Kaynak buton düzeni DEĞİL metindi: 424 karakter metnin kendisi ~175px.
+          Metin sıkıştırıldı (424 → 292) ama BEŞ ZORUNLU UNSUR ve ödeme onay
+          istisnası KORUNDU (yukarıdaki nota bak); "Çerez Ayarlarını Yapılandır"
+          etiketi "Çerez Ayarları" oldu ve üç satır sarması bitti (71 → 54px).
+       ⚠️ ÜÇ BUTON HÂLÂ EŞİT: bu blok yalnız punto/dolgu/boşluk kısıyor, hiçbiri
+          birini öne çıkarmıyor (Kurul 2023/1645). */
     '@media (max-width:520px){' +
-    '.okc{padding:16px}' +
-    '.okc p{font-size:13px;line-height:1.5}' +
-    '.okc-btn{flex:1 1 0;font-size:13px;padding:9px 6px;line-height:1.3}' +
+    '.okc{padding:13px;left:10px;right:10px;bottom:10px}' +
+    '.okc h2{font-size:14px;margin-bottom:5px}' +
+    /* ⚠️ PUNTO 13px'İN ALTINA İNMEDİ. 12,5px denendi ve bant 7px daha kısaldı
+       ama bu YASAL METİN: okunurluğu boy için feda etmek, "daha kolay" hedefinin
+       tersi. Kazanç boşluklardan ve buton sarmasından alındı. */
+    '.okc p{font-size:13px;line-height:1.45}' +
+    '.okc-btns{margin-top:10px;gap:6px}' +
+    /* ⚠️⚠️ `min-height:44px` ŞART. İlk denemede punto+dolgu kısılınca butonlar
+       36px'e düştü, yani bandı küçültürken DOKUNMA HEDEFİ kuralı kırıldı
+       (ölçüldü, iPhone 13). Bir kusuru düzeltirken ötekini açmamak için sınır
+       burada açıkça yazılı. */
+    '.okc-btn{flex:1 1 0;font-size:13px;padding:9px 4px;line-height:1.25;min-height:44px}' +
     '}' +
     '@media (prefers-reduced-motion:reduce){.okc-btn,.okc-sw span,.okc-sw span::after{transition:none}}';
 
@@ -580,15 +601,21 @@
           `alaniAyir` payını ve hero'yu 375x812'de ÖLÇ. */
     bant.innerHTML =
       '<h2>' + CEREZ_SIMGE + 'Bu sitede çerez kullanılıyor</h2>' +
-      '<p>Çerezler yoluyla kişisel verileriniz işlenir. Zorunlu çerezler sitenin çalışması ' +
-      'için kullanılır; reklam, pazarlama ve site kullanım ölçümü çerezleri açık rızanızla ' +
-      'yerleştirilir ve verileri yurt dışına aktarılır. Ödeme onay sayfasında ise ölçüm rızanızdan ' +
-      'bağımsız çalışır. Tercihinizi sonradan değiştirebilirsiniz. ' +
+      /* ⚠️⚠️ "SİTE KULLANIM ÖLÇÜMÜ" KISALTILAMAZ. 2026-08-24'te kısaltma turunda
+         "ölçüm çerezleri"ne indirildi ve iki nöbetçi birden kırmızıya döndü:
+         GA4 rıza kategorisi 1. sürümde yalnız "reklam" diye anlatılmıştı ve
+         SURUM tam bu yüzden yükseltilmişti. "Ölçüm" tek başına belirsiz;
+         kullanıcının neye rıza verdiği (site içi kullanım analizi) düşüyor.
+         Kısaltma kazancı buradan DEĞİL, cümle sıkılığından alındı. */
+      '<p>Çerezlerle kişisel veriniz işlenir. Zorunlu çerezler siteyi çalıştırır; ' +
+      'reklam, pazarlama ve site kullanım ölçümü çerezleri açık rızanızla yerleştirilir, ' +
+      'verileri yurt dışına aktarılır. Ödeme onay sayfasında ölçüm rızanızdan bağımsız ' +
+      'çalışır. Tercihinizi sonradan değiştirebilirsiniz. ' +
       '<a href="' + METIN_YOLU + '">Çerez Aydınlatma Metni</a></p>' +
       '<div class="okc-btns">' +
       '<button type="button" class="okc-btn" data-okc="kabul">Hepsini Kabul Et</button>' +
       '<button type="button" class="okc-btn" data-okc="ret">Hepsini Reddet</button>' +
-      '<button type="button" class="okc-btn" data-okc="ayar">Çerez Ayarlarını Yapılandır</button>' +
+      '<button type="button" class="okc-btn" data-okc="ayar">Çerez Ayarları</button>' +
       '</div>';
     document.body.appendChild(bant);
     /* ⚠️ ÖLÇÜM BİR KARE SONRA: `appendChild` anında yükseklik henüz kesin değil

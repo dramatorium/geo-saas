@@ -592,7 +592,11 @@ for (const dosya of ['public/cerez.js', 'landing/public/cerez.js']) {
        çerezleri"nden "Reklam, pazarlama ve ölçüm çerezleri"ne genişledi (GA4
        eklendi); işaret güncellenmeyince dilim boş kalıyor ve test yanlış
        sebeple kırılıyordu. Başlığı bir daha değiştirirsen burayı da değiştir. */
-    const panel = metinBirlestir(parcaKaynagi(kaynak, 'pazarlama ve ölçüm çerezleri', 'okc-btns'));
+    /* ⚠️⚠️ ÇIPA `<h3>` İLE, DÜZ METİNLE DEĞİL (2026-08-24). Çıpa
+       `'pazarlama ve ölçüm çerezleri'` idi ve bant metni sıkıştırılınca AYNI
+       dizgeyi bant da taşımaya başladı: dilim ayarlar panelinden değil BANTTAN
+       başlıyor ve test yanlış sebeple kırılıyordu. Başlık etiketi tekil. */
+    const panel = metinBirlestir(parcaKaynagi(kaynak, '<h3>Reklam, pazarlama ve ölçüm çerezleri</h3>', 'okc-btns'));
     assert.match(panel, /Ödeme onay sayfası bu tercihin dışındadır/);
     assert.match(panel, /çerezsiz/, 'Reddedene ne olduğu (çerezsiz ölçüm) yazılmalı.');
   });
