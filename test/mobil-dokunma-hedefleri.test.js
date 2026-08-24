@@ -91,3 +91,95 @@ test('⚠️ yeni sorgu satırlarının düğmeleri `.btn` sınıfını taşıyo
     assert.match(etiket, /class="btn"/, `${im} düğmesi \`.btn\` sınıfını taşımıyor (44px kuralı dışında kalır)`);
   }
 });
+
+/* ═══════ 2026-08-24: DOKUNMATİK ERGONOMİ (gerçek iPhone Safari ölçümü) ═══════ */
+
+/** `@media (pointer: coarse)` bloğunun gövdesi. */
+function dokunmatikBlok() {
+  const at = HTML.indexOf('DOKUNMATİK ERGONOMİ');
+  assert.notEqual(at, -1, 'dokunmatik ergonomi bloğu bulunamadı');
+  const bas = HTML.indexOf('@media (pointer: coarse){', at);
+  assert.notEqual(bas, -1, '`@media (pointer: coarse)` bloğu yok');
+  /* Blok iç içe süslü parantez taşıyor; dengeleyerek kapanışı bul. */
+  let derinlik = 0;
+  for (let i = HTML.indexOf('{', bas); i < HTML.length; i += 1) {
+    if (HTML[i] === '{') derinlik += 1;
+    else if (HTML[i] === '}') { derinlik -= 1; if (derinlik === 0) return HTML.slice(bas, i + 1); }
+  }
+  throw new Error('blok kapanışı bulunamadı');
+}
+
+test('⚠️⚠️ iOS ZORLA YAKINLAŞTIRMA kapalı: dokunmatikte alanlar 16px', () => {
+  /* ⚠️⚠️ ÖLÇÜLEN KUSUR (2026-08-24, gerçek iPhone Safari + WebKit). `/register`
+     ekranında BEŞ alan, `/login` ekranında İKİ alan 14px'ti. iOS Safari, yazı
+     tipi 16px'in ALTINDA olan bir alana odaklanınca sayfayı zorla yakınlaştırıyor
+     ve kendiliğinden geri çıkmıyor; kullanıcı her alanda bir kez bunu yaşıyor.
+     İki ekran da huninin tam ortası: biri müşteri kazanma, öteki geri dönme anı.
+     ⚠️ 16px SINIRDIR: 15,9px yetmez, kural "küçükse yakınlaştır" biçiminde. */
+  const b = dokunmatikBlok();
+  assert.match(b, /font-size:16px/, 'dokunmatikte alan puntosu 16px değil: iOS yakınlaştırması geri gelir');
+  for (const secici of ['.okami-auth .input', '.okami-onb .input']) {
+    assert.ok(b.includes(secici), `${secici} 16px kuralının kapsamında değil`);
+  }
+  /* `select` de odaklanabilir bir alan ve aynı davranışı tetikliyor. */
+  assert.match(b, /select\.input/, 'açılır liste 16px kuralının dışında kalmış');
+});
+
+test('⚠️⚠️ `pointer: coarse` kullanılıyor, `max-width` DEĞİL', () => {
+  /* Kural genişliğe değil GİRDİ TÜRÜNE bağlı olmak zorunda: iPad de iOS Safari
+     çalıştırıyor ve aynı yakınlaştırmayı yapıyor ama 1024px genişliğinde, yani
+     telefon kırılımına hiç girmiyordu. Fare kullanan masaüstü 14px'te kalıyor,
+     yani tasarım dili değişmiyor. */
+  const b = dokunmatikBlok();
+  assert.match(b, /^@media \(pointer: coarse\)/, 'blok girdi türüne bağlı değil');
+});
+
+test('⚠️⚠️ `select`E YÜKSEKLİK KURALI YOK (ölçülmüş gerileme)', () => {
+  /* ⚠️ BU TEST BİR GERİLEMEYİ KİLİTLİYOR. İlk denemede buraya
+     `select.input{ min-height:48px; padding-top:0; padding-bottom:0 }` yazıldı.
+     Sebep ölçüm aracıydı: Playwright'ın WebKit'i yerel açılır listeyi 22px
+     çiziyor ve kusur varmış gibi gösteriyor. GERÇEK iOS Safari'de (iPhone 17
+     simülatörü, dört varyant yan yana):
+        bugünkü hâli (appearance:auto)  -> 44px  ✓ zaten kılavuzda
+        min-height:48px + padding:0     -> 29px  ✗ DAHA KÖTÜ
+     iOS yerel select'te yazarın `min-height`ini yok sayıyor ama dikey dolguyu
+     KULLANIYOR; dolguyu sıfırlamak tek başına küçültüyordu.
+     Ders: form kontrollerinde emülatör ölçümüne göre karar verme. */
+  /* ⚠️ YORUMLAR AYIKLANIYOR. Blok, kaldırılan kuralı AÇIKLAYAN bir yorum
+     taşıyor; naif bir tarama kendi açıklamasını ihlal sanıyor (bu tuzağa bu
+     depoda daha önce iki kez düşüldü, `studio-arayuz-wp` notuna bak). */
+  const b = dokunmatikBlok().replace(/\/\*[\s\S]*?\*\//g, ' ');
+  assert.doesNotMatch(b, /select\.input\{[^}]*min-height/,
+    'select\'e min-height yazılmış: iOS bunu yok sayıyor, dolgu sıfırlanırsa alan KÜÇÜLÜYOR');
+  assert.doesNotMatch(b, /select\.input\{[^}]*padding-top:0/,
+    'select dolgusu sıfırlanmış: gerçek iOS\'ta 44px → 29px gerilemesi');
+});
+
+test('⚠️ küçük kontroller GÖRÜNÜMÜ büyümeden 44px vurulabiliyor', () => {
+  /* Gerçek iPhone Safari'de ölçüldü (`pointer:coarse = true`):
+       göz düğmesi     çizim 30px → 44px vuruluyor
+       beni hatırla    çizim 21px → 44px vuruluyor
+       şifremi unuttum çizim 17px → 44px vuruluyor
+     Düğmeyi gerçekten 44px çizmek göz ikonunu şifre alanının dışına taşırdı
+     (alan yüksekliği 48px); bu yüzden görünmez `::before` ile hedef taşınıyor.
+     Aynı desen bu dosyada `.switch::before` ve `.act .chk::before` için de var. */
+  const b = dokunmatikBlok();
+  for (const [ad, secici] of [
+    ['şifre göster/gizle', '.pwtog::before'],
+    ['beni hatırla', '.rem::before'],
+    ['bağlantılar', '.flink::before'],
+    ['onay kutusu', '.rem .box::before'],
+  ]) {
+    assert.ok(b.includes(secici), `${ad} için hedef genişletmesi yok (${secici})`);
+  }
+  /* Konumlandırma olmadan `::before` hiçbir şey yapmaz. */
+  assert.match(b, /position:absolute/, 'genişletme konumlandırılmamış: hiçbir etkisi olmaz');
+});
+
+test('⚠️ punto MASAÜSTÜNDE değişmedi (tasarım dili korunuyor)', () => {
+  /* 16px yalnız dokunmatikte; fare kullanan masaüstü 14px'te kalmalı, yoksa
+     bütün kimlik ekranlarının tipografisi kayar. */
+  const disari = HTML.slice(0, HTML.indexOf('DOKUNMATİK ERGONOMİ'));
+  assert.match(disari, /\.okami-auth \.input\{[^}]*font-size:14px/,
+    'masaüstü alan puntosu 14px değil: değişiklik dokunmatikle sınırlı kalmamış');
+});

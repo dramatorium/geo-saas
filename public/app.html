@@ -1852,6 +1852,98 @@
         .okami-onb .odeme-grid{ grid-template-columns:minmax(0,1fr); gap:18px; }
         .okami-onb .odeme-ozet{ position:static; order:-1; }
       }
+      /* ═══════════════════════════════════════════════════════════════════
+         DOKUNMATİK ERGONOMİ — kimlik ve kurulum formları (2026-08-24)
+
+         ⚠️⚠️ ÖLÇÜLEN KUSUR (gerçek iPhone Safari + WebKit motoru, 390×844):
+            `/register` ekranında BEŞ alan, `/login` ekranında İKİ alan 14px
+            yazı tipiyle çiziliyordu. iOS Safari, yazı tipi 16px'İN ALTINDA olan
+            bir alana odaklanınca sayfayı ZORLA yakınlaştırıyor ve kendiliğinden
+            geri çıkmıyor; kullanıcı her alanda bir kez bu deneyimi yaşıyor.
+            Bu iki ekran huninin tam ortası: biri müşteri kazanma, öteki geri
+            dönme anı.
+
+         ⚠️⚠️ `pointer: coarse`, `max-width` DEĞİL. Kural genişliğe değil GİRDİ
+            TÜRÜNE bağlı: iPad da iOS Safari çalıştırıyor ve aynı yakınlaştırmayı
+            yapıyor ama 1024px genişliğinde, yani telefon kırılımına girmiyordu.
+            Parmakla kullanılan her cihaz kapsanıyor, fare kullanan masaüstü
+            14px'te kalıyor (tasarım dili değişmiyor).
+
+         ⚠️⚠️ VURULABİLİR ALAN BÜYÜYOR, GÖRÜNÜM BÜYÜMÜYOR. Bu dosyada zaten
+            kullanılan desen (`.switch::before`, `.act .chk::before`): görünmez
+            bir `::before` ile hedef 44px'e taşınıyor. Düğmeyi gerçekten 44px
+            çizmek şifre alanının içindeki göz ikonunu alanın dışına taşırırdı
+            (input yüksekliği ~40px).
+
+         ⚠️ Kılavuz 44px: Apple HIG ve WCAG 2.5.5'in ortak alt sınırı.
+         ═══════════════════════════════════════════════════════════════════ */
+      @media (pointer: coarse){
+        /* ── 1) iOS ZORLA YAKINLAŞTIRMAYI KAPATAN SATIR ──
+           16px SINIRDIR, 15,9px yetmez. `select` de dâhil: açılır liste de
+           odaklanabilir bir alan ve aynı davranışı tetikliyor. */
+        .okami-auth .input,
+        .okami-onb .input,
+        .okami-auth select.input,
+        .okami-onb select.input,
+        .okami-auth textarea,
+        .okami-onb textarea{ font-size:16px; }
+
+        /* ── 2) ALAN YÜKSEKLİĞİ ──
+           ⚠️⚠️ `select`E YÜKSEKLİK KURALI YAZMA. İlk denemede buraya
+              `select.input{ min-height:48px; padding-top:0; padding-bottom:0 }`
+              yazıldı ve GERİLEME oldu. Sebep ölçüm aracıydı: Playwright'ın
+              WebKit'i yerel açılır listeyi 22px çiziyor ve "kusur var" gibi
+              gösteriyor, GERÇEK iOS Safari ise 44px çiziyor (iPhone 17
+              simülatöründe dört varyant yan yana ölçüldü):
+                bugünkü hâli (appearance:auto)      -> 44px  ✓ zaten kılavuzda
+                min-height:48px + padding:0         -> 29px  ✗ DAHA KÖTÜ
+                appearance:none + özel ok           -> 48px  (gereksiz)
+                metin alanı (karşılaştırma)         -> 44px
+              iOS yerel select'te yazarın `min-height`ini yok sayıyor ama dikey
+              dolguyu KULLANIYOR; dolguyu sıfırlamak tek başına küçültüyordu.
+              Ders: form kontrollerinde emülatör ölçümüne göre karar verme,
+              gerçek cihazda doğrula.
+           ⚠️ Metin alanları için `min-height` GEÇERLİ ve etkili: 44 → 48px. */
+        .okami-auth .input,
+        .okami-onb .input{ min-height:48px; }
+
+        /* ── 3) ŞİFRE GÖSTER/GİZLE ──
+           İkon 30×30 kalıyor (tasarım), vurulabilir alan 44×44'e taşıyor. */
+        .okami-auth .pwtog::before,
+        .okami-onb .pwtog::before{
+          content:""; position:absolute;
+          left:calc((30px - 44px) / 2); right:calc((30px - 44px) / 2);
+          top:calc((30px - 44px) / 2); bottom:calc((30px - 44px) / 2);
+        }
+
+        /* ── 4) ONAY KUTULARI VE BAĞLANTILAR ──
+           "Beni hatırla", sözleşme onayı ve "Şifremi unuttum?" ölçüldüğünde
+           14-20px yükseklikteydi. Metin puntosu DEĞİŞMİYOR; yalnız hedef
+           büyüyor, yoksa satır düzeni bozulurdu. */
+        .okami-auth .rem,
+        .okami-auth .flink,
+        .okami-onb .flink{ position:relative; }
+        .okami-auth .rem::before,
+        .okami-auth .flink::before,
+        .okami-onb .flink::before{
+          content:""; position:absolute; left:0; right:0;
+          top:50%; height:44px; transform:translateY(-50%);
+        }
+        /* Kutunun kendisi de parmakla vurulabilir olmalı: 18px → 44px hedef. */
+        .okami-auth .rem .box{ position:relative; }
+        .okami-auth .rem .box::before{
+          content:""; position:absolute;
+          left:calc((18px - 44px) / 2); right:calc((18px - 44px) / 2);
+          top:calc((18px - 44px) / 2); bottom:calc((18px - 44px) / 2);
+        }
+
+        /* ── 5) ETİKET OKUNURLUĞU ──
+           12,5px kol mesafesinde küçük; 13,5px hem okunur hem satır yüksekliğini
+           bozmuyor (ölçüldü: etiket kutusu 19px → 20px). */
+        .okami-auth label.fl,
+        .okami-onb label.fl{ font-size:13.5px; }
+      }
+
       /* ——— İYZİCO FORMUNU KOYU TEMAYA ÇEK (08-10, kullanıcı kararı) ———
          Form IFRAME DEĞİL — bizim DOM'umuzda çiziliyor (ölçüldü: input#ccname →
          .iyz-wrapper → #checkoutform-box zinciri bu sayfada), o yüzden CSS'imiz
