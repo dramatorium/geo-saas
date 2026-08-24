@@ -255,3 +255,52 @@ test('ücretsiz kart rakip KEŞFİNİN kapalı olduğunu söylüyor', () => {
     + 'Kullanıcı rakibini elle yazmak zorunda olduğunu ancak sihirbazda öğrenir.',
   );
 });
+
+/* ═══════ 2026-08-24: MOBİLDE PAKET DETAYLARI KATLI ═══════ */
+
+/* ⚠️ `kaynak()` yorumları AYIKLIYOR: aşağıdaki iddialar kendi açıklama
+   yorumlarını ihlal sanmasın (bu tuzağa bu depoda birden çok kez düşüldü). */
+const FIYAT_KODU = kaynak(PRICING_TSX);
+
+test('⚠️⚠️ mobilde özellik listesi katlı, CTA HER ZAMAN açık', () => {
+  /* ⚠️ ÖLÇÜLEN KUSUR (iPhone 13, 390x844): `#fiyat` bölümü 4.826px = 7,3 EKRAN.
+     Telefonda paketleri karşılaştırmak için yedi ekran kaydırmak gerekiyordu.
+     Katlamadan sonra 4.063px (6,1 ekran).
+     ⚠️⚠️ KATLANAN ŞEY CTA'NIN ALTINDA. Ad, fiyat, teklif satırı ve buton her
+        zaman görünür; katlanan yalnız DETAY listesi. Sıra bozulursa dönüşüm
+        butonu aşağı iner ve düzeltme kendi amacını yer. */
+  const s = FIYAT_KODU;
+  const ctaAt = s.indexOf('{p.cta.et}');
+  const katlamaAt = s.indexOf('Neler dahil?');
+  const listeAt = s.indexOf('{p.ozet.map(');
+  assert.ok(ctaAt > 0 && katlamaAt > 0 && listeAt > 0, 'beklenen parçalar bulunamadı');
+  assert.ok(ctaAt < katlamaAt, 'katlama düğmesi CTA\'nın ÜSTÜNE çıkmış: buton aşağı iner');
+  assert.ok(katlamaAt < listeAt, 'özellik listesi katlama düğmesinden önce geliyor');
+});
+
+test('⚠️⚠️ MASAÜSTÜNDE hiçbir şey katlanmıyor', () => {
+  /* Katlama yalnız telefon için. `sm:flex` kaldırılırsa masaüstünde de kapalı
+     gelir ve fiyat karşılaştırması tek tıkla okunamaz hâle düşer.
+     ⚠️ Ölçüldü (1440px): beş detayın beşi de açık, katlama düğmesi görünmez. */
+  assert.match(FIYAT_KODU, /data-\[acik=true\]:flex sm:flex/,
+    'detay sarmalayıcısında `sm:flex` yok: masaüstünde de katlanır');
+  assert.match(FIYAT_KODU, /sm:hidden/, 'katlama düğmesi masaüstünde gizlenmiyor');
+});
+
+test('⚠️ katlanan içerik DOM\'da kalıyor (arama motoru görsün)', () => {
+  /* `display:none` ile gizleniyor, koşullu render EDİLMİYOR: paket özellikleri
+     sayfanın SEO içeriği ve `{acik && <ul>}` yazılsaydı mobil tarayıcıdan
+     tamamen düşerdi. */
+  assert.doesNotMatch(FIYAT_KODU, /acikOzellikler\.has\(p\.ad\) &&\s*</,
+    'özellik listesi koşullu render ediliyor: mobilde DOM\'dan düşer');
+  assert.match(FIYAT_KODU, /data-acik=\{acikOzellikler\.has\(p\.ad\) \? "true" : "false"\}/,
+    'görünürlük data-özniteliğiyle sürülmüyor');
+});
+
+test('⚠️ katlama düğmesi erişilebilir ve 44px', () => {
+  const at = FIYAT_KODU.indexOf('Neler dahil?');
+  const blok = FIYAT_KODU.slice(Math.max(0, at - 700), at);
+  assert.match(blok, /aria-expanded=/, 'düğme durumunu ekran okuyucuya söylemiyor');
+  assert.match(blok, /aria-controls=/, 'düğme hangi bölümü açtığını söylemiyor');
+  assert.match(blok, /min-h-11/, 'dokunma hedefi 44px değil (min-h-11 = 2.75rem)');
+});

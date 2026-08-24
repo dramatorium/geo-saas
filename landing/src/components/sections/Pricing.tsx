@@ -261,6 +261,22 @@ function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
       kalktı, kartlar `bg-raise`e çıkarıldı. */
 export function Pricing() {
   const [yillik, setYillik] = useState(false);
+  /* ⚠️ MOBİLDE AÇIK OLAN PAKET DETAYLARI. Sunucuda ve ilk render'da BOŞ:
+     hidratlama uyuşmazlığı olmasın diye açık/kapalı kararı CSS'e değil duruma
+     bağlı ve iki tarafta da aynı başlıyor. Masaüstünde bu durum HİÇ okunmuyor
+     (`sm:flex` her zaman açıyor), yani davranış yalnız telefonda var.
+     ⚠️ `Set`, tek `string` DEĞİL: iki paketi aynı anda açıp karşılaştırmak
+        isteyen kullanıcıyı engellemek için sebep yok. */
+  const [acikOzellikler, setAcikOzellikler] = useState<ReadonlySet<string>>(
+    () => new Set<string>(),
+  );
+  const ozellikAcKapa = (ad: string) =>
+    setAcikOzellikler((onceki) => {
+      const yeni = new Set(onceki);
+      if (yeni.has(ad)) yeni.delete(ad);
+      else yeni.add(ad);
+      return yeni;
+    });
   const lift = useHoverLift();
   const reduce = useReducedMotion();
 
@@ -390,7 +406,7 @@ export function Pricing() {
           className="mt-10 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-5"
           stagger={0.07}
         >
-          {PAKETLER.map((p) => (
+          {PAKETLER.map((p, pi) => (
             <RevealItem key={p.ad}>
               <motion.div
                 {...lift}
@@ -542,6 +558,36 @@ export function Pricing() {
                     üretilince Türkçe ünlü/ünsüz uyumu bozuluyordu:
                     "Ücretsiz'daki" (doğrusu 'deki) ve "üst'daki" (doğrusu
                     'teki). Yeni paket eklerken eki elle doğru yaz. */}
+                {/* ⚠️⚠️ MOBİLDE ÖZELLİKLER KATLI (2026-08-24). Ölçüldü
+                    (iPhone 13, 390x844): `#fiyat` bölümü 4.826px = 7,3 EKRAN ve
+                    bunun 2.899px'i beş kartın özellik listeleri. Telefonda
+                    fiyatları karşılaştırmak için yedi ekran kaydırmak gerekiyordu.
+                    ⚠️ KATLANAN ŞEY CTA'NIN ALTINDA: ad, fiyat, teklif ve buton
+                       her zaman açık; katlanan yalnız DETAY. Yani karar için
+                       gereken bilgi görünür kalıyor, dönüşüm butonu YUKARI
+                       çıkıyor.
+                    ⚠️ İçerik DOM'DA KALIYOR (`display:none`), kaldırılmıyor:
+                       arama motoru görmeye devam ediyor ve masaüstünde hiçbir
+                       şey değişmiyor (`sm:` ve üstünde her zaman açık).
+                    ⚠️ Durum kart bazında: iki paketi aynı anda açıp
+                       karşılaştırmak isteyen kullanıcıyı engellememek için
+                       `null | ad` yerine SET kullanılıyor. */}
+                <button
+                  type="button"
+                  onClick={() => ozellikAcKapa(p.ad)}
+                  aria-expanded={acikOzellikler.has(p.ad)}
+                  aria-controls={`fiyat-ozellik-${pi}`}
+                  className="mt-4 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-line px-3 text-[0.9rem] font-semibold text-t1 sm:hidden"
+                >
+                  {acikOzellikler.has(p.ad) ? "Detayları gizle" : "Neler dahil?"}
+                  <span aria-hidden>{acikOzellikler.has(p.ad) ? "−" : "+"}</span>
+                </button>
+
+                <div
+                  id={`fiyat-ozellik-${pi}`}
+                  data-acik={acikOzellikler.has(p.ad) ? "true" : "false"}
+                  className="hidden flex-1 flex-col data-[acik=true]:flex sm:flex"
+                >
                 <p className="mt-6 text-[0.9rem] font-semibold text-t1">
                   {p.devam ? `${p.devam} +` : "Şunları içerir"}
                 </p>
@@ -577,6 +623,7 @@ export function Pricing() {
                     </li>
                   ))}
                 </ul>
+                </div>
               </motion.div>
             </RevealItem>
           ))}
