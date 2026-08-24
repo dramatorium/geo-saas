@@ -107,3 +107,65 @@ test('⚠️ ilan edilen ağırlık aralığı DOSYAYLA aynı', () => {
   const blok = layout.slice(layout.indexOf('const archivo = localFont('));
   assert.match(blok.slice(0, 400), /weight: "400 700"/, 'archivo ağırlık aralığı dosyayla uyuşmuyor');
 });
+
+/* ═══════ 2026-08-24: HERO METNİ JS'E KİLİTLİ OLMASIN ═══════
+   Yukarıdaki nöbetçiler hero GÖRSELİNİ kolluyordu. Ölçünce METNİN aynı sınıf
+   kusuru taşıdığı çıktı: başlık, alt metin ve arama çubuğu Framer Motion'la
+   `opacity:0`dan geliyordu, yani JS inip React hidratlanana kadar GÖRÜNMÜYORDU.
+   Canlı ölçüm (Lighthouse mobil, 4G kısıtlaması):
+     1,2sn boş · 3,6sn fon var başlık YOK · 4,8sn YOK · 6,0sn YOK (çerez bandı
+     başlıktan ÖNCE geldi) · 9,6sn nihayet görünüyor.  Hız Endeksi 7,4sn.
+   Sayfanın satış cümlesini ve tek dönüşüm yolunu JS'in arkasına koymak,
+   reklamdan gelen ziyaretçiye 6 saniye boş ekran göstermek demekti. */
+
+/** ⚠️ Yorumlar ÖNCE ayıklanıyor: bu dosyanın ve kaynakların açıklama
+    yorumlarında `opacity:0` ifadesi GEÇİYOR ve iddialar onu kusur sanıyordu
+    (bu depoda tekrar eden tuzak). */
+const yorumsuz = (s) =>
+  s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, ' ');
+
+const HERO = yorumsuz(
+  readFileSync(new URL('../landing/src/components/sections/Hero.tsx', import.meta.url), 'utf8'),
+);
+const CSS = yorumsuz(
+  readFileSync(new URL('../landing/src/app/globals.css', import.meta.url), 'utf8'),
+);
+
+test('⚠️⚠️ hero içeriği JS ile GİZLENMİYOR (initial opacity:0 yok)', () => {
+  assert.doesNotMatch(HERO, /initial=\{[^}]*opacity:\s*0/,
+    'hero yeniden `initial={{opacity:0}}` ile başlıyor: metin JS gelene kadar görünmez');
+  assert.doesNotMatch(HERO, /<motion\.(h1|form|p)\b/,
+    'başlık/alt metin/form yeniden motion bileşenine sarılmış: ilk boyama JS\'e bağlanır');
+});
+
+test('⚠️⚠️ başlık, alt metin ve arama çubuğu CSS girişini taşıyor', () => {
+  const h1 = HERO.slice(HERO.indexOf('<h1'), HERO.indexOf('</h1>'));
+  assert.match(h1, /hero-gir/, 'H1 kelimeleri `.hero-gir` taşımıyor');
+  assert.match(HERO, /<form[\s\S]{0,400}hero-gir/, 'arama formu `.hero-gir` taşımıyor');
+  assert.equal((HERO.match(/hero-gir/g) || []).length >= 4, true,
+    'beklenen dört giriş noktasından (ön başlık, H1, alt metin, form) biri düşmüş');
+});
+
+test('⚠️⚠️ `.hero-gir` GİZLEMİYOR, yalnız görünür hâle GİDİYOR', () => {
+  /* Kritik yön: öğenin KENDİ hâli görünür (opacity 1). `backwards` dolgusu
+     yalnız gecikme boyunca başlangıç karesini gösteriyor. Kural
+     `forwards`/`both`a çevrilir ya da öğeye ayrıca `opacity:0` yazılırsa
+     düzelttiğimiz kusur aynen geri gelir. */
+  const blok = CSS.slice(CSS.indexOf('.hero-gir {'), CSS.indexOf('.hero-gir {') + 260);
+  assert.match(blok, /animation:[^;]*\bbackwards\b/,
+    '`.hero-gir` dolgu kipi `backwards` değil: öğe animasyondan önce/sonra gizli kalabilir');
+  assert.doesNotMatch(blok, /opacity:\s*0/,
+    '`.hero-gir` öğeyi doğrudan gizliyor: JS/CSS gelmezse metin görünmez');
+
+  const kare = CSS.slice(CSS.indexOf('@keyframes okami-hero-gir'), CSS.indexOf('@keyframes okami-hero-gir') + 220);
+  assert.match(kare, /from\s*\{[\s\S]*opacity:\s*0/, 'giriş karesi opaklıktan başlamıyor');
+  assert.doesNotMatch(kare, /\bto\s*\{/,
+    '`to` bloğu eklenmiş: bitiş öğenin kendi hâli OLMALI, yoksa animasyon durduğunda takılı kalır');
+});
+
+test('⚠️ reduce-motion: giriş kesilmez, son hâl anında basılır', () => {
+  const at = CSS.indexOf('.hero-gir {', CSS.indexOf('@media (prefers-reduced-motion: reduce)', CSS.indexOf('.hero-gir {')));
+  assert.notEqual(at, -1, 'hero girişinin reduce-motion karşılığı yok');
+  assert.match(CSS.slice(at, at + 120), /animation:\s*none/,
+    'reduce-motion\'da animasyon kapatılmıyor');
+});

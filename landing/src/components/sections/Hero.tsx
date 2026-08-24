@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { HeroFon } from "@/components/sections/HeroFon";
 import { motion } from "motion/react";
 import { useReducedMotion } from "motion/react";
 import { Search, ArrowRight, Check } from "@/components/ui/Icons";
-import { spring, snap } from "@/lib/motion";
+import { snap } from "@/lib/motion";
 
 /* Denetim bulguları ve karşılıkları:
    · mobilde hero 1435px yüksekti, son içerik 572px'te bitiyordu → 861px ölü alan.
@@ -151,9 +151,19 @@ export function Hero() {
     window.location.href = `/register?url=${encodeURIComponent(v)}`;
   }
 
-  const wordVariants = reduce
-    ? { hidden: { opacity: 1, y: 0 }, show: { opacity: 1, y: 0 } }
-    : { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: spring } };
+  /* ⚠️⚠️ HERO GİRİŞİ ARTIK JS DEĞİL, CSS (`.hero-gir`, globals.css).
+     Gerekçe ve ölçüm oradaki yorumda; özeti: bu blok Framer Motion'la
+     yazılıyken başlık ve arama çubuğu mobilde 6 SANİYE boyunca
+     `opacity:0` altında görünmüyordu.
+     ⚠️ `motion` burada TAMAMEN silinmedi: gönder düğmesinin
+        `whileHover`/`whileTap`ı KALIYOR, o bir ETKİLEŞİM animasyonu ve
+        zaten JS gerektiriyor; ilk boyamayı engellemiyor. */
+  const gir = (y: number, gecikme = 0): CSSProperties =>
+    ({ "--gir-y": `${y}px`, "--gir-gec": `${gecikme}s` }) as CSSProperties;
+
+  /* H1'de kelime kelime kademe: Framer'daki `staggerChildren: 0.07`nin
+     karşılığı. İndeks SATIRLAR BOYUNCA sürüyor, her satırda sıfırlanmıyor. */
+  const KADEME = 0.07;
 
   /* ⚠️⚠️⚠️ BU BÖLÜME `overflow-x-clip`/`overflow-hidden` EKLEME — DENENDİ VE
      ARKA PLANI BOZDU (08-10, kullanıcı "arkaplan bozuldu" diye bildirdi).
@@ -292,28 +302,22 @@ export function Hero() {
             diğer bölüm etiketleriyle aynı ses. RENK BİLEREK `text-t3`, aksan
             DEĞİL: hero'da zaten turuncu bir CTA var, ön başlığı da aksana
             boyamak gözü H1'den önce oraya çekiyor. */}
-        <motion.p
-          initial={reduce ? false : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduce ? undefined : spring}
-          className="lab mb-5"
-        >
+        <p className="lab mb-5 hero-gir" style={gir(10)}>
           Geleneksel SEO&rsquo;nun önüne geçin
-        </motion.p>
+        </p>
 
-        <motion.h1
-          initial="hidden"
-          animate="show"
-          transition={reduce ? undefined : { staggerChildren: 0.07 }}
-          className="text-balance"
-        >
+        <h1 className="text-balance">
           {LINES.map((line, li) => (
             <span key={li} className="block">
               {line.map((w, wi) => (
-                <motion.span
+                <span
                   key={wi}
-                  variants={wordVariants}
-                  className={`inline-block ${w.cls ?? ""}`}
+                  className={`inline-block hero-gir ${w.cls ?? ""}`}
+                  style={gir(
+                    24,
+                    (LINES.slice(0, li).reduce((t, l) => t + l.length, 0) + wi) *
+                      KADEME,
+                  )}
                 >
                   {w.ikon ? <GeminiIkon /> : w.t}
                   {/* ⚠️⚠️ ARALIK SPAN'İ BOŞ OLAMAZ — İÇİNDE GERÇEK BOŞLUK OLMALI.
@@ -346,17 +350,15 @@ export function Hero() {
                   {wi < line.length - 1 && (
                     <span className="inline-block w-[0.26em]">{"\u00A0"}</span>
                   )}
-                </motion.span>
+                </span>
               ))}
             </span>
           ))}
-        </motion.h1>
+        </h1>
 
-        <motion.p
-          initial={reduce ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduce ? undefined : { ...spring, delay: 0.28 }}
-          className="mx-auto mt-10 max-w-[36rem] text-lead leading-relaxed text-balance text-t2"
+        <p
+          className="mx-auto mt-10 max-w-[36rem] text-lead leading-relaxed text-balance text-t2 hero-gir"
+          style={gir(12, 0.28)}
         >
           {/* ⚠️ CÜMLE KULLANICININ, TALEP TARAFINDAN BAKIYOR: ürünün ne yaptığını
               değil, alıcının kime ulaşacağını söylüyor. Bu çerçeve ürün-odaklı
@@ -407,15 +409,13 @@ export function Hero() {
           <strong className="font-semibold text-t1">Okami</strong>&rsquo;nin{" "}
           <strong className="font-semibold text-t1">GEO</strong> hizmetiyle, yapay zekâya sorarak
           marka keşfeden binlerce tüketiciye ulaşın.
-        </motion.p>
+        </p>
 
-        <motion.form
+        <form
           onSubmit={onSubmit}
           noValidate
-          initial={reduce ? false : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduce ? undefined : { ...spring, delay: 0.36 }}
-          className="mx-auto mt-8 flex w-full max-w-xl flex-col gap-2 rounded-[14px] border border-line bg-panel p-2 sm:flex-row sm:items-center has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ac"
+          style={gir(14, 0.36)}
+          className="hero-gir mx-auto mt-8 flex w-full max-w-xl flex-col gap-2 rounded-[14px] border border-line bg-panel p-2 sm:flex-row sm:items-center has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ac"
         >
           {/* ikon + alan TEK SATIR — mobilde flex-col olunca büyüteç kendi satırına
               düşüp başıboş bir simge gibi duruyordu. */}
@@ -449,7 +449,7 @@ export function Hero() {
             Ücretsiz tara
             <ArrowRight className="size-[18px]" />
           </motion.button>
-        </motion.form>
+        </form>
 
         {err && (
           <p id="scan-err" role="alert" className="mt-3 text-sm font-medium text-neg">

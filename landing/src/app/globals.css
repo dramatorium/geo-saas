@@ -273,6 +273,54 @@
    ⚠️ REDUCE-MOTION'DA DÖNGÜ YOK ama tepki var: doygunluk ve hâle kalıyor,
       yalnız sonsuz dönüş kapanıyor. Hover geri bildirimini tamamen silmek
       öğeyi ölü gösterir. */
+/* ═══════════ HERO GİRİŞİ — JS DEĞİL, CSS ═══════════
+   ⚠️⚠️ NEDEN CSS: Bu animasyon önce Framer Motion ile yapılıyordu
+      (`initial={{opacity:0}}` + `animate`). Sonucu ölçüldü (2026-08-24,
+      canlı, Lighthouse mobil, 4G kısıtlaması) ve şu çıktı:
+
+        1,2 sn  boş
+        3,6 sn  fon fotoğrafı var, BAŞLIK YOK, arama çubuğu YOK
+        4,8 sn  hâlâ yok
+        6,0 sn  hâlâ yok — ÇEREZ BANDI başlıktan ÖNCE geliyor
+        9,6 sn  başlık ve arama çubuğu nihayet görünüyor
+
+      Yani sayfanın satış cümlesi ve tek dönüşüm yolu, JS inip React
+      hidratlanana kadar `opacity:0` altında saklanıyordu. Sunucudan gelen
+      HTML'de metin ZATEN VARDI; onu gizleyen bizim animasyonumuzdu.
+      Hız Endeksi 7,4 sn (5,8 üstü "zayıf"), reklamdan gelen ziyaretçi ne
+      sattığımızı göremeden gidiyordu.
+
+   ⚠️ ANAHTAR DAVRANIŞ `backwards`: öğenin KENDİ hâli görünürdür
+      (opacity 1, transform yok); animasyon yalnız oraya GİDER. Yani bu
+      kural hiç uygulanmasa da, CSS animasyonu desteklenmese de metin
+      görünür kalır. Ters yönde yazma (öğeyi `opacity:0` yapıp animasyonla
+      açma) — düzelttiğimiz kusurun aynısını geri getirir.
+   ⚠️ Yay yerine bezier: `spring(stiffness 260, damping 30, mass 0.9)`
+      sönüm oranı ζ≈0,98, yani neredeyse kritik sönümlü, sıçrama YOK.
+      `cubic-bezier(.2,.7,.3,1)` bunun görsel karşılığı.
+   ⚠️ Yalnız `opacity` ve `transform`: ikisi de birleştirici katmanda,
+      yerleşim tetiklemiyor. */
+@keyframes okami-hero-gir {
+  from {
+    opacity: 0;
+    transform: translateY(var(--gir-y, 12px));
+  }
+}
+
+.hero-gir {
+  animation: okami-hero-gir 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  animation-delay: var(--gir-gec, 0s);
+}
+
+/* Giriş animasyonları reduce-motion'da KESİLMEZ, son hâle anında basılır
+   (lib/motion.ts'teki 07-12 kuralı). `backwards` sayesinde animasyonu
+   kapatmak zaten son hâli bırakıyor. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-gir {
+    animation: none;
+  }
+}
+
 @keyframes okami-parilti {
   from {
     filter: saturate(1.55) drop-shadow(0 0 14px rgba(155, 114, 203, 0.55)) hue-rotate(0deg);
