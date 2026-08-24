@@ -305,7 +305,17 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
             {COLS.map((c) => (
               <div
                 key={c.head}
-                className="col-span-full sm:col-span-3 lg:col-span-2"
+                /* ⚠️ 560px ALTINDA İKİŞERLİ. Ölçüldü (iPhone 13): footer
+                   mobilde 2.169px = 3,3 EKRAN, 24 bağlantı tek sütunda alt
+                   alta. `grid12` zaten ≤560px'te 2 SÜTUNA düşüyor ama
+                   kolonlar `col-span-full` ile ikisini birden kaplıyordu.
+                   ⚠️ Kırılım `max-[560px]` — Tailwind'in `sm:`i (640px)
+                      DEĞİL. İkisi farklı: 561-639px arasında ızgara 6
+                      sütun ve orada tam genişlik doğru davranış, öyle kaldı.
+                   ⚠️ İletişim bloğu tam genişlik KALDI: içinde ikon+metin
+                      satırları ve sosyal ikon şeridi var, yarım sütunda
+                      sarıyor. */
+                className="col-span-full max-[560px]:col-span-1 sm:col-span-3 lg:col-span-2"
               >
                 <h2 className="lab">{c.head}</h2>
                 <ul className="mt-4 flex flex-col gap-1">
