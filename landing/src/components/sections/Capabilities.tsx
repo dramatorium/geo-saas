@@ -121,7 +121,7 @@ function Sahne() {
   const kap = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const reduce = useReducedMotion();
-  const [genis, setGenis] = useState(0);
+  const [masaustu, setMasaustu] = useState(false);
 
   /* ——— KLİBİ GÖRÜNÜRLÜĞE BAĞLA (08-09) ———
      ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR: bu video sayfanın **20. ekranında** (y=17614) ama
@@ -155,8 +155,12 @@ function Sahne() {
     return () => g.disconnect();
   }, []);
 
+  /* ⚠️ Bu etki `setGenis(window.innerWidth)` yapıyordu ve `genis` HİÇ
+     OKUNMUYORDU — yazılan ama kullanılmayan bir durum. Dinleyici hazır
+     olduğu için ikinci bir `matchMedia` eklemek yerine bu yeniden
+     kullanıldı; sayfada tek bir resize dinleyicisi kalıyor. */
   useEffect(() => {
-    const olc = () => setGenis(window.innerWidth);
+    const olc = () => setMasaustu(window.innerWidth >= 1024);
     olc();
     window.addEventListener("resize", olc);
     return () => window.removeEventListener("resize", olc);
@@ -184,6 +188,20 @@ function Sahne() {
      bir ekran görüntüsüyle bildirdi ("göremedim").
      Aynı hata Buyume'de de yapılmıştı; oradaki ders: bir bölümün GİRİŞİNDE
      görünmesi gereken şeyi sabitlenme ilerlemesine bağlama. */
+  /* ⚠️⚠️ MOBİLDE ANİMASYON YOK (2026-08-25, kullanıcı: "mobilde şuranın
+     animasyonu olmasın").
+     ⚠️ BU, 08-11 KARARININ GERİ ALINMASI. O gün kullanıcı tam tersini
+        istemişti ("mobilde şu kısım var ya onu düzelt, animasyon olsun burada
+        da") ve "mobilde ağır" gerekçesi ölçümle çürütülmüştü. Karar yine
+        kullanıcının; gerekçe ağırlık değil, mobilde bu hareketin bir şey
+        katmaması.
+     ⚠️ VİDEOYU KAPATMAK TEK BAŞINA YETMEZ: kaydırmaya bağlı `p` bu bölümde
+        ÜÇ şeyi birden sürüyor (video karesi, üç ismin girişi, alt bloğun
+        opaklığı). Yalnız videoyu kapatsaydım geriye 250svh'lik BOŞ KAYDIRMA
+        pisti ve hiç görünmeyen isimler kalırdı. O yüzden mobil tamamen ayrı
+        bir dal: normal akış, sabitlenme yok, her şey görünür.
+     ⚠️ Bayrak ilk render'da false → SSR MOBİL çıktı veriyor. Bilerek: Google
+        mobil DOM'u indeksliyor ve orada üç isim de düz metin. */
   const altOpak = useTransform(p, [0.5, 0.62, 1], [0, 1, 1]);
   const altY = useTransform(p, [0.5, 0.62, 1], [26, 0, 0]);
 
@@ -260,6 +278,71 @@ function Sahne() {
         girmeden `<source>`/`poster` basılmamalı (gerekçe aşağıdaki notta).
      ⚠️ Kap yüksekliği SIFIR OLMAYAN bir pist bırakmalı, yoksa ilerleme tek
         karede 0'dan 1'e sıçrıyor ve bölüm boş çiziliyor. */
+
+  /* ═══════════ MOBİL: SABİTLENME VE ANİMASYON YOK ═══════════
+     ⚠️ TÜM HOOK'LARDAN SONRA erken dönüş; hook sırası bozulmuyor (React kuralı).
+     ⚠️ `id`/`data-bolum`/`aria-label` dış kapta (`Capabilities`) ve DEĞİŞMİYOR:
+        nav çapası, `BolumSayaci` durağı ve erişilebilirlik adı oraya bakıyor.
+     ⚠️⚠️ ZEMİN `bg-bg`, `#1c1c1f` DEĞİL — VE BU ÖLÇÜMLE BULUNDU.
+        `#1c1c1f` masaüstündeki VİDEONUN ölçülen rengine kalibre edilmiş bir
+        değer. Mobilde video yok, AFİŞ var ve afişin kendi rengi farklı:
+          afiş (canvas'tan okundu) : rgb(27, 26, 29)
+          sayfa zemini (--color-bg): rgb(27, 27, 30)   → fark 2
+          video rengi (#1c1c1f)    : rgb(28, 28, 31)   → fark 5
+        Önce `#1c1c1f` kopyalanmıştı ve afişin kutusu zeminden ayrışıp
+        dikdörtgen olarak okunuyordu. Doğru zemin sayfanınki.
+        ⚠️ Masaüstündeki `bg-[#1c1c1f]` YERİNDE KALIYOR: orada gerçekten
+           video var ve o kalibrasyon hâlâ doğru. */
+  if (!masaustu) {
+    return (
+      <div className="bg-bg py-14">
+        <div className="wrap text-center">
+          <p className="font-mono text-[0.7rem] font-bold tracking-[0.32em] text-t3 uppercase">
+            Bunlarda var
+          </p>
+          <h2 className="mt-3 font-display text-[clamp(1.75rem,7.4vw,2.25rem)] leading-[1.05] font-semibold tracking-[-0.03em] text-t1 uppercase text-balance">
+            Panel sadece başlangıç
+          </h2>
+
+          {/* ⚠️ AFİŞ, VİDEO DEĞİL. `loading="lazy"` ŞART: bu görsel sayfanın
+              17. ekranında ve öznitelik olmadan tarayıcı onu açılışta
+              indiriyor (ölçülmüş kusur, bu dosyada üçüncü kez).
+              ⚠️ Maske YOK: masaüstündeki yan-kenar eritmesi videonun gerçek
+                 kenarı sayfaya değdiği için vardı; afiş `object-contain` ile
+                 zaten kabın içinde duruyor ve yanlarda zemin görünüyor. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/img/baglanti-afis.webp"
+            alt=""
+            aria-hidden
+            loading="lazy"
+            decoding="async"
+            className="mx-auto mt-8 h-44 w-full object-contain"
+          />
+
+          {/* ⚠️ ÜÇ İSİM DE AYNI ANDA GÖRÜNÜR. Masaüstünde sırayla beliriyorlar
+              (`Isim` bileşeni, kaydırmaya bağlı); mobilde kaydırma sürücüsü
+              olmadığı için hepsi statik. Şerit de tam genişlikte sabit. */}
+          <ul className="mt-10 grid gap-y-8 text-center">
+            {UCLU.map((u, i) => (
+              <li key={u.ad}>
+                <span className="block font-mono text-[0.65rem] font-bold tracking-[0.24em] text-t3">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span className="mt-2 block font-display text-[1.125rem] leading-[1.2] font-semibold tracking-[-0.02em] text-t1 uppercase">
+                  {u.ad}
+                </span>
+                <span className="mx-auto mt-2 block max-w-[34ch] text-mini leading-relaxed text-t3">
+                  {u.not}
+                </span>
+                <span className="mx-auto mt-3 block h-[3px] w-10 rounded-full bg-[#bf4d24]" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div ref={kap} className="relative h-[250svh] lg:h-[360svh]">
