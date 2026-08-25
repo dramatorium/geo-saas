@@ -343,7 +343,15 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
                  kolonlar alt alta diziliyor, kartta bu boşluk hiç oluşmuyor —
                  kurt eklenirse footer'ı 280px daha uzatmaktan başka bir şey
                  yapmıyor. */}
-          <div className="mt-auto flex justify-center pt-10 sm:justify-end">
+          {/* ⚠️⚠️ `hidden` GERİ KONDU (2026-08-25). Yukarıdaki not zaten
+              "MOBİLDE YOK (`hidden sm:flex`)" diyordu ama sınıf
+              `flex justify-center` idi — `hidden` bir noktada düşmüş ve kurt
+              mobilde GÖRÜNÜYORDU (ölçüldü: 210x281, sayfa y=10.097).
+              Yani belgelenen niyet ile kod ayrışmıştı; kod niyete döndü.
+              ⚠️ `justify-center` de gitti: yalnız `sm:` üstünde render
+                 edildiği için ortalamanın karşılığı yok, sağa yaslı doğru
+                 (parmak dev OKAMI markasını gösteriyor). */}
+          <div className="mt-auto hidden justify-end pt-10 sm:flex">
             <KurtIsaret />
           </div>
 

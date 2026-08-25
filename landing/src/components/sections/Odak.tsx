@@ -626,7 +626,17 @@ export function Odak() {
                için kurdun siyah zemini gölgeyi ezmiyor, gölge görünüyor;
                figürün kendisi gölgeden açık olduğu için o da bozulmuyor.
                Gölgeyi videonun İÇİNE gömmek imkânsız — max() koyuyu yutar. */}
-        {!reduce && (
+        {/* ⚠️⚠️ KURT MOBİLDE YOK (2026-08-25, kullanıcı: "kurt mobilde olmasın").
+            ⚠️ BU, 08-09 KARARININ GERİ ALINMASI. O gün kurt kullanıcı isteğiyle
+               mobile AÇILMIŞTI ve mobil kutu boyu (`h-[13rem]`) tam bunun için
+               ayarlanmıştı. Karar yine kullanıcının.
+            ⚠️ `masaustu` koşulu `reduce`tan ÖNCE: kısa devre sayesinde mobilde
+               `kurtKaynak`/`<source>` hiç basılmıyor, yani 0,7 MB'lık klip
+               indirilmiyor. Yalnız CSS ile gizleseydim (`lg:block`) dosya yine
+               inerdi.
+            ⚠️ Masaüstü dalı AYNEN duruyor: `mix-blend-lighten`, gölge, seek
+               yönetimi, `Golge` konumu — hiçbirine dokunulmadı. */}
+        {masaustu && !reduce && (
           <div className="pointer-events-none relative order-2 mt-6 mr-[-3%] ml-auto h-[13rem] w-auto aspect-[828/1108] lg:absolute lg:order-none lg:mt-0 lg:right-[-3%] lg:bottom-0 lg:h-[88%]">
             {/* taban y %89,6 · ayak x %32,6-66,9 (klipten ölçüldü) */}
             <Golge x={51.3} y={89.6} w={55} guc={0.55} />
