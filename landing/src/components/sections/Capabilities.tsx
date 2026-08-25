@@ -233,7 +233,20 @@ function Sahne() {
      `poster`ı kaldırdığı için afiş de gidiyor. Bu bölüm 08-11'de mobile
      açılmıştı ve ölçüm hâlâ afişi gösteriyordu; sebep buydu. Video bir kez
      uyandırılmadan `currentTime`e DOKUNULMUYOR. */
-  const { durum, hazir } = useVideoUyandirma(video, !reduce && yakin);
+  /* ⚠️⚠️ `masaustu` BU KOŞULDA ŞART — GERİLEME DÜZELTMESİ (2026-08-25).
+     Mobil dal eklendiğinde `masaustu` İLK RENDER'DA false, yani ilk ağaçta
+     `<video>` HİÇ YOK. Kancanın etkisi `[video, etkin]`e bağlı ve gövdesi
+     `if (!v) return` ile çıkıyor: `etkin` zaten true olmuşsa video sonradan
+     mount olduğunda bağımlılıklar DEĞİŞMEDİĞİ için etki bir daha koşmuyor ve
+     WebKit uyandırması hiç yapılmıyor.
+     ÖLÇÜLDÜ (WebKit 1440x900, `#baglanti`): eski sürümde `currentTime`
+     1,77 → 3,48 ilerliyordu, mobil dal eklendikten sonra 0,02'de TAKILI
+     kalıyordu — Safari'de sahne boş bir kutu olarak görünüyordu.
+     `masaustu` koşula girince `etkin` false→true geçişi video mount olduktan
+     SONRA oluyor, etki yeniden koşuyor.
+     ⚠️ Chromium bu kusuru GÖSTERMİYOR (orada kare sürme uyandırmaya bağlı
+        değil). Bu dosyada video davranışını WebKit'te ölç. */
+  const { durum, hazir } = useVideoUyandirma(video, masaustu && !reduce && yakin);
 
   const ilkKareyiSur = useCallback(() => {
     const el = video.current;
@@ -293,9 +306,21 @@ function Sahne() {
         dikdörtgen olarak okunuyordu. Doğru zemin sayfanınki.
         ⚠️ Masaüstündeki `bg-[#1c1c1f]` YERİNDE KALIYOR: orada gerçekten
            video var ve o kalibrasyon hâlâ doğru. */
+  /* ⚠️⚠️⚠️ `ref={kap}` HER İKİ DALDA DA BAĞLI OLMAK ZORUNDA — GERİLEME
+     DÜZELTMESİ (2026-08-25). Mobil dal eklendiğinde erken dönüş kabı hiç
+     basmıyordu ve `masaustu` İLK RENDER'DA false olduğu için `useScroll`
+     hedefi NULL bir ref'le kuruluyordu. `masaustu` sonradan true olunca
+     hedef mount oluyor ama framer-motion'ın ölçüm etkisi bir daha koşmuyor:
+     ilerleme sonsuza kadar 0'da kalıyor.
+     ÖLÇÜLDÜ (1440x900): Chromium bunu TOLERE EDİYOR (yeniden ölçüyor) ama
+     WebKit ETMİYOR. Safari'de `#kimler` grafiği hiç çizilmiyordu
+     (dashoffset 223 → 223 → 223) ve `#baglanti` sahnesi boş kutuydu
+     (currentTime 0,02'de takılı). Kullanıcı ikisini de bildirdi.
+     Çözüm: kap HER ZAMAN basılıyor, yalnız İÇERİĞİ ve YÜKSEKLİĞİ değişiyor.
+     ⚠️ Kusuru Chromium'da aramaya kalkma; bu sınıfı WebKit'te ölç. */
   if (!masaustu) {
     return (
-      <div className="bg-bg py-14">
+      <div ref={kap} className="bg-bg py-14">
         <div className="wrap text-center">
           <p className="font-mono text-[0.7rem] font-bold tracking-[0.32em] text-t3 uppercase">
             Bunlarda var

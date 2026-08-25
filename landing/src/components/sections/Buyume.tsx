@@ -412,6 +412,7 @@ export function Buyume() {
   if (!masaustu) {
     return (
       <section
+        ref={kap}
         className="relative z-30 py-16"
         style={{ backgroundColor: KREM }}
         aria-label="Kimlerle çalışıyoruz"

@@ -386,6 +386,23 @@ export function Odak() {
   const [metinBoy, setMetinBoy] = useState(0);
   const [satirBoy, setSatirBoy] = useState(40);
   const [genis, setGenis] = useState(0);
+
+  /* ⚠️⚠️ MOBİLDE SABİTLENMİŞ SAHNE YOK (2026-08-24).
+     ÖLÇÜLDÜ (iPhone 13): bu bölüm 3.785px = 4,5 EKRAN yer kaplıyordu ve
+     bunun %82'si (3.121px) hiçbir şey göstermiyordu — sahne 664px'te sabit
+     duruyor, kalan yükseklik yalnız satır-satır ölçekleme animasyonunu
+     sürmek için ayrılmış kaydırma mesafesiydi. Parmakla dört ekran kaydırıp
+     üç cümle okumak mobilde en pahalı bölüm buydu.
+     Mobilde bölüm artık NORMAL AKIŞTA okunur bir blok; masaüstünde
+     sabitlenmiş sahne AYNEN duruyor.
+     ⚠️ `genis` SSR'da 0, yani ilk render MOBİL. Bu bilerek: Google mobil
+        DOM'u indeksliyor ve o DOM'da metin TEK KEZ geçiyor (aşağıya bak).
+     ⚠️ YAN FAYDA: bulanık dekoratif kopya mobilde hiç basılmıyor. Eskiden
+        bölümün tüm metni sunucu HTML'inde İKİ KEZ geliyordu (bulanık katman
+        + keskin katman); `aria-hidden` erişilebilirlik ağacını koruyor ama
+        tarayıcı metin çıkarımı onu dinlemiyor, yani her cümle iki kez
+        çıkarılıyordu. */
+  const masaustu = genis >= 1024;
   const [pist, setPist] = useState(0);
 
   useEffect(() => {
@@ -478,7 +495,20 @@ export function Odak() {
      kaldırdığı için afiş de gidiyor ve geriye boşluk kalıyor. Video bir kez
      uyandırılmadan `currentTime`e DOKUNULMUYOR; uyandırma reddedilirse afiş
      yerinde kalıyor (hareketsiz kurt, boş kutudan iyi). */
-  const { durum, hazir } = useVideoUyandirma(video, !reduce && kurtYakin);
+  /* ⚠️⚠️ `masaustu` BU KOŞULDA ŞART — GERİLEME DÜZELTMESİ (2026-08-25).
+     Mobil dal eklendiğinde `masaustu` İLK RENDER'DA false, yani ilk ağaçta
+     `<video>` HİÇ YOK. Kancanın etkisi `[video, etkin]`e bağlı ve gövdesi
+     `if (!v) return` ile çıkıyor: `etkin` zaten true olmuşsa video sonradan
+     mount olduğunda bağımlılıklar DEĞİŞMEDİĞİ için etki bir daha koşmuyor ve
+     WebKit uyandırması hiç yapılmıyor.
+     ÖLÇÜLDÜ (WebKit 1440x900, `#baglanti`): eski sürümde `currentTime`
+     1,77 → 3,48 ilerliyordu, mobil dal eklendikten sonra 0,02'de TAKILI
+     kalıyordu — Safari'de sahne boş bir kutu olarak görünüyordu.
+     `masaustu` koşula girince `etkin` false→true geçişi video mount olduktan
+     SONRA oluyor, etki yeniden koşuyor.
+     ⚠️ Chromium bu kusuru GÖSTERMİYOR (orada kare sürme uyandırmaya bağlı
+        değil). Bu dosyada video davranışını WebKit'te ölç. */
+  const { durum, hazir } = useVideoUyandirma(video, masaustu && !reduce && kurtYakin);
 
   const ilkKareyiSur = useCallback(() => {
     const el = video.current;
@@ -538,22 +568,6 @@ export function Odak() {
         ekranda metnin üstünü tamamen örtüyordu. Mobilde `h-[32%]`: kurdun
         tepesi ekranın %68'inde başlıyor, yani netlik bandının keskin bölgesi
         (%36-64) BİTTİKTEN sonra. Bu yüzdeyi değiştirirsen bandı da kontrol et. */
-  /* ⚠️⚠️ MOBİLDE SABİTLENMİŞ SAHNE YOK (2026-08-24).
-     ÖLÇÜLDÜ (iPhone 13): bu bölüm 3.785px = 4,5 EKRAN yer kaplıyordu ve
-     bunun %82'si (3.121px) hiçbir şey göstermiyordu — sahne 664px'te sabit
-     duruyor, kalan yükseklik yalnız satır-satır ölçekleme animasyonunu
-     sürmek için ayrılmış kaydırma mesafesiydi. Parmakla dört ekran kaydırıp
-     üç cümle okumak mobilde en pahalı bölüm buydu.
-     Mobilde bölüm artık NORMAL AKIŞTA okunur bir blok; masaüstünde
-     sabitlenmiş sahne AYNEN duruyor.
-     ⚠️ `genis` SSR'da 0, yani ilk render MOBİL. Bu bilerek: Google mobil
-        DOM'u indeksliyor ve o DOM'da metin TEK KEZ geçiyor (aşağıya bak).
-     ⚠️ YAN FAYDA: bulanık dekoratif kopya mobilde hiç basılmıyor. Eskiden
-        bölümün tüm metni sunucu HTML'inde İKİ KEZ geliyordu (bulanık katman
-        + keskin katman); `aria-hidden` erişilebilirlik ağacını koruyor ama
-        tarayıcı metin çıkarımı onu dinlemiyor, yani her cümle iki kez
-        çıkarılıyordu. */
-  const masaustu = genis >= 1024;
 
   const kurtKaynak = genis * (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1) >= 2200
     ? "/vid/kurt-2x.mp4"
