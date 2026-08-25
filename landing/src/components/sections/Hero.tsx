@@ -5,7 +5,6 @@ import { HeroFon } from "@/components/sections/HeroFon";
 import { motion } from "motion/react";
 import { useReducedMotion } from "motion/react";
 import { Search, ArrowRight, Check } from "@/components/ui/Icons";
-import { ENGINES } from "@/components/ui/EngineLogos";
 import { snap } from "@/lib/motion";
 
 /* Denetim bulguları ve karşılıkları:
@@ -463,31 +462,6 @@ export function Hero() {
             <li key={t} className="flex items-center gap-2">
               <Check className="size-4 text-ac" />
               {t}
-            </li>
-          ))}
-        </ul>
-
-        {/* ——— MOTOR ŞERİDİ ———
-            ⚠️ 2026-08-24: hangi motorlarda ölçtüğümüz İLK EKRANDA görünmeli.
-               Bu bilgi sayfada VARDI ama `#fark` bölümünün metin altı
-               şeridinde, yani mobilde sekiz ekran sonra. Ziyaretçi "sekiz
-               motor" iddiasını duyuyor, hangileri olduğunu göremiyordu.
-            ⚠️ `ENGINES` TEK KAYNAK — `#fark`'taki şerit de aynı diziden
-               besleniyor. İki yerde ayrı liste tutma.
-            ⚠️ YALNIZ İSİM, ikon YOK: ikonlu hâli 390px'te iki satıra düşüp
-               hero'yu 44px uzatıyordu (ölçüldü). Aşağıdaki şerit ikonlu
-               kalıyor, orada yer var.
-            ⚠️ `aria-hidden` DEĞİL: bu bir iddia, dekoratif değil. */}
-        <p className="mt-7 text-center font-mono text-[0.625rem] font-semibold tracking-[0.16em] text-t4 uppercase">
-          Sekiz motorda ölçülüyor
-        </p>
-        <ul className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-          {ENGINES.map((e) => (
-            <li
-              key={e.name}
-              className="rounded-[7px] border border-line-2 px-2.5 py-1 text-[0.75rem] font-medium text-t3"
-            >
-              {e.name}
             </li>
           ))}
         </ul>
