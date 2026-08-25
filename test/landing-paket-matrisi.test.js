@@ -304,3 +304,69 @@ test('⚠️ katlama düğmesi erişilebilir ve 44px', () => {
   assert.match(blok, /aria-controls=/, 'düğme hangi bölümü açtığını söylemiyor');
   assert.match(blok, /min-h-11/, 'dokunma hedefi 44px değil (min-h-11 = 2.75rem)');
 });
+
+/* ═══════ 2026-08-25: MOBİLDE YATAY RAY, MASAÜSTÜNDE IZGARA ═══════
+   Kullanıcı "fiyatlar kısmı da soldan sağa kaydırabilsin" dedi. Beş kart
+   mobilde alt alta 2.200px = 3,3 EKRAN yer kaplıyordu.
+   ⚠️ Bu iddialar MUTASYONLA doğrulandı: `sm:grid` silinince önceki nöbetçi
+      seti SIFIR kırmızı veriyordu, yani masaüstü ızgarasını kimse
+      korumuyordu. Aşağıdaki üç iddia o boşluğu kapatıyor. */
+
+test('⚠️⚠️ kart rayı MOBİLE ÖZEL: `sm:` üstünde ızgara geri geliyor', () => {
+  /* ⚠️⚠️ PENCERE KAYDIRARAK ARAMA YAPMA. İlk sürüm `PAKETLER.map`ten 900
+     karakter geriye bakıyordu ve MUTASYON TESTİNDE YAKALAMADI: `sm:grid`
+     silinip `sm:grid-cols-2` kalınca `/sm:grid\b/` yine eşleşiyordu, üstelik
+     `kaynak()` yorumları ayıkladığı için pencere de kayıyordu.
+     Çözüm: sınıf dizisinin TAMAMINI tek parça olarak sabitle. */
+  const SINIF =
+    'scroll-x -mx-[var(--gutter)] mt-10 flex snap-x snap-mandatory ' +
+    'items-stretch gap-4 overscroll-x-contain px-[var(--gutter)] pb-2 ' +
+    'sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-5';
+  assert.ok(
+    FIYAT_KODU.includes(SINIF),
+    'kart kabının sınıf dizisi değişmiş. Mobilde YATAY RAY, `sm:` üstünde ' +
+      'IZGARA olmalı; ikisinden biri düşerse ya masaüstü raya döner ya mobil ' +
+      'beş kartı alt alta dizer (2.200px = 3,3 ekran).',
+  );
+});
+
+test('⚠️ ray kartı mobilde tam genişlik DEĞİL (yan kartın kenarı görünsün)', () => {
+  /* %100 verilirse kullanıcı yan kart olduğunu anlamıyor; bu rayın tek
+     görsel ipucu. `sm:w-auto` ile ızgarada normale dönüyor. */
+  const at = FIYAT_KODU.indexOf('PAKETLER.map');
+  const blok = FIYAT_KODU.slice(at, at + 400);
+  const m = blok.match(/w-\[(\d+)%\]/);
+  assert.ok(m, 'ray kartında yüzde genişlik yok');
+  assert.ok(Number(m[1]) < 95, `kart %${m[1]}: yan kartın kenarı görünmez`);
+  assert.match(blok, /sm:w-auto/, '`sm:w-auto` yok: ızgarada kart dar kalır');
+});
+
+test('⚠️⚠️ karşılaştırma tablosunda İKİ EKSEN de yapışık', () => {
+  /* Tablo 6 sütun ve mobilde kaba sığmıyor. Yatay sürüklerken özellik adı
+     ekrandan çıkarsa geriye yalnız ✓/✗ kalıyor; başlık satırı yukarıda
+     kalırsa hangi pakete bakıldığı kayboluyor. İkisi de kilitli.
+     ⚠️ OPAK ZEMİN ŞART: saydam kalırsa altından kayan hücreler yapışık
+        sütunun İÇİNDEN okunuyor. */
+  const at = FIYAT_KODU.indexOf('<table');
+  const tablo = FIYAT_KODU.slice(at, FIYAT_KODU.indexOf('</table>', at));
+
+  /* ⚠️ Satır başlığı: `<tbody>`den SONRAKİ ilk `<th>`. `thead`teki köşe
+     hücresi de `left-0` taşıyor, tüm tabloda aramak onu bulup satır
+     başlığının silinmesini KAÇIRIYOR (mutasyonla görüldü). */
+  const govde = tablo.slice(tablo.indexOf('<tbody>'));
+  assert.match(govde, /sticky[^"]*left-0[^"]*bg-bg/,
+    'satır başlığı yapışık+opak değil: yatay kaydırınca özellik adı kayboluyor');
+  assert.match(tablo, /sticky[^"]*top-0[^"]*bg-bg/,
+    'sütun başlığı yapışık+opak değil: hangi pakete bakıldığı kayboluyor');
+  assert.match(tablo, /sm:static/,
+    '`sm:static` yok: masaüstünde gereksiz yapışkanlık kalır');
+  /* ⚠️ Sınıf SINIRINDAN eşle: ilk denemede `/whitespace-nowrap/` yazıldı ve
+     `sm:whitespace-nowrap` içindeki parçaya takılıp sahte kırmızı verdi.
+     `(?<![\w:-])` öneki, sınıfın `sm:` gibi bir varyant taşımadığını
+     garanti ediyor. */
+  assert.doesNotMatch(
+    tablo.slice(0, tablo.indexOf('</thead>')),
+    /(?<![\w:-])whitespace-nowrap/,
+    'sütun başlığında koşulsuz `nowrap`: mobilde başlık hücreden taşıp komşuya biner',
+  );
+});

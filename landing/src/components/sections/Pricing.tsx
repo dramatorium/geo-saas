@@ -402,12 +402,25 @@ export function Pricing() {
             ⚠️ 5 sütun yalnız xl'de; altında 2'ye, mobilde 1'e düşüyor.
                1512px'te sütun ~240px — referanstaki Notion kartlarıyla aynı
                bant. Daha dar bir kırılımda 5'te ısrar edersen fiyat taşıyor. */}
+        {/* ⚠️⚠️ MOBİLDE YATAY RAY (2026-08-25, kullanıcı isteği: "fiyatlar
+            kısmı da soldan sağa kaydırabilsin"). Beş kart alt alta 2.200px =
+            3,3 EKRAN yer kaplıyordu; rayda tek ekranda duruyorlar ve paketler
+            YAN YANA karşılaştırılabiliyor — fiyat bölümünün asıl işi bu.
+            ⚠️ `sm:` VE ÜSTÜ DEĞİŞMEDİ: `sm:grid` ızgarayı geri açıyor, yani
+               tablet ve masaüstü eski davranışta.
+            ⚠️ Kart genişliği %82: sağdaki kartın kenarı görünüyor, rayın
+               kaydırılabilir olduğu kendiliğinden okunuyor.
+            ⚠️ `items-stretch` yerine rayda `items-start` GEREKMİYOR: kartlar
+               `h-full` taşıyor ve ray `stretch` hizalıyor, yani beş kart eşit
+               yükseklikte kalıyor (ızgaradaki davranışın aynısı).
+            ⚠️ Negatif marj + iç dolgu: ray ekranın kenarına ulaşıyor ama ilk
+               kart `wrap` hizasında başlıyor. */}
         <Reveal
-          className="mt-10 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-5"
+          className="scroll-x -mx-[var(--gutter)] mt-10 flex snap-x snap-mandatory items-stretch gap-4 overscroll-x-contain px-[var(--gutter)] pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-5"
           stagger={0.07}
         >
           {PAKETLER.map((p, pi) => (
-            <RevealItem key={p.ad}>
+            <RevealItem key={p.ad} className="w-[82%] shrink-0 snap-center sm:w-auto">
               <motion.div
                 {...lift}
                 className={`relative flex h-full flex-col rounded-[var(--radius-card)] bg-raise p-5 ${
@@ -639,20 +652,49 @@ export function Pricing() {
             ⚠️ Tablo 6 sütun ve mobilde sığmıyor: `scroll-x` ile KENDİ İÇİNDE
                yatay kaydırılıyor. Sayfanın geri kalanında yatay taşma
                OLMAMALI; ölçüldü, taşma bu kabın içinde kalıyor. */}
-        <Reveal className="scroll-x mt-12">
-          <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
+        {/* ⚠️⚠️ MOBİLDE ÖZELLİK SÜTUNU YAPIŞIK (2026-08-25).
+            ÖLÇÜLDÜ: tablo 770px, kap 342px — yatay sürüklerken özellik adı
+            ekrandan çıkıyor ve geriye yalnız ✓/✗ işaretleri kalıyor, yani
+            "hangi özellik" bilgisi kayboluyor. Aynı anda başlık satırı da
+            yukarıda kalıp "hangi paket" bilgisini götürüyor.
+            İki kilit birden kondu:
+              · ilk sütun `sticky left-0` → özellik adı hep ekranda
+              · başlık satırı `sticky top-0` → paket adı hep ekranda
+            ⚠️ İKİSİNİN DE OPAK ZEMİNİ ŞART. Saydam kalırsa altından kayan
+               hücreler yapışık sütunun İÇİNDEN okunuyor (bu turda başka bir
+               yapışkan çubukta tam bu hata yapıldı).
+            ⚠️ Köşe hücresi (`th` sol üst) İKİ yönde birden yapışık, o yüzden
+               `z-20`; ötekiler `z-10`. Aksi hâlde kayarken köşe altta kalıyor.
+            ⚠️ Mobilde `min-w` 46rem → 34rem: 6 sütun 770px yerine 544px, yani
+               daha az sürükleme. Sütun adları zaten kısa. `sm:` üstünde eski
+               genişlik duruyor. */}
+        <Reveal className="scroll-x mt-12 max-h-[70svh] overscroll-x-contain sm:max-h-none">
+          <table className="w-full min-w-[34rem] border-collapse text-left text-sm sm:min-w-[46rem]">
             <thead>
               <tr className="border-b border-line">
-                <th scope="col" className="py-3 pr-4 font-semibold text-t2">
+                <th
+                  scope="col"
+                  className="sticky top-0 left-0 z-20 bg-bg py-3 pr-4 pl-1 font-semibold text-t2 sm:static sm:bg-transparent sm:pl-0"
+                >
                   Özellik
                 </th>
                 {SUTUNLAR.map((c) => (
                   <th
                     key={c}
                     scope="col"
-                    className="px-3 py-3 text-center font-semibold whitespace-nowrap text-t1"
+                    className="sticky top-0 z-10 bg-bg px-3 py-3 text-center font-semibold text-t1 sm:static sm:bg-transparent sm:whitespace-nowrap"
                   >
-                    {c}
+                    {/* ⚠️ MOBİLDE `whitespace-nowrap` YOK ve başlık SARIYOR.
+                        Ölçüldü: `nowrap` ile "Yapay Zeka Danışmanlığı" tek
+                        satırda 244px istiyor, sütun 116px — yatay kayarken
+                        başlık kendi hücresinden TAŞIP komşunun üstüne
+                        biniyordu ve ekranda "...apay Zeka Danışmanlığı" diye
+                        kesik görünüyordu. Sararak hücrede kalıyor.
+                        ⚠️ `sm:` üstünde nowrap GERİ GELİYOR: orada sütun geniş
+                           ve tek satır daha derli toplu. */}
+                    <span className="mx-auto block max-w-[7rem] leading-tight text-balance sm:max-w-none">
+                      {c}
+                    </span>
                   </th>
                 ))}
               </tr>
@@ -660,7 +702,17 @@ export function Pricing() {
             <tbody>
               {MATRIS.map((r) => (
                 <tr key={r.ad} className="border-b border-line/60">
-                  <th scope="row" className="py-3 pr-4 font-normal text-t2">
+                  {/* ⚠️ Satır başlığı MOBİLDE YAPIŞIK, gerekçe thead'de yazılı.
+                      ⚠️ `min-w-[8.5rem]`: özellik adları 342px'lik ekranda
+                         dört-beş satıra bölünüyordu (ölçüldü, "Yapısal sinyal
+                         deploy (schema · llms.txt)" beş satır). Sabit taban
+                         genişlik satırları ikiye indiriyor.
+                      ⚠️ Zemin OPAK (`bg-bg`): saydam kalırsa altından kayan
+                         hücreler adın içinden okunuyor. */}
+                  <th
+                    scope="row"
+                    className="sticky left-0 z-10 min-w-[8.5rem] bg-bg py-3 pr-4 pl-1 font-normal text-t2 sm:static sm:min-w-0 sm:bg-transparent sm:pl-0"
+                  >
                     {r.ad}
                   </th>
                   {r.d.map((v, i) => (
