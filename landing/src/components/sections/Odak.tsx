@@ -85,54 +85,50 @@ import { useVideoUyandirma } from "@/lib/videoUyandirma";
    ⚠️ Masaüstünü ETKİLEMİYOR: sabitlenmiş sahnede satırlar zaten tek tek
       akıyor, `p` orada hiç okunmuyor. */
 const CUMLELER: { t: string; v?: boolean; p?: boolean; imza?: boolean }[][] = [
+  /* ⚠️ `p: true` = PARAGRAF BAŞI (yalnız mobil dalı okuyor).
+     ⚠️ `v: true` = VURGU (tam opaklık); `p` ile KARIŞTIRMA. Bir tur paragraf
+        `v`den türetilmeye çalışıldı ve cümleleri ortasından böldü.
+     ⚠️ `imza: true` = mobilde ölçek sıçraması. SAYFADA BİR TANE.
+
+     ⚠️⚠️ 2026-08-25: METİN KISALTILDI (kullanıcı: "bunu özet hale getir
+        kısalt"). 42 satır → 18, 1.706 → ~830 karakter.
+        Ne çıkarıldı: aynı fikrin ikinci ve üçüncü tekrarları.
+          · "Onuncu sıradaysanız bile hâlâ bir şansınız vardır" + "kullanıcı
+            biraz daha aşağı iner, farklı sonuçlara bakar" + "ve sizi
+            bulabilir" → TEK satır
+          · "Biraz daha kaydırınca karşınıza çıkacağınız bir alan yok" —
+            "İkinci sayfa yok" ile aynı şeyi söylüyordu
+          · "siz de bunu ölçmüyorsanız … bilmiyorsunuz" — ürünün işi zaten bu,
+            sayfanın geri kalanı söylüyor
+          · "Perplexity sizi kaynak gösterebilir, başka bir yapay zekâ hiç
+            bahsetmeyebilir" — ChatGPT/Gemini örneği yeterli
+          · AEO tanımı ve "SEO arama motorlarında görünür olmanıza yardımcı
+            olur" — GEO tanımı kalıyor, tanım listesi değil
+          · "Artık soru sadece şu değil: Google'da kaçıncı sıradayız?" —
+            karşıt soru zaten "Asıl soru"da ima ediliyor
+        Ne KORUNDU: argümanın her adımı (liste vs tek cevap → görünmezlik →
+        platform farkı → SEO yetmez → GEO → kapanış).
+     ⚠️ SATIR SONLARI SABİTLENMİŞ SAHNE İÇİN: her öğe masaüstünde tek satır.
+        Yeni satır yazarken 46rem'lik kapta tek satıra sığdığını kontrol et,
+        yoksa sarıp `satirBoy` ortalamasını bozuyor. */
   [{ t: "Google\u2019da görünmek başka, ", p: true }, { t: "yapay zekânın cevabında yer almak başka", v: true }, { t: "." }],
-  [{ t: "Google\u2019da arama yaptığınızda önünüze bir liste çıkar.", p: true }],
-  [{ t: "Onuncu sıradaysanız bile hâlâ bir şansınız vardır." }],
-  [{ t: "Kullanıcı biraz daha aşağı iner, farklı sonuçlara bakar" }],
-  [{ t: "ve sizi bulabilir." }],
-  [{ t: "Yapay zekâda ise durum farklı", v: true, p: true }, { t: "." }],
-  [{ t: "ChatGPT, Gemini veya Perplexity çoğu zaman" }],
-  [{ t: "size uzun bir sonuç listesi sunmaz." }],
-  [{ t: "Bunun yerine " }, { t: "tek bir cevap verir", v: true }, { t: "; o cevabın içinde" }],
-  [{ t: "birkaç marka ya da kaynak öne çıkar." }],
-  [{ t: "Markanız o cevabın içinde değilse,", p: true }],
-  [{ t: "aslında sadece geride değilsiniz." }],
+  [{ t: "Google bir liste verir; onuncu sıradaysanız bile", p: true }],
+  [{ t: "kullanıcı aşağı iner ve sizi bulabilir." }],
+  [{ t: "Yapay zekâda durum farklı: ", p: true }, { t: "tek bir cevap verir", v: true }, { t: "," }],
+  [{ t: "o cevapta yalnız birkaç marka öne çıkar." }],
+  [{ t: "Markanız orada değilse, geride değilsiniz.", p: true }],
   [{ t: "Görünmüyorsunuz", v: true, p: true, imza: true }, { t: "." }],
-  [{ t: "İkinci sayfa yok", v: true, p: true }, { t: "." }],
-  [{ t: "Biraz daha kaydırınca karşınıza çıkacağınız bir alan yok." }],
-  [{ t: "Kullanıcı sizi görmediğini bile bilmiyor." }],
-  [{ t: "Daha da önemlisi, siz de bunu ölçmüyorsanız" }],
-  [{ t: "markanızın hangi yapay zekâ platformlarında" }],
-  [{ t: "görünür olduğunu bilmiyorsunuz." }],
+  [{ t: "İkinci sayfa yok", v: true, p: true }, { t: ". Kullanıcı sizi" }],
+  [{ t: "görmediğini bile bilmiyor." }],
   [{ t: "Üstelik her platformun cevabı aynı değil.", p: true }],
   [{ t: "ChatGPT sizi önerebilir, Gemini önermeyebilir." }],
-  [{ t: "Perplexity sizi kaynak gösterebilir," }],
-  [{ t: "başka bir yapay zekâ hiç bahsetmeyebilir." }],
-  [{ t: "Yani bir yerde görünür olmak, " }, { t: "her yerde görünür", v: true }],
-  [{ t: "olduğunuz anlamına gelmiyor", v: true }, { t: "." }],
+  [{ t: "Yani bir yerde görünür olmak, " }, { t: "her yerde", v: true }],
+  [{ t: "görünür olduğunuz anlamına gelmiyor", v: true }, { t: "." }],
   [{ t: "Bu yüzden bugün sadece SEO yeterli değil", v: true, p: true }, { t: "." }],
-  [{ t: "Markaların Google\u2019da bulunmasının yanında," }],
-  [{ t: "yapay zekâ tarafından üretilen cevaplarda da" }],
-  [{ t: "yer alması gerekiyor." }],
-  /* ⚠️ AEO 08-08'de KULLANICI TARAFINDAN EKLENDİ ve iyi bir hamle: rakip
-     taraması TR'de üç terimin birden dolaştığını gösterdi (GEO baskın, AEO ve
-     AIO da var), oturmuş bir karşılık yok. İkisini birden yazmak hem arama
-     eşleşmesini genişletiyor hem hangi terimin kazanacağına bahis oynamıyor.
-     ⚠️ İKİSİ DE VURGULU (v: true) — biri vurgulu biri düz kalırsa okuyucu
-        birini kısaltma diğerini marka sanıyor. */
-  [{ t: "Tam da burada ", p: true }, { t: "GEO", v: true }, { t: ", yani Generative Engine" }],
-  [{ t: "Optimization ve " }, { t: "AEO", v: true }, { t: ", yani Answer Engine" }],
-  [{ t: "Optimization devreye giriyor." }],
-  [{ t: "SEO, arama motorlarında daha görünür olmanıza yardımcı olur." }],
-  [{ t: "GEO ise markanızın yapay zekâ cevaplarında" }],
-  [{ t: "daha görünür ve daha referans verilebilir" }],
-  [{ t: "hâle gelmesini hedefler." }],
-  [{ t: "Artık soru sadece şu değil:", p: true }],
-  [{ t: "\u201cGoogle\u2019da kaçıncı sıradayız?\u201d" }],
-  [{ t: "Asıl soru şu:" }],
-  [{ t: "\u201cYapay zekâ bizi görüyor mu?\u201d", v: true }],
-  [{ t: "Cevabı da şu:" }],
-  [{ t: "\u201cOkami ile evet.\u201d", v: true }],
+  [{ t: "GEO, markanızı yapay zekâ cevaplarında görünür ve" }],
+  [{ t: "referans verilebilir hâle getirir." }],
+  [{ t: "Asıl soru: ", p: true }, { t: "yapay zekâ bizi görüyor mu?", v: true }],
+  [{ t: "Cevabı: " }, { t: "\u201cOkami ile evet.\u201d", v: true }],
 ];
 
 /* ⚠️ `CUMLELER`den paragraf grupları (yalnız mobil dalı okuyor). Modül
@@ -595,13 +591,26 @@ export function Odak() {
             (600 × 0,95 ≈ 570), masaüstünde %11 düştü (640 × 0,89 ≈ 570); iki
             breakpoint aynı sayıda buluştu, o yüzden `lg:` kademesi kaldırıldı.
             Punto masaüstünde daha çok düştüğü için kap da orada daha çok indi.
+         ⚠️⚠️ 2026-08-25: 570svh → 462svh. METİN KISALTILDIĞI İÇİN ŞART,
+            estetik değil. Sahnenin hızı = yol / pist ve yol ölçülen metin
+            yüksekliğinden geliyor:
+              önce : metinBoy 1.155px · yol 1.515px · pist 4.230px · hız 0,358
+              sonra: metinBoy   805px · yol 1.165px · pist 4.230px · hız 0,275
+            Yani pisti bırakmak metni AYNI KAYDIRMADA DAHA YAVAŞ akıtıyordu —
+            kısaltmanın amacının tersi. 0,358'i korumak için gereken pist
+            1.165/0,358 = 3.254px → kap 4.154px → 462svh.
+            ⚠️ `bitis` YENİDEN HESAPLANDI (aşağıdaki notun emri): 0,862.
+               0,5 tabanına uzak, sahnenin son yarım ekranlık duruşu duruyor.
+               Formül `vh`den bağımsız: pist = 3,62·vh, bitis = 3,12/3,62.
+            ⚠️ Metni bir daha değiştirirsen bu üçünü BİRLİKTE yeniden ölç:
+               metinBoy, hız, bitis.
          ⚠️ 600svh ALT SINIRI AŞILDI, HESAPLA DOĞRULANDI: bu notun uyardığı
             şey `bitis = Math.max(0.5, (pist - vh*0.5) / pist)` ifadesinin
             0,5 tabanına dayanması. 570svh'de pist masaüstünde 4230px
             (vh 900), mobilde 3816px (vh 812) ve iki durumda da bitis = 0,894;
             tabana uzak, sahnenin son yarım ekranlık duruşu duruyor. Daha
             aşağı inersen bu çarpımı YENİDEN hesapla, gözle karar verme. */
-      className="relative z-20 h-auto lg:h-[570svh] lg:-mt-[100svh]"
+      className="relative z-20 h-auto lg:h-[462svh] lg:-mt-[100svh]"
       id="fark"
       aria-label="Arama ile AI cevabı arasındaki fark"
       data-bolum="fark"
