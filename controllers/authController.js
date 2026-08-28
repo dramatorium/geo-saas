@@ -142,9 +142,21 @@ export async function login(req, res) {
    */
   const sertKilit = fails.byEmailIp >= AUTH_HARD_LOCK_MAX || fails.byIp >= AUTH_LOCK_IP_MAX;
   if (sertKilit) {
+    /* ⚠️⚠️ `targetType`/`targetId` BURADA DA ŞART (08-28 düzeltmesi). Kilit
+       sayacı (`countRecentAuthFailures`) e-postayı YALNIZ bu kolondan
+       okuyabiliyor; `meta.email` geriye uyum için duruyor ama `Json?` kolonuna
+       `where` yazılamıyor. Bu alanlar olmadan sert kilitteki denemeler
+       e-posta eksenli sayaçlara (`byEmail`, `byEmailIp`) HİÇ girmiyordu: 15
+       dakikalık pencere ilerledikçe ilk denemeler düşüyor ve e-posta ekseni
+       saldırı sürerken kendini sıfırlıyordu. Ayrıca hedefe göre süzülen adli
+       inceleme sert kilit olaylarını hiç görmüyordu.
+       ⚠️ Yumuşak dal (aşağıda) bunu zaten doğru yapıyor ve oradaki yorum kuralı
+          yazıyor; iki dal AYNI alanları yazmak zorunda. */
     await recordAudit({
       action: 'login_locked',
       ip: req.ip,
+      targetType: 'email',
+      targetId: email,
       meta: { email, byEmail: fails.byEmail, byIp: fails.byIp, byEmailIp: fails.byEmailIp, sert: true },
     });
     throw new AppError('Çok fazla başarısız giriş denemesi. Lütfen birkaç dakika sonra tekrar deneyin.', 429, {
@@ -558,16 +570,65 @@ export async function disable2fa(req, res) {
   res.status(200).json({ error: false, disabled: true });
 }
 
-/** POST /api/auth/invite — kendi workspace'ine ekip üyesi/müşteri daveti üretir (JWT). */
+/**
+ * POST /api/auth/invite { email } — kendi workspace'ine ekip üyesi daveti gönderir (JWT).
+ *
+ * ⚠️⚠️⚠️ JETON ÇAĞIRANA DÖNMÜYOR, DAVET EDİLEN ADRESE POSTALANIYOR
+ *    (2026-08-28 güvenlik düzeltmesi). Eskiden yanıt ham `token` ve `link`
+ *    taşıyordu ve panel linki ekranda gösteriyordu ("e-posta gönderimi henüz
+ *    yok, linki siz iletin"). Bu, HESAP ÖN-ELE GEÇİRME açığıydı:
+ *      1. saldırgan kendi hesabını açıp doğruluyor,
+ *      2. KURBANIN adresine pinli bir davet üretiyor ve jetonu ELİNE ALIYOR,
+ *      3. daveti kendisi kabul ediyor; kurbanın adresine ait satır saldırganın
+ *         bildiği bir parolayla ve saldırganın `workspaceId`'sinde açılıyor,
+ *      4. kurban artık kaydolamıyor (409) ve hesabı devraldığında saldırganın
+ *         workspace'inin İÇİNDE kalıyor: eklediği her site ve rapor
+ *         workspace kapsamlı uçlardan saldırgana görünüyor, kullanımı
+ *         saldırganın kotasından düşüyor, workspace'ten çıkış ucu YOK.
+ *    ⚠️ E-POSTA PİNİ BU SALDIRIYI DURDURMUYOR: pini de saldırgan koyuyor.
+ *       Durduran tek şey jetonun yalnız davet edilen posta kutusuna ulaşması.
+ *    ⚠️ Bu yüzden `email` ARTIK ZORUNLU: pinsiz davet, adresi kabul anında
+ *       yazdıran bir açık çek demekti.
+ *    ⚠️ Üretimde yanıt jeton/link TAŞIMIYOR. Geliştirmede `devTokenPayload`
+ *       ile dönüyor (testler ve yerel akış için); o yardımcı prod'da boş nesne
+ *       veriyor. Nöbetçi: `test/workspace-invite.test.js`.
+ */
 export async function createWorkspaceInvite(req, res) {
   const workspaceId = req.user?.workspaceId;
   if (!workspaceId) throw new AppError('Davet için bir workspace gerekli (global ADMIN davet edemez).', 400);
-  const email = normalizeEmail(req.body?.email) || null;
+  const email = normalizeEmail(req.body?.email);
+  if (!email) throw new AppError('Davet edilecek e-posta adresi gerekli.', 400, { code: 'FIELDS_REQUIRED' });
   const { rawToken, expiresAt } = await issueWorkspaceInvite({ workspaceId, invitedById: req.user?.sub, email });
   const base = env.AUTH_PUBLIC_BASE_URL.replace(/\/$/, '');
   const link = `${base}/davet?token=${encodeURIComponent(rawToken)}`;
-  logger.info('[auth] workspace daveti oluşturuldu', { workspaceId, invitedBy: req.user?.sub });
-  res.status(201).json({ error: false, token: rawToken, link, expiresAt });
+
+  const davetPostasi = await sendEmail({
+    to: email,
+    subject: 'Okami ekip daveti',
+    purpose: 'workspace-invite',
+    link,
+    text: 'Bir Okami hesabı sizi kendi çalışma alanına davet etti.',
+  });
+
+  logger.info('[auth] workspace daveti gönderildi', {
+    workspaceId,
+    invitedBy: req.user?.sub,
+    delivered: davetPostasi.delivered,
+  });
+  res.status(201).json({
+    error: false,
+    expiresAt,
+    /* ⚠️ Çağıran gönderimin gerçekten olup olmadığını GÖRMELİ: SMTP kapalıysa
+       panel "davet gönderildi" diye yalan söylememeli. */
+    davetGonderildi: davetPostasi.delivered,
+    emailDelivery: {
+      sent: davetPostasi.delivered,
+      configured: davetPostasi.configured,
+      provider: davetPostasi.provider,
+      fallback: davetPostasi.fallback || null,
+    },
+    ...devTokenPayload({ token: rawToken, link }),
+  });
 }
 
 /**
@@ -582,7 +643,13 @@ export async function acceptWorkspaceInvite(req, res) {
 
   const invite = await findValidInvite(token);
   if (!invite) throw new AppError('Davet geçersiz veya süresi dolmuş.', 400, { code: 'INVITE_INVALID' });
-  if (invite.email && invite.email !== email) throw new AppError('Bu davet farklı bir e-posta adresi için oluşturulmuş.', 400);
+  /* ⚠️⚠️ PİN ZORUNLU, "varsa kontrol et" DEĞİL. Pinsiz davet, kabul anında
+     adresi yazdıran bir açık çekti: saldırgan kendi workspace'ine pinsiz davet
+     üretip kurbanın adresini yazabiliyordu. `createWorkspaceInvite` artık
+     pinsiz davet üretmiyor, ama veritabanında ESKİ pinsiz davetler durabilir;
+     bu satır onları da reddediyor (fail-closed). */
+  if (!invite.email) throw new AppError('Davet geçersiz veya süresi dolmuş.', 400, { code: 'INVITE_INVALID' });
+  if (invite.email !== email) throw new AppError('Bu davet farklı bir e-posta adresi için oluşturulmuş.', 400);
 
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (existing) throw new AppError('Bu email zaten kayıtlı.', 409);
@@ -594,6 +661,23 @@ export async function acceptWorkspaceInvite(req, res) {
   const hash = await bcrypt.hash(password, env.BCRYPT_COST);
   let user;
   try {
+    /* ⚠️⚠️ `emailVerifiedAt` YAZILIYOR ve bunun dayanağı ARTIK GERÇEK.
+       Bayrağın anlamı tek: "bu posta kutusunun kontrolü BİZE gösterildi".
+       Davet jetonu 2026-08-28'den beri çağırana DÖNMÜYOR, yalnız davet edilen
+       adrese postalanıyor (gerekçenin tamamı `createWorkspaceInvite` başında).
+       Yani jetonu elinde tutan kişi o kutunun sahibidir ve kabul etmesi
+       doğrulama bağlantısına tıklamakla aynı şeyi gösteriyor.
+       ⚠️⚠️ BU SATIR `createWorkspaceInvite`İN JETONU GİZLİ TUTMASINA BAĞLI.
+          Orada jeton yanıta geri konursa buradaki dayanak çöker ve hesap
+          ön-ele geçirme açığı aynen geri gelir: saldırgan kurbanın adresine
+          "doğrulanmış" bir satır açar, `services/auth/googleHesap.js` o bayrağa
+          bakıp ön-ele geçirme savunmasını atlar (parola silinmez,
+          `sessionVersion` artmaz, refresh token'lar iptal edilmez).
+          İkisi tek nöbetçide birlikte kolleniyor: `test/workspace-invite.test.js`.
+       ⚠️ AYRI BİR DOĞRULAMA POSTASI GÖNDERİLMİYOR, bilerek. Denendi ve YANLIŞTI:
+          o posta davet edilen adrese gider, tıklanınca `verifyEmail` jetonun
+          userId'sine bakıp satırı doğrular; yani satırı kim açtıysa onu
+          doğrulamış olur. Sahipliği gösteren şey davetin kendisi. */
     user = await prisma.user.create({
       data: { email, password: hash, role: 'CLIENT', workspaceId: invite.workspaceId, emailVerifiedAt: new Date() },
     });

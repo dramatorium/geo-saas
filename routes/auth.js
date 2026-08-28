@@ -66,7 +66,19 @@ router.post('/infer-site', authLimiter, asyncHandler(inferSiteProfile));
 // Access token yenileme (refresh token ile; public — JWT istemez, authLimiter'lı).
 router.post('/refresh', authLimiter, asyncHandler(refresh));
 // Oturum kapatma: bu cihaz (logout) / tüm cihazlar (logout-all). JWT gerekli.
-router.post('/logout', authenticate, asyncHandler(logout));
+/* ⚠️⚠️ `logout` GEVŞEK KAPIDA (08-28 düzeltmesi). Sıkı `authenticate` altındaydı
+   ve e-postasını doğrulamamış kullanıcıda 403 dönüyordu; panel yanıtı hiç
+   okumadığı için çıkış SESSİZCE başarısız oluyordu: tarayıcı deposu
+   temizleniyor ve ekranda çıkış yapılmış görünüyor, ama sunucudaki refresh
+   token (varsayılan 30 gün) iptal EDİLMİYOR ve tek başına yeni access token
+   üretebiliyor. Kayıt otomatik giriş yaptırdığı için bu popülasyon küçük değil.
+   ⚠️ Gerekçe `middleware/auth.js`teki politikanın KENDİ ölçütü: sıkı kapı
+      "hesabın KONTROLÜNÜ DEĞİŞTİREN" işlemler için. Çıkış erişimi AZALTIYOR;
+      `DELETE /api/auth/me` 08-18'de tam bu gerekçeyle gevşetilmişti.
+   ⚠️ `logout-all` SIKI KALDI: `middleware/auth.js`teki sıkı listede ADIYLA
+      yazılı, yani kayıtlı bir karar. Aynı ölçüt onu da gevşetmeyi haklı
+      çıkarır gibi duruyor; bilerek dokunulmadı, karar kullanıcının. */
+router.post('/logout', authenticateOnboarding, asyncHandler(logout));
 router.post('/logout-all', authenticate, asyncHandler(logoutAll));
 // Profil: kendi bilgisini getir + parola değiştir (re-auth gövdede). JWT gerekli.
 /* ⚠️ GEVŞEK (08-14): panel açılışta kimliği buradan alıyor. Sıkı kalsaydı taze
@@ -100,7 +112,12 @@ router.post('/2fa/setup', authenticate, authLimiter, asyncHandler(setup2fa));
 router.post('/2fa/enable', authenticate, authLimiter, asyncHandler(enable2fa));
 router.post('/2fa/disable', authenticate, authLimiter, asyncHandler(disable2fa));
 // Workspace daveti: oluştur (JWT, kendi workspace'i) + kabul et (public, kayıt akışı).
-router.post('/invite', authenticate, asyncHandler(createWorkspaceInvite));
+/* ⚠️ `authLimiter` (08-28): bu uç POSTA GÖNDERİYOR ve tek kullanımlık jeton
+   üretiyor, yani kısıtsız bırakılırsa hem posta bombardımanı hem jeton çöplüğü
+   üretir. 08-17'de "parola isteyen kimlikli uçlara da limitleyici" turunda
+   atlanmıştı; o turun ölçütü ("kimlikli olması tek başına yetmiyor") buraya da
+   uyuyor. */
+router.post('/invite', authenticate, authLimiter, asyncHandler(createWorkspaceInvite));
 router.post('/accept-invite', authLimiter, asyncHandler(acceptWorkspaceInvite));
 // Kendi hesabını sil (self-servis, KVKK). Parola re-auth gövdede.
 /* ⚠️⚠️ HESAP SİLME E-POSTA DOĞRULAMASI İSTEMİYOR (08-18, kullanıcı kararı).

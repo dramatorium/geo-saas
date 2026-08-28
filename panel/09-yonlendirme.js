@@ -371,8 +371,23 @@ function route() {
 }
 
 $('#logoutBtn').onclick = async () => {
-  // Sunucuda refresh token ailesini iptal et (en iyi çaba; ağ hatası akışı bozmaz).
-  try { await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(store.token ? { Authorization: `Bearer ${store.token}` } : {}) }, body: JSON.stringify({ refreshToken: store.refreshToken }) }); } catch { /* yok say */ }
+  /* Sunucuda refresh token ailesini iptal et (en iyi çaba; ağ hatası akışı bozmaz).
+     ⚠️⚠️ SESSİZ BAŞARISIZLIK KAPATILDI (08-28). Yanıt hiç okunmuyordu ve uç
+        doğrulanmamış kullanıcıda 403 döndürüyordu: tarayıcı deposu
+        temizleniyor, ekranda çıkış yapılmış görünüyor, ama sunucudaki refresh
+        token (30 gün) ayakta kalıp tek başına yeni access token üretebiliyordu.
+        Sunucu kapısı da düzeltildi (`routes/auth.js`), ama istemcinin hatayı
+        yutması AYRI bir kusur: bir daha olursa kimse göremezdi.
+     ⚠️ Akış YİNE BOZULMUYOR: iptal edilemese bile yerel oturum kapanıyor ve
+        kullanıcı `/login`e gidiyor. Değişen tek şey, iptalin başarısız olduğunu
+        artık BİLİYOR olmamız. */
+  let iptalEdildi = false;
+  try {
+    const y = await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(store.token ? { Authorization: `Bearer ${store.token}` } : {}) }, body: JSON.stringify({ refreshToken: store.refreshToken }) });
+    iptalEdildi = y.ok;
+    if (!y.ok) console.warn('[cikis] sunucu oturumu iptal etmedi, HTTP', y.status);
+  } catch (err) { console.warn('[cikis] iptal istegi gonderilemedi:', err && err.message); }
+  if (!iptalEdildi) toast('Çıkış yapıldı, ama sunucudaki oturum iptal edilemedi. Güvenlik için "Tüm cihazlarda çıkış" kullanın.', 'error');
   store.clear(); navigate('/login', { replace: true });
 };
 // Tüm cihazlardaki oturumları kapat: sessionVersion bump (tüm access JWT'ler düşer)

@@ -93,6 +93,29 @@ export function renderAuthEmail({ purpose, link, text }) {
     };
   }
 
+  /* ⚠️⚠️ DAVET POSTASI ARTIK SUNUCUDAN GİDİYOR (2026-08-28 güvenlik düzeltmesi).
+     Eskiden davet jetonu API yanıtında ÇAĞIRANA dönüyordu ve panel onu ekranda
+     gösteriyordu. Bu, hesap ön-ele geçirmeye açıktı: saldırgan kendi
+     workspace'ine kurbanın adresine PİNLİ bir davet üretip jetonu kendi eline
+     alıyor ve daveti kendisi kabul ediyordu; kurbanın adresine ait satır
+     saldırganın bildiği bir parolayla, saldırganın workspace'inde açılıyordu.
+     Pin bu saldırıyı durdurmuyor çünkü pini de saldırgan koyuyor.
+     Jeton yalnız DAVET EDİLEN posta kutusuna ulaşırsa, daveti kabul eden kişi o
+     kutunun sahibidir; savunma buna dayanıyor. Gerekçenin tamamı
+     `controllers/authController.js` -> `createWorkspaceInvite` başında. */
+  if (purpose === 'workspace-invite') {
+    return {
+      subject: 'Okami ekip daveti',
+      ...layout({
+        title: 'Ekibe davet edildiniz',
+        intro: text || 'Bir Okami hesabı sizi kendi çalışma alanına davet etti.',
+        actionText: 'Daveti kabul et',
+        link,
+        note: 'Bu davet bağlantısı süreli ve tek kullanımlıktır. Beklemediğiniz bir davetse bu epostayı yok sayabilirsiniz; hesabınızda hiçbir şey değişmez.',
+      }),
+    };
+  }
+
   if (purpose === 'reset-password') {
     return {
       subject: 'Okami şifre sıfırlama',

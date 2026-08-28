@@ -61,6 +61,15 @@ export function signToken(user) {
         GET /api/auth/me     (topbar kimliği)
         routes/studio.js     (tamamı — Content Studio ekranı)
         routes/gsc.js        (YALNIZ `GET /:tenantId/status` — Kurulum kartı)
+        POST /api/auth/logout (oturum kapatma — gerekçe hemen aşağıda)
+
+   ⚠️ `POST /api/auth/logout` 08-28'de bu listeye EKLENDİ. Uç ne gevşek ne sıkı
+      listede yazılıydı, yani sıkı olması kayıtlı bir karar DEĞİLDİ; ölçüldü ve
+      doğrulanmamış kullanıcıda 403 dönüyordu. Panel yanıtı okumadığı için
+      çıkış SESSİZCE başarısız oluyor, tarayıcı deposu temizlenip ekranda çıkış
+      yapılmış görünüyor ama sunucudaki refresh token (30 gün) ayakta kalıyordu.
+      Politikanın kendi ölçütü ("hesabın KONTROLÜNÜ değiştiren işlem") çıkışta
+      ters yönde çalışıyor: çıkış erişimi AZALTIR.
 
    ⚠️ `routes/gsc.js` 08-17'de bu listeye EKLENDİ. Uç 08-15'te bilinçli
       gevşetilmişti (gerekçesi o dosyanın kendi yorumunda) ama merkezi listeye

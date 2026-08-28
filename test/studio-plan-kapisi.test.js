@@ -58,7 +58,17 @@ const KAPI_ZORUNLU = [
   'POST /:tenantId/deployments/:deploymentId/measure-impact',
   'POST /:tenantId/deployments/:deploymentId/rollback',
   'POST /:tenantId/installations',
-  'DELETE /:tenantId/installations/:installationId',
+  /* ⚠️⚠️ `DELETE /:tenantId/installations/:installationId` BU LİSTEDEN
+     ÇIKARILDI (2026-08-28). Kapı oradayken paketi düşen müşteri kurulumunu
+     LİSTELEYEBİLİYOR ama sızmış olabilecek paylaşılan sırrı İPTAL EDEMİYOR,
+     403 PLAN_UPGRADE_REQUIRED alıyordu.
+     ⚠️ Ölçüt `routes/studio.js`in kendi kuralı: kapı YAZAN ve ALTYAPI
+        HARCAYAN uçlarda. İptal ikisi de değil, erişimi AZALTIYOR.
+     ⚠️ Kardeş yüzey bunu zaten böyle yapıyor: `routes/edge.js` anahtar
+        silmede plan kapısı taşımıyor ve gerekçesi orada "güvenlik hijyeni"
+        diye yazılı. İki yüzeyin ayrışması kusurdu.
+     ⚠️ Uç KAPISIZ DEĞİL: `authenticate` + `tenantAccess` (sahiplik) +
+        `tenantWriteLimiter` duruyor. Aşağıda ayrı bir test bunu kolluyor. */
 ];
 
 test('⚠️⚠️ TESLİM ve ALTYAPI uçlarının hepsi plan kapısı taşıyor', () => {
@@ -75,6 +85,21 @@ test('⚠️⚠️ TESLİM ve ALTYAPI uçlarının hepsi plan kapısı taşıyor
   assert.deepEqual(kapisiz, [],
     `Plan kapısı olmayan Studio yazma/altyapı ucu var:\n  ${kapisiz.join('\n  ')}\n`
     + 'Panelde gizlemek kapı DEĞİLDİR: geçerli JWT ile doğrudan çağrılabilir.');
+});
+
+test('⚠️⚠️ kurulum İPTALİ plan kapısı taşımıyor, sahiplik ve limit taşıyor', () => {
+  /* Bu testin ikinci yarısı birincisi kadar önemli: kapıyı kaldırırken
+     sahipliği de düşürmek, plan deliğini IDOR deliğine çevirirdi. */
+  const satir = new Map(rotalar().map((r) => [`${r.fiil} ${r.yol}`, r.satir]))
+    .get('DELETE /:tenantId/installations/:installationId');
+  assert.ok(satir, 'kurulum iptal rotası bulunamadı');
+  assert.doesNotMatch(
+    satir,
+    /requirePlanFeature\(|injectorGerekli/,
+    'iptal ucuna plan kapısı geri konmuş: paketi düşen müşteri sızmış sırrı iptal edemez',
+  );
+  assert.match(satir, /tenantAccess|requireTenantAccess\(/, 'iptal ucunda sahiplik doğrulaması yok (IDOR)');
+  assert.match(satir, /tenantWriteLimiter/, 'iptal ucunda yazma limiti yok');
 });
 
 test('⚠️ ai-draft kapısı korunuyor (içerik taslağı ayrı limit)', () => {

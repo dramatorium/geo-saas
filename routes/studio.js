@@ -183,7 +183,15 @@ router.post('/:tenantId/deployments/:deploymentId/rollback', authenticate, tenan
    ve hangi sırrın geçerli olduğunu bulanıklaştırmanın yolu olurdu. */
 router.get('/:tenantId/installations', authenticate, tenantAccess, apiReadLimiter, asyncHandler(listStudioInstallations));
 router.post('/:tenantId/installations', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(createStudioInstallation));
-router.delete('/:tenantId/installations/:installationId', authenticate, tenantAccess, tenantWriteLimiter, injectorGerekli, asyncHandler(revokeStudioInstallation));
+/* ⚠️⚠️ İPTALDE PLAN KAPISI YOK (08-28 düzeltmesi), ve bu bu dosyanın kendi
+   kuralı: yukarıda "kapı YAZAN ve ALTYAPI HARCAYAN uçlarda" yazıyor, dayanak
+   gösterdiği `routes/edge.js` de "plan düşse bile kullanıcı eski anahtarlarını
+   görüp İPTAL edebilmeli (güvenlik hijyeni)" diyor. Kapı buradayken kod
+   tersini yapıyordu: paketi düşen müşteri kurulumunu LİSTELEYEBİLİYOR ama
+   sızmış olabilecek paylaşılan sırrı İPTAL EDEMİYOR, 403 PLAN_UPGRADE_REQUIRED
+   alıyordu. İptal erişimi azaltan bir işlem; paket kapısının arkasına konmaz.
+   Sahiplik (`tenantAccess`) ve yazma limiti duruyor. */
+router.delete('/:tenantId/installations/:installationId', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(revokeStudioInstallation));
 
 // ── Marka Profili ──────────────────────────────────────────────────────
 router.get('/:tenantId/brand-profile', authenticate, tenantAccess, apiReadLimiter, asyncHandler(getStudioBrandProfile));
