@@ -267,6 +267,18 @@ export function Pricing() {
      (`sm:flex` her zaman açıyor), yani davranış yalnız telefonda var.
      ⚠️ `Set`, tek `string` DEĞİL: iki paketi aynı anda açıp karşılaştırmak
         isteyen kullanıcıyı engellemek için sebep yok. */
+  /* ⚠️⚠️ 2026-08-28: TABLO YENİDEN KATLANABİLİR (kullanıcı, PC tasarım
+     geri bildirimi sayfa 11): "Tablo küçültülebilir olabilir, isteyen
+     tıklayıp incelesin."
+     ⚠️ BU, 08-04 KARARININ GERİ ALINMASI. O gün kullanıcı "detaylı
+        karşılaştırma sürekli açık kalsın" demişti ve aç-kapa kaldırılmıştı.
+        Karar yine kullanıcının; ikisi de kayıtlı.
+     ⚠️ KAPALI BAŞLIYOR ama İÇERİK DOM'DA: `hidden` ile gizleniyor, koşullu
+        render EDİLMİYOR. Tablo 15 satır × 6 sütun karşılaştırma verisi, yani
+        sayfanın en yoğun SEO içeriği; DOM'dan çıkarmak onu indekslenemez
+        yapardı. Aynı gerekçe fiyat kartlarının katlanmasında da yazılı. */
+  const [tabloAcik, setTabloAcik] = useState(false);
+
   const [acikOzellikler, setAcikOzellikler] = useState<ReadonlySet<string>>(
     () => new Set<string>(),
   );
@@ -693,78 +705,105 @@ export function Pricing() {
             ⚠️ Mobilde `min-w` 46rem → 34rem: 6 sütun 770px yerine 544px, yani
                daha az sürükleme. Sütun adları zaten kısa. `sm:` üstünde eski
                genişlik duruyor. */}
-        <Reveal className="scroll-x mt-12 max-h-[70svh] overscroll-x-contain sm:max-h-none">
-          <table className="w-full min-w-[34rem] border-collapse text-left text-sm sm:min-w-[46rem]">
-            <thead>
-              <tr className="border-b border-line">
-                <th
-                  scope="col"
-                  className="sticky top-0 left-0 z-20 bg-bg py-3 pr-4 pl-1 font-semibold text-t2 sm:static sm:bg-transparent sm:pl-0"
-                >
-                  Özellik
-                </th>
-                {SUTUNLAR.map((c) => (
+        {/* ⚠️ Düğme tablonun ÜSTÜNDE ve tam genişlikte: kapalıyken tablonun
+            yerini o tutuyor, yani "burada bir şey var" bilgisi kaybolmuyor.
+            ⚠️ `aria-expanded` + `aria-controls`: ekran okuyucu neyin
+               açıldığını bilmeli. */}
+        <button
+          type="button"
+          onClick={() => setTabloAcik((a) => !a)}
+          aria-expanded={tabloAcik}
+          aria-controls="fiyat-karsilastirma"
+          className="mt-12 flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 text-left transition-colors duration-200 hover:border-line-2"
+        >
+          <span className="flex flex-col">
+            <span className="font-semibold text-t1">Paketleri tek tek karşılaştır</span>
+            <span className="text-mini text-t3">
+              {MATRIS.length} özellik, {SUTUNLAR.length} paket
+            </span>
+          </span>
+          <span aria-hidden className="shrink-0 text-h4 leading-none text-t3">
+            {tabloAcik ? "\u2212" : "+"}
+          </span>
+        </button>
+
+        {/* ⚠️ `id` ve gizleme SARMALAYICIDA, `Reveal`de DEĞİL: `Reveal`
+            `id` propunu kabul etmiyor (tsc yakaladı) ve prop eklemek onu
+            kullanan yedi yeri birden etkilerdi. */}
+        <div id="fiyat-karsilastirma" className={tabloAcik ? "" : "hidden"}>
+          <Reveal className="scroll-x mt-4 max-h-[70svh] overscroll-x-contain sm:max-h-none">
+            <table className="w-full min-w-[34rem] border-collapse text-left text-sm sm:min-w-[46rem]">
+              <thead>
+                <tr className="border-b border-line">
                   <th
-                    key={c}
                     scope="col"
-                    className="sticky top-0 z-10 bg-bg px-3 py-3 text-center font-semibold text-t1 sm:static sm:bg-transparent sm:whitespace-nowrap"
+                    className="sticky top-0 left-0 z-20 bg-bg py-3 pr-4 pl-1 font-semibold text-t2 sm:static sm:bg-transparent sm:pl-0"
                   >
-                    {/* ⚠️ MOBİLDE `whitespace-nowrap` YOK ve başlık SARIYOR.
-                        Ölçüldü: `nowrap` ile "SEO + AI SEO Paketi" tek
-                        satırda 244px istiyor, sütun 116px — yatay kayarken
-                        başlık kendi hücresinden TAŞIP komşunun üstüne
-                        biniyordu ve ekranda "...apay Zeka Danışmanlığı" diye
-                        kesik görünüyordu. Sararak hücrede kalıyor.
-                        ⚠️ `sm:` üstünde nowrap GERİ GELİYOR: orada sütun geniş
-                           ve tek satır daha derli toplu. */}
-                    <span className="mx-auto block max-w-[7rem] leading-tight text-balance sm:max-w-none">
-                      {c}
-                    </span>
+                    Özellik
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {MATRIS.map((r) => (
-                <tr key={r.ad} className="border-b border-line/60">
-                  {/* ⚠️ Satır başlığı MOBİLDE YAPIŞIK, gerekçe thead'de yazılı.
-                      ⚠️ `min-w-[8.5rem]`: özellik adları 342px'lik ekranda
-                         dört-beş satıra bölünüyordu (ölçüldü, "Yapısal sinyal
-                         deploy (schema · llms.txt)" beş satır). Sabit taban
-                         genişlik satırları ikiye indiriyor.
-                      ⚠️ Zemin OPAK (`bg-bg`): saydam kalırsa altından kayan
-                         hücreler adın içinden okunuyor. */}
-                  <th
-                    scope="row"
-                    className="sticky left-0 z-10 min-w-[8.5rem] bg-bg py-3 pr-4 pl-1 font-normal text-t2 sm:static sm:min-w-0 sm:bg-transparent sm:pl-0"
-                  >
-                    {r.ad}
-                  </th>
-                  {r.d.map((v, i) => (
-                    <td key={SUTUNLAR[i]} className="px-3 py-3 text-center">
-                      {typeof v === "string" ? (
-                        <span className="text-t2">{v}</span>
-                      ) : v ? (
-                        <Check className="mx-auto size-4 text-ac" aria-label="var" />
-                      ) : (
-                        /* ⚠️ "YOK" GÖSTERGESİ EM DASH İDİ, ÇARPIYA ÇEVRİLDİ (08-07,
-                           kullanıcı: "tüm yazılarda — bu olmasın"). Tabloda 25 hücre
-                           bu göstergeyi kullanıyordu ve sayfadaki em dash'lerin
-                           tamamı buradan geliyordu.
-                           ⚠️ Renk `text-t3` KALDI: çarpı "kötü" diye bağırmasın, var
-                              olan ✓ ile aynı sakinlikte dursun. `aria-label` zaten
-                              "yok" diyor, ekran okuyucu için değişen bir şey yok. */
-                        <span className="text-t3" aria-label="yok">
-                          ✕
-                        </span>
-                      )}
-                    </td>
+                  {SUTUNLAR.map((c) => (
+                    <th
+                      key={c}
+                      scope="col"
+                      className="sticky top-0 z-10 bg-bg px-3 py-3 text-center font-semibold text-t1 sm:static sm:bg-transparent sm:whitespace-nowrap"
+                    >
+                      {/* ⚠️ MOBİLDE `whitespace-nowrap` YOK ve başlık SARIYOR.
+                          Ölçüldü: `nowrap` ile "SEO + AI SEO Paketi" tek
+                          satırda 244px istiyor, sütun 116px — yatay kayarken
+                          başlık kendi hücresinden TAŞIP komşunun üstüne
+                          biniyordu ve ekranda "...apay Zeka Danışmanlığı" diye
+                          kesik görünüyordu. Sararak hücrede kalıyor.
+                          ⚠️ `sm:` üstünde nowrap GERİ GELİYOR: orada sütun geniş
+                             ve tek satır daha derli toplu. */}
+                      <span className="mx-auto block max-w-[7rem] leading-tight text-balance sm:max-w-none">
+                        {c}
+                      </span>
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Reveal>
+              </thead>
+              <tbody>
+                {MATRIS.map((r) => (
+                  <tr key={r.ad} className="border-b border-line/60">
+                    {/* ⚠️ Satır başlığı MOBİLDE YAPIŞIK, gerekçe thead'de yazılı.
+                        ⚠️ `min-w-[8.5rem]`: özellik adları 342px'lik ekranda
+                           dört-beş satıra bölünüyordu (ölçüldü, "Yapısal sinyal
+                           deploy (schema · llms.txt)" beş satır). Sabit taban
+                           genişlik satırları ikiye indiriyor.
+                        ⚠️ Zemin OPAK (`bg-bg`): saydam kalırsa altından kayan
+                           hücreler adın içinden okunuyor. */}
+                    <th
+                      scope="row"
+                      className="sticky left-0 z-10 min-w-[8.5rem] bg-bg py-3 pr-4 pl-1 font-normal text-t2 sm:static sm:min-w-0 sm:bg-transparent sm:pl-0"
+                    >
+                      {r.ad}
+                    </th>
+                    {r.d.map((v, i) => (
+                      <td key={SUTUNLAR[i]} className="px-3 py-3 text-center">
+                        {typeof v === "string" ? (
+                          <span className="text-t2">{v}</span>
+                        ) : v ? (
+                          <Check className="mx-auto size-4 text-ac" aria-label="var" />
+                        ) : (
+                          /* ⚠️ "YOK" GÖSTERGESİ EM DASH İDİ, ÇARPIYA ÇEVRİLDİ (08-07,
+                             kullanıcı: "tüm yazılarda — bu olmasın"). Tabloda 25 hücre
+                             bu göstergeyi kullanıyordu ve sayfadaki em dash'lerin
+                             tamamı buradan geliyordu.
+                             ⚠️ Renk `text-t3` KALDI: çarpı "kötü" diye bağırmasın, var
+                                olan ✓ ile aynı sakinlikte dursun. `aria-label` zaten
+                                "yok" diyor, ekran okuyucu için değişen bir şey yok. */
+                          <span className="text-t3" aria-label="yok">
+                            ✕
+                          </span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Reveal>
+        </div>
       </div>
     </section>
   );
