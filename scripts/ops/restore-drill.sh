@@ -267,10 +267,30 @@ calisma="$(sorgu 'select count(*) from "Workspace"')"
 #    Karar: dump `--clean` imzası taşıyorsa adım ZORUNLU (yeni yedekler için
 #    gerçek prosedür koşulu sınanır); taşımıyorsa UYARI olarak raporlanır ve
 #    RUNBOOK 4.1'deki `DROP SCHEMA` adımına yönlendirilir.
+# ⚠️⚠️ `pipefail` + `head` TUZAGI (2026-08-28 olcumu). Bu kontrol
+#    `akis | head -200 | grep -qiE ...` seklindeydi ve `set -o pipefail`
+#    yuzunden URETIM BOYUTUNDAKI HER DUMP icin 141 donuyordu: `grep -q`
+#    eslesince erken cikiyor, `head` boruyu kapatiyor, `akis` SIGPIPE ile
+#    oluyor. Yani `temiz_dump` KALICI OLARAK 0 kaliyordu.
+#    SONUC ZINCIRI: asagidaki `if [ "$temiz_dump" -eq 1 ]` hic acilmiyor, yani
+#    "dolu hedefe yukleme" ZORUNLU kapisi devre disi. Ikinci yukleme GERCEKTEN
+#    basarisiz olsa bile (felaket aninda uretim geri gelmiyorsa) `notify_fail`
+#    CAGRILMIYOR; betik "ESKI BICIM (--clean yok)" uyarisi basip devam ediyor ve
+#    sonunda "OK: RESTORE DOGRULANDI" yazarak exit 0 veriyor.
+#    ⚠️ Bu, 2026-08-22'de KATASTROFIK diye kapatilan bulgunun yeniden acilmasiydi:
+#       elde dogrulanmis restore degil, dogrulanmis BASKA BIR SEY vardi.
+#       `bootstrap-new-host.sh` bu betigi felaket kurtarmanin GECILMESI ZORUNLU
+#       kapisi olarak kullaniyor, yani kapi hep geciyordu.
+#    OLCULDU: 500 satirlik dump -> exit 0, 20.000 satirlik -> exit 141.
+# ⚠️ COZUM `verify-backup.sh` ile AYNI: ust kismi once degiskene al (komut
+#    ikamesi `head`i beklemeden tuketiyor, SIGPIPE hic olusmuyor), sonra ayri
+#    bir `grep` calistir.
 temiz_dump=0
-if akis 2>/dev/null | head -200 | grep -qiE '^(DROP (TABLE|SCHEMA)|ALTER TABLE .* DROP CONSTRAINT)'; then
+dump_ustu="$(akis 2>/dev/null | head -200)"
+if printf '%s' "$dump_ustu" | grep -qiE '^(DROP (TABLE|SCHEMA)|ALTER TABLE .* DROP CONSTRAINT)'; then
   temiz_dump=1
 fi
+unset dump_ustu
 
 ikinci_hata="$(mktemp)"
 : > "$AKIS_HATA"

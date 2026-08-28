@@ -155,3 +155,16 @@ landing/public/img/panel-demo.webm
 /PRODUCT.md
 /ROADMAP-SORO.md
 /SEO-RAPOR.md
+
+# ⚠️⚠️ GERÇEK PİLOT MÜŞTERİ VERİSİ (2026-08-28 denetim bulgusu). `experiments/`
+#    altındaki dosyalar git'e İŞLENMİŞ hâlde şunları taşıyordu: müşteri adı
+#    ("Lagant Yapı", "Karanfil Çiçekçilik"), alan adı, ÜRETİM tenant cuid'i ve o
+#    müşterinin ölçülmüş AI görünürlük skorları (biri 0). Depo bugün private,
+#    yani sızıntı işbirlikçilerle sınırlı; ama depo public olursa ya da bir
+#    işbirlikçi eklenirse bu, müşterinin RIZASIZ yayınlanmış zayıf performans
+#    verisi olur.
+#    ⚠️ Kod tarafında bu dizini okuyan/çalıştıran hiçbir şey YOK, yani üretimde
+#       ölü. Dosyalar diskte duruyor, yalnız takipten çıkarıldı.
+#    ⚠️ GEÇMİŞ TEMİZLENMEDİ: eski commit'lerde veri duruyor ve onu silmek
+#       tarih yeniden yazımı gerektirir (ayrı karar).
+experiments/

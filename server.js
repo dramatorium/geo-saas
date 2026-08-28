@@ -454,7 +454,15 @@ app.use('/mcp', mcpRouter); // durumsuz MCP (geo_audit aracı)
       `localhost:3000/app.html` açma alışkanlığı varsa `/dashboard` kullan;
       `public/app.js` → `normalizeLegacyRoute` zaten o adresi yeniden yazıyordu.
    ⚠️ YENİ BİR NONCE'LU HTML EKLERSEN ADINI BU LİSTEYE DE EKLE. */
-app.get(['/tesekkur.html', '/odeme.html', '/app.html'], (_req, res) => res.status(404).end());
+/* ⚠️ `yazipaneli.html` ve `guncellemepaneli.html` 08-28'de bu listeye EKLENDİ.
+   İkisi de `serveVersionedHtml` ile servis ediliyor (yukarıda, `no-store` ile)
+   ama ham adları listede yoktu: `express.static`e düşüp damgasız ve nonce'suz
+   servis ediliyorlardı, yani aynı belge iki farklı sözleşmeyle çıkıyordu.
+   ⚠️ Bugün dışarıdan tetiklenemiyor (adresler Caddy'nin Express listesinde yok,
+      Next'in 404'üne düşüyor) ve iki belgede satır içi `<script>` de yok, yani
+      CSP kırılmıyor. Yine de bu satırın hemen üstündeki kural ihlal edilmişti;
+      kuralı yazıp uymamak, kuralı hiç yazmamaktan kötü. */
+app.get(['/tesekkur.html', '/odeme.html', '/app.html', '/yazipaneli.html', '/guncellemepaneli.html'], (_req, res) => res.status(404).end());
 
 /* PANEL BETİKLERİ DİZİNE GİRMESİN (08-15 denetim bulgusu).
    Bu dört dosya derlenmeden servis ediliyor: yorumları, ölü kod blokları ve iç

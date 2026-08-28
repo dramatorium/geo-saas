@@ -277,10 +277,50 @@ if (cron.validate(env.FINANCIAL_ANOMALY_CRON)) {
   logger.warn('[anomaly] geçersiz FINANCIAL_ANOMALY_CRON; tarama devre dışı', { cron: env.FINANCIAL_ANOMALY_CRON });
 }
 
+/* ⚠️⚠️ SERT ZAMAN AŞIMI ŞART (2026-08-28 bulgusu). Eskiden yalnız
+   `await Promise.allSettled(workers.map((w) => w.close()))` vardı ve BullMQ
+   `close()` aktif işin BİTMESİNİ bekliyor. Bir `CITATION_SCAN` işi başına
+   120'ye varan sağlayıcı çağrısı düşüyor (5 sorgu x 3 tekrar x 8 motor), yani
+   dakikalar sürüyor. Docker'ın varsayılan penceresi 10 saniye: her deploy'da
+   uçuştaki iş SIGKILL yiyor, BullMQ onu `stalled` sayıp BAŞTAN çalıştırıyor ve
+   120'ye varan ücretli çağrı ile yan etkiler (metrik satırları, alt işler)
+   tekrarlanıyor. Belirtisi tamamen sessiz.
+   ⚠️ İKİ TARAF DA GEREKLİ: burada sert tavan, `docker-compose.yml`de
+      `stop_grace_period`. Yalnız biri konursa ya süreç asılı kalır ya yine
+      SIGKILL yer; gerekçe compose tarafında da yazılı.
+   ⚠️ `server.js` bu deseni zaten uyguluyordu ve JSDoc'u "Worker tarafı zaten
+      benzer biçimde kapanıyor" diyordu; o cümle YANLIŞTI, burada öyle bir
+      sarmal yoktu. Belge ile kodun ayrışması başlı başına bir kusurdu.
+   ⚠️ `unref()`: bu zamanlayıcı tek başına süreci ayakta TUTMAMALI. Kapanış
+      erken biterse `process.exit(0)` zaten çalışır. */
+const KAPANIS_TAVANI_MS = Number(env.WORKER_SHUTDOWN_TIMEOUT_MS) || 25000;
+
+let kapaniyor = false;
 async function shutdown(signal) {
-  logger.info(`[${signal}] worker'lar kapatılıyor...`);
-  await Promise.allSettled(workers.map((w) => w.close()));
-  await prisma.$disconnect();
+  /* ⚠️ İkinci sinyal kapanışı YENİDEN başlatmasın: `docker stop` SIGTERM'den
+     sonra SIGKILL yolluyor ama arada operatör Ctrl+C de basabiliyor. */
+  if (kapaniyor) return;
+  kapaniyor = true;
+  logger.info(`[${signal}] worker'lar kapatılıyor...`, { tavanMs: KAPANIS_TAVANI_MS });
+
+  let zamanAsti = false;
+  const tavan = new Promise((cozumle) => {
+    const t = setTimeout(() => { zamanAsti = true; cozumle(); }, KAPANIS_TAVANI_MS);
+    if (typeof t.unref === 'function') t.unref();
+  });
+
+  await Promise.race([
+    Promise.allSettled(workers.map((w) => w.close())),
+    tavan,
+  ]);
+  if (zamanAsti) {
+    /* ⚠️ Bu satır sessiz kalmamalı: iş yarıda kesildi ve BullMQ onu yeniden
+       çalıştıracak. Tekrarlanan ücretli çağrının kaydı burada. */
+    logger.warn('[shutdown] worker kapanışı zaman aşımına uğradı; uçuştaki iş yarıda kesiliyor', {
+      signal, tavanMs: KAPANIS_TAVANI_MS,
+    });
+  }
+  await Promise.allSettled([prisma.$disconnect()]);
   process.exit(0);
 }
 ['SIGINT', 'SIGTERM'].forEach((s) => process.on(s, () => shutdown(s)));

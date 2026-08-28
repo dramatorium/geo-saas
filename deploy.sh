@@ -72,16 +72,46 @@ saglik_ok() {
   return 0
 }
 
+# ⚠️⚠️⚠️ 2026-08-22 OPS SERTLEŞTİRMESİ BU DOSYAYA HİÇ UĞRAMAMIŞTI (08-28 bulgusu).
+#    Altı düzeltme yalnız `scripts/ops/deploy-local.sh`e (CI yolu) uygulanmış,
+#    operatör menüsünün (`geo.sh` seçenek 1) çağırdığı BU dosya hepsini
+#    taşımaya devam ediyordu. CI yolu düzeldiği için kusur GÖRÜNMEZ olmuştu ama
+#    menüde bir tuş uzaktaydı. Altısı da aşağıda kapatıldı; gerekçelerin tamamı
+#    `deploy-local.sh` içindeki kardeş yorumlarda yazılı.
+
 echo "  · mevcut sürüm yedekleniyor (rollback için)..."
-rm -rf "$DIR/../geo-saas-prev"; mkdir -p "$DIR/../geo-saas-prev"
-rsync -a --exclude='.env' --exclude='Caddyfile' --exclude='incoming.tar.gz' --exclude='.git' ./ "$DIR/../geo-saas-prev/"
+# ⚠️ SIRA: önce yeni kopya, sonra eskisini değiştir. Eskiden `rm -rf` ÖNCE
+#    çalışıyordu; rsync o aralıkta düşerse geri dönülecek kopya HİÇ kalmıyordu.
+# ⚠️ `backups` ve `node_modules` dışlanıyor: yoksa geri alma kopyası altında
+#    düz metin tam veritabanı dökümlerinin İKİNCİ bir kopyası oluşuyordu.
+rm -rf "$DIR/../geo-saas-prev.new"; mkdir -p "$DIR/../geo-saas-prev.new"
+if ! rsync -a --exclude='.env' --exclude='Caddyfile' --exclude='incoming.tar.gz' \
+      --exclude='.git' --exclude='backups' --exclude='node_modules' \
+      ./ "$DIR/../geo-saas-prev.new/"; then
+  rm -rf "$DIR/../geo-saas-prev.new"
+  echo "  ❌ Geri alma kopyası alınamadı; deploy iptal (geri dönülecek kopya olmadan ilerlenmez)."
+  exit 1
+fi
+rm -rf "$DIR/../geo-saas-prev"
+mv "$DIR/../geo-saas-prev.new" "$DIR/../geo-saas-prev"
 
 echo "  · pre-deploy veritabanı yedeği alınıyor..."
-mkdir -p backups
-backup="backups/geosaas-db-predeploy-$(date -u '+%Y%m%dT%H%M%SZ').sql.gz"
-if docker compose exec -T postgres pg_dump -U geosaas -d geosaas </dev/null | gzip -9 > "$backup"; then
+# ⚠️⚠️ AYRI DİZİN: eski ad `backups/geosaas-db-predeploy-*.sql.gz` idi ve
+#    `verify-backup.sh` ile `restore-drill.sh`in globuna UYUYORDU. `ls -1t |
+#    head -1` predeploy dosyasını seçtiği için günlük yedek cron'u haftalarca
+#    ölü kalsa bile tazelik alarmı hiç çalmazdı.
+mkdir -p backups/predeploy
+backup="backups/predeploy/predeploy-$(date -u '+%Y%m%dT%H%M%SZ').sql.gz"
+# ⚠️ `--clean --if-exists`: geri alma hedefi DOLU (api açılışta migration
+#    koşuyor). Bayraksız dump dolu hedefte "relation already exists" ile düşer,
+#    yani bu dosyanın ürettiği yedek felaket anında yüklenemezdi.
+if docker compose exec -T postgres pg_dump --clean --if-exists -U geosaas -d geosaas </dev/null | gzip -9 > "$backup"; then
   chmod 600 "$backup"
-  find backups -type f -name 'geosaas-db-*.sql.gz' -mtime +14 -delete
+  # ⚠️ Saklama süresi ORTAK değişkenden. Sabit `-mtime +14`, `backup-db.sh`teki
+  #    `GEO_BACKUP_KEEP_DAYS` ile çelişiyordu ve desen GÜNLÜK yedekleri de
+  #    kapsıyordu: operatör 30 güne çıkarsa her manuel deploy 15-30 gün arası
+  #    yedekleri sessizce silerdi.
+  find backups/predeploy -type f -name 'predeploy-*.sql.gz' -mtime "+${GEO_BACKUP_KEEP_DAYS:-14}" -delete
   echo "    yedek: $backup"
 else
   rm -f "$backup"
@@ -117,7 +147,14 @@ if [ "$ok" = "1" ]; then
   exit 0
 fi
 
-echo "  ❌ SAĞLIK BAŞARISIZ — OTOMATİK GERİ ALINIYOR (rollback)..."
+echo "  ❌ SAĞLIK BAŞARISIZ, OTOMATİK GERİ ALINIYOR (rollback)..."
+# ⚠️⚠️ BÜTÜNLÜK KAPISI: kopya yoksa ya da boşsa geri alma İPTAL. `--delete` ile
+#    boş bir kaynaktan senkron, üretim ağacını SİLER; yani "geri alıyorum"
+#    diyen komut siteyi tamamen yok edebilirdi.
+if [ ! -d "$DIR/../geo-saas-prev" ] || [ ! -f "$DIR/../geo-saas-prev/package.json" ]; then
+  echo "  🆘 GERİ ALMA İPTAL: geri dönülecek kopya yok ya da eksik. Elle müdahale gerek."
+  exit 1
+fi
 rsync -a --delete --exclude='.env' --exclude='Caddyfile' "$DIR/../geo-saas-prev/" ./
 restart_app || true
 rok=0

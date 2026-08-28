@@ -47,6 +47,19 @@ const SCHEMA = {
     type: 'string',
     required: false,
     default: 'redis://127.0.0.1:6379',
+    /* ⚠️⚠️ `sensitive` (2026-08-28 denetim bulgusu). Bu değer ÜRETİMDE parola
+       taşımak ZORUNDA: `.env.production.example` ve `docker-compose.yml` ikisi
+       de `redis://:<parola>@redis:6379` biçimini emrediyor ve
+       `test/unit/guvenlik-sertlestirme.test.js` bu biçimi test ederek dayatıyor.
+       Bayrak yokken `reportConfig()` her açılışta değeri DÜZ METİN olarak
+       konteyner log'una yazıyordu; `DATABASE_URL` aynı biçimde ve maskeliydi,
+       yani iki kardeşten biri sızıyordu. Parola oradan `docker compose logs`a
+       ve konteynerin JSON log dosyasına düşüyor, api her
+       yeniden başlatmada (deploy, crash-loop) tekrar yazıyordu.
+       ⚠️ Redis erişimi bu üründe KOD ÇALIŞTIRMAYA eşdeğer: compose'un kendi
+          notu tehdidi "kuyruğa iş enjekte edip worker üzerinde çalıştırma"
+          diye tarif ediyor. */
+    sensitive: true,
   },
   JWT_SECRET: {
     type: 'string',
@@ -553,6 +566,24 @@ const SCHEMA = {
     required: false,
     default: 20000,
     min: 500,
+    max: 120000,
+  },
+  /* ⚠️⚠️ WORKER KAPANIŞ TAVANI (2026-08-28). `services/queue/worker.js`
+     kapanırken BullMQ `close()` aktif işin bitmesini bekliyor; bir
+     `CITATION_SCAN` işi başına 120'ye varan sağlayıcı çağrısı düşüyor, yani
+     dakikalar sürebiliyor. Tavan olmadan Docker'ın penceresi dolunca SIGKILL
+     geliyor ve BullMQ işi BAŞTAN çalıştırıyor: ücretli çağrı ve yan etkiler
+     tekrarlanıyor, belirtisi sessiz.
+     ⚠️ `docker-compose.yml` -> `worker.stop_grace_period` BU DEĞERDEN BÜYÜK
+        olmalı (bugün 30 sn), yoksa süreç kendi tavanına varmadan SIGKILL yer
+        ve tavan hiç işe yaramaz. İkisi birlikte anlam taşıyor.
+     ⚠️ Üst sınır 120 sn: daha uzunu "uzun işi bölmek gerekiyor" demektir ve o
+        ayrı bir iş; deploy'u dakikalarca bekletmek çözüm değil. */
+  WORKER_SHUTDOWN_TIMEOUT_MS: {
+    type: 'number',
+    required: false,
+    default: 25000,
+    min: 1000,
     max: 120000,
   },
   // İzole headless render servisi (geo-render-service). BOŞSA render kapalı:

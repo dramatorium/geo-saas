@@ -56,13 +56,39 @@ if [ "$bytes" -lt "$MIN_BYTES" ]; then
 fi
 
 # 4+5) Butunluk + icerik. Sifreli (.enc) yedek once cozulur (passphrase ile).
+# ⚠️⚠️ `pipefail` + `head` TUZAGI (2026-08-28 olcumu). Asagidaki icerik
+#    kontrolleri `gzip -dc ... | head -N | grep -q ...` seklindeydi ve
+#    `set -o pipefail` yuzunden URETIM BOYUTUNDAKI HER YEDEKTE 141 donuyordu:
+#    `grep -q` eslesince erken cikiyor, `head` boruyu kapatiyor, `gzip` SIGPIPE
+#    ile oluyor (141), `pipefail` onu pipeline durumu yapiyor.
+#    OLCULDU (ayni makinede, ayni komut):
+#      500 satirlik dosya   -> exit 0   (bore arabellegi yetiyor, gzip bitiyor)
+#      20.000 satirlik dosya -> exit 141
+#    Yani kontrol KUCUK ORNEKLE denenince "calisiyor" gorunuyor, uretim
+#    boyutunda DAIMA kirmizi. Cron 02:35'te kosuyor: ya her gece sahte KRITIK
+#    alarm gidiyor (alarm sistemine guveni olduren hata sinifi, bu betigin
+#    kardesinin kendi yorumunda yazili), ya da webhook boşsa sinyal sifir bilgi
+#    tasiyor ve gercekten bozuk bir yedek ayirt edilemiyor.
+# ⚠️ COZUM: pipeline durumuna GUVENME. Ust kismi once bir degiskene al (komut
+#    ikamesi `head`i beklemeden tuketiyor, SIGPIPE hic olusmuyor), sonra ayri
+#    bir `grep` calistir. `set +o pipefail` ile gecici kapatmak da ise yarardi
+#    ama o, ayni dosyadaki BASKA pipeline'lari da savunmasiz birakirdi.
+# ⚠️ `dump_ustu` gzip cikisinin ilk N satirini dondurur; gzip patlarsa BOS
+#    doner ve cagiran onu "baslik yok" diye ele alir, yani fail-closed.
+dump_ustu() {
+  # $1: satir sayisi, kalan argumanlar: akisi ureten komut
+  local n="$1"; shift
+  "$@" 2>/dev/null | head -"$n"
+}
+
 case "$latest" in
   *.enc)
     if [ -n "${GEO_BACKUP_ENC_PASSPHRASE:-}" ]; then
       if ! openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$latest" 2>/dev/null | gzip -t 2>/dev/null; then
         notify_fail "sifreli yedek cozulemedi / gzip butunluk basarisiz (passphrase yanlis olabilir). Dosya: $latest"
       fi
-      if ! openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$latest" 2>/dev/null | gzip -dc 2>/dev/null | head -80 | grep -q 'PostgreSQL database dump'; then
+      ust="$(openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$latest" 2>/dev/null | gzip -dc 2>/dev/null | head -80)"
+      if ! printf '%s' "$ust" | grep -q 'PostgreSQL database dump'; then
         notify_fail "sifreli yedek icerigi pg_dump basligi tasimiyor (gecerli dump degil). Dosya: $latest"
       fi
     else
@@ -80,7 +106,8 @@ case "$latest" in
     ;;
   *)
     gzip -t "$latest" 2>/dev/null || notify_fail "gzip butunluk testi basarisiz. Dosya: $latest"
-    if ! gzip -dc "$latest" 2>/dev/null | head -80 | grep -q 'PostgreSQL database dump'; then
+    ust="$(dump_ustu 80 gzip -dc "$latest")"
+    if ! printf '%s' "$ust" | grep -q 'PostgreSQL database dump'; then
       notify_fail "yedek icerigi pg_dump basligi tasimiyor (gecerli dump degil). Dosya: $latest"
     fi
     ;;

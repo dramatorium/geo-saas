@@ -76,7 +76,26 @@ else
 fi
 
 echo "→ [3/4] yeni kod senkronlanıyor (.env + Caddyfile korunuyor)..."
-rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$SRC"/ "$DIR"/
+# ⚠️⚠️ ÇIKIŞ KODU KONTROL EDİLİYOR (2026-08-28 bulgusu). Eskiden kontrolsüzdü:
+#    disk dolu (ENOSPC) ya da izin hatasında rsync yarıda kesiliyor, hata
+#    yutuluyor ve betik devam ediyordu. Sonraki adımda build patlarsa ekrana
+#    "üretim eski sürümde kaldı" yazılıyordu ve o cümle O ANDA YANLIŞTI:
+#    konteynerler eski imajla koşuyor ama ağaç KARIŞIK durumda kalıyor, üstelik
+#    bir sonraki deploy'un `$PREV` yedeği o karışık ağacı fotoğraflıyordu.
+# ⚠️ Hemen yukarıdaki YEDEKLEME rsync'i (adım 1) gerekçesi yazılarak zaten
+#    kontrol ediliyordu; üretime YAZAN asıl çağrı kontrolsüz kalmıştı.
+if ! rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$SRC"/ "$DIR"/; then
+  echo "❌ Kod senkronu BAŞARISIZ (disk dolu ya da izin hatası olabilir)." >&2
+  echo "   Üretim ağacı YARIM KALMIŞ olabilir; geri alma kopyasından yazılıyor..." >&2
+  if [ -d "$PREV" ] && [ -f "$PREV/package.json" ]; then
+    rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$PREV"/ "$DIR"/ \
+      && echo "   ↩️  Ağaç önceki sürüme döndürüldü." >&2 \
+      || echo "   🆘 Geri yazma da başarısız. Elle müdahale gerek." >&2
+  else
+    echo "   🆘 Geri dönülecek kopya yok. Elle müdahale gerek." >&2
+  fi
+  exit 1
+fi
 
 # ⚠️⚠️ SAĞLIK KONTROLÜ ÜÇ NOKTALI — TEK NOKTAYA GERİ DÖNME (08-08 cutover).
 #    Önceden yalnız `$API/api/health` bakılıyordu ve o adres Caddy'de

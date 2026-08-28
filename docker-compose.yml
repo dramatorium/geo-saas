@@ -85,6 +85,18 @@ services:
       - no-new-privileges:true
     env_file: .env
     command: node services/queue/worker.js
+    # ⚠️⚠️ KAPANIŞ PENCERESİ (2026-08-28 bulgusu). Varsayılan 10 saniyeydi ve
+    #    her deploy'da uçuştaki iş SIGKILL yiyordu: BullMQ onu `stalled` sayıp
+    #    BAŞTAN çalıştırıyor, bir `CITATION_SCAN` başına 120'ye varan ücretli
+    #    sağlayıcı çağrısı ve yinelenen metrik satırı üretiliyordu. Belirtisi
+    #    tamamen sessiz.
+    # ⚠️ İKİ TARAF DA GEREKLİ: buradaki pencere ile `services/queue/worker.js`
+    #    içindeki sert tavan (WORKER_SHUTDOWN_TIMEOUT_MS, varsayılan 25 sn)
+    #    birlikte çalışıyor. Pencere tavandan BÜYÜK olmalı, yoksa süreç kendi
+    #    tavanına varmadan SIGKILL yer ve tavan hiç işe yaramaz.
+    # ⚠️ Sonsuza uzatmak ÇÖZÜM DEĞİL: uzun işi bölmek gerekiyorsa o ayrı bir iş.
+    #    30 saniye, tavanın üstünde kalan en küçük makul değer.
+    stop_grace_period: 30s
     depends_on:
       - api
       - postgres
