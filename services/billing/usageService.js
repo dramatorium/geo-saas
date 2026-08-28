@@ -194,15 +194,80 @@ function operationQuota(limits, operation) {
   return 0;
 }
 
-async function usageCount(tx, { workspaceId, operation, periodKey }) {
+/**
+ * ONBOARDING (site slotu) bu planda ÖMÜR BOYU mu sayılıyor?
+ *
+ * ⚠️⚠️ YALNIZ FREE. Kademe adı sabit yazılıyor çünkü soru bir limit değil bir ÜRÜN
+ *    kararı: `config/plans.js` FREE'yi "ömür boyu 1 kurulum" diye satıyor
+ *    (rakip baseline taramasının yorumunda birebir şöyle yazıyor: "FREE'de bu
+ *    ömür boyu bir kez olur"), ücretli paketler ise EŞZAMANLI site tavanı satıyor.
+ * ⚠️⚠️ ÜCRETLİ PAKETLER BİLEREK KAPSAM DIŞI: ömür boyu sayaç orada müşteriyi
+ *    KİLİTLERDİ. AGENCY 25 site demek; bir ajans bir yıl içinde müşteri girip
+ *    çıktıkça 25'ten fazla kurulum yapar ve max() kuralı 26. kurulumda kapıyı
+ *    kapatırdı. Meşru site silip yeniden ekleme ücretli pakette normal kullanım,
+ *    FREE'de ise ödemeden sınırsız sağlayıcı çağrısı üretmenin yolu.
+ * ⚠️ KADEME YÜKSELİNCE KİLİT AÇILIYOR: FREE'de biriken ömür boyu sayaç PRO'ya
+ *    geçince hiç okunmuyor, yani "önce dene sonra al" yolu kapanmıyor.
+ * ⚠️ TERS YÖN (ücretliden FREE'ye düşen ve TÜM sitelerini silen müşteri) FREE
+ *    slotunu geri alamaz; nadir ve bilinçli. Reddin log satırı kırılımı
+ *    (`canli`/`omurBoyu`) yazıyor ki destek bunu tahminle değil ölçerek görsün.
+ * ⚠️ Plan bilinmiyorsa FREE sayılıyor (fail-closed), `sayisalKota` ile aynı duruş.
+ */
+function onboardingOmurBoyuMu(plan) {
+  return String(plan || 'FREE').toUpperCase() === 'FREE';
+}
+
+/**
+ * Site slotu kullanımı: canlı tenant, ömür boyu kurulum ve bekleyen rezervasyon.
+ *
+ * ⚠️⚠️ NEDEN ÖMÜR BOYU BİLEŞEN VAR (08-28 denetim bulgusu, ölçülmüş sağlayıcı
+ *    maliyeti). Sayım YALNIZ canlı tenant + RESERVED idi; site silme ise SERT
+ *    silme (`deleteTenant`). Yani FREE hesap "site ekle -> sil -> tekrar ekle"
+ *    döngüsüyle kurulum slotunu SINIRSIZ kez açabiliyordu. Her tur kurulumun
+ *    kendi maliyetini yakıyor: rakip başına baseline atıf taraması (5 sorgu ×
+ *    3 tekrar × etkin motor ≈ 40 sağlayıcı çağrısı) + yorum/sameAs/SSS için
+ *    birkaç LLM çağrısı. Rakip baseline taraması HİÇBİR rezervasyon taşımıyor,
+ *    yani o taraf ölçüm kovasıyla da frenlenmiyordu; tek fren site slotuydu ve
+ *    slot geri dönüştürülebiliyordu.
+ * ⚠️ `UsageEvent` satırı KALICI marker: `operation:'ONBOARDING'` + `periodKey:'sites'`
+ *    retention'da bilerek silinmiyor (`services/maintenance/retention.js` →
+ *    `PERMANENT_PERIOD_KEYS`). Sayacın taşıyıcısı bu.
+ * ⚠️ BÜYÜĞÜ ALINIYOR (toplam DEĞİL): tüketilmiş her kurulumun bir de canlı
+ *    tenant'ı var; toplasaydık normal kullanan müşteri kendi sitesi yüzünden iki
+ *    kez sayılır ve kapı ilk kurulumdan sonra kapanırdı.
+ * ⚠️ RESERVED AYRICA EKLENİYOR: uçuşta olan kurulumun ne canlı tenant'ı ne de
+ *    olayı var; eşzamanlı iki kurulum isteğinin ikisinin birden geçmesini
+ *    engelleyen tek şey bu.
+ * ⚠️ BAŞARISIZ KURULUM SLOTU YAKMIYOR: olay yalnız iş başarıyla bitince
+ *    (`consumeUsageReservation`) yazılıyor, yarıda kalan rezervasyon RELEASED
+ *    oluyor. Yani "sitem eklenmedi ama hakkım gitti" hâli oluşmuyor.
+ */
+async function onboardingKullanimi(tx, { workspaceId, operation, periodKey, plan }) {
+  const omurBoyuSayilir = onboardingOmurBoyuMu(plan);
+  const [canli, rezerve, omurBoyu] = await Promise.all([
+    tx.tenant.count({ where: { workspaceId, isActive: true } }),
+    tx.usageReservation.count({
+      where: { workspaceId, operation, periodKey, status: 'RESERVED' },
+    }),
+    omurBoyuSayilir
+      ? tx.usageEvent.count({ where: { workspaceId, operation, periodKey } })
+      : Promise.resolve(0),
+  ]);
+  return {
+    kullanilan: Math.max(canli, omurBoyu) + rezerve,
+    kirilim: { canli, omurBoyu, rezerve, omurBoyuSayilir },
+  };
+}
+
+/**
+ * Kullanılan hak + kırılımı.
+ * ⚠️ Kırılım DÖNÜŞ DEĞERİNDE, ikinci bir sayım turu açmamak için: reddi loglayan
+ *    satır "neden dolu" sorusunu ek sorgu atmadan cevaplayabilsin.
+ * @returns {Promise<{kullanilan:number, kirilim:object}>}
+ */
+async function usageCount(tx, { workspaceId, operation, periodKey, plan = null }) {
   if (operation === USAGE_OPERATIONS.ONBOARDING) {
-    const [sites, reserved] = await Promise.all([
-      tx.tenant.count({ where: { workspaceId, isActive: true } }),
-      tx.usageReservation.count({
-        where: { workspaceId, operation, periodKey, status: 'RESERVED' },
-      }),
-    ]);
-    return sites + reserved;
+    return onboardingKullanimi(tx, { workspaceId, operation, periodKey, plan });
   }
 
   const operations = MANUAL_OPERATIONS.includes(operation) ? MANUAL_OPERATIONS : [operation];
@@ -212,7 +277,7 @@ async function usageCount(tx, { workspaceId, operation, periodKey }) {
       where: { workspaceId, operation: { in: operations }, periodKey, status: 'RESERVED' },
     }),
   ]);
-  return consumed + reserved;
+  return { kullanilan: consumed + reserved, kirilim: { tuketilen: consumed, rezerve: reserved } };
 }
 
 async function serializable(fn) {
@@ -253,10 +318,18 @@ export async function reserveUsage({
     const limits = access.limits;
     const quota = operationQuota(limits, operation);
     const periodKey = periodKeyFromLimits(limits, operation);
-    const used = await usageCount(tx, { workspaceId, operation, periodKey });
+    /* ⚠️ `plan` GEÇİLMEK ZORUNDA: ONBOARDING sayımı kademeye göre ömür boyu
+       bileşen ekliyor (bkz. `onboardingOmurBoyuMu`). Geçilmezse FREE sayılır,
+       yani fail-closed. */
+    const { kullanilan: used, kirilim } = await usageCount(tx, {
+      workspaceId, operation, periodKey, plan: access.plan,
+    });
     if (used + amount > quota) {
+      /* ⚠️ KIRILIM DA YAZILIYOR: "site slotu neden kapalı" sorusunun cevabı canlı
+         site sayısı mı yoksa ömür boyu sayaç mı, destek tarafında ilk sorulan şey
+         bu (silinmiş site listede görünmüyor, müşteri "hiç sitem yok" diyor). */
       logger.warn('[usage] plan limiti dolu', {
-        workspaceId, plan: access.plan, packageId: access.packageId, operation, used, quota,
+        workspaceId, plan: access.plan, packageId: access.packageId, operation, used, quota, ...kirilim,
       });
       return null;
     }
@@ -567,11 +640,17 @@ export async function getWorkspaceUsage(workspaceId) {
   const draftPeriodKey = periodKeyFromLimits(limits, USAGE_OPERATIONS.CONTENT_DRAFT);
   const boostPeriodKey = periodKeyFromLimits(limits, USAGE_OPERATIONS.BOOST_RUN);
   const [
-    sitesUsed, sitesReserved, manualUsed, manualReserved, draftUsed, draftReserved, boostUsed, boostReserved,
+    siteOlcum, manualUsed, manualReserved, draftUsed, draftReserved, boostUsed, boostReserved,
   ] = await Promise.all([
-    prisma.tenant.count({ where: { workspaceId, isActive: true } }),
-    prisma.usageReservation.count({
-      where: { workspaceId, operation: USAGE_OPERATIONS.ONBOARDING, periodKey: 'sites', status: 'RESERVED' },
+    /* ⚠️⚠️ KAPIYLA AYNI SAYIM (08-28). Panel eskiden yalnız canlı tenant
+       sayıyordu; kapı ömür boyu bileşen alarak reddedince müşteri "0/1 site
+       kullandım" görüp 402 alıyor olacaktı. İki sayaca izin vermek, panelin
+       yalan söylediği bir hâl üretir; sayan tek yer `onboardingKullanimi`. */
+    onboardingKullanimi(prisma, {
+      workspaceId,
+      operation: USAGE_OPERATIONS.ONBOARDING,
+      periodKey: 'sites',
+      plan: access.plan,
     }),
     prisma.usageEvent.count({
       where: { workspaceId, operation: { in: MANUAL_OPERATIONS }, periodKey: manualPeriodKey },
@@ -600,10 +679,20 @@ export async function getWorkspaceUsage(workspaceId) {
     packageId: access.packageId,
     limits,
     sites: {
-      used: sitesUsed,
-      reserved: sitesReserved,
+      /* ⚠️ `used` = canlı site ile ömür boyu kurulumun BÜYÜĞÜ (kapıyla aynı
+         kural). Ücretli pakette ömür boyu bileşen 0'dır, yani sayı değişmez. */
+      used: Math.max(siteOlcum.kirilim.canli, siteOlcum.kirilim.omurBoyu),
+      reserved: siteOlcum.kirilim.rezerve,
       limit: limits.sites,
-      remaining: Math.max(0, limits.sites - sitesUsed - sitesReserved),
+      remaining: Math.max(0, limits.sites - siteOlcum.kullanilan),
+      /* ⚠️ FREE'de dönem ÖMÜR BOYU: `middleware/usageGuard.js` cümleyi buradan
+         kuruyor ve alan olmadan "Bu dönemki site ekleme hakkınız doldu" diyordu,
+         yani müşteri hakkın bir sonraki ay yenileneceğini sanıyordu. */
+      period: siteOlcum.kirilim.omurBoyuSayilir ? 'LIFETIME' : null,
+      /* ⚠️ Panel "silinmiş site slotu geri gelmiyor" durumunu açıklayabilsin diye
+         canlı site sayısı ayrıca duruyor: `used` ile farkı tam olarak silinmiş
+         kurulum sayısıdır. */
+      canliSite: siteOlcum.kirilim.canli,
     },
     manualScans: {
       used: manualUsed,

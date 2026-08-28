@@ -12,7 +12,12 @@
 
 import { AppError } from './errorHandler.js';
 import { getWorkspaceUsage, reserveUsage } from '../services/billing/usageService.js';
-import { getBillingPackage } from '../config/plans.js';
+/* ⚠️⚠️ `getAnyPackage`, `getBillingPackage` DEĞİL (08-28 denetim bulgusu):
+   `getBillingPackage` tek çekim (banka kartı) paketlerini ve bayrağa bağlı test
+   aboneliğini GÖREMİYOR. 402 gövdesindeki `packageName` o müşterilerde null
+   kalıyordu ve "Planınız site ekleme içermiyor" gibi paket adı olmayan bir cümle
+   çıkıyordu. Gerekçenin tamamı `middleware/planAccess.js` başında. */
+import { getAnyPackage } from '../config/plans.js';
 
 /** Sorgu dizesi taşımayan, kalıp-bazlı istek tanımlayıcısı. */
 function rotaKalibi(req) {
@@ -67,7 +72,7 @@ export function kotaDolduAyrintisi(operation, usage) {
   }
   const limit = Number(kova.limit) || 0;
   const kullanilan = (Number(kova.used) || 0) + (Number(kova.reserved) || 0);
-  const paket = usage?.packageId ? getBillingPackage(usage.packageId) : null;
+  const paket = usage?.packageId ? getAnyPackage(usage.packageId) : null;
   /* Limit 0 = bu hak pakette HİÇ YOK. Bu bir kota değil kapsam sorunu; "yenilenir"
      demek yalan olurdu. (Plan kapısı normalde daha önce 403 veriyor; burası o
      kapının unutulduğu ya da hiç konmadığı uçlar için emniyet.) */

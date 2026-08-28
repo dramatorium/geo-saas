@@ -1,5 +1,14 @@
 import prisma from '../services/db/prisma.js';
-import { getBillingPackage, getPlanLimits } from '../config/plans.js';
+/* ⚠️⚠️ `getAnyPackage`, `getBillingPackage` DEĞİL (08-28 denetim bulgusu).
+   `getBillingPackage` YALNIZ `BILLING_PACKAGES`e (abonelik kataloğu) bakıyor.
+   Tek çekim (banka kartı) paketleri `ONE_TIME_PACKAGES`te ve ₺100 sembolik test
+   aboneliği de bayrağa bağlı ayrı üretiliyor; ikisi de bulunamıyordu. Sonuç:
+   403 gövdesinde `packageName: null` dönüyordu ve panel "hangi paket bu özelliği
+   kapattı" cümlesini yazamıyordu, yani ₺120.000 ödemiş tek çekim müşterisi
+   yükseltme çağrısı görüyordu. `config/plans.js` bunun için `getAnyPackage`
+   yazmış ve yorumunda "yetki kapıları bunu kullanmalı" diyor; kapılar
+   kullanmıyordu. Aynı düzeltme `middleware/usageGuard.js`te de var. */
+import { getAnyPackage, getPlanLimits } from '../config/plans.js';
 import { getTenantPlanAccess, getWorkspacePlanAccess } from '../services/billing/planLimits.js';
 import logger from '../services/logger.js';
 import { AppError } from './errorHandler.js';
@@ -104,7 +113,7 @@ export function requirePlanFeature(feature, { enAz = 1 } = {}) {
       const deger = access.limits[feature];
       if (!limitYeterli(deger, enAz, feature)) {
         const kapatan = kapatanKaynak(access, feature, enAz);
-        const paket = kapatan === 'PAKET' ? getBillingPackage(access.packageId) : null;
+        const paket = kapatan === 'PAKET' ? getAnyPackage(access.packageId) : null;
         /* ⚠️ Cümle KAYNAĞA göre: paket kapattıysa "abonelik alın" demek yanlış
            (müşteri zaten ödüyor). Paket adı katalogtan geliyor, uydurulmuyor. */
         const mesaj = kapatan === 'PAKET'
@@ -189,7 +198,7 @@ export async function assertTenantInjectorAccess(tenantId) {
           workspace'te "bu paket injector içermiyor" diyordu; oysa PAKET içeriyor,
           kapatan KADEME. Aynı ayrım `requirePlanFeature`ta da var. */
     const kapatan = kapatanKaynak(access, 'injector');
-    const paket = kapatan === 'PAKET' ? getBillingPackage(access.packageId) : null;
+    const paket = kapatan === 'PAKET' ? getAnyPackage(access.packageId) : null;
     const mesaj = kapatan === 'PAKET'
       ? `${paket?.name || 'Bu paket'} paketi ${ozellikAdi('injector')} içermiyor. Yükseltme için destekle iletişime geçin.`
       : 'Injector yalnız PRO ve AGENCY aboneliklerinde kullanılabilir.';

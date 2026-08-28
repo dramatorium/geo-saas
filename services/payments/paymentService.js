@@ -140,7 +140,15 @@ export async function createCheckout({ workspaceId, userId, packageId, billingPr
   if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
 
   const [workspace, user] = await Promise.all([
-    prisma.workspace.findUnique({ where: { id: workspaceId }, select: { id: true, name: true, plan: true } }),
+    /* ⚠️ `planSource`/`planPaidUntil`/`planPackageId` ŞART: aşağıdaki tek çekim
+       kapısı bunlar olmadan karar veremez ve seçilmezlerse `undefined` gelip kapı
+       sessizce açılır (aynı ders `planExpiry.tekCekimSuresiniUzat`ta da yazılı). */
+    prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: {
+        id: true, name: true, plan: true, planSource: true, planPaidUntil: true, planPackageId: true,
+      },
+    }),
     prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, workspaceId: true } }),
   ]);
   if (!workspace) throw new AppError('Workspace bulunamadı.', 404);
@@ -149,6 +157,43 @@ export async function createCheckout({ workspaceId, userId, packageId, billingPr
   const existing = await prisma.billingSubscription.findUnique({ where: { workspaceId } });
   if (existing && ['ACTIVE', 'PENDING', 'UNPAID'].includes(existing.status)) {
     throw new AppError('Bu workspace için mevcut bir abonelik var. Plan değişikliği için destekle iletişime geçin.', 409);
+  }
+
+  /* ⚠️⚠️ ÖDENMİŞ VE SÜRESİ DEVAM EDEN TEK ÇEKİM PAKETİNİN ÜSTÜNE ABONELİK
+     SATILMIYOR (08-28 denetim bulgusu, ölçülmüş süre kaybı). Bu uç yalnız
+     `billingSubscription` satırına bakıyordu; kardeş uç `createOneTimeCheckout`
+     TERS yönde tam bu kapıyı taşıyor ve simetrisi eksikti.
+     Ölçülen sıra:
+       1) müşteri ₺120.000 yıllık tek çekim öder -> planPaidUntil = +12 ay
+       2) ertesi ay abonelik başlatır
+       3) `provisionSubscriptionCheckout` -> `abonelikDevraldi` -> planPaidUntil NULL
+     Kalan 11 ay ödenmiş süre kayıtsız siliniyor ve geri dönüş yolu yok:
+     `suresiDolanPlanlariDusur` yetkiyi yalnız DARALTIYOR.
+     ⚠️ KAPI ÖDEMEDEN ÖNCE, çünkü parayı alıp sonra "kalan süreni sildim" demek
+        dürüst değil; aynı gerekçe kardeş kapının yorumunda da yazılı.
+     ⚠️ AYNI PAKET DE ENGELLİ (kardeş kapıdan farkı bu): orada süre BİRİKİYOR,
+        burada abonelik devri süreyi SIFIRLIYOR, yani "aynı paketin yenilenmesi
+        serbest" istisnası bu yönde müşteri lehine değil.
+     ⚠️ Süresi DOLMUŞ tek çekim engel değil: `tekCekimKorumasiVar` yalnız ileri
+        tarihli `planPaidUntil` için true dönüyor. */
+  if (tekCekimKorumasiVar(workspace)) {
+    logger.warn('[billing] abonelik checkout reddedildi: ödenmiş tek çekim süresi devam ediyor', {
+      workspaceId,
+      istenenPaket: pkg.id,
+      mevcutPaket: workspace.planPackageId || null,
+      planPaidUntil: workspace.planPaidUntil,
+    });
+    throw new AppError(
+      'Ödemesi devam eden tek çekim paketiniz var; abonelik başlatmak kalan sürenizi siler. '
+      + 'Süreniz dolmadan geçiş için destekle iletişime geçin.',
+      409,
+      {
+        code: 'ONE_TIME_ACTIVE',
+        mevcutPaket: workspace.planPackageId || null,
+        istenenPaket: pkg.id,
+        bitis: workspace.planPaidUntil,
+      },
+    );
   }
   const reference = pricingPlanReference(pkg);
   if (!reference) throw new AppError(`${pkg.plan} abonelik fiyat planı Iyzico üzerinde yapılandırılmamış.`, 503);
@@ -330,13 +375,41 @@ export async function processOneTimeCallback({ token }) {
     && String(sonuc?.status || '').toLowerCase() === 'success';
 
   if (!basarili) {
-    await prisma.payment.update({
-      where: { id: payment.id },
+    /* ⚠️⚠️ FAILED YAZIMI DA KOŞULLU (08-28 denetim bulgusu, ölçülmüş para kaybı).
+       Bu satır `prisma.payment.update` ile FAILED'i KOŞULSUZ yazıyordu, oysa
+       aşağıdaki başarı geçişi yalnız PENDING kabul ediyordu. Callback ucu kimlik
+       doğrulamasız (iyzico çağırabilsin diye, bilinçli) ve `checkoutToken`
+       istemciye dönüyor; yani ödeme tamamlanmadan tetiklenen TEK bir erken
+       callback satırı FAILED'e yakıyordu. Sonra müşteri gerçekten ödüyor, para
+       çekiliyor, ikinci callback geliyor ve `updateMany({status:'PENDING'})`
+       count 0 dönüyor: plan verilmiyor, fatura açılmıyor, onay e-postası
+       gitmiyor. Hiçbir yerde hata görünmüyor, yalnız para gidiyor.
+       Kapı artık iki yönlü: FAILED YALNIZ PENDING satıra yazılır (burası),
+       başarı geçişi ise FAILED'ten de kabul edilir (aşağıda, ileri yön). */
+    const damga = await prisma.payment.updateMany({
+      where: { id: payment.id, status: 'PENDING' },
       data: { status: 'FAILED', rawPayload: sonuc },
     });
+    /* ⚠️ Sağlayıcı hatasını YUTMA: iyzico'nun kendi kodu ve mesajı log'a düşsün.
+       08-13'te `errorCode` hiçbir yere yazılmadığı için checkout arızası
+       günlerce yanlış katmanda arandı; Sentry yalnız genel mesajı gösteriyordu. */
     logger.warn('[billing] tek çekim başarısız', {
-      paymentId: payment.id, paymentStatus: sonuc?.paymentStatus, errorCode: sonuc?.errorCode,
+      paymentId: payment.id,
+      paymentStatus: sonuc?.paymentStatus,
+      errorCode: sonuc?.errorCode,
+      errorMessage: sonuc?.errorMessage || null,
+      damgalandi: damga.count === 1,
     });
+    if (damga.count !== 1) {
+      /* Satır PENDING değildi. İki hâl var ve ikisi de "başarısız" DEĞİL:
+         ya paralel bir koşu PAID yaptı (bu yanıtın müşteriye ödemesi başarısız
+         demesi yanlış olurdu), ya da satır zaten FAILED (tekrar). */
+      const mevcut = await prisma.payment.findUnique({ where: { id: payment.id } });
+      if (mevcut?.status === 'PAID') {
+        logger.warn('[billing] başarısız callback PAID satırı bozmadı', { paymentId: payment.id });
+        return { payment: publicPayment(mevcut), alreadyProcessed: true };
+      }
+    }
     return { payment: null, failed: true, reason: sonuc?.errorMessage || null };
   }
 
@@ -349,12 +422,16 @@ export async function processOneTimeCallback({ token }) {
   const beklenen = Number(pkg.priceTRY);
   const odenen = Number(sonuc?.paidPrice ?? sonuc?.price ?? NaN);
   if (!Number.isFinite(odenen) || odenen + 0.01 < beklenen) {
-    await prisma.payment.update({
-      where: { id: payment.id },
+    /* ⚠️ Yukarıdaki FAILED yazımıyla AYNI koşullu kapı ve aynı gerekçe: PAID bir
+       satır geriye çevrilmiyor, PENDING olmayan satıra dokunulmuyor.
+       ⚠️ TUTAR DOĞRULAMASI GEVŞETİLMEDİ: eksik ödemede plan yine VERİLMİYOR ve
+          409 fırlıyor; değişen tek şey hangi satıra damga vurulduğu. */
+    const damga = await prisma.payment.updateMany({
+      where: { id: payment.id, status: 'PENDING' },
       data: { status: 'FAILED', rawPayload: sonuc },
     });
     logger.error('[billing] tek çekim TUTAR UYUŞMUYOR, plan verilmedi', {
-      paymentId: payment.id, beklenen, odenen,
+      paymentId: payment.id, beklenen, odenen, damgalandi: damga.count === 1,
     });
     throw new AppError('Ödeme tutarı beklenenle uyuşmuyor.', 409);
   }
@@ -386,8 +463,16 @@ export async function processOneTimeCallback({ token }) {
      ⚠️ Fatura ve e-posta İŞLEMİN DIŞINDA kalıyor (aşağıda): ikisi de ağ işi ve
         işlemi uzatmaları kilit süresini büyütürdü; hataları zaten yutuluyor. */
   const islem = await prisma.$transaction(async (tx) => {
+    /* ⚠️⚠️ `FAILED` DE KABUL EDİLİYOR, YALNIZ `PENDING` DEĞİL (08-28 bulgusu).
+       Erken/geçersiz bir callback satırı FAILED'e yakmış olabiliyordu ve o
+       satırdan geri dönüş yolu yoktu: müşteri sonra gerçekten ödese bile geçiş
+       count 0 döner, plan verilmez, fatura açılmaz, e-posta gitmez. Ödenmiş
+       paranın plana dönüşmesi FAILED'ten de mümkün olmalı.
+       ⚠️ İDEMPOTENCY KAPISI YİNE `PAID`: listede PAID YOK, yani plan ikinci kez
+          verilemez ve süre iki kez uzayamaz (08-18'de ölçülen 5 paralel callback
+          = 5 ay hatası açılmıyor). Geçiş TEK YÖNLÜ: PENDING|FAILED -> PAID. */
     const gecis = await tx.payment.updateMany({
-      where: { id: payment.id, status: 'PENDING' },
+      where: { id: payment.id, status: { in: ['PENDING', 'FAILED'] } },
       data: { status: 'PAID', paidAt: new Date(), planGranted: pkg.plan, rawPayload: sonuc },
     });
     if (gecis.count !== 1) return { kazandi: false };
@@ -560,35 +645,109 @@ export async function processIyzicoSubscriptionWebhook({ payload, signature }) {
 
   const sonuc = await prisma.$transaction(async (tx) => {
     const existingPayment = await tx.payment.findUnique({ where: { providerRef: payload.orderReferenceCode } });
-    if (existingPayment) return { payment: existingPayment, provisioned: false, idempotentReplay: true };
+    /* ⚠️⚠️ İDEMPOTENCY ANAHTARI ARTIK SONUCU DA AYIRIYOR (08-28 bulgusu; CONTEXT
+       kaydında (b) şıkkı olarak açık bırakılmıştı). Eski hâl `existingPayment`
+       bulunca KOŞULSUZ erken dönüyordu, yani aynı `orderReferenceCode` için gelen
+       İKİNCİ olay her zaman yutuluyordu. iyzico dunning'de tam bunu yapıyor:
+       önce `subscription.order.failure`, retry tahsil edince AYNI sipariş için
+       `subscription.order.success`. Ölçülen sonuç: Payment FAILED kalıyor,
+       `billingSubscription` güncellenmiyor, plan yazılmıyor, fatura AÇILMIYOR,
+       onay e-postası GİTMİYOR ve `FAILED_PAYMENT_SPIKE` monitörü şişiyor.
+       Yeni kural: kapı `PAID`de kapalı (plan/fatura ikinci kez üretilmesin),
+       FAILED satır ise İLERİ geçişe açık. */
+    if (existingPayment?.status === 'PAID') {
+      return { payment: existingPayment, provisioned: false, idempotentReplay: true };
+    }
+    if (existingPayment && !success) {
+      /* Başarısız olayın tekrarı: satır zaten FAILED, değişecek bir şey yok.
+         ⚠️ Abonelik durumunu burada GÜNCELLEMİYORUZ; ilk olay zaten yazdı ve
+            aynı bildirimin tekrarı yeni bilgi taşımıyor. */
+      return {
+        payment: existingPayment, provisioned: false, failed: true, idempotentReplay: true,
+      };
+    }
     const pkg = getAnyPackage(subscription.packageId);
     if (!pkg || pkg.billingType !== 'SUBSCRIPTION') throw new AppError('Abonelik paketi katalogda bulunamadı.', 409);
 
-    const payment = await tx.payment.create({
-      data: {
-        id: newPaymentId(),
-        workspaceId: subscription.workspaceId,
-        provider: PROVIDER,
+    /* ⚠️⚠️ ÇEKİLEN TUTAR. Yenileme dönemlerinde abonelik giriş planında da
+       olabilir liste planında da (`abonelikYukseltme` 3. aydan sonra taşıyor);
+       hangisindeyse tutar odur. Sabit `priceTRY` yazmak, ilk üç dönemde deftere
+       ödenmemiş bir tutar yazmaktı.
+       ⚠️ Referans önce sağlayıcının döndürdüğü detaydan, yoksa bizim
+          sakladığımız abonelik satırından okunuyor. */
+    const tutar = formatTRY(cekilenTutar(
+      pkg,
+      detail.pricingPlanReferenceCode || subscription.pricingPlanReferenceCode,
+    ));
+
+    /* ⚠️⚠️ İLERİ GEÇİŞ YALNIZ BU ABONELİĞE AİT SATIRDA. `Payment.providerRef`
+       TÜM ödemelerde tekil (tek çekim jetonu da aynı kolonda duruyor), yani
+       kuramsal bir çakışmada bu yol bir TEK ÇEKİM satırını abonelik ödemesine
+       çevirebilirdi. Tek çekim kardeşi de aynı kapıyı taşıyor
+       (`billingType !== 'ONE_TIME'` -> 409). Eşleşmiyorsa DOKUNMUYORUZ. */
+    const ileriGecisUygun = Boolean(existingPayment)
+      && existingPayment.billingType === 'SUBSCRIPTION'
+      && existingPayment.workspaceId === subscription.workspaceId;
+    if (existingPayment && !ileriGecisUygun) {
+      logger.error('[billing] yenileme sipariş referansı BAŞKA bir ödemeye ait, dokunulmadı', {
         providerRef: payload.orderReferenceCode,
+        satirTuru: existingPayment.billingType,
+        satirWorkspace: existingPayment.workspaceId,
+        abonelikWorkspace: subscription.workspaceId,
+      });
+      return { payment: existingPayment, provisioned: false, idempotentReplay: true };
+    }
+
+    let payment;
+    if (existingPayment) {
+      /* FAILED -> PAID İLERİ GEÇİŞİ (dunning retry tahsil etti).
+         ⚠️ KOŞULLU `updateMany`, koşulsuz `update` DEĞİL: iki webhook aynı anda
+            düşerse yalnız bir koşu kazanmalı, yoksa fatura ve onay e-postası
+            ikilenir (aynı desen tek çekim callback'inde de var).
+         ⚠️ Tutar da yeniden yazılıyor: başarısız dönemle başarılı dönem arasında
+            abonelik giriş planından liste planına taşınmış olabilir; deftere
+            gerçekten çekilen tutar yazılmalı. */
+      const gecis = await tx.payment.updateMany({
+        where: { id: existingPayment.id, status: { in: ['PENDING', 'FAILED'] } },
+        data: {
+          status: 'PAID',
+          planGranted: pkg.plan,
+          amount: tutar,
+          rawPayload: { webhook: payload, detail: detailResult },
+          paidAt: new Date(),
+        },
+      });
+      if (gecis.count !== 1) {
+        const guncel = await tx.payment.findUnique({ where: { id: existingPayment.id } });
+        logger.warn('[billing] yenileme ileri geçişi yarışı kaybedildi', {
+          providerRef: payload.orderReferenceCode, durum: guncel?.status || null,
+        });
+        return { payment: guncel, provisioned: false, idempotentReplay: true };
+      }
+      payment = await tx.payment.findUnique({ where: { id: existingPayment.id } });
+      logger.warn('[billing] başarısız yenileme SONRADAN tahsil edildi, ödeme PAID yapıldı', {
+        providerRef: payload.orderReferenceCode,
+        workspaceId: subscription.workspaceId,
         packageId: pkg.id,
-        billingType: 'SUBSCRIPTION',
-        /* ⚠️⚠️ ÇEKİLEN TUTAR. Yenileme dönemlerinde abonelik giriş planında da
-           olabilir liste planında da (`abonelikYukseltme` 3. aydan sonra
-           taşıyor); hangisindeyse tutar odur. Sabit `priceTRY` yazmak, ilk üç
-           dönemde deftere ödenmemiş bir tutar yazmaktı.
-           ⚠️ Referans önce sağlayıcının döndürdüğü detaydan, yoksa bizim
-              sakladığımız abonelik satırından okunuyor. */
-        amount: formatTRY(cekilenTutar(
-          pkg,
-          detail.pricingPlanReferenceCode || subscription.pricingPlanReferenceCode,
-        )),
-        currency: 'TRY',
-        status: success ? 'PAID' : 'FAILED',
-        planGranted: success ? pkg.plan : null,
-        rawPayload: { webhook: payload, detail: detailResult },
-        paidAt: success ? new Date() : null,
-      },
-    });
+      });
+    } else {
+      payment = await tx.payment.create({
+        data: {
+          id: newPaymentId(),
+          workspaceId: subscription.workspaceId,
+          provider: PROVIDER,
+          providerRef: payload.orderReferenceCode,
+          packageId: pkg.id,
+          billingType: 'SUBSCRIPTION',
+          amount: tutar,
+          currency: 'TRY',
+          status: success ? 'PAID' : 'FAILED',
+          planGranted: success ? pkg.plan : null,
+          rawPayload: { webhook: payload, detail: detailResult },
+          paidAt: success ? new Date() : null,
+        },
+      });
+    }
     await tx.billingSubscription.update({
       where: { subscriptionReferenceCode: payload.subscriptionReferenceCode },
       data: {

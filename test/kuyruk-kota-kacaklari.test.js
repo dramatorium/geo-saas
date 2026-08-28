@@ -30,8 +30,8 @@ import prisma from '../services/db/prisma.js';
 import { processCitationScan } from '../services/queue/processors/citationScannerProcessor.js';
 import { ilkTaramaHakkiniAyir } from '../services/queue/processors/onboardingProcessor.js';
 import { enqueueCitationScan } from '../services/queue/index.js';
-import { setTrackerStatus } from '../services/queue/jobTracker.js';
-import { ATLAMA_DURUMU, ATLAMA_KODLARI, atlamaCoz } from '../services/queue/jobSkip.js';
+import { markTrackerFinished, setTrackerStatus } from '../services/queue/jobTracker.js';
+import { ATLAMA_DURUMU, ATLAMA_KODLARI, atlamaCoz, sonucAtlamasi } from '../services/queue/jobSkip.js';
 import { yenidenUretimAkisi } from '../controllers/queryController.js';
 import { usageGuard } from '../middleware/usageGuard.js';
 import { settleUsage } from '../middleware/usageSettle.js';
@@ -157,6 +157,132 @@ test('rakip dalı: tüketim BAŞARILIYSA kullanım gerçekten yazılıyor (karş
   assert.equal(await prisma.usageEvent.count(), 1);
 });
 
+/* ═══ 1b) ATLANAN RAKİP KOTA YAKMIYOR (2026-08-28 bulgusu) ═══ */
+
+/**
+ * ⚠️⚠️ ÖLÇÜLEN KUSUR. `scanCompetitor` erişilemeyen/403 dönen bir rakipte HİÇ
+ *    sağlayıcı çağrısı yapmadan dönüyordu, ama işlemci `kullanimiKapat`ı
+ *    KOŞULSUZ çağırıyordu: rezervasyon CONSUMED, `usageEvent` 1 adet
+ *    SCHEDULED_SCAN, sağlayıcı çağrısı 0. Kurumsal pakette 25 rakip var; bot
+ *    engelli her rakip HER HAFTA bir ölçüm hakkı yakıyordu.
+ * ⚠️ İkinci yarısı SÖZLEŞME: `skipped` boolean olduğu için `sonucAtlamasi`
+ *    (dize bekliyor) `null` dönüyor ve `markTrackerFinished` izleyiciye
+ *    COMPLETED yazıyordu. Hiç ölçüm yapmamış iş SLO'da BAŞARI sayılıyordu.
+ */
+test('⚠️⚠️ ATLANAN rakip: rezervasyon BIRAKILIYOR, kullanım YAZILMIYOR', async () => {
+  rakipEkle();
+  prisma.__seed('usageReservation', [{
+    id: 'rez-atlanan', workspaceId: WS, tenantId: TENANT, operation: 'SCHEDULED_SCAN',
+    periodKey: '2026-08', amount: 1, reason: 'haftalık', status: 'RESERVED',
+  }]);
+  let saglayiciCagrisi = 0;
+  const atlayanTarama = async (competitorId) => {
+    // Gerçeğinin ölçüsü: erişilemeyen rakipte HİÇ sağlayıcı çağrısı yok.
+    await prisma.competitor.update({
+      where: { id: competitorId }, data: { status: 'SKIPPED', lastScannedAt: new Date() },
+    });
+    return {
+      competitorId,
+      skipped: 'rakip sitesi ölçüme kapalı (HTTP 403)',
+      skipKod: ATLAMA_KODLARI.BILINMEYEN,
+      httpStatus: 403,
+    };
+  };
+
+  const sonuc = await processCitationScan(
+    { data: { tenantId: TENANT, competitorId: 'rkp-1', usageReservationId: 'rez-atlanan' } },
+    { rakipTaraFn: atlayanTarama },
+  );
+
+  assert.equal(saglayiciCagrisi, 0, 'test kurulumu yanlış: atlanan yolda çağrı olmamalı');
+  const rez = await prisma.usageReservation.findUnique({ where: { id: 'rez-atlanan' } });
+  assert.equal(rez.status, 'RELEASED',
+    'ESKİ KODDA CONSUMED İDİ: hiç ölçüm yapılmadan müşterinin ölçüm hakkı yanıyordu');
+  assert.match(rez.releaseReason, /competitor-skip/);
+  assert.equal(await prisma.usageEvent.count(), 0,
+    'üretim yoksa muhasebe de olmamalı (ESKİ KODDA 1 adet SCHEDULED_SCAN yazılıyordu)');
+
+  // Sözleşme: `jobSkip.js` DİZE bekliyor.
+  assert.equal(typeof sonuc.skipped, 'string', 'boolean `skipped` sözleşmeyi tutmuyor');
+  const atlama = sonucAtlamasi(sonuc);
+  assert.ok(atlama, 'ESKİ KODDA `sonucAtlamasi` null dönüyordu (izleyici COMPLETED)');
+  assert.ok(ATLAMA_KODLARI[atlama.kod], `geçersiz atlama kodu: ${atlama.kod}`);
+});
+
+test('⚠️⚠️ ATLANAN rakip izleyicide SKIPPED yazılıyor (SLO başarı saymasın)', async () => {
+  rakipEkle();
+  prisma.__seed('jobQueueTracker', [{
+    id: 'trk-rkp', jobType: 'CITATION_SCAN', tenantId: TENANT, workspaceId: WS,
+    context: 'SCHEDULED_COMPETITOR_SCAN', status: 'ACTIVE',
+  }]);
+  const sonuc = await processCitationScan(
+    { data: { tenantId: TENANT, competitorId: 'rkp-1' } },
+    {
+      rakipTaraFn: async (competitorId) => ({
+        competitorId,
+        skipped: 'rakip sitesine erişilemedi (ENOTFOUND)',
+        skipKod: ATLAMA_KODLARI.BILINMEYEN,
+      }),
+    },
+  );
+
+  await markTrackerFinished('trk-rkp', { tenantId: TENANT, result: sonuc });
+  const izleyici = await prisma.jobQueueTracker.findUnique({ where: { id: 'trk-rkp' } });
+  assert.equal(izleyici.status, ATLAMA_DURUMU,
+    'ESKİ KODDA COMPLETED YAZILIYORDU: hiç ölçüm yapmamış iş izlemede başarı görünüyordu');
+  const cozum = atlamaCoz(izleyici);
+  assert.match(cozum.sebep, /erişilemedi/, 'sebep kaybolursa operatör neden atlandığını göremez');
+});
+
+test('⚠️ ESKİ boolean sözleşmesi de kotayı yakmıyor (savunma çağıranda)', async () => {
+  /* `scanCompetitor` bugün dize dönüyor; ama bu dosyanın koruduğu şey ÇAĞIRANIN
+     davranışı. Bir gün başka bir tarayıcı eski `skipped: true` biçimini
+     döndürürse kota YİNE yanmamalı ve izleyici YİNE SKIPPED olmalı. */
+  rakipEkle();
+  prisma.__seed('usageReservation', [{
+    id: 'rez-eski', workspaceId: WS, tenantId: TENANT, operation: 'SCHEDULED_SCAN',
+    periodKey: '2026-08', amount: 1, reason: 'haftalık', status: 'RESERVED',
+  }]);
+  const sonuc = await processCitationScan(
+    { data: { tenantId: TENANT, competitorId: 'rkp-1', usageReservationId: 'rez-eski' } },
+    { rakipTaraFn: async (competitorId) => ({ competitorId, skipped: true }) },
+  );
+
+  const rez = await prisma.usageReservation.findUnique({ where: { id: 'rez-eski' } });
+  assert.equal(rez.status, 'RELEASED');
+  assert.equal(typeof sonuc.skipped, 'string', 'çağıran boolean\'ı sözleşmeye çevirmiyor');
+  assert.ok(sonucAtlamasi(sonuc), 'izleyici yine COMPLETED yazacaktı');
+});
+
+test('⚠️ GERÇEK `scanCompetitor` atlama yolunda da sözleşmeye uyuyor (ağsız)', async () => {
+  /* Enjekte edilmeyen yol: URL yerel adres, `safeGet` SSRF korumasıyla DNS'e
+     hiç çıkmadan fırlatıyor, yani ağsız ama GERÇEK atlama dalı koşuyor. */
+  prisma.__seed('competitor', [{
+    id: 'rkp-yerel', tenantId: TENANT, url: 'http://127.0.0.1/', name: 'Yerel', status: 'PENDING',
+  }]);
+  prisma.__seed('usageReservation', [{
+    id: 'rez-yerel', workspaceId: WS, tenantId: TENANT, operation: 'SCHEDULED_SCAN',
+    periodKey: '2026-08', amount: 1, reason: 'haftalık', status: 'RESERVED',
+  }]);
+
+  const sonuc = await processCitationScan({
+    data: { tenantId: TENANT, competitorId: 'rkp-yerel', usageReservationId: 'rez-yerel' },
+  });
+
+  assert.equal(typeof sonuc.skipped, 'string');
+  assert.equal(sonuc.skipKod, ATLAMA_KODLARI.BILINMEYEN, 'bu bir plan/kota kararı DEĞİL');
+  assert.match(sonuc.skipped, /erişilemedi/);
+  assert.notEqual(sonuc.skipped, 'rakip taraması yapılamadı',
+    'sebep çağıranın genel yedeğine düştü: `scanCompetitor` ayrıntıyı taşımıyor ve '
+    + 'operatör DNS mi, TLS mi, SSRF engeli mi olduğunu izleyiciden göremiyor');
+  const rakip = await prisma.competitor.findUnique({ where: { id: 'rkp-yerel' } });
+  assert.equal(rakip.status, 'SKIPPED');
+  assert.equal(rakip.baselineScore, undefined, 'uydurma taban skoru yazılmamalı');
+  const rez = await prisma.usageReservation.findUnique({ where: { id: 'rez-yerel' } });
+  assert.equal(rez.status, 'RELEASED', 'erişilemeyen rakip ölçüm hakkını yakmamalı');
+  assert.equal(await prisma.usageEvent.count(), 0);
+});
+
 /* ════════ 2) TEKİLLEŞTİRME: REZERVASYON BIRAKILIYOR + ÖKSÜZ İZLEYİCİ YOK ════════ */
 
 /** İzleyiciyi gerçekten veritabanına yazan `createTracker` ikizi. */
@@ -269,10 +395,12 @@ test('FREE kurulumun ilk taraması ölçüm hakkından düşüyor', async () => 
 });
 
 test('FREE: SİL + YENİDEN EKLE ikinci ilk-taramayı AÇMIYOR (asıl kaçak)', async () => {
-  /* ⚠️ ÖLÇÜM: `usageCount` ONBOARDING dalı yalnız AKTİF tenant + RESERVED sayıyor,
-     tüketilmiş `UsageEvent`i saymıyor; `deleteTenant` satırı sert siliyor. Yani
-     SİTE slotu her silmede geri geliyor. Aşağıdaki ilk assert bunu ölçüyor:
-     kaçak hâlâ orada. Kapatan şey ölçüm kovası. */
+  /* ⚠️ SİTE SLOTU TARAFI 08-28'DE AYRICA KAPATILDI (`usageService`de FREE'ye
+     ömür boyu kurulum sayacı; nöbetçisi `test/site-slotu-geri-donusumu.test.js`).
+     BU TESTİN ÖLÇTÜĞÜ ŞEY ODUR DEĞİL: buradaki ilk tenant doğrudan SEED ediliyor,
+     yani ONBOARDING `UsageEvent`i hiç yazılmıyor ve site slotu bu kurguda hâlâ
+     açık. Kasıtlı: ölçüm kovasının (MANUAL_SCAN) TEK BAŞINA da kaçağı kapattığını
+     görmek istiyoruz. İki kapı üst üste duruyor; biri diğerinin yerine geçmiyor. */
   const ilk = await ilkTaramaHakkiniAyir({ tenantId: TENANT, workspaceId: WS });
   await prisma.usageReservation.update({
     where: { id: ilk.rezervasyonId }, data: { status: 'CONSUMED', consumedAt: new Date() },
@@ -289,7 +417,7 @@ test('FREE: SİL + YENİDEN EKLE ikinci ilk-taramayı AÇMIYOR (asıl kaçak)', 
   const siteSlotu = await reserveUsage({
     workspaceId: WS, operation: USAGE_OPERATIONS.ONBOARDING, reason: 'ikinci kurulum',
   });
-  assert.ok(siteSlotu, 'site slotu silmeyle geri geliyor: kaçağın kaynağı burası (usageService, kapsam dışı)');
+  assert.ok(siteSlotu, 'bu kurguda site slotu açık kalmalı (ONBOARDING olayı yazılmadı); ölçüm kovası tek başına sınanıyor');
 
   prisma.__seed('tenant', [{
     id: 'tnt-2', name: 'Kaçak 2', url: 'https://kacak2.test', workspaceId: WS, isActive: true,

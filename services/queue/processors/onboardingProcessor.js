@@ -24,6 +24,9 @@ import { refreshTenantTrackedQueries } from '../../citation/queryGenerator.js';
 import { setTrackerStatus } from '../jobTracker.js';
 import logger from '../../logger.js';
 import { getPlanLimits } from '../../../config/plans.js';
+/* ⚠️ Rakip tavanı ETKİN limitten okunuyor (kademe + paket övergüsü), `createTenant`
+   ile aynı kaynak; gerekçe `rakipTavaniniCoz` üstünde. */
+import { getWorkspacePlanAccess } from '../../billing/planLimits.js';
 import { generateUniqueTenantSlug } from '../../tenantSlug.js';
 
 /** Prisma BusinessType enum üyeleri (resolveSchemaType çıktısını doğrular). */
@@ -168,14 +171,20 @@ async function createOrUpdateWorkspaceTenant({ workspaceId, profile, businessTyp
  *
  * ⚠️⚠️ NEDEN VAR (08-19 ölçümü). `firstScan` işi kuyruğa `usageReservationId`
  *    OLMADAN giriyordu, yani hiçbir kovadan düşmüyordu. Tek fren `usageGuard
- *    (ONBOARDING)` idi ve o kova SİTE sayıyor: `usageCount` ONBOARDING dalında
- *    yalnız AKTİF tenant + RESERVED rezervasyon sayıyor, tüketilmiş
- *    `UsageEvent`i saymıyor ve `deleteTenant` satırı SERT siliyor. Sonuç
+ *    (ONBOARDING)` idi ve o kova SİTE sayıyor: `usageCount` ONBOARDING dalı
+ *    yalnız AKTİF tenant + RESERVED rezervasyon sayıyordu, tüketilmiş
+ *    `UsageEvent`i saymıyordu ve `deleteTenant` satırı SERT siliyor. Sonuç
  *    ölçüldü: FREE hesap siteyi silip yeniden ekleyerek slotu sınırsız kez
  *    açabiliyor ve her turda ilk tarama 120 sağlayıcı çağrısı yakıyordu
  *    (5 sorgu × 3 tekrar × 8 motor), üstüne rakip başına 40 daha.
  *    `config/plans.js` FREE'yi "ömür boyu 1 tarama" diye satıyor; bu satır o
  *    vaadi UYGULUYOR, yeni bir kısıt getirmiyor.
+ * ⚠️ SLOT TARAFI 08-28'DE KAPANDI (`usageService.onboardingKullanimi`: FREE'de
+ *    ömür boyu kurulum sayacı). BU KAPI YİNE DE GEREKLİ ve kaldırılmamalı:
+ *      · ömür boyu sayaç YALNIZ FREE'de çalışıyor, ücretli pakette site silip
+ *        yeniden eklemek meşru ve orada ölçümü frenleyen tek şey bu kova;
+ *      · kurulum slotu ile ÖLÇÜM hakkı ayrı kovalar (biri site, diğeri tarama).
+ *    İki kapı üst üste duruyor, biri diğerinin yerine geçmiyor.
  *
  * ⚠️ KOVA `MANUAL_SCAN` (yani `manualScans`): ölçümün kendi kovası. FREE'de
  *    ömür boyu 1, `seo-danismanlik`te ayda 2, Yapay Zeka'da 30.
@@ -202,6 +211,59 @@ export async function ilkTaramaHakkiniAyir({ tenantId, workspaceId }) {
     return { calissin: false, rezervasyonId: null, sebep: 'AI görünürlük ölçüm hakkı kalmadı' };
   }
   return { calissin: true, rezervasyonId: rezervasyon.id, sebep: null };
+}
+
+/**
+ * Kurulumda uygulanacak RAKİP TAVANI.
+ *
+ * ⚠️⚠️ WORKSPACE'SİZ TENANT = ADMIN/PİLOT = AGENCY (08-28 denetim bulgusu).
+ *    Eski satır `getPlanLimits(workspace?.plan || 'FREE')` idi, yani workspace'i
+ *    olmayan tenant FREE'ye düşüyor ve tavan 1 oluyordu. Oysa `createTenant` aynı
+ *    istekte ADMIN için AGENCY tavanını uygulayıp 3 rakibi KABUL etmiş oluyordu:
+ *    operatör 3 rakip giriyor, uç 3'ünü de alıyor, worker 2'sini sessizce
+ *    düşürüyordu. Depo genelinde workspace'siz tenant ADMIN/pilot sayılıyor ve
+ *    AGENCY tavanı alıyor (`services/billing/planLimits.js` → `getTenantPlanAccess`,
+ *    `middleware/planAccess.js` → `assertTenantInjectorAccess`); burası o kuralın
+ *    dışında kalmış tek yerdi.
+ *
+ * ⚠️ ETKİN LİMİT (kademe + satın alınan paketin övergüsü), yalnız kademe DEĞİL:
+ *    `createTenant` da `getWorkspacePlanAccess` kullanıyor. Kademeye bakan bir
+ *    tavan, paketin 3'e kıstığı yerde 25 kabul ederdi ve rakip başına bir baseline
+ *    atıf taraması kuyruğa giriyor (rakip başına ~40 sağlayıcı çağrısı), yani
+ *    sapması doğrudan para. Bugün fark üretmiyor (keşif motorunun kendi tavanı 3)
+ *    ama iki kapı aynı sayıyı okumazsa fark er geç üretir.
+ *
+ * ⚠️ Workspace kaydı bulunamazsa FREE (fail-closed): `getTenantPlanAccess` ile
+ *    aynı duruş, silinmiş workspace'e AGENCY vermek yetkiyi genişletirdi.
+ *
+ * @returns {Promise<{limit:number, kaynak:string}>} `kaynak` yalnız log/teşhis için.
+ */
+export async function rakipTavaniniCoz(workspaceId, { db = prisma } = {}) {
+  if (!workspaceId) {
+    return { limit: getPlanLimits('AGENCY').competitorsPerSite, kaynak: 'ADMIN' };
+  }
+  const access = await getWorkspacePlanAccess(workspaceId, { db });
+  if (!access) return { limit: getPlanLimits('FREE').competitorsPerSite, kaynak: 'FREE(workspace yok)' };
+  return {
+    limit: access.limits.competitorsPerSite,
+    kaynak: access.packageId ? `${access.plan}/${access.packageId}` : access.plan,
+  };
+}
+
+/**
+ * Rakip listesini tavana kısar ve KAÇ TANESİNİN düştüğünü de söyler.
+ *
+ * ⚠️ Saf fonksiyon: `processOnboarding` ilk satırda ağa çıktığı için (site
+ *    çekimi) hermetik koşulamıyor, karar mantığı bu yüzden dışarı alındı
+ *    (aynı gerekçe `ilkTaramaHakkiniAyir` üstünde de yazılı).
+ * ⚠️ Tavan sayı değilse ya da negatifse 0: `sayisalKota` ile aynı fail-closed
+ *    duruş, `slice(0, undefined)` LİSTENİN TAMAMINI geçiriyordu.
+ */
+export function rakipleriTavanaKis(rakipler, tavan) {
+  const liste = Array.isArray(rakipler) ? rakipler : [];
+  const sinir = Number.isFinite(tavan) && tavan > 0 ? Math.floor(tavan) : 0;
+  const kalan = liste.slice(0, sinir);
+  return { rakipler: kalan, dusen: liste.length - kalan.length, tavan: sinir };
 }
 
 export async function processOnboarding(job) {
@@ -249,17 +311,32 @@ export async function processOnboarding(job) {
 
   // 4) Rakipler — wizard seçimi varsa onu kullan; yoksa otomatik keşfe düş.
   try {
-    const workspace = workspaceId
-      ? await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { plan: true } })
-      : null;
-    const competitorLimit = getPlanLimits(workspace?.plan || 'FREE').competitorsPerSite;
-    const rivals = (selectedRivals.length || job.data.competitorsReviewed
+    const tavan = await rakipTavaniniCoz(workspaceId);
+    const adaylar = selectedRivals.length || job.data.competitorsReviewed
       ? selectedRivals
       : await discoverCompetitors({
           keywords: tenant.industryKeywords,
           location: profile.city || detectLocation(tenant.industryKeywords),
           clientUrl: tenant.url,
-        })).slice(0, competitorLimit);
+        });
+    const { rakipler: rivals, dusen } = rakipleriTavanaKis(adaylar, tavan.limit);
+    if (dusen > 0) {
+      /* ⚠️⚠️ SESSİZ KESME YOK (08-28 denetim bulgusu). Kesme daha önce yalnız bir
+         `slice` idi: kullanıcı sihirbazda 3 rakip seçiyor, kurulum "tamamlandı"
+         diyor, panelde 1 rakip görünüyordu ve hiçbir yerde sebebi yazmıyordu.
+         Controller kendi kesmesini yanıtla bildiriyor (`competitorLimit`); bu
+         ikinci kesme worker'da olduğu için tek dürüst kanal log. */
+      logger.warn('[onboarding] rakip tavanı uygulandı, fazla rakipler DÜŞTÜ', {
+        tenantId: tenant.id,
+        workspaceId: workspaceId || null,
+        tavan: tavan.limit,
+        kaynak: tavan.kaynak,
+        gelen: adaylar.length,
+        alinan: rivals.length,
+        dusen,
+        dusenAlanlar: adaylar.slice(rivals.length).map((r) => domainOf(r.url)).filter(Boolean),
+      });
+    }
     await prisma.tenant.update({
       where: { id: tenant.id },
       data: { competitors: rivals.map((rival) => rival.url) },
