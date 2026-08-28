@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.14.1
+Stable tag: 1.14.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,11 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.14.2 =
+* Studio SEO alanları veritabanına BOZULARAK yazılıyordu. WordPress meta API'si yazarken `wp_unslash()` uyguluyor, `wp_json_encode` ise ters bölülü kaçışlar üretiyor; ikisi arka arkaya gelince Türkçe karakterler `u00d6` biçimine dönüşüyor, bir alan çift tırnak içeriyorsa JSON tamamen bozuluyordu. Sonuç: schema bloğu sayfaya SESSİZCE hiç basılmıyor ve eklentinin çevrimdışı geri dönüş noktası (`_okami_last_known_good`) kalıcı olarak ölüyordu. Dört yazma yolu da `wp_slash` ile düzeltildi.
+* Editör kutusundaki "Geri donus noktasi" göstergesi ham metne bakıyordu ve bozuk bir yedekte bile "var" yazıp düğmeyi aktif gösteriyordu; artık yedeğin gerçekten çözülebildiğine bakıyor.
+* AI önerili içerik blokları artık YALNIZ TASLAK oluşturuyor; "Hemen yayınla" seçeneği kaldırıldı. Şablon gövdesindeki site sahibine yazılmış talimatlar ("gerçek Google yorumlarından alıntı ekleyin", "Uydurma yorum yazmayın") sayfa metninden çıkarıldı ve yönetim ekranındaki karta taşındı; gövdede yalnız yayınlanabilir iskelet kalıyor.
 
 = 1.14.1 =
 * Studio teslimi hiç çalışmıyordu, iki ayrı sebeple: (a) paylaşılan sır eklentiye girilemiyordu (ayar alanı yoktu, seçenek yalnız okunuyordu) ve istek 403 `okami_not_configured` alıyordu; (b) imza sözleşmesi iki dilde ayrışmıştı. Kanonik dize `tenantId`/`documentId`/`revisionId` içeriyor; Node bunları gerçek değerlerle imzalarken gövdede MANIFEST İÇİNDE gönderiyordu, PHP tarafı `get_param()` ile üst düzey okuyup üçünü de boş dize sanıyordu ve her teslim 401 `okami_bad_signature` alıyordu. Üç alan artık her iki gövdede de üst düzeyde.

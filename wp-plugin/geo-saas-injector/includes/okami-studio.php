@@ -274,6 +274,78 @@ function okami_seo_fields() {
                  'og_title', 'og_description', 'og_image', 'twitter_card', 'schema', 'llms_txt');
 }
 
+/**
+ * Post meta'ya SLASH-GÜVENLİ yazar.
+ *
+ * ⚠️⚠️ ÖLÇÜLEN AÇIK (2026-08-28). `update_post_meta` -> `update_metadata`
+ *    değeri `wp_unslash()`ten geçiriyor, yani gelen dizedeki TÜM ters bölüler
+ *    siliniyor. `wp_json_encode` ise Türkçe karakterleri `\u00d6` biçiminde,
+ *    tırnakları `\"` biçiminde kaçışlıyor. İkisi arka arkaya gelince
+ *    veritabanına `u00d6z u00c7agri` yazılıyordu; bir alan değeri çift tırnak
+ *    içeriyorsa JSON KOMPLE bozuluyor, `json_decode` null dönüyor ve schema
+ *    bloğu müşterinin sayfasına SESSİZCE hiç basılmıyordu. Ürünün sattığı ana
+ *    çıktı tam olarak o blok.
+ * ⚠️ BAYRAKLAR TEK BAŞINA YETMEZ. `JSON_UNESCAPED_UNICODE |
+ *    JSON_UNESCAPED_SLASHES` `\u00d6` ve `\/` üretimini durduruyor ama `\n`,
+ *    `\"` ve `\\` hâlâ üretiliyor; kaydeden taraf `wp_slash` yapmak ZORUNDA.
+ *    Bu, WordPress'in belgelenmiş sözleşmesi: meta API'sine SLASHED veri gider.
+ * ⚠️ `wp_json_encode` başarısız olursa (geçersiz UTF-8) `false` döner; o hâlde
+ *    HİÇ YAZMIYORUZ: meta API'sine `false` geçmek boş dize yazar ve "alan var
+ *    ama boş" gibi üçüncü bir durum üretirdi.
+ *
+ * ⚠️⚠️ ÖNEK YARDIMCININ İÇİNDE, BİLEREK. Çağıran yalnız ALAN ADI veriyor
+ *    ('schema', 'last_known_good'), önek burada ekleniyor. İki kazancı var:
+ *    (1) bu yazma yolu `_okami_` ad alanının DIŞINA çıkamaz, yani başka bir SEO
+ *    eklentisinin meta'sını ezmek yapısal olarak imkânsız; (2) mevcut nöbetçi
+ *    (`test/studio-arayuz-wp.test.js` "ÇAKIŞMA: diğer eklentinin verisi
+ *    SİLİNMİYOR") her `update_post_meta` çağrısının ikinci argümanında
+ *    `OKAMI_META_PREFIX` arıyor, önek çağırana bırakılsaydı o nöbetçi
+ *    yardımcıyı "önek dışı yazma" sanıp haklı olarak öterdi.
+ *
+ * @return bool Yazıldıysa true.
+ */
+function okami_json_meta_yaz($post_id, $alan, $value) {
+    $json = wp_json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (!is_string($json)) {
+        return false;
+    }
+    update_post_meta($post_id, OKAMI_META_PREFIX . $alan, wp_slash($json));
+    return true;
+}
+
+/**
+ * Düz metin alanını SLASH-GÜVENLİ yazar.
+ *
+ * ⚠️ Aynı `wp_unslash` sözleşmesi JSON olmayan alanlar için de geçerli:
+ *    içinde ters bölü geçen bir başlık (`C:\Users\...` gibi bir yol ya da
+ *    kaçışlı bir tırnak) sessizce bozulurdu. `wp_slash` + `wp_unslash` çifti
+ *    bu değerlerde kimlik fonksiyonudur, yani zararsız.
+ */
+function okami_meta_yaz($post_id, $alan, $value) {
+    update_post_meta($post_id, OKAMI_META_PREFIX . $alan, wp_slash($value));
+}
+
+/**
+ * Geri dönüş noktasını (last-known-good) OKUR ve GERÇEKTEN kullanılabilir mi
+ * söyler.
+ *
+ * ⚠️⚠️ TEK OKUMA YOLU. Eskiden dört yer ayrı ayrı okuyordu ve meta kutusu ham
+ *    dizeye bakıp "Geri donus noktasi: var" yazıyor, düğmeyi aktif
+ *    gösteriyordu; oysa AJAX ve REST uçları `json_decode` sonucuna bakıyordu.
+ *    Bozuk (slash'ları silinmiş) bir yedekte kullanıcı çalışmayan bir düğmeye
+ *    basıp 409 alıyordu. Gösterge, uygulayan kodun baktığı şeye bakmalı.
+ *
+ * @return array|null Çözülemezse null.
+ */
+function okami_read_last_known_good($post_id) {
+    $raw = get_post_meta($post_id, OKAMI_META_PREFIX . 'last_known_good', true);
+    if (!is_string($raw) || $raw === '') {
+        return null;
+    }
+    $decoded = json_decode($raw, true);
+    return is_array($decoded) ? $decoded : null;
+}
+
 /** Bir yazının Okami SEO alanlarını okur. */
 function okami_get_seo($post_id) {
     $out = array();
@@ -399,13 +471,19 @@ function okami_write_seo_fields($post_id, $alanlar, $tam = false) {
                 continue;
             }
             $decoded = is_string($value) ? json_decode($value, true) : $value;
-            if (is_array($decoded)) {
-                update_post_meta($post_id, OKAMI_META_PREFIX . 'schema', wp_json_encode($decoded));
-            } elseif ($tam) {
+            $yazildi = is_array($decoded)
+                ? okami_json_meta_yaz($post_id, 'schema', $decoded)
+                : false;
+            if ($yazildi) {
+                continue;
+            }
+            if ($tam) {
                 /* ⚠️ TAM GERİ YÜKLEMEDE "yazamadım" = "eskisi kalsın" DEĞİLDİR.
                    Kısmi teslimde bozuk schema'yı yok saymak doğru (dokunma),
                    ama geri almada aynı davranış kötü revision'ın schema'sını
-                   canlıda bırakırdı ve makbuz "geri aldım" derdi. */
+                   canlıda bırakırdı ve makbuz "geri aldım" derdi.
+                   ⚠️ Kodlama hatası (geçersiz UTF-8) da buraya düşüyor: yarım
+                      yazılmış bir schema, hiç yazılmamış olandan kötüdür. */
                 delete_post_meta($post_id, OKAMI_META_PREFIX . 'schema');
             }
             continue;
@@ -430,10 +508,10 @@ function okami_write_seo_fields($post_id, $alanlar, $tam = false) {
                 }
                 continue;
             }
-            update_post_meta($post_id, OKAMI_META_PREFIX . $meta, $clean);
+            okami_meta_yaz($post_id, $meta, $clean);
             continue;
         }
-        update_post_meta($post_id, OKAMI_META_PREFIX . $meta, sanitize_text_field((string) $value));
+        okami_meta_yaz($post_id, $meta, sanitize_text_field((string) $value));
     }
 }
 
@@ -463,8 +541,14 @@ function okami_apply_seo($post_id, $seo, $revision_id = null, $manifest_hash = n
     $ayni_manifest = $manifest_hash !== null && $manifest_hash !== '' && $onceki_hash === $manifest_hash;
 
     if (!$ayni_manifest) {
+        /* ⚠️⚠️ SLASH-GÜVENLİ YAZILIYOR. `wp_json_encode` + `update_post_meta`
+           birleşimi ters bölüleri siliyordu (bkz. `okami_json_meta_yaz`):
+           Türkçe karakterli ya da tırnak içeren tek bir alan, TÜM yedeği
+           `json_decode` edilemez hâle getiriyordu. Sonuç sessizdi ve tam da
+           en kötü anda görülüyordu: eklentinin ÇEVRİMDIŞI geri dönüş kolu
+           (müşteri Okami'ye erişemediğinde tek çaresi) kalıcı olarak ölüydü. */
         $previous = okami_get_seo($post_id);
-        update_post_meta($post_id, OKAMI_META_PREFIX . 'last_known_good', wp_json_encode($previous));
+        okami_json_meta_yaz($post_id, 'last_known_good', $previous);
     }
 
     /* ⚠️ KISMİ YAZMA (`$tam = false`): teslimde gönderilmeyen alan DEĞİŞMEZ.
@@ -473,11 +557,11 @@ function okami_apply_seo($post_id, $seo, $revision_id = null, $manifest_hash = n
     okami_write_seo_fields($post_id, okami_normalize_incoming_seo($seo), false);
 
     if ($revision_id) {
-        update_post_meta($post_id, OKAMI_META_PREFIX . 'revision_id', sanitize_text_field((string) $revision_id));
+        okami_meta_yaz($post_id, 'revision_id', sanitize_text_field((string) $revision_id));
     }
     update_post_meta($post_id, OKAMI_META_PREFIX . 'applied_at', gmdate('c'));
     if ($manifest_hash !== null && $manifest_hash !== '') {
-        update_post_meta($post_id, OKAMI_META_PREFIX . 'applied_hash', sanitize_text_field((string) $manifest_hash));
+        okami_meta_yaz($post_id, 'applied_hash', sanitize_text_field((string) $manifest_hash));
     }
 }
 
@@ -645,20 +729,24 @@ function okami_rest_rollback($request) {
         /* Canlı hâl artık bu manifeste karşılık geliyor; özeti yazmak, aynı
            manifestin ikinci kez teslim edilmesinde geri dönüş noktasını koruyan
            `$ayni_manifest` kapısını doğru besliyor. */
-        update_post_meta($post_id, OKAMI_META_PREFIX . 'applied_hash', sanitize_text_field($manifest_hash));
+        okami_meta_yaz($post_id, 'applied_hash', sanitize_text_field($manifest_hash));
     } else {
-        $raw = get_post_meta($post_id, OKAMI_META_PREFIX . 'last_known_good', true);
-        $previous = $raw ? json_decode($raw, true) : null;
-        if (!is_array($previous)) {
+        $previous = okami_read_last_known_good($post_id);
+        if ($previous === null) {
             return new WP_Error('okami_no_lkg', 'Geri donulecek bilinen iyi hal yok.', array('status' => 409));
         }
 
+        /* ⚠️⚠️ GERİ YAZARKEN DE `wp_slash` (2026-08-28). Yedekten çıkan değer
+           ham dizedir ve içinde ters bölü olabilir (en çok da `schema`nın
+           kendisi bir JSON metni olduğu için). `update_post_meta` doğrudan
+           çağrılınca `wp_unslash` o bölüleri siliyor ve GERİ ALMA, bozulmuş
+           bir schema yazıyordu: emniyet kolunun kendisi içeriği bozuyordu. */
         foreach (okami_seo_fields() as $field) {
             $value = isset($previous[$field]) ? $previous[$field] : null;
             if ($value === null || $value === '') {
                 delete_post_meta($post_id, OKAMI_META_PREFIX . $field);
             } else {
-                update_post_meta($post_id, OKAMI_META_PREFIX . $field, $value);
+                okami_meta_yaz($post_id, $field, $value);
             }
         }
         $kaynak = 'last_known_good';
@@ -670,7 +758,7 @@ function okami_rest_rollback($request) {
     }
 
     update_post_meta($post_id, OKAMI_META_PREFIX . 'rolled_back_at', gmdate('c'));
-    update_post_meta($post_id, OKAMI_META_PREFIX . 'rollback_source', $kaynak);
+    okami_meta_yaz($post_id, 'rollback_source', $kaynak);
     geo_saas_purge_page_cache();
 
     return new WP_REST_Response(array(
@@ -787,7 +875,12 @@ function okami_studio_metabox($post) {
     $conflicts = okami_detect_seo_conflicts();
     $revision  = get_post_meta($post->ID, OKAMI_META_PREFIX . 'revision_id', true);
     $applied   = get_post_meta($post->ID, OKAMI_META_PREFIX . 'applied_at', true);
-    $lkg       = get_post_meta($post->ID, OKAMI_META_PREFIX . 'last_known_good', true);
+    /* ⚠️⚠️ GÖSTERGE ÇÖZÜLMÜŞ YEDEĞE BAKIYOR, HAM DİZEYE DEĞİL (2026-08-28).
+       Eskiden ham meta değerine bakılıyordu: bozuk (slash'ları silinmiş) bir
+       yedekte ekran "Geri donus noktasi: var" yazıp düğmeyi AKTİF gösteriyor,
+       düğmeye basan kullanıcı ise `json_decode` null döndüğü için 409
+       alıyordu. Gösterge, işi yapan kodun baktığı şeye bakmak zorunda. */
+    $lkg       = okami_read_last_known_good($post->ID);
 
     if ($conflicts) {
         echo '<div class="notice notice-warning inline"><p><strong>Baska bir SEO eklentisi aktif: '
@@ -844,7 +937,7 @@ function okami_studio_metabox($post) {
     echo '<li>Baglanti: ' . (okami_shared_secret() !== '' ? 'yapilandirildi' : '<strong>yapilandirilmadi</strong>') . '</li>';
     echo '<li>Son uygulanan revision: ' . ($revision ? esc_html($revision) : 'yok') . '</li>';
     echo '<li>Son uygulama zamani: ' . ($applied ? esc_html($applied) : 'yok') . '</li>';
-    echo '<li>Geri donus noktasi: ' . ($lkg ? 'var' : 'yok') . '</li>';
+    echo '<li>Geri donus noktasi: ' . ($lkg !== null ? 'var' : 'yok') . '</li>';
     echo '</ul>';
     echo '<p class="description">Bu alanlari burada duzenlemek Okami panelindeki revision gecmisini '
         . 'DEGISTIRMEZ; buradaki degisiklik yalnizca bu sitede gecerlidir.</p>';
@@ -863,7 +956,7 @@ function okami_studio_metabox($post) {
     echo '<h4>Islemler</h4>';
     echo '<p>';
     echo '<button type="button" class="button" data-okami-action="diff">Once/sonra farkini goster</button> ';
-    if ($lkg) {
+    if ($lkg !== null) {
         echo '<button type="button" class="button" data-okami-action="rollback">Onceki hale don</button> ';
     } else {
         echo '<button type="button" class="button" disabled title="Bu sayfa icin henuz kayitli bir onceki hal yok.">Onceki hale don</button> ';
@@ -897,6 +990,10 @@ add_action('save_post', function ($post_id) {
         return;
     }
 
+    /* ⚠️ `wp_unslash` ile OKUYUP `wp_slash` ile YAZIYORUZ. WordPress istek
+       süpergloballerini slash'lı veriyor, meta API'si de yazarken bir kez daha
+       unslash ediyor; ikisi arasında `wp_slash` olmazsa yöneticinin yazdığı
+       ters bölü (ve kaçışlı tırnak) sessizce siliniyordu. */
     $text_fields = array('title', 'description', 'og_title', 'og_description');
     foreach ($text_fields as $field) {
         $key = 'okami_' . $field;
@@ -907,7 +1004,7 @@ add_action('save_post', function ($post_id) {
         if ($value === '') {
             delete_post_meta($post_id, OKAMI_META_PREFIX . $field);
         } else {
-            update_post_meta($post_id, OKAMI_META_PREFIX . $field, $value);
+            okami_meta_yaz($post_id, $field, $value);
         }
     }
 
@@ -920,7 +1017,7 @@ add_action('save_post', function ($post_id) {
         if ($value === '') {
             delete_post_meta($post_id, OKAMI_META_PREFIX . $field);
         } else {
-            update_post_meta($post_id, OKAMI_META_PREFIX . $field, $value);
+            okami_meta_yaz($post_id, $field, $value);
         }
     }
 
@@ -966,17 +1063,18 @@ function okami_ajax_studio_action() {
     }
 
     if ($action === 'rollback') {
-        $raw      = get_post_meta($post_id, OKAMI_META_PREFIX . 'last_known_good', true);
-        $previous = $raw ? json_decode($raw, true) : null;
-        if (!is_array($previous)) {
+        $previous = okami_read_last_known_good($post_id);
+        if ($previous === null) {
             wp_send_json_error(array('message' => 'Geri donulecek bilinen iyi hal yok.'), 409);
         }
+        // ⚠️ REST dalıyla AYNI slash sözleşmesi; iki yol ayrışırsa biri
+        //    içeriği bozar, diğeri bozmaz ve sebep aylarca bulunamaz.
         foreach (okami_seo_fields() as $field) {
             $value = isset($previous[$field]) ? $previous[$field] : null;
             if ($value === null || $value === '') {
                 delete_post_meta($post_id, OKAMI_META_PREFIX . $field);
             } else {
-                update_post_meta($post_id, OKAMI_META_PREFIX . $field, $value);
+                okami_meta_yaz($post_id, $field, $value);
             }
         }
         update_post_meta($post_id, OKAMI_META_PREFIX . 'rolled_back_at', gmdate('c'));
@@ -985,8 +1083,10 @@ function okami_ajax_studio_action() {
     }
 
     if ($action === 'diff') {
-        $raw      = get_post_meta($post_id, OKAMI_META_PREFIX . 'last_known_good', true);
-        $previous = $raw ? json_decode($raw, true) : array();
+        $previous = okami_read_last_known_good($post_id);
+        if ($previous === null) {
+            $previous = array();
+        }
         $current  = okami_get_seo($post_id);
         $changes  = array();
         foreach (okami_seo_fields() as $field) {

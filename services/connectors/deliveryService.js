@@ -44,6 +44,50 @@ import { buildSignedEnvelope, verifyReceipt } from './manifest.js';
 import { getConnector } from './registry.js';
 
 /**
+ * Connector"a giden revision"ı MANİFESTTEKİ ÇÖZÜLMÜŞ içerikle giydirir.
+ *
+ * ⚠️⚠️ ÖLÇÜLEN AÇIK (2026-08-28). `buildDeploymentManifest` yer tutucuları
+ *    çözüyor (`[TELEFON]` -> gerçek numara) ve `manifestHash` ÇÖZÜLMÜŞ içeriği
+ *    özetliyor; connector"lar ise müşteriye giden `seo` bloğunu HAM
+ *    `revision`dan üretiyordu. Ölçüldü, WordPress connector"ın gövdesi:
+ *      title:       "Kombi servisi - [TELEFON]"
+ *      description: "Bize ulasin: [TELEFON] / [EPOSTA]"
+ *    Eklenti (`okami_rest_apply`) yalnız bu ÜST DÜZEY `seo` bloğunu post
+ *    meta"ya yazıyor, `manifest.seo`ya hiç bakmıyor: jeton müşterinin CANLI
+ *    sayfasına basılıyordu. 08-19"da kapatılan deliğin connector ucundan geri
+ *    açılması (manifest doğruydu, teslim edilen paket değildi).
+ * ⚠️⚠️ İKİNCİ SONUÇ, DAHA SİNSİ: `verifyDeploymentLive` beklentiyi manifestten
+ *    (çözülmüş) alıp canlıyı (jetonlu) karşılaştırıyor. `title` ve
+ *    `metaDescription` KRİTİK alan olduğu için doğrulama hiçbir zaman geçmiyor,
+ *    dağıtım sonsuza kadar DELIVERED"da kalıyor ve arıza yanlış katmanda
+ *    (canlı doğrulayıcıda) aranıyordu.
+ * ⚠️ TEK YERDE ÇÖZÜLDÜ: üç connector"ın (WordPress / manuel / edge) hem teslim
+ *    hem önizleme yolu buradan besleniyor. Düzeltme connector"ların içine
+ *    yazılsaydı dördüncü connector eklendiğinde aynı hata yeniden doğardı.
+ */
+function manifestliRevision(revision, manifest) {
+  const m = manifest && typeof manifest === 'object' ? manifest : null;
+  if (!m || !m.seo || typeof m.seo !== 'object') {
+    /* ⚠️ Bu dala düşülmemeli: teslim de önizleme de manifesti ÖNCE üretiyor.
+       Sessizce ham revision"a dönmek jetonun müşteriye gitmesi demek olduğu
+       için en azından iz bırakılıyor. Fırlatmıyoruz: manifest şekli eski olan
+       (schemaVersion atlamış) bir kayıt yüzünden teslim yolunu komple
+       kapatmak, jeton riskinden daha büyük bir hasar olurdu. */
+    logger.warn('[connector] manifest seo bloğu yok, ham revision kullanılıyor', {
+      revisionId: revision?.id || null,
+    });
+    return revision;
+  }
+  return {
+    ...revision,
+    seo: m.seo,
+    // ⚠️ `hasOwnProperty`: manifest `bodyHtml: null` taşıyabilir ve bu "gövde
+    //    yok" demektir; `||` ile yazsaydık ham gövde geri sızardı.
+    bodyHtml: Object.prototype.hasOwnProperty.call(m, 'bodyHtml') ? m.bodyHtml : (revision?.bodyHtml ?? null),
+  };
+}
+
+/**
  * Hedef oluşturur ve connector"ın YETENEKLERİNİ DONDURUR.
  *
  * ⚠️ Yetenek fotoğrafı hedefe yazılıyor: connector sürümü değişip bir yetenek
@@ -121,8 +165,17 @@ export async function previewDelivery({ tenantId, revisionId, targetId } = {}) {
   const manifest = buildDeploymentManifest({
     document, revision, connectorType: target.connectorType, profile,
   });
+  /* ⚠️ ÖNİZLEME PAKETİ DE MANİFESTTEN BESLENİYOR (2026-08-28). Manifest
+     üretiliyor ama connector"a HAM `revision` geçiliyordu; `manualConnector`
+     `meta-block.html`i `revision.seo`dan kurduğu için önizleme paketinde
+     `<title>Kombi servisi - [TELEFON]</title>` çıkıyordu ve KURULUM.txt onu
+     "sayfanızın <head> bölümüne yapıştırın" diyordu. */
   return connector.preview({
-    tenantId, document, revision, manifest, manifestHash: manifestHashOf(manifest),
+    tenantId,
+    document,
+    revision: manifestliRevision(revision, manifest),
+    manifest,
+    manifestHash: manifestHashOf(manifest),
   });
 }
 
@@ -158,8 +211,14 @@ export async function deliverRevision({ tenantId, revisionId, targetId, secret =
   const { installation, secret: freshSecret } = await ensureInstallation(tenantId, deployment.connectorType);
   const sharedSecret = secret || freshSecret;
   if (!sharedSecret) {
-    // ⚠️ Sır sunucuda TUTULMUYOR (yalnız hash"i var). Kurulum varsa ama ham sır
-    //    elimizde yoksa teslim yapamayız; kullanıcı yeni sır üretmeli.
+    /* ⚠️ HAM SIR SUNUCUDA DURUYOR (AES-256-GCM ile `secretEnc`), yalnız hash"i
+       değil; `resolveInstallationSecret` her teslimde çözüyor (gerekçe:
+       prisma/schema.prisma ConnectorInstallation.secretEnc notu, HMAC bir API
+       anahtarı değil PAYLAŞILAN SIRDIR ve imza yeniden hesaplanmak zorunda).
+       Buraya düşmek sırrı hiç saklamadığımız anlamına GELMEZ, ÇÖZEMEDİK
+       demektir: şifreleme anahtarı döndü/eksik ya da kayıt bozuldu. Tek çıkış
+       yolu yeni sır üretmek. (08-28 turuna kadar bu yorum kodun tersini
+       söylüyordu; nöbetçi test/connector-sir-yorumu.test.js.) */
     await failDeployment({
       tenantId,
       deploymentId: deployment.id,
@@ -179,7 +238,8 @@ export async function deliverRevision({ tenantId, revisionId, targetId, secret =
     result = await connector.deliver({
       tenantId,
       document,
-      revision,
+      // ⚠️ HAM revision DEĞİL: jetonlar manifeste çözülmüş hâlde duruyor.
+      revision: manifestliRevision(revision, deployment.manifest),
       manifest: deployment.manifest,
       manifestHash: deployment.manifestHash,
       envelope,
@@ -327,7 +387,12 @@ export async function rollbackToLastKnownGood({ tenantId, deploymentId, reason =
       manifestHash: rollback.manifestHash,
       envelope,
       secret: sharedSecret,
-      revision: { seo: rollback.manifest?.seo || {}, id: rollback.revisionId },
+      /* ⚠️ Geri alma zaten manifestten besleniyordu; aynı yardımcıya bağlandı
+         ki üç yolun (önizleme/teslim/geri alma) şekli birbirinden ayrışmasın. */
+      revision: manifestliRevision(
+        { id: rollback.revisionId, contentHash: rollback.manifest?.contentHash || null },
+        rollback.manifest,
+      ),
     });
   } catch (err) {
     logger.warn('[connector] rollback hatası', { message: err?.message });

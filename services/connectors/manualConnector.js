@@ -109,7 +109,16 @@ export function buildInstructions({ document, revision }) {
   ].join('\n');
 }
 
-/** Dışa aktarma paketi (dosya adı → içerik). */
+/**
+ * Dışa aktarma paketi (dosya adı -> içerik).
+ *
+ * ⚠️⚠️ `revision` BURAYA MANİFESTTEN GİYDİRİLMİŞ GELİR (`deliveryService`
+ *    `manifestliRevision`). Ham revision"da kilitli alanlar `[TELEFON]` gibi
+ *    yer tutucu olarak duruyor; müşteri bu paketi kendi `<head>`ine
+ *    yapıştıracağı için burada çözülmemiş bir jeton doğrudan CANLI sayfaya
+ *    çıkar. Çözümü connector"a değil tek bir üst katmana koyduk: üç
+ *    connector"da tekrarlanan bir düzeltme, dördüncüde yeniden unutulurdu.
+ */
 export function buildExportBundle({ document, revision, manifest, manifestHash }) {
   const seo = revision?.seo || {};
   const files = {

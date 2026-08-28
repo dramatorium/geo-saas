@@ -1,5 +1,5 @@
 /**
- * SEO meta etiket üreteci (tam SEO paketi — Faz 2) — SAF, deterministik.
+ * SEO meta etiket üreteci (tam SEO paketi, Faz 2). SAF, deterministik.
  *
  * Boost çıktısına optimize `<title>` + meta description + Open Graph üretir.
  * Faz 1 audit "neyi düzelt" der; bu modül düzeltmeyi ÜRETİR. Injector (WP/edge)
@@ -7,7 +7,7 @@
  *
  * DÜRÜSTLÜK ("only-verified assets" ilkesi): yalnız DOĞRULANMIŞ tenant verisinden
  * üretir (ad, hizmet alanları, şehir, gerçek Google yorumu). Uydurma fiyat/iddia/
- * görsel YOK — bilinmeyen alan atlanır. Üretilecek anlamlı veri yoksa null döner.
+ * görsel YOK; bilinmeyen alan atlanır. Üretilecek anlamlı veri yoksa null döner.
  */
 
 const TITLE_MAX = 60;
@@ -64,9 +64,15 @@ export function generateMetaTags(businessData = {}) {
   const focusTitle = keywords.slice(0, 2).join(', ');
   const focusList = keywords.slice(0, 3).join(', ');
 
-  // Title: ad — odak [| şehir], 60 karaktere kelime-sınırında kırp.
+  /* Title: "ad - odak [| şehir]", 60 karaktere kelime-sınırında kırp.
+     ⚠️⚠️ AYIRICI DÜZ TİRE, UZUN TİRE (U+2014) DEĞİL. Bu iki dize müşterinin
+        CANLI sayfasına basılıyor (Cloudflare Worker `<title>` yeniden yazımı ve
+        WP eklentisinin `pre_get_document_title` kancası). Uzun tire bu projede
+        yasak; ayrıca bazı SERP/paylaşım yüzeylerinde farklı genişlikte
+        çiziliyor ve 60 karakterlik pencerede öngörülemez kırpmaya yol açıyor.
+        Nöbetçi: test/musteri-ciktisi-uzun-tire.test.js */
   let title = name;
-  if (focusTitle) title = `${name} — ${focusTitle}`;
+  if (focusTitle) title = `${name} - ${focusTitle}`;
   if (city && `${title} | ${city}`.length <= TITLE_MAX) title = `${title} | ${city}`;
   title = clampWords(title, TITLE_MAX) || clampWords(name, TITLE_MAX);
 
@@ -77,11 +83,11 @@ export function generateMetaTags(businessData = {}) {
       ? `${name}, ${city}'de ${focusList} alanında hizmet veriyor.`
       : `${name}, ${focusList} alanında hizmet veriyor.`;
   } else {
-    description = city ? `${name} — ${city}.` : `${name}.`;
+    description = city ? `${name} - ${city}.` : `${name}.`;
   }
   if (reviews) description += ` Google'da ${reviews.rating}/5 (${reviews.count} değerlendirme).`;
   description = clampWords(description, DESC_MAX);
-  // Çok kısa/anlamsız (yalnız ad) ise yine de döndür — injector title'ı zaten düzeltir;
+  // Çok kısa/anlamsız (yalnız ad) ise yine de döndür; injector title'ı zaten düzeltir,
   // ama tamamen boşsa null. (name garanti dolu, bu yüzden description hep ≥ name.)
 
   return {

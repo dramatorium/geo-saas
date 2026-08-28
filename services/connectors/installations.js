@@ -1,11 +1,23 @@
 /**
  * Connector kurulumları + replay koruması.
  *
- * ⚠️⚠️ HAM SIR SUNUCUDA TUTULMAZ. Kurulum sırasında bir kez üretilip
- *    kullanıcıya BİR KEZ gösteriliyor; veritabanında yalnız sha256"sı duruyor
- *    (EdgeApiKey ile aynı kalıp). Kaybederse yeni sır üretilir, eskisi iptal
- *    edilir. "Sırrı bir daha gösteremiyoruz" bir eksiklik değil, tasarımın
- *    kendisi.
+ * ⚠️⚠️ HAM SIR SUNUCUDA DURUYOR, ŞİFRELİ (`secretEnc`, AES-256-GCM). İKİ
+ *    KOLON İKİ AYRI İŞ İÇİN: `secretHash` (sha256) YETKİLENDİRME ve arama
+ *    içindir (sunulan bir sırdan kurulumu bulmak, EdgeApiKey kalıbı);
+ *    `secretEnc` ise İMZAYI YENİDEN HESAPLAMAK içindir. HMAC bir API anahtarı
+ *    değil PAYLAŞILAN SIRDIR: her teslimde manifesti imzalamak ve gelen makbuzu
+ *    doğrulamak için ham değer gerekiyor, `resolveInstallationSecret` onu her
+ *    çağrıda çözüyor. Yalnız hash saklansaydı bir hedefe İKİNCİ teslim
+ *    imkânsız olurdu (gerekçe: prisma/schema.prisma ConnectorInstallation).
+ * ⚠️⚠️ TEHDİT MODELİ BUNA GÖRE: veritabanı tek başına sızarsa sır çıkmaz, ama
+ *    veritabanı + `GSC_TOKEN_ENC_KEY` birlikte sızarsa ÇIKAR. O yüzden anahtar
+ *    rotasyonu (ve rotasyonda `secretEnc` yeniden şifreleme) bu modelin
+ *    parçası. 08-28 turuna kadar bu başlık TAM TERSİNİ iddia ediyordu ve
+ *    yanlış bir güven duygusu üretiyordu; kalıbı tekrar etmiyoruz, nöbetçi
+ *    (test/connector-sir-yorumu.test.js) onu tırnak içinde bile arıyor.
+ * ⚠️ Kullanıcıya sır yine yalnız BİR KEZ gösteriliyor (panel `publicInstallation`
+ *    ne hash"i ne şifreli paketi dışarı veriyor); kaybederse yeni sır üretilir,
+ *    eskisi iptal edilir.
  *
  * ⚠️⚠️ NONCE TÜKETİMİ ATOMİK OLMAK ZORUNDA. "Önce var mı diye bak, sonra yaz"
  *    yazımı iki eşzamanlı isteğin ikisini de geçirir (TOCTOU) ve replay koruması

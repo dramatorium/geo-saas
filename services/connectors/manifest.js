@@ -86,7 +86,19 @@ export function newSharedSecret() {
   return crypto.randomBytes(32).toString('base64url');
 }
 
-/** Sırrın saklanan hâli. Ham sır veritabanına ASLA yazılmaz. */
+/**
+ * Sırrın ARANABİLİR özeti (sha256).
+ *
+ * ⚠️ BU "SIRRIN SAKLANAN TEK HÂLİ" DEĞİL. Ham sır ayrıca AES-256-GCM ile
+ *    `ConnectorInstallation.secretEnc` kolonunda duruyor, çünkü HMAC imzası
+ *    her teslimde YENİDEN HESAPLANMAK zorunda (bkz. installations.js başlığı ve
+ *    prisma/schema.prisma gerekçesi). Buradaki hash yetkilendirme/arama için:
+ *    sunulan bir sırdan kurulumu bulmak ve tekilliği zorlamak.
+ *    ⚠️ 08-28 turuna kadar bu satırın ikinci cümlesi TAM TERSİNİ iddia
+ *       ediyordu ve kod onu yalanlıyordu. Cümleyi burada tekrar etmiyoruz:
+ *       nöbetçi (test/connector-sir-yorumu.test.js) o kalıbı dosyanın HER
+ *       yerinde arıyor, tırnak içinde bile.
+ */
 export function hashSecret(secret) {
   return crypto.createHash('sha256').update(String(secret || '')).digest('hex');
 }

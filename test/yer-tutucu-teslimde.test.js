@@ -20,14 +20,39 @@
  * ⚠️ Çözüm `manifestHashOf`tan ÖNCE koşuyor, yani makbuz gerçekten uygulanan
  *    içeriği doğruluyor. Sonra koşsaydı makbuz bir şeyi, müşterinin sayfası
  *    başka bir şeyi taşırdı.
+ *
+ * ⚠️⚠️ 2026-08-28: AYNI AÇIK CONNECTOR UCUNDAN GERİ AÇILMIŞTI. Manifest
+ *    doğruydu, TESLİM EDİLEN PAKET değildi: `deliveryService` connector'lara HAM
+ *    `revision` geçiriyor, connector'lar da müşteriye giden `seo` bloğunu ondan
+ *    üretiyordu. Ölçüldü, WordPress gövdesi `title: "Kombi servisi - [TELEFON]"`.
+ *    Eklenti yalnız o üst düzey bloğu yazdığı için jeton canlı sayfaya çıkıyordu.
+ * ⚠️⚠️ VE BU DOSYADAKİ NÖBETÇİ ONU GÖREMİYORDU: yalnız `previewDelivery`
+ *    kaynağında `buildDeploymentManifest(` çağrısını METİN olarak arıyordu,
+ *    üretilen paketin içine hiç bakmıyordu. Aşağıya ÇIKTI ÜZERİNDEN koşan
+ *    testler eklendi; yapısal test kaldı (bağlantıyı o kilitliyor) ama artık
+ *    tek başına değil.
  */
 
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import prisma from '../services/db/prisma.js';
+import { encryptSecret } from '../services/crypto/secretBox.js';
+import { setLockedFields, upsertBrandProfile } from '../services/brand/brandProfile.js';
+import { upsertDocument } from '../services/studio/documentService.js';
+import { approveRevision, createRevision, submitForReview } from '../services/studio/revisionService.js';
+import { validateRevision } from '../services/studio/validationRunner.js';
 import { buildDeploymentManifest, manifestHashOf } from '../services/studio/deploymentService.js';
+import {
+  createTarget,
+  deliverRevision,
+  previewDelivery,
+  verifyDeploymentLive,
+} from '../services/connectors/deliveryService.js';
+import { signReceipt } from '../services/connectors/manifest.js';
 
 const DOC = { id: 'd1', canonicalUrl: 'https://yer-tutucu.test/a', externalDocumentId: null };
 const REV = {
@@ -130,8 +155,13 @@ test('⚠️⚠️ ÖNİZLEME yolu da manifest kapısından geçiyor (yapısal)'
      sözünü doğrudan bozan görünür bir hata.
      ⚠️ İKİNCİ KUSUR AYNI ÇAĞRIDA: `manifest`/`manifestHash` connector'a hiç
         geçirilmiyordu, pakete `manifest.json` olarak `{}` yazılıyordu.
-     ⚠️ Metin taraması yapılıyor çünkü `deliveryService` import edilirse
-        controller -> service zinciri Redis bağlantısı açıyor ve süit hermetik. */
+     ⚠️ BU TEST YAPISAL KALDI, AMA ARTIK TEK BAŞINA DEĞİL: aşağıdaki bölüm
+        aynı yolu ÇIKTI üzerinden ölçüyor. Yapısal olan, "önizleme manifest
+        kapısına bağlı" sözleşmesini kilitliyor; çıktı testi ise o kapıdan
+        çıkanın gerçekten temiz olduğunu.
+     ⚠️ Eski gerekçe notu ("deliveryService import edilirse Redis açılır")
+        ölçümle çürütüldü: `deliveryService` yalnız prisma + studio servislerini
+        çekiyor, kuyruk bağlantısı açan zincir `controllers/` tarafında. */
   const kaynak = readFileSync(
     path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'services/connectors/deliveryService.js'),
     'utf8',
@@ -145,4 +175,160 @@ test('⚠️⚠️ ÖNİZLEME yolu da manifest kapısından geçiyor (yapısal)'
     'önizleme manifest kapısından geçmiyor: teslimde 409 olan içerik burada serbest');
   assert.match(govde, /manifestHash: manifestHashOf\(manifest\)/,
     'connector\'a manifest hash geçmiyor: pakete manifest.json olarak {} yazılır');
+});
+
+/* ═══════ 2026-08-28: CONNECTOR'IN GERÇEKTEN GÖNDERDİĞİ PAKET ═══════
+ *
+ * ⚠️⚠️ BURADAN AŞAĞISI ÇIKTI ÖLÇÜYOR, KAYNAK METNİ DEĞİL. Yukarıdaki yapısal
+ *    test "manifest üretiliyor mu" diye bakıyordu ve üretilen manifest DOĞRU
+ *    olduğu hâlde connector'a HAM revision geçen bir kodda YEŞİL kalıyordu.
+ *    Bir nöbetçi, koruduğu şeyin çıktısına bakmıyorsa yalnız niyeti ölçer.
+ */
+
+const TENANT = 'tenant-jeton';
+const SIR = 'x'.repeat(48);
+const JETONLU_SEO = {
+  title: 'Kombi servisi - [TELEFON]',
+  metaDescription: 'Bize ulasin: [TELEFON] / [EPOSTA] uzerinden 7 gun 24 saat destek veriyoruz.',
+};
+const JETONLU_GOVDE = '<p>Telefon: [TELEFON] E-posta: [EPOSTA]</p>';
+const GERCEK_TELEFON = '+90 555 111 22 33';
+const GERCEK_EPOSTA = 'destek@acme.example';
+
+let belgeId;
+
+beforeEach(async () => {
+  prisma.__reset();
+  prisma.__seed('tenant', [{ id: TENANT, name: 'Acme', url: 'https://acme.example' }]);
+  prisma.__seed('wpConnection', [{
+    tenantId: TENANT,
+    siteUrl: 'https://acme.example',
+    username: 'admin',
+    appPasswordEnc: encryptSecret('uygulama-parolasi'),
+  }]);
+  await upsertBrandProfile(TENANT, {
+    legalName: 'Acme', phone: GERCEK_TELEFON, email: GERCEK_EPOSTA,
+  });
+  // ⚠️ Kilit ŞART: `autoFix` yalnız KİLİTLİ alanı jetona çevirir, yani jetonun
+  //    varlık sebebi bu satır. Kilitsiz kurulumda senaryo hiç doğmaz.
+  await setLockedFields(TENANT, ['phone', 'email']);
+
+  const { document } = await upsertDocument({
+    tenantId: TENANT, canonicalUrl: 'https://acme.example/kombi', externalDocumentId: '42',
+  });
+  belgeId = document.id;
+});
+
+/** Jetonlu ve ONAYLI bir revision üretir. */
+async function jetonluOnayliRevision() {
+  const revision = await createRevision({
+    tenantId: TENANT, documentId: belgeId, seo: JETONLU_SEO, bodyHtml: JETONLU_GOVDE,
+  });
+  await validateRevision({ tenantId: TENANT, revisionId: revision.id });
+  await submitForReview({ tenantId: TENANT, revisionId: revision.id });
+  return approveRevision({ tenantId: TENANT, revisionId: revision.id });
+}
+
+/** Paketteki her metni tarar; ham jeton bulursa hangi dosyada olduğunu söyler. */
+function jetonAra(paket) {
+  const bulunan = [];
+  for (const [ad, deger] of Object.entries(paket || {})) {
+    const metin = typeof deger === 'string' ? deger : JSON.stringify(deger);
+    if (typeof metin === 'string' && /\[[A-Z_]+\]/.test(metin)) bulunan.push(`${ad}: ${metin}`);
+  }
+  return bulunan;
+}
+
+test('⚠️⚠️ MANUEL PAKETTE ham jeton YOK (müşteri bunu <head>e yapıştırıyor)', async () => {
+  const revision = await jetonluOnayliRevision();
+  const hedef = await createTarget({ tenantId: TENANT, connectorType: 'MANUAL', label: 'Disa aktarma' });
+
+  const { artifacts } = await deliverRevision({
+    tenantId: TENANT, revisionId: revision.id, targetId: hedef.id,
+  });
+
+  assert.deepEqual(jetonAra(artifacts), [], 'teslim paketinde ham jeton var');
+  assert.match(artifacts['meta-block.html'], /\+90 555 111 22 33/, 'gerçek telefon konmamış');
+  assert.match(artifacts['icerik.html'], /destek@acme\.example/, 'gövde çözülmemiş');
+});
+
+test('⚠️⚠️ ÖNİZLEME PAKETİNDE de ham jeton YOK', async () => {
+  /* Önizleme "kopyala-yapıştır"a hazır paket veriyor; teslimden farklı bir
+     içerik göstermesi, müşterinin canlıya elle jeton basması demek. */
+  const revision = await jetonluOnayliRevision();
+  const hedef = await createTarget({ tenantId: TENANT, connectorType: 'MANUAL', label: 'Disa aktarma' });
+
+  const { artifacts } = await previewDelivery({
+    tenantId: TENANT, revisionId: revision.id, targetId: hedef.id,
+  });
+  assert.deepEqual(jetonAra(artifacts), [], 'önizleme paketinde ham jeton var');
+});
+
+test('⚠️⚠️ WORDPRESS GÖVDESİNDE ham jeton YOK (eklenti yalnız bu bloğu yazıyor)', async () => {
+  /* ⚠️ Eklenti (`okami_rest_apply`) gövdedeki ÜST DÜZEY `seo` bloğunu post
+     meta'ya yazıyor, `manifest.seo`ya hiç bakmıyor. Yani müşterinin canlı
+     sayfasına çıkan şey tam olarak burada ölçülen nesne. */
+  const revision = await jetonluOnayliRevision();
+  const hedef = await createTarget({ tenantId: TENANT, connectorType: 'WORDPRESS', label: 'WP' });
+
+  let gonderilen = null;
+  const requestFn = async (method, url, { body } = {}) => {
+    gonderilen = body;
+    return {
+      status: 200,
+      data: {
+        receipt: signReceipt({ manifestHash: body.manifestHash, secret: SIR, connectorVersion: '2.1.0' }),
+        conflicts: [],
+      },
+    };
+  };
+
+  const { deployment } = await deliverRevision({
+    tenantId: TENANT, revisionId: revision.id, targetId: hedef.id,
+    secret: SIR, connectorOverrides: { requestFn },
+  });
+
+  assert.equal(deployment.state, 'DELIVERED', deployment.failureReason || '');
+  assert.ok(gonderilen, 'connector hiç istek atmadı');
+  assert.deepEqual(jetonAra(gonderilen.seo), [], 'eklentiye giden seo bloğunda ham jeton var');
+  assert.equal(gonderilen.seo.title, `Kombi servisi - ${GERCEK_TELEFON}`);
+  assert.match(gonderilen.seo.description, /destek@acme\.example/);
+});
+
+test('⚠️⚠️ TESLİM EDİLEN İÇERİK CANLI DOĞRULAMADAN GEÇEBİLİYOR', async () => {
+  /* ⚠️ BULGUNUN İKİNCİ, DAHA SİNSİ SONUCU. `verifyDeploymentLive` beklentiyi
+     MANİFESTTEN (çözülmüş) alıyor. Teslim jetonlu gitseydi sitede jeton
+     görünür, beklenti ile canlı asla eşleşmez, `title`/`metaDescription`
+     kritik alan olduğu için dağıtım SONSUZA KADAR DELIVERED'da kalırdı.
+     Aşağıdaki sahte site, connector'ın GÖNDERDİĞİ şeyi aynen uyguluyor;
+     yani bu test "gönderdiğimiz şey doğrulanabilir mi" sorusunu ölçüyor. */
+  const revision = await jetonluOnayliRevision();
+  const hedef = await createTarget({ tenantId: TENANT, connectorType: 'WORDPRESS', label: 'WP' });
+
+  let uygulanan = null;
+  const requestFn = async (method, url, { body } = {}) => {
+    uygulanan = body.seo;
+    return {
+      status: 200,
+      data: { receipt: signReceipt({ manifestHash: body.manifestHash, secret: SIR }), conflicts: [] },
+    };
+  };
+  const { deployment } = await deliverRevision({
+    tenantId: TENANT, revisionId: revision.id, targetId: hedef.id,
+    secret: SIR, connectorOverrides: { requestFn },
+  });
+  assert.equal(deployment.state, 'DELIVERED');
+
+  const sahteCanli = async () => ({
+    data: `<html><head><title>${uygulanan.title}</title>`
+      + `<meta name="description" content="${uygulanan.description}"></head><body></body></html>`,
+  });
+
+  const sonuc = await verifyDeploymentLive({
+    tenantId: TENANT, deploymentId: deployment.id, fetchFn: sahteCanli,
+  });
+
+  assert.equal(sonuc.verification.passed, true,
+    `teslim edilen içerik manifestle eşleşmiyor: ${JSON.stringify(sonuc.verification.criticalMismatches || sonuc.verification)}`);
+  assert.equal(sonuc.deployment.state, 'LIVE', 'dağıtım DELIVERED\'da kilitli kalıyor');
 });

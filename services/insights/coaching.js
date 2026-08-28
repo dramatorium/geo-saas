@@ -159,7 +159,7 @@ export function buildCitationCoaching({
     .slice(0, 5);
   const topCompetitors = topCompetitorsFromMetric(metric, competitors);
   const sourceGap = buildSourceGapAnalysis({ metric, tenant, competitors });
-  // A1 — off-site GEO oyun kitabı: alıntı kaynaklarını Reddit/Wikipedia/YouTube/haber
+  // A1, off-site GEO oyun kitabı: alıntı kaynaklarını Reddit/Wikipedia/YouTube/haber
   // gibi türlere sınıfla → markanın görünmediği yüksek-değerli kaynaklar için aksiyon planı.
   const offSiteStrategy = buildOffSiteStrategy({
     sourceDomains: sourceGap.sourceDomains,
@@ -183,14 +183,14 @@ export function buildCitationCoaching({
   // sorgularını skorlar (pozisyon ~5-15 + yüksek gösterim + beklenenin altında CTR).
   // GSC bağlı değilse boş → aksiyon/blok üretilmez (tamamen sessiz).
   const googleOpportunity = buildCtrOpportunities(gscSearchPerformance);
-  // B1 — sorgu hacmi proxy'si (GSC gösterimi): aksiyonları ROI = hacim × boşluk ile
+  // B1, sorgu hacmi proxy'si (GSC gösterimi): aksiyonları ROI = hacim × boşluk ile
   // önceliklendir. GSC bağlı değilse index boş → estVolume null, roiPriority boş (sessiz).
   const volumeIndex = buildVolumeIndex(gscSearchPerformance);
   const roiPriority = rankQueriesByRoi(
     failingQueries.map((item) => ({ query: item.query, visibilityRate: item.visibilityRate })),
     volumeIndex,
   ).filter((item) => item.estVolume != null).slice(0, 6);
-  // D2 — query fan-out: en zayıf sorgunun alt-sorularını çıkar + markanın bilinen
+  // D2, query fan-out: en zayıf sorgunun alt-sorularını çıkar + markanın bilinen
   // içeriği (FAQ + hizmetler + tracked) bunları kapsıyor mu (alt-soru içerik boşluğu).
   const fanOutCorpus = [
     asArray(tenant?.faqItems).map((f) => `${f?.question || ''} ${f?.answer || ''}`).join(' '),
@@ -202,7 +202,7 @@ export function buildCitationCoaching({
   const fanOut = failingQueries.length
     ? analyzeFanOutCoverage(failingQueries[0].query, fanOutCorpus, { sector: fanOutSector, city: tenant?.city || '' })
     : null;
-  // G3 — fan-out kapsamasını eyleme dönük SAYFA İSKELETİNE çevir (topic-cluster brief).
+  // G3, fan-out kapsamasını eyleme dönük SAYFA İSKELETİNE çevir (topic-cluster brief).
   const contentBrief = fanOut
     ? buildContentBrief(failingQueries[0].query, { sector: fanOutSector, city: tenant?.city || '', coverage: fanOut })
     : null;
@@ -436,6 +436,12 @@ export function buildCitationCoaching({
   }
 
   if (googleOpportunity.opportunities.length) {
+    /* ⚠️ BU BLOKTAKİ METİNLERDE UZUN TİRE (U+2014) YOK, BİLEREK. Koçluk metni
+       yalnız panelde kalmıyor: WP eklentisinin Copilot kartı aynı yükü çekip
+       müşterinin yönetim ekranında gösteriyor ve "editör yapılacakları"
+       oradan kopyalanıp sayfa metnine giriyor. Uzun tire bu depoda yasak;
+       ayırıcı olarak noktalı virgül kullanılıyor.
+       Nöbetçi: test/musteri-ciktisi-uzun-tire.test.js */
     const top = googleOpportunity.opportunities.slice(0, 5);
     addAction(
       actions,
@@ -443,7 +449,7 @@ export function buildCitationCoaching({
       'high',
       'Google fırsatı: hazır sıralamada tıklama kazan',
       `Şu sorgularda zaten ilk sayfada sıradasınız ama beklenenin altında tıklanıyorsunuz (toplam ~${Math.round(googleOpportunity.summary.totalPotentialClicks)} potansiyel ek tıklama): ${top.map((o) => `"${o.query}" (poz. ${Math.round(o.position)}, %${(o.ctr * 100).toFixed(1)} CTR)`).join(', ')}.`,
-      'Bu sorguların hedef sayfalarında başlık (title) ve meta açıklamayı arama niyetine göre yeniden yazın; net fayda + çağrı ekleyin, FAQ/HowTo schema ile zengin sonuç kazanın. Sıralama zaten var — CTR’yi yükseltmek hızlı ve düşük risklidir.',
+      'Bu sorguların hedef sayfalarında başlık (title) ve meta açıklamayı arama niyetine göre yeniden yazın; net fayda + çağrı ekleyin, FAQ/HowTo schema ile zengin sonuç kazanın. Sıralama zaten var; CTR’yi yükseltmek hızlı ve düşük risklidir.',
       {
         targetQueries: top.map((o) => o.query),
         expectedImpact: 'Mevcut sıralamada CTR’yi beklenen seviyeye çekmek kısa vadede ek organik tıklama getirebilir (tahmin, garanti değil).',
@@ -643,15 +649,15 @@ export function buildCitationCoaching({
     })),
     sourceGap,
     offSiteStrategy,
-    // C2 — yanıt-içi sıra + duygu (heuristik): "var/yok"un ötesinde nasıl anlatıldığın.
+    // C2, yanıt-içi sıra + duygu (heuristik): "var/yok"un ötesinde nasıl anlatıldığın.
     answerQuality: summarizeAnswerQuality(Array.isArray(metric?.selfMentions?.runs) ? metric.selfMentions.runs : []),
-    // D1 — olgusal doğruluk: AI seni yanlış mı anlatıyor (doğrulanmış veriyle çelişki).
+    // D1, olgusal doğruluk: AI seni yanlış mı anlatıyor (doğrulanmış veriyle çelişki).
     factuality,
-    // D2 — en zayıf sorgunun fan-out alt-soru kapsaması (içerik boşluğu).
+    // D2, en zayıf sorgunun fan-out alt-soru kapsaması (içerik boşluğu).
     fanOut,
-    // G3 — fan-out'tan üretilmiş içerik brief'i (yazılacak sayfa iskeleti).
+    // G3, fan-out'tan üretilmiş içerik brief'i (yazılacak sayfa iskeleti).
     contentBrief,
-    // G2 — persona kapsaması: hangi alıcı-zihniyeti sorgularını izliyor/izlemiyorsun.
+    // G2, persona kapsaması: hangi alıcı-zihniyeti sorgularını izliyor/izlemiyorsun.
     personaCoverage,
     // Ölçüm gücü: mevcut n ile saptanabilir en küçük fark + 15 puan için gereken koşu (dürüst beklenti).
     measurementPower: metric?.selfMentions?.totalRuns

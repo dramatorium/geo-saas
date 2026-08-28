@@ -196,6 +196,10 @@ export const wordpressConnector = {
     };
   },
 
+  /* ⚠️ `revision` BURAYA MANİFESTTEN GİYDİRİLMİŞ GELİYOR (`deliveryService`
+     `manifestliRevision`). Ham revision"da `[TELEFON]` gibi yer tutucular
+     duruyor olabilir; connector"ın kendi başına çözmesi gerekmiyor ve
+     ÇÖZMEMELİ (marka profilini okumak bu katmanın işi değil). */
   async preview({ revision }) {
     return { ok: true, artifacts: { meta: buildOkamiMeta(revision) } };
   },
@@ -210,6 +214,10 @@ export const wordpressConnector = {
    * ⚠️ MAKBUZ EKLENTİDEN GELİR. Okami burada kendi makbuzunu ÜRETMEZ; üretseydi
    *    "gönderdim" ile "uygulandı" aynı şey sayılırdı. Eklenti kaydı yazdıktan
    *    sonra imzalı makbuzu döndürür.
+   * ⚠️⚠️ GÖVDEDEKİ `seo` BLOĞU EKLENTİNİN GERÇEKTEN YAZDIĞI ŞEY. `okami_rest_apply`
+   *    yalnız bu üst düzey bloğu post meta"ya yazıyor, `manifest.seo`ya hiç
+   *    bakmıyor. Bu yüzden buraya çözülmemiş bir revision gelirse müşterinin
+   *    CANLI sayfasında `[TELEFON]` yazar; çözüm `deliveryService`de, tek yerde.
    */
   async deliver({ tenantId, document, revision, manifestHash, envelope, requestFn = safeRequest }) {
     const resolved = await resolveConnection(tenantId);
@@ -361,7 +369,14 @@ export const wordpressConnector = {
   },
 };
 
-/** Revision"dan eklentinin yazacağı alan seti. */
+/**
+ * Revision"dan eklentinin yazacağı alan seti.
+ *
+ * ⚠️ GİRDİ MANİFESTTEN GELİYOR (bkz. `deliveryService.manifestliRevision`):
+ *    burada yer tutucu çözümü YAPILMIYOR, yapılmamalı da. İki yerde çözmek,
+ *    ikisinin ayrışması ve `manifestHash`in gerçekten uygulananı doğrulamaması
+ *    demek olurdu.
+ */
 export function buildOkamiMeta(revision) {
   const seo = normalizeSeo(revision?.seo);
   return {

@@ -46,6 +46,11 @@ export const edgeConnector = {
     healthCheck: true,
   },
 
+  /* ⚠️ TESLİM yolu zaten manifestten okuyor (`resolveEdgeContent` servis edilen
+     dağıtımın `manifest.seo`sunu döndürüyor); ÖNİZLEME 08-28"e kadar HAM
+     revision"ı gösteriyordu ve iki yüzey ayrışıyordu: panelde `[TELEFON]`
+     görünüp canlıda gerçek numara çıkıyordu (ya da tersi). Artık ikisi de
+     manifestten besleniyor. */
   async preview({ revision }) {
     return { ok: true, artifacts: { seo: revision?.seo || null } };
   },
@@ -105,8 +110,8 @@ export const edgeConnector = {
       notes: key
         ? null
         : 'Bu tenant için edge anahtarı yok. Worker Okami\'den içerik okuyamaz.',
-      // ⚠️ "Son tarama" bir KANIT DEĞİL, ipucudur: Worker kurulu olmasa da AI
-      //    tarayıcısı siteye uğrayabilir. Panelde de böyle sunuluyor.
+      // ⚠️ "Son tarama" bir DOĞRULAMA DEĞİL, ipucudur: Worker kurulu olmasa da
+      //    AI tarayıcısı siteye uğrayabilir. Panelde de böyle sunuluyor.
       lastCrawlSeenAt: recentCrawl?.createdAt || null,
     };
   },

@@ -2,7 +2,7 @@
  /**
   * Plugin Name: Okami Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. Okami hesabınıza bağlanır.
- * Version:     1.14.1
+ * Version:     1.14.2
  * Author:      Okami
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -19,7 +19,7 @@ define('GEO_SAAS_CACHE_TTL', 5 * MINUTE_IN_SECONDS);
    2026-08-19'da ayrışık ölçüldü (başlık 1.14.1, sabit 1.14.0): sunucu her
    müşterinin bir eski sürüm çalıştırdığını sanıyordu. Mevcut nöbetçi
    başlık ile readme'yi karşılaştırıyordu, üçüncü kopyayı görmüyordu. */
-define('GEO_SAAS_VERSION', '1.14.1');
+define('GEO_SAAS_VERSION', '1.14.2');
 
 /* ── Okami Content Studio connector yüzeyi (1.14.0) ────────────────────────
    Sayfa seviyesinde SEO alanları, imzalı REST uçları (okami/v1/*), editör
@@ -1243,14 +1243,18 @@ function geo_saas_settings_page() {
             echo '<div class="notice notice-error"><p>Güvenlik doğrulaması başarısız. Lütfen sayfayı yenileyip tekrar deneyin.</p></div>';
         } else {
             $block_key = sanitize_key(wp_unslash($_POST['geo_saas_content_block'] ?? ''));
-            $published = isset($_POST['geo_saas_publish_block']);
-            $result    = geo_saas_create_content_block_post($block_key, $published ? 'publish' : 'draft');
+            /* ⚠️ YAYIN SEÇENEĞİ YOK (2026-08-28). Bu blok işletmenin
+               dolduracağı bir iskelet; doldurulmadan yayınlanırsa sayfada boş
+               paragraflar ve yalnız başlıklar kalır. Yayın kararı editörde,
+               içerik gerçekten yazıldıktan sonra veriliyor. */
+            $result = geo_saas_create_content_block_post($block_key);
             if (is_wp_error($result)) {
                 echo '<div class="notice notice-error"><p>' . esc_html($result->get_error_message()) . '</p></div>';
             } else {
                 $edit_url = get_edit_post_link($result, '');
-                $message  = $published ? 'İçerik bloğu yayınlandı.' : 'İçerik bloğu taslak olarak oluşturuldu.';
-                echo '<div class="notice notice-success"><p>' . esc_html($message) . ' <a href="' . esc_url($edit_url) . '">WordPress editöründe aç</a></p></div>';
+                echo '<div class="notice notice-success"><p>'
+                    . esc_html('İçerik bloğu TASLAK olarak oluşturuldu (yayınlanmadı).')
+                    . ' <a href="' . esc_url($edit_url) . '">WordPress editöründe aç</a></p></div>';
             }
         }
     }
@@ -1602,6 +1606,22 @@ function geo_saas_block_quote($text) {
     return "<!-- wp:quote -->\n<blockquote class=\"wp-block-quote\"><p>" . esc_html($text) . "</p></blockquote>\n<!-- /wp:quote -->\n\n";
 }
 
+/**
+ * Editörün dolduracağı BOŞ paragraf.
+ *
+ * ⚠️⚠️ NEDEN BOŞ (2026-08-28 düzeltmesi). Buraya eskiden site sahibine yazılmış
+ *    TALİMAT konuyordu ("gerçek Google yorumlarından kısa alıntılar ekleyin",
+ *    "Uydurma yorum veya puan yazmayın") ve o metin sayfanın GÖVDESİYDİ, yani
+ *    yayınlanınca ziyaretçiye ve AI tarayıcısına aynen görünüyordu. Talimat
+ *    artık yönetici kartında (`guidance`) duruyor; gövdede yalnız gerçekten
+ *    yayınlanabilir metin var. Boş paragraf, editörde imlecin duracağı yeri
+ *    bırakıyor ve yayınlansa bile hiçbir şey İDDİA ETMİYOR.
+ * ⚠️ Uydurma cümle YAZMIYORUZ: veri yoksa basma ilkesi, bu ekranda da geçerli.
+ */
+function geo_saas_block_empty_paragraph() {
+    return "<!-- wp:paragraph -->\n<p></p>\n<!-- /wp:paragraph -->\n\n";
+}
+
 function geo_saas_content_block_specs($payload) {
     $coaching      = isset($payload['coaching']) && is_array($payload['coaching']) ? $payload['coaching'] : array();
     $queries       = geo_saas_coaching_queries($coaching, 5);
@@ -1620,46 +1640,89 @@ function geo_saas_content_block_specs($payload) {
         'Fiyat ve teklif süreci nasıl belirlenir?',
     )), 0, 6);
 
+    /* ⚠️⚠️ GÖVDE İLE TALİMAT AYRILDI (2026-08-28 düzeltmesi). Bu bloklar
+       WordPress'e SAYFA olarak giriyor; gövdedeki her cümle yayınlandığında
+       ziyaretçinin ve AI tarayıcısının okuduğu metin oluyor. Eskiden gövde
+       site sahibine yazılmış talimat taşıyordu ("gerçek Google yorumlarından
+       kısa alıntılar ekleyin", "Uydurma yorum veya puan yazmayın") ve
+       "Hemen yayınla" kutusu o metni doğrudan canlıya çıkarıyordu.
+       Artık: `content` = yalnız yayınlanabilir iskelet (başlık + elimizdeki
+       DOĞRULANMIŞ veri), `guidance` = yöneticiye görünen, sayfaya HİÇ girmeyen
+       yapılacaklar. */
     $faq_content = geo_saas_block_heading('Sık Sorulan Sorular');
     foreach ($faq_questions as $question) {
         $faq_content .= geo_saas_block_heading($question);
-        $faq_content .= geo_saas_block_paragraph($tenant_name . ' olarak bu soruya net, kısa ve gerçek bilgiye dayalı yanıt verin. Hizmet kapsamını, bölgeyi, süreci, varsa fiyat/teklif koşullarını ve iletişim adımını açıklayın.');
+        // ⚠️ Cevap UYDURULMUYOR: soruyu biz ölçtük, cevabı işletme yazar.
+        $faq_content .= geo_saas_block_empty_paragraph();
     }
+    $faq_guidance = array(
+        'Her sorunun altına kısa ve gerçek bilgiye dayalı yanıt yazın.',
+        'Hizmet kapsamını, bölgeyi, süreci ve iletişim adımını açıkça belirtin.',
+        'Bilmediğiniz bir fiyat veya koşul için tahmin yazmayın.',
+    );
 
     $area_content = geo_saas_block_heading('Hizmet verdiğimiz bölgeler');
-    $area_content .= geo_saas_block_paragraph($tenant_name . ', ' . $business_type . ' ihtiyacı olan müşterilere ' . $place . ' için destek verir. Bu bölümde gerçek mahalle, ilçe ve yakın bölge adlarını net biçimde listeleyin.');
-    $area_content .= geo_saas_block_list(array(
-        'Ana hizmet bölgesi: ' . ($city !== '' ? $city : 'şehir/ilçe adını ekleyin'),
-        'Yakın çevre ve talebe göre hizmet verilen bölgeler',
-        'Acil talepler veya randevu süreci',
-        'İletişim ve teklif alma adımı',
-    ));
+    /* ⚠️ ŞEHİR YOKSA BÖLGE CÜMLESİ HİÇ KURULMUYOR. `$place`in yedeği
+       "hizmet verdiğiniz şehir ve çevre bölgeler", yani SİTE SAHİBİNE hitap
+       eden bir talimat; sayfada yayınlanınca ziyaretçiye saçma görünürdü.
+       Yedek metin kart açıklamasına (guidance) taşındı. */
+    $area_content .= $city !== ''
+        ? geo_saas_block_paragraph($tenant_name . ', ' . $business_type . ' ihtiyacı olan müşterilere ' . $place . ' için destek verir.')
+        : geo_saas_block_paragraph($tenant_name . ', ' . $business_type . ' ihtiyacı olan müşterilere destek verir.');
+    if ($city !== '') {
+        // ⚠️ Liste YALNIZ elimizde gerçek şehir varsa basılıyor; yoksa hiç
+        //    basılmıyor (eskiden "şehir/ilçe adını ekleyin" diye bir talimat
+        //    madde olarak yayına çıkıyordu).
+        $area_content .= geo_saas_block_list(array('Ana hizmet bölgesi: ' . $city));
+    }
+    $area_content .= geo_saas_block_empty_paragraph();
+    $area_guidance = array(
+        'Gerçek mahalle, ilçe ve yakın bölge adlarını listeye ekleyin.',
+        'Acil talep ve randevu sürecinizi bir cümleyle anlatın.',
+        'Hizmet vermediğiniz bölgeleri listeye yazmayın.',
+    );
 
     $why_content = geo_saas_block_heading('Neden bizi seçmelisiniz?');
-    $why_content .= geo_saas_block_paragraph($tenant_name . ' için bu bölümü gerçek sonuçlarla güçlendirin. AI yanıtları; açık süreç, yerel uzmanlık, güven sinyali ve müşteri sonuçlarını kolayca kullanır.');
     $why_content .= geo_saas_block_list(array(
         'Yerel hizmet odağı ve hızlı iletişim',
         'Net hizmet kapsamı ve şeffaf süreç',
         'Doğrulanabilir işletme profilleri ve iletişim bilgileri',
-        'Gerçek müşteri yorumları, örnek işler veya referanslar',
     ));
+    $why_content .= geo_saas_block_empty_paragraph();
+    $why_guidance = array(
+        'Maddeleri kendi gerçek çalışma biçiminize göre düzeltin veya silin.',
+        'Doğrulayamadığınız bir üstünlük iddiasını bırakmayın.',
+        'Varsa gerçek müşteri sonucu, örnek iş veya referans ekleyin.',
+    );
 
+    /* ⚠️ GÜVEN BLOĞUNUN GÖVDESİ NEREDEYSE BOŞ, BİLEREK. Bu bloğun tüm içeriği
+       (yorum, puan, referans) DOĞRULANABİLİR VERİ gerektiriyor ve o veri
+       bizde yok. Eskiden yerine talimat ve boş bir alıntı kutusu basılıyordu;
+       yayınlanınca sayfada "Buraya gerçek müşteri yorumu ekleyin" yazıyordu. */
     $trust_content = geo_saas_block_heading('Müşteri yorumları ve güven sinyalleri');
-    $trust_content .= geo_saas_block_paragraph('Bu bloğu yayınlamadan önce gerçek Google yorumlarından kısa alıntılar, toplam puan, yorum sayısı, işletme profil linki ve doğrulanabilir referanslar ekleyin. Uydurma yorum veya puan yazmayın.');
-    $trust_content .= geo_saas_block_quote('Buraya gerçek müşteri yorumu veya doğrulanabilir referans özeti ekleyin.');
-    $trust_content .= geo_saas_block_list(array(
-        'Google Business Profile bağlantısı',
-        'Gerçek müşteri yorumu veya referans',
-        'İşletme adresi, telefon ve e-posta',
-        'Sosyal medya veya sektör profil bağlantıları',
-    ));
+    $trust_content .= geo_saas_block_empty_paragraph();
+    $trust_guidance = array(
+        'Gerçek Google yorumlarından kısa alıntı, toplam puan ve yorum sayısı ekleyin.',
+        'Google Business Profile ve sektör profil bağlantılarınızı verin.',
+        'İşletme adresi, telefon ve e-postayı yazın.',
+        'Uydurma yorum veya puan yazmayın; doğrulanamayan hiçbir sayıyı yayınlamayın.',
+    );
 
     $local_content = geo_saas_block_heading('Yerel hizmet açıklaması');
-    $local_content .= geo_saas_block_paragraph($primary_query . ' arayan kullanıcılar için bu sayfada ' . $tenant_name . ' tarafından sunulan ' . $business_type . ' hizmetini net anlatın. Bölge, süreç, güven sinyali ve iletişim çağrısı aynı blok içinde yer almalı.');
-    $local_content .= geo_saas_block_list(array_merge(
-        array('Hizmet kapsamı ve kime uygun olduğu', 'Hizmet verilen yerel bölgeler'),
-        !empty($sections) ? array_slice($sections, 0, 3) : array('Süreç nasıl işler?', 'Nasıl teklif alınır?')
-    ));
+    $local_content .= geo_saas_block_empty_paragraph();
+    if (!empty($sections)) {
+        // ⚠️ Alt başlıklar ölçümden geliyor (koçluk `suggestedSections`);
+        //    uydurma değil, bu yüzden gövdede kalabilir.
+        foreach (array_slice($sections, 0, 3) as $section) {
+            $local_content .= geo_saas_block_heading($section);
+            $local_content .= geo_saas_block_empty_paragraph();
+        }
+    }
+    $local_guidance = array(
+        '"' . $primary_query . '" arayan kullanıcının sorusunu ilk paragrafta yanıtlayın.',
+        'Hizmet kapsamı, kime uygun olduğu ve hizmet verilen bölgeleri yazın.',
+        'Süreç, güven sinyali ve iletişim çağrısı aynı sayfada bulunsun.',
+    );
 
     return array(
         array(
@@ -1668,6 +1731,7 @@ function geo_saas_content_block_specs($payload) {
             'description' => 'Zayıf sorgulardan ve satın alma niyetlerinden SSS taslağı oluşturur.',
             'preview'     => array_slice($faq_questions, 0, 4),
             'content'     => $faq_content,
+            'guidance'    => $faq_guidance,
         ),
         array(
             'key'         => 'service_area',
@@ -1675,6 +1739,7 @@ function geo_saas_content_block_specs($payload) {
             'description' => 'Şehir/ilçe odağını ve yerel hizmet kapsamını açıklayan taslak blok.',
             'preview'     => array('Hizmet verdiğimiz bölgeler', $place),
             'content'     => $area_content,
+            'guidance'    => $area_guidance,
         ),
         array(
             'key'         => 'why_us',
@@ -1682,6 +1747,7 @@ function geo_saas_content_block_specs($payload) {
             'description' => 'AI cevaplarında kullanılabilecek güven ve tercih gerekçelerini yapılandırır.',
             'preview'     => array('Yerel hizmet odağı', 'Net süreç', 'Doğrulanabilir sonuçlar'),
             'content'     => $why_content,
+            'guidance'    => $why_guidance,
         ),
         array(
             'key'         => 'trust',
@@ -1689,6 +1755,7 @@ function geo_saas_content_block_specs($payload) {
             'description' => 'Google yorumları, profil linkleri ve referansları eklemek için güvenli taslak.',
             'preview'     => array('Google Business Profile', 'Gerçek müşteri yorumu', 'İletişim bilgileri'),
             'content'     => $trust_content,
+            'guidance'    => $trust_guidance,
         ),
         array(
             'key'         => 'local_service',
@@ -1696,18 +1763,31 @@ function geo_saas_content_block_specs($payload) {
             'description' => 'Zayıf sorguya yanıt veren yerel hizmet açıklaması taslağı.',
             'preview'     => array_slice(array_merge(array($primary_query), $sections), 0, 4),
             'content'     => $local_content,
+            'guidance'    => $local_guidance,
         ),
     );
 }
 
-function geo_saas_create_content_block_post($block_key, $status = 'draft') {
+/**
+ * İçerik bloğunu WordPress'e TASLAK olarak ekler.
+ *
+ * ⚠️⚠️ DURUM PARAMETRESİ KALDIRILDI (2026-08-28), yalnız `draft` üretiliyor.
+ *    Eskiden imza `($block_key, $status = 'draft')` idi ve ayar ekranındaki
+ *    "Hemen yayınla (opsiyonel)" kutusu `publish` geçiyordu; yani şablon metni
+ *    tek tıkla canlıya çıkabiliyordu. Kartın KENDİ açıklaması o sırada
+ *    "WordPress'e TASLAK sayfa olarak ekleyin" diyordu: metin ile kod
+ *    ayrışmıştı. Parametreyi "varsayılanı draft" bırakmak yetmez, çünkü hatayı
+ *    yapan şey varsayılan değil ÇAĞIRAN taraftı; yayın yolu imzadan silindi.
+ * ⚠️ ONAYLI GROUNDED TASLAK YOLU AYRI VE DOKUNULMADI
+ *    (`geo_saas_publish_approved_content_draft`): orada yayınlanan içerik
+ *    panelde onaylanmış, gerçek site metnine dayanan üretimdir; buradaki ise
+ *    işletmenin doldurması gereken iskelet.
+ */
+function geo_saas_create_content_block_post($block_key) {
     if (!current_user_can('edit_pages')) {
         return new WP_Error('geo_saas_no_permission', 'WordPress sayfası oluşturma yetkiniz yok.');
     }
-    if ($status === 'publish' && !current_user_can('publish_pages')) {
-        return new WP_Error('geo_saas_no_publish_permission', 'Bu bloğu yayınlama yetkiniz yok; taslak olarak oluşturabilirsiniz.');
-    }
-    $status = $status === 'publish' ? 'publish' : 'draft';
+    $status = 'draft';
 
     $payload = geo_saas_get_coaching();
     if (!$payload || empty($payload['coaching']) || !is_array($payload['coaching'])) {
@@ -1847,7 +1927,7 @@ function geo_saas_render_content_block_generator($payload) {
     ?>
     <div class="geo-saas-copilot-card geo-saas-copilot-card-wide">
         <h3>AI önerili içerik blokları</h3>
-        <p class="geo-saas-copilot-muted">Copilot verisinden hazırlanan blokları WordPress'e taslak sayfa olarak ekleyin. Taslağı açıp gerçek fiyat, bölge, yorum ve marka sonuçlarıyla son haline getirin.</p>
+        <p class="geo-saas-copilot-muted">Copilot verisinden hazırlanan blokları WordPress'e <strong>taslak</strong> sayfa olarak ekleyin. Okami yalnız iskeleti (başlıklar ve ölçülen sorular) üretir; metni siz yazarsınız. Taslak siz yayınlamadan canlıya çıkmaz.</p>
         <div class="geo-saas-content-block-grid">
             <?php foreach ($blocks as $block) : ?>
                 <div class="geo-saas-content-block">
@@ -1861,12 +1941,21 @@ function geo_saas_render_content_block_generator($payload) {
                                 <?php endforeach; ?>
                             </ul>
                         <?php endif; ?>
+                        <?php if (!empty($block['guidance'])) : ?>
+                            <?php /* ⚠️ TALİMATLAR BURADA, SAYFA GÖVDESİNDE DEĞİL: bu metin
+                                     WordPress'e hiç yazılmıyor, yalnız yöneticiye görünüyor. */ ?>
+                            <p class="geo-saas-copilot-muted"><strong>Taslağı doldururken:</strong></p>
+                            <ul class="geo-saas-content-preview">
+                                <?php foreach ((array) $block['guidance'] as $guide) : ?>
+                                    <li><?php echo esc_html($guide); ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
                     </div>
                     <form method="post" class="geo-saas-content-form">
                         <input type="hidden" name="geo_saas_content_block_nonce" value="<?php echo esc_attr(wp_create_nonce('geo_saas_create_content_block_action')); ?>">
                         <input type="hidden" name="geo_saas_content_block" value="<?php echo esc_attr($block['key']); ?>">
-                        <label class="geo-saas-copilot-muted"><input type="checkbox" name="geo_saas_publish_block" value="1"> Hemen yayınla (opsiyonel)</label>
-                        <button type="submit" name="geo_saas_create_content_block" value="1" class="button button-primary">WordPress'e ekle</button>
+                        <button type="submit" name="geo_saas_create_content_block" value="1" class="button button-primary">WordPress'e taslak ekle</button>
                     </form>
                 </div>
             <?php endforeach; ?>

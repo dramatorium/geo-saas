@@ -993,3 +993,69 @@ test('STUDIO: DUGME VARYANTLARI gercekten tanimli (gorunmez dugme yok)', () => {
       + ciplak.join('\n  '),
   );
 });
+
+/* ═══════ "TEMIZ FORM" ANLIK GORUNTUSU: GONDERILEN GOVDE, TAZE OKUMA DEGIL ═══════
+   ⚠️⚠️ OLCULMUS KUSUR. `studioRevisionOlustur` govdeyi `await`ten ONCE okuyor
+      ama `temizForm`a `await`ten SONRA DOM'dan IKINCI bir taze okuma
+      yaziyordu. Istek ucarken yazilan metin boylece "kaydedilmis" sayiliyordu:
+      `beforeunload` uyarisi cikmiyor, sekme kapaninca son cumle sessizce
+      gidiyor ve sunucudaki revision onu zaten icermiyor.
+   ⚠️ Test DAVRANISSAL: sahte `api` cagrisi tam da `await` suresince kullanicinin
+      yazmaya devam ettigini benzetiyor. Metin taramasi bu farki goremezdi. */
+test("KIRLI FORM: kaydedilen anlik goruntu UCA GIDEN govde", async () => {
+  const { calistir } = await import('./helpers/panelKaynak.js');
+  let dom = { title: 'gonderilen', metaDescription: '' };
+  const studioDurum = { temizForm: null };
+  const izler = { govde: null, kirliGosterildi: 0 };
+
+  const fn = calistir('async function studioRevisionOlustur(tid, documentId)', {
+    studioFormOku: () => ({ ...dom }),
+    studioDurum,
+    api: async (_yol, secenek) => {
+      izler.govde = secenek.body;
+      // Istek ucarken kullanici yazmaya devam ediyor:
+      dom = { title: 'gonderilen ve bir cumle daha', metaDescription: 'await sirasinda yazildi' };
+      return { revision: { id: 'r1' }, validation: { passed: false, issues: [] } };
+    },
+    toast: () => {},
+    studioKirliGoster: () => { izler.kirliGosterildi += 1; },
+    studioDogrulamaGoster: () => {},
+    studioIncelemeAkisi: () => {},
+  });
+
+  await fn('t1', 'd1');
+
+  assert.equal(
+    studioDurum.temizForm,
+    JSON.stringify({ title: 'gonderilen', metaDescription: '' }),
+    'temizForm DOM`dan taze okunuyor: istek ucarken yazilan metin "kaydedilmis" sayiliyor ve sessizce kayboluyor',
+  );
+  assert.equal(izler.kirliGosterildi, 1, 'kirli rozeti guncellenmiyor');
+  assert.equal(izler.govde.seo.title, 'gonderilen', 'uca giden govde ile anlik goruntu ayristi');
+});
+
+test("KIRLI FORM: gonderimden sonra yazilan metin KIRLI sayiliyor (ters yon)", async () => {
+  /* Duzeltmenin ikinci yarisi: anlik goruntu gonderilen govde oldugu icin,
+     `await` sirasinda yazilan metin `studioKirliMi()` icin FARKLI cikmali,
+     yoksa `beforeunload` uyarisi yine cikmaz. */
+  const { calistir, fonksiyonKaynagi, panelKodu } = await import('./helpers/panelKaynak.js');
+  let dom = { title: 'gonderilen' };
+  const studioDurum = { temizForm: null };
+  const fn = calistir('async function studioRevisionOlustur(tid, documentId)', {
+    studioFormOku: () => ({ ...dom }),
+    studioDurum,
+    api: async () => { dom = { title: 'gonderilen + yeni' }; return { revision: { id: 'r1' }, validation: { passed: false } }; },
+    toast: () => {},
+    studioKirliGoster: () => {},
+    studioDogrulamaGoster: () => {},
+    studioIncelemeAkisi: () => {},
+  });
+  await fn('t1', 'd1');
+  assert.notEqual(JSON.stringify(dom), studioDurum.temizForm,
+    'ekrandaki metin "kaydedilmis" sayiliyor: sekme kapaninca son cumle sessizce gider');
+  /* `studioKirliMi` bu karsilastirmayi gercekten yapiyor olmali; yapmasa
+     yukaridaki iddia bir sey korumazdi. */
+  const kirli = fonksiyonKaynagi('function studioKirliMi()', panelKodu());
+  assert.match(kirli, /JSON\.stringify\(studioFormOku\(\)\) !== studioDurum\.temizForm/,
+    'kirli karsilastirmasi degismis; bu testin dayanagi da gozden gecirilmeli');
+});
