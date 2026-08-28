@@ -899,7 +899,22 @@ function bindAccount(root, me){
         if (!cur || !nw){ toast('Mevcut ve yeni şifre gerekli.','error'); return; }
         if (nw !== rp){ toast('Yeni şifreler eşleşmiyor.','error'); return; }
         btn.disabled = true;
-        try { await api('/api/auth/change-password', { method:'POST', body:{ currentPassword:cur, newPassword:nw } }); toast('Şifre güncellendi.','ok'); pws.forEach(function(p){ p.value=''; }); }
+        /* ⚠️⚠️ YANIT OKUNMAK ZORUNDA. Sunucu parola değişiminde `sessionVersion`ı
+           artırıp TÜM refresh token'ları iptal ediyor, ve bu oturumu ayakta
+           tutmak için ÖZELLİKLE taze `token` + `refreshToken` döndürüyor
+           (gerekçesi `controllers/authController.js` içinde yazılı). Bu satır
+           yanıtı değişkene bile almıyordu: bir sonraki istek 401 alıyor,
+           yenileme de iptal edilmiş token'la başarısız oluyor, kullanıcı
+           "Oturum süresi doldu" ile /login'e düşüyordu. Yani şifresini
+           değiştiren HER kullanıcı panelden atılıyordu.
+           ⚠️ Diğer dört akış (giriş, kayıt, davet, Google) bu kalıbı zaten
+              kullanıyor; buradaki yazım da onlarla aynı. */
+        try {
+          const yanit = await api('/api/auth/change-password', { method:'POST', body:{ currentPassword:cur, newPassword:nw } });
+          if (yanit && yanit.token) store.token = yanit.token;
+          if (yanit && yanit.refreshToken) store.refreshToken = yanit.refreshToken;
+          toast('Şifre güncellendi.','ok'); pws.forEach(function(p){ p.value=''; });
+        }
         catch(err){ toast(err.message,'error'); } finally { btn.disabled = false; }
       };
     }

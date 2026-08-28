@@ -192,7 +192,28 @@ async function api(path, { method = 'GET', body, auth = true, credentials = 'sam
   const res = await fetch(path, { method, headers, credentials, body: body ? JSON.stringify(body) : undefined });
   let data = null;
   try { data = await res.json(); } catch { /* boş gövde olabilir */ }
-  if (res.status === 401 && auth) {
+  /* ⚠️ KOD İKİ YERDE OLABİLİR: errorHandler kodu `trace.details.code` altına
+     yazıyor, düz `data.code` DEĞİL. Yalnız `data.code` okunduğu sürece
+     `err.code` her zaman null kalıyordu ve arayan taraf 403'ün sebebini
+     (doğrulanmamış e-posta mı, yetki reddi mi) ayırt edemiyordu.
+     ⚠️ 401 DALINDAN ÖNCE okunuyor, gerekçesi hemen aşağıda. */
+  const hataKodu = data?.code || data?.trace?.details?.code || null;
+  /* ⚠️⚠️ HER 401 "OTURUM SÜRESİ DOLDU" DEĞİL. Parola/kod isteyen üç uç
+     (`POST /auth/change-password`, `POST /auth/2fa/disable`, `DELETE /auth/me`)
+     YANLIŞ GİRDİDE de 401 dönüyor ve sebebi ayırt edilebilir bir kodla
+     söylüyor; `routes/auth.js` bunu bilinçli bir özellik olarak anlatıyor.
+     Kod okunmadan `store.clear()` çalıştığı için ölçülen sonuç şuydu:
+       • Mevcut parolasını yanlış yazan kullanıcı oturumundan TAMAMEN atılıyor
+         ve gerçek sebebi ("mevcut parola hatalı") hiç görmüyordu.
+       • Hesabını silmek isteyen kullanıcı hem silemiyor hem atılıyordu.
+     Bu kodlarda kimlik GEÇERLİ, yanlış olan GİRDİ: oturum temizlenmiyor, hata
+     normal hata yoluna bırakılıyor ve çağıran kendi `toast`unu basıyor.
+     ⚠️ `PASSWORD_NOT_SET` bugün 409 dönüyor, yani buraya hiç düşmüyor; listede
+        durması ileride durum kodu değişirse aynı tuzağın geri gelmemesi için. */
+  const girdiHatasi = hataKodu === 'PASSWORD_REQUIRED'
+    || hataKodu === 'INVALID_2FA'
+    || hataKodu === 'PASSWORD_NOT_SET';
+  if (res.status === 401 && auth && !girdiHatasi) {
     // Süresi dolan access token'ı bir kez sessizce yenile + isteği tekrar dene.
     if (!_retry && store.refreshToken && await tryRefreshToken()) {
       return api(path, { method, body, auth, credentials, _retry: true });
@@ -202,11 +223,7 @@ async function api(path, { method = 'GET', body, auth = true, credentials = 'sam
   if (!res.ok) {
     const error = new Error(data?.message || `İstek başarısız (HTTP ${res.status})`);
     error.status = res.status;
-    /* ⚠️ KOD İKİ YERDE OLABİLİR: errorHandler kodu `trace.details.code` altına
-       yazıyor, düz `data.code` DEĞİL. Yalnız `data.code` okunduğu sürece
-       `err.code` her zaman null kalıyordu ve arayan taraf 403'ün sebebini
-       (doğrulanmamış e-posta mı, yetki reddi mi) ayırt edemiyordu. */
-    error.code = data?.code || data?.trace?.details?.code || null;
+    error.code = hataKodu;
     /* ⚠️ AYRINTILAR DA TAŞINIYOR (08-14): sunucu `AppError(msg, status, details)`
        ile yapısal bilgi gönderiyor ve `errorHandler` onu `trace.details` altına
        yazıyor. İstemci yalnız `message`ı okuduğu için 402'de KALAN KOTA

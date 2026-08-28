@@ -994,7 +994,14 @@ async function studioRevisionOlustur(tid, documentId) {
       `/api/v1/studio/${encodeURIComponent(tid)}/documents/${encodeURIComponent(documentId)}/revisions`,
       { method: 'POST', body: { seo: { ...form, schemaJson } } }
     );
-    studioDurum.temizForm = JSON.stringify(studioFormOku());
+    /* ⚠️⚠️ GONDERILEN ANLIK GORUNTU YAZILIYOR, DOM'DAN TAZE OKUMA DEGIL.
+       Burada `studioFormOku()` ikinci kez cagriliyordu ve arada bir `await`
+       var: istek ucarken kullanicinin yazdigi metin de "kaydedilmis" sayiliyor,
+       `beforeunload` uyarisi cikmiyor, sekme kapaninca son cumle sessizce
+       gidiyordu; sunucudaki revision ise onu zaten icermiyor. Dogru referans
+       985. satirda alinan `form`: uca giden govde ile karsilastirma tabani ayni
+       olmak zorunda. */
+    studioDurum.temizForm = JSON.stringify(form);
     studioKirliGoster();
     studioDogrulamaGoster(validation);
     if (validation?.passed) {

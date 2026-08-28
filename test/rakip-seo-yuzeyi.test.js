@@ -14,7 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { panelKodu, panelKaynagi, fonksiyonKaynagi } from './helpers/panelKaynak.js';
+import { panelKodu, panelKaynagi, fonksiyonKaynagi, calistir } from './helpers/panelKaynak.js';
 
 const KOD = panelKodu();
 const KAYNAK = panelKaynagi();
@@ -94,4 +94,71 @@ test('⚠️⚠️ RAKİP KIYASI PANEL AÇILIŞINDA DEĞİL, EKRAN AÇILINCA yü
   const fn = fonksiyonKaynagi('async function bindRakipSeo(root, tid)', KOD);
   assert.match(fn, /_rakipSeoYuklenen === \(tid \|\| ''\)/, 'tenant başına bir kez kuralı yok: her ekran dönüşü yeniden çeker');
   assert.match(KOD, /rakipSeoYenidenYuklensin\(\)/, 'yeni turda bayrak sıfırlanmıyor: veri bayat kalır');
+});
+
+/* ═══════ SİTE DEĞİŞİNCE TABLO BAYAT KALMASIN ═══════
+   ⚠️⚠️ ÖLÇÜLMÜŞ KUSUR. `bindRakipSeo` yalnız `ovSwitch('seo')` içinden
+      koşuyordu. Kullanıcı SEO ekranındayken üst çubuktan site değiştirince
+      `ovSwitch` bir daha koşmuyor: ekranın yarısı yeni sitenin verisine
+      geçiyor, `#seoRakip` tablosu ESKİ sitede kalıyordu. Tablonun ilk satırı
+      eski alan adını taşıyıp yanında "siz" rozeti gösterdiği için sonuç yalnız
+      bayat veri değil, YANLIŞ KİMLİK: başka bir sitenin skoru kullanıcının
+      kendi sitesi diye sunuluyordu.
+      `rakipSeoYenidenYuklensin()` tek başına yetmiyordu; o yalnız bayrağı
+      sıfırlıyor, ekrandaki tabloya dokunmuyor. */
+
+/** Gerçek `rakipSeoTenantDegisti`yi sahte DOM ile kurar. */
+function tenantDegisimiKur(ekranStili) {
+  const izler = { bayrak: 0, cagrilar: [] };
+  const fn = calistir('function rakipSeoTenantDegisti(yeniTenantId)', {
+    document: {
+      querySelector: (s) => (
+        s === '.screen[data-screen="seo"]' ? (ekranStili === null ? null : { style: { display: ekranStili } }) : null
+      ),
+    },
+    view: () => 'KOK',
+    bindRakipSeo: (root, tid) => { izler.cagrilar.push([root, tid]); return Promise.resolve(); },
+    rakipSeoYenidenYuklensin: () => { izler.bayrak += 1; },
+    console: { error() {} },
+  });
+  return { fn, izler };
+}
+
+test('⚠️⚠️ SEO ekranı AÇIKKEN site değişirse rakip tablosu YENİDEN bağlanıyor', () => {
+  const { fn, izler } = tenantDegisimiKur('');
+  fn('yeni-tenant');
+  assert.equal(izler.bayrak, 1, 'tenant başına bir kez bayrağı sıfırlanmıyor: yeniden bağlama erken döner');
+  assert.deepEqual(izler.cagrilar, [['KOK', 'yeni-tenant']],
+    'tablo eski sitenin verisiyle ekranda kalıyor ve ilk satır eski alan adını "siz" diye gösteriyor');
+});
+
+test('⚠️ ekran GÖRÜNMÜYORSA yalnız bayrak sıfırlanıyor (uç boşuna çağrılmıyor)', () => {
+  /* Uç rakip ana sayfalarını CANLI indiriyor (tenant + en fazla 8 rakip,
+     önbelleksiz). Görünmeyen ekran için çekmek her site değişimine 2-9 dış
+     istek eklerdi. */
+  const { fn, izler } = tenantDegisimiKur('none');
+  fn('yeni-tenant');
+  assert.equal(izler.bayrak, 1, 'bayrak sıfırlanmıyor: ekrana sonradan girildiğinde bayat tablo görünür');
+  assert.deepEqual(izler.cagrilar, [], 'görünmeyen ekran için uç çağrılıyor');
+});
+
+test('markup hiç çizilmemişken (ekran yok) patlamıyor', () => {
+  const { fn, izler } = tenantDegisimiKur(null);
+  fn('yeni-tenant');
+  assert.equal(izler.bayrak, 1);
+  assert.deepEqual(izler.cagrilar, []);
+});
+
+test('⚠️⚠️ İKİ tenant değiştirme yolunun İKİSİ de haber veriyor', () => {
+  /* Studio aynı sınıf hatayı 08-17'de yaşadı ve iki yol ayrı ayrı düzeltilmek
+     zorunda kaldı: üst çubuktaki açılır liste ve portföydeki "Aç →". Biri
+     unutulursa hata yarı yarıya geri gelir ve fark edilmesi daha da zorlaşır.
+     Kural: `studioTenantDegisti` çağıran her satır `rakipSeoTenantDegisti` de
+     çağırmak zorunda. */
+  const satirlar = KOD.split('\n').filter((s) => s.includes('studioTenantDegisti(') && !s.includes('function studioTenantDegisti'));
+  assert.ok(satirlar.length >= 2, `tenant değiştirme yolu beklenenden az bulundu (${satirlar.length})`);
+  for (const s of satirlar) {
+    assert.ok(s.includes('rakipSeoTenantDegisti('),
+      'bir tenant değiştirme yolu rakip SEO tablosuna haber vermiyor; o yolda tablo bayat kalır:\n' + s.trim().slice(0, 160));
+  }
 });

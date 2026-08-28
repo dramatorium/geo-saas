@@ -1709,31 +1709,57 @@ async function loadNotifications(){
   let list = [];
   let okunmamis = null;
   let dahaVar = false;
+  /* ⚠️⚠️ "GELMEDİ" İLE "YOK" AYRI TUTULUYOR (bu deponun tekrarlayan sınıfı;
+     aynısı 2026-08-20'de blog listesinde canlıda ölçülüp düzeltilmişti).
+     `catch` boştu: uç 500/503 verince zilin kırmızı noktası GİZLENİYOR ve
+     listeye "Yeni bildirim yok." yazılıyordu. Açık uyarısı OLAN müşteri hiç
+     uyarısı yokmuş gibi görüyordu, üstelik ekranda tek bir sebep satırı bile
+     kalmıyordu. */
+  let hataMi = false;
   try {
     const r = await api('/api/dashboard/notifications');
     list = (r && r.notifications) || [];
     if (r && typeof r.unread === 'number') okunmamis = r.unread;
     dahaVar = Boolean(r && r.hasMore);
-  } catch {}
+  } catch { hataMi = true; }
   const sayi = okunmamis === null ? list.length : okunmamis;
-  const dot = document.querySelector('#bellBtn .dot'); if(dot) dot.style.display = sayi > 0 ? '' : 'none';
+  /* ⚠️ HATA DALINDA NOKTAYA DOKUNULMUYOR: gizlemek "okunmamış yok" demenin
+     sessiz hâli olurdu. Önceki turdan kalan işaret neyse o kalıyor. */
+  const dot = document.querySelector('#bellBtn .dot'); if(dot && !hataMi) dot.style.display = sayi > 0 ? '' : 'none';
   /* Nokta 7px, içine rakam sığmıyor; sayı ekran okuyucuya ve ipucuna yazılıyor.
      Görsel sayı istenirse rozetin boyutu da değişmeli, o ayrı bir tasarım işi. */
   const bell = document.getElementById('bellBtn');
   if (bell){
-    const etiket = sayi > 0 ? ('Bildirimler · ' + sayi + ' okunmamış') : 'Bildirimler · okunmamış yok';
+    /* ⚠️ Ekran okuyucuya da yalan söylemiyoruz: sayı bilinmiyorsa "okunmamış
+       yok" değil, alınamadığı yazılıyor. */
+    const etiket = hataMi ? 'Bildirimler · durum alınamadı'
+      : (sayi > 0 ? ('Bildirimler · ' + sayi + ' okunmamış') : 'Bildirimler · okunmamış yok');
     bell.setAttribute('title', etiket);
     bell.setAttribute('aria-label', etiket);
   }
   const head = dd.querySelector('.dd-h');
-  const rows = list.length
-    ? list.map(function(n){ const c = n.tone==='neg'?'var(--neg)':n.tone==='warn'?'var(--warn)':n.tone==='pos'?'var(--pos)':'var(--accent)'; return '<div class="notif"><span class="nd" style="background:'+c+'"></span><div class="nx"><b>'+esc(n.title||'Uyarı')+'</b><span>'+esc([n.tenant, n.at?dateTR(n.at):''].filter(Boolean).join(' · '))+'</span></div></div>'; }).join('')
-    : '<div class="notif"><div class="nx"><span style="color:var(--sub)">Yeni bildirim yok.</span></div></div>';
+  /* ⚠️ SINIF ADI `hata-tekrar` DEĞİL, BİLEREK. Görünüm dosyanın kendi hata
+     kalıbıyla birebir aynı (o sınıfın CSS'i yok, biçim satır içi), ama
+     `hataKaplariniDoldur` sonunda `root.querySelectorAll('.hata-tekrar')` ile
+     TOPLU bağlama yapıyor ve `#notifDD` de `view()` ağacının içinde: aynı sınıf
+     kullanılsaydı zil menüsündeki düğme sessizce Genel Bakış'ın tam turuna
+     bağlanır ve `stopPropagation` kaybolduğu için tıklayınca menü kapanırdı. */
+  const TEKRAR = '<button type="button" class="bildirim-tekrar" style="background:none;border:0;padding:0;margin-left:6px;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Tekrar dene</button>';
+  const rows = hataMi
+    ? '<div class="notif"><div class="nx"><span style="color:var(--sub)">Bildirimler alınamadı.' + TEKRAR + '</span></div></div>'
+    : (list.length
+      ? list.map(function(n){ const c = n.tone==='neg'?'var(--neg)':n.tone==='warn'?'var(--warn)':n.tone==='pos'?'var(--pos)':'var(--accent)'; return '<div class="notif"><span class="nd" style="background:'+c+'"></span><div class="nx"><b>'+esc(n.title||'Uyarı')+'</b><span>'+esc([n.tenant, n.at?dateTR(n.at):''].filter(Boolean).join(' · '))+'</span></div></div>'; }).join('')
+      : '<div class="notif"><div class="nx"><span style="color:var(--sub)">Yeni bildirim yok.</span></div></div>');
   const kalan = dahaVar && okunmamis !== null ? Math.max(0, okunmamis - list.length) : 0;
   const dahaSatiri = kalan > 0
     ? '<div class="notif"><div class="nx"><span style="color:var(--sub)">' + kalan + ' uyarı daha var; en yenileri listeleniyor.</span></div></div>'
     : '';
   dd.innerHTML = (head?head.outerHTML:'') + rows + dahaSatiri;
+  /* Dosyanın kendi kalıbı: hata satırındaki düğme aynı yüklemeyi tekrar
+     çalıştırıyor (menü açık kalsın diye tıklama yukarı taşınmıyor). */
+  dd.querySelectorAll('.bildirim-tekrar').forEach(function(b){
+    b.onclick = function(e){ e.stopPropagation(); loadNotifications(); };
+  });
   // "Tümünü okundu işaretle" → POST /notifications/read (head outerHTML tekrar
   // basıldığı için listener her render'da yeniden bağlanır). Boşsa no-op.
   // ⚠️ Metin uçla aynı şeyi söylüyor: uç `AnomalyLog.readAt` yazıyor, `resolved`a
@@ -1942,7 +1968,7 @@ function wireOverview(){
       if (tAc && _v.contains(tAc)){
         e.preventDefault();
         const yeni = tAc.getAttribute('data-tenant-ac');
-        if (yeni && yeni !== selectedTenantId){ selectedTenantId = yeni; wireOverviewData(); /* ⚠️ Studio, wireOverviewData'nin yeniden bagladigi ekranlar arasinda DEGIL; ayrica haber vermek sart (08-17). Cagri wireOverviewData'DAN SONRA: `selectedTenantId = yeni; wireOverviewData()` bitisikligini bir nobetci kilitliyor (test/panel-olu-kontroller.test.js). */ if (typeof studioTenantDegisti === 'function') studioTenantDegisti(yeni); }
+        if (yeni && yeni !== selectedTenantId){ selectedTenantId = yeni; wireOverviewData(); /* ⚠️ Studio, wireOverviewData'nin yeniden bagladigi ekranlar arasinda DEGIL; ayrica haber vermek sart (08-17). Cagri wireOverviewData'DAN SONRA: `selectedTenantId = yeni; wireOverviewData()` bitisikligini bir nobetci kilitliyor (test/panel-olu-kontroller.test.js). */ if (typeof studioTenantDegisti === 'function') studioTenantDegisti(yeni); /* ⚠️ Rakip SEO tablosu da `ovSwitch` disinda tazelenmiyor; gerekce rakipSeoTenantDegisti tanimindadir. */ if (typeof rakipSeoTenantDegisti === 'function') rakipSeoTenantDegisti(yeni); }
         ovSwitch('overview');
         return;
       }

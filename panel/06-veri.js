@@ -378,7 +378,7 @@ async function wireOverviewData(){
     dd.innerHTML = (head?head.outerHTML:'') + rows + (add?add.outerHTML:'');
     // tenant satırına tıkla → aktif tenant değiştir + paneli o tenant için yeniden yükle
     dd.querySelectorAll('.trow[data-tid]').forEach(function(row){
-      row.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.remove('open'); const id=row.getAttribute('data-tid'); if(id && id!==curId){ selectedTenantId=id; wireOverviewData(); /* ⚠️ Studio, wireOverviewData'nin yeniden bagladigi ekranlar arasinda DEGIL; ayrica haber vermek sart (08-17). Cagri wireOverviewData'DAN SONRA: `selectedTenantId = yeni; wireOverviewData()` bitisikligini bir nobetci kilitliyor (test/panel-olu-kontroller.test.js). */ if (typeof studioTenantDegisti === 'function') studioTenantDegisti(id); } });
+      row.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.remove('open'); const id=row.getAttribute('data-tid'); if(id && id!==curId){ selectedTenantId=id; wireOverviewData(); /* ⚠️ Studio, wireOverviewData'nin yeniden bagladigi ekranlar arasinda DEGIL; ayrica haber vermek sart (08-17). Cagri wireOverviewData'DAN SONRA: `selectedTenantId = yeni; wireOverviewData()` bitisikligini bir nobetci kilitliyor (test/panel-olu-kontroller.test.js). */ if (typeof studioTenantDegisti === 'function') studioTenantDegisti(id); /* ⚠️ Rakip SEO tablosu da `ovSwitch` disinda tazelenmiyor; gerekce rakipSeoTenantDegisti tanimindadir. */ if (typeof rakipSeoTenantDegisti === 'function') rakipSeoTenantDegisti(id); } });
     });
     const addRow = dd.querySelector('.tadd');
     if (addRow) addRow.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.remove('open'); renderAddTenant(); });
@@ -2157,6 +2157,33 @@ async function bindSorgular(root, tid){
 let _rakipSeoYuklenen = null;
 function rakipSeoYenidenYuklensin(){ _rakipSeoYuklenen = null; }
 
+/**
+ * Üst çubuktan SİTE DEĞİŞTİRİLDİĞİNDE çağrılır.
+ *
+ * ⚠️⚠️ ÇAĞRILMAK ZORUNDA. `bindRakipSeo` YALNIZ `ovSwitch('seo')` içinden
+ *    koşuyor. Kullanıcı SEO ekranındayken üst çubuktan site değiştirirse
+ *    `ovSwitch` bir daha koşmuyor: ekranın yarısı yeni sitenin verisine
+ *    geçiyor, `#seoRakip` tablosu ESKİ sitenin verisinde kalıyor. Tablonun ilk
+ *    satırı eski alan adını taşıyıp yanında "siz" rozeti gösterdiği için sonuç
+ *    yalnız bayat veri değil, YANLIŞ KİMLİK: başka bir sitenin skoru
+ *    kullanıcının kendi sitesi diye sunuluyor.
+ *    `rakipSeoYenidenYuklensin()` tek başına yetmiyor; o yalnız bayrağı
+ *    sıfırlıyor, ekrandaki tabloya dokunmuyor.
+ * ⚠️ EKRAN GÖRÜNÜR DEĞİLSE YENİDEN ÇEKMİYORUZ: uç rakip ana sayfalarını CANLI
+ *    indiriyor (tenant + en fazla 8 rakip, her biri ayrı HTTP, önbelleksiz).
+ *    Bayrak yine de sıfırlanıyor, böylece SEO ekranına sonradan girildiğinde
+ *    bayat tablo bir an bile görünmüyor.
+ * ⚠️ Desen Studio'nunkiyle birebir aynı (`studioTenantDegisti`); iki ekranın
+ *    aynı sınıf hatayı iki farklı biçimde çözmesi ileride birini unutturur.
+ */
+function rakipSeoTenantDegisti(yeniTenantId){
+  rakipSeoYenidenYuklensin();
+  const ekran = document.querySelector('.screen[data-screen="seo"]');
+  const gorunur = ekran && ekran.style.display !== 'none';
+  if (!gorunur || typeof bindRakipSeo !== 'function') return;
+  bindRakipSeo(view(), yeniTenantId).catch(function(err){ console.error('[panel] rakip SEO yükleme hatası', err); });
+}
+
 async function bindRakipSeo(root, tid){
   const rakipEl = root && root.querySelector('#seoRakip');
   if (!rakipEl) return;
@@ -2667,7 +2694,22 @@ function bindContent(root, ins, tid){
   } else if (boostEl){
     (async function(){
       let runs = [];
-      try { const r = await api('/api/tenants/'+encodeURIComponent(tid)+'/boost-runs'); runs = (r && r.boostRuns) || []; } catch {}
+      /* ⚠️⚠️ "GELMEDİ" İLE "YOK" AYRI. `catch` boştu ve uç 500/503 verince
+         ekranda "Henüz boost üretimi yok" yazıyordu: gerçekte boost'ları OLAN
+         müşteriye hiç boost yapılmamış gibi gösteriliyordu ve arıza görünmez
+         kalıyordu. Aynı ucun `#sigVerdict` kardeşi bu tuzağa düşmüyor (hata
+         dalında rozete hiç dokunmuyor); burası da onunla aynı hükme geldi,
+         üstüne dosyanın kendi tekrar-dene kalıbı eklendi. */
+      let ucHatasi = false;
+      try { const r = await api('/api/tenants/'+encodeURIComponent(tid)+'/boost-runs'); runs = (r && r.boostRuns) || []; } catch { ucHatasi = true; }
+      if (ucHatasi){
+        boostEl.innerHTML = '<div class="card"><div class="s" style="padding:18px 4px;text-align:center;color:var(--sub)">Boost geçmişi alınamadı.<br>'
+          + '<button type="button" class="hata-tekrar" style="background:none;border:0;padding:0;margin-top:10px;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Tekrar dene</button></div></div>';
+        boostEl.querySelectorAll('.hata-tekrar').forEach(function(b){
+          b.onclick = function(){ bindContent(root, ins, tid); };
+        });
+        return;
+      }
       if (runs.length){
         boostEl.innerHTML = '<div class="card"><div class="card-h"><div><div class="t">Boost Geçmişi</div><div class="s">Her üretimin önce/sonra sürümü kaydedilir</div></div><span class="tiny" style="color:var(--sub)">'+runs.length+' kayıt</span></div>'
           + runs.map(function(b){

@@ -79,12 +79,40 @@ function bilgi(tur, metin) {
   return `<div class="${sinif}">${esc(metin)}</div>`;
 }
 
+/* Giriş kartının kabı: `#kabuk`un DIŞINDAKİ öğe.
+   ⚠️⚠️ `getElementById` KULLANILMIYOR. İkiz dosyada (`yazipaneli.js`) ölçülen
+      kırılma şuydu: form ekranı da `id="girisKap"` taşıyan bir kap basıyordu ve
+      o kap `#kabuk` > `#ekran` içinde, yani belge sırasında daha önce
+      geliyordu. Oturum düşünce giriş kartı, az önce gizlenen kabuğun içine
+      basılıyor ve ekran bembeyaz kalıyordu. Bu panelin formunda şu an öyle bir
+      kimlik yok; seçici yine de kabuğun dışına sabitlendi, çünkü iki dosya elle
+      senkron tutuluyor ve o kap buraya da kopyalanabilir. */
+function girisKabi() {
+  return document.querySelector('body > #girisKap');
+}
+
+/* Rol rozeti için tek yazma noktası.
+   ⚠️ Yeni rol yoksa eski anahtar SİLİNİYOR: aynı tarayıcıda başka hesapla
+      açılmış oturumdan kalan bayat rol, aksi halde yeni kullanıcının rozetinde
+      görünmeye devam ediyordu. */
+function rolYaz(rol) {
+  try {
+    if (rol) localStorage.setItem(ROL_ANAHTARI, rol);
+    else localStorage.removeItem(ROL_ANAHTARI);
+  } catch { /* özel mod: rozet rolsüz görünür */ }
+}
+
 /* ——— GİRİŞ ———
    ⚠️ Yalnız e-posta ve parola (kullanıcı kararı): şifre sıfırlama YOK, kayıt
       YOK. Ana panelin giriş kartıyla aynı jetonları kullanıyor. */
 function girisEkrani(mesaj) {
   document.getElementById('kabuk').classList.add('gizle');
-  const kap = document.getElementById('girisKap');
+  /* ⚠️ Panel gövdesi boşaltılıyor: gizlenmiş kabuğun içinde eski form durursa
+     çakışma yüzeyi açık kalıyor ve çıkıştan sonra bir an önceki oturumun
+     içeriği görünüyordu. */
+  const govdeEl = ekran();
+  if (govdeEl) govdeEl.innerHTML = '';
+  const kap = girisKabi();
   kap.classList.remove('gizle');
   kap.innerHTML = `
     <div class="fcard">
@@ -149,8 +177,27 @@ function girisEkrani(mesaj) {
       });
       const govde = await yanit.json().catch(() => null);
       if (!yanit.ok) throw new Error(govde?.message || 'Giriş başarısız.');
+      /* ⚠️⚠️ İKİ ADIMLI DOĞRULAMADA SUNUCU 200 DÖNÜYOR AMA JETON YOK.
+         Gövde `{ error:false, totpRequired:true }`, yani `yanit.ok` DOĞRU ve
+         hata fırlatılmıyor. Eski satır bu durumda depoya `"undefined"`
+         DİZESİNİ yazıyordu; `jeton()` onu dolu okuyup ilk isteğe
+         `Bearer undefined` koyuyor, kullanıcı "Bu işlem için yetkin yok."
+         mesajıyla giriş ekranına dönüyordu. Bu sayfada TOTP alanı olmadığı
+         için döngü kapalıydı. Üstüne jeton ANA PANELLE ORTAK, yani aynı
+         tarayıcının /dashboard sekmesinin oturumu da bozuluyordu.
+         ⚠️ İkinci adımı BURAYA EKLEMİYORUZ: bu kart bilerek yalnız e-posta ve
+            parola (kullanıcı kararı). Çıkış yolu söyleniyor ve depoya HİÇBİR
+            ŞEY yazılmıyor. */
+      if (govde?.totpRequired) {
+        throw new Error('Hesabında iki adımlı doğrulama açık. Ana panelden giriş yapıp bu sayfaya dön.');
+      }
+      if (!govde?.token) throw new Error('Sunucu oturum jetonu döndürmedi.');
       localStorage.setItem(JETON_ANAHTARI, govde.token);
-      if (govde.user?.role) localStorage.setItem(ROL_ANAHTARI, govde.user.role);
+      /* ⚠️ ROL KÖKTE GELİYOR. `govde.user.role` diye bir alan HİÇ YOK; eski
+         okuma her zaman `undefined` kalıyordu ve rozet ya boş kalıyor ya da
+         aynı tarayıcıda başka hesapla açılmış oturumdan kalan BAYAT rolü
+         gösteriyordu. */
+      rolYaz(govde.role);
       basla();
     } catch (err) {
       btn.disabled = false;
@@ -356,10 +403,12 @@ async function guncellemeFormu(id) {
 /* ⚠️ İKİ KABUK VAR VE AYNI ANDA GÖRÜNMEMELİ: `#girisKap` kartı ekranın
    ortasına alıyor (referans tasarım), `#kabuk` ise üst çubuklu panel düzeni.
    Biri açılırken diğeri kapanmak zorunda, yoksa giriş kartının üstünde boş bir
-   panel şeridi kalıyor. */
+   panel şeridi kalıyor.
+   ⚠️ Kap `girisKabi()` ile alınıyor, `getElementById` ile DEĞİL (gerekçesi o
+      fonksiyonun tanımında). */
 function basla() {
   const kabuk = document.getElementById('kabuk');
-  const girisKap = document.getElementById('girisKap');
+  const girisKap = girisKabi();
   const kimlikEl = document.getElementById('kimlik');
   const cikisBtn = document.getElementById('cikisBtn');
 
@@ -374,7 +423,8 @@ function basla() {
   kimlikEl.classList.remove('gizle');
   cikisBtn.classList.remove('gizle');
   cikisBtn.onclick = () => {
-    try { localStorage.removeItem(JETON_ANAHTARI); localStorage.removeItem(ROL_ANAHTARI); } catch { /* özel mod */ }
+    try { localStorage.removeItem(JETON_ANAHTARI); } catch { /* özel mod */ }
+    rolYaz(null);
     girisEkrani();
   };
   listeEkrani();
