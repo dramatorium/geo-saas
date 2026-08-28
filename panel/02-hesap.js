@@ -219,11 +219,25 @@ function wireSectorAutofill() {
   web.addEventListener('blur', infer);
 }
 
+/* ⚠️⚠️ `inputmode="numeric"` KALDIRILDI (2026-08-28). Bu tek alan İKİ şey
+   kabul ediyor: 6 haneli TOTP kodu VE alfanümerik yedek kurtarma kodu
+   (`maxlength="32"` ve hemen altındaki "yedek kurtarma kodu kullanacağım"
+   kutusu bunun için). `inputmode="numeric"` mobilde SAYISAL klavye açıyordu,
+   yani telefonunu kaybeden kullanıcı, yani bu alanın var olma sebebi olan
+   kullanıcı, kodunu YAZAMIYORDU.
+   ⚠️ Yedek kodlar 08-28'de 80 bite çıkarılırken tireli hâle de geldi
+      (`7cd8f-b2229-...`), yani sorun büyüdü; ama eski 10 hex kodlar da harf
+      içeriyordu, kusur o günden beri vardı.
+   ⚠️ `autocomplete="one-time-code"` KALDI: iOS SMS/authenticator önerisi bu
+      alanda hâlâ doğru. `autocapitalize`/`autocorrect`/`spellcheck` kapalı,
+      yoksa mobil klavye kodun ilk harfini büyütüp düzeltmeye çalışıyor.
+      (`consumeBackupCode` büyük harfi zaten normalleştiriyor, ama kullanıcıya
+      yanlış görünen bir alan güven vermiyor.) */
 function render2faPrompt(email, password) {
   authShell(`
       <div class="f-head"><h1>İki adımlı doğrulama</h1><p>Authenticator uygulamandaki 6 haneli kodu gir.</p></div>
       <form id="totpForm">
-        <div class="frow"><input class="input" id="totpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="32" placeholder="123456" style="text-align:center;letter-spacing:.3em;font-size:18px"></div>
+        <div class="frow"><input class="input" id="totpCode" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="one-time-code" maxlength="32" placeholder="123456" style="text-align:center;letter-spacing:.3em;font-size:18px"></div>
         <label class="rem" style="font-size:12px"><input type="checkbox" id="useBackup"><span class="box"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span> Telefonum yok, yedek kurtarma kodu kullanacağım</label>
         <button type="submit" class="btn btn-ink">Doğrula</button>
       </form>
@@ -267,7 +281,7 @@ function googleIkiAsamaliSor(dogrulamaBileti) {
   authShell(`
       <div class="f-head"><h1>İki adımlı doğrulama</h1><p>Google hesabın doğrulandı. Şimdi authenticator uygulamandaki 6 haneli kodu gir.</p></div>
       <form id="totpForm">
-        <div class="frow"><input class="input" id="totpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="32" placeholder="123456" style="text-align:center;letter-spacing:.3em;font-size:18px"></div>
+        <div class="frow"><input class="input" id="totpCode" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="one-time-code" maxlength="32" placeholder="123456" style="text-align:center;letter-spacing:.3em;font-size:18px"></div>
         <label class="rem" style="font-size:12px"><input type="checkbox" id="useBackup"><span class="box"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></span> Telefonum yok, yedek kurtarma kodu kullanacağım</label>
         <button type="submit" class="btn btn-ink">Doğrula</button>
       </form>

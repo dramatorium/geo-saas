@@ -962,28 +962,40 @@ function bindAccount(root, me){
     if (teamCard){
       const inv = teamCard.querySelector('.btn-ink');
       if (inv) inv.onclick = async function(){ const email = prompt('Davet edilecek e-posta adresi:'); if (!email) return; try {
-        /* ⚠️⚠️ "DAVET GÖNDERİLDİ" DEMİYORUZ (08-17 hata düzeltmesi). Sunucu
-           `createWorkspaceInvite` HİÇ e-posta göndermiyor: `sendEmail`
-           çağrılarının üçü register, resend-verification ve forgot-password;
-           `templates.js` yalnız `verify-email` ve `reset-password` amaçlarını
-           tanıyor. Davet e-postası şablonu ve gönderimi YOK.
-           Yani workspace sahibi ekip arkadaşını davet ettiğini sanıyor, karşı
-           taraf hiçbir şey almıyor ve 7 gün ömürlü tek kullanımlık jeton
-           erişilemez hâlde veritabanında kalıyordu.
-           ⚠️ Doğru davranış aynı depoda ZATEN VAR: `panel/02-hesap.js` linki
-              ekranda gösteriyor. Ama onu içeren `renderProfile` hiçbir yerden
-              çağrılmıyor, yani doğru uygulama ölü, ulaşılabilir tek uygulama
-              yanlış olandı.
-           ⚠️ Davet `invite.email`e bağlı, yani link elle paylaşılsa bile yalnız
-              o adresle kabul edilebiliyor: paylaşmak güvenli. */
+        /* ⚠️⚠️ ARTIK GERÇEKTEN GÖNDERİLİYOR (08-28). Bu blok 08-17'de
+           "sunucu e-posta göndermiyor, linki siz iletin" diye yazılmıştı ve o
+           gün doğruydu. 08-28 güvenlik düzeltmesinde davet postası sunucuya
+           taşındı ve ham jeton üretimde yanıttan ÇIKARILDI (gerekçe:
+           `controllers/authController.js` -> `createWorkspaceInvite`; kısaca,
+           jetonu daveti ÜRETEN kişinin eline vermek hesap ön-ele geçirmeye
+           açıktı).
+           ⚠️ BU BLOK O DEĞİŞİKLİKTEN SONRA BİR TUR BOYUNCA BOZUK KALDI ve
+              gerileme denetimi yakaladı: `r.link` üretimde `undefined` olduğu
+              için ekrana BOŞ bir kod kutusu ve üstünde "linki siz iletin"
+              yazısı çıkıyordu. Sözleşme değişince onu okuyan yüzeyi de
+              değiştirmek gerekiyordu.
+           ⚠️ İKİ DAL ŞART: SMTP kapalı ya da arızalıysa `sendEmail` FIRLATMIYOR,
+              `{delivered:false}` dönüyor. Tek dal yazsaydık "gönderildi" deyip
+              kimseye hiçbir şey gitmeyebilirdi; bu, 08-17'de kapatılan hatanın
+              aynısı olurdu. */
         const r = await api('/api/auth/invite', { method:'POST', body:{ email } });
         const kutu = document.createElement('div');
         kutu.className = 'br-warn';
         kutu.style.marginTop = '12px';
-        kutu.innerHTML = '<b>Davet linki oluşturuldu.</b> E-posta gönderimi henüz yok, linki siz iletin:'
-          + '<div style="margin-top:8px"><code class="select-all" style="word-break:break-all">' + esc(r.link || '') + '</code></div>';
+        if (r && r.davetGonderildi) {
+          kutu.innerHTML = '<b>Davet gönderildi.</b> ' + esc(email)
+            + ' adresine katılma bağlantısı yollandı. Bağlantı tek kullanımlık ve süreli.';
+          toast('Davet e-posta ile gönderildi.','ok');
+        } else {
+          /* ⚠️ Jeton BİLEREK gösterilmiyor: bu ekranda göstermek, düzeltilen
+             güvenlik açığını geri açardı. Kullanıcının yapabileceği şey
+             e-posta yapılandırmasını düzeltip yeniden davet etmek. */
+          kutu.innerHTML = '<b>Davet oluşturuldu ama e-posta GÖNDERİLEMEDİ.</b>'
+            + '<div style="margin-top:6px">' + esc(email) + ' adresine hiçbir şey ulaşmadı. '
+            + 'Sunucudaki e-posta (SMTP) yapılandırmasını kontrol edip yeniden davet edin.</div>';
+          toast('Davet e-postası gönderilemedi.','error');
+        }
         inv.closest('.card')?.appendChild(kutu);
-        toast('Davet linki oluşturuldu, ekranda gösteriliyor.','ok');
       } catch(err){ toast(err.message,'error'); } };
       // sahte üye satırları → gerçek "siz" + dürüst not (ekip-liste ucu henüz yok)
       teamCard.querySelectorAll('.team-row').forEach(function(r){ r.remove(); });

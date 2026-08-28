@@ -1,4 +1,4 @@
-# Okami — Tam Bağlam (llms-full.txt)
+# Okami; Tam Bağlam (llms-full.txt)
 
 > Okami, işletmeleri yapay zekâ motorlarının (ChatGPT, Gemini, Perplexity, Claude, Grok, Google AI Overviews, Google AI Mode, Microsoft Copilot) cevaplarında görünür kılan bir GEO (Generative Engine Optimization) platformudur. Türkiye'de geliştirilir ve işletilir.
 
@@ -9,9 +9,9 @@
 - **Göster:** Holdout temelli öncesi ve sonrası görünürlük artışını ölçer. Skorları şişirmez; ölçemediği şeyi göstermez.
 
 ## Ölçülen sinyaller
-- Gerçek AI görünürlüğü (cevaplarda alıntılanma) — birleşik skorun %70'i.
-- Teknik AI hazırlığı (sektöre uygun schema, AI-okunabilirlik, içerik netliği) — %20.
-- Güven sinyalleri (E-E-A-T) — %10.
+- Gerçek AI görünürlüğü (cevaplarda alıntılanma); birleşik skorun %70'i.
+- Teknik AI hazırlığı (sektöre uygun schema, AI-okunabilirlik, içerik netliği); %20.
+- Güven sinyalleri (E-E-A-T); %10.
 - On-page SEO denetimi (title, meta, H1, canonical, Open Graph, alt, mobil, iç linkleme).
 - Rakip karşılaştırması, SERP sıralaması, teknik SEO taraması, GSC sinyalleri.
 

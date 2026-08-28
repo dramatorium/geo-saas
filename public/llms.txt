@@ -22,11 +22,11 @@ GEO (Generative Engine Optimization), bir markanın yapay zekâ motorlarının �
 
 ## Okami ne yapar
 
-- **Ölçer** — takip edilen sorgular sekiz AI motoruna gerçekten sorulur, cevaplarda markanın anılıp anılmadığı sayılır. Skor bu gerçek yanıtlardan çıkar; tahmin ya da benzetim değildir.
-- **Teşhis eder** — eksik JSON-LD, engelleyen robots.txt, zayıf on-page sinyaller ve rakip açığı çıkarılır.
-- **Üretir ve deploy eder** — JSON-LD ve llms.txt üretilir, WordPress eklentisi / Cloudflare Worker / Edge API ile siteye sunucu tarafında basılır. İlk iki yol kod gerektirmez.
-- **Gösterir** — aynı ölçüm tekrarlanır; değişim holdout temelli öncesi ve sonrası karşılaştırmasıyla doğrulanır.
-- **Rakip karşılaştırır** — hedef sorgu bazında kimin önde olduğu, pazar payı dağılımı ve sizi geçtiği promptlar motor motor gösterilir.
+- **Ölçer**: takip edilen sorgular sekiz AI motoruna gerçekten sorulur, cevaplarda markanın anılıp anılmadığı sayılır. Skor bu gerçek yanıtlardan çıkar; tahmin ya da benzetim değildir.
+- **Teşhis eder**: eksik JSON-LD, engelleyen robots.txt, zayıf on-page sinyaller ve rakip açığı çıkarılır.
+- **Üretir ve deploy eder**: JSON-LD ve llms.txt üretilir, WordPress eklentisi / Cloudflare Worker / Edge API ile siteye sunucu tarafında basılır. İlk iki yol kod gerektirmez.
+- **Gösterir**: aynı ölçüm tekrarlanır; değişim holdout temelli öncesi ve sonrası karşılaştırmasıyla doğrulanır.
+- **Rakip karşılaştırır**: hedef sorgu bazında kimin önde olduğu, pazar payı dağılımı ve sizi geçtiği promptlar motor motor gösterilir.
 
 ## Ölçülen AI motorları
 
@@ -34,17 +34,17 @@ ChatGPT (OpenAI) · Gemini (Google) · Perplexity · Claude (Anthropic) · Grok 
 
 ## Kimler kullanır
 
-- **Büyüme pazarlamacısı** (B2B SaaS / teknoloji) — "İnsanlar AI'a sektörümü sorunca markamız anılsın."
-- **SEO ve içerik ajansları** — GEO'yu yeni bir hizmet kalemi olarak satmak; çok müşteriyi tek panelden yönetmek (white-label, çok kiracılı).
-- **Kurucular ve KOBİ sahipleri** — teknik bilgi olmadan siteyi AI motorlarına hazır hâle getirmek.
+- **Büyüme pazarlamacısı** (B2B SaaS / teknoloji); "İnsanlar AI'a sektörümü sorunca markamız anılsın."
+- **SEO ve içerik ajansları**: GEO'yu yeni bir hizmet kalemi olarak satmak; çok müşteriyi tek panelden yönetmek (white-label, çok kiracılı).
+- **Kurucular ve KOBİ sahipleri**: teknik bilgi olmadan siteyi AI motorlarına hazır hâle getirmek.
 
 ## Planlar
 
-- **Test et** — hesapsız teknik tarama; ücretsiz hesapla 1 site, ömür boyu 1 manuel tarama, 1 rakip. Yapısal sinyal deploy'u yoktur.
-- **SEO Paketi** — genel SEO çalışması; 3 site, ayda 2 manuel tarama, haftalık otomatik tarama, site başına 3 rakip. Yapısal sinyal deploy'u dâhil değildir.
-- **SEO + AI SEO Paketi** — GEO çalışması ve yapısal sinyal deploy'u dâhil; 3 site, ayda 30 manuel tarama, haftalık otomatik tarama, site başına 25 rakip.
-- **SEO + AI SEO Paketi Pro** — SEO + AI SEO Paketi kapsamının günlük otomatik taramalı sürümü; 3 site, ayda 30 manuel tarama, site başına 25 rakip.
-- **Ajans Ortaklığı** — white-label rapor ve çok müşterili yönetim; teklife bağlı.
+- **Test et**: hesapsız teknik tarama; ücretsiz hesapla 1 site, ömür boyu 1 manuel tarama, 1 rakip. Yapısal sinyal deploy'u yoktur.
+- **SEO Paketi**: genel SEO çalışması; 3 site, ayda 2 manuel tarama, haftalık otomatik tarama, site başına 3 rakip. Yapısal sinyal deploy'u dâhil değildir.
+- **SEO + AI SEO Paketi**: GEO çalışması ve yapısal sinyal deploy'u dâhil; 3 site, ayda 30 manuel tarama, haftalık otomatik tarama, site başına 25 rakip.
+- **SEO + AI SEO Paketi Pro**: SEO + AI SEO Paketi kapsamının günlük otomatik taramalı sürümü; 3 site, ayda 30 manuel tarama, site başına 25 rakip.
+- **Ajans Ortaklığı**: white-label rapor ve çok müşterili yönetim; teklife bağlı.
 
 Güncel tutarlar için: https://www.okamihub.com/#fiyat
 İptal ve iade koşulları: https://www.okamihub.com/iade
@@ -54,15 +54,15 @@ Taahhüt yoktur; abonelik panelden istenildiği zaman iptal edilebilir.
 ## Sık sorulanlar
 
 - **Uydurma sonuç üretiyor musunuz?** Hayır. Tüm skorlar gerçek motor yanıtlarına dayanır. Bir iyileştirmenin işe yaradığını söylemeden önce önce/sonra ölçümüyle doğrularız.
-- **Kod yazmam gerekiyor mu?** Hayır. WordPress eklentisi, Cloudflare Worker veya doğrudan Edge API — ilk ikisi kod gerektirmez.
+- **Kod yazmam gerekiyor mu?** Hayır. WordPress eklentisi, Cloudflare Worker veya doğrudan Edge API; ilk ikisi kod gerektirmez.
 - **Sonuçları ne kadar sürede görürüm?** İlk görünürlük skoru yaklaşık 2 dakikada. Yapısal iyileştirmelerin etkisi, motorlar siteyi yeniden taradıkça (genelde günler içinde) önce/sonra ölçümüyle doğrulanır.
 - **Mevcut SEO çalışmamın yerine mi geçiyor?** Hayır. Okami sıralamayı değiştirmez; AI motorlarının markayı anlayıp alıntılayabilmesi için gereken yapısal sinyalleri üretir. SEO ajansıyla birlikte çalışır.
-- **Sitemin neyini tarıyorsunuz?** Yalnızca herkese açık URL'leri — bir ziyaretçinin de görebileceği sayfaları. Yönetim paneli, müşteri verileri ve giriş gerektiren alanlar taranmaz.
+- **Sitemin neyini tarıyorsunuz?** Yalnızca herkese açık URL'leri; bir ziyaretçinin de görebileceği sayfaları. Yönetim paneli, müşteri verileri ve giriş gerektiren alanlar taranmaz.
 - **KVKK uyumlu musunuz?** Evet. Veri sorumlusu Okami'dir.
 
 ## Ajanlar için
 
-- Araç yüzeyi (MCP): https://www.okamihub.com/mcp — `geo_audit` aracı, herkese açık bir sayfayı kimlik doğrulaması olmadan tarar ve 0-100 GEO skoru + on-page SEO denetimi döndürür.
+- Araç yüzeyi (MCP): https://www.okamihub.com/mcp; `geo_audit` aracı, herkese açık bir sayfayı kimlik doğrulaması olmadan tarar ve 0-100 GEO skoru + on-page SEO denetimi döndürür.
 - Keşif: https://www.okamihub.com/.well-known/ai-plugin.json
 - OpenAPI: https://www.okamihub.com/openapi.json
 

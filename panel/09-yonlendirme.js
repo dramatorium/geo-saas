@@ -381,13 +381,27 @@ $('#logoutBtn').onclick = async () => {
      ⚠️ Akış YİNE BOZULMUYOR: iptal edilemese bile yerel oturum kapanıyor ve
         kullanıcı `/login`e gidiyor. Değişen tek şey, iptalin başarısız olduğunu
         artık BİLİYOR olmamız. */
+  /* ⚠️⚠️ HAM `fetch` DEĞİL `api()` (08-28, gerileme denetimi bulgusu). Ham
+     `fetch` bayat access token'ı olduğu gibi gönderiyor ve 401'de PES EDİYOR;
+     `api()` ise 401'de `tryRefreshToken()` ile yenileyip isteği tekrarlıyor.
+     Panel sekmesi bir saatten uzun açık kaldığında (JWT_TTL varsayılanı 1 saat)
+     EN SIK arıza tam buydu: kullanıcı çıkış yapıyor, ekranda çıkmış görünüyor,
+     ama sunucudaki refresh token ailesi iptal EDİLMİYOR ve varsayılan 30 gün
+     ayakta kalıyordu. Ortak bilgisayarda çıkış yapan kullanıcı için bu gerçek
+     bir açık.
+     ⚠️ İlk düzeltme yalnız UYARI eklemişti, yani arızayı görünür yaptı ama
+        kapatmadı. Kardeş uç (`logout-all`, hemen aşağıda) `api()` kullanıyordu;
+        iki uç ayrışıktı.
+     ⚠️ Akış YİNE BOZULMUYOR: iptal edilemese bile yerel oturum kapanıyor ve
+        kullanıcı `/login`e gidiyor. */
   let iptalEdildi = false;
   try {
-    const y = await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(store.token ? { Authorization: `Bearer ${store.token}` } : {}) }, body: JSON.stringify({ refreshToken: store.refreshToken }) });
-    iptalEdildi = y.ok;
-    if (!y.ok) console.warn('[cikis] sunucu oturumu iptal etmedi, HTTP', y.status);
-  } catch (err) { console.warn('[cikis] iptal istegi gonderilemedi:', err && err.message); }
-  if (!iptalEdildi) toast('Çıkış yapıldı, ama sunucudaki oturum iptal edilemedi. Güvenlik için "Tüm cihazlarda çıkış" kullanın.', 'error');
+    await api('/api/auth/logout', { method: 'POST', body: { refreshToken: store.refreshToken } });
+    iptalEdildi = true;
+  } catch (err) { console.warn('[cikis] sunucu oturumu iptal etmedi:', err && err.message); }
+  /* ⚠️ Tavsiye ULAŞILABİLİR olmalı: eski metin "Tüm cihazlarda çıkış kullanın"
+     diyordu ama o düğme `store.clear()` + yönlendirmeden sonra ekranda yok. */
+  if (!iptalEdildi) toast('Çıkış yapıldı, ama sunucudaki oturum iptal edilemedi. Tekrar giriş yapıp Ayarlar > Güvenlik\'ten "Tüm cihazlarda çıkış" yapın.', 'error');
   store.clear(); navigate('/login', { replace: true });
 };
 // Tüm cihazlardaki oturumları kapat: sessionVersion bump (tüm access JWT'ler düşer)

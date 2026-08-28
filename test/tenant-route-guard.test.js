@@ -38,10 +38,57 @@ function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
 
-/** `router.get(` sonrası dengeli parantezle TAM çağrıyı çıkarır (çok satırlı güvenli). */
+/**
+ * Alt-router düzeyinde `checkRole(['ADMIN'])` ile korunan router adlarını verir.
+ *
+ * ⚠️⚠️ NEDEN MEŞRU KORUMA. `routes/blog.js` ve `routes/guncellemeler.js`
+ *    `const panel = Router()` üzerine `panel.use(authenticate)` +
+ *    `panel.use(checkRole(['ADMIN']))` koyup 10 adet `:id` rotası kaydediyor.
+ *    O rotalar KİRACIYA BAĞLI DEĞİL (blog yazısı ve changelog kaydı global
+ *    içerik, tabloda `tenantId` yok, dosyalarda o kelime hiç geçmiyor); yani
+ *    `requireTenantAccess` oraya konamaz. Koruma ROL kapısı ve rota satırında
+ *    değil, alt-router'ın `use` zincirinde duruyor.
+ * ⚠️ BU İSTİSNA DAR: yalnız `checkRole(['ADMIN'])` sayılıyor. `authenticate`
+ *    tek başına YETMİYOR, çünkü o "giriş yapmış herhangi bir kullanıcı"
+ *    demek ve IDOR tam olarak orada doğuyor.
+ * ⚠️ Kiracıya bağlı bir uç ileride böyle bir alt-router'a eklenirse istisna
+ *    onu da örter. Bu bilinçli bir ödünleşim: alternatifi, gerçek koruması
+ *    olan 10 rotayı her koşuda kırmızı göstermekti ve o, nöbetçiyi kapatmanın
+ *    en hızlı yolu olurdu.
+ */
+function adminKorumaliRouterlar(src) {
+  const korumali = new Set();
+  for (const m of src.matchAll(/\b([A-Za-z_$][\w$]*)\.use\(\s*checkRole\(\s*\[\s*'ADMIN'/g)) {
+    korumali.add(m[1]);
+  }
+  return korumali;
+}
+
+/**
+ * `<router>.get(` sonrası dengeli parantezle TAM çağrıyı çıkarır (çok satırlı güvenli).
+ *
+ * ⚠️⚠️ DESEN `router.` DEĞİL, `Router()` İLE ÜRETİLMİŞ HER DEĞİŞKEN (2026-08-28).
+ *    Önceki hâl yalnız `router.` arıyordu; `routes/blog.js` ve
+ *    `routes/guncellemeler.js` `const panel = Router()` üzerine 10 adet `:id`
+ *    rotası kaydediyor ve bu rotalar süzgeç `:id`ye genişletildikten SONRA bile
+ *    hiç incelenmiyordu. Bugün canlı bir sızıntı yok (iki alt-router da
+ *    `use(authenticate)` + `use(checkRole(['ADMIN']))` taşıyor), ama yarın
+ *    kiracıya bağlı bir uç böyle bir alt-router'a eklenirse nöbetçi yine
+ *    "0 sorun" der ve öz-denetim de `router.` rotaları sayesinde geçerdi.
+ *    ⚠️ Bu, aynı gün kapatılan `:tenantId`/`:id` deliğinin ikinci katmanı:
+ *       ilk düzeltme HANGİ PARAMETRE sorusunu, bu düzeltme HANGİ NESNE
+ *       sorusunu kapatıyor.
+ */
 function extractRouteCalls(src) {
   const calls = [];
-  const re = /router\.(get|post|put|patch|delete|all)\s*\(/g;
+  /* Dosyada `Router()` ile üretilmiş değişken adları. `router` her zaman dahil:
+     bazı dosyalar onu `express.Router()` yerine başka bir yoldan alıyor. */
+  const routerAdlari = new Set(['router']);
+  for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:express\.)?Router\s*\(/g)) {
+    routerAdlari.add(m[1]);
+  }
+  const adDeseni = [...routerAdlari].map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const re = new RegExp(`\\b(?:${adDeseni})\\.(get|post|put|patch|delete|all)\\s*\\(`, 'g');
   let m;
   while ((m = re.exec(src))) {
     let depth = 1;
@@ -52,7 +99,7 @@ function extractRouteCalls(src) {
       else if (c === ')') depth -= 1;
       i += 1;
     }
-    calls.push({ method: m[1], body: src.slice(re.lastIndex, i - 1) });
+    calls.push({ method: m[1], router: m[0].split('.')[0], body: src.slice(re.lastIndex, i - 1) });
   }
   return calls;
 }
@@ -98,9 +145,12 @@ test(':tenantId ya da :id alan her rota sahiplik doğrulaması yapar (IDOR kilid
     const raw = fs.readFileSync(path.join(ROUTES_DIR, file), 'utf8');
     const src = stripComments(raw);
     const aliases = guardAliases(src);
+    const adminRouterlar = adminKorumaliRouterlar(src);
 
     for (const call of extractRouteCalls(src)) {
       if (!KIRACI_PARAM.test(call.body)) continue;
+      /* Alt-router düzeyinde ADMIN kapısı: gerekçe `adminKorumaliRouterlar`da. */
+      if (adminRouterlar.has(call.router)) { guardedCount.alias += 1; continue; }
       const routePath = firstStringLiteral(call.body) || '(yol okunamadı)';
 
       if (/requireTenantAccess\s*\(/.test(call.body)) { guardedCount.direct += 1; continue; }
