@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 
 import { createFakePrisma } from '../helpers/fakePrisma.js';
 import { suresiDolanPlanlariDusur, tekCekimSuresiniUzat, GECIKME_PAYI_MS } from '../../services/billing/planExpiry.js';
-import { getPaketLimitleri, getOneTimePackage, getAnyPackage, ONE_TIME_PACKAGES } from '../../config/plans.js';
+import { getPaketLimitleri, getOneTimePackage, getAnyPackage, ONE_TIME_PACKAGES, YILLIK_AY_CARPANI } from '../../config/plans.js';
 
 const GUN = 24 * 60 * 60 * 1000;
 const SIMDI = new Date('2026-09-01T12:00:00.000Z');
@@ -182,7 +182,16 @@ test('KATALOG: alti tek cekim paketi var ve fiyatlari aboneligin katı', async (
   const aylik = getOneTimePackage('seo-danismanlik-tek-aylik');
   const yillik = getOneTimePackage('seo-danismanlik-tek-yillik');
   assert.equal(aylik.priceTRY, 10000);
-  assert.equal(yillik.priceTRY, 10000 * 12, 'yillik carpani degismis; bu bir FIYAT karari');
+  /* ⚠️⚠️ ÇARPAN 12'DEN 9,6'YA İNDİ (2026-08-28, kullanıcı kararı: yıllık peşinde
+     %20 indirim). Bu test o kararı YAKALADIĞI için doğru çalıştı: sabit `10000*12`
+     yazılıydı ve fiyat sessizce değişemedi.
+     ⚠️ Sayı artık SABİT DEĞİL, tek kaynaktan (`YILLIK_AY_CARPANI`) okunuyor;
+        sabit yazmak aynı testi bir sonraki fiyat kararında yine kırardı ve
+        kolladığı şey fiyatın kendisi değil, fiyatın TEK KAYNAKTAN türetilmesi.
+     ⚠️ Çarpanın landing ile aynı olduğunu ayrı bir nöbetçi kolluyor
+        (`test/billing-landing-fiyat.test.js`); orada ayrışma ölçülmüştü. */
+  assert.equal(YILLIK_AY_CARPANI, 9.6, 'yillik carpani degismis; bu bir FIYAT karari, sessizce yapilamaz');
+  assert.equal(yillik.priceTRY, Math.round(10000 * YILLIK_AY_CARPANI), 'yillik fiyat carpandan turetilmiyor');
   assert.equal(aylik.billingType, 'ONE_TIME');
   assert.equal(aylik.plan, getAnyPackage('seo-danismanlik').plan, 'ayni hizmet farkli kademe veriyor');
 });

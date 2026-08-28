@@ -607,15 +607,29 @@ export function formatTRY(amount) {
  *    düşürüyoruz (`services/billing/planExpiry.js`). O dosya olmadan tek çekim
  *    "bir kez öde, sonsuza kullan" demek.
  *
- * ⚠️ FİYAT ABONELİKLE AYNI, İNDİRİM YOK. `YILLIK_AY_CARPANI` bilerek 12:
- *    yıllık peşin indirimi bir FİYAT KARARI ve uydurulmadı. İndirim vermek
- *    isteyen tek sayıyı değiştirir; burada sessizce %10 vermek, landing'deki
- *    fiyatla yapısal veriyi ayrıştıran eski hatanın aynısı olurdu.
+ * ⚠️⚠️ YILLIK PEŞİNDE %20 İNDİRİM VAR (2026-08-28, kullanıcı kararı).
+ *    `YILLIK_AY_CARPANI` 12'den 9,6'ya indirildi, yani 12 ayın parasına değil
+ *    9,6 ayın parasına bir yıl. Fiyatlar: ₺96.000 / ₺144.000 / ₺192.000.
+ *
+ *    ⚠️ BU SAYI LANDING İLE TEK KAYNAKTAN BAĞLI. `landing/src/lib/paketler.ts`
+ *       -> `YIL_CARPAN` aynı değeri taşıyor ve landing yıllık fiyatı onunla
+ *       hesaplıyor. İkisi ayrışırsa landing SATILMAYAN bir fiyat ilan eder;
+ *       tam bu ayrışma 08-28'de ölçüldü (landing 9,6 ilan ediyordu, katalog
+ *       12 uyguluyordu, fark paket başına ₺24.000-48.000). Nöbetçi:
+ *       `test/billing-landing-fiyat.test.js`. Birini değiştiren ötekini de
+ *       değiştirmek zorunda.
+ *
+ *    ⚠️⚠️ AMA BU PAKETLER BUGÜN SATIN ALINAMIYOR ve sebebi FİYAT DEĞİL
+ *       SAĞLAYICI: iyzico işlem limiti 20.000 TL, indirimli yıllık fiyatlar bile
+ *       onun 4,8-9,6 katı. `controllers/billingController.js` -> `tekCekimKardesleri`
+ *       onları bu yüzden listelemiyor. Limit yükseltilene kadar yıllık talep
+ *       elle karşılanıyor. Fiyatı hizalamak yine de doğru: ilan edilen sayı ile
+ *       yapısal verinin ayrışması, satılabilirlikten AYRI bir kusurdu.
  *
  * ⚠️ `plan` alanı abonelik kardeşiyle AYNI kademeyi vermek zorunda: aynı
  *    hizmeti farklı kartla alan müşteri farklı yetki almasın.
  */
-export const YILLIK_AY_CARPANI = 12;
+export const YILLIK_AY_CARPANI = 9.6;
 
 /** Tek çekim paketleri, abonelik kardeşlerinden türetiliyor: fiyat/limit sapmasın. */
 function tekCekimTuret(kaynakId, { donem, ayAdedi }) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BILLING_PACKAGES } from '../config/plans.js';
+import { BILLING_PACKAGES, ONE_TIME_PACKAGES, YILLIK_AY_CARPANI } from '../config/plans.js';
 
 /* ——— KATALOG ↔ LANDING FİYAT EŞİTLİĞİ ———
  *
@@ -134,6 +134,42 @@ test('indirimli tutar landing\'deki %10 ile birebir', () => {
       pkg.indirimliTRY,
       Math.round(pkg.priceTRY * carpan),
       `"${pkg.name}": katalog indirimli ₺${pkg.indirimliTRY}, landing ₺${Math.round(pkg.priceTRY * carpan)}`,
+    );
+  }
+});
+
+test('⚠️⚠️ YILLIK çarpan landing ile katalogda AYNI', () => {
+  /* ⚠️⚠️ NEDEN VAR (2026-08-28 ölçümü). Landing "Yıllık plan · %20 indirim"
+     satıyor ve kartın altında yıllık toplamı yazıyor; o toplam
+     `landing/src/lib/paketler.ts` -> `YIL_CARPAN` ile hesaplanıyordu (9,6).
+     Katalog ise `YILLIK_AY_CARPANI = 12` uyguluyordu, yani indirim YOKTU.
+     Fark paket başına ₺24.000 / ₺36.000 / ₺48.000; müşteri ekranda bir tutar
+     görüp gerçekte başkasını ödeyecekti.
+     ⚠️ Kardeş nöbetçi (bir üstteki test) AYLIK çarpanı zaten kolluyordu;
+        YILLIK ekseni kapsam dışıydı ve tam o eksende ayrışma vardı. Bu depoda
+        "fiyat sürüklenmesi" üçüncü kez ısırdı.
+     ⚠️ Bu test satılabilirliği DEĞİL tutarlılığı kolluyor. Yıllık paketler
+        bugün panelde listelenmiyor (iyzico işlem limiti 20.000 TL, indirimli
+        fiyatlar bile onun katı); gerekçe `config/plans.js` -> YILLIK_AY_CARPANI
+        notunda. İlan edilen sayı ile yapısal veri yine de aynı olmak zorunda. */
+  const paketlerTs = readFileSync(new URL('../landing/src/lib/paketler.ts', import.meta.url), 'utf8');
+  const yilCarpan = Number(paketlerTs.match(/export const YIL_CARPAN = ([\d.]+)/)?.[1]);
+  assert.ok(Number.isFinite(yilCarpan), 'YIL_CARPAN paketler.ts\'te bulunamadı');
+  assert.equal(
+    yilCarpan,
+    YILLIK_AY_CARPANI,
+    `landing yıllık çarpanı ${yilCarpan}, katalog ${YILLIK_AY_CARPANI}: `
+    + 'landing SATILMAYAN bir yıllık fiyat ilan ediyor',
+  );
+
+  /* İkinci kapı: türetilen paket fiyatları gerçekten çarpanı uyguluyor mu. */
+  for (const pkg of Object.values(ONE_TIME_PACKAGES)) {
+    if (pkg.interval !== 'YILLIK' || !pkg.kaynakPaketId) continue;
+    const kaynak = BILLING_PACKAGES[pkg.kaynakPaketId];
+    assert.equal(
+      pkg.priceTRY,
+      Math.round(kaynak.priceTRY * YILLIK_AY_CARPANI),
+      `"${pkg.id}": ₺${pkg.priceTRY}, çarpandan çıkan ₺${Math.round(kaynak.priceTRY * YILLIK_AY_CARPANI)}`,
     );
   }
 });
