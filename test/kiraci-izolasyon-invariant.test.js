@@ -229,7 +229,24 @@ function kapsamsizCagrilar() {
       /* `where` bir DEĞİŞKENSE içeriğini göremiyoruz; kapsayan fonksiyonda
          kuruluyor mu diye bakıyoruz (gerçek desen: `const where = isAdmin ? {} : { workspaceId }`). */
       if (nerede === null && KAPSAM_IZI.test(kapsayanGovde(m.index))) continue; // 2)
-      if (/where:\s*\{\s*id[,:]/.test(arg)) continue;      // 3) benzersiz id ile yazım
+      /* 3) TEK SATIRA kilitlenmiş yazım.
+         ⚠️⚠️ ESKİ DESEN `where:\s*\{\s*id[,:]` İDİ VE ÇOK GENİŞTİ (2026-08-28
+            denetim bulgusu): `where: { id: { in: [...] } }` biçimini de
+            eşleştiriyordu, yani istemciden gelen bir id LİSTESİYLE yapılan
+            toplu yazma/silme sessizce geçiyordu. İstisnanın gerekçesi
+            "benzersiz `id` satırı zaten TEK SATIRA kilitliyor"; bir liste onu
+            kilitlemiyor, tam tersine kiracı sınırını aşmanın yolu oluyor.
+            MUTASYONLA ÖLÇÜLDÜ: `deleteMany({ where: { id: { in: idler } } })`
+            eski desenden kaçıyordu.
+         ⚠️ Yeni desen iki meşru biçimi kabul ediyor: kısayol yazım (`{ id, ... }`)
+            ve doğrudan değere eşitleme (`{ id: degisken }`). `{ in: ... }`,
+            `{ not: ... }` gibi FİLTRE NESNELERİ artık istisnaya girmiyor;
+            `id: {` görüldüğü anda sorgu tek satıra kilitli sayılmıyor. */
+      /* ⚠️ Lookahead'de `[{\s]` var, yalnız `{` DEĞİL: `\s*` geri izleyip sıfır
+         genişliğe dönerse lookahead boşluğu görüp geçiyordu ve `id: { in: ... }`
+         yine istisnaya giriyordu. Boşluğu da reddedince `\s*` tam tüketmek
+         zorunda kalıyor. Bu satır mutasyonla doğrulandı. */
+      if (/where:\s*\{\s*id\s*(?:,|:\s*(?![{\s]))/.test(arg)) continue;
 
       bulgular.push({
         anahtar: `${path.relative(KOK, dosya)}::${model}.${op}`,

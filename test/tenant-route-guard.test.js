@@ -77,7 +77,20 @@ test('routes/ klasörü okunabildi ve boş değil (test kendi kendini doğrular)
   assert.ok(routeFiles.length >= 3, `beklenenden az rota dosyası: ${routeFiles.join(', ')}`);
 });
 
-test(':tenantId alan her rota sahiplik doğrulaması yapar (IDOR kilidi)', () => {
+/* ⚠️⚠️ SÜZGEÇ `:tenantId`DEN `:tenantId|:id`E GENİŞLETİLDİ (2026-08-28 denetim
+   bulgusu). Nöbetçi yalnız gövdesinde `':tenantId'` dizesi geçen rotaları
+   inceliyordu; kiracıya bağlı 14 rota (`routes/tenants.js` x13,
+   `routes/dashboard.js` x1) `:id` kullandığı için görüş alanının TAMAMEN
+   dışındaydı. Yani kiracı rotalarının en yoğun olduğu dosya kapsam dışıydı.
+   MUTASYONLA ÖLÇÜLDÜ: `routes/tenants.js`e korumasız iki `/:id` rotası
+   eklendiğinde nöbetçi 0 rota inceleyip 0 sorun bildiriyor ve süit yeşil
+   kalıyordu; öz-denetim (`total >= 30`) bile 81 `:tenantId` rotası sayesinde
+   geçiyordu.
+   ⚠️ Ölçüm anında korumasız `:id` rotası YOKTU, yani bu bir nöbetçi deliğinin
+      kapatılması; canlı bir sızıntının düzeltilmesi değil. */
+const KIRACI_PARAM = /:(?:tenantId|id)\b/;
+
+test(':tenantId ya da :id alan her rota sahiplik doğrulaması yapar (IDOR kilidi)', () => {
   const unguarded = [];
   const guardedCount = { direct: 0, alias: 0, edgeHandler: 0 };
 
@@ -87,7 +100,7 @@ test(':tenantId alan her rota sahiplik doğrulaması yapar (IDOR kilidi)', () =>
     const aliases = guardAliases(src);
 
     for (const call of extractRouteCalls(src)) {
-      if (!call.body.includes(':tenantId')) continue;
+      if (!KIRACI_PARAM.test(call.body)) continue;
       const routePath = firstStringLiteral(call.body) || '(yol okunamadı)';
 
       if (/requireTenantAccess\s*\(/.test(call.body)) { guardedCount.direct += 1; continue; }
@@ -112,7 +125,11 @@ test(':tenantId alan her rota sahiplik doğrulaması yapar (IDOR kilidi)', () =>
 
   // Test gerçekten bir şey İNCELEDİ mi? (yol/regex bozulursa sessizce "0 sorun" demesin.)
   const total = guardedCount.direct + guardedCount.alias + guardedCount.edgeHandler;
-  assert.ok(total >= 30, `beklenenden az :tenantId rotası incelendi (${total}) — parser bozulmuş olabilir`);
+  /* ⚠️ EŞİK 30'DAN 90'A ÇIKARILDI: süzgeç genişleyince incelenen rota sayısı
+     81'den 95'e çıktı. Eşik gerçek sayının hemen altında olmalı, yoksa parser
+     bozulup rotaların çoğunu kaçırdığında bile geçer (eski 30, 95 rotanın
+     65'ini kaybetmeye izin veriyordu). */
+  assert.ok(total >= 90, `beklenenden az kiracı rotası incelendi (${total}), parser bozulmuş olabilir`);
 });
 
 test('rotada koruması olmayan edge handler\'larının HEPSİ assertEdgeAccess çağırır', () => {
