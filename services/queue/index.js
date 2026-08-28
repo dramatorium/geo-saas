@@ -154,20 +154,73 @@ export const dlqQueue = new Queue(QUEUE_NAMES.DLQ, {
   defaultJobOptions: { attempts: 1, removeOnComplete: false, removeOnFail: false },
 });
 
+/**
+ * `queue.add` + izleyici emniyeti, TEK GÖVDEDE.
+ *
+ * ⚠️⚠️ NEDEN AYRI FONKSİYON (2026-08-28 bulgusu). Kural 2026-08-22'de yalnız
+ *    `enqueueCitationScan`a yazılmıştı; kardeş BEŞ fonksiyonda (onboarding,
+ *    boost, seo-crawl, studio-write, comparison) YOKTU. İzleyici satırı `add`den
+ *    ÖNCE açılıyor, yani Redis düştüğünde `add` fırlatıyor ve satır SONSUZA
+ *    KADAR `PENDING` kalıyordu; `services/maintenance/retention.js` yalnız
+ *    COMPLETED/FAILED/SKIPPED siliyor, PENDING'i bilerek koruyor.
+ *    İki ölçülmüş bedeli var:
+ *      1. `bekleyenIsSayisi` o çöp satırları sayıyor: sızmış 50 satır biriken
+ *         bir workspace'in TÜM manuel taramaları kalıcı olarak `200 + 100 = 300`e,
+ *         yani rakip taraması sınıfının tabanına düşüyor. Gürültülü komşu cezası
+ *         gerçek kuyruk derinliğini değil ÇÖPÜ cezalandırmaya başlıyor.
+ *      2. `dailyScanHeartbeat` "son 20 saatte tarama işi açılmış" diye o
+ *         tenant'ın GERÇEK günlük taramasını atlıyor.
+ * ⚠️ AMAÇ, DESENİ ATLAMAYI İMKÂNSIZ KILMAK: yeni bir kuyruk eklendiğinde
+ *    `queue.add`i doğrudan çağırmak yerine bu gövdeden geçmek zorunda. Kural altı
+ *    yere kopyalansaydı yedincisi yine unutulurdu (bu depoda tam olarak böyle oldu).
+ * ⚠️ ÇÖZÜM KAYNAKTA, SÜPÜRMEDE DEĞİL. `takiliIsleriCoz` 6 saatlik eşikle PENDING
+ *    süpürüyor ama cron'a BAĞLANMADI ve bağlanmamalı: ölçülen kapasiteye göre
+ *    (1000 tenant = 2,8-11,8 gün birikme) meşru bekleyen işler 6 saati kolayca
+ *    aşıyor ve süpürme onları FAILED yazıp yeniden kuyruğa da KOYMUYOR. Naif
+ *    bağlama, sızıntıyı kapatırken gerçek işleri öldürürdü.
+ * ⚠️ İzleyici kapatma HATASI YUTULUYOR (`.catch(() => {})`) ama `add` hatası
+ *    FIRLATILIYOR: çağıran işin açıldığını sanmamalı. Ters sırada, DB de düşmüşse
+ *    asıl arıza (Redis) ikincil bir hatanın altında kaybolurdu.
+ */
+async function izleyiciliEkle(queue, isAdi, isVerisi, {
+  trackerId = null,
+  secenekler = undefined,
+  setTrackerStatusFn = setTrackerStatus,
+} = {}) {
+  try {
+    return await queue.add(isAdi, isVerisi, secenekler);
+  } catch (err) {
+    if (trackerId) {
+      await setTrackerStatusFn(trackerId, 'FAILED', {
+        errorLog: `Kuyruğa eklenemedi: ${err?.message || err}`,
+      }).catch(() => {});
+    }
+    throw err;
+  }
+}
+
 /* ⚠️⚠️ HER İŞ YÜKÜ İZLEM KİMLİĞİ TAŞIYOR (08-21). `tasinacakBaglam()` o an
    çalışan HTTP isteğinin bağlamını okuyor; worker `isBaglami` ile geri kuruyor.
    Bu iki satır olmadan zincir tam kuyrukta kopuyor ve "isteği gönderdim, iş
    çalıştı mı" sorusu logdan cevaplanamıyor.
    ⚠️ Bağlam yoksa (cron/açılış) `{}` dönüyor ve worker kendi kimliğini
       üretiyor; yani zincir yine var, yalnız HTTP ucu yok. */
-export async function enqueueOnboarding(data) {
-  const trackerId = await createTracker('ONBOARDING', data.tenantId || null, {
+export async function enqueueOnboarding(data, {
+  queue = onboardingQueue,
+  createTrackerFn = createTracker,
+  setTrackerStatusFn = setTrackerStatus,
+  attachFn = attachUsageReservation,
+} = {}) {
+  const trackerId = await createTrackerFn('ONBOARDING', data.tenantId || null, {
     workspaceId: data.workspaceId || null,
     context: 'ONBOARDING',
   });
-  const job = await onboardingQueue.add('onboard', { ...data, trackerId, izlem: tasinacakBaglam() });
+  // ⚠️ `add` patlarsa izleyici FAILED kapanıyor (gerekçe: `izleyiciliEkle`).
+  const job = await izleyiciliEkle(queue, 'onboard', { ...data, trackerId, izlem: tasinacakBaglam() }, {
+    trackerId, setTrackerStatusFn,
+  });
   if (data.usageReservationId) {
-    await attachUsageReservation(data.usageReservationId, { jobTrackerId: trackerId, queueJobId: job.id });
+    await attachFn(data.usageReservationId, { jobTrackerId: trackerId, queueJobId: job.id });
   }
   return job;
 }
@@ -273,37 +326,18 @@ export async function enqueueCitationScan(data, {
     bekleyenIs: bekleyen,
   });
   /* ⚠️⚠️ `add` PATLARSA İZLEYİCİ KAPATILIYOR (2026-08-22 denetim bulgusu).
-     İzleyici satırı `add`den ÖNCE açılıyor; Redis düştüğünde `add` fırlatıyor
-     ve satır SONSUZA KADAR `PENDING` kalıyordu. `retention.js` PENDING'i bilerek
-     silmiyor, yani kendiliğinden de temizlenmiyordu. İki bedeli var:
-       1. `bekleyenIsSayisi` o çöp satırları sayıyor, yani sızmış 50 satır
-          biriken bir workspace'in TÜM manuel taramaları kalıcı olarak
-          `200 + 100 = 300`e, yani rakip taraması sınıfının tabanına düşüyor.
-          Gürültülü komşu cezası gerçek kuyruk derinliğini değil çöpü
-          cezalandırmaya başlıyor.
-       2. `dailyScanHeartbeat` "son 20 saatte tarama işi açılmış" diye o
-          tenant'ın GERÇEK günlük taramasını atlıyor.
-     ⚠️ ÇÖZÜM KAYNAKTA, SÜPÜRMEDE DEĞİL. `takiliIsleriCoz` 6 saatlik eşikle
-        PENDING süpürüyor ama cron'a BAĞLANMADI ve bağlanmamalı: ölçülen
-        kapasiteye göre (1000 tenant = 2,8-11,8 gün birikme) meşru bekleyen
-        işler 6 saati kolayca aşıyor ve süpürme onları FAILED yazıp yeniden
-        kuyruğa da KOYMUYOR. Yani naif bağlama, sızıntıyı kapatırken gerçek
-        işleri öldürürdü. */
-  let addedJob;
-  try {
-    addedJob = await queue.add(
-      'scan',
-      { ...data, trackerId, izlem: tasinacakBaglam() },
-      { deduplication: { id: tekillikAnahtari }, priority: oncelik },
-    );
-  } catch (err) {
-    if (trackerId) {
-      await setTrackerStatusFn(trackerId, 'FAILED', {
-        errorLog: `Kuyruğa eklenemedi: ${err?.message || err}`,
-      }).catch(() => {});
-    }
-    throw err;
-  }
+     Gövde 2026-08-28'de `izleyiciliEkle`ye taşındı; kural o turda YALNIZ burada
+     yazılıydı ve kardeş beş kuyrukta yoktu. Gerekçenin tamamı orada. */
+  const addedJob = await izleyiciliEkle(
+    queue,
+    'scan',
+    { ...data, trackerId, izlem: tasinacakBaglam() },
+    {
+      trackerId,
+      setTrackerStatusFn,
+      secenekler: { deduplication: { id: tekillikAnahtari }, priority: oncelik },
+    },
+  );
   const persistedJob = await queue.getJob(addedJob.id);
   /* ⚠️⚠️ KONTROL 2, `add`DEN SONRA (kardeşlerinin ikinci kontrolü). Dedupe
      ANAHTARI Redis'te duruyor ama iş silinmişse (DLQ replay, elle
@@ -347,10 +381,12 @@ export async function enqueueAssetGeneration(data, {
     workspaceId: data.workspaceId || null,
     context: izlemeBaglami(data),
   });
-  const addedJob = await queue.add(
+  // ⚠️ `add` patlarsa izleyici FAILED kapanıyor (gerekçe: `izleyiciliEkle`).
+  const addedJob = await izleyiciliEkle(
+    queue,
     'generate',
     { ...data, trackerId, izlem: tasinacakBaglam() },
-    { deduplication: { id: deduplicationId } }
+    { trackerId, setTrackerStatusFn, secenekler: { deduplication: { id: deduplicationId } } },
   );
   const persistedJob = await queue.getJob(addedJob.id);
   if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
@@ -410,7 +446,13 @@ export async function enqueueSeoCrawl(data, {
     workspaceId: data.workspaceId || null,
     context: izlemeBaglami(data) || 'SEO_CRAWL',
   });
-  const addedJob = await queue.add('crawl', { ...data, trackerId, izlem: tasinacakBaglam() }, { deduplication: { id: deduplicationId } });
+  // ⚠️ `add` patlarsa izleyici FAILED kapanıyor (gerekçe: `izleyiciliEkle`).
+  const addedJob = await izleyiciliEkle(
+    queue,
+    'crawl',
+    { ...data, trackerId, izlem: tasinacakBaglam() },
+    { trackerId, setTrackerStatusFn, secenekler: { deduplication: { id: deduplicationId } } },
+  );
   const persistedJob = await queue.getJob(addedJob.id);
   if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
     await setTrackerStatusFn(trackerId, 'COMPLETED', {
@@ -455,7 +497,13 @@ export async function enqueueStudioWrite(data, {
     workspaceId: data.workspaceId || null,
     context: izlemeBaglami(data) || `STUDIO_AI_WRITE:${data.task}`,
   });
-  const addedJob = await queue.add('write', { ...data, trackerId, izlem: tasinacakBaglam() }, { deduplication: { id: deduplicationId } });
+  // ⚠️ `add` patlarsa izleyici FAILED kapanıyor (gerekçe: `izleyiciliEkle`).
+  const addedJob = await izleyiciliEkle(
+    queue,
+    'write',
+    { ...data, trackerId, izlem: tasinacakBaglam() },
+    { trackerId, setTrackerStatusFn, secenekler: { deduplication: { id: deduplicationId } } },
+  );
   const persistedJob = await queue.getJob(addedJob.id);
   if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
     await setTrackerStatusFn(trackerId, 'COMPLETED', {
@@ -468,16 +516,24 @@ export async function enqueueStudioWrite(data, {
   return persistedJob || addedJob;
 }
 
-export async function enqueueComparison(data) {
+export async function enqueueComparison(data, {
+  queue = comparisonQueue,
+  createTrackerFn = createTracker,
+  setTrackerStatusFn = setTrackerStatus,
+  attachFn = attachUsageReservation,
+} = {}) {
   // Aynı tuzak (bkz. `izlemeBaglami`): bugünkü tek çağıran `context` vermiyor ama
   // yarın veren biri olursa izleme kaydı sessizce kaybolurdu.
-  const trackerId = await createTracker('COMPARISON', data.tenantId || null, {
+  const trackerId = await createTrackerFn('COMPARISON', data.tenantId || null, {
     workspaceId: data.workspaceId || null,
     context: izlemeBaglami(data),
   });
-  const job = await comparisonQueue.add('compare', { ...data, trackerId, izlem: tasinacakBaglam() });
+  // ⚠️ `add` patlarsa izleyici FAILED kapanıyor (gerekçe: `izleyiciliEkle`).
+  const job = await izleyiciliEkle(queue, 'compare', { ...data, trackerId, izlem: tasinacakBaglam() }, {
+    trackerId, setTrackerStatusFn,
+  });
   if (data.usageReservationId) {
-    await attachUsageReservation(data.usageReservationId, {
+    await attachFn(data.usageReservationId, {
       jobTrackerId: trackerId,
       queueJobId: job.id,
       tenantId: data.tenantId,
@@ -486,7 +542,13 @@ export async function enqueueComparison(data) {
   return job;
 }
 
-/** Circuit breaker'ın park ettiği işleri DLQ'ya taşır (tekrar denenmez). */
+/**
+ * Circuit breaker'ın park ettiği işleri DLQ'ya taşır (tekrar denenmez).
+ *
+ * ⚠️ `izleyiciliEkle`DEN GEÇMİYOR VE GEÇMEMELİ: bu yol YENİ bir izleyici satırı
+ *    açmıyor. Orijinal işin `JobQueueTracker` satırı zaten var ve worker onu
+ *    FAILED yazıyor; buraya bir kapatma daha koymak aynı satırı iki kez yazardı.
+ */
 export async function enqueueDLQ(originQueue, jobData, reason) {
   return dlqQueue.add('parked', {
     originQueue,

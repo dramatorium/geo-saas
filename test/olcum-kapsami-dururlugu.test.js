@@ -79,9 +79,19 @@ function sahteTarama(tamamlayanlar) {
   };
 }
 
-/** İşlemciyi koşturur ve VERİTABANINA DÜŞEN son metrik satırını döndürür. */
+/**
+ * İşlemciyi koşturur ve VERİTABANINA DÜŞEN son metrik satırını döndürür.
+ *
+ * ⚠️⚠️ İŞ NESNESİ ÜRETİMDEKİ GİBİ (2026-08-28). Eskiden ÇIPLAK `{ data: {...} }`
+ *    geçiliyordu ve `job.opts` olmadığı için işlemcinin `maxAttempts` hesabı 1'e
+ *    düşüyor, "son deneme" kapısı TESADÜFEN açılıyordu. Yani nöbetçi üretimde
+ *    hiç oluşmayan bir yolu ölçüyordu. Gerçek kuyruk `attempts: 5` ile çalışıyor
+ *    (services/queue/index.js → DEFAULT_JOB_OPTIONS). */
 async function taramaYapVeOku(tamamlayanlar) {
-  await processCitationScan({ data: { tenantId: TENANT } }, { scanFn: sahteTarama(tamamlayanlar) });
+  await processCitationScan(
+    { data: { tenantId: TENANT }, attemptsMade: 0, opts: { attempts: 5 } },
+    { scanFn: sahteTarama(tamamlayanlar) },
+  );
   const hepsi = await prisma.citationMetric.findMany({ where: { tenantId: TENANT } });
   return hepsi[hepsi.length - 1];
 }

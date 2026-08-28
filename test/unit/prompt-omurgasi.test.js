@@ -18,7 +18,11 @@ import {
   promptHaritasi,
 } from '../../services/prompts/promptRegistry.js';
 import { promptBazindaTopla, metrigiProjekteEt } from '../../services/prompts/promptProjection.js';
-import { tenantiGeriDoldur } from '../../services/maintenance/promptBackfill.js';
+import {
+  tenantiGeriDoldur,
+  promptOmurgasiniGeriDoldur,
+  TUR_BASINA_TENANT,
+} from '../../services/maintenance/promptBackfill.js';
 
 const TENANT = 't1';
 
@@ -308,4 +312,127 @@ test('GERI DOLDURMA: gecmis metrikte motor filtresi UYGULANMIYOR', async () => {
 
   const satir = (await db.promptMeasurement.findMany({ where: { tenantId: TENANT } }))[0];
   assert.equal(satir.totalRuns, 2, 'gecmis kosular filtreye takildi');
+});
+
+/* ─────────────── Tur nöbeti: DOLDURULMUŞ tenant sorguda eleniyor ─────────────── */
+
+/**
+ * `Tenant.trackedPrompts: { none: {} }` ilişki filtresini çözen ince sarmalayıcı.
+ *
+ * ⚠️⚠️ NEDEN GEREKLİ: `test/helpers/fakePrisma.js` İLİŞKİ filtrelerini bilmiyor
+ *    ve tanımadığı operatörde fırlatıyor. Sarmalayıcı GERÇEK SQL sırasını taklit
+ *    ediyor: önce SÜZ, sonra `take` uygula. Ters sıra (önce 25 al, sonra süz)
+ *    tam da düzeltilen hatanın kendisi olurdu ve test yanlış şeyi ölçerdi.
+ * ⚠️ Sahte istemciye ilişki filtresi EKLEMEDİM: 45 kapsamlı modeli olan ortak
+ *    bir düzeneğe yarım bir ilişki motoru koymak, kardeş testlere sessiz
+ *    davranış değişikliği taşır. Sarmalayıcı bu dosyayla sınırlı.
+ */
+function iliskiliDb(temel) {
+  const sarmal = Object.create(temel);
+  const gercekFindMany = temel.tenant.findMany.bind(temel.tenant);
+  sarmal.__sonWhere = null;
+  sarmal.tenant = {
+    findUnique: temel.tenant.findUnique.bind(temel.tenant),
+    findMany: async ({ where = {}, take, ...kalan } = {}) => {
+      sarmal.__sonWhere = where;
+      const { trackedPrompts, ...duzWhere } = where;
+      const hepsi = await gercekFindMany({ where: duzWhere, ...kalan });
+      if (!trackedPrompts) return typeof take === 'number' ? hepsi.slice(0, take) : hepsi;
+      if (!trackedPrompts.none || Object.keys(trackedPrompts.none).length) {
+        throw new Error('sarmalayıcı yalnız `trackedPrompts: { none: {} }` biçimini biliyor');
+      }
+      const suzulmus = [];
+      for (const t of hepsi) {
+        if (await temel.trackedPrompt.count({ where: { tenantId: t.id } }) === 0) suzulmus.push(t);
+      }
+      return typeof take === 'number' ? suzulmus.slice(0, take) : suzulmus;
+    },
+  };
+  return sarmal;
+}
+
+/** N aktif tenant + ilk `dolu` tanesine hazır prompt satırı. */
+async function tenantlariKur(temel, adet, dolu) {
+  for (let i = 0; i < adet; i += 1) {
+    const id = `t${String(i).padStart(3, '0')}`;
+    await temel.tenant.create({
+      data: {
+        id, isActive: true, trackedQueries: [`${id} sorgusu`],
+        createdAt: new Date(2026, 0, 1 + i),
+      },
+    });
+    if (i < dolu) {
+      await temel.trackedPrompt.create({
+        data: {
+          tenantId: id, text: 'hazir', normalizedText: 'hazir',
+          textHash: promptHash(`${id} hazir`), provenance: 'SYNTHETIC', trackingState: 'TRACKED',
+        },
+      });
+    }
+  }
+}
+
+test('TUR NOBETI: 25 dolu tenanttan sonraki 26. tenant DOLDURULUYOR', async () => {
+  /* ⚠️⚠️ ÖLÇÜLEN KUSUR (2026-08-28): yorum "`_count` filtresi ikinci turda
+     doldurulmuşları görmez" diyordu ama `findMany` FİLTRESİZDİ. Her tur AYNI 25
+     en eski aktif tenant'ı çekiyor, hepsini döngüde `continue` ile atlıyor ve
+     26. tenant HİÇBİR turda doldurulmuyordu. Üretimde çağıranı yok; cron'a
+     bağlandığı gün sessizce kırılacaktı. */
+  const temel = createFakePrisma();
+  await tenantlariKur(temel, TUR_BASINA_TENANT + 1, TUR_BASINA_TENANT);
+  const db = iliskiliDb(temel);
+
+  const sonuc = await promptOmurgasiniGeriDoldur({ db });
+
+  assert.equal(sonuc.islenen, 1,
+    'ESKİ KODDA 0 İDİ: tur hep aynı 25 dolu tenant\'ı çekip hepsini atlıyordu');
+  const yeni = await temel.trackedPrompt.findMany({ where: { tenantId: 't025' } });
+  assert.equal(yeni.length, 1, '26. tenant hiçbir turda doldurulmadı');
+  assert.equal(yeni[0].text, 't025 sorgusu');
+});
+
+test('TUR NOBETI: sorgu ilişki filtresini GERÇEKTEN taşıyor', async () => {
+  /* Davranış testi yeterli ama hata mesajı dolaylı kalıyor; bu iddia "filtre
+     nerede" sorusunu tek satırda cevaplıyor. */
+  const temel = createFakePrisma();
+  await tenantlariKur(temel, 2, 1);
+  const db = iliskiliDb(temel);
+
+  await promptOmurgasiniGeriDoldur({ db });
+
+  assert.deepEqual(db.__sonWhere, { isActive: true, trackedPrompts: { none: {} } },
+    'filtre sorguda değil: eleme yalnız döngüde yapılıyor ve tur boşa dönüyor');
+});
+
+test('TUR NOBETI: tur sınırı korunuyor (uzun kilit yok)', async () => {
+  const temel = createFakePrisma();
+  await tenantlariKur(temel, TUR_BASINA_TENANT + 5, 0);
+  const db = iliskiliDb(temel);
+
+  const sonuc = await promptOmurgasiniGeriDoldur({ db });
+  assert.equal(sonuc.islenen, TUR_BASINA_TENANT, 'aşırı düzeltme: tur sınırı kalkmış');
+});
+
+test('TUR NOBETI: ikinci tur hiçbir şey yapmıyor (idempotent)', async () => {
+  const temel = createFakePrisma();
+  await tenantlariKur(temel, 3, 0);
+  const db = iliskiliDb(temel);
+
+  const ilk = await promptOmurgasiniGeriDoldur({ db });
+  const ikinci = await promptOmurgasiniGeriDoldur({ db });
+
+  assert.equal(ilk.islenen, 3);
+  assert.equal(ikinci.islenen, 0, 'ikinci tur aynı tenantları yeniden işliyor');
+  assert.equal((await temel.trackedPrompt.findMany({ where: { tenantId: 't000' } })).length, 1,
+    'satır çoğaldı: upsert semantiği bozulmuş');
+});
+
+test('TUR NOBETI: PASİF tenant hiç çekilmiyor', async () => {
+  const temel = createFakePrisma();
+  await temel.tenant.create({ data: { id: 'pasif', isActive: false, trackedQueries: ['x'] } });
+  const db = iliskiliDb(temel);
+
+  const sonuc = await promptOmurgasiniGeriDoldur({ db });
+  assert.equal(sonuc.islenen, 0);
+  assert.equal((await temel.trackedPrompt.findMany({ where: { tenantId: 'pasif' } })).length, 0);
 });

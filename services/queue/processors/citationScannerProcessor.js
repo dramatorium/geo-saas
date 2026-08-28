@@ -90,7 +90,11 @@ export function buildScanFailureAnomaly(enabledEngineIds, incompleteEngines, byE
   if (!total || !failed) return null;
   const quota = incompleteEngines.some((id) => /quota|rate.?limit|too many|\b429\b/i.test(byEngine?.[id]?.error || ''));
   const severity = (failed >= total || quota) ? 'CRITICAL' : 'WARNING';
-  const reason = quota ? ' (kota/oran sınırı olabilir — API kotanızı kontrol edin)' : '';
+  /* ⚠️ Uzun tire (em dash) YASAK (depo kuralı) ve bu metin MÜŞTERİYE görünüyor
+     (AnomalyLog -> panel uyarı kutusu -> haftalık e-posta). Noktalı virgüle
+     çevrildi; metin dedupe anahtarının parçası olduğu için deploy sonrası 6
+     saat boyunca eski açıklamayla bir kez daha eşleşmeyebilir, kabul edildi. */
+  const reason = quota ? ' (kota/oran sınırı olabilir; API kotanızı kontrol edin)' : '';
   return { severity, description: `AI tarama: ${failed}/${total} motor ölçüm yapamadı${reason}.` };
 }
 
@@ -162,8 +166,22 @@ async function resolveQueries(tenant, { allowGenerate = false } = {}) {
 
 /**
  * Rakip baseline taraması. Önce erişilebilirlik: 403/404 veya ulaşılamaz ise
- * SKIPPED işaretlenir (DİREKTİF #5 — onboarding'i bozmaz). Aksi halde Gemini
- * ile anılma oranı ölçülür ve Competitor.baselineScore'a yazılır.
+ * SKIPPED işaretlenir (DİREKTİF #5, onboarding'i bozmaz). Aksi halde etkin
+ * motorlarla anılma oranı ölçülür ve Competitor.baselineScore'a yazılır.
+ *
+ * ⚠️⚠️ ATLAMA `skipped` ALANINI DİZE OLARAK DÖNDÜRÜYOR (2026-08-28 düzeltmesi).
+ *    Eskiden `skipped: true` (boolean) dönüyordu ve `services/queue/jobSkip.js`
+ *    → `sonucAtlamasi` sözleşmesi DİZE bekliyor: boolean gelince `null` dönüyor,
+ *    `markTrackerFinished` izleyiciye COMPLETED yazıyor ve hiç sağlayıcı çağrısı
+ *    yapılmamış bir iş SLO'da BAŞARI sayılıyordu. Ölçülen sonuç: bot engelli bir
+ *    rakip panelde "tamamlandı" görünüyordu.
+ *    ⚠️ Kod BILINMEYEN: bu bir plan/kota kararı değil, dış sitenin erişilebilir
+ *       olmaması. `ATLAMA_KODLARI`na yeni kod eklemek `jobSkip.js` + panel
+ *       sözlüğünü birlikte değiştirmeyi gerektiriyor; sebep dizesi ayrıntıyı
+ *       zaten taşıyor.
+ *    ⚠️ Sebep dizesi `atlamaKodu()` regexlerine ("kota", "plan|paket",
+ *       "zaten kuyrukta") ÇARPMAYACAK şekilde seçildi; kod yine de açıkça
+ *       geçiliyor, türetmeye bırakılmıyor.
  */
 async function scanCompetitor(competitorId, { scanFn = runBrandScan } = {}) {
   const competitor = await prisma.competitor.findUnique({ where: { id: competitorId } });
@@ -184,7 +202,12 @@ async function scanCompetitor(competitorId, { scanFn = runBrandScan } = {}) {
         data: { status: 'SKIPPED', lastScannedAt: new Date() },
       });
       logger.warn(`[citation] rakip SKIPPED (HTTP ${res.status})`, { competitorId, url: competitor.url });
-      return { competitorId, skipped: true, httpStatus: res.status };
+      return {
+        competitorId,
+        skipped: `rakip sitesi ölçüme kapalı (HTTP ${res.status})`,
+        skipKod: ATLAMA_KODLARI.BILINMEYEN,
+        httpStatus: res.status,
+      };
     }
   } catch (err) {
     await prisma.competitor.update({
@@ -192,7 +215,14 @@ async function scanCompetitor(competitorId, { scanFn = runBrandScan } = {}) {
       data: { status: 'SKIPPED', lastScannedAt: new Date() },
     });
     logger.warn('[citation] rakip erişilemedi -> SKIPPED', { competitorId, error: err.code || err.message });
-    return { competitorId, skipped: true };
+    /* ⚠️ Sebebe SAĞLAYICI/ağ hata kodu giriyor (kod yoksa mesajın ilk 120 hanesi):
+       "erişilemedi" tek başına operatöre DNS mi, TLS mi, zaman aşımı mı olduğunu
+       söylemiyor ve bu satır izleyiciye `skipReason` olarak yazılıyor. */
+    return {
+      competitorId,
+      skipped: `rakip sitesine erişilemedi (${String(err?.code || err?.message || 'bilinmeyen hata').slice(0, 120)})`,
+      skipKod: ATLAMA_KODLARI.BILINMEYEN,
+    };
   }
 
   // Rakibi, MÜŞTERİNİN aynı kategori sorgularıyla ölç (adil kıyas — aynı soruya
@@ -391,6 +421,55 @@ export async function processCitationScan(job, {
   // Rakip baseline modu (onboarding keşfi veya zamanlanmış tarama).
   if (competitorId) {
     const result = await rakipTaraFn(competitorId, { scanFn });
+
+    /* ⚠️⚠️ ATLANAN RAKİP KOTA YAKMIYOR (2026-08-28 bulgusu). `scanCompetitor`
+       erişilemeyen/403 dönen bir rakipte HİÇ sağlayıcı çağrısı yapmadan
+       dönüyor; aşağıdaki `kullanimiKapat` ise rezervasyonu KOŞULSUZ
+       tüketiyordu. Ölçüldü: rezervasyon CONSUMED, `usageEvent` 1 adet
+       SCHEDULED_SCAN, sağlayıcı çağrısı 0. Kurumsal pakette 25 rakip var, yani
+       bot engelli her rakip HER HAFTA bir ölçüm hakkı yakıyordu.
+       Üretim yoksa muhasebe de olmamalı: rezervasyon BIRAKILIYOR.
+       ⚠️ `kullanimiKapat` DEĞİL `releaseUsageReservation`: ilki "ürün teslim
+          edildi, borcu yaz" yolu; burada teslim edilen bir şey yok.
+       ⚠️ Bırakma patlarsa iş yine atlanmış sayılıyor (yalnız uyarı): kuyruk
+          `attempts:5` ve fırlatmak, hiç ölçüm yapmamış bir işi dört kez daha
+          koştururdu. Süpürme (`sweepStaleReservations`) 6 saatte zaten alır. */
+    const atlamaSebebi = typeof result?.skipped === 'string' && result.skipped.trim()
+      ? result.skipped.trim()
+      : (result?.skipped ? 'rakip taraması yapılamadı' : null);
+    if (atlamaSebebi) {
+      /* ⚠️ Ad bilerek `atlamaKodu` DEĞİL: `jobSkip.js` aynı adda bir FONKSİYON
+         ihraç ediyor (sebepten kod türetir). Yerel bir sabitin onu
+         gölgelemesi, ileride o fonksiyon import edildiğinde sessiz bir
+         karışıklık üretirdi. */
+      const secilenKod = ATLAMA_KODLARI[result?.skipKod] || ATLAMA_KODLARI.BILINMEYEN;
+      if (job.data.usageReservationId) {
+        await releaseUsageReservation(
+          job.data.usageReservationId,
+          `competitor-skip:citation:${atlamaSebebi}`,
+        ).catch((err) => logger.warn('[citation] atlanan rakibin rezervasyonu bırakılamadı', {
+          tenantId,
+          competitorId,
+          reservationId: job.data.usageReservationId,
+          error: err?.message || null,
+        }));
+      }
+      logger.info('[citation] rakip taraması atlandı (ölçüm yapılmadı)', {
+        tenantId, competitorId, sebep: atlamaSebebi,
+      });
+      /* ⚠️ Dönüş `jobSkip.js` sözleşmesinde: `skipped` DİZE + geçerli `skipKod`.
+         Böylece `markTrackerFinished` izleyiciye SKIPPED yazıyor; eskiden
+         boolean geldiği için `sonucAtlamasi` null dönüyor, satır COMPLETED
+         oluyor ve hiç ölçüm yapmamış iş SLO'da BAŞARI sayılıyordu. */
+      return {
+        tenantId: tenantId || null,
+        competitorId,
+        skipped: atlamaSebebi,
+        skipKod: secilenKod,
+        httpStatus: result?.httpStatus ?? null,
+      };
+    }
+
     /* ⚠️⚠️ FIRLATMIYORUZ, ÜRÜN ZATEN TESLİM EDİLDİ (08-19 hata düzeltmesi;
        kardeşleri bu sözleşmeyi 08-17'de aldı, AYNI DOSYADAKİ rakip dalı
        atlanmıştı). Eskiden burada `throw` vardı ve kuyruk `attempts:5`:
@@ -443,7 +522,7 @@ export async function processCitationScan(job, {
 
   // Eksik motor varsa TARAMAYI ATMA: tamamlanan motorlarla ölç + kota tüket (eski davranış
   // taramayı çöpe atıp kotayı churn ediyordu → "tarama hakkı 300'e sıçrar" bug'ı). Yalnız
-  // operatör-görünür anomali yaz (SON denemede + deduped) ki kota/limit fark edilsin.
+  // operatör-görünür anomali yaz (deduped) ki kota/limit fark edilsin.
   if (incompleteEngines.length) {
     const engineErrors = Object.entries(byEngine)
       .filter(([id]) => incompleteEngines.includes(id))
@@ -451,18 +530,47 @@ export async function processCitationScan(job, {
     logger.warn('[citation] eksik motor kapsamı → tamamlanan motorlarla kaydedildi', {
       tenantId, completedEngineIds, incompleteEngines, errors: engineErrors,
     });
+    /* ⚠️⚠️ "SON DENEME" KAPISI YALNIZ FIRLATAN DALDA (2026-08-28 bulgusu).
+       Eskiden anomali KOŞULSUZ `isLastAttempt` arkasındaydı ve kısmi kapsam
+       yolunda iş İLK DENEMEDE başarıyla bitiyor: `attemptsMade = 0`,
+       `maxAttempts = 5` (services/queue/index.js → DEFAULT_JOB_OPTIONS), yani
+       `0 >= 4` hiç doğru olmuyor. Sonuç: "1/8 motor ölçüm yapamadı (kota/oran
+       sınırı olabilir)" CRITICAL anomalisi ÜRETİMDE HİÇ YAZILMIYORDU.
+       ⚠️⚠️ Bu, 2026-06-17 olayının tam sınıfı: OpenAI kotası bitti, skor sahte
+          olarak %38'den %20'ye düştü ve sebebini gösteren tek sinyal buydu.
+       Kapı yalnız `measurementFailed` (aşağıda FIRLATAN) dalında anlamlı: orada
+       iş beş kez tekrarlanıyor ve her denemede aynı satırı yazmanın anlamı yok.
+       ⚠️ `attemptsMade` BullMQ'da 0'dan başlıyor ve HATADA artıyor (ölçüldü:
+          node_modules/bullmq → job.js), yani 5 denemelik işte son koşuda 4. */
     const maxAttempts = (job?.opts && job.opts.attempts) || 1;
-    const isLastAttempt = (job?.attemptsMade ?? 0) >= maxAttempts - 1;
+    const sonDeneme = (job?.attemptsMade ?? 0) >= maxAttempts - 1;
     const anomaly = buildScanFailureAnomaly(enabledEngineIds, incompleteEngines, byEngine);
-    if (anomaly && isLastAttempt) {
+    if (anomaly && (!measurementFailed || sonDeneme)) {
       try {
+        /* ⚠️⚠️ DEDUPE `description` SÜZÜYOR (2026-08-28). Eskiden yalnız
+           "son 6 saatte çözülmemiş HERHANGİ bir anomali var mı" diye
+           bakılıyordu: müşterinin açık duran ilgisiz bir düşüş alarmı, motor
+           arızası alarmını da susturuyordu. Kardeş sorgu (görünürlük alarmı,
+           bu dosyanın sonunda) `description`ı zaten süzüyordu; asimetri
+           buradaydı. */
         const recent = await prisma.anomalyLog.findFirst({
-          where: { tenantId, resolved: false, createdAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) } },
+          where: {
+            tenantId,
+            resolved: false,
+            description: anomaly.description,
+            createdAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) },
+          },
         });
         if (!recent) {
           await prisma.anomalyLog.create({ data: { tenantId, severity: anomaly.severity, description: anomaly.description } });
         }
-      } catch { /* anomali kaydı best-effort; taramayı bozma */ }
+      } catch (err) {
+        /* Anomali kaydı best-effort, taramayı bozmuyor; ama SESSİZ de kalmıyor:
+           yutulan bir hata, "alarm neden yazılmadı" sorusunu cevapsız bırakır. */
+        logger.warn('[citation] motor arızası anomalisi yazılamadı', {
+          tenantId, error: err?.message || null,
+        });
+      }
     }
   }
 

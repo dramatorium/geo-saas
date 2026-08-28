@@ -282,6 +282,72 @@ test('kırpma yokken `kirpildi` false (yanlış alarm yok)', async () => {
   assert.equal(d.ozet.kirpildi, false);
 });
 
+/* ═══════ Sayım DÜŞERSE: "bilinmiyor" (sıfır değil, kayıp alan değil) ═══════ */
+
+/** Bir tablonun `count`unu geçici olarak reddettirir; her koşulda geri alır. */
+async function sayimiDusur(tablolar, fn) {
+  const yedek = tablolar.map((ad) => [ad, prisma[ad].count.bind(prisma[ad])]);
+  for (const ad of tablolar) {
+    prisma[ad].count = async () => { throw new Error(`${ad}: statement timeout`); };
+  }
+  try {
+    return await fn();
+  } finally {
+    for (const [ad, gercek] of yedek) prisma[ad].count = gercek;
+  }
+}
+
+test('⚠️⚠️ `count` REDDEDİNCE özet FIRLATMIYOR (admin ucu 500 vermiyor)', async () => {
+  /* ÖLÇÜLEN İKİ KUSUR (2026-08-28):
+       a) `sayHata` gövdesi `logger.warn` çağırıyordu ama `logger` DOSYADA IMPORT
+          EDİLMEMİŞTİ: sayım düşünce ReferenceError fırlıyor, `Promise.all`
+          reddediyor ve `GET /api/admin/teshis` 500 veriyordu. Yani "sayı
+          bilinmiyorsa null dön" savunmasının kendisi, tam da devreye girmesi
+          gereken anda (20.000 iş varken timeout) ucu düşürüyordu.
+       b) Açık rezervasyon sayımı `.catch(sayHata)` ile CURRY'Yİ ÇAĞIRMADAN
+          geçiyordu: geriye `null` değil bir FONKSİYON dönüyordu. */
+  prisma.__seed('jobQueueTracker', [{
+    id: 'f1', jobType: 'CITATION_SCAN', status: 'FAILED', tenantId: T,
+    createdAt: gecmis(3), updatedAt: gecmis(2),
+  }]);
+  prisma.__seed('usageReservation', [{
+    id: 'r1', workspaceId: WS, tenantId: T, operation: 'SCHEDULED_SCAN',
+    status: 'RESERVED', amount: 1, periodKey: '2026-08', createdAt: gecmis(20),
+  }]);
+
+  const d = await sayimiDusur(
+    ['jobQueueTracker', 'usageReservation', 'contentDeployment'],
+    () => teshisOzeti({ now: SIMDI, db: prisma }),
+  );
+
+  assert.equal(d.ozet.basarisizIs, null, 'sıfır, ölçülmemişin yerine geçemez');
+  assert.equal(d.ozet.acikRezervasyon, null,
+    'açık rezervasyon sayısı null değil: `sayHata` çağrılmadan geçilmiş olabilir');
+  assert.equal(d.ozet.borcluRezervasyon, null);
+  assert.equal(d.ozet.takiliDagitim, null);
+  assert.equal(d.ozet.kirpildi, null,
+    '`kirpildi: false` demek "her şey görünüyor" iddiasıdır ve o iddia ölçülmedi');
+  // Listeler kendi sorgularından geliyor, sayım düşse de dolu kalmalı.
+  assert.equal(d.basarisizIsler.length, 1, 'sayım düştü diye LİSTE de kaybolmamalı');
+});
+
+test('⚠️⚠️ düşen sayım alanı yanıttan KAYBOLMUYOR (JSON.stringify fonksiyonu atlar)', async () => {
+  /* Curry çağrılmayınca alanın değeri bir FONKSİYON oluyordu; `JSON.stringify`
+     fonksiyon değerli anahtarı tamamen atıyor, yani panel "açık rezervasyon"
+     satırını hiç görmüyordu. `null` ile "alan yok" arasındaki fark tam olarak
+     "bilinmiyor" ile "hiç sorulmadı" farkı. */
+  const d = await sayimiDusur(
+    ['usageReservation'],
+    () => teshisOzeti({ now: SIMDI, db: prisma }),
+  );
+  assert.notEqual(typeof d.ozet.acikRezervasyon, 'function',
+    'alan bir FONKSİYON: curry çağrılmadan `.catch(sayHata)` olarak geçilmiş');
+  const seriyeCevrilen = JSON.parse(JSON.stringify(d.ozet));
+  assert.ok('acikRezervasyon' in seriyeCevrilen,
+    'alan JSON gövdesinden tamamen düşmüş: panel o satırı hiç göremez');
+  assert.equal(seriyeCevrilen.acikRezervasyon, null);
+});
+
 test('⚠️⚠️ ölçüm açıklaması KIYASLANABİLİRLİK sorusunu da cevaplıyor', async () => {
   /* `kiyaslanabilirMi` yazılmış, test edilmiş ve ÜRETİMDE HİÇ ÇAĞRILMIYORDU.
      Aynı commit serisi `migration-lint` için tam bu gerekçeyi yazıyor: "Yalnız

@@ -20,6 +20,12 @@
  */
 
 import prisma from '../db/prisma.js';
+/* ⚠️ 2026-08-28: `logger` KULLANILIYORDU ama IMPORT EDİLMEMİŞTİ. `sayHata`
+   gövdesi `logger.warn` çağırıyor; sayım sorgusu düşünce ReferenceError
+   fırlıyor, `Promise.all` reddediyor ve admin teşhis ucu 500 veriyordu.
+   Yani "sayı bilinmiyorsa null dön" savunmasının kendisi, tam da
+   devreye girmesi gereken anda ucu düşürüyordu. */
+import logger from '../logger.js';
 import { frenliSaglayicilar } from '../citation/saglayiciFreni.js';
 import { ALL_ENGINES } from '../citation/engines/index.js';
 import { summarizeMetricCoverage } from '../citation/measurement.js';
@@ -198,10 +204,21 @@ export async function teshisOzeti({ now = Date.now(), db = prisma } = {}) {
     takiliDagitimlar({ now, db }),
     frenliSaglayicilar(saglayicilar).catch(() => []),
     db.jobQueueTracker.count({ where: { status: { in: ['FAILED', 'PAUSED'] } } }).catch(sayHata('jobQueueTracker')),
-    db.usageReservation.count({ where: { status: 'RESERVED', createdAt: { lt: rezSinir } } }).catch(sayHata),
+    /* ⚠️⚠️ `sayHata(...)` ÇAĞRILARAK geçiliyor (2026-08-28 bulgusu). Eskiden
+       burada `.catch(sayHata)` yazılıydı: curry'nin DIŞ katmanı `err` ile
+       çağrılıyor ve geriye `null` değil bir FONKSİYON dönüyordu. Sonucu iki
+       katmanda birden yanlıştı: `JSON.stringify` fonksiyonu atladığı için
+       `ozet.acikRezervasyon` alanı yanıttan TAMAMEN kayboluyor, `kirpik()` de
+       `null` görmediği için `liste.length < fonksiyon` (NaN kıyası, hep false)
+       hesaplayıp `kirpildi: false` diyordu. Yukarıdaki notun ("sıfır,
+       ölçülmemişin yerine geçemez") tam tersi: alan hiç yok, iddia yerinde.
+       ⚠️ İki `usageReservation` sayımının etiketi AYRI: logda "hangi sayım
+          düştü" sorusu ancak böyle cevaplanıyor. */
+    db.usageReservation.count({ where: { status: 'RESERVED', createdAt: { lt: rezSinir } } })
+      .catch(sayHata('usageReservation:acik')),
     db.usageReservation.count({
       where: { status: 'RESERVED', createdAt: { lt: rezSinir }, consumeFailedAt: { not: null } },
-    }).catch(sayHata('usageReservation')),
+    }).catch(sayHata('usageReservation:borclu')),
     db.contentDeployment.count({
       where: { state: { in: ARA_DAGITIM_DURUMLARI }, createdAt: { lt: dagSinir } },
     }).catch(sayHata('contentDeployment')),

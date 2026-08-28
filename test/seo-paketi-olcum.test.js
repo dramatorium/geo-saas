@@ -520,10 +520,18 @@ test('Yapay Zeka paketinde rakip baseline\'ı AÇIK (hak kapanmadı)', async () 
     { id: 'c1', tenantId: TENANT, url: 'https://rakip1.test', name: 'Rakip 1', status: 'PENDING' },
   ]);
   /* Kapıdan GEÇMELİ. Geçtikten sonra rakip erişilebilirlik kontrolü ağa çıkmaya
-     çalışıyor ve testte başarısız oluyor → rakip SKIPPED işaretleniyor. Bizim
-     iddiamız kapı: `skipped` PLAN kodlu bir ATLAMA DEĞİL. */
+     çalışıyor ve testte başarısız oluyor, yani rakip SKIPPED işaretleniyor. Bizim
+     iddiamız kapı: `skipped` PLAN kodlu bir ATLAMA DEĞİL.
+     ⚠️ 2026-08-28: erişilemeyen rakip artık sözleşmeli bir ATLAMA döndürüyor
+        (`skipped` dize + `skipKod: BILINMEYEN`), eskiden `skipped: true` idi ve
+        izleyiciye COMPLETED yazılıyordu. Bu yüzden iddia "skipKod YOK"tan
+        "skipKod PLAN DEĞİL"e çevrildi: ölçtüğümüz şey plan kapısı, erişilebilirlik
+        değil. `undefined` beklemek, atlama sözleşmesi kurulunca yanlış şeyi
+        ölçmeye başlardı. */
   const sonuc = await processCitationScan({ data: { tenantId: TENANT, competitorId: 'c1' } });
-  assert.equal(sonuc.skipKod, undefined, 'plan kapısı YZ paketinde kapanmamalı');
+  assert.notEqual(sonuc.skipKod, ATLAMA_KODLARI.PLAN, 'plan kapısı YZ paketinde kapanmamalı');
+  assert.ok(!/plan|paket/i.test(String(sonuc.skipped || '')),
+    `atlama sebebi plan kararına işaret ediyor: ${sonuc.skipped}`);
   assert.equal(sonuc.competitorId, 'c1');
 });
 

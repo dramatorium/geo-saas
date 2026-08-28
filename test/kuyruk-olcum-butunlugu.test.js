@@ -100,15 +100,40 @@ test('⚠️⚠️ `queue.add` fırlatırsa izleyici KAPATILIYOR (kalıcı PENDI
      kalıyordu. `retention.js` PENDING'i bilerek silmiyor. İki bedeli:
        1. `bekleyenIsSayisi` çöp satırları sayıyor, o workspace'in TÜM manuel
           taramaları kalıcı olarak rakip-taraması sınıfının tabanına düşüyor;
-       2. `dailyScanHeartbeat` "iş açılmış" diye gerçek günlük taramayı atlıyor. */
+       2. `dailyScanHeartbeat` "iş açılmış" diye gerçek günlük taramayı atlıyor.
+     ⚠️ 2026-08-28: gövde `izleyiciliEkle` yardımcısına taşındı. Eski hâli
+        `let addedJob;` dizesini arıyordu, yani TEK kuyruğu ve YAZIMI kolluyordu;
+        kardeş beş kuyrukta kural hiç yoktu ve nöbetçi bunu göremiyordu.
+        DAVRANIŞ nöbetçisi artık `test/kuyruk-izleyici-sizintisi.test.js`te
+        (altı kuyruk, gerçek çağrı, sahte kuyruk). Burada kalan iddia YAPISAL. */
   const s = oku('services/queue/index.js');
-  const i = s.indexOf('let addedJob;');
-  assert.ok(i > 0, '`add` try/catch içine alınmamış');
+  const i = s.indexOf('async function izleyiciliEkle(');
+  assert.ok(i > 0, '`izleyiciliEkle` yardımcısı yok: kural altı yere kopyalanmış olabilir');
   const blok = s.slice(i, i + 900);
   assert.match(blok, /catch \(err\)/, '`add` hatası yakalanmıyor');
   assert.match(blok, /setTrackerStatusFn\(trackerId, 'FAILED'/,
     'add patladığında izleyici kapatılmıyor: kalıcı PENDING sızıntısı');
   assert.match(blok, /throw err/, 'hata yutuluyor: çağıran işin açıldığını sanır');
+});
+
+test('⚠️⚠️ HİÇBİR enqueue fonksiyonu `queue.add`i DOĞRUDAN çağırmıyor', () => {
+  /* ⚠️⚠️ ASIL KORUMA BU: 2026-08-22'de kural yalnız `enqueueCitationScan`a
+     yazıldı ve kardeş BEŞ fonksiyonda unutuldu. Kopyalanabilir bir kural,
+     yedincisinde yine unutulur. Yeni bir kuyruk eklendiğinde `queue.add`i
+     doğrudan çağırmak bu testi kırar.
+     ⚠️ `enqueueDLQ` MUAF ve gerekçesi kaynakta yazılı: yeni izleyici satırı
+        açmıyor, orijinal işin satırını worker zaten FAILED yazıyor. */
+  const s = oku('services/queue/index.js').replace(/\/\*[\s\S]*?\*\//g, '');
+  const parcalar = s.split(/export async function /).slice(1);
+  assert.ok(parcalar.length >= 6, `beklenen >=6 enqueue fonksiyonu, bulunan ${parcalar.length}`);
+  const kacaklar = [];
+  for (const parca of parcalar) {
+    const ad = (parca.match(/^(\w+)/) || [])[1] || '?';
+    if (ad === 'enqueueDLQ') continue;
+    if (/\w+\.add\(/.test(parca)) kacaklar.push(ad);
+  }
+  assert.deepEqual(kacaklar, [],
+    `bu fonksiyon(lar) yardımcıyı atlıyor, \`add\` patlarsa izleyici PENDING sızar: ${kacaklar.join(', ')}`);
 });
 
 /* ═══════ 4) İzlem zinciri dinleyicilerde ve nöbette kopmuyor ═══════ */

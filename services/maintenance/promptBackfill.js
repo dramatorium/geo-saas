@@ -78,12 +78,27 @@ export async function tenantiGeriDoldur(tenantId, { db = prisma, metrikSayisi = 
 /**
  * Prompt satırı hiç olmayan tenantlardan bir tur işler.
  *
- * ⚠️ İdempotent: ikinci tur zaten doldurulmuş tenantı görmez (`_count` filtresi),
- *    görse bile `syncTenantPrompts` ve upsert satır çoğaltmaz.
+ * ⚠️⚠️ FİLTRE SORGUDA, DÖNGÜDE DEĞİL (2026-08-28 düzeltmesi). Yorum "ikinci tur
+ *    zaten doldurulmuş tenantı görmez (`_count` filtresi)" diyordu ama `findMany`
+ *    FİLTRESİZDİ: her tur AYNI 25 en eski aktif tenant'ı çekiyor ve doldurulmuş
+ *    olanları döngü içinde `continue` ile atlıyordu. Sonuç: 26+ tenant'lı bir
+ *    kurulumda 26. tenant HİÇBİR turda doldurulmuyor, tur boyunca hiçbir iş
+ *    yapılmıyor ve nöbet "tamamlandı" diyordu.
+ *    ⚠️ Bugün ÜRETİMDE ÇAĞIRANI YOK, yani ölçülmüş bir müşteri etkisi yok;
+ *       cron'a bağlandığı gün sessizce kırılacaktı. Yorumun iddia ettiği
+ *       davranış artık gerçekten kuruluyor.
+ *    ⚠️ İlişki alanının adı `Tenant.trackedPrompts` (ters yönü
+ *       `TrackedPrompt.tenant`), `prisma/schema.prisma`dan doğrulandı. Satır
+ *       numarası yazılmadı: bu depoda nöbetçileri/yorumları satır numarasına
+ *       bağlamak tekrar eden bir eskime kaynağı.
+ * ⚠️ DÖNGÜDEKİ SAYIM SİLİNMEDİ, İKİNCİ KAPI OLARAK DURUYOR: sorgu ile işleme
+ *    arasında (aynı tur uzun sürerken bir tarama promptları yazarsa) satır
+ *    açılabilir. `syncTenantPrompts` zaten upsert semantiğinde, yani çift işleme
+ *    satır ÇOĞALTMIYOR; sayım yalnız gereksiz projeksiyon turunu kesiyor.
  */
 export async function promptOmurgasiniGeriDoldur({ db = prisma, turBasina = TUR_BASINA_TENANT } = {}) {
   const adaylar = await db.tenant.findMany({
-    where: { isActive: true },
+    where: { isActive: true, trackedPrompts: { none: {} } },
     select: { id: true },
     take: turBasina,
     orderBy: { createdAt: 'asc' },

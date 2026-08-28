@@ -275,7 +275,13 @@ test('⚠️⚠️ HER kuyruk iş yükü izlem taşıyor', () => {
   /* Kural: kuyruğa giren her iş bağlamı taşımalı. Biri unutulursa o iş türü
      için zincir tam kuyrukta kopar ve arıza yalnız o türde görünür. */
   const kaynak = oku('services/queue/index.js').replace(/\/\*[\s\S]*?\*\//g, '');
-  const cagrilar = [...kaynak.matchAll(/\.add\(\s*'[^']+',\s*\{([\s\S]{0,400}?)\}/g)];
+  /* ⚠️ 2026-08-28: `queue.add` çağrıları `izleyiciliEkle` yardımcısına taşındı
+     (izleyici sızıntısı düzeltmesi, altı kuyruk tek gövdeden geçiyor). Yalnız
+     `.add(` arayan eski desen DAVRANIŞ HİÇ DEĞİŞMEDEN kırmızıya dönüyordu; bu
+     dosyanın hemen altındaki "desen ÇAĞRI BİÇİMİNE değil KURALA bağlı" notunun
+     birebir tekrarı. Korunan kural aynı: iş adı + iş yükü veren HER çağrı
+     `izlem` taşımalı. */
+  const cagrilar = [...kaynak.matchAll(/(?:\.add|izleyiciliEkle)\(\s*(?:\w+,\s*)?'[^']+',\s*\{([\s\S]{0,400}?)\}/g)];
   assert.ok(cagrilar.length >= 6, `beklenen >=6 kuyruk ekleme, bulunan ${cagrilar.length}`);
   const izlemsiz = cagrilar.filter((m) => !/izlem/.test(m[1])).length;
   assert.equal(izlemsiz, 0, `${izlemsiz} kuyruk ekleme izlem bağlamı taşımıyor`);
