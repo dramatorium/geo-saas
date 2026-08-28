@@ -11,7 +11,7 @@ import { SSS, SSS_KATEGORILER, rehberVar, type SssGirdi } from "@/lib/sss";
       DEĞİL. Sebep tek başına yeterli: ŞART OLAN "accordion kapalıyken de içerik
       HTML'de bulunmalı". Ana sayfadaki `Faq.tsx` `AnimatePresence` kullanıyor
       ve kapalı cevabı DOM'dan tamamen siliyor; o desen burada kullanılsaydı
-      35 cevabın hiçbiri kaynak HTML'de olmazdı, yani ne arama motoru ne de AI
+      cevapların hiçbiri kaynak HTML'de olmazdı, yani ne arama motoru ne de AI
       tarayıcısı görebilirdi. `<details>` ayrıca klavye erişimini, açık/kapalı
       durumunun ekran okuyucuya bildirilmesini ve Ctrl+F ile sayfa içi aramayı
       bedelsiz getiriyor. `motion` ile değiştirme.
@@ -29,7 +29,7 @@ import { SSS, SSS_KATEGORILER, rehberVar, type SssGirdi } from "@/lib/sss";
    ⚠️ ARAMA TÜRKÇE AKSANDAN BAĞIMSIZ: "gorunur" yazan da "görünür" yazan da
       aynı sonucu bulmalı. `normalize` fonksiyonu ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c
       dönüşümünü yapıyor. Basit `toLowerCase()` yetmez, Türkçede I/ı ayrımı
-      var. 35 girdi için debounce gereksiz, ölçüldü.
+      var. Bu boydaki bir liste için debounce gereksiz, ölçüldü.
 
    ⚠️ REHBER BAĞLANTISI `rehberVar()` KAPISINDAN GEÇİYOR. Slug yazılı olsa bile
       rehber yayında değilse bağlantı basılmaz. Gerekçe `lib/sss.ts`te. */
@@ -68,7 +68,7 @@ export function SssMerkezi() {
 
   /* ——— ARAMA ARTIK ADRESLENEBİLİR (08-09) ———
      ⚠️⚠️ NEDEN: arama tamamen istemci tarafındaydı — `/sss?q=llms` HİÇBİR ŞEY
-        yapmıyordu (ölçüldü: 35 sorunun hepsi duruyordu) ve elle yazınca da
+        yapmıyordu (ölçüldü: soruların hepsi duruyordu) ve elle yazınca da
         URL değişmiyordu. Sonucu üç yerden birden vuruyordu:
           · bir arama sonucu paylaşılamıyor / yer imine eklenemiyordu
           · geri tuşu aramayı temizlemiyordu

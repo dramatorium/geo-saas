@@ -4,7 +4,7 @@ import { ogKarti, OG_BOYUT, OG_TIP } from "@/lib/og-kart";
 
 export const size = OG_BOYUT;
 export const contentType = OG_TIP;
-export const alt = "Okami — Blog";
+export const alt = "Okami · Blog";
 
 export default function Image() {
   return ogKarti("Blog", "AI motorlarında görünürlük üzerine notlar");

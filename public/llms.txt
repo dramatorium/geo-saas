@@ -40,7 +40,7 @@ ChatGPT (OpenAI) · Gemini (Google) · Perplexity · Claude (Anthropic) · Grok 
 
 ## Planlar
 
-- **Deneme** — hesapsız teknik tarama; ücretsiz hesapla 1 site, ömür boyu 1 manuel tarama, 1 rakip. Yapısal sinyal deploy'u yoktur.
+- **Test et** — hesapsız teknik tarama; ücretsiz hesapla 1 site, ömür boyu 1 manuel tarama, 1 rakip. Yapısal sinyal deploy'u yoktur.
 - **SEO Paketi** — genel SEO çalışması; 3 site, ayda 2 manuel tarama, haftalık otomatik tarama, site başına 3 rakip. Yapısal sinyal deploy'u dâhil değildir.
 - **SEO + AI SEO Paketi** — GEO çalışması ve yapısal sinyal deploy'u dâhil; 3 site, ayda 30 manuel tarama, haftalık otomatik tarama, site başına 25 rakip.
 - **SEO + AI SEO Paketi Pro** — SEO + AI SEO Paketi kapsamının günlük otomatik taramalı sürümü; 3 site, ayda 30 manuel tarama, site başına 25 rakip.
@@ -69,7 +69,7 @@ Taahhüt yoktur; abonelik panelden istenildiği zaman iptal edilebilir.
 ## Sayfalar
 
 - [Ana sayfa](https://www.okamihub.com/): ürün anlatısı, ücretsiz tarama
-- [Sık sorulan sorular](https://www.okamihub.com/sss): yapay zekâ danışmanlığı, GEO görünürlüğü ve SEO başlıklarında 35 soru-cevap
+- [Sık sorulan sorular](https://www.okamihub.com/sss): yapay zekâ danışmanlığı, GEO görünürlüğü ve SEO başlıklarında 39 soru-cevap
 - [Başarı hikâyeleri](https://www.okamihub.com/basari-hikayeleri): ölçümle doğrulanmış müşteri vakaları
 - [Kullanım rehberi](https://www.okamihub.com/rehber): hesap açmadan ilk ölçüme kadar adım adım kurulum
 - [Blog](https://www.okamihub.com/blog): AI motorlarında görünürlük üzerine notlar

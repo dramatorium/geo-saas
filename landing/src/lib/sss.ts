@@ -109,9 +109,12 @@ export const SSS_KATEGORILER: SssKategori[] = [
   },
 ];
 
-/* ⚠️ İÇERİK AŞAĞIDA, `SSS` dizisinde. Ayrı dosyaya bölünmedi: 35 girdi tek
+/* ⚠️ İÇERİK AŞAĞIDA, `SSS` dizisinde. Ayrı dosyaya bölünmedi: girdiler tek
    dosyada okunabilir kalıyor ve arama/filtre tek yerden besleniyor. 100'ü
-   geçerse kategori başına ayrı dosya + tek `index` daha iyi olur. */
+   geçerse kategori başına ayrı dosya + tek `index` daha iyi olur.
+   ⚠️ SAYIYI BU DOSYAYA YAZMA. Girdi sayısını okuyan yerler (`/sss` sayfası,
+      paylaşım kartı) `SSS.length`ten TÜRETİYOR; elle yazılan sayı 08-28'de
+      paylaşım kartında 35'te donmuş hâlde bulundu, gerçek 39'du. */
 export const SSS: SssGirdi[] = [
   {
     id: "danismanlik-yapay-zeka-danismanligi-nedir",

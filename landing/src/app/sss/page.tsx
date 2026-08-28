@@ -34,7 +34,7 @@ export const metadata: Metadata = {
    ⚠️⚠️ YAPILANDIRILMIŞ VERİ: YALNIZCA BreadcrumbList. FAQPage İŞARETLEMESİ
       BİLEREK YOK. Google 2023'te FAQ zengin sonuçlarını devlet ve sağlık
       siteleri dışında kaldırdı; bugün eklemek görünür bir kazanç sağlamıyor,
-      buna karşılık 35 soruyu ikinci kez JSON olarak taşımak sayfa ağırlığı ve
+      buna karşılık soruların tamamını ikinci kez JSON olarak taşımak sayfa ağırlığı ve
       iki kopyanın ayrışma riski demek. Breadcrumb ise hâlâ destekleniyor ve
       gerçekten anlam taşıyor. Karar değişirse ikisini AYNI veriden üret,
       elle ikinci bir liste yazma.
@@ -57,7 +57,7 @@ const SITE = "https://www.okamihub.com";
 
 /* ——— YAPISAL VERİ ———
    ⚠️⚠️ `FAQPage` 08-09'da EKLENDİ ve BU SAYFANIN EN DEĞERLİ PARÇASI.
-      Öncesinde sayfada 35 soru-cevap GÖRSEL olarak vardı ama makine okunur
+      Öncesinde sayfada soru-cevapların tamamı GÖRSEL olarak vardı ama makine okunur
       karşılığı yoktu; yalnız `BreadcrumbList` basılıyordu. Yapay zekâ
       motorları soru-cevap yapısını doğrudan alıntılıyor ve bu şema o
       eşleşmeyi birebir kolaylaştırıyor.
@@ -149,7 +149,7 @@ export default function Sss() {
               Burada `bg-panel` zeminli bir kart vardı: "Markanız yapay zekâda ne
               kadar görünür?" + `/#iletisim`e giden "Okami ile görüşün" düğmesi.
               ⚠️ Geri koyacaksan: sayfanın tek dönüşüm yolu artık aşağıdaki "Ana
-                 sayfaya dön" bağlantısı ve nav/footer — yani 35 soruyu okuyan
+                 sayfaya dön" bağlantısı ve nav/footer — yani soruları okuyan
                  kişiye doğrudan bir iletişim çağrısı KALMADI. Bu bilinçli bir
                  kayıp; başka bir yere CTA eklemeden kaldırma kararını verme. */}
           {/* ⚠️ Sayfa dibindeki çıkış: uzun bir listenin sonunda okuyucu

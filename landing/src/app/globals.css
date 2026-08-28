@@ -304,10 +304,30 @@
 .ac-parilti::before {
   content: "";
   position: absolute;
-  inset: -34% -12%;
+  /* ⚠️⚠️ YATAY SIZINTI SIFIR, DİKEY DURUYOR. Eskiden `-34% -12%` idi ve
+     %12 SAYFAYI YANA KAYDIRIYORDU: bu sınıfın tek kullanıcısı hero'nun
+     arama formu, form dar ekranda kenar boşluğundan kenar boşluğuna
+     uzanıyor, yani yanında sızacak yer yok. ÖLÇÜLDÜ (canlı, 2026-08-28):
+     360px'te sayfa 372, 390px'te 406, 640px'te 676 çıkıyordu; taşma
+     12-36px arasındaydı ve sayfa parmakla yana kayıyordu.
+     ⚠️ ÇÖZÜM BÖLÜME KIRPMA KOYMAK DEĞİLDİ, denendi ve arka planı bozdu:
+        hero fonu `w-screen` ile bölümün dışına taşıp tam genişlik oluyor,
+        kırpma onu `wrap` genişliğine hapsedip 1600px'te iki yanda siyah
+        bant bırakıyor (aynı hata 08-10'da da yapılmış, Hero.tsx'te yazılı).
+     ⚠️ GÖRÜNEN PARILTI KÜÇÜLMEDİ: gradyanın yatay yarıçapı kutuyla
+        birlikte %58'den %72'ye çıkarıldı. Eski kutu formun %124'üydü ve
+        renk %58 x %72 = yarıçapın %41,8'inde bitiyordu, yani kutunun dış
+        kenarı zaten TAMAMEN saydamdı; yeni kutu %100 ve renk %72 x %72 =
+        %51,8'de bitiyor. İkisi de formun kenarını aynı yerde geçiyor.
+        Ölçüldü (canlı önce/sonra, aynı ekran): 390px'te 312.000 pikselin
+        14'ü, 640px'te 512.000 pikselin 4'ü farklı.
+     ⚠️ `filter: blur()` kaydırma genişliğine GİRMİYOR (ölçüldü: taşma
+        tam olarak inset kadardı, bulanıklık kadar değil), o yüzden
+        bulanıklık olduğu gibi kaldı. */
+  inset: -34% 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(58% 68% at 50% 50%, rgba(232, 121, 74, 0.22), transparent 72%);
+  background: radial-gradient(72% 68% at 50% 50%, rgba(232, 121, 74, 0.22), transparent 72%);
   filter: blur(22px);
 }
 

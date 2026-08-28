@@ -28,7 +28,7 @@ export default function BasariHikayeleri() {
     <YaziSayfasi
       baslik="Başarı hikayeleri"
       ozet="Ölçülmüş sonuçlar: hangi işletmede ne yapıldı, ne kadar sürdü, hangi araçla doğrulandı."
-      giris="Her vaka gerçek bir müşteriyle ve gerçek ölçümle yapıldı. Ekran görüntüleri rötuşsuz, sayılar panelin kendi kayıtlarından geliyor. Listemiz kısa çünkü uydurmuyoruz — yenisi geldikçe buraya ekleyeceğiz."
+      giris="Her vaka gerçek bir müşteriyle ve gerçek ölçümle yapıldı. Ekran görüntüleri rötuşsuz, sayılar panelin kendi kayıtlarından geliyor. Listemiz kısa çünkü uydurmuyoruz; yenisi geldikçe buraya ekleyeceğiz."
       bosluk="Henüz yayımlanmış vaka yok."
     >
       {VAKALAR.length > 0 ? (

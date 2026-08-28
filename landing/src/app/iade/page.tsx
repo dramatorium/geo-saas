@@ -91,15 +91,15 @@ export default function Iade() {
         <p>Aşağıdaki hâllerde ödediğiniz tutar tam olarak iade edilir:</p>
         <Liste>
           <Ogr>
-            <V>Mükerrer tahsilat</V> — aynı dönem için birden fazla çekim yapılmışsa fazla tutar
+            <V>Mükerrer tahsilat</V>: aynı dönem için birden fazla çekim yapılmışsa fazla tutar
             iade edilir.
           </Ogr>
           <Ogr>
-            <V>Hatalı tutar</V> — planınızda yazandan farklı bir tutar tahsil edilmişse fark iade
+            <V>Hatalı tutar</V>: planınızda yazandan farklı bir tutar tahsil edilmişse fark iade
             edilir.
           </Ogr>
           <Ogr>
-            <V>Hizmetin sunulamaması</V> — bizden kaynaklanan ve makul sürede giderilemeyen teknik
+            <V>Hizmetin sunulamaması</V>: bizden kaynaklanan ve makul sürede giderilemeyen teknik
             bir engel nedeniyle ödediğiniz dönemde hizmete erişemediyseniz, erişemediğiniz döneme
             karşılık gelen tutar iade edilir.
           </Ogr>

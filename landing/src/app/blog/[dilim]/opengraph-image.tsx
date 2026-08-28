@@ -4,7 +4,7 @@ import { blogYazisi } from "@/lib/blogVerisi";
 
 export const size = OG_BOYUT;
 export const contentType = OG_TIP;
-export const alt = "Okami — blog";
+export const alt = "Okami · blog";
 
 export default async function Image({ params }: { params: Promise<{ dilim: string }> }) {
   const { dilim } = await params;

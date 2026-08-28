@@ -71,13 +71,16 @@ import { useVideoUyandirma } from "@/lib/videoUyandirma";
      · "Bu işte iddia çok, ölçüm az" — ölçülmemiş pazar iddiası.
    Kalan metin TEK BİR ürün vaadi vermiyor, yalnız problemi kuruyor. Buraya
    vaat EKLEME.
-   ⚠️ TEK SOMUT İDDİASININ SAYFADAKİ KARŞILIĞI ARTIK YOK. "Sekiz motor, sekiz
-      ayrı cevap" satırı ScanChat'teki ENGINE_HITS ile birebir doğrulanıyordu
-      ("8 motordan 2'sinde anılıyorsun", motor motor); ScanChat kullanıcı
-      isteğiyle sayfadan çıkarıldı. Kalanların hepsi BİRLEŞİK oran veriyor
-      (LivePanel · panel turu) ya da yalnız logo sıralıyor (aşağıdaki şerit).
-      Yani bu satır şu an sayfada doğrulanmamış duruyor. Ya ScanChat geri
-      açılmalı, ya da motor bazında bir ölçüm başka bir bölüme konmalı. */
+   ⚠️ "SEKİZ MOTOR, SEKİZ AYRI CEVAP" SATIRI ARTIK YOK (2026-08-25 kısaltması).
+      Bir zamanlar bu bölümün tek SOMUT iddiasıydı ve karşılığı ScanChat'teki
+      ENGINE_HITS'ti ("8 motordan 2'sinde anılıyorsun", motor motor); ScanChat
+      kullanıcı isteğiyle sayfadan çıkınca iddia doğrulanmamış kaldı, sonra
+      metin kısaltmasıyla cümle de gitti. Bugün metin motor SAYISI iddia
+      etmiyor; sayı yalnız aşağıdaki logo şeridinde, o da `ALL_ENGINES` ile
+      nöbetçiye bağlı.
+      ⚠️ Motor bazında bir ÖLÇÜM geri gerekirse en ucuz yol ScanChat'i geri
+         açmak; cümleyi metne geri koymak tek başına yine doğrulanmamış bir
+         iddia olur. */
 /* ⚠️ `p: true` = PARAGRAF BAŞI (2026-08-24, yalnız mobil için okunuyor).
    Neden veriye yazıldı: bir tur `v: true`dan (VURGU) türetilmeye çalışıldı ve
    yanlış çıktı — iki ardışık vurgulu satır cümlenin ORTASINDAN bölünüyordu
@@ -326,11 +329,21 @@ function Metin({
       {/* ——— MOTOR ŞERİDİ ———
           ⚠️ EKRANIN DİBİNE SABİT DEĞİL, METNİN İÇİNDE. Önce `absolute bottom-0`
              idi; kullanıcı "bunları şu yazının tam altına al" dedi. Metnin
-             parçası olunca hem son cümlenin ("Sekiz motor, sekiz ayrı cevap.")
-             görsel karşılığı oluyor, hem netlik bandından o da geçiyor.
+             parçası olunca hem bölümün argümanının görsel karşılığı oluyor,
+             hem netlik bandından o da geçiyor.
           ⚠️ RENKSİZ: `grayscale` + düşük opaklık (kullanıcı isteği).
           ⚠️ 640px ALTINDA YALNIZ İKON. Ölçüldü: 6 logo + ad tek satırda 533,9px
-             istiyor, 390px ekranda 342px var. */}
+             istiyor, 390px ekranda 342px var. Liste 8'e çıkınca ölçüm yeniden
+             yapıldı: kap `flex-wrap`, yani ad gösterilse sarardı; kural yine de
+             KORUNDU çünkü sararsa şerit üç satıra çıkıp metnin altında bir blok
+             oluyor.
+          ⚠️⚠️ ADLAR `sr-only sm:not-sr-only` İLE GİZLENİYOR, `hidden` İLE DEĞİL.
+             `hidden` = `display:none`, yani dar ekranda motor adları ERİŞİLEBİLİRLİK
+             AĞACINDAN DA düşüyordu: ekran okuyucu kullanıcısı şeritten hiçbir şey
+             duymuyordu. `sr-only` görsel olarak aynı şeyi yapıyor ama adı okutuyor.
+          ⚠️ `kisa` TAŞIYAN İKİ SATIR (Google AI Overviews / AI Mode) DAR EKRANDA
+             DA YAZI GÖSTERİYOR: ikisi aynı Google işaretini paylaşıyor ve işaret
+             tek başına hangisi olduğunu söylemiyor. Gerekçesi EngineLogos.tsx'te. */}
       <ul className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3 sm:gap-x-9">
         {ENGINES.map((e) => (
           <li
@@ -338,7 +351,15 @@ function Metin({
             className="inline-flex items-center gap-2 text-sm font-normal text-t3 opacity-45 grayscale"
           >
             <span className="grid size-[20px] shrink-0 place-items-center">{e.icon}</span>
-            <span className="hidden sm:inline">{e.name}</span>
+            {/* ⚠️ Kısa etiket `aria-hidden`: tam ad hemen altındaki `sr-only`
+                kalemde zaten okunuyor, ikisi birden okunsa "AI Mode Google AI
+                Mode" diye çift anons olurdu. */}
+            {e.kisa ? (
+              <span aria-hidden className="sm:hidden">
+                {e.kisa}
+              </span>
+            ) : null}
+            <span className="sr-only sm:not-sr-only">{e.name}</span>
           </li>
         ))}
       </ul>
@@ -678,8 +699,11 @@ export function Odak() {
       aria-label="Arama ile AI cevabı arasındaki fark"
       data-bolum="fark"
     >
-      {/* ⚠️ `bg-bg` OPAK KALMALI: bu bölüm PanelSonuc'un çıkış ekranının üstüne
-          biniyor (kendi `-mt-[100svh]`i), saydam olursa alttaki sahne okunur.
+      {/* ⚠️ `bg-bg` OPAK KALMALI. ESKİ GEREKÇE ARTIK GEÇERSİZ (bu bölüm
+          PanelSonuc'un çıkış ekranının üstüne `-mt-[100svh]` ile BİNMİYOR;
+          bindirme 2026-08-28'de kaldırıldı, yukarıdaki nota bak). Zemin yine
+          de opak kalmalı: hemen aşağıdaki kurt klibi `mix-blend-lighten` ile
+          çiziliyor ve karıştığı şey TAM OLARAK bu kabın zemini.
           ⚠️ `position: sticky` kendi yığın bağlamını kuruyor; kurdun
              `mix-blend-lighten`i tam da bu kabın zeminiyle karışıyor. Buradaki
              `bg-bg`yi bir üst kaba taşırsan kurdun siyah kutusu geri gelir. */}
@@ -785,9 +809,24 @@ export function Odak() {
           </div>
         </div>
 
+        {/* ——— EKRAN OKUYUCU ÖZETİ ———
+            ⚠️⚠️ ÖZET, GÖRÜNEN METNİN SÖZCÜKLERİYLE YAZILIR. Eski hâli iki
+               yerden birden eskimişti: (1) "Sekiz motor, sekiz ayrı cevap"
+               cümlesi 2026-08-25'te metinden ÇIKARILMIŞTI, yani ekran okuyucu
+               kullanıcısı sayfada olmayan bir iddiayı duyuyordu; (2) "Markan …
+               görünmüyorsun" derken görünen metin "siz" diliyle yazılmış
+               ("Markanız orada değilse", "Görünmüyorsunuz").
+            ⚠️ NEDEN SİLİNMEDİ: `CUMLELER` gerçek DOM metni ve erişilebilirlik
+               ağacında zaten var, ama masaüstünde 18 ayrı `<p>` olarak, her
+               biri tek satır. Kısa bir özet o parçalı okumadan önce bölümün
+               ne dediğini veriyor.
+            ⚠️ NÖBETÇİ: `test/landing-sr-only-tazeligi.test.js` bu cümlenin
+               HER uzun sözcüğünün `CUMLELER` içinde geçtiğini kolluyor. Yeni
+               bir iddia (örneğin motor sayısı) eklersen test KIRMIZI verir;
+               doğrusu iddiayı önce görünen metne koymak. */}
         <p className="sr-only">
-          Arama sonucu bir liste verir; AI tek bir cevap verir. Markan o cevapta yoksa
-          görünmüyorsun. Sekiz motor, sekiz ayrı cevap.
+          Google bir liste verir; yapay zekâ tek bir cevap verir. Markanız o cevapta
+          değilse görünmüyorsunuz.
         </p>
       </div>
     </section>

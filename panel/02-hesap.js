@@ -17,13 +17,60 @@
       gibi yayınlıyor; parçalar public'te olsaydı aynı kaynak ikinci bir
       adresten de (robots'ta yasaklanmamış hâlde) okunabilirdi.
 */
+/* ——— HERO'DAN GELEN SİTE ADRESİ (`/register?url=...`) ———
+   ⚠️⚠️ ZİYARETÇİNİN GİRDİĞİ TEK VERİ BUYDU VE KAYBOLUYORDU (2026-08-28 ölçümü).
+      Landing hero'sundaki arama kutusu `/register?url=<girilen>` açıyor
+      (`landing/src/components/sections/Hero.tsx` -> `window.location.href`),
+      ama kayıt akışı yalnız `paket` parametresini okuyordu: sihirbazın "Web
+      siteniz" alanı BOŞ geliyor ve kullanıcı adresini ikinci kez yazmak zorunda
+      kalıyordu. Sayfanın ana dönüşüm yolunda toplanan tek bilgi buydu.
+   ⚠️ DEĞER GÜVENİLMEZ, ADRES ÇUBUĞUNDAN GELİYOR. Üç kapı:
+        1) uzunluk (200 karakter): alana roman yapıştırılmasın,
+        2) `new URL` ile GERÇEKTEN ayrıştırılıyor ve yalnız http/https kabul
+           ediliyor, yani `javascript:` gibi bir şema alana hiç girmiyor,
+        3) ana adda en az bir nokta aranıyor: hero kutusuna marka adı da
+           yazılabiliyor ("okami"), o durumda alan BOŞ bırakılıyor. Sebep
+           sihirbazdaki alanın `type="url"` olması; geçersiz bir değeri
+           doldurmak kullanıcıyı tarayıcı doğrulamasıyla çıkmaza sokardı.
+   ⚠️ ŞEMASIZ YAZIM (`okami.com`) KABUL EDİLİYOR ve `https://` ekleniyor;
+      hero kutusunun kendisi de şema istemiyor.
+   ⚠️ HTML KAÇIŞI BURADA DEĞİL: değer `onboardingWizard.url`e yazılıyor ve
+      ekrana `wizardField` -> `esc(value)` ile basılıyor. Buraya ikinci bir
+      kaçış koyarsan `&amp;` taşıyan çift kaçışlı adresler çıkar. */
+function kayitSitesiParametresi() {
+  const ham = (routeParams().get('url') || '').trim();
+  if (!ham || ham.length > 200) return '';
+  const aday = /^[a-z][a-z0-9+.-]*:/i.test(ham) ? ham : `https://${ham}`;
+  try {
+    const u = new URL(aday);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    /* Nokta yoksa ana ad değil, marka adıdır (`localhost` da burada eleniyor). */
+    if (!u.hostname.includes('.') || u.hostname.length < 4) return '';
+    return u.href;
+  } catch {
+    return '';
+  }
+}
+
 function renderAuth(mode = 'login') {
   if (mode === 'login') return renderLogin();
   if (mode === 'register') {
-    /* ⚠️ Paketi BURADA yakala: kayıt formu gönderilince URL değişiyor ve
-       parametre kayboluyor. Sihirbaz durumuna erken yaz. */
-    return renderSignupOnboarding({ paket: routeParams().get('paket') || '' });
+    /* ⚠️ Paketi ve adresi BURADA yakala: kayıt formu gönderilince URL değişiyor
+       ve parametreler kayboluyor. Sihirbaz durumuna erken yaz. */
+    return renderSignupOnboarding({
+      paket: routeParams().get('paket') || '',
+      url: kayitSitesiParametresi(),
+    });
   }
+  /* ⚠️⚠️ BURADAN AŞAĞISI ULAŞILAMAZ. `renderAuth` yalnız iki değerle
+     çağrılıyor (`panel/09-yonlendirme.js` -> '/register' ve '/login') ve
+     ikisi de yukarıda erken dönüyor. Aşağıdaki sekmeli giriş/kayıt formu
+     (ve içindeki "Web siten" alanı) bugün HİÇ çizilmiyor.
+     ⚠️ SİLİNMEDİ, çünkü `renderLogin` ve sihirbazın hesap adımı bu formun
+        işaretlemesinden türedi ve karşılaştırma için duruyor. Ama BURAYI
+        DÜZELTEREK bir hata gidermeye çalışma: kullanıcının gördüğü kayıt
+        formu `panel/00-cekirdek.js` -> `accountStepContent()`, site alanı ise
+        sihirbazın 1. adımı (`panel/01-sihirbaz.js`). */
   const isLogin = mode === 'login';
   chrome(false);
   forceLightSurface();
@@ -456,10 +503,16 @@ async function renderAcceptInvite() {
       AGENCY) veritabanında, middleware'de ve API sözleşmesinde kullanılıyor;
       yeniden adlandırmak migration + tüm çağrı yerlerinin değişmesi demek ve
       hiçbir kullanıcı faydası yok. Değişen YALNIZ ekranda görünen etiket.
-   ⚠️ "Deneme" adı landing'deki ücretsiz kartla birebir aynı — iki yüzeyde
-      farklı ad kullanmak müşteride "hangisi bu?" sorusu doğuruyor.
+   ⚠️⚠️ FREE ETİKETİ "Deneme" İDİ, "Test et" OLDU (2026-08-28). Bu satırın
+      üstündeki not "landing'deki ücretsiz kartla birebir aynı" diyordu ve
+      ARTIK DEĞİLDİ: landing kartının adı iki kez değişmiş ("Ücretsiz" ->
+      "Deneme" -> "Test et", `landing/src/lib/paketler.ts` -> `PAKETLER[0].ad`),
+      panel ve `llms.txt` ikinci adımda kalmıştı. Üçü eşitlendi ve nöbetçiye
+      bağlandı: `test/landing-yeniden-adlandirma.test.js`.
+   ⚠️ Ad yine değişirse landing kartı, `Pricing.tsx` -> `SUTUNLAR[0]`,
+      `public/llms.txt`, `public/llms-full.txt` ve BURASI birlikte değişmeli.
    ⚠️ Ekrana `plan` değişkenini DOĞRUDAN basma; hep `planAdi()` üzerinden geç. */
-const PLAN_ADI = { FREE: 'Deneme', PRO: 'Profesyonel', AGENCY: 'Ajans' };
+const PLAN_ADI = { FREE: 'Test et', PRO: 'Profesyonel', AGENCY: 'Ajans' };
 const planAdi = (plan) => PLAN_ADI[plan] || plan || '—';
 
 function tryPrice(value, currency = 'TRY') {

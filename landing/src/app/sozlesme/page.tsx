@@ -25,14 +25,22 @@ export const metadata: Metadata = {
         (a) TARİH ÇÖZÜLDÜ: madde 1'e kimlik bloğu eklenince içerik gerçekten
             değişti, tarih "Haziran 2026" → 7 Ağustos 2026 oldu (KVKK da aynı
             gün güncellendi, ikisi artık aynı tarihte).
-        (b) MADDE 5 GÜNCEL FİYATLANDIRMAYLA ÖRTÜŞMÜYOR: "PRO ve AGENCY
+        (b) MADDE 5 SATILAN PAKET ADLARIYLA ÖRTÜŞMÜYOR: "PRO ve AGENCY
             planları Iyzico üzerinden aylık tekrarlayan abonelik olarak tahsil
-            edilir" diyor. Landing'deki kademeler artık Deneme / SEO
-            Danışmanlığı / SEO + AI SEO Paketi / SEO + AI SEO Paketi Pro /
-            Ajans Ortaklığı ve ÜCRETLİ KADEMELERDE SELF-SERVİS CHECKOUT YOK
-            (kartların CTA'sı `#iletisim`e gidiyor). Katalog (`config/plans.js`)
-            da hâlâ eski PRO/AGENCY fiyatlarında. Fiyat turu backend'de
-            kapanınca bu madde de yenilenmeli. */
+            edilir" diyor. PRO/AGENCY İÇ KADEME adları (`Plan` enum'u);
+            müşterinin satın aldığı paketler Test et / SEO Paketi / SEO + AI SEO
+            Paketi / SEO + AI SEO Paketi Pro / Ajans Ortaklığı.
+            ⚠️ NOTUN ESKİ İKİ İDDİASI ARTIK YANLIŞTI, DÜZELTİLDİ (2026-08-28):
+               (1) "ücretli kademelerde self-servis checkout YOK, CTA `#iletisim`"
+                   demişti; bugün üç ücretli kartın CTA'sı `/register?paket=<id>`
+                   ve ödeme adımı sihirbazın içinde. `#iletisim`e giden tek kart
+                   teklif usulü Ajans Ortaklığı.
+               (2) "katalog hâlâ eski PRO/AGENCY fiyatlarında" demişti; katalog
+                   08-09'da eşitlendi ve `test/billing-landing-fiyat.test.js`
+                   her koşuda `lib/paketler.ts` ile `config/plans.js` tutarını
+                   karşılaştırıyor.
+            Kalan iş METNİN KENDİSİNDE: madde 5 iç kademe adlarını kullanıyor.
+            Hukuk metni olduğu için tasarım turunda değiştirilmedi. */
 
 export default function Sozlesme() {
   return (

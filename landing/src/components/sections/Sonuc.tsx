@@ -414,81 +414,35 @@ export function PanelSonuc() {
      görünüyordu. Sönüm gecikmemeli: sahne gittiyse gitmiş olmalı. */
   const sahneOpak = useTransform(cikisHam, [0, 0.4], [1, 0]);
 
-  /* ⚠️ DİP ERİMESİ — sahne, üstüne binen SAYILAR bölümünün kenarının hemen
-     üstünde sayfa zeminine eriyor. Gelen bölüme gölge/gradyan EKLEME; aynı
-     çözüm hero→terrakota geçişinde de kullanıldı, gerekçesi HeroSahne.tsx'te.
-     Sebep: Sayılar bölümü `-mt-[100svh]` ile bu sahnenin üstüne biniyor ve
-     zemini sayfa rengi; sahnenin kartı ise daha koyu. Ölçüldü — kenarda
-     üst rgb(11,15,22) → alt rgb(27,27,30), her kaydırma noktasında 18'lik
-     basamak. Erimeden sonra kesecek kontrast kalmıyor.
-     ⚠️ Sürücü HAM ilerleme (`ham`), kamera yayı DEĞİL: gelen bölüm kaydırmayla
-        birebir hareket ediyor, maskeyi ağır yaya bağlarsan geride kalıp
-        çizgiyi geri getirir.
-     ⚠️ `pist` = kabın yüksekliği − ekran. Sahne tam bu mesafe boyunca
-        sabitleniyor, yani gelen bölümün kenarı = pist × (1 − ham). */
-  const [pist, setPist] = useState(0);
-  const [vh, setVh] = useState(0);
-  useEffect(() => {
-    const olc = () => {
-      setVh(window.innerHeight);
-      if (kap.current) setPist(kap.current.offsetHeight - window.innerHeight);
-    };
-    olc();
-    window.addEventListener("resize", olc);
-    return () => window.removeEventListener("resize", olc);
-  }, []);
-  /* ⚠️⚠️ MASKE YALNIZ MASAÜSTÜNDE — MOBİLDE KAPALI, AÇMA.
-     Bu maske sahneyi ilerledikçe aşağıdan yukarı SİLİYOR; masaüstünde doğru,
-     çünkü silinen yerin altından `Odak` bölümü giriyor (`lg:-mt-[100svh]`) ve
-     geçiş yumuşak oluyor. MOBİLDE O BİNDİRME YOK (`Odak.tsx` bindirmesi `lg:`
-     ile masaüstüne özel, `bindirmeBasi` de mobilde 1). Maske çalışmaya devam
-     edince sahne siliniyor ama altından hiçbir şey gelmiyor → geriye SİYAH
-     kalıyordu. Kullanıcı bunu iki turda bildirdi: "4'e gelince siyah şey
-     geliyor ve diğer kısım geliyor".
-     ⚠️ Hesap: `kenar = pist·(1−ham)`; mobilde pist 2436px, yani ham 0,7'de
-        (4. durak civarı) görünür alan ~730px'e, ham 0,9'da ~243px'e iniyor —
-        sahne 812px olduğu için son duraklarda ekranın çoğu siliniyordu.
-     ⚠️ `mobil` bir state; `useTransform` girdisi olmadığı için değeri closure'dan
-        okunuyor. Bileşen `mobil` değişince yeniden render olduğundan burada
-        sorun yok, ama maskeyi başka bir değere bağlarsan bunu kontrol et. */
-  const sahneMaske = useTransform(ham, (v) => {
-    if (mobil) return "none";
-    const kenar = Math.max(0, pist * (1 - v));
-    const bant = 140;
-    return `linear-gradient(to bottom, #000 ${Math.max(0, kenar - bant)}px, transparent ${kenar}px)`;
-  });
-  /* ⚠️ Yay bilerek AĞIR (stiffness 52). Turun tamamı tek bir kamera hareketi;
-     sert bir yay onu "hızlı düzeltme" gibi gösteriyor. Ağır yay film hissi
-     veriyor. reduce-motion'da anlık. */
-  /* ⚠️ KAMERA, BİNDİRME BAŞLAMADAN ÖNCE BİTİYOR — kullanıcı isteği:
-     "şunu 5'e tamamladıktan sonra bu kısım gelsin".
-     Sayılar bölümü `-mt-[100svh]` ile bu sahnenin üstüne biniyor, yani kenarı
-     ekranın altından girmeye SABİTLEMENİN BİTİMİNDEN BİR EKRAN ÖNCE başlıyor.
-     Ham ilerlemeye bağlı bırakılınca kamera o anda 1260/2160 = 0,583'te, yani
-     ekranda "03 / 05" yazarken bindirme başlıyordu.
-     Çözüm: kamera ilerlemesini `bindirmeBasi` oranına sıkıştır. Kamera orada
-     1'e ulaşıp 5. durakta BEKLİYOR, bindirme o beklerken geliyor.
-     ⚠️ Kabın boyu 340vh → 440vh yapıldı, bu SIKIŞTIRMANIN BEDELİ. 340'ta
-        kalsaydı beş durak 2160px yerine 1260px'e sığar, tur %40 hızlanırdı;
-        sinematik tempo iki kez açıkça istendi, korunması gerekiyordu.
-        Şimdi kamera yine ~2160px sürüyor.
-     ⚠️ MASKE bu değere DEĞİL, ham ilerlemeye bağlı kalmalı: o, bindiren
-        bölümün kenarını takip ediyor, kamerayı değil. */
-  /* ⚠️⚠️ MOBİLDE SIKIŞTIRMA YOK (`1`) — ÖLÇÜLDÜ. Sıkıştırmanın tek sebebi
-     üstüne binen Odak bölümüne yer açmak, ama o bindirme `Odak.tsx:407`de
-     `lg:-mt-[100svh]` ile MASAÜSTÜNE ÖZEL. Mobilde bindirme olmadığı için
-     sıkıştırma sadece ölü kaydırma üretiyordu: tur menzilin %51'inde bitip
-     796px (0,9 ekran) boyunca ekranda donuk duruyordu (390px'te ölçüldü —
-     kuyrukta ekranda yalnız `nasil` var, sahne opaklığı 1).
-     ⚠️ `Odak`ın bindirmesini mobile de açarsan burayı da geri al, yoksa tur
-        biterken Odak paneli örtmeye başlar. */
-  const bindirmeBasi = mobil
-    ? 1
-    : pist > 0 && vh > 0
-      ? Math.max(0.2, (pist - vh) / pist)
-      : 0.7;
-  const ilerleme = useTransform(ham, (v) => Math.min(1, v / bindirmeBasi));
-  const p = useScrubSpring(ilerleme, reduce ? YAY_ANLIK : YAY_KAMERA);
+  /* ⚠️⚠️ DİP MASKESİ VE KAMERA SIKIŞTIRMASI KALDIRILDI (2026-08-28).
+     İkisi de TEK BİR VARSAYIMA dayanıyordu: `#fark` (Odak) bu sahnenin çıkış
+     ekranının üstüne `lg:-mt-[100svh]` ile biniyor. O bindirme aynı gün
+     kaldırıldı (`Odak.tsx`, artık `relative z-20 h-auto`), yani ne takip
+     edilecek bir kenar kaldı ne de yer açılacak bir bindirme.
+     BIRAKILSAYDI NE OLUYORDU (1440x900, canlı ölçüm):
+       ham 0,70 → maske 874px/1014px · boş   0px
+       ham 0,85 → maske 415px/555px  · boş 345px
+       ham 1,00 → maske   0px/96px   · boş 804px  (sahne opaklığı hâlâ 1)
+     Yani sahne, altından hiçbir şey gelmeden siliniyordu: turun son ~800
+     pikselinde ekran tamamen boşalıyordu.
+     ⚠️ AYNI KUSUR MOBİLDE 08-25'te KAPANMIŞTI (`bindirmeBasi = 1` +
+        `sahneMaske = "none"`; orada ölçülen sayı 796px). Masaüstü dalı açıkta
+        kalmıştı. Bu düzeltme iki dalı TEK KOD yapıyor, yani bir daha
+        ayrışamazlar.
+     ⚠️ TUR KISALMADI, KISALTMA DA. Sıkıştırma kalkınca kamera pistin TAMAMINI
+        kullanıyor; tempoyu korumak için kabın boyu `lg:440vh → lg:340vh`
+        indirildi (gerekçe kabın kendi notunda). Kamera yine ~2.160px sürüyor
+        (1440x900): 0,706 × 3.060 ≈ 1,0 × 2.160. Giden şey yalnız kuyruktaki
+        ölü kaydırma.
+     ⚠️ `pist`/`vh` ölçümü de silindi: tek okuyanları bu iki hesaptı. Maske ya
+        da sıkıştırma yeniden gerekirse ÖNCE `Odak`ın bindirmesinin geri gelip
+        gelmediğine bak; ölçüyü gözle değil `offsetHeight - innerHeight` ile
+        kur (eski hâli git geçmişinde).
+
+     ⚠️ Yay bilerek AĞIR (stiffness 52). Turun tamamı tek bir kamera hareketi;
+        sert bir yay onu "hızlı düzeltme" gibi gösteriyor. Ağır yay film hissi
+        veriyor. reduce-motion'da anlık. */
+  const p = useScrubSpring(ham, reduce ? YAY_ANLIK : YAY_KAMERA);
 
   /* ⚠️ KAMERA SÜREKLİ, DURAKLARA ZIPLAMIYOR.
      İlk sürüm `useState(durak)` + `animate={{...}}` idi: kamera beş poz
@@ -532,11 +486,21 @@ export function PanelSonuc() {
   return (
     <section className="band pb-0" id="nasil" data-bolum="nasil" aria-label="Panelden görünüm">
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
-      {/* ⚠️ PİST MOBİLDE KISA (300vh vs 440vh): mobil rayda yakınlaşma yok,
-          yalnız pan var — aynı pisti vermek turu ağır çekim yapıyordu. */}
-      <div ref={kap} className="relative h-[300vh] lg:h-[440vh]">
+      {/* ⚠️ PİST MOBİLDE KISA (300vh vs 340vh): mobil rayda yakınlaşma yok,
+          yalnız pan var, aynı pisti vermek turu ağır çekim yapıyordu.
+          ⚠️⚠️ MASAÜSTÜ 440vh → 340vh (2026-08-28). 440, kamera turunu
+             `bindirmeBasi` ile sıkıştırmanın BEDELİYDİ: tur pistin yalnız
+             %70,6'sını kullanıyordu ve kalan %29,4 (900px) ölü kaydırmaydı.
+             Sıkıştırma kalktığı için o bedel de kalktı; kamera artık pistin
+             tamamını sürüyor ve MESAFE DEĞİŞMEDİ:
+               önce: 0,706 × (3.960 − 900) = 2.160px
+               sonra: 1,000 × (3.060 − 900) = 2.160px
+             Yani tur ne hızlandı ne yavaşladı, yalnız kuyruğu kesildi.
+          ⚠️ Bu değeri oynatırsan kamera hızını da oynatmış olursun; gözle
+             değil bu çarpımla karar ver. */}
+      <div ref={kap} className="relative h-[300vh] lg:h-[340vh]">
         <motion.div
-          style={{ opacity: sahneOpak, maskImage: sahneMaske, WebkitMaskImage: sahneMaske }}
+          style={{ opacity: sahneOpak }}
           className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden"
         >
           {/* ⚠️ LETTERBOX KALDIRILDI, GERİ EKLEME.

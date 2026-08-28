@@ -28,7 +28,11 @@
 export const YIL_CARPAN = 9.6;
 export const AY_CARPAN = 0.9;
 /* ⚠️ AYLIK İNDİRİM SÜRELİ, YILLIK DEĞİL. 4. aydan itibaren liste fiyatı
-   (₺7.500 / 10.000 / 15.000) işliyor. Yıllık %20 ise dönem boyunca geçerli. */
+   işliyor. Yıllık %20 ise dönem boyunca geçerli.
+   ⚠️ BURAYA FİYAT YAZMA. Bu not bir tur boyunca eski merdiveni
+      (₺7.500 / 10.000 / 15.000) anlatıyordu; gerçek liste 10.000 / 15.000 /
+      20.000 ve aşağıdaki `ayl` alanlarında yazılı. İkinci bir yere yazılan
+      fiyat bu dosyada iki kez sürüklendi. */
 export const AY_INDIRIM_AY = 3;
 
 /* ⚠️⚠️ DIŞA AKTARILDI — `/odeme/[paket]` sayfası BURADAN okuyor. Fiyatı
@@ -37,12 +41,15 @@ export const AY_INDIRIM_AY = 3;
    Üçüncü bir kaynak açarsan test onu görmez. */
 export const PAKETLER = [
   {
-    /* ⚠️ AD "Ücretsiz" İDİ, "Deneme" OLDU (kullanıcı kararı). Kart artık
-       fiyatla (₺0) değil KAPSAMLA adlandırılıyor; "ücretsiz" bilgisi büyük
-       ₺0 rakamında ve CTA'da zaten var, üç yerde tekrar ediyordu.
-       ⚠️ Değiştirirsen ÜÇ YERİ birden değiştir: buradaki `ad`, SEO kartının
-          `devam` metni ("Deneme'deki her şey") ve `SUTUNLAR` başlığı.
-          Tablo başlığı kart adından TÜRETİLMİYOR, elle yazılı. */
+    /* ⚠️ AD İKİ KEZ DEĞİŞTİ: "Ücretsiz" → "Deneme" → "Test et" (kullanıcı
+       kararı). Kart fiyatla (₺0) değil KAPSAMLA adlandırılıyor; "ücretsiz"
+       bilgisi büyük ₺0 rakamında ve CTA'da zaten var.
+       ⚠️⚠️ DEĞİŞTİRİRSEN BEŞ YERİ BİRDEN DEĞİŞTİR: buradaki `ad`, SEO kartının
+          `devam` metni ("Test et'teki her şey"), `Pricing.tsx` → `SUTUNLAR`
+          başlığı, `public/llms.txt` + `public/llms-full.txt` plan satırı ve
+          `panel/02-hesap.js` → `PLAN_ADI.FREE`.
+          ⚠️ Son ikisi 08-28'e kadar "Deneme"de KALMIŞTI; nöbetçi artık beşini
+             karşılaştırıyor (`test/landing-yeniden-adlandirma.test.js`). */
     ad: "Test et",
     kitle: "Önce görmek isteyen herkes",
     ayl: 0,

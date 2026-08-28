@@ -113,15 +113,16 @@ const ASAMALAR = [
     baslik: "Büyük ve kurumsal şirketler",
     /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Üç kitle metninin
        sonuncusu; hepsi artık "…istiyorsunuz" varsayımından eylem kipine geçti.
-       ⚠️ "EKSİKLERİ BİZ BULALIM" HER KADEMEDE DOĞRU KALIYOR ama gerekçesi
-          08-14'te DEĞİŞTİ: eskiden "her sütunda AI ölçümü var" diye
-          dayanıyordu, artık öyle değil. Fiyat matrisinde "AI görünürlük
-          ölçümü" satırı SEO Paketi sütununda ✗ (o kademe SEO ölçümü
-          satıyor) ve "Takip edilen rakip" satırı sayı taşıyor (1/3/25).
-          Cümle yine de geçerli: eksiği bulma işi her kademede var, DEĞİŞEN
-          hangi ölçümle bulunduğu. Buraya "her pakette AI ölçümü" ya da
-          koşulsuz bir deploy vaadi EKLEME; "Yapısal sinyal deploy" satırı
-          Deneme ve SEO sütunlarında hâlâ boş. */
+       ⚠️ "EKSİKLERİ BİZ BULALIM" HER KADEMEDE DOĞRU KALIYOR. Bu not bir tur
+          boyunca yanlış gerekçe veriyordu: fiyat matrisinde "AI görünürlük
+          ölçümü" satırının SEO Paketi sütununda ✗ olduğunu söylüyordu, oysa
+          o hücre "Ayda 2" (08-14 ikinci turunda karar döndü: SEO pakette AI
+          ölçümü VAR ama talep üzerine ve sınırlı).
+          Kademeler arasındaki gerçek farklar matriste şunlar: "Otomatik AI
+          taraması" (SEO sütununda yok), "Yapısal sinyal deploy" (Test et ve
+          SEO sütunlarında yok) ve "Takip edilen rakip" sayısı (1/3/25).
+          Buraya koşulsuz bir deploy vaadi EKLEME; iddiayı değiştirmeden önce
+          `Pricing.tsx` → `MATRIS`e bak. */
     metin:
       "Marka görünürlüğünüzü tek panelden takip edin, eksikleri biz bulalım, ekiplerinize kolayca raporlayın.",
     gorsel: "/img/buyume-3.webp",
@@ -501,13 +502,21 @@ export function Buyume() {
             ))}
           </ul>
 
-          {/* ⚠️ Ray göstergesi: kaç kart olduğu ve hangisinde olunduğu
-              rayın kendisinden okunmuyor. Üç nokta yeterli; JS'siz
-              tutuluyor, ilki işaretli. Kaydırmayla senkron etmek bir
-              istemci bileşeni gerektirirdi ve bu bölüm sunucu tarafında
-              da doğru çalışmalı. */}
+          {/* ⚠️ Ray göstergesi: kaç kart olduğu rayın kendisinden okunmuyor.
+              JS'siz tutuluyor, çünkü bu bölüm sunucu tarafında da doğru
+              çalışmalı; kaydırmayla senkron bir gösterge istemci bileşeni
+              gerektirirdi.
+              ⚠️⚠️ METİN "01 &mdash; 03" İDİ, İKİ AYRI SEBEPLE DEĞİŞTİ:
+                (1) uzun tire deponun açık kuralıyla yasak (görünen metinde
+                    59 adet vardı, hepsi 08-28'de temizlendi);
+                (2) "01 / 03" diye düzeltmek YANLIŞ olurdu: gösterge statik,
+                    yani hangi kartta olursanız olun "1. karttasınız" derdi.
+                    Kartın kendi numarası zaten kartın üstünde
+                    ("01 / 03", `padStart` ile üretiliyor).
+              ⚠️ Sayı `ASAMALAR.length`ten TÜRETİLİYOR: kart eklenirse burası
+                 kendiliğinden doğru kalır. */}
           <p className="mt-3 text-center font-mono text-[0.6875rem] tracking-[0.14em]" style={{ color: "#8b8377" }}>
-            01 &mdash; 03 &middot; yana kaydırın
+            {ASAMALAR.length} kart &middot; yana kaydırın
           </p>
         </div>
       </section>

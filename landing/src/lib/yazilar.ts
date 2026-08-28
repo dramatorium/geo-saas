@@ -392,7 +392,7 @@ export const YAZILAR: Yazi[] = [
         ],
         liste: [
           "Kullanıcı soru sorar, örneğin: \u201Cİzmir, Karaburun'daki en iyi restoran hangisidir?\u201D",
-          "Sistem konuyu anlamaya çalışır — sadece kelimeyi değil, niyeti ve bağlamı da değerlendirir.",
+          "Sistem konuyu anlamaya çalışır; sadece kelimeyi değil, niyeti ve bağlamı da değerlendirir.",
           "Web'den veya mevcut kaynaklardan bilgi toplanabilir; ChatGPT Search gibi sistemler güncel web içeriğini kullanabilir.",
           "Kaynaklar karşılaştırılır ve cevap özetlenir.",
           "Bazı markalar cevapta anılabilir, kaynak gösterilebilir veya önerilebilir.",
@@ -480,10 +480,10 @@ export const YAZILAR: Yazi[] = [
           "Sitenizin adresinin sonuna /robots.txt ekleyip dosyayı açın ve aşağıdaki adları arayın. Bunlardan biri Disallow satırında geçiyorsa, o motorun tarafında görünmüyorsunuz demektir.",
         ],
         liste: [
-          "GPTBot, OAI-SearchBot, ChatGPT-User — OpenAI",
-          "ClaudeBot, Claude-User, Claude-SearchBot, anthropic-ai — Anthropic",
-          "PerplexityBot, Perplexity-User — Perplexity",
-          "Google-Extended — Google'ın üretken yüzeyleri (klasik aramadan ayrı)",
+          "GPTBot, OAI-SearchBot, ChatGPT-User: OpenAI",
+          "ClaudeBot, Claude-User, Claude-SearchBot, anthropic-ai: Anthropic",
+          "PerplexityBot, Perplexity-User: Perplexity",
+          "Google-Extended: Google'ın üretken yüzeyleri (klasik aramadan ayrı)",
           "Applebot-Extended, Bingbot, Amazonbot, CCBot, cohere-ai, YouBot",
         ],
       },
@@ -505,7 +505,7 @@ export const YAZILAR: Yazi[] = [
         baslik: "Kaldırdıktan sonra ne olacağını nasıl bilirsiniz?",
         paragraflar: [
           "Tek yolu ölçmek. Aynı soruları düzenli aralıklarla farklı motorlara sorup cevapları karşılaştırmak, değişimi doğrulamanın tek yolu. Tek seferlik bir kontrol \"düzeldi\" demeye yetmiyor; modeller aynı soruya farklı zamanlarda farklı cevap verebiliyor.",
-          "Bu yüzden önce/sonra ölçümü olmadan yapılan \"görünürlüğünüz arttı\" iddiasına temkinli yaklaşın — bizimki de dâhil.",
+          "Bu yüzden önce/sonra ölçümü olmadan yapılan \"görünürlüğünüz arttı\" iddiasına temkinli yaklaşın (bizimki de dâhil).",
         ],
       },
     ],

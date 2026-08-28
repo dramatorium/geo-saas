@@ -292,21 +292,29 @@ export function Hero() {
                yarışıyor ve DOM'da sonra geldiği için onun üstünde, metnin
                altında kalıyor. Kaba `z-*` eklersen bu denge bozulur. */}
         {/* ⚠️⚠️ YATAY İNSET RESPONSIVE, ve bu ölçülmüş bir kusurun karşılığı:
-            sabit `-inset-x-12` (48px) bu kabın (`max-w-4xl` + `wrap` yan boşluğu)
-            dışına taşıyor ve `wrap` max genişliğine ULAŞMADIĞI her ekranda
-            (~944px altı) sayfayı yana kaydırıyordu. 375px'te ölçüldü: sayfa
-            gerçekten 24px kayıyor (`scrollTo(200)` → `scrollX:24`).
+            sabit `-inset-x-12` (48px) bu kabın dışına taşıyor ve kabın yanında
+            48px boş yer OLMAYAN her ekranda sayfayı yana kaydırıyor. 375px'te
+            ölçülmüştü: sayfa gerçekten 24px kayıyordu.
             ⚠️ `html{overflow-x:clip}` bunu ENGELLEMİYOR (kök hesaplanan değer
                `clip` olmasına rağmen kayıyordu).
-            ⚠️ ÇÖZÜM BÖLÜME KIRPMA KOYMAK DEĞİL — denendi, arka planı bozdu:
+            ⚠️ ÇÖZÜM BÖLÜME KIRPMA KOYMAK DEĞİL, denendi ve arka planı bozdu:
                fon `w-screen` ile bölümün dışına taşarak tam genişlik oluyor,
                kırpma onu `wrap` genişliğine hapsedip iki yanda siyah bant
-               bırakıyor (kullanıcı bildirdi). Taşma burada, kaynağında kesildi.
-            ⚠️ `lg:` eşiği tesadüf değil: `wrap` max genişliğine ~944px'te
-               ulaşıyor, ondan sonra 48px zaten ekrana sığıyor. Küçük ekranlarda
-               24px tam ekran kenarına denk geliyor — bleed korunuyor. */}
+               bırakıyor (kullanıcı bildirdi; 2026-08-28'de tekrar ölçüldü,
+               1600px'te bant aynen çıkıyor). Taşma burada, kaynağında kesildi.
+            ⚠️⚠️ EŞİK KABIN GENİŞLİĞİNE BAĞLI, SABİT DEĞİL. Eskiden `lg:`
+               (1024px) idi ve kap `max-w-4xl` (896px) iken doğruydu. 08-27'de
+               kap tek satırlık H1 için `max-w-5xl` (1024px) yapıldı ve eşik
+               güncellenmedi; 1024-1119px arasında taşma GERİ GELDİ (ölçüldü,
+               canlı: 1024px'te 16px, 1100px'te 10px, 1119px'te 1px).
+               Yeni eşik hesapla: kap `min(1024px, ekran - 2*32px)`, yanında
+               48px kalması için ekran >= 1024 + 2*48 = 1120px olmalı.
+               ⚠️ KABIN GENİŞLİĞİNİ BİR DAHA DEĞİŞTİRİRSEN BU SAYIYI DA
+                  DEĞİŞTİR. Nöbetçi: `test/landing-yatay-tasma.test.js`.
+            ⚠️ Eşiğin altında 24px kalıyor: küçük ekranda tam ekran kenarına
+               denk geliyor, yani sızıntı korunuyor ama taşırmıyor. */}
         <div
-          className="pointer-events-none absolute -inset-x-6 lg:-inset-x-12 -inset-y-10 -z-10"
+          className="pointer-events-none absolute -inset-x-6 min-[1120px]:-inset-x-12 -inset-y-10 -z-10"
           style={{
             background:
               "radial-gradient(62% 58% at 50% 46%, rgba(9,9,11,.78) 0%, rgba(9,9,11,.56) 48%, rgba(9,9,11,0) 82%)",

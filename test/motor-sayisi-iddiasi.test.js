@@ -105,21 +105,52 @@ test('⚠️ motor kaydındaki her motorun ETİKETİ var (panel adları oradan y
   assert.equal(new Set(ALL_ENGINES.map((e) => e.id)).size, ALL_ENGINES.length, 'yinelenen motor kimliği');
 });
 
-test('⚠️⚠️ `llms.txt` motor listesi kayıtla AYNI (AI motorlarının okuduğu dosya)', () => {
-  /* Bu dosyayı doğrudan AI motorları okuyor; eksik ya da yanlış motor listesi
-     burada, panelde olduğundan daha pahalı. 08-20'de altı motor sayıyordu ve
-     ikisi (Google AI Mode, Microsoft Copilot) hiç yazmıyordu. */
-  const metin = oku('public/llms.txt');
-  const bolum = metin.slice(metin.indexOf('## Ölçülen AI motorları'));
+/* ⚠️⚠️ İKİ DOSYA BİRDEN: kardeş `llms-full.txt` 2026-08-28'e kadar hiçbir
+   nöbetçinin kapsamında değildi ve giriş cümlesinde ALTI motor sayıyordu
+   (Google AI Mode ile Microsoft Copilot eksikti). İkisi de herkese açık ve
+   aynı tarayıcılar okuyor. */
+for (const dosya of ['public/llms.txt', 'public/llms-full.txt']) {
+  test(`⚠️⚠️ \`${dosya}\` motor listesi kayıtla AYNI (AI motorlarının okuduğu dosya)`, () => {
+    /* Bu dosyaları doğrudan AI motorları okuyor; eksik ya da yanlış motor
+       listesi burada, panelde olduğundan daha pahalı. 08-20'de `llms.txt` altı
+       motor sayıyordu ve ikisi (Google AI Mode, Microsoft Copilot) hiç
+       yazmıyordu; 08-28'de aynı kaçak `llms-full.txt`te bulundu. */
+    const metin = oku(dosya);
+    for (const e of ALL_ENGINES) {
+      /* Etiketler dosyada okunur biçimde geçiyor ("Microsoft Copilot (Bing)"),
+         eşleşme etiketin AYIRT EDİCİ ilk kelimeleri üzerinden yapılıyor. */
+      const iz = e.label.replace(/\s*\(.*$/, '');
+      assert.ok(metin.includes(iz), `${dosya} "${iz}" motorunu saymıyor`);
+    }
+    const sayilar = { iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10 };
+    for (const m of metin.matchAll(/(\d+|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on)\s+(AI\s*)?motor/gi)) {
+      const n = Number(m[1]) || sayilar[m[1].toLocaleLowerCase('tr')];
+      if (n) assert.equal(n, ALL_ENGINES.length, `${dosya} yanlış motor sayısı: "${m[0]}"`);
+    }
+  });
+}
+
+test('⚠️⚠️ LANDING MOTOR ŞERİDİNDE KAYITTAKİ KADAR LOGO VAR', () => {
+  /* ⚠️⚠️ SAYIYI DENETLEYEN TEST VARDI, LİSTEYİ DENETLEYEN YOKTU ve kaçak tam
+     oradan geçti: 2026-08-28'de `EngineLogos.tsx` ALTI logo taşıyordu (ChatGPT,
+     Gemini, Perplexity, Claude, Grok, Copilot), eksik ikisi GOOGLE AI OVERVIEWS
+     ve GOOGLE AI MODE idi. Aynı sayfa metinde "8 yapay zekâ motoru" diyordu ve
+     yukarıdaki sayı testi YEŞİL kalıyordu, çünkü yalnız YAZIYA bakıyordu.
+     Bu, deponun "6 yazıyor, 8 var" sınıfının ÜÇÜNCÜ tekrarıydı.
+     ⚠️ İddia sayı DEĞİL İSİM üzerinden: motor kaydındaki her etiketin şeritte
+        bir karşılığı olmalı, yoksa sekiz satırlık ama yanlış isimli bir liste
+        de testi geçerdi. */
+  const kaynak = oku('landing/src/components/ui/EngineLogos.tsx');
+  const dizi = kaynak.slice(kaynak.indexOf('export const ENGINES'));
+  const adlar = [...dizi.matchAll(/\{\s*name:\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(adlar.length, ALL_ENGINES.length,
+    `motor kaydı ${ALL_ENGINES.length} motor tanımlıyor, şeritte ${adlar.length} logo var:\n  `
+    + adlar.join('\n  '));
   for (const e of ALL_ENGINES) {
-    /* Etiketler dosyada okunur biçimde geçiyor ("Microsoft Copilot (Bing)"),
-       eşleşme etiketin AYIRT EDİCİ ilk kelimeleri üzerinden yapılıyor. */
+    /* Şeritte kısa ad kullanılabiliyor ("Copilot" ↔ "Microsoft Copilot (Bing)"),
+       o yüzden eşleşme İKİ YÖNLÜ kapsama üzerinden. */
     const iz = e.label.replace(/\s*\(.*$/, '');
-    assert.ok(bolum.includes(iz), `llms.txt "${iz}" motorunu saymıyor`);
-  }
-  const sayilar = { iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10 };
-  for (const m of metin.matchAll(/(\d+|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on)\s+(AI\s*)?motor/gi)) {
-    const n = Number(m[1]) || sayilar[m[1].toLocaleLowerCase('tr')];
-    if (n) assert.equal(n, ALL_ENGINES.length, `llms.txt yanlış motor sayısı: "${m[0]}"`);
+    const var_mi = adlar.some((a) => a === iz || iz.includes(a) || a.includes(iz));
+    assert.ok(var_mi, `motor şeridinde "${iz}" yok (kayıtta var)`);
   }
 });

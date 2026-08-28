@@ -25,7 +25,14 @@ import { ImageResponse } from "next/og";
       elle güncellenmeli (tek gerçek kaynak değil, bilinçli kopya).
 
    ⚠️ Boyut 1200×630 — Open Graph'ın büyük kart oranı (1,91:1). Değiştirme;
-      `twitter:card: summary_large_image` bu orana göre kırpıyor. */
+      `twitter:card: summary_large_image` bu orana göre kırpıyor.
+
+   ⚠️⚠️ HER KARTIN `alt` METNİNDE AYIRAÇ "·", UZUN TİRE DEĞİL. `alt` GÖRÜNEN
+      metindir (ekran okuyucu okur, görsel yüklenmezse yazı olarak çıkar) ve
+      uzun tire deponun açık kuralıyla yasak. 2026-08-28'de 15 kartın 15'i de
+      "Okami — X" yazıyordu; hepsi "Okami · X" oldu. Nöbetçi:
+      `test/landing-uzun-tire.test.js` (yorumları ayıklayıp yalnız görünen
+      metne bakıyor, yani bu blok testi kırmıyor). */
 
 export const OG_BOYUT = { width: 1200, height: 630 };
 export const OG_TIP = "image/png";

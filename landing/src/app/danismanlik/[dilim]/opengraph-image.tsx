@@ -4,7 +4,7 @@ import { rehberBul } from "@/lib/rehberler";
 
 export const size = OG_BOYUT;
 export const contentType = OG_TIP;
-export const alt = "Okami — rehber";
+export const alt = "Okami · rehber";
 
 export default async function Image({ params }: { params: Promise<{ dilim: string }> }) {
   const { dilim } = await params;

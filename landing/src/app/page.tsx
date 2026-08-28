@@ -71,11 +71,18 @@ export default function Page() {
           </div>
         </div>
 
-        {/* ⚠️ BİNDİRME ZİNCİRİ — sıra ve z bilerek: panel turu (z yok) → Odak (z-20).
-            Odak, panel turunun ÇIKIŞ ekranına -mt-[100svh] ile oturuyor.
-            z-20 ŞART: CSS boyama sırasında konumlandırılmış+z:auto öğeler,
-            konumlandırılmış+z>0 öğelerden ÖNCE boyanıyor; DOM sırası bunu
-            yenmiyor. z verilmezse Odak alttaki sahnenin ALTINDA kalır.
+        {/* ⚠️⚠️ BİNDİRME ZİNCİRİ BİTTİ (2026-08-28). Odak bir zamanlar panel
+            turunun ÇIKIŞ ekranına `lg:-mt-[100svh]` ile oturuyordu; o sınıf
+            (ve `lg:h-[462svh]`) sabitlenmiş sahne kapanınca kaldırıldı, bugün
+            bölüm normal akışta (`Odak.tsx` → `relative z-20 h-auto`).
+            ⚠️ `z-20` YİNE DE ŞART: CSS boyama sırasında konumlandırılmış+z:auto
+               öğeler, konumlandırılmış+z>0 öğelerden ÖNCE boyanıyor ve DOM
+               sırası bunu yenmiyor. z verilmezse Odak, üstündeki sarmalayıcının
+               (`relative z-10`) altında kalır.
+            ⚠️ Bindirme geri gelirse `Sonuc.tsx`teki dip maskesi ve
+               `bindirmeBasi` sıkıştırması da geri gelmeli; ikisi tam bu
+               bindirme için yazılmıştı ve bindirme gidince turun kuyruğunda
+               804px boş ekran üretiyorlardı (ölçüldü).
             ⚠️ Arada bir zamanlar `Stats` (sayılar bandı) vardı, KULLANICI
                KALDIRTTI. Dört iddiası da sayfada duruyor — 8 motor
                (LivePanel · panel turu · Odak), ~2 dakika (Hero ·
@@ -98,11 +105,12 @@ export default function Page() {
             ⚠️ BUNUNLA BİRLİKTE SAYFADAN GİDEN TEK ŞEY: MOTOR BAZINDA ölçüm.
                ScanChat'teki ENGINE_HITS "8 motordan 2'sinde anılıyorsun" diye
                motor motor gösteriyordu. Kalanlar yalnız BİRLEŞİK oran veriyor
-               (LivePanel "8 motor birleşik atıf oranı", Sonuc aynısı) ya da
-               yalnız logo sıralıyor (Odak). Yani Odak'ın "Sekiz motor, sekiz
-               ayrı cevap" satırının sayfadaki karşılığı artık YOK; notu
-               Odak.tsx'te de duruyor. Motor bazında bir ölçüm geri
-               gerekirse en ucuz yol ScanChat'i geri açmak. */}
+               (LivePanel'in grafik altyazısı, Sonuc aynısı) ya da logo
+               sıralıyor (Odak'ın şeridi, sekiz motorun sekizi de orada).
+               Odak'ın "Sekiz motor, sekiz ayrı cevap" satırı 08-25 metin
+               kısaltmasında ZATEN ÇIKARILDI, yani bugün sayfada doğrulanmamış
+               bir motor iddiası yok. Motor bazında bir ölçüm geri gerekirse en
+               ucuz yol ScanChat'i geri açmak. */}
         <Capabilities />
         <Pricing />
         <Faq />

@@ -67,9 +67,9 @@ export const REHBERLER: Rehber[] = [
           "Kontrol etmesi kolay. Tarayıcınıza sitenizin adresini yazıp sonuna /robots.txt ekleyin ve şu isimleri arayın: GPTBot, OAI-SearchBot, ChatGPT-User. Bunların Disallow satırında geçmemesi gerekiyor.",
         ],
         liste: [
-          "GPTBot — modelin eğitim ve tarama trafiği",
-          "OAI-SearchBot — ChatGPT içindeki arama",
-          "ChatGPT-User — kullanıcı bir bağlantıyı açtığında",
+          "GPTBot: modelin eğitim ve tarama trafiği",
+          "OAI-SearchBot: ChatGPT içindeki arama",
+          "ChatGPT-User: kullanıcı bir bağlantıyı açtığında",
         ],
       },
       {
@@ -186,7 +186,7 @@ export const REHBERLER: Rehber[] = [
         baslik: "Nasıl kurulur",
         liste: [
           "Konuyu seçin ve daraltın. \"Dijital pazarlama\" değil, gerçekten hizmet verdiğiniz dar alan.",
-          "O konudaki gerçek soruları toplayın — müşteri e-postaları, satış görüşmeleri, destek kayıtları.",
+          "O konudaki gerçek soruları toplayın: müşteri e-postaları, satış görüşmeleri, destek kayıtları.",
           "Her soruyu ayrı ayrı değil, arama niyetine göre gruplayın. Aynı niyetin beş varyantı tek sayfaya bakar.",
           "Sayfaları birbirine bağlayın. Bağlantısız duran içerik yığını otorite kurmuyor.",
           "Eskiyen sayfaları güncelleyin. Tarihsiz duran içerik zamanla değer kaybediyor.",
@@ -221,10 +221,10 @@ export const REHBERLER: Rehber[] = [
     kategori: "geo",
     baslik: "GEO nedir ve ne zaman sonuç verir?",
     ozet:
-      "GEO'nun tanımı, klasik SEO'dan ayrıldığı nokta ve gerçekçi bir zaman çizelgesi — neyin haftalar, neyin aylar sürdüğü.",
+      "GEO'nun tanımı, klasik SEO'dan ayrıldığı nokta ve gerçekçi bir zaman çizelgesi (neyin haftalar, neyin aylar sürdüğü).",
     giris: [
       "GEO (Generative Engine Optimization), bir markanın yapay zekâ tarafından üretilen cevaplarda anılma, kaynak gösterilme ve önerilme ihtimalini artırma çalışmasıdır.",
-      "En sık sorulan ikinci soru ise şu: ne zaman sonuç görürüm? Dürüst cevap, tek bir süre olmadığı — çünkü işin farklı parçaları farklı hızda çalışıyor.",
+      "En sık sorulan ikinci soru ise şu: ne zaman sonuç görürüm? Dürüst cevap, tek bir süre olmadığı; çünkü işin farklı parçaları farklı hızda çalışıyor.",
     ],
     bolumler: [
       {
@@ -296,7 +296,7 @@ export const REHBERLER: Rehber[] = [
       {
         baslik: "Motor seti sabit kalmalı",
         paragraflar: [
-          "Ölçümler arasında motor setini değiştirirseniz skorlar kıyaslanamaz hâle gelir. Bir motorun kotası bittiği için ölçümden düşmesi bile skoru düşürür — bu gerçek bir gerileme değildir.",
+          "Ölçümler arasında motor setini değiştirirseniz skorlar kıyaslanamaz hâle gelir. Bir motorun kotası bittiği için ölçümden düşmesi bile skoru düşürür; bu gerçek bir gerileme değildir.",
           "Skorda ani bir düşüş gördüğünüzde ilk sorulacak soru şu olmalı: ölçülen motor seti değişti mi?",
         ],
       },
@@ -320,7 +320,7 @@ export const REHBERLER: Rehber[] = [
       "AI Overviews'ın klasik aramadan farkı, kaynak seçme biçimi ve Google-Extended izninin neden ayrı bir konu olduğu.",
     giris: [
       "AI Overviews, Google'ın arama sonuçlarının üstüne koyduğu üretilmiş özet. Kullanıcı çoğu zaman hiçbir sonuca tıklamadan cevabını orada alıyor.",
-      "Buradaki görünürlük klasik sıralamayla aynı şey değil — ama ondan tamamen bağımsız da değil.",
+      "Buradaki görünürlük klasik sıralamayla aynı şey değil, ama ondan tamamen bağımsız da değil.",
     ],
     bolumler: [
       {
@@ -333,14 +333,14 @@ export const REHBERLER: Rehber[] = [
       {
         baslik: "Google-Extended ayrı bir izin",
         paragraflar: [
-          "Google'ın üretken yüzeyleri için `Google-Extended` adında ayrı bir tarayıcı izni var. Bunu robots.txt'te engellemek klasik arama sıralamanızı etkilemiyor — ama üretken cevaplarda kaynak olarak kullanılma ihtimalinizi düşürüyor.",
+          "Google'ın üretken yüzeyleri için `Google-Extended` adında ayrı bir tarayıcı izni var. Bunu robots.txt'te engellemek klasik arama sıralamanızı etkilemiyor, ama üretken cevaplarda kaynak olarak kullanılma ihtimalinizi düşürüyor.",
           "Bu ayrım sık atlanıyor çünkü belirti vermiyor: trafik düşmez, sıralama değişmez, panelde uyarı çıkmaz. Yalnız özetlerde yoksunuz.",
         ],
       },
       {
         baslik: "Özete girme ihtimalini artıran şeyler",
         liste: [
-          "Soruyu doğrudan cevaplayan kısa bölümler — özet, alıntılanabilir parçalar arıyor.",
+          "Soruyu doğrudan cevaplayan kısa bölümler (özet, alıntılanabilir parçalar) arıyor.",
           "Net tanımlar: bir kavramı bağlamdan koparıldığında da anlaşılır biçimde açıklamak.",
           "Yapısal işaretleme: sayfanın neyi anlattığını makineye söylemek.",
           "Tazelik: güncellenmeyen içerik, aynı konudaki yeni içeriğe yeniliyor.",
@@ -379,25 +379,25 @@ export const REHBERLER: Rehber[] = [
       {
         baslik: "Pratikte en çok işe yarayanlar",
         liste: [
-          "`Organization` — markayı bir varlık olarak tanımlar. Motorlar \u201Cbu marka kimdir\u201D sorusunu varlık grafiğinden cevaplıyor.",
-          "`FAQPage` — soru-cevap yapısını doğrudan alıntılanabilir hâle getirir.",
-          "`Article` — tarihli içeriğe yayın ve güncelleme tarihi kazandırır; tarihsiz içerik tazelik sıralamasında geriye düşer.",
-          "`BreadcrumbList` — sayfanın site içindeki yerini anlatır.",
-          "`sameAs` — markanın doğrulanmış profillerini bağlar; varlık eşleştirmesinin en değerli alanı.",
+          "`Organization`: markayı bir varlık olarak tanımlar. Motorlar \u201Cbu marka kimdir\u201D sorusunu varlık grafiğinden cevaplıyor.",
+          "`FAQPage`: soru-cevap yapısını doğrudan alıntılanabilir hâle getirir.",
+          "`Article`: tarihli içeriğe yayın ve güncelleme tarihi kazandırır; tarihsiz içerik tazelik sıralamasında geriye düşer.",
+          "`BreadcrumbList`: sayfanın site içindeki yerini anlatır.",
+          "`sameAs`: markanın doğrulanmış profillerini bağlar; varlık eşleştirmesinin en değerli alanı.",
         ],
       },
       {
         baslik: "Yanlış şema, hiç şemadan kötüdür",
         paragraflar: [
           "Şemadaki bilgi ile sayfada görünen bilgi aynı olmak zorunda. Farklıysa motorlar yapısal veriyi yok sayıyor; bilerek yapıldığı düşünülürse daha ağır sonuçları da olabiliyor.",
-          "En sık görülen iki hata: sayfada olmayan bir fiyatı şemaya yazmak ve her sayfaya ana sayfanın canonical'ını basmak. İkisi de ekranda hiçbir belirti vermiyor — yalnız kaynakta yanlış.",
+          "En sık görülen iki hata: sayfada olmayan bir fiyatı şemaya yazmak ve her sayfaya ana sayfanın canonical'ını basmak. İkisi de ekranda hiçbir belirti vermiyor, yalnız kaynakta yanlış.",
         ],
       },
       {
         baslik: "Şema tek başına yeterli değil",
         paragraflar: [
           "Yapısal veri, olmayan bir içeriği var göstermiyor. Sayfada cevap yoksa şema o cevabı üretmiyor.",
-          "Sıralama da vaat etmiyor. Doğru kurulmuş şema, iyi içeriğin anlaşılmasını kolaylaştıran bir katman — içeriğin kendisi değil.",
+          "Sıralama da vaat etmiyor. Doğru kurulmuş şema, iyi içeriğin anlaşılmasını kolaylaştıran bir katman, içeriğin kendisi değil.",
         ],
       },
     ],
@@ -413,7 +413,7 @@ export const REHBERLER: Rehber[] = [
       "llms.txt'in ne olduğu, faydasının nerede bittiği, en büyük tuzağı ve yapılacaklar listesinde kaçıncı sırada olduğu.",
     giris: [
       "llms.txt, sitenin köküne konan düz bir metin dosyası. Amacı basit: siteyi okuyan bir dil modeline bu sitenin ne olduğunu ve hangi sayfaların önemli olduğunu doğrudan söylemek.",
-      "Gerekli mi? Zorunlu değil. Faydalı mı? Sınırlı ama gerçek — yeter ki sıralamada doğru yere konsun.",
+      "Gerekli mi? Zorunlu değil. Faydalı mı? Sınırlı ama gerçek; yeter ki sıralamada doğru yere konsun.",
     ],
     bolumler: [
       {
@@ -493,7 +493,7 @@ export const REHBERLER: Rehber[] = [
         baslik: "Önce/sonra karşılaştırmasının şartı",
         paragraflar: [
           "Geçerli bir önce/sonra için üç şeyin sabit kalması gerekir: soru seti, motor seti ve tekrar sayısı. Üçünden biri değişmişse karşılaştırma karşılaştırma değildir.",
-          "Bu yüzden \u201Cgörünürlüğünüz arttı\u201D iddiasına, ölçüm koşulları açıklanmadan temkinli yaklaşın — bizimki de dâhil.",
+          "Bu yüzden \u201Cgörünürlüğünüz arttı\u201D iddiasına, ölçüm koşulları açıklanmadan temkinli yaklaşın (bizimki de dâhil).",
         ],
       },
     ],
@@ -564,10 +564,10 @@ export const REHBERLER: Rehber[] = [
       {
         baslik: "Dört temel niyet",
         liste: [
-          "Bilgi arayan: \u201CGEO nedir\u201D — bir şeyi öğrenmek istiyor, satın almak değil.",
-          "Gezinme: \u201COkami giriş\u201D — belli bir yere gitmek istiyor.",
-          "Ticari araştırma: \u201Cen iyi GEO ajansı\u201D — karşılaştırıyor, henüz satın almıyor.",
-          "İşlem: \u201CGEO danışmanlığı fiyat\u201D — satın almaya hazır.",
+          "Bilgi arayan: \u201CGEO nedir\u201D (bir şeyi öğrenmek istiyor, satın almak değil).",
+          "Gezinme: \u201COkami giriş\u201D (belli bir yere gitmek istiyor).",
+          "Ticari araştırma: \u201Cen iyi GEO ajansı\u201D (karşılaştırıyor, henüz satın almıyor).",
+          "İşlem: \u201CGEO danışmanlığı fiyat\u201D (satın almaya hazır).",
         ],
       },
       {
@@ -580,7 +580,7 @@ export const REHBERLER: Rehber[] = [
       {
         baslik: "Niyet üretken motorlarda nasıl değişiyor",
         paragraflar: [
-          "Bilgi arayan sorguların büyük kısmı artık cevabı üretken motorda alıp siteye hiç gelmiyor. Bu, o içeriğin değersizleştiği anlamına gelmiyor — ama başarı ölçüsü tıklama olmaktan çıkıyor, anılma oluyor.",
+          "Bilgi arayan sorguların büyük kısmı artık cevabı üretken motorda alıp siteye hiç gelmiyor. Bu, o içeriğin değersizleştiği anlamına gelmiyor, ama başarı ölçüsü tıklama olmaktan çıkıyor, anılma oluyor.",
           "Ticari araştırma sorguları ise tam tersine daha kritik hâle geliyor: \u201Cen iyi X\u201D sorusuna verilen üretilmiş cevapta anılmak, bir listede onuncu sırada olmaktan çok daha değerli.",
         ],
       },
@@ -659,7 +659,7 @@ export const REHBERLER: Rehber[] = [
         baslik: "Hangi sorulara cevap verir",
         liste: [
           "Hangi süreçlerimizde yapay zekâ gerçekten zaman ya da para kazandırır?",
-          "Nereden başlamalıyız — en düşük riskli ve en hızlı sonuç veren yer neresi?",
+          "Nereden başlamalıyız (en düşük riskli ve en hızlı sonuç veren yer neresi)?",
           "Hazır bir araç mı yeterli, yoksa kendimize özel bir şey mi gerekiyor?",
           "Başarıyı neyle ölçeceğiz?",
           "Hangi işler yapay zekâya uygun değil?",
@@ -668,7 +668,7 @@ export const REHBERLER: Rehber[] = [
       {
         baslik: "Danışmanlık ile geliştirme aynı şey değil",
         paragraflar: [
-          "Danışmanlık kararı netleştirir, geliştirme onu inşa eder. İkisini aynı anda satın almak zorunda değilsiniz — hatta çoğu durumda önce karar, sonra inşa daha ucuza çıkıyor.",
+          "Danışmanlık kararı netleştirir, geliştirme onu inşa eder. İkisini aynı anda satın almak zorunda değilsiniz; hatta çoğu durumda önce karar, sonra inşa daha ucuza çıkıyor.",
           "Karar aşaması atlandığında en sık görülen sonuç şu: teknik olarak çalışan ama kimsenin kullanmadığı bir araç.",
         ],
       },
@@ -707,7 +707,7 @@ export const REHBERLER: Rehber[] = [
         baslik: "Nereden başlanmalı",
         paragraflar: [
           "Araçtan değil, tekrarlayan işten. Ekipte haftada birkaç saat yiyen, kuralları belli, çıktısı kontrol edilebilir bir iş arayın. İlk proje için en iyi aday budur.",
-          "Kuralları belirsiz, hatası pahalı işler (hukuki karar, tıbbi değerlendirme, finansal onay) ilk proje olmamalı — orada yanlış çıktının maliyeti öğrenmenin maliyetinden yüksek.",
+          "Kuralları belirsiz, hatası pahalı işler (hukuki karar, tıbbi değerlendirme, finansal onay) ilk proje olmamalı; orada yanlış çıktının maliyeti öğrenmenin maliyetinden yüksek.",
         ],
       },
       {
@@ -748,7 +748,7 @@ export const REHBERLER: Rehber[] = [
       "Agent ile sohbet botu arasındaki fark, şirkete özel asistanın gerçekten mümkün olup olmadığı ve nerede işe yaramadığı.",
     giris: [
       "Agent, kendisine verilen bir hedefe ulaşmak için adım adım araç kullanabilen bir yapı. Sohbet botundan farkı, sadece cevap üretmeyip iş yapabilmesi: kayıt açmak, veri çekmek, e-posta taslağı hazırlamak gibi.",
-      "Şirkete özel asistan geliştirmek mümkün — ama zor kısım sanılan yerde değil.",
+      "Şirkete özel asistan geliştirmek mümkün, ama zor kısım sanılan yerde değil.",
     ],
     bolumler: [
       {
@@ -771,7 +771,7 @@ export const REHBERLER: Rehber[] = [
         baslik: "Zor kısım model değil, bilginin güncelliği",
         paragraflar: [
           "Şirkete özel asistan kurmanın teknik tarafı bugün büyük ölçüde çözülmüş: hazır bir modele şirket dokümanları ve iç kurallar bağlanıyor.",
-          "Asıl zorluk bilginin güncel tutulması ve yanlış yanıtların yakalanması. Altı ay güncellenmemiş bir doküman havuzuna bağlı asistan, eski bilgiyi kendinden emin biçimde söylüyor — ve kullanıcı bunu kontrol etmiyor.",
+          "Asıl zorluk bilginin güncel tutulması ve yanlış yanıtların yakalanması. Altı ay güncellenmemiş bir doküman havuzuna bağlı asistan, eski bilgiyi kendinden emin biçimde söylüyor; kullanıcı da bunu kontrol etmiyor.",
           "Bu yüzden kurulumdan çok bakım planı sorulmalı: dokümanları kim, hangi sıklıkla güncelleyecek?",
         ],
       },
@@ -828,7 +828,7 @@ export const REHBERLER: Rehber[] = [
       {
         baslik: "Başlangıç için pratik ölçü",
         paragraflar: [
-          "Bir işi otomatikleştirmeden önce onu bir kez elle, adım adım yazın. Yazamıyorsanız otomatikleştirilemez — çünkü kural yok, alışkanlık var.",
+          "Bir işi otomatikleştirmeden önce onu bir kez elle, adım adım yazın. Yazamıyorsanız otomatikleştirilemez; çünkü kural yok, alışkanlık var.",
           "Yazabiliyorsanız o metin zaten spesifikasyonunuz oldu.",
         ],
       },
@@ -853,7 +853,7 @@ export const REHBERLER: Rehber[] = [
         liste: [
           "Ekip kullanımı: kurumsal hesap, paylaşılan yönergeler. En hızlısı, en ucuzu.",
           "Bilgi bağlama: şirket dokümanlarını modele bağlamak, iç soru-cevap kurmak.",
-          "Süreç bağlama: kendi yazılımınızdan API ile çağırmak — CRM'e, panele, iş akışına gömmek.",
+          "Süreç bağlama: kendi yazılımınızdan API ile çağırmak; CRM'e, panele, iş akışına gömmek.",
         ],
       },
       {
@@ -861,7 +861,7 @@ export const REHBERLER: Rehber[] = [
         liste: [
           "Gönderilen veri model eğitiminde kullanılıyor mu? Kurumsal planlarda genelde kullanılmıyor, ama yazılı olarak doğrulayın.",
           "Veri nerede işleniyor ve ne kadar saklanıyor?",
-          "KVKK açısından hangi veri kategorisi gönderiliyor — kişisel veri var mı?",
+          "KVKK açısından hangi veri kategorisi gönderiliyor; kişisel veri var mı?",
           "Hangi verinin gönderilmeyeceği yazılı mı? Bu liste yoksa kimse uymuyor.",
         ],
       },
@@ -869,7 +869,7 @@ export const REHBERLER: Rehber[] = [
         baslik: "Kurulumdan sonra asıl iş",
         paragraflar: [
           "Entegrasyonun teknik kısmı çoğu zaman en kolay kısım. Asıl iş, çıktının kalitesini zaman içinde izlemek ve bağlı dokümanları güncel tutmak.",
-          "Bağlı bilgi eskidiğinde sistem sessizce yanlış cevap vermeye başlıyor — hata mesajı yok, sadece yanlış bilgi. Bu yüzden düzenli örnekleme yapılmalı: belirli sorular seçilip cevapların doğruluğu elle kontrol edilmeli.",
+          "Bağlı bilgi eskidiğinde sistem sessizce yanlış cevap vermeye başlıyor; hata mesajı yok, sadece yanlış bilgi. Bu yüzden düzenli örnekleme yapılmalı: belirli sorular seçilip cevapların doğruluğu elle kontrol edilmeli.",
         ],
       },
       {
@@ -891,7 +891,7 @@ export const REHBERLER: Rehber[] = [
       "Hangi sayılar gerçekten ölçülebilir, hangi \u201Ckazanç\u201D iddiası doğrulanamaz ve ölçümün neden yatırımdan önce kurulması gerektiği.",
     giris: [
       "Yapay zekâ yatırımlarının en zayıf tarafı genelde teknoloji değil, ölçüm. Proje bittikten sonra \u201Cişe yaradı mı\u201D sorusuna cevap verecek veri toplanmamış oluyor.",
-      "Ölçüm, yatırımdan önce kurulmak zorunda — sonradan kurulan ölçüm karşılaştırma noktasını kaybediyor.",
+      "Ölçüm, yatırımdan önce kurulmak zorunda; sonradan kurulan ölçüm karşılaştırma noktasını kaybediyor.",
     ],
     bolumler: [
       {
@@ -915,7 +915,7 @@ export const REHBERLER: Rehber[] = [
         liste: [
           "Hangi işi ölçeceğini seç ve o işin mevcut hâlini iki hafta boyunca kaydet.",
           "Başarı eşiğini önceden yaz: hangi sayıya ulaşırsak devam ederiz.",
-          "Mümkünse bir karşılaştırma grubu bırak — ekibin bir kısmı eski yöntemle devam etsin.",
+          "Mümkünse bir karşılaştırma grubu bırak: ekibin bir kısmı eski yöntemle devam etsin.",
           "Ölçüm sıklığını ve sorumlusunu belirle.",
         ],
       },

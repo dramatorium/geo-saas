@@ -4,7 +4,7 @@ import { ogKarti, OG_BOYUT, OG_TIP } from "@/lib/og-kart";
 
 export const size = OG_BOYUT;
 export const contentType = OG_TIP;
-export const alt = "Okami — Gizlilik Politikası";
+export const alt = "Okami · Gizlilik Politikası";
 
 export default function Image() {
   return ogKarti("Gizlilik Politikası", "Yasal belgeler");

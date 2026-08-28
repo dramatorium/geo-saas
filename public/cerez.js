@@ -33,8 +33,15 @@
       script etiketinden ÖNCE çalışmak zorunda; bu dosya <head>'de ve async DEĞİL.
 
    ⚠️ TERCİH ÇEREZDE TUTULUYOR, localStorage'da DEĞİL. Hukuken fark yok, teknik
-      olarak belirleyici: çerez sunucuya gider, sayfa boyanmadan senkron okunur,
-      yani bant "flash" etmez ve Next tarafında hydration uyuşmazlığı çıkmaz.
+      olarak belirleyici: çerez sunucuya gider ve sayfa boyanmadan senkron
+      okunur, yani bant "flash" etmiyor.
+      ⚠️⚠️ BU NOT BİR TUR BOYUNCA FAZLASINI İDDİA ETTİ ("hydration uyuşmazlığı
+         ÇIKMAZ") VE YANLIŞTI. 2026-08-28'de ölçüldü: çerezi temizlenmiş İLK
+         ziyarette React 1 kurtarılabilir hidrasyon hatası veriyordu; tercih
+         kaydedildikten sonraki dört yüklemede 0. Uyuşmazlığın kaynağı tercihin
+         nerede tutulduğu DEĞİL, `alaniAyir()`ın `<html>` ve `<body>` üzerine
+         yazdığı satır içi stillerdi. Düzeltildi (o fonksiyonun başındaki nota
+         bak); çerez seçimi bu tespitten bağımsız olarak doğru kalıyor.
       ⚠️ Rıza tercihini saklayan çerezin KENDİSİ rıza gerektirmez (Rehber Kriter B,
          "Zorunlu Çerezler" kategorisi). Ömrü Rehber'in örnek tablosundaki gizlilik
          tercihi çereziyle aynı: 365 gün.
@@ -537,16 +544,51 @@
      (kaydırma payı yine 0px). Bu yüzden yükseklik ayrıca `--okc-yer` olarak
      yayılıyor ve ortalayan kap kendi alt dolgusunda kullanıyor (app.html).
      ⚠️ Gövde dolgusu da KALIYOR: uzun/akan sayfalar için doğru olan o. */
+
+  /* ⚠️⚠️ PAY SATIR İÇİ STİLLE DEĞİL, ENJEKTE EDİLEN BİR <style> KURALIYLA
+     VERİLİYOR (2026-08-28 düzeltmesi). Eski hâli şunu yapıyordu:
+       document.body.style.setProperty('padding-bottom', ...)
+       document.documentElement.style.setProperty('--okc-yer', ...)
+     ÖLÇÜM (Next landing, çerezi temizlenmiş ilk ziyaret): React her ilk
+     ziyarette 1 KURTARILABİLİR HİDRASYON HATASI veriyordu; tercih kaydedildikten
+     sonraki dört yüklemede 0. Sebep: `<html>` ve `<body>` Next'te React'in
+     RENDER ETTİĞİ öğeler; sunucudan gelen HTML'de `style` özniteliği yok, bu
+     betik hidrasyondan ÖNCE (DOMContentLoaded) o iki öğeye satır içi stil
+     yazıyor ve React uyuşmazlık bildiriyordu.
+     ⚠️ ÜÇ YOL DENENDİ, BU SEÇİLDİ:
+       (a) `suppressHydrationWarning` — hatayı gizler, sebebini bırakır. Reddedildi.
+       (b) Payı hidrasyondan sonraya (`window.load`) ertelemek — bant görsel
+           olarak geç geliyor ve bu dosya Express tarafında da (panel, ödeme)
+           çalışıyor; oralarda gereksiz gecikme.
+       (c) SEÇİLEN: kuralı `<head>`e enjekte edilen bir `<style>` içine yazmak.
+           React `<html>`/`<body>` özniteliklerine dokunmadığımız için uyuşmazlık
+           kalmıyor; `<head>`e sonradan eklenen düğümleri React zaten hoş görüyor
+           (bandın kendisi de gövdeye ekleniyor ve tek başına hata üretmiyordu).
+     ⚠️ KURAL KATMANSIZ (`@layer` YOK) ve `<head>`in SONUNA ekleniyor: Tailwind'in
+        taban katmanı katmanlı olduğu için katmansız kural onu yeniyor, aynı
+        özgüllükteki katmansız kurallarda da sonuncu kazanıyor. Yani satır içi
+        stilden düşülen öncelik pratikte geri alınmış oluyor.
+     ⚠️ `!important` KULLANILMADI, bilerek: sayfanın kendi düzeni gerekirse payı
+        ezebilmeli. Bir sayfada pay tutmuyorsa oradaki kuralı gözden geçir,
+        buraya `!important` ekleme. */
+  var payBicim = null;
+  function payKuraliYaz(kurallar) {
+    if (!payBicim) {
+      payBicim = document.createElement('style');
+      payBicim.id = 'okc-pay';
+      document.head.appendChild(payBicim);
+    }
+    payBicim.textContent = kurallar;
+  }
+
   function alaniAyir() {
     if (!bant) return;
     var y = Math.ceil(bant.getBoundingClientRect().height) + 24; /* 16px alt boşluk + 8px nefes */
-    document.body.style.setProperty('padding-bottom', y + 'px');
-    document.documentElement.style.setProperty('--okc-yer', y + 'px');
+    payKuraliYaz(':root{--okc-yer:' + y + 'px}body{padding-bottom:' + y + 'px}');
   }
 
   function alaniBirak() {
-    document.body.style.removeProperty('padding-bottom');
-    document.documentElement.style.removeProperty('--okc-yer');
+    payKuraliYaz('');
   }
 
   function bandiKapat() {

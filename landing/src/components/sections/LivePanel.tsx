@@ -166,6 +166,34 @@ const ACTIONS = [
   { t: "Hizmet kapsamını sitene tanıt", etki: "orta", efor: "düşük" },
 ];
 
+/* ——— SKOR KARTININ ÜÇ SAYISI ———
+   ⚠️⚠️ ESKİDEN DÖRT YERE ELLE YAZILIYORDU (halkanın dolgusu 0.38, ortadaki
+      `Counter to={38}`, "Bu dönem %38 / Sektör hedefi %45 / Geçen dönem %28"
+      listesi ve delta rozeti "▲ 10"). Kart kendi kendini yalanlamaya bir
+      unutulmuş satır uzaktaydı; sabitler tek yere alındı.
+   ⚠️ Delta ARTIK TÜRETİLİYOR (38 − 28 = 10), elle yazılmıyor. */
+const SKOR = 38;
+const SEKTOR_HEDEFI = 45;
+const GECEN_DONEM = 28;
+
+/* ——— EKRAN OKUYUCU ÖZETİ ———
+   ⚠️⚠️ GÖRÜNEN VERİDEN TÜRETİLİYOR, ELLE YAZILMIYOR (2026-08-28 düzeltmesi).
+      Eski hâli sayfanın ESKİ sürümünü anlatıyordu: "24 taranan prompt, 7 aylık
+      atıf, -12 rakip açığı ... öncelikli aksiyonlar". Görünen etiketler 08-28'de
+      "Sorulan soru / Aylık anılma / Rakip farkı" ve "Sırada ne var" oldu; özet
+      güncellenmedi, yani ekran okuyucu kullanıcısı ürünün bir önceki sürümünü
+      duyuyordu. Artık `KPI` + skor sabitlerinden üretiliyor: metin ayrışamaz.
+   ⚠️ Sayılar SÖZLE yazılıyor ("yüzde 38"), "%38" değil: yüzde işareti
+      okuyucudan okuyucuya farklı seslendiriliyor.
+   ⚠️ Negatif değer "eksi" diye okunuyor; "−12" bazı okuyucularda tire olarak
+      geçilip 12 diye duyuluyor. */
+const PANEL_OZETI =
+  `Okami paneli, Genel Bakış: `
+  + KPI.map((k) => `${k.label} ${k.to < 0 ? `eksi ${Math.abs(k.to)}` : k.to}`).join(", ")
+  + `, görünürlük skoru yüzde ${SKOR} (sektör hedefi yüzde ${SEKTOR_HEDEFI}, `
+  + `geçen dönem yüzde ${GECEN_DONEM}) ve ${ACTIONS.length} maddelik `
+  + `"Sırada ne var" listesi.`;
+
 /* ——— AI Görünürlük Aktivitesi: dört dönem, dört seri ———
    Eğri önce elle yazılmış tek bir bezier `d` idi — arkasında VERİ YOKTU, o
    yüzden üstüne gelince gösterilecek bir sayı da yoktu. Artık dört seri var ve
@@ -296,15 +324,15 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
   const play = hemenOynat || inView || yuklemede;
   const reduce = useReducedMotion();
 
-  /* Skor halkası: 38/100 → çevrenin %38'i.
-     ⚠️ BU DEĞER ÜÇ YERDE AYNI OLMAK ZORUNDA: halkanın dolgusu (burası),
-        ortadaki sayı ve "Bu dönem" satırı. Biri unutulursa kart kendi kendini
-        yalanlar. Delta rozeti de bu değerden türer: 38 − 28 = 10. */
-  const ring = useMotionValue(reduce ? 0.38 : 0);
+  /* Skor halkası: SKOR/100 → çevrenin o kadarı.
+     ⚠️ DEĞER ARTIK TEK YERDE (`SKOR`, dosyanın üstünde) ve halkanın dolgusu,
+        ortadaki sayı, "Bu dönem" satırı, delta rozeti ve ekran okuyucu özeti
+        hepsi ondan türüyor. Buraya sabit sayı yazma. */
+  const ring = useMotionValue(reduce ? SKOR / 100 : 0);
   const dash = useTransform(ring, (v) => `${v} 1`);
   useEffect(() => {
     if (reduce || !play) return;
-    const c = animate(ring, 0.38, { duration: 1.2, ease: EASE });
+    const c = animate(ring, SKOR / 100, { duration: 1.2, ease: EASE });
     return () => c.stop();
   }, [play, ring, reduce]);
 
@@ -401,11 +429,7 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
           olunca kaldırıldı: role="img" tüm alt ağacı sunumsal yapar, yani
           içindeki odaklanılabilir grafik ekran okuyucuya hiç görünmezdi.
           Özet metni kayboldu diye silinmedi — sr-only olarak aşağıda duruyor. */}
-      <p className="sr-only">
-        Okami paneli, Genel Bakış: 24 taranan prompt, 7 aylık atıf, −12 rakip açığı, %38 birleşik
-        atıf oranı, görünürlük skoru %38 (sektör hedefi %45, geçen dönem %28) ve öncelikli
-        aksiyonlar.
-      </p>
+      <p className="sr-only">{PANEL_OZETI}</p>
 
       {/* üst bar */}
       <div className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-3.5">
@@ -684,8 +708,11 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
           <motion.div {...rise(1)} className="rounded-xl bg-white/[0.03] p-4">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-white/90">Görünürlük Skoru</p>
+              {/* ⚠️ Delta TÜRETİLİYOR: skor eksi geçen dönem. Sabit "▲ 10" idi
+                  ve skoru değiştiren biri burayı unutunca kart iki farklı
+                  hikâye anlatıyordu. */}
               <span className="rounded-full bg-pos/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-pos">
-                ▲ 10
+                ▲ {SKOR - GECEN_DONEM}
               </span>
             </div>
 
@@ -712,16 +739,16 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
                         "%38" yazıyordu — aynı kartta iki ayrı yazım. Sayfadaki
                         bütün yüzdeler Türkçe sırayla (%45, %38, %41...); tek
                         istisna burasıydı. suffix'e geri dönme. */}
-                    <Counter to={38} play={play} prefix="%" />
+                    <Counter to={SKOR} play={play} prefix="%" />
                   </span>
                 </span>
               </div>
 
               <ul className="flex-1 text-xs">
                 {[
-                  ["Bu dönem", "%38", "bg-pos"],
-                  ["Sektör hedefi", "%45", "bg-white"],
-                  ["Geçen dönem", "%28", "bg-white/30"],
+                  ["Bu dönem", `%${SKOR}`, "bg-pos"],
+                  ["Sektör hedefi", `%${SEKTOR_HEDEFI}`, "bg-white"],
+                  ["Geçen dönem", `%${GECEN_DONEM}`, "bg-white/30"],
                 ].map(([l, v, dot], i) => (
                   <li
                     key={l}

@@ -25,7 +25,7 @@ import { PAKETLER, YIL_CARPAN, AY_CARPAN, AY_INDIRIM_AY } from "@/lib/paketler";
  *
  * ⚠️ DÜZEN NOTION REFERANSINDAN, kullanıcı o ekran görüntüsünü verdi
  *    ("layoutu sevmedim, layout şunun gibi olsun"). Alınan altı şey:
- *      1 Deneme (eski adı "Ücretsiz") AYRI ŞERİT DEĞİL, diğerleriyle EŞİT kart.
+ *      1 Ücretsiz kart (bugünkü adı "Test et") AYRI ŞERİT DEĞİL, diğerleriyle EŞİT.
  *      2 Kartın tepesinde ikon (burada kil kütle merdiveni).
  *      3 "X'teki her şey +" listenin İÇİNDE madde değil, ÜSTÜNDE kalın başlık.
  *      4 Tik yerine sade nokta — tik, her satırı eşit ağırlıkta gösterip
@@ -35,22 +35,30 @@ import { PAKETLER, YIL_CARPAN, AY_CARPAN, AY_INDIRIM_AY } from "@/lib/paketler";
  *    ⚠️ "İÇERİR" etiketi KALDIRILDI: işini artık "X'teki her şey +" başlığı
  *       yapıyor, ikisi birlikte gereksiz tekrar.
  *
- * ⚠️⚠️ RAKAMLAR `config/plans.js` İLE EŞLEŞMİYOR VE BU BİLİNÇLİ ARA DURUM.
+ * ⚠️⚠️ RAKAMLAR ARTIK `config/plans.js` İLE EŞLEŞİYOR (başlık bir tur boyunca
+ *    "EŞLEŞMİYOR" diyordu, altındaki satır ise çözüldüğünü söylüyordu).
  *    ⚠️ 08-09'da ÇÖZÜLDÜ: katalog (`config/plans.js`) artık bu üç paketi
  *       birebir aynı ad ve fiyatla taşıyor (SEO ₺10.000 · Yapay Zeka ₺15.000 ·
  *       Kurumsal ₺20.000) ve `test/billing-landing-fiyat.test.js` eşitliği her
  *       koşuda doğruluyor. Fiyatı burada değiştirirsen katalogda da değiştir.
- *    `enum Plan` migration + `PLAN_LIMITS` + checkout paket kimlikleri.
- *    ⚠️ ETİKET "Hemen başla", HEDEF `#iletisim` — kullanıcı kararı. Etiket
- *       self-servis ima ediyor ama form satış görüşmesine gidiyor; hizmet
- *       satan bir kademede "başla" = süreci başlat okuması makul, yine de
- *       bilinçli bir gerilim. Backend taşınıp checkout açılınca hedefi
- *       `/register`a çevirmek gerekecek.
- *    ⚠️ BU YÜZDEN ÜCRETLİ KADEMELERİN CTA'SI `/register` DEĞİL `#iletisim`.
- *       Self-servis checkout'a bağlarsak müşteri ₺7.500 görüp katalogdaki
- *       ₺2.990'ı öder ya da eşleşen paket olmadığı için hiç ödeyemez.
- *    ⚠️ `test/landing-pricing.test.js` bu dosyayı DENETLEMİYOR — o test eski
- *       `public/index.html`i okuyor. Buradaki drift'i yakalayan bekçi YOK.
+ *    ⚠️⚠️ CTA HEDEFLERİ 2026-08-28'DE DÜZELTİLDİ, BU NOT TERSİNİ ANLATIYORDU.
+ *       Eski hâli "ETİKET 'Hemen başla', HEDEF `#iletisim`" ve "ÜCRETLİ
+ *       KADEMELERİN CTA'SI `/register` DEĞİL `#iletisim`" diyordu; kodda
+ *       ikisi de yanlıştı. Gerçek (`lib/paketler.ts` → `cta.href`):
+ *         Test et                  → /register
+ *         SEO Paketi               → /register?paket=seo-danismanlik
+ *         SEO + AI SEO Paketi      → /register?paket=yapay-zeka-danismanlik
+ *         SEO + AI SEO Paketi Pro  → /register?paket=kurumsal-danismanlik
+ *         Ajans Ortaklığı          → #iletisim   (teklif usulü, tek istisna)
+ *       Yani ücretli kademeler SELF-SERVİS: paket `?paket=` ile kayda
+ *       taşınıyor ve ödeme adımı sihirbazın içinde açılıyor.
+ *       ⚠️ Eski notun korktuğu şey (kartta ₺7.500 yazarken katalogda ₺2.990
+ *          olması) 08-09'da kapandı; fiyat eşitliğini artık
+ *          `test/billing-landing-fiyat.test.js` her koşuda doğruluyor.
+ *    ⚠️ `test/landing-pricing.test.js` DİYE BİR DOSYA YOK (o da eski notun
+ *       kalıntısı). Bu dosyayı denetleyen nöbetçiler:
+ *       `test/landing-paket-matrisi.test.js` (matris ↔ katalog),
+ *       `test/billing-landing-fiyat.test.js` (fiyat ↔ katalog).
  *    Tarihçe: 07-26'da landing ₺4.999 ilan ederken katalog ₺2.990'dı ve
  *    "500 tarama/ay" yazarken gerçek limit 30'du (16 kat). Aynı tuzak.
  *
@@ -111,8 +119,10 @@ const TL = (n: number) => "₺" + n.toLocaleString("tr-TR");
       kullanıcıdan gelmedi ve uydurmak 07-26 hatasını tekrarlamak olurdu
       (dosya başındaki nota bak). Kotalar netleşince buraya satır eklenir. */
 /* ⚠️ KART ADLARINDAN TÜRETİLMİYOR, elle yazılı — `PAKETLER[].ad` değişince
-   burası sessizce eskiyor. İlk sütun "Ücretsiz" idi, kartla birlikte
-   "Deneme" oldu. */
+   burası sessizce eskiyor. İlk sütunun adı iki kez değişti: "Ücretsiz" →
+   "Deneme" → "Test et". Üçüncüsünde `llms.txt` ve panelin kademe etiketi
+   geride kalmıştı; 08-28'de eşitlendi ve nöbetçiye bağlandı
+   (`test/landing-yeniden-adlandirma.test.js`). */
 const SUTUNLAR = [
   "Test et",
   "SEO Paketi",
@@ -680,12 +690,15 @@ export function Pricing() {
         </Reveal>
 
         {/* ——— DETAYLI KARŞILAŞTIRMA ———
-            ⚠️ SÜREKLİ AÇIK, aç-kapa butonu YOK — kullanıcı isteği ("detaylı
-               karşılaştırma sürekli açık kalsın"). Önce varsayılan kapalı bir
-               açılır bölümdü; gerekçesi "13 satır bölümü iki katına çıkarıyor"
-               idi ve o gözlem hâlâ doğru, ama karar kullanıcının.
-               Geri kapatılacaksa `useState` + `AnimatePresence` deseni git
-               geçmişinde duruyor (bu commit'in ebeveyni).
+            ⚠️⚠️ AÇ-KAPA BUTONU VAR VE TABLO KAPALI BAŞLIYOR. Bu not bir tur
+               boyunca tersini ("SÜREKLİ AÇIK, aç-kapa butonu YOK") söyledi ve
+               kodla çelişti; karar iki kez döndü:
+                 · önce açılır bölümdü ("13 satır bölümü iki katına çıkarıyor")
+                 · sonra kullanıcı "sürekli açık kalsın" dedi, düğme kaldırıldı
+                 · sonra düğme geri geldi (`setTabloAcik`, aşağıda) ve
+                   varsayılan KAPALI oldu
+               Kararı yine değiştirirsen bu üç satırı da güncelle; bu bölümün
+               tekrar eden hatası kodu değiştirip notu bırakmak.
             ⚠️ Tablo 6 sütun ve mobilde sığmıyor: `scroll-x` ile KENDİ İÇİNDE
                yatay kaydırılıyor. Sayfanın geri kalanında yatay taşma
                OLMAMALI; ölçüldü, taşma bu kabın içinde kalıyor. */}

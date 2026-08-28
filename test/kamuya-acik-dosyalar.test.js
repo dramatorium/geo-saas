@@ -20,9 +20,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BILLING_PACKAGES, getPaketLimitleri, getPlanLimits } from '../config/plans.js';
+import { ucretsizKartAdi } from './helpers/landingPaketAdi.js';
 
 const ROBOTS = readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8');
 const LLMS = readFileSync(new URL('../public/llms.txt', import.meta.url), 'utf8');
+
+/* ⚠️⚠️ KARDEŞ DOSYA 2026-08-28'E KADAR HİÇBİR NÖBETÇİNİN KAPSAMINDA DEĞİLDİ.
+   `llms-full.txt` de herkese açık ve aynı AI tarayıcıları okuyor, ama bu dosya
+   yalnız `llms.txt`e bakıyordu. Ölçüm: kardeş dosyada tam olarak bu testin
+   ADIYLA yasakladığı iki abartı duruyordu ("tüm rakipler", "çok siteli").
+   Artık plan/abartı denetimleri İKİSİNDE de koşuyor. */
+const LLMS_FULL = readFileSync(new URL('../public/llms-full.txt', import.meta.url), 'utf8');
+const KAMUYA_ACIK = [
+  ['public/llms.txt', LLMS],
+  ['public/llms-full.txt', LLMS_FULL],
+];
 
 test('⚠️⚠️ robots.txt İÇ NOT taşımıyor', () => {
   const yorum = ROBOTS.split('\n').filter((l) => l.trim().startsWith('#'));
@@ -49,34 +61,57 @@ test('⚠️ robots.txt`in yönergeleri KORUNDU (temizlik yanlışlıkla kural s
   assert.match(ROBOTS, /^Sitemap: https:\/\/www\.okamihub\.com\/sitemap\.xml$/m, 'sitemap satırı düşmüş');
 });
 
-test('⚠️⚠️ llms.txt`teki plan kapsamları KATALOGLA uyuşuyor', () => {
-  /* Sayılar elle yazılıyor (llms.txt düz metin), o yüzden ayrışması kolay ve
-     sessiz. Nöbetçi her paket için katalogtaki gerçek rakamın metinde geçtiğini
-     doğruluyor. */
-  for (const p of Object.values(BILLING_PACKAGES)) {
-    const l = getPaketLimitleri(p.plan, p.id);
-    const satir = LLMS.split('\n').find((x) => x.includes(`**${p.name}**`));
-    assert.ok(satir, `llms.txt icinde ${p.name} satiri yok`);
-    assert.ok(satir.includes(`${l.competitorsPerSite} rakip`),
-      `${p.name}: katalog ${l.competitorsPerSite} rakip diyor, llms.txt farklı → "${satir.trim()}"`);
-    assert.ok(satir.includes(`${l.manualScans} manuel tarama`),
-      `${p.name}: katalog ${l.manualScans} tarama diyor, llms.txt farklı`);
-  }
-  const f = getPlanLimits('FREE');
-  const deneme = LLMS.split('\n').find((x) => x.includes('**Deneme**'));
-  assert.ok(deneme && deneme.includes(`${f.competitorsPerSite} rakip`), 'Deneme satırı FREE rakip hakkıyla uyuşmuyor');
-});
+for (const [ad, metin] of KAMUYA_ACIK) {
+  test(`⚠️⚠️ ${ad} plan kapsamları KATALOGLA uyuşuyor`, () => {
+    /* Sayılar elle yazılıyor (ikisi de düz metin), o yüzden ayrışması kolay ve
+       sessiz. Nöbetçi her paket için katalogtaki gerçek rakamın metinde
+       geçtiğini doğruluyor. */
+    for (const p of Object.values(BILLING_PACKAGES)) {
+      const l = getPaketLimitleri(p.plan, p.id);
+      const satir = metin.split('\n').find((x) => x.includes(`**${p.name}**`));
+      assert.ok(satir, `${ad} icinde ${p.name} satiri yok`);
+      assert.ok(satir.includes(`${l.competitorsPerSite} rakip`),
+        `${p.name}: katalog ${l.competitorsPerSite} rakip diyor, ${ad} farklı → "${satir.trim()}"`);
+      assert.ok(satir.includes(`${l.manualScans} manuel tarama`),
+        `${p.name}: katalog ${l.manualScans} tarama diyor, ${ad} farklı`);
+      assert.ok(satir.includes(`${l.sites} site`),
+        `${p.name}: katalog ${l.sites} site diyor, ${ad} farklı → "${satir.trim()}"`);
+    }
+    /* ⚠️ Ücretsiz kartın ADI ELLE YAZILMIYOR: landing kartından okunuyor, çünkü
+       o ad iki kez değişti ("Ücretsiz" → "Deneme" → "Test et") ve her seferinde
+       bu iki dosya geride kaldı. Tek kaynak `lib/paketler.ts`. */
+    const f = getPlanLimits('FREE');
+    const ucretsizSatir = metin.split('\n').find((x) => x.includes(`**${ucretsizKartAdi()}**`));
+    assert.ok(ucretsizSatir, `${ad} icinde "${ucretsizKartAdi()}" satiri yok (landing kartıyla ayrışmış)`);
+    assert.ok(ucretsizSatir.includes(`${f.competitorsPerSite} rakip`),
+      `${ad}: ücretsiz satır FREE rakip hakkıyla uyuşmuyor`);
+  });
 
-test('⚠️⚠️ llms.txt ABARTILI kapsam iddiası taşımıyor', () => {
-  /* "tüm rakipler" ve "çok siteli" tam olarak buradaki iki yanlış iddiaydı.
-     Katalogda üç paketin de site hakkı AYNI (3); "çok siteli" ayırt edici bir
-     şey söylemiyor, üstelik yanlış. */
-  for (const abarti of ['tüm rakipler', 'sınırsız', 'çok siteli']) {
-    assert.ok(!LLMS.toLocaleLowerCase('tr').includes(abarti.toLocaleLowerCase('tr')),
-      `llms.txt doğrulanamayan kapsam iddiası taşıyor: "${abarti}"`);
-  }
-  const siteler = new Set(Object.values(BILLING_PACKAGES).map((p) => getPaketLimitleri(p.plan, p.id).sites));
-  assert.equal(siteler.size, 1, 'paketlerin site hakkı ayrıştı: "çok siteli" yasağı gözden geçirilmeli');
+  test(`⚠️⚠️ ${ad} ABARTILI kapsam iddiası taşımıyor`, () => {
+    /* "tüm rakipler" ve "çok siteli" tam olarak buradaki iki yanlış iddiaydı.
+       Katalogda üç paketin de site hakkı AYNI (3); "çok siteli" ayırt edici bir
+       şey söylemiyor, üstelik yanlış. */
+    for (const abarti of ['tüm rakipler', 'sınırsız', 'çok siteli']) {
+      assert.ok(!metin.toLocaleLowerCase('tr').includes(abarti.toLocaleLowerCase('tr')),
+        `${ad} doğrulanamayan kapsam iddiası taşıyor: "${abarti}"`);
+    }
+    const siteler = new Set(Object.values(BILLING_PACKAGES).map((p) => getPaketLimitleri(p.plan, p.id).sites));
+    assert.equal(siteler.size, 1, 'paketlerin site hakkı ayrıştı: "çok siteli" yasağı gözden geçirilmeli');
+  });
+}
+
+test('⚠️⚠️ llms.txt`teki SSS sayısı `lib/sss.ts` ile AYNI', () => {
+  /* 08-28'de ölçüldü: `/sss` paylaşım kartı "35 soru" diyordu, gerçek 39.
+     Kart artık `SSS.length`ten türetiliyor; `llms.txt` düz metin olduğu için
+     TÜRETEMİYOR, o yüzden nöbetçi burada. */
+  const kaynak = readFileSync(new URL('../landing/src/lib/sss.ts', import.meta.url), 'utf8');
+  const govde = kaynak.slice(kaynak.indexOf('export const SSS: SssGirdi[] = ['));
+  const gercek = (govde.match(/^\s{4}soru: /gm) || []).length;
+  assert.ok(gercek > 0, 'sss.ts girdileri sayılamadı: sayaç deseni eskimiş olabilir');
+  const iddia = LLMS.match(/(\d+)\s+soru-cevap/);
+  assert.ok(iddia, 'llms.txt artık soru sayısı yazmıyor (yazmıyorsa bu test kaldırılabilir)');
+  assert.equal(Number(iddia[1]), gercek,
+    `llms.txt ${iddia[1]} soru diyor, lib/sss.ts ${gercek} girdi taşıyor`);
 });
 
 /* ═══════ BUILD BETİĞİ ÇALIŞMA AĞACINI BOZAMAZ ═══════ */

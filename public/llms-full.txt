@@ -1,6 +1,6 @@
 # Okami — Tam Bağlam (llms-full.txt)
 
-> Okami, işletmeleri yapay zekâ motorlarının (ChatGPT, Gemini, Perplexity, Claude, Grok, Google AI Overviews) cevaplarında görünür kılan bir GEO (Generative Engine Optimization) platformudur. Türkiye'de geliştirilir ve işletilir.
+> Okami, işletmeleri yapay zekâ motorlarının (ChatGPT, Gemini, Perplexity, Claude, Grok, Google AI Overviews, Google AI Mode, Microsoft Copilot) cevaplarında görünür kılan bir GEO (Generative Engine Optimization) platformudur. Türkiye'de geliştirilir ve işletilir.
 
 ## Ne yapar (döngü: Teşhis → Düzelt → Deploy → Göster)
 - **Ölç:** İşletmenin gerçek AI cevaplarında alıntılanıp alıntılanmadığını ölçer (çok-motor).
@@ -23,11 +23,11 @@
 
 ## Planlar
 Güncel fiyatlar: https://www.okamihub.com/#fiyat
-- Deneme: hesapsız teknik hazırlık taraması; ücretsiz hesapla 1 site ve ömür boyu 1 manuel tarama.
-- SEO Paketi: genel SEO çalışması, haftalık otomatik tarama, tüm rakipler.
-- SEO + AI SEO Paketi: GEO çalışması ve yapısal sinyal deploy'u dâhil.
-- SEO + AI SEO Paketi Pro: çok siteli kurumsal kapsam.
-- Ajans Ortaklığı: white-label rapor ve çok müşterili yönetim; teklife bağlı.
+- **Test et**: hesapsız teknik hazırlık taraması; ücretsiz hesapla 1 site, ömür boyu 1 manuel tarama, 1 rakip.
+- **SEO Paketi**: genel SEO çalışması; 3 site, ayda 2 manuel tarama, haftalık otomatik tarama, site başına 3 rakip. Yapısal sinyal deploy'u dâhil değildir.
+- **SEO + AI SEO Paketi**: GEO çalışması ve yapısal sinyal deploy'u dâhil; 3 site, ayda 30 manuel tarama, haftalık otomatik tarama, site başına 25 rakip.
+- **SEO + AI SEO Paketi Pro**: SEO + AI SEO Paketi kapsamının günlük otomatik taramalı sürümü; 3 site, ayda 30 manuel tarama, site başına 25 rakip.
+- **Ajans Ortaklığı**: white-label rapor ve çok müşterili yönetim; teklife bağlı.
 
 ## Dürüstlük ilkesi
 Uydurma içerik üretmez; yalnız sitenin gerçek verisinden grounded yapısal veri üretir. Gerçek görünürlük ölçülmeden birleşik skor yayınlanmaz.
