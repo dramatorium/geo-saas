@@ -82,6 +82,64 @@ test('query wins: a query that crossed from minority to majority is counted', ()
   assert.equal(r.successMetrics.queryWins.queries[0].query, 'q1');
 });
 
+test('⚠️⚠️ tabanda HİÇ ÖLÇÜLMEMİŞ sorgu "kazanılan sorgu" sayılmıyor', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ (uçtan uca): `before.get(query) ?? 0` yüzünden taban taramasında
+     HİÇ SORULMAMIŞ bir sorgu, tabanı 0 varsayılarak kazanım sayılıyordu. İki
+     sorgu HİÇ DEĞİŞMEZKEN (0/2) üçüncüsü sonradan eklenince rapor
+     "AI görünürlük %0 -> %40, +40 puan, Kazanılan sorgu 1" diyordu.
+     ⚠️ Bu sayı giriş gerektirmeyen public rapora (`/r/:token`) ve haftalık
+        e-postaya "AI sizi öneriyor" başlığıyla gidiyor.
+     ⚠️ Kardeş modül `boostVerifier.computeQueryImpact` aynı durumu zaten
+        reddediyordu; aynı üründe iki kural vardı. */
+  const taban = {
+    score: 0, scannedAt: new Date('2026-06-01T00:00:00Z'),
+    selfMentions: { runs: [...runs('q1', false), ...runs('q2', false)] },
+  };
+  const guncel = {
+    score: 40, scannedAt: new Date('2026-06-08T00:00:00Z'),
+    selfMentions: { runs: [...runs('q1', false), ...runs('q2', false), ...runs('q3', true)] },
+  };
+  const r = buildPilotReport({ tenant, metricsAsc: [taban, guncel], coaching });
+  assert.equal(r.successMetrics.queryWins.count, 0, 'ölçülmemiş taban kazanım sayılıyor');
+  assert.equal(r.successMetrics.newlyTracked.count, 1, 'yeni sorgu tamamen yutuldu');
+  assert.equal(r.successMetrics.newlyTracked.queries[0].query, 'q3');
+  assert.equal(r.successMetrics.newlyTracked.queries[0].baselineRate, null);
+});
+
+test('⚠️⚠️ sorgu seti değişince taban → güncel farkı KIYASLANAMAZ (lift null)', () => {
+  const taban = {
+    score: 0, scannedAt: new Date('2026-06-01T00:00:00Z'),
+    selfMentions: { runs: [...runs('q1', false), ...runs('q2', false)] },
+  };
+  const guncel = {
+    score: 40, scannedAt: new Date('2026-06-08T00:00:00Z'),
+    selfMentions: { runs: [...runs('q1', false), ...runs('q2', false), ...runs('q3', true)] },
+  };
+  const r = buildPilotReport({ tenant, metricsAsc: [taban, guncel], coaching });
+  assert.equal(r.successMetrics.visibility.lift, null, '"+40 puan" farkı hâlâ kuruluyor');
+  assert.equal(r.successMetrics.visibility.comparable, false);
+  assert.equal(r.successMetrics.visibility.incomparableReason, 'query_set_changed');
+  assert.equal(r.beforeAfter.deltaScore, null);
+  assert.equal(r.beforeAfter.querySet.changed, true);
+  // Hedef metni "ikinci tarama bekleniyor" DEMEMELİ: ikinci tarama var.
+  const hedef = r.firstWeekGoals.find((g) => g.key === 'visibility_up');
+  assert.match(hedef.detail, /kıyaslanamaz/);
+  assert.ok(!/İkinci tarama bekleniyor/.test(hedef.detail));
+
+  // E-postada da fark yerine sebep yazıyor.
+  const email = renderPilotReportEmail(r, { appUrl: 'https://x', tenantId: 't' });
+  assert.match(email.html, /kıyaslanamaz: sorgu seti değişti/);
+  assert.ok(!/\+40 puan/.test(email.html), 'E-posta hâlâ kıyaslanamaz farkı basıyor.');
+  assert.match(email.text, /İlk ölçüm \(taban yok, kazanım sayılmadı\): 1 sorgu/);
+});
+
+test('sorgu seti AYNIyken lift HÂLÂ hesaplanıyor (aşırı düzeltme yok)', () => {
+  const r = buildPilotReport({ tenant, metricsAsc: [baselineMetric, currentMetric], coaching });
+  assert.equal(r.successMetrics.visibility.lift, 30);
+  assert.equal(r.successMetrics.visibility.comparable, true);
+  assert.equal(r.successMetrics.newlyTracked.count, 0);
+});
+
 test('query losses: a query still below the win threshold is reported', () => {
   const currentWithLoss = {
     score: 30,
@@ -158,21 +216,79 @@ test('email (C3): sharedUrl verilince müşteriyle paylaşılabilir link basar; 
 
 // ───────────── SEO paketi raporda (#11) ─────────────
 
-test('buildSeoSummary: SERP trendi (pozisyon düşünce ▲ iyileşti) + crawl sayıları', () => {
+test('buildSeoSummary: SERP trendi ORTAK SORGULARDA (pozisyon düşünce ▲ iyileşti) + crawl sayıları', () => {
   const seo = buildSeoSummary({
-    // history desc: latest=[0] (poz 5), previous=[1] (poz 8) → 3 sıra iyileşme
+    // history desc: latest=[0], previous=[1]. Ortak sorgular q1+q2: 8→5 ve 6→3 → 3 sıra iyileşme.
     serpRankHistory: [
-      { avgPosition: 5, rankedCount: 4, totalQueries: 8, checkedAt: new Date('2026-06-08') },
-      { avgPosition: 8, rankedCount: 3, totalQueries: 8, checkedAt: new Date('2026-06-01') },
+      {
+        avgPosition: 4, rankedCount: 2, totalQueries: 2, checkedAt: new Date('2026-06-08'),
+        results: [{ query: 'q1', position: 5 }, { query: 'q2', position: 3 }],
+      },
+      {
+        avgPosition: 7, rankedCount: 2, totalQueries: 2, checkedAt: new Date('2026-06-01'),
+        results: [{ query: 'q1', position: 8 }, { query: 'q2', position: 6 }],
+      },
     ],
     technicalCrawl: { brokenCount: 2, redirectCount: 1, duplicateCount: 0, results: { pagesCrawled: 12 }, checkedAt: new Date('2026-06-08') },
   });
   assert.equal(seo.available, true);
-  assert.equal(seo.serpRank.avgPosition, 5);
+  assert.equal(seo.serpRank.avgPosition, 4);
   assert.equal(seo.serpRank.trend, 'up');
   assert.equal(seo.serpRank.delta, 3);
+  assert.equal(seo.serpRank.comparison.basis, 'common_queries');
+  assert.equal(seo.serpRank.comparison.queries, 2);
   assert.equal(seo.technicalCrawl.brokenCount, 2);
   assert.equal(seo.technicalCrawl.pagesCrawled, 12);
+});
+
+test('⚠️⚠️ buildSeoSummary: SIRALAMAYI KAYBETMEK "iyileşme" olarak yazılmıyor', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ: ortalama pozisyon YALNIZ sıralanan sorgular üzerinden
+     alınıyordu; bir sorgu ilk sayfadan düşünce paydadan da çıkıyor ve kalanların
+     ortalaması kendiliğinden "iyileşiyordu".
+       hafta1 [3, 9] -> ort 6.0 (2/2)
+       hafta2  9. sıradaki sorgu DÜŞTÜ -> [3] -> ort 3.0 (1/2)
+       çıktı:  trend 'up', delta 3 ve public rapor "3 sıra iyileşti".
+     Müşteri sıralama KAYBEDERKEN kutlama mesajı alıyordu. */
+  const seo = buildSeoSummary({
+    serpRankHistory: [
+      {
+        avgPosition: 3, rankedCount: 1, totalQueries: 2, checkedAt: new Date('2026-06-08'),
+        results: [{ query: 'q1', position: 3 }, { query: 'q2', position: null }],
+      },
+      {
+        avgPosition: 6, rankedCount: 2, totalQueries: 2, checkedAt: new Date('2026-06-01'),
+        results: [{ query: 'q1', position: 3 }, { query: 'q2', position: 9 }],
+      },
+    ],
+  });
+  assert.notEqual(seo.serpRank.trend, 'up', 'sıralama kaybı hâlâ "iyileşme" yazılıyor');
+  assert.equal(seo.serpRank.delta, 0, 'ortak sorguda pozisyon değişmedi');
+  assert.equal(seo.serpRank.comparison.droppedCount, 1, 'düşen sorgu sayısı gizleniyor');
+});
+
+test('⚠️ buildSeoSummary: kesişim kurulamıyorsa (eski kayıt + payda farklı) trend "incomparable"', () => {
+  /* `results` taşımayan eski `SerpRankCheck` satırlarında ortak sorgu kesişimi
+     kurulamıyor; orada tek dürüst kural "payda aynıysa kıyasla, değilse kıyaslama".
+     4/8 ile 3/8 farklı payda: eski kod bunu "3 sıra iyileşti" diye yazıyordu. */
+  const seo = buildSeoSummary({
+    serpRankHistory: [
+      { avgPosition: 5, rankedCount: 4, totalQueries: 8, checkedAt: new Date('2026-06-08') },
+      { avgPosition: 8, rankedCount: 3, totalQueries: 8, checkedAt: new Date('2026-06-01') },
+    ],
+  });
+  assert.equal(seo.serpRank.trend, 'incomparable');
+  assert.equal(seo.serpRank.delta, null);
+
+  // Payda AYNIysa eski kayıtlarda da kıyas kurulmaya devam ediyor (aşırı düzeltme yok).
+  const ayniPayda = buildSeoSummary({
+    serpRankHistory: [
+      { avgPosition: 5, rankedCount: 4, totalQueries: 8, checkedAt: new Date('2026-06-08') },
+      { avgPosition: 8, rankedCount: 4, totalQueries: 8, checkedAt: new Date('2026-06-01') },
+    ],
+  });
+  assert.equal(ayniPayda.serpRank.trend, 'up');
+  assert.equal(ayniPayda.serpRank.delta, 3);
+  assert.equal(ayniPayda.serpRank.comparison.basis, 'same_denominator');
 });
 
 test('buildSeoSummary: tek ölçüm → trend "new"; hiç veri → null', () => {
@@ -206,6 +322,49 @@ test('buildPilotReport + e-posta: SEO verisi varsa rapora ve e-postaya girer; yo
 
 test('assemblePilotReport returns null for a missing tenant', async () => {
   assert.equal(await assemblePilotReport('ghost'), null);
+});
+
+test('⚠️⚠️ assemblePilotReport: HİÇ RAKİP YOKKEN ortalama 0 değil null (e-postada "rakip ort. %0" yok)', async () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ (Competitor tablosunda TEK SATIR YOKKEN):
+       successMetrics.competitorGap = { current: 66, avgCompetitor: 0 }
+       e-posta:      "- Rakip farkı: %66 (rakip ort. %0)"
+       public rapor: "Rakip farkı %66 · rakip ort. %0"
+     Boş kümenin ortalaması sıfır değil, TANIMSIZDIR. Bu, yeni kaydolan her
+     hesabın varsayılan durumu ve sayı müşterinin MÜŞTERİSİNE gidiyor.
+     ⚠️ Nöbetçi `assemblePilotReport` üzerinden koşuyor: saf `buildPilotReport`
+        çağıranın verdiği sayıyı taşıyor, yalanın kaynağı ORTALAMANIN
+        HESAPLANDIĞI yer (`pilotEmail`). Mutasyonla ölçüldü: yalnız saf
+        fonksiyonu tutan bir test bu düzeltmeyi geri almayı yakalamıyordu. */
+  prisma.__seed('tenant', [{ id: 'tr', name: 'Rakipsiz', workspaceId: 'wsr', businessType: 'Florist', createdAt: new Date('2026-06-01T00:00:00Z') }]);
+  prisma.__seed('citationMetric', [{
+    id: 'mr', tenantId: 'tr', score: 66, scannedAt: new Date('2026-06-04T00:00:00Z'),
+    selfMentions: { runs: runs('q1', true) }, competitorMentions: {},
+  }]);
+
+  const { report } = await assemblePilotReport('tr');
+  assert.equal(report.successMetrics.competitorGap.avgCompetitor, null, 'rakipsiz kiracıda ortalama 0 yazılıyor');
+  assert.equal(report.successMetrics.competitorGap.current, null, 'ölçülmemiş rakibe karşı fark ilan ediliyor');
+
+  const email = renderPilotReportEmail(report, { appUrl: 'https://x', tenantId: 'tr' });
+  assert.ok(!/rakip ort\. %0/.test(email.text), `E-posta "rakip ort. %0" diyor:\n${email.text}`);
+  assert.ok(!/rakip ort\. %0/.test(email.html));
+  assert.match(email.text, /Rakip farkı: — \(rakip ort\. —\)/);
+});
+
+test('⚠️ ölçülmüş rakip HÂLÂ ortalamaya giriyor (aşırı düzeltme yok)', async () => {
+  prisma.__seed('tenant', [{ id: 'tr2', name: 'Rakipli', workspaceId: 'wsr', businessType: 'Florist', createdAt: new Date('2026-06-01T00:00:00Z') }]);
+  prisma.__seed('citationMetric', [{
+    id: 'mr2', tenantId: 'tr2', score: 66, scannedAt: new Date('2026-06-04T00:00:00Z'),
+    selfMentions: { runs: runs('q1', true) }, competitorMentions: {},
+  }]);
+  prisma.__seed('competitor', [
+    { id: 'cr1', tenantId: 'tr2', name: 'A', url: 'https://a.test', status: 'SCANNED', baselineScore: 40 },
+    { id: 'cr2', tenantId: 'tr2', name: 'B', url: 'https://b.test', status: 'SCANNED', baselineScore: 0 },
+  ]);
+
+  const { report } = await assemblePilotReport('tr2');
+  assert.equal(report.successMetrics.competitorGap.avgCompetitor, 20, 'gerçek rakip ortalaması kayboldu');
+  assert.equal(report.successMetrics.competitorGap.current, 46);
 });
 
 test('sendPilotWeeklyEmail builds the report and targets workspace users', async () => {

@@ -161,7 +161,10 @@ export function computeQueryImpact(baselineQueries, afterQueries, targetQueries 
     const after = afterQueries?.[key];
     // Etki yalnız AYNI sorgunun deploy öncesi ve sonrası ölçümü varsa hesaplanır.
     // Baseline yokken 0 varsaymak yeni bir sorguyu sahte 0→X iyileşmesi yapar ve
-    // kanıt olmadan VERIFIED durumuna taşıyabilir.
+    // ölçüm olmadan VERIFIED durumuna taşıyabilir.
+    // ⚠️ Kardeş kural: `services/growth/pilotReport.js` `computeQueryWins`
+    //    08-28'e kadar TERSİNİ yapıyordu (`before.get(q) ?? 0`); aynı ürünün iki
+    //    modülü aynı soruya farklı cevap veriyordu, artık ikisi de bu kuralda.
     if (!before || !after) {
       queries.push({
         query: q,
@@ -358,9 +361,35 @@ export async function measureBoostImpact(boostRunId, {
   const coverage = compareCommonEngines(baselineMetric, afterMetric);
   impact.engineCoverage = coverage;
   const engineSetChanged = Boolean(coverage && coverage.engineSetChanged);
+  /* ⚠️⚠️ "ÖLÇEMEDİM" ARTIK "DEĞİŞMEMİŞ" DEĞİL (08-28 bulgusu). `baselineMetric`
+     bulunamayınca `compareCommonEngines(null, after)` boş nesne döndürüyor ve
+     içindeki `engineSetChanged:false` "motor seti değişmedi" gibi okunuyordu:
+     kapı açık kalıyor, verdict 'improved' ise VERIFIED veriliyordu. Oysa taban
+     taramasının motor kırılımı elimizde yokken kompozisyon değişimini
+     ÖLÇEMİYORUZ. Bu, hemen üstteki bloğun kendi yorumunda yazan kuralın
+     ("aynı belirsizlik iki yönde de aynı cevabı gerektirir, ölçemedim")
+     uygulanmadığı tek yoldu.
+     ⚠️ `baselineMetric` iki nedenle boş kalabiliyor: (a) deploy anına yakın
+        metrik saklama politikasıyla silinmiş / `take: 90` penceresinin dışında,
+        (b) satır `selfMentions.byEngine` taşımıyor (protokol öncesi kayıt).
+        İkisinde de `run.baselineQueries` DOLU olabildiği için per-sorgu etki
+        hesaplanıyor, yani sessizce VERIFIED üretiliyordu.
+     ⚠️ Simetri: belirsizlik VERIFIED'i nasıl engelliyorsa rollback önerisini de
+        engelliyor; tek yönlü uygulamak hatanın kendisiydi. */
+  const coverageUnknown = !coverage || (!coverage.comparable && !engineSetChanged);
+  impact.coverageUnknown = coverageUnknown;
 
   let data;
-  if (engineSetChanged && impact.verdict === 'improved') {
+  if (coverageUnknown && (impact.verdict === 'improved' || impact.verdict === 'worse')) {
+    const yon = impact.verdict === 'improved' ? 'artış' : 'düşüş';
+    data = {
+      status: 'DEPLOYED',
+      impact,
+      verifyNote: `Ölçüm kapsamı doğrulanamadı: deploy anındaki taramanın motor kırılımı elde yok, `
+        + `motor seti değişmiş olabilir. Görünen ${yon} doğrulanmış sayılmaz; rollback de önerilmez. `
+        + `Aynı motor setiyle yeni bir tarama gerekiyor.`,
+    };
+  } else if (engineSetChanged && impact.verdict === 'improved') {
     /* ⚠️⚠️ İYİLEŞME DALI DA KORUNUYOR (08-17 hata düzeltmesi). Motor-seti
        kontrolü YALNIZ `worse` dalındaydı ve yukarıdaki yorum da yalnız "yanlış
        düşüşle rollback önerme" diyordu. Ama kompozisyon değişimi düşüşü nasıl
@@ -471,6 +500,21 @@ export function summarizeBoostResult(run) {
        oluşmuş VERIFIED kayıtlar veritabanında durabilir; onları da korumanın
        tek yolu bu alan. */
     engineSetChanged: Boolean(run.impact.engineCoverage?.engineSetChanged),
+    /* ⚠️⚠️ "ÖLÇEMEDİM" BAYRAĞI DA TAŞINIYOR (08-28). `measureBoostImpact` artık
+       kapsamı ölçemediği koşuya VERIFIED vermiyor, ama DÜZELTMEDEN ÖNCE
+       oluşmuş VERIFIED kayıtlar veritabanında duruyor; onları koruyan tek yol
+       bu alan (aynı gerekçe `engineSetChanged` için de yazılmıştı).
+       ⚠️ Alan YOKSA `engineCoverage`ten TÜRETİLİYOR: karşılaştırma da yapılamamış
+          ve motor seti de değişmemiş görünüyorsa, bu "değişmedi" değil
+          "kıyaslayamadım" demektir (`compareCommonEngines` boş nesnesi).
+       ⚠️ `engineCoverage` HİÇ YOKSA (08-17 öncesi kayıt) geriye dönük "belirsiz"
+          İLAN EDİLMİYOR: o kayıtlarda hiçbir kompozisyon verisi yok ve varsayım
+          üretmek, düzeltmeye çalıştığımız sınıfın ta kendisi olurdu. Kaynakta
+          kapatıldı; eski kayıtlar için doğru yol yeniden ölçüm. */
+    coverageUnknown: run.impact.coverageUnknown === true
+      || Boolean(run.impact.engineCoverage
+        && !run.impact.engineCoverage.comparable
+        && !run.impact.engineCoverage.engineSetChanged),
   };
 }
 

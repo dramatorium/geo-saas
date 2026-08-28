@@ -58,12 +58,34 @@ export function computeSectorBenchmarks(rows, { minSample = MIN_SECTOR_SAMPLE } 
   return out;
 }
 
-/** Tenant skorunu sektör ortalamasıyla kıyaslar; sektör benchmark'ı yoksa available:false. */
+/**
+ * Tenant skorunu sektör ortalamasıyla kıyaslar; sektör benchmark'ı yoksa available:false.
+ *
+ * ⚠️⚠️ ÖLÇÜMÜ OLMAYAN KİRACI "SEKTÖR ORTALAMASININ ALTINDA" SAYILMIYOR (08-28).
+ *    Eski satır `Math.round(Number(tenantScore) || 0)` idi; `buildSectorBenchmark`
+ *    tam ölçümü olmayan kiracı için `myScore = null` geçiyor ve `|| 0` onu 0'a
+ *    çeviriyordu. Ölçüldü: `tenantSectorComparison('çiçekçi', null, benchmarks)`
+ *    -> `{available:true, tenantScore:0, sectorAvg:50, delta:-50, standing:'below'}`.
+ *    Yani HİÇ TARANMAMIŞ bir işletmeye "sektör ortalamasının 50 puan altındasın"
+ *    deniyordu; uç canlı ve CLIENT rolüne açık.
+ * ⚠️ 0 ile null AYRI: gerçekten ölçülüp 0 çıkan kiracı (hiçbir AI yanıtında
+ *    anılmıyor) kıyasa GİRMELİ, o yüzden süzgeç `Number.isFinite`, truthy değil.
+ * ⚠️ Ölçüm yokken `delta`/`standing` HİÇ ÜRETİLMİYOR: alanları null göndermek,
+ *    okuyan yüzeylerin (`|| 0`) yeniden 0'a düşürmesine davetiye olurdu.
+ */
 export function tenantSectorComparison(tenantSector, tenantScore, benchmarks) {
   const sector = norm(tenantSector);
   const b = benchmarks?.[sector];
-  if (!b) return { available: false, sector };
-  const score = Math.round(Number(tenantScore) || 0);
+  if (!b) return { available: false, sector, reason: 'no_sector_benchmark' };
+  /* ⚠️ `Number(null)` SIFIRDIR: tek başına `Number.isFinite(Number(x))` bu
+     hatayı kapatmıyor (denendi, null yine 0'a düşüyordu). Boş değerler önce
+     eleniyor, sayıya çevirme sonra. */
+  const bos = tenantScore === null || tenantScore === undefined
+    || (typeof tenantScore === 'string' && !tenantScore.trim())
+    || typeof tenantScore === 'boolean';
+  const ham = bos ? NaN : Number(tenantScore);
+  if (!Number.isFinite(ham)) return { available: false, sector, reason: 'no_complete_metric' };
+  const score = Math.round(ham);
   const delta = score - b.avgScore;
   return {
     available: true,

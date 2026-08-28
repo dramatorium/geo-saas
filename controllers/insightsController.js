@@ -19,11 +19,18 @@ import { createSharedReport } from '../services/growth/sharedReport.js';
 import { createCaseStudyShare } from '../services/growth/caseStudy.js';
 import { buildTechnicalFixSuggestions, buildTechnicalFixHtml, assembleTechnicalFix } from '../services/content/technicalFix.js';
 import { createWpDraftPost } from '../services/content/wordpressPublisher.js';
-import { isCompleteMetric, summarizeMetricCoverage, latestCompleteMetric } from '../services/citation/measurement.js';
+import {
+  isCompleteMetric,
+  summarizeMetricCoverage,
+  latestCompleteMetric,
+  comparableScoreSeries,
+  detectQuerySetDrift,
+  metricQuerySet,
+} from '../services/citation/measurement.js';
 import { correlateCrawlToCitation } from '../services/attribution/agentAnalytics.js';
 import { buildCrawlerAdvisory } from '../services/attribution/crawlerAdvisory.js';
 import { weightedVisibility, hasCustomWeights } from '../services/citation/weighting.js';
-import { engineBreakdown } from '../services/citation/engineCoverage.js';
+import { engineBreakdown, compareCommonEngines } from '../services/citation/engineCoverage.js';
 import {
   AI_PERFORMANCE_WEIGHTS,
   calculateTrustSignalScore,
@@ -483,6 +490,12 @@ function buildQueryChanges(metrics) {
       const previousItem = previousStats.get(query) || null;
       const currentScore = current?.score ?? 0;
       const previousScore = previousItem ? previousItem.score : null;
+      /* ⚠️⚠️ `delta` YENİ SORGUDA "DEĞİŞİM" DEĞİL, GÜNCEL SKORUN KENDİSİ. Alan
+         korunuyor (sıralama `Math.abs(delta)` ile yapılıyor ve yanıt sözleşmesi
+         dışarıya açık), ama okuyan HER yer `direction`a bakmak zorunda: 08-28'de
+         haftalık özet buna bakmadığı için ilk kez ölçülen bir sorgu
+         "+100 puan yükseliş" diye yazılıyordu. `previousScore` bu durumda null,
+         yani ayrım yanıtta zaten taşınıyor. */
       const delta = previousScore === null ? currentScore : currentScore - previousScore;
       const direction = previousScore === null
         ? 'new'
@@ -512,7 +525,7 @@ function deltaText(delta, subject) {
   return `${subject} ${abs} puan ${delta > 0 ? 'arttı' : 'düştü'}.`;
 }
 
-function buildWeeklySummary(weeks, queryChanges) {
+function buildWeeklySummary(weeks, queryChanges, kiyas = null) {
   if (!weeks.length) {
     return {
       title: 'Bu hafta ne değişti?',
@@ -542,32 +555,68 @@ function buildWeeklySummary(weeks, queryChanges) {
     };
   }
 
-  const scoreDelta = roundScore(current.clientScore - previous.clientScore);
-  const competitorDelta = (rakipOlculdu && typeof previous.avgCompetitorScore === 'number')
+  /* ⚠️⚠️ HAFTALIK DELTA CÜMLESİ KIYASLANABİLİRLİK KAPISINDAN GEÇİYOR (08-28).
+     Bu özet iki haftanın HAM `metric.score` farkını kuruyordu; ölçüm kapsamı
+     (motor seti) ya da sorulan sorgu seti değiştiyse o fark elma-armut ve bu
+     depoda ölçülmüş bir olayın (2026-06-17, skor %38'den %20'ye "düştü", sebep
+     kotası biten motorun setten çıkmasıydı) aynısını üretir. Kıyaslanabilirlik
+     yardımcıları (`comparableScoreSeries`, `detectQuerySetDrift`) yazılmış ve
+     test edilmişti ama BU yüzeyde hiç çağrılmıyordu. */
+  const kiyaslanabilir = kiyas ? kiyas.comparable !== false : true;
+  const scoreDelta = kiyaslanabilir ? roundScore(current.clientScore - previous.clientScore) : null;
+  const competitorDelta = (kiyaslanabilir && rakipOlculdu && typeof previous.avgCompetitorScore === 'number')
     ? roundScore(current.avgCompetitorScore - previous.avgCompetitorScore)
     : null;
+  /* ⚠️⚠️ `direction:'new'` ARTIK "YÜKSELİŞ" DEĞİL (08-28 ölçümü). Önceki hafta
+     HİÇ ÖLÇÜLMEMİŞ bir sorgunun "delta"sı `buildQueryChanges` içinde güncel
+     skorunun KENDİSİ oluyor (`previousScore === null ? currentScore : …`), yani
+     ilk kez ölçülen bir sorgu doğrudan "+100 puan yükseliş" diye yazılıyordu.
+     Ölçüldü: bullets = [… , 'En güçlü yükseliş: "c sorgusu" sorgusu +100 puan.'].
+     Yeni sorgular ayrı bir maddede, "ilk ölçüm" diye anılıyor. */
   const rising = queryChanges
-    .filter((item) => item.direction === 'up' || item.direction === 'new')
+    .filter((item) => item.direction === 'up')
     .sort((a, b) => b.delta - a.delta)[0];
   const falling = queryChanges
     .filter((item) => item.direction === 'down')
     .sort((a, b) => a.delta - b.delta)[0];
+  const yeniOlculenler = queryChanges.filter((item) => item.direction === 'new');
 
   const bullets = [
-    `${deltaText(scoreDelta, 'AI görünürlük')} (%${Math.round(previous.clientScore)} -> %${Math.round(current.clientScore)})`,
-    // Rakip satırı yalnız iki haftanın da ölçümü varsa; yoksa "%0 -> %0" yazardı.
+    kiyaslanabilir
+      ? `${deltaText(scoreDelta, 'AI görünürlük')} (%${Math.round(previous.clientScore)} -> %${Math.round(current.clientScore)})`
+      /* Kıyaslanamazken sayı yine gösteriliyor ama FARK KURULMUYOR: ölçümü
+         gizlemek de bir tür yanlış bilgi, "bu iki sayı aynı şeyi ölçmüyor"
+         demek dürüst olanı. */
+      : `AI görünürlük bu hafta %${Math.round(current.clientScore)}; ${kiyas?.label || 'ölçüm kapsamı değişti'}, geçen haftayla (%${Math.round(previous.clientScore)}) kıyaslanamaz.`,
+    /* ⚠️ Rakip satırı yalnız İKİ HAFTANIN DA ÖLÇÜMÜ varsa kuruluyor. Eski yorum
+       "yoksa %0 -> %0 yazardı" diyordu ama koruma tam da o durumda GEÇMİYORDU:
+       süzgeç `typeof === 'number'` ve rakibi olmayan kiracıda sunucu 0 (sayı!)
+       üretiyordu. Kapı `avgCompetitorScore`un null olmasıyla kapandı (yukarıda),
+       burası artık gerçekten yazdığını yapıyor. */
     ...(competitorDelta === null
       ? []
       : [`${deltaText(competitorDelta, 'Rakip ortalaması')} (%${Math.round(previous.avgCompetitorScore)} -> %${Math.round(current.avgCompetitorScore)})`]),
   ];
 
-  if (rising && rising.delta > 0) {
+  /* ⚠️ Sorgu-bazlı cümleler de aynı kapıdan geçiyor: motor seti değiştiyse
+     per-sorgu oranlar da farklı paydadan geliyor, yani "+30 puan yükseldi"
+     cümlesi genel skordaki artefaktın küçük ölçekli hâli. Sorgu seti drifti
+     ortak sorguları etkilemez ama motor seti değişimi etkiler; tek kapı
+     tutmak, iki ayrı kural yazıp birinin unutulmasından iyi. */
+  if (kiyaslanabilir && rising && rising.delta > 0) {
     bullets.push(`En güçlü yükseliş: "${rising.query}" sorgusu +${Math.round(rising.delta)} puan.`);
   }
-  if (falling && falling.delta < 0) {
+  if (kiyaslanabilir && falling && falling.delta < 0) {
     bullets.push(`En belirgin düşüş: "${falling.query}" sorgusu ${Math.round(falling.delta)} puan.`);
   }
-  if (!rising && !falling) {
+  if (yeniOlculenler.length) {
+    const ornek = yeniOlculenler.slice(0, 2).map((q) => `"${q.query}"`).join(', ');
+    bullets.push(`İlk kez ölçülen ${yeniOlculenler.length} sorgu (${ornek}): geçen haftayla kıyaslanmıyor.`);
+  }
+  if (!kiyaslanabilir) {
+    bullets.push(kiyas?.detail
+      || 'Ölçüm kapsamı iki tarama arasında değiştiği için haftalık karşılaştırma yapılmadı.');
+  } else if (!rising && !falling && !yeniOlculenler.length) {
     bullets.push('Sorgu bazında anlamlı değişim yok.');
   }
 
@@ -576,6 +625,10 @@ function buildWeeklySummary(weeks, queryChanges) {
     bullets,
     scoreDelta,
     competitorDelta,
+    /* Yanıtı okuyan yüzeyler (panel/otomasyon) "delta neden null" sorusunu
+       metni ayrıştırmadan cevaplayabilsin. */
+    scoreComparable: kiyaslanabilir,
+    incomparableReason: kiyaslanabilir ? null : (kiyas?.reason || 'measurement_scope_changed'),
   };
 }
 
@@ -782,9 +835,11 @@ function buildVisibilityTimeline(metrics, benchmarks, comparisons, fallbackCompe
     byWeek.set(weekStart, metric);
   }
 
-  const weeks = [...byWeek.entries()]
+  const haftaKayitlari = [...byWeek.entries()]
     .sort((a, b) => new Date(a[0]) - new Date(b[0]))
-    .slice(-TIMELINE_POINT_LIMIT)
+    .slice(-TIMELINE_POINT_LIMIT);
+
+  const weeks = haftaKayitlari
     .map(([weekStart, metric]) => {
       const clientScore = roundScore(metric.score);
       /* ⚠️ `nullableScore`, `roundScore` DEĞİL: `roundScore(null)` 0 döndürüyor ve
@@ -802,11 +857,50 @@ function buildVisibilityTimeline(metrics, benchmarks, comparisons, fallbackCompe
       };
     });
 
+  /* ⚠️⚠️ HAFTALARI ÇİZMEDEN ÖNCE KIYASLANABİLİRLİK (08-28). `comparableScoreSeries`
+     ve `detectQuerySetDrift` (services/citation/measurement.js) bu yüzeyde hiç
+     çağrılmıyordu; müşteriye giden haftalık seri ham `metric.score` kıyaslıyordu.
+     ⚠️ `isCompleteMetric` bu açığı KAPATMIYOR: motor seti YAPILANDIRMA düzeyinde
+        daralırsa (anahtar döndü, `CITATION_ENGINES` değişti) düşen motor
+        `enabledEngines`e hiç girmez, yani kapsam iki taramada da "tam" görünür
+        ve fark yine elma-armut olur. Kapsamı sadece kaydın kendi motor
+        kırılımı (`compareCommonEngines`) görebiliyor.
+     ⚠️ Haftalık cümle SON İKİ HAFTAYA bakıyor, `comparableScoreSeries` ise tüm
+        seriye: ikisi farklı sorular, ikisi de yanıtta taşınıyor. */
+  const kronoMetrikler = haftaKayitlari.map(([, metric]) => metric);
+  const yeniDenEskiye = [...kronoMetrikler].reverse();
+  const comparableScore = comparableScoreSeries(yeniDenEskiye);
+  const querySetDrift = yeniDenEskiye.length > 1
+    ? detectQuerySetDrift(yeniDenEskiye, [...metricQuerySet(yeniDenEskiye[0])])
+    : null;
+  const sonIki = kronoMetrikler.slice(-2);
+  const haftalikKapsam = sonIki.length === 2 ? compareCommonEngines(sonIki[0], sonIki[1]) : null;
+  const motorSetiDegisti = Boolean(haftalikKapsam?.engineSetChanged);
+  const sorguSetiDegisti = Boolean(querySetDrift?.seriesChanged);
+  const kiyas = sonIki.length === 2
+    ? {
+      comparable: !(motorSetiDegisti || sorguSetiDegisti),
+      reason: motorSetiDegisti ? 'engine_set_changed' : sorguSetiDegisti ? 'query_set_changed' : null,
+      label: motorSetiDegisti ? 'ölçüm yapılan motor seti değişti' : 'sorulan sorgu seti değişti',
+      detail: motorSetiDegisti
+        ? `Ölçüm kapsamı değişti${haftalikKapsam.dropped.length ? ` (düşen motor: ${haftalikKapsam.dropped.map((d) => d.label).join(', ')})` : ''}${haftalikKapsam.added?.length ? ` (eklenen motor: ${haftalikKapsam.added.map((d) => d.label).join(', ')})` : ''}; `
+          + `iki haftanın havuz yüzdesi aynı şeyi ölçmüyor.${haftalikKapsam.comparable ? ` Ortak motorlarda ${haftalikKapsam.baselineScore} -> ${haftalikKapsam.currentScore}.` : ''}`
+        : 'Sorulan sorgu seti iki tarama arasında değişti; haftalık skor farkı aynı sorulara verilen cevapları özetlemiyor.',
+    }
+    : null;
+
   const queryChanges = buildQueryChanges(metrics);
   return {
     weeks,
     queryChanges,
-    weeklySummary: buildWeeklySummary(weeks, queryChanges),
+    weeklySummary: buildWeeklySummary(weeks, queryChanges, kiyas),
+    /* Kıyaslanabilirlik yanıtın kendisinde de taşınıyor: panel ve otomasyon
+       "bu delta güvenilir mi" sorusunu metni okumadan cevaplayabilsin. */
+    scoreComparable: kiyas ? kiyas.comparable : null,
+    incomparableReason: kiyas && !kiyas.comparable ? kiyas.reason : null,
+    engineSetChanged: motorSetiDegisti,
+    comparableScore,
+    querySetDrift,
   };
 }
 
@@ -892,11 +986,18 @@ export async function getInsights(req, res) {
      `olculduMu` süzgeci de tipe bakıyor).
      ⚠️ `scanned.length ? … : 0` DALI DURUYOR: ölçüm KOŞAN pakette rakip
         tanımlanmamışsa 0 doğru cevap (ölçülecek rakip yok, kıyas sıfır). */
-  const avgCompetitorScore = !rakipKiyasiOlculdu
+  /* ⚠️⚠️ `scanned.length ? … : 0` DALI KALDIRILDI (08-28 ölçümü). Eski yorum
+     "ölçüm KOŞAN pakette rakip tanımlanmamışsa 0 doğru cevap" diyordu; ölçülerek
+     yanlış çıktı. BOŞ KÜMENİN ORTALAMASI SIFIR DEĞİL, TANIMSIZDIR: hiç rakip
+     tanımlamamış kiracıda yanıt kendi içinde çelişiyordu, `headline` "Henüz
+     taranmış rakip yok." derken `clientGap` 66 diyordu. Aynı sayı haftalık
+     e-postaya ("rakip ort. %0") ve giriş gerektirmeyen public rapora taşınıyor,
+     üstelik YENİ KAYDOLAN HER HESABIN varsayılan durumu bu.
+     ⚠️ Ölçülüp 0 çıkmış rakiple karıştırılmıyor: o durumda `scanned` DOLU ve
+        ortalama gerçekten hesaplanıyor. */
+  const avgCompetitorScore = (!rakipKiyasiOlculdu || !scanned.length)
     ? null
-    : (scanned.length
-      ? Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100
-      : 0);
+    : Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100;
   const clientGap = (clientScore === null || avgCompetitorScore === null)
     ? null
     : Math.round((clientScore - avgCompetitorScore) * 100) / 100;

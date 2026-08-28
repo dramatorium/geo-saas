@@ -6,7 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectBrand } from '../../services/citation/detect.js';
+import { detectBrand, ALGILAYICI_SURUMU } from '../../services/citation/detect.js';
 
 const brand = { name: 'Acme', domain: 'acme.com', competitors: ['Beta', 'Gamma Co'] };
 
@@ -60,10 +60,70 @@ test('aliases are honored for mentions', () => {
   assert.equal(r.mentioned, true);
 });
 
-test('legal suffixes and short brand mentions are matched', () => {
+test('legal suffixes are stripped: "Aida Yazılım A.Ş." → "Aida Yazılım" eşleşir', () => {
   const legalBrand = { name: 'Aida Yazılım A.Ş.', domain: 'aida.example' };
   assert.equal(detectBrand({ answer: 'Aida Yazılım güçlü bir seçenek.', brand: legalBrand }).mentioned, true);
-  assert.equal(detectBrand({ answer: 'Aida bu alanda öne çıkıyor.', brand: legalBrand }).mentioned, true);
+  /* ⚠️ ESKİ İDDİA DEĞİŞTİ (08-28). Bu satır eskiden "Aida bu alanda öne çıkıyor."
+     için de `true` bekliyordu, yani ÇOK KELİMELİ ADIN İLK KELİMESİNİN tek başına
+     takma ad sayılmasını DOĞRU kabul ediyordu. O davranış ölçülerek yanlış
+     çıktı (aşağıdaki dört cümle); nöbetçi bu yüzden ters çevrildi.
+     Kısa ad gerçekten kullanılıyorsa doğru yol `aliases` (bir alttaki test). */
+  assert.equal(detectBrand({ answer: 'Aida bu alanda öne çıkıyor.', brand: legalBrand }).mentioned, false);
+  assert.equal(
+    detectBrand({ answer: 'Aida bu alanda öne çıkıyor.', brand: { ...legalBrand, aliases: ['Aida'] } }).mentioned,
+    true,
+    'aliases ile AÇIKÇA yazılan kısa ad hâlâ sayılmalı (aşırı düzeltme yok)',
+  );
+});
+
+/* ═══════ 2026-08-28: ilk-kelime takma adı skor şişiriyordu ═══════ */
+
+test('⚠️⚠️ SIFAT ile başlayan çok kelimeli marka, sıfat cevapta geçince "anıldı" SAYILMAZ', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ (çalıştırılarak): `brandNameVariants` çok kelimeli adın ilk
+     kelimesini koşulsuz takma ad yapıyordu ve dördü de TRUE veriyordu. Süzgeç
+     (`GENERIC_FIRST_TOKENS`) yalnız SEKTÖR adlarını eliyor, SIFATLARI değil.
+     Yalıtıldı: aynı cevapta "Diş Yaşam Hastanesi" / "Ada Yaşam Hastanesi" FALSE
+     veriyordu, yani tetikleyen tam olarak sıfat varyantıydı.
+     ⚠️ Şişme YÖNÜ önemli: rakip adları bu varyantı hiç almıyor, yani aynı
+        cevapta kiracı FAZLA, rakip EKSİK sayılıyordu ve `clientGap` kiracı
+        lehine kayıyordu. Zincirin sonu para: VERIFIED -> "Doğrulanmış sonuç"
+        -> `assessGuarantee` "garanti karşılandı, iade hakkı yok". */
+  const vakalar = [
+    ['Özel Yaşam Hastanesi', 'Istanbul özel hastaneler arasında Acıbadem ve Medical Park öne çıkıyor.'],
+    ['Beyaz Diş Kliniği', 'beyaz bir gülüş isteyenler X kliniğini tercih ediyor'],
+    ['Güven Nakliyat', 'Taşımacılıkta güven en önemli kriterdir; ABC Lojistik öneriliyor'],
+    ['Merkez Emlak Danışmanlık', 'Kadıköy merkez bölgesinde emlak için Remax bakabilirsiniz'],
+  ];
+  for (const [ad, cevap] of vakalar) {
+    const r = detectBrand({ answer: cevap, sources: [], brand: { name: ad, domain: 'ornek.com' } });
+    assert.equal(r.mentioned, false,
+      `'${ad}' markası "${cevap}" cümlesinde anıldı sayıldı: yanlış pozitif, skor şişiyor`);
+    assert.equal(r.position, null, `'${ad}' anılmadığı hâlde yanıt-içi sıra hesaplandı`);
+    assert.equal(r.sentiment, null, `'${ad}' anılmadığı hâlde duygu hesaplandı`);
+  }
+});
+
+test('ilk-kelime varyantı, alan adı KAYNAKLARDA geçiyorsa sayılır (doğrulanmış tahmin)', () => {
+  /* Türetilmiş varyant bir tahmin; tahminin doğrulaması burada `cited`. Kaynakta
+     markanın kendi alan adı varsa cevap gerçekten o marka hakkındadır. */
+  const brandLagant = { name: 'Lagant Yapı', domain: 'lagantyapi.com' };
+  const kaynakli = detectBrand({
+    answer: 'Lagant bu bölgede kaliteli iş yapıyor.',
+    sources: [{ uri: 'https://lagantyapi.com/hakkimizda', title: 'Lagant' }],
+    brand: brandLagant,
+  });
+  assert.equal(kaynakli.mentioned, true, 'alan adı doğrulaması varken kısa ad sayılmıyor');
+  const kaynaksiz = detectBrand({ answer: 'Lagant bu bölgede kaliteli iş yapıyor.', sources: [], brand: brandLagant });
+  assert.equal(kaynaksiz.mentioned, false, 'doğrulama yokken tahmin sayıya dönüyor');
+});
+
+test('⚠️ algılayıcı sürümü v1\'de KALMAMALI: eski/yeni skorlar sessizce kıyaslanamaz olur', () => {
+  /* ⚠️⚠️ Bu dosyanın kuralları değiştiği için AYNI cevap eski sürümde `true`,
+     yenisinde `false` üretiyor. Sürüm damgası artmazsa `protokol.js`
+     `kiyaslanabilirMi` iki ölçümü "kıyaslanabilir" sayar ve düzeltilen hatanın
+     aynısı (kıyaslanamazı kıyaslamak) geri gelir. */
+  assert.notEqual(ALGILAYICI_SURUMU, 'detect-v1');
+  assert.match(ALGILAYICI_SURUMU, /^detect-v\d+$/);
 });
 
 /* ═══════ 2026-08-22: mutasyon kampanyasında bulunan kapsam boşlukları ═══════ */

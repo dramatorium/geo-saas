@@ -12,6 +12,7 @@
  */
 
 import { compareCommonEngines } from '../citation/engineCoverage.js';
+import { detectQuerySetDrift, metricQuerySet } from '../citation/measurement.js';
 
 const WIN_RATE = 0.5; // bir sorguda "kazanım": cevapların yarısında anılmak
 const PILOT_WINDOW_DAYS = 7;
@@ -58,18 +59,44 @@ function visibilityRateByQuery(metric) {
   return out;
 }
 
-/** Taban → güncel: yeni "kazanılan" sorgular (eskiden azınlık, şimdi çoğunluk). */
+/**
+ * Taban → güncel: yeni "kazanılan" sorgular (eskiden azınlık, şimdi çoğunluk).
+ *
+ * ⚠️⚠️ TABANDA HİÇ ÖLÇÜLMEMİŞ SORGU KAZANIM SAYILMAZ (08-28 ölçümü). Eski satır
+ *    `before.get(query) ?? 0` idi, yani taban taramasında HİÇ SORULMAMIŞ bir
+ *    sorgu tabanı 0 varsayılarak "kazanıldı" sayılıyordu. Uçtan uca ölçüldü:
+ *    iki sorgu HİÇ DEĞİŞMEZKEN (0/2) üçüncüsü sonradan eklenince rapor
+ *    "AI görünürlük %0 -> %40, +40 puan, Kazanılan sorgu 1" diyordu.
+ * ⚠️⚠️ Bu satır ürünün İKİ ayrı yerinde çelişiyordu: kardeş modül
+ *    `services/boost/boostVerifier.js` (`computeQueryImpact`) aynı durumu
+ *    "baseline yokken 0 varsaymak yeni bir sorguyu sahte 0->X iyileşmesi yapar"
+ *    diye REDDEDİYOR. Aynı ürün, iki kural. Kural artık tek: taban ölçümü
+ *    olmayan sorgu kıyasa girmez, ayrı `newlyTracked` listesine düşer.
+ * ⚠️ Yüzey önemli: bu sayı giriş gerektirmeyen public rapora (`/r/:token`) ve
+ *    haftalık e-postaya "AI sizi öneriyor" başlığıyla gidiyor.
+ *
+ * @returns {{wins:Array, newlyTracked:Array}}
+ */
 function computeQueryWins(baselineMetric, currentMetric) {
   const before = visibilityRateByQuery(baselineMetric);
   const after = visibilityRateByQuery(currentMetric);
   const wins = [];
+  const newlyTracked = [];
   for (const [query, currentRate] of after) {
-    const baseRate = before.get(query) ?? 0;
+    if (!before.has(query)) {
+      // İlk kez ölçülen sorgu: kazanım DEĞİL, yalnız güncel durum.
+      newlyTracked.push({ query, baselineRate: null, currentRate: round(currentRate) });
+      continue;
+    }
+    const baseRate = before.get(query);
     if (currentRate >= WIN_RATE && baseRate < WIN_RATE) {
       wins.push({ query, baselineRate: round(baseRate), currentRate: round(currentRate) });
     }
   }
-  return wins.sort((a, b) => (b.currentRate - b.baselineRate) - (a.currentRate - a.baselineRate));
+  return {
+    wins: wins.sort((a, b) => (b.currentRate - b.baselineRate) - (a.currentRate - a.baselineRate)),
+    newlyTracked: newlyTracked.sort((a, b) => b.currentRate - a.currentRate),
+  };
 }
 
 /**
@@ -83,7 +110,9 @@ function computeQueryLosses(currentMetric, baselineMetric) {
   const losses = [];
   for (const [query, currentRate] of after) {
     if (currentRate < WIN_RATE) {
-      losses.push({ query, baselineRate: round(before.get(query) ?? 0), currentRate: round(currentRate) });
+      /* ⚠️ Taban ölçümü yoksa `0` DEĞİL null: kazanım tarafında kapatılan yalanın
+         (ölçülmemişi 0 saymak) küçük puntolu hâli burada duruyordu. */
+      losses.push({ query, baselineRate: nullableRound(before.get(query)), currentRate: round(currentRate) });
     }
   }
   return losses.sort((a, b) => a.currentRate - b.currentRate); // en kötü (en düşük oran) önce
@@ -110,10 +139,98 @@ function goal(key, title, status, detail) {
  * @param {number} [input.completedActionCount]  tamamlanan içerik aksiyonu sayısı (ActionProgress)
  * @param {Date}   [input.now]
  */
+/** `SerpRankCheck.results` satırından sorgu → pozisyon haritası (yalnız sıralananlar). */
+function serpPositionByQuery(check) {
+  const out = new Map();
+  for (const row of asArray(check?.results)) {
+    const query = String(row?.query || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr');
+    const pos = Number(row?.position);
+    if (!query || !Number.isFinite(pos) || pos <= 0) continue;
+    out.set(query, pos);
+  }
+  return out;
+}
+
+function ortalama(sayilar) {
+  if (!sayilar.length) return null;
+  return Math.round((sayilar.reduce((a, b) => a + b, 0) / sayilar.length) * 10) / 10;
+}
+
+/**
+ * İki SERP koşusunu KIYASLANABİLİR biçimde karşılaştırır.
+ *
+ * ⚠️⚠️ SIRALAMAYI KAYBETMEK "İYİLEŞME" OLARAK YAZILIYORDU (08-28 ölçümü).
+ *    Ortalama pozisyon YALNIZ sıralanan sorgular üzerinden alınıyor; bir sorgu
+ *    ilk sayfadan düşünce PAYDADAN DA ÇIKIYOR ve geri kalanların ortalaması
+ *    kendiliğinden "iyileşiyor". Ölçüldü: hafta1 [3,9] -> ort 6.0 (2/2);
+ *    hafta2'de 9. sıradaki sorgu düştü -> [3] -> ort 3.0 (1/2) ve çıktı
+ *    `trend:'up', delta:3`, public rapor "ort. poz. 3 · 3 sıra iyileşti".
+ *    Yani müşteri sıralama KAYBEDERKEN kutlama mesajı alıyordu.
+ * ⚠️ Tercih edilen yol ORTAK SORGU KESİŞİMİ: `SerpRankCheck.results` sorgu
+ *    bazında saklandığı için iki koşuda da sıralanan sorguların ortalaması
+ *    apples-to-apples. Payda böylece TANIM GEREĞİ aynı.
+ * ⚠️ `results` taşımayan eski kayıtlarda kesişim kurulamıyor; orada tek
+ *    güvenli kural "payda aynıysa kıyasla, değilse KIYASLAMA".
+ * ⚠️ Kesişim kıyası kapsam kaybını GİZLEMESİN diye `droppedCount` ayrıca
+ *    taşınıyor: "değişim yok" derken 1 sorgunun düştüğü de yazılabilsin.
+ */
+function serpKarsilastirmasi(latest, previous) {
+  const sonHarita = serpPositionByQuery(latest);
+  const oncekiHarita = serpPositionByQuery(previous);
+  const sonRanked = Number(latest?.rankedCount) || 0;
+  const sonTotal = Number(latest?.totalQueries) || 0;
+  const oncekiRanked = Number(previous?.rankedCount) || 0;
+  const oncekiTotal = Number(previous?.totalQueries) || 0;
+
+  if (sonHarita.size && oncekiHarita.size) {
+    const ortak = [...oncekiHarita.keys()].filter((q) => sonHarita.has(q));
+    const dusen = [...oncekiHarita.keys()].filter((q) => !sonHarita.has(q)).length;
+    const giren = [...sonHarita.keys()].filter((q) => !oncekiHarita.has(q)).length;
+    if (ortak.length) {
+      return {
+        basis: 'common_queries',
+        queries: ortak.length,
+        previousAvg: ortalama(ortak.map((q) => oncekiHarita.get(q))),
+        currentAvg: ortalama(ortak.map((q) => sonHarita.get(q))),
+        droppedCount: dusen,
+        gainedCount: giren,
+        previousRanked: oncekiRanked, previousTotal: oncekiTotal,
+      };
+    }
+    // Ortak sorgu yok: iki koşu tamamen farklı sorgular ölçmüş.
+    return {
+      basis: null, queries: 0, previousAvg: null, currentAvg: null,
+      droppedCount: dusen, gainedCount: giren,
+      previousRanked: oncekiRanked, previousTotal: oncekiTotal,
+      reason: 'no_common_query',
+    };
+  }
+
+  // `results` yok (eski kayıt): yalnız payda AYNIYKEN kıyasla.
+  const paydaAyni = sonRanked === oncekiRanked && sonTotal === oncekiTotal && sonRanked > 0;
+  if (paydaAyni && typeof latest?.avgPosition === 'number' && typeof previous?.avgPosition === 'number') {
+    return {
+      basis: 'same_denominator',
+      queries: sonRanked,
+      previousAvg: Math.round(previous.avgPosition * 10) / 10,
+      currentAvg: Math.round(latest.avgPosition * 10) / 10,
+      droppedCount: 0, gainedCount: 0,
+      previousRanked: oncekiRanked, previousTotal: oncekiTotal,
+    };
+  }
+  return {
+    basis: null, queries: 0, previousAvg: null, currentAvg: null,
+    droppedCount: 0, gainedCount: 0,
+    previousRanked: oncekiRanked, previousTotal: oncekiTotal,
+    reason: 'coverage_changed',
+  };
+}
+
 /**
  * SEO paketi özeti (#11): SERP rank trendi + teknik crawl. SAF. Geçmiş EN YENİ
  * önce (desc) beklenir; latest=[0], previous=[1] (trend için). Hiç veri yoksa null.
  * SERP pozisyonu DÜŞÜK = iyi → delta = previous − latest (pozitif = iyileşme/yukarı).
+ * ⚠️ Trend artık ham `avgPosition` farkı DEĞİL: gerekçesi `serpKarsilastirmasi`da.
  */
 export function buildSeoSummary({ serpRankHistory = [], technicalCrawl = null } = {}) {
   const checks = asArray(serpRankHistory).filter((c) => c && toDate(c.checkedAt));
@@ -123,11 +240,13 @@ export function buildSeoSummary({ serpRankHistory = [], technicalCrawl = null } 
   let serpRank = null;
   if (latest) {
     const cur = typeof latest.avgPosition === 'number' ? Math.round(latest.avgPosition * 10) / 10 : null;
-    const prev = previous && typeof previous.avgPosition === 'number' ? previous.avgPosition : null;
-    const delta = cur !== null && prev !== null ? Math.round((prev - cur) * 10) / 10 : null;
+    const comparison = previous ? serpKarsilastirmasi(latest, previous) : null;
+    const delta = comparison && comparison.basis
+      ? Math.round((comparison.previousAvg - comparison.currentAvg) * 10) / 10
+      : null;
     let trend = 'flat';
     if (!previous) trend = 'new';
-    else if (delta === null) trend = 'flat';
+    else if (!comparison?.basis) trend = 'incomparable';
     else if (delta > 0.5) trend = 'up';
     else if (delta < -0.5) trend = 'down';
     serpRank = {
@@ -136,6 +255,9 @@ export function buildSeoSummary({ serpRankHistory = [], technicalCrawl = null } 
       totalQueries: Number(latest.totalQueries) || 0,
       trend,
       delta,
+      /* Trendin NASIL kurulduğu yanıtta taşınıyor: e-posta ve public rapor
+         etiketi buradan yazılıyor, iki yerde ayrı kural yazılmıyor. */
+      comparison,
       checkedAt: latest.checkedAt,
     };
   }
@@ -170,18 +292,35 @@ export function buildPilotReport({
 
   const baselineScore = baseline ? round(baseline.score) : null;
   const currentScore = current ? round(current.score) : null;
-  const lift = baselineScore !== null && currentScore !== null ? round(currentScore - baselineScore) : null;
+  const hasComparison = Boolean(baseline && current && baseline !== current);
+
+  /* ⚠️⚠️ SORGU SETİ DEĞİŞTİYSE TABAN → GÜNCEL FARKI KIYASLANAMAZ (08-28).
+     Genel skor, o taramada SORULAN sorguların ortalamasıdır; set değişince iki
+     sayı farklı sorulara verilen cevapları özetler ve farkları anlamsızdır.
+     Motor seti için zaten kurulmuş olan kural (`commonEngines`) sorgu setinde
+     hiç kurulmamıştı; `detectQuerySetDrift` yazılmıştı ama bu raporda
+     çağrılmıyordu.
+     ⚠️ `detectQuerySetDrift` YENİ→ESKİ sıra bekliyor (metricsAsc'in tersi) ve
+        ikinci argüman olarak GÜNCEL metriğin kendi sorgu seti veriliyor: burada
+        sorulan soru "tracked liste kaydı mı" değil, "taban ve güncel AYNI
+        soruları mı sordu" (`seriesChanged`). */
+  const querySetDrift = hasComparison
+    ? detectQuerySetDrift([...metrics].reverse(), [...metricQuerySet(current)])
+    : null;
+  const querySetChanged = Boolean(querySetDrift?.seriesChanged);
+  const scoreComparable = hasComparison ? !querySetChanged : null;
+  const lift = (baselineScore !== null && currentScore !== null && !querySetChanged)
+    ? round(currentScore - baselineScore)
+    : null;
 
   // Ölçüm bütünlüğü: motor seti taramalar arası değişirse havuz % KIYASLANAMAZ
   // (yeni motor eklenir / biri kota-hatasıyla düşer). before/after'ı yalnız her iki
   // taramada da ölçülen motorların kesişiminde de kıyasla (apples-to-apples).
-  const commonEngines = baseline && current && baseline !== current
-    ? compareCommonEngines(baseline, current)
-    : null;
+  const commonEngines = hasComparison ? compareCommonEngines(baseline, current) : null;
 
-  const queryWins = baseline && current && baseline !== current
+  const { wins: queryWins, newlyTracked } = hasComparison
     ? computeQueryWins(baseline, current)
-    : [];
+    : { wins: [], newlyTracked: [] };
 
   // Hâlâ kaybedilen sorgular: tek tarama olsa bile anlamlı (şu anki durum).
   const queryLosses = current ? computeQueryLosses(current, baseline) : [];
@@ -219,7 +358,12 @@ export function buildPilotReport({
       'visibility_up',
       'AI görünürlük taban skorunun üstüne çıkıldı',
       lift !== null && lift > 0 ? 'done' : scanCount >= 2 ? 'in_progress' : 'todo',
-      lift === null ? 'İkinci tarama bekleniyor.' : lift > 0 ? `Görünürlük +${lift} puan.` : `Değişim ${lift} puan; içerik aksiyonlarına devam.`
+      /* ⚠️ `lift === null` ARTIK İKİ AYRI ŞEY: "ikinci tarama yok" ve "sorgu
+         seti değişti, kıyaslanamaz". İkisini aynı cümleye yıkmak, var olan
+         ikinci taramayı yok saymak olurdu. */
+      querySetChanged
+        ? 'Sorgu seti taban taramasından bu yana değişti; taban ile güncel skor kıyaslanamaz. Aynı sorgu setiyle yeni bir tarama gerekiyor.'
+        : lift === null ? 'İkinci tarama bekleniyor.' : lift > 0 ? `Görünürlük +${lift} puan.` : `Değişim ${lift} puan; içerik aksiyonlarına devam.`
     ),
   ];
 
@@ -256,10 +400,20 @@ export function buildPilotReport({
       windowDays: PILOT_WINDOW_DAYS,
     },
     successMetrics: {
-      visibility: { baseline: baselineScore, current: currentScore, lift },
+      visibility: {
+        baseline: baselineScore,
+        current: currentScore,
+        lift,
+        /* `null` = kıyas yok (tek tarama); `false` = kıyas VAR ama kıyaslanamaz.
+           Metin katmanı (e-posta + public rapor) bu ikisini ayrı yazıyor. */
+        comparable: scoreComparable,
+        incomparableReason: querySetChanged ? 'query_set_changed' : null,
+      },
       // ⚠️ null KORUNUYOR (gerekçe `nullableRound` başında): ölçülmemiş kıyas 0 değil.
       competitorGap: { current: nullableRound(clientGap), avgCompetitor: nullableRound(avgCompetitorScore) },
       queryWins: { count: queryWins.length, queries: queryWins.slice(0, 8) },
+      /* Taban taramasında HİÇ ölçülmemiş sorgular: kazanım değil, "ilk ölçüm". */
+      newlyTracked: { count: newlyTracked.length, queries: newlyTracked.slice(0, 8) },
       queryLosses: { count: queryLosses.length, queries: queryLosses.slice(0, 8) },
       scans: scanCount,
     },
@@ -267,8 +421,18 @@ export function buildPilotReport({
       baseline: baseline ? { score: baselineScore, at: baseline.scannedAt } : null,
       current: current ? { score: currentScore, at: current.scannedAt } : null,
       deltaScore: lift,
-      hasComparison: Boolean(baseline && current && baseline !== current),
+      hasComparison,
       commonEngines,
+      /* Sorgu seti kıyaslanabilirliği motor seti kıyasının yanında taşınıyor:
+         iki ayrı "kıyaslanamaz" sebebi aynı yerden okunabilsin. */
+      querySet: querySetDrift
+        ? {
+          comparable: !querySetChanged,
+          changed: querySetChanged,
+          baselineCount: baseline ? metricQuerySet(baseline).size : 0,
+          currentCount: querySetDrift.lastMeasuredCount,
+        }
+        : null,
     },
     firstWeekGoals,
     goalProgress: { done: goalsDone, total: firstWeekGoals.length },

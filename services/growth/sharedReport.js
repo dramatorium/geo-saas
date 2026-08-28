@@ -64,8 +64,13 @@ export async function assembleHealthSnapshot(tenantId, { now = Date.now(), getFn
        Bu, ajans müşterisinin KENDİ müşterisine gönderdiği, giriş gerektirmeyen
        link: yanlış sayının en pahalı yeri. */
     commonEngines: report.beforeAfter?.commonEngines || null,
+    /* ⚠️ Sorgu seti kıyaslanabilirliği de DONUYOR (08-28): motor seti için
+       taşınan bilgi sorgu seti için taşınmıyordu, yani aynı raporda bir
+       kıyaslanamazlık görünür, diğeri görünmez oluyordu. */
+    querySet: report.beforeAfter?.querySet || null,
     competitorGap: report.successMetrics?.competitorGap || null,
     queryWins: report.successMetrics?.queryWins || null,
+    newlyTracked: report.successMetrics?.newlyTracked || null,
     goals: report.firstWeekGoals || [],
     goalProgress: report.goalProgress || null,
     seo: report.seo || null,
@@ -133,12 +138,26 @@ function gradeBadge(grade) {
   const [color, label] = map[grade] || ['#64748b', '—'];
   return `<span style="display:inline-block;background:${color}1a;color:${color};font-weight:700;font-size:12px;padding:2px 8px;border-radius:999px;">${label}</span>`;
 }
+/**
+ * ⚠️ `pilotEmail.seoSerpTrend` ile AYNI kural (etiket iki yüzeyde de aynı
+ *    olmalı; ayrışırsa e-posta "kıyaslanamaz" derken public rapor "3 sıra
+ *    iyileşti" der). Ortak modüle taşınmadı çünkü `sharedReport` DONMUŞ
+ *    snapshot okuyor: eski snapshot'ta `comparison` alanı yok ve buradaki
+ *    yedek dal onu sessizce eski biçimde basmaya devam etmeli.
+ */
 function serpTrendLabel(s) {
   if (!s) return '';
-  if (s.trend === 'up') return `▲ ${s.delta} sıra iyileşti`;
-  if (s.trend === 'down') return `▼ ${Math.abs(s.delta)} sıra geriledi`;
+  const c = s.comparison || null;
   if (s.trend === 'new') return 'ilk ölçüm';
-  return 'değişim yok';
+  if (s.trend === 'incomparable') {
+    const onceki = c ? `${c.previousRanked}/${c.previousTotal}` : '?';
+    return `kapsam değişti; kıyaslanamaz (${onceki} -> ${s.rankedCount}/${s.totalQueries})`;
+  }
+  const kapsam = c && c.queries ? ` (${c.queries} ortak sorgu)` : '';
+  const kayip = c && c.droppedCount ? `; ${c.droppedCount} sorgu sıralamadan düştü` : '';
+  if (s.trend === 'up') return `▲ ${s.delta} sıra iyileşti${kapsam}${kayip}`;
+  if (s.trend === 'down') return `▼ ${Math.abs(s.delta)} sıra geriledi${kapsam}${kayip}`;
+  return `değişim yok${kapsam}${kayip}`;
 }
 
 /**
@@ -151,9 +170,14 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
   const brand = s.brand?.name || brandOpt || 'Okami';
   const logoUrl = s.brand?.logoUrl || '';
   const vis = s.visibility || {};
-  const liftLabel = vis.lift === null || vis.lift === undefined
-    ? 'İkinci tarama bekleniyor'
-    : vis.lift > 0 ? `+${Math.round(vis.lift)} puan ↑` : vis.lift < 0 ? `${Math.round(vis.lift)} puan ↓` : 'değişim yok';
+  /* ⚠️ Sorgu seti değişmişse "İkinci tarama bekleniyor" YALAN olur (ikinci
+     tarama var, kıyaslanamayan sorgu setiyle yapılmış). Gerekçesi
+     `pilotReport.buildPilotReport` içindeki `querySetChanged` bloğunda. */
+  const liftLabel = vis.comparable === false
+    ? 'kıyaslanamaz: sorgu seti değişti'
+    : vis.lift === null || vis.lift === undefined
+      ? 'İkinci tarama bekleniyor'
+      : vis.lift > 0 ? `+${Math.round(vis.lift)} puan ↑` : vis.lift < 0 ? `${Math.round(vis.lift)} puan ↓` : 'değişim yok';
   const date = s.generatedAt ? new Date(s.generatedAt).toLocaleDateString('tr-TR') : '';
 
   const card = (label, value, sub) => `<td style="padding:14px 16px;border:1px solid #e5e9f0;border-radius:8px;background:#fff;vertical-align:top;">
@@ -191,7 +215,18 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
      tamamı süresini doldurana kadar (en erken 2026-12) burası iki anahtarı da
      kabul etmeli. */
   const boostResult = s.result ?? s.proof;
-  const boostResultHtml = boostResult ? `
+  /* ⚠️⚠️ ÖLÇÜM KAPSAMI DEĞİŞMİŞKEN "DOĞRULANMIŞ SONUÇ" BASILMIYOR (08-28).
+     `summarizeBoostResult` motor-seti bayrağını özete taşıyor ve `guarantee.js`
+     onu okuyup "netleşmedi" diyor; AMA BU DOSYA OKUMUYORDU. Ölçüldü: panel
+     "garanti durumu netleşmedi" derken aynı kiracının giriş gerektirmeyen
+     public linki "✓ Doğrulanmış sonuç %20 -> %38" diyordu. İki yüzey aynı
+     kayıttan iki farklı hüküm çıkarıyorsa, dışarıya giden ve geri alınamayan
+     olan (paylaşılmış link) susmalı.
+     ⚠️ `coverageUnknown` da aynı kapıdan geçiyor: "değişmedi" ile "ölçemedim"
+        farklı şeyler, ikisi de doğrulanmış sonuç üretmez. */
+  const kapsamBelirsiz = Boolean(boostResult
+    && (boostResult.engineSetChanged || boostResult.coverageUnknown));
+  const boostResultHtml = boostResult && !kapsamBelirsiz ? `
     <div style="margin-top:18px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:16px 18px;">
       <div style="font-size:12px;font-weight:700;color:#047857;text-transform:uppercase;letter-spacing:.04em;">✓ Doğrulanmış sonuç</div>
       <div style="font-size:20px;font-weight:800;color:#065f46;margin-top:4px;">AI görünürlüğü %${boostResult.beforePct} → %${boostResult.afterPct}${boostResult.deltaPct > 0 ? ` (+${boostResult.deltaPct} puan)` : ''}</div>
@@ -214,17 +249,31 @@ export function renderHealthReportHtml(snapshot, { brand: brandOpt, appUrl = '' 
     ? geoReadinessHtml
     : `<h2 style="font-size:16px;color:#0f172a;margin:24px 0 8px;">AI görünürlüğü (GEO)</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:8px 0;"><tr>
-      ${s.commonEngines?.engineSetChanged
-        ? card(
-          'AI görünürlük',
-          s.commonEngines.comparable
-            ? `${fmtScore(s.commonEngines.baselineScore)} → ${fmtScore(s.commonEngines.currentScore)}`
-            : 'kıyaslanamaz',
-          esc('ortak motorlarda; ölçüm kapsamı değişti'),
-        )
-        : card('AI görünürlük', `${fmtScore(vis.baseline)} → ${fmtScore(vis.current)}`, esc(liftLabel))}
+      ${s.querySet?.changed
+        /* Sorgu seti değiştiyse ortak-motor kıyası da kurtarmıyor: farklı
+           sorulara verilen cevaplar aynı motorlarda ölçülse bile aynı şeyi
+           ölçmüyor. En dıştaki kapı bu yüzden sorgu seti. */
+        ? card('AI görünürlük', 'kıyaslanamaz', esc('sorgu seti taban taramasından bu yana değişti'))
+        : s.commonEngines?.engineSetChanged
+          ? card(
+            'AI görünürlük',
+            s.commonEngines.comparable
+              ? `${fmtScore(s.commonEngines.baselineScore)} → ${fmtScore(s.commonEngines.currentScore)}`
+              : 'kıyaslanamaz',
+            esc('ortak motorlarda; ölçüm kapsamı değişti'),
+          )
+          : card('AI görünürlük', `${fmtScore(vis.baseline)} → ${fmtScore(vis.current)}`, esc(liftLabel))}
       ${card('Rakip farkı', fmtScore(s.competitorGap?.current), `rakip ort. ${fmtScore(s.competitorGap?.avgCompetitor)}`)}
-      ${card('Kazanılan sorgu', String(s.queryWins?.count ?? 0), 'AI sizi öneriyor')}
+      ${card(
+    'Kazanılan sorgu',
+    String(s.queryWins?.count ?? 0),
+    /* ⚠️ "AI sizi öneriyor" alt yazısı yalnız GERÇEK kazanım için geçerli:
+       taban ölçümü olmayan sorgu artık kazanım sayılmıyor, ama sayısı da
+       gizlenmiyor (bkz. `pilotReport.computeQueryWins`). */
+    s.newlyTracked?.count
+      ? esc(`${s.newlyTracked.count} sorgu ilk kez ölçüldü (taban yok, kazanım sayılmadı)`)
+      : 'AI sizi öneriyor',
+  )}
     </tr></table>`;
   const leadCtaHtml = s.leadMagnet
     ? `<div style="margin-top:20px;text-align:center;"><a href="${esc(appUrl || '/')}" style="display:inline-block;background:#0f766e;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 20px;border-radius:6px;">Ücretsiz GEO ölçümü başlat →</a></div>` : '';

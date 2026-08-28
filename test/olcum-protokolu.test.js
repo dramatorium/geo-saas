@@ -127,8 +127,14 @@ test('⚠️⚠️ AYNI motorun ALTINDAKİ model değişimi yakalanıyor', () =>
 });
 
 test('algılayıcı ve tekrar sayısı değişimi yakalanıyor', () => {
+  /* ⚠️ SAHTE SÜRÜM, SABİT LİTERAL DEĞİL (08-28). Burada 'detect-v2' yazılıydı;
+     `detect.js` gerçekten v2'ye çıkınca iki künye AYNI algılayıcıyı taşır oldu
+     ve test "değişim yakalanıyor" derken hiçbir değişim ölçmüyordu (kırmızı
+     verdi, yani şansımız vardı; vermeseydi sessizce boşa dönerdi). Sahte sürüm
+     artık GERÇEK sabitten türetiliyor: bir sonraki sürüm artışında da farklı
+     kalır. */
   const a = olcumProtokolu({ runsPerQuery: 3 });
-  const b = { ...olcumProtokolu({ runsPerQuery: 2 }), algilayici: 'detect-v2' };
+  const b = { ...olcumProtokolu({ runsPerQuery: 2 }), algilayici: `${ALGILAYICI_SURUMU}-sahte` };
   const s = kiyaslanabilirMi(a, b);
   assert.equal(s.kiyaslanabilir, false);
   assert.equal(s.sebepler.length, 2, `beklenen iki sebep, gelen: ${s.sebepler.join(' | ')}`);

@@ -35,13 +35,25 @@ function fmtScore(value) {
   return typeof value === 'number' ? `%${Math.round(value)}` : '—';
 }
 
-// SEO paketi (#11): SERP rank trend etiketi (pozisyon DÜŞÜK = iyi).
+/**
+ * SEO paketi (#11): SERP rank trend etiketi (pozisyon DÜŞÜK = iyi).
+ * ⚠️ Trend `buildSeoSummary` içinde ORTAK SORGU KESİŞİMİNDE kuruluyor; etiket de
+ *    kaç sorgu üzerinde konuşulduğunu ve kapsam kaybını söylemek zorunda, yoksa
+ *    "değişim yok" cümlesi düşen sorguyu gizler (gerekçe `serpKarsilastirmasi`).
+ */
 function seoSerpTrend(s) {
   if (!s) return '';
-  if (s.trend === 'up') return `▲ ${s.delta} sıra iyileşti`;
-  if (s.trend === 'down') return `▼ ${Math.abs(s.delta)} sıra geriledi`;
+  const c = s.comparison || null;
   if (s.trend === 'new') return 'ilk ölçüm';
-  return 'değişim yok';
+  if (s.trend === 'incomparable') {
+    const onceki = c ? `${c.previousRanked}/${c.previousTotal}` : '?';
+    return `kapsam değişti; kıyaslanamaz (${onceki} -> ${s.rankedCount}/${s.totalQueries})`;
+  }
+  const kapsam = c && c.queries ? ` (${c.queries} ortak sorgu)` : '';
+  const kayip = c && c.droppedCount ? `; ${c.droppedCount} sorgu sıralamadan düştü` : '';
+  if (s.trend === 'up') return `▲ ${s.delta} sıra iyileşti${kapsam}${kayip}`;
+  if (s.trend === 'down') return `▼ ${Math.abs(s.delta)} sıra geriledi${kapsam}${kayip}`;
+  return `değişim yok${kapsam}${kayip}`;
 }
 function seoSerpValue(s) {
   if (!s || s.avgPosition === null) return 'henüz sıralanmıyor';
@@ -64,13 +76,23 @@ export function renderPilotReportEmail(report, { appUrl = '', tenantId = '', sha
   const vis = successMetrics.visibility;
   const tenantLink = `${String(appUrl).replace(/\/$/, '')}/tenant/${encodeURIComponent(tenantId)}`;
 
-  const liftLabel = vis.lift === null
-    ? 'İkinci tarama bekleniyor'
-    : vis.lift > 0
-      ? `+${Math.round(vis.lift)} puan ↑`
-      : vis.lift < 0
-        ? `${Math.round(vis.lift)} puan ↓`
-        : 'değişim yok';
+  /* ⚠️ `lift === null` iki farklı durumu temsil ediyor: kıyas HİÇ YOK (tek
+     tarama) ve kıyas var ama KIYASLANAMAZ (sorgu seti değişti). İkisini aynı
+     cümleye yıkmak, ikinci taraması olan müşteriye "ikinci tarama bekleniyor"
+     demek olurdu. */
+  const liftLabel = vis.comparable === false
+    ? 'kıyaslanamaz: sorgu seti değişti'
+    : vis.lift === null
+      ? 'İkinci tarama bekleniyor'
+      : vis.lift > 0
+        ? `+${Math.round(vis.lift)} puan ↑`
+        : vis.lift < 0
+          ? `${Math.round(vis.lift)} puan ↓`
+          : 'değişim yok';
+  /* Taban taramasında hiç ölçülmemiş sorgular: kazanım DEĞİL (bkz.
+     `pilotReport.computeQueryWins`), ama sessizce yutulmuyor da. */
+  const yeniOlculen = report.successMetrics?.newlyTracked?.count || 0;
+  const yeniOlculenNotu = yeniOlculen ? `${yeniOlculen} sorgu ilk kez ölçüldü (taban yok)` : '';
 
   // ---- düz metin ----
   const textLines = [
@@ -84,6 +106,7 @@ export function renderPilotReportEmail(report, { appUrl = '', tenantId = '', sha
     successMetrics.queryWins.queries.length
       ? `  ${successMetrics.queryWins.queries.map((q) => `"${q.query}"`).join(', ')}`
       : '',
+    yeniOlculen ? `- İlk ölçüm (taban yok, kazanım sayılmadı): ${yeniOlculen} sorgu` : '',
     seo?.available ? 'SEO SAĞLIĞI' : '',
     seo?.serpRank ? `- SERP sıralaması: ${seoSerpValue(seo.serpRank)} [${seoSerpTrend(seo.serpRank)}]` : '',
     seo?.technicalCrawl ? `- Teknik tarama: ${seo.technicalCrawl.brokenCount} kırık link, ${seo.technicalCrawl.redirectCount} yönlendirme, ${seo.technicalCrawl.duplicateCount} duplicate${seo.technicalCrawl.pagesCrawled ? ` (${seo.technicalCrawl.pagesCrawled} sayfa tarandı)` : ''}` : '',
@@ -162,7 +185,7 @@ export function renderPilotReportEmail(report, { appUrl = '', tenantId = '', sha
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eef2f7;border-radius:6px;">
           ${metricRow('AI görünürlük', `${fmtScore(vis.baseline)} → ${fmtScore(vis.current)}`, liftLabel)}
           ${metricRow('Rakip farkı', fmtScore(successMetrics.competitorGap.current), `rakip ort. ${fmtScore(successMetrics.competitorGap.avgCompetitor)}`)}
-          ${metricRow('Sorgu kazanımı', `${successMetrics.queryWins.count} sorgu`, '')}
+          ${metricRow('Sorgu kazanımı', `${successMetrics.queryWins.count} sorgu`, yeniOlculenNotu)}
         </table>
         ${queryWinsHtml}
       </td></tr>
@@ -237,11 +260,22 @@ export async function assemblePilotReport(tenantId) {
   const rakipAiOlculdu = (erisim && !erisim.adminOwned && erisim.limits)
     ? erisim.limits.rakipAiOlcumu === true
     : true;
-  const avgCompetitorScore = !rakipAiOlculdu
+  /* ⚠️⚠️ RAKİBİ OLMAYAN KİRACIDA ORTALAMA 0 DEĞİL null (08-28 ölçümü). Eski
+     `scanned.length ? … : 0` dalının gerekçesi "ölçülecek rakip yok, kıyas
+     sıfır" idi; ölçülerek yanlış çıktı. BOŞ KÜMENİN ORTALAMASI SIFIR DEĞİL,
+     TANIMSIZDIR. Competitor tablosunda TEK SATIR YOKKEN üretilen çıktı:
+       successMetrics.competitorGap = { current: 66, avgCompetitor: 0 }
+       e-posta:        "- Rakip farkı: %66 (rakip ort. %0)"
+       public rapor:   "Rakip farkı %66 · rakip ort. %0"
+     Aynı API yanıtı kendi içinde çelişiyordu: `headline` "Henüz taranmış rakip
+     yok." derken `clientGap` 66 diyordu. Bu, 08-15 kaydının ("rakiplerinin 42
+     puan öndesin") birebir tekrarı, bu sefer müşterinin MÜŞTERİSİNE giden
+     public yüzeyde, ve YENİ KAYDOLAN HER HESABIN varsayılan durumu.
+     ⚠️ `fmtScore(null)` zaten tire basıyor, `nullableRound` null'u koruyor;
+        yani metin katmanında ek bir dal gerekmiyor. */
+  const avgCompetitorScore = (!rakipAiOlculdu || !scanned.length)
     ? null
-    : (scanned.length
-      ? Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100
-      : 0);
+    : Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100;
   const clientGap = avgCompetitorScore === null
     ? null
     : Math.round((clientScore - avgCompetitorScore) * 100) / 100;

@@ -1,5 +1,5 @@
 /**
- * Citation Engine — Tespit (v1)
+ * Citation Engine, tespit (v2; sürüm sabiti `ALGILAYICI_SURUMU`)
  *
  * Bir AI cevabı + kaynak listesi verildiğinde, markanın:
  *   - cited     : domaini kaynaklar arasında geçiyor mu? (en güçlü sinyal)
@@ -13,6 +13,8 @@
  *     toleransı (curated suffix listesi) + çok kelimeli ad desteği.
  *   - cited artık host bazlı: "notacme.com", "acme.com" ile eşleşmez (alt-dize
  *     değil; tam host veya alt-alan adı).
+ * v2 (08-28): çok kelimeli adın İLK KELİMESİ artık tek başına takma ad değil;
+ *   yalnız `cited` doğrulamasıyla sayılıyor (bkz. `ilkKelimeVaryantlari`).
  * Public API (normalizeTr, domainOf, detectBrand) korunur.
  */
 
@@ -103,6 +105,10 @@ function legalSuffixStrippedName(name) {
   return out;
 }
 
+/**
+ * GÜVENLİ ad varyantları: adın kendisi + yasal ek (A.Ş./Ltd. Şti.) soyulmuş hâli.
+ * Uydurma yok; her ikisi de işletmenin GERÇEKTEN yazdığı addan türüyor.
+ */
 function brandNameVariants(names) {
   const variants = new Set();
   for (const name of names) {
@@ -110,7 +116,52 @@ function brandNameVariants(names) {
     if (!clean) continue;
     variants.add(name);
     variants.add(clean);
+  }
+  return [...variants].filter(Boolean);
+}
 
+/**
+ * ⚠️⚠️ ZAYIF (TÜRETİLMİŞ) VARYANT: çok kelimeli adın İLK KELİMESİ.
+ *
+ *    Eskiden bu varyant koşulsuz üretiliyordu ve marka anılmadığı hâlde "anıldı"
+ *    diyordu, yani ürünün sattığı sayıyı ŞİŞİRİYORDU. Çalıştırılarak ölçüldü
+ *    (08-28), dördü de TRUE veriyordu:
+ *      "Özel Yaşam Hastanesi" + "...özel hastaneler arasında Acıbadem ve Medical Park..."
+ *      "Beyaz Diş Kliniği"    + "...beyaz bir gülüş isteyenler X kliniğini tercih ediyor"
+ *      "Güven Nakliyat"       + "...güven en önemli kriterdir; ABC Lojistik öneriliyor"
+ *      "Merkez Emlak Danışmanlık" + "...merkez bölgesinde emlak için Remax..."
+ *    Tetikleyen tam olarak SIFAT varyantıydı: aynı cevapta "Diş Yaşam Hastanesi"
+ *    ve "Ada Yaşam Hastanesi" FALSE veriyordu.
+ *
+ * ⚠️⚠️ `GENERIC_FIRST_TOKENS` bunu ÇÖZMÜYOR: o liste yalnız SEKTÖR adlarını
+ *    süzüyor, sıfatları değil. Sıfat listesi yazmak da çözüm değil; Türkçedeki
+ *    sıfat kümesi kapalı bir küme değil, yani liste her zaman eksik kalır ve
+ *    aynı hata yeni bir kelimeyle geri gelir (bu depoda tekrarlayan sınıf).
+ *
+ * ⚠️⚠️ ASİMETRİ, HATANIN EN PAHALI TARAFIYDI: rakip adları bu varyantı hiç
+ *    almıyor (`detectBrand` rakipleri ham geçiriyor), yani aynı cevapta kiracı
+ *    FAZLA, rakip EKSİK sayılıyordu ve `clientGap` kiracı lehine kayıyordu.
+ *    Zincir oradan devam ediyordu: visible -> score -> perQueryVisibility ->
+ *    boost önce/sonra -> verdict 'improved' -> VERIFIED -> "Doğrulanmış sonuç"
+ *    -> `assessGuarantee` "garanti karşılandı, iade hakkı yok". Yani iade hakkı
+ *    doğmuş bir müşteri parasını geri alamıyordu.
+ *
+ * SEÇİLEN YOL (iki seçenekten ikincisi): varyant ÜRETİLMEYE devam ediyor ama
+ * TEK BAŞINA sayılmıyor; yalnız `cited` (markanın alan adı cevabın kaynakları
+ * arasında) DOĞRULAMASIYLA birlikte geldiğinde geçerli. Gerekçe: türetilmiş
+ * varyant bir TAHMİN, tahminin de bir doğrulaması olmalı; alan adı eşleşmesi bu
+ * fonksiyonun elindeki tek bağımsız doğrulama. Yukarıdaki dört ölçümün hiçbirinde
+ * kaynak yok, dördü de FALSE'a döndü.
+ * ⚠️ Kaynak vermeyen motorlarda (sade sohbet cevabı) bu yol pratikte HİÇ
+ *    açılmaz; kısa ad gerçekten kullanılıyorsa doğru çözüm onu tenant
+ *    `aliases` alanına AÇIKÇA yazmaktır (o yol `brandNameVariants`ten geçiyor,
+ *    yani doğrulama istemiyor).
+ */
+function ilkKelimeVaryantlari(names) {
+  const variants = new Set();
+  for (const name of names) {
+    const clean = legalSuffixStrippedName(name);
+    if (!clean) continue;
     const tokens = clean.split(' ').filter(Boolean);
     if (tokens.length > 1 && tokens[0].length >= 4 && !GENERIC_FIRST_TOKENS.has(tokens[0])) {
       variants.add(tokens[0]);
@@ -262,26 +313,41 @@ function sourceMatchesDomain(source, domain) {
  *    birlikte kaydediliyor (`services/citation/protokol.js`); kuralları
  *    değiştiren bu sabiti de artırmak zorunda, yoksa geçmiş veri sessizce
  *    yorumlanamaz olur.
+ * ⚠️ v2 (08-28): türetilmiş ilk-kelime takma adı artık tek başına "anıldı"
+ *    saymıyor (bkz. `ilkKelimeVaryantlari`). AYNI cevap v1'de `mentioned:true`,
+ *    v2'de `false` üretebilir; sürüm bu yüzden artırıldı. `protokol.js`
+ *    `kiyaslanabilirMi` iki künyeyi yan yana koyduğunda "algılayıcı değişti"
+ *    diyerek eski/yeni skorların kıyaslanmasını kapatıyor.
  */
-export const ALGILAYICI_SURUMU = 'detect-v1';
+export const ALGILAYICI_SURUMU = 'detect-v2';
 
 export function detectBrand({ answer, sources = [], brand }) {
   const domain = (brand.domain || '').toLowerCase().replace(/^www\./, '');
-  const names = brandNameVariants([brand.name, ...(brand.aliases || [])].filter(Boolean));
+  const hamAdlar = [brand.name, ...(brand.aliases || [])].filter(Boolean);
+  const names = brandNameVariants(hamAdlar);
   const answerTokens = tokenize(answer);
 
   // cited? — domain herhangi bir kaynağın host'unda/title'ında geçiyor mu (host bazlı).
   const cited = Boolean(domain) && sources.some((s) => sourceMatchesDomain(s, domain));
 
+  /* Türetilmiş ilk-kelime varyantı YALNIZ alan adı doğrulamasıyla devreye giriyor
+     (gerekçesi `ilkKelimeVaryantlari` başında). `etkinAdlar` tek küme olarak
+     taşınıyor: `position` ve `sentiment` de aynı kümeyi kullanmalı, yoksa
+     "anılmadı" denen bir markanın konumu/duygusu hesaplanır. */
+  const zayifAdlar = cited
+    ? ilkKelimeVaryantlari(hamAdlar).filter((v) => !names.includes(v))
+    : [];
+  const etkinAdlar = zayifAdlar.length ? [...names, ...zayifAdlar] : names;
+
   // mentioned? — marka adı/takma adı cevap metninde KELİME-SINIRI bazlı geçiyor mu.
-  const mentioned = names.some((n) => mentionsName(answerTokens, n));
+  const mentioned = etkinAdlar.some((n) => mentionsName(answerTokens, n));
 
   // hangi rakipler geçmiş? (aynı kelime-sınırı mantığı)
   const competitorsFound = (brand.competitors || []).filter((c) => mentionsName(answerTokens, c));
 
   // C2 — yanıt-içi konum (rakiplere göre sıra) + marka çevresi duygusu (heuristik).
-  const position = computePosition(answerTokens, names, brand.competitors || []);
-  const sentiment = mentioned ? mentionSentiment(answer, names) : null;
+  const position = computePosition(answerTokens, etkinAdlar, brand.competitors || []);
+  const sentiment = mentioned ? mentionSentiment(answer, etkinAdlar) : null;
   // G1 — rakip-başına duygu: AI rakipleri nasıl anlatıyor (senden daha olumlu mu?).
   const competitorSentiment = competitorsFound.map((c) => ({ name: c, sentiment: mentionSentiment(answer, [c]) }));
 

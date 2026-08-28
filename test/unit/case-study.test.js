@@ -37,6 +37,41 @@ test('buildCaseStudyData: VERIFIED değilse null (uydurma vaka yok)', () => {
   assert.equal(buildCaseStudyData(tenant, { status: 'VERIFIED', impact: null }), null);
 });
 
+test('⚠️⚠️ NEGATİF delta vaka üretmiyor (başlık "VERIFIED + improved" diyordu, kod demiyordu)', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ: dosya başlığı "yalnız VERIFIED + improved" diyor ama kodda
+     `improved` kontrolü yoktu; `summarizeBoostResult` yalnız status'e bakıyor.
+     `renderCaseStudyHtml` işareti SABİT `+` bastığı için negatif delta public
+     sayfada "+-14 puan" çıkıyordu. */
+  const gerileyen = {
+    ...verifiedRun,
+    impact: {
+      ...verifiedRun.impact,
+      queries: [
+        { query: 'a', before: 0.6, after: 0.4, delta: -0.2, measured: true },
+        { query: 'b', before: 0.5, after: 0.4, delta: -0.1, measured: true },
+      ],
+    },
+  };
+  assert.equal(buildCaseStudyData(tenant, gerileyen), null, 'gerileyen boost vaka çalışmasına dönüyor');
+});
+
+test('⚠️ ölçüm kapsamı değişmiş/ölçülememiş boost vaka üretmiyor', () => {
+  const kapsamDegisti = { ...verifiedRun, impact: { ...verifiedRun.impact, engineCoverage: { comparable: true, engineSetChanged: true } } };
+  assert.equal(buildCaseStudyData(tenant, kapsamDegisti), null);
+  const kapsamBilinmiyor = { ...verifiedRun, impact: { ...verifiedRun.impact, coverageUnknown: true } };
+  assert.equal(buildCaseStudyData(tenant, kapsamBilinmiyor), null);
+});
+
+test('⚠️ render işareti TÜRETİLİYOR: donmuş negatif snapshot "+-14" basmıyor', () => {
+  /* `buildCaseStudyData` artık negatif deltayı engelliyor ama `SharedReport`
+     120 gün canlı: düzeltmeden önce donmuş snapshot'lar hâlâ render ediliyor. */
+  const html = renderCaseStudyHtml({
+    brand: 'Acme', headline: 'Acme', beforePct: 40, afterPct: 26, deltaPct: -14, measuredQueries: 2,
+  }, {});
+  assert.ok(!/\+-14/.test(html), 'Sabit "+" işareti hâlâ şablonda.');
+  assert.match(html, /-14 puan/);
+});
+
 test('renderCaseStudyHtml: marka + önce/sonra + anlamlılık içerir', () => {
   const html = renderCaseStudyHtml(buildCaseStudyData(tenant, verifiedRun), { appUrl: 'https://www.okamihub.com' });
   assert.match(html, /Acme Çiçek/);

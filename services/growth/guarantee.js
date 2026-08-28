@@ -35,12 +35,29 @@ export function assessGuarantee(boostResult) {
      Para-iade garantisinin "karşılandı" demesi, ölçümün gerçekten yapıldığı
      anlamına gelmeli; ölçemediğimiz bir durumda "karşılandı" demek, iade hakkı
      doğmuş müşteriyi hakkından etmek olur. */
-  if (boostResult.engineSetChanged) {
+  /* ⚠️⚠️ `coverageUnknown` DA BURAYA BAĞLI (2026-08-28). `engineSetChanged`
+     "kapsam DEĞİŞTİ" demek; `coverageUnknown` ise "kapsamı ÖLÇEMEDİM" demek
+     (taban taramasının motor kırılımı yok, `compareCommonEngines` boş dönüyor).
+     Kapı yalnız birincisine bakıyordu ve ikincisi SESSİZCE geçiyordu.
+     ⚠️ Bu dosyanın kendi ölçütü ikisini de kapsıyor: "ölçemediğimiz bir durumda
+        'karşılandı' demek, iade hakkı doğmuş müşteriyi hakkından etmek olur."
+        Aynı belirsizlik iki yönde de AYNI cevabı gerektiriyor.
+     ⚠️ `verifyBoostDeployment` artık kapsamı ölçemediğinde VERIFIED VERMİYOR,
+        yani yeni kayıtlarda kaynak kapalı. Bu satır DÜZELTMEDEN ÖNCE oluşmuş
+        VERIFIED kayıtlar için; onlar veritabanında duruyor ve bu fonksiyon
+        onlar için de çalışıyor. Katmanlı savunmanın ikinci katmanı. */
+  if (boostResult.engineSetChanged || boostResult.coverageUnknown) {
+    const olcemedi = !boostResult.engineSetChanged;
     return {
       status: 'no_data',
-      headline: 'Sonuç garantisi: ölçüm kapsamı değişti',
-      detail: 'Ölçümün başındaki ve sonundaki motor seti farklı; iki sayı aynı şeyi ölçmüyor. '
-        + 'Garanti durumu, motor seti sabitken yapılacak yeni bir ölçümle netleşir.',
+      headline: olcemedi
+        ? 'Sonuç garantisi: ölçüm kapsamı doğrulanamadı'
+        : 'Sonuç garantisi: ölçüm kapsamı değişti',
+      detail: olcemedi
+        ? 'Taban ölçümünün motor kırılımı elimizde yok, yani iki sayının aynı şeyi ölçtüğünü '
+          + 'doğrulayamıyoruz. Garanti durumu, motor seti sabitken yapılacak yeni bir ölçümle netleşir.'
+        : 'Ölçümün başındaki ve sonundaki motor seti farklı; iki sayı aynı şeyi ölçmüyor. '
+          + 'Garanti durumu, motor seti sabitken yapılacak yeni bir ölçümle netleşir.',
       eligibleForRefund: false,
       needsRemeasure: true,
     };

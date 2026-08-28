@@ -30,6 +30,18 @@ function esc(value) {
 export function buildCaseStudyData(tenant, boostRun) {
   const boostResult = summarizeBoostResult(boostRun);
   if (!boostResult) return null;
+  /* ⚠️⚠️ DOSYA BAŞLIĞI "yalnız VERIFIED + improved" DİYORDU, KOD DEMİYORDU
+     (08-28). `improved` kontrolü hiçbir yerde yoktu; `summarizeBoostResult`
+     yalnız `status === 'VERIFIED'` bakıyor ve DB'deki eski/elle değiştirilmiş
+     bir VERIFIED satırı negatif delta taşıyabiliyor. `renderCaseStudyHtml`
+     işareti SABİT `+` bastığı için çıktı "+-14 puan" oluyordu, üstelik giriş
+     gerektirmeyen public bir sayfada. Kapı artık kodda: dokümantasyonun vaat
+     ettiği şeyi kodun kendisi vermeli.
+     ⚠️ Ölçüm kapsamı belirsizken de vaka üretilmiyor: `engineSetChanged` /
+        `coverageUnknown` "sonucu ölçemedim" demek, "sonuç yok" ile aynı sonuç
+        vermeli (aynı belirsizlik iki yönde de aynı cevabı gerektirir). */
+  if (!(Number(boostResult.deltaPct) > 0)) return null;
+  if (boostResult.engineSetChanged || boostResult.coverageUnknown) return null;
   const brand = tenant?.name || 'Marka';
   return {
     kind: 'case-study',
@@ -71,6 +83,19 @@ export async function createCaseStudyShare(tenantId, { boostRunId, now = Date.no
   return { token, expiresAt };
 }
 
+/**
+ * ⚠️ İşaret TÜRETİLİYOR, sabit değil: `renderCaseStudyHtml` "+" karakterini
+ *    şablona gömüyordu ve negatif delta public sayfada "+-14 puan" çıkıyordu.
+ *    `buildCaseStudyData` artık negatif deltada vaka üretmiyor, ama bu fonksiyon
+ *    DONMUŞ eski snapshot'ları da basıyor (SharedReport 120 gün canlı), yani
+ *    render katmanının kendi savunması olmalı.
+ */
+function isaretliDelta(deger) {
+  const n = Number(deger);
+  if (!Number.isFinite(n)) return '';
+  return n >= 0 ? `+${n}` : String(n);
+}
+
 /** Print-dostu vaka one-pager HTML'i (SAF). */
 export function renderCaseStudyHtml(snapshot, { appUrl = '' } = {}) {
   const s = snapshot || {};
@@ -103,15 +128,15 @@ export function renderCaseStudyHtml(snapshot, { appUrl = '' } = {}) {
     <div class="before"><div class="tag">Önce</div><div class="n">%${esc(s.beforePct)}</div></div>
     <div style="font-size:28px;color:#cbd5e1;">→</div>
     <div class="after"><div class="tag">Sonra</div><div class="n">%${esc(s.afterPct)}</div></div>
-    <div class="delta">+${esc(s.deltaPct)} puan</div>
+    <div class="delta">${esc(isaretliDelta(s.deltaPct))} puan</div>
   </div>
   <div class="meta">
-    AI yanıtlarında marka görünürlüğü ${s.days != null ? `<b>${esc(s.days)} günde</b> ` : ''}%${esc(s.beforePct)}'ten %${esc(s.afterPct)}'e çıktı —
+    AI yanıtlarında marka görünürlüğü ${s.days != null ? `<b>${esc(s.days)} günde</b> ` : ''}%${esc(s.beforePct)}'ten %${esc(s.afterPct)}'e çıktı;
     ${sig}.<br>
     Ölçüm: ${esc(s.measuredQueries || 0)} hedef sorgu${s.sampleRuns ? `, ${esc(s.sampleRuns)} tarama` : ''}. Yöntem: aynı marka-nötr sorgularla çoklu-motor AI taraması, deploy öncesi/sonrası.
     ${queries ? `<div style="margin-top:12px;"><div class="tag">Hedef sorgular</div><ul>${queries}</ul></div>` : ''}
   </div>
-  <div class="foot">Doğrulanmış GEO — ${appUrl ? `<a href="${esc(appUrl)}">${esc(String(appUrl).replace(/^https?:\/\//, ''))}</a> · ` : ''}uydurma yok, gerçek tarama verisi. ${s.verifiedAt ? `Doğrulanma: ${esc(String(s.verifiedAt).slice(0, 10))}` : ''}</div>
+  <div class="foot">Doğrulanmış GEO · ${appUrl ? `<a href="${esc(appUrl)}">${esc(String(appUrl).replace(/^https?:\/\//, ''))}</a> · ` : ''}uydurma yok, gerçek tarama verisi. ${s.verifiedAt ? `Doğrulanma: ${esc(String(s.verifiedAt).slice(0, 10))}` : ''}</div>
 </div></body></html>`;
 }
 

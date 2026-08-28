@@ -99,18 +99,29 @@ test('verifyBoostDeployment: eski JSON-LD ve llms.txt yeni Boostu DEPLOYED yapma
   assert.match(run.verifyNote, /güncel içerikle eşleşmiyor/);
 });
 
-test('measureBoostImpact: 7g sonrası görünürlük arttı → VERIFIED', async () => {
+test('measureBoostImpact: 7g sonrası görünürlük arttı + motor seti AYNI → VERIFIED', async () => {
   const deployedAt = new Date(Date.now() - 8 * 86_400_000); // 8 gün önce
   prisma.__seed('boostRun', [{
     id: 'b3', tenantId: 't1', status: 'DEPLOYED', source: 'ASSET_GENERATION',
     targetQueries: [Q], focusTopics: [], beforeAssets: [], afterAssets: [],
     deployedAt, baselineQueries: { [Q]: { query: Q, visible: 1, total: 3, rate: 1 / 3 } },
   }]);
-  // deploy'dan ≥7g SONRA alınan haftalık metrik: %100 görünürlük
-  prisma.__seed('citationMetric', [{
-    id: 'm1', tenantId: 't1', score: 100, scannedAt: new Date(),
-    competitorMentions: {}, selfMentions: { runs: runs(Q, 3, 3) },
-  }]);
+  /* ⚠️ FİKSTÜR 08-28'de GENİŞLETİLDİ: eskiden yalnız deploy SONRASI metrik
+     seed'leniyordu, yani deploy anındaki motor kırılımı hiç yoktu ve test
+     "kapsamı ölçemediğimiz koşuda da VERIFIED verilir" davranışını
+     doğruluyordu. Kapsam artık VERIFIED'in ön koşulu, fikstür de gerçek
+     üretim akışını (deploy anında bir tam tarama VARDIR) taklit ediyor. */
+  const be = (skor) => ({ gemini: { score: skor, label: 'Gemini', totalRuns: 3 } });
+  prisma.__seed('citationMetric', [
+    { // deploy anındaki tarama: taban kırılımı
+      id: 'm0', tenantId: 't1', score: 33, scannedAt: new Date(deployedAt.getTime() - 3_600_000),
+      competitorMentions: {}, selfMentions: { runs: runs(Q, 1, 3), byEngine: be(33) },
+    },
+    { // deploy'dan ≥7g SONRA alınan haftalık metrik: %100 görünürlük
+      id: 'm1', tenantId: 't1', score: 100, scannedAt: new Date(),
+      competitorMentions: {}, selfMentions: { runs: runs(Q, 3, 3), byEngine: be(100) },
+    },
+  ]);
 
   const out = await measureBoostImpact('b3');
   assert.equal(out.status, 'VERIFIED');
@@ -121,6 +132,59 @@ test('measureBoostImpact: 7g sonrası görünürlük arttı → VERIFIED', async
   assert.ok(run.impact.measuredAt);
   assert.equal(run.impact.queries[0].before, 0.33);
   assert.equal(run.impact.queries[0].after, 1);
+  assert.equal(run.impact.coverageUnknown, false, 'kapsam ölçüldüğü hâlde belirsiz işaretlendi');
+});
+
+test('⚠️⚠️ measureBoostImpact: taban taramasının MOTOR KIRILIMI yoksa VERIFIED YOK ("ölçemedim" ≠ "değişmedi")', async () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ: `baselineMetric` bulunamayınca `compareCommonEngines(null, …)`
+     boş nesne döndürüyor ve `engineSetChanged:false` çıkıyor. Kapı bunu "motor
+     seti değişmemiş" diye okuyup VERIFIED veriyordu; oysa taban kırılımı elde
+     olmadığı için kompozisyon değişimi ÖLÇÜLEMİYOR.
+     Zincir: VERIFIED -> "✓ Doğrulanmış sonuç" -> vaka çalışması public linki ->
+     `assessGuarantee` "garanti karşılandı, iade hakkı yok".
+     ⚠️ `run.baselineQueries` DOLU (deploy anında yazılmış), yani per-sorgu etki
+        hesaplanabiliyor; kapatılan tam olarak bu yol. */
+  const deployedAt = new Date(Date.now() - 8 * 86_400_000);
+  prisma.__seed('boostRun', [{
+    id: 'b-kapsamsiz', tenantId: 't1', status: 'DEPLOYED', source: 'ASSET_GENERATION',
+    targetQueries: [Q], focusTopics: [], beforeAssets: [], afterAssets: [],
+    deployedAt, baselineQueries: { [Q]: { query: Q, visible: 1, total: 3, rate: 1 / 3 } },
+  }]);
+  // Yalnız deploy SONRASI tarama var: deploy anındaki motor kırılımı elde yok.
+  prisma.__seed('citationMetric', [{
+    id: 'm-kapsamsiz', tenantId: 't1', score: 100, scannedAt: new Date(),
+    competitorMentions: {}, selfMentions: { runs: runs(Q, 3, 3), byEngine: { gemini: { score: 100, label: 'Gemini', totalRuns: 3 } } },
+  }]);
+
+  const out = await measureBoostImpact('b-kapsamsiz');
+  assert.equal(out.impact.verdict, 'improved', 'per-sorgu artış ham olarak duruyor (şeffaflık)');
+  assert.equal(out.status, 'DEPLOYED', 'kapsam ölçülemezken VERIFIED verildi');
+  const run = await prisma.boostRun.findUnique({ where: { id: 'b-kapsamsiz' } });
+  assert.equal(run.status, 'DEPLOYED');
+  assert.equal(run.verifiedAt, undefined, 'doğrulama zamanı yazıldı');
+  assert.equal(run.impact.coverageUnknown, true);
+  assert.match(run.verifyNote, /kapsamı doğrulanamadı/);
+});
+
+test('kapsam ölçülemezken DÜŞÜŞ de rollback önermiyor (belirsizlik simetrik)', async () => {
+  /* Aynı belirsizlik iki yönde de aynı cevabı gerektirir: tek yönlü uygulamak
+     (yalnız artışı engellemek) hatanın kendisiydi. */
+  const deployedAt = new Date(Date.now() - 8 * 86_400_000);
+  prisma.__seed('boostRun', [{
+    id: 'b-kapsamsiz-dusus', tenantId: 't1', status: 'DEPLOYED', source: 'ASSET_GENERATION',
+    targetQueries: [Q], focusTopics: [], beforeAssets: [], afterAssets: [],
+    deployedAt, baselineQueries: { [Q]: { query: Q, visible: 3, total: 3, rate: 1 } },
+  }]);
+  prisma.__seed('citationMetric', [{
+    id: 'm-kapsamsiz-dusus', tenantId: 't1', score: 0, scannedAt: new Date(),
+    competitorMentions: {}, selfMentions: { runs: runs(Q, 0, 3), byEngine: { gemini: { score: 0, label: 'Gemini', totalRuns: 3 } } },
+  }]);
+
+  const out = await measureBoostImpact('b-kapsamsiz-dusus');
+  assert.equal(out.impact.verdict, 'worse');
+  const run = await prisma.boostRun.findUnique({ where: { id: 'b-kapsamsiz-dusus' } });
+  assert.match(run.verifyNote, /kapsamı doğrulanamadı/);
+  assert.doesNotMatch(run.verifyNote, /geri almayı/, 'ölçemediğimiz düşüşe rollback öneriliyor');
 });
 
 test('measureBoostImpact: deploy baseline yoksa sonraki görünürlük VERIFIED yapmaz', async () => {
@@ -202,4 +266,38 @@ test('measureBoostImpact: henüz 7 gün geçmedi → too_early (durum değişmez
   const out = await measureBoostImpact('b4');
   assert.equal(out.reason, 'too_early');
   assert.equal((await prisma.boostRun.findUnique({ where: { id: 'b4' } })).status, 'DEPLOYED');
+});
+
+test('⚠️⚠️ GARANTİ: kapsamı ÖLÇÜLEMEMİŞ boost da "karşılandı" demiyor', async () => {
+  /* ⚠️⚠️ NEDEN VAR (2026-08-28). Kapı yalnız `engineSetChanged`e bakıyordu,
+     yani "kapsam DEĞİŞTİ" durumuna. İkinci durum, "kapsamı ÖLÇEMEDİM"
+     (`coverageUnknown`: taban taramasının motor kırılımı yok,
+     `compareCommonEngines` boş dönüyor) SESSİZCE geçiyordu.
+     Zincirin ucunda para var: `status:'met'` -> "garanti karşılandı" ->
+     `eligibleForRefund:false`. Yani iade hakkı doğmuş müşteri hakkından
+     ediliyordu. Dosyanın kendi ölçütü ikisini de kapsıyor: aynı belirsizlik
+     iki yönde de aynı cevabı gerektirir.
+     ⚠️ Kaynak yeni kayıtlarda kapandı (`verifyBoostDeployment` artık kapsamı
+        ölçemediğinde VERIFIED vermiyor); bu kapı DÜZELTMEDEN ÖNCE oluşmuş,
+        veritabanında duran VERIFIED kayıtlar için ikinci katman. */
+  const { assessGuarantee } = await import('../services/growth/guarantee.js');
+
+  /* Garantiyi normalde KARŞILAYAN bir sonuç: yalnız kapsam bayrağı değişiyor. */
+  const temel = {
+    status: 'VERIFIED', deltaPct: 22, significant: true, measuredQueries: 12,
+    engineSetChanged: false,
+  };
+  assert.equal(assessGuarantee(temel).status, 'met', 'temel senaryo garantiyi karşılamalı (test kurulumu bozuk)');
+
+  const olcemedim = assessGuarantee({ ...temel, coverageUnknown: true });
+  assert.equal(olcemedim.status, 'no_data', 'kapsamı ölçülememiş boost hâlâ "karşılandı" diyor');
+  assert.equal(olcemedim.eligibleForRefund, false);
+  assert.equal(olcemedim.needsRemeasure, true, 'yeniden ölçüm istenmiyor; müşteri hakkını nasıl arayacağını bilemez');
+  assert.match(olcemedim.headline, /doğrulanamadı/, 'başlık "değişti" diyor; ölçememekle değişmek ayrı şeyler');
+
+  /* Eski dal bozulmamış olmalı ve İKİ DAL AYRI cümle kurmalı. */
+  const degisti = assessGuarantee({ ...temel, engineSetChanged: true });
+  assert.equal(degisti.status, 'no_data');
+  assert.match(degisti.headline, /değişti/);
+  assert.notEqual(degisti.detail, olcemedim.detail, 'iki farklı durum aynı cümleyi kuruyor');
 });

@@ -142,6 +142,73 @@ test('renderHealthReportHtml: snapshot.result → sonuç bloğu basar (#7)', () 
   assert.match(html, /\+35 puan/);
 });
 
+/* ═══════ 2026-08-28: public rapor da kıyaslanabilirlik kapılarından geçiyor ═══════ */
+
+test('⚠️⚠️ motor seti değişmişken "Doğrulanmış sonuç" bloğu BASILMIYOR', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ: `summarizeBoostResult` motor-seti bayrağını özete taşıyor ve
+     `services/growth/guarantee.js` onu okuyup "netleşmedi" diyor; bu dosya
+     OKUMUYORDU. Panel "garanti durumu netleşmedi" derken aynı kiracının giriş
+     gerektirmeyen public linki "✓ Doğrulanmış sonuç %20 -> %38" diyordu. */
+  const html = renderHealthReportHtml({
+    tenant: { name: 'X', url: 'https://x.com' },
+    result: { beforePct: 20, afterPct: 38, deltaPct: 18, measuredQueries: 4, days: 7, engineSetChanged: true },
+    visibility: {}, goals: [],
+  }, {});
+  assert.ok(!/Doğrulanmış sonuç/.test(html), 'Ölçüm kapsamı değişmişken doğrulanmış sonuç ilan ediliyor.');
+  assert.ok(!/%20 → %38/.test(html));
+});
+
+test('⚠️ kapsamı ÖLÇÜLEMEMİŞ boost da "Doğrulanmış sonuç" üretmiyor', () => {
+  /* "Değişmedi" ile "ölçemedim" farklı şeyler; ikisi de doğrulanmış sonuç değil. */
+  const html = renderHealthReportHtml({
+    tenant: { name: 'X', url: 'https://x.com' },
+    result: { beforePct: 20, afterPct: 38, deltaPct: 18, measuredQueries: 4, days: 7, coverageUnknown: true },
+    visibility: {}, goals: [],
+  }, {});
+  assert.ok(!/Doğrulanmış sonuç/.test(html));
+});
+
+test('⚠️ rakip ölçümü yokken "rakip ort. %0" değil tire basılıyor', () => {
+  const html = renderHealthReportHtml({
+    tenant: { name: 'X', url: 'https://x.com' },
+    visibility: { baseline: 10, current: 66, lift: 56 },
+    competitorGap: { current: null, avgCompetitor: null },
+    queryWins: { count: 0 }, goals: [],
+  }, {});
+  assert.ok(!/rakip ort\. %0/.test(html), 'Hiç ölçülmemiş rakip ortalaması %0 diye basılıyor.');
+  assert.match(html, /rakip ort\. —/);
+});
+
+test('⚠️ sorgu seti değişmişse GEO kartı "kıyaslanamaz" diyor + ilk ölçüm sayısı görünüyor', () => {
+  const html = renderHealthReportHtml({
+    tenant: { name: 'X', url: 'https://x.com' },
+    visibility: { baseline: 0, current: 40, lift: null, comparable: false },
+    querySet: { comparable: false, changed: true },
+    queryWins: { count: 0 },
+    newlyTracked: { count: 1 },
+    goals: [],
+  }, {});
+  assert.match(html, /kıyaslanamaz/);
+  assert.ok(!/%0 → %40/.test(html), 'Kıyaslanamaz taban→güncel hâlâ basılıyor.');
+  assert.match(html, /1 sorgu ilk kez ölçüldü/);
+  assert.ok(!/AI sizi öneriyor/.test(html), 'Kazanım olmadan "AI sizi öneriyor" yazıyor.');
+});
+
+test('⚠️ SERP kapsamı değişmişse public raporda "kıyaslanamaz" etiketi', () => {
+  const html = renderHealthReportHtml({
+    tenant: { name: 'X', url: 'https://x.com' },
+    visibility: {}, goals: [],
+    seo: {
+      serpRank: {
+        avgPosition: 3, rankedCount: 1, totalQueries: 2, trend: 'incomparable', delta: null,
+        comparison: { basis: null, queries: 0, previousRanked: 2, previousTotal: 2, reason: 'coverage_changed' },
+      },
+    },
+  }, {});
+  assert.match(html, /kapsam değişti; kıyaslanamaz \(2\/2 -&gt; 1\/2\)/);
+  assert.ok(!/sıra iyileşti/.test(html));
+});
+
 test('renderHealthReportHtml: snapshot.brand → özel marka + logo basar (white-label)', () => {
   const html = renderHealthReportHtml({
     tenant: { name: 'Müşteri', url: 'https://m.com' },
