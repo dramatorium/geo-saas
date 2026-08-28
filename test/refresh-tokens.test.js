@@ -103,3 +103,90 @@ test('revokeUserRefreshTokens: kullanıcının tüm aktif token\'larını iptal 
   const active = prisma.refreshToken.rows[0];
   await assert.rejects(() => rotateRefreshToken('x'), (e) => e.statusCode === 401);
 });
+
+/* ────────────────────────────────────────────────────────────────────────
+   ATOMİK ROTATE GUARD'IN YARIŞI
+
+   ⚠️⚠️ NEDEN EKLENDİ (2026-08-28 mutasyon kampanyası). Yukarıdaki yedi test
+      mutlu yol + SIRALI hata dallarını kapsıyordu; guard'ın var oluş sebebi olan
+      EŞZAMANLI çağrı hiç sınanmamıştı. Ölçülen mutasyon:
+        services/auth/refreshTokens.js:98
+        -  if (rotated.count !== 1) throw ...
+        +  if (false) throw ...
+      Süit 3246/3246 YEŞİL kaldı.
+
+   ⚠️⚠️ NEDEN AĞIR: aynı ham token'la gelen iki eşzamanlı istek `findUnique`ta
+      İKİSİ DE `rotatedAt: null` görüyor; koşullu `updateMany` yalnız birinde
+      `count: 1` dönüyor. Guard düşerse KAYBEDEN koşu da `issueRefreshToken`
+      çağırıyor ve tek sızmış token AYNI ailede İKİ canlı oturuma çatallanıyor.
+      Bu, hırsızlık savunmasının tamamını sessizce deliyor: reuse-tespiti
+      "rotated bir token TEKRAR geldi" varsayımına dayanıyor, ama çatallanmada
+      hırsızın elinde HİÇ kullanılmamış, taze bir token oluyor.
+
+   ⚠️ AYNI HATA SINIFI bu depoda bir kez daha çıktı: "tek yedek kod iki oturum
+      açabiliyordu" (services/auth/ikiAsamali.js, oku-değiştir-yaz). Desen
+      `test/ariza-idempotency.test.js`ten alındı.
+
+   ⚠️ DÜZENEK NOTU: `test/helpers/fakePrisma.js` `findUnique`ta satırı KLONLUYOR,
+      yani iki koşu gerçekten kendi anlık görüntüsüyle ilerliyor ve yarış gerçek
+      Postgres'teki gibi kuruluyor. Klonlama kalkarsa ikinci koşu REUSE dalına
+      düşer ve bu test yanlış şeyi ölçmeye başlar.
+   ──────────────────────────────────────────────────────────────────────── */
+
+test('⚠️⚠️ EŞZAMANLI iki yenileme: TAM OLARAK biri kazanıyor, aile ÇATALLANMIYOR', async () => {
+  const { rawToken, family } = await issueRefreshToken(U);
+
+  const sonuclar = await Promise.allSettled([
+    rotateRefreshToken(rawToken),
+    rotateRefreshToken(rawToken),
+  ]);
+
+  const kazanan = sonuclar.filter((s) => s.status === 'fulfilled');
+  const kaybeden = sonuclar.filter((s) => s.status === 'rejected');
+
+  assert.equal(kazanan.length, 1,
+    `eşzamanlı yenileme ${kazanan.length} kez başarılı oldu; tek sızmış token birden çok oturuma çatallanıyor`);
+  assert.equal(kaybeden.length, 1);
+  assert.equal(kaybeden[0].reason.statusCode, 401);
+  assert.equal(kaybeden[0].reason.details?.code, 'REFRESH_INVALID',
+    'yarışı kaybeden koşu 401 REFRESH_INVALID almalı (guard`ın kendi kodu)');
+
+  /* ⚠️ ASIL ÖLÇÜM BURADA: 401 dönmesi yetmez, YENİ SATIR ÜRETİLMEMİŞ olmalı.
+     Guard düşerse kaybeden koşu da `issueRefreshToken` çağırır ve ailede
+     ikinci bir canlı satır doğar. */
+  const aile = prisma.refreshToken.rows.filter((r) => r.family === family);
+  assert.equal(aile.length, 2, `ailede ${aile.length} satır var; beklenen 2 (eski rotated + TEK yeni)`);
+
+  const canli = aile.filter((r) => !r.rotatedAt && !r.revokedAt);
+  assert.equal(canli.length, 1, `ailede ${canli.length} canlı token var; tek sızmış token iki oturuma çatalladı`);
+  assert.equal(canli[0].tokenHash, hashRefreshToken(kazanan[0].value.rawToken),
+    'hayatta kalan satır kazananın döndürdüğü token değil');
+
+  const eski = aile.find((r) => r.tokenHash === hashRefreshToken(rawToken));
+  assert.ok(eski.rotatedAt, 'eski satır rotated damgası almamış');
+
+  /* ⚠️ Yarış HIRSIZLIK DEĞİL: aynı istemcinin iki isteği olabilir (ağ tekrarı,
+     iki sekme). Aileyi iptal edip kullanıcıyı atmıyoruz. */
+  const user = await prisma.user.findUnique({ where: { id: U } });
+  assert.equal(user.sessionVersion, 0, 'yarış hırsızlık sayıldı ve kullanıcı oturumları düşürüldü');
+});
+
+test('⚠️⚠️ yarıştan sonra REUSE tespiti hâlâ çalışıyor (savunma delinmedi)', async () => {
+  const { rawToken, family } = await issueRefreshToken(U);
+  await Promise.allSettled([rotateRefreshToken(rawToken), rotateRefreshToken(rawToken)]);
+
+  /* Sızmış ham token üçüncü kez geliyor: artık rotated, yani hırsızlık yanıtı. */
+  await assert.rejects(
+    () => rotateRefreshToken(rawToken),
+    (err) => {
+      assert.equal(err.statusCode, 401);
+      assert.equal(err.details?.code, 'REFRESH_REUSE', 'yarış sonrası reuse tespiti susmuş');
+      return true;
+    },
+  );
+
+  const aile = prisma.refreshToken.rows.filter((r) => r.family === family);
+  assert.ok(aile.every((r) => r.revokedAt), 'hırsızlık yanıtında ailenin tamamı iptal edilmedi');
+  const user = await prisma.user.findUnique({ where: { id: U } });
+  assert.equal(user.sessionVersion, 1, 'access JWT`leri düşüren sessionVersion artışı yok');
+});

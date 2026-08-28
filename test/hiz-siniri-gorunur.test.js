@@ -206,3 +206,120 @@ test('⚠️ ödeme kovasının ön eki BAŞKA bir kovayla paylaşılmıyor', ()
   const onekler = [...kaynak.matchAll(/makeStore\('([^']+)'\)/g)].map((m) => m[1]);
   assert.equal(new Set(onekler).size, onekler.length, `çakışan Redis ön eki: ${onekler.join(', ')}`);
 });
+
+/* ─────────────── KOVA TAVANLARI: HEPSİ, TEK TEK, GEREKÇELİ ───────────────
+
+   ⚠️⚠️ NEDEN EKLENDİ (2026-08-28 mutasyon kampanyası). Yukarıdaki nöbetçiler
+      yalnız `dashboardLimiter` ve `odemeBaslatmaLimiter` tavanlarını
+      sabitliyordu. Ölçülen mutasyon: `authLimiter`, `onboardingLimiter`,
+      `apiWriteLimiter`, `mcpLimiter` ve `tenantWriteLimiter` tavanları
+      100.000/dk yapıldı; süit 3246/3246 YEŞİL kaldı.
+
+   ⚠️⚠️ NEDEN GÖRÜNMEZ BİR ARIZA: hız sınırı gevşemesi hiçbir testi, hiçbir
+      göstergeyi kırmaz. `authLimiter` kaba kuvvetin tek İSTEK-KATMANI freni;
+      `mcpLimiter` KİMLİKSİZ ve her istekte tam tarama tetikliyor (tarama başına
+      120-240 sağlayıcı çağrısı); `apiWriteLimiter` landing'in public
+      audit/boost uçları. Yani tavanlar sessizce büyürse sonuç bir test
+      hatası olarak değil FATURA kalemi olarak görünür.
+
+   ⚠️ İDDİA "SAYI ŞU OLSUN" DEĞİL, "MERTEBE ŞU OLSUN". Sınırı ayarlamak serbest
+      kalmalı (panel maliyeti değişir, ürün kararı değişir); yasak olan tek şey
+      büyüklük mertebesini sessizce değiştirmek. Her satırın alt sınırı da var:
+      aşırı sıkı bir kova gerçek kullanıcıyı cezalandırır ve o da ölçülmüş bir
+      kusur sınıfı (bkz. `googleDonusLimiter` gerekçesi).
+
+   ⚠️ TABLO TÜM KOVALARI KAPSAMAK ZORUNDA (aşağıda ayrı bir test şart koşuyor).
+      Yeni bir limitleyici eklenip tabloya yazılmazsa süit kırmızıya döner;
+      "yeni kova sınırsız doğdu" hatası bu depoda bir kez ölçüldü (`/mcp`,
+      08-18: ne kimlik ne hız sınırı vardı).
+   ───────────────────────────────────────────────────────────────────────── */
+
+/** `export const <ad> = rateLimit({ ... })` gövdesini dengeli süslü parantezle çıkarır. */
+function kovaGovdesi(ad) {
+  const kaynak = oku('middleware/rateLimiters.js');
+  const bas = kaynak.indexOf(`export const ${ad} = rateLimit({`);
+  assert.ok(bas !== -1, `${ad} tanımı bulunamadı (yeniden adlandırıldı mı?)`);
+  let derinlik = 0;
+  let i = kaynak.indexOf('{', bas);
+  for (; i < kaynak.length; i += 1) {
+    if (kaynak[i] === '{') derinlik += 1;
+    else if (kaynak[i] === '}') { derinlik -= 1; if (derinlik === 0) break; }
+  }
+  return kaynak.slice(bas, i + 1);
+}
+
+/** Kaynaktaki tüm `export const X = rateLimit(` adları. */
+function tumKovalar() {
+  return [...oku('middleware/rateLimiters.js').matchAll(/export const (\w+) = rateLimit\(/g)].map((m) => m[1]);
+}
+
+const KOVA_SINIRLARI = Object.freeze({
+  edgeLimiter: { alt: 1000, ust: 20000, gerekce: 'IP başına asset/llms.txt OKUMA; yüksek trafikli public yüzey, iş yapmıyor. 1000`in altı gerçek bir sitenin trafiğini keser, 20.000`in üstü kovayı anlamsız kılar.' },
+  dashboardLimiter: { alt: 150, ust: 1000, gerekce: 'Panel açılışı bu kovada 15 istek harcıyor (ölçüldü). 150 = 10 açılış; 1000`in üstünde kova kötüye kullanımı bağlamaz.' },
+  onboardingLimiter: { alt: 3, ust: 20, gerekce: 'Her istek sitenin TÜM kurulumunu kuyruğa alıyor (site çekimi + sınıflama + LLM`ler + sorgu üretimi + rakip keşfi + ilk atıf taraması). 3`ün altı hatalı adres girip düzelten kullanıcıyı keser; 20`nin üstü tek hesaba dakikada 20 kurulum yaktırır.' },
+  authLimiter: { alt: 5, ust: 60, gerekce: 'Kaba kuvvetin tek İSTEK-KATMANI freni (public register/login/reset/refresh). 5`in altı parolasını yanlış yazan kullanıcıyı kilitler; 60`ın üstü saniyede 1 denemeye izin verir ve tek doğal fren bcrypt maliyeti kalır.' },
+  googleDonusLimiter: { alt: 10, ust: 120, gerekce: 'Google girişinin DÖNÜŞ ayakları; bir giriş 3 istek harcıyor ve pahalı yol yalnız geçerli `state` JWT`siyle açılıyor. 10`un altı ortak IP`de (ofis NAT/CGNAT) girişi keser, 120`nin üstü gereksiz.' },
+  apiWriteLimiter: { alt: 5, ust: 60, gerekce: 'Landing`in public compute-ağır uçları (audit/boost), IP başına ve KİMLİKSİZ. Her istek tam bir site taraması açıyor. 5`in altı gerçek ziyaretçiyi keser; 60`ın üstü doğrudan fatura kalemi.' },
+  apiReadLimiter: { alt: 20, ust: 300, gerekce: 'Public okuma uçları (routes/api.js), IP başına. 20`nin altı ortak IP`yi cezalandırır, 300`ün üstü kovayı anlamsız kılar.' },
+  mcpLimiter: { alt: 3, ust: 60, gerekce: '`/mcp` KİMLİKSİZ ve her istek içeriden tam tarama açıyor (tarama başına 120-240 sağlayıcı çağrısı). Meşru bir ajan saniyede onlarca tarama açmaz. 60`ın üstü kimliksiz birine sınırsız sağlayıcı kotası vermek demek.' },
+  makbuzLimiter: { alt: 20, ust: 300, gerekce: 'Teşekkür sayfasının makbuz doğrulaması; sayfa ucu bir kez çağırıyor. Jeton 256 bit, kaba kuvvet konu dışı. Alt sınır ödeme dönüşünü kaybetmemek için.' },
+  odemeBaslatmaLimiter: { alt: 5, ust: 30, gerekce: 'Her çağrı İKİ kalıcı yan etki üretiyor (iyzico isteği + PENDING Payment satırı). 5`in altı kart reddi sonrası tekrar denemeyi keser; 30`un üstü kalıcı yan etkiyi frenlemez.' },
+  tenantWriteLimiter: { alt: 10, ust: 120, gerekce: 'Panelin tenant YAZMA uçları (profil/tarama/sorgular), JWT anahtarlı. 10`un altı sihirbazı ve toplu sorgu düzenlemesini keser; 120`nin üstü yazma yükünü frenlemez.' },
+});
+
+for (const [ad, { alt, ust, gerekce }] of Object.entries(KOVA_SINIRLARI)) {
+  test(`⚠️⚠️ ${ad} tavanı mertebesinde (${alt}-${ust}/dk)`, () => {
+    const govde = kovaGovdesi(ad);
+    const ham = govde.match(/max:\s*([\w.]+)/)?.[1];
+    assert.ok(ham, `${ad}: max okunamadı`);
+    const max = Number(ham);
+    assert.ok(Number.isFinite(max),
+      `${ad}: max sabit sayı değil (${ham}). Ortam değişkenine taşındıysa sınırı env şemasında (min/max) kilitle.`);
+    assert.ok(max >= alt && max <= ust,
+      `${ad} ${max}/dk, beklenen aralık ${alt}-${ust}/dk.\n  ${gerekce}\n`
+      + '  Sayıyı ayarlamak serbest; MERTEBEYİ değiştiriyorsan bu satırı gerekçesiyle güncelle.');
+  });
+}
+
+test('⚠️⚠️ TABLO tüm kovaları kapsıyor (sınırsız doğan yeni kova olmasın)', () => {
+  /* ⚠️ `/mcp` 08-18`de tam böyle doğdu: ne kimlik ne hız sınırı. Yeni bir kova
+     tabloya yazılmadan eklenemesin diye kapsam KAYNAKTAN türetiliyor. */
+  const kaynaktakiler = tumKovalar();
+  assert.ok(kaynaktakiler.length >= 10, `yalnız ${kaynaktakiler.length} kova bulundu; ayrıştırma bozulmuş olabilir`);
+
+  /* `beaconLimiter` bilerek DIŞARIDA: tavanı env`den geliyor (aşağıda ayrı test). */
+  const kapsamsiz = kaynaktakiler.filter((ad) => ad !== 'beaconLimiter' && !(ad in KOVA_SINIRLARI));
+  assert.deepEqual(kapsamsiz, [],
+    `Sınırı kilitlenmemiş kova: ${kapsamsiz.join(', ')}. KOVA_SINIRLARI tablosuna alt/üst sınır ve GEREKÇE yaz.`);
+
+  const olu = Object.keys(KOVA_SINIRLARI).filter((ad) => !kaynaktakiler.includes(ad));
+  assert.deepEqual(olu, [], `Tabloda karşılığı olmayan kova: ${olu.join(', ')} (silinmiş/yeniden adlandırılmış)`);
+});
+
+test('⚠️⚠️ beaconLimiter tavanı ENV`den ve ENV şeması sınırlı', () => {
+  /* Tek env-sürücülü kova. Sayıyı kodda aramak yanlış yer; asıl kapı şema. */
+  assert.match(kovaGovdesi('beaconLimiter'), /max:\s*env\.BEACON_RATE_MAX/,
+    'beacon tavanı env`den okunmuyor; operatör ayarı kod değişikliği ister hâle gelmiş');
+  const env = oku('config/env.js');
+  const blok = env.slice(env.indexOf('BEACON_RATE_MAX: {'), env.indexOf('BEACON_RATE_MAX: {') + 400);
+  const varsayilan = Number(blok.match(/default:\s*(\d+)/)?.[1]);
+  const semaTavani = Number(blok.match(/max:\s*(\d+)/)?.[1]);
+  assert.ok(varsayilan >= 10 && varsayilan <= 600,
+    `BEACON_RATE_MAX varsayılanı ${varsayilan}: tenant başına meşru beacon hacmi tek hanelidir, mertebe korunmalı`);
+  assert.ok(semaTavani <= 5000,
+    `BEACON_RATE_MAX şema tavanı ${semaTavani}: operatör ayarıyla atıf tablosu şişirilebilir hâle gelmiş`);
+});
+
+test('⚠️⚠️ PENCERE 60 saniye ve hiçbir kova onu ezmiyor', () => {
+  /* ⚠️ Tavan tek başına anlam taşımıyor: `max` sabit kalıp `windowMs` 1 saniyeye
+     düşerse aynı kova 60 KAT gevşer ve yukarıdaki tavan testlerinin hepsi yeşil
+     kalır. Sessiz gevşetmenin ikinci yolu bu. */
+  const kaynak = oku('middleware/rateLimiters.js');
+  const taban = kaynak.slice(kaynak.indexOf('const base = {'), kaynak.indexOf('export const edgeLimiter'));
+  const pencere = Number(String(taban.match(/windowMs:\s*([\d_]+)/)?.[1] || '').replace(/_/g, ''));
+  assert.equal(pencere, 60000, `ortak pencere ${pencere} ms; tavanların hepsi "dakikada" varsayımına dayanıyor`);
+
+  const ezenler = tumKovalar().filter((ad) => /windowMs/.test(kovaGovdesi(ad)));
+  assert.deepEqual(ezenler, [],
+    `Bu kovalar ortak pencereyi eziyor: ${ezenler.join(', ')}. Pencere değişirse tavan da yeniden gerekçelendirilmeli.`);
+});

@@ -29,9 +29,93 @@
  *    değiştiriyorsa geri alma o değişikliği çözmez. Bu depoda `applyData`
  *    değerleri değiştirmiyor, YENİSİYLE değiştiriyor; desen değişirse burayı
  *    derin yedeğe çevir.
+ *
+ * ⚠️⚠️ ŞEMAYA BAĞLANDI (2026-08-28). Düzenek eskiden HER `create`de satıra
+ *    `createdAt`/`updatedAt` damgalıyordu, yani ŞEMADA OLMAYAN bir kolonu VAR
+ *    gibi gösteriyordu. Ölçülen sonuç: `services/studio/deploymentService.js`
+ *    `DeploymentVerification` üzerinde `orderBy: { createdAt }` çağırıyordu
+ *    (o modelde zaman damgası `checkedAt`), gerçek Prisma
+ *    PrismaClientValidationError fırlatıyor ama süit yeşil kalıyordu.
+ *    Aynı turda dört sapma birden kapatıldı:
+ *      · zaman damgaları TABLO BAZLI: şemada `@default(now())` olan kolonlar
+ *        yazılıyor, olmayanlar UYDURULMUYOR,
+ *      · `orderBy` şemada olmayan bir kolona verilirse düzenek FIRLATIYOR,
+ *      · `NOT`/`AND`/`OR` gerçekten uygulanıyor (`NOT` sessizce AND oluyordu),
+ *      · `Json?` kolonuna `where` içinde düz `null` verilirse FIRLATIYOR
+ *        (gerçek Prisma `JsonNullableFilter`da düz null kabul etmiyor).
+ *    Kolon listesi `prisma/schema.prisma`dan okunuyor; üretilmiş istemciye
+ *    bağlanmıyoruz (bkz. `prismaNullSentineliMi` notu: bu yardımcı
+ *    `prisma generate` çalışmamış bir ağaçta da koşabilmeli).
+ * ⚠️ Sapma nöbetçisi: `test/sahte-prisma-sapmasi.test.js` (sahtede tanımlı her
+ *    tablo gerçek istemcide de var + yukarıdaki dört davranış).
  */
 
 import crypto from 'crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SEMA_YOLU = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../prisma/schema.prisma',
+);
+
+/**
+ * `prisma/schema.prisma` -> Map(istemciAnahtari -> {
+ *    ad, kolonlar, jsonNullable, simdiVarsayilanlari, guncellemeDamgasi }).
+ *
+ * ⚠️ Delege adı kuralı: model adının YALNIZ ilk harfi küçültülür
+ *    (`WordPressInstallation` -> `wordPressInstallation`). Prisma'nın kuralı bu;
+ *    tamamını küçültmek 2026-08-28'de üretimde 500'e mal oldu.
+ * ⚠️ İlişki alanları da "kolon" sayılıyor. Bilinçli: `orderBy` denetimini
+ *    YANLIŞ POZİTİF vermeyecek yönde tutmak, eksik yakalamaktan iyi.
+ * ⚠️ Şema okunamazsa boş harita dönüyor ve tüm denetimler devre dışı kalıyor
+ *    (düzenek, şema dosyası olmayan bir ağaçta testi kırmasın).
+ */
+function semaModelleri() {
+  const cikti = new Map();
+  let ham;
+  try { ham = readFileSync(SEMA_YOLU, 'utf8'); } catch { return cikti; }
+  let aktif = null;
+  for (const rawLine of ham.split('\n')) {
+    const line = rawLine.replace(/\/\/.*$/, '');
+    const model = line.match(/^\s*model\s+(\w+)\s*\{/);
+    if (model) {
+      aktif = {
+        ad: model[1],
+        kolonlar: new Set(),
+        jsonNullable: new Set(),
+        simdiVarsayilanlari: new Set(),
+        guncellemeDamgasi: null,
+      };
+      cikti.set(model[1][0].toLowerCase() + model[1].slice(1), aktif);
+      continue;
+    }
+    if (!aktif) continue;
+    if (/^\s*\}/.test(line)) { aktif = null; continue; }
+    const alan = line.match(/^\s{2,}(\w+)\s+\S/);
+    if (!alan) continue;
+    aktif.kolonlar.add(alan[1]);
+    /* ⚠️ `Json?` kolonları ayrıca işaretleniyor: `where` içinde onlara düz `null`
+       verilmesi gerçek Prisma'da geçersiz (bkz. `jsonNullFiltresiniDenetle`). */
+    if (/^\s{2,}\w+\s+Json\?/.test(line)) aktif.jsonNullable.add(alan[1]);
+    /* ⚠️ `@default(now())` alanlarının TAMAMI toplanıyor, yalnız `createdAt`
+       değil. `DeploymentVerification.checkedAt` tam da bu yüzden boş kalıyordu:
+       gerçek Prisma onu yazıyor, düzenek yazmıyordu ve o kolona göre sıralayan
+       kod testte "tesadüfen" doğru çalışıyordu. */
+    if (/@default\(now\(\)\)/.test(line)) aktif.simdiVarsayilanlari.add(alan[1]);
+    // `@updatedAt` taşıyan alanın ADI kaydediliyor: her yazımda Prisma onu tazeliyor.
+    if (/@updatedAt\b/.test(line)) aktif.guncellemeDamgasi = alan[1];
+  }
+  return cikti;
+}
+
+const SEMA = semaModelleri();
+
+/** Sahte tablo adına karşılık gelen şema modeli (yoksa null: denetim atlanır). */
+function semaModeli(tabloAdi) {
+  return SEMA.get(tabloAdi) || null;
+}
 
 let seq = 0;
 function nextSeq() {
@@ -76,14 +160,31 @@ function esitMi(a, b) {
   return a === b;
 }
 
+/** Satırda hiç yazılmamış kolon Postgres'te NULL'dur; karşılaştırmada öyle sayılıyor. */
+function bosMu(rowValue) {
+  return rowValue === null || rowValue === undefined;
+}
+
 /** Evaluate one field condition (scalar equality or nested operator object). */
 function matchField(rowValue, condition) {
-  if (condition === null) return rowValue === null || rowValue === undefined;
+  /* ⚠️ `undefined` KOŞUL = "koşul verilmedi" (gerçek Prisma onu YOK SAYIYOR).
+     Düzenek eskiden `rowValue === undefined` karşılaştırması yapıyordu, yani
+     yanlışlıkla `undefined` geçen bir filtre üründe hiçbir şeyi süzmezken
+     testte HER ŞEYİ süzüyordu. */
+  if (condition === undefined) return true;
+  /* ⚠️ `Prisma.DbNull` / `JsonNull` / `AnyNull` sentinelleri OKUMA yolunda da
+     NULL demek (2026-08-28). Eskiden yalnız YAZMA yolunda çözülüyorlardı;
+     `{ not: Prisma.DbNull }` filtresi sentinel NESNESİYLE karşılaştırıldığı
+     için NULL satırları da "null değil" sayıyordu, yani doğru yazılmış Prisma
+     kodunu düzenek yanlış ölçüyordu. */
+  if (prismaNullSentineliMi(condition)) return bosMu(rowValue);
+  if (condition === null) return bosMu(rowValue);
   if (typeof condition === 'object' && !(condition instanceof Date)) {
-    return Object.entries(condition).every(([op, operand]) => {
+    return Object.entries(condition).every(([op, hamOperand]) => {
+      const operand = prismaNullSentineliMi(hamOperand) ? null : hamOperand;
       switch (op) {
-        case 'equals': return esitMi(rowValue, operand);
-        case 'not': return !esitMi(rowValue, operand);
+        case 'equals': return operand === null ? bosMu(rowValue) : esitMi(rowValue, operand);
+        case 'not': return operand === null ? !bosMu(rowValue) : !esitMi(rowValue, operand);
         case 'gt': return rowValue > operand;
         case 'gte': return rowValue >= operand;
         case 'lt': return rowValue < operand;
@@ -124,8 +225,33 @@ function selectUygula(row, select) {
   return out;
 }
 
+/**
+ * `where` değerlendirmesi.
+ *
+ * ⚠️⚠️ `NOT` / `AND` / `OR` GERÇEKTEN UYGULANIYOR (2026-08-28). Öncesinde bu
+ *    anahtarlar aşağıdaki "bileşik benzersiz kısayolu" dalına düşüyordu ve
+ *    sessizce AND gibi yorumlanıyordu, yani `NOT` ifadesinin ANLAMI TERSİNE
+ *    dönüyordu. Ölçülen sonuç: `impactService.findDeploymentsReadyForImpact`
+ *    baseline'ı OLAN değil OLMAYAN satırları getiriyordu, ürün kodundaki
+ *    ikinci savunma onları eliyordu ve fonksiyon testte HER ZAMAN boş dizi
+ *    dönüyordu; olumlu davranış hiç sınanmamıştı. Bu, sessizce YANLIŞ cevap
+ *    veren en tehlikeli düzenek biçimi: test yeşil, ürün ölçmüyor.
+ * ⚠️ `NOT: [a, b]` = "hiçbiri doğru değil" (Prisma semantiği: NOT a AND NOT b).
+ */
 function matchWhere(row, where = {}) {
   return Object.entries(where).every(([field, condition]) => {
+    if (field === 'NOT') {
+      const kosullar = Array.isArray(condition) ? condition : [condition];
+      return kosullar.every((k) => !matchWhere(row, k));
+    }
+    if (field === 'AND') {
+      const kosullar = Array.isArray(condition) ? condition : [condition];
+      return kosullar.every((k) => matchWhere(row, k));
+    }
+    if (field === 'OR') {
+      const kosullar = Array.isArray(condition) ? condition : [condition];
+      return kosullar.some((k) => matchWhere(row, k));
+    }
     if (
       row[field] === undefined
       && condition
@@ -158,6 +284,63 @@ function prismaNullSentineliMi(value) {
     && /^Prisma\.(Db|Json|Any)Null$/.test(String(value));
 }
 
+/**
+ * `Json?` kolonuna DÜZ `null` FİLTRESİ gerçek Prisma'da GEÇERSİZ.
+ *
+ * ⚠️⚠️ NEDEN FIRLATIYOR (2026-08-28). Üretilen sözleşme:
+ *    `JsonNullableFilter.equals/not` yalnız
+ *    `InputJsonValue | JsonFieldRefInput | JsonNullValueFilter` kabul ediyor;
+ *    düz `null` YOK (karşılaştırma: `StringNullableFilter` düz null'u açıkça
+ *    kabul ediyor). Yani `where: { impactBaseline: null }` üretimde
+ *    PrismaClientValidationError veriyor ve o kod yolu HİÇ koşmuyor.
+ *    Düzenek bunu sessizce kabul ettiği sürece sınıf yalnız statik taramayla
+ *    (`test/prisma-json-null.test.js`) yakalanabiliyordu; artık DAVRANIŞSAL
+ *    olarak da yakalanıyor.
+ * ⚠️ Doğru yazım `Prisma.DbNull` / `Prisma.JsonNull` / `Prisma.AnyNull`;
+ *    sentineller `prismaNullSentineliMi` ile tanınıp NULL sayılıyor.
+ * ⚠️ Model bilinmiyorsa (şema okunamadı, tablo şemada yok) denetim ATLANIYOR.
+ */
+function jsonNullFiltresiniDenetle(model, field, condition) {
+  if (!model || !model.jsonNullable.has(field)) return;
+  const duzNull = condition === null
+    || (
+      condition
+      && typeof condition === 'object'
+      && !(condition instanceof Date)
+      && !prismaNullSentineliMi(condition)
+      && ('equals' in condition || 'not' in condition)
+      && (condition.equals === null || condition.not === null)
+    );
+  if (!duzNull) return;
+  throw new Error(
+    `fakePrisma: ${model.ad}.${field} bir \`Json?\` kolonu; \`where\` içinde düz `
+    + '`null` kullanılamaz. Gerçek Prisma burada PrismaClientValidationError '
+    + 'fırlatır. Doğru yazım: `{ not: Prisma.DbNull }` / `{ equals: Prisma.DbNull }`.',
+  );
+}
+
+/**
+ * Sorgu başına BİR KEZ koşan `where` sözleşme denetimi.
+ *
+ * ⚠️⚠️ SATIR BAŞINA DEĞİL, SORGU BAŞINA. İlk yazımda denetim `matchWhere`
+ *    içindeydi ve tablo BOŞKEN hiç çalışmıyordu (`rows.filter` geri çağrıyı hiç
+ *    çağırmıyor). Gerçek Prisma sorguyu satırlara bakmadan doğruluyor; boş
+ *    tabloda sessiz kalan bir denetim, kusurun en sık görüldüğü yerde (yeni
+ *    kurulmuş bir kiracı, temiz bir test) tam olarak kör kalırdı.
+ */
+function whereDenetle(where, model) {
+  if (!model || !where || typeof where !== 'object') return;
+  for (const [field, condition] of Object.entries(where)) {
+    if (field === 'NOT' || field === 'AND' || field === 'OR') {
+      for (const alt of (Array.isArray(condition) ? condition : [condition])) {
+        whereDenetle(alt, model);
+      }
+      continue;
+    }
+    jsonNullFiltresiniDenetle(model, field, condition);
+  }
+}
+
 /** Apply a Prisma `data` object to a stored row in place. */
 function applyData(row, data) {
   for (const [field, value] of Object.entries(data)) {
@@ -169,6 +352,42 @@ function applyData(row, data) {
     }
     row[field] = value;
   }
+}
+
+/**
+ * Şemada `@default(now())` olan kolonları (+ `@updatedAt`) satıra yazar.
+ *
+ * ⚠️⚠️ TABLO BAZLI, KOŞULSUZ DEĞİL (2026-08-28). Eskiden her satıra
+ *    `createdAt`/`updatedAt` yazılıyordu; şemada o kolonu OLMAYAN 30 tabloda bu,
+ *    var olmayan bir kolonu var gibi gösteriyordu ve o kolona `orderBy` veren
+ *    üretim kodu testte sorunsuz koşup canlıda 500 veriyordu.
+ * ⚠️ Aynı düzeltmenin İKİNCİ yarısı: şemada VAR olup düzenekte yazılmayan zaman
+ *    damgaları da dolduruluyor (`checkedAt`, `receivedAt`, `scannedAt` ...).
+ *    Yoksa doğru kolona göre sıralayan kod da boş değer üzerinde çalışır ve
+ *    sıralama `__seq` yedeğine düşüp "tesadüfen doğru" görünürdü.
+ * ⚠️ Model şemada bulunamazsa ESKİ davranış (createdAt/updatedAt damgala)
+ *    sürüyor: tanınmayan tabloyu `test/sahte-prisma-sapmasi.test.js` ayrıca
+ *    sayıyor, burada sessizce satır bozmak istemiyoruz.
+ */
+function zamanDamgalariniYaz(tabloAdi, row, now) {
+  const model = semaModeli(tabloAdi);
+  if (!model) {
+    if (row.createdAt === undefined) row.createdAt = now;
+    if (row.updatedAt === undefined) row.updatedAt = now;
+    return;
+  }
+  for (const alan of model.simdiVarsayilanlari) {
+    if (row[alan] === undefined) row[alan] = now;
+  }
+  const damga = model.guncellemeDamgasi;
+  if (damga && row[damga] === undefined) row[damga] = now;
+}
+
+/** Yazma sonrası `@updatedAt` alanını tazeler (şemada varsa). */
+function guncellemeDamgasiniYaz(tabloAdi, row) {
+  const model = semaModeli(tabloAdi);
+  if (!model) { row.updatedAt = new Date(); return; }
+  if (model.guncellemeDamgasi) row[model.guncellemeDamgasi] = new Date();
 }
 
 class Table {
@@ -187,6 +406,11 @@ class Table {
     this.defaults = defaults; // schema-level @default values Prisma would apply
     this.rows = [];
   }
+
+  _model() { return semaModeli(this.name); }
+
+  /** Sorgu başında koşan `where` sözleşme denetimi (satır sayısından bağımsız). */
+  _whereDogrula(where) { whereDenetle(where, this._model()); }
 
   _checkUnique(candidate, ignoreRow = null) {
     for (const field of this.unique) {
@@ -216,8 +440,39 @@ class Table {
     }
   }
 
+  /**
+   * `orderBy` anahtarlarını ŞEMAYA karşı doğrular.
+   *
+   * ⚠️⚠️ NEDEN FIRLATIYOR (2026-08-28). Gerçek Prisma var olmayan bir kolona
+   *    `orderBy` verilince PrismaClientValidationError fırlatıyor; düzenek ise
+   *    `undefined < undefined` karşılaştırıp `__seq` yedeğine düşüyor ve
+   *    sıralama "tesadüfen doğru" görünüyordu. Yani ürünü düşüren bir yazım
+   *    testte hiçbir iz bırakmıyordu (`DeploymentVerification.createdAt`,
+   *    etki ölçümünün altı kod yolu). Fırlatmak, düzeneğin gerçeğe en yakın
+   *    davranışı.
+   * ⚠️ Yalnız İLK anahtar sıralama için kullanılıyor (eski davranış korundu,
+   *    bkz. `services/maintenance/retention.js` notu) ama TÜM anahtarlar
+   *    doğrulanıyor: ikinci anahtardaki yazım hatası da üretimde 500 demek.
+   */
+  _orderByDogrula(orderBy) {
+    const model = semaModeli(this.name);
+    if (!model || !model.kolonlar.size) return;
+    for (const madde of (Array.isArray(orderBy) ? orderBy : [orderBy])) {
+      if (!madde || typeof madde !== 'object') continue;
+      for (const alan of Object.keys(madde)) {
+        if (model.kolonlar.has(alan)) continue;
+        throw new Error(
+          `fakePrisma: ${model.ad} modelinde "${alan}" kolonu YOK (orderBy). `
+          + 'Gerçek Prisma burada PrismaClientValidationError fırlatır; '
+          + 'sorguyu şemadaki kolon adıyla düzelt.',
+        );
+      }
+    }
+  }
+
   _order(rows, orderBy) {
     if (!orderBy) return rows;
+    this._orderByDogrula(orderBy);
     const [field, dir] = Array.isArray(orderBy)
       ? [Object.keys(orderBy[0])[0], Object.values(orderBy[0])[0]]
       : [Object.keys(orderBy)[0], Object.values(orderBy)[0]];
@@ -240,9 +495,7 @@ class Table {
       if (row[field] === undefined) row[field] = value;
     }
     if (row.id === undefined) row.id = `${this.name}_${crypto.randomUUID()}`;
-    const now = new Date();
-    if (row.createdAt === undefined) row.createdAt = now;
-    if (row.updatedAt === undefined) row.updatedAt = now;
+    zamanDamgalariniYaz(this.name, row, new Date());
     Object.defineProperty(row, '__seq', { value: nextSeq(), enumerable: false });
     this._checkUnique(row);
     this.rows.push(row);
@@ -250,16 +503,19 @@ class Table {
   }
 
   async findUnique({ where, select } = {}) {
+    this._whereDogrula(where);
     const row = this.rows.find((r) => matchWhere(r, where));
     return row ? selectUygula(clone(row), select) : null;
   }
 
   async findFirst({ where = {}, orderBy, select } = {}) {
+    this._whereDogrula(where);
     const matched = this._order(this.rows.filter((r) => matchWhere(r, where)), orderBy);
     return matched.length ? selectUygula(clone(matched[0]), select) : null;
   }
 
   async findMany({ where = {}, orderBy, take, skip, select } = {}) {
+    this._whereDogrula(where);
     let matched = this._order(this.rows.filter((r) => matchWhere(r, where)), orderBy);
     if (typeof skip === 'number') matched = matched.slice(skip);
     if (typeof take === 'number') matched = matched.slice(0, take);
@@ -267,6 +523,7 @@ class Table {
   }
 
   async update({ where, data }) {
+    this._whereDogrula(where);
     const row = this.rows.find((r) => matchWhere(r, where));
     if (!row) {
       const err = new Error(`No ${this.name} record found for update`);
@@ -277,23 +534,26 @@ class Table {
     applyData(preview, data);
     this._checkUnique(preview, row);
     applyData(row, data);
-    row.updatedAt = new Date();
+    guncellemeDamgasiniYaz(this.name, row);
     return clone(row);
   }
 
   async updateMany({ where = {}, data }) {
+    this._whereDogrula(where);
     const matched = this.rows.filter((r) => matchWhere(r, where));
-    matched.forEach((row) => { applyData(row, data); row.updatedAt = new Date(); });
+    matched.forEach((row) => { applyData(row, data); guncellemeDamgasiniYaz(this.name, row); });
     return { count: matched.length };
   }
 
   async upsert({ where, create, update }) {
+    this._whereDogrula(where);
     const row = this.rows.find((candidate) => matchWhere(candidate, where));
     if (row) return this.update({ where: { id: row.id }, data: update });
     return this.create({ data: create });
   }
 
   async delete({ where }) {
+    this._whereDogrula(where);
     const idx = this.rows.findIndex((r) => matchWhere(r, where));
     if (idx === -1) {
       const err = new Error(`No ${this.name} record found for delete`);
@@ -305,16 +565,19 @@ class Table {
   }
 
   async deleteMany({ where = {} } = {}) {
+    this._whereDogrula(where);
     const before = this.rows.length;
     this.rows = this.rows.filter((row) => !matchWhere(row, where));
     return { count: before - this.rows.length };
   }
 
   async count({ where = {} } = {}) {
+    this._whereDogrula(where);
     return this.rows.filter((r) => matchWhere(r, where)).length;
   }
 
   async groupBy({ by = [], where = {}, _count } = {}) {
+    this._whereDogrula(where);
     const groups = new Map();
     for (const row of this.rows.filter((candidate) => matchWhere(candidate, where))) {
       const key = JSON.stringify(by.map((field) => row[field]));
@@ -370,7 +633,27 @@ const TABLES = {
      Buraya eklenmeleri, o yarışların süitte GERÇEKTEN sınanabilmesi demek. */
   blogYazisi: { unique: ['id', 'dilim'] },
   blockedEmailDomain: { unique: ['id', 'domain'] },
-  wordPressInstallation: { unique: ['id', 'instanceId'] },
+  /* ⚠️⚠️ BÜYÜK `P`, TEK GİRDİ (2026-08-28). Burada AYRICA `wordpressInstallation`
+     (küçük `p`) diye HAYALET bir tablo vardı ve `services/wordpress/connector.js`
+     tam da o yanlış adı çağırıyordu. Üretilen istemcide o delege YOK, yani
+     makbuz ucu canlıda her çağrıda 500 veriyordu ama süit yeşildi: sahte istemci
+     ürünün hatasını "gerçekmiş gibi" karşılıyordu. Hayalet girdi kaldırıldı,
+     varsayılanları doğru ada taşındı. Nöbetçi: `test/sahte-prisma-sapmasi.test.js`
+     ("sahtede tanımlı her tablo gerçek istemcide de VAR"). */
+  wordPressInstallation: {
+    unique: ['id', 'instanceId'],
+    defaults: {
+      pluginVersion: null,
+      wordpressVersion: null,
+      phpVersion: null,
+      lastReceiptAt: null,
+    },
+  },
+  /* ⚠️ Changelog (`GuncellemeKaydi`) sahtede HİÇ tanımlı değildi, yani
+     `controllers/guncellemeController.js` için DAVRANIŞ testi yazmak imkânsızdı
+     ve `test/guncelleme-paneli.test.js` yalnız kaynak metnini regex'liyordu.
+     Sonuç: yutulan Prisma hataları ve tavansız listeler ölçülmüyordu. */
+  guncellemeKaydi: { unique: ['id'], defaults: { durum: 'TASLAK', olusturan: null } },
   payment: { unique: ['id', 'providerRef'], defaults: { status: 'PENDING', currency: 'TRY', planGranted: null, paidAt: null, billingSnapshot: null } },
   /* ⚠️ `paymentId` TEKİL: aynı tahsilat için iki fatura kesilemez. Kısıt
      burada kaydedilmezse "ödeme başına tek fatura" testi sahte geçer. */
@@ -383,15 +666,6 @@ const TABLES = {
   },
   billingSubscription: { unique: ['id', 'workspaceId', 'subscriptionReferenceCode'] },
   edgeApiKey: { unique: ['id', 'keyHash'], defaults: { label: null, revokedAt: null, lastUsedAt: null } },
-  wordpressInstallation: {
-    unique: ['id', 'instanceId'],
-    defaults: {
-      pluginVersion: null,
-      wordpressVersion: null,
-      phpVersion: null,
-      lastReceiptAt: null,
-    },
-  },
   wpDeploymentReceipt: {
     unique: ['id', 'boostRunId', 'idempotencyKey'],
     defaults: { protocolVersion: 2, appliedAt: null },
@@ -504,7 +778,9 @@ export function createFakePrisma() {
       for (const [field, value] of Object.entries(fake[table].defaults || {})) {
         if (row[field] === undefined) row[field] = value;
       }
-      if (row.createdAt === undefined) row.createdAt = new Date();
+      /* ⚠️ Tohumlama da TABLO BAZLI damgalıyor: `create` ile ayrışırsa
+         "tohumlanan satırda kolon var, yaratılanda yok" gibi bir sapma doğar. */
+      zamanDamgalariniYaz(table, row, new Date());
       Object.defineProperty(row, '__seq', { value: nextSeq(), enumerable: false });
       fake[table].rows.push(row);
     }

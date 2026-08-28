@@ -275,6 +275,40 @@ test('baseline + aynı motor setiyle takip → VERIFIED + MEASURED', async () =>
   assert.deepEqual(sonra.impact, { before: 0.4, after: 0.55 });
 });
 
+test('⚠️⚠️ AYNI SONUÇ ikinci kez satır AÇMIYOR (son kayıt `checkedAt`e göre okunuyor)', async () => {
+  /* ⚠️⚠️ NEDEN VAR (2026-08-28 karşıt inceleme turu). Tekilleştirme "son IMPACT
+     kaydını" okuyor ve bunu `orderBy: { createdAt: 'desc' }` ile yapıyordu.
+     `DeploymentVerification` modelinde `createdAt` KOLONU YOK, zaman damgası
+     `checkedAt`. Gerçek Prisma orada PrismaClientValidationError fırlatıyor,
+     yani etki ölçümünün ALTI kod yolu birden düşüyordu: uçta 500, nöbette hata
+     yutuluyor, dağıtımlar sonsuza kadar LIVE + UNMEASURED kalıyordu. Belirti
+     tam olarak sessiz.
+     Düzenek de suç ortağıydı: her `create`de satıra `createdAt` damgalıyor ve
+     şemada olmayan kolonu VAR gibi gösteriyordu (artık tablo bazlı, bkz.
+     `test/sahte-prisma-sapmasi.test.js`). */
+  const revision = await onayliRevision();
+  let deployment = await createDeployment({
+    tenantId: TENANT, revisionId: revision.id, targetId, impactBaseline: { score: 0.4, engines: ['a'] },
+  });
+  deployment = await recordReceipt({
+    tenantId: TENANT, deploymentId: deployment.id, receipt: { appliedHash: deployment.manifestHash },
+  });
+  deployment = await recordLiveVerification({ tenantId: TENANT, deploymentId: deployment.id, passed: true });
+
+  // Takip ölçümü yok: iki turda da AYNI sonuç (PENDING) yazılmalı, tek satır.
+  await recordImpactVerification({ tenantId: TENANT, deploymentId: deployment.id, hasFollowUp: false });
+  await recordImpactVerification({ tenantId: TENANT, deploymentId: deployment.id, hasFollowUp: false });
+
+  const kayitlar = await prisma.deploymentVerification.findMany({
+    where: { deploymentId: deployment.id, kind: 'IMPACT' },
+  });
+  assert.equal(kayitlar.length, 1,
+    'aynı cümle her turda yeni satır açıyor: günlük nöbet + 100 canlı dağıtım = günde 100 kopya kayıt');
+  assert.ok(kayitlar[0].checkedAt instanceof Date, 'zaman damgası `checkedAt` olmalı');
+  assert.equal(kayitlar[0].createdAt, undefined,
+    'bu modelde `createdAt` YOK; varmış gibi davranan her sorgu üretimde 500 verir');
+});
+
 test('DELIVERED durumdan doğrudan etki ölçümü uygulanamaz', async () => {
   const deployment = await teslimEdilmis();
   await assert.rejects(

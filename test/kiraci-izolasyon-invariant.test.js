@@ -15,7 +15,7 @@
  *    Kullanıcının koyduğu çıta buydu: "en iyi güvenlik, doğru davranışın
  *    geliştirici disiplinine bağlı olmadığı güvenliktir".
  *
- * ⚠️ ÜÇ MEŞRU KAPSAMSIZLIK BİÇİMİ VAR, ÜÇÜ DE ELENİYOR (yoksa test gürültüden
+ * ⚠️ İKİ MEŞRU KAPSAMSIZLIK BİÇİMİ VAR, İKİSİ DE ELENİYOR (yoksa test gürültüden
  *    okunmaz olur ve kapatılır):
  *      1. Kapsam çağrının İÇİNDE: `where: { tenantId }`
  *      2. Kapsam KAPSAYAN FONKSİYONDA kuruluyor: ölçüldü, gerçek desen şu ve
@@ -23,8 +23,31 @@
  *             const where = isAdmin ? {} : { workspaceId: req.user.workspaceId };
  *             prisma.jobQueueTracker.findMany({ where, ... })
  *         Yalnız çağrının metnine bakan bir tarayıcı buna SAHTE ALARM veriyor.
- *      3. Benzersiz `id` ile yazım: `updateMany({ where: { id, status } })`
- *         satırı zaten tek satıra kilitliyor.
+ *
+ * ⚠️⚠️ ESKİDEN ÜÇÜNCÜ BİR İSTİSNA VARDI VE KALDIRILDI (2026-08-28 mutasyon
+ *    kampanyası). Şöyle diyordu: "benzersiz `id` ile yazım
+ *    (`updateMany({ where: { id, status } })`) satırı zaten TEK SATIRA
+ *    kilitliyor". Cümle BİRİNCİ düzey id için doğru, İKİNCİ düzey id için
+ *    YANLIŞ: `targetId`, `installationId`, `documentId`, `revisionId` isteğin
+ *    GÖVDESİNDEN geliyor ve o satır kiracıya değil BAŞKA bir modele ait. Tek
+ *    satıra kilitlemek "doğru satır" demek değil, "tek satır" demek.
+ *    ALTI MUTASYON BU İSTİSNADAN KAÇTI ve süit 3246/3246 yeşil kaldı:
+ *      services/studio/deploymentService.js:179   getTarget
+ *      services/connectors/deliveryService.js:146 previewDelivery
+ *      services/connectors/deliveryService.js:431 checkTargetHealth
+ *      services/connectors/installations.js:114   getInstallation
+ *      services/studio/documentService.js:208     markDocumentAnalyzed (YAZMA)
+ *      services/studio/revisionService.js:269     approveRevision son okuma
+ *    Beşinin davranış nöbetçisi `test/kiraci-ikinci-duzey-id.test.js`e yazıldı;
+ *    altıncısı (revisionService:269) davranışla ayırt edilemiyor, tek nöbetçisi
+ *    BURASI.
+ *    ⚠️ TAM KALDIRMANIN BEDELİ ÖLÇÜLDÜ, TAHMİN EDİLMEDİ: istisnayı tümden
+ *       kaldırmak ile yalnız `findFirst`/`updateMany` için kaldırmak AYNI
+ *       sonucu veriyor (6 yeni bulgu, hepsi `updateMany`). Yani daha dar bir
+ *       kural hiçbir şey kazandırmıyordu, tümü kaldırıldı; kazanç, gelecekte
+ *       yazılacak bir `deleteMany({ where: { id } })`nin de yakalanması.
+ *       O altı çağrı aşağıda GEREKÇESİYLE istisnaya yazıldı; hepsinin ortak
+ *       özelliği id'nin İSTEMCİDEN değil sunucu tarafı bir aramadan gelmesi.
  *
  * ⚠️⚠️ İSTİSNA LİSTESİ DOSYA+MODEL+İŞLEM ANAHTARLI, SATIR NUMARALI DEĞİL,
  *    bilerek. Bu depoda nöbetçileri kaynak METNİNE bağlamak tekrar eden bir
@@ -131,6 +154,24 @@ const ISTISNALAR = new Map(Object.entries({
   'services/studio/impactService.js::contentDeployment.findMany': 'Etki ölçümü nöbeti: olgunlaşmış tüm yayınları gezer.',
   'services/billing/faturaTakibi.js::invoice.findMany': 'Fatura nöbeti: bekleyen tüm faturaları gezer.',
   'services/payments/abonelikYukseltme.js::billingSubscription.findMany': 'Abonelik nöbeti: aktif iyzico aboneliklerini gezer.',
+
+  /* ─── SUNUCU TARAFI ATOMİK GUARD'LAR (`where: { id, <beklenen eski durum> }`) ───
+     ⚠️⚠️ BU ALTI GİRİŞ 2026-08-28'de, üçüncü istisna kaldırılınca ortaya çıktı;
+        altısı da tek tek okundu, gerçek bir sızıntı ÇIKMADI. Ortak özellikleri
+        ve istisnanın tek gerekçesi şu: yazılan satırın `id`si İSTEMCİDEN
+        GELMİYOR, sunucu tarafı bir aramadan geliyor (jeton hash'i, oturum
+        kullanıcısı, rezervasyon defteri, kuyruk kaydı). Kiracı-kapsamlı
+        modellerde `id` tek başına sahiplik kapısı değildir; buradaki kapı
+        `id`nin nereden geldiği.
+     ⚠️ Bu listeye yeni satır eklerken sorulacak soru: id isteğin gövdesinden ya
+        da yolundan geliyor mu? Geliyorsa istisna DEĞİL, `tenantId`/`workspaceId`
+        eksik demektir (bkz. test/kiraci-ikinci-duzey-id.test.js). */
+  'services/auth/ikiAsamali.js::user.updateMany': 'Yedek kod tüketimi: `where: { id: user.id, totpBackupCodes: { equals: eski } }`. `user` oturumu açan kişinin kendi kaydı (parola doğrulamasından geçmiş), id istemciden gelmiyor. Koşul yarışı kapatmak için; workspace filtresi eklemek kilidi işlevsiz bırakırdı.',
+  'services/auth/workspaceInvites.js::workspaceInvite.updateMany': 'claimInvite: id `findValidInvite(rawToken)` sonucundan geliyor, yani jeton HASH eşleşmesinden. Davet henüz bir workspace üyeliğine dönüşmediği için sahiplik ekseni jetonun kendisi; `acceptedAt: null` koşulu tek-kullanımı garanti ediyor.',
+  'services/billing/usageService.js::usageReservation.updateMany': 'Rezervasyon defteri: `reservationId` sunucunun kendi açtığı rezervasyondan geliyor (istemci görmüyor). İki çağrı da beklenen ESKİ durumu koşula koyuyor (`status: RESERVED`), yani yarış kapalı. Tüketim borcu damgası da aynı satıra yazıyor.',
+  'services/maintenance/takiliIsler.js::jobQueueTracker.updateMany': 'Operatör süpürmesi: id hemen üstteki sistem geneli `findMany` sonucundan geliyor (kiracı ekseni yok, betik zaten tüm kiracıları geziyor). `status` koşulu bitmiş bir işi FAILED yazmayı engelliyor.',
+  'services/payments/paymentService.js::payment.updateMany': 'Ödeme durum makinesi: `payment.id` callback jetonu/conversationId ile yapılan sunucu tarafı aramadan geliyor. Üç çağrının üçü de beklenen ESKİ durumu koşula koyuyor (PENDING, ya da ileri yönde PENDING|FAILED) ve PAID satırı geri çevrilemiyor.',
+  'services/queue/jobTracker.js::jobQueueTracker.updateMany': 'İş başlama damgası: `trackerId` kuyruk kaydının kendi id`si (iş verisinden geliyor, istemciden değil). `startedAt: null` koşulu iki worker aynı anda denerse ikinci yazımı engelliyor.',
 }));
 
 /* ─── Şemadan kapsam haritası ─── */
@@ -192,11 +233,19 @@ function whereBolumu(arg) {
 const FONKSIYON_BILDIRIMI = /^(?:export\s+)?(?:async\s+)?function\s+\w+|^(?:export\s+)?const\s+\w+\s*=\s*(?:async\s*)?\(/gm;
 const KAPSAM_IZI = /\b(tenantId|workspaceId)\b/;
 
-function kapsamsizCagrilar() {
-  const kapsamli = kapsamliModeller();
+/**
+ * TEK BİR KAYNAK METNİNİ tarar.
+ *
+ * ⚠️ Dosya döngüsünden AYRILDI (2026-08-28): karar mantığı ancak sentetik bir
+ *    örnekle sınanabilirse "istisna geri kondu mu" sorusu test edilebiliyor.
+ *    Dosya okumasına gömülü bir tarayıcı yalnız BUGÜNKÜ depoda doğru olduğunu
+ *    gösterir, kuralın kendisini göstermez.
+ */
+function kapsamsizCagrilarKaynakta(ham, etiket, kapsamli = kapsamliModeller()) {
   const bulgular = [];
-  for (const dosya of jsDosyalari()) {
-    const kod = yorumsuz(readFileSync(dosya, 'utf8'));
+  {
+    const kod = yorumsuz(ham);
+    const dosya = etiket;
     const sinirlar = [...kod.matchAll(FONKSIYON_BILDIRIMI)].map((m) => m.index);
     const kapsayanGovde = (i) => {
       let bas = 0;
@@ -229,31 +278,36 @@ function kapsamsizCagrilar() {
       /* `where` bir DEĞİŞKENSE içeriğini göremiyoruz; kapsayan fonksiyonda
          kuruluyor mu diye bakıyoruz (gerçek desen: `const where = isAdmin ? {} : { workspaceId }`). */
       if (nerede === null && KAPSAM_IZI.test(kapsayanGovde(m.index))) continue; // 2)
-      /* 3) TEK SATIRA kilitlenmiş yazım.
-         ⚠️⚠️ ESKİ DESEN `where:\s*\{\s*id[,:]` İDİ VE ÇOK GENİŞTİ (2026-08-28
-            denetim bulgusu): `where: { id: { in: [...] } }` biçimini de
-            eşleştiriyordu, yani istemciden gelen bir id LİSTESİYLE yapılan
-            toplu yazma/silme sessizce geçiyordu. İstisnanın gerekçesi
-            "benzersiz `id` satırı zaten TEK SATIRA kilitliyor"; bir liste onu
-            kilitlemiyor, tam tersine kiracı sınırını aşmanın yolu oluyor.
-            MUTASYONLA ÖLÇÜLDÜ: `deleteMany({ where: { id: { in: idler } } })`
-            eski desenden kaçıyordu.
-         ⚠️ Yeni desen iki meşru biçimi kabul ediyor: kısayol yazım (`{ id, ... }`)
-            ve doğrudan değere eşitleme (`{ id: degisken }`). `{ in: ... }`,
-            `{ not: ... }` gibi FİLTRE NESNELERİ artık istisnaya girmiyor;
-            `id: {` görüldüğü anda sorgu tek satıra kilitli sayılmıyor. */
-      /* ⚠️ Lookahead'de `[{\s]` var, yalnız `{` DEĞİL: `\s*` geri izleyip sıfır
-         genişliğe dönerse lookahead boşluğu görüp geçiyordu ve `id: { in: ... }`
-         yine istisnaya giriyordu. Boşluğu da reddedince `\s*` tam tüketmek
-         zorunda kalıyor. Bu satır mutasyonla doğrulandı. */
-      if (/where:\s*\{\s*id\s*(?:,|:\s*(?![{\s]))/.test(arg)) continue;
+      /* ⚠️⚠️ ÜÇÜNCÜ BİR İSTİSNA YOK. Buraya "ama `where: { id }` zaten tek
+         satıra kilitliyor" diye bir `continue` eklemek CAZİP ve YANLIŞ; iki kez
+         eklendi, ikisinde de delik açtı:
+           · 2026-08-28 (birinci): desen `where:\s*\{\s*id[,:]` idi ve
+             `where: { id: { in: [...] } }` biçimini de eşleştiriyordu, yani
+             istemciden gelen bir id LİSTESİYLE toplu yazma/silme geçiyordu.
+           · 2026-08-28 (ikinci, mutasyon kampanyası): daraltılmış hâli bile
+             altı çapraz-kiracı mutasyonunu geçirdi (dosya başlığındaki liste).
+         Tek satıra kilitlemek SAHİPLİK doğrulaması değildir: kiracı-kapsamlı
+         bir modelde "hangi satır" sorusunun cevabı `tenantId`dir, `id` değil.
+         Gerçekten kiracıdan bağımsız bir atomik yazımsa (sunucu tarafı
+         üretilmiş id) ISTISNALAR listesine GEREKÇESİYLE yaz. */
 
       bulgular.push({
-        anahtar: `${path.relative(KOK, dosya)}::${model}.${op}`,
+        anahtar: `${dosya}::${model}.${op}`,
         satir: kod.slice(0, m.index).split('\n').length,
         ozet: arg.replace(/\s+/g, ' ').slice(0, 120),
       });
     }
+  }
+  return bulgular;
+}
+
+function kapsamsizCagrilar() {
+  const kapsamli = kapsamliModeller();
+  const bulgular = [];
+  for (const dosya of jsDosyalari()) {
+    bulgular.push(...kapsamsizCagrilarKaynakta(
+      readFileSync(dosya, 'utf8'), path.relative(KOK, dosya), kapsamli,
+    ));
   }
   return bulgular;
 }
@@ -365,4 +419,52 @@ test('⚠️⚠️ admin rota dosyası bütününe ADMIN rolü uyguluyor', () =>
   assert.match(rota, /router\.use\(\s*checkRole\(\s*\[\s*['"]ADMIN['"]\s*\]\s*\)\s*\)/,
     "routes/admin.js dosya geneline checkRole(['ADMIN']) uygulamıyor; "
     + 'ISTISNALAR listesindeki admin gerekçeleri geçersizleşti.');
+});
+
+test('⚠️⚠️ `where: { id }` TEK BAŞINA kapsam SAYILMIYOR (ikinci düzey id tuzağı)', () => {
+  /* ⚠️⚠️ BU TEST KALDIRILAN 3. İSTİSNANIN GERİ GELMESİNİ KOLLUYOR. Sentetik
+     örnekler gerçek mutasyonların birebir kopyası (2026-08-28 kampanyası):
+     `targetId` ve `documentId` isteğin GÖVDESİNDEN geliyor, o satır kiracıya
+     değil BAŞKA bir modele ait. Birisi "ama id zaten tek satıra kilitliyor"
+     diyip `continue` eklerse burası kırmızıya döner.
+     ⚠️ Depoyu taramak YETMEZ: bugün kaçak yokken tarama yeşil kalır ve kural
+        sessizce gevşetilebilir. Kuralın kendisi ancak sentetik örnekle ölçülür. */
+  const kapsamli = kapsamliModeller();
+
+  const okumaKacagi = `
+    export async function getTarget(tenantId, targetId) {
+      const target = await prisma.deploymentTarget.findFirst({ where: { id: targetId } });
+      if (!target) throw new AppError('Dağıtım hedefi bulunamadı.', 404);
+      return target;
+    }`;
+  const yazmaKacagi = `
+    export async function markDocumentAnalyzed(tenantId, documentId, data) {
+      const { count } = await prisma.contentDocument.updateMany({ where: { id: documentId }, data });
+      if (count !== 1) throw new AppError('Doküman bulunamadı.', 404);
+    }`;
+  const listeKacagi = `
+    export async function topluSil(tenantId, idler) {
+      return prisma.contentDocument.deleteMany({ where: { id: { in: idler } } });
+    }`;
+  /* Aynı çağrıların DOĞRU hâli: kaçak sayılmamalı, yoksa nöbetçi sahte alarm
+     üretir ve ilk gürültüde kapatılır. */
+  const dogruOkuma = `
+    export async function getTarget(tenantId, targetId) {
+      return prisma.deploymentTarget.findFirst({ where: { id: targetId, tenantId } });
+    }`;
+  const dogruYazma = `
+    export async function markDocumentAnalyzed(tenantId, documentId, data) {
+      return prisma.contentDocument.updateMany({ where: { id: documentId, tenantId }, data });
+    }`;
+
+  const say = (kaynak) => kapsamsizCagrilarKaynakta(kaynak, 'ornek.js', kapsamli).length;
+
+  assert.equal(say(okumaKacagi), 1,
+    '`findFirst({ where: { id: targetId } })` kaçak sayılmadı: A kiracısı B`nin dağıtım hedefini okur');
+  assert.equal(say(yazmaKacagi), 1,
+    '`updateMany({ where: { id: documentId } })` kaçak sayılmadı: A kiracısı B`nin dokümanına YAZAR');
+  assert.equal(say(listeKacagi), 1,
+    '`deleteMany({ where: { id: { in: [...] } } })` kaçak sayılmadı: id LİSTESİ tek satıra kilitlemez');
+  assert.equal(say(dogruOkuma), 0, 'kapsamlı okuma kaçak sayıldı (sahte alarm)');
+  assert.equal(say(dogruYazma), 0, 'kapsamlı yazma kaçak sayıldı (sahte alarm)');
 });

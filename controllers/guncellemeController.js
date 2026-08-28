@@ -17,6 +17,36 @@ import prisma from '../services/db/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { yeniden } from '../services/blog/nextYenile.js';
 
+/**
+ * Liste tavanı.
+ *
+ * ⚠️⚠️ 2026-08-28: iki liste de `take` TAŞIMIYORDU ve `genelListe` KİMLİK
+ *    DOĞRULAMASIZ, yani herkese açık bir uç tabloyu bütün olarak döndürüyordu.
+ *    Changelog satırı ucuz ama sınırsız: yıllar içinde birikmiş bir tablo hem
+ *    tek istekte tüm satırları taşır hem de landing sayfasını şişirir.
+ * ⚠️ Sayfalama BİLEREK yok: changelog "yeniden eskiye" okunuyor ve sıralama
+ *    `tarih desc`, yani tavan aşılırsa kaybolan şey EN ESKİ girdiler oluyor.
+ *    Bu, sayfanın kendi vaadiyle ("tarihli, kısa") tutarlı. Gerçekten 200'ü
+ *    aşan bir changelog olursa doğru çözüm sayfalama, tavanı büyütmek değil.
+ */
+const LISTE_TAVANI = 200;
+
+/**
+ * Prisma "kayıt yok" hatasını 404'e çevirir, DİĞER HER HATAYI yukarı fırlatır.
+ *
+ * ⚠️⚠️ 2026-08-28: dört uçta `.catch(() => null)` vardı ve HER Prisma hatasını
+ *    yutuyordu. Bağlantı kopması, kolon uyuşmazlığı, geçersiz veri; hepsi
+ *    operatöre "Kayıt bulunamadı." (404) olarak dönüyordu, yani arıza yanlış
+ *    katmanda aranıyordu. Bu depoda aynı sınıf (sağlayıcı hatasını yutmak)
+ *    iyzico `errorCode`u kaybolduğunda günlere mal oldu.
+ *    Prisma "bulunamadı"yı `P2025` ile söylüyor; başka her kod fırlıyor ve
+ *    `errorHandler` onu 500 + log yapıyor.
+ */
+function kayitYok(err) {
+  if (err?.code === 'P2025') return null;
+  throw err;
+}
+
 function metin(v, ad, tavan) {
   const s = typeof v === 'string' ? v.trim() : '';
   if (!s) throw new AppError(`${ad} boş olamaz.`, 400);
@@ -44,6 +74,7 @@ function govdeyiOku(body) {
 export async function listele(_req, res) {
   const kayitlar = await prisma.guncellemeKaydi.findMany({
     orderBy: [{ tarih: 'desc' }, { updatedAt: 'desc' }],
+    take: LISTE_TAVANI,
   });
   res.status(200).json({ error: false, kayitlar });
 }
@@ -64,7 +95,7 @@ export async function olustur(req, res) {
 export async function guncelle(req, res) {
   const kayit = await prisma.guncellemeKaydi
     .update({ where: { id: req.params.id }, data: govdeyiOku(req.body) })
-    .catch(() => null);
+    .catch(kayitYok);
   if (!kayit) throw new AppError('Kayıt bulunamadı.', 404);
   if (kayit.durum === 'YAYINDA') await yeniden([], ['/degisiklikler']);
   res.status(200).json({ error: false, kayit });
@@ -73,7 +104,7 @@ export async function guncelle(req, res) {
 export async function yayinla(req, res) {
   const kayit = await prisma.guncellemeKaydi
     .update({ where: { id: req.params.id }, data: { durum: 'YAYINDA' } })
-    .catch(() => null);
+    .catch(kayitYok);
   if (!kayit) throw new AppError('Kayıt bulunamadı.', 404);
   await yeniden([], ['/degisiklikler']);
   res.status(200).json({ error: false, kayit });
@@ -82,14 +113,14 @@ export async function yayinla(req, res) {
 export async function yayindanKaldir(req, res) {
   const kayit = await prisma.guncellemeKaydi
     .update({ where: { id: req.params.id }, data: { durum: 'TASLAK' } })
-    .catch(() => null);
+    .catch(kayitYok);
   if (!kayit) throw new AppError('Kayıt bulunamadı.', 404);
   await yeniden([], ['/degisiklikler']);
   res.status(200).json({ error: false, kayit });
 }
 
 export async function sil(req, res) {
-  const kayit = await prisma.guncellemeKaydi.delete({ where: { id: req.params.id } }).catch(() => null);
+  const kayit = await prisma.guncellemeKaydi.delete({ where: { id: req.params.id } }).catch(kayitYok);
   if (!kayit) throw new AppError('Kayıt bulunamadı.', 404);
   await yeniden([], ['/degisiklikler']);
   res.status(200).json({ error: false });
@@ -102,6 +133,7 @@ export async function genelListe(_req, res) {
     where: { durum: 'YAYINDA' },
     orderBy: { tarih: 'desc' },
     select: { id: true, baslik: true, metin: true, tarih: true },
+    take: LISTE_TAVANI,
   });
   res.status(200).json({ error: false, kayitlar });
 }

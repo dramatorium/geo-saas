@@ -6,6 +6,20 @@
  * is authenticated with HMAC-SHA256 using the tenant-scoped raw edge key.
  * The raw key and signature are never persisted. A tenant-salted nonce hash is
  * persisted so a valid signed request cannot be replayed inside its time window.
+ *
+ * ⚠️⚠️ DELEGE ADI `wordPressInstallation`, BÜYÜK `P` İLE (2026-08-28 düzeltmesi).
+ *    Beş çağrı `prisma.wordpressInstallation` (küçük `p`) yazıyordu ve üretilen
+ *    istemcide o ad YOK: Prisma delege adını model adının yalnız İLK harfini
+ *    küçülterek türetiyor, yani `WordPressInstallation` -> `wordPressInstallation`.
+ *    Ölçüldü: `node_modules/.prisma/client/index.d.ts` içinde
+ *    `get wordPressInstallation()` var, küçük `p`li delege hiç yok (küçük `p`li
+ *    eşleşmeler Tenant üzerindeki `wordpressInstallations` İLİŞKİ alanı).
+ *    Sonuç: makbuz ucu üretimde HER çağrıda `Cannot read properties of
+ *    undefined` verip 500 dönüyordu ve `WordPressInstallation` tablosuna tek
+ *    satır yazılmıyordu.
+ *    ⚠️ NEDEN GÖRÜNMEDİ: `test/helpers/fakePrisma.js` iki adı da kayıtlı
+ *       tutuyordu (hayalet girdi kaldırıldı) ve test yanlış adı doğruluyordu.
+ *       Nöbetçi: `test/sahte-prisma-sapmasi.test.js`.
  */
 
 import crypto from 'crypto';
@@ -15,9 +29,6 @@ import { AppError } from '../../middleware/errorHandler.js';
 export const CONNECTOR_PROTOCOL_VERSION = 2;
 export const CONNECTOR_SIGNATURE_WINDOW_MS = 5 * 60 * 1000;
 
-// FAILED may mean the live verifier ran before a slow/offline WordPress poll.
-// If its snapshot is still current, a late apply remains a valid attempt.
-const RECEIPT_RUN_STATUSES = new Set(['GENERATED', 'DEPLOYED', 'VERIFIED', 'FAILED', 'ROLLED_BACK']);
 const CONTENT_TYPES = {
   JSON_LD: 'text/html; charset=utf-8',
   LLMS_TXT: 'text/markdown; charset=utf-8',
@@ -489,7 +500,7 @@ export async function saveDeploymentReceipt({ tenantId, boostRunId, body, idempo
     if (byIdempotencyKey.tenantId === tenantId
       && byIdempotencyKey.boostRunId === boostRunId
       && byIdempotencyKey.requestHash === requestHash) {
-      const installation = await prisma.wordpressInstallation.findUnique({
+      const installation = await prisma.wordPressInstallation.findUnique({
         where: { id: byIdempotencyKey.installationId },
       });
       return {
@@ -549,14 +560,31 @@ export async function saveDeploymentReceipt({ tenantId, boostRunId, body, idempo
     });
   }
 
-  if (!RECEIPT_RUN_STATUSES.has(run.status)) {
-    throw new AppError('Bu Boost durumu deployment receipt kabul etmiyor.', 409, {
-      code: 'CONNECTOR_RUN_NOT_RECEIPTABLE',
-      status: run.status,
-    });
-  }
+  /* ⚠️⚠️ DURUM KAPISI YOK, BİLEREK (2026-08-28). Burada `RECEIPT_RUN_STATUSES`
+     adında bir küme ve `CONNECTOR_RUN_NOT_RECEIPTABLE` kodu vardı; küme
+     `BoostRunStatus` enum'unun BEŞ değerinin BEŞİNİ de içeriyordu, yani kapı
+     hiçbir girdide tetiklenemiyordu ve o hata kodu üretimde asla dönmüyordu.
+     Ölçüldü: koşul `if (false && ...)` yapıldığında tüm süit yeşil kaldı.
+     Kapıyı DARALTMAK denendi ve reddedildi, çünkü beş durumun beşi de meşru:
+       · GENERATED  -> normal akış (WordPress üretilmiş anlık görüntüyü uyguluyor)
+       · DEPLOYED   -> yeniden uygulama (önbellek temizliği, çoklu sunucu)
+       · VERIFIED   -> aynı şekilde yeniden uygulama
+       · FAILED     -> canlı doğrulayıcı yavaş/kapalı WordPress'ten ÖNCE koşmuş
+                       olabilir; anlık görüntü hâlâ güncelse geç uygulama geçerli
+       · ROLLED_BACK-> geri alma manifesti YETKİLİ manifesttir (boş anlık görüntü
+                       de bir istenen durumdur), `test/wordpress-connector.test.js`
+                       bunu ayrıca sınıyor
+     Bu yüzden doğruluk durumdan DEĞİL, yukarıdaki üç sıkı kontrolden geliyor:
+     revision eşleşmesi + varlık hash'lerinin Boost anlık görüntüsüyle
+     eşleşmesi + `assetStateKey` bayatlık kontrolü. Üçü de bu satırın ÜSTÜNDE
+     ve atlanamıyor.
+     ⚠️ Yeni bir `BoostRunStatus` eklenirse bu karar YENİDEN değerlendirilmeli:
+        `test/wordpress-connector.test.js` -> "makbuzda DURUM KAPISI YOK" testi
+        enum'u şemadan okuyup sayıyor ve beş durumun beşi için de makbuzu
+        gerçekten gönderiyor, yani sessizce geri konan bir kapı orada kırmızı
+        verir. */
 
-  const instance = await prisma.wordpressInstallation.findUnique({
+  const instance = await prisma.wordPressInstallation.findUnique({
     where: { instanceId: normalized.installation.instanceId },
   });
   if (instance && instance.tenantId !== tenantId) {
@@ -569,7 +597,7 @@ export async function saveDeploymentReceipt({ tenantId, boostRunId, body, idempo
   try {
     const result = await prisma.$transaction(async (tx) => {
       const installation = instance
-        ? await tx.wordpressInstallation.update({
+        ? await tx.wordPressInstallation.update({
           where: { id: instance.id },
           data: {
             origin: tenantOrigin,
@@ -580,7 +608,7 @@ export async function saveDeploymentReceipt({ tenantId, boostRunId, body, idempo
             lastReceiptAt: now,
           },
         })
-        : await tx.wordpressInstallation.create({
+        : await tx.wordPressInstallation.create({
           data: {
             tenantId,
             instanceId: normalized.installation.instanceId,
@@ -622,7 +650,7 @@ export async function saveDeploymentReceipt({ tenantId, boostRunId, body, idempo
     if (err?.code === 'P2002') {
       const raced = await prisma.wpDeploymentReceipt.findUnique({ where: { boostRunId } });
       if (raced?.tenantId === tenantId && raced.requestHash === requestHash) {
-        const installation = await prisma.wordpressInstallation.findUnique({
+        const installation = await prisma.wordPressInstallation.findUnique({
           where: { id: raced.installationId },
         });
         return {

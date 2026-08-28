@@ -1,6 +1,7 @@
 import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import prisma from '../services/db/prisma.js';
 import { createEdgeApiKey } from '../services/edgeApiKeys.js';
 import {
@@ -133,7 +134,10 @@ function signedReceiptReq(body, {
   });
 }
 
-beforeEach(async () => {
+/* ⚠️ Tohumlama AYRI FONKSİYON: `beforeEach` bir testin ORTASINDA yeniden
+   çalıştırılamıyor ve makbuz durum turu (aşağıda) her BoostRun durumu için temiz
+   bir dünya istiyor (`WpDeploymentReceipt.boostRunId` tekil). */
+async function tohumla({ boostStatus = 'GENERATED' } = {}) {
   nonceSequence = 0;
   prisma.__reset();
   prisma.__seed('workspace', [{ id: 'workspace-pro', name: 'PRO', plan: 'PRO' }]);
@@ -155,13 +159,17 @@ beforeEach(async () => {
   prisma.__seed('boostRun', [{
     id: 'boost-current',
     tenantId: TENANT_ID,
-    status: 'GENERATED',
+    status: boostStatus,
     source: 'AUTO_REBOOST',
     beforeAssets: [],
     afterAssets: snapshot(),
     createdAt: new Date('2026-08-13T10:00:00.000Z'),
   }]);
   ({ rawKey } = await createEdgeApiKey(TENANT_ID, 'Connector v2 test'));
+}
+
+beforeEach(async () => {
+  await tohumla();
 });
 
 after(() => {
@@ -283,6 +291,53 @@ test('FAILED run keeps deployment identity when its snapshot is still desired', 
   assert.equal((await prisma.boostRun.findUnique({ where: { id: 'boost-current' } })).status, 'FAILED');
 });
 
+/**
+ * BoostRunStatus enum'unun ŞEMADAKİ tam listesi.
+ * Kaynaktan okunuyor ki yeni bir durum eklenince aşağıdaki karar yeniden
+ * değerlendirilsin (test kırmızı verir ve gerekçeyi zorlar).
+ */
+const BOOST_DURUMLARI = (() => {
+  const sema = readFileSync(new URL('../prisma/schema.prisma', import.meta.url), 'utf8');
+  const blok = sema.match(/enum\s+BoostRunStatus\s*\{([^}]*)\}/);
+  return blok[1].split('\n').map((s) => s.trim()).filter((s) => /^[A-Z_]+$/.test(s));
+})();
+
+test('⚠️⚠️ makbuzda DURUM KAPISI YOK: BoostRun durumlarının HEPSİ makbuz kabul ediyor', async () => {
+  /* ⚠️⚠️ NEDEN BU TEST VAR (2026-08-28 karşıt inceleme turu).
+     `services/wordpress/connector.js` içinde `RECEIPT_RUN_STATUSES` adında bir
+     küme ve `CONNECTOR_RUN_NOT_RECEIPTABLE` hata kodu vardı; küme
+     `BoostRunStatus` enum'unun TAMAMIYDI, yani kapı hiçbir girdide
+     tetiklenemiyordu ve o kod üretimde asla dönmüyordu. Ölçüldü: koşul
+     `if (false && ...)` yapıldığında süitin tamamı yeşil kaldı.
+     Kapı DARALTILMADI, KALDIRILDI: beş durumun beşi de meşru bir makbuz
+     bağlamı (gerekçeleri connector.js'te satır satır yazılı). Doğruluk
+     durumdan değil revision + varlık hash'i + bayatlık kontrolünden geliyor;
+     onları bu dosyadaki "receipt validates idempotency header, origin,
+     revision and asset hashes" testi ayrıca kilitliyor.
+     ⚠️ Bu test kapının GERİ GELMESİNİ yakalar: daraltılmış bir küme, o durumu
+        taşıyan turda 409 üretir ve buradaki döngü kırmızı verir. */
+  assert.deepEqual(
+    BOOST_DURUMLARI,
+    ['GENERATED', 'DEPLOYED', 'VERIFIED', 'FAILED', 'ROLLED_BACK'],
+    'BoostRunStatus değişmiş: "her durum makbuz kabul eder" kararını YENİDEN değerlendir '
+    + '(connector.js içindeki gerekçe listesi bu beş duruma göre yazıldı).',
+  );
+
+  for (const durum of BOOST_DURUMLARI) {
+    await tohumla({ boostStatus: durum });
+    const manifest = (await fetchManifest()).body;
+    assert.equal(manifest.latestBoostRun.status, durum, `${durum}: manifest koşuyu bulamadı`);
+
+    const res = mockRes();
+    await edgeWordpressDeploymentReceiptHandler(signedReceiptReq(receiptBody(manifest)), res);
+    assert.equal(res.statusCode, 201,
+      `${durum} durumundaki koşu makbuz kabul etmiyor: sessiz bir durum kapısı geri gelmiş`);
+    assert.equal(await prisma.wpDeploymentReceipt.count(), 1);
+    // Makbuz BEYAN eder, durum makinesini DEĞİŞTİRMEZ.
+    assert.equal((await prisma.boostRun.findUnique({ where: { id: 'boost-current' } })).status, durum);
+  }
+});
+
 test('signed request rejects a bad signature, expired timestamp and nonce replay', async () => {
   const bad = signedReq();
   bad.headers['x-okami-signature'] = '0'.repeat(64);
@@ -319,7 +374,12 @@ test('STORED receipt persists installation + receipt but never changes Boost sta
   assert.equal(res.body.receipt.boostRunId, 'boost-current');
   assert.equal(res.body.installation.instanceId, body.installationId);
   assert.equal(res.body.installation.origin, 'https://example.com');
-  assert.equal(await prisma.wordpressInstallation.count(), 1);
+  /* ⚠️ DELEGE ADI BÜYÜK `P` İLE (2026-08-28). Bu satır `wordpressInstallation`
+     (küçük `p`) sayıyordu ve sahte istemcide o adla HAYALET bir tablo olduğu için
+     geçiyordu; üretilen istemcide o delege YOK, yani üretimde makbuz ucu her
+     çağrıda 500 veriyordu ve tabloya tek satır yazılmıyordu. Yanlış adı doğrulayan
+     bir test, ürünün hatasını KİLİTLİYORDU. */
+  assert.equal(await prisma.wordPressInstallation.count(), 1);
   assert.equal(await prisma.wpDeploymentReceipt.count(), 1);
   const persisted = await prisma.wpDeploymentReceipt.findUnique({ where: { boostRunId: 'boost-current' } });
   assert.deepEqual(persisted.capabilities, body.capabilities);
@@ -470,4 +530,134 @@ test('receipt route scopes BoostRun to the authenticated tenant', async () => {
     ),
     (err) => err.statusCode === 404,
   );
+});
+
+/* ─────────────── YAN KAPILAR (2026-08-28 mutasyon kampanyası) ───────────────
+
+   ⚠️⚠️ NEDEN EKLENDİ. `services/wordpress/connector.js` içindeki üç kapı
+      MUTASYONLA devre dışı bırakıldı ve süit 3246/3246 YEŞİL kaldı:
+        · nonce BİÇİM doğrulaması        (401 CONNECTOR_NONCE_INVALID)
+        · makbuzda YİNELENEN asset türü  (400 CONNECTOR_RECEIPT_INVALID)
+        · ÇAPRAZ KİRACI kurulum çakışması(409 CONNECTOR_INSTALLATION_CONFLICT)
+      Üçü de yazılmış, gerekçelendirilmiş ve kollanmamış kapılardı.
+
+   ⚠️ Bu uç EDGE ANAHTARIYLA konuşuyor (panel JWT`si değil) ve müşterinin kendi
+      WordPress kurulumundan geliyor; yani gövdenin tamamı düşman girdi sayılır.
+   ───────────────────────────────────────────────────────────────────────── */
+
+test('⚠️⚠️ BOZUK NONCE 401 CONNECTOR_NONCE_INVALID veriyor (imza geçerli olsa bile)', async () => {
+  /* ⚠️ İmza HER SEFERİNDE o nonce ile üretiliyor, yani ret sebebi imza değil
+     BİÇİM. Biçim kapısı düşerse iki şey birden bozulur:
+       · replay defterinin anahtarı (`sha256(tenantId\0nonce)`) sınırsız uzunlukta
+         ve kontrolsüz karakterli girdiyle besleniyor,
+       · 16 karakterin altındaki nonce`lar tahmin edilebilir hâle geliyor ve
+         replay koruması istatistiksel olarak anlamını yitiriyor. */
+  const bozukNonceler = {
+    'çok kısa (16 altı)': 'kisa-nonce-01',
+    'boşluk içeriyor': 'connector nonce 00001',
+    'izinsiz karakter (/)': 'connector/nonce/00001',
+    'çok uzun (128 üstü)': 'n'.repeat(129),
+  };
+
+  for (const [neden, nonce] of Object.entries(bozukNonceler)) {
+    await assert.rejects(
+      () => edgeWordpressConnectorManifestHandler(signedReq({ nonce }), mockRes()),
+      (err) => {
+        assert.equal(err.statusCode, 401, `${neden}: reddedilmedi`);
+        assert.equal(err.details?.code, 'CONNECTOR_NONCE_INVALID', `${neden}: yanlış hata kodu`);
+        return true;
+      },
+      neden,
+    );
+  }
+
+  /* ⚠️ POZİTİF KONTROL: biçime uyan nonce hâlâ geçmeli, yoksa bu test "her şeyi
+     reddeden" bir kapıyla da yeşil kalır ve eklentiyi tamamen kilitler. */
+  const res = mockRes();
+  await edgeWordpressConnectorManifestHandler(signedReq({ nonce: 'gecerli-nonce-0001' }), res);
+  assert.equal(res.statusCode, 200);
+});
+
+test('⚠️⚠️ MAKBUZDA YİNELENEN asset türü 400 ile reddediliyor', async () => {
+  /* ⚠️ Yineleme sessizce geçseydi, aynı `assetType` iki farklı hash ile makbuza
+     girerdi ve "hangi içerik canlıda" sorusunun cevabı listedeki SIRAYA bağlı
+     olurdu. Makbuz değişmez bir beyan; iki çelişkili beyanı aynı satıra
+     yazmak, ölçümü doğrulanamaz hâle getirir. */
+  const manifest = (await fetchManifest()).body;
+  const temiz = receiptBody(manifest);
+  const yinelenen = receiptBody(manifest, {
+    assets: [...temiz.assets, { ...temiz.assets[0] }],
+  });
+
+  await assert.rejects(
+    () => edgeWordpressDeploymentReceiptHandler(signedReceiptReq(yinelenen), mockRes()),
+    (err) => {
+      assert.equal(err.statusCode, 400);
+      assert.equal(err.details?.code, 'CONNECTOR_RECEIPT_INVALID');
+      return true;
+    },
+  );
+  assert.equal(await prisma.wpDeploymentReceipt.count(), 0, 'reddedilen makbuz yine de yazıldı');
+});
+
+test('⚠️⚠️ ÇAPRAZ KİRACI instanceId 409 CONNECTOR_INSTALLATION_CONFLICT (B`nin satırı KORUNUYOR)', async () => {
+  /* ⚠️⚠️ BU KAPININ İKİ İŞİ VAR ve ikisi de ölçülüyor:
+       1. A kiracısı, B`nin bilinen bir `instanceId`siyle makbuz gönderemez.
+       2. Kapı düşerse `update` dalı B`nin satırını A`nın origin/sürüm bilgisiyle
+          EZER ve makbuz B`nin kurulumuna bağlanır. Yani yalnız 409 dönmesi
+          yetmez, B`nin satırının DEĞİŞMEDİĞİ de ölçülmeli. */
+  const eskiTarih = new Date('2026-01-01T00:00:00.000Z');
+  prisma.__seed('wordPressInstallation', [{
+    id: 'wp-inst-other',
+    tenantId: OTHER_TENANT_ID,
+    instanceId: 'wp-installation-00000001', // receiptBody`nin kullandığı kimlik
+    origin: 'https://other.example.com',
+    pluginVersion: '1.0.0',
+    wordpressVersion: '6.0.0',
+    phpVersion: '8.0.0',
+    lastSeenAt: eskiTarih,
+    lastReceiptAt: eskiTarih,
+  }]);
+
+  const manifest = (await fetchManifest()).body;
+  const body = receiptBody(manifest);
+
+  await assert.rejects(
+    () => edgeWordpressDeploymentReceiptHandler(signedReceiptReq(body), mockRes()),
+    (err) => {
+      assert.equal(err.statusCode, 409, 'başka kiracının kurulum kimliği kabul edildi');
+      assert.equal(err.details?.code, 'CONNECTOR_INSTALLATION_CONFLICT');
+      return true;
+    },
+  );
+
+  const kurban = await prisma.wordPressInstallation.findUnique({ where: { instanceId: 'wp-installation-00000001' } });
+  assert.equal(kurban.tenantId, OTHER_TENANT_ID, 'kurulum satırı sahibini değiştirdi');
+  assert.equal(kurban.origin, 'https://other.example.com', 'B`nin origin`i A`nın origin`iyle ezildi');
+  assert.equal(kurban.pluginVersion, '1.0.0', 'B`nin eklenti sürümü A`nın sürümüyle ezildi');
+  assert.equal(new Date(kurban.lastReceiptAt).getTime(), eskiTarih.getTime(), 'B`nin makbuz damgası tazelendi');
+  assert.equal(await prisma.wpDeploymentReceipt.count(), 0, 'çapraz kiracı makbuzu yazıldı');
+});
+
+test('⚠️ AYNI kiracının kendi instanceId`si sorunsuz geçiyor (aşırı düzeltme yok)', async () => {
+  /* Çakışma kapısı yalnız BAŞKA kiracıyı durdurmalı; aynı kurulumun ikinci
+     makbuzu `update` dalından geçip satırı tazelemeli. */
+  prisma.__seed('wordPressInstallation', [{
+    id: 'wp-inst-mine',
+    tenantId: TENANT_ID,
+    instanceId: 'wp-installation-00000001',
+    origin: 'https://example.com',
+    pluginVersion: '1.9.0',
+    lastSeenAt: new Date('2026-01-01T00:00:00.000Z'),
+    lastReceiptAt: new Date('2026-01-01T00:00:00.000Z'),
+  }]);
+
+  const manifest = (await fetchManifest()).body;
+  const res = mockRes();
+  await edgeWordpressDeploymentReceiptHandler(signedReceiptReq(receiptBody(manifest)), res);
+
+  assert.equal(res.statusCode, 201, `makbuz kabul edilmedi: ${JSON.stringify(res.body)}`);
+  const satir = await prisma.wordPressInstallation.findUnique({ where: { instanceId: 'wp-installation-00000001' } });
+  assert.equal(satir.id, 'wp-inst-mine', 'var olan satır güncellenmedi, yenisi açıldı');
+  assert.equal(satir.pluginVersion, '2.0.0', 'kendi kurulumunun sürümü tazelenmedi');
 });

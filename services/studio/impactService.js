@@ -20,6 +20,8 @@
  *    kıyaslanamaz sayılıyor.
  */
 
+import { Prisma } from '@prisma/client';
+
 import prisma from '../db/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { latestCompleteMetric, completeMetrics, metricQuerySet } from '../citation/measurement.js';
@@ -273,12 +275,30 @@ export async function findDeploymentsReadyForImpact({ now = Date.now(), followUp
      hata vermiyor, sonuç sıfır.
      ⚠️ Sınır her zaman filtreden SONRA uygulanmalı; tersi bir pencereyi
         ölçülemez satırlarla doldurmaya izin verir. */
+  /* ⚠️⚠️ `Json?` KOLONUNA DÜZ `null` FİLTRESİ YAZILAMAZ (2026-08-28 düzeltmesi).
+     Eski hâli `NOT: { impactBaseline: null }` idi. Üretilen sözleşme
+     doğrulandı: `JsonNullableFilter.equals/not` yalnız
+     `InputJsonValue | JsonFieldRefInput | JsonNullValueFilter` kabul ediyor,
+     DÜZ `null` YOK (karşılaştırma: `StringNullableFilter` düz null'u açıkça
+     kabul ediyor). Yani bu sorgu üretimde `PrismaClientValidationError` ile
+     düşüyordu ve nöbet hiçbir dağıtımı ölçüme alamıyordu.
+     ⚠️ `Prisma.DbNull` seçildi (`JsonNull` değil): baseline'ı olmayan satırı
+        YAZAN taraf da `Prisma.DbNull` yazıyor
+        (`deploymentService.createDeployment`), yani kolon SQL NULL. JSON
+        'null' değeri taşıyan teorik bir eski satır bu filtreden geçse bile
+        aşağıdaki ikinci savunma onu eliyor.
+     ⚠️ NEDEN GÖRÜNMEDİ: sahte istemci `NOT`u sessizce AND gibi yorumluyordu ve
+        ifadenin ANLAMINI TERSİNE çeviriyordu (baseline'ı OLMAYAN satırları
+        getiriyordu), sonra aşağıdaki filtre onları eleyince fonksiyon HER
+        ZAMAN boş dizi dönüyordu. Yani olumlu davranış hiç sınanmamıştı.
+        Sahte istemciye gerçek `NOT` desteği eklendi; nöbetçi:
+        `test/studio-edge-etki.test.js` -> "nöbet listesi ... GERÇEKTEN dönüyor". */
   const rows = await prisma.contentDeployment.findMany({
-    where: { state: 'LIVE', liveAt: { lte: cutoff }, NOT: { impactBaseline: null } },
+    where: { state: 'LIVE', liveAt: { lte: cutoff }, impactBaseline: { not: Prisma.DbNull } },
     orderBy: { liveAt: 'asc' },
     take,
   });
-  // Sahte istemci `NOT` desteklemeyebilir; ikinci savunma olarak yine süzüyoruz.
+  // İkinci savunma: JSON 'null' yazılmış eski bir satır sorgudan geçerse burada eleniyor.
   return rows.filter((row) => Boolean(row.impactBaseline));
 }
 

@@ -119,6 +119,70 @@ export function signToken(user) {
 
    ⚠️ `req.user.emailVerified` bilerek dolduruluyor: gevşek uçlarda denetleyici
       "doğrulanmamış" durumunu görebilsin (gerekirse daraltabilsin) diye. */
+
+/* ─── POLİTİKANIN MAKİNE OKUNUR HÂLİ ───
+   ⚠️⚠️ NEDEN VAR (2026-08-28 mutasyon kampanyası). Yukarıdaki politika YALNIZ
+      DÜZYAZI olarak duruyordu ve bu dosya kendini "bu politikanın TEK doğru
+      kaynağı" ilan ediyordu, ama hiçbir nöbetçi o listeyi okumuyordu. Ölçüldü:
+      `routes/auth.js`te dört ucun kapısı `authenticate` -> `authenticateOnboarding`
+      olarak kaydırıldı (`/change-password`, `/2fa/enable`, `/invite`,
+      `/logout-all`) ve süit 3246/3246 YEŞİL kaldı. Gevşetme yönü tek uç için
+      (`DELETE /me`) test edilmişti; SIKI kalması gereken uçların HİÇBİRİ kilitli
+      değildi. `/invite` özellikle ağır: doğrulanmamış (yani başkasına ait
+      olabilecek) bir adresle açılmış hesap WORKSPACE DAVETİ gönderebilirdi.
+
+   ⚠️ DÜZYAZI GEREKÇELER YUKARIDA KALDI, bilerek. Bu iki dizi yalnız VERİ; her
+      kararın NEDENİ yukarıdaki blokta ve ilgili rota dosyasının kendi yorumunda
+      duruyor. Gerekçeleri buraya kopyalamak iki kaynak üretirdi.
+
+   ⚠️⚠️ ÇALIŞMA ZAMANINDA HİÇBİR ŞEY YAPMAZ. Kapı kararını `dogrulanmamisIzin`
+      bayrağı veriyor; bu diziler yalnız okunur bir bildirim. Bir ucun davranışını
+      değiştirmek için ROTAYI değiştirmek gerekir, burayı değiştirmek yetmez (ve
+      nöbetçi ikisinin ayrıştığını görür).
+
+   ⚠️ `kapsam: 'DOSYA'` = yönlendiricinin TAMAMI o kapıda (ya `router.use(...)`
+      ile ya da import takma adıyla). Dosyada kapıdan ÖNCE tanımlı public uçlar
+      (ör. iyzico callback) bu iddianın dışında; nöbetçi yalnız "ters kapıya
+      geçmiş uç var mı" diye bakıyor.
+
+   ⚠️ İki yönlü eşitleyen nöbetçi: `test/kimlik-kapi-politikasi.test.js`. */
+export const GEVSEK_UCLAR = Object.freeze([
+  { dosya: 'routes/dashboard.js', kapsam: 'DOSYA' },
+  { dosya: 'routes/tenants.js', kapsam: 'DOSYA' },
+  { dosya: 'routes/insights.js', kapsam: 'DOSYA' },
+  { dosya: 'routes/edge.js', kapsam: 'DOSYA' },
+  /* ⚠️ AÇIK SORUNUN KARŞILIĞI (yukarıda ayrıntılı): Studio`nun `POST /installations`,
+     `/deliver` ve `/rollback` uçları bu gevşek kapının arkasında. Bir gün o üçünü
+     sıkı `authenticate`e almaya karar verirsen nöbetçi KIRMIZI verir; doğru
+     hareket testi susturmak değil, bu girişi `kapsam: 'DOSYA'`dan çıkarıp kalan
+     uçları tek tek yazmak ve üçünü SIKI_UCLAR`a taşımak. Karar o zaman kayıtlı olur. */
+  { dosya: 'routes/studio.js', kapsam: 'DOSYA' },
+  { dosya: 'routes/billing.js', kapsam: 'DOSYA' },
+  { dosya: 'routes/auth.js', fiil: 'GET', yol: '/me' },
+  { dosya: 'routes/auth.js', fiil: 'POST', yol: '/logout' },
+  { dosya: 'routes/auth.js', fiil: 'DELETE', yol: '/me' },
+  { dosya: 'routes/gsc.js', fiil: 'GET', yol: '/:tenantId/status' },
+]);
+
+export const SIKI_UCLAR = Object.freeze([
+  /* Politikanın düzyazı listesinde ADI GEÇENLER (hesabın KONTROLÜNÜ değiştirir). */
+  { dosya: 'routes/auth.js', fiil: 'POST', yol: '/change-password' },
+  { dosya: 'routes/auth.js', fiil: 'POST', yol: '/2fa/setup' },
+  { dosya: 'routes/auth.js', fiil: 'POST', yol: '/2fa/enable' },
+  { dosya: 'routes/auth.js', fiil: 'POST', yol: '/2fa/disable' },
+  { dosya: 'routes/auth.js', fiil: 'POST', yol: '/invite' },
+  { dosya: 'routes/auth.js', fiil: 'POST', yol: '/logout-all' },
+  { dosya: 'routes/admin.js', kapsam: 'DOSYA' },
+  /* ⚠️ AŞAĞIDAKİ ÜÇÜ DÜZYAZIDA ADI GEÇMİYORDU ama bugün sıkı kapıda ve
+     politikanın kendi ölçütüne ("hesabın kontrolünü değiştiren işlem") uyuyor:
+     profil kimliği (ad/kullanıcı adı/bio), workspace marka kimliği ve kullanıcı
+     oluşturma. Kilitleniyorlar ki gelecekte SESSİZCE değil, kayıtlı bir kararla
+     gevşesinler. */
+  { dosya: 'routes/auth.js', fiil: 'PATCH', yol: '/me' },
+  { dosya: 'routes/auth.js', fiil: 'PATCH', yol: '/workspace/brand' },
+  { dosya: 'routes/auth.js', fiil: 'POST', yol: '/users' },
+]);
+
 function kimlikDogrula({ dogrulanmamisIzin = false } = {}) {
   return async function kapi(req, res, next) {
     return authenticateGovde(req, res, next, dogrulanmamisIzin);

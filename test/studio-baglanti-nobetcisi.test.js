@@ -240,9 +240,21 @@ test('ETKI NOBETI: filtre sorguda, take"ten SONRA degil', () => {
      nobet her gun `examined: 0` yaziyor, 101. dagitimin etkisi HIC olculmuyordu.
      Sinir HER ZAMAN filtreden SONRA uygulanmali. */
   const src = okuKok('services/studio/impactService.js');
-  const govde = src.slice(src.indexOf('export async function findDeploymentsReadyForImpact'));
+  /* ⚠️ YORUMLAR AYIKLANIYOR (2026-08-28). Duzeltmenin gerekcesi fonksiyonun
+     ICINE yazildi ve o yorum "impactBaseline" kelimesini tasiyor; ham metinde
+     arayan bir nobetci, filtre sorgudan TAMAMEN silinse bile yorumu gorup yesil
+     kalirdi. Bu tuzaga bu depoda daha once iki kez dusuldu. */
+  const kod = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/[^\n]*/g, ' ');
+  const govde = kod.slice(kod.indexOf('export async function findDeploymentsReadyForImpact'));
   const sorgu = govde.slice(0, govde.indexOf('});'));
   assert.match(sorgu, /impactBaseline/, 'baseline filtresi SORGUDA degil');
+  /* ⚠️ `Json?` kolonunda duz `null` filtresi gercek Prisma'da
+     PrismaClientValidationError veriyor (uretilen sozlesme: `JsonNullableFilter`
+     duz null KABUL ETMIYOR). Dogru yazim `{ not: Prisma.DbNull }`. */
+  assert.match(sorgu, /Prisma\.DbNull/,
+    'baseline filtresi duz `null` kullaniyor: uretimde sorgu hic kosmaz, nobet hicbir dagitimi olcemez');
+  assert.doesNotMatch(sorgu, /impactBaseline:\s*null/,
+    'duz `null` filtresi geri gelmis');
 });
 
 test('DAGITIM idempotency: UC DURUMDAKI kayit yeniden kullanilmiyor', () => {

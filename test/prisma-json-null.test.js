@@ -34,6 +34,28 @@ const TARANAN_DIZINLER = ['controllers', 'services', 'middleware', 'routes', 'wo
 const YAZMA_METOTLARI = ['create', 'createMany', 'update', 'updateMany', 'upsert'];
 
 /**
+ * `where` KABUL EDEN metotlar (okuma + koşullu yazma).
+ *
+ * ⚠️⚠️ NEDEN EKLENDİ (2026-08-28 karşıt inceleme turu). Nöbetçi yalnız YAZMA
+ *    yolunu tarıyordu, oysa aynı sınıf OKUMA tarafında da var ve orada daha
+ *    sessiz: `services/studio/impactService.js`
+ *    `NOT: { impactBaseline: null }` yazıyordu. Üretilen sözleşme doğrulandı,
+ *    `JsonNullableFilter.equals/not` yalnız
+ *    `InputJsonValue | JsonFieldRefInput | JsonNullValueFilter` kabul ediyor;
+ *    DÜZ `null` YOK (karşılaştırma için: `StringNullableFilter` düz null'u
+ *    açıkça kabul ediyor). Yani sorgu üretimde `PrismaClientValidationError`
+ *    ile düşüyor ve etki nöbeti hiçbir dağıtımı ölçüme alamıyordu.
+ *    Sahte istemci düz `null`u kabul ettiği için davranış testi bu sınıfı
+ *    ASLA yakalayamaz; tek yol kaynağı taramak.
+ */
+const WHERE_METOTLARI = [
+  ...YAZMA_METOTLARI,
+  'delete', 'deleteMany',
+  'findUnique', 'findUniqueOrThrow', 'findFirst', 'findFirstOrThrow', 'findMany',
+  'count', 'aggregate', 'groupBy',
+];
+
+/**
  * Gerekçeli muafiyet listesi. Boş bırakılıyor: bugün hiçbir yazım muaf değil.
  * Buraya bir satır eklemek "bu yazım gerçekten güvenli" demektir, gerekçesini yaz.
  * Biçim: `<dosya>:<alan>`.
@@ -227,6 +249,62 @@ function bulgular() {
   return cikti;
 }
 
+/**
+ * `where` içinde `Json?` kolonunu düz `null` ile süzen çağrılar.
+ *
+ * ⚠️ Kaynak listesi enjekte edilebiliyor: nöbetçinin KENDİSİ sentetik kodla
+ *    sınanabilsin (aşağıdaki mutasyon testi). Varsayılan = gerçek dosyalar.
+ * ⚠️ YAZMA yolundaki "null ile bildirilmiş DEĞİŞKEN de sayılır" sezgisi burada
+ *    BİLEREK yok: `where: { id: birDegisken }` biçimi çok yaygın ve o sezgi
+ *    burada yanlış pozitif üretirdi. Literal `null` aranıyor.
+ */
+function whereBulgulari(kaynaklar = null) {
+  const modeller = jsonAlanlari();
+  const anahtarToModel = new Map(
+    [...modeller.keys()].map((model) => [istemciAnahtari(model), model]),
+  );
+  const girdiler = kaynaklar || (function* dosyalar() {
+    for (const dizin of TARANAN_DIZINLER) {
+      for (const dosya of jsDosyalari(path.join(ROOT, dizin))) {
+        yield [path.relative(ROOT, dosya), readFileSync(dosya, 'utf8')];
+      }
+    }
+  }());
+
+  const cikti = [];
+  for (const [goreli, ham] of girdiler) {
+    const kod = yorumsuz(ham);
+    const cagri = /\b(?:prisma|tx|db|client)\.(\w+)\.(\w+)\s*\(/g;
+    let m;
+    while ((m = cagri.exec(kod))) {
+      const model = anahtarToModel.get(m[1]);
+      if (!model || !WHERE_METOTLARI.includes(m[2])) continue;
+      const alanlar = modeller.get(model);
+      if (!alanlar.size) continue;
+
+      const argBaslangic = kod.indexOf('(', m.index + m[0].length - 1);
+      const arg = cagriArgumani(kod, argBaslangic);
+      const whereIdx = arg.indexOf('where:');
+      if (whereIdx === -1) continue;
+      /* ⚠️ YALNIZ `where` bloğu taranıyor, çağrının tamamı değil: aynı çağrıdaki
+         `data: { alan: null }` YAZMA tarafının işi ve onu yukarıdaki tarayıcı
+         zaten görüyor; ikisini karıştırmak çift rapor üretirdi. */
+      const whereBlok = degerIfadesi(arg, whereIdx + 'where:'.length);
+      for (const alan of alanlar) {
+        const alanRe = new RegExp(`\\b${alan}\\s*:`, 'g');
+        let a;
+        while ((a = alanRe.exec(whereBlok))) {
+          if (!nullYaziyorMu(degerIfadesi(whereBlok, a.index + a[0].length))) continue;
+          if (MUAF.has(`${goreli}:${alan}`)) continue;
+          const satir = kod.slice(0, argBaslangic).split('\n').length;
+          cikti.push(`${goreli}:~${satir} → ${model}.${alan} (where)`);
+        }
+      }
+    }
+  }
+  return cikti;
+}
+
 test('hiçbir Json? kolonuna düz null yazılmıyor (Prisma.DbNull kullanılmalı)', () => {
   const liste = bulgular();
   assert.deepEqual(
@@ -236,6 +314,41 @@ test('hiçbir Json? kolonuna düz null yazılmıyor (Prisma.DbNull kullanılmal�
     + liste.join('\n')
     + '\nDüzeltme: `Prisma.DbNull` (kolonu boşaltır) ya da `Prisma.JsonNull` (JSON null yazar).',
   );
+});
+
+test('⚠️⚠️ hiçbir Json? kolonu WHERE içinde düz null ile SÜZÜLMÜYOR', () => {
+  const liste = whereBulgulari();
+  assert.deepEqual(
+    liste,
+    [],
+    '`Json?` kolonunu düz `null` ile süzen sorgu(lar) var; gerçek Prisma\n'
+    + 'PrismaClientValidationError fırlatır ve o kod yolu üretimde HİÇ koşmaz:\n'
+    + liste.join('\n')
+    + '\nDüzeltme: `{ not: Prisma.DbNull }` / `{ equals: Prisma.DbNull }`.',
+  );
+});
+
+test('WHERE nöbetçisi gerçekten arıyor (sentetik mutasyon)', () => {
+  /* Nöbetçinin kendisi bozulursa yukarıdaki test sonsuza kadar yeşil kalırdı.
+     ⚠️ `NOT: { ... }` biçimi ayrıca sınanıyor: gerçek kusur tam bu biçimdeydi. */
+  const yakalanmali = [
+    ['sahte/duz.js', "await prisma.contentDeployment.findMany({ where: { impactBaseline: null } });"],
+    ['sahte/not.js', "await prisma.contentDeployment.findMany({ where: { state: 'LIVE', NOT: { impactBaseline: null } } });"],
+    ['sahte/equals.js', "await prisma.contentDeployment.count({ where: { impactBaseline: { equals: null } } });"],
+  ];
+  for (const [ad, kod] of yakalanmali) {
+    assert.equal(whereBulgulari([[ad, kod]]).length, 1, `${ad}: yakalanmadı`);
+  }
+
+  const temiz = [
+    ['sahte/dogru.js', "await prisma.contentDeployment.findMany({ where: { impactBaseline: { not: Prisma.DbNull } } });"],
+    ['sahte/skaler.js', "await prisma.contentDeployment.findMany({ where: { rollbackOfId: null } });"],
+    // `data` yazma tarafının işi: burada çift rapor üretmemeli.
+    ['sahte/data.js', "await prisma.contentDeployment.update({ where: { id }, data: { impactBaseline: null } });"],
+  ];
+  for (const [ad, kod] of temiz) {
+    assert.deepEqual(whereBulgulari([[ad, kod]]), [], `${ad}: yanlış pozitif`);
+  }
 });
 
 /* Nöbetçinin KENDİSİ çalışıyor mu (mutasyon sınaması): sentetik bir kaynakta

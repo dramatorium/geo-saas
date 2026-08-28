@@ -535,9 +535,21 @@ export async function recordImpactVerification({
   const yazilacakNot = (typeof note === 'string' && note.trim())
     ? note.slice(0, 2000)
     : (verdict.reason || null);
+  /* ⚠️⚠️ SIRALAMA `checkedAt`, `createdAt` DEĞİL (2026-08-28 düzeltmesi).
+     `DeploymentVerification` modelinde `createdAt` kolonu YOK; zaman damgası
+     `checkedAt` (bkz. prisma/schema.prisma, `@@index([deploymentId, checkedAt])`).
+     Gerçek Prisma var olmayan bir kolona `orderBy` verilince
+     PrismaClientValidationError fırlatıyor, yani bu satır üretimde etki
+     ölçümünün ALTI kod yolunu birden düşürüyordu: uçta 500, nöbette hata
+     yutuluyor ve dağıtımlar sonsuza kadar LIVE + UNMEASURED kalıyordu.
+     Belirti tam olarak sessiz.
+     ⚠️ NEDEN GÖRÜNMEDİ: `test/helpers/fakePrisma.js` her `create`de satıra
+        `createdAt` damgalıyordu, yani şemada olmayan kolonu var gibi
+        gösteriyordu. Damga artık tablo bazlı ve sahte istemci şemada olmayan
+        bir kolona `orderBy` verilince fırlatıyor. */
   const sonKayit = await prisma.deploymentVerification.findFirst({
     where: { tenantId, deploymentId, kind: 'IMPACT' },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { checkedAt: 'desc' },
   });
   // ⚠️ Karşılaştırma AŞAĞIDA YAZILAN değerlerin BİREBİR aynısı olmalı; ayrışırsa
   //    tekilleştirme ya hiç çalışmaz ya da gerçek bir değişikliği yutar.

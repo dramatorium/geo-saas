@@ -17,11 +17,14 @@
  *    hermetik (bkz. test/setup.js). Kardeş nöbetçi `tenant-route-guard` da
  *    aynı gerekçeyle metin okuyor.
  */
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import prisma from '../services/db/prisma.js';
+import { requirePlanFeature } from '../middleware/planAccess.js';
+import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KAYNAK = readFileSync(path.join(KOK, 'routes/studio.js'), 'utf8');
@@ -118,4 +121,115 @@ test('OKUMA uçları kapısız kalıyor (aşırı düzeltme yok)', () => {
   const kapali = okuma.filter((r) => /injectorGerekli/.test(r.satir)).map((r) => r.yol);
   assert.deepEqual(kapali, [],
     `okuma ucuna plan kapısı konmuş: ${kapali.join(', ')} (müşteri kendi geçmişini göremez)`);
+});
+
+/* ────────────────────────────────────────────────────────────────────────
+   TAKMA ADIN ÇÖZÜMÜ
+
+   ⚠️⚠️ NEDEN EKLENDİ (2026-08-28 mutasyon kampanyası). Yukarıdaki nöbetçiler
+      rota satırında `injectorGerekli` ADINI metin olarak arıyor, o adın HANGİ
+      özelliğe çözüldüğünü hiç sormuyordu. Ölçülen mutasyon:
+        routes/studio.js:94
+        -const injectorGerekli = requirePlanFeature('injector');
+        +const injectorGerekli = requirePlanFeature('aiVisibility');
+      Süit 3246/3246 YEŞİL kaldı. Oysa FREE'de `injector:false` ama
+      `aiVisibility:true`, ve `seo-danismanlik` (₺10.000/ay) de kendi
+      `limitler` övergüsünde `injector:false` taşıyor: tek satır 12 Studio
+      yazma/altyapı ucunu hem FREE hesaplara hem SEO Paketi müşterilerine
+      açıyordu. `controllers/studioController.js` içinde İKİNCİ bir injector
+      doğrulaması YOK, tek kapı bu satır.
+   ──────────────────────────────────────────────────────────────────────── */
+
+/**
+ * `const <ad> = requirePlanFeature('<ozellik>')` satırından özelliği çıkarır.
+ * ⚠️ Router import EDİLMİYOR (dosya başındaki gerekçe), kaynak metni okunuyor.
+ */
+function takmaAdinOzelligi(ad) {
+  const m = KAYNAK.match(new RegExp(`const\\s+${ad}\\s*=\\s*requirePlanFeature\\(\\s*'([^']+)'`));
+  return m ? m[1] : null;
+}
+
+test('⚠️⚠️ `injectorGerekli` GERÇEKTEN injector özelliğine çözülüyor', () => {
+  assert.equal(
+    takmaAdinOzelligi('injectorGerekli'),
+    'injector',
+    'Studio kapısı başka bir özelliğe bağlanmış. Rota satırlarında ad DEĞİŞMEDİĞİ '
+    + 'için diğer nöbetçiler bunu göremez; 12 yazma/altyapı ucu sessizce açılır.',
+  );
+});
+
+test('⚠️ takma ad `enAz` övergüsü almıyor (sayısal kapı gibi davranmıyor)', () => {
+  /* `requirePlanFeature('injector', { enAz: 0 })` bayrak dalını değiştirmez ama
+     ileride sayısal bir özelliğe bağlanırsa 0 hakkı da geçirirdi. Satırı olduğu
+     gibi sabitliyoruz ki ikinci argüman sessizce eklenemesin. */
+  assert.match(
+    KAYNAK,
+    /const injectorGerekli = requirePlanFeature\('injector'\);/,
+    'kapı satırı değişmiş: takma ada ikinci argüman eklenmiş olabilir',
+  );
+});
+
+/* ── DAVRANIŞSAL: kapı gerçekten 403 veriyor mu ──────────────────────────
+   ⚠️ Yukarıdaki iki test METİN sabitliyor. Metin doğru olup davranış yanlış
+      olabilir (`requirePlanFeature` bir gün bayrağı yanlış okursa). Bu blok
+      kapının FREE ve `seo-danismanlik` limitleriyle NE YAPTIĞINI ölçüyor ve
+      aynı zamanda mutasyonun neden para/güvenlik meselesi olduğunu gösteriyor:
+      aynı workspace'te `aiVisibility` kapısı AÇIK. */
+
+const WS_FREE = 'ws-studio-free';
+const WS_SEO = 'ws-studio-seo';
+
+beforeEach(() => {
+  prisma.__reset();
+  prisma.__seed('workspace', [
+    { id: WS_FREE, name: 'Free W', plan: 'FREE' },
+    { id: WS_SEO, name: 'SEO Paketi W', plan: 'PRO' },
+  ]);
+  /* SEO Paketi: kademe PRO (injector:true) ama paket övergüsü injector:false.
+     Kapının kademeye değil ETKİN limite bakması gerekiyor. */
+  prisma.__seed('billingSubscription', [{
+    id: 'sub-studio-seo',
+    workspaceId: WS_SEO,
+    provider: 'iyzico',
+    packageId: 'seo-danismanlik',
+    plan: 'PRO',
+    status: 'ACTIVE',
+    subscriptionReferenceCode: 'ref-studio-seo',
+  }]);
+});
+
+test('⚠️⚠️ FREE workspace injector kapısından GEÇEMİYOR (403)', async () => {
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS_FREE } });
+  const err = await runMiddleware(requirePlanFeature('injector'), req, mockRes());
+
+  assert.ok(err, 'FREE hesap injector kapısından geçti: 12 Studio yazma ucu açık');
+  assert.equal(err.statusCode, 403);
+  assert.equal(err.details.code, 'PLAN_UPGRADE_REQUIRED');
+  assert.equal(err.details.feature, 'injector');
+});
+
+test('⚠️⚠️ FREE workspace `aiVisibility` kapısından GEÇİYOR (mutasyonun bedeli)', async () => {
+  /* Bu test bilerek "kapı AÇIK" diyor. Değeri şurada: takma ad `aiVisibility`ye
+     kaydırılırsa Studio'nun 12 ucu FREE'ye açılır. Yukarıdaki metin testiyle
+     birlikte okunmalı; tek başına bir kapıyı değil, kaymanın maliyetini ölçüyor. */
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS_FREE } });
+  const err = await runMiddleware(requirePlanFeature('aiVisibility'), req, mockRes());
+
+  assert.equal(err, undefined,
+    'FREE için `aiVisibility` kapandıysa bu dosyanın varsayımı eskidi; '
+    + 'takma ad testinin gerekçesini gözden geçir');
+  assert.equal(req.plan, 'FREE');
+});
+
+test('⚠️⚠️ SEO Paketi (₺10.000/ay) injector kapısından GEÇEMİYOR, aiVisibility AÇIK', async () => {
+  const reddedilen = mockReq({ user: { role: 'CLIENT', workspaceId: WS_SEO } });
+  const err = await runMiddleware(requirePlanFeature('injector'), reddedilen, mockRes());
+  assert.ok(err, 'SEO Paketi injector kapısından geçti: iki paket arasındaki ₺5.000 farkı satılamaz');
+  assert.equal(err.statusCode, 403);
+  assert.equal(err.details.kapatan, 'PAKET', 'kademe değil PAKET kapatmalı (403 cümlesi buna bağlı)');
+
+  const gecen = mockReq({ user: { role: 'CLIENT', workspaceId: WS_SEO } });
+  const err2 = await runMiddleware(requirePlanFeature('aiVisibility'), gecen, mockRes());
+  assert.equal(err2, undefined,
+    'SEO Paketi için `aiVisibility` kapandıysa varsayım eskidi (config/plans.js bunu bilerek açık bırakıyor)');
 });

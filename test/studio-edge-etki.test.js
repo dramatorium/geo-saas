@@ -282,6 +282,31 @@ test('nöbet listesi: yalnız baseline"ı OLAN ve süresi dolmuş kayıtlar', as
   assert.equal(hazir.length, 0, 'baseline"ı olmayan kayıt boşuna tur harcamamalı');
 });
 
+test('⚠️⚠️ nöbet listesi baseline"ı OLAN kaydı GERÇEKTEN döndürüyor', async () => {
+  /* ⚠️⚠️ NEDEN AYRI TEST (2026-08-28 karşıt inceleme turu). Yukarıdaki test
+     yalnız "boş dizi" iddia ediyordu ve bu iddia BOZUK bir sorguyla da geçiyor.
+     Ölçülen durum tam buydu: sorgu `NOT: { impactBaseline: null }` yazıyordu;
+     gerçek Prisma bunu reddediyor (`Json?` kolonunda düz `null` filtresi YOK,
+     doğru yazım `{ not: Prisma.DbNull }`), sahte istemci ise `NOT`u sessizce
+     AND gibi yorumlayıp ifadenin ANLAMINI TERSİNE çeviriyordu. Sonuç:
+     fonksiyon HER ZAMAN boş dizi dönüyordu, olumlu davranış hiç sınanmamıştı ve
+     üretimde etki nöbeti hiçbir dağıtımı ölçüme alamıyordu.
+     ⚠️ Bu test olmadan düzeltme geri alınabilir ve süit yine yeşil kalır. */
+  const eski = new Date(Date.now() - (FOLLOW_UP_DAYS + 2) * 86_400_000);
+  const baseline = { score: 40, byEngine: { gemini: { label: 'gemini', score: 40, totalRuns: 3 } } };
+
+  const baselinesiz = await canliDagitim({ baseline: null, liveAt: eski });
+  const baselineli = await canliDagitim({ baseline, liveAt: eski });
+  // Süresi DOLMAMIŞ ama baseline'ı olan bir kayıt: pencere kuralı korunuyor mu.
+  const taze = await canliDagitim({ baseline, liveAt: new Date() });
+
+  const hazir = await findDeploymentsReadyForImpact();
+  assert.deepEqual(hazir.map((d) => d.id), [baselineli.id],
+    'baseline"ı OLAN ve süresi dolmuş kayıt listeye girmiyor: nöbet hiçbir şey ölçemez');
+  assert.ok(!hazir.some((d) => d.id === baselinesiz.id), 'baseline"sız kayıt sızdı');
+  assert.ok(!hazir.some((d) => d.id === taze.id), 'takip penceresi dolmadan kayıt alındı');
+});
+
 test('BAYAT baseline alinmiyor (etki durumu durustce olculemez kaliyor)', async () => {
   /* ⚠️ `captureBaseline` adi "dagitim anindaki fotograf" diyordu ama gercekte
      "son tamamlanmis tarama, ne zaman olursa" demekti. Senaryo: son tam tarama
